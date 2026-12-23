@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module';
-import { makeRider, perform, RUN } from '../public/rider.js';
+import { makeRider, perform, RUN, grabIds, orient } from '../public/rider.js';
 import * as THREE from '../public/vendor/three-0.170.0.module.min.js';
 const T = createRequire(import.meta.url)('../public/tricks.js');
 const sizes = [{ cm: 110, kg: 19 }, { cm: 182, kg: 86 }, { cm: 200, kg: 140 }], all = r => { r.root.updateMatrixWorld(true); let bad = 0; r.root.traverse(o => { if (o.matrixWorld.elements.some(n => !Number.isFinite(n))) bad++; }); return bad; };
@@ -34,5 +34,26 @@ test('the outside ski guide alternates and disappears at edge change',()=>{
     r.root.traverse(o=>{if(o.material?.color?.getHexString()==='ff3800' && o.visible) markers.push(Math.sign(o.parent.position.x))});
     assert.deepEqual(markers,side?[side]:[]);
   }
+  r.dispose();
+});
+
+test('hands really reach the ski or board in every grab, for every size, without impossible legs',()=>{
+  for(const sport of ['ski','board'])for(const id of grabIds(sport==='board'))for(const goofy of [false,true])
+    for(const o of [{cm:110,kg:19},{cm:175,kg:74},{cm:200,kg:120},{cm:175,skiLen:195,boardLen:165},{cm:175,skiLen:150,boardLen:140}]){
+      const r=makeRider({sport,goofy,...o}),t=r.pose({holds:{[id]:1},float:1});
+      assert.ok(Math.max(...t.gap)<.02,sport+' '+id+' misses by '+Math.max(...t.gap));
+      assert.ok(t.leg.every(l=>l>.12&&l<1.12),sport+' '+id+' legs '+t.leg);
+      assert.equal(all(r),0);r.dispose();
+    }
+});
+test('one grab melts into the next without a jump',()=>{
+  const r=makeRider({sport:'ski'}),hand=()=>r.body.children.filter(m=>m.geometry?.type==='SphereGeometry')[1].position.clone();
+  r.pose({holds:{mute:1}});let last=hand();
+  for(let k=.02;k<=1;k+=.02){r.pose({holds:{mute:1-k,blunt:k}});const h=hand();assert.ok(h.distanceTo(last)<.09);last=h;}
+  r.dispose();
+});
+test('a whole flip brings the rider back upright however it is tilted',()=>{
+  const r=makeRider({sport:'ski'}),v=new THREE.Vector3();
+  for(const axis of [0,.5,1.05,-.6])for(const yaw of [0,Math.PI,5]){orient(r,yaw,2*Math.PI,axis);v.set(0,1,0).applyQuaternion(r.spin.quaternion);assert.ok(v.y>.999);orient(r,yaw,-1.28,axis);v.set(0,1,0).applyQuaternion(r.spin.quaternion);assert.ok(v.y>.2,'corks stay head up');}
   r.dispose();
 });
