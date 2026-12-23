@@ -7,7 +7,7 @@ A phone-first web app for skiers and snowboarders. Live at https://ski-din-calcu
 - **Gear**: ski DIN calculator, boot and ski library, ski fit and binding setup.
 - **Me**: your rider, attributes, bag of tricks and clips.
 
-Everything a person enters, clips included, stays in their own browser. There are no accounts and nothing is uploaded.
+The app works without an account. Signing in with an emailed link or code saves the profile and gear (including height, weight and age if entered) to a Cloudflare D1 database. Profiles start private. Clips always stay in the browser.
 
 ## Code
 
@@ -20,11 +20,17 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/world.js` | Mountain, camera, park features, robots |
 | `public/hub.js`, `hub.css`, `clips.js` | App screens and on-device clips |
 | `public/gear.html`, `app.js`, `styles.css` | Gear page |
+| `src/api.js` | Accounts: sign-in, saved data, public profiles |
+| `public/account.js`, `sync.js` | Sign-in screens, and joining changes from two devices |
 | `public/din.js` | DIN chart and maths |
 | `public/gear.js` | Ski and boot library. One line per brand. |
 | `public/sw.js` | Offline support. Add new files to its list and to `src/worker.js`. |
 
-Test with `node --test`. Deploy with `npx wrangler deploy`.
+Test with `node --test`. Deploy with `npx wrangler deploy`. After adding a file to `migrations/`, first run `npx wrangler d1 migrations apply laps --remote`.
+
+To try sign-in locally, run `npx wrangler d1 migrations apply laps --local`, then `npx wrangler dev`. Emails are printed, not sent.
+
+Sign-in emails come from `MAIL_FROM` in `wrangler.jsonc`. That domain must be onboarded in Cloudflare under Email Service, Email Sending.
 
 The gear library mixes current retail listings with past seasons and is not complete. DIN results are a guide: have a shop test the bindings.
 
