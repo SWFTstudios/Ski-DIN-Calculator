@@ -1,5 +1,6 @@
 // Accounts: emailed sign-in, saved profiles and the public profile page. Only hashes of tokens and codes are stored.
 import { clips, isRaw, publicClips, removeAll, serve } from './clips.js';
+import { SEEN, appeal, blocks, claimOwner, moderate, queue, report } from './safety.js';
 const MIN = 60e3, DAY = 864e5, LINK_LIFE = 15 * MIN, SESSION_LIFE = 90 * DAY, MAX_BODY = 60000, COOKIE = '__Host-laps';
 const HEAD = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { ...HEAD, ...extra } });
@@ -13,7 +14,7 @@ const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
 const RESERVED = new Set(['admin', 'administrator', 'support', 'help', 'laps', 'official', 'staff', 'moderator', 'security', 'root', 'me', 'api']);
 
 const parse = d => { try { return d ? JSON.parse(d) : null; } catch { return null; } };
-const mine = u => ({ id: u.id, email: u.email, handle: u.handle, public: !!u.public, rev: u.rev, data: parse(u.data) });
+const mine = u => ({ id: u.id, email: u.email, handle: u.handle, public: !!u.public, held: !!u.held, owner: u.role === 'owner', rev: u.rev, data: parse(u.data) });
 
 // What strangers may see. Listed field by field so email, height, weight and age can't slip in.
 export function publicProfile(u) {
@@ -68,8 +69,10 @@ async function verify(env, body, now) {
 
 export async function api(req, env) {
   const url = new URL(req.url), path = url.pathname.slice(5), now = Date.now(), db = env.DB, get = req.method === 'GET';
+  const raw = (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-laps=([0-9a-f]{64})(?:;|$)/)?.[1], hash = raw && await sha(raw);
+  const user = hash && await db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?').bind(hash, now).first();
   if (get && path.startsWith('u/')) { // unknown and private look the same
-    const u = await db.prepare('SELECT id, handle, data FROM users WHERE handle = ? AND public = 1').bind(path.slice(2).toLowerCase()).first();
+    const u = await db.prepare(`SELECT id, handle, data FROM users WHERE handle = ?1 AND public = 1 AND held = 0 AND ${SEEN('?2', 'users.id')}`).bind(path.slice(2).toLowerCase(), user?.id || '').first();
     return u ? json({ ...publicProfile(u), clips: await publicClips(env, u.id) }) : fail('missing', 404);
   }
   let body = {};
@@ -81,18 +84,21 @@ export async function api(req, env) {
     try { body = JSON.parse(t || '{}'); } catch { return fail('json'); } if (!plain(body)) return fail('json');
     }
   }
-  if (req.method === 'POST' && ['login', 'link', 'verify'].includes(path)) {
+  if (req.method === 'POST' && ['login', 'link', 'verify', 'report', 'owner'].includes(path)) {
     if (!(await env.LIMIT.limit({ key: `${path}:${req.headers.get('cf-connecting-ip')}` })).success) return fail('slow', 429);
+    if (path === 'report') return report(env, user, body, now, url.origin);
+    if (path === 'owner') return user ? claimOwner(env, user, await sha(String(body.code || '').trim())) : fail('signed_out', 401);
     if (path === 'login') return login(env, url, body, now); if (path === 'verify') return verify(env, body, now);
     const l = await db.prepare('SELECT email FROM logins WHERE token_hash = ? AND expires > ?').bind(await sha(String(body.token)), now).first(); return l ? json(l) : fail('expired', 401);
   }
-  const raw = (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-laps=([0-9a-f]{64})(?:;|$)/)?.[1], hash = raw && await sha(raw);
-  const user = hash && await db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?').bind(hash, now).first();
   if (get && path === 'me') return json({ user: user ? mine(user) : null });
   if (get && path.startsWith('clip/')) return serve(req, env, path, user);
   if (!user) return fail('signed_out', 401);
   if (path === 'clips' || path.startsWith('clips/')) return clips(req, env, path, user, body, now);
+  if (path === 'blocks' || path.startsWith('blocks/')) return blocks(env, req.method, path, user, body, now);
+  if (path === 'review') { if (user.role !== 'owner') return fail('missing', 404); return get ? queue(env) : req.method === 'POST' ? moderate(env, user, body, now) : fail('missing', 404); }
   switch (`${req.method} ${path}`) {
+    case 'POST appeal': return appeal(env, user, body, now, url.origin);
     case 'PUT data': {
       if (!plain(body.data) || !plain(body.data.p) || !plain(body.data.g) || !Number.isInteger(body.rev)) return fail('json');
       const r = await db.prepare('UPDATE users SET data = ?, rev = rev + 1 WHERE id = ? AND rev = ?').bind(JSON.stringify({ p: body.data.p, g: body.data.g }), user.id, body.rev).run();
@@ -101,13 +107,14 @@ export async function api(req, env) {
     }
     case 'PUT profile': {
       const h = String(body.handle || '').trim().toLowerCase().replace(/^@/, ''), pub = body.public === true;
+      if (pub && user.held) return fail('held', 403);
       if (h ? !/^[a-z0-9_]{3,20}$/.test(h) || RESERVED.has(h) : pub) return fail('handle');
       try { await db.prepare('UPDATE users SET handle = ?, public = ? WHERE id = ?').bind(h || null, pub ? 1 : 0, user.id).run(); }
       catch (e) { if (/UNIQUE/i.test(e.message)) return fail('taken', 409); throw e; }
       return json({ handle: h || null, public: pub });
     }
     case 'POST logout': await db.prepare('DELETE FROM sessions WHERE hash = ?').bind(hash).run(); return json({ ok: true }, 200, cookie('', 0));
-    case 'POST delete': await removeAll(env, user.id); await db.batch([db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id), db.prepare('DELETE FROM logins WHERE email = ?').bind(user.email), db.prepare('DELETE FROM users WHERE id = ?').bind(user.id)]); return json({ ok: true }, 200, cookie('', 0));
+    case 'POST delete': await removeAll(env, user.id); await db.batch([db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id), db.prepare('DELETE FROM logins WHERE email = ?').bind(user.email), db.prepare('DELETE FROM reports WHERE user_id = ?').bind(user.id), db.prepare('UPDATE reports SET reporter = NULL WHERE reporter = ?').bind(user.id), db.prepare('DELETE FROM users WHERE id = ?').bind(user.id)]); return json({ ok: true }, 200, cookie('', 0));
   }
   return fail('missing', 404);
 }

@@ -1,3 +1,4 @@
+import { SEEN } from './safety.js';
 // Backed-up clips. Files sit in a private R2 bucket and are only ever read through serve(), which checks who's asking.
 export const PART = 5 * 1024 * 1024, MAX_CLIP = 250e6, MAX_PERSON = 1e9;
 const MAX_APP = 9e9, STALE = 2 * 864e5; // MAX_APP keeps the whole app inside R2's free 10 GB
@@ -7,7 +8,7 @@ const key = c => `${c.user_id}/${c.id}`, thumbKey = c => key(c) + '.jpg';
 const TYPES = { 'video/mp4': b => String.fromCharCode(...b.slice(4, 8)) === 'ftyp', 'image/jpeg': b => b[0] === 255 && b[1] === 216 && b[2] === 255 };
 const abort = (env, c) => c.upload ? env.CLIPS.resumeMultipartUpload(key(c), c.upload).abort().catch(() => {}) : null;
 export const isRaw = (method, path) => method === 'PUT' && /^clips\/[0-9a-f-]{36}\/(\d{1,3}|thumb)$/.test(path);
-export const publicClips = async (env, userId) => (await env.DB.prepare('SELECT id, trick, kind, type, thumb FROM clips WHERE user_id = ? AND shown = 1 AND ready = 1 ORDER BY at DESC LIMIT 60').bind(userId).all()).results;
+export const publicClips = async (env, userId) => (await env.DB.prepare('SELECT id, trick, kind, type, thumb FROM clips WHERE user_id = ? AND shown = 1 AND ready = 1 AND removed = 0 ORDER BY at DESC LIMIT 60').bind(userId).all()).results;
 
 async function remove(env, c) { await abort(env, c); await env.CLIPS.delete([key(c), thumbKey(c)]); await env.DB.prepare('DELETE FROM clips WHERE id = ?').bind(c.id).run(); }
 export async function removeAll(env, userId) { // files first, so a failure never leaves files without an owner
@@ -48,7 +49,7 @@ export async function clips(req, env, path, user, body, now) {
   const m = req.method, db = env.DB, [, id, sub] = path.split('/');
   if (!id) {
     if (m === 'POST') return begin(env, user, body, now); if (m !== 'GET') return fail('missing', 404);
-    const { results } = await db.prepare('SELECT id, trick, kind, type, size, at, shown, thumb FROM clips WHERE user_id = ? AND ready = 1 ORDER BY at DESC').bind(user.id).all(); return json({ clips: results, max: MAX_PERSON });
+    const { results } = await db.prepare('SELECT id, trick, kind, type, size, at, shown, thumb, removed FROM clips WHERE user_id = ? AND ready = 1 ORDER BY at DESC').bind(user.id).all(); return json({ clips: results, max: MAX_PERSON });
   }
   const c = await db.prepare('SELECT * FROM clips WHERE id = ? AND user_id = ?').bind(id, user.id).first(); if (!c) return fail('missing', 404);
   if (m === 'DELETE' && !sub) { await remove(env, c); return json({ ok: true }); }
@@ -66,10 +67,11 @@ export async function clips(req, env, path, user, body, now) {
   return fail('missing', 404);
 }
 
-// The owner always sees their clips. Anyone else needs the clip shown and the profile public, checked on every request.
+// People always see their own clips. Anyone else needs the clip shown, the profile public, nothing taken down and no block between them.
+// The app owner can also open clips that are shown, reported or taken down, and no others.
 export async function serve(req, env, path, user) {
-  const m = path.match(/^clip\/([0-9a-f-]{36})(\/thumb)?$/), c = m && await env.DB.prepare('SELECT c.*, u.public FROM clips c JOIN users u ON u.id = c.user_id WHERE c.id = ? AND c.ready = 1').bind(m[1]).first();
-  if (!c || !(user?.id === c.user_id || (c.shown && c.public))) return fail('missing', 404);
+  const m = path.match(/^clip\/([0-9a-f-]{36})(\/thumb)?$/), c = m && await env.DB.prepare(`SELECT c.*, u.public, u.held, ${SEEN('?2', 'c.user_id')} AS clear, EXISTS (SELECT 1 FROM reports r WHERE r.clip_id = c.id AND r.open = 1) AS reported FROM clips c JOIN users u ON u.id = c.user_id WHERE c.id = ?1 AND c.ready = 1`).bind(m[1], user?.id || '').first();
+  if (!c || !(user?.id === c.user_id || (c.shown && c.public && !c.held && !c.removed && c.clear) || (user?.role === 'owner' && ((c.shown && c.public) || c.reported || c.removed)))) return fail('missing', 404);
   const h = { ...HEAD, 'cache-control': 'private, max-age=300', 'content-security-policy': "default-src 'none'; sandbox", 'cross-origin-resource-policy': 'same-origin' };
   if (m[2]) { const o = await env.CLIPS.get(thumbKey(c)); return o ? new Response(o.body, { headers: { ...h, 'content-type': 'image/jpeg' } }) : fail('missing', 404); }
   Object.assign(h, { 'content-type': c.type, 'accept-ranges': 'bytes' });

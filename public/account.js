@@ -4,7 +4,7 @@ const makeAccount = app => {
   const keep = v => { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch {} };
   let me = null, known = false, state = '', timer = 0, busy = null, again = false, token = '', rid = '', email = '';
   const call = async (method, path, body, more) => { const r = await fetch('/api/' + path, { method, credentials: 'same-origin', cache: 'no-store', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, ...more }); const j = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, ...j }; };
-  const SAY = { email: 'Check the email address.', age: 'You need to be 13 or older to make an account.', slow: 'Too many tries. Wait 15 minutes and try again.', mail_off: 'Sign-in emails aren’t switched on yet. Your progress is still safe on this phone.', mail_to: 'We can’t email that address yet.', expired: 'That code or link has run out or was already used. Ask for a new one.', handle: 'Use 3 to 20 letters, numbers or underscores.', taken: 'That username is taken.', signed_out: 'You’ve been signed out. Sign in again.' };
+  const SAY = { email: 'Check the email address.', age: 'You need to be 13 or older to make an account.', slow: 'Too many tries. Wait 15 minutes and try again.', mail_off: 'Sign-in emails aren’t switched on yet. Your progress is still safe on this phone.', mail_to: 'We can’t email that address yet.', expired: 'That code or link has run out or was already used. Ask for a new one.', handle: 'Use 3 to 20 letters, numbers or underscores.', taken: 'That username is taken.', held: 'Your profile is on hold, so it can’t be public right now.', signed_out: 'You’ve been signed out. Sign in again.' };
   const say = r => SAY[r.error] || 'Something went wrong. Try again.', OFF = 'No connection. Try again when you have signal.';
   const show = s => { state = s; const el = document.getElementById('syncState'); if (el) el.textContent = s; };
 
@@ -43,11 +43,11 @@ const makeAccount = app => {
   const link = () => `${location.origin}/#u-${me.handle}`;
   function section() {
     if (!me) return `<h2>Account</h2><p class="soft">${known || !read()?.uid ? 'Save your progress and use it on any phone.' : 'You’re offline. Changes save to your account when you have signal.'}</p><button class="main" data-signin>Sign in with email</button>`;
-    return `<h2>Account</h2><p class="soft">${esc(me.email)}<br><span id="syncState" role="status">${esc(state)}</span></p>
+    return `${app.safety()}<h2>Account</h2><p class="soft">${esc(me.email)}<br><span id="syncState" role="status">${esc(state)}</span></p>
     <form data-acct="profile" class="fix"><label class="lab">Username<input id="a-handle" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(me.handle || '')}"></label>
     <label class="tick"><input id="a-public" type="checkbox" ${me.public ? 'checked' : ''}>Let anyone with my link see my profile</label>
     <p class="soft">${me.public ? 'Your profile is public.' : 'Your profile is private.'} A public profile shows your name, tricks, attributes, skis and boots. Clips show only if you turn them on one by one. It never shows your email, height or weight.</p><p class="msg" role="status"></p><div class="row" style="flex-wrap:wrap"><button class="main">Save</button>${me.public && me.handle ? `<button type="button" data-share>Share my link</button><a href="#u-${esc(me.handle)}">See it</a>` : ''}</div></form>
-    <div class="row" style="flex-wrap:wrap"><button data-signout>Sign out</button><button data-delete-account>Delete account</button></div><p class="msg" id="acctMsg" role="alert"></p>`;
+    <details id="blocked"><summary>Blocked people</summary><div id="blockList"></div></details><div class="row" style="flex-wrap:wrap"><button data-signout>Sign out</button><button data-delete-account>Delete account</button></div><p class="msg" id="acctMsg" role="alert"></p>`;
   }
 
   document.addEventListener('submit', async e => {

@@ -1,5 +1,5 @@
 /* Keeps the app working without signal: fresh from the network when there is one, the saved copy when there isn't. */
-const C = 'laps-4', SHELL = ['/', '/gear.html', '/hub.css', '/hub.js', '/styles.css', '/app.js', '/din.js', '/gear.js', '/tricks.js', '/clips.js', '/sync.js', '/cloud.js', '/strip.js', '/account.js', '/rider.js', '/world.js', '/vendor/three-0.170.0.module.min.js', '/icon.png', '/manifest.webmanifest'];
+const C = 'laps-5', SHELL = ['/', '/gear.html', '/hub.css', '/hub.js', '/styles.css', '/app.js', '/din.js', '/gear.js', '/tricks.js', '/clips.js', '/sync.js', '/safety.js', '/cloud.js', '/strip.js', '/account.js', '/rider.js', '/world.js', '/vendor/three-0.170.0.module.min.js', '/icon.png', '/manifest.webmanifest'];
 const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 addEventListener('install', e => { skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(SHELL))); });
 addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('laps-') && k !== C).map(k => caches.delete(k)))).then(() => clients.claim())));
