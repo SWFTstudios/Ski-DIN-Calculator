@@ -1,5 +1,5 @@
 /* Keeps the app working without signal: fresh from the network when there is one, the saved copy when there isn't. */
-const C = 'laps-1', SHELL = ['/', '/gear.html', '/hub.css', '/hub.js', '/styles.css', '/app.js', '/din.js', '/gear.js', '/tricks.js', '/clips.js', '/rider.js', '/world.js', '/vendor/three-0.170.0.module.min.js', '/icon.png', '/manifest.webmanifest'];
+const C = 'laps-2', SHELL = ['/', '/gear.html', '/hub.css', '/hub.js', '/styles.css', '/app.js', '/din.js', '/gear.js', '/tricks.js', '/clips.js', '/rider.js', '/world.js', '/vendor/three-0.170.0.module.min.js', '/icon.png', '/manifest.webmanifest'];
 const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 addEventListener('install', e => { skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(SHELL))); });
 addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('laps-') && k !== C).map(k => caches.delete(k)))).then(() => clients.claim())));
@@ -11,3 +11,4 @@ addEventListener('fetch', e => {
   // weak signal: give the network 4 seconds, then use the saved copy
   e.respondWith((async () => { const net = fetch(e.request).then(put); const slow = new Promise(r => setTimeout(r, 4000)).then(saved); try { return await Promise.race([net, slow.then(r => r || net)]); } catch { return await saved() || Response.error(); } })());
 });
+
