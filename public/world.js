@@ -1,3 +1,4 @@
+import {helmet} from './pov.js';
 /* The mountain: one endless run that recycles its trees, lift, jumps and rails around the player.
    Modes: ride (home screen), show (your rider standing), demo (one trick on a loop). */
 import {spawn,advance,animateRide,neutral,release,loadPad,nearby,doubleTap} from './freeride.js';
@@ -146,7 +147,10 @@ export function makeWorld(canvas, { hud, labels }) {
       if (o.spray > .4 && !o.air && !demo.pause) spray(o.x, Math.max(0, o.y), z, o.spray > 1.2 ? 3 : 1); orbit.a += orbit.v * real; orbit.v *= .94;
       const a = orbit.a, e = demo.elevation, r = (tall ? 3.5 : 3.8) * demo.zoom * me.H / 1.75;
       const x = o.x + demo.pan * Math.cos(a), cz = s - demo.pan * Math.sin(a), y = o.y + me.H * .43 + demo.lift;
-      aim(x + Math.sin(a)*r*Math.cos(e), y + Math.sin(e)*r, cz + Math.cos(a)*r*Math.cos(e), x, y, cz, 1);
+      if(demo.eye){
+        const mark=helmet(cam,me,hill,m,demo.d,o,demo.eye,demo.lookX,demo.lookY);
+        demo.drawEye(mark);
+      }else aim(x + Math.sin(a)*r*Math.cos(e), y + Math.sin(e)*r, cz + Math.cos(a)*r*Math.cos(e), x, y, cz, 1);
       layout(s);
     }
     for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; q[1] -= 6 * dt; pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = true;
@@ -154,13 +158,16 @@ export function makeWorld(canvas, { hud, labels }) {
   }
   function drawLabels() { const w = canvas.clientWidth, h = canvas.clientHeight; [{ r: me, el: labels.me }, ...bots].forEach(b => { if (!b.el) return; if (mode !== 'ride' || !b.r || b.r===me) { b.el.hidden = true; return; } v3.set(b.r.root.position.x, b.r.root.position.y + b.r.H * 1.12 + .15, b.r.root.position.z); hill.localToWorld(v3); const dist = v3.distanceTo(cam.position); v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h; b.el.hidden = v3.z > 1 || dist > 42 || dist < 3 || x < 20 || x > w - 20 || y < 95 || y > h - 120; b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }); }
 
-  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); gl.setSize(w, h, false); cam.aspect = w / h; cam.fov = cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
+  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : .1; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
   const once = () => { last = performance.now(); const r = running; running = false; frame(last); running = r; };
   new ResizeObserver(size).observe(canvas);
   /* drag steers on the mountain and turns the camera elsewhere */
   let px = null, py = 0; canvas.addEventListener('pointerdown', e => { px = e.clientX; py = e.clientY; orbit.drag = true; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (px === null) return; const dx = e.clientX - px; if (mode !== 'ride') { const dy = e.clientY - py;
-    if (demo?.panning) {
+    if(demo?.eye){
+      demo.lookX=THREE.MathUtils.clamp(demo.lookX-dx*.006,-1.35,1.35);
+      demo.lookY=THREE.MathUtils.clamp(demo.lookY+dy*.006,-.95,.95);
+    } else if (demo?.panning) {
       demo.pan = Math.max(-1.5,Math.min(1.5,demo.pan + dx*.007));
       demo.lift = Math.max(-.7,Math.min(.7,demo.lift + dy*.007));
     } else {
@@ -192,6 +199,13 @@ export function makeWorld(canvas, { hud, labels }) {
     cancel(){neutral(P);},
     show() { mode = 'show'; clearDemo(); speed = 1; hideBots(); orbit.a = me?.board ? -.9 : .45; snap = true; if (!running) once(); },
     demo(m, update) { speed = 1; clearDemo(); mode = 'demo'; hideBots(); const k = m.box || m.kind === 'rail' ? 'rail' : m.kind; demo = { m: {...m, guide:true}, update, lo:0, hi:RUN[m.kind] || 30, pan:0, lift:0, elevation:.22, zoom:1, d: 0, g: ['jump', 'rail', 'drop', 'bumps', 'gates'].includes(k) ? feature(k, m) : m.bumps ? feature('bumps') : m.trees ? feature('trees') : null }; orbit.a = ['carve', 'gates', 'leaf', 'powder', 'short', 'bumps', 'wedge', 'slip', 'switch'].includes(m.kind) ? .55 : 1.25; snap = true; if (still) { demo.d = m.kind === 'jump' ? 13.5 : m.kind === 'rail' ? 13 : 12; demo.pause = true; } if (!running) once(); },
+    eye(mode,drawEye) {
+      if(!demo)return;
+      Object.assign(demo,{eye:mode,drawEye,lookX:0,lookY:0});
+      me.head.visible=!mode;
+      cam.up.set(0,1,0);orbit.v=0;snap=true;size();
+      if(running&&demo.pause)once();
+    },
     camera(action) {
       if (!demo) return;
       if (action==='pan') demo.panning=!demo.panning;
@@ -216,6 +230,6 @@ export function makeWorld(canvas, { hud, labels }) {
     run(v) { if (v === running) return; running = v; last = performance.now(); if (v) raf = requestAnimationFrame(frame); else cancelAnimationFrame(raf); }, still(v) { still = v; }, isStill: () => still
   };
   function hideBots() { bots.forEach(b => b.r.root.visible = b.r.shadow.visible = false); }
-  function clearDemo() { me?.diagram(false); if (demo?.g) { demo.g.traverse(o => o.geometry?.dispose()); demo.g.removeFromParent(); } demo = null; }
+  function clearDemo() { const eye=demo?.eye; if(me)me.head.visible=true;me?.diagram(false); if (demo?.g) { demo.g.traverse(o => o.geometry?.dispose()); demo.g.removeFromParent(); } demo = null; if(eye){cam.up.set(0,1,0);cam.near=.1;cam.fov=cam.aspect<.7?58:48;cam.updateProjectionMatrix();} }
 }
 

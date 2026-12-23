@@ -29,7 +29,8 @@ const online = c => ({ ...c, away: true, thumb: c.thumb ? `/api/clip/${c.id}/thu
 const myClips = () => [...localClips(), ...CLOUD.all().filter(c => !clips.some(l => l.id === c.id)).map(online)].sort((a, b) => b.at - a.at);
 const guestRider = () => ({ sport: guest.sport, goofy: guest.goofy, ...guest.look, poles: guest.disc !== 'park' });
 const polesOn=()=>S.poles ?? (S.disc!=='park');
-const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, jacket: S.jacket, pants: S.pants, helmet: S.helmet, skin: S.skin, poles: polesOn(), assist:S.assist }; };
+let studyFit=null;
+const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, jacket: S.jacket, pants: S.pants, helmet: S.helmet, skin: S.skin, poles: polesOn(), assist:S.assist, ...(view==='trick'?studyFit:null) }; };
 const B = (name, sport, look, ids) => ({ name, sport, ...look, ids, bag: ids.map(i => byId[i].motion), want: ['jump', 'rail'], poles: false });
 const BOTS = [
   { ...B('Pip', 'ski', { cm: 168, kg: 62, jacket: '#1b46d1', pants: '#f4f6ff', helmet: '#101a3c', skin: '#8a5a3c' }, ['pop', 'safety', '180', 'box', 'slide']), lane: 5, v: 6.6 },
@@ -41,12 +42,64 @@ const motions = { ride: () => W.ride(), me: () => W.show(), u: () => W.show(), t
   const label=$('support');
   if(label.textContent!==support)label.textContent=support||'';
 }) };
+let pov=false, eyeMode='line';
+const mark=$('eyeMark'),markText=mark.querySelector('b');
+function traceEye(point){
+  mark.style.left=(point.visible?point.x:50)+'%';
+  mark.style.top=(point.visible?point.y:44)+'%';
+  mark.classList.toggle('away',!point.visible);
+  mark.classList.toggle('horizon',point.scan);
+  mark.style.setProperty('--roll',point.line+'rad');
+  if(markText.textContent!==point.label)markText.textContent=point.label;
+}
+function applyEye(){
+  W.guide(!pov && document.querySelector('[data-cam=guide]').getAttribute('aria-pressed')==='true');
+  W.eye(pov?eyeMode:null,traceEye);
+}
+function showEye(on,mode='line'){
+  pov=on;eyeMode=mode;
+  $('eyeHud').hidden=!pov;
+  document.body.classList.toggle('helmet',pov);
+  $('eyeToggle').textContent=pov?'Orbit':'POV';
+  $('eyeToggle').setAttribute('aria-pressed',pov);
+  $('legend').hidden=pov||document.querySelector('[data-cam=guide]').getAttribute('aria-pressed')!=='true';
+  document.querySelectorAll('[data-eye]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.eye===mode));
+  if(W&&view==='trick')applyEye();
+  updateCue();
+}
+function updateCue(phase){
+  if(!phase&&view==='trick')phase=chapters(byId[trickId])[step];
+  $('eyeCue').textContent=eyeMode==='scan'?'Follow the dashed horizon. Drag to scan across the slope.':
+    eyeMode!=='line'?'Study the space under the arm. Switch to Line to follow the riding cue.':
+    phase?phase.eyes:'Drag to look around. Tap › to study one phase.';
+}
+$('eyeFit').onclick=()=>{
+  const r=rider(),board=r.sport==='board';
+  openSheet(`<form id="fitForm"><h2>Helmet fit</h2>
+    <p>Starts with Gear and Me. Try another build for this study session without changing your binding settings.</p>
+    <div class="form"><label>Height · cm<input name="height" type="number" min="90" max="215" step="any" required inputmode="decimal" value="${Math.round(r.cm)}"></label>
+    <label>Weight · kg<input name="weight" type="number" min="15" max="200" step="any" required inputmode="decimal" value="${Math.round(r.kg)}"></label>
+    ${board?`<label class="full">Stance<select name="foot"><option value="regular">Regular · left leads</option><option value="goofy" ${r.goofy?'selected':''}>Goofy · right leads</option></select></label>`:''}</div>
+    <p class="soft">Eye height follows your pose. Body width is estimated from height and weight.</p>
+    <div class="row"><button type="button" id="profileFit">Use profile</button><button class="main">Apply</button></div></form>`);
+  function change(fit){
+    studyFit=fit;shut();W.setMe(rider());applyEye();drawTrick();
+  }
+  $('profileFit').onclick=()=>change(null);
+  $('fitForm').onsubmit=e=>{
+    e.preventDefault();const values=new FormData(e.target);
+    change({cm:+values.get('height'),kg:+values.get('weight'),goofy:board?values.get('foot')==='goofy':r.goofy});
+  };
+};
+$('eyeToggle').onclick=()=>showEye(!pov);
+$('eyeBack').onclick=()=>selectStep(step-1);
+$('eyeNext').onclick=()=>$('next').click();
 function sync3d() { if (!W) return; document.body.dataset.view = view; const on = view !== 'tricks'; if (view==='tricks') {
     W.run(false);
     W.show();
     return;
   }
-  if (on) { motions[view](); if(view==='trick'&&!$('legend').hidden) W.guide(true); if(view==='trick' && step>=0) selectStep(step); $('play').textContent = W.paused() ? 'Play' : 'Pause'; } W.run(on && !document.hidden && !(view === 'ride' && paused) && !W.isStill()); }
+  if (on) { motions[view](); if(view==='trick'&&pov)applyEye();else if(view==='trick'&&!$('legend').hidden) W.guide(true); if(view==='trick' && step>=0) selectStep(step); $('play').textContent = W.paused() ? 'Play' : 'Pause'; } W.run(on && !document.hidden && !(view === 'ride' && paused) && !W.isStill()); }
 async function start3d() {
   try {
     const m = await import('./world.js'); const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
@@ -60,7 +113,7 @@ const redraw = () => { if (W) { W.setMe(rider()); W.meTag.firstChild.textContent
 
 /* ---------- pages ---------- */
 /* Distances in rider.js space. Short loops automatically stretch to a watchable duration. */
-const chapters=t=>studySteps(t,S.goofy);
+const chapters=t=>studySteps(t,studyFit?.goofy??S.goofy);
 function references(t) {
   const m=t.motion, board=t.sport==='board', links=[];
   const rei=(label,slug)=>links.push(['REI · '+label,'https://www.rei.com/learn/expert-advice/'+slug+'.html']);
@@ -141,6 +194,9 @@ function selectStep(i,seek=true){
     `<span class="chapterNo">FULL RUN</span><strong>Watch the line</strong><p>Follow the rider once. Pick a moment to loop in slow motion.</p>`;
   $('phaseLabel').textContent=phase?phase.title:'Full run';
   $('outline').hidden=!!phase;
+  $('eyePhase').textContent=phase?(step+1)+' / '+steps.length+' · '+phase.title:t.name+' · Full run';
+  updateCue(phase);
+  $('eyeBack').disabled=step<0;
   $('next').textContent=step<0?'Start steps →':step===steps.length-1?'Full run':'Next →';
   if(seek&&window.scrollY>0)window.scrollTo(0,0);
   const tab=document.querySelector('.steps [data-step="'+step+'"]');
@@ -278,6 +334,7 @@ function drawTrick() {
   <div id="outline">${steps.map((x,i)=>`<button data-step="${i}"><span>0${i+1}</span>${esc(x.title)}<span>↗</span></button>`).join('')}</div>
   ${t.note||t.level>=4||t.motion.kind==='rail'?`<p class="caution">${t.note|| (t.level>=4?'Advanced study only. Work with a qualified coach.':'Start on a low, wide park box with a coach. Inspect it first. Avoid street rails.')}</p>`:''}
   <div class="seg wide" role="group" aria-label="Your progress">${STAT.map((l, i) => `<button data-v="${i}" id="s-${i}" aria-pressed="${s === i}">${l}</button>`).join('')}</div>
+  <details><summary>Helmet camera fit</summary><p>${Math.round(rider().cm)} cm · ${Math.round(rider().kg)} kg · ${t.sport==='board'?(rider().goofy?'Goofy':'Regular'):'Skis'}${t.motion.sw?' · Switch':''}</p><p>${!studyFit&&(!gear().inches||!gear().lb)?'Missing measurements use defaults. ':''}Height sets the camera position with your pose. Weight affects estimated body proportions. Set measurements in <a href="/gear.html">Gear</a> and board stance in <a href="#me">Me</a>.</p><p>Line tracks a visual reference. Horizon provides a level guide. L gap and R gap inspect the space under each arm. These are simulated views, not measured eye movements.</p></details>
   <details><summary>Troubleshooting & sources</summary><p>${esc(t.fix)}</p>
   ${t.motion.kind==='rail'&&t.motion.in?`<div class="forum"><b>Rider discussion</b><p>${t.sport==='ski'?'Sliding off early? Compare your direction of travel before and after takeoff. The skis turn across the rail while your body keeps moving along it.':'Unwinding early? Pause at contact and compare the shoulders with the board. Check whether the upper body has already turned past the exit.'}</p><a target="_blank" rel="noopener" href="https://www.reddit.com/r/${t.sport==='ski'?'Freeskiing/comments/1iqjbnl':'snowboardingnoobs/comments/1wwhv2w/tips_on_backside_boardslides/'}">Read the discussion ↗</a></div>`:''}
   <p class="soft">These are study cues. The model illustrates joint motion, without measured forces or motion capture. Links cover the technique family and may show a different variation.</p>${refs}</details>
@@ -308,7 +365,10 @@ function route() { if(view==='ride')clearPads(); if (/^#signin=/.test(location.h
   $('timeline').value=0;
   document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed','false'));
   $('legend').hidden=true;document.body.classList.remove('tallStudy');document.querySelector('[data-cam=tall]').textContent='Tall';
-  const was = view, h = location.hash.slice(1), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['ride', 'tricks', 'me'].includes(h) ? h : 'tricks', same = v === view; view = v; document.body.dataset.view = v; if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
+  const direct=location.hash.startsWith('#pov-');
+  const was = view, h = location.hash.slice(1).replace(/^pov-/,'t-'), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['ride', 'tricks', 'me'].includes(h) ? h : 'tricks', same = v === view; view = v; document.body.dataset.view = v; if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
+  showEye(!!t&&direct);
+  if(W&&studyFit&&(was==='trick')!==(v==='trick'))W.setMe(rider());
   if (t && t.sport !== S.sport) { S.sport = t.sport; save(); if (W) W.setMe(rider()); } draw[v](); $('demoBar').hidden = v !== 'trick' || !W;
   document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (v === 'trick' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); sync3d(); }
 addEventListener('scroll', () => { if (view === 'tricks') route.y = scrollY; }, { passive: true });
@@ -360,6 +420,8 @@ document.addEventListener('click', async e => {
   else if (d.back !== undefined) location.hash = 'tricks'; else if (d.edit !== undefined) editSheet(); else if (d.quick !== undefined) quickSheet(); else if (d.clip) clipSheet(d.clip);
   else if(d.step!==undefined) selectStep(+d.step);
   else if(d.skip) scrub(+d.skip,true);
+  else if(d.eye)showEye(true,d.eye);
+  else if(d.cam==='reset'&&pov)showEye(true);
   else if(d.cam==='guide'||d.cam==='tall'){
     const on=b.getAttribute('aria-pressed')!=='true';
     b.setAttribute('aria-pressed',on);

@@ -109,6 +109,7 @@ export function makeRider(o) {
   const chest = mesh(new THREE.CapsuleGeometry(.092 * H * g, L.torso * .62, 6, 14), C.jacket, torso); chest.scale.set(1.16, 1, .86); chest.position.y = L.torso * .52;
   const hem = mesh(new THREE.CylinderGeometry(.1 * H * g, .112 * H * g, .13 * H, 14), C.jacket, torso); hem.scale.z = .88; hem.position.y = .02 * H;
   const seat = mesh(new THREE.SphereGeometry(.098 * H * g, 14, 10), C.pants, torso); seat.scale.set(1.1, .8, .95); seat.position.y = -.03 * H;
+  const windows=[V(),V()];
   const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + .085 * H;
   const face = mesh(new THREE.SphereGeometry(.066 * H, 16, 12), C.skin, head); face.position.set(0, -.012 * H, .008 * H);
   const lid = mesh(new THREE.SphereGeometry(.082 * H, 18, 12, 0, Math.PI * 2, 0, Math.PI * .56), C.helmet, head); lid.position.y = .008 * H;
@@ -218,6 +219,7 @@ export function makeRider(o) {
         touch.gap[i] = miss;
       } else touch.gap[i] = 0;
       to = reach(sh, to, arm); const e = joint(sh, to, L.up, L.fore, V(s * .5, -.6, -.7)); place(a, sh, e); place(b, e, to); hand.position.copy(to);
+      windows[i].copy(e).lerp(to,.4+.45*(g-1)).lerp(at(s*R.sh,L.torso*.09,H*(.07+.17*(g-1))),.43);
       if (poles[i]) { const len=H*.66, down=Math.min(len-.02,to.y-.02);
         const reachZ=Math.sqrt(Math.max(0,len*len-down*down));
         const tip=V(to.x+s*.05,to.y-down,to.z-reachZ); poles[i].visible = K <= .2; place(poles[i], to, tip); }
@@ -225,7 +227,7 @@ export function makeRider(o) {
     return touch;
   }
   pose({});
-  return { root, spin, inner, body, pose, diagram, touch, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); root.removeFromParent(); } };
+  return { root, spin, inner, body, head, windows, pose, diagram, touch, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */

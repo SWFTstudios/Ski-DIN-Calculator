@@ -213,3 +213,25 @@ body.tallStudy[data-view=trick]{--screen:calc(100svh - var(--dock))}
 #legend span:last-of-type:before{background:#ff7210}
 #support:not(:empty){font-size:12px}
 @media(max-width:420px){#v-trick{padding-inline:12px}.steps button{border-radius:9px}}
+/* Eye-level lessons. The projection layer follows the canvas, above transport. */
+#demoBar .camera button{padding-inline:clamp(6px,2.2vw,12px)}
+#demoBar #eyeToggle{background:#153cb9;color:white;letter-spacing:.03em}
+body.helmet[data-view=trick]{--screen:calc(100svh - var(--dock))}
+.helmet #demoBar .studyTools,.helmet [data-cam=pan],.helmet [data-cam=zoom]{display:none}
+#eyeHud{position:absolute;inset:0 0 76px;overflow:hidden;box-shadow:inset 0 0 58px #041d4261;pointer-events:none}
+#sight,#eyeStep{position:absolute;display:flex;align-items:center;gap:4px;background:#081933e8;color:#fff;border:1px solid #ffffff33;border-radius:18px;backdrop-filter:blur(10px)}
+#sight{top:calc(63px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);padding:3px;white-space:nowrap}
+#demoBar #sight button,#demoBar #eyeStep button{background:none;color:#fff;min-width:46px}
+#demoBar #sight [aria-pressed=true]{background:#dbff71;color:#12213c;border-radius:14px}
+#eyeStep{bottom:8px;left:50%;transform:translateX(-50%);width:min(96%,490px);padding:9px 0;font-size:14px;line-height:1.32}
+#eyeStep div{flex:1}
+#eyeStep small{display:block;color:#dbff71;font-weight:700;letter-spacing:.04em;margin-bottom:3px}
+#demoBar #eyeStep button{font-size:26px;padding:0}
+#eyeMark{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;display:grid;place-items:center}
+#eyeMark i{width:28px;height:28px;border:2px solid #dcff67;border-radius:50%;box-shadow:0 0 0 1px #09214499,0 0 0 6px #dbff713d;display:grid;place-items:center}
+#eyeMark i:after{content:"";width:5px;height:5px;border-radius:50%;background:#dcff67;box-shadow:0 0 0 1px #09214499}
+#eyeMark b{position:absolute;bottom:calc(100% + 8px);white-space:nowrap;background:#091931ed;color:white;font-size:13px;padding:5px 10px;border-radius:10px}
+#eyeMark.away i{visibility:hidden}
+#eyeMark.horizon:before{content:"";position:absolute;width:75vw;border-top:2px dashed #dcff67;transform:rotate(var(--roll));filter:drop-shadow(0 1px 1px #183451)}
+@media(max-height:500px){#sight{top:7px}#eyeStep{padding:1px}#eyeCue{display:none}}
+body:not(.helmet) #eyeFit{display:none} #eyeFit{margin-left:auto} #demoBar #sight button{padding:5px 9px} @media(max-width:370px){#demoBar .camera button{padding-inline:5px;font-size:12px}}
