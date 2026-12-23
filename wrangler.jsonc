@@ -1,0 +1,7 @@
+{
+  "name": "ski-din-calculator",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "rules": [{ "type": "Text", "globs": ["**/public/*.html", "**/public/*.css", "**/public/*.js"], "fallthrough": false }]
+}
