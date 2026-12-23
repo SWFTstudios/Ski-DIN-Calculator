@@ -1,0 +1,1 @@
+{ "name": "Laps", "short_name": "Laps", "description": "Ski and snowboard tricks, gear and progress", "start_url": "/", "display": "standalone", "background_color": "#1b46d1", "theme_color": "#1b46d1", "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }] }
