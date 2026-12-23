@@ -120,3 +120,47 @@ details{border-top:1px solid var(--line);padding:0 0 5px}summary{padding:14px 0;
 #hello{overflow-wrap:anywhere}
 @media(max-width:360px){#v-ride header{padding-inline:8px}#hello span{display:none}.camera button{font-size:13px!important;padding:6px!important}}
 @media(min-width:900px){body[data-view=tricks] main,body[data-view=trick] main,body[data-view=me] main{pointer-events:none}main>section{pointer-events:auto}}
+
+/* Full-screen touch deck */
+body[data-view=ride]{overflow:hidden;overscroll-behavior:none}
+body[data-view=ride] .dock,body[data-view=ride] #labels{display:none}
+body[data-view=ride] #stage,body[data-view=ride] #v-ride{inset:0;height:100dvh}
+#v-ride{--glass:rgba(12,26,53,.82);--edge:1px solid #ffffff52;--safe:calc(env(safe-area-inset-top,0px) + 12px);color:white;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#v-ride header{padding:var(--safe) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));gap:6px;justify-content:center;align-items:center}
+#v-ride header button,.telemetry,#runInfo{background:var(--glass);box-shadow:0 4px 18px #0b18301c;border:var(--edge);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#v-ride header button{padding:0;width:44px;height:44px;border-radius:50%;font:600 19px system-ui;color:white;flex:none}
+#v-ride #exitRide{font-size:32px;line-height:1;padding-bottom:5px}
+#v-ride #pause{font-size:15px}
+.telemetry{display:flex;align-items:center;justify-content:center;gap:5px;height:44px;border-radius:28px;max-width:240px;flex:1;padding:0 7px}
+.telemetry b{font:700 clamp(15px,4.5vw,22px)/1 Saira,system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.4px}
+.telemetry span{color:#bfcee4;font-size:11px}
+.telemetry i{height:17px;border-left:1px solid #ffffff47;margin:0 3px}
+#points{color:#ffac74}
+#runInfo{width:fit-content;max-width:90%;border-radius:16px;margin:8px auto;text-align:center;padding:7px 15px}
+#runInfo small{display:block;font:600 10px system-ui;letter-spacing:1.5px;color:#c6d7ef;text-transform:uppercase;max-width:225px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#surface{font:600 15px Saira,system-ui;text-transform:capitalize}
+#called{color:#ffb17c;text-shadow:none;font-size:16px;min-height:0;margin:0}#called:empty{display:none}
+#v-ride .game{--diam:clamp(112px,33vw,146px);position:absolute;inset:auto max(5vw,env(safe-area-inset-right)) calc(19px + env(safe-area-inset-bottom)) max(5vw,env(safe-area-inset-left));display:flex;justify-content:space-between;max-width:none;margin:0}
+#v-ride.mirror .game{flex-direction:row-reverse}
+.game>div{display:grid;justify-items:center;gap:8px}
+#v-ride .game button{--fill:0deg;display:grid;place-items:center;position:relative;isolation:isolate;width:var(--diam);height:var(--diam);border-radius:50%;padding:0;border:2px solid #ffffffcc;touch-action:none;box-shadow:0 4px 14px #081d422e;background:radial-gradient(circle,#10244ad1 67%,transparent 68%),conic-gradient(#ff713b var(--fill),#263e689c 0)}
+.game button:before,.game button:after{content:'';position:absolute;inset:10%;background:linear-gradient(#fff9,#fff9) center/2px 100% no-repeat;mask-image:linear-gradient(black 8%,transparent 8% 92%,black 92%)}
+.game button:after{rotate:90deg}
+#v-ride .game i{display:grid;place-items:center;width:52%;height:52%;background:#f2f7ff;color:#142441;border:1px solid #fff9;font:700 15px Saira,system-ui;pointer-events:none;border-radius:50%;box-shadow:0 3px 10px #0315354d;z-index:1}
+#v-ride #hop i{background:#ff6936;color:#111b35}
+.game span{background:var(--glass);color:#fff;border-radius:18px;font:600 12px system-ui;padding:5px 11px}
+.rideSettings{display:grid;gap:10px}.rideSettings p{margin:0;font-size:15px}.rideSettings button{flex:1}
+@media(orientation:landscape) and (max-height:560px){
+  #v-ride{--safe:max(6px,env(safe-area-inset-top))}
+  #v-ride .game{--diam:clamp(96px,32dvh,132px);bottom:max(7px,env(safe-area-inset-bottom));inset-inline:max(6vw,env(safe-area-inset-left)) max(6vw,env(safe-area-inset-right))}
+  #runInfo{padding:4px 12px;margin:4px auto}#runInfo small{display:none}.game>div{gap:3px}
+}
+.rideSettings label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--soft)}
+.rideSettings .settingsPair{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin-bottom:8px}
+.rideSettings .brand{position:sticky;top:-22px;background:var(--bg);padding:10px 0;z-index:2}
+.rideSettings select{padding-inline:7px;font-size:16px}
+.rideSettings details p{margin:0 0 12px}
+.rideSettings details{padding:0}
+#matchPanel{display:grid;gap:10px;overflow-wrap:anywhere}
+#matchPanel .brand{position:static}
+.game span{white-space:nowrap}

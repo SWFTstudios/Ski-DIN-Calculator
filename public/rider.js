@@ -75,10 +75,17 @@ export function makeRider(o) {
   function pose(p) {
     markers.forEach((m,i) => { m.visible = p.outside === (i ? -1 : 1); });
     const cr = clamp(p.crouch ?? .35), wide = board ? .25 * H / 1.78 : mix(.095, .15, p.wide ?? .4) * H / 1.75, fz = p.footZ || [0, 0], lift = p.lift || [0, 0];
+    const hold=p.grabK||0;
+    if(!board && p.grab==='japan') {
+      lift[0]=.25*hold;fz[0]=-.25*hold;fz[1]=.2*hold;
+    }
+    if(!board && p.grab==='blunt') {
+      lift[0]=.22*hold;fz[0]=-.12*hold;
+    }
     const feet = [1, -1].map((s, i) => V(s * wide, 0, fz[i]));
-    boots.forEach((G, i) => { G.position.set(feet[i].x, lift[i] || 0, feet[i].z); G.rotation.y = board ? (i ? -1 : 1) * .18 : -(i ? -1 : 1) * (p.wedge || 0); G.rotation.x = board ? 0 : (p.tips || 0); G.rotation.z = board ? 0 : (p.cross || 0) * (i ? 0 : 1); });
-    const hipY = base + (L.thigh + L.shin) * (1 - .46 * cr) * .985, hip = V((p.hipX || 0) * H, hipY, -(.03 + .15 * cr) * H * (board ? .8 : 1) + (fz[0] + fz[1]) / 2);
-    const leanA = (.12 + .72 * cr) * (board ? .72 : 1) + (p.lean || 0);
+    boots.forEach((G, i) => { G.position.set(feet[i].x, lift[i] || 0, feet[i].z); G.rotation.y = board ? (i ? -1 : 1) * .18 : (i ? -1 : 1) * (Math.abs(p.skate || 0)*.38 - (p.wedge || 0)); G.rotation.x = board ? 0 : (p.tips || 0)+(i===0 && p.grab==='blunt'?1.02*hold:0); G.rotation.z = board ? 0 : (p.cross || 0) * (i ? 0 : 1); });
+    const hipY = base + (L.thigh + L.shin) * (1 - .46 * cr) * .985, hip = V((p.hipX || 0) * H, hipY, -(.03 + .15 * cr) * H * (board ? .8 : 1) + (fz[0] + fz[1]) / 2 + (p.shift || 0));
+    const leanA = (p.grab==="blunt"?-.65*hold:0)+(.12 + .72 * cr) * (board ? .72 : 1) + (p.lean || 0);
     torso.position.copy(hip); torso.rotation.set(leanA, 0, p.tilt || 0, 'YXZ'); torso.rotation.y = p.twist || 0;
     head.rotation.set(-leanA * .72 + (p.nod || 0), clamp(p.look || 0, -1.35, 1.35), 0);
     torso.updateMatrix();
@@ -88,15 +95,28 @@ export function makeRider(o) {
     arms.forEach(([a, b, hand], i) => {
       const s = i ? -1 : 1, sh = at(s * R.sh * 1.12, L.torso * .86, 0);
       let to = at(s * (R.sh + (.1 + .13 * flap) * H), L.torso * (.42 + .42 * flap), (board ? .08 : .19) * H);
+      if(p.counter){
+        to.y+=s*p.counter*.11;
+        to.z-=p.counter*H*(.12+s*.035);
+        to.x+=s*Math.abs(p.counter)*.07;
+      }
+      if (p.push) {
+        const swing=(p.beat+1)*.5;
+        to.lerp(at(s*R.sh*1.45,L.torso*(.08+.57*swing),H*(swing*.47-.17)),p.push);
+      } else if(p.skate) to.z-=s*p.skate*.32;
       const T = kind && gk > 0 ? grabAt(kind, s) : null; if (T) to = to.clone().lerp(T, ease(gk)); else if (kind && gk > 0) to = to.clone().lerp(at(s * (R.sh + .27 * H), L.torso * 1.05, -.03 * H), ease(gk));
       to = reach(sh, to, L.up + L.fore - .004); const e = joint(sh, to, L.up, L.fore, V(s * .5, -.6, -.7)); place(a, sh, e); place(b, e, to); hand.position.copy(to);
-      if (poles[i]) { const tip = V(to.x + s * .05, Math.max(.05, to.y - H * .5), to.z - H * .42); poles[i].visible = !(kind && gk > .2); place(poles[i], to, tip); }
+      if (poles[i]) { const len=H*.66, down=Math.min(len-.02,to.y-.02);
+        const reachZ=Math.sqrt(Math.max(0,len*len-down*down));
+        const tip=V(to.x+s*.05,to.y-down,to.z-reachZ); poles[i].visible = !(kind && gk > .2); place(poles[i], to, tip); }
     });
   }
   // s: +1 left hand, -1 right hand. Regular boarders ride left foot forward, so the back hand is the right one.
   function grabAt(kind, s) {
     const front = o.goofy ? -1 : 1, wide = board ? .25 * H / 1.78 : .11, y = base;
-    if (!board) return { safety: s === 1 ? V(wide + .1, y, -.02) : null, mute: s === -1 ? V(wide + .06, y, .22) : null }[kind];
+    if (!board) return {
+      japan:s===-1?V(wide-.055,y+.22,-.22):null,
+      blunt:s===1?V(wide,y+.83,-.52):null, safety: s === 1 ? V(wide + .1, y, -.02) : null, mute: s === -1 ? V(wide + .06, y, .22) : null }[kind];
     return { indy: s === -front ? V(0, .05, .14) : null, mute: s === front ? V(front * .06, .05, .14) : null, melon: s === front ? V(front * .08, .05, -.14) : null, method: s === front ? V(front * .1, .05, -.15) : null }[kind];
   }
   pose({});
@@ -125,12 +145,13 @@ export function perform(r, m, d, t, dir = 1) {
       const [k, y] = isDrop ? air(from, to, 2.6, 0, .7) : air(from, to, JUMP.h, jumpGround(JUMP.land), 1.15 + big / 620);
       const turn = clamp((k - .02) / .93), kk = mix(turn, ease(turn), .45); // most of the turn at a steady rate, like the real thing
       if (d < from) { out.y = isDrop ? 2.6 : jumpGround(d); p.crouch = mix(.35, .72, ease((d - from + 5) / 3.4)) - .5 * ease((d - from + 1.2) / 1.2); slope = isDrop ? 0 : -.32 * ease((d - 7) / 3); p.twist = -Math.sign(m.spin || 0) * .5 * ease((d - from + 4) / 3); }
-      else if (k < 1) { out.y = y; out.yaw = rad(m.spin || 0) * kk * (B ? goofy : 1); pitch = rad(m.flip || 0) * kk; slope = mix(isDrop ? 0 : -.32, isDrop ? .02 : .12, k); tilt = rad(m.cork || 0) * Math.sin(Math.PI * k);
+      else if (k < 1) { out.y = y; out.yaw = rad(m.spin || 0) * kk * (B ? goofy : 1); pitch = rad(m.flip || 0) * kk; slope = mix(isDrop ? 0 : -.32, isDrop ? .02 : .12, k); tilt = Math.sign(m.spin || 1) * rad(m.cork || 0) * Math.sin(Math.PI * k);
         const tuck = Math.sin(Math.PI * clamp((k - .05) / .85)); p.crouch = mix(.12, big || m.grab || isDrop ? .86 : .5, tuck); p.arms = m.grab ? .9 : .55; p.grab = m.grab; p.grabK = m.grab ? clamp(Math.sin(Math.PI * clamp((k - .12) / .72)) * 2.2) : 0; p.twist = Math.sign(m.spin || 0) * .5 * (1 - k); p.cross = m.grab === 'mute' && !B ? .16 * p.grabK : 0; if (m.grab === 'method') { p.lean = -.5 * p.grabK; tilt += .5 * p.grabK * goofy; } out.air = 1; }
       else { out.y = isDrop ? 0 : jumpGround(d); out.yaw = rad(m.spin || 0) * (B ? goofy : 1); p.crouch = mix(.86, .35, ease((d - to) / 4)); slope = isDrop ? 0 : .12 * (1 - ease((d - to) / 4)); out.spray = d < to + 2 ? 1 : 0; p.arms = .6; }
       break; }
     case 'rail': {
       const a = m.in || 0, b = m.out || 0, f = B ? goofy : 1, [k1, y1] = air(RAIL.hop, RAIL.on, .34, RAIL.h, .32 + Math.max(0, Math.abs(a) - 90) / 420), [k3, y3] = air(RAIL.off, RAIL.down + Math.max(0, Math.abs(b) - 90) / 260, RAIL.h, 0, .22 + Math.max(0, Math.abs(b) - 90) / 420);
+      if(m.side) out.x=-m.side*f*1.13*(1-ease(k1));
       out.yaw = rad(a * ease(clamp((k1 - .15)/.85)) + b * ease(k3)) * f; const sideways = Math.abs(a) > 0 ? 1 : 0;
       if (d < RAIL.hop) { out.y = .34 * ease((d - 6) / 2); p.crouch = mix(.35, .7, ease((d - 4) / 3)) - .45 * ease((d - 7.2) / .8); }
       else if (k1 < 1) { out.y = y1; p.crouch = mix(.25,.55,k1); p.arms = .8; out.air = 1; }
