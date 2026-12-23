@@ -5,6 +5,7 @@ Work out a ski binding release setting from weight, height, age, how you ski and
 Open `public/index.html` in a browser. There is no build step, and entries and photos stay on the device.
 
 - `public/din.js`: the release chart and photo-measuring maths, with no page code
+- `public/gear.js`: ski and boot brand and model names for the pickers
 - `public/app.js`, `public/styles.css`: the page
 - `node --test`: runs the tests
 - `npx wrangler deploy`: publishes to Cloudflare Workers (`src/worker.js` serves `public/`)

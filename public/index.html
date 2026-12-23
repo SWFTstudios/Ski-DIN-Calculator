@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ski DIN calculator</title>
-<meta name="claude:search" content="Ski binding DIN calculator and gear fit check. Enter weight, height, age, skiing style and boot sole length to get a release setting, then check skis, boots, mount point and binding compatibility. Includes guided photo measuring, a step-by-step binding setup checklist and a park trick ladder. Cobalt and white with a live drawing of the ski.">
+<meta name="claude:search" content="Ski binding DIN calculator and gear fit check. Enter weight, height, age, skiing style, boot sole length and ski and boot models to get a release setting, then check skis, boots, mount point and binding compatibility. Includes guided photo measuring, a step-by-step binding setup checklist and a park trick ladder. Cobalt and white with a live drawing of the ski.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Saira:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="styles.css">
@@ -31,7 +31,7 @@
   <div class="tabs scroll" id="tabs" role="tablist" aria-label="Setup steps"></div>
   <div class="two">
     <form id="form" autocomplete="off"></form>
-    <aside><h3>Setup check</h3><ul id="checks"></ul></aside>
+    <aside><h3>Setup check</h3><p id="gearNames" hidden></p><ul id="checks"></ul></aside>
   </div>
 </div></section>
 
@@ -79,5 +79,5 @@
 </div></section>
 </main>
 <footer class="band pale"><div class="wrap"><p>Chart values match the LOOK 2022/23 and Marker 2020/21 technical charts. Your binding maker’s manual wins if it differs. Ski length, width, flex and mount advice are common rules of thumb. This is a guide, not a certified binding inspection.</p></div></footer>
-<script src="din.js"></script><script src="app.js"></script>
+<script src="din.js"></script><script src="gear.js"></script><script src="app.js"></script>
 </body></html>

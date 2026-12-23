@@ -3,7 +3,8 @@ const $ = id => document.getElementById(id);
 const KEY = 'ski-din-v1';
 // Opens on a worked park-skier example; `mine` records which sample values the person has replaced.
 const SAMPLE = { units: 'us', tab: 'you', lb: 190, inches: 71.75, age: 'mid', type: 3, style: 'park', bsl: 315, sole: 'gripwalk', foot: 27.5, bootSize: 27.5, flex: 110,
-  len: 177, tip: 118, waist: 88, tail: 110, twin: 'yes', mount: -2, min: 4, max: 13, takes: 'gw', brake: 90, mine: {}, now: {}, steps: {}, tricks: {}, goal: '540' };
+  len: 177, tip: 118, waist: 88, tail: 110, twin: 'yes', mount: -2, min: 4, max: 13, takes: 'gw', brake: 90, mine: {}, now: {}, steps: {}, tricks: {}, goal: '540',
+  skiBrand: '', skiModel: '', skiYear: '', bootBrand: '', bootModel: '', bootYear: '' };
 const EMPTY = { ...SAMPLE, lb: null, inches: null, age: '', type: 0, style: '', bsl: null, sole: '', foot: null, bootSize: null, flex: null, len: null, tip: null, waist: null, tail: null, twin: '', mount: null, min: null, max: null, takes: '', brake: null };
 let S = structuredClone(SAMPLE), R;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -13,6 +14,8 @@ const us = () => S.units === 'us';
 
 /* ---------- form ---------- */
 const num = (k, unit, min, max, step = 1) => ({ k, unit, min, max, step });
+const gearName = g => [S[g + 'Brand'], S[g + 'Model'], S[g + 'Year']].map(v => String(v || '').trim()).filter(Boolean).join(' ');
+const nameField = (g, lab, hint) => ({ lab, name: g, hint });
 const TABS = {
   you: ['You', () => [
     { lab: 'Weight', ins: [us() ? num('lb', 'lb', 22, 500) : num('kg', 'kg', 10, 227, .5)], hint: 'Your body weight without gear.' },
@@ -22,12 +25,14 @@ const TABS = {
     { lab: 'How you ski', k: 'type', opts: [[1, 'Easy', 'Slow, gentle runs. Also pick this if you’re new.'], [2, 'Moderate', 'Varied speed and terrain, in control.'], [3, 'Aggressive', 'Fast, steep or hard landings.']], hint: 'Between two? Pick the lower one. If the ski comes off without a fall, check the binding fit before raising the number.' },
     { lab: 'What you ski most', k: 'style', opts: [['park', 'Park'], ['groom', 'Groomers'], ['all', 'All-mountain'], ['powder', 'Powder']], hint: 'Changes the ski and mount advice. It doesn’t change DIN.' }]],
   boots: ['Boots', () => [
+    nameField('boot', 'Your boots', 'Not listed? Type any brand or model. The name is usually on the cuff.'),
     { lab: 'Boot sole length', ins: [num('bsl', 'mm', 180, 400)], hint: 'Three digits stamped on the side of the heel or under the sole, such as 315 mm. It’s not your boot size.' },
     { lab: 'Sole type', k: 'sole', opts: [['alpine', 'Alpine', 'Flat, hard plastic. ISO 5355'], ['gripwalk', 'GripWalk', 'Curved rubber. Says GripWalk'], ['tour', 'Touring', 'Full rubber, toe pin holes. ISO 9523']], hint: 'Look for the name on the sole or toe.' },
     { lab: 'Foot length', ins: [num('foot', 'cm', 14, 34, .1)], hint: 'Heel to the wall, mark your longest toe, then measure. Use your longer foot.' },
     { lab: 'Boot size', ins: [num('bootSize', 'mondo', 14, 34, .5)], hint: 'Printed on the liner or shell, such as 27.5.' },
     { lab: 'Flex', ins: [num('flex', 'flex', 30, 160, 5)], hint: 'Often printed on the cuff. Brands don’t measure it the same way.' }]],
   skis: ['Skis', () => [
+    nameField('ski', 'Your skis', 'Not listed? Type any brand or model. The name is on the topsheet.'),
     { lab: 'Length', ins: [num('len', 'cm', 70, 220)], hint: 'Printed near the tail or on the sidewall.' },
     { lab: 'Widths', ins: [num('tip', 'tip', 60, 200), num('waist', 'waist', 50, 150), num('tail', 'tail', 55, 190)], hint: 'Three numbers on the topsheet, such as 118/88/110. The middle one is under your foot.' },
     { lab: 'Twin tip', k: 'twin', opts: [['yes', 'Yes', 'Tail curves up too'], ['no', 'No', 'Flat tail']] },
@@ -47,14 +52,54 @@ function put(k, v) {
   else S[k] = v;
   S.mine[k] = 1;
 }
+const combo = (id, label, ph, val, n, data) => `<div class="combo"><label for="${id}">${label}</label><input type="text" id="${id}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-list" autocomplete="off" spellcheck="false" maxlength="${n}" placeholder="${ph}" value="${esc(val)}" ${data}><ul id="${id}-list" role="listbox" aria-label="${label}" hidden></ul></div>`;
+const drawName = ({ name: g, lab, hint }) => `<fieldset><legend>${lab}</legend>
+  ${combo(`f-${g}Find`, 'Search', g === 'ski' ? 'Try “arv 96”, “line” or “park”' : 'Try “hawx”, “lange” or “freestyle”', '', 60, `data-c="find" data-g="${g}"`)}
+  <div class="names">${combo(`f-${g}Brand`, 'Brand', 'All brands', S[g + 'Brand'] || '', 40, `data-c="brand" data-g="${g}" data-s="${g}Brand"`)}${combo(`f-${g}Model`, 'Model', 'Model', S[g + 'Model'] || '', 60, `data-c="model" data-g="${g}" data-s="${g}Model"`)}
+  <div><label for="f-${g}Year">Year</label><input type="text" id="f-${g}Year" data-s="${g}Year" maxlength="9" inputmode="numeric" value="${esc(S[g + 'Year'] || '')}"></div></div><p class="hint">${hint} <a id="look-${g}" target="_blank" rel="noopener noreferrer"></a></p></fieldset>`;
+
+/* searchable drop-downs: one open list at a time, options kept in `open.items` */
+let open = null;
+function closeList() { if (!open) return; const { el, ul } = open; ul.hidden = true; ul.innerHTML = ''; el.setAttribute('aria-expanded', 'false'); el.removeAttribute('aria-activedescendant'); open = null; }
+function openList(el, all) {
+  const { c, g } = el.dataset, text = all ? '' : el.value.trim(), ul = $(el.id + '-list'), brand = $(`f-${g}Brand`).value;
+  let items = c === 'model' ? GEAR.models(g, brand).filter(r => !text || GEAR.norm(r.model).includes(GEAR.norm(text))) : GEAR.search(g, text);
+  if (c === 'brand') items = items.filter(r => !r.model);
+  const more = Math.max(0, items.length - 150); items = items.slice(0, 150);
+  if (open && open.el !== el) closeList();
+  open = { el, ul, items, at: -1 };
+  const msg = items.length ? (more ? `${more} more. Keep typing to narrow it.` : '') : c === 'find' ? 'Not in the list. Type it in the boxes below.' : c === 'model' && !brand ? 'Pick a brand first, or type any model.' : 'Not in the list. What you type is kept.';
+  ul.innerHTML = items.map((r, i) => `<li role="option" id="${el.id}-${i}" data-i="${i}" aria-selected="false">${c === 'model' ? esc(r.model) : `<b>${esc(r.brand)}</b> ${r.model ? esc(r.model) : c === 'find' && r.n ? `<span>${r.n} model${r.n > 1 ? 's' : ''}</span>` : ''}`}</li>`).join('') + (msg ? `<li role="presentation" class="none">${msg}</li>` : '');
+  ul.hidden = false; ul.scrollTop = 0; el.setAttribute('aria-expanded', 'true'); el.removeAttribute('aria-activedescendant');
+}
+function moveTo(i) {
+  if (!open || !open.items.length) return; const n = open.items.length; open.at = (i + n) % n;
+  open.ul.querySelectorAll('[role=option]').forEach((li, k) => li.setAttribute('aria-selected', k === open.at));
+  const li = $(`${open.el.id}-${open.at}`); open.el.setAttribute('aria-activedescendant', li.id); li.scrollIntoView({ block: 'nearest' });
+}
+function choose(i) {
+  const { el, items } = open, { c, g } = el.dataset, r = items[i], other = GEAR.norm(S[g + 'Brand']) !== GEAR.norm(r.brand);
+  if (c === 'model') S[g + 'Model'] = r.model;
+  else { S[g + 'Brand'] = r.brand; if (r.model || other) { S[g + 'Model'] = r.model; S[g + 'Year'] = ''; } }
+  closeList(); ['Brand', 'Model', 'Year'].forEach(k => $(`f-${g + k}`).value = S[g + k]); $(`f-${g}Find`).value = ''; render();
+  if (!S[g + 'Model'] && GEAR.models(g, r.brand).length) $(`f-${g}Model`).focus(); else $(`f-${g}Year`).focus();
+}
+function drawLookup() {
+  [['ski', 'skis specs length tip waist tail width recommended mount point'], ['boot', `ski boots ${S.bootSize ? S.bootSize + ' ' : ''}boot sole length mm sole type flex`]].forEach(([g, q]) => {
+    const a = $('look-' + g); if (!a) return; a.hidden = !(S[g + 'Brand'] || '').trim() || !(S[g + 'Model'] || '').trim();
+    a.textContent = 'Search the web for its specs'; a.href = 'https://www.google.com/search?q=' + encodeURIComponent(gearName(g) + ' ' + q);
+  });
+}
 function drawForm() {
+  closeList();
   $('tabs').innerHTML = Object.entries(TABS).map(([k, t]) => `<button type="button" role="tab" id="tab-${k}" aria-controls="form" aria-selected="${S.tab === k}" data-t="${k}">${t[0]}</button>`).join('');
   document.querySelectorAll('#units button').forEach(b => b.setAttribute('aria-pressed', b.dataset.u === S.units));
   const keys = Object.keys(TABS), nx = keys[keys.indexOf(S.tab) + 1];
-  $('form').innerHTML = TABS[S.tab][1]().map(f => f.opts
+  $('form').innerHTML = TABS[S.tab][1]().map(f => f.name ? drawName(f) : f.opts
     ? `<fieldset><legend>${f.lab}</legend><div class="opts">${f.opts.map(o => `<label><input type="radio" id="f-${f.k}-${o[0]}" name="${f.k}" value="${o[0]}" ${S[f.k] === o[0] ? 'checked' : ''}><b>${o[1]}</b>${o[2] ? `<span>${o[2]}</span>` : ''}</label>`).join('')}</div>${f.hint ? `<p class="hint">${f.hint}</p>` : ''}</fieldset>`
     : `<div class="fld"><span class="lab">${f.lab}</span><div class="ins">${f.ins.map(i => `<label><input type="number" inputmode="${i.min < 0 ? 'text' : 'decimal'}" id="f-${i.k}" data-k="${i.k}" min="${i.min}" max="${i.max}" step="any" value="${esc(get(i.k))}" aria-label="${f.lab}, ${i.unit}">${i.unit}</label>`).join('')}</div><p class="hint">${f.hint}</p></div>`).join('')
     + (nx ? `<button type="button" class="main" data-t="${nx}">Next: ${TABS[nx][0].toLowerCase()}</button>` : `<a href="#set"><button type="button" class="main" tabindex="-1">Set my bindings</button></a>`);
+  drawLookup();
 }
 
 /* ---------- advice ---------- */
@@ -127,7 +172,9 @@ function render() {
   $('lede').textContent = sm.length ? `Showing sample ${sm.join(', ').replace(/, ([^,]*)$/, ' and $1')}. Swap in yours below.` : 'Set from your body, your skiing and your boots.';
   $('dial').firstChild.style.transform = `translateX(${-((R.ok ? R.z : 0) * 2 * G + 1)}px)`;
   $('dialCap').textContent = R.ok ? `Line your binding’s marker up with ${z}` : 'Your binding’s scale will line up here';
-  drawSki();
+  drawSki(); drawLookup();
+  const names = [['Skis', gearName('ski')], ['Boots', gearName('boot')]].filter(n => n[1]);
+  $('gearNames').hidden = !names.length; $('gearNames').innerHTML = names.map(n => `<span><b>${n[0]}</b> ${esc(n[1])}</span>`).join('');
   const c = checks(), W = { ok: 'Good', look: 'Take a look', stop: 'Don’t ski it' };
   $('checks').innerHTML = c.map(([l, t, d]) => `<li class="${l}"><em>${W[l]}</em><b>${t}</b><span>${esc(d)}</span></li>`).join('') || '<li>Fill in your boots, skis and bindings to check they fit together.</li>';
   const row = i => i === undefined ? '–' : DIN.ROWS[i].code;
@@ -222,7 +269,17 @@ SHOTS.forEach(s => {
 let hot = null;
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
 $('form').addEventListener('submit', e => e.preventDefault());
-$('form').addEventListener('input', e => { const t = e.target; if (t.type === 'radio') put(t.name, t.name === 'type' ? +t.value : t.value); else if (t.dataset.k) put(t.dataset.k, nval(t)); render(); SHOTS.forEach(s => s.refresh()); });
+$('form').addEventListener('input', e => { const t = e.target; if (t.type === 'radio') put(t.name, t.name === 'type' ? +t.value : t.value); else if (t.dataset.k) put(t.dataset.k, nval(t)); else if (t.dataset.s) S[t.dataset.s] = t.value; if (t.dataset.c) openList(t); if (t.dataset.c === 'find') return; render(); SHOTS.forEach(s => s.refresh()); });
+$('form').addEventListener('focusin', e => { if (e.target.dataset.c) openList(e.target, true); else closeList(); });
+$('form').addEventListener('focusout', e => { if (open && !e.relatedTarget?.closest?.('.combo')) closeList(); });
+$('form').addEventListener('mousedown', e => { if (e.target.closest('[role=listbox]')) e.preventDefault(); });
+$('form').addEventListener('click', e => { const li = e.target.closest('[role=option]'); if (li) choose(+li.dataset.i); else if (e.target.dataset.c && !open) openList(e.target, true); });
+$('form').addEventListener('keydown', e => {
+  const el = e.target; if (!el.dataset.c) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!open) openList(el, true); moveTo(e.key === 'ArrowDown' ? open.at + 1 : open.at < 0 ? -1 : open.at - 1); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (open?.items.length && (open.at >= 0 || (el.dataset.c === 'find' && el.value.trim()))) choose(Math.max(0, open.at)); else closeList(); }
+  else if (e.key === 'Escape' && open) { e.preventDefault(); closeList(); }
+});
 const goTab = e => { const b = e.target.closest('[data-t]'); if (!b) return; const next = b.closest('form'); S.tab = b.dataset.t; drawForm(); save(); $('tab-' + S.tab).focus({ preventScroll: true }); if (next) $('gear').scrollIntoView(); };
 $('tabs').addEventListener('click', goTab); $('form').addEventListener('click', goTab);
 $('tabs').addEventListener('keydown', e => { const k = Object.keys(TABS), d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; S.tab = k[(k.indexOf(S.tab) + d + k.length) % k.length]; drawForm(); save(); $('tab-' + S.tab).focus(); });
@@ -234,7 +291,7 @@ $('steps').addEventListener('change', e => { S.steps[e.target.dataset.s] = e.tar
 $('goal').addEventListener('change', e => { S.goal = e.target.value; drawTricks(); save(); });
 $('ladder').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.tricks[b.dataset.k] = +b.dataset.v; drawTricks(); $(b.id).focus({ preventScroll: true }); save(); });
 $('copy').addEventListener('click', async () => {
-  const text = [`DIN: ${R.ok ? fmt(R.z) : 'not set'} (toe and heel)`, `Skier: ${S.lb ? Math.round(S.lb) + ' lb' : '?'}, ${S.inches ? Math.round(S.inches * 2.54) + ' cm' : '?'}, ${TYPES[S.type] || '?'}, code ${R.code || '?'}`, ...(R.ok ? [`Torque test target: ${DIN.ROWS[R.final].nm.join(' Nm twist, ')} Nm forward lean`] : []), `Boot sole: ${S.bsl || '?'} mm, ${S.sole || '?'}`, `Skis: ${S.len || '?'} cm, ${S.tip || '?'}/${S.waist || '?'}/${S.tail || '?'}, mount ${S.mount ?? '?'} cm`, `Binding: ${S.min ?? '?'}–${S.max ?? '?'}, ${S.brake || '?'} mm brake`, ...(samples().length ? [`Still sample values: ${samples().join(', ')}`] : [])].join('\n');
+  const text = [`DIN: ${R.ok ? fmt(R.z) : 'not set'} (toe and heel)`, `Skier: ${S.lb ? Math.round(S.lb) + ' lb' : '?'}, ${S.inches ? Math.round(S.inches * 2.54) + ' cm' : '?'}, ${TYPES[S.type] || '?'}, code ${R.code || '?'}`, ...(R.ok ? [`Torque test target: ${DIN.ROWS[R.final].nm.join(' Nm twist, ')} Nm forward lean`] : []), ...(gearName('boot') ? [`Boots: ${gearName('boot')}`] : []), `Boot sole: ${S.bsl || '?'} mm, ${S.sole || '?'}`, `Skis: ${gearName('ski') ? gearName('ski') + ', ' : ''}${S.len || '?'} cm, ${S.tip || '?'}/${S.waist || '?'}/${S.tail || '?'}, mount ${S.mount ?? '?'} cm`, `Binding: ${S.min ?? '?'}–${S.max ?? '?'}, ${S.brake || '?'} mm brake`, ...(samples().length ? [`Still sample values: ${samples().join(', ')}`] : [])].join('\n');
   try { await navigator.clipboard.writeText(text); $('copied').textContent = 'Copied'; } catch { $('copied').textContent = 'Copy was blocked by the browser'; }
 });
 function all() { READS.forEach(([k]) => $('n-' + k).value = S.now[k] ?? ''); drawForm(); render(); drawTricks(); }

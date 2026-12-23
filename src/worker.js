@@ -1,12 +1,13 @@
-// Serves the four files in public/ straight from the Worker bundle (imported as text, see wrangler.jsonc).
+// Serves the files in public/ straight from the Worker bundle (imported as text, see wrangler.jsonc).
 import html from '../public/index.html';
 import css from '../public/styles.css';
 import din from '../public/din.js';
+import gear from '../public/gear.js';
 import app from '../public/app.js';
 
 const FILES = {
   '/': [html, 'text/html'], '/index.html': [html, 'text/html'], '/styles.css': [css, 'text/css'],
-  '/din.js': [din, 'text/javascript'], '/app.js': [app, 'text/javascript']
+  '/din.js': [din, 'text/javascript'], '/gear.js': [gear, 'text/javascript'], '/app.js': [app, 'text/javascript']
 };
 export default {
   fetch(req) {

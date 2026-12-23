@@ -62,3 +62,9 @@ footer p{font-size:14.5px;max-width:90ch}
 @media(max-width:860px){.two,.two.even,#shots{grid-template-columns:minmax(0,1fr)}#chain{grid-template-columns:1fr 1fr}#chain li{border-radius:0!important}}
 @media(max-width:640px){.hero{grid-template-columns:minmax(0,1fr)}#dial{height:84px}nav a{padding:13px 8px}.tabs button{padding:10px 9px}.readout{gap:14px}#ladder li{grid-template-columns:minmax(0,1fr)}.bars div{grid-template-columns:96px 1fr 44px}#chart{font-size:13px}th,td{padding:6px}.seg button{padding:8px 11px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.names{display:grid;grid-template-columns:1fr 1.4fr 84px;gap:10px;margin-top:12px}.names label,.combo label{display:block;color:var(--soft);font-size:14.5px;margin-bottom:4px}
+#form input[type=text]{width:100%;font-size:16px;font-weight:600;border:1.5px solid var(--line);background:var(--field);color:var(--ink);padding:8px 12px}#form input::placeholder{color:var(--soft);font-weight:400;opacity:1}.hint a{color:var(--link);font-weight:600;white-space:nowrap}
+.combo{position:relative}.combo ul{position:absolute;z-index:4;top:calc(100% + 4px);left:0;min-width:100%;width:max-content;max-width:min(420px,88vw);max-height:308px;overflow-y:auto;overscroll-behavior:contain;background:var(--field);border:1.5px solid var(--link);border-radius:10px;box-shadow:0 12px 28px #0003}
+.combo li{padding:10px 14px;min-height:44px;cursor:pointer;overflow-wrap:anywhere}.combo li span{color:var(--soft);font-size:14px;margin-left:6px}.combo li:hover,.combo li[aria-selected=true]{background:var(--pale)}.combo .none{color:var(--soft);cursor:default;background:none!important;font-size:15px}
+#gearNames{margin:0 0 14px;font-size:15px;overflow-wrap:anywhere}#gearNames span{display:block}
+@media(max-width:640px){.names{grid-template-columns:minmax(0,1fr) 84px}.names .combo:nth-child(2){grid-column:1/-1;grid-row:2}}
