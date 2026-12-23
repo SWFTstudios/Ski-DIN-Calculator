@@ -12,6 +12,10 @@ import clips from '../public/clips.js';
 import rider from '../public/rider.js';
 import freeride from '../public/freeride.js';
 import world from '../public/world.js';
+import course from '../public/course.js';
+import mountain from '../public/mountain.js';
+import body from '../public/body.js';
+import coach from '../public/coach.js';
 import sw from '../public/sw.js';
 import three from '../public/vendor/three-0.170.0.module.min.js';
 import manifest from '../public/manifest.webmanifest';
@@ -29,7 +33,7 @@ const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = '
 const FILES = {
   '/': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
   '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/clips.js': [clips, JS],
-  '/sync.js': [sync, JS], '/safety.js': [safety, JS], '/review.html': [review, HTML], '/review.js': [reviewJs, JS], '/cloud.js': [cloud, JS], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/world.js': [world, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
+  '/sync.js': [sync, JS], '/safety.js': [safety, JS], '/review.html': [review, HTML], '/review.js': [reviewJs, JS], '/cloud.js': [cloud, JS], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/world.js': [world, JS], '/course.js': [course, JS], '/mountain.js': [mountain, JS], '/body.js': [body, JS], '/coach.js': [coach, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
   '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png']
 };
 export default {

@@ -1,76 +1,85 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn,advance,release,neutral,animateRide,loadPad,nearby,entryName,doubleTap,trickName} from '../public/freeride.js';
+import {spawn,advance,release,neutral,animateRide,loadPad,nearby,entryName,doubleTap,trickName,pilot,pop} from '../public/freeride.js';
+import {makeCourse,plainSlope,MOUNTAIN} from '../public/course.js';
 import {makeRider,dial,grabInfo} from '../public/rider.js';
-const rail=[{kind:'rail',x:0,s:0}];
-function fly(p,park,turn=0){
-  p.move=turn; release(p,park);
-  assert.equal(p.surface,'air');
-  for(let i=0;i<300 && p.surface==='air';i++)advance(p,park,1/120);
-  assert.notEqual(p.surface,'air');
-}
-test('No autopilot, drive from rest, carve and brake to a stop',()=>{
-  const p=spawn();advance(p,[],2);assert.equal(p.v,0);
-  p.gas=1;advance(p,[],1);assert.ok(p.v>5);
-  p.move=.5;advance(p,[],.5);assert.ok(p.x>0);
-  p.gas=-1;advance(p,[],2);assert.equal(p.v,0);
-  neutral(p);advance(p,[],1);assert.equal(p.v,0);
+const hill=plainSlope(10), level='beginner';
+const RAIL={kind:'rail',name:'Rail',s:100,x:0,path:[[0,.5],[18,.5]]}, BOX={...RAIL,name:'Box',w:.6,box:true}, rail=plainSlope(9,[RAIL]), box=plainSlope(9,[BOX]);
+const TABLE={kind:'jump',name:'Table',s:100,x:0,h:1.6,angle:20,table:9,land:27,width:5.2,step:9}, park=plainSlope(9,[TABLE]);
+const ride=(course,o={})=>{const p=Object.assign(spawn(course,o.s||0,o.x||0),{going:true,level},o);p.grade=course.pitch(p.s);p.vy=p.v*p.grade/Math.hypot(1,p.grade);return p;};
+const fall=(p,c=hill)=>{for(let i=0;i<900&&p.surface==='air';i++)advance(p,c,1/120,p.board);return p;};
+const air=(o={})=>{const p=ride(hill,{s:50,v:12,...o});p.y+=o.up||2;Object.assign(p,{surface:'air',vy:3.5,left:1,startYaw:0,popped:true},o);return p;};
+const push=(p,sector)=>loadPad(p,Math.sin(sector*Math.PI/4),Math.cos(sector*Math.PI/4),hill);
+const until=(p,c,f,n=2400)=>{for(let i=0;i<n&&!f(p);i++)advance(p,c,1/120,p.board);return p;};
+
+test('You wait at the top until you push, then gravity does the work, and braking stops you',()=>{
+  const p=spawn(hill);advance(p,hill,2);assert.equal(p.v,0);
+  p.gas=1;advance(p,hill,1);p.gas=0;const v=p.v;assert.ok(v>1.5);advance(p,hill,4);assert.ok(p.v>v+3);
+  p.move=.5;advance(p,hill,.6);assert.ok(p.x>0);
+  p.move=0;p.gas=-1;advance(p,hill,6);assert.ok(p.v<.5,'still moving at '+p.v);
 });
-test('Every ramp position permits release and charge increases impulse',()=>{
-  for(const s of [1,6,8,9.95,12,19,24]){
-    const p=Object.assign(spawn(),{s,held:true});
-    advance(p,[{s:0,x:0,kind:'jump'}],.7);release(p);
-    assert.equal(p.surface,'air');assert.ok(p.vy>5);
-    const vy=p.vy;release(p);assert.equal(p.vy,vy);
+test('Gravity, drag and friction give real speeds: standing tall settles, a tuck is faster, steeper is faster',()=>{
+  const top=(deg,gas)=>{const c=plainSlope(deg,[],4000),p=ride(c,{v:10,gas});advance(p,c,60);return p.v*3.6;};
+  const tall=top(10,0),tuck=top(10,1),steep=top(15,0);
+  assert.ok(tall>60&&tall<95,'upright '+tall);assert.ok(tuck>tall+12,'tuck '+tuck);assert.ok(steep>tall+15,'steep '+steep);
+  // Terminal speed from the equation of motion: m g (sin a - mu cos a) = 1/2 rho CdA v^2
+  const a=10*Math.PI/180,want=Math.sqrt(2*84*9.81*(Math.sin(a)-.045*Math.cos(a))/.6)*3.6;assert.ok(Math.abs(tall-want)<4,tall+' vs '+want);
+});
+test('A flight follows a real parabola',()=>{
+  const p=air({up:6,vy:4}),y=p.y;advance(p,hill,.5);
+  assert.ok(Math.abs(p.y-(y+4*.5-9.81*.125))<.12);
+});
+test('Turns are limited by how far a body can lean',()=>{
+  const p=ride(hill,{v:22,move:1});let most=0;for(let i=0;i<120;i++){advance(p,hill,1/60);most=Math.max(most,Math.abs(p.v*p.rate/9.81));}
+  assert.ok(most<1.5&&most>.6,'side load '+most);
+});
+test('One touch pops anywhere, straight away, and a tuck pops higher',()=>{
+  const go=gas=>{const p=ride(hill,{s:20,v:9,gas});advance(p,hill,.6);loadPad(p,0,0,hill);assert.equal(p.surface,'air');fall(p);return p.airTime;};
+  const tall=go(0),tucked=go(1);assert.ok(tall>.3,tall);assert.ok(tucked>tall+.12,tucked+' vs '+tall);
+});
+test('The lip rewards timing: right on it beats early, early beats asleep',()=>{
+  const go=gap=>{const p=ride(park,{s:60,v:13.5}),f=park.features[0];until(p,park,p=>p.surface==='air'||f.s+f.lip-p.s<gap*p.v);if(gap&&p.surface==='snow')loadPad(p,0,0,park);until(p,park,p=>p.surface==='air');const msg=p.msg;until(p,park,p=>p.surface!=='air');assert.doesNotMatch(p.msg,/Off balance|flat/);return [p.airTime,msg];};
+  const [perfect,msg]=go(.08),[good]=go(.2),[none]=go(0);
+  assert.equal(msg,'Perfect pop');assert.ok(perfect>good&&good>none-.2,[perfect,good,none].join());assert.ok(perfect>none+.12);assert.ok(perfect>1&&perfect<2.3);
+});
+test('The pop cue counts down to the lip',()=>{
+  const p=ride(park,{s:93,v:13});advance(p,park,1/60);const a=p.lipIn;assert.ok(a>.5);advance(p,park,.3);assert.ok(Math.abs(a-.3-p.lipIn)<.12);
+});
+test('Every table on the mountain can be cleared and landed at normal speed',()=>{
+  const c=makeCourse(MOUNTAIN);
+  for(const f of c.features.filter(f=>f.kind==='jump'))for(const popped of [true,false]){
+    const p=ride(c,{s:f.s-19,x:f.x,v:{S:13,M:14.5,L:17.5}[f.size]||13.5});
+    until(p,c,p=>p.surface==='air'||(popped&&f.s+f.lip-p.s<.09*p.v));if(popped)pop(p,c);until(p,c,p=>p.surface==='air');until(p,c,p=>p.surface!=='air');
+    assert.equal(p.surface,'snow');assert.equal(p.stats.falls,0,f.name);assert.ok(p.airTime>.6&&p.airTime<2.6,f.name+' '+p.airTime);
   }
 });
-test('Timed rail entry, swap and opposite 270 out score only on landing',()=>{
-  for(const sign of [-1,1]){
-    const p=Object.assign(spawn(),{s:7.3,v:7,y:.2,vy:1});
-    fly(p,rail,.43*sign);assert.equal(p.surface,'rail');
-    fly(p,rail,.98*sign);assert.equal(p.surface,'rail');
-    assert.equal(p.points,0);p.move=0;
-    while(p.s<15.9)advance(p,rail,.01);
-    fly(p,rail,-sign);assert.equal(p.surface,'snow');
-    assert.match(p.msg,/Blind swap · (Left|Right) Pretzel 270° off/);assert.ok(p.points>=540);
+test('Robot riders reach the bottom, use the park, and rarely fall',()=>{
+  const c=makeCourse(MOUNTAIN);let falls=0,rails=0,tricks=0;
+  for(let i=0;i<6;i++){
+    const p=ride(c,{s:8,x:i-3,v:3}),mind={pace:13+i%3,swing:i,bag:[{},{spin:1},{grab:i%8}]};
+    for(let n=0;n<60*220&&!p.done;n++){pilot(p,c,mind,1/60);advance(p,c,1/60);assert.ok(Number.isFinite(p.s+p.x+p.y+p.v+p.yaw));}
+    assert.ok(p.done,'rider '+i+' stopped at '+p.s);falls+=p.stats.falls;rails+=p.stats.rails;tricks+=p.stats.tricks;
   }
+  assert.ok(falls<=6,'falls '+falls);assert.ok(rails>=3,'rails '+rails);assert.ok(tricks>=6,'tricks '+tricks);
 });
-test('Rail needs alignment and angle, boxes accept straight landings',()=>{
-  for(const [box,x,turn,target] of [[false,0,0,'snow'],[false,1,.4,'snow'],[true,0,0,'box']]){
-    const p=Object.assign(spawn(),{s:7.3,v:7,y:.2,vy:1,x});
-    fly(p,[{...rail[0],box}],turn);assert.equal(p.surface,target);
-  }
-});
-const air=(o={})=>Object.assign(spawn(),{surface:'air',y:3,vy:7,v:12,left:1},o);
-const fall=(p,park=[])=>{for(let i=0;i<600&&p.surface==='air';i++)advance(p,park,1/120,p.board);return p;};
-const push=(p,sector)=>loadPad(p,Math.sin(sector*Math.PI/4),Math.cos(sector*Math.PI/4));
-test('Letting go keeps your speed, and a tuck adds more',()=>{
-  const p=Object.assign(spawn(),{v:60/3.6});advance(p,[],8);
-  assert.ok(p.v*3.6>58,'coasting at '+p.v*3.6);
-  const slow=Object.assign(spawn(),{v:4});advance(slow,[],5);assert.ok(slow.v>10);
-  p.gas=1;advance(p,[],10);assert.ok(p.v*3.6>72&&p.v*3.6<84);
-});
-test('Nothing the thumbs do on the snow turns into a flip at takeoff',()=>{
-  for(const level of ['beginner','advanced'])for(const gas of [1,-.5])for(const weight of [0,1,-1]){
-    const p=Object.assign(spawn(),{level,s:0,v:13,gas:Math.max(0,gas),move:.4});
-    loadPad(p,0,weight);
-    for(let i=0;i<400&&p.surface!=='air';i++){advance(p,[{s:0,x:0,kind:'jump',k:1.7}],1/120);p.x=0;if(p.s>15)p.gas=gas;if(p.s>16.5)release(p);}
-    assert.equal(p.surface,'air');
-    for(let i=0;i<300&&p.surface==='air';i++){advance(p,[{s:0,x:0,kind:'jump',k:1.7}],1/120);assert.ok(Math.abs(p.pitch)<.45);assert.ok(Math.abs(p.yaw-p.startYaw)<.6);}
+test('Nothing the thumbs do on the snow turns into a flip or spin at takeoff',()=>{
+  for(const gas of [1,-.4,0])for(const move of [.4,-.4]){
+    const p=ride(park,{s:80,v:14,gas:Math.max(0,gas)});until(p,park,p=>p.s>98);p.move=move;p.gas=gas;until(p,park,p=>p.surface==='air');
+    for(let i=0;i<400&&p.surface==='air';i++){advance(p,park,1/120);assert.ok(Math.abs(p.pitch)<.45);assert.ok(Math.abs(p.yaw-p.startYaw)<.7);}
     assert.doesNotMatch(p.msg,/flip|°|Off balance/);
   }
 });
 test('Re-centring the stick arms it, then up and down flip',()=>{
   for(const way of [1,-1]){
-    const p=air({gas:way,flipReady:false,level:'beginner'});
-    advance(p,[],.1);assert.equal(p.flip,0);
-    p.gas=0;advance(p,[],.02);p.gas=way;fall(p);
-    assert.match(p.msg,way<0?/^Backflip/:/^Front flip/);
+    const p=air({up:4,vy:7,gas:way,flipReady:false});
+    advance(p,hill,.1);assert.equal(p.flip,0);
+    p.gas=0;advance(p,hill,.02);p.gas=way;fall(p);
+    assert.match(p.msg,way<0?/^(Double b|B)ackflip/i:/^(Double f|F)ront flip/i);
   }
 });
-test('Diagonals go off axis and straight diagonals invert',()=>{
-  for(const [move,gas,name] of [[.85,-.5,/^Left cork 360°|^Left cork 540°|^Left cork 720°/],[-.85,.5,/^Right bio/],[.55,-.83,/^Left rodeo/],[-.55,.83,/^Right misty/]]){
-    const p=air({level:'beginner',vy:8});p.move=move;p.gas=gas;advance(p,[],.62);p.move=p.gas=0;fall(p);
+test('Diagonals go off axis and steep diagonals invert',()=>{
+  for(const [move,gas,name] of [[.85,-.5,/^Left cork/],[-.85,.5,/^Right bio/],[.55,-.83,/^Left (rodeo|flatspin)/],[-.55,.83,/^Right misty/]]){
+    const p=air({up:4,vy:7});p.move=move;p.gas=gas;advance(p,hill,.62);p.move=p.gas=0;fall(p);
     assert.match(p.msg,name);assert.doesNotMatch(p.msg,/Off balance/);
   }
   assert.equal(trickName(180,1,0,false),'Left misty 540°');
@@ -79,124 +88,84 @@ test('Diagonals go off axis and straight diagonals invert',()=>{
 });
 test('Every direction of the grab dial connects, and a second tap changes it',()=>{
   for(const board of [false,true])dial(board).ring.forEach(([one,two],i)=>{
-    const p=air({board});push(p,i);assert.equal(p.grip,one);
+    const p=air({up:6,board});push(p,i);assert.equal(p.grip,one);
     if(one!==two)assert.equal(doubleTap(p),grabInfo(board,two).name);
-    advance(p,[],.3,board);assert.equal(p.grabbed,grabInfo(board,one).name);
+    advance(p,hill,.3,board);assert.equal(p.grabbed,grabInfo(board,one).name);
     if(one===two)return;
-    const q=air({board});push(q,i);advance(q,[],.13,board);release(q);advance(q,[],.1,board);
-    push(q,i);advance(q,[],.35,board);assert.equal(q.grabbed,grabInfo(board,two).name);
+    const q=air({up:6,board});push(q,i);advance(q,hill,.13,board);release(q);advance(q,hill,.1,board);
+    push(q,i);advance(q,hill,.35,board);assert.equal(q.grabbed,grabInfo(board,two).name);
   });
 });
-test('Grabs chain without lifting, while spinning',()=>{
-  const p=air({level:'beginner',vy:8});p.move=1;push(p,7);advance(p,[],.4);
-  push(p,4);advance(p,[],.4);p.move=0;fall(p);
-  assert.match(p.msg,/^Left (360|540|720)° · Mute to Blunt/);
-  assert.ok(p.points>360+2*(110+170)-1);
+test('The thumb that popped slides straight into a grab, and grabs chain without lifting',()=>{
+  const p=ride(park,{s:60,v:14.5});until(p,park,p=>p.lipIn!==null&&p.lipIn<.09);loadPad(p,0,0,park);until(p,park,p=>p.surface==='air',40);assert.equal(p.surface,'air');
+  advance(p,park,.25);assert.equal(p.grabbed,'');push(p,7);advance(p,park,.35);push(p,4);advance(p,park,.35);until(p,park,p=>p.surface!=='air');
+  assert.match(p.msg,/^Mute to Blunt/);
 });
 test('Resting on the pad in the air is a spread eagle, and landing with it does not pop',()=>{
-  const p=air({level:'beginner'});loadPad(p,0,0);advance(p,[],.4);
+  const p=air();loadPad(p,0,0,hill);advance(p,hill,.4);
   assert.equal(p.grabbed,'Spread eagle');fall(p);
-  assert.equal(p.surface,'snow');loadPad(p,0,0);advance(p,[],.3);assert.equal(p.charge,0);
-  release(p);assert.equal(p.surface,'snow');
-  loadPad(p,0,0);advance(p,[],.3);release(p);assert.equal(p.surface,'air');
-});
-test('Holding pop over the lip still pops, then the same thumb grabs',()=>{
-  const jump=[{s:0,x:0,kind:'jump',k:1.7}],go=held=>{const p=Object.assign(spawn(),{level:'beginner',s:0,v:13});if(held)loadPad(p,0,0,jump);
-    for(let i=0;i<400&&p.surface!=='air';i++)advance(p,jump,1/120);return p;};
-  const p=go(true),q=go(false);assert.ok(p.vy>q.vy+4);
-  advance(p,jump,.3);assert.equal(p.grabbed,'');
-  loadPad(p,0,1,jump);advance(p,jump,.3);assert.equal(p.grabbed,'Nose');
-  fall(p,jump);assert.match(p.msg,/Nose/);
+  assert.equal(p.surface,'snow');loadPad(p,0,0,hill);advance(p,hill,.2);assert.equal(p.surface,'snow');
+  release(p);loadPad(p,0,0,hill);assert.equal(p.surface,'air');
 });
 test('Pulling back for a backflip does not brake the landing',()=>{
-  const p=air({level:'beginner',gas:-1});fall(p);const v=p.v;
-  advance(p,[],.4);assert.ok(p.v>=v-.2);
-  p.gas=0;advance(p,[],.05);p.gas=-1;advance(p,[],.4);assert.ok(p.v<v-3);
+  const p=air({up:4,vy:7,gas:-1});fall(p);const v=p.v;
+  advance(p,hill,.4);assert.ok(p.v>=v-.4);
+  p.gas=0;advance(p,hill,.05);p.gas=-1;advance(p,hill,.6);assert.ok(p.v<v-1.5);
 });
 test('Assisted riders come upright from any input they hold to the ground',()=>{
   let bad=0,n=0;const where=[];
-  for(const level of ['beginner','intermediate'])for(let a=0;a<32;a++)for(const vy of [3,4,5,6,7,8,9,10,11,12]){
-    const p=air({level,y:2,vy,move:Math.cos(a*Math.PI/16),gas:Math.sin(a*Math.PI/16)});fall(p);
+  for(const level of ['beginner','intermediate'])for(let a=0;a<32;a+=2)for(const vy of [2,4,6,8]){
+    const p=air({level,vy,move:Math.cos(a*Math.PI/16),gas:Math.sin(a*Math.PI/16)});fall(p);
     n++;if(/Off balance/.test(p.msg)){bad++;where.push([level,a,vy].join());}
   }
   assert.equal(bad,0,bad+' of '+n+' crashed: '+where);
 });
-test('Rider poses stay finite through skate, pole pushes and tuck',()=>{
-  for(const poles of [false,true]){
-    const r=makeRider({sport:'ski',poles}),p=Object.assign(spawn(),{gas:1});
-    for(let i=0;i<60;i++){
-      advance(p,[],.05,false,poles);animateRide(p,r);r.root.updateMatrixWorld();
-      r.root.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)));
-    }
-    r.dispose();
-  }
-});
-test('Spin with the left pad for a 360, centre to slow before landing',()=>{
-  for (const sign of [-1,1]){
-    const p=Object.assign(spawn(),{held:true});
-    advance(p,[],.75);release(p);
-    p.move=sign;advance(p,[],.57);p.move=0;advance(p,[],.3);
-    assert.equal(p.surface,'snow');assert.ok(Math.abs(p.yaw-sign*2*Math.PI)<.01);
-    assert.equal(p.points,360);
-  }
-});
-test('Assisted entries work from either side throughout the cue at different speeds',()=>{
-  for(const v of [4,7,10,14,18])for(const side of [-1,1])for(const charge of [0,1]){
+test('Assisted entries catch from either side, throughout the cue, at every speed, on rails and boxes',()=>{
+  for(const c of [rail,box])for(const v of [6,9,12,16,20])for(const side of [-1,1]){
     let count=0;
-    for(let s=0;s<17;s+=.25){
-      const p=Object.assign(spawn(),{level:'beginner',s,v,x:-side*1.08,charge});
-      if(!nearby(p,rail))continue;
-      count++;release(p,rail);
-      for(let i=0;i<120&&p.surface==='air';i++){
-        advance(p,rail,1/120);
-        if(p.y<.5 && p.vy>0)assert.equal(p.x,-side*1.08);
-      }
-      assert.equal(p.surface,'rail',JSON.stringify({v,side,charge,s}));
-      assert.equal(p.msg,'Railslide');
+    for(let s=88;s<112;s+=1.5){
+      const p=ride(c,{s,v,x:-side*.95});if(!nearby(p,c))continue;
+      count++;loadPad(p,0,0,c);release(p);fall(p,c);
+      assert.ok(p.rail,JSON.stringify({v,side,s,box:c===box,msg:p.msg}));
     }
-    assert.ok(count>0);
+    assert.ok(count>0,'no cue at '+v);
   }
+});
+test('Riding straight up the lip without a pop still gets you on a box',()=>{
+  const wide=makeCourse(MOUNTAIN),f=wide.features.find(f=>f.name==='Wide box');
+  for(const v of [10,13,16]){const p=ride(wide,{s:f.s-16,x:f.x,v});until(p,wide,p=>p.rail||p.s>f.s+14);assert.ok(p.rail,'missed at '+v);}
+});
+test('On a rail you tip over unless you balance, and balancing keeps you on',()=>{
+  const c=plainSlope(9,[{...RAIL,path:[[0,.5],[60,.5]]}]);
+  const go=(lv,steer)=>{const p=ride(c,{s:103.5,v:9});loadPad(p,0,0,c);release(p);fall(p,c);p.level=lv;assert.ok(p.rail);p.tip=.2;until(p,c,p=>{p.move=steer(p);return !p.rail;},1800);return p;};
+  assert.match(go('advanced',()=>0).msg,/Slipped off/);
+  assert.equal(go('advanced',p=>Math.max(-1,Math.min(1,-p.tip*1.6-p.tipV*.5))).stats.falls,0);
+  assert.equal(go('beginner',p=>Math.max(-1,Math.min(1,-p.tip*1.6-p.tipV*.5))).stats.falls,0);
 });
 test('Approach decides face, steering decides which end crosses',()=>{
   for(const side of [1,-1])for(const move of [0,1,-1])for(const board of [true,false]){
-    const p=Object.assign(spawn(),{level:'beginner',s:10,v:7,x:-side*1.08,board,goofy:true});
-    release(p,rail);p.move=move;
-    for(let i=0;i<120&&p.surface==='air';i++)advance(p,rail,1/120,board);
+    const p=ride(rail,{s:103.5,v:9,x:-side*.95,board,goofy:true});
+    loadPad(p,0,0,rail);release(p);p.move=move;fall(p,rail);
     const face=board?(side===1?'Frontside ':'Backside '):'';
     assert.equal(p.msg,face+(move===-side?'Lipslide':board?(move?'Boardslide':'50-50'):'Railslide'));
   }
   assert.equal(entryName(true,false,-1,-90),'Frontside Boardslide');
   assert.equal(entryName(true,true,-1,90,true),'Switch Frontside Lipslide');
 });
-test('Intermediate guides close approaches only, advanced leaves trajectory manual',()=>{
-  for(const [level,x,expected] of [['intermediate',1.08,true],['intermediate',1.6,false],['advanced',1.08,false]]){
-    const p=Object.assign(spawn(),{level,x,s:10,v:7,move:-.45});
-    release(p,rail);assert.equal(p.approach.assisted,expected);
-    advance(p,rail,.45);assert.equal(!!p.rail,expected);
-  }
+test('A rider can never drive through the side of a rail or freeze beside it',()=>{
+  const p=ride(rail,{s:109,v:7,move:1,x:-1.1});advance(p,rail,.5);assert.ok(p.x<=-.2);
+  p.move=0;const s=p.s;advance(p,rail,4);assert.ok(p.s>s+12,'moved '+(p.s-s));
 });
-test('Swipe launches once and a quick lift still registers the grab',()=>{
-  for(const board of [true,false])for(const x of [-1,1]){
-    const p=Object.assign(spawn(),{board});loadPad(p,0,0);advance(p,[],.5,board);
-    loadPad(p,x,0);assert.equal(p.surface,'air');release(p);
-    advance(p,[],.16,board);
-    assert.equal(p.grabbed,board?(x<0?'Melon':'Indy'):(x<0?'Japan':'Safety'));
-    advance(p,[],.8,board);assert.equal(p.surface,'snow');assert.equal(p.buffer<=0,true);
-  }
-});
-test('Assisted entries still catch at top speed on the long rails',()=>{
-  const long=[{kind:'rail',x:0,s:0,long:9}];
-  for(const v of [18,21,24])for(const side of [-1,1]){
-    let count=0;
-    for(let s=-4;s<17;s+=.25){
-      const p=Object.assign(spawn(),{level:'beginner',s,v,x:-side*1.08,charge:.5});
-      if(!nearby(p,long))continue;
-      count++;release(p,long);fall(p,long);assert.equal(p.surface,'rail',JSON.stringify({v,side,s}));
+test('Rider poses stay finite through skating, tucks, turns, air, rails and falls',()=>{
+  const c=makeCourse(MOUNTAIN);
+  for(const sport of ['ski','board']){
+    const r=makeRider({sport,poles:sport==='ski'}),p=ride(c,{s:140,v:0,x:5.6,gas:1,board:sport==='board'});
+    for(let i=0;i<300;i++){
+      p.move=p.rail?-p.tip:.4*Math.sin(i/9)*(p.s<150);if(i%50===30)loadPad(p,0,1,c);if(i%50===45)release(p);
+      advance(p,c,.05,sport==='board',true);animateRide(p,r,c);r.root.updateMatrixWorld();
+      r.root.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)));
     }
-    assert.ok(count>0);
+    r.dispose();
   }
 });
-test('A steering input on snow cannot drive through a rail',()=>{
-  const p=Object.assign(spawn(),{s:10,v:7,move:1,x:-1});
-  advance(p,rail,.5);assert.ok(p.x<=-.27);
-});
+test('Letting go of both pads clears every input',()=>{const p=spawn(hill);Object.assign(p,{move:1,gas:1,held:true});neutral(p);assert.deepEqual([p.move,p.gas,p.held],[0,0,false]);});

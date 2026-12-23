@@ -2,8 +2,8 @@
 
 A phone-first web app for skiers and snowboarders. Live at https://ski-din-calculator.elombe.workers.dev
 
-- **Mountain**: a 3D run you ride, with robot skiers and snowboarders. Push the steering pad up to start, then let go and the hill keeps you rolling. Up tucks, down brakes, sideways carves. Hold the other pad to load and release to pop. In the air the steering pad turns the body (sideways spins, up and down flip, diagonals go off axis) and the pop pad becomes the grab hand: push toward the nose, tail or either edge, slide to change grabs, and tap the same way twice for the bigger version. The menu switches sports, equips poles, mirrors the pads and restarts at a jump, rail or box.
-- **Tricks**: 141 tricks and techniques with loopable chapters, progress, clips and related references.
+- **Mountain**: one run of about a kilometre and 190 m of drop, from the start to the lodge, with jumps in three sizes, rollers, a side hit, a step-down and nine rails and boxes. Push the steering pad up to start, then gravity takes over. Up tucks, down brakes, sideways carves. Tap the other pad to pop. Its grab names show faintly on the snow and light up in the air, where that thumb is the grab hand and the steering thumb turns the body. On rails a balance bar appears: keep the dot in the middle. Robot riders use the same physics, come and go, and leave you room. The menu switches sports, equips poles, mirrors the pads and drops you in above any feature.
+- **Tricks**: 141 tricks and techniques with loopable chapters, progress, clips and related references. **Body position** gives a cue for head, shoulders, arms, core, hips, knees and ankles at each moment of a trick, freezes the 3D rider there, lights up the part you tap and shows its joint angles.
 - **Gear**: ski DIN calculator, boot and ski library, ski fit and binding setup.
 - **Me**: your rider, attributes, bag of tricks and clips.
 
@@ -17,8 +17,12 @@ Plain HTML, CSS and JavaScript, no build step.
 | --- | --- |
 | `public/tricks.js` | Trick library, attributes and levels. One line per trick. |
 | `public/rider.js` | The jointed rider, the motion for every trick, and the grab table: one line per grab, plus the dial that maps thumb directions to grabs |
-| `public/freeride.js` | Player movement, feature contact, rotation and scoring. |
-| `public/world.js` | Mountain, camera, park features, robots |
+| `public/body.js` | The rider's smooth body, sculpted once per size and bent by the joints in `rider.js` |
+| `public/coach.js` | Body position cues for each phase, for skis and snowboard |
+| `public/freeride.js` | The ride physics in metres, seconds and kilograms: gravity, drag, friction, pops, landings, rail balance, scoring, and the robots' decisions |
+| `public/course.js` | The shape of the mountain: slope, bends, every jump and rail. Add a feature with one line in `MOUNTAIN`. |
+| `public/mountain.js` | How the mountain looks: snow, trees, peaks, lift, lodge. Everything is drawn in code, no image downloads. |
+| `public/world.js` | The 3D stage: camera, demos, snow spray, robots |
 | `public/hub.js`, `hub.css`, `clips.js` | App screens and on-device clips |
 | `public/gear.html`, `app.js`, `styles.css` | Gear page |
 | `src/api.js` | Accounts: sign-in, saved data, public profiles |
