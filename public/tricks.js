@@ -14,7 +14,7 @@ const TRICKS = (() => {
 wedge|base|1|Wedge stop||wedge|Tips together, tails apart;Push your heels out evenly;Look ahead, not at your skis|Leaning back makes the skis run. Press your shins into the boots.
 wedgeturn|base|1|Wedge turn|wedge|wedge amp=2.2 freq=1.5|Hold a small wedge;Press the left foot to go right;Then press the right to go left|If you spin around, make the wedge smaller.
 slip|base|2|Sideslip|wedgeturn|slip|Stand across the hill;Flatten both skis to slide;Tip them uphill to stop|Keep your chest facing down the hill.
-parallel|base|2|Parallel turn|wedgeturn|carve amp=2.4 freq=1.5|Start with weight on the outside ski;Roll both knees into the turn;Finish across the hill|Skis crossing means weight is on the inside foot.
+parallel|base|2|Parallel turn|wedgeturn|carve amp=2.4 freq=1.5|Start with weight on the outside ski;Roll both knees into the turn;Finish across the hill|Keep the inside ski light and guide it parallel.
 stop|base|2|Hockey stop|slip|stop|Rise up tall;Turn both feet sideways together;Sink and press the edges in|Keep your upper body facing downhill.
 switch|base|3|Ski switch|parallel|switch amp=1.6 freq=1.5|Look over one shoulder;Keep feet wide and shins loaded;Make small turns, then swap shoulders|Never drop your eyes. You need to see who’s below.
 flat180|base|3|180 on snow|switch|flat spin=180|Rise up to take weight off;Turn head and hips together;Settle into switch|Catching an edge? Keep the skis flatter as you turn.
@@ -34,7 +34,10 @@ backflip|park|5|Backflip|360|jump flip=-360|Pop straight up, hips forward;Pull y
 cork7|park|5|Cork 720|720|jump spin=720 cork=55 grab=safety|Dip one shoulder as you pop;Stay off-axis through the grab;Come upright to land|Learn it as a flat 720 first.
 box|park|2|Straight box|parallel|rail in=0 out=0 box=1|Line up straight;Keep skis flat and feet apart;Look at the end|Don’t turn or edge on it. Edges slip on plastic.
 slide|park|3|Sideways box slide|box|rail in=90 out=-90 box=1|Small hop, turn your feet sideways;Feet wide, weight in the middle;Look at the end, turn forward to finish|Falling uphill? Lean your weight further over the box.
-rail|park|3|Rail slide|slide|rail in=90 out=-90|Start on a low, wide rail;Land with it under both feet;Stay square and still|Commit. Going slow makes rails harder.
+swap|park|5|Front swap|rail,swout|rail in=90 swap=-180 out=90|Start in a stable sideways slide;Watch the tips pass through downhill as the feet switch;Regain the slide before exiting|Study the second contact with a coach before trying a swap.
+pretz|park|5|Swap to pretzel 270 off|swap,270out|rail in=90 swap=180 out=-270|Start with a sideways slide;Switch lead feet through a blind 180;Reverse the rotation for the 270 exit|Watch the change in direction. Study with a park coach.
+double-swap|park|5|Double swap to 270 off|swap,270out|rail in=90 swap=-180 second=180 out=270|Establish the first slide;Notice the separate contacts between swaps;Track the final 270 to forward|A diagram only. Have a coach assess feature length and progression.
+rail|park|3|Rail slide|slide|rail in=90 out=-90|Start on a low, wide rail;Land with it under both feet;Stay square and still|Build consistency on a wide box first. Ask a park coach to check your approach.
 swout|park|4|Slide, switch out|rail,switch|rail in=90 out=90|Slide sideways as normal;Turn your head to the tail side;Hop off backwards|Wait for the end of the rail before you turn.
 270out|park|4|270 off|swout,360|rail in=90 out=270|Wind your shoulders against the slide;Pop off the end;Turn your head and follow it round|Not getting round? Wind up a bit earlier.
 270on|park|4|270 on|rail,360|rail in=270 out=-90|Pop and look back over your shoulder;See the rail before your feet land;Land wide and square|Learn it on a wide box first.
@@ -102,7 +105,7 @@ b-split|powder|3|Splitboard uphill|b-pow|skin|Split the board and fit the skins;
   const ATTR = ['Balance', 'Edges', 'Air', 'Spin', 'Rails', 'Terrain'];
   const builds = t => { const m = t.motion, o = {}, p = t.level;
     if (m.kind === 'jump') { o.Air = p; if (m.spin || m.flip) o.Spin = p; }
-    else if (m.kind === 'rail') { o.Rails = p; if (Math.max(Math.abs(m.in), Math.abs(m.out)) > 90) o.Spin = p; }
+    else if (m.kind === 'rail') { o.Rails = p; if (m.swap || Math.max(Math.abs(m.in), Math.abs(m.out)) > 90) o.Spin = p; }
     else if (m.kind === 'drop') { o.Terrain = p; o.Air = p; }
     else if (['carve', 'short', 'gates', 'stop', 'slip', 'leaf'].includes(m.kind) && t.disc !== 'mogul') o.Edges = p;
     else if (['powder', 'bumps', 'skin'].includes(m.kind) || t.disc === 'mogul') o.Terrain = p;
@@ -122,3 +125,4 @@ b-split|powder|3|Splitboard uphill|b-pow|skin|Split the board and fit the skins;
   return { DISC, LEVELS, ATTR, all, byId, builds, attributes, levelOf, next, path };
 })();
 if (typeof module !== 'undefined') module.exports = TRICKS;
+

@@ -2,8 +2,8 @@
 
 A phone-first web app for skiers and snowboarders. Live at https://ski-din-calculator.elombe.workers.dev
 
-- **Mountain**: a 3D run you ride, with robot skiers and snowboarders. Drag to steer.
-- **Tricks**: 78 tricks and techniques with a 3D demo, three steps, the usual fix and what to learn first.
+- **Mountain**: a 3D run you ride, with robot skiers and snowboarders. Use the joystick to steer and change speed. Toggle Auto steer for free riding. Pop on open snow or choose a trick for a matching feature.
+- **Tricks**: 81 tricks and techniques with loopable chapters, progress, clips and related references.
 - **Gear**: ski DIN calculator, boot and ski library, ski fit and binding setup.
 - **Me**: your rider, attributes, bag of tricks and clips.
 
@@ -33,3 +33,4 @@ To try sign-in locally, run `npx wrangler d1 migrations apply laps --local`, the
 Sign-in emails come from `MAIL_FROM` in `wrangler.jsonc`. That domain must be onboarded in Cloudflare under Email Service, Email Sending.
 
 The gear library mixes current retail listings with past seasons and is not complete. DIN results are a guide: have a shop test the bindings.
+

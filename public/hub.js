@@ -30,44 +30,144 @@ const BOTS = [
   { ...B('Moss', 'board', { cm: 181, kg: 80, jacket: '#ffd23f', pants: '#101a3c', helmet: '#101a3c', skin: '#e0ac86' }, ['b-air', 'b-indy', 'b-fs180', 'b-fs360', 'b-5050', 'b-board']), lane: -4.5, v: 7.7 },
   { ...B('Juno', 'ski', { cm: 160, kg: 55, jacket: '#ffffff', pants: '#c93a7a', helmet: '#c93a7a', skin: '#e8bd9c' }, ['pop', '360', '360safety', '540', 'rail', '270out']), lane: 2, v: 7.4 },
   { ...B('Tuck', 'board', { cm: 172, kg: 90, jacket: '#c93a7a', pants: '#1b46d1', helmet: '#ffffff', skin: '#6d4630', goofy: true }, ['b-air', 'b-melon', 'b-bs180', 'b-5050']), lane: -6.5, v: 6.3 }];
-const motions = { ride: () => W.ride(), me: () => W.show(), u: () => W.show(), trick: () => W.demo(byId[trickId].motion) };
-function sync3d() { if (!W) return; document.body.dataset.view = view; const on = view !== 'tricks' && !document.hidden; if (on) { motions[view](); $('play').textContent = W.paused() ? 'Play' : 'Pause'; } W.run(on && !(view === 'ride' && paused) && !W.isStill()); }
+const motions = { ride: () => W.ride(), me: () => W.show(), u: () => W.show(), trick: () => W.demo(byId[trickId].motion, v => $('timeline').value = Math.round(v*1000)) };
+function sync3d() { if (!W) return; document.body.dataset.view = view; const on = view !== 'tricks'; if (view==='tricks') {
+    W.run(false);
+    W.show();
+    return;
+  }
+  if (on) { motions[view](); if(view==='trick' && step>=0) selectStep(step); $('play').textContent = W.paused() ? 'Play' : 'Pause'; } W.run(on && !document.hidden && !(view === 'ride' && paused) && !W.isStill()); }
 async function start3d() {
   try {
     const m = await import('./world.js'); const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    W = m.makeWorld($('canvas'), { labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); $('pause').hidden = true; }
-    W.setMe(rider()); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
+    W = m.makeWorld($('canvas'), { labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; $('pause').textContent='Ride'; }
+    W.manual(!!S.manual); W.setMe(rider()); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     W.setPick(f => { const p = byId[S.pick]?.motion, b = bag().map(t => t.motion).filter(m => m.kind === f.kind); if (p && p.kind === f.kind && byId[S.pick].sport === S.sport) return p; if (b.length) return b[Math.floor(Math.random() * b.length)]; return f.kind === 'jump' ? { kind: 'jump' } : null; }, m => { const t = all.find(t => t.motion === m); $('called').textContent = t ? t.name : ''; clearTimeout(W.ct); W.ct = setTimeout(() => $('called').textContent = '', 3200); });
     sync3d(); window.lapsReady = true;
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
-const redraw = () => { if (W) { W.setMe(rider()); W.meTag.firstChild.textContent = S.name || 'You'; sync3d(); } };
+const redraw = () => { if (W) { W.manual(!!S.manual); W.setMe(rider()); W.meTag.firstChild.textContent = S.name || 'You'; sync3d(); } };
 
 /* ---------- pages ---------- */
-const row = t => `<button class="t" data-open="${t.id}" data-s="${st(t.id)}"><strong>${t.name}</strong><span>${DISC[t.disc]}, ${LEVELS[t.level].toLowerCase()}</span><em>${STAT[st(t.id)]}</em></button>`;
+/* Distances in rider.js space. Short loops automatically stretch to a watchable duration. */
+function chapters(t) {
+  const m=t.motion, board=t.sport==='board', [a,b,c]=t.how;
+  if (m.kind==='rail') {
+    const turn=Math.abs(m.in), exit=Math.abs(m.out);
+    const steps=[
+      [4,7.35,'Approach',m.sw||t.id==='b-lip'?a:'Check the landing is clear. Approach in line with soft knees and look toward the far end.'],
+      [7.2,9.55,turn?'Pop & turn':'Get on',turn ? (board?'Watch the board clear the feature before it pivots ':'Extend through both legs. Once the tips clear, turn the skis ')+turn+'° in the air.' : 'Stay aligned with the box. Keep the base flat as you make contact.'],
+      [9.4,m.second?10.8:m.swap?12:16.8,'Slide',board?(turn?'Centre the feature between the bindings. Stack hips over the board, base flat.':'Keep both bindings over the centre line. Soften the knees and look ahead.'):turn?'Feet shoulder-width apart, knees soft. Keep both boots over the rail and eyes on the exit.':'Keep skis parallel and flat, with your gaze on the far end.']
+    ];
+    if(m.swap) steps.push([m.second?10.4:11.7,m.second?13.7:16.6,'Switch up',b]);
+    if(m.second) steps.push([13.5,16.7,'Second swap','Follow the opposite half-turn. Pause as both skis settle across the rail again.']);
+    steps.push([16.1,22,'Exit',m.swap?c:exit>90?'Watch the '+exit+'° rotation after release. '+c:exit?'Release at the end, turn '+exit+'° to line up with the landing and flex to absorb.':'Ride straight off with a flat base. Soften your legs on contact.']);
+    return steps;
+  }
+  if (m.kind==='carve') {
+    const half=Math.PI/(.3*(m.freq||1.5));
+    return [[0,half*.84,'First arc',board?'Build edge angle gradually through the ankles and knees. Keep the upper body quiet.':'Turning right, balance mainly on the left ski. Orange marks its inside (big-toe) edge.'],
+      [half*.8,half*1.2,'Change edges',board?'Reduce the edge angle so the board passes through flat before the next edge engages.':'Release the old edges together. Move smoothly onto the new outside ski.'],
+      [half*1.16,half*2,'Return arc',board?'Build pressure smoothly on the opposite edge. Look across the hill to finish.':'Turning left, the right ski now carries more pressure. Keep the inside ski light and parallel.']];
+  }
+  if(m.kind==='jump'||m.kind==='drop') {
+    const grip={indy:'Back hand to the toe edge between the bindings.',safety:'Same-side hand to the outside of the ski under the boot.',mute:board?'Front hand to the toe edge between the bindings.':'Reach across to the opposite ski in front of the boot.',melon:'Front hand to the heel edge between the bindings.',method:'Watch the front hand reach the heel edge as the board moves behind the rider.'}[m.grab];
+    return [[4,9,'Approach',a],[8.7,11,'Takeoff',m.kind==='drop'?b:'Watch the knees extend as the rider reaches the lip.'],[10.8,16.7,grip?'Grab':'In the air',grip||b],[16,22,'Landing',grip?'Release before touchdown. Flex through the legs to absorb the landing.':c]];
+  }
+  if (m.kind==='wedge'&&m.amp) return [[0,1.5,'Wedge',a],[1.5,6,'Right turn',b],[7,13,'Left turn',c]];
+  if (m.kind==='leaf') return [[0,3.7,'Traverse',a],[3.7,7.48,'Reverse',b],[7.48,11.2,'Traverse back',c]];
+  const [start,finish,end]=m.kind==='stop'?[9,12.6,16]:m.kind==='flat'?[m.pop?10:8,m.pop?14:m.spin>200?17:13,20]:m.kind==='butter'?[8,15,20]:[7,14,21];
+  return [[0,start,'Set up',a],[start,finish,'Movement',b],[finish,end,'Finish',c]];
+}
+function references(t) {
+  const m=t.motion, board=t.sport==='board', links=[];
+  const rei=(label,slug)=>links.push(['REI · '+label,'https://www.rei.com/learn/expert-advice/'+slug+'.html']);
+  if(t.disc==='base') rei(board?'Snowboard fundamentals':'Ski fundamentals',board?'how-to-snowboard':'how-to-ski');
+  if(t.disc==='mogul'&&!board) rei('Skiing moguls','how-to-ski-moguls');
+  if(t.disc==='powder') rei('Powder fundamentals',board?'how-to-ride-powder':'how-to-ski-powder');
+  if(m.kind==='rail') links.push(board?['Snowboard Addiction · Boardslide balance','https://snowboardaddiction.com/en-gb/blogs/training-education/how-to-boardslide-on-your-training-board']:['Jonah Elston · First rail slide','https://www.ussportscamps.com/tips/how-to-slide-rails-on-skis']);
+  if(m.swap) links.push(['Trifes · Blind swap to pretzel 270','https://www.youtube.com/watch?v=-Yr7W7NDM4I']);
+  if(m.kind==='carve'||t.disc==='carve'||t.id==='b-bumps') links.push(board?['REI · Carved turns','https://www.rei.com/learn/expert-advice/snowboarding-carved-turns.html']:['PSIA · Outside ski balance, p. 50','https://thesnowpros.org/wp-content/uploads/2026/10/PSIA-AASI_National_Alpine_Activities_List_v1.2a.pdf#page=50']);
+  if(m.grab && board) links.push(['Snowboard Addiction · Grab guide','https://snowboardaddiction.com/blogs/training-education/112716804-the-complicated-world-of-snowboard-grabs']);
+  if(m.grab==='safety') links.push(['SKI · 180 safety grab','https://www.skimag.com/uncategorized/how-to-180-safety-grab/']);
+  if(t.disc==='park') links.push(['NSAA · Park SMART','https://nsaa.org/NSAA/Safety/Freestyle_Terrain_Safety/Freestyle_Terrain_Safety.aspx']);
+  return links.map(([name,url])=>`<p><a href="${url}" target="_blank" rel="noopener">${name} ↗</a></p>`).join('');
+}
+let step=-1, filters={sort:'level',level:'',status:'',kind:''}, category='all';
+const glyph = path=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+const icons={
+  rail:'M3 17V9l18-4v12M3 12l18-4M2 19h20',
+  jump:'M2 18h5l4-6v6h11M4 12Q13 -2 20 9m0-5v5h-5',
+  carve:'M5 20c24-7-13-9 11-16M10 21c24-7-13-9 11-16',
+  mountain:'M2 19 10 4l5 9 3-5 5 11ZM7 10l3 2 2-3',
+  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14',
+  gear:'M3 7h18M3 17h18M8 4v6m8 4v6',
+  me:'M4 21a8 8 0 0 1 16 0M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0'
+};
+document.querySelectorAll('.dock a').forEach((a,i)=>a.insertAdjacentHTML('afterbegin',glyph(icons[['mountain','book','gear','me'][i]])));
+const row=t=>`<button class="t" data-open="${t.id}" data-s="${st(t.id)}"><i>${glyph(icons[t.motion.kind]||icons.mountain)}</i><strong>${t.name}</strong><span>${LEVELS[t.level]} · ${DISC[t.disc]}</span><em>${['›','Learning','✓ Landed'][st(t.id)]}</em></button>`;
+function filterSheet(){
+  const select=(key,label,opts)=>`<label>${label}<select id="f-${key}">${Object.entries(opts).map(([v,n])=>`<option value="${v}" ${filters[key]===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
+  openSheet(`<h2>Sort & filter</h2><div class="filters">
+  ${select('sort','Sort by',{level:'Easiest first',hard:'Hardest first',name:'Name A–Z'})}
+  ${select('level','Difficulty',{'':'All levels',...Object.fromEntries(LEVELS.slice(1).map((l,i)=>['l'+(i+1),l]))})}
+  ${select('kind','Movement',{'':'All movements',rail:'Rails & boxes',jump:'Jumps',grab:'Grabs',carve:'Linked turns'})}
+  ${select('status','Progress',{'':'Any progress',new:'Not yet',learning:'Learning',landed:'Landed'})}
+  <div class="row"><button data-reset>Reset all</button><button class="main" id="apply">Show tricks</button></div></div>`);
+  $('apply').onclick=()=>{for(const k in filters) filters[k]=$('f-'+k).value; shut(); drawTricks();};
+}
+function drawTricks(){
+  document.querySelectorAll('#sport button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.sport));
+  $('discs').innerHTML=Object.entries({all:'All',base:'Basics',park:'Park',carve:'Carving',mogul:'Moguls',powder:'Powder'}).map(([k,v])=>`<button data-d="${k}" aria-pressed="${category===k}">${v}</button>`).join('');
+  const pool=sportTricks(), q=$('find').value.trim().toLowerCase(), f=filters;
+  const count=Number(f.sort!=='level')+['level','kind','status'].filter(k=>f[k]).length;
+  $('filter').innerHTML=glyph(icons.gear)+' Filter'+(count?' · '+count:'');
+  const ts=pool.filter(t=>(category==='all'||t.disc===category)&&(!f.level||f.level==='l'+t.level)&&(!f.status||f.status===['new','learning','landed'][st(t.id)])&&(!f.kind||(f.kind==='grab'?t.motion.grab:t.motion.kind===f.kind))&&
+    [t.name,DISC[t.disc],LEVELS[t.level],t.motion.kind,t.motion.grab,t.motion.grab?'grab':'',t.motion.kind==='carve'?'s turns':'',t.motion.kind==='rail'?'handrail':''].join(' ').toLowerCase().includes(q));
+  ts.sort((a,b)=>f.sort==='name'?a.name.localeCompare(b.name):(a.level-b.level)*(f.sort==='hard'?-1:1));
+  const landed=pool.filter(t=>st(t.id)===2), xp=pool.reduce((n,t)=>n+t.level*[0,5,20][st(t.id)],0);
+  $('xp').textContent=xp+' XP';
+  const focus=pool.find(t=>st(t.id)===1)||byId[S.sport==='ski'?'rail':'b-board'];
+  $('upnext').innerHTML=q||count||category!=='all'?'':`<button data-open="${focus.id}"><small>${st(focus.id)===1?'CONTINUE':'3D BREAKDOWN'}</small><strong>${focus.name}</strong><span>Watch ${chapters(focus).length} steps →</span>
+  <svg viewBox="0 0 180 130" aria-hidden="true"><circle cx="120" cy="42" r="28" fill="#ff7041"/><path fill="#8aacff" d="M0 130 86 22l42 48 24-28 40 39v55Z"/><path fill="#f1f7ff" d="M86 22 65 70l24-13 27 33-14-32 27 15ZM149 47l-9 31 17-8 30 28Z"/><path fill="#143583" d="M0 130 81 70l25 30 33-19 42 23v27Z"/><path d="M20 130 Q140 113 78 103T87 79" stroke="white" stroke-width="3" stroke-dasharray="5 4" fill="none"/><path d="M85 80V51l25 7-25 8" fill="#ff7041" stroke="#ff7041" stroke-width="3"/></svg></button>`;
+  $('list').innerHTML=`<div class="results"><b>${ts.length} tricks</b><span>${landed.length} of ${pool.length} landed</span></div>`+(ts.map(row).join('')||'<p>No matches.</p><button data-reset>Clear filters & search</button>');
+}
+function selectStep(i,seek=true){
+  const t=byId[trickId], steps=chapters(t);
+  step=Math.max(-1,Math.min(i,steps.length-1));
+  const [lo,hi,title,cue]=steps[step]||[0,({rail:27,drop:28}[t.motion.kind]||30),'Full run','Choose a step to loop it. Drag the rider to orbit, or pause and scrub for a closer look.'];
+  $('cue').innerHTML=`<strong>${title}</strong><p>${cue}</p>`;
+  document.querySelectorAll('[data-step]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.step===step));
+  $('prev').disabled=step===-1;
+  $('next').textContent=step===steps.length-1?'Full run':'Next →';
+  if(seek) W?.loop(lo,hi);
+}
 const levelName = () => { const l = TRICKS.levelOf(S.sport, S.disc, S.status); return l ? LEVELS[l] : 'New here'; };
 function drawRide() {
+  $('assist').textContent=S.manual?'Free ride':'Auto steer';
   $('hello').innerHTML = `<strong>${esc(S.name || 'Your rider')}</strong><span>${S.sport === 'ski' ? 'Skier' : 'Snowboarder'}, ${levelName().toLowerCase()}</span>`;
   $('pick').textContent = byId[S.pick]?.sport === S.sport ? `Next feature: ${byId[S.pick].name}` : bag().length ? 'Next feature: from my bag' : 'Choose a trick to throw';
-}
-function drawTricks() {
-  document.querySelectorAll('#sport button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.sport));
-  $('discs').innerHTML = Object.entries(DISCS).map(([k, v]) => `<button data-d="${k}" aria-pressed="${S.disc === k}">${v}</button>`).join('');
-  const q = $('find').value.trim().toLowerCase(), up = TRICKS.next(S.sport, S.disc, S.status);
-  $('upnext').innerHTML = q || !up.length ? '' : `<h2>Up next for you</h2>${up.map(row).join('')}`;
-  const ts = sportTricks().filter(t => q ? `${t.name} ${DISC[t.disc]} ${LEVELS[t.level]} ${t.motion.grab || ''}`.toLowerCase().includes(q) : S.disc === 'all' || t.disc === S.disc || t.disc === 'base');
-  $('list').innerHTML = LEVELS.map((n, l) => { const g = ts.filter(t => t.level === l); return g.length ? `<h2>${n}</h2>${g.map(row).join('')}` : ''; }).join('') || '<p class="soft">Nothing matches that. Try a shorter word.</p>';
 }
 const clipGrid = cs => cs.length ? `<div class="clips">${cs.map(c => { const u = c.url ||= CLIPS.url(c); return `<button data-clip="${c.id}" aria-label="Open ${esc(byId[c.trick]?.name)} clip">${c.type.startsWith('image') ? `<img src="${u}" alt="">` : `<video src="${u}#t=0.1" muted playsinline preload="metadata"></video>`}<span>${esc(byId[c.trick]?.name)}</span></button>`; }).join('')}</div>` : '';
 function drawTrick() {
   const t = byId[trickId], s = st(t.id), b = Object.keys(TRICKS.builds(t)), after = all.filter(x => x.needs.includes(t.id)), pill = x => `<button data-open="${x.id}">${x.name}${st(x.id) === 2 ? ', landed' : ''}</button>`;
-  $('v-trick').innerHTML = `<button class="back" data-back>Back to tricks</button><h1>${t.name}</h1><p class="soft">${DISC[t.disc]}, ${LEVELS[t.level].toLowerCase()}. Builds ${b.join(' and ').toLowerCase()}.</p>
+  const steps=chapters(t), refs=references(t);
+  $('v-trick').innerHTML = `<div class="brand"><h1>${t.name}</h1><button class="back" data-back>Library</button></div>
+  <small>${t.sport==='ski'?'Ski':'Snowboard'} · ${LEVELS[t.level]} · ${t.level*20} XP · 3D study</small>
+  <div class="steps"><button data-step="-1">All</button>${steps.map((_,i)=>`<button data-step="${i}">${i+1}</button>`).join('')}</div>
+  <div id="cue" aria-live="polite"></div>
+  <div class="row actions"><button id="prev">← Back</button><button id="next" class="main">Next →</button></div>
+  ${t.note||t.level>=4||t.motion.kind==='rail'?`<p class="caution">${t.note|| (t.level>=4?'Advanced study only. Work with a qualified coach.':'Start on a low, wide park box with a coach. Inspect it first. Avoid street rails.')}</p>`:''}
   <div class="seg wide" role="group" aria-label="Your progress">${STAT.map((l, i) => `<button data-v="${i}" id="s-${i}" aria-pressed="${s === i}">${l}</button>`).join('')}</div>
-  ${t.note ? `<div class="fix care"><p>${t.note}</p></div>` : ''}
-  <ol class="how">${t.how.map((h, i) => `<li><b>${i + 1}</b><span>${h}</span></li>`).join('')}</ol><div class="fix"><p><b>If it’s not working:</b> ${t.fix}</p></div>
+  <details><summary>Tips & references</summary><p>${t.fix}</p><ol class="how">${t.how.map((h,i)=>`<li><b>${i+1}</b><span>${h}</span></li>`).join('')}</ol>
+  <p class="soft">Illustrative animation. Timing and forces are approximate. ${refs?'Related coaching material':'This lesson has no linked coaching source yet.'}</p>${refs}</details>
+  <details><summary>Progression · ${b.join(' + ')}</summary>
   ${t.needs.length ? `<h2>Learn first</h2><div class="pills">${t.needs.map(k => pill(byId[k])).join('')}</div>` : ''}${after.length ? `<h2>Opens up</h2><div class="pills">${after.map(pill).join('')}</div>` : ''}
-  <h2>Your clips</h2><div class="row" style="flex-wrap:wrap"><span class="pick">Add a landed clip<input type="file" accept="video/*,image/*" data-kind="landed" aria-label="Add a landed clip"></span><span class="pick alt">Add progress<input type="file" accept="video/*,image/*" data-kind="progress" aria-label="Add a progress clip"></span></div><p class="soft" id="clipMsg" role="status">Clips stay on this device. Keep the originals in your camera roll.</p>${clipGrid(myClips().filter(c => c.trick === t.id))}`;
+  </details><details><summary>Your clips · ${myClips().filter(x=>x.trick===t.id).length}</summary><div class="row" style="flex-wrap:wrap"><span class="pick">Add a landed clip<input type="file" accept="video/*,image/*" data-kind="landed" aria-label="Add a landed clip"></span><span class="pick alt">Add progress<input type="file" accept="video/*,image/*" data-kind="progress" aria-label="Add a progress clip"></span></div><p class="soft" id="clipMsg" role="status">Clips stay on this device. Keep the originals in your camera roll.</p>${clipGrid(myClips().filter(c => c.trick === t.id))}</details>`;
+  selectStep(step,false);
+  $('prev').onclick=()=>selectStep(step-1);
+  $('next').onclick=()=>selectStep(step===steps.length-1?-1:step+1);
 }
 function drawMe() {
   const g = gear(), kit = (a, b, c) => [g[a], g[b], g[c]].filter(Boolean).join(' '), landed = sportTricks().filter(t => st(t.id) === 2).sort((a, b) => b.level - a.level), din = S.sport === 'ski' && mine(g, 'bsl') && mine(g, 'lb', 'kg') ? DIN.calc(g) : null;
@@ -85,16 +185,24 @@ function drawGuest() { // someone's public profile
   $('v-u').innerHTML = `<h1>${esc(u.name || h)}</h1><p class="soft">@${esc(u.handle)}. ${u.sport === 'ski' ? 'Skier' : 'Snowboarder'}${l ? ', ' + LEVELS[l].toLowerCase() : ''}</p>${stats(u.sport, u.status)}<h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Nothing landed yet.</p>'}${rows.length ? `<h2>Setup</h2><dl class="facts">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : ''}`; }
 function openGuest(h) { guest = null; guestH = h; ACCOUNT.profile(h).then(r => r.ok ? r : r.status === 404 ? false : undefined, () => undefined).then(r => { if (guestH !== h) return; guest = r; if (view === 'u') { drawGuest(); redraw(); } }); }
 const draw = { ride: drawRide, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest };
-function route() { if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); const was = view, h = location.hash.slice(1), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['ride', 'tricks', 'me'].includes(h) ? h : 'ride', same = v === view; view = v; document.body.dataset.view = v; if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
+function route() { if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
+  $('timeline').value=0;
+  document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed','false'));
+  const was = view, h = location.hash.slice(1), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['ride', 'tricks', 'me'].includes(h) ? h : 'tricks', same = v === view; view = v; document.body.dataset.view = v; if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
   if (t && t.sport !== S.sport) { S.sport = t.sport; save(); if (W) W.setMe(rider()); } draw[v](); $('demoBar').hidden = v !== 'trick' || !W;
   document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (v === 'trick' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); sync3d(); }
 addEventListener('scroll', () => { if (view === 'tricks') route.y = scrollY; }, { passive: true });
 
-function redrawAll() { if (!view) return; draw[view](); redraw(); }
+function redrawAll() {
+  if (!view) return;
+  if (view === 'trick') S.sport = byId[trickId].sport;
+  draw[view]();
+  redraw();
+}
 
 /* ---------- sheets ---------- */
 const sheet = $('sheet'), openSheet = h => { sheet.innerHTML = h; if (!sheet.open) sheet.showModal(); }, shut = () => sheet.close();
-sheet.addEventListener('close', () => sheet.innerHTML = ''); sheet.addEventListener('click', e => { if (e.target === sheet && S.ready || e.target.closest('[data-shut]')) shut(); }); sheet.addEventListener('cancel', e => { if (!S.ready) e.preventDefault(); });
+sheet.addEventListener('close', () => sheet.innerHTML = ''); sheet.addEventListener('click', e => { if (e.target === sheet || e.target.closest('[data-shut]')) shut(); });
 function botSheet(i) { const b = BOTS[i]; openSheet(`<h2>${b.name}</h2><p class="soft">Robot ${b.sport === 'ski' ? 'skier' : 'snowboarder'}. Not a real person.</p><h3 style="margin:16px 0 8px">Bag of tricks</h3><div class="pills">${b.ids.map(k => `<button data-open="${k}">${byId[k].name}</button>`).join('')}</div><p><button data-shut class="main">Close</button></p>`); }
 const COL = { jacket: ['#ff5a2b', '#1b46d1', '#ffd23f', '#c93a7a', '#ffffff', '#101a3c'], pants: ['#101a3c', '#f4f6ff', '#1b46d1', '#ff5a2b', '#c93a7a', '#6b7391'], helmet: ['#f4f6ff', '#101a3c', '#ff5a2b', '#1b46d1', '#ffd23f', '#c93a7a'], skin: ['#f0cbb0', '#e0ac86', '#c98d62', '#a06a45', '#7b4d32', '#54331f'] };
 function editSheet() {
@@ -106,22 +214,39 @@ function editSheet() {
   <label>Board stance<span>${sel('e-goofy', S.goofy ? '1' : '0', { 0: 'Regular', 1: 'Goofy' })}</span></label><label>Board length, cm<input id="e-board" inputmode="numeric" value="${S.boardLen || ''}"></label>
   ${Object.entries(COL).map(([k, cs]) => `<div class="full"><span class="lab">${{ jacket: 'Jacket', pants: 'Pants', helmet: 'Helmet', skin: 'Skin' }[k]}</span><div class="cols">${cs.map((c, i) => `<label style="--c:${c}"><input type="radio" name="${k}" value="${c}" aria-label="${k} color ${i + 1}" ${S[k] === c ? 'checked' : ''}></label>`).join('')}</div></div>`).join('')}</div><button class="main" style="width:100%">${first ? 'Drop in' : 'Save'}</button></form>`);
 }
-function quickSheet() { openSheet(`<h2>What can you land?</h2><p class="soft">Tick your hardest ones. Everything they build on gets ticked too.</p><div>${sportTricks().filter(t => S.disc === 'all' || t.disc === S.disc || t.disc === 'base').map(t => `<label class="t" style="cursor:pointer"><strong>${t.name}</strong><span>${LEVELS[t.level]}</span><em><input type="checkbox" style="width:26px;height:26px;min-height:0;accent-color:var(--hot)" data-q="${t.id}" ${st(t.id) === 2 ? 'checked' : ''}></em></label>`).join('')}</div><p style="position:sticky;bottom:-22px;background:var(--bg);padding:12px 0;margin:0"><button data-shut class="main" style="width:100%">Done</button></p>`); }
-function clipSheet(id) { const c = clips.find(c => c.id === id); if (!c) return; openSheet(`${c.type.startsWith('image') ? `<img src="${c.url}" alt="${esc(byId[c.trick]?.name)}">` : `<video src="${c.url}" controls playsinline autoplay loop muted></video>`}<h2 style="margin-top:14px">${esc(byId[c.trick]?.name)}</h2><p class="soft">${c.kind === 'landed' ? 'Landed' : 'Progress'}, ${new Date(c.at).toLocaleDateString()}</p><div class="row"><button data-shut class="main">Close</button><button data-del="${c.id}">Delete clip</button></div>`); }
+function quickSheet() { openSheet(`<h2>What can you land?</h2><p class="soft">Tick your hardest ones. Each selection counts separately.</p><div>${sportTricks().filter(t => S.disc === 'all' || t.disc === S.disc || t.disc === 'base').map(t => `<label class="t" style="cursor:pointer"><strong>${t.name}</strong><span>${LEVELS[t.level]}</span><em><input type="checkbox" style="width:26px;height:26px;min-height:0;accent-color:var(--hot)" data-q="${t.id}" ${st(t.id) === 2 ? 'checked' : ''}></em></label>`).join('')}</div><p style="position:sticky;bottom:-22px;background:var(--bg);padding:12px 0;margin:0"><button data-shut class="main" style="width:100%">Done</button></p>`); }
+function clipSheet(id) { const c = myClips().find(c => c.id === id); if (!c) return; openSheet(`${c.type.startsWith('image') ? `<img src="${c.url}" alt="${esc(byId[c.trick]?.name)}">` : `<video src="${c.url}" controls playsinline autoplay loop muted></video>`}<h2 style="margin-top:14px">${esc(byId[c.trick]?.name)}</h2><p class="soft">${c.kind === 'landed' ? 'Landed' : 'Progress'}, ${new Date(c.at).toLocaleDateString()}</p><div class="row"><button data-shut class="main">Close</button><button data-del="${c.id}">Delete clip</button></div>`); }
 
 /* ---------- events ---------- */
-// landing a trick also ticks the ones it builds on
-const setStatus = (id, v) => { if (v === 2) TRICKS.path(id).forEach(k => { if (st(k) !== 2) { S.status[k] = 2; S.dates[k] = Date.now(); } }); else { S.status[id] = v; delete S.dates[id]; } save(); };
+// Award progress only for the selected trick.
+const setStatus = (id, v) => {
+  if (v === 2 && st(id) !== 2) S.dates[id] = Date.now();
+  if (v !== 2) delete S.dates[id];
+  S.status[id] = v;
+  save();
+};
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.open) { shut(); location.hash = 't-' + d.open; }
   else if (d.back !== undefined) location.hash = 'tricks'; else if (d.edit !== undefined) editSheet(); else if (d.quick !== undefined) quickSheet(); else if (d.clip) clipSheet(d.clip);
-  else if (d.d) { S.disc = d.d; save(); drawTricks(); redraw(); } else if (b.closest('#sport')) { S.sport = d.v; save(); drawTricks(); redraw(); }
+  else if(d.step!==undefined) selectStep(+d.step);
+  else if(d.skip) scrub(+d.skip,true);
+  else if(d.cam) {
+    const pan=W.camera(d.cam);
+    document.querySelector('[data-cam=pan]').setAttribute('aria-pressed',pan);
+    const z=document.querySelector('[data-cam=zoom]');
+    if(d.cam!=='pan') z.setAttribute('aria-pressed',d.cam==='zoom' && z.getAttribute('aria-pressed')!=='true');
+  }
+  else if(d.reset!==undefined) {
+    category='all'; filters={sort:'level',level:'',kind:'',status:''}; $('find').value=''; shut(); drawTricks(); $('discs').scrollLeft=0;
+  }
+  else if (d.d) { category=d.d; drawTricks(); } else if (b.closest('#sport')) { S.sport = d.v; save(); drawTricks(); redraw(); }
   else if (b.closest('.wide')) { setStatus(trickId, +d.v); drawTrick(); $('s-' + d.v).focus({ preventScroll: true }); }
   else if (d.del) { if (d.sure) { try { await CLIPS.remove(d.del); clips = clips.filter(c => c.id !== d.del); shut(); draw[view](); } catch { b.textContent = 'Couldn’t delete it'; } } else { d.sure = 1; b.textContent = 'Tap again to delete'; } }
 });
+$('assist').onclick=()=>{S.manual=!S.manual; W?.manual(S.manual); save();drawRide();};
 $('hello').onclick = () => location.hash = 'me';
-$('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Ride' : 'Pause'; W?.run(!paused); };
+$('pause').onclick = () => { W?.still(false); paused = !paused; $('pause').textContent = paused ? 'Ride' : 'Pause'; W?.run(!paused); };
 $('pick').onclick = () => { const o = sportTricks().filter(t => ['jump', 'rail'].includes(t.motion.kind)); openSheet(`<h2>What should your rider do?</h2><p class="soft">It happens on the next matching jump or rail.</p><div class="pills" style="margin:14px 0">${bag().length ? '<button data-pick="">From my bag</button>' : ''}${o.map(t => `<button data-pick="${t.id}">${t.name}</button>`).join('')}</div><button data-shut>Close</button>`); };
 sheet.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { S.pick = b.dataset.pick; save(); shut(); drawRide(); } });
 sheet.addEventListener('change', e => { if (e.target.dataset.q) { setStatus(e.target.dataset.q, e.target.checked ? 2 : 0); sheet.querySelectorAll('[data-q]').forEach(x => x.checked = st(x.dataset.q) === 2); draw[view](); } });
@@ -131,13 +256,43 @@ sheet.addEventListener('submit', e => { if (e.target.id !== 'edit') return; e.pr
   shut(); draw[view](); redraw(); });
 $('v-trick').addEventListener('change', async e => { const f = e.target.files?.[0], kind = e.target.dataset.kind; if (!f) return; const id = trickId, msg = $('clipMsg');
   if (!/^(video|image)\//.test(f.type || 'video/')) return msg.textContent = 'That isn’t a photo or video.'; if (f.size > 250e6) return msg.textContent = 'That file is over 250 MB. Trim it and try again.'; msg.textContent = 'Saving…';
-  try { clips.unshift(await CLIPS.add(f, id, kind, ACCOUNT.owner())); if (kind === 'landed') setStatus(id, 2); else if (!st(id)) setStatus(id, 1); if (view === 'trick') drawTrick(); } catch { msg.textContent = 'There wasn’t room to save that. Free up space or trim the clip.'; } });
+  try { clips.unshift(await CLIPS.add(f, id, kind, ACCOUNT.owner())); if (kind === 'landed') setStatus(id, 2); else if (!st(id)) setStatus(id, 1); if (view === 'trick') {drawTrick(); $('clipMsg').closest('details').open=true;} } catch { msg.textContent = 'There wasn’t room to save that. Free up space or trim the clip.'; } });
+$('filter').onclick=filterSheet;
+function scrub(n,relative=false){W?.scrub(n,relative); $('play').textContent='Play';}
+$('timeline').oninput=e=>scrub(e.target.value/1000);
+const stick=$('stick');
+function drive(e){
+  if(!stick.hasPointerCapture(e.pointerId)) return;
+  const r=stick.getBoundingClientRect(), dx=e.clientX-r.left-r.width/2, dy=e.clientY-r.top-r.height/2, norm=Math.max(32,Math.hypot(dx,dy));
+  stick.firstChild.style.transform='translate('+dx/norm*30+'px,'+dy/norm*30+'px)';
+  W?.drive(-dx/norm,-dy/norm);
+}
+stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId); drive(e);};
+stick.onpointermove=drive;
+stick.onlostpointercapture=()=>{stick.firstChild.style.transform=''; W?.drive(0,0);};
+$('hop').onclick=()=>{
+  $('called').textContent=W?.hop()?'Pop!':paused?'Paused':'Wait for open snow';
+  clearTimeout(stick.timer); stick.timer=setTimeout(()=>$('called').textContent='',1200);
+};
+let touch;
+$('v-trick').addEventListener('touchstart',e=>{touch=e.target.closest('#cue')?e.touches[0]:null},{passive:true});
+$('v-trick').addEventListener('touchend',e=>{
+  if(!touch) return;
+  const p=e.changedTouches[0], x=touch.clientX-p.clientX;
+  if(Math.abs(x)>45&&Math.abs(x)>Math.abs(touch.clientY-p.clientY)*2) selectStep(step+Math.sign(x));
+  touch=null;
+});
 $('find').addEventListener('input', drawTricks);
 $('play').onclick = () => { const p = !W.paused(); W.pauseDemo(p); $('play').textContent = p ? 'Play' : 'Pause'; if (!p) { W.still(false); W.run(true); } };
 $('slow').onclick = () => { const on = $('slow').getAttribute('aria-pressed') !== 'true'; $('slow').setAttribute('aria-pressed', on); W.slow(on); };
 document.addEventListener('visibilitychange', () => { if (W) W.run(!document.hidden && view !== 'tricks' && !(view === 'ride' && paused) && !W.isStill()); });
-addEventListener('hashchange', route); const viaLink = ACCOUNT.linking(); route(); if (!S.ready && !viaLink && view !== 'u') editSheet(); ACCOUNT.boot();
+addEventListener('hashchange', route); route(); ACCOUNT.boot();
 CLIPS.all().then(c => { clips = c; if (c.length && view !== 'ride') draw[view](); }).catch(() => {});
 start3d().then(() => $('demoBar').hidden = view !== 'trick' || !W);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready)
+    .then(()=>{ $('signal').textContent='✓ Offline ready'; })
+    .catch(()=>{ $('signal').textContent='Online only'; });
 }
+}
+

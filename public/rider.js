@@ -34,11 +34,16 @@ export function makeRider(o) {
     const len = clamp(o.boardLen || H * 100 * .88, 90, 175) / 100;
     deck = new THREE.Group(); const m = plank(len, .295, .252, .295, true, C.deck, C.jacket); m.rotation.y = Math.PI / 2 * (o.goofy ? -1 : 1); m.position.y = .02; deck.add(m); body.add(deck);
   }
+  const markers = [];
   const boots = [1, -1].map((s, i) => {
     const G = gearG[i]; body.add(G);
     if (!board) {
       const len = clamp(o.skiLen || H * 100 * .95, 80, 205) / 100, m = plank(len, (o.tip || 116) / 1000, (o.waist || 88) / 1000, (o.tail || 110) / 1000, o.twin !== false, C.deck, C.jacket);
       m.position.set(0, .02, clamp(-(o.mount ?? -2), -8, 14) / 100); G.add(m);
+      const marker = mesh(new THREE.BoxGeometry(.038, .022, len * .78), '#ff3800', G);
+      marker.position.set(-s * .04, .047, 0);
+      marker.visible = false;
+      markers.push(marker);
       const bd = mesh(new THREE.BoxGeometry(.07, .03, foot + .16), '#101a3c', G); bd.position.y = .034;
     } else { const d = mesh(new THREE.BoxGeometry(.13, .02, .24), '#101a3c', G); d.position.y = .03; const hb = mesh(new THREE.BoxGeometry(.11, .2, .02), '#101a3c', G); hb.position.set(0, .13, -.1); hb.rotation.x = .2; }
     const sole = mesh(new THREE.CapsuleGeometry(.05, foot * .62, 4, 8), board ? '#3a4568' : '#e9edfb', G); sole.rotation.x = Math.PI / 2; sole.position.set(0, base + .015, foot * .08);
@@ -68,6 +73,7 @@ export function makeRider(o) {
   const reach = (a, b, l) => { const v = V().subVectors(b, a), n = v.length(); return n > l ? a.clone().addScaledVector(v, l / n) : b; };
 
   function pose(p) {
+    markers.forEach((m,i) => { m.visible = p.outside === (i ? -1 : 1); });
     const cr = clamp(p.crouch ?? .35), wide = board ? .25 * H / 1.78 : mix(.095, .15, p.wide ?? .4) * H / 1.75, fz = p.footZ || [0, 0], lift = p.lift || [0, 0];
     const feet = [1, -1].map((s, i) => V(s * wide, 0, fz[i]));
     boots.forEach((G, i) => { G.position.set(feet[i].x, lift[i] || 0, feet[i].z); G.rotation.y = board ? (i ? -1 : 1) * .18 : -(i ? -1 : 1) * (p.wedge || 0); G.rotation.x = board ? 0 : (p.tips || 0); G.rotation.z = board ? 0 : (p.cross || 0) * (i ? 0 : 1); });
@@ -108,7 +114,9 @@ export function perform(r, m, d, t, dir = 1) {
   const p = { crouch: .35, arms: .3 }, out = { x: 0, y: 0, yaw: 0, roll: 0, spray: 0 };
   let pitch = 0, slope = 0, tilt = 0; // slope is the ramp's angle, seen from downhill
   const goofy = r.o.goofy ? -1 : 1, B = r.board;
-  const sway = (amp, freq, hard) => { const w = freq * .3, a = d * w; out.x = Math.sin(a) * amp; const turn = Math.sin(a); out.yaw = Math.atan(Math.cos(a) * amp * w) * .95; out.roll = turn * (hard ? .66 : .44) * Math.min(1, amp / 2.2); p.crouch = .34 + .3 * Math.abs(turn) * (hard ? 1.15 : 1); out.spray = Math.abs(turn); if (!B) { p.tilt = -out.roll * .55; p.twist = -out.yaw * .5; } p.footZ = B ? null : [turn * .06, -turn * .06]; };
+  const sway = (amp, freq, hard) => { const w = freq * .3, a = d * w; out.x = Math.sin(a) * amp; const turn = Math.sin(a); out.yaw = Math.atan(Math.cos(a) * amp * w) * .95; out.roll = turn * (hard ? .66 : .44) * Math.min(1, amp / 2.2); p.crouch = .34 + .3 * Math.abs(turn) * (hard ? 1.15 : 1); out.spray = Math.abs(turn); if (!B) { if (m.guide && Math.abs(turn) > .17) p.outside = Math.sign(turn);
+      p.lift = [0,1].map(i => -(i ? -1 : 1) * .117 * Math.tan(out.roll) * Math.cos(out.yaw));
+      p.tilt = -out.roll * .55; p.twist = -out.yaw * .5; } p.footZ = B ? null : [turn * .06, -turn * .06]; };
   const air = (from, to, y0, y1, up) => { const k = clamp((d - from) / (to - from)); return [k, mix(y0, y1, k) + 4 * up * k * (1 - k)]; };
   const sw = m.sw ? 180 : 0;
   switch (m.kind) {
@@ -123,12 +131,29 @@ export function perform(r, m, d, t, dir = 1) {
       break; }
     case 'rail': {
       const a = m.in || 0, b = m.out || 0, f = B ? goofy : 1, [k1, y1] = air(RAIL.hop, RAIL.on, .34, RAIL.h, .32 + Math.max(0, Math.abs(a) - 90) / 420), [k3, y3] = air(RAIL.off, RAIL.down + Math.max(0, Math.abs(b) - 90) / 260, RAIL.h, 0, .22 + Math.max(0, Math.abs(b) - 90) / 420);
-      out.yaw = rad(a * ease(k1) + b * ease(k3)) * f; const sideways = Math.abs(a) > 0 ? 1 : 0;
+      out.yaw = rad(a * ease(clamp((k1 - .15)/.85)) + b * ease(k3)) * f; const sideways = Math.abs(a) > 0 ? 1 : 0;
       if (d < RAIL.hop) { out.y = .34 * ease((d - 6) / 2); p.crouch = mix(.35, .7, ease((d - 4) / 3)) - .45 * ease((d - 7.2) / .8); }
-      else if (k1 < 1) { out.y = y1; p.crouch = .5; p.arms = .8; out.air = 1; }
-      else if (d < RAIL.off) { out.y = RAIL.h; p.crouch = .55; p.arms = .85; p.wide = 1; p.twist = -sideways * .55 * f * Math.sign(a); out.grind = 1; tilt = Math.sin(t * 9) * .02; if (d > RAIL.off - 2.2) p.twist += -Math.sign(b) * .5 * f * ease((d - RAIL.off + 2.2) / 2); }
-      else if (k3 < 1) { out.y = y3; p.crouch = .5; p.arms = .7; out.air = 1; }
+      else if (k1 < 1) { out.y = y1; p.crouch = mix(.25,.55,k1); p.arms = .8; out.air = 1; }
+      else if (d < RAIL.off) {
+        out.y = RAIL.h; p.crouch = .55; p.arms = .85; p.wide = 1; out.grind = 1;
+        for (const [angle, start] of [[m.swap, m.second ? 10.7 : 12], [m.second, 13.75]]) {
+          if (!angle) continue;
+          const k = clamp((d - start) / 1.65);
+          out.yaw += rad(angle) * ease(k);
+          if (k > 0 && k < 1) {
+            out.y += 1.24 * k * (1-k); out.air = 1; out.grind = 0;
+            p.crouch = .55 + .2 * Math.sin(Math.PI*k);
+          }
+        }
+      } else if (k3 < 1) { out.y = y3; p.crouch = .5; p.arms = .7; out.air = 1; }
       else { p.crouch = mix(.8, .35, ease((d - RAIL.down) / 3)); p.arms = .6; }
+      if (d >= RAIL.off) out.yaw += rad((m.swap || 0) + (m.second || 0));
+      if (sideways && !B) {
+        const face = -Math.sin(out.yaw);
+        p.twist = .86 * face; p.look = .66 * face;
+        p.wide = .4 + .6 * Math.min(k1, 1-k3);
+      }
+      if (B && out.grind && sideways) p.look = .001;
       break; }
     case 'carve': sway(m.amp || 3, m.freq || 1.5, m.hard); break;
     case 'short': sway(m.amp || 1, m.freq || 3); out.yaw *= 1.25; if (m.hop) { const h = Math.max(0, Math.cos(d * m.freq * .6)); out.y = h * .34; p.crouch = .6 - .35 * h; out.air = h > .3; } break;
@@ -157,3 +182,4 @@ export function perform(r, m, d, t, dir = 1) {
   if (out.press) r.root.position.y += Math.sin(out.press) * .5;
   return out;
 }
+

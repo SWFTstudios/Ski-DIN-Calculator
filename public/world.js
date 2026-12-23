@@ -60,15 +60,19 @@ export function makeWorld(canvas, { onPick, labels }) {
   const addRider = o => { const r = makeRider(o); r.shadow = new THREE.Mesh(shGeo, shMat); hill.add(r.root, r.shadow); return r; };
 
   /* ---------- state ---------- */
-  let mode = 'ride', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, steer = 0, running = false, raf = 0, last = 0, still = false, onTrick = null;
+  let mode = 'ride', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, throttle = 0, steer = 0, running = false, raf = 0, last = 0, still = false, onTrick = null;
   const P = { s: 4, x: 0, tx: 0, act: null, ph: 0, hold: 0 };
   const motionOf = (b, f) => { const list = b.bag.filter(m => m.kind === (f.kind === 'jump' ? 'jump' : 'rail')); return list.length ? list[(b.i = (b.i || 0) + 1) % list.length] : f.kind === 'jump' ? { kind: 'jump' } : null; };
 
   function cruise(b, r, dt, v) { // one rider on the endless run
     if (!b.act) for (const f of park) { const d = b.s - f.s; if (d >= 0 && d < 1.2 && Math.abs(b.x - f.x) < 1.9 && b.seen !== f.s) { const m = b.pick ? b.pick(f) : motionOf(b, f); b.seen = f.s; if (m) { b.act = { m, f, x0: b.x }; b.told?.(m); } break; } }
     b.s += v * dt; let o, y = 0;
-    if (b.act) { const d = b.s - b.act.f.s; b.x = b.act.x0 + (b.act.f.x - b.act.x0) * Math.min(1, d / 5.5); b.tx = b.act.f.x; o = perform(r, b.act.m, d, clock); r.root.position.set(b.x + o.x, r.root.position.y, b.s); if (d > (RUN[b.act.m.kind] || 27)) { if (Math.abs(((o.yaw / Math.PI) % 2 + 2) % 2 - 1) < .3) b.flip = 1; b.act = null; b.ph = 0; } }
-    else { b.ph += v * dt; b.x += Math.max(-3.4 * dt, Math.min(3.4 * dt, b.tx - b.x)); const w = Math.min(1, b.ph / 6); o = perform(r, { kind: 'carve', amp: (b.amp || 1.3) * w, freq: 1.5 }, b.ph, clock); let g = 0; for (const f of park) { const d = b.s - f.s; if (Math.abs(b.x + o.x - f.x) < (f.kind === 'jump' ? 2.2 : .5)) { if (f.kind === 'jump') g = Math.max(g, d > 9.9 && d < 10.7 ? JUMP.table : jumpGround(d)); } } y = g; r.root.position.set(b.x + o.x, r.root.position.y + y, b.s); }
+    if (b.act) { const d = b.s - b.act.f.s; b.x = b.act.x0 + (b.act.f.x - b.act.x0) * Math.min(1, d / 5.5); b.tx = b.act.f.x; o = perform(r, b.act.m, d, clock); r.root.position.set(b.x + o.x, r.root.position.y, b.s); if (d > (b.act.m.kind==='flat' ? 16 : RUN[b.act.m.kind] || 27)) { if (Math.abs(((o.yaw / Math.PI) % 2 + 2) % 2 - 1) < .3) b.flip = 1; b.act = null; b.ph = 0; } }
+    else { b.ph += v * dt; b.x += Math.max(-3.4 * dt, Math.min(3.4 * dt, b.tx - b.x)); const w = Math.min(1, b.ph / 6); o = perform(r, { kind: 'carve', amp: b.manual ? .001 : (b.amp || 1.3) * w, freq: 1.5 }, b.ph, clock); if (b.manual) {
+        const lean=Math.abs(b.tx-b.x)>.04 ? Math.sign(b.tx-b.x) : 0;
+        r.root.rotation.z=-lean*.26; r.spin.rotation.y=lean*.38;
+      }
+      let g = 0; for (const f of park) { const d = b.s - f.s; if (Math.abs(b.x + o.x - f.x) < (f.kind === 'jump' ? 2.2 : .5)) { if (f.kind === 'jump') g = Math.max(g, d > 9.9 && d < 10.7 ? JUMP.table : jumpGround(d)); } } y = g; r.root.position.set(b.x + o.x, r.root.position.y + y, b.s); }
     shadow(r, o); if (o.spray > .75 && !o.air && Math.random() < .5) spray(r.root.position.x, r.root.position.y, b.s, 1); return o;
   }
   const shadow = (r, o) => { const y = o && o.air ? 0 : r.root.position.y; r.shadow.position.set(r.root.position.x, Math.max(0, y) + .006, r.root.position.z); r.shadow.visible = !(o && o.grind); };
@@ -78,7 +82,7 @@ export function makeWorld(canvas, { onPick, labels }) {
     trees.forEach((t, i) => { const z = s - 40 + mod(t.s - s + 40, LOOP); dummy.position.set(t.x, Math.min((Math.abs(t.x) - 12) * .16, 9) - .2, z); dummy.rotation.y = t.a; dummy.scale.setScalar(t.k); dummy.updateMatrix(); T.forEach(m => m.setMatrixAt(i, dummy.matrix)); trunk.setMatrixAt(i, dummy.matrix); }); T.forEach(m => m.instanceMatrix.needsUpdate = true); trunk.instanceMatrix.needsUpdate = true;
     pylons.forEach((p, i) => p.position.set(LX, 0, s - 40 + mod(i * 36 - s + 40, PY * 36))); wires.forEach(w => w.position.z = s + 40);
     chairs.forEach(c => { const m = c.userData.s + clock * 2.2 * (c.userData.up ? -1 : 1); c.position.set(LX + (c.userData.up ? 1.5 : -1.5), 7.05, s - 40 + mod(m - s + 40, LOOP)); });
-    if (mode === 'ride') park.forEach(f => { while (f.s + 34 < s - 8) f.s += park.length * GAP; while (f.s > s + park.length * GAP) f.s -= park.length * GAP; f.g.position.set(f.x, 0, f.s); }); park.forEach(f => f.g.visible = mode === 'ride');
+    if (mode === "ride") park.forEach(f => { while (f.s + 34 < s - 8) f.s += park.length * GAP; while (f.s > s + park.length * GAP) f.s -= park.length * GAP; f.g.position.set(f.x, 0, f.s); }); park.forEach(f => f.g.visible = mode === 'ride');
   }
 
   const v3 = new THREE.Vector3(), look = new THREE.Vector3(), camTo = new THREE.Vector3(), lookTo = new THREE.Vector3(); let snap = true;
@@ -89,8 +93,8 @@ export function makeWorld(canvas, { onPick, labels }) {
     if (!me) return;
     const tall = cam.aspect < .8;
     if (mode === 'ride') {
-      if (!still) { P.hold = Math.max(0, P.hold - dt); if (steer) { P.tx = Math.max(-8, Math.min(8, P.tx + steer * dt * 7)); P.hold = 3; } else if (!P.hold && !P.act) { const f = park.filter(f => f.s > P.s + 2).sort((a, b) => a.s - b.s)[0]; if (f) P.tx = f.x; }
-        cruise(P, me, dt, 7.2); bots.forEach(b => { const d = b.s - P.s; if (d < -26) { b.s = P.s + 62 + Math.random() * 10; b.act = null; b.seen = null; } else if (d > 76) b.s = P.s - 22; if (!b.act && b.plan !== b.seen) { b.tx = b.lane; const f = park.find(f => f.s > b.s && f.s - b.s < 26); if (f && b.want.includes(f.kind)) b.tx = f.x; } cruise(b, b.r, dt, b.v); }); }
+      if (!still) { P.hold = Math.max(0, P.hold - dt); if (steer) { P.tx = Math.max(-8, Math.min(8, P.tx + steer * dt * 7)); P.hold = 3; } else if (!P.manual && !P.hold && !P.act) { const f = park.filter(f => f.s > P.s + 2).sort((a, b) => a.s - b.s)[0]; if (f) P.tx = f.x; }
+        cruise(P, me, dt, 7.2 + throttle * 4.5); bots.forEach(b => { const d = b.s - P.s; if (d < -26) { b.s = P.s + 62 + Math.random() * 10; b.act = null; b.seen = null; } else if (d > 76) b.s = P.s - 22; if (!b.act && b.plan !== b.seen) { b.tx = b.lane; const f = park.find(f => f.s > b.s && f.s - b.s < 26); if (f && b.want.includes(f.kind)) b.tx = f.x; } cruise(b, b.r, dt, b.v); }); }
       const py = me.root.position.y, back = tall ? 8.2 : 7;
       aim(P.x * .72 + 2.4, 3.1 + py * .55, P.s - back, P.x * .85, 1.25 + py * .6, P.s + 4.5, snap ? 1 : 1 - Math.exp(-real * 7)); layout(P.s);
     } else if (mode === 'show') {
@@ -98,10 +102,19 @@ export function makeWorld(canvas, { onPick, labels }) {
       me.pose({ crouch: .2 + bob, arms: .28 + bob, wide: .6, look: me.board ? 1.05 * (me.o.goofy ? -1 : 1) : 0 }); me.root.position.set(0, 0, s); me.root.rotation.set(0, 0, 0); me.spin.rotation.set(0, 0, 0); shadow(me);
       const d = me.H * (tall ? 2.5 : cam.aspect > 1.4 ? 1.95 : 2.1), y = me.H * .5; aim(Math.sin(orbit.a) * d, y + .55, s + Math.cos(orbit.a) * d, 0, y, s, snap ? 1 : 1 - Math.exp(-real * 10)); layout(s);
     } else if (demo) {
-      const m = demo.m, len = RUN[m.kind] || 30, v = m.kind === 'skin' ? 1.1 : m.kind === 'slip' || m.kind === 'leaf' ? 3 : 6.6; if (!demo.pause) demo.d += v * dt; if (demo.d > len) { demo.d = m.kind === 'jump' || m.kind === 'rail' ? 1 : 0; snap = true; }
-      const o = perform(me, m, demo.d, clock), dd = o.halt ? Math.min(demo.d, 11 + (o.halt - 11) * (1 - Math.exp(-(demo.d > 11 ? demo.d - 11 : 0) / 3))) : demo.d, z = (o.climb ? 20 - demo.d : dd), s = z; me.root.position.x = o.x; me.root.position.z = z; shadow(me, o); if (m.kind === 'drop' && demo.d < 9.3) me.shadow.position.y = 2.63;
+      const { m, lo, hi } = demo;
+      if (!demo.pause) {
+        const v = m.kind === 'skin' ? 1.1 : ['slip','leaf'].includes(m.kind) ? 3 : 6.6;
+        demo.d += Math.min(v, (hi-lo)/1.65) * dt;
+        if (demo.d > hi) { demo.d = lo; snap = true; }
+      }
+      demo.update?.((demo.d-lo)/(hi-lo));
+      const o = perform(me, m, demo.d, demo.d / (m.kind === "skin" ? 1.1 : 6.6)), dd = o.halt ? Math.min(demo.d, 11 + (o.halt - 11) * (1 - Math.exp(-(demo.d > 11 ? demo.d - 11 : 0) / 3))) : demo.d, z = (o.climb ? 20 - demo.d : dd), s = z; me.root.position.x = o.x; me.root.position.z = z; shadow(me, o); if (m.kind === 'drop' && demo.d < 9.3) me.shadow.position.y = 2.63;
       if (o.spray > .4 && !o.air && !demo.pause) spray(o.x, Math.max(0, o.y), z, o.spray > 1.2 ? 3 : 1); orbit.a += orbit.v * real; orbit.v *= .94;
-      const wide = ['carve', 'gates', 'leaf', 'powder', 'switch'].includes(m.kind) ? 1.25 : 1, r = (tall ? 6.4 : cam.aspect > 1.5 ? 4.6 : 5.2) * wide, a = orbit.a; aim(o.x * .5 + Math.sin(a) * r, 1.5 + o.y * .7, s + Math.cos(a) * r, o.x * .7, .85 + o.y * .92, s, snap ? 1 : 1 - Math.exp(-real * 9)); layout(s);
+      const a = orbit.a, e = demo.elevation, r = (tall ? 4.7 : 3.9) * demo.zoom * me.H / 1.75;
+      const x = o.x + demo.pan * Math.cos(a), cz = s - demo.pan * Math.sin(a), y = o.y + me.H * .43 + demo.lift;
+      aim(x + Math.sin(a)*r*Math.cos(e), y + Math.sin(e)*r, cz + Math.cos(a)*r*Math.cos(e), x, y, cz, 1);
+      layout(s);
     }
     for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; q[1] -= 6 * dt; pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = true;
     gl.render(scene, cam); drawLabels();
@@ -112,8 +125,16 @@ export function makeWorld(canvas, { onPick, labels }) {
   const once = () => { last = performance.now(); const r = running; running = false; frame(last); running = r; };
   new ResizeObserver(size).observe(canvas);
   /* drag steers on the mountain and turns the camera elsewhere */
-  let px = null; canvas.addEventListener('pointerdown', e => { px = e.clientX; orbit.drag = true; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointermove', e => { if (px === null) return; const dx = e.clientX - px; if (mode === 'ride') steer = -Math.max(-1, Math.min(1, dx / 60)); else { orbit.a -= dx * .011; px = e.clientX; if (!running) once(); } });
+  let px = null, py = 0; canvas.addEventListener('pointerdown', e => { px = e.clientX; py = e.clientY; orbit.drag = true; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => { if (px === null) return; const dx = e.clientX - px; if (mode === 'ride') steer = -Math.max(-1, Math.min(1, dx / 60)); else { const dy = e.clientY - py;
+    if (demo?.panning) {
+      demo.pan = Math.max(-1.5,Math.min(1.5,demo.pan + dx*.007));
+      demo.lift = Math.max(-.7,Math.min(.7,demo.lift + dy*.007));
+    } else {
+      orbit.a -= dx * .011;
+      if (demo) demo.elevation = Math.max(.03,Math.min(1.53,demo.elevation + dy*.009));
+    }
+    px = e.clientX; py = e.clientY; if (!running) once(); } });
   ['pointerup', 'pointercancel'].forEach(n => canvas.addEventListener(n, () => { px = null; steer = 0; orbit.drag = false; }));
 
   return {
@@ -122,10 +143,37 @@ export function makeWorld(canvas, { onPick, labels }) {
     setBots(list) { bots = list.map((b, i) => ({ ...b, r: addRider(b), s: 14 + i * 11, x: b.lane, tx: b.lane, ph: i * 3, amp: 1.1 })); if (mode !== 'ride') bots.forEach(b => b.r.root.visible = b.r.shadow.visible = false); },
     ride() { mode = 'ride'; clearDemo(); speed = 1; snap = true; P.act = null; P.seen = null; bots.forEach((b, i) => { b.r.root.visible = b.r.shadow.visible = true; b.s = P.s + 10 + i * 11; b.act = null; }); if (still) { cruise(P, me, 0, 0); bots.forEach(b => cruise(b, b.r, 0, 0)); } if (!running) once(); },
     show() { mode = 'show'; clearDemo(); speed = 1; hideBots(); orbit.a = me?.board ? -.9 : .45; snap = true; if (!running) once(); },
-    demo(m) { clearDemo(); mode = 'demo'; hideBots(); const k = m.box || m.kind === 'rail' ? 'rail' : m.kind; demo = { m, d: 0, g: ['jump', 'rail', 'drop', 'bumps', 'gates'].includes(k) ? feature(k, m) : m.bumps ? feature('bumps') : m.trees ? feature('trees') : null }; orbit.a = ['carve', 'gates', 'leaf', 'powder', 'short', 'bumps', 'wedge', 'slip', 'switch'].includes(m.kind) ? .55 : 1.25; snap = true; if (still) { demo.d = m.kind === 'jump' ? 13.5 : m.kind === 'rail' ? 13 : 12; demo.pause = true; } if (!running) once(); },
+    demo(m, update) { speed = 1; clearDemo(); mode = 'demo'; hideBots(); const k = m.box || m.kind === 'rail' ? 'rail' : m.kind; demo = { m: {...m, guide:true}, update, lo:0, hi:RUN[m.kind] || 30, pan:0, lift:0, elevation:.22, zoom:1, d: 0, g: ['jump', 'rail', 'drop', 'bumps', 'gates'].includes(k) ? feature(k, m) : m.bumps ? feature('bumps') : m.trees ? feature('trees') : null }; orbit.a = ['carve', 'gates', 'leaf', 'powder', 'short', 'bumps', 'wedge', 'slip', 'switch'].includes(m.kind) ? .55 : 1.25; snap = true; if (still) { demo.d = m.kind === 'jump' ? 13.5 : m.kind === 'rail' ? 13 : 12; demo.pause = true; } if (!running) once(); },
+    manual(v) { P.manual=v; },
+    drive(x,y) { steer=x; throttle=y; P.hold=3; },
+    hop() {
+      if (mode !== 'ride' || P.act || !running || park.some(f=>P.s-f.s > -7 && P.s-f.s < 23)) return false;
+      P.act = {m:{kind:'flat',pop:1},f:{s:P.s-9,x:P.x},x0:P.x};
+      return true;
+    },
+    camera(action) {
+      if (!demo) return;
+      if (action==='pan') demo.panning=!demo.panning;
+      if (action==='zoom') demo.zoom=demo.zoom===1 ? .67 : 1;
+      if (action==='reset') { orbit.a=1.25; Object.assign(demo,{pan:0,lift:0,elevation:.22,zoom:1,panning:false}); }
+      if (!running) once();
+      return demo.panning;
+    },
+    loop(lo,hi) {
+      if (!demo) return;
+      Object.assign(demo,{lo,hi,d:lo}); snap=true;
+      if (!running || demo.pause) once();
+    },
+    scrub(value,relative=false) {
+      if (!demo) return;
+      const {lo,hi,d}=demo;
+      demo.d=Math.max(lo,Math.min(hi,(relative?d:lo)+value*(hi-lo)));
+      demo.pause=true; snap=true; if (!running) once();
+    },
     pauseDemo(v) { if (demo) demo.pause = v; }, paused: () => !!demo?.pause, slow(v) { speed = v ? .35 : 1; }, seek(d) { if (demo) { snap = true; demo.d = d; demo.pause = true; if (!running) once(); } },
     run(v) { if (v === running) return; running = v; last = performance.now(); if (v) raf = requestAnimationFrame(frame); else cancelAnimationFrame(raf); }, still(v) { still = v; }, isStill: () => still
   };
   function hideBots() { bots.forEach(b => b.r.root.visible = b.r.shadow.visible = false); }
   function clearDemo() { if (demo?.g) { demo.g.traverse(o => o.geometry?.dispose()); demo.g.removeFromParent(); } demo = null; }
 }
+
