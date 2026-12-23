@@ -1,10 +1,10 @@
 /* Keeps the app working without signal: fresh from the network when there is one, the saved copy when there isn't. */
-const C = 'laps-1', SHELL = ['/', '/gear.html', '/hub.css', '/hub.js', '/styles.css', '/app.js', '/din.js', '/gear.js', '/tricks.js', '/clips.js', '/rider.js', '/world.js', '/vendor/three-0.170.0.module.min.js', '/icon.png', '/manifest.webmanifest'];
+const C = 'laps-2', SHELL = ['/', '/gear.html', '/hub.css', '/hub.js', '/styles.css', '/app.js', '/din.js', '/gear.js', '/tricks.js', '/clips.js', '/sync.js', '/account.js', '/rider.js', '/world.js', '/vendor/three-0.170.0.module.min.js', '/icon.png', '/manifest.webmanifest'];
 const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 addEventListener('install', e => { skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(SHELL))); });
 addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('laps-') && k !== C).map(k => caches.delete(k)))).then(() => clients.claim())));
 addEventListener('fetch', e => {
-  const u = new URL(e.request.url); if (e.request.method !== 'GET' || (u.origin !== location.origin && !FONTS.includes(u.hostname))) return;
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || (u.origin === location.origin && u.pathname.startsWith('/api/')) || (u.origin !== location.origin && !FONTS.includes(u.hostname))) return;
   const put = r => { if (r.ok) { const k = r.clone(); caches.open(C).then(c => c.put(e.request, k)); } return r; };
   const saved = () => caches.match(e.request, { ignoreSearch: u.origin === location.origin });
   if (u.pathname.startsWith('/vendor/') || u.hostname === 'fonts.gstatic.com') return e.respondWith(saved().then(r => r || fetch(e.request).then(put)));

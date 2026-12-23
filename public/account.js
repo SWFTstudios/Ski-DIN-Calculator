@@ -1,0 +1,75 @@
+/* Sign-in, saving to the account and the privacy controls. hub.js passes in how to read and replace what's on this device. */
+const makeAccount = app => {
+  const KEY = 'laps-sync', esc = app.esc, read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+  const keep = v => { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch {} };
+  let me = null, known = false, state = '', timer = 0, busy = null, again = false, token = '', rid = '', email = '';
+  const call = async (method, path, body, more) => { const r = await fetch('/api/' + path, { method, credentials: 'same-origin', cache: 'no-store', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, ...more }); const j = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, ...j }; };
+  const SAY = { email: 'Check the email address.', age: 'You need to be 13 or older to make an account.', slow: 'Too many tries. Wait 15 minutes and try again.', mail_off: 'Sign-in emails aren’t switched on yet. Your progress is still safe on this phone.', mail_to: 'We can’t email that address yet.', expired: 'That code or link has run out or was already used. Ask for a new one.', handle: 'Use 3 to 20 letters, numbers or underscores.', taken: 'That username is taken.', signed_out: 'You’ve been signed out. Sign in again.' };
+  const say = r => SAY[r.error] || 'Something went wrong. Try again.', OFF = 'No connection. Try again when you have signal.';
+  const show = s => { state = s; const el = document.getElementById('syncState'); if (el) el.textContent = s; };
+
+  /* ---------- saving ---------- */
+  async function push(keepalive) {
+    for (let i = 0; i < 4 && me; i++) {
+      const sync = read(), here = app.data(); if (sync?.uid !== me.id) return; if (sync.rev === me.rev && SYNC.same(sync.base, here)) return show('Saved to your account');
+      const r = await call('PUT', 'data', { rev: sync.rev, data: here }, { keepalive });
+      if (r.ok) { keep({ uid: me.id, rev: r.rev, base: here }); me.rev = r.rev; if (SYNC.same(app.data(), here)) return show('Saved to your account'); }
+      else if (r.status === 409) { const joined = SYNC.merge(sync.base, app.data(), r.data || { p: {}, g: {} }); keep({ uid: me.id, rev: r.rev, base: r.data }); me.rev = r.rev; app.apply(joined); }
+      else if (r.status === 401) { me = null; show(''); return app.redraw(); } else return show(say(r));
+    }
+  }
+  const flush = keepalive => { clearTimeout(timer); if (!me) return Promise.resolve(); if (busy) { again = true; return busy; } show('Saving…');
+    return busy = push(keepalive).catch(() => show('Waiting for signal. Saved on this phone.')).finally(() => { busy = null; if (again) { again = false; return flush(); } }); };
+  const changed = () => { if (me) { clearTimeout(timer); timer = setTimeout(flush, 1200); } };
+
+  async function start(user) { // bring this device and the account together
+    const sync = read(), here = app.data(); me = user; known = true; let next;
+    if (sync?.uid === user.id) next = SYNC.merge(sync.base, here, user.data || { p: {}, g: {} });
+    else if (sync?.uid) next = user.data || app.blank(); // someone else's data was on this device: never mix the two
+    else { next = SYNC.first(here, user.data); await app.claim('', user.id).catch(() => {}); }
+    keep({ uid: user.id, rev: user.rev, base: user.data }); app.apply(next); await flush();
+  }
+  async function boot() {
+    const m = location.hash.match(/^#signin=([0-9a-f]{64})$/); if (m) { token = m[1]; history.replaceState(null, '', '/#me'); }
+    let r = null; try { r = await call('GET', 'me'); } catch {}
+    if (r?.user) await start(r.user); else if (r?.ok) known = true; app.redraw(); if (token) linkSheet();
+  }
+
+  /* ---------- sheets ---------- */
+  function signIn(note = '') { app.sheet(`<form data-acct="email"><h2>Sign in</h2><p class="soft">We’ll email you a link and a code. No password. New here? This makes your account.</p><div class="form"><label class="full">Email<input id="a-email" type="email" autocomplete="email" inputmode="email" required value="${esc(email)}"></label><label class="full tick"><input id="a-13" type="checkbox" required>I’m 13 or older</label></div><p class="msg" role="alert">${note}</p><div class="row"><button class="main">Email me</button><button type="button" data-back-home>Not now</button></div></form>`); }
+  function codeSheet() { app.sheet(`<form data-acct="code"><h2>Check your email</h2><p>We sent it to <b>${esc(email)}</b>. Tap the link, or type the code here. If Laps is on your home screen, use the code.</p><label class="lab">6-digit code<input id="a-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required style="font-size:28px;letter-spacing:6px;margin-top:5px"></label><p class="msg" role="alert"></p><div class="row"><button class="main">Sign in</button><button type="button" data-signin>Use another email</button></div></form>`); document.getElementById('a-code').focus(); }
+  async function linkSheet() { let r; try { r = await call('POST', 'link', { token }); } catch { return app.sheet(`<h2>No connection</h2><p>${OFF}</p><button class="main" data-retry-link>Try again</button>`); }
+    if (!r.ok) { token = ''; return signIn(say(r)); } app.sheet(`<form data-acct="link"><h2>Sign in to Laps?</h2><p>You’ll be signed in as <b>${esc(r.email)}</b>.</p><p class="msg" role="alert"></p><div class="row"><button class="main">Sign in</button><button type="button" data-back-home>Cancel</button></div></form>`); }
+  const link = () => `${location.origin}/#u-${me.handle}`;
+  function section() {
+    if (!me) return `<h2>Account</h2><p class="soft">${known || !read()?.uid ? 'Save your progress and use it on any phone.' : 'You’re offline. Changes save to your account when you have signal.'}</p><button class="main" data-signin>Sign in with email</button>`;
+    return `<h2>Account</h2><p class="soft">${esc(me.email)}<br><span id="syncState" role="status">${esc(state)}</span></p>
+    <form data-acct="profile" class="fix"><label class="lab">Username<input id="a-handle" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(me.handle || '')}"></label>
+    <label class="tick"><input id="a-public" type="checkbox" ${me.public ? 'checked' : ''}>Let anyone with my link see my profile</label>
+    <p class="soft">${me.public ? 'Your profile is public.' : 'Your profile is private.'} A public profile shows your name, tricks, attributes, skis and boots. It never shows your email, height, weight or clips.</p><p class="msg" role="status"></p><div class="row" style="flex-wrap:wrap"><button class="main">Save</button>${me.public && me.handle ? `<button type="button" data-share>Share my link</button><a href="#u-${esc(me.handle)}">See it</a>` : ''}</div></form>
+    <div class="row" style="flex-wrap:wrap"><button data-signout>Sign out</button><button data-delete-account>Delete account</button></div><p class="msg" id="acctMsg" role="alert"></p>`;
+  }
+
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest('[data-acct]'); if (!f) return; e.preventDefault(); const kind = f.dataset.acct, msg = f.querySelector('.msg'), b = f.querySelector('.main'), val = id => document.getElementById(id); if (b.disabled) return; b.disabled = true; msg.textContent = '';
+    try {
+      let r;
+      if (kind === 'email') { email = val('a-email').value.trim(); r = await call('POST', 'login', { email, over13: val('a-13').checked }); if (r.ok) { rid = r.rid; return codeSheet(); } }
+      else if (kind === 'profile') { r = await call('PUT', 'profile', { handle: val('a-handle').value, public: val('a-public').checked }); if (r.ok) { me.handle = r.handle; me.public = r.public; app.redraw(); const m = document.querySelector('[data-acct=profile] .msg'); if (m) m.textContent = r.public ? 'Saved. Anyone with your link can see it.' : 'Saved. Only you can see it.'; return; } if (r.error === 'handle' && !val('a-handle').value.trim()) { msg.textContent = 'Pick a username first. It goes in your link.'; return; } }
+      else { r = await call('POST', 'verify', kind === 'link' ? { token } : { rid, code: val('a-code').value.trim() }); if (r.ok) { token = rid = ''; app.close(); await start(r.user); app.signedIn(); return; } }
+      msg.textContent = kind === 'code' && r.error === 'expired' ? 'That code isn’t right, or it has run out. Check the newest email.' : say(r); if (r.error === 'signed_out') { me = null; app.redraw(); }
+    } catch { msg.textContent = OFF; } finally { b.disabled = false; }
+  });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset, msg = document.getElementById('acctMsg');
+    if (d.signin !== undefined) signIn(); else if (d.retryLink !== undefined) linkSheet(); else if (d.backHome !== undefined) { token = ''; app.close(); app.home(); }
+    else if (d.share !== undefined) { try { if (navigator.share) await navigator.share({ title: 'My Laps profile', url: link() }); else { await navigator.clipboard.writeText(link()); b.textContent = 'Link copied'; } } catch (x) { if (x.name !== 'AbortError') prompt('Copy your link', link()); } }
+    else if (d.signout !== undefined) { b.disabled = true; msg.textContent = '';
+      try { await flush(); if (!me) return; if (!SYNC.same(read()?.base, app.data())) throw 0; const r = await call('POST', 'logout', {}); if (!r.ok) throw 0; me = null; keep(null); app.wipe(); location.replace('/'); location.reload(); }
+      catch { b.disabled = false; msg.textContent = 'Some changes aren’t saved yet. Sign out when you have signal.'; } }
+    else if (d.deleteAccount !== undefined) { if (!d.sure) { d.sure = 1; b.textContent = 'Tap again to delete for good'; msg.textContent = 'This removes your account and public profile. What’s on this phone stays here.'; return; }
+      b.disabled = true; try { await busy; const r = await call('POST', 'delete', {}); if (!r.ok) throw 0; await app.claim(me.id, '').catch(() => {}); me = null; keep(null); app.redraw(); } catch { b.disabled = false; msg.textContent = 'That didn’t work, so your account is still there. ' + OFF; } }
+  });
+  addEventListener('online', () => me ? flush() : boot()); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (me) flush(true); } else if (me) call('GET', 'me').then(r => { if (r.user) return start(r.user); if (r.ok) { me = null; app.redraw(); } }).catch(() => {}); });
+  return { boot, changed, section, signIn, owner: () => me?.id || read()?.uid || '', linking: () => !!token || /^#signin=/.test(location.hash), profile: h => call('GET', 'u/' + encodeURIComponent(h)) };
+};
