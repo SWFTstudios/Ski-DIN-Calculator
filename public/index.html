@@ -1,83 +1,31 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ski DIN calculator</title>
-<meta name="claude:search" content="Ski binding DIN calculator and gear fit check. Enter weight, height, age, skiing style, boot sole length and ski and boot models to get a release setting, then check skis, boots, mount point and binding compatibility. Includes guided photo measuring, a step-by-step binding setup checklist and a park trick ladder. Cobalt and white with a live drawing of the ski.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Laps</title>
+<meta name="description" content="Your ski and snowboard trick library, gear setup and rider in 3D.">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b46d1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Laps"><link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Saira:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css">
-</head><body>
-<nav aria-label="Sections"><div class="scroll">
-  <a href="#gear">Setup</a><a href="#why">Why</a><a href="#photos">Photos</a><a href="#set">Set it</a><a href="#tricks">Tricks</a>
-</div><a class="mini" href="#top" aria-label="Your DIN setting">DIN <b id="miniZ">–</b></a></nav>
-
-<header id="top" class="band blue">
-  <div class="wrap hero">
-    <div>
-      <h1>Ski DIN calculator</h1>
-      <p id="lede"></p>
-      <div class="readout" aria-live="polite"><strong id="bigZ">–</strong><div><b id="zNote"></b><span id="zSub"></span></div></div>
-    </div>
-    <figure class="window"><div id="dial" aria-hidden="true"></div><figcaption id="dialCap"></figcaption></figure>
-  </div>
-  <figure class="ski"><div id="ski"></div></figure>
-</header>
-
+<link rel="stylesheet" href="hub.css">
+</head><body data-view="ride">
+<div id="stage"><canvas id="canvas" aria-label="3D view of your rider"></canvas><div id="labels"></div><p id="no3d" hidden>3D isn’t available in this browser. Everything else still works.</p>
+  <div id="demoBar" hidden><button id="play">Pause</button><button id="slow" aria-pressed="false">Slow motion</button></div>
+</div>
 <main>
-<section id="gear" class="band"><div class="wrap">
-  <div class="head"><h2>Your setup</h2><div class="row">
-    <div class="seg" id="units" role="group" aria-label="Units"><button data-u="us">lb, ft</button><button data-u="metric">kg, cm</button></div>
-    <button class="quiet" id="fresh">Start fresh</button></div></div>
-  <div class="tabs scroll" id="tabs" role="tablist" aria-label="Setup steps"></div>
-  <div class="two">
-    <form id="form" autocomplete="off"></form>
-    <aside><h3>Setup check</h3><p id="gearNames" hidden></p><ul id="checks"></ul></aside>
-  </div>
-</div></section>
-
-<section id="why" class="band pale"><div class="wrap">
-  <h2>Why this number</h2>
-  <ol id="chain"></ol>
-  <div class="two even">
-    <div><h3>Change how you ski</h3><div id="byType" class="bars"></div>
-      <p class="note">Style alone never changes DIN. Park, powder and groomers all use this same chart. How fast and hard you ski is what moves it.</p></div>
-    <div><h3>Change your boot</h3><div id="byBoot" class="bars"></div>
-      <p class="note">A longer sole has more leverage on the binding, so it needs a lower number for the same release.</p></div>
-  </div>
-  <div class="two even plain">
-    <div><h3>Too low</h3><p>The ski comes off when you didn’t fall: on a landing, a rail tap or an edge catch.</p></div>
-    <div><h3>Too high</h3><p>The ski stays on when you needed it gone. That load goes into your knee and shin.</p></div>
-  </div>
-  <details><summary>See the full chart</summary><div class="scroll"><table id="chart"></table></div>
-  <p class="note">Start at the lower of your weight row and height row. Moderate skiers go down one row, aggressive skiers two. Age 9 and under, or 50 and over, comes back up one. Skiers under 48 lb go down one row at most, and code A never changes.</p></details>
-</div></section>
-
-<section id="photos" class="band"><div class="wrap">
-  <h2>Measure from photos</h2>
-  <p>Take each shot like the drawing. Drag the dots and the page does the measuring. Photos stay on your device and clear when you leave.</p>
-  <div id="shots"></div>
-</div></section>
-
-<section id="set" class="band blue"><div class="wrap">
-  <h2>Set your bindings</h2>
-  <p>Allow about 20 minutes. You need a screwdriver that fits the screws snugly (many bindings use Pozidriv #3), your boots and a strip of paper.</p>
-  <div class="two even"><div>
-    <h3>What they read now</h3>
-    <div class="reads" id="reads"></div>
-  <div class="stop"><h3>What home setup can’t tell you</h3>
-  <p>The number on the binding is a target. Only a shop’s torque tester shows whether it truly lets go there. Get that test once a season, and after new boots, new bindings or a release that felt wrong. Leave drilling and mounting to a shop too.</p></div>
-  </div><div>
-    <h3>Steps</h3><ol id="steps"></ol>
-    <button class="onblue" id="copy">Copy my setup card</button> <span id="copied" role="status"></span>
-  </div></div>
-</div></section>
-
-<section id="tricks" class="band"><div class="wrap">
-  <div class="head"><h2>Your trick ladder</h2><label class="goal">Working toward <select id="goal"></select></label></div>
-  <p id="next"></p>
-  <ul id="ladder"></ul>
-</div></section>
+  <section id="v-ride" aria-label="Mountain">
+    <header><button id="hello" class="plate"></button><button id="pause" class="round">Pause</button></header>
+    <div class="foot"><p id="called" role="status"></p><div class="pickrow"><button class="round big" id="pick"></button></div><p class="tip" id="tip">Drag left or right to steer</p></div>
+  </section>
+  <section id="v-tricks" aria-label="Tricks">
+    <h1>Tricks</h1>
+    <div class="row"><div class="seg" id="sport" role="group" aria-label="Sport"><button data-v="ski">Ski</button><button data-v="board">Snowboard</button></div><input id="find" type="search" placeholder="Search tricks" aria-label="Search tricks" autocomplete="off"></div>
+    <div class="chips" id="discs" role="group" aria-label="Type of riding"></div>
+    <div id="upnext"></div><div id="list"></div>
+  </section>
+  <section id="v-trick" aria-label="Trick"></section>
+  <section id="v-me" aria-label="Me"></section>
 </main>
-<footer class="band pale"><div class="wrap"><p>Chart values match the LOOK 2022/23 and Marker 2020/21 technical charts. Your binding maker’s manual wins if it differs. Ski length, width, flex and mount advice are common rules of thumb. This is a guide, not a certified binding inspection.</p></div></footer>
-<script src="din.js"></script><script src="gear.js"></script><script src="app.js"></script>
+<nav class="dock" aria-label="App"><a href="#ride">Mountain</a><a href="#tricks">Tricks</a><a href="/gear.html">Gear</a><a href="#me">Me</a></nav>
+<dialog id="sheet"></dialog>
+<script src="din.js"></script><script src="tricks.js"></script><script src="clips.js"></script><script src="hub.js"></script>
 </body></html>

@@ -1,13 +1,29 @@
-# Ski DIN calculator
+# Laps (working name)
 
-Work out a ski binding release setting from weight, height, age, how you ski and boot sole length, then check that boots, skis and bindings fit together.
+A phone-first web app for skiers and snowboarders. Live at https://ski-din-calculator.elombe.workers.dev
 
-Open `public/index.html` in a browser. There is no build step, and entries and photos stay on the device.
+- **Mountain**: a 3D run you ride, with robot skiers and snowboarders. Drag to steer.
+- **Tricks**: 78 tricks and techniques with a 3D demo, three steps, the usual fix and what to learn first.
+- **Gear**: ski DIN calculator, boot and ski library, ski fit and binding setup.
+- **Me**: your rider, attributes, bag of tricks and clips.
 
-- `public/din.js`: the release chart and photo-measuring maths, with no page code
-- `public/gear.js`: ski and boot brand and model names for the pickers
-- `public/app.js`, `public/styles.css`: the page
-- `node --test`: runs the tests
-- `npx wrangler deploy`: publishes to Cloudflare Workers (`src/worker.js` serves `public/`)
+Everything a person enters, clips included, stays in their own browser. There are no accounts and nothing is uploaded.
 
-The result is a target for the binding's scale. It does not replace a shop torque test, and the binding maker's manual wins if it differs.
+## Code
+
+Plain HTML, CSS and JavaScript, no build step.
+
+| File | What it does |
+| --- | --- |
+| `public/tricks.js` | Trick library, attributes and levels. One line per trick. |
+| `public/rider.js` | The jointed rider and the motion for every trick |
+| `public/world.js` | Mountain, camera, park features, robots |
+| `public/hub.js`, `hub.css`, `clips.js` | App screens and on-device clips |
+| `public/gear.html`, `app.js`, `styles.css` | Gear page |
+| `public/din.js` | DIN chart and maths |
+| `public/gear.js` | Ski and boot library. One line per brand. |
+| `public/sw.js` | Offline support. Add new files to its list and to `src/worker.js`. |
+
+Test with `node --test`. Deploy with `npx wrangler deploy`.
+
+The gear library mixes current retail listings with past seasons and is not complete. DIN results are a guide: have a shop test the bindings.

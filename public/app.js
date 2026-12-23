@@ -208,21 +208,6 @@ function drawSteps() {
   $('steps').innerHTML = list.map((s, i) => `<li><label><input type="checkbox" id="step-${i}" data-s="${i}" ${S.steps[i] ? 'checked' : ''}><span><b>${s[0]}</b><span>${s[1]}</span></span></label></li>`).join('');
 }
 
-/* ---------- tricks ---------- */
-const TR = [['pop', 'Straight air', [], 'Pop from both feet, land soft with hands forward.'], ['switch', 'Ride switch', [], 'Look over one shoulder. Learn both sides.'],
-  ['180', '180', ['pop', 'switch'], 'Turn your head first. Land switch and keep looking uphill.'], ['box', '50-50 box', ['pop'], 'Flat skis, straight line, eyes on the end.'],
-  ['slide', 'Sideways rail slide', ['box'], 'Feet wide, weight centred, skis flat. No edges.'], ['360', '360', ['180'], 'Set the spin at the lip. Spot the landing past halfway.'],
-  ['swout', 'Slide, switch out', ['slide', 'switch'], 'Turn your head to the tail side as the rail ends.'], ['270out', '270 off a rail', ['swout', '360'], 'Wind your shoulders against the slide, then let go at the end.'],
-  ['270on', '270 onto a rail', ['slide', '360'], 'Start on a low, wide box. See the rail before your feet land.'], ['540', '540', ['360'], 'Same takeoff as a 360, tighter tuck. You land switch.']];
-const T = Object.fromEntries(TR.map(t => [t[0], t]));
-$('goal').innerHTML = TR.map(t => `<option value="${t[0]}">${t[1]}</option>`).join('');
-const path = (k, s = new Set) => { T[k][2].forEach(p => path(p, s)); s.add(k); return s; };
-function drawTricks() {
-  $('goal').value = S.goal; const need = path(S.goal), done = k => S.tricks[k] === 2, n = TR.find(t => need.has(t[0]) && !done(t[0]) && t[2].every(done));
-  $('next').textContent = n ? `Next up: ${n[1]}. Move on when you land it most tries, on a feature that feels easy.` : `${T[S.goal][1]} landed. Pick a new goal.`;
-  $('ladder').innerHTML = TR.map(t => `<li class="${n === t ? 'now' : need.has(t[0]) ? '' : 'off'}"><strong>${t[1]}</strong><span>${t[3]}</span><div class="seg" role="group" aria-label="${t[1]}">${['Not yet', 'Learning', 'Landed'].map((l, i) => `<button type="button" id="t-${t[0]}-${i}" data-k="${t[0]}" data-v="${i}" aria-pressed="${(S.tricks[t[0]] || 0) === i}">${l}</button>`).join('')}</div></li>`).join('');
-}
-
 /* ---------- photos ---------- */
 const SHOTS = [
   { id: 'mount', t: 'Whole ski, from above', d: 'Lay the ski flat with tip on the left. Click a boot in. Stand over the middle and hold the phone level.', w: 800, h: 460,
@@ -265,6 +250,7 @@ SHOTS.forEach(s => {
   } else $('read-' + s.id).addEventListener('input', e => { S[s.read] = nval(e.target); S.mine[s.read] = 1; drawForm(); render(); });
 });
 
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 /* ---------- events and saving ---------- */
 let hot = null;
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
@@ -288,14 +274,12 @@ let undo = null, undoT;
 $('fresh').addEventListener('click', () => { const b = $('fresh'); if (undo) { clearTimeout(undoT); S = undo; undo = null; b.textContent = 'Start fresh'; } else { clearTimeout(undoT); undo = S; S = structuredClone({ ...EMPTY, units: S.units }); b.textContent = 'Undo'; undoT = setTimeout(() => { undo = null; b.textContent = 'Start fresh'; }, 12000); } all(); });
 $('reads').addEventListener('input', e => { S.now[e.target.dataset.n] = nval(e.target); drawReads(); save(); });
 $('steps').addEventListener('change', e => { S.steps[e.target.dataset.s] = e.target.checked; save(); });
-$('goal').addEventListener('change', e => { S.goal = e.target.value; drawTricks(); save(); });
-$('ladder').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.tricks[b.dataset.k] = +b.dataset.v; drawTricks(); $(b.id).focus({ preventScroll: true }); save(); });
 $('copy').addEventListener('click', async () => {
   const text = [`DIN: ${R.ok ? fmt(R.z) : 'not set'} (toe and heel)`, `Skier: ${S.lb ? Math.round(S.lb) + ' lb' : '?'}, ${S.inches ? Math.round(S.inches * 2.54) + ' cm' : '?'}, ${TYPES[S.type] || '?'}, code ${R.code || '?'}`, ...(R.ok ? [`Torque test target: ${DIN.ROWS[R.final].nm.join(' Nm twist, ')} Nm forward lean`] : []), ...(gearName('boot') ? [`Boots: ${gearName('boot')}`] : []), `Boot sole: ${S.bsl || '?'} mm, ${S.sole || '?'}`, `Skis: ${gearName('ski') ? gearName('ski') + ', ' : ''}${S.len || '?'} cm, ${S.tip || '?'}/${S.waist || '?'}/${S.tail || '?'}, mount ${S.mount ?? '?'} cm`, `Binding: ${S.min ?? '?'}–${S.max ?? '?'}, ${S.brake || '?'} mm brake`, ...(samples().length ? [`Still sample values: ${samples().join(', ')}`] : [])].join('\n');
   try { await navigator.clipboard.writeText(text); $('copied').textContent = 'Copied'; } catch { $('copied').textContent = 'Copy was blocked by the browser'; }
 });
-function all() { READS.forEach(([k]) => $('n-' + k).value = S.now[k] ?? ''); drawForm(); render(); drawTricks(); }
-function load(o) { if (o && typeof o === 'object') { S = { ...structuredClone(SAMPLE), ...o }; if (!TABS[S.tab]) S.tab = 'you'; if (!T[S.goal]) S.goal = '540'; } }
+function all() { READS.forEach(([k]) => $('n-' + k).value = S.now[k] ?? ''); drawForm(); render(); }
+function load(o) { if (o && typeof o === 'object') { S = { ...structuredClone(SAMPLE), ...o }; if (!TABS[S.tab]) S.tab = 'you'; } }
 try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
 all();
 hot = window.claude?.hot; hot?.snapshot?.(() => S); hot?.ready?.(d => { if (d && d.type !== undefined) { load(d); all(); } });

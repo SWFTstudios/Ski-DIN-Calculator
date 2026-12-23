@@ -1,19 +1,34 @@
-// Serves the files in public/ straight from the Worker bundle (imported as text, see wrangler.jsonc).
-import html from '../public/index.html';
+// Serves public/ straight from the Worker bundle (imported as text or bytes, see wrangler.jsonc).
+import index from '../public/index.html';
+import gearPage from '../public/gear.html';
+import hubCss from '../public/hub.css';
 import css from '../public/styles.css';
+import hub from '../public/hub.js';
+import app from '../public/app.js';
 import din from '../public/din.js';
 import gear from '../public/gear.js';
-import app from '../public/app.js';
+import tricks from '../public/tricks.js';
+import clips from '../public/clips.js';
+import rider from '../public/rider.js';
+import world from '../public/world.js';
+import sw from '../public/sw.js';
+import three from '../public/vendor/three-0.170.0.module.min.js';
+import manifest from '../public/manifest.webmanifest';
+import icon from '../public/icon.png';
 
+const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8';
 const FILES = {
-  '/': [html, 'text/html'], '/index.html': [html, 'text/html'], '/styles.css': [css, 'text/css'],
-  '/din.js': [din, 'text/javascript'], '/gear.js': [gear, 'text/javascript'], '/app.js': [app, 'text/javascript']
+  '/': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
+  '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/clips.js': [clips, JS],
+  '/rider.js': [rider, JS], '/world.js': [world, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
+  '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png']
 };
 export default {
   fetch(req) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
-    const f = FILES[new URL(req.url).pathname];
+    const path = new URL(req.url).pathname, f = FILES[path];
     if (!f) return new Response('Not found', { status: 404 });
-    return new Response(req.method === 'HEAD' ? null : f[0], { headers: { 'content-type': f[1] + '; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' } });
+    const cache = path.startsWith('/vendor/') ? 'public, max-age=31536000, immutable' : 'no-cache';
+    return new Response(req.method === 'HEAD' ? null : f[0], { headers: { 'content-type': f[1], 'cache-control': cache, 'x-content-type-options': 'nosniff' } });
   }
 };
