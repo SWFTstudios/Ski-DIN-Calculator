@@ -14,21 +14,27 @@ import world from '../public/world.js';
 import sw from '../public/sw.js';
 import three from '../public/vendor/three-0.170.0.module.min.js';
 import manifest from '../public/manifest.webmanifest';
+import sync from '../public/sync.js';
+import account from '../public/account.js';
+import { api } from './api.js';
 import icon from '../public/icon.png';
 
 const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8';
 const FILES = {
   '/': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
   '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/clips.js': [clips, JS],
-  '/rider.js': [rider, JS], '/world.js': [world, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
+  '/sync.js': [sync, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/world.js': [world, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
   '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png']
 };
 export default {
-  fetch(req) {
+  async fetch(req, env) {
+    if (new URL(req.url).pathname.startsWith('/api/')) {
+      try { return await api(req, env); } catch (e) { console.error(e?.message); return Response.json({ error: 'server' }, { status: 500, headers: { 'cache-control': 'no-store' } }); }
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
     const path = new URL(req.url).pathname, f = FILES[path];
     if (!f) return new Response('Not found', { status: 404 });
     const cache = path.startsWith('/vendor/') ? 'public, max-age=31536000, immutable' : 'no-cache';
-    return new Response(req.method === 'HEAD' ? null : f[0], { headers: { 'content-type': f[1], 'cache-control': cache, 'x-content-type-options': 'nosniff' } });
+    return new Response(req.method === 'HEAD' ? null : f[0], { headers: { 'content-type': f[1], 'cache-control': cache, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin' } });
   }
 };

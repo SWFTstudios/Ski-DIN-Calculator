@@ -1,0 +1,10 @@
+CREATE TABLE users (
+  id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, handle TEXT UNIQUE,
+  public INTEGER NOT NULL DEFAULT 0, -- profiles start private
+  data TEXT, rev INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
+);
+CREATE TABLE sessions (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
+CREATE INDEX sessions_user ON sessions(user_id);
+CREATE TABLE logins (rid TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, code_hash TEXT NOT NULL, email TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, expires INTEGER NOT NULL);
+CREATE TABLE sends (email_hash TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX sends_at ON sends(at);

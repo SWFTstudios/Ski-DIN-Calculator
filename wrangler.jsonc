@@ -3,6 +3,11 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  "observability": { "enabled": true },
+  "vars": { "MAIL_FROM": "signin@laps.swftstudios.com" },
+  "d1_databases": [{ "binding": "DB", "database_name": "laps", "database_id": "f65b3664-5fe1-4b7b-922a-8d48b9236d3c" }],
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["signin@laps.swftstudios.com"] }],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "7301", "simple": { "limit": 10, "period": 60 } }],
   "rules": [
     { "type": "Text", "globs": ["**/public/*.html", "**/public/*.css", "**/public/*.js", "**/public/vendor/*.js", "**/public/*.webmanifest"], "fallthrough": false },
     { "type": "Data", "globs": ["**/public/*.png"], "fallthrough": false }
