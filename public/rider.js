@@ -76,8 +76,8 @@ export function makeRider(o) {
     markers.forEach((m,i) => { m.visible = p.outside === (i ? -1 : 1); });
     const cr = clamp(p.crouch ?? .35), wide = board ? .25 * H / 1.78 : mix(.095, .15, p.wide ?? .4) * H / 1.75, fz = p.footZ || [0, 0], lift = p.lift || [0, 0];
     const feet = [1, -1].map((s, i) => V(s * wide, 0, fz[i]));
-    boots.forEach((G, i) => { G.position.set(feet[i].x, lift[i] || 0, feet[i].z); G.rotation.y = board ? (i ? -1 : 1) * .18 : -(i ? -1 : 1) * (p.wedge || 0); G.rotation.x = board ? 0 : (p.tips || 0); G.rotation.z = board ? 0 : (p.cross || 0) * (i ? 0 : 1); });
-    const hipY = base + (L.thigh + L.shin) * (1 - .46 * cr) * .985, hip = V((p.hipX || 0) * H, hipY, -(.03 + .15 * cr) * H * (board ? .8 : 1) + (fz[0] + fz[1]) / 2);
+    boots.forEach((G, i) => { G.position.set(feet[i].x, lift[i] || 0, feet[i].z); G.rotation.y = board ? (i ? -1 : 1) * .18 : (i ? -1 : 1) * (Math.abs(p.skate || 0)*.38 - (p.wedge || 0)); G.rotation.x = board ? 0 : (p.tips || 0); G.rotation.z = board ? 0 : (p.cross || 0) * (i ? 0 : 1); });
+    const hipY = base + (L.thigh + L.shin) * (1 - .46 * cr) * .985, hip = V((p.hipX || 0) * H, hipY, -(.03 + .15 * cr) * H * (board ? .8 : 1) + (fz[0] + fz[1]) / 2 + (p.shift || 0));
     const leanA = (.12 + .72 * cr) * (board ? .72 : 1) + (p.lean || 0);
     torso.position.copy(hip); torso.rotation.set(leanA, 0, p.tilt || 0, 'YXZ'); torso.rotation.y = p.twist || 0;
     head.rotation.set(-leanA * .72 + (p.nod || 0), clamp(p.look || 0, -1.35, 1.35), 0);
@@ -88,9 +88,15 @@ export function makeRider(o) {
     arms.forEach(([a, b, hand], i) => {
       const s = i ? -1 : 1, sh = at(s * R.sh * 1.12, L.torso * .86, 0);
       let to = at(s * (R.sh + (.1 + .13 * flap) * H), L.torso * (.42 + .42 * flap), (board ? .08 : .19) * H);
+      if (p.push) {
+        const swing=(p.beat+1)*.5;
+        to.lerp(at(s*R.sh*1.45,L.torso*(.08+.57*swing),H*(swing*.47-.17)),p.push);
+      } else if(p.skate) to.z-=s*p.skate*.32;
       const T = kind && gk > 0 ? grabAt(kind, s) : null; if (T) to = to.clone().lerp(T, ease(gk)); else if (kind && gk > 0) to = to.clone().lerp(at(s * (R.sh + .27 * H), L.torso * 1.05, -.03 * H), ease(gk));
       to = reach(sh, to, L.up + L.fore - .004); const e = joint(sh, to, L.up, L.fore, V(s * .5, -.6, -.7)); place(a, sh, e); place(b, e, to); hand.position.copy(to);
-      if (poles[i]) { const tip = V(to.x + s * .05, Math.max(.05, to.y - H * .5), to.z - H * .42); poles[i].visible = !(kind && gk > .2); place(poles[i], to, tip); }
+      if (poles[i]) { const len=H*.66, down=Math.min(len-.02,to.y-.02);
+        const reachZ=Math.sqrt(Math.max(0,len*len-down*down));
+        const tip=V(to.x+s*.05,to.y-down,to.z-reachZ); poles[i].visible = !(kind && gk > .2); place(poles[i], to, tip); }
     });
   }
   // s: +1 left hand, -1 right hand. Regular boarders ride left foot forward, so the back hand is the right one.

@@ -2,7 +2,7 @@
 
 A phone-first web app for skiers and snowboarders. Live at https://ski-din-calculator.elombe.workers.dev
 
-- **Mountain**: a 3D run you ride, with robot skiers and snowboarders. Use the joystick to steer and change speed. Toggle Auto steer for free riding. Pop on open snow or choose a trick for a matching feature.
+- **Mountain**: a 3D run you ride, with robot skiers and snowboarders. Push the steering pad forward to start, pull back to brake, and move sideways to turn or spin. Hold the other pad to crouch, drag vertically to press, then release to pop. Touch again for grabs or drag vertically in the air for flips. The menu switches sports, equips poles, mirrors the pads and restarts at a jump, rail or box.
 - **Tricks**: 81 tricks and techniques with loopable chapters, progress, clips and related references.
 - **Gear**: ski DIN calculator, boot and ski library, ski fit and binding setup.
 - **Me**: your rider, attributes, bag of tricks and clips.
@@ -17,6 +17,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | --- | --- |
 | `public/tricks.js` | Trick library, attributes and levels. One line per trick. |
 | `public/rider.js` | The jointed rider and the motion for every trick |
+| `public/freeride.js` | Player movement, feature contact, rotation and scoring. |
 | `public/world.js` | Mountain, camera, park features, robots |
 | `public/hub.js`, `hub.css`, `clips.js` | App screens and on-device clips |
 | `public/gear.html`, `app.js`, `styles.css` | Gear page |

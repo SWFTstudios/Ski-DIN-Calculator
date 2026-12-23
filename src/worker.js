@@ -10,6 +10,7 @@ import gear from '../public/gear.js';
 import tricks from '../public/tricks.js';
 import clips from '../public/clips.js';
 import rider from '../public/rider.js';
+import freeride from '../public/freeride.js';
 import world from '../public/world.js';
 import sw from '../public/sw.js';
 import three from '../public/vendor/three-0.170.0.module.min.js';
@@ -25,7 +26,7 @@ const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = '
 const FILES = {
   '/': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
   '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/clips.js': [clips, JS],
-  '/sync.js': [sync, JS], '/cloud.js': [cloud, JS], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/world.js': [world, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
+  '/sync.js': [sync, JS], '/cloud.js': [cloud, JS], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/world.js': [world, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
   '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png']
 };
 export default {
