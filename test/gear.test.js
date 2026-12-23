@@ -13,3 +13,4 @@ test('search by brand, model, keyword, and without accents or spaces', () => {
   assert.ok(names('ski', 'line park').includes('Line Chronic')); assert.ok(names('ski', '96 armada').includes('Armada ARV 96'));
   assert.deepEqual(names('ski', 'zzzz'), []); assert.equal(G.search('ski', '').length, G.list.ski.length);
 });
+test('past-season skis are listed', () => { for (const q of ['atomic infamous', 'infamous', 'line prophet 98', 'k2 public enemy']) assert.ok(names('ski', q).length, q); });
