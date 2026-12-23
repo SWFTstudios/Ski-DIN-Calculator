@@ -164,3 +164,14 @@ body[data-view=ride] #stage,body[data-view=ride] #v-ride{inset:0;height:100dvh}
 #matchPanel{display:grid;gap:10px;overflow-wrap:anywhere}
 #matchPanel .brand{position:static}
 .game span{white-space:nowrap}
+/* Grab dial: the right pad is a little larger and names its directions in the air */
+#v-ride #hop{--diam:clamp(136px,42vw,172px)}
+#v-ride .game{align-items:flex-end}
+#dial{position:absolute;inset:0;padding:0!important;background:none!important;opacity:0;transition:opacity .12s;pointer-events:none;z-index:2}
+#v-ride.air #dial{opacity:1}
+#dial b{position:absolute;left:50%;top:50%;font:600 11px/1 system-ui;color:#fff;transform:translate(-50%,-50%) rotate(var(--a)) translateY(calc(var(--diam)*-.355)) rotate(calc(var(--a)*-1))}
+#dial b.on{color:#101a3c;background:#ffb17c;border-radius:9px;padding:4px 6px}
+#v-ride.air #hop:before,#v-ride.air #hop:after{opacity:0}
+#v-ride.air #hop i{width:40%;height:40%}
+.grabs{width:100%;border-collapse:collapse;font-size:15px;margin:4px 0 12px}.grabs th{text-align:left;font-size:13px;color:var(--soft)}.grabs td,.grabs th{padding:5px 8px 5px 0;border-bottom:1px solid var(--line)}
+@media(orientation:landscape) and (max-height:560px){#v-ride #hop{--diam:clamp(124px,40dvh,160px)}}

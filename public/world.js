@@ -1,9 +1,9 @@
 /* The mountain: one endless run that recycles its trees, lift, jumps and rails around the player.
    Modes: ride (home screen), show (your rider standing), demo (one trick on a loop). */
-import {spawn,advance,animateRide,neutral,release,loadPad,nearby} from './freeride.js';
+import {spawn,advance,animateRide,neutral,release,loadPad,nearby,doubleTap} from './freeride.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul } from './rider.js';
-const SLOPE = .2, LOOP = 144, GAP = 48, mod = (a, n) => ((a % n) + n) % n;
+import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo } from './rider.js';
+const SLOPE = .2, LOOP = 144, GAP = 64, mod = (a, n) => ((a % n) + n) % n;
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 export function makeWorld(canvas, { hud, labels }) {
@@ -63,16 +63,16 @@ export function makeWorld(canvas, { hud, labels }) {
     const g = new THREE.Group(), white = new THREE.MeshLambertMaterial({ color: '#f3f7ff' });
     if (kind === 'jump') g.add(strip(jumpGround, 6, JUMP.lip, 3.6, white), strip(jumpGround, 10.6, JUMP.end, 5, white), edge(3.6, 9.9, JUMP.h), edge(5, JUMP.knuckle, JUMP.table));
     else if (kind === 'drop') { g.add(strip(d => d < 9.2 ? 2.6 : 0, -30, 9.2, 9, white, 2)); const r = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7, 0), M('#6f8fe0')); r.scale.set(2.5, .9, .5); r.position.set(0, 1.15, 9.1); g.add(r); }
-    else if (kind === 'rail') { const len = RAIL.off - RAIL.on + 1.2, mid = (RAIL.off + RAIL.on) / 2 - .1; g.add(strip(d => .34 * Math.min(1, Math.max(0, (d - 6) / 2)) ** 1.4, 6, 8, 2, white, 8));
+    else if (kind === 'rail') { const off = RAIL.off + (m.long || 0), len = off - RAIL.on + 1.2, mid = (off + RAIL.on) / 2 - .1; g.add(strip(d => .34 * Math.min(1, Math.max(0, (d - 6) / 2)) ** 1.4, 6, 8, 2, white, 8));
       if (m.box) { const b = new THREE.Mesh(new THREE.BoxGeometry(.62, RAIL.h - .03, len), blue), top = new THREE.Mesh(new THREE.BoxGeometry(.5, .03, len), M('#ffffff')); b.position.set(0, (RAIL.h - .03) / 2, mid); top.position.set(0, RAIL.h - .015, mid); g.add(b, top); }
       else { const b = new THREE.Mesh(new THREE.CapsuleGeometry(.075, len, 4, 10).rotateX(Math.PI / 2), hot); b.position.set(0, RAIL.h - .075, mid); g.add(b); [-.42, 0, .42].forEach(k => { const l = new THREE.Mesh(new THREE.BoxGeometry(.09, RAIL.h - .1, .09), steel); l.position.set(0, (RAIL.h - .1) / 2, mid + k * len); g.add(l); }); } }
     else if (kind === 'bumps') { const pl = new THREE.PlaneGeometry(9, 42, 54, 210).rotateX(-Math.PI / 2).translate(0, 0, 13), p = pl.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, mogul(p.getX(i), p.getZ(i)) * Math.max(0, 1 - Math.max(0, Math.abs(p.getX(i)) - 3.4)) + .01); pl.computeVertexNormals(); g.add(new THREE.Mesh(pl, white)); }
     else if (kind === 'gates') { const w = (m.freq || 2) * .3, a = m.amp || 2; for (let i = 0; i < 9; i++) { const d = (Math.PI / 2 + Math.PI * (i - 1)) / w, side = Math.sin(d * w); if (d < -8 || d > 40) continue; const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.7, 6), i % 2 ? hot : blue); pole.position.set(side * (a - .75), .85, d); g.add(pole); } }
     else if (kind === 'trees') for (let i = 0; i < 10; i++) { const s = i % 2 ? 1 : -1, t = new THREE.Group(); [[1.1, 1.8, 1.3, '#24498f'], [.8, 1.6, 2.3, '#2c56a8'], [.5, 1.2, 3.1, '#f7faff']].forEach(([r, h, y, c]) => { const q = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), M(c)); q.position.y = y; t.add(q); }); t.position.set(s * (4 + (i * 7 % 3)), 0, i * 4.4 - 6); g.add(t); }
-    hill.add(g); return g;
+    if (m.k) g.scale.set(Math.sqrt(m.k), m.k, m.k); hill.add(g); return g;
   }
-  const PARK = [['jump', 0], ['rail', 3.6], ['jump', -.5], ['box', -3.6]], park = PARK.slice(0, 3).map(([k, x], i) => ({ g: feature(k === 'box' ? 'rail' : k, { box: k === 'box' }), kind: k === 'box' ? 'rail' : k, x, s: i * GAP }));
-  park[2].g.removeFromParent(); park[2] = { g: feature('rail', { box: 1 }), kind: 'rail', box:true, x: -3.8, s: 2 * GAP };
+  // The ridden jump is bigger than the one in the trick demos, for time to spin and grab. Rails are longer to suit the speed.
+  const park = [['jump', 0, { k: 1.7 }], ['rail', 3.6, { long: 9 }], ['rail', -3.8, { box: true, long: 7 }]].map(([kind, x, m], i) => ({ ...m, g: feature(kind, m), kind, x, s: i * GAP }));
 
   /* snow spray and soft shadows */
   const PN = 160, pp = new Float32Array(PN * 3).fill(-99), pv = Array.from({ length: PN }, () => [0, 0, 0, 0]), pgm = new THREE.BufferGeometry(); pgm.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const puff = new THREE.Points(pgm, new THREE.PointsMaterial({ color: '#ffffff', size: .075, transparent: true, opacity: .95 })); puff.frustumCulled = false; hill.add(puff); let pi = 0;
@@ -86,7 +86,7 @@ export function makeWorld(canvas, { hud, labels }) {
   function player(dt){
     P.level=me.o.assist||'beginner';P.goofy=!!me.o.goofy;P.board=me.board;
     advance(P,park,dt,me.board,me.o.poles);
-    P.nextRail=nearby(P,park);
+    P.nextRail=nearby(P,park);P.twoTap=P.surface==='air'&&P.held?doubleTap(P):'';
     animateRide(P,me);
     shadow(me,{air:P.surface==='air',grind:!!P.rail});
     if(P.surface==='snow' && P.v>2 && (Math.abs(P.edge)>.4 || P.gas<-.4))
@@ -96,14 +96,14 @@ export function makeWorld(canvas, { hud, labels }) {
   const motionOf = (b, f) => { const list = b.bag.filter(m => m.kind === (f.kind === 'jump' ? 'jump' : 'rail')); return list.length ? list[(b.i = (b.i || 0) + 1) % list.length] : f.kind === 'jump' ? { kind: 'jump' } : null; };
 
   function cruise(b, r, dt, v) { // one rider on the endless run
-    if (!b.act) for (const f of park) { const d = b.s - f.s; if (d >= 0 && d < 1.2 && Math.abs(b.x - f.x) < 1.9 && b.seen !== f.s) { const m = motionOf(b, f); b.seen = f.s; if (m) { b.act = { m, f, x0: b.x }; } break; } }
+    if (!b.act) for (const f of park) { const d = (b.s - f.s) / (f.k || 1); if (d >= 0 && d < 1.2 && Math.abs(b.x - f.x) < 1.9 && b.seen !== f.s) { const m = motionOf(b, f); b.seen = f.s; if (m) { b.act = { m, f, x0: b.x }; } break; } }
     b.s += v * dt; let o, y = 0;
-    if (b.act) { const d = b.s - b.act.f.s; b.x = b.act.x0 + (b.act.f.x - b.act.x0) * Math.min(1, d / 5.5); b.tx = b.act.f.x; o = perform(r, b.act.m, d, clock); r.root.position.set(b.x + o.x, r.root.position.y, b.s); if (d > (b.act.m.kind==='flat' ? 16 : RUN[b.act.m.kind] || 27)) { if (Math.abs(((o.yaw / Math.PI) % 2 + 2) % 2 - 1) < .3) b.flip = 1; b.act = null; b.ph = 0; } }
+    if (b.act) { const F = b.act.f, raw = (b.s - F.s) / (F.k || 1), d = !F.long || raw < 13 ? raw : Math.max(13, raw - F.long); b.x = b.act.x0 + (b.act.f.x - b.act.x0) * Math.min(1, d / 5.5); b.tx = b.act.f.x; o = perform(r, b.act.m, d, clock); r.root.position.set(b.x + o.x, r.root.position.y * (F.k || 1), b.s); if (d > (b.act.m.kind==='flat' ? 16 : RUN[b.act.m.kind] || 27)) { if (Math.abs(((o.yaw / Math.PI) % 2 + 2) % 2 - 1) < .3) b.flip = 1; b.act = null; b.ph = 0; } }
     else { b.ph += v * dt; b.x += Math.max(-3.4 * dt, Math.min(3.4 * dt, b.tx - b.x)); const w = Math.min(1, b.ph / 6); o = perform(r, { kind: 'carve', amp: b.manual ? .001 : (b.amp || 1.3) * w, freq: 1.5 }, b.ph, clock); if (b.manual) {
         const lean=Math.abs(b.tx-b.x)>.04 ? Math.sign(b.tx-b.x) : 0;
         r.root.rotation.z=-lean*.26; r.spin.rotation.y=lean*.38;
       }
-      let g = 0; for (const f of park) { const d = b.s - f.s; if (Math.abs(b.x + o.x - f.x) < (f.kind === 'jump' ? 2.2 : .5)) { if (f.kind === 'jump') g = Math.max(g, d > 9.9 && d < 10.7 ? JUMP.table : jumpGround(d)); } } y = g; r.root.position.set(b.x + o.x, r.root.position.y + y, b.s); }
+      let g = 0; for (const f of park) { const k = f.k || 1, d = (b.s - f.s) / k; if (Math.abs(b.x + o.x - f.x) < (f.kind === 'jump' ? 2.2 * Math.sqrt(k) : .5)) { if (f.kind === 'jump') g = Math.max(g, k * (d > 9.9 && d < 10.7 ? JUMP.table : jumpGround(d))); } } y = g; r.root.position.set(b.x + o.x, r.root.position.y + y, b.s); }
     shadow(r, o); if (o.spray > .75 && !o.air && Math.random() < .5) spray(r.root.position.x, r.root.position.y, b.s, 1); return o;
   }
   const shadow = (r, o) => { const y = o && o.air ? 0 : r.root.position.y; r.shadow.position.set(r.root.position.x, Math.max(0, y) + .006, r.root.position.z); r.shadow.visible = !(o && o.grind); };
@@ -113,7 +113,7 @@ export function makeWorld(canvas, { hud, labels }) {
     trees.forEach((t, i) => { const z = s - 40 + mod(t.s - s + 40, LOOP); dummy.position.set(t.x, Math.min((Math.abs(t.x) - 12) * .16, 9) - .2, z); dummy.rotation.y = t.a; dummy.scale.setScalar(t.k); dummy.updateMatrix(); T.forEach(m => m.setMatrixAt(i, dummy.matrix)); trunk.setMatrixAt(i, dummy.matrix); }); T.forEach(m => m.instanceMatrix.needsUpdate = true); trunk.instanceMatrix.needsUpdate = true;
     pylons.forEach((p, i) => p.position.set(LX, 0, s - 40 + mod(i * 36 - s + 40, PY * 36))); wires.forEach(w => w.position.z = s + 40);
     chairs.forEach(c => { const m = c.userData.s + clock * 2.2 * (c.userData.up ? -1 : 1); c.position.set(LX + (c.userData.up ? 1.5 : -1.5), 7.05, s - 40 + mod(m - s + 40, LOOP)); });
-    if (mode === "ride") park.forEach(f => { while (f.s + 34 < s - 8) f.s += park.length * GAP; while (f.s > s + park.length * GAP) f.s -= park.length * GAP; f.g.position.set(f.x, 0, f.s); }); park.forEach(f => f.g.visible = mode === 'ride');
+    if (mode === "ride") park.forEach(f => { while (f.s + 44 < s - 8) f.s += park.length * GAP; while (f.s > s + park.length * GAP) f.s -= park.length * GAP; f.g.position.set(f.x, 0, f.s); }); park.forEach(f => f.g.visible = mode === 'ride');
   }
 
   const v3 = new THREE.Vector3(), look = new THREE.Vector3(), camTo = new THREE.Vector3(), lookTo = new THREE.Vector3(); let snap = true;
@@ -126,7 +126,7 @@ export function makeWorld(canvas, { hud, labels }) {
     if (mode === 'ride') {
       player(still || !running ? 0 : dt);
       if (running && !still) { bots.forEach(b => { const d = b.s - P.s; if (d < -26) { b.s = P.s + 62 + Math.random() * 10; b.act = null; b.seen = null; } else if (d > 76) b.s = P.s - 22; if (!b.act && b.plan !== b.seen) { b.tx = b.lane; const f = park.find(f => f.s > b.s && f.s - b.s < 26); if (f && b.want.includes(f.kind)) b.tx = f.x; } cruise(b, b.r, dt, b.v); }); }
-      const y=me.root.position.y, back=(tall?6.2:5.7)+P.v*.07;
+      const y=me.root.position.y, back=(tall?6.2:5.7)+P.v*.07+(P.surface==='air'?.5:0);
       aim(P.x, 2.72+y*.74, P.s-back, P.x+P.vx*.14, 1.06+y*.65, P.s+(tall?2.3:3.1), snap?1:1-Math.exp(-real*13));
       layout(P.s);
     } else if (mode === 'show') {
@@ -180,10 +180,12 @@ export function makeWorld(canvas, { hud, labels }) {
     resetRun(index=0,side=0,sw=false) {
       Object.assign(P,spawn());
       park.forEach((f,i)=>f.s=i*GAP);
-      P.heading=P.yaw=sw?Math.PI:0;P.x=park[index].x-side*1.08;P.s=park[index].s-(index?5:14);
+      P.heading=P.yaw=sw?Math.PI:0;P.x=park[index].x-side*1.08;P.s=park[index].s-(index?12:30);
       this.ride();
     },
     drive(x,y){P.move=x; P.gas=y;},
+    dial(board){return dial(board).ring.map(([a])=>grabInfo(board,a).name.replace('Screamin’ s','S').replace('Stalefish','Stale'));},
+    grabTable(board){const {rest,ring}=dial(board),n=id=>grabInfo(board,id).name,row=(arrow,[a,b])=>[arrow,n(a),a===b?'':n(b)];return [...ring.map((r,i)=>row('↑↗→↘↓↙←↖'[i],r)),row('Hold',rest)];},
     load(x,y){if(running)loadPad(P,x,y,park);},
     release(){if(mode==='ride' && running && (P.held||P.flick)) release(P,park);},
     cancel(){neutral(P);},

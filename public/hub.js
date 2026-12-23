@@ -47,7 +47,7 @@ async function start3d() {
     const m = await import('./world.js'); const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     W = m.makeWorld($('canvas'), { hud, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
-    W.setMe(rider()); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
+    W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     sync3d(); window.lapsReady = true;
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
@@ -82,7 +82,7 @@ function chapters(t) {
       [half*1.16,half*2,'Return arc',board?'Build pressure smoothly on the opposite edge. Look across the hill to finish.':'Turning left, the right ski now carries more pressure. Keep the inside ski light and parallel.']];
   }
   if(m.kind==='jump'||m.kind==='drop') {
-    const grip={japan:c,blunt:c,indy:'Back hand to the toe edge between the bindings.',safety:'Same-side hand to the outside of the ski under the boot.',mute:board?'Front hand to the toe edge between the bindings.':'Reach across to the opposite ski in front of the boot.',melon:'Front hand to the heel edge between the bindings.',method:'Watch the front hand reach the heel edge as the board moves behind the rider.'}[m.grab];
+    const grip={japan:c,blunt:c,indy:'Back hand to the toe edge between the bindings.',safety:'Same-side hand to the outside of the ski under the boot.',mute:board?'Front hand to the toe edge between the bindings.':'Reach across to the opposite ski in front of the boot.',melon:'Front hand to the heel edge between the bindings.',method:'Watch the front hand reach the heel edge as the board moves behind the rider.'}[m.grab]||(m.grab&&b+' '+c);
     return [[4,9,'Approach',a],[8.7,11,'Takeoff',m.kind==='drop'?b:'Watch the knees extend as the rider reaches the lip.'],[10.8,16.7,grip?'Grab':'In the air',grip||b],[16,22,'Landing',grip?'Release before touchdown. Flex through the legs to absorb the landing.':c]];
   }
   if (m.kind==='wedge'&&m.amp) return [[0,1.5,'Wedge',a],[1.5,6,'Right turn',b],[7,13,'Left turn',c]];
@@ -161,6 +161,7 @@ function drawRide(){
   $('v-ride').classList.toggle('mirror',!!S.mirror);
   $('pause').textContent=paused?'Ride':'Ⅱ';
   $('pause').setAttribute('aria-label',paused?'Resume ride':'Pause ride');
+  if(W && $('dial').dataset.v!==S.sport){$('dial').dataset.v=S.sport;$('dial').innerHTML=W.dial(S.sport==='board').map((n,i)=>`<b style="--a:${i*45}deg">${n}</b>`).join('');}
   $('riderName').textContent=(S.name||'Free ride')+' / '+(S.sport==='board'?'Board':'Ski');
 }
 function hud(p){
@@ -169,17 +170,21 @@ function hud(p){
   put('velocity',String(Math.round(p.v*3.6)).padStart(2,'0'));
   put('points',String(p.points).padStart(4,'0'));
   const angle=Math.round((p.yaw-p.startYaw)*180/Math.PI);
-  const status=air?(p.grabbed||'Air')+'  '+(angle>0?'L ':angle<0?'R ':'')+Math.abs(angle)+'°'+(Math.abs(p.pitch)>.25?' / '+Math.round(p.pitch*180/Math.PI)+'°':''):
+  const lean=Math.abs(p.pitch)>Math.PI*.55?(p.pitch<0?'Backflip ':'Front flip '):p.lean<-.45?'Cork ':p.lean>.45?'Bio ':'';
+  const status=air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air':
     rail?p.surface+' slide':p.held?(p.weight>.3?'Nose press':p.weight<-.3?'Tail press':'Loading')+'  '+Math.round(p.charge*100)+'%':
-    p.v<.1?'Push up to start':p.gas<-.25?'Braking':p.v>10&&p.gas>.35?'Tuck':p.gas>.3&&S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):Math.cos(p.heading)<0?'Switch':'Free ride';
+    p.v<.1?'Push up to start':p.gas<-.25&&p.gasReady?'Braking':p.v>9&&p.gas>.35?'Tuck':p.gas>.3&&S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):Math.cos(p.heading)<0?'Switch':'Free ride';
   const side=p.nextRail && p.nextRail.x-p.x;
   const ready=p.nextRail&&p.level!=='advanced'&&p.v>.3&&(p.level==='beginner'||Math.abs(side)<1.25);
   const cue=p.held?'Release now':'Pop now';
   put('surface',paused?'Paused':ready?(Math.abs(side)<.22?cue:side>0?'← '+cue:cue+' →'):status);put('called',p.ttl>0?p.msg:'');
   put('steerLabel',air?'Spin':rail?'Balance':'Steer');
-  put('popLabel',air?'Grab':'Pop');
-  put('leftHint',air?'Spin ↔':rail?'Lean ↔':'Speed ↕');
-  put('rightHint',p.flick?'Release grip':air?'Flip ↕':p.held?(p.board?'Melon ↔ Indy':'Mute ↔ Safety'):'Swipe to grab');
+  put('popLabel',air?(p.held&&p.grip?'':'Grab'):'Pop');
+  put('leftHint',air?'Spin ↔ Flip ↕':rail?'Lean ↔':p.gas>.35?'Tuck':'Carve ↔');
+  put('rightHint',air?(p.twoTap?'2 taps: '+p.twoTap:p.grip?'Slide to change':'Push to grab'):p.held?'Release to pop':'Hold to load');
+  $('v-ride').classList.toggle('air',air);
+  const lit=air&&p.held&&p.sector!=='rest'?p.sector:null;
+  if($('dial').lit!==lit){$('dial').lit=lit;[...$('dial').children].forEach((b,i)=>b.classList.toggle('on',i===lit));}
   $('hop').style.setProperty('--fill',Math.round(360*p.charge)+'deg');
 }
 function setPaused(v){
@@ -204,14 +209,18 @@ function rideOptions(){
   ${options('startSwitch','Start',{0:'Forward',1:'Switch'},+!!S.startSwitch)}</div>
   <div class="row"><button data-run="0">Jump</button><button data-run="1">Rail</button><button data-run="2">Box</button></div></details>
   <details><summary>How to play</summary>
-  <p><b>Steer</b> · Push up for speed, down to brake. Move sideways to turn or spin.</p>
-  <p><b>Grab in one swipe</b> · Hold Pop, then slide sideways without lifting. Keep holding for the grab, release to let go.</p>
-  <p><b>Press</b> · Hold Pop and slide up for nose or down for tail. Return to centre before releasing for a straight jump. Release at full lean to flip.</p>
+  <p><b>Steer pad</b> · Push up to get going. Let go and the hill keeps you rolling. Up tucks for more speed, down brakes, sideways carves.</p>
+  <p><b>Pop</b> · Hold to load, release to jump. Slide up or down while holding for a nose or tail press.</p>
+  <p><b>In the air, the steer pad turns your body</b> · Sideways spins. Up is a front flip, down is a backflip. Diagonals go off axis: a little down corks it, more makes a rodeo. A little up is a bio, more is a misty. Let go and you level out to land.</p>
+  <p><b>In the air, the pop pad is your hand</b> · It’s your skis or board seen from above. Push up for the nose, down for the tail, sideways for each edge. Keep your thumb down and slide to change grabs. Tap the same way twice for the bigger version.</p>
+  <table class="grabs"><thead><tr><th>Push</th><th>Grab</th><th>Two taps</th></tr></thead><tbody id="grabRows"></tbody></table>
+  <p><b>Quick grab</b> · While loading, slide out to either side to pop straight into that grab.</p>
   <p><b>Rail</b> · Start parallel. Pop when the cue appears. Steer toward the rail for a regular slide or away for a lipslide. On a board, stay centred for 50-50. Pop again to swap or spin off.</p></details>
   <details><summary>Match a trick · two players</summary><div id="matchPanel"></div></details>
   </div>`);
   const showSport=()=>{
     $('poles').hidden=S.sport==='board';
+    $('grabRows').innerHTML=W?W.grabTable(S.sport==='board').map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):'';
     $('boardFoot').parentElement.hidden=S.sport!=='board';
     sheet.querySelectorAll('[data-ski]').forEach(b=>b.setAttribute('aria-pressed',S.sport===b.dataset.ski));
   };

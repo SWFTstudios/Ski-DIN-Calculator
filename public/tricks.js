@@ -111,9 +111,34 @@ b-split|powder|3|Splitboard uphill|b-pow|skin|Split the board and fit the skins;
     ['blunt','Blunt grab','blunt','The hand goes all the way to the end of the same-side ski tail.','Look for the very end of the tail, farther back than a safety grab.']
   ]) add(id,name,'ski',4,['safety'],{kind:'jump',grab},
     ['Watch the takeoff from the side.',pose,detail],pose,grab==='blunt'?'true tail tail grab':'opposite hand');
-  for(const [id,name,axis] of [['misty5','Misty 540',{flip:360,cork:22}],['cork5','Cork 540',{cork:57}]]){
-    const cue=axis.flip?'Follow the head and shoulders through a forward inversion with spin.':'Follow the sideways dip of the spin axis. Compare with the forward roll of a Misty.';
-    add(id,name,'ski',5,['540'],{kind:'jump',spin:540,...axis},['Study the takeoff angle.',cue,'One and a half turns finish switch.'],cue,name.split(' ')[0]+' 5');
+  // id | name | grab | level | needs | legs | hand | other names
+  for(const [id,name,grab,level,needs,legs,hand,aliases] of `
+eagle|Spread eagle|eagle|2|pop|Legs swing straight out to the sides.|Arms wide, chest up. Snap the feet back under you to land.|no grab
+daffy|Daffy|daffy|3|eagle|One leg kicks forward and the other back, like a big stride.|Both knees stay long. Scissor back to level before landing.|no grab
+seaman|Screamin’ seaman|seaman|4|daffy|Each ski crosses to the other side of the body.|Uncross the way you went in, tips and tails clear, before landing.|screaming seaman crossed
+genie|Genie|genie|5|seaman,mute|Legs cross as in a screamin’ seaman.|The hand reaches across to the crossed ski and holds it there.|crossed grab
+nosegrab|Nose grab|nose|4|safety|Tips come up while the legs stay fairly long.|Same-side hand takes the front tip.|tip
+truck|Truck driver|truck|5|nosegrab|Both tips come up together.|Each hand holds its own tip, like a steering wheel.|double nose dub nose
+critical|Critical grab|critical|4|mute|Knees up, skis uncrossed.|Reach across to the inside edge of the other ski, in front of the boot.|crit
+tailgrab|Tail grab|tail|4|safety|Bend one knee so the tail rises behind you.|Same-side hand takes the outside edge near the tail.|tails
+dubtail|Double tail|dubtail|5|tailgrab|Both knees fold back together.|Each hand takes its own tail.|dub tail
+dubblunt|Double blunt|dubblunt|5|blunt,dubtail|Both skis point almost straight down.|Each hand goes to the very end of its own tail.|dub blunt
+cuban|Cuban|cuban|5|blunt|The far ski swings its tail across behind you.|Opposite hand takes the end of that tail, skis uncrossed.|opposite blunt opp
+stale|Stalefish|stale|5|mute|Turn the legs sideways, tails to one side.|Opposite hand reaches behind you to the outside edge, behind the boot.|stale
+liukang|Liu Kang|liukang|5|safety|One leg kicks out long while the other folds under you.|Same-side hand holds the folded ski under the boot.|lui kang bicycle kick
+octo|Octograb|octo|5|genie|Skis cross in the air.|One hand takes a tip and the other takes the opposite ski’s tail.|octopus`.trim().split('\n').map(l=>l.split('|')))
+    add(id,name,'ski',+level,needs.split(','),{kind:'jump',grab},['Pop evenly and get your height first.',legs,hand],'Bring the skis to your hands. Folding down to reach them tips you off balance.',aliases);
+  for(const [id,name,grab,level,needs,body,hand] of `
+b-nose|Nose grab|nose|3|b-indy|Suck the front knee up and let the back leg extend.|Front hand takes the tip of the nose.
+b-tailgrab|Tail grab|tail|3|b-indy|Suck the back knee up and let the front leg extend.|Back hand takes the tip of the tail.
+b-stale|Stalefish|stale|4|b-melon|Knees up, chest open.|Back hand reaches behind the back knee to the heel edge.
+b-crail|Crail|crail|4|b-nose|Bring the nose up across your body.|Back hand takes the toe edge near the front foot or nose.
+b-rocket|Rocket|rocket|4|b-nose|Front knee to the chest, back leg long.|Both hands take the nose.`.trim().split('\n').map(l=>l.split('|')))
+    add(id,name,'board',+level,needs.split(','),{kind:'jump',grab},['Pop off flat and get your height first.',body,hand],'Bring the board up to your hand instead of folding down.');
+  for(const [id,name,axis] of [['misty5','Misty 540',{spin:180,flip:360}],['cork5','Cork 540',{spin:540,cork:62}],['bio5','Bio 540',{spin:540,cork:-62}],['rodeo5','Rodeo 540',{spin:180,flip:-360}],['flat5','Flatspin 540',{spin:180,flip:-360,over:1}],['dub10','Double cork 1080',{spin:360,flip:-720}]]){
+    const cue={misty5:'A front flip over one shoulder with a half spin. Feet pass over your head.',cork5:'The body lies back and dips one shoulder while it spins. Your head stays above your feet.',bio5:'The forward version of a cork: chest dips toward the landing while you spin, without going over.',
+      rodeo5:'A backflip over one shoulder with a half spin. Feet pass over your head.',flat5:'Like a rodeo, but you go over the side, so the feet pass over a shoulder.',dub10:'Two backward inversions with a full spin, over the same shoulder.'}[id];
+    add(id,name,'ski',5,['540'],{kind:'jump',...axis},['Study the takeoff angle.',cue,id==='dub10'?'Three turns in all finish forward.':'One and a half turns finish switch.'],cue,name.split(' ')[0]+' '+(id==='dub10'?10:5));
   }
   add('sw360','Switch 360','ski',4,['sw180','360'],{kind:'jump',spin:360,sw:1},
     ['Start backwards.','Track one complete turn from takeoff.','Finish backwards.'],'Use the tips to tell switch from forward.');
