@@ -6,6 +6,7 @@ test('no duplicate or empty names', () => {
     for (const b of bs) { assert.ok(b.brand); assert.equal(new Set(b.models.map(m => m.name)).size, b.models.length, b.brand); }
   }
 });
+test('Salomon X Pro 100 is found however it is typed', () => { for (const q of ['x pro 100', 'salomon xpro 100', 'X-Pro 100']) assert.ok(names('boot', q).includes('Salomon X Pro 100'), q); });
 test('names with slashes survive', () => assert.ok(names('boot', 's/pro').includes('Salomon S/Pro')));
 test('search by brand, model, keyword, and without accents or spaces', () => {
   assert.equal(names('ski', 'volkl')[0], 'Völkl'); assert.ok(names('ski', 'arv96').includes('Armada ARV 96'));

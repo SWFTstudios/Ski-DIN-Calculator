@@ -118,7 +118,7 @@ Phaenom: FR 01/a, FS 01/p
 Raichle: Flexon/pam
 Rossignol: Alias/a, Allspeed/a, Alltrack/a, Evo/a, Hero World Cup/rg, Hi-Speed/a, Kelia/a, Pure/a, Speed/a, Track/a, Vizion/a
 Roxa: Element/a, R/Fit/a, R3/at, RX/at, RFit/a
-Salomon: MTN/t, QST Access/a, QST Pro/at, S/Lab MTN/t, S/Max/a, S/Pro/a, S/Pro Alpha/a, S/Pro HV/a, S/Pro MV/a, S/Pro Supra/a, S/Race/rg, Shift Pro/at, Shift Alpha/at, Select/a
+Salomon: MTN/t, QST Access/a, QST Pro/at, S/Lab MTN/t, S/Max/a, S/Pro/a, S/Pro Alpha/a, S/Pro HV/a, S/Pro MV/a, S/Pro Supra/a, S/Race/rg, Shift Pro/at, Shift Alpha/at, Select/a, X Pro 80/a, X Pro 80 W/a, X Pro 90/a, X Pro 100/a, X Pro 100 W/a, X Pro 110/a, X Pro 120/a, X Pro 130/a, X Pro Custom Heat/a
 Scarpa: 4-Quattro/at, F1/t, Gea/t, Maestrale/t, Maestrale RS/t
 Scott: Cosmos/t, Celeste/t, Freeguide/at
 La Sportiva: Skorpius/t, Solar/t, Vanguard/t, Vega/t
