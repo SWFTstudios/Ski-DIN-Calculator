@@ -1,6 +1,6 @@
 /* The mountain: one endless run that recycles its trees, lift, jumps and rails around the player.
    Modes: ride (home screen), show (your rider standing), demo (one trick on a loop). */
-import {spawn,advance,animateRide,neutral,release} from './freeride.js';
+import {spawn,advance,animateRide,neutral,release,loadPad,nearby} from './freeride.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul } from './rider.js';
 const SLOPE = .2, LOOP = 144, GAP = 48, mod = (a, n) => ((a % n) + n) % n;
@@ -84,7 +84,9 @@ export function makeWorld(canvas, { hud, labels }) {
   let mode = 'ride', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
   const P = spawn();
   function player(dt){
+    P.level=me.o.assist||'beginner';P.goofy=!!me.o.goofy;P.board=me.board;
     advance(P,park,dt,me.board,me.o.poles);
+    P.nextRail=nearby(P,park);
     animateRide(P,me);
     shadow(me,{air:P.surface==='air',grind:!!P.rail});
     if(P.surface==='snow' && P.v>2 && (Math.abs(P.edge)>.4 || P.gas<-.4))
@@ -175,15 +177,15 @@ export function makeWorld(canvas, { hud, labels }) {
       bots.forEach((b,i)=>{b.r.root.visible=b.r.shadow.visible=true;b.s=P.s+10+i*11;b.act=null;});
       if (!running) once();
     },
-    resetRun(index=0) {
+    resetRun(index=0,side=0,sw=false) {
       Object.assign(P,spawn());
       park.forEach((f,i)=>f.s=i*GAP);
-      P.x=park[index].x;P.s=park[index].s-(index?5:14);
+      P.heading=P.yaw=sw?Math.PI:0;P.x=park[index].x-side*1.08;P.s=park[index].s-(index?5:14);
       this.ride();
     },
     drive(x,y){P.move=x; P.gas=y;},
-    load(x,y){P.held=true;P.hand=x;P.weight=y;},
-    release(){if(mode==='ride' && running && P.held) release(P);},
+    load(x,y){if(running)loadPad(P,x,y,park);},
+    release(){if(mode==='ride' && running && (P.held||P.flick)) release(P,park);},
     cancel(){neutral(P);},
     show() { mode = 'show'; clearDemo(); speed = 1; hideBots(); orbit.a = me?.board ? -.9 : .45; snap = true; if (!running) once(); },
     demo(m, update) { speed = 1; clearDemo(); mode = 'demo'; hideBots(); const k = m.box || m.kind === 'rail' ? 'rail' : m.kind; demo = { m: {...m, guide:true}, update, lo:0, hi:RUN[m.kind] || 30, pan:0, lift:0, elevation:.22, zoom:1, d: 0, g: ['jump', 'rail', 'drop', 'bumps', 'gates'].includes(k) ? feature(k, m) : m.bumps ? feature('bumps') : m.trees ? feature('trees') : null }; orbit.a = ['carve', 'gates', 'leaf', 'powder', 'short', 'bumps', 'wedge', 'slip', 'switch'].includes(m.kind) ? .55 : 1.25; snap = true; if (still) { demo.d = m.kind === 'jump' ? 13.5 : m.kind === 'rail' ? 13 : 12; demo.pause = true; } if (!running) once(); },

@@ -2,8 +2,8 @@
 
 A phone-first web app for skiers and snowboarders. Live at https://ski-din-calculator.elombe.workers.dev
 
-- **Mountain**: a 3D run you ride, with robot skiers and snowboarders. Push the steering pad forward to start, pull back to brake, and move sideways to turn or spin. Hold the other pad to crouch, drag vertically to press, then release to pop. Touch again for grabs or drag vertically in the air for flips. The menu switches sports, equips poles, mirrors the pads and restarts at a jump, rail or box.
-- **Tricks**: 81 tricks and techniques with loopable chapters, progress, clips and related references.
+- **Mountain**: a 3D run you ride, with robot skiers and snowboarders. Push the steering pad forward to start, pull back to brake, and move sideways to turn or spin. Hold the other pad to crouch, drag vertically to press, then release to pop. Slide sideways while charging to pop straight into a grab. Drag vertically in the air for flips. The menu switches sports, equips poles, mirrors the pads and restarts at a jump, rail or box.
+- **Tricks**: 114 tricks and techniques with loopable chapters, progress, clips and related references.
 - **Gear**: ski DIN calculator, boot and ski library, ski fit and binding setup.
 - **Me**: your rider, attributes, bag of tricks and clips.
 

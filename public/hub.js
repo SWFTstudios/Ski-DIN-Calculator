@@ -28,7 +28,7 @@ const online = c => ({ ...c, away: true, thumb: c.thumb ? `/api/clip/${c.id}/thu
 const myClips = () => [...localClips(), ...CLOUD.all().filter(c => !clips.some(l => l.id === c.id)).map(online)].sort((a, b) => b.at - a.at);
 const guestRider = () => ({ sport: guest.sport, goofy: guest.goofy, ...guest.look, poles: guest.disc !== 'park' });
 const polesOn=()=>S.poles ?? (S.disc!=='park');
-const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, jacket: S.jacket, pants: S.pants, helmet: S.helmet, skin: S.skin, poles: polesOn() }; };
+const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, jacket: S.jacket, pants: S.pants, helmet: S.helmet, skin: S.skin, poles: polesOn(), assist:S.assist }; };
 const B = (name, sport, look, ids) => ({ name, sport, ...look, ids, bag: ids.map(i => byId[i].motion), want: ['jump', 'rail'], poles: false });
 const BOTS = [
   { ...B('Pip', 'ski', { cm: 168, kg: 62, jacket: '#1b46d1', pants: '#f4f6ff', helmet: '#101a3c', skin: '#8a5a3c' }, ['pop', 'safety', '180', 'box', 'slide']), lane: 5, v: 6.6 },
@@ -57,6 +57,12 @@ const redraw = () => { if (W) { W.setMe(rider()); W.meTag.firstChild.textContent
 /* Distances in rider.js space. Short loops automatically stretch to a watchable duration. */
 function chapters(t) {
   const m=t.motion, board=t.sport==='board', [a,b,c]=t.how;
+  if (m.kind==='rail' && m.side) {
+    const left=m.side*(board&&S.goofy?-1:1)>0;
+    return [[4,7.8,'Approach',a+' Feature on your '+(left?'left.':'right.')],
+      [7.6,9.5,'Crossing',b],[9.4,16.8,'Contact',m.in?'Watch the centre of the base travel along the feature.':'The board points down the length of the rail.'],
+      [16.5,21,'Exit',c]];
+  }
   if (m.kind==='rail') {
     const turn=Math.abs(m.in), exit=Math.abs(m.out);
     const steps=[
@@ -76,7 +82,7 @@ function chapters(t) {
       [half*1.16,half*2,'Return arc',board?'Build pressure smoothly on the opposite edge. Look across the hill to finish.':'Turning left, the right ski now carries more pressure. Keep the inside ski light and parallel.']];
   }
   if(m.kind==='jump'||m.kind==='drop') {
-    const grip={indy:'Back hand to the toe edge between the bindings.',safety:'Same-side hand to the outside of the ski under the boot.',mute:board?'Front hand to the toe edge between the bindings.':'Reach across to the opposite ski in front of the boot.',melon:'Front hand to the heel edge between the bindings.',method:'Watch the front hand reach the heel edge as the board moves behind the rider.'}[m.grab];
+    const grip={japan:c,blunt:c,indy:'Back hand to the toe edge between the bindings.',safety:'Same-side hand to the outside of the ski under the boot.',mute:board?'Front hand to the toe edge between the bindings.':'Reach across to the opposite ski in front of the boot.',melon:'Front hand to the heel edge between the bindings.',method:'Watch the front hand reach the heel edge as the board moves behind the rider.'}[m.grab];
     return [[4,9,'Approach',a],[8.7,11,'Takeoff',m.kind==='drop'?b:'Watch the knees extend as the rider reaches the lip.'],[10.8,16.7,grip?'Grab':'In the air',grip||b],[16,22,'Landing',grip?'Release before touchdown. Flex through the legs to absorb the landing.':c]];
   }
   if (m.kind==='wedge'&&m.amp) return [[0,1.5,'Wedge',a],[1.5,6,'Right turn',b],[7,13,'Left turn',c]];
@@ -95,6 +101,9 @@ function references(t) {
   if(m.kind==='carve'||t.disc==='carve'||t.id==='b-bumps') links.push(board?['REI · Carved turns','https://www.rei.com/learn/expert-advice/snowboarding-carved-turns.html']:['PSIA · Outside ski balance, p. 50','https://thesnowpros.org/wp-content/uploads/2026/10/PSIA-AASI_National_Alpine_Activities_List_v1.2a.pdf#page=50']);
   if(m.grab && board) links.push(['Snowboard Addiction · Grab guide','https://snowboardaddiction.com/blogs/training-education/112716804-the-complicated-world-of-snowboard-grabs']);
   if(m.grab==='safety') links.push(['SKI · 180 safety grab','https://www.skimag.com/uncategorized/how-to-180-safety-grab/']);
+  if(m.side) links.push(board?['Snowboard Addiction · Frontside boardslide','https://snowboardaddiction.com/blogs/training-education/how-to-do-frontside-boardslides']:['Ski Addiction · Lipslide','https://skiaddiction.com/blogs/training-education/how-to-lipslide']);
+  if(!board&&m.grab) links.push(['BCA · Ski grabs','https://backcountryaccess.com/en-us/blog/p/backcountry-ski-tricks-101-stylish-freestyle-grabs']);
+  if(!board&&t.disc==='park') links.push(['NBC Olympics · Freeski terms','https://www.nbcolympics.com/news/freestyle-skiing-101-glossary'],['SLVSH · Cup videos','https://www.slvsh.com/cups']);
   if(t.disc==='park') links.push(['NSAA · Park SMART','https://nsaa.org/NSAA/Safety/Freestyle_Terrain_Safety/Freestyle_Terrain_Safety.aspx']);
   return links.map(([name,url])=>`<p><a href="${url}" target="_blank" rel="noopener">${name} ↗</a></p>`).join('');
 }
@@ -123,12 +132,12 @@ function filterSheet(){
 }
 function drawTricks(){
   document.querySelectorAll('#sport button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.sport));
-  $('discs').innerHTML=Object.entries({all:'All',base:'Basics',park:'Park',carve:'Carving',mogul:'Moguls',powder:'Powder'}).map(([k,v])=>`<button data-d="${k}" aria-pressed="${category===k}">${v}</button>`).join('');
+  $('discs').innerHTML=Object.entries({all:'All',base:'Basics',rails:'Rails',park:'Park',carve:'Carving',mogul:'Moguls',powder:'Powder'}).map(([k,v])=>`<button data-d="${k}" aria-pressed="${category===k}">${v}</button>`).join('');
   const pool=sportTricks(), q=$('find').value.trim().toLowerCase(), f=filters;
   const count=Number(f.sort!=='level')+['level','kind','status'].filter(k=>f[k]).length;
   $('filter').innerHTML=glyph(icons.gear)+' Filter'+(count?' · '+count:'');
-  const ts=pool.filter(t=>(category==='all'||t.disc===category)&&(!f.level||f.level==='l'+t.level)&&(!f.status||f.status===['new','learning','landed'][st(t.id)])&&(!f.kind||(f.kind==='grab'?t.motion.grab:t.motion.kind===f.kind))&&
-    [t.name,DISC[t.disc],LEVELS[t.level],t.motion.kind,t.motion.grab,t.motion.grab?'grab':'',t.motion.kind==='carve'?'s turns':'',t.motion.kind==='rail'?'handrail':''].join(' ').toLowerCase().includes(q));
+  const ts=pool.filter(t=>(category==='all'||(category==='rails'&&t.motion.kind==='rail')||t.disc===category)&&(!f.level||f.level==='l'+t.level)&&(!f.status||f.status===['new','learning','landed'][st(t.id)])&&(!f.kind||(f.kind==='grab'?t.motion.grab:t.motion.kind===f.kind))&&
+    [t.name,t.aliases||"",DISC[t.disc],LEVELS[t.level],t.motion.kind,t.motion.grab,t.motion.grab?'grab':'',t.motion.kind==='carve'?'s turns':'',t.motion.kind==='rail'?'handrail':''].join(' ').toLowerCase().includes(q));
   ts.sort((a,b)=>f.sort==='name'?a.name.localeCompare(b.name):(a.level-b.level)*(f.sort==='hard'?-1:1));
   const landed=pool.filter(t=>st(t.id)===2), xp=pool.reduce((n,t)=>n+t.level*[0,5,20][st(t.id)],0);
   $('xp').textContent=xp+' XP';
@@ -160,14 +169,17 @@ function hud(p){
   put('velocity',String(Math.round(p.v*3.6)).padStart(2,'0'));
   put('points',String(p.points).padStart(4,'0'));
   const angle=Math.round((p.yaw-p.startYaw)*180/Math.PI);
-  const status=air?(p.grabbed||'Air')+'  '+Math.abs(angle)+'°'+(Math.abs(p.pitch)>.25?' / '+Math.round(p.pitch*180/Math.PI)+'°':''):
+  const status=air?(p.grabbed||'Air')+'  '+(angle>0?'L ':angle<0?'R ':'')+Math.abs(angle)+'°'+(Math.abs(p.pitch)>.25?' / '+Math.round(p.pitch*180/Math.PI)+'°':''):
     rail?p.surface+' slide':p.held?(p.weight>.3?'Nose press':p.weight<-.3?'Tail press':'Loading')+'  '+Math.round(p.charge*100)+'%':
     p.v<.1?'Push up to start':p.gas<-.25?'Braking':p.v>10&&p.gas>.35?'Tuck':p.gas>.3&&S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):Math.cos(p.heading)<0?'Switch':'Free ride';
-  put('surface',paused?'Paused':status);put('called',p.ttl>0?p.msg:'');
+  const side=p.nextRail && p.nextRail.x-p.x;
+  const ready=p.nextRail&&p.level!=='advanced'&&p.v>.3&&(p.level==='beginner'||Math.abs(side)<1.25);
+  const cue=p.held?'Release now':'Pop now';
+  put('surface',paused?'Paused':ready?(Math.abs(side)<.22?cue:side>0?'← '+cue:cue+' →'):status);put('called',p.ttl>0?p.msg:'');
   put('steerLabel',air?'Spin':rail?'Balance':'Steer');
   put('popLabel',air?'Grab':'Pop');
   put('leftHint',air?'Spin ↔':rail?'Lean ↔':'Speed ↕');
-  put('rightHint',air?'Flip ↕':p.held?'Release':'Hold + drag');
+  put('rightHint',p.flick?'Release grip':air?'Flip ↕':p.held?(p.board?'Melon ↔ Indy':'Mute ↔ Safety'):'Swipe to grab');
   $('hop').style.setProperty('--fill',Math.round(360*p.charge)+'deg');
 }
 function setPaused(v){
@@ -178,26 +190,78 @@ function setPaused(v){
 function rideOptions(){
   let resume=!paused;
   setPaused(true);
-  openSheet(`<div class="rideSettings"><h2>Free ride</h2>
+  const options=(key,label,items,current)=>`<label>${label}<select id="${key}">${Object.entries(items).map(([v,n])=>`<option value="${v}" ${String(current)===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
+  openSheet(`<div class="rideSettings"><div class="brand"><h2>Free ride</h2><button data-shut>Done</button></div>
   <div class="seg"><button data-ski="ski" aria-pressed="${S.sport==='ski'}">Skis</button><button data-ski="board" aria-pressed="${S.sport==='board'}">Snowboard</button></div>
-  <button id="poles" ${S.sport==='board'?'hidden':''}>Poles · ${polesOn()?'Equipped':'Off'}</button>
-  <button id="mirror">Steer with ${S.mirror?'right':'left'} thumb ⇄</button>
-  <p><b>Steer</b> · Push up to accelerate, pull down to brake. Move sideways to turn. In the air, hold sideways to spin and centre to slow rotation.</p>
-  <p><b>Pop</b> · Hold to crouch, slide up or down to press. Release near centre to jump straight, or release at full lean for a flip.</p>
-  <p><b>Air</b> · Touch again to grab. Drag sideways to change grab, up or down to pitch. Land in line or switch.</p>
-  <p><b>Rails</b> · Pop before the rail, turn 90° and land across it. Pop again to swap or spin off. Boxes also accept straight landings.</p>
-  <b>Restart at</b><div class="row"><button data-run="0">Jump</button><button data-run="1">Rail</button><button data-run="2">Box</button></div>
-  <button data-shut class="main">Done</button></div>`);
+  ${options('difficulty','Assist level',{beginner:'Beginner',intermediate:'Intermediate',advanced:'Advanced · off'},S.assist||'beginner')}
+  <small id="assistNote"></small>
+  <div class="settingsPair">
+  ${options('handed','Dominant hand',{right:'Right · pop',left:'Left · pop'},S.mirror?'left':'right')}
+  ${options('boardFoot','Stance',{0:'Regular',1:'Goofy'},+S.goofy)}
+  <button id="poles">Poles · ${polesOn()?'Equipped':'Off'}</button></div>
+  <details open><summary>Practice a line</summary>
+  <div class="settingsPair">${options('entrySide','Feature position',{'1':'On my left','0':'Straight ahead','-1':'On my right'},S.line??1)}
+  ${options('startSwitch','Start',{0:'Forward',1:'Switch'},+!!S.startSwitch)}</div>
+  <div class="row"><button data-run="0">Jump</button><button data-run="1">Rail</button><button data-run="2">Box</button></div></details>
+  <details><summary>How to play</summary>
+  <p><b>Steer</b> · Push up for speed, down to brake. Move sideways to turn or spin.</p>
+  <p><b>Grab in one swipe</b> · Hold Pop, then slide sideways without lifting. Keep holding for the grab, release to let go.</p>
+  <p><b>Press</b> · Hold Pop and slide up for nose or down for tail. Return to centre before releasing for a straight jump. Release at full lean to flip.</p>
+  <p><b>Rail</b> · Start parallel. Pop when the cue appears. Steer toward the rail for a regular slide or away for a lipslide. On a board, stay centred for 50-50. Pop again to swap or spin off.</p></details>
+  <details><summary>Match a trick · two players</summary><div id="matchPanel"></div></details>
+  </div>`);
+  const showSport=()=>{
+    $('poles').hidden=S.sport==='board';
+    $('boardFoot').parentElement.hidden=S.sport!=='board';
+    sheet.querySelectorAll('[data-ski]').forEach(b=>b.setAttribute('aria-pressed',S.sport===b.dataset.ski));
+  };
+  const note=()=>$('assistNote').textContent={
+    beginner:'Wide catch zone. The game guides your path and turn onto nearby rails.',
+    intermediate:'Closer entries get help with alignment. Choose your turn with Steer.',
+    advanced:'Manual entry. Carry sideways speed and time the rotation yourself.'
+  }[$('difficulty').value];
+  note();showSport();drawMatch();
+  $('difficulty').onchange=e=>{S.assist=e.target.value;note();save();redraw();};
+  $('handed').onchange=e=>{S.mirror=e.target.value==='left';save();drawRide();};
+  $('boardFoot').onchange=e=>{S.goofy=!!+e.target.value;save();redraw();W?.resetRun();};
   sheet.querySelectorAll('[data-ski]').forEach(b=>b.onclick=()=>{
     if(S.sport===b.dataset.ski)return;
-    S.sport=b.dataset.ski;save();redraw();drawRide();W?.resetRun();
-    sheet.querySelectorAll('[data-ski]').forEach(el=>el.setAttribute('aria-pressed',el===b));
-    $('poles').hidden=S.sport==='board';
+    S.sport=b.dataset.ski;save();redraw();drawRide();W?.resetRun();showSport();
   });
   $('poles').onclick=()=>{S.poles=!polesOn();save();redraw();$('poles').textContent='Poles · '+(S.poles?'Equipped':'Off');};
-  $('mirror').onclick=()=>{S.mirror=!S.mirror;save();drawRide();$('mirror').textContent='Steer with '+(S.mirror?'right':'left')+' thumb ⇄';};
-  sheet.querySelectorAll('[data-run]').forEach(b=>b.onclick=()=>{resume=true; W?.resetRun(+b.dataset.run);shut();});
+  sheet.querySelectorAll('[data-run]').forEach(b=>b.onclick=()=>{
+    S.line=+$('entrySide').value;S.startSwitch=!!+$('startSwitch').value;save();
+    resume=true;W?.resetRun(+b.dataset.run,+b.dataset.run?S.line:0,S.startSwitch);shut();
+  });
   sheet.addEventListener('close',()=>{if(view==='ride'&&resume)setPaused(false);},{once:true});
+}
+let match=null;
+function drawMatch(){
+  const el=$('matchPanel');
+  if(!match){
+    el.innerHTML='<p>Pass the phone. Call a trick, then judge each turn together. Five missed matches spell RIDER. One retry on the last letter.</p><button id="beginMatch">Start match</button>';
+    $('beginMatch').onclick=()=>{match={set:0,score:[0,0],call:'',retry:false};drawMatch();};
+    return;
+  }
+  const m=match, other=1-m.set;
+  const done=m.score[other]===5;
+  el.innerHTML=`<div class="brand">${m.score.map((n,i)=>`<b>P${i+1} · ${'RIDER'.slice(0,n).padEnd(5,'–')}</b>`).join('')}</div>
+    <p>${done?'Player '+(m.set+1)+' wins':m.call?'P'+(other+1)+(m.retry?' · Last retry':' · Match')+' · '+esc(m.call):'P'+(m.set+1)+' · Set a trick'}</p>
+    ${done?'':`${m.call?'':'<input id="trickCall" maxlength="48" placeholder="Name the trick you landed" aria-label="Called trick">'}<div class="row"><button id="made">${m.call?'Matched':'Set'}</button><button id="miss">Missed</button></div>`}
+    <button id="endMatch">End match</button>`;
+  $('endMatch').onclick=()=>{match=null;drawMatch();};
+  if(done)return;
+  $('made').onclick=()=>{
+    if(!m.call){m.call=$('trickCall').value.trim();if(!m.call)return $('trickCall').focus();}
+    else {m.call='';m.retry=false;}
+    drawMatch();
+  };
+  $('miss').onclick=()=>{
+    if(!m.call)m.set=other;
+    else if(m.score[other]===4&&!m.retry)m.retry=true;
+    else {m.score[other]++;m.retry=false;m.call='';}
+    drawMatch();
+  };
 }
 const clipGrid = cs => cs.length ? `<div class="clips">${cs.map(c => `<button data-clip="${c.id}" class="${c.type.startsWith('image') ? '' : 'vid'}" aria-label="Open ${esc(byId[c.trick]?.name)} clip">${c.thumb ? `<img src="${c.thumb}" alt="" loading="lazy">` : ''}<span>${esc(byId[c.trick]?.name)}</span></button>`).join('')}</div>` : '';
 function drawTrick() {

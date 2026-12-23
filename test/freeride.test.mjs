@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn,advance,release,neutral,animateRide} from '../public/freeride.js';
+import {spawn,advance,release,neutral,animateRide,loadPad,nearby,entryName} from '../public/freeride.js';
 import {makeRider} from '../public/rider.js';
 const rail=[{kind:'rail',x:0,s:0}];
 function fly(p,park,turn=0){
@@ -32,7 +32,7 @@ test('Timed rail entry, swap and opposite 270 out score only on landing',()=>{
     assert.equal(p.points,0);p.move=0;
     while(p.s<15.9)advance(p,rail,.01);
     fly(p,rail,-sign);assert.equal(p.surface,'snow');
-    assert.match(p.msg,/Swap · Pretzel 270° off/);assert.ok(p.points>=540);
+    assert.match(p.msg,/Blind swap · (Left|Right) Pretzel 270° off/);assert.ok(p.points>=540);
   }
 });
 test('Rail needs alignment and angle, boxes accept straight landings',()=>{
@@ -73,4 +73,52 @@ test('Spin with the left pad for a 360, centre to slow before landing',()=>{
     assert.equal(p.surface,'snow');assert.ok(Math.abs(p.yaw-sign*2*Math.PI)<.01);
     assert.equal(p.points,360);
   }
+});
+test('Assisted entries work from either side throughout the cue at different speeds',()=>{
+  for(const v of [4,7,10,14,18])for(const side of [-1,1])for(const charge of [0,1]){
+    let count=0;
+    for(let s=0;s<17;s+=.25){
+      const p=Object.assign(spawn(),{level:'beginner',s,v,x:-side*1.08,charge});
+      if(!nearby(p,rail))continue;
+      count++;release(p,rail);
+      for(let i=0;i<120&&p.surface==='air';i++){
+        advance(p,rail,1/120);
+        if(p.y<.5 && p.vy>0)assert.equal(p.x,-side*1.08);
+      }
+      assert.equal(p.surface,'rail',JSON.stringify({v,side,charge,s}));
+      assert.equal(p.msg,'Railslide');
+    }
+    assert.ok(count>0);
+  }
+});
+test('Approach decides face, steering decides which end crosses',()=>{
+  for(const side of [1,-1])for(const move of [0,1,-1])for(const board of [true,false]){
+    const p=Object.assign(spawn(),{level:'beginner',s:10,v:7,x:-side*1.08,board,goofy:true});
+    release(p,rail);p.move=move;
+    for(let i=0;i<120&&p.surface==='air';i++)advance(p,rail,1/120,board);
+    const face=board?(side===1?'Frontside ':'Backside '):'';
+    assert.equal(p.msg,face+(move===-side?'Lipslide':board?(move?'Boardslide':'50-50'):'Railslide'));
+  }
+  assert.equal(entryName(true,false,-1,-90),'Frontside Boardslide');
+  assert.equal(entryName(true,true,-1,90,true),'Switch Frontside Lipslide');
+});
+test('Intermediate guides close approaches only, advanced leaves trajectory manual',()=>{
+  for(const [level,x,expected] of [['intermediate',1.08,true],['intermediate',1.6,false],['advanced',1.08,false]]){
+    const p=Object.assign(spawn(),{level,x,s:10,v:7,move:-.45});
+    release(p,rail);assert.equal(p.approach.assisted,expected);
+    advance(p,rail,.45);assert.equal(!!p.rail,expected);
+  }
+});
+test('Swipe launches once and a quick lift still registers the grab',()=>{
+  for(const board of [true,false])for(const x of [-1,1]){
+    const p=spawn();loadPad(p,0,0);advance(p,[],.5,board);
+    loadPad(p,x,0);assert.equal(p.surface,'air');release(p);
+    advance(p,[],.13,board);
+    assert.equal(p.grabbed,board?(x<0?'Melon':'Indy'):(x<0?'Mute':'Safety'));
+    advance(p,[],.8,board);assert.equal(p.surface,'snow');assert.equal(p.buffer<=0,true);
+  }
+});
+test('A steering input on snow cannot drive through a rail',()=>{
+  const p=Object.assign(spawn(),{s:10,v:7,move:1,x:-1});
+  advance(p,rail,.5);assert.ok(p.x<=-.27);
 });
