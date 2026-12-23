@@ -63,7 +63,7 @@ export function makeWorld(canvas, { hud, labels }) {
     const g = new THREE.Group(), white = new THREE.MeshLambertMaterial({ color: '#f3f7ff' });
     if (kind === 'jump') g.add(strip(jumpGround, 6, JUMP.lip, 3.6, white), strip(jumpGround, 10.6, JUMP.end, 5, white), edge(3.6, 9.9, JUMP.h), edge(5, JUMP.knuckle, JUMP.table));
     else if (kind === 'drop') { g.add(strip(d => d < 9.2 ? 2.6 : 0, -30, 9.2, 9, white, 2)); const r = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7, 0), M('#6f8fe0')); r.scale.set(2.5, .9, .5); r.position.set(0, 1.15, 9.1); g.add(r); }
-    else if (kind === 'rail') { const off = RAIL.off + (m.long || 0), len = off - RAIL.on + 1.2, mid = (off + RAIL.on) / 2 - .1; g.add(strip(d => .34 * Math.min(1, Math.max(0, (d - 6) / 2)) ** 1.4, 6, 8, 2, white, 8));
+    else if (kind === 'rail') { const off = RAIL.off + (m.long || 0), start = m.side ? 6.4 : RAIL.on, len = off - start + 1.2, mid = (off + start) / 2 - .1; if(!m.side)g.add(strip(d => .34 * Math.min(1, Math.max(0, (d - 6) / 2)) ** 1.4, 6, 8, 2, white, 8));
       if (m.box) { const b = new THREE.Mesh(new THREE.BoxGeometry(.62, RAIL.h - .03, len), blue), top = new THREE.Mesh(new THREE.BoxGeometry(.5, .03, len), M('#ffffff')); b.position.set(0, (RAIL.h - .03) / 2, mid); top.position.set(0, RAIL.h - .015, mid); g.add(b, top); }
       else { const b = new THREE.Mesh(new THREE.CapsuleGeometry(.075, len, 4, 10).rotateX(Math.PI / 2), hot); b.position.set(0, RAIL.h - .075, mid); g.add(b); [-.42, 0, .42].forEach(k => { const l = new THREE.Mesh(new THREE.BoxGeometry(.09, RAIL.h - .1, .09), steel); l.position.set(0, (RAIL.h - .1) / 2, mid + k * len); g.add(l); }); } }
     else if (kind === 'bumps') { const pl = new THREE.PlaneGeometry(9, 42, 54, 210).rotateX(-Math.PI / 2).translate(0, 0, 13), p = pl.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, mogul(p.getX(i), p.getZ(i)) * Math.max(0, 1 - Math.max(0, Math.abs(p.getX(i)) - 3.4)) + .01); pl.computeVertexNormals(); g.add(new THREE.Mesh(pl, white)); }
@@ -140,10 +140,11 @@ export function makeWorld(canvas, { hud, labels }) {
         demo.d += Math.min(v, (hi-lo)/1.65) * dt;
         if (demo.d > hi) { demo.d = lo; snap = true; }
       }
-      demo.update?.((demo.d-lo)/(hi-lo));
+
       const o = perform(me, m, demo.d, demo.d / (m.kind === "skin" ? 1.1 : 6.6)), dd = o.halt ? Math.min(demo.d, 11 + (o.halt - 11) * (1 - Math.exp(-(demo.d > 11 ? demo.d - 11 : 0) / 3))) : demo.d, z = (o.climb ? 20 - demo.d : dd), s = z; me.root.position.x = o.x; me.root.position.z = z; shadow(me, o); if (m.kind === 'drop' && demo.d < 9.3) me.shadow.position.y = 2.63;
+      demo.update?.((demo.d-lo)/(hi-lo),o.support);
       if (o.spray > .4 && !o.air && !demo.pause) spray(o.x, Math.max(0, o.y), z, o.spray > 1.2 ? 3 : 1); orbit.a += orbit.v * real; orbit.v *= .94;
-      const a = orbit.a, e = demo.elevation, r = (tall ? 4.7 : 3.9) * demo.zoom * me.H / 1.75;
+      const a = orbit.a, e = demo.elevation, r = (tall ? 3.5 : 3.8) * demo.zoom * me.H / 1.75;
       const x = o.x + demo.pan * Math.cos(a), cz = s - demo.pan * Math.sin(a), y = o.y + me.H * .43 + demo.lift;
       aim(x + Math.sin(a)*r*Math.cos(e), y + Math.sin(e)*r, cz + Math.cos(a)*r*Math.cos(e), x, y, cz, 1);
       layout(s);
@@ -199,6 +200,7 @@ export function makeWorld(canvas, { hud, labels }) {
       if (!running) once();
       return demo.panning;
     },
+    guide(on){if(demo){me.diagram(on);if(!running||demo.pause)once();}},
     loop(lo,hi) {
       if (!demo) return;
       Object.assign(demo,{lo,hi,d:lo}); snap=true;
@@ -214,6 +216,6 @@ export function makeWorld(canvas, { hud, labels }) {
     run(v) { if (v === running) return; running = v; last = performance.now(); if (v) raf = requestAnimationFrame(frame); else cancelAnimationFrame(raf); }, still(v) { still = v; }, isStill: () => still
   };
   function hideBots() { bots.forEach(b => b.r.root.visible = b.r.shadow.visible = false); }
-  function clearDemo() { if (demo?.g) { demo.g.traverse(o => o.geometry?.dispose()); demo.g.removeFromParent(); } demo = null; }
+  function clearDemo() { me?.diagram(false); if (demo?.g) { demo.g.traverse(o => o.geometry?.dispose()); demo.g.removeFromParent(); } demo = null; }
 }
 

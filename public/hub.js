@@ -36,13 +36,17 @@ const BOTS = [
   { ...B('Moss', 'board', { cm: 181, kg: 80, jacket: '#ffd23f', pants: '#101a3c', helmet: '#101a3c', skin: '#e0ac86' }, ['b-air', 'b-indy', 'b-fs180', 'b-fs360', 'b-5050', 'b-board']), lane: -4.5, v: 7.7 },
   { ...B('Juno', 'ski', { cm: 160, kg: 55, jacket: '#ffffff', pants: '#c93a7a', helmet: '#c93a7a', skin: '#e8bd9c' }, ['pop', '360', '360safety', '540', 'rail', '270out']), lane: 2, v: 7.4 },
   { ...B('Tuck', 'board', { cm: 172, kg: 90, jacket: '#c93a7a', pants: '#1b46d1', helmet: '#ffffff', skin: '#6d4630', goofy: true }, ['b-air', 'b-melon', 'b-bs180', 'b-5050']), lane: -6.5, v: 6.3 }];
-const motions = { ride: () => W.ride(), me: () => W.show(), u: () => W.show(), trick: () => W.demo(byId[trickId].motion, v => $('timeline').value = Math.round(v*1000)) };
+const motions = { ride: () => W.ride(), me: () => W.show(), u: () => W.show(), trick: () => W.demo(byId[trickId].motion, (v,support) => {
+  $('timeline').value=Math.round(v*1000);
+  const label=$('support');
+  if(label.textContent!==support)label.textContent=support||'';
+}) };
 function sync3d() { if (!W) return; document.body.dataset.view = view; const on = view !== 'tricks'; if (view==='tricks') {
     W.run(false);
     W.show();
     return;
   }
-  if (on) { motions[view](); if(view==='trick' && step>=0) selectStep(step); $('play').textContent = W.paused() ? 'Play' : 'Pause'; } W.run(on && !document.hidden && !(view === 'ride' && paused) && !W.isStill()); }
+  if (on) { motions[view](); if(view==='trick'&&!$('legend').hidden) W.guide(true); if(view==='trick' && step>=0) selectStep(step); $('play').textContent = W.paused() ? 'Play' : 'Pause'; } W.run(on && !document.hidden && !(view === 'ride' && paused) && !W.isStill()); }
 async function start3d() {
   try {
     const m = await import('./world.js'); const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
@@ -56,56 +60,35 @@ const redraw = () => { if (W) { W.setMe(rider()); W.meTag.firstChild.textContent
 
 /* ---------- pages ---------- */
 /* Distances in rider.js space. Short loops automatically stretch to a watchable duration. */
-function chapters(t) {
-  const m=t.motion, board=t.sport==='board', [a,b,c]=t.how;
-  if (m.kind==='rail' && m.side) {
-    const left=m.side*(board&&S.goofy?-1:1)>0;
-    return [[4,7.8,'Approach',a+' Feature on your '+(left?'left.':'right.')],
-      [7.6,9.5,'Crossing',b],[9.4,16.8,'Contact',m.in?'Watch the centre of the base travel along the feature.':'The board points down the length of the rail.'],
-      [16.5,21,'Exit',c]];
-  }
-  if (m.kind==='rail') {
-    const turn=Math.abs(m.in), exit=Math.abs(m.out);
-    const steps=[
-      [4,7.35,'Approach',m.sw||t.id==='b-lip'?a:'Check the landing is clear. Approach in line with soft knees and look toward the far end.'],
-      [7.2,9.55,turn?'Pop & turn':'Get on',turn ? (board?'Watch the board clear the feature before it pivots ':'Extend through both legs. Once the tips clear, turn the skis ')+turn+'° in the air.' : 'Stay aligned with the box. Keep the base flat as you make contact.'],
-      [9.4,m.second?10.8:m.swap?12:16.8,'Slide',board?(turn?'Centre the feature between the bindings. Stack hips over the board, base flat.':'Keep both bindings over the centre line. Soften the knees and look ahead.'):turn?'Feet shoulder-width apart, knees soft. Keep both boots over the rail and eyes on the exit.':'Keep skis parallel and flat, with your gaze on the far end.']
-    ];
-    if(m.swap) steps.push([m.second?10.4:11.7,m.second?13.7:16.6,'Switch up',b]);
-    if(m.second) steps.push([13.5,16.7,'Second swap','Follow the opposite half-turn. Pause as both skis settle across the rail again.']);
-    steps.push([16.1,22,'Exit',m.swap?c:exit>90?'Watch the '+exit+'° rotation after release. '+c:exit?'Release at the end, turn '+exit+'° to line up with the landing and flex to absorb.':'Ride straight off with a flat base. Soften your legs on contact.']);
-    return steps;
-  }
-  if (m.kind==='carve') {
-    const half=Math.PI/(.3*(m.freq||1.5));
-    return [[0,half*.84,'First arc',board?'Build edge angle gradually through the ankles and knees. Keep the upper body quiet.':'Turning right, balance mainly on the left ski. Orange marks its inside (big-toe) edge.'],
-      [half*.8,half*1.2,'Change edges',board?'Reduce the edge angle so the board passes through flat before the next edge engages.':'Release the old edges together. Move smoothly onto the new outside ski.'],
-      [half*1.16,half*2,'Return arc',board?'Build pressure smoothly on the opposite edge. Look across the hill to finish.':'Turning left, the right ski now carries more pressure. Keep the inside ski light and parallel.']];
-  }
-  if(m.kind==='jump'||m.kind==='drop') {
-    const grip={japan:c,blunt:c,indy:'Back hand to the toe edge between the bindings.',safety:'Same-side hand to the outside of the ski under the boot.',mute:board?'Front hand to the toe edge between the bindings.':'Reach across to the opposite ski in front of the boot.',melon:'Front hand to the heel edge between the bindings.',method:'Watch the front hand reach the heel edge as the board moves behind the rider.'}[m.grab]||(m.grab&&b+' '+c);
-    return [[4,9,'Approach',a],[8.7,11,'Takeoff',m.kind==='drop'?b:'Watch the knees extend as the rider reaches the lip.'],[10.8,16.7,grip?'Grab':'In the air',grip||b],[16,22,'Landing',grip?'Release before touchdown. Flex through the legs to absorb the landing.':c]];
-  }
-  if (m.kind==='wedge'&&m.amp) return [[0,1.5,'Wedge',a],[1.5,6,'Right turn',b],[7,13,'Left turn',c]];
-  if (m.kind==='leaf') return [[0,3.7,'Traverse',a],[3.7,7.48,'Reverse',b],[7.48,11.2,'Traverse back',c]];
-  const [start,finish,end]=m.kind==='stop'?[9,12.6,16]:m.kind==='flat'?[m.pop?10:8,m.pop?14:m.spin>200?17:13,20]:m.kind==='butter'?[8,15,20]:[7,14,21];
-  return [[0,start,'Set up',a],[start,finish,'Movement',b],[finish,end,'Finish',c]];
-}
+const chapters=t=>studySteps(t,S.goofy);
 function references(t) {
   const m=t.motion, board=t.sport==='board', links=[];
   const rei=(label,slug)=>links.push(['REI · '+label,'https://www.rei.com/learn/expert-advice/'+slug+'.html']);
-  if(t.disc==='base') rei(board?'Snowboard fundamentals':'Ski fundamentals',board?'how-to-snowboard':'how-to-ski');
+  const lesson=(label,slug)=>links.push([(board?'Snowboard':'Ski')+' Addiction · '+label,'https://'+(board?'snowboard':'ski')+'addiction.com/blogs/training-education/'+slug]);
+  if(m.kind==='rail'){
+    if(!board)lesson('Boxes to tubes','the-ultimate-guide-to-skiing-rails');
+    if(board&&!m.in)lesson('First 50-50','your-first-50-50');
+    if(m.swap)lesson('Switch-ups','switch-ups-on-boxes-rails');
+    if(t.id==='kfed')lesson('K-Fed','k-fed-masterclass-how-to-front-swap-back-2-on-rails');
+  }
+  if(m.kind==='jump')lesson('Jump basics',board?'how-to-hit-park-jumps':'basics-of-jumping');
+  if(!board&&m.spin)lesson('Spin mechanics','how-to-360');
+  if(!board&&m.grab)lesson('Japan and tail','basic-grabs-japan-tail');
+  if(!board&&(m.sw||m.kind==='switch'))lesson('Switch vision','the-ultimate-guide-to-skiing-switch-backwards');
+  if(m.kind==='butter')lesson('Nose press','how-to-nose-press');
+  if(m.kind==='skin')rei('Uphill travel','skinning-tips-for-uphill-travel-by-skis-or-splitboard');
+  if(t.disc==='base'||!links.length) rei(board?'Snowboard fundamentals':'Ski fundamentals',board?'how-to-snowboard':'how-to-ski');
   if(t.disc==='mogul'&&!board) rei('Skiing moguls','how-to-ski-moguls');
   if(t.disc==='powder') rei('Powder fundamentals',board?'how-to-ride-powder':'how-to-ski-powder');
   if(m.kind==='rail') links.push(board?['Snowboard Addiction · Boardslide balance','https://snowboardaddiction.com/en-gb/blogs/training-education/how-to-boardslide-on-your-training-board']:['Jonah Elston · First rail slide','https://www.ussportscamps.com/tips/how-to-slide-rails-on-skis']);
   if(m.swap) links.push(['Trifes · Blind swap to pretzel 270','https://www.youtube.com/watch?v=-Yr7W7NDM4I']);
-  if(m.kind==='carve'||t.disc==='carve'||t.id==='b-bumps') links.push(board?['REI · Carved turns','https://www.rei.com/learn/expert-advice/snowboarding-carved-turns.html']:['PSIA · Outside ski balance, p. 50','https://thesnowpros.org/wp-content/uploads/2026/10/PSIA-AASI_National_Alpine_Activities_List_v1.2a.pdf#page=50']);
+  if(m.kind==='carve'||t.disc==='carve'||t.id==='b-bumps') links.push(board?['REI · Carved turns','https://www.rei.com/learn/expert-advice/snowboarding-carved-turns.html']:['PSIA · Alpine standards','https://thesnowpros.org/wp-content/uploads/2025/11/PSIA_Alpine_Standards100225v5.pdf#page=16']);
   if(m.grab && board) links.push(['Snowboard Addiction · Grab guide','https://snowboardaddiction.com/blogs/training-education/112716804-the-complicated-world-of-snowboard-grabs']);
   if(m.grab==='safety') links.push(['SKI · 180 safety grab','https://www.skimag.com/uncategorized/how-to-180-safety-grab/']);
-  if(m.side) links.push(board?['Snowboard Addiction · Frontside boardslide','https://snowboardaddiction.com/blogs/training-education/how-to-do-frontside-boardslides']:['Ski Addiction · Lipslide','https://skiaddiction.com/blogs/training-education/how-to-lipslide']);
+  if(m.side && (board?t.id==='b-fs-boardslide':t.id.startsWith('lip'))) links.push(board?['Snowboard Addiction · Frontside boardslide','https://snowboardaddiction.com/blogs/training-education/how-to-do-frontside-boardslides']:['Ski Addiction · Lipslide','https://skiaddiction.com/blogs/training-education/how-to-lipslide']);
   if(!board&&m.grab) links.push(['BCA · Ski grabs','https://backcountryaccess.com/en-us/blog/p/backcountry-ski-tricks-101-stylish-freestyle-grabs']);
   if(!board&&t.disc==='park') links.push(['NBC Olympics · Freeski terms','https://www.nbcolympics.com/news/freestyle-skiing-101-glossary'],['SLVSH · Cup videos','https://www.slvsh.com/cups']);
-  if(t.disc==='park') links.push(['NSAA · Park SMART','https://nsaa.org/NSAA/Safety/Freestyle_Terrain_Safety/Freestyle_Terrain_Safety.aspx']);
+  if(t.disc==='park') links.push(['NSAA · Park SMART','https://www.nsaa.org/terrainparksafety/']);
   return links.map(([name,url])=>`<p><a href="${url}" target="_blank" rel="noopener">${name} ↗</a></p>`).join('');
 }
 let step=-1, filters={sort:'level',level:'',status:'',kind:''}, category='all';
@@ -150,11 +133,21 @@ function drawTricks(){
 function selectStep(i,seek=true){
   const t=byId[trickId], steps=chapters(t);
   step=Math.max(-1,Math.min(i,steps.length-1));
-  const [lo,hi,title,cue]=steps[step]||[0,({rail:27,drop:28}[t.motion.kind]||30),'Full run','Choose a step to loop it. Drag the rider to orbit, or pause and scrub for a closer look.'];
-  $('cue').innerHTML=`<strong>${title}</strong><p>${cue}</p>`;
+  const phase=steps[step], {lo,hi}=phase||{lo:0,hi:({rail:27,drop:28}[t.motion.kind]||30)};
+  const cue=$('cue'),open=cue.querySelector('details')?.open;
+  const details=phase?['eyes','body','feet'].map((key,n)=>`<div><dt>${['Gaze','Shoulders & hips','Knees & pressure'][n]}</dt><dd>${esc(phase[key])}</dd></div>`).join(''):'';
+  cue.innerHTML=phase?`<span class="chapterNo">STEP ${step+1} / ${steps.length}</span><strong>${esc(phase.title)}</strong><p>${esc(phase.thought)}</p>
+    <details ${open?'open':''}><summary>Body cues</summary><dl>${details}</dl></details>`:
+    `<span class="chapterNo">FULL RUN</span><strong>Watch the line</strong><p>Follow the rider once. Pick a moment to loop in slow motion.</p>`;
+  $('phaseLabel').textContent=phase?phase.title:'Full run';
+  $('outline').hidden=!!phase;
+  $('next').textContent=step<0?'Start steps →':step===steps.length-1?'Full run':'Next →';
+  if(seek&&window.scrollY>0)window.scrollTo(0,0);
+  const tab=document.querySelector('.steps [data-step="'+step+'"]');
+  if(tab)tab.parentElement.scrollLeft=tab.offsetLeft-tab.parentElement.clientWidth/2+tab.offsetWidth/2;
   document.querySelectorAll('[data-step]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.step===step));
   $('prev').disabled=step===-1;
-  $('next').textContent=step===steps.length-1?'Full run':'Next →';
+
   if(seek) W?.loop(lo,hi);
 }
 const levelName = () => { const l = TRICKS.levelOf(S.sport, S.disc, S.status); return l ? LEVELS[l] : 'New here'; };
@@ -278,14 +271,16 @@ function drawTrick() {
   const t = byId[trickId], s = st(t.id), b = Object.keys(TRICKS.builds(t)), after = all.filter(x => x.needs.includes(t.id)), pill = x => `<button data-open="${x.id}">${x.name}${st(x.id) === 2 ? ', landed' : ''}</button>`;
   const steps=chapters(t), refs=references(t);
   $('v-trick').innerHTML = `<div class="brand"><h1>${t.name}</h1><button class="back" data-back>Library</button></div>
-  <small>${t.sport==='ski'?'Ski':'Snowboard'} · ${LEVELS[t.level]} · ${t.level*20} XP · 3D study</small>
-  <div class="steps"><button data-step="-1">All</button>${steps.map((_,i)=>`<button data-step="${i}">${i+1}</button>`).join('')}</div>
+  <small>${LEVELS[t.level]} · ${steps.length} steps · 3D simulation${t.level>=4?' · Coach required':''}</small>
+  <div class="steps"><button data-step="-1">All</button>${steps.map((x,i)=>`<button data-step="${i}" aria-label="${i+1}. ${esc(x.title)}">${i+1}</button>`).join('')}</div>
   <div id="cue" aria-live="polite"></div>
   <div class="row actions"><button id="prev">← Back</button><button id="next" class="main">Next →</button></div>
+  <div id="outline">${steps.map((x,i)=>`<button data-step="${i}"><span>0${i+1}</span>${esc(x.title)}<span>↗</span></button>`).join('')}</div>
   ${t.note||t.level>=4||t.motion.kind==='rail'?`<p class="caution">${t.note|| (t.level>=4?'Advanced study only. Work with a qualified coach.':'Start on a low, wide park box with a coach. Inspect it first. Avoid street rails.')}</p>`:''}
   <div class="seg wide" role="group" aria-label="Your progress">${STAT.map((l, i) => `<button data-v="${i}" id="s-${i}" aria-pressed="${s === i}">${l}</button>`).join('')}</div>
-  <details><summary>Tips & references</summary><p>${t.fix}</p><ol class="how">${t.how.map((h,i)=>`<li><b>${i+1}</b><span>${h}</span></li>`).join('')}</ol>
-  <p class="soft">Illustrative animation. Timing and forces are approximate. ${refs?'Related coaching material':'This lesson has no linked coaching source yet.'}</p>${refs}</details>
+  <details><summary>Troubleshooting & sources</summary><p>${esc(t.fix)}</p>
+  ${t.motion.kind==='rail'&&t.motion.in?`<div class="forum"><b>Rider discussion</b><p>${t.sport==='ski'?'Sliding off early? Compare your direction of travel before and after takeoff. The skis turn across the rail while your body keeps moving along it.':'Unwinding early? Pause at contact and compare the shoulders with the board. Check whether the upper body has already turned past the exit.'}</p><a target="_blank" rel="noopener" href="https://www.reddit.com/r/${t.sport==='ski'?'Freeskiing/comments/1iqjbnl':'snowboardingnoobs/comments/1wwhv2w/tips_on_backside_boardslides/'}">Read the discussion ↗</a></div>`:''}
+  <p class="soft">These are study cues. The model illustrates joint motion, without measured forces or motion capture. Links cover the technique family and may show a different variation.</p>${refs}</details>
   <details><summary>Progression · ${b.join(' + ')}</summary>
   ${t.needs.length ? `<h2>Learn first</h2><div class="pills">${t.needs.map(k => pill(byId[k])).join('')}</div>` : ''}${after.length ? `<h2>Opens up</h2><div class="pills">${after.map(pill).join('')}</div>` : ''}
   </details><details><summary>Your clips · ${myClips().filter(x=>x.trick===t.id).length}</summary><div class="row" style="flex-wrap:wrap"><span class="pick">Add a landed clip<input type="file" accept="video/*,image/*" data-kind="landed" aria-label="Add a landed clip"></span><span class="pick alt">Add progress<input type="file" accept="video/*,image/*" data-kind="progress" aria-label="Add a progress clip"></span></div><p class="soft" id="clipMsg" role="status">${ACCOUNT.user() && S.backup ? 'New clips back up to your account.' : 'Clips stay on this device unless you back them up or show them on your profile.'} Keep the originals in your camera roll.</p>${clipGrid(myClips().filter(c => c.trick === t.id))}</details>`;
@@ -312,6 +307,7 @@ const draw = { ride: drawRide, tricks: drawTricks, trick: drawTrick, me: drawMe,
 function route() { if(view==='ride')clearPads(); if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
   $('timeline').value=0;
   document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed','false'));
+  $('legend').hidden=true;document.body.classList.remove('tallStudy');document.querySelector('[data-cam=tall]').textContent='Tall';
   const was = view, h = location.hash.slice(1), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['ride', 'tricks', 'me'].includes(h) ? h : 'tricks', same = v === view; view = v; document.body.dataset.view = v; if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
   if (t && t.sport !== S.sport) { S.sport = t.sport; save(); if (W) W.setMe(rider()); } draw[v](); $('demoBar').hidden = v !== 'trick' || !W;
   document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (v === 'trick' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); sync3d(); }
@@ -364,6 +360,12 @@ document.addEventListener('click', async e => {
   else if (d.back !== undefined) location.hash = 'tricks'; else if (d.edit !== undefined) editSheet(); else if (d.quick !== undefined) quickSheet(); else if (d.clip) clipSheet(d.clip);
   else if(d.step!==undefined) selectStep(+d.step);
   else if(d.skip) scrub(+d.skip,true);
+  else if(d.cam==='guide'||d.cam==='tall'){
+    const on=b.getAttribute('aria-pressed')!=='true';
+    b.setAttribute('aria-pressed',on);
+    if(d.cam==='guide'){W.guide(on);$('legend').hidden=!on;}
+    else {document.body.classList.toggle('tallStudy',on);b.textContent=on?'Less':'Tall';}
+  }
   else if(d.cam) {
     const pan=W.camera(d.cam);
     document.querySelector('[data-cam=pan]').setAttribute('aria-pressed',pan);

@@ -176,3 +176,40 @@ body[data-view=ride] #stage,body[data-view=ride] #v-ride{inset:0;height:100dvh}
 #v-ride.air #hop i{width:40%;height:40%}
 .grabs{width:100%;border-collapse:collapse;font-size:15px;margin:4px 0 12px}.grabs th{text-align:left;font-size:13px;color:var(--soft)}.grabs td,.grabs th{padding:5px 8px 5px 0;border-bottom:1px solid var(--line)}
 @media(orientation:landscape) and (max-height:560px){#v-ride #hop{--diam:clamp(124px,40dvh,160px)}}
+/* Study player */
+body[data-view=trick]{--screen:clamp(320px,55svh,620px)}
+body.tallStudy[data-view=trick]{--screen:calc(100svh - var(--dock))}
+#demoBar .camera button,#demoBar .studyTools button{font-weight:650;border-radius:12px;padding:5px 11px}
+#demoBar .camera{top:calc(10px + env(safe-area-inset-top,0px));gap:5px}
+.studyTools{position:absolute;bottom:83px;left:10px;right:10px;display:flex;align-items:center;gap:6px}
+#phaseLabel,#legend{padding:6px 10px;color:white;background:#0d1936e8;border-radius:9px;font-size:13px;font-weight:650}
+#phaseLabel{margin-right:auto}
+#legend{position:absolute;top:calc(61px + env(safe-area-inset-top,0px));left:10px;font-size:12px}
+#demoBar .studyTools [aria-pressed=true]{background:#224dcc;color:white}
+.steps{position:relative;overflow-x:auto;scrollbar-width:none;margin:9px 0;gap:3px}
+.steps button{flex:1 1 44px;min-width:30px;border-radius:12px}
+.steps [aria-pressed=true]{background:var(--blue);color:white}
+#cue{border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.chapterNo{display:block;letter-spacing:1.6px;font-size:11px;color:var(--soft);font-weight:700;margin-bottom:5px}
+#cue strong{color:var(--ink);font-size:22px}
+#cue details{margin:10px 0 -7px;padding:0;border:none;border-top:1px solid var(--line);border-radius:0;background:none}
+#cue summary{color:var(--link);padding:11px 0;font-weight:650}
+#cue dl{display:block;margin:0}
+#cue dl div{padding:9px 0;border-top:1px solid var(--line)}
+#cue dt{font-size:14px;color:var(--link);font-weight:bold}
+#cue dd{margin:3px 0 0;text-align:left;font-weight:400;line-height:1.45}
+#outline button{display:flex;align-items:center;padding:13px;width:100%;background:var(--card);margin:6px 0;gap:13px;text-align:left}
+#outline span{font-size:13px;color:var(--link)}
+#outline span:last-child{margin-left:auto}
+.forum{background:var(--pale);border-radius:14px;padding:14px;margin-top:12px}
+@media(max-width:370px){#demoBar .camera button,#demoBar .studyTools button{padding:4px 7px;font-size:13px}}
+@media(min-width:900px){#demoBar [data-cam=tall]{display:none}}
+@media(orientation:landscape) and (max-height:520px) and (max-width:899px){body[data-view=trick]{--screen:100svh}body[data-view=trick] .dock{display:none}}
+#support:not(:empty){display:block;font-size:14px;color:#ffdd91}
+
+#legend{padding:6px 8px;line-height:1.45}
+#legend span{display:block}
+#legend span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#5c94ff;margin-right:6px}
+#legend span:last-of-type:before{background:#ff7210}
+#support:not(:empty){font-size:12px}
+@media(max-width:420px){#v-trick{padding-inline:12px}.steps button{border-radius:9px}}

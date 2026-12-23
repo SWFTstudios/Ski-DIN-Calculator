@@ -129,6 +129,28 @@ export function makeRider(o) {
   const size = H / 1.75, half = board ? clamp(o.boardLen || H * 100 * .88, 90, 175) / 200 : clamp(o.skiLen || H * 100 * .95, 80, 205) / 200, mid = board ? 0 : clamp(-(o.mount ?? -2), -8, 14) / 100;
   const front = o.goofy ? -1 : 1, flipX = board && o.goofy ? -1 : 1, touch = { gap: [0, 0], leg: [0, 0] };
   /* p.holds weighs grabs, so one can melt into the next: {mute:.4, blunt:.6} */
+  // Attach the diagram to the same local IK points used to place the meshes.
+  // Allocate it lazily so other riders never pay for the study view.
+  let overlay;
+  function diagram(on){
+    if(!overlay && on){
+      const layer=new THREE.Group();
+      body.add(layer);
+      const bone=new THREE.CylinderGeometry(.009*H,.009*H,1,8);
+      const dot=new THREE.SphereGeometry(.019*H,10,8);
+      geos.push(bone,dot);
+      const piece=(geo,key,color)=>{
+        const material=mats[key] ||= new THREE.MeshBasicMaterial({color,depthTest:false,depthWrite:false});
+        const part=new THREE.Mesh(geo,material);
+        part.renderOrder=geo===dot?102:101;
+        layer.add(part);return part;
+      };
+      const bars=Array.from({length:6},(_,i)=>i<2?piece(bone,'upper','#0055ff'):piece(bone,'lower','#ff7210'));
+      const points=Array.from({length:8},()=>piece(dot,'joint','#fffabe'));
+      overlay={layer,bars,points};
+    }
+    if(overlay) overlay.layer.visible=on;
+  }
   function pose(p) {
     markers.forEach((m,i) => { m.visible = p.outside === (i ? -1 : 1); });
     const holds = Object.entries(p.holds || (p.grab ? { [p.grab]: p.grabK || 0 } : {})).filter(([k, w]) => w > .002 && grabInfo(board, k)).map(([k, w]) => [grabInfo(board, k), w]);
@@ -164,7 +186,19 @@ export function makeRider(o) {
       setFeet();
     }
     legs.forEach(([a, b], i) => { const s = i ? -1 : 1, h = V(hip.x + s * R.hipW, hipY, hip.z), an = V(0, base + .16, -.035).applyMatrix4(boots[i].matrix); touch.leg[i] = an.distanceTo(h) / (L.thigh + L.shin * .82);
-      const k = joint(h, an, L.thigh, L.shin * .82, V(s * (board ? .5 : .12), .1 + (board ? 1.1 * K : 0), 1)); place(a, h, k); place(b, k, an); });
+      const k = joint(h, an, L.thigh, L.shin * .82, V(s * (board ? .5 : .12), .1 + (board ? 1.1 * K : 0), 1)); place(a, h, k); place(b, k, an);
+      if(overlay?.layer.visible){
+        const pts=overlay.points;
+        pts[i].position.copy(shoulder(s));pts[i+2].position.copy(h);
+        pts[i+4].position.copy(k);pts[i+6].position.copy(an);
+      } });
+    if(overlay?.layer.visible){
+      const pts=overlay.points;
+      overlay.bars.forEach((bar,i)=>{
+        const a=pts[i<2?2*i:i].position,b=pts[i<2?2*i+1:i+2].position;
+        place(bar,a,b);bar.scale.y=a.distanceTo(b);
+      });
+    }
     const flap = p.arms ?? .35;
     arms.forEach(([a, b, hand], i) => {
       const s = i ? -1 : 1, sh = shoulder(s);
@@ -191,7 +225,7 @@ export function makeRider(o) {
     return touch;
   }
   pose({});
-  return { root, spin, inner, body, pose, touch, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); root.removeFromParent(); } };
+  return { root, spin, inner, body, pose, diagram, touch, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */
@@ -221,10 +255,10 @@ export function perform(r, m, d, t, dir = 1) {
       else { out.y = isDrop ? 0 : jumpGround(d); out.yaw = rad(m.spin || 0) * (B ? goofy : 1); p.crouch = mix(.86, .35, ease((d - to) / 4)); slope = isDrop ? 0 : .12 * (1 - ease((d - to) / 4)); out.spray = d < to + 2 ? 1 : 0; p.arms = .6; }
       break; }
     case 'rail': {
-      const a = m.in || 0, b = m.out || 0, f = B ? goofy : 1, [k1, y1] = air(RAIL.hop, RAIL.on, .34, RAIL.h, .32 + Math.max(0, Math.abs(a) - 90) / 420), [k3, y3] = air(RAIL.off, RAIL.down + Math.max(0, Math.abs(b) - 90) / 260, RAIL.h, 0, .22 + Math.max(0, Math.abs(b) - 90) / 420);
-      if(m.side) out.x=-m.side*f*1.13*(1-ease(k1));
+      const a = m.in || 0, b = m.out || 0, f = B ? goofy : 1, [k1, y1] = air(RAIL.hop, RAIL.on, m.side?0:.34, RAIL.h, m.side ? .53 :.32 + Math.max(0, Math.abs(a) - 90) / 420), [k3, y3] = air(RAIL.off, RAIL.down + Math.max(0, Math.abs(b) - 90) / 260, RAIL.h, 0, .22 + Math.max(0, Math.abs(b) - 90) / 420);
+      if(m.side) out.x=-m.side*f*1.13*(1-ease(clamp((k1-.24)/.76)));
       out.yaw = rad(a * ease(clamp((k1 - .15)/.85)) + b * ease(k3)) * f; const sideways = Math.abs(a) > 0 ? 1 : 0;
-      if (d < RAIL.hop) { out.y = .34 * ease((d - 6) / 2); p.crouch = mix(.35, .7, ease((d - 4) / 3)) - .45 * ease((d - 7.2) / .8); }
+      if (d < RAIL.hop) { out.y = m.side?0:.34 * ease((d - 6) / 2); p.crouch = mix(.35, .7, ease((d - 4) / 3)) - .45 * ease((d - 7.2) / .8); }
       else if (k1 < 1) { out.y = y1; p.crouch = mix(.25,.55,k1); p.arms = .8; out.air = 1; }
       else if (d < RAIL.off) {
         out.y = RAIL.h; p.crouch = .55; p.arms = .85; p.wide = 1; out.grind = 1;
@@ -266,6 +300,9 @@ export function perform(r, m, d, t, dir = 1) {
   if (dir < 0) { out.x *= -1; }
   if (B && !p.look && !out.air) p.look = 1.05 * goofy; // boarders look over the front shoulder
   else if (B && p.look && ['switch', 'jump', 'rail'].includes(m.kind)) p.look *= -goofy;
+  if(m.guide)out.support=out.air||out.ollie?'Airborne':out.grind?(B?'Flat base':'Flat skis'):out.press?'Nose pressure':
+    p.outside&&['carve','gates','short','wedge'].includes(m.kind)?(p.outside>0?'Left ski':'Right ski'):
+    m.kind==='carve'&&!B?'Edge change':'';
   r.pose(p); r.root.position.y = out.y;
   r.spin.rotation.set(pitch + slope * Math.cos(out.yaw), out.yaw, tilt); r.inner.rotation.set(0, 0, 0); r.inner.position.set(0, -r.pivot, 0);
   // corks tip back over one shoulder and come upright again (bios go forward), flips carry on round
