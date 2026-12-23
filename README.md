@@ -23,6 +23,8 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/gear.html`, `app.js`, `styles.css` | Gear page |
 | `src/api.js` | Accounts: sign-in, saved data, public profiles |
 | `public/account.js`, `sync.js` | Sign-in screens, and joining changes from two devices |
+| `src/safety.js` | Reports, blocks and takedowns. Three signed-in people reporting a clip hides it until the owner decides. |
+| `public/safety.js`, `review.html` | The report and block screens, and the owner's reports page |
 | `src/clips.js` | Clip uploads, limits and who may watch. Files are in the private `laps-clips` R2 bucket. |
 | `public/cloud.js`, `strip.js` | Resumable backup, and removing location details from videos |
 | `public/din.js` | DIN chart and maths |
@@ -37,3 +39,10 @@ Sign-in emails come from `MAIL_FROM` in `wrangler.jsonc`. That domain must be on
 
 The gear library mixes current retail listings with past seasons and is not complete. DIN results are a guide: have a shop test the bindings.
 
+## Becoming the owner
+
+The reports page is at `/review.html`. Whoever enters the one-time owner code becomes an owner. To make a new code, pick a long random one, then store its SHA-256 (never the code itself):
+
+```sh
+npx wrangler d1 execute laps --remote --command "INSERT OR REPLACE INTO settings VALUES ('owner_code', '<sha256 of the code>')"
+```
