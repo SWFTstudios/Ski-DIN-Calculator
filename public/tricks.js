@@ -99,6 +99,60 @@ b-split|powder|3|Splitboard uphill|b-pow|skin|Split the board and fit the skins;
     const [id, disc, level, name, needs, motion, how, fix, note] = l.split('|'), m = parseMotion(motion);
     return { id, sport, disc, level: +level, name, needs: needs ? needs.split(',') : [], motion: m, how: how.split(';'), fix, note: note ? NOTE[note] : m.flip || m.cork ? NOTE.flip : '' };
   }));
+  // Positive yaw means left for skiers. Snowboard yaw is mirrored in rider.js
+  // for goofy stance. "side" is the rail's position relative to the rider.
+  const add=(id,name,sport,level,needs,motion,how,fix,aliases='')=>all.push({
+    id,name,sport,level,needs,motion,how,fix,aliases,disc:'park',
+    note:motion.flip||motion.cork?NOTE.flip:''
+  });
+  const lookup=id=>all.find(t=>t.id===id);
+  for(const [id,name,grab,detail,pose] of [
+    ['japan','Japan grab','japan','Opposite hand reaches under the bent knee to the inside edge of the other ski.','One leg extends as the other folds back.'],
+    ['blunt','Blunt grab','blunt','The hand goes all the way to the end of the same-side ski tail.','Look for the very end of the tail, farther back than a safety grab.']
+  ]) add(id,name,'ski',4,['safety'],{kind:'jump',grab},
+    ['Watch the takeoff from the side.',pose,detail],pose,grab==='blunt'?'true tail tail grab':'opposite hand');
+  for(const [id,name,axis] of [['misty5','Misty 540',{flip:360,cork:22}],['cork5','Cork 540',{cork:57}]]){
+    const cue=axis.flip?'Follow the head and shoulders through a forward inversion with spin.':'Follow the sideways dip of the spin axis. Compare with the forward roll of a Misty.';
+    add(id,name,'ski',5,['540'],{kind:'jump',spin:540,...axis},['Study the takeoff angle.',cue,'One and a half turns finish switch.'],cue,name.split(' ')[0]+' 5');
+  }
+  add('sw360','Switch 360','ski',4,['sw180','360'],{kind:'jump',spin:360,sw:1},
+    ['Start backwards.','Track one complete turn from takeoff.','Finish backwards.'],'Use the tips to tell switch from forward.');
+  for (const t of all.slice().filter(t=>t.sport==='ski' && t.motion.spin>0 && t.motion.kind==='jump')){
+    const title=t.name.replace(/^Switch /,'');
+    const prefix=t.motion.sw?'Switch ':'';
+    t.aliases=[t.name,t.aliases||'','left spin','left '+t.motion.spin].join(' ');
+    t.name=prefix+'Left '+title;
+    add(t.id+'-right',prefix+'Right '+title,'ski',t.level,t.needs,{...t.motion,spin:-t.motion.spin},t.how,t.fix,
+      t.aliases.replaceAll('left','right'));
+  }
+  for(const side of [1,-1]){
+    const pos=side===1?'left':'right';
+    for(const lip of [false,true]){
+      const yaw=side*(lip?-90:90);
+      const desc=lip?'Tails cross first. The tips turn away from the rail.':'Tips cross first. The skis turn toward the rail.';
+      add((lip?'lip-':'rail-')+pos,(lip?'Lipslide':'Railslide')+' · rail on '+pos,'ski',lip?4:3,[lip?'rail':'slide'],
+        {kind:'rail',side,in:yaw,out:-yaw},
+        ['The rail is on the skier’s '+pos+'.',desc,'Watch the skis turn forward off the end.'],desc,
+        (yaw>0?'left':'right')+' 90 '+(lip?'lip slide tails':'rail slide tips'));
+    }
+    const face=side===1?'Backside':'Frontside', short=side===1?'bs':'fs';
+    for(const [key,title,yaw,level] of [['50','50-50',0,3],['boardslide','boardslide',side*90,3],['lipslide','lipslide',-side*90,4]]){
+      const crossing=yaw===0?'The board stays parallel to the rail.':key==='boardslide'?'The lead foot crosses the rail first.':'The rear foot crosses the rail first.';
+      add('b-'+short+'-'+key,face+' '+title,'board',level,[key==='50'?'b-5050':'b-board'],
+        {kind:'rail',side,in:yaw,out:-yaw},[face+' approach. The rail is on the '+(side===1?'heel':'toe')+' side.',crossing,'The board realigns with travel on exit.'],crossing,
+        short+' '+title+' '+(yaw===0?'5050 fifty fifty':key==='boardslide'?'board slide':'lip slide'));
+    }
+  }
+  add('blind-swap','Blind swap','ski',5,['rail','swout'],{kind:'rail',in:90,swap:180,out:90},
+    ['Start across the feature.','The tails pass through downhill during the 180.','Look for the new leading foot before exit.'],'A blind swap turns the back through the direction of travel.','back swap backside switch up');
+  add('kfed','K-Fed','ski',5,['swap','270out'],{kind:'rail',in:90,swap:-180,out:270},
+    ['Start in a sideways slide.','The tips pass through downhill in a front swap.','Reverse into a backside 270 off.'],'Compare the direction of the switch-up and the exit.','k fed kfed front swap back 270 out');
+  for(const [id,angle] of [['b-switch-fs180',-180],['b-switch-bs180',180],['b-switch-fs360',-360],['b-switch-bs360',360]]){
+    const n=Math.abs(angle);
+    add(id,'Switch '+(angle<0?'frontside ':'backside ')+n,'board',n===180?3:4,['b-switch',n===180?'b-fs180':'b-fs360'],{kind:'jump',sw:1,spin:angle},
+      ['Start with the other foot leading.',angle<0?'Chest turns through downhill first.':'Back turns through downhill first.',n===180?'Return to normal stance.':'Finish switch.'],'Compare the leading foot at takeoff and landing.',angle<0?'cab '+n+' switch fs':'switch bs');
+  }
+
   const byId = Object.fromEntries(all.map(t => [t.id, t]));
 
   /* What a trick builds. Points go up with level. */

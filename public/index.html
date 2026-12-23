@@ -17,8 +17,17 @@
 </div>
 <main>
   <section id="v-ride" aria-label="Mountain">
-    <header><button id="hello" class="plate"></button><button id="assist" class="round"></button><button id="pause" class="round">Pause</button></header>
-    <div class="foot"><p id="called" role="status"></p><div class="game"><button id="stick" aria-label="Drag to steer and adjust speed"><i></i></button><button id="hop">Pop</button></div><div class="pickrow"><button class="round big" id="pick"></button></div><p class="tip" id="tip">Steer ↔ · Speed ↕ · Pop on open snow</p></div>
+    <header>
+      <button id="exitRide" aria-label="Return to library">‹</button>
+      <div class="telemetry"><b id="velocity">00</b><span>km/h</span><i></i><b id="points">0000</b><span>pts</span></div>
+      <button id="rideHelp" aria-label="Controls and equipment">☰</button>
+      <button id="pause" aria-label="Pause ride">Ⅱ</button>
+    </header>
+    <div id="runInfo"><small id="riderName"></small><strong id="surface">Loading mountain…</strong><p id="called" role="status"></p></div>
+    <div class="game">
+      <div><button id="stick" aria-label="Steer and control speed or spin"><i id="steerLabel">Steer</i></button><span id="leftHint">Speed ↕</span></div>
+      <div><button id="hop" aria-label="Hold and release to pop, lean or grab"><i id="popLabel">Pop</i></button><span id="rightHint">Hold + drag</span></div>
+    </div>
   </section>
   <section id="v-tricks" aria-label="Tricks">
     <div class="brand"><h1>Trick library</h1><div class="badges"><b id="xp"></b><small id="signal"></small></div></div>
