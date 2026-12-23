@@ -27,7 +27,7 @@ const makeAccount = app => {
     if (sync?.uid === user.id) next = SYNC.merge(sync.base, here, user.data || { p: {}, g: {} });
     else if (sync?.uid) next = user.data || app.blank(); // someone else's data was on this device: never mix the two
     else { next = SYNC.first(here, user.data); await app.claim('', user.id).catch(() => {}); }
-    keep({ uid: user.id, rev: user.rev, base: user.data }); app.apply(next); await flush();
+    keep({ uid: user.id, rev: user.rev, base: user.data }); app.apply(next); await flush(); app.cloud();
   }
   async function boot() {
     const m = location.hash.match(/^#signin=([0-9a-f]{64})$/); if (m) { token = m[1]; history.replaceState(null, '', '/#me'); }
@@ -46,7 +46,7 @@ const makeAccount = app => {
     return `<h2>Account</h2><p class="soft">${esc(me.email)}<br><span id="syncState" role="status">${esc(state)}</span></p>
     <form data-acct="profile" class="fix"><label class="lab">Username<input id="a-handle" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(me.handle || '')}"></label>
     <label class="tick"><input id="a-public" type="checkbox" ${me.public ? 'checked' : ''}>Let anyone with my link see my profile</label>
-    <p class="soft">${me.public ? 'Your profile is public.' : 'Your profile is private.'} A public profile shows your name, tricks, attributes, skis and boots. It never shows your email, height, weight or clips.</p><p class="msg" role="status"></p><div class="row" style="flex-wrap:wrap"><button class="main">Save</button>${me.public && me.handle ? `<button type="button" data-share>Share my link</button><a href="#u-${esc(me.handle)}">See it</a>` : ''}</div></form>
+    <p class="soft">${me.public ? 'Your profile is public.' : 'Your profile is private.'} A public profile shows your name, tricks, attributes, skis and boots. Clips show only if you turn them on one by one. It never shows your email, height or weight.</p><p class="msg" role="status"></p><div class="row" style="flex-wrap:wrap"><button class="main">Save</button>${me.public && me.handle ? `<button type="button" data-share>Share my link</button><a href="#u-${esc(me.handle)}">See it</a>` : ''}</div></form>
     <div class="row" style="flex-wrap:wrap"><button data-signout>Sign out</button><button data-delete-account>Delete account</button></div><p class="msg" id="acctMsg" role="alert"></p>`;
   }
 
@@ -67,9 +67,9 @@ const makeAccount = app => {
     else if (d.signout !== undefined) { b.disabled = true; msg.textContent = '';
       try { await flush(); if (!me) return; if (!SYNC.same(read()?.base, app.data())) throw 0; const r = await call('POST', 'logout', {}); if (!r.ok) throw 0; me = null; keep(null); app.wipe(); location.replace('/'); location.reload(); }
       catch { b.disabled = false; msg.textContent = 'Some changes aren’t saved yet. Sign out when you have signal.'; } }
-    else if (d.deleteAccount !== undefined) { if (!d.sure) { d.sure = 1; b.textContent = 'Tap again to delete for good'; msg.textContent = 'This removes your account and public profile. What’s on this phone stays here.'; return; }
+    else if (d.deleteAccount !== undefined) { if (!d.sure) { d.sure = 1; b.textContent = 'Tap again to delete for good'; msg.textContent = 'This removes your account and public profile. Clips that aren’t on this phone will be gone. What’s on this phone stays here.'; return; }
       b.disabled = true; try { await busy; const r = await call('POST', 'delete', {}); if (!r.ok) throw 0; await app.claim(me.id, '').catch(() => {}); me = null; keep(null); app.redraw(); } catch { b.disabled = false; msg.textContent = 'That didn’t work, so your account is still there. ' + OFF; } }
   });
   addEventListener('online', () => me ? flush() : boot()); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (me) flush(true); } else if (me) call('GET', 'me').then(r => { if (r.user) return start(r.user); if (r.ok) { me = null; app.redraw(); } }).catch(() => {}); });
-  return { boot, changed, section, signIn, owner: () => me?.id || read()?.uid || '', linking: () => !!token || /^#signin=/.test(location.hash), profile: h => call('GET', 'u/' + encodeURIComponent(h)) };
+  return { call, user: () => me, boot, changed, section, signIn, owner: () => me?.id || read()?.uid || '', linking: () => !!token || /^#signin=/.test(location.hash), profile: h => call('GET', 'u/' + encodeURIComponent(h)) };
 };

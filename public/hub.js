@@ -13,14 +13,19 @@ const ACCOUNT = makeAccount({
   esc, data: () => ({ p: JSON.parse(JSON.stringify(S)), g: Object.fromEntries(Object.entries(gear()).filter(([k]) => !LOCAL.includes(k))) }), blank: () => ({ p: structuredClone(BLANK), g: {} }),
   apply(d) { const g = gear(); S = { ...structuredClone(BLANK), ...d.p }; keep(); try { localStorage.setItem(GEARKEY, JSON.stringify({ ...Object.fromEntries(LOCAL.filter(k => k in g).map(k => [k, g[k]])), ...d.g })); } catch {} redrawAll(); },
   redraw: () => redrawAll(), sheet: h => openSheet(h), close: () => shut(), home: () => { if (!S.ready) editSheet(); }, signedIn: () => { if (location.hash === '#me') route(); else location.hash = 'me'; if (!S.ready) editSheet(); },
-  claim: async (from, to) => { await CLIPS.claim(from, to); clips.forEach(c => { if ((c.owner || '') === from) c.owner = to; }); }, wipe: () => [KEY, GEARKEY].forEach(k => localStorage.removeItem(k))
+  claim: async (from, to) => { await CLIPS.claim(from, to); clips.forEach(c => { if ((c.owner || '') === from) c.owner = to; }); }, cloud: () => CLOUD.refresh(), wipe: () => [KEY, GEARKEY].forEach(k => localStorage.removeItem(k))
 });
 const STAT = ['Not yet', 'Learning', 'Landed'];
 const st = id => S.status[id] || 0, sportTricks = () => all.filter(t => t.sport === S.sport);
 
 /* ---------- 3D ---------- */
 let W = null, view = '', trickId = '', paused = false, clips = [], guest = null, guestH = '';
-const myClips = () => clips.filter(c => !c.owner || c.owner === ACCOUNT.owner());
+const localClips = () => clips.filter(c => !c.owner || c.owner === ACCOUNT.owner()), patchClip = async (id, f) => { await CLIPS.patch(id, f); const c = clips.find(c => c.id === id); if (c) Object.assign(c, f); };
+// redraw without closing the clips drawer the person has open
+const redrawClips = () => { if (view === 'me') { if (!document.activeElement?.closest?.('[data-acct=profile]')) drawMe(); } else if (view === 'trick') { const open = $('clipMsg')?.closest('details').open; drawTrick(); $('clipMsg').closest('details').open = open; } };
+const CLOUD = makeCloud({ user: () => ACCOUNT.user(), call: (...a) => ACCOUNT.call(...a), clips: localClips, bytes: id => CLIPS.bytes(id), photo: CLIPS.photo, patch: patchClip, backup: () => !!S.backup, name: c => byId[c.trick]?.name || 'clip', redraw: redrawClips });
+const online = c => ({ ...c, away: true, thumb: c.thumb ? `/api/clip/${c.id}/thumb` : '' });
+const myClips = () => [...localClips(), ...CLOUD.all().filter(c => !clips.some(l => l.id === c.id)).map(online)].sort((a, b) => b.at - a.at);
 const guestRider = () => ({ sport: guest.sport, goofy: guest.goofy, ...guest.look, poles: guest.disc !== 'park' });
 const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, jacket: S.jacket, pants: S.pants, helmet: S.helmet, skin: S.skin, poles: S.disc !== 'park' }; };
 const bag = () => sportTricks().filter(t => st(t.id) === 2 && ['jump', 'rail'].includes(t.motion.kind));
@@ -149,7 +154,7 @@ function drawRide() {
   $('hello').innerHTML = `<strong>${esc(S.name || 'Your rider')}</strong><span>${S.sport === 'ski' ? 'Skier' : 'Snowboarder'}, ${levelName().toLowerCase()}</span>`;
   $('pick').textContent = byId[S.pick]?.sport === S.sport ? `Next feature: ${byId[S.pick].name}` : bag().length ? 'Next feature: from my bag' : 'Choose a trick to throw';
 }
-const clipGrid = cs => cs.length ? `<div class="clips">${cs.map(c => { const u = c.url ||= CLIPS.url(c); return `<button data-clip="${c.id}" aria-label="Open ${esc(byId[c.trick]?.name)} clip">${c.type.startsWith('image') ? `<img src="${u}" alt="">` : `<video src="${u}#t=0.1" muted playsinline preload="metadata"></video>`}<span>${esc(byId[c.trick]?.name)}</span></button>`; }).join('')}</div>` : '';
+const clipGrid = cs => cs.length ? `<div class="clips">${cs.map(c => `<button data-clip="${c.id}" class="${c.type.startsWith('image') ? '' : 'vid'}" aria-label="Open ${esc(byId[c.trick]?.name)} clip">${c.thumb ? `<img src="${c.thumb}" alt="" loading="lazy">` : ''}<span>${esc(byId[c.trick]?.name)}</span></button>`).join('')}</div>` : '';
 function drawTrick() {
   const t = byId[trickId], s = st(t.id), b = Object.keys(TRICKS.builds(t)), after = all.filter(x => x.needs.includes(t.id)), pill = x => `<button data-open="${x.id}">${x.name}${st(x.id) === 2 ? ', landed' : ''}</button>`;
   const steps=chapters(t), refs=references(t);
@@ -164,7 +169,7 @@ function drawTrick() {
   <p class="soft">Illustrative animation. Timing and forces are approximate. ${refs?'Related coaching material':'This lesson has no linked coaching source yet.'}</p>${refs}</details>
   <details><summary>Progression · ${b.join(' + ')}</summary>
   ${t.needs.length ? `<h2>Learn first</h2><div class="pills">${t.needs.map(k => pill(byId[k])).join('')}</div>` : ''}${after.length ? `<h2>Opens up</h2><div class="pills">${after.map(pill).join('')}</div>` : ''}
-  </details><details><summary>Your clips · ${myClips().filter(x=>x.trick===t.id).length}</summary><div class="row" style="flex-wrap:wrap"><span class="pick">Add a landed clip<input type="file" accept="video/*,image/*" data-kind="landed" aria-label="Add a landed clip"></span><span class="pick alt">Add progress<input type="file" accept="video/*,image/*" data-kind="progress" aria-label="Add a progress clip"></span></div><p class="soft" id="clipMsg" role="status">Clips stay on this device. Keep the originals in your camera roll.</p>${clipGrid(myClips().filter(c => c.trick === t.id))}</details>`;
+  </details><details><summary>Your clips · ${myClips().filter(x=>x.trick===t.id).length}</summary><div class="row" style="flex-wrap:wrap"><span class="pick">Add a landed clip<input type="file" accept="video/*,image/*" data-kind="landed" aria-label="Add a landed clip"></span><span class="pick alt">Add progress<input type="file" accept="video/*,image/*" data-kind="progress" aria-label="Add a progress clip"></span></div><p class="soft" id="clipMsg" role="status">${ACCOUNT.user() && S.backup ? 'New clips back up to your account.' : 'Clips stay on this device unless you back them up or show them on your profile.'} Keep the originals in your camera roll.</p>${clipGrid(myClips().filter(c => c.trick === t.id))}</details>`;
   selectStep(step,false);
   $('prev').onclick=()=>selectStep(step-1);
   $('next').onclick=()=>selectStep(step===steps.length-1?-1:step+1);
@@ -176,13 +181,13 @@ function drawMe() {
   ${stats(S.sport, S.status)}
   <h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Mark a trick as landed and it goes in here. Your rider starts doing it on the mountain too.</p><button data-quick class="main">Add what I can already do</button>'}${landed.length ? '<p><button data-quick>Add more</button></p>' : ''}
   <h2>Setup</h2><dl class="facts">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>${S.sport === 'ski' ? '<p><a href="/gear.html#gear">Edit gear</a></p>' : ''}
-  <h2>Clips</h2>${clipGrid(myClips()) || '<p class="soft">Open any trick to add a video or photo.</p>'}${ACCOUNT.section()}`;
+  <h2>Clips</h2>${clipGrid(myClips()) || '<p class="soft">Open any trick to add a video or photo.</p>'}${ACCOUNT.user() ? `<label class="tick" style="margin-top:12px"><input type="checkbox" id="backup" ${S.backup ? 'checked' : ''}>Back up my clips</label><p class="soft">Backups are private and use your data plan. We remove hidden location details first. <span id="cloudState" role="status">${esc(CLOUD.status())}</span></p>` : ''}${ACCOUNT.section()}`;
 }
 const stats = (sport, status) => `<div class="stats">${TRICKS.attributes(sport, status).map(([a, v]) => `<div><span>${a}</span><span class="num">${v}</span><i style="--v:${v}%"></i></div>`).join('')}</div>`;
 function drawGuest() { // someone's public profile
   const u = guest, h = guestH; if (!u) { $('v-u').innerHTML = `<p class="soft" role="status">${u === null ? 'Loading…' : u === false ? 'This profile is private or doesn’t exist.' : 'No connection. Try again when you have signal.'}</p>`; return; }
   const landed = all.filter(t => t.sport === u.sport && u.status[t.id] === 2).sort((a, b) => b.level - a.level), l = TRICKS.levelOf(u.sport, DISCS[u.disc] ? u.disc : 'all', u.status), kit = (...k) => k.map(x => u.gear[x]).filter(Boolean).join(' '), rows = u.sport === 'ski' ? [['Skis', kit('skiBrand', 'skiModel', 'skiYear')], ['Boots', kit('bootBrand', 'bootModel', 'bootYear')]].filter(r => r[1]) : [];
-  $('v-u').innerHTML = `<h1>${esc(u.name || h)}</h1><p class="soft">@${esc(u.handle)}. ${u.sport === 'ski' ? 'Skier' : 'Snowboarder'}${l ? ', ' + LEVELS[l].toLowerCase() : ''}</p>${stats(u.sport, u.status)}<h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Nothing landed yet.</p>'}${rows.length ? `<h2>Setup</h2><dl class="facts">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : ''}`; }
+  $('v-u').innerHTML = `<h1>${esc(u.name || h)}</h1><p class="soft">@${esc(u.handle)}. ${u.sport === 'ski' ? 'Skier' : 'Snowboarder'}${l ? ', ' + LEVELS[l].toLowerCase() : ''}</p>${stats(u.sport, u.status)}<h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Nothing landed yet.</p>'}${u.clips?.length ? `<h2>Clips</h2>${clipGrid(u.clips.map(online))}` : ''}${rows.length ? `<h2>Setup</h2><dl class="facts">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : ''}`; }
 function openGuest(h) { guest = null; guestH = h; ACCOUNT.profile(h).then(r => r.ok ? r : r.status === 404 ? false : undefined, () => undefined).then(r => { if (guestH !== h) return; guest = r; if (view === 'u') { drawGuest(); redraw(); } }); }
 const draw = { ride: drawRide, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest };
 function route() { if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
@@ -215,7 +220,15 @@ function editSheet() {
   ${Object.entries(COL).map(([k, cs]) => `<div class="full"><span class="lab">${{ jacket: 'Jacket', pants: 'Pants', helmet: 'Helmet', skin: 'Skin' }[k]}</span><div class="cols">${cs.map((c, i) => `<label style="--c:${c}"><input type="radio" name="${k}" value="${c}" aria-label="${k} color ${i + 1}" ${S[k] === c ? 'checked' : ''}></label>`).join('')}</div></div>`).join('')}</div><button class="main" style="width:100%">${first ? 'Drop in' : 'Save'}</button></form>`);
 }
 function quickSheet() { openSheet(`<h2>What can you land?</h2><p class="soft">Tick your hardest ones. Each selection counts separately.</p><div>${sportTricks().filter(t => S.disc === 'all' || t.disc === S.disc || t.disc === 'base').map(t => `<label class="t" style="cursor:pointer"><strong>${t.name}</strong><span>${LEVELS[t.level]}</span><em><input type="checkbox" style="width:26px;height:26px;min-height:0;accent-color:var(--hot)" data-q="${t.id}" ${st(t.id) === 2 ? 'checked' : ''}></em></label>`).join('')}</div><p style="position:sticky;bottom:-22px;background:var(--bg);padding:12px 0;margin:0"><button data-shut class="main" style="width:100%">Done</button></p>`); }
-function clipSheet(id) { const c = myClips().find(c => c.id === id); if (!c) return; openSheet(`${c.type.startsWith('image') ? `<img src="${c.url}" alt="${esc(byId[c.trick]?.name)}">` : `<video src="${c.url}" controls playsinline autoplay loop muted></video>`}<h2 style="margin-top:14px">${esc(byId[c.trick]?.name)}</h2><p class="soft">${c.kind === 'landed' ? 'Landed' : 'Progress'}, ${new Date(c.at).toLocaleDateString()}</p><div class="row"><button data-shut class="main">Close</button><button data-del="${c.id}">Delete clip</button></div>`); }
+let clipUrl = ''; sheet.addEventListener('close', () => { if (clipUrl) URL.revokeObjectURL(clipUrl); clipUrl = ''; });
+async function clipSheet(id) {
+  const own = view !== 'u', c = own ? myClips().find(c => c.id === id) : guest?.clips?.map(online).find(c => c.id === id); if (!c) return; const name = esc(byId[c.trick]?.name), image = c.type.startsWith('image'); let src = `/api/clip/${c.id}`;
+  if (!c.away) { const d = await CLIPS.bytes(id).catch(() => null); if (!d) return; src = clipUrl = URL.createObjectURL(new Blob([d], { type: c.type })); }
+  const r = CLOUD.find(id), me = ACCOUNT.user(), no = CLOUD.problem(id), when = c.at ? `, ${new Date(c.at).toLocaleDateString()}` : '';
+  const share = !own ? '' : me ? `<label class="tick"><input type="checkbox" id="showClip" data-id="${c.id}" ${(r ? r.shown : c.show) ? 'checked' : ''}>Show on my profile</label><p class="soft" id="showMsg" role="status">${no ? `This clip isn’t backed up: ${no}.` : r ? 'Backed up.' : c.show ? 'It shows once it has uploaded.' : 'Only on this phone.'}${me.public ? '' : ' Your profile is private, so nobody else can see it.'}</p>` : '<p class="soft">Sign in on the Me tab to back up clips or show them on your profile.</p>';
+  openSheet(`${image ? `<img src="${src}" alt="${name}">` : `<video src="${src}" controls playsinline autoplay loop muted></video>`}<p class="msg" id="playMsg" role="alert"></p><h2>${name}</h2><p class="soft">${c.kind === 'landed' ? 'Landed' : 'Progress'}${when}</p>${share}<div class="row"><button data-shut class="main">Close</button>${own ? `<button data-del="${c.id}">Delete clip</button>` : ''}</div>`);
+  sheet.querySelector('video,img').onerror = () => { const m = $('playMsg'); if (m) m.textContent = navigator.onLine ? 'This phone can’t play this clip.' : 'No connection. Try again when you have signal.'; };
+}
 
 /* ---------- events ---------- */
 // Award progress only for the selected trick.
@@ -242,13 +255,16 @@ document.addEventListener('click', async e => {
   }
   else if (d.d) { category=d.d; drawTricks(); } else if (b.closest('#sport')) { S.sport = d.v; save(); drawTricks(); redraw(); }
   else if (b.closest('.wide')) { setStatus(trickId, +d.v); drawTrick(); $('s-' + d.v).focus({ preventScroll: true }); }
-  else if (d.del) { if (d.sure) { try { await CLIPS.remove(d.del); clips = clips.filter(c => c.id !== d.del); shut(); draw[view](); } catch { b.textContent = 'Couldn’t delete it'; } } else { d.sure = 1; b.textContent = 'Tap again to delete'; } }
+  else if (d.del) { if (d.sure) { try { await CLOUD.remove(d.del); await CLIPS.remove(d.del); clips = clips.filter(c => c.id !== d.del); shut(); draw[view](); } catch { b.textContent = 'Couldn’t delete. Try with signal'; } } else { d.sure = 1; b.textContent = 'Tap again to delete'; } }
 });
 $('assist').onclick=()=>{S.manual=!S.manual; W?.manual(S.manual); save();drawRide();};
 $('hello').onclick = () => location.hash = 'me';
 $('pause').onclick = () => { W?.still(false); paused = !paused; $('pause').textContent = paused ? 'Ride' : 'Pause'; W?.run(!paused); };
 $('pick').onclick = () => { const o = sportTricks().filter(t => ['jump', 'rail'].includes(t.motion.kind)); openSheet(`<h2>What should your rider do?</h2><p class="soft">It happens on the next matching jump or rail.</p><div class="pills" style="margin:14px 0">${bag().length ? '<button data-pick="">From my bag</button>' : ''}${o.map(t => `<button data-pick="${t.id}">${t.name}</button>`).join('')}</div><button data-shut>Close</button>`); };
 sheet.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { S.pick = b.dataset.pick; save(); shut(); drawRide(); } });
+$('v-me').addEventListener('change', e => { if (e.target.id === 'backup') { S.backup = e.target.checked; save(); CLOUD.run(); } });
+sheet.addEventListener('change', async e => { const t = e.target; if (t.id !== 'showClip') return; const on = t.checked, m = $('showMsg'); t.disabled = true;
+  try { const there = CLOUD.find(t.dataset.id); await CLOUD.show(t.dataset.id, on); m.textContent = !on ? 'Hidden from your profile.' : !there ? 'Uploading. It shows when that’s done.' : ACCOUNT.user()?.public ? 'It’s on your profile.' : 'It will show if you make your profile public.'; } catch { t.checked = !on; m.textContent = 'That didn’t save. Try again when you have signal.'; } t.disabled = false; });
 sheet.addEventListener('change', e => { if (e.target.dataset.q) { setStatus(e.target.dataset.q, e.target.checked ? 2 : 0); sheet.querySelectorAll('[data-q]').forEach(x => x.checked = st(x.dataset.q) === 2); draw[view](); } });
 sheet.addEventListener('submit', e => { if (e.target.id !== 'edit') return; e.preventDefault(); const v = id => $(id).value.trim(), n = id => { const x = parseFloat(v(id)); return isFinite(x) && x > 0 ? x : null; };
   S.name = v('e-name'); S.sport = v('e-sport'); S.disc = v('e-disc'); S.goofy = v('e-goofy') === '1'; S.boardLen = n('e-board'); Object.keys(COL).forEach(k => { const r = sheet.querySelector(`[name=${k}]:checked`); if (r) S[k] = r.value; }); S.ready = true; save();
@@ -256,7 +272,7 @@ sheet.addEventListener('submit', e => { if (e.target.id !== 'edit') return; e.pr
   shut(); draw[view](); redraw(); });
 $('v-trick').addEventListener('change', async e => { const f = e.target.files?.[0], kind = e.target.dataset.kind; if (!f) return; const id = trickId, msg = $('clipMsg');
   if (!/^(video|image)\//.test(f.type || 'video/')) return msg.textContent = 'That isn’t a photo or video.'; if (f.size > 250e6) return msg.textContent = 'That file is over 250 MB. Trim it and try again.'; msg.textContent = 'Saving…';
-  try { clips.unshift(await CLIPS.add(f, id, kind, ACCOUNT.owner())); if (kind === 'landed') setStatus(id, 2); else if (!st(id)) setStatus(id, 1); if (view === 'trick') {drawTrick(); $('clipMsg').closest('details').open=true;} } catch { msg.textContent = 'There wasn’t room to save that. Free up space or trim the clip.'; } });
+  try { clips.unshift(await CLIPS.add(f, id, kind, ACCOUNT.owner())); CLOUD.run(); if (kind === 'landed') setStatus(id, 2); else if (!st(id)) setStatus(id, 1); if (view === 'trick') {drawTrick(); $('clipMsg').closest('details').open=true;} } catch { msg.textContent = 'There wasn’t room to save that. Free up space or trim the clip.'; } });
 $('filter').onclick=filterSheet;
 function scrub(n,relative=false){W?.scrub(n,relative); $('play').textContent='Play';}
 $('timeline').oninput=e=>scrub(e.target.value/1000);
@@ -287,7 +303,10 @@ $('play').onclick = () => { const p = !W.paused(); W.pauseDemo(p); $('play').tex
 $('slow').onclick = () => { const on = $('slow').getAttribute('aria-pressed') !== 'true'; $('slow').setAttribute('aria-pressed', on); W.slow(on); };
 document.addEventListener('visibilitychange', () => { if (W) W.run(!document.hidden && view !== 'tricks' && !(view === 'ride' && paused) && !W.isStill()); });
 addEventListener('hashchange', route); route(); ACCOUNT.boot();
-CLIPS.all().then(c => { clips = c; if (c.length && view !== 'ride') draw[view](); }).catch(() => {});
+CLIPS.all().then(async c => { clips = c; if (c.length) redrawClips(); CLOUD.run();
+  for (const x of c) if (x.thumb === undefined) { const d = await CLIPS.bytes(x.id); if (d) await patchClip(x.id, { thumb: await CLIPS.thumb(d, x.type) }); redrawClips(); } // clips saved before thumbnails
+}).catch(() => {});
+addEventListener('online', () => CLOUD.refresh());
 start3d().then(() => $('demoBar').hidden = view !== 'trick' || !W);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready)

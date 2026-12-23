@@ -15,6 +15,8 @@ import sw from '../public/sw.js';
 import three from '../public/vendor/three-0.170.0.module.min.js';
 import manifest from '../public/manifest.webmanifest';
 import sync from '../public/sync.js';
+import cloud from '../public/cloud.js';
+import strip from '../public/strip.js';
 import account from '../public/account.js';
 import { api } from './api.js';
 import icon from '../public/icon.png';
@@ -23,7 +25,7 @@ const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = '
 const FILES = {
   '/': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
   '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/clips.js': [clips, JS],
-  '/sync.js': [sync, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/world.js': [world, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
+  '/sync.js': [sync, JS], '/cloud.js': [cloud, JS], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/world.js': [world, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
   '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png']
 };
 export default {

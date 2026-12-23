@@ -7,7 +7,7 @@ A phone-first web app for skiers and snowboarders. Live at https://ski-din-calcu
 - **Gear**: ski DIN calculator, boot and ski library, ski fit and binding setup.
 - **Me**: your rider, attributes, bag of tricks and clips.
 
-The app works without an account. Signing in with an emailed link or code saves the profile and gear (including height, weight and age if entered) to a Cloudflare D1 database. Profiles start private. Clips always stay in the browser.
+The app works without an account. Signing in with an emailed link or code saves the profile and gear (including height, weight and age if entered) to a Cloudflare D1 database. Profiles start private. Clips stay in the browser unless someone turns on backup or shows one on their profile. Hidden location details are removed on the phone before upload.
 
 ## Code
 
@@ -22,6 +22,8 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/gear.html`, `app.js`, `styles.css` | Gear page |
 | `src/api.js` | Accounts: sign-in, saved data, public profiles |
 | `public/account.js`, `sync.js` | Sign-in screens, and joining changes from two devices |
+| `src/clips.js` | Clip uploads, limits and who may watch. Files are in the private `laps-clips` R2 bucket. |
+| `public/cloud.js`, `strip.js` | Resumable backup, and removing location details from videos |
 | `public/din.js` | DIN chart and maths |
 | `public/gear.js` | Ski and boot library. One line per brand. |
 | `public/sw.js` | Offline support. Add new files to its list and to `src/worker.js`. |
