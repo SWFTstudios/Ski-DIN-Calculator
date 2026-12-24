@@ -22,6 +22,9 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/stills.js` | The still under each body-position tip: which side it is taken from and what is drawn on it. `snapshot()` in `world.js` takes it |
 | `public/pov.js`, `headcam.js` | The helmet view: what the rider looks for, and how the head, neck and eyes move to find it |
 | `public/body.js` | The rider's smooth body, sculpted once per size and bent by the joints in `rider.js` |
+| `public/kit.js` | Helmet, goggles, mitts, boots, bindings, skis and board. |
+| `public/wear.js` | Hats and extras: beanies, caps, bags, chain, scarf, fox tail and the rest |
+| `public/wardrobe.js` | The list of every skin and piece. Add one here, then run `node tools/thumbs.mjs` to redraw its picture |
 | `public/coach.js` | Body position cues for each phase, for skis and snowboard |
 | `public/freeride.js` | The ride physics in metres, seconds and kilograms: gravity, drag, friction, pops, landings, rail balance, scoring, and the robots' decisions |
 | `public/keys.js`, `keys.css` | Keyboard riding: turns held keys into the same signals as the two pads, plus the shortcuts, hint bar and key list |

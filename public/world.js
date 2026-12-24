@@ -74,7 +74,7 @@ export function makeWorld(canvas, { hud, labels, input }) {
   const addRider = o => { const r = makeRider(o); r.shadow = new THREE.Mesh(shGeo, shMat); r.root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); (mode === 'ride' ? scene : hill).add(r.root, r.shadow); return r; };
 
   /* ---------- state ---------- */
-  let lit = '', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
+  let focus = '', lit = '', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
   const P = spawn(course, 4, 0); let lastAir = 0;
   let view = 'mid', left = null; const gaze = makeLook(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye';
   // Skis or board on your feet, or lying in the snow where you stepped out of them.
@@ -148,9 +148,9 @@ export function makeWorld(canvas, { hud, labels, input }) {
       snap=false;if(left)left.visible=true;
       mountain.update(P.s, dt);
     } else if (mode === 'show') {
-      orbit.a += orbit.v * real; orbit.v *= .94; if (!orbit.drag && !still) orbit.a += real * .25; const s = 20, bob = Math.sin(clock * 1.8) * .025;
-      me.pose({ crouch: .2 + bob, arms: .28 + bob, wide: .6, look: me.board ? 1.05 * (me.o.goofy ? -1 : 1) : 0 }); me.root.position.set(0, 0, s); me.root.rotation.set(0, 0, 0); me.spin.rotation.set(0, 0, 0); shadow(me);
-      const d = me.H * (tall ? 2.5 : cam.aspect > 1.4 ? 1.95 : 2.1), y = me.H * .5; aim(Math.sin(orbit.a) * d, y + .55, s + Math.cos(orbit.a) * d, 0, y, s, snap ? 1 : 1 - Math.exp(-real * 10)); layout(s);
+      orbit.a += orbit.v * real; orbit.v *= .94; if (!orbit.drag && !still) orbit.a += real * (focus ? Math.cos(clock * .6) * .35 : .25); const s = 20, bob = Math.sin(clock * 1.8) * .025;
+      const idle = Math.sin(clock * .75); me.pose({ crouch: .24 + bob, arms: .2 + bob, wide: .6, hipX: idle * .02, tilt: idle * -.05, twist: Math.sin(clock * .5) * .12, nod: Math.sin(clock * 1.5) * .03, look: (me.board ? .85 * (me.o.goofy ? -1 : 1) : 0) + Math.sin(clock * .43) * .22 }); me.root.position.set(0, 0, s); me.root.rotation.set(0, 0, 0); me.spin.rotation.set(0, 0, 0); shadow(me);
+      const near = focus === 'head' ? [.62, .86] : focus === 'feet' ? [1.25, .16] : null, d = me.H * (near ? near[0] * (cam.aspect < .8 ? 1.25 : 1) : tall ? 2.5 : cam.aspect > 1.4 ? 1.95 : 2.1), y = me.H * (near ? near[1] : .5); aim(Math.sin(orbit.a) * d, y + (focus === 'head' ? .12 : focus === 'feet' ? .9 : .55), s + Math.cos(orbit.a) * d, 0, y, s, snap ? 1 : 1 - Math.exp(-real * 10)); layout(s);
     } else if (demo) {
       const { m, lo, hi } = demo;
       if (!demo.pause) {
@@ -174,6 +174,7 @@ export function makeWorld(canvas, { hud, labels, input }) {
     }
     for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; q[1] -= 9.8 * dt; pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = true;
     hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = !hill.visible; far.position.copy(cam.position); far.rotation.y = 0;
+    if (!still) { me.cloth(dt); if (mode === 'ride') bots.forEach(b => b.r.root.visible && b.r.cloth(dt)); }
     me.root.getWorldPosition(feet); light.follow(feet);
     gl.render(scene, cam); drawLabels(); pace(real);
   }
@@ -206,7 +207,8 @@ export function makeWorld(canvas, { hud, labels, input }) {
     view(v) { if (VIEWS.includes(v) && v !== view) { view = v; gaze.a = gaze.e = 0; snap = true; lens(); if (!running && me) once(); } return view; },
     look(x, y) { gaze.x = x; gaze.y = y; },
     boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); },
-    setMe(o) { me && (me.shadow.removeFromParent(), me.dispose()); me = addRider(o); if (mode === 'demo') me.show(lit); lens(); if (!running) once(); },
+    setMe(o) { const old = me; me = addRider(o); old && (old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
+      if (mode === 'demo') me.show(lit); lens(); if (!running) once(); },
     setBots(list) { bots = list.map((b, i) => { const o = { ...b, r: addRider(b), wait: 3 + i * 5, bag: b.air }; o.p = start(o, 26 + i * 34, b.lane); o.p.v = 7; o.r.shadow.visible = false; return o; }); if (mode !== 'ride') bots.forEach(b => b.r.root.visible = b.r.shadow.visible = false); },
     ride() {
       mode='ride';me?.show(lit='');clearDemo();speed=1;snap=true;
@@ -230,7 +232,8 @@ export function makeWorld(canvas, { hud, labels, input }) {
     load(x,y,tweak){if(running)loadPad(P,x,y,course,tweak);},
     release(){if(mode==='ride' && running && (P.held||P.flick)) release(P);},
     cancel(){neutral(P);gaze.x=gaze.y=0;},
-    show() { mode = 'show'; dressed(); me?.show(lit = ''); if (me) hill.add(me.root, me.shadow); clearDemo(); speed = 1; hideBots(); orbit.a = me?.board ? -.9 : .45; snap = true; if (!running) once(); },
+    focus(part) { if (part && part !== focus) { orbit.a = me?.board ? -.9 : .3; orbit.v = 0; } focus = part; if (!running) once(); }, // the wardrobe looks closer at the head or the feet
+    show() { mode = 'show'; focus = ''; dressed(); me?.show(lit = ''); if (me) hill.add(me.root, me.shadow); clearDemo(); speed = 1; hideBots(); orbit.a = me?.board ? -.9 : .45; snap = true; if (!running) once(); },
     demo(m, update) { speed = 1; clearDemo(); mode = 'demo'; dressed(); if (me) hill.add(me.root, me.shadow); hideBots(); const k = m.box || m.kind === 'rail' ? 'rail' : m.kind; demo = { m: {...m, guide:true}, update, lo:0, hi:RUN[m.kind] || 30, pan:0, lift:0, elevation:.22, zoom:1, d: 0, g: ['jump', 'rail', 'drop', 'bumps', 'gates', 'pipe'].includes(k) ? feature(k, m) : m.bumps ? feature('bumps') : m.trees ? feature('trees') : null }; orbit.a = ['carve', 'gates', 'leaf', 'powder', 'short', 'bumps', 'wedge', 'slip', 'switch'].includes(m.kind) ? .55 : m.kind === 'pipe' ? -.75 * m.side : 1.25; snap = true; if (still) { demo.d = m.kind === 'jump' ? 13.5 : m.kind === 'rail' ? 13 : 12; demo.pause = true; } if (!running) once(); },
     eye(mode,drawEye) {
       if(!demo)return;

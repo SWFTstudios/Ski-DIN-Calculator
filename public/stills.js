@@ -1,7 +1,7 @@
 /* The still that opens under each body-position tip. It is a photo of your own rider at that moment, taken from the side that shows
    the tip best, with the thing the tip talks about drawn on top. world.js takes the photo; this file frames it and marks it up. */
 import * as T from './vendor/three-0.170.0.module.min.js';
-const V = (...p) => new T.Vector3(...p), UP = V(0, 1, 0), INK = '#101a3c', YELLOW = '#ffd400', BLUE = '#2f6bff', HOT = '#ff4a17';
+const V = (...p) => new T.Vector3(...p), UP = V(0, 1, 0), INK = '#14181b', YELLOW = '#ffd400', BLUE = '#2f6bff', HOT = '#ff5a3c';
 
 // Where the photographer stands, in rider terms: [to the rider's left, up, in front], then how far away in body heights.
 const SHOTS = {
@@ -81,7 +81,7 @@ export function draw(g, w, h, cam, r, p, part, phase, target, spin = 1) {
   const used = [];
   // `dx,dy` is the way an arrow points: the words go past its tip instead of over it.
   const label = (text, x, y, bg = INK, ink = '#fff', dx = 0, dy = 0) => {
-    g.font = `600 ${26 * k}px "Instrument Sans",system-ui,sans-serif`; const tw = g.measureText(text).width + 24 * k, th = 40 * k; if (dx || dy) { x += dx * (tw / 2 + 24 * k); y += dy * (th / 2 + 24 * k); }
+    g.font = `600 ${26 * k}px Archivo,system-ui,sans-serif`; const tw = g.measureText(text).width + 24 * k, th = 40 * k; if (dx || dy) { x += dx * (tw / 2 + 24 * k); y += dy * (th / 2 + 24 * k); }
     x = Math.max(8 * k, Math.min(w - tw - 8 * k, x - tw / 2)); y = Math.max(8 * k, Math.min(h - th - 8 * k, y - th / 2));
     for (const u of used) if (x < u[0] + u[2] && x + tw > u[0] && y < u[1] + th + 6 * k && y + th + 6 * k > u[1]) y = u[1] + th + 8 * k > h - th ? u[1] - th - 8 * k : u[1] + th + 8 * k;
     used.push([x, y, tw]); g.fillStyle = bg; g.beginPath(); g.roundRect(x, y, tw, th, 10 * k); g.fill(); g.fillStyle = ink; g.textBaseline = 'middle'; g.fillText(text, x + 12 * k, y + th / 2 + k);
