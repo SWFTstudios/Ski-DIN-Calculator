@@ -673,7 +673,7 @@ export function animateRide(p,r,course){
   // Nobody holds still: the weight drifts from foot to foot and the eyes wander, on clocks that never quite line up.
   const drift=(Math.sin(p.sway*.31)+.6*Math.sin(p.sway*.73+1.3))/1.6*(air||rail?0:1), gaze=(Math.sin(p.sway*.17+2)+.7*Math.sin(p.sway*.41))/1.7*(air||rail?0:1);
   // As one turn ends and the next begins, the pole on the new inside reaches forward and touches the snow.
-  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0}, gone=p.sway-m.sway;
+  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0,tweak:0}, gone=p.sway-m.sway;
   // Joints fire in order. Landing, the knees give first and the back folds after them. Popping, the chest rises first and the legs push last.
   // `snap` is how far the legs are ahead of the back: + while they fold, - while they push.
   if(gone>0){const dt=Math.min(.1,gone/(2.8+p.v*.15));m.flex+=(p.flex-m.flex)*(1-Math.exp(-6*dt));
@@ -681,6 +681,8 @@ export function animateRide(p,r,course){
     const want=air?clamp(p.spin*.05,-.45,.45)*clamp(p.left*3.5-.35,0,1):board&&!rail?clamp(p.rate*.22,-.24,.24):0;
     m.lead+=(want-m.lead)*(1-Math.exp(-9*dt));
     const quick=p.flex-m.flex, arms=p.windup?-.5:clamp(-quick*(quick<0?4:1.6),-.5,1)*(1-tuck);
+    // Once the hand is on, keep pushing the grab further. Let it back in when the ground comes up.
+    const hold=Math.max(0,...Object.values(p.holds));m.tweak+=((hold>.7&&p.left>.3?1:0)-m.tweak)*(1-Math.exp(-(hold>.7&&p.left>.3?6:9)*dt));
     m.swing+=(arms-m.swing)*(1-Math.exp(-14*dt));}
   const snap=clamp(p.flex-m.flex,-.4,.4), tight=air?clamp(Math.abs(p.spin)/10,0,1)*clamp(p.left*4-.6,0,1):0;
   if(gone>0){const speed=clamp((p.edge-m.edge)/gone*2.8,-3,3);m.to+=(speed-m.to)*Math.min(1,gone*3);m.edge=p.edge;m.sway=p.sway;}
@@ -693,7 +695,7 @@ export function animateRide(p,r,course){
     // The upper body stays taller than the skis in a turn and counters a wobble on a rail.
     tilt:rail?p.tip*.42:board?lean*.25*side:lean*.62*(back?-1:1)-stride*.17-.02*drift, twist:board?0:rail?-.78*Math.sin(p.yaw):(back?.5:-p.turn*.45-stride*.16)+.035*drift,
     look:.09*gaze+(board?side*1.05:rail?-.72*Math.sin(p.yaw):Math.cos(p.heading)<0?1.2:clamp(p.rate*.32,-.5,.5)),
-    holds:p.holds,float:p.reach,reach:over
+    holds:p.holds,tweak:m.tweak,float:p.reach,reach:over
   };
   // Follow the slope at each boot, leaving the torso free to absorb the
   // difference. On a board the feet share a deck, never two separate lifts.

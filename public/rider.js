@@ -12,40 +12,42 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) 
    One line per grab, sized for a 175 cm rider and scaled to the real one. +x is the rider's left, +z the tips or toe side.
    Skis: L and R are [x, y, z, pitch (+ lifts the tails), yaw (+ tips left), roll]. Hands: hl and hr are [ski, edge (1 outside, -1 inside), how far along (-1 tail, 1 tip)].
    Board: B is the whole board in the same form (roll + lifts the nose). Hands: back and front are [edge (1 toe, -1 heel), how far along]. Written for regular and mirrored for goofy.
+   twist turns the shoulders and hips turns the pelvis the other way, which is what makes a grab look tweaked: + is to the rider's left.
+   lean folds forward, tilt drops the right shoulder, cr pulls the knees up.
    The skis are then pulled the last few centimetres so the hand really touches, whatever the rider's size. */
 const GRABS = {
   ski: {
-    eagle:    { name: 'Spread eagle', pts: 60, cr: .02, lean: -.12, L: [.62, .06, .02, -.12, .1, .82], R: [-.62, .06, .02, -.12, -.1, -.82], free: 1.3 },
-    daffy:    { name: 'Daffy', pts: 90, cr: .02, lean: -.12, L: [.12, .13, .62, -.95, 0, 0], R: [-.12, .1, -.56, 1, 0, 0], free: 1.1 },
-    seaman:   { name: 'Screamin’ seaman', pts: 160, cr: .06, lean: .02, L: [-.3, 0, .2, -.2, -.06, -.36], R: [.3, 0, -.18, .2, .06, .36], free: 1.25 },
-    genie:    { name: 'Genie', pts: 230, cr: .7, lean: .27, tilt: .2, L: [-.26, .29, .19, -.18, -.11, -.42], R: [.28, .04, -.2, .2, .1, .4], hr: ['L', -1, .22] },
-    safety:   { name: 'Safety', pts: 100, cr: .95, lean: -.15, tilt: .26, twist: -.1, L: [.15, .14, .05, 0, .04, 0], R: [-.17, .28, 0, .04, -.08, -.22], hr: ['R', 1, -.06] },
-    liukang:  { name: 'Liu Kang', pts: 200, cr: .7, lean: -.2, tilt: .34, twist: -.1, L: [.5, .06, .42, -.5, .16, .62], R: [-.15, .34, -.08, .16, -.06, -.2], hr: ['R', 1, -.08] },
-    mute:     { name: 'Mute', pts: 110, cr: .9, lean: .19, tilt: .06, twist: .42, L: [.05, .27, .1, -.19, -.36, -.11], R: [-.08, .2, -.02, .06, .34, .08], hr: ['L', 1, .24] },
-    octo:     { name: 'Octograb', pts: 300, cr: .61, lean: .08, twist: .3, L: [-.01, .48, -.36, -.5, -.2, -.38], R: [.2, .32, .11, .58, -.1, .34], hr: ['L', -1, .84], hl: ['R', 1, -.8] },
-    japan:    { name: 'Japan', pts: 170, cr: .66, lean: -.12, tilt: .24, twist: -.16, L: [.04, .42, -.42, .72, .34, .2], R: [-.18, .02, .26, -.2, -.04, -.1], hr: ['L', -1, -.06] },
-    critical: { name: 'Critical', pts: 180, cr: .92, lean: .16, tilt: .05, twist: .3, L: [.12, .27, .05, -.26, -.06, .06], R: [-.17, .16, -.03, .05, -.1, -.1], hr: ['L', -1, .42] },
-    nose:     { name: 'Nose', pts: 150, cr: .06, lean: .81, twist: .22, L: [.13, .12, .42, -.46, .02, 0], R: [-.13, .05, .36, -1.08, .03, -.02], hr: ['R', 1, .93] },
+    eagle:    { name: 'Spread eagle', pts: 60, cr: .02, lean: -.24, L: [.66, .08, .02, -.16, .16, .9], R: [-.66, .08, .02, -.16, -.16, -.9], free: 1.38 },
+    daffy:    { name: 'Daffy', pts: 90, cr: .02, lean: -.16, twist: .3, hips: -.2, L: [.12, .13, .62, -1.02, 0, 0], R: [-.12, .12, -.56, 1.1, 0, 0], free: 1.15 },
+    seaman:   { name: 'Screamin’ seaman', pts: 160, cr: .06, lean: -.06, twist: .34, hips: -.4, L: [-.32, 0, .2, -.24, -.2, -.42], R: [.32, 0, -.18, .24, .2, .42], free: 1.32 },
+    genie:    { name: 'Genie', pts: 230, cr: .74, lean: .34, tilt: .32, twist: .4, hips: -.3, L: [-.26, .32, .19, -.22, -.3, -.5], R: [.3, .04, -.2, .26, .3, .5], hr: ['L', -1, .22] },
+    safety:   { name: 'Safety', pts: 100, cr: .98, lean: -.08, tilt: .42, twist: -.42, hips: .34, L: [.2, .18, .05, -.08, .38, -.12], R: [-.14, .31, 0, .06, .3, -.24], hr: ['R', 1, -.06] },
+    liukang:  { name: 'Liu Kang', pts: 200, cr: .74, lean: -.2, tilt: .46, twist: -.42, hips: .3, L: [.54, .1, .42, -.56, .28, .74], R: [-.14, .35, -.08, .2, .08, -.26], hr: ['R', 1, -.08] },
+    mute:     { name: 'Mute', pts: 110, cr: 1, lean: .3, tilt: .2, twist: .82, hips: -.4, L: [.07, .33, .1, -.16, -.54, .06], R: [-.1, .22, 0, 0, .68, .12], hr: ['L', 1, .24] },
+    octo:     { name: 'Octograb', pts: 300, cr: .66, lean: .12, tilt: .12, twist: .5, hips: -.25, L: [-.01, .48, -.36, -.5, -.24, -.38], R: [.2, .32, .11, .58, -.1, .5], hr: ['L', -1, .84], hl: ['R', 1, -.8] },
+    japan:    { name: 'Japan', pts: 170, cr: .7, lean: -.24, tilt: .38, twist: -.52, hips: .36, L: [.04, .43, -.42, .84, .56, .34], R: [-.18, .04, .26, -.28, .1, -.16], hr: ['L', -1, -.06] },
+    critical: { name: 'Critical', pts: 180, cr: .96, lean: .26, tilt: .16, twist: .68, hips: -.4, L: [.1, .31, .05, -.34, -.34, -.12], R: [-.18, .19, -.03, .06, -.4, -.24], hr: ['L', -1, .42] },
+    nose:     { name: 'Nose', pts: 150, cr: .06, lean: .82, tilt: .14, twist: .5, hips: -.3, L: [.15, .12, .1, -.1, .2, .1], R: [-.13, .05, .36, -1.1, .03, -.02], hr: ['R', 1, .93] },
     truck:    { name: 'Truck driver', pts: 260, cr: 0, lean: .97, L: [.15, .05, .345, -1.02, 0, 0], R: [-.15, .05, .345, -1.02, 0, 0], hr: ['R', 1, .93], hl: ['L', 1, .93] },
-    tail:     { name: 'Tail', pts: 140, cr: .5, lean: -.34, tilt: .22, twist: -.42, L: [.13, .1, -.02, .3, 0, 0], R: [-.17, .28, -.3, .78, .04, -.1], hr: ['R', 1, -.72] },
-    dubtail:  { name: 'Double tail', pts: 250, cr: .4, lean: -.46, L: [.16, .28, -.34, .86, -.04, .08], R: [-.16, .28, -.34, .86, .04, -.08], hr: ['R', 1, -.72], hl: ['L', 1, -.72] },
-    blunt:    { name: 'Blunt', pts: 170, cr: .38, lean: -.42, tilt: .2, twist: -.45, L: [.13, .12, -.08, .5, 0, 0], R: [-.17, .34, -.38, 1.12, .02, -.08], hr: ['R', 1, -.97] },
-    dubblunt: { name: 'Double blunt', pts: 290, cr: .3, lean: -.56, L: [.17, .36, -.42, 1.2, -.03, .08], R: [-.17, .36, -.42, 1.2, .03, -.08], hr: ['R', 1, -.97], hl: ['L', 1, -.97] },
-    cuban:    { name: 'Cuban', pts: 210, cr: .44, lean: -.42, tilt: .2, twist: -.6, L: [.06, .36, -.36, 1.08, .32, .1], R: [-.18, .08, .1, .16, 0, -.05], hr: ['L', -1, -.94] },
-    stale:    { name: 'Stalefish', pts: 230, cr: .66, lean: -.36, tilt: .24, twist: -.72, L: [.04, .42, -.38, .78, .46, .3], R: [-.18, .1, .1, .2, .1, -.05], hr: ['L', 1, -.46] }
+    tail:     { name: 'Tail', pts: 140, cr: .56, lean: -.4, tilt: .36, twist: -.74, hips: .42, L: [.16, .1, .08, .12, .26, .06], R: [-.15, .3, -.3, .84, .26, -.2], hr: ['R', 1, -.72] },
+    dubtail:  { name: 'Double tail', pts: 250, cr: .44, lean: -.54, twist: -.3, hips: .3, L: [.19, .3, -.34, .92, .26, 0], R: [-.13, .3, -.34, .92, .34, -.16], hr: ['R', 1, -.72], hl: ['L', 1, -.72] },
+    blunt:    { name: 'Blunt', pts: 170, cr: .42, lean: -.46, tilt: .34, twist: -.78, hips: .42, L: [.16, .12, .06, .22, .24, .06], R: [-.15, .36, -.38, 1.16, .22, -.18], hr: ['R', 1, -.97] },
+    dubblunt: { name: 'Double blunt', pts: 290, cr: .34, lean: -.62, twist: -.26, hips: .28, L: [.2, .37, -.42, 1.24, .2, 0], R: [-.14, .37, -.42, 1.24, .26, -.14], hr: ['R', 1, -.97], hl: ['L', 1, -.97] },
+    cuban:    { name: 'Cuban', pts: 210, cr: .5, lean: -.46, tilt: .34, twist: -.86, hips: .4, L: [.06, .37, -.36, 1.12, .54, .22], R: [-.2, .08, .16, -.04, -.12, -.14], hr: ['L', -1, -.94] },
+    stale:    { name: 'Stalefish', pts: 230, cr: .7, lean: -.4, tilt: .38, twist: -.94, hips: .42, L: [.04, .43, -.38, .84, .6, .34], R: [-.2, .1, .16, 0, -.1, -.14], hr: ['L', 1, -.46] }
   },
   board: {
-    shifty:   { name: 'Shifty', pts: 60, cr: .47, lean: 0, twist: -.42, B: [.03, .09, .01, .05, .81, -.03], free: 1.1 },
-    nose:     { name: 'Nose', pts: 140, cr: .76, lean: .1, tilt: -.3, twist: 0, B: [-.09, .29, .08, .05, -.03, .39], front: [0, .97] },
-    rocket:   { name: 'Rocket', pts: 250, cr: .44, lean: .24, tilt: -.38, twist: -.5, B: [-.21, .35, -.03, -.06, .07, .66], front: [-1, .88], back: [1, .88] },
-    crail:    { name: 'Crail', pts: 180, cr: .77, lean: .52, tilt: -.16, twist: -.45, B: [-.15, .26, .06, -.05, .01, .19], back: [1, .62] },
-    indy:     { name: 'Indy', pts: 100, cr: 1, lean: -.02, tilt: .1, B: [.02, .3, .04, -.1, 0, 0], back: [1, -.04] },
-    truck:    { name: 'Truck driver', pts: 260, cr: 1.05, lean: .06, twist: 0, B: [0, .34, .02, 0, 0, 0], back: [1, -.1], front: [-1, .1] },
-    stale:    { name: 'Stalefish', pts: 170, cr: .95, lean: -.3, tilt: .24, twist: -.3, B: [.05, .34, -.08, .25, 0, -.05], back: [-1, -.1] },
-    tail:     { name: 'Tail', pts: 130, cr: .76, lean: .05, tilt: .3, B: [.09, .29, .08, .05, .03, -.39], back: [0, -.97] },
-    method:   { name: 'Method', pts: 190, cr: .5, lean: -.75, tilt: -.1, twist: -.2, B: [-.02, .42, -.42, 1.05, -.2, .1], front: [-1, .14] },
-    melon:    { name: 'Melon', pts: 110, cr: 1, lean: -.22, tilt: -.12, twist: .1, B: [0, .32, -.02, .12, 0, 0], front: [-1, .14] },
-    mute:     { name: 'Mute', pts: 110, cr: 1, lean: .02, tilt: -.12, twist: -.12, B: [-.02, .3, .04, -.1, 0, .04], front: [1, .12] }
+    shifty:   { name: 'Shifty', pts: 60, cr: .5, lean: 0, twist: -.68, hips: .4, B: [.03, .1, .01, .08, .96, -.04], free: 1.15 },
+    nose:     { name: 'Nose', pts: 140, cr: .8, lean: .14, tilt: -.46, twist: -.3, hips: .26, B: [-.1, .31, .08, .05, .16, .41], front: [0, .97] },
+    rocket:   { name: 'Rocket', pts: 250, cr: .46, lean: .28, tilt: -.44, twist: -.62, hips: .22, B: [-.21, .36, -.03, -.06, .1, .6], front: [-1, .88], back: [1, .88] },
+    crail:    { name: 'Crail', pts: 180, cr: .82, lean: .56, tilt: -.24, twist: .56, hips: -.3, B: [-.15, .28, .06, -.14, -.24, .3], back: [1, .62] },
+    indy:     { name: 'Indy', pts: 100, cr: 1, lean: .16, tilt: .24, twist: .58, hips: -.38, B: [.05, .33, .06, -.3, -.44, -.24], back: [1, -.04] },
+    truck:    { name: 'Truck driver', pts: 260, cr: 1.05, lean: .1, tilt: .12, twist: 0, B: [.03, .35, .02, 0, -.12, -.16], back: [1, -.1], front: [-1, .1] },
+    stale:    { name: 'Stalefish', pts: 170, cr: .97, lean: -.28, tilt: .34, twist: -.62, hips: .4, B: [.08, .36, -.08, .38, .44, -.24], back: [-1, -.1] },
+    tail:     { name: 'Tail', pts: 130, cr: .8, lean: .1, tilt: .46, twist: .3, hips: -.26, B: [.1, .31, .08, .05, -.16, -.41], back: [0, -.97] },
+    method:   { name: 'Method', pts: 190, cr: .56, lean: -.72, tilt: -.26, twist: .34, hips: -.34, B: [-.04, .44, -.44, 1.28, -.46, .16], front: [-1, .14] },
+    melon:    { name: 'Melon', pts: 110, cr: 1, lean: -.2, tilt: -.28, twist: .56, hips: -.38, B: [-.05, .35, -.04, .34, -.44, .24], front: [-1, .14] },
+    mute:     { name: 'Mute', pts: 110, cr: 1, lean: .16, tilt: -.26, twist: -.58, hips: .38, B: [-.05, .33, .06, -.3, .44, .22], front: [1, .12] }
   }
 };
 /* The grab dial, clockwise from the top, and what a double tap turns each one into. */
@@ -187,7 +189,7 @@ export function makeRider(o) {
   const pair = () => [V(), V()], slackness = () => ({ hand: pair(), elbow: pair(), bend: pair(), knee: pair(), foot: pair(), dangle: [0, 0], hip: V(), lean: 0, twist: 0, tilt: 0, look: 0, nod: 0, poles: false });
   const fist = i => palm.set((i ? 1 : -1) * -.004 * H, -.036 * H, .012 * H).applyQuaternion(hands[i].quaternion).add(hands[i].position); // the middle of the closed hand
   const swingA = V(), swingB = V(), swingC = V(), swingD = V(), palm = V(), STILL = slackness(), aim = {}, tips = pair(), hipAt = V(), trunk = new THREE.Matrix4(), bent = new THREE.Euler(0, 0, 0, 'YXZ'), stem = V(), wrist = new THREE.Euler(); let solve = null, last = 0;
-  const ONE = V(1, 1, 1), girdle = V(), chestTurn = new THREE.Quaternion();
+  const side = V(R.hipW, 0, 0), hipJoint = i => hipAt.clone().addScaledVector(side, i ? -1 : 1), ONE = V(1, 1, 1), girdle = V(), chestTurn = new THREE.Quaternion();
   function pose(p) {
     const board = isBoard && !p.foot; // off the board you walk like anyone else
     body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
@@ -205,7 +207,9 @@ export function makeRider(o) {
     // feet: x y z pitch yaw roll
     const toe = board ? clamp(p.edge || 0, -1, 1) : 0, back_ = clamp(p.back || 0), ptc = p.pitch || [0, 0]; // toe is + on the toe edge, - on the heels
     const own = [1, -1].map((s, i) => board ? [0, rise + (p.heave || 0), 0, 0, 0, -front * (angle + ptc[0])] : [s * wide, rise + (lift[i] || 0), fz[i], angle + (p.tips || 0) + ptc[i], s * (Math.abs(p.skate || 0) * .38 - (p.wedge || 0)), (p.cross || 0) * (i ? 0 : 1)]);
-    const planted = own.map((f, i) => f.map((v, n) => blend(v, g => { const q = board ? g.B[n] * ([0, 4, 5].includes(n) ? flipX : 1) : g[i ? 'R' : 'L'][n]; return n < 3 ? q * size : q; })));
+    // `tweak` is how far a grab is pushed past just holding on. It scales the turning of the body and the skis, not where they are.
+    const push = p.tweak ?? 1, bone = n => n > 3 ? mix(.35, 1, push) : 1;
+    const planted = own.map((f, i) => f.map((v, n) => blend(v, g => { const q = board ? g.B[n] * ([0, 4, 5].includes(n) ? flipX : 1) : g[i ? 'R' : 'L'][n]; return n < 3 ? q * size : q * bone(n); })));
     // Standing on snow, the pose is solved the way a body has to do it. The ankle flexes only as far as the boot lets it, that
     // sets the knee, the knee sets the hips, and the back folds forward just enough to keep your weight over your feet.
     const stand = (1 - K) * (1 - clamp(p.float || 0));
@@ -216,7 +220,8 @@ export function makeRider(o) {
     // in the air the hips stay put and the legs fold up under them
     body.position.y = (p.float || 0) * (pivot - hipY - .05 * H);
     const leanA = mix((.12 + .72 * Math.min(1, cr)) * (board ? .72 : 1), upright * hold + (1 - hold) * .35, stand) + blend((p.lean || 0) - stand * (toe > 0 ? .46 * toe : .16 * toe) - .1 * back_, g => g.lean || 0);
-    const twist = blend(p.twist || 0, g => (g.twist || 0) * flipX), roll = blend(p.tilt || 0, g => (g.tilt || 0) * flipX), look = clamp(p.look || 0, -1.35, 1.35), free = 1 - K, hung = clamp(p.float || 0);
+    const twist = blend(p.twist || 0, g => (g.twist || 0) * flipX * bone(4)), roll = blend(p.tilt || 0, g => (g.tilt || 0) * flipX * bone(4)), swivel = holds.reduce((v, [g, w]) => v + w * (g.hips || 0) * flipX * bone(4), 0),
+      look = clamp((p.look || 0) - .8 * K * (twist - (p.twist || 0)), -1.35, 1.35), free = 1 - K, hung = clamp(p.float || 0);
     aim.lean = leanA; aim.twist = twist; aim.tilt = roll; aim.look = look; aim.K = K; aim.push = p.push || p.reach || 0; aim.hung = hung;
     /* Everything from here on is solved twice when the rider is moving: once for the exact pose, then again with the looseness added. */
     solve = slack => {
@@ -228,7 +233,7 @@ export function makeRider(o) {
        further, and the chest goes past the line so the shoulders end up where the pose wants them. Low down it bends, higher up it twists. */
     stem.copy(hip);
     BACK.forEach(([n, k, turn], i) => {
-      bent.set(lean * (.62 + .62 * k), turned * (.3 + .7 * turn), tip * (.45 + .9 * k) + (p.sway || 0) * (1 - k));
+      bent.set(lean * (.62 + .62 * k), mix(turned * .3 * (1 - K) + swivel, turned, turn), tip * (.45 + .9 * k) + (p.sway || 0) * (1 - k));
       if (i) stem.add(swingD.set(0, (SPINE[i] - SPINE[i - 1]) * L.torso, 0).applyQuaternion(bones[last].quaternion));
       last = n; bones[n].position.copy(stem); bones[n].quaternion.setFromEuler(bent);
     });
@@ -240,6 +245,7 @@ export function makeRider(o) {
     const shoulder = (s, to) => { const at_ = V(s * R.sh * 1.12, L.torso * .88, 0).applyMatrix4(torso.matrix); if (to) { const v = girdle.subVectors(to, at_), far = ease((v.length() / arm - .45) / .55); v.normalize().applyQuaternion(chestTurn);
         at_.add(v.set(-s * .008 * Math.max(0, v.z) * far, .026 * Math.max(0, v.y + .25) * far - .01 * Math.max(0, -v.y - .5) * far, (v.z > 0 ? .024 : .012) * v.z * far).multiplyScalar(H).applyQuaternion(torso.quaternion)); }
       return at_.addScaledVector(o.hand[s > 0 ? 0 : 1], .16 * free); };
+    side.set(R.hipW * Math.cos(swivel), 0, -R.hipW * Math.sin(swivel));
     const setFeet = () => boots.forEach((G, i) => { const s = i ? -1 : 1, f = feet[i];
       G.rotation.set(f[3], f[4], f[5]); G.position.set(f[0], f[1], f[2]);
       if (board) { G.position.add(V(s * wide, 0, 0).applyQuaternion(G.quaternion)); if (!i) { deck.position.set(f[0], f[1], f[2]); deck.quaternion.copy(G.quaternion); } G.quaternion.multiply(q.setFromAxisAngle(UP, s * .18)); }
@@ -257,8 +263,8 @@ export function makeRider(o) {
       (board ? [0, 1] : [0, 1]).forEach(i => { const v = pull[board ? 0 : i]; feet[i][0] += v.x; feet[i][1] += v.y; feet[i][2] += v.z; });
       setFeet();
     }
-    [0, 1].forEach(i => { const s = i ? -1 : 1, h = V(hip.x + s * R.hipW, hip.y, hip.z), an = V(0, base + .16, -.035).applyMatrix4(boots[i].matrix); touch.leg[i] = an.distanceTo(h) / (L.thigh + L.shin * .82);
-      const k = joint(h, an, L.thigh, L.shin * .82, V(s * (board ? .5 : .16 + .3 * back_), .1 + (board ? 1.1 * K : 0), 1).addScaledVector(o.knee[i], 5)); const foot = V(0, base + .07, -.035).applyMatrix4(boots[i].matrix), ahead = V().subVectors(k, h.clone().lerp(foot, .5)); if (ahead.z < .02) ahead.z = .02;
+    [0, 1].forEach(i => { const s = i ? -1 : 1, h = hipJoint(i), an = V(0, base + .16, -.035).applyMatrix4(boots[i].matrix); touch.leg[i] = an.distanceTo(h) / (L.thigh + L.shin * .82);
+      const k = joint(h, an, L.thigh, L.shin * .82, V(s * (board ? .5 : .16 + .3 * back_), .1 + (board ? 1.1 * K : 0), 1).lerp(swingD.set(0, .3, 1).applyQuaternion(boots[i].quaternion), board ? 0 : .45 * K).addScaledVector(o.knee[i], 5)); const foot = V(0, base + .07, -.035).applyMatrix4(boots[i].matrix), ahead = V().subVectors(k, h.clone().lerp(foot, .5)); if (ahead.z < .02) ahead.z = .02;
       const toe = V(0, 0, 1).applyQuaternion(boots[i].quaternion); ahead.normalize().lerp(toe, .35);
       if (!i) tuck.value = 0; tuck.value += .5 * ease((.3 + V().subVectors(k, h).normalize().dot(V(0, 1, 0).applyQuaternion(bones[0].quaternion))) / .7); setBone(2 + i, h, k, ahead); setBone(4 + i, k, foot, ahead); knees[i].copy(k); feetAt[i].copy(foot);
       if(overlay?.layer.visible){
@@ -295,14 +301,19 @@ export function makeRider(o) {
         to.lerp(at(s*R.sh*1.45,L.torso*(.08+.57*swing),H*(swing*.47-.17)),p.push);
       } else if(p.skate) to.z-=s*p.skate*.32;
       if (p.reach) to.lerp(V(s * (wide + .05), base + .2, .05), p.reach);
-      if (K) { // free arm floats out for balance
+      if (K) { // the free arm is thrown up and back, against the grab
         const rest = to.multiplyScalar(1 - K); let miss = 0;
-        for (const [g, w] of holds) { const t = spot(g, s); rest.addScaledVector(t ? t[0] : at(s * (R.sh + .27 * H), L.torso * (g.free || 1.05), -.03 * H), w); if (t) miss += w * Math.max(0, t[0].distanceTo(shoulder(s, t[0])) - arm); }
+        for (const [g, w] of holds) { const t = spot(g, s); rest.addScaledVector(t ? t[0] : g.free ? at(s * (R.sh + .27 * H), L.torso * g.free, -.03 * H) : at(s * (R.sh + .2 * H), L.torso * 1.32, -.13 * H), w); if (t) miss += w * Math.max(0, t[0].distanceTo(shoulder(s, t[0])) - arm); }
         touch.gap[i] = miss;
       } else touch.gap[i] = 0;
       // An elbow only folds one way: back when the arm hangs, down when it reaches out. Without that it can flip as the hand swings past the hip.
-      to.addScaledVector(o.hand[i], free); const sh = shoulder(s, to); to = reach(sh, to, arm); const e = joint(sh, to, L.up, L.fore, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), K).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9)).addScaledVector(o.elbow[i], 7 * free)); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); // The upper arm swings without twisting, then takes a third of the elbow's turn, so the shoulder of the jacket folds instead of wringing.
-      { const from = swingA.set(s * .7513, -.66, 0), to_ = swingB.subVectors(e, sh).applyQuaternion(q.copy(torso.quaternion).invert()).normalize(); swingC.set(0, 0, 1).applyQuaternion(q.setFromUnitVectors(from, to_)).applyQuaternion(torso.quaternion); setBone(6 + i, sh, e, swingC.lerp(swingD.copy(away).normalize(), .33)); }
+      to.addScaledVector(o.hand[i], free); const sh = shoulder(s, to); to = reach(sh, to, arm); const e = joint(sh, to, L.up, L.fore, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), K).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y))).addScaledVector(o.elbow[i], 7 * free)); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); 
+      /* The upper arm swings without twisting. The turn toward the elbow is then shared down the arm and never goes past what a sleeve
+         can follow, so the jacket folds at the shoulder and elbow instead of wringing. */
+      { const from = swingA.set(s * .7513, -.66, 0), u = swingB.subVectors(e, sh).normalize(), local = swingD.copy(u).applyQuaternion(q.copy(torso.quaternion).invert());
+        const rest = swingC.set(0, 0, 1).applyQuaternion(q.setFromUnitVectors(from, local)).applyQuaternion(torso.quaternion); rest.addScaledVector(u, -rest.dot(u)).normalize();
+        away.addScaledVector(u, -away.dot(u)); const a = Math.atan2(swingD.crossVectors(rest, away).dot(u), rest.dot(away)), turn = Math.sign(a) * Math.min(Math.abs(a), .8 * (Math.PI - Math.abs(a)));
+        away.copy(rest).applyAxisAngle(u, turn).applyQuaternion(q.setFromUnitVectors(u, swingD.subVectors(to, e).normalize())); setBone(6 + i, sh, e, rest.applyAxisAngle(u, turn * .4)); }
        setBone(8 + i, e, to, away); hands[i].position.copy(to); hands[i].quaternion.copy(bones[8 + i].quaternion).multiply(q.setFromEuler(wrist.set(free * (.26 + clamp(o.bend[i].x, -.8, .8)), 0, free * (-s * .1 + clamp(o.bend[i].z, -.6, .6))))); elbows[i].copy(e); shoulders[i].copy(sh);
       windows[i].copy(e).lerp(to,.4+.45*(g-1)).lerp(at(s*R.sh*1.8,L.torso*.09,H*(.2+.17*(g-1))),.43);
       if (poles[i]) { const len = H * .66, down = Math.min(len - .02, to.y - .02), rz = Math.sqrt(Math.max(0, len * len - down * down));
@@ -315,11 +326,11 @@ export function makeRider(o) {
   /* What a coach would read off the picture, in degrees. Straight legs are 0. */
   const knees = [V(), V()], feetAt = [V(), V()], elbows = [V(), V()], shoulders = [V(), V()], angle = (a, b, c) => 180 - V().subVectors(a, b).angleTo(V().subVectors(c, b)) * 180 / Math.PI;
   function measure(lean, twist, tilt) {
-    const deg = 180 / Math.PI, up = V(0, 1, 0), each = f => [0, 1].map(f), hips = i => V(hipAt.x + (i ? -1 : 1) * R.hipW, hipAt.y, hipAt.z), long = V(0, L.torso, 0).applyMatrix4(torso.matrix);
+    const deg = 180 / Math.PI, up = V(0, 1, 0), each = f => [0, 1].map(f), hips = hipJoint, long = V(0, L.torso, 0).applyMatrix4(torso.matrix);
     touch.body = { ankles: each(i => V().subVectors(knees[i], feetAt[i]).angleTo(up.clone().applyQuaternion(boots[i].quaternion)) * deg), knees: each(i => angle(hips(i), knees[i], feetAt[i])), hips: each(i => angle(long, hips(i), knees[i])), back: lean * deg, shoulders: twist * deg, tilt: tilt * deg, head: head.rotation.y * deg };
   }
   // Where the joints ended up, in body space, for the marks on the lesson stills. Pairs are left then right.
-  const joints = () => ({ neck: V(0, L.torso, 0).applyMatrix4(torso.matrix), hip: hipAt, hips: [0, 1].map(i => V(hipAt.x + (i ? -1 : 1) * R.hipW, hipAt.y, hipAt.z)), knees, feet: feetAt, elbows, shoulders, hands: hands.map(h => h.position) });
+  const joints = () => ({ neck: V(0, L.torso, 0).applyMatrix4(torso.matrix), hip: hipAt, hips: [0, 1].map(hipJoint), knees, feet: feetAt, elbows, shoulders, hands: hands.map(h => h.position) });
   const soles = () => boots.map(b => V(0, 1, 0).transformDirection(b.matrixWorld));
   const HEAD = [face, lid, gog, ears, tube];
   /* Lights up one part of the body for the lessons: head, shoulders, arms, core, hips, thighs, knees, ankles, skis. */
@@ -401,6 +412,9 @@ export const railOn = m => RAIL.on + Math.max(0, Math.abs(m.in || 0) - 90) / 150
 export const PIPE = { flat: 2.4, r: 3, top: 1.35, in: 3, lip: 11, land: 17, out: 25 };
 export const pipeAt = s => { const a = clamp((s - PIPE.flat) / PIPE.r, 0, PIPE.top); return [Math.min(s, PIPE.flat) + PIPE.r * Math.sin(a), PIPE.r * (1 - Math.cos(a)), a]; };
 
+// First the hand finds the ski or board, then the grab is pushed further until the top of the jump, and let back in to land.
+const tweaked = k => ease(Math.sin(Math.PI * clamp((k - .12) / .72)) * 1.15);
+
 /* Put rider r at distance d of the motion. `t` is seconds, for rhythm. Returns {x, y} on the slope and whether snow should spray. */
 export function perform(r, m, d, t, dir = 1) {
   const p = { crouch: .35, arms: .3 }, out = { x: 0, y: 0, yaw: 0, roll: 0, spray: 0 };
@@ -418,7 +432,7 @@ export function perform(r, m, d, t, dir = 1) {
       const turn = clamp((k - .02) / .93), kk = mix(turn, ease(turn), big > 700 ? .25 : .45), open = m.grab ? .9 : big > 200 ? .6 : .55; // most of the turn at a steady rate, like the real thing
       if (d < from) { out.y = isDrop ? 2.6 : jumpGround(d); p.crouch = mix(.35, .72, ease((d - from + 5) / 3.4)) - .6 * ease((d - from + 1.2) / 1.2); p.arms = mix(.3, open, ease((d - from + 2) / 2)); slope = isDrop ? 0 : -.32 * ease((d - 7) / 3); }
       else if (k < 1) { out.y = y; out.yaw = rad(m.spin || 0) * kk * (B ? goofy : 1); pitch = rad(m.flip || 0) * kk * face; slope = mix(isDrop ? 0 : -.32, isDrop ? .02 : .12, k); tilt = Math.sign(m.spin || 1) * rad(m.cork || 0) * Math.sin(Math.PI * k);
-        const tuck = Math.sin(Math.PI * clamp((k - .05) / .85)); p.crouch = mix(.12, big || m.grab || isDrop ? .86 : .5, tuck); p.arms = !m.grab && big > 200 ? mix(open, .22, tuck) : open; p.grab = m.grab; p.grabK = m.grab ? clamp(Math.sin(Math.PI * clamp((k - .12) / .72)) * 2.2) : 0; p.float = Math.sin(Math.PI * k) ** .5; out.air = 1; }
+        const tuck = Math.sin(Math.PI * clamp((k - .05) / .85)); p.crouch = mix(.12, big || m.grab || isDrop ? .86 : .5, tuck); p.arms = !m.grab && big > 200 ? mix(open, .22, tuck) : open; p.grab = m.grab; p.grabK = m.grab ? clamp(Math.sin(Math.PI * clamp((k - .12) / .72)) * 2.2) : 0; p.tweak = tweaked(k); p.float = Math.sin(Math.PI * k) ** .5; out.air = 1; }
       else { out.y = isDrop ? 0 : jumpGround(d); out.yaw = rad(m.spin || 0) * (B ? goofy : 1); p.crouch = mix(mix(.12, .86, ease((d - to) / 1.1)), .35, ease((d - to - 1.1) / 3.4)); slope = isDrop ? 0 : .12 * (1 - ease((d - to) / 4)); out.spray = d < to + 2 ? 1 : 0; p.arms = mix(open, .5, ease((d - to) / 3)); }
       // Wind up on the ramp, unwind through the lip so the shoulders lead the skis, and square up to land.
       p.twist = way * (-.5 * ease((d - from + 4) / 2.8) + .98 * ease((d - from + 1.2) / 2)) * (1 - ease((k - .35) / .55));
@@ -435,7 +449,7 @@ export function perform(r, m, d, t, dir = 1) {
       out.x = side * (x - (h + lift) * Math.sin(a)); out.y = y + lift * Math.cos(a) + (flying ? 4 * RISE(m) * k * (1 - k) : 0) + h * (Math.cos(a) - 1); out.wall = side * a;
       p.crouch = up ? .35 + .38 * ease((d - 6) / 2.5) - .6 * ease((d - 9.4) / 1.6) : flying ? mix(.13, .82, tuck) : mix(mix(.13, .75, ease((d - PIPE.land) / 1.3)), .35, ease((d - PIPE.land - 1.6) / 4));
       p.arms = flying ? mix(.6, .3, tuck) : .5; p.twist = side * (-.45 * ease((d - 7) / 3) + .93 * ease((d - PIPE.lip + 1) / 1.8)) * (1 - ease((k - .35) / .55));
-      if (flying) { out.air = 1; p.float = Math.sin(Math.PI * k) ** .5; if (m.grab) { p.grab = m.grab; p.grabK = clamp(Math.sin(Math.PI * clamp((k - .12) / .72)) * 2.2); } } else out.spray = d >= PIPE.land && d < PIPE.land + 2 ? 1 : .2;
+      if (flying) { out.air = 1; p.float = Math.sin(Math.PI * k) ** .5; if (m.grab) { p.grab = m.grab; p.grabK = clamp(Math.sin(Math.PI * clamp((k - .12) / .72)) * 2.2); p.tweak = tweaked(k); } } else out.spray = d >= PIPE.land && d < PIPE.land + 2 ? 1 : .2;
       eyes = up ? 0 : gaze(out.yaw / full, side * edge / full, side * goal / full);
       break; }
     case 'rail': {

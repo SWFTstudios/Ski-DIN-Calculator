@@ -77,3 +77,20 @@ test('the back bends as a curve and still puts the neck where the pose wants it'
   }
   r.dispose();
 });
+
+test('a grab turns the shoulders and hips apart, more when it is pushed',()=>{
+  for(const [sport,ids] of [['ski',['mute','safety','japan','octo']],['board',['indy','mute','melon','stale']]]){
+    const r=makeRider({sport});
+    const yaw=([l,m])=>Math.atan2(l.z-m.z,l.x-m.x),apart=(id,tweak)=>{r.pose({holds:{[id]:1},float:1,tweak});const j=r.joints(),d=yaw(j.shoulders)-yaw(j.hips);return Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))*180/Math.PI;};
+    for(const id of ids){const held=apart(id,0),pushed=apart(id,1);assert.ok(pushed>30&&pushed>held*1.8,`${id} held ${held} pushed ${pushed}`);}
+    r.dispose();
+  }
+});
+test('no grab wrings a sleeve',()=>{
+  for(const sport of ['ski','board'])for(const goofy of [false,true]){
+    const r=makeRider({sport,goofy});let bones;r.root.traverse(o=>{if(o.isSkinnedMesh)bones=o.skeleton.bones;});
+    for(const id of grabIds(sport==='board'))for(const w of [.5,1]){r.pose({holds:{[id]:w},float:1});
+      for(const i of [0,1]){const q=bones[6+i].quaternion.clone().invert().multiply(bones[8+i].quaternion),t=2*Math.atan2(Math.abs(q.y),Math.abs(q.w))*180/Math.PI;assert.ok(t<90,`${sport} ${id} sleeve twist ${t}`);}}
+    r.dispose();
+  }
+});
