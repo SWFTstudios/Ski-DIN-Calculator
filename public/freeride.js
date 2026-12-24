@@ -793,7 +793,8 @@ export function animateRide(p,r,course){
   // Nobody holds still: the weight drifts from foot to foot and the eyes wander, on clocks that never quite line up.
   const drift=(Math.sin(p.sway*.31)+.6*Math.sin(p.sway*.73+1.3))/1.6*(air||rail?0:1), gaze=(Math.sin(p.sway*.17+2)+.7*Math.sin(p.sway*.41))/1.7*(air||rail?0:1);
   // As one turn ends and the next begins, the pole on the new inside reaches forward and touches the snow.
-  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0,tweak:0,back:0}, gone=p.sway-m.sway;
+  if(r.moved&&p.sway<r.moved.sway)r.moved=null; // back at the start: a new run, not the end of the old one
+  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0,tweak:0,back:!board&&!rail&&!air&&Math.cos(p.heading)<0?1:0}, gone=p.sway-m.sway;
   // Joints fire in order. Landing, the knees give first and the back folds after them. Popping, the chest rises first and the legs push last.
   // `snap` is how far the legs are ahead of the back: + while they fold, - while they push.
   if(gone>0){const dt=Math.min(.1,gone/(2.8+p.v*.15));m.flex+=(p.flex-m.flex)*(1-Math.exp(-6*dt));

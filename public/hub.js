@@ -112,7 +112,7 @@ async function start3d() {
     const m = await import('./world.js'); const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     W = m.makeWorld($('canvas'), { hud, taped, run: S.run, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
-    W.action(S.action); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
+    W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     sync3d(); window.lapsReady = true;
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
@@ -360,6 +360,7 @@ function rideOptions(){
   <div class="settingsPair">
   ${options('camView','Camera',KEYS.views,S.cam||'mid')}
   ${options('motion','Camera motion',{auto:'System default',steady:'Steady',full:'Full'},S.calm==null?'auto':S.calm?'steady':'full')}
+  ${options('gogglesOn','First person view',{1:'Through your goggles',0:'Clear'},S.clear?0:1)}
   ${desk?options('controls','Controls',{keys:'Keyboard',pads:'On-screen pads'},S.pads?'pads':'keys'):''}
   <button id="doBoots">Boots</button><button id="doKit">Gear</button></div>
   <div class="settingsPair">${options('recAuto','Record my runs',{1:'Every run',0:'Only when I tap REC'},S.rec===false?0:1)}<button id="toReplay" ${STUDIO.takes().length?'':'disabled'}>Replays</button></div>
@@ -403,6 +404,7 @@ function rideOptions(){
   $('motion').onchange=e=>{S.calm=e.target.value==='auto'?undefined:e.target.value==='steady';keep();W?.motion(S.calm);};
   $('recAuto').onchange=e=>{S.rec=e.target.value==='1'?undefined:false;keep();};
   $('toReplay').onclick=()=>{resume=false;shut();watch();};
+  $('gogglesOn').onchange=e=>{S.clear=e.target.value==='0'||undefined;keep();W?.goggles(!S.clear);};
   $('camView').onchange=e=>setCamera(e.target.value);
   $('camGear').onclick=()=>{const was=resume;resume=false;shut();setTimeout(()=>cameraSettings(was));};
   if(desk){$('controls').onchange=e=>{S.pads=e.target.value==='pads';keep();setKeys(!S.pads);};$('allKeys').onclick=()=>{const was=resume;resume=false;shut();setTimeout(()=>keyHelp(was));};}
