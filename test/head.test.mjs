@@ -7,19 +7,22 @@ import {spawn,advance,animateRide,pop} from '../public/freeride.js';
 import {plainSlope} from '../public/course.js';
 import {makeRider} from '../public/rider.js';
 import {firstPerson,eyes,makeLook} from '../public/views.js';
+import CAM from '../public/actioncam.js';
+import {aim,memory} from '../public/actionview.js';
 const deg=180/Math.PI, near=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const RAIL={kind:'rail',name:'Rail',s:100,x:0,path:[[0,.5],[18,.5]]}, hill=plainSlope(10), steel=plainSlope(9,[RAIL]);
 const riders={};
 const rider=(sport,goofy=false)=>riders[sport+goofy]||=makeRider({sport,goofy});
 /* Rides for some seconds with `act(p,t)` on the controls. Angles are flat ones, in degrees, 0 down the hill. */
-function film({sport='ski',goofy=false,sw=false,course=hill,s=50,v=13,aspect=1.7,secs=3,look={}}={},act=()=>{}){
-  const r=rider(sport,goofy),board=sport==='board',cam=new T.PerspectiveCamera(aspect<.8?96:80,aspect,.05,900),mem=eyes(),turn=makeLook(),out=[];
+function film({sport='ski',goofy=false,sw=false,course=hill,s=50,v=13,aspect=1.7,secs=3,look={},mount=''}={},act=()=>{}){
+  const r=rider(sport,goofy),board=sport==='board',cam=new T.PerspectiveCamera(aspect<.8?96:80,aspect,.05,900),mem=eyes(),turn=makeLook(),out=[],set=mount&&CAM.clean({mount}),shake=memory();
   const p=Object.assign(spawn(course,s,0),{going:true,level:'beginner',v,goofy,board});
   p.heading=p.yaw=sw?Math.PI:0;p.grade=course.pitch(p.s);p.vy=p.v*p.grade/Math.hypot(1,p.grade);
   let total=0,last,seat;
   for(let i=0;i<secs*60;i++){
     const t=i/60;act(p,t,course);advance(p,course,1/60,board);animateRide(p,r,course);Object.assign(turn,look);
-    firstPerson(cam,r,p,course,turn,mem,1/60,true);r.root.updateWorldMatrix(true,true);
+    if(set)aim(cam,r,p,course,set,shake,mem,turn,1/60,{cut:!i,ground:course.height});else firstPerson(cam,r,p,course,turn,mem,1/60,true);
+    r.root.updateWorldMatrix(true,true);
     const flat=o=>{const d=new T.Vector3(0,0,1).transformDirection(o.matrixWorld);return Math.atan2(d.x,d.z);};
     const f=new T.Vector3(0,0,-1).applyQuaternion(cam.quaternion),view=Math.atan2(f.x,f.z);
     const line=new T.Vector3(cam.position.x+30*Math.sin(p.turn),cam.position.y-1.5,cam.position.z+30*Math.cos(p.turn)).project(cam),step=last===undefined?0:near(view-last);
@@ -90,5 +93,14 @@ test('Looking around with the arrows or mouse stops where the neck does',()=>{
 test('Snowboarders look the way they are going, and stop on their heels, in both stances and switch',()=>{
   for(const goofy of ['',' goofy'])for(const sw of ['',' switch'])for(const ride of [' straight',' braking']){
     const x=films['board'+goofy+sw+ride].at(-1);assert.ok(Math.abs(near(x.view/deg))*deg<5,goofy+sw+ride+' looks '+x.view.toFixed());assert.ok(Math.abs(x.head)<30,goofy+sw+ride+' head '+x.head.toFixed());
+  }
+});
+test('Action cameras on the helmet follow the same neck, through switch, spins, butters and rails',()=>{
+  for(const mount of ['helmet','chin'])for(const [name,[who,act]] of Object.entries(RIDES)){
+    if(!/straight|spin -?0\.6|butter|rail/.test(name))continue;
+    const f=film({...who,mount},act),eye=films[name],c=worst(f,'chest'),h=worst(f,'head');
+    assert.ok(Math.abs(c.chest)<155,mount+' '+at(name,c)+': '+c.chest.toFixed()+'° from the chest');
+    assert.ok(Math.abs(h.head)<75,mount+' '+at(name,h)+': '+h.head.toFixed()+'° from the head');
+    assert.ok(Math.abs(f.at(-1).total-eye.at(-1).total)<20,mount+' '+name+' ends '+f.at(-1).total.toFixed()+'°, first person '+eye.at(-1).total.toFixed()+'°');
   }
 });
