@@ -536,20 +536,22 @@ const doKey={
   restart:()=>{if(paused)return;clearPads();W.resetRun();},pause:()=>setPaused(!paused),help:()=>keyHelp()
 };
 const keys=makeKeys({drive:(x,y)=>W.drive(x,y),load:(x,y,t)=>W.load(x,y,t),release:()=>W.release(),look:(x,y)=>W.look(x,y)});
+let tabbed=false; // only someone moving through the buttons with Tab wants Space to press one
 addEventListener('keydown',e=>{
+  if(e.key==='Tab')tabbed=true;
   if(view!=='ride'||!W||sheet.open)return;
   if(e.metaKey||e.ctrlKey||e.altKey){clearPads();return;} // the browser keeps its own shortcuts, and may never send the key-up
   const play=KEYS.play.has(e.code), act=KEYS.act[e.code], on=e.target.closest?.('button,a,input,select');
-  if(!play&&!act||e.code==='Space'&&on&&!pads.includes(on))return; // Space still presses a focused button
+  if(!play&&!act||tabbed&&e.code==='Space'&&on&&!pads.includes(on))return;
   e.preventDefault();if(e.repeat)return;
   if(!typing&&!S.pads)setKeys(true);
   if(act)doKey[act]();else if(!paused)keys.press(e.code);
 });
-addEventListener('keyup',e=>{if(keys.held(e.code)){e.preventDefault();keys.lift(e.code);}});
-addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&typing)setKeys(false);},true);
+addEventListener('keyup',e=>{if(keys.held(e.code)||e.code==='Space'&&view==='ride'&&!tabbed&&!sheet.open){e.preventDefault();keys.lift(e.code);}});
+addEventListener('pointerdown',e=>{tabbed=false;if(e.pointerType==='touch'&&typing)setKeys(false);},true);
 $('camPick').onclick=e=>{const b=e.target.closest('button');if(b)setCamera(b.dataset.view);};
 // Closing a sheet hands focus back to the button that opened it, and Space would open it again instead of popping.
-sheet.addEventListener('close',()=>setTimeout(()=>{if(view==='ride'&&!sheet.open)document.activeElement?.blur();}));
+sheet.addEventListener('close',()=>setTimeout(()=>{tabbed=false;if(view==='ride'&&!sheet.open)document.activeElement?.blur();}));
 // A mouse click shouldn't leave a button holding the keyboard.
 $('v-ride').addEventListener('click',e=>{if(e.detail)e.target.closest('button')?.blur();});
 const pads=[$('stick'),$('hop')];

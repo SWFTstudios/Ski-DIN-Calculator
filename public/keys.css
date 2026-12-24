@@ -7,7 +7,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;backgr
   #camPick button[aria-pressed=true]{background:#ff6936;color:#111b35}
   #camPick button:hover:not([aria-pressed=true]){background:#ffffff1f}
 }
-@media(max-width:899px){#camPick{top:calc(var(--safe) + 52px);flex-direction:column}}
+@media(max-width:1199px){#camPick{top:calc(var(--safe) + 52px);flex-direction:column}}
 .keys #v-ride #keyBar{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;width:max-content;max-width:min(94vw,900px);padding:9px 16px;border-radius:16px;background:var(--glass);border:var(--edge);backdrop-filter:blur(10px);pointer-events:none}
 #keyBar span{display:flex;align-items:center;gap:7px;font:600 13px system-ui;color:#fff;white-space:nowrap}
 .keys #v-ride .game>div:first-child,.keys #rightHint{display:none}

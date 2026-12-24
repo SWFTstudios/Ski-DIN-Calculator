@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn,advance,release,loadPad,buckle,bindings,animateRide} from '../public/freeride.js';
-import {plainSlope} from '../public/course.js';
+import {plainSlope,makeCourse,MOUNTAIN} from '../public/course.js';
 import {makeRider} from '../public/rider.js';
 import {makeLook,chase,firstPerson,eyes,VIEWS} from '../public/views.js';
 import * as T from '../public/vendor/three-0.170.0.module.min.js';
 import lib from '../public/keys.js';
-const {KEYS,makeKeys}=lib, hill=plainSlope(10);
+const {KEYS,makeKeys}=lib, slope=plainSlope(10), hill=slope, mountain=makeCourse(MOUNTAIN);
 // A rider with a keyboard plugged in, run at 60 frames a second.
-function rig(o={}){
+function rig(o={},hill=slope){
   const p=Object.assign(spawn(hill,50,0),{going:true,level:'beginner',v:12},o);
   if(o.up){p.y+=o.up;Object.assign(p,{surface:'air',vy:7,left:1,popped:true});}
   const seen=[], k=makeKeys({drive:(x,y)=>{p.move=x;p.gas=y;},load:(x,y,t)=>loadPad(p,x,y,hill,t),release:()=>release(p),look:(x,y)=>seen.push([x,y])});
@@ -29,6 +29,11 @@ test('Spins, flips, corks, rodeos and mistys all have keys',()=>{
   for(const [codes,name] of [[['KeyA'],/^Left \d+°/],[['KeyD'],/^Right \d+°/],[['KeyW'],/^(Double f|F)ront flip/],[['KeyS'],/^(Double b|B)ackflip/],[['KeyS','KeyA'],/^Left cork/],[['KeyW','KeyD'],/^Right bio/],[['KeyQ'],/^Left (rodeo|flatspin)/],[['KeyE'],/^Right (rodeo|flatspin)/],[['KeyE','KeyW'],/^Right misty/]]){
     const {p,k,go,land}=rig({up:4});codes.forEach(k.press);go(.62);codes.forEach(k.lift);land();assert.match(p.msg,name,codes.join('+'));
   }
+});
+test('Keys chain into the bigger spins from the trick library',()=>{
+  const chain=(...parts)=>{const f=mountain.features.find(f=>f.size==='L'),{p,k,go,land}=rig({s:f.s-19,x:f.x,v:17.5},mountain);p.y=mountain.height(p.s,p.x);k.press('KeyW');go(3,()=>p.lipIn!==null&&p.lipIn<.08);k.lift('KeyW');k.press('Space');go(1,()=>p.surface==='air');k.lift('Space');for(const [codes,s] of parts){codes.forEach(k.press);go(s);codes.forEach(k.lift);}land();return p.msg;};
+  assert.match(chain([['KeyD'],1.6]),/^Right 1080°/);assert.match(chain([['KeyS','KeyA'],1.45]),/^Left cork 900°/);
+  assert.match(chain([['KeyE','KeyW'],.65],[['KeyD'],.2]),/^Right misty (720|900)°/);assert.match(chain([['KeyA'],.22],[['KeyQ'],.6]),/^Left flatspin/);
 });
 test('Arrows grab, two arrows reach the corners without catching the ones beside them, Shift or a second tap goes bigger',()=>{
   const one=(codes,f)=>{const r=rig({up:6});f?f(r):(codes.forEach((c,i)=>{r.k.press(c);if(!i)r.go(1/60);}),r.go(.35));return r.p.grabbed;};

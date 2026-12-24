@@ -17,7 +17,7 @@ const KEYS={
   },
   table:board=>[
     ['On the snow',[['W','Push off, then tuck'],['A / D','Carve left / right'],['S','Brake'],['Shift','Hold for gentler edges'],['Space','Pop. Best right at the lip']]],
-    ['In the air',[['A / D','Spin left / right'],['W / S','Front flip / backflip'],['S + A / D','Cork'],['W + A / D','Bio'],['Q / E','Rodeo left / right. Add W for a misty'],['Arrows','Grab. Hold two for the corners'],['Shift, or tap twice','The bigger version of that grab'],['Space, held','No-hands grab: '+(board?'shifty':'spread eagle')]]],
+    ['In the air',[['A / D','Spin left / right'],['W / S','Front flip / backflip'],['S + A / D','Cork'],['W + A / D','Bio'],['Q / E','Rodeo left / right. Add W for a misty'],['Q / E, then A / D','Keep turning for a 720 or 900. Spin first for a flatspin'],['Arrows','Grab. Hold two for the corners'],['Shift, or tap twice','The bigger version of that grab'],['Space, held','No-hands grab: '+(board?'shifty':'spread eagle')]]],
     ['On rails and boxes',[['A / D','Keep your balance'],['W / S','Press the nose / tail'],['Space','Pop off']]],
     ['Standing still',[['B','Buckle or loosen your boots'],['F',board?'Unstrap, or strap back in':'Step out of your skis, or click back in'],['WASD','Walk, once you are out. Shift runs']]],
     ['Camera',[['1 2 3 4','First person, near, middle, far'],['C','Next camera'],['Arrows, or drag','Look around']]],
