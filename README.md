@@ -26,6 +26,7 @@ In Mountain, open the menu and drop in above **Long tube**. Its 12 m ramp leads 
 - With assist, tap Space (or lift it) and steer in the first fraction of a second. A mid-rail pop from a sideways slide swaps feet. A pop near the end spins out. Reverse the previous rotation for a pretzel 270. For a K-Fed on skis, enter left, front swap right through downhill and turn left 270 off, or mirror the whole sequence. Advanced leaves spin timing to you.
 - Speed matters. Ride a kinked rail slowly and it holds you. From about 45 km/h you float over the kink and drop back onto the steel, and dips press harder and shake your balance. Come on at an angle and you keep only the speed that points along the rail.
 - Camera motion follows the system preference. Steady turns off added camera shake, bank and blur. On slow devices, the game drops blur along with shadows.
+- First person looks through your own goggles: the foam edge, a light tint from the lens you wear, and faint reflections of what is really behind you, plus haze when the sun hits the lens. Shades have no foam and let daylight in below. Turn it off under Menu, First person view.
 - Motion blur works like a camera shutter: each point in the picture streaks as far as it really moved in 1/60 s. The rider you follow stays sharp, and spins smear.
 
 ## Code
@@ -47,6 +48,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/freeride.js` | The ride physics in metres, seconds and kilograms: gravity, drag, friction, pops, landings, rail balance, scoring, and the robots' decisions |
 | `public/keys.js`, `keys.css` | Keyboard riding: turns held keys into the same signals as the two pads, plus the shortcuts, hint bar and key list |
 | `public/views.js` | Free Ride cameras: first person, near, middle and far |
+| `public/goggles.js` | The inside of the goggles: foam edge, tint, reflections and sun |
 | `public/actioncam.js`, `actionview.js`, `camui.js` | The action camera: what each model offers and its lens maths, the mounts and the picture, and the settings panel. Add a camera with one line in `CAMERAS`. `W.shot()` in `world.js` gives the whole camera choice as plain JSON, and `W.shot(saved)` puts it back |
 | `public/replay.js` | Records a run as movement (about 2 to 4 MB a minute), and plays it back at any moment. New plain fields in `freeride.js` are recorded by themselves |
 | `public/studio.js`, `studio.css` | The replay screen, the edit list, and recorded lines on the device |

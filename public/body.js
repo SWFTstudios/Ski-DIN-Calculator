@@ -226,7 +226,7 @@ transformed.y=mix(transformed.y,max(vRest.y,(-.05+.4*vRest.y))*tall,up_);if(posi
   transformed+=vec3(transformed.z,0.,-transformed.x)*air.y*loose*.07;transformed.y+=air.z*loose*.028; }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + CLOTH)
       .replace('#include <color_fragment>', `#include <color_fragment>
-if(within>.5&&vCloth>0.&&vWear.z<.93&&vRest.y>-.02)discard; // your own chest never blocks the helmet view
+if(within>0.&&length(vViewPosition)<within&&vCloth>0.&&vWear.z<.93&&vRest.y>-.02)discard; // your own chest never blocks the helmet view
 float lift=drape(),edge=fwidth(vCloth)*.75+.0001;float over_=smoothstep(-edge,edge,vCloth);
 diffuseColor.rgb*=mix(over_<1.?lowOf():vec3(0.),over_>0.?topOf():vec3(0.),over_)*tone*mix(1.,.42,clamp(lineAt,0.,1.));
 diffuseColor.rgb*=.93+.14*n3(vRest*420.);`)

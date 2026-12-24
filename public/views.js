@@ -3,6 +3,7 @@
 import * as T from './vendor/three-0.170.0.module.min.js';
 import {REACH,front} from './neck.js';
 import {shake} from './headcam.js';
+import {GLASS,makeGoggles} from './goggles.js';
 export const VIEWS=['eye','near','mid','far','action'];
 const clamp=T.MathUtils.clamp, ease=(v,to,k,dt)=>v+(to-v)*(1-Math.exp(-k*dt));
 //            back  up   aim ahead, aim height, follow speed, lens
@@ -50,21 +51,23 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   const glance=Math.abs(p.neck)>1.6&&short*p.neck>0?clamp(short,-more,more):0;
   mem.glance=ease(mem.glance??glance,glance,9,dt);
   const neck=p.foot?look.a:clamp(p.neck+mem.glance+look.a,-REACH-.45,REACH+.45);
+  const behind=p.foot?0:T.MathUtils.smoothstep(Math.abs(p.neck),1.8,2.4);
   const tilt=p.foot?0:Math.atan(course.pitch(p.s+3)), over=Math.abs(p.pitch);
   mem.down=ease(mem.down,(air?-.34:p.foot?-.14:-.27)+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
   if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));
   else if(!steady)eye.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.34:-p.edge*.85)*.32));
-  eye.multiply(q.setFromAxisAngle(Y,(p.foot?0:p.yaw+front(p))+neck)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down+look.e));
+  eye.multiply(q.setFromAxisAngle(Y,(p.foot?0:p.yaw+front(p))+neck)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down-.12*behind+look.e));
   cam.quaternion.copy(eye);
   r.head.updateWorldMatrix(true,false);
   cam.position.copy(r.head.localToWorld(to.set(0,.005*r.H,.074*r.H)));
   // Looking over a shoulder, a head cranes up and out past it, or the jacket fills the picture.
   const m=r.head.parent.matrixWorld;to.set(0,0,-1).applyQuaternion(eye);
   const k=T.MathUtils.smoothstep(chest.set(0,0,1).transformDirection(m).angleTo(to),.9,1.8)*r.H;
-  // Looking right behind, less of that, so your own shoulder stays in the corner and you can tell which way you face.
-  const behind=T.MathUtils.smoothstep(Math.abs(p.neck),1.8,2.4);
-  cam.position.addScaledVector(to,T.MathUtils.lerp(.15,.08,behind)*k).addScaledVector(spine.set(0,1,0).transformDirection(m),T.MathUtils.lerp(.13,.065,behind)*k);
+  // Looking right behind it leans off that shoulder instead. Helmet footage of people skiing switch shows the same things low in one corner:
+  // the shoulder, that arm held out, the glove with its pole, and the tails of the skis.
+  cam.position.addScaledVector(to,.15*(1-behind)*k).addScaledVector(spine.set(0,1,0).transformDirection(m),T.MathUtils.lerp(.13,.12,behind)*k).addScaledVector(axis.set(1,0,0).applyQuaternion(eye),-.14*r.H*behind*Math.sign(p.neck));
+  r.inside(true,behind>.01?T.MathUtils.lerp(.9,.12,behind):9); // your back comes into view with it
   if(!steady){
     cam.position.y+=p.ripple*.42;
     cam.rotateZ(clamp(p.runners[0].y-p.runners[1].y,-.02,.02)*.19);
@@ -115,10 +118,10 @@ export function exposure(p,steady=false){
   return p.surface==='air'?1:clamp((p.v-1)/3,0,1);
 }
 export function makeLens(gl){
-  const size=new T.Vector2(), screen=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,0,1), movers=makeMovers();
-  const uniforms={image:{value:null},depth:{value:null},back:{value:new T.Matrix4()},before:{value:new T.Matrix4()},away:{value:new T.Vector3()},reach:{value:0},aspect:{value:1},range:{value:new T.Vector2()},rider:{value:new T.Vector3()},...movers.uniforms};
-  const material=new T.ShaderMaterial({
-    uniforms,depthTest:false,depthWrite:false,
+  const size=new T.Vector2(), screen=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,0,1), movers=makeMovers(), goggles=makeGoggles(gl);
+  const uniforms={image:{value:null},depth:{value:null},back:{value:new T.Matrix4()},before:{value:new T.Matrix4()},away:{value:new T.Vector3()},reach:{value:0},aspect:{value:1},range:{value:new T.Vector2()},rider:{value:new T.Vector3()},...movers.uniforms,...goggles.uniforms};
+  const paint=glass=>new T.ShaderMaterial({
+    uniforms,defines:glass?{GOGGLES:1}:{},depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 v;
       void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`precision highp float;
@@ -129,6 +132,8 @@ export function makeLens(gl){
       uniform vec2 range;
       uniform float reach, aspect;
       varying vec2 v;
+      #ifdef GOGGLES${GLASS}
+      #endif
       float metres(float d){return range.x*range.y/(range.y-d*(range.y-range.x));}
       void main(){
         float d=texture2D(depth,v).r;
@@ -150,32 +155,39 @@ export function makeLens(gl){
           }
           c/=sum;
         }
+        #ifdef GOGGLES
+        c.rgb=glass(c.rgb);
+        #endif
         gl_FragColor=vec4(c.rgb,1.);
         #include <colorspace_fragment>
       }`
   });
-  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
+  const sheet=new T.Mesh(new T.PlaneGeometry(2,2),paint(false)), plain=sheet.material;screen.add(sheet);
+  let glass;
   const was=new T.Matrix4(), seen=new T.Matrix4(), shift=new T.Matrix4(), m=new T.Matrix4(), c=new T.Vector3();
   let target, fresh=false;
-  /* riders: [{r, air, up}], you first. `dt` is the time since the last picture, and `cut` says the camera jumped, so there is no movement to show. */
-  return (scene,cam,amount,riders=[],dt=1/60,cut=false)=>{
+  /* riders: [{r, air, up}], you first. `dt` is the time since the last picture, and `cut` says the camera jumped, so there is no movement to show.
+     `worn` is what you look through, if anything: {o, me, every}, see goggles.js. */
+  return (scene,cam,amount,riders=[],dt=1/60,cut=false,worn=null)=>{
     cam.updateMatrixWorld();
     seen.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
     const ready=fresh&&!cut&&amount>.02&&dt>0;
-    if(!ready)gl.render(scene,cam);
+    if(!ready&&!worn)gl.render(scene,cam);
     else {
+      sheet.material=worn?glass||=paint(true):plain;
       gl.getDrawingBufferSize(size);
       if(!target){
         target=new T.WebGLRenderTarget(size.x,size.y,{samples:Math.min(2,gl.capabilities.maxSamples),colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(size.x,size.y,T.UnsignedIntType)});
       }
       target.setSize(size.x,size.y);
       gl.setRenderTarget(target);gl.render(scene,cam);gl.setRenderTarget(null);
+      if(worn)goggles.set(scene,cam,worn.o,worn.me,worn.every,cut||!worn.moving);
       const at=cam.position;
       shift.makeTranslation(at.x,at.y,at.z);
       uniforms.before.value.multiplyMatrices(was,shift);
       uniforms.back.value.multiplyMatrices(seen,shift).invert();
       uniforms.image.value=target.texture;uniforms.depth.value=target.depthTexture;
-      uniforms.reach.value=amount*Math.min(1.2,SHUTTER/dt);uniforms.aspect.value=cam.aspect;uniforms.range.value.set(cam.near,cam.far);
+      uniforms.reach.value=ready?amount*Math.min(1.2,SHUTTER/dt):0;uniforms.aspect.value=cam.aspect;uniforms.range.value.set(cam.near,cam.far);
       uniforms.rider.value.set(0,0,0);
       if(riders[0]){const r=riders[0].r;r.body.getWorldPosition(c);const z=-c.clone().applyMatrix4(m.copy(cam.matrixWorldInverse)).z;if(z>.6){const p=c.clone().project(cam);uniforms.rider.value.set((p.x*.5+.5)*cam.aspect,p.y*.5+.5,r.H*.9*cam.projectionMatrix.elements[5]*.5/z);}}
       movers.set(riders,at);

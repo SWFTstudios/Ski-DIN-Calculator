@@ -29,7 +29,7 @@ function film({sport='ski',goofy=false,sw=false,course=hill,s=50,v=13,aspect=1.7
     total+=step;last=view;
     const spot=cam.position.clone().sub(r.root.position),hop=seat?spot.distanceTo(seat):0;seat=spot;
     out.push({t,p:{turn:p.turn,surface:p.surface,rail:!!p.rail,yaw:p.yaw,heading:p.heading,neck:p.neck,down:p.down,slip:p.slip},view:view*deg,total:total*deg,speed:Math.abs(step)*60*deg,hop,
-      chest:near(view-flat(r.head.parent))*deg,head:near(view-flat(r.head))*deg,line:line.z<1?line.x:9});
+      hands:r.hands.map(h=>{const q=h.getWorldPosition(new T.Vector3()).project(cam);return q.z<1?[q.x,q.y]:null;}),shoulders:[1,-1].map(s=>r.head.parent.localToWorld(new T.Vector3(s*.2,r.head.position.y-.15,0)).applyMatrix4(cam.matrixWorldInverse).x),chest:near(view-flat(r.head.parent))*deg,head:near(view-flat(r.head))*deg,line:line.z<1?line.x:9});
   }
   return out;
 }
@@ -74,6 +74,14 @@ test('Skiing switch you look over a shoulder, and where you are going stays in t
       assert.ok(Math.abs(x.line)<.95,aspect+' '+at('line out of the picture',x)+': '+x.line.toFixed(2));
       if(!x.p.turn)assert.ok(off>10,at('looks straight back',x)+': '+off.toFixed());
     }
+});
+test('Skiing switch, the arm you look over is low in the picture, coming in from its own side, as in helmet footage',()=>{
+  for(const aspect of [1.7,.47]){
+    const x=film({sw:true,aspect}).at(-1),h=x.hands[x.p.neck>0?0:1];
+    assert.ok(h&&Math.abs(h[0])<.95&&h[1]<-.1&&h[1]>-1,aspect+': hand at '+h);
+    // Over the left shoulder, that shoulder is right of the middle, and the other way round.
+    assert.ok(x.shoulders[x.p.neck>0?0:1]*Math.sign(x.p.neck)>.1,aspect+': shoulder on the wrong side');
+  }
 });
 test('Spinning turns the view with you, both ways, forwards and switch',()=>{
   for(const sport of ['ski','board'])for(const sw of ['',' switch'])for(const way of [1,-1]){
