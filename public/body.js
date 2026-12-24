@@ -22,7 +22,7 @@ export const FIT = {
 export function sculpt(H, g, L, R, cutOf, legsOf) {
   const F = fitOf(cutOf, legsOf), key = [H, g].map(n => n.toFixed(2)).concat(Object.values(F)).join(); if (cache.has(key)) return cache.get(key);
   const w = Math.sqrt(g), sh = R.sh * 1.12, limb = (x, y, a, l) => ({ x, y, dx: Math.sin(a), dy: -Math.cos(a), l });
-  const thigh = limb(R.hipW, 0, SPLAY, L.thigh), shin = limb(thigh.x + thigh.dx * thigh.l, thigh.y + thigh.dy * thigh.l, SPLAY, L.shin), upper = limb(sh, L.torso * .9, ARM, L.up), fore = limb(upper.x + upper.dx * upper.l, upper.y + upper.dy * upper.l, ARM, L.fore);
+  const thigh = limb(R.hipW, 0, SPLAY, L.thigh), shin = limb(thigh.x + thigh.dx * thigh.l, thigh.y + thigh.dy * thigh.l, SPLAY, L.shin), upper = limb(sh, L.torso * .88, ARM, L.up), fore = limb(upper.x + upper.dx * upper.l, upper.y + upper.dy * upper.l, ARM, L.fore);
   const on = (b, x, y) => ((x - b.x) * b.dx + (y - b.y) * b.dy) / b.l; // how far along a limb, 0 at the top joint
   // A limb with a radius that changes along it: r is a list of [where, thickness]
   const cone = (b, x, y, z, r, ox = 0, oz = 0) => { const t = clamp(on(b, x, y), r[0][0], r.at(-1)[0]); let i = 1; while (i < r.length - 1 && t > r[i][0]) i++; const k = clamp((t - r[i - 1][0]) / (r[i][0] - r[i - 1][0])), q = mix(r[i - 1][1], r[i][1], k * k * (3 - 2 * k)) * H; return Math.hypot(x - b.x - b.dx * b.l * t - ox * H, y - b.y - b.dy * b.l * t, z - oz * H) - q; };
@@ -45,7 +45,7 @@ export function sculpt(H, g, L, R, cutOf, legsOf) {
     top = smin(top, egg(x, y, z, 0, T * .66, -.002, .104 * w + bx * .7, .112, .079 * w + bx * .6), .06 * H);
     top = smin(top, egg(x, y, z, .046 * w, T * .74, .026, .052, .05, .042), .04 * H);        // chest
     top = smin(top, egg(x, y, z, .05 * w, T * .8, -.032, .05, .062, .036), .04 * H);          // shoulder blades
-    top = smin(top, egg(x, y, z, sh / H * .5, T * .97, -.008, .066, .024, .034), .045 * H); // slope of the neck into the shoulder
+    top = smin(top, egg(x, y, z, sh / H * .46, T * .95, -.008, .062, .024, .034), .045 * H); // slope of the neck into the shoulder
     top = smin(top, egg(x, y, z, 0, -.05, -.006, .116 * w + bx, .13 + Math.max(0, -.1 - hem) * 1.3, .1 * g + bx * .8), .06 * H);           // jacket over the hips
     let arm = cone(upper, x, y, z, [[0, .043 * w + sl * .5], [.35, .041 * w + sl * .8], [1, .037 * w + sl]]);
     arm = smin(arm, cone(fore, x, y, z, [[0, .037 * w + sl], [.3, .037 * w + sl], [.8, .036 + sl], [1.02, .03 + sl * .5]]), .02 * H);
@@ -53,7 +53,7 @@ export function sculpt(H, g, L, R, cutOf, legsOf) {
     top = smin(top, arm, .028 * H) - .01 * H;
     const e = on(fore, x, y); top -= .002 * H * (Math.sin((x + y) / H * 150) * ease(.7, 1, on(upper, x, y)) * ease(.45, .1, e) + 3.2 * Math.sin(e * 25 + z / H * 20) * ease(.35, .75, e) * ease(sh * 1.2, sh * 1.6, x) + Math.sin(h * 130 + x / H * 40) * ease(.13, .05, h) * ease(-.03, .02, h) + 2 * Math.sin(h * 62 + Math.sin(x / H * 26 + z / H * 12) * 1.6) * ease(.17, .02, h) * ease(hem, hem + .05, h));
     top = Math.max(top, hem * H - y);
-    const neck = Math.max(egg(x, y, z, 0, T + .03, .004, .047, .055, .05), -(y - T * .9 * H));
+    const neck = Math.max(egg(x, y, z, 0, T + .04, .004, .045, .064, .048), -(y - T * .9 * H));
     return [Math.min(top, neck), legs, neck < top];
   };
   /* Surface nets: find the cells the surface passes through, put one point in each, and join neighbours. */

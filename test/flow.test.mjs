@@ -12,3 +12,9 @@ test('looseness survives long frames, jumps across the map and grabs', () => { f
     if (i % 40 > 25) assert.ok(r.touch.gap.every(g => g < .05), sport + ' hand stays on the grab');
     r.body.traverse(o => assert.ok(Number.isFinite(o.position.length() + o.quaternion.length()))); } r.dispose(); } });
 test('toe edge and heel edge are different shapes', () => { const r = makeRider({ sport: 'board' }), hip = edge => { r.pose({ crouch: .45, edge }); return [r.joints().hip.z, r.touch.body.back]; }; const [t, a] = hip(1), [h, b] = hip(-1); assert.ok(t > h + .15, 'hips go over the edge you are on'); assert.ok(b > a + 15, 'chest up on the toes, folded on the heels'); });
+test('A rider that has not moved yet is drawn exactly as posed',async()=>{
+  const {clothe}=await import('../public/body.js');assert.ok(clothe);
+  const r=makeRider({cm:178,kg:74});r.pose({});let seen=0;
+  r.root.traverse(m=>[].concat(m.material||[]).forEach(x=>{const s={uniforms:{},vertexShader:'',fragmentShader:''};x.onBeforeCompile?.(s);if(s.uniforms.cling){seen++;for(const v of s.uniforms.cling.value)assert.equal(v.length(),0);}}));
+  assert.ok(seen);
+});

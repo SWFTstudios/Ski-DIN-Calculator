@@ -78,7 +78,7 @@ export function makeRider(o) {
   body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
   const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf']) if (o[k]) C[k] = o[k];
   const painted = mats.painted = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#2a2e33', shininess: 22 }), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
-  const L = { thigh: .235 * H, shin: .245 * H, torso: .3 * H, up: .178 * H, fore: .15 * H }, R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .096 * H * Math.sqrt(g) };
+  const L = { thigh: .235 * H, shin: .245 * H, torso: .3 * H, up: .175 * H, fore: .145 * H }, R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .092 * H * Math.sqrt(g) };
 
   const isBoard = board, kit = [], kept = m => (kit.push(m), m), gearG = [new THREE.Group(), new THREE.Group()], base = board ? .075 : .085, foot = clamp((o.bsl || 310) / 1000, .2, .38);
   let deck = null;
@@ -102,13 +102,13 @@ export function makeRider(o) {
   });
 
   /* one smooth body, bent by bones */
-  const { geo: skin, kinds, bind } = sculpt(H, g, L, R, C.cut, C.legs), glow = {}, air = { value: new THREE.Vector4() }, within = { value: 0 }, cling = { value: Array.from({ length: 5 }, V) }, fall = { value: V(0, -1, 0) }, tuck = { value: 0 };
+  const { geo: skin, kinds, bind } = sculpt(H, g, L, R, C.cut, C.legs), glow = {}, air = { value: new THREE.Vector4() }, within = { value: 0 }, cling = { value: Array.from({ length: 5 }, () => V()) }, fall = { value: V(0, -1, 0) }, tuck = { value: 0 };
   const dress = kinds.map(k => { const m = mats['b' + k] = clothe(C, C.mask, k, air, within, cling, fall, tuck); (glow[k] ||= []).push(m); return m; });
   const bones = BONES.map(() => new THREE.Bone()), suit = new THREE.SkinnedMesh(skin, dress); bones.forEach(b => body.add(b)); suit.frustumCulled = false; body.add(suit);
   suit.bind(new THREE.Skeleton(bones, bind.map(m => m.clone().invert())), new THREE.Matrix4());
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
-  const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + .07 * H; head.scale.setScalar(.82);
+  const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + .092 * H; head.scale.setScalar(.82);
   const made = makeHead(H, C, soft(C)), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
   const face = solid(made.face, head), lid = solid(made.lid, head), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
   if (over && C.hat === 'hood') solid(over, head, mats.cowl = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#10141c', shininess: 8, side: THREE.DoubleSide }));
@@ -193,7 +193,7 @@ export function makeRider(o) {
     // The pelvis stays with the legs and follows the chest only part of the way, so the waist does the twisting.
     bones[1].position.copy(hip); bones[1].quaternion.copy(torso.quaternion);
     bones[0].position.copy(hip); bones[0].rotation.set(leanA * .62, torso.rotation.y * .3, torso.rotation.z * .45 + (p.sway || 0), 'YXZ');
-    const at = (x, y, z) => V(x, y, z).applyMatrix4(torso.matrix), arm = L.up + L.fore - .004, shoulder = s => { const j = s > 0 ? 0 : 1; return at(s * R.sh * 1.12, L.torso * .9, 0).addScaledVector(o.hand[j], .16 * free); };
+    const at = (x, y, z) => V(x, y, z).applyMatrix4(torso.matrix), arm = L.up + L.fore - .004, shoulder = s => { const j = s > 0 ? 0 : 1; return at(s * R.sh * 1.12, L.torso * .88, 0).addScaledVector(o.hand[j], .16 * free); };
     const setFeet = () => boots.forEach((G, i) => { const s = i ? -1 : 1, f = feet[i];
       G.rotation.set(f[3], f[4], f[5]); G.position.set(f[0], f[1], f[2]);
       if (board) { G.position.add(V(s * wide, 0, 0).applyQuaternion(G.quaternion)); if (!i) { deck.position.set(f[0], f[1], f[2]); deck.quaternion.copy(G.quaternion); } G.quaternion.multiply(q.setFromAxisAngle(UP, s * .18)); }
