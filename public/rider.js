@@ -78,7 +78,7 @@ export function makeRider(o) {
   body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
   const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf']) if (o[k]) C[k] = o[k];
   const painted = mats.painted = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#2a2e33', shininess: 22 }), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
-  const L = { thigh: .235 * H, shin: .245 * H, torso: .285 * H, up: .16 * H, fore: .16 * H }, R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .098 * H * Math.sqrt(g) };
+  const L = { thigh: .235 * H, shin: .245 * H, torso: .3 * H, up: .175 * H, fore: .145 * H }, R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .092 * H * Math.sqrt(g) };
 
   const isBoard = board, kit = [], kept = m => (kit.push(m), m), gearG = [new THREE.Group(), new THREE.Group()], base = board ? .075 : .085, foot = clamp((o.bsl || 310) / 1000, .2, .38);
   let deck = null;
@@ -102,13 +102,13 @@ export function makeRider(o) {
   });
 
   /* one smooth body, bent by bones */
-  const { geo: skin, kinds, bind } = sculpt(H, g, L, R, C.cut, C.legs), glow = {}, air = { value: new THREE.Vector4() }, within = { value: 0 }, cling = { value: Array.from({ length: 5 }, V) }, fall = { value: V(0, -1, 0) }, tuck = { value: 0 };
+  const { geo: skin, kinds, bind } = sculpt(H, g, L, R, C.cut, C.legs), glow = {}, air = { value: new THREE.Vector4() }, within = { value: 0 }, cling = { value: Array.from({ length: 5 }, () => V()) }, fall = { value: V(0, -1, 0) }, tuck = { value: 0 };
   const dress = kinds.map(k => { const m = mats['b' + k] = clothe(C, C.mask, k, air, within, cling, fall, tuck); (glow[k] ||= []).push(m); return m; });
   const bones = BONES.map(() => new THREE.Bone()), suit = new THREE.SkinnedMesh(skin, dress); bones.forEach(b => body.add(b)); suit.frustumCulled = false; body.add(suit);
   suit.bind(new THREE.Skeleton(bones, bind.map(m => m.clone().invert())), new THREE.Matrix4());
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
-  const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + .078 * H; head.scale.setScalar(.88);
+  const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + .092 * H; head.scale.setScalar(.82);
   const made = makeHead(H, C, soft(C)), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
   const face = solid(made.face, head), lid = solid(made.lid, head), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
   if (over && C.hat === 'hood') solid(over, head, mats.cowl = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#10141c', shininess: 8, side: THREE.DoubleSide }));
@@ -193,7 +193,7 @@ export function makeRider(o) {
     // The pelvis stays with the legs and follows the chest only part of the way, so the waist does the twisting.
     bones[1].position.copy(hip); bones[1].quaternion.copy(torso.quaternion);
     bones[0].position.copy(hip); bones[0].rotation.set(leanA * .62, torso.rotation.y * .3, torso.rotation.z * .45 + (p.sway || 0), 'YXZ');
-    const at = (x, y, z) => V(x, y, z).applyMatrix4(torso.matrix), arm = L.up + L.fore - .004, shoulder = s => { const j = s > 0 ? 0 : 1; return at(s * R.sh * 1.12, L.torso * .86, 0).addScaledVector(o.hand[j], .16 * free); };
+    const at = (x, y, z) => V(x, y, z).applyMatrix4(torso.matrix), arm = L.up + L.fore - .004, shoulder = s => { const j = s > 0 ? 0 : 1; return at(s * R.sh * 1.12, L.torso * .88, 0).addScaledVector(o.hand[j], .16 * free); };
     const setFeet = () => boots.forEach((G, i) => { const s = i ? -1 : 1, f = feet[i];
       G.rotation.set(f[3], f[4], f[5]); G.position.set(f[0], f[1], f[2]);
       if (board) { G.position.add(V(s * wide, 0, 0).applyQuaternion(G.quaternion)); if (!i) { deck.position.set(f[0], f[1], f[2]); deck.quaternion.copy(G.quaternion); } G.quaternion.multiply(q.setFromAxisAngle(UP, s * .18)); }
@@ -232,15 +232,16 @@ export function makeRider(o) {
       const s = i ? -1 : 1, sh = shoulder(s);
       // Hands rest low and in front, elbows out and bent, one always a little ahead of the other. Nobody relaxed holds both arms the same.
       const lead = board ? (s === front ? 1 : -1) : 0, uneven = s * .5;
-      let to = p.foot ? at(s * (R.sh + (.075 + .13 * flap) * H), L.torso * (-.02 + .55 * flap) + uneven * .012 * H, .055 * H)
-        : board ? at(s * (R.sh + (.09 + .16 * flap + .035 * lead) * H), L.torso * (.2 + .13 * lead + .6 * flap), (.085 + .035 * lead - .06 * flap - .05 * Math.min(0, toe) - .05 * Math.max(0, toe)) * H)
-        : at(s * (R.sh + (.062 + .2 * flap) * H), L.torso * (.13 + .62 * flap) + uneven * .035 * H, (.2 - .1 * flap + uneven * .03) * H);
-      if (back_) to.lerp(at(s * (R.sh + (.12 + .1 * flap) * H), L.torso * (s > 0 ? .22 : .5), H * (s > 0 ? -.05 : .16)), back_ * .8); // riding backwards: open on the side you look over
+      let to = p.foot ? at(s * (R.sh + (.035 + .17 * flap) * H), L.torso * (-.07 + .6 * flap) + uneven * .012 * H, .045 * H)
+        : board ? at(s * (R.sh + (.045 + .05 * flap + .15 * flap * flap + .035 * lead) * H), L.torso * (.1 + .11 * lead + .15 * flap + .5 * flap * flap), (.1 + .035 * lead - .06 * flap - .05 * Math.min(0, toe) - .05 * Math.max(0, toe)) * H)
+        : at(s * (R.sh + (.03 + .05 * flap + .18 * flap * flap) * H), L.torso * (.28 + .1 * flap + .36 * flap * flap) + uneven * .03 * H, (.2 - .1 * flap * flap + uneven * .025) * H);
+      if (back_) to.lerp(at(s * (R.sh + (.05 + .09 * flap) * H), L.torso * (s > 0 ? .16 : .38), H * (s > 0 ? -.03 : .17)), back_ * .8); // riding backwards: open on the side you look over
       if(p.counter){
         to.y+=s*p.counter*.11;
         to.z-=p.counter*H*(.12+s*.035);
         to.x+=s*Math.abs(p.counter)*.07;
       }
+      const plant = p.plant ? p.plant[i] : 0; if (plant) to.addScaledVector(at(s * .02 * H, -.05 * H, .09 * H).sub(torso.position), plant);
       if (p.push) {
         const swing=(p.beat+1)*.5;
         to.lerp(at(s*R.sh*1.45,L.torso*(.08+.57*swing),H*(swing*.47-.17)),p.push);
@@ -251,12 +252,12 @@ export function makeRider(o) {
         for (const [g, w] of holds) { const t = spot(g, s); rest.addScaledVector(t ? t[0] : at(s * (R.sh + .27 * H), L.torso * (g.free || 1.05), -.03 * H), w); if (t) miss += w * Math.max(0, t[0].distanceTo(sh) - arm); }
         touch.gap[i] = miss;
       } else touch.gap[i] = 0;
-      to.addScaledVector(o.hand[i], free); to = reach(sh, to, arm); const e = joint(sh, to, L.up, L.fore, V(s * (p.foot ? .5 : .85), -.6, -.75).lerp(V(s * .24, -.85, -.6), K).addScaledVector(o.elbow[i], 7 * free)); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); // The upper arm swings without twisting, then takes a third of the elbow's turn, so the shoulder of the jacket folds instead of wringing.
+      to.addScaledVector(o.hand[i], free); to = reach(sh, to, arm); const e = joint(sh, to, L.up, L.fore, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), K).addScaledVector(o.elbow[i], 7 * free)); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); // The upper arm swings without twisting, then takes a third of the elbow's turn, so the shoulder of the jacket folds instead of wringing.
       { const from = swingA.set(s * .7513, -.66, 0), to_ = swingB.subVectors(e, sh).applyQuaternion(q.copy(torso.quaternion).invert()).normalize(); swingC.set(0, 0, 1).applyQuaternion(q.setFromUnitVectors(from, to_)).applyQuaternion(torso.quaternion); setBone(6 + i, sh, e, swingC.lerp(swingD.copy(away).normalize(), .33)); }
        setBone(8 + i, e, to, away); hands[i].position.copy(to); hands[i].quaternion.copy(bones[8 + i].quaternion).multiply(q.setFromEuler(wrist.set(free * (.26 + clamp(o.bend[i].x, -.8, .8)), 0, free * (-s * .1 + clamp(o.bend[i].z, -.6, .6))))); elbows[i].copy(e); shoulders[i].copy(sh);
-      windows[i].copy(e).lerp(to,.4+.45*(g-1)).lerp(at(s*R.sh*1.6,L.torso*.09,H*(.2+.17*(g-1))),.43);
+      windows[i].copy(e).lerp(to,.4+.45*(g-1)).lerp(at(s*R.sh*1.8,L.torso*.09,H*(.2+.17*(g-1))),.43);
       if (poles[i]) { const len = H * .66, down = Math.min(len - .02, to.y - .02), rz = Math.sqrt(Math.max(0, len * len - down * down));
-        tips[i].set(to.x + s * .05, to.y - down, to.z - rz); poles[i].visible = K <= .2; if (!slack || !o.poles) place(poles[i], fist(i), tips[i]); }
+        tips[i].set(to.x + s * .05, to.y - down, to.z - rz * (1 - 1.35 * plant)); poles[i].visible = K <= .2; if (!slack || !o.poles) place(poles[i], fist(i), tips[i]); }
     });
     }; solve(null);
     measure(p, leanA);
@@ -292,7 +293,7 @@ export function makeRider(o) {
     loosen(Math.min(dt, .05));
   }
   /* The loose layer. Shoulders, elbows, wrists, hips, knees and poles each trail the pose on their own spring, and so do the cuffs, hem and sleeves. */
-  const slack = slackness(), lag = cling.value, soft_ = { hand: [weight(9.5, .3, .13 * H), weight(8.6, .28, .13 * H)], elbow: [weight(7.5, .26, .12 * H), weight(6.9, .26, .12 * H)], knee: [weight(12, .4, .05 * H), weight(11, .4, .05 * H)], foot: [weight(10, .35, .06 * H), weight(9, .35, .06 * H)], hip: weight(12, .45, .035 * H) };
+  const slack = slackness(), lag = cling.value, soft_ = { hand: [weight(11, .5, .09 * H), weight(10, .48, .09 * H)], elbow: [weight(9.5, .45, .07 * H), weight(8.8, .45, .07 * H)], knee: [weight(12, .4, .05 * H), weight(11, .4, .05 * H)], foot: [weight(10, .35, .06 * H), weight(9, .35, .06 * H)], hip: weight(12, .45, .035 * H) };
   const drag = [weight(8.5, .2, .034 * H), weight(8, .2, .034 * H), weight(9.5, .2, .026 * H), weight(9, .2, .026 * H), weight(7.5, .22, .032 * H)], turn = { lean: chase(12, .42), twist: chase(10, .4), tilt: chase(10, .4), look: chase(15, .75) }, hang = [pendulum(), pendulum()];
   const spot_ = V(), hold_ = V(), unturn = new THREE.Quaternion(), full = new THREE.Quaternion(), un = new THREE.Matrix4();
   function loosen(dt) {

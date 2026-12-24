@@ -465,7 +465,7 @@ function tick(p,course,dt,board,poles){
     } else {
       p.y=h;p.vy=vy;p.grade=g2;
       p.load=follow(p.load,clamp(1+a/G,0,3.6),14,dt);
-      p.lie=follow(p.lie,-Math.atan(g2)*cs,16,dt);
+      p.lie=follow(p.lie,-Math.atan((h-course.height(p.s-.15,p.x))/.15),16,dt); // skis stay flat on the hill whichever way they point
       p.yaw=p.heading+p.turn;
       if(p.windup&&p.s>=p.windup.s)lift(p);
     }
@@ -547,14 +547,20 @@ export function animateRide(p,r,course){
   const tuck=air||rail?0:Math.max(0,p.gas)*clamp((p.v-5)/4,0,1), lean=air||rail?0:p.edge*LEAN*.92, sit=p.down>0?Math.sin(Math.min(1,p.down*1.4)*pi/2):0;
   const back=!board&&!air&&!rail&&Math.cos(p.heading)<0?1:0, toe=board&&!air&&!rail?-p.edge*side*Math.cos(p.yaw)-p.brake*clamp(p.v/2,0,1)*.7:0; // riding backwards; + on the toe edge
   const wedge=board||air||rail?0:p.brake*clamp(p.v/2,0,1);
+  // Nobody holds still: the weight drifts from foot to foot and the eyes wander, on clocks that never quite line up.
+  const drift=(Math.sin(p.sway*.31)+.6*Math.sin(p.sway*.73+1.3))/1.6*(air||rail?0:1), gaze=(Math.sin(p.sway*.17+2)+.7*Math.sin(p.sway*.41))/1.7*(air||rail?0:1);
+  // As one turn ends and the next begins, the pole on the new inside reaches forward and touches the snow.
+  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0}, gone=p.sway-m.sway;
+  if(gone>0){const speed=clamp((p.edge-m.edge)/gone*2.8,-3,3);m.to+=(speed-m.to)*Math.min(1,gone*3);m.edge=p.edge;m.sway=p.sway;}
+  const touch=r.o.poles&&!board&&!air&&!rail&&!back&&!tuck?clamp(Math.abs(m.to)-.35,0,1)*Math.exp(-(((p.edge+Math.sign(m.to)*.12)/.3)**2))*clamp((p.v-3)/3,0,1):0;
   const pose={
-    crouch:p.flex+breath+.2*sit, arms:p.arm+breath+(rail?.5*Math.abs(p.tip):0)+.4*sit,wide:rail?1:.42+.4*Math.abs(stride)+wedge*1.5,
-    edge:toe,back,sway:board?0:-stride*.1,hipX:board?0:stride*.05+(rail?p.tip*.05:0)-lean*.03*(back?-1:1),wedge:wedge*.36,
-    skate:stride,footZ:[stride*.21,-stride*.21],lift:board?0:[Math.max(0,-stride)*.11,Math.max(0,stride)*.11].map((n,i)=>n-(i?-1:1)*.1*Math.tan(clamp(-lean,-.8,.8))),
+    crouch:p.flex+breath+.2*sit, arms:p.arm+breath+.03*drift+(rail?.5*Math.abs(p.tip):0)+.4*sit,wide:rail?1:.42+.65*Math.abs(stride)+wedge*1.5,
+    edge:toe,back,sway:board?0:-stride*.1,plant:[m.to>0?touch:0,m.to<0?touch:0],hipX:board?.006*drift:stride*.085+.009*drift+(rail?p.tip*.05:0)-lean*.03*(back?-1:1),wedge:wedge*.36,
+    skate:stride,footZ:[stride*.21-.07*back,-stride*.21+.07*back],lift:board?0:[Math.max(0,-stride)*.11,Math.max(0,stride)*.11].map((n,i)=>n-(i?-1:1)*(back?-1:1)*.1*Math.tan(clamp(-lean,-.8,.8))),
     push:r.o.poles?push:0,beat,lean:.28*tuck+.3*over+.1*push,shift:0,tuck,
     // The upper body stays taller than the skis in a turn and counters a wobble on a rail.
-    tilt:rail?p.tip*.42:board?lean*.25*side:lean*.5*(back?-1:1)-stride*.13, twist:board?0:rail?-.78*Math.sin(p.yaw):back?.5:-p.turn*.45-stride*.16,
-    look:board?side*1.05:rail?-.72*Math.sin(p.yaw):Math.cos(p.heading)<0?1.2:clamp(p.rate*.25,-.4,.4),
+    tilt:rail?p.tip*.42:board?lean*.25*side:lean*.62*(back?-1:1)-stride*.17-.02*drift, twist:board?0:rail?-.78*Math.sin(p.yaw):(back?.5:-p.turn*.45-stride*.16)+.035*drift,
+    look:.09*gaze+(board?side*1.05:rail?-.72*Math.sin(p.yaw):Math.cos(p.heading)<0?1.2:clamp(p.rate*.32,-.5,.5)),
     holds:p.holds,float:p.reach,reach:over
   };
   r.pose(pose);
