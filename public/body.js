@@ -92,7 +92,7 @@ export function sculpt(H, g, L, R) {
 /* What the clothes are made of. Everything is worked out per pixel from the sculpting pose, so folds, seams and prints stay put when the rider moves.
    cut: 0 shell, 1 hoodie, 2 puffer, 3 knit. print: 0 plain, 1 camo. `air` is the wind in the cloth: how hard it flaps, which way it trails, and the time. */
 const CUTS = { shell: 0, hoodie: 1, puffer: 2, knit: 3 };
-const CLOTH = `uniform vec3 jacket,pants,second;uniform float cut,camo,tall;varying float vCloth;varying vec3 vWear,vRest;
+const CLOTH = `uniform vec3 jacket,pants,second;uniform float cut,camo,tall,within;varying float vCloth;varying vec3 vWear,vRest;
 float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float band(float d,float w){return 1.-smoothstep(w*.5,w,abs(d));}
@@ -138,10 +138,10 @@ float drape(){
 vec3 woodland(vec3 c){ // four tones, soft edged blobs
   vec3 p=vRest*vec3(17.,12.,17.);p+=n3(p*2.1)*.9;float a=n3(p),b=n3(p*1.25+7.3),d=n3(p*1.7+19.);
   vec3 o=c;o=mix(o,c*vec3(1.42,1.4,1.36),smoothstep(.56,.585,b));o=mix(o,c*vec3(.56,.58,.52),smoothstep(.55,.575,a));o=mix(o,c*vec3(.2,.21,.2),smoothstep(.66,.685,d));return o; }`;
-export function clothe(look, skin, region, air) {
+export function clothe(look, skin, region, air, within) {
   const bare = region === 'neck', m = new THREE.MeshPhongMaterial({ color: bare ? skin : '#ffffff', vertexColors: true, specular: '#10141c', shininess: look.cut === 'puffer' ? 26 : 8 });
   if (bare) return m;
-  const u = { jacket: { value: new THREE.Color(look.jacket) }, pants: { value: new THREE.Color(look.pants) }, second: { value: new THREE.Color(look.second || look.jacket) }, cut: { value: CUTS[look.cut] || 0 }, camo: { value: look.print === 'camo' ? 1 : 0 }, tall: { value: look.H }, air };
+  const u = { jacket: { value: new THREE.Color(look.jacket) }, pants: { value: new THREE.Color(look.pants) }, second: { value: new THREE.Color(look.second || look.jacket) }, cut: { value: CUTS[look.cut] || 0 }, camo: { value: look.print === 'camo' ? 1 : 0 }, tall: { value: look.H }, air, within };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float cloth;attribute vec3 wear;uniform vec4 air;uniform float tall;varying float vCloth;varying vec3 vWear,vRest;').replace('#include <begin_vertex>', `#include <begin_vertex>
 vCloth=cloth;vWear=wear;vRest=position/tall;`).replace('#include <skinning_vertex>', `#include <skinning_vertex>
@@ -152,6 +152,7 @@ vCloth=cloth;vWear=wear;vRest=position/tall;`).replace('#include <skinning_verte
   transformed+=vec3(transformed.z,0.,-transformed.x)*air.y*loose*.05;transformed.y+=air.z*loose*.03; }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + CLOTH)
       .replace('#include <color_fragment>', `#include <color_fragment>
+if(within>.5&&vCloth>0.&&vWear.z<.93&&vRest.y>-.02)discard; // your own chest never blocks the helmet view
 float lift=drape(),edge=fwidth(vCloth)*.75+.0001;vec3 top=jacket;
 if(cut>1.5&&cut<2.5)top=vRest.y>.2?second:jacket;
 vec3 low=camo>.5?woodland(pants):pants;
