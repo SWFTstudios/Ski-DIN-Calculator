@@ -63,7 +63,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/gear.js` | Ski and boot library. One line per brand. |
 | `public/sw.js` | Offline support. Add new files to its list and to `src/worker.js`. |
 
-Test with `node --test`. Deploy with `npx wrangler deploy`. After adding a file to `migrations/`, first run `npx wrangler d1 migrations apply laps --remote`.
+Test with `node --test`; GitHub runs the same tests on every pull request. `test/head.test.mjs` rides through switch, spins, butters and rails and checks that the first person view never turns further than the drawn head could. Deploy with `npx wrangler deploy`. After adding a file to `migrations/`, first run `npx wrangler d1 migrations apply laps --remote`.
 
 To try sign-in locally, run `npx wrangler d1 migrations apply laps --local`, then `npx wrangler dev`. Emails are printed, not sent.
 

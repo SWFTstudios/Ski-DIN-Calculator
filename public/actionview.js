@@ -33,6 +33,7 @@ export function aim(cam,r,p,course,s,mem,eyes,look,dt,{cut=false,calm=false,grou
   let pan=degToRad(s.pan),tilt=degToRad(s.tilt+mount.tilt);
 
   if(HELMET[spot]){
+    head.fov=Math.min(170,CAM.field(CAM.optics(s,cam.aspect||16/9)).across); // a wide lens sees the hill in switch without the eyes going further round
     firstPerson(head,r,p,course,look,eyes,dt,true); // the neck already looks where you are going
     raw.copy(head.quaternion);
     if(!air&&!p.foot&&s.stable!=='lock')raw.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.2:-p.edge*.3)*(loose?1:.6)));

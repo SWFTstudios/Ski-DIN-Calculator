@@ -1,7 +1,7 @@
 /* Cameras for Free Ride: first person, near, middle and far. The action camera is in actionview.js. `look` is where you are turning your eyes with the
    arrows or the mouse: a is left and right, e is up and down. */
 import * as T from './vendor/three-0.170.0.module.min.js';
-import {gaze} from './rider.js';
+import {REACH,front} from './neck.js';
 import {shake} from './headcam.js';
 export const VIEWS=['eye','near','mid','far','action'];
 const clamp=T.MathUtils.clamp, ease=(v,to,k,dt)=>v+(to-v)*(1-Math.exp(-k*dt));
@@ -35,39 +35,36 @@ export function chase(view,p,course,ground,x,lastAir,look,tall,steady=false){
   ey=Math.max(ey,ground(ez,ex-course.centre(ez))+.7+Math.min(.4,up*.2));
   return {eye:[ex,ey,ez],at:[x+Math.sin(way)*lead,p.y+sl*lead+aimY-dip*.35-Math.min(2.4,lastAir*.42),p.s+Math.cos(way)*lead],k,fov:lens+(tall?12:0)+fast*7};
 }
-/* Through the goggles, live. Same neck, landings and snow chatter as the trick lessons, except those know the whole trick in
-   advance. Here the landing is a guess from how fast you are turning and how long is left in the air. */
-const V=(...a)=>new T.Vector3(...a), TAU=2*Math.PI, X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(), to=V(), spine=V(), chest=V(), q=new T.Quaternion(), eye=new T.Quaternion(), AROUND=new T.Quaternion().setFromAxisAngle(Y,Math.PI);
-export const eyes=()=>({neck:0,lead:0,down:0,end:0,air:false,t:0,hit:null});
+/* Through the goggles, live. The head is the rider's own (neck.js), so the view turns when it does and never further.
+   Landings and snow chatter are the same as in the trick lessons. */
+const V=(...a)=>new T.Vector3(...a), X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(), to=V(), spine=V(), chest=V(), q=new T.Quaternion(), eye=new T.Quaternion(), AROUND=new T.Quaternion().setFromAxisAngle(Y,Math.PI);
+export const eyes=()=>({glance:null,down:0,air:false,t:0,hit:null});
 export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   dt=Math.max(0,dt);
   const air=p.surface==='air'&&!p.slip, bend=Math.atan(course.bend(p.s));
   mem.t+=dt;if(mem.hit)mem.hit.s+=dt;
   if(mem.air&&!air)mem.hit={s:.001,k:clamp(p.impact,.15,1)};
-  let want;
-  if(air){
-    const at=p.yaw/TAU, from=p.startYaw/TAU, guess=at+p.spin*Math.max(0,p.left-.1)/TAU;
-    if(!mem.air||Math.abs(guess-mem.end)>.34)mem.end=Math.round(guess*2)/2; // change your mind only when the guess is clearly off
-    want=gaze(at,from,mem.end)*TAU;
-  }else want=p.foot?p.yaw:p.turn+clamp(p.rate*.4,-.45,.45);
   mem.air=air;
-  // The neck moves relative to the body, so it never lags behind a spin. Facing the same way counts as the same, however many turns ago.
-  let neck=want-p.yaw;neck-=Math.round(neck/TAU)*TAU;
-  mem.neck-=Math.round((mem.neck-neck)/TAU)*TAU;
-  mem.neck=ease(mem.neck,neck,air?16:9,dt);
+  // A tall phone picture is narrow, so the eyes go on past the nose until the hill comes into it.
+  const wide=Math.atan(Math.tan(cam.fov*Math.PI/360)*cam.aspect), more=clamp(Math.PI-REACH-.7*wide,0,.45), short=p.head&&!p.foot?p.head.goal-p.neck:0;
+  const glance=Math.abs(p.neck)>1.6&&short*p.neck>0?clamp(short,-more,more):0;
+  mem.glance=ease(mem.glance??glance,glance,9,dt);
+  const neck=p.foot?look.a:clamp(p.neck+mem.glance+look.a,-REACH-.45,REACH+.45);
   const tilt=p.foot?0:Math.atan(course.pitch(p.s+3)), over=Math.abs(p.pitch);
   mem.down=ease(mem.down,(air?-.34:p.foot?-.14:-.27)+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
   if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));
   else if(!steady)eye.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.34:-p.edge*.85)*.32));
-  eye.multiply(q.setFromAxisAngle(Y,(p.foot?0:p.yaw+mem.neck)+look.a)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down+look.e));
+  eye.multiply(q.setFromAxisAngle(Y,(p.foot?0:p.yaw+front(p))+neck)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down+look.e));
   cam.quaternion.copy(eye);
   r.head.updateWorldMatrix(true,false);
   cam.position.copy(r.head.localToWorld(to.set(0,.005*r.H,.074*r.H)));
   // Looking over a shoulder, a head cranes up and out past it, or the jacket fills the picture.
   const m=r.head.parent.matrixWorld;to.set(0,0,-1).applyQuaternion(eye);
   const k=T.MathUtils.smoothstep(chest.set(0,0,1).transformDirection(m).angleTo(to),.9,1.8)*r.H;
-  cam.position.addScaledVector(to,.15*k).addScaledVector(spine.set(0,1,0).transformDirection(m),.13*k);
+  // Looking right behind, less of that, so your own shoulder stays in the corner and you can tell which way you face.
+  const behind=T.MathUtils.smoothstep(Math.abs(p.neck),1.8,2.4);
+  cam.position.addScaledVector(to,T.MathUtils.lerp(.15,.08,behind)*k).addScaledVector(spine.set(0,1,0).transformDirection(m),T.MathUtils.lerp(.13,.065,behind)*k);
   if(!steady){
     cam.position.y+=p.ripple*.42;
     cam.rotateZ(clamp(p.runners[0].y-p.runners[1].y,-.02,.02)*.19);
