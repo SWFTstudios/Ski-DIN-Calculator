@@ -10,6 +10,15 @@ A phone-first web app for skiers and snowboarders. Live at https://ski-din-calcu
 
 The app works without an account. Signing in with an emailed link or code saves the profile and gear (including height, weight and age if entered) to a Cloudflare D1 database. Profiles start private. Clips stay in the browser unless someone turns on backup or shows one on their profile. Hidden location details are removed on the phone before upload.
 
+## Practise a rail line
+
+In Mountain, open the menu and drop in above **Long tube**. Its 12 m ramp leads to 42 m of steel. The nine rideable features have 34–52 m of slide. The distance display changes to **Pop off!** near the end.
+
+- Hold Z or X on snow to load the nose or tail. Steer to pivot, then release to settle or pop while loaded. On a phone, start on Nose or Tail at the rim of the pop pad, then lift to settle or slide to the centre to pop.
+- Line up straight for a ride-on, or pop just before the steel and turn sideways. Balance with A/D or the steering pad. W/S presses the nose or tail on the rail.
+- With assist, tap Space and steer in the first fraction of a second. A mid-rail pop from a sideways slide swaps feet. A pop near the end spins out. Reverse the previous rotation for a pretzel 270. For a K-Fed on skis, enter left, front swap right through downhill and turn left 270 off, or mirror the whole sequence. Advanced leaves spin timing to you.
+- Camera motion follows the system preference. Steady turns off added camera shake, bank and blur. On slow devices, the game drops blur along with shadows.
+
 ## Code
 
 Plain HTML, CSS and JavaScript, no build step.
