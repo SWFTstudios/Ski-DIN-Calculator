@@ -261,7 +261,7 @@ export function makeWorld(canvas, { hud, labels, input, run }) {
     dial(board){return dial(board).ring.map(([a])=>grabInfo(board,a).name.replace('Screamin’ s','S').replace('Stalefish','Stale'));},
     grabTable(board){const {rest,ring}=dial(board),n=id=>grabInfo(board,id).name,row=(arrow,[a,b])=>[arrow,n(a),a===b?'':n(b)];return [...ring.map((r,i)=>row('↑↗→↘↓↙←↖'[i],r)),row('Hold',rest)];},
     load(x,y,tweak){if(running)loadPad(P,x,y,course,tweak);},
-    release(){if(mode==='ride' && running) release(P);},
+    release(){if(mode==='ride' && running) release(P,course);},
     cancel(){neutral(P);gaze.x=gaze.y=0;},
     focus(part) { if (part && part !== focus) { orbit.a = me?.board ? -.9 : .3; orbit.v = 0; } focus = part; if (!running) once(); }, // the wardrobe looks closer at the head or the feet
     show() { mode = 'show'; focus = ''; dressed(); me?.show(lit = ''); if (me) hill.add(me.root, me.shadow); clearDemo(); speed = 1; hideBots(); orbit.a = me?.board ? -.9 : .45; snap = true; if (!running) once(); },
