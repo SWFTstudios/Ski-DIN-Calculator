@@ -1,9 +1,12 @@
 /* The replay studio: plays a recorded line back, cuts it into clips, and saves it as a video.
-   An edit is a list of clips. Each one is a stretch of the recording with its own speed and camera. Times are in seconds. */
+   An edit is a list of clips. Each one is a stretch of the recording with its own speed and camera.
+   An action camera clip also keeps its `shot`: the camera, lens, mount and look, as actioncam.js describes them. Times are in seconds. */
 const EDIT={
   SHAPES:{wide:['Wide 16:9',1920,1080],tall:['Tall 9:16',1080,1920],square:['Square',1080,1080]},
   SPEEDS:[.25,.5,1,2],
-  start:(take,cam='mid',shape='wide')=>({shape,stamp:true,title:'',clips:[{from:0,to:take.length,rate:1,cam,look:[0,0]}]}),
+  start:(take,cam='mid',shape='wide',shot)=>EDIT.dress({shape,stamp:true,title:'',clips:[{from:0,to:take.length,rate:1,cam,look:[0,0]}]},shot),
+  // Give every action camera clip settings: the ones already in this video, or else yours from the ride.
+  dress(e,shot){for(const c of e.clips)if(c.cam==='action'&&!c.shot){const s=e.clips.find(k=>k.shot)?.shot||shot;if(s)c.shot=structuredClone(s);}return e;},
   span:c=>(c.to-c.from)/c.rate,
   length:e=>e.clips.reduce((n,c)=>n+EDIT.span(c),0),
   // Which clip is on screen at a moment of the finished video, and which moment of the ride it shows.
@@ -64,7 +67,7 @@ function makeStudio(app){
     }
     const now=here(), c=edit.clips[now.i];
     if(now.i!==was.i&&(Math.abs(c.from-edit.clips[was.i].to)>.05||c.cam!==edit.clips[was.i].cam))jumped=true;
-    return {src:now.src,dt:jumped?0:(t-before)*c.rate,cut:jumped,cam:c.cam,look:c.look};
+    return {src:now.src,dt:jumped?0:(t-before)*c.rate,cut:jumped,cam:c.cam,look:c.look,shot:c.cam==='action'?c.shot:null};
   }
   /* What is written on the picture. The same drawing goes on the preview and into the video. */
   function draw(g,w,h){
@@ -113,6 +116,8 @@ function makeStudio(app){
     take.edit=edit;store();say('');t=Math.min(t,total());cut=true;parts();refresh();
   }
   const pick=(name,items,on)=>`<div class="seg" role="group" aria-label="${name}">${items.map(([v,n])=>`<button data-${name.toLowerCase()}="${v}" aria-pressed="${String(v)===String(on)}">${n}</button>`).join('')}</div>`;
+  let panel=null, filming=null; // the clip whose action camera is being set up
+  function setup(c){stop();filming={c,was:JSON.stringify(edit)};panel.show();}
   function build(){
     root.innerHTML=`<header><button id="stBack" aria-label="Back to the mountain">‹</button>
       <select id="stTake" aria-label="Recorded line"></select>
@@ -121,7 +126,11 @@ function makeStudio(app){
       <div id="stLine" role="slider" tabindex="0" aria-label="Position in the video" aria-valuemin="0"><div id="stClips"></div><div id="stMarks"></div><i id="stHead"></i></div></div>
       <p id="stNote" role="status"></p>
       <div class="tools"><button data-do="split">Split</button><button data-do="start">Trim start to here</button><button data-do="end">Trim end to here</button><button data-do="copy">Repeat clip</button><button data-do="remove">Delete clip</button></div>
-      <div id="stOpts"></div></div>`;
+      <div id="stOpts"></div></div><div id="stCam" role="dialog" aria-label="Action camera for this clip" hidden></div>`;
+    panel=makeCamPanel($('stCam'),{done:'Done',slow:false,get:()=>ACTIONCAM.clean(filming?.c.shot),
+      set:o=>{if(!filming)return;filming.c.shot=o;take.edit=edit;store(true);cut=true;refresh();},
+      // However much you try in the panel, it is one step to undo.
+      close:()=>{if(!filming)return;const {was}=filming;filming=null;if(was!==JSON.stringify(edit)){undo.push(was);flush();}parts();root.querySelector('[data-setup]')?.focus({preventScroll:true});}});
     $('stBack').onclick=()=>app.leave();
     $('stTake').onchange=e=>load(takes.find(x=>x.id===e.target.value));
     $('stSave').onclick=save;$('stPlay').onclick=()=>playing?stop():play();
@@ -136,7 +145,8 @@ function makeStudio(app){
       else if(d.do==='start'||d.do==='end')change(()=>{const a=here();if(!EDIT.trim(edit,t,d.do))return false;if(d.do==='start')t=a.start;},'There is nothing to trim on that side.');
       else if(d.do==='copy')change(()=>EDIT.copy(edit,i));
       else if(d.do==='remove')change(()=>{const a=here();if(!EDIT.remove(edit,i))return false;t=a.start;},'This is the only clip. Split it first, then delete the part you don’t want.');
-      else if(d.camera)change(()=>{const v=app.cameras.find(([k])=>String(k)===d.camera);c.cam=v[2]??v[0];c.look=[0,0];});
+      else if(d.camera)change(()=>{const v=app.cameras.find(([k])=>String(k)===d.camera);c.cam=v[2]??v[0];c.look=[0,0];EDIT.dress(edit,app.shot());});
+      else if(d.setup)setup(c);
       else if(d.speed)change(()=>{const a=here();c.rate=+d.speed;t=a.start+(a.src-c.from)/c.rate;});
       else if(d.shape)change(()=>{edit.shape=d.shape;fit();});
       else if(d.words)change(()=>{edit.stamp=d.words==='on';});
@@ -153,11 +163,13 @@ function makeStudio(app){
     if($('stTitle')!==document.activeElement||!$('stTitle'))options();
     buttons();
   }
+  const shotName=o=>{const s=ACTIONCAM.clean(o);return [ACTIONCAM.CAMERAS[s.camera].name,ACTIONCAM.lensName(s.camera,s.lens),ACTIONCAM.MOUNTS[s.mount].name].join(' · ');};
   let shown=-1;
   function options(){
     const i=here().i, c=edit.clips[i];shown=i;
     $('stOpts').innerHTML=`<h3>Clip ${i+1} of ${edit.clips.length}</h3>
       <div class="opt"><span>Camera</span>${pick('Camera',app.cameras,camName(c))}</div>
+      ${c.cam==='action'&&c.shot?`<div class="opt"><span>Setup</span><button class="setup" data-setup="1"><span>${shotName(c.shot)}</span><b>Change</b></button></div>`:''}
       <div class="opt"><span>Speed</span>${pick('Speed',EDIT.SPEEDS.map(v=>[v,v+'×']),c.rate)}</div>
       <p class="soft">Drag the picture to turn the camera for this clip.</p>
       <h3>Whole video</h3>
@@ -182,8 +194,8 @@ function makeStudio(app){
 
   function load(x){
     if(!x)return;
-    stop();take=x;undo=[];t=0;cut=true;
-    edit=x.edit||EDIT.start(x,app.camera(),innerWidth<innerHeight?'tall':'wide');
+    panel?.hide();stop();take=x;undo=[];t=0;cut=true;
+    edit=x.edit?EDIT.dress(x.edit,app.shot()):EDIT.start(x,app.camera(),innerWidth<innerHeight?'tall':'wide',app.shot());
     if(!root.firstChild)build();
     fit();W().film(x,{step,drawn});say('');parts();refresh();
   }
@@ -192,11 +204,11 @@ function makeStudio(app){
     if(!takes.length){app.leave();return;}
     if(!take)load(takes.find(x=>x.id===id)||takes[0]);
   }
-  function close(){if(!take)return;busy?.stop();stop();take=edit=null;W()?.film(null);root.innerHTML='';over.width=0;}
+  function close(){if(!take)return;panel.hide();busy?.stop();stop();take=edit=null;W()?.film(null);root.innerHTML='';over.width=0;}
 
   /* ---------- saving ---------- */
   async function save(){
-    if(busy)return;stop();
+    if(busy)return;panel.hide();stop();
     const job=busy={off:false,stop(){this.off=true;}}, keepT=t, [,w,h]=EDIT.SHAPES[edit.shape];
     app.sheet(`<h2>Saving your video</h2><p class="soft" id="stSaving" role="status">Getting ready…</p><progress id="stBar" max="1" value="0"></progress><div class="row"><button data-shut>Cancel</button></div>`,()=>job.stop());
     let file=null, problem='';
@@ -226,7 +238,7 @@ function makeStudio(app){
   }
 
   addEventListener('keydown',e=>{
-    if(!take||busy||document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.altKey||e.target.matches?.('input,select'))return;
+    if(!take||busy||filming||document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.altKey||e.target.matches?.('input,select'))return;
     const go_={ArrowLeft:-.1,ArrowRight:.1}[e.code];
     if(e.code==='Space'){if(e.target.matches?.('button')&&e.target.id!=='stPlay')return;e.preventDefault();if(!e.repeat)playing?stop():play();}
     else if(go_){e.preventDefault();stop();go(t+go_*(e.shiftKey?10:1));}
@@ -241,10 +253,10 @@ function makeStudio(app){
   over.onpointerdown=e=>{if(!take||busy)return;over.setPointerCapture(e.pointerId);const c=edit.clips[here().i];drag={x:e.clientX,y:e.clientY,c,look:[...c.look],was:JSON.stringify(edit),moved:false};};
   over.onpointermove=e=>{
     if(!drag)return;const dx=e.clientX-drag.x, dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<6)return;
-    drag.moved=true;const eye=drag.c.cam==='eye', k=eye?.004:-.006;
+    drag.moved=true;const eye=drag.c.cam==='eye'||drag.c.cam==='action'&&!ACTIONCAM.MOUNTS[drag.c.shot?.mount]?.stick, k=eye?.004:-.006;
     drag.c.look=[Math.max(-3.1,Math.min(3.1,drag.look[0]+dx*k)),Math.max(eye?-1:-.32,Math.min(eye?.8:.95,drag.look[1]+dy*(eye?.004:.005)))];cut=!playing;refresh();
   };
-  over.onpointerup=over.onpointercancel=()=>{if(drag?.moved){undo.push(drag.was);take.edit=edit;store();$('stUndo').disabled=false;}else if(drag)playing?stop():play();drag=null;};
+  over.onpointerup=over.onpointercancel=()=>{if(drag?.moved){undo.push(drag.was);take.edit=edit;store();$('stUndo').disabled=false;}else if(drag&&!filming)playing?stop():play();drag=null;};
 
   return {
     open, close, takes:()=>takes, resized:()=>refresh(),

@@ -1,6 +1,7 @@
 /* The action camera panel. It sits beside the picture instead of over it, so every change shows on the mountain straight away.
-   `get` and `set` read and write the settings, `close` is called when the panel shuts. */
-function makeCamPanel(el, { get, set, close }) {
+   `get` and `set` read and write the settings, `close` is called when the panel shuts.
+   The video editor uses it too, with `done` on the button and no slow motion, because each clip has its own speed. */
+function makeCamPanel(el, { get, set, close, done = 'Ride', slow = true }) {
   const C = ACTIONCAM; let open = '';
   const opt = (v, n, now) => `<option value="${v}" ${String(now) === String(v) ? 'selected' : ''}>${n}</option>`;
   const pick = (key, label, items, now) => `<label>${label}<select data-cam-set="${key}">${items}</select></label>`;
@@ -17,7 +18,7 @@ function makeCamPanel(el, { get, set, close }) {
   }
   function draw() {
     const s = get(), cam = C.CAMERAS[s.camera], mount = C.MOUNTS[s.mount], lens = C.LENS[s.lens], planet = lens.kind === 'planet', at = el.scrollTop;
-    el.innerHTML = `<div class="head"><h2>Action camera</h2><button data-cam-done class="main">Ride</button></div>
+    el.innerHTML = `<div class="head"><h2>Action camera</h2><button data-cam-done class="main">${done}</button></div>
     <div class="presets" role="group" aria-label="Ready-made setups">${Object.entries(C.SETS).map(([k, p]) => `<button data-cam-preset="${k}" aria-pressed="${same(s, p)}">${p.name}</button>`).join('')}</div>
     ${pick('camera', 'Camera', group(C.CAMERAS, 'brand', s.camera))}
     <fieldset><legend>Lens</legend><div class="lenses">${cam.lenses.map(l => `<button data-cam-lens="${l}" aria-pressed="${s.lens === l}">${C.lensName(s.camera, l)}</button>`).join('')}</div>
@@ -37,7 +38,7 @@ function makeCamPanel(el, { get, set, close }) {
       <div class="settingsPair">${pick('iso', 'ISO', list(C.ISO, s.iso))}${pick('sharp', 'Sharpness', list(C.SHARP, s.sharp))}</div></details>
     <details ${open.includes('video') ? 'open' : ''} data-part="video"><summary>Video</summary>
       <div class="settingsPair">${pick('fps', 'Frames a second', [0, 24, 30, 60].map(k => opt(k, C.FPS[k], s.fps)).join(''))}${pick('frame', 'Picture shape', Object.keys(C.FRAMES).map(k => opt(k, C.FRAMES[k], s.frame)).join(''))}</div>
-      ${pick('slow', 'Slow motion', list(C.SLOW, s.slow))}
+      ${slow ? pick('slow', 'Slow motion', list(C.SLOW, s.slow)) : ''}
       <label class="tick"><input type="checkbox" data-cam-set="wet" ${s.wet ? 'checked' : ''}>Snow on the lens after a hard landing</label></details>
     <button data-cam-reset>Start over</button>`;
     el.scrollTop = at;

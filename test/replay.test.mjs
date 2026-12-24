@@ -80,6 +80,14 @@ test('splitting changes nothing you see, and each piece keeps its own speed and 
   assert.ok(EDIT.remove(e,0)&&EDIT.remove(e,0));assert.equal(EDIT.remove(e,0),false);
   assert.equal(EDIT.at(e,999).src,10);assert.equal(clock(59.96),'1:00.0');assert.equal(clock(83.4),'1:23.4');
 });
+test('an action camera clip keeps its own settings, and a new one starts from those already in the video',()=>{
+  const mine={camera:'x6',lens:'mega'}, e=EDIT.start({length:10},'action','wide',mine);
+  assert.deepEqual(e.clips[0].shot,mine);assert.notEqual(e.clips[0].shot,mine);
+  EDIT.split(e,4);e.clips[1].shot.lens='planet';assert.equal(e.clips[0].shot.lens,'mega');
+  const old=EDIT.start({length:10},'mid');assert.equal(old.clips[0].shot,undefined);EDIT.split(old,5);
+  old.clips[0].cam='action';EDIT.dress(old,mine);old.clips[0].shot.lens='hole';old.clips[1].cam='action';EDIT.dress(old,mine);
+  assert.equal(old.clips[1].shot.lens,'hole');assert.equal(mine.lens,'mega');
+});
 test('the video file is laid out so players can find every frame',()=>{
   const frames=[{size:900,key:true,at:0},{size:50,key:false,at:2},{size:40,key:false,at:1},{size:800,key:true,at:3}];
   const head=mp4({width:1080,height:1920,codec:'avc1.64002A',config:new Uint8Array([1,100,0,42,255]),frames}), v=new DataView(head.buffer), name=i=>String.fromCharCode(...head.slice(i+4,i+8));
