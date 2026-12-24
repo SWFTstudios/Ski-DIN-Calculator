@@ -34,11 +34,11 @@ test('Turns are limited by how far a body can lean',()=>{
   assert.ok(most<1.5&&most>.6,'side load '+most);
 });
 test('One touch pops anywhere, straight away, and a tuck pops higher',()=>{
-  const go=gas=>{const p=ride(hill,{s:20,v:9,gas});advance(p,hill,.6);loadPad(p,0,0,hill);assert.equal(p.surface,'air');fall(p);return p.airTime;};
+  const go=gas=>{const p=ride(hill,{s:20,v:9,gas});advance(p,hill,.6);loadPad(p,0,0,hill);release(p,hill);assert.equal(p.surface,'air');fall(p);return p.airTime;};
   const tall=go(0),tucked=go(1);assert.ok(tall>.3,tall);assert.ok(tucked>tall+.12,tucked+' vs '+tall);
 });
 test('The lip rewards timing: right on it beats early, early beats asleep',()=>{
-  const go=gap=>{const p=ride(park,{s:60,v:13.5}),f=park.features[0];until(p,park,p=>p.surface==='air'||f.s+f.lip-p.s<gap*p.v);if(gap&&p.surface==='snow')loadPad(p,0,0,park);until(p,park,p=>p.surface==='air');const msg=p.msg;until(p,park,p=>p.surface!=='air');assert.doesNotMatch(p.msg,/Off balance|flat/);return [p.airTime,msg];};
+  const go=gap=>{const p=ride(park,{s:60,v:13.5}),f=park.features[0];until(p,park,p=>p.surface==='air'||f.s+f.lip-p.s<gap*p.v);if(gap&&p.surface==='snow')loadPad(p,0,0,park);release(p,park);until(p,park,p=>p.surface==='air');const msg=p.msg;until(p,park,p=>p.surface!=='air');assert.doesNotMatch(p.msg,/Off balance|flat/);return [p.airTime,msg];};
   const [perfect,msg]=go(.08),[good]=go(.2),[none]=go(0);
   assert.equal(msg,'Perfect pop');assert.ok(perfect>good&&good>none-.2,[perfect,good,none].join());assert.ok(perfect>none+.12);assert.ok(perfect>1&&perfect<2.3);
 });
@@ -105,7 +105,7 @@ test('Resting on the pad in the air is a spread eagle, and landing with it does 
   const p=air();loadPad(p,0,0,hill);advance(p,hill,.4);
   assert.equal(p.grabbed,'Spread eagle');fall(p);
   assert.equal(p.surface,'snow');loadPad(p,0,0,hill);advance(p,hill,.2);assert.equal(p.surface,'snow');
-  release(p);loadPad(p,0,0,hill);assert.equal(p.surface,'air');
+  release(p,hill);loadPad(p,0,0,hill);release(p,hill);assert.equal(p.surface,'air');
 });
 test('Pulling back for a backflip does not brake the landing',()=>{
   const p=air({up:4,vy:7,gas:-1});fall(p);const v=p.v;
@@ -125,7 +125,7 @@ test('Assisted entries catch from either side, throughout the cue, at every spee
     let count=0;
     for(let s=88;s<112;s+=1.5){
       const p=ride(c,{s,v,x:-side*.95});if(!nearby(p,c))continue;
-      count++;loadPad(p,0,0,c);release(p);fall(p,c);
+      count++;loadPad(p,0,0,c);release(p,c);fall(p,c);
       assert.ok(p.rail,JSON.stringify({v,side,s,box:c===box,msg:p.msg}));
     }
     assert.ok(count>0,'no cue at '+v);
@@ -137,7 +137,7 @@ test('Riding straight up the lip without a pop still gets you on a box',()=>{
 });
 test('On a rail you tip over unless you balance, and balancing keeps you on',()=>{
   const c=plainSlope(9,[{...RAIL,path:[[0,.5],[60,.5]]}]);
-  const go=(lv,steer)=>{const p=ride(c,{s:103.5,v:9});loadPad(p,0,0,c);release(p);fall(p,c);p.level=lv;assert.ok(p.rail);p.tip=.2;until(p,c,p=>{p.move=steer(p);return !p.rail;},1800);return p;};
+  const go=(lv,steer)=>{const p=ride(c,{s:103.5,v:9});loadPad(p,0,0,c);release(p,c);fall(p,c);p.level=lv;assert.ok(p.rail);p.tip=.2;until(p,c,p=>{p.move=steer(p);return !p.rail;},1800);return p;};
   assert.match(go('advanced',()=>0).msg,/Slipped off/);
   assert.equal(go('advanced',p=>Math.max(-1,Math.min(1,-p.tip*1.6-p.tipV*.5))).stats.falls,0);
   assert.equal(go('beginner',p=>Math.max(-1,Math.min(1,-p.tip*1.6-p.tipV*.5))).stats.falls,0);
@@ -145,7 +145,7 @@ test('On a rail you tip over unless you balance, and balancing keeps you on',()=
 test('Approach decides face, steering decides which end crosses',()=>{
   for(const side of [1,-1])for(const move of [0,1,-1])for(const board of [true,false]){
     const p=ride(rail,{s:103.5,v:9,x:-side*.95,board,goofy:true});
-    loadPad(p,0,0,rail);release(p);p.move=move;fall(p,rail);
+    loadPad(p,0,0,rail);release(p,rail);p.move=move;fall(p,rail);
     const face=board?(side===1?'Frontside ':'Backside '):'';
     assert.equal(p.msg,face+(move===-side?'Lipslide':board?(move?'Boardslide':'50-50'):'Railslide'));
   }
@@ -161,7 +161,7 @@ test('Rider poses stay finite through skating, tucks, turns, air, rails and fall
   for(const sport of ['ski','board']){
     const r=makeRider({sport,poles:sport==='ski'}),p=ride(c,{s:140,v:0,x:5.6,gas:1,board:sport==='board'});
     for(let i=0;i<300;i++){
-      p.move=p.rail?-p.tip:.4*Math.sin(i/9)*(p.s<150);if(i%50===30)loadPad(p,0,1,c);if(i%50===45)release(p);
+      p.move=p.rail?-p.tip:.4*Math.sin(i/9)*(p.s<150);if(i%50===30)loadPad(p,0,1,c);if(i%50===45)release(p,c);
       advance(p,c,.05,sport==='board',true);animateRide(p,r,c);r.root.updateMatrixWorld();
       r.root.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)));
     }
