@@ -11,8 +11,9 @@ const SHOT={near:[3.5,1.35,4,1.1,17,54], mid:[6,2.15,5,1.15,10,48], far:[11.5,4.
 export function makeLook(){
   const look={a:0,e:0,x:0,y:0,idle:9};
   look.turn=(da,de,eye)=>{look.a+=da;look.e+=de;look.idle=0;look.limit(eye);};
-  look.limit=(eye,foot)=>{if(eye&&!foot)look.a=clamp(look.a,-2.1,2.1);look.e=clamp(look.e,eye?-1:-.32,eye?.8:.95);};
+  look.limit=(eye,foot)=>{if(eye&&!foot)look.a=clamp(look.a,-1.75,1.75);look.e=clamp(look.e,eye?-1:-.32,eye?.8:.95);};
   look.step=(dt,p,eye)=>{
+    dt=Math.max(0,dt);
     if(look.x||look.y)look.turn(-look.x*(eye?2.6:2)*dt,look.y*1.1*dt,eye&&!p.foot);
     else look.idle+=dt;
     look.limit(eye,p.foot);
@@ -37,6 +38,7 @@ export function chase(view,p,course,ground,x,lastAir,look,tall){
 const V=(...a)=>new T.Vector3(...a), TAU=2*Math.PI, X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(), to=V(), spine=V(), chest=V(), q=new T.Quaternion(), eye=new T.Quaternion(), AROUND=new T.Quaternion().setFromAxisAngle(Y,Math.PI);
 export const eyes=()=>({neck:0,lead:0,down:0,end:0,air:false,t:0,hit:null});
 export function firstPerson(cam,r,p,course,look,mem,dt){
+  dt=Math.max(0,dt);
   const air=p.surface==='air'&&!p.slip, bend=Math.atan(course.bend(p.s));
   mem.t+=dt;if(mem.hit)mem.hit.s+=dt;
   if(mem.air&&!air)mem.hit={s:.001,k:clamp(p.impact,.15,1)};
@@ -52,7 +54,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt){
   mem.neck-=Math.round((mem.neck-neck)/TAU)*TAU;
   mem.neck=ease(mem.neck,neck,air?16:9,dt);
   const tilt=p.foot?0:Math.atan(course.pitch(p.s+3)), over=Math.abs(p.pitch);
-  mem.down=ease(mem.down,(air?-.34:p.foot?-.1:-.2)+tilt*(air?.8:1),6,dt);
+  mem.down=ease(mem.down,(air?-.34:p.foot?-.14:-.27)+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
   if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));
   else eye.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.34:-p.edge*.85)*.32));

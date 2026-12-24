@@ -318,6 +318,7 @@ function rideOptions(){
   </div>`);
   const showSport=()=>{
     $('poles').hidden=S.sport==='board';
+    const out=W?.stats().foot;$('doKit').textContent=S.sport==='board'?(out?'Strap in':'Unstrap'):(out?'Click in':'Step out of skis');
     $('grabRows').innerHTML=W?W.grabTable(S.sport==='board').map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):'';
     $('boardFoot').parentElement.hidden=S.sport!=='board';
     sheet.querySelectorAll('[data-ski]').forEach(b=>b.setAttribute('aria-pressed',S.sport===b.dataset.ski));
@@ -331,7 +332,6 @@ function rideOptions(){
   // Standing still, the menu can also undo your boots or take the skis off. The pads then walk you around.
   const p=W?.stats(), free=!!p&&!p.fix&&(p.foot||p.surface==='snow'&&p.v<1.2);
   $('doBoots').textContent=p?.loose?'Buckle boots':'Loosen boots';
-  $('doKit').textContent=(S.sport==='board'?(p?.foot?'Strap in':'Unstrap'):(p?.foot?'Click in':'Step out of skis'));
   for(const [id,what] of [['doBoots','boots'],['doKit','bindings']]){$(id).disabled=!free;if(!free)$(id).title='Stop first';$(id).onclick=()=>{resume=true;shut();W[what]();};}
   $('camView').onchange=e=>setCamera(e.target.value);
   if(desk){$('controls').onchange=e=>{S.pads=e.target.value==='pads';keep();setKeys(!S.pads);};$('allKeys').onclick=()=>{const was=resume;resume=false;shut();setTimeout(()=>keyHelp(was));};}
@@ -548,6 +548,8 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{if(keys.held(e.code)){e.preventDefault();keys.lift(e.code);}});
 addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&typing)setKeys(false);},true);
 $('camPick').onclick=e=>{const b=e.target.closest('button');if(b)setCamera(b.dataset.view);};
+// Closing a sheet hands focus back to the button that opened it, and Space would open it again instead of popping.
+sheet.addEventListener('close',()=>setTimeout(()=>{if(view==='ride'&&!sheet.open)document.activeElement?.blur();}));
 // A mouse click shouldn't leave a button holding the keyboard.
 $('v-ride').addEventListener('click',e=>{if(e.detail)e.target.closest('button')?.blur();});
 const pads=[$('stick'),$('hop')];

@@ -35,6 +35,7 @@ function makeKeys(act){
     press(code){if(on(code))return;down.set(code,clock);if(code==='Space')popped=true;},
     lift(code){down.delete(code);},
     step(dt,p){
+      if(!(dt>0))return; // the first frame after a pause can arrive a hair before its own start time
       clock+=dt;
       const air=p.surface==='air', foot=!!p.foot, hard=shift();
       if(air&&!wasAir)airAt=clock;wasAir=air;

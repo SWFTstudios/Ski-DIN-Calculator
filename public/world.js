@@ -141,7 +141,7 @@ export function makeWorld(canvas, { hud, labels, input }) {
       if (running && !still) bots.forEach(b => bot(b, dt));
       const up=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0; lastAir+=(up-lastAir)*(1-Math.exp(-real*5));
       const x=me.root.position.x; let fov;
-      if(view==='eye'){firstPerson(cam,me,P,course,gaze,mem,real);fov=(tall?92:74)+Math.min(1,P.v/24)*6;}
+      if(view==='eye'){firstPerson(cam,me,P,course,gaze,mem,real);fov=(tall?96:80)+Math.min(1,P.v/24)*6;}
       else{const c=chase(view,P,course,mountain.ground,x,lastAir,gaze,tall);aim(...c.eye,...c.at,snap||gaze.drag?1:1-Math.exp(-real*c.k));fov=c.fov;}
       if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*(snap?1:1-Math.exp(-real*(view==='eye'?9:3)));cam.updateProjectionMatrix();}
       snap=false;if(left)left.visible=true;
@@ -217,7 +217,7 @@ export function makeWorld(canvas, { hud, labels, input }) {
       const f=name&&course.features.find(f=>f.name===name), s=f?Math.max(6,f.s-(f.kind==='rail'?26:42)):4;
       Object.assign(P,spawn(course,s,f?f.x-side*1.1:0));
       if(f){P.v=f.kind==='rail'?11:14;P.going=true;}
-      P.heading=P.yaw=sw?Math.PI:0;tp.fill(0);lastMark=null;lastAir=0;gaze.a=gaze.e=0;left?.removeFromParent();left=null;
+      P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;tp.fill(0);lastMark=null;lastAir=0;gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       bots.forEach((b,i)=>{b.p=start(b,Math.min(980,P.s+30+i*34),b.lane);b.p.v=P.v||6;b.wait=3+i*5;});
       mountain.build(P.s-60,P.s+130);
       this.ride();

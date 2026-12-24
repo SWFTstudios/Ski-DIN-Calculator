@@ -228,7 +228,7 @@ export function makeRider(o) {
     const flap = p.arms ?? .35;
     [0, 1].forEach(i => {
       const s = i ? -1 : 1, sh = shoulder(s);
-      let to = at(s * (R.sh + (.1 + .13 * flap) * H), L.torso * (.42 + .42 * flap), (board ? .08 : .19) * H);
+      let to = at(s * (R.sh + (.1 + .13 * flap) * H), L.torso * ((p.foot ? .16 : .42) + .42 * flap), (p.foot ? .05 : board ? .08 : .19) * H);
       if(p.counter){
         to.y+=s*p.counter*.11;
         to.z-=p.counter*H*(.12+s*.035);

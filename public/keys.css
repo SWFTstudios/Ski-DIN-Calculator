@@ -17,6 +17,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;backgr
 .keys #beam{bottom:92px}
 .keyHelp{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 28px}
 .keyHelp .brand{grid-column:1/-1}
+.rideSettings.keyHelp .brand button{flex:none}
 .keyHelp h3{margin:12px 0 4px;font-size:16px}
 .keyHelp dl{margin:0}.keyHelp dl div{display:grid;grid-template-columns:minmax(74px,auto) 1fr;gap:12px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line)}
 .keyHelp dd{margin:0;font-size:15px}.keyHelp kbd{background:var(--card);color:var(--ink);border:1px solid var(--line);white-space:normal}

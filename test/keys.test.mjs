@@ -46,6 +46,7 @@ test('On the snow the arrows look around, and looking through a takeoff is not a
   const {p,k,go,seen}=rig();k.press('ArrowRight');go(1);assert.deepEqual(seen.at(-1),[1,0]);assert.equal(p.surface,'snow');
   k.press('Space');go(.3);assert.equal(p.surface,'air');assert.equal(p.grabbed,'');assert.deepEqual(seen.at(-1),[0,0]);
 });
+test('A frame that runs backwards in time does nothing',()=>{const {p,k}=rig();k.press('KeyW');k.step(-.02,p);k.lift('KeyW');k.step(-1,p);assert.equal(p.gas,0);});
 test('Shift makes rail nudges and edges gentler',()=>{
   const a=rig(),b=rig();a.k.press('KeyD');b.k.press('KeyD');b.k.press('ShiftLeft');a.go(.6);b.go(.6);assert.ok(Math.abs(b.p.turn)<Math.abs(a.p.turn)*.7);
 });
