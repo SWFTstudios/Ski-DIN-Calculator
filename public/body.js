@@ -6,49 +6,65 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (a, b, x)
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k / 4; };
 export const BONES = ['pelvis', 'chest', 'thighL', 'thighR', 'shinL', 'shinR', 'upperL', 'upperR', 'foreL', 'foreR'];
 export const REGIONS = ['core', 'shoulders', 'arms', 'hips', 'thighs', 'knees', 'shins', 'neck'];
-const SPLAY = .17, ARM = .85; // how far the legs and arms stand away from the body in the sculpting pose
+const SPLAY = .2, ARM = .85; // how far the legs and arms stand away from the body in the sculpting pose
 const cache = new Map();
 
-export function sculpt(H, g, L, R) {
-  const key = [H, g].map(n => n.toFixed(2)).join(); if (cache.has(key)) return cache.get(key);
+/* How each piece is cut, in body heights. Everything is worn a few sizes up. hem: where the jacket ends, box: how far it stands off the waist, wide: the shoulders,
+   sleeve: the arms. For pants, seat: how low the crotch hangs, leg: the thickness at thigh, knee, shin and cuff, long: how far the cuff drops past the ankle, stack: how deep it folds over the boot. */
+export const FIT = {
+  hoodie: { hem: -.14, box: .006, wide: .004, sleeve: .009 }, shell: { hem: -.19, box: .008, wide: .004, sleeve: .009 }, anorak: { hem: -.16, box: .009, wide: .004, sleeve: .009 }, puffer: { hem: -.105, box: .019, wide: .012, sleeve: .017 },
+  flannel: { hem: -.175, box: .005, wide: .002, sleeve: .006 }, sherpa: { hem: -.115, box: .012, wide: .008, sleeve: .013 }, knit: { hem: -.12, box: .003, wide: .002, sleeve: .006 }
+}, PANTS = {
+  cargo: { seat: .03, leg: [.066, .068, .075, .086], long: 1.17, stack: .008 }, denim: { seat: .035, leg: [.067, .073, .083, .096], long: 1.2, stack: .01 }, work: { seat: .03, leg: [.066, .07, .078, .089], long: 1.18, stack: .008 },
+  sherpa: { seat: .025, leg: [.067, .07, .075, .08], long: 1.12, stack: .007 }, stripe: { seat: .025, leg: [.064, .066, .071, .08], long: 1.17, stack: .008 }
+}, fitOf = (cut, legs) => ({ ...(FIT[cut] || FIT.shell), ...(PANTS[legs] || PANTS.cargo) });
+
+export function sculpt(H, g, L, R, cutOf, legsOf) {
+  const F = fitOf(cutOf, legsOf), key = [H, g].map(n => n.toFixed(2)).concat(Object.values(F)).join(); if (cache.has(key)) return cache.get(key);
   const w = Math.sqrt(g), sh = R.sh * 1.12, limb = (x, y, a, l) => ({ x, y, dx: Math.sin(a), dy: -Math.cos(a), l });
   const thigh = limb(R.hipW, 0, SPLAY, L.thigh), shin = limb(thigh.x + thigh.dx * thigh.l, thigh.y + thigh.dy * thigh.l, SPLAY, L.shin), upper = limb(sh, L.torso * .86, ARM, L.up), fore = limb(upper.x + upper.dx * upper.l, upper.y + upper.dy * upper.l, ARM, L.fore);
   const on = (b, x, y) => ((x - b.x) * b.dx + (y - b.y) * b.dy) / b.l; // how far along a limb, 0 at the top joint
   // A limb with a radius that changes along it: r is a list of [where, thickness]
   const cone = (b, x, y, z, r, ox = 0, oz = 0) => { const t = clamp(on(b, x, y), r[0][0], r.at(-1)[0]); let i = 1; while (i < r.length - 1 && t > r[i][0]) i++; const k = clamp((t - r[i - 1][0]) / (r[i][0] - r[i - 1][0])), q = mix(r[i - 1][1], r[i][1], k * k * (3 - 2 * k)) * H; return Math.hypot(x - b.x - b.dx * b.l * t - ox * H, y - b.y - b.dy * b.l * t, z - oz * H) - q; };
   const egg = (x, y, z, cx, cy, cz, a, b, c) => { const p = (x - cx * H) / (a * H), q = (y - cy * H) / (b * H), r = (z - cz * H) / (c * H), l = Math.hypot(p, q, r); return (l - 1) * Math.min(a, b, c) * H * (l > 1 ? 1 : .9); };
-  const T = L.torso / H, hem = -.1; // the jacket ends at mid seat
+  const T = L.torso / H, hem = F.hem, [q0, q1, q2, q3] = F.leg, bx = F.box, sl = F.sleeve;
   const field = (x0, y, z) => {
     const x = Math.abs(x0), h = y / H;
     // pelvis, glutes and legs
     let legs = egg(x, y, z, 0, .012, -.004, .094 * w, .07, .068 * g);
     legs = smin(legs, egg(x, y, z, .044 * w, -.034, -.042 * g, .054 * w, .058, .05 * g), .05 * H);
-    let leg = cone(thigh, x, y, z, [[0, .062 * g], [.35, .063 * g], [.8, .058 * w], [1, .057 * w]], 0, .002);
-    leg = smin(leg, cone(shin, x, y, z, [[0, .057 * w], [.28, .058 * w], [.62, .058 * w], [.86, .063], [1.06, .06]], 0, -.004), .02 * H);
+    legs = smin(legs, egg(x, y, z, .02, -.05 - F.seat, -.002, .055 * w, .05 + F.seat * .5, .068 * g), .05 * H); // the seat hangs low
+    let leg = cone(thigh, x, y, z, [[0, .063 * g], [.35, q0 * g], [.8, q1 * w], [1, q1 * w]], .004, .002);
+    leg = smin(leg, cone(shin, x, y, z, [[0, q1 * w], [.28, q2 * w], [.62, q2 * w], [.9, q3], [1.2, q3 * 1.02]], .004, -.006), .02 * H);
     legs = smin(legs, leg, .035 * H) - .006 * H;
     // loose cloth gathers behind the knee and over the boot
-    const t = on(thigh, x, y), u = on(shin, x, y); legs -= .0022 * H * Math.sin(h * 150 + z / H * 34 + Math.sin(x / H * 40)) * ease(.8, 1, t) * ease(.4, .05, u) + .0045 * H * Math.sin(u * 40 + z / H * 16 + x / H * 9) * ease(.62, .82, u);
-    legs = Math.max(legs, (u - 1.07) * shin.l);
+    const t = on(thigh, x, y), u = on(shin, x, y); legs -= .0022 * H * Math.sin(h * 150 + z / H * 34 + Math.sin(x / H * 40)) * ease(.8, 1, t) * ease(.4, .05, u) + F.stack * H * Math.sin(u * 27 + z / H * 11 + Math.sin(x / H * 23) * 1.3) * ease(.5, .82, u) + .004 * H * Math.sin(h * 34 + x / H * 40 + z / H * 22) * ease(.1, .5, t);
+    legs = Math.max(legs, (u - F.long) * shin.l);
     // waist, ribs, shoulders, neck
-    let top = egg(x, y, z, 0, T * .3, .002, .094 * w, .11, .072 * g);
-    top = smin(top, egg(x, y, z, 0, T * .66, -.002, .102 * w, .108, .077 * w), .06 * H);
+    let top = egg(x, y, z, 0, T * .3, .002, .096 * w + bx, .12, .074 * g + bx * .8);
+    top = smin(top, egg(x, y, z, 0, T * .66, -.002, .104 * w + bx * .7, .112, .079 * w + bx * .6), .06 * H);
     top = smin(top, egg(x, y, z, .046 * w, T * .74, .026, .052, .05, .042), .04 * H);        // chest
     top = smin(top, egg(x, y, z, .05 * w, T * .8, -.032, .05, .062, .036), .04 * H);          // shoulder blades
     top = smin(top, egg(x, y, z, sh / H * .5, T * .97, -.008, .066, .024, .034), .045 * H); // slope of the neck into the shoulder
-    top = smin(top, egg(x, y, z, 0, -.045, -.01, .122 * w, .125, .1 * g), .06 * H);           // jacket over the hips
-    let arm = cone(upper, x, y, z, [[0, .049 * w], [.35, .047 * w], [1, .043 * w]]);
-    arm = smin(arm, cone(fore, x, y, z, [[0, .043 * w], [.3, .043 * w], [.8, .041], [1, .034]]), .02 * H);
-    arm = Math.max(arm, (on(fore, x, y) - .96) * fore.l); // open at the wrist
+    top = smin(top, egg(x, y, z, 0, -.05, -.006, .116 * w + bx, .13 + Math.max(0, -.1 - hem) * 1.3, .1 * g + bx * .8), .06 * H);           // jacket over the hips
+    let arm = cone(upper, x, y, z, [[0, .05 * w + sl * .6], [.35, .049 * w + sl], [1, .046 * w + sl]]);
+    arm = smin(arm, cone(fore, x, y, z, [[0, .046 * w + sl], [.3, .046 * w + sl], [.8, .045 + sl], [1.02, .037 + sl * .5]]), .02 * H);
+    arm = Math.max(arm, (on(fore, x, y) - .99) * fore.l); // open at the wrist
     top = smin(top, arm, .028 * H) - .01 * H;
-    const e = on(fore, x, y); top -= .002 * H * (Math.sin((x + y) / H * 150) * ease(.7, 1, on(upper, x, y)) * ease(.45, .1, e) + 1.6 * Math.sin(e * 30 + z / H * 20) * ease(.6, .8, e) * ease(sh * 1.2, sh * 1.6, x) + Math.sin(h * 130 + x / H * 40) * ease(.13, .05, h) * ease(-.03, .02, h));
+    const e = on(fore, x, y); top -= .002 * H * (Math.sin((x + y) / H * 150) * ease(.7, 1, on(upper, x, y)) * ease(.45, .1, e) + 3.2 * Math.sin(e * 25 + z / H * 20) * ease(.35, .75, e) * ease(sh * 1.2, sh * 1.6, x) + Math.sin(h * 130 + x / H * 40) * ease(.13, .05, h) * ease(-.03, .02, h) + 2 * Math.sin(h * 62 + Math.sin(x / H * 26 + z / H * 12) * 1.6) * ease(.17, .02, h) * ease(hem, hem + .05, h));
     top = Math.max(top, hem * H - y);
     const neck = Math.max(egg(x, y, z, 0, T + .03, .004, .047, .055, .05), -(y - T * .9 * H));
     return [Math.min(top, neck), legs, neck < top];
   };
   /* Surface nets: find the cells the surface passes through, put one point in each, and join neighbours. */
-  const s = .0145 * H, lo = [-.41 * H, -.53 * H, -.165 * H * Math.max(1, g)], N = [Math.ceil(.82 * H / s), Math.ceil((L.torso + .6 * H) / s), Math.ceil(.33 * H * Math.max(1, g) / s)], id = (i, j, k) => i + (N[0] + 1) * (j + (N[1] + 1) * k);
+  const s = .0145 * H, lo = [-.44 * H, -.575 * H, -.175 * H * Math.max(1, g)], N = [Math.ceil(.88 * H / s), Math.ceil((L.torso + .645 * H) / s), Math.ceil(.35 * H * Math.max(1, g) / s)], id = (i, j, k) => i + (N[0] + 1) * (j + (N[1] + 1) * k);
   const D = new Float32Array((N[0] + 1) * (N[1] + 1) * (N[2] + 1));
-  for (let k = 0; k <= N[2]; k++) for (let j = 0; j <= N[1]; j++) for (let i = 0; i <= N[0]; i++) { const [a, b] = field(lo[0] + i * s, lo[1] + j * s, lo[2] + k * s); D[id(i, j, k)] = Math.min(a, b); }
+  // Most of the box is air or deep inside, so look at blocks of points first and only measure the ones near the surface.
+  const B = 4, near = s * 4.2 + .014 * H;
+  for (let K = 0; K <= N[2]; K += B) for (let J = 0; J <= N[1]; J += B) for (let I = 0; I <= N[0]; I += B) {
+    const [m, n] = field(lo[0] + (I + 1.5) * s, lo[1] + (J + 1.5) * s, lo[2] + (K + 1.5) * s), far = Math.min(m, n), skip = Math.abs(far) > near;
+    for (let k = K; k < K + B && k <= N[2]; k++) for (let j = J; j < J + B && j <= N[1]; j++) for (let i = I; i < I + B && i <= N[0]; i++) { if (skip) { D[id(i, j, k)] = far; continue; } const [a, b] = field(lo[0] + i * s, lo[1] + j * s, lo[2] + k * s); D[id(i, j, k)] = Math.min(a, b); }
+  }
   const P = [], cell = new Int32Array(D.length).fill(-1), quads = [], corner = []; for (let c = 0; c < 8; c++) corner.push([c & 1, c >> 1 & 1, c >> 2]);
   for (let k = 0; k < N[2]; k++) for (let j = 0; j < N[1]; j++) for (let i = 0; i < N[0]; i++) {
     const v = corner.map(([a, b, c]) => D[id(i + a, j + b, k + c)]); let n = 0, m = [0, 0, 0]; if (v.every(d => d < 0) || v.every(d => d >= 0)) continue;
@@ -68,12 +84,12 @@ export function sculpt(H, g, L, R) {
       knee = ease(-.16, .16, u), bend = ease(-.02, .62 * T, h);
     W[6 + right] = arm * (1 - elbow); W[8 + right] = arm * elbow; const rest = 1 - arm; W[2 + right] = rest * leg * (1 - knee); W[4 + right] = rest * leg * knee; W[1] = rest * (1 - leg) * bend; W[0] = rest * (1 - leg) * (1 - bend);
     // seen from between the legs, both thighs share the middle
-    if (!isTop && ax < .014 * H) { const m = W[2 + right] * .5 * (1 - ax / (.014 * H)); W[2 + right] -= m; W[3 - right] += m; }
+    const share = (isTop ? .07 : .03) * H; if (ax < share) { const m = W[2 + right] * .5 * (1 - ease(0, share, ax)); W[2 + right] -= m; W[3 - right] += m; }
     const best = [...W.keys()].sort((m, n) => W[n] - W[m]).slice(0, 4), sum = best.reduce((n, i) => n + W[i], 0) || 1; si.push(...best); sw.push(...best.map(i => W[i] / sum));
     // Where the point is on its garment: how far down the leg or arm (0 to 2), and which way it faces round that limb. The material draws pockets, seams and folds from this.
-    const legSide = (ax - thigh.x - thigh.dx * thigh.l * t) / (.066 * H), down = isTop ? (arm > .3 ? clamp(v) + clamp(q, 0, 1.1) : 0) : clamp(t) + clamp(u, 0, 1.1); wear.push(down, isTop ? x / H : legSide, isTop ? arm : z / (.066 * H));
+    const legSide = (ax - thigh.x - .004 * H - thigh.dx * thigh.l * t) / (q1 * H * 1.08), down = isTop ? (arm > .3 ? clamp(v) + clamp(q, 0, 1.1) : 0) : clamp(t) + clamp(u / F.long * 1.05, 0, 1.1); wear.push(down, isTop ? x / H : legSide, isTop ? arm : z / (q1 * H * 1.08));
     part.push(isNeck ? 7 : isTop ? (arm > .72 ? 2 : h > T * .62 ? 1 : h > .045 ? 0 : 3) : u > .22 ? 6 : t > .74 ? 5 : t > .24 && h < -.07 ? 4 : 3);
-    const seam = isTop ? (h < hem + .014 ? .84 : 1) * (q > .84 && arm > .7 ? .86 : 1) : (u > 1.03 ? .8 : 1) * mix(1, .7, ease(-.03, -.09, h) * ease(.03 * H, 0, ax)), under = .88 + .12 * clamp(ny / l + 1); col.push(seam * under, seam * under, seam * under);
+    const seam = isTop ? (h < hem + .014 ? .84 : 1) * (q > .84 && arm > .7 ? .86 : 1) : (u > F.long - .04 ? .8 : 1) * mix(1, .7, ease(-.03, -.09, h) * ease(.03 * H, 0, ax)), under = .88 + .12 * clamp(ny / l + 1); col.push(seam * under, seam * under, seam * under);
   }
   // Triangles are grouped by body part so one part can light up on its own. `cloth` is above 0 on the jacket and below 0 on the
   // pants, which lets the material draw the hem as a clean line instead of following the triangles.
@@ -92,7 +108,7 @@ export function sculpt(H, g, L, R) {
 /* What the clothes are made of. Everything is worked out per pixel from the sculpting pose, so folds, seams and prints stay put when the rider moves.
    The numbers behind each cut, pair of pants and print are below. `air` is the wind in the cloth: how hard it flaps, which way it trails, and the time. */
 const CUTS = { shell: 0, hoodie: 1, puffer: 2, knit: 3, anorak: 4, flannel: 5, sherpa: 6 }, LEGS = { cargo: 0, camo: 1, stripe: 2, denim: 3, work: 4, bibs: 5, sherpa: 6, plain: 7 }, PRINTS = { none: 0, dye: 1, bones: 2, cow: 3, block: 4, crew: 5 };
-const CLOTH = `uniform vec3 jacket,pants,second;uniform float cut,legs,print,tall,within;varying float vCloth;varying vec3 vWear,vRest;
+const CLOTH = `uniform vec3 jacket,pants,second;uniform float cut,legs,print,tall,within,hem;varying float vCloth;varying vec3 vWear,vRest;
 #define CUT(n) (abs(cut-n)<.5)
 #define LEG(n) (abs(legs-n)<.5)
 #define PRINT(n) (abs(print-n)<.5)
@@ -152,8 +168,8 @@ float drape(){
       lineAt=max(lineAt,body_*(1.-f)*band(p.y-.225+mid*.25,.005)*.6);lineAt=max(lineAt,body_*f*band(mid-.07-(.02-p.y)*.35,.005)*step(-.045,p.y)*step(p.y,.03)); }
     if(CUT(1.)){ vec2 q=vec2(p.x,p.y+.018);float k=max(mid*.72+max(q.y,0.)*.75-.071,abs(q.y)-.047);y+=body_*f*(1.-smoothstep(-.004,.002,k))*.0045;lineAt=max(lineAt,body_*f*band(k,.004)*.8); // kangaroo pocket
       float cord=band(mid-.02-.012*sin(p.y*30.),.0045)*step(.165,p.y)*step(p.y,.27);y+=body_*f*cord*.004;tone*=1.+body_*f*cord*1.4; }
-    if(CUT(1.)||CUT(3.)){ float rib=smoothstep(.0,.004,-.078-p.y)+arm*smoothstep(1.86,1.88,d);y+=rib*sin(atan(p.x,p.z+.001)*90.)*.0007;tone*=1.-.12*min(rib,1.); }
-    else lineAt=max(lineAt,band(p.y+.088,.004)*.5);
+    if(CUT(1.)||CUT(3.)){ float rib=smoothstep(.0,.004,hem+.022-p.y)+arm*smoothstep(1.86,1.88,d);y+=rib*sin(atan(p.x,p.z+.001)*90.)*.0007;tone*=1.-.12*min(rib,1.); }
+    else lineAt=max(lineAt,band(p.y-hem-.012,.004)*.5);
     float bb=bib();if(bb>0.){y+=bb*.004;lineAt=max(lineAt,step(.02,bb)*step(bb,.98)*.8);}
   }
   return y;
@@ -187,18 +203,23 @@ vec3 topOf(){ vec3 c=jacket;float y=vRest.y;if(CUT(2.)&&y>.2)c=second;if(CUT(4.)
   return mix(c,pants,smoothstep(.4,.6,bib())); }
 vec3 lowOf(){ vec3 c=pants;if(LEG(1.))c=woodland(c);if(LEG(2.)){float s=step(.3,vWear.y),q=abs(vWear.z);c=mix(c,vec3(.94),s*max(smoothstep(.05,.03,abs(q-.13)),smoothstep(.05,.03,abs(q-.36))));}
   if(PRINT(2.))c=bones(c);return c; }`;
-export function clothe(look, skin, region, air, within) {
+export function clothe(look, skin, region, air, within, cling, fall) {
   const bare = region === 'neck', m = new THREE.MeshPhongMaterial({ color: bare ? skin : '#ffffff', vertexColors: true, specular: '#10141c', shininess: look.cut === 'puffer' || look.cut === 'anorak' ? 26 : 8 });
   if (bare) return m;
-  const u = { jacket: { value: new THREE.Color(look.jacket) }, pants: { value: new THREE.Color(look.pants) }, second: { value: new THREE.Color(look.second || look.jacket) }, cut: { value: CUTS[look.cut] || 0 }, legs: { value: LEGS[look.legs] || 0 }, print: { value: PRINTS[look.print] || 0 }, tall: { value: look.H }, air, within };
+  const u = { jacket: { value: new THREE.Color(look.jacket) }, pants: { value: new THREE.Color(look.pants) }, second: { value: new THREE.Color(look.second || look.jacket) }, cut: { value: CUTS[look.cut] || 0 }, legs: { value: LEGS[look.legs] || 0 }, print: { value: PRINTS[look.print] || 0 }, tall: { value: look.H }, hem: { value: fitOf(look.cut, look.legs).hem }, air, within, cling, fall };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float cloth;attribute vec3 wear;uniform vec4 air;uniform float tall;varying float vCloth;varying vec3 vWear,vRest;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float cloth;attribute vec3 wear;uniform vec4 air;uniform vec3 cling[5],fall;uniform float tall,hem;varying float vCloth;varying vec3 vWear,vRest;').replace('#include <begin_vertex>', `#include <begin_vertex>
 vCloth=cloth;vWear=wear;vRest=position/tall;`).replace('#include <skinning_vertex>', `#include <skinning_vertex>
-{ // loose cloth flaps in the wind and lags behind a spin
-  float loose=cloth<0.?smoothstep(.5,2.,wear.x):max(wear.z*smoothstep(.6,1.6,wear.x)*.6,smoothstep(.02,-.1,vRest.y));
-  float a=air.w*17.+vRest.y*46.+sign(vRest.x)*1.7,b=air.w*23.+vRest.y*31.+vRest.z*40.;
-  transformed+=objectNormal*(sin(a)*.6+sin(b)*.4)*air.x*loose*.013;
-  transformed+=vec3(transformed.z,0.,-transformed.x)*air.y*loose*.05;transformed.y+=air.z*loose*.03; }`);
+{ // Loose cloth hangs from the body, swings with its own weight, and ripples in the wind.
+  bool low=cloth<0.;int side=position.x>0.?0:1;float d=wear.x,sleeve_=low?0.:wear.z*step(.01,vRest.y);
+  float leg_=low?smoothstep(.3,1.5,d):0.,cuff_=sleeve_*smoothstep(.25,1.1,d)*(1.-.75*smoothstep(1.6,2.,d)),skirt=low?0.:(1.-sleeve_)*smoothstep(.1,hem,vRest.y);
+  vec3 n_=normalize(objectNormal+1e-5);float under=max(0.,dot(n_,fall));
+  transformed+=(side==0?cling[0]:cling[1])*leg_*(1.-.35*smoothstep(1.7,2.05,d));transformed+=(side==0?cling[2]:cling[3])*cuff_;transformed+=cling[4]*skirt;
+  transformed+=fall*tall*under*(low?.017*smoothstep(.15,.6,d)*(1.-smoothstep(1.5,1.9,d)):.012*cuff_+.004*skirt);   // slack hangs under a bent knee or arm
+  float loose=max(max(leg_,cuff_*.6),skirt),run=low||sleeve_>.4?d*5.:-vRest.y*22.,t=air.w;
+  float wave=sin(run-t*15.+n_.x*2.2+float(side)*2.)*.6+sin(run*1.7-t*21.+n_.z*2.6)*.4;
+  transformed+=n_*wave*loose*tall*(.0022+.0125*air.x);transformed+=n_*loose*tall*(.006*air.x+.016*max(0.,air.z));       // fills with air on the way down
+  transformed+=vec3(transformed.z,0.,-transformed.x)*air.y*loose*.07;transformed.y+=air.z*loose*.028; }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + CLOTH)
       .replace('#include <color_fragment>', `#include <color_fragment>
 if(within>.5&&vCloth>0.&&vWear.z<.93&&vRest.y>-.02)discard; // your own chest never blocks the helmet view

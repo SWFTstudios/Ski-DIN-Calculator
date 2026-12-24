@@ -1,10 +1,8 @@
 /* Hats and extras: everything from the wardrobe that sits on top of the helmet, goggles and clothes in kit.js and body.js.
    Head sizes are in body heights before rider.js scales the head by .88. Extras are placed on the real surface of the jacket, so they fit any build. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import { V, clamp, mix, ease, put, sheet, join, shell, brim } from './kit.js';
+import { V, clamp, mix, ease, put, sheet, join, shell, brim, lump, yoke } from './kit.js';
 const TAU = Math.PI * 2, dark = '#111315', shade = (c, k) => new THREE.Color(c).multiplyScalar(k);
-// A box with soft corners. The bigger n is, the squarer it gets.
-const lump = (w, h, d, n = 4, seg = 20) => { const g = new THREE.SphereGeometry(1, seg, Math.round(seg * .7)), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = (Math.abs(x) ** n + Math.abs(y) ** n + Math.abs(z) ** n) ** (-1 / n); p.setXYZ(i, x * r * w / 2, y * r * h / 2, z * r * d / 2); } g.computeVertexNormals(); return g; };
 // A ball of fleece or fur
 const fluff = (r, amp = .12, seg = 18) => { const g = new THREE.SphereGeometry(r, seg, seg - 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / r, y = p.getY(i) / r, z = p.getZ(i) / r, k = 1 + amp * Math.sin(x * 9 + y * 5) * Math.sin(y * 11 + z * 4) * Math.sin(z * 9 + x * 3); p.setXYZ(i, x * r * k, y * r * k, z * r * k); } g.computeVertexNormals(); return g; };
 const round = a => Math.abs(((a + Math.PI * 3) % TAU) - Math.PI) / Math.PI; // 0 at the front, 1 at the back
@@ -41,6 +39,14 @@ const HATS = {
     const l = [[crown, c], [roll, fur]];
     for (const s of [1, -1]) l.push([put(fluff(1, .09, 20), s * .079, -.032, -.006, 0, 0, s * .1, .0135, .05, .036), fur], [put(lump(.008, .088, .056, 3), s * .0925, -.03, -.006, 0, 0, s * .1), c], [put(new THREE.CylinderGeometry(.0016, .0016, .04, 5), s * .088, -.095, 0), dark]);
     return l;
+  },
+  hood(c, look) { // the jacket's own hood, up over the helmet
+    const cloth = yoke(look), edge = a => mix(.052, -.14, ease((round(a) - .345) / .13));
+    const skin = (a, y, k = 1) => { const back = ease((round(a) - .45) / .4), r = y > 0 ? Math.sqrt(Math.max(0, 1 - (y / .103) ** 2)) : 1 - .1 * ease(-y / .14), f = Math.sin(a * 6 + y * 45 + Math.sin(y * 70)) * .0024 * ease((.06 - y) / .06) + Math.sin(y * 130 + a * 3) * .002 * back * ease(-y / .05); return [Math.sin(a) * (.0985 * r * k + f), y + .003, Math.cos(a) * (.109 * r * k + f) - .007 - back * .01 * (1 - ease(-y / .1))]; };
+    const cover = sheet(120, 30, (u, v) => { const a = u * TAU, e = edge(a), y = v < .5 ? .103 * Math.cos(Math.acos(clamp(Math.max(e, 0) / .103, -1, 1)) * v * 2) : mix(Math.max(e, 0), e, (v - .5) * 2); return skin(a, y); }, true);
+    const lining = sheet(120, 8, (u, v) => { const a = u * TAU; return skin(a, edge(a) + v * .03, .985 - v * .03); }, false);
+    const rim = Array.from({ length: 90 }, (_, i) => { const a = i / 90 * TAU; return V(...skin(a, edge(a), 1.01)); });
+    return [[cover, cloth], [lining, shade(cloth, .4)], [new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim, true), 200, .0058, 7, true), shade(cloth, .86)]];
   },
   ears(c, look) { // a fleece cover stretched over the helmet
     const cover = sheet(56, 16, (u, v) => { const a = u * TAU, e = brim(a) - .002, y = v < .9 ? .088 * Math.cos(Math.acos(clamp(e / .088, -1, 1)) * v / .9) : e, n = 1 + .012 * Math.sin(a * 23 + y * 300) * Math.sin(y * 420 + a * 9), p = shell(a, y, v < .9 ? 1.05 * n : 1.05 - (v - .9) * .9); p[1] += .004 * (1 - v); return p; }, true), l = [[cover, c]];

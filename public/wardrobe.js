@@ -2,7 +2,7 @@
    The ids are what kit.js and body.js draw, so each one below exists in the 3D rider. */
 const WARDROBE = (() => {
   const SLOTS = {
-    hat: { name: 'Hats', tint: 'helmet', items: { helmet: 'Park helmet', brim: 'Brim helmet', ears: 'Fleece ears', beanie: 'Cuffed beanie', pom: 'Pom beanie', cap: 'Backwards cap', bucket: 'Bucket hat', trapper: 'Trapper hat' } },
+    hat: { name: 'Hats', tint: 'helmet', items: { helmet: 'Park helmet', brim: 'Brim helmet', ears: 'Fleece ears', beanie: 'Cuffed beanie', pom: 'Pom beanie', cap: 'Backwards cap', bucket: 'Bucket hat', trapper: 'Trapper hat', hood: 'Hood up' } },
     cut: { name: 'Tops', tint: 'jacket', items: { hoodie: 'Heavy hoodie', shell: 'Long shell', anorak: 'Half-zip anorak', puffer: 'Puffer', flannel: 'Flannel', sherpa: 'Sherpa fleece', knit: 'Rail knit' } },
     legs: { name: 'Pants', tint: 'pants', items: { cargo: 'Baggy cargos', camo: 'Camo cargos', stripe: 'Track stripe', denim: 'Washed denim', work: 'Double knee', bibs: 'Bibs', sherpa: 'Sherpa pants', plain: 'Clean shell' } },
     art: { name: 'Graphics', tint: 'deck', items: { brush: 'Brush stroke', flame: 'Flames', check: 'Checker', topo: 'Contour lines', split: 'Half and half', daisy: 'Daisies' } },
@@ -25,6 +25,9 @@ const WARDROBE = (() => {
     swirl: { name: 'Tie-dye', jacket: '#e0559a', second: '#35a7c9', pants: '#efe9da', helmet: '#f2c230', cut: 'hoodie', legs: 'work', print: 'dye', hat: 'bucket', face: 'bandana', eyes: 'shades', lens: '#7b4fd0', frame: '#f2f1ec', mask: '#35a7c9', deck: '#35a7c9', ink: '#f7e06a', boots: '#efe9da', art: 'daisy', extras: ['chain'] },
     cow: { name: 'Cow town', jacket: '#f3f0e8', pants: '#7a5236', helmet: '#3a2a20', cut: 'sherpa', legs: 'work', print: 'cow', hat: 'cap', face: 'bandana', lens: '#e08a2b', frame: '#3a2a20', mask: '#b2322a', mitts: '#c98f52', deck: '#f3f0e8', ink: '#1b1817', boots: '#5a3a24', art: 'check' },
     track: { name: 'Track day', jacket: '#1d2f6b', second: '#f1f1ee', pants: '#1d2f6b', helmet: '#f1f1ee', cut: 'anorak', legs: 'stripe', hat: 'cap', eyes: 'shades', face: 'bare', lens: '#e33b2f', frame: '#f1f1ee', mask: '#1d2f6b', mitts: '#f1f1ee', deck: '#e33b2f', ink: '#1d2f6b', boots: '#f1f1ee', art: 'split', extras: ['chain', 'phones'] },
+    staten: { name: 'Staten Island', jacket: '#e2a81d', second: '#17181a', pants: '#2b3b55', helmet: '#17181a', cut: 'puffer', legs: 'denim', hat: 'beanie', lens: '#e8b23a', frame: '#17181a', mask: '#17181a', mitts: '#17181a', deck: '#17181a', ink: '#e2a81d', boots: '#b98146', art: 'split', extras: ['chain'] },
+    buffalo: { name: 'Buffalo', jacket: '#25282a', pants: '#5d6148', helmet: '#141517', cut: 'hoodie', legs: 'camo', hat: 'hood', lens: '#d0342c', frame: '#141517', mask: '#141517', mitts: '#141517', deck: '#5d6148', ink: '#d0342c', boots: '#26282b', art: 'flame' },
+    blackout: { name: 'Blackout', jacket: '#1b1c1f', pants: '#1b1c1f', helmet: '#141517', cut: 'puffer', legs: 'cargo', hat: 'beanie', eyes: 'shades', lens: '#59616b', frame: '#0f1011', mask: '#141517', mitts: '#141517', deck: '#141517', ink: '#8c9198', boots: '#1d1f22', art: 'topo' },
     plain: { name: 'Plain shell', cut: 'shell', legs: 'cargo', lens: '#ff9a5c', frame: '#17181a', mask: '#1b1e1d', deck: '#ffffff', boots: '#e9edfb' }
   };
   const BASE = { hat: 'helmet', cut: 'hoodie', legs: 'cargo', art: 'brush', eyes: 'goggles', face: 'tube', print: 'none', extras: [] };

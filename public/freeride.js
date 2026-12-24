@@ -530,7 +530,11 @@ export function animateRide(p,r,course){
   const over=p.fix?Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi):0; // bent down over the boots
   if(p.foot){
     const go=Math.min(1,p.v/1.4), step=Math.sin(p.stride)*go, up=Math.cos(p.stride)*go, b=.018*Math.sin(p.sway);
-    r.pose({foot:true,crouch:p.flex+b+.05*Math.abs(step),arms:.12+b,wide:.35,skate:step*.7,footZ:[step*.27,-step*.27],lift:[Math.max(0,up)*.13,Math.max(0,-up)*.13],lean:.06*go+.3*over,reach:over,float:0});
+    // Hard boots don't bend, so you roll from heel to toe, rock over the standing foot and let the arms swing against the legs.
+    const roll=[step,-step].map((n,i)=>(n>0?-.3*n*n:.42*n*n)+(i?-1:1)*up*-.1), rise=[Math.max(0,up),Math.max(0,-up)], idle=(1-go)*(1-over);
+    r.pose({foot:true,crouch:p.flex+b+.1*Math.abs(step),arms:.1+b+.12*(p.run?go:0),wide:.45,skate:step*(p.run?1:.8),footZ:[step*.27,-step*.27],pitch:roll,
+      lift:rise.map((n,i)=>n*.12+Math.abs(Math.sin(roll[i]))*.1),lean:.08*go+(p.run?.1*go:0)+.3*over,twist:-step*.2+idle*.12*Math.sin(p.sway*.4),tilt:up*.07+idle*.05*Math.sin(p.sway*.45),
+      sway:-up*.09,hipX:-up*.02+idle*.022*Math.sin(p.sway*.45),look:step*.12+idle*.35*Math.sin(p.sway*.31),reach:over,float:0});
     r.spin.rotation.set(0,p.yaw,0);
     r.root.rotation.set(0,Math.atan(course?course.bend(p.s):0),0);
     r.root.position.set((course?course.centre(p.s):0)+p.x,p.y-.05,p.s);
@@ -541,14 +545,15 @@ export function animateRide(p,r,course){
   const push=drive*clamp((8.5-p.v)/3,0,1), skate=push*(r.o.poles?clamp((4-p.v)/2,0,1):1);
   const beat=Math.sin(p.phase), stride=skate*beat, breath=.018*Math.sin(p.sway);
   const tuck=air||rail?0:Math.max(0,p.gas)*clamp((p.v-5)/4,0,1), lean=air||rail?0:p.edge*LEAN*.92, sit=p.down>0?Math.sin(Math.min(1,p.down*1.4)*pi/2):0;
+  const back=!board&&!air&&!rail&&Math.cos(p.heading)<0?1:0, toe=board&&!air&&!rail?-p.edge*side*Math.cos(p.yaw)-p.brake*clamp(p.v/2,0,1)*.7:0; // riding backwards; + on the toe edge
   const wedge=board||air||rail?0:p.brake*clamp(p.v/2,0,1);
   const pose={
     crouch:p.flex+breath+.2*sit, arms:p.arm+breath+(rail?.5*Math.abs(p.tip):0)+.4*sit,wide:rail?1:.42+.4*Math.abs(stride)+wedge*1.5,
-    hipX:board?0:stride*.043+(rail?p.tip*.05:0),wedge:wedge*.36,
+    edge:toe,back,sway:board?0:-stride*.1,hipX:board?0:stride*.05+(rail?p.tip*.05:0)-lean*.03*(back?-1:1),wedge:wedge*.36,
     skate:stride,footZ:[stride*.21,-stride*.21],lift:board?0:[Math.max(0,-stride)*.11,Math.max(0,stride)*.11].map((n,i)=>n-(i?-1:1)*.1*Math.tan(clamp(-lean,-.8,.8))),
-    push:r.o.poles?push:0,beat,lean:.28*tuck+.3*over,shift:0,tuck,
+    push:r.o.poles?push:0,beat,lean:.28*tuck+.3*over+.1*push,shift:0,tuck,
     // The upper body stays taller than the skis in a turn and counters a wobble on a rail.
-    tilt:rail?p.tip*.42:board?lean*.25*side:lean*.5, twist:board?0:rail?-.78*Math.sin(p.yaw):-p.turn*.45,
+    tilt:rail?p.tip*.42:board?lean*.25*side:lean*.5*(back?-1:1)-stride*.13, twist:board?0:rail?-.78*Math.sin(p.yaw):back?.5:-p.turn*.45-stride*.16,
     look:board?side*1.05:rail?-.72*Math.sin(p.yaw):Math.cos(p.heading)<0?1.2:clamp(p.rate*.25,-.4,.4),
     holds:p.holds,float:p.reach,reach:over
   };
