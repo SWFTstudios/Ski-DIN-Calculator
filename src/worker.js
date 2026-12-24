@@ -1,4 +1,7 @@
 // Serves public/ straight from the Worker bundle (imported as text or bytes, see wrangler.jsonc).
+import keysCss from '../public/keys.css';
+import keys from '../public/keys.js';
+import views from '../public/views.js';
 import pov from '../public/pov.js';
 import headcam from '../public/headcam.js';
 import stills from '../public/stills.js';
@@ -36,6 +39,7 @@ import icon from '../public/icon.png';
 const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8';
 const FILES = {
   '/': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
+  '/keys.css': [keysCss, CSS], '/keys.js': [keys, JS], '/views.js': [views, JS],
   '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/clips.js': [clips, JS],
   '/sync.js': [sync, JS], '/safety.js': [safety, JS], '/review.html': [review, HTML], '/review.js': [reviewJs, JS], '/cloud.js': [cloud, JS], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/world.js': [world, JS], '/course.js': [course, JS], '/mountain.js': [mountain, JS], '/body.js': [body, JS], '/coach.js': [coach, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
   '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png']
