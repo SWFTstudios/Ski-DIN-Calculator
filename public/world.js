@@ -5,6 +5,7 @@ import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {spawn,advance,animateRide,neutral,release,loadPad,doubleTap,pilot,buckle,bindings} from './freeride.js';
 import {VIEWS,makeLook,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
+import {aim as aimAction,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCourse,RUNS} from './course.js';
 import {makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
@@ -14,6 +15,8 @@ const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 export function makeWorld(canvas, { hud, labels, input, run }) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .15, 900);
+  const ACTIONCAM=globalThis.ACTIONCAM, actionLens=makeActionLens(gl), actionMem=memory();
+  let action=ACTIONCAM.clean(), rate=1;
   const renderLens=makeLens(gl), reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let calm, roll=0, cut=false;
   // Who moves with you in the picture: you, then the nearest robots.
@@ -82,16 +85,16 @@ export function makeWorld(canvas, { hud, labels, input, run }) {
   /* ---------- state ---------- */
   let focus = '', lit = '', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
   const P = spawn(course, 4, 0); let lastAir = 0;
-  let view = 'mid', left = null; const gaze = makeLook(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye';
+  let view = 'mid', left = null; const gaze = makeLook(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye', actionView = () => mode === 'ride' && view === 'action';
   // Skis or board on your feet, or lying in the snow where you stepped out of them.
   function kit() {
     if (me.bare !== P.foot) { me.bare = P.foot; if (P.foot && !left) scene.add(left = me.leave()); if (!P.foot && left) { left.removeFromParent(); left = null; } me.equip(!P.foot); }
     if (me.slack !== P.loose) { me.slack = P.loose; me.buckles(!P.loose); }
   }
-  function lens() { me?.inside(firstView()||!!demo?.eye); const near = demo?.eye ? .025 : firstView() ? .05 : .15; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); } }
+  function lens() { me?.inside(firstView()||actionView()&&fromInside(action)||!!demo?.eye); const near = demo?.eye ? .025 : firstView() || actionView() ? .05 : .15; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); } }
   function player(dt){
     if(dt)input?.(dt,P);
-    gaze.step(dt,P,view==='eye');P.view=gaze.a;
+    gaze.step(dt,P,view==='eye'||view==='action'&&fromInside(action));P.view=gaze.a;
     P.level=me.o.assist||'beginner';P.goofy=!!me.o.goofy;P.board=me.board;P.kg=(me.o.kg||74)+10;P.tall=((me.o.cm||175)/175)**2;
     const was=P.surface;
     advance(P,course,dt,me.board,me.o.poles);
@@ -141,15 +144,18 @@ export function makeWorld(canvas, { hud, labels, input, run }) {
   function aim(x, y, z, lx, ly, lz, k) { camTo.set(x, y, z); lookTo.set(lx, ly, lz); if (mode !== 'ride') { hill.localToWorld(camTo); hill.localToWorld(lookTo); } if (snap) { cam.position.copy(camTo); look.copy(lookTo); snap = false; } else { cam.position.lerp(camTo, k); look.lerp(lookTo, k); } cam.lookAt(look); }
 
   function frame(now) {
-    raf = running ? requestAnimationFrame(frame) : 0; const dt = Math.min(.05, (now - last) / 1000 || .016) * speed, real = Math.min(.05, (now - last) / 1000 || .016); last = now; clock += dt;
+    raf = running ? requestAnimationFrame(frame) : 0; let dt = Math.min(.05, (now - last) / 1000 || .016) * speed; const real = Math.min(.05, (now - last) / 1000 || .016); last = now; clock += dt;
     if (!me) return;
     const tall = cam.aspect < .8, steady=calm??reduced.matches;
     if (mode === 'ride') {
+      // Slow motion, if you ask for it: time eases down once you are in the air and back up for the landing.
+      const to=view==='action'&&action.slow>1&&P.surface==='air'&&!P.float&&!P.slip&&P.airTime>.12&&P.left>.12?1/action.slow:1;rate=running?rate+(to-rate)*(1-Math.exp(-real*(to<1?9:16))):1;if(rate>.98)rate=1;dt*=rate;
       player(still || !running ? 0 : dt);
       if (running && !still) bots.forEach(b => bot(b, dt));
       const up=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0; lastAir+=(up-lastAir)*(1-Math.exp(-real*5));
       const x=me.root.position.x; let fov;
       if(view==='eye'){firstPerson(cam,me,P,course,gaze,mem,real,steady);fov=(tall?96:80)+Math.min(1,P.v/24)*6;}
+      else if(view==='action'){aimAction(cam,me,P,course,action,actionMem,mem,gaze,running?dt:0,{cut:snap,calm:steady,ground:mountain.ground});fov=cam.fov;}
       else{const c=chase(view,P,course,mountain.ground,x,lastAir,gaze,tall,steady);aim(...c.eye,...c.at,snap||gaze.drag?1:1-Math.exp(-real*c.k));fov=c.fov;
         const bank=(P.rail?P.tip*.026:P.edge*.047)*(view==='near'?1:view==='mid'?.65:.3);
         roll+=(bank-roll)*(1-Math.exp(-Math.max(0,real)*6));
@@ -188,18 +194,19 @@ export function makeWorld(canvas, { hud, labels, input, run }) {
     if (!still) { me.cloth(dt); if (mode === 'ride') bots.forEach(b => b.r.root.visible && b.r.cloth(dt)); }
     me.root.getWorldPosition(feet); light.follow(feet);
     const blur=mode==='ride'&&running&&!still&&eased<2?exposure(P,steady):0;
-    renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut); drawLabels(); pace(real);
+    if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running,quality:[1,.8,.62][eased],dust:puff,rate});
+    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut); drawLabels(); pace(real);
   }
   // Keep it smooth on older phones: if frames run long, drop to fewer pixels, then turn the shadows off.
   let slow = 0, count = 0, eased = 0;
   function pace(dt) { if (mode !== 'ride' || !running) return; slow += dt; if (++count < 80) return; const ms = slow / count * 1000; slow = count = 0; if (ms > 27 && eased < 2) { eased++; if (eased === 1) { gl.setPixelRatio(1); gl.setSize(canvas.clientWidth, canvas.clientHeight, false); } else { gl.shadowMap.enabled = false; light.sun.castShadow = false; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); } } }
-  function drawLabels() { const w = canvas.clientWidth, h = canvas.clientHeight; [{ r: me, el: labels.me }, ...bots].forEach(b => { if (!b.el) return; if (mode !== 'ride' || !b.r || b.r===me) { b.el.hidden = true; return; } v3.set(b.r.root.position.x, b.r.root.position.y + b.r.H * 1.12 + .15, b.r.root.position.z); hill.localToWorld(v3); const dist = v3.distanceTo(cam.position); v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h; b.el.hidden = v3.z > 1 || dist > 42 || dist < 3 || x < 20 || x > w - 20 || y < 95 || y > h - 120; b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }); }
+  function drawLabels() { const w = canvas.clientWidth, h = canvas.clientHeight; [{ r: me, el: labels.me }, ...bots].forEach(b => { if (!b.el) return; if (mode !== 'ride' || view === 'action' || !b.r || b.r===me) { b.el.hidden = true; return; } v3.set(b.r.root.position.x, b.r.root.position.y + b.r.H * 1.12 + .15, b.r.root.position.z); hill.localToWorld(v3); const dist = v3.distanceTo(cam.position); v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h; b.el.hidden = v3.z > 1 || dist > 42 || dist < 3 || x < 20 || x > w - 20 || y < 95 || y > h - 120; b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }); }
 
-  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(eased ? 1 : Math.min(devicePixelRatio || 1, 1.75)); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : firstView() ? .05 : .15; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
+  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(eased ? 1 : Math.min(devicePixelRatio || 1, 1.75)); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : firstView() || actionView() ? .05 : .15; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
   const once = () => { last = performance.now(); const r = running; running = false; frame(last); running = r; };
   new ResizeObserver(size).observe(canvas);
   /* drag steers on the mountain and turns the camera elsewhere */
-  let px = null, py = 0; canvas.addEventListener('pointerdown', e => { px = e.clientX; py = e.clientY; orbit.drag = true; canvas.setPointerCapture(e.pointerId); });
+  const eyeish = () => view === 'eye' || view === 'action' && fromInside(action); let px = null, py = 0; canvas.addEventListener('pointerdown', e => { px = e.clientX; py = e.clientY; orbit.drag = true; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (px === null) return; const dx = e.clientX - px; if (mode !== 'ride') { const dy = e.clientY - py;
     if(demo?.eye){
       demo.lookX=THREE.MathUtils.clamp(demo.lookX-dx*.006,-1.35,1.35);
@@ -212,11 +219,14 @@ export function makeWorld(canvas, { hud, labels, input, run }) {
       if (demo) demo.elevation = Math.max(.03,Math.min(1.53,demo.elevation + dy*.009));
     }
     px = e.clientX; py = e.clientY; if (!running) once(); }
-    else if (e.pointerType === 'mouse') { gaze.drag = true; gaze.turn(dx * (view === 'eye' ? .004 : -.006), (e.clientY - py) * (view === 'eye' ? .004 : .005), view === 'eye' && !P.foot); px = e.clientX; py = e.clientY; if (!running) once(); } });
+    else if (e.pointerType === 'mouse') { gaze.drag = true; gaze.turn(dx * (eyeish() ? .004 : -.006), (e.clientY - py) * (eyeish() ? .004 : .005), eyeish() && !P.foot); px = e.clientX; py = e.clientY; if (!running) once(); } });
   ['pointerup', 'pointercancel'].forEach(n => canvas.addEventListener(n, () => { px = null; orbit.drag = gaze.drag = false; }));
 
   return {
     view(v) { if (VIEWS.includes(v) && v !== view) { view = v; gaze.a = gaze.e = 0; snap = true; lens(); if (!running && me) once(); } return view; },
+    // The whole camera choice as one plain object, to save with a clip or put back.
+    shot(o) { if (o) { if (o.action) this.action(o.action); if (o.view) this.view(o.view); } return { view, action: { ...action } }; },
+    action(o) { if (o) { action = ACTIONCAM.clean(o); snap = true; lens(); if (!running && me && view === 'action') once(); } return { ...action }; },
     look(x, y) { gaze.x = x; gaze.y = y; },
     boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); },
     motion(value){calm=value;},

@@ -1,9 +1,9 @@
-/* Cameras for Free Ride: first person, near, middle and far. `look` is where you are turning your eyes with the
+/* Cameras for Free Ride: first person, near, middle and far. The action camera is in actionview.js. `look` is where you are turning your eyes with the
    arrows or the mouse: a is left and right, e is up and down. */
 import * as T from './vendor/three-0.170.0.module.min.js';
 import {gaze} from './rider.js';
 import {shake} from './headcam.js';
-export const VIEWS=['eye','near','mid','far'];
+export const VIEWS=['eye','near','mid','far','action'];
 const clamp=T.MathUtils.clamp, ease=(v,to,k,dt)=>v+(to-v)*(1-Math.exp(-k*dt));
 //            back  up   aim ahead, aim height, follow speed, lens
 const SHOT={near:[3.5,1.35,4,1.1,17,54], mid:[6,2.15,5,1.15,10,48], far:[11.5,4.3,7,1,9,46]};
@@ -79,15 +79,47 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
 /* Motion blur the way a camera makes it: the shutter stays open for a moment, so whatever crosses the picture in that time leaves a
    streak as long as it really moved. Every pixel's depth says where it is in the world, and last frame's camera says where it was.
    Snow by your feet streaks, far peaks stay still, and a rider you follow stays sharp while a spin smears the limbs. */
-const SHUTTER=1/60, MOVERS=4;
+const SHUTTER=1/60;
+export const MOVERS=4;
+/* Riders move on their own, so where a point on one was last frame depends on the rider as well as the camera. Shared with the action camera. */
+export const MOVED=`
+      uniform mat4 moved[${MOVERS}];
+      uniform vec4 ball[${MOVERS}], level[${MOVERS}];
+      vec3 movedBack(vec3 here){
+        for(int i=0;i<${MOVERS};i++){
+          if(ball[i].w<=0.)continue;
+          float in_=(1.-smoothstep(ball[i].w*.9,ball[i].w,distance(here,ball[i].xyz)))*smoothstep(.012,.05,dot(here,level[i].xyz)+level[i].w);
+          if(in_>0.)return mix(here,(moved[i]*vec4(here,1.)).xyz,in_);
+        }
+        return here;
+      }`;
+export function makeMovers(){
+  const some=C=>({value:Array.from({length:MOVERS},()=>new C())}), uniforms={ball:some(T.Vector4),level:some(T.Vector4),moved:some(T.Matrix4)};
+  const last=new WeakMap(), m=new T.Matrix4(), shift=new T.Matrix4(), c=new T.Vector3(), foot=new T.Vector3();
+  return {uniforms,
+    // Everything is measured from `at`, where the camera is now.
+    set(riders,at){
+      shift.makeTranslation(at.x,at.y,at.z);
+      for(let i=0;i<MOVERS;i++){
+        const b=riders[i], ball=uniforms.ball.value[i];ball.w=0;
+        if(!b||!last.has(b.r))continue;
+        b.r.body.getWorldPosition(c);b.r.root.getWorldPosition(foot);
+        ball.set(c.x-at.x,c.y-at.y,c.z-at.z,b.r.H*.86);
+        uniforms.level.value[i].set(b.up.x,b.up.y,b.up.z,b.air?99:b.up.dot(at)-b.up.dot(foot));
+        // world now, back to the rider's own frame, out to where that frame was
+        uniforms.moved.value[i].copy(m.copy(b.r.spin.matrixWorld).invert()).premultiply(last.get(b.r)).multiply(shift).premultiply(m.makeTranslation(-at.x,-at.y,-at.z));
+      }
+    },
+    keep(riders){for(const b of riders){if(!last.has(b.r))last.set(b.r,new T.Matrix4());last.get(b.r).copy(b.r.spin.matrixWorld);}}
+  };
+}
 export function exposure(p,steady=false){
   if(steady||p.foot||p.fix)return 0;
   return p.surface==='air'?1:clamp((p.v-1)/3,0,1);
 }
 export function makeLens(gl){
-  const size=new T.Vector2(), screen=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,0,1);
-  const uniforms={image:{value:null},depth:{value:null},back:{value:new T.Matrix4()},before:{value:new T.Matrix4()},away:{value:new T.Vector3()},reach:{value:0},aspect:{value:1},range:{value:new T.Vector2()},rider:{value:new T.Vector3()},
-    ball:{value:Array.from({length:MOVERS},()=>new T.Vector4())},level:{value:Array.from({length:MOVERS},()=>new T.Vector4())},moved:{value:Array.from({length:MOVERS},()=>new T.Matrix4())}};
+  const size=new T.Vector2(), screen=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,0,1), movers=makeMovers();
+  const uniforms={image:{value:null},depth:{value:null},back:{value:new T.Matrix4()},before:{value:new T.Matrix4()},away:{value:new T.Vector3()},reach:{value:0},aspect:{value:1},range:{value:new T.Vector2()},rider:{value:new T.Vector3()},...movers.uniforms};
   const material=new T.ShaderMaterial({
     uniforms,depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 v;
@@ -95,8 +127,7 @@ export function makeLens(gl){
     fragmentShader:`precision highp float;
       uniform sampler2D image;
       uniform highp sampler2D depth;
-      uniform mat4 back, before, moved[${MOVERS}];
-      uniform vec4 ball[${MOVERS}], level[${MOVERS}];
+      uniform mat4 back, before;${MOVED}
       uniform vec3 rider;
       uniform vec2 range;
       uniform float reach, aspect;
@@ -105,12 +136,7 @@ export function makeLens(gl){
       void main(){
         float d=texture2D(depth,v).r;
         vec4 q=back*vec4(vec3(v,d)*2.-1.,1.);
-        vec3 here=q.xyz/q.w, was=here; // measured from the camera
-        for(int i=0;i<${MOVERS};i++){
-          if(ball[i].w<=0.)continue;
-          float in_=(1.-smoothstep(ball[i].w*.9,ball[i].w,distance(here,ball[i].xyz)))*smoothstep(.012,.05,dot(here,level[i].xyz)+level[i].w);
-          if(in_>0.){was=mix(here,(moved[i]*vec4(here,1.)).xyz,in_);break;}
-        }
+        vec3 here=q.xyz/q.w, was=movedBack(here); // measured from the camera
         vec4 p=before*vec4(was,1.);
         vec2 streak=p.w>.01?(v-(p.xy/p.w*.5+.5))*reach:vec2(0.);
         float size=length(streak*vec2(aspect,1.));
@@ -132,7 +158,7 @@ export function makeLens(gl){
       }`
   });
   screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
-  const was=new T.Matrix4(), seen=new T.Matrix4(), shift=new T.Matrix4(), m=new T.Matrix4(), c=new T.Vector3(), foot=new T.Vector3(), last=new WeakMap();
+  const was=new T.Matrix4(), seen=new T.Matrix4(), shift=new T.Matrix4(), m=new T.Matrix4(), c=new T.Vector3();
   let target, fresh=false;
   /* riders: [{r, air, up}], you first. `dt` is the time since the last picture, and `cut` says the camera jumped, so there is no movement to show. */
   return (scene,cam,amount,riders=[],dt=1/60,cut=false)=>{
@@ -154,19 +180,11 @@ export function makeLens(gl){
       uniforms.image.value=target.texture;uniforms.depth.value=target.depthTexture;
       uniforms.reach.value=amount*Math.min(1.2,SHUTTER/dt);uniforms.aspect.value=cam.aspect;uniforms.range.value.set(cam.near,cam.far);
       uniforms.rider.value.set(0,0,0);
-      for(let i=0;i<MOVERS;i++){
-        const b=riders[i], ball=uniforms.ball.value[i];ball.w=0;
-        if(!b||!last.has(b.r))continue;
-        b.r.body.getWorldPosition(c);b.r.root.getWorldPosition(foot);
-        if(!i){m.copy(cam.matrixWorldInverse);const z=-c.clone().applyMatrix4(m).z;if(z>.6){const p=c.clone().project(cam);uniforms.rider.value.set((p.x*.5+.5)*cam.aspect,p.y*.5+.5,b.r.H*.9*cam.projectionMatrix.elements[5]*.5/z);}}
-        ball.set(c.x-at.x,c.y-at.y,c.z-at.z,b.r.H*.86);
-        uniforms.level.value[i].set(b.up.x,b.up.y,b.up.z,b.air?99:b.up.dot(at)-b.up.dot(foot));
-        // world now, back to the rider's own frame, out to where that frame was, all measured from the camera
-        uniforms.moved.value[i].copy(m.copy(b.r.spin.matrixWorld).invert()).premultiply(last.get(b.r)).multiply(shift).premultiply(m.makeTranslation(-at.x,-at.y,-at.z));
-      }
+      if(riders[0]){const r=riders[0].r;r.body.getWorldPosition(c);const z=-c.clone().applyMatrix4(m.copy(cam.matrixWorldInverse)).z;if(z>.6){const p=c.clone().project(cam);uniforms.rider.value.set((p.x*.5+.5)*cam.aspect,p.y*.5+.5,r.H*.9*cam.projectionMatrix.elements[5]*.5/z);}}
+      movers.set(riders,at);
       gl.render(screen,camera);
     }
     was.copy(seen);fresh=true;
-    for(const b of riders){if(!last.has(b.r))last.set(b.r,new T.Matrix4());last.get(b.r).copy(b.r.spin.matrixWorld);}
+    movers.keep(riders);
   };
 }

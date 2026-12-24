@@ -354,7 +354,7 @@ export function makeRider(o) {
   function buckles(tight) { cuffs.forEach(c => { c.scale.set(H / 1.82 * (tight ? 1 : 1.16), 1, H / 1.82 * (tight ? 1 : 1.24)); c.rotation.x = tight ? 0 : -.07; }); }
   function leave() { const g = new THREE.Group(); root.updateMatrixWorld(true); kit.forEach(m => { const c = new THREE.Mesh(m.geometry, m.material); c.matrixAutoUpdate = false; c.matrix.copy(m.matrixWorld); c.castShadow = c.receiveShadow = true; g.add(c); }); return g; }
   pose({}); if (load.sway || load.tail) trail();
-  return { root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, equip, buckles, leave, touch, show, cloth, rest, hands, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
+  return { root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */
