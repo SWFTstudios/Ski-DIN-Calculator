@@ -156,6 +156,7 @@ export function makeWorld(canvas, { hud, labels }) {
     }
     for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; q[1] -= 9.8 * dt; pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = true;
     hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = !hill.visible; far.position.copy(cam.position); far.rotation.y = 0;
+    if (!still) { me.cloth(dt); if (mode === 'ride') bots.forEach(b => b.r.root.visible && b.r.cloth(dt)); }
     me.root.getWorldPosition(feet); light.follow(feet);
     gl.render(scene, cam); drawLabels(); pace(real);
   }

@@ -18,6 +18,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/tricks.js` | Trick library, attributes and levels. One line per trick. |
 | `public/rider.js` | The jointed rider, the motion for every trick, and the grab table: one line per grab, plus the dial that maps thumb directions to grabs |
 | `public/body.js` | The rider's smooth body, sculpted once per size and bent by the joints in `rider.js` |
+| `public/kit.js` | Helmet, goggles, mitts, boots, bindings, skis and board. Outfits are the `KITS` list in `hub.js`, one line each. |
 | `public/coach.js` | Body position cues for each phase, for skis and snowboard |
 | `public/freeride.js` | The ride physics in metres, seconds and kilograms: gravity, drag, friction, pops, landings, rail balance, scoring, and the robots' decisions |
 | `public/course.js` | The shape of the mountain: slope, bends, every jump and rail. Add a feature with one line in `MOUNTAIN`. |

@@ -2,8 +2,20 @@
 const $ = id => document.getElementById(id), KEY = 'laps-v1', GEARKEY = 'ski-din-v1';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const { DISC, LEVELS, all, byId } = TRICKS, DISCS = { all: 'All-round', ...DISC };
-const BLANK = { name: '', sport: 'ski', disc: 'park', goofy: false, jacket: '#ff5a2b', pants: '#101a3c', helmet: '#f4f6ff', skin: '#c98d62', boardLen: null, status: {}, dates: {}, pick: '', ready: false };
-let S = { ...structuredClone(BLANK), ...read(KEY) };
+// Outfits. Each sets the four colours a rider can change, plus the parts that come with it.
+const KITS = {
+  night: { name: 'Night flash', jacket: '#3a463f', pants: '#8b8673', helmet: '#2a2e2c', cut: 'hoodie', print: 'camo', lens: '#ff7a1f', frame: '#f2f1ec', mask: '#1b1e1d', deck: '#c8432b', ink: '#f2f1ec', boots: '#d9d6cc' },
+  desert: { name: 'Desert shell', jacket: '#b9a078', pants: '#1c1c20', helmet: '#edeae3', cut: 'shell', print: 'plain', lens: '#a0389a', frame: '#17171a', mask: '#edeae3', mitts: '#b98a4a', deck: '#f4f4f2', ink: '#c0302a', boots: '#26282b' },
+  knit: { name: 'Rail knit', jacket: '#4a2436', pants: '#1d2138', helmet: '#17181a', cut: 'knit', print: 'plain', lens: '#7fd0dc', frame: '#141414', mask: '#141414', deck: '#9fd0dc', ink: '#2f8a5a', boots: '#d9d6cc' },
+  puffer: { name: 'Loud puffer', jacket: '#d3372f', second: '#7cc043', pants: '#1c1c20', helmet: '#17181a', cut: 'puffer', print: 'plain', lens: '#c9ced2', frame: '#17181a', mask: '#17181a', deck: '#7cc043', ink: '#f1f1ee', boots: '#26282b' },
+  plain: { name: 'Plain shell', cut: 'shell', print: 'plain', lens: '#ff9a5c', frame: '#17181a', mask: '#1b1e1d', deck: '#ffffff', boots: '#e9edfb' }
+};
+const WEAR = ['jacket', 'pants', 'helmet', 'skin'], pickWear = o => Object.fromEntries(WEAR.filter(k => o?.[k]).map(k => [k, o[k]]));
+// Riders saved before outfits: the old starting colours move to the new starting outfit, colours someone chose are kept.
+const dressed = p => !p || p.kit || !p.jacket ? p : p.jacket === '#ff5a2b' && p.pants === '#101a3c' && p.helmet === '#f4f6ff' ? { ...p, ...pickWear(KITS.night), kit: 'night' } : { ...p, kit: 'plain' };
+const lookOf = p => { const k = KITS[p.kit] || KITS.plain, w = pickWear(p); return { ink: w.jacket, ...k, ...w }; };
+const BLANK = { name: '', sport: 'ski', disc: 'park', goofy: false, kit: 'night', ...pickWear(KITS.night), skin: '#c98d62', boardLen: null, status: {}, dates: {}, pick: '', ready: false };
+let S = { ...structuredClone(BLANK), ...dressed(read(KEY)) };
 if (!read(KEY)) for (const [k, v] of Object.entries(read(GEARKEY)?.tricks || {})) if (byId[k]) S.status[k] = v; // progress from the first version
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }, save = () => { keep(); ACCOUNT.changed(); };
 const gear = () => read(GEARKEY) || {};
@@ -11,7 +23,7 @@ const mine = (g, ...k) => k.some(x => g.mine?.[x]);
 const LOCAL = ['tab', 'tricks', 'goal']; // stays out of the account
 const ACCOUNT = makeAccount({
   esc, data: () => ({ p: JSON.parse(JSON.stringify(S)), g: Object.fromEntries(Object.entries(gear()).filter(([k]) => !LOCAL.includes(k))) }), blank: () => ({ p: structuredClone(BLANK), g: {} }),
-  apply(d) { const g = gear(); S = { ...structuredClone(BLANK), ...d.p }; keep(); try { localStorage.setItem(GEARKEY, JSON.stringify({ ...Object.fromEntries(LOCAL.filter(k => k in g).map(k => [k, g[k]])), ...d.g })); } catch {} redrawAll(); },
+  apply(d) { const g = gear(); S = { ...structuredClone(BLANK), ...dressed(d.p) }; keep(); try { localStorage.setItem(GEARKEY, JSON.stringify({ ...Object.fromEntries(LOCAL.filter(k => k in g).map(k => [k, g[k]])), ...d.g })); } catch {} redrawAll(); },
   redraw: () => redrawAll(), sheet: h => openSheet(h), close: () => shut(), home: () => { if (!S.ready) editSheet(); }, signedIn: () => { if (location.hash === '#me') route(); else location.hash = 'me'; if (!S.ready) editSheet(); },
   claim: async (from, to) => { await CLIPS.claim(from, to); clips.forEach(c => { if ((c.owner || '') === from) c.owner = to; }); }, cloud: () => CLOUD.refresh(), safety: () => SAFETY.banner(), wipe: () => [KEY, GEARKEY].forEach(k => localStorage.removeItem(k))
 });
@@ -27,16 +39,16 @@ const CLOUD = makeCloud({ user: () => ACCOUNT.user(), call: (...a) => ACCOUNT.ca
 const SAFETY = makeSafety({ esc, user: () => ACCOUNT.user(), call: (...a) => ACCOUNT.call(...a), guest: () => guest, sheet: h => openSheet(h), signIn: n => ACCOUNT.signIn(n), leave: () => { shut(); guest = false; drawGuest(); redraw(); } });
 const online = c => ({ ...c, away: true, thumb: c.thumb ? `/api/clip/${c.id}/thumb` : '' });
 const myClips = () => [...localClips(), ...CLOUD.all().filter(c => !clips.some(l => l.id === c.id)).map(online)].sort((a, b) => b.at - a.at);
-const guestRider = () => ({ sport: guest.sport, goofy: guest.goofy, ...guest.look, poles: guest.disc !== 'park' });
+const guestRider = () => ({ sport: guest.sport, goofy: guest.goofy, ...lookOf(dressed({ ...pickWear(BLANK), ...guest.look })), poles: guest.disc !== 'park' });
 const polesOn=()=>S.poles ?? (S.disc!=='park');
 let studyFit=null;
-const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, jacket: S.jacket, pants: S.pants, helmet: S.helmet, skin: S.skin, poles: polesOn(), assist:S.assist, ...(view==='trick'?studyFit:null) }; };
+const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(S), poles: polesOn(), assist:S.assist, ...(view==='trick'?studyFit:null) }; };
 const B = (name, sport, look, ids) => ({ name, sport, ...look, ids, bag: ids.map(i => byId[i].motion), poles: false });
 const BOTS = [
-  { ...B('Pip', 'ski', { cm: 168, kg: 62, jacket: '#1b46d1', pants: '#f4f6ff', helmet: '#101a3c', skin: '#8a5a3c' }, ['pop', 'safety', '180', 'box', 'slide']), lane: 5, pace: 12, air: [{}, { grab: 2 }, { spin: 1 }] },
-  { ...B('Moss', 'board', { cm: 181, kg: 80, jacket: '#ffd23f', pants: '#101a3c', helmet: '#101a3c', skin: '#e0ac86' }, ['b-air', 'b-indy', 'b-fs180', 'b-fs360', 'b-5050', 'b-board']), lane: -4.5, pace: 14, air: [{ grab: 2 }, { grab: 6 }, { spin: -1, grab: 2 }] },
-  { ...B('Juno', 'ski', { cm: 160, kg: 55, jacket: '#ffffff', pants: '#c93a7a', helmet: '#c93a7a', skin: '#e8bd9c' }, ['pop', '360', '360safety', '540', 'rail', '270out']), lane: 2, pace: 15, air: [{ spin: 1, grab: 2 }, { spin: -1, grab: 7 }, { grab: 4 }] },
-  { ...B('Tuck', 'board', { cm: 172, kg: 90, jacket: '#c93a7a', pants: '#1b46d1', helmet: '#ffffff', skin: '#6d4630', goofy: true }, ['b-air', 'b-melon', 'b-bs180', 'b-5050']), lane: -6.5, pace: 12.5, air: [{}, { grab: 6 }, { grab: 3 }] }];
+  { ...B('Pip', 'ski', { cm: 168, kg: 62, ...KITS.knit, jacket: '#5f7fa8', pants: '#e9e6dc', skin: '#8a5a3c' }, ['pop', 'safety', '180', 'box', 'slide']), lane: 5, pace: 12, air: [{}, { grab: 2 }, { spin: 1 }] },
+  { ...B('Moss', 'board', { cm: 181, kg: 80, ...KITS.puffer, jacket: '#d99a1c', second: '#d99a1c', deck: '#5f7fa8', skin: '#e0ac86' }, ['b-air', 'b-indy', 'b-fs180', 'b-fs360', 'b-5050', 'b-board']), lane: -4.5, pace: 14, air: [{ grab: 2 }, { grab: 6 }, { spin: -1, grab: 2 }] },
+  { ...B('Juno', 'ski', { cm: 160, kg: 55, ...KITS.desert, jacket: '#f1f1ee', pants: '#8d7bb0', helmet: '#8d7bb0', mask: '#2b2433', skin: '#e8bd9c' }, ['pop', '360', '360safety', '540', 'rail', '270out']), lane: 2, pace: 15, air: [{ spin: 1, grab: 2 }, { spin: -1, grab: 7 }, { grab: 4 }] },
+  { ...B('Tuck', 'board', { cm: 172, kg: 90, ...KITS.night, jacket: '#1c1c20', pants: '#7a6f58', lens: '#58b04a', deck: '#d8632b', skin: '#6d4630', goofy: true }, ['b-air', 'b-melon', 'b-bs180', 'b-5050']), lane: -6.5, pace: 12.5, air: [{}, { grab: 6 }, { grab: 3 }] }];
 const motions = { ride: () => W.ride(), me: () => W.show(), u: () => W.show(), trick: () => W.demo(byId[trickId].motion, (v,support) => {
   $('timeline').value=Math.round(v*1000);
   const label=$('support');
@@ -425,7 +437,7 @@ function redrawAll() {
 const sheet = $('sheet'), openSheet = h => { sheet.innerHTML = h; if (!sheet.open) sheet.showModal(); }, shut = () => sheet.close();
 sheet.addEventListener('close', () => sheet.innerHTML = ''); sheet.addEventListener('click', e => { if (e.target === sheet || e.target.closest('[data-shut]')) shut(); });
 function botSheet(i) { const b = BOTS[i]; openSheet(`<h2>${b.name}</h2><p class="soft">Robot ${b.sport === 'ski' ? 'skier' : 'snowboarder'}. Not a real person.</p><h3 style="margin:16px 0 8px">Bag of tricks</h3><div class="pills">${b.ids.map(k => `<button data-open="${k}">${byId[k].name}</button>`).join('')}</div><p><button data-shut class="main">Close</button></p>`); }
-const COL = { jacket: ['#ff5a2b', '#1b46d1', '#ffd23f', '#c93a7a', '#ffffff', '#101a3c'], pants: ['#101a3c', '#f4f6ff', '#1b46d1', '#ff5a2b', '#c93a7a', '#6b7391'], helmet: ['#f4f6ff', '#101a3c', '#ff5a2b', '#1b46d1', '#ffd23f', '#c93a7a'], skin: ['#f0cbb0', '#e0ac86', '#c98d62', '#a06a45', '#7b4d32', '#54331f'] };
+const COL = { jacket: ['#3a463f', '#b9a078', '#4a2436', '#d3372f', '#d99a1c', '#5f7fa8', '#f1f1ee', '#1c1c20'], pants: ['#8b8673', '#1c1c20', '#1d2138', '#6d5a45', '#d8632b', '#8d7bb0', '#e9e6dc', '#59605c'], helmet: ['#2a2e2c', '#edeae3', '#17181a', '#c8432b', '#6f7f57', '#7fa9c9'], skin: ['#f0cbb0', '#e0ac86', '#c98d62', '#a06a45', '#7b4d32', '#54331f'] };
 function editSheet() {
   const g = gear(), first = !S.ready, seen = mine(g, 'lb', 'kg', 'ft', 'inch', 'cm'), lb = seen && g.lb ? Math.round(g.lb) : '', inch = seen && g.inches ? g.inches : null, sel = (id, v, o) => `<select id="${id}">${Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
   openSheet(`<form id="edit"><h2>${first ? 'Make your rider' : 'Edit your rider'}</h2>${first ? '<p class="soft">You can change all of this later. <button type="button" class="back" data-signin>I have an account</button></p>' : ''}<div class="form">
@@ -434,6 +446,7 @@ function editSheet() {
   <div><span class="lab">Height</span><div class="pair" style="margin-top:5px"><input id="e-ft" aria-label="Feet" placeholder="ft" inputmode="numeric" value="${inch ? Math.floor(inch / 12) : ''}"><input id="e-in" aria-label="Inches" placeholder="in" inputmode="decimal" value="${inch ? Math.round(inch % 12 * 4) / 4 : ''}"></div></div><label>Weight, lb<input id="e-lb" inputmode="decimal" value="${lb}"></label>
   <label>Inventory · ski poles${sel('e-poles',polesOn()?'1':'0',{0:'Off',1:'Equipped'})}</label>
   <label>Board stance<span>${sel('e-goofy', S.goofy ? '1' : '0', { 0: 'Regular', 1: 'Goofy' })}</span></label><label>Board length, cm<input id="e-board" inputmode="numeric" value="${S.boardLen || ''}"></label>
+  <fieldset class="full"><legend class="lab">Outfit</legend><div class="kits">${Object.entries(KITS).filter(([k]) => k !== 'plain' || S.kit === 'plain').map(([k, o]) => { const c = { ...pickWear(S), ...o }; return `<label><input type="radio" name="kit" value="${k}" ${S.kit === k ? 'checked' : ''}><span class="sw" aria-hidden="true">${[c.jacket, c.second || c.pants, c.pants, c.lens, c.deck].map(x => `<i style="background:${x}"></i>`).join('')}</span>${o.name}</label>`; }).join('')}</div></fieldset>
   ${Object.entries(COL).map(([k, cs]) => `<div class="full"><span class="lab">${{ jacket: 'Jacket', pants: 'Pants', helmet: 'Helmet', skin: 'Skin' }[k]}</span><div class="cols">${cs.map((c, i) => `<label style="--c:${c}"><input type="radio" name="${k}" value="${c}" aria-label="${k} color ${i + 1}" ${S[k] === c ? 'checked' : ''}></label>`).join('')}</div></div>`).join('')}</div><button class="main" style="width:100%">${first ? 'Drop in' : 'Save'}</button></form>`);
 }
 function quickSheet() { openSheet(`<h2>What can you land?</h2><p class="soft">Tick your hardest ones. Each selection counts separately.</p><div>${sportTricks().filter(t => S.disc === 'all' || t.disc === S.disc || t.disc === 'base').map(t => `<label class="t" style="cursor:pointer"><strong>${t.name}</strong><span>${LEVELS[t.level]}</span><em><input type="checkbox" style="width:26px;height:26px;min-height:0;accent-color:var(--hot)" data-q="${t.id}" ${st(t.id) === 2 ? 'checked' : ''}></em></label>`).join('')}</div><p style="position:sticky;bottom:-22px;background:var(--bg);padding:12px 0;margin:0"><button data-shut class="main" style="width:100%">Done</button></p>`); }
@@ -486,8 +499,11 @@ $('v-me').addEventListener('change', e => { if (e.target.id === 'backup') { S.ba
 sheet.addEventListener('change', async e => { const t = e.target; if (t.id !== 'showClip') return; const on = t.checked, m = $('showMsg'); t.disabled = true;
   try { const there = CLOUD.find(t.dataset.id); await CLOUD.show(t.dataset.id, on); m.textContent = !on ? 'Hidden from your profile.' : !there ? 'Uploading. It shows when that’s done.' : ACCOUNT.user()?.public ? 'It’s on your profile.' : 'It will show if you make your profile public.'; } catch { t.checked = !on; m.textContent = 'That didn’t save. Try again when you have signal.'; } t.disabled = false; });
 sheet.addEventListener('change', e => { if (e.target.dataset.q) { setStatus(e.target.dataset.q, e.target.checked ? 2 : 0); sheet.querySelectorAll('[data-q]').forEach(x => x.checked = st(x.dataset.q) === 2); draw[view](); } });
+// An outfit brings its own colours, which can then be changed one by one.
+sheet.addEventListener('change', e => { if (e.target.name === 'kit') for (const [k, c] of Object.entries(pickWear(KITS[e.target.value]))) { const r = sheet.querySelector(`[name=${k}][value="${c}"]`); if (r) r.checked = true; } });
 sheet.addEventListener('submit', e => { if (e.target.id !== 'edit') return; e.preventDefault(); const v = id => $(id).value.trim(), n = id => { const x = parseFloat(v(id)); return isFinite(x) && x > 0 ? x : null; };
-  S.poles=v('e-poles')==='1'; S.name = v('e-name'); S.sport = v('e-sport'); S.disc = v('e-disc'); S.goofy = v('e-goofy') === '1'; S.boardLen = n('e-board'); Object.keys(COL).forEach(k => { const r = sheet.querySelector(`[name=${k}]:checked`); if (r) S[k] = r.value; }); S.ready = true; save();
+  S.poles=v('e-poles')==='1'; S.name = v('e-name'); S.sport = v('e-sport'); S.disc = v('e-disc'); S.goofy = v('e-goofy') === '1'; S.boardLen = n('e-board'); { const r = sheet.querySelector('[name=kit]:checked'); if (r) { if (r.value !== S.kit) Object.assign(S, pickWear(KITS[r.value])); S.kit = r.value; } }
+  Object.keys(COL).forEach(k => { const r = sheet.querySelector(`[name=${k}]:checked`); if (r) S[k] = r.value; }); S.ready = true; save();
   const g = gear(), ft = n('e-ft'), lb = n('e-lb'), m = { ...g.mine }; if (ft) { g.inches = ft * 12 + (n('e-in') || 0); m.ft = 1; } if (lb) { g.lb = lb; m.lb = 1; } if (ft || lb) { g.mine = m; try { localStorage.setItem(GEARKEY, JSON.stringify(g)); } catch {} }
   shut(); draw[view](); redraw(); });
 $('v-trick').addEventListener('change', async e => { const f = e.target.files?.[0], kind = e.target.dataset.kind; if (!f) return; const id = trickId, msg = $('clipMsg');

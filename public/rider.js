@@ -2,6 +2,7 @@
    Axes: +z downhill, +y up. In body space the chest faces +z and the rider's left is +x. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { sculpt, clothe, BONES } from './body.js';
+import { LOOK, makeHead, mirror, mitt, hood, boot, binding, plank, graphic } from './kit.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), rad = d => d * Math.PI / 180;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 
@@ -73,61 +74,44 @@ export function makeRider(o) {
   const pivot = .52 * H; spin.rotation.order = 'YXZ'; spin.position.y = pivot; inner.position.y = -pivot;
   root.add(spin); spin.add(inner); inner.add(body);
   body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
-  const C = { jacket: o.jacket || '#ff5a2b', pants: o.pants || '#101a3c', helmet: o.helmet || '#f4f6ff', deck: o.deck || '#ffffff', skin: o.skin || '#c98d62' };
+  const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'open']) if (o[k]) C[k] = o[k];
+  const painted = mats.painted = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#2a2e33', shininess: 22 }), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
   const L = { thigh: .235 * H, shin: .245 * H, torso: .285 * H, up: .16 * H, fore: .16 * H }, R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .098 * H * Math.sqrt(g) };
 
-  /* skis or board: a thin box bent and shaped to the real length and widths */
-  const plank = (len, tip, waist, tail, twin, c, accent) => {
-    const geo = new THREE.BoxGeometry(1, .016, len, 2, 1, 36), p = geo.attributes.position, half = len / 2, col = [], c1 = new THREE.Color(c), c2 = new THREE.Color(accent);
-    for (let i = 0; i < p.count; i++) {
-      const z = p.getZ(i), t = z / half, a = Math.abs(t), end = t > 0 ? tip : tail;
-      const w = mix(waist, end, ease(a / .82)) * (a > .82 ? Math.sqrt(clamp(1 - ((a - .82) / .18) ** 2, .03)) : 1), lift = (t > 0 ? .09 : twin ? .07 : .012) * ease((a - .78) / .22) * Math.min(1, len / 1.5);
-      p.setX(i, p.getX(i) * w); p.setY(i, p.getY(i) + lift); const k = t > .5 || (t < -.62) ? c2 : c1; col.push(k.r, k.g, k.b);
-    }
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); geos.push(geo);
-    const m = new THREE.MeshLambertMaterial({ vertexColors: true }); mats['p' + geo.id] = m; return new THREE.Mesh(geo, m);
-  };
   const gearG = [new THREE.Group(), new THREE.Group()], base = board ? .075 : .085, foot = clamp((o.bsl || 310) / 1000, .2, .38);
   let deck = null;
   if (board) {
     const len = clamp(o.boardLen || H * 100 * .88, 90, 175) / 100;
-    deck = new THREE.Group(); const m = plank(len, .295, .252, .295, true, C.deck, C.jacket); m.rotation.y = Math.PI / 2 * (o.goofy ? -1 : 1); m.position.y = .02; deck.add(m); body.add(deck);
+    deck = new THREE.Group(); const m = solid(plank(len, .295, .252, .295, true, true), deck, mats.deck = graphic(C, len)); m.rotation.y = Math.PI / 2 * (o.goofy ? -1 : 1); m.position.y = .02; body.add(deck);
   }
   const markers = [];
   const boots = [1, -1].map((s, i) => {
     const G = gearG[i]; body.add(G);
     if (!board) {
-      const len = clamp(o.skiLen || H * 100 * .95, 80, 205) / 100, m = plank(len, (o.tip || 116) / 1000, (o.waist || 88) / 1000, (o.tail || 110) / 1000, o.twin !== false, C.deck, C.jacket);
-      m.position.set(0, .02, clamp(-(o.mount ?? -2), -8, 14) / 100); G.add(m);
+      const len = clamp(o.skiLen || H * 100 * .95, 80, 205) / 100, m = solid(plank(len, (o.tip || 116) / 1000, (o.waist || 88) / 1000, (o.tail || 110) / 1000, o.twin !== false), G, mats['ski' + i] = graphic(C, len, i));
+      m.position.set(0, .02, clamp(-(o.mount ?? -2), -8, 14) / 100);
       const marker = mesh(new THREE.BoxGeometry(.038, .022, len * .78), '#ff3800', G);
       marker.position.set(-s * .04, .047, 0);
       marker.visible = false;
       markers.push(marker);
-      const bd = mesh(new THREE.BoxGeometry(.07, .03, foot + .16), '#101a3c', G); bd.position.y = .034;
-    } else { const d = mesh(new THREE.BoxGeometry(.13, .02, .24), '#101a3c', G); d.position.y = .03; const hb = mesh(new THREE.BoxGeometry(.11, .2, .02), '#101a3c', G); hb.position.set(0, .13, -.1); hb.rotation.x = .2; }
-    // Ski boots are a stiff shell with a separate cuff that hinges at the ankle. Snowboard boots are softer and rounder.
-    const shell = board ? '#3a4568' : '#e9edfb', sole = mesh(new THREE.CapsuleGeometry(.052, foot * .6, 5, 12), shell, G); sole.rotation.x = Math.PI / 2; sole.scale.set(.96, 1, 1.05); sole.position.set(0, base + .018, foot * .08);
-    const instep = mesh(new THREE.SphereGeometry(.06, 14, 10), shell, G); instep.scale.set(.9, .95, 1.35); instep.position.set(0, base + .05, 0);
-    const tread = mesh(new THREE.BoxGeometry(.082, .026, foot * .96), '#1c2433', G); tread.position.set(0, base - .028, foot * .08);
+    }
+    solid(binding(board, foot, C), G); solid(boot(board, foot, base, C), G);
     return G;
   });
 
   /* one smooth body, bent by bones */
-  const { geo: skin, kinds, bind } = sculpt(H, g, L, R), glow = {};
-  const dress = kinds.map(k => { const m = mats['b' + k] = clothe(C.jacket, C.pants, C.skin, k); (glow[k] ||= []).push(m); return m; });
+  const { geo: skin, kinds, bind } = sculpt(H, g, L, R), glow = {}, air = { value: new THREE.Vector4() };
+  const dress = kinds.map(k => { const m = mats['b' + k] = clothe(C, C.mask, k, air); (glow[k] ||= []).push(m); return m; });
   const bones = BONES.map(() => new THREE.Bone()), suit = new THREE.SkinnedMesh(skin, dress); bones.forEach(b => body.add(b)); suit.frustumCulled = false; body.add(suit);
   suit.bind(new THREE.Skeleton(bones, bind.map(m => m.clone().invert())), new THREE.Matrix4());
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
   const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + .078 * H; head.scale.setScalar(.88);
-  const face = mesh(new THREE.SphereGeometry(.066 * H, 16, 12), C.skin, head); face.position.set(0, -.012 * H, .008 * H);
-  const lid = mesh(new THREE.SphereGeometry(.082 * H, 18, 12, 0, Math.PI * 2, 0, Math.PI * .56), C.helmet, head); lid.position.y = .008 * H;
-  const gog = mesh(new THREE.CapsuleGeometry(.024 * H, .07 * H, 4, 10), '#101a3c', head); gog.rotation.z = Math.PI / 2; gog.position.set(0, .002 * H, .061 * H);
-  const lens = mesh(new THREE.CapsuleGeometry(.018 * H, .066 * H, 4, 10), '#ff9a5c', head); lens.rotation.z = Math.PI / 2; lens.position.set(0, .002 * H, .069 * H);
-  const ears = mesh(new THREE.CapsuleGeometry(.03 * H, .112 * H, 4, 10), '#1c2433', head); ears.rotation.z = Math.PI / 2; ears.position.set(0, -.018 * H, -.006 * H);
-  const strap = mesh(new THREE.TorusGeometry(.0815 * H, .0075 * H, 6, 24, Math.PI), '#101a3c', head); strap.rotation.set(Math.PI / 2, 0, 0); strap.rotation.x = -Math.PI / 2; strap.position.set(0, .014 * H, 0);
-  const cuffs = [4, 5].map(i => { const c = new THREE.Group(), tone = board ? '#3a4568' : '#e9edfb', a = mesh(new THREE.CylinderGeometry(.066, .06, .17, 14), tone, c), b = mesh(new THREE.CylinderGeometry(.069, .069, .028, 14), board ? '#1c2433' : '#c9402c', c); a.position.set(0, .085, -.004); b.position.set(0, .13, -.004); a.scale.z = b.scale.z = 1.1; bones[i].add(c); c.scale.set(H / 1.82, 1, H / 1.82); c.position.y = -L.shin; return c; });
-  const hands = [8, 9].map((i, n) => { const m = new THREE.Group(), palm = mesh(new THREE.CapsuleGeometry(.026 * H, .03 * H, 4, 10), '#1c2433', m), thumb = mesh(new THREE.CapsuleGeometry(.011 * H, .026 * H, 3, 8), '#1c2433', m), wrist = mesh(new THREE.CylinderGeometry(.03 * H, .026 * H, .03 * H, 12), '#2a3550', m); palm.scale.x = .72; palm.position.y = -.02 * H; thumb.position.set((n ? 1 : -1) * .018 * H, -.012 * H, .02 * H); thumb.rotation.x = -.6; wrist.position.y = .012 * H; body.add(m); return m; });
+  const made = makeHead(H, C, C.open), face = solid(made.face, head), lid = solid(made.lid, head), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
+  if (C.cut !== 'knit') (glow.shoulders ||= []).push(solid(hood(H, L.torso / H, C), torso, mats.hood = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#10141c', shininess: 8, side: THREE.DoubleSide })).material);
+  // the stiff cuff of the boot, mostly hidden by the pants
+  const cuffs = [4, 5].map(i => { const c = new THREE.Group(), a = mesh(new THREE.CylinderGeometry(.062, .058, .16, 16), C.boots, c), b = mesh(new THREE.CylinderGeometry(.065, .065, .03, 16), '#14171a', c); a.position.set(0, .085, -.004); b.position.set(0, .135, -.004); a.scale.z = b.scale.z = 1.1; bones[i].add(c); c.scale.set(H / 1.82, 1, H / 1.82); c.position.y = -L.shin; return c; });
+  const hands = [0, 1].map(n => { const m = new THREE.Group(); solid(mitt(H, n ? 1 : -1, C), m); body.add(m); return m; });
   const poles = !board && o.poles ? [1, -1].map(() => mesh(new THREE.CylinderGeometry(.008, .006, H * .66, 5), '#101a3c', body)) : [];
 
   const q = new THREE.Quaternion(), d = V(), place = (m, a, b) => { d.subVectors(b, a); m.position.addVectors(a, b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(UP, d.normalize()); };
@@ -256,7 +240,7 @@ export function makeRider(o) {
     const deg = 180 / Math.PI, up = V(0, 1, 0), each = f => [0, 1].map(f), hips = i => V(torso.position.x + (i ? -1 : 1) * R.hipW, torso.position.y, torso.position.z), long = V(0, L.torso, 0).applyMatrix4(torso.matrix);
     touch.body = { ankles: each(i => V().subVectors(knees[i], feetAt[i]).angleTo(up.clone().applyQuaternion(boots[i].quaternion)) * deg), knees: each(i => angle(hips(i), knees[i], feetAt[i])), hips: each(i => angle(long, hips(i), knees[i])), back: lean * deg, shoulders: torso.rotation.y * deg, tilt: torso.rotation.z * deg, head: head.rotation.y * deg };
   }
-  const HEAD = [face, lid, gog, ears];
+  const HEAD = [face, lid, gog, ears, tube];
   /* Lights up one part of the body for the lessons: head, shoulders, arms, core, hips, thighs, knees, ankles, skis. */
   function show(part) {
     const on = { shoulders: ['shoulders'], arms: ['arms'], core: ['core'], hips: ['hips'], knees: ['knees'], ankles: ['shins'] }[part] || [];
@@ -265,8 +249,17 @@ export function makeRider(o) {
   }
   // Seen from inside the helmet, the head and neck are out of the way.
   function inside(on) { head.visible = !on; glow.neck?.forEach(m => { m.visible = !on; }); }
+  /* Lets the clothes feel the ride. Call once a frame after posing: it works out the speed and the spin from how the rider moved. */
+  const was = { p: V(), q: new THREE.Quaternion(), on: false }, spun = new THREE.Quaternion();
+  function cloth(dt) {
+    if (!(dt > 0)) return; const a = air.value, k = 1 - Math.exp(-dt * 7);
+    spun.copy(was.q).invert().multiply(spin.quaternion); if (spun.w < 0) spun.set(-spun.x, -spun.y, -spun.z, -spun.w);
+    const v = was.on ? Math.min(30, root.position.distanceTo(was.p) / dt) : 0, turn = was.on ? clamp(2 * spun.y / dt, -9, 9) : 0, drop = was.on ? clamp((was.p.y - root.position.y) / dt, -7, 7) : 0;
+    was.p.copy(root.position); was.q.copy(spin.quaternion); was.on = true;
+    a.x += (.12 + Math.min(1, v / 18) - a.x) * k; a.y += (turn / 9 - a.y) * k; a.z += (drop / 7 - a.z) * k; a.w = (a.w + dt * (.4 + Math.min(1.2, v / 14))) % 1000;
+  }
   pose({});
-  return { root, spin, inner, body, head, windows, pose, diagram, inside, touch, show, hands, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
+  return { root, spin, inner, body, head, windows, pose, diagram, inside, touch, show, cloth, hands, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */

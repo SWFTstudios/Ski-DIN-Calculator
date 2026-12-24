@@ -21,6 +21,7 @@ export function publicProfile(u) {
   const d = parse(u.data) || {}, p = plain(d.p) ? d.p : {}, g = plain(d.g) ? d.g : {}, str = (v, n) => typeof v === 'string' ? v.slice(0, n) : typeof v === 'number' ? String(v) : '';
   const status = {}; for (const [k, v] of Object.entries(plain(p.status) ? p.status : {}).slice(0, 300)) if (/^[a-z0-9-]{1,24}$/i.test(k) && v === 2) status[k] = 2;
   const look = {}; for (const k of ['jacket', 'pants', 'helmet', 'skin']) if (/^#[0-9a-f]{6}$/i.test(p[k])) look[k] = p[k];
+  if (/^[a-z]{2,8}$/.test(p.kit)) look.kit = p.kit;
   const gear = {}; for (const k of ['skiBrand', 'skiModel', 'skiYear', 'bootBrand', 'bootModel', 'bootYear']) gear[k] = str(g[k], 60);
   return { handle: u.handle, name: str(p.name, 24), sport: p.sport === 'board' ? 'board' : 'ski', disc: str(p.disc, 12), goofy: p.goofy === true, status, look, gear };
 }
