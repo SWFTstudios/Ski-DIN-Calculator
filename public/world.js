@@ -5,14 +5,14 @@ import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {spawn,advance,animateRide,neutral,release,loadPad,doubleTap,pilot,buckle,bindings} from './freeride.js';
 import {VIEWS,makeLook,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
-import {makeCourse,MOUNTAIN} from './course.js';
+import {makeCourse,RUNS} from './course.js';
 import {makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo, pace as speedOf, PIPE, pipeAt } from './rider.js';
 const SLOPE = .2, LOOP = 144, mod = (a, n) => ((a % n) + n) % n;
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-export function makeWorld(canvas, { hud, labels, input }) {
+export function makeWorld(canvas, { hud, labels, input, run }) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .15, 900);
   const renderLens=makeLens(gl), reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let calm, roll=0, cut=false;
@@ -20,7 +20,8 @@ export function makeWorld(canvas, { hud, labels, input }) {
   const lean=(p,up=new THREE.Vector3())=>up.set(0,1,p.surface==='air'?0:-p.grade).normalize();
   const riding=()=>[{r:me,p:P},...bots.filter(b=>b.r.root.visible).sort((a,b)=>Math.abs(a.p.s-P.s)-Math.abs(b.p.s-P.s))].slice(0,4).map(b=>({r:b.r,air:b.p.surface==='air',up:lean(b.p)}));
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
-  const light = makeLight(scene), far = makeFar(gl), course = makeCourse(MOUNTAIN), feet = new THREE.Vector3(); scene.add(far);
+  const light = makeLight(scene), far = makeFar(gl), feet = new THREE.Vector3(); scene.add(far);
+  let where = RUNS[run] ? run : 'laps', course = makeCourse(RUNS[where]);
   const M = c => new THREE.MeshLambertMaterial({ color: c }), snow = M('#ffffff'), steel = M('#101a3c'), hot = M('#ff5a2b'), blue = M('#1b46d1'), R = rnd(77);
 
   /* the slope: everything inside `hill` is flat, and the group is tilted */
@@ -55,7 +56,7 @@ export function makeWorld(canvas, { hud, labels, input }) {
         const lip = new THREE.Mesh(new THREE.BoxGeometry(.07, .05, len), blue), [x, y] = pipeAt(top); lip.position.set(s * x, y, 14); g.add(new THREE.Mesh(p, M('#e6edfb')), lip); } }
     if (m.k) g.scale.set(Math.sqrt(m.k), m.k, m.k); hill.add(g); return g;
   }
-  const mountain = makeMountain(course); scene.add(mountain.group);
+  let mountain = makeMountain(course); scene.add(mountain.group);
 
   /* snow spray and soft shadows */
   const PN = 260, pp = new Float32Array(PN * 3).fill(-99), pv = Array.from({ length: PN }, () => [0, 0, 0, 0]), pgm = new THREE.BufferGeometry(); pgm.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const puff = new THREE.Points(pgm, new THREE.PointsMaterial({ map: flake(), color: '#ffffff', size: .3, transparent: true, opacity: .7, depthWrite: false })); puff.frustumCulled = false; scene.add(puff); let pi = 0;
@@ -227,6 +228,13 @@ export function makeWorld(canvas, { hud, labels, input }) {
       bots.forEach(b=>{b.r.root.visible=false;scene.add(b.r.root);});if(me)scene.add(me.root);lens();
       if (!running) once();
     },
+    // Move everyone to another mountain. The old one is taken down first, so only one is ever in memory.
+    setRun(name) {
+      if (!RUNS[name] || name === where) return where;
+      where = name; const shown = mountain.group.visible; mountain.dispose(); course = makeCourse(RUNS[name]); mountain = makeMountain(course); mountain.group.visible = shown; scene.add(mountain.group);
+      this.resetRun(); return where;
+    },
+    runs() { return Object.fromEntries(Object.entries(RUNS).map(([k, r]) => [k, r.name])); }, credit() { return RUNS[where].credit || ''; },
     // Back to the top, or straight to one spot on the mountain to practise it.
     resetRun(name='',side=0,sw=false) {
       const f=name&&course.features.find(f=>f.name===name), clear=f?Math.max(6,...course.features.filter(o=>o.kind!=='roller'&&o.s<f.s&&Math.abs(o.x-f.x)<(o.width||o.w)/2+2).map(o=>o.s+o.end+1)):0, // never on top of the feature before it
@@ -234,7 +242,7 @@ export function makeWorld(canvas, { hud, labels, input }) {
       Object.assign(P,spawn(course,s,f?f.x-side*1.1:0));
       if(f){P.v=f.kind==='rail'?11:14;P.going=true;}
       P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;tp.fill(0);lastMark=null;lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
-      bots.forEach((b,i)=>{b.p=start(b,Math.min(980,P.s+30+i*34),b.lane);b.p.v=P.v||6;b.wait=3+i*5;});
+      bots.forEach((b,i)=>{b.p=start(b,Math.min(course.finish-24,P.s+30+i*34),b.lane);b.p.v=P.v||6;b.wait=3+i*5;});
       mountain.build(P.s-60,P.s+130);
       this.ride();
     },

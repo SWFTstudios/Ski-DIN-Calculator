@@ -1,6 +1,7 @@
 /* The mountain as plain numbers: one run from the start hut to the lodge. No graphics in here.
    s is metres downhill on the map, x is metres across the trail (positive is camera left), heights are metres.
    The rider and the snow you see both read height(), so what you ride is what you see. */
+import FREEWAY from './freeway.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const rad=Math.PI/180;
 
@@ -36,24 +37,55 @@ function snow(f,d,dx){
   return side<=0?h:side>=1?0:h*(1-ease(side));
 }
 
+/* ---------- real ground ---------- */
+// Measured heights every few metres, joined by a cubic spline: no creases, so nothing throws the rider that isn't really there.
+function survey(d){
+  const raw=atob(d.heights), n=d.rows*d.cols, H=new Float32Array(n);
+  for(let i=0;i<n;i++)H[i]=((raw.charCodeAt(i*2)|raw.charCodeAt(i*2+1)<<8)<<16>>16)/100;
+  const cubic=t=>{const u=1-t;return [u*u*u/6,(3*t*t*t-6*t*t+4)/6,(3*u*u*u-6*u*u+4)/6,t*t*t/6];};
+  return {
+    at(s,l){
+      const a=clamp((s-d.s0)/d.step,0,d.rows-1.001), b=clamp((l-d.x0)/d.step,0,d.cols-1.001), i=a|0, j=b|0, p=cubic(a-i), q=cubic(b-j);
+      let y=0;
+      for(let m=0;m<4;m++){const r=clamp(i+m-1,0,d.rows-1)*d.cols;let z=0;for(let k=0;k<4;k++)z+=q[k]*H[r+clamp(j+k-1,0,d.cols-1)];y+=p[m]*z;}
+      return y;
+    },
+    centre(s){
+      const L=d.line, a=clamp((s-d.s0)/d.lineStep,0,L.length-1.001), i=a|0, p=cubic(a-i);
+      return p.reduce((x,w,m)=>x+w*L[clamp(i+m-1,0,L.length-1)],0);
+    }
+  };
+}
+
 /* ---------- a run ---------- */
-export function makeCourse({grade,roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],length=400,finish=length+1e6}){
+export function makeCourse({land,decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],length=400,finish=length+1e6}){
   const STEP=.5, from=-60, n=Math.ceil((length+260)/STEP)+1, H=new Float64Array(n), G=new Float64Array(n);
   const lerp=(t,s)=>{let i=1;while(i<t.length-1&&s>t[i][0])i++;const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
   // Every jump is dug into its own step: the hill itself falls away under the landing, so you meet it at a slant, not flat.
   const steps=features.filter(f=>f.step).map(f=>{const j=jump({...f}), a=f.s+j.knuckle-1, b=f.s+j.end-f.land*.3;return s=>f.step*(ease((s-a)/5)-ease((s-b)/(f.land*.45)));});
   for(let i=0;i<n;i++){const s=from+i*STEP;G[i]=-Math.tan((lerp(grade,s)+Math.max(0,...steps.map(f=>f(s))))*rad);}
   for(let i=1;i<n;i++)H[i]=H[i-1]+(G[i]+G[i-1])/2*STEP;
-  const zero=H[Math.round(-from/STEP)];
-  const base=s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0,t=q-i,u=1-t;
+  const zero=H[Math.round(-from/STEP)], real=land&&survey(land);
+  const base=real?s=>real.at(s,real.centre(s)):s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0,t=q-i,u=1-t;
     return H[i]*u*u*(1+2*t)+H[i+1]*t*t*(3-2*t)+STEP*(G[i]*t*u*u-G[i+1]*t*t*u)-zero;};
-  const pitch=s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0;return G[i]+(G[i+1]-G[i])*(q-i);};
+  const pitch=real?s=>(base(s+.25)-base(s-.25))/.5:s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0;return G[i]+(G[i+1]-G[i])*(q-i);};
   // Bends slide the whole trail sideways between two points. Feature sections stay straight.
-  const centre=s=>bends.reduce((x,[a,b,dx])=>x+dx*ease((s-a)/(b-a)),0);
+  const centre=real?real.centre:s=>bends.reduce((x,[a,b,dx])=>x+dx*ease((s-a)/(b-a)),0);
   const bend=s=>(centre(s+.5)-centre(s-.5));
   const curve=s=>(centre(s+2)+centre(s-2)-2*centre(s))/4;
   const half=s=>lerp(width,s)/2;
   const list=features.map(f=>build[f.kind]({...(f.kind==='rail'?{ramp}:{}),...f})).sort((a,b)=>a.s-b.s);
+  /* Real ground tips sideways too. Crews build a feature level across, so near one the snow is raked flat to its middle line. */
+  const bed=(s,x)=>{
+    if(!real)return base(s);
+    const c=centre(s), y=real.at(s,c+x);let sum=0, all=0;
+    for(const f of list){
+      if(f.s-24>s)break;
+      const a=ease(Math.min((s-f.s+24)/20,(f.s+f.end+20-s)/20)), b=a&&1-ease((Math.abs(x-f.x)-(f.width||f.w)/2-1)/6);
+      if(b>0){sum+=a*b*(real.at(s,c+f.x)-y);all+=a*b;}
+    }
+    return y+sum/Math.max(1,all);
+  };
   const height=(s,x)=>{
     let h=0, wear=roughness;
     for(const f of list){if(f.s>s+6)break;
@@ -62,10 +94,10 @@ export function makeCourse({grade,roughness=0,ramp=0,bends=[],width=[[0,40]],fea
       if(s>f.s&&s<f.s+f.end){const g=snow(f,s-f.s,x-f.x);if(g>h)h=g;}}
     const e=Math.abs(x)-half(s);
     const ruts=wear?wear*(.045*Math.sin(.48*s+.78*x)+.012*Math.sin(.87*s-1.9*x+.6*Math.sin(s*.32))):0;
-    return base(s)+h+ruts+(e>0?e<8?.02*e*e:1.28+.32*(e-8):0);
+    return bed(s,x)+h+ruts+(e>0&&!real?e<8?.02*e*e:1.28+.32*(e-8):0);
   };
-  const railY=(f,s)=>base(s)+f.top(s-f.s);
-  return {length,finish,roughness,features:list,rails:list.filter(f=>f.kind==='rail'),base,pitch,centre,bend,curve,half,height,railY};
+  const railY=(f,s)=>bed(s,f.x)+f.top(s-f.s);
+  return {real:!!real,decor,length,finish,roughness,features:list,rails:list.filter(f=>f.kind==='rail'),base,pitch,centre,bend,curve,half,height,railY};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});
@@ -75,6 +107,13 @@ const S=(s,x)=>({kind:'jump',name:'Small table',size:'S',s,x,h:.8,angle:13,table
 const M=(s,x)=>({kind:'jump',name:'Medium table',size:'M',s,x,h:1.6,angle:20,table:9,land:36,width:5.2,step:12});
 const L=(s,x)=>({kind:'jump',name:'Large table',size:'L',s,x,h:2.6,angle:26,table:14,land:38,width:6,step:12});
 export const MOUNTAIN={
+  name:'Laps Mountain',
+  decor:{
+    title:'LAPS MOUNTAIN',lodge:'SUMMIT LODGE',
+    signs:[[26,12,'TOP TO BOTTOM','1 km · 190 m down','#1f7a43'],[140,-15.5,'SMALL PARK','Look before you leap','#e07a12'],[400,14.5,'THE FACE','Steep. Make big turns','#1b46d1'],[528,15.5,'JIB GARDEN','Hold your balance','#e07a12'],[795,17,'BIG AIR','Speed + clean lip','#1c2433'],[912,16.5,'TO THE LODGE','Slow zone ahead','#1f7a43']],
+    guns:[66,212,372,470,636,780,872],
+    nets:[[300,336,1],[812,884,1],[812,884,-1],[404,520,1]]
+  },
   length:1090,finish:1004,roughness:1,ramp:12,
   grade:[[-60,3],[4,5],[30,9],[70,12],[118,10],[150,8.5],[395,8.5],[430,14],[495,15.5],[540,9],[650,8.5],[705,12],[735,8.5],[880,8.5],[930,13],[965,9],[1010,2.5],[1100,0]],
   bends:[[24,140,20],[392,470,-26],[470,540,18],[884,985,-14]],
@@ -98,3 +137,33 @@ export const MOUNTAIN={
     {kind:'roller',name:'Last roller',s:900,x:0,h:.8,long:16,count:1,width:18,soft:3}
   ]
 };
+
+/* ---------- Freeway, Peak 8, Breckenridge: real ground, real metres ----------
+   The hill, its bends and the halfpipe are measured (see tools/terrain.py). The jumps and rails are ours: nobody publishes the
+   park crew's plans, so each one is sized for the speed this hill gives a rider who stands up and lets it run. */
+export const BRECK={
+  name:'Freeway, Breckenridge',land:FREEWAY,
+  credit:'Real ground at true scale: USGS 3D Elevation Program lidar. Trail line © OpenStreetMap contributors. Jumps and rails are our own. Not affiliated with the resort.',
+  length:860,finish:770,roughness:.6,ramp:12,
+  width:[[0,30],[60,40],[110,46],[250,46],[300,40],[430,36],[600,36],[700,42],[770,60],[860,70]],
+  features:[
+    {kind:'jump',name:'Warm-up left',size:'S',s:58,x:5.5,h:.8,angle:12,table:6,land:22,width:5},
+    {kind:'jump',name:'Warm-up right',size:'S',s:58,x:-5.5,h:1,angle:15,table:8,land:24,width:5},
+    {kind:'jump',name:'First booter',size:'L',s:266,x:8.5,h:2.1,angle:17,table:14,land:40,width:7},
+    {kind:'jump',name:'First medium',size:'M',s:270,x:-9,h:1.3,angle:12.5,table:9,land:36,width:6},
+    {kind:'jump',name:'Second booter',size:'L',s:343,x:8.5,h:2.5,angle:19.5,table:16,land:42,width:7},
+    {kind:'jump',name:'Second medium',size:'M',s:349,x:-9,h:1.5,angle:14,table:10,land:38,width:6},
+    {kind:'rail',name:'Down rail',s:458,x:4.5,colour:'#e8452b',path:[[0,.5],[36,.5]]},
+    {kind:'rail',name:'Down box',s:460,x:-4.5,w:.6,box:true,colour:'#1b7fd1',path:[[0,.45],[36,.45]]},
+    {kind:'rail',name:'Long tube',s:528,x:4.5,w:.3,tube:true,colour:'#202a3c',path:[[0,.6],[40,.6]]},
+    {kind:'rail',name:'Butter box',s:530,x:-4.5,w:1.8,box:true,colour:'#23a36b',path:[[0,.4],[36,.4]]},
+    {kind:'jump',name:'Last hit',size:'M',s:648,x:0,h:1.1,angle:10.5,table:9,land:36,width:8}
+  ],
+  decor:{
+    title:'FREEWAY',lodge:'BASE LODGE',
+    signs:[[22,13,'FREEWAY','184 m down, true scale','#1f7a43'],[100,-21,'HALFPIPE','Real walls, up to 7 m','#1b46d1'],[252,19,'JUMP LINE','Speed + clean lip','#1c2433'],[428,16,'RAILS','Hold your balance','#e07a12'],[715,19,'TO THE LODGE','Slow zone ahead','#1f7a43']],
+    guns:[50,260,340,440,560,660],
+    nets:[[8,40,-1],[270,420,1],[270,420,-1]]
+  }
+};
+export const RUNS={laps:MOUNTAIN,freeway:BRECK};
