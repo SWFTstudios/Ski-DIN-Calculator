@@ -60,6 +60,13 @@ test('robots are in the replay, a fast screen does not make it bigger, and it st
   assert.ok(take.marks.length>1&&take.marks.every(m=>m.name&&!m.name.includes('+')));
   structuredClone(take); // what the browser does to store it
 });
+test('small objects on the rider are recorded too, and come back as fresh copies',()=>{
+  const p=Object.assign(spawn(course,4,0),{v:9}), tape=makeTape({},0);
+  for(let i=0;i<240;i++){p.s+=.15;p.neck=i/100;p.head=i<120?{air:false,end:i/10,on:null}:{air:true,end:i/10,on:.5};p.fix=i<60?null:{what:'boots',t:i/60,time:1.1};tape.add(1/60,p,[],course);}
+  const take=tape.done(), play=makePlayer(take.me), q=spawn(course);assert.ok(take.me.words.length<6,'one entry per real change');
+  play(q,1+1e-5,course);assert.ok(Math.abs(q.neck-.6)<.01&&Math.abs(q.head.end-6)<.1);assert.equal(q.head.on,null);assert.equal(q.head.air,false);assert.equal(q.fix.what,'boots');
+  q.head.air='changed';play(q,1.1,course);assert.equal(q.head.air,false);play(q,3,course);assert.equal(q.head.on,.5);play(q,.2,course);assert.equal(q.fix,null);
+});
 test('a line too short to watch is not kept',()=>{
   const tape=makeTape({},0), p=spawn(course,4,0);for(let i=0;i<600;i++)tape.add(1/60,p,[],course);assert.equal(tape.done(),null);
 });

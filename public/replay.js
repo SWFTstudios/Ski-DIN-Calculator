@@ -1,7 +1,8 @@
 /* Records a ride as movement, not as pixels: every number, word and yes/no on the rider's state, up to 60 times a second.
    Played back, the same rider rides the same line, so a replay can be filmed from any camera at any speed.
-   A minute takes about 2 MB. New fields in freeride.js are picked up by themselves as long as they are plain values. */
+   A minute takes about 2 MB. New fields in freeride.js are picked up by themselves as long as they are plain values, or a small object of plain values. */
 const SKIP=new Set(['runners','holds','rail','stats','approach','missed','nextRail','railFlight','takeoff','grabs','chain','windup','swap']);
+const small=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const MOST=300; // seconds in one take
 
 function read(p,course,nums,extra){
@@ -10,6 +11,8 @@ function read(p,course,nums,extra){
     if(SKIP.has(k))continue;
     const v=p[k];
     if(typeof v==='number'){if(Number.isFinite(v))nums[k]=v;}
+    // The numbers inside a small object go with the other numbers, so they blend and don't fill up the words.
+    else if(small(v)){const o=words[k]={};for(const i in v)if(typeof v[i]==='number'){if(Number.isFinite(v[i]))nums[k+'.'+i]=v[i];}else o[i]=v[i];}
     else if(v!==undefined&&typeof v!=='function')words[k]=v;
   }
   p.runners.forEach((r,i)=>{nums['runners.'+i]=r.y;});
@@ -75,9 +78,10 @@ export function makePlayer(tr){
     let u=i<n-1?Math.min(1,Math.max(0,(t-time[i])/(time[i+1]-time[i]))):0;
     // Landing sets the angles back in one step, and robots reappear elsewhere. Never blend across those.
     const next=u?wordsOf(wordAt(i+1)):state, teleport=u>0&&jump(i,S,6), snap=u>0&&(next.surface!==state.surface||jump(i,YAW,1.2)||jump(i,PITCH,1.2));
-    const holds={}, set=(k,v)=>{
+    const holds={}, inner=[], set=(k,v)=>{
       if(k.startsWith('holds.')){if(v>.004)holds[k.slice(6)]=v;}
       else if(k.startsWith('runners.'))p.runners[+k.slice(8)].y=v;
+      else if(k.includes('.'))inner.push([...k.split('.'),v]);
       else p[k]=v;
     };
     for(const k in fixed)set(k,fixed[k]);
@@ -86,7 +90,8 @@ export function makePlayer(tr){
       set(k,!u||teleport||snap&&!place?a:a+(data[(i+1)*w+c]-a)*u);
     }
     p.rail=null;
-    for(const k in state)p[k]=state[k];
+    for(const k in state)p[k]=typeof state[k]==='object'?structuredClone(state[k]):state[k]; // copies, because the ride may write in them
+    for(const [k,i,v] of inner)if(small(state[k])&&!(i in state[k]))p[k][i]=v;
     if(typeof state.rail==='number')p.rail=course.features[state.rail]||null;
     p.holds=holds;
     return true;
