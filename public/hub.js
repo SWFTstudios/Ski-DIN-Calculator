@@ -304,7 +304,7 @@ function hud(p){
 let recOff=false, wanted='', lastTake='';
 const clipName=c=>c.trick==='line'?'My line':byId[c.trick]?.name;
 const STUDIO=makeStudio({
-  world:()=>W, cameras:Object.entries(KEYS.views), camera:()=>S.cam||'mid', esc,
+  world:()=>W, cameras:Object.entries(KEYS.views), camera:()=>S.cam||'mid', shot:()=>ACTIONCAM.clean(S.action), esc,
   sheet:(h,closed)=>{openSheet(h);if(closed)sheet.addEventListener('close',closed,{once:true});},
   leave:()=>location.hash='ride', changed:()=>recording(),
   keepClip:async file=>{clips.unshift(await CLIPS.add(file,'line','landed',ACCOUNT.owner()));CLOUD.run();}
