@@ -56,7 +56,11 @@ export function makeFar(gl) {
         vec2 p=q.xz/(y+.16)*vec2(1.1,2.6);float w=n(p*1.3)*.5+n(p*2.9+4.)*.3+n(p*6.1)*.2;
         c=mix(c,vec3(1.),smoothstep(.52,.86,w)*.55*smoothstep(.05,.3,y));
         vec4 m=texture2D(pano,vec2(atan(q.x,q.z)/6.2831853,clamp((degrees(asin(q.y))-(${LOW}.))/${HIGH - LOW}.,.002,.998)));
-        c=mix(c,m.rgb/max(m.a,.001),m.a);gl_FragColor=vec4(c,1.);}` }));
+        c=mix(c,m.rgb/max(m.a,.001),m.a);
+        // These colours are picked as they should look on screen. Hand them on as light, so the sky matches with motion blur on or off.
+        gl_FragColor=sRGBTransferEOTF(vec4(c,1.));
+        #include <colorspace_fragment>
+      }` }));
   dome.renderOrder = -3; dome.frustumCulled = false; far.add(dome); return far;
 }
 

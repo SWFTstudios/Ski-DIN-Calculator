@@ -76,46 +76,97 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   cam.updateMatrixWorld();
 }
 
-// Limit the exposure to the periphery. The rider, takeoff and balance
-// marker stay sharp. No render target is needed at walking speed.
+/* Motion blur the way a camera makes it: the shutter stays open for a moment, so whatever crosses the picture in that time leaves a
+   streak as long as it really moved. Every pixel's depth says where it is in the world, and last frame's camera says where it was.
+   Snow by your feet streaks, far peaks stay still, and a rider you follow stays sharp while a spin smears the limbs. */
+const SHUTTER=1/60, MOVERS=4;
 export function exposure(p,steady=false){
   if(steady||p.foot||p.fix)return 0;
-  return clamp((p.v-7)*.034+Math.abs(p.rate)*.13+Math.abs(p.spin)*.025+p.impact*.24,0,.94);
+  return p.surface==='air'?1:clamp((p.v-1)/3,0,1);
 }
 export function makeLens(gl){
   const size=new T.Vector2(), screen=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,0,1);
-  const uniforms={image:{value:null},amount:{value:0},pan:{value:0}};
+  const uniforms={image:{value:null},depth:{value:null},back:{value:new T.Matrix4()},before:{value:new T.Matrix4()},away:{value:new T.Vector3()},reach:{value:0},aspect:{value:1},range:{value:new T.Vector2()},rider:{value:new T.Vector3()},
+    ball:{value:Array.from({length:MOVERS},()=>new T.Vector4())},level:{value:Array.from({length:MOVERS},()=>new T.Vector4())},moved:{value:Array.from({length:MOVERS},()=>new T.Matrix4())}};
   const material=new T.ShaderMaterial({
     uniforms,depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 v;
       void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader:`uniform sampler2D image;
-      uniform float amount, pan;
+    fragmentShader:`precision highp float;
+      uniform sampler2D image;
+      uniform highp sampler2D depth;
+      uniform mat4 back, before, moved[${MOVERS}];
+      uniform vec4 ball[${MOVERS}], level[${MOVERS}];
+      uniform vec3 rider;
+      uniform vec2 range;
+      uniform float reach, aspect;
       varying vec2 v;
+      float metres(float d){return range.x*range.y/(range.y-d*(range.y-range.x));}
       void main(){
-        vec2 d=v-vec2(.5,.51);
-        float peripheral=smoothstep(.20,.66,length(d));
-        vec2 smear=(d*.034+vec2(pan*.009,0.))*peripheral*amount;
-        vec3 col=texture2D(image,v).rgb*.28;
-        col+=.23*(texture2D(image,v+smear*.5).rgb+texture2D(image,v-smear*.5).rgb);
-        col+=.13*(texture2D(image,v+smear).rgb+texture2D(image,v-smear).rgb);
-        gl_FragColor=vec4(col,1.);
+        float d=texture2D(depth,v).r;
+        vec4 q=back*vec4(vec3(v,d)*2.-1.,1.);
+        vec3 here=q.xyz/q.w, was=here; // measured from the camera
+        for(int i=0;i<${MOVERS};i++){
+          if(ball[i].w<=0.)continue;
+          float in_=(1.-smoothstep(ball[i].w*.9,ball[i].w,distance(here,ball[i].xyz)))*smoothstep(.012,.05,dot(here,level[i].xyz)+level[i].w);
+          if(in_>0.){was=mix(here,(moved[i]*vec4(here,1.)).xyz,in_);break;}
+        }
+        vec4 p=before*vec4(was,1.);
+        vec2 streak=p.w>.01?(v-(p.xy/p.w*.5+.5))*reach:vec2(0.);
+        float size=length(streak*vec2(aspect,1.));
+        streak*=min(1.,.07/max(size,1e-5));
+        vec4 c=texture2D(image,v);
+        if(size>.0012){
+          float mine=metres(d), jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5, sum=1.;
+          for(int i=0;i<8;i++){
+            vec2 u=v+streak*((float(i)+.5+jitter*.9)/8.-.5);
+            // Snow streaking past behind the rider must not pick up the colours of the jacket.
+            float w=1.;
+            if(distance(u*vec2(aspect,1.),rider.xy)<rider.z&&metres(texture2D(depth,u).r)<mine*.88)w=0.;
+            c+=texture2D(image,u)*w;sum+=w;
+          }
+          c/=sum;
+        }
+        gl_FragColor=vec4(c.rgb,1.);
         #include <colorspace_fragment>
       }`
   });
   screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
-  let target;
-  return (scene,cam,amount,pan)=>{
-    if(amount<.02){gl.render(scene,cam);return;}
-    gl.getDrawingBufferSize(size);
-    if(!target)target=new T.WebGLRenderTarget(size.x,size.y,{samples:Math.min(2,gl.capabilities.maxSamples)});
-    target.setSize(size.x,size.y);
-    gl.setRenderTarget(target);
-    gl.render(scene,cam);
-    gl.setRenderTarget(null);
-    uniforms.image.value=target.texture;
-    uniforms.amount.value=amount;
-    uniforms.pan.value=clamp(pan,-1,1);
-    gl.render(screen,camera);
+  const was=new T.Matrix4(), seen=new T.Matrix4(), shift=new T.Matrix4(), m=new T.Matrix4(), c=new T.Vector3(), foot=new T.Vector3(), last=new WeakMap();
+  let target, fresh=false;
+  /* riders: [{r, air, up}], you first. `dt` is the time since the last picture, and `cut` says the camera jumped, so there is no movement to show. */
+  return (scene,cam,amount,riders=[],dt=1/60,cut=false)=>{
+    cam.updateMatrixWorld();
+    seen.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+    const ready=fresh&&!cut&&amount>.02&&dt>0;
+    if(!ready)gl.render(scene,cam);
+    else {
+      gl.getDrawingBufferSize(size);
+      if(!target){
+        target=new T.WebGLRenderTarget(size.x,size.y,{samples:Math.min(2,gl.capabilities.maxSamples),colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(size.x,size.y,T.UnsignedIntType)});
+      }
+      target.setSize(size.x,size.y);
+      gl.setRenderTarget(target);gl.render(scene,cam);gl.setRenderTarget(null);
+      const at=cam.position;
+      shift.makeTranslation(at.x,at.y,at.z);
+      uniforms.before.value.multiplyMatrices(was,shift);
+      uniforms.back.value.multiplyMatrices(seen,shift).invert();
+      uniforms.image.value=target.texture;uniforms.depth.value=target.depthTexture;
+      uniforms.reach.value=amount*Math.min(1.2,SHUTTER/dt);uniforms.aspect.value=cam.aspect;uniforms.range.value.set(cam.near,cam.far);
+      uniforms.rider.value.set(0,0,0);
+      for(let i=0;i<MOVERS;i++){
+        const b=riders[i], ball=uniforms.ball.value[i];ball.w=0;
+        if(!b||!last.has(b.r))continue;
+        b.r.body.getWorldPosition(c);b.r.root.getWorldPosition(foot);
+        if(!i){m.copy(cam.matrixWorldInverse);const z=-c.clone().applyMatrix4(m).z;if(z>.6){const p=c.clone().project(cam);uniforms.rider.value.set((p.x*.5+.5)*cam.aspect,p.y*.5+.5,b.r.H*.9*cam.projectionMatrix.elements[5]*.5/z);}}
+        ball.set(c.x-at.x,c.y-at.y,c.z-at.z,b.r.H*.86);
+        uniforms.level.value[i].set(b.up.x,b.up.y,b.up.z,b.air?99:b.up.dot(at)-b.up.dot(foot));
+        // world now, back to the rider's own frame, out to where that frame was, all measured from the camera
+        uniforms.moved.value[i].copy(m.copy(b.r.spin.matrixWorld).invert()).premultiply(last.get(b.r)).multiply(shift).premultiply(m.makeTranslation(-at.x,-at.y,-at.z));
+      }
+      gl.render(screen,camera);
+    }
+    was.copy(seen);fresh=true;
+    for(const b of riders){if(!last.has(b.r))last.set(b.r,new T.Matrix4());last.get(b.r).copy(b.r.spin.matrixWorld);}
   };
 }
