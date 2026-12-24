@@ -1,0 +1,24 @@
+/* Keyboard play on the mountain: camera switcher, key bar, and the grab dial as a read-out. */
+#camPick,#keyBar{display:none}
+kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;background:#f2f7ff;color:#142441;font:600 12px/1.5 Saira,system-ui;text-align:center;white-space:nowrap;box-shadow:0 2px 0 #0003}
+@media(hover:hover) and (pointer:fine){
+  #camPick{position:absolute;top:var(--safe);right:14px;display:flex;gap:2px;padding:3px;border-radius:14px;background:var(--glass);border:var(--edge);backdrop-filter:blur(10px)}
+  #camPick button{display:flex;align-items:center;gap:7px;min-height:36px;padding:4px 11px 4px 6px;border:0;border-radius:11px;background:none;color:#fff;font:600 13px system-ui}
+  #camPick button[aria-pressed=true]{background:#ff6936;color:#111b35}
+  #camPick button:hover:not([aria-pressed=true]){background:#ffffff1f}
+}
+@media(max-width:899px){#camPick{top:calc(var(--safe) + 52px);flex-direction:column}}
+.keys #v-ride #keyBar{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;width:max-content;max-width:min(94vw,900px);padding:9px 16px;border-radius:16px;background:var(--glass);border:var(--edge);backdrop-filter:blur(10px);pointer-events:none}
+#keyBar span{display:flex;align-items:center;gap:7px;font:600 13px system-ui;color:#fff;white-space:nowrap}
+.keys #v-ride .game>div:first-child,.keys #rightHint{display:none}
+.keys #v-ride .game{justify-content:flex-end;inset-inline-end:26px;bottom:84px;pointer-events:none}
+.keys #v-ride .game>div{opacity:0;transition:opacity .15s}
+.keys #v-ride.air .game>div{opacity:1}
+.keys #beam{bottom:92px}
+.keyHelp{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 28px}
+.keyHelp .brand{grid-column:1/-1}
+.keyHelp h3{margin:12px 0 4px;font-size:16px}
+.keyHelp dl{margin:0}.keyHelp dl div{display:grid;grid-template-columns:minmax(74px,auto) 1fr;gap:12px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line)}
+.keyHelp dd{margin:0;font-size:15px}.keyHelp kbd{background:var(--card);color:var(--ink);border:1px solid var(--line);white-space:normal}
+#sheet:has(.keyHelp){width:min(94vw,820px);max-width:none}
+#doBoots:disabled,#doKit:disabled{opacity:.45;cursor:default}
