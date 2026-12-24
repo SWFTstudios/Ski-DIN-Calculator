@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../public/vendor/three-0.170.0.module.min.js';
-import {makeRider,perform} from '../public/rider.js';
-import {helmet} from '../public/pov.js';
+import {makeRider,perform,pace,JUMP} from '../public/rider.js';
+import {helmet,headRun} from '../public/pov.js';
+import {along} from '../public/headcam.js';
 import tricks from '../public/tricks.js';
 import steps from '../public/lessons.js';
 
@@ -57,4 +58,39 @@ test('Every chapter returns finite helmet and marker coordinates in all modes',(
       }
     }
   }
+});
+/* The head movement, played at full speed at 60 frames a second. */
+function ride(t,{goofy=false,from=0,to=26}={}){
+  const m=t.motion,hill=new T.Group(),cam=new T.PerspectiveCamera(110,.63,.025,420);hill.rotation.x=.2;
+  const r=makeRider({sport:t.sport,goofy});hill.add(r.root);const run=headRun(r,hill,m),v=pace(m),out=[];
+  for(let d=from;d<to;d+=v/60){
+    const o=perform(r,m,d,d/v);r.root.position.x=o.x;r.root.position.z=along(o,d);r.root.updateWorldMatrix(true,true);
+    const mark=helmet(cam,r,hill,m,d,o,'line',0,0,run);
+    out.push({d,o,mark,q:cam.quaternion.clone(),p:cam.position.clone()});
+  }
+  r.dispose();return out;
+}
+const flying=tricks.all.filter(t=>['jump','rail','drop','pipe'].includes(t.motion.kind));
+test('Eyes are on the landing when the rider touches down, and the head never snaps',()=>{
+  for(const t of flying)for(const goofy of t.sport==='board'?[false,true]:[false]){
+    const f=ride(t,{goofy,from:6,to:24}),end=f.findLastIndex(x=>x.o.air);
+    assert.ok(f[end].mark.visible,t.id+' lands blind: '+f[end].mark.label);
+    for(let i=1;i<f.length;i++){
+      const turn=f[i].q.angleTo(f[i-1].q)*180/Math.PI*60;assert.ok(turn<1050,t.id+' head at '+turn.toFixed()+'°/s, d='+f[i].d.toFixed(1));
+      assert.ok(f[i].p.distanceTo(f[i-1].p)<.3,t.id+' eye jumps at '+f[i].d.toFixed(1));
+    }
+  }
+});
+test('The view turns with a spin: full turns come round, a zero spin never leaves the hill',()=>{
+  const turned=id=>{let sum=0,last;for(const {q} of ride(tricks.byId[id],{from:7,to:22})){const f=new T.Vector3(0,0,-1).applyQuaternion(q),a=Math.atan2(f.x,f.z);if(last!==undefined)sum+=Math.atan2(Math.sin(a-last),Math.cos(a-last));last=a;}return Math.round(sum/Math.PI*180/90)*90+0;};
+  for(const [id,want] of [['pop',0],['zero',0],['180',0],['360',360],['360-right',-360],['720',720],['1080',1080],['1080-right',-1080],['270out',360],['270out-right',-360],['450out',360],['270on',360],['b-fs900',720]])assert.equal(turned(id),want,id);
+});
+test('Scrubbing back to a moment gives the same picture, and Horizon stays level',()=>{
+  const {cam,hill,r}=setup(),m=tricks.byId['540'].motion,run=headRun(r,hill,m),at=(d,mode)=>{const o=perform(r,m,d,d/pace(m));r.root.position.x=o.x;r.root.position.z=d;helmet(cam,r,hill,m,d,o,mode,0,0,run);return cam.quaternion.clone();};
+  const a=at(13,'line');at(19,'line');assert.ok(a.angleTo(at(13,'line'))<1e-6);
+  for(const d of [8,11,13,15,18]){const up=new T.Vector3(1,0,0).applyQuaternion(at(d,'scan'));assert.ok(Math.abs(up.y)<.02,'tilted at '+d);}
+});
+test('Airtime matches the height under gravity, and bigger spins get more of it',()=>{
+  const air=id=>{const m=tricks.byId[id].motion;return (JUMP.land-JUMP.lip)/pace(m);};
+  assert.ok(air('pop')<air('360')&&air('360')<air('720')&&air('720')<air('1080'));assert.ok(air('1080')>1.5&&air('1080')<1.8);
 });

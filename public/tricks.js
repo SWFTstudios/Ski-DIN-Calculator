@@ -1,7 +1,8 @@
 /* Trick and technique library. No DOM in here.
    id | discipline | level 1-5 | name | needs (ids) | motion | how (; between steps) | common fix
-   motion: kind then key=value, played by rider.js. Kinds: jump rail drop carve short gates wedge slip leaf stop switch flat butter bumps powder skin
-   Keys: spin, flip, cork (degrees), grab, in, out (rail spins), box=1, sw=1 (start switch), amp, freq */
+   motion: kind then key=value, played by rider.js. Kinds: jump rail drop carve short gates wedge slip leaf stop switch flat butter bumps powder skin pipe
+   Keys: spin, flip, cork (degrees), grab, in, out (rail spins), box=1, sw=1 (start switch), amp, freq.
+   flip and cork are as the rider feels them: minus is backwards. dir gives a flip with no spin a shoulder to go over. */
 const TRICKS = (() => {
   const DISC = { base: 'Basics', park: 'Park', carve: 'Carving and slalom', mogul: 'Moguls', powder: 'Powder and backcountry' };
   const LEVELS = ['', 'First days', 'Beginner', 'Intermediate', 'Advanced', 'Expert'];
@@ -102,9 +103,10 @@ b-split|powder|3|Splitboard uphill|b-pow|skin|Split the board and fit the skins;
   // Positive yaw means left for skiers. Snowboard yaw is mirrored in rider.js
   // for goofy stance. "side" is the rail's position relative to the rider.
   const add=(id,name,sport,level,needs,motion,how,fix,aliases='')=>all.push({
-    id,name,sport,level,needs,motion,how,fix,aliases,disc:'park',
+    id,name,sport,level,needs,motion,how,fix,aliases,disc:'park',more,
     note:motion.flip||motion.cork?NOTE.flip:''
   });
+  let more=false; // true while adding tricks that never hold a level back
   const lookup=id=>all.find(t=>t.id===id);
   for(const [id,name,grab,detail,pose] of [
     ['japan','Japan grab','japan','Opposite hand reaches under the bent knee to the inside edge of the other ski.','One leg extends as the other folds back.'],
@@ -142,14 +144,58 @@ b-rocket|Rocket|rocket|4|b-nose|Front knee to the chest, back leg long.|Both han
   }
   add('sw360','Switch 360','ski',4,['sw180','360'],{kind:'jump',spin:360,sw:1},
     ['Start backwards.','Track one complete turn from takeoff.','Finish backwards.'],'Use the tips to tell switch from forward.');
-  for (const t of all.slice().filter(t=>t.sport==='ski' && t.motion.spin>0 && t.motion.kind==='jump')){
+  /* The rest of the spin list. `more` marks tricks that can add to your level and attributes but never hold them back. */
+  const later=[], turned=n=>(n/360)+(n===360?' turn':' turns');
+  more=true;
+  add('zero','Zero spin','ski',3,['pop','switch'],{kind:'jump',sw:1},['Come in switch, looking over one shoulder.','Pop evenly and keep the skis pointing the same way.','Land switch, still looking downhill.'],'Resist the urge to turn. Quiet shoulders keep it at zero.','switch straight air switch zero 0 spin');
+  const upright=(id,n,needs,sw)=>add(id,(sw?'Switch ':'')+n,'ski',5,needs,{kind:'jump',spin:n,...(sw?{sw:1}:{})},
+    [sw?'Come in switch with speed.':'Use a jump with real airtime.','Head and shoulders first, then stay small for '+turned(n)+'.',(n/180+(sw?1:0))%2?'Spot late and land switch.':'Spot late and land forward.'],'Get the spin below it automatic first.');
+  upright('1080',1080,['900']);upright('sw720',720,['sw540','720'],1);upright('sw900',900,['sw720','900'],1);upright('sw1080',1080,['sw900','1080'],1);
+  const tilted={
+    Cork:['Lie back over one shoulder as you leave the lip. Your head stays above your feet.',n=>({spin:n,cork:62}),[['cork9',900,'cork7'],['cork10',1080,'cork9'],['swcork5',540,'cork5',1],['swcork7',720,'cork7',1],['swcork9',900,'cork9',1]]],
+    Bio:['Dip the chest forward over one shoulder and spin on that tilt.',n=>({spin:n,cork:-62}),[['bio7',720,'bio5'],['bio9',900,'bio7']]],
+    Misty:['A front flip over one shoulder with the spin wrapped into it. Feet pass over your head once.',n=>({spin:n-360,flip:360}),[['misty7',720,'misty5'],['misty9',900,'misty7'],['swmisty5',540,'misty5',1],['swmisty7',720,'misty7',1]]],
+    Rodeo:['A backflip over one shoulder with the spin wrapped into it. Feet pass over your head once.',n=>({spin:n-360,flip:-360}),[['rodeo7',720,'rodeo5']]],
+    Flatspin:['Go back and over the side. Your body lies flat to the snow while it turns.',n=>({spin:n-360,flip:-360,over:1,...(n===360?{dir:1}:{})}),[['flat3',360,'360'],['flat7',720,'flat5'],['swflat5',540,'flat5',1]]]
+  };
+  for(const [style,[cue,motion,list]] of Object.entries(tilted))for(const [id,n,need,sw] of list)
+    add(id,(sw?'Switch ':'')+style+' '+n,'ski',5,[need],{kind:'jump',...motion(n),...(sw?{sw:1}:{})},['Study the takeoff angle.',cue,turned(n)+' in all, finishing '+((n/180+(sw?1:0))%2?'switch.':'forward.')],cue,style+' '+Math.floor(n/100));
+  for(const [id,n,need] of [['flat180',180],['flat360',360]]){const t=lookup(id);add(id+'-right','Right '+t.name,'ski',t.level,t.needs,{kind:'flat',spin:-n},t.how,t.fix,'right '+n);t.name='Left '+t.name;}
+  // Rails. "in" and "out" count from pointing down the rail.
+  add('pretz2','Pretzel 270 off','ski',5,['270out'],{kind:'rail',in:90,out:-270},['Slide with your shoulders open to the end of the rail.','Pop and turn back the way you came on, past straight.','Three quarters of a turn, landing switch.'],'Turn back against the slide only once the skis are clear of the rail.','pretzel 2 out');
+  add('450on','450 on','ski',5,['270on','540'],{kind:'rail',in:450,out:-90},['Pop early, before the rail.','Look all the way round and find the rail twice.','Land across it, over your feet.'],'Get the 270 on without looking for it first.','450 on');
+  for(const id of ['270out','270on','sw270on','450out','450on','pretz2','swap','pretz','double-swap','blind-swap','kfed']){
+    const make=()=>{const t=lookup(id);if(!t)return;const m={...t.motion};for(const k of ['in','out','swap','second'])if(m[k])m[k]=-m[k];
+      const low=t.name.replace(/^(Front|Blind|Swap|Double|Pretzel)/,w=>w.toLowerCase()),right=t.name.startsWith('Switch ')?'Switch right '+t.name.slice(7):'Right '+low;
+      add(id+'-right',right,'ski',t.level,t.needs,m,t.how,t.fix,(t.aliases||'')+' right');
+      t.aliases=(t.aliases||'')+' '+t.name+' left';t.name=t.name.startsWith('Switch ')?'Switch left '+t.name.slice(7):'Left '+low;};
+    if(lookup(id))make();else later.push(make);
+  }
+  // Alley-oops: up a halfpipe wall and round the uphill way.
+  for(const [side,pos] of [[1,'left'],[-1,'right']])for(const n of [180,360,540]){
+    const end=n===360?'switch':'forward', how=['Leave the lip and turn uphill, against the way you are travelling.','Chest and hips turn together. Knees up, hands in to keep it quick.','Land high on the wall, '+end+'.'];
+    add('ao'+n+'-'+pos,'Alley-oop '+n+' · '+pos+' wall','ski',n===180?4:5,[n===180?'360':n===360?'ao180-'+pos:'ao360-'+pos],{kind:'pipe',spin:n,side,...(n===540?{grab:'mute'}:{})},how,'Carry the speed up the wall before you turn. Turning early leaves you short of the lip.','alleyoop alley oop ao halfpipe pipe '+pos+' uphill');
+    const f=side===1?'Frontside':'Backside',k=side===1?'fs':'bs';
+    add('b-'+k+'-ao'+n,f+' alley-oop '+n,'board',n===180?4:5,[n===180?'b-'+k+'360':'b-'+k+'-ao'+(n-180)],{kind:'pipe',spin:n,side,...(n===540?{grab:'indy'}:{})},how,'Carry the speed up the wall before you turn. Turning early leaves you short of the lip.','alleyoop alley oop ao halfpipe pipe uphill');
+  }
+  // Snowboard spins, frontside and backside.
+  for(const [f,k,s] of [['Frontside','fs',1],['Backside','bs',-1]]){
+    const plain={180:'b-'+k+'180',360:'b-'+k+'360',540:s>0?'b-540':'b-bs540',720:s<0?'b-720':'b-fs720',900:'b-'+k+'900',1080:'b-'+k+'1080'};
+    for(const n of [540,720,900,1080])if(!lookup(plain[n]))
+      add(plain[n],f+' '+n,'board',n===540?4:5,[plain[n-180]],{kind:'jump',spin:s*n,grab:s>0?'indy':'mute'},['Use a jump with real airtime.','Head first, grab early and stay small for '+turned(n)+'.',n/180%2?'Spot late and land switch.':'Spot late and land in your normal stance.'],'Get the spin below it automatic first.');
+    for(const [style,id,n,m,cue] of [['cork','cork7',720,{spin:720*s,cork:62},'Lie back over one shoulder and spin on that tilt. Head stays above the board.'],['cork','cork9',900,{spin:900*s,cork:62},'Lie back over one shoulder and spin on that tilt. Head stays above the board.'],['misty','misty5',540,{spin:180*s,flip:360},'A front flip over one shoulder with a half spin.'],['rodeo','rodeo5',540,{spin:180*s,flip:-360},'A backflip over one shoulder with a half spin.'],['flatspin','flat5',540,{spin:180*s,flip:-360,over:1},'Go back and over the side, body flat to the snow.']])
+      add('b-'+k+'-'+id,f+' '+style+' '+n,'board',5,[id==='cork9'?'b-'+k+'-cork7':plain[n]],{kind:'jump',...m},['Study the takeoff angle.',cue,turned(n)+' in all, finishing '+(n/180%2?'switch.':'in your normal stance.')],cue);
+  }
+  more=false;
+  for (const t of all.slice().filter(t=>t.sport==='ski' && (t.motion.spin>0||t.motion.dir) && t.motion.kind==='jump')){
     const title=t.name.replace(/^Switch /,'');
     const prefix=t.motion.sw?'Switch ':'';
     t.aliases=[t.name,t.aliases||'','left spin','left '+t.motion.spin].join(' ');
-    t.name=prefix+'Left '+title;
-    add(t.id+'-right',prefix+'Right '+title,'ski',t.level,t.needs,{...t.motion,spin:-t.motion.spin},t.how,t.fix,
+    t.name=prefix+'Left '+title;more=!!t.more;
+    add(t.id+'-right',prefix+'Right '+title,'ski',t.level,t.needs,{...t.motion,spin:-t.motion.spin,...(t.motion.dir?{dir:-1}:{})},t.how,t.fix,
       t.aliases.replaceAll('left','right'));
   }
+  more=false;
   for(const side of [1,-1]){
     const pos=side===1?'left':'right';
     for(const lip of [false,true]){
@@ -178,12 +224,18 @@ b-rocket|Rocket|rocket|4|b-nose|Front knee to the chest, back leg long.|Both han
       ['Start with the other foot leading.',angle<0?'Chest turns through downhill first.':'Back turns through downhill first.',n===180?'Return to normal stance.':'Finish switch.'],'Compare the leading foot at takeoff and landing.',angle<0?'cab '+n+' switch fs':'switch bs');
   }
 
+  more=true;
+  later.forEach(f=>f());
+  for(const [id,s] of [['b-270on',1],['b-270out',1]]){const t=lookup(id),m={...t.motion,in:-t.motion.in,out:-t.motion.out};add(id+'-bs','Backside '+t.name,'board',t.level,t.needs,m,t.how,t.fix,'bs');t.aliases=(t.aliases||'')+' '+t.name;t.name='Frontside '+t.name;}
+  for(const [f,k,s] of [['frontside','fs',-1],['backside','bs',1]])for(const n of [540,720,900,1080])
+    add('b-switch-'+k+n,'Switch '+f+' '+n,'board',5,['b-switch-'+k+(n-180)],{kind:'jump',sw:1,spin:s*n,grab:s<0?'indy':'mute'},['Come in switch with speed.','Head first, grab early and stay small for '+turned(n)+'.',n/180%2?'Land in your normal stance.':'Land switch.'],'Get the spin below it automatic first.',s<0?'cab '+n:'switch bs');
+
   const byId = Object.fromEntries(all.map(t => [t.id, t]));
 
   /* What a trick builds. Points go up with level. */
   const ATTR = ['Balance', 'Edges', 'Air', 'Spin', 'Rails', 'Terrain'];
   const builds = t => { const m = t.motion, o = {}, p = t.level;
-    if (m.kind === 'jump') { o.Air = p; if (m.spin || m.flip) o.Spin = p; }
+    if (m.kind === 'jump' || m.kind === 'pipe') { o.Air = p; if (m.spin || m.flip) o.Spin = p; }
     else if (m.kind === 'rail') { o.Rails = p; if (m.swap || Math.max(Math.abs(m.in), Math.abs(m.out)) > 90) o.Spin = p; }
     else if (m.kind === 'drop') { o.Terrain = p; o.Air = p; }
     else if (['carve', 'short', 'gates', 'stop', 'slip', 'leaf'].includes(m.kind) && t.disc !== 'mogul') o.Edges = p;
@@ -192,12 +244,12 @@ b-rocket|Rocket|rocket|4|b-nose|Front knee to the chest, back leg long.|Both han
     if (t.level <= 3 && t.disc === 'base') o.Balance = p; return o; };
   // status: 0 not yet, 1 learning, 2 landed. Learning counts a quarter.
   const attributes = (sport, status) => { const got = {}, max = {}; ATTR.forEach(a => got[a] = max[a] = 0);
-    all.filter(t => t.sport === sport).forEach(t => Object.entries(builds(t)).forEach(([a, p]) => { max[a] += p; got[a] += p * [0, .25, 1][status[t.id] || 0]; }));
-    return ATTR.map(a => [a, max[a] ? Math.round(got[a] / max[a] * 100) : 0]); };
+    all.filter(t => t.sport === sport).forEach(t => Object.entries(builds(t)).forEach(([a, p]) => { if (!t.more) max[a] += p; got[a] += p * [0, .25, 1][status[t.id] || 0]; }));
+    return ATTR.map(a => [a, max[a] ? Math.round(Math.min(1, got[a] / max[a]) * 100) : 0]); };
   const core = (t, disc) => disc === 'all' || t.disc === disc || t.disc === 'base';
   // your level is the highest one where you've landed at least half of it and of every level below
   const levelOf = (sport, disc, status) => { let lv = 0;
-    for (let l = 1; l <= 5; l++) { const ts = all.filter(t => t.sport === sport && t.level === l && core(t, disc)); if (!ts.length) continue; if (ts.filter(t => status[t.id] === 2).length * 2 < ts.length) break; lv = l; } return lv; };
+    for (let l = 1; l <= 5; l++) { const ts = all.filter(t => t.sport === sport && t.level === l && core(t, disc)); const set = ts.filter(t => !t.more); if (!set.length) continue; if (ts.filter(t => status[t.id] === 2).length * 2 < set.length) break; lv = l; } return lv; };
   const next = (sport, disc, status, n = 3) => all.filter(t => t.sport === sport && core(t, disc) && status[t.id] !== 2 && t.needs.every(k => status[k] === 2))
     .sort((a, b) => (status[b.id] || 0) - (status[a.id] || 0) || a.level - b.level || (b.disc === disc) - (a.disc === disc)).slice(0, n);
   const path = (id, s = new Set()) => { byId[id].needs.forEach(k => path(k, s)); s.add(id); return [...s]; };

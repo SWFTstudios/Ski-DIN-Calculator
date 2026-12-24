@@ -1,6 +1,8 @@
 /* Cameras for Free Ride: first person, near, middle and far. `look` is where you are turning your eyes with the
    arrows or the mouse: a is left and right, e is up and down. */
 import * as T from './vendor/three-0.170.0.module.min.js';
+import {gaze} from './rider.js';
+import {shake} from './headcam.js';
 export const VIEWS=['eye','near','mid','far'];
 const clamp=T.MathUtils.clamp, ease=(v,to,k,dt)=>v+(to-v)*(1-Math.exp(-k*dt));
 //            back  up   aim ahead, aim height, follow speed, lens
@@ -30,25 +32,38 @@ export function chase(view,p,course,ground,x,lastAir,look,tall){
   ey=Math.max(ey,ground(ez,ex-course.centre(ez))+.7+Math.min(.4,up*.2));
   return {eye:[ex,ey,ez],at:[x+Math.sin(way)*lead,p.y+sl*lead+aimY-Math.min(2.4,lastAir*.42),p.s+Math.cos(way)*lead],k,fov:lens+(tall?12:0)+fast*7};
 }
-/* Through the goggles. On the snow the eyes stay on the line ahead and lead into each turn. In the air they go where the body goes. */
-const V=(...a)=>new T.Vector3(...a), m=new T.Matrix4(), O=V(), up=V(), dir=V(), ride=new T.Quaternion(), body=new T.Quaternion(), about=new T.Quaternion().setFromAxisAngle(V(0,1,0),Math.PI), tip=new T.Quaternion(), X=V(1,0,0), Y=V(0,1,0);
-export const eyes=()=>({air:0,lead:0,roll:0});
+/* Through the goggles, live. Same neck, landings and snow chatter as the trick lessons, except those know the whole trick in
+   advance. Here the landing is a guess from how fast you are turning and how long is left in the air. */
+const V=(...a)=>new T.Vector3(...a), TAU=2*Math.PI, X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(), to=V(), spine=V(), chest=V(), q=new T.Quaternion(), eye=new T.Quaternion(), AROUND=new T.Quaternion().setFromAxisAngle(Y,Math.PI);
+export const eyes=()=>({neck:0,lead:0,down:0,end:0,air:false,t:0,hit:null});
 export function firstPerson(cam,r,p,course,look,mem,dt){
-  const turning=p.foot||p.surface==='air';
+  const air=p.surface==='air'&&!p.slip, bend=Math.atan(course.bend(p.s));
+  mem.t+=dt;if(mem.hit)mem.hit.s+=dt;
+  if(mem.air&&!air)mem.hit={s:.001,k:clamp(p.impact,.15,1)};
+  let want;
+  if(air){
+    const at=p.yaw/TAU, from=p.startYaw/TAU, guess=at+p.spin*Math.max(0,p.left-.1)/TAU;
+    if(!mem.air||Math.abs(guess-mem.end)>.34)mem.end=Math.round(guess*2)/2; // change your mind only when the guess is clearly off
+    want=gaze(at,from,mem.end)*TAU;
+  }else want=p.foot?p.yaw:p.turn+clamp(p.rate*.4,-.45,.45);
+  mem.air=air;
+  // The neck moves relative to the body, so it never lags behind a spin. Facing the same way counts as the same, however many turns ago.
+  let neck=want-p.yaw;neck-=Math.round(neck/TAU)*TAU;
+  mem.neck-=Math.round((mem.neck-neck)/TAU)*TAU;
+  mem.neck=ease(mem.neck,neck,air?16:9,dt);
+  const tilt=p.foot?0:Math.atan(course.pitch(p.s+3)), over=Math.abs(p.pitch);
+  mem.down=ease(mem.down,(air?-.34:p.foot?-.1:-.2)+tilt*(air?.8:1),6,dt);
+  eye.setFromAxisAngle(Y,bend);
+  if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));
+  else eye.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.34:-p.edge*.85)*.32));
+  eye.multiply(q.setFromAxisAngle(Y,(p.foot?0:p.yaw+mem.neck)+look.a)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down+look.e));
+  cam.quaternion.copy(eye);
   r.head.updateWorldMatrix(true,false);
-  cam.position.copy(r.head.localToWorld(V(0,.005*r.H,.074*r.H)));
-  mem.lead=ease(mem.lead,turning?0:clamp(p.rate*.4,-.45,.45),6,dt);
-  mem.roll=ease(mem.roll,turning?0:p.rail?p.tip*.2:-p.edge*.26,8,dt);
-  mem.air=ease(mem.air,p.surface==='air'&&!p.slip?1:0,p.surface==='air'?9:7,dt);
-  const way=Math.atan(course.bend(p.s))+(p.foot?0:p.turn)+mem.lead, sl=p.foot?0:Math.atan(course.pitch(p.s+3));
-  const e=sl-.17;
-  dir.set(Math.sin(way)*Math.cos(e),Math.sin(e),Math.cos(way)*Math.cos(e));
-  up.set(0,1,0).applyAxisAngle(dir,mem.roll);
-  ride.setFromRotationMatrix(m.lookAt(O,dir,up));
-  if(mem.air>.002){
-    r.spin.getWorldQuaternion(body).multiply(about).multiply(tip.setFromAxisAngle(X,-.36));
-    ride.slerp(body,mem.air);
-  }
-  cam.quaternion.copy(ride).multiply(tip.setFromAxisAngle(Y,look.a)).multiply(tip.setFromAxisAngle(X,look.e));
+  cam.position.copy(r.head.localToWorld(to.set(0,.005*r.H,.074*r.H)));
+  // Looking over a shoulder, a head cranes up and out past it, or the jacket fills the picture.
+  const m=r.head.parent.matrixWorld;to.set(0,0,-1).applyQuaternion(eye);
+  const k=T.MathUtils.smoothstep(chest.set(0,0,1).transformDirection(m).angleTo(to),.9,1.8)*r.H;
+  cam.position.addScaledVector(to,.15*k).addScaledVector(spine.set(0,1,0).transformDirection(m),.13*k);
+  shake(cam,{t:mem.t,buzz:air||p.foot?0:p.rail?.3:(.4+.6*Math.min(1,Math.abs(p.edge)+p.brake))*Math.min(1,p.v/9),hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
   cam.updateMatrixWorld();
 }

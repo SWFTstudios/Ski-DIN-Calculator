@@ -36,7 +36,9 @@ BOARD.wedge = BOARD.stand; BOARD.bump = SKI.bump.map((c, i) => i === 2 ? 'Out an
 export function phase(m, d) {
   const k = m.kind;
   if (k === 'jump' || k === 'drop') return d < 6.5 ? 'stand' : d < 9.2 ? 'load' : d < 10.9 ? 'pop' : d > 16.2 ? 'land' : m.grab && d > 11.6 && d < 15.8 ? 'grab' : Math.abs(m.flip || 0) > 90 ? 'flip' : m.spin ? 'spin' : m.grab ? 'grab' : 'air';
-  if (k === 'rail') return d < 5 ? 'stand' : d < 7.3 ? 'load' : d < 8.3 ? 'pop' : d < 9.4 ? (m.in ? 'spin' : 'air') : d < 16.8 ? 'slide' : d < 18.6 ? (m.out ? 'spin' : 'air') : 'land';
+  if (k === 'pipe') return d < 6 ? 'stand' : d < 9.4 ? 'load' : d < 11.6 ? 'pop' : d < 16.2 ? 'spin' : d < 20 ? 'land' : 'stand';
+  const longer = v => Math.max(0, Math.abs(v || 0) - 90);
+  if (k === 'rail') return d < 5 ? 'stand' : d < 7.3 ? 'load' : d < 8.3 ? 'pop' : d < 9.4 + longer(m.in) / 150 ? (m.in ? 'spin' : 'air') : d < 16.8 ? 'slide' : d < 18.6 + longer(m.out) / 140 ? (m.out ? 'spin' : 'air') : 'land';
   if (k === 'flat') return m.pop ? d < 8 ? 'stand' : d < 9.6 ? 'load' : d < 10.7 ? 'pop' : d < 13.6 ? 'air' : 'land' : d < 8 ? 'stand' : d < 14 ? 'spin' : 'stand';
   if (k === 'stop') return d < 9 ? 'stand' : 'stop';
   if (k === 'slip' || k === 'leaf') return 'stop';
