@@ -111,7 +111,7 @@ async function start3d() {
   try {
     const m = await import('./world.js'); const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    W = m.makeWorld($('canvas'), { hud, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, run: S.run, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     sync3d(); window.lapsReady = true;
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
@@ -316,6 +316,7 @@ function rideOptions(){
   const options=(key,label,items,current)=>`<label>${label}<select id="${key}">${Object.entries(items).map(([v,n])=>`<option value="${v}" ${String(current)===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
   openSheet(`<div class="rideSettings"><div class="brand"><h2>Free ride</h2><button data-shut>Done</button></div>
   <div class="seg"><button data-ski="ski" aria-pressed="${S.sport==='ski'}">Skis</button><button data-ski="board" aria-pressed="${S.sport==='board'}">Snowboard</button></div>
+  ${W?options('runPick','Mountain',W.runs(),S.run||'laps'):''}<small id="runNote">${esc(W?.credit())}</small>
   ${options('difficulty','Assist level',{beginner:'Beginner',intermediate:'Intermediate',advanced:'Advanced · off'},S.assist||'beginner')}
   <small id="assistNote"></small>
   <div class="settingsPair">
@@ -373,6 +374,10 @@ function rideOptions(){
     S.sport=b.dataset.ski;save();redraw();drawRide();W?.resetRun();showSport();
   });
   $('poles').onclick=()=>{S.poles=!polesOn();save();redraw();$('poles').textContent='Poles · '+(S.poles?'Equipped':'Off');};
+  if($('runPick'))$('runPick').onchange=e=>{
+    S.run=W.setRun(e.target.value);save();$('runNote').textContent=W.credit();
+    $('spot').innerHTML=[...new Set(W.features().map(f=>f.name))].map(n=>`<option>${esc(n)}</option>`).join('');
+  };
   const drop=spot=>{S.line=+$('entrySide').value;S.startSwitch=!!+$('startSwitch').value;S.spot=$('spot').value;save();resume=true;W?.resetRun(spot,S.line,S.startSwitch);shut();};
   $('goSpot').onclick=()=>drop($('spot').value);
   $('goTop').onclick=()=>drop('');
