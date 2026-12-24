@@ -151,7 +151,7 @@ function references(t) {
   if(t.disc==='park') links.push(['NSAA · Park SMART','https://www.nsaa.org/terrainparksafety/']);
   return links.map(([name,url])=>`<p><a href="${url}" target="_blank" rel="noopener">${name} ↗</a></p>`).join('');
 }
-let step=-1, filters={sort:'level',level:'',status:'',kind:''}, category='all';
+let step=-1, filters={...FIND.EMPTY};
 const glyph = path=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
 const icons={
   rail:'M3 17V9l18-4v12M3 12l18-4M2 19h20',
@@ -163,32 +163,36 @@ const icons={
   me:'M4 21a8 8 0 0 1 16 0M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0'
 };
 document.querySelectorAll('.dock a').forEach((a,i)=>a.insertAdjacentHTML('afterbegin',glyph(icons[['mountain','book','gear','me'][i]])));
-const row=t=>`<button class="t" data-open="${t.id}" data-s="${st(t.id)}"><i>${glyph(icons[t.motion.kind]||icons.mountain)}</i><strong>${t.name}</strong><span>${LEVELS[t.level]} · ${DISC[t.disc]}</span><em>${['›','Learning','✓ Landed'][st(t.id)]}</em></button>`;
+const row=t=>`<button class="t" data-open="${t.id}" data-s="${st(t.id)}"><i>${glyph(icons[t.motion.kind]||icons.mountain)}</i><strong>${t.name}</strong><span>${['level','hard'].includes(filters.sort)?'':LEVELS[t.level]+' · '}${FIND.about(t)}</span><em>${['›','Learning','✓ Landed'][st(t.id)]}</em></button>`;
+const MORE={size:'Spin size',grab:'Grab',dir:'Direction',stance:'Stance',level:'Difficulty',status:'Progress'};
 function filterSheet(){
-  const select=(key,label,opts)=>`<label>${label}<select id="f-${key}">${Object.entries(opts).map(([v,n])=>`<option value="${v}" ${filters[key]===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
-  openSheet(`<h2>Sort & filter</h2><div class="filters">
-  ${select('sort','Sort by',{level:'Easiest first',hard:'Hardest first',name:'Name A–Z'})}
-  ${select('level','Difficulty',{'':'All levels',...Object.fromEntries(LEVELS.slice(1).map((l,i)=>['l'+(i+1),l]))})}
-  ${select('kind','Movement',{'':'All movements',rail:'Rails & boxes',jump:'Jumps',grab:'Grabs',carve:'Linked turns'})}
-  ${select('status','Progress',{'':'Any progress',new:'Not yet',learning:'Learning',landed:'Landed'})}
-  <div class="row"><button data-reset>Reset all</button><button class="main" id="apply">Show tricks</button></div></div>`);
-  $('apply').onclick=()=>{for(const k in filters) filters[k]=$('f-'+k).value; shut(); drawTricks();};
+  const pool=sportTricks(), opts=FIND.options(pool), draft={...filters};
+  openSheet(`<h2>Filter tricks</h2><div class="filters">${Object.entries(MORE).map(([key,label])=>`<label>${label}<select data-f="${key}">${[['','Any'],...Object.entries(opts[key])].map(([v,n])=>`<option value="${v}" ${draft[key]===v?'selected':''}>${n}</option>`).join('')}</select></label>`).join('')}</div>
+  <div class="row apply"><button data-reset>Reset all</button><button class="main" id="apply"></button></div>`);
+  const tally=()=>{const n=FIND.filter(pool,draft,st).length;$('apply').textContent=n?`Show ${n} trick${n===1?'':'s'}`:'No tricks match';$('apply').disabled=!n;};
+  sheet.querySelectorAll('[data-f]').forEach(x=>x.onchange=()=>{draft[x.dataset.f]=x.value;tally();});
+  $('apply').onclick=()=>{filters=draft;shut();drawTricks();}; tally();
 }
 function drawTricks(){
   document.querySelectorAll('#sport button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.sport));
-  $('discs').innerHTML=Object.entries({all:'All',base:'Basics',rails:'Rails',park:'Park',carve:'Carving',mogul:'Moguls',powder:'Powder'}).map(([k,v])=>`<button data-d="${k}" aria-pressed="${category===k}">${v}</button>`).join('');
-  const pool=sportTricks(), q=$('find').value.trim().toLowerCase(), f=filters;
-  const count=Number(f.sort!=='level')+['level','kind','status'].filter(k=>f[k]).length;
-  $('filter').innerHTML=glyph(icons.gear)+' Filter'+(count?' · '+count:'');
-  const ts=pool.filter(t=>(category==='all'||(category==='rails'&&t.motion.kind==='rail')||t.disc===category)&&(!f.level||f.level==='l'+t.level)&&(!f.status||f.status===['new','learning','landed'][st(t.id)])&&(!f.kind||(f.kind==='grab'?t.motion.grab:t.motion.kind===f.kind))&&
-    [t.name,t.aliases||"",DISC[t.disc],LEVELS[t.level],t.motion.kind,t.motion.grab,t.motion.grab?'grab':'',t.motion.kind==='carve'?'s turns':'',t.motion.kind==='rail'?'handrail':''].join(' ').toLowerCase().includes(q));
-  ts.sort((a,b)=>f.sort==='name'?a.name.localeCompare(b.name):(a.level-b.level)*(f.sort==='hard'?-1:1));
-  const landed=pool.filter(t=>st(t.id)===2), xp=pool.reduce((n,t)=>n+t.level*[0,5,20][st(t.id)],0);
+  const pool=sportTricks(), f=filters, opts=FIND.options(pool);
+  f.q=$('find').value;
+  for(const k of ['grab','dir','size']) if(f[k]&&!opts[k][f[k]]) f[k]=''; // the other sport may not have it
+  const chips=(id,key,names)=>{ const n=FIND.counts(pool,f,key,st), had=$(id).contains(document.activeElement);
+    $(id).innerHTML=Object.entries({'':'All',...names}).map(([k,v])=>`<button data-chip="${key}" data-v="${k}" aria-pressed="${f[key]===k}" ${n[k]||f[key]===k?'':'disabled'}>${v}${k?` <small>${n[k]}</small>`:''}</button>`).join('');
+    if(had) $(id).querySelector('[aria-pressed=true]').focus({preventScroll:true}); };
+  chips('types','type',FIND.TYPES); chips('places','place',FIND.PLACES);
+  const more=Object.keys(MORE).filter(k=>f[k]), any=more.length||f.type||f.place||f.q.trim();
+  $('filter').innerHTML=glyph(icons.gear)+' Filter'+(more.length?' · '+more.length:'');
+  $('active').innerHTML=any?more.map(k=>`<button data-drop="${k}" aria-label="Remove ${MORE[k]} ${opts[k][f[k]]}">${opts[k][f[k]]} ✕</button>`).join(''):''; $('clear').hidden=!any;
+  const ts=FIND.filter(pool,f,st), landed=ts.filter(t=>st(t.id)===2).length, xp=pool.reduce((n,t)=>n+t.level*[0,5,20][st(t.id)],0);
   $('xp').textContent=xp+' XP';
   const focus=pool.find(t=>st(t.id)===1)||byId[S.sport==='ski'?'rail':'b-board'];
-  $('upnext').innerHTML=q||count||category!=='all'?'':`<button data-open="${focus.id}"><small>${st(focus.id)===1?'CONTINUE':'3D BREAKDOWN'}</small><strong>${focus.name}</strong><span>Watch ${chapters(focus).length} steps →</span>
+  $('upnext').innerHTML=any?'':`<button data-open="${focus.id}"><small>${st(focus.id)===1?'CONTINUE':'3D BREAKDOWN'}</small><strong>${focus.name}</strong><span>Watch ${chapters(focus).length} steps →</span>
   <svg viewBox="0 0 180 130" aria-hidden="true"><circle cx="120" cy="42" r="28" fill="#f2b84b"/><path fill="#8d9aa2" d="M0 130 86 22l42 48 24-28 40 39v55Z"/><path fill="#f1f3f4" d="M86 22 65 70l24-13 27 33-14-32 27 15ZM149 47l-9 31 17-8 30 28Z"/><path fill="#2c3439" d="M0 130 81 70l25 30 33-19 42 23v27Z"/><path d="M20 130 Q140 113 78 103T87 79" stroke="white" stroke-width="3" stroke-dasharray="5 4" fill="none"/><path d="M85 80V51l25 7-25 8" fill="#c62a1c" stroke="#c62a1c" stroke-width="3"/></svg></button>`;
-  $('list').innerHTML=`<div class="results"><b>${ts.length} tricks</b><span>${landed.length} of ${pool.length} landed</span></div>`+(ts.map(row).join('')||'<p>No matches.</p><button data-reset>Clear filters & search</button>');
+  $('count').innerHTML=`<b>${ts.length} trick${ts.length===1?'':'s'}</b>${any?'':` <span>${landed} landed</span>`}`;
+  $('sort').value=f.sort;
+  $('list').innerHTML=FIND.group(ts,f.sort).map(([h,g])=>(h?`<h2>${h} <small>${g.length}</small></h2>`:'')+g.map(row).join('')).join('')||'<p>No tricks match. Try fewer words, or clear the filters.</p>';
 }
 /* Body position: what every joint should be doing at each moment, next to the rider doing it. */
 let COACH=null, STILLS=null, stillFrame=0, coachPhase='', coachPart='', coachMoments=[];
@@ -532,9 +536,9 @@ document.addEventListener('click', async e => {
     if(d.cam!=='pan') z.setAttribute('aria-pressed',d.cam==='zoom' && z.getAttribute('aria-pressed')!=='true');
   }
   else if(d.reset!==undefined) {
-    category='all'; filters={sort:'level',level:'',kind:'',status:''}; $('find').value=''; shut(); drawTricks(); $('discs').scrollLeft=0;
+    filters={...FIND.EMPTY,sort:filters.sort}; $('find').value=''; shut(); drawTricks(); $('types').scrollLeft=$('places').scrollLeft=0;
   }
-  else if (d.d) { category=d.d; drawTricks(); } else if (b.closest('#sport')) { S.sport = d.v; save(); drawTricks(); redraw(); }
+  else if (d.chip) { filters[d.chip]=filters[d.chip]===d.v?'':d.v; drawTricks(); } else if (d.drop) { filters[d.drop]=''; drawTricks(); } else if (b.closest('#sport')) { S.sport = d.v; save(); drawTricks(); redraw(); }
   else if (b.closest('.wide')) { setStatus(trickId, +d.v); drawTrick(); $('s-' + d.v).focus({ preventScroll: true }); }
   else if (d.del) { if (d.sure) { try { await CLOUD.remove(d.del); await CLIPS.remove(d.del); clips = clips.filter(c => c.id !== d.del); shut(); draw[view](); } catch { b.textContent = 'Couldn’t delete. Try with signal'; } } else { d.sure = 1; b.textContent = 'Tap again to delete'; } }
 });
@@ -551,6 +555,8 @@ $('v-trick').addEventListener('change', async e => { const f = e.target.files?.[
   if (!/^(video|image)\//.test(f.type || 'video/')) return msg.textContent = 'That isn’t a photo or video.'; if (f.size > 250e6) return msg.textContent = 'That file is over 250 MB. Trim it and try again.'; msg.textContent = 'Saving…';
   try { clips.unshift(await CLIPS.add(f, id, kind, ACCOUNT.owner())); CLOUD.run(); if (kind === 'landed') setStatus(id, 2); else if (!st(id)) setStatus(id, 1); if (view === 'trick') {drawTrick(); $('clipMsg').closest('details').open=true;} } catch { msg.textContent = 'There wasn’t room to save that. Free up space or trim the clip.'; } });
 $('filter').onclick=filterSheet;
+$('sort').innerHTML=Object.entries(FIND.SORTS).map(([v,n])=>`<option value="${v}">${n}</option>`).join('');
+$('sort').onchange=e=>{filters.sort=e.target.value;drawTricks();};
 function scrub(n,relative=false){W?.scrub(n,relative); $('play').textContent='Play'; if(COACH&&W){const n=COACH.phase(byId[trickId].motion,W.at());if(n!==coachPhase){coachPhase=n;drawCoach();}else readBody();}}
 $('timeline').oninput=e=>scrub(e.target.value/1000);
 /* Keyboard. On a computer it is on from the start; anywhere else the first key you press turns it on, and a touch brings the pads back. */

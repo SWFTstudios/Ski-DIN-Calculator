@@ -4,7 +4,7 @@ A phone-first web app for skiers and snowboarders. Live at https://ski-din-calcu
 
 - **Mountain**: one run of about a kilometre and 190 m of drop, from the start to the lodge, with jumps in three sizes, rollers, a side hit, a step-down and nine rails and boxes. Push the steering pad up to start, then gravity takes over. Up tucks, down brakes, sideways carves. Tap the other pad to pop. Its grab names show faintly on the snow and light up in the air, where that thumb is the grab hand and the steering thumb turns the body. On rails a balance bar appears: keep the dot in the middle. Robot riders use the same physics, come and go, and leave you room. The menu switches sports, equips poles, mirrors the pads and drops you in above any feature.
 - **Keyboard**: on a computer, WASD moves the body (carve and tuck, then spin and flip in the air), Space pops, and one press of an arrow pops and grabs (before a jump it waits for the lip). Standing still or walking, the arrows look around. 1 to 4 or C change the camera, B does your boots, F steps out of the skis so you can walk, H lists every key. Phones have the camera, boots and skis in the ride menu.
-- **Tricks**: 233 tricks and techniques with loopable chapters, progress, clips and related references. **Body position** gives a cue for head, shoulders, arms, core, hips, knees and ankles at each moment of a trick, freezes the 3D rider there, lights up the part you tap and shows its joint angles.
+- **Tricks**: 233 tricks and techniques, filtered by trick type, obstacle, grab, spin size and more, with loopable chapters, progress, clips and related references. **Body position** gives a cue for head, shoulders, arms, core, hips, knees and ankles at each moment of a trick, freezes the 3D rider there, lights up the part you tap and shows its joint angles.
 - **Gear**: ski DIN calculator, boot and ski library, ski fit and binding setup.
 - **Me**: your rider, attributes, bag of tricks and clips.
 
@@ -17,6 +17,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | File | What it does |
 | --- | --- |
 | `public/tricks.js` | Trick library, attributes and levels. One line per trick. |
+| `public/find.js` | Search, filters and sort orders. Works out each trick's type and obstacle from its line in `tricks.js`, so new tricks file themselves |
 | `public/rider.js` | The jointed rider, the motion for every trick, and the grab table: one line per grab, plus the dial that maps thumb directions to grabs |
 | `public/stills.js` | The still under each body-position tip: which side it is taken from and what is drawn on it. `snapshot()` in `world.js` takes it |
 | `public/pov.js`, `headcam.js` | The helmet view: what the rider looks for, and how the head, neck and eyes move to find it |
