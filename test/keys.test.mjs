@@ -11,7 +11,7 @@ const {KEYS,makeKeys}=lib, slope=plainSlope(10), hill=slope, mountain=makeCourse
 function rig(o={},hill=slope){
   const p=Object.assign(spawn(hill,50,0),{going:true,level:'beginner',v:12},o);
   if(o.up){p.y+=o.up;Object.assign(p,{surface:'air',vy:7,left:1,popped:true});}
-  const seen=[], k=makeKeys({drive:(x,y)=>{p.move=x;p.gas=y;},load:(x,y,t)=>loadPad(p,x,y,hill,t),release:()=>release(p),look:(x,y)=>seen.push([x,y])});
+  const seen=[], k=makeKeys({drive:(x,y)=>{p.move=x;p.gas=y;},load:(x,y,t)=>loadPad(p,x,y,hill,t),release:()=>release(p,hill),look:(x,y)=>seen.push([x,y])});
   const go=(s,until)=>{for(let i=0;i<s*60;i++){k.step(1/60,p);advance(p,hill,1/60,p.board);if(until?.())break;}};
   return {p,k,go,seen,tap(c,s=.05){k.press(c);go(s);k.lift(c);},land:()=>go(9,()=>p.surface!=='air')};
 }
@@ -21,14 +21,14 @@ test('W pushes off and tucks, S brakes, A and D carve to the left and right of t
   k.press('KeyD');go(1);assert.ok(p.turn<-.1);k.lift('KeyD');go(1);k.press('KeyA');go(1.5);assert.ok(p.turn>.1);k.lift('KeyA');
   k.press('KeyS');go(7);assert.ok(p.v<.5);k.clear();go(.1);assert.ok(Math.abs(p.move)<.01);
 });
-test('Space pops once, however long you hold it, and a very quick tap still counts',()=>{
-  const {p,k,go,land}=rig();k.press('Space');go(.1);assert.equal(p.surface,'air');land();go(1);assert.equal(p.surface,'snow');
-  k.lift('Space');go(.05);k.press('Space');k.lift('Space');go(.05);assert.equal(p.surface,'air');
+test('Holding Space crouches, lifting it pops once, and a very quick tap still counts',()=>{
+  const {p,k,go,land}=rig();k.press('Space');go(1);assert.equal(p.surface,'snow');assert.ok(p.crouch>.9);
+  k.lift('Space');go(.05);assert.equal(p.surface,'air');land();go(1);assert.equal(p.surface,'snow');assert.ok(p.crouch<.1);k.press('Space');k.lift('Space');go(.05);assert.equal(p.surface,'air');
 });
 test('Space held through a landing pops again on the very next press',()=>{
   for(const board of [false,true]){
-    const {p,k,go,land}=rig({board});k.press('Space');go(.1);assert.equal(p.surface,'air');land();go(.2);k.lift('Space');go(.1);
-    for(let i=0;i<5;i++){k.press('Space');go(.05);assert.equal(p.surface,'air','press '+i);land();go(.1);k.lift('Space');go(.1);}
+    const {p,k,go,land}=rig({board,up:3});k.press('Space');go(.1);assert.equal(p.surface,'air');land();go(.2);k.lift('Space');go(.1);
+    for(let i=0;i<5;i++){k.press('Space');go(.05);k.lift('Space');go(.05);assert.equal(p.surface,'air','press '+i);land();go(.1);}
   }
 });
 test('Space pressed just before touching down pops on landing, even after or during a grab',()=>{
@@ -87,7 +87,7 @@ test('An arrow on a rail pops off into the grab',()=>{
 });
 test('Standing still the arrows look around, and that never turns into a grab',()=>{
   const {p,k,go,seen}=rig({v:0,going:false});k.press('ArrowRight');go(1);assert.deepEqual(seen.at(-1),[1,0]);assert.equal(p.surface,'snow');
-  k.press('KeyW');go(3);assert.equal(p.surface,'snow');k.press('Space');go(.3);assert.equal(p.surface,'air');assert.equal(p.grabbed,'');assert.deepEqual(seen.at(-1),[0,0]);
+  k.press('KeyW');go(3);assert.equal(p.surface,'snow');k.press('Space');go(.1);k.lift('Space');go(.1);assert.equal(p.surface,'air');assert.equal(p.grabbed,'');assert.deepEqual(seen.at(-1),[0,0]);
 });
 test('A frame that runs backwards in time does nothing',()=>{const {p,k}=rig();k.press('KeyW');k.step(-.02,p);k.lift('KeyW');k.step(-1,p);assert.equal(p.gas,0);});
 test('Shift makes rail nudges and edges gentler',()=>{
@@ -105,7 +105,7 @@ test('Boots and bindings need you standing still, walking works, and you go back
   buckle(p);go(1.3);assert.equal(p.loose,false);k.press('KeyW');go(3);assert.ok(p.v>3);
 });
 test('Loose boots turn slower and pop lower',()=>{
-  const turn=loose=>{const r=rig({loose});r.k.press('KeyA');r.go(.8);return r.p.turn;}, pop=loose=>{const r=rig({loose});r.k.press('Space');r.go(.02);r.land();return r.p.airTime;};
+  const turn=loose=>{const r=rig({loose});r.k.press('KeyA');r.go(.8);return r.p.turn;}, pop=loose=>{const r=rig({loose});r.k.press('Space');r.go(.02);r.k.lift('Space');r.go(.02);r.land();return r.p.airTime;};
   assert.ok(turn(true)<turn(false)*.85);assert.ok(pop(true)<pop(false)*.85);
 });
 test('Every camera gives a finite picture on snow, in flips, on foot, and while looking around',()=>{
