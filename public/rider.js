@@ -102,8 +102,8 @@ export function makeRider(o) {
   });
 
   /* one smooth body, bent by bones */
-  const { geo: skin, kinds, bind } = sculpt(H, g, L, R, C.cut, C.legs), glow = {}, air = { value: new THREE.Vector4() }, within = { value: 0 }, cling = { value: Array.from({ length: 5 }, V) }, fall = { value: V(0, -1, 0) };
-  const dress = kinds.map(k => { const m = mats['b' + k] = clothe(C, C.mask, k, air, within, cling, fall); (glow[k] ||= []).push(m); return m; });
+  const { geo: skin, kinds, bind } = sculpt(H, g, L, R, C.cut, C.legs), glow = {}, air = { value: new THREE.Vector4() }, within = { value: 0 }, cling = { value: Array.from({ length: 5 }, V) }, fall = { value: V(0, -1, 0) }, tuck = { value: 0 };
+  const dress = kinds.map(k => { const m = mats['b' + k] = clothe(C, C.mask, k, air, within, cling, fall, tuck); (glow[k] ||= []).push(m); return m; });
   const bones = BONES.map(() => new THREE.Bone()), suit = new THREE.SkinnedMesh(skin, dress); bones.forEach(b => body.add(b)); suit.frustumCulled = false; body.add(suit);
   suit.bind(new THREE.Skeleton(bones, bind.map(m => m.clone().invert())), new THREE.Matrix4());
   const torso = new THREE.Group(); body.add(torso);
@@ -214,7 +214,7 @@ export function makeRider(o) {
     [0, 1].forEach(i => { const s = i ? -1 : 1, h = V(hip.x + s * R.hipW, hipY, hip.z), an = V(0, base + .16, -.035).applyMatrix4(boots[i].matrix); touch.leg[i] = an.distanceTo(h) / (L.thigh + L.shin * .82);
       const k = joint(h, an, L.thigh, L.shin * .82, V(s * (board ? .5 : .16 + .3 * back_), .1 + (board ? 1.1 * K : 0), 1).addScaledVector(o.knee[i], 5)); const foot = V(0, base + .07, -.035).applyMatrix4(boots[i].matrix), ahead = V().subVectors(k, h.clone().lerp(foot, .5)); if (ahead.z < .02) ahead.z = .02;
       const toe = V(0, 0, 1).applyQuaternion(boots[i].quaternion); ahead.normalize().lerp(toe, .35);
-      setBone(2 + i, h, k, ahead); setBone(4 + i, k, foot, ahead); knees[i].copy(k); feetAt[i].copy(foot);
+      if (!i) tuck.value = 0; tuck.value += .5 * ease((.3 + V().subVectors(k, h).normalize().dot(V(0, 1, 0).applyQuaternion(bones[0].quaternion))) / .7); setBone(2 + i, h, k, ahead); setBone(4 + i, k, foot, ahead); knees[i].copy(k); feetAt[i].copy(foot);
       if(overlay?.layer.visible){
         const pts=overlay.points;
         pts[i].position.copy(shoulder(s));pts[i+2].position.copy(h);
