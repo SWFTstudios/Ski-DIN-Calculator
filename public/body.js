@@ -80,7 +80,7 @@ export function sculpt(H, g, L, R, cutOf, legsOf) {
     pos.push(x, y, z); nor.push(nx / l, ny / l, nz / l);
     const ax = Math.abs(x), right = x < 0 ? 1 : 0, [a, b, isNeck] = field(x, y, z), isTop = a < b, h = y / H, _ = cloth.push(clamp((h - hem - .008) / .016, -1, 1)), t = on(thigh, ax, y), u = on(shin, ax, y), v = on(upper, ax, y), q = on(fore, ax, y), W = new Float32Array(10);
     const off = Math.abs((ax - upper.x) * upper.dy - (y - upper.y) * upper.dx), arm = isTop ? ease(-.12, .26, v) * ease(.1 * H, .07 * H, off) * ease(sh * .5, sh * .92, ax) : 0, elbow = ease(-.17, .17, q);
-    const leg = mix(ease(.03, .34, t) * ease(.012, -.05, h), ease(.1, .48, t) * ease(-.045, -.115, h), ease(.01 * H, -.05 * H, z)), // the seat stays with the pelvis
+    const leg = mix(ease(.03, .34, t) * ease(.012, -.05, h), isTop ? .62 * ease(.015, hem + .015, h) : ease(.1, .48, t) * ease(-.045, -.115, h), ease(.01 * H, -.05 * H, z)), // the seat stays with the pelvis
       knee = ease(-.16, .16, u), bend = ease(-.02, .62 * T, h);
     W[6 + right] = arm * (1 - elbow); W[8 + right] = arm * elbow; const rest = 1 - arm; W[2 + right] = rest * leg * (1 - knee); W[4 + right] = rest * leg * knee; W[1] = rest * (1 - leg) * bend; W[0] = rest * (1 - leg) * (1 - bend);
     // seen from between the legs, both thighs share the middle

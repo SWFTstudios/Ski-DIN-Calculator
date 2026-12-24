@@ -70,7 +70,7 @@ export function makeHead(H, look, soft) {
   // A neck tube pulled up over the nose: it tucks in under the goggles, tents over the nose, and drops in loose folds into the collar.
   const wrap = (a, y, out = 0) => { const low = ease((-y - .072) / .045), nose = Math.exp(-((a / .2) ** 2)) * ease((-.012 - y) / .02) * (1 - ease((-y - .042) / .03)), f = out + (Math.sin(y * 390 + Math.sin(a * 2.3) * 1.5) * .0021 * ease((-y - .05) / .03) + Math.sin(a * 5 + y * 60) * .0012 * low) * (1 - ease((-y - .14) / .02));
     const rx = mix(mix(.0695, .064, ease(-y / .08)), .061, low) + f, rz = mix(mix(.0785, .083, ease((-y - .03) / .04)), .06, low) - .02 * ease((-y - .135) / .03) + f; return [Math.sin(a) * rx, y, Math.cos(a) * rz + nose * (shades ? .008 : .0135) + .001]; };
-  if (covered) cover.push([at(sheet(72, 28, (u, v) => { const x = (u - .5) * 2; return wrap(x * 2.1, mix((shades ? -.026 : -.019) + .012 * Math.abs(x), -.17, v)); }, true)), look.mask]);
+  if (covered) cover.push([at(sheet(72, 28, (u, v) => { const x = (u - .5) * 2; return wrap(x * 2.1, mix((shades ? -.026 : -.019) + .012 * Math.abs(x), -.148, v)); }, true)), look.mask]);
   if (look.face === 'skull') { const bone = '#eceae2'; for (let i = -4; i <= 4; i++) for (const [y, h] of [[-.052, .0115], [-.066, .0095]]) { const p = V(...wrap(i * .095, y, .0012)); cover.push([at(put(new THREE.CapsuleGeometry(.0031, h - .006, 3, 8), p.x, p.y, p.z, 0, i * .095, 0, 1, 1, .5)), bone]); }
     for (const s of [1, -1]) { const p = V(...wrap(s * .062, -.0315, .0006)); cover.push([at(put(new THREE.SphereGeometry(.0042, 8, 8), p.x, p.y, p.z, 0, 0, s * .3, .7, 1.4, .5)), bone]); const c = V(...wrap(s * .66, -.05, .0008)); cover.push([at(put(new THREE.CapsuleGeometry(.0034, .02, 3, 8), c.x, c.y, c.z, 0, s * .7, s * .75, 1, 1, .5)), bone]); } }
   if (look.face === 'beard') { const hair = look.hair || '#4a2f1f'; cover.push([at(sheet(40, 14, (u, v) => { const x = (u - .5) * 2, a = x * 1.5, y = mix(-.046 + .03 * x * x + (Math.abs(x) < .16 ? -.004 : 0), -.094 + .022 * x * x, v), p = onFace(0, y), rr = Math.max(.02, p.z), n = Math.sin(a * 21 + v * 5) * Math.sin(v * 17 + a * 6) * .0022, out = .004 + .013 * Math.sin(v * Math.PI) + n; return [Math.sin(a) * (.054 - .016 * v + out), y, Math.cos(a) * (Math.max(rr, .052) + out)]; }, true)), hair]);
@@ -79,7 +79,7 @@ export function makeHead(H, look, soft) {
   if (look.face === 'bandana') { const c = look.mask, dot = '#f2f1ec'; const at2 = (u, v) => { const x = (u - .5) * 2, a = x * 1.62, y = mix(-.016 - .004 * x * x, mix(-.142, -.05, Math.abs(x) ** .8), v), r = 1 + .1 * v; return [Math.sin(a) * (.0665 * r - .008 * v), y, Math.cos(a) * (.082 * r + .004 * Math.sin(a * 6) * v) + Math.exp(-((x / .16) ** 2)) * .004 * (1 - v)]; };
     cover.push([at(sheet(44, 12, at2, true)), c]); for (const v of [.18, .42, .66]) for (let i = -4; i <= 4; i++) { const u = .5 + (i + (v === .42 ? .5 : 0)) * .062, p = at2(u, v); cover.push([at(put(new THREE.SphereGeometry(.0032, 7, 6), p[0], p[1], p[2], 0, (u - .5) * 3.2, 0, 1, 1, .45)), dot]); } }
   const face = join(cover);
-  const neck = at(sheet(28, 8, (u, v) => { const a = u * Math.PI * 2, fold = Math.sin(v * 19 + Math.sin(a * 2)) * .0016, r = mix(open ? .056 : .054, .05, v) + fold; return [Math.sin(a) * r, mix(open || look.face === 'bandana' ? -.066 : -.05, -.165, v) + .004 * Math.sin(a * 3), Math.cos(a) * r * 1.05 + .002]; }, true));
+  const neck = at(sheet(28, 8, (u, v) => { const a = u * Math.PI * 2, fold = Math.sin(v * 19 + Math.sin(a * 2)) * .0016, r = mix(open ? .056 : .054, .05, v) + fold; return [Math.sin(a) * r, mix(open || look.face === 'bandana' ? -.066 : -.05, -.148, v) + .004 * Math.sin(a * 3), Math.cos(a) * r * 1.05 + .002]; }, true));
   return { lid, pads, frame, lens, face, tube: join([[neck, look.mask]]) };
 }
 
@@ -87,7 +87,7 @@ export function makeHead(H, look, soft) {
 export const yoke = look => ['puffer', 'anorak'].includes(look.cut) && look.second || look.jacket;
 /* The hood, down: a thick collar that crosses at the throat and hangs in folds behind the neck. T is the height of the shoulders. */
 export function hood(H, T, look) {
-  const inner = new THREE.Color(look.jacket).multiplyScalar(.5), outer = new THREE.Color(yoke(look)), col = [], puff = look.cut === 'puffer';
+  const inner = new THREE.Color(look.jacket).multiplyScalar(.5), outer = new THREE.Color(yoke(look)).multiplyScalar(look.cut === 'flannel' ? .5 : 1), col = [], puff = look.cut === 'puffer';
   const g = sheet(48, 18, (u, v) => { const a = u * Math.PI * 2, b = v * Math.PI * 2, knit = look.cut === 'knit', back = ease((1 - Math.cos(a)) / 2 * 1.25 - .15) * (knit ? .25 : 1), front = Math.max(0, Math.cos(a)) ** 6;
     const crease = Math.sin(a * 7 + Math.sin(b) * 1.5) * .0022 * back + (puff ? Math.sin(b * 3) * .002 : Math.sin(b * 4 + a * 3) * .0016 * back), r = mix(knit ? .013 : .0175, .031, back) + crease, out = Math.cos(b), up = Math.sin(b), long = up < 0 ? 1 + 1.25 * back : 1;
     const R = mix(.0725, .078, back) + r * out + (up < 0 ? -.012 * back * up * up : 0), k = inner.clone().lerp(outer, clamp(out * 1.6 + .55 + up * .3)); col.push(k.r, k.g, k.b);
