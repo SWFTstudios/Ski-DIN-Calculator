@@ -163,7 +163,11 @@ export function makeMountain(course) {
       const sign = place(f.s - 3, f.x + (f.x > 6 ? -1 : 1) * (w + 2.1)); rod(.035, 1.5, steel, 0, .75, 0, sign); const b = board(f.size, .8, .8, '#f28a1c', '#111a2c'); b.position.set(0, 1.55, 0); b.rotation.y = Math.PI; sign.add(b);
     }
     if (f.kind !== 'rail') continue;
-    const pts = [], paint = M(f.colour, { shininess: 70, specular: '#667' }); for (let d = f.on - .5; d <= f.off + .001; d += .3) pts.push(world(f.s + d, f.x, course.railY(f, f.s + d)));
+    const pts = [], paint = M(f.colour, { shininess: 70, specular: '#667' }); const steps = Math.ceil((f.off - f.on) / .3);
+    for (let i = 0; i <= steps; i++) {
+      const s = f.s + f.on + (f.off - f.on) * i / steps;
+      pts.push(world(s, f.x, course.railY(f, s)));
+    }
     if (f.box) { const w = f.w / 2; sweep(pts, [[-w, -.02], [-w, -.3], [w, -.3], [w, -.02]], paint); sweep(pts, [[-w + .03, 0], [-w + .03, -.02], [w - .03, -.02], [w - .03, 0]], M('#e9eef5', { shininess: 90, specular: '#8898aa' })); for (const s of [-1, 1]) sweep(pts, [[s * w - .025, .004], [s * w - .025, -.05], [s * w + .025, -.05], [s * w + .025, .004]], steel); }
     else { const r = f.w / 2; sweep(pts, Array.from({ length: 12 }, (_, i) => [Math.cos(-i * Math.PI / 6) * r, Math.sin(-i * Math.PI / 6) * r - r]), paint); }
     for (let d = f.on + .4; d < f.off; d += 3.1) { const s = f.s + d, top = course.railY(f, s) - (f.box ? .3 : f.w * .7), g = course.height(s, f.x) - .3; for (const x of f.box ? [-f.w * .36, f.w * .36] : [0]) { const p = world(s, f.x + x, (top + g) / 2); box(f.box ? .07 : .1, top - g, f.box ? .07 : .22, steel, p.x, p.y, p.z); } }

@@ -36,7 +36,7 @@ const myClips = () => [...localClips(), ...CLOUD.all().filter(c => !clips.some(l
 const guestRider = () => ({ sport: guest.sport, goofy: guest.goofy, ...lookOf(dressed({ ...pickWear(BLANK), ...guest.look })), poles: guest.disc !== 'park' });
 const polesOn=()=>S.poles ?? (S.disc!=='park');
 let studyFit=null;
-const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(S), poles: polesOn(), assist:S.assist, ...(view==='trick'?studyFit:null) }; };
+const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(S), poles: polesOn(), assist:S.assist, calm:S.calm, ...(view==='trick'?studyFit:null) }; };
 const B = (name, sport, look, ids) => ({ name, sport, ...WARDROBE.BASE, ...look, ids, bag: ids.map(i => byId[i].motion), poles: false });
 const BOTS = [
   { ...B('Pip', 'ski', { cm: 168, kg: 62, ...KITS.knit, jacket: '#5f7fa8', pants: '#e9e6dc', skin: '#8a5a3c' }, ['pop', 'safety', '180', 'box', 'slide']), lane: 5, pace: 12, air: [{}, { grab: 2 }, { spin: 1 }] },
@@ -275,17 +275,23 @@ function hud(p){
   // A lip or a rail in reach lights up the pop pad. On a lip, the last fifth of a second is the sweet spot.
   const lip=p.surface==='snow'?p.lipIn:null, side=p.nextRail?p.nextRail.x-p.x:0;
   const ready=p.nextRail&&p.level!=='advanced'&&p.v>.3&&(p.level==='beginner'||Math.abs(side)<1.25);
-  const now=!!ready||lip!==null&&lip<.24;
+  const end=rail?p.rail.s+p.rail.off-p.s:0;
+  const exit=rail&&end<p.v*.39;
+  const centered=ready&&p.nextRail.ramp&&Math.abs(side)<p.nextRail.w/2+.08&&p.s<=p.nextRail.s+p.nextRail.on;
+  const now=exit||!!ready||lip!==null&&lip<.24;
+  const loaded=Math.abs(p.press)>.4?(p.press>0?'Nose':'Tail'):'';
+  const balance=loaded?loaded+(rail?' press':' butter'):'';
   const status=p.fix?(p.fix.what==='boots'?(p.loose?'Buckling up':'Loosening your boots'):p.foot?(p.board?'Strapping in':'Clicking in'):(p.board?'Unstrapping':'Stepping out')):p.foot?(p.v>.3?p.run?'Running':'Walking':'On foot'):air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
-    rail?p.surface+' slide':
+    rail?(balance||p.rail.name)+' · '+(exit?'Pop off!':Math.ceil(end)+' m left'):
+    balance?balance+(Math.abs(p.pivotTurn)>.3?' · '+Math.round(Math.abs(p.pivotTurn)*180/Math.PI)+'°':''):
     p.done?'Bottom of the run':p.v<.1&&!p.going?(byKeys()?'Press W to start':'Push up to start'):p.gas<-.25&&p.gasReady?'Braking':p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':'Free ride';
-  put('surface',paused?'Paused':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
+  put('surface',paused?'Paused':rail?status:centered?'Ride on or pop':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
   put('called',p.ttl>0?p.msg:'');
   if(byKeys())drawHints(air?'air':rail?'rail':p.foot?'foot':p.v<1&&!p.done?'stopped':'snow');
-  put('steerLabel',air?'Spin':rail?'Balance':'Steer');
+  put('steerLabel',air?'Spin':rail?'Balance':loaded?'Pivot':'Steer');
   put('popLabel',air?(p.held&&p.grip?'':'Grab'):'Pop');
   put('leftHint',p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':rail?'Keep the dot centred':p.gas>.35?'Tuck':'Carve ↔\uFE0E');
-  put('rightHint',air?(p.twoTap?'2 taps: '+p.twoTap:p.grip?'Slide to change':'Push to grab'):rail?'Tap to pop off':'Tap to pop');
+  put('rightHint',air?(p.twoTap?'2 taps: '+p.twoTap:p.grip?'Slide to change':'Push to grab'):rail?'Press ↕ · Tap to pop':p.padPressure?'Slide to centre to pop':'Hold nose / tail');
   view.classList.toggle('air',air);view.classList.toggle('rail',rail);view.classList.toggle('now',now&&!air&&!paused);
   if(rail){$('beam').style.setProperty('--tip',(-p.tip*50).toFixed(1)+'%');$('beam').dataset.state=Math.abs(p.tip)<.3?'good':Math.abs(p.tip)<.65?'ok':'bad';}
   const lit=air&&p.held&&p.sector!=='rest'?p.sector:null;
@@ -318,6 +324,7 @@ function rideOptions(){
   <button id="poles">Poles · ${polesOn()?'Equipped':'Off'}</button></div>
   <div class="settingsPair">
   ${options('camView','Camera',KEYS.views,S.cam||'mid')}
+  ${options('motion','Camera motion',{auto:'System default',steady:'Steady',full:'Full'},S.calm==null?'auto':S.calm?'steady':'full')}
   ${desk?options('controls','Controls',{keys:'Keyboard',pads:'On-screen pads'},S.pads?'pads':'keys'):''}
   <button id="doBoots">Boots</button><button id="doKit">Gear</button></div>
   ${desk?'<button id="allKeys">All keyboard controls</button>':''}
@@ -332,8 +339,10 @@ function rideOptions(){
   <p><b>In the air, the steer pad turns your body</b> · Sideways spins. Up is a front flip, down is a backflip. Diagonals go off axis: a little down corks it, more makes a rodeo. A little up is a bio, more is a misty. Let go and you level out to land.</p>
   <p><b>In the air, the pop pad is your hand</b> · The grab names are always there, faint until you take off. It’s your skis or board seen from above: up for the nose, down for the tail, sideways for each edge. Keep your thumb down after the pop and slide straight into a grab. Tap the same way twice for the bigger version.</p>
   <table class="grabs"><thead><tr><th>Push</th><th>Grab</th><th>Two taps</th></tr></thead><tbody id="grabRows"></tbody></table>
-  <p><b>Rails and boxes</b> · Ride up the lip and tap when it says Pop. Steer toward the rail for a regular slide or away for a lipslide. On a board, stay centred for 50-50.</p>
-  <p><b>Balance</b> · Once you’re on, a balance bar shows. You tip a little by yourself, like on a real rail. Push the other way with small nudges and keep the dot in the middle. Tap pop to swap or spin off.</p></details>
+  <p><b>Butter on snow</b> · Hold the top or bottom of the pop pad to load the nose or tail. Steer to pivot. Lift to settle, or slide to the centre to pop.</p>
+  <p><b>Rails and boxes</b> · Line up straight to ride on, or tap the centre to pop on. Steer toward the rail for a regular slide or away for a lipslide. On a board, stay centred for 50-50.</p>
+  <p><b>Balance</b> · Once you’re on, a balance bar shows. You tip a little by yourself, like on a real rail. Push the other way with small nudges and keep the dot in the middle. Hold up or down for a nose or tail press.</p>
+  <p><b>Swaps and exits</b> · With assist, pop and flick sideways mid-rail for a swap. Reverse the last turn at “Pop off!” for a pretzel 270. On skis, a front swap through downhill followed by that reverse 270 is a K-Fed.</p></details>
   <details><summary>Match a trick · two players</summary><div id="matchPanel"></div></details>
   </div>`);
   const showSport=()=>{
@@ -353,6 +362,7 @@ function rideOptions(){
   const p=W?.stats(), free=!!p&&!p.fix&&(p.foot||p.surface==='snow'&&p.v<1.2);
   $('doBoots').textContent=p?.loose?'Buckle boots':'Loosen boots';
   for(const [id,what] of [['doBoots','boots'],['doKit','bindings']]){$(id).disabled=!free;if(!free)$(id).title='Stop first';$(id).onclick=()=>{resume=true;shut();W[what]();};}
+  $('motion').onchange=e=>{S.calm=e.target.value==='auto'?undefined:e.target.value==='steady';keep();W?.motion(S.calm);};
   $('camView').onchange=e=>setCamera(e.target.value);
   if(desk){$('controls').onchange=e=>{S.pads=e.target.value==='pads';keep();setKeys(!S.pads);};$('allKeys').onclick=()=>{const was=resume;resume=false;shut();setTimeout(()=>keyHelp(was));};}
   $('difficulty').onchange=e=>{S.assist=e.target.value;note();save();redraw();};
@@ -608,7 +618,7 @@ function clearPads(){
   keys.clear();W?.cancel();
   for(const pad of pads){
     if(pad.pid!==null && pad.hasPointerCapture(pad.pid))pad.releasePointerCapture(pad.pid);
-    pad.pid=null;pad.firstElementChild.style.transform='';
+    pad.pid=null;pad.loading=false;pad.firstElementChild.style.transform='';
   }
 }
 pads.forEach((pad,i)=>{
@@ -620,6 +630,13 @@ pads.forEach((pad,i)=>{
     const scale=Math.min(1,Math.max(0,(length/travel-.17)/.83))/Math.max(length,.01);
     const x=dx*scale,y=-dy*scale;
     pad.firstElementChild.style.transform='translate('+x*travel*.77+'px,'+(-y*travel*.77)+'px)';
+    // Only a touch starting on the vertical rim loads the equipment.
+    // A centre tap still pops immediately, even if it slides into a grab.
+    if(i&&e.type==='pointerdown'&&Math.abs(dy)>r.height*.245&&Math.abs(dx)<r.width*.19&&W.stats().surface!=='air')pad.loading=true;
+    if(pad.loading){
+      if(length>travel*.52){W.stats().padPressure=y;return;}
+      pad.loading=false;W.stats().padPressure=0;
+    }
     if(i) W.load(x,y);else W.drive(-x,y);
   }
   pad.onpointerdown=e=>{
@@ -629,8 +646,8 @@ pads.forEach((pad,i)=>{
   pad.onpointermove=move;
   pad.onpointerup=e=>{
     if(e.pointerId!==pad.pid)return;
-    if(i)W.release();else W.drive(0,0);
-    pad.pid=null;pad.firstElementChild.style.transform='';
+    if(i){W.stats().padPressure=0;W.release();}else W.drive(0,0);
+    pad.pid=null;pad.loading=false;pad.firstElementChild.style.transform='';
   };
   pad.onlostpointercapture=pad.onpointercancel=e=>{if(e.pointerId===pad.pid)clearPads();};
   pad.oncontextmenu=e=>e.preventDefault();

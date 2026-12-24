@@ -24,20 +24,22 @@ export function makeLook(){
   return look;
 }
 // Where the chase cameras stand and what they aim at, in world metres.
-export function chase(view,p,course,ground,x,lastAir,look,tall){
+export function chase(view,p,course,ground,x,lastAir,look,tall,steady=false){
   const [back0,up,ahead,aimY,k,lens]=SHOT[view]||SHOT.mid, fast=Math.min(1,p.v/24), bend=Math.atan(course.bend(p.s));
   const close=p.foot?.72:1, flat=(back0*close+(tall?.4:0)+fast*1.5*back0/6+Math.min(3,lastAir*.55)), back=flat*Math.cos(look.e);
   const way=bend+(p.foot?0:p.turn*.4)+look.a, lead=ahead*(p.foot?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4);
   const ez=p.s-Math.cos(way)*back, ex=x-Math.sin(way)*back;
   let ey=p.y-sl*back*Math.cos(look.a)*.75+up*close+lastAir*.12+Math.sin(look.e)*flat;
+  const dip=steady?0:clamp(p.shock,-.6,1)*.09+p.impact*.09-p.ripple*.9;
+  ey-=dip;
   ey=Math.max(ey,ground(ez,ex-course.centre(ez))+.7+Math.min(.4,up*.2));
-  return {eye:[ex,ey,ez],at:[x+Math.sin(way)*lead,p.y+sl*lead+aimY-Math.min(2.4,lastAir*.42),p.s+Math.cos(way)*lead],k,fov:lens+(tall?12:0)+fast*7};
+  return {eye:[ex,ey,ez],at:[x+Math.sin(way)*lead,p.y+sl*lead+aimY-dip*.35-Math.min(2.4,lastAir*.42),p.s+Math.cos(way)*lead],k,fov:lens+(tall?12:0)+fast*7};
 }
 /* Through the goggles, live. Same neck, landings and snow chatter as the trick lessons, except those know the whole trick in
    advance. Here the landing is a guess from how fast you are turning and how long is left in the air. */
 const V=(...a)=>new T.Vector3(...a), TAU=2*Math.PI, X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(), to=V(), spine=V(), chest=V(), q=new T.Quaternion(), eye=new T.Quaternion(), AROUND=new T.Quaternion().setFromAxisAngle(Y,Math.PI);
 export const eyes=()=>({neck:0,lead:0,down:0,end:0,air:false,t:0,hit:null});
-export function firstPerson(cam,r,p,course,look,mem,dt){
+export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   dt=Math.max(0,dt);
   const air=p.surface==='air'&&!p.slip, bend=Math.atan(course.bend(p.s));
   mem.t+=dt;if(mem.hit)mem.hit.s+=dt;
@@ -57,7 +59,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt){
   mem.down=ease(mem.down,(air?-.34:p.foot?-.14:-.27)+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
   if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));
-  else eye.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.34:-p.edge*.85)*.32));
+  else if(!steady)eye.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.34:-p.edge*.85)*.32));
   eye.multiply(q.setFromAxisAngle(Y,(p.foot?0:p.yaw+mem.neck)+look.a)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down+look.e));
   cam.quaternion.copy(eye);
   r.head.updateWorldMatrix(true,false);
@@ -66,6 +68,54 @@ export function firstPerson(cam,r,p,course,look,mem,dt){
   const m=r.head.parent.matrixWorld;to.set(0,0,-1).applyQuaternion(eye);
   const k=T.MathUtils.smoothstep(chest.set(0,0,1).transformDirection(m).angleTo(to),.9,1.8)*r.H;
   cam.position.addScaledVector(to,.15*k).addScaledVector(spine.set(0,1,0).transformDirection(m),.13*k);
-  shake(cam,{t:mem.t,buzz:air||p.foot?0:p.rail?.3:(.4+.6*Math.min(1,Math.abs(p.edge)+p.brake))*Math.min(1,p.v/9),hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
+  if(!steady){
+    cam.position.y+=p.ripple*.42;
+    cam.rotateZ(clamp(p.runners[0].y-p.runners[1].y,-.02,.02)*.19);
+    shake(cam,{t:mem.t,buzz:air||p.foot?0:p.buzz,hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
+  }
   cam.updateMatrixWorld();
+}
+
+// Limit the exposure to the periphery. The rider, takeoff and balance
+// marker stay sharp. No render target is needed at walking speed.
+export function exposure(p,steady=false){
+  if(steady||p.foot||p.fix)return 0;
+  return clamp((p.v-7)*.034+Math.abs(p.rate)*.13+Math.abs(p.spin)*.025+p.impact*.24,0,.94);
+}
+export function makeLens(gl){
+  const size=new T.Vector2(), screen=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,0,1);
+  const uniforms={image:{value:null},amount:{value:0},pan:{value:0}};
+  const material=new T.ShaderMaterial({
+    uniforms,depthTest:false,depthWrite:false,
+    vertexShader:`varying vec2 v;
+      void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`uniform sampler2D image;
+      uniform float amount, pan;
+      varying vec2 v;
+      void main(){
+        vec2 d=v-vec2(.5,.51);
+        float peripheral=smoothstep(.20,.66,length(d));
+        vec2 smear=(d*.034+vec2(pan*.009,0.))*peripheral*amount;
+        vec3 col=texture2D(image,v).rgb*.28;
+        col+=.23*(texture2D(image,v+smear*.5).rgb+texture2D(image,v-smear*.5).rgb);
+        col+=.13*(texture2D(image,v+smear).rgb+texture2D(image,v-smear).rgb);
+        gl_FragColor=vec4(col,1.);
+        #include <colorspace_fragment>
+      }`
+  });
+  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
+  let target;
+  return (scene,cam,amount,pan)=>{
+    if(amount<.02){gl.render(scene,cam);return;}
+    gl.getDrawingBufferSize(size);
+    if(!target)target=new T.WebGLRenderTarget(size.x,size.y,{samples:Math.min(2,gl.capabilities.maxSamples)});
+    target.setSize(size.x,size.y);
+    gl.setRenderTarget(target);
+    gl.render(scene,cam);
+    gl.setRenderTarget(null);
+    uniforms.image.value=target.texture;
+    uniforms.amount.value=amount;
+    uniforms.pan.value=clamp(pan,-1,1);
+    gl.render(screen,camera);
+  };
 }

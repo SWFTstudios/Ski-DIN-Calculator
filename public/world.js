@@ -4,7 +4,7 @@ import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {spawn,advance,animateRide,neutral,release,loadPad,doubleTap,pilot,buckle,bindings} from './freeride.js';
-import {VIEWS,makeLook,chase,firstPerson,eyes} from './views.js';
+import {VIEWS,makeLook,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {makeCourse,MOUNTAIN} from './course.js';
 import {makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
@@ -14,6 +14,8 @@ const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 export function makeWorld(canvas, { hud, labels, input }) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .15, 900);
+  const renderLens=makeLens(gl), reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let calm, roll=0;
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
   const light = makeLight(scene), far = makeFar(gl), course = makeCourse(MOUNTAIN), feet = new THREE.Vector3(); scene.add(far);
   const M = c => new THREE.MeshLambertMaterial({ color: c }), snow = M('#ffffff'), steel = M('#101a3c'), hot = M('#ff5a2b'), blue = M('#1b46d1'), R = rnd(77);
@@ -95,6 +97,7 @@ export function makeWorld(canvas, { hud, labels, input }) {
     if(P.surface==='snow'&&P.v>2){
       // Edges throw snow to the outside of the turn. A hockey stop throws a wall of it.
       if(Math.abs(P.edge)>.34||P.brake>.25)spray(x,P.y,P.s,Math.ceil((Math.abs(P.edge)*2.4+P.brake*5)*Math.min(1,P.v/12)),vx-Math.sign(P.edge)*2.6*Math.abs(P.edge),vz+P.brake*2,1+P.brake*.5);
+      if(Math.abs(P.pivotRate)>1)spray(x,P.y,P.s,2,vx-P.pivotRate*.5,vz,.55);
       if(was==='air')spray(x,P.y,P.s,Math.round(8+30*P.impact),vx,vz,.7+P.impact);
       if(P.down>.2)spray(x,P.y,P.s,5,vx,vz,1);
     }
@@ -136,14 +139,18 @@ export function makeWorld(canvas, { hud, labels, input }) {
   function frame(now) {
     raf = running ? requestAnimationFrame(frame) : 0; const dt = Math.min(.05, (now - last) / 1000 || .016) * speed, real = Math.min(.05, (now - last) / 1000 || .016); last = now; clock += dt;
     if (!me) return;
-    const tall = cam.aspect < .8;
+    const tall = cam.aspect < .8, steady=calm??reduced.matches;
     if (mode === 'ride') {
       player(still || !running ? 0 : dt);
       if (running && !still) bots.forEach(b => bot(b, dt));
       const up=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0; lastAir+=(up-lastAir)*(1-Math.exp(-real*5));
       const x=me.root.position.x; let fov;
-      if(view==='eye'){firstPerson(cam,me,P,course,gaze,mem,real);fov=(tall?96:80)+Math.min(1,P.v/24)*6;}
-      else{const c=chase(view,P,course,mountain.ground,x,lastAir,gaze,tall);aim(...c.eye,...c.at,snap||gaze.drag?1:1-Math.exp(-real*c.k));fov=c.fov;}
+      if(view==='eye'){firstPerson(cam,me,P,course,gaze,mem,real,steady);fov=(tall?96:80)+Math.min(1,P.v/24)*6;}
+      else{const c=chase(view,P,course,mountain.ground,x,lastAir,gaze,tall,steady);aim(...c.eye,...c.at,snap||gaze.drag?1:1-Math.exp(-real*c.k));fov=c.fov;
+        const bank=(P.rail?P.tip*.026:P.edge*.047)*(view==='near'?1:view==='mid'?.65:.3);
+        roll+=(bank-roll)*(1-Math.exp(-Math.max(0,real)*6));
+        if(!steady)cam.rotateZ(roll+P.ripple*.12);
+      }
       if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*(snap?1:1-Math.exp(-real*(view==='eye'?9:3)));cam.updateProjectionMatrix();}
       snap=false;if(left)left.visible=true;
       mountain.update(P.s, dt);
@@ -176,7 +183,8 @@ export function makeWorld(canvas, { hud, labels, input }) {
     hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = !hill.visible; far.position.copy(cam.position); far.rotation.y = 0;
     if (!still) { me.cloth(dt); if (mode === 'ride') bots.forEach(b => b.r.root.visible && b.r.cloth(dt)); }
     me.root.getWorldPosition(feet); light.follow(feet);
-    gl.render(scene, cam); drawLabels(); pace(real);
+    const blur=mode==='ride'&&running&&!still&&eased<2?exposure(P,steady):0;
+    renderLens(scene,cam,blur,P.rate+P.spin*.1); drawLabels(); pace(real);
   }
   // Keep it smooth on older phones: if frames run long, drop to fewer pixels, then turn the shadows off.
   let slow = 0, count = 0, eased = 0;
@@ -207,7 +215,8 @@ export function makeWorld(canvas, { hud, labels, input }) {
     view(v) { if (VIEWS.includes(v) && v !== view) { view = v; gaze.a = gaze.e = 0; snap = true; lens(); if (!running && me) once(); } return view; },
     look(x, y) { gaze.x = x; gaze.y = y; },
     boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); },
-    setMe(o) { const old = me; me = addRider(o); old && (old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
+    motion(value){calm=value;},
+    setMe(o) { calm=o.calm;const old = me; me = addRider(o); old && (old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
       if (mode === 'demo') me.show(lit); lens(); if (!running) once(); },
     setBots(list) { bots = list.map((b, i) => { const o = { ...b, r: addRider(b), wait: 3 + i * 5, bag: b.air }; o.p = start(o, 26 + i * 34, b.lane); o.p.v = 7; o.r.shadow.visible = false; return o; }); if (mode !== 'ride') bots.forEach(b => b.r.root.visible = b.r.shadow.visible = false); },
     ride() {
@@ -220,7 +229,7 @@ export function makeWorld(canvas, { hud, labels, input }) {
       const f=name&&course.features.find(f=>f.name===name), s=f?Math.max(6,f.s-(f.kind==='rail'?26:42)):4;
       Object.assign(P,spawn(course,s,f?f.x-side*1.1:0));
       if(f){P.v=f.kind==='rail'?11:14;P.going=true;}
-      P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;tp.fill(0);lastMark=null;lastAir=0;gaze.a=gaze.e=0;left?.removeFromParent();left=null;
+      P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;tp.fill(0);lastMark=null;lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       bots.forEach((b,i)=>{b.p=start(b,Math.min(980,P.s+30+i*34),b.lane);b.p.v=P.v||6;b.wait=3+i*5;});
       mountain.build(P.s-60,P.s+130);
       this.ride();
