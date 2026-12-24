@@ -6,9 +6,9 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#14181b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Laps"><link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
-<link rel="stylesheet" href="hub.css"><link rel="stylesheet" href="keys.css">
+<link rel="stylesheet" href="hub.css"><link rel="stylesheet" href="keys.css"><link rel="stylesheet" href="studio.css">
 </head><body data-view="tricks">
-<div id="stage"><canvas id="canvas" aria-label="3D view of your rider"></canvas><div id="labels"></div><p id="no3d" hidden>3D isn’t available in this browser. Everything else still works.</p>
+<div id="stage"><canvas id="canvas" aria-label="3D view of your rider"></canvas><canvas id="over" aria-label="Replay. Drag to turn the camera, tap to play or pause" hidden></canvas><div id="labels"></div><p id="no3d" hidden>3D isn’t available in this browser. Everything else still works.</p>
   <div id="demoBar" hidden>
     <div class="camera"><button data-back>‹ Tricks</button><button id="eyeFit">Fit</button><button id="eyeToggle" aria-pressed="false">POV</button><button data-cam="pan" aria-pressed="false">Pan</button><button data-cam="zoom" aria-pressed="false">Zoom</button><button data-cam="reset">Reset</button></div>
     <div id="eyeHud" hidden>
@@ -30,6 +30,7 @@
       <button id="rideHelp" aria-label="Controls and equipment">☰</button>
       <button id="pause" aria-label="Pause ride">Ⅱ</button>
     </header>
+    <div id="rec"><button id="recWatch" hidden>Watch line</button><button id="recDot" aria-pressed="false"><i></i><span>REC</span></button></div>
     <div id="camPick" role="group" aria-label="Camera"></div>
     <div id="runInfo"><small id="riderName"></small><strong id="surface">Loading mountain…</strong><p id="called" role="status"></p></div>
     <div id="finish" role="status" hidden></div>
@@ -50,10 +51,11 @@
   </section>
   <section id="v-trick" aria-label="Trick"></section>
   <section id="v-me" aria-label="Me"></section>
+  <section id="v-replay" aria-label="Replay and edit"></section>
   <section id="v-u" aria-label="Profile"></section>
 </main>
 <nav class="dock" aria-label="App"><a href="#ride">Mountain</a><a href="#tricks">Tricks</a><a href="/gear.html">Gear</a><a href="#me">Me</a></nav>
 <dialog id="sheet"></dialog>
-<script src="din.js"></script><script src="tricks.js"></script><script src="find.js"></script><script src="wardrobe.js"></script><script src="clips.js"></script><script src="strip.js"></script><script src="cloud.js"></script><script src="safety.js"></script><script src="sync.js"></script><script src="account.js"></script><script src="lessons.js"></script><script src="keys.js"></script><script src="hub.js"></script>
+<script src="din.js"></script><script src="tricks.js"></script><script src="find.js"></script><script src="wardrobe.js"></script><script src="clips.js"></script><script src="strip.js"></script><script src="cloud.js"></script><script src="safety.js"></script><script src="sync.js"></script><script src="account.js"></script><script src="lessons.js"></script><script src="keys.js"></script><script src="studio.js"></script><script src="hub.js"></script>
 </body></html>
 
