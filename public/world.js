@@ -1,3 +1,4 @@
+import {helmet} from './pov.js';
 /* The mountain: one endless run that recycles its trees, lift, jumps and rails around the player.
    Modes: ride (home screen), show (your rider standing), demo (one trick on a loop). */
 import {spawn,advance,animateRide,neutral,release,loadPad,nearby,doubleTap} from './freeride.js';
@@ -63,7 +64,7 @@ export function makeWorld(canvas, { hud, labels }) {
     const g = new THREE.Group(), white = new THREE.MeshLambertMaterial({ color: '#f3f7ff' });
     if (kind === 'jump') g.add(strip(jumpGround, 6, JUMP.lip, 3.6, white), strip(jumpGround, 10.6, JUMP.end, 5, white), edge(3.6, 9.9, JUMP.h), edge(5, JUMP.knuckle, JUMP.table));
     else if (kind === 'drop') { g.add(strip(d => d < 9.2 ? 2.6 : 0, -30, 9.2, 9, white, 2)); const r = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7, 0), M('#6f8fe0')); r.scale.set(2.5, .9, .5); r.position.set(0, 1.15, 9.1); g.add(r); }
-    else if (kind === 'rail') { const off = RAIL.off + (m.long || 0), len = off - RAIL.on + 1.2, mid = (off + RAIL.on) / 2 - .1; g.add(strip(d => .34 * Math.min(1, Math.max(0, (d - 6) / 2)) ** 1.4, 6, 8, 2, white, 8));
+    else if (kind === 'rail') { const off = RAIL.off + (m.long || 0), start = m.side ? 6.4 : RAIL.on, len = off - start + 1.2, mid = (off + start) / 2 - .1; if(!m.side)g.add(strip(d => .34 * Math.min(1, Math.max(0, (d - 6) / 2)) ** 1.4, 6, 8, 2, white, 8));
       if (m.box) { const b = new THREE.Mesh(new THREE.BoxGeometry(.62, RAIL.h - .03, len), blue), top = new THREE.Mesh(new THREE.BoxGeometry(.5, .03, len), M('#ffffff')); b.position.set(0, (RAIL.h - .03) / 2, mid); top.position.set(0, RAIL.h - .015, mid); g.add(b, top); }
       else { const b = new THREE.Mesh(new THREE.CapsuleGeometry(.075, len, 4, 10).rotateX(Math.PI / 2), hot); b.position.set(0, RAIL.h - .075, mid); g.add(b); [-.42, 0, .42].forEach(k => { const l = new THREE.Mesh(new THREE.BoxGeometry(.09, RAIL.h - .1, .09), steel); l.position.set(0, (RAIL.h - .1) / 2, mid + k * len); g.add(l); }); } }
     else if (kind === 'bumps') { const pl = new THREE.PlaneGeometry(9, 42, 54, 210).rotateX(-Math.PI / 2).translate(0, 0, 13), p = pl.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, mogul(p.getX(i), p.getZ(i)) * Math.max(0, 1 - Math.max(0, Math.abs(p.getX(i)) - 3.4)) + .01); pl.computeVertexNormals(); g.add(new THREE.Mesh(pl, white)); }
@@ -140,12 +141,16 @@ export function makeWorld(canvas, { hud, labels }) {
         demo.d += Math.min(v, (hi-lo)/1.65) * dt;
         if (demo.d > hi) { demo.d = lo; snap = true; }
       }
-      demo.update?.((demo.d-lo)/(hi-lo));
+
       const o = perform(me, m, demo.d, demo.d / (m.kind === "skin" ? 1.1 : 6.6)), dd = o.halt ? Math.min(demo.d, 11 + (o.halt - 11) * (1 - Math.exp(-(demo.d > 11 ? demo.d - 11 : 0) / 3))) : demo.d, z = (o.climb ? 20 - demo.d : dd), s = z; me.root.position.x = o.x; me.root.position.z = z; shadow(me, o); if (m.kind === 'drop' && demo.d < 9.3) me.shadow.position.y = 2.63;
+      demo.update?.((demo.d-lo)/(hi-lo),o.support);
       if (o.spray > .4 && !o.air && !demo.pause) spray(o.x, Math.max(0, o.y), z, o.spray > 1.2 ? 3 : 1); orbit.a += orbit.v * real; orbit.v *= .94;
-      const a = orbit.a, e = demo.elevation, r = (tall ? 4.7 : 3.9) * demo.zoom * me.H / 1.75;
+      const a = orbit.a, e = demo.elevation, r = (tall ? 3.5 : 3.8) * demo.zoom * me.H / 1.75;
       const x = o.x + demo.pan * Math.cos(a), cz = s - demo.pan * Math.sin(a), y = o.y + me.H * .43 + demo.lift;
-      aim(x + Math.sin(a)*r*Math.cos(e), y + Math.sin(e)*r, cz + Math.cos(a)*r*Math.cos(e), x, y, cz, 1);
+      if(demo.eye){
+        const mark=helmet(cam,me,hill,m,demo.d,o,demo.eye,demo.lookX,demo.lookY);
+        demo.drawEye(mark);
+      }else aim(x + Math.sin(a)*r*Math.cos(e), y + Math.sin(e)*r, cz + Math.cos(a)*r*Math.cos(e), x, y, cz, 1);
       layout(s);
     }
     for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; q[1] -= 6 * dt; pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = true;
@@ -153,13 +158,16 @@ export function makeWorld(canvas, { hud, labels }) {
   }
   function drawLabels() { const w = canvas.clientWidth, h = canvas.clientHeight; [{ r: me, el: labels.me }, ...bots].forEach(b => { if (!b.el) return; if (mode !== 'ride' || !b.r || b.r===me) { b.el.hidden = true; return; } v3.set(b.r.root.position.x, b.r.root.position.y + b.r.H * 1.12 + .15, b.r.root.position.z); hill.localToWorld(v3); const dist = v3.distanceTo(cam.position); v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h; b.el.hidden = v3.z > 1 || dist > 42 || dist < 3 || x < 20 || x > w - 20 || y < 95 || y > h - 120; b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }); }
 
-  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); gl.setSize(w, h, false); cam.aspect = w / h; cam.fov = cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
+  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : .1; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
   const once = () => { last = performance.now(); const r = running; running = false; frame(last); running = r; };
   new ResizeObserver(size).observe(canvas);
   /* drag steers on the mountain and turns the camera elsewhere */
   let px = null, py = 0; canvas.addEventListener('pointerdown', e => { px = e.clientX; py = e.clientY; orbit.drag = true; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (px === null) return; const dx = e.clientX - px; if (mode !== 'ride') { const dy = e.clientY - py;
-    if (demo?.panning) {
+    if(demo?.eye){
+      demo.lookX=THREE.MathUtils.clamp(demo.lookX-dx*.006,-1.35,1.35);
+      demo.lookY=THREE.MathUtils.clamp(demo.lookY+dy*.006,-.95,.95);
+    } else if (demo?.panning) {
       demo.pan = Math.max(-1.5,Math.min(1.5,demo.pan + dx*.007));
       demo.lift = Math.max(-.7,Math.min(.7,demo.lift + dy*.007));
     } else {
@@ -191,6 +199,13 @@ export function makeWorld(canvas, { hud, labels }) {
     cancel(){neutral(P);},
     show() { mode = 'show'; clearDemo(); speed = 1; hideBots(); orbit.a = me?.board ? -.9 : .45; snap = true; if (!running) once(); },
     demo(m, update) { speed = 1; clearDemo(); mode = 'demo'; hideBots(); const k = m.box || m.kind === 'rail' ? 'rail' : m.kind; demo = { m: {...m, guide:true}, update, lo:0, hi:RUN[m.kind] || 30, pan:0, lift:0, elevation:.22, zoom:1, d: 0, g: ['jump', 'rail', 'drop', 'bumps', 'gates'].includes(k) ? feature(k, m) : m.bumps ? feature('bumps') : m.trees ? feature('trees') : null }; orbit.a = ['carve', 'gates', 'leaf', 'powder', 'short', 'bumps', 'wedge', 'slip', 'switch'].includes(m.kind) ? .55 : 1.25; snap = true; if (still) { demo.d = m.kind === 'jump' ? 13.5 : m.kind === 'rail' ? 13 : 12; demo.pause = true; } if (!running) once(); },
+    eye(mode,drawEye) {
+      if(!demo)return;
+      Object.assign(demo,{eye:mode,drawEye,lookX:0,lookY:0});
+      me.head.visible=!mode;
+      cam.up.set(0,1,0);orbit.v=0;snap=true;size();
+      if(running&&demo.pause)once();
+    },
     camera(action) {
       if (!demo) return;
       if (action==='pan') demo.panning=!demo.panning;
@@ -199,6 +214,7 @@ export function makeWorld(canvas, { hud, labels }) {
       if (!running) once();
       return demo.panning;
     },
+    guide(on){if(demo){me.diagram(on);if(!running||demo.pause)once();}},
     loop(lo,hi) {
       if (!demo) return;
       Object.assign(demo,{lo,hi,d:lo}); snap=true;
@@ -214,6 +230,6 @@ export function makeWorld(canvas, { hud, labels }) {
     run(v) { if (v === running) return; running = v; last = performance.now(); if (v) raf = requestAnimationFrame(frame); else cancelAnimationFrame(raf); }, still(v) { still = v; }, isStill: () => still
   };
   function hideBots() { bots.forEach(b => b.r.root.visible = b.r.shadow.visible = false); }
-  function clearDemo() { if (demo?.g) { demo.g.traverse(o => o.geometry?.dispose()); demo.g.removeFromParent(); } demo = null; }
+  function clearDemo() { const eye=demo?.eye; if(me)me.head.visible=true;me?.diagram(false); if (demo?.g) { demo.g.traverse(o => o.geometry?.dispose()); demo.g.removeFromParent(); } demo = null; if(eye){cam.up.set(0,1,0);cam.near=.1;cam.fov=cam.aspect<.7?58:48;cam.updateProjectionMatrix();} }
 }
 
