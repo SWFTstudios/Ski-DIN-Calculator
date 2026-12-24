@@ -4,7 +4,9 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k / 4; };
-export const BONES = ['pelvis', 'chest', 'thighL', 'thighR', 'shinL', 'shinR', 'upperL', 'upperR', 'foreL', 'foreR'];
+export const BONES = ['pelvis', 'chest', 'thighL', 'thighR', 'shinL', 'shinR', 'upperL', 'upperR', 'foreL', 'foreR', 'belly', 'ribs'];
+/* The back bends in four places like a real one: pelvis, belly, ribs and chest. Where each one starts, from the hips (0) to the neck (1). */
+export const SPINE = [0, .12, .38, .62];
 export const REGIONS = ['core', 'shoulders', 'arms', 'hips', 'thighs', 'knees', 'shins', 'neck'];
 const SPLAY = .2, ARM = .85; // how far the legs and arms stand away from the body in the sculpting pose
 const cache = new Map();
@@ -78,11 +80,11 @@ export function sculpt(H, g, L, R, cutOf, legsOf) {
   for (const [x, y, z] of P) {
     const e = s * .7, f = (a, b, c) => { const q = field(a, b, c); return Math.min(q[0], q[1]); }, nx = f(x + e, y, z) - f(x - e, y, z), ny = f(x, y + e, z) - f(x, y - e, z), nz = f(x, y, z + e) - f(x, y, z - e), l = Math.hypot(nx, ny, nz) || 1;
     pos.push(x, y, z); nor.push(nx / l, ny / l, nz / l);
-    const ax = Math.abs(x), right = x < 0 ? 1 : 0, [a, b, isNeck] = field(x, y, z), isTop = a < b, h = y / H, _ = cloth.push(clamp((h - hem - .008) / .016, -1, 1)), t = on(thigh, ax, y), u = on(shin, ax, y), v = on(upper, ax, y), q = on(fore, ax, y), W = new Float32Array(10);
+    const ax = Math.abs(x), right = x < 0 ? 1 : 0, [a, b, isNeck] = field(x, y, z), isTop = a < b, h = y / H, _ = cloth.push(clamp((h - hem - .008) / .016, -1, 1)), t = on(thigh, ax, y), u = on(shin, ax, y), v = on(upper, ax, y), q = on(fore, ax, y), W = new Float32Array(BONES.length);
     const off = Math.abs((ax - upper.x) * upper.dy - (y - upper.y) * upper.dx), arm = isTop ? ease(-.12, .26, v) * ease(.1 * H, .07 * H, off) * ease(sh * .5, sh * .92, ax) : 0, elbow = ease(-.17, .17, q);
     const leg = mix(ease(.03, .34, t) * ease(.012, -.05, h), isTop ? .62 * ease(.015, hem + .015, h) : ease(.1, .48, t) * ease(-.045, -.115, h), ease(.01 * H, -.05 * H, z)), // the seat stays with the pelvis
-      knee = ease(-.16, .16, u), bend = ease(-.02, .62 * T, h);
-    W[6 + right] = arm * (1 - elbow); W[8 + right] = arm * elbow; const rest = 1 - arm; W[2 + right] = rest * leg * (1 - knee); W[4 + right] = rest * leg * knee; W[1] = rest * (1 - leg) * bend; W[0] = rest * (1 - leg) * (1 - bend);
+      knee = ease(-.16, .16, u), up = h / T, b1 = ease(-.02, .26, up), b2 = ease(.24, .52, up), b3 = ease(.48, .76, up);
+    W[6 + right] = arm * (1 - elbow); W[8 + right] = arm * elbow; const rest = 1 - arm; W[2 + right] = rest * leg * (1 - knee); W[4 + right] = rest * leg * knee; const back = rest * (1 - leg); W[0] = back * (1 - b1); W[10] = back * b1 * (1 - b2); W[11] = back * b1 * b2 * (1 - b3); W[1] = back * b1 * b2 * b3;
     // seen from between the legs, both thighs share the middle
     const share = (isTop ? .07 : .03) * H; if (ax < share) { const m = W[2 + right] * .5 * (1 - ease(0, share, ax)); W[2 + right] -= m; W[3 - right] += m; }
     const best = [...W.keys()].sort((m, n) => W[n] - W[m]).slice(0, 4), sum = best.reduce((n, i) => n + W[i], 0) || 1; si.push(...best); sw.push(...best.map(i => W[i] / sum));
@@ -100,7 +102,7 @@ export function sculpt(H, g, L, R, cutOf, legsOf) {
   geo.setIndex(idx);
   // Where each bone sits in the sculpting pose. A bone's own -Y runs down the limb.
   const at = (b, s) => new THREE.Matrix4().makeRotationZ(s * (b === thigh || b === shin ? SPLAY : ARM)).setPosition(s * b.x, b.y, 0), I = () => new THREE.Matrix4();
-  const bind = [I(), I(), at(thigh, 1), at(thigh, -1), at(shin, 1), at(shin, -1), at(upper, 1), at(upper, -1), at(fore, 1), at(fore, -1)];
+  const bind = [I(), I(), at(thigh, 1), at(thigh, -1), at(shin, 1), at(shin, -1), at(upper, 1), at(upper, -1), at(fore, 1), at(fore, -1), ...[SPINE[1], SPINE[2]].map(n => I().setPosition(0, n * L.torso, 0))];
   const made = { geo, kinds, bind }; cache.set(key, made); if (cache.size > 12) { const first = cache.keys().next().value; cache.delete(first); }
   return made;
 }
