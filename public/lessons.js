@@ -9,7 +9,14 @@ function studySteps(t,goofy=false){
     sw?(B?'Look past the new leading shoulder.':'Look back over the open shoulder and keep the runout in sight.'):'Pick an open patch beyond touchdown. Keep scanning as you ride away.',
     'Watch the ankles, knees and hips fold together. The chest stays up as the legs shorten, then the rider returns to a mobile stance.',
     B?'Look for both bindings settling together, then a controlled edge change.':'Both skis match the slope. The pressure builds through both feet as the legs absorb it.');
-  if(k==='rail'){
+  if(k==='pipe'){
+    const wall=m.side*(B&&goofy?-1:1)>0?'left':'right',switchOut=(m.spin-180)%360!==0;
+    add(1,7,'Pick your line','Head for the '+wall+' wall at an angle, with speed you can hold.','Look up the wall to the spot on the lip where you will leave.',stance,centre);
+    add(7,11,'Ride up the wall','Stay on flat bases and let the wall turn you upward.','Eyes on the lip, then over your uphill shoulder.','Stand tall against the wall as it steepens. Your body tips with it and stays square to the snow.','Pressure builds through the curve, then fades near the lip.');
+    add(11,15.6,'Turn uphill',a,'Look over the uphill shoulder. The pipe goes out of sight, then comes back round.',b,'Airborne. You keep drifting down the pipe while the turn goes the other way.');
+    add(15.6,17,'Spot the wall','Find the snow below the lip before your feet get there.','Look at the wall where you will land, not at the flat.','Reach down with the legs and match the angle of the wall.','Watch the bases line up with the wall.');
+    landing(17,23,switchOut);
+  }else if(k==='rail'){
     const angle=m.in||0,exit=m.out||0,side=m.side*(B&&goofy?-1:1),feature=m.box?'box':'rail';
     const left=angle*(B&&goofy?-1:1)>0,lip=t.id.includes('lip');
     const sign=m.sw?180:0,sw=!!((sign+angle+(m.swap||0)+(m.second||0)+exit)%360);
@@ -22,7 +29,8 @@ function studySteps(t,goofy=false){
       B?'Lower the hips between the bindings without tipping the chest toward the feature.':'Bend your ankles first. As your knees flex, keep the shoulders level and hands ahead of your jacket.',
       centre+' A last-second edge change shifts the whole approach.');
     const crossing=lip?(B?'Rear foot crosses first.':'Tails cross first.'):B?'Lead foot crosses first.':'Tips cross first.';
-    add(7.8,9.4,angle?'Pop & turn':'Move onto the feature',
+    const on=9.4+Math.max(0,Math.abs(angle)-90)/150;
+    add(7.8,on,angle?'Pop & turn':'Move onto the feature',
       angle?(Math.abs(angle)===90?crossing+' ':'')+'Watch the '+Math.abs(angle)+'° turn '+(left?'left':'right')+' after takeoff.':'Rise evenly and keep the base pointing along the feature.',
       'Move your gaze to the far end. Use peripheral vision to track the near edge.',
       angle?(Math.abs(angle)>90?'In slow motion, follow the head and shoulders through the turn. Notice when the feature comes back into view.':'Extend both legs. Keep the shoulders level as the hips and feet turn beneath them. Throwing one shoulder down pulls the hips sideways.'):stance,
@@ -30,8 +38,8 @@ function studySteps(t,goofy=false){
     const contact=B?(angle?'The feature runs between the bindings. Keep the base flat without digging in a toe or heel edge.':'Both bindings travel directly along the centre line. Keep the base flat.'):angle? 'The feature runs under both boots. Keep the skis flat and about shoulder width apart. Feel the leading foot as well as the trailing one.':'Keep both ski bases flat on the box, equally supported.';
     const balance=B?'Keep hips above the contact point and soften the knees. Hinging at the waist moves your chest off the line.':'Let the knees soften on contact. Keep your belt buckle over the boots and the leading shoulder from rising.';
     const look='Track the end of the '+feature+'. Looking down between your feet can tip your chest forward.';
-    add(9.4,m.swap?(m.second?10.7:12):11.5,'Find the centre',angle?'Land across it, keep moving along it.':'Keep the same line from entry to exit.',look,balance,contact);
-    if(!m.swap)add(11.5,16.8,'Hold the slide','Quiet hands. Let the feature pass beneath you.',look,
+    add(on,m.swap?(m.second?10.7:12):on+2.1,'Find the centre',angle?'Land across it, keep moving along it.':'Keep the same line from entry to exit.',look,balance,contact);
+    if(!m.swap)add(on+2.1,16.8,'Hold the slide','Quiet hands. Let the feature pass beneath you.',look,
       angle&&!sw&&Math.abs(exit)===90?'Notice how the upper body stays oriented toward the exit while the legs stay across. Save the unwind until the base is clear.':balance,contact);
     if(m.swap)for(const [i,rot] of [m.swap,m.second].entries()){
       if(!rot)continue;
@@ -41,7 +49,7 @@ function studySteps(t,goofy=false){
         (front?'Tips':'Tails')+' pass through downhill during the '+(rot>0?'left':'right')+' half-turn. Which boot leads now?',
         'Use the end of the rail as a reference before and after the swap.','Pause as the skis leave the rail. Compare the shoulder line to the hips as the legs exchange places.','Notice the gap under both skis. They settle across the feature before the next move.');
     }
-    const down=18.6+Math.max(0,Math.abs(exit)-90)/260;
+    const down=18.6+Math.max(0,Math.abs(exit)-90)/140;
     add(16.7,down,'Clear the end',exit?(m.swap&&Math.sign(m.second||m.swap)!==Math.sign(exit)?'Reverse the last swap. Watch the ':'Watch the ')+Math.abs(exit)+'° exit '+(exit*(B&&goofy?-1:1)>0?'left':'right')+'.':'Ride straight beyond the end.',
       sw?'Find the runout over your shoulder.':'Shift focus from the end of the feature to the landing line.',
       Math.abs(exit)>90?'Compare the direction of the shoulders and the last turn on the rail. Pause when the landing comes into view.':'As the base clears, let the legs follow the upper body into the new direction.',
@@ -115,7 +123,7 @@ function groundSteps(t,add,stance,centre){
     add(5,12,'Link gentle arcs',c,'Check the new path before changing direction.',flow,B?'Guide the board with the new leading foot.':'Keep the tails apart and feel the new outside foot as each turn develops.');
   }else{
     const start=k==='stop'?10:k==='flat'?(m.pop?10:8):k==='leaf'?3.74:5;
-    const end=k==='stop'?12.6:k==='flat'?(m.pop?14:m.spin>200?17:13):k==='leaf'?7.48:10;
+    const end=k==='stop'?12.6:k==='flat'?(m.pop?14:Math.abs(m.spin)>200?17:13):k==='leaf'?7.48:10;
     const weight=k==='slip'||k==='leaf'?(B?'Use both feet on the same edge. Vary the edge angle gently to control the drift.':'Release the uphill edges gradually. Tip them back into the slope to slow down.'):k==='stop'?'Build edge pressure gradually as you finish across the slope.':m.pop?'Notice the tail load before the board springs away from the snow.':m.still?'Keep the front foot supported and the free foot close to the board.':'Ease edge pressure so the base can pivot without catching.';
     add(0,start,'Set up',a,ahead,stance,m.still?'Keep the free foot on the snow until balanced.':k==='slip'||k==='leaf'?weight:centre);
     add(start,end,k==='stop'?'Turn across':k==='flat'?(m.pop?'Spring':'Pivot'):m.still?'Push':'Control the slide',b,k==='leaf'?'Look toward the end of the board you want to lead.':ahead,flow,weight);
