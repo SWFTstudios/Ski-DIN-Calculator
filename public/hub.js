@@ -193,7 +193,7 @@ function drawTricks(){
   $('xp').textContent=xp+' XP';
   const focus=pool.find(t=>st(t.id)===1)||byId[S.sport==='ski'?'rail':'b-board'];
   $('upnext').innerHTML=q||count||category!=='all'?'':`<button data-open="${focus.id}"><small>${st(focus.id)===1?'CONTINUE':'3D BREAKDOWN'}</small><strong>${focus.name}</strong><span>Watch ${chapters(focus).length} steps →</span>
-  <svg viewBox="0 0 180 130" aria-hidden="true"><circle cx="120" cy="42" r="28" fill="#ff7041"/><path fill="#8aacff" d="M0 130 86 22l42 48 24-28 40 39v55Z"/><path fill="#f1f7ff" d="M86 22 65 70l24-13 27 33-14-32 27 15ZM149 47l-9 31 17-8 30 28Z"/><path fill="#143583" d="M0 130 81 70l25 30 33-19 42 23v27Z"/><path d="M20 130 Q140 113 78 103T87 79" stroke="white" stroke-width="3" stroke-dasharray="5 4" fill="none"/><path d="M85 80V51l25 7-25 8" fill="#ff7041" stroke="#ff7041" stroke-width="3"/></svg></button>`;
+  <svg viewBox="0 0 180 130" aria-hidden="true"><circle cx="120" cy="42" r="28" fill="#f2b84b"/><path fill="#8d9aa2" d="M0 130 86 22l42 48 24-28 40 39v55Z"/><path fill="#f1f3f4" d="M86 22 65 70l24-13 27 33-14-32 27 15ZM149 47l-9 31 17-8 30 28Z"/><path fill="#2c3439" d="M0 130 81 70l25 30 33-19 42 23v27Z"/><path d="M20 130 Q140 113 78 103T87 79" stroke="white" stroke-width="3" stroke-dasharray="5 4" fill="none"/><path d="M85 80V51l25 7-25 8" fill="#c62a1c" stroke="#c62a1c" stroke-width="3"/></svg></button>`;
   $('list').innerHTML=`<div class="results"><b>${ts.length} tricks</b><span>${landed.length} of ${pool.length} landed</span></div>`+(ts.map(row).join('')||'<p>No matches.</p><button data-reset>Clear filters & search</button>');
 }
 /* Body position: what every joint should be doing at each moment, next to the rider doing it. */
