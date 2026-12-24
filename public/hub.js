@@ -284,15 +284,15 @@ function hud(p){
   const status=p.fix?(p.fix.what==='boots'?(p.loose?'Buckling up':'Loosening your boots'):p.foot?(p.board?'Strapping in':'Clicking in'):(p.board?'Unstrapping':'Stepping out')):p.foot?(p.v>.3?p.run?'Running':'Walking':'On foot'):air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
     rail?(balance||on.name)+' · '+(exit?'Pop off!':Math.ceil(end)+' m left'):
     balance?balance+(Math.abs(p.pivotTurn)>.3?' · '+Math.round(Math.abs(p.pivotTurn)*180/Math.PI)+'°':''):
-    p.done?'Bottom of the run':p.v<.1&&!p.going?(byKeys()?'Press W to start':'Push up to start'):p.gas<-.25&&p.gasReady?'Braking':p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':'Free ride';
+    p.done?'Bottom of the run':p.v<.1&&!p.going?(byKeys()?'Press W to start':'Push up to start'):p.low?'Crouched':p.gas<-.25&&p.gasReady?'Braking':p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':'Free ride';
   put('surface',paused?'Paused':rail?status:centered?'Ride on or pop':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
   recording(p);
   put('called',p.ttl>0?p.msg:'');
   if(byKeys())drawHints(air?'air':rail?'rail':p.foot?'foot':p.v<1&&!p.done?'stopped':'snow');
-  put('steerLabel',air?'Spin':rail?'Balance':loaded?'Pivot':'Steer');
+  put('steerLabel',air?'Spin':p.combo?'Butter':p.low&&p.v>1.2?'Press':rail?'Balance':loaded?'Pivot':'Steer');
   put('popLabel',air?(p.held&&p.grip?'':'Grab'):'Pop');
-  put('leftHint',p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':rail?'Keep the dot centred':p.gas>.35?'Tuck':'Carve ↔\uFE0E');
-  put('rightHint',air?(p.twoTap?'2 taps: '+p.twoTap:p.grip?'Slide to change':'Push to grab'):rail?'Press ↕ · Tap to pop':p.padPressure?'Slide to centre to pop':'Hold nose / tail');
+  put('leftHint',p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':p.combo?'Turn to butter':p.low&&p.v>1.2?'↑ Nose · ↓ Tail\uFE0E':rail?'Keep the dot centred':p.gas>.35?'Tuck':'Carve ↔\uFE0E');
+  put('rightHint',air?(p.twoTap?'2 taps: '+p.twoTap:p.grip?'Slide to change':'Push to grab'):p.low?'Lift to pop':p.padPressure?'Slide to centre to pop':'Tap to pop · Hold to crouch');
   view.classList.toggle('air',air);view.classList.toggle('rail',rail);view.classList.toggle('now',now&&!air&&!paused);
   if(rail){$('beam').style.setProperty('--tip',(-p.tip*50).toFixed(1)+'%');$('beam').dataset.state=Math.abs(p.tip)<.3?'good':Math.abs(p.tip)<.65?'ok':'bad';}
   const lit=air&&p.held&&p.sector!=='rest'?p.sector:null;
@@ -371,13 +371,14 @@ function rideOptions(){
   <div class="row"><button id="goSpot" class="main">Drop in</button><button id="goTop">From the top</button></div></details>
   <details><summary>How to play</summary>
   <p><b>Steer pad</b> · Push up to get going, then the hill does the work. Up tucks and bends your legs. Down brakes. Sideways carves.</p>
-  <p><b>Pop pad</b> · One tap and you pop. No charging. Tuck on the way in and your legs are already bent, so you go higher. Tap right as you reach the lip for a perfect pop.</p>
+  <p><b>Pop pad</b> · Tap to pop. Hold to crouch, then lift to pop higher. It adds to your tuck. Lift right as you reach the lip for a perfect pop. Still holding at the lip? You pop there anyway.</p>
   <p><b>In the air, the steer pad turns your body</b> · Sideways spins. Up is a front flip, down is a backflip. Diagonals go off axis: a little down corks it, more makes a rodeo. A little up is a bio, more is a misty. Let go and you level out to land.</p>
-  <p><b>In the air, the pop pad is your hand</b> · The grab names are always there, faint until you take off. It’s your skis or board seen from above: up for the nose, down for the tail, sideways for each edge. Keep your thumb down after the pop and slide straight into a grab. Tap the same way twice for the bigger version.</p>
+  <p><b>In the air, the pop pad is your hand</b> · The grab names are always there, faint until you take off. It’s your skis or board seen from above: up for the nose, down for the tail, sideways for each edge. Holding on the snow, slide your thumb out to pop straight into that grab. Tap the same way twice for the bigger version.</p>
   <table class="grabs"><thead><tr><th>Push</th><th>Grab</th><th>Two taps</th></tr></thead><tbody id="grabRows"></tbody></table>
-  <p><b>Butter on snow</b> · Hold the top or bottom of the pop pad to load the nose or tail. Steer to pivot. Lift to settle, or slide to the centre to pop.</p>
+  <p><b>Presses and butters</b> · Hold pop, then pull the steer pad back for a tail press or push it forward for a nose press. Swing it sideways to butter, from a small slide to a full 360. Speed and steeper snow carry you further. Nose butters whip round by themselves. Tail butters need a push to get past sideways. Centre the steer pad to settle, or lift your thumb to pop out of it. It works the same on rails and boxes.</p>
+  <p><b>One-thumb press</b> · You can also hold Nose or Tail at the rim of the pop pad. Lift to settle, or slide to the centre to pop.</p>
   <p><b>Rails and boxes</b> · Line up straight to ride on, or tap the centre to pop on. Steer toward the rail for a regular slide or away for a lipslide. On a board, stay centred for 50-50.</p>
-  <p><b>Balance</b> · Once you’re on, a balance bar shows. You tip a little by yourself, like on a real rail. Push the other way with small nudges and keep the dot in the middle. Hold up or down for a nose or tail press.</p>
+  <p><b>Balance</b> · Once you’re on, a balance bar shows. You tip a little by yourself, like on a real rail. Push the other way with small nudges and keep the dot in the middle. Hold up or down for a nose or tail press. With pop held too, sideways turns you and your hips keep the balance.</p>
   <p><b>Swaps and exits</b> · With assist, pop and flick sideways mid-rail for a swap. Reverse the last turn at “Pop off!” for a pretzel 270. On skis, a front swap through downhill followed by that reverse 270 is a K-Fed.</p></details>
   <details><summary>Match a trick · two players</summary><div id="matchPanel"></div></details>
   </div>`);
@@ -674,11 +675,11 @@ pads.forEach((pad,i)=>{
     const x=dx*scale,y=-dy*scale;
     pad.firstElementChild.style.transform='translate('+x*travel*.77+'px,'+(-y*travel*.77)+'px)';
     // Only a touch starting on the vertical rim loads the equipment.
-    // A centre tap still pops immediately, even if it slides into a grab.
+    // Anywhere else bends the legs, and lifting pops.
     if(i&&e.type==='pointerdown'&&Math.abs(dy)>r.height*.245&&Math.abs(dx)<r.width*.19&&W.stats().surface!=='air')pad.loading=true;
     if(pad.loading){
       if(length>travel*.52){W.stats().padPressure=y;return;}
-      pad.loading=false;W.stats().padPressure=0;
+      pad.loading=false;W.stats().padPressure=0;W.load(x,y);W.release();return;
     }
     if(i) W.load(x,y);else W.drive(-x,y);
   }
