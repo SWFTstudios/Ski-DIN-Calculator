@@ -72,7 +72,7 @@ export function makeWorld(canvas, { hud, labels }) {
   const addRider = o => { const r = makeRider(o); r.shadow = new THREE.Mesh(shGeo, shMat); r.root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); (mode === 'ride' ? scene : hill).add(r.root, r.shadow); return r; };
 
   /* ---------- state ---------- */
-  let lit = '', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
+  let focus = '', lit = '', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
   const P = spawn(course, 4, 0); let lastAir = 0;
   function player(dt){
     P.level=me.o.assist||'beginner';P.goofy=!!me.o.goofy;P.board=me.board;P.kg=(me.o.kg||74)+10;P.tall=((me.o.cm||175)/175)**2;
@@ -137,9 +137,9 @@ export function makeWorld(canvas, { hud, labels }) {
       const fov=(tall?60:48)+fast*7; if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*(1-Math.exp(-real*3));cam.updateProjectionMatrix();}
       mountain.update(P.s, dt);
     } else if (mode === 'show') {
-      orbit.a += orbit.v * real; orbit.v *= .94; if (!orbit.drag && !still) orbit.a += real * .25; const s = 20, bob = Math.sin(clock * 1.8) * .025;
+      orbit.a += orbit.v * real; orbit.v *= .94; if (!orbit.drag && !still) orbit.a += real * (focus ? Math.cos(clock * .6) * .35 : .25); const s = 20, bob = Math.sin(clock * 1.8) * .025;
       me.pose({ crouch: .2 + bob, arms: .28 + bob, wide: .6, look: me.board ? 1.05 * (me.o.goofy ? -1 : 1) : 0 }); me.root.position.set(0, 0, s); me.root.rotation.set(0, 0, 0); me.spin.rotation.set(0, 0, 0); shadow(me);
-      const d = me.H * (tall ? 2.5 : cam.aspect > 1.4 ? 1.95 : 2.1), y = me.H * .5; aim(Math.sin(orbit.a) * d, y + .55, s + Math.cos(orbit.a) * d, 0, y, s, snap ? 1 : 1 - Math.exp(-real * 10)); layout(s);
+      const near = focus === 'head' ? [.62, .86] : focus === 'feet' ? [1.25, .16] : null, d = me.H * (near ? near[0] * (cam.aspect < .8 ? 1.25 : 1) : tall ? 2.5 : cam.aspect > 1.4 ? 1.95 : 2.1), y = me.H * (near ? near[1] : .5); aim(Math.sin(orbit.a) * d, y + (focus === 'head' ? .12 : focus === 'feet' ? .9 : .55), s + Math.cos(orbit.a) * d, 0, y, s, snap ? 1 : 1 - Math.exp(-real * 10)); layout(s);
     } else if (demo) {
       const { m, lo, hi } = demo;
       if (!demo.pause) {
@@ -192,7 +192,8 @@ export function makeWorld(canvas, { hud, labels }) {
   ['pointerup', 'pointercancel'].forEach(n => canvas.addEventListener(n, () => { px = null; orbit.drag = false; }));
 
   return {
-    setMe(o) { me && (me.shadow.removeFromParent(), me.dispose()); me = addRider(o); if (mode === 'demo') me.show(lit); if (!running) once(); },
+    setMe(o) { const old = me; me = addRider(o); old && (old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
+      if (mode === 'demo') me.show(lit); if (!running) once(); },
     setBots(list) { bots = list.map((b, i) => { const o = { ...b, r: addRider(b), wait: 3 + i * 5, bag: b.air }; o.p = start(o, 26 + i * 34, b.lane); o.p.v = 7; o.r.shadow.visible = false; return o; }); if (mode !== 'ride') bots.forEach(b => b.r.root.visible = b.r.shadow.visible = false); },
     ride() {
       mode='ride';me?.show(lit='');clearDemo();speed=1;snap=true;
@@ -216,7 +217,8 @@ export function makeWorld(canvas, { hud, labels }) {
     load(x,y){if(running)loadPad(P,x,y,course);},
     release(){if(mode==='ride' && running && (P.held||P.flick)) release(P);},
     cancel(){neutral(P);},
-    show() { mode = 'show'; me?.show(lit = ''); if (me) hill.add(me.root, me.shadow); clearDemo(); speed = 1; hideBots(); orbit.a = me?.board ? -.9 : .45; snap = true; if (!running) once(); },
+    focus(part) { if (part && part !== focus) { orbit.a = me?.board ? -.9 : .3; orbit.v = 0; } focus = part; if (!running) once(); }, // the wardrobe looks closer at the head or the feet
+    show() { mode = 'show'; focus = ''; me?.show(lit = ''); if (me) hill.add(me.root, me.shadow); clearDemo(); speed = 1; hideBots(); orbit.a = me?.board ? -.9 : .45; snap = true; if (!running) once(); },
     demo(m, update) { speed = 1; clearDemo(); mode = 'demo'; if (me) hill.add(me.root, me.shadow); hideBots(); const k = m.box || m.kind === 'rail' ? 'rail' : m.kind; demo = { m: {...m, guide:true}, update, lo:0, hi:RUN[m.kind] || 30, pan:0, lift:0, elevation:.22, zoom:1, d: 0, g: ['jump', 'rail', 'drop', 'bumps', 'gates', 'pipe'].includes(k) ? feature(k, m) : m.bumps ? feature('bumps') : m.trees ? feature('trees') : null }; orbit.a = ['carve', 'gates', 'leaf', 'powder', 'short', 'bumps', 'wedge', 'slip', 'switch'].includes(m.kind) ? .55 : m.kind === 'pipe' ? -.75 * m.side : 1.25; snap = true; if (still) { demo.d = m.kind === 'jump' ? 13.5 : m.kind === 'rail' ? 13 : 12; demo.pause = true; } if (!running) once(); },
     eye(mode,drawEye) {
       if(!demo)return;

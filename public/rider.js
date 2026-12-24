@@ -2,6 +2,7 @@
    Axes: +z downhill, +y up. In body space the chest faces +z and the rider's left is +x. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { sculpt, clothe, BONES } from './body.js';
+import { hat, soft, extras } from './wear.js';
 import { LOOK, makeHead, mirror, mitt, hood, boot, binding, plank, graphic } from './kit.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), rad = d => d * Math.PI / 180;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -74,7 +75,7 @@ export function makeRider(o) {
   const pivot = .52 * H; spin.rotation.order = 'YXZ'; spin.position.y = pivot; inner.position.y = -pivot;
   root.add(spin); spin.add(inner); inner.add(body);
   body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
-  const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'open']) if (o[k]) C[k] = o[k];
+  const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf']) if (o[k]) C[k] = o[k];
   const painted = mats.painted = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#2a2e33', shininess: 22 }), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
   const L = { thigh: .235 * H, shin: .245 * H, torso: .285 * H, up: .16 * H, fore: .16 * H }, R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .098 * H * Math.sqrt(g) };
 
@@ -82,7 +83,7 @@ export function makeRider(o) {
   let deck = null;
   if (board) {
     const len = clamp(o.boardLen || H * 100 * .88, 90, 175) / 100;
-    deck = new THREE.Group(); const m = solid(plank(len, .295, .252, .295, true, true), deck, mats.deck = graphic(C, len)); m.rotation.y = Math.PI / 2 * (o.goofy ? -1 : 1); m.position.y = .02; body.add(deck);
+    deck = new THREE.Group(); const m = solid(plank(len, .295, .252, .295, true, true), deck, mats.deck = graphic(C, len, 0, true)); m.rotation.y = Math.PI / 2 * (o.goofy ? -1 : 1); m.position.y = .02; body.add(deck);
   }
   const markers = [];
   const boots = [1, -1].map((s, i) => {
@@ -107,8 +108,12 @@ export function makeRider(o) {
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
   const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + .078 * H; head.scale.setScalar(.88);
-  const made = makeHead(H, C, C.open), face = solid(made.face, head), lid = solid(made.lid, head), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
+  const made = makeHead(H, C, soft(C)), over = hat(H, C); if (over) { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
+  const face = solid(made.face, head), lid = solid(made.lid, head), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
   if (C.cut !== 'knit') (glow.shoulders ||= []).push(solid(hood(H, L.torso / H, C), torso, mats.hood = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#10141c', shininess: 8, side: THREE.DoubleSide })).material);
+  // what they carry: some of it fixed to the chest or hat, some of it swinging behind
+  const load = C.extras.length ? extras(H, L.torso / H, C, skin) : {}, carried = [], swing = new THREE.Group(); swing.position.set(0, L.torso + .02 * H, -.118 * H * Math.sqrt(g)); torso.add(swing); const wagger = new THREE.Group(); wagger.position.set(.012 * H, -.055 * H, -.115 * H * g); bones[0].add(wagger);
+  if (load.body) carried.push(solid(load.body, torso)); if (load.head) solid(load.head, head); for (const [geo, to] of [[load.sway, swing], [load.tail, wagger]]) if (geo) carried.push(solid(geo, to, mats.sway ||= new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#10141c', shininess: 8, side: THREE.DoubleSide })));
   // the stiff cuff of the boot, mostly hidden by the pants
   const cuffs = [4, 5].map(i => { const c = new THREE.Group(), a = mesh(new THREE.CylinderGeometry(.062, .058, .16, 16), C.boots, c), b = mesh(new THREE.CylinderGeometry(.065, .065, .03, 16), '#14171a', c); a.position.set(0, .085, -.004); b.position.set(0, .135, -.004); a.scale.z = b.scale.z = 1.1; bones[i].add(c); c.scale.set(H / 1.82, 1, H / 1.82); c.position.y = -L.shin; return c; });
   const hands = [0, 1].map(n => { const m = new THREE.Group(); solid(mitt(H, n ? 1 : -1, C), m); body.add(m); return m; });
@@ -248,7 +253,7 @@ export function makeRider(o) {
     const lit = new Set(part === 'head' ? HEAD : part === 'ankles' ? cuffs.flatMap(c => c.children) : []); [...HEAD, ...cuffs.flatMap(c => c.children)].forEach(m => { m.userData.own ||= m.material; if (lit.has(m)) { m.material = mats['lit' + m.id] ||= Object.assign(m.userData.own.clone(), { emissive: new THREE.Color('#ffd400') }); } else m.material = m.userData.own; });
   }
   // Seen from inside the helmet, the head, neck and hood are out of the way.
-  function inside(on) { head.visible = !on; within.value = on ? 1 : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; }
+  function inside(on) { head.visible = !on; within.value = on ? 1 : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
   /* Lets the clothes feel the ride. Call once a frame after posing: it works out the speed and the spin from how the rider moved. */
   const was = { p: V(), q: new THREE.Quaternion(), on: false }, spun = new THREE.Quaternion();
   function cloth(dt) {
@@ -257,8 +262,11 @@ export function makeRider(o) {
     const v = was.on ? Math.min(30, root.position.distanceTo(was.p) / dt) : 0, turn = was.on ? clamp(2 * spun.y / dt, -9, 9) : 0, drop = was.on ? clamp((was.p.y - root.position.y) / dt, -7, 7) : 0;
     was.p.copy(root.position); was.q.copy(spin.quaternion); was.on = true;
     a.x += (.12 + Math.min(1, v / 18) - a.x) * k; a.y += (turn / 9 - a.y) * k; a.z += (drop / 7 - a.z) * k; a.w = (a.w + dt * (.4 + Math.min(1.2, v / 14))) % 1000;
+    if (load.sway || load.tail) trail();
   }
-  pose({});
+  // A scarf or tail hangs straight down whatever the back is doing, lifts with speed and swings out in a spin.
+  function trail() { const a = air.value, wag = Math.sin(a.w * 9) * (.04 + a.x * .07); swing.rotation.set(-torso.rotation.x * .4 + clamp(a.x * .95 + a.z * .4 + wag, .08, 1.7), 0, clamp(a.y * -.9, -1, 1) + wag * .8); wagger.rotation.set(-bones[0].rotation.x * .9 + clamp(.12 + a.x * .8 + a.z * .4 + wag, .08, 1.6), 0, clamp(a.y * -.9, -1, 1) + wag * 1.4); }
+  pose({}); if (load.sway || load.tail) trail();
   return { root, spin, inner, body, head, windows, pose, diagram, inside, touch, show, cloth, hands, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
 }
 

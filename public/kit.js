@@ -1,10 +1,10 @@
 /* What the rider wears and rides besides clothes: helmet, goggles, face cover, mitts, boots, bindings, skis and board.
    Built from curves and shapes in code. Head sizes are in body heights before the head is scaled by .88 in rider.js. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 
 // The starting outfit, for anything a rider doesn't choose.
-export const LOOK = { jacket: '#3a463f', pants: '#8b8673', helmet: '#2a2e2c', skin: '#c98d62', cut: 'hoodie', print: 'camo', lens: '#ff7a1f', frame: '#f2f1ec', mask: '#1b1e1d', mitts: '#17191a', boots: '#d9d6cc', deck: '#c8432b', ink: '#f2f1ec' };
+export const LOOK = { jacket: '#3a463f', pants: '#8b8673', helmet: '#2a2e2c', skin: '#c98d62', cut: 'hoodie', legs: 'camo', print: 'none', hat: 'helmet', eyes: 'goggles', face: 'tube', art: 'brush', extras: [], lens: '#ff7a1f', frame: '#f2f1ec', mask: '#1b1e1d', mitts: '#17191a', boots: '#d9d6cc', deck: '#c8432b', ink: '#f2f1ec' };
 
 // Joins shapes into one mesh, so a detailed boot costs no more to draw than a plain one. Each part is [shape, colour].
 export function join(parts) {
@@ -14,9 +14,9 @@ export function join(parts) {
     if (g.index) for (const i of g.index.array) idx.push(n + i); else for (let i = 0; i < p.count; i++) idx.push(n + i); g.dispose(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
 }
-const put = (g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(sx, sy, sz)));
+export const put = (g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(sx, sy, sz)));
 // A sheet of points from f(u, v), both 0 to 1.
-function sheet(nu, nv, f, flip) {
+export function sheet(nu, nv, f, flip) {
   const pos = [], idx = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pos.push(...f(i / nu, j / nv));
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; flip ? idx.push(a, b, a + 1, a + 1, b, b + 1) : idx.push(a, a + 1, b, a + 1, b + 1, b); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
@@ -24,8 +24,8 @@ function sheet(nu, nv, f, flip) {
 
 /* ---------- head ---------- */
 const HX = .083, HY = .088, HZ = .094; // half the helmet's width, height and length
-const shell = (a, y, k = 1) => { const r = Math.sqrt(Math.max(0, 1 - (y / HY) ** 2)) * k; return [Math.sin(a) * HX * r, y, Math.cos(a) * HZ * r - .004]; }; // a is 0 at the front, + toward the rider's left
-const brim = a => { const f = Math.abs(((a + Math.PI * 3) % (Math.PI * 2)) - Math.PI) / Math.PI; return mix(mix(.034, -.05, ease((f - .3) / .22)), -.036, ease((f - .72) / .2)); }; // the helmet's lower edge: high over the goggles, low over the ears
+export const shell = (a, y, k = 1) => { const r = Math.sqrt(Math.max(0, 1 - (y / HY) ** 2)) * k; return [Math.sin(a) * HX * r, y, Math.cos(a) * HZ * r - .004]; }; // a is 0 at the front, + toward the rider's left
+export const brim = a => { const f = Math.abs(((a + Math.PI * 3) % (Math.PI * 2)) - Math.PI) / Math.PI; return mix(mix(.034, -.05, ease((f - .3) / .22)), -.036, ease((f - .72) / .2)); }; // the helmet's lower edge: high over the goggles, low over the ears
 const WRAP = 1.12; // how far round the face the lens goes
 const lensEdge = t => { // the outline of the goggles, t going once round: [angle, height]
   const c = Math.cos(t), s = Math.sin(t), pw = (v, n) => Math.sign(v) * Math.abs(v) ** n, a = WRAP * pw(c, .62), nose = Math.exp(-((a / .2) ** 2));
@@ -33,29 +33,44 @@ const lensEdge = t => { // the outline of the goggles, t going once round: [angl
 };
 const visor = (a, y, out = 0) => { const r = 1 - .55 * ((y - .002) / .1) ** 2; return [Math.sin(a) * (.0755 + out) * r, y, Math.cos(a) * (.0865 + out) * r - .002]; };
 
-export function makeHead(H, look, open) {
+// `soft` hats are smaller than the helmet, so the goggle strap sits closer. The hat itself comes from wear.js.
+export function makeHead(H, look, soft) {
+  const open = look.face === 'bare' || look.face === 'beard', shades = look.eyes === 'shades';
   const at = g => g.scale(H, H, H);
   // shell, with the edge rolled in so it has thickness
   const top = sheet(40, 16, (u, v) => { const a = u * Math.PI * 2, e = brim(a), y = v < .82 ? HY * Math.cos(Math.acos(e / HY) * v / .82) : e, k = v < .82 ? 1 : 1 - (v - .82) * .75; return shell(a, y + (v > .9 ? .003 : 0), k); }, true);
   const parts = [[at(top), look.helmet]], dark = '#0c0e10', vent = (a, y, l, turn) => { const p = V(...shell(a, y, 1)), n = V(p.x / HX ** 2, y / HY ** 2, (p.z + .004) / HZ ** 2).normalize(), g = new THREE.CapsuleGeometry(.0042, l, 3, 8); const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(n, V(), V(0, 1, .001))); g.rotateZ(turn); g.scale(1, 1, .35); g.applyQuaternion(q); g.translate(p.x, p.y, p.z); return [at(g), dark]; };
   for (const s of [1, -1]) parts.push(vent(s * .3, .058, .014, 1.57), vent(s * .75, .066, .016, 1.2 * s), vent(s * 1.5, .06, .018, 1.57), vent(s * 2.3, .06, .018, 1.57), vent(s * 2.85, .036, .016, 1.57));
+  if (look.hat === 'brim') { const peak = lay => sheet(28, 5, (u, v) => { const a = (u - .5) * 1.9, [x, y, z] = shell(a, .041 - lay, 1.02), out = v * .044 * Math.sqrt(Math.max(0, 1 - ((u - .5) * 2) ** 2 * .9)); return [x + Math.sin(a) * out, y + .001 - v * .009, z + Math.cos(a) * out]; }, !lay); parts.push([at(peak(0)), look.helmet], [at(peak(.0035)), dark]); }
   const lid = join(parts);
   // ear pads and the clip at the back
   const pads = join([1, -1].flatMap(s => [[at(put(new THREE.SphereGeometry(.03, 12, 10), s * .066, -.044, -.012, 0, 0, 0, .55, 1.05, 1)), dark]]).concat([[at(put(new THREE.BoxGeometry(.03, .022, .008), 0, -.004, -.098, .1)), dark]]));
+  const [wx, wz] = { beanie: [.0845, .0905], pom: [.0845, .0905], cap: [.0795, .087], bucket: [.079, .0865], trapper: [.0805, .088], ears: [.0905, .102] }[look.hat] || [HX * 1.022, HZ * 1.022], around = (a, y, out) => { const k = Math.sqrt(1 - (y / HY) ** 2); return [Math.sin(a) * (wx + out) * k, y, Math.cos(a) * (wz + out) * k - .004]; };
   // strap over the shell, from one end of the goggles round to the other
-  const band = [sheet(44, 1, (u, v) => { const a = mix(WRAP - .1, Math.PI * 2 - WRAP + .1, u), sag = -.004 * Math.sin((u - .5) * Math.PI) ** 2 + .004; const y = sag + (v - .5) * .027, p = shell(a, y, 1.022), q = visor(a, y, .002), k = ease(Math.min(u, 1 - u) / .035); return p.map((n, i) => mix(i === 1 ? y : q[i], n, k)); }, false), look.strap || look.frame];
+  const band = [sheet(44, 1, (u, v) => { const a = mix(WRAP - .1, Math.PI * 2 - WRAP + .1, u), sag = -.004 * Math.sin((u - .5) * Math.PI) ** 2 + .004; const y = sag + (v - .5) * .027, p = around(a, y, 0), q = visor(a, y, .002), k = ease(Math.min(u, 1 - u) / .035); return p.map((n, i) => mix(i === 1 ? y : q[i], n, k)); }, false), look.strap || look.frame];
   band[0] = at(band[0]);
-  const stitch = [at(sheet(44, 1, (u, v) => { const a = mix(WRAP + .3, Math.PI * 2 - WRAP - .3, u); return shell(a, (v - .5) * .006, 1.03); }, false)), look.lens];
+  const stitch = [at(sheet(44, 1, (u, v) => { const a = mix(WRAP + .3, Math.PI * 2 - WRAP - .3, u); return around(a, (v - .5) * .006, .0007); }, false)), look.lens];
   // frame: a rounded rim along the outline, with a dark foam skirt back to the face
   const loop = Array.from({ length: 56 }, (_, i) => { const [a, y] = lensEdge(i / 56 * Math.PI * 2); return V(...visor(a, y, .0005)); }), rim = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), 84, .0046, 7, true);
   const foam = sheet(56, 1, (u, v) => { const [a, y] = lensEdge(u * Math.PI * 2); return visor(a, y, -.024 * v); }, false);
-  const frame = join([[at(rim), look.frame], [at(foam), dark], band, stitch]);
+  // speed shades: one wide shield, a thin top bar and two arms back to the ears
+  const shield = (u, v, out = 0) => { const x = (u - .5) * 2, a = x * 1.18, nose = Math.exp(-((a / .16) ** 2)), up = .021 - .006 * x * x, low = -.021 + .013 * nose + .016 * Math.abs(x) ** 3; return visor(a, mix(up, low, v), -.008 + out); };
+  const arm = s => put(new THREE.BoxGeometry(.0028, .007, .062), s * .0655, .013, -.004, 0, s * -.06);
+  const frame = shades ? join([[at(sheet(30, 4, (u, v) => { const b = v * Math.PI * 2, p = shield(u, 0, .0012 + Math.cos(b) * .0018); p[1] += Math.sin(b) * .0034; return p; }, true)), look.frame], [at(arm(1)), look.frame], [at(arm(-1)), look.frame]]) : join([[at(rim), look.frame], [at(foam), dark], band, stitch]);
   // lens: curved both ways and swelling a little in the middle
-  const lens = at(sheet(36, 14, (u, v) => { const t = u * Math.PI * 2, [a, y] = lensEdge(t), k = 1 - v; return visor(a * k, mix(.002, y, k), .0035 * (1 - k * k) + .001); }, false));
+  const lens = shades ? at(sheet(64, 8, (u, v) => shield(u, v), true)) : at(sheet(36, 14, (u, v) => { const t = u * Math.PI * 2, [a, y] = lensEdge(t), k = 1 - v; return visor(a * k, mix(.002, y, k), .0035 * (1 - k * k) + .001); }, false));
   // the face: a covered jaw and nose, or skin with the tube pulled down
   const skull = new THREE.SphereGeometry(1, 28, 22), p = skull.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), jaw = clamp(-y), n = Math.exp(-((x / .2) ** 2) - (((y + .34) / .2) ** 2)) * (z > 0 ? 1 : 0), lip = open ? Math.exp(-((x / .3) ** 2) - (((y + .66) / .07) ** 2)) * (z > 0 ? .05 : 0) : 0; p.setXYZ(i, x * (.066 - .02 * jaw * jaw), y * .087 - .006, z * (.073 - .004 * jaw) + n * (open ? .016 : .011) + lip * .1 + jaw * jaw * .012 + .002); } skull.computeVertexNormals();
-  const face = join([[at(skull), open ? look.skin : look.mask]]);
-  const neck = at(sheet(28, 8, (u, v) => { const a = u * Math.PI * 2, fold = Math.sin(v * 19 + Math.sin(a * 2)) * .0016, r = mix(open ? .056 : .054, .05, v) + fold; return [Math.sin(a) * r, mix(open ? -.066 : -.05, -.135, v) + .004 * Math.sin(a * 3), Math.cos(a) * r * 1.05 + .002]; }, true));
+  const cover = [[at(skull), open ? look.skin : look.mask]], onFace = (x, y, out = 0) => { const q = (y + .006) / .087, j = clamp(-q), k = Math.sqrt(Math.max(.02, 1 - q * q - (x / (.066 - .02 * j * j)) ** 2)); return V(x, y, k * (.073 - .004 * j) + j * j * .012 + .002 + out); };
+  if (look.face === 'skull') { const bone = '#eceae2'; for (let i = -4; i <= 4; i++) for (const [y, h] of [[-.052, .0115], [-.066, .0095]]) { const p = onFace(i * .0072, y, .0008 + .011 * Math.exp(-((i * .0072 / .013) ** 2) - (((y + .036) / .0174) ** 2))); cover.push([at(put(new THREE.CapsuleGeometry(.0031, h - .006, 3, 8), p.x, p.y, p.z, .3, i * .12, 0, 1, 1, .5)), bone]); }
+    for (const s of [1, -1]) { const p = onFace(s * .0048, -.031, .0095); cover.push([at(put(new THREE.SphereGeometry(.0042, 8, 8), p.x, p.y, p.z, 0, 0, s * .3, .7, 1.4, .5)), bone]); const c = onFace(s * .041, -.044, .0008); cover.push([at(put(new THREE.CapsuleGeometry(.0034, .02, 3, 8), c.x, c.y, c.z, 0, s * .7, s * .75, 1, 1, .5)), bone]); } }
+  if (look.face === 'beard') { const hair = look.hair || '#4a2f1f'; cover.push([at(sheet(40, 14, (u, v) => { const x = (u - .5) * 2, a = x * 1.5, y = mix(-.046 + .03 * x * x + (Math.abs(x) < .16 ? -.004 : 0), -.094 + .022 * x * x, v), p = onFace(0, y), rr = Math.max(.02, p.z), n = Math.sin(a * 21 + v * 5) * Math.sin(v * 17 + a * 6) * .0022, out = .004 + .013 * Math.sin(v * Math.PI) + n; return [Math.sin(a) * (.054 - .016 * v + out), y, Math.cos(a) * (Math.max(rr, .052) + out)]; }, true)), hair]);
+    for (const s of [1, -1]) { const p = onFace(s * .0125, -.0455, .0065); cover.push([at(put(new THREE.CapsuleGeometry(.0058, .019, 4, 10), p.x, p.y, p.z, 0, s * .25, s * 1.3)), hair]); } }
+  if (open && soft) { const hair = look.hair || '#33231a'; cover.push([at(sheet(60, 10, (u, v) => { const a = 1.42 + u * (Math.PI * 2 - 2.84), side = Math.min(u, 1 - u) < .12 ? 1 - Math.min(u, 1 - u) / .12 : 0, y = mix(.05, mix(-.062, -.03, side), v), k = Math.sqrt(1 - (y / .092) ** 2), n = .0012 * Math.sin(a * 46) * v; return [Math.sin(a) * (.0705 * k + n), y, Math.cos(a) * (.078 * k + n)]; }, true)), hair]); }
+  if (look.face === 'bandana') { const c = look.mask, dot = '#f2f1ec'; const at2 = (u, v) => { const x = (u - .5) * 2, a = x * 1.62, y = mix(-.016 - .004 * x * x, mix(-.142, -.05, Math.abs(x) ** .8), v), r = 1 + .1 * v; return [Math.sin(a) * (.0665 * r - .008 * v), y, Math.cos(a) * (.082 * r + .004 * Math.sin(a * 6) * v) + Math.exp(-((x / .16) ** 2)) * .004 * (1 - v)]; };
+    cover.push([at(sheet(44, 12, at2, true)), c]); for (const v of [.18, .42, .66]) for (let i = -4; i <= 4; i++) { const u = .5 + (i + (v === .42 ? .5 : 0)) * .062, p = at2(u, v); cover.push([at(put(new THREE.SphereGeometry(.0032, 7, 6), p[0], p[1], p[2], 0, (u - .5) * 3.2, 0, 1, 1, .45)), dot]); } }
+  const face = join(cover);
+  const neck = at(sheet(28, 8, (u, v) => { const a = u * Math.PI * 2, fold = Math.sin(v * 19 + Math.sin(a * 2)) * .0016, r = mix(open ? .056 : .054, .05, v) + fold; return [Math.sin(a) * r, mix(open || look.face === 'bandana' ? -.066 : -.05, -.135, v) + .004 * Math.sin(a * 3), Math.cos(a) * r * 1.05 + .002]; }, true));
   return { lid, pads, frame, lens, face, tube: join([[neck, look.mask]]) };
 }
 
@@ -123,14 +138,26 @@ export function plank(len, tip, waist, tail, twin, board) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
 }
 /* The graphic. On top: colour blocks, a brush stroke and a name bar. Underneath: big blocks, which is what you see in a spin. */
-export function graphic(look, len, flip) {
-  const m = new THREE.MeshPhongMaterial({ color: '#ffffff', specular: '#30343a', shininess: 40 }); m.defines = { USE_UV: '' };
-  const u = { deckA: { value: new THREE.Color(look.deck) }, deckB: { value: new THREE.Color(look.ink) }, span: { value: len }, flipped: { value: flip ? -1 : 1 } };
+const ARTS = { brush: 0, flame: 1, check: 2, topo: 3, split: 4, daisy: 5 };
+export function graphic(look, len, flip, board) {
+  const m = new THREE.MeshPhongMaterial({ color: '#ffffff', specular: '#30343a', shininess: 40 }); m.defines = { USE_UV: '', WIDE: board ? '1.3' : '.55' };
+  const u = { deckA: { value: new THREE.Color(look.deck) }, deckB: { value: new THREE.Color(look.ink) }, art: { value: ARTS[look.art] || 0 }, span: { value: len }, flipped: { value: flip ? -1 : 1 } };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace=normal.y;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 deckA,deckB;uniform float span,flipped;varying float vFace;').replace('#include <color_fragment>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 deckA,deckB;uniform float span,flipped,art;varying float vFace;
+#define ART(n) (abs(art-n)<.5)
+float hump(vec2 p){return sin(p.x*3.1+sin(p.y*2.3)*1.4)+sin(p.y*3.7+sin(p.x*1.9)*1.7)+sin((p.x+p.y)*2.1);}
+vec3 picture(vec2 q,float x,float t,vec3 a,vec3 b,vec3 ink){ // q is centimetres/10 along the ski, so shapes keep their size
+  float w=fwidth(q.x)+fwidth(q.y)+.004;vec3 c=a;
+  if(ART(1.)){ float l=abs(t),f=.32+.2*sin(x*9.)*(.5+.5*sin(x*4.+1.))+.16*sin(x*17.+t*2.),k=l-(.98-f*1.05);c=mix(a,b,smoothstep(-w,w,k));c=mix(c,vec3(1.,.55,.12),smoothstep(-w,w,k-.1));c=mix(c,vec3(.85,.16,.08),smoothstep(-w,w,k-.22)); }
+  else if(ART(2.)){ vec2 g=floor(vec2(x*2.+8.,q.y*2.6));float m=mod(g.x+g.y,2.);c=mix(a,ink,m*step(abs(t),.86));c=mix(c,b,step(abs(t-.05),.09)); }
+  else if(ART(3.)){ float h=hump(q*vec2(1.6,.9))*1.7,l=abs(fract(h)-.5);c=mix(a,b,smoothstep(.5-w*3.-.09,.5-.05,l));c=mix(c,mix(a,ink,.55),smoothstep(2.4,2.6,h)*.5); }
+  else if(ART(4.)){ c=mix(a,b,smoothstep(-.02,.02,x+sin(t*3.)*.12));c=mix(c,ink,step(abs(x+sin(t*3.)*.12),.07)); }
+  else { vec2 g=q*vec2(1.,1.)*.95,i=floor(g),f=fract(g)-.5;f+=(vec2(fract(sin(dot(i,vec2(12.9,78.2)))*437.),fract(sin(dot(i,vec2(39.3,11.1)))*437.))-.5)*.3;float r=length(f),p=atan(f.y,f.x);c=mix(a,vec3(.97),smoothstep(.02,-.02,r-.3*(.62+.38*abs(cos(p*3.)))));c=mix(c,b,smoothstep(.02,-.02,r-.1)); }
+  return c; }`).replace('#include <color_fragment>', `
 float x=vUv.x*flipped,t=vUv.y,w=fwidth(t)+.002,wx=fwidth(x)+.01;vec3 ink=vec3(.045,.05,.055),c=deckA;
-if(vFace>.35){
+if(vFace>.35&&art>.5){ float wide_=WIDE;c=picture(vec2(x*wide_,t*span*5.),x,t,deckA,deckB,ink);c=mix(c,ink,smoothstep(.93-wx,.93+wx,abs(x))*.75); }
+else if(vFace>.35){
   float cut=t*3.2+x*.22;c=mix(c,deckB,smoothstep(-w*3.,w*3.,cut-1.75));c=mix(c,ink,smoothstep(-w*3.,w*3.,-cut-2.05));
   float wave=x-.55*sin(t*7.+.6)-.18*sin(t*19.);c=mix(c,deckB,(1.-smoothstep(.2-wx,.2+wx,abs(wave)))*step(-.62,t)*step(t,.5));
   float bar=step(abs(t+.42),.13)*step(abs(x),.42),cell=fract((t+.42)*span*13.);c=mix(c,ink,bar*step(.24,cell)*step(cell,.86)*(1.-step(.5,abs(fract((t+.42)*span*13./3.)-.5)*2.+.12)*step(abs(x),.14)));
@@ -139,5 +166,5 @@ if(vFace>.35){
   float cell=floor(t*5.+x*.35);c=mod(cell,3.)<.5?deckB:mod(cell,3.)<1.5?deckA:ink;c=mix(c,vec3(.55,.57,.6),smoothstep(.93-wx,.93+wx,abs(x)));
 }else c=vec3(.12,.125,.13);
 diffuseColor.rgb*=c;`); };
-  m.customProgramCacheKey = () => 'graphic'; return m;
+  m.customProgramCacheKey = () => 'graphic' + !!board; return m;
 }

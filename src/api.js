@@ -22,6 +22,9 @@ export function publicProfile(u) {
   const status = {}; for (const [k, v] of Object.entries(plain(p.status) ? p.status : {}).slice(0, 300)) if (/^[a-z0-9-]{1,24}$/i.test(k) && v === 2) status[k] = 2;
   const look = {}; for (const k of ['jacket', 'pants', 'helmet', 'skin']) if (/^#[0-9a-f]{6}$/i.test(p[k])) look[k] = p[k];
   if (/^[a-z]{2,8}$/.test(p.kit)) look.kit = p.kit;
+  if (plain(p.wear)) { const w = {}; for (const k of ['hat', 'cut', 'legs', 'art', 'eyes', 'face']) if (typeof p.wear[k] === 'string' && /^[a-z]{2,10}$/.test(p.wear[k])) w[k] = p.wear[k];
+    for (const k of ['deck', 'lens']) if (/^#[0-9a-f]{6}$/i.test(p.wear[k])) w[k] = p.wear[k];
+    if (Array.isArray(p.wear.extras)) w.extras = p.wear.extras.filter(x => typeof x === 'string' && /^[a-z]{2,10}$/.test(x)).slice(0, 12); look.wear = w; }
   const gear = {}; for (const k of ['skiBrand', 'skiModel', 'skiYear', 'bootBrand', 'bootModel', 'bootYear']) gear[k] = str(g[k], 60);
   return { handle: u.handle, name: str(p.name, 24), sport: p.sport === 'board' ? 'board' : 'ski', disc: str(p.disc, 12), goofy: p.goofy === true, status, look, gear };
 }

@@ -260,6 +260,7 @@ body:not(.helmet) #eyeFit{display:none} #eyeFit{margin-left:auto} #demoBar #sigh
 fieldset{border:0;padding:0;margin:0}legend{padding:0}.kits{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
 .kits label{position:relative;border:1.5px solid var(--line);border-radius:8px;background:var(--card);padding:8px 10px;cursor:pointer;font-weight:600;overflow:hidden}
 .kits input{position:absolute;inset:0;opacity:0;margin:0;min-height:0}.kits .sw{display:flex;height:34px;margin:-8px -10px 7px}.kits .sw i{flex:1}.kits .sw i:first-child{flex:2}
+.rack{grid-template-columns:repeat(3,1fr)}.rack label{padding:0 0 8px;text-align:center;font-size:13.5px;line-height:1.25}.pic{display:block;aspect-ratio:1;margin-bottom:7px;background:#b9cbe0 url(wardrobe.webp) 0 0/800% auto}.tint{margin-top:18px}.btn{display:inline-flex;align-items:center;min-height:44px;border-radius:10px;padding:8px 16px;font-weight:600;text-decoration:none}.btn.main{background:var(--go);color:#fff}
 .kits label:has(:checked){outline:3px solid var(--link);outline-offset:-1px}.kits label:has(:focus-visible){outline:3px solid var(--ink)}
 
 /* Desktop: the mountain fills the window, the menu sits on it, and lists open as a panel on the right */
@@ -291,3 +292,5 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0}.kits{display:grid;grid-te
   body.keys .telemetry{position:fixed;left:28px;bottom:28px;height:auto;display:grid;grid-template-columns:auto auto;align-items:baseline;justify-content:start;background:none;padding:0;color:#14181b;gap:0 8px}
   body.keys .telemetry b{color:#14181b;font-size:28px}body.keys .telemetry #velocity{font-size:88px;font-weight:800;font-stretch:118%;letter-spacing:-.03em;line-height:.9}body.keys .telemetry span{color:#14181b;font-size:18px;font-weight:600}body.keys .telemetry i{display:none}
 }
+/* On a phone the rider stays in view while the wardrobe scrolls underneath */
+@media(max-width:899px){body.fitting #stage{position:fixed;top:0;left:0;right:0;z-index:2}}
