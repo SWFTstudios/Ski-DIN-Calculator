@@ -42,9 +42,11 @@
   </section>
   <section id="v-tricks" aria-label="Tricks">
     <div class="brand"><h1>Trick library</h1><div class="badges"><b id="xp"></b><small id="signal"></small></div></div>
-    <div class="row"><div class="seg" id="sport" role="group" aria-label="Sport"><button data-v="ski">Ski</button><button data-v="board">Snowboard</button></div></div><div class="row search"><input id="find" type="search" placeholder="Search tricks" aria-label="Search tricks" autocomplete="off"><button id="filter"></button></div>
-    <div class="chips" id="discs" role="group" aria-label="Type of riding"></div>
-    <div id="upnext"></div><div id="list"></div>
+    <div class="row"><div class="seg" id="sport" role="group" aria-label="Sport"><button data-v="ski">Ski</button><button data-v="board">Snowboard</button></div></div><div class="row search"><input id="find" type="search" placeholder="Try “720 mute”" aria-label="Search tricks" autocomplete="off"><button id="filter"></button></div>
+    <small class="chipName" id="typesName">Trick type</small><div class="chips" id="types" role="group" aria-labelledby="typesName"></div>
+    <small class="chipName" id="placesName">Obstacle</small><div class="chips" id="places" role="group" aria-labelledby="placesName"></div>
+    <div id="active"></div><div id="upnext"></div>
+    <div class="results"><p id="count" role="status"></p><button id="clear" data-reset hidden>Clear</button><select id="sort" aria-label="Sort tricks"></select></div><div id="list"></div>
   </section>
   <section id="v-trick" aria-label="Trick"></section>
   <section id="v-me" aria-label="Me"></section>
@@ -52,6 +54,6 @@
 </main>
 <nav class="dock" aria-label="App"><a href="#ride">Mountain</a><a href="#tricks">Tricks</a><a href="/gear.html">Gear</a><a href="#me">Me</a></nav>
 <dialog id="sheet"></dialog>
-<script src="din.js"></script><script src="tricks.js"></script><script src="wardrobe.js"></script><script src="clips.js"></script><script src="strip.js"></script><script src="cloud.js"></script><script src="safety.js"></script><script src="sync.js"></script><script src="account.js"></script><script src="lessons.js"></script><script src="keys.js"></script><script src="hub.js"></script>
+<script src="din.js"></script><script src="tricks.js"></script><script src="find.js"></script><script src="wardrobe.js"></script><script src="clips.js"></script><script src="strip.js"></script><script src="cloud.js"></script><script src="safety.js"></script><script src="sync.js"></script><script src="account.js"></script><script src="lessons.js"></script><script src="keys.js"></script><script src="hub.js"></script>
 </body></html>
 
