@@ -53,6 +53,8 @@ function seek(r,hill,m,d,o,mode,eye,downhill){
   return {target,label,scan,arm,rail,jump};
 }
 const fallLine=hill=>V(0,0,1).transformDirection(hill.matrixWorld);
+// The same target, for a picture of the rider looking at it.
+export const lookingAt=(r,hill,m,d,o)=>seek(r,hill,m,d,o,'line',r.head.getWorldPosition(V()),fallLine(hill));
 
 // Works out the head movement for a whole trick. Moves the rider, so pose it again afterwards.
 export const headRun=(r,hill,m)=>bakeHead(r,hill,m,(m,d,o,eye)=>{

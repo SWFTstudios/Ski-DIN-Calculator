@@ -192,7 +192,10 @@ body[data-view=ride] #stage,body[data-view=ride] #v-ride{inset:0;height:100dvh}
 #coach li button{all:unset;box-sizing:border-box;width:100%;min-height:48px;padding:10px 6px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;cursor:pointer}
 #coach li button:focus-visible{outline:3px solid var(--link);outline-offset:-2px;border-radius:8px}
 #coach li b{font-weight:600}#coach li i{font:600 13px Saira,system-ui;color:var(--soft);font-variant-numeric:tabular-nums}#coach li span{grid-column:1/-1;line-height:1.4}
-#coach li [aria-pressed=true]{box-shadow:inset 5px 0 #ffc400;padding-left:14px}
+#coach li [aria-expanded=true]{box-shadow:inset 5px 0 #ffc400;padding-left:14px}
+#coach li button{grid-template-columns:1fr auto 14px;align-items:center}#coach li button::after{content:"";grid-area:1/3;width:8px;height:8px;margin:-4px 0 0 2px;border:solid var(--link);border-width:0 2.5px 2.5px 0;rotate:45deg}#coach li [aria-expanded=true]::after{rotate:225deg;margin-top:5px}
+#coach li,#coach canvas{scroll-margin:12px 0 calc(var(--dock) + 8px)}@media(max-width:899px) and (min-height:521px){body:not(.helmet,.tallStudy) :is(#coach li,#coach canvas){scroll-margin-top:calc(var(--screen) + 4px)}}
+#coach figure{margin:4px 0 16px}#coach figure canvas{display:block;width:100%;height:auto;aspect-ratio:1.6;border-radius:12px;background:var(--pale)}#coach figcaption{color:var(--soft);font-size:14px;line-height:1.4;padding:8px 6px 0}
 /* The rider stays in view while you read, unless the player fills the screen */
 @media(max-width:899px) and (min-height:521px){body[data-view=trick]:not(.helmet,.tallStudy) #stage{position:fixed;z-index:4;box-shadow:0 6px 18px #0a174024}}
 @media(max-width:899px){#v-trick{scroll-margin-top:var(--screen)}#coach{scroll-margin-top:calc(var(--screen) + 8px)}}

@@ -1,6 +1,7 @@
 /* The 3D stage. Modes: ride (one run down the mountain), show (your rider standing), demo (one trick on a loop).
    The mountain itself is in course.js (shape) and mountain.js (looks). `hill` is a small practice slope for the demos. */
-import {helmet,headRun} from './pov.js';
+import {helmet,headRun,lookingAt} from './pov.js';
+import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {spawn,advance,animateRide,neutral,release,loadPad,doubleTap,pilot} from './freeride.js';
 import {makeCourse,MOUNTAIN} from './course.js';
@@ -68,7 +69,7 @@ export function makeWorld(canvas, { hud, labels }) {
     lastMark = { s: P.s, x: P.x, now }; tg.attributes.position.needsUpdate = true;
   }
   const shGeo = new THREE.CircleGeometry(.42, 18).rotateX(-Math.PI / 2), shMat = new THREE.MeshBasicMaterial({ color: '#3558b8', transparent: true, opacity: .26, depthWrite: false });
-  let mode = 'ride';
+  let mode = 'ride'; const photo = new THREE.PerspectiveCamera(34, 1.6, .05, 900), ray = new THREE.Raycaster();
   const addRider = o => { const r = makeRider(o); r.shadow = new THREE.Mesh(shGeo, shMat); r.root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); (mode === 'ride' ? scene : hill).add(r.root, r.shadow); return r; };
 
   /* ---------- state ---------- */
@@ -232,7 +233,7 @@ export function makeWorld(canvas, { hud, labels }) {
       if (!running) once();
       return demo.panning;
     },
-    guide(on){if(demo){me.diagram(on);if(!running||demo.pause)once();}},
+    guide(on){if(demo){demo.bones=on;me.diagram(on);if(!running||demo.pause)once();}},
     loop(lo,hi) {
       if (!demo) return;
       Object.assign(demo,{lo,hi,d:lo}); snap=true;
@@ -244,10 +245,31 @@ export function makeWorld(canvas, { hud, labels }) {
       demo.d=Math.max(lo,Math.min(hi,(relative?d:lo)+value*(hi-lo)));
       demo.pause=true; snap=true; if (!running) once();
     },
-    light(part) { lit = part; me?.show(part); if (!running) once(); }, body() { return me?.touch.body; }, at() { return demo ? demo.d : 0; },
+    light(part) { lit = part; me?.show(part); if (!running) once(); }, body() { return me?.touch.body; }, snapshot, at() { return demo ? demo.d : 0; },
     pauseDemo(v) { if (demo) demo.pause = v; }, paused: () => !!demo?.pause, slow(v) { speed = v ? .35 : 1; }, seek(d) { if (demo) { snap = true; demo.d = d; demo.pause = true; if (!running) once(); } },
     run(v) { if (v === running) return; running = v; last = performance.now(); if (v) raf = requestAnimationFrame(frame); else cancelAnimationFrame(raf); }, still(v) { still = v; }, isStill: () => still
   };
+  /* A photo of the rider at distance d of the trick, framed on one body part and marked up, copied into `to`. It is taken on the stage's
+     own canvas and the stage is drawn again before the browser shows anything, so nobody sees it happen. */
+  function snapshot(to, part, phase, d) {
+    if (!demo || !me) return false;
+    const full = gl.getDrawingBufferSize(new THREE.Vector2()), w = Math.floor(Math.min(720, full.x, full.y * 1.6)), h = Math.floor(w / 1.6), pr = gl.getPixelRatio(), { m } = demo; if (w < 40) return false;
+    const eye = !!demo.eye, bones = demo.bones;
+    if (eye) me.inside(false); if (bones) me.diagram(false); me.show(part);
+    const turned = perform(me, m, d - .1, (d - .1) / speedOf(m)).yaw, o = perform(me, m, d, d / speedOf(m)), z = along(o, d); me.root.position.x = o.x; me.root.position.z = z; shadow(me, o); layout(z); hill.updateMatrixWorld(true);
+    const seen = lookingAt(me, hill, m, d, o), target = seen.target.clone(); Object.assign(target, { point: seen.target, label: seen.label });
+    const floor = v => { const p = hill.worldToLocal(v.clone()), g = m.kind === 'jump' ? jumpGround(p.z) : m.kind === 'drop' && p.z < 9.2 ? 2.6 : m.kind === 'bumps' ? .4 : 0; p.y = g * (m.k || 1); return hill.localToWorld(p).y; };
+    photo.aspect = w / h; const p = STILL.frame(photo, me, part, phase, target, floor, (a, b) => { ray.set(a, b.clone().sub(a).normalize()); ray.far = a.distanceTo(b); return !!demo.g && ray.intersectObject(demo.g, true).length > 0; });
+    p.soles = me.soles(); p.snow = new THREE.Vector3(0, 1, 0).transformDirection(hill.matrixWorld);
+    const gap = p.hands.map(v => p.feet.map(f => v.distanceTo(f))), best = Math.min(...gap.flat()); p.held = phase === 'grab' ? gap.findIndex(g => g.includes(best)) : -1; p.heldFoot = p.held < 0 ? 0 : gap[p.held].indexOf(best);
+    me.root.getWorldPosition(feet); light.follow(feet); far.position.copy(photo.position); puff.visible = false;
+    gl.setViewport(0, 0, w / pr, h / pr); gl.render(scene, photo);
+    to.width = w; to.height = h; const g = to.getContext('2d'); g.drawImage(canvas, 0, full.y - h, w, h, 0, 0, w, h);
+    STILL.draw(g, w, h, photo, me, p, part, phase, target, Math.sign(o.yaw - turned) || 1);
+    gl.setViewport(0, 0, full.x / pr, full.y / pr); puff.visible = true;
+    me.show(lit); if (eye) me.inside(true); if (bones) me.diagram(true); snap = true; once();
+    return true;
+  }
   function hideBots() { bots.forEach(b => b.r.root.visible = b.r.shadow.visible = false); }
   function clearDemo() { const eye=demo?.eye; me?.inside(false);me?.diagram(false); if (demo?.g) { demo.g.traverse(o => o.geometry?.dispose()); demo.g.removeFromParent(); } demo = null; if(eye){cam.up.set(0,1,0);cam.near=.15;cam.fov=cam.aspect<.7?58:48;cam.updateProjectionMatrix();} }
 }

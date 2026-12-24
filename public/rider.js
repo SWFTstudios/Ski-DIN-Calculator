@@ -256,6 +256,9 @@ export function makeRider(o) {
     const deg = 180 / Math.PI, up = V(0, 1, 0), each = f => [0, 1].map(f), hips = i => V(torso.position.x + (i ? -1 : 1) * R.hipW, torso.position.y, torso.position.z), long = V(0, L.torso, 0).applyMatrix4(torso.matrix);
     touch.body = { ankles: each(i => V().subVectors(knees[i], feetAt[i]).angleTo(up.clone().applyQuaternion(boots[i].quaternion)) * deg), knees: each(i => angle(hips(i), knees[i], feetAt[i])), hips: each(i => angle(long, hips(i), knees[i])), back: lean * deg, shoulders: torso.rotation.y * deg, tilt: torso.rotation.z * deg, head: head.rotation.y * deg };
   }
+  // Where the joints ended up, in body space, for the marks on the lesson stills. Pairs are left then right.
+  const joints = () => ({ neck: V(0, L.torso, 0).applyMatrix4(torso.matrix), hip: torso.position, hips: [0, 1].map(i => V(torso.position.x + (i ? -1 : 1) * R.hipW, torso.position.y, torso.position.z)), knees, feet: feetAt, elbows, shoulders, hands: hands.map(h => h.position) });
+  const soles = () => boots.map(b => V(0, 1, 0).transformDirection(b.matrixWorld));
   const HEAD = [face, lid, gog, ears];
   /* Lights up one part of the body for the lessons: head, shoulders, arms, core, hips, thighs, knees, ankles, skis. */
   function show(part) {
@@ -266,7 +269,7 @@ export function makeRider(o) {
   // Seen from inside the helmet, the head and neck are out of the way.
   function inside(on) { head.visible = !on; glow.neck?.forEach(m => { m.visible = !on; }); }
   pose({});
-  return { root, spin, inner, body, head, windows, pose, diagram, inside, touch, show, hands, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
+  return { root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, touch, show, hands, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */
