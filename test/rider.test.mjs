@@ -47,7 +47,7 @@ test('hands really reach the ski or board in every grab, for every size, without
     }
 });
 test('one grab melts into the next without a jump',()=>{
-  const r=makeRider({sport:'ski'}),hand=()=>r.body.children.filter(m=>m.geometry?.type==='SphereGeometry')[1].position.clone();
+  const r=makeRider({sport:'ski'}),hand=()=>r.hands[1].position.clone();
   r.pose({holds:{mute:1}});let last=hand();
   for(let k=.02;k<=1;k+=.02){r.pose({holds:{mute:1-k,blunt:k}});const h=hand();assert.ok(h.distanceTo(last)<.09);last=h;}
   r.dispose();
@@ -56,4 +56,13 @@ test('a whole flip brings the rider back upright however it is tilted',()=>{
   const r=makeRider({sport:'ski'}),v=new THREE.Vector3();
   for(const axis of [0,.5,1.05,-.6])for(const yaw of [0,Math.PI,5]){orient(r,yaw,2*Math.PI,axis);v.set(0,1,0).applyQuaternion(r.spin.quaternion);assert.ok(v.y>.999);orient(r,yaw,-1.28,axis);v.set(0,1,0).applyQuaternion(r.spin.quaternion);assert.ok(v.y>.2,'corks stay head up');}
   r.dispose();
+});
+
+test('no pose asks for more than a real ankle, knee or back can give',()=>{
+  for(const sport of ['ski','board']){
+    const r=makeRider({sport}),limit=sport==='ski'?45:52;
+    for(const id of grabIds(sport==='board')){const b=r.pose({holds:{[id]:1},float:1}).body;assert.ok(Math.max(...b.ankles)<limit,id+' ankles '+b.ankles);assert.ok(Math.max(...b.knees)<160,id+' knees '+b.knees);}
+    for(let c=0;c<=1;c+=.1){const b=r.pose({crouch:c}).body;assert.ok(b.ankles[0]>8&&b.ankles[0]<36,'boot flex '+b.ankles[0]);assert.ok(b.back>=4&&b.back<70);assert.ok(b.knees[0]<125);}
+    r.dispose();
+  }
 });
