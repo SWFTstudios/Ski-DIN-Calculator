@@ -11,6 +11,6 @@
   "ratelimits": [{ "name": "CLIP_LIMIT", "namespace_id": "7302", "simple": { "limit": 30, "period": 60 } }, { "name": "LIMIT", "namespace_id": "7301", "simple": { "limit": 10, "period": 60 } }],
   "rules": [
     { "type": "Text", "globs": ["**/public/*.html", "**/public/*.css", "**/public/*.js", "**/public/vendor/*.js", "**/public/*.webmanifest"], "fallthrough": false },
-    { "type": "Data", "globs": ["**/public/*.png"], "fallthrough": false }
+    { "type": "Data", "globs": ["**/public/*.png", "**/public/*.webp"], "fallthrough": false }
   ]
 }

@@ -10,7 +10,7 @@ import steps from '../public/lessons.js';
 function setup(opts={}){
   const hill=new T.Group(),cam=new T.PerspectiveCamera(110,.63,.025,420);
   hill.rotation.x=.2;
-  const r=makeRider({sport:'ski',...opts});hill.add(r.root);r.head.visible=false;
+  const r=makeRider({sport:'ski',...opts});hill.add(r.root);r.inside(true);
   function shot(id,d,mode='line'){
     const m=tricks.byId[id].motion,o=perform(r,m,d,d/6.6);
     r.root.position.x=o.x;r.root.position.z=o.climb?20-d:d;
@@ -39,7 +39,7 @@ test('Camera follows height, flex, arm geometry and board stance',()=>{
     for(const mode of ['left','right'])for(const d of [2,7.8,9,12]){
       shot('rail',d,mode);r.root.updateWorldMatrix(true,true);
       const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(),cam);
-      assert.ok(!ray.intersectObject(r.body).some(x=>x.distance<.6&&x.object.parent!==r.head),kg+' '+d+' '+mode);
+      assert.ok(!ray.intersectObject(r.body).some(x=>x.distance<.6&&x.object.parent!==r.head&&[].concat(x.object.material)[x.face.materialIndex||0]?.visible!==false),kg+' '+d+' '+mode);
     }
     return cam.quaternion.clone();
   });
