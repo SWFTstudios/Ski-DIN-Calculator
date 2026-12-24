@@ -1,11 +1,12 @@
 /* The 3D stage. Modes: ride (one run down the mountain), show (your rider standing), demo (one trick on a loop).
    The mountain itself is in course.js (shape) and mountain.js (looks). `hill` is a small practice slope for the demos. */
-import {helmet} from './pov.js';
+import {helmet,headRun} from './pov.js';
+import {along} from './headcam.js';
 import {spawn,advance,animateRide,neutral,release,loadPad,doubleTap,pilot} from './freeride.js';
 import {makeCourse,MOUNTAIN} from './course.js';
 import {makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo } from './rider.js';
+import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo, pace as speedOf, PIPE, pipeAt } from './rider.js';
 const SLOPE = .2, LOOP = 144, mod = (a, n) => ((a % n) + n) % n;
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -41,6 +42,10 @@ export function makeWorld(canvas, { hud, labels }) {
     else if (kind === 'bumps') { const pl = new THREE.PlaneGeometry(9, 42, 54, 210).rotateX(-Math.PI / 2).translate(0, 0, 13), p = pl.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, mogul(p.getX(i), p.getZ(i)) * Math.max(0, 1 - Math.max(0, Math.abs(p.getX(i)) - 3.4)) + .01); pl.computeVertexNormals(); g.add(new THREE.Mesh(pl, white)); }
     else if (kind === 'gates') { const w = (m.freq || 2) * .3, a = m.amp || 2; for (let i = 0; i < 9; i++) { const d = (Math.PI / 2 + Math.PI * (i - 1)) / w, side = Math.sin(d * w); if (d < -8 || d > 40) continue; const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.7, 6), i % 2 ? hot : blue); pole.position.set(side * (a - .75), .85, d); g.add(pole); } }
     else if (kind === 'trees') for (let i = 0; i < 10; i++) { const s = i % 2 ? 1 : -1, t = new THREE.Group(); [[1.1, 1.8, 1.3, '#24498f'], [.8, 1.6, 2.3, '#2c56a8'], [.5, 1.2, 3.1, '#f7faff']].forEach(([r, h, y, c]) => { const q = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), M(c)); q.position.y = y; t.add(q); }); t.position.set(s * (4 + (i * 7 % 3)), 0, i * 4.4 - 6); g.add(t); }
+    else if (kind === 'pipe') { // both walls, seen only from the inside, so the camera can stand anywhere
+      const n = 22, len = 80, top = PIPE.flat + PIPE.r * PIPE.top;
+      for (const s of [1, -1]) { const p = new THREE.PlaneGeometry(1, len, n, 40).rotateX(-Math.PI / 2).translate(0, 0, 14), q = p.attributes.position; for (let i = 0; i < q.count; i++) { const [x, y] = pipeAt((q.getX(i) * s + .5) * top); q.setX(i, x * s); q.setY(i, y + .012); } p.computeVertexNormals();
+        const lip = new THREE.Mesh(new THREE.BoxGeometry(.07, .05, len), blue), [x, y] = pipeAt(top); lip.position.set(s * x, y, 14); g.add(new THREE.Mesh(p, M('#e6edfb')), lip); } }
     if (m.k) g.scale.set(Math.sqrt(m.k), m.k, m.k); hill.add(g); return g;
   }
   const mountain = makeMountain(course); scene.add(mountain.group);
@@ -103,7 +108,7 @@ export function makeWorld(canvas, { hud, labels }) {
     if(gap>-8&&gap<45&&p.surface==='snow'&&(Math.abs(p.edge)>.4||p.brake>.3))spray(b.r.root.position.x,p.y,p.s,1,0,p.v*.5);
   }
   const start=(b,s,x)=>{const p=spawn(course,s,x);p.level='beginner';p.goofy=!!b.goofy;p.kg=(b.kg||74)+10;p.going=true;b.goal=null;return p;};
-  const shadow = (r, o) => { const y = o && o.air ? 0 : r.root.position.y; r.shadow.position.set(r.root.position.x, Math.max(0, y) + .006, r.root.position.z); r.shadow.visible = !(o && o.grind); };
+  const shadow = (r, o) => { const y = o && o.air ? 0 : r.root.position.y; r.shadow.position.set(r.root.position.x, Math.max(0, y) + .006, r.root.position.z); r.shadow.visible = !(o && (o.grind || o.wall !== undefined)); };
 
   function layout(s) { // recycle scenery around distance s
     ground.position.z = Math.round(s / 5.2) * 5.2; piste.position.z = Math.round(s / 48) * 48;
@@ -138,18 +143,20 @@ export function makeWorld(canvas, { hud, labels }) {
     } else if (demo) {
       const { m, lo, hi } = demo;
       if (!demo.pause) {
-        const v = m.kind === 'skin' ? 1.1 : ['slip','leaf'].includes(m.kind) ? 3 : 6.6;
+        const v = ['slip','leaf'].includes(m.kind) ? 3 : speedOf(m);
         demo.d += Math.min(v, (hi-lo)/1.65) * dt;
         if (demo.d > hi) { demo.d = lo; snap = true; }
       }
 
-      const o = perform(me, m, demo.d, demo.d / (m.kind === "skin" ? 1.1 : 6.6)), dd = o.halt ? Math.min(demo.d, 11 + (o.halt - 11) * (1 - Math.exp(-(demo.d > 11 ? demo.d - 11 : 0) / 3))) : demo.d, z = (o.climb ? 20 - demo.d : dd), s = z; me.root.position.x = o.x; me.root.position.z = z; shadow(me, o); if (m.kind === 'drop' && demo.d < 9.3) me.shadow.position.y = 2.63;
+      // The head's movement is worked out once per rider and trick. People who ask for less motion get a steady view.
+      if (demo.eye && !still && demo.head?.r !== me) demo.head = headRun(me, hill, m);
+      const o = perform(me, m, demo.d, demo.d / speedOf(m)), z = along(o, demo.d), s = z; me.root.position.x = o.x; me.root.position.z = z; shadow(me, o); if (m.kind === 'drop' && demo.d < 9.3) me.shadow.position.y = 2.63;
       demo.update?.((demo.d-lo)/(hi-lo),o.support);
       if (o.spray > .4 && !o.air && !demo.pause) demoSpray(o.x, Math.max(0, o.y), z, o.spray > 1.2 ? 3 : 1); orbit.a += orbit.v * real; orbit.v *= .94;
       const a = orbit.a, e = demo.elevation, r = (tall ? 3.5 : 3.8) * demo.zoom * me.H / 1.75;
       const x = o.x + demo.pan * Math.cos(a), cz = s - demo.pan * Math.sin(a), y = o.y + me.H * .43 + demo.lift;
       if(demo.eye){
-        const mark=helmet(cam,me,hill,m,demo.d,o,demo.eye,demo.lookX,demo.lookY);
+        const mark=helmet(cam,me,hill,m,demo.d,o,demo.eye,demo.lookX,demo.lookY,still?null:demo.head);
         demo.drawEye(mark);
       }else aim(x + Math.sin(a)*r*Math.cos(e), y + Math.sin(e)*r, cz + Math.cos(a)*r*Math.cos(e), x, y, cz, 1);
       layout(s);
@@ -209,7 +216,7 @@ export function makeWorld(canvas, { hud, labels }) {
     release(){if(mode==='ride' && running && (P.held||P.flick)) release(P);},
     cancel(){neutral(P);},
     show() { mode = 'show'; me?.show(lit = ''); if (me) hill.add(me.root, me.shadow); clearDemo(); speed = 1; hideBots(); orbit.a = me?.board ? -.9 : .45; snap = true; if (!running) once(); },
-    demo(m, update) { speed = 1; clearDemo(); mode = 'demo'; if (me) hill.add(me.root, me.shadow); hideBots(); const k = m.box || m.kind === 'rail' ? 'rail' : m.kind; demo = { m: {...m, guide:true}, update, lo:0, hi:RUN[m.kind] || 30, pan:0, lift:0, elevation:.22, zoom:1, d: 0, g: ['jump', 'rail', 'drop', 'bumps', 'gates'].includes(k) ? feature(k, m) : m.bumps ? feature('bumps') : m.trees ? feature('trees') : null }; orbit.a = ['carve', 'gates', 'leaf', 'powder', 'short', 'bumps', 'wedge', 'slip', 'switch'].includes(m.kind) ? .55 : 1.25; snap = true; if (still) { demo.d = m.kind === 'jump' ? 13.5 : m.kind === 'rail' ? 13 : 12; demo.pause = true; } if (!running) once(); },
+    demo(m, update) { speed = 1; clearDemo(); mode = 'demo'; if (me) hill.add(me.root, me.shadow); hideBots(); const k = m.box || m.kind === 'rail' ? 'rail' : m.kind; demo = { m: {...m, guide:true}, update, lo:0, hi:RUN[m.kind] || 30, pan:0, lift:0, elevation:.22, zoom:1, d: 0, g: ['jump', 'rail', 'drop', 'bumps', 'gates', 'pipe'].includes(k) ? feature(k, m) : m.bumps ? feature('bumps') : m.trees ? feature('trees') : null }; orbit.a = ['carve', 'gates', 'leaf', 'powder', 'short', 'bumps', 'wedge', 'slip', 'switch'].includes(m.kind) ? .55 : m.kind === 'pipe' ? -.75 * m.side : 1.25; snap = true; if (still) { demo.d = m.kind === 'jump' ? 13.5 : m.kind === 'rail' ? 13 : 12; demo.pause = true; } if (!running) once(); },
     eye(mode,drawEye) {
       if(!demo)return;
       Object.assign(demo,{eye:mode,drawEye,lookX:0,lookY:0});
@@ -221,7 +228,7 @@ export function makeWorld(canvas, { hud, labels }) {
       if (!demo) return;
       if (action==='pan') demo.panning=!demo.panning;
       if (action==='zoom') demo.zoom=demo.zoom===1 ? .67 : 1;
-      if (action==='reset') { orbit.a=1.25; Object.assign(demo,{pan:0,lift:0,elevation:.22,zoom:1,panning:false}); }
+      if (action==='reset') { orbit.a=demo.m.kind==='pipe' ? -.75*demo.m.side : 1.25; Object.assign(demo,{pan:0,lift:0,elevation:.22,zoom:1,panning:false}); }
       if (!running) once();
       return demo.panning;
     },
