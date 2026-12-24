@@ -169,3 +169,19 @@ test('Rider poses stay finite through skating, tucks, turns, air, rails and fall
   }
 });
 test('Letting go of both pads clears every input',()=>{const p=spawn(hill);Object.assign(p,{move:1,gas:1,held:true});neutral(p);assert.deepEqual([p.move,p.gas,p.held],[0,0,false]);});
+test('No joint snaps through a run-up, a spinning jump and the landing, and the arms move like a person’s',()=>{
+  const c=makeCourse(MOUNTAIN),k=c.features.find(f=>f.kind==='jump');
+  for(const sport of ['ski','board']){
+    const board=sport==='board',r=makeRider({sport,cm:178,kg:74}),p=spawn(c,k.s-42,k.x);Object.assign(p,{v:14,going:true,level:'beginner',board,vy:14*c.pitch(k.s-42)});
+    let was,flown=0,rise=0,before=0,twist=0;
+    for(let i=0;i<420;i++){
+      if(!flown&&p.surface==='snow'&&p.s>k.s+k.lip-1)pop(p,c);
+      p.move=p.surface==='air'&&p.left>.4?1:0;advance(p,c,1/60,board,false);animateRide(p,r,c);r.root.updateMatrixWorld(true);r.cloth(1/60);
+      const j=r.joints(),now=[...j.hands,...j.elbows,...j.shoulders,...j.knees,j.neck,j.hip].map(v=>v.clone());
+      if(p.surface==='air'){flown++;if(flown<14)rise=Math.max(rise,now[0].y);twist=Math.max(twist,r.touch.body.shoulders);}else if(!flown)before=now[0].y;
+      if(was&&i>5)now.forEach((v,n)=>{const speed=v.distanceTo(was[n])*60;assert.ok(speed<9,`${sport} joint ${n} moves at ${speed.toFixed(1)} m/s in frame ${i}`);});
+      was=now;
+    }
+    assert.ok(flown>30);assert.ok(rise>before+.12,'the arms swing up through the pop');assert.ok(twist>12,'the shoulders lead the spin');r.dispose();
+  }
+});

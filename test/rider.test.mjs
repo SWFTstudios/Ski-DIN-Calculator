@@ -66,3 +66,14 @@ test('no pose asks for more than a real ankle, knee or back can give',()=>{
     r.dispose();
   }
 });
+
+test('the back bends as a curve and still puts the neck where the pose wants it',()=>{
+  const r=makeRider({sport:'ski'}),e=new THREE.Euler(),bones=()=>{let s;r.root.traverse(o=>{if(o.isSkinnedMesh)s=o.skeleton.bones;});return s;};
+  const pitch=n=>e.setFromQuaternion(bones()[n].quaternion,'YXZ').x;
+  for(const lean of [.3,-.3]){
+    r.pose({float:1,crouch:.5,lean});const back=r.touch.body.back*Math.PI/180,parts=[0,10,11,1].map(pitch);
+    for(let i=1;i<4;i++)assert.ok(Math.abs(parts[i])>Math.abs(parts[i-1]),'each part bends further: '+parts);
+    const {neck,hip}=r.joints(),line=Math.atan2(neck.z-hip.z,neck.y-hip.y);assert.ok(Math.abs(line-back)<.09,'neck line '+line+' wanted '+back);
+  }
+  r.dispose();
+});

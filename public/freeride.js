@@ -668,14 +668,23 @@ export function animateRide(p,r,course){
   // Nobody holds still: the weight drifts from foot to foot and the eyes wander, on clocks that never quite line up.
   const drift=(Math.sin(p.sway*.31)+.6*Math.sin(p.sway*.73+1.3))/1.6*(air||rail?0:1), gaze=(Math.sin(p.sway*.17+2)+.7*Math.sin(p.sway*.41))/1.7*(air||rail?0:1);
   // As one turn ends and the next begins, the pole on the new inside reaches forward and touches the snow.
-  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0}, gone=p.sway-m.sway;
+  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0}, gone=p.sway-m.sway;
+  // Joints fire in order. Landing, the knees give first and the back folds after them. Popping, the chest rises first and the legs push last.
+  // `snap` is how far the legs are ahead of the back: + while they fold, - while they push.
+  if(gone>0){const dt=Math.min(.1,gone/(2.8+p.v*.15));m.flex+=(p.flex-m.flex)*(1-Math.exp(-6*dt));
+    // Shoulders start a turn or a spin and the feet follow. They come back square in time to land.
+    const want=air?clamp(p.spin*.05,-.45,.45)*clamp(p.left*3.5-.35,0,1):board&&!rail?clamp(p.rate*.22,-.24,.24):0;
+    m.lead+=(want-m.lead)*(1-Math.exp(-9*dt));
+    const quick=p.flex-m.flex, arms=p.windup?-.5:clamp(-quick*(quick<0?4:1.6),-.5,1)*(1-tuck);
+    m.swing+=(arms-m.swing)*(1-Math.exp(-14*dt));}
+  const snap=clamp(p.flex-m.flex,-.4,.4), tight=air?clamp(Math.abs(p.spin)/10,0,1)*clamp(p.left*4-.6,0,1):0;
   if(gone>0){const speed=clamp((p.edge-m.edge)/gone*2.8,-3,3);m.to+=(speed-m.to)*Math.min(1,gone*3);m.edge=p.edge;m.sway=p.sway;}
   const touch=r.o.poles&&!board&&!air&&!rail&&!back&&!tuck?clamp(Math.abs(m.to)-.35,0,1)*Math.exp(-(((p.edge+Math.sign(m.to)*.12)/.3)**2))*clamp((p.v-3)/3,0,1):0;
   const pose={
-    crouch:p.flex+breath+.2*sit, arms:p.arm+breath+.03*drift+(rail?.5*Math.abs(p.tip):0)+.4*sit,wide:rail?1:.42+.65*Math.abs(stride)+wedge*1.5,
+    crouch:p.flex+breath+.2*sit, arms:p.arm+breath+.03*drift+(rail?.5*Math.abs(p.tip):0)+.4*sit-.4*tight,wide:rail?1:.42+.65*Math.abs(stride)+wedge*1.5,
     edge:toe,back,sway:board?0:-stride*.1,plant:[m.to>0?touch:0,m.to<0?touch:0],hipX:board?.006*drift:stride*.085+.009*drift+(rail?p.tip*.05:0)-lean*.03*(back?-1:1),wedge:wedge*.36,
     skate:stride,footZ:[stride*.21-.07*back,-stride*.21+.07*back],lift:[0,0],
-    push:r.o.poles?push:0,beat,lean:.28*tuck+.3*over+.1*push,shift:0,tuck,
+    push:r.o.poles?push:0,beat,lean:.28*tuck+.3*over+.1*push-Math.min(.22,Math.abs(snap)*1.1),shift:0,tuck,swing:m.swing,
     // The upper body stays taller than the skis in a turn and counters a wobble on a rail.
     tilt:rail?p.tip*.42:board?lean*.25*side:lean*.62*(back?-1:1)-stride*.17-.02*drift, twist:board?0:rail?-.78*Math.sin(p.yaw):(back?.5:-p.turn*.45-stride*.16)+.035*drift,
     look:.09*gaze+(board?side*1.05:rail?-.72*Math.sin(p.yaw):Math.cos(p.heading)<0?1.2:clamp(p.rate*.32,-.5,.5)),
@@ -684,14 +693,15 @@ export function animateRide(p,r,course){
   // Follow the slope at each boot, leaving the torso free to absorb the
   // difference. On a board the feet share a deck, never two separate lifts.
   const weight=p.press, lateral=Math.sin(p.yaw), forward=Math.cos(p.yaw);
-  const counter=clamp(p.pivotRate*.09+p.spin*.024,-.48,.48);
+  const counter=clamp(p.pivotRate*.09,-.48,.48);
   pose.press=weight;
   // A sideways press contacts the narrow steel directly under the loaded
   // foot. The lower tip can hang below the top, unlike a press on snow.
   pose.crossRail=rail?Math.abs(lateral)*clamp(1-p.rail.w/1.3,0,1):0;
   pose.arms+=.22*Math.abs(weight);
   pose.twist-=counter;
-  pose.look+=counter*1.4;
+  pose.look+=counter*1.4+m.lead*.7;
+  pose.twist+=m.lead;
   pose.hipX+=board?side*weight*.119:0;
   pose.shift=board?0:weight*.15;
   pose.lean+=board?0:weight*.12;
