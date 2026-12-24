@@ -95,10 +95,11 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
   function lens() { me?.inside(firstView()||actionView()&&fromInside(action)||!!demo?.eye); const near = demo?.eye ? .025 : firstView() || actionView() ? .05 : .15; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); } }
   /* Recording and replays. `tape` is the line being recorded. `reel` is one being played back: the ride physics rest, and the
      recorded state goes through the same rider, snow and cameras instead. */
-  let tape=null, reel=null, forced=null;
+  let tape=null, reel=null, forced=null, worn=null; // `worn` is the clip's action camera settings now in use
   function endTape(){if(!tape)return null;const take=tape.done();tape=null;taped?.(take);return take;}
   function rerun(f){
     const dt=f.dt;
+    if(f.shot&&f.shot!==worn){const now=ACTIONCAM.clean(f.shot);worn=f.shot;if(JSON.stringify(now)!==JSON.stringify(action)){action=now;f.cut=true;lens();}}
     if(f.cam!==view){view=f.cam;lens();f.cut=true;}
     gaze.a=f.look[0];gaze.e=f.look[1];gaze.idle=9;
     const was=P.surface;
@@ -264,18 +265,18 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
     action(o) { if (o) { action = ACTIONCAM.clean(o); snap = true; lens(); if (!running && me && view === 'action') once(); } return { ...action }; },
     // Start or stop recording the line. What was recorded goes to `taped`, or nothing if it was too short to keep.
     record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) tape = makeTape({ run: where, rider: structuredClone(me.o) }, bots.length); return 0; },
-    /* Play a take back. `on.step(seconds)` says what to show next: {src, dt, cut, cam, look}. `film(null)` puts the live ride back. */
+    /* Play a take back. `on.step(seconds)` says what to show next: {src, dt, cut, cam, look, shot}, where `shot` is the action camera's settings. `film(null)` puts the live ride back. */
     film(take, on) {
       if (!take) {
-        if (!reel) return; const { live, was } = reel; reel = null; forced = null;
+        if (!reel) return; const { live, was, set } = reel; reel = null; forced = worn = null; action = set;
         bots.forEach((b, i) => { b.p = live.bots[i]; }); if (where !== live.run) this.setRun(live.run); else { Object.assign(P, live.P); P.runners = live.P.runners; mountain.build(P.s - 60, P.s + 130); }
-        left?.removeFromParent(); left = null; view = was; gaze.a = gaze.e = 0; snap = true; tp.fill(0); lastMark = null; size(); return;
+        left?.removeFromParent(); left = null; view = was; lens(); gaze.a = gaze.e = 0; snap = true; tp.fill(0); lastMark = null; size(); return;
       }
       if (this.record() !== null) endTape();
-      const live = reel?.live || { run: where, P: { ...P, runners: P.runners.map(r => ({ ...r })), holds: { ...P.holds } }, bots: bots.map(b => b.p) }, was = reel?.was || view;
+      const live = reel?.live || { run: where, P: { ...P, runners: P.runners.map(r => ({ ...r })), holds: { ...P.holds } }, bots: bots.map(b => b.p) }, was = reel?.was || view, set = reel?.set || action;
       reel = null; mode = 'ride'; if (take.run !== where) this.setRun(take.run); else this.ride();
       this.setMe(take.rider); bots.forEach((b, i) => { b.p = spawn(course, 0, 0); b.r.root.visible = false; });
-      reel = { live, was, on, me: makePlayer(take.me), bots: take.bots.map(makePlayer) }; size();
+      reel = { live, was, set, on, me: makePlayer(take.me), bots: take.bots.map(makePlayer) }; size();
     },
     shoot(seconds) { draw(seconds); }, size(w, h) { forced = w ? [w, h] : null; size(); },
     look(x, y) { gaze.x = x; gaze.y = y; },
