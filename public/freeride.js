@@ -91,6 +91,8 @@ function guardEdges(p,course,oldX){
 }
 /* The pop pad. On snow, touching it pops straight away: no loading. Tuck first and your legs are already bent, so you
    spring higher. Keep the thumb down and slide it, and the same thumb grabs. In the air the pad is a dial seen from above. */
+// A press this close to landing, in seconds, is meant for the snow: it pops the moment you touch down.
+export const SOON=.3;
 export function loadPad(p,x,y,course,tweak=false){
   if(p.foot||p.fix)return;
   const sliding=p.held, far=Math.hypot(x,y);
@@ -104,7 +106,7 @@ export function loadPad(p,x,y,course,tweak=false){
     p.carry=false;p.again=p.airTime-p.liftAt<.38;p.sector=null;p.restFor=0;
     if(!p.popped && p.airTime<.13 && !p.fromRail){ // a hair late off the lip still helps a little
       p.popped=true;p.vy+=power(p)*.55;p.carry=true;announce(p,'Late pop');
-    } else if(p.left<.15 && far<.42 && !p.grabs.length)p.buffer=.17;
+    } else if(p.left<SOON && p.airTime>.1 && far<.42)p.buffer=SOON;
   }
   p.held=true;p.hand=x;p.weight=y;
   if(far>.42)aimGrab(p,Math.round(Math.atan2(x,y)/(pi/4)+8)%8,tweak);
@@ -114,6 +116,7 @@ export function loadPad(p,x,y,course,tweak=false){
 function aimGrab(p,sector,tweak=false){
   if(sector===p.sector && (!tweak||p.tweaked))return;
   const both=tweak || p.again && sector===p.lastSector;
+  if(sector!=='rest')p.buffer=0; // it was a grab after all
   p.tweaked=both;
   p.sector=p.lastSector=sector;p.again=false;
   const {rest,ring}=dial(p.board), pair=sector==='rest'?rest:ring[sector];
@@ -252,6 +255,8 @@ export function pop(p,course){
 }
 // Lifting the thumb lets go of the grab. A second quick push in the same direction is the double tap.
 export function release(p){
+  // `spent` counts too: a press held through a landing still has to be let go, or every later pop is ignored.
+  if(!p.held&&!p.flick&&!p.spent)return;
   const spent=p.spent;
   p.spent=p.flick=false;p.held=false;p.weight=p.hand=0;
   if(spent||p.surface!=='air')return;
@@ -338,7 +343,7 @@ function contact(p,course,rail,rideOn=false){
   p.flick=false;p.gasReady=p.gas>-.3;p.slide=.32;p.popped=true;
   p.surface=rail?(rail.box?'box':'rail'):'snow';
   p.turn=way;p.heading=Math.round((p.yaw-way)/(rail?pi/2:pi))*(rail?pi/2:pi);p.pitch=p.spin=p.flip=p.lean=p.axis=0;
-  const again=p.buffer>0 && !miss && !p.slip;p.slip=false;p.buffer=0;
+  const again=p.buffer>(rail?SOON-.17:0) && !miss && !p.slip;p.slip=false;p.buffer=0;
   if(again){p.y=rail?course.railY(rail,p.s):course.height(p.s,p.x);pop(p,course);}
 }
 // Left thumb in the air. Sideways spins, up and down flips, and the diagonals in

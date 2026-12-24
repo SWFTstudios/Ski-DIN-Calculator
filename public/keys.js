@@ -25,7 +25,7 @@ const KEYS={
   ]
 };
 function makeKeys(act){
-  const down=new Map(), CHORD=.045, LIP=.24, ARROWS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+  const down=new Map(), CHORD=.045, LIP=.24, SOON=.3, ARROWS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
   const tapped=new Set(), glance=new Set(); // glance: arrows pressed while standing: they look around, and never turn into a grab
   let clock=0, x=0, y=0, driving=false, popped=false, hand=false, grab=null, want=null, wantAt=0, looking=false, fresh=false, plan=null;
   const on=c=>down.has(c), axis=(a,b)=>+on(a)-+on(b), shift=()=>on('ShiftLeft')||on('ShiftRight');
@@ -70,8 +70,9 @@ function makeKeys(act){
       const before=grab;
       if(!want)grab=null;else if(clock-wantAt>=CHORD)grab=want;
       if(before&&!grab){act.release();hand=false;}
+      if(popped&&grab&&p.left<SOON)p.buffer=SOON; // still grabbing, but that press is for the snow
       if(grab){const [gx,gy]=grab.split(',').map(Number),n=Math.hypot(gx,gy);act.load(gx/n,gy/n,hard);hand=true;}
-      else if(popped){if(hand)act.release();act.load(0,0,hard);hand=true;}
+      else if(popped){act.release();act.load(0,0,hard);hand=true;}
       else if(hand&&on('Space')){if(air)act.load(0,0,hard);}
       else if(hand){act.release();hand=false;}
       popped=false;

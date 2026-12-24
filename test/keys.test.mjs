@@ -25,6 +25,23 @@ test('Space pops once, however long you hold it, and a very quick tap still coun
   const {p,k,go,land}=rig();k.press('Space');go(.1);assert.equal(p.surface,'air');land();go(1);assert.equal(p.surface,'snow');
   k.lift('Space');go(.05);k.press('Space');k.lift('Space');go(.05);assert.equal(p.surface,'air');
 });
+test('Space held through a landing pops again on the very next press',()=>{
+  for(const board of [false,true]){
+    const {p,k,go,land}=rig({board});k.press('Space');go(.1);assert.equal(p.surface,'air');land();go(.2);k.lift('Space');go(.1);
+    for(let i=0;i<5;i++){k.press('Space');go(.05);assert.equal(p.surface,'air','press '+i);land();go(.1);k.lift('Space');go(.1);}
+  }
+});
+test('Space pressed just before touching down pops on landing, even after or during a grab',()=>{
+  for(const early of [.05,.15,.25])for(const grab of ['','done','held']){
+    const {p,k,go}=rig({up:3});if(grab){k.press('ArrowRight');go(.3);if(grab==='done')k.lift('ArrowRight');}
+    go(5,()=>p.left<early);assert.equal(p.surface,'air');k.press('Space');
+    const was=p.stats.falls;let landed=false,again=false;for(let i=0;i<40;i++){if(i===2)k.lift('Space');const t=p.airTime;go(1/60);if(p.airTime<t){landed=true;if(p.surface==='air')again=true;}}
+    assert.ok(landed&&again,early+' '+grab);assert.equal(p.stats.falls,was);
+  }
+});
+test('A press high in the air is a grab, not a pop saved for later',()=>{
+  const {p,k,go,land}=rig({up:4});go(.1);k.press('Space');go(.05);k.lift('Space');land();assert.equal(p.surface,'snow');go(.3);assert.equal(p.surface,'snow');
+});
 test('Spins, flips, corks, rodeos and mistys all have keys',()=>{
   for(const [codes,name] of [[['KeyA'],/^Left \d+°/],[['KeyD'],/^Right \d+°/],[['KeyW'],/^(Double f|F)ront flip/],[['KeyS'],/^(Double b|B)ackflip/],[['KeyS','KeyA'],/^Left cork/],[['KeyW','KeyD'],/^Right bio/],[['KeyQ'],/^Left (rodeo|flatspin)/],[['KeyE'],/^Right (rodeo|flatspin)/],[['KeyE','KeyW'],/^Right misty/]]){
     const {p,k,go,land}=rig({up:4});codes.forEach(k.press);go(.62);codes.forEach(k.lift);land();assert.match(p.msg,name,codes.join('+'));
