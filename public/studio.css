@@ -24,7 +24,7 @@ body[data-view=replay] :is(#canvas,#over){grid-area:1/1;width:min(100cqw,100cqh*
 .desk{position:absolute;inset:auto 0 0;height:var(--desk);overflow-y:auto;padding:10px 12px calc(16px + env(safe-area-inset-bottom,0px));display:grid;grid-auto-rows:max-content;gap:10px;align-content:start}
 .stTop{position:sticky;top:-10px;z-index:2;display:grid;gap:10px;margin:-10px -12px 0;padding:10px 12px 6px;background:var(--bg)}
 .desk .stRow{display:flex;align-items:center;gap:6px}
-.desk .stRow button{padding:6px 14px}#stPlay{min-width:84px}#stTime{flex:1;text-align:center;font-variant-numeric:tabular-nums;font-size:15px}
+.desk .stRow button{padding:6px 12px}#stPlay{min-width:74px}#stTime{flex:1;text-align:center;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
 #stLine{position:relative;height:52px;touch-action:none;cursor:pointer;margin:0 4px}
 #stClips{display:flex;gap:2px;height:100%}
 #stClips span{display:grid;place-items:center;min-width:2px;overflow:hidden;border-radius:6px;background:var(--pale);border:2px solid transparent;font-size:12px}

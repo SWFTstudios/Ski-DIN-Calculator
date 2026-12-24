@@ -53,7 +53,7 @@ function makeStudio(app){
   const W=()=>app.world(), here=()=>EDIT.at(edit,t), total=()=>EDIT.length(edit);
   let unsaved=null;
   const flush=()=>{clearTimeout(saveAt);const x=unsaved;unsaved=null;if(x)TAKES.put(x).catch(()=>say('This browser couldn’t save your edit. Save the video before you leave.'));};
-  const store=()=>{if(unsaved!==take)flush();unsaved=take;clearTimeout(saveAt);saveAt=setTimeout(flush,250);};
+  const store=later=>{if(unsaved!==take)flush();unsaved=take;clearTimeout(saveAt);if(later)saveAt=setTimeout(flush,250);else flush();};
 
   /* The world asks for one picture: which moment of the ride, from where, and how much time has passed since the last. */
   function step(real){
@@ -166,7 +166,7 @@ function makeStudio(app){
       <label class="opt"><span>Opening title</span><input id="stTitle" maxlength="40" autocomplete="off" placeholder="None" value="${app.esc(edit.title)}"></label>
       <button data-drop="1">Delete this line</button>`;
     let typed=false;
-    $('stTitle').oninput=e=>{const v=e.target.value;if(!typed){typed=true;change(()=>{edit.title=v;});}else{edit.title=v;take.edit=edit;store();refresh();}};
+    $('stTitle').oninput=e=>{const v=e.target.value;if(!typed){typed=true;change(()=>{edit.title=v;});}else{edit.title=v;take.edit=edit;store(true);refresh();}};
     mark();
   }
   const mark=()=>[...$('stClips').children].forEach((el,i)=>el.classList.toggle('on',i===shown));

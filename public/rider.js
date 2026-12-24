@@ -267,7 +267,7 @@ export function makeRider(o) {
       let to = p.foot ? at(s * (R.sh + (.035 + .17 * flap) * H), L.torso * (-.07 + .6 * flap) + uneven * .012 * H, .045 * H)
         : board ? at(s * (R.sh + (.045 + .05 * flap + .15 * flap * flap + .035 * lead) * H), L.torso * (.1 + .11 * lead + .15 * flap + .5 * flap * flap), (.1 + .035 * lead - .06 * flap - .05 * Math.min(0, toe) - .05 * Math.max(0, toe)) * H)
         : at(s * (R.sh + (.03 + .05 * flap + .18 * flap * flap) * H), L.torso * (.28 + .1 * flap + .36 * flap * flap) + uneven * .03 * H, (.2 - .1 * flap * flap + uneven * .025) * H);
-      if (back_) to.lerp(at(s * (R.sh + (.05 + .09 * flap) * H), L.torso * (s > 0 ? .16 : .38), H * (s > 0 ? -.03 : .17)), back_ * .8); // riding backwards: open on the side you look over
+      if (back_) to.lerp(at(s * (R.sh + (.05 + .09 * flap) * H), L.torso * (s * (p.over || 1) > 0 ? .16 : .38), H * (s * (p.over || 1) > 0 ? -.03 : .17)), back_ * .8); // riding backwards: open on the side you look over
       if(p.counter){
         to.y+=s*p.counter*.11;
         to.z-=p.counter*H*(.12+s*.035);
