@@ -63,7 +63,7 @@ export function frame(cam, r, part, phase, target, floor, blocked) {
     const left = (['shoulders', 'arms'].includes(part) ? p.chest : p.left).clone(), front = V().crossVectors(left, p.up).normalize(); if (left.y * l < -.25) left.negate();
     const feet = p.feet[0].clone().lerp(p.feet[1], .5), top = p.neck;
     focus = part === 'ankles' ? feet.clone().lerp(p.knees[0].clone().lerp(p.knees[1], .5), .35) : part === 'knees' ? p.knees[0].clone().lerp(p.knees[1], .5) : part === 'hips' ? p.hip.clone().lerp(feet, .25) : part === 'core' ? p.hip.clone().lerp(top, .5) : part === 'shoulders' ? top.clone().lerp(p.hip, .25) : top.clone().lerp(p.hip, .45);
-    const stand = s => cam.position.copy(focus).add(left.clone().multiplyScalar(l * s).addScaledVector(p.up, u).addScaledVector(front, f).normalize().multiplyScalar(far * H * 1.12));
+    const stand = s => cam.position.copy(focus).add(left.clone().multiplyScalar(l * s).addScaledVector(p.up, u).addScaledVector(front, f).normalize().multiplyScalar(far * H * (part === 'ankles' ? 1.24 : 1.14)));
     // A ramp or a rail in between? Try from the other side.
     stand(1); if (blocked(focus, cam.position)) { stand(-1); if (blocked(focus, cam.position)) stand(1); }
   }

@@ -12,8 +12,8 @@ const cache = new Map();
 /* How each piece is cut, in body heights. Everything is worn a few sizes up. hem: where the jacket ends, box: how far it stands off the waist, wide: the shoulders,
    sleeve: the arms. For pants, seat: how low the crotch hangs, leg: the thickness at thigh, knee, shin and cuff, long: how far the cuff drops past the ankle, stack: how deep it folds over the boot. */
 export const FIT = {
-  hoodie: { hem: -.14, box: .006, wide: .004, sleeve: .009 }, shell: { hem: -.19, box: .008, wide: .004, sleeve: .009 }, anorak: { hem: -.16, box: .009, wide: .004, sleeve: .009 }, puffer: { hem: -.105, box: .019, wide: .012, sleeve: .017 },
-  flannel: { hem: -.175, box: .005, wide: .002, sleeve: .006 }, sherpa: { hem: -.115, box: .012, wide: .008, sleeve: .013 }, knit: { hem: -.12, box: .003, wide: .002, sleeve: .006 }
+  hoodie: { hem: -.105, box: .006, wide: .004, sleeve: .009 }, shell: { hem: -.145, box: .008, wide: .004, sleeve: .009 }, anorak: { hem: -.12, box: .009, wide: .004, sleeve: .009 }, puffer: { hem: -.08, box: .017, wide: .012, sleeve: .017 },
+  flannel: { hem: -.135, box: .005, wide: .002, sleeve: .006 }, sherpa: { hem: -.085, box: .012, wide: .008, sleeve: .013 }, knit: { hem: -.09, box: .003, wide: .002, sleeve: .006 }
 }, PANTS = {
   cargo: { seat: .03, leg: [.066, .068, .075, .086], long: 1.17, stack: .008 }, denim: { seat: .035, leg: [.067, .073, .083, .096], long: 1.2, stack: .01 }, work: { seat: .03, leg: [.066, .07, .078, .089], long: 1.18, stack: .008 },
   sherpa: { seat: .025, leg: [.067, .07, .075, .08], long: 1.12, stack: .007 }, stripe: { seat: .025, leg: [.064, .066, .071, .08], long: 1.17, stack: .008 }
@@ -22,7 +22,7 @@ export const FIT = {
 export function sculpt(H, g, L, R, cutOf, legsOf) {
   const F = fitOf(cutOf, legsOf), key = [H, g].map(n => n.toFixed(2)).concat(Object.values(F)).join(); if (cache.has(key)) return cache.get(key);
   const w = Math.sqrt(g), sh = R.sh * 1.12, limb = (x, y, a, l) => ({ x, y, dx: Math.sin(a), dy: -Math.cos(a), l });
-  const thigh = limb(R.hipW, 0, SPLAY, L.thigh), shin = limb(thigh.x + thigh.dx * thigh.l, thigh.y + thigh.dy * thigh.l, SPLAY, L.shin), upper = limb(sh, L.torso * .86, ARM, L.up), fore = limb(upper.x + upper.dx * upper.l, upper.y + upper.dy * upper.l, ARM, L.fore);
+  const thigh = limb(R.hipW, 0, SPLAY, L.thigh), shin = limb(thigh.x + thigh.dx * thigh.l, thigh.y + thigh.dy * thigh.l, SPLAY, L.shin), upper = limb(sh, L.torso * .9, ARM, L.up), fore = limb(upper.x + upper.dx * upper.l, upper.y + upper.dy * upper.l, ARM, L.fore);
   const on = (b, x, y) => ((x - b.x) * b.dx + (y - b.y) * b.dy) / b.l; // how far along a limb, 0 at the top joint
   // A limb with a radius that changes along it: r is a list of [where, thickness]
   const cone = (b, x, y, z, r, ox = 0, oz = 0) => { const t = clamp(on(b, x, y), r[0][0], r.at(-1)[0]); let i = 1; while (i < r.length - 1 && t > r[i][0]) i++; const k = clamp((t - r[i - 1][0]) / (r[i][0] - r[i - 1][0])), q = mix(r[i - 1][1], r[i][1], k * k * (3 - 2 * k)) * H; return Math.hypot(x - b.x - b.dx * b.l * t - ox * H, y - b.y - b.dy * b.l * t, z - oz * H) - q; };
@@ -47,8 +47,8 @@ export function sculpt(H, g, L, R, cutOf, legsOf) {
     top = smin(top, egg(x, y, z, .05 * w, T * .8, -.032, .05, .062, .036), .04 * H);          // shoulder blades
     top = smin(top, egg(x, y, z, sh / H * .5, T * .97, -.008, .066, .024, .034), .045 * H); // slope of the neck into the shoulder
     top = smin(top, egg(x, y, z, 0, -.05, -.006, .116 * w + bx, .13 + Math.max(0, -.1 - hem) * 1.3, .1 * g + bx * .8), .06 * H);           // jacket over the hips
-    let arm = cone(upper, x, y, z, [[0, .05 * w + sl * .6], [.35, .049 * w + sl], [1, .046 * w + sl]]);
-    arm = smin(arm, cone(fore, x, y, z, [[0, .046 * w + sl], [.3, .046 * w + sl], [.8, .045 + sl], [1.02, .037 + sl * .5]]), .02 * H);
+    let arm = cone(upper, x, y, z, [[0, .043 * w + sl * .5], [.35, .041 * w + sl * .8], [1, .037 * w + sl]]);
+    arm = smin(arm, cone(fore, x, y, z, [[0, .037 * w + sl], [.3, .037 * w + sl], [.8, .036 + sl], [1.02, .03 + sl * .5]]), .02 * H);
     arm = Math.max(arm, (on(fore, x, y) - .99) * fore.l); // open at the wrist
     top = smin(top, arm, .028 * H) - .01 * H;
     const e = on(fore, x, y); top -= .002 * H * (Math.sin((x + y) / H * 150) * ease(.7, 1, on(upper, x, y)) * ease(.45, .1, e) + 3.2 * Math.sin(e * 25 + z / H * 20) * ease(.35, .75, e) * ease(sh * 1.2, sh * 1.6, x) + Math.sin(h * 130 + x / H * 40) * ease(.13, .05, h) * ease(-.03, .02, h) + 2 * Math.sin(h * 62 + Math.sin(x / H * 26 + z / H * 12) * 1.6) * ease(.17, .02, h) * ease(hem, hem + .05, h));
