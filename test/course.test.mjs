@@ -34,5 +34,5 @@ test('Joint readings come from the posed rider',()=>{
 });
 test('Every file the app loads is served and saved for offline use',()=>{
   const worker=readFileSync('src/worker.js','utf8'),sw=readFileSync('public/sw.js','utf8');
-  for(const f of ['rider','freeride','world','course','mountain','body','coach'])for(const text of [worker,sw])assert.ok(text.includes(`'/${f}.js'`),f);
+  for(const f of ['rider','freeride','world','course','mountain','body','coach','keys','views'])for(const text of [worker,sw])assert.ok(text.includes(`'/${f}.js'`),f);
 });

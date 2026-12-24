@@ -3,6 +3,7 @@
 A phone-first web app for skiers and snowboarders. Live at https://ski-din-calculator.elombe.workers.dev
 
 - **Mountain**: one run of about a kilometre and 190 m of drop, from the start to the lodge, with jumps in three sizes, rollers, a side hit, a step-down and nine rails and boxes. Push the steering pad up to start, then gravity takes over. Up tucks, down brakes, sideways carves. Tap the other pad to pop. Its grab names show faintly on the snow and light up in the air, where that thumb is the grab hand and the steering thumb turns the body. On rails a balance bar appears: keep the dot in the middle. Robot riders use the same physics, come and go, and leave you room. The menu switches sports, equips poles, mirrors the pads and drops you in above any feature.
+- **Keyboard**: on a computer, WASD moves the body (carve and tuck, then spin and flip in the air), Space pops, and one press of an arrow pops and grabs (before a jump it waits for the lip). Standing still or walking, the arrows look around. 1 to 4 or C change the camera, B does your boots, F steps out of the skis so you can walk, H lists every key. Phones have the camera, boots and skis in the ride menu.
 - **Tricks**: 233 tricks and techniques with loopable chapters, progress, clips and related references. **Body position** gives a cue for head, shoulders, arms, core, hips, knees and ankles at each moment of a trick, freezes the 3D rider there, lights up the part you tap and shows its joint angles.
 - **Gear**: ski DIN calculator, boot and ski library, ski fit and binding setup.
 - **Me**: your rider, attributes, bag of tricks and clips.
@@ -24,6 +25,8 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/wardrobe.js` | The list of every skin and piece. Add one here, then run `node tools/thumbs.mjs` to redraw its picture |
 | `public/coach.js` | Body position cues for each phase, for skis and snowboard |
 | `public/freeride.js` | The ride physics in metres, seconds and kilograms: gravity, drag, friction, pops, landings, rail balance, scoring, and the robots' decisions |
+| `public/keys.js`, `keys.css` | Keyboard riding: turns held keys into the same signals as the two pads, plus the shortcuts, hint bar and key list |
+| `public/views.js` | Free Ride cameras: first person, near, middle and far |
 | `public/course.js` | The shape of the mountain: slope, bends, every jump and rail. Add a feature with one line in `MOUNTAIN`. |
 | `public/mountain.js` | How the mountain looks: snow, trees, peaks, lift, lodge. Everything is drawn in code, no image downloads. |
 | `public/world.js` | The 3D stage: camera, demos, snow spray, robots |
