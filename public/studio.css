@@ -1,0 +1,48 @@
+/* The red dot on the ride screen, and the replay studio. */
+#rec{position:absolute;z-index:2;top:calc(var(--safe) + 52px);right:max(12px,env(safe-area-inset-right));display:flex;gap:6px}
+#rec button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:var(--edge);border-radius:22px;background:var(--glass);color:#fff;font:700 14px Archivo,system-ui;font-variant-numeric:tabular-nums}
+#rec [hidden]{display:none}
+#recDot i{width:12px;height:12px;border-radius:50%;border:2px solid #fff}
+#recDot.on i{background:#ff3b30;border-color:#ff3b30;animation:rec 1.4s infinite}
+@keyframes rec{50%{opacity:.35}}
+@media(max-width:899px){#rec{flex-direction:column-reverse;align-items:flex-end}#v-ride #runInfo{margin:8px 12px;max-width:calc(100% - 136px)}}
+@media(prefers-reduced-motion:reduce){#recDot.on i{animation:none}}
+@media(max-width:1199px) and (hover:hover) and (pointer:fine){#rec{right:150px}}
+@media(min-width:900px){#rec{top:86px;right:20px}#rec button{border:0;border-radius:8px;background:#14181b}}
+@media(min-width:900px) and (max-width:1279px) and (hover:hover) and (pointer:fine){#rec{right:172px}}
+
+body[data-view=replay]{overflow:hidden;--desk:min(46dvh,392px);--head:calc(58px + env(safe-area-inset-top,0px))}
+body[data-view=replay] .dock,body[data-view=replay] #labels{display:none}
+body[data-view=replay] #v-replay{display:block;animation:none}
+body[data-view=replay] #stage{inset:var(--head) 0 var(--desk);height:auto;background:#0c0f11;display:grid;place-items:center;container-type:size;z-index:1}
+body[data-view=replay] :is(#canvas,#over){grid-area:1/1;width:min(100cqw,100cqh*var(--ar,1.78));height:min(100cqh,100cqw/var(--ar,1.78))}
+#over{display:block;touch-action:none;cursor:grab;z-index:1}#over[hidden]{display:none}
+#v-replay{position:fixed;inset:0;color:var(--ink);background:var(--bg)}
+#v-replay header{position:absolute;inset:0 0 auto;height:var(--head);display:flex;align-items:center;gap:8px;padding:env(safe-area-inset-top,0) 10px 0}
+#v-replay header select{flex:1;min-width:0;padding:0 8px}
+#stBack{font-size:26px;line-height:1;padding:0 14px 4px}
+.desk{position:absolute;inset:auto 0 0;height:var(--desk);overflow-y:auto;padding:10px 12px calc(16px + env(safe-area-inset-bottom,0px));display:grid;grid-auto-rows:max-content;gap:10px;align-content:start}
+.stTop{position:sticky;top:-10px;z-index:2;display:grid;gap:10px;margin:-10px -12px 0;padding:10px 12px 6px;background:var(--bg)}
+.desk .stRow{display:flex;align-items:center;gap:6px}
+.desk .stRow button{padding:6px 14px}#stPlay{min-width:84px}#stTime{flex:1;text-align:center;font-variant-numeric:tabular-nums;font-size:15px}
+#stLine{position:relative;height:52px;touch-action:none;cursor:pointer;margin:0 4px}
+#stClips{display:flex;gap:2px;height:100%}
+#stClips span{display:grid;place-items:center;min-width:2px;overflow:hidden;border-radius:6px;background:var(--pale);border:2px solid transparent;font-size:12px}
+#stClips .on{border-color:var(--link)}
+#stMarks i{position:absolute;bottom:7px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--ink);pointer-events:none}
+#stHead{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--go);pointer-events:none}
+#stNote{margin:0;font-size:14px}#stNote:empty{display:none}
+.desk .tools{display:flex;gap:6px;overflow-x:auto;margin:0 -12px;padding:0 12px;scrollbar-width:none}.desk .tools button{flex:none;padding:6px 13px;font-size:14px}
+#stOpts{display:grid;gap:8px}#stOpts h3{margin:6px 0 0;font-size:16px}#stOpts p{margin:0;font-size:14px}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;font-weight:600}.opt .seg button{padding:6px 11px;font-size:14px}.opt input{min-width:0;width:min(60vw,260px);font-size:16px}
+@media(max-width:420px){.opt:not(label){flex-direction:column;align-items:stretch;gap:4px}.opt .seg button{flex:1;padding:6px 4px}}
+#stUndo:disabled{opacity:.45;cursor:default}
+#sheet progress{width:100%;height:12px;accent-color:var(--go);margin:4px 0 16px}
+#sheet a.btn{border:1px solid var(--line);color:var(--ink)}#sheet a.btn.main{color:#fff}
+@media(min-width:900px),(orientation:landscape) and (max-height:560px){
+  body[data-view=replay]{--desk:clamp(300px,34vw,440px)}
+  body[data-view=replay] #stage{inset:var(--head) var(--desk) 0 0}
+  .desk{inset:var(--head) 0 0 auto;width:var(--desk);height:auto;box-sizing:border-box;padding:14px 18px}
+  .desk .tools{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+  .opt{flex-direction:column;align-items:stretch!important;gap:4px}.opt .seg button{flex:1;padding:6px 4px}.opt input{width:100%;box-sizing:border-box}
+}

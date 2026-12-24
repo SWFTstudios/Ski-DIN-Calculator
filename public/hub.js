@@ -29,7 +29,7 @@ let W = null, view = '', trickId = '', paused = false, clips = [], guest = null,
 const localClips = () => clips.filter(c => !c.owner || c.owner === ACCOUNT.owner()), patchClip = async (id, f) => { await CLIPS.patch(id, f); const c = clips.find(c => c.id === id); if (c) Object.assign(c, f); };
 // redraw without closing the clips drawer the person has open
 const redrawClips = () => { if (view === 'me') { if (!document.activeElement?.closest?.('[data-acct=profile]')) drawMe(); } else if (view === 'trick') { const open = $('clipMsg')?.closest('details').open; drawTrick(); $('clipMsg').closest('details').open = open; } };
-const CLOUD = makeCloud({ user: () => ACCOUNT.user(), call: (...a) => ACCOUNT.call(...a), clips: localClips, bytes: id => CLIPS.bytes(id), photo: CLIPS.photo, patch: patchClip, backup: () => !!S.backup, name: c => byId[c.trick]?.name || 'clip', redraw: redrawClips });
+const CLOUD = makeCloud({ user: () => ACCOUNT.user(), call: (...a) => ACCOUNT.call(...a), clips: localClips, bytes: id => CLIPS.bytes(id), photo: CLIPS.photo, patch: patchClip, backup: () => !!S.backup, name: c => clipName(c) || 'clip', redraw: redrawClips });
 const SAFETY = makeSafety({ esc, user: () => ACCOUNT.user(), call: (...a) => ACCOUNT.call(...a), guest: () => guest, sheet: h => openSheet(h), signIn: n => ACCOUNT.signIn(n), leave: () => { shut(); guest = false; drawGuest(); redraw(); } });
 const online = c => ({ ...c, away: true, thumb: c.thumb ? `/api/clip/${c.id}/thumb` : '' });
 const myClips = () => [...localClips(), ...CLOUD.all().filter(c => !clips.some(l => l.id === c.id)).map(online)].sort((a, b) => b.at - a.at);
@@ -43,7 +43,7 @@ const BOTS = [
   { ...B('Moss', 'board', { cm: 181, kg: 80, ...KITS.puffer, jacket: '#d99a1c', second: '#d99a1c', hat: 'pom', deck: '#5f7fa8', skin: '#e0ac86' }, ['b-air', 'b-indy', 'b-fs180', 'b-fs360', 'b-5050', 'b-board']), lane: -4.5, pace: 14, air: [{ grab: 2 }, { grab: 6 }, { spin: -1, grab: 2 }] },
   { ...B('Juno', 'ski', { cm: 160, kg: 55, ...KITS.desert, jacket: '#f1f1ee', pants: '#8d7bb0', helmet: '#8d7bb0', mask: '#2b2433', hat: 'ears', extras: ['tail'], skin: '#e8bd9c' }, ['pop', '360', '360safety', '540', 'rail', '270out']), lane: 2, pace: 15, air: [{ spin: 1, grab: 2 }, { spin: -1, grab: 7 }, { grab: 4 }] },
   { ...B('Tuck', 'board', { cm: 172, kg: 90, ...KITS.night, jacket: '#1c1c20', pants: '#7a6f58', lens: '#58b04a', hat: 'bucket', extras: ['sling'], deck: '#d8632b', skin: '#6d4630', goofy: true }, ['b-air', 'b-melon', 'b-bs180', 'b-5050']), lane: -6.5, pace: 12.5, air: [{}, { grab: 6 }, { grab: 3 }] }];
-const motions = { ride: () => W.ride(), me: () => { W.show(); aimFit(); }, u: () => W.show(), trick: () => W.demo(byId[trickId].motion, (v,support) => {
+const motions = { ride: () => W.ride(), replay: () => STUDIO.open(wanted), me: () => { W.show(); aimFit(); }, u: () => W.show(), trick: () => W.demo(byId[trickId].motion, (v,support) => {
   $('timeline').value=Math.round(v*1000);
   const label=$('support');
   if(label.textContent!==support)label.textContent=support||'';
@@ -101,7 +101,7 @@ $('eyeFit').onclick=()=>{
 $('eyeToggle').onclick=()=>showEye(!pov);
 $('eyeBack').onclick=()=>selectStep(step-1);
 $('eyeNext').onclick=()=>$('next').click();
-function sync3d() { if (!W) return; document.body.dataset.view = view; const on = view !== 'tricks'; if (view==='tricks') {
+function sync3d() { if (!W) return; document.body.dataset.view = view; const on = view !== 'tricks'; if (view === 'replay') { motions.replay(); return; } if (view==='tricks') {
     W.run(false);
     W.show();
     return;
@@ -111,12 +111,12 @@ async function start3d() {
   try {
     const m = await import('./world.js'); const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    W = m.makeWorld($('canvas'), { hud, run: S.run, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, taped, run: S.run, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     sync3d(); window.lapsReady = true;
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
-const redraw = () => { if (W) { W.setMe(rider()); W.meTag.firstChild.textContent = S.name || 'You'; sync3d(); } };
+const redraw = () => { if (W && view !== 'replay') { W.setMe(rider()); W.meTag.firstChild.textContent = S.name || 'You'; sync3d(); } };
 
 /* ---------- pages ---------- */
 /* Distances in rider.js space. Short loops automatically stretch to a watchable duration. */
@@ -286,6 +286,7 @@ function hud(p){
     balance?balance+(Math.abs(p.pivotTurn)>.3?' · '+Math.round(Math.abs(p.pivotTurn)*180/Math.PI)+'°':''):
     p.done?'Bottom of the run':p.v<.1&&!p.going?(byKeys()?'Press W to start':'Push up to start'):p.gas<-.25&&p.gasReady?'Braking':p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':'Free ride';
   put('surface',paused?'Paused':rail?status:centered?'Ride on or pop':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
+  recording(p);
   put('called',p.ttl>0?p.msg:'');
   if(byKeys())drawHints(air?'air':rail?'rail':p.foot?'foot':p.v<1&&!p.done?'stopped':'snow');
   put('steerLabel',air?'Spin':rail?'Balance':loaded?'Pivot':'Steer');
@@ -299,9 +300,42 @@ function hud(p){
   const over=p.done&&p.v<1.5&&!air&&!p.foot&&!p.fix;
   if($('finish').hidden===over){$('finish').hidden=!over;if(over)drawFinish(p);}
 }
+/* Every run records itself from the first push, unless that is turned off. The red dot says so, and tapping it stops or starts. */
+let recOff=false, wanted='', lastTake='';
+const clipName=c=>c.trick==='line'?'My line':byId[c.trick]?.name;
+const STUDIO=makeStudio({
+  world:()=>W, cameras:Object.entries(KEYS.views), camera:()=>S.cam||'mid', esc,
+  sheet:(h,closed)=>{openSheet(h);if(closed)sheet.addEventListener('close',closed,{once:true});},
+  leave:()=>location.hash='ride', changed:()=>recording(),
+  keepClip:async file=>{clips.unshift(await CLIPS.add(file,'line','landed',ACCOUNT.owner()));CLOUD.run();}
+});
+function taped(take){if(take){STUDIO.add(take);lastTake=take.id;}recording();if(!$('finish').hidden)drawFinish(W.stats());}
+function recording(p){
+  if(!W)return;
+  let t=W.record();
+  if(p){
+    if(p.time<.1)recOff=false;
+    const over=p.done&&p.v<1.5&&p.surface!=='air';
+    if(t===null&&S.rec!==false&&!recOff&&!paused&&p.going&&!p.done&&p.v>.3){W.record(true);t=0;}
+    else if(t!==null&&over){W.record(false);return;}
+  }
+  const on=t!==null, dot=$('recDot'), text=on?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'REC';
+  if(dot.dataset.t!==text){dot.dataset.t=text;dot.lastElementChild.textContent=text;dot.classList.toggle('on',on);dot.setAttribute('aria-pressed',on);dot.setAttribute('aria-label',on?'Recording your line. Stop recording':'Not recording. Record your line');}
+  const none=on||!STUDIO.takes().length;if($('recWatch').hidden!==none)$('recWatch').hidden=none;
+}
+function toggleRec(){
+  if(!W||paused)return;
+  if(W.record()!==null){recOff=true;if(!W.record(false))Object.assign(W.stats(),{msg:'Too short to keep',ttl:1.65});}
+  else if(W.stats().done)Object.assign(W.stats(),{msg:'Ride again to record',ttl:1.65});
+  else{recOff=false;W.record(true);}
+  recording();
+}
+function watch(id=''){wanted=id;location.hash='replay';}
+$('recDot').onclick=toggleRec;$('recWatch').onclick=()=>watch(lastTake);
 function drawFinish(p){
   const s=p.stats, rows=[['Points',p.points],['Time',Math.floor(p.time/60)+':'+String(Math.floor(p.time%60)).padStart(2,'0')],['Top speed',Math.round(s.top*3.6)+' km/h'],['Longest air',s.air.toFixed(1)+' s'],['Tricks',s.tricks],['Rails',s.rails]];
-  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}<div class="row"><button id="again" class="main">Ride again</button><button id="toTricks">Learn a trick</button></div>`;
+  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}<div class="row">${lastTake?'<button id="rewatch" class="main">Watch and edit</button>':''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button><button id="toTricks">Learn a trick</button></div>`;
+  if(lastTake)$('rewatch').onclick=()=>watch(lastTake);
   $('again').onclick=()=>{clearPads();W.resetRun();};
   $('toTricks').onclick=()=>location.hash='tricks';
 }
@@ -328,6 +362,7 @@ function rideOptions(){
   ${options('motion','Camera motion',{auto:'System default',steady:'Steady',full:'Full'},S.calm==null?'auto':S.calm?'steady':'full')}
   ${desk?options('controls','Controls',{keys:'Keyboard',pads:'On-screen pads'},S.pads?'pads':'keys'):''}
   <button id="doBoots">Boots</button><button id="doKit">Gear</button></div>
+  <div class="settingsPair">${options('recAuto','Record my runs',{1:'Every run',0:'Only when I tap REC'},S.rec===false?0:1)}<button id="toReplay" ${STUDIO.takes().length?'':'disabled'}>Replays</button></div>
   ${desk?'<button id="allKeys">All keyboard controls</button>':''}
   <details open><summary>Practice one feature</summary>
   <label>Drop in just above<select id="spot">${[...new Set((W?.features()||[]).map(f=>f.name))].map(n=>`<option ${n===S.spot?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
@@ -364,6 +399,8 @@ function rideOptions(){
   $('doBoots').textContent=p?.loose?'Buckle boots':'Loosen boots';
   for(const [id,what] of [['doBoots','boots'],['doKit','bindings']]){$(id).disabled=!free;if(!free)$(id).title='Stop first';$(id).onclick=()=>{resume=true;shut();W[what]();};}
   $('motion').onchange=e=>{S.calm=e.target.value==='auto'?undefined:e.target.value==='steady';keep();W?.motion(S.calm);};
+  $('recAuto').onchange=e=>{S.rec=e.target.value==='1'?undefined:false;keep();};
+  $('toReplay').onclick=()=>{resume=false;shut();watch();};
   $('camView').onchange=e=>setCamera(e.target.value);
   if(desk){$('controls').onchange=e=>{S.pads=e.target.value==='pads';keep();setKeys(!S.pads);};$('allKeys').onclick=()=>{const was=resume;resume=false;shut();setTimeout(()=>keyHelp(was));};}
   $('difficulty').onchange=e=>{S.assist=e.target.value;note();save();redraw();};
@@ -411,7 +448,7 @@ function drawMatch(){
     drawMatch();
   };
 }
-const clipGrid = cs => cs.length ? `<div class="clips">${cs.map(c => `<button data-clip="${c.id}" class="${c.type.startsWith('image') ? '' : 'vid'}" aria-label="Open ${esc(byId[c.trick]?.name)} clip"${c.removed || CLOUD.find(c.id)?.removed ? ' data-down' : ''}>${c.thumb ? `<img src="${c.thumb}" alt="" loading="lazy">` : ''}<span>${esc(byId[c.trick]?.name)}</span></button>`).join('')}</div>` : '';
+const clipGrid = cs => cs.length ? `<div class="clips">${cs.map(c => `<button data-clip="${c.id}" class="${c.type.startsWith('image') ? '' : 'vid'}" aria-label="Open ${esc(clipName(c))} clip"${c.removed || CLOUD.find(c.id)?.removed ? ' data-down' : ''}>${c.thumb ? `<img src="${c.thumb}" alt="" loading="lazy">` : ''}<span>${esc(clipName(c))}</span></button>`).join('')}</div>` : '';
 function drawTrick() {
   const t = byId[trickId], s = st(t.id), b = Object.keys(TRICKS.builds(t)), after = all.filter(x => x.needs.includes(t.id)), pill = x => `<button data-open="${x.id}">${x.name}${st(x.id) === 2 ? ', landed' : ''}</button>`;
   const steps=chapters(t), refs=references(t);
@@ -474,14 +511,14 @@ function drawGuest() { // someone's public profile
   const landed = all.filter(t => t.sport === u.sport && u.status[t.id] === 2).sort((a, b) => b.level - a.level), l = TRICKS.levelOf(u.sport, DISCS[u.disc] ? u.disc : 'all', u.status), kit = (...k) => k.map(x => u.gear[x]).filter(Boolean).join(' '), rows = u.sport === 'ski' ? [['Skis', kit('skiBrand', 'skiModel', 'skiYear')], ['Boots', kit('bootBrand', 'bootModel', 'bootYear')]].filter(r => r[1]) : [];
   $('v-u').innerHTML = `<h1>${esc(u.name || h)}</h1><p class="soft">@${esc(u.handle)}. ${u.sport === 'ski' ? 'Skier' : 'Snowboarder'}${l ? ', ' + LEVELS[l].toLowerCase() : ''}</p>${stats(u.sport, u.status)}<h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Nothing landed yet.</p>'}${u.clips?.length ? `<h2>Clips</h2>${clipGrid(u.clips.map(online))}` : ''}${rows.length ? `<h2>Setup</h2><dl class="facts">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : ''}${SAFETY.profile()}`; }
 function openGuest(h) { guest = null; guestH = h; ACCOUNT.profile(h).then(r => r.ok ? r : r.status === 404 ? false : undefined, () => undefined).then(r => { if (guestH !== h) return; guest = r; if (view === 'u') { drawGuest(); redraw(); } }); }
-const draw = { ride: drawRide, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest };
+const draw = { ride: drawRide, replay: () => {}, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest };
 function route() { if(view==='ride')clearPads(); if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
   $('timeline').value=0;
   document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed','false'));
   $('legend').hidden=true;document.body.classList.remove('tallStudy');document.querySelector('[data-cam=tall]').textContent='Tall';
   const direct=location.hash.startsWith('#pov-');
   fitting = location.hash === '#wardrobe'; document.body.classList.toggle('fitting', fitting);
-  const was = view, h = location.hash.slice(1).replace(/^pov-/,'t-'), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : h === 'wardrobe' ? 'me' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['ride', 'tricks', 'me'].includes(h) ? h : 'tricks', same = v === view; view = v; document.body.dataset.view = v; if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
+  const was = view, h = location.hash.slice(1).replace(/^pov-/,'t-'), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : h === 'wardrobe' ? 'me' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['ride', 'tricks', 'me', 'replay'].includes(h) ? h : 'tricks', same = v === view; view = v; document.body.dataset.view = v; $('over').hidden = v !== 'replay'; if (was === 'ride' && !same) W?.record(false); if (v === 'replay' && was === 'ride') setPaused(true); if (was === 'replay' && !same) { STUDIO.close(); W?.setMe(rider()); } if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
   showEye(!!t&&direct);
   if(W&&studyFit&&(was==='trick')!==(v==='trick'))W.setMe(rider());
   if (t && t.sport !== S.sport) { S.sport = t.sport; save(); if (W) W.setMe(rider()); } draw[v](); $('demoBar').hidden = v !== 'trick' || !W;
@@ -514,7 +551,7 @@ function editSheet() {
 function quickSheet() { openSheet(`<h2>What can you land?</h2><p class="soft">Tick your hardest ones. Each selection counts separately.</p><div>${sportTricks().filter(t => S.disc === 'all' || t.disc === S.disc || t.disc === 'base').map(t => `<label class="t" style="cursor:pointer"><strong>${t.name}</strong><span>${LEVELS[t.level]}</span><em><input type="checkbox" style="width:26px;height:26px;min-height:0;accent-color:var(--hot)" data-q="${t.id}" ${st(t.id) === 2 ? 'checked' : ''}></em></label>`).join('')}</div><p style="position:sticky;bottom:-22px;background:var(--bg);padding:12px 0;margin:0"><button data-shut class="main" style="width:100%">Done</button></p>`); }
 let clipUrl = ''; sheet.addEventListener('close', () => { if (clipUrl) URL.revokeObjectURL(clipUrl); clipUrl = ''; });
 async function clipSheet(id) {
-  const own = view !== 'u', c = own ? myClips().find(c => c.id === id) : guest?.clips?.map(online).find(c => c.id === id); if (!c) return; const name = esc(byId[c.trick]?.name), image = c.type.startsWith('image'); let src = `/api/clip/${c.id}`;
+  const own = view !== 'u', c = own ? myClips().find(c => c.id === id) : guest?.clips?.map(online).find(c => c.id === id); if (!c) return; const name = esc(clipName(c)), image = c.type.startsWith('image'); let src = `/api/clip/${c.id}`;
   if (!c.away) { const d = await CLIPS.bytes(id).catch(() => null); if (!d) return; src = clipUrl = URL.createObjectURL(new Blob([d], { type: c.type })); }
   const r = CLOUD.find(id), me = ACCOUNT.user(), no = CLOUD.problem(id), when = c.at ? `, ${new Date(c.at).toLocaleDateString()}` : '';
   const share = !own ? SAFETY.clip(id) : r?.removed ? SAFETY.down(r) : me ? `<label class="tick"><input type="checkbox" id="showClip" data-id="${c.id}" ${(r ? r.shown : c.show) ? 'checked' : ''}>Show on my profile</label><p class="soft" id="showMsg" role="status">${no ? `This clip isn’t backed up: ${no}.` : r ? 'Backed up.' : c.show ? 'It shows once it has uploaded.' : 'Only on this phone.'}${me.public ? '' : ' Your profile is private, so nobody else can see it.'}</p>` : '<p class="soft">Sign in on the Me tab to back up clips or show them on your profile.</p>';
@@ -597,6 +634,7 @@ const doKey={
   eye:()=>setCamera('eye'),near:()=>setCamera('near'),mid:()=>setCamera('mid'),far:()=>setCamera('far'),
   camera:()=>{const all=Object.keys(KEYS.views);setCamera(all[(all.indexOf(S.cam||'mid')+1)%all.length]);},
   boots:()=>paused||W.boots(),bindings:()=>paused||W.bindings(),
+  record:toggleRec,
   restart:()=>{if(paused)return;clearPads();W.resetRun();},pause:()=>setPaused(!paused),help:()=>keyHelp()
 };
 const keys=makeKeys({drive:(x,y)=>W.drive(x,y),load:(x,y,t)=>W.load(x,y,t),release:()=>W.release(),look:(x,y)=>W.look(x,y)});
@@ -680,7 +718,7 @@ $('v-trick').addEventListener('touchend',e=>{
 $('find').addEventListener('input', drawTricks);
 $('play').onclick = () => { const p = !W.paused(); W.pauseDemo(p); $('play').textContent = p ? 'Play' : 'Pause'; if (!p) { W.still(false); W.run(true); } };
 $('slow').onclick = () => { const on = $('slow').getAttribute('aria-pressed') !== 'true'; $('slow').setAttribute('aria-pressed', on); W.slow(on); };
-document.addEventListener('visibilitychange', () => { if (W) W.run(!document.hidden && view !== 'tricks' && !(view === 'ride' && paused) && !W.isStill()); });
+document.addEventListener('visibilitychange', () => { if (W && view !== 'replay') W.run(!document.hidden && view !== 'tricks' && !(view === 'ride' && paused) && !W.isStill()); });
 addEventListener('hashchange', route); route(); ACCOUNT.boot();
 CLIPS.all().then(async c => { clips = c; if (c.length) redrawClips(); CLOUD.run();
   for (const x of c) if (x.thumb === undefined) { const d = await CLIPS.bytes(x.id); if (d) await patchClip(x.id, { thumb: await CLIPS.thumb(d, x.type) }); redrawClips(); } // clips saved before thumbnails

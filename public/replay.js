@@ -1,0 +1,94 @@
+/* Records a ride as movement, not as pixels: every number, word and yes/no on the rider's state, up to 60 times a second.
+   Played back, the same rider rides the same line, so a replay can be filmed from any camera at any speed.
+   A minute takes about 2 MB. New fields in freeride.js are picked up by themselves as long as they are plain values. */
+const SKIP=new Set(['runners','holds','rail','stats','approach','missed','nextRail','railFlight','takeoff','grabs','chain','windup','swap']);
+const MOST=300; // seconds in one take
+
+function read(p,course,nums,extra){
+  const words={};
+  for(const k in p){
+    if(SKIP.has(k))continue;
+    const v=p[k];
+    if(typeof v==='number'){if(Number.isFinite(v))nums[k]=v;}
+    else if(v!==undefined&&typeof v!=='function')words[k]=v;
+  }
+  p.runners.forEach((r,i)=>{nums['runners.'+i]=r.y;});
+  for(const id in p.holds)nums['holds.'+id]=p.holds[id];
+  if(p.rail)words.rail=course.features.indexOf(p.rail);
+  return JSON.stringify(Object.assign(words,extra));
+}
+function track(every){
+  const cols=[], index={}, rows=[], times=[], words=[];
+  let last=-9;
+  return {
+    add(t,p,course,extra){
+      if(t-last<every*.92)return;
+      last=t;
+      const nums={}, w=read(p,course,nums,extra), row=[];
+      for(const k in nums){if(!(k in index)){index[k]=cols.length;cols.push(k);}row[index[k]]=nums[k];}
+      rows.push(Float32Array.from(cols,(k,i)=>row[i]??0));times.push(t);
+      if(words.at(-1)?.[1]!==w)words.push([rows.length-1,w]);
+    },
+    // Numbers that never changed are kept once.
+    done(){
+      const n=rows.length, at=(r,i)=>rows[r][i]??0, fixed={}, live=[];
+      cols.forEach((k,i)=>{for(let r=1;r<n;r++)if(at(r,i)!==at(0,i)){live.push(i);return;}fixed[k]=at(0,i);});
+      const data=new Float32Array(n*live.length);
+      for(let r=0;r<n;r++)live.forEach((c,i)=>{data[r*live.length+i]=at(r,c);});
+      return {cols:live.map(i=>cols[i]),fixed,data,time:Float32Array.from(times),words};
+    }
+  };
+}
+/* Everything that happens on one run. `info` is what the picture also needs: the mountain, the rider's look. */
+export function makeTape(info,bots=0){
+  const me=track(1/60), others=Array.from({length:bots},()=>track(1/30)), marks=[];
+  let t=0, points=null, from=null, top=0, moved=0;
+  return {
+    get length(){return t;}, get full(){return t>=MOST;},
+    add(dt,p,riders,course){
+      if(from===null)from=p.s;
+      me.add(t,p,course);
+      riders.forEach((b,i)=>others[i]?.add(t,b.p,course,{shown:!!b.shown}));
+      if(points!==null&&p.points>points&&p.msg)marks.push({t,name:p.msg.split('  +')[0]});
+      points=p.points;top=Math.max(top,p.v);moved=Math.max(moved,Math.abs(p.s-from));
+      t+=dt;
+    },
+    // Too short to be worth keeping gives nothing.
+    done(){
+      if(t<2||moved<12)return null;
+      const main=me.done();
+      return {...info,length:main.time.at(-1),top,marks,me:main,bots:others.map(o=>o.done())};
+    }
+  };
+}
+// Plays one rider's track back into a state object. `at` can jump anywhere.
+export function makePlayer(tr){
+  const {cols,data,time,fixed,words}=tr, n=time.length, w=cols.length;
+  const parsed=new Map(), col=k=>cols.indexOf(k), YAW=col('yaw'), PITCH=col('pitch'), S=col('s');
+  const wordAt=i=>{let lo=0,hi=words.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(words[m][0]<=i)lo=m;else hi=m-1;}return lo;};
+  const wordsOf=i=>{if(!parsed.has(i))parsed.set(i,JSON.parse(words[i][1]));return parsed.get(i);};
+  const jump=(i,c,most)=>c>=0&&Math.abs(data[(i+1)*w+c]-data[i*w+c])>most;
+  return (p,t,course)=>{
+    if(!n)return false;
+    let lo=0,hi=n-1;while(lo<hi){const m=(lo+hi+1)>>1;if(time[m]<=t)lo=m;else hi=m-1;}
+    const i=lo, wi=wordAt(i), state=wordsOf(wi);
+    let u=i<n-1?Math.min(1,Math.max(0,(t-time[i])/(time[i+1]-time[i]))):0;
+    // Landing sets the angles back in one step, and robots reappear elsewhere. Never blend across those.
+    const next=u?wordsOf(wordAt(i+1)):state, teleport=u>0&&jump(i,S,6), snap=u>0&&(next.surface!==state.surface||jump(i,YAW,1.2)||jump(i,PITCH,1.2));
+    const holds={}, set=(k,v)=>{
+      if(k.startsWith('holds.')){if(v>.004)holds[k.slice(6)]=v;}
+      else if(k.startsWith('runners.'))p.runners[+k.slice(8)].y=v;
+      else p[k]=v;
+    };
+    for(const k in fixed)set(k,fixed[k]);
+    for(let c=0;c<w;c++){
+      const k=cols[c], a=data[i*w+c], place=k==='s'||k==='x'||k==='y';
+      set(k,!u||teleport||snap&&!place?a:a+(data[(i+1)*w+c]-a)*u);
+    }
+    p.rail=null;
+    for(const k in state)p[k]=state[k];
+    if(typeof state.rail==='number')p.rail=course.features[state.rail]||null;
+    p.holds=holds;
+    return true;
+  };
+}
