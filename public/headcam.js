@@ -91,20 +91,23 @@ export function bakeHead(r,hill,m,aim){
 const spot=i=>{const x=Math.sin(i*127.1+11.7)*43758.5453;return (x-Math.floor(x))*2-1;};
 const flick=(t,seed)=>{const i=Math.floor(t/.62);return T.MathUtils.lerp(spot(i-1+seed),spot(i+seed),smoothstep(t/.62-i,0,.13));};
 
+/* What the snow and your own breathing do to a head that is trying to hold still. Shared by the trick lessons and Free Ride.
+   `hits` are landings: s seconds ago, k how hard (0 to 1). `buzz` is snow under the skis, `step` the phase of a walk. */
+export function shake(cam,{t,buzz=0,hits=[],step=0,calm=false}){
+  let drop=0,nod=0;
+  for(const {s,k} of hits)if(s>0&&s<1.2){drop+=k*.075*Math.exp(-6*s)*Math.sin(11*s);nod+=k*.13*Math.exp(-7*s)*Math.sin(12*s);}
+  cam.position.y+=-drop+buzz*.004*(Math.sin(t*47)+.6*Math.sin(t*71+1))+Math.abs(Math.sin(step))*.022*(step?1:0);
+  const g=calm?.35:1;
+  tip.set(
+    -nod*g+g*(.009*Math.sin(t*2.1)+.011*flick(t,0)+buzz*.0032*(Math.sin(t*53)+.7*Math.sin(t*37+2))),
+    g*(.013*Math.sin(t*1.37+1)+.02*flick(t,50)+buzz*.002*Math.sin(t*43+.5)),
+    calm?0:.008*Math.sin(t*1.7+.4)+buzz*.0026*Math.sin(t*41+1.3)+(step?.014*Math.sin(step):0),'YXZ');
+  cam.quaternion.multiply(turn.setFromEuler(tip));
+}
 /* Puts the camera where the eyes are at distance d. `calm` keeps the horizon level and only moves the head. */
 export function wearHead(cam,run,d,calm){
   const {heads,seat,buzz,hits,v,m}=run,f=clamp(d/STEP,0,heads.length-1.001),i=Math.floor(f),k=f-i,t=d/v;
-  const b=T.MathUtils.lerp(buzz[i],buzz[i+1],k);
-  let drop=0,nod=0;
-  for(const h of hits){const s=t-h.t;if(s>0&&s<1.2){drop+=h.k*.075*Math.exp(-6*s)*Math.sin(11*s);nod+=h.k*.13*Math.exp(-7*s)*Math.sin(12*s);}}
-  const step=m.kind==='skin'?t*3.4:0;
   cam.position.lerpVectors(seat[i],seat[i+1],k);
   if(!calm)cam.quaternion.slerpQuaternions(heads[i],heads[i+1],k);
-  cam.position.y+=-drop+b*.004*(Math.sin(t*47)+.6*Math.sin(t*71+1))+Math.abs(Math.sin(step))*.022*(step?1:0);
-  const g=calm?.35:1;
-  tip.set(
-    -nod*g+g*(.009*Math.sin(t*2.1)+.011*flick(t,0)+b*.0032*(Math.sin(t*53)+.7*Math.sin(t*37+2))),
-    g*(.013*Math.sin(t*1.37+1)+.02*flick(t,50)+b*.002*Math.sin(t*43+.5)),
-    calm?0:.008*Math.sin(t*1.7+.4)+b*.0026*Math.sin(t*41+1.3)+(step?.014*Math.sin(step):0),'YXZ');
-  cam.quaternion.multiply(turn.setFromEuler(tip));
+  shake(cam,{t,buzz:T.MathUtils.lerp(buzz[i],buzz[i+1],k),hits:hits.map(h=>({s:t-h.t,k:h.k})),step:m.kind==='skin'?t*3.4:0,calm});
 }

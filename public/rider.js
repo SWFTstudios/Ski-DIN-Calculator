@@ -87,24 +87,24 @@ export function makeRider(o) {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); geos.push(geo);
     const m = new THREE.MeshLambertMaterial({ vertexColors: true }); mats['p' + geo.id] = m; return new THREE.Mesh(geo, m);
   };
-  const gearG = [new THREE.Group(), new THREE.Group()], base = board ? .075 : .085, foot = clamp((o.bsl || 310) / 1000, .2, .38);
+  const isBoard = board, kit = [], kept = m => (kit.push(m), m), gearG = [new THREE.Group(), new THREE.Group()], base = board ? .075 : .085, foot = clamp((o.bsl || 310) / 1000, .2, .38);
   let deck = null;
   if (board) {
     const len = clamp(o.boardLen || H * 100 * .88, 90, 175) / 100;
-    deck = new THREE.Group(); const m = plank(len, .295, .252, .295, true, C.deck, C.jacket); m.rotation.y = Math.PI / 2 * (o.goofy ? -1 : 1); m.position.y = .02; deck.add(m); body.add(deck);
+    deck = new THREE.Group(); const m = plank(len, .295, .252, .295, true, C.deck, C.jacket); m.rotation.y = Math.PI / 2 * (o.goofy ? -1 : 1); m.position.y = .02; deck.add(kept(m)); body.add(deck);
   }
   const markers = [];
   const boots = [1, -1].map((s, i) => {
     const G = gearG[i]; body.add(G);
     if (!board) {
       const len = clamp(o.skiLen || H * 100 * .95, 80, 205) / 100, m = plank(len, (o.tip || 116) / 1000, (o.waist || 88) / 1000, (o.tail || 110) / 1000, o.twin !== false, C.deck, C.jacket);
-      m.position.set(0, .02, clamp(-(o.mount ?? -2), -8, 14) / 100); G.add(m);
+      m.position.set(0, .02, clamp(-(o.mount ?? -2), -8, 14) / 100); G.add(kept(m));
       const marker = mesh(new THREE.BoxGeometry(.038, .022, len * .78), '#ff3800', G);
       marker.position.set(-s * .04, .047, 0);
       marker.visible = false;
       markers.push(marker);
-      const bd = mesh(new THREE.BoxGeometry(.07, .03, foot + .16), '#101a3c', G); bd.position.y = .034;
-    } else { const d = mesh(new THREE.BoxGeometry(.13, .02, .24), '#101a3c', G); d.position.y = .03; const hb = mesh(new THREE.BoxGeometry(.11, .2, .02), '#101a3c', G); hb.position.set(0, .13, -.1); hb.rotation.x = .2; }
+      const bd = mesh(new THREE.BoxGeometry(.07, .03, foot + .16), '#101a3c', G); bd.position.y = .034; kept(bd);
+    } else { const d = mesh(new THREE.BoxGeometry(.13, .02, .24), '#101a3c', G); d.position.y = .03; kept(d); const hb = mesh(new THREE.BoxGeometry(.11, .2, .02), '#101a3c', G); hb.position.set(0, .13, -.1); hb.rotation.x = .2; kept(hb); }
     // Ski boots are a stiff shell with a separate cuff that hinges at the ankle. Snowboard boots are softer and rounder.
     const shell = board ? '#3a4568' : '#e9edfb', sole = mesh(new THREE.CapsuleGeometry(.052, foot * .6, 5, 12), shell, G); sole.rotation.x = Math.PI / 2; sole.scale.set(.96, 1, 1.05); sole.position.set(0, base + .018, foot * .08);
     const instep = mesh(new THREE.SphereGeometry(.06, 14, 10), shell, G); instep.scale.set(.9, .95, 1.35); instep.position.set(0, base + .05, 0);
@@ -165,6 +165,8 @@ export function makeRider(o) {
     if(overlay) overlay.layer.visible=on;
   }
   function pose(p) {
+    const board = isBoard && !p.foot; // off the board you walk like anyone else
+    body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
     markers.forEach((m,i) => { m.visible = p.outside === (i ? -1 : 1); });
     const holds = Object.entries(p.holds || (p.grab ? { [p.grab]: p.grabK || 0 } : {})).filter(([k, w]) => w > .002 && grabInfo(board, k)).map(([k, w]) => [grabInfo(board, k), w]);
     const sum = holds.reduce((n, h) => n + h[1], 0), over = Math.max(1, sum), K = sum / over; holds.forEach(h => h[1] /= over);
@@ -226,7 +228,7 @@ export function makeRider(o) {
     const flap = p.arms ?? .35;
     [0, 1].forEach(i => {
       const s = i ? -1 : 1, sh = shoulder(s);
-      let to = at(s * (R.sh + (.1 + .13 * flap) * H), L.torso * (.42 + .42 * flap), (board ? .08 : .19) * H);
+      let to = at(s * (R.sh + (.1 + .13 * flap) * H), L.torso * ((p.foot ? .16 : .42) + .42 * flap), (p.foot ? .05 : board ? .08 : .19) * H);
       if(p.counter){
         to.y+=s*p.counter*.11;
         to.z-=p.counter*H*(.12+s*.035);
@@ -236,6 +238,7 @@ export function makeRider(o) {
         const swing=(p.beat+1)*.5;
         to.lerp(at(s*R.sh*1.45,L.torso*(.08+.57*swing),H*(swing*.47-.17)),p.push);
       } else if(p.skate) to.z-=s*p.skate*.32;
+      if (p.reach) to.lerp(V(s * (wide + .05), base + .2, .05), p.reach);
       if (K) { // free arm floats out for balance
         const rest = to.multiplyScalar(1 - K); let miss = 0;
         for (const [g, w] of holds) { const t = spot(g, s); rest.addScaledVector(t ? t[0] : at(s * (R.sh + .27 * H), L.torso * (g.free || 1.05), -.03 * H), w); if (t) miss += w * Math.max(0, t[0].distanceTo(sh) - arm); }
@@ -263,10 +266,14 @@ export function makeRider(o) {
     for (const k in glow) glow[k].forEach(m => { m.emissive.set(on.includes(k) ? '#ffd400' : '#000000'); m.emissiveIntensity = on.includes(k) ? .9 : 0; });
     const lit = new Set(part === 'head' ? HEAD : part === 'ankles' ? cuffs.flatMap(c => c.children) : []); [...HEAD, ...cuffs.flatMap(c => c.children)].forEach(m => { m.userData.own ||= m.material; if (lit.has(m)) { m.material = mats['lit' + m.id] ||= Object.assign(m.userData.own.clone(), { emissive: new THREE.Color('#ffd400') }); } else m.material = m.userData.own; });
   }
+  // Skis or board on or off, and the cuffs done up or hanging open. `leave` gives copies to lie in the snow where you stepped out.
+  function equip(on) { kit.forEach(m => { m.visible = on; }); }
+  function buckles(tight) { cuffs.forEach(c => { c.scale.set(H / 1.82 * (tight ? 1 : 1.16), 1, H / 1.82 * (tight ? 1 : 1.24)); c.rotation.x = tight ? 0 : -.07; }); }
+  function leave() { const g = new THREE.Group(); root.updateMatrixWorld(true); kit.forEach(m => { const c = new THREE.Mesh(m.geometry, m.material); c.matrixAutoUpdate = false; c.matrix.copy(m.matrixWorld); c.castShadow = c.receiveShadow = true; g.add(c); }); return g; }
   // Seen from inside the helmet, the head and neck are out of the way.
   function inside(on) { head.visible = !on; glow.neck?.forEach(m => { m.visible = !on; }); }
   pose({});
-  return { root, spin, inner, body, head, windows, pose, diagram, inside, touch, show, hands, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
+  return { root, spin, inner, body, head, windows, pose, diagram, inside, equip, buckles, leave, touch, show, hands, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */

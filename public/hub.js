@@ -105,8 +105,8 @@ async function start3d() {
   try {
     const m = await import('./world.js'); const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    W = m.makeWorld($('canvas'), { hud, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
-    W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
+    W = m.makeWorld($('canvas'), { hud, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     sync3d(); window.lapsReady = true;
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
@@ -243,6 +243,7 @@ function drawRide(){
   $('pause').setAttribute('aria-label',paused?'Resume ride':'Pause ride');
   if(W && $('dial').dataset.v!==S.sport){$('dial').dataset.v=S.sport;$('dial').innerHTML=W.dial(S.sport==='board').map((n,i)=>`<b style="--a:${i*45}deg">${n}</b>`).join('');}
   $('riderName').textContent=(S.name||'Free ride')+' / '+(S.sport==='board'?'Board':'Ski');
+  drawKeys();
 }
 function hud(p){
   const air=p.surface==='air', rail=!!p.rail, view=$('v-ride');
@@ -255,20 +256,21 @@ function hud(p){
   const lip=p.surface==='snow'?p.lipIn:null, side=p.nextRail?p.nextRail.x-p.x:0;
   const ready=p.nextRail&&p.level!=='advanced'&&p.v>.3&&(p.level==='beginner'||Math.abs(side)<1.25);
   const now=!!ready||lip!==null&&lip<.24;
-  const status=air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
+  const status=p.fix?(p.fix.what==='boots'?(p.loose?'Buckling up':'Loosening your boots'):p.foot?(p.board?'Strapping in':'Clicking in'):(p.board?'Unstrapping':'Stepping out')):p.foot?(p.v>.3?p.run?'Running':'Walking':'On foot'):air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
     rail?p.surface+' slide':
-    p.done?'Bottom of the run':p.v<.1&&!p.going?'Push up to start':p.gas<-.25&&p.gasReady?'Braking':p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':'Free ride';
+    p.done?'Bottom of the run':p.v<.1&&!p.going?(byKeys()?'Press W to start':'Push up to start'):p.gas<-.25&&p.gasReady?'Braking':p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':'Free ride';
   put('surface',paused?'Paused':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
   put('called',p.ttl>0?p.msg:'');
+  if(byKeys())drawHints(air?'air':rail?'rail':p.foot?'foot':p.v<1&&!p.done?'stopped':'snow');
   put('steerLabel',air?'Spin':rail?'Balance':'Steer');
   put('popLabel',air?(p.held&&p.grip?'':'Grab'):'Pop');
-  put('leftHint',air?'Spin ↔ Flip ↕\uFE0E':rail?'Keep the dot centred':p.gas>.35?'Tuck':'Carve ↔\uFE0E');
+  put('leftHint',p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':rail?'Keep the dot centred':p.gas>.35?'Tuck':'Carve ↔\uFE0E');
   put('rightHint',air?(p.twoTap?'2 taps: '+p.twoTap:p.grip?'Slide to change':'Push to grab'):rail?'Tap to pop off':'Tap to pop');
   view.classList.toggle('air',air);view.classList.toggle('rail',rail);view.classList.toggle('now',now&&!air&&!paused);
   if(rail){$('beam').style.setProperty('--tip',(-p.tip*50).toFixed(1)+'%');$('beam').dataset.state=Math.abs(p.tip)<.3?'good':Math.abs(p.tip)<.65?'ok':'bad';}
   const lit=air&&p.held&&p.sector!=='rest'?p.sector:null;
   if($('dial').lit!==lit){$('dial').lit=lit;[...$('dial').children].forEach((b,i)=>b.classList.toggle('on',i===lit));}
-  const over=p.done&&p.v<1.5&&!air;
+  const over=p.done&&p.v<1.5&&!air&&!p.foot&&!p.fix;
   if($('finish').hidden===over){$('finish').hidden=!over;if(over)drawFinish(p);}
 }
 function drawFinish(p){
@@ -294,6 +296,11 @@ function rideOptions(){
   ${options('handed','Dominant hand',{right:'Right · pop',left:'Left · pop'},S.mirror?'left':'right')}
   ${options('boardFoot','Stance',{0:'Regular',1:'Goofy'},+S.goofy)}
   <button id="poles">Poles · ${polesOn()?'Equipped':'Off'}</button></div>
+  <div class="settingsPair">
+  ${options('camView','Camera',KEYS.views,S.cam||'mid')}
+  ${desk?options('controls','Controls',{keys:'Keyboard',pads:'On-screen pads'},S.pads?'pads':'keys'):''}
+  <button id="doBoots">Boots</button><button id="doKit">Gear</button></div>
+  ${desk?'<button id="allKeys">All keyboard controls</button>':''}
   <details open><summary>Practice one feature</summary>
   <label>Drop in just above<select id="spot">${[...new Set((W?.features()||[]).map(f=>f.name))].map(n=>`<option ${n===S.spot?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
   <div class="settingsPair" style="margin-top:8px">${options('entrySide','Where it sits',{'1':'On my left','0':'Straight ahead','-1':'On my right'},S.line??0)}
@@ -311,6 +318,7 @@ function rideOptions(){
   </div>`);
   const showSport=()=>{
     $('poles').hidden=S.sport==='board';
+    const out=W?.stats().foot;$('doKit').textContent=S.sport==='board'?(out?'Strap in':'Unstrap'):(out?'Click in':'Step out of skis');
     $('grabRows').innerHTML=W?W.grabTable(S.sport==='board').map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):'';
     $('boardFoot').parentElement.hidden=S.sport!=='board';
     sheet.querySelectorAll('[data-ski]').forEach(b=>b.setAttribute('aria-pressed',S.sport===b.dataset.ski));
@@ -321,6 +329,12 @@ function rideOptions(){
     advanced:'Manual entry. Carry sideways speed and time the rotation yourself.'
   }[$('difficulty').value];
   note();showSport();drawMatch();
+  // Standing still, the menu can also undo your boots or take the skis off. The pads then walk you around.
+  const p=W?.stats(), free=!!p&&!p.fix&&(p.foot||p.surface==='snow'&&p.v<1.2);
+  $('doBoots').textContent=p?.loose?'Buckle boots':'Loosen boots';
+  for(const [id,what] of [['doBoots','boots'],['doKit','bindings']]){$(id).disabled=!free;if(!free)$(id).title='Stop first';$(id).onclick=()=>{resume=true;shut();W[what]();};}
+  $('camView').onchange=e=>setCamera(e.target.value);
+  if(desk){$('controls').onchange=e=>{S.pads=e.target.value==='pads';keep();setKeys(!S.pads);};$('allKeys').onclick=()=>{const was=resume;resume=false;shut();setTimeout(()=>keyHelp(was));};}
   $('difficulty').onchange=e=>{S.assist=e.target.value;note();save();redraw();};
   $('handed').onchange=e=>{S.mirror=e.target.value==='left';save();drawRide();};
   $('boardFoot').onchange=e=>{S.goofy=!!+e.target.value;save();redraw();W?.resetRun();};
@@ -496,9 +510,53 @@ $('v-trick').addEventListener('change', async e => { const f = e.target.files?.[
 $('filter').onclick=filterSheet;
 function scrub(n,relative=false){W?.scrub(n,relative); $('play').textContent='Play'; if(COACH&&W){const n=COACH.phase(byId[trickId].motion,W.at());if(n!==coachPhase){coachPhase=n;drawCoach();}else readBody();}}
 $('timeline').oninput=e=>scrub(e.target.value/1000);
+/* Keyboard. On a computer it is on from the start; anywhere else the first key you press turns it on, and a touch brings the pads back. */
+const desk=matchMedia('(hover:hover) and (pointer:fine)').matches;
+let typing=false;
+const byKeys=()=>typing;
+function setKeys(on){if(on===typing)return;typing=on;document.body.classList.toggle('keys',on);clearPads();$('keyBar').dataset.v='';}
+function setCamera(v){S.cam=v;keep();W?.view(v);drawKeys();}
+function drawKeys(){
+  $('camPick').innerHTML=Object.entries(KEYS.views).map(([v,n],i)=>`<button data-view="${v}" aria-pressed="${(S.cam||'mid')===v}"><kbd>${i+1}</kbd>${n}</button>`).join('');
+  $('keyBar').dataset.v='';
+}
+function drawHints(state){
+  const v=state+S.sport;if($('keyBar').dataset.v===v)return;$('keyBar').dataset.v=v;
+  $('keyBar').innerHTML=KEYS.hints(state,S.sport==='board').map(([k,t])=>`<span><kbd>${k}</kbd>${t}</span>`).join('');
+}
+function keyHelp(resume=!paused){
+  setPaused(true);
+  openSheet(`<div class="rideSettings keyHelp"><div class="brand"><h2>Keyboard controls</h2><button data-shut>Done</button></div>${KEYS.table(S.sport==='board').map(([h,rows])=>`<section><h3>${h}</h3><dl>${rows.map(([k,t])=>`<div><dt><kbd>${k}</kbd></dt><dd>${t}</dd></div>`).join('')}</dl></section>`).join('')}</div>`);
+  sheet.addEventListener('close',()=>{if(view==='ride'&&resume)setPaused(false);},{once:true});
+}
+const doKey={
+  eye:()=>setCamera('eye'),near:()=>setCamera('near'),mid:()=>setCamera('mid'),far:()=>setCamera('far'),
+  camera:()=>{const all=Object.keys(KEYS.views);setCamera(all[(all.indexOf(S.cam||'mid')+1)%all.length]);},
+  boots:()=>paused||W.boots(),bindings:()=>paused||W.bindings(),
+  restart:()=>{if(paused)return;clearPads();W.resetRun();},pause:()=>setPaused(!paused),help:()=>keyHelp()
+};
+const keys=makeKeys({drive:(x,y)=>W.drive(x,y),load:(x,y,t)=>W.load(x,y,t),release:()=>W.release(),look:(x,y)=>W.look(x,y)});
+let tabbed=false; // only someone moving through the buttons with Tab wants Space to press one
+addEventListener('keydown',e=>{
+  if(e.key==='Tab')tabbed=true;
+  if(view!=='ride'||!W||sheet.open)return;
+  if(e.metaKey||e.ctrlKey||e.altKey){clearPads();return;} // the browser keeps its own shortcuts, and may never send the key-up
+  const play=KEYS.play.has(e.code), act=KEYS.act[e.code], on=e.target.closest?.('button,a,input,select');
+  if(!play&&!act||tabbed&&e.code==='Space'&&on&&!pads.includes(on))return;
+  e.preventDefault();if(e.repeat)return;
+  if(!typing&&!S.pads)setKeys(true);
+  if(act)doKey[act]();else if(!paused)keys.press(e.code);
+});
+addEventListener('keyup',e=>{if(keys.held(e.code)||e.code==='Space'&&view==='ride'&&!tabbed&&!sheet.open){e.preventDefault();keys.lift(e.code);}});
+addEventListener('pointerdown',e=>{tabbed=false;if(e.pointerType==='touch'&&typing)setKeys(false);},true);
+$('camPick').onclick=e=>{const b=e.target.closest('button');if(b)setCamera(b.dataset.view);};
+// Closing a sheet hands focus back to the button that opened it, and Space would open it again instead of popping.
+sheet.addEventListener('close',()=>setTimeout(()=>{tabbed=false;if(view==='ride'&&!sheet.open)document.activeElement?.blur();}));
+// A mouse click shouldn't leave a button holding the keyboard.
+$('v-ride').addEventListener('click',e=>{if(e.detail)e.target.closest('button')?.blur();});
 const pads=[$('stick'),$('hop')];
 function clearPads(){
-  W?.cancel();
+  keys.clear();W?.cancel();
   for(const pad of pads){
     if(pad.pid!==null && pad.hasPointerCapture(pad.pid))pad.releasePointerCapture(pad.pid);
     pad.pid=null;pad.firstElementChild.style.transform='';
@@ -529,6 +587,7 @@ pads.forEach((pad,i)=>{
   pad.oncontextmenu=e=>e.preventDefault();
 });
 addEventListener('blur',clearPads);
+if(desk&&!S.pads)setKeys(true);
 addEventListener('orientationchange',clearPads);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearPads();});
 $('rideHelp').onclick=rideOptions;
