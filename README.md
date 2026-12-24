@@ -3,7 +3,7 @@
 A phone-first web app for skiers and snowboarders. Live at https://ski-din-calculator.elombe.workers.dev
 
 - **Mountain**: one run of about a kilometre and 190 m of drop, from the start to the lodge, with jumps in three sizes, rollers, a side hit, a step-down and nine rails and boxes. Push the steering pad up to start, then gravity takes over. Up tucks, down brakes, sideways carves. Tap the other pad to pop. Its grab names show faintly on the snow and light up in the air, where that thumb is the grab hand and the steering thumb turns the body. On rails a balance bar appears: keep the dot in the middle. Robot riders use the same physics, come and go, and leave you room. The menu switches sports, equips poles, mirrors the pads and drops you in above any feature.
-- **Tricks**: 141 tricks and techniques with loopable chapters, progress, clips and related references. **Body position** gives a cue for head, shoulders, arms, core, hips, knees and ankles at each moment of a trick, freezes the 3D rider there, lights up the part you tap and shows its joint angles.
+- **Tricks**: 233 tricks and techniques with loopable chapters, progress, clips and related references. **Body position** gives a cue for head, shoulders, arms, core, hips, knees and ankles at each moment of a trick, freezes the 3D rider there, lights up the part you tap and shows its joint angles.
 - **Gear**: ski DIN calculator, boot and ski library, ski fit and binding setup.
 - **Me**: your rider, attributes, bag of tricks and clips.
 
@@ -17,6 +17,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | --- | --- |
 | `public/tricks.js` | Trick library, attributes and levels. One line per trick. |
 | `public/rider.js` | The jointed rider, the motion for every trick, and the grab table: one line per grab, plus the dial that maps thumb directions to grabs |
+| `public/pov.js`, `headcam.js` | The helmet view: what the rider looks for, and how the head, neck and eyes move to find it |
 | `public/body.js` | The rider's smooth body, sculpted once per size and bent by the joints in `rider.js` |
 | `public/kit.js` | Helmet, goggles, mitts, boots, bindings, skis and board. Outfits are the `KITS` list in `hub.js`, one line each. |
 | `public/coach.js` | Body position cues for each phase, for skis and snowboard |

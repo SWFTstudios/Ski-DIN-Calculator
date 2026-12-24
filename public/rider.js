@@ -247,8 +247,8 @@ export function makeRider(o) {
     for (const k in glow) glow[k].forEach(m => { m.emissive.set(on.includes(k) ? '#ffd400' : '#000000'); m.emissiveIntensity = on.includes(k) ? .9 : 0; });
     const lit = new Set(part === 'head' ? HEAD : part === 'ankles' ? cuffs.flatMap(c => c.children) : []); [...HEAD, ...cuffs.flatMap(c => c.children)].forEach(m => { m.userData.own ||= m.material; if (lit.has(m)) { m.material = mats['lit' + m.id] ||= Object.assign(m.userData.own.clone(), { emissive: new THREE.Color('#ffd400') }); } else m.material = m.userData.own; });
   }
-  // Seen from inside the helmet, the head and neck are out of the way.
-  function inside(on) { head.visible = !on; glow.neck?.forEach(m => { m.visible = !on; }); }
+  // Seen from inside the helmet, the head, neck and hood are out of the way.
+  function inside(on) { head.visible = !on; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; }
   /* Lets the clothes feel the ride. Call once a frame after posing: it works out the speed and the spin from how the rider moved. */
   const was = { p: V(), q: new THREE.Quaternion(), on: false }, spun = new THREE.Quaternion();
   function cloth(dt) {
@@ -268,6 +268,27 @@ export const JUMP = { lip: 10, h: 1.25, table: .85, knuckle: 14.6, land: 17.6, e
 export const jumpGround = d => d < 6 || d > JUMP.end ? 0 : d <= JUMP.lip ? JUMP.h * ((d - 6) / 4) ** 1.7 : d < 10.3 ? 0 : d < JUMP.knuckle ? JUMP.table : JUMP.table * (1 - ease((d - JUMP.knuckle) / (JUMP.end - JUMP.knuckle)));
 export const mogul = (x, z) => .24 * (Math.cos(z * 1.75) * Math.cos(x * 1.5) + 1) / 2 * 1.3;
 
+/* Where the eyes are while the body turns from `a` to `b` and is now at `at`, all in whole turns with 0 facing down the hill.
+   They wait on the hill as long as the neck allows, whip round ahead of the shoulders, then hold the landing while the body
+   catches up. Up to a half turn they never leave it. `hold` is how far round the body is when the last landing comes into view. */
+export function gaze(at, a, b, hold) {
+  const way = Math.sign(b - a) || 1, from = Math.floor(a * way + .501), to = Math.ceil(b * way - .501);
+  if (Math.abs(b - a) < .51 || to <= from) return from * way;
+  hold ??= to - from > 1 ? .88 : .82;
+  const u = at * way; if (u <= from) return from * way; if (u >= to) return to * way;
+  const i = Math.floor(u), start = Math.max(i + .02, i === from ? a * way + .02 : 0), end = Math.min(i + (i === to - 1 ? hold : .92), i === to - 1 ? b * way : 9e9);
+  return way * (i + clamp((u - start) / (end - start)));
+}
+/* How far a demo travels per second, so that time in the air matches the height under real gravity. */
+const RISE = m => m.kind === 'pipe' ? 1.6 + Math.max(0, (m.spin || 180) - 180) / 620 : 1.15 + (Math.abs(m.spin || 0) + Math.abs(m.flip || 0)) / 560;
+export const pace = m => m.kind === 'skin' ? 1.1 : m.kind === 'jump' ? (JUMP.land - JUMP.lip) / Math.sqrt(8 * RISE(m) / 9.8) : m.kind === 'pipe' ? (PIPE.land - PIPE.lip) / Math.sqrt(8 * RISE(m) / 9.8) :
+  m.kind === 'rail' && Math.max(Math.abs(m.in || 0), Math.abs(m.out || 0)) > 180 ? 4.4 : 6.6;
+/* Where a rail trick lands on and off: bigger spins stay in the air longer. */
+export const railOn = m => RAIL.on + Math.max(0, Math.abs(m.in || 0) - 90) / 150, railDown = m => RAIL.down + Math.max(0, Math.abs(m.out || 0) - 90) / 140;
+/* Halfpipe wall: flat, then a curve of radius `r` up to `top` radians. `s` is the distance across the snow from the middle. */
+export const PIPE = { flat: 2.4, r: 3, top: 1.35, in: 3, lip: 11, land: 17, out: 25 };
+export const pipeAt = s => { const a = clamp((s - PIPE.flat) / PIPE.r, 0, PIPE.top); return [Math.min(s, PIPE.flat) + PIPE.r * Math.sin(a), PIPE.r * (1 - Math.cos(a)), a]; };
+
 /* Put rider r at distance d of the motion. `t` is seconds, for rhythm. Returns {x, y} on the slope and whether snow should spray. */
 export function perform(r, m, d, t, dir = 1) {
   const p = { crouch: .35, arms: .3 }, out = { x: 0, y: 0, yaw: 0, roll: 0, spray: 0 };
@@ -277,22 +298,40 @@ export function perform(r, m, d, t, dir = 1) {
       p.lift = [0,1].map(i => -(i ? -1 : 1) * .117 * Math.tan(out.roll) * Math.cos(out.yaw));
       p.tilt = -out.roll * .55; p.twist = -out.yaw * .5; } p.footZ = B ? null : [turn * .06, -turn * .06]; };
   const air = (from, to, y0, y1, up) => { const k = clamp((d - from) / (to - from)); return [k, mix(y0, y1, k) + 4 * up * k * (1 - k)]; };
-  const sw = m.sw ? 180 : 0;
+  const sw = m.sw ? 180 : 0, face = m.sw ? -1 : 1, full = 2 * Math.PI, turns = a => (a * (B ? goofy : 1) + sw) / 360; let eyes = null; // eyes: where the rider looks, in turns
   switch (m.kind) {
     case 'jump': case 'drop': {
-      const isDrop = m.kind === 'drop', from = isDrop ? 9.4 : JUMP.lip, to = isDrop ? 17 : JUMP.land, big = Math.max(Math.abs(m.spin || 0), Math.abs(m.flip || 0));
-      const [k, y] = isDrop ? air(from, to, 2.6, 0, .7) : air(from, to, JUMP.h, jumpGround(JUMP.land), 1.15 + big / 620);
-      const turn = clamp((k - .02) / .93), kk = mix(turn, ease(turn), .45); // most of the turn at a steady rate, like the real thing
-      if (d < from) { out.y = isDrop ? 2.6 : jumpGround(d); p.crouch = mix(.35, .72, ease((d - from + 5) / 3.4)) - .5 * ease((d - from + 1.2) / 1.2); slope = isDrop ? 0 : -.32 * ease((d - 7) / 3); p.twist = -Math.sign(m.spin || 0) * .5 * ease((d - from + 4) / 3); }
-      else if (k < 1) { out.y = y; out.yaw = rad(m.spin || 0) * kk * (B ? goofy : 1); pitch = rad(m.flip || 0) * kk; slope = mix(isDrop ? 0 : -.32, isDrop ? .02 : .12, k); tilt = Math.sign(m.spin || 1) * rad(m.cork || 0) * Math.sin(Math.PI * k);
-        const tuck = Math.sin(Math.PI * clamp((k - .05) / .85)); p.crouch = mix(.12, big || m.grab || isDrop ? .86 : .5, tuck); p.arms = m.grab ? .9 : .55; p.grab = m.grab; p.grabK = m.grab ? clamp(Math.sin(Math.PI * clamp((k - .12) / .72)) * 2.2) : 0; p.twist = Math.sign(m.spin || 0) * .5 * (1 - k); p.float = Math.sin(Math.PI * k) ** .5; out.air = 1; }
-      else { out.y = isDrop ? 0 : jumpGround(d); out.yaw = rad(m.spin || 0) * (B ? goofy : 1); p.crouch = mix(.86, .35, ease((d - to) / 4)); slope = isDrop ? 0 : .12 * (1 - ease((d - to) / 4)); out.spray = d < to + 2 ? 1 : 0; p.arms = .6; }
+      const isDrop = m.kind === 'drop', from = isDrop ? 9.4 : JUMP.lip, to = isDrop ? 17 : JUMP.land, big = Math.max(Math.abs(m.spin || 0), Math.abs(m.flip || 0)), way = Math.sign(m.spin || 0) * (B ? goofy : 1);
+      const [k, y] = isDrop ? air(from, to, 2.6, 0, .7) : air(from, to, JUMP.h, jumpGround(JUMP.land), RISE(m));
+      const turn = clamp((k - .02) / .93), kk = mix(turn, ease(turn), big > 700 ? .25 : .45), open = m.grab ? .9 : big > 200 ? .6 : .55; // most of the turn at a steady rate, like the real thing
+      if (d < from) { out.y = isDrop ? 2.6 : jumpGround(d); p.crouch = mix(.35, .72, ease((d - from + 5) / 3.4)) - .6 * ease((d - from + 1.2) / 1.2); p.arms = mix(.3, open, ease((d - from + 2) / 2)); slope = isDrop ? 0 : -.32 * ease((d - 7) / 3); }
+      else if (k < 1) { out.y = y; out.yaw = rad(m.spin || 0) * kk * (B ? goofy : 1); pitch = rad(m.flip || 0) * kk * face; slope = mix(isDrop ? 0 : -.32, isDrop ? .02 : .12, k); tilt = Math.sign(m.spin || 1) * rad(m.cork || 0) * Math.sin(Math.PI * k);
+        const tuck = Math.sin(Math.PI * clamp((k - .05) / .85)); p.crouch = mix(.12, big || m.grab || isDrop ? .86 : .5, tuck); p.arms = !m.grab && big > 200 ? mix(open, .22, tuck) : open; p.grab = m.grab; p.grabK = m.grab ? clamp(Math.sin(Math.PI * clamp((k - .12) / .72)) * 2.2) : 0; p.float = Math.sin(Math.PI * k) ** .5; out.air = 1; }
+      else { out.y = isDrop ? 0 : jumpGround(d); out.yaw = rad(m.spin || 0) * (B ? goofy : 1); p.crouch = mix(mix(.12, .86, ease((d - to) / 1.1)), .35, ease((d - to - 1.1) / 3.4)); slope = isDrop ? 0 : .12 * (1 - ease((d - to) / 4)); out.spray = d < to + 2 ? 1 : 0; p.arms = mix(open, .5, ease((d - to) / 3)); }
+      // Wind up on the ramp, unwind through the lip so the shoulders lead the skis, and square up to land.
+      p.twist = way * (-.5 * ease((d - from + 4) / 2.8) + .98 * ease((d - from + 1.2) / 2)) * (1 - ease((k - .35) / .55));
+      const at = turns(m.spin || 0) - turns(0), now = (out.yaw / full) + sw / 360; eyes = gaze(now, sw / 360, sw / 360 + at);
+      if (m.flip && k < 1) p.nod = clamp((gaze(kk * m.flip / 360, 0, m.flip / 360, m.flip < 0 ? .84 : .92) - kk * m.flip / 360) * full, -.75, .6) * Math.cos(out.yaw) * Math.min(1, k * 8, (1 - k) * 8);
+      break; }
+    case 'pipe': {
+      // Up the wall, out of the pipe, and back down it. An alley-oop turns uphill, so the skis go the long way round.
+      const side = (m.side || 1) * (B ? goofy : 1), S = PIPE.flat + PIPE.r * PIPE.top, run = clamp((d - PIPE.in) / (PIPE.lip - PIPE.in)), back = 1 - clamp((d - PIPE.land) / (PIPE.out - PIPE.land)), k = clamp((d - PIPE.lip) / (PIPE.land - PIPE.lip));
+      const heading = q => Math.atan(S * 1.4 / 8 * q ** .4), edge = heading(1), extra = rad((m.spin || 180) - 180), goal = full - edge + extra;
+      const up = d < PIPE.lip, flying = !up && k < 1, [x, y, wall] = pipeAt(S * (up ? run : flying ? 1 : back) ** 1.4), a = wall - (flying ? .3 * Math.sin(Math.PI * k) : 0), tuck = Math.sin(Math.PI * clamp((k - .05) / .85));
+      out.yaw = side * (up ? heading(run) : flying ? mix(edge, goal, mix(k, ease(k), .45)) : full + extra - heading(back));
+      const h = r.pivot, lift = .07 * Math.min(1, a * 4); // straight skis on a curved wall touch at tip and tail
+      out.x = side * (x - (h + lift) * Math.sin(a)); out.y = y + lift * Math.cos(a) + (flying ? 4 * RISE(m) * k * (1 - k) : 0) + h * (Math.cos(a) - 1); out.wall = side * a;
+      p.crouch = up ? .35 + .38 * ease((d - 6) / 2.5) - .6 * ease((d - 9.4) / 1.6) : flying ? mix(.13, .82, tuck) : mix(mix(.13, .75, ease((d - PIPE.land) / 1.3)), .35, ease((d - PIPE.land - 1.6) / 4));
+      p.arms = flying ? mix(.6, .3, tuck) : .5; p.twist = side * (-.45 * ease((d - 7) / 3) + .93 * ease((d - PIPE.lip + 1) / 1.8)) * (1 - ease((k - .35) / .55));
+      if (flying) { out.air = 1; p.float = Math.sin(Math.PI * k) ** .5; if (m.grab) { p.grab = m.grab; p.grabK = clamp(Math.sin(Math.PI * clamp((k - .12) / .72)) * 2.2); } } else out.spray = d >= PIPE.land && d < PIPE.land + 2 ? 1 : .2;
+      eyes = up ? 0 : gaze(out.yaw / full, side * edge / full, side * goal / full);
       break; }
     case 'rail': {
-      const a = m.in || 0, b = m.out || 0, f = B ? goofy : 1, [k1, y1] = air(RAIL.hop, RAIL.on, m.side?0:.34, RAIL.h, m.side ? .53 :.32 + Math.max(0, Math.abs(a) - 90) / 420), [k3, y3] = air(RAIL.off, RAIL.down + Math.max(0, Math.abs(b) - 90) / 260, RAIL.h, 0, .22 + Math.max(0, Math.abs(b) - 90) / 420);
+      const a = m.in || 0, b = m.out || 0, f = B ? goofy : 1, [k1, y1] = air(RAIL.hop, railOn(m), m.side?0:.34, RAIL.h, m.side ? .53 :.32 + Math.max(0, Math.abs(a) - 90) / 420), [k3, y3] = air(RAIL.off, railDown(m), RAIL.h, 0, .22 + Math.max(0, Math.abs(b) - 90) / 420);
+      const roll = (k, v) => mix(k, ease(k), Math.abs(v) > 180 ? .35 : 1), lift = Math.max(0, d - railDown(m)); // big spins turn at a steady rate
       if(m.side) out.x=-m.side*f*1.13*(1-ease(clamp((k1-.24)/.76)));
-      out.yaw = rad(a * ease(clamp((k1 - .15)/.85)) + b * ease(k3)) * f; const sideways = Math.abs(a) > 0 ? 1 : 0;
-      if (d < RAIL.hop) { out.y = m.side?0:.34 * ease((d - 6) / 2); p.crouch = mix(.35, .7, ease((d - 4) / 3)) - .45 * ease((d - 7.2) / .8); }
+      out.yaw = rad(a * roll(clamp((k1 - .12)/.88), a) + b * roll(k3, b)) * f; const sideways = Math.abs(a) > 0 ? 1 : 0;
+      if (d < RAIL.hop) { out.y = m.side?0:.34 * ease((d - 6) / 2); p.crouch = mix(.35, .7, ease((d - 4) / 3)) - .45 * ease((d - 7.2) / .8); p.arms = mix(.3, .8, ease((d - 6.2) / 1.8)); }
       else if (k1 < 1) { out.y = y1; p.crouch = mix(.25,.55,k1); p.arms = .8; out.air = 1; }
       else if (d < RAIL.off) {
         out.y = RAIL.h; p.crouch = .55; p.arms = .85; p.wide = 1; out.grind = 1;
@@ -305,15 +344,21 @@ export function perform(r, m, d, t, dir = 1) {
             p.crouch = .55 + .2 * Math.sin(Math.PI*k);
           }
         }
-      } else if (k3 < 1) { out.y = y3; p.crouch = .5; p.arms = .7; out.air = 1; }
-      else { p.crouch = mix(.8, .35, ease((d - RAIL.down) / 3)); p.arms = .6; }
+      } else if (k3 < 1) { out.y = y3; p.crouch = .52; p.arms = mix(.85, .65, k3); out.air = 1; }
+      else { p.crouch = mix(mix(.52, .82, ease(lift / .9)), .35, ease((lift - .9) / 2.6)); p.arms = mix(.65, .45, ease(lift / 3)); }
       if (d >= RAIL.off) out.yaw += rad((m.swap || 0) + (m.second || 0));
       if (sideways && !B) {
         const face = -Math.sin(out.yaw);
         p.twist = .86 * face; p.look = .66 * face;
+        // On a big spin the shoulders lead the skis round instead of staying square to the rail.
+        if (Math.abs(a) > 180 && d < railOn(m)) p.twist = mix(Math.sign(a) * (-.4 * ease((d - 4) / 3) + .88 * ease((d - 7.2) / 1.4)), p.twist, ease((k1 - .55) / .45));
+        if (Math.abs(b) > 180 && k3 > 0) p.twist = mix(p.twist, Math.sign(b) * .48, ease(k3 * 3.5)) * (1 - ease((k3 - .5) / .5));
         p.wide = .4 + .6 * Math.min(k1, 1-k3);
       }
       if (B && out.grind && sideways) p.look = .001;
+      { const on = turns(a), off = on + turns((m.swap || 0) + (m.second || 0)) - sw / 360, now = (out.yaw + rad(sw)) / full;
+        if (Math.abs(a) > 180 && d < railOn(m)) eyes = gaze(now, sw / 360, on, .92);
+        else if (Math.abs(b) > 180 && d >= RAIL.off) eyes = gaze(now, off, off + turns(b) - sw / 360, .95); }
       break; }
     case 'carve': sway(m.amp || 3, m.freq || 1.5, m.hard); break;
     case 'short': sway(m.amp || 1, m.freq || 3); out.yaw *= 1.25; if (m.hop) { const h = Math.max(0, Math.cos(d * m.freq * .6)); out.y = h * .34; p.crouch = .6 - .35 * h; out.air = h > .3; } break;
@@ -326,7 +371,7 @@ export function perform(r, m, d, t, dir = 1) {
     case 'stop': { const k = ease((d - 10) / 2.6); out.yaw = rad(86) * k * (B ? goofy : 1); p.crouch = .4 - .32 * Math.sin(Math.PI * clamp((d - 9) / 2.4)) + .42 * k; pitch = -.2 * k; if (!B) p.twist = -.95 * k; out.spray = k > .3 && d < 16 ? 2 : 0; out.halt = 15.5; break; }
     case 'switch': if (m.still) { p.crouch = .3; p.arms = .7; break; } sway(m.amp || 1.6, m.freq || 1.5); out.yaw += Math.PI; if (p.tilt) p.tilt *= -1; p.twist = .5; p.look = 1.1; break;
     case 'flat': if (m.pop) { const [k, y] = air(10, 14, 0, 0, .62); out.y = y; pitch = 0; tilt = 0; out.ollie = Math.sin(2 * Math.PI * k); p.crouch = d < 10 ? mix(.35, .75, ease((d - 6) / 3.4)) : k < 1 ? .2 + .6 * Math.sin(Math.PI * k) : mix(.75, .35, ease((d - 14) / 3)); break; }
-      { const k = ease((d - 8) / (m.spin > 200 ? 9 : 5)); out.yaw = rad(m.spin || 180) * k * (B ? goofy : 1); p.crouch = .4 - .25 * Math.sin(Math.PI * clamp((d - 8) / 5)); p.arms = .6; if (k > .99 && m.spin === 180) p.look = 1.1; } break;
+      { const k = ease((d - 8) / (Math.abs(m.spin) > 200 ? 9 : 5)); out.yaw = rad(m.spin || 180) * k * (B ? goofy : 1); p.crouch = .4 - .25 * Math.sin(Math.PI * clamp((d - 8) / 5)); p.arms = .6; eyes = gaze(out.yaw / full, 0, turns(m.spin || 180)); } break;
     case 'butter': { const k = ease((d - 6) / 3) * (1 - ease((d - 15) / 3)); out.press = .3 * k; p.hipX = .1 * k * goofy; p.arms = .35 + .5 * k; p.crouch = .4; out.yaw = m.spin ? rad(m.spin) * ease((d - 9) / 6) * goofy : 0; break; }
     case 'skin': { const a = t * 3.4; p.footZ = [Math.sin(a) * .2, -Math.sin(a) * .2]; p.crouch = .16; p.lean = .12; p.arms = .3; out.yaw = Math.PI; out.climb = 1; break; }
   }
@@ -334,14 +379,17 @@ export function perform(r, m, d, t, dir = 1) {
   if (dir < 0) { out.x *= -1; }
   if (B && !p.look && !out.air) p.look = 1.05 * goofy; // boarders look over the front shoulder
   else if (B && p.look && ['switch', 'jump', 'rail'].includes(m.kind)) p.look *= -goofy;
+  // The neck covers what it can of the way from the chest to where the rider is looking.
+  if (eyes !== null) { const rel = eyes * full - out.yaw; p.look = (B ? Math.atan2(Math.sin(rel + goofy * Math.PI / 2), Math.cos(rel + goofy * Math.PI / 2)) : rel) - (p.twist || 0); }
   if(m.guide)out.support=out.air||out.ollie?'Airborne':out.grind?(B?'Flat base':'Flat skis'):out.press?'Nose pressure':
     p.outside&&['carve','gates','short','wedge'].includes(m.kind)?(p.outside>0?'Left ski':'Right ski'):
     m.kind==='carve'&&!B?'Edge change':'';
   r.pose(p); r.root.position.y = out.y;
   r.spin.rotation.set(pitch + slope * Math.cos(out.yaw), out.yaw, tilt); r.inner.rotation.set(0, 0, 0); r.inner.position.set(0, -r.pivot, 0);
   // corks tip back over one shoulder and come upright again (bios go forward), flips carry on round
-  if (out.air && (m.kind === 'jump' || m.kind === 'drop')) { const way = Math.sign(m.flip || -(m.cork || 0)) || 1, turn = Math.sign(m.spin || 0);
-    orient(r, out.yaw, m.flip ? pitch + slope : slope + way * Math.abs(tilt) * 1.25, -way * turn * (m.over ? 1.05 : m.flip ? .5 : m.cork ? .62 : 0)); }
+  if (out.air && (m.kind === 'jump' || m.kind === 'drop')) { const way = Math.sign(m.flip || -(m.cork || 0)) || 1, turn = Math.sign(m.spin || m.dir || 0);
+    orient(r, out.yaw, m.flip ? pitch + slope : slope + way * face * Math.abs(tilt) * 1.25, -way * turn * (m.over ? 1.05 : m.flip ? .5 : m.cork ? .62 : 0)); }
+  if (m.kind === 'pipe') r.spin.quaternion.copy(qa.setFromAxisAngle(FWD, out.wall)).multiply(qb.setFromAxisAngle(UP, out.yaw));
   // leaning, ollies and presses pivot at the snow, not the hips
   const L = out.air ? 0 : out.roll;
   r.root.rotation.set((out.ollie || 0) * -.28 + (out.press || 0), 0, L);
