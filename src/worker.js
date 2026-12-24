@@ -1,6 +1,10 @@
 // Serves public/ straight from the Worker bundle (imported as text or bytes, see wrangler.jsonc).
 import keysCss from '../public/keys.css';
 import keys from '../public/keys.js';
+import replay from '../public/replay.js';
+import studio from '../public/studio.js';
+import studioCss from '../public/studio.css';
+import video from '../public/video.js';
 import views from '../public/views.js';
 import actioncam from '../public/actioncam.js';
 import actionview from '../public/actionview.js';
@@ -50,7 +54,7 @@ import icon from '../public/icon.png';
 const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8';
 const FILES = {
   '/': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
-  '/keys.css': [keysCss, CSS], '/keys.js': [keys, JS], '/views.js': [views, JS], '/actioncam.js': [actioncam, JS], '/actionview.js': [actionview, JS], '/camui.js': [camui, JS],
+  '/keys.css': [keysCss, CSS], '/keys.js': [keys, JS], '/views.js': [views, JS], '/actioncam.js': [actioncam, JS], '/actionview.js': [actionview, JS], '/camui.js': [camui, JS], '/replay.js': [replay, JS], '/studio.js': [studio, JS], '/studio.css': [studioCss, CSS], '/video.js': [video, JS],
   '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/neck.js': [neck, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/find.js': [find, JS], '/clips.js': [clips, JS],
   '/sync.js': [sync, JS], '/safety.js': [safety, JS], '/review.html': [review, HTML], '/review.js': [reviewJs, JS], '/cloud.js': [cloud, JS], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/world.js': [world, JS], '/course.js': [course, JS], '/freeway.js': [freeway, JS], '/mountain.js': [mountain, JS], '/body.js': [body, JS], '/kit.js': [kit, JS], '/wear.js': [wear, JS], '/flow.js': [flow, JS], '/wardrobe.js': [wardrobe, JS], '/coach.js': [coach, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
   '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png'], '/wardrobe.webp': [racks, 'image/webp']

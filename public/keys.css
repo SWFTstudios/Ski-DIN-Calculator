@@ -33,7 +33,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;backgr
 /* Action camera: the button that opens its settings, and the panel beside the picture */
 #camPick [data-cam-settings]{padding:4px 9px}
 #camSet{display:none}
-@media(hover:none),(pointer:coarse){#camSet:not([hidden]){display:grid;place-items:center;position:absolute;top:calc(var(--safe) + 54px);right:max(12px,env(safe-area-inset-right));width:44px;height:44px;padding:0;border-radius:50%;color:#fff;background:var(--glass);border:var(--edge)}}
+@media(hover:none),(pointer:coarse){#camSet:not([hidden]){display:grid;place-items:center;position:absolute;top:calc(var(--safe) + 154px);right:max(12px,env(safe-area-inset-right));width:44px;height:44px;padding:0;border-radius:50%;color:#fff;background:var(--glass);border:var(--edge)}}
 #camPanel{position:absolute;pointer-events:auto;z-index:30;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);color:var(--ink);user-select:none;left:0;right:0;bottom:0;max-height:56dvh;padding:0 16px calc(18px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;display:grid;gap:12px;align-content:start}
 #v-ride #camPanel button{color:var(--ink);min-height:44px}#v-ride #camPanel button.main{color:#fff}
 #camPanel .head{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--bg);padding:12px 0 8px}#camPanel h2{margin:0;font-size:22px}
@@ -45,7 +45,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;backgr
 #camPanel input[type=range]{padding:0;border:0;background:none;min-height:36px;accent-color:var(--go);touch-action:pan-y}
 #camPanel .settingsPair{display:grid;grid-template-columns:1fr 1fr;gap:10px}#camPanel details{padding:0;border-top:1px solid var(--line)}#camPanel details[open]{display:grid;gap:10px;padding-bottom:6px}#camPanel summary{min-height:44px;display:flex;align-items:center;font-weight:650;cursor:pointer}
 #camPanel [data-cam-auto]:disabled{opacity:.45;cursor:default}
-.filming #v-ride .game,.filming #runInfo,.filming #keyBar,.filming #camPick,.filming #camSet,.filming #finish,.filming #v-ride header{visibility:hidden}
+.filming #v-ride .game,.filming #runInfo,.filming #keyBar,.filming #camPick,.filming #camSet,.filming #rec,.filming #finish,.filming #v-ride header{visibility:hidden}
 @media(min-width:700px){#camPanel{left:auto;top:0;width:min(400px,46vw);max-height:none;border-radius:0;padding:0 20px 24px}}
 @media(min-width:900px) and (max-width:1620px){#runInfo{top:86px}}
 @media(min-width:900px) and (max-width:1420px) and (hover:hover) and (pointer:fine){#camPick{top:142px;right:20px;height:auto;flex-direction:column}}
