@@ -3,6 +3,7 @@
    skis and a direction `turn` away from straight down. In the air v is the level part of the speed and vy the rest.
    Small fixed steps (120 a second) keep contact with thin rails and sharp lips predictable. */
 import { dial, grabInfo, orient, lay } from './rider.js';
+import { turnHead, poseHead } from './neck.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const follow=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
 const pi=Math.PI, deg=180/pi;
@@ -22,7 +23,7 @@ export function spawn(course,s=0,x=0){
     s,x,y:course?course.height(s,x):0,v:0,vy:0,turn:0,rate:0,grade:0,load:1,lie:0,going:false,heading:0,yaw:0,pitch:0,spin:0,flip:0,
     surface:'snow',rail:null,pressure:0,padPressure:0,pressV:0,pressTime:0,loaded:0,
     pivotTurn:0,pivotRate:0,railFlight:null,float:false,swap:null,buzz:0,ripple:0,shock:0,
-    runners:[{y:0,v:0},{y:0,v:0}],spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
+    runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
     startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,buffer:0,cue:'',
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
     axis:0,lean:0,stretch:0,tweaked:false,loose:false,foot:false,kit:null,fix:null,run:false,view:0,stride:0,spinReady:true,flipReady:true,gasReady:true,settling:false,left:1,tickN:0,popped:true,slip:false,windup:null,
@@ -730,6 +731,7 @@ export function advance(p,course,seconds,board=false,poles=false){
     if(!air)for(const id in p.holds)if((p.holds[id]=follow(p.holds[id],0,22,dt))<.004)delete p.holds[id];
     // Legs fold up under the hips in the air and reach down again to land.
     p.reach=follow(p.reach,air?clamp(p.airTime*5,0,1)*clamp((p.left-.06)*4.5,0,1):0,20,dt);
+    turnHead(p,dt);
   }
   // What a good moment to pop looks like, for the on-screen cue.
   const vs=Math.max(1,p.v*Math.cos(p.turn));
@@ -791,7 +793,7 @@ export function animateRide(p,r,course){
   // Nobody holds still: the weight drifts from foot to foot and the eyes wander, on clocks that never quite line up.
   const drift=(Math.sin(p.sway*.31)+.6*Math.sin(p.sway*.73+1.3))/1.6*(air||rail?0:1), gaze=(Math.sin(p.sway*.17+2)+.7*Math.sin(p.sway*.41))/1.7*(air||rail?0:1);
   // As one turn ends and the next begins, the pole on the new inside reaches forward and touches the snow.
-  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0,tweak:0,back:0,over:0}, gone=p.sway-m.sway;
+  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0,tweak:0,back:0}, gone=p.sway-m.sway;
   // Joints fire in order. Landing, the knees give first and the back folds after them. Popping, the chest rises first and the legs push last.
   // `snap` is how far the legs are ahead of the back: + while they fold, - while they push.
   if(gone>0){const dt=Math.min(.1,gone/(2.8+p.v*.15));m.flex+=(p.flex-m.flex)*(1-Math.exp(-6*dt));
@@ -801,8 +803,8 @@ export function animateRide(p,r,course){
     const quick=p.flex-m.flex, arms=p.windup?-.5:clamp(-quick*(quick<0?4:1.6),-.5,1)*(1-tuck);
     // Once the hand is on, keep pushing the grab further. Let it back in when the ground comes up.
     const hold=Math.max(0,...Object.values(p.holds));m.tweak+=((hold>.7&&p.left>.3?1:0)-m.tweak)*(1-Math.exp(-(hold>.7&&p.left>.3?6:9)*dt));
-    // Settling into riding backwards takes a moment: the body opens up and the head comes round over the shoulder.
-    const switched=!board&&!rail&&Math.cos(p.heading)<0?1:0;m.back+=((air?0:switched)-m.back)*(1-Math.exp(-7*dt));m.over+=(switched-m.over)*(1-Math.exp(-7*dt));
+    // Settling into riding backwards takes a moment: the body opens up instead of snapping round.
+    const switched=!board&&!rail&&Math.cos(p.heading)<0?1:0;m.back+=((air?0:switched)-m.back)*(1-Math.exp(-7*dt));
     m.swing+=(arms-m.swing)*(1-Math.exp(-14*dt));}
   const back=m.back, way=1-2*back; // riding backwards, and which way the body leans for it
   const snap=clamp(p.flex-m.flex,-.4,.4), tight=air?clamp(Math.abs(p.spin)/10,0,1)*clamp(p.left*4-.6,0,1):0;
@@ -815,7 +817,7 @@ export function animateRide(p,r,course){
     push:r.o.poles?push:0,beat,lean:.28*tuck+.3*over+.1*push-Math.min(.22,Math.abs(snap)*1.1),shift:0,tuck,swing:m.swing,
     // The upper body stays taller than the skis in a turn and counters a wobble on a rail.
     tilt:rail?p.tip*.42:board?lean*.25*side:lean*.62*way-stride*.17-.02*drift, twist:board?0:rail?-.78*Math.sin(p.yaw):(.5*back-(p.turn*.45+stride*.16)*(1-back))+.035*drift,
-    look:.09*gaze+(board?side*1.05:rail?-.72*Math.sin(p.yaw):1.2*m.over+clamp(p.rate*.32,-.5,.5)*(1-m.over)),
+    look:.09*gaze+(board?side*1.05:rail?-.72*Math.sin(p.yaw):Math.cos(p.heading)<0?1.2:clamp(p.rate*.32,-.5,.5)),
     holds:p.holds,tweak:m.tweak,float:p.reach,reach:over
   };
   // Follow the slope at each boot, leaving the torso free to absorb the
@@ -860,8 +862,9 @@ export function animateRide(p,r,course){
       }
     }
   }
+  const bend=course?Math.atan(course.bend(p.s)):0, stop=board&&!air&&!rail?p.brake*clamp(p.v/2,0,1)*1.35*side*(Math.cos(p.heading)<0?-1:1):0; // a stop is always on the heels, facing down the hill
+  poseHead(p,pose,board,stop);
   r.pose(pose);
-  const bend=course?Math.atan(course.bend(p.s)):0, stop=board&&!air&&!rail?p.brake*clamp(p.v/2,0,1)*1.35*side:0;
   if(air)orient(r,p.yaw,p.pitch,p.axis);else r.spin.rotation.set(0,p.yaw+stop,0);
   lay(r,bend,p.lie,p.turn,(air?0:rail?-p.tip*.34:-lean)-1.15*sit*p.downSide);
   // Slide the equipment under the hips toward the contact patch as it loads.
