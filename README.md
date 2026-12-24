@@ -3,6 +3,7 @@
 A phone-first web app for skiers and snowboarders. Live at https://ski-din-calculator.elombe.workers.dev
 
 - **Mountain**: one run of about a kilometre and 190 m of drop, from the start to the lodge, with jumps in three sizes, rollers, a side hit, a step-down and nine rails and boxes. Push the steering pad up to start, then gravity takes over. Up tucks, down brakes, sideways carves. Tap the other pad to pop. Its grab names show faintly on the snow and light up in the air, where that thumb is the grab hand and the steering thumb turns the body. On rails a balance bar appears: keep the dot in the middle. Robot riders use the same physics, come and go, and leave you room. The menu switches sports, equips poles, mirrors the pads and drops you in above any feature.
+- **Real mountain**: pick Freeway, Breckenridge in the ride menu. The slope, bends and halfpipe walls are measured ground, 184 m down over 770 m. Each jump is sized for the speed that hill gives you.
 - **Keyboard**: on a computer, WASD moves the body (carve and tuck, then spin and flip in the air), Space pops, and one press of an arrow pops and grabs (before a jump it waits for the lip). Standing still or walking, the arrows look around. 1 to 4 or C change the camera, B does your boots, F steps out of the skis so you can walk, H lists every key. Phones have the camera, boots and skis in the ride menu.
 - **Tricks**: 233 tricks and techniques, filtered by trick type, obstacle, grab, spin size and more, with loopable chapters, progress, clips and related references. **Body position** gives a cue for head, shoulders, arms, core, hips, knees and ankles at each moment of a trick, freezes the 3D rider there, lights up the part you tap and shows its joint angles.
 - **Gear**: ski DIN calculator, boot and ski library, ski fit and binding setup.
@@ -17,7 +18,9 @@ In Mountain, open the menu and drop in above **Long tube**. Its 12 m ramp leads 
 - Hold Z or X on snow to load the nose or tail. Steer to pivot, then release to settle or pop while loaded. On a phone, start on Nose or Tail at the rim of the pop pad, then lift to settle or slide to the centre to pop.
 - Line up straight for a ride-on, or pop just before the steel and turn sideways. Balance with A/D or the steering pad. W/S presses the nose or tail on the rail.
 - With assist, tap Space and steer in the first fraction of a second. A mid-rail pop from a sideways slide swaps feet. A pop near the end spins out. Reverse the previous rotation for a pretzel 270. For a K-Fed on skis, enter left, front swap right through downhill and turn left 270 off, or mirror the whole sequence. Advanced leaves spin timing to you.
+- Speed matters. Ride a kinked rail slowly and it holds you. From about 45 km/h you float over the kink and drop back onto the steel, and dips press harder and shake your balance. Come on at an angle and you keep only the speed that points along the rail.
 - Camera motion follows the system preference. Steady turns off added camera shake, bank and blur. On slow devices, the game drops blur along with shadows.
+- Motion blur works like a camera shutter: each point in the picture streaks as far as it really moved in 1/60 s. The rider you follow stays sharp, and spins smear.
 
 ## Code
 
@@ -39,6 +42,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/keys.js`, `keys.css` | Keyboard riding: turns held keys into the same signals as the two pads, plus the shortcuts, hint bar and key list |
 | `public/views.js` | Free Ride cameras: first person, near, middle and far |
 | `public/course.js` | The shape of the mountain: slope, bends, every jump and rail. Add a feature with one line in `MOUNTAIN`. |
+| `public/freeway.js` | Real ground under the Freeway trail in Breckenridge, Colorado, at true scale. Made by `tools/terrain.py` from USGS lidar (public domain) and an OpenStreetMap trail line (© OpenStreetMap contributors, ODbL) |
 | `public/mountain.js` | How the mountain looks: snow, trees, peaks, lift, lodge. Everything is drawn in code, no image downloads. |
 | `public/world.js` | The 3D stage: camera, demos, snow spray, robots |
 | `public/hub.js`, `hub.css`, `clips.js` | App screens and on-device clips |

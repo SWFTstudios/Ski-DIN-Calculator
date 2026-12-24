@@ -111,7 +111,7 @@ async function start3d() {
   try {
     const m = await import('./world.js'); const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    W = m.makeWorld($('canvas'), { hud, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, run: S.run, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     sync3d(); window.lapsReady = true;
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
@@ -266,7 +266,7 @@ function drawRide(){
   drawKeys();
 }
 function hud(p){
-  const air=p.surface==='air', rail=!!p.rail, view=$('v-ride');
+  const on=p.rail||p.float&&p.railFlight?.rail, air=p.surface==='air'&&!p.float, rail=!!on, view=$('v-ride');
   const put=(id,text)=>{if($(id).textContent!==text) $(id).textContent=text;};
   put('velocity',String(Math.round(p.v*3.6)).padStart(2,'0'));
   put('points',String(p.points).padStart(4,'0'));
@@ -275,14 +275,14 @@ function hud(p){
   // A lip or a rail in reach lights up the pop pad. On a lip, the last fifth of a second is the sweet spot.
   const lip=p.surface==='snow'?p.lipIn:null, side=p.nextRail?p.nextRail.x-p.x:0;
   const ready=p.nextRail&&p.level!=='advanced'&&p.v>.3&&(p.level==='beginner'||Math.abs(side)<1.25);
-  const end=rail?p.rail.s+p.rail.off-p.s:0;
+  const end=rail?on.s+on.off-p.s:0;
   const exit=rail&&end<p.v*.39;
   const centered=ready&&p.nextRail.ramp&&Math.abs(side)<p.nextRail.w/2+.08&&p.s<=p.nextRail.s+p.nextRail.on;
   const now=exit||!!ready||lip!==null&&lip<.24;
   const loaded=Math.abs(p.press)>.4?(p.press>0?'Nose':'Tail'):'';
   const balance=loaded?loaded+(rail?' press':' butter'):'';
   const status=p.fix?(p.fix.what==='boots'?(p.loose?'Buckling up':'Loosening your boots'):p.foot?(p.board?'Strapping in':'Clicking in'):(p.board?'Unstrapping':'Stepping out')):p.foot?(p.v>.3?p.run?'Running':'Walking':'On foot'):air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
-    rail?(balance||p.rail.name)+' · '+(exit?'Pop off!':Math.ceil(end)+' m left'):
+    rail?(balance||on.name)+' · '+(exit?'Pop off!':Math.ceil(end)+' m left'):
     balance?balance+(Math.abs(p.pivotTurn)>.3?' · '+Math.round(Math.abs(p.pivotTurn)*180/Math.PI)+'°':''):
     p.done?'Bottom of the run':p.v<.1&&!p.going?(byKeys()?'Press W to start':'Push up to start'):p.gas<-.25&&p.gasReady?'Braking':p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':'Free ride';
   put('surface',paused?'Paused':rail?status:centered?'Ride on or pop':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
@@ -316,6 +316,7 @@ function rideOptions(){
   const options=(key,label,items,current)=>`<label>${label}<select id="${key}">${Object.entries(items).map(([v,n])=>`<option value="${v}" ${String(current)===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
   openSheet(`<div class="rideSettings"><div class="brand"><h2>Free ride</h2><button data-shut>Done</button></div>
   <div class="seg"><button data-ski="ski" aria-pressed="${S.sport==='ski'}">Skis</button><button data-ski="board" aria-pressed="${S.sport==='board'}">Snowboard</button></div>
+  ${W?options('runPick','Mountain',W.runs(),S.run||'laps'):''}<small id="runNote">${esc(W?.credit())}</small>
   ${options('difficulty','Assist level',{beginner:'Beginner',intermediate:'Intermediate',advanced:'Advanced · off'},S.assist||'beginner')}
   <small id="assistNote"></small>
   <div class="settingsPair">
@@ -373,6 +374,10 @@ function rideOptions(){
     S.sport=b.dataset.ski;save();redraw();drawRide();W?.resetRun();showSport();
   });
   $('poles').onclick=()=>{S.poles=!polesOn();save();redraw();$('poles').textContent='Poles · '+(S.poles?'Equipped':'Off');};
+  if($('runPick'))$('runPick').onchange=e=>{
+    S.run=W.setRun(e.target.value);save();$('runNote').textContent=W.credit();
+    $('spot').innerHTML=[...new Set(W.features().map(f=>f.name))].map(n=>`<option>${esc(n)}</option>`).join('');
+  };
   const drop=spot=>{S.line=+$('entrySide').value;S.startSwitch=!!+$('startSwitch').value;S.spot=$('spot').value;save();resume=true;W?.resetRun(spot,S.line,S.startSwitch);shut();};
   $('goSpot').onclick=()=>drop($('spot').value);
   $('goTop').onclick=()=>drop('');
