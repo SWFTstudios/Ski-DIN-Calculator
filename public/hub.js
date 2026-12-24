@@ -185,8 +185,9 @@ function drawTricks(){
   $('list').innerHTML=`<div class="results"><b>${ts.length} tricks</b><span>${landed.length} of ${pool.length} landed</span></div>`+(ts.map(row).join('')||'<p>No matches.</p><button data-reset>Clear filters & search</button>');
 }
 /* Body position: what every joint should be doing at each moment, next to the rider doing it. */
-let COACH=null, coachPhase='', coachPart='', coachMoments=[];
+let COACH=null, STILLS=null, stillFrame=0, coachPhase='', coachPart='', coachMoments=[];
 import('./coach.js').then(m=>{COACH=m;if(view==='trick')drawCoach();}).catch(()=>{});
+import('./stills.js').then(m=>{STILLS=m;drawStill();}).catch(()=>{});
 const motionEnd=m=>({rail:27,drop:28}[m.kind]||30);
 // Every phase of this trick in order, with a good moment to freeze the picture at.
 function moments(m){
@@ -202,9 +203,18 @@ function drawCoach(){
   if(!coachMoments.some(m=>m.name===coachPhase))coachPhase=coachMoments[0].name;
   const {cues}=COACH.advice(board,coachPhase);
   el.innerHTML=`<h2>Body position</h2><div class="steps phases" role="group" aria-label="Moment in the trick">${coachMoments.map(m=>`<button data-phase="${m.name}" aria-pressed="${m.name===coachPhase}">${COACH.advice(board,m.name).title}</button>`).join('')}</div>
-  <ul>${COACH.PARTS.map(([id,name],i)=>`<li><button data-part="${id}" aria-pressed="${id===coachPart}"><b>${name}</b><i id="r-${id}"></i><span>${cues[i]}</span></button></li>`).join('')}</ul>
-  <p class="soft">Pick a moment to freeze the rider there. Tap a body part to light it up. Angles are measured from this model, so use them as a guide, not a target. Try each position standing still at home first, then on easy snow, and work up with a coach.</p>`;
-  readBody();
+  <ul>${COACH.PARTS.map(([id,name],i)=>`<li><button data-part="${id}" aria-expanded="${id===coachPart}" aria-controls="still-${id}"><b>${name}</b><i id="r-${id}"></i><span>${cues[i]}</span></button><figure id="still-${id}" ${id===coachPart?'':'hidden'}><canvas width="720" height="450" role="img" aria-label="${name}, ${COACH.advice(board,coachPhase).title.toLowerCase()}. ${cues[i]}"></canvas><figcaption></figcaption></figure></li>`).join('')}</ul>
+  <p class="soft">Pick a moment to freeze the rider there. Tap a tip to see a still of it. Angles are measured from this model, so use them as a guide, not a target. Try each position standing still at home first, then on easy snow, and work up with a coach.</p>`;
+  readBody();drawStill();
+}
+// The still under the open tip. One a frame at most, however often the panel is redrawn.
+function drawStill(){
+  cancelAnimationFrame(stillFrame);if(!coachPart)return;
+  stillFrame=requestAnimationFrame(()=>{
+    const box=$('still-'+coachPart),now=coachMoments.find(m=>m.name===coachPhase);if(view!=='trick'||!box||!now||!STILLS)return;
+    const ok=!!W?.snapshot(box.firstElementChild,coachPart,coachPhase,now.at);
+    box.firstElementChild.hidden=!ok;box.lastElementChild.textContent=ok?STILLS.legend(coachPart,coachPhase):'The still appears once the 3D view has loaded.';
+  });
 }
 function readBody(){if(!COACH||!$('coach')?.firstChild)return;const b=W?.body();for(const [id] of COACH.PARTS){const el=$('r-'+id),v=W?COACH.reading(id,b):'';if(el&&el.textContent!==v)el.textContent=v;}}
 function freeze(name){
@@ -596,7 +606,7 @@ $('pause').onclick=()=>setPaused(!paused);
 $('v-trick').addEventListener('click',e=>{
   const ph=e.target.closest('[data-phase]'), part=e.target.closest('[data-part]');
   if(ph){freeze(ph.dataset.phase);document.querySelector(`[data-phase=${ph.dataset.phase}]`)?.focus({preventScroll:true});}
-  if(part){coachPart=coachPart===part.dataset.part?'':part.dataset.part;W?.light(coachPart);document.querySelectorAll('[data-part]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.part===coachPart));}
+  if(part){coachPart=coachPart===part.dataset.part?'':part.dataset.part;W?.light(coachPart);document.querySelectorAll('[data-part]').forEach(b=>{const open=b.dataset.part===coachPart;b.setAttribute('aria-expanded',open);$('still-'+b.dataset.part).hidden=!open;if(open){b.parentElement.scrollIntoView({block:'nearest'});$('still-'+b.dataset.part).firstElementChild.scrollIntoView({block:'nearest'});}});drawStill();}
 });
 let touch;
 $('v-trick').addEventListener('touchstart',e=>{touch=e.target.closest('#cue')?e.touches[0]:null},{passive:true});
@@ -615,7 +625,7 @@ CLIPS.all().then(async c => { clips = c; if (c.length) redrawClips(); CLOUD.run(
   for (const x of c) if (x.thumb === undefined) { const d = await CLIPS.bytes(x.id); if (d) await patchClip(x.id, { thumb: await CLIPS.thumb(d, x.type) }); redrawClips(); } // clips saved before thumbnails
 }).catch(() => {});
 addEventListener('online', () => CLOUD.refresh());
-start3d().then(() => $('demoBar').hidden = view !== 'trick' || !W);
+start3d().then(() => { $('demoBar').hidden = view !== 'trick' || !W; drawStill(); });
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready)
     .then(()=>{ $('signal').textContent='✓ Offline ready'; })
