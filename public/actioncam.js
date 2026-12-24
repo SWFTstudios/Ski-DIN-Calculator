@@ -62,7 +62,7 @@ const ACTIONCAM = (() => {
     chin: { name: 'Chin POV', camera: 'action6', lens: 'wide', mount: 'chin', stable: 'boost', look: 'natural' },
     selfie: { name: 'Invisible stick', camera: 'x6', lens: 'mega', mount: 'front', stable: 'lock', look: 'natural', stick: 1.7 },
     follow: { name: 'Follow stick', camera: 'x6', lens: 'action', mount: 'behind', stable: 'lock', look: 'natural', stick: 1.8 },
-    nose: { name: 'Ski nose', camera: 'acepro2', lens: 'ultra', mount: 'back', stable: 'on', look: 'vivid' },
+    nose: { name: 'Ski nose', camera: 'hero13', lens: 'hyper', mount: 'back', stable: 'on', look: 'vivid' },
     planet: { name: 'Tiny planet', camera: 'x6', lens: 'planet', mount: 'above', stable: 'lock', look: 'vivid', stick: 1.4 },
     raw: { name: 'Old school', camera: 'hero13', lens: 'wide', mount: 'chest', stable: 'off', look: 'natural', frame: '4:3', fps: 30 }
   };

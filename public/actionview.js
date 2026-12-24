@@ -208,12 +208,12 @@ export function makeActionLens(gl){
     const hold=s.fps&&!cut&&before&&mem.owed<1/s.fps-.003;
     if(!hold){
       mem.owed=s.fps&&mem.owed<2/s.fps?Math.max(0,mem.owed-1/s.fps):0;
-      const near=.045,far=900,shadows=gl.shadowMap.autoUpdate,flake=dust?.material.size;
+      const near=.045,far=900,shadows=gl.shadowMap.autoUpdate,flake=dust?.material.size,low=CAM.MOUNTS[s.mount].group==='On your gear'; // down by the snow the flakes are close, so keep them small
       eye.position.copy(cam.position);
       tiles.forEach((t,i)=>{
         eye.near=near;eye.far=far;eye.projectionMatrix.makePerspective(t.l*near,t.r*near,t.t*near,t.b*near,near,far);eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
         eye.quaternion.copy(cam.quaternion).multiply(t.q);eye.updateMatrixWorld();
-        if(dust)dust.material.size=flake*.89*t.h/(t.t-t.b)/size.y;
+        if(dust)dust.material.size=flake*(low?.4:.89)*t.h/(t.t-t.b)/size.y;
         atlas.viewport.set(t.x,t.y,t.w,t.h);atlas.scissor.set(t.x,t.y,t.w,t.h);
         gl.shadowMap.autoUpdate=shadows&&!i;gl.setRenderTarget(atlas);gl.render(scene,eye);
       });
