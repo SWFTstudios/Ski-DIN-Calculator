@@ -1,8 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
-test('Every script the game loads is in the offline copy',()=>{
-  const dir=new URL('../public/',import.meta.url),sw=readFileSync(new URL('sw.js',dir),'utf8');
+// The site is only the files the Worker names. A script missing there works on your computer and breaks the live game.
+test('Every script the game loads is served by the Worker and kept in the offline copy',()=>{
+  const dir=new URL('../public/',import.meta.url),read=(f,d=dir)=>readFileSync(new URL(f,d),'utf8'),sw=read('sw.js'),worker=read('../src/worker.js');
   for(const file of readdirSync(dir).filter(f=>f.endsWith('.js')&&f!=='sw.js'))
-    for(const [,path] of readFileSync(new URL(file,dir),'utf8').matchAll(/(?:from|import\()\s*'\.(\/[^']+)'/g))assert.ok(sw.includes(`'${path}'`),`${file} loads ${path}, which sw.js does not keep`);
+    for(const [,path] of read(file).matchAll(/(?:from|import\()\s*'\.(\/[^']+)'/g)){
+      assert.ok(sw.includes(`'${path}'`),`${file} loads ${path}, which sw.js does not keep`);
+      const name=worker.match(new RegExp(`'${path.replaceAll('.','\\.')}': \\[(\\w+),`))?.[1];
+      assert.ok(name,`${file} loads ${path}, which src/worker.js does not serve`);
+      assert.ok(worker.includes(`import ${name} from '../public${path}'`),`src/worker.js serves the wrong file as ${path}`);
+    }
 });
