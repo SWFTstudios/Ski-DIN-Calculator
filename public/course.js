@@ -20,7 +20,7 @@ function jump(f){
 function roller(f){return Object.assign(f,{end:f.long*f.count,shape:d=>d<=0||d>=f.end?0:f.h*(1-Math.cos(2*Math.PI*d/f.long))/2});}
 // Rails and boxes: `path` lists [metres along, height above the snow]. Corners are rounded like bent steel.
 function rail(f){
-  const P=f.path, raw=d=>{d=clamp(d,P[0][0],P.at(-1)[0]);let i=1;while(i<P.length-1&&d>P[i][0])i++;const [a,b]=[P[i-1],P[i]];return a[1]+(b[1]-a[1])*(d-a[0])/(b[0]-a[0]);};
+  const P=f.path, raw=d=>{d=Math.max(d,P[0][0]);let i=1;while(i<P.length-1&&d>P[i][0])i++;const [a,b]=[P[i-1],P[i]];return a[1]+(b[1]-a[1])*(d-a[0])/(b[0]-a[0]);};
   const lip=f.ramp||7, on=f.ramp?lip:7.5, top=d=>{const u=d-on;return (raw(u-.7)+raw(u-.35)+2*raw(u)+raw(u+.35)+raw(u+.7))/6;}, lift=P[0][1]-(f.ramp?0:.03);
   return Object.assign(f,{on,off:on+P.at(-1)[0],lip,end:on+P.at(-1)[0],w:f.w||.12,top,
     // Groom the approach flush to the steel. A short snow apron falls away underneath it.
@@ -72,7 +72,7 @@ export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:
 
 /* ---------- Laps Mountain: about a kilometre, green cruise to big park to the lodge ---------- */
 const S=(s,x)=>({kind:'jump',name:'Small table',size:'S',s,x,h:.8,angle:13,table:5,land:19,width:4.6,step:5});
-const M=(s,x)=>({kind:'jump',name:'Medium table',size:'M',s,x,h:1.6,angle:20,table:9,land:27,width:5.2,step:9});
+const M=(s,x)=>({kind:'jump',name:'Medium table',size:'M',s,x,h:1.6,angle:20,table:9,land:36,width:5.2,step:12});
 const L=(s,x)=>({kind:'jump',name:'Large table',size:'L',s,x,h:2.6,angle:26,table:14,land:38,width:6,step:12});
 export const MOUNTAIN={
   length:1090,finish:1004,roughness:1,ramp:12,
@@ -85,12 +85,12 @@ export const MOUNTAIN={
     {kind:'rail',name:'Wide box',s:222,x:0,w:1.1,box:true,colour:'#1b7fd1',path:[[0,.42],[34,.42]]},
     {kind:'rail',name:'Flat rail',s:224,x:8,colour:'#e8452b',path:[[0,.5],[36,.5]]},
     {kind:'rail',name:'Flat box',s:226,x:-8,w:.6,box:true,colour:'#f2b21d',path:[[0,.5],[35,.5]]},
-    M(288,0),{...S(290,12.4),name:'Side hit',width:3.2,h:1.3,angle:21,table:4,step:0},
+    M(288,0),{...S(290,12.4),name:'Side hit',width:3.2,h:1.3,angle:21,table:4,land:34,step:0},
     {kind:'rail',name:'Long tube',s:548,x:0,w:.3,tube:true,colour:'#202a3c',path:[[0,.6],[42,.6]]},
     {kind:'rail',name:'Down-flat-down',s:548,x:7.4,w:.6,box:true,colour:'#d53b7a',path:[[0,.5],[14,.5],[25,1.5],[42,.5]]},
     {kind:'rail',name:'Rainbow',s:550,x:-7.4,w:.5,box:true,colour:'#23a36b',path:Array.from({length:14},(_,i)=>[i*3,.5+1.2*Math.sin(Math.PI*i/13)])},
     {kind:'roller',name:'Roller',s:612,x:0,h:1.1,long:19,count:1,width:20,soft:3},
-    {kind:'jump',name:'Step-down',size:'M',s:652,x:0,h:1.4,angle:16,table:7,land:24,deck:.5,width:7,step:10},
+    {kind:'jump',name:'Step-down',size:'M',s:652,x:0,h:1.4,angle:16,table:7,land:36,deck:.5,width:7,step:12},
     {kind:'rail',name:'The long one',s:738,x:-8,colour:'#e8452b',path:[[0,.55],[52,.55]]},
     {kind:'rail',name:'Kinked rail',s:738,x:8,colour:'#8e44ad',path:[[0,.5],[16,.5],[28,1.5],[48,.5]]},
     {kind:'rail',name:'Butter box',s:742,x:0,w:1.8,box:true,colour:'#1b7fd1',path:[[0,.4],[42,.4]]},

@@ -15,7 +15,10 @@ const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export function makeWorld(canvas, { hud, labels, input }) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .15, 900);
   const renderLens=makeLens(gl), reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let calm, roll=0;
+  let calm, roll=0, cut=false;
+  // Who moves with you in the picture: you, then the nearest robots.
+  const lean=(p,up=new THREE.Vector3())=>up.set(0,1,p.surface==='air'?0:-p.grade).normalize();
+  const riding=()=>[{r:me,p:P},...bots.filter(b=>b.r.root.visible).sort((a,b)=>Math.abs(a.p.s-P.s)-Math.abs(b.p.s-P.s))].slice(0,4).map(b=>({r:b.r,air:b.p.surface==='air',up:lean(b.p)}));
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
   const light = makeLight(scene), far = makeFar(gl), course = makeCourse(MOUNTAIN), feet = new THREE.Vector3(); scene.add(far);
   const M = c => new THREE.MeshLambertMaterial({ color: c }), snow = M('#ffffff'), steel = M('#101a3c'), hot = M('#ff5a2b'), blue = M('#1b46d1'), R = rnd(77);
@@ -152,7 +155,7 @@ export function makeWorld(canvas, { hud, labels, input }) {
         if(!steady)cam.rotateZ(roll+P.ripple*.12);
       }
       if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*(snap?1:1-Math.exp(-real*(view==='eye'?9:3)));cam.updateProjectionMatrix();}
-      snap=false;if(left)left.visible=true;
+      cut=snap;snap=false;if(left)left.visible=true;
       mountain.update(P.s, dt);
     } else if (mode === 'show') {
       orbit.a += orbit.v * real; orbit.v *= .94; if (!orbit.drag && !still) orbit.a += real * (focus ? Math.cos(clock * .6) * .35 : .25); const s = 20, bob = Math.sin(clock * 1.8) * .025;
@@ -184,7 +187,7 @@ export function makeWorld(canvas, { hud, labels, input }) {
     if (!still) { me.cloth(dt); if (mode === 'ride') bots.forEach(b => b.r.root.visible && b.r.cloth(dt)); }
     me.root.getWorldPosition(feet); light.follow(feet);
     const blur=mode==='ride'&&running&&!still&&eased<2?exposure(P,steady):0;
-    renderLens(scene,cam,blur,P.rate+P.spin*.1); drawLabels(); pace(real);
+    renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut); drawLabels(); pace(real);
   }
   // Keep it smooth on older phones: if frames run long, drop to fewer pixels, then turn the shadows off.
   let slow = 0, count = 0, eased = 0;
@@ -226,7 +229,8 @@ export function makeWorld(canvas, { hud, labels, input }) {
     },
     // Back to the top, or straight to one spot on the mountain to practise it.
     resetRun(name='',side=0,sw=false) {
-      const f=name&&course.features.find(f=>f.name===name), s=f?Math.max(6,f.s-(f.kind==='rail'?26:42)):4;
+      const f=name&&course.features.find(f=>f.name===name), clear=f?Math.max(6,...course.features.filter(o=>o.kind!=='roller'&&o.s<f.s&&Math.abs(o.x-f.x)<(o.width||o.w)/2+2).map(o=>o.s+o.end+1)):0, // never on top of the feature before it
+        s=f?Math.max(clear,f.s-(f.kind==='rail'?26:42)):4;
       Object.assign(P,spawn(course,s,f?f.x-side*1.1:0));
       if(f){P.v=f.kind==='rail'?11:14;P.going=true;}
       P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;tp.fill(0);lastMark=null;lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
