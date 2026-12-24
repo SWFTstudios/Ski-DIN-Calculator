@@ -47,9 +47,30 @@ test('Letting go of the arrows lets go of the grab, and lands clean',()=>{
   const {p,k,go,land}=rig({up:3});k.press('ArrowLeft');go(.3);assert.equal(p.held,true);k.lift('ArrowLeft');go(.05);assert.equal(p.held,false);land();assert.match(p.msg,/^Japan/);
   go(.2);assert.equal(p.surface,'snow');
 });
-test('On the snow the arrows look around, and looking through a takeoff is not a grab',()=>{
-  const {p,k,go,seen}=rig();k.press('ArrowRight');go(1);assert.deepEqual(seen.at(-1),[1,0]);assert.equal(p.surface,'snow');
-  k.press('Space');go(.3);assert.equal(p.surface,'air');assert.equal(p.grabbed,'');assert.deepEqual(seen.at(-1),[0,0]);
+test('One arrow pops and grabs by itself, on flat snow, for a tap or a hold',()=>{
+  for(const [codes,name] of [[['ArrowRight'],'Safety'],[['ArrowUp'],'Nose'],[['ArrowUp','ArrowLeft'],'Mute']])for(const s of [0,.05,.6])for(const board of [false,true]){
+    const {p,k,go}=rig({board});codes.forEach(k.press);if(s)go(s);codes.forEach(k.lift);go(.4);
+    assert.ok(p.airTime>.2,'left the snow');if(!board)assert.equal(p.grabbed,name,codes+' '+s);else assert.ok(p.grabbed&&!p.grabbed.includes(' to '),p.grabbed);
+  }
+});
+test('Holding an arrow after landing does not keep hopping',()=>{
+  const {p,k,go,land}=rig();k.press('ArrowRight');go(.1);assert.equal(p.surface,'air');land();for(let i=0;i<60;i++){go(1/60);assert.equal(p.surface,'snow');}
+});
+test('Before a jump the arrow waits for the lip, then grabs, however early you pressed it',()=>{
+  const f=mountain.features.find(f=>f.size==='L');
+  for(const [early,tap] of [[1.4,false],[1,true],[.5,false],[.2,true]]){
+    const {p,k,go,land}=rig({s:f.s+f.lip-40,x:f.x,v:13},mountain);p.y=mountain.height(p.s,p.x);p.grade=(mountain.height(p.s+.2,p.x)-mountain.height(p.s-.2,p.x))/.4;p.vy=p.v*p.grade;
+    go(6,()=>p.surface==='snow'&&p.lipIn!==null&&p.lipIn<=early);k.press('ArrowRight');if(tap){go(.03);k.lift('ArrowRight');}
+    go(3,()=>p.surface==='air');const off=p.s-f.s-f.lip;assert.ok(Math.abs(off)<1.2,early+' left at '+off);land();assert.match(p.msg,/^Safety/);
+  }
+});
+test('An arrow on a rail pops off into the grab',()=>{
+  const f=mountain.rails.find(f=>f.box)||mountain.rails[0],{p,k,go}=rig({s:f.s-6,x:f.x,v:9},mountain);p.y=mountain.height(p.s,p.x);
+  go(2,()=>p.nextRail);k.press('Space');go(2,()=>p.rail);k.lift('Space');assert.ok(p.rail);go(.1);k.press('ArrowRight');go(.35);assert.equal(p.rail,null);assert.equal(p.grabbed,'Safety');
+});
+test('Standing still the arrows look around, and that never turns into a grab',()=>{
+  const {p,k,go,seen}=rig({v:0,going:false});k.press('ArrowRight');go(1);assert.deepEqual(seen.at(-1),[1,0]);assert.equal(p.surface,'snow');
+  k.press('KeyW');go(3);assert.equal(p.surface,'snow');k.press('Space');go(.3);assert.equal(p.surface,'air');assert.equal(p.grabbed,'');assert.deepEqual(seen.at(-1),[0,0]);
 });
 test('A frame that runs backwards in time does nothing',()=>{const {p,k}=rig();k.press('KeyW');k.step(-.02,p);k.lift('KeyW');k.step(-1,p);assert.equal(p.gas,0);});
 test('Shift makes rail nudges and edges gentler',()=>{
