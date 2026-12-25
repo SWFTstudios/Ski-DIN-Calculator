@@ -43,35 +43,45 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
   const wires = hill.children.filter(c => c.userData.wire), chairs = Array.from({ length: CH }, (_, i) => { const g = new THREE.Group(); [[.07, 1.8, .07, 0, -.9, 0, steel], [1.5, .1, .5, 0, -1.85, 0, hot], [1.5, .55, .08, 0, -1.55, -.24, hot]].forEach(([w, h, d, x, y, z, m]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); }); hill.add(g); g.userData = { up: i % 2, s: i * LOOP / CH }; return g; });
 
   /* park features */
-  const strip = (f, d0, d1, w, m, n = 26) => { const sh = new THREE.Shape(); sh.moveTo(d0, 0); for (let i = 0; i <= n; i++) { const d = d0 + (d1 - d0) * i / n; sh.lineTo(d, f(d)); } sh.lineTo(d1, 0); const g = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false }); g.translate(0, 0, -w / 2); g.rotateY(-Math.PI / 2); return new THREE.Mesh(g, m); };
+  const strip = (f, d0, d1, w, m, n = 26) => { const sh = new THREE.Shape(); sh.moveTo(d0, 0); for (let i = 0; i <= n; i++) { const d = d0 + (d1 - d0) * i / n; sh.lineTo(d, f(d)); } sh.lineTo(d1, 0); const g = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false }); g.translate(0, 0, -w / 2); g.rotateY(-Math.PI / 2); return new THREE.Mesh(tinted(g, .97), m); };
   const edge = (w, d, y, m = blue) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, .02, .16), m); b.position.set(0, y + .015, d); return b; };
   function feature(kind, m = {}) {
-    const g = new THREE.Group(), white = new THREE.MeshLambertMaterial({ color: '#f3f7ff' });
+    const g = new THREE.Group(), white = cord; // the same snow as the piste
     if (kind === 'jump') g.add(strip(jumpGround, 6, JUMP.lip, 3.6, white), strip(jumpGround, 10.6, JUMP.end, 5, white), edge(3.6, 9.9, JUMP.h), edge(5, JUMP.knuckle, JUMP.table));
     else if (kind === 'drop') { g.add(strip(d => d < 9.2 ? 2.6 : 0, -30, 9.2, 9, white, 2)); const r = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7, 0), M('#6f8fe0')); r.scale.set(2.5, .9, .5); r.position.set(0, 1.15, 9.1); g.add(r); }
     else if (kind === 'rail') { const off = RAIL.off + (m.long || 0), start = m.side ? 6.4 : RAIL.on, len = off - start + 1.2, mid = (off + start) / 2 - .1; if(!m.side)g.add(strip(d => .34 * Math.min(1, Math.max(0, (d - 6) / 2)) ** 1.4, 6, 8, 2, white, 8));
       if (m.box) { const b = new THREE.Mesh(new THREE.BoxGeometry(.62, RAIL.h - .03, len), blue), top = new THREE.Mesh(new THREE.BoxGeometry(.5, .03, len), M('#ffffff')); b.position.set(0, (RAIL.h - .03) / 2, mid); top.position.set(0, RAIL.h - .015, mid); g.add(b, top); }
       else { const b = new THREE.Mesh(new THREE.CapsuleGeometry(.075, len, 4, 10).rotateX(Math.PI / 2), hot); b.position.set(0, RAIL.h - .075, mid); g.add(b); [-.42, 0, .42].forEach(k => { const l = new THREE.Mesh(new THREE.BoxGeometry(.09, RAIL.h - .1, .09), steel); l.position.set(0, (RAIL.h - .1) / 2, mid + k * len); g.add(l); }); } }
-    else if (kind === 'bumps') { const pl = new THREE.PlaneGeometry(9, 42, 54, 210).rotateX(-Math.PI / 2).translate(0, 0, 13), p = pl.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, mogul(p.getX(i), p.getZ(i)) * Math.max(0, 1 - Math.max(0, Math.abs(p.getX(i)) - 3.4)) + .01); pl.computeVertexNormals(); g.add(new THREE.Mesh(pl, white)); }
+    else if (kind === 'bumps') { const pl = new THREE.PlaneGeometry(9, 42, 54, 210).rotateX(-Math.PI / 2).translate(0, 0, 13), p = pl.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, mogul(p.getX(i), p.getZ(i)) * Math.max(0, 1 - Math.max(0, Math.abs(p.getX(i)) - 3.4)) + .01); pl.computeVertexNormals(); g.add(new THREE.Mesh(tinted(pl, .97), powder)); }
     else if (kind === 'gates') { const w = (m.freq || 2) * .3, a = m.amp || 2; for (let i = 0; i < 9; i++) { const d = (Math.PI / 2 + Math.PI * (i - 1)) / w, side = Math.sin(d * w); if (d < -8 || d > 40) continue; const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.7, 6), i % 2 ? hot : blue); pole.position.set(side * (a - .75), .85, d); g.add(pole); } }
     else if (kind === 'trees') for (let i = 0; i < 10; i++) { const s = i % 2 ? 1 : -1, t = new THREE.Group(); [[1.1, 1.8, 1.3, '#24498f'], [.8, 1.6, 2.3, '#2c56a8'], [.5, 1.2, 3.1, '#f7faff']].forEach(([r, h, y, c]) => { const q = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), M(c)); q.position.y = y; t.add(q); }); t.position.set(s * (4 + (i * 7 % 3)), 0, i * 4.4 - 6); g.add(t); }
     else if (kind === 'pipe') { // both walls, seen only from the inside, so the camera can stand anywhere
       const n = 22, len = 80, top = PIPE.flat + PIPE.r * PIPE.top;
       for (const s of [1, -1]) { const p = new THREE.PlaneGeometry(1, len, n, 40).rotateX(-Math.PI / 2).translate(0, 0, 14), q = p.attributes.position; for (let i = 0; i < q.count; i++) { const [x, y] = pipeAt((q.getX(i) * s + .5) * top); q.setX(i, x * s); q.setY(i, y + .012); } p.computeVertexNormals();
-        const lip = new THREE.Mesh(new THREE.BoxGeometry(.07, .05, len), blue), [x, y] = pipeAt(top); lip.position.set(s * x, y, 14); g.add(new THREE.Mesh(p, M('#e6edfb')), lip); } }
+        const lip = new THREE.Mesh(new THREE.BoxGeometry(.07, .05, len), blue), [x, y] = pipeAt(top); lip.position.set(s * x, y, 14); g.add(new THREE.Mesh(tinted(p, .8), powder), lip); } }
     if (m.k) g.scale.set(Math.sqrt(m.k), m.k, m.k); hill.add(g); return g;
   }
   let mountain = makeMountain(course); scene.add(mountain.group);
 
   /* snow spray and soft shadows */
-  const PN = 260, pp = new Float32Array(PN * 3).fill(-99), pv = Array.from({ length: PN }, () => [0, 0, 0, 0]), pgm = new THREE.BufferGeometry(); pgm.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const puff = new THREE.Points(pgm, new THREE.PointsMaterial({ map: flake(), color: '#ffffff', size: .3, transparent: true, opacity: .7, depthWrite: false })); puff.frustumCulled = false; scene.add(puff); let pi = 0;
+  const PN = 900, pp = new Float32Array(PN * 3).fill(-99), pv = Array.from({ length: PN }, () => [0, 0, 0, 0]), pgm = new THREE.BufferGeometry(); pgm.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const puff = new THREE.Points(pgm, new THREE.PointsMaterial({ map: flake(), color: '#ffffff', size: .3, transparent: true, opacity: .62, depthWrite: false }));
+  // Snow in the air is a few soft puffs among a lot of fine grains. Each one has its own size and thins out as it falls.
+  const pk = new Float32Array(PN * 2); pgm.setAttribute('grain', new THREE.BufferAttribute(pk, 2));
+  puff.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 grain;varying float vThin;').replace('gl_PointSize = size;', 'gl_PointSize = size*grain.x;vThin=grain.y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;').replace('#include <map_particle_fragment>', '#include <map_particle_fragment>\ndiffuseColor.a*=vThin;'); };
+  puff.frustumCulled = false; scene.add(puff); let pi = 0;
   function flake() { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(.35, '#ffffffb0'); g.addColorStop(1, '#ffffff00'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); }
   // Snow thrown up at a point in the world, carried along by `vx,vz` and falling at the real rate.
-  const spray = (x, y, z, n, vx = 0, vz = 0, up = 1) => { for (let i = 0; i < n; i++) { pi = (pi + 1) % PN; pp.set([x + (Math.random() - .5) * .5, y + .05, z + (Math.random() - .5) * .5], pi * 3); pv[pi] = [vx + (Math.random() - .5) * 1.8, up * (.8 + Math.random() * 1.7), vz + (Math.random() - .5) * 1.8, .35 + Math.random() * .4]; } };
+  const spray = (x, y, z, n, vx = 0, vz = 0, up = 1) => { for (let i = 0; i < n * 5; i++) { pi = (pi + 1) % PN; const soft = Math.random() < .22; pk[pi * 2] = soft ? .8 + Math.random() * .9 : .07 + Math.random() * .13; pp.set([x + (Math.random() - .5) * .5, y + .05, z + (Math.random() - .5) * .5], pi * 3); pv[pi] = [vx + (Math.random() - .5) * 1.8, up * (.8 + Math.random() * 1.7), vz + (Math.random() - .5) * 1.8, .35 + Math.random() * .4]; } };
   const at = new THREE.Vector3(), demoSpray = (x, y, z, n) => { at.set(x, y, z); hill.localToWorld(at); spray(at.x, at.y, at.z, n, 0, .5); };
   /* The marks your skis leave. Two ribbons that forget their oldest end. */
   const TN = 420, tp = new Float32Array(TN * 24), tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(tp, 3)); { const q = []; for (let i = 0; i < TN * 2; i++) { const a = i * 4; q.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } tg.setIndex(q); }
-  const track = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: '#8fa9d2', transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); track.frustumCulled = false; scene.add(track);
+  // Across a track: the snow pushed up on each side, a sharp shaded edge, and a pressed floor.
+  { const u = new Float32Array(TN * 16); for (let i = 0; i < TN * 2; i++) u.set([0, i, 1, i, 0, i + 1, 1, i + 1], i * 8); tg.setAttribute('uv', new THREE.BufferAttribute(u, 2)); }
+  function groove() { const c = document.createElement('canvas'); c.width = 64; c.height = 1; const x = c.getContext('2d'), d = x.createImageData(64, 1), bell = (a, m, w) => Math.exp(-(((a - m) / w) ** 2));
+    for (let i = 0; i < 64; i++) { const a = i / 63, lit = bell(a, .07, .06) * .75 + bell(a, .95, .05) * .5, dark = bell(a, .2, .07) * .62 + bell(a, .84, .07) * .4 + (a > .2 && a < .84 ? .22 : 0), k = lit > dark; d.data.set(k ? [255, 253, 248, 255 * Math.min(1, lit)] : [118, 136, 168, 255 * Math.min(1, dark)], i * 4); }
+    x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+  const track = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ map: groove(), transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); track.frustumCulled = false; scene.add(track);
   let ti = 0, lastMark = null;
   function mark() {
     if (P.surface !== 'snow' || P.v < .4) { lastMark = null; return; }
@@ -285,7 +295,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
       }else aim(x + Math.sin(a)*r*Math.cos(e), y + Math.sin(e)*r, cz + Math.cos(a)*r*Math.cos(e), x, y, cz, 1);
       layout(s);
     }
-    for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; q[1] -= 9.8 * dt; pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = true;
+    for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; const soft = pk[i * 2] > .5, drag = Math.exp(-(soft ? 3.2 : .7) * dt); q[0] *= drag; q[2] *= drag; q[1] = q[1] * drag - (soft ? 4 : 9.8) * dt; if (soft) pk[i * 2] += dt * 1.6; pk[i * 2 + 1] = Math.min(1, q[3] * (soft ? 1.5 : 5)) * (soft ? .32 : .95); pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = pgm.attributes.grain.needsUpdate = true;
     hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = !hill.visible; far.position.copy(cam.position); far.rotation.y = 0;
     if (!still || f) { me.cloth(dt); if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r.root.visible && b.r.cloth(dt)); }
     me.root.getWorldPosition(feet); light.follow(feet);

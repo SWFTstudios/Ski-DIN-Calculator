@@ -28,7 +28,7 @@ test('All lanes reach the runout and each feature is accessible from practice',(
   }
 });
 test('Indoor scene builds, updates lift and releases geometry',()=>{
-  const ctx=new Proxy({measureText:()=>({width:150}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},{get:(o,k)=>o[k]||(()=>{})});
+  const ctx=new Proxy({measureText:()=>({width:150}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)})},{get:(o,k)=>o[k]||(()=>{})});
   globalThis.document={createElement:()=>({getContext:()=>ctx})};
   try{
     const m=makeMountain(c);m.build(-20,45);m.update(10,1/60);
