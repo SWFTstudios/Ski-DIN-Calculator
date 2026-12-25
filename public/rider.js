@@ -98,17 +98,17 @@ export function makeRider(o) {
     attr.setUsage(THREE.DynamicDrawUsage);
     runners.push({attr, profile, bent:false});
   }
-  function deflect(press, vibration) {
+  function deflect(press, vibration, flexion) {
     runners.forEach((runner, j) => {
-      const {attr, profile} = runner, buzz = vibration?.[j] || 0;
-      if (!runner.bent && !press && !buzz) return;
+      const {attr, profile} = runner, buzz = vibration?.[j] || 0, flex = flexion?.[j] || 0;
+      if (!runner.bent && !press && !buzz && !flex) return;
       for (let i = 0; i < attr.count; i++) {
         const weight = profile[2*i+1], loaded = weight * press > 0;
         const bend = loaded ? .073 * Math.abs(press) * half + buzz * .25 : buzz;
-        attr.setY(i, profile[2*i] + Math.abs(weight) * bend);
+        attr.setY(i, profile[2*i] + Math.abs(weight) * (bend + flex));
       }
       attr.needsUpdate = true;
-      runner.bent = !!(press || buzz);
+      runner.bent = !!(press || buzz || flex);
     });
   }
   let deck = null;
@@ -203,7 +203,7 @@ export function makeRider(o) {
     const press = p.press || 0, angle = (board ? .25 : .205) * press;
     const plantedRise = Math.abs(Math.sin(angle)) * half * .76 + Math.sin(angle) * mid - .027 * half * Math.abs(press);
     const rise = mix(plantedRise, Math.abs(Math.sin(angle)) * (board ? .31 : .225) * Math.abs(press), p.crossRail || 0);
-    deflect(press, p.vibration);
+    deflect(press, p.vibration, p.flexion);
     // feet: x y z pitch yaw roll
     const toe = board ? clamp(p.edge || 0, -1, 1) : 0, back_ = clamp(p.back || 0), ptc = p.pitch || [0, 0]; // toe is + on the toe edge, - on the heels
     const own = [1, -1].map((s, i) => board ? [0, rise + (p.heave || 0), 0, 0, 0, -front * (angle + ptc[0])] : [s * wide, rise + (lift[i] || 0), fz[i], angle + (p.tips || 0) + ptc[i], s * (Math.abs(p.skate || 0) * .38 - (p.wedge || 0)), (p.cross || 0) * (i ? 0 : 1)]);
@@ -294,6 +294,10 @@ export function makeRider(o) {
         to.x+=s*Math.abs(p.counter)*.07;
       }
       // Arms swing back to load and up through the pop, and drop when the snow comes up.
+      if(p.balance){
+        to.y+=s*p.balance*.12*H;
+        to.z-=s*p.balance*.10*H;
+      }
       if (p.swing) { to.y += .12 * H * p.swing; to.z += (p.swing > 0 ? .08 : .13) * H * p.swing; }
       const plant = p.plant ? p.plant[i] : 0; if (plant) to.addScaledVector(at(s * .02 * H, -.05 * H, .09 * H).sub(hip), plant);
       if (p.push) {

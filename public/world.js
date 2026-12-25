@@ -85,7 +85,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
 
   /* ---------- state ---------- */
   let focus = '', lit = '', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
-  const P = spawn(course, 4, 0); let lastAir = 0;
+  let capture; const P = spawn(course, 4, 0); let lastAir = 0;
   let view = 'mid', left = null; const gaze = makeLook(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye', actionView = () => mode === 'ride' && view === 'action';
   // Skis or board on your feet, or lying in the snow where you stepped out of them.
   function kit() {
@@ -121,6 +121,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
   function player(dt){
     if(dt)input?.(dt,P);
     gaze.step(dt,P,view==='eye'||view==='action'&&fromInside(action));P.view=gaze.a;
+    P.capture=capture;
+    P.skiHalf=me.half;
+    P.skiWidth=(me.o.waist||88)/1000;
     P.level=me.o.assist||'beginner';P.goofy=!!me.o.goofy;P.board=me.board;P.kg=(me.o.kg||74)+10;P.tall=((me.o.cm||175)/175)**2;
     const was=P.surface;
     advance(P,course,dt,me.board,me.o.poles);
@@ -292,6 +295,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
     shoot(seconds) { draw(seconds); }, size(w, h) { forced = w ? [w, h] : null; size(); },
     look(x, y) { gaze.x = x; gaze.y = y; },
     boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); },
+    capture(value){capture=value;},
     motion(value){calm=value;},
     // Look through your own goggles in first person, or without them.
     goggles(on){wear=!!on;if(!running&&me&&firstView())once();},

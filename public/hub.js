@@ -117,7 +117,7 @@ async function start3d() {
     const m = await import('./world.js'); const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     W = m.makeWorld($('canvas'), { hud, taped, run: S.run, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
-    W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
+    W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     sync3d(); window.lapsReady = true;
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
@@ -378,6 +378,7 @@ function rideOptions(){
   ${desk?options('controls','Controls',{keys:'Keyboard',pads:'On-screen pads'},S.pads?'pads':'keys'):''}
   <button id="doBoots">Boots</button><button id="doKit">Gear</button></div>
   <div class="settingsPair">${options('recAuto','Record my runs',{1:'Every run',0:'Only when I tap REC'},S.rec===false?0:1)}<button id="toReplay" ${STUDIO.takes().length?'':'disabled'}>Replays</button></div>
+  <details id="landingMotion"></details>
   <button id="camGear">Action camera settings · GoPro, DJI, Insta360</button>
   ${desk?'<button id="allKeys">All keyboard controls</button>':''}
   <details open><summary>Practice one feature</summary>
@@ -415,6 +416,8 @@ function rideOptions(){
   const p=W?.stats(), free=!!p&&!p.fix&&(p.foot||p.surface==='snow'&&p.v<1.2);
   $('doBoots').textContent=p?.loose?'Buckle boots':'Loosen boots';
   for(const [id,what] of [['doBoots','boots'],['doKit','bindings']]){$(id).disabled=!free;if(!free)$(id).title='Stop first';$(id).onclick=()=>{resume=true;shut();W[what]();};}
+  const panel=$('landingMotion');
+  import('./motion.js').then(m=>{if(panel.isConnected)m.captureUI(panel,sheet,c=>W?.capture(c));});
   $('motion').onchange=e=>{S.calm=e.target.value==='auto'?undefined:e.target.value==='steady';keep();W?.motion(S.calm);};
   $('recAuto').onchange=e=>{S.rec=e.target.value==='1'?undefined:false;keep();};
   $('toReplay').onclick=()=>{resume=false;shut();watch();};
