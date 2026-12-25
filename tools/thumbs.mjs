@@ -8,6 +8,7 @@ const shot = id => { const [t, k] = id.split('-');
   if (t === 'kit') return { o: { ...base, second: undefined, ...W.kit(k), ...(k === 'plain' ? { jacket: '#ff5a2b', pants: '#101a3c', helmet: '#f4f6ff' } : {}) }, ty: .97, d: 4.05, a: .5 };
   if (t === 'hat') return { o: { ...base, hat: k, ...({ mohawk: { helmet: '#17181a', trim: '#7cc043' }, dino: { helmet: '#5c9a45', trim: '#f3c62f' }, bunny: { helmet: '#f1f1ee' }, prop: { helmet: '#c8432b', trim: '#35a7c9' } }[k] || {}) }, ...HEAD, dy: .05, d: 1.12, ...(k === 'cap' ? { a: 2.35 } : {}) };
   if (t === 'eyes') return { o: { ...base, eyes: k, hat: 'beanie', helmet: '#2a2e2c', face: 'bare' }, ...HEAD, a: .4 };
+  if (t === 'head') return { o: { ...base, head: k, face: 'bare', eyes: 'shades', hat: 'beanie', helmet: '#2a2e2c' }, ...HEAD, dy: -.02, d: .85, a: .5 };
   if (t === 'face') return { o: { ...base, face: k, helmet: '#2a2e2c', mask: k === 'bandana' ? '#b2322a' : '#1b1e1d' }, ...HEAD, dy: -.04, up: 0, a: .4 };
   if (t === 'cut') return { o: { ...base, cut: k, jacket: k === 'flannel' ? '#a8322a' : '#5f7fa8' }, ty: 1.17, d: 2.45, up: .1, a: .4 };
   if (t === 'legs') return { o: { ...base, legs: k, pants: { denim: '#5d7489', stripe: '#1d2f6b' }[k] || '#8b8673' }, ty: k === 'bibs' ? .82 : .62, d: k === 'bibs' ? 3 : 2.6, up: .15, a: .75 };
