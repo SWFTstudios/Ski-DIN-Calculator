@@ -22,6 +22,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   const ACTIONCAM=globalThis.ACTIONCAM, actionLens=makeActionLens(gl), actionMem=memory(), selfMem={};
   let action=ACTIONCAM.clean(), rate=1;
   const renderLens=makeLens(gl), reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let solo=false;
   let calm, roll=0, cut=false, wear=true;
   // Who moves with you in the picture: you, then the nearest robots.
   const lean=(p,up=new THREE.Vector3())=>up.set(0,1,p.surface==='air'?0:-p.grade).normalize();
@@ -316,7 +317,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
         const to=view==='action'&&action.slow>1&&P.surface==='air'&&!P.float&&!P.slip&&P.airTime>.12&&P.left>.12?1/action.slow:1;rate=running?rate+(to-rate)*(1-Math.exp(-real*(to<1?9:16))):1;if(rate>.98)rate=1;dt*=rate;
         player(still || !running || gate ? 0 : dt);
         company(still || !running ? 0 : dt);
-        if (running && !still) { if (friends.size) bots.forEach(b => { b.shown = b.r.root.visible = false; }); else bots.forEach(b => bot(b, dt)); if (tape) { tape.add(dt, P, bots, course); if (tape.full) endTape(); } }
+        if (running && !still) { if (solo||friends.size) bots.forEach(b => { b.shown = b.r.root.visible = false; }); else bots.forEach(b => bot(b, dt)); if (tape) { tape.add(dt, P, bots, course); if (tape.full) endTape(); } }
       }
       const up=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0; lastAir+=(up-lastAir)*(1-Math.exp(-real*5));
       const x=me.root.position.x; let fov;
@@ -492,6 +493,13 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
       split.line();
       this.ride();
     },
+    // For lessons: stand or roll at one exact spot, with nobody else on the hill.
+    dropAt({s=4,x=0,v=0,sw=false}={}){
+      gate=false;endTape();Object.assign(P,spawn(course,s,x));P.startLine='Lesson';P.v=v;P.going=v>0;
+      P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;tp.fill(0);lastMark=null;lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
+      mountain.build(P.s-60,P.s+130);split.line();this.ride();
+    },
+    alone(on){solo=!!on;},
     split, tellSeat(i,away){return pack(split.stats(i),course,wall(),away);},
     // Riding together. `online.js` calls these.
     friend(id,o){const old=friends.get(id),f=meet(id,o);if(old){f.inbox=old.run===f.run?old.inbox:f.inbox;old.r.root.removeFromParent();old.r.dispose();}friends.set(id,f);if(!running&&me)once();},

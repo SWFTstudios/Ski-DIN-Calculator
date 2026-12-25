@@ -1,0 +1,160 @@
+/* The first minutes: the welcome, finding out how you play, and the lessons on screen. academy.js has the lessons themselves.
+   `app` is what hub.js lets this use. The welcome is the view #start, the list of lessons #learn, and a lesson #lesson-<id>. */
+function makeOnboard(app){
+  const $=id=>document.getElementById(id), {esc}=app, {LESSONS,words,makeTeacher,cap}=ACADEMY;
+  const pick=(v,...a)=>typeof v==='function'?v(...a):v, board=()=>app.state().sport==='board';
+  const how=()=>app.padOn()?'pad':app.typing()?'keys':'touch';
+  const speak=()=>how()==='touch'?words('touch',{},!!app.state().mirror):words(how(),app.names());
+  const done=()=>app.state().school?.[app.state().sport]||[];
+  const HOLD=350; // ms before a press can cut a demonstration short, so the end of the last try doesn't
+
+  /* ---------- the welcome ---------- */
+  let page='hello', chosen='', tried=new Set(), padName='';
+  const WAY={touch:['Touchscreen','Two thumbs, on a phone or tablet'],keys:['Keyboard','On a computer, with or without a mouse'],pad:['Game controller','PlayStation, Xbox and most others']};
+  const found=()=>app.pads()?'pad':app.desk?'keys':'touch', kind=()=>chosen||found();
+  const big=(id,title,text,extra='')=>`<button class="pick1" data-go="${id}" ${extra}><b>${title}</b><span>${text}</span></button>`;
+  const PAGES={
+    hello:()=>`<h1 class="steez">STEEZ!</h1><p class="lead">Ride your way.</p><p>Learn tricks. Find your style. Own the mountain.</p>
+      <button class="main wide1" data-go="sport">Let’s get riding</button><button class="plain" data-go="skip">Already know how to play? Skip tutorial</button><button class="plain" data-signin>I have an account</button>`,
+    sport:()=>`<h2>Choose your sport</h2>${big('ski','Skiing','Two skis, and poles if you like')}${big('board','Snowboarding','One board, sideways')}<small>You can swap any time.</small>`,
+    level:()=>`<h2>How experienced are you?</h2>${big('beginner','Beginner','Teach me everything from scratch.')}${big('some','Intermediate','I know the basics. Teach me some tricks.')}${big('advanced','Advanced','Take me straight to the mountain.')}`,
+    how:()=>{
+      const k=kind(), w=k==='touch'?words('touch',{},!!app.state().mirror):words(k,k==='pad'?app.padNames():app.keyNames()), c=(a,s)=>chip(w,a,s);
+      const jobs=[['steer','Steer',[['left'],['right']]],['go',k==='touch'?'Speed up, slow down':'Speed up, slow down',[['push'],['brake']]],["pop","Pop, to jump",[["pop"]]]];
+      return `<h2>${k==='pad'&&!app.pads()?'Connect a controller':'Your controls'}</h2><div class="ways" role="group" aria-label="Play with">${Object.entries(WAY).map(([v,[n]])=>`<button data-way="${v}" aria-pressed="${v===k}">${n}${v===found()?'<small>Found</small>':''}</button>`).join('')}</div>
+      ${k==='pad'&&!app.pads()?CONNECT:`<p>${k==='pad'?`<b>${esc(padName||app.padName())}</b> is connected. Move the sticks and press the buttons to test them.`:k==='touch'?'Try both thumbs here.':'Press the keys to try them.'}</p>
+      ${k==='touch'?`<div class="tryPads ${app.state().mirror?'flip':''}"><button data-pad="steer" aria-label="Test the steering pad"><i>Steer</i></button><button data-pad="pop" aria-label="Test the pop pad"><i>Pop</i></button></div>`:''}
+      ${k==='pad'?'<div class="sticks" aria-hidden="true"><span><i id="dishA"></i></span><span><i id="dishB"></i></span></div>':''}
+      <ul class="jobs">${jobs.map(([id,n,acts])=>`<li data-job="${id}" class="${tried.has(id)?'ok':''}"><b>${n}</b><span>${acts.map(a=>c(...a)).join('')}</span><em aria-label="${tried.has(id)?'Works':'Not tried yet'}">${tried.has(id)?'✓':''}</em></li>`).join('')}</ul>`}
+      <p class="status" id="allGood" role="status">${tried.size===3?'Everything works.':''}</p><button class="main wide1" data-go="ride">${app.state().level==='advanced'?'Go to the mountain':'Start riding'}</button>`;
+    }
+  };
+  const CONNECT=`<details open><summary>PlayStation</summary><p>Hold the <b>PS</b> and <b>Create</b> buttons (<b>Share</b> on a PS4 controller) until the light flashes. Then pick the controller in your device’s Bluetooth settings.</p></details>
+    <details><summary>Xbox</summary><p>Turn the controller on and hold the pairing button on its top edge until the Xbox light flashes. Then pick it in your Bluetooth settings.</p></details>
+    <details><summary>With a cable</summary><p>Plug it in. Most USB controllers work.</p></details><p><b>Then press any button on it.</b> This page notices by itself.</p>`;
+  function drawStart(){
+    const el=$('v-start'), at=['hello','sport','level','how'].indexOf(page);
+    el.innerHTML=`${at?`<div class="startBar"><button data-go="${['','hello','sport','level'][at]}" aria-label="Back">‹</button><i style="--n:${at/3}"></i></div>`:''}${PAGES[page]()}`;
+    el.scrollTop=0;scrollTo(0,0);
+  }
+  function go(to){
+    const s=app.state();
+    if(to==='ski'||to==='board'){s.sport=to;app.save();app.redraw();to='level';}
+    else if(['beginner','some','advanced'].includes(to)){s.level=to;s.simple=to==='beginner';app.save();tried.clear();to='how';}
+    else if(to==='skip'){finish(false);location.hash='ride';return;}
+    else if(to==='ride'){const lesson={beginner:'welcome',some:'jump'}[s.level];finish(true);location.hash=lesson?'lesson-'+lesson:'ride';return;}
+    page=to;drawStart();
+    const h=$('v-start').querySelector('h1,h2');h.tabIndex=-1;h.focus({preventScroll:true});
+  }
+  function finish(taught){
+    const s=app.state();s.intro=true;if(!taught)s.simple=false;app.save();
+    const k=kind();app.play(k==='pad'&&!app.pads()?found():k);
+  }
+  function worked(id){if(tried.has(id))return;tried.add(id);const li=document.querySelector(`#v-start [data-job="${id}"]`);if(li){li.classList.add('ok');const e=li.querySelector('em');e.textContent='✓';e.setAttribute('aria-label','Works');}if(tried.size===3&&$('allGood'))$('allGood').textContent='Everything works.';}
+
+  /* ---------- small pictures of controls ---------- */
+  const TURN={up:0,'up and right':45,right:90,'down and right':135,down:180,'down and left':225,left:270,'up and left':315};
+  function chip(w,act,s){
+    const c=w.chip(act,s), on=`data-act="${act}${s===undefined?'':s}"`;
+    if(c.key)return `<kbd ${on}>${esc(c.key)}</kbd>`;
+    return `<span class="thumb ${c.pad}" ${on}><i class="${c.way in TURN?'':c.way}" ${c.way in TURN?`style="--turn:${TURN[c.way]}deg"`:''}>${c.way in TURN?'↑':''}</i><small>${c.label}${c.way==='hold'?', hold':c.way==='tap'?', tap':''}</small></span>`;
+  }
+  // Lights up what is being pressed, by the demonstration or by you.
+  function light(p){
+    const air=p.surface==='air', on={push:p.gas>.3,brake:p.gas<-.25,left:p.move>.25,right:p.move<-.25,pop:p.held||p.low,hold:p.held||p.low,grab:air&&p.held&&p.sector!==null};
+    for(const e of $('school').querySelectorAll('[data-act]'))e.classList.toggle('on',!!on[e.dataset.act.replace(/\d/,'')]);
+    if(T.phase==='show'){const [a,b]=app.thumbs(), move=(e,x,y,press)=>{const r=e.clientWidth*.26;e.firstElementChild.style.transform=`translate(${x*r}px,${y*r}px)`;e.classList.toggle('pressed',press);};
+      move(a,-p.move,-p.gas,Math.abs(p.move)+Math.abs(p.gas)>.1);move(b,air&&p.held?p.hand:0,air&&p.held?-p.weight:0,p.held||p.low);}
+  }
+
+  /* ---------- a lesson on screen ---------- */
+  let shownAt=0, wanted='', before='';
+  const world={stats:()=>app.world().stats(),features:()=>app.world().features(),dropAt:o=>app.world().dropAt(o),clear:()=>app.clear(),hands:{drive:(x,y)=>app.world().drive(x,y),load:(x,y)=>app.world().load(x,y),release:()=>app.world().release()}};
+  const T=makeTeacher(world,tell,{words:speak});
+  function tell(what,d){
+    if(what==='shown')return;
+    if(what==='bar'){const b=$('goalBar');if(b)b.style.setProperty('--at',d.toFixed(3));return;}
+    if(what==='tip'){const e=$('schoolSay');if(e)e.textContent=d;return;}
+    if(what==='off'){$('school').hidden=true;return;}
+    if(what==='good'&&d.big&&!app.state().firstJump){const s=app.state();s.firstJump=Date.now();app.save();}
+    if(what==='end'){
+      const s=app.state(), list=done();if(!d.skipped&&!list.includes(d.id)){s.school={...s.school,[s.sport]:[...list,d.id]};app.save();}
+      app.hold(true);
+    }
+    if(what==='show')shownAt=performance.now();
+    drawLesson(what,d);
+  }
+  function drawLesson(what,d={}){
+    const el=$('school'), l=T.lesson, s=T.step;if(!l)return;
+    el.hidden=false;el.dataset.phase=what==='back'?'try':what;document.body.dataset.lesson=T.phase;
+    if(what==='end'){
+      const n=done().length, next=d.next, jump=LESSONS.findIndex(x=>x.id===l.id)<4&&next?.id!=='jump'&&!done().includes('jump');
+      el.innerHTML=`<h2 tabindex="-1">${l.id==='jump'&&!d.skipped?'You landed your first jump!':d.skipped?'Come back to it any time':'Lesson complete'}</h2><p>${esc(l.name)}. ${n} of ${LESSONS.length} completed.</p>
+        <div class="acts">${next?`<button class="main" data-school="next">Next: ${esc(next.name)}</button>`:'<button class="main" data-school="mountain">Ride the mountain</button>'}
+        <button data-school="over">Do it again</button>${next&&(l.id==='jump'||l.id==='tricks')?'<button data-school="mountain">Ride the mountain</button>':''}${jump&&l.id==='stops'?'<button data-school="jump">Skip to your first jump</button>':''}<button data-school="list">All lessons</button></div>`;
+      el.querySelector('h2').focus({preventScroll:true});return;
+    }
+    const w=speak(), say=what==='good'||what==='miss'?T.note:w&&s.say(w,board()), tag={show:'Watch',good:'Nice',miss:'Almost'}[what]||'Your turn';
+    const acts=s.do.map(a=>chip(w,a,a==='grab'?s.grab:undefined)).join('');
+    el.innerHTML=`<div class="top"><b class="tag">${tag}</b><small>${esc(l.name)} · ${T.index+1} of ${l.steps.length}</small></div>
+      <h2>${esc(pick(s.title,board()))}</h2><p id="schoolSay" role="status" aria-live="polite">${esc(say)}</p>${what==='show'?`<p class="why">${esc(pick(s.why,board()))}</p>`:''}
+      ${acts&&what!=='good'?`<div class="acts1">${acts}</div>`:''}${what==='try'||what==='back'?'<div id="goalBar"><i></i></div>':''}
+      ${what==='show'?'<div class="acts"><button class="main" data-school="ready">My turn</button></div>':what==='good'?'':`<div class="acts"><button data-school="again">Show me ${T.tries>2?'slowly, ':''}again</button><button data-school="skip">Skip this step</button></div>`}`;
+    // Point at the pad this step wants.
+    const need=new Set(s.do.map(a=>['push','brake','left','right'].includes(a)?0:1));app.thumbs().forEach((e,i)=>e.classList.toggle('want',need.has(i)&&what!=='good'));
+  }
+  async function begin(id){
+    wanted=id;const el=$('school');el.hidden=false;el.dataset.phase='wait';el.innerHTML='<h2>Getting the slope ready…</h2>';document.body.dataset.lesson='wait';
+    if(!app.world())return; // ready() calls again
+    if(app.world().currentRun()!=='academy'&&!await app.trip('academy'))return;
+    if(wanted!==id)return;
+    wanted='';app.world().alone(true);app.redraw();app.hold(false);T.start(id);
+  }
+  function leave(){wanted='';if($('school').hidden&&!T.on)return;$('school').hidden=true;delete document.body.dataset.lesson;app.thumbs().forEach(e=>e.classList.remove('want'));if(T.on){T.stop();}app.world()?.alone(false);}
+  $('school').onclick=e=>{const b=e.target.closest('[data-school]');if(b)act(b.dataset.school);};
+  function act(a){
+    const l=T.lesson, open=id=>{if(location.hash==='#lesson-'+id)begin(id);else location.hash='lesson-'+id;};
+    if(a==='ready')T.ready();else if(a==='again')T.again();else if(a==='skip')T.skip();
+    else if(a==='next')open(LESSONS[LESSONS.indexOf(l)+1].id);else if(a==='over')begin(l.id);else if(a==='jump')open('jump');
+    else if(a==='mountain')location.hash='ride';else if(a==='list')location.hash='learn';
+  }
+
+  /* ---------- the list of lessons ---------- */
+  function drawLearn(){
+    const d=done(), at=LESSONS.find(l=>!d.includes(l.id));
+    const card=(l,i)=>`<li><a href="#lesson-${l.id}" class="${d.includes(l.id)?'got':''}"><i>${d.includes(l.id)?'✓':i+1}</i><b>${esc(l.name)}</b><span>${esc(l.about)}</span></a></li>`;
+    $('v-learn').innerHTML=`<div class="brand"><h1>STEEZ! Academy</h1><button class="back" data-back>Tricks</button></div><p>Short lessons you ride yourself. Take your time. Falling costs nothing.</p>
+      <p class="tally"><b>${d.length} of ${LESSONS.length} completed</b><i style="--n:${d.length/LESSONS.length}"></i></p>
+      ${at?`<a class="btn main wide1" href="#lesson-${at.id}">${d.length?'Carry on':'Start'}: ${esc(at.name)}</a>`:'<a class="btn main wide1" href="#ride">You’ve done them all. Go ride!</a>'}
+      ${[...new Set(LESSONS.map(l=>l.group))].map(g=>`<h2>${g}</h2><ol class="lessons">${LESSONS.map((l,i)=>l.group===g?card(l,i):'').join('')}</ol>`).join('')}
+      <p class="soft">You are learning on ${board()?'a snowboard':'skis'}. <button class="plain" data-swap>Switch to ${board()?'skis':'a snowboard'}</button></p>`;
+    $('v-learn').querySelector('[data-swap]').onclick=()=>{const s=app.state();s.sport=board()?'ski':'board';app.save();app.redraw();drawLearn();};
+  }
+  const card=()=>{const n=done().length;return `<a class="academyCard" href="#learn"><b>STEEZ! Academy</b><span>${n?`${n} of ${LESSONS.length} lessons completed`:'New here? Learn to ride, step by step'}</span></a>`;};
+
+  /* ---------- trying the controls out ---------- */
+  $('v-start').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.go)go(b.dataset.go);else if(b.dataset.way){chosen=b.dataset.way;tried.clear();drawStart();}});
+  let drag=null;
+  $('v-start').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-pad]');if(!b)return;e.preventDefault();drag={b,x:e.clientX,y:e.clientY};b.setPointerCapture(e.pointerId);b.classList.add('pressed');if(b.dataset.pad==='pop')worked('pop');});
+  $('v-start').addEventListener('pointermove',e=>{if(!drag)return;const x=e.clientX-drag.x,y=e.clientY-drag.y,k=Math.min(1,34/Math.max(1,Math.hypot(x,y)));drag.b.firstElementChild.style.transform=`translate(${x*k}px,${y*k}px)`;if(drag.b.dataset.pad==='steer'){if(Math.abs(x)>22)worked('steer');if(Math.abs(y)>22)worked('go');}});
+  for(const n of ['pointerup','pointercancel'])$('v-start').addEventListener(n,()=>{if(!drag)return;drag.b.classList.remove('pressed');drag.b.firstElementChild.style.transform='';drag=null;});
+  const JOB={push:'go',brake:'go',left:'steer',right:'steer',pop:'pop'};
+  return {
+    LESSONS, T, chip, drawStart, drawLearn, card, begin, leave, act,
+    get on(){return T.on;}, get watching(){return T.on&&T.phase==='show';}, get over(){return T.on&&T.phase==='end';}, get busy(){return T.on||!!wanted;},
+    // Once the mountain has loaded: start the lesson that was waiting for it.
+    ready(){if(wanted)begin(wanted);},
+    tick(dt,p){if(!T.on)return;T.tick(dt,p);if(T.on)light(app.world().stats());},
+    // A press while watching means you've seen enough.
+    press(){if(this.watching&&performance.now()-shownAt>HOLD+500){T.ready();return true;}if(this.over){$('school').querySelector('.main')?.click();return true;}return false;},
+    restart(){if(T.on&&T.phase!=='end')T.retry();else if(T.on)begin(T.lesson.id);},
+    reload(){if(T.on&&T.phase!=='end')drawLesson(T.phase);},
+    key(a){if(page==='how'&&JOB[a]){if(kind()!=='keys'){chosen='keys';drawStart();}worked(JOB[a]);const e=document.querySelectorAll('#v-start [data-act]');e.forEach(x=>{if(x.dataset.act===a){x.classList.add('on');setTimeout(()=>x.classList.remove('on'),220);}});return true;}return false;},
+    pad(read,name){
+      if(page!=='how')return;padName=name;if(kind()!=='pad'||!$('dishA')){chosen='pad';drawStart();}
+      const put=(id,[x,y])=>{const e=$(id);if(e)e.style.transform=`translate(${x*22}px,${-y*22}px)`;};put('dishA',read.body);put('dishB',read.hand);
+      if(Math.abs(read.body[0])>.6)worked('steer');if(Math.abs(read.body[1])>.6)worked('go');if(read.down.includes('pop'))worked('pop');
+    },
+    pads(){if(page==='how'){chosen='';tried.clear();drawStart();}}
+  };
+}

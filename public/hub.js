@@ -8,12 +8,14 @@ const WEAR = ['jacket', 'pants', 'helmet', 'skin'], pickWear = o => Object.fromE
 const dressed = p => !p || p.kit || !p.jacket ? p : p.jacket === '#ff5a2b' && p.pants === '#101a3c' && p.helmet === '#f4f6ff' ? { ...p, ...pickWear(KITS.night), kit: 'night' } : { ...p, kit: 'plain' };
 // A rider is a skin, the colours changed on it, and the pieces swapped in from the wardrobe.
 const lookOf = p => { const w = pickWear(p); return { ink: w.jacket, ...WARDROBE.kit(p.kit), ...w, ...WARDROBE.clean(p.wear) }; };
-const BLANK = { name: '', sport: 'ski', disc: 'park', goofy: false, kit: 'night', wear: {}, ...pickWear(KITS.night), skin: '#c98d62', boardLen: null, status: {}, dates: {}, pick: '', ready: false };
+const BLANK = { name: '', sport: 'ski', disc: 'park', goofy: false, kit: 'night', wear: {}, ...pickWear(KITS.night), skin: '#c98d62', boardLen: null, level: '', simple: false, intro: false, status: {}, dates: {}, pick: '', ready: false };
 function loadProfile(data){
   const profile={ ...structuredClone(BLANK), ...dressed(data) };
+  if(data&&data.intro===undefined)profile.intro=true; // played before there was a welcome
   if(profile.cam==='filmer')profile.cam='mid';
   return profile;
 }
+const came=location.hash; // before an invite tidies it away
 let S = loadProfile(read(KEY));
 if (!read(KEY)) for (const [k, v] of Object.entries(read(GEARKEY)?.tricks || {})) if (byId[k]) S.status[k] = v; // progress from the first version
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }, save = () => { keep(); ACCOUNT.changed(); };
@@ -23,7 +25,7 @@ const LOCAL = ['tab', 'tricks', 'goal']; // stays out of the account
 const ACCOUNT = makeAccount({
   esc, data: () => ({ p: JSON.parse(JSON.stringify(S)), g: Object.fromEntries(Object.entries(gear()).filter(([k]) => !LOCAL.includes(k))) }), blank: () => ({ p: structuredClone(BLANK), g: {} }),
   apply(d) { const g = gear(); S = loadProfile(d.p); keep(); try { localStorage.setItem(GEARKEY, JSON.stringify({ ...Object.fromEntries(LOCAL.filter(k => k in g).map(k => [k, g[k]])), ...d.g })); } catch {} redrawAll(); },
-  redraw: () => redrawAll(), sheet: h => openSheet(h), close: () => shut(), home: () => { if (!S.ready) editSheet(); }, signedIn: () => { if (location.hash === '#me') route(); else location.hash = 'me'; if (!S.ready) editSheet(); },
+  redraw: () => redrawAll(), sheet: h => openSheet(h), close: () => shut(), home: () => { if (!S.ready && S.intro) editSheet(); }, signedIn: () => { if (!S.intro) { S.intro = true; save(); } if (location.hash === '#me') route(); else location.hash = 'me'; if (!S.ready) editSheet(); },
   claim: async (from, to) => { await CLIPS.claim(from, to); clips.forEach(c => { if ((c.owner || '') === from) c.owner = to; }); }, cloud: () => CLOUD.refresh(), safety: () => SAFETY.banner(), wipe: () => [KEY, GEARKEY].forEach(k => localStorage.removeItem(k))
 });
 const STAT = ['Not yet', 'Learning', 'Landed'];
@@ -51,14 +53,14 @@ const myClips = () => [...localClips(), ...CLOUD.all().filter(c => !clips.some(l
 const guestRider = () => ({ sport: guest.sport, goofy: guest.goofy, ...lookOf(dressed({ ...pickWear(BLANK), ...guest.look })), poles: guest.disc !== 'park' });
 const polesOn=()=>S.poles ?? (S.disc!=='park'), poleSet=()=>SELFIE.clean(S.selfie,S.sport==='board',S.goofy);
 let studyFit=null;
-const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(S), poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : {}), assist:S.assist, calm:S.calm, ...(view==='trick'?studyFit:null) }; };
+const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(S), poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : {}), assist:SCHOOL.busy?'beginner':S.assist, calm:S.calm, ...(view==='trick'?studyFit:null) }; };
 const B = (name, sport, look, ids) => ({ name, sport, ...WARDROBE.BASE, ...look, ids, bag: ids.map(i => byId[i].motion), poles: false });
 const BOTS = [
   { ...B('Pip', 'ski', { cm: 168, kg: 62, ...KITS.knit, jacket: '#5f7fa8', pants: '#e9e6dc', skin: '#8a5a3c', head: 'four' }, ['pop', 'safety', '180', 'box', 'slide']), lane: 5, pace: 12, air: [{}, { grab: 2 }, { spin: 1 }] },
   { ...B('Moss', 'board', { cm: 181, kg: 80, ...KITS.puffer, jacket: '#d99a1c', second: '#d99a1c', hat: 'pom', deck: '#5f7fa8', skin: '#e0ac86', head: 'two' }, ['b-air', 'b-indy', 'b-fs180', 'b-fs360', 'b-5050', 'b-board']), lane: -4.5, pace: 14, air: [{ grab: 2 }, { grab: 6 }, { spin: -1, grab: 2 }] },
   { ...B('Juno', 'ski', { cm: 160, kg: 55, ...KITS.desert, jacket: '#f1f1ee', pants: '#8d7bb0', helmet: '#8d7bb0', mask: '#2b2433', hat: 'ears', extras: ['tail'], skin: '#e8bd9c', head: 'five' }, ['pop', '360', '360safety', '540', 'rail', '270out']), lane: 2, pace: 15, air: [{ spin: 1, grab: 2 }, { spin: -1, grab: 7 }, { grab: 4 }] },
   { ...B('Tuck', 'board', { cm: 172, kg: 90, ...KITS.night, jacket: '#1c1c20', pants: '#7a6f58', lens: '#58b04a', hat: 'bucket', extras: ['sling'], deck: '#d8632b', skin: '#6d4630', goofy: true }, ['b-air', 'b-melon', 'b-bs180', 'b-5050']), lane: -6.5, pace: 12.5, air: [{}, { grab: 6 }, { grab: 3 }] }];
-const motions = { ride: () => W.ride(), replay: () => STUDIO.open(wanted), me: () => { W.show(); aimFit(); }, u: () => W.show(), trick: () => W.demo(byId[trickId].motion, (v,support) => {
+const motions = { ride: () => W.ride(), replay: () => STUDIO.open(wanted), me: () => { W.show(); aimFit(); }, start: () => W.show(), learn: () => W.show(), u: () => W.show(), trick: () => W.demo(byId[trickId].motion, (v,support) => {
   $('timeline').value=Math.round(v*1000);
   const label=$('support');
   if(label.textContent!==support)label.textContent=support||'';
@@ -116,7 +118,7 @@ $('eyeFit').onclick=()=>{
 $('eyeToggle').onclick=()=>showEye(!pov);
 $('eyeBack').onclick=()=>selectStep(step-1);
 $('eyeNext').onclick=()=>$('next').click();
-function sync3d() { if (!W) return; document.body.dataset.view = view; const on = view !== 'tricks'; if (view === 'replay') { motions.replay(); return; } if (view==='tricks') {
+function sync3d() { if (!W) return; document.body.dataset.view = view; const on = view !== 'tricks' && view !== 'learn'; if (view === 'replay') { motions.replay(); return; } if (!on) {
     W.run(false);
     W.show();
     return;
@@ -128,9 +130,9 @@ async function start3d() {
     const first = new URLSearchParams(location.search).get('park') === 'bigsnow' ? 'bigsnow' : S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await cloth.fetchCloth().catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     COURSE = await import('./course.js');
-    W = m.makeWorld($('canvas'), { hud, taped, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); (padOn ? padKeys : keys).step(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, taped, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); if (!SCHOOL.watching) (padOn ? padKeys : keys).step(dt, p); SCHOOL.tick(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
-    looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; ONLINE.ready(); setTimeout(keepLands, 20000);
+    looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; ONLINE.ready(); SCHOOL.ready(); setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
@@ -142,6 +144,8 @@ async function goRun(r) {
   if (mine !== picked) return true;
   S.run = W.setRun(r); S.spot = ''; save(); looking = COURSE.mountainOf(r); keepLands(); return true;
 }
+// A lesson borrows the Academy slope. Your own run stays the one you go back to.
+async function trip(r) { const mine = ++picked; try { await W.fetchRun(r); } catch (e) { console.warn(e); return false; } if (mine !== picked) return false; W.setRun(r); return true; }
 // Once the game is up, quietly keep every run's ground for days without signal: about 300 KB in all, and none of it in data saver.
 // The big resorts are another 1 MB each, so one is kept only once you ride there.
 const kept = new Set();
@@ -234,6 +238,7 @@ function drawTricks(){
   $('upnext').innerHTML=any?'':`<button data-open="${focus.id}"><small>${st(focus.id)===1?'CONTINUE':'3D BREAKDOWN'}</small><strong>${focus.name}</strong><span>Watch ${chapters(focus).length} steps →</span>
   <svg viewBox="0 0 180 130" aria-hidden="true"><circle cx="120" cy="42" r="28" fill="#f2b84b"/><path fill="#8d9aa2" d="M0 130 86 22l42 48 24-28 40 39v55Z"/><path fill="#f1f3f4" d="M86 22 65 70l24-13 27 33-14-32 27 15ZM149 47l-9 31 17-8 30 28Z"/><path fill="#2c3439" d="M0 130 81 70l25 30 33-19 42 23v27Z"/><path d="M20 130 Q140 113 78 103T87 79" stroke="white" stroke-width="3" stroke-dasharray="5 4" fill="none"/><path d="M85 80V51l25 7-25 8" fill="#c62a1c" stroke="#c62a1c" stroke-width="3"/></svg></button>`;
   $('count').innerHTML=`<b>${ts.length} trick${ts.length===1?'':'s'}</b>${any?'':` <span>${landed} landed</span>`}`;
+  $('academyCard').innerHTML=any?'':SCHOOL.card();
   $('sort').value=f.sort;
   $('list').innerHTML=FIND.group(ts,f.sort).map(([h,g])=>(h?`<h2>${h} <small>${g.length}</small></h2>`:'')+g.map(row).join('')).join('')||'<p>No tricks match. Try fewer words, or clear the filters.</p>';
 }
@@ -308,7 +313,7 @@ for(const e of ['pointerdown','pointerup','touchend','click','keydown'])addEvent
 document.addEventListener('visibilitychange',()=>{if(document.hidden)SOUND?.rest(true);});
 function drawRide(){
   $('v-ride').dataset.pad=S.padSize==='large'?'large':S.padSize==='small'?'small':'normal';
-  $('v-ride').classList.toggle('mirror',!!S.mirror);
+  $('v-ride').classList.toggle('mirror',!!S.mirror);document.body.classList.toggle('simple',!!S.simple);
   $('v-ride').classList.toggle('paused',paused);
   $('pause').textContent=paused?'Ride':'Ⅱ';
   $('pause').setAttribute('aria-label',paused?'Resume ride':'Pause ride');
@@ -375,7 +380,7 @@ function recording(p){
   if(p){
     if(p.time<.1)recOff=false;
     const over=p.done&&p.v<1.5&&p.surface!=='air';
-    if(t===null&&S.rec!==false&&!recOff&&!paused&&p.going&&!p.done&&p.v>.3){W.record(true);t=0;}
+    if(t===null&&S.rec!==false&&!SCHOOL.busy&&!recOff&&!paused&&p.going&&!p.done&&p.v>.3){W.record(true);t=0;}
     else if(t!==null&&over){W.record(false);return;}
   }
   const on=t!==null, dot=$('recDot'), text=on?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'REC';
@@ -460,11 +465,12 @@ const spots=()=>Object.fromEntries([...new Set((W?.features()||[]).map(f=>f.name
 const SET={
   run:v=>goRun(v),mountain:v=>{looking=v;},
   assist:v=>{S.assist=v;save();redraw();},
-  sport:v=>{S.sport=v;save();redraw();drawRide();W?.resetRun();},
-  goofy:v=>{S.goofy=v==='1';save();redraw();W?.resetRun();},
+  sport:v=>{S.sport=v;save();redraw();drawRide();afresh();},
+  goofy:v=>{S.goofy=v==='1';save();redraw();afresh();},
   poles:v=>{S.poles=v==='1';save();redraw();},
   selfie:v=>setPole(v==='off'?{on:false}:{on:true,cam:v}),poleHold:v=>setPole({hold:v}),poleHand:v=>setPole({hand:+v}),poleLen:v=>setPole({len:+v}),
-  mirror:v=>{S.mirror=v==='1';save();drawRide();},
+  mirror:v=>{S.mirror=v==='1';save();drawRide();SCHOOL.reload();},
+  simple:v=>{S.simple=v==='1';save();drawRide();},
   padSize:v=>{S.padSize=v;keep();drawRide();},
   steering:v=>{S.steering=v;keep();},
   pads:v=>{S.pads=v==='1';keep();setKeys(!S.pads);},
@@ -477,6 +483,7 @@ const SET={
   rec:v=>{S.rec=v==='1'?undefined:false;keep();},
   spot:v=>{S.spot=v;save();},line:v=>{S.line=+v;save();},startSwitch:v=>{S.startSwitch=v==='1';save();}
 };
+const afresh=()=>SCHOOL.busy?SCHOOL.restart():W?.resetRun();
 const HOW=[
   ['Getting going','Push up to get going, then the hill does the work. Up tucks and bends your legs. Down slows you. Sideways carves.'],
   ['Slowing and stopping','How far you pull the steer pad down picks the stop. A little is a speed check, over and over while you hold it, and a quick flick is just one. Half way is a slow pizza, or a heel slide on a board. All the way at speed is a hockey stop with a wall of spray. Under about 20 km/h, skis pizza. Steer as you pull to pick the side.'],
@@ -500,9 +507,10 @@ const runs=()=>{
 // Leave the menu for another panel, and let that panel carry on the ride.
 const handOver=next=>{const was=goOn;goOn=false;shut();setTimeout(()=>next(was));};
 const MENU={
+  academy:{title:'Lessons',note:()=>SCHOOL.on?'Leave or change lesson':'STEEZ! Academy',html:()=>`<p>Short lessons you ride yourself, from pushing off to your first rail.</p><a class="btn main" href="#learn" data-leave>All lessons</a>${SCHOOL.busy?'<a class="btn" href="#ride" data-leave>Leave the lesson and ride</a>':''}`},
   online:ONLINE.menu,
   party:{title:'Split screen',note:()=>PARTY.menu.note(),html:()=>PARTY.menu.html(),wire:()=>PARTY.menu.wire()},
-  mountain:{title:'Mountain',note:()=>W?.runs()[W.currentRun()]||'',
+  mountain:{title:'Mountain',show:()=>!SCHOOL.busy,note:()=>W?.runs()[W.currentRun()]||'',
     html:()=>`${W?runs():''}<p class="msg" id="runMsg" role="alert"></p>${W&&looking?'<div id="trailMap"></div>':''}<small>${esc(W?.credit())}</small>
       ${W?.currentRun()==='bigsnow'?'<div id="indoorLines"><div class="row"><button data-lane="5">A · Progression</button><button data-lane="-5">B · Steel</button><button data-lane="0">Open lane</button></div></div>':''}
       ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small>`,
@@ -526,6 +534,7 @@ const MENU={
   keyboard:{title:'Keyboard',note:()=>{const k=CONTROLS.keySetup();return k.changed?'Custom':k.name;},show:()=>desk||typing&&!padOn,html:()=>CONTROLS.keyPage(),wire:(el,fill)=>CONTROLS.wire(el,'key',fill)},
   controls:{get title(){return desk?'On-screen pads':'Touch controls';},note:()=>desk&&!S.pads?'Off':S.mirror?'Left-handed':'Right-handed',
     html:()=>`${desk?choice('pads','Play with',{0:'Keyboard',1:'On-screen pads'},+!!S.pads):''}
+      ${choice('simple','Controls',{1:'Simple',0:'Full'},+!!S.simple)}<small>Simple leaves out flips and presses, so a thumb that slips can’t start one. Any pull down brakes hard.</small>
       ${choice('mirror','Pop with your',[['1','Left thumb'],['0','Right thumb']],+!!S.mirror)}
       ${choice('padSize','Pad size',{small:'Small',normal:'Medium',large:'Large'},S.padSize||'normal')}
       ${choice('steering','Steering',{soft:'Precise',normal:'Balanced',quick:'Quick'},S.steering||'normal')}<small>This goes for a controller’s stick too.</small>`},
@@ -544,7 +553,7 @@ const MENU={
   record:{title:'Recording',note:()=>S.rec===false?'When you tap REC':'Every run',
     html:()=>`${choice('rec','Record',[['1','Every run'],['0','When I tap REC']],S.rec===false?0:1)}<button id="toReplay" ${STUDIO.takes().length?'':'disabled'}>Watch and edit replays</button>`,
     wire:()=>$('toReplay').onclick=()=>{goOn=false;shut();watch();}},
-  practice:{title:'Practice a feature',note:()=>'',
+  practice:{title:'Practice a feature',show:()=>!SCHOOL.busy,note:()=>'',
     html:()=>`${choose('spot','Drop in just above',spots(),S.spot)}
       ${choice('line','Where it sits',[['1','On my left'],['0','Ahead'],['-1','On my right']],S.line??0)}
       ${choice('startSwitch','Start',{0:'Forward',1:'Switch'},+!!S.startSwitch)}
@@ -559,12 +568,12 @@ const MENU={
       <p>${ACCOUNT.user()?'Sign in again there to bring your tricks and rider with you.':'It starts fresh there. To bring your tricks and rider with you, <a href="#me" data-leave>sign in on the Me tab</a> first, then sign in there too.'}</p>`,
     wire:()=>{if(canFill)$('fill').onclick=async()=>{try{await (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'}));}catch{}goOn=true;shut();};}}
 };
-function dropIn(spot){goOn=true;W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
+function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
 let menuPage='mountain';
 function rideOptions(){
   goOn=true;setPaused(true);
   const listed=Object.entries(MENU).filter(([,m])=>!m.show||m.show());
-  if(!listed.some(([k])=>k===menuPage))menuPage='mountain';
+  if(!listed.some(([k])=>k===menuPage))menuPage=SCHOOL.busy?'academy':'mountain';
   openSheet(`<div class="pauseMenu"><div class="menuHead"><button id="menuBack" aria-label="Back to the menu">‹</button><h2><span>Paused</span><span id="menuTitle"></span></h2><button data-shut aria-label="Close the menu and ride">✕</button></div>
     <div class="menuHome"><div class="two"><button data-shut class="main">Ride</button><button id="goTop">Restart run</button></div>
     <nav aria-label="Menu">${listed.map(([k,m])=>`<button data-page="${k}"><b>${m.title}</b><small></small></button>`).join('')}</nav>${W?.fps()?`<small id="speed">Running at ${W.fps()} frames a second</small>`:''}</div>
@@ -688,19 +697,22 @@ function drawGuest() { // someone's public profile
   const landed = all.filter(t => t.sport === u.sport && u.status[t.id] === 2).sort((a, b) => b.level - a.level), l = TRICKS.levelOf(u.sport, DISCS[u.disc] ? u.disc : 'all', u.status), kit = (...k) => k.map(x => u.gear[x]).filter(Boolean).join(' '), rows = u.sport === 'ski' ? [['Skis', kit('skiBrand', 'skiModel', 'skiYear')], ['Boots', kit('bootBrand', 'bootModel', 'bootYear')]].filter(r => r[1]) : [];
   $('v-u').innerHTML = `<h1>${esc(u.name || h)}</h1><p class="soft">@${esc(u.handle)}. ${u.sport === 'ski' ? 'Skier' : 'Snowboarder'}${l ? ', ' + LEVELS[l].toLowerCase() : ''}</p>${stats(u.sport, u.status)}<h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Nothing landed yet.</p>'}${u.clips?.length ? `<h2>Clips</h2>${clipGrid(u.clips.map(online))}` : ''}${rows.length ? `<h2>Setup</h2><dl class="facts">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : ''}${SAFETY.profile()}`; }
 function openGuest(h) { guest = null; guestH = h; ACCOUNT.profile(h).then(r => r.ok ? r : r.status === 404 ? false : undefined, () => undefined).then(r => { if (guestH !== h) return; guest = r; if (view === 'u') { drawGuest(); redraw(); } }); }
-const draw = { ride: drawRide, replay: () => {}, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest };
+const draw = { start: () => SCHOOL.drawStart(), learn: () => SCHOOL.drawLearn(), ride: drawRide, replay: () => {}, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest };
 function route() { if(view==='ride')clearPads(); if(PARTY.on&&location.hash!=='#ride')PARTY.leave();if(camPanel.open){camResume=false;camPanel.hide();} if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
+  // Someone new sees the welcome first, unless they followed a link to one trick, a profile or a friend.
+  if (!S.intro && /^(#ride|#tricks|#start|)$/.test(location.hash) && !/^#join-/.test(came)) { if (location.hash !== '#start') { history.replaceState(null, '', '#start'); } }
+  const lesson = location.hash.match(/^#lesson-(\w+)$/)?.[1];if (!lesson) SCHOOL.leave();
   $('timeline').value=0;
   document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed','false'));
   $('legend').hidden=true;document.body.classList.remove('tallStudy');document.querySelector('[data-cam=tall]').textContent='Tall';
   const direct=location.hash.startsWith('#pov-');
   fitting = location.hash === '#wardrobe'; document.body.classList.toggle('fitting', fitting);
-  const was = view, h = location.hash.slice(1).replace(/^pov-/,'t-'), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : h === 'wardrobe' ? 'me' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['ride', 'tricks', 'me', 'replay'].includes(h) ? h : 'tricks', same = v === view; view = v; document.body.dataset.view = v; $('over').hidden = v !== 'replay'; if (was === 'ride' && !same) W?.record(false); if (v === 'replay' && was === 'ride') setPaused(true); if (was === 'replay' && !same) { STUDIO.close(); W?.setMe(rider()); } if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
+  const was = view, h = location.hash.slice(1).replace(/^pov-/,'t-'), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : lesson ? 'ride' : h === 'wardrobe' ? 'me' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['start', 'learn', 'ride', 'tricks', 'me', 'replay'].includes(h) ? h : 'tricks', same = v === view; view = v; document.body.dataset.view = v; $('over').hidden = v !== 'replay'; if (was === 'ride' && !same) W?.record(false); if (v === 'replay' && was === 'ride') setPaused(true); if (was === 'replay' && !same) { STUDIO.close(); W?.setMe(rider()); } if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
   holdStill();
   showEye(!!t&&direct);
   if(W&&studyFit&&(was==='trick')!==(v==='trick'))W.setMe(rider());
   if (t && t.sport !== S.sport) { S.sport = t.sport; save(); if (W) W.setMe(rider()); } draw[v](); $('demoBar').hidden = v !== 'trick' || !W;
-  document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (v === 'trick' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); sync3d(); }
+  document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (v === 'trick' || v === 'learn' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); if (v === 'ride' && !lesson && W?.currentRun() === 'academy' && S.run !== 'academy') { paused = false; goRun(S.run || 'laps'); } sync3d(); if (lesson) SCHOOL.begin(lesson); }
 addEventListener('scroll', () => { if (view === 'tricks') route.y = scrollY; }, { passive: true });
 
 function redrawAll() {
@@ -839,9 +851,11 @@ const doKey={
   boots:()=>paused||W.boots(),bindings:()=>paused||W.bindings(),
   record:toggleRec,
   sound:()=>{const on=(S.sound||'mid')==='off';SET.sound(on?S.soundOn||'mid':'off');if(W&&!paused)Object.assign(W.stats(),{msg:on?'Slope sounds on':'Slope sounds off',ttl:1.65});},
-  restart:()=>{if(paused)return;clearPads();W.resetRun();},pause:()=>setPaused(!paused),help:()=>keyHelp()
+  restart:()=>{if(paused)return;clearPads();afresh();},pause:()=>setPaused(!paused),help:()=>keyHelp()
 };
-const hands={drive:(x,y)=>W.drive(x,y),load:(x,y,t)=>W.load(x,y,t),release:()=>W.release(),look:(x,y)=>W.look(x,y)}, keys=makeKeys(hands), padKeys=makeKeys(hands);
+/* Simple controls: in the air the steering only spins, holding pop only crouches, and any firm pull down is a proper stop. */
+const drive=(x,y)=>{if(S.simple&&!PARTY.on){const p=W.stats();if(p.surface==='air'||p.rail||p.low&&y<0)y=0;else if(y<-.72)y=-1;}W.drive(x,y);};
+const hands={drive,load:(x,y,t)=>W.load(x,y,t),release:()=>W.release(),look:(x,y)=>W.look(x,y)}, keys=makeKeys(hands), padKeys=makeKeys(hands);
 /* Which key does what. Real keys go in here and come out as the ones makeKeys knows, see setups.js. */
 const CONTROLS=makeControlsUI({esc,choice,state:()=>S,keep,pad:()=>pad(),hold:()=>{padKeys.clear();reader.hush();},changed:()=>readSetups(),
   help:kind=>handOver(resume=>keyHelp(resume,kind==='pad'?SETUPS.names(CONTROLS.padSetup(pad().who)):keyNames))});
@@ -872,10 +886,12 @@ function padTick(){
   CONTROLS.live(read,now.setup);
   if(sheet.open){padMenu(now,read);return;}
   document.body.classList.remove('padNav');navHeld=true;
+  if(view==='start'){SCHOOL.pad(read,now.who.name);return;}
   if(view!=='ride'||!W||camPanel.open)return;
   if(touched)usePad(true);
   if(!padOn)return;
   for(const a of read.pressed){
+    if(a==='pop'&&SCHOOL.press())return;
     if(a==='pop'&&!$('finish').hidden){$('again')?.click();return;}
     if(!SETUPS.DO[a][1]){if(a==='pause')rideOptions();else doKey[a]();if(sheet.open||paused)return;}
   }
@@ -916,7 +932,7 @@ function moveFocus(way){
 function watchPads(){if(padLoop||!allPads().length)return;const go=()=>{if(!allPads().length){padLoop=0;return;}if(paused||sheet.open||view!=='ride'||!W)padTick();padLoop=requestAnimationFrame(go);};padLoop=requestAnimationFrame(go);}
 const padPage=()=>{if(sheet.open&&menuPage==='controller'&&!CONTROLS.listening())CONTROLS.draw();};
 addEventListener('gamepadconnected',e=>{
-  watchPads();if(PARTY.on)return;padPage();
+  watchPads();if(PARTY.on)return;padPage();if(view==='start')SCHOOL.pads();
   if(view==='ride'&&W&&!paused)Object.assign(W.stats(),{msg:padInfo(e.gamepad).who.name+' connected',ttl:2.4});
 });
 addEventListener('gamepaddisconnected',e=>{
@@ -939,6 +955,7 @@ const PARTY=makeParty({
 let tabbed=false; // only someone moving through the buttons with Tab wants Space to press one
 addEventListener('keydown',e=>{
   if(e.key==='Tab'&&!(view==='ride'&&!sheet.open&&keyFor.Tab))tabbed=true;
+  if(view==='start'&&!e.repeat&&SCHOOL.key(keyFor[e.code])){if(e.code!=='Tab')e.preventDefault();return;}
   if(view!=='ride'||!W||sheet.open||camPanel.open)return;
   if(PARTY.on){if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&PARTY.press(e,true))e.preventDefault();return;}
   if(e.metaKey||e.ctrlKey||e.altKey){clearPads();return;} // the browser keeps its own shortcuts, and may never send the key-up
@@ -947,6 +964,7 @@ addEventListener('keydown',e=>{
   e.preventDefault();if(e.repeat)return;
   if(!typing&&!S.pads)setKeys(true);
   usePad(false);
+  if(play&&!paused&&(does==='pop'||does==='push')&&SCHOOL.press())return;
   if(act)doKey[act]();else if(!paused){keyDown.add(e.code);keys.press(play);}
 });
 addEventListener('keyup',e=>{
@@ -982,15 +1000,16 @@ pads.forEach((pad,i)=>{
     pad.firstElementChild.style.transform='translate('+x*travel*.77+'px,'+(-y*travel*.77)+'px)';
     // Only a touch starting on the vertical rim loads the equipment.
     // Anywhere else bends the legs, and lifting pops.
-    if(i&&e.type==='pointerdown'&&Math.abs(dy)>r.height*.245&&Math.abs(dx)<r.width*.19&&W.stats().surface!=='air')pad.loading=true;
+    if(i&&e.type==='pointerdown'&&Math.abs(dy)>r.height*.245&&Math.abs(dx)<r.width*.19&&!S.simple&&W.stats().surface!=='air')pad.loading=true;
     if(pad.loading){
       if(length>travel*.52){W.stats().padPressure=y;return;}
       pad.loading=false;W.stats().padPressure=0;W.load(x,y);W.release();return;
     }
-    if(i) W.load(x,y);else W.drive(-x,y);
+    if(i) W.load(x,y);else drive(-x,y);
   }
   pad.onpointerdown=e=>{
     if(!W||paused||pad.pid!==null||e.button!==0)return;
+    if(SCHOOL.watching)SCHOOL.press();if(SCHOOL.watching)return;
     e.preventDefault();pad.classList.add('pressed');pad.pid=e.pointerId;pad.setPointerCapture(e.pointerId);move(e);
   };
   pad.onpointermove=move;
@@ -1039,7 +1058,7 @@ function holdStill(){
 lens?.addEventListener('resize',holdStill);
 document.addEventListener('gesturestart',e=>{if(document.body.classList.contains('steady'))e.preventDefault();},{passive:false}); // iPhone and iPad only
 $('rideHelp').onclick=rideOptions;
-$('exitRide').onclick=()=>location.hash='tricks';
+$('exitRide').onclick=()=>location.hash=SCHOOL.busy?'learn':'tricks';
 $('pause').onclick=()=>setPaused(!paused);
 $('v-trick').addEventListener('click',e=>{
   const ph=e.target.closest('[data-phase]'), part=e.target.closest('[data-part]');
@@ -1058,6 +1077,14 @@ $('find').addEventListener('input', drawTricks);
 $('play').onclick = () => { const p = !W.paused(); W.pauseDemo(p); $('play').textContent = p ? 'Play' : 'Pause'; if (!p) { W.still(false); W.run(true); } };
 $('slow').onclick = () => { const on = $('slow').getAttribute('aria-pressed') !== 'true'; $('slow').setAttribute('aria-pressed', on); W.slow(on); };
 document.addEventListener('visibilitychange', () => { if (W && view !== 'replay') W.run(!document.hidden && view !== 'tricks' && !(view === 'ride' && paused) && !W.isStill()); });
+/* The welcome and the lessons, see onboard.js. */
+const SCHOOL=makeOnboard({
+  esc, world:()=>W, state:()=>S, save, redraw, desk, clear:clearPads, trip, thumbs:()=>pads,
+  padOn:()=>padOn, typing:byKeys, names, keyNames:()=>keyNames, pads:()=>allPads().length>0, padNames:()=>pad()?.names||{}, padName:()=>pad()?.who.name||'Your controller',
+  hold(v){clearPads();paused=v;drawRide();if(!v)W?.still(false);W?.run(!v&&view==='ride'&&!document.hidden);},
+  // What was picked in the welcome. A touch, a key or a button still changes it later.
+  play(k){if(k==='pad')usePad(true);else{usePad(false);setKeys(k==='keys');}}
+});
 readSetups();watchPads();addEventListener('hashchange', route); route(); ACCOUNT.boot();
 CLIPS.all().then(async c => { clips = c; if (c.length) redrawClips(); CLOUD.run();
   for (const x of c) if (x.thumb === undefined) { const d = await CLIPS.bytes(x.id); if (d) await patchClip(x.id, { thumb: await CLIPS.thumb(d, x.type) }); redrawClips(); } // clips saved before thumbnails
