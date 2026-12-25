@@ -121,6 +121,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
   function player(dt){
     if(dt)input?.(dt,P);
     gaze.step(dt,P,view==='eye'||view==='action'&&fromInside(action));P.view=gaze.a;
+    P.skiHalf=me.half;
+    P.skiWidth=(me.o.waist||88)/1000;
     P.level=me.o.assist||'beginner';P.goofy=!!me.o.goofy;P.board=me.board;P.kg=(me.o.kg||74)+10;P.tall=((me.o.cm||175)/175)**2;
     const was=P.surface;
     advance(P,course,dt,me.board,me.o.poles);
