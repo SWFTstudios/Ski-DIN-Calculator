@@ -4,6 +4,8 @@
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 export const standard={peak:.2,end:.60,depth:.38,fold:.19};
+// Footage of real jumps: up again about half a second after a small landing, nearly 0.9 s after a big one.
+export const recovery=force=>.5+.35*clamp(force/1.25,0,1);
 export function valid(x){
   return x&&x.peak>=.055&&x.peak<=.6&&x.end>=x.peak+.06&&x.end<=1.8&&
     x.depth>=.15&&x.depth<=.55&&x.fold>=-.12&&x.fold<=.38&&
@@ -40,8 +42,8 @@ export function moveBody(p,dt){
   if(air||quiet){p.touchAge=2;p.absorb=p.fold=0;return;}
   p.touchAge=Math.min(2,p.touchAge+dt);
   const c=p.capture||standard,t=p.touchAge;
-  const wave=(u)=>u<c.peak?ease(u/c.peak):1-ease((u-c.peak)/(c.end-c.peak));
-  const strength=p.touchForce*(on ? .58 : 1);
+  const strength=p.touchForce*(on ? .58 : 1), end=p.capture?c.end:recovery(strength); // your own marked timing is kept as it is
+  const wave=(u)=>u<c.peak?ease(u/c.peak):1-ease((u-c.peak)/(end-c.peak));
   p.absorb=wave(t)*strength*c.depth;
   p.fold=wave(t-.045)*strength*c.fold;
 }
