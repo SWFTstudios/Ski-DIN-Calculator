@@ -5,7 +5,9 @@ import { sculpt, clothe, BONES, SPINE } from './body.js';
 import { ready, cutCloth, topOf, pictureOf, LOWS } from './tailor.js';
 import { hat, soft, extras } from './wear.js';
 import { mitt, cuff } from './gloves.js';
-import { LOOK, makeHead, mirror, hood, boot, binding, plank, graphic, pole } from './kit.js';
+import { gear } from './stuff.js';
+import { skinOf, furOf } from './face.js';
+import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, graphic, pole } from './kit.js';
 import { weight, chase, pendulum } from './flow.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), rad = d => d * Math.PI / 180;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -118,8 +120,8 @@ export function makeRider(o) {
   const pivot = .52 * H; spin.rotation.order = 'YXZ'; spin.position.y = pivot; inner.position.y = -pivot;
   root.add(spin); spin.add(inner); inner.add(body);
   body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
-  const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf', 'trim']) if (o[k]) C[k] = o[k];
-  const painted = mats.painted = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#2a2e33', shininess: 22 }), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
+  const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf', 'trim', 'head']) if (o[k]) C[k] = o[k];
+  const painted = mats.painted = gear(), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
   const L = { thigh: .235 * H, shin: .245 * H, torso: .3 * H, up: .175 * H, fore: .145 * H }, R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .092 * H * Math.sqrt(g) };
   // Draped clothes, if this outfit has them and they have loaded. Anything else wears the older sculpted ones.
   const cowled = C.hat === 'hood', [topCut, sewn] = topOf(C.cut, cowled) || [], lowCut = LOWS[o.leg] || (board ? 'wide' : 'baggy'), draped = o.draped !== false && C.legs !== 'sherpa' && topCut && ready(topCut, lowCut); if (draped) R.sh = .1 * H * Math.sqrt(g);
@@ -207,15 +209,16 @@ export function makeRider(o) {
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
   const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + .092 * H; head.scale.setScalar(.82);
-  const made = makeHead(H, C, soft(C)), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
+  const made = makeHead(H, C, soft(C), o.lite), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
   const face = solid(made.face, head), lid = solid(made.lid, head), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
-  if (over && cowled && !hooded) solid(over, head, mats.cowl = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#10141c', shininess: 8, side: THREE.DoubleSide }));
-  if (!hooded) (glow.shoulders ||= []).push(solid(hood(H, L.torso / H, C), torso, mats.hood = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#10141c', shininess: 8, side: THREE.DoubleSide })).material);
+  const bare = made.who.skin ? [solid(made.who.skin, head, mats.skin = skinOf(C))] : []; if (made.who.hair) solid(made.who.hair, head, mats.hair = furOf(C.hair || '#2a1d16', .12)); if (made.who.beard) solid(made.who.beard, head, mats.beard = furOf(C.hair || '#3a261a', .55));
+  if (over && cowled && !hooded) solid(over, head, mats.cowl = gear({ side: THREE.DoubleSide }));
+  if (!draped) (glow.shoulders ||= []).push(solid(hood(H, L.torso / H, C), torso, mats.hood = gear({ side: THREE.DoubleSide })).material);
   // what they carry: some of it fixed to the chest or hat, some of it swinging behind
   const load = C.extras.length ? extras(H, L.torso / H, { ...C, draped }, skin) : {}, carried = [], swing = new THREE.Group(); swing.position.set(0, L.torso + .02 * H, -.118 * H * Math.sqrt(g)); torso.add(swing); const wagger = new THREE.Group(); wagger.position.set(.012 * H, -.055 * H, -.115 * H * g); bones[0].add(wagger);
-  if (load.body) { const x = new THREE.SkinnedMesh(load.body, mats.worn = painted.clone()); mats.worn.onBeforeCompile = m => { m.uniforms.lean = { get value() { return draped ? fold.value[4] : 0; } }; m.vertexShader = 'attribute vec3 dpos;uniform float lean;\n' + m.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+dpos*lean;'); }; mats.worn.customProgramCacheKey = () => 'worn'; geos.push(load.body); x.frustumCulled = false; body.add(x); x.bind(skeleton, new THREE.Matrix4()); carried.push(x); } if (load.head) solid(load.head, head); for (const [geo, to] of [[load.sway, swing], [load.tail, wagger]]) if (geo) carried.push(solid(geo, to, mats.sway ||= new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#10141c', shininess: 8, side: THREE.DoubleSide })));
+  if (load.body) { const x = new THREE.SkinnedMesh(load.body, mats.worn = gear({ key: 'worn', more: m => { m.uniforms.lean = { get value() { return draped ? fold.value[4] : 0; } }; m.vertexShader = 'attribute vec3 dpos;uniform float lean;\n' + m.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+dpos*lean;'); } })); geos.push(load.body); x.frustumCulled = false; body.add(x); x.bind(skeleton, new THREE.Matrix4()); carried.push(x); } if (load.head) solid(load.head, head); for (const [geo, to] of [[load.sway, swing], [load.tail, wagger]]) if (geo) carried.push(solid(geo, to, mats.sway ||= gear({ side: THREE.DoubleSide })));
   // the stiff cuff of the boot, mostly hidden by the pants
-  const cuffs = [4, 5].map(i => { const c = new THREE.Group(), a = mesh(new THREE.CylinderGeometry(.062, .058, .16, 16), C.boots, c), b = mesh(new THREE.CylinderGeometry(.065, .065, .03, 16), '#14171a', c); a.position.set(0, .085, -.004); b.position.set(0, .135, -.004); a.scale.z = b.scale.z = 1.1; bones[i].add(c); c.scale.set(H / 1.82, 1, H / 1.82); c.position.y = -L.shin; return c; });
+  const cuffs = [4, 5].map(i => { const c = new THREE.Group(), a = solid(join([[new THREE.CylinderGeometry(.062, .058, .16, 16), C.boots]], board ? 'leather' : 'shell'), c), b = solid(join([[new THREE.CylinderGeometry(.065, .065, .03, 16), '#14171a']]), c); a.position.set(0, .085, -.004); b.position.set(0, .135, -.004); a.scale.z = b.scale.z = 1.1; bones[i].add(c); c.scale.set(H / 1.82, 1, H / 1.82); c.position.y = -L.shin; return c; });
   const hands = [0, 1].map(n => { const m = new THREE.Group(); solid(mitt(H, n ? 1 : -1, C, !board && !!o.poles), m); body.add(m); const wide = cuff(H, C); if (wide) { const x = solid(wide, bones[8 + n]); x.position.y = -L.fore; carried.push(x); } return m; });
   const poles = !board && o.poles ? [1, -1].map(() => solid(pole(H * .66, C), body)) : [];
 
@@ -438,12 +441,12 @@ export function makeRider(o) {
   // Where the joints ended up, in body space, for the marks on the lesson stills. Pairs are left then right.
   const joints = () => ({ neck: V(0, L.torso, 0).applyMatrix4(torso.matrix), hip: hipAt, hips: [0, 1].map(hipJoint), knees, feet: feetAt, elbows, shoulders, hands: hands.map(h => h.position) });
   const soles = () => boots.map(b => V(0, 1, 0).transformDirection(b.matrixWorld));
-  const HEAD = [face, lid, gog, ears, tube];
+  const HEAD = [face, lid, gog, ears, tube, ...bare];
   /* Lights up one part of the body for the lessons: head, shoulders, arms, core, hips, thighs, knees, ankles, skis. */
   function show(part) {
     const on = { shoulders: ['shoulders'], arms: ['arms'], core: ['core'], hips: ['hips'], knees: ['knees'], ankles: ['shins'] }[part] || [];
     for (const k in glow) glow[k].forEach(m => { m.emissive.set(on.includes(k) ? '#ffd400' : '#000000'); m.emissiveIntensity = on.includes(k) ? .9 : 0; });
-    const lit = new Set(part === 'head' ? HEAD : part === 'ankles' ? cuffs.flatMap(c => c.children) : []); [...HEAD, ...cuffs.flatMap(c => c.children)].forEach(m => { m.userData.own ||= m.material; if (lit.has(m)) { m.material = mats['lit' + m.id] ||= Object.assign(m.userData.own.clone(), { emissive: new THREE.Color('#ffd400') }); } else m.material = m.userData.own; });
+    const lit = new Set(part === 'head' ? HEAD : part === 'ankles' ? cuffs.flatMap(c => c.children) : []); [...HEAD, ...cuffs.flatMap(c => c.children)].forEach(m => { m.userData.own ||= m.material; if (lit.has(m)) { m.material = mats['lit' + m.id] ||= Object.assign(m.userData.own.clone(), { emissive: new THREE.Color('#ffd400'), onBeforeCompile: m.userData.own.onBeforeCompile, customProgramCacheKey: m.userData.own.customProgramCacheKey }); } else m.material = m.userData.own; });
   }
   // Seen from inside the helmet, the head, neck and hood are out of the way.
   // A sliced skinned arm leaves an open ring when looking over a shoulder.
@@ -457,7 +460,7 @@ export function makeRider(o) {
       let sleeve=sleeves[i];
       if (!sleeve) {
         const profile=[[0,0],[.031,.002],[.033,.034],[.042,.043],[.04,.07],[.046,.09],[.044,.13],[.051,.19],[.053,.28],[.054,.4],[0,.4]];
-        sleeve=sleeves[i]=mesh(new THREE.LatheGeometry(profile.map(([x,y])=>new THREE.Vector2(x*H,y*H)),20),C.jacket,body);
+        sleeve=sleeves[i]=solid(join([[new THREE.LatheGeometry(profile.map(([x,y])=>new THREE.Vector2(x*H,y*H)),20),C.jacket]],fabricOf(C)),body);
         sleeve.castShadow=false;
       }
       wristAt.set(0,.016*H,0).applyQuaternion(hand.quaternion).add(hand.position);
