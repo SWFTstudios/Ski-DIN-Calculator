@@ -8,7 +8,7 @@ import {VIEWS,makeLook,makeFollower,chase,firstPerson,eyes,makeLens,exposure,mak
 import {aim as aimAction,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCrew,CREW} from './crew.js';
 import {makeSplit} from './split.js';
-import {makeCourse,RUNS} from './course.js';
+import {makeCourse,RUNS,loadRun,hasRun} from './course.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
 import {pack,open as unpack,makeInbox} from './net.js';
 import {makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
@@ -28,7 +28,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   const riding=()=>[{r:me,p:P},...[...bots,...friends.values()].filter(b=>b.r.root.visible).sort((a,b)=>Math.abs(a.p.s-P.s)-Math.abs(b.p.s-P.s))].slice(0,4).map(b=>({r:b.r,air:b.p.surface==='air',up:lean(b.p)}));
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
   const light = makeLight(scene), far = makeFar(gl), feet = new THREE.Vector3(); scene.add(far);
-  let where = RUNS[run] ? run : 'laps', course = makeCourse(RUNS[where]);
+  let where = RUNS[run] && hasRun(run) ? run : 'laps', course = makeCourse(RUNS[where]);
   const M = c => new THREE.MeshLambertMaterial({ color: c }), snow = M('#ffffff'), steel = M('#101a3c'), hot = M('#ff5a2b'), blue = M('#1b46d1'), R = rnd(77);
 
   /* the slope: everything inside `hill` is flat, and the group is tilted */
@@ -459,9 +459,11 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
       bots.forEach(b=>{b.r.root.visible=false;scene.add(b.r.root);});if(me)scene.add(me.root);lens();
       if (!running) once();
     },
+    // Real ground is fetched when it is first wanted: wait for fetchRun() before setRun().
+    fetchRun: loadRun,
     // Move everyone to another mountain. The old one is taken down first, so only one is ever in memory.
     setRun(name) {
-      if (!RUNS[name] || name === where) return where;
+      if (!RUNS[name] || name === where || !hasRun(name)) return where;
       where = name; const shown = mountain.group.visible; mountain.dispose(); course = makeCourse(RUNS[name]); mountain = makeMountain(course); mountain.group.visible = shown; scene.add(mountain.group); scene.fog.far = mountain.see;
       this.resetRun(); return where;
     },

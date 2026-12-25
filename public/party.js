@@ -238,7 +238,7 @@ function makeParty(o){
     $('partyPanel').onclick=e=>{const d=e.target.closest('[data-do]')?.dataset.do;e.target.closest('button')?.blur();
       if(d==='go')go();else if(d==='top')drop();else if(d==='lobby')lobby();else if(d==='leave')leave();else if(d==='online')o.online.show();
       else if(d==='full')Promise.resolve(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'})).catch(()=>{});};
-    $('partyPanel').onchange=e=>{if(e.target.id==='partyRun'){o.run(e.target.value);lobby();e.target.blur();}};
+    $('partyPanel').onchange=async e=>{if(e.target.id==='partyRun'){e.target.blur();if(await o.run(e.target.value)===false)console.warn('that mountain needs signal the first time');if(state)lobby();}};
     $('panes').onclick=e=>{const b=e.target.closest('[data-seat]');if(!b)return;const q=seats[+b.dataset.seat], d=b.dataset;if('out' in d)remove(q);else change(q,+d.by||0,'sport' in d);};
     document.addEventListener('fullscreenchange',drawPanel);
   }

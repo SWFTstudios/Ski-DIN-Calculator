@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {makeCourse,MOUNTAIN,RUNS} from '../public/course.js';
+import './fixtures/load-runs.mjs';
 import {PARTS,advice,phase,reading} from '../public/coach.js';
 import {makeRider,RUN} from '../public/rider.js';
 import {createRequire} from 'node:module';

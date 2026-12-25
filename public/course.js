@@ -1,12 +1,8 @@
 /* The mountain as plain numbers: one run from the start hut to the lodge. No graphics in here.
    s is metres downhill on the map, x is metres across the trail (positive is camera left), heights are metres.
    The rider and the snow you see both read height(), so what you ride is what you see. */
-import FREEWAY from './freeway.js';
-import PAYDAY from './payday.js';
-import DREAMMAKER from './dreammaker.js';
-import SUPERSTAR from './superstar.js';
 import {pipe} from './pipe.js';
-import {fis,vuosseli,park,ahonlaita} from './ruka.js';
+import {SLOPES} from './ruka.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const rad=Math.PI/180, mix=(a,b,t)=>a+(b-a)*t;
 
@@ -62,8 +58,14 @@ function snow(f,d,dx){
 // Measured heights every few metres, joined by a cubic spline: no creases, so nothing throws the rider that isn't really there.
 // Most trails are measured `along` their own middle line. Freeway is measured on a straight map, so its bends are added back here.
 function survey(d){
-  const raw=atob(d.heights), n=d.rows*d.cols, H=new Float32Array(n);
-  for(let i=0;i<n;i++)H[i]=(((raw.charCodeAt(i*2)|raw.charCodeAt(i*2+1)<<8)<<16>>16)+(d.mid||0))/100;
+  // Each character is how far a height is from what its neighbours suggest, in centimetres. See pack() in tools/terrain.py.
+  const raw=d.heights, n=d.rows*d.cols, Z=new Int32Array(n), H=new Float32Array(n);let at=0;
+  const next=()=>{const c=raw.charCodeAt(at++);return c>92?c-36:c-35;}, C=d.cols;
+  for(let i=0;i<n;i++){
+    let u=next();if(u===90)u=(next()*90+next())*90+next();
+    const j=i%C, up=i>=C?Z[i-C]:0, left=j?Z[i-1]:0;
+    Z[i]=(u&1?-(u+1)/2:u/2)+up+left-(i>=C&&j?Z[i-C-1]:0);H[i]=(Z[i]+(d.mid||0))/100;
+  }
   const cubic=t=>{const u=1-t;return [u*u*u/6,(3*t*t*t-6*t*t+4)/6,(3*u*u*u-6*u*u+4)/6,t*t*t/6];};
   return {
     at(s,c,x){
@@ -80,7 +82,21 @@ function survey(d){
 }
 
 /* ---------- a run ---------- */
-export function makeCourse({land,decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],length=400,finish=length+1e6}){
+// A run with real ground names its file in land/. Fetch that with loadRun() before making the course.
+const LAND=new Map();
+export const hasRun=name=>typeof RUNS[name]?.land!=='string'||LAND.has(RUNS[name].land);
+export async function loadRun(name){
+  if(hasRun(name))return;
+  const land=RUNS[name].land, path=`./land/${land}.js`;
+  // Some browsers remember a failed import, so the second try has a new address.
+  LAND.set(land,(await import(path).catch(()=>import(path+'?again='+Date.now()))).default);
+}
+export function makeCourse(run){
+  if(typeof run.land!=='string')return course(run);
+  const land=LAND.get(run.land);if(!land)throw new Error(run.land+' is not loaded');
+  return course({features:land.features,powder:land.powder,...run,land});
+}
+function course({land,decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],length=400,finish=length+1e6}){
   const STEP=.5, from=-60, n=Math.ceil((length+260)/STEP)+1, H=new Float64Array(n), G=new Float64Array(n);
   const lerp=(t,s)=>{let i=1;while(i<t.length-1&&s>t[i][0])i++;const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
   // Every jump is dug into its own step: the hill itself falls away under the landing, so you meet it at a slant, not flat.
@@ -180,7 +196,7 @@ export const MOUNTAIN={
    The hill, its bends and the halfpipe are measured (see tools/terrain.py). The jumps and rails are ours: nobody publishes the
    park crew's plans, so each one is sized for the speed this hill gives a rider who stands up and lets it run. */
 export const BRECK={
-  name:'Freeway, Breckenridge',land:FREEWAY,
+  name:'Freeway, Breckenridge',land:'freeway',
   credit:'Real ground at true scale: USGS 3D Elevation Program lidar. Trail line © OpenStreetMap contributors. Jumps and rails are our own. Not affiliated with the resort.',
   length:860,finish:770,roughness:.6,ramp:9,
   powder:[[92,222,10,24,1]],
@@ -252,7 +268,7 @@ export const INDOOR={
 const SURVEY='Real ground at true length, drop and steepness: USGS 3D Elevation Program lidar. Big turns are drawn gentler than they are. Trail line © OpenStreetMap contributors. Jumps and rails are our own. Not affiliated with the resort.';
 const hit=(name,size,s,x,h,angle,table,land,width)=>({kind:'jump',name,size,s,x,h,angle,table,land,width});
 export const PARKCITY={
-  name:'PayDay, Park City',land:PAYDAY,credit:SURVEY,
+  name:'PayDay, Park City',land:'payday',credit:SURVEY,
   length:1915,finish:1822,roughness:.6,ramp:9,
   powder:[[760,975,4,24,1],[760,975,-24,-13,.55]],
   width:[[0,30],[60,36],[400,40],[620,46],[960,46],[1120,40],[1500,38],[1640,34],[1720,30],[1822,44],[1915,60]],
@@ -280,7 +296,7 @@ export const PARKCITY={
   }
 };
 export const KILLINGTON={
-  name:'Dream Maker and superpipe, Killington',land:DREAMMAKER,credit:SURVEY,
+  name:'Dream Maker and superpipe, Killington',land:'dreammaker',credit:SURVEY,
   length:1780,finish:1690,roughness:.6,ramp:9,
   powder:[[64,250,-18,-5,1],[1470,1640,8,21,.6]],
   width:[[0,30],[60,34],[260,34],[320,26],[480,28],[560,30],[1000,32],[1400,32],[1480,40],[1650,40],[1690,46],[1780,60]],
@@ -304,7 +320,7 @@ export const KILLINGTON={
   }
 };
 export const STEEP={
-  name:'Superstar, Killington',land:SUPERSTAR,credit:SURVEY,
+  name:'Superstar, Killington',land:'superstar',credit:SURVEY,
   length:1030,finish:940,roughness:.6,ramp:9,
   powder:[[590,850,-20,-3,1],[60,165,6,19,.55]],
   width:[[0,30],[60,36],[500,38],[700,36],[880,36],[940,50],[1030,60]],
@@ -326,7 +342,7 @@ export const STEEP={
 const RUKA='Real ground at true length, drop and steepness: ArcticDEM (CC BY 4.0), DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976 and 2129685. Big turns are drawn gentler than they are. Trail lines © OpenStreetMap contributors. Jumps, rails and light poles are our own. Not affiliated with the resort.';
 const north={see:760,night:true,laden:true,lodge:'RUKA VALLEY'};
 export const RUKAFIS={
-  name:'Ruka by night · FIS slope',land:fis,credit:RUKA,
+  name:'Ruka by night · FIS slope',land:'rukafis',credit:RUKA,
   length:730,finish:640,roughness:.4,ramp:9,
   powder:[[70,190,8,18,.6],[300,410,-18,-9,1]],
   width:[[0,30],[60,36],[200,40],[380,36],[430,32],[560,34],[640,46],[730,60]],
@@ -339,7 +355,7 @@ export const RUKAFIS={
     guns:[40,130,220,320,420,520,600],nets:[[110,330,1],[110,330,-1],[440,600,-1]]}
 };
 export const RUKAVUOSSELI={
-  name:'Ruka by night · Vuosseli',land:vuosseli,credit:RUKA,
+  name:'Ruka by night · Vuosseli',land:'rukavuosseli',credit:RUKA,
   length:1040,finish:950,roughness:.5,ramp:9,
   powder:[[60,240,12,22,1],[560,680,-22,-13,.6]],
   width:[[0,32],[60,44],[400,46],[640,42],[860,42],[950,50],[1040,66]],
@@ -356,7 +372,7 @@ export const RUKAVUOSSELI={
     guns:[60,220,400,560,720,880],nets:[[880,930,1]]}
 };
 export const RUKAPARK={
-  name:'Ruka by night · Ruka Park',land:park,credit:RUKA,
+  name:'Ruka by night · Ruka Park',land:'rukapark',credit:RUKA,
   length:708,finish:618,roughness:.35,ramp:9,
   powder:[[180,300,-22,-15,1],[420,560,-22,-15,.6]],
   width:[[0,30],[50,38],[120,44],[560,44],[618,50],[708,62]],
@@ -375,7 +391,7 @@ export const RUKAPARK={
     guns:[70,200,310,440,540],nets:[[120,300,-1],[470,580,-1]]}
 };
 export const RUKALONG={
-  name:'Ruka by night · Ahonlaita',land:ahonlaita,credit:RUKA,
+  name:'Ruka by night · Ahonlaita',land:'rukalong',credit:RUKA,
   length:1270,finish:1180,roughness:.5,ramp:9,
   powder:[[90,260,9,17,.6],[500,640,-17,-8,1],[840,960,8,17,1]],
   width:[[0,30],[60,34],[420,36],[700,36],[1100,36],[1180,48],[1270,62]],
@@ -394,4 +410,15 @@ export const RUKALONG={
     signs:[[22,13,'SLOPE 27 · AHONLAITA','1.2 km · 167 m down','#1f7a43'],[410,17,'BUTTER BOX','Hold your balance','#e07a12'],[512,17,'FOREST LINE','Speed + clean lip','#1c2433'],[1125,18,'TO THE VALLEY','Slow zone ahead','#1f7a43']],
     guns:[50,240,460,640,840,1020],nets:[[330,420,1],[960,1040,1]]}
 };
-export const RUNS={laps:MOUNTAIN,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,rukafis:RUKAFIS,rukavuosseli:RUKAVUOSSELI,rukapark:RUKAPARK,rukalong:RUKALONG,bigsnow:INDOOR};
+/* Every other slope on Ruka's map. Its ground, jumps, rails and powder are in its own file in land/, set out by tools/features.mjs. */
+const WIDE={green:46,blue:36,red:40,black:36,free:34,park:42}, INK={green:'#1f7a43',blue:'#1b46d1',red:'#c9281c',black:'#1c2433',free:'#a86400',park:'#7a35bb'};
+const slope=([id,no,title,level,finish,fall,top])=>{
+  const w=/^The way|^Talvi/.test(title)?28:WIDE[level], sign=(no?`SLOPE ${no} · `:'')+title.toUpperCase();
+  return {name:'Ruka by night · '+title,land:id,credit:RUKA,length:finish+90,finish,ramp:9,
+    roughness:level==='free'?1:level==='black'?.6:.45,width:[[0,Math.min(w,32)],[50,w],[finish-50,w],[finish,w+10],[finish+90,62]],
+    decor:{...north,title:`RUKA ${top} m`,lodge:['ruka1','ruka2','ruka3','ruka4b','ruka5','ruka7','ruka8','ruka8b','ruka9'].includes(id)?'RUKA VILLAGE':/3[1-79]/.test(id)?'RUKA MASTO':'RUKA VALLEY',
+      signs:[[22,13,sign,`${finish} m · ${fall} m down`,INK[level]],[finish-55,w/2+1,'SLOW DOWN','The lift is just below','#1f7a43']],
+      guns:level==='free'?[]:Array.from({length:Math.floor((finish-60)/150)},(_,i)=>60+i*150),nets:[]}};
+};
+const OWN={rukafis:RUKAFIS,rukavuosseli:RUKAVUOSSELI,rukapark:RUKAPARK,rukalong:RUKALONG};
+export const RUNS={laps:MOUNTAIN,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),bigsnow:INDOOR};

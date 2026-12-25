@@ -48,7 +48,7 @@ const makeOnline = app => {
     el.firstChild.textContent = c.name; riders.set(c.n, { ...c, el, final: old?.final || null }); W()?.friend(c.n, { ...app.dress(c), name: c.name, run: c.run, el });
   }
   const on = {
-    in(m) { me = m.you; mine.add(me); state = 'in'; tries = 0; clear(); m.riders = m.riders.filter(c => !ours(c)); m.riders.forEach(seat); if (first && m.riders.length) app.run(m.riders[0].run); first = false; if (m.riders.length) W()?.sideStep([0, 1.7, -1.7, 3.4, -3.4, 5.1, -5.1, 6.8][(me - 1) % 8]); changed(); draw(true); },
+    in(m) { me = m.you; mine.add(me); state = 'in'; tries = 0; clear(); m.riders = m.riders.filter(c => !ours(c)); m.riders.forEach(seat); const spread = () => { if (m.riders.length) W()?.sideStep([0, 1.7, -1.7, 3.4, -3.4, 5.1, -5.1, 6.8][(me - 1) % 8]); changed(); draw(true); }; if (first && m.riders.length) app.run(m.riders[0].run).then(spread); else spread(); first = false; },
     rider(m) { if (ours(m)) return; const fresh = !riders.has(m.n); seat(m); if (fresh) say(m.n, 'joined'); draw(true); },
     gone(m) { const r = riders.get(m.n); if (r) { say(m.n, 'left'); drop1(m.n); } draw(true); },
     trick(m) { say(m.n, `${m.name} +${m.pts}`); },
@@ -72,9 +72,9 @@ const makeOnline = app => {
   }
   function say(n, text) { const r = riders.get(n); if (!r) return; const el = $('crewSay'), b = document.createElement('b'); b.textContent = r.name; b.style.color = colour(n); el.replaceChildren(b, ' ' + text); clearTimeout(said); said = setTimeout(() => el.replaceChildren(), 3000); }
   /* Everyone lines up at the top of the same mountain, and one countdown lets you all go. */
-  function lineUp(m) {
-    app.ride(); app.run(m.run); for (const r of riders.values()) r.final = null; round = true; points = 0;
-    const line = [me, ...riders.keys(), ...mates.map(m => m.n).filter(Boolean)].sort((a, b) => a - b), spot = n => (line.indexOf(n) - (line.length - 1) / 2) * 1.7, x = spot(me), el = $('crewCount'), end = performance.now() + 3600;
+  async function lineUp(m) {
+    const called = performance.now(), group = code; app.ride(); await app.run(m.run); if (code !== group) return; /* you left while the mountain loaded */ for (const r of riders.values()) r.final = null; round = true; points = 0;
+    const line = [me, ...riders.keys(), ...mates.map(m => m.n).filter(Boolean)].sort((a, b) => a - b), spot = n => (line.indexOf(n) - (line.length - 1) / 2) * 1.7, x = spot(me), el = $('crewCount'), end = Math.max(called + 3600, performance.now() + 1200);
     W().lineUp(x, mates.map(m => m.n ? spot(m.n) : undefined)); stopCount(true); el.hidden = false;
     count = setInterval(() => { const left = end - performance.now(), text = left > 600 ? String(Math.ceil((left - 600) / 1000)) : 'Go!'; if (el.textContent !== text) el.textContent = text; if (left < 600) W().gate(false); if (left < 0) stopCount(); }, 50);
   }
@@ -114,7 +114,7 @@ const makeOnline = app => {
     code() { const c = tidy($('crewCode').value); good(c) ? join(c, name()) : tell('Codes are six letters and numbers.'); },
     join() { const c = wanted; wanted = ''; join(c, name()); app.ride(); }, skip() { wanted = ''; draw(true); },
     share, drop() { send({ t: 'drop' }); if (!app.riding()) app.ride(); }, leave() { quit(); },
-    find(b) { const r = riders.get(+b.dataset.n); if (!r) return; if (r.run !== app.me().run) { app.run(r.run); changed(); return draw(true); } app.ride(); W().dropBy(r.n); points = 0; }
+    async find(b) { const r = riders.get(+b.dataset.n); if (!r) return; if (r.run !== app.me().run) { await app.run(r.run); changed(); return draw(true); } app.ride(); W().dropBy(r.n); points = 0; }
   };
   async function share() {
     const data = { title: 'Laps', text: 'Come ride with me', url: link() };
