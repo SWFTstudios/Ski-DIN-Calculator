@@ -11,4 +11,8 @@ test('Every script the game loads is served by the Worker and kept in the offlin
       assert.ok(name,`${file} loads ${path}, which src/worker.js does not serve`);
       assert.ok(worker.includes(`import ${name} from '../public${path}'`),`src/worker.js serves the wrong file as ${path}`);
     }
+  // the plain scripts index.html names
+  for(const [,name] of read('index.html').matchAll(/<script src="([\w.]+)"/g)){
+    assert.ok(sw.includes(`'/${name}'`),`sw.js does not keep ${name}`);assert.ok(worker.includes(`'/${name}': [`)&&worker.includes(`from '../public/${name}'`),`src/worker.js does not serve ${name}`);
+  }
 });

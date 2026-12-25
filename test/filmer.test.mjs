@@ -64,12 +64,13 @@ test('Portrait and landscape preserve head and ski framing across the rail',()=>
 });
 
 import keys from '../public/keys.js';
+import setups from '../public/setups.js';
 import studio from '../public/studio.js';
 import {VIEWS} from '../public/views.js';
 test('Filmer is a per-clip editor option only',()=>{
   assert.deepEqual(Object.keys(keys.KEYS.views),VIEWS);
   assert.ok(!VIEWS.includes('filmer'));
-  assert.ok(!Object.values(keys.KEYS.act).includes('filmer'));
+  assert.ok(!('filmer' in setups.SETUPS.DO));
   const cameras=studio.EDIT.cameras(keys.KEYS.views);
   assert.equal(new Map(cameras).get('filmer'),'Filmer');
   const edit=studio.EDIT.start({length:5},'near');

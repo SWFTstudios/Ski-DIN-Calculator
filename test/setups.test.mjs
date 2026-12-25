@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import lib from '../public/keys.js';
+import setups from '../public/setups.js';
+import {spawn,advance,release,loadPad} from '../public/freeride.js';
+import {plainSlope} from '../public/course.js';
+const {SETUPS,makePadReader,makePadLearner,padValue}=setups, {KEYS,makeKeys,thumbAxes}=lib, hill=plainSlope(10);
+const IDS={
+  xbox:['Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)','standard',17,4],
+  ps5:['DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)','standard',18,4],
+  ps4ff:['54c-9cc-Wireless Controller','',14,8],
+  ps3:['PLAYSTATION(R)3 Controller (Vendor: 054c Product: 0268)','',19,6],
+  radio:['EdgeTX RadioMaster Pocket Joystick (Vendor: 1209 Product: 4f54)','',24,8],
+  odd:['USB Gamepad (Vendor: 0079 Product: 0011)','',10,2]
+};
+function fake(kind){const [id,mapping,b,a]=IDS[kind];return {id,mapping,index:0,connected:true,axes:Array(a).fill(0),buttons:Array.from({length:b},()=>({pressed:false,value:0}))};}
+const hit=(pad,n,on=true)=>{pad.buttons[n]={pressed:on,value:+on};};
+// A rider with a controller: the same steps hub.js takes each frame.
+function rig(kind,saved,up=0){
+  const pad=fake(kind), who=SETUPS.identify(pad), setup=SETUPS.forPad(who,saved), reader=makePadReader(thumbAxes);
+  const p=Object.assign(spawn(hill,50,0),{going:true,level:'beginner',v:12});if(up){p.y+=up;Object.assign(p,{surface:'air',vy:7,left:1,popped:true});}
+  const k=makeKeys({drive:(x,y)=>{p.move=x;p.gas=y;},load:(x,y,t)=>loadPad(p,x,y,hill,t),release:()=>release(p,hill),look(){}});k.oneHand(setup.one);
+  let was=[];const codes=['pop','tweak','rodeoL','rodeoR','nose','tail',...setup.one?[]:['gUp','gDown','gLeft','gRight']];
+  const go=(s,until)=>{for(let i=0;i<s*60;i++){
+    const r=reader.read(pad,setup,p), want=new Set([...r.down,...r.grab]);k.tilt(...r.body);
+    for(const a of codes){const c=SETUPS.DO[a][1];if(want.has(a)&&!k.held(c))a[0]==='g'&&was.length?k.swing(c):k.press(c);else if(!want.has(a)&&k.held(c))k.lift(c);}
+    was=r.grab;k.step(1/60,p);advance(p,hill,1/60,p.board);if(until?.())break;
+  }};
+  return {pad,p,go,reader,setup,land:()=>go(9,()=>p.surface!=='air')};
+}
+test('Each controller is recognised, however the browser writes its name',()=>{
+  const who=k=>SETUPS.identify(fake(k));
+  assert.equal(who('xbox').name,'Xbox Wireless Controller');assert.equal(who('ps5').name,'PS5 controller');assert.equal(who('ps4ff').key,'054c:09cc');assert.equal(who('ps4ff').raw,'ps4');
+  assert.equal(who('ps3').raw,'ps3');assert.equal(who('radio').kind,'radio');assert.equal(who('radio').name,'RadioMaster Pocket');assert.equal(who('odd').sure,false);
+  assert.equal(SETUPS.forPad(who('ps5')).label('b0'),'✕');assert.equal(SETUPS.forPad(who('ps3')).label('b14'),'✕');assert.equal(SETUPS.forPad(who('xbox')).label('a3-'),'Right stick ↑');
+});
+test('Every layout has a way to steer, pop and pause or reach the camera, and no button does two jobs',()=>{
+  for(const [name,L] of Object.entries({...SETUPS.KEYLAYOUTS,...SETUPS.PADLAYOUTS})){
+    for(const a of ['push','brake','left','right','pop','pause','camera','tweak'])assert.ok(L.map[a]?.length,name+' '+a);
+    const all=Object.values(L.map).flat();assert.equal(new Set(all).size,all.length,name);
+    for(const a in L.map)assert.ok(SETUPS.DO[a],a);
+    if(!L.one)for(const a of ['gUp','gDown','gLeft','gRight'])assert.ok(L.map[a],name+' '+a);
+  }
+});
+test('The stick steers as far as you push it, and a resting stick that drifts does nothing',()=>{
+  const turn=x=>{const r=rig('xbox');r.pad.axes[0]=x;r.go(1);return r.p.turn;};
+  assert.ok(Math.abs(turn(.08))<.01);assert.ok(turn(.5)<-.03);assert.ok(turn(1)<turn(.5));assert.ok(turn(-1)>.1);
+  const r=rig('xbox',{dead:.25});r.pad.axes[0]=.3;r.go(.5);assert.ok(Math.abs(r.p.move)<.05);
+});
+test('Trigger or bottom button crouches and pops, on Xbox and both kinds of PlayStation input',()=>{
+  for(const [kind,n] of [['xbox',7],['xbox',0],['ps5',7],['ps3',9],['ps3',14],['ps4ff',7]]){
+    const r=rig(kind);r.go(.1);hit(r.pad,n);r.go(.6);assert.ok(r.p.crouch>.8,kind+n);assert.equal(r.p.surface,'snow');hit(r.pad,n,false);r.go(.06);assert.equal(r.p.surface,'air',kind+n);
+  }
+});
+test('The right stick grabs like the arrows do: a flick on the snow pops and grabs, two flicks go bigger',()=>{
+  const r=rig('xbox');r.pad.axes[2]=1;r.go(.4);assert.equal(r.p.surface,'air');assert.equal(r.p.grabbed,'Safety');r.land();r.go(1);assert.equal(r.p.surface,'snow');
+  const grab=(x,y)=>{const r=rig('xbox',null,6);r.pad.axes[2]=x;r.pad.axes[3]=y;r.go(.4);return r.p.grabbed;};
+  assert.equal(grab(0,-1),'Nose');assert.equal(grab(-.7,-.7),'Mute');assert.equal(grab(.7,.7),'Tail');
+  const t=rig('xbox',null,6);t.pad.axes[3]=-1;t.go(.12);t.pad.axes[3]=0;t.go(.05);t.pad.axes[3]=-1;t.go(.4);assert.equal(t.p.grabbed,'Truck driver');
+});
+test('Southpaw swaps the sticks and the triggers',()=>{
+  const r=rig('ps5',{layout:'southpaw'});r.pad.axes[2]=1;r.go(1);assert.ok(r.p.turn<-.1);r.pad.axes[2]=0;hit(r.pad,6);r.go(.3);hit(r.pad,6,false);r.go(.05);assert.equal(r.p.surface,'air');
+  r.pad.axes[0]=1;r.go(.4);assert.equal(r.p.grabbed,'Safety');
+});
+test('One hand on a controller: spin, then hold pop and push the same stick to grab while the spin carries on',()=>{
+  for(const [layout,x,pop] of [['left',0,6],['right',2,7]]){
+    const r=rig('xbox',{layout},6);r.pad.axes[x]=1;r.go(.3);r.pad.axes[x]=0;hit(r.pad,pop);r.go(.02);r.pad.axes[x+1]=-1;const yaw=r.p.yaw;r.go(.4);
+    assert.equal(r.p.grabbed,'Nose',layout);
+  }
+  const r=rig('xbox',{layout:'left'},6);r.pad.axes[0]=1;r.go(.3);hit(r.pad,6);const yaw=r.p.yaw;r.go(.35);assert.equal(r.p.grabbed,'Safety');assert.ok(Math.abs(r.p.yaw-yaw)>1.5,'kept spinning');
+});
+test('One hand on the keyboard works the same way, and a tuck held to the lip is not a grab',()=>{
+  const make=up=>{const p=Object.assign(spawn(hill,50,0),{going:true,level:'beginner',v:12,y:0});p.y=hill.height(50,0)+up;if(up)Object.assign(p,{surface:'air',vy:7,left:1,popped:true});
+    const k=makeKeys({drive:(x,y)=>{p.move=x;p.gas=y;},load:(x,y,t)=>loadPad(p,x,y,hill,t),release:()=>release(p,hill),look(){}});k.oneHand(true);return {p,k,go:s=>{for(let i=0;i<s*60;i++){k.step(1/60,p);advance(p,hill,1/60,false);}}};};
+  const a=make(6);a.k.press('KeyA');a.go(.3);a.k.press('Space');a.k.lift('KeyA');a.k.press('KeyW');const yaw=a.p.yaw;a.go(.4);assert.equal(a.p.grabbed,'Nose');assert.ok(Math.abs(a.p.yaw-yaw)>1.5);
+  a.k.lift('Space');a.go(.05);assert.equal(a.p.held,false);
+  const b=make(0);b.k.press('Space');b.go(.3);assert.ok(b.p.low);b.k.press('KeyS');b.go(.4);assert.equal(b.p.way,-1,'tail press still works');
+});
+test('A drone radio: the throttle crouches and pops, then grabs, and never by just sitting there',()=>{
+  for(const [layout,ail,ele,thr,rud] of [['aetr',0,1,2,3],['taer',1,2,0,3]]){
+    const r=rig('radio',{layout});r.go(.5);assert.equal(r.p.low,false,'no report yet');r.pad.axes[thr]=-1;r.go(.3);assert.equal(r.p.surface,'snow');assert.equal(r.p.low,false);
+    r.pad.axes[ele]=1;r.go(.2);assert.ok(r.p.gas>.9);r.pad.axes[ele]=0;r.pad.axes[ail]=1;r.go(.5);assert.ok(r.p.turn<0);r.pad.axes[ail]=0;
+    r.pad.axes[thr]=.8;r.go(.5);assert.ok(r.p.low);assert.equal(r.p.surface,'snow');r.pad.axes[thr]=-1;r.go(.06);assert.equal(r.p.surface,'air');assert.equal(r.p.grabbed,'');
+    r.pad.axes[thr]=1;r.go(.35);assert.equal(r.p.grabbed,'Nose');r.pad.axes[thr]=-1;r.land();r.go(.3);assert.equal(r.p.surface,'snow');
+    r.pad.axes[rud]=1;r.go(.4);assert.equal(r.p.grabbed,'Safety');
+  }
+});
+test('A button held while a menu closes does nothing until it has been let go',()=>{
+  const r=rig('xbox');hit(r.pad,0);r.reader.read(r.pad,r.setup);r.reader.hush();r.go(.3);assert.equal(r.p.low,false);hit(r.pad,0,false);r.go(.1);assert.equal(r.p.surface,'snow');hit(r.pad,0);r.go(.2);assert.equal(r.p.low,true);
+});
+test('Changing a button swaps it with the old one, and half a stick brings its other half',()=>{
+  const map=SETUPS.forKeys().map, out=SETUPS.assign(map,'pop','KeyE');assert.deepEqual(out,{rodeoR:['Space'],pop:['KeyE']});
+  const m=SETUPS.forPad(SETUPS.identify(fake('xbox'))).map, s={...m,...SETUPS.assign(m,'gRight','a0+')};
+  assert.deepEqual([s.gRight,s.gLeft,s.right,s.left],[['a0+'],['a0-'],['a2+'],['a2-']]);
+  const same={...m,...SETUPS.assign(m,'pop','b7')};assert.deepEqual(same.pop,['b7']);
+  assert.deepEqual(SETUPS.forKeys({layout:'constructor',map:{pop:'x'}}).map.pop,map.pop);
+  assert.ok(!SETUPS.canUse('Escape')&&!SETUPS.canUse('MetaLeft')&&!SETUPS.canUse('F5')&&SETUPS.canUse('KeyF')&&SETUPS.canUse('ShiftRight'));
+});
+test('Listening hears a button, a stick and a throttle, and waits for them to be let go',()=>{
+  const pad=fake('radio');pad.axes[2]=-1;const hear=f=>{const l=makePadLearner(pad);f();let got;for(let i=0;i<5;i++)got=l.poll(pad)||got;return [got,l];};
+  let [got,l]=hear(()=>{pad.axes[2]=.9;});assert.equal(got,'a2+r');assert.equal(l.free(pad),false);pad.axes[2]=-1;assert.equal(l.free(pad),true);
+  [got]=hear(()=>{pad.axes[1]=-.9;pad.axes[0]=.2;});assert.equal(got,'a1-');pad.axes[1]=0;[got,l]=hear(()=>hit(pad,3));assert.equal(got,'b3');hit(pad,3,false);assert.ok(l.free(pad));
+  assert.equal(padValue(pad,'b99'),0);assert.equal(padValue(pad,'a99+'),0);
+});
+test('Hints and the full list use your own keys and buttons',()=>{
+  const n=SETUPS.names(SETUPS.forKeys({layout:'lefty',map:{}})), pad=SETUPS.names(SETUPS.forPad(SETUPS.identify(fake('ps5')))), one=SETUPS.names(SETUPS.forKeys({layout:'left'}));
+  assert.equal(KEYS.hints('snow',false,n)[0][0],'↑');assert.deepEqual(KEYS.hints('air',false,n)[3],['W A S D','Grab']);
+  assert.equal(KEYS.hints('air',false,pad)[0][0],'Left stick ↔\uFE0E');assert.equal(pad.pop,'R2');assert.match(one.grab,/^Space \+ W A S D/);
+  for(const names of [n,pad,one])for(const board of [true,false]){assert.ok(!/undefined|null/.test(JSON.stringify(KEYS.table(board,names))));for(const s of ['snow','stopped','air','rail','foot'])assert.ok(KEYS.hints(s,board,names).every(([k,t])=>k&&t));}
+});
