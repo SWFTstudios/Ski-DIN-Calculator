@@ -164,6 +164,23 @@ function makePadReader(shape){
     }
   };
 }
+/* Holds down the keys that a controller's buttons stand for, on a makeKeys of its own. */
+function makePadPlay(keys){
+  const PLAY=Object.keys(SETUPS.DO).filter(a=>SETUPS.DO[a][1]), ARROW=['gUp','gDown','gLeft','gRight'];let was=[];
+  return {
+    forget(){was=[];},
+    step(setup,read){
+      keys.oneHand(setup.one);keys.tilt(...read.body);
+      const want=new Set([...read.down,...read.grab]), held=was.length>0;
+      if(!setup.one||read.grab.length)for(const a of PLAY){
+        if(['push','brake','left','right'].includes(a))continue;
+        const code=SETUPS.DO[a][1], dir=ARROW.includes(a);
+        if(want.has(a)&&!keys.held(code)){if(dir&&held)keys.swing(code);else keys.press(code);}else if(!want.has(a)&&keys.held(code))keys.lift(code);
+      }else for(const a of ['pop','tweak','rodeoL','rodeoR','nose','tail']){const code=SETUPS.DO[a][1];if(want.has(a))keys.press(code);else if(keys.held(code))keys.lift(code);}
+      was=read.grab;
+    }
+  };
+}
 /* Waits for someone to push one thing. `poll` gives its name once, then `free` says when it has been let go. */
 function makePadLearner(pad){
   const base={a:[...pad.axes],b:pad.buttons.map(b=>b.pressed||b.value>.5)};
@@ -180,4 +197,4 @@ function makePadLearner(pad){
     free(pad){if(!got)return false;const n=parseInt(got.slice(1));return got[0]==='b'?!pad.buttons[n]?.pressed:Math.abs(pad.axes[n]-base.a[n])<.4;}
   };
 }
-if(typeof module!=='undefined')module.exports={SETUPS,padValue,makePadReader,makePadLearner};
+if(typeof module!=='undefined')module.exports={SETUPS,padValue,makePadReader,makePadPlay,makePadLearner};
