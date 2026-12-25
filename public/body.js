@@ -2,6 +2,7 @@
    Units are metres for a rider of height H and build g (1 is average). +x is the rider's left, +z is the way the chest faces.
    The middle of the hips is the origin. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
+import { STUFF, LAY, patches, shine } from './stuff.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k / 4; };
 export const BONES = ['pelvis', 'chest', 'thighL', 'thighR', 'shinL', 'shinR', 'upperL', 'upperR', 'foreL', 'foreR', 'belly', 'ribs'];
@@ -205,17 +206,20 @@ vec3 topOf(){ vec3 c=jacket;float y=vRest.y;if(CUT(2.)&&y>.2)c=second;if(CUT(4.)
   return mix(c,pants,smoothstep(.4,.6,bib())); }
 vec3 lowOf(){ vec3 c=pants;if(LEG(1.))c=woodland(c);if(LEG(2.)){float s=step(.3,vWear.y),q=abs(vWear.z);c=mix(c,vec3(.94),s*max(smoothstep(.05,.03,abs(q-.13)),smoothstep(.05,.03,abs(q-.36))));}
   if(PRINT(2.))c=bones(c);return c; }`;
+// What each top and pair of pants is woven from: patches in stuff.js.
+const WOVEN = { hoodie: 'knit', shell: 'nylon', anorak: 'nylon', puffer: 'nylon', flannel: 'canvas', sherpa: 'fleece', knit: 'knit' }, WOVEN_LEG = { denim: 'denim', stripe: 'knit', work: 'canvas', camo: 'canvas', cargo: 'canvas', sherpa: 'fleece' };
 export function clothe(look, skin, region, air, within, cling, fall, tuck, draped) {
   const bare = region === 'neck', m = draped ? new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: look.cut === 'puffer' ? .68 : look.cut === 'shell' || look.cut === 'anorak' ? .72 : .95, metalness: 0, side: THREE.DoubleSide }) : new THREE.MeshPhongMaterial({ color: bare ? skin : '#ffffff', vertexColors: true, specular: '#10141c', shininess: look.cut === 'puffer' || look.cut === 'anorak' ? 26 : 8 });
   if (bare) return m;
   const u = { jacket: { value: new THREE.Color(look.jacket) }, pants: { value: new THREE.Color(look.pants) }, second: { value: new THREE.Color(look.second || look.jacket) }, cut: { value: CUTS[look.cut] || 0 }, legs: { value: LEGS[look.legs] || 0 }, print: { value: PRINTS[look.print] || 0 }, tall: { value: look.H }, hem: { value: draped?.hem ?? fitOf(look.cut, look.legs).hem }, air, within, cling, fall, tuck };
   if (draped) { u.sewn = { value: draped.picture }; u.fold = draped.fold; u.over = { value: draped.over }; m.defines = { ...m.defines, DRAPED: draped.kind === 'top' ? '1.' : '-1.', FOLD: '.2' }; } else m.defines = { ...m.defines, FOLD: '1.' };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
+    const woven = STUFF[draped?.kind === 'low' ? WOVEN_LEG[look.legs] || 'nylon' : WOVEN[look.cut] || 'nylon']; if (draped) { s.uniforms.patches = { value: patches() }; s.uniforms.woven = { value: new THREE.Vector4(woven[0], woven[1], woven[2] * .8, woven[3]) }; }
     if (draped) s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute vec3 dpos,cut;attribute vec4 dnor;attribute vec2 open;uniform float fold[5],over;varying float vOpen;varying vec2 vSewn;
+attribute vec3 dpos,cut;attribute vec4 dnor;attribute vec2 open;uniform float fold[5],over;varying float vOpen;varying vec2 vSewn;varying vec3 vOut;
 float folded(){ float k=0.;for(int i=0;i<4;i++){ float b=skinIndex[i];k+=skinWeight[i]*(b<1.5||b>9.5?fold[4]:mod(b,2.)<.5?(b<5.5?fold[0]:fold[2]):(b<5.5?fold[1]:fold[3])); }return k; }`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(mix(normal,dnor.xyz,clamp(folded(),0.,1.)));');
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + (draped ? '' : 'attribute float cloth;\n') + '#define WAIST .045\n#define DRAPED_ ' + !!draped + '\nattribute vec3 wear;uniform vec4 air;uniform vec3 cling[5],fall;uniform float tall,hem,tuck,within;varying float vCloth;varying vec3 vWear,vRest;').replace('#include <begin_vertex>', draped ? `float fold_=folded();vec3 transformed=position+dpos*fold_;float cloth=DRAPED;vSewn=uv;vCloth=cloth;vWear=wear;vRest=cut;vOpen=mix(open.x,open.y,clamp(fold_,0.,1.));
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + (draped ? '' : 'attribute float cloth;\n') + '#define WAIST .045\n#define DRAPED_ ' + !!draped + '\nattribute vec3 wear;uniform vec4 air;uniform vec3 cling[5],fall;uniform float tall,hem,tuck,within;varying float vCloth;varying vec3 vWear,vRest;').replace('#include <begin_vertex>', draped ? `float fold_=folded();vec3 transformed=position+dpos*fold_;float cloth=DRAPED;vSewn=uv;vOut=normal;vCloth=cloth;vWear=wear;vRest=cut;vOpen=mix(open.x,open.y,clamp(fold_,0.,1.));
 if(cloth<0.){ vec3 n0=objectNormal;transformed-=n0*tall*.013*smoothstep(over-.012,over+.02,cut.y);            // the pants sit in under the jacket, never through it
   n0.y=0.;transformed+=n0*tall*.012*smoothstep(1.55,1.95,wear.x); }                                            // and the cuffs open out over the boots` : `#include <begin_vertex>
 vCloth=cloth;vWear=wear;vRest=position/tall;
@@ -238,21 +242,22 @@ if(within>0.){ float arm_=cloth>0.?step(.02,wear.z):0.,up=max(smoothstep(WAIST,W
   mat4 hips=bindMatrixInverse*getBoneMatrix(0.)*bindMatrix;
   transformed=mix(transformed,(hips*vec4(position.x*(1.-up),(mix(min(vRest.y,WAIST),WAIST+.02,up))*tall,position.z*(1.-up),1.)).xyz,k);
   vNormal=normalize(mix(vNormal,normalize(normalMatrix*mat3(hips)*vec3(0.,1.,0.)),max(up,smoothstep(WAIST-.02,WAIST+.02,vRest.y)))); }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + (draped ? 'varying float vOpen;varying vec2 vSewn;uniform sampler2D sewn;vec4 sewn_;\n' : '') + '#define DRAPED_ ' + !!draped + '\n' + CLOTH)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + (draped ? 'varying float vOpen;varying vec2 vSewn;varying vec3 vOut;uniform sampler2D sewn;uniform vec4 woven;vec4 sewn_,laid,worn_;vec2 ux_,uy_,wx_,wy_;\n' : '') + '#define DRAPED_ ' + !!draped + '\n' + CLOTH)
       .replace('#include <color_fragment>', `#include <color_fragment>
 if(within>0.&&length(vViewPosition)<.06*tall)discard; // a knee right at the glass
 ${draped ? 'sewn_=texture2D(sewn,vSewn);float ink_=sewn_.a*2.-1.;lineAt=clamp(-ink_*1.15,0.,1.);tone=LEG(4.)&&vCloth<0.?.9:1.;' : 'float lift=drape();'}float edge=fwidth(vCloth)*.75+.0001;float over_=smoothstep(-edge,edge,vCloth);
 diffuseColor.rgb*=mix(over_<1.?lowOf():vec3(0.),over_>0.?topOf():vec3(0.),over_)*tone*mix(1.,.42,clamp(lineAt,0.,1.));
-diffuseColor.rgb*=.93+.14*n3(vRest*420.);` + (draped ? `
+` + (draped ? `laid=lay(woven.x,woven.y,vRest*tall,vOut,ux_,uy_);worn_=lay(12.,.5,vRest*tall,vOut,wx_,wy_);diffuseColor.rgb*=laid.b*worn_.b*1.55;` : 'diffuseColor.rgb*=.93+.14*n3(vRest*420.);') + (draped ? `
 float trim_=smoothstep(.12,.3,ink_);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.047,.052),trim_);
 diffuseColor.rgb*=mix(.55,1.,smoothstep(.0,.9,vOpen))*mix(.45,1.,smoothstep(.1,.95,sewn_.b))*(gl_FrontFacing?1.:.5);
 diffuseColor.rgb*=1.+.35*pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition))*(gl_FrontFacing?1.:-1.),0.,1.),3.); // the soft edge light of cloth` : ''))
       .replace('#include <normal_fragment_maps>', draped ? `#include <normal_fragment_maps>
 { vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),a_=cross(py,normal),b_=cross(normal,px);vec2 ux=dFdx(vSewn),uy=dFdy(vSewn);vec3 S=a_*ux.x+b_*uy.x,T=a_*ux.y+b_*uy.y;float d_=max(dot(S,S),dot(T,T));
   vec2 n_=(sewn_.rg*255.-128.)/127.;vec3 m_=vec3(n_,sqrt(max(.04,1.-dot(n_,n_))));if(!gl_FrontFacing)m_.xy=-m_.xy;normal=d_==0.?normal:normalize((S*m_.x+T*m_.y)*inversesqrt(d_)+normal*m_.z);
-  vec3 v_=normalize(vViewPosition);float nv_=dot(normal,v_);normal=normalize(normal+v_*max(0.,.12-nv_)); }` : `#include <normal_fragment_maps>
+  vec3 v_=normalize(vViewPosition);float nv_=dot(normal,v_);normal=normalize(normal+v_*max(0.,.12-nv_));float in_=gl_FrontFacing?1.:-1.;normal=press(normal,(worn_.rg*255.-128.)/127.*1.15*in_,wx_,wy_);normal=press(normal,(laid.rg*255.-128.)/127.*woven.z*in_,ux_,uy_); }` : `#include <normal_fragment_maps>
 { vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px);float det=dot(px,r1);
-  vec2 dh=vec2(dFdx(lift),dFdy(lift))*tall*step(fwidth(vCloth),.5);vec3 grad=sign(det)*(dh.x*r1+dh.y*r2);normal=normalize(abs(det)*normal-clamp(grad,-2.2*abs(det),2.2*abs(det))); }`); };
+  vec2 dh=vec2(dFdx(lift),dFdy(lift))*tall*step(fwidth(vCloth),.5);vec3 grad=sign(det)*(dh.x*r1+dh.y*r2);normal=normalize(abs(det)*normal-clamp(grad,-2.2*abs(det),2.2*abs(det))); }`);
+    if (draped) { s.fragmentShader = s.fragmentShader.replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\n' + LAY).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(woven.w+(.5-laid.a)*.2,.1,1.);'); shine(s); } };
   // The cloth has an inside too. A fold seen from behind is dark lining, not a hole.
   m.side = THREE.DoubleSide; m.shadowSide = THREE.BackSide;
   m.customProgramCacheKey = () => draped ? 'draped' + draped.kind : 'suit';
