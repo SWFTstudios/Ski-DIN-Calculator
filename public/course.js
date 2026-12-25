@@ -62,7 +62,7 @@ function survey(d){
 }
 
 /* ---------- a run ---------- */
-export function makeCourse({land,decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],length=400,finish=length+1e6}){
+export function makeCourse({land,decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],length=400,finish=length+1e6}){
   const STEP=.5, from=-60, n=Math.ceil((length+260)/STEP)+1, H=new Float64Array(n), G=new Float64Array(n);
   const lerp=(t,s)=>{let i=1;while(i<t.length-1&&s>t[i][0])i++;const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
   // Every jump is dug into its own step: the hill itself falls away under the landing, so you meet it at a slant, not flat.
@@ -100,8 +100,21 @@ export function makeCourse({land,decor,grade=[[0,0]],roughness=0,ramp=0,bends=[]
     const ruts=wear?wear*(.045*Math.sin(.48*s+.78*x)+.012*Math.sin(.87*s-1.9*x+.6*Math.sin(s*.32))):0;
     return bed(s,x)+h+ruts+(e>0&&!real?e<8?.02*e*e:1.28+.32*(e-8):0);
   };
+  /* How soft the snow is: 0 is groomed, about .5 is off piste and cut up, 1 is deep powder. The groomer stops at the edge of the trail,
+     and it gets deeper towards the trees. `powder` lists places on the run it leaves alone: [from s, to s, from x, to x, how deep].
+     Near a jump or a rail it is always groomed. */
+  const snow_=(s,x)=>{
+    if(decor?.indoor)return 0;
+    let soft=clamp((Math.abs(x)-half(s)+1)/4.5,0,1);
+    for(const [a,b,l,r,deep] of powder)if(s>a&&s<b&&x>l&&x<r)soft=Math.max(soft,deep*ease(Math.min((s-a)/10,(b-s)/10))*ease(Math.min(x-l,r-x)/2.5));
+    if(soft>0)for(const f of list){
+      if(f.s-30>s)break;
+      if(s<f.s+f.end+12)soft*=1-ease(Math.min((s-f.s+30)/10,(f.s+f.end+12-s)/10))*(1-ease((Math.abs(x-f.x)-(f.width||f.w)/2-.8)/2));
+    }
+    return soft;
+  };
   const railY=(f,s)=>bed(s,f.x)+f.top(s-f.s);
-  return {real:!!real,decor,length,finish,roughness,features:list,rails:list.filter(f=>f.kind==='rail'),base,pitch,centre,bend,curve,half,height,railY};
+  return {real:!!real,decor,length,finish,roughness,features:list,rails:list.filter(f=>f.kind==='rail'),base,pitch,centre,bend,curve,half,height,snow:snow_,railY};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});
@@ -114,13 +127,14 @@ export const MOUNTAIN={
   name:'Laps Mountain',
   decor:{
     title:'LAPS MOUNTAIN',lodge:'SUMMIT LODGE',
-    signs:[[26,12,'TOP TO BOTTOM','1 km · 190 m down','#1f7a43'],[140,-15.5,'SMALL PARK','Look before you leap','#e07a12'],[400,14.5,'THE FACE','Steep. Make big turns','#1b46d1'],[528,15.5,'JIB GARDEN','Hold your balance','#e07a12'],[795,17,'BIG AIR','Speed + clean lip','#1c2433'],[912,16.5,'TO THE LODGE','Slow zone ahead','#1f7a43']],
+    signs:[[26,12,'TOP TO BOTTOM','1 km · 190 m down','#1f7a43'],[140,-15.5,'SMALL PARK','Look before you leap','#e07a12'],[400,14.5,'THE FACE','Steep. Make big turns','#1b46d1'],[406,-20,'POWDER STASH','Soft, deep, slower','#1b7fd1'],[528,15.5,'JIB GARDEN','Hold your balance','#e07a12'],[795,17,'BIG AIR','Speed + clean lip','#1c2433'],[912,16.5,'TO THE LODGE','Slow zone ahead','#1f7a43']],
     guns:[66,212,372,470,636,780,872],
     nets:[[300,336,1],[812,884,1],[812,884,-1],[404,520,1]]
   },
   length:1090,finish:1004,roughness:1,ramp:12,
   grade:[[-60,3],[4,5],[30,9],[70,12],[118,10],[150,8.5],[395,8.5],[430,14],[495,15.5],[540,9],[650,8.5],[705,12],[735,8.5],[880,8.5],[930,13],[965,9],[1010,2.5],[1100,0]],
   bends:[[24,140,20],[392,470,-26],[470,540,18],[884,985,-14]],
+  powder:[[404,530,-15,-3.5,1],[88,140,-18,-9,.55]],
   width:[[0,26],[40,30],[140,34],[390,36],[430,27],[515,27],[550,36],[870,38],[960,40],[1010,62],[1100,70]],
   features:[
     {kind:'roller',name:'Rollers',s:78,x:0,h:.75,long:15,count:3,width:15,soft:3},
@@ -149,6 +163,7 @@ export const BRECK={
   name:'Freeway, Breckenridge',land:FREEWAY,
   credit:'Real ground at true scale: USGS 3D Elevation Program lidar. Trail line © OpenStreetMap contributors. Jumps and rails are our own. Not affiliated with the resort.',
   length:860,finish:770,roughness:.6,ramp:12,
+  powder:[[92,222,10,24,1]],
   width:[[0,30],[60,40],[110,46],[250,46],[300,40],[430,36],[600,36],[700,42],[770,60],[860,70]],
   features:[
     {kind:'jump',name:'Warm-up left',size:'S',s:58,x:5.5,h:.8,angle:12,table:6,land:22,width:5},
@@ -206,6 +221,7 @@ const bar=(name,s,x,colour,path,more)=>({kind:'rail',name,s,x,colour,path,...mor
 export const PARKCITY={
   name:'PayDay, Park City',land:PAYDAY,credit:SURVEY,
   length:1915,finish:1822,roughness:.6,ramp:12,
+  powder:[[760,975,4,24,1],[760,975,-24,-13,.55]],
   width:[[0,30],[60,36],[400,40],[620,46],[960,46],[1120,40],[1500,38],[1640,34],[1720,30],[1822,44],[1915,60]],
   features:[
     {kind:'roller',name:'Morning rollers',s:70,x:0,h:.6,long:14,count:3,width:14,soft:3},
@@ -233,6 +249,7 @@ export const PARKCITY={
 export const KILLINGTON={
   name:'Dream Maker and superpipe, Killington',land:DREAMMAKER,credit:SURVEY,
   length:1780,finish:1690,roughness:.6,ramp:12,
+  powder:[[64,250,-18,-5,1],[1470,1640,8,21,.6]],
   width:[[0,30],[60,34],[260,34],[320,26],[480,28],[560,30],[1000,32],[1400,32],[1480,40],[1650,40],[1690,46],[1780,60]],
   features:[
     bar('Top rail',462,4.5,'#e8452b',[[0,.5],[34,.5]]),bar('Top box',464,-4.5,'#1b7fd1',[[0,.45],[34,.45]],{w:.6,box:true}),
@@ -255,6 +272,7 @@ export const KILLINGTON={
 export const STEEP={
   name:'Superstar, Killington',land:SUPERSTAR,credit:SURVEY,
   length:1030,finish:940,roughness:.6,ramp:12,
+  powder:[[590,850,-20,-3,1],[60,165,6,19,.55]],
   width:[[0,30],[60,36],[500,38],[700,36],[880,36],[940,50],[1030,60]],
   features:[
     hit('First drop','M',196,7,1.4,12,12,42,6),hit('First roll','S',196,-7,.8,8,8,34,6),

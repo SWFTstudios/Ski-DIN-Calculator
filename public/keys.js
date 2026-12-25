@@ -44,7 +44,7 @@ function makeKeys(act){
       let tx=axis('KeyD','KeyA'), ty=axis('KeyW','KeyS');
       const off=axis('KeyE','KeyQ');
       if(air&&off){tx=off*.55;ty=ty>0?.83:-.83;}
-      if(!air&&!foot&&hard){tx*=.3;}
+      if(!air&&!foot&&hard){tx*=.3;if(ty<0)ty=-.65;}
       if(air||foot){x=tx;y=ty;}else{x=ramp(x,tx,dt);y=ramp(y,ty,dt);}
       p.run=hard;
       p.pressure=foot?0:axis('KeyZ','KeyX');
