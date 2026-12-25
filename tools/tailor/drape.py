@@ -81,11 +81,13 @@ def run(low,top,n=(7000,8800),keys=None):
             pin=np.where((G.fore.on(x,y)>.93)&(x>.2),1.,0)
             if P['hood']: pin=np.maximum(pin,np.where((z>.03)&(y>G.HEAD[1]+.05),.6,0))
             else: pin=np.maximum(pin,np.where(G.cowl(x,y,z,P)<.006,np.where(z>0,.3,.12),0)*(y>G.TOR-.02))
+        # the filling: a gentle pull back to the cut shape, let go where a joint has to fold
+        W=G.full(o,w); one=np.maximum(W[:,[0,1,10,11,12]].sum(1),W[:,2:10].max(1)); fill=P.get('pad',0)*(.15+.85*G.ease(.6,.96,one)); pin=np.where(pin>0,pin,fill)
         parts.append(dict(nm=nm,v=v,q=q,o=o,w=w,W=G.full(o,w),pin=pin,edge=edge,P=P,q0=q0,n0=len(v0),how=how,sp=cinch(taut(springs(v,q,P['slack'],P.get('bend',2.5e-5),2e-8),v,q0,P['slack']),v,edge,nm,P)))
     N=[len(p['v']) for p in parts]; off=[0,N[0]]; cat=lambda f:np.concatenate([f(p,o) for p,o in zip(parts,off)]); f32=lambda a:np.ascontiguousarray(a,np.float32); i32=lambda a:np.ascontiguousarray(a,np.int32); pt=lambda a:a.ctypes.data_as(ctypes.c_void_p)
     pos=f32(cat(lambda p,o:p['v']*M)); goal=f32(np.concatenate([cat(lambda p,o:G.lbs(p['v'],p['W'],mats[f])*M) for f in range(F)])); pin=f32(cat(lambda p,o:p['pin'])); lay=i32(cat(lambda p,o:np.full(len(p['v']),o>0))); ei=i32(cat(lambda p,o:p['sp'][0]+o)); er=f32(cat(lambda p,o:p['sp'][1])); ec=f32(cat(lambda p,o:p['sp'][2])); pb,pk,pd=prims(PT['hood'])
     snap=i32([F1,F2]); out=np.empty((2,sum(N),3),np.float32); fl=ctypes.c_float; t1=time.time()
-    ma=f32(mm); lib.drape(sum(N),pt(pos),pt(goal),F,pt(pin),pt(lay),len(ei),pt(ei),pt(er),pt(ec),len(pb),pt(pb),pt(pk),pt(pd),13,pt(ma),F,16,pt(snap),2,pt(out),fl(.004),fl(.011),fl(9.8),fl(2.),fl(.5))
+    ma=f32(mm); lib.drape(sum(N),pt(pos),pt(goal),F,pt(pin),pt(lay),len(ei),pt(ei),pt(er),pt(ec),len(pb),pt(pb),pt(pk),pt(pd),13,pt(ma),F,16,pt(snap),2,pt(out),fl(.004),fl(.011),fl(5.),fl(2.),fl(.5))
     print(low,top,N,'mesh',round(t1-t0,1),'sim',round(time.time()-t1,1),flush=True); res={}
     for p,o in zip(parts,off):
         r={k:p[k] for k in 'v q o w W edge P q0 n0 how'.split()}; qq=[tuple(a) for a in p['q']]
@@ -99,8 +101,8 @@ def even(v,q,times):
     return v
 def puff(v,P):
     # down fills the space between stitched lines: fat in the middle of each baffle, pinched at the thread
-    x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]; arm=(x>G.SH*.98)&(G.upper.on(x,y)>.05); l=np.where(G.upper.on(x,y)<1,G.upper.on(x,y)*G.UP,G.UP+G.fore.on(x,y)*G.FO); u=np.where(arm,l/.046,(y-P['hem'])/.05); k=np.abs(u%1-.5)*2
-    neck=G.ease(G.TOR-.02,G.TOR+.0,y)*(~arm); return .0105*(np.sqrt(np.clip(1-k**2.4,0,1))-.35)*(1-neck)*np.where(arm,G.ease(1.02,.9,G.fore.on(x,y)),1)
+    x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]; arm=(x>G.SH*.98)&(G.upper.on(x,y)>.05); l=np.where(G.upper.on(x,y)<1,G.upper.on(x,y)*G.UP,G.UP+G.fore.on(x,y)*G.FO); u=np.where(arm,l/.058,(y-P['hem']-.022)/.062); k=np.abs(u%1-.5)*2
+    neck=G.ease(G.TOR-.02,G.TOR+.0,y)*(~arm); return .021*(np.sqrt(np.clip(1-k**2.2,0,1))-.4)*(1-neck)*np.where(arm,G.ease(1.02,.9,G.fore.on(x,y)),1)
 def calm(r):
     # where bones pull hard against each other the way back is touchy: ease big jumps toward the neighbours
     v,q=r['v'],r['q']; e=np.concatenate([q[:,[0,1]],q[:,[1,2]],q[:,[2,3]],q[:,[3,0]]]); n=len(v); A=coo_matrix((np.ones(len(e)*2),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),shape=(n,n)).tocsr(); deg=np.asarray(A.sum(1)).ravel()[:,None]
