@@ -26,6 +26,12 @@ for(const board of [false,true])test(`a friend's ${board?'snowboarder':'skier'} 
   assert.ok(air>60&&rail>10&&held>10,`the ride covers air ${air}, rails ${rail} and grabs ${held}`);
   assert.ok(worst<.02,`off by ${worst}. animateRide probably reads a field that net.js does not send`);
 });
+test('which ski holds the rail, and how far each one bends, reach a friend',()=>{
+  const p=spawn(course,50,0),q=spawn(course,0,0),box=makeInbox();
+  Object.assign(p,{railSupport:2,edgeBias:-.5,absorb:.25,held:true});p.skiFlex={left:.03125,right:.0625};
+  box.add(open(pack(p,course,1),course),1);assert.ok(box.play(q,1.1,course));
+  for(const k of ['railSupport','edgeBias','absorb','held','skiFlex','going'])assert.deepEqual(q[k],p[k],k);
+});
 test('friends move smoothly over a jittery phone connection that loses moves',()=>{
   const sent=[], truth=[];ride(false,30,(p,t)=>{truth.push([t,p.s,p.x,p.y,p.v]);if(truth.length%4===0)sent.push([t,pack(p,course,t+500)]);});
   let seed=5;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;

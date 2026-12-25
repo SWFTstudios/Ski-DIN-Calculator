@@ -7,7 +7,7 @@ import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,
 import {VIEWS,makeLook,chase,firstPerson,eyes,makeLens,exposure,makePace} from './views.js';
 import {aim as aimAction,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCourse,RUNS} from './course.js';
-import {makeTape,makePlayer} from './replay.js';
+import {makeTape,makePlayer,distanceIndex} from './replay.js';
 import {pack,open as unpack,makeInbox} from './net.js';
 import {makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
@@ -86,7 +86,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
 
   /* ---------- state ---------- */
   let focus = '', lit = '', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
-  const P = spawn(course, 4, 0); let lastAir = 0;
+  let capture; const P = spawn(course, 4, 0); let lastAir = 0;
   let view = 'mid', left = null; const gaze = makeLook(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye', actionView = () => mode === 'ride' && view === 'action';
   // Skis or board on your feet, or lying in the snow where you stepped out of them.
   function kit() {
@@ -98,6 +98,30 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
      recorded state goes through the same rider, snow and cameras instead. */
   let tape=null, reel=null, forced=null, worn=null; // `worn` is the clip's action camera settings now in use
   function endTape(){if(!tape)return null;const take=tape.done();tape=null;taped?.(take);return take;}
+  let ghost=null;
+  function compare(other){
+    if(ghost){
+      ghost.model.dispose();ghost.tint.dispose();ghost=null;
+    }
+    if(!other||!reel||other.run!==where)return;
+    const model=makeRider(other.rider);
+    const tint=new THREE.MeshBasicMaterial({color:0x00c7ee,transparent:true,opacity:.32,depthWrite:false});
+    model.root.traverse(o=>{if(o.isMesh){o.material=tint;o.castShadow=false;}});
+    model.root.visible=false;
+    scene.add(model.root);
+    ghost={model,tint,at:distanceIndex(other.me),read:makePlayer(other.me),state:spawn(course),last:null};
+  }
+  function drawGhost(f){
+    if(!ghost)return;
+    const {model,state}=ghost, time=f.exporting?null:ghost.at(P.s);
+    model.root.visible=time!==null&&ghost.read(state,time,course);
+    if(!model.root.visible){ghost.last=null;return;}
+    const cut=f.cut||ghost.last===null||time<ghost.last||time-ghost.last>.25;
+    if(cut)model.moved=null;
+    animateRide(state,model,course);
+    if(cut)model.rest();
+    ghost.last=time;
+  }
   function rerun(f){
     const dt=f.dt;
     if(f.shot&&f.shot!==worn){const now=ACTIONCAM.clean(f.shot);worn=f.shot;if(JSON.stringify(now)!==JSON.stringify(action)){action=now;f.cut=true;lens();}}
@@ -112,6 +136,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
     }
     kit();animateRide(P,me,course);me.shadow.visible=false;
     if(f.cut)me.rest();
+    drawGhost(f);
     if(dt>0){effects(was);mark();}
     bots.forEach((b,i)=>{
       const p=b.p, ok=reel.bots[i]?.(p,f.src,course);b.r.root.visible=!!ok&&!!p.shown;
@@ -122,6 +147,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
   function player(dt){
     if(dt)input?.(dt,P);
     gaze.step(dt,P,view==='eye'||view==='action'&&fromInside(action));P.view=gaze.a;
+    P.capture=capture;
+    P.skiHalf=me.half;
+    P.skiWidth=(me.o.waist||88)/1000;
     P.level=me.o.assist||'beginner';P.goofy=!!me.o.goofy;P.board=me.board;P.kg=(me.o.kg||74)+10;P.tall=((me.o.cm||175)/175)**2;
     const was=P.surface;
     advance(P,course,dt,me.board,me.o.poles);
@@ -311,7 +339,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
     // Start or stop recording the line. What was recorded goes to `taped`, or nothing if it was too short to keep.
     record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) tape = makeTape({ run: where, rider: structuredClone(me.o) }, bots.length); return 0; },
     /* Play a take back. `on.step(seconds)` says what to show next: {src, dt, cut, cam, look, shot}, where `shot` is the action camera's settings. `film(null)` puts the live ride back. */
+    compare,
+    comparison(){return ghost?.model.root.visible?ghost.state:null;},
     film(take, on) {
+      compare(null);
       if (!take) {
         if (!reel) return; const { live, was, set } = reel; reel = null; forced = worn = null; action = set;
         bots.forEach((b, i) => { b.p = live.bots[i]; }); if (where !== live.run) this.setRun(live.run); else { Object.assign(P, live.P); P.runners = live.P.runners; mountain.build(P.s - 60, P.s + 130); }
@@ -326,6 +357,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
     shoot(seconds) { draw(seconds); }, size(w, h) { forced = w ? [w, h] : null; size(); },
     look(x, y) { gaze.x = x; gaze.y = y; },
     boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); },
+    capture(value){capture=value;},
     motion(value){calm=value;},
     // Look through your own goggles in first person, or without them.
     goggles(on){wear=!!on;if(!running&&me&&firstView())once();},

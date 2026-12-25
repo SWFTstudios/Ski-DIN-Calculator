@@ -35,7 +35,7 @@ test('A flat rail takes off exactly the speed friction and air take',()=>{
   assert.ok(Math.abs(p.v-v-want)<.03,(p.v-v)+' vs '+want);
 });
 test('Coming onto a rail at an angle carries only the speed that points along it, and pushes you over',()=>{
-  const course=plainSlope(9,[{kind:'rail',name:'R',s:100,x:0,path:[[0,.5],[60,.5]]}]);
+  const course=plainSlope(9,[{kind:'rail',name:'R',w:.6,s:100,x:0,path:[[0,.5],[60,.5]]}]);
   const land=turn=>{const f=course.rails[0],s=f.s+f.on+4,p=ride(course,s,turn?-.3:0,12,{level:'advanced',turn});Object.assign(p,{surface:'air',y:course.railY(f,s)+.15,vy:-3,popped:true});while(p.surface==='air')step(p,course);assert.ok(p.rail);return p;};
   const straight=land(0),across=land(.4);
   assert.ok(across.v<straight.v*.95);assert.ok(across.tipV>straight.tipV+1);

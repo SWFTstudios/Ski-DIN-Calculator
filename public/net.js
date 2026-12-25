@@ -3,21 +3,23 @@
    test/net.test.mjs fails until you do. Riders on different versions of the game ignore each other's moves, because the length differs. */
 import {grabIds} from './rider.js';
 const NUMS=['s','x','y','v','turn','rate','yaw','pitch','axis','heading','spin','left','lie','grade','flex','reach','arm','edge','brake','down','downSide',
-  'press','pivotRate','gas','phase','stride','sway','tip','tipV','ripple','neck','settleYaw','points','time'];
+  'press','pivotRate','gas','phase','stride','sway','tip','tipV','ripple','neck','settleYaw','points','time',
+  'edgeBias','absorb','fold','prepare','balanceArm'];
 const FLAGS=['foot','loose','run','done','slip','held','going'];
+const STEEL=7;                               // which ski the rail is under: two more bits after the flags
 const HEAD=3, HOLDS=4;                       // clock, bits, rail
-const SIZE=HEAD+NUMS.length+2+HOLDS*2+2;     // two runners, up to four blended grabs, and being bent over the boots
+const SIZE=HEAD+NUMS.length+4+HOLDS*2+2;     // two runners, how far each ski bends, up to four blended grabs, and being bent over the boots
 const AT=Object.fromEntries(NUMS.map((k,i)=>[k,HEAD+i]));
 export const BYTES=SIZE*4;
 const SNOW=1<<20, WINDUP=1<<21, AWAY=1<<22, FIX=1<<23;
 export function pack(p,course,clock,away=false){
   const a=new Float32Array(SIZE);
-  let bits=(p.surface==='air'?0:SNOW)|(p.windup?WINDUP:0)|(away?AWAY:0)|(p.fix?FIX:0);
+  let bits=(p.surface==='air'?0:SNOW)|(p.windup?WINDUP:0)|(away?AWAY:0)|(p.fix?FIX:0)|(p.railSupport||0)<<STEEL;
   FLAGS.forEach((k,i)=>{if(p[k])bits|=1<<i;});
   a[0]=clock;a[1]=bits;a[2]=p.rail?course.features.indexOf(p.rail):-1;
   NUMS.forEach((k,i)=>{a[HEAD+i]=p[k]||0;});
   let n=HEAD+NUMS.length;
-  a[n++]=p.runners[0].y;a[n++]=p.runners[1].y;
+  a[n++]=p.runners[0].y;a[n++]=p.runners[1].y;a[n++]=p.skiFlex.left;a[n++]=p.skiFlex.right;
   const ids=grabIds(p.board), on=Object.entries(p.holds).sort((x,y)=>y[1]-x[1]);
   for(let i=0;i<HOLDS;i++){a[n++]=on[i]?ids.indexOf(on[i][0]):-1;a[n++]=on[i]?on[i][1]:0;}
   if(p.fix){a[n]=p.fix.t;a[n+1]=p.fix.time;}
@@ -39,10 +41,11 @@ function blend(p,a,b,u,course){
   const near=u<.5?a:b;
   NUMS.forEach((k,i)=>{const c=HEAD+i, place=c<HEAD+3;p[k]=snap&&!place?near[c]:a[c]+(b[c]-a[c])*u;});
   FLAGS.forEach((k,i)=>{p[k]=!!(near[1]&1<<i);});
-  p.surface=surface(near)?'snow':'air';p.windup=near[1]&WINDUP?{}:null;
+  p.railSupport=near[1]>>STEEL&3;p.surface=surface(near)?'snow':'air';p.windup=near[1]&WINDUP?{}:null;
   const f=course.features[near[2]];p.rail=f?.kind==='rail'?f:null;if(p.rail)p.surface='rail';
   let n=HEAD+NUMS.length;
   for(const r of p.runners){r.y=a[n]+(b[n]-a[n])*u;n++;}
+  for(const k of ['left','right']){p.skiFlex[k]=a[n]+(b[n]-a[n])*u;n++;}
   const ids=grabIds(p.board), holds={};
   for(const [q,w] of [[a,1-u],[b,u]])for(let i=0;i<HOLDS;i++){const id=ids[q[n+i*2]];if(id)holds[id]=(holds[id]||0)+Math.max(0,Math.min(1,q[n+i*2+1]))*w;}
   p.holds=holds;n+=HOLDS*2;
