@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn,advance,stopAngle} from '../public/freeride.js';
 import {plainSlope,makeCourse,RUNS} from '../public/course.js';
+import './fixtures/load-runs.mjs';
 const hill=plainSlope(9), on=soft=>({...hill,snow:()=>soft});
 const go=(o={},c=hill)=>Object.assign(spawn(c,50,0),{going:true,v:15,level:'advanced'},o);
 const ride=(p,seconds,c=hill,each)=>{for(let t=0;t<seconds;t+=1/60){advance(p,c,1/60,p.board);each?.(p,t);}return p;};

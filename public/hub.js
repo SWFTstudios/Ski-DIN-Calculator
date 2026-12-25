@@ -34,7 +34,7 @@ const ONLINE = makeOnline({
   esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
   me: () => ({ name: S.name, sport: S.sport, goofy: S.goofy, poles: polesOn(), run: W?.currentRun() || S.run || 'laps', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
   dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }),
-  riding: () => view === 'ride', paused: () => paused, run: r => { if (W && r !== (W?.currentRun() || S.run || 'laps')) { S.run = W.setRun(r); S.spot = ''; save(); } },
+  riding: () => view === 'ride', paused: () => paused, run: r => goRun(r),
   ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); }, clear: () => clearPads(),
   sheet: h => { const resume = view === 'ride' && !paused; if (view === 'ride') setPaused(true); openSheet(h); sheet.addEventListener('close', () => { if (view === 'ride' && resume) setPaused(false); }, { once: true }); }
 });
@@ -124,12 +124,27 @@ function sync3d() { if (!W) return; document.body.dataset.view = view; const on 
   if (on) { motions[view](); if(view==='trick'&&pov)applyEye();else if(view==='trick'&&!$('legend').hidden) W.guide(true); if(view==='trick' && step>=0) selectStep(step); $('play').textContent = W.paused() ? 'Play' : 'Pause'; } W.run(on && !document.hidden && !(view === 'ride' && paused) && !W.isStill()); }
 async function start3d() {
   try {
-    const [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js')]); await cloth.fetchCloth().catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
+    const first = new URLSearchParams(location.search).get('park') === 'bigsnow' ? 'bigsnow' : S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await cloth.fetchCloth().catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    W = m.makeWorld($('canvas'), { hud, taped, hear: (p, env) => SOUND?.hear(p, env), run: new URLSearchParams(location.search).get("park")==="bigsnow"?"bigsnow":S.run, input: (dt, p) => { padTick(); (padOn ? padKeys : keys).step(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, taped, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); (padOn ? padKeys : keys).step(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
-    sync3d(); window.lapsReady = true; ONLINE.ready();
+    sync3d(); window.lapsReady = true; ONLINE.ready(); setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
+}
+/* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
+let picked = 0;
+async function goRun(r) {
+  if (!W?.runs()[r]) return false; const mine = ++picked;
+  if (r === W.currentRun()) return true;
+  try { await W.fetchRun(r); } catch (e) { console.warn(e); return false; }
+  if (mine !== picked) return true;
+  S.run = W.setRun(r); S.spot = ''; save(); return true;
+}
+// Once the game is up, quietly keep every run's ground for days without signal: about 300 KB in all, and none of it in data saver.
+async function keepLands() {
+  if (!navigator.serviceWorker?.controller || navigator.connection?.saveData) return;
+  const { SLOPES } = await import('./ruka.js');
+  for (const id of ['freeway', 'payday', 'dreammaker', 'superstar', ...SLOPES.map(t => t[0])]) { try { await (await fetch(`/land/${id}.js`, { priority: 'low' })).arrayBuffer(); } catch { return; } }
 }
 const redraw = () => { if (W && view !== 'replay') { W.setMe(rider()); W.meTag.firstChild.textContent = S.name || 'You'; sync3d(); ONLINE.changed(); } };
 
@@ -436,7 +451,7 @@ const SNOWNOTE={auto:'Groomed on the piste, soft past its edge, wetter near the 
 const phone=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 const spots=()=>Object.fromEntries([...new Set((W?.features()||[]).map(f=>f.name))].map(n=>[n,n]));
 const SET={
-  run:v=>{S.run=W.setRun(v);S.spot='';save();},
+  run:v=>goRun(v),
   assist:v=>{S.assist=v;save();redraw();},
   sport:v=>{S.sport=v;save();redraw();drawRide();W?.resetRun();},
   goofy:v=>{S.goofy=v==='1';save();redraw();W?.resetRun();},
@@ -468,17 +483,23 @@ const HOW=[
 // iPhone browsers can't hide their bars for a game. A game on the Home Screen opens without them.
 const installed=()=>matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches||navigator.standalone===true;
 const canFill=!!document.documentElement.requestFullscreen&&document.fullscreenEnabled;
+// Every run in one list, with Ruka's slopes together under their numbers.
+const runs=()=>{
+  const now=W.currentRun(), all=Object.entries(W.runs()), here=k=>k.startsWith('ruka'), option=([k,n])=>`<option value="${esc(k)}" ${k===now?'selected':''}>${esc(n)}</option>`;
+  return `<label>Run<select data-set="run">${all.filter(([k])=>!here(k)).map(option).join('')}<optgroup label="Ruka, Finland, by night">${all.filter(([k])=>here(k)).map(([k,n])=>option([k,n.replace('Ruka by night · ','')])).join('')}</optgroup></select></label>`;
+};
 // Leave the menu for another panel, and let that panel carry on the ride.
 const handOver=next=>{const was=goOn;goOn=false;shut();setTimeout(()=>next(was));};
 const MENU={
   online:ONLINE.menu,
   mountain:{title:'Mountain',note:()=>W?.runs()[W.currentRun()]||'',
-    html:()=>`${W?choose('run','Run',W.runs(),W.currentRun()):''}<small>${esc(W?.credit())}</small>
+    html:()=>`${W?runs():''}<p class="msg" id="runMsg" role="alert"></p>${W?'<div id="trailMap"></div>':''}<small>${esc(W?.credit())}</small>
       ${W?.currentRun()==='bigsnow'?'<div id="indoorLines"><div class="row"><button data-lane="5">A · Progression</button><button data-lane="-5">B · Steel</button><button data-lane="0">Open lane</button></div></div>':''}
       ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small>`,
-    wire:root=>root.querySelectorAll('[data-lane]').forEach(b=>b.onclick=()=>{
-      goOn=true;W.resetRun('',0,false,+b.dataset.lane);shut();
-    })},
+    wire:(root,_,change)=>{
+      root.querySelectorAll('[data-lane]').forEach(b=>b.onclick=()=>{goOn=true;W.resetRun('',0,false,+b.dataset.lane);shut();});
+      const map=$('trailMap');if(map)import('./trailmap.js').then(m=>{if(map.isConnected)m.drawMap(map,W.currentRun(),id=>change('run',id));}).catch(e=>console.warn(e));
+    }},
   rider:{title:'Rider',note:()=>S.sport==='board'?'Snowboard':'Skis',
     html:()=>{
       const p=W?.stats(), board=S.sport==='board', free=!!p&&!p.fix&&(p.foot||p.surface==='snow'&&p.v<1.2), off=free?'':'disabled';
@@ -538,9 +559,9 @@ function rideOptions(){
     <div class="menuPage" id="menuPage" tabindex="-1"></div></div>`);
   const root=sheet.firstElementChild, page=$('menuPage');
   const notes=()=>root.querySelectorAll('[data-page]').forEach(b=>{b.lastElementChild.textContent=MENU[b.dataset.page].note();b.setAttribute('aria-current',b.dataset.page===menuPage);});
-  const fill=()=>{page.innerHTML=`<h3>${MENU[menuPage].title}</h3>`+MENU[menuPage].html();page.onclick=null;MENU[menuPage].wire?.(page,()=>{const at=page.scrollTop;fill();page.scrollTop=at;});notes();};
+  const fill=()=>{page.innerHTML=`<h3>${MENU[menuPage].title}</h3>`+MENU[menuPage].html();page.onclick=null;MENU[menuPage].wire?.(page,()=>{const at=page.scrollTop;fill();page.scrollTop=at;},change);notes();};
   const open=on=>{root.classList.toggle('inPage',on);$('menuTitle').textContent=MENU[menuPage].title;};
-  const change=(key,to)=>{SET[key](to);const at=page.scrollTop;fill();page.scrollTop=at;page.querySelector(`select[data-set="${key}"],[data-set="${key}"][data-to="${to}"]`)?.focus({preventScroll:true});};
+  const change=async(key,to)=>{const wait=SET[key](to);if(wait?.then){page.setAttribute('aria-busy','true');const ok=await wait;page.removeAttribute('aria-busy');if(!page.isConnected)return;if(!ok){fill();if($('runMsg'))$('runMsg').textContent='Couldn’t load that run. Check your signal and try again.';return;}}const at=page.scrollTop;fill();page.scrollTop=at;page.querySelector(`select[data-set="${key}"],[data-set="${key}"][data-to="${to}"]`)?.focus({preventScroll:true});};
   root.onclick=e=>{
     const b=e.target.closest('button,a');if(!b)return;const d=b.dataset;
     if(d.page){CONTROLS.forget();menuPage=d.page;fill();open(true);page.scrollTop=sheet.scrollTop=0;page.focus({preventScroll:true});}

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {RUNS,makeCourse} from '../public/course.js';
+import './fixtures/load-runs.mjs';
 import {spawn,advance} from '../public/freeride.js';
 import {makeMountain} from '../public/mountain.js';
 const c=makeCourse(RUNS.bigsnow);

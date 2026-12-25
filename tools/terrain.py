@@ -1,10 +1,15 @@
-"""Makes the real ground under the game's real runs, one file each:
+"""Makes the real ground under the game's real runs, one small file each, which the game loads when you pick that run:
 
-    public/freeway.js     Freeway, Peak 8, Breckenridge, Colorado
-    public/payday.js      PayDay, Park City, Utah, from the top of its lift to town
-    public/dreammaker.js  Dream Maker and the superpipe, Bear Mountain, Killington, Vermont
-    public/superstar.js   Superstar, Killington, Vermont
-    public/ruka.js        four runs at Ruka, Kuusamo, Finland: the FIS slope, Vuosseli, Ruka Park and Ahonlaita
+    public/land/freeway.js     Freeway, Peak 8, Breckenridge, Colorado
+    public/land/payday.js      PayDay, Park City, Utah, from the top of its lift to town
+    public/land/dreammaker.js  Dream Maker and the superpipe, Bear Mountain, Killington, Vermont
+    public/land/superstar.js   Superstar, Killington, Vermont
+    public/land/ruka*.js       every slope at Ruka, Kuusamo, Finland
+    public/ruka.js             Ruka's trail map: name, number, colour, length, drop and line of each slope, and the lifts
+    public/contours.js         height lines for that map
+    src/lands.js               the list of ground files the Worker serves
+
+After `ruka`, run `node tools/features.mjs` to set out the jumps, rails and powder again.
 
 Ground: USGS 3D Elevation Program, 1 metre lidar models. Public domain.
 Ruka: ArcticDEM Mosaics version 4.1, 2 metres, CC BY 4.0. DEMs provided by the Polar Geospatial Center under NSF-OPP awards
@@ -12,14 +17,14 @@ Ruka: ArcticDEM Mosaics version 4.1, 2 metres, CC BY 4.0. DEMs provided by the P
 are above the ellipsoid, about 17 m more than above the sea. Only differences in height are used.
 Trail lines: (c) OpenStreetMap contributors, ODbL. Freeway is way 127129007; the others came by way of Overture Maps, release 2026-12-16.0.
 
-    pip install rasterio numpy scipy
-    python3 tools/terrain.py payday      (or several names, or none for all of them; `ruka` makes its four)
+    pip install rasterio numpy scipy contourpy
+    python3 tools/terrain.py payday      (or several names, or none for all of them; `ruka` makes all of its slopes)
 
 Freeway is nearly straight, so its map is only turned until the trail runs along s. The other trails wind too much for that.
 They are measured along the trail instead: s is metres down the middle of it and x is metres square to it. Length, drop and
 side slope stay true. Only the turns are drawn gentler than they are, never more than about 20 degrees off straight.
 """
-import base64, json, os, sys
+import glob, json, os, sys
 import numpy as np, rasterio
 from rasterio.merge import merge
 from rasterio.vrt import WarpedVRT
@@ -31,6 +36,22 @@ BOX = (407500, 4369500, 408800, 4371000)  # metres, UTM zone 13N
 LINE = np.array([[407820, 4369895], [407836, 4369914], [407928, 4370031], [407989, 4370106], [408031, 4370157], [408040, 4370169], [408097, 4370243], [408133, 4370410], [408167, 4370502], [408200, 4370580], [408230, 4370660]], float)
 # The mapped line clips one wall of the upper halfpipe by up to 8 m, so here it follows the floor of the pipe: metres along, metres across.
 PIPE = [[0, 0], [60, -14], [125, -32], [150, -35], [180, -41], [210, -43], [245, -44], [290, -47]]
+PUBLIC = os.path.join(os.path.dirname(__file__), '..', 'public')
+SIGNS = [chr(c) for c in range(35, 127) if chr(c) != '\\']  # 91 characters that need no escaping in a string
+
+def pack(grid):
+    """Each height as its difference from what its neighbours suggest: one character when small, else '~' and three. Compresses to a third of plain numbers."""
+    z = np.zeros((grid.shape[0] + 1, grid.shape[1] + 1), int); z[1:, 1:] = grid
+    out = []
+    for d in (z[1:, 1:] - z[:-1, 1:] - z[1:, :-1] + z[:-1, :-1]).ravel().tolist():
+        u = d * 2 if d >= 0 else -d * 2 - 1
+        out.append(SIGNS[u] if u < 90 else '~' + SIGNS[u // 8100] + SIGNS[u // 90 % 90] + SIGNS[u % 90])
+    return ''.join(out)
+
+def save(name, note, meta, grid):
+    os.makedirs(os.path.join(PUBLIC, 'land'), exist_ok=True); out = os.path.join(PUBLIC, 'land', name + '.js')
+    open(out, 'w').write('/* Made by tools/terrain.py: ' + note + ' */\nexport default ' + json.dumps(meta, separators=(',', ':'))[:-1] + ',\n"heights":"' + pack(grid) + '"};\n')
+
 TOP, STEP, FROM, TO, LEFT, RIGHT = 8, 4, -64, 1040, 104, -168  # s starts 8 m below the ridge; x is positive to the left
 
 def freeway():
@@ -48,15 +69,12 @@ def freeway():
     end = z[int(790 - FROM), int(round(c[int(790 - FROM)])) - RIGHT] - .004 * (s - 790)[:, None]
     z = z * (1 - k) + end * k
     top = z[-FROM, int(round(c[-FROM])) - RIGHT]
-    grid = np.round((z[::STEP, ::STEP] - top) * 100).astype('<i2')
+    grid = np.round((z[::STEP, ::STEP] - top) * 100).astype(int)
     centre = gaussian_filter(c, 16, mode='nearest')[::STEP * 2]
     meta = dict(step=STEP, s0=FROM, x0=RIGHT, rows=grid.shape[0], cols=grid.shape[1], top=round(float(top), 1),
                 line=[round(float(n), 1) for n in centre], lineStep=STEP * 2)
-    out = os.path.join(os.path.dirname(__file__), '..', 'public', 'freeway.js')
-    open(out, 'w').write('/* Made by tools/terrain.py: real ground, 1 unit = 1 metre. Heights are centimetres from the start, as 16-bit numbers.\n'
-        '   Ground: USGS 3D Elevation Program (public domain). Trail line: (c) OpenStreetMap contributors, ODbL. */\n'
-        'export default ' + json.dumps(meta)[:-1] + ',\n"heights":"' + base64.b64encode(grid.tobytes()).decode() + '"};\n')
-    print(grid.shape, 'start at', top, 'm; drop to the finish', round(top - float(end[int(790 - FROM), 0]), 1), 'm;', os.path.getsize(out) // 1024, 'KB')
+    save('freeway', 'real ground, 1 unit = 1 metre. Heights are centimetres from the start.\n   Ground: USGS 3D Elevation Program (public domain). Trail line: (c) OpenStreetMap contributors, ODbL.', meta, grid)
+    print(grid.shape, 'start at', top, 'm; drop to the finish', round(top - float(end[int(790 - FROM), 0]), 1), 'm')
 
 USGS = '/vsicurl/https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/'
 UTAH = [USGS + 'UT_Central_QL1_B1_2018/TIFF/USGS_one_meter_x45y%d_UT_Central_QL1_B1_2018.tif' % y for y in (450, 451)]  # UTM zone 12N
@@ -83,28 +101,73 @@ TRAILS = {
 }
 ARCTIC = ['/vsicurl/https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/mosaics/v4.1/2m/33_66/33_66_2_1_2m_v4.1_dem.tif']
 # UTM zone 35N. Lines by way of Overture Maps, release 2026-12-16.0. The blur is wider: this survey is made from satellite pictures.
+# These four have been tuned by hand. The rest take their line from SLOPES below.
 RUKA = {
     # Slope 4, then the flat run-out beside the Talvijarvi lift.
-    'fis': dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=6, finish=640, floor=[[0, 0], [380, 0], [430, -3], [640, 0]], line=[
+    'rukafis': dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=6, finish=640, floor=[[0, 0], [380, 0], [430, -3], [640, 0]], line=[
         [596993, 7340080], [596966, 7340150], [596938, 7340183], [596902, 7340213], [596872, 7340231], [596843, 7340245], [596792, 7340265], [596749, 7340279], [596667, 7340300], [596647, 7340308],
         [596635, 7340318], [596610, 7340349], [596597, 7340372], [596583, 7340407], [596579, 7340424], [596576, 7340456], [596574, 7340511], [596565, 7340536], [596550, 7340556], [596499, 7340612]]),
     # Slope 24, top to bottom beside the Vuosseli Express.
-    'vuosseli': dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=6, finish=950, floor=[[0, 0], [950, 0]], line=[
+    'rukavuosseli': dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=6, finish=950, floor=[[0, 0], [950, 0]], line=[
         [597035, 7340002], [597056, 7340016], [597096, 7340044], [597150, 7340073], [597225, 7340111], [597283, 7340141], [597348, 7340177], [597384, 7340196], [597473, 7340235], [597498, 7340244],
         [597537, 7340258], [597633, 7340300], [597742, 7340355], [597813, 7340395], [597861, 7340415]]),
     # Slope 14, Ruka Park Iso Linja, from the top of the Saarua Express.
-    'park': dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=4, finish=618, floor=[[0, 0], [618, 0]], line=[
+    'rukapark': dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=4, finish=618, floor=[[0, 0], [618, 0]], line=[
         [597103, 7340427], [597118, 7340399], [597145, 7340379], [597176, 7340370], [597216, 7340380], [597237, 7340390], [597253, 7340402], [597283, 7340434], [597328, 7340510], [597353, 7340553],
         [597401, 7340624], [597460, 7340682], [597513, 7340727], [597524, 7340739]]),
     # Slope 27, the longest run at Ruka.
-    'ahonlaita': dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=6, finish=1180, floor=[[0, 0], [1180, 0]], line=[
+    'rukalong': dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=6, finish=1180, floor=[[0, 0], [1180, 0]], line=[
         [597035, 7340002], [597065, 7339971], [597104, 7339950], [597136, 7339939], [597182, 7339928], [597239, 7339921], [597289, 7339921], [597340, 7339926], [597364, 7339932], [597400, 7339951],
         [597425, 7339962], [597455, 7339971], [597517, 7339984], [597573, 7339990], [597635, 7340001], [597674, 7340010], [597701, 7340016], [597735, 7340029], [597772, 7340052], [597795, 7340072],
         [597843, 7340125], [597883, 7340179], [597953, 7340238], [597977, 7340274], [597983, 7340304], [597983, 7340331], [597970, 7340353], [597932, 7340382]]),
 }
+# Every slope on the map: number, name, colour, and its line as metres east of 596000 and north of 7339000.
+# Colours are the map's: green, blue, red, black, free (never groomed) and park.
+SLOPES = {
+    'ruka1': ('1', 'Eturinne Ykkönen', 'red', '994,1080 984,1081 969,1080 953,1076 933,1070 902,1066 880,1067 858,1069 829,1077 815,1083 801,1090 772,1115 735,1154 726,1163 714,1180 703,1197 695,1218 692,1230 687,1237 681,1241 672,1245 664,1248 654,1249 642,1250 636,1250 631,1251 625,1254 620,1256 613,1261 606,1268 601,1274 598,1282 596,1288 593,1307'),
+    'ruka2': ('2', 'Eturinne Kakkonen', 'red', '972,1012 950,1014 926,1017 887,1021 823,1028 805,1032 793,1037 785,1042 777,1048 748,1075 738,1082 729,1086 708,1093 684,1100 646,1114 634,1122 625,1129 617,1137 595,1171 577,1188 572,1193 574,1200'),
+    'ruka3': ('3', 'Freestyle moguls', 'black', '926,1017 867,975 860,972 851,972 839,974 651,1004'),
+    'rukafis': ('4', 'FIS slope', 'black', '994,1080 967,1151 939,1184 902,1213 900,1216 873,1232 844,1245 793,1266 750,1280 668,1300 657,1305 648,1309 641,1314 635,1318 627,1327 611,1349 597,1372 589,1391 584,1408 579,1425 577,1457 575,1512 573,1522 566,1536 559,1546 551,1557 499,1612'),
+    'ruka4b': ('4b', 'Lumihauta', 'red', '994,1080 967,1151 939,1184 902,1213 893,1208 887,1201 883,1193 881,1185 879,1155 877,1145 874,1139 868,1132 859,1126 849,1121 838,1118 821,1114 802,1111 792,1111 782,1113 772,1115 735,1154 726,1163 714,1180 703,1197 695,1218 692,1230 687,1237 681,1241 672,1245 664,1248 654,1249 642,1250 636,1250 631,1251 625,1254 620,1256 613,1261 606,1268 601,1274 598,1282 596,1288 593,1307'),
+    'ruka5': ('5', 'Kuru', 'blue', '1150,1418 1149,1424 1145,1430 1140,1433 1136,1434 1123,1433 1104,1430 1095,1429 1078,1425 1065,1420 929,1368 878,1351 775,1316 762,1310 752,1304 741,1296 718,1273 710,1266 705,1263 697,1260 654,1249 592,1242 582,1242 574,1241 535,1234 527,1234 518,1236'),
+    'rukalake': ('', 'Talvijärvi', 'blue', '571,1293 583,1306 590,1316 591,1322 586,1333 557,1374 549,1388 544,1400 536,1443 531,1455 526,1466 522,1475 514,1484 500,1495 485,1505 464,1520 453,1529 437,1546 420,1567 367,1633 349,1657 342,1664 335,1669 329,1673 321,1676 315,1677 310,1676 304,1674'),
+    'ruka7': ('7', 'Easy way to the village', 'blue', '1015,1042 1024,1045 1039,1049 1043,1051 1046,1055 1049,1060 1050,1066 1049,1091 1048,1098 1046,1105 1042,1119 1036,1133 1035,1141 1036,1149 1038,1158 1039,1166 1038,1171 1036,1175 1031,1181 1022,1190 1021,1193 1020,1196 1022,1201 1027,1202 1031,1202 1047,1196 1069,1190 1092,1184 1099,1183 1105,1183 1113,1184 1115,1185 1118,1190 1118,1195 1115,1205 1107,1222 1101,1231 1070,1268 1011,1324 977,1354 971,1360 966,1362 962,1364 950,1367 940,1368 929,1368 878,1351 775,1316 762,1310 752,1304 741,1296 718,1273 710,1266 705,1263 697,1260 654,1249 592,1242 582,1242 574,1241 535,1234 527,1234 518,1236'),
+    'ruka8': ('8', 'Kelo', 'black', '1033,936 1025,927 1008,906 998,881 984,835 983,823 981,811 978,791 972,762 967,747 959,736 950,731 934,729 919,729 901,730 837,727 756,720 735,720 716,722 697,726 681,733 671,741 657,754 649,762'),
+    'ruka8b': ('8b', 'Masto to Kelo', 'black', '1130,517 1126,518 1113,521 1102,525 1091,532 1077,543 1061,557 1050,569 1045,577 1040,584 1028,609 1022,615 1016,619 1005,623 988,627 959,630 937,636 919,643 895,657 873,677 857,698 850,713 837,727 756,720 735,720 716,722 697,726 681,733 671,741 657,754 649,762'),
+    'ruka9': ('9', 'Kelo ungroomed', 'free', '972,1012 935,997 912,984 880,958 848,931 818,894 804,865 797,852 791,846 785,845 776,848 766,854 748,854 725,853 718,852 710,848 701,842 694,836 687,824 683,812 677,781 672,770 665,759 657,754'),
+    'ruka10': ('10', 'Pessari', 'red', '924,1674 922,1706 921,1712 926,1746 924,1796 930,1853 938,1893 957,1942 973,1980 985,2029 994,2060 1008,2096 1047,2156 1072,2217 1079,2265 1092,2314 1106,2334 1117,2340 1124,2336'),
+    'ruka11a': ('11a', 'Pessarin jyrkkä', 'black', '924,1674 952,1700 993,1744 1041,1798 1075,1850 1107,1908 1115,1919 1134,1945 1169,1983 1199,2021 1213,2061 1217,2095 1212,2175 1200,2242 1191,2278 1178,2313 1166,2325 1150,2333 1124,2336'),
+    'ruka11b': ('11b', 'Pessari to Saarua', 'black', '924,1674 952,1700 993,1744 1041,1798 1075,1850 1107,1908 1128,1907 1150,1904 1173,1897 1230,1873 1272,1866 1314,1861 1359,1859 1371,1862 1396,1863 1416,1859'),
+    'ruka12': ('12', 'Saarua west', 'red', '943,1648 952,1642 961,1639 970,1638 1043,1643 1088,1651 1174,1680 1222,1700 1270,1724 1319,1756 1369,1793 1408,1812 1436,1823 1443,1828'),
+    'ruka13': ('13', 'Saarua', 'red', '1101,1446 1098,1450 1098,1464 1097,1470 1096,1480 1094,1490 1082,1528 1081,1537 1082,1546 1083,1557 1087,1565 1094,1573 1102,1577 1170,1597 1203,1609 1234,1623 1289,1651 1344,1687 1404,1737 1437,1769 1450,1788 1456,1795 1466,1801 1476,1804 1484,1805'),
+    'rukapark': ('14', 'Ruka Park', 'park', '1176,1370 1187,1372 1217,1380 1237,1391 1253,1402 1284,1434 1328,1511 1353,1554 1402,1624 1460,1683 1514,1727 1525,1740 1531,1754 1532,1764 1530,1774'),
+    'ruka15': ('15', 'Ruka Park small line', 'park', '1239,1349 1260,1349 1274,1349 1291,1356 1309,1368 1330,1400 1346,1446 1368,1520 1391,1556 1449,1616 1486,1636 1523,1653 1542,1668 1554,1690 1558,1720'),
+    'ruka16': ('16', 'The way to Saarua', 'blue', '1123,1433 1119,1431 1116,1428 1114,1423 1114,1412 1116,1406 1119,1399 1135,1385 1176,1370 1239,1349 1296,1334 1359,1323 1392,1321 1421,1323 1466,1339 1475,1344 1485,1351 1532,1435 1571,1520 1580,1547 1583,1596 1571,1657 1558,1720 1544,1755 1530,1774 1525,1780 1520,1784 1513,1786 1508,1786 1502,1784'),
+    'ruka18': ('18', 'Gondolirinne', 'blue', '1571,1520 1587,1537 1609,1546 1640,1552 1668,1561 1701,1575 1729,1599 1747,1609 1770,1616 1787,1618'),
+    'ruka20': ('20', 'Perherinne', 'green', '1598,1436 1614,1437 1628,1444 1648,1462 1675,1480 1696,1493 1713,1511 1727,1526 1744,1538 1773,1548 1793,1549'),
+    'ruka21': ('21', 'Mini Ruka', 'green', '1584,1404 1599,1401 1616,1406 1651,1422 1698,1443 1747,1462 1788,1480 1828,1500'),
+    'ruka23': ('23', 'Ruka Park Junior', 'park', '1513,1277 1540,1286 1575,1303 1623,1332 1682,1362 1735,1387 1786,1414 1829,1443 1858,1462'),
+    'rukavuosseli': ('24', 'Vuosseli', 'red', '1035,1003 1056,1016 1097,1044 1151,1074 1226,1112 1284,1141 1348,1177 1385,1196 1474,1236 1498,1245 1537,1259 1633,1301 1742,1356 1814,1396 1862,1415 1884,1421 1896,1422 1906,1421 1914,1417'),
+    'rukafree': ('', 'Vuosseli FreeRide', 'free', '1050,1046 1056,1058 1061,1076 1067,1089 1077,1103 1091,1118 1110,1133 1135,1147 1172,1163 1219,1180 1268,1188 1312,1193 1367,1195 1385,1196 1474,1236 1498,1245 1537,1259 1633,1301 1742,1356 1814,1396 1862,1415 1884,1421 1896,1422 1906,1421 1914,1417'),
+    'ruka25': ('25', 'Vuosseli blue', 'blue', '1035,1003 1126,1009 1167,1014 1225,1014 1294,1019 1336,1029 1376,1049 1439,1096 1494,1140 1548,1175 1597,1203 1612,1211 1631,1222 1694,1259 1755,1290 1812,1311 1886,1335 1909,1346 1923,1358 1930,1369 1932,1383 1923,1400'),
+    'ruka26': ('26', 'Rudolf', 'blue', '1518,984 1529,993 1538,1002 1545,1014 1560,1034 1574,1043 1584,1047 1592,1047 1605,1040 1616,1036 1630,1036 1673,1045 1693,1053 1703,1062 1715,1076 1721,1093 1726,1117 1736,1133 1751,1143 1764,1147 1779,1148 1789,1147 1799,1148 1807,1158 1811,1169 1825,1192 1846,1217 1859,1229 1874,1235 1894,1239 1908,1241 1922,1239 1940,1239 1955,1241'),
+    'rukalong': ('27', 'Ahonlaita', 'blue', '1035,1003 1065,971 1104,950 1137,940 1183,928 1239,921 1290,922 1341,926 1364,933 1385,941 1401,951 1425,962 1456,971 1518,984 1573,990 1635,1001 1674,1010 1701,1016 1736,1030 1773,1052 1796,1073 1843,1125 1883,1179 1953,1238 1955,1241 1978,1275 1983,1305 1984,1331 1975,1345 1971,1353 1932,1383'),
+    'ruka30': ('30', 'Mastonkierros', 'blue', '1183,928 1223,913 1246,899 1278,871 1316,832 1326,823 1338,814 1345,810 1351,807 1360,804 1367,804 1377,805 1385,806 1404,809 1421,814 1430,817 1439,821 1499,859 1549,889 1573,906 1599,925 1621,944 1632,957 1648,980 1660,991 1670,999 1684,1007 1701,1016'),
+    'ruka31': ('31', 'Välirinne I', 'blue', '1475,823 1478,828 1484,833 1491,838 1498,841 1511,845 1528,849 1544,853 1560,854 1579,855 1600,853 1628,850 1705,839 1713,838 1747,833 1765,829 1781,823 1827,800 1880,780 1886,776 1890,772 1894,767 1895,760 1892,741'),
+    'ruka32': ('32', 'Välirinne II', 'blue', '1475,823 1477,812 1479,807 1482,803 1489,797 1498,792 1563,767 1594,756 1631,748 1740,726 1782,714 1806,706 1820,704 1832,703 1843,703 1855,705 1864,707 1870,710 1877,715 1886,723 1892,741'),
+    'ruka33': ('33', 'Masto II', 'red', '1188,469 1192,462 1194,459 1199,455 1204,452 1216,449 1226,447 1238,448 1247,448 1259,451 1281,458 1358,495 1367,499 1436,531 1467,543 1506,562 1534,570 1564,574 1588,577 1622,579 1649,578 1666,577 1688,573 1749,563 1796,557 1837,555 1847,555 1861,552 1871,549 1877,545 1882,541 1887,535 1890,528 1891,521'),
+    'ruka34': ('34', 'Masto Fun Slope', 'park', '1358,495 1373,498 1390,498 1412,496 1436,493 1468,487 1478,486 1486,487 1510,498 1514,500 1524,499 1529,499 1535,501 1547,509 1557,513 1564,515 1571,515 1585,511 1600,509 1610,510 1622,515 1642,529 1655,533 1663,533 1686,533 1706,535 1729,541 1749,546 1791,552 1837,555'),
+    'ruka35': ('35', 'Masto I', 'red', '1204,452 1227,441 1236,435 1243,429 1268,409 1275,405 1283,402 1310,395 1357,386 1403,381 1442,379 1495,383 1589,398 1651,411 1682,415 1723,420 1778,426 1810,433 1843,444 1862,459 1879,479 1881,485 1890,508'),
+    'ruka36': ('36', 'The way from Masto', 'blue', '1187,476 1188,493 1187,498 1184,502 1181,505 1177,508 1172,510 1156,513 1130,517 1126,518 1113,521 1102,525 1091,532 1077,543 1061,557 1050,569 1047,582 1047,594 1048,604 1050,614 1053,625 1058,637 1067,648 1079,659 1091,668 1121,688 1160,711 1194,731 1230,751 1248,762 1264,769 1354,800 1377,805'),
+    'ruka37': ('37', 'Tykkylaakso', 'blue', '1187,476 1188,469 1193,454 1196,441 1196,426 1191,396 1191,390 1193,383 1196,377 1199,371 1204,365 1211,360 1220,355 1230,352 1240,350 1271,345 1308,337 1340,330 1375,320 1420,306 1507,282 1549,265 1579,253 1609,246 1637,243 1666,247 1704,250 1734,262 1756,279 1780,296 1825,346 1855,373 1865,389 1867,396 1878,437 1878,444 1881,485'),
+    'ruka38': ('38', 'The way to Masto', 'blue', '1035,1003 1059,967 1064,961 1077,938 1081,928 1082,922 1083,915 1074,892 1067,872 1069,851 1074,835 1085,818 1099,801 1128,777 1170,749 1194,731 1237,707 1259,695 1288,679 1333,658 1389,634 1432,613 1457,603 1486,596 1541,588 1622,579'),
+    'ruka39': ('39', 'Mastonaitio', 'green', '1890,215 1895,219 1900,226 1901,235 1899,247 1895,261 1893,284 1892,319 1890,353 1886,376 1884,383 1881,395 1879,420 1878,444'),
+}
+LIFTS = [["Village-2-Valley Maisemagondoli", "gondola", 517, 1235, 1781, 1603], ["Pessari", "t-bar", 1123, 2335, 919, 1658], ["Kelo", "t-bar", 648, 761, 1033, 935], ["Village Express", "chair_lift", 592, 1194, 993, 1058], ["", "t-bar", 625, 1663, 845, 1576], ["Talvijärvi", "t-bar", 304, 1674, 581, 1278], ["", "t-bar", 644, 1905, 768, 1833], ["Masto I", "t-bar", 1851, 503, 1218, 410], ["Masto Express", "chair_lift", 1861, 519, 1199, 477], ["Saarua III", "chair_lift", 1413, 1849, 943, 1647], ["Saarua Express", "chair_lift", 1487, 1771, 1121, 1452], ["Saarua Ankkuri", "t-bar", 1492, 1767, 1087, 1413], ["Vuosseli Express", "chair_lift", 1895, 1387, 1017, 982], ["Kulmahissi", "t-bar", 1967, 1341, 954, 943], ["Vuosseli Ankkuri", "t-bar", 1861, 1477, 1485, 1278]]
+START = {'rukalake': 34}  # metres down the line where a dip beside the start would hold a rider
 SIDE, AFTER, BEND = 104, 270, .36  # metres mapped either side and past the finish, and the steepest sideways slope the drawn trail may take
 
-def along(line, floor):
+def along(line, floor, round_=0):
     """The middle of the trail every metre, smooth enough to ski, with its heading. Runs on straight past both ends."""
     out = 600
     p = np.vstack((line[0] + (line[0] - line[2]) / np.linalg.norm(line[0] - line[2]) * out, line, line[-1] + (line[-1] - line[-2]) / np.linalg.norm(line[-1] - line[-2]) * out))
@@ -112,46 +175,92 @@ def along(line, floor):
         d = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; s = np.arange(0, d[-1]); return np.column_stack([np.interp(s, d, q[:, i]) for i in (0, 1)])
     def turn(q): t = np.gradient(q, axis=0); return t / np.hypot(*t.T)[:, None]
     q = even(gaussian_filter(even(p), (24, 0), mode='nearest'))
+    # A trail as wide as this one cannot turn tighter than its own half width, so ease only the corners that do.
+    for _ in range(400 if round_ else 0):
+        t = turn(q); tight = np.abs(np.gradient(np.unwrap(np.arctan2(t[:, 1], t[:, 0])))) > 1 / round_
+        if not tight.any(): break
+        k = np.clip(gaussian_filter(tight.astype(float), 8) * 3, 0, 1)[:, None]; q = even(q + (gaussian_filter(q, (7, 0), mode='nearest') - q) * k)
     zero = int(np.argmin(np.hypot(*(q - line[0]).T))); s = np.arange(len(q)) - zero; t = turn(q)
     shift = gaussian_filter(np.interp(s, *np.array(floor, float).T), 14)
     q = even(q + np.column_stack((-t[:, 1], t[:, 0])) * shift[:, None])
     zero = int(np.argmin(np.hypot(*(q - line[0]).T))); return q, turn(q), zero
 
-def measure(name, o):
-    q, t, zero = along(np.array(o['line'], float), o['floor']); zero += o['top']; end = o['finish']
-    s, x = np.arange(FROM, end + AFTER + 1), np.arange(-SIDE, SIDE + 1.); p, d = q[s + zero], t[s + zero]
-    E, N = p[:, :1] - d[:, 1:] * x, p[:, 1:] + d[:, :1] * x
-    box = (np.floor(E.min()) - 5, np.floor(N.min()) - 5, np.ceil(E.max()) + 5, np.ceil(N.max()) + 5)
+def survey(o, at):
+    E, N = at[..., 0], at[..., 1]; box = (np.floor(E.min()) - 5, np.floor(N.min()) - 5, np.ceil(E.max()) + 5, np.ceil(N.max()) + 5)
     src = [rasterio.open(u) for u in o['tiles']]
     if 'zone' in o: src = [WarpedVRT(d, crs=o['zone'], resampling=rasterio.enums.Resampling.bilinear) for d in src]
     dem, _ = merge(src, bounds=box, res=o.get('res', 1)); dem = dem[0].astype(float); assert dem.min() > 0, 'a hole in the survey'
-    z = gaussian_filter(map_coordinates(dem, [box[3] - .5 - N, E - box[0] - .5], order=1, mode='nearest'), o.get('blur', (5, 3)))
+    return map_coordinates(dem, [box[3] - .5 - N, E - box[0] - .5], order=1, mode='nearest')
+
+def measure(name, o):
+    q, t, zero = along(np.array(o['line'], float), o['floor'], o.get('round', 0)); zero += o['top']; end = o['finish']
+    if 'round' in o:  # start where the ground first tips downhill, and stop before a bank at the bottom
+        zero -= o['top']; end = int(np.argmin(np.hypot(*(q - o['line'][-1]).T)) - zero - 4)
+        h = gaussian_filter(survey(o, q[zero:zero + end + 1]), 4); o['top'] = next(i for i in range(START.get(name, 6), 90) if h[i] - h[i + 14] > 1.1)
+        low = end - 110 + int(h[end - 110:].argmin()); end = low if h[end] - h[low] > 1 else end
+        zero += o['top']; o['finish'] = end = (end - o['top']) // 4 * 4
+    s, x = np.arange(FROM, end + AFTER + 1), np.arange(-SIDE, SIDE + 1.); p, d = q[s + zero], t[s + zero]
+    z = gaussian_filter(survey(o, np.dstack((p[:, :1] - d[:, 1:] * x, p[:, 1:] + d[:, :1] * x))), o.get('blur', (5, 3)))
     k = np.clip((s - end + 8) / 60, 0, 1); k = (k * k * (3 - 2 * k))[:, None]
     z = z * (1 - k) + (z[end + 20 - FROM, SIDE] - .004 * (s - end - 20))[:, None] * k
     # 16 bits hold 655 metres in centimetres, so heights are counted from halfway down, not from the start.
     top = z[-FROM, SIDE]; cm = np.round((z[::STEP, ::STEP] - top) * 100); mid = int((cm.max() + cm.min()) / 2)
-    assert np.abs(cm - mid).max() < 32767, 'too tall for 16 bits'; grid = (cm - mid).astype('<i2')
+    assert np.abs(cm - mid).max() < 32767, 'too tall for 16 bits'; grid = (cm - mid).astype(int)
     way = np.unwrap(np.arctan2(d[:, 1], d[:, 0])); ride = (s >= 0) & (s <= end); middle = (way[ride].max() + way[ride].min()) / 2
     line = np.cumsum(BEND * np.tanh((way - middle) / BEND)); line = gaussian_filter(line - line[-FROM], 6, mode='nearest')
     meta = dict(step=STEP, s0=FROM, x0=-SIDE, rows=grid.shape[0], cols=grid.shape[1], top=round(float(top), 1), mid=mid, along=True, line=[round(float(n), 1) for n in line[::STEP * 2]], lineStep=STEP * 2)
     tight = 1 / np.abs(np.gradient(way[ride])).max()
-    print(name, grid.shape, 'start at', round(float(top), 1), 'm; drop', round(float(top - z[end - FROM, SIDE]), 1), 'm; turns through', round(float(np.degrees(np.ptp(way[ride])))), 'degrees; tightest radius', round(float(tight)), 'm;', len(grid.tobytes()) * 4 // 3072, 'KB')
-    return meta, base64.b64encode(grid.tobytes()).decode()
+    print(name, end, 'm long; from', o['top'], 'm down the line; start at', round(float(top), 1), 'm; drop', round(float(top - z[end - FROM, SIDE]), 1), 'm; turns through', round(float(np.degrees(np.ptp(way[ride])))), 'degrees; tightest radius', round(float(tight)), 'm')
+    return meta, grid
 
 def trail(name):
-    o = TRAILS[name]; meta, heights = measure(name, o)
-    out = os.path.join(os.path.dirname(__file__), '..', 'public', name + '.js')
-    open(out, 'w').write('/* Made by tools/terrain.py: real ground at ' + o['place'] + ', 1 unit = 1 metre, measured along the trail.\n   Heights are 16-bit centimetres from `mid`, which is centimetres from the start.\n'
-        '   Ground: USGS 3D Elevation Program (public domain). Trail line: (c) OpenStreetMap contributors, ODbL. */\n'
-        'export default ' + json.dumps(meta)[:-1] + ',\n"heights":"' + heights + '"};\n')
+    o = TRAILS[name]; meta, grid = measure(name, o)
+    save(name, 'real ground at ' + o['place'] + ', 1 unit = 1 metre, measured along the trail.\n   Heights are centimetres from `mid`, which is centimetres from the start.\n'
+        '   Ground: USGS 3D Elevation Program (public domain). Trail line: (c) OpenStreetMap contributors, ODbL.', meta, grid)
+
+def thin(p, near=5):
+    """The same line with fewer points, none of them more than `near` metres off."""
+    if len(p) < 3: return p
+    a, d = p[0], p[-1] - p[0]; off = np.abs(d[0] * (p[:, 1] - a[1]) - d[1] * (p[:, 0] - a[0])) / max(1e-9, np.hypot(*d)); i = int(off.argmax())
+    return np.array([p[0], p[-1]]) if off[i] < near else np.vstack((thin(p[:i + 1], near)[:-1], thin(p[i:], near)))
 
 def ruka():
-    out = os.path.join(os.path.dirname(__file__), '..', 'public', 'ruka.js')
-    with open(out, 'w') as f:
-        f.write('/* Made by tools/terrain.py: real ground at Ruka, Kuusamo, Finland, 1 unit = 1 metre, measured along each trail.\n   Heights are 16-bit centimetres from `mid`, which is centimetres from the start.\n'
-            '   Ground: ArcticDEM version 4.1 (CC BY 4.0). DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691,\n   1542736, 1810976, and 2129685. Trail lines: (c) OpenStreetMap contributors, ODbL. */\n')
-        for name, o in RUKA.items(): meta, heights = measure(name, o); f.write('export const ' + name + '=' + json.dumps(meta)[:-1] + ',\n"heights":"' + heights + '"};\n')
+    trails = []
+    for name, (no, title, level, mapped) in SLOPES.items():
+        line = np.array([q.split(',') for q in mapped.split()], float) + (596000, 7339000)
+        o = RUKA.get(name) or dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=6, finish=0, floor=[[0, 0], [1, 0]], round=24, line=line)
+        meta, grid = measure(name, o)
+        meta['fall'] = round(-float(grid[(o['finish'] - FROM) // STEP, SIDE // STEP] + meta['mid']) / 100)
+        save(name, 'real ground at Ruka, Kuusamo, Finland, 1 unit = 1 metre, measured along the trail.\n   Heights are centimetres from `mid`, which is centimetres from the start.\n'
+            '   Ground: ArcticDEM version 4.1 (CC BY 4.0). DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691,\n   1542736, 1810976, and 2129685. Trail line: (c) OpenStreetMap contributors, ODbL.', meta, grid)
+        # Heights in this survey are 18 m more than on the resort's signs, which say 492 m at the summit.
+        trails.append([name, no, title, level, o['finish'], meta['fall'], round(meta['top'] - 18), ' '.join('%d,%d' % (e - 596000, 7341400 - n) for e, n in thin(line))])
+    with open(os.path.join(PUBLIC, 'ruka.js'), 'w') as f:
+        f.write('/* Made by tools/terrain.py: the trail map of Ruka, Kuusamo, Finland. Lines: (c) OpenStreetMap contributors, ODbL.\n'
+            '   Each slope: run, number, name, colour, metres long, metres down, metres above the sea at the top, and its line in metres right and down. */\n'
+            'export const SLOPES=[\n' + ',\n'.join(json.dumps(t, ensure_ascii=False, separators=(',', ':')) for t in trails) + '\n];\n'
+            '// Lifts: name, kind, then both ends.\nexport const LIFTS=' + json.dumps([[n, k, a, 2400 - b, c, 2400 - d] for n, k, a, b, c, d in LIFTS], ensure_ascii=False, separators=(',', ':')) + ';\n')
+
+def contours():
+    """Height lines every 20 metres for the trail map, from the same survey."""
+    from contourpy import contour_generator
+    e, n = np.arange(596240, 598041, 8.), np.arange(7341460, 7339139, -8.)
+    z = gaussian_filter(survey(dict(tiles=ARCTIC, zone=32635), np.dstack(np.meshgrid(e, n))), 3) - 18; g = contour_generator(e, n, z); out = []
+    for level in range(int(z.min() // 20 + 1) * 20, int(z.max()) + 1, 20):
+        for p in g.lines(level):
+            if len(p) < 30: continue
+            q = thin(p[:-1], 6) if np.hypot(*(p[0] - p[-1])) < 1 else thin(p, 6); q = np.round(q).astype(int) - (596000, 7341400)
+            out.append([level, 'M%d %dl' % (q[0][0], -q[0][1]) + ' '.join('%d %d' % (a, -b) for a, b in np.diff(q, axis=0)) + ('z' if np.hypot(*(p[0] - p[-1])) < 1 else '')])
+    with open(os.path.join(PUBLIC, 'contours.js'), 'w') as f:
+        f.write('/* Made by tools/terrain.py: height lines at Ruka every 20 metres, as [metres above the sea, path]. Ground: ArcticDEM version 4.1 (CC BY 4.0), Polar Geospatial Center. */\nexport default ' + json.dumps(out, separators=(',', ':')) + ';\n')
+
+def lands():
+    names = sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(PUBLIC, 'land', '*.js')))
+    with open(os.path.join(PUBLIC, '..', 'src', 'lands.js'), 'w') as f:
+        f.write('// Made by tools/terrain.py: the ground of every run, which the game asks for one at a time.\n' + ''.join(f"import {n} from '../public/land/{n}.js';\n" for n in names) + 'export const LANDS = { ' + ', '.join(names) + ' };\n')
 
 if __name__ == '__main__':
     for name in sys.argv[1:] or ['freeway', *TRAILS, 'ruka']:
         {'freeway': freeway, 'ruka': ruka}.get(name, lambda: trail(name))()
+        if name == 'ruka': contours()
+    lands()

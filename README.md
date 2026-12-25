@@ -71,9 +71,9 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/studio.js`, `studio.css` | The replay screen, the edit list, and recorded lines on the device |
 | `public/video.js` | Saves an edit frame by frame as MP4, using the browser's own encoder |
 | `public/course.js` | The shape of the mountain: slope, bends, every jump and rail. Add a feature with one line in `MOUNTAIN`. |
-| `public/freeway.js` | Real ground under the Freeway trail in Breckenridge, Colorado, at true scale. Made by `tools/terrain.py` from USGS lidar (public domain) and an OpenStreetMap trail line (© OpenStreetMap contributors, ODbL) |
-| `public/payday.js`, `dreammaker.js`, `superstar.js` | The same for the full mountain runs, but measured along the trail so it can wind. To add a hill, put its trail line in `TRAILS` in `tools/terrain.py`, run it, then add the course to `RUNS` |
-| `public/ruka.js` | The same for the four runs at Ruka, from ArcticDEM (CC BY 4.0, Polar Geospatial Center). `night: true` in a run's `decor` gives it floodlights and a dark sky: the pools of light are painted into the snow and trees when they are built, so more lamps cost no drawing time |
+| `public/land/` | Real ground under each real run at true scale, one small file per run (6 to 19 KB sent). `loadRun()` in `public/course.js` fetches a run's file when it is picked, so the number of runs barely changes how long the game takes to start. Made by `tools/terrain.py` from USGS lidar (public domain) and, for Ruka, ArcticDEM (CC BY 4.0, Polar Geospatial Center). All but Freeway are measured along the trail so it can wind. To add a run, add its trail line to the script, run it, then add the run to `public/course.js`. |
+| `public/ruka.js`, `trailmap.js`, `contours.js` | Every slope at Ruka: number, name, colour, length, drop and mapped line, the map you tap to pick one, and its height lines. Lines are © OpenStreetMap contributors. The first and last are made by `python3 tools/terrain.py ruka`; `night: true` in a run's `decor` gives night. |
+| `tools/features.mjs` | Sets out the jumps, rails, moguls and powder on Ruka's slopes, trying each one by riding it. Run it after `tools/terrain.py ruka`. |
 | `public/mountain.js` | How the mountain looks: snow, trees, peaks, lift, lodge. Everything is drawn in code, no image downloads. |
 | `public/world.js` | The 3D stage: camera, demos, snow spray, robots |
 | `public/hub.js`, `hub.css`, `clips.js` | App screens and on-device clips |

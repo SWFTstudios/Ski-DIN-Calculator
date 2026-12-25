@@ -5,6 +5,7 @@ import A from '../public/actioncam.js';
 import {aim,memory,plan} from '../public/actionview.js';
 import {makeRider} from '../public/rider.js';
 import {makeCourse,RUNS} from '../public/course.js';
+import './fixtures/load-runs.mjs';
 import {spawn,advance,animateRide} from '../public/freeride.js';
 import {makeLook,eyes} from '../public/views.js';
 
