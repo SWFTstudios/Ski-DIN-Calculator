@@ -8,7 +8,8 @@ const WARDROBE = (() => {
     hands: { name: 'Gloves', tint: 'mitts', items: { mitts: 'Padded mitts', puffy: 'Puffy mittens', trigger: 'Trigger mitts', gloves: 'Snow gloves', pipe: 'Pipe gloves', work: 'Leather work gloves', gauntlet: 'Long cuff gloves', bones: 'Bone gloves', paws: 'Bear paws', bare: 'Bare hands' } },
     art: { name: 'Graphics', tint: 'deck', items: { brush: 'Brush stroke', flame: 'Flames', check: 'Checker', topo: 'Contour lines', split: 'Half and half', daisy: 'Daisies' } },
     eyes: { name: 'Eyewear', tint: 'lens', items: { goggles: 'Mirror goggles', shades: 'Speed shades' } },
-    face: { name: 'Face', tint: 'skin', items: { tube: 'Neck tube', bare: 'Bare face', bandana: 'Bandana', skull: 'Skull tube', beard: 'Beard' } }
+    head: { name: 'Your face', tint: 'skin', items: { one: 'Face 1', two: 'Face 2', three: 'Face 3', four: 'Face 4', five: 'Face 5', six: 'Face 6' } },
+    face: { name: 'Face cover', tint: 'mask', items: { tube: 'Neck tube', bare: 'Bare face', bandana: 'Bandana', skull: 'Skull tube', beard: 'Beard' } }
   };
   const EXTRAS = { pack: 'Backpack', sling: 'Sling bag', chain: 'Chain', phones: 'Headphones', camera: 'Helmet camera', pass: 'Lift pass', radio: 'Radio', scarf: 'Long scarf', tail: 'Fox tail', bumbag: 'Bum bag', beads: 'Party beads', cape: 'Cape', wings: 'Cardboard wings', teddy: 'Teddy bear', bib: 'Race bib' };
   // Prints cover a whole skin and only come with it.
@@ -35,14 +36,14 @@ const WARDROBE = (() => {
     blackout: { name: 'Blackout', jacket: '#1b1c1f', pants: '#1b1c1f', helmet: '#141517', cut: 'puffer', legs: 'cargo', hat: 'beanie', eyes: 'shades', lens: '#59616b', frame: '#0f1011', mask: '#141517', mitts: '#141517', deck: '#141517', ink: '#8c9198', boots: '#1d1f22', art: 'topo', hands: 'gloves' },
     plain: { name: 'Plain shell', cut: 'shell', legs: 'cargo', lens: '#ff9a5c', frame: '#17181a', mask: '#1b1e1d', deck: '#ffffff', boots: '#e9edfb' }
   };
-  const BASE = { hat: 'helmet', cut: 'hoodie', legs: 'cargo', hands: 'mitts', art: 'brush', eyes: 'goggles', face: 'tube', print: 'none', extras: [] };
+  const BASE = { hat: 'helmet', cut: 'hoodie', legs: 'cargo', hands: 'mitts', art: 'brush', eyes: 'goggles', head: 'one', face: 'tube', print: 'none', extras: [] };
   // The pictures in wardrobe.webp, eight to a row, in this order. tools/thumbs.mjs draws them from the real rider.
   const PICTURES = [...Object.keys(KITS).map(k => 'kit-' + k), ...Object.entries(SLOTS).flatMap(([s, o]) => Object.keys(o.items).map(k => s + '-' + k)), ...Object.keys(SLOTS.art.items).map(k => 'board-' + k), ...Object.keys(EXTRAS).map(k => 'extra-' + k)];
   const HEX = /^#[0-9a-f]{6}$/i;
   // Only things that exist. Anything else in a saved or shared rider is dropped.
   const clean = w => { const o = {}; if (!w || typeof w !== 'object') return o;
     for (const [k, s] of Object.entries(SLOTS)) if (typeof w[k] === 'string' && Object.hasOwn(s.items, w[k])) o[k] = w[k];
-    for (const k of ['deck', 'lens', 'mitts', 'trim']) if (HEX.test(w[k])) o[k] = w[k];
+    for (const k of ['deck', 'lens', 'mitts', 'trim', 'mask']) if (HEX.test(w[k])) o[k] = w[k];
     if (Array.isArray(w.extras)) o.extras = Object.keys(EXTRAS).filter(k => w.extras.includes(k));
     return o; };
   const kit = id => ({ ...BASE, ...(Object.hasOwn(KITS, id) ? KITS[id] : KITS.plain) });
