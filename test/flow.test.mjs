@@ -18,3 +18,13 @@ test('A rider that has not moved yet is drawn exactly as posed',async()=>{
   r.root.traverse(m=>[].concat(m.material||[]).forEach(x=>{const s={uniforms:{},vertexShader:'',fragmentShader:''};x.onBeforeCompile?.(s);if(s.uniforms.cling){seen++;for(const v of s.uniforms.cling.value)assert.equal(v.length(),0);}}));
   assert.ok(seen);
 });
+test('Clothes float in the air and are pressed down by a landing',()=>{
+  const r=makeRider({sport:'board'});let u;
+  r.root.traverse(m=>[].concat(m.material||[]).forEach(x=>{const s={uniforms:{},vertexShader:'',fragmentShader:''};x.onBeforeCompile?.(s);if(s.uniforms.air)u=s.uniforms;}));
+  let y=0,vy=0;const step=(n,g)=>{for(let i=0;i<n;i++){vy+=g/60;y+=vy/60;r.pose({crouch:.3});r.root.position.y=y;r.cloth(1/60);}};
+  step(30,0);const rest=u.air.value.z, heavy=u.fall.value.length();
+  step(30,-9.81);const lift=u.air.value.z, light=u.fall.value.length();
+  assert.ok(lift>rest+.4,'the hem lifts: '+lift);assert.ok(light<heavy*.5);
+  step(18,vy*-60/18);assert.ok(u.air.value.z<lift-.3,'and drops again');assert.ok(u.fall.value.length()>heavy);
+  r.dispose();
+});

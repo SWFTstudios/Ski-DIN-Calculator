@@ -24,29 +24,64 @@ export function makeLook(){
   };
   return look;
 }
-// Where the chase cameras stand and what they aim at, in world metres.
-export function chase(view,p,course,ground,x,lastAir,look,tall,steady=false){
-  if(view==='filmer'&&!p.foot){
-    // Approach from behind, arc alongside the steel, then fall back on runout.
-    // Use course coordinates so a switch or a swap never whips the lens around.
-    let side=0;
-    for(const f of course.rails){
-      const gap=Math.max(f.s+f.on-p.s,p.s-f.s-f.off,0);
-      const across=Math.abs(f.x-p.x)-f.w/2;
-      side=Math.max(side,(1-T.MathUtils.smoothstep(gap,0,12))*(1-T.MathUtils.smoothstep(across,1,4)));
-    }
-    const speed=clamp(p.v/24,0,1), a=Math.atan(course.bend(p.s))+look.a+.32+side*1.04;
-    const distance=(tall?4.1:3.35)+speed*.42+Math.min(lastAir*.24,.8);
-    const flat=distance*Math.cos(look.e);
-    const ex=x-flat*Math.sin(a), ez=p.s-flat*Math.cos(a);
-    const floor=ground(ez,ex-course.centre(ez));
-    const dip=steady?0:p.impact*.14+p.ripple*.45;
-    const ey=Math.max(floor+.52,p.y+1.18-.92*side+Math.sin(look.e)*distance
-      +(ez-p.s)*course.pitch(p.s)-dip-Math.min(.8,lastAir*.25));
-    const lead=(1.45-1.22*side)*clamp(1-Math.abs(look.a),0,1);
-    return {eye:[ex,ey,ez],at:[x+course.bend(p.s)*lead,p.y+.92+course.pitch(p.s)*lead-dip*.22,p.s+lead],
-      k:12,fov:(tall?76:60)+speed*4};
+/* Someone riding behind you with a camera. They go over everything you went over, a moment later: still down on the ramp when you leave
+   the lip, so the lens looks up at you against the sky, then in the air themselves, looking down on you as you land.
+   This remembers the line you took, and how late the hand holding the camera is in tilting after you. */
+export function makeFollower(){
+  let log=[];
+  const f={tilt:null,
+    reset(){log=[];f.tilt=null;},
+    step(dt,p){
+      while(log.length&&log.at(-1)[0]>p.s-.02)log.pop();
+      if(log.length&&p.s-log.at(-1)[0]>4)log=[]; // moved somewhere else
+      log.push([p.s,p.y]);if(log.length>400)log.splice(0,100);
+      const to=tilting(p);
+      f.tilt=f.tilt===null?to:ease(f.tilt,to,p.surface==='air'?7:4.5,dt);
+    },
+    // How high you were when you passed `s`, or nothing if that was not seen.
+    at(s){
+      if(!log.length||s<log[0][0]||s>log.at(-1)[0])return null;
+      let lo=0,hi=log.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(log[m][0]<=s)lo=m;else hi=m;}
+      const [a,b]=[log[lo],log[hi]];return b[0]>a[0]?a[1]+(b[1]-a[1])*(s-a[0])/(b[0]-a[0]):a[1];
+    }};
+  return f;
+}
+// How far above your middle the lens points. Riding, it leaves room for what is coming. In the air you rise ahead of it and drop below it.
+const tilting=p=>p.surface==='air'?clamp(-.3-.12*(p.vy||0),-.95,.6):p.rail?0:.38;
+function filmer(p,course,ground,x,lastAir,look,tall,steady,trail){
+  // Behind you on snow and jumps. Along a rail, arc round to its side, then fall back on the runout.
+  // Use course coordinates so a switch or a swap never whips the lens around.
+  let side=0;
+  for(const f of course.rails){
+    const gap=Math.max(f.s+f.on-p.s,p.s-f.s-f.off,0);
+    const across=Math.abs(f.x-p.x)-f.w/2;
+    side=Math.max(side,(1-T.MathUtils.smoothstep(gap,0,12))*(1-T.MathUtils.smoothstep(across,1,4)));
   }
+  const speed=clamp(p.v/24,0,1), a=Math.atan(course.bend(p.s))+look.a+.24+side*1.12, mix=T.MathUtils.lerp;
+  const distance=mix(tall?4:3.9,tall?4.1:3.35,side)+speed*.42+Math.min(lastAir*.24,.8);
+  const flat=distance*Math.cos(look.e);
+  let ex=x-flat*Math.sin(a), ez=p.s-flat*Math.cos(a);
+  const under=(s,x)=>ground(s,x-course.centre(s)), floor=under(ez,ex);
+  const dip=steady?0:p.impact*.14+p.ripple*.45;
+  // Their height is yours when you were there. Without a memory of it, work your flight backwards until it meets the snow.
+  const t=(p.s-ez)/Math.max(3,p.v*Math.cos(p.turn));
+  const line=trail?.at(ez)??(p.surface==='air'?Math.max(under(ez,x),p.y-(p.vy||0)*t-4.905*t*t):under(ez,x));
+  const behind=clamp(line,p.y-2.6,p.y+2.6)+1.12;
+  const beside=p.y+.26+(ez-p.s)*course.pitch(p.s)-dip-Math.min(.8,lastAir*.25);
+  let ey=Math.max(floor+.52,mix(behind,beside,side)+Math.sin(look.e)*distance);
+  const lead=(1.45-1.22*side)*clamp(1-Math.abs(look.a),0,1);
+  // A hand is never quite still, and less so on rough snow. It goes by distance, so a replay looks the same every time.
+  const shake=steady?0:(p.surface==='air'?.6:1)*speed*(1-side), n=p.s;
+  ex+=shake*(.035*Math.sin(n*.31)+.018*Math.sin(n*.83+1));ey+=shake*(.028*Math.sin(n*.47+2)+.012*Math.sin(n*1.3));
+  const tilt=(trail?.tilt??tilting(p))*(1-side)*(tall?1:.7);
+  // Off a jump the aim stays on you, not on the slope ahead.
+  const slope=p.surface==='air'?0:course.pitch(p.s)*lead;
+  return {eye:[ex,ey,ez],at:[x+course.bend(p.s)*lead,p.y+.92+mix(slope,course.pitch(p.s)*lead,side)+tilt-dip*.22,p.s+lead],
+    k:12,fov:mix(tall?64:52,tall?76:60,Math.min(1,side*3))+speed*4,roll:shake*(.016*Math.sin(n*.19)+.008*Math.sin(n*.55+.7))};
+}
+// Where the chase cameras stand and what they aim at, in world metres.
+export function chase(view,p,course,ground,x,lastAir,look,tall,steady=false,trail=null){
+  if(view==='filmer'&&!p.foot)return filmer(p,course,ground,x,lastAir,look,tall,steady,trail);
   const [back0,up,ahead,aimY,k,lens]=SHOT[view]||SHOT.mid, fast=Math.min(1,p.v/24), bend=Math.atan(course.bend(p.s));
   const close=p.foot?.72:1, flat=(back0*close+(tall?.4:0)+fast*1.5*back0/6+Math.min(3,lastAir*.55)), back=flat*Math.cos(look.e);
   const way=bend+(p.foot?0:p.turn*.4)+look.a, lead=ahead*(p.foot?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4);

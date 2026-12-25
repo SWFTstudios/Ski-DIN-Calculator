@@ -216,14 +216,14 @@ float up_=vRest.y>.0?0.:tuck*(1.-(cloth<0.?0.:wear.z))*smoothstep(.0,hem,vRest.y
 transformed.y=mix(transformed.y,max(vRest.y,(-.05+.4*vRest.y))*tall,up_);if(position.z<0.)transformed.z*=1.-.6*up_*(1.-smoothstep(.05,.1,abs(vRest.x)));`).replace('#include <skinning_vertex>', `#include <skinning_vertex>
 { // Loose cloth hangs from the body, swings with its own weight, and ripples in the wind.
   bool low=cloth<0.;int side=position.x>0.?0:1;float d=wear.x,sleeve_=low?0.:wear.z*step(.01,vRest.y);
-  float leg_=low?smoothstep(.3,1.5,d):0.,cuff_=sleeve_*smoothstep(.25,1.1,d)*(1.-.75*smoothstep(1.6,2.,d)),skirt=low?0.:(1.-sleeve_)*smoothstep(.1,hem,vRest.y);
+  float leg_=low?smoothstep(.3,1.5,d):0.,cuff_=sleeve_*smoothstep(.25,1.1,d)*(1.-.75*smoothstep(1.6,2.,d)),skirt=low?1.-smoothstep(0.,.05,hem-vRest.y):(1.-sleeve_)*smoothstep(.1,hem,vRest.y);
   vec3 n_=normalize(objectNormal+1e-5);float under=max(0.,dot(n_,fall));
   transformed+=(side==0?cling[0]:cling[1])*leg_*(1.-.35*smoothstep(1.7,2.05,d));transformed+=(side==0?cling[2]:cling[3])*cuff_;transformed+=cling[4]*skirt;
   transformed+=fall*tall*under*(low?.017*smoothstep(.15,.6,d)*(1.-smoothstep(1.5,1.9,d)):.012*cuff_+.004*skirt);   // slack hangs under a bent knee or arm
   float loose=max(max(leg_,cuff_*.6),skirt),run=low||sleeve_>.4?d*5.:-vRest.y*22.,t=air.w;
   float wave=sin(run-t*15.+n_.x*2.2+float(side)*2.)*.6+sin(run*1.7-t*21.+n_.z*2.6)*.4;
-  transformed+=n_*wave*loose*tall*(.0022+.0125*air.x);transformed+=n_*loose*tall*(.006*air.x+.016*max(0.,air.z));       // fills with air on the way down
-  transformed+=vec3(transformed.z,0.,-transformed.x)*air.y*loose*.07;transformed.y+=air.z*loose*.028; }`);
+  transformed+=n_*wave*loose*tall*(.0022+.0155*air.x);transformed+=n_*loose*tall*(.006*air.x+.016*max(0.,air.z));       // fills with air on the way down
+  transformed+=vec3(transformed.z,0.,-transformed.x)*air.y*loose*.07;transformed.y+=air.z*(loose*.028+skirt*.03*tall); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + CLOTH)
       .replace('#include <color_fragment>', `#include <color_fragment>
 if(within>0.&&length(vViewPosition)<within&&vCloth>0.&&vWear.z<.93&&vRest.y>-.02)discard; // your own chest never blocks the helmet view
