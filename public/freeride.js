@@ -29,7 +29,7 @@ const ahead=f=>f.s+f.off;
 export function spawn(course,s=0,x=0){
   return {level:'advanced',board:false,goofy:false,kg:84,tall:1,flick:false,gripTimer:0,approach:null,flex:.26,reach:0,airTime:0,sway:0,arm:.35,
     s,x,y:course?course.height(s,x):0,v:0,vy:0,turn:0,rate:0,grade:0,load:1,lie:0,going:false,heading:0,yaw:0,pitch:0,spin:0,flip:0,
-    surface:'snow',rail:null,slideTime:0,centerTime:0,review:null,reviewTime:0,settleYaw:0,pressure:0,padPressure:0,pressV:0,pressTime:0,loaded:0,
+    surface:'snow',rail:null,slideTime:0,centerTime:0,review:null,reviewTime:0,settleYaw:0,pressure:0,padPressure:0,pressV:0,sitBack:0,pressTime:0,loaded:0,
     pivotTurn:0,pivotRate:0,railFlight:null,float:false,swap:null,buzz:0,ripple:0,shock:0,
     soft:0,sink:0,stopping:'',slash:0,plow:0,slashSide:1,check:0,pullTime:0,pullMost:0,
     touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
@@ -165,7 +165,7 @@ export function doubleTap(p){
 
 
 function announce(p,msg){p.msg=msg;p.ttl=1.65;}
-const power=p=>(2.25+.95*clamp(p.spring+.85*p.crouch,0,1.2)+.42*Math.abs(p.press))*(p.loose?.65:1);
+const power=p=>(2.25+.95*clamp(p.spring+.85*p.crouch,0,1.2)+.42*Math.abs(p.press)+(p.board?0:.25*p.sitBack))*(p.loose?.65:1);
 // How long until the skis touch down, and how steep it is there.
 export function landing(p,course){
   const vs=p.v*Math.cos(p.turn), vx=p.v*Math.sin(p.turn);
@@ -270,7 +270,11 @@ function pressure(p,dt){
   // A damped transfer from boot pressure to the loaded edge.
   p.pressV+=dt*(165*(target-p.press)-21*p.pressV);
   p.press=clamp(p.press+dt*p.pressV,-1,1);
+  // On the tail, the last of the stick's travel sits you further back and bends the skis more, whichever way the press was started.
+  p.sitBack=follow(p.sitBack,target<-.2&&p.press<-.3?clamp((-p.gas-.5)/.45,0,1):0,target<0?6:12,dt);
   if(p.surface==='air')return;
+  // While an end is loaded the stick moves your weight and never brakes. Still back when the press is over, it gets a moment before it does.
+  if(!p.done&&(Math.abs(target)>.2||Math.abs(p.press)>.3||Math.abs(p.pivotTurn)>.05)&&p.gas<=-.25){p.gasReady=false;p.gasWait=0;}
   if(p.rail){
     if(Math.abs(p.press)>.64){
       p.pressTime+=dt;
@@ -1068,8 +1072,9 @@ export function animateRide(p,r,course){
   // A sideways press contacts the narrow steel directly under the loaded
   // foot. The lower tip can hang below the top, unlike a press on snow.
   pose.crossRail=rail?Math.abs(lateral)*clamp(1-p.rail.w/1.3,0,1):0;
-  const onNose=board?0:Math.max(0,weight)*(1-pose.crossRail);
-  pose.arms+=.22*(Math.abs(weight)-onNose);
+  pose.sitBack=p.sitBack;
+  const held=board?0:weight*(1-pose.crossRail); // standing on the bent end of the skis: + the nose, - the tail
+  pose.arms+=.22*Math.abs(weight-held);
   // The upper body follows a correction more slowly than the feet.
   if(rail&&!board){
     const catchUp=clamp(p.tipV*.12,-.26,.26);
@@ -1099,9 +1104,9 @@ export function animateRide(p,r,course){
   pose.look+=counter*1.4+m.lead*.7;
   pose.twist+=m.lead;
   pose.hipX+=board?side*weight*.119:0;
-  pose.shift=board?0:(weight-onNose)*.15;
+  pose.shift=board?0:(weight-held)*.15;
   // Holding it is a balancing act: the chest keeps rocking a little to stay over the bend in the skis.
-  pose.lean+=board?0:(weight-onNose)*.12+onNose*(.035*Math.sin(p.sway*1.9)+.02*Math.sin(p.sway*3.1));
+  pose.lean+=board?0:(weight-held)*.12+held*(.035*Math.sin(p.sway*1.9)+.02*Math.sin(p.sway*3.1));
   pose.tilt-=board?side*weight*.21:0;
   if(!board&&p.skiFlex){
     pose.flexion=[p.skiFlex.left,p.skiFlex.right];
@@ -1208,7 +1213,7 @@ export function animateRide(p,r,course){
   if(air)orient(r,p.yaw,p.pitch,p.axis);else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);
   lay(r,bend,p.lie,p.turn,(air&&!p.pipe?0:rail?-p.tip*.34:-lean)-1.15*sit*p.downSide,dig,p.wall||0);
   // Slide the equipment under the hips toward the contact patch as it loads.
-  const shift=(board?.31:.225)*(weight-onNose)+(onNose?r.bite(pose):0);
+  const shift=(board?.31:.225)*(weight-held)+r.bite(pose);
   if(p.wall){ // on the wall of a halfpipe, up is off the wall
     const a=-shift*Math.sin(p.yaw), up=.22*sit-p.sink+swim, z=-shift*Math.cos(p.yaw), cw=Math.cos(p.wall), sw=Math.sin(p.wall), h=a*sw+up*cw, cl=Math.cos(p.lie), sl=Math.sin(p.lie);
     r.root.position.set(p.x+(course?course.centre(p.s):0)+a*cw-up*sw,p.y+h*cl-z*sl,p.s+h*sl+z*cl);
