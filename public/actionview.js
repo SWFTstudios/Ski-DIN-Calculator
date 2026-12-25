@@ -3,6 +3,7 @@
    frames is in one `mem`, so a replay can start anywhere: make a new one with `memory()`, or pass `cut`. */
 import * as T from './vendor/three-0.170.0.module.min.js';
 import './actioncam.js';
+import './selfie.js';
 import {firstPerson,makeMovers,MOVED,MOVERS} from './views.js';
 import {shake} from './headcam.js';
 const CAM=globalThis.ACTIONCAM, V=(...a)=>new T.Vector3(...a), {clamp,smoothstep,degToRad}=T.MathUtils;
@@ -96,6 +97,42 @@ export function aim(cam,r,p,course,s,mem,eyes,look,dt,{cut=false,calm=false,grou
   cam.updateMatrixWorld();
 }
 
+/* The 360 camera on your own pole, filmed again afterwards. `eye` is where the hand, the arm and the pole really put it. The camera saw every
+   way at once, so only the direction and the lens are chosen here: `k` is one framing from SELFIE.at plus {cam, track, horizon, steady}. */
+const aimAt=V(), lift=V();
+export function aimSelf(cam,eye,r,p,course,k,mem,dt,{cut=false}={}){
+  const P=SELFIE.PROFILES[k.cam]||SELFIE.PROFILES.flow;dt=Math.max(0,dt);
+  if(!eye){r.spin.getWorldPosition(b);eye=b.add(up.set(0,.4,1.4));}
+  cam.position.copy(eye);
+  // At the chest, between the hips and the head, however far you are folded.
+  r.spin.getWorldPosition(aimAt);r.head.getWorldPosition(lift);aimAt.lerp(lift,.45);
+  const way=Math.atan(course.bend(p.s))+(p.foot?p.yaw:p.turn), slope=Math.atan(course.pitch(p.s+2));
+  a.subVectors(aimAt,cam.position).normalize();if(k.track===false)a.set(Math.sin(way)*Math.cos(slope),Math.sin(slope),Math.cos(way)*Math.cos(slope));
+  // Steadying is done in the software of these cameras. The view has its own swing: it keeps turning at the speed you spin, so it never falls
+  // behind, and smooths out every knock. Off, it follows at once.
+  if(cut||!mem.dir||mem.track!==k.track){mem.dir=a.clone();mem.spin=V();mem.roll=0;mem.az=null;mem.t=0;mem.track=k.track;}
+  else if(dt>0){if(k.steady===false)mem.dir.copy(a);else{
+    const w=1/P.hold;let left=dt;
+    while(left>1e-6){const h=Math.min(left,1/90);left-=h;lift.crossVectors(mem.dir,a);mem.spin.addScaledVector(lift,w*w*h);b.copy(mem.spin).addScaledVector(lift,1.7*w).multiplyScalar(h);const by=b.length();if(by>1e-7)mem.dir.applyAxisAngle(b.divideScalar(by),by);}
+    const off=mem.dir.angleTo(a);if(off>.3)mem.dir.lerp(a,1-.3/off).normalize(); // you never leave the middle by more than this
+  }}
+  mem.t+=dt;const f=mem.dir, el=Math.asin(clamp(f.y,-1,1)), az=Math.hypot(f.x,f.z)>1e-4?Math.atan2(-f.x,-f.z):mem.az||0;
+  // Passing over or under you, the level view would snap half a turn round. It rolls through instead and rights itself.
+  if(mem.az!==null&&dt>0){const d=Math.atan2(Math.sin(az-mem.az),Math.cos(az-mem.az));mem.roll+=d*Math.sin(el)*smoothstep(Math.abs(Math.sin(el)),.75,.97);mem.roll=Math.atan2(Math.sin(mem.roll),Math.cos(mem.roll))*Math.exp(-dt*4);}
+  mem.az=az;
+  const pitch=degToRad(k.pitch||0), e=clamp(el*(1-Math.abs(pitch)/(Math.PI/2))+pitch,-Math.PI/2,Math.PI/2);
+  cam.quaternion.setFromAxisAngle(Y,az-degToRad(k.yaw||0)).multiply(q.setFromAxisAngle(X,e));
+  let roll=mem.roll;
+  if(k.horizon===false||k.steady===false){ // the picture tips the way the body holding the camera does
+    lift.set(0,1,0).transformDirection(r.spin.matrixWorld).applyQuaternion(q2.copy(cam.quaternion).invert());
+    const flatly=Math.hypot(lift.x,lift.y);if(flatly>.05)roll=Math.atan2(-lift.x,lift.y)*(k.horizon===false?1:.35)*Math.min(1,flatly*2);
+  }
+  cam.quaternion.multiply(q.setFromAxisAngle(Z,roll-degToRad(k.roll||0)));
+  if(k.steady===false)shake(cam,{t:mem.t,buzz:p.surface==='air'||p.foot?0:Math.min(1.4,p.buzz+p.v/45),hits:[],step:0});
+  mem.shot=Object.assign(mem.shot||{...CAM.START,camera:'x6',lens:'mega',mount:'front',look:'natural',stable:'on',fps:0,wet:false},{self:k,grade:P.grade,sharp:P.sharp,ev:P.grade.ev});
+  cam.updateMatrixWorld();
+}
+
 /* ---------- the picture ----------
    No single flat view can see 150 degrees, so the scene is drawn as one, two or six flat views and the lens is bent from those.
    Then the shutter, sharpening, colour and grain go on in one last pass. */
@@ -183,16 +220,17 @@ export function makeActionLens(gl){
         gl_FragColor=vec4(clamp(c,0.,1.),1.);
       }`});
   const draw=(material,to)=>{quad.material=material;gl.setRenderTarget(to);gl.render(scene2,flat);gl.setRenderTarget(null);};
-  let atlas,sheet,tiles=[],key='',o,clock=0;
+  let atlas,sheet,tiles=[],key='',keyed='',o,clock=0;
   const thenQ=new T.Quaternion(),thenP=V();let before=false;
   function ready(s,quality){
-    gl.getDrawingBufferSize(size);const screen=size.x/size.y,k=[s.camera,s.lens,s.stable,s.zoom,s.frame,size.x,size.y,quality].join();if(k===key)return;key=k;
-    o=CAM.optics(s,screen);tiles=plan(o);shared.lens.value.set(o.w,o.h,o.k,0);shared.bend.value.set(o.ax,o.ay);shared.box.value.fromArray(o.box);
+    gl.getDrawingBufferSize(size);const screen=size.x/size.y,k=[s.camera,s.lens,s.stable,s.zoom,s.frame,size.x,size.y,quality,s.self?.fov,s.self?.bend].join();if(k===key)return;const moving=!!s.self&&keyed===[size.x,size.y].join();keyed=s.self?[size.x,size.y].join():'';key=k;
+    o=s.self?SELFIE.optics(s.self,screen):CAM.optics(s,screen);tiles=plan(o);shared.lens.value.set(o.w,o.h,o.k,0);shared.bend.value.set(o.ax,o.ay);shared.box.value.fromArray(o.box);
     // As many pixels as the middle of the picture needs, within what the chip can take.
-    const cols=tiles.length>3?3:tiles.length,rows=Math.ceil(tiles.length/cols),need=size.x*o.box[0]/2/(o.w*o.ax)*(tiles.length>1?.85:1)*(CAM.LENS[s.lens].kind==='planet'?1.6:1);
+    const cols=tiles.length>3?3:tiles.length,rows=Math.ceil(tiles.length/cols),need=size.x*o.box[0]/2/(o.w*o.ax)*(tiles.length>1?.85:1)*(CAM.LENS[s.lens].kind==='planet'||s.self?.fov>200?1.6:1);
     let w=Math.max(...tiles.map(t=>t.r-t.l))*need,h=Math.max(...tiles.map(t=>t.t-t.b))*need;
     const most=size.x*size.y*(tiles.length>2?2.2:1.5)*quality*quality,shrink=Math.min(1,Math.sqrt(most/(w*h*tiles.length)),gl.capabilities.maxTextureSize/(w*cols),gl.capabilities.maxTextureSize/(h*rows));
     w=Math.max(16,Math.floor(w*shrink));h=Math.max(16,Math.floor(h*shrink));
+    if(s.self){const n=64;w=Math.min(Math.ceil(w/n)*n,Math.floor(gl.capabilities.maxTextureSize/cols));h=Math.min(Math.ceil(h/n)*n,Math.floor(gl.capabilities.maxTextureSize/rows));} // a slow zoom would otherwise ask for new memory on every picture
     if(!atlas){
       atlas=new T.WebGLRenderTarget(w*cols,h*rows,{samples:Math.min(4,gl.capabilities.maxSamples),colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(w*cols,h*rows,T.UnsignedIntType)});
       sheet=new T.WebGLRenderTarget(size.x,size.y,{type:T.HalfFloatType,depthBuffer:false});
@@ -200,7 +238,7 @@ export function makeActionLens(gl){
     atlas.setSize(w*cols,h*rows);sheet.setSize(size.x,size.y);atlas.scissorTest=true;
     const u=bent.uniforms;u.grid.value.set(cols,rows);u.count.value=tiles.length;u.texel.value.set(.6/w,.6/h);u.shape.value=o.shape;
     tiles.forEach((t,i)=>{t.x=i%cols*w;t.y=Math.floor(i/cols)*h;t.w=w;t.h=h;u.face.value[i].setFromMatrix4(m.makeRotationFromQuaternion(q.copy(t.q).invert()));u.edge.value[i].set(t.l,t.b,t.r,t.t);});
-    before=false;
+    if(!moving)before=false;
   }
   /* riders: as in makeLens, you first. `amount` is how much shutter blur the ride allows, 0 to 1. `dust` is the snow in the air, whose flakes are sized for a flat lens.
      `rate` is how fast time runs. Asked for 24 or 30 frames a second it holds each picture until the next is due. */
@@ -221,7 +259,7 @@ export function makeActionLens(gl){
       gl.shadowMap.autoUpdate=shadows;if(dust)dust.material.size=flake;gl.setRenderTarget(null);
       const u=bent.uniforms;u.image.value=atlas.texture;u.depth.value=atlas.depthTexture;u.range.value.set(near,far);u.wet.value=s.wet?mem.wet:0;
       draw(bent,sheet);
-      const f=finish.uniforms,L=CAM.LOOK[s.look],lapse=mem.since,open=held??CAM.shutter(s)*rate; // a replay can set the shutter for the whole video
+      const f=finish.uniforms,L=s.grade||CAM.LOOK[s.look],lapse=mem.since,open=held??CAM.shutter(s)*rate; // a replay can set the shutter for the whole video
       mem.since=0;clock=(clock+17.31)%997;
       f.image.value=sheet.texture;f.px.value.set(1/size.x,1/size.y);f.shape.value=size.x/size.y;f.seed.value=clock;
       f.reach.value=!cut&&before&&lapse>0?amount*Math.min(1.2,open/lapse):0;if(f.reach.value<.01)f.reach.value=0;
@@ -230,7 +268,7 @@ export function makeActionLens(gl){
       // Set the camera warmer than the light and the picture turns orange, cooler and it turns blue.
       const warm=s.wb?clamp((s.wb-5600)/5600,-.6,.8):0,e=2**(s.ev*.7);
       f.gain.value.set(e*L.tint[0]*(1+.34*warm),e,e*L.tint[1]*(1-.42*warm));
-      f.grade.value.set(L.c,L.s,L.lift,L.split||0);f.hdr.value=s.look==='hdr'?1:0;
+      f.grade.value.set(L.c,L.s,L.lift,L.split||0);f.hdr.value=s.grade?s.grade.open:s.look==='hdr'?1:0;
       f.sharp.value={low:0,medium:.55,high:1.5}[s.sharp];f.grain.value=.012*Math.sqrt(s.iso/100)-.006;f.rim.value=CAM.LENS[s.lens].kind==='flat'?0:.0035;
       thenQ.copy(cam.quaternion);thenP.copy(cam.position);before=true;movers.keep(riders);
     }
