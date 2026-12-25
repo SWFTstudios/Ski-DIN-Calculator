@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {measure,calibrate,valid,moveBody,applyBody,standard} from '../public/motion.js';
+import {measure,calibrate,valid,moveBody,applyBody,recovery,standard} from '../public/motion.js';
 import {spawn,advance} from '../public/freeride.js';
 import {plainSlope} from '../public/course.js';
 import {makeTape,makePlayer} from '../public/replay.js';
@@ -26,6 +26,13 @@ test('Contact loads the legs before the chest and settles to rest',()=>{
   assert.ok(p.absorb<capture.depth&&p.fold>fold);
   moveBody(p,.6);
   assert.equal(p.absorb,0);assert.equal(p.fold,0);
+});
+test('A bigger landing takes longer to stand up from, a small one is quick, and marked timing is left alone',()=>{
+  const up=(force,capture)=>{const p=Object.assign(spawn(course),{touchForce:force,touchAge:0,capture});let t=0;do{moveBody(p,1/120);t+=1/120;}while(p.absorb>0&&t<2);return t;};
+  assert.ok(up(.2)<.6&&up(1.25)>.8&&up(1.25)<.9);
+  assert.ok(up(.6)>up(.2)&&up(1.25)>up(.6));
+  assert.ok(Math.abs(up(1.25,capture)-up(.2,capture))<.01);
+  assert.ok(recovery(0)>standard.peak);
 });
 test('Personal motion changes the pose, preserves the line and records for playback',()=>{
   const land=()=>Object.assign(spawn(course,50),{going:true,surface:'air',v:12,vy:-6,airTime:.6,y:course.height(50,0)+.01});
