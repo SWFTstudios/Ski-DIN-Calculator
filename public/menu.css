@@ -1,0 +1,97 @@
+/* The pause menu, the filter sheet, and how the game fits a phone held either way. Loaded last, so it has the final word. */
+#sheet:focus,#menuPage:focus{outline:none}
+
+/* Pause menu: on a phone it fills the screen, one short page at a time */
+#sheet:has(.pauseMenu){color-scheme:dark;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0;padding:0;overflow:hidden;color:var(--ink)}
+.pauseMenu{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.menuHead{display:flex;align-items:center;gap:8px;padding:10px 14px}
+.pauseMenu .menuHead h2{flex:1;margin:0;font-size:26px;font-weight:700}
+.menuHead button{width:44px;height:44px;padding:0;border-radius:50%;font-size:17px;flex:none}
+#menuTitle,.inPage .menuHead h2 span:first-child{display:none}.inPage #menuTitle{display:inline}
+#speed{display:block;margin-top:12px;text-align:center}
+#menuBack{display:none;font-size:28px;line-height:1;padding-bottom:4px}
+.menuHome,.menuPage{grid-area:2/1;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 20px}
+.pauseMenu .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.menuHome>.two{margin-bottom:14px}.menuHome>.two button{min-height:54px;font-size:17px}
+.menuHome nav{display:grid}
+.menuHome nav button{display:flex;align-items:center;gap:12px;min-height:54px;padding:6px 2px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}
+.menuHome nav button:last-child{border-bottom:0}
+.menuHome nav b{flex:none;font-size:17px;font-weight:600}
+.menuHome nav small{flex:1;font-size:14px;font-weight:500;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.menuHome nav button::after{content:"";flex:none;width:8px;height:8px;margin-right:4px;border:solid var(--soft);border-width:2px 2px 0 0;rotate:45deg}
+.menuPage{display:none;align-content:start;gap:18px}
+.menuPage>h3{display:none}.menuPage>small{margin-top:-10px;font-size:14px;line-height:1.4}.menuPage>small:empty{display:none}
+.menuPage p{margin:0;line-height:1.5}.menuPage p+p{margin-top:10px}
+.menuPage>label{display:grid;gap:6px;font-size:15px;font-weight:600}.menuPage>button,.menuPage>.btn{min-height:50px;justify-content:center;border:1px solid var(--line);color:var(--ink)}
+.menuPage>button.main{color:#fff}
+.menuPage ol{display:grid;gap:12px;counter-reset:step}.menuPage li{position:relative;padding-left:32px;counter-increment:step}.menuPage li::before{content:counter(step);position:absolute;left:4px;font-weight:700;color:var(--hot)}
+.menuPage details{margin-top:-18px;padding:0 0 4px}.menuPage details:first-of-type{border-top:0}.menuPage details p{padding-bottom:12px}
+.pauseMenu.inPage .menuHome{display:none}.pauseMenu.inPage .menuPage{display:grid}.pauseMenu.inPage #menuBack{display:block}
+.choice legend{font-size:15px;font-weight:600;margin-bottom:6px}
+.choice>div{display:flex;flex-wrap:wrap;gap:6px}
+.choice button{flex:1 1 auto;min-width:84px;min-height:46px;padding:6px 12px;font-size:15px}
+.choice [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#matchPanel{gap:12px}
+
+/* With room to the side, the list and the page share the screen */
+@media(min-width:900px),(orientation:landscape) and (min-width:560px){
+  .pauseMenu,.pauseMenu.inPage{grid-template-columns:minmax(250px,2fr) 3fr}
+  .menuHead{grid-column:1/-1}
+  .pauseMenu.inPage .menuHome{display:block}.pauseMenu .menuPage{display:grid;grid-area:2/2;border-left:1px solid var(--line);padding-left:20px}
+  .pauseMenu.inPage #menuBack,.inPage #menuTitle{display:none}.inPage .menuHead h2 span:first-child{display:inline}
+  .menuHome nav button{padding-inline:10px;border:0;border-radius:10px}.menuHome nav [aria-current=true]{background:var(--pale)}
+  .menuHome nav button::after{display:none}
+}
+@media(min-width:900px) and (min-height:561px){
+  #sheet:has(.pauseMenu){width:min(880px,92vw);height:min(660px,88dvh);margin:auto;border-radius:12px}
+  .menuHead{padding:18px 22px 12px}.menuHome,.menuPage{padding:4px 22px 22px}.pauseMenu .menuHead h2{font-size:32px}
+}
+@media(orientation:landscape) and (max-height:560px){
+  .menuHead{padding:4px 14px}.pauseMenu .menuHead h2{font-size:21px}
+  .menuHome>.two{margin-bottom:6px}.menuHome>.two button{min-height:46px;font-size:16px;padding:6px 8px}.menuHome nav button{min-height:44px}.menuHome nav b{font-size:16px}
+  .menuPage{gap:14px}
+}
+
+/* Filters: one line for each kind, swipe along it */
+.filterSheet{display:grid;gap:14px}.filterSheet .brand button{min-height:44px;border:0;background:none;color:var(--link);padding:0 4px}
+.filterSheet legend{font-size:14px;font-weight:600;color:var(--soft)}
+.filterSheet .chips{margin:6px -18px 0;padding:0 18px 2px}
+.filterSheet .apply{position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom,0px));margin:0 -18px calc(-22px - env(safe-area-inset-bottom,0px));padding:12px 18px calc(16px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+.filterSheet .apply button{width:100%;min-height:50px}
+
+/* Trick library: the chips name themselves, so the list starts higher */
+@media(max-width:899px){
+  #typesName,#placesName{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+  #types{margin-top:14px}#places{margin-top:8px}
+  #upnext button{padding:14px 16px;gap:4px}#upnext strong{font-size:21px}
+}
+
+/* Ride screen. One button pauses and opens the menu. Camera and recording stay together, out of the rider's way. */
+@media(max-width:899px){#v-ride header{justify-content:space-between}.telemetry{max-width:none}}
+#v-ride #rec #cycleView{position:static;translate:none;display:flex;min-height:44px;padding:0 14px;font:600 14px Archivo,system-ui}
+.keys #v-ride #rec #cycleView,body:not(.keys) #v-ride:not(.paused) #pause{display:none}
+#v-ride #rec #camSet:not([hidden]){position:static;display:flex;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%}
+.keys #v-ride #rec #camSet{display:none}
+@media(min-width:900px){#sheet:has(.filterSheet){padding-bottom:0}.filterSheet .apply{bottom:0;margin-bottom:0;padding-bottom:28px}}
+@media(orientation:landscape) and (max-height:560px){
+  #v-ride{--in:max(12px,env(safe-area-inset-left));--out:max(12px,env(safe-area-inset-right))}
+  /* everything on one line along the top: back, what you're doing, speed, recording, camera, menu */
+  body[data-view=ride] .dock{display:none}
+  #v-ride header{--safe:max(6px,env(safe-area-inset-top));justify-content:space-between;padding:var(--safe) var(--out) 0 var(--in)}
+  #v-ride header button{width:44px;height:44px}#v-ride :is(header button,.telemetry,#rec button){border-radius:22px}#v-ride #exitRide{display:block}
+  #v-ride .telemetry{position:absolute;left:50%;top:var(--safe);translate:-50% 0;flex:none;width:176px;height:44px;padding:0 8px;gap:5px}.telemetry b{font-size:19px}.telemetry span{font-size:11px}
+  #v-ride #rideHelp{margin-left:auto}
+  #v-ride #runInfo{position:absolute;top:var(--safe);left:calc(var(--in) + 52px);translate:none;margin:0;max-width:calc(50% - 150px - var(--in));min-height:44px;display:grid;align-content:center;text-align:left;padding:4px 12px;border-radius:22px}
+  #surface{font-size:14px;line-height:1.2}#called{font-size:13px;line-height:1.2}
+  #rec,#v-ride #rec{top:var(--safe);right:calc(var(--out) + 50px);flex-flow:row wrap;justify-content:flex-end;width:170px}
+  #v-ride.paused #rec{right:calc(var(--out) + 100px)}
+  #rec #recDot{order:1}#rec #cycleView{order:2}#rec #camSet{order:3}#rec #recWatch{order:4}
+  #v-ride #rec button{padding:0 11px;font-size:13px}#v-ride #rec #camSet{padding:0}
+}
+/* A phone on its side has little height, so the tab bar slims down */
+@media(orientation:landscape) and (max-height:560px) and (max-width:899px){
+  :root{--dock:calc(44px + env(safe-area-inset-bottom,0px))}
+  .dock a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;font-size:14px}.dock svg{width:20px;height:20px}
+}
+/* On the Home Screen there are no browser bars, so keep clear of the camera cutout ourselves */
+@media(max-width:899px){#v-tricks,#v-trick,#v-me,#v-u{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}}
