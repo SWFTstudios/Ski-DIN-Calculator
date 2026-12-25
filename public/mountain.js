@@ -122,7 +122,10 @@ float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           // Sun on snow is a warm white. Shade is a soft grey blue, never as blue as the sky that lights it.
           reflectedLight.directDiffuse*=vec3(1.16,1.13,1.08);reflectedLight.indirectDiffuse*=vec3(.90,.86,.80);
-          reflectedLight.directSpecular+=glitter(vSnow,normalize(vViewPosition))*reflectedLight.directDiffuse;`); };
+          reflectedLight.directSpecular+=glitter(vSnow,normalize(vViewPosition))*reflectedLight.directDiffuse;`)
+        .replace('#include <opaque_fragment>', `// Slopes that face the sun ease towards white, so their texture still shows.
+          outgoingLight=mix(outgoingLight,.68+.32*(1.-exp((.68-outgoingLight)/.32)),step(.68,outgoingLight));
+          #include <opaque_fragment>`); };
     m.customProgramCacheKey = () => 'snow'; return m; };
   return snowMats = [mat(cord, .42, 0), mat(powder, .8, 1)];
 }
