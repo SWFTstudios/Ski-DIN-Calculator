@@ -2,6 +2,7 @@
    Axes: +z downhill, +y up. In body space the chest faces +z and the rider's left is +x. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { sculpt, clothe, BONES, SPINE } from './body.js';
+import { ready, cutCloth, TOPS, LOWS } from './tailor.js';
 import { hat, soft, extras } from './wear.js';
 import { LOOK, makeHead, mirror, mitt, hood, boot, binding, plank, graphic, pole } from './kit.js';
 import { weight, chase, pendulum } from './flow.js';
@@ -71,6 +72,9 @@ export const lay = (r, bend, lie, turn, lean, dig = 0) => r.root.quaternion.setF
 
 /* ---------- body ---------- */
 // The parts of the back from the bottom up: bone, share of the bend, share of the twist.
+// Where every bone sits in the pose the draped clothes were cut in: legs a little apart, arms half out.
+const bindPose = (L, R) => { const at = (x, y, a) => new THREE.Matrix4().makeRotationZ(a).setPosition(x, y, 0), up = y => new THREE.Matrix4().setPosition(0, y, 0), leg = .2, arm = .85, sh = R.sh * 1.12, S = Math.sin, K = Math.cos;
+  return [up(0), up(0), at(R.hipW, 0, leg), at(-R.hipW, 0, -leg), ...[1, -1].map(s => at(s * (R.hipW + S(leg) * L.thigh), -K(leg) * L.thigh, s * leg)), ...[1, -1].map(s => at(s * sh, L.torso * .88, s * arm)), ...[1, -1].map(s => at(s * (sh + S(arm) * L.up), L.torso * .88 - K(arm) * L.up, s * arm)), up(SPINE[1] * L.torso), up(SPINE[2] * L.torso), up(L.torso)]; };
 const BACK = [[0, 0, 0], [10, .4, .18], [11, .72, .6], [1, 1, 1]];
 export function makeRider(o) {
   const H = clamp(o.cm || 175, 90, 215) / 100, kg = clamp(o.kg || 74, 15, 200), g = clamp(Math.sqrt(kg / (H * H) / 23), .84, 1.4), board = o.sport === 'board';
@@ -83,6 +87,9 @@ export function makeRider(o) {
   const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf']) if (o[k]) C[k] = o[k];
   const painted = mats.painted = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#2a2e33', shininess: 22 }), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
   const L = { thigh: .235 * H, shin: .245 * H, torso: .3 * H, up: .175 * H, fore: .145 * H }, R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .092 * H * Math.sqrt(g) };
+  // Draped clothes, if this outfit has them and they have loaded. Anything else wears the older sculpted ones.
+  const cowled = C.hat === 'hood', topCut = TOPS.includes(C.cut) && (cowled ? 'shell' : 'hoodie'), lowCut = LOWS[o.leg] || 'baggy', draped = o.draped !== false && topCut && ready(topCut, lowCut); if (draped) R.sh = .1 * H * Math.sqrt(g);
+  const hooded = draped && cowled;
 
   const isBoard = board, kit = [], kept = m => (kit.push(m), m), gearG = [new THREE.Group(), new THREE.Group()], base = board ? .075 : .085, foot = clamp((o.bsl || 310) / 1000, .2, .38);
   // Cache the unloaded profile once. Flex only the shovel and tail outside
@@ -153,17 +160,23 @@ export function makeRider(o) {
   });
 
   /* one smooth body, bent by bones */
-  const { geo: skin, kinds, bind } = sculpt(H, g, L, R, C.cut, C.legs), glow = {}, air = { value: new THREE.Vector4() }, within = { value: 0 }, cling = { value: Array.from({ length: 5 }, () => V()) }, fall = { value: V(0, -1, 0) }, tuck = { value: 0 };
-  const dress = kinds.map(k => { const m = mats['b' + k] = clothe(C, C.mask, k, air, within, cling, fall, tuck); (glow[k] ||= []).push(m); return m; });
-  const bones = BONES.map(() => new THREE.Bone()), suit = new THREE.SkinnedMesh(skin, dress); bones.forEach(b => body.add(b)); suit.frustumCulled = false; body.add(suit);
-  suit.bind(new THREE.Skeleton(bones, bind.map(m => m.clone().invert())), new THREE.Matrix4());
+  const air = { value: new THREE.Vector4() }, within = { value: 0 }, cling = { value: Array.from({ length: 5 }, () => V()) }, fall = { value: V(0, -1, 0) }, tuck = { value: 0 }, fold = { value: [0, 0, 0, 0, 0] }, glow = {};
+  const bones = [...BONES, 'head'].map(() => new THREE.Bone()); bones.forEach(b => body.add(b)); let skin = null, skeleton;
+  if (draped) {
+    skeleton = new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
+    const cutTop = cutCloth(topCut, H, g), over = cutTop.hem; for (const name of [lowCut, topCut]) { const piece = name === topCut ? cutTop : cutCloth(name, H, g), m = clothe(C, C.mask, piece.kind === 'top' ? 'core' : 'hips', air, within, cling, fall, tuck, { ...piece, fold, over }), x = new THREE.SkinnedMesh(piece.geo, m); mats['draped' + name] = m; geos.push(piece.geo);
+      for (const k of piece.kind === 'top' ? ['core', 'shoulders', 'arms'] : ['hips', 'thighs', 'knees', 'shins']) (glow[k] ||= []).push(m); x.frustumCulled = false; body.add(x); x.bind(skeleton, new THREE.Matrix4()); }
+  }
+  if (!draped || C.extras.length) { const made = sculpt(H, g, L, R, C.cut, C.legs); skin = made.geo;
+    if (!draped) { const dress = made.kinds.map(k => { const m = mats['b' + k] = clothe(C, C.mask, k, air, within, cling, fall, tuck); (glow[k] ||= []).push(m); return m; }), suit = new THREE.SkinnedMesh(skin, dress); suit.frustumCulled = false; body.add(suit);
+      skeleton = new THREE.Skeleton(bones.slice(0, BONES.length), made.bind.map(m => m.clone().invert())); suit.bind(skeleton, new THREE.Matrix4()); } }
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
   const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + .092 * H; head.scale.setScalar(.82);
   const made = makeHead(H, C, soft(C)), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
   const face = solid(made.face, head), lid = solid(made.lid, head), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
-  if (over && C.hat === 'hood') solid(over, head, mats.cowl = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#10141c', shininess: 8, side: THREE.DoubleSide }));
-  (glow.shoulders ||= []).push(solid(hood(H, L.torso / H, C), torso, mats.hood = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#10141c', shininess: 8, side: THREE.DoubleSide })).material);
+  if (over && cowled && !hooded) solid(over, head, mats.cowl = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#10141c', shininess: 8, side: THREE.DoubleSide }));
+  if (!hooded) (glow.shoulders ||= []).push(solid(hood(H, L.torso / H, C), torso, mats.hood = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#10141c', shininess: 8, side: THREE.DoubleSide })).material);
   // what they carry: some of it fixed to the chest or hat, some of it swinging behind
   const load = C.extras.length ? extras(H, L.torso / H, C, skin) : {}, carried = [], swing = new THREE.Group(); swing.position.set(0, L.torso + .02 * H, -.118 * H * Math.sqrt(g)); torso.add(swing); const wagger = new THREE.Group(); wagger.position.set(.012 * H, -.055 * H, -.115 * H * g); bones[0].add(wagger);
   if (load.body) carried.push(solid(load.body, torso)); if (load.head) solid(load.head, head); for (const [geo, to] of [[load.sway, swing], [load.tail, wagger]]) if (geo) carried.push(solid(geo, to, mats.sway ||= new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#10141c', shininess: 8, side: THREE.DoubleSide })));
@@ -269,6 +282,7 @@ export function makeRider(o) {
     });
     torso.rotation.copy(bent); torso.position.copy(stem).sub(swingD.set(0, SPINE[3] * L.torso, 0).applyQuaternion(torso.quaternion)); bones[1].position.copy(torso.position);
     head.rotation.set(clamp(-lean * .96, -1.05, .8) + (p.nod || 0) - o.nod, look + o.look, -tip * .8);
+    if (draped) { const b = bones[12]; b.quaternion.copy(torso.quaternion).multiply(head.quaternion); b.position.copy(head.position).applyQuaternion(torso.quaternion).add(torso.position).sub(swingD.set(0, head.position.y - L.torso, 0).applyQuaternion(b.quaternion)); }
     torso.updateMatrix(); chestTurn.copy(torso.quaternion).invert();
     const at = (x, y, z) => V(x, y, z).applyMatrix4(trunk), arm = L.up + L.fore - .004;
     // The shoulder blade slides on the ribs, so the shoulder goes with the hand: forward and down on a long reach, up when the arm lifts.
@@ -288,7 +302,7 @@ export function makeRider(o) {
     setFeet();
     for (let n = 0; n < 6 && holds.length; n++) { // bring the equipment to the hand
       const pull = [V(), V()], count = [0, 0];
-      for (const s of [1, -1]) for (const [g, w] of holds) { const t = spot(g, s); if (!t) continue; const v = V().subVectors(shoulder(s, t[0]), t[0]), far = v.length() - arm * .985; if (far > 0) { pull[t[1]].addScaledVector(v.normalize(), far * w); count[t[1]]++; } }
+      for (const s of [1, -1]) for (const [g, w] of holds) { const t = spot(g, s); if (!t) continue; const v = V().subVectors(shoulder(s, t[0]), t[0]), far = v.length() - arm * .985; if (far > 0) { pull[t[1]].addScaledVector(v.normalize(), far * w * w); count[t[1]]++; } }
       if (!count[0] && !count[1]) break;
       (board ? [0, 1] : [0, 1]).forEach(i => { const v = pull[board ? 0 : i]; feet[i][0] += v.x; feet[i][1] += v.y; feet[i][2] += v.z; });
       setFeet();
@@ -367,6 +381,7 @@ export function makeRider(o) {
         const wave = Math.max(K, .75 * (p.flare || 0) * (1 - plant)); if (wave) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s, K ? .1 : -.3, -.65).normalize().addScaledVector(swingB.subVectors(to, e).normalize(), .6 * K * (held[i] ? 0 : 1)), wave).setLength(len); tips[i].copy(to).add(swingD); }
         if (!slack || !o.poles) place(poles[i], fist(i), tips[i]); }
     });
+    if (draped) { const f = fold.value, a = (u, v, w) => Math.PI - swingA.subVectors(u, v).angleTo(swingB.subVectors(w, v)); [0, 1].forEach(i => { f[i] = clamp((a(hipJoint(i), knees[i], feetAt[i]) - .42) / 1.3, -.2, .9); f[2 + i] = clamp((a(shoulders[i], elbows[i], hands[i].position) - .4) / .85, -.2, 1); }); f[4] = clamp((lean - .16) / .69, -.2, 1.15); }
     }; solve(null);
     measure(leanA, twist, roll);
     return touch;
@@ -477,7 +492,7 @@ export function makeRider(o) {
   pose({}); if (load.sway || load.tail) trail();
   // How far ahead of the boots the skis meet the snow in a nose press. The rest of the ski and the rider turn about that spot.
   const bite = p => { const n = noseOf(p); return noseAt(n.angle).ahead * n.fold; }; // the weight moves there as the chest does
-  return { bite, root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, clear, helmetArms, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
+  return { bite, root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, clear, helmetArms, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */

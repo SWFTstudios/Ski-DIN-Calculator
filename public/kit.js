@@ -56,7 +56,7 @@ export function makeHead(H, look, soft) {
   band[0] = at(band[0]);
   const stitch = [at(sheet(44, 1, (u, v) => { const a = mix(WRAP + .3, Math.PI * 2 - WRAP - .3, u); return around(a, (v - .5) * .006, .0007); }, false)), look.lens];
   // frame: a rounded rim along the outline, with a dark foam skirt back to the face
-  const loop = Array.from({ length: 56 }, (_, i) => { const [a, y] = lensEdge(i / 56 * Math.PI * 2); return V(...visor(a, y, .0005)); }), rim = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), 84, .0036, 7, true);
+  const loop = Array.from({ length: 56 }, (_, i) => { const [a, y] = lensEdge(i / 56 * Math.PI * 2); return V(...visor(a, y, .0005)); }), rim = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), 84, .0025, 7, true);
   const foam = sheet(56, 1, (u, v) => { const [a, y] = lensEdge(u * Math.PI * 2); return visor(a, y, -.024 * v); }, false);
   // speed shades: one wide shield, a thin top bar and two arms back to the ears
   const shield = (u, v, out = 0) => { const x = (u - .5) * 2, a = x * 1.18, nose = Math.exp(-((a / .16) ** 2)), up = .021 - .006 * x * x, low = -.021 + .013 * nose + .016 * Math.abs(x) ** 3; return visor(a, mix(up, low, v), (covered ? .001 : -.008) + out); };
@@ -109,14 +109,17 @@ outgoingLight=hue*mix(snowy,sky,up)+vec3(1.,.95,.85)*(smoothstep(.985,.998,dot(r
 }
 
 /* ---------- hands and feet ---------- */
+// A padded mitten, curled the way a relaxed hand curls. The long cuff runs up inside the sleeve.
 export function mitt(H, side, look) {
-  const s = side, h = H, tone = look.mitts, cuff = look.cuffs || '#0f1112';
-  return join([
-    [put(new THREE.SphereGeometry(1, 16, 14), 0, -.032 * h, .002 * h, .12, 0, 0, .0215 * h, .042 * h, .031 * h), tone],
-    [put(new THREE.CapsuleGeometry(.0115 * h, .024 * h, 4, 10), s * .012 * h, -.021 * h, .03 * h, -.55, 0, 0), tone],
-    [put(new THREE.CylinderGeometry(.034 * h, .026 * h, .034 * h, 16, 1), 0, .012 * h, 0), tone],
-    [put(new THREE.TorusGeometry(.0345 * h, .0036 * h, 6, 18), 0, .029 * h, 0, Math.PI / 2), cuff],
-    [put(new THREE.BoxGeometry(.052 * h, .009 * h, .012 * h), 0, -.003 * h, -.024 * h), cuff]]);
+  const s = side, h = H, tone = look.mitts, dark = look.cuffs || '#0f1112', parts = [];
+  // along the hand: distance down, half width across the palm, half thickness, how far it has curled forward
+  const cut = [[.034, .021, .021, 0], [.024, .0222, .0215, 0], [.012, .0215, .0195, 0], [0, .0245, .021, .001], [-.018, .029, .0225, .002], [-.036, .0305, .0225, .005], [-.052, .0285, .0205, .009], [-.066, .0225, .016, .013], [-.074, .012, .009, .0155], [-.076, .001, .001, .016]];
+  const along = v => { const x = v * (cut.length - 1), i = Math.min(cut.length - 2, Math.floor(x)), f = x - i, p = [cut[Math.max(0, i - 1)], cut[i], cut[i + 1], cut[Math.min(cut.length - 1, i + 2)]]; return p[1].map((n, k) => n + .5 * f * (p[2][k] - p[0][k] + f * (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k] + f * (3 * (p[1][k] - p[2][k]) + p[3][k] - p[0][k])))); };
+  parts.push([sheet(22, 26, (u, v) => { const a = u * Math.PI * 2, [y, w, t, z] = along(v), c = Math.cos(a), n = Math.sin(a), sq = (Math.abs(c) ** 2.6 + Math.abs(n) ** 2.6) ** (-1 / 2.6), puff = 1 + .035 * Math.sin(v * 38) * clamp(1 - Math.abs(v - .55) * 3.4);
+    return [n * sq * t * h * puff, y * h, (c * sq * w * puff + z) * h]; }, true), tone]);
+  parts.push([put(new THREE.SphereGeometry(1, 14, 12), s * .013 * h, -.024 * h, .036 * h, -.5, 0, s * -.12, .0125 * h, .0265 * h, .0135 * h), tone]);
+  parts.push([put(new THREE.TorusGeometry(.0225 * h, .0034 * h, 6, 20), 0, .004 * h, .0005 * h, Math.PI / 2, 0, 0, .93, 1.05, 1.7), dark]);
+  return join(parts);
 }
 // A ski boot: hard shell, two buckles over the foot, lugs at toe and heel. A snowboard boot: soft, laced, thick sole.
 export function boot(board, foot, base, look) {
