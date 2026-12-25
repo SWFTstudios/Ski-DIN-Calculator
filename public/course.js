@@ -5,6 +5,7 @@ import FREEWAY from './freeway.js';
 import PAYDAY from './payday.js';
 import DREAMMAKER from './dreammaker.js';
 import SUPERSTAR from './superstar.js';
+import {fis,vuosseli,park,ahonlaita} from './ruka.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const rad=Math.PI/180;
 
@@ -286,4 +287,77 @@ export const STEEP={
     nets:[[60,360,1],[580,860,1],[580,860,-1]]
   }
 };
-export const RUNS={laps:MOUNTAIN,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,bigsnow:INDOOR};
+/* ---------- Ruka, Kuusamo, Finland: floodlit night runs from the top of the fell, real ground, real metres ----------
+   Same rule again: the hill is measured, the jumps and rails are ours. The real slope 14 is Ruka Park, so that is where most of them are.
+   `night` turns on the floodlights and the dark sky, `laden` gives the narrow spruces of the north their heavy winter snow. */
+const RUKA='Real ground at true length, drop and steepness: ArcticDEM (CC BY 4.0), DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976 and 2129685. Big turns are drawn gentler than they are. Trail lines © OpenStreetMap contributors. Jumps, rails and light poles are our own. Not affiliated with the resort.';
+const north={see:760,night:true,laden:true,lodge:'RUKA VALLEY'};
+export const RUKAFIS={
+  name:'Ruka by night · FIS slope',land:fis,credit:RUKA,
+  length:730,finish:640,roughness:.4,ramp:12,
+  powder:[[70,190,8,18,.6],[300,410,-18,-9,1]],
+  width:[[0,30],[60,36],[200,40],[380,36],[430,32],[560,34],[640,46],[730,60]],
+  features:[
+    hit('Summit hit','S',84,-6,.8,12,5,22,5),
+    hit('Shelf jump','M',442,0,1.3,12,10,38,8)
+  ],
+  decor:{...north,title:'RUKA 492 m',lodge:'RUKA VILLAGE',
+    signs:[[22,13,'SLOPE 4 · FIS','170 m down in 640 m','#1c2433'],[96,17,'THE FACE','26 degrees. Make turns','#1c2433'],[420,17,'SHELF JUMP','Speed + clean lip','#e07a12'],[590,19,'TO THE VILLAGE','Slow zone ahead','#1f7a43']],
+    guns:[40,130,220,320,420,520,600],nets:[[110,330,1],[110,330,-1],[440,600,-1]]}
+};
+export const RUKAVUOSSELI={
+  name:'Ruka by night · Vuosseli',land:vuosseli,credit:RUKA,
+  length:1040,finish:950,roughness:.5,ramp:12,
+  powder:[[60,240,12,22,1],[560,680,-22,-13,.6]],
+  width:[[0,32],[60,44],[400,46],[640,42],[860,42],[950,50],[1040,66]],
+  features:[
+    hit('Left table','M',138,-8,1.2,13,7,30,6),hit('Right table','S',138,8,.8,12,5,22,5),
+    hit('Vuosseli medium','M',326,-8,1.3,13,9,34,6),hit('Vuosseli booter','L',326,8,1.9,17,13,40,7),
+    {kind:'roller',name:'Midway rollers',s:470,x:0,h:.8,long:18,count:3,width:18,soft:3},
+    bar('Flat box',628,5,'#1b7fd1',[[0,.45],[30,.45]],{w:.6,box:true}),bar('Flat rail',630,-5,'#e8452b',[[0,.5],[30,.5]]),
+    hit('Valley hit','M',806,0,1.2,13,8,32,8)
+  ],
+  decor:{...north,title:'RUKA 492 m',
+    signs:[[22,14,'SLOPE 24 · VUOSSELI','950 m · 168 m down','#1b46d1'],[118,21,'WARM UP','Look before you leap','#e07a12'],[306,21,'JUMP LINE','Speed + clean lip','#1c2433'],[610,20,'JIB GARDEN','Hold your balance','#e07a12'],[895,20,'TO THE VALLEY','Slow zone ahead','#1f7a43']],
+    guns:[60,220,400,560,720,880],nets:[[880,930,1]]}
+};
+export const RUKAPARK={
+  name:'Ruka by night · Ruka Park',land:park,credit:RUKA,
+  length:708,finish:618,roughness:.35,ramp:10,
+  powder:[[180,300,-22,-15,1],[420,560,-22,-15,.6]],
+  width:[[0,30],[50,38],[120,44],[560,44],[618,50],[708,62]],
+  features:[
+    bar('Top box',40,5,'#1b7fd1',[[0,.4],[20,.4]],{w:.9,box:true}),bar('Top rail',40,-5,'#e8452b',[[0,.45],[20,.45]]),
+    hit('Park medium','M',132,-8,1,14,5,26,6),hit('Park booter','L',132,8,1.4,18,7,30,7),
+    hit('Second medium','M',252,-8,1.05,12.5,8,34,6),hit('Second booter','L',252,8,1.8,18,11,34,7),
+    bar('Long tube',340,7,'#202a3c',[[0,.6],[36,.6]],{w:.3,tube:true}),bar('Butter box',342,0,'#23a36b',[[0,.4],[32,.4]],{w:1.8,box:true}),
+    bar('Down-flat-down',340,-7,'#d53b7a',[[0,.5],[12,.5],[22,1.3],[36,.5]]),
+    bar('Rainbow',412,-6,'#8e44ad',Array.from({length:12},(_,i)=>[i*3,.5+1*Math.sin(Math.PI*i/11)]),{w:.5,box:true}),bar('Down rail',412,6,'#f2b21d',[[0,.5],[33,.5]]),
+    hit('Last medium','M',476,-8,1.2,14,8,32,6),hit('Last booter','L',476,8,1.8,18,12,36,7),
+    hit('Money hit','M',552,0,1.1,13,7,30,8)
+  ],
+  decor:{...north,title:'RUKA PARK',
+    signs:[[20,13,'SLOPE 14 · RUKA PARK','618 m · 112 m down','#1c2433'],[114,20,'JUMP LINE','Speed + clean lip','#e07a12'],[322,20,'JIB GARDEN','Hold your balance','#1b46d1'],[458,20,'LAST SET','Go big','#e07a12'],[590,21,'TO THE LIFT','Slow zone ahead','#1f7a43']],
+    guns:[70,200,310,440,540],nets:[[120,300,-1],[470,580,-1]]}
+};
+export const RUKALONG={
+  name:'Ruka by night · Ahonlaita',land:ahonlaita,credit:RUKA,
+  length:1270,finish:1180,roughness:.5,ramp:12,
+  powder:[[90,260,9,17,.6],[500,640,-17,-8,1],[840,960,8,17,1]],
+  width:[[0,30],[60,34],[420,36],[700,36],[1100,36],[1180,48],[1270,62]],
+  features:[
+    {kind:'roller',name:'Fell rollers',s:60,x:0,h:.6,long:15,count:3,width:14,soft:3},
+    hit('First side hit','S',196,-6,.8,12,5,22,5),
+    {kind:'roller',name:'Big roller',s:300,x:0,h:.9,long:22,count:1,width:18,soft:3},
+    bar('Butter box',430,0,'#23a36b',[[0,.4],[32,.4]],{w:1.8,box:true}),
+    hit('Forest medium','M',530,5,1.2,13,8,32,6),
+    {kind:'roller',name:'Low rollers',s:660,x:0,h:.7,long:17,count:2,width:18,soft:3},
+    hit('Forest table','M',746,0,1.2,13,8,32,7),
+    bar('Lonely rail',905,-4,'#e8452b',[[0,.5],[30,.5]]),
+    hit('Valley hit','S',1050,3,.9,12,5,24,6)
+  ],
+  decor:{...north,title:'RUKA 492 m',
+    signs:[[22,13,'SLOPE 27 · AHONLAITA','1.2 km · 167 m down','#1f7a43'],[410,17,'BUTTER BOX','Hold your balance','#e07a12'],[512,17,'FOREST LINE','Speed + clean lip','#1c2433'],[1125,18,'TO THE VALLEY','Slow zone ahead','#1f7a43']],
+    guns:[50,240,460,640,840,1020],nets:[[330,420,1],[960,1040,1]]}
+};
+export const RUNS={laps:MOUNTAIN,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,rukafis:RUKAFIS,rukavuosseli:RUKAVUOSSELI,rukapark:RUKAPARK,rukalong:RUKALONG,bigsnow:INDOOR};

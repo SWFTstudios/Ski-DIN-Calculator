@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {makeCourse,RUNS} from '../public/course.js';
 import {spawn,advance,pop} from '../public/freeride.js';
 // Name, measured drop, and the flattest and steepest the middle of the trail may be over 20 m, in degrees.
-const HILLS=[['payday',382,2,21],['dreammaker',442,-5,31],['superstar',361,12,30]];
+const HILLS=[['payday',382,2,21],['dreammaker',442,-5,31],['superstar',361,12,30],
+  ['rukafis',170,3,28],['rukavuosseli',168,2,20],['rukapark',112,.5,22],['rukalong',167,0,15]];
 const go=(course,s,x,v,level='advanced')=>{const p=Object.assign(spawn(course,s,x),{going:true,v,level,grade:course.pitch(s)});p.vy=v*p.grade/Math.hypot(1,p.grade);return p;};
 for(const [name,fall,low,high] of HILLS){
   const c=makeCourse(RUNS[name]), bare=makeCourse({...RUNS[name],features:[]});
@@ -50,7 +51,7 @@ test('Killington keeps its superpipe walls, with nothing built between them',()=
   assert.ok(!c.features.some(f=>f.s+f.end>1480));
 });
 test('Terrain files are served and saved for offline use',()=>{
-  for(const [name] of HILLS)for(const f of ['src/worker.js','public/sw.js'])assert.ok(readFileSync(f,'utf8').includes(`'/${name}.js'`),f);
+  for(const name of ['payday','dreammaker','superstar','ruka'])for(const f of ['src/worker.js','public/sw.js'])assert.ok(readFileSync(f,'utf8').includes(`'/${name}.js'`),f);
 });
 test('Popped at the speed the hill gives, the Star booter holds you up for about as long as a real big jump',()=>{
   const c=makeCourse(RUNS.superstar), f=c.features.find(f=>f.name==='Star booter'), s=f.s-170, g=c.pitch(s);
@@ -58,4 +59,10 @@ test('Popped at the speed the hill gives, the Star booter holds you up for about
   while(p.surface==='snow'||p.s<f.s+f.lip-1){if(p.surface==='snow'&&p.lipIn!==null&&p.lipIn<.05){p.crouch=.8;pop(p,c);}advance(p,c,1/120);}
   let t=0;while(p.surface==='air'){advance(p,c,1/120);t+=1/120;}
   assert.ok(t>2&&t<2.5,t);assert.equal(p.stats.falls,0);assert.ok(p.s<f.s+f.end);
+});
+test('Ruka is the only place at night, and each of its runs credits the survey and the map',()=>{
+  for(const [name,run] of Object.entries(RUNS)){
+    assert.equal(!!run.decor.night,name.startsWith('ruka'),name);
+    if(run.decor.night)for(const who of ['ArcticDEM','Polar Geospatial Center','OpenStreetMap'])assert.ok(run.credit.includes(who),name+' '+who);
+  }
 });
