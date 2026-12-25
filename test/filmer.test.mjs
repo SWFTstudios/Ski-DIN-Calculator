@@ -77,3 +77,40 @@ test('Filmer is a per-clip editor option only',()=>{
   edit.clips[1].cam='filmer';
   assert.deepEqual(edit.clips.map(c=>c.cam),['near','filmer']);
 });
+
+import {makeFollower} from '../public/views.js';
+import {makeCourse,RUNS} from '../public/course.js';
+// Ride straight over a jump and film it the way world.js does. Gives back what the lens saw at each moment.
+function filmed(tall,aspect){
+  const c=makeCourse(RUNS.freeway), k=c.features.find(f=>f.name==='Second booter'), trail=makeFollower(), out=[];
+  const p=spawn(c,k.s-42,k.x);Object.assign(p,{v:14,going:true,vy:14*c.pitch(k.s-42)});
+  const ground=(s,x)=>c.height(s,x), cam=new PerspectiveCamera(60,aspect,.15,900);
+  for(let i=0,after=0;i<900&&after<60;i++){
+    advance(p,c,1/60);trail.step(1/60,p);
+    const x=c.centre(p.s)+p.x, up=p.surface==='air'?Math.max(0,p.y-c.height(p.s,p.x)):0, shot=chase('filmer',p,c,ground,x,up,makeLook(),tall,false,trail);
+    cam.fov=shot.fov;cam.updateProjectionMatrix();cam.position.set(...shot.eye);cam.lookAt(...shot.at);cam.updateMatrixWorld();
+    out.push({air:p.surface==='air'&&p.airTime>.1,t:p.airTime,vy:p.vy,over:shot.eye[1]-p.y,clear:shot.eye[1]-c.height(shot.eye[2],shot.eye[0]-c.centre(shot.eye[2])),
+      head:new Vector3(x,p.y+1.75,p.s).project(cam).y,feet:new Vector3(x,p.y,p.s).project(cam).y});
+    if(out.some(o=>o.air)&&p.surface!=='air')after++;
+  }
+  return out;
+}
+test('On a jump the filmer looks up at the takeoff, then down on the landing, and never loses you',()=>{
+  for(const [tall,aspect] of [[true,390/844],[false,16/9]]){
+    const all=filmed(tall,aspect), air=all.filter(o=>o.air), start=air[0], end=air.at(-1);
+    assert.ok(air.length>40);
+    assert.ok(start.over<.9,'the lens is below your chest as you leave: '+start.over);
+    assert.ok(end.over>1.5,'and above your head on the way down: '+end.over);
+    const top=Math.max(...air.map(o=>(o.head+o.feet)/2));
+    assert.ok(top>.05,'you climb into the top half of the picture: '+top);
+    assert.ok((end.head+end.feet)/2<0,'and come down into the lower half');
+    for(const o of all){assert.ok(o.head<.98&&o.feet>-.98,JSON.stringify(o));assert.ok(o.clear>.5,'above the snow');}
+  }
+});
+test('The filmer needs no memory to start in the middle of a jump',()=>{
+  const c=makeCourse(RUNS.freeway), k=c.features.find(f=>f.name==='Second booter'), p=spawn(c,k.s-42,k.x), trail=makeFollower();
+  Object.assign(p,{v:14,going:true,vy:14*c.pitch(k.s-42)});
+  for(let i=0;i<900&&!(p.surface==='air'&&p.airTime>.6);i++){advance(p,c,1/60);trail.step(1/60,p);}
+  const at=t=>chase('filmer',p,c,(s,x)=>c.height(s,x),c.centre(p.s)+p.x,1,makeLook(),true,true,t).eye[1];
+  assert.ok(Math.abs(at(trail)-at(null))<.25,`${at(trail)} and ${at(null)}`);
+});

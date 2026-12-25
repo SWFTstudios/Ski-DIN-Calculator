@@ -288,6 +288,9 @@ export function makeRider(o) {
         : board ? at(s * (R.sh + (.045 + .05 * flap + .15 * flap * flap + .035 * lead) * H), L.torso * (.1 + .11 * lead + .15 * flap + .5 * flap * flap), (.1 + .035 * lead - .06 * flap - .05 * Math.min(0, toe) - .05 * Math.max(0, toe)) * H)
         : at(s * (R.sh + (.03 + .05 * flap + .18 * flap * flap) * H), L.torso * (.28 + .1 * flap + .36 * flap * flap) + uneven * .03 * H, (.2 - .1 * flap * flap + uneven * .025) * H);
       if (back_) to.lerp(s * (p.over || 1) > 0 ? at(s * (R.sh + (.1 + .06 * flap) * H), L.torso * .4, -.25 * H) : at(s * (R.sh + (.05 + .09 * flap) * H), L.torso * .38, .17 * H), back_ * .9); // riding backwards: that shoulder opens and its arm goes out behind you, where you are headed
+      // A hanging arm points at the ground, not along the back, however far the rider is folded over.
+      if (p.hang) to.lerp(at(s * R.sh * 1.12, L.torso * .88, 0).add(swingD.set(s * ((s === front ? .05 : .09) + .25 * (p.spread || 0)) * H, (-.272 + .16 * (p.spread || 0)) * H, (s === front ? .06 : .015) * H)), p.hang);
+      if (p.throw) { to.y += s * p.throw * .13 * H; to.x += s * .03 * H * Math.abs(p.throw); to.z -= s * p.throw * .06 * H; }
       if(p.counter){
         to.y+=s*p.counter*.11;
         to.z-=p.counter*H*(.12+s*.035);
@@ -298,7 +301,7 @@ export function makeRider(o) {
         to.y+=s*p.balance*.12*H;
         to.z-=s*p.balance*.10*H;
       }
-      if (p.swing) { to.y += .12 * H * p.swing; to.z += (p.swing > 0 ? .08 : .13) * H * p.swing; }
+      if (p.swing) { const swung = p.swing * (1 - .75 * (p.hang || 0)); to.y += .12 * H * swung; to.z += (swung > 0 ? .08 : .13) * H * swung; }
       const plant = p.plant ? p.plant[i] : 0; if (plant) to.addScaledVector(at(s * .02 * H, -.05 * H, .09 * H).sub(hip), plant);
       if (p.push) {
         const swing=(p.beat+1)*.5;
@@ -346,19 +349,21 @@ export function makeRider(o) {
   // Seen from inside the helmet, the head, neck and hood are out of the way.
   function inside(on, near = 9) { head.visible = !on; within.value = on ? near : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
   /* Lets the clothes feel the ride. Call once a frame after posing: it works out the speed and the spin from how the rider moved. */
-  const was = { p: V(), q: new THREE.Quaternion(), on: false }, spun = new THREE.Quaternion();
+  const was = { p: V(), q: new THREE.Quaternion(), on: false, vy: 0, load: 1 }, spun = new THREE.Quaternion();
   function cloth(dt) {
     if (!(dt > 0)) return; const a = air.value, k = 1 - Math.exp(-dt * 7);
     spun.copy(was.q).invert().multiply(spin.quaternion); if (spun.w < 0) spun.set(-spun.x, -spun.y, -spun.z, -spun.w);
     const v = was.on ? Math.min(30, root.position.distanceTo(was.p) / dt) : 0, turn = was.on ? clamp(2 * spun.y / dt, -9, 9) : 0, drop = was.on ? clamp((was.p.y - root.position.y) / dt, -7, 7) : 0;
+    // How heavy the cloth feels: nothing in the air, where it floats up and fills, and double as the snow pushes back.
+    const pull = was.on ? clamp(1 + (-drop - was.vy) / dt / 9.81, 0, 2.2) : 1; was.vy = was.on ? -drop : 0; was.load += (pull - was.load) * (1 - Math.exp(-dt * 11));
     was.p.copy(root.position); was.q.copy(spin.quaternion); was.on = true;
-    a.x += (.12 + Math.min(1, v / 18) - a.x) * k; a.y += (turn / 9 - a.y) * k; a.z += (drop / 7 - a.z) * k; a.w = (a.w + dt * (.4 + Math.min(1.2, v / 14))) % 1000;
+    a.x += (.12 + Math.min(1, v / 18) - a.x) * k; a.y += (turn / 9 - a.y) * k; a.z += (clamp(drop / 14 + 1 - was.load, -.6, 1) - a.z) * k; a.w = (a.w + dt * (.4 + Math.min(1.2, v / 14))) % 1000;
     if (load.sway || load.tail) trail();
     loosen(Math.min(dt, .05));
   }
   /* The loose layer. Shoulders, elbows, wrists, hips, knees and poles each trail the pose on their own spring, and so do the cuffs, hem and sleeves. */
   const slack = slackness(), lag = cling.value, soft_ = { hand: [weight(11, .5, .09 * H), weight(10, .48, .09 * H)], elbow: [weight(9.5, .45, .07 * H), weight(8.8, .45, .07 * H)], knee: [weight(12, .4, .05 * H), weight(11, .4, .05 * H)], foot: [weight(10, .35, .06 * H), weight(9, .35, .06 * H)], hip: weight(12, .45, .035 * H) };
-  const drag = [weight(8.5, .2, .034 * H), weight(8, .2, .034 * H), weight(9.5, .2, .026 * H), weight(9, .2, .026 * H), weight(7.5, .22, .032 * H)], turn = { lean: chase(12, .42), twist: chase(10, .4), tilt: chase(10, .4), look: chase(15, .75) }, hang = [pendulum(), pendulum()];
+  const drag = [weight(7.8, .17, .044 * H), weight(7.3, .17, .044 * H), weight(8.6, .17, .034 * H), weight(8.1, .17, .034 * H), weight(6.8, .19, .044 * H)], turn = { lean: chase(12, .42), twist: chase(10, .4), tilt: chase(10, .4), look: chase(15, .75) }, hang = [pendulum(), pendulum()];
   const spot_ = V(), hold_ = V(), unturn = new THREE.Quaternion(), full = new THREE.Quaternion(), un = new THREE.Matrix4();
   function loosen(dt) {
     if (!solve) return; body.updateWorldMatrix(true, false); un.copy(body.matrixWorld).invert(); full.setFromRotationMatrix(body.matrixWorld); unturn.copy(full).invert();
@@ -373,7 +378,7 @@ export function makeRider(o) {
       local(lag[i].copy(drag[i].follow(world(hold_.copy(knees[i]).lerp(feetAt[i], .6)), dt, .0021))); local(lag[2 + i].copy(drag[2 + i].follow(world(hold_.copy(elbows[i]).lerp(hands[i].position, .3)), dt, .0016)));
     }
     local(lag[4].copy(drag[4].follow(world(hipAt), dt, .002)));
-    fall.value.set(0, -1, 0).applyQuaternion(unturn);
+    fall.value.set(0, -1, 0).applyQuaternion(unturn).multiplyScalar(clamp(.25 + .75 * was.load, .25, 1.35));
     slack.poles = poles.length > 0; solve(slack);
     poles.forEach((m, i) => { const len = H * .66, h = world(fist(i), hold_), t = hang[i].follow(h, world(tips[i]), len, dt, aim.push > .1 ? 300 : aim.hung > .2 ? 26 : 60);
       hold_.copy(t).applyMatrix4(un); if (aim.hung < .2 && hold_.y < .02) { hold_.y = .02; } place(m, fist(i), hold_); });
