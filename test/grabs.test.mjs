@@ -57,3 +57,12 @@ test('Every hand grab has a tweak you can see, and the no-hands moves have none'
   for (const board of [false, true]) { const r = makeRider({ sport: board ? 'board' : 'ski' }), see = (id, bone) => { r.pose({ holds: { [id]: 1 }, float: 1, crouch: .5, tweak: 1, bone }); const j = r.joints(); return [...j.feet, ...j.knees, ...j.hands, ...j.elbows, j.neck].map(v => v.clone().sub(j.hip)); };
     for (const id of grabIds(board)) { const g = grabInfo(board, id); assert.equal(!!g.tw, !g.free, id); if (!g.tw) continue; const a = see(id, 0), b = see(id, 1), most = Math.max(...a.map((v, i) => v.distanceTo(b[i]))); assert.ok(most > .08, id + ' only moves ' + (most * 100).toFixed(0) + ' cm'); } r.dispose(); }
 });
+// From photos of real riders: the legs come up to the hand, the skis stay side by side, and a tweak swings both legs round together.
+test('Ski grabs are a tight tuck with the skis together, and a tweaked safety shows its bases', () => {
+  const r = makeRider({ sport: 'ski', cm: 178, kg: 70 }), show = (id, bone) => { r.pose({ holds: { [id]: 1 }, float: 1, crouch: .5, tweak: bone, bone }); return r.joints(); };
+  for (const id of ['safety', 'tail', 'dubtail', 'blunt', 'dubblunt', 'japan', 'cuban', 'stale', 'nose', 'truck']) for (const bone of [0, 1]) {
+    const j = show(id, bone), apart = j.feet[0].distanceTo(j.feet[1]), drop = j.hip.y - (j.feet[0].y + j.feet[1].y) / 2;
+    assert.ok(apart < .4, `${id} ${bone} boots ${apart.toFixed(2)} m apart`); assert.ok(drop < .55, `${id} ${bone} boots hang ${drop.toFixed(2)} m below the hips`);
+  }
+  const lean = b => { show('safety', b); r.root.updateMatrixWorld(true); return r.soles().map(v => Math.hypot(v.x, v.z)); }; assert.ok(Math.min(...lean(1)) > .75, 'bases show when tweaked'); r.dispose();
+});
