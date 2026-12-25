@@ -1,6 +1,6 @@
 # Adding a resort
 
-One entry and one command. It takes one to two minutes and prints about eight lines, so there is no need to read the trail data or the ground files.
+One entry and one command. It takes one to two minutes, or about five for one as big as Park City, and prints about eight lines, so there is no need to read the trail data or the ground files.
 
     pip install rasterio numpy scipy contourpy pyarrow shapely
     node tools/resort.mjs <id>      # builds, rides and checks everything
