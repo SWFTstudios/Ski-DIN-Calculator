@@ -424,7 +424,7 @@ function parkReview(p){
   download.onclick=()=>{
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify(log,null,2)],{type:'application/json'}));
-    a.download='laps-park-reviews.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+    a.download='steez-park-reviews.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   };
 }
 
