@@ -1,0 +1,84 @@
+/* A phone as a controller. What its two thumbs are doing goes to the big screen as twelve bytes, over and over, so a lost one never matters.
+   Both sides load this file. It starts through the game's server (src/room.js) and moves to a direct line between the two when they are on
+   the same wifi, which is quicker. No DOM in here. */
+const LINK=(()=>{
+  const SIZE=12, byte=v=>Math.round(Math.max(-1,Math.min(1,v||0))*127);
+  // s: x, y the steering thumb; hx, hy the pop thumb; held, is it down; taps, how often it has come down; lost, the phone took the touch away
+  function pack(n,s){
+    const a=new DataView(new ArrayBuffer(SIZE));
+    a.setUint16(0,n&65535);a.setInt8(2,byte(s.x));a.setInt8(3,byte(s.y));a.setInt8(4,byte(s.hx));a.setInt8(5,byte(s.hy));
+    a.setUint8(6,s.taps&255);a.setUint8(7,(s.held?1:0)|(s.lost?2:0));
+    return a.buffer;
+  }
+  function open(b){
+    if(!(b instanceof ArrayBuffer)||b.byteLength!==SIZE)return null;
+    const a=new DataView(b), at=i=>Math.max(-1,a.getInt8(i)/127), f=a.getUint8(7);
+    return {n:a.getUint16(0),x:at(2),y:at(3),hx:at(4),hy:at(5),taps:a.getUint8(6),held:!!(f&1),lost:!!(f&2)};
+  }
+  /* Turns those into the calls a touch pad makes. `act` is one rider's hands. Taps are counted, so a quick one that came and went between two frames still pops. */
+  const QUIET=1.5; // seconds without a word before the thumbs count as lifted
+  function hands(act){
+    let now=null, done=0, held=false, hx=0, hy=0, age=0, gone=true;
+    const lift=()=>{if(held){act.release();held=false;}};
+    return {
+      hear(s){if(!s)return;const ahead=now?s.n-now.n&65535:1;if(!ahead||ahead>32767)return;if(!now)done=s.held?s.taps-1&255:s.taps;now=s;age=0;gone=false;},
+      // The phone started over, or left.
+      forget(){now=null;gone=true;held=false;act.cancel();},
+      get quiet(){return gone;},
+      step(dt){
+        if(!now||gone)return;
+        if((age+=dt)>QUIET){gone=true;held=false;done=now.taps;act.cancel();return;}
+        act.drive(-now.x,now.y);
+        let n=now.taps-done&255;done=now.taps;if(n>6)n=1;
+        for(let i=0;i<n;i++){
+          lift();const last=i===n-1&&now.held;
+          hx=last?now.hx:0;hy=last?now.hy:0;act.load(hx,hy);held=true;if(!last)lift();
+        }
+        if(n||!held)return;
+        if(!now.held){if(now.lost){act.cancel();held=false;}else lift();}
+        else if(now.hx!==hx||now.hy!==hy)act.load(hx=now.hx,hy=now.hy);
+      }
+    };
+  }
+  /* The direct line. The phone calls, the screen answers, and each sends one note through the server. No outside server is asked for an address,
+     so it only ever connects on the same network. If it can't, everything keeps going the long way round. */
+  const can=()=>typeof RTCPeerConnection!=='undefined';
+  const ready=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const t=setTimeout(ok,1500);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok();}});});
+  async function call(send){ // on the phone
+    const pc=new RTCPeerConnection({iceServers:[]}), line=pc.createDataChannel('pads',{ordered:false,maxRetransmits:0});
+    await pc.setLocalDescription(await pc.createOffer());await ready(pc);send({rtc:pc.localDescription.sdp});
+    return {get open(){return line.readyState==='open';},send:b=>{if(line.readyState==='open'&&line.bufferedAmount<2000)line.send(b);},
+      answer:sdp=>pc.setRemoteDescription({type:'answer',sdp}).catch(()=>{}),close:()=>pc.close()};
+  }
+  async function answer(sdp,send,hear){ // on the screen
+    const pc=new RTCPeerConnection({iceServers:[]});
+    pc.ondatachannel=e=>{e.channel.binaryType='arraybuffer';e.channel.onmessage=m=>hear(m.data);};
+    await pc.setRemoteDescription({type:'offer',sdp});await pc.setLocalDescription(await pc.createAnswer());await ready(pc);send({rtc:pc.localDescription.sdp});
+    return {close:()=>pc.close()};
+  }
+  const tidy=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6), good=c=>/^[A-HJKMNP-Z2-9]{6}$/.test(c);
+  const key=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  /* A line to the server that puts itself back together. `on.word(m)`, `on.move(buffer)`, `on.state(name)`: joining, in, lost, or over with a reason. */
+  function wire(code,hello,on){
+    const FULL=4003, GONE=4004, MOVED=4005;let ws=null, tries=0, retry=0, heard=0, over=false;
+    const say=m=>{if(ws?.readyState===1&&ws.bufferedAmount<20000)ws.send(m instanceof ArrayBuffer?m:JSON.stringify(m));};
+    function end(why){over=true;clearInterval(beat);clearTimeout(retry);const s=ws;ws=null;s?.close(1000);if(why)on.state('over',why);}
+    function join(){
+      clearTimeout(retry);if(over)return;on.state(tries?'lost':'joining');
+      const s=ws=new WebSocket(`${location.protocol==='http:'?'ws':'wss'}://${location.host}/api/room/${code}`);s.binaryType='arraybuffer';heard=performance.now();
+      s.onopen=()=>{if(s!==ws)return;tries=0;say(hello());on.state('in');};
+      s.onmessage=e=>{if(s!==ws)return;heard=performance.now();if(e.data==='pong')return;if(typeof e.data!=='string')return on.move?.(e.data);let m;try{m=JSON.parse(e.data);}catch{return;}if(m&&typeof m==='object')on.word(m);};
+      s.onclose=e=>{if(s!==ws)return;ws=null;if(e.code===FULL||e.code===GONE||e.code===MOVED)return end(e.code===FULL?'full':e.code===GONE?'gone':'moved');on.state('lost');retry=setTimeout(join,Math.min(8000,400*1.7**tries++));};
+    }
+    let n=0;const beat=setInterval(()=>{
+      if(!ws)return;if(performance.now()-heard>12000){const s=ws;ws=null;s.close();tries||=1;return join();}
+      if(ws.readyState===1){ws.send('ping');if(++n%3===0)say({t:'here'});} // the server drops anyone silent for 45 seconds, and pings don't count
+    },4000);
+    const wake=()=>{if(!document.hidden&&!over&&(!ws||performance.now()-heard>9000)){const s=ws;ws=null;s?.close();join();}};
+    document.addEventListener('visibilitychange',wake);
+    join();
+    return {say,close(){document.removeEventListener('visibilitychange',wake);end();}};
+  }
+  return {SIZE,pack,open,hands,can,call,answer,tidy,good,key,wire};
+})();
+if(typeof module!=='undefined')module.exports={LINK};
