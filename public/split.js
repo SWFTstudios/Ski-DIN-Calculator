@@ -109,7 +109,7 @@ export function makeSplit(w){
       list.forEach((q,i)=>move(q,i,gate?0:dt));
       const friends=w.company(dt,s=>Math.min(...list.map(q=>Math.abs(q.p.s-s))));
       const people=[...list.map((q,i)=>({id:i,r:q.r,p:q.p,seat:true})),...friends.map(f=>({id:'f'+f.id,name:f.name,r:f.r,p:f.p}))], shown=people.map(o=>o.seat||o.r.root.visible);
-      w.drift(dt);people.forEach((o,i)=>shown[i]&&o.r.cloth(dt));
+      w.drift(dt);people.forEach((o,i)=>{if(shown[i]){o.r.cloth(dt);o.r.stick(dt,w.snowAt);}});
       rects=panes(list.length,W,H);gl.setScissorTest(true);
       const huds=list.map((q,i)=>{
         const a=rects[i], left=Math.round(a.x*W), top=Math.round(a.y*H), wide=Math.round((a.x+a.w)*W)-left, high=Math.round((a.y+a.h)*H)-top;

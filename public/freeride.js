@@ -2,6 +2,7 @@
    s runs down the hill, x across it (positive is camera left), y is height. A rider on snow has a speed v along the
    skis and a direction `turn` away from straight down. In the air v is the level part of the speed and vy the rest.
    Small fixed steps (120 a second) keep contact with thin rails and sharp lips predictable. */
+import './selfie.js';
 import { moveBody, applyBody } from './motion.js';
 import { dial, grabInfo, orient, lay } from './rider.js';
 import { turnHead, poseHead } from './neck.js';
@@ -40,6 +41,7 @@ export function spawn(course,s=0,x=0){
     axis:0,lean:0,stretch:0,tweaked:false,loose:false,foot:false,kit:null,fix:null,run:false,view:0,stride:0,spinReady:true,flipReady:true,gasReady:true,gasWait:0,settling:false,left:1,tickN:0,popped:true,slip:false,windup:null,
     grip:null,holds:{},grabs:[],bone:0,boned:[],sector:null,again:false,liftAt:-9,restFor:0,spent:false,carry:false,slide:0,
     low:false,lowTime:0,crouch:0,way:0,combo:0,noseReady:true,resume:false,from:[0,0],
+    pole:0,poleHand:0,poleTo:1,poleLen:1.2,poleX:0,poleY:0,poleZ:1, // a 360 camera on a pole: held by the left (1) or right (-1) hand, how long, and which way it points in body space
     done:false,time:0,stats:{top:0,air:0,drop:0,tricks:0,rails:0,best:0,bestName:'',falls:0}};
 }
 // A system gesture can take just the trick thumb. Never spring on cancel.
@@ -149,14 +151,15 @@ function aimGrab(p,sector,tweak=false){
   p.tweaked=both;
   p.sector=p.lastSector=sector;p.again=false;
   const {rest,ring}=dial(p.board), pair=sector==='rest'?rest:ring[sector];
-  p.grip=pair[+both];p.gripTimer=.3;
+  p.grip=SELFIE.free(p,pair[+both]);p.gripTimer=.3;
   // The first tap of a double tap isn't a grab of its own.
-  if(both && pair[0]!==pair[1] && p.grabs.at(-1)===grabInfo(p.board,pair[0]))p.grabs.pop();
+  const first=SELFIE.free(p,pair[0]);
+  if(both && first!==p.grip && p.grabs.at(-1)===grabInfo(p.board,first))p.grabs.pop();
 }
 // Names the grab a second tap would give, for the on-screen hint.
 export function doubleTap(p){
   if(p.sector===null||!p.grip)return '';
-  const {rest,ring}=dial(p.board), next=(p.sector==='rest'?rest:ring[p.sector])[1];
+  const {rest,ring}=dial(p.board), next=SELFIE.free(p,(p.sector==='rest'?rest:ring[p.sector])[1]);
   return next===p.grip?'':grabInfo(p.board,next).name;
 }
 
@@ -919,6 +922,20 @@ function tick(p,course,dt,board,poles){
   // Riding from one trail onto the next, its name comes up once you are on the snow and nothing else is being called out.
   if(p.leg<course.legs.length-1&&p.s>=course.legs[p.leg+1].s){if(p.ttl<=0&&p.surface==='snow'&&!p.done){p.leg=course.legs.findLastIndex(l=>l.s<=p.s);announce(p,course.legs[p.leg].title);}}
 }
+/* The 360 camera on its pole. Changing hands takes a moment and waits for a grab to end: both hands meet in front of the chest and one lets go. */
+function shoulderPole(p,dt){
+  const to=p.poleTo<0?-1:1;
+  if(!p.poleHand)p.poleHand=to;
+  else if(p.poleHand!==to&&!(p.tucked>.03)&&!p.grip&&!p.fix)p.poleHand=clamp(p.poleHand+to*dt/.28,-1,1)||to*.001;
+  const front=p.goofy?-1:1, l=SELFIE.way(p.poleHold,1,p.board&&!p.foot,front), r=SELFIE.way(p.poleHold,-1,p.board&&!p.foot,front), k=(p.poleHand+1)/2, mid=1-Math.abs(p.poleHand);
+  const x=l[0]*k+r[0]*(1-k), y=l[1]*k+r[1]*(1-k)+.25*mid, z=l[2]*k+r[2]*(1-k)+.8*mid, n=Math.hypot(x,y,z)||1, first=!p.poleX&&!p.poleY&&p.poleZ===1, ease=first?1:1-Math.exp(-dt*9);
+  p.poleX+=(x/n-p.poleX)*ease;p.poleY+=(y/n-p.poleY)*ease;p.poleZ+=(z/n-p.poleZ)*ease;p.poleLen+=((p.poleWant||1.2)-p.poleLen)*(first?1:1-Math.exp(-dt*4));
+}
+// What the rider wears decides it: `worn` is the cleaned SELFIE settings, or nothing.
+export function wield(p,worn){
+  if(!worn?.on){p.pole=0;return;}
+  p.pole=1;p.poleTo=worn.hand;p.poleWant=worn.len;p.poleHold=worn.hold;
+}
 export function advance(p,course,seconds,board=false,poles=false){
   const n=Math.ceil(seconds*120);
   for(let i=0;i<n;i++){
@@ -938,6 +955,7 @@ export function advance(p,course,seconds,board=false,poles=false){
     // Legs fold up under the hips in the air and reach down again to land.
     p.reach=follow(p.reach,air?clamp(p.airTime*5,0,1)*clamp((p.left-.06)*4.5,0,1):0,20,dt);
     turnHead(p,dt);
+    if(p.pole)shoulderPole(p,dt);
   }
   // What a good moment to pop looks like, for the on-screen cue.
   const vs=Math.max(1,p.v*Math.cos(p.turn));
@@ -987,7 +1005,7 @@ export function animateRide(p,r,course){
     const roll=[step,-step].map((n,i)=>(n>0?-.3*n*n:.42*n*n)+(i?-1:1)*up*-.1), rise=[Math.max(0,up),Math.max(0,-up)], idle=(1-go)*(1-over);
     r.pose({foot:true,crouch:p.flex+b+.1*Math.abs(step),arms:.1+b+.12*(p.run?go:0),wide:.45,skate:step*(p.run?1:.8),footZ:[step*.27,-step*.27],pitch:roll,
       lift:rise.map((n,i)=>n*.12+Math.abs(Math.sin(roll[i]))*.1),lean:.08*go+(p.run?.1*go:0)+.3*over,twist:-step*.2+idle*.12*Math.sin(p.sway*.4),tilt:up*.07+idle*.05*Math.sin(p.sway*.45),
-      sway:-up*.09,hipX:-up*.02+idle*.022*Math.sin(p.sway*.45),look:step*.12+idle*.35*Math.sin(p.sway*.31),reach:over,float:0});
+      sway:-up*.09,hipX:-up*.02+idle*.022*Math.sin(p.sway*.45),look:step*.12+idle*.35*Math.sin(p.sway*.31),reach:over,float:0,stick:p.pole?p:null});
     r.spin.rotation.set(0,p.yaw,0);
     r.root.rotation.set(0,Math.atan(course?course.bend(p.s):0),0);
     r.root.position.set((course?course.centre(p.s):0)+p.x,p.y-.05,p.s);
@@ -1042,7 +1060,7 @@ export function animateRide(p,r,course){
     // The upper body stays taller than the skis in a turn and counters a wobble on a rail.
     tilt:rail?p.tip*.42:board?lean*.25*side:lean*.62*way-stride*.17-.02*drift, twist:board?0:rail?-.78*Math.sin(p.yaw):(.5*back-p.turn*.45*(1-.25*back)-stride*.16*(1-back))+.035*drift*(1+back),
     look:.09*gaze+(board?side*1.05:rail?-.72*Math.sin(p.yaw):Math.cos(p.heading)<0?1.2:clamp(p.rate*.32,-.5,.5)),
-    holds:p.holds,tweak:m.tweak,bone:p.bone*p.bone*(3-2*p.bone),float:p.reach,reach:over
+    holds:p.holds,stick:p.pole?p:null,tweak:m.tweak,bone:p.bone*p.bone*(3-2*p.bone),float:p.reach,reach:over
   };
   // Follow the slope at each boot, leaving the torso free to absorb the
   // difference. On a board the feet share a deck, never two separate lifts.

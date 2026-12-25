@@ -85,7 +85,7 @@
   #surface{font-size:14px;line-height:1.2}#called{font-size:13px;line-height:1.2}
   #rec,#v-ride #rec{top:var(--safe);right:calc(var(--out) + 50px);flex-flow:row wrap;justify-content:flex-end;width:170px}
   #v-ride.paused #rec{right:calc(var(--out) + 100px)}
-  #rec #recDot{order:1}#rec #cycleView{order:2}#rec #camSet{order:3}#rec #recWatch{order:4}
+  #rec #recDot{order:1}#rec #cycleView{order:2}#rec #camSet,#rec #poleHand{order:3}#rec #recWatch{order:4}
   #v-ride #rec button{padding:0 11px;font-size:13px}#v-ride #rec #camSet{padding:0}
 }
 /* A phone on its side has little height, so the tab bar slims down */

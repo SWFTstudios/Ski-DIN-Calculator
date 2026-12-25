@@ -49,9 +49,9 @@ const SAFETY = makeSafety({ esc, user: () => ACCOUNT.user(), call: (...a) => ACC
 const online = c => ({ ...c, away: true, thumb: c.thumb ? `/api/clip/${c.id}/thumb` : '' });
 const myClips = () => [...localClips(), ...CLOUD.all().filter(c => !clips.some(l => l.id === c.id)).map(online)].sort((a, b) => b.at - a.at);
 const guestRider = () => ({ sport: guest.sport, goofy: guest.goofy, ...lookOf(dressed({ ...pickWear(BLANK), ...guest.look })), poles: guest.disc !== 'park' });
-const polesOn=()=>S.poles ?? (S.disc!=='park');
+const polesOn=()=>S.poles ?? (S.disc!=='park'), poleSet=()=>SELFIE.clean(S.selfie,S.sport==='board',S.goofy);
 let studyFit=null;
-const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(S), poles: polesOn(), assist:S.assist, calm:S.calm, ...(view==='trick'?studyFit:null) }; };
+const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(S), poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : {}), assist:S.assist, calm:S.calm, ...(view==='trick'?studyFit:null) }; };
 const B = (name, sport, look, ids) => ({ name, sport, ...WARDROBE.BASE, ...look, ids, bag: ids.map(i => byId[i].motion), poles: false });
 const BOTS = [
   { ...B('Pip', 'ski', { cm: 168, kg: 62, ...KITS.knit, jacket: '#5f7fa8', pants: '#e9e6dc', skin: '#8a5a3c', head: 'four' }, ['pop', 'safety', '180', 'box', 'slide']), lane: 5, pace: 12, air: [{}, { grab: 2 }, { spin: 1 }] },
@@ -463,6 +463,7 @@ const SET={
   sport:v=>{S.sport=v;save();redraw();drawRide();W?.resetRun();},
   goofy:v=>{S.goofy=v==='1';save();redraw();W?.resetRun();},
   poles:v=>{S.poles=v==='1';save();redraw();},
+  selfie:v=>setPole(v==='off'?{on:false}:{on:true,cam:v}),poleHold:v=>setPole({hold:v}),poleHand:v=>setPole({hand:+v}),poleLen:v=>setPole({len:+v}),
   mirror:v=>{S.mirror=v==='1';save();drawRide();},
   padSize:v=>{S.padSize=v;keep();drawRide();},
   steering:v=>{S.steering=v;keep();},
@@ -513,6 +514,8 @@ const MENU={
       const p=W?.stats(), board=S.sport==='board', free=!!p&&!p.fix&&(p.foot||p.surface==='snow'&&p.v<1.2), off=free?'':'disabled';
       return `${choice('sport','Ride',{ski:'Skis',board:'Snowboard'},S.sport)}
       ${board?choice('goofy','Stance',{0:'Regular',1:'Goofy'},+!!S.goofy):choice('poles','Poles',[['1','With poles'],['0','No poles']],+!!polesOn())}
+      ${choice('selfie','360° camera on a pole',poleChoices(),S.selfie?.on?poleSet().cam:'off')}
+      ${S.selfie?.on?choice('poleHold','Hold it',Object.entries(SELFIE.HOLDS).map(([k,h])=>[k,h.name]),poleSet().hold)+choice('poleHand','In your',[['1','Left hand'],['-1','Right hand']],poleSet().hand)+choice('poleLen','Pole length',[.6,1.2,1.8,2.6].map(n=>[String(n),n*100+' cm']),poleSet().len)+'<small>Your other hand does the grabs. Reframe the footage after the run, in Watch and edit replays.</small>':''}
       <div class="two"><button id="doBoots" ${off}>${p?.loose?'Buckle boots':'Loosen boots'}</button><button id="doKit" ${off}>${board?(p?.foot?'Strap in':'Unstrap'):(p?.foot?'Click in':'Step out of skis')}</button></div>
       ${free?'':'<small>Come to a stop to change boots or walk.</small>'}<a class="btn" href="#wardrobe" data-leave>Open the wardrobe</a>`;
     },
@@ -646,11 +649,21 @@ function drawMe() {
 }
 /* ---------- wardrobe ---------- everything is tried on straight away, and saved as you go */
 let fitting = false, rail = 'kit';
-const RAILS = { kit: 'Skins', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras' }, ALSO = { face: ['head', 'face', 'eyes'] };
+const RAILS = { kit: 'Skins', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras', camera: '360° camera' }, ALSO = { face: ['head', 'face', 'eyes'] };
 const picture = id => { const i = WARDROBE.PICTURES.indexOf(id), rows = Math.ceil(WARDROBE.PICTURES.length / 8); return `<span class="pic" aria-hidden="true" style="background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%"></span>`; };
 const swatches = (key, label, on) => `<fieldset class="tint"><legend class="lab">${label}</legend><div class="cols">${[...new Set([on, ...COL[key]])].filter(Boolean).map((c, i) => `<label style="--c:${c}"><input type="radio" name="tint-${key}" value="${c}" aria-label="${label} ${i + 1}" ${c === on ? 'checked' : ''}></label>`).join('')}</div></fieldset>`;
+// The 360 camera is gear like the rest: put it on here, and every run you ride with it can be filmed again afterwards.
+function poleRack() {
+  const s = poleSet(), radio = (name, v, on, text, note = '') => `<label><input type="radio" name="${name}" value="${v}" ${on ? 'checked' : ''}>${text}${note ? `<small>${note}</small>` : ''}</label>`, group = (l, h) => `<div class="kits poleKit" role="group" aria-label="${l}">${h}</div>`;
+  return `<p class="soft">Carry a 360° camera on a pole. It films every way at once, so you pick the angle after the run. One hand holds it and the other does the grabs.</p>
+    ${group('Camera', radio('pole-cam', 'off', !s.on, 'No camera', 'Both hands free.') + Object.entries(SELFIE.PROFILES).map(([k, p]) => radio('pole-cam', k, s.on && s.cam === k, p.name, p.note)).join(''))}
+    ${s.on ? `<h2>How you hold it</h2>${group('How you hold it', Object.entries(SELFIE.HOLDS).map(([k, h]) => radio('pole-hold', k, s.hold === k, h.name)).join(''))}
+    <h2>Hand</h2>${group('Hand', radio('pole-hand', 1, s.hand === 1, 'Left hand') + radio('pole-hand', -1, s.hand === -1, 'Right hand'))}
+    <h2>Pole length</h2><label class="poleLen"><input type="range" name="pole-len" min="${SELFIE.LENGTH[0]}" max="${SELFIE.LENGTH[1]}" step=".1" value="${s.len}" aria-label="Pole length"><output id="poleLong">${Math.round(s.len * 100)} cm</output></label>` : ''}`;
+}
 function racks() {
   const look = lookOf(S), tile = (type, name, v, on, pic, text) => `<label><input type="${type}" name="${name}" value="${v}" ${on ? 'checked' : ''}>${picture(pic)}${text}</label>`, tiles = (l, h) => `<div class="kits rack" role="group" aria-label="${l}">${h}</div>`;
+  if (rail === 'camera') return poleRack();
   if (rail === 'kit') return tiles('Skins', Object.entries(KITS).filter(([k]) => k !== 'plain' || S.kit === 'plain').map(([k, o]) => tile('radio', 'w-kit', k, S.kit === k, 'kit-' + k, o.name)).join('')) + swatches('skin', 'Skin tone', look.skin);
   if (rail === 'extras') return tiles('Extras', Object.entries(WARDROBE.EXTRAS).map(([k, n]) => tile('checkbox', 'w-extras', k, look.extras.includes(k), 'extra-' + k, n)).join('')) + swatches('trim', 'Extras color', look.trim) + '<p class="soft">Wear as many as you like.</p>';
   return (ALSO[rail] || [rail]).map(s => { const o = WARDROBE.SLOTS[s]; return (ALSO[rail] ? `<h2>${o.name}</h2>` : '') + tiles(o.name, Object.entries(o.items).map(([k, n]) => tile('radio', 'w-' + s, k, look[s] === k, (s === 'art' && S.sport === 'board' ? 'board' : s) + '-' + k, n)).join('')) + swatches(o.tint, { helmet: 'Hat color', jacket: 'Top color', pants: 'Pants color', deck: 'Base color', lens: 'Lens color', mitts: 'Glove color', skin: 'Skin tone', mask: 'Neck tube color' }[o.tint], look[o.tint]); }).join('') + (rail === 'hat' ? '<p class="soft">On real snow, wear a helmet.</p>' : '');
@@ -661,7 +674,8 @@ function drawWardrobe() {
 }
 const aimFit = () => W?.focus(!fitting ? '' : ['hat', 'face'].includes(rail) ? 'head' : rail === 'art' ? 'feet' : rail === 'hands' ? 'hands' : '');
 $('v-me').addEventListener('click', e => { const b = e.target.closest('[data-rail]'); if (!b) return; rail = b.dataset.rail; $('v-me').querySelectorAll('[data-rail]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('rack').innerHTML = racks(); aimFit(); });
-$('v-me').addEventListener('change', e => { const { name, value } = e.target; if (!/^(w|tint)-/.test(name)) return; const [kind, k] = name.split('-');
+$('v-me').addEventListener('input', e => { if (e.target.name === 'pole-len') $('poleLong').textContent = Math.round(e.target.value * 100) + ' cm'; });
+$('v-me').addEventListener('change', e => { const { name, value } = e.target; if (name.startsWith('pole-')) { SET[{ 'pole-cam': 'selfie', 'pole-hold': 'poleHold', 'pole-hand': 'poleHand', 'pole-len': 'poleLen' }[name]](value); if (name === 'pole-cam') $('rack').innerHTML = racks(); return; } if (!/^(w|tint)-/.test(name)) return; const [kind, k] = name.split('-');
   if (name === 'w-kit') Object.assign(S, pickWear(KITS[value]), { kit: value, wear: S.wear?.head ? { head: S.wear.head } : {} } /* a new outfit, the same face */);
   else if (name === 'w-extras') S.wear = { ...S.wear, extras: [...$('rack').querySelectorAll('[name=w-extras]:checked')].map(x => x.value) };
   else if (kind === 'w' || ['deck', 'lens', 'mitts', 'trim', 'mask'].includes(k)) S.wear = { ...S.wear, [k]: value };
@@ -794,7 +808,7 @@ $('camSet').innerHTML=SLIDERS;$('camSet').onclick=()=>cameraSettings();
 function drawKeys(){
   $('cycleView').textContent='◉  '+({eye:'POV',near:'Near',mid:'Mid',far:'Far',action:'Action'}[S.cam]||'Mid');
   $('camPick').innerHTML=Object.entries(KEYS.views).map(([v,n],i)=>`<button data-view="${v}" aria-pressed="${(S.cam||'mid')===v}">${keyNames[v]?`<kbd>${esc(keyNames[v])}</kbd>`:''}${n}</button>`).join('')+(S.cam==='action'?`<button data-cam-settings aria-label="Action camera settings" title="Settings${keyNames.lens?` (${esc(keyNames.lens)})`:''}">${SLIDERS}</button>`:'');
-  $('camSet').hidden=S.cam!=='action';
+  $('camSet').hidden=S.cam!=='action';drawPole();
   $('keyBar').dataset.v='';
 }
 function drawHints(state){
@@ -806,7 +820,19 @@ function keyHelp(resume=!paused,n=names()){
   openSheet(`<div class="rideSettings keyHelp"><div class="brand"><h2>${n.keys?'Keyboard':'Controller'} controls</h2><button data-shut>Done</button></div>${KEYS.table(S.sport==='board',n).map(([h,rows])=>`<section><h3>${h}</h3><dl>${rows.map(([k,t])=>`<div><dt><kbd>${esc(k)}</kbd></dt><dd>${esc(t)}</dd></div>`).join('')}</dl></section>`).join('')}</div>`);
   sheet.addEventListener('close',()=>{if(view==='ride'&&resume)setPaused(false);},{once:true});
 }
+const poleChoices=()=>[['off','None'],...Object.entries(SELFIE.PROFILES).map(([k,p])=>[k,p.name.replace(' style','')])];
+// Taking the pole out or putting it away changes the rider. Anything else about it is only another way to hold the same one.
+function setPole(change){
+  const was=!!S.selfie?.on;S.selfie={...poleSet(),...change};save();const now=poleSet();drawPole();
+  if(was!==now.on&&view==='ride'&&W&&W.record()!==null)W.record(false); // a recording is all with the camera or all without it
+  if(was!==now.on){if(fitting)W?.setMe(rider());else redraw();}else if(W?.selfie)W.selfie(now);
+  if(view==='ride'&&W)$('dial').dataset.v='';
+}
+function drawPole(){
+  const b=$('poleHand'), s=poleSet();b.hidden=!s.on||PARTY.on;b.textContent=(s.hand>0?'L':'R')+' ⇄';b.setAttribute('aria-label',`Camera pole in your ${s.hand>0?'left':'right'} hand. Switch hands`);
+}
 const doKey={
+  hand:()=>{if(paused||!S.selfie?.on)return;setPole({hand:-poleSet().hand});if(W)Object.assign(W.stats(),{msg:'Camera in your '+(poleSet().hand>0?'left':'right')+' hand',ttl:1.3});},
   eye:()=>setCamera('eye'),near:()=>setCamera('near'),mid:()=>setCamera('mid'),far:()=>setCamera('far'),action:()=>setCamera('action'),lens:()=>cameraSettings(),
   camera:()=>{const all=Object.keys(KEYS.views);setCamera(all[(all.indexOf(S.cam||'mid')+1)%all.length]);},
   boots:()=>paused||W.boots(),bindings:()=>paused||W.bindings(),
@@ -934,7 +960,7 @@ $('camPick').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.da
 sheet.addEventListener('close',()=>setTimeout(()=>{tabbed=false;if(view==='ride'&&!sheet.open)document.activeElement?.blur();}));
 // A mouse click shouldn't leave a button holding the keyboard.
 $('v-ride').addEventListener('click',e=>{if(e.detail)e.target.closest('button')?.blur();});
-$('cycleView').onclick=doKey.camera;
+$('cycleView').onclick=doKey.camera;$('poleHand').onclick=()=>doKey.hand();
 const pads=[$('stick'),$('hop')],arrows=$('stick').querySelectorAll('b');
 let mouseGrab=null;
 function clearPads(){
