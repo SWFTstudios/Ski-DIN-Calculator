@@ -1,28 +1,33 @@
-/* Keyboard riding. Turns held keys into the same signals the two touch pads send, so both share one set of physics.
-   WASD is the body. The arrows are the grab hand: riding, one press pops and grabs. Space is the pop pad: hold to crouch, lift to pop. Standing still or walking, they look around. */
+/* Keyboard and controller riding. Turns held keys, and sticks, into the same signals the two touch pads send, so both share one set of physics.
+   WASD is the body. The arrows are the grab hand: riding, one press pops and grabs. Space is the pop pad: hold to crouch, lift to pop. Standing still or walking, they look around.
+   Which real key or button does what comes from setups.js. In here they go by the names of the standard keyboard. */
+const setupsOf=()=>typeof SETUPS==='undefined'?require('./setups.js').SETUPS:SETUPS;
+const plainKeys=()=>setupsOf().names(setupsOf().forKeys());
 const KEYS={
-  play:new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyZ','KeyX','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']),
-  act:{Digit1:'eye',Digit2:'near',Digit3:'mid',Digit4:'far',Digit5:'action',KeyV:'lens',KeyC:'camera',KeyB:'boots',KeyF:'bindings',KeyR:'restart',KeyL:'record',KeyM:'sound',KeyP:'pause',Escape:'pause',KeyH:'help',Slash:'help'},
   views:{eye:'First person',near:'Near',mid:'Middle',far:'Far',action:'Action cam'},
-  // The bar at the bottom of the screen, by what you are doing.
-  hints(state,board){
-    const kit=board?'board':'skis';
-    return {
-      snow:[['W','Push, tuck'],['A D','Carve'],['S','Stop, tap to check speed'],['Space','Hold to crouch, lift to pop'],['Space + W S','Nose / tail press, A D to butter'],['← ↑ ↓ →','Pop and grab'],['C','Camera'],['H','All keys']],
-      stopped:[['W','Push off'],['B','Boots'],['F',board?'Unstrap':'Step out of skis'],['← ↑ ↓ →','Look'],['C','Camera'],['H','All keys']],
-      air:[['A D','Spin'],['W S','Front, back flip'],['Q E','Rodeo'],['← ↑ ↓ →','Grab'],['Shift','Tweak it']],
-      rail:[['A D','Balance'],['Shift','Gently'],['W S','Nose / tail press'],['Space + W S','Press, A D to butter'],['Space','Lift to pop'],['← ↑ ↓ →','Pop off and grab']],
-      foot:[['W A S D','Walk'],['Shift','Run'],['← ↑ ↓ →','Look'],['B','Boots'],['F','Back into your '+kit]]
-    }[state];
+  // The bar at the bottom of the screen, by what you are doing. `n` holds the names of your own keys or buttons, from SETUPS.names.
+  hints(state,board,n=plainKeys()){
+    const kit=board?'board':'skis', turn=n.pair('left','right',' '), lean=n.pair('push','brake',' '), all=[n.help,n.keys?'All keys':'All controls'], look=n.one?[]:[[n.grab,'Look']];
+    return ({
+      snow:[[n.push,'Push, tuck'],[turn,'Carve'],[n.brake,'Stop, tap to check speed'],[n.pop,'Hold to crouch, lift to pop'],[n.pop+' + '+lean,'Nose / tail press, '+turn+' to butter'],...n.one?[]:[[n.grab,'Pop and grab']],[n.camera,'Camera'],all],
+      stopped:[[n.push,'Push off'],[n.boots,'Boots'],[n.bindings,board?'Unstrap':'Step out of skis'],...look,[n.camera,'Camera'],all],
+      air:[[turn,'Spin'],[lean,'Front, back flip'],[n.pair('rodeoL','rodeoR',' '),'Rodeo'],[n.grab,'Grab'],[n.tweak,'Tweak it']],
+      rail:[[turn,'Balance'],[n.keys?n.tweak:'','Gently'],[lean,'Nose / tail press'],[n.pop+' + '+lean,'Press, '+turn+' to butter'],[n.pop,'Lift to pop'],...n.one?[]:[[n.grab,'Pop off and grab']]],
+      foot:[[n.body,'Walk'],[n.tweak,'Run'],...look,[n.boots,'Boots'],[n.bindings,'Back into your '+kit]]
+    }[state]).filter(([k])=>k);
   },
-  table:board=>[
-    ['On the snow',[['W','Push off, then tuck'],['A / D','Carve left / right'],['S','Hold for a '+(board?'hard stop':'hockey stop, or a pizza when you are slow')+'. Tap for a speed check'],['Shift + S',board?'Slide on your heels to a slow stop':'Slow pizza stop'],['Space','Hold to crouch, lift to pop. A quick tap works too. Held to the lip of a jump, it pops there'],['Space + S','Tail press. Add A or D to butter around, up to a full 360'],['Space + W','Nose press. Press W after Space, or you just stay in your tuck'],['Z / X','Nose / tail press without the crouch. Let go to settle'],['Shift','Hold for gentler edges'],['Arrows','Pop and grab in one press. Before a jump, it waits for the lip']]],
-    ['In the air',[['A / D','Spin left / right'],['W / S','Front flip / backflip'],['S + A / D','Cork'],['W + A / D','Bio'],['Q / E','Rodeo left / right. Add W for a misty'],['Q / E, then A / D','Keep turning for a 720 or 900. Spin first for a flatspin'],['Arrows','Grab. Hold two for the corners'],['Shift, or tap twice','The bigger version of that grab'],['Space, held','No-hands grab: '+(board?'shifty':'spread eagle')]]],
-    ['On rails and boxes',[['A / D','Keep your balance'],['W / S','Press the nose / tail'],['Space + W / S','Press and use A / D to butter. Your hips keep the balance'],['Lift Space + A / D','Pop and turn. With assists, swap mid-rail or spin out near the end'],['Pretzel','Reverse the last turn for a 270 out'],['K-Fed','On skis, front swap through downhill, then reverse for a 270 out'],['Arrows','Pop off into a grab']]],
-    ['Standing still',[['B','Buckle or loosen your boots'],['F',board?'Unstrap, or strap back in':'Step out of your skis, or click back in'],['WASD','Walk, once you are out. Shift runs']]],
-    ['Camera',[['1 2 3 4','First person, near, middle, far'],['5','Action cam: GoPro, DJI and Insta360 lenses and mounts'],['V','Action cam settings'],['C','Next camera'],['Right mouse','Hold to crouch, release to pop. Drag to grab.'],['Drag','Look around'],['Arrows','Look around while standing or walking']]],
-    ['Ride',[['P or Esc','Pause'],['R','Back to the top'],['L','Start or stop recording your line'],['M','Slope sounds on or off'],['H','This list']]]
-  ]
+  table(board,n=plainKeys()){
+    const turn=n.pair('left','right'), lean=n.pair('push','brake'), rodeo=n.pair('rodeoL','rodeoR'), both=(a,b)=>a&&b?a+' + '+b:'';
+    const cams=['eye','near','mid','far'].map(a=>n[a]).filter(Boolean).join(' ');
+    return [
+    ['On the snow',[[n.push,'Push off, then tuck'],[turn,'Carve left / right'],[n.brake,(n.keys?'Hold for a '+(board?'hard stop':'hockey stop, or a pizza when you are slow'):'Pull all the way for a '+(board?'hard stop':'hockey stop')+', half way for a slow '+(board?'heel slide':'pizza'))+'. Tap for a speed check'],[n.keys&&both(n.tweak,n.brake),board?'Slide on your heels to a slow stop':'Slow pizza stop'],[n.pop,'Hold to crouch, lift to pop. A quick tap works too. Held to the lip of a jump, it pops there'],[both(n.pop,n.brake),'Tail press. Add '+turn+' to butter around, up to a full 360'],[both(n.pop,n.push),'Nose press. Push after you press pop, or you just stay in your tuck'],[n.pair('nose','tail'),'Nose / tail press without the crouch. Let go to settle'],[n.keys&&n.tweak,'Hold for gentler edges'],[!n.one&&n.grab,'Pop and grab in one press. Before a jump, it waits for the lip']]],
+    ['In the air',[[turn,'Spin left / right'],[lean,'Front flip / backflip'],[both(n.brake,turn),'Cork'],[both(n.push,turn),'Bio'],[rodeo,'Rodeo left / right. Add '+n.push+' for a misty'],[rodeo&&rodeo+', then '+turn,'Keep turning for a 720 or 900. Spin first for a flatspin'],[n.grab,n.one?'Grab. Your spin carries on by itself while you hold it':'Grab. Two directions at once reach the corners'],[(n.tweak?n.tweak+', or ':'')+'tap twice','The bigger version of that grab'],[n.pop&&n.pop+', held','No-hands grab: '+(board?'shifty':'spread eagle')]]],
+    ['On rails and boxes',[[turn,'Keep your balance'],[lean,'Press the nose / tail'],[both(n.pop,lean),'Press and use '+turn+' to butter. Your hips keep the balance'],['Lift '+both(n.pop,turn),'Pop and turn. With assists, swap mid-rail or spin out near the end'],['Pretzel','Reverse the last turn for a 270 out'],['K-Fed','On skis, front swap through downhill, then reverse for a 270 out'],[!n.one&&n.grab,'Pop off into a grab']]],
+    ['Standing still',[[n.boots,'Buckle or loosen your boots'],[n.bindings,board?'Unstrap, or strap back in':'Step out of your skis, or click back in'],[n.body,'Walk, once you are out.'+(n.tweak?' '+n.tweak+' runs':'')],[!n.one&&n.grab,'Look around']]],
+    ['Camera',[[cams,'First person, near, middle, far'],[n.action,'Action cam: GoPro, DJI and Insta360 lenses and mounts'],[n.lens,'Action cam settings'],[n.camera,'Next camera'],...n.keys?[['Right mouse','Hold to crouch, release to pop. Drag to grab.'],['Drag','Look around']]:[]]],
+    ['Ride',[[n.keys?(n.pause?n.pause+' or ':'')+'Esc':n.pause,'Pause'],[n.restart,'Back to the top'],[n.record,'Start or stop recording your line'],[n.sound,'Slope sounds on or off'],[n.help,'This list']]]
+    ].map(([h,rows])=>[h,rows.filter(([k])=>k)]).filter(([,rows])=>rows.length);
+  }
 };
 function makeKeys(act){
   const down=new Map(), CHORD=.045, LIP=.24, SOON=.3, ARROWS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
@@ -30,22 +35,36 @@ function makeKeys(act){
   let clock=0, x=0, y=0, driving=false, popped=false, snap=false, hand=false, grab=null, want=null, wantAt=0, looking=false, fresh=false, plan=null;
   const on=c=>down.has(c), axis=(a,b)=>+on(a)-+on(b), shift=()=>on('ShiftLeft')||on('ShiftRight');
   const ramp=(v,to,dt)=>{const most=(Math.abs(to)>Math.abs(v)&&to*v>=0?7:14)*dt;return v+Math.max(-most,Math.min(most,to-v));};
-  function clear(){down.clear();x=y=0;driving=popped=snap=hand=looking=fresh=false;grab=want=plan=null;glance.clear();tapped.clear();}
+  let body=null, one=false, latch=null, armed=false; // body: a stick instead of keys. one: one-handed play
+  const lent=new Set(); // directions the steering hand is grabbing with
+  function press(code,again=false){if(on(code))return;down.set(code,clock);if(code==='Space')popped=armed=true;if(ARROWS.includes(code)&&!again){fresh=true;tapped.add(code);}}
+  const lift=code=>{down.delete(code);glance.delete(code);};
+  function clear(){down.clear();lent.clear();body=latch=null;armed=false;x=y=0;driving=popped=snap=hand=looking=fresh=false;grab=want=plan=null;glance.clear();tapped.clear();}
   return {
     clear, held:on,
-    press(code){if(on(code))return;down.set(code,clock);if(code==='Space')popped=true;if(ARROWS.includes(code)){fresh=true;tapped.add(code);}},
-    lift(code){down.delete(code);glance.delete(code);},
+    press:code=>press(code), swing:code=>press(code,true), lift, tilt(x,y){body=[x,y];}, oneHand(v){one=!!v;},
     step(dt,p){
       if(!(dt>0))return; // the first frame after a pause can arrive a hair before its own start time
       clock+=dt;
       const air=p.surface==='air', foot=!!p.foot, hard=shift();
       
       /* body */
-      let tx=axis('KeyD','KeyA'), ty=axis('KeyW','KeyS');
+      let tx=body?body[0]:axis('KeyD','KeyA'), ty=body?body[1]:axis('KeyW','KeyS');
+      /* One-handed: while pop is held in the air the steering picks the grab, and the body keeps doing what it was doing.
+         Pop still held from the snow only counts once the steering has been let go, so a tuck at the lip is not a nose grab. */
+      if(one){
+        const push=Math.hypot(tx,ty), had=lent.size>0;
+        if(!air&&!foot)armed=false;else if(push<.2)armed=true;
+        const lend=on('Space')&&armed&&(air||foot), way=lend&&push>(had?.35:.5)?Math.atan2(tx,ty):null, c=way===null?0:Math.cos(way), s=way===null?0:Math.sin(way);
+        for(const [code,want] of [['ArrowUp',c>.39],['ArrowDown',c<-.39],['ArrowRight',s>.39],['ArrowLeft',s<-.39]]){
+          if(want&&!lent.has(code)&&!on(code)){press(code,had);lent.add(code);}else if(!want&&lent.delete(code))lift(code);
+        }
+        if(lend){latch||=foot?[0,0]:[x,y];[tx,ty]=latch;}else latch=null;
+      }
       const off=axis('KeyE','KeyQ');
       if(air&&off){tx=off*.55;ty=ty>0?.83:-.83;}
-      if(!air&&!foot&&hard){tx*=.3;if(ty<0)ty=-.65;}
-      if(air||foot){x=tx;y=ty;}else{x=ramp(x,tx,dt);y=ramp(y,ty,dt);}
+      if(!air&&!foot&&hard&&!body){tx*=.3;if(ty<0)ty=-.65;}
+      if(air||foot||body){x=tx;y=ty;}else{x=ramp(x,tx,dt);y=ramp(y,ty,dt);}
       p.run=hard;
       p.pressure=foot?0:axis('KeyZ','KeyX');
       const moving=!!(x||y||tx||ty);

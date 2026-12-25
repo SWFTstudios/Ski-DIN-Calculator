@@ -126,7 +126,7 @@ async function start3d() {
   try {
     const [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js')]); await cloth.fetchCloth().catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    W = m.makeWorld($('canvas'), { hud, taped, hear: (p, env) => SOUND?.hear(p, env), run: new URLSearchParams(location.search).get("park")==="bigsnow"?"bigsnow":S.run, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, taped, hear: (p, env) => SOUND?.hear(p, env), run: new URLSearchParams(location.search).get("park")==="bigsnow"?"bigsnow":S.run, input: (dt, p) => { padTick(); (padOn ? padKeys : keys).step(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     sync3d(); window.lapsReady = true; ONLINE.ready();
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
@@ -315,7 +315,7 @@ function hud(p){
   const status=p.fix?(p.fix.what==='boots'?(p.loose?'Buckling up':'Loosening your boots'):p.foot?(p.board?'Strapping in':'Clicking in'):(p.board?'Unstrapping':'Stepping out')):p.foot?(p.v>.3?p.run?'Running':'Walking':'On foot'):air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
     rail?(balance||on.name)+' · '+(exit?'Pop off!':Math.ceil(end)+' m left'):
     balance?balance+(Math.abs(p.pivotTurn)>.3?' · '+Math.round(Math.abs(p.pivotTurn)*180/Math.PI)+'°':''):
-    p.done?'Bottom of the run':p.v<.1&&!p.going?(byKeys()?'Press W to start':'Push up to start'):p.low?'Crouched':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':p.soft>.75?'Deep powder':p.soft>.3?'Off piste':'Free ride';
+    p.done?'Bottom of the run':p.v<.1&&!p.going?(byKeys()?`${names().keys?'Press':'Push'} ${names().push} to start`:'Push up to start'):p.low?'Crouched':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':p.soft>.75?'Deep powder':p.soft>.3?'Off piste':'Free ride';
   put('surface',paused?'Paused':rail?status:centered?'Ride on or pop':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
   recording(p);
   put('called',p.ttl>0?p.msg:'');
@@ -445,6 +445,7 @@ const SET={
   padSize:v=>{S.padSize=v;keep();drawRide();},
   steering:v=>{S.steering=v;keep();},
   pads:v=>{S.pads=v==='1';keep();setKeys(!S.pads);},
+  keyLayout:v=>CONTROLS.pick('keyLayout',v),padLayout:v=>CONTROLS.pick('padLayout',v),padDead:v=>CONTROLS.pick('padDead',v),
   cam:v=>setCamera(v),
   calm:v=>{S.calm=v==='auto'?undefined:v==='steady';keep();W?.motion(S.calm);},
   clear:v=>{S.clear=v==='1'||undefined;keep();W?.goggles(!S.clear);},
@@ -488,13 +489,13 @@ const MENU={
     },
     // Standing still, the menu can also undo your boots or take the skis off. The pads then walk you around.
     wire:()=>{for(const [id,what] of [['doBoots','boots'],['doKit','bindings']])$(id).onclick=()=>{goOn=true;shut();W[what]();};}},
-  controls:{title:'Controls',note:()=>byKeys()?'Keyboard':S.mirror?'Left-handed':'Right-handed',
+  controller:{title:'Controller',note:()=>pad()?.who.name||'Not connected',html:()=>CONTROLS.padPage(),wire:(el,fill)=>CONTROLS.wire(el,'pad',fill)},
+  keyboard:{title:'Keyboard',note:()=>{const k=CONTROLS.keySetup();return k.changed?'Custom':k.name;},show:()=>desk||typing&&!padOn,html:()=>CONTROLS.keyPage(),wire:(el,fill)=>CONTROLS.wire(el,'key',fill)},
+  controls:{get title(){return desk?'On-screen pads':'Touch controls';},note:()=>desk&&!S.pads?'Off':S.mirror?'Left-handed':'Right-handed',
     html:()=>`${desk?choice('pads','Play with',{0:'Keyboard',1:'On-screen pads'},+!!S.pads):''}
       ${choice('mirror','Pop with your',[['1','Left thumb'],['0','Right thumb']],+!!S.mirror)}
       ${choice('padSize','Pad size',{small:'Small',normal:'Medium',large:'Large'},S.padSize||'normal')}
-      ${choice('steering','Steering',{soft:'Precise',normal:'Balanced',quick:'Quick'},S.steering||'normal')}
-      ${desk?'<button id="allKeys">All keyboard controls</button>':''}`,
-    wire:()=>{if(desk)$('allKeys').onclick=()=>handOver(keyHelp);}},
+      ${choice('steering','Steering',{soft:'Precise',normal:'Balanced',quick:'Quick'},S.steering||'normal')}<small>This goes for a controller’s stick too.</small>`},
   camera:{title:'Camera',note:()=>KEYS.views[S.cam||'mid'],
     html:()=>`${choice('cam','View',KEYS.views,S.cam||'mid')}
       ${choice('calm','Camera movement',{auto:'Automatic',steady:'Steady',full:'Full'},S.calm==null?'auto':S.calm?'steady':'full')}
@@ -537,20 +538,20 @@ function rideOptions(){
     <div class="menuPage" id="menuPage" tabindex="-1"></div></div>`);
   const root=sheet.firstElementChild, page=$('menuPage');
   const notes=()=>root.querySelectorAll('[data-page]').forEach(b=>{b.lastElementChild.textContent=MENU[b.dataset.page].note();b.setAttribute('aria-current',b.dataset.page===menuPage);});
-  const fill=()=>{page.innerHTML=`<h3>${MENU[menuPage].title}</h3>`+MENU[menuPage].html();MENU[menuPage].wire?.(page);notes();};
+  const fill=()=>{page.innerHTML=`<h3>${MENU[menuPage].title}</h3>`+MENU[menuPage].html();page.onclick=null;MENU[menuPage].wire?.(page,()=>{const at=page.scrollTop;fill();page.scrollTop=at;});notes();};
   const open=on=>{root.classList.toggle('inPage',on);$('menuTitle').textContent=MENU[menuPage].title;};
   const change=(key,to)=>{SET[key](to);const at=page.scrollTop;fill();page.scrollTop=at;page.querySelector(`select[data-set="${key}"],[data-set="${key}"][data-to="${to}"]`)?.focus({preventScroll:true});};
   root.onclick=e=>{
     const b=e.target.closest('button,a');if(!b)return;const d=b.dataset;
-    if(d.page){menuPage=d.page;fill();open(true);page.scrollTop=sheet.scrollTop=0;page.focus({preventScroll:true});}
+    if(d.page){CONTROLS.forget();menuPage=d.page;fill();open(true);page.scrollTop=sheet.scrollTop=0;page.focus({preventScroll:true});}
     else if(d.set&&b.getAttribute('aria-pressed')!=='true')change(d.set,d.to);
     else if('leave' in d){goOn=false;shut();}
   };
   root.onchange=e=>{if(e.target.matches('select[data-set]'))change(e.target.dataset.set,e.target.value);};
-  $('menuBack').onclick=()=>{open(false);root.querySelector(`[data-page="${menuPage}"]`).focus({preventScroll:true});};
+  $('menuBack').onclick=()=>{CONTROLS.forget();fill();open(false);root.querySelector(`[data-page="${menuPage}"]`).focus({preventScroll:true});};
   $('goTop').onclick=()=>dropIn('');
   fill();
-  sheet.addEventListener('close',()=>{if(view==='ride'&&goOn)setPaused(false);},{once:true});
+  sheet.addEventListener('close',()=>{CONTROLS.forget();if(view==='ride'&&goOn)setPaused(false);},{once:true});
 }
 let match=null;
 function drawMatch(){
@@ -659,6 +660,7 @@ function route() { if(view==='ride')clearPads();if(camPanel.open){camResume=fals
 addEventListener('scroll', () => { if (view === 'tricks') route.y = scrollY; }, { passive: true });
 
 function redrawAll() {
+  readSetups();
   if (!view) return;
   if (view === 'trick') S.sport = byId[trickId].sport;
   draw[view]();
@@ -762,17 +764,17 @@ const SLIDERS='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" strok
 $('camSet').innerHTML=SLIDERS;$('camSet').onclick=()=>cameraSettings();
 function drawKeys(){
   $('cycleView').textContent='◉  '+({eye:'POV',near:'Near',mid:'Mid',far:'Far',action:'Action'}[S.cam]||'Mid');
-  $('camPick').innerHTML=Object.entries(KEYS.views).map(([v,n],i)=>`<button data-view="${v}" aria-pressed="${(S.cam||'mid')===v}"><kbd>${i+1}</kbd>${n}</button>`).join('')+(S.cam==='action'?`<button data-cam-settings aria-label="Action camera settings" title="Settings (V)">${SLIDERS}</button>`:'');
+  $('camPick').innerHTML=Object.entries(KEYS.views).map(([v,n],i)=>`<button data-view="${v}" aria-pressed="${(S.cam||'mid')===v}">${keyNames[v]?`<kbd>${esc(keyNames[v])}</kbd>`:''}${n}</button>`).join('')+(S.cam==='action'?`<button data-cam-settings aria-label="Action camera settings" title="Settings${keyNames.lens?` (${esc(keyNames.lens)})`:''}">${SLIDERS}</button>`:'');
   $('camSet').hidden=S.cam!=='action';
   $('keyBar').dataset.v='';
 }
 function drawHints(state){
   const v=state+S.sport;if($('keyBar').dataset.v===v)return;$('keyBar').dataset.v=v;
-  $('keyBar').innerHTML=KEYS.hints(state,S.sport==='board').map(([k,t])=>`<span><kbd>${k}</kbd>${t}</span>`).join('');
+  $('keyBar').innerHTML=KEYS.hints(state,S.sport==='board',names()).map(([k,t])=>`<span><kbd>${esc(k)}</kbd>${esc(t)}</span>`).join('');
 }
-function keyHelp(resume=!paused){
+function keyHelp(resume=!paused,n=names()){
   setPaused(true);
-  openSheet(`<div class="rideSettings keyHelp"><div class="brand"><h2>Keyboard controls</h2><button data-shut>Done</button></div>${KEYS.table(S.sport==='board').map(([h,rows])=>`<section><h3>${h}</h3><dl>${rows.map(([k,t])=>`<div><dt><kbd>${k}</kbd></dt><dd>${t}</dd></div>`).join('')}</dl></section>`).join('')}</div>`);
+  openSheet(`<div class="rideSettings keyHelp"><div class="brand"><h2>${n.keys?'Keyboard':'Controller'} controls</h2><button data-shut>Done</button></div>${KEYS.table(S.sport==='board',n).map(([h,rows])=>`<section><h3>${h}</h3><dl>${rows.map(([k,t])=>`<div><dt><kbd>${esc(k)}</kbd></dt><dd>${esc(t)}</dd></div>`).join('')}</dl></section>`).join('')}</div>`);
   sheet.addEventListener('close',()=>{if(view==='ride'&&resume)setPaused(false);},{once:true});
 }
 const doKey={
@@ -783,20 +785,116 @@ const doKey={
   sound:()=>{const on=(S.sound||'mid')==='off';SET.sound(on?S.soundOn||'mid':'off');if(W&&!paused)Object.assign(W.stats(),{msg:on?'Slope sounds on':'Slope sounds off',ttl:1.65});},
   restart:()=>{if(paused)return;clearPads();W.resetRun();},pause:()=>setPaused(!paused),help:()=>keyHelp()
 };
-const keys=makeKeys({drive:(x,y)=>W.drive(x,y),load:(x,y,t)=>W.load(x,y,t),release:()=>W.release(),look:(x,y)=>W.look(x,y)});
+const hands={drive:(x,y)=>W.drive(x,y),load:(x,y,t)=>W.load(x,y,t),release:()=>W.release(),look:(x,y)=>W.look(x,y)}, keys=makeKeys(hands), padKeys=makeKeys(hands);
+/* Which key does what. Real keys go in here and come out as the ones makeKeys knows, see setups.js. */
+const CONTROLS=makeControlsUI({esc,choice,state:()=>S,keep,pad:()=>pad(),hold:()=>{padKeys.clear();reader.hush();},changed:()=>readSetups(),
+  help:kind=>handOver(resume=>keyHelp(resume,kind==='pad'?SETUPS.names(CONTROLS.padSetup(pad().who)):keyNames))});
+let keySet=null, keyNames={}, keyFor={};
+const keyDown=new Set();
+function readSetups(){
+  keySet=CONTROLS.keySetup();keyNames=SETUPS.names(keySet);keyFor={Escape:'pause'};
+  for(const a in keySet.map)for(const c of keySet.map[a])keyFor[c]=a;
+  keys.oneHand(keySet.one);padSets.clear();drawKeys();
+}
+/* Controllers. The browser only tells you when asked, so ask once a frame while one is connected. */
+const reader=makePadReader(thumbAxes), padSets=new Map(), PADPLAY=Object.keys(SETUPS.DO).filter(a=>SETUPS.DO[a][1]), ARROW=['gUp','gDown','gLeft','gRight'];
+let padOn=false, padAt=-1, padLoop=0, padWas=[], navAt=0, navWay='', navHeld=true;
+const allPads=()=>{try{return [...navigator.getGamepads?.()||[]].filter(p=>p?.connected&&(p.axes.length||p.buttons.length));}catch{return [];}};
+function padInfo(p){let i=padSets.get(p.id);if(!i){const who=SETUPS.identify(p), setup=CONTROLS.padSetup(who);padSets.set(p.id,i={who,setup,names:SETUPS.names(setup)});}return i;}
+// The one touched last is the one in use.
+function pad(){const all=allPads(), p=all.find(p=>p.index===padAt)||all[0];return p?{pad:p,...padInfo(p)}:null;}
+const names=()=>padOn&&pad()?.names||keyNames;
+function usePad(on){if(on===padOn)return;padOn=on;keys.clear();padKeys.clear();keyDown.clear();document.body.classList.toggle('padOn',on);if(on)setKeys(true);drawKeys();}
+function padTick(){
+  if(document.hidden)return;
+  const all=allPads();let touched=false;
+  for(const p of all)if(reader.moved(p)&&!touched){touched=true;if(p.index!==padAt){padAt=p.index;reader.forget();padWas=[];if(CONTROLS.showing()&&!CONTROLS.listening())CONTROLS.draw();}}
+  const now=pad();if(!now)return;
+  if(CONTROLS.listening()){CONTROLS.hear(now.pad);reader.read(now.pad,now.setup);reader.hush();navHeld=true;return;}
+  const p=W?.stats(), read=reader.read(now.pad,now.setup,p,S.steering);
+  CONTROLS.live(read,now.setup);
+  if(sheet.open){padMenu(now,read);return;}
+  document.body.classList.remove('padNav');navHeld=true;
+  if(view!=='ride'||!W||camPanel.open)return;
+  if(touched)usePad(true);
+  if(!padOn)return;
+  for(const a of read.pressed){
+    if(a==='pop'&&!$('finish').hidden){$('again')?.click();return;}
+    if(!SETUPS.DO[a][1]){if(a==='pause')rideOptions();else doKey[a]();if(sheet.open||paused)return;}
+  }
+  if(paused)return;
+  padKeys.oneHand(now.setup.one);padKeys.tilt(...read.body);
+  const want=new Set([...read.down,...read.grab]), held=padWas.length>0;
+  if(!now.setup.one||read.grab.length)for(const a of PADPLAY){
+    if(['push','brake','left','right'].includes(a))continue;
+    const code=SETUPS.DO[a][1], dir=ARROW.includes(a);
+    if(want.has(a)&&!padKeys.held(code)){if(dir&&held)padKeys.swing(code);else padKeys.press(code);}else if(!want.has(a)&&padKeys.held(code))padKeys.lift(code);
+  }else for(const a of ['pop','tweak','rodeoL','rodeoR','nose','tail']){const code=SETUPS.DO[a][1];if(want.has(a))padKeys.press(code);else if(padKeys.held(code))padKeys.lift(code);}
+  padWas=read.grab;
+}
+/* The menu from the sofa: d-pad or steering moves, the bottom button picks, the right one goes back. */
+function padMenu(now,read){
+  const b=n=>{const i=SETUPS.translate('b'+n,now.who.raw);return now.who.kind!=='radio'&&i&&padValue(now.pad,i)>.5;};
+  const trying=CONTROLS.showing(); // on the controller page the sticks and buttons are for trying out
+  let [x,y]=[b(15)-b(14),b(12)-b(13)];if(!x&&!y&&!trying)[x,y]=read.body;
+  const way=Math.hypot(x,y)<.5?'':Math.abs(x)>Math.abs(y)?x>0?'right':'left':y>0?'up':'down', t=performance.now();
+  if(!way)navWay='';else if(way!==navWay||t>navAt){navAt=t+(way===navWay?130:380);navWay=way;moveFocus(way);}
+  const yes=b(0)||!trying&&now.who.kind==='radio'&&read.down.includes('pop'), no=b(1)||!b(0)&&read.down.includes('pause'), any=yes||no;
+  if(any&&!navHeld){
+    if(no){const back=$('menuBack');if(back?.offsetParent)back.click();else shut();}
+    else if(document.body.classList.contains('padNav')&&sheet.contains(document.activeElement)&&document.activeElement!==sheet)document.activeElement.click();
+  }
+  navHeld=any;
+}
+function moveFocus(way){
+  const at=document.activeElement, step=way==='right'||way==='down'?1:-1;document.body.classList.add('padNav');
+  if((way==='left'||way==='right')&&sheet.contains(at)){
+    if(at.tagName==='SELECT'){const i=at.selectedIndex+step;if(at.options[i]){at.selectedIndex=i;at.dispatchEvent(new Event('change',{bubbles:true}));}return;}
+    if(at.type==='range'){at[step>0?'stepUp':'stepDown']();at.dispatchEvent(new Event('input',{bubbles:true}));return;}
+  }
+  const all=[...sheet.querySelectorAll('button,a[href],select,input,summary')].filter(e=>!e.disabled&&e.getClientRects().length), was=sheet.contains(at)&&all.includes(at)?at.getBoundingClientRect():null;
+  if(!was){(all.find(e=>e.matches('.main,[data-page]'))||all[0])?.focus();return;}
+  const mid=r=>[r.left+r.width/2,r.top+r.height/2], [cx,cy]=mid(was);let best=null, near=1e9;
+  for(const e of all){
+    if(e===at)continue;const r=e.getBoundingClientRect(), [ex,ey]=mid(r), side=way==='left'||way==='right', ahead=(side?ex-cx:ey-cy)*step;
+    if(ahead<4)continue;
+    const off=side?Math.max(0,r.top-was.bottom,was.top-r.bottom):Math.max(0,r.left-was.right,was.left-r.right), d=ahead+off*3+(side?0:Math.abs(ex-cx)*.05);
+    if(d<near){near=d;best=e;}
+  }
+  best?.focus();best?.scrollIntoView({block:'nearest'});
+}
+function watchPads(){if(padLoop||!allPads().length)return;const go=()=>{if(!allPads().length){padLoop=0;return;}if(paused||sheet.open||view!=='ride'||!W)padTick();padLoop=requestAnimationFrame(go);};padLoop=requestAnimationFrame(go);}
+const padPage=()=>{if(sheet.open&&menuPage==='controller'&&!CONTROLS.listening())CONTROLS.draw();};
+addEventListener('gamepadconnected',e=>{
+  watchPads();padPage();
+  if(view==='ride'&&W&&!paused)Object.assign(W.stats(),{msg:padInfo(e.gamepad).who.name+' connected',ttl:2.4});
+});
+addEventListener('gamepaddisconnected',e=>{
+  if(e.gamepad.index===padAt||!allPads().length){
+    const playing=padOn;padAt=-1;reader.forget();padWas=[];usePad(false);
+    if(CONTROLS.listening()&&menuPage==='controller')CONTROLS.forget();
+    if(playing){setKeys(desk&&!S.pads);if(view==='ride'&&!paused&&!sheet.open&&!camPanel.open){menuPage='controller';rideOptions();}}
+  }
+  padPage();
+});
 let tabbed=false; // only someone moving through the buttons with Tab wants Space to press one
 addEventListener('keydown',e=>{
-  if(e.key==='Tab')tabbed=true;
+  if(e.key==='Tab'&&!(view==='ride'&&!sheet.open&&keyFor.Tab))tabbed=true;
   if(view!=='ride'||!W||sheet.open||camPanel.open)return;
   if(e.metaKey||e.ctrlKey||e.altKey){clearPads();return;} // the browser keeps its own shortcuts, and may never send the key-up
-  const play=KEYS.play.has(e.code), act=KEYS.act[e.code], on=e.target.closest?.('button,a,input,select');
-  if(!play&&!act||tabbed&&e.code==='Space'&&on&&!pads.includes(on))return;
+  const does=Object.hasOwn(keyFor,e.code)?keyFor[e.code]:'', play=does&&SETUPS.DO[does][1], act=does&&!play?does:'', on=e.target.closest?.('button,a,input,select');
+  if(!play&&!act||tabbed&&['Space','Enter'].includes(e.code)&&on&&!pads.includes(on))return;
   e.preventDefault();if(e.repeat)return;
   if(!typing&&!S.pads)setKeys(true);
-  if(act)doKey[act]();else if(!paused)keys.press(e.code);
+  usePad(false);
+  if(act)doKey[act]();else if(!paused){keyDown.add(e.code);keys.press(play);}
 });
-addEventListener('keyup',e=>{if(keys.held(e.code)||e.code==='Space'&&view==='ride'&&!tabbed&&!sheet.open){e.preventDefault();keys.lift(e.code);}});
-addEventListener('pointerdown',e=>{tabbed=false;if(e.pointerType==='touch'&&typing)setKeys(false);},true);
+addEventListener('keyup',e=>{
+  const code=SETUPS.DO[keyFor[e.code]]?.[1], held=keyDown.delete(e.code);
+  if(!held&&!(e.code==='Space'&&view==='ride'&&!tabbed&&!sheet.open))return;
+  e.preventDefault();if(held&&![...keyDown].some(c=>SETUPS.DO[keyFor[c]]?.[1]===code))keys.lift(code); // two keys can share a job
+});
+addEventListener('pointerdown',e=>{tabbed=false;if(e.pointerType==='touch'&&typing){usePad(false);setKeys(false);}},true);
 $('camPick').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.view)setCamera(b.dataset.view);else cameraSettings();};
 // Closing a sheet hands focus back to the button that opened it, and Space would open it again instead of popping.
 sheet.addEventListener('close',()=>setTimeout(()=>{tabbed=false;if(view==='ride'&&!sheet.open)document.activeElement?.blur();}));
@@ -806,7 +904,7 @@ $('cycleView').onclick=doKey.camera;
 const pads=[$('stick'),$('hop')],arrows=$('stick').querySelectorAll('b');
 let mouseGrab=null;
 function clearPads(){
-  mouseGrab=null;keys.clear();W?.cancel();
+  mouseGrab=null;keys.clear();padKeys.clear();keyDown.clear();reader.hush();padWas=[];W?.cancel();
   for(const pad of pads){
     if(pad.pid!==null && pad.hasPointerCapture(pad.pid))pad.releasePointerCapture(pad.pid);
     pad.pid=null;pad.loading=false;pad.classList.remove('pressed');pad.firstElementChild.style.transform='';
@@ -899,7 +997,7 @@ $('find').addEventListener('input', drawTricks);
 $('play').onclick = () => { const p = !W.paused(); W.pauseDemo(p); $('play').textContent = p ? 'Play' : 'Pause'; if (!p) { W.still(false); W.run(true); } };
 $('slow').onclick = () => { const on = $('slow').getAttribute('aria-pressed') !== 'true'; $('slow').setAttribute('aria-pressed', on); W.slow(on); };
 document.addEventListener('visibilitychange', () => { if (W && view !== 'replay') W.run(!document.hidden && view !== 'tricks' && !(view === 'ride' && paused) && !W.isStill()); });
-addEventListener('hashchange', route); route(); ACCOUNT.boot();
+readSetups();watchPads();addEventListener('hashchange', route); route(); ACCOUNT.boot();
 CLIPS.all().then(async c => { clips = c; if (c.length) redrawClips(); CLOUD.run();
   for (const x of c) if (x.thumb === undefined) { const d = await CLIPS.bytes(x.id); if (d) await patchClip(x.id, { thumb: await CLIPS.thumb(d, x.type) }); redrawClips(); } // clips saved before thumbnails
 }).catch(() => {});
