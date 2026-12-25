@@ -6,6 +6,8 @@
   "observability": { "enabled": true },
   "vars": { "MAIL_FROM": "signin@laps.swftstudios.com" },
   "d1_databases": [{ "binding": "DB", "database_name": "laps", "database_id": "f65b3664-5fe1-4b7b-922a-8d48b9236d3c" }],
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "rooms", "new_sqlite_classes": ["Room"] }],
   "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["signin@laps.swftstudios.com"] }],
   "r2_buckets": [{ "binding": "CLIPS", "bucket_name": "laps-clips" }],
   "ratelimits": [{ "name": "CLIP_LIMIT", "namespace_id": "7302", "simple": { "limit": 30, "period": 60 } }, { "name": "LIMIT", "namespace_id": "7301", "simple": { "limit": 10, "period": 60 } }],

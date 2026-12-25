@@ -4,10 +4,11 @@ import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings} from './freeride.js';
-import {VIEWS,makeLook,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
+import {VIEWS,makeLook,chase,firstPerson,eyes,makeLens,exposure,makePace} from './views.js';
 import {aim as aimAction,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCourse,RUNS} from './course.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
+import {pack,open as unpack,makeInbox} from './net.js';
 import {makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo, pace as speedOf, PIPE, pipeAt } from './rider.js';
@@ -22,7 +23,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
   let calm, roll=0, cut=false, wear=true;
   // Who moves with you in the picture: you, then the nearest robots.
   const lean=(p,up=new THREE.Vector3())=>up.set(0,1,p.surface==='air'?0:-p.grade).normalize();
-  const riding=()=>[{r:me,p:P},...bots.filter(b=>b.r.root.visible).sort((a,b)=>Math.abs(a.p.s-P.s)-Math.abs(b.p.s-P.s))].slice(0,4).map(b=>({r:b.r,air:b.p.surface==='air',up:lean(b.p)}));
+  const riding=()=>[{r:me,p:P},...[...bots,...friends.values()].filter(b=>b.r.root.visible).sort((a,b)=>Math.abs(a.p.s-P.s)-Math.abs(b.p.s-P.s))].slice(0,4).map(b=>({r:b.r,air:b.p.surface==='air',up:lean(b.p)}));
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
   const light = makeLight(scene), far = makeFar(gl), feet = new THREE.Vector3(); scene.add(far);
   let where = RUNS[run] ? run : 'laps', course = makeCourse(RUNS[where]);
@@ -184,6 +185,24 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
     if(b.r.root.position.distanceTo(cam.position)<3.6)b.r.root.visible=false;
     if(gap>-8&&gap<45&&p.surface==='snow'&&(Math.abs(p.edge)>.4||p.brake>.3))spray(b.r.root.position.x,p.y,p.s,1,0,p.v*.5);
   }
+  /* Friends riding with you from their own phones. Their moves arrive over the network (net.js) and go through the same rider as yours.
+     The five nearest are drawn, and the robots stay away while anyone is here. You ride through each other. */
+  const friends=new Map(), clock0=performance.now(), wall=()=>(performance.now()-clock0)/1000;
+  let gate=false;
+  function company(dt){
+    const now=wall(), list=[...friends.values()];
+    for(const f of list){f.here=f.run===where&&f.inbox.play(f.p,now,course,dt);f.gap=f.here?Math.abs(f.p.s-P.s):1e9;}
+    list.sort((a,b)=>a.gap-b.gap).forEach((f,i)=>{
+      f.r.root.visible=f.here&&i<5&&f.gap<160;if(!f.r.root.visible)return;
+      if(f.bare!==f.p.foot){f.bare=f.p.foot;f.r.equip(!f.p.foot);}
+      if(f.slack!==f.p.loose){f.slack=f.p.loose;f.r.buckles(!f.p.loose);}
+      animateRide(f.p,f.r,course);
+      if(dt&&f.p.surface==='snow'&&f.gap<45&&(Math.abs(f.p.edge)>.4||f.p.brake>.3))spray(f.r.root.position.x,f.p.y,f.p.s,1,0,f.p.v*.5);
+      if(f.r.root.position.distanceTo(cam.position)<3.6)f.r.root.visible=false; // nobody blocks the view
+    });
+  }
+  const meet=(id,o)=>{const r=makeRider(o);r.shadow=new THREE.Mesh(shGeo,shMat);r.root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});r.root.visible=false;scene.add(r.root);
+    const p=spawn(course,0,0);p.board=r.board;p.goofy=!!o.goofy;return {id,r,p,el:o.el,run:o.run,inbox:makeInbox(),here:false,gap:1e9};};
   const start=(b,s,x)=>{const p=spawn(course,s,x);p.level='beginner';p.goofy=!!b.goofy;p.kg=(b.kg||74)+10;p.going=true;b.goal=null;return p;};
   const shadow = (r, o) => { const y = o && o.air ? 0 : r.root.position.y; r.shadow.position.set(r.root.position.x, Math.max(0, y) + .006, r.root.position.z); r.shadow.visible = !(o && (o.grind || o.wall !== undefined)); };
 
@@ -209,12 +228,13 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
     if (!me) return;
     const tall = cam.aspect < .8, steady=calm??reduced.matches;
     if (mode === 'ride') {
-      if (f) rerun(f);
+      if (f) { rerun(f); friends.forEach(g => { g.r.root.visible = false; }); }
       else {
         // Slow motion, if you ask for it: time eases down once you are in the air and back up for the landing. Replays have their own speed.
         const to=view==='action'&&action.slow>1&&P.surface==='air'&&!P.float&&!P.slip&&P.airTime>.12&&P.left>.12?1/action.slow:1;rate=running?rate+(to-rate)*(1-Math.exp(-real*(to<1?9:16))):1;if(rate>.98)rate=1;dt*=rate;
-        player(still || !running ? 0 : dt);
-        if (running && !still) { bots.forEach(b => bot(b, dt)); if (tape) { tape.add(dt, P, bots, course); if (tape.full) endTape(); } }
+        player(still || !running || gate ? 0 : dt);
+        company(still || !running ? 0 : dt);
+        if (running && !still) { if (friends.size) bots.forEach(b => { b.shown = b.r.root.visible = false; }); else bots.forEach(b => bot(b, dt)); if (tape) { tape.add(dt, P, bots, course); if (tape.full) endTape(); } }
       }
       const up=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0; lastAir+=(up-lastAir)*(1-Math.exp(-real*5));
       const x=me.root.position.x; let fov;
@@ -266,18 +286,32 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
     }
     for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; q[1] -= 9.8 * dt; pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = true;
     hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = !hill.visible; far.position.copy(cam.position); far.rotation.y = 0;
-    if (!still || f) { me.cloth(dt); if (mode === 'ride') bots.forEach(b => b.r.root.visible && b.r.cloth(dt)); }
+    if (!still || f) { me.cloth(dt); if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r.root.visible && b.r.cloth(dt)); }
     me.root.getWorldPosition(feet); light.follow(feet);
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate});
-    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f}:null); drawLabels(); if (f) reel.on.drawn(); else pace(real);
+    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f}:null); drawLabels(); if (f) reel.on.drawn(); else pace();
   }
   // Keep it smooth on older phones: if frames run long, drop to fewer pixels, then turn the shadows off.
-  let slow = 0, count = 0, eased = 0;
-  function pace(dt) { if (mode !== 'ride' || !running) return; slow += dt; if (++count < 80) return; const ms = slow / count * 1000; slow = count = 0; if (ms > 27 && eased < 2) { eased++; if (eased === 1) { gl.setPixelRatio(1); gl.setSize(canvas.clientWidth, canvas.clientHeight, false); } else { gl.shadowMap.enabled = false; light.sun.castShadow = false; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); } } }
-  function drawLabels() { const w = canvas.clientWidth, h = canvas.clientHeight; [{ r: me, el: labels.me }, ...bots].forEach(b => { if (!b.el) return; if (mode !== 'ride' || reel || view === 'action' || !b.r || b.r===me) { b.el.hidden = true; return; } v3.set(b.r.root.position.x, b.r.root.position.y + b.r.H * 1.12 + .15, b.r.root.position.z); hill.localToWorld(v3); const dist = v3.distanceTo(cam.position); v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h; b.el.hidden = v3.z > 1 || dist > 42 || dist < 3 || x < 20 || x > w - 20 || y < 95 || y > h - 120; b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }); }
+  const gait = makePace(); let eased = 0, drawnAt = 0, fps = 0;
+  function pace() {
+    if (mode !== 'ride' || !running) return; const now = performance.now(), ms = now - drawnAt; drawnAt = now; if (ms > 250) return; // the ride was paused
+    const next = gait.frame(ms); fps = gait.fps; if (next === eased) return;
+    const shade = next < 2, was = eased < 2; eased = next; gl.setPixelRatio(sharp()); gl.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    if (shade !== was) { gl.shadowMap.enabled = light.sun.castShadow = shade; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
+  }
+  // A friend's name over their head, and how far off they are once they are too small to make out.
+  function tag(f, w, h) {
+    const el = f.el; if (!el) return; if (mode !== 'ride' || reel || !f.r.root.visible) { el.hidden = true; return; }
+    v3.copy(f.r.root.position); v3.y += f.r.H * 1.12 + .2; v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h;
+    el.hidden = v3.z > 1 || x < 10 || x > w - 10 || y < 60 || y > h - 60; if (el.hidden) return;
+    const far = Math.round(f.gap / 5) * 5, text = far >= 25 ? far + ' m' : ''; if (el.lastElementChild.textContent !== text) el.lastElementChild.textContent = text;
+    el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+  }
+  function drawLabels() { const w = canvas.clientWidth, h = canvas.clientHeight; friends.forEach(f => tag(f, w, h)); [{ r: me, el: labels.me }, ...bots].forEach(b => { if (!b.el) return; if (mode !== 'ride' || reel || view === 'action' || !b.r || b.r===me) { b.el.hidden = true; return; } v3.set(b.r.root.position.x, b.r.root.position.y + b.r.H * 1.12 + .15, b.r.root.position.z); hill.localToWorld(v3); const dist = v3.distanceTo(cam.position); v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h; b.el.hidden = v3.z > 1 || dist > 42 || dist < 3 || x < 20 || x > w - 20 || y < 95 || y > h - 120; b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }); }
 
-  const size = () => { const w = forced?.[0] || canvas.clientWidth, h = forced?.[1] || canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(eased || forced ? 1 : Math.min(devicePixelRatio || 1, 1.75)); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : firstView() || actionView() ? .05 : .15; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
+  const sharp = () => eased || forced ? 1 : Math.min(devicePixelRatio || 1, 1.75);
+  const size = () => { const w = forced?.[0] || canvas.clientWidth, h = forced?.[1] || canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(sharp()); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : firstView() || actionView() ? .05 : .15; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
   const once = () => { last = performance.now(); const r = running; running = false; frame(last); running = r; };
   new ResizeObserver(size).observe(canvas);
   /* drag steers on the mountain and turns the camera elsewhere */
@@ -348,13 +382,30 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
       if(course.decor.indoor&&!name)indoorLane=lane;
       const f=name&&course.features.find(f=>f.name===name), clear=f?Math.max(6,...course.features.filter(o=>o.kind!=='roller'&&o.s<f.s&&Math.abs(o.x-f.x)<(o.width||o.w)/2+2).map(o=>o.s+o.end+1)):0, // never on top of the feature before it
         s=f?Math.max(clear,f.s-(f.kind==='rail'?26:42)):4;
-      endTape();Object.assign(P,spawn(course,s,f?f.x-side*1.1:course.decor.indoor?lane:0));
+      gate=false;endTape();Object.assign(P,spawn(course,s,f?f.x-side*1.1:course.decor.indoor?lane:0));
       P.startLine=f?f.name:course.decor.indoor?(lane>0?'Line A':lane<0?'Line B':'Open lane'):'Course';
       if(f){P.v=f.kind==='rail'?11:14;P.going=true;}
       P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;tp.fill(0);lastMark=null;lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       bots.forEach((b,i)=>{b.p=start(b,Math.min(course.finish-24,P.s+30+i*34),b.lane);b.p.v=P.v||6;b.wait=3+i*5;});
       mountain.build(P.s-60,P.s+130);
       this.ride();
+    },
+    // Riding together. `online.js` calls these.
+    friend(id,o){const old=friends.get(id),f=meet(id,o);if(old){f.inbox=old.run===f.run?old.inbox:f.inbox;old.r.root.removeFromParent();old.r.dispose();}friends.set(id,f);if(!running&&me)once();},
+    unfriend(id){const f=friends.get(id);if(f){f.r.root.removeFromParent();f.r.dispose();friends.delete(id);}},
+    hear(id,data){const f=friends.get(id),a=f&&f.run===where&&unpack(data,course);if(a)f.inbox.add(a,wall());},
+    tell(away){return pack(P,course,wall(),away);},
+    whereIs(id){const f=friends.get(id);return f&&f.run===where&&wall()-f.inbox.heard<4?f.inbox.now():null;},
+    // Someone who has just arrived at the top stands beside the others, not inside them.
+    sideStep(x){if(P.s<6&&P.v<.2&&!gate){P.x=x;P.y=course.height(P.s,x);snap=true;}},
+    // Wait at the top, `x` metres across from the middle, until the gate opens.
+    lineUp(x){this.resetRun();P.x=x;P.y=course.height(P.s,x);gate=true;snap=true;}, gate(shut){gate=shut;}, get gated(){return gate;},
+    // Drop in just above a friend, on clear snow.
+    dropBy(id){
+      const f=friends.get(id), at=this.whereIs(id);if(!at||at.away)return false;
+      this.resetRun();let s=Math.max(4,at.s-7);const x=Math.max(-course.half(s)+1,Math.min(course.half(s)-1,at.x+1.4));
+      for(let i=0;i<20;i++){const o=course.features.find(o=>o.kind!=='roller'&&s>o.s-3&&s<o.s+o.end+1&&Math.abs(o.x-x)<(o.width||o.w)/2+1);if(!o)break;s=Math.max(4,o.s-4);if(s===4)break;}
+      Object.assign(P,{s,x,v:Math.min(12,f.p.v),going:true});P.y=course.height(s,x);P.grade=course.pitch(s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);mountain.build(s-60,s+130);snap=true;return true;
     },
     stats(){return P;}, place(){P.y=course.height(P.s,P.x);P.grade=course.pitch(P.s);P.lie=-Math.atan(P.grade);mountain.build(P.s-60,P.s+240);snap=true;}, features(){return course.features;},
     drive(x,y){P.move=x; P.gas=y;},
@@ -396,7 +447,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
     },
     light(part) { lit = part; me?.show(part); if (!running) once(); }, body() { return me?.touch.body; }, snapshot, at() { return demo ? demo.d : 0; },
     pauseDemo(v) { if (demo) demo.pause = v; }, paused: () => !!demo?.pause, slow(v) { speed = v ? .35 : 1; }, seek(d) { if (demo) { snap = true; demo.d = d; demo.pause = true; if (!running) once(); } },
-    run(v) { if (v === running) return; running = v; last = performance.now(); if (v) raf = requestAnimationFrame(frame); else cancelAnimationFrame(raf); }, still(v) { still = v; }, isStill: () => still
+    run(v) { if (v === running) return; running = v; last = performance.now(); if (v) raf = requestAnimationFrame(frame); else cancelAnimationFrame(raf); }, still(v) { still = v; }, isStill: () => still, fps: () => fps
   };
   /* A photo of the rider at distance d of the trick, framed on one body part and marked up, copied into `to`. It is taken on the stage's
      own canvas and the stage is drawn again before the browser shows anything, so nobody sees it happen. */
@@ -421,7 +472,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
   }
   // Everywhere but the mountain you are shown with your gear on.
   function dressed() { if (me) { me.equip(true); me.buckles(true); me.bare = me.slack = undefined; } lens(); if (left) left.visible = false; }
-  function hideBots() { bots.forEach(b => b.r.root.visible = b.r.shadow.visible = false); }
+  function hideBots() { bots.forEach(b => b.r.root.visible = b.r.shadow.visible = false); friends.forEach(f => { f.r.root.visible = false; }); }
   function clearDemo() { const eye=demo?.eye; me?.inside(false);me?.diagram(false); if (demo?.g) { demo.g.traverse(o => o.geometry?.dispose()); demo.g.removeFromParent(); } demo = null; if(eye){cam.up.set(0,1,0);cam.near=.15;cam.fov=cam.aspect<.7?58:48;cam.updateProjectionMatrix();} }
 }
 

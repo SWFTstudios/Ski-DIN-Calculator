@@ -3,12 +3,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Laps</title>
 <meta name="description" content="Your ski and snowboard trick library, gear setup and rider in 3D.">
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#14181b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Laps"><link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#14181b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Laps"><link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
-<link rel="stylesheet" href="hub.css"><link rel="stylesheet" href="keys.css"><link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="hub.css"><link rel="stylesheet" href="keys.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="online.css"><link rel="stylesheet" href="menu.css">
 </head><body data-view="tricks">
-<div id="stage"><canvas id="canvas" aria-label="3D view of your rider"></canvas><canvas id="over" aria-label="Replay. Drag to turn the camera, tap to play or pause" hidden></canvas><div id="labels"></div><p id="no3d" hidden>3D isn’t available in this browser. Everything else still works.</p>
+<div id="stage"><canvas id="canvas" aria-label="3D view of your rider"></canvas><canvas id="over" aria-label="Replay. Drag to turn the camera, tap to play or pause" hidden></canvas><div id="labels"></div><div id="crewTags" aria-hidden="true"></div><p id="no3d" hidden>3D isn’t available in this browser. Everything else still works.</p>
   <div id="demoBar" hidden>
     <div class="camera"><button data-back>‹ Tricks</button><button id="eyeFit">Fit</button><button id="eyeToggle" aria-pressed="false">POV</button><button data-cam="pan" aria-pressed="false">Pan</button><button data-cam="zoom" aria-pressed="false">Zoom</button><button data-cam="reset">Reset</button></div>
     <div id="eyeHud" hidden>
@@ -27,18 +27,17 @@
     <header>
       <button id="exitRide" aria-label="Return to library">‹</button>
       <div class="telemetry"><b id="velocity">00</b><span>km/h</span><i></i><b id="points">0000</b><span>pts</span></div>
-      <button id="rideHelp" aria-label="Controls and equipment">☰</button>
+      <button id="rideHelp" aria-label="Pause and open the menu">☰</button>
       <button id="pause" aria-label="Pause ride">Ⅱ</button>
     </header>
-    <div id="rec"><button id="recWatch" hidden>Watch line</button><button id="recDot" aria-pressed="false"><i></i><span>REC</span></button></div>
+    <div id="rec"><button id="recWatch" hidden>Watch line</button><button id="camSet" aria-label="Action camera settings" hidden></button><button id="cycleView" aria-label="Change camera">View</button><button id="recDot" aria-pressed="false"><i></i><span>REC</span></button></div>
     <div id="camPick" role="group" aria-label="Camera"></div>
-    <button id="camSet" aria-label="Action camera settings" hidden></button>
     <div id="camPanel" role="dialog" aria-label="Action camera settings" hidden></div>
     <div id="runInfo"><small id="riderName"></small><strong id="surface">Loading mountain…</strong><p id="called" role="status"></p><div id="repReadout"></div></div>
+    <button id="crew" aria-label="Your group" hidden></button><p id="crewSay" role="status"></p><p id="crewCount" role="status" hidden></p>
     <div id="finish" role="status" hidden></div>
     <div id="beam" aria-hidden="true"><i></i></div>
     <div id="keyBar" aria-hidden="true"></div>
-    <button id="cycleView" aria-label="Cycle camera">View</button>
     <div class="game">
       <div><button id="stick" aria-label="Steer and control speed. In the air, spin and flip"><i id="steerLabel">Steer</i><b class="north" aria-hidden="true">Push</b><b class="south" aria-hidden="true">Brake</b></button><span id="leftHint">Speed</span></div>
       <div><button id="hop" aria-label="Tap to pop, hold to crouch. In the air, push any way to grab"><i id="popLabel">Pop</i><b class="north" aria-hidden="true">Nose</b><b class="south" aria-hidden="true">Tail</b><span id="dial" aria-hidden="true"></span></button><span id="rightHint">Tap to pop</span></div>
@@ -58,7 +57,7 @@
   <section id="v-u" aria-label="Profile"></section>
 </main>
 <nav class="dock" aria-label="App"><a href="#ride">Mountain</a><a href="#tricks">Tricks</a><a href="/gear.html">Gear</a><a href="#me">Me</a></nav>
-<dialog id="sheet"></dialog>
-<script src="din.js"></script><script src="tricks.js"></script><script src="find.js"></script><script src="wardrobe.js"></script><script src="clips.js"></script><script src="strip.js"></script><script src="cloud.js"></script><script src="safety.js"></script><script src="sync.js"></script><script src="account.js"></script><script src="lessons.js"></script><script src="keys.js"></script><script src="actioncam.js"></script><script src="camui.js"></script><script src="studio.js"></script><script src="hub.js"></script>
+<dialog id="sheet" tabindex="-1"></dialog>
+<script src="din.js"></script><script src="tricks.js"></script><script src="find.js"></script><script src="wardrobe.js"></script><script src="clips.js"></script><script src="strip.js"></script><script src="cloud.js"></script><script src="safety.js"></script><script src="sync.js"></script><script src="account.js"></script><script src="lessons.js"></script><script src="keys.js"></script><script src="actioncam.js"></script><script src="camui.js"></script><script src="studio.js"></script><script src="online.js"></script><script src="hub.js"></script>
 </body></html>
 

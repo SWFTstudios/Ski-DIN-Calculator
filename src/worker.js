@@ -1,6 +1,7 @@
 // Serves public/ straight from the Worker bundle (imported as text or bytes, see wrangler.jsonc).
 import motion from '../public/motion.js';
 import keysCss from '../public/keys.css';
+import menuCss from '../public/menu.css';
 import keys from '../public/keys.js';
 import replay from '../public/replay.js';
 import studio from '../public/studio.js';
@@ -47,7 +48,12 @@ import sync from '../public/sync.js';
 import cloud from '../public/cloud.js';
 import strip from '../public/strip.js';
 import account from '../public/account.js';
+import online from '../public/online.js';
+import onlineCss from '../public/online.css';
+import net from '../public/net.js';
 import { api } from './api.js';
+import { rooms } from './room.js';
+export { Room } from './room.js';
 import safety from '../public/safety.js';
 import review from '../public/review.html';
 import reviewJs from '../public/review.js';
@@ -56,15 +62,17 @@ import icon from '../public/icon.png';
 const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8';
 const FILES = {
   '/': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
-  '/motion.js': [motion, JS], '/keys.css': [keysCss, CSS], '/keys.js': [keys, JS], '/views.js': [views, JS], '/actioncam.js': [actioncam, JS], '/actionview.js': [actionview, JS], '/camui.js': [camui, JS], '/replay.js': [replay, JS], '/studio.js': [studio, JS], '/studio.css': [studioCss, CSS], '/video.js': [video, JS],
+  '/motion.js': [motion, JS], '/keys.css': [keysCss, CSS], '/menu.css': [menuCss, CSS], '/keys.js': [keys, JS], '/views.js': [views, JS], '/actioncam.js': [actioncam, JS], '/actionview.js': [actionview, JS], '/camui.js': [camui, JS], '/replay.js': [replay, JS], '/studio.js': [studio, JS], '/studio.css': [studioCss, CSS], '/video.js': [video, JS],
+  '/online.js': [online, JS], '/online.css': [onlineCss, CSS], '/net.js': [net, JS],
   '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/neck.js': [neck, JS], '/goggles.js': [goggles, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/find.js': [find, JS], '/clips.js': [clips, JS],
   '/sync.js': [sync, JS], '/safety.js': [safety, JS], '/review.html': [review, HTML], '/review.js': [reviewJs, JS], '/cloud.js': [cloud, JS], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/world.js': [world, JS], '/course.js': [course, JS], '/freeway.js': [freeway, JS], '/mountain.js': [mountain, JS], '/body.js': [body, JS], '/kit.js': [kit, JS], '/wear.js': [wear, JS], '/flow.js': [flow, JS], '/wardrobe.js': [wardrobe, JS], '/coach.js': [coach, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
   '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png'], '/wardrobe.webp': [racks, 'image/webp']
 };
 export default {
   async fetch(req, env) {
-    if (new URL(req.url).pathname.startsWith('/api/')) {
-      try { return await api(req, env); } catch (e) { console.error(e?.message); return Response.json({ error: 'server' }, { status: 500, headers: { 'cache-control': 'no-store' } }); }
+    const at = new URL(req.url).pathname;
+    if (at.startsWith('/api/')) {
+      try { return await (/^\/api\/room(\/|$)/.test(at) ? rooms : api)(req, env); } catch (e) { console.error(e?.message); return Response.json({ error: 'server' }, { status: 500, headers: { 'cache-control': 'no-store' } }); }
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
     const path = new URL(req.url).pathname, f = FILES[path];

@@ -44,7 +44,7 @@ const FIND = (() => {
   };
   const filter = (pool, f, st = () => 0) => { const q = tokens(f.q || ''), on = Object.keys(TEST).filter(k => f[k]); return pool.filter(t => on.every(k => TEST[k](t, f[k], st)) && q.every(w => hit(of(t).words, w))); };
   // how many each choice would leave, with every other filter still on
-  const counts = (pool, f, key, st) => { const rest = filter(pool, { ...f, [key]: '' }, st), o = { '': rest.length }; for (const k of Object.keys(key === 'type' ? TYPES : PLACES)) o[k] = rest.filter(t => TEST[key](t, k)).length; return o; };
+  const counts = (pool, f, key, st) => { const rest = filter(pool, { ...f, [key]: '' }, st), o = { '': rest.length }; for (const k of Object.keys({ type: TYPES, place: PLACES }[key] || options(pool)[key])) o[k] = rest.filter(t => TEST[key](t, k, st)).length; return o; };
 
   const big = t => Math.max(0, ...of(t).size), order = Object.keys(GROUPS);
   const easy = (a, b) => a.level - b.level || of(a).parts - of(b).parts || big(a) - big(b); // plain ones before combos
