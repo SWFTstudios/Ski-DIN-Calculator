@@ -1,0 +1,55 @@
+/* The STEEZ! look of the landing page (home.css) on the app's own pages. Colours, type and shapes only:
+   sizes, order and words stay with the page's own stylesheet. Only the views listed below have it so far. */
+:is(body[data-view=tricks],body[data-view=me]){
+  --bg:light-dark(#f3f2ec,#0b0e0f);--ink:light-dark(#0b0e0f,#f3f2ec);--soft:light-dark(#465156,#c3cbce);--card:light-dark(#fff,#151b1d);--pale:light-dark(#e1e0d6,#1f282b);--line:light-dark(#aeb1a9,#44525a);
+  --key:light-dark(#0b0e0f,#ceff29);--onkey:light-dark(#ceff29,#0b0e0f);--link:light-dark(#0b0e0f,#ceff29);--hot:var(--key);--go:var(--key);--blue:var(--key);
+  --race:"Barlow Condensed","Arial Narrow",sans-serif;--stripe:repeating-linear-gradient(90deg,var(--key) 0 6px,transparent 6px 10px);
+  & :is(#v-tricks,#v-me,dialog) :is(h1,h2,h3){font:italic 800 34px/.95 var(--race);letter-spacing:-.01em;text-transform:uppercase}
+  & :is(#v-tricks,#v-me) h1{font-size:clamp(46px,13vw,58px);line-height:.9;letter-spacing:-.018em}
+  & :is(#v-tricks,#v-me) h2:not(#list h2){font-size:34px}
+  & :is(button,input,select,textarea,.btn,.pick,.fix,.kits label){border-radius:4px}
+  & dialog{border-radius:6px 6px 0 0}
+
+  /* slanted keys: the slant sits behind the words, so the words stay upright and the focus ring is whole */
+  & :is(button.main,.btn.main,.chips button,.pills button,#xp,#active button){position:relative;isolation:isolate;background:none;border-color:transparent}
+  & :is(button.main,.btn.main,.chips button,.pills button,#xp,#active button)::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-10deg);border-radius:4px;background:var(--fill,var(--card));border:1px solid var(--edge,var(--line))}
+  & :is(button.main,.btn.main,.chips [aria-pressed=true],#xp){color:var(--onkey);--fill:var(--key);--edge:var(--key)}
+  & :is(button.main,.btn.main){font:italic 800 21px/1 var(--race);text-transform:uppercase;padding-inline:22px;justify-content:center}
+  & .pick{color:var(--onkey)}& .pick.alt{color:var(--ink)}
+  & #xp{font:italic 800 20px/1 var(--race);padding:8px 14px}
+  @media(hover:hover){& .chips button:not([aria-pressed=true]):hover{--edge:var(--ink)}}
+
+  /* trick library */
+  & #sport{border-radius:4px;padding:0;background:var(--pale)}
+  & #sport button{font:italic 800 23px/1 var(--race);text-transform:uppercase;border-radius:4px;min-height:48px}
+  & #sport [aria-pressed=true]{background:var(--key);color:var(--onkey);box-shadow:none}
+  & #upnext button{border-radius:4px;background:#18343d}
+  & #upnext strong{font:italic 800 34px/.95 var(--race);text-transform:uppercase}
+  & #upnext small{color:#ceff29;font-size:13px;letter-spacing:.04em}
+  & #upnext svg{circle{fill:#ceff29}path:last-child{fill:#ceff29;stroke:#ceff29}}
+  & .academyCard{border-radius:4px;background:#ceff29;color:#0b0e0f}
+  & .academyCard b{font:italic 800 30px/1 var(--race);text-transform:uppercase}
+  & #list h2{display:flex;align-items:center;gap:10px;font-size:27px;margin:26px 0 8px}
+  & #list h2::before{content:"";flex:none;width:27px;height:15px;transform:skewX(-21deg);background:var(--stripe)}
+  & #list h2 small{font:400 14px Archivo,system-ui,sans-serif}
+  & #list .t{border-radius:4px}
+  & #list .t strong{font:italic 800 24px/1 var(--race);text-transform:uppercase}
+  & #list i{border-radius:4px;transform:skewX(-10deg);background:var(--pale);color:var(--ink)}& #list i svg{transform:skewX(10deg)}
+  & #list .t[data-s="2"] i{background:var(--key);color:var(--onkey)}
+  & #list .t em{font-weight:700}
+
+  /* rider */
+  & #v-me h1+.row{flex:none}
+  & #v-me .row+.soft{font:400 23px/1.15 "Caveat Brush",cursive;color:var(--link)}
+  & .stats .num{font:italic 800 28px/1 var(--race)}
+  & .stats i{border-radius:2px;transform:skewX(-21deg);height:12px}
+
+  & .dock{background:#0b0e0f;border-color:#44525a}
+  & .dock a{color:#c3cbce;font:italic 800 17px/1 var(--race);text-transform:uppercase}
+  & .dock [aria-current]{color:#ceff29;border-color:#ceff29}
+}
+@media(min-width:900px){:is(body[data-view=tricks],body[data-view=me]){
+  & :is(#v-tricks,#v-me) h1{font-size:55px}
+  & .dock{border-radius:6px}& .dock a{font-size:20px;border-radius:4px}& .dock [aria-current]{background:#ceff29;color:#0b0e0f}
+  & dialog{border-radius:6px}& dialog h2{font-size:44px}
+}}
