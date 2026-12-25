@@ -963,10 +963,12 @@ export function pilot(p,course,mind,dt,avoid=[]){
   let tx=f&&gap<62?f.x:Math.sin(p.s*.045+mind.swing)*course.half(p.s)*.45, brake=0;
   for(const o of avoid)if(o!==p&&o.s>p.s-1&&o.s-p.s<p.v*1.1+3&&Math.abs(o.x-p.x)<1.5&&o.surface!=='air'){if(gap>18)tx=p.x+(p.x>=o.x?3:-3);if(o.v<p.v)brake=.4;}
   p.move=clamp((tx-p.x)*(gap<62?.16:.09)-p.turn*.5,-.75,.75);
-  p.gas=brake?-brake:p.v<mind.pace?.35:p.v>mind.pace+2?-.3:0;
+  const pace=f?.kind==='rail'&&gap<62?Math.min(mind.pace,10):mind.pace; // rails are short: come at them slower
+  p.gas=brake?-brake:p.v<pace?.35:p.v>pace+2?-.3:0;
   if(f&&Math.abs(p.x-f.x)<(f.w||f.width)/2+.6){
     const t=(f.s+f.lip-p.s)/Math.max(2,p.v);
-    if(t<.09&&t>-.02&&(f.kind!=='rail'||nearby(p,course)===f))pop(p,course);
+    // Popping onto a short one would clear it, so ride straight on.
+    if(t<.09&&t>-.02&&(f.kind!=='rail'||f.off-f.on>p.v*1.3&&nearby(p,course)===f))pop(p,course);
   }
 }
 export function animateRide(p,r,course){
