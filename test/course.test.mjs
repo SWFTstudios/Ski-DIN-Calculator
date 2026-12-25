@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {makeCourse,MOUNTAIN} from '../public/course.js';
+import {makeCourse,MOUNTAIN,RUNS} from '../public/course.js';
+import './fixtures/load-runs.mjs';
 import {PARTS,advice,phase,reading} from '../public/coach.js';
 import {makeRider,RUN} from '../public/rider.js';
 import {createRequire} from 'node:module';
@@ -18,7 +19,7 @@ test('Snow has no cracks or walls where you ride',()=>{
 });
 test('The park has real variety and every jump lands on a slope steeper than the hill',()=>{
   const jumps=c.features.filter(f=>f.kind==='jump'),rails=c.rails;
-  assert.ok(new Set(jumps.map(f=>f.h)).size>=4);assert.ok(new Set(rails.map(f=>f.name)).size>=8);assert.ok(rails.some(f=>f.off-f.on>=35));
+  assert.ok(new Set(jumps.map(f=>f.h)).size>=4);assert.ok(new Set(rails.map(f=>f.name)).size>=8);for(const f of rails)assert.ok(f.off-f.on>=6&&f.off-f.on<=24.1,f.name+' is a length parks really use');
   for(const f of jumps){const a=f.s+f.knuckle+f.land*.3,g=(c.height(a+1,f.x)-c.height(a-1,f.x))/2;assert.ok(g<c.pitch(f.s-3)-.05,f.name+' landing '+g);}
 });
 test('The coach covers every trick, every body part and every moment',()=>{
@@ -35,4 +36,17 @@ test('Joint readings come from the posed rider',()=>{
 test('Every file the app loads is served and saved for offline use',()=>{
   const worker=readFileSync('src/worker.js','utf8'),sw=readFileSync('public/sw.js','utf8');
   for(const f of ['rider','freeride','world','course','mountain','body','coach','keys','views','stills'])for(const text of [worker,sw])assert.ok(text.includes(`'/${f}.js'`),f);
+});
+test('Rails are straight steel, their flat parts are level',()=>{
+  for(const run of Object.values(RUNS)){
+    const c=makeCourse(run);
+    for(const f of c.rails){
+      assert.ok(f.off-f.on>=6&&f.off-f.on<=24.1,f.name+' '+(f.off-f.on));
+      for(let d=f.on+.5;d<=f.off;d+=.5)assert.ok(c.railY(f,f.s+d)>c.height(f.s+d,f.x)+.1,`${c.name||''} ${f.name} touches the snow at ${d}`);
+      let at=f.on;for(const [kind,m] of f.parts||[]){
+        if(kind==='flat')assert.ok(Math.abs(c.railY(f,f.s+at+1)-c.railY(f,f.s+at+m-1))<.03,f.name+' is not level');
+        at+=m;
+      }
+    }
+  }
 });

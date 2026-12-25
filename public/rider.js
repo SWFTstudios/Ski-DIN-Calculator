@@ -104,7 +104,7 @@ export const orient = (r, yaw, pitch, axis = 0) => r.spin.quaternion.copy(qa.set
 /* Sets the rider down on the hill: `bend` follows the trail round, `lie` is the pitch of the snow, and `lean` tips the
    whole body about the skis, which point `turn` away from straight down. `dig` tips it back against the way you are going. */
 const qc = new THREE.Quaternion(), FWD = V(0, 0, 1), SIDE = V(1, 0, 0);
-export const lay = (r, bend, lie, turn, lean, dig = 0) => r.root.quaternion.setFromAxisAngle(UP, bend).multiply(qc.setFromAxisAngle(SIDE, lie)).multiply(qc.setFromAxisAngle(UP, turn)).multiply(qc.setFromAxisAngle(FWD, lean)).multiply(qc.setFromAxisAngle(SIDE, -dig)).multiply(qc.setFromAxisAngle(UP, -turn));
+export const lay = (r, bend, lie, turn, lean, dig = 0, wall = 0) => r.root.quaternion.setFromAxisAngle(UP, bend).multiply(qc.setFromAxisAngle(SIDE, lie)).multiply(qc.setFromAxisAngle(FWD, wall)).multiply(qc.setFromAxisAngle(UP, turn)).multiply(qc.setFromAxisAngle(FWD, lean)).multiply(qc.setFromAxisAngle(SIDE, -dig)).multiply(qc.setFromAxisAngle(UP, -turn));
 
 /* ---------- body ---------- */
 // The parts of the back from the bottom up: bone, share of the bend, share of the twist.
@@ -409,7 +409,7 @@ export function makeRider(o) {
         touch.gap[i] = miss;
       } else touch.gap[i] = 0;
       // An elbow only folds one way: back when the arm hangs, down when it reaches out. Without that it can flip as the hand swings past the hip.
-      to.addScaledVector(o.hand[i], free); const sh = shoulder(s, to); to = reach(sh, to, arm); const e = joint(sh, to, L.up, L.fore, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), K).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y))).lerp(swingC.set(s * .25, .3, -.8), out).addScaledVector(o.elbow[i], 7 * free)); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); 
+      to.addScaledVector(o.hand[i], free); const sh = shoulder(s, to); to = reach(sh, to, arm); const e = joint(sh, to, L.up, L.fore, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), K).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y) + 1.6 * free * clamp(swingD.y * 2))).lerp(swingC.set(s * .25, .3, -.8), out).addScaledVector(o.elbow[i], 7 * free)); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); 
       /* The upper arm swings without twisting. The turn toward the elbow is then shared down the arm and never goes past what a sleeve
          can follow, so the jacket folds at the shoulder and elbow instead of wringing. */
       { const from = swingA.set(s * .7513, -.66, 0), u = swingB.subVectors(e, sh).normalize(), local = swingD.copy(u).applyQuaternion(q.copy(torso.quaternion).invert());

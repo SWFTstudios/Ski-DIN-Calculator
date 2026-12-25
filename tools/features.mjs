@@ -16,10 +16,11 @@ const SIZES={
   M:[[1.35,14,9],[1.2,13,8],[1.1,13,6]].map(([h,angle,table])=>({h,angle,table,land:32,width:6})),
   S:[[.8,12,5],[.7,11,4],[.55,10,3],[.45,9,2]].map(([h,angle,table])=>({h,angle,table,land:22,width:5}))
 };
+// Real lengths, in metres: see `bar` in course.js.
 const RAILS={
-  box:{name:'Butter box',colour:'#23a36b',w:1.8,box:true,path:[[0,.4],[24,.4]]}, flat:{name:'Flat box',colour:'#1b7fd1',w:.6,box:true,path:[[0,.45],[24,.45]]},
-  rail:{name:'Flat rail',colour:'#e8452b',path:[[0,.5],[24,.5]]}, kink:{name:'Down-flat-down',colour:'#d53b7a',path:[[0,.5],[10,.5],[18,1.2],[30,.5]]},
-  tube:{name:'Long tube',colour:'#202a3c',w:.3,tube:true,path:[[0,.6],[30,.6]]}
+  box:{name:'Butter box',colour:'#23a36b',w:1.8,box:true,h:.35,parts:[['down',9]]}, flat:{name:'Flat box',colour:'#1b7fd1',w:.6,box:true,parts:[['down',8]]},
+  rail:{name:'Flat rail',colour:'#e8452b',parts:[['down',10]]}, kink:{name:'Down-flat-down',colour:'#d53b7a',parts:[['down',4.5],['flat',3.5],['down',4.5]]},
+  tube:{name:'Long tube',colour:'#51657f',w:.4,tube:true,parts:[['down',16]]}
 };
 // What each kind of slope gets, in order down the hill. A pair sits side by side. A name in lower case is a rail.
 const PLAN={

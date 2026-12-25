@@ -79,8 +79,23 @@ function filmer(p,course,ground,x,lastAir,look,tall,steady,trail){
   return {eye:[ex,ey,ez],at:[x+course.bend(p.s)*lead,p.y+.92+mix(slope,course.pitch(p.s)*lead,side)+tilt-dip*.22,p.s+lead],
     k:12,fov:mix(tall?64:52,tall?76:60,Math.min(1,side*3))+speed*4,roll:shake*(.016*Math.sin(n*.19)+.008*Math.sin(n*.55+.7))};
 }
+/* In a halfpipe the friend with the camera rides down the floor behind you and looks up as you go by: nearer the middle than you are,
+   and never pressed against a wall. Coming in and going out it takes over a little at a time. */
+const PIPE={near:[3.6,.74],mid:[5.2,.64],far:[11,.4],filmer:[4.3,.66]};
+function inPipe(shot,view,p,f,course,ground,look,tall){
+  const [back,near]=PIPE[view]||PIPE.mid, d=p.s-f.s, k=T.MathUtils.smoothstep(d,2,16)*(1-T.MathUtils.smoothstep(d,f.end-12,f.end+6));
+  const mid=course.centre(p.s)+f.x, dx=p.x-f.x, a=look.a+Math.atan(course.bend(p.s)), far=(back+(tall?1:0))*Math.cos(look.e);
+  const ex=mid+dx*near-Math.sin(a)*far, ez=p.s-Math.cos(a)*far, up=p.y-course.base(p.s);
+  const ey=Math.max(course.base(ez)+1.5+up*.55+Math.sin(look.e)*back,ground(ez,ex-course.centre(ez))+.7);
+  const mix=(m,n)=>m.map((v,i)=>v+(n[i]-v)*k), nx=Math.sin(p.wall||0), ny=Math.cos(p.wall||0);
+  return {...shot,eye:mix(shot.eye,[ex,ey,ez]),at:mix(shot.at,[mid+dx-nx*.8,p.y+ny*.9+.1,p.s+.6]),k:shot.k+(9-shot.k)*k,fov:shot.fov+((tall?68:54)-shot.fov)*k,roll:(shot.roll||0)*(1-k)};
+}
+export function chase(view,p,course,ground,...rest){
+  const shot=stand(view,p,course,ground,...rest), f=!p.foot&&course.pipes?.find(f=>p.s>f.s&&p.s<f.s+f.end+6&&Math.abs(p.x-f.x)<f.half+2);
+  return f?inPipe(shot,view,p,f,course,ground,rest[2],rest[3]):shot;
+}
 // Where the chase cameras stand and what they aim at, in world metres.
-export function chase(view,p,course,ground,x,lastAir,look,tall,steady=false,trail=null){
+function stand(view,p,course,ground,x,lastAir,look,tall,steady=false,trail=null){
   if(view==='filmer'&&!p.foot)return filmer(p,course,ground,x,lastAir,look,tall,steady,trail);
   const [back0,up,ahead,aimY,k,lens]=SHOT[view]||SHOT.mid, fast=Math.min(1,p.v/24), bend=Math.atan(course.bend(p.s));
   const close=p.foot?.72:1, flat=(back0*close+(tall?.4:0)+fast*1.5*back0/6+Math.min(3,lastAir*.55)), back=flat*Math.cos(look.e);
@@ -112,9 +127,10 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   // A landscape lens needs more downward pitch to catch the tails while riding switch.
   const tails=!r.board&&!air?.17*behind*T.MathUtils.smoothstep(cam.aspect,.62,1.4):0;
   mem.tails=ease(mem.tails??tails,tails,8,dt);
-  const tilt=p.foot?0:Math.atan(course.pitch(p.s+3)), over=Math.abs(p.pitch);
+  mem.wall=ease(mem.wall??0,p.wall||0,12,dt);const up=Math.abs(mem.wall)>.01, tilt=p.foot?0:Math.atan(course.pitch(p.s+3))*Math.cos(mem.wall), over=Math.abs(p.pitch);
   mem.down=ease(mem.down,(air?-.34:p.foot?-.14:-.27)+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
+  if(up)eye.multiply(q.setFromAxisAngle(Z,mem.wall*.82)); // on the wall of a halfpipe the hill is beside you
   if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));
   else if(!steady)eye.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.34:-p.edge*.85)*.32));
   eye.multiply(q.setFromAxisAngle(Y,(p.foot?0:p.yaw+front(p))+neck)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down-.12*behind-mem.tails+look.e));
