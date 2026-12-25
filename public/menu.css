@@ -95,6 +95,8 @@
 }
 /* On the Home Screen there are no browser bars, so keep clear of the camera cutout ourselves */
 @media(max-width:899px){#v-tricks,#v-trick,#v-me,#v-u{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}}
+/* An iPhone opens a Home Screen app one status bar too short, with an empty band at the bottom, and only stretches it if the page asks for the full height */
+@media(display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}}
 /* Marking a landing video has a page to itself, so its fold-out stays open */
 .menuPage #landingMotion{margin:0;border:0}.menuPage #landingMotion summary{padding-top:0;pointer-events:none;list-style:none}.menuPage #landingMotion summary::-webkit-details-marker{display:none}
 
