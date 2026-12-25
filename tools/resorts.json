@@ -91,5 +91,189 @@
    "Green Acres": "S",
    "Family Cross": "S"
   }
+ },
+ "breckenridge": {
+  "name": "Breckenridge",
+  "place": "Colorado, USA",
+  "prefix": "brec",
+  "box": [
+   -106.12,
+   39.44,
+   -106.03,
+   39.51
+  ],
+  "ground": "usgs:CO_Central_Western_2016",
+  "sides": {
+   "Peak 8": [],
+   "Peak 6": [
+    "Kensho",
+    "Zendo"
+   ],
+   "Peak 7": [
+    "Independence",
+    "Freedom"
+   ],
+   "Peak 9": [
+    "Mercury",
+    "Beaver Run",
+    "QuickSilver",
+    "A-Chair",
+    "C-Chair",
+    "Camelback",
+    "El Dorado",
+    "Peak 8 SuperConnect Lower",
+    "Village",
+    "BR ",
+    "Tweener"
+   ],
+   "Peak 10": [
+    "Falcon"
+   ]
+  },
+  "parks": {
+   "Freeway Terrain Park & Pipe": "XL",
+   "Park Lane": "L",
+   "Eldorado Terrain Park": "S"
+  }
+ },
+ "keystone": {
+  "name": "Keystone",
+  "place": "Colorado, USA",
+  "prefix": "keys",
+  "box": [
+   -105.99,
+   39.53,
+   -105.9,
+   39.61
+  ],
+  "ground": "usgs:CO_Central_Western_2016",
+  "sides": {
+   "Dercum Mountain": [],
+   "North Peak": [
+    "Santiago",
+    "Ruby",
+    "Outpost"
+   ],
+   "The Outback": [
+    "Outback",
+    "Wayback"
+   ],
+   "Bergman Bowl": [
+    "Bergman"
+   ]
+  },
+  "parks": {
+   "Main Street": "XL",
+   "Park Lane": "L",
+   "The Alley": "M",
+   "I-70": "M",
+   "Freda's": "S",
+   "Easy Street": "S"
+  }
+ },
+ "parkcity": {
+  "name": "Park City",
+  "place": "Utah, USA",
+  "prefix": "pcty",
+  "box": [
+   -111.6,
+   40.6,
+   -111.49,
+   40.7
+  ],
+  "ground": "usgs:UT_Central_QL1_B1_2018,UT_FEMAHQ_2018_D18,UT_StatewideNCentral_2020_A20",
+  "sides": {
+   "Park City Village": [],
+   "Canyons Village": [
+    "Orange Bubble",
+    "Red Pine",
+    "Sunrise Gondola",
+    "Saddleback",
+    "High Meadow",
+    "Short Cut",
+    "Sun Peak",
+    "Super Condor",
+    "Tombstone",
+    "Timberline",
+    "Iron Mountain",
+    "Ninety",
+    "Peak 5",
+    "Day Break",
+    "Dream",
+    "Flatiron",
+    "Over and Out",
+    "Cabriolet",
+    "Frostwood",
+    "Ripcord"
+   ],
+   "Upper Mountain": [
+    "Jupiter",
+    "McConkey",
+    "Pioneer",
+    "Thaynes",
+    "Motherlode"
+   ],
+   "-": [
+    "Viking",
+    "Judge",
+    "Lady Morgan",
+    "Empire",
+    "Ruby",
+    "Quincy",
+    "Red Cloud",
+    "Northside",
+    "Silver Strike",
+    "Pinyon",
+    "East Village",
+    "Apex",
+    "Link",
+    "Moonbeam",
+    "Summit Express",
+    "Sunrise"
+   ]
+  },
+  "parks": {
+   "Pick'n Shovel": "XL",
+   "Transitions": "M",
+   "3 Kings": "L"
+  }
+ },
+ "bigbear": {
+  "name": "Big Bear",
+  "place": "California, USA",
+  "prefix": "bigb",
+  "box": [
+   -116.91,
+   34.2,
+   -116.83,
+   34.25
+  ],
+  "ground": "usgs:CA_SoCal_Wildfires_B1_2018",
+  "sides": {
+   "Snow Summit": [],
+   "Bear Mountain": []
+  },
+  "east": {
+   "of": -116.875,
+   "side": "Bear Mountain"
+  },
+  "parks": {
+   "Park Run": "XL",
+   "The Park Run": "XL",
+   "Central Park": "L",
+   "Amusement Park": "L",
+   "Westridge": "L",
+   "ZZYZX Park": "M",
+   "Pipe Dream": "pipe",
+   "Expressway": "M",
+   "Hidden Valley": "M",
+   "Outlaw's Alley": "M",
+   "The Gulch": "M",
+   "Gambler": "M",
+   "Sundown": "M",
+   "Cruiser": "S",
+   "Easy Street": "S",
+   "Learning Curve": "S"
+  }
  }
 }

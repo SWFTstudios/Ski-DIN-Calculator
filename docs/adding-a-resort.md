@@ -1,6 +1,6 @@
 # Adding a resort
 
-One entry and one command. It takes one to two minutes and prints about eight lines, so there is no need to read the trail data or the ground files.
+One entry and one command. It takes one to two minutes, or about five for one as big as Park City, and prints about eight lines, so there is no need to read the trail data or the ground files.
 
     pip install rasterio numpy scipy contourpy pyarrow shapely
     node tools/resort.mjs <id>      # builds, rides and checks everything
@@ -19,11 +19,12 @@ One entry and one command. It takes one to two minutes and prints about eight li
 | `ground` | `usgs:<project>[,<project>]` for the USA (a folder in the `prd-tnm` bucket under `StagedProducts/Elevation/1m/Projects/`), or `canada:<tile>` for a tile of the HRDEM Mosaic, such as `9_2` |
 | `sides` | The parts of the mountain, each with the first letters of its lifts' names. A trail belongs to the lift nearest its middle. The first part takes every lift not named. Lifts under `-` belong to another resort, and their trails are left out |
 | `parks` | Terrain parks by their name on the map: `S`, `M`, `L`, `XL` or `pipe` for a 22 ft halfpipe. Only list what the resort says it has |
+| `east` | Optional, for two hills whose lifts share names: `{"of": <longitude>, "side": "Bear Mountain"}` puts every lift that starts east of that line in that part |
 | `foot` | Optional: the sign at the bottom of each side |
 | `skip` | Optional: names to leave out |
 
 Projects that cover other resorts, checked in December 2026: Breckenridge, Keystone, Vail, Winter Park `CO_Central_Western_2016`; Snowmass, Buttermilk, Steamboat `CO_CONMGaps_D24`; Telluride `CO_SanLuisJuanMiguel_2020_D20`;
-Park City, Alta and Snowbird `UT_StatewideNCentral_2020_A20`; Jackson Hole `WY_GrandTetonNP_D22`; Palisades Tahoe, Northstar, Heavenly `CA_SierraNevada_B22`; Big Sky `MT_Statewide_Phase4_B22`; Sun Valley `ID_SouthernGaps_D23`; Killington, Stowe `VT_Statewide_A23`.
+Park City `UT_Central_QL1_B1_2018,UT_FEMAHQ_2018_D18` (the statewide survey has a hole there); Alta and Snowbird `UT_StatewideNCentral_2020_A20` (not tried); Jackson Hole `WY_GrandTetonNP_D22`; Palisades Tahoe, Northstar, Heavenly `CA_SierraNevada_B22`; Big Sky `MT_Statewide_Phase4_B22`; Sun Valley `ID_SouthernGaps_D23`; Killington, Stowe `VT_Statewide_A23`; Big Bear `CA_SoCal_Wildfires_B1_2018`.
 
 ## What it does by itself
 

@@ -75,8 +75,14 @@ function names(list,w,box,on,far){
       const k=[mid-long/whole/2,mid+long/whole/2];if((k[0]<.01||k[1]>.99)&&l!==on)continue;
       const spots=Array.from({length:Math.ceil(long/size/1.2)+1},(_,i,a)=>along(l.at,Math.max(0,Math.min(1,k[0]+(k[1]-k[0])*i/Math.ceil(long/size/1.2)))));
       if(spots.some(p=>p[0]<box[0]+size||p[0]>box[0]+box[2]-size||p[1]<box[1]+size||p[1]>box[1]+box[3]-size)||taken.some(t=>spots.some(p=>Math.hypot(p[0]-t[0],p[1]-t[1])<room)))continue;
-      taken.push(...spots);const back=spots.at(-1)[0]<spots[0][0], path=curve(back?[...l.at].reverse():l.at);
-const text=more=>`<text font-size="${size}" dy="${-w(on===l?30:14)}"${more}><textPath href="#n-${l.id}" startOffset="${((back?1-mid:mid)*100).toFixed(1)}%">${esc(l.title)}</textPath></text>`;
+      // A name only sits where the line is fairly straight, and on a smoothed copy of it, so its letters never bunch up in a bend.
+      const from=Math.max(0,k[0]-.15*long/whole), to=Math.min(1,k[1]+.15*long/whole), n=Math.max(3,Math.ceil(long/size/2));let way=Array.from({length:n+1},(_,i)=>along(l.at,from+(to-from)*i/n));
+      for(let r=0;r<3;r++)way=way.map((p,i)=>i&&i<n?[0,1].map(j=>(way[i-1][j]+2*p[j]+way[i+1][j])/4):p);
+      const turn=way.slice(1,-1).map((p,i)=>{const a=Math.atan2(p[1]-way[i][1],p[0]-way[i][0]), b=Math.atan2(way[i+2][1]-p[1],way[i+2][0]-p[0]);return Math.abs(Math.atan2(Math.sin(b-a),Math.cos(b-a)));});
+      if(l!==on&&(Math.max(...turn)>.45||turn.reduce((a,b)=>a+b,0)>1.6))continue;
+      const past=(p,q)=>{const d=Math.hypot(p[0]-q[0],p[1]-q[1])||1;return [0,1].map(j=>p[j]+(p[j]-q[j])/d*long/2);};way=[past(way[0],way[1]),...way,past(way[n],way[n-1])];  // room for every letter
+      taken.push(...spots);const back=way.at(-1)[0]<way[0][0], path=curve(back?way.reverse():way);
+      const text=more=>`<text font-size="${size}" dy="${-w(on===l?30:14)}"${more}><textPath href="#n-${l.id}" startOffset="50%">${esc(l.title)}</textPath></text>`;
       out.push(`<path id="n-${l.id}" d="${path}" fill="none"/>${text(` stroke="#eef4fa" stroke-width="${w(12)}"`)}${text(` fill="${ink(l)}"`)}`);break;
     }
   }
