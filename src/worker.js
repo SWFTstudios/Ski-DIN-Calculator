@@ -37,6 +37,11 @@ import neck from '../public/neck.js';
 import goggles from '../public/goggles.js';
 import stills from '../public/stills.js';
 import lessons from '../public/lessons.js';
+import home from '../public/home.html';
+import homeCss from '../public/home.css';
+import homeJs from '../public/home.js';
+import homeData from '../public/homedata.js';
+import homeJump from '../public/homejump.js';
 import index from '../public/index.html';
 import gearPage from '../public/gear.html';
 import hubCss from '../public/hub.css';
@@ -97,7 +102,7 @@ import icon from '../public/icon.png';
 
 const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8', CLOTH = 'application/octet-stream';
 const FILES = {
-  '/': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
+  '/': [home, HTML], '/home.css': [homeCss, CSS], '/home.js': [homeJs, JS], '/homedata.js': [homeData, JS], '/homejump.js': [homeJump, JS], '/play': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
   '/motion.js': [motion, JS], '/tailor.js': [tailor, JS], '/steez.js': [steez, JS], '/stuff.js': [stuff, JS], '/face.js': [face, JS], '/cloth/face.cloth': [faceShape, CLOTH], '/cloth/face.webp': [faceSkin, 'image/webp'], '/cloth/baggy.cloth': [baggy, CLOTH], '/cloth/wide.cloth': [wide, CLOTH], '/cloth/shell.cloth': [shell, CLOTH], '/cloth/hoodie.cloth': [hoodie, CLOTH], '/cloth/puffer.cloth': [puffer, CLOTH], '/cloth/baggy.webp': [baggySewn, 'image/webp'], '/cloth/wide.webp': [wideSewn, 'image/webp'], '/cloth/shell.webp': [shellSewn, 'image/webp'], '/cloth/hoodie.webp': [hoodieSewn, 'image/webp'], '/cloth/anorak.webp': [anorakSewn, 'image/webp'], '/cloth/puffer.webp': [pufferSewn, 'image/webp'], '/keys.css': [keysCss, CSS], '/menu.css': [menuCss, CSS], '/keys.js': [keys, JS], '/setups.js': [setups, JS], '/controlsui.js': [controlsui, JS], '/views.js': [views, JS], '/crew.js': [crew, JS], '/actioncam.js': [actioncam, JS], '/actionview.js': [actionview, JS], '/camui.js': [camui, JS], '/replay.js': [replay, JS], '/studio.js': [studio, JS], '/studio.css': [studioCss, CSS], '/video.js': [video, JS],
   '/online.js': [online, JS], '/online.css': [onlineCss, CSS], '/net.js': [net, JS], '/pipe.js': [pipe, JS],
   '/split.js': [split, JS], '/party.js': [party, JS], '/party.css': [partyCss, CSS], '/link.js': [link, JS], '/qr.js': [qr, JS], '/pad.html': [padPage, HTML], '/pad.js': [padJs, JS], '/pad.css': [padCss, CSS],
@@ -106,6 +111,20 @@ const FILES = {
   '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png'], '/wardrobe.webp': [racks, 'image/webp'],
   ...Object.fromEntries(Object.entries(LANDS).map(([name, land]) => [`/land/${name}.js`, [land, JS]]))
 };
+/* The landing page's film and pictures are kept in the laps-clips bucket under landing/ (copied from site/media by tools/landing/upload.sh), so they don't count towards the Worker's size limit.
+   iPhones only play a video if they can ask for pieces of it. */
+async function media(req, env) {
+  const name = /^\/media\/([\w-]+\.[a-z0-9]+)$/.exec(new URL(req.url).pathname)?.[1], key = 'landing/' + name;
+  const o = name && await env.CLIPS.head(key); if (!o) return new Response('Not found', { status: 404 });
+  const n = o.size, h = { 'content-type': o.httpMetadata?.contentType || 'application/octet-stream', 'cache-control': 'public, max-age=86400', 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff' };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || ''), part = !!m && !!(m[1] || m[2]);
+  const from = !part ? 0 : m[1] ? +m[1] : Math.max(0, n - +m[2]), to = part && m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1;
+  if (from > to || from >= n) return new Response(null, { status: 416, headers: { ...h, 'content-range': `bytes */${n}` } });
+  if (part) h['content-range'] = `bytes ${from}-${to}/${n}`;
+  h['content-length'] = String(to - from + 1);
+  const body = req.method === 'HEAD' ? null : (await env.CLIPS.get(key, { range: { offset: from, length: to - from + 1 } }))?.body;
+  return new Response(body, { status: part ? 206 : 200, headers: h });
+}
 export default {
   async fetch(req, env) {
     const at = new URL(req.url).pathname;
@@ -113,7 +132,8 @@ export default {
       try { return await (/^\/api\/room(\/|$)/.test(at) ? rooms : api)(req, env); } catch (e) { console.error(e?.message); return Response.json({ error: 'server' }, { status: 500, headers: { 'cache-control': 'no-store' } }); }
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
-    const path = new URL(req.url).pathname, f = FILES[path];
+    if (at.startsWith('/media/')) return media(req, env);
+    const path = at, f = FILES[path];
     if (!f) return new Response('Not found', { status: 404 });
     const cache = path.startsWith('/vendor/') ? 'public, max-age=31536000, immutable' : 'no-cache';
     return new Response(req.method === 'HEAD' ? null : f[0], { headers: { 'content-type': f[1], 'cache-control': cache, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin' } });

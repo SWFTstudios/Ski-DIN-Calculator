@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import vm from 'node:vm';
+import {createRequire} from 'node:module';
+const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8'), html=read('public/home.html'), T=createRequire(import.meta.url)('../public/tricks.js');
+const {data,jump}=vm.runInNewContext(read('public/homedata.js')+read('public/homejump.js')+';({data:HOMEDATA,jump:HOMEJUMP})');
+
+test('Links made before the game moved to /play still reach it, and the page\'s own links stay',()=>{
+  const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const goes=(hash,search='',app=false)=>{let to='';vm.runInNewContext(script,{location:{hash,search,replace:u=>{to=u;}},navigator:{standalone:false},matchMedia:()=>({matches:app}),addEventListener(){}});return to;};
+  for(const h of ['#signin='+'a'.repeat(64),'#join-ABC234','#u-elombe','#t-b-indy','#pov-mute','#ride','#tricks','#me','#replay','#wardrobe'])assert.equal(goes(h),'/play'+h);
+  assert.equal(goes('','?park=bigsnow'),'/play?park=bigsnow');assert.equal(goes('','',true),'/play','the home screen app opens the game');
+  for(const [,h] of html.matchAll(/href="(#[a-z]+)"/g))assert.equal(goes(h),'',h+' should stay on the page');
+  assert.equal(goes(''),'');
+});
+test('Everything the landing page names is served',()=>{
+  const worker=read('src/worker.js'), sw=read('public/sw.js');
+  for(const [,f] of html.matchAll(/(?:src|href)="(home[\w.]+)"/g)){assert.ok(worker.includes(`'/${f}': [`),f);assert.ok(sw.includes(`'/${f}'`),f);}
+  const media=[...(html+read('public/home.js')).matchAll(/\/media\/([\w.-]+\.\w+)/g)].map(m=>m[1]).concat(data.tricks.map(t=>t.id+'.webp'));
+  for(const f of media)assert.ok(existsSync(new URL('../site/media/'+f,import.meta.url)),f+' is missing');
+});
+test('What the page says matches the game',()=>{
+  assert.ok(html.includes(T.all.length+' tricks'),'the number of tricks');
+  for(const t of data.tricks){assert.equal(T.byId[t.id].name,t.name);assert.equal(T.byId[t.id].fix,t.fix);assert.ok(t.steps[t.show]);}
+  const {runs,table}=jump;runs.slice(1).forEach((r,i)=>{assert.ok(r.v>runs[i].v&&r.far>runs[i].far,'faster goes further');});
+  assert.ok(runs[0].far<table&&runs.at(-1).flat&&runs.some(r=>r.far>table&&r.fall<2),'the slider has a short, a good and a long landing');
+});
