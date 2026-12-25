@@ -758,8 +758,8 @@ function walk(p,course,dt){
   const pace=(p.run?2.9:1.55)*(p.loose?1.1:1)*(p.haul?.92:1)*clamp(1-1.3*Math.max(0,g),.35,1);
   p.v=follow(p.v,size>.05?pace*size:0,9,dt);
   p.stride+=dt*(p.run?9.5:6.6)*Math.min(1,p.v/pace);
-  p.s=clamp(p.s+p.v*cs*dt,0,course.length);p.x+=p.v*sn*dt;
-  const wall=course.half(p.s)+6;p.x=clamp(p.x,-wall,wall);
+  const was=p.x;p.s=clamp(p.s+p.v*cs*dt,0,course.length);p.x+=p.v*sn*dt;
+  p.x=course.room(p.s,p.x,was);
   p.y=course.height(p.s,p.x);p.yaw=p.turn;p.grade=g;p.vy=0;p.load=1;p.lie=0;p.pitch=0;
 }
 // Deep snow has to be pushed out of the way, which costs more the faster you go. Wide skis and boards ride higher in it.
@@ -815,11 +815,12 @@ function tick(p,course,dt,board,poles){
     if(p.float){p.spin=0;if(balance(p,dt)||p.s>ahead(p.railFlight.rail))drop(p);}
     else if(!spotRail(p,course,dt))rotate(p,dt);
     grab(p,dt);
-    const speed=Math.hypot(p.v,p.vy), k=drag(p,.35)*speed*dt, prev=p.y, was=p.s;
+    const speed=Math.hypot(p.v,p.vy), k=drag(p,.35)*speed*dt, prev=p.y, was=p.s, side=p.x;
     p.v-=k*p.v;p.vy-=k*p.vy+G*dt;
     p.y+=p.vy*dt+G*dt*dt/2;
     p.s+=p.v*Math.cos(p.turn)*dt;p.x+=p.v*Math.sin(p.turn)*dt;
     guide(p,course,dt);
+    if(course.decor?.indoor)p.x=course.room(p.s,p.x,side); // the walls are there in the air too
     if(!p.slip)for(const f of course.rails){
       if(p.s<f.s+f.on-.25||p.s>ahead(f))continue;
       const top=course.railY(f,p.s), catchAt=f.w/2+.3+(p.level==='beginner'?.2:p.level==='intermediate'?.08:0);
@@ -911,9 +912,9 @@ function tick(p,course,dt,board,poles){
     if(p.v<.35&&p.brake>.2)p.v=0;
     p.phase+=dt*(5+p.v*.3);
     const vh=p.v*c, cs=Math.cos(p.turn), sn=Math.sin(p.turn);
-    p.s+=vh*cs*dt;p.x+=vh*sn*dt;
-    const wall=course.half(p.s)+6;
-    if(Math.abs(p.x)>wall){p.x=Math.sign(p.x)*wall;if(p.x*p.turn>0)p.turn*=.92;p.v*=1-dt*.8;}
+    const was=p.x;p.s+=vh*cs*dt;p.x+=vh*sn*dt;
+    const room=course.room(p.s,p.x,was);
+    if(room!==p.x){if((p.x-room)*p.turn>0)p.turn*=.92;p.x=room;p.v*=1-dt*.8;}
     if(p.s>course.length){p.s=course.length;p.v=0;}
     const h=course.height(p.s,p.x), g2=(h-course.height(p.s-.15*cs,p.x-.15*sn))/.15, c2=1/Math.hypot(1,g2), vy=p.v*c2*g2, a=(vy-p.vy)/dt;
     const flush=course.rails.find(f=>f.ramp&&p.s>=f.s+f.on&&p.s-vh*cs*dt<f.s+f.on&&Math.abs(p.x-f.x)<f.w/2+.08);

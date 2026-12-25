@@ -96,8 +96,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   const track = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ map: groove(), transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); track.frustumCulled = false; scene.add(track);
   let ti = 0, lastMark = null;
   // The floodlit runs are the only dark place. The practice slope and the rider screens keep their daylight.
-  let night = false;
-  function sky() { const on = mode === 'ride' && mountain.night; if (on === night) return; night = scene.userData.night = on; light.night(on); far.night(on); puff.material.color.set(on ? '#dfe4ee' : '#ffffff'); track.material.color.set(on ? '#aab4ca' : '#ffffff'); }
+  let night = false, inside = false;
+  function sky() { const on = mode === 'ride' && mountain.night, hall = mode === 'ride' && mountain.hall; if (on === night && hall === inside) return; night = scene.userData.night = on; inside = hall; light.night(on, hall); far.night(on); far.visible = !hall; puff.material.color.set(on ? '#dfe4ee' : '#ffffff'); track.material.color.set(on ? '#aab4ca' : '#ffffff'); }
   const mine = { get last() { return lastMark; }, set last(v) { lastMark = v; } };
   function mark(p = P, r = me, own = mine) {
     if (p.surface !== 'snow' || p.v < .4) { own.last = null; return; }
@@ -112,7 +112,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
 
   /* ---------- state ---------- */
   let focus = '', lit = '', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
-  let capture; let indoorLane=5; const P = spawn(course,4,course.decor.indoor?indoorLane:0); P.startLine=course.decor.indoor?"Line A":"Course"; let lastAir = 0;
+  let capture; let indoorLane=RUNS.bigsnow.lanes[0][1];const laneName=x=>RUNS.bigsnow.lanes.find(l=>l[1]===x)?.[0]||'Open slope'; const P = spawn(course,4,course.decor.indoor?indoorLane:0); P.startLine=course.decor.indoor?laneName(indoorLane):"Course"; let lastAir = 0;
   let view = 'mid', left = null; const gaze = makeLook(), follower = makeFollower(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye', actionView = () => mode === 'ride' && view === 'action', selfView = () => mode === 'ride' && view === 'self' && !!reel;
   const snowAt = (x, z) => mountain.ground(z, x - course.centre(z)); // the height of the snow at a spot in the world
   // Skis or board on your feet, on your shoulder, or lying in the snow where you left them.
@@ -485,16 +485,16 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
       where = name; const shown = mountain.group.visible; mountain.dispose(); course = makeCourse(RUNS[name]); mountain = makeMountain(course); mountain.group.visible = shown; scene.add(mountain.group); scene.fog.far = mountain.see;
       this.resetRun(); return where;
     },
-    currentRun(){return where;},
+    currentRun(){return where;}, lanes(){return RUNS[where].lanes||[];},
     runs() { return Object.fromEntries(Object.entries(RUNS).map(([k, r]) => [k, r.name])); }, credit() { return RUNS[where].credit || ''; },
     // Back to the top, or straight to one spot on the mountain to practise it.
     resetRun(name='',side=0,sw=false,lane=indoorLane) {
       if(course.decor.indoor&&!name)indoorLane=lane;
       const f=name&&course.features.find(f=>f.name===name), clear=f?Math.max(6,...course.features.filter(o=>o.kind!=='roller'&&o.s<f.s&&Math.abs(o.x-f.x)<(o.width||o.w)/2+2).map(o=>o.s+o.end+1)):0, // never on top of the feature before it
-        s=f?Math.max(clear,f.s-(f.kind==='rail'?26:42)):4;
+        s=f?Math.max(clear,f.s-(f.kind==='rail'?26:f.kind==='banks'?7:42)):4;
       gate=false;endTape();Object.assign(P,spawn(course,s,f?f.x-side*1.1:course.decor.indoor?lane:0));
-      P.startLine=f?f.name:course.decor.indoor?(lane>0?'Line A':lane<0?'Line B':'Open lane'):'Course';
-      if(f){P.v=f.kind==='rail'?9:f.kind==='pipe'?11:14;P.going=true;}
+      P.startLine=f?f.name:course.decor.indoor?laneName(lane):'Course';
+      if(f){P.v=f.kind==='rail'?9:f.kind==='pipe'?11:f.kind==='banks'?6:14;P.going=true;}
       P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;tp.fill(0);lastMark=null;lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       bots.forEach((b,i)=>{b.p=start(b,Math.min(course.finish-24,P.s+30+i*34),b.lane);b.p.v=P.v||6;b.wait=3+i*5;});
       mountain.build(P.s-60,P.s+130);
