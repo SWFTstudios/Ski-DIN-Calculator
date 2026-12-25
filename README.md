@@ -56,7 +56,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | File | What it does |
 | --- | --- |
 | `public/home.html`, `home.css`, `home.js` | The landing page. Its data, `homedata.js` and `homejump.js`, is made by `tools/landing` |
-| `site/media/` | The landing page's film and pictures, served as static assets so they don't count towards the Worker's size |
+| `site/media/` | The landing page's film and pictures, kept in the `laps-clips` bucket under `landing/` so they don't count towards the Worker's size. After changing one, run `tools/landing/upload.sh --remote` |
 | `public/tricks.js` | Trick library, attributes and levels. One line per trick. |
 | `public/find.js` | Search, filters and sort orders. Works out each trick's type and obstacle from its line in `tricks.js`, so new tricks file themselves |
 | `public/rider.js` | The jointed rider, the motion for every trick, and the grab table: one line per grab, plus the dial that maps thumb directions to grabs |
