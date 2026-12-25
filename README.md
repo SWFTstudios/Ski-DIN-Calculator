@@ -64,6 +64,9 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/account.js`, `sync.js` | Sign-in screens, and joining changes from two devices |
 | `src/safety.js` | Reports, blocks and takedowns. Three signed-in people reporting a clip hides it until the owner decides. |
 | `public/safety.js`, `review.html` | The report and block screens, and the owner's reports page |
+| `src/room.js` | Riding with friends: one Durable Object per group passes moves between up to eight riders. Stores no names or scores, and forgets a group a day after it was last used. |
+| `public/online.js`, `online.css` | Starting, joining and sharing a group, the list on the mountain, and the shared countdown |
+| `public/net.js` | Packs a rider's movement for sending and plays a friend's back smoothly. If `animateRide()` reads a new field, add it here. |
 | `src/clips.js` | Clip uploads, limits and who may watch. Files are in the private `laps-clips` R2 bucket. |
 | `public/cloud.js`, `strip.js` | Resumable backup, and removing location details from videos |
 | `public/din.js` | DIN chart and maths |
