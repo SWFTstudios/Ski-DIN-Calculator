@@ -46,14 +46,14 @@ const about=(l,m)=>`<b style="--c:${ink(l)}">${esc(l.no||'•')}</b><span><stron
 const mapOf=run=>run.startsWith('trem')?'tremblant':run.startsWith('ruka')?'ruka':'';
 let last='ruka', side='', drawn='';
 export function drawMap(el,now,pick){
-  // A newly picked run brings up its own mountain.
-  if(now!==drawn){drawn=now;if(mapOf(now)&&mapOf(now)!==last){last=mapOf(now);side='';}}
+  // A newly picked run brings up its own mountain, and at Tremblant the side it is on.
+  if(now!==drawn){drawn=now;if(mapOf(now)){last=mapOf(now);const l=MAPS[last].lines.find(l=>l.id===now);side=l?.kind==='top'?'':l?.side||'';}}
   const m=MAPS[last], on=m.lines.find(l=>l.id===now), mine=l=>!side||l.side===side||l===on, box=m.box[side], close=!m.sides||!!side, k=box[2]/1790, w=n=>+(n*k).toFixed(1);
   const order=[...m.own.filter(l=>l!==on&&!mine(l)),...m.own.filter(l=>l!==on&&mine(l)),...on?[on]:[]], shown=side?m.own.filter(mine):m.own;
   // At the top of the mountain many trails start side by side. Plates that would cover another one are left off.
   const size=l=>w(l===on?52:38), plates=[];if(close)for(const l of [...on?[on]:[],...order.filter(l=>l!==on&&l.no&&mine(l))]){if(!l.badge)continue;if(l===on||plates.every(o=>Math.hypot(o.badge[0]-l.badge[0],o.badge[1]-l.badge[1])>(size(o)+size(l))*.9))plates.unshift(l);}
   const tabs=(list,at,key)=>`<div class="mapTabs">${Object.entries(list).map(([k,n])=>`<button data-${key}="${k}" aria-pressed="${k===at}">${n}</button>`).join('')}</div>`;
-  el.style.minHeight=0;
+  el.style.minHeight='auto';
   el.innerHTML=`${tabs({ruka:'Ruka',tremblant:'Tremblant'},last,'map')}<div class="mapHead"><h4>${m.name} trail map</h4><small>${shown.length} ${m.sides?'trails':'slopes'}, ${(shown.reduce((n,l)=>n+l.length,0)/1000).toFixed(1)} km</small></div>${m.sides?tabs(m.sides,side,'side'):''}
   <svg viewBox="${box.join(' ')}" style="aspect-ratio:${box[2]}/${box[3]}" role="img" aria-label="Trail map of ${m.name}. The list above has the same slopes.">
     <rect x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" fill="#eef4fa"/>
