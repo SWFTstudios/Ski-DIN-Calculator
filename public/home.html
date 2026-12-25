@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<script>
+// The game used to live at this address. Old invites, sign-in emails, profiles and home screen icons still point here, so pass them on.
+(function(){function on(){if(/^#(signin=|join-|u-|t-|pov-)|^#(ride|tricks|me|replay|wardrobe)$/i.test(location.hash)||/[?&]park=/.test(location.search)||navigator.standalone||matchMedia('(display-mode: standalone)').matches)location.replace('/play'+location.search+location.hash);}on();addEventListener('hashchange',on);})();
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>STEEZ! | The ski and snowboard sim that teaches the trick</title>
+<meta name="description" content="Learn 233 ski and snowboard tricks and techniques step by step, ride measured mountains with real jump physics, and drop in with friends. Free to open in your browser.">
+<meta name="theme-color" content="#0b0e0f"><link rel="icon" href="/media/mark.svg"><link rel="apple-touch-icon" href="icon.png">
+<meta property="og:title" content="STEEZ! Learn the trick. Then go land it."><meta property="og:description" content="Freestyle ski and snowboard sim with real jump physics, measured mountains and step-by-step trick tips."><meta property="og:type" content="website"><meta property="og:image" content="https://ski-din-calculator.elombe.workers.dev/media/share.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&family=Barlow+Condensed:ital,wght@1,800&family=Caveat+Brush&display=swap">
+<link rel="stylesheet" href="home.css">
+</head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="0 0 461 119"><g fill="currentColor" transform="translate(29 2) skewX(-14)"><path d="M1 75H33V87Q33 93 41 93T49 86Q49 80 42 77L15 62Q1 54 1 34Q1 0 43 0Q82 0 82 32V39H50V30Q50 23 42 23T34 30Q34 35 41 39L68 54Q82 62 82 81Q82 115 40 115Q1 115 1 85Z"/><path d="M78 2H160V30H137V113H102V30H78Z"/><path d="M163 2H233V29H197V44H229V70H197V86H233V113H163Z"/><path d="M237 2H307V29H271V44H303V70H271V86H307V113H237Z"/><path d="M311 2H389V26L350 86H389V113H310V89L349 29H311Z"/><path d="M393 2H430L425 78H397ZM395 83H426V113H395Z"/></g></symbol></svg>
+<a class="skip" href="#learn">Skip to the trick lesson</a>
+<header id="top"><a href="#top" class="logo" aria-label="STEEZ! home"><svg aria-hidden="true"><use href="#logo"/></svg></a>
+<nav id="nav" aria-label="Page"><a href="#learn">Learn</a><a href="#speed">Physics</a><a href="#hills">Mountains</a><a href="#crew">Crew</a><a href="#faq">FAQ</a></nav>
+<a class="btn" href="/play#ride"><span data-play>Play now</span></a><button class="menu" aria-expanded="false" aria-controls="nav" aria-label="Menu"><i></i><i></i></button></header>
+<main>
+<section class="hero">
+  <div class="reel"><picture><source media="(max-width:760px)" srcset="/media/hero-tall.webp"><img src="/media/hero.webp" alt="In the game: a skier in a lime jacket grabs their ski while spinning off a jump at night" width="1280" height="720" fetchpriority="high"></picture><video id="film" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
+  <div class="copy"><p class="label">Freestyle ski &amp; snowboard sim</p><h1><svg role="img" aria-label="STEEZ!"><use href="#logo"/></svg></h1>
+    <p class="lead">Learn the trick here. Land it out there. Ride with your friends on and off the mountain, and fill your bag of tricks with real trick tips and physics that show you why they work.</p>
+    <div class="actions"><a class="btn big" href="/play#ride"><span data-play>Play now</span></a><button class="plain" id="how">How to play</button></div>
+    <p class="small">Opens in your browser. No download, no account.</p></div>
+  <p class="scribble" id="called" aria-hidden="true"><svg viewBox="0 0 95 65" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M90 59Q27 62 14 8L5 33M14 8L39 23"/></svg><span>Left 540 safety</span></p>
+  <p class="proof"><span>Filmed in the game</span><button id="hold" hidden>Pause</button></p>
+</section>
+<div class="tape"><ul><li>Ski &amp; snowboard</li><li>233 tricks &amp; techniques</li><li>Real mountains</li><li>Ride with friends</li><li>Film your lines</li></ul></div>
+
+<section id="learn" class="dark"><div class="intro"><div><p class="pen">Style + ease</p><h2>Grow your trick bag.</h2></div>
+  <p>Drag the rider through the trick and stop anywhere. All 233 tricks and techniques in the game break down like this: where to look, what your body does, and what you should feel under your feet.</p></div>
+  <div class="bench">
+    <div class="picks"><div class="tabs" role="group" aria-label="Sport"><button data-sport="ski" aria-pressed="true">Ski</button><button data-sport="board" aria-pressed="false">Snowboard</button></div><div id="tricks" role="group" aria-label="Trick"></div></div>
+    <div class="view"><canvas id="rider" width="800" height="500" role="img" aria-label="The rider at this moment of the trick"></canvas><p class="hint pen" id="hint" aria-hidden="true">Drag me</p>
+      <div class="scrub"><div id="marks" aria-hidden="true"></div><input type="range" id="moment" min="0" max="1000" value="0" aria-label="Moment of the trick"></div>
+      <div class="steps" id="steps" role="group" aria-label="Steps"></div></div>
+    <div class="tip" id="tip"><p class="label" id="stepNo"></p><h3 id="stepName"></h3><p class="say" id="stepSay"></p><dl><dt>Eyes</dt><dd id="eyes"></dd><dt>Body</dt><dd id="body"></dd><dt>Feet</dt><dd id="feet"></dd></dl><p class="fix" id="fix"></p>
+      <div class="actions"><a class="btn" id="open" href="/play#tricks"><span>Study it in the game</span></a><button class="plain" id="dare">Challenge friends</button></div><p id="dared" class="small" role="status"></p></div>
+  </div></section>
+
+<section id="speed" class="light"><div class="intro"><h2>Speed decides.</h2>
+  <p>One jump, an 18 metre table. Change your speed and see where you come down. These landings come from the same physics you ride with, so the feel you build here is about reading speed, not mashing buttons.</p></div>
+  <div class="jump"><svg id="arc" viewBox="-17 -7 92 28" role="img" aria-labelledby="verdict"><path id="snow"/><path id="ghosts"/><path id="flight"/><g id="spot"><circle r=".85"/></g></svg>
+    <div class="dial"><label for="kmh">Speed at the lip</label><output id="speedOut" for="kmh"></output><input type="range" id="kmh"></div>
+    <div class="result" aria-live="polite"><p class="verdict" id="verdict"></p><p id="why"></p></div>
+    <dl class="facts"><div><dt>Distance</dt><dd id="far"></dd></div><div><dt>In the air</dt><dd id="air"></dd></div><div><dt>Hits like a drop of</dt><dd id="fall"></dd></div></dl></div>
+  <p class="aside">The rest is built the same way. The superpipe has 6.7 m walls cut to the FIS rules, rails are the lengths real parks use, and the way riders carve was modeled on footage of real ones.</p></section>
+
+<section id="hills" class="dark"><div class="intro"><h2>Real hills, true scale.</h2>
+  <p>These runs sit on measured ground, so the length, the drop and the steep bits are where the mountain put them. We added our own jumps and rails.</p></div>
+  <div class="hills"><svg id="map" viewBox="-60 -40 5160 720" role="img" aria-label="Side view of five runs, all drawn to the same scale"></svg><div id="runs" role="group" aria-label="Runs"></div></div>
+  <p class="aside">Also in the game: all 38 slopes at Ruka under floodlights, 114 trails and snowparks at Tremblant, and Superstar at Killington.</p></section>
+
+<section id="crew" class="light"><figure class="polaroid"><video id="crewFilm" muted loop playsinline preload="none" poster="/media/crew.webp" aria-label="In the game: four riders carve down the same slope together"></video><figcaption class="pen">#RideSTEEZ</figcaption></figure>
+  <div><h2>Same hill, wherever you are.</h2>
+  <p>Start a group and send the link. Up to eight of you ride the same mountain live, from the lift line, the couch or three time zones apart.</p>
+  <p>In the same room? Split the screen four ways and use your phones as controllers. After the first time you play, solo runs work without signal too.</p>
+  <h3>Call it. Clip it.</h3><p>Send your crew a trick and give everyone three tries. Every run records itself, so pick a camera, trim your best attempt, save the video and let the group chat vote. Post the keepers with <b>#RideSTEEZ</b>.</p>
+  <a class="btn" href="/play#ride"><span>Ride with friends</span></a></div></section>
+
+<section id="faq" class="dark"><h2>Before you drop in.</h2><div>
+  <details><summary>Will this help me on snow?</summary><p>It helps you study. You can rehearse the order of a trick, where to look and when to let go of a grab, and get a feel for how speed changes a jump. Landing it here doesn’t mean you’re ready to do it on snow. Start small, wear a helmet, and learn new tricks with a coach or instructor.</p></details>
+  <details><summary>Do I need an app or an account?</summary><p>No. Open it in the browser on your phone, tablet or computer and ride. Make a free account only if you want your rider and progress on more than one device.</p></details>
+  <details><summary>How do I ride with friends?</summary><p>Open the ride menu, start a group and share the link. Friends who tap it join your mountain. For one screen, pick Split screen in the same menu.</p></details>
+  <details><summary>Can I use a controller?</summary><p>Yes. PlayStation, Xbox and most other controllers work, and so do a keyboard and touch. You can change every button, and there are layouts for riding with one hand.</p></details>
+  <details><summary>Which mountains are real?</summary><p>Runs at Tremblant, Park City, Killington, Breckenridge and Ruka use measured ground. The jumps and rails on them are ours. STEEZ! isn’t made by or connected to any of these resorts.</p></details>
+</div></section>
+<section class="last"><h2>Drop in.</h2><a class="btn big" href="/play#ride"><span data-play>Play now</span></a></section>
+</main>
+<footer><a href="#top" class="logo" aria-label="Back to top"><svg aria-hidden="true"><use href="#logo"/></svg></a><p><a href="/play#tricks">Trick library</a><a href="/gear.html">Ski DIN calculator</a></p><p class="small">Trail lines © OpenStreetMap contributors. Terrain: USGS, Natural Resources Canada (Open Government Licence – Canada), ArcticDEM by the Polar Geospatial Center (CC BY 4.0).</p></footer>
+<dialog id="guide" aria-labelledby="guideTitle"><h2 id="guideTitle">How to play</h2>
+  <h3>Phone or tablet</h3><p>Push the left pad up to start and slide it sideways to carve. Pull down to brake. Tap the right pad to pop, or hold it to crouch and lift to pop higher. In the air the left pad spins and flips you, and the right pad grabs.</p>
+  <h3>Keyboard</h3><p>WASD rides, then spins and flips in the air. Space pops: hold to crouch, let go to jump. An arrow key pops and grabs. H shows every key.</p>
+  <div class="actions"><a class="btn" href="/play#ride"><span>Play now</span></a><button class="plain" id="shut">Close</button></div></dialog>
+<script src="homejump.js"></script><script src="homedata.js"></script><script src="home.js"></script>
+</body></html>

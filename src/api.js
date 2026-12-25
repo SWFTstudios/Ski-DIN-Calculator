@@ -55,7 +55,7 @@ async function login(env, url, body, now) {
   const rid = random(16), token = random(32), code = sixDigits();
   await db.batch([db.prepare('INSERT INTO sends VALUES (?, ?)').bind(key, now),
     db.prepare('INSERT INTO logins (rid, token_hash, code_hash, email, expires) VALUES (?, ?, ?, ?, ?)').bind(rid, await sha(token), await sha(rid + code), email, now + LINK_LIFE)]);
-  try { await sendMail(env, email, `${url.origin}/#signin=${token}`, code); }
+  try { await sendMail(env, email, `${url.origin}/play#signin=${token}`, code); }
   catch (e) { // log the reason, never the address
     console.error('sign-in email failed', e?.code || e?.name); await db.prepare('DELETE FROM logins WHERE rid = ?').bind(rid).run();
     return fail(['E_RECIPIENT_PLAN_RESTRICTED', 'E_RECIPIENT_SUPPRESSED'].includes(e?.code) ? 'mail_to' : 'mail_off', 503);
