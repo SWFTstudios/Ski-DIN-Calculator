@@ -44,10 +44,15 @@ function rail(f){
     shape:d=>{const lift=f.ramp?top(on):P[0][1]-.03;return d<=0?0:f.ramp?lift*ease(d/lip)*(1-ease((d-lip)/1.1)):d>lip?0:lift*(d/lip)**1.35;}});
   return f;
 }
-const build={jump,roller,rail,pipe};
+/* A slalom of banked turns for learners: an S-shaped channel with a soft wall of snow on the outside of every bend. */
+function banks(f){const wave=2*Math.PI/f.long;return Object.assign(f,{end:f.long*f.count,shape(d,dx){
+  if(d<=0||d>=this.end||Math.abs(dx)>=f.width/2)return 0;
+  const off=Math.abs(dx-f.swing*Math.sin(d*wave))/Math.hypot(1,f.swing*wave*Math.cos(d*wave));
+  return f.h*ease((off-1.5)/2.8)*(1-ease((off-4.4)/2.6))*ease(Math.min(d,this.end-d)/9)*ease((f.width/2-Math.abs(dx))/1.6);}});}
+const build={jump,roller,rail,pipe,banks};
 // Snow features taper at the sides instead of ending in a wall.
 function snow(f,d,dx){
-  if(f.kind==='pipe')return f.shape(d,dx);
+  if(f.kind==='pipe'||f.kind==='banks')return f.shape(d,dx);
   if(d<=0||d>=(f.kind==='rail'?f.lip+(f.ramp?1.1:0):f.end))return 0;
   const h=f.shape(d);if(!h)return 0;
   const half=(f.kind==='rail'?Math.max(1.15,f.w/2+.7):f.width/2+(f.kind==='jump'?2.4*ease((d-f.knuckle+5)/9):0));
@@ -214,9 +219,19 @@ function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughn
     }
     return soft;
   };
+  /* How far sideways a rider can go. Outdoors it is a few metres past the edge. Indoors there are walls, and nets nobody rides through:
+     `was` is where the rider came from, so a net keeps them on their own side. */
+  const hall=decor?.hall, room=(s,x,was=x)=>{
+    let b=half(s)+6, a=-b;
+    if(hall){
+      b=half(s)-.7;a=s<hall.step?hall.left+.7:-b;
+      for(const [from,to,at] of hall.nets)if(s>from&&s<to){if(was<at)b=Math.min(b,at-.5);else a=Math.max(a,at+.5);}
+    }
+    return clamp(x,a,b);
+  };
   const rails=list.filter(f=>f.kind==='rail');rails.forEach(f=>f.set(s=>bed(s,f.x)));
   const railY=(f,s)=>f.steel(s);
-  return {real:!!real,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,curve,half,height,snow:snow_,railY};
+  return {real:!!real,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,curve,half,room,height,snow:snow_,railY};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});
@@ -303,30 +318,35 @@ export const SUPERPIPE={
     guns:[30,120,220,300],nets:[[262,312,1],[262,312,-1]]}
 };
 
-// Big SNOW American Dream, NJ. See docs/indoor-park.md for source limits.
-// s is horizontal distance. The descent and grade bounds describe the venue,
-// while obstacle sizes and locations are a simulated event configuration.
-const gradeAngle=percent=>Math.atan(percent/100)/rad;
-const steel=(name,s,x,w,colour,path)=>({kind:'rail',name,s,x,w,colour,...(typeof path[0][0]==='string'?{parts:path}:{path}),h:.45,tube:w>=.25});
+/* Big SNOW American Dream, New Jersey. The drop, the length and the steepest and flattest parts are the venue's own figures. Where things
+   are follows its park map: Northern Lights park down the wall under the quad, Switchback beside it, and half way down the hall opens out
+   for the two learner slopes. The obstacles are ours, at real sizes. See docs/indoor-park.md for sources and what is estimated. */
+const percent=p=>Math.atan(p/100)/rad;
+const BLUE='#1668c4', NAVY='#1d3f7a';
 export const INDOOR={
-  name:'Big SNOW · New Jersey (practice)',
-  credit:'Park After Dark study · 160 ft drop. Estimated slope profile and obstacle positions. Two lines of three, with an open lane down the middle.',
-  length:407,finish:300,roughness:.14,ramp:8,
-  width:[[0,34],[407,34]],
-  grade:[[-60,3],[0,gradeAngle(8)],[35,gradeAngle(26)],[68,gradeAngle(17)],[248,gradeAngle(17)],[266,gradeAngle(12)],[300,gradeAngle(3)],[315,0],[407,0]],
+  name:'Big SNOW · New Jersey',
+  credit:'Indoor snow, 49 m (160 ft) down in 300 m. Laid out from the venue’s park map and photos; the steepness between top and bottom is estimated and the obstacles are our own. Not affiliated with the venue.',
+  length:380,finish:300,roughness:.14,ramp:8,lanes:[['Park · flow',10],['Park · steel',17],['Switchback',-3]],
+  width:[[0,46],[380,46]],
+  grade:[[-60,3],[0,percent(8)],[26,percent(26)],[67.24,percent(26)],[168,percent(14)],[264,percent(9.5)],[300,percent(3)],[315,0],[380,0]],
   features:[
-    steel('A1 · Tower tube',42,5,.46,'#08b9ce',[[0,.45],[8,.45]]),
-    steel('B1 · Flat rail',42,-5,.15,'#ef577a',[[0,.35],[6.5,1.45]]),
-    {kind:'jump',name:'A2 · Small jump',s:120,x:5,size:'S',h:.85,angle:13,table:5,land:23,width:5},
-    steel('B2 · Down-flat-down',120,-5,.16,'#ef577a',[['down',4],['flat',3],['down',4.5]]),
-    steel('A3 · Low tube',206,5,.38,'#08b9ce',[[0,.36],[9,.36]]),
-    steel('B3 · Long down rail',206,-5,.14,'#ef577a',[[0,.54],[12,.54]])
+    bar('Welcome box',36,10,BLUE,[['down',8]],{w:.6,box:true,solid:true,h:.4}),
+    {kind:'jump',name:'Two-way jump',s:84,x:10,size:'S',h:1.1,angle:16,table:6,land:24,width:5},
+    bar('The wedge',146,10,BLUE,[[0,1],[5.5,.42],[8.5,.42]],{w:.6,box:true,solid:true}),
+    bar('Butter box',192,10,NAVY,[['down',8]],{w:1.8,box:true,solid:true,h:.35}),
+    bar('Last tube',238,10,BLUE,[['down',9]],{w:.4,tube:true}),
+    bar('Down bar',36,17,BLUE,[['down',9]]),
+    bar('Down-flat-down',84,17,NAVY,[['down',4],['flat',3],['down',4]]),
+    bar('Rainbow box',134,17,BLUE,bow(8,.7),{w:.5,box:true}),
+    bar('Long rail',184,17,'#23272d',[['down',12]]),
+    bar('Down-flat box',236,17,NAVY,[['down',5],['flat',3]],{w:.6,box:true,solid:true}),
+    {kind:'banks',name:"Lil’ Dipper",s:184,x:-15.6,h:1,long:27,count:3.5,width:12,swing:2.6}
   ],
-  decor:{indoor:true,title:'PARK AFTER DARK',lodge:'EAST RUTHERFORD',
-    signs:[[18,10,'A   /   PROGRESSION','Tube · Jump · Tube','#037b92'],[18,-10,'B   /   STEEL','Flat · DFD · Down','#9b2753'],
-      [100,10,'02   /   AIR','Small table','#037b92'],[100,-10,'02   /   TECH','Down-flat-down','#9b2753'],
-      [187,10,'03   /   TUBE','Low line','#037b92'],[187,-10,'03   /   RAIL','Long down','#9b2753']],
-    guns:[],nets:[[0,292,-1],[0,292,1]]}
+  decor:{indoor:true,title:'BIG SNOW',lodge:'WARM UP LODGE',see:430,
+    // The hall is narrow at the top. At `step` its left wall moves out from `left` to the full width. Nets are [from, to, across].
+    hall:{step:166,left:-9,lift:4.5,quad:{from:-7,to:312},nets:[[176,292,-8.6]],belts:[[178,292,-21.7],[178,290,-7.6]]},
+    signs:[[16,20.6,'◆ NORTHERN LIGHTS','Jumps and rails','#17191d'],[16,-7.2,'■ SWITCHBACK','Open slope','#1d5fb8'],[174,-12,'● LIL’ DIPPER','Banked turns','#23804a'],[180,-5.6,'● PERFECT SLOPE','Easy does it','#23804a']],
+    guns:[],nets:[]}
 };
 
 /* ---------- full mountain runs: top of the lift to the base, real ground, real metres ----------

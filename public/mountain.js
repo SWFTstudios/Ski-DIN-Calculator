@@ -1,12 +1,13 @@
 /* What the mountain looks like: snow, firs, peaks, lift, park features, lodge. Every shape is made here in code, so there
    are no pictures or models to download. The snow surface comes from course.js, the same one the rider rides on. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
+import { makeHall, quadParts, CABLE } from './hall.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
 export const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = ease(x - i), v = ease(y - j); return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
 const fbm = (x, y, n = 4) => { let a = .5, s = 0; for (; n--; a /= 2, x = x * 2.03 + 11, y = y * 2.03 + 7) s += a * noise(x, y); return s; };
-export const SUN = V(-.72, .52, .3).normalize(), HAZE = '#c4d8f3', DUSK = '#101a30';
+export const SUN = V(-.72, .52, .3).normalize(), HAZE = '#c4d8f3', DUSK = '#101a30', COLD = '#c9ced0', OVERHEAD = V(-.6, .68, -.3).normalize();
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 
 /* ---------- light ---------- */
@@ -20,8 +21,9 @@ export function makeLight(scene) {
      near you, so your shadow swings round as you pass each pole. How brightly each patch of snow is lit is painted into the snow
      (see `lit` below), so a hundred lamps cost a phone nothing. */
   let night = false; const way = V();
-  return { sun, night(on) { night = on; for (const c of [scene.background, scene.fog.color]) c.set(on ? DUSK : HAZE); sky.color.set(on ? '#86a2de' : '#c3dbff'); sky.groundColor.set(on ? '#8f9cc0' : '#aebfe0'); sky.intensity = on ? 1.15 : 2.15; sun.color.set(on ? '#fff1de' : '#fff0d6'); sun.intensity = 2.35; },
-    follow(p, lamp) { const q = 48 / 1024; way.copy(night && lamp || SUN); if (night) sun.intensity = 2.1 / Math.max(.4, way.y * .97 + way.z * .22); // the hill as a whole stays as bright while the light swings
+  let hall = false; // indoors, white lamps shine straight down and the white roof and walls fill in the shade
+  return { sun, night(on, inside = false) { night = on; hall = inside; for (const c of [scene.background, scene.fog.color]) c.set(on ? DUSK : hall ? COLD : HAZE); sky.color.set(on ? '#86a2de' : hall ? '#f1f5f8' : '#c3dbff'); sky.groundColor.set(on ? '#8f9cc0' : hall ? '#c2c6c9' : '#aebfe0'); sky.intensity = on ? 1.15 : hall ? 1.2 : 2.15; sun.color.set(on ? '#fff1de' : hall ? '#f6faff' : '#fff0d6'); sun.intensity = hall ? 2 : 2.35; },
+    follow(p, lamp) { const q = 48 / 1024; way.copy(night && lamp || (hall ? OVERHEAD : SUN)); if (night) sun.intensity = 2.1 / Math.max(.4, way.y * .97 + way.z * .22); // the hill as a whole stays as bright while the light swings
       sun.target.position.set(Math.round(p.x / q) * q, p.y, Math.round(p.z / q) * q); sun.position.copy(sun.target.position).addScaledVector(way, 70); } };
 }
 
@@ -217,7 +219,7 @@ export function makeMountain(course) {
       const k = i - out.length, x = k < 0 ? -h - out[-k - 1] : k > n ? h + out[k - n - 1] : xs[k], y = ground(s, x) + (k < 0 || k > n ? (noise(s * .8, x * .8) - .5) * .22 : 0);
       pos.push(cx + x, y, s); const wide = pipe && i ? x - pos[pos.length - 6] + cx : 0; if (pipe) { along += i ? Math.hypot(wide, y - was) : x; was = y; } uv.push((pipe ? along : x) / 2.4, s / 2.4);
       // Groomer passes leave a faint seam every five metres, and riders scrape the takeoffs a little bluer.
-      const seam = Math.abs(((x + 2.5) / 5 % 1 + 1) % 1 - .5) > .485 ? .95 : 1, worn = 1 - .05 * noise(s * .33, x * .5), rise = wide > 0 && x * x < 400 ? Math.abs(y - under) / wide : 0, cut = rise > .06 ? 1 - .2 * Math.min(1, rise / 1.6) - .13 * noise(along * 1.9, s * .015 + 5) * Math.min(1, rise * 2) : 1, v = cut * (k < 0 || k > n ? .985 : seam * worn); under = y; if (decor.night) { const c = glow(s, x); col.push(v * c[0], v * c[1], v * c[2]); } else col.push(v * .975 * (.6 + .4 * cut), v * .988 * (.8 + .2 * cut), v);
+      const seam = Math.abs(((x + 2.5) / 5 % 1 + 1) % 1 - .5) > .485 ? .95 : 1, worn = 1 - .05 * noise(s * .33, x * .5), rise = wide > 0 && x * x < 400 ? Math.abs(y - under) / wide : 0, cut = rise > .06 ? 1 - .2 * Math.min(1, rise / 1.6) - .13 * noise(along * 1.9, s * .015 + 5) * Math.min(1, rise * 2) : 1, v = cut * (k < 0 || k > n ? .985 : seam * worn); under = y; if (decor.night) { const c = glow(s, x); col.push(v * c[0], v * c[1], v * c[2]); } else if (hall) { const k = v * hall.pool(s, x); col.push(k * .975 * (.6 + .4 * cut), k * .985, k); } else col.push(v * .975 * (.6 + .4 * cut), v * .988 * (.8 + .2 * cut), v);
       if (j && i) { const q = j * W + i; (k > 0 && k <= n && course.snow(s - step / 2, pipe && i ? x - wide / 2 : x - dx / 2) < .32 ? trail : off).push(q - W - 1, q - 1, q - W, q - W, q - 1, q); }
     } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -237,47 +239,12 @@ export function makeMountain(course) {
   const place = (s, x, y = ground(s, x)) => { const g = new THREE.Group(); g.position.copy(world(s, x, y)); g.rotation.y = Math.atan(course.bend(s)); all.add(g); return g; };
   const board = (text, w, h, back, ink, sub) => { const [cv, x] = canvas(512, Math.round(512 * h / w)), H = cv.height; x.fillStyle = back; x.fillRect(0, 0, 512, H); x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; let z = H * (sub ? .46 : .62); do x.font = `700 ${z}px Saira, system-ui, sans-serif`; while (x.measureText(text).width > 470 && (z -= 4)); x.fillText(text, 256, H * (sub ? .38 : .53)); if (sub) { x.font = `600 ${H * .2}px system-ui, sans-serif`; x.fillText(sub, 256, H * .76); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, ...(decor.night ? { emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .3 } : {}) })); };
 
-  if(decor.indoor){
-    // Group repeating panels by finish to keep draw calls low on phones.
-    const batches=new Map(),part=(color,x,y,z,w,h,d,tilt=0)=>{
-      if(!batches.has(color))batches.set(color,[]);
-      const obj=new THREE.Object3D();
-      obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.x=tilt;obj.updateMatrix();
-      batches.get(color).push(obj.matrix);
-    };
-    for(let a=-36;a<444;a+=12){
-      const z=a+6,y=(course.base(a)+course.base(a+12))/2;
-      const tilt=Math.atan((course.base(a)-course.base(a+12))/12), d=12/Math.cos(tilt)+.18;
-      part('#162438',0,y+17,z,66,.45,d,tilt);
-      part('#405773',0,y+16,z,65,.62,.35);
-      for(const x of [-24,-12,0,12,24]){
-        part('#344861',x,y+16.45,z,.22,.48,d,tilt);
-        part('#e1faff',x,y+15.55,z,5,.11,.52);
-      }
-      for(const sign of [-1,1]){
-        const accent=sign>0?'#21cbe2':'#ff5987';
-        part('#647a95',sign*32,y+6,z,.5,23,d,tilt);
-        part('#243850',sign*31.5,y+7,z,.55,19,.5);
-        part('#20334c',sign*31.4,y+3,z,.5,5,d,tilt);
-        part(accent,sign*31,y+5.7,z,.35,.33,d,tilt);
-        part(accent,sign*13,y+15.6,z,.16,.16,d,tilt);
-      }
-    }
-    for(const z of [-35,442])part('#243850',0,course.base(z)+6,z,66,24,.6);
-    for(const [color,matrices] of batches){
-      const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial({color}),matrices.length);
-      matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));all.add(mesh);
-    }
-    for(const s of [35,113,199,292]){
-      const panel=board(s===292?'EAST RUTHERFORD':'PARK AFTER DARK',15,2.4,'#122338','#ffffff',s===292?'FINISH':'NEW JERSEY    /    INDOOR SESSION');
-      panel.rotation.y=Math.PI;panel.position.set(0,course.base(s)+13,s);all.add(panel);
-    }
-  }
+  const hall = decor.indoor ? makeHall({ course, all, ground, board, M, R }) : null;
 
   /* lift: towers and chairs up the left side */
-  const liftX = s => -(course.half(s) + 9.5), cable = [], towers = []; for (let s = 6; s <= course.finish + 14; s += 56) { const g = place(s, liftX(s)); rod(.2, 9.4, steel, 0, 4.5, 0, g); const pad = rod(.34, 1.9, M('#f06a1f'), 0, .95, 0, g); pad.receiveShadow = true; box(4.6, .24, .34, steel, 0, 9.2, 0, g); towers.push(world(s, liftX(s), ground(s, liftX(s)) + 9.3)); }
+  const liftX = s => hall ? decor.hall.lift : -(course.half(s) + 9.5), cable = [], towers = []; if (hall) for (let s = decor.hall.quad.from; s <= decor.hall.quad.to; s += 11) towers.push(V(liftX(s), course.base(s) + CABLE, s)); else for (let s = 6; s <= course.finish + 14; s += 56) { const g = place(s, liftX(s)); rod(.2, 9.4, steel, 0, 4.5, 0, g); const pad = rod(.34, 1.9, M('#f06a1f'), 0, .95, 0, g); pad.receiveShadow = true; box(4.6, .24, .34, steel, 0, 9.2, 0, g); towers.push(world(s, liftX(s), ground(s, liftX(s)) + 9.3)); }
   const path = new THREE.CatmullRomCurve3(towers), wire = (o) => { const p = path.getPoints(towers.length * 6).map(v => V(v.x + o, v.y, v.z)); return new THREE.Line(new THREE.BufferGeometry().setFromPoints(p), new THREE.LineBasicMaterial({ color: '#26303f' })); }; all.add(wire(2.1), wire(-2.1));
-  const seats = Math.round(path.getLength() / 15), chairParts = [[new THREE.BoxGeometry(.07, 2, .07).translate(0, -1, 0), steel], [new THREE.BoxGeometry(1.7, .1, .5).translate(0, -2.05, 0), dark], [new THREE.BoxGeometry(1.7, .55, .08).translate(0, -1.75, .26), M('#c8372a')]].map(([g, m]) => { const x = new THREE.InstancedMesh(g, m, seats * 2); x.frustumCulled = false; all.add(x); return x; }), dummy = new THREE.Object3D(), spot = V();
+  const seats = Math.round(path.getLength() / 15), chairParts = (hall ? quadParts(M) : [[new THREE.BoxGeometry(.07, 2, .07).translate(0, -1, 0), steel], [new THREE.BoxGeometry(1.7, .1, .5).translate(0, -2.05, 0), dark], [new THREE.BoxGeometry(1.7, .55, .08).translate(0, -1.75, .26), M('#c8372a')]]).map(([g, m, busy]) => { const x = new THREE.InstancedMesh(g, m, busy ? seats : seats * 2), c = new THREE.Color(); x.frustumCulled = false; x.busy = busy; if (busy) for (let i = 0; i < seats; i++) x.setColorAt(i, m.color.r > .9 ? c.set(['#d6452f', '#1d5fb8', '#efb52b', '#2f9a72', '#e8ebee'][i * 3 % 5]) : c.set('#ffffff')); all.add(x); return x; }), dummy = new THREE.Object3D(), spot = V();
   const lut = path.getSpacedPoints(400), along = u => { const f = clamp(u, 0, .9999) * 400, i = f | 0; return spot.copy(lut[i]).lerp(lut[i + 1], f - i); };
 
   /* floodlights: a pole, a bank of lamps tipped at the trail, and a soft halo that shows through the dark from far off */
@@ -345,24 +312,26 @@ export function makeMountain(course) {
   const sign = (s, x, text, sub, back) => { const g = place(s, x); for (const k of [-.9, .9]) rod(.05, 2.2, wood, k, 1.1, 0, g); const b = board(text, 2.2, 1, back, '#ffffff', sub); b.position.set(0, 1.9, -.07); b.rotation.y = Math.PI; g.add(b); box(2.3, 1.1, .08, wood, 0, 1.9, 0, g); };
 for (const o of decor.signs) sign(...o);
   for (const s of decor.guns) { const g = place(s, course.half(s) + 3.2); rod(.07, 2.6, M('#e9b91c'), 0, 1.3, 0, g); const b = rod(.42, .95, M('#e4e8ee'), 0, 2.8, 0, g); b.rotation.set(1.2, 0, .5); }
-  const poles = [], netA = []; for (const [a, b, side] of decor.nets) for (let s = a; s < b; s += 4) { const x = side * (course.half(s) + 1.6); poles.push(world(s, x, ground(s, x) + .6)); if (s + 4 < b) { const x2 = side * (course.half(s + 4) + 1.6); netA.push([world(s, x, ground(s, x) + .25), world(s + 4, x2, ground(s + 4, x2) + .25)]); } }
+  // Boxes with solid sides, the way small parks build them: painted boards from the deck down into the snow.
+  for (const f of course.features) if (f.solid) for (const side of [-1, 1]) { const p = [], q = [], x = f.x + side * (f.w / 2 + .01), n = Math.ceil(f.off - f.on); for (let i = 0; i <= n; i++) { const s = f.s + mix(f.on, f.off, i / n), top = course.railY(f, s) - .05; p.push(...world(s, x, top).toArray(), ...world(s, x, Math.min(top, course.height(s, x)) - .25).toArray()); if (i) { const k = i * 2; q.push(k - 2, k, k - 1, k - 1, k, k + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(q); g.computeVertexNormals(); const m = new THREE.Mesh(g, M(f.colour, { side: THREE.DoubleSide, shininess: 60 })); m.castShadow = m.receiveShadow = true; all.add(m); }
+  const poles = [], netA = []; if (hall) for (const [a, b, x] of decor.hall.nets) for (let s = a; s <= b; s += 4) { poles.push(world(s, x, ground(s, x) + .6)); if (s + 4 <= b) netA.push([world(s, x, ground(s, x) + .2), world(s + 4, x, ground(s + 4, x) + .2)]); } for (const [a, b, side] of decor.nets) for (let s = a; s < b; s += 4) { const x = side * (course.half(s) + 1.6); poles.push(world(s, x, ground(s, x) + .6)); if (s + 4 < b) { const x2 = side * (course.half(s + 4) + 1.6); netA.push([world(s, x, ground(s, x) + .25), world(s + 4, x2, ground(s + 4, x2) + .25)]); } }
   fence.forEach(([s, x], i) => { const y = course.height(s, x), next = fence[i + 1]; poles.push(world(s, x, y + .6)); if (next && next[1] === x) netA.push([world(s, x, y + .25), world(next[0], x, course.height(next[0], x) + .25)]); });
-  { const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(.03, .03, 1.5, 6), M('#d6371f'), poles.length); poles.forEach((p, i) => { dummy.position.copy(p); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }); m.computeBoundingSphere(); all.add(m);
-    const [cv, x] = canvas(64, 64); x.strokeStyle = '#f0641e'; x.lineWidth = 5; for (let i = -64; i < 128; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 64, 64); x.moveTo(i + 64, 0); x.lineTo(i, 64); x.stroke(); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; const p = [], u = [], q = []; netA.forEach(([a, b], i) => { p.push(a.x, a.y, a.z, b.x, b.y, b.z, b.x, b.y + .95, b.z, a.x, a.y + .95, a.z); u.push(0, 0, 5, 0, 5, 1, 0, 1); q.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(q); all.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .2, side: THREE.DoubleSide }))); }
-  { const s = course.finish, g = place(s, 0); for (const x of [-9, 9]) box(1, 6.4, 1, M('#d6371f'), x, 3, 0, g); const b = board('FINISH', 19, 1.9, '#d6371f', '#ffffff'); b.position.set(0, 6.1, -.55); b.rotation.y = Math.PI; g.add(b); box(19, 1.9, .9, M('#d6371f'), 0, 6.1, 0, g); }
+  { const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(.03, .03, 1.5, 6), M(hall ? '#1d2126' : '#d6371f'), poles.length); poles.forEach((p, i) => { dummy.position.copy(p); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }); m.computeBoundingSphere(); all.add(m);
+    const [cv, x] = canvas(64, 64); x.strokeStyle = hall ? '#15181c' : '#f0641e'; x.lineWidth = hall ? 6 : 5; for (let i = -64; i < 128; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 64, 64); x.moveTo(i + 64, 0); x.lineTo(i, 64); x.stroke(); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; const p = [], u = [], q = []; netA.forEach(([a, b], i) => { p.push(a.x, a.y, a.z, b.x, b.y, b.z, b.x, b.y + .95, b.z, a.x, a.y + .95, a.z); u.push(0, 0, 5, 0, 5, 1, 0, 1); q.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(q); all.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .2, side: THREE.DoubleSide }))); }
+  if (!hall) { const s = course.finish, g = place(s, 0); for (const x of [-9, 9]) box(1, 6.4, 1, M('#d6371f'), x, 3, 0, g); const b = board('FINISH', 19, 1.9, '#d6371f', '#ffffff'); b.position.set(0, 6.1, -.55); b.rotation.y = Math.PI; g.add(b); box(19, 1.9, .9, M('#d6371f'), 0, 6.1, 0, g); }
   if(!decor.indoor){ const g = place(course.finish + 98, 2); house(g, 30, 7, 13, wood); const glass = M('#ffdc94', { emissive: '#ffb347', emissiveIntensity: decor.night ? 1.6 : .55 }); for (let i = 0; i < 7; i++) for (const y of [2, 5]) box(2.5, 1.6, .12, glass, -12 + i * 4, y, -6.55, g); box(32, .3, 4, wood, 0, .9, -8.4, g); const b = board(decor.lodge, 9, 1.3, '#1c2433', '#ffffff'); b.position.set(0, 8.4, -7.3); b.rotation.y = Math.PI; g.add(b); const h2 = place(course.finish + 78, -26); house(h2, 11, 4.4, 9, M('#8a2f22')); const h3 = place(course.finish + 84, 31); house(h3, 13, 5, 9, M('#4d5b70')); }
   if(!decor.indoor){ const cols = ['#d6371f', '#1b46d1', '#f2b21d', '#23a36b', '#ffffff', '#1c2433'].map(c => M(c)); for (let i = 0; i < 26; i++) { const s = course.finish + 40 + 44 * R(), x = (R() < .5 ? -1 : 1) * (9 + 20 * R()), g = place(s, x), tall = 1.5 + .35 * R(), c = cols[R() * 6 | 0]; g.rotation.y = R() * 6; const b = new THREE.Mesh(new THREE.CapsuleGeometry(.2, tall * .28, 3, 8), c); b.position.y = tall * .66; b.castShadow = true; const l = new THREE.Mesh(new THREE.CapsuleGeometry(.14, tall * .36, 3, 8), cols[5]); l.position.y = tall * .28; const h = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), cols[R() * 6 | 0]); h.position.y = tall * .95; g.add(b, l, h); } }
 
   let clock = 0;
-  return { group: all, ground, see, night: !!decor.night, lamp, dispose() { all.removeFromParent();
-    if(decor.indoor)all.traverse(o=>{if(o.isInstancedMesh&&o.material.isMeshBasicMaterial)o.material.dispose();}); all.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); }, build(from, to, rough) { for (const c of chunks) if (c.a < to && c.a + LONG > from) { if (!rough) c.fine ||= add(chunk(c.a, c.a + LONG, .5, .7)); c.coarse ||= add(chunk(c.a, c.a + LONG, 2.5, 3.2)); } },
+  return { group: all, ground, see, night: !!decor.night, hall: !!hall, lamp, dispose() { all.removeFromParent();
+    hall?.dispose(); all.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); }, build(from, to, rough) { for (const c of chunks) if (c.a < to && c.a + LONG > from) { if (!rough) c.fine ||= add(chunk(c.a, c.a + LONG, .5, .7)); c.coarse ||= add(chunk(c.a, c.a + LONG, 2.5, 3.2)); } },
     // `back` is how far up the hill behind you the snow has to be there. Only a camera looking back up needs more than a little.
     update(s, dt, back = LONG + 60) {
       clock += dt; let budget = 2; // make new snow a little at a time so nothing stutters
       for (const c of chunks) { const d = c.a - s, near = d > -LONG - 40 && d < 90, seen = d > -back && d < Math.min(900, see + 140);
         if (seen && !c.coarse && budget-- > 0) c.coarse = add(chunk(c.a, c.a + LONG, 2.5, 3.2)); if ((near || d > 0 && d < 170) && !c.fine && budget-- > 0) c.fine = add(chunk(c.a, c.a + LONG, .5, .7));
         if (c.fine) c.fine.visible = near; if (c.coarse) c.coarse.visible = seen && !(near && c.fine); }
-      for (let i = 0; i < seats * 2; i++) { const up = i < seats, u = ((i % seats) / seats + (up ? -1 : 1) * clock * .0021 + 9) % 1, p = along(u); dummy.position.set(p.x + (up ? 2.1 : -2.1), p.y, p.z); dummy.rotation.set(0, up ? 0 : Math.PI, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); chairParts.forEach(m => m.setMatrixAt(i, dummy.matrix)); }
+      for (let i = 0; i < seats * 2; i++) { const up = i < seats, u = ((i % seats) / seats + (up ? -1 : 1) * clock * .0021 + 9) % 1, p = along(u); dummy.position.set(p.x + (up ? 2.1 : -2.1), p.y, p.z); dummy.rotation.set(0, up ? 0 : Math.PI, 0); dummy.scale.setScalar(1); chairParts.forEach(m => { if (m.busy && !up) return; if (m.busy && i % 3 === 1) dummy.scale.setScalar(0); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }); }
       chairParts.forEach(m => m.instanceMatrix.needsUpdate = true);
     } };
   function add(m) { all.add(m); return m; }
