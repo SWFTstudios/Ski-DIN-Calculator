@@ -5,7 +5,7 @@ const makeOnline = app => {
   const COLOURS = ['#dbff71', '#ff9d5c', '#7fd0ff', '#ff8fc0', '#ffd84d', '#b79cff', '#7ff0c0', '#ffffff'];
   const keep = v => { try { v ? sessionStorage.setItem(KEY, JSON.stringify(v)) : sessionStorage.removeItem(KEY); } catch {} }, saved = () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } };
   let code = '', key = '', ws = null, state = 'off', me = 0, riders = new Map(), tries = 0, retry = 0, timer = 0, heard = 0, pinged = 0, sent = 0, points = 0, sentCard = '', mates = [], mine = new Set(), wanted = '', note = '', round = false, count = 0, said = 0, drawn = 0, first = true;
-  const W = () => app.world(), colour = n => COLOURS[(n - 1) % COLOURS.length], link = () => `${location.origin}/#join-${code}`;
+  const W = () => app.world(), colour = n => COLOURS[(n - 1) % COLOURS.length], link = () => `${location.origin}/play#join-${code}`;
   const tidy = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), good = c => /^[A-HJKMNP-Z2-9]{6}$/.test(c);
   const send = m => { if (ws?.readyState === 1 && ws.bufferedAmount < 20000) ws.send(m instanceof ArrayBuffer ? m : JSON.stringify(m)); }; // on a bad signal, skip moves instead of queueing old ones
 
@@ -124,7 +124,7 @@ const makeOnline = app => {
   function wire() { const el = $('crewPage'); if (!el) return; el.onclick = e => { const b = e.target.closest('[data-crew]'); if (b) act[b.dataset.crew](b); }; el.onkeydown = e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault(); el.querySelector(e.target.id === 'crewCode' ? '[data-crew=code]' : '.main').click(); }; }
   const show = () => { app.sheet(page()); wire(); };
   // A link opens the mountain and asks for a name. The page's own address loses the code, so reloading doesn't ask again.
-  function invited() { const m = location.hash.match(/^#join-([a-z0-9]{6})$/i); if (!m) return; wanted = tidy(m[1]); if (!good(wanted) || wanted === code) wanted = ''; history.replaceState(null, '', '/#ride'); return true; }
+  function invited() { const m = location.hash.match(/^#join-([a-z0-9]{6})$/i); if (!m) return; wanted = tidy(m[1]); if (!good(wanted) || wanted === code) wanted = ''; history.replaceState(null, '', '/play#ride'); return true; }
   invited(); addEventListener('hashchange', () => { if (invited() && wanted) setTimeout(show); });
   addEventListener('visibilitychange', () => { if (!document.hidden && code && (!ws || performance.now() - heard > 12000)) { tries = 0; const s = ws; ws = null; s?.close(); connect(); } }, true);
   addEventListener('DOMContentLoaded', () => { $('crew').onclick = show; });

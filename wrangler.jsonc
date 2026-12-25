@@ -3,6 +3,7 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  "assets": { "directory": "./site", "binding": "SITE", "run_worker_first": true },
   "observability": { "enabled": true },
   "vars": { "MAIL_FROM": "signin@laps.swftstudios.com" },
   "d1_databases": [{ "binding": "DB", "database_name": "laps", "database_id": "f65b3664-5fe1-4b7b-922a-8d48b9236d3c" }],
