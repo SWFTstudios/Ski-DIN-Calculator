@@ -1,10 +1,10 @@
-/* What the rider wears and rides besides clothes: helmet, goggles, face cover, mitts, boots, bindings, skis and board.
+/* What the rider wears and rides besides clothes: helmet, goggles, face cover, boots, bindings, skis and board.
    Built from curves and shapes in code. Head sizes are in body heights before the head is scaled by .88 in rider.js. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 
 // The starting outfit, for anything a rider doesn't choose.
-export const LOOK = { jacket: '#3a463f', pants: '#8b8673', helmet: '#2a2e2c', skin: '#c98d62', cut: 'hoodie', legs: 'camo', print: 'none', hat: 'helmet', eyes: 'goggles', face: 'tube', art: 'brush', extras: [], lens: '#ff7a1f', frame: '#f2f1ec', mask: '#1b1e1d', mitts: '#17191a', boots: '#d9d6cc', deck: '#c8432b', ink: '#f2f1ec' };
+export const LOOK = { jacket: '#3a463f', pants: '#8b8673', helmet: '#2a2e2c', skin: '#c98d62', cut: 'hoodie', legs: 'camo', print: 'none', hat: 'helmet', eyes: 'goggles', face: 'tube', art: 'brush', hands: 'mitts', extras: [], lens: '#ff7a1f', frame: '#f2f1ec', mask: '#1b1e1d', mitts: '#17191a', boots: '#d9d6cc', deck: '#c8432b', ink: '#f2f1ec' };
 
 // Joins shapes into one mesh, so a detailed boot costs no more to draw than a plain one. Each part is [shape, colour].
 export function join(parts) {
@@ -50,7 +50,7 @@ export function makeHead(H, look, soft) {
   // ear pads and the clip at the back
   const pads = join([1, -1].flatMap(s => [[at(put(new THREE.SphereGeometry(.033, 16, 12), s * .0725, -.05, -.013, 0, 0, s * .16, .42, 1.12, .98)), dark],
     [at(sheet(18, 3, (u, v) => { const t = u, x = s * mix(.0755, .0, t ** 1.5), y = mix(-.07, -.106, Math.sin(t * Math.PI / 2)), z = mix(-.004, .05, t) + (v - .5) * .011; return [x, y - .0015 * Math.sin(v * Math.PI), z]; }, s > 0)), '#1c1f22']]).concat([[at(put(new THREE.BoxGeometry(.03, .022, .008), 0, -.004, -.098, .1)), dark]]));
-  const [wx, wz] = { beanie: [.0845, .0905], pom: [.0845, .0905], cap: [.0795, .087], bucket: [.079, .0865], trapper: [.0805, .088], ears: [.0935, .1045] }[look.hat] || [HX * 1.022, HZ * 1.022], around = (a, y, out) => { const k = Math.sqrt(1 - (y / HY) ** 2); return [Math.sin(a) * (wx + out) * k, y, Math.cos(a) * (wz + out) * k - .004]; };
+  const [wx, wz] = { beanie: [.0845, .0905], pom: [.0845, .0905], prop: [.0845, .0905], cap: [.0795, .087], bucket: [.079, .0865], trapper: [.0805, .088], ears: [.0935, .1045] }[look.hat] || [HX * 1.022, HZ * 1.022], around = (a, y, out) => { const k = Math.sqrt(1 - (y / HY) ** 2); return [Math.sin(a) * (wx + out) * k, y, Math.cos(a) * (wz + out) * k - .004]; };
   // strap over the shell, from one end of the goggles round to the other
   const band = [sheet(44, 1, (u, v) => { const a = mix(WRAP - .1, Math.PI * 2 - WRAP + .1, u), sag = -.004 * Math.sin((u - .5) * Math.PI) ** 2 + .004; const y = sag + (v - .5) * .033, p = around(a, y, 0), q = visor(a, y, .002), k = ease(Math.min(u, 1 - u) / .035); return p.map((n, i) => mix(i === 1 ? y : q[i], n, k)); }, false), look.strap || look.frame];
   band[0] = at(band[0]);
@@ -108,19 +108,7 @@ outgoingLight=hue*mix(snowy,sky,up)+vec3(1.,.95,.85)*(smoothstep(.985,.998,dot(r
   m.customProgramCacheKey = () => 'mirror'; return m;
 }
 
-/* ---------- hands and feet ---------- */
-// A padded mitten, curled the way a relaxed hand curls. The long cuff runs up inside the sleeve.
-export function mitt(H, side, look) {
-  const s = side, h = H, tone = look.mitts, dark = look.cuffs || '#0f1112', parts = [];
-  // along the hand: distance down, half width across the palm, half thickness, how far it has curled forward
-  const cut = [[.034, .021, .021, 0], [.024, .0222, .0215, 0], [.012, .0215, .0195, 0], [0, .0245, .021, .001], [-.018, .029, .0225, .002], [-.036, .0305, .0225, .005], [-.052, .0285, .0205, .009], [-.066, .0225, .016, .013], [-.074, .012, .009, .0155], [-.076, .001, .001, .016]];
-  const along = v => { const x = v * (cut.length - 1), i = Math.min(cut.length - 2, Math.floor(x)), f = x - i, p = [cut[Math.max(0, i - 1)], cut[i], cut[i + 1], cut[Math.min(cut.length - 1, i + 2)]]; return p[1].map((n, k) => n + .5 * f * (p[2][k] - p[0][k] + f * (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k] + f * (3 * (p[1][k] - p[2][k]) + p[3][k] - p[0][k])))); };
-  parts.push([sheet(22, 26, (u, v) => { const a = u * Math.PI * 2, [y, w, t, z] = along(v), c = Math.cos(a), n = Math.sin(a), sq = (Math.abs(c) ** 2.6 + Math.abs(n) ** 2.6) ** (-1 / 2.6), puff = 1 + .035 * Math.sin(v * 38) * clamp(1 - Math.abs(v - .55) * 3.4);
-    return [n * sq * t * h * puff, y * h, (c * sq * w * puff + z) * h]; }, true), tone]);
-  parts.push([put(new THREE.SphereGeometry(1, 14, 12), s * .013 * h, -.024 * h, .036 * h, -.5, 0, s * -.12, .0125 * h, .0265 * h, .0135 * h), tone]);
-  parts.push([put(new THREE.TorusGeometry(.0225 * h, .0034 * h, 6, 20), 0, .004 * h, .0005 * h, Math.PI / 2, 0, 0, .93, 1.05, 1.7), dark]);
-  return join(parts);
-}
+/* ---------- feet ---------- */ // hands are in gloves.js
 // A ski boot: hard shell, two buckles over the foot, lugs at toe and heel. A snowboard boot: soft, laced, thick sole.
 export function boot(board, foot, base, look) {
   const c = look.boots, dark = '#14171a', metal = '#aeb4b8', z = foot * .08, l = [];

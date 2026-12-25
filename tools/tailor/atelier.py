@@ -39,8 +39,8 @@ class Sheet:
 def tailor(kind,detail,cut):
     x,y,z=cut[...,0],cut[...,1],cut[...,2]; ax=np.abs(x); S=Sheet(cut); X,Y,Z=x*M,y*M,z*M; AX=np.abs(X); fr=z>0
     if kind=='low':
-        t,o1=limb(ax,y,z,HIPW,0,SPLAY,TH); u,_=limb(ax,y,z,*hipk,SPLAY,SHN); l=np.where(t<1,t*TH,TH+u*SHN)*M; phi=np.arctan2(z,o1-.005); r=.108; a=phi*r; back=(np.pi-np.abs(phi))*r
-        leg=ease(-.06,-.1,y); end=(TH+1.22*SHN)*M
+        t,o1=limb(ax,y,z,HIPW,0,SPLAY,TH); u,_=limb(ax,y,z,*hipk,SPLAY,SHN); l=np.where(t<1,t*TH,TH+u*SHN)*M; phi=np.arctan2(z,o1-.005); r=.122; a=phi*r; back=(np.pi-np.abs(phi))*r
+        leg=ease(-.06,-.1,y); end=(TH+1.235*SHN)*M
         S.seam(a,l,leg,1,(.006,.0125)); S.seam(back*np.sign(phi),l,leg,1,(.006,)); S.seam(X,Y+Z,1-leg,1,(.006,.012))
         f=a-np.pi/2*r     # 0 down the front of the leg
         knee=TH*M
@@ -56,21 +56,21 @@ def tailor(kind,detail,cut):
         kick=(back<.075)&(l>end-.13); S.patch(np.maximum(back-.075,(end-.13)-l),l+a,leg,.0016); S.ink-=kick*leg*.12
         S.seam(l-(end-.024),a,leg,-1,(.004,.010)); S.h+=(l>end-.02)*leg*.0012
         return S
-    q,o1=limb(ax,y,z,SH,TOR*.88,ARM,UP); w,o2=limb(ax,y,z,*elb,ARM,FO); l=np.where(q<1,q*UP,UP+w*FO)*M; phi=np.arctan2(z,o1); a=phi*.082; under=(np.pi-np.abs(phi))*.082
-    slv=ease(.115,.075,np.abs(o1))*ease(-.12,-.02,q)*(ax>SH*.8); cuffl=(UP+FO*.99)*M; body=1-slv; hem={'shell':-.125}.get(detail,-.1)*M; hood=ease(TOR+.028,TOR+.04,y)*(ax<.13) if detail=='shell' else np.zeros_like(x)
+    q,o1=limb(ax,y,z,SH,TOR*.88,ARM,UP); w,o2=limb(ax,y,z,*elb,ARM,FO); l=np.where(q<1,q*UP,UP+w*FO)*M; phi=np.arctan2(z,o1); a=phi*.098; under=(np.pi-np.abs(phi))*.098
+    slv=ease(.115,.075,np.abs(o1))*ease(-.12,-.02,q)*(ax>SH*.8); cuffl=(UP+FO*.99)*M; body=1-slv; hem={'shell':-.108,'puffer':-.075}.get(detail,-.085)*M; hood=ease(TOR+.028,TOR+.04,y)*(ax<.13) if detail=='shell' else np.zeros_like(x)
     tor=body*(1-hood)*(1-ease(TOR-.02,TOR,y) if detail!='shell' else 1); arm=slv
     # drop shoulder seam, side seams, under-sleeve seam
     S.seam((q-.02)*UP*M,a,(ax>SH*.7)*(np.abs(o1)<.11),1,(.006,.012) if detail=='shell' else (.004,.008)); S.seam(under*np.sign(phi),l,arm,1,(.006,)); S.seam(Z+.004,Y,tor*(ax>.07)*(y<TOR*.62),1,(.006,))
     if detail in ('hoodie',):
-        rh=ease(hem+.066,hem+.063,Y)*tor; rc=ease(cuffl-.075,cuffl-.072,l)*arm; S.rib(np.arctan2(x,z)*.18,rh); S.rib(a,rc); S.seam(Y-hem-.067,X+Z,tor,1,(.004,.008)); S.seam(l-cuffl+.077,a,arm,-1,(.004,.008))
-        k=np.maximum(AX*.80+np.maximum(Y+.03,0)*.6-.128,np.abs(Y+.022)-.085); S.patch(k,X+Y,tor*fr,.0045,(.003,.009))
+        rh=ease(hem+.056,hem+.053,Y)*tor; rc=ease(cuffl-.075,cuffl-.072,l)*arm; S.rib(np.arctan2(x,z)*.18,rh); S.rib(a,rc); S.seam(Y-hem-.057,X+Z,tor,1,(.004,.008)); S.seam(l-cuffl+.077,a,arm,-1,(.004,.008))
+        k=np.maximum(AX*.80+np.maximum(Y-.015,0)*.6-.135,np.abs(Y-.023)-.085); S.patch(k,X+Y,tor*fr,.0045,(.003,.009))
         S.seam(ax*M-.0,Y,(y>TOR-.02)*(z<0)*1.,1,(.004,.008)); [S.snap(X,Y,s*.034,TOR*M-.03,.005,fr*1.) for s in (-1,1)]
         S.h+=(S.n2-.5)*.0009
         return S
     if detail=='puffer':
-        hem=-.092*M; u=np.where(arm>.5,l/M/.046,(y+.092)/.05); d=(np.abs(u%1-.5)-.5)*-1; dist=(np.minimum(u%1,1-u%1))*np.where(arm>.5,.046,.05)*M; al=np.where(arm>.5,a,np.arctan2(x,z)*.2); on=np.where(y>TOR-.012,0,1.)*(l<cuffl-.05)
+        u=np.where(arm>.5,l/M/.058,(y+.053)/.062); d=(np.abs(u%1-.5)-.5)*-1; dist=(np.minimum(u%1,1-u%1))*np.where(arm>.5,.058,.062)*M; al=np.where(arm>.5,a,np.arctan2(x,z)*.2); on=np.where(y>TOR-.012,0,1.)*(l<cuffl-.05)
         near=np.exp(-dist/.022)*on; S.h+=near*.0034*np.abs(np.sin(al*105+S.n1*7))*(.35+S.n2); S.h-=np.exp(-(dist/.0035)**2)*on*.0022; S.dash(dist,al,on); S.ink-=np.exp(-(dist/.003)**2)*on*.3
-        rc=ease(cuffl-.05,cuffl-.047,l)*arm; S.rib(a,rc); S.seam(l-cuffl+.052,a,arm,-1,()); S.patch(np.maximum(np.abs(X)-.024,Y-(TOR+.0)*M),Y,fr*1.,.0032,(.0035,)); S.zip(X,Y,fr*(Y<(TOR+.004)*M),.0066)
+        rc=ease(cuffl-.05,cuffl-.047,l)*arm; S.rib(a,rc); S.seam(l-cuffl+.052,a,arm,-1,()); S.patch(np.maximum(np.abs(X)-.024,Y-(TOR+.0)*M),Y,fr*1.,.0032,(.0035,)); S.zip(X,Y,fr*(Y<(TOR-.014)*M),.0066)
         for q_ in (-1,1): S.zip(q_*X-.13-(Y-.0)*-.3,Y,tor*fr*(np.abs(Y-.01)<.08),.0056)
         S.seam(Y-(TOR-.012)*M,X+Z,body*1.,1,(.006,)); return S
     # jackets

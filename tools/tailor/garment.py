@@ -41,13 +41,14 @@ HEAD=(0,TOR+.092,0)
 def helmet(x,y,z): return smin(egg(x,y,z,(0,HEAD[1],-.003),(.0725,.074,.081)),egg(x,y,z,(0,HEAD[1]-.045,.012),(.055,.055,.06)),.02)
 
 # ---------- the patterns ----------
+# `pad` is how firmly the filling holds the cut shape. Without them cloth hangs like a wet sheet.
 PANTS={ # thigh, knee, shin, cuff radius; how far past the ankle; extra cloth
- 'baggy': dict(r=(.066,.06,.06,.058),long=1.2,seat=.03,slack=(.012,.1),draw=.84,bend=5e-6),
- 'wide':  dict(r=(.074,.071,.074,.078),long=1.2,seat=.045,slack=(.015,.09),draw=.97,bend=5e-6,iron=3)}
+ 'baggy': dict(r=(.074,.069,.068,.064),long=1.19,seat=.03,slack=(.006,.05),draw=.84,bend=2e-6,iron=6,pad=.02),
+ 'wide':  dict(r=(.082,.08,.082,.084),long=1.23,seat=.045,slack=(.006,.035),draw=.97,bend=2e-6,iron=8,pad=.02)}
 TOPS={
- 'shell': dict(hem=-.125,box=.014,sleeve=(.05,.047,.043,.034),slack=(.012,.075),hood=True,draw=.9,cuff=.86,bend=3e-6,iron=3),
- 'hoodie':dict(hem=-.1,box=.016,sleeve=(.051,.048,.043,.03),slack=(.004,.085),hood=False,draw=.82,cuff=.8,bend=2e-6,iron=9),
- 'puffer':dict(hem=-.092,box=.026,sleeve=(.056,.054,.05,.034),slack=(.0,.03),hood=False,draw=.86,cuff=.8,bend=3e-6,big=1.18,iron=18)}
+ 'shell': dict(hem=-.108,box=.03,sleeve=(.061,.058,.054,.037),slack=(.004,.03),hood=True,draw=.86,cuff=.8,bend=1.5e-6,iron=16,pad=.028),
+ 'hoodie':dict(hem=-.085,box=.032,sleeve=(.062,.06,.056,.034),slack=(.004,.03),hood=False,draw=.74,cuff=.74,bend=1.5e-6,iron=18,pad=.025),
+ 'puffer':dict(hem=-.075,box=.042,sleeve=(.07,.069,.064,.038),slack=(.0,.01),hood=False,draw=.76,cuff=.72,bend=1e-6,big=1.3,iron=14,pad=.05)}
 # a lowered hood: the opening is a loose roll that runs from the throat up round the back of the helmet, and the bag hangs behind it
 def ring(x,z,P):
     k=P.get('big',1.); a=np.arctan2(x/.083,(z+.018)/.073); b=(1-np.cos(a))/2; e=ease(.02,.75,b)
