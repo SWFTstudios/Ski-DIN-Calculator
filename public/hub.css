@@ -315,3 +315,8 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0}.kits{display:grid;grid-te
 #landingMotion .row button{flex:1;padding:8px;min-height:44px}
 #landingMotion output{font-variant-numeric:tabular-nums;padding:0 6px}
 #landingMotion [data-info]:empty{display:none}
+#indoorLines .row{flex-wrap:wrap;margin:8px 0}
+#indoorLines button{flex:1;min-height:44px;padding:7px;font-size:14px}
+#ratePark{width:100%;margin-top:8px}
+#finish{max-height:80dvh;overflow:auto}
+#rpText{font:inherit;font-size:16px;padding:10px;border-radius:8px;resize:vertical}

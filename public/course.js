@@ -166,4 +166,30 @@ export const BRECK={
     nets:[[8,40,-1],[270,420,1],[270,420,-1]]
   }
 };
-export const RUNS={laps:MOUNTAIN,freeway:BRECK};
+
+// Big SNOW American Dream, NJ. See docs/indoor-park.md for source limits.
+// s is horizontal distance. The descent and grade bounds describe the venue,
+// while obstacle sizes and locations are a simulated event configuration.
+const gradeAngle=percent=>Math.atan(percent/100)/rad;
+const steel=(name,s,x,w,colour,path)=>({kind:'rail',name,s,x,w,colour,path,tube:w>=.25});
+export const INDOOR={
+  name:'Big SNOW · New Jersey (practice)',
+  credit:'Park After Dark study · 160 ft drop. Estimated slope profile and obstacle positions. Two lines of three, with an open lane down the middle.',
+  length:407,finish:300,roughness:.14,ramp:8,
+  width:[[0,34],[407,34]],
+  grade:[[-60,3],[0,gradeAngle(8)],[35,gradeAngle(26)],[68,gradeAngle(17)],[248,gradeAngle(17)],[266,gradeAngle(12)],[300,gradeAngle(3)],[315,0],[407,0]],
+  features:[
+    steel('A1 · Tower tube',42,5,.46,'#08b9ce',[[0,.45],[8,.45]]),
+    steel('B1 · Flat rail',42,-5,.15,'#ef577a',[[0,.35],[6.5,1.45]]),
+    {kind:'jump',name:'A2 · Small jump',s:120,x:5,size:'S',h:.85,angle:13,table:5,land:23,width:5},
+    steel('B2 · Down-flat-down',120,-5,.16,'#ef577a',[[0,.5],[4,.5],[7,1.01],[12,1.01]]),
+    steel('A3 · Low tube',206,5,.38,'#08b9ce',[[0,.36],[9,.36]]),
+    steel('B3 · Long down rail',206,-5,.14,'#ef577a',[[0,.54],[12,.54]])
+  ],
+  decor:{indoor:true,title:'PARK AFTER DARK',lodge:'EAST RUTHERFORD',
+    signs:[[18,10,'A   /   PROGRESSION','Tube · Jump · Tube','#037b92'],[18,-10,'B   /   STEEL','Flat · DFD · Down','#9b2753'],
+      [100,10,'02   /   AIR','Small table','#037b92'],[100,-10,'02   /   TECH','Down-flat-down','#9b2753'],
+      [187,10,'03   /   TUBE','Low line','#037b92'],[187,-10,'03   /   RAIL','Long down','#9b2753']],
+    guns:[],nets:[[0,292,-1],[0,292,1]]}
+};
+export const RUNS={laps:MOUNTAIN,freeway:BRECK,bigsnow:INDOOR};
