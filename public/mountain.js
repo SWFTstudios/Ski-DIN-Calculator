@@ -16,7 +16,7 @@ export function makeLight(scene) {
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0006; sun.shadow.normalBias = .035;
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 10, far: 130 });
   scene.add(sky, sun, sun.target);
-  return { sun, follow(p) { const q = 48 / 1024; sun.target.position.set(Math.round(p.x / q) * q, p.y, Math.round(p.z / q) * q); sun.position.copy(sun.target.position).addScaledVector(SUN, 70); } };
+  return { sky, sun, follow(p) { const q = 48 / 1024; sun.target.position.set(Math.round(p.x / q) * q, p.y, Math.round(p.z / q) * q); sun.position.copy(sun.target.position).addScaledVector(SUN, 70); } };
 }
 
 /* ---------- sky and far peaks ----------
@@ -300,4 +300,81 @@ for (const o of decor.signs) sign(...o);
       chairParts.forEach(m => m.instanceMatrix.needsUpdate = true);
     } };
   function add(m) { all.add(m); return m; }
+}
+
+// Night laps. Keep lights fixed to the hill so the shading moves over the
+// riders, including while a replay camera is orbiting or facing uphill.
+export function makeNight(scene,light,far){
+  const group=new THREE.Group(), haze=scene.background.clone();
+  scene.add(group);
+  group.visible=false;
+  const rng=random(82), points=new Float32Array(3600*3);
+  for(let i=0;i<points.length;i++)points[i]=rng();
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(points,3));
+  const u={seconds:{value:0},pixels:{value:720}};
+  // World-space snowfall in a periodic volume. Only wrap at the faded edges.
+  const snow=new THREE.Points(geo,new THREE.ShaderMaterial({
+    uniforms:u,transparent:true,depthWrite:false,
+    vertexShader:`
+      uniform float seconds,pixels;
+      varying float alpha;
+      void main(){
+        float seed=position.y;
+        vec3 box=vec3(24.,18.,24.);
+        vec3 p=position*box+vec3(.68*seconds+.36*sin(seconds+seed*200.),-(1.1+seed)*seconds,.25*seconds);
+        vec3 delta=mod(p-cameraPosition+box*.5,box)-box*.5;
+        vec4 v=viewMatrix*vec4(cameraPosition+delta,1.);
+        float d=length(delta);
+        alpha=smoothstep(.24,.85,d)*(1.-smoothstep(6.,9.,d))*(.32+.65*seed);
+        gl_PointSize=clamp(pixels*(.008+.019*seed)/max(.2,-v.z),1.,34.);
+        gl_Position=projectionMatrix*v;
+      }`,
+    fragmentShader:`
+      varying float alpha;
+      void main(){
+        float a=1.-smoothstep(.12,.5,length(gl_PointCoord-.5));
+        gl_FragColor=vec4(.89,.94,1.,alpha*a);
+      }`
+  }));
+  snow.frustumCulled=false;
+  group.add(snow);
+  const [c,ctx]=canvas(128,128), halo=ctx.createRadialGradient(64,64,0,64,64,64);
+  for(const [stop,color] of [[0,'#fff'],[.03,'#ffffffed'],[.07,'#ffffff80'],[.25,'#ffffff32'],[1,'#ffffff00']])halo.addColorStop(stop,color);
+  ctx.fillStyle=halo;ctx.fillRect(0,0,128,128);
+  const glow=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+  const post=new THREE.CylinderGeometry(.075,.13,10,6),metal=new THREE.MeshLambertMaterial({color:0x364050});
+  const lamps=Array.from({length:3},()=>{
+    const g=new THREE.Group(), pole=new THREE.Mesh(post,metal), bulb=new THREE.PointLight(0xfff2dd,180,32,2);
+    const flare=new THREE.Sprite(glow);
+    pole.position.y=-5;flare.scale.setScalar(14);
+    g.add(pole,bulb,flare);group.add(g);
+    return {g,bulb};
+  });
+  const fill=new THREE.PointLight(0xe1edff,12,10,2);
+  group.add(fill);
+  return (on,course,cam,see,time,height,quality,steady)=>{
+    if(group.visible!==on){
+      group.visible=on;far.visible=!on;
+      scene.background.copy(haze);if(on)scene.background.setHex(0x101726);
+      scene.fog.color.copy(scene.background);scene.fog.near=on?4:90;
+      light.sky.intensity=on?.35:2.15;light.sun.intensity=on?.26:2.35;
+      light.sun.color.set(on?'#aecbff':'#fff0d6');
+    }
+    scene.fog.far=on?76:see;
+    if(!on)return;
+    fill.position.copy(cam.position);fill.position.y+=.4;
+    u.seconds.value=time;u.pixels.value=height;
+    snow.visible=!course.decor.indoor;
+    geo.setDrawRange(0,steady?450:[3600,2000,900][quality]);
+    const z=cam.position.z, mid=Math.round((z-22)/34);
+    lamps.forEach(({g,bulb},i)=>{
+      const n=mid+i-1,s=n*34+22;
+      g.visible=!course.decor.indoor&&s>=0&&s<course.finish;
+      if(!g.visible)return;
+      const x=(n%2?1:-1)*(course.half(s)+.5);
+      g.position.set(course.centre(s)+x,course.height(s,x)+9,s);
+      bulb.intensity=260*clamp((51-Math.abs(z-s))/16);
+    });
+  };
 }

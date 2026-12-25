@@ -263,7 +263,7 @@ export function makeRider(o) {
        further, and the chest goes past the line so the shoulders end up where the pose wants them. Low down it bends, higher up it twists. */
     stem.copy(hip);
     BACK.forEach(([n, k, turn], i) => {
-      bent.set(lean * (.62 + .62 * k), mix(turned * .3 * (1 - K) + swivel, turned, turn), tip * (.45 + .9 * k) + (p.sway || 0) * (1 - k));
+      bent.set(lean * (.62 + .62 * k), mix(turned * .3 * (1 - K) + swivel + (p.pelvisYaw||0)*free, turned, turn), (p.pelvisRoll||0)*free*(1-turn)+tip * (.45 + .9 * k) + (p.sway || 0) * (1 - k));
       if (i) stem.add(swingD.set(0, (SPINE[i] - SPINE[i - 1]) * L.torso, 0).applyQuaternion(bones[last].quaternion));
       last = n; bones[n].position.copy(stem); bones[n].quaternion.setFromEuler(bent);
     });
@@ -275,7 +275,10 @@ export function makeRider(o) {
     const shoulder = (s, to) => { const at_ = V(s * R.sh * 1.12, L.torso * .88, 0).applyMatrix4(torso.matrix); if (to) { const v = girdle.subVectors(to, at_), far = ease((v.length() / arm - .45) / .55); v.normalize().applyQuaternion(chestTurn);
         at_.add(v.set(-s * .008 * Math.max(0, v.z) * far, .026 * Math.max(0, v.y + .25) * far - .01 * Math.max(0, -v.y - .5) * far, (v.z > 0 ? .024 : .012) * v.z * far).multiplyScalar(H).applyQuaternion(torso.quaternion)); }
       return at_.addScaledVector(o.hand[s > 0 ? 0 : 1], .16 * free); };
-    side.set(R.hipW * Math.cos(swivel), 0, -R.hipW * Math.sin(swivel));
+    // Both hip sockets move with the pelvic girdle. Fade to the authored
+    // grab swivel as the hands lock, keeping grab targets reachable.
+    const pelvic=swivel+(p.pelvisYaw||0)*free, bank=(p.pelvisRoll||0)*free;
+    side.set(R.hipW*Math.cos(bank)*Math.cos(pelvic),R.hipW*Math.sin(bank),-R.hipW*Math.cos(bank)*Math.sin(pelvic));
     const setFeet = () => boots.forEach((G, i) => { const s = i ? -1 : 1, f = feet[i];
       G.rotation.set(f[3], f[4], f[5]); G.position.set(f[0], f[1], f[2]);
       if (board) { G.position.add(V(s * wide, 0, 0).applyQuaternion(G.quaternion)); if (!i) { deck.position.set(f[0], f[1], f[2]); deck.quaternion.copy(G.quaternion); } G.quaternion.multiply(q.setFromAxisAngle(UP, s * .18)); }
@@ -294,7 +297,7 @@ export function makeRider(o) {
       setFeet();
     }
     [0, 1].forEach(i => { const s = i ? -1 : 1, h = hipJoint(i), an = V(0, base + .16, -.035).applyMatrix4(boots[i].matrix); touch.leg[i] = an.distanceTo(h) / (L.thigh + L.shin * .82);
-      const k = joint(h, an, L.thigh, L.shin * .82, V(s * (board ? .5 : .16 + .3 * back_), .1 + (board ? 1.1 * K : 0), 1).lerp(swingD.set(0, .3, 1).applyQuaternion(boots[i].quaternion), board ? 0 : .45 * K).addScaledVector(o.knee[i], 5)); const foot = V(0, base + .07, -.035).applyMatrix4(boots[i].matrix), ahead = V().subVectors(k, h.clone().lerp(foot, .5)); if (ahead.z < .02) ahead.z = .02;
+      const k = joint(h, an, L.thigh, L.shin * .82, V(s * (board ? .33 : .12 + .3 * back_) + (p.kneeDrive||0)*free, .1 + (board ? 1.1 * K : 0), 1).lerp(swingD.set(0, .3, 1).applyQuaternion(boots[i].quaternion), board ? 0 : .45 * K).addScaledVector(o.knee[i], 5)); const foot = V(0, base + .07, -.035).applyMatrix4(boots[i].matrix), ahead = V().subVectors(k, h.clone().lerp(foot, .5)); if (ahead.z < .02) ahead.z = .02;
       const toe = V(0, 0, 1).applyQuaternion(boots[i].quaternion); ahead.normalize().lerp(toe, .35);
       if (!i) tuck.value = 0; tuck.value += .5 * ease((.3 + V().subVectors(k, h).normalize().dot(V(0, 1, 0).applyQuaternion(bones[0].quaternion))) / .7); setBone(2 + i, h, k, ahead); setBone(4 + i, k, foot, ahead); knees[i].copy(k); feetAt[i].copy(foot);
       if(overlay?.layer.visible){
@@ -309,7 +312,7 @@ export function makeRider(o) {
         place(bar,a,b);bar.scale.y=a.distanceTo(b);
       });
     }
-    const flap = p.arms ?? .35, held = [false, false];
+    const flap = clamp(p.arms ?? .35,0,1), held = [false, false];
     [0, 1].forEach(i => {
       const s = i ? -1 : 1;
       // Hands rest low and in front, elbows out and bent, one always a little ahead of the other. Nobody relaxed holds both arms the same.
@@ -352,7 +355,7 @@ export function makeRider(o) {
         touch.gap[i] = miss;
       } else touch.gap[i] = 0;
       // An elbow only folds one way: back when the arm hangs, down when it reaches out. Without that it can flip as the hand swings past the hip.
-      to.addScaledVector(o.hand[i], free); const sh = shoulder(s, to); to = reach(sh, to, arm); const e = joint(sh, to, L.up, L.fore, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), K).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y))).lerp(swingC.set(s * .25, .3, -.8), out).addScaledVector(o.elbow[i], 7 * free)); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); 
+      to.addScaledVector(o.hand[i], free); const sh = shoulder(s, to); to = reach(sh, to, arm - .012 * H * free * (1 - (p.plant?.[i] || 0)) * (1 - out)); const e = joint(sh, to, L.up, L.fore, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), K).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y))).lerp(swingC.set(s * .25, .3, -.8), out).addScaledVector(o.elbow[i], 7 * free)); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1);
       /* The upper arm swings without twisting. The turn toward the elbow is then shared down the arm and never goes past what a sleeve
          can follow, so the jacket folds at the shoulder and elbow instead of wringing. */
       { const from = swingA.set(s * .7513, -.66, 0), u = swingB.subVectors(e, sh).normalize(), local = swingD.copy(u).applyQuaternion(q.copy(torso.quaternion).invert());
@@ -560,6 +563,14 @@ export function perform(r, m, d, t, dir = 1) {
         if (Math.abs(b) > 180 && k3 > 0) p.twist = mix(p.twist, Math.sign(b) * .48, ease(k3 * 3.5)) * (1 - ease((k3 - .5) / .5));
         p.wide = .4 + .6 * Math.min(k1, 1-k3);
       }
+      // Settle over the feature and unweight between contacts.
+      const lock=ease(k1)*(1-ease(k3)), across=Math.sin(out.yaw+rad(sw));
+      p.hang=.12*lock;
+      p.arms-=.11*lock;
+      p.pelvisYaw=-.12*across*lock;
+      p.hipX=(B?.034*goofy*Math.cos(out.yaw+rad(sw)):-.036*across)*lock;
+      p.drape=(B?.55*goofy:-.48*across)*lock;
+      if(B&&sideways)p.twist=-.32*across*lock;
       if (B && out.grind && sideways) p.look = .001;
       { const on = turns(a), off = on + turns((m.swap || 0) + (m.second || 0)) - sw / 360, now = (out.yaw + rad(sw)) / full;
         if (Math.abs(a) > 180 && d < railOn(m)) eyes = gaze(now, sw / 360, on, .92);

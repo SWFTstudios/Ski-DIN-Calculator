@@ -10,7 +10,7 @@ import {makeCrew,CREW} from './crew.js';
 import {makeCourse,RUNS} from './course.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
 import {pack,open as unpack,makeInbox} from './net.js';
-import {makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
+import {makeNight,makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo, pace as speedOf, PIPE, pipeAt } from './rider.js';
 const SLOPE = .2, LOOP = 144, mod = (a, n) => ((a % n) + n) % n;
@@ -27,6 +27,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   const riding=()=>[{r:me,p:P},...[...bots,...friends.values()].filter(b=>b.r.root.visible).sort((a,b)=>Math.abs(a.p.s-P.s)-Math.abs(b.p.s-P.s))].slice(0,4).map(b=>({r:b.r,air:b.p.surface==='air',up:lean(b.p)}));
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
   const light = makeLight(scene), far = makeFar(gl), feet = new THREE.Vector3(); scene.add(far);
+  let night=false, illuminate;
   let where = RUNS[run] ? run : 'laps', course = makeCourse(RUNS[where]);
   const M = c => new THREE.MeshLambertMaterial({ color: c }), snow = M('#ffffff'), steel = M('#101a3c'), hot = M('#ff5a2b'), blue = M('#1b46d1'), R = rnd(77);
 
@@ -197,7 +198,15 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
       if(Math.hypot(P.s-s)<20||P.s-s>69){b.shown=b.r.root.visible=false;return;}
       b.p=start(b,s,x);b.p.v=s>10?P.v+1:3;b.rest=0;b.wait=4+Math.random()*12;b.shown=b.r.root.visible=true;return;
     }
+    // Two companions wait for the player and regulate speed with their
+    // normal brake and tuck inputs. Never teleport a rider into the shot.
+    const close=night&&b.lead&&!course.decor.indoor;
+    if(close&&!P.going&&P.v<.5&&P.s<6){
+      p.v=0;b.shown=b.r.root.visible=true;animateRide(p,b.r,course);return;
+    }
+    b.pace=close?Math.max(3,Math.min(22,P.v+(b.lead-gap)*.55)):b.cruise;
     pilot(p,course,b,dt,[P,...bots.map(o=>o.p)]);
+    if(close&&gap>b.lead+3&&!p.rail&&p.surface==='snow'&&p.v>P.v)p.gas=-Math.min(.9,(gap-b.lead)*.09);
     advance(p,course,dt,b.r.board,b.r.o.poles);
     b.shown=b.r.root.visible=Math.abs(gap)<120;if(b.r.root.visible)animateRide(p,b.r,course);
     // Nobody blocks the view: riders right in front of the camera step out of the picture.
@@ -222,6 +231,11 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   }
   const meet=(id,o)=>{const r=makeRider(o);r.shadow=new THREE.Mesh(shGeo,shMat);r.root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});r.root.visible=false;scene.add(r.root);
     const p=spawn(course,0,0);p.board=r.board;p.goofy=!!o.goofy;return {id,r,p,el:o.el,run:o.run,inbox:makeInbox(),here:false,gap:1e9};};
+  function place(b,i,s,v){
+    const close=night&&b.lead&&!course.decor.indoor;
+    b.p=start(b,Math.min(course.finish-2,close?P.s+b.lead:s),close?(i?1.55:-2.5):b.lane);
+    b.p.v=close?P.v:v;
+  }
   const start=(b,s,x)=>{const p=spawn(course,s,x);p.level='beginner';p.goofy=!!b.goofy;p.kg=(b.kg||74)+10;p.going=true;b.goal=null;return p;};
   const shadow = (r, o) => { const y = o && o.air ? 0 : r.root.position.y; r.shadow.position.set(r.root.position.x, Math.max(0, y) + .006, r.root.position.z); r.shadow.visible = !(o && (o.grind || o.wall !== undefined)); };
 
@@ -331,6 +345,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     if (!still || f) { me.cloth(dt); if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r.root.visible && b.r.cloth(dt)); }
     me.helmetArms(cam);
     me.root.getWorldPosition(feet); light.follow(feet);
+    if(night&&!illuminate)illuminate=makeNight(scene,light,far);
+    illuminate?.(night&&mode==='ride'&&!course.decor.indoor,course,cam,mountain.see,f?.src??clock,canvas.height,eased,steady);
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate,open:f?.open??null});
     else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null); drawLabels(); if (f) reel.on.drawn(); else pace();
@@ -351,7 +367,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     const far = Math.round(f.gap / 5) * 5, text = far >= 25 ? far + ' m' : ''; if (el.lastElementChild.textContent !== text) el.lastElementChild.textContent = text;
     el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
   }
-  function drawLabels() { const w = canvas.clientWidth, h = canvas.clientHeight; friends.forEach(f => tag(f, w, h)); [{ r: me, el: labels.me }, ...bots].forEach(b => { if (!b.el) return; if (mode !== 'ride' || reel || view === 'action' || !b.r || b.r===me) { b.el.hidden = true; return; } v3.set(b.r.root.position.x, b.r.root.position.y + b.r.H * 1.12 + .15, b.r.root.position.z); hill.localToWorld(v3); const dist = v3.distanceTo(cam.position); v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h; b.el.hidden = v3.z > 1 || dist > 42 || dist < 3 || x < 20 || x > w - 20 || y < 95 || y > h - 120; b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }); }
+  function drawLabels() { const w = canvas.clientWidth, h = canvas.clientHeight; friends.forEach(f => tag(f, w, h)); [{ r: me, el: labels.me }, ...bots].forEach(b => { if (!b.el) return; if (night || mode !== 'ride' || reel || view === 'action' || !b.r || b.r===me) { b.el.hidden = true; return; } v3.set(b.r.root.position.x, b.r.root.position.y + b.r.H * 1.12 + .15, b.r.root.position.z); hill.localToWorld(v3); const dist = v3.distanceTo(cam.position); v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h; b.el.hidden = v3.z > 1 || dist > 42 || dist < 3 || x < 20 || x > w - 20 || y < 95 || y > h - 120; b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }); }
 
   const sharp = () => eased || forced ? 1 : Math.min(devicePixelRatio || 1, 1.75);
   const size = () => { const w = forced?.[0] || canvas.clientWidth, h = forced?.[1] || canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(sharp()); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : firstView() || actionView() ? .05 : .15; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
@@ -402,13 +418,15 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     shoot(seconds) { draw(seconds); return cut; }, size(w, h) { forced = w ? [w, h] : null; size(); },
     look(x, y) { gaze.x = x; gaze.y = y; },
     boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); },
+    night(on){night=!!on;if(!running&&me)once();},
     capture(value){capture=value;},
     motion(value){calm=value;},
     // Look through your own goggles in first person, or without them.
     goggles(on){wear=!!on;if(!running&&me&&firstView())once();},
     setMe(o) { calm=o.calm;const old = me; me = addRider(o); old && (old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
       if (mode === 'demo') me.show(lit); lens(); if (!running) once(); },
-    setBots(list) { bots = list.map((b, i) => { const o = { ...b, r: addRider(b), wait: 3 + i * 5, bag: b.air }; o.p = start(o, 26 + i * 34, b.lane); o.p.v = 7; o.r.shadow.visible = false; return o; }); if (mode !== 'ride') bots.forEach(b => b.r.root.visible = b.r.shadow.visible = false); },
+    setBots(list) { bots = list.map((b, i) => { const o = { ...b, r: addRider(b), wait: 3 + i * 5, bag: b.air,cruise:b.pace,lead:[12,5][i] };
+      place(o,i,26+i*34,7); o.r.shadow.visible = false; return o; }); if (mode !== 'ride') bots.forEach(b => b.r.root.visible = b.r.shadow.visible = false); },
     ride() {
       mode='ride';me?.show(lit='');clearDemo();speed=1;snap=true;
       bots.forEach(b=>{b.r.root.visible=false;scene.add(b.r.root);});if(me)scene.add(me.root);lens();
@@ -431,7 +449,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
       P.startLine=f?f.name:course.decor.indoor?(lane>0?'Line A':lane<0?'Line B':'Open lane'):'Course';
       if(f){P.v=f.kind==='rail'?11:14;P.going=true;}
       P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;tp.fill(0);lastMark=null;lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
-      bots.forEach((b,i)=>{b.p=start(b,Math.min(course.finish-24,P.s+30+i*34),b.lane);b.p.v=P.v||6;b.wait=3+i*5;});
+      bots.forEach((b,i)=>{place(b,i,Math.min(course.finish-24,P.s+30+i*34),P.v||6);b.wait=3+i*5;});
       mountain.build(P.s-60,P.s+130);
       this.ride();
     },

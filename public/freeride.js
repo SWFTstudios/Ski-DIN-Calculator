@@ -25,7 +25,7 @@ export function spawn(course,s=0,x=0){
     s,x,y:course?course.height(s,x):0,v:0,vy:0,turn:0,rate:0,grade:0,load:1,lie:0,going:false,heading:0,yaw:0,pitch:0,spin:0,flip:0,
     surface:'snow',rail:null,slideTime:0,centerTime:0,review:null,reviewTime:0,settleYaw:0,pressure:0,padPressure:0,pressV:0,pressTime:0,loaded:0,
     pivotTurn:0,pivotRate:0,railFlight:null,float:false,swap:null,buzz:0,ripple:0,shock:0,
-    touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
+    touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,hipLoad:0,chestLoad:0,railSettle:0,flight:0,armTrail:0,
     skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,railSupport:0,
     runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
     startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,buffer:0,cue:'',
@@ -812,7 +812,11 @@ export function advance(p,course,seconds,board=false,poles=false){
     const bend=air?(p.popped&&p.airTime<.14?.04:.16+.34*clamp((p.airTime-.1)*4,0,1)*clamp(p.left*4,0,1)+(Math.abs(p.flip)>3?.3:0)):
       .3+.36*tuck+.34*p.crouch*(1-.35*tuck)+.22*clamp(p.load-1,-.6,1.6)+.08*p.shock+.21*Math.abs(p.press)+.14*p.impact+p.absorb+.14*Math.abs(p.edge)+(p.rail?.16:0)+.12*p.brake+.35*p.down;
     p.flex=follow(p.flex,clamp(p.fix?.98:p.foot?.1:p.windup?.06:bend-.095*p.prepare,.05,.98),p.fix||p.foot?7:air||p.windup?17:13,dt);
-    p.arm=follow(p.arm,air||p.rail?.77:.35-.22*tuck,8,dt);
+    // A flat-ground hop needs little arm lift. Keep some reserve for
+    // correcting a slip, even at the highest point of a straight air.
+    const spread=air?.41+.16*p.flight+.12*clamp(Math.abs(p.spin)/6,0,1):
+      p.rail?.51+.23*clamp(Math.abs(p.tip),0,1):.32-.19*tuck;
+    p.arm=follow(p.arm,spread,air?10:7,dt);
     if(!air)for(const id in p.holds)if((p.holds[id]=follow(p.holds[id],0,22,dt))<.004)delete p.holds[id];
     // Legs fold up under the hips in the air and reach down again to land.
     p.reach=follow(p.reach,air?clamp(p.airTime*5,0,1)*clamp((p.left-.06)*4.5,0,1):0,20,dt);
@@ -934,21 +938,18 @@ export function animateRide(p,r,course){
   // Between tricks the arms just hang, a little out from the body. A skier's hands end up by the knees with the poles trailing behind.
   const free=1-Math.max(0,...Object.values(p.holds)), spin=clamp(p.spin*.16,-1,1);
   pose.hang=m.hang;pose.spread=p.absorb;
-  pose.arms+=.14*m.open*free;
+  pose.arms+=.11*m.open*free;
   pose.throw=spin*m.open*free*(board?1:.6);
   if(!board){
     // A park skier rides with the boots almost touching and the back rounded over soft knees.
     pose.wide-=.75*m.loose*(1-wedge)*(1-Math.min(1,Math.abs(stride)*2));
     {const calm=m.hang*(1-clamp(p.fold*5,0,1))*(1-p.absorb);pose.lean+=.2*calm;pose.crouch+=.1*calm;}
     // The poles swing out to the sides off the lip and as the landing hits.
-    pose.arms+=.22*m.open*free;pose.flare=Math.min(1,.8*m.open+p.absorb+.35*Math.abs(p.fold));
+    pose.arms+=.05*m.open*free;pose.flare=Math.min(1,.8*m.open+p.absorb+.35*Math.abs(p.fold));
   }
   // A spin is never flat: the shoulders dip into it while there is time, and level out for the landing.
   if(air)pose.tilt+=spin*free*.16*clamp(p.left*3-.6,0,1);
-  // The ground comes up hard: hips drop, the chest folds over the knees and the arms catch the balance.
-  pose.crouch+=.3*p.absorb;
-  pose.lean+=.45*p.fold;
-  pose.arms+=.2*p.absorb;
+  // p.flex includes knee compression and applyBody adds the delayed chest fold.
   pose.twist-=counter;
   pose.look+=counter*1.4+m.lead*.7;
   pose.twist+=m.lead;
@@ -1027,6 +1028,37 @@ export function animateRide(p,r,course){
   pose.arms-=.22*lock+(board?.19:.28)*fold;
   pose.hang+=(1-pose.hang)*.36*lock;
   applyBody(p,pose);
+  // Pelvis and ribs settle at different speeds. Pressure moves down the
+  // rail in local coordinates, reversing the lead leg after a swap.
+  const flow=free*(1-sit)*(1-over)*(1-push)*(1-wedge)*(1-tuck*.8);
+  const hip=(p.hipLoad||0)*flow, chest=(p.chestLoad||0)*flow;
+  const drag=(p.armTrail||0)*flow, slide=(p.railSettle||0)*flow;
+  const floating=(p.flight||0)*relaxed;
+  const railLoad=slide*(1-clamp(Math.abs(weight)*2,0,1));
+  const change=hip-chest;
+  pose.pelvisYaw=board?.1*side*railLoad-.08*hip:-.11*hip-.13*lateral*railLoad;
+  pose.pelvisRoll=board?-.065*hip*side:.09*hip;
+  pose.kneeDrive=board?.18*hip*side:.28*hip;
+  pose.hipX+=board?.043*hip*railLoad:.042*hip;
+  pose.tilt+=board?.075*side*change:(.11*chest-.055*hip)*(1-back);
+  pose.lean+=board?.065*railLoad:.045*railLoad;
+  pose.sweep+=.55*(drag-hip);
+  pose.drape+=.34*(chest-drag);
+  if(board){
+    // Flat base, upper body checking the rotation through a boardslide.
+    pose.twist-=.32*lateral*railLoad;
+    pose.drape+=.48*side*railLoad;
+    pose.hang+=(1-pose.hang)*.24*railLoad;
+  }else{
+    // Flex the leading knee over a kink without moving either ski off the steel.
+    const kink=rail&&course?clamp((course.railY(p.rail,p.s+.55)+course.railY(p.rail,p.s-.55)-2*p.y)*5,-1,1):0;
+    pose.pelvisRoll+=.11*lateral*railLoad*kink;
+    pose.crouch+=.10*railLoad*Math.max(0,kink);
+    pose.drape-=.45*lateral*railLoad;
+  }
+  // Keep the elbows soft at the apex, open the arms to catch the landing.
+  pose.hang+=(1-pose.hang)*(.26*floating+.18*railLoad);
+  pose.arms=clamp(pose.arms+.09*floating+.12*railLoad,.08,.94);
   poseHead(p,pose,board,stop);
   r.pose(pose);
   if(air)orient(r,p.yaw,p.pitch,p.axis);else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);

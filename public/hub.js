@@ -15,6 +15,8 @@ function loadProfile(data){
   return profile;
 }
 let S = loadProfile(read(KEY));
+let night=new URLSearchParams(location.search).get('light')==='night';
+if(night)S.cam='eye';
 if (!read(KEY)) for (const [k, v] of Object.entries(read(GEARKEY)?.tricks || {})) if (byId[k]) S.status[k] = v; // progress from the first version
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }, save = () => { keep(); ACCOUNT.changed(); };
 const gear = () => read(GEARKEY) || {};
@@ -127,7 +129,7 @@ async function start3d() {
     const m = await import('./world.js'); const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     W = m.makeWorld($('canvas'), { hud, taped, hear: (p, env) => SOUND?.hear(p, env), run: new URLSearchParams(location.search).get("park")==="bigsnow"?"bigsnow":S.run, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
-    W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
+    W.night(night); W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     sync3d(); window.lapsReady = true; ONLINE.ready();
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
@@ -443,6 +445,7 @@ const SET={
   padSize:v=>{S.padSize=v;keep();drawRide();},
   steering:v=>{S.steering=v;keep();},
   pads:v=>{S.pads=v==='1';keep();setKeys(!S.pads);},
+  light:v=>{night=v==='night';W?.night(night);},
   cam:v=>setCamera(v),
   calm:v=>{S.calm=v==='auto'?undefined:v==='steady';keep();W?.motion(S.calm);},
   clear:v=>{S.clear=v==='1'||undefined;keep();W?.goggles(!S.clear);},
@@ -494,6 +497,7 @@ const MENU={
   camera:{title:'Camera',note:()=>KEYS.views[S.cam||'mid'],
     html:()=>`${choice('cam','View',KEYS.views,S.cam||'mid')}
       ${choice('calm','Camera movement',{auto:'Automatic',steady:'Steady',full:'Full'},S.calm==null?'auto':S.calm?'steady':'full')}
+      ${choice('light','Outdoor conditions',{day:'Day',night:'Night snow'},night?'night':'day')}
       ${choice('clear','Goggles in first person',{0:'On',1:'Off'},+!!S.clear)}
       <button id="camGear">Set up the action camera</button><small>GoPro, DJI and Insta360 lenses and mounts.</small>`,
     wire:()=>$('camGear').onclick=()=>handOver(cameraSettings)},

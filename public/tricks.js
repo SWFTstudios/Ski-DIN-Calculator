@@ -230,6 +230,39 @@ b-rocket|Rocket|rocket|4|b-nose|Front knee to the chest, back leg long.|Both han
   for(const [f,k,s] of [['frontside','fs',-1],['backside','bs',1]])for(const n of [540,720,900,1080])
     add('b-switch-'+k+n,'Switch '+f+' '+n,'board',5,['b-switch-'+k+(n-180)],{kind:'jump',sw:1,spin:s*n,grab:s<0?'indy':'mute'},['Come in switch with speed.','Head first, grab early and stay small for '+turned(n)+'.',n/180%2?'Land in your normal stance.':'Land switch.'],'Get the spin below it automatic first.',s<0?'cab '+n:'switch bs');
 
+  // Optional studies based on park calls. Mirrored demos are practice variants.
+  for(const [base,grip] of [
+    ['360','blunt'],['cork5','mute'],['cork5','blunt'],['cork7','blunt'],
+    ['swcork5','blunt'],['swcork7','mute'],['sw720','nosegrab'],['sw540','nosegrab'],
+    ['misty5','japan'],['flat3','japan'],['sw180','blunt'],['cork7','stale'],
+    ['b-fs720','b-nose'],['b-fs360','b-indy']
+  ])for(const suffix of lookup(base).sport==='ski'?['','-right']:['']){
+    const turn=lookup(base+suffix),hand=lookup(grip);
+    add(turn.id+'-'+grip,turn.name+' · '+hand.name,turn.sport,5,[turn.id,hand.id],
+      {...turn.motion,grab:hand.motion.grab},[turn.how[0],hand.how[1],turn.how[2]],hand.fix,'slvsh '+hand.motion.grab);
+  }
+  for(const d of [1,-1]){
+    const side=d>0?'Left ':'Right ',suffix=d>0?'':'-right';
+    for(const [id,name,base,grab,angles,end] of [
+      ['cork3-safety','Cork 360','360','safety',{spin:360*d,cork:55},'forward'],
+      ['dub9-safety','Double cork 900','dub10','safety',{flip:-720,spin:180*d},'switch'],
+      ['swdub10-japan','Switch double cork 1080','dub10','japan',{sw:1,flip:-720,spin:360*d},'switch']
+    ])add(id+suffix,side+name+' · '+lookup(grab).name,'ski',5,[base+suffix,grab],
+      {kind:'jump',...angles,grab},['Watch the shoulder drop after takeoff.',lookup(grab).how[1],
+      'Watch the legs extend to finish '+end+'.'],'Slow the replay down to check the release.','slvsh corvatsch');
+    add('270-swap'+suffix,side+'270 on · front swap','ski',5,['270on'+suffix,'swap'+suffix],
+      {kind:'rail',in:270*d,swap:180*d,out:-90*d},
+      ['Follow the tips through the first 270.','They pass downhill again as the lead ski changes.','Look for a second slide before the exit.'],
+      'Pause on each contact to compare lead feet.','slvsh');
+  }
+  add('b-switch-bs540-clean','Switch backside 540 · no grab','board',5,['b-switch-bs360'],
+    {kind:'jump',sw:1,spin:540},['Start with the opposite foot leading.','Watch the hands stay clear of the board.','Finish in the normal stance.'],
+    'Compare the arms with the grabbed version.','slvsh switch bs');
+  for(const id of ['sw900','bio7','sw1080','backflip','1080','safety']){
+    const t=lookup(id);
+    t.aliases=(t.aliases||'')+' slvsh corvatsch';
+  }
+
   const byId = Object.fromEntries(all.map(t => [t.id, t]));
 
   /* What a trick builds. Points go up with level. */

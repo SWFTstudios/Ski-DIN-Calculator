@@ -37,6 +37,18 @@ export function moveBody(p,dt){
   const k=1-Math.exp(-dt*13);
   const balance=quiet?0:on?clamp(p.tip*.55+p.tipV*.19,-1,1):
     air?clamp(p.spin*.075,-.75,.75)*(1-approach):clamp(p.rate*.22-p.edge*.56,-.65,.65);
+  // Run at the physics clock. Record the whole chain so cuts, remote
+  // playback and slow motion see the same weight transfer.
+  const relax=(from,to,hz)=>from+(to-from)*(1-Math.exp(-hz*dt));
+  const across=Math.sin(p.yaw);
+  const load=quiet||air?0:on?
+    (p.board?Math.cos(p.yaw)*(p.goofy?-1:1):-across)*.52:
+    p.edge*Math.cos(p.yaw-p.turn);
+  p.hipLoad=relax(p.hipLoad||0,load,air?14:12);
+  p.chestLoad=relax(p.chestLoad||0,p.hipLoad,air?12:7);
+  p.armTrail=relax(p.armTrail||0,p.chestLoad,6);
+  p.railSettle=relax(p.railSettle||0,on&&!quiet?1:0,on?16:18);
+  p.flight=relax(p.flight||0,air&&!quiet?ease(p.airTime/.24)*ease(p.left/.24):0,19);
   p.balanceArm+=(balance-p.balanceArm)*k;
   p.prepare+=(approach-p.prepare)*k;
   if(air||quiet){p.touchAge=2;p.absorb=p.fold=0;return;}

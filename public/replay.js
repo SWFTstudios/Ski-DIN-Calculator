@@ -75,6 +75,7 @@ export function makePlayer(tr){
     if(!n)return false;
     // Older takes have no motion channels. Clear any values from a previous take.
     p.balanceArm=p.prepare=p.fold=p.absorb=0;
+    p.hipLoad=p.chestLoad=p.railSettle=p.flight=p.armTrail=0;
     let lo=0,hi=n-1;while(lo<hi){const m=(lo+hi+1)>>1;if(time[m]<=t)lo=m;else hi=m-1;}
     const i=lo, wi=wordAt(i), state=wordsOf(wi);
     let u=i<n-1?Math.min(1,Math.max(0,(t-time[i])/(time[i+1]-time[i]))):0;
