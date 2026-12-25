@@ -512,7 +512,7 @@ const MENU={
   party:{title:'Split screen',note:()=>PARTY.menu.note(),html:()=>PARTY.menu.html(),wire:()=>PARTY.menu.wire()},
   mountain:{title:'Mountain',show:()=>!SCHOOL.busy,note:()=>W?.runs()[W.currentRun()]||'',
     html:()=>`${W?runs():''}<p class="msg" id="runMsg" role="alert"></p>${W&&looking?'<div id="trailMap"></div>':''}<small>${esc(W?.credit())}</small>
-      ${W?.currentRun()==='bigsnow'?'<div id="indoorLines"><div class="row"><button data-lane="5">A · Progression</button><button data-lane="-5">B · Steel</button><button data-lane="0">Open lane</button></div></div>':''}
+      ${W?.lanes().length?`<div id="indoorLines"><div class="row">${W.lanes().map(([n,x])=>`<button data-lane="${x}">${esc(n)}</button>`).join('')}</div></div>`:''}
       ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small>`,
     wire:(root,_,change)=>{
       root.querySelectorAll('[data-lane]').forEach(b=>b.onclick=()=>{goOn=true;W.resetRun('',0,false,+b.dataset.lane);shut();});

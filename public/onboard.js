@@ -20,7 +20,7 @@ function makeOnboard(app){
     level:()=>`<h2>How experienced are you?</h2>${big('beginner','Beginner','Teach me everything from scratch.')}${big('some','Intermediate','I know the basics. Teach me some tricks.')}${big('advanced','Advanced','Take me straight to the mountain.')}`,
     how:()=>{
       const k=kind(), w=k==='touch'?words('touch',{},!!app.state().mirror):words(k,k==='pad'?app.padNames():app.keyNames()), c=(a,s)=>chip(w,a,s);
-      const jobs=[['steer','Steer',[['left'],['right']]],['go',k==='touch'?'Speed up, slow down':'Speed up, slow down',[['push'],['brake']]],["pop","Pop, to jump",[["pop"]]]];
+      const jobs=[['steer','Steer',[['left'],['right']]],['go','Speed up, slow down',[['push'],['brake']]],['pop','Pop, to jump',[['pop']]]];
       return `<h2>${k==='pad'&&!app.pads()?'Connect a controller':'Your controls'}</h2><div class="ways" role="group" aria-label="Play with">${Object.entries(WAY).map(([v,[n]])=>`<button data-way="${v}" aria-pressed="${v===k}">${n}${v===found()?'<small>Found</small>':''}</button>`).join('')}</div>
       ${k==='pad'&&!app.pads()?CONNECT:`<p>${k==='pad'?`<b>${esc(padName||app.padName())}</b> is connected. Move the sticks and press the buttons to test them.`:k==='touch'?'Try both thumbs here.':'Press the keys to try them.'}</p>
       ${k==='touch'?`<div class="tryPads ${app.state().mirror?'flip':''}"><button data-pad="steer" aria-label="Test the steering pad"><i>Steer</i></button><button data-pad="pop" aria-label="Test the pop pad"><i>Pop</i></button></div>`:''}
