@@ -1,7 +1,7 @@
 /* The rider lookbook: four riders, one jump each, lit like a night park. Shows public/steez.js before any of it goes in the game. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeRider } from './rider.js';
-import { fetchCloth, unpack } from './tailor.js';
+import { fetchCloth } from './tailor.js';
 import { take, height, LIP, WIDE } from './steez.js';
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 const RIDERS = [
@@ -11,7 +11,7 @@ const RIDERS = [
   { id: 'black', label: 'Blackout', fit: 'Snowboard. Hood up, black on charcoal, with the lens as the only color.', trick: 'front540', look: { sport: 'board', hat: 'hood', cut: 'shell', legs: 'plain', leg: 'wide', jacket: '#2b2d32', pants: '#3a3c40', helmet: '#111214', mask: '#131416', mitts: '#1a1b1d', lens: '#ff4f9a', frame: '#0f1012', strap: '#0f1012', deck: '#d9d3c4', ink: '#c2452d', boots: '#1d1f22' }, dots: ['#2b2d32', '#ff4f9a', '#3a3c40'] }
 ];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-await (globalThis.CLOTH ? Promise.resolve(Object.entries(globalThis.CLOTH).forEach(([k, b]) => unpack(k, b))) : fetchCloth(['baggy', 'wide', 'shell', 'hoodie'], './cloth/'));
+await fetchCloth(undefined, './cloth/');
 
 const gl = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(36, 1, .1, 400), sky = '#1b2a40'; scene.background = new THREE.Color(sky); scene.fog = new THREE.Fog(sky, 40, 190);

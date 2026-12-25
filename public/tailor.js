@@ -2,23 +2,35 @@
    in a deep crouch, and the rider's knees, elbows and back slide between the two. Sizes are in body heights. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 const TYPE = { int16: Int16Array, uint16: Uint16Array, int8: Int8Array, uint8: Uint8Array }, rack = new Map();
-export const TOPS = ['shell', 'anorak', 'hoodie', 'flannel', 'knit'], LOWS = { wide: 'wide' };
+export const TOPS = ['shell', 'anorak', 'hoodie', 'flannel', 'knit', 'puffer'], LOWS = { wide: 'wide' };
+// Which shape a top is cut from, and which stitching goes on it. A hood that is up is its own shape.
+export const topOf = (cut, up) => !TOPS.includes(cut) || (up && cut === 'puffer') ? null : up ? ['shell', 'shell'] : cut === 'puffer' ? ['puffer', 'puffer'] : ['hoodie', cut === 'shell' || cut === 'anorak' ? 'anorak' : 'hoodie'];
 
 export function unpack(name, buffer) {
   const n = new DataView(buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n))), a = {};
   for (const [k, [at, size, type, width]] of Object.entries(head.parts)) a[k] = [new TYPE[type](buffer, 4 + n + at, size), width];
   rack.set(name, { ...head, a }); return rack.get(name);
 }
-export const fetchCloth = (names, base = '/cloth/') => Promise.all(names.filter(n => !rack.has(n)).map(async n => { const r = await fetch(base + n + '.cloth'); if (!r.ok) throw Error('No ' + n); unpack(n, await r.arrayBuffer()); }));
+const get = async (url, as) => { const r = await fetch(url); if (!r.ok) throw Error('No ' + url); return r[as](); }, prints = new Map();
+export const fetchCloth = (names = SHAPES, base = '/cloth/') => Promise.all([...names.filter(n => !rack.has(n)).map(async n => unpack(n, await get(base + n + '.cloth', 'arrayBuffer'))), ...PICTURES.filter(n => !prints.has(n)).map(async n => prints.set(n, unfold(await createImageBitmap(await get(base + n + '.webp', 'blob')))))]);
+export const SHAPES = ['baggy', 'wide', 'shell', 'hoodie', 'puffer'], PICTURES = ['baggy', 'wide', 'shell', 'hoodie', 'anorak', 'puffer'];
+// The picture file holds four grey ones side by side, which stay sharp when squeezed. Here they become the four channels of one texture.
+function unfold(img) {
+  const n = img.width / 2, c = document.createElement('canvas'); c.width = c.height = n * 2; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); const d = new Uint32Array(x.getImageData(0, 0, n * 2, n * 2).data.buffer), o = new Uint8Array(n * n * 4);
+  for (let j = 0, k = 0; j < n; j++) { const row = (n - 1 - j) * n * 2, below = row + n * n * 2; for (let i = 0; i < n; i++, k += 4) { o[k] = d[row + i]; o[k + 1] = d[row + n + i]; o[k + 2] = d[below + i]; o[k + 3] = d[below + n + i]; } }
+  img.close?.(); c.width = c.height = 1; return sheet(o, n);
+}
+const sheet = (data, n) => { const t = new THREE.DataTexture(data, n, n); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
+let bare; export const pictureOf = name => prints.get(name) || (bare ||= sheet(new Uint8Array([128, 128, 255, 128]), 1));
 export const ready = (...names) => names.every(n => rack.has(n));
 
-/* One garment at the rider's real size. g is the build: 1 is average, more is broader. */
-export function cutCloth(name, H, g) {
+/* One garment at the rider's real size. g is the build: 1 is average, more is broader. `lite` has a third of the triangles, for riders seen from further off. */
+export function cutCloth(name, H, g, lite) {
   const { a, scale, kind, hem } = rack.get(name), geo = new THREE.BufferGeometry(), n = a.position[0].length / 3, w = Math.sqrt(g);
   const size = (k, out = new Float32Array(n * 3)) => { const s = a[k][0], at = a.cut[0]; for (let i = 0; i < n; i++) { const leg = kind === 'low' ? w : mix(w, 1, a.wear[0][i * 3 + 2] / 10000); out[i * 3] = s[i * 3] * scale * H * (kind === 'low' ? 1 : leg); out[i * 3 + 1] = s[i * 3 + 1] * scale * H; out[i * 3 + 2] = s[i * 3 + 2] * scale * H * leg; } return out; };
   const set = (k, arr, width, norm) => geo.setAttribute(k, new THREE.BufferAttribute(arr, width, norm));
-  set('position', size('position'), 3); set('dpos', size('dpos'), 3); set('cut', Float32Array.from(a.cut[0], v => v * scale), 3); set('wear', Float32Array.from(a.wear[0], v => v / 10000), 3);
-  set('normal', a.normal[0], 4, true); set('dnor', a.dnor[0], 4, true); set('open', a.open[0], 2, true); set('skinIndex', a.bone[0], 4); set('skinWeight', a.share[0], 4, true); geo.setIndex(new THREE.BufferAttribute(a.index[0], 1));
+  if (a.uv) geo.setAttribute('uv', new THREE.BufferAttribute(a.uv[0], 2, true)); set('position', size('position'), 3); set('dpos', size('dpos'), 3); set('cut', Float32Array.from(a.cut[0], v => v * scale), 3); set('wear', Float32Array.from(a.wear[0], v => v / 10000), 3);
+  set('normal', a.normal[0], 4, true); set('dnor', a.dnor[0], 4, true); set('open', a.open[0], 2, true); set('skinIndex', a.bone[0], 4); set('skinWeight', a.share[0], 4, true); geo.setIndex(new THREE.BufferAttribute(a[lite && a.lite ? 'lite' : 'index'][0], 1));
   // normals are padded to four bytes for the graphics card; three only reads the first three
   const nor = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) nor[i * 3 + k] = a.normal[0][i * 4 + k] / 127; set('normal', nor, 3);
   return { geo, hem, kind };

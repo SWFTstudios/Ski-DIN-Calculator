@@ -1,6 +1,18 @@
 // Serves public/ straight from the Worker bundle (imported as text or bytes, see wrangler.jsonc).
 import motion from '../public/motion.js';
 import tailor from '../public/tailor.js';
+import steez from '../public/steez.js';
+import baggy from '../public/cloth/baggy.cloth';
+import wide from '../public/cloth/wide.cloth';
+import shell from '../public/cloth/shell.cloth';
+import hoodie from '../public/cloth/hoodie.cloth';
+import puffer from '../public/cloth/puffer.cloth';
+import baggySewn from '../public/cloth/baggy.webp';
+import wideSewn from '../public/cloth/wide.webp';
+import shellSewn from '../public/cloth/shell.webp';
+import hoodieSewn from '../public/cloth/hoodie.webp';
+import anorakSewn from '../public/cloth/anorak.webp';
+import pufferSewn from '../public/cloth/puffer.webp';
 import keysCss from '../public/keys.css';
 import menuCss from '../public/menu.css';
 import keys from '../public/keys.js';
@@ -65,10 +77,10 @@ import review from '../public/review.html';
 import reviewJs from '../public/review.js';
 import icon from '../public/icon.png';
 
-const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8';
+const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8', CLOTH = 'application/octet-stream';
 const FILES = {
   '/': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
-  '/motion.js': [motion, JS], '/tailor.js': [tailor, JS], '/keys.css': [keysCss, CSS], '/menu.css': [menuCss, CSS], '/keys.js': [keys, JS], '/views.js': [views, JS], '/crew.js': [crew, JS], '/actioncam.js': [actioncam, JS], '/actionview.js': [actionview, JS], '/camui.js': [camui, JS], '/replay.js': [replay, JS], '/studio.js': [studio, JS], '/studio.css': [studioCss, CSS], '/video.js': [video, JS],
+  '/motion.js': [motion, JS], '/tailor.js': [tailor, JS], '/steez.js': [steez, JS], '/cloth/baggy.cloth': [baggy, CLOTH], '/cloth/wide.cloth': [wide, CLOTH], '/cloth/shell.cloth': [shell, CLOTH], '/cloth/hoodie.cloth': [hoodie, CLOTH], '/cloth/puffer.cloth': [puffer, CLOTH], '/cloth/baggy.webp': [baggySewn, 'image/webp'], '/cloth/wide.webp': [wideSewn, 'image/webp'], '/cloth/shell.webp': [shellSewn, 'image/webp'], '/cloth/hoodie.webp': [hoodieSewn, 'image/webp'], '/cloth/anorak.webp': [anorakSewn, 'image/webp'], '/cloth/puffer.webp': [pufferSewn, 'image/webp'], '/keys.css': [keysCss, CSS], '/menu.css': [menuCss, CSS], '/keys.js': [keys, JS], '/views.js': [views, JS], '/crew.js': [crew, JS], '/actioncam.js': [actioncam, JS], '/actionview.js': [actionview, JS], '/camui.js': [camui, JS], '/replay.js': [replay, JS], '/studio.js': [studio, JS], '/studio.css': [studioCss, CSS], '/video.js': [video, JS],
   '/online.js': [online, JS], '/online.css': [onlineCss, CSS], '/net.js': [net, JS],
   '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/neck.js': [neck, JS], '/goggles.js': [goggles, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/find.js': [find, JS], '/clips.js': [clips, JS],
   '/sync.js': [sync, JS], '/safety.js': [safety, JS], '/review.html': [review, HTML], '/review.js': [reviewJs, JS], '/cloud.js': [cloud, JS], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/world.js': [world, JS], '/sound.js': [sound, JS], '/course.js': [course, JS], '/freeway.js': [freeway, JS], '/payday.js': [payday, JS], '/dreammaker.js': [dreammaker, JS], '/superstar.js': [superstar, JS], '/mountain.js': [mountain, JS], '/body.js': [body, JS], '/kit.js': [kit, JS], '/wear.js': [wear, JS], '/flow.js': [flow, JS], '/wardrobe.js': [wardrobe, JS], '/coach.js': [coach, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],

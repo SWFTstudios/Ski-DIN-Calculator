@@ -42,18 +42,28 @@ def helmet(x,y,z): return smin(egg(x,y,z,(0,HEAD[1],-.003),(.0725,.074,.081)),eg
 
 # ---------- the patterns ----------
 PANTS={ # thigh, knee, shin, cuff radius; how far past the ankle; extra cloth
- 'baggy': dict(r=(.068,.063,.063,.062),long=1.2,seat=.045,slack=(.06,.15),draw=.8),
- 'wide':  dict(r=(.075,.074,.076,.076),long=1.22,seat=.065,slack=(.07,.17),draw=.86)}
+ 'baggy': dict(r=(.066,.06,.06,.058),long=1.2,seat=.03,slack=(.012,.1),draw=.84,bend=5e-6),
+ 'wide':  dict(r=(.074,.071,.074,.078),long=1.2,seat=.045,slack=(.015,.09),draw=.97,bend=5e-6,iron=3)}
 TOPS={
- 'shell': dict(hem=-.135,box=.016,sleeve=(.05,.049,.046,.034),slack=(.05,.07),hood=True),
- 'hoodie':dict(hem=-.1,box=.02,sleeve=(.052,.05,.047,.031),slack=(.06,.09),hood=False),
- 'hooded':dict(hem=-.1,box=.02,sleeve=(.052,.05,.047,.031),slack=(.06,.09),hood=True)}
+ 'shell': dict(hem=-.125,box=.014,sleeve=(.05,.047,.043,.034),slack=(.012,.075),hood=True,draw=.9,cuff=.86,bend=3e-6,iron=3),
+ 'hoodie':dict(hem=-.1,box=.016,sleeve=(.051,.048,.043,.03),slack=(.004,.085),hood=False,draw=.82,cuff=.8,bend=2e-6,iron=9),
+ 'puffer':dict(hem=-.092,box=.026,sleeve=(.056,.054,.05,.034),slack=(.0,.03),hood=False,draw=.86,cuff=.8,bend=3e-6,big=1.18,iron=18)}
+# a lowered hood: the opening is a loose roll that runs from the throat up round the back of the helmet, and the bag hangs behind it
+def ring(x,z,P):
+    k=P.get('big',1.); a=np.arctan2(x/.083,(z+.018)/.073); b=(1-np.cos(a))/2; e=ease(.02,.75,b)
+    out=(x-np.sin(a)*.083)*np.sin(a)+(z+.018-np.cos(a)*.073)*np.cos(a); return b,out,mix(TOR+.004,TOR+.05*k,e),mix(.0135,.019,e)*k
+def cowl(x,y,z,P):
+    k=P.get('big',1.); b,out,cy,r=ring(x,z,P); roll=np.sqrt((out/r)**2+((y-cy)/(r*1.25))**2); roll=(roll-1)*r
+    under=np.maximum(np.maximum(np.abs(out)-r*.75,y-cy),TOR-.03-y)     # the cloth under the roll, down to the neck seam
+    d=smin(roll,under,.012); bag=egg(x,y,z,(0,TOR+.006,-.088-.006*k),(.074*k,.056*k,.036*k)); return smin(d,bag,.03)
+def inside(v,P):
+    x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]; b,out,cy,r=ring(x,z,P); return (out<-r*.35)&(y<cy+r*.4)&(y>TOR-.075)&(np.hypot(x/.083,(z+.018)/.073)<.95)
 def pants_field(P):
     a,b,c,e=P['r']
     def f(x0,y,z):
-        x=np.abs(x0); d=egg(x,y,z,(0,.02,-.004),(.097,.1,.071)); d=smin(d,egg(x,y,z,(.043,-.036,-.03),(.058,.06,.056)),.04)
+        x=np.abs(x0); d=egg(x,y,z,(0,.02,-.004),(.093,.1,.069)); d=smin(d,egg(x,y,z,(.043,-.036,-.03),(.058,.06,.056)),.04)
         d=smin(d,egg(x,y,z,(.012,-.05-P['seat']*.7,-.004),(.045,.05,.066)),.04)
-        leg=cone(thigh,x,y,z,[(0,a),(.45,a),(1,b)],.006,0); leg=smin(leg,cone(shin,x,y,z,[(0,b),(.35,c),(.8,e),(1.3,e)],.004,-.004),.015)
+        leg=cone(thigh,x,y,z,[(0,a*.8),(.3,a*.9),(.6,a),(1,b)],.004,0); leg=smin(leg,cone(shin,x,y,z,[(0,b),(.35,c),(.8,e),(1.3,e)],.004,-.004),.015)
         # the legs are two tubes, never a skirt: keep them from joining past the crotch
         gap=ease(-.07-P['seat'],-.13-P['seat'],y)*.006
         return smin(d,np.maximum(leg,-(x-gap)),.02)
@@ -62,12 +72,12 @@ def top_field(P):
     a,b,c,e=P['sleeve']; bx=P['box']
     def f(x0,y,z):
         x=np.abs(x0); d=egg(x,y,z,(0,.09,0),(.098+bx,.15,.072+bx)); d=smin(d,egg(x,y,z,(0,.2,0),(.106+bx,.1,.078+bx)),.05)
-        d=smin(d,egg(x,y,z,(.078,.27,-.006),(.056,.036,.046)),.04); d=smin(d,egg(x,y,z,(0,-.08,-.004),(.122+bx,.14,.1+bx)),.06)
+        d=smin(d,egg(x,y,z,(.078,.27,-.006),(.056,.036,.046)),.04); d=smin(d,egg(x,y,z,(0,-.08,-.004),(.128+bx,.15,.1+bx)),.06)
         arm=cone(upper,x,y,z,[(0,a),(.4,a),(1,b)]); arm=smin(arm,cone(fore,x,y,z,[(0,b),(.4,c),(.86,e*1.12),(1.2,e*.98)]),.015); d=smin(d,arm,.03)
         if P['hood']:
-            h=egg(x,y,z,(0,HEAD[1]+.004,-.008),(.088,.092,.1)); h=smin(h,egg(x,y,z,(0,HEAD[1]+.03,-.03),(.066,.076,.09)),.03)
+            h=egg(x,y,z,(0,HEAD[1]+.004,-.008),(.084,.087,.096)); h=smin(h,egg(x,y,z,(0,HEAD[1]+.012,-.04),(.06,.074,.084)),.03); h=smin(h,egg(x,y,z,(0,HEAD[1]+.058,.045),(.058,.022,.05)),.02)
             h=smin(h,egg(x,y,z,(0,TOR+.02,.006),(.082,.06,.082)),.03); d=smin(d,h,.03)
-        else: d=smin(d,egg(x,y,z,(0,TOR+.004,.002),(.064,.05,.066)),.03)
+        else: d=smin(d,cowl(x,y,z,P),.014)
         return d
     return f
 def keep_pants(P,v): x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]; return (y<.062)&~((shin.on(x,y)>P['long'])&(y<-.3))
@@ -75,7 +85,7 @@ def keep_top(P,v):
     x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]; k=(y>P['hem'])&~((fore.on(x,y)>1.0)&(x>.2))
     if P['hood']:
         q=y-(HEAD[1]-.006); return k&~((z>.034)&((x/.071)**2+(q/np.where(q>0,.066,.078))**2<1))   # the face window
-    return k&(y<TOR+.03)
+    return k&~inside(v,P)
 
 def surface(f,step=.0085,lo=(-.42,-.6,-.17),hi=(.42,.53,.17)):
     g=[np.arange(a,b,step) for a,b in zip(lo,hi)]; X,Y,Z=np.meshgrid(*g,indexing='ij'); D=f(X,Y,Z)

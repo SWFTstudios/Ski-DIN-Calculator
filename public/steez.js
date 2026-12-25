@@ -104,3 +104,32 @@ export function take(id) {
       r.root.position.set(x(z), y, z); return { z, y, x: x(z), v, flying, lean, turn, edge, pull };
     } };
 }
+
+/* ---------- the same style, on a rider you steer ----------
+   The physics owns where the rider is, how they spin and when they land. This only says how the body carries itself:
+   the same curves, stretched to however long this jump lasts. A small hop gets a little of it, a big jump all of it. */
+const FLY = 2, shared = c => Object.fromEntries(['crouch', 'lean', 'hang', 'arms', 'swing', 'wide', 'spread', 'flare', 'fz', 'sway'].map(k => [k, line(c[k].map(([t, v]) => [typeof t === 'number' ? t : t[0] === 'f' ? FLY * +t.slice(1) : FLY + +t.slice(1), v]))]));
+const STYLE = { ski: shared(SKI), board: shared(BOARD) };
+// Where in the performance the rider is now, and how much of it to show.
+export function moment(p) {
+  if (p.foot || p.fix || p.rail || p.slip || p.done || p.down > 0) return { t: FLY + 2, w: 0 };
+  if (p.surface === 'air') { const T = p.airTime + p.left, early = Math.min(p.airTime, .4), late = Math.min(p.left, .4), half = Math.min(1, T / .8);
+    const t = p.airTime < .4 * half ? early / half : p.left < .4 * half ? FLY - late / half : .4 + (FLY - .8) * (p.airTime - .4 * half) / Math.max(.01, T - .8 * half);
+    return { t, w: ease((T - .4) / 1.1) * (1 - .6 * clamp(Math.abs(p.pitch) / .9)) }; }
+  if (p.windup) return { t: FLY + 2, w: 0 };
+  const busy = Math.max(Math.abs(p.slash || 0), p.plow || 0, p.brake || 0, clamp(Math.abs(p.press) * 3), clamp(Math.max(0, p.gas) * 1.5), clamp(Math.abs(p.edge) * 1.5 - .3), clamp(1 - p.v / 3)), hit = clamp((p.touchForce || 0) / .8) * (1 - ease((p.touchAge - 1.1) / .8));
+  return { t: FLY + p.touchAge, w: Math.max(hit * (1 - .5 * busy), p.board ? .5 * (1 - busy) : 0) };
+}
+// `kept` remembers the last frame, so leaving the lip or landing early flows into the next shape instead of jumping to it.
+export function carry(pose, board, { t }, w, kept = {}, dt = 1) {
+  const c = STYLE[board ? 'board' : 'ski'], soft = 1 - Math.exp(-24 * dt);
+  // Steep ground already tips the rider forward, so on the landing the chest folds less than in the lookbook and never drops past level.
+  const calm = ease((t - FLY + .12) / .15), want = { crouch: c.crouch(t) * (1 - .12 * calm), lean: c.lean(t) * (c.lean(t) > 0 ? 1 - .62 * calm : 1) };
+  for (const k of ['hang', 'arms', 'swing', 'spread', 'wide', 'flare', 'fz', 'sway']) want[k] = c[k](t);
+  for (const k in want) kept[k] = kept[k] === undefined ? want[k] : mix(kept[k], want[k], soft);
+  if (w < .004) return; const to = k => { pose[k] = mix(pose[k] || 0, kept[k], w); };
+  ['crouch', 'lean', 'hang', 'arms', 'swing', 'spread'].forEach(to);
+  if (!board) { to('wide'); to('flare'); const f = kept.fz * w; pose.footZ[0] += f; pose.footZ[1] -= f; }
+  pose.sway = (pose.sway || 0) + kept.sway * w;
+}
+const mix = (a, b, t) => a + (b - a) * t;

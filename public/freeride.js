@@ -5,6 +5,7 @@
 import { moveBody, applyBody } from './motion.js';
 import { dial, grabInfo, orient, lay } from './rider.js';
 import { turnHead, poseHead } from './neck.js';
+import { moment, carry } from './steez.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const follow=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
 const pi=Math.PI, deg=180/pi;
@@ -1087,6 +1088,10 @@ export function animateRide(p,r,course){
   pose.arms-=.22*lock+(board?.19:.28)*fold;
   pose.hang+=(1-pose.hang)*.36*lock;
   applyBody(p,pose);
+  // Style comes last: tall and loose on the snow, quiet in the air, deep and unhurried on the landing.
+  const now=moment(p);m.style??=now.w;
+  if(gone>0)m.style+=(now.w-m.style)*(1-Math.exp(-12*Math.min(.1,gone/(2.8+p.v*.15))));
+  carry(pose,board,now,m.style*(1-over),m.kept??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   poseHead(p,pose,board,stop);
   r.pose(pose);
   if(air)orient(r,p.yaw,p.pitch,p.axis);else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);
