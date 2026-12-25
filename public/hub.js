@@ -117,7 +117,7 @@ async function start3d() {
     const m = await import('./world.js'); const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     W = m.makeWorld($('canvas'), { hud, taped, run: S.run, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
-    W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
+    W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     sync3d(); window.lapsReady = true;
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
@@ -433,6 +433,9 @@ const MENU={
       ${choice('clear','Goggles in first person',{0:'On',1:'Off'},+!!S.clear)}
       <button id="camGear">Set up the action camera</button><small>GoPro, DJI and Insta360 lenses and mounts.</small>`,
     wire:()=>$('camGear').onclick=()=>handOver(cameraSettings)},
+  landing:{title:'Landing motion',note:()=>'',html:()=>'<details id="landingMotion" open></details>',
+    wire:()=>{const panel=$('landingMotion');panel.onclick=e=>e.stopPropagation(); // its Back and Reset are not the app's
+      import('./motion.js').then(m=>{if(panel.isConnected)m.captureUI(panel,sheet,c=>W?.capture(c));});}},
   record:{title:'Recording',note:()=>S.rec===false?'When you tap REC':'Every run',
     html:()=>`${choice('rec','Record',[['1','Every run'],['0','When I tap REC']],S.rec===false?0:1)}<button id="toReplay" ${STUDIO.takes().length?'':'disabled'}>Watch and edit replays</button>`,
     wire:()=>$('toReplay').onclick=()=>{goOn=false;shut();watch();}},

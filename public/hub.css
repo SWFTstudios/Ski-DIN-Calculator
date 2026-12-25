@@ -305,3 +305,9 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0}.kits{display:grid;grid-te
 #v-ride:not(.air) #dial::before{content:'Nose';top:8%}
 #v-ride:not(.air) #dial::after{content:'Tail';bottom:8%}
 #repReadout:not(:empty){margin-top:4px;color:#bde7ff;font:600 12px/1.35 system-ui;font-variant-numeric:tabular-nums}
+#landingMotion input{display:block;width:100%;max-width:100%;box-sizing:border-box;margin:10px 0}
+#landingMotion canvas{display:block;position:static;width:auto;height:auto;max-width:100%;max-height:42dvh;margin:10px auto;touch-action:manipulation;cursor:crosshair;pointer-events:auto}
+#landingMotion .row{align-items:center;justify-content:space-between;margin:8px 0}
+#landingMotion .row button{flex:1;padding:8px;min-height:44px}
+#landingMotion output{font-variant-numeric:tabular-nums;padding:0 6px}
+#landingMotion [data-info]:empty{display:none}

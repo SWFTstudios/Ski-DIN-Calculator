@@ -51,3 +51,12 @@ body[data-view=replay] :is(#canvas,#over){grid-area:1/1;width:min(100cqw,100cqh*
 #stCam[hidden]{display:none}
 .opt .setup{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:1;text-align:left;min-width:0}.opt .setup b{flex:none}
 @media(min-width:900px),(orientation:landscape) and (max-height:560px){#v-replay #stCam{inset:var(--head) 0 0 auto;width:var(--desk);height:auto}}
+#studyRun{background:#182126;border:1px solid #364850;border-radius:12px;padding:10px 12px;min-width:0}
+#studyRun summary{cursor:pointer;font-weight:700}
+#studyRun label,#studyRun select{display:block;width:100%;min-width:0;margin:8px 0;font-size:16px}
+#studyRun div{display:flex;gap:6px;flex-wrap:wrap}
+#studyRun button{flex:1;min-height:44px}
+#ghostHelp{font-size:13px;color:#c4d5dc;margin:4px 0}
+#stNumbers{display:block;white-space:pre-line;color:#8feaff;font:600 14px/1.6 system-ui;font-variant-numeric:tabular-nums}
+#stReport{font-size:14px;color:#ffd585;margin:6px 0 10px}
+#stReport:empty{display:none}
