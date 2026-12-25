@@ -106,9 +106,63 @@ export function snowMaterials() {
   // Corduroy: the ridges a groomer leaves, running down the hill. 26 ridges in 2.4 m.
   const cord = bump((x, y) => .5 * Math.sin(x * 26 * 2 * Math.PI) * (.6 + .4 * tile(x, y, 8, 5)) + 1.2 * tile(x, y, 24, 3) + .7 * tile(x, y, 64, 9), 256, 1, .5);
   const powder = bump((x, y) => 7 * tile(x, y, 4, 2) + 4.2 * tile(x, y, 9, 7) + 1.7 * tile(x, y, 26, 4) + .6 * tile(x, y, 70, 1), 256, 1, .55);
-  const mat = (normalMap, k) => new THREE.MeshPhongMaterial({ color: '#ffffff', vertexColors: true, normalMap, normalScale: new THREE.Vector2(k, k), specular: '#2a3444', shininess: 26 });
-  return snowMats = [mat(cord, .38), mat(powder, .8)];
+  const lines = riddenSnow(), mat = (normalMap, k, wild) => {
+    const m = new THREE.MeshPhongMaterial({ color: '#ffffff', vertexColors: true, normalMap, normalScale: new THREE.Vector2(k, k), specular: '#2a3444', shininess: 26 });
+    m.onBeforeCompile = s => { s.uniforms.lines = { value: lines }; s.uniforms.wild = { value: wild };
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+varying vec3 vSnow;varying vec2 vPatch;${HASH}
+float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+1.),f.x),f.y);}`).replace('#include <project_vertex>', '#include <project_vertex>\nvSnow=(modelMatrix*vec4(transformed,1.)).xyz;vPatch=vec2(sn(vSnow.xz*vec2(.16,.05)),sn(vSnow.xz*vec2(.4,.16)+7.)); // slow changes, so once a corner is enough');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + SNOW)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec3 rode=ridden(vSnow.xz);diffuseColor.rgb*=1.-rode.z;`)
+        .replace('#include <normal_fragment_maps>', `vec3 plain_=normal;
+          #include <normal_fragment_maps>
+          normal=normalize(mix(normal,plain_,(1.-wild)*worn_*.8)); // riders flatten the groomer's ridges
+          { vec3 ax=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,az=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;normal=normalize(normal-ax*rode.x-az*rode.y); }`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          // Sun on snow is a warm white. Shade is a soft grey blue, never as blue as the sky that lights it.
+          reflectedLight.directDiffuse*=vec3(1.16,1.13,1.08);reflectedLight.indirectDiffuse*=vec3(.90,.86,.80);
+          reflectedLight.directSpecular+=glitter(vSnow,normalize(vViewPosition))*reflectedLight.directDiffuse;`)
+        .replace('#include <opaque_fragment>', `// Slopes that face the sun ease towards white, so their texture still shows.
+          outgoingLight=mix(outgoingLight,.68+.32*(1.-exp((.68-outgoingLight)/.32)),step(.68,outgoingLight));
+          #include <opaque_fragment>`); };
+    m.customProgramCacheKey = () => 'snow'; return m; };
+  return snowMats = [mat(cord, .42, 0), mat(powder, .8, 1)];
 }
+/* Snow that people have ridden: long shallow lines that wander down the hill, scuffs across them, and a rough grain.
+   Red and green are the way it tilts, blue is how deep it is. The picture tiles, eight metres to a side. */
+function riddenSnow() {
+  const N = 512, [cv, x] = canvas(N, N), R = random(91), H = new Float32Array(N * N);
+  x.fillStyle = '#808080'; x.fillRect(0, 0, N, N); x.lineCap = 'round';
+  const stroke = (pts, w, tone, a) => { x.strokeStyle = `rgba(${tone},${tone},${tone},${a})`; x.lineWidth = w; for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { x.beginPath(); pts.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](a + ox, b + oy)); x.stroke(); } };
+  const line = (x0, bend, turns, phase, from = 0, to = N) => Array.from({ length: 41 }, (_, i) => { const y = from + (to - from) * i / 40; return [x0 + bend * Math.sin((y / N * turns + phase) * 2 * Math.PI), y]; });
+  for (let n = 0; n < 12; n++) { // a groove with the snow it pushed up beside it. Whole turns only, so the ends meet.
+    const p = line(R() * N, 4 + 22 * R() ** 2, 1, R()), wide = R() < .35, w = wide ? 9 + 7 * R() : 2.2 + 1.4 * R(), a = .1 + .22 * R();
+    for (const o of wide ? [0] : [0, 9 + 5 * R()]) { const q = p.map(([a, b]) => [a + o, b]); stroke(q.map(([a, b]) => [a + w * .85, b]), 2.4, 235, a * .8); stroke(q, w, 40, a); }
+  }
+  for (let n = 0; n < 46; n++) { const y = R() * N, l = 20 + 70 * R(); stroke(line(R() * N, 5 + 16 * R(), .6, R(), y, y + l), 1.5 + 5 * R() ** 2, R() < .6 ? 55 : 220, .08 + .16 * R()); }
+  const d = x.getImageData(0, 0, N, N), o = d.data, w = a => (a + N) % N;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = i / N, v = j / N; H[j * N + i] = (o[4 * (j * N + i)] / 255 - .5) * 3.1 + 1.15 * tile(u, v, 7, 3) + .5 * tile(u, v, 23, 8) + .26 * tile(u, v, 64, 5) + .2 * tile(u, v, 171, 2) + .12 * R(); }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const h = H[j * N + i], dx = H[j * N + w(i + 1)] - H[j * N + w(i - 1)], dy = H[w(j + 1) * N + i] - H[w(j - 1) * N + i];
+    o.set([128 + 127 * clamp(dx * 1.3, -1, 1), 128 + 127 * clamp(dy * 1.3, -1, 1), 255 * clamp(.5 - (h - 1.1) * .42), 255], 4 * (j * N + i)); }
+  const t = new THREE.DataTexture(new Uint8Array(o.buffer.slice(0)), N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+const HASH = `float sh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}`;
+const SNOW = `uniform sampler2D lines;uniform float wild;varying vec3 vSnow;varying vec2 vPatch;float worn_;
+${HASH}
+// xy: how the surface tilts, z: how much darker it is. Two sizes of the same picture, one mirrored, so the eye never finds the repeat.
+vec3 ridden(vec2 p){
+  float big=vPatch.x,mid=vPatch.y;worn_=smoothstep(.22,.62,big*.65+mid*.35);
+  vec3 a=texture2D(lines,p/8.).xyz,b=texture2D(lines,vec2(.37-p.x,p.y)/vec2(13.7,19.)).xyz;
+  a.xy=a.xy*2.-1.004;b.xy=(b.xy*2.-1.004)*vec2(-1.,1.);
+  float ka=mix(.26,.56,worn_),kb=.46*mix(.4,1.,mid);
+  return vec3(a.xy*ka+b.xy*kb,(a.z-.42)*.085*ka/.6+(b.z-.42)*.09*kb/.5+(big-.5)*.022+(mid-.5)*.018);
+}
+// Single crystals that catch the sun as you move past. Each cell is about one pixel, so they stay points of light at any distance.
+float glitter(vec3 p,vec3 eye){
+  float px=max(length(dFdx(p.xz)),length(dFdy(p.xz)));if(px>.22)return 0.;float cell=.012*exp2(ceil(log2(max(1.,px/.010))));vec2 c=mod(floor(p.xz/cell),1024.);
+  float r=sh(c),turn=dot(eye,vec3(37.,53.,41.))+r*40.;return step(.955,sh(c+71.))*pow(max(0.,sin(turn)),24.)*1.1*(1.-smoothstep(.03,.22,px));
+}`;
 
 export function makeMountain(course) {
   const decor = course.decor, see = decor.see || 620; // metres you can see through the haze
