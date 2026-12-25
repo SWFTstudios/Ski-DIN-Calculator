@@ -3,7 +3,7 @@
 import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
-import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,stopAngle,wield} from './freeride.js';
+import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,NEARBY,stopAngle,wield} from './freeride.js';
 import {VIEWS,makeLook,makeFollower,chase,firstPerson,eyes,makeLens,exposure,makePace} from './views.js';
 import {aim as aimAction,aimSelf,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCrew,CREW} from './crew.js';
@@ -114,11 +114,20 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   /* ---------- state ---------- */
   let focus = '', lit = '', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
   let capture; let indoorLane=RUNS.bigsnow.lanes[0][1];const laneName=x=>RUNS.bigsnow.lanes.find(l=>l[1]===x)?.[0]||'Open slope'; const P = spawn(course,4,course.decor.indoor?indoorLane:0); P.startLine=course.decor.indoor?laneName(indoorLane):"Course"; let lastAir = 0;
-  let view = 'mid', left = null; const gaze = makeLook(), follower = makeFollower(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye', actionView = () => mode === 'ride' && view === 'action', selfView = () => mode === 'ride' && view === 'self' && !!reel;
+  let view = 'mid', left = null, hold = 0; /* how firmly a drag has hold of the camera: it eases in and out, so nothing jumps */ const gaze = makeLook(), follower = makeFollower(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye', actionView = () => mode === 'ride' && view === 'action', selfView = () => mode === 'ride' && view === 'self' && !!reel;
   const snowAt = (x, z) => mountain.ground(z, x - course.centre(z)); // the height of the snow at a spot in the world
-  // Skis or board on your feet, or lying in the snow where you stepped out of them.
+  // Skis or board on your feet, on your shoulder, or lying in the snow where you left them.
+  const slopeUp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), faceQ = new THREE.Quaternion();
   function kit() {
-    if (me.bare !== P.foot) { me.bare = P.foot; if (P.foot && !left) scene.add(left = me.leave()); if (!P.foot && left) { left.removeFromParent(); left = null; } me.equip(!P.foot); }
+    if (me.bare !== P.foot) { me.bare = P.foot; me.equip(!P.foot); }
+    const lies = P.foot && !P.haul && P.kit;
+    if (left && (!lies || left.of !== me)) { left.removeFromParent(); left = null; }
+    if (lies) {
+      if (!left) { scene.add(left = me.leave()); left.of = me; }
+      const { s, x } = lies, h = (a, b) => course.height(s + a, x + b);
+      left.position.set(course.centre(s) + x, h(0, 0) - .02, s);
+      left.quaternion.setFromUnitVectors(UP, slopeUp.set(h(0, -.4) - h(0, .4), .8, h(-.4, 0) - h(.4, 0)).normalize()).multiply(faceQ.setFromAxisAngle(UP, lies.heading + lies.turn + Math.atan(course.bend(s))));
+    }
     if (me.slack !== P.loose) { me.slack = P.loose; me.buckles(!P.loose); }
   }
   function lens() { me?.inside(firstView()||actionView()&&fromInside(action)||!!demo?.eye); me?.camera?.ghost(selfView()); const near = demo?.eye ? .025 : firstView() || actionView() || selfView() ? .05 : .15; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); } }
@@ -343,7 +352,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
         }
         if(view==='filmer')gaze.track={x,s:P.s,y:P.y,eye:c.eye[1]};
         else gaze.track=null;
-        aim(...c.eye,...c.at,snap||gaze.drag?1:1-Math.exp(-real*c.k));fov=c.fov;
+        hold+=((gaze.drag?1:0)-hold)*(running?1-Math.exp(-real*7):1);
+        aim(...c.eye,...c.at,snap?1:Math.max(hold,1-Math.exp(-real*c.k)));fov=c.fov;
         const bank=(P.rail?P.tip*.026:P.edge*.047)*(view==='near'?1:view==='mid'?.65:.3);
         roll+=(bank-roll)*(1-Math.exp(-Math.max(0,real)*6));
         if(!steady)cam.rotateZ(roll+P.ripple*.12+(c.roll||0));
@@ -410,9 +420,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   const size = () => { const w = forced?.[0] || canvas.clientWidth, h = forced?.[1] || canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(sharp()); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : firstView() || actionView() || selfView() ? .05 : .15; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
   const once = () => { last = performance.now(); const r = running; running = false; frame(last); running = r; };
   new ResizeObserver(size).observe(canvas);
-  /* drag steers on the mountain and turns the camera elsewhere */
-  const eyeish = () => view === 'eye' || view === 'action' && fromInside(action); let px = null, py = 0; canvas.addEventListener('pointerdown', e => { px = e.clientX; py = e.clientY; orbit.drag = true; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointermove', e => { if (px === null) return; const dx = e.clientX - px; if (mode !== 'ride') { const dy = e.clientY - py;
+  /* Drag turns the camera, with a mouse or a finger. Only the finger that started a drag moves it, so both thumbs can stay on the pads. */
+  const eyeish = () => view === 'eye' || view === 'action' && fromInside(action); let px = null, py = 0, finger = null; canvas.addEventListener('pointerdown', e => { if (finger !== null) return; finger = e.pointerId; px = e.clientX; py = e.clientY; orbit.drag = true; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => { if (e.pointerId !== finger) return; const dx = e.clientX - px; if (mode !== 'ride') { const dy = e.clientY - py;
     if(demo?.eye){
       demo.lookX=THREE.MathUtils.clamp(demo.lookX-dx*.006,-1.35,1.35);
       demo.lookY=THREE.MathUtils.clamp(demo.lookY+dy*.006,-.95,.95);
@@ -424,8 +434,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
       if (demo) demo.elevation = Math.max(.03,Math.min(1.53,demo.elevation + dy*.009));
     }
     px = e.clientX; py = e.clientY; if (!running) once(); }
-    else if (e.pointerType === 'mouse') { gaze.drag = true; gaze.turn(dx * (eyeish() ? .004 : -.006), (e.clientY - py) * (eyeish() ? .004 : .005), eyeish() && !P.foot); px = e.clientX; py = e.clientY; if (!running) once(); } });
-  ['pointerup', 'pointercancel'].forEach(n => canvas.addEventListener(n, () => { px = null; orbit.drag = gaze.drag = false; }));
+    else { gaze.drag = true; gaze.turn(dx * (eyeish() ? .004 : -.006), (e.clientY - py) * (eyeish() ? .004 : .005), eyeish() && !P.foot); px = e.clientX; py = e.clientY; if (!running) once(); } });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => canvas.addEventListener(n, e => { if (e.pointerId !== finger) return; finger = px = null; orbit.drag = gaze.drag = false; }));
 
   return {
     view(v) { if (VIEWS.includes(v) && v !== view) { view = v; gaze.a = gaze.e = 0; snap = true; lens(); if (!running && me) once(); } return view; },
@@ -454,7 +464,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     },
     shoot(seconds) { draw(seconds); return cut; }, size(w, h) { forced = w ? [w, h] : null; size(); },
     look(x, y) { gaze.x = x; gaze.y = y; },
-    boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); },
+    boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); }, haul() { if (mode === 'ride') haul(P); }, reach: NEARBY,
     capture(value){capture=value;},
     motion(value){calm=value;},
     // The 360 camera pole: other hand, other hold or another length, without building the rider again.

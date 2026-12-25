@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn,advance,release,loadPad,buckle,bindings,animateRide} from '../public/freeride.js';
+import {spawn,advance,release,loadPad,buckle,bindings,haul,animateRide} from '../public/freeride.js';
 import {plainSlope,makeCourse,MOUNTAIN} from '../public/course.js';
 import {makeRider} from '../public/rider.js';
 import {makeLook,chase,firstPerson,eyes,VIEWS} from '../public/views.js';
@@ -103,6 +103,16 @@ test('Boots and bindings need you standing still, walking works, and you go back
   k.press('KeyW');go(9,()=>p.s>s-1);k.lift('KeyW');go(.3);bindings(p);go(1);
   assert.equal(p.foot,false);assert.equal(p.surface,'snow');assert.equal(p.s,s);
   buckle(p);go(1.3);assert.equal(p.loose,false);k.press('KeyW');go(3);assert.ok(p.v>3);
+});
+for(const board of [false,true])test(`You can pick up your ${board?'board':'skis'}, carry them, put them down and get back in anywhere`,()=>{
+  const {p,k,go}=rig({v:0,going:false,board}), way=()=>Math.hypot(p.s-p.kit.s,p.x-p.kit.x);
+  haul(p);assert.equal(p.fix,null,'nothing to carry while they are on your feet');
+  bindings(p);go(1);haul(p);go(.3);assert.equal(p.haul,false);go(1);assert.equal(p.haul,true);assert.equal(p.foot,true);
+  k.press('KeyS');go(5);k.lift('KeyS');go(.3);assert.ok(way()>4,'walked '+way());
+  haul(p);go(1.3);assert.equal(p.haul,false);assert.ok(way()<.05,'they lie where you put them');
+  haul(p);go(1.3);k.press('KeyS');go(3);k.lift('KeyS');go(.3);const s=p.s;
+  bindings(p);go(1.5);assert.equal(p.foot,false);assert.equal(p.haul,false);assert.equal(p.surface,'snow');assert.ok(Math.abs(p.s-s)<.05&&Math.abs(p.turn)<1.36);
+  k.press('KeyW');go(4);assert.ok(p.v>2,'and ride off');
 });
 test('Loose boots turn slower and pop lower',()=>{
   const turn=loose=>{const r=rig({loose});r.k.press('KeyA');r.go(.8);return r.p.turn;}, pop=loose=>{const r=rig({loose});r.k.press('Space');r.go(.02);r.k.lift('Space');r.go(.02);r.land();return r.p.airTime;};

@@ -283,6 +283,25 @@ export function makeRider(o) {
     }
     if(overlay) overlay.layer.visible=on;
   }
+  /* Skis or board carried on foot, on the side that isn't holding a camera. Skis go on the shoulder, base to base, bindings just behind it and
+     the tips ahead and low, with a hand on the front. A board goes under the arm, base to the ribs, with the hand under its edge.
+     `k` runs from 0, lying at your feet, to 1, carried. */
+  const packs = (isBoard ? [0] : [0, 1]).map(() => new THREE.Group()), lying = isBoard ? [V(0, .05, 0)] : [V(.13, .05, 0), V(-.13, .05, 0)], grip_ = V(), carryQ = new THREE.Quaternion(), rollQ = new THREE.Quaternion(), carryAt = V(), carryE = new THREE.Euler(0, 0, 0, 'YXZ'); let bearer = -1, swapPoles = false;
+  function shoulderKit(k, i, at) {
+    const s = i ? -1 : 1, t = ease(clamp(k));
+    if (isBoard) { carryE.set(-.3, 0, 0); carryAt.copy(at(s * (R.sh + .07 * H), L.torso * .88 - .2 * H, .02 * H)); grip_.copy(at(s * (R.sh + .1 * H), L.torso * .88 - .285 * H, .03 * H)); }
+    else { carryE.set(.14, -s * .07, 0); }
+    carryQ.setFromEuler(carryE).premultiply(torso.quaternion);
+    if (!isBoard) { const on = at(s * R.sh * 1.2, L.torso * .88 + .08 * H, 0), along = swingD.set(0, 0, 1).applyQuaternion(carryQ); carryAt.copy(on).addScaledVector(along, -.13 * H); grip_.copy(on).addScaledVector(along, .2 * H); grip_.y -= .055 * H; grip_.x += s * .006 * H; }
+    packs.forEach((x, n) => { const w = isBoard ? s : n ? -1 : 1; x.position.copy(lying[n]).lerp(swingD.set(isBoard ? 0 : w * .006, 0, 0).applyQuaternion(carryQ).add(carryAt), t); x.quaternion.identity().slerp(rollQ.setFromAxisAngle(swingD.set(0, 0, 1), -w * Math.PI / 2).premultiply(carryQ), t); });
+  }
+  // The free hand takes both ski poles. If it holds a camera, they ride along the skis.
+  function stowPoles() {
+    if (bearer < 0 || !poles.length) return;
+    const to = poles[bearer], from = poles[1 - bearer];
+    if (!swapPoles) { to.quaternion.copy(from.quaternion); to.position.copy(from.position).add(ground_.set(.014, 0, .014)); return; }
+    poles.forEach((m, n) => { const top = ground_.set((n ? -1 : 1) * .05, .07, .3).applyQuaternion(carryQ).add(carryAt).clone(); place(m, top, near.set(0, 0, -H * .66).applyQuaternion(carryQ).add(top)); });
+  }
   // How far each joint is trailing behind the pose. `STILL` is none at all.
   const pair = () => [V(), V()], slackness = () => ({ hand: pair(), elbow: pair(), bend: pair(), knee: pair(), foot: pair(), dangle: [0, 0], hip: V(), lean: 0, twist: 0, tilt: 0, look: 0, nod: 0, poles: false });
   const fist = i => palm.set((i ? 1 : -1) * -.004 * H, -.036 * H, .012 * H).applyQuaternion(hands[i].quaternion).add(hands[i].position); // the middle of the closed hand
@@ -393,7 +412,8 @@ export function makeRider(o) {
         place(bar,a,b);bar.scale.y=a.distanceTo(b);
       });
     }
-    const flap = p.arms ?? .35, held = [false, false];
+    const flap = p.arms ?? .35, held = [false, false], load_ = p.haul ?? null; bearer = load_ === null ? -1 : stick && stick.poleHand < 0 ? 0 : 1; swapPoles = !!stick;
+    packs.forEach(x => { if (bearer < 0) x.removeFromParent(); else if (!x.parent) body.add(x); }); if (bearer >= 0) shoulderKit(load_, bearer, at);
     [0, 1].forEach(i => {
       const s = i ? -1 : 1;
       // Hands rest low and in front, elbows out and bent, one always a little ahead of the other. Nobody relaxed holds both arms the same.
@@ -448,6 +468,7 @@ export function makeRider(o) {
         const x = stick.poleX, y = stick.poleY, z = stick.poleZ; swingD.set(x, y - .42 + .2 * Math.max(0, y), Math.max(z, -.12) + .22).normalize();
         to.lerp(swingC.copy(swingD).multiplyScalar(arm * (.66 + .16 * Math.max(0, y))).add(shoulder(s)), busy[i]); held[i] = false; touch.gap[i] *= 1 - busy[i];
       }
+      if (i === bearer) to.lerp(grip_, ease(clamp(load_)));
       // An elbow only folds one way: back when the arm hangs, down when it reaches out. Without that it can flip as the hand swings past the hip.
       to.addScaledVector(o.hand[i], free); const sh = shoulder(s, to); to = reach(sh, to, arm); const e = joint(sh, to, L.up, L.fore, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), Math.max(K, busy[i])).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y) + 1.6 * free * clamp(swingD.y * 2))).lerp(swingC.set(s * .25, .3, -.8), out).addScaledVector(o.elbow[i], 7 * free)); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); 
       /* The upper arm swings without twisting. The turn toward the elbow is then shared down the arm and never goes past what a sleeve
@@ -469,7 +490,7 @@ export function makeRider(o) {
     });
     if (draped) { const f = fold.value, a = (u, v, w) => Math.PI - swingA.subVectors(u, v).angleTo(swingB.subVectors(w, v)); [0, 1].forEach(i => { f[i] = clamp((a(hipJoint(i), knees[i], feetAt[i]) - .42) / 1.3, -.2, .9); f[2 + i] = clamp((a(shoulders[i], elbows[i], hands[i].position) - .4) / .85, -.2, 1); }); f[4] = clamp((lean - .16) / .69, -.2, 1.15); }
     }; solve(null);
-    if (stick) aimStick(0);
+    if (stick) aimStick(0); stowPoles();
     measure(leanA, twist, roll);
     return touch;
   }
@@ -489,6 +510,7 @@ export function makeRider(o) {
     hands[main].userData.fist?.(true); hands[1 - main].userData.fist?.(part < 1);
     // The other hand carries both ski poles.
     if (poles.length) { poles[main].quaternion.copy(poles[1 - main].quaternion); poles[main].position.copy(poles[1 - main].position).add(ground_.set(main ? -.012 : .012, 0, .014)); }
+    stowPoles();
     return eye;
   }
   /* What a coach would read off the picture, in degrees. Straight legs are 0. */
@@ -585,7 +607,7 @@ export function makeRider(o) {
     fall.value.set(0, -1, 0).applyQuaternion(unturn).multiplyScalar(clamp(.25 + .75 * was.load, .25, 1.35));
     slack.poles = poles.length > 0; solve(slack);
     poles.forEach((m, i) => { const len = H * .66, h = world(fist(i), hold_), t = hang[i].follow(h, world(tips[i]), len, dt, aim.push > .1 ? 300 : aim.hung > .2 ? 26 : 60);
-      hold_.copy(t).applyMatrix4(un); if (aim.hung < .2 && hold_.y < .02) { hold_.y = .02; } place(m, fist(i), hold_); });
+      hold_.copy(t).applyMatrix4(un); if (aim.hung < .2 && hold_.y < .02) { hold_.y = .02; } place(m, fist(i), hold_); }); stowPoles();
   }
   // A scarf or tail hangs straight down whatever the back is doing, lifts with speed and swings out in a spin.
   function trail() { const a = air.value, wag = Math.sin(a.w * 9) * (.04 + a.x * .07); swing.rotation.set(-torso.rotation.x * .4 + clamp(a.x * .95 + a.z * .4 + wag, .08, 1.7), 0, clamp(a.y * -.9, -1, 1) + wag * .8); wagger.rotation.set(-bones[0].rotation.x * .9 + clamp(.12 + a.x * .8 + a.z * .4 + wag, .08, 1.6), 0, clamp(a.y * -.9, -1, 1) + wag * 1.4); }
@@ -593,8 +615,11 @@ export function makeRider(o) {
   function equip(on) { kit.forEach(m => { m.visible = on; }); }
   function rest() { tipLag.reset(); for (const x of [...soft_.hand, ...soft_.elbow, ...soft_.knee, ...soft_.foot, soft_.hip, ...drag, ...hang, ...Object.values(turn)]) x.reset(); lag.forEach(v => v.set(0, 0, 0)); }
   function buckles(tight) { cuffs.forEach(c => { c.scale.set(H / 1.82 * (tight ? 1 : 1.16), 1, H / 1.82 * (tight ? 1 : 1.24)); c.rotation.x = tight ? 0 : -.07; }); }
-  function leave() { const g = new THREE.Group(); root.updateMatrixWorld(true); kit.forEach(m => { const c = new THREE.Mesh(m.geometry, m.material); c.matrixAutoUpdate = false; c.matrix.copy(m.matrixWorld); c.castShadow = c.receiveShadow = true; g.add(c); }); return g; }
-  pose({}); if (load.sway || load.tail) trail();
+  // The skis or board on their own, lying flat with the tips along z.
+  function leave() { const g = new THREE.Group(); packs.forEach((x, i) => { const c = x.clone(); c.position.copy(lying[i]); c.quaternion.identity(); g.add(c); }); return g; }
+  pose({}); root.updateMatrixWorld(true);
+  packs.forEach((x, i) => { un.copy((isBoard ? deck : gearG[i]).matrixWorld).invert(); if (isBoard) un.premultiply(new THREE.Matrix4().makeRotationY(Math.PI / 2 * (o.goofy ? 1 : -1))); kit.forEach(m => { if (!isBoard && m.parent !== gearG[i]) return; const c = new THREE.Mesh(m.geometry, m.material); c.matrixAutoUpdate = false; c.matrix.multiplyMatrices(un, m.matrixWorld); c.castShadow = c.receiveShadow = true; x.add(c); }); });
+  if (load.sway || load.tail) trail();
   // How far ahead of the boots the skis meet the snow in a press, or behind them on the tail. The rest of the ski and the rider turn about that spot.
   const bite = p => { const n = pressOf(p); return n.fold ? n.end * standAt(n.angle, n.end).out * n.fold : 0; }; // the weight moves there as the chest does
   return { stick: aimStick, camera, bite, root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, clear, helmetArms, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); root.removeFromParent(); } };
