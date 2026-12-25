@@ -86,7 +86,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
 
   /* ---------- state ---------- */
   let focus = '', lit = '', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
-  let capture; const P = spawn(course, 4, 0); let lastAir = 0;
+  let capture; let indoorLane=5; const P = spawn(course,4,course.decor.indoor?indoorLane:0); P.startLine=course.decor.indoor?"Line A":"Course"; let lastAir = 0;
   let view = 'mid', left = null; const gaze = makeLook(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye', actionView = () => mode === 'ride' && view === 'action';
   // Skis or board on your feet, or lying in the snow where you stepped out of them.
   function kit() {
@@ -375,12 +375,15 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
       where = name; const shown = mountain.group.visible; mountain.dispose(); course = makeCourse(RUNS[name]); mountain = makeMountain(course); mountain.group.visible = shown; scene.add(mountain.group);
       this.resetRun(); return where;
     },
+    currentRun(){return where;},
     runs() { return Object.fromEntries(Object.entries(RUNS).map(([k, r]) => [k, r.name])); }, credit() { return RUNS[where].credit || ''; },
     // Back to the top, or straight to one spot on the mountain to practise it.
-    resetRun(name='',side=0,sw=false) {
+    resetRun(name='',side=0,sw=false,lane=indoorLane) {
+      if(course.decor.indoor&&!name)indoorLane=lane;
       const f=name&&course.features.find(f=>f.name===name), clear=f?Math.max(6,...course.features.filter(o=>o.kind!=='roller'&&o.s<f.s&&Math.abs(o.x-f.x)<(o.width||o.w)/2+2).map(o=>o.s+o.end+1)):0, // never on top of the feature before it
         s=f?Math.max(clear,f.s-(f.kind==='rail'?26:42)):4;
-      gate=false;endTape();Object.assign(P,spawn(course,s,f?f.x-side*1.1:0));
+      gate=false;endTape();Object.assign(P,spawn(course,s,f?f.x-side*1.1:course.decor.indoor?lane:0));
+      P.startLine=f?f.name:course.decor.indoor?(lane>0?'Line A':lane<0?'Line B':'Open lane'):'Course';
       if(f){P.v=f.kind==='rail'?11:14;P.going=true;}
       P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;tp.fill(0);lastMark=null;lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       bots.forEach((b,i)=>{b.p=start(b,Math.min(course.finish-24,P.s+30+i*34),b.lane);b.p.v=P.v||6;b.wait=3+i*5;});

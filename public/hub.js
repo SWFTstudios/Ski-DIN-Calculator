@@ -32,9 +32,9 @@ const st = id => S.status[id] || 0, sportTricks = () => all.filter(t => t.sport 
 /* Riding with friends. online.js does the work; this is what it may use from here. */
 const ONLINE = makeOnline({
   esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
-  me: () => ({ name: S.name, sport: S.sport, goofy: S.goofy, poles: polesOn(), run: S.run || 'laps', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
+  me: () => ({ name: S.name, sport: S.sport, goofy: S.goofy, poles: polesOn(), run: W?.currentRun() || S.run || 'laps', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
   dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }),
-  riding: () => view === 'ride', paused: () => paused, run: r => { if (W && r !== (S.run || 'laps')) { S.run = W.setRun(r); S.spot = ''; save(); } },
+  riding: () => view === 'ride', paused: () => paused, run: r => { if (W && r !== (W?.currentRun() || S.run || 'laps')) { S.run = W.setRun(r); S.spot = ''; save(); } },
   ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); }, clear: () => clearPads(),
   sheet: h => { const resume = view === 'ride' && !paused; if (view === 'ride') setPaused(true); openSheet(h); sheet.addEventListener('close', () => { if (view === 'ride' && resume) setPaused(false); }, { once: true }); }
 });
@@ -126,7 +126,7 @@ async function start3d() {
   try {
     const m = await import('./world.js'); const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    W = m.makeWorld($('canvas'), { hud, taped, run: S.run, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, taped, run: new URLSearchParams(location.search).get("park")==="bigsnow"?"bigsnow":S.run, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     sync3d(); window.lapsReady = true; ONLINE.ready();
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
@@ -361,9 +361,47 @@ function toggleRec(){
 }
 function watch(id=''){wanted=id;location.hash='replay';}
 $('recDot').onclick=toggleRec;$('recWatch').onclick=()=>watch(lastTake);
+// Local, opt-in playtest log. No profile, contact details or clips.
+function parkReview(p){
+  const key='laps-park-reviews-v1';
+  let log=[];
+  try{const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved))log=saved;}catch{}
+  const course=W.currentRun(), names=W.features().map(f=>f.name);
+  const summary={course,version:1,sport:p.board?'board':'ski',assist:p.level,
+    start:p.startLine||'Course',seconds:+p.time.toFixed(2),topKmh:Math.round(p.stats.top*3.6),
+    falls:p.stats.falls,rails:p.stats.rails,tricks:p.stats.tricks};
+  const pick=(id,title,values)=>`<label>${title}<select id="${id}">${values.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`;
+  openSheet(`<div class="rideSettings"><div class="brand"><h2>Review this run</h2><button data-shut>Done</button></div>
+    <p>${esc(W.runs()[course])} · ${esc(summary.start)} · ${summary.topKmh} km/h peak</p>
+    ${pick('rpFeature','Section',['Whole run',...new Set(names)])}
+    ${pick('rpExperience','Have you ridden here?',['Yes','No'])}
+    ${pick('rpSpeed','Speed',['Unsure','Too slow','Feels right','Too fast'])}
+    ${pick('rpSpacing','Feature spacing',['Unsure','Too close','Feels right','Too far apart'])}
+    ${pick('rpAir','Airtime',['Unsure','Too short','Feels right','Too long'])}
+    <label>What would you change?<textarea id="rpText" rows="3" maxlength="700" placeholder="Describe the approach, contact or runout"></textarea></label>
+    <p id="rpStatus" role="status">Stored on this device only. Export to share your notes.</p>
+    <div class="row"><button class="main" id="rpSave">Save review</button><button id="rpExport">Export JSON</button></div></div>`);
+  const download=$('rpExport'),saveReview=$('rpSave');
+  download.disabled=!log.length;
+  saveReview.onclick=()=>{
+    const entry={...summary,at:new Date().toISOString()};
+    for(const field of ['Feature','Experience','Speed','Spacing','Air','Text'])entry[field.toLowerCase()]=$('rp'+field).value;
+    log.push(entry);
+    download.disabled=false;saveReview.disabled=true;
+    try{localStorage.setItem(key,JSON.stringify(log));$('rpStatus').textContent='Saved locally · '+log.length+' reviews available';}
+    catch{$('rpStatus').textContent='Storage unavailable. Export before closing.';}
+  };
+  download.onclick=()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(log,null,2)],{type:'application/json'}));
+    a.download='laps-park-reviews.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  };
+}
+
 function drawFinish(p){
   const s=p.stats, rows=[['Points',p.points],['Time',Math.floor(p.time/60)+':'+String(Math.floor(p.time%60)).padStart(2,'0')],['Top speed',Math.round(s.top*3.6)+' km/h'],['Longest air',s.air.toFixed(1)+' s'],['Tricks',s.tricks],['Rails',s.rails]];
-  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}<div class="row">${lastTake?'<button id="rewatch" class="main">Watch and edit</button>':''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button><button id="toTricks">Learn a trick</button></div>`;
+  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}<div class="row">${lastTake?'<button id="rewatch" class="main">Watch and edit</button>':''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button><button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
+  $('ratePark').onclick=()=>parkReview(p);
   if(lastTake)$('rewatch').onclick=()=>watch(lastTake);
   $('again').onclick=()=>{clearPads();W.resetRun();};
   $('toTricks').onclick=()=>location.hash='tricks';
@@ -418,9 +456,13 @@ const canFill=!!document.documentElement.requestFullscreen&&document.fullscreenE
 const handOver=next=>{const was=goOn;goOn=false;shut();setTimeout(()=>next(was));};
 const MENU={
   online:ONLINE.menu,
-  mountain:{title:'Mountain',note:()=>W?.runs()[S.run||'laps']||'',
-    html:()=>`${W?choose('run','Run',W.runs(),S.run||'laps'):''}<small>${esc(W?.credit())}</small>
-      ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small>`},
+  mountain:{title:'Mountain',note:()=>W?.runs()[W.currentRun()]||'',
+    html:()=>`${W?choose('run','Run',W.runs(),W.currentRun()):''}<small>${esc(W?.credit())}</small>
+      ${W?.currentRun()==='bigsnow'?'<div id="indoorLines"><div class="row"><button data-lane="5">A · Progression</button><button data-lane="-5">B · Steel</button><button data-lane="0">Open lane</button></div></div>':''}
+      ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small>`,
+    wire:root=>root.querySelectorAll('[data-lane]').forEach(b=>b.onclick=()=>{
+      goOn=true;W.resetRun('',0,false,+b.dataset.lane);shut();
+    })},
   rider:{title:'Rider',note:()=>S.sport==='board'?'Snowboard':'Skis',
     html:()=>{
       const p=W?.stats(), board=S.sport==='board', free=!!p&&!p.fix&&(p.foot||p.surface==='snow'&&p.v<1.2), off=free?'':'disabled';
