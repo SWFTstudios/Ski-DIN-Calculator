@@ -1,0 +1,43 @@
+/* Split screen: a pane each, and one panel for the lobby, the pause and the results. Sizes follow the pane, so they read from the sofa. */
+#party{position:fixed;inset:0;z-index:15;pointer-events:none;color:#fff;font-family:Archivo,system-ui;user-select:none;-webkit-user-select:none}#party[hidden]{display:none}
+body.split{--panel:clamp(320px,26vw,520px)}
+body.split .dock,body.split #labels,body.split #v-ride>:not(#crewCount){display:none!important}
+body.split #crewTags{display:none}
+#panes{position:absolute;inset:0;overflow:hidden}
+body.splitPanel #panes,body[data-view=ride].splitPanel #stage{right:var(--panel)}
+.pane{position:absolute;container-type:size;overflow:hidden;box-shadow:inset 0 0 0 1px #14181b,inset 0 5px 0 var(--c)}
+.pane p{margin:0}
+.pane .who,.pane .pace{position:absolute;top:calc(5px + 2.5cqmin);padding:1.2cqmin 2.6cqmin;border-radius:10px;background:#14181bd9;font-size:max(15px,4cqmin);font-weight:700;font-variant-numeric:tabular-nums}
+.pane .who{left:2.5cqmin;display:flex;gap:.8em;max-width:62%}.pane .who b{color:var(--c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pane .pace{right:2.5cqmin;font-weight:600}
+.pane .does,.pane .called{position:absolute;left:4%;right:4%;text-align:center;text-shadow:0 1px 2px #14181b,0 0 10px #14181bcc}
+.pane .does{bottom:9cqmin;font-size:max(17px,5cqmin);font-weight:700}
+.pane .called{top:20%;font-size:max(19px,6cqmin);font-weight:800}
+.pane .tip{position:absolute;left:50%;bottom:4.5cqmin;width:min(46cqw,320px);height:10px;margin-left:calc(min(46cqw,320px)/-2);border-radius:5px;background:#14181bd9}
+.pane .tip[hidden]{display:none}.pane .tip i{position:absolute;left:calc(50% + var(--tip,0%));top:-5px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#7ee08a;border:2px solid #14181b}
+.pane .tip[data-state=ok] i{background:#f2b84b}.pane .tip[data-state=bad] i{background:#ff6a55}
+.pane .tags span{position:absolute;left:0;top:0;padding:1px 8px;border-radius:7px;background:#14181bcc;border-bottom:3px solid var(--c);font-size:max(13px,2.6cqmin);font-weight:600;white-space:nowrap}.pane .tags [hidden]{display:none}
+.pane .dresser{display:none;position:absolute;left:50%;bottom:4%;translate:-50% 0;width:min(92%,330px);gap:8px;padding:12px;border-radius:12px;background:#14181bf0;text-align:center;pointer-events:auto}
+.splitPanel .pane .does{display:none}
+.dresser small{color:#c3ccd2;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dresser div{display:flex;gap:8px;align-items:center;justify-content:center}.dresser strong{flex:1;font-size:17px;line-height:1.2}
+.dresser button{min-height:44px;min-width:44px;border:1px solid #ffffff3d;border-radius:8px;background:#2a3237;color:#fff}
+body.splitLobby .pane .dresser{display:grid}
+@container(max-height:440px){body.splitLobby .pane .dresser{display:flex;flex-wrap:wrap;justify-content:center;width:max-content;max-width:96%;gap:6px;padding:6px;bottom:3%}.dresser small{display:none}.dresser div{gap:6px}.dresser strong{min-width:6.5em;font-size:15px}.pane .dresser button{min-height:40px;min-width:40px;padding:0 10px;font-size:14px}}
+#partyCount{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-weight:800;font-size:clamp(110px,24vmin,320px);font-stretch:115%;text-shadow:0 4px 0 #14181b,0 0 30px #14181b99}#partyCount[hidden]{display:none}
+#partyPanel{display:none;position:absolute;right:0;top:0;bottom:0;width:var(--panel);box-sizing:border-box;overflow-y:auto;padding:26px 24px;background:#14181b;color:#eef1f2;color-scheme:dark;pointer-events:auto;align-content:start;gap:14px;font-size:16px;line-height:1.45}
+body.splitPanel #partyPanel{display:grid}
+#partyPanel h2{margin:0;font-size:32px;line-height:1.1;font-weight:800}#partyPanel h3{margin:0;font-size:18px}#partyPanel p{margin:0}
+#partyPanel .soft{color:#b4bfc5;font-size:15px}#partyPanel .note{padding:10px 12px;border-radius:8px;background:#46535a}
+#partyPanel button{min-height:46px;border:1px solid #3d484e;border-radius:8px;background:#232a2e;color:#eef1f2}#partyPanel>button{width:100%}
+#partyPanel .main{min-height:58px;border:0;background:#c62a1c;color:#fff;font-size:20px;font-weight:700}
+#partyPanel .join{display:grid;gap:10px;padding:14px 0;border-block:1px solid #3d484e}
+#partyPanel .scan{display:grid;grid-template-columns:minmax(130px,46%) 1fr;gap:14px;align-items:center}#partyPanel .scan svg{display:block;width:100%;border-radius:8px}#partyPanel .scan b{display:block}
+#partyPanel .code{font-size:20px;letter-spacing:.1em;color:#f2b84b;user-select:all;-webkit-user-select:all}
+#partyPanel label{display:grid;gap:6px;font-weight:600}#partyPanel select{min-height:46px;width:100%}
+#partyPanel ol{margin:0;padding:0;list-style:none}#partyPanel li{display:flex;justify-content:space-between;padding:8px 0 8px 12px;border-left:6px solid var(--c);margin-bottom:6px;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+#partyPanel .row{display:flex;flex-wrap:wrap;gap:8px}#partyPanel .row button{flex:1 1 auto;padding:6px 12px}
+#partyPanel :focus-visible{outline:3px solid #f2b84b;outline-offset:2px}
+/* Not wide enough for a panel at the side: it goes underneath */
+@media(max-width:899px){body.splitPanel #panes,body[data-view=ride].splitPanel #stage{right:0;bottom:48dvh;height:auto}#partyPanel{top:auto;left:0;width:auto;height:48dvh;padding:16px}}
+.menuPage h4{margin:8px 0 -8px;font-size:17px}.menuPage .row:has(#padCode){display:flex;gap:8px}.menuPage #padCode{flex:1;min-width:0;text-transform:uppercase}.menuPage #padCode::placeholder{text-transform:none}

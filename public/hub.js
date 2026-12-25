@@ -32,10 +32,10 @@ const st = id => S.status[id] || 0, sportTricks = () => all.filter(t => t.sport 
 /* Riding with friends. online.js does the work; this is what it may use from here. */
 const ONLINE = makeOnline({
   esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
-  me: () => ({ name: S.name, sport: S.sport, goofy: S.goofy, poles: polesOn(), run: W?.currentRun() || S.run || 'laps', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
+  me: () => PARTY.on ? PARTY.me() : ({ name: S.name, sport: S.sport, goofy: S.goofy, poles: polesOn(), run: W?.currentRun() || S.run || 'laps', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
   dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }),
   riding: () => view === 'ride', paused: () => paused, run: r => { if (W && r !== (W?.currentRun() || S.run || 'laps')) { S.run = W.setRun(r); S.spot = ''; save(); } },
-  ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); }, clear: () => clearPads(),
+  ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); PARTY.ride(); }, clear: () => clearPads(),
   sheet: h => { const resume = view === 'ride' && !paused; if (view === 'ride') setPaused(true); openSheet(h); sheet.addEventListener('close', () => { if (view === 'ride' && resume) setPaused(false); }, { once: true }); }
 });
 
@@ -131,7 +131,7 @@ async function start3d() {
     sync3d(); window.lapsReady = true; ONLINE.ready();
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
-const redraw = () => { if (W && view !== 'replay') { W.setMe(rider()); W.meTag.firstChild.textContent = S.name || 'You'; sync3d(); ONLINE.changed(); } };
+const redraw = () => { if (PARTY.on) return PARTY.refresh(); if (W && view !== 'replay') { W.setMe(rider()); W.meTag.firstChild.textContent = S.name || 'You'; sync3d(); ONLINE.changed(); } };
 
 /* ---------- pages ---------- */
 /* Distances in rider.js space. Short loops automatically stretch to a watchable duration. */
@@ -472,6 +472,7 @@ const canFill=!!document.documentElement.requestFullscreen&&document.fullscreenE
 const handOver=next=>{const was=goOn;goOn=false;shut();setTimeout(()=>next(was));};
 const MENU={
   online:ONLINE.menu,
+  party:{title:'Split screen',note:()=>PARTY.menu.note(),html:()=>PARTY.menu.html(),wire:()=>PARTY.menu.wire()},
   mountain:{title:'Mountain',note:()=>W?.runs()[W.currentRun()]||'',
     html:()=>`${W?choose('run','Run',W.runs(),W.currentRun()):''}<small>${esc(W?.credit())}</small>
       ${W?.currentRun()==='bigsnow'?'<div id="indoorLines"><div class="row"><button data-lane="5">A · Progression</button><button data-lane="-5">B · Steel</button><button data-lane="0">Open lane</button></div></div>':''}
@@ -645,7 +646,7 @@ function drawGuest() { // someone's public profile
   $('v-u').innerHTML = `<h1>${esc(u.name || h)}</h1><p class="soft">@${esc(u.handle)}. ${u.sport === 'ski' ? 'Skier' : 'Snowboarder'}${l ? ', ' + LEVELS[l].toLowerCase() : ''}</p>${stats(u.sport, u.status)}<h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Nothing landed yet.</p>'}${u.clips?.length ? `<h2>Clips</h2>${clipGrid(u.clips.map(online))}` : ''}${rows.length ? `<h2>Setup</h2><dl class="facts">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : ''}${SAFETY.profile()}`; }
 function openGuest(h) { guest = null; guestH = h; ACCOUNT.profile(h).then(r => r.ok ? r : r.status === 404 ? false : undefined, () => undefined).then(r => { if (guestH !== h) return; guest = r; if (view === 'u') { drawGuest(); redraw(); } }); }
 const draw = { ride: drawRide, replay: () => {}, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest };
-function route() { if(view==='ride')clearPads();if(camPanel.open){camResume=false;camPanel.hide();} if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
+function route() { if(view==='ride')clearPads(); if(PARTY.on&&location.hash!=='#ride')PARTY.leave();if(camPanel.open){camResume=false;camPanel.hide();} if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
   $('timeline').value=0;
   document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed','false'));
   $('legend').hidden=true;document.body.classList.remove('tallStudy');document.querySelector('[data-cam=tall]').textContent='Tall';
@@ -797,8 +798,8 @@ function readSetups(){
   keys.oneHand(keySet.one);padSets.clear();drawKeys();
 }
 /* Controllers. The browser only tells you when asked, so ask once a frame while one is connected. */
-const reader=makePadReader(thumbAxes), padSets=new Map(), PADPLAY=Object.keys(SETUPS.DO).filter(a=>SETUPS.DO[a][1]), ARROW=['gUp','gDown','gLeft','gRight'];
-let padOn=false, padAt=-1, padLoop=0, padWas=[], navAt=0, navWay='', navHeld=true;
+const reader=makePadReader(thumbAxes), padSets=new Map(), padPlay=makePadPlay(padKeys);
+let padOn=false, padAt=-1, padLoop=0, navAt=0, navWay='', navHeld=true;
 const allPads=()=>{try{return [...navigator.getGamepads?.()||[]].filter(p=>p?.connected&&(p.axes.length||p.buttons.length));}catch{return [];}};
 function padInfo(p){let i=padSets.get(p.id);if(!i){const who=SETUPS.identify(p), setup=CONTROLS.padSetup(who);padSets.set(p.id,i={who,setup,names:SETUPS.names(setup)});}return i;}
 // The one touched last is the one in use.
@@ -806,9 +807,10 @@ function pad(){const all=allPads(), p=all.find(p=>p.index===padAt)||all[0];retur
 const names=()=>padOn&&pad()?.names||keyNames;
 function usePad(on){if(on===padOn)return;padOn=on;keys.clear();padKeys.clear();keyDown.clear();document.body.classList.toggle('padOn',on);if(on)setKeys(true);drawKeys();}
 function padTick(){
+  if(PARTY.on){PARTY.poll();return;}
   if(document.hidden)return;
   const all=allPads();let touched=false;
-  for(const p of all)if(reader.moved(p)&&!touched){touched=true;if(p.index!==padAt){padAt=p.index;reader.forget();padWas=[];if(CONTROLS.showing()&&!CONTROLS.listening())CONTROLS.draw();}}
+  for(const p of all)if(reader.moved(p)&&!touched){touched=true;if(p.index!==padAt){padAt=p.index;reader.forget();padPlay.forget();if(CONTROLS.showing()&&!CONTROLS.listening())CONTROLS.draw();}}
   const now=pad();if(!now)return;
   if(CONTROLS.listening()){CONTROLS.hear(now.pad);reader.read(now.pad,now.setup);reader.hush();navHeld=true;return;}
   const p=W?.stats(), read=reader.read(now.pad,now.setup,p,S.steering);
@@ -823,14 +825,7 @@ function padTick(){
     if(!SETUPS.DO[a][1]){if(a==='pause')rideOptions();else doKey[a]();if(sheet.open||paused)return;}
   }
   if(paused)return;
-  padKeys.oneHand(now.setup.one);padKeys.tilt(...read.body);
-  const want=new Set([...read.down,...read.grab]), held=padWas.length>0;
-  if(!now.setup.one||read.grab.length)for(const a of PADPLAY){
-    if(['push','brake','left','right'].includes(a))continue;
-    const code=SETUPS.DO[a][1], dir=ARROW.includes(a);
-    if(want.has(a)&&!padKeys.held(code)){if(dir&&held)padKeys.swing(code);else padKeys.press(code);}else if(!want.has(a)&&padKeys.held(code))padKeys.lift(code);
-  }else for(const a of ['pop','tweak','rodeoL','rodeoR','nose','tail']){const code=SETUPS.DO[a][1];if(want.has(a))padKeys.press(code);else if(padKeys.held(code))padKeys.lift(code);}
-  padWas=read.grab;
+  padPlay.step(now.setup,read);
 }
 /* The menu from the sofa: d-pad or steering moves, the bottom button picks, the right one goes back. */
 function padMenu(now,read){
@@ -866,21 +861,31 @@ function moveFocus(way){
 function watchPads(){if(padLoop||!allPads().length)return;const go=()=>{if(!allPads().length){padLoop=0;return;}if(paused||sheet.open||view!=='ride'||!W)padTick();padLoop=requestAnimationFrame(go);};padLoop=requestAnimationFrame(go);}
 const padPage=()=>{if(sheet.open&&menuPage==='controller'&&!CONTROLS.listening())CONTROLS.draw();};
 addEventListener('gamepadconnected',e=>{
-  watchPads();padPage();
+  watchPads();if(PARTY.on)return;padPage();
   if(view==='ride'&&W&&!paused)Object.assign(W.stats(),{msg:padInfo(e.gamepad).who.name+' connected',ttl:2.4});
 });
 addEventListener('gamepaddisconnected',e=>{
+  if(PARTY.on){PARTY.unplugged(e.gamepad.index);return;}
   if(e.gamepad.index===padAt||!allPads().length){
-    const playing=padOn;padAt=-1;reader.forget();padWas=[];usePad(false);
+    const playing=padOn;padAt=-1;reader.forget();padPlay.forget();usePad(false);
     if(CONTROLS.listening()&&menuPage==='controller')CONTROLS.forget();
     if(playing){setKeys(desk&&!S.pads);if(view==='ride'&&!paused&&!sheet.open&&!camPanel.open){menuPage='controller';rideOptions();}}
   }
   padPage();
 });
+/* Split screen. party.js runs the lobby and hands everyone's controls to their own rider. */
+const PARTY=makeParty({
+  esc, world:()=>W, kits:KITS, online:ONLINE, rider, handOver:next=>handOver(next), pause:v=>setPaused(v), camera:()=>S.cam||'mid', steering:()=>S.steering,
+  me:()=>({name:S.name,sport:S.sport,goofy:S.goofy,poles:polesOn(),look:{...pickWear(S),kit:S.kit,wear:WARDROBE.clean(S.wear)}}), colours:k=>pickWear({skin:BLANK.skin,...KITS[k]}),
+  dress:c=>({sport:c.sport,goofy:c.goofy,poles:c.poles,...lookOf(dressed({...pickWear(BLANK),...c.look}))}),
+  run:v=>{S.run=W.setRun(v);S.spot='';save();}, back:()=>{W.setMe(rider());W.view(S.cam||'mid');clearPads();setPaused(false);},
+  pads:()=>allPads(), pad:()=>padOn?pad()?.pad:null, padInfo, keyFor:c=>Object.hasOwn(keyFor,c)?keyFor[c]:'', menuKey:()=>pad()?.names.pause||'The menu button'
+});
 let tabbed=false; // only someone moving through the buttons with Tab wants Space to press one
 addEventListener('keydown',e=>{
   if(e.key==='Tab'&&!(view==='ride'&&!sheet.open&&keyFor.Tab))tabbed=true;
   if(view!=='ride'||!W||sheet.open||camPanel.open)return;
+  if(PARTY.on){if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&PARTY.press(e,true))e.preventDefault();return;}
   if(e.metaKey||e.ctrlKey||e.altKey){clearPads();return;} // the browser keeps its own shortcuts, and may never send the key-up
   const does=Object.hasOwn(keyFor,e.code)?keyFor[e.code]:'', play=does&&SETUPS.DO[does][1], act=does&&!play?does:'', on=e.target.closest?.('button,a,input,select');
   if(!play&&!act||tabbed&&['Space','Enter'].includes(e.code)&&on&&!pads.includes(on))return;
@@ -890,6 +895,7 @@ addEventListener('keydown',e=>{
   if(act)doKey[act]();else if(!paused){keyDown.add(e.code);keys.press(play);}
 });
 addEventListener('keyup',e=>{
+  if(PARTY.on){PARTY.press(e,false);return;}
   const code=SETUPS.DO[keyFor[e.code]]?.[1], held=keyDown.delete(e.code);
   if(!held&&!(e.code==='Space'&&view==='ride'&&!tabbed&&!sheet.open))return;
   e.preventDefault();if(held&&![...keyDown].some(c=>SETUPS.DO[keyFor[c]]?.[1]===code))keys.lift(code); // two keys can share a job
@@ -904,7 +910,7 @@ $('cycleView').onclick=doKey.camera;
 const pads=[$('stick'),$('hop')],arrows=$('stick').querySelectorAll('b');
 let mouseGrab=null;
 function clearPads(){
-  mouseGrab=null;keys.clear();padKeys.clear();keyDown.clear();reader.hush();padWas=[];W?.cancel();
+  PARTY.clear();mouseGrab=null;keys.clear();padKeys.clear();keyDown.clear();reader.hush();padPlay.forget();W?.cancel();
   for(const pad of pads){
     if(pad.pid!==null && pad.hasPointerCapture(pad.pid))pad.releasePointerCapture(pad.pid);
     pad.pid=null;pad.loading=false;pad.classList.remove('pressed');pad.firstElementChild.style.transform='';
@@ -949,7 +955,7 @@ pads.forEach((pad,i)=>{
 const slopeCanvas=$('canvas');
 slopeCanvas.addEventListener('contextmenu',e=>{if(view==='ride')e.preventDefault();});
 slopeCanvas.addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='mouse'||e.button!==2||view!=='ride'||!W||paused||W.stats().foot)return;
+  if(e.pointerType!=='mouse'||e.button!==2||view!=='ride'||PARTY.on||!W||paused||W.stats().foot)return;
   e.preventDefault();e.stopImmediatePropagation();
   mouseGrab={id:e.pointerId,x:e.clientX,y:e.clientY};
   slopeCanvas.setPointerCapture(e.pointerId);W.load(0,0);
@@ -1007,7 +1013,7 @@ start3d().then(() => { $('demoBar').hidden = view !== 'trick' || !W; drawStill()
    you come back to it. If you are in the middle of something you get a button; otherwise it just starts the new one. */
 if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
   let newer=false, checked=false, looked=Date.now();
-  const busy=()=>view==='replay'||sheet.open||W?.record()!=null||!!ONLINE.code;
+  const busy=()=>view==='replay'||sheet.open||W?.record()!=null||!!ONLINE.code||PARTY.on;
   const start=async()=>{if(W?.record()!=null){W.record(false);await new Promise(ok=>setTimeout(ok,500));}location.reload();};
   const look=()=>{if(Date.now()-looked<60000)return;looked=Date.now();checked=true;navigator.serviceWorker.getRegistration().then(r=>r?.update()).catch(()=>{});};
   $('newer').onclick=start;
