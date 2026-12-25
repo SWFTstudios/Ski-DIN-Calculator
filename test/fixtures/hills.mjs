@@ -5,10 +5,10 @@ import {makeCourse,RUNS} from '../../public/course.js';
 import {spawn,advance} from '../../public/freeride.js';
 import './load-runs.mjs';
 export const go=(course,s,x,v,level='advanced')=>{const p=Object.assign(spawn(course,s,x),{going:true,v,level,grade:course.pitch(s)});p.vy=v*p.grade/Math.hypot(1,p.grade);return p;};
-export function checkHill(name,fall,low,high){
+export function checkHill(name,fall,low,high,fast=34,long=200,off=6){
   const c=makeCourse(RUNS[name]), bare=makeCourse({...RUNS[name],features:[]});
   // How fast the bare hill has you going at each metre, standing up in a straight line.
-  const speed=[];{const p=go(bare,4,0,2);for(let t=0;!p.done&&t<200;t+=1/120){advance(p,bare,1/120);speed[p.s|0]??=p.v;}}
+  const speed=[];{const p=go(bare,4,0,2);for(let t=0;!p.done&&t<long;t+=1/120){advance(p,bare,1/120);speed[p.s|0]??=p.v;}}
   const at=s=>{while(speed[s|0]===undefined)s--;return speed[s|0];};
   test(name+': the hill keeps its measured drop and steepness',()=>{
     const drop=c.base(0)-c.base(c.finish);assert.ok(Math.abs(drop-fall)<3,'drop '+drop);
@@ -23,8 +23,8 @@ export function checkHill(name,fall,low,high){
     for(let s=0;s<c.finish;s+=5)assert.ok(Math.abs(c.bend(s))<.37,'bend at '+s);
   });
   test(name+': the bare hill carries you to the finish without a fall',()=>{
-    for(const x of [-6,0,6]){const p=go(bare,4,x,2);let t=0;for(;!p.done&&t<200;t+=1/120)advance(p,bare,1/120);
-      assert.ok(p.done,'stuck at '+p.s);assert.equal(p.stats.falls,0);assert.ok(Math.max(...speed.filter(Boolean))<34);}
+    for(const x of [-off,0,off]){const p=go(bare,4,x,2);let t=0;for(;!p.done&&t<long;t+=1/120)advance(p,bare,1/120);
+      assert.ok(p.done,'stuck at '+p.s);assert.equal(p.stats.falls,0);assert.ok(Math.max(...speed.filter(Boolean))<fast);}
   });
   test(name+': every jump fits the speed of the hill, and every rail can be ridden',()=>{
     for(const f of c.features.filter(f=>f.kind!=='roller')){
