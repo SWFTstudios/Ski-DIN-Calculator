@@ -258,7 +258,7 @@ export const STEEP={
   width:[[0,30],[60,36],[500,38],[700,36],[880,36],[940,50],[1030,60]],
   features:[
     hit('First drop','M',196,7,1.4,12,12,42,6),hit('First roll','S',196,-7,.8,8,8,34,6),
-    hit('Star booter','L',396,0,2,14,17,48,8),
+    {...hit('Star booter','L',396,0,3.8,18,28,34,8),deck:3.8}, // about 2.1 s in the air with a clean pop, like the big jumps in our reference footage
     {kind:'roller',name:'Headwall roller',s:540,x:0,h:.7,long:26,count:1,width:20,soft:3}
   ],
   decor:{

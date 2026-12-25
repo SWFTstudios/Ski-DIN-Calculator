@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {makeCourse,RUNS} from '../public/course.js';
-import {spawn,advance} from '../public/freeride.js';
+import {spawn,advance,pop} from '../public/freeride.js';
 // Name, measured drop, and the flattest and steepest the middle of the trail may be over 20 m, in degrees.
 const HILLS=[['payday',382,2,21],['dreammaker',442,-5,31],['superstar',361,12,30]];
 const go=(course,s,x,v,level='advanced')=>{const p=Object.assign(spawn(course,s,x),{going:true,v,level,grade:course.pitch(s)});p.vy=v*p.grade/Math.hypot(1,p.grade);return p;};
@@ -51,4 +51,11 @@ test('Killington keeps its superpipe walls, with nothing built between them',()=
 });
 test('Terrain files are served and saved for offline use',()=>{
   for(const [name] of HILLS)for(const f of ['src/worker.js','public/sw.js'])assert.ok(readFileSync(f,'utf8').includes(`'/${name}.js'`),f);
+});
+test('Popped at the speed the hill gives, the Star booter holds you up for about as long as a real big jump',()=>{
+  const c=makeCourse(RUNS.superstar), f=c.features.find(f=>f.name==='Star booter'), s=f.s-170, g=c.pitch(s);
+  const p=Object.assign(spawn(c,s,f.x),{going:true,v:8,vy:8*g/Math.hypot(1,g),level:'advanced',grade:g});
+  while(p.surface==='snow'||p.s<f.s+f.lip-1){if(p.surface==='snow'&&p.lipIn!==null&&p.lipIn<.05){p.crouch=.8;pop(p,c);}advance(p,c,1/120);}
+  let t=0;while(p.surface==='air'){advance(p,c,1/120);t+=1/120;}
+  assert.ok(t>2&&t<2.5,t);assert.equal(p.stats.falls,0);assert.ok(p.s<f.s+f.end);
 });
