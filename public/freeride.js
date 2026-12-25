@@ -1017,10 +1017,10 @@ export function animateRide(p,r,course){
   pose.vibration=board?[p.ripple]:p.runners.map(a=>a.y);
   pose.pitch=[0,0];
   /* A hockey stop: the skis go across the hill, the hips drop back over the uphill edges and the chest and hands stay facing down it. */
-  const dig=across*(board?.2:.46)*clamp(p.v/7,.3,1), swim=p.sink*.22*Math.sin(p.sway*1.35)*clamp(p.v/8,0,1);
+  const dig=across*(board?.4:.64)*clamp(p.v/7,.3,1), swim=p.sink*.22*Math.sin(p.sway*1.35)*clamp(p.v/8,0,1);
   if(!board&&across>.001){
     const round=Math.sign(p.slash)*(Math.cos(p.heading)<0?-1:1);
-    pose.wide+=.18*across;pose.twist-=.62*stop*(1-back);pose.lean+=.16*across;pose.arms+=.3*across;pose.flare=Math.max(pose.flare||0,.55*across);
+    pose.wide+=.18*across;pose.twist-=.62*stop*(1-back);pose.lean+=.1*across;pose.arms+=.3*across;pose.flare=Math.max(pose.flare||0,.55*across);
     pose.footZ[0]+=.07*round*across;pose.footZ[1]-=.07*round*across; // the uphill ski leads
   }
   if(!air&&course){

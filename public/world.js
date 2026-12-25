@@ -67,21 +67,22 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   /* snow spray and soft shadows */
   const PN = 1600, pp = new Float32Array(PN * 3).fill(-99), pv = Array.from({ length: PN }, () => [0, 0, 0, 0]), pgm = new THREE.BufferGeometry(); pgm.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const puff = new THREE.Points(pgm, new THREE.PointsMaterial({ map: flake(), color: '#ffffff', size: .3, transparent: true, opacity: .62, depthWrite: false }));
   // Snow in the air is a few soft puffs among a lot of fine grains. Each one has its own size and thins out as it falls.
-  const pk = new Float32Array(PN * 2); pgm.setAttribute('grain', new THREE.BufferAttribute(pk, 2));
-  puff.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 grain;varying float vThin;').replace('gl_PointSize = size;', 'gl_PointSize = size*grain.x;vThin=grain.y;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;').replace('#include <map_particle_fragment>', '#include <map_particle_fragment>\ndiffuseColor.a*=vThin;'); };
+  const pk = new Float32Array(PN * 3); pgm.setAttribute('grain', new THREE.BufferAttribute(pk, 3));
+  puff.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 grain;varying float vThin;varying float vShade;').replace('gl_PointSize = size;', 'gl_PointSize = size*grain.x;vThin=grain.y;vShade=grain.z;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;varying float vShade;').replace('#include <map_particle_fragment>', '#include <map_particle_fragment>\ndiffuseColor.a*=vThin;diffuseColor.rgb*=mix(vec3(.72,.8,.93),vec3(1.),vShade);'); };
   puff.frustumCulled = false; scene.add(puff); let pi = 0;
   function flake() { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(.35, '#ffffffb0'); g.addColorStop(1, '#ffffff00'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); }
   /* Snow thrown up at a point in the world, carried along by `vx,vz` and falling at the real rate. `deep` is how soft the snow is there
      (course.snow). Groomed snow is a thin fan of fine ice grains that drops at once. Cut-up snow throws lumps. Deep powder goes up as
      big soft clouds that hang behind you. `edge` spreads it along a line, for skis thrown sideways, and `fall` is how fast the hill drops. */
   const spray = (x, y, z, n, vx = 0, vz = 0, up = 1, deep = 0, edge = null, fall = 0) => {
-    const chop = 4 * deep * (1 - deep), puffs = .16 + .5 * deep * deep;
+    const chop = 4 * deep * (1 - deep), puffs = (edge ? .5 : .18) + .45 * deep * deep, fan = edge ? .5 * Math.hypot(vx, vz) : 0; // off a sideways edge it opens out like a fan
     for (let i = 0; i < n * 5; i++) {
-      pi = (pi + 1) % PN; const soft = Math.random() < puffs, lump = !soft && Math.random() < chop * .4, u = edge ? Math.random() * 2 - 1 : 0, wide = edge ? .18 : .5;
-      pk[pi * 2] = soft ? (.8 + Math.random() * .9) * (.85 + .9 * deep) : lump ? .2 + Math.random() * .24 : .07 + Math.random() * .13;
+      pi = (pi + 1) % PN; const soft = Math.random() < puffs, lump = !soft && Math.random() < Math.max(chop * .4, edge ? .45 : 0), u = edge ? Math.random() * 2 - 1 : 0, on = edge && soft ? 1.3 : 1, high = edge && !soft ? .85 : edge ? 1.05 + .2 * deep : 1, wide = edge ? .18 : .5;
+      pk[pi * 3 + 2] = edge || deep > .5 ? Math.random() ** 1.3 : .5 + Math.random() * .5; // the side of a cloud away from the sun is blue grey, and that is what shows against white snow
+      pk[pi * 3] = soft ? (.8 + Math.random() * .9) * ((edge ? 1.35 : .85) + (edge ? .4 : .9) * deep) : lump ? .2 + Math.random() * .24 : .07 + Math.random() * .13;
       pp.set([x + (edge ? edge[0] * u : 0) + (Math.random() - .5) * wide, y + .05, z + (edge ? edge[1] * u : 0) + (Math.random() - .5) * wide], pi * 3);
-      pv[pi] = [vx + (Math.random() - .5) * 1.8, up * (.8 + Math.random() * 1.7) * (lump ? .75 : 1) + fall, vz + (Math.random() - .5) * 1.8, (.35 + Math.random() * .4) * (soft ? 1 + 1.1 * deep : 1)];
+      pv[pi] = [vx * on + (Math.random() - .5) * 1.8 + (edge ? edge[0] * u * fan : 0), up * (.8 + Math.random() * 1.7) * (lump ? .75 : 1) * high + fall, vz * on + (Math.random() - .5) * 1.8 + (edge ? edge[1] * u * fan : 0), (.35 + Math.random() * .4) * (soft ? (edge ? 1.6 : 1) + (edge ? .5 : 1.1) * deep : 1), edge ? .75 - .3 * deep : .32 + .22 * deep * deep];
     } };
   const at = new THREE.Vector3(), demoSpray = (x, y, z, n) => { at.set(x, y, z); hill.localToWorld(at); spray(at.x, at.y, at.z, n, 0, .5); };
   /* The marks your skis leave. Two ribbons that forget their oldest end. */
@@ -185,18 +186,18 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     hud(P);
   }
   function effects(was){
-    const x=me.root.position.x,vz=P.v*Math.cos(P.turn)*.55,vx=P.v*Math.sin(P.turn)*.55;
+    const x=me.root.position.x,way=P.turn+Math.atan(course.bend(P.s)), vz=P.v*Math.cos(way)*.55,vx=P.v*Math.sin(way)*.55; // which way you are going in the world, bends included
     if(P.surface==='snow'&&P.v>1.4){
       const deep=P.soft, fall=Math.min(0,P.vy)*.6, fast=Math.min(1,P.v/12), across=Math.abs(P.slash), edge=Math.abs(P.edge), rest=P.brake*(1-across);
       // Sideways skis push a wall of snow ahead of them, off the whole length of the edge. The faster you were going, the higher it goes.
       if(across>.15){
-        const a=P.turn+stopAngle(P,me.board), half=me.half*.85, go=P.v*(1-.3*deep);
-        spray(x+Math.sin(P.turn)*.25,P.y,P.s+Math.cos(P.turn)*.25,Math.ceil(across*P.brake*(2+6*fast)),Math.sin(P.turn)*go,Math.cos(P.turn)*go,(.5+P.v*.12)*(1+.35*deep),deep,[Math.sin(a)*half,Math.cos(a)*half],fall);
+        const a=way+stopAngle(P,me.board), half=me.half*.85, go=P.v*(1-.3*deep);
+        spray(x+Math.sin(way)*.25,P.y,P.s+Math.cos(way)*.25,Math.ceil(across*P.brake*(3+8*fast)),Math.sin(way)*go,Math.cos(way)*go,(.7+P.v*.2)*(1+.3*deep),deep,[Math.sin(a)*half,Math.cos(a)*half],fall);
       }
       // Edges throw snow to the outside of the turn. A wedge pushes a little out of the way, low down.
       if(P.v>2&&(edge>.34-.2*deep||rest>.25))spray(x,P.y,P.s,Math.ceil((edge*2.4*(1+.6*deep)+rest*2.4)*fast),vx-Math.sign(P.edge)*2.6*edge,vz+rest,(1+.5*deep)*(1-.4*rest),deep,null,fall);
       // Deep snow never closes quietly: it boils up off the shins and trails behind you.
-      else if(deep>.45&&P.v>4&&Math.random()<fast)spray(x,P.y,P.s-.3,1,vx*.6,vz*.6,.7+.4*fast,deep,null,fall);
+      else if(deep>.45&&P.v>4&&Math.random()<fast)spray(x,P.y,P.s,3,vx*1.35,vz*1.35,.9+.7*fast,deep,null,fall);
       if(Math.abs(P.pivotRate)>1)spray(x,P.y,P.s,2,vx-P.pivotRate*.5,vz,.55,deep);
       // On the nose, the bent front of the skis pushes a little snow up where it digs in.
       if(!P.board&&P.press>.7&&Math.random()<P.v/14)spray(course.centre(P.s)+P.x,P.y,P.s,1,vx,vz*1.25,.45,deep);
@@ -349,7 +350,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
       }else aim(x + Math.sin(a)*r*Math.cos(e), y + Math.sin(e)*r, cz + Math.cos(a)*r*Math.cos(e), x, y, cz, 1);
       layout(s);
     }
-    for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; const soft = pk[i * 2] > .5, drag = Math.exp(-(soft ? 3.2 : .7) * dt); q[0] *= drag; q[2] *= drag; q[1] = q[1] * drag - (soft ? 4 : 9.8) * dt; if (soft) pk[i * 2] += dt * 1.6; pk[i * 2 + 1] = Math.min(1, q[3] * (soft ? 1.5 : 5)) * (soft ? .32 : .95); pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = pgm.attributes.grain.needsUpdate = true;
+    for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; const soft = pk[i * 3] > .5, drag = Math.exp(-(soft ? 3.2 : .7) * dt); q[0] *= drag; q[2] *= drag; q[1] = q[1] * drag - (soft ? 4 : 9.8) * dt; if (soft) pk[i * 3] += dt * 1.6; pk[i * 3 + 1] = Math.min(1, q[3] * (soft ? 1.5 : 5)) * (soft ? q[4] : .95); pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = pgm.attributes.grain.needsUpdate = true;
     hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = !hill.visible; far.position.copy(cam.position); far.rotation.y = 0;
     if (!still || f) { me.cloth(dt); if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r.root.visible && b.r.cloth(dt)); }
     me.root.getWorldPosition(feet); light.follow(feet);
