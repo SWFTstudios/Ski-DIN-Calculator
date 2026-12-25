@@ -294,6 +294,10 @@ export function makeRider(o) {
         to.x+=s*Math.abs(p.counter)*.07;
       }
       // Arms swing back to load and up through the pop, and drop when the snow comes up.
+      if(p.balance){
+        to.y+=s*p.balance*.12*H;
+        to.z-=s*p.balance*.10*H;
+      }
       if (p.swing) { to.y += .12 * H * p.swing; to.z += (p.swing > 0 ? .08 : .13) * H * p.swing; }
       const plant = p.plant ? p.plant[i] : 0; if (plant) to.addScaledVector(at(s * .02 * H, -.05 * H, .09 * H).sub(hip), plant);
       if (p.push) {

@@ -2,6 +2,7 @@
    s runs down the hill, x across it (positive is camera left), y is height. A rider on snow has a speed v along the
    skis and a direction `turn` away from straight down. In the air v is the level part of the speed and vy the rest.
    Small fixed steps (120 a second) keep contact with thin rails and sharp lips predictable. */
+import { moveBody, applyBody } from './motion.js';
 import { dial, grabInfo, orient, lay } from './rider.js';
 import { turnHead, poseHead } from './neck.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -23,6 +24,7 @@ export function spawn(course,s=0,x=0){
     s,x,y:course?course.height(s,x):0,v:0,vy:0,turn:0,rate:0,grade:0,load:1,lie:0,going:false,heading:0,yaw:0,pitch:0,spin:0,flip:0,
     surface:'snow',rail:null,slideTime:0,centerTime:0,review:null,reviewTime:0,settleYaw:0,pressure:0,padPressure:0,pressV:0,pressTime:0,loaded:0,
     pivotTurn:0,pivotRate:0,railFlight:null,float:false,swap:null,buzz:0,ripple:0,shock:0,
+    touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
     skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,railSupport:0,
     runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
     startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,buffer:0,cue:'',
@@ -411,6 +413,7 @@ function contact(p,course,rail,rideOn=false){
     p.reviewTime=4;
     p.slideTime=p.centerTime=0;
   }
+  p.touchAge=0;p.touchForce=miss||p.slip||rideOn?0:clamp(hit/5,.08,1.25);
   p.settleYaw=miss||p.slip?0:error;
   // Scrubbing across the travel direction sheds speed before alignment.
   const scrub=!rail&&!p.board&&p.level==='advanced'&&!miss&&!p.slip?
@@ -799,11 +802,12 @@ export function advance(p,course,seconds,board=false,poles=false){
     p.settleYaw*=Math.exp(-dt*14);
     tick(p,course,dt,board,poles);
     suspension(p,course,dt);
+    moveBody(p,dt);
     const air=p.surface==='air', tuck=p.way?0:Math.max(0,p.gas)*clamp((p.v-4)/5,0,1);
     // Legs: long just after the pop, folded in the middle of the air, reaching for the snow, then soaking up the hit.
     const bend=air?(p.popped&&p.airTime<.14?.04:.16+.34*clamp((p.airTime-.1)*4,0,1)*clamp(p.left*4,0,1)+(Math.abs(p.flip)>3?.3:0)):
-      .3+.36*tuck+.34*p.crouch*(1-.35*tuck)+.22*clamp(p.load-1,-.6,1.6)+.08*p.shock+.21*Math.abs(p.press)+.42*p.impact+.14*Math.abs(p.edge)+(p.rail?.16:0)+.12*p.brake+.35*p.down;
-    p.flex=follow(p.flex,clamp(p.fix?.98:p.foot?.1:p.windup?.06:bend,.05,.98),p.fix||p.foot?7:air||p.windup?17:13,dt);
+      .3+.36*tuck+.34*p.crouch*(1-.35*tuck)+.22*clamp(p.load-1,-.6,1.6)+.08*p.shock+.21*Math.abs(p.press)+.14*p.impact+p.absorb+.14*Math.abs(p.edge)+(p.rail?.16:0)+.12*p.brake+.35*p.down;
+    p.flex=follow(p.flex,clamp(p.fix?.98:p.foot?.1:p.windup?.06:bend-.095*p.prepare,.05,.98),p.fix||p.foot?7:air||p.windup?17:13,dt);
     p.arm=follow(p.arm,air||p.rail?.77:.35-.22*tuck,8,dt);
     if(!air)for(const id in p.holds)if((p.holds[id]=follow(p.holds[id],0,22,dt))<.004)delete p.holds[id];
     // Legs fold up under the hips in the air and reach down again to land.
@@ -953,6 +957,7 @@ export function animateRide(p,r,course){
     }
   }
   const bend=course?Math.atan(course.bend(p.s)):0, stop=board&&!air&&!rail?p.brake*clamp(p.v/2,0,1)*1.35*side*(Math.cos(p.heading)<0?-1:1):0; // a stop is always on the heels, facing down the hill
+  applyBody(p,pose);
   poseHead(p,pose,board,stop);
   r.pose(pose);
   if(air)orient(r,p.yaw,p.pitch,p.axis);else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);

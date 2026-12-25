@@ -1,7 +1,7 @@
 /* Records a ride as movement, not as pixels: every number, word and yes/no on the rider's state, up to 60 times a second.
    Played back, the same rider rides the same line, so a replay can be filmed from any camera at any speed.
    A minute takes about 2 MB. New fields in freeride.js are picked up by themselves as long as they are plain values, or a small object of plain values. */
-const SKIP=new Set(['runners','holds','rail','stats','approach','missed','nextRail','railFlight','takeoff','grabs','chain','windup','swap']);
+const SKIP=new Set(['capture','runners','holds','rail','stats','approach','missed','nextRail','railFlight','takeoff','grabs','chain','windup','swap']);
 const small=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const MOST=300; // seconds in one take
 
@@ -73,6 +73,8 @@ export function makePlayer(tr){
   const jump=(i,c,most)=>c>=0&&Math.abs(data[(i+1)*w+c]-data[i*w+c])>most;
   return (p,t,course)=>{
     if(!n)return false;
+    // Older takes have no motion channels. Clear any values from a previous take.
+    p.balanceArm=p.prepare=p.fold=p.absorb=0;
     let lo=0,hi=n-1;while(lo<hi){const m=(lo+hi+1)>>1;if(time[m]<=t)lo=m;else hi=m-1;}
     const i=lo, wi=wordAt(i), state=wordsOf(wi);
     let u=i<n-1?Math.min(1,Math.max(0,(t-time[i])/(time[i+1]-time[i]))):0;
