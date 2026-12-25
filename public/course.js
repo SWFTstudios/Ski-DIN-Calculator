@@ -277,6 +277,26 @@ export const MOUNTAIN={
   ]
 };
 
+/* ---------- STEEZ! Academy: a wide, gentle nursery slope ----------
+   The first 330 m are bare on purpose. Below them is one small jump, one bigger one, then two boxes and a rail, each with room to try again.
+   The lessons in academy.js know these places by name. */
+export const ACADEMY={
+  name:'STEEZ! Academy',
+  credit:'A made-up nursery slope for the lessons.',
+  length:820,finish:730,roughness:.25,ramp:8,
+  grade:[[-60,3],[4,6],[30,7.5],[660,7.5],[700,4],[735,1],[820,0]],
+  width:[[0,40],[60,46],[700,46],[740,60],[820,64]],
+  features:[
+    {kind:'jump',name:'First jump',size:'XS',s:360,x:0,h:.55,angle:10.5,table:3,land:18,width:8,step:3},
+    {kind:'jump',name:'Practice jump',size:'S',s:450,x:0,h:1.25,angle:18,table:7,land:28,width:7,step:7},
+    bar('Learner box',560,0,'#1b7fd1',[['down',8]],{w:1.4,box:true,h:.3}),
+    bar('Practice box',560,9,'#f2b21d',[['down',8]],{w:.6,box:true,h:.35}),bar('Practice rail',560,-9,'#e8452b',[['down',9]],{h:.4})
+  ],
+  decor:{title:'STEEZ! ACADEMY',lodge:'BASE LODGE',
+    signs:[[24,17,'ACADEMY','Go at your own pace','#1f7a43'],[338,14,'FIRST JUMP','Small and soft','#e07a12'],[430,14,'SPINS AND GRABS','A little more air','#1b46d1'],[540,16,'BOXES AND RAILS','Hold your balance','#e07a12'],[690,17,'SLOW DOWN','The end is just below','#1f7a43']],
+    guns:[80,300,520],nets:[]}
+};
+
 /* ---------- Freeway, Peak 8, Breckenridge: real ground, real metres ----------
    The hill, its bends and the halfpipe are measured (see tools/terrain.py). The jumps and rails are ours: nobody publishes the
    park crew's plans, so each one is sized for the speed this hill gives a rider who stands up and lets it run. */
@@ -531,7 +551,7 @@ const resort=r=>([id,,title,level,finish,fall,top,,side,kind,,size])=>({name:r.n
 const JOINS=Object.assign({},OLD_JOINS,...RESORTS.map(r=>r.joins)), SKIP=Object.assign({},OLD_SKIP,...RESORTS.map(r=>r.skip));
 const OWN={rukafis:RUKAFIS,rukavuosseli:RUKAVUOSSELI,rukapark:RUKAPARK,rukalong:RUKALONG};
 // Every trail by itself, from its own start to its own end.
-export const TRAIL={laps:MOUNTAIN,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),bigsnow:INDOOR};
+export const TRAIL={laps:MOUNTAIN,academy:ACADEMY,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),bigsnow:INDOOR};
 
 /* What you ride: from the top of the trail you pick, on through every trail below it, to the one finish at the foot of the mountain. */
 const LAST=new Map([...SLOPES,...TRAILS,...RESORTS.flatMap(r=>r.trails)].map(t=>[t[0],t]));
