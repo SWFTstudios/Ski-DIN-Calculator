@@ -21,7 +21,7 @@ const ahead=f=>f.s+f.off;
 export function spawn(course,s=0,x=0){
   return {level:'advanced',board:false,goofy:false,kg:84,tall:1,flick:false,gripTimer:0,approach:null,flex:.26,reach:0,airTime:0,sway:0,arm:.35,
     s,x,y:course?course.height(s,x):0,v:0,vy:0,turn:0,rate:0,grade:0,load:1,lie:0,going:false,heading:0,yaw:0,pitch:0,spin:0,flip:0,
-    surface:'snow',rail:null,pressure:0,padPressure:0,pressV:0,pressTime:0,loaded:0,
+    surface:'snow',rail:null,slideTime:0,centerTime:0,review:null,reviewTime:0,settleYaw:0,pressure:0,padPressure:0,pressV:0,pressTime:0,loaded:0,
     pivotTurn:0,pivotRate:0,railFlight:null,float:false,swap:null,buzz:0,ripple:0,shock:0,
     runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
     startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,buffer:0,cue:'',
@@ -373,11 +373,23 @@ function contact(p,course,rail,rideOn=false){
   const way=rail?0:p.turn, turn=p.yaw-p.startYaw;
   const snap=Math.round((p.yaw-way)/(rail?pi/2:pi))*(rail?pi/2:pi)+way;
   const allowed=(p.level==='beginner'?(rail?1.17:1.59):p.level==='intermediate'?(rail?.77:1.04):(rail?.58:.82))*(p.loose&&p.level!=='beginner'?.75:1);
+  // Measure before the simulation aligns the bases to the landing.
+  const error=p.yaw-snap;
   const flat=!rail && hit>(p.level==='advanced'?9.5:13);
   const miss=!p.slip&&(flat||Math.abs(snap-p.yaw)>allowed||Math.abs(wrap(p.pitch,2*pi))>(p.level==='advanced'?.75:1.05));
   const base=p.startYaw, rotation=Math.round((snap-base)*deg/90)*90, sw=Math.cos(base)<0, flips=Math.round(p.pitch/(2*pi));
   const st=p.stats;
   if(!rail){st.air=Math.max(st.air,p.airTime);if(p.takeoff)st.drop=Math.max(st.drop,p.s-p.takeoff.s);}
+  if(rail){
+    if(!p.fromRail){p.slideTime=0;p.centerTime=0;}
+    p.reviewTime=0;
+  }else if(p.fromRail||p.airTime>.35){
+    p.review={center:p.fromRail&&p.slideTime>0?Math.round(100*p.centerTime/p.slideTime):null,
+      error:Math.round(Math.abs(error)*deg),hit,miss:miss||p.slip};
+    p.reviewTime=4;
+    p.slideTime=p.centerTime=0;
+  }
+  p.settleYaw=miss||p.slip?0:error;
   p.v=along;p.grade=slope;p.vy=along*c*slope;p.load=clamp(1+hit*.28,1,4);
   if(miss){
     p.chain=[];p.bank=0;p.entry=0;p.v*=.45;p.impact=1;st.falls++;
@@ -404,7 +416,15 @@ function contact(p,course,rail,rideOn=false){
       if(!p.fromRail)p.before=Math.round((base-p.turn)/pi)*pi;
       // Where you land on the feature decides how steady the slide starts.
       const off=clamp((p.x-rail.x)/(rail.w/2+.3),-1,1);
-      p.tip=p.approach?.assisted?(p.approach.side||(Math.random()<.5?-1:1))*.12:off*.5+(Math.random()<.5?-.06:.06);p.tipV=p.approach?.assisted?0:clamp(drift*.45,-1.6,1.6);p.wob=Math.random()*6;
+      if(p.level==='advanced'){
+        // Repeatable entry. Lateral momentum and residual rotation disturb
+        // balance most when the feet land away from the rail centre.
+        p.tip=off*.62;
+        p.tipV=clamp(drift*.48+off*hit*.12+Math.sin(error)*Math.abs(p.spin)*.1,-2,2);
+        p.wob=(p.s-rail.s)*.45;
+      }else{
+        p.tip=p.approach?.assisted?(p.approach.side||(Math.random()<.5?-1:1))*.12:off*.5+(Math.random()<.5?-.06:.06);p.tipV=p.approach?.assisted?0:clamp(drift*.45,-1.6,1.6);p.wob=Math.random()*6;
+      }
       p.rail=rail;p.steady=0;if(!p.fromRail)st.rails++;
       if(p.grabbed)p.chain.push(p.grabbed);
       p.bank+=Math.abs(rotation)+airScore;
@@ -535,6 +555,10 @@ function grab(p,dt){
 const WOBBLE={beginner:[1.7,2.3,.35],intermediate:[3.6,1.9,.7],advanced:[6,1.5,1.1]};
 function balance(p,dt){
   const f=p.rail||p.railFlight.rail, [grow,damp,shake]=WOBBLE[p.level]||WOBBLE.beginner, thin=f.w>1.4?.35:f.w>.4?.8:1.15;
+  if(p.rail){
+    p.slideTime+=dt;
+    if(Math.abs(p.tip)<.3)p.centerTime+=dt;
+  }
   p.wob+=dt;
   // Loading an end with pop held, the stick is busy turning you, so your hips do the balancing. The faster you spin, the harder that gets.
   const busy=!!p.combo, easy=busy?.3:1;
@@ -724,6 +748,8 @@ export function advance(p,course,seconds,board=false,poles=false){
   const n=Math.ceil(seconds*120);
   for(let i=0;i<n;i++){
     const dt=seconds/n;
+    p.reviewTime=Math.max(0,p.reviewTime-dt);
+    p.settleYaw*=Math.exp(-dt*14);
     tick(p,course,dt,board,poles);
     suspension(p,course,dt);
     const air=p.surface==='air', tuck=p.way?0:Math.max(0,p.gas)*clamp((p.v-4)/5,0,1);
@@ -834,6 +860,13 @@ export function animateRide(p,r,course){
   // foot. The lower tip can hang below the top, unlike a press on snow.
   pose.crossRail=rail?Math.abs(lateral)*clamp(1-p.rail.w/1.3,0,1):0;
   pose.arms+=.22*Math.abs(weight);
+  // The upper body follows a correction more slowly than the feet.
+  if(rail&&!board){
+    const catchUp=clamp(p.tipV*.12,-.26,.26);
+    pose.tilt-=catchUp;
+    pose.arms+=Math.abs(catchUp)*.65;
+    pose.hipX-=catchUp*.09;
+  }
   pose.twist-=counter;
   pose.look+=counter*1.4+m.lead*.7;
   pose.twist+=m.lead;
@@ -870,7 +903,7 @@ export function animateRide(p,r,course){
   const bend=course?Math.atan(course.bend(p.s)):0, stop=board&&!air&&!rail?p.brake*clamp(p.v/2,0,1)*1.35*side*(Math.cos(p.heading)<0?-1:1):0; // a stop is always on the heels, facing down the hill
   poseHead(p,pose,board,stop);
   r.pose(pose);
-  if(air)orient(r,p.yaw,p.pitch,p.axis);else r.spin.rotation.set(0,p.yaw+stop,0);
+  if(air)orient(r,p.yaw,p.pitch,p.axis);else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);
   lay(r,bend,p.lie,p.turn,(air?0:rail?-p.tip*.34:-lean)-1.15*sit*p.downSide);
   // Slide the equipment under the hips toward the contact patch as it loads.
   const shift=(board?.31:.225)*weight;

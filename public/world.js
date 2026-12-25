@@ -192,7 +192,18 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
       const x=me.root.position.x; let fov;
       if(view==='eye'){firstPerson(cam,me,P,course,gaze,mem,real,steady);fov=(tall?96:80)+Math.min(1,P.v/24)*6;}
       else if(view==='action'){aimAction(cam,me,P,course,action,actionMem,mem,gaze,running||f?dt:0,{cut:snap,calm:steady,ground:mountain.ground});fov=cam.fov;}
-      else{const c=chase(view,P,course,mountain.ground,x,lastAir,gaze,tall,steady);aim(...c.eye,...c.at,snap||gaze.drag?1:1-Math.exp(-real*c.k));fov=c.fov;
+      else{const c=chase(view,P,course,mountain.ground,x,lastAir,gaze,tall,steady);
+        // Carry the rig with the rider. Smooth only the relative camera motion,
+        // otherwise at 20 m/s the skier can leave a side-on shot.
+        if(view==='filmer'&&!snap&&gaze.track){
+          const dx=x-gaze.track.x, dz=P.s-gaze.track.s;
+          cam.position.x+=dx;cam.position.z+=dz;look.x+=dx;look.z+=dz;
+          const dy=P.y-gaze.track.y;
+          cam.position.y+=dy*.78;look.y+=dy;
+        }
+        if(view==='filmer')gaze.track={x,s:P.s,y:P.y};
+        else gaze.track=null;
+        aim(...c.eye,...c.at,snap||gaze.drag?1:1-Math.exp(-real*c.k));fov=c.fov;
         const bank=(P.rail?P.tip*.026:P.edge*.047)*(view==='near'?1:view==='mid'?.65:.3);
         roll+=(bank-roll)*(1-Math.exp(-Math.max(0,real)*6));
         if(!steady)cam.rotateZ(roll+P.ripple*.12);
