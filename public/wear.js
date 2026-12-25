@@ -1,10 +1,11 @@
 /* Hats and extras: everything from the wardrobe that sits on top of the helmet, goggles and clothes in kit.js and body.js.
    Head sizes are in body heights before rider.js scales the head by .88. Extras are placed on the real surface of the jacket, so they fit any build. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import { V, clamp, mix, ease, put, sheet, join, shell, brim, lump, yoke } from './kit.js';
+import { of } from './stuff.js';
+import { V, clamp, mix, ease, put, sheet, join, shell, brim, lump, yoke, fabricOf } from './kit.js';
 const TAU = Math.PI * 2, dark = '#111315', shade = (c, k) => new THREE.Color(c).multiplyScalar(k);
 // A ball of fleece or fur
-const fluff = (r, amp = .12, seg = 18) => { const g = new THREE.SphereGeometry(r, seg, seg - 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / r, y = p.getY(i) / r, z = p.getZ(i) / r, k = 1 + amp * Math.sin(x * 9 + y * 5) * Math.sin(y * 11 + z * 4) * Math.sin(z * 9 + x * 3); p.setXYZ(i, x * r * k, y * r * k, z * r * k); } g.computeVertexNormals(); return g; };
+const fluff = (r, amp = .12, seg = 18) => { const g = new THREE.SphereGeometry(r, seg, seg - 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / r, y = p.getY(i) / r, z = p.getZ(i) / r, k = 1 + amp * Math.sin(x * 9 + y * 5) * Math.sin(y * 11 + z * 4) * Math.sin(z * 9 + x * 3); p.setXYZ(i, x * r * k, y * r * k, z * r * k); } g.computeVertexNormals(); return of('fleece', g); };
 const round = a => Math.abs(((a + Math.PI * 3) % TAU) - Math.PI) / Math.PI; // 0 at the front, 1 at the back
 const SX = .0735, SY = .092, SZ = .0815; // a soft hat follows the head closely
 const skull = (a, y, k = 1) => { const r = Math.sqrt(Math.max(0, 1 - (y / SY) ** 2)) * k; return [Math.sin(a) * SX * r, y, Math.cos(a) * SZ * r - .002]; };
@@ -36,7 +37,7 @@ const HATS = {
   trapper(c) {
     const fur = '#e6dcc8', crown = sheet(48, 12, (u, v) => { const a = u * TAU, y = mix(SY * 1.08, .028, 1 - Math.cos(v * Math.PI / 2)), r = Math.sin(v * Math.PI / 2) ** .75 * 1.1; return [Math.sin(a) * SX * r, y, Math.cos(a) * SZ * r - .003]; }, true);
     const roll = sheet(72, 10, (u, v) => { const a = u * TAU, b = v * TAU, back = ease((round(a) - .25) / .3), t = .0095 + .0022 * Math.sin(a * 19 + b * 2) * Math.sin(b * 3 + a * 7), h = mix(.017, .013, back); return [Math.sin(a) * (SX * 1.12 + Math.cos(b) * t), mix(.05, .022, back) + Math.sin(b) * h, Math.cos(a) * (SZ * 1.1 + Math.cos(b) * t) - .003]; }, false);
-    const l = [[crown, c], [roll, fur]];
+    const l = [[crown, c], [of('fleece', roll), fur]];
     for (const s of [1, -1]) l.push([put(fluff(1, .09, 20), s * .079, -.032, -.006, 0, 0, s * .1, .0135, .05, .036), fur], [put(lump(.008, .088, .056, 3), s * .0925, -.03, -.006, 0, 0, s * .1), c], [put(new THREE.CylinderGeometry(.0016, .0016, .04, 5), s * .088, -.095, 0), dark]);
     return l;
   },
@@ -79,7 +80,8 @@ const HATS = {
   }
 };
 export const soft = look => ['prop', 'beanie', 'pom', 'cap', 'bucket', 'trapper'].includes(look.hat);
-export function hat(H, look) { const f = HATS[look.hat], l = f && f(look.helmet, look); return l ? join(l).scale(H, H, H) : null; }
+const MADE = { beanie: 'knit', pom: 'knit', prop: 'knit', cap: 'canvas', bucket: 'denim', trapper: 'leather', ears: 'fleece', mohawk: 'fleece', dino: 'fleece', bunny: 'fleece' };
+export function hat(H, look) { const f = HATS[look.hat], l = f && f(look.helmet, look); return l ? join(l, MADE[look.hat] || fabricOf(look)).scale(H, H, H) : null; }
 
 /* ---------- extras ---------- */
 // The front (or back) of the jacket at x, y, worked out from the sculpted body itself.
@@ -99,7 +101,7 @@ function girth(geo, y, h) {
 // A flat strap through points given as [x, y, z], w wide
 const strap = (pts, w, lift = 0) => { const c = new THREE.CatmullRomCurve3(pts.map(p => V(...p))), n = 40, P = c.getSpacedPoints(n); const at = i => P[clamp(i, 0, n)];
   const rows = P.map((p, i) => { const t = at(i + 1).clone().sub(at(i - 1)).normalize(), out = V(p.x * .55, 0, p.z).normalize(), side = V().crossVectors(t, out).normalize(); return { p, side, out: V().crossVectors(side, t).normalize() }; });
-  return sheet(n, 6, (u, v) => { const { p, side, out } = rows[Math.round(u * n)], a = v * TAU; const q = p.clone().addScaledVector(side, Math.cos(a) * w / 2).addScaledVector(out, lift + Math.sin(a) * w * .14); return [q.x, q.y, q.z]; }, false); };
+  return of('webbing', sheet(n, 6, (u, v) => { const { p, side, out } = rows[Math.round(u * n)], a = v * TAU; const q = p.clone().addScaledVector(side, Math.cos(a) * w / 2).addScaledVector(out, lift + Math.sin(a) * w * .14); return [q.x, q.y, q.z]; }, false)); };
 
 /* Gives carried things the same bend as the jacket under them, so a strap follows a curled back. A part with a third entry is stiff and moves as one, with the cloth at that height. */
 const SPINE = [0, 1, 10, 11];
@@ -112,7 +114,7 @@ function follow(parts, geo, h) {
   const moves = [], shift = (x, y, z) => { const [a, b, f] = slot(x, y, z), o = [0, 0, 0, 0]; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const c = a + i >= 0 && a + i < C && b + j >= 0 && b + j < C && grid[(f * C + b + j) * C + a + i], k = i || j ? 1 : 3; if (c) for (let n = 0; n < 4; n++) o[n] += c[n] * k; } return o[3] ? [o[0] / o[3], o[1] / o[3], o[2] / o[3]] : [0, 0, 0]; };
   let last = [1, 0, 0, 0]; const share = rows.map(r => { const t = r[0] + r[1] + r[2] + r[3]; return last = t ? r.map(v => v / t) : last; }), ids = [], shares = [];
   for (const [g, , y] of parts) { const q = g.attributes.position; let one; if (D && y !== undefined) { g.computeBoundingSphere(); const c = g.boundingSphere.center; one = shift(c.x, y, c.z); } for (let i = 0; i < q.count; i++) { ids.push(...SPINE); shares.push(...share[bin(y ?? q.getY(i))]); moves.push(...(D ? one || shift(q.getX(i), q.getY(i), q.getZ(i)) : [0, 0, 0])); } }
-  const out = join(parts); out.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(ids, 4)); out.setAttribute('skinWeight', new THREE.Float32BufferAttribute(shares, 4)); out.setAttribute('dpos', new THREE.Float32BufferAttribute(moves, 3)); return out;
+  const out = join(parts, 'canvas'); out.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(ids, 4)); out.setAttribute('skinWeight', new THREE.Float32BufferAttribute(shares, 4)); out.setAttribute('dpos', new THREE.Float32BufferAttribute(moves, 3)); return out;
 }
 
 /* Builds what the rider carries. `body` parts bend with the jacket, `sway` parts hang from the shoulders and swing, `tail` hangs from the waist, `head` parts sit on the hat. */
@@ -132,13 +134,18 @@ export function extras(H, T, look, geo) {
     body.push([strap([b[0], ...a], .017 * h), dark], [strap(b, .017 * h), dark]);
     const p = F(.012, .115, .017); n0 = body.length; body.push([put(lump(.12 * h, .066 * h, .036 * h, 4, 24), ...p, 0, .06, -.72), c], [put(new THREE.BoxGeometry(.085 * h, .003 * h, .003 * h), p[0] + .006 * h, p[1] + .008 * h, p[2] + .0175 * h, 0, .06, -.72), '#d8d6cf']);stiff(n0, 0.115); 
   }
-  if (on('chain')) { const n = 52, gold = '#e2b23c'; for (let i = 0; i <= n; i++) { const t = (i / n - .5) * 2, x = t * .052, y = .14 + .144 * Math.abs(t) ** 1.9; body.push([put(new THREE.TorusGeometry(.0043 * h, .0017 * h, 5, 8), ...F(x, y, .0045), i % 2 ? .5 : -.4, i % 2 ? .9 : -.4, t * 1.1), gold]); }
-    body.push([put(new THREE.CylinderGeometry(.0115 * h, .0115 * h, .004 * h, 18), ...F(0, .126, .007), Math.PI / 2), gold], [put(new THREE.TorusGeometry(.0078 * h, .0012 * h, 5, 16), ...F(0, .126, .0095)), '#a87a1e']); }
+  if (on('chain')) { const gold = '#e2b23c', out = look.draped ? -.006 : .0035, half = Array.from({ length: 25 }, (_, i) => { const t = i / 24; return F(t * (look.draped ? .07 : .052), .14 + (look.draped ? .155 : .144) * t ** 1.8, out); });
+    // Resting weight: it bridges the dips between folds instead of diving into them, then goes over the shoulder.
+    const z0 = half.map(p => p[2]); half.forEach((p, i) => { let top = z0[i]; for (let a = Math.max(0, i - 6); a < i; a++) for (let b = i + 1; b < Math.min(25, i + 7); b++) top = Math.max(top, z0[a] + (z0[b] - z0[a]) * (i - a) / (b - a)); p[2] = top; });
+    if (look.draped) half.push([.082 * h, (T + .012) * h, half[24][2] * .45], [.086 * h, (T + .018) * h, -.02 * h]);
+    const line = new THREE.CatmullRomCurve3([...half.slice(1).reverse().map(([x, y, z]) => V(-x, y, z)), ...half.map(p => V(...p))]), n = Math.round(line.getLength() / (.0068 * h)), along = V(), turn = new THREE.Quaternion(), roll = new THREE.Quaternion(), X = V(1, 0, 0);
+    for (let i = 0; i <= n; i++) { const p = line.getPointAt(i / n), g = new THREE.TorusGeometry(.0043 * h, .0016 * h, 6, 10); g.scale(1.3, 1, 1); g.applyQuaternion(roll.setFromAxisAngle(X, i % 2 ? .95 : -.6)); g.applyQuaternion(turn.setFromUnitVectors(X, line.getTangentAt(i / n, along))); g.translate(p.x, p.y, p.z); body.push([g, gold]); }
+    body.push([put(new THREE.CylinderGeometry(.0115 * h, .0115 * h, .004 * h, 18), ...F(0, .126, out + .0035), Math.PI / 2), gold], [put(new THREE.TorusGeometry(.0078 * h, .0012 * h, 5, 16), ...F(0, .126, out + .006)), '#a87a1e']); }
   if (on('pass')) { const p = F(-.062, .062, .008); n0 = body.length; body.push([put(new THREE.TorusGeometry(.009 * h, .0012 * h, 5, 14), p[0], p[1] + .004 * h, p[2]), '#b9bec2'], [put(new THREE.BoxGeometry(.03 * h, .046 * h, .0016 * h), p[0], p[1] - .026 * h, p[2] + .002 * h, -.1, .1, .12), '#f7f6f1'], [put(new THREE.BoxGeometry(.031 * h, .013 * h, .002 * h), p[0] - .0015 * h, p[1] - .014 * h, p[2] + .0008 * h + .002 * h, -.1, .1, .12), '#e8447a'], ...[0, 1, 2].map(i => [put(new THREE.BoxGeometry(.021 * h, .0022 * h, .0021 * h), p[0] + .001 * h, p[1] - (.028 + i * .006) * h, p[2] + .0032 * h, -.1, .1, .12), dark]));stiff(n0, 0.05);  }
   if (on('radio')) { const p = F(.052, .165, .011); n0 = body.length; body.push([put(lump(.028 * h, .052 * h, .02 * h, 5, 14), ...p), '#1a1d20'], [put(new THREE.CylinderGeometry(.0022 * h, .003 * h, .05 * h, 7), p[0] + .009 * h, p[1] + .046 * h, p[2]), dark], [put(new THREE.CylinderGeometry(.004 * h, .004 * h, .01 * h, 8), p[0] - .006 * h, p[1] + .029 * h, p[2]), '#e8641b'], [put(new THREE.BoxGeometry(.017 * h, .011 * h, .002 * h), p[0], p[1] + .009 * h, p[2] + .01 * h), '#9fd6b0'], ...[0, 1, 2].map(i => [put(new THREE.BoxGeometry(.016 * h, .002 * h, .002 * h), p[0], p[1] - (.006 + i * .005) * h, p[2] + .0098 * h), '#5d6469']));stiff(n0, 0.165);  }
   if (on('scarf')) {
     const a = look.trim || look.scarf || look.deck, b = look.ink, y0 = T + .026;
-    const wrap = sheet(64, 12, (u, v) => { const t = u * TAU, r = v * TAU, back = (1 - Math.cos(t)) / 2, w = .0165 + .0025 * Math.sin(t * 5 + r * 2); return [Math.sin(t) * (.074 + Math.cos(r) * w), y0 - .024 * (1 - back) + .012 * back + Math.sin(r) * w * 1.35, Math.cos(t) * (.078 + Math.cos(r) * w) + .004]; }, false).scale(h, h, h); body.push([wrap, a]);
+    const wrap = sheet(64, 12, (u, v) => { const t = u * TAU, r = v * TAU, back = (1 - Math.cos(t)) / 2, w = .0165 + .0025 * Math.sin(t * 5 + r * 2); return [Math.sin(t) * (.074 + Math.cos(r) * w), y0 - .024 * (1 - back) + .012 * back + Math.sin(r) * w * 1.35, Math.cos(t) * (.078 + Math.cos(r) * w) + .004]; }, false).scale(h, h, h); body.push([of('knit', wrap), a]);
     // two ends that trail behind, striped, with a fringe
     [[-.02, .34, 0], [.026, .27, .6]].forEach(([x, len, ph]) => { const N = 9; for (let i = 0; i < N; i++) sway.push([sheet(6, 4, (u, v) => { const t = (i + v) / N; return [(x + (u - .5) * .04 + Math.sin(t * 3 + ph) * .012) * h, -t * len * h, (-.006 - Math.sin(t * 5 + ph) * .012 * t + Math.sin(u * 9) * .0015) * h]; }, false), i % 3 === 1 ? b : a]); for (let i = 0; i < 6; i++) sway.push([put(new THREE.CylinderGeometry(.0016 * h, .0012 * h, .022 * h, 4), (x - .017 + i * .007 + Math.sin(3 + ph) * .012) * h, -(len + .01) * h, (-.006 - Math.sin(5 + ph) * .012) * h), a]); });
   }
@@ -149,7 +156,7 @@ export function extras(H, T, look, geo) {
   }
   if (on('beads')) [[.052, .125, '#e8447a'], [.058, .1, '#35a7c9'], [.05, .148, '#f3c62f']].forEach(([wide, low, c], j) => { const n = 42 + j; for (let i = 0; i <= n; i++) { const t = (i / n - .5) * 2, y = low + (.284 - low) * Math.abs(t) ** 1.9; body.push([put(new THREE.SphereGeometry(.0046 * h, 7, 5), ...F(t * wide, y, .006)), i % 6 || !i || i === n ? c : '#f7f6f1']); } });
   if (on('bib')) { // a racer's number, front and back
-    const n = [[1, 1, 1, 0, 0, 0, 0], [1, 1, 1, 1, 1, 1, 0]], c = look.trim || '#c8432b'; for (const S of [1, -1]) { const put2 = (x, y, out) => S > 0 ? F(x, y, out) : B(x, y, out), w = .078, lo = .035, hi = .195, cloth = sheet(12, 10, (u, v) => put2((u - .5) * 2 * w * S, mix(hi, lo, v), .0065 + .0008 * Math.sin(u * 11 + v * 7)), true); body.push([cloth, '#f7f6f1']);
+    const n = [[1, 1, 1, 0, 0, 0, 0], [1, 1, 1, 1, 1, 1, 0]], c = look.trim || '#c8432b'; for (const S of [1, -1]) { const put2 = (x, y, out) => S > 0 ? F(x, y, out) : B(x, y, out), w = .078, lo = .035, hi = .195, cloth = sheet(12, 10, (u, v) => put2((u - .5) * 2 * w * S, mix(hi, lo, v), .0065 + .0008 * Math.sin(u * 11 + v * 7)), true); body.push([of('nylon', cloth), '#f7f6f1']);
       const patch = (x0, x1, y0, y1, out) => sheet(6, 3, (u, v) => put2(mix(x0, x1, u) * S, mix(y1, y0, v), out), true); body.push([patch(-w, w, .172, hi, .012), c], [patch(-w, w, lo, .048, .012), c]);
       const seg = [[0, 2, 1, 2], [1, 1, 1, 2], [1, 0, 1, 1], [0, 0, 1, 0], [0, 0, 0, 1], [0, 1, 0, 2], [0, 1, 1, 1]];
       n.forEach((on7, d) => on7.forEach((lit, i) => { if (!lit) return; const [a, b, e, f] = seg[i], X = x => (d ? .008 : -.05) + x * .042, Y = y => .062 + y * .047, t = .0055; body.push([patch(X(a) - t, X(e) + t, Y(b) - t, Y(f) + t, .0125), dark]); })); }
@@ -170,5 +177,5 @@ export function extras(H, T, look, geo) {
   }
   if (on('phones')) { const R = soft(look) ? 1 : 1.13, c = look.phones || look.ink; head.push([put(new THREE.TorusGeometry(.0905 * R, .0052, 8, 40, Math.PI), 0, .004, -.006, 0, 0, 0, 1, look.hat === 'ears' ? 1.08 : soft(look) ? 1.1 : .97, 1.6), c]); for (const s of [1, -1]) head.push([put(lump(.026, .058, .05, 3, 18), s * .09 * R, -.012, -.006), c], [put(lump(.014, .05, .043, 3, 16), s * (.09 * R - .014), -.012, -.006), dark], [put(new THREE.CylinderGeometry(.013, .013, .003, 18), s * (.09 * R + .0125), -.012, -.006, 0, 0, Math.PI / 2), look.lens]); }
   if (on('camera')) { const y = soft(look) ? .1 : .101; head.push([put(lump(.03, .01, .034, 4, 12), 0, y - .008, .012), dark], [put(new THREE.BoxGeometry(.008, .012, .01), 0, y, .012), dark], [put(lump(.046, .034, .026, 7, 18), 0, y + .02, .014), '#24282c'], [put(new THREE.CylinderGeometry(.0105, .0115, .008, 18), .009, y + .022, .029, Math.PI / 2), '#0a0c0e'], [put(new THREE.CylinderGeometry(.0065, .0065, .009, 14), .009, y + .022, .0298, Math.PI / 2), '#5a87b8'], [put(new THREE.BoxGeometry(.012, .012, .002), -.013, y + .022, .0272), '#9aa3aa'], [put(new THREE.SphereGeometry(.0018, 6, 6), -.013, y + .033, .027), '#ff3a2f']); }
-  return { body: body.length && follow(body, geo, h), sway: sway.length && join(sway), tail: brush.length && join(brush), head: head.length && join(head).scale(h, h, h), hang: T };
+  return { body: body.length && follow(body, geo, h), sway: sway.length && join(sway, on('scarf') ? 'knit' : 'nylon'), tail: brush.length && join(brush), head: head.length && join(head).scale(h, h, h), hang: T };
 }
