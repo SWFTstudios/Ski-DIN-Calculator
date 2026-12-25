@@ -111,17 +111,19 @@ const FILES = {
   '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png'], '/wardrobe.webp': [racks, 'image/webp'],
   ...Object.fromEntries(Object.entries(LANDS).map(([name, land]) => [`/land/${name}.js`, [land, JS]]))
 };
-/* The landing page's film and pictures live in site/media as static assets, so they don't count towards the Worker's size limit.
+/* The landing page's film and pictures are kept in the laps-clips bucket under landing/ (copied from site/media by tools/landing/upload.sh), so they don't count towards the Worker's size limit.
    iPhones only play a video if they can ask for pieces of it. */
 async function media(req, env) {
-  const r = await env.SITE.fetch(new Request(new URL(new URL(req.url).pathname, req.url)));
-  if (!r.ok) return new Response('Not found', { status: 404 });
-  const all = await r.arrayBuffer(), h = { 'content-type': r.headers.get('content-type') || 'application/octet-stream', 'cache-control': 'public, max-age=86400', 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff' };
-  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || ''), n = all.byteLength;
-  if (!m || !m[1] && !m[2]) return new Response(req.method === 'HEAD' ? null : all, { headers: { ...h, 'content-length': String(n) } });
-  const from = m[1] ? +m[1] : Math.max(0, n - +m[2]), to = m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1;
+  const name = /^\/media\/([\w-]+\.[a-z0-9]+)$/.exec(new URL(req.url).pathname)?.[1], key = 'landing/' + name;
+  const o = name && await env.CLIPS.head(key); if (!o) return new Response('Not found', { status: 404 });
+  const n = o.size, h = { 'content-type': o.httpMetadata?.contentType || 'application/octet-stream', 'cache-control': 'public, max-age=86400', 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff' };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || ''), part = !!m && !!(m[1] || m[2]);
+  const from = !part ? 0 : m[1] ? +m[1] : Math.max(0, n - +m[2]), to = part && m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1;
   if (from > to || from >= n) return new Response(null, { status: 416, headers: { ...h, 'content-range': `bytes */${n}` } });
-  return new Response(req.method === 'HEAD' ? null : all.slice(from, to + 1), { status: 206, headers: { ...h, 'content-range': `bytes ${from}-${to}/${n}`, 'content-length': String(to - from + 1) } });
+  if (part) h['content-range'] = `bytes ${from}-${to}/${n}`;
+  h['content-length'] = String(to - from + 1);
+  const body = req.method === 'HEAD' ? null : (await env.CLIPS.get(key, { range: { offset: from, length: to - from + 1 } }))?.body;
+  return new Response(body, { status: part ? 206 : 200, headers: h });
 }
 export default {
   async fetch(req, env) {
