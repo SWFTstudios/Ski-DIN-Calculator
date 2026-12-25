@@ -99,7 +99,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   function sky() { const on = mode === 'ride' && mountain.night; if (on === night) return; night = scene.userData.night = on; light.night(on); far.night(on); puff.material.color.set(on ? '#dfe4ee' : '#ffffff'); track.material.color.set(on ? '#aab4ca' : '#ffffff'); }
   function mark() {
     if (P.surface !== 'snow' || P.v < .4) { lastMark = null; return; }
-    const cx = course.centre(P.s), w = me.board ? .13 : .05, now = (me.board ? [0] : [-.13, .13]).map(o => { const off = Math.abs(P.slash), a = off > .12 ? P.turn : P.yaw, c = Math.cos(a), s = Math.sin(a), wide = w * (1 + 3 * Math.abs(Math.sin(P.yaw - P.turn)) + P.brake * 2 + 1.6 * P.soft) + 1.3 * Math.abs(Math.sin(off * 1.4)); return [-1, 1].map(k => { const x = P.x + (o + k * wide / 2) * c, z = P.s - (o + k * wide / 2) * s; return [cx + x, course.height(z, x) + .014, z]; }); });
+    const cx = course.centre(P.s), flat = Math.cos(P.wall || 0), up = Math.sin(P.wall || 0), w = me.board ? .13 : .05, now = (me.board ? [0] : [-.13, .13]).map(o => { const off = Math.abs(P.slash), a = off > .12 ? P.turn : P.yaw, c = Math.cos(a), s = Math.sin(a), wide = w * (1 + 3 * Math.abs(Math.sin(P.yaw - P.turn)) + P.brake * 2 + 1.6 * P.soft) + 1.3 * Math.abs(Math.sin(off * 1.4)); return [-1, 1].map(k => { const x = P.x + (o + k * wide / 2) * c * flat, z = P.s - (o + k * wide / 2) * s; return [cx + x - .014 * up, course.height(z, x) + .014 * flat, z]; }); });
     if (lastMark && Math.hypot(P.s - lastMark.s, P.x - lastMark.x) < .28) return;
     if (lastMark) now.forEach(([a, b], i) => { const [c, d] = lastMark.now[i]; tp.set([...c, ...d, ...a, ...b], (ti % (TN * 2)) * 12); ti++; });
     lastMark = { s: P.s, x: P.x, now }; tg.attributes.position.needsUpdate = true;
@@ -189,7 +189,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     hud(P);
   }
   function effects(was){
-    const x=me.root.position.x,way=P.turn+Math.atan(course.bend(P.s)), vz=P.v*Math.cos(way)*.55,vx=P.v*Math.sin(way)*.55; // which way you are going in the world, bends included
+    const x=me.root.position.x,way=P.turn+Math.atan(course.bend(P.s)), vz=P.v*Math.cos(way)*.55,vx=P.v*Math.sin(way)*.55*Math.cos(P.wall||0); // which way you are going in the world, bends included
     if(P.surface==='snow'&&P.v>1.4){
       const deep=P.soft, fall=Math.min(0,P.vy)*.6, fast=Math.min(1,P.v/12), across=Math.abs(P.slash), edge=Math.abs(P.edge), rest=P.brake*(1-across);
       // Sideways skis push a wall of snow ahead of them, off the whole length of the edge. The faster you were going, the higher it goes.
@@ -457,7 +457,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
         s=f?Math.max(clear,f.s-(f.kind==='rail'?26:42)):4;
       gate=false;endTape();Object.assign(P,spawn(course,s,f?f.x-side*1.1:course.decor.indoor?lane:0));
       P.startLine=f?f.name:course.decor.indoor?(lane>0?'Line A':lane<0?'Line B':'Open lane'):'Course';
-      if(f){P.v=f.kind==='rail'?11:14;P.going=true;}
+      if(f){P.v=f.kind==='rail'?9:f.kind==='pipe'?11:14;P.going=true;}
       P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;tp.fill(0);lastMark=null;lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       bots.forEach((b,i)=>{b.p=start(b,Math.min(course.finish-24,P.s+30+i*34),b.lane);b.p.v=P.v||6;b.wait=3+i*5;});
       mountain.build(P.s-60,P.s+130);

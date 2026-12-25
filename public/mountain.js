@@ -146,7 +146,7 @@ float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           // Sun on snow is a warm white. Shade is a soft grey blue, never as blue as the sky that lights it.
           reflectedLight.directDiffuse*=vec3(1.16,1.13,1.08);reflectedLight.indirectDiffuse*=vec3(.90,.86,.80);
-          reflectedLight.directSpecular+=glitter(vSnow,normalize(vViewPosition))*reflectedLight.directDiffuse;`)
+          reflectedLight.directSpecular+=glitter(vSnow,normalize(vViewPosition))*smoothstep(.55,.85,dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))*reflectedLight.directDiffuse;`)
         .replace('#include <opaque_fragment>', `// Slopes that face the sun ease towards white, so their texture still shows.
           outgoingLight=mix(outgoingLight,.68+.32*(1.-exp((.68-outgoingLight)/.32)),step(.68,outgoingLight));
           #include <opaque_fragment>`); };
@@ -204,17 +204,21 @@ export function makeMountain(course) {
   const lit = (s, x) => { let sum = 0; const w = course.half(s) + 7, i = Math.floor((s + 8) / GAP); for (let k = Math.max(0, i - 2); k < Math.min(lamps.length, i + 4); k++) { const a = (s - lamps[k].s) / 14, b = (x - w * .2) / w; sum += 1 / (1 + a * a + 1.1 * b * b) ** 2; } return 1 - Math.exp(-2.2 * sum); };
   const glow = (s, x) => { const l = lit(s, x); return [.05 + .93 * l, .085 + .895 * l, .18 + .79 * l]; };
   const out = [1, 3, 6, 10, 15, 22, 31, 44, 64, 95, 150];
-  const lips = course.features.filter(f => f.kind !== 'roller').map(f => f.s + f.lip);
+  const lips = course.features.filter(f => f.lip).map(f => f.s + f.lip), edges = course.features.filter(f => f.lip && f.kind === 'jump').map(f => ({ a: f.s + 1, b: f.s + f.lip + .5, xs: [f.width / 2, f.width / 2 + .25 + f.h * .55].flatMap(w => [f.x - w, f.x + w]) }));
   function chunk(a, b, step, dx) {
     const rows = []; for (let s = a; s < b - .01; s += step) rows.push(s); rows.push(b);
     if (step < 1) for (const l of lips) if (l > a && l < b) rows.push(l, l + .03); rows.sort((p, q) => p - q);
-    const n = Math.ceil(38 / dx) * 2, W = n + 1 + out.length * 2, pos = [], uv = [], col = [], trail = [], off = [];
-    rows.forEach((s, j) => { const h = course.half(s) + 1.2, cx = course.centre(s); for (let i = 0; i < W; i++) {
-      const k = i - out.length, x = k < 0 ? -h - out[-k - 1] : k > n ? h + out[k - n - 1] : -h + 2 * h * k / n, y = ground(s, x) + (k < 0 || k > n ? (noise(s * .8, x * .8) - .5) * .22 : 0);
-      pos.push(cx + x, y, s); uv.push(x / 2.4, s / 2.4);
+    // A halfpipe gets its own columns, spread evenly along the snow, because its walls are nearly upright.
+    const pipe = course.pipes.find(f => f.s < b && f.s + f.end > a), n = pipe ? step < 1 ? 120 : 64 : Math.ceil(38 / dx) * 2, W = n + 1 + out.length * 2, pos = [], uv = [], col = [], trail = [], off = [];
+    rows.forEach((s, j) => { const h = course.half(s) + 1.2, cx = course.centre(s), xs = pipe ? pipe.columns(n, h).map(x => x + pipe.x) : Array.from({ length: n + 1 }, (_, k) => -h + 2 * h * k / n);
+      // The mesh follows the cut edges of a takeoff, so they are drawn as clean lines and not as steps.
+      if (step < 1 && !pipe) for (const e of edges) if (s > e.a && s < e.b) for (const x of e.xs) { const k = Math.round((x + h) / 2 / h * n); if (k > 0 && k < n) xs[k] = x; }
+      let along = 0, was = 0, under = 0; for (let i = 0; i < W; i++) {
+      const k = i - out.length, x = k < 0 ? -h - out[-k - 1] : k > n ? h + out[k - n - 1] : xs[k], y = ground(s, x) + (k < 0 || k > n ? (noise(s * .8, x * .8) - .5) * .22 : 0);
+      pos.push(cx + x, y, s); const wide = pipe && i ? x - pos[pos.length - 6] + cx : 0; if (pipe) { along += i ? Math.hypot(wide, y - was) : x; was = y; } uv.push((pipe ? along : x) / 2.4, s / 2.4);
       // Groomer passes leave a faint seam every five metres, and riders scrape the takeoffs a little bluer.
-      const seam = Math.abs(((x + 2.5) / 5 % 1 + 1) % 1 - .5) > .485 ? .95 : 1, worn = 1 - .05 * noise(s * .33, x * .5), v = k < 0 || k > n ? .985 : seam * worn; if (decor.night) { const c = glow(s, x); col.push(v * c[0], v * c[1], v * c[2]); } else col.push(v * .975, v * .988, v);
-      if (j && i) { const q = j * W + i; (k > 0 && k <= n && course.snow(s - step / 2, x - dx / 2) < .32 ? trail : off).push(q - W - 1, q - 1, q - W, q - W, q - 1, q); }
+      const seam = Math.abs(((x + 2.5) / 5 % 1 + 1) % 1 - .5) > .485 ? .95 : 1, worn = 1 - .05 * noise(s * .33, x * .5), rise = wide > 0 && x * x < 400 ? Math.abs(y - under) / wide : 0, cut = rise > .06 ? 1 - .2 * Math.min(1, rise / 1.6) - .13 * noise(along * 1.9, s * .015 + 5) * Math.min(1, rise * 2) : 1, v = cut * (k < 0 || k > n ? .985 : seam * worn); under = y; if (decor.night) { const c = glow(s, x); col.push(v * c[0], v * c[1], v * c[2]); } else col.push(v * .975 * (.6 + .4 * cut), v * .988 * (.8 + .2 * cut), v);
+      if (j && i) { const q = j * W + i; (k > 0 && k <= n && course.snow(s - step / 2, pipe && i ? x - wide / 2 : x - dx / 2) < .32 ? trail : off).push(q - W - 1, q - 1, q - W, q - W, q - 1, q); }
     } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setIndex([...trail, ...off]); g.addGroup(0, trail.length, 0); g.addGroup(trail.length, off.length, 1); g.computeVertexNormals();
@@ -298,6 +302,7 @@ export function makeMountain(course) {
     for (const o of [0, (pts.length - 1) * n]) for (let j = 1; j < n - 1; j++) q.push(...(o ? [o, o + j + 1, o + j] : [o, o + j, o + j + 1]));
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(q); const f = prof.length < 6 ? g.toNonIndexed() : g; f.computeVertexNormals(); const x = new THREE.Mesh(f, m); x.castShadow = true; x.receiveShadow = true; all.add(x); return x; };
   const ribbon = (pts, w, m) => { const p = [], q = []; pts.forEach(([a, b], i) => { p.push(a.x, a.y + .018, a.z, b.x, b.y + .018, b.z); if (i) { const k = i * 2; q.push(k - 2, k, k - 1, k - 1, k, k + 1); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(q); g.computeVertexNormals(); const x = new THREE.Mesh(g, m); x.receiveShadow = true; all.add(x); };
+  const fence = [], legs = [], leg = (a, b, w, d) => legs.push([a, b, w, d]);
   const dye = M('#3f7fe0', { side: THREE.DoubleSide, transparent: true, opacity: .62 });
   for (const f of course.features) {
     const on = (s, x) => world(s, f.x + x, course.height(s, f.x + x));
@@ -307,6 +312,13 @@ export function makeMountain(course) {
       const K = f.s + f.knuckle; ribbon([0, 1, 2, 3, 4, 5, 6].map(i => [on(K - .12, -w + w * i / 3), on(K + .12, -w + w * i / 3)]), 0, dye);
       const sign = place(f.s - 3, f.x + (f.x > 6 ? -1 : 1) * (w + 2.1)); rod(.035, 1.5, steel, 0, .75, 0, sign); const b = board(f.size, .8, .8, '#f28a1c', '#111a2c'); b.position.set(0, 1.55, 0); b.rotation.y = Math.PI; sign.add(b);
     }
+    if (f.kind === 'jump') for (let d = 5; d < f.land * .55; d += 5) { const s = f.s + f.knuckle + d, w = f.width / 2 + .4; ribbon([0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => [on(s - .07, -w + w * i / 4), on(s + .07, -w + w * i / 4)]), 0, dye); } // every five metres down the landing, to judge your height by
+    if (f.kind === 'pipe') for (const side of [-1, 1]) { // the blue line that shows a rider where the lip is, and a fence back on the deck
+      const lip = Array.from({ length: Math.round(f.end / 2) - 7 }, (_, i) => f.s + 9 + i * 2);
+      ribbon(lip.map(s => [on(s, side * (f.half + .04)), on(s, side * (f.half + .26))]), 0, dye);
+      ribbon(lip.map(s => { const y = course.height(s, f.x + side * (f.half + .04)); return [world(s, f.x + side * (f.half - .02), y), world(s, f.x + side * (f.half - .06), y - .17)]; }), 0, dye);
+      for (let s = f.s + 16; s < f.s + f.end - 12; s += 4) fence.push([s, f.x + side * (f.half + 3)]);
+    }
     if (f.kind !== 'rail') continue;
     const pts = [], paint = M(f.colour, { shininess: 70, specular: '#667' }); const steps = Math.ceil((f.off - f.on) / .3);
     for (let i = 0; i <= steps; i++) {
@@ -314,9 +326,18 @@ export function makeMountain(course) {
       pts.push(world(s, f.x, course.railY(f, s)));
     }
     if (f.box) { const w = f.w / 2; sweep(pts, [[-w, -.02], [-w, -.3], [w, -.3], [w, -.02]], paint); sweep(pts, [[-w + .03, 0], [-w + .03, -.02], [w - .03, -.02], [w - .03, 0]], M('#e9eef5', { shininess: 90, specular: '#8898aa' })); for (const s of [-1, 1]) sweep(pts, [[s * w - .025, .004], [s * w - .025, -.05], [s * w + .025, -.05], [s * w + .025, .004]], steel); }
-    else { const r = f.w / 2; sweep(pts, Array.from({ length: 12 }, (_, i) => [Math.cos(-i * Math.PI / 6) * r, Math.sin(-i * Math.PI / 6) * r - r]), paint); }
-    for (let d = f.on + .4; d < f.off; d += 3.1) { const s = f.s + d, top = course.railY(f, s) - (f.box ? .3 : f.w * .7), g = course.height(s, f.x) - .3; for (const x of f.box ? [-f.w * .36, f.w * .36] : [0]) { const p = world(s, f.x + x, (top + g) / 2); box(f.box ? .07 : .1, top - g, f.box ? .07 : .22, steel, p.x, p.y, p.z); } }
+    else { const r = f.w / 2, sides = f.tube ? 18 : 12; sweep(pts, Array.from({ length: sides }, (_, i) => [Math.cos(-i * Math.PI * 2 / sides) * r, Math.sin(-i * Math.PI * 2 / sides) * r - r]), paint);
+      if (f.tube) for (const [p, q, way] of [[pts[0], pts[1], -1], [pts.at(-1), pts.at(-2), 1]]) { const hole = new THREE.Mesh(new THREE.CircleGeometry(r * .86, 18), dark); hole.position.copy(p); hole.position.y -= r; hole.position.z += way * .012; if (way < 0) hole.rotation.y = Math.PI; hole.rotation.x = Math.atan2(q.y - p.y, Math.abs(q.z - p.z)) * 1; all.add(hole); } // an open pipe, dark inside
+      else sweep(pts.map(p => p.clone().setY(p.y - .27)), [[.025, 0], [.025, -.05], [-.025, -.05], [-.025, 0]], steel); } // the second bar that keeps a thin rail stiff
+    // Legs: pairs under a box, a splayed pair under a rail or tube, more of them where kinks take the hits.
+    const count = Math.max(2, Math.round((f.off - f.on) / 2.4) + 1);
+    for (let i = 0; i < count; i++) {
+      const s = f.s + mix(f.on + .35, f.off - .35, i / (count - 1)), top = course.railY(f, s) - (f.box ? .28 : f.tube ? f.w * .8 : .04), g = Math.min(course.height(s, f.x), top) - .3, tall = top - g;
+      for (const k of [-1, 1]) leg(world(s, f.x + k * (f.box ? f.w * .36 : f.tube ? f.w * .22 : .02), top), world(s, f.x + k * (f.box ? f.w * .36 : (f.tube ? f.w * .22 : .02) + .24 * tall), g), .06, .08);
+      if (!f.box && !f.tube) leg(world(s, f.x, top), world(s, f.x, top - .28), .04, .06);
+    }
   }
+  if (legs.length) { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steel, legs.length), d = V(); legs.forEach(([a, b, w, l], i) => { dummy.position.addVectors(a, b).multiplyScalar(.5); d.subVectors(a, b); dummy.scale.set(w, d.length(), l); dummy.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }); m.castShadow = true; m.computeBoundingSphere(); all.add(m); }
 
   /* resort: start hut, signs, snow guns, fences, finish arch, lodge */
   const house = (g, w, h, d, wall, roof = '#39424f') => { box(w, h, d, wall, 0, h / 2, 0, g); const sh = new THREE.Shape([new THREE.Vector2(-w / 2 - .7, 0), new THREE.Vector2(0, w * .3), new THREE.Vector2(w / 2 + .7, 0)]), r = (t, m, y) => { const e = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: d + 1.4, bevelEnabled: false }), m); e.scale.y = t; e.position.set(0, h + y, -d / 2 - .7); e.castShadow = true; g.add(e); }; r(1, M(roof), 0); r(1.02, snowCap, .22); };
@@ -325,6 +346,7 @@ export function makeMountain(course) {
 for (const o of decor.signs) sign(...o);
   for (const s of decor.guns) { const g = place(s, course.half(s) + 3.2); rod(.07, 2.6, M('#e9b91c'), 0, 1.3, 0, g); const b = rod(.42, .95, M('#e4e8ee'), 0, 2.8, 0, g); b.rotation.set(1.2, 0, .5); }
   const poles = [], netA = []; for (const [a, b, side] of decor.nets) for (let s = a; s < b; s += 4) { const x = side * (course.half(s) + 1.6); poles.push(world(s, x, ground(s, x) + .6)); if (s + 4 < b) { const x2 = side * (course.half(s + 4) + 1.6); netA.push([world(s, x, ground(s, x) + .25), world(s + 4, x2, ground(s + 4, x2) + .25)]); } }
+  fence.forEach(([s, x], i) => { const y = course.height(s, x), next = fence[i + 1]; poles.push(world(s, x, y + .6)); if (next && next[1] === x) netA.push([world(s, x, y + .25), world(next[0], x, course.height(next[0], x) + .25)]); });
   { const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(.03, .03, 1.5, 6), M('#d6371f'), poles.length); poles.forEach((p, i) => { dummy.position.copy(p); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }); m.computeBoundingSphere(); all.add(m);
     const [cv, x] = canvas(64, 64); x.strokeStyle = '#f0641e'; x.lineWidth = 5; for (let i = -64; i < 128; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 64, 64); x.moveTo(i + 64, 0); x.lineTo(i, 64); x.stroke(); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; const p = [], u = [], q = []; netA.forEach(([a, b], i) => { p.push(a.x, a.y, a.z, b.x, b.y, b.z, b.x, b.y + .95, b.z, a.x, a.y + .95, a.z); u.push(0, 0, 5, 0, 5, 1, 0, 1); q.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(q); all.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .2, side: THREE.DoubleSide }))); }
   { const s = course.finish, g = place(s, 0); for (const x of [-9, 9]) box(1, 6.4, 1, M('#d6371f'), x, 3, 0, g); const b = board('FINISH', 19, 1.9, '#d6371f', '#ffffff'); b.position.set(0, 6.1, -.55); b.rotation.y = Math.PI; g.add(b); box(19, 1.9, .9, M('#d6371f'), 0, 6.1, 0, g); }

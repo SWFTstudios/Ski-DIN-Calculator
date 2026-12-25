@@ -5,39 +5,56 @@ import FREEWAY from './freeway.js';
 import PAYDAY from './payday.js';
 import DREAMMAKER from './dreammaker.js';
 import SUPERSTAR from './superstar.js';
+import {pipe} from './pipe.js';
 import {fis,vuosseli,park,ahonlaita} from './ruka.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
-const rad=Math.PI/180;
+const rad=Math.PI/180, mix=(a,b,t)=>a+(b-a)*t;
 
 /* ---------- snow shapes, measured from the feature's start ---------- */
 // A takeoff is a true circular arc, so the lip angle and the squeeze on the way up belong together.
 function jump(f){
-  const R=f.h/(1-Math.cos(f.angle*rad)), run=R*Math.sin(f.angle*rad), knuckle=run+f.table, deck=f.deck??f.h*.86;
+  const R=f.h/(1-Math.cos(f.angle*rad)), run=R*Math.sin(f.angle*rad), knuckle=run+f.table, deck=f.deck??f.h*.8;
   const a=.16,b=.34,peak=1/(1-(a+b)/2); // landing: round knuckle, straight pitch, soft runout
   return Object.assign(f,{lip:run,knuckle,end:knuckle+f.land,R,shape(d){
     if(d<=0||d>=f.end)return 0;
     if(d<=run)return R-Math.sqrt(R*R-d*d);
-    if(d<knuckle){const k=(d-run)/f.table;return f.deck===undefined?f.h-.14+(deck-f.h+.14)*k:deck;}
+    if(d<knuckle)return f.deck===undefined?deck+(f.h-deck)*Math.max(0,1-(d-run)/.45):deck; // cut away behind the lip, then a flat deck
     const u=(d-knuckle)/f.land, g=u<a?peak*u*u/(2*a):u<1-b?peak*(u-a/2):1-peak*(1-u)**2/(2*b);
     return deck*(1-g);
   }});
 }
 function roller(f){return Object.assign(f,{end:f.long*f.count,shape:d=>d<=0||d>=f.end?0:f.h*(1-Math.cos(2*Math.PI*d/f.long))/2});}
-// Rails and boxes: `path` lists [metres along, height above the snow]. Corners are rounded like bent steel.
+/* Rails and boxes. Steel is straight: it doesn't follow the bumps in the snow under it. `parts` lists its sections, [kind, metres]:
+   'down' runs with the hill and 'flat' is truly level, so a down-flat-down climbs away from the snow in the middle and kinks twice.
+   `path` instead lists [metres along, height above a straight line down the hill]. Corners are rounded like bent steel.
+   `ground` says how high the snow is along the middle, once the hill is known. */
 function rail(f){
-  const P=f.path, raw=d=>{d=Math.max(d,P[0][0]);let i=1;while(i<P.length-1&&d>P[i][0])i++;const [a,b]=[P[i-1],P[i]];return a[1]+(b[1]-a[1])*(d-a[0])/(b[0]-a[0]);};
-  const lip=f.ramp||7, on=f.ramp?lip:7.5, top=d=>{const u=d-on;return (raw(u-.7)+raw(u-.35)+2*raw(u)+raw(u+.35)+raw(u+.7))/6;}, lift=P[0][1]-(f.ramp?0:.03);
-  return Object.assign(f,{on,off:on+P.at(-1)[0],lip,end:on+P.at(-1)[0],w:f.w||.12,top,
+  const long=f.parts?f.parts.reduce((n,[,m])=>n+m,0):f.path.at(-1)[0], lip=f.ramp||7, on=f.ramp?lip:7.5, off=on+long;
+  let P=f.path||[[0,f.h||.45],[long,f.h||.45]], from=0, fall=0;
+  const raw=d=>{d=Math.max(d,P[0][0]);let i=1;while(i<P.length-1&&d>P[i][0])i++;const [a,b]=[P[i-1],P[i]];return a[1]+(b[1]-a[1])*(d-a[0])/(b[0]-a[0]);};
+  const top=d=>{const u=d-on;return (raw(u-.7)+raw(u-.35)+2*raw(u)+raw(u+.35)+raw(u+.7))/6;};
+  Object.assign(f,{on,off,lip,end:off,w:f.w||.12,top,
+    steel:s=>from+fall*(s-f.s-on)+top(s-f.s),
+    set(ground){
+      const y=d=>ground(f.s+d);from=y(on);fall=(y(off)-from)/long;
+      if(f.parts){P=[[0,f.h||.45]];for(const [kind,m,more=0] of f.parts){const [d,h]=P.at(-1);P.push([d+m,h+(kind==='flat'?-fall*m:-Math.tan(more*rad)*m)]);}}
+      // Where the hill bulges up under it, the crew sets the whole thing higher so it never touches the snow.
+      let low=1;for(let d=on+1;d<=off;d+=.5)low=Math.min(low,from+fall*(d-on)+top(d)-y(d));
+      if(low<.28)P=P.map(([d,h])=>[d,h+.28-low]);
+    },
     // Groom the approach flush to the steel. A short snow apron falls away underneath it.
-    shape:d=>d<=0?0:f.ramp?lift*ease(d/lip)*(1-ease((d-lip)/1.4)):d>lip?0:lift*(d/lip)**1.35});
+    shape:d=>{const lift=f.ramp?top(on):P[0][1]-.03;return d<=0?0:f.ramp?lift*ease(d/lip)*(1-ease((d-lip)/1.1)):d>lip?0:lift*(d/lip)**1.35;}});
+  return f;
 }
-const build={jump,roller,rail};
+const build={jump,roller,rail,pipe};
 // Snow features taper at the sides instead of ending in a wall.
 function snow(f,d,dx){
-  if(d<=0||d>=(f.kind==='rail'?f.lip+(f.ramp?1.4:0):f.end))return 0;
+  if(f.kind==='pipe')return f.shape(d,dx);
+  if(d<=0||d>=(f.kind==='rail'?f.lip+(f.ramp?1.1:0):f.end))return 0;
   const h=f.shape(d);if(!h)return 0;
-  const half=(f.kind==='rail'?Math.max(1.15,f.w/2+.7):f.width/2+(f.kind==='jump'?1.4*ease((d-f.lip)/3):0));
-  const side=(Math.abs(dx)-half)/(.35+h*(f.soft||.85));
+  const half=(f.kind==='rail'?Math.max(1.15,f.w/2+.7):f.width/2+(f.kind==='jump'?2.4*ease((d-f.knuckle+5)/9):0));
+  // Takeoffs are cut with steep, clean sides. Landings are pushed out wide and soft.
+  const side=(Math.abs(dx)-half)/(f.kind==='jump'?mix(.25+h*.55,.6+h*1.3,ease((d-f.knuckle+5)/9)):.35+h*(f.soft||.85));
   return side<=0?h:side>=1?0:h*(1-ease(side));
 }
 
@@ -114,16 +131,22 @@ export function makeCourse({land,decor,grade=[[0,0]],roughness=0,ramp=0,bends=[]
     }
     return soft;
   };
-  const railY=(f,s)=>bed(s,f.x)+f.top(s-f.s);
-  return {real:!!real,decor,length,finish,roughness,features:list,rails:list.filter(f=>f.kind==='rail'),base,pitch,centre,bend,curve,half,height,snow:snow_,railY};
+  const rails=list.filter(f=>f.kind==='rail');rails.forEach(f=>f.set(s=>bed(s,f.x)));
+  const railY=(f,s)=>f.steel(s);
+  return {real:!!real,decor,length,finish,roughness,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,curve,half,height,snow:snow_,railY};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});
 
+/* Rails, boxes and tubes at the sizes parks really use: 6 to 14 m long and knee high, with an 18 to 24 m one now and then (tubes of 22 to
+   60 cm and 6.5 to 12 m down-flat-downs are in the Schneestern park equipment catalogue). Short ones leave room for two sets in a row. */
+const bar=(name,s,x,colour,parts,more)=>({kind:'rail',name,s,x,colour,...(Array.isArray(parts[0])&&typeof parts[0][0]==='string'?{parts}:{path:parts}),...more});
+const bow=(long,rise,h=.45)=>Array.from({length:11},(_,i)=>[long*i/10,h+rise*Math.sin(Math.PI*i/10)]);
+
 /* ---------- Laps Mountain: about a kilometre, green cruise to big park to the lodge ---------- */
-const S=(s,x)=>({kind:'jump',name:'Small table',size:'S',s,x,h:.8,angle:13,table:5,land:19,width:4.6,step:5});
-const M=(s,x)=>({kind:'jump',name:'Medium table',size:'M',s,x,h:1.6,angle:20,table:9,land:36,width:5.2,step:12});
-const L=(s,x)=>({kind:'jump',name:'Large table',size:'L',s,x,h:2.6,angle:26,table:14,land:38,width:6,step:12});
+const S=(s,x)=>({kind:'jump',name:'Small table',size:'S',s,x,h:1,angle:15,table:7,land:20,width:4.6,step:5});
+const M=(s,x)=>({kind:'jump',name:'Medium table',size:'M',s,x,h:2,angle:22,table:12,land:34,width:5.4,step:12});
+const L=(s,x)=>({kind:'jump',name:'Large table',size:'L',s,x,h:3.3,angle:27.5,table:18,land:38,width:6.4,step:12});
 export const MOUNTAIN={
   name:'Laps Mountain',
   decor:{
@@ -132,27 +155,23 @@ export const MOUNTAIN={
     guns:[66,212,372,470,636,780,872],
     nets:[[300,336,1],[812,884,1],[812,884,-1],[404,520,1]]
   },
-  length:1090,finish:1004,roughness:1,ramp:12,
+  length:1090,finish:1004,roughness:1,ramp:7,
   grade:[[-60,3],[4,5],[30,9],[70,12],[118,10],[150,8.5],[395,8.5],[430,14],[495,15.5],[540,9],[650,8.5],[705,12],[735,8.5],[880,8.5],[930,13],[965,9],[1010,2.5],[1100,0]],
   bends:[[24,140,20],[392,470,-26],[470,540,18],[884,985,-14]],
   powder:[[404,530,-15,-3.5,1],[88,140,-18,-9,.55]],
   width:[[0,26],[40,30],[140,34],[390,36],[430,27],[515,27],[550,36],[870,38],[960,40],[1010,62],[1100,70]],
   features:[
     {kind:'roller',name:'Rollers',s:78,x:0,h:.75,long:15,count:3,width:15,soft:3},
-    S(156,5.6),{...S(156,-5.6),angle:15,h:.95},
-    {kind:'rail',name:'Wide box',s:222,x:0,w:1.1,box:true,colour:'#1b7fd1',path:[[0,.42],[34,.42]]},
-    {kind:'rail',name:'Flat rail',s:224,x:8,colour:'#e8452b',path:[[0,.5],[36,.5]]},
-    {kind:'rail',name:'Flat box',s:226,x:-8,w:.6,box:true,colour:'#f2b21d',path:[[0,.5],[35,.5]]},
-    M(288,0),{...S(290,12.4),name:'Side hit',width:3.2,h:1.3,angle:21,table:4,land:34,step:0},
-    {kind:'rail',name:'Long tube',s:548,x:0,w:.3,tube:true,colour:'#202a3c',path:[[0,.6],[42,.6]]},
-    {kind:'rail',name:'Down-flat-down',s:548,x:7.4,w:.6,box:true,colour:'#d53b7a',path:[[0,.5],[14,.5],[25,1.5],[42,.5]]},
-    {kind:'rail',name:'Rainbow',s:550,x:-7.4,w:.5,box:true,colour:'#23a36b',path:Array.from({length:14},(_,i)=>[i*3,.5+1.2*Math.sin(Math.PI*i/13)])},
-    {kind:'roller',name:'Roller',s:612,x:0,h:1.1,long:19,count:1,width:20,soft:3},
-    {kind:'jump',name:'Step-down',size:'M',s:652,x:0,h:1.4,angle:16,table:7,land:36,deck:.5,width:7,step:12},
-    {kind:'rail',name:'The long one',s:738,x:-8,colour:'#e8452b',path:[[0,.55],[52,.55]]},
-    {kind:'rail',name:'Kinked rail',s:738,x:8,colour:'#8e44ad',path:[[0,.5],[16,.5],[28,1.5],[48,.5]]},
-    {kind:'rail',name:'Butter box',s:742,x:0,w:1.8,box:true,colour:'#1b7fd1',path:[[0,.4],[42,.4]]},
-    L(812,3.2),{...S(820,-9.5),h:1.1,angle:17,table:6,step:0},
+    S(156,5.6),{...S(156,-5.6),angle:17,h:1.15},
+    bar('Wide box',206,0,'#1b7fd1',[['down',9]],{w:1.1,box:true}),bar('Flat rail',206,8,'#e8452b',[['down',10]],{h:.4}),bar('Flat box',206,-8,'#f2b21d',[['down',8]],{w:.6,box:true}),
+    bar('First tube',240,0,'#51657f',[['down',10]],{w:.4,tube:true}),bar('Down-flat box',240,8,'#23a36b',[['down',5],['flat',4]],{w:.6,box:true}),bar('Close-out rail',240,-8,'#d53b7a',[['down',7,-4]],{h:.4}),
+    M(288,0),{...S(290,12.4),name:'Side hit',width:3.6,h:1.6,angle:22,table:9,land:32,step:0},
+    bar('Long tube',544,0,'#51657f',[['down',18]],{w:.4,tube:true}),bar('Down-flat-down',546,7.4,'#d53b7a',[['down',4.5],['flat',3.5],['down',4.5]]),bar('Rainbow',546,-7.4,'#23a36b',bow(9,.8),{w:.5,box:true}),
+    bar('Down-flat-down box',584,7.4,'#1b7fd1',[['down',4],['flat',3],['down',4]],{w:.6,box:true}),bar('Down rail',584,-7.4,'#e8452b',[['down',12]]),
+    {kind:'roller',name:'Roller',s:616,x:0,h:1.1,long:19,count:1,width:20,soft:3},
+    {kind:'jump',name:'Step-down',size:'M',s:652,x:0,h:1.6,angle:17,table:11,land:34,deck:.5,width:7,step:12},
+    bar('The long one',738,-8,'#e8452b',[['down',24]]),bar('Kinked rail',738,8,'#8e44ad',[['down',4],['flat',3],['down',4],['flat',3],['down',4]]),bar('Butter box',738,0,'#1b7fd1',[['down',9]],{w:1.8,box:true,h:.35}),
+    L(812,3.2),{...S(816,-9.5),name:'Medium line',size:'M',h:1.8,angle:20,table:12,land:36,width:5.4,step:0},
     {kind:'roller',name:'Last roller',s:900,x:0,h:.8,long:16,count:1,width:18,soft:3}
   ]
 };
@@ -163,20 +182,20 @@ export const MOUNTAIN={
 export const BRECK={
   name:'Freeway, Breckenridge',land:FREEWAY,
   credit:'Real ground at true scale: USGS 3D Elevation Program lidar. Trail line © OpenStreetMap contributors. Jumps and rails are our own. Not affiliated with the resort.',
-  length:860,finish:770,roughness:.6,ramp:12,
+  length:860,finish:770,roughness:.6,ramp:9,
   powder:[[92,222,10,24,1]],
   width:[[0,30],[60,40],[110,46],[250,46],[300,40],[430,36],[600,36],[700,42],[770,60],[860,70]],
   features:[
-    {kind:'jump',name:'Warm-up left',size:'S',s:58,x:5.5,h:.8,angle:12,table:6,land:22,width:5},
-    {kind:'jump',name:'Warm-up right',size:'S',s:58,x:-5.5,h:1,angle:15,table:8,land:24,width:5},
-    {kind:'jump',name:'First booter',size:'L',s:266,x:8.5,h:2.1,angle:17,table:14,land:40,width:7},
-    {kind:'jump',name:'First medium',size:'M',s:270,x:-9,h:1.3,angle:12.5,table:9,land:36,width:6},
-    {kind:'jump',name:'Second booter',size:'L',s:343,x:8.5,h:2.5,angle:19.5,table:16,land:42,width:7},
-    {kind:'jump',name:'Second medium',size:'M',s:349,x:-9,h:1.5,angle:14,table:10,land:38,width:6},
-    {kind:'rail',name:'Down rail',s:458,x:4.5,colour:'#e8452b',path:[[0,.5],[36,.5]]},
-    {kind:'rail',name:'Down box',s:460,x:-4.5,w:.6,box:true,colour:'#1b7fd1',path:[[0,.45],[36,.45]]},
-    {kind:'rail',name:'Long tube',s:528,x:4.5,w:.3,tube:true,colour:'#202a3c',path:[[0,.6],[40,.6]]},
-    {kind:'rail',name:'Butter box',s:530,x:-4.5,w:1.8,box:true,colour:'#23a36b',path:[[0,.4],[36,.4]]},
+    {kind:'jump',name:'Warm-up left',size:'S',s:58,x:5.5,h:1,angle:15,table:7,land:30,width:5},
+    {kind:'jump',name:'Warm-up right',size:'S',s:58,x:-5.5,h:1,angle:15,table:7,land:30,width:5},
+    {kind:'jump',name:'First booter',size:'L',s:266,x:8.5,h:2.3,angle:20,table:18,land:30,width:7},
+    {kind:'jump',name:'First medium',size:'M',s:270,x:-9,h:1.8,angle:18.5,table:16,land:36,width:6},
+    {kind:'jump',name:'Second booter',size:'L',s:343,x:8.5,h:3.2,angle:25,table:26,land:30,width:7},
+    {kind:'jump',name:'Second medium',size:'M',s:349,x:-9,h:1.8,angle:18.5,table:16,land:48,width:6},
+    bar('Down rail',458,4.5,'#e8452b',[['down',10]]),bar('Down box',458,-4.5,'#1b7fd1',[['down',9]],{w:.6,box:true}),
+    bar('Down-flat-down',492,4.5,'#d53b7a',[['down',4],['flat',3],['down',4]]),bar('Wide box',492,-4.5,'#f2b21d',[['down',8]],{w:1.1,box:true}),
+    bar('Long tube',528,4.5,'#51657f',[['down',16]],{w:.4,tube:true}),bar('Butter box',528,-4.5,'#23a36b',[['down',9]],{w:1.8,box:true,h:.35}),
+    bar('Rainbow',570,-4.5,'#8e44ad',bow(8,.7),{w:.5,box:true}),bar('Last rail',570,4.5,'#e8452b',[['down',12]]),
     {kind:'jump',name:'Last hit',size:'M',s:648,x:0,h:1.1,angle:10.5,table:9,land:36,width:8}
   ],
   decor:{
@@ -187,11 +206,25 @@ export const BRECK={
   }
 };
 
+/* ---------- Superpipe: a full-size contest halfpipe, cut to the FIS rules ---------- */
+export const SUPERPIPE={
+  name:'Superpipe · 22 ft halfpipe',
+  credit:'Built to the FIS halfpipe rules: 6.7 m (22 ft) walls, 20 m from lip to lip, 18 degrees of fall and more than 150 m of wall to ride. Not a real place.',
+  length:440,finish:330,roughness:.25,
+  powder:[[8,64,14,30,1],[8,64,-30,-14,1],[270,318,-24,-14,.95],[270,318,14,24,.95]],
+  grade:[[-60,3],[4,6],[24,14],[62,15],[78,18],[258,18],[282,9],[322,3],[440,0]],
+  width:[[0,30],[40,44],[66,66],[260,66],[300,52],[440,64]],
+  features:[{kind:'pipe',name:'Superpipe',s:66,x:0,long:188}],
+  decor:{title:'SUPERPIPE',lodge:'PIPE LODGE',
+    signs:[[20,13,'SUPERPIPE','22 ft walls, 18 degrees','#1b46d1'],[50,17,'DROP IN','Steer at a wall, then let it run','#1c2433'],[292,19,'TO THE LODGE','Slow zone ahead','#1f7a43']],
+    guns:[30,120,220,300],nets:[[262,312,1],[262,312,-1]]}
+};
+
 // Big SNOW American Dream, NJ. See docs/indoor-park.md for source limits.
 // s is horizontal distance. The descent and grade bounds describe the venue,
 // while obstacle sizes and locations are a simulated event configuration.
 const gradeAngle=percent=>Math.atan(percent/100)/rad;
-const steel=(name,s,x,w,colour,path)=>({kind:'rail',name,s,x,w,colour,path,tube:w>=.25});
+const steel=(name,s,x,w,colour,path)=>({kind:'rail',name,s,x,w,colour,...(typeof path[0][0]==='string'?{parts:path}:{path}),h:.45,tube:w>=.25});
 export const INDOOR={
   name:'Big SNOW · New Jersey (practice)',
   credit:'Park After Dark study · 160 ft drop. Estimated slope profile and obstacle positions. Two lines of three, with an open lane down the middle.',
@@ -202,7 +235,7 @@ export const INDOOR={
     steel('A1 · Tower tube',42,5,.46,'#08b9ce',[[0,.45],[8,.45]]),
     steel('B1 · Flat rail',42,-5,.15,'#ef577a',[[0,.35],[6.5,1.45]]),
     {kind:'jump',name:'A2 · Small jump',s:120,x:5,size:'S',h:.85,angle:13,table:5,land:23,width:5},
-    steel('B2 · Down-flat-down',120,-5,.16,'#ef577a',[[0,.5],[4,.5],[7,1.01],[12,1.01]]),
+    steel('B2 · Down-flat-down',120,-5,.16,'#ef577a',[['down',4],['flat',3],['down',4.5]]),
     steel('A3 · Low tube',206,5,.38,'#08b9ce',[[0,.36],[9,.36]]),
     steel('B3 · Long down rail',206,-5,.14,'#ef577a',[[0,.54],[12,.54]])
   ],
@@ -218,27 +251,26 @@ export const INDOOR={
    there. At Killington the halfpipe walls and the rolls you fly off on Dream Maker are in the survey, so nothing is built on them. */
 const SURVEY='Real ground at true length, drop and steepness: USGS 3D Elevation Program lidar. Big turns are drawn gentler than they are. Trail line © OpenStreetMap contributors. Jumps and rails are our own. Not affiliated with the resort.';
 const hit=(name,size,s,x,h,angle,table,land,width)=>({kind:'jump',name,size,s,x,h,angle,table,land,width});
-const bar=(name,s,x,colour,path,more)=>({kind:'rail',name,s,x,colour,path,...more});
 export const PARKCITY={
   name:'PayDay, Park City',land:PAYDAY,credit:SURVEY,
-  length:1915,finish:1822,roughness:.6,ramp:12,
+  length:1915,finish:1822,roughness:.6,ramp:9,
   powder:[[760,975,4,24,1],[760,975,-24,-13,.55]],
   width:[[0,30],[60,36],[400,40],[620,46],[960,46],[1120,40],[1500,38],[1640,34],[1720,30],[1822,44],[1915,60]],
   features:[
     {kind:'roller',name:'Morning rollers',s:70,x:0,h:.6,long:14,count:3,width:14,soft:3},
     hit('Warm-up left','S',168,5.5,.7,13,4,17,5),hit('Warm-up right','S',168,-5.5,.85,15,4.5,18,5),
-    bar('Flat box',318,5,'#1b7fd1',[[0,.45],[34,.45]],{w:.6,box:true}),
-    bar('First rail',320,-5,'#e8452b',[[0,.5],[34,.5]]),
-    hit('Silver medium','M',470,-9,1.3,13,9,34,6),hit('Silver booter','L',470,8,1.9,17,13,40,7),
-    hit('Second medium','M',560,-9,1.5,14,10,36,6),hit('Second booter','L',560,8,2.4,19,16,44,7),
+    bar('Flat box',318,5,'#1b7fd1',[['down',8]],{w:.6,box:true}),bar('First rail',318,-5,'#e8452b',[['down',9]]),
+    bar('First tube',352,5,'#51657f',[['down',10]],{w:.4,tube:true}),bar('Down-flat box',352,-5,'#f2b21d',[['down',5],['flat',3]],{w:.6,box:true}),
+    hit('Silver medium','M',470,-9,2,20,16,42,6),hit('Silver booter','L',470,8,2.9,23,26,30,7),
+    hit('Second medium','M',560,-9,1.6,17,16,48,6),hit('Second booter','L',560,8,2.3,20,26,30,7),
     {kind:'roller',name:'Big roller',s:690,x:0,h:1,long:22,count:1,width:20,soft:3},
-    bar('Long tube',1012,6.5,'#202a3c',[[0,.6],[42,.6]],{w:.3,tube:true}),
-    bar('Butter box',1014,0,'#23a36b',[[0,.4],[38,.4]],{w:1.8,box:true}),
-    bar('Kinked rail',1012,-6.5,'#8e44ad',[[0,.5],[15,.5],[26,1.4],[44,.5]]),
-    hit('Creek medium','M',1215,-7,1.3,13,9,34,6),hit('Creek booter','L',1215,7.5,1.8,16,12,38,7),
+    bar('Long tube',1012,6.5,'#51657f',[['down',18]],{w:.4,tube:true}),bar('Butter box',1012,0,'#23a36b',[['down',9]],{w:1.8,box:true,h:.35}),bar('Kinked rail',1012,-6.5,'#8e44ad',[['down',4],['flat',3],['down',4],['flat',3],['down',4]]),
+    bar('Down-flat-down',1056,6.5,'#d53b7a',[['down',4.5],['flat',3.5],['down',4.5]]),bar('Rainbow',1056,0,'#1b7fd1',bow(8,.7),{w:.5,box:true}),bar('Garden rail',1056,-6.5,'#e8452b',[['down',12]]),
+    hit('Creek medium','M',1215,-7,2,20,16,48,6),hit('Creek booter','L',1215,7.5,2.6,21.5,24,36,7),
     hit('Town booter','L',1318,5,2.4,18,16,44,8),
-    bar('Down rail',1430,5,'#e8452b',[[0,.5],[38,.5]]),bar('Down box',1432,-5,'#f2b21d',[[0,.45],[38,.45]],{w:.6,box:true}),
-    hit('Last hit','M',1545,2,1.4,12,11,40,8)
+    bar('Down rail',1430,5,'#e8452b',[['down',12]]),bar('Down box',1430,-5,'#f2b21d',[['down',9]],{w:.6,box:true}),
+    bar('Town tube',1468,5,'#51657f',[['down',12]],{w:.4,tube:true}),bar('Town box',1468,-5,'#1b7fd1',[['down',4],['flat',3],['down',4]],{w:.6,box:true}),
+    hit('Last hit','M',1545,2,1.6,17,16,48,8)
   ],
   decor:{
     see:1050,title:'PAYDAY',lodge:'BASE LODGE',
@@ -249,18 +281,19 @@ export const PARKCITY={
 };
 export const KILLINGTON={
   name:'Dream Maker and superpipe, Killington',land:DREAMMAKER,credit:SURVEY,
-  length:1780,finish:1690,roughness:.6,ramp:12,
+  length:1780,finish:1690,roughness:.6,ramp:9,
   powder:[[64,250,-18,-5,1],[1470,1640,8,21,.6]],
   width:[[0,30],[60,34],[260,34],[320,26],[480,28],[560,30],[1000,32],[1400,32],[1480,40],[1650,40],[1690,46],[1780,60]],
   features:[
-    bar('Top rail',462,4.5,'#e8452b',[[0,.5],[34,.5]]),bar('Top box',464,-4.5,'#1b7fd1',[[0,.45],[34,.45]],{w:.6,box:true}),
-    hit('Dream medium','M',590,-6,1.3,14,8,30,5),hit('Dream booter','L',590,6,1.8,18,11,34,6),
-    bar('Long tube',668,5,'#202a3c',[[0,.6],[40,.6]],{w:.3,tube:true}),bar('Butter box',670,-5,'#23a36b',[[0,.4],[36,.4]],{w:1.8,box:true}),
-    hit('Bear hit','M',744,0,1.5,16,9,34,8),
-    hit('Bear medium','M',862,-6,1.4,14,9,34,5),hit('Bear booter','L',862,6,2,18,12,38,6),
-    bar('Rainbow',1016,5,'#8e44ad',Array.from({length:13},(_,i)=>[i*3,.5+1.1*Math.sin(Math.PI*i/12)]),{w:.5,box:true}),
-    bar('Down-flat-down',1016,-5,'#d53b7a',[[0,.5],[12,.5],[22,1.4],[37,.5]]),
-    hit('Pipe side','S',1192,-5.5,1,15,6,24,5),hit('Pipe side big','M',1192,5.5,1.4,18,8,28,5),
+    bar('Top rail',462,4.5,'#e8452b',[['down',10]]),bar('Top box',462,-4.5,'#1b7fd1',[['down',9]],{w:.6,box:true}),
+    bar('Second tube',498,4.5,'#51657f',[['down',10]],{w:.4,tube:true}),bar('Second box',498,-4.5,'#f2b21d',[['down',8]],{w:1.1,box:true}),
+    hit('Dream medium','M',590,-6,2,20,16,30,5),hit('Dream booter','L',590,6,2.9,23,18,30,6),
+    bar('Long tube',668,5,'#51657f',[['down',18]],{w:.4,tube:true}),bar('Butter box',668,-5,'#23a36b',[['down',9]],{w:1.8,box:true,h:.35}),
+    hit('Bear hit','M',744,0,2,20,16,42,8),
+    hit('Bear medium','M',862,-6,2,20,16,48,5),hit('Bear booter','L',862,6,3.2,25,20,30,6),
+    bar('Rainbow',1016,5,'#8e44ad',bow(9,.8),{w:.5,box:true}),bar('Down-flat-down',1016,-5,'#d53b7a',[['down',4.5],['flat',3.5],['down',4.5]]),
+    bar('Down rail',1056,5,'#e8452b',[['down',12]]),bar('Kinked box',1056,-5,'#1b7fd1',[['down',4],['flat',3],['down',4]],{w:.6,box:true}),
+    hit('Pipe side','S',1192,-5.5,1,15,9,36,5),hit('Pipe side big','M',1192,5.5,2,20,14,30,5),
     hit('Last booter','L',1266,0,1.9,17,12,40,8)
   ],
   decor:{
@@ -272,11 +305,11 @@ export const KILLINGTON={
 };
 export const STEEP={
   name:'Superstar, Killington',land:SUPERSTAR,credit:SURVEY,
-  length:1030,finish:940,roughness:.6,ramp:12,
+  length:1030,finish:940,roughness:.6,ramp:9,
   powder:[[590,850,-20,-3,1],[60,165,6,19,.55]],
   width:[[0,30],[60,36],[500,38],[700,36],[880,36],[940,50],[1030,60]],
   features:[
-    hit('First drop','M',196,7,1.4,12,12,42,6),hit('First roll','S',196,-7,.8,8,8,34,6),
+    hit('First drop','M',196,7,1.4,12,12,42,6),hit('First roll','S',196,-7,0.8,13,9,48,6),
     {...hit('Star booter','L',396,0,3.8,18,28,34,8),deck:3.8}, // about 2.1 s in the air with a clean pop, like the big jumps in our reference footage
     {kind:'roller',name:'Headwall roller',s:540,x:0,h:.7,long:26,count:1,width:20,soft:3}
   ],
@@ -294,11 +327,11 @@ const RUKA='Real ground at true length, drop and steepness: ArcticDEM (CC BY 4.0
 const north={see:760,night:true,laden:true,lodge:'RUKA VALLEY'};
 export const RUKAFIS={
   name:'Ruka by night · FIS slope',land:fis,credit:RUKA,
-  length:730,finish:640,roughness:.4,ramp:12,
+  length:730,finish:640,roughness:.4,ramp:9,
   powder:[[70,190,8,18,.6],[300,410,-18,-9,1]],
   width:[[0,30],[60,36],[200,40],[380,36],[430,32],[560,34],[640,46],[730,60]],
   features:[
-    hit('Summit hit','S',84,-6,.8,12,5,22,5),
+    hit('Summit hit','S',84,-6,1,15,5,30,5),
     hit('Shelf jump','M',442,0,1.3,12,10,38,8)
   ],
   decor:{...north,title:'RUKA 492 m',lodge:'RUKA VILLAGE',
@@ -307,15 +340,16 @@ export const RUKAFIS={
 };
 export const RUKAVUOSSELI={
   name:'Ruka by night · Vuosseli',land:vuosseli,credit:RUKA,
-  length:1040,finish:950,roughness:.5,ramp:12,
+  length:1040,finish:950,roughness:.5,ramp:9,
   powder:[[60,240,12,22,1],[560,680,-22,-13,.6]],
   width:[[0,32],[60,44],[400,46],[640,42],[860,42],[950,50],[1040,66]],
   features:[
-    hit('Left table','M',138,-8,1.2,13,7,30,6),hit('Right table','S',138,8,.8,12,5,22,5),
-    hit('Vuosseli medium','M',326,-8,1.3,13,9,34,6),hit('Vuosseli booter','L',326,8,1.9,17,13,40,7),
+    hit('Left table','M',138,-8,2,20,12,30,6),hit('Right table','S',138,8,1,15,7,36,5),
+    hit('Vuosseli medium','M',326,-8,1.6,17,16,48,6),hit('Vuosseli booter','L',326,8,1.9,17,13,40,7),
     {kind:'roller',name:'Midway rollers',s:470,x:0,h:.8,long:18,count:3,width:18,soft:3},
-    bar('Flat box',628,5,'#1b7fd1',[[0,.45],[30,.45]],{w:.6,box:true}),bar('Flat rail',630,-5,'#e8452b',[[0,.5],[30,.5]]),
-    hit('Valley hit','M',806,0,1.2,13,8,32,8)
+    bar('Flat box',628,5,'#1b7fd1',[['down',8]],{w:.6,box:true}),bar('Flat rail',628,-5,'#e8452b',[['down',10]]),
+    bar('Down-flat-down',664,5,'#d53b7a',[['down',4],['flat',3],['down',4]]),bar('Tube',664,-5,'#51657f',[['down',12]],{w:.4,tube:true}),
+    hit('Valley hit','M',806,0,2,20,12,30,8)
   ],
   decor:{...north,title:'RUKA 492 m',
     signs:[[22,14,'SLOPE 24 · VUOSSELI','950 m · 168 m down','#1b46d1'],[118,21,'WARM UP','Look before you leap','#e07a12'],[306,21,'JUMP LINE','Speed + clean lip','#1c2433'],[610,20,'JIB GARDEN','Hold your balance','#e07a12'],[895,20,'TO THE VALLEY','Slow zone ahead','#1f7a43']],
@@ -323,17 +357,17 @@ export const RUKAVUOSSELI={
 };
 export const RUKAPARK={
   name:'Ruka by night · Ruka Park',land:park,credit:RUKA,
-  length:708,finish:618,roughness:.35,ramp:10,
+  length:708,finish:618,roughness:.35,ramp:9,
   powder:[[180,300,-22,-15,1],[420,560,-22,-15,.6]],
   width:[[0,30],[50,38],[120,44],[560,44],[618,50],[708,62]],
   features:[
-    bar('Top box',40,5,'#1b7fd1',[[0,.4],[20,.4]],{w:.9,box:true}),bar('Top rail',40,-5,'#e8452b',[[0,.45],[20,.45]]),
-    hit('Park medium','M',132,-8,1,14,5,26,6),hit('Park booter','L',132,8,1.4,18,7,30,7),
+    bar('Top box',40,5,'#1b7fd1',[['down',8]],{w:.9,box:true}),bar('Top rail',40,-5,'#e8452b',[['down',9]],{h:.4}),
+    hit('Park medium','M',132,-8,2,20,8,30,6),hit('Park booter','L',132,8,1.4,18,7,30,7),
     hit('Second medium','M',252,-8,1.05,12.5,8,34,6),hit('Second booter','L',252,8,1.8,18,11,34,7),
-    bar('Long tube',340,7,'#202a3c',[[0,.6],[36,.6]],{w:.3,tube:true}),bar('Butter box',342,0,'#23a36b',[[0,.4],[32,.4]],{w:1.8,box:true}),
-    bar('Down-flat-down',340,-7,'#d53b7a',[[0,.5],[12,.5],[22,1.3],[36,.5]]),
-    bar('Rainbow',412,-6,'#8e44ad',Array.from({length:12},(_,i)=>[i*3,.5+1*Math.sin(Math.PI*i/11)]),{w:.5,box:true}),bar('Down rail',412,6,'#f2b21d',[[0,.5],[33,.5]]),
-    hit('Last medium','M',476,-8,1.2,14,8,32,6),hit('Last booter','L',476,8,1.8,18,12,36,7),
+    bar('Long tube',338,7,'#51657f',[['down',16]],{w:.4,tube:true}),bar('Butter box',338,0,'#23a36b',[['down',9]],{w:1.8,box:true,h:.35}),bar('Down-flat-down',338,-7,'#d53b7a',[['down',4.5],['flat',3.5],['down',4.5]]),
+    bar('Kinked box',380,7,'#1b7fd1',[['down',4],['flat',3],['down',4]],{w:.6,box:true}),bar('Second rail',380,-7,'#e8452b',[['down',10]]),
+    bar('Rainbow',416,-6,'#8e44ad',bow(9,.8),{w:.5,box:true}),bar('Down rail',416,6,'#f2b21d',[['down',12]]),
+    hit('Last medium','M',476,-8,2,20,14,30,6),hit('Last booter','L',476,8,3.2,25,18,30,7),
     hit('Money hit','M',552,0,1.1,13,7,30,8)
   ],
   decor:{...north,title:'RUKA PARK',
@@ -342,22 +376,22 @@ export const RUKAPARK={
 };
 export const RUKALONG={
   name:'Ruka by night · Ahonlaita',land:ahonlaita,credit:RUKA,
-  length:1270,finish:1180,roughness:.5,ramp:12,
+  length:1270,finish:1180,roughness:.5,ramp:9,
   powder:[[90,260,9,17,.6],[500,640,-17,-8,1],[840,960,8,17,1]],
   width:[[0,30],[60,34],[420,36],[700,36],[1100,36],[1180,48],[1270,62]],
   features:[
     {kind:'roller',name:'Fell rollers',s:60,x:0,h:.6,long:15,count:3,width:14,soft:3},
-    hit('First side hit','S',196,-6,.8,12,5,22,5),
+    hit('First side hit','S',196,-6,1,15,9,36,5),
     {kind:'roller',name:'Big roller',s:300,x:0,h:.9,long:22,count:1,width:18,soft:3},
-    bar('Butter box',430,0,'#23a36b',[[0,.4],[32,.4]],{w:1.8,box:true}),
-    hit('Forest medium','M',530,5,1.2,13,8,32,6),
+    bar('Butter box',430,-4,'#23a36b',[['down',9]],{w:1.8,box:true,h:.35}),bar('Forest tube',430,4,'#51657f',[['down',12]],{w:.4,tube:true}),
+    hit('Forest medium','M',530,5,2,20,12,36,6),
     {kind:'roller',name:'Low rollers',s:660,x:0,h:.7,long:17,count:2,width:18,soft:3},
-    hit('Forest table','M',746,0,1.2,13,8,32,7),
-    bar('Lonely rail',905,-4,'#e8452b',[[0,.5],[30,.5]]),
-    hit('Valley hit','S',1050,3,.9,12,5,24,6)
+    hit('Forest table','M',746,0,2,20,12,30,7),
+    bar('Lonely rail',905,-4,'#e8452b',[['down',14]]),bar('Lonely box',905,4,'#1b7fd1',[['down',4],['flat',3],['down',4]],{w:.6,box:true}),
+    hit('Valley hit','S',1050,3,1,15,5,30,6)
   ],
   decor:{...north,title:'RUKA 492 m',
     signs:[[22,13,'SLOPE 27 · AHONLAITA','1.2 km · 167 m down','#1f7a43'],[410,17,'BUTTER BOX','Hold your balance','#e07a12'],[512,17,'FOREST LINE','Speed + clean lip','#1c2433'],[1125,18,'TO THE VALLEY','Slow zone ahead','#1f7a43']],
     guns:[50,240,460,640,840,1020],nets:[[330,420,1],[960,1040,1]]}
 };
-export const RUNS={laps:MOUNTAIN,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,rukafis:RUKAFIS,rukavuosseli:RUKAVUOSSELI,rukapark:RUKAPARK,rukalong:RUKALONG,bigsnow:INDOOR};
+export const RUNS={laps:MOUNTAIN,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,rukafis:RUKAFIS,rukavuosseli:RUKAVUOSSELI,rukapark:RUKAPARK,rukalong:RUKALONG,bigsnow:INDOOR};

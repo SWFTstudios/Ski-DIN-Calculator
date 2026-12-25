@@ -5,7 +5,7 @@ import {spawn,advance,animateRide,neutral,pop} from '../public/freeride.js';
 import {makeRider} from '../public/rider.js';
 import {exposure} from '../public/views.js';
 import keys from '../public/keys.js';
-const c=makeCourse(MOUNTAIN), tube=c.rails.find(f=>f.name==='Long tube');
+const c=makeCourse(MOUNTAIN), tube=c.rails.find(f=>f.name==='The long one');
 function start(f=tube,board=false,s=f.s-8){
   const p=Object.assign(spawn(c,s,f.x),{board,going:true,level:'beginner',v:12,grade:c.pitch(s)});
   p.vy=p.v*p.grade/Math.hypot(1,p.grade);
@@ -17,20 +17,20 @@ function until(p,done,control=()=>{}){
   assert.ok(done(),JSON.stringify([p.s,p.msg,p.surface,p.yaw,p.v]));
 }
 function balance(p){p.move=Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46));}
-test('All nine ramps ride onto the feature with no jump, at least two seconds on steel at practice speed',()=>{
+test('Every ramp rides onto the feature with no jump, and you slide it end to end at practice speed',()=>{
   for(const f of c.rails)for(const board of [false,true]){
-    const p=start(f,board);
-    assert.equal(f.lip,12);assert.ok(f.off-f.on>=34);
+    const p=start(f,board);p.v=8;p.vy=p.v*p.grade/Math.hypot(1,p.grade);
+    assert.equal(f.lip,7);
     until(p,()=>!!p.rail,()=>assert.equal(p.surface,'snow'));
     assert.match(p.msg,/Ride-on/);
     const at=p.time;
     until(p,()=>!p.rail,()=>balance(p));
-    assert.ok(p.time-at>2,f.name);assert.ok(!p.slip,f.name);
+    assert.ok(p.time-at>(f.off-f.on)/11,f.name);assert.ok(!p.slip,f.name);
     p.move=0;until(p,()=>p.surface==='snow');assert.equal(p.stats.falls,0);
   }
 });
 function line(dir,swap,board=false){
-  const p=start(tube,board);
+  const p=start(tube,board);p.v=8;p.vy=p.v*p.grade/Math.hypot(1,p.grade);
   until(p,()=>p.s>tube.s+tube.on-4);
   pop(p,c);p.move=dir;
   until(p,()=>!!p.rail);
