@@ -51,7 +51,7 @@ const ACADEMY=(()=>{
       {id:'both',title:'Turn left, then right',do:['left','right'],from:{v:7},say:c=>`${cap(c.left)}, then ${c.right}. Make one turn each way.`,why:'You steer from the feet up. Let one turn finish before you start the next.',
         show:(p,t)=>({x:at([0,0],[.4,.8],[1.5,-.8],[3.6,0])(t),y:0}),goal:(p,m)=>{if(p.turn>.28)m.l=true;if(p.turn<-.28)m.r=true;return m.l&&m.r?{done:'One each way. You can go anywhere now.'}:(+!!m.l+ +!!m.r)/2;},
         tip:(p,c,m)=>m.l&&!m.r?`Good left. Now ${c.right}.`:m.r&&!m.l?`Good right. Now ${c.left}.`:`${cap(c.left)} or ${c.right} for a moment.`},
-      {id:'carve',title:'Hold a carve',do:['left','right'],from:{v:9.5},say:c=>`${cap(far(c.left))} until the bar is half full. Then ${far(c.right)}.`,why:'Tip onto your edges and wait. The turn comes to you.',
+      {id:'carve',title:'Hold a carve',do:['left','right'],from:{v:9.5},say:c=>`${cap(far(c.left))} until the bar is half full. Then do the other side.`,why:'Tip onto your edges and wait. The turn comes to you.',
         show:(p,t)=>({x:at([0,0],[.3,1],[1.9,0],[2.05,-1],[4.6,0])(t),y:0}),goal:(p,m)=>{if(p.surface==='snow'&&Math.abs(p.move)>.75){const k=p.move>0?'l':'r';m[k]=(m[k]||0)+m.dt;}const l=clamp((m.l||0)/1.1),r=clamp((m.r||0)/1.1);return l===1&&r===1?{done:'Two clean carves.'}:(l+r)/2;},
         tip:(p,c,m)=>p.v<3?`${cap(c.push)} for some speed first.`:(m.l||0)>=1.1?`That side is done. Now ${c.right}.`:(m.r||0)>=1.1?`That side is done. Now ${c.left}.`:'All the way to the edge, then wait.'}
     ]},

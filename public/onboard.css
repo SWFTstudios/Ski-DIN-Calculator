@@ -52,10 +52,12 @@ body[data-lesson] .dock{display:none}
 /* Simple controls: nothing on the pads that a lesson has not explained */
 body.simple #v-ride #hop>b,body.simple #v-ride:not(.air) #dial::before,body.simple #v-ride:not(.air) #dial::after{display:none}
 @media(orientation:landscape) and (max-height:560px){
-  #school:not([data-phase=end]){top:var(--safe);left:max(10px,env(safe-area-inset-left));translate:none;width:min(40vw,360px);padding:9px 13px}
+  #school:not([data-phase=end]){top:var(--safe);left:max(10px,env(safe-area-inset-left));translate:none;width:min(50vw,360px);padding:9px 13px}
   #school h2{font-size:18px;margin:4px 0 2px}#school p{font-size:15px;line-height:1.3}#school .why{display:none}
-  #school .thumb small{display:none}
-  body[data-lesson] #v-ride header{justify-content:flex-end}
+  /* The glowing pad already shows which thumb, and the card must stay clear of it. */
+  #school .acts1:has(.thumb){display:none}#school .tag{white-space:nowrap;font-size:13px;padding:1px 9px}#school .top small{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #school:not([data-phase=end]) .acts{margin-top:7px}#school:not([data-phase=end]) .acts button{font-size:15px;padding:4px 8px}
+  body[data-lesson] #v-ride header{justify-content:flex-end}body[data-lesson] #v-ride #exitRide{visibility:hidden}body[data-lesson] #v-ride .telemetry{left:auto;right:62px;translate:none}
   #school[data-phase=end] .acts{grid-template-columns:1fr 1fr}#school[data-phase=end]{padding:14px;max-height:96dvh;overflow:auto;width:min(80vw,560px)}#school[data-phase=end] h2{font-size:22px}#school[data-phase=end] .acts button{min-height:46px}
   #v-start{max-width:560px;border-radius:0;top:0;right:0;left:auto;margin:0;width:56vw}.tryPads button{width:88px;height:88px}
 }
