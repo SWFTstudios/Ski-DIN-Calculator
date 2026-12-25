@@ -255,6 +255,12 @@ export function makeLens(gl){
   });
   const sheet=new T.Mesh(new T.PlaneGeometry(2,2),paint('')), plain=sheet.material;screen.add(sheet);
   let glass, film;
+  /* A phone's graphics card can turn a shader down, and then the whole picture is black. If that happens, that look is left out from then on. */
+  const refused=new Set(), works=mat=>{
+    if(refused.has(mat))return false;
+    if(gl.properties?.get(mat).currentProgram?.diagnostics?.runnable!==false)return true;
+    console.warn('This device can’t draw the lens effect, so it is left out.');refused.add(mat);return false;
+  };
   const was=new T.Matrix4(), seen=new T.Matrix4(), shift=new T.Matrix4(), m=new T.Matrix4(), c=new T.Vector3();
   let target, fresh=false;
   /* riders: [{r, air, up}], you first. `dt` is the time since the last picture, and `cut` says the camera jumped, so there is no movement to show.
@@ -265,9 +271,12 @@ export function makeLens(gl){
     seen.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
     const ready=fresh&&!cut&&amount>.02&&dt>0;
     if(look&&!look.soft&&!(GRADES.indexOf(look.grade)>0))look=null;
-    if(!ready&&!worn&&!look)gl.render(scene,cam);
+    if(worn&&refused.has(glass))worn=null;
+    if(look&&refused.has(film))look=null;
+    const mat=worn?glass||=paint('GOGGLES'):look?film||=paint('FILM'):plain;
+    if(!ready&&!worn&&!look||refused.has(mat))gl.render(scene,cam);
     else {
-      sheet.material=worn?glass||=paint('GOGGLES'):look?film||=paint('FILM'):plain;
+      sheet.material=mat;
       if(look){
         // The blur disc of a full frame camera at f/1.8, as a share of the picture's height.
         const F=.012/Math.tan(cam.fov*Math.PI/360);uniforms.focus.value=look.focus;uniforms.grade.value=Math.max(0,GRADES.indexOf(look.grade));
@@ -290,6 +299,7 @@ export function makeLens(gl){
       if(riders[0]){const r=riders[0].r;r.body.getWorldPosition(c);const z=-c.clone().applyMatrix4(m.copy(cam.matrixWorldInverse)).z;if(z>.6){const p=c.clone().project(cam);uniforms.rider.value.set((p.x*.5+.5)*cam.aspect,p.y*.5+.5,r.H*.9*cam.projectionMatrix.elements[5]*.5/z);}}
       movers.set(riders,at);
       gl.render(screen,camera);
+      if(!works(mat))gl.render(scene,cam);
     }
     was.copy(seen);fresh=true;
     movers.keep(riders);
