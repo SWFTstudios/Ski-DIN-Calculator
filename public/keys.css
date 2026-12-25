@@ -102,3 +102,9 @@ body:not(.keys) #v-ride .game #hop{--diam:clamp(106px,calc(var(--reach)*1.09*var
 .tour button{min-height:50px}
 body.padNav #sheet :focus{outline:3px solid var(--hot);outline-offset:2px}
 @media(max-width:899px){.keys.padOn #keyBar span:nth-child(n+5){display:none}.keys.padOn #v-ride #keyBar{gap:4px 10px;padding:7px 10px;max-width:92vw}.keys.padOn #keyBar span{font-size:11px;gap:4px}.keys.padOn #keyBar kbd{font-size:11px;padding:0 5px}}
+
+/* Unclip, carry and put down. Above the pads on a phone, above the key bar on a desktop. */
+#kitBar{position:absolute;z-index:3;left:50%;translate:-50% 0;bottom:calc(clamp(112px,40vw,190px) + 62px + env(safe-area-inset-bottom));display:flex;gap:8px;white-space:nowrap}
+#kitBar button{min-height:44px;padding:0 16px;border:var(--edge);border-radius:22px;background:var(--glass);color:#fff;font:700 14px Archivo,system-ui;touch-action:manipulation}
+.keys #kitBar{bottom:92px}.filming #kitBar{visibility:hidden}
+@media(orientation:landscape) and (max-height:610px){body:not(.keys) #kitBar{bottom:calc(14px + env(safe-area-inset-bottom))}}

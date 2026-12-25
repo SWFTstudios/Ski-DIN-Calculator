@@ -13,7 +13,7 @@ const KEYS={
       stopped:[[n.push,'Push off'],[n.boots,'Boots'],[n.bindings,board?'Unstrap':'Step out of skis'],...look,[n.camera,'Camera'],all],
       air:[[turn,'Spin'],[lean,'Front, back flip'],[n.pair('rodeoL','rodeoR',' '),'Rodeo'],[n.grab,'Grab, hold it to tweak'],[n.tweak,'Bigger grab']],
       rail:[[turn,'Balance'],[n.keys?n.tweak:'','Gently'],[lean,'Nose / tail press'],[n.pop+' + '+lean,'Press, '+turn+' to butter'],[n.pop,'Lift to pop'],...n.one?[]:[[n.grab,'Pop off and grab']]],
-      foot:[[n.body,'Walk'],[n.tweak,'Run'],...look,[n.boots,'Boots'],[n.bindings,'Back into your '+kit]]
+      foot:[[n.body,'Walk'],[n.tweak,'Run'],...look,[n.pop,'Pick up or put down your '+kit],[n.boots,'Boots'],[n.bindings,'Back into your '+kit]]
     }[state]).filter(([k])=>k);
   },
   table(board,n=plainKeys()){
@@ -23,7 +23,7 @@ const KEYS={
     ['On the snow',[[n.push,'Push off, then tuck'],[turn,'Carve left / right'],[n.brake,(n.keys?'Hold for a '+(board?'hard stop':'hockey stop, or a pizza when you are slow'):'Pull all the way for a '+(board?'hard stop':'hockey stop')+', half way for a slow '+(board?'heel slide':'pizza'))+'. Tap for a speed check'],[n.keys&&both(n.tweak,n.brake),board?'Slide on your heels to a slow stop':'Slow pizza stop'],[n.pop,'Hold to crouch, lift to pop. A quick tap works too. Held to the lip of a jump, it pops there'],[both(n.pop,n.brake),'Tail press. Add '+turn+' to butter around, up to a full 360'],[both(n.pop,n.push),'Nose press. Push after you press pop, or you just stay in your tuck'],[n.pair('nose','tail'),'Nose / tail press without the crouch. Let go to settle'],[n.keys&&n.tweak,'Hold for gentler edges'],[!n.one&&n.grab,'Pop and grab in one press. Before a jump, it waits for the lip']]],
     ['In the air',[[turn,'Spin left / right'],[lean,'Front flip / backflip'],[both(n.brake,turn),'Cork'],[both(n.push,turn),'Bio'],[rodeo,'Rodeo left / right. Add '+n.push+' for a misty'],[rodeo&&rodeo+', then '+turn,'Keep turning for a 720 or 900. Spin first for a flatspin'],[n.grab,n.one?'Grab. Your spin carries on by itself while you hold it':'Grab. Two directions at once reach the corners'],[n.grab&&n.grab+', keep holding','Tweak it: poke it out for extra points. '+(n.keys?'Let go':'Ease off')+' to bring it back'],[(n.tweak?n.tweak+', or ':'')+'tap twice','The bigger version of that grab'],[n.pop&&n.pop+', held','No-hands grab: '+(board?'shifty':'spread eagle')]]],
     ['On rails and boxes',[[turn,'Keep your balance'],[lean,'Press the nose / tail'],[both(n.pop,lean),'Press and use '+turn+' to butter. Your hips keep the balance'],['Lift '+both(n.pop,turn),'Pop and turn. With assists, swap mid-rail or spin out near the end'],['Pretzel','Reverse the last turn for a 270 out'],['K-Fed','On skis, front swap through downhill, then reverse for a 270 out'],[!n.one&&n.grab,'Pop off into a grab']]],
-    ['Standing still',[[n.boots,'Buckle or loosen your boots'],[n.bindings,board?'Unstrap, or strap back in':'Step out of your skis, or click back in'],[n.body,'Walk, once you are out.'+(n.tweak?' '+n.tweak+' runs':'')],[!n.one&&n.grab,'Look around']]],
+    ['Standing still',[[n.boots,'Buckle or loosen your boots'],[n.bindings,board?'Unstrap, or strap back in':'Step out of your skis, or click back in'],[n.body,'Walk, once you are out.'+(n.tweak?' '+n.tweak+' runs':'')],[n.pop,'On foot: pick up your '+(board?'board':'skis')+' and carry '+(board?'it':'them')+', or put '+(board?'it':'them')+' down'],[!n.one&&n.grab,'Look around']]],
     ['Camera',[[cams,'First person, near, middle, far'],[n.action,'Action cam: GoPro, DJI and Insta360 lenses and mounts'],[n.lens,'Action cam settings'],[n.camera,'Next camera'],...n.keys?[['Right mouse','Hold to crouch, release to pop. Drag to grab.'],['Drag','Look around']]:[]]],
     ['Ride',[[n.keys?(n.pause?n.pause+' or ':'')+'Esc':n.pause,'Pause'],[n.restart,'Back to the top'],[n.record,'Start or stop recording your line'],[n.hand,'Camera pole to your other hand'],[n.sound,'Slope sounds on or off'],[n.help,'This list']]]
     ].map(([h,rows])=>[h,rows.filter(([k])=>k)]).filter(([,rows])=>rows.length);
@@ -35,6 +35,7 @@ function makeKeys(act){
   let clock=0, x=0, y=0, driving=false, popped=false, snap=false, hand=false, grab=null, want=null, wantAt=0, looking=false, fresh=false, plan=null;
   const on=c=>down.has(c), axis=(a,b)=>+on(a)-+on(b), shift=()=>on('ShiftLeft')||on('ShiftRight');
   const ramp=(v,to,dt)=>{const most=(Math.abs(to)>Math.abs(v)&&to*v>=0?7:14)*dt;return v+Math.max(-most,Math.min(most,to-v));};
+  let tapAt=null; // when the pop key went down on foot. A quick tap picks up or puts down
   let body=null, one=false, latch=null, armed=false; // body: a stick instead of keys. one: one-handed play
   const lent=new Set(); // directions the steering hand is grabbing with
   function press(code,again=false){if(on(code))return;down.set(code,clock);if(code==='Space')popped=armed=true;if(ARROWS.includes(code)&&!again){fresh=true;tapped.add(code);}}
@@ -95,6 +96,8 @@ function makeKeys(act){
       else if(popped){act.release();act.load(0,0,hard);hand=true;}
       else if(hand&&on('Space')){if(air)act.load(0,0,hard);}
       else if(hand){act.release();hand=false;}
+      if(foot&&popped)tapAt=clock;
+      if(!foot||clock-tapAt>.3)tapAt=null;else if(tapAt!==null&&!on('Space')){tapAt=null;act.haul?.();}
       popped=false;
       /* eyes */
       const [lx,ly]=air?[0,0]:pair(c=>glance.has(c));

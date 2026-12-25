@@ -11,10 +11,10 @@ const HEAD=3, HOLDS=4;                       // clock, bits, rail
 const SIZE=HEAD+NUMS.length+4+HOLDS*2+2;     // two runners, how far each ski bends, up to four blended grabs, and being bent over the boots
 const AT=Object.fromEntries(NUMS.map((k,i)=>[k,HEAD+i]));
 export const BYTES=SIZE*4;
-const SNOW=1<<20, WINDUP=1<<21, AWAY=1<<22, FIX=1<<23;
+const SNOW=1<<20, WINDUP=1<<21, AWAY=1<<22, FIX=1<<23, HAUL=1<<9; // HAUL: carrying the skis or board. Older games skip the bit, so the length stays the same
 export function pack(p,course,clock,away=false){
   const a=new Float32Array(SIZE);
-  let bits=(p.surface==='air'?0:SNOW)|(p.windup?WINDUP:0)|(away?AWAY:0)|(p.fix?FIX:0)|(p.railSupport||0)<<STEEL;
+  let bits=(p.surface==='air'?0:SNOW)|(p.windup?WINDUP:0)|(away?AWAY:0)|(p.fix?FIX:0)|(p.haul?HAUL:0)|(p.railSupport||0)<<STEEL;
   FLAGS.forEach((k,i)=>{if(p[k])bits|=1<<i;});
   a[0]=clock;a[1]=bits;a[2]=p.rail?course.features.indexOf(p.rail):-1;
   NUMS.forEach((k,i)=>{a[HEAD+i]=p[k]||0;});
@@ -41,7 +41,7 @@ function blend(p,a,b,u,course){
   const near=u<.5?a:b;
   NUMS.forEach((k,i)=>{const c=HEAD+i, place=c<HEAD+3;p[k]=snap&&!place?near[c]:a[c]+(b[c]-a[c])*u;});
   FLAGS.forEach((k,i)=>{p[k]=!!(near[1]&1<<i);});
-  p.railSupport=near[1]>>STEEL&3;p.surface=surface(near)?'snow':'air';p.windup=near[1]&WINDUP?{}:null;
+  p.railSupport=near[1]>>STEEL&3;p.haul=!!(near[1]&HAUL);p.surface=surface(near)?'snow':'air';p.windup=near[1]&WINDUP?{}:null;
   const f=course.features[near[2]];p.rail=f?.kind==='rail'?f:null;if(p.rail)p.surface='rail';
   let n=HEAD+NUMS.length;
   for(const r of p.runners){r.y=a[n]+(b[n]-a[n])*u;n++;}
