@@ -125,7 +125,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   const neck=p.foot?look.a:clamp(p.neck+mem.glance+look.a,-REACH-.45,REACH+.45);
   const behind=p.foot?0:T.MathUtils.smoothstep(Math.abs(p.neck),1.8,2.4);
   // A landscape lens needs more downward pitch to catch the tails while riding switch.
-  const tails=!r.board&&!air?.17*behind*T.MathUtils.smoothstep(cam.aspect,.62,1.4):0;
+  const tails=!r.board&&!air?.245*behind*T.MathUtils.smoothstep(cam.aspect,.62,1.4):0;
   mem.tails=ease(mem.tails??tails,tails,8,dt);
   mem.wall=ease(mem.wall??0,p.wall||0,12,dt);const up=Math.abs(mem.wall)>.01, tilt=p.foot?0:Math.atan(course.pitch(p.s+3))*Math.cos(mem.wall), over=Math.abs(p.pitch);
   mem.down=ease(mem.down,(air?-.34:p.foot?-.14:-.27)+tilt*(air?.8:1),6,dt);

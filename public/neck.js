@@ -27,7 +27,8 @@ export function turnHead(p,dt){
   if(fresh)p.neck=0;
   // Landing squares up the skis in one step, and stepping into a binding turns the hips. The head does not jump with them.
   else if(on!==h.on)p.neck=clamp(p.neck+round(h.sight-base-p.neck),-REACH,REACH);
-  const reach=REACH-(air?SPIN*clamp(Math.abs(p.spin)/4,0,1):0);
+  // Skis swung across the hill to stop bring the hips round, and the head goes the rest of the way with them.
+  const reach=REACH-(air?SPIN*clamp(Math.abs(p.spin)/4,0,1):0)+(!air&&!p.board&&p.slash*p.neck>0&&Math.abs(p.neck)>1.6?Math.min(.7,Math.abs(p.slash)):0);
   let side=to;
   for(const t of [to-TAU,to+TAU]){
     const cost=a=>Math.max(0,Math.abs(a)-reach)+(a*p.neck<0&&Math.abs(p.neck)>.9?KEEP:0);
