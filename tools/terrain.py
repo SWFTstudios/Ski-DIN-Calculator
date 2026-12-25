@@ -7,15 +7,19 @@
     public/land/ruka*.js       every slope at Ruka, Kuusamo, Finland
     public/ruka.js             Ruka's trail map: name, number, colour, length, drop and line of each slope, and the lifts
     public/contours.js         height lines for that map
+    public/land/trem*.js       every trail at Tremblant, Quebec
+    public/tremblant.js        the same list for Tremblant, and tremblantmap.js its height lines, lifts and links
     src/lands.js               the list of ground files the Worker serves
 
-After `ruka`, run `node tools/features.mjs` to set out the jumps, rails and powder again.
+After `ruka` or `tremblant`, run `node tools/features.mjs ruka` or `node tools/features.mjs tremblant` to set out the jumps, rails and powder again.
 
 Ground: USGS 3D Elevation Program, 1 metre lidar models. Public domain.
 Ruka: ArcticDEM Mosaics version 4.1, 2 metres, CC BY 4.0. DEMs provided by the Polar Geospatial Center under NSF-OPP awards
 1043681, 1559691, 1542736, 1810976, and 2129685. Porter, Claire, et al., 2023, https://doi.org/10.7910/DVN/3VDC4W. Its heights
 are above the ellipsoid, about 17 m more than above the sea. Only differences in height are used.
-Trail lines: (c) OpenStreetMap contributors, ODbL. Freeway is way 127129007; the others came by way of Overture Maps, release 2026-12-16.0.
+Tremblant: High Resolution Digital Elevation Model Mosaic, 1 metre lidar, Natural Resources Canada, Open Government Licence - Canada.
+Its surface model still has the trees in it, so there the open width of each trail is measured too.
+Trail lines: (c) OpenStreetMap contributors, ODbL. Tremblant's are in tools/tremblant.json. Freeway is way 127129007; the others came by way of Overture Maps, release 2026-12-16.0.
 
     pip install rasterio numpy scipy contourpy
     python3 tools/terrain.py payday      (or several names, or none for all of them; `ruka` makes all of its slopes)
@@ -24,11 +28,11 @@ Freeway is nearly straight, so its map is only turned until the trail runs along
 They are measured along the trail instead: s is metres down the middle of it and x is metres square to it. Length, drop and
 side slope stay true. Only the turns are drawn gentler than they are, never more than about 20 degrees off straight.
 """
-import glob, json, os, sys
+import glob, json, os, sys, tempfile
 import numpy as np, rasterio
 from rasterio.merge import merge
 from rasterio.vrt import WarpedVRT
-from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.ndimage import gaussian_filter, map_coordinates, median_filter
 
 URL = '/vsicurl/https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CO_Central_Western_2016/TIFF/USGS_one_meter_%s_CO_Central_Western_2016.tif'
 BOX = (407500, 4369500, 408800, 4371000)  # metres, UTM zone 13N
@@ -164,7 +168,7 @@ SLOPES = {
     'ruka39': ('39', 'Mastonaitio', 'green', '1890,215 1895,219 1900,226 1901,235 1899,247 1895,261 1893,284 1892,319 1890,353 1886,376 1884,383 1881,395 1879,420 1878,444'),
 }
 LIFTS = [["Village-2-Valley Maisemagondoli", "gondola", 517, 1235, 1781, 1603], ["Pessari", "t-bar", 1123, 2335, 919, 1658], ["Kelo", "t-bar", 648, 761, 1033, 935], ["Village Express", "chair_lift", 592, 1194, 993, 1058], ["", "t-bar", 625, 1663, 845, 1576], ["Talvijärvi", "t-bar", 304, 1674, 581, 1278], ["", "t-bar", 644, 1905, 768, 1833], ["Masto I", "t-bar", 1851, 503, 1218, 410], ["Masto Express", "chair_lift", 1861, 519, 1199, 477], ["Saarua III", "chair_lift", 1413, 1849, 943, 1647], ["Saarua Express", "chair_lift", 1487, 1771, 1121, 1452], ["Saarua Ankkuri", "t-bar", 1492, 1767, 1087, 1413], ["Vuosseli Express", "chair_lift", 1895, 1387, 1017, 982], ["Kulmahissi", "t-bar", 1967, 1341, 954, 943], ["Vuosseli Ankkuri", "t-bar", 1861, 1477, 1485, 1278]]
-START = {'rukalake': 34}  # metres down the line where a dip beside the start would hold a rider
+START = {'rukalake': 34, 'tremsensationhaut': 46}  # metres down the line where a dip beside the start would hold a rider
 SIDE, AFTER, BEND = 104, 270, .36  # metres mapped either side and past the finish, and the steepest sideways slope the drawn trail may take
 
 def along(line, floor, round_=0):
@@ -192,15 +196,32 @@ def survey(o, at):
     dem, _ = merge(src, bounds=box, res=o.get('res', 1)); dem = dem[0].astype(float); assert dem.min() > 0, 'a hole in the survey'
     return map_coordinates(dem, [box[3] - .5 - N, E - box[0] - .5], order=1, mode='nearest')
 
+def glide(y, least):
+    """The nearest profile that always falls by at least `least`, as a groomer leaves a trail: humps shaved, dips filled, the ends where they were."""
+    runs = []
+    for v in y + least * np.arange(len(y)):
+        runs.append([v, 1])
+        while len(runs) > 1 and runs[-2][0] < runs[-1][0]: b, m = runs.pop(); a, k = runs[-1]; runs[-1] = [(a * k + b * m) / (k + m), k + m]
+    return np.concatenate([np.full(k, v) for v, k in runs]) - least * np.arange(len(y))
+
 def measure(name, o):
     q, t, zero = along(np.array(o['line'], float), o['floor'], o.get('round', 0)); zero += o['top']; end = o['finish']
     if 'round' in o:  # start where the ground first tips downhill, and stop before a bank at the bottom
         zero -= o['top']; end = int(np.argmin(np.hypot(*(q - o['line'][-1]).T)) - zero - 4)
-        h = gaussian_filter(survey(o, q[zero:zero + end + 1]), 4); o['top'] = next(i for i in range(START.get(name, 6), 90) if h[i] - h[i + 14] > 1.1)
-        low = end - 110 + int(h[end - 110:].argmin()); end = low if h[end] - h[low] > 1 else end
+        h = gaussian_filter(survey(o, q[zero:zero + end + 1]), 4); o['top'] = next((i for i in range(START.get(name, 6), min(90, end // 2)) if h[i] - h[i + 14] > 1.1), 6)
+        low = max(0, end - 110) + int(h[max(0, end - 110):].argmin()); end = low if h[end] - h[low] > 1 else end
         zero += o['top']; o['finish'] = end = (end - o['top']) // 4 * 4
     s, x = np.arange(FROM, end + AFTER + 1), np.arange(-SIDE, SIDE + 1.); p, d = q[s + zero], t[s + zero]
     z = gaussian_filter(survey(o, np.dstack((p[:, :1] - d[:, 1:] * x, p[:, 1:] + d[:, :1] * x))), o.get('blur', (5, 3)))
+    if 'glide' in o:
+        mid = gaussian_filter(z[-FROM:end - FROM + 1, SIDE - 5:SIDE + 6].mean(1), 3); move = np.zeros(len(s)); move[-FROM:end - FROM + 1] = glide(mid, o['glide']) - mid
+        move[end - FROM + 1:] = move[end - FROM]; move[:-FROM] = move[-FROM]; move = gaussian_filter(move, 5); z += move[:, None]
+        # Where a trail is nearly flat, the groomer cuts it level from side to side, or everyone would slide off into the trees.
+        slow = 1 - np.clip((-np.gradient(gaussian_filter(z[:, SIDE], 8)) - .08) / .1, 0, 1); r = 7; tilt = gaussian_filter((z[:, SIDE - r:SIDE + r + 1] * np.arange(-r, r + 1)).sum(1) / (np.arange(-r, r + 1) ** 2).sum(), 4)
+        z -= (slow * tilt)[:, None] * x * (1 - np.clip((np.abs(x) - r - 1) / 14, 0, 1))
+        if np.abs(move).max() > 1.5: print(name, 'groomed by up to', round(float(np.abs(move).max()), 1), 'm at', int(s[np.abs(move).argmax()]))
+    if 'calm' in o:  # out in the forest the ground is only scenery: without its small bumps the file is a third the size
+        k = np.clip((np.abs(x) - o['calm']) / 16, 0, 1); k = k * k * (3 - 2 * k); z = z * (1 - k) + gaussian_filter(z, (14, 12)) * k
     k = np.clip((s - end + 8) / 60, 0, 1); k = (k * k * (3 - 2 * k))[:, None]
     z = z * (1 - k) + (z[end + 20 - FROM, SIDE] - .004 * (s - end - 20))[:, None] * k
     # 16 bits hold 655 metres in centimetres, so heights are counted from halfway down, not from the start.
@@ -241,16 +262,85 @@ def ruka():
             'export const SLOPES=[\n' + ',\n'.join(json.dumps(t, ensure_ascii=False, separators=(',', ':')) for t in trails) + '\n];\n'
             '// Lifts: name, kind, then both ends.\nexport const LIFTS=' + json.dumps([[n, k, a, 2400 - b, c, 2400 - d] for n, k, a, b, c, d in LIFTS], ensure_ascii=False, separators=(',', ':')) + ';\n')
 
-def contours():
-    """Height lines every 20 metres for the trail map, from the same survey."""
+HRDEM = '/vsicurl/https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/9_2-mosaic-1m-%s.tif'
+AREA = (531300, 5115900, 537200, 5120700)  # metres, UTM zone 18N
+
+def canada(kind):
+    """One copy of the whole mountain on this computer: `dtm` is bare ground, `dsm` has the trees on it."""
+    out = os.path.join(tempfile.gettempdir(), 'tremblant-' + kind + '.tif')
+    if not os.path.exists(out):
+        with WarpedVRT(rasterio.open(HRDEM % kind), crs=32618, resampling=rasterio.enums.Resampling.bilinear) as v:
+            w, h = AREA[2] - AREA[0], AREA[3] - AREA[1]; z = v.read(1, window=rasterio.windows.from_bounds(*AREA, transform=v.transform), out_shape=(h, w)); assert z.min() > 0
+            with rasterio.open(out, 'w', driver='GTiff', width=w, height=h, count=1, dtype='float32', crs=32618, transform=rasterio.transform.from_bounds(*AREA, w, h), compress='deflate') as f: f.write(z, 1)
+    return out
+
+def clearing(line, tall):
+    """How far the open snow reaches to the left and right of the mapped line, every metre: out to where the trees begin."""
+    q, t, zero = along(line, [[0, 0], [1, 0]], 24); long = int(np.argmin(np.hypot(*(q - line[-1]).T))) - zero
+    p, d = q[zero:zero + long + 1], t[zero:zero + long + 1]; x = np.arange(-45, 46.)
+    trees = gaussian_filter((survey(tall, np.dstack((p[:, :1] - d[:, 1:] * x, p[:, 1:] + d[:, :1] * x))) > 3.5).astype(float), (3, 1)) > .5
+    left, right = [], []
+    for row in trees:
+        near = np.abs(x[~row]); mid = 45 if not len(near) else int(np.flatnonzero(~row)[near.argmin()])  # the line may be drawn a little into the trees
+        if len(near) and near.min() > 12: mid = 45
+        a = mid
+        while a < 90 and not row[a + 1]: a += 1
+        b = mid
+        while b > 0 and not row[b - 1]: b -= 1
+        left.append(x[a]); right.append(x[b])
+    ease = lambda v: gaussian_filter(median_filter(np.array(v, float), min(61, len(v) // 2 * 2 - 1), mode='nearest'), 14, mode='nearest')
+    return ease(left), ease(right)
+
+def tremble(job):
+    """One trail at Tremblant. Returns its line in the list."""
+    (name, no, title, level, side, kind, mapped), box, ground, tall = job
+    line = np.array([q.split(',') for q in mapped.split()], float) + box
+    if len(line) < 3: line = np.linspace(line[0], line[-1], 4)
+    left, right = clearing(line, dict(tiles=[tall])); n = len(left)
+    # Two trails side by side can look like one very wide one. Move the middle of the run at most 10 m to sit in the open snow.
+    floor = np.clip((np.minimum(left, 30) + np.maximum(right, -30)) / 2, -10, 10) if kind != 'glade' else np.zeros(n)
+    half = np.minimum(left - floor, floor - right); wide = np.full(n, 15.) if kind == 'glade' else np.clip(half * 2, 14, 56)
+    o = dict(tiles=[ground], top=6, finish=0, floor=[[i, float(floor[i])] for i in range(0, n, 6)], blur=(12, 3) if name == 'tremdynamite' else (5, 3), round=24, line=line, glide=.055, calm=float(np.percentile(wide, 90)) / 2 + 6); meta, grid = measure(name, o); end = o['finish']
+    meta['fall'] = round(-float(grid[(end - FROM) // STEP, SIDE // STEP] + meta['mid']) / 100)
+    at = lambda s: float(wide[min(n - 1, max(0, int(s + o['top'])))])
+    pts = np.array([[s, at(s)] for s in np.linspace(0, end, max(3, end // 40 + 1))])
+    meta['width'] = np.round(thin(pts, 2)).astype(int).tolist() + [[end + 90, 62]]
+    save(name, 'real ground at Tremblant, Quebec, Canada, 1 unit = 1 metre, measured along the trail.\n   Heights are centimetres from `mid`, which is centimetres from the start. `width` is the open snow between the trees.\n'
+        '   Ground: HRDEM Mosaic, Natural Resources Canada, Open Government Licence - Canada. Trail line: (c) OpenStreetMap contributors, ODbL.', meta, grid)
+    return [name, no, title, level, end, meta['fall'], round(meta['top']), ' '.join('%d,%d' % (e - box[0], AREA[3] - n) for e, n in thin(line)), side, kind, round(float(np.median(wide)))]
+
+def tremblant():
+    from multiprocessing import Pool
+    book = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tremblant.json'))); box = book['from']
+    ground = [canada('dtm')]; tall = os.path.join(tempfile.gettempdir(), 'tremblant-trees.tif')
+    with rasterio.open(ground[0]) as g, rasterio.open(canada('dsm')) as d, rasterio.open(tall, 'w', **g.profile) as f: f.write(np.maximum(d.read(1) - g.read(1), 0) + 1, 1)  # one metre up, since the survey treats 0 as a hole
+    down = lambda e, n: '%d,%d' % (e - box[0], AREA[3] - n)
+    with Pool() as pool: trails = pool.map(tremble, [(t, box, ground[0], tall) for t in book['trails']], 1)
+    with open(os.path.join(PUBLIC, 'tremblant.js'), 'w') as f:
+        f.write('/* Made by tools/terrain.py: the trails of Tremblant, Quebec, Canada. Lines: (c) OpenStreetMap contributors, ODbL.\n'
+            '   Each trail: run, number, name, colour, metres long, metres down, metres above the sea at the top, its line in metres right and down,\n   side of the mountain, kind (glade, mogul, park, or top for several trails in a row) and usual width in metres. */\n'
+            'export const TRAILS=[\n' + ',\n'.join(json.dumps(t, ensure_ascii=False, separators=(',', ':')) for t in trails) + '\n];\n')
+    lines = heights(dict(tiles=ground), np.arange(AREA[0] + 40, AREA[2] - 40, 16.), np.arange(AREA[3] - 40, AREA[1] + 40, -16.), 40, (box[0], AREA[3]), 12, 0)
+    links = [' '.join(down(*(np.array(q.split(','), float) + box)) for q in l.split()) for l in book['links']]; tip = AREA[3] - box[1]
+    with open(os.path.join(PUBLIC, 'tremblantmap.js'), 'w') as f:
+        f.write('/* Made by tools/terrain.py: the rest of the trail map of Tremblant. Ground: HRDEM Mosaic, Natural Resources Canada, Open Government Licence - Canada.\n   Lifts and links: (c) OpenStreetMap contributors, ODbL. */\n'
+            '// Height lines every 40 metres, as [metres above the sea, path].\nexport const CONTOURS=' + json.dumps(lines, separators=(',', ':')) + ';\n// Short ways between trails.\nexport const LINKS=' + json.dumps(links, separators=(',', ':'))
+            + ';\n// Lifts: name, kind, then both ends.\nexport const LIFTS=' + json.dumps([[n, k, a, tip - b, c, tip - d] for n, k, a, b, c, d in book['lifts']], ensure_ascii=False, separators=(',', ':')) + ';\n')
+
+def heights(o, e, n, step, corner, near, sea):
+    """Height lines as [metres above the sea, path], in metres right and down from `corner`."""
     from contourpy import contour_generator
-    e, n = np.arange(596240, 598041, 8.), np.arange(7341460, 7339139, -8.)
-    z = gaussian_filter(survey(dict(tiles=ARCTIC, zone=32635), np.dstack(np.meshgrid(e, n))), 3) - 18; g = contour_generator(e, n, z); out = []
-    for level in range(int(z.min() // 20 + 1) * 20, int(z.max()) + 1, 20):
+    z = gaussian_filter(survey(o, np.dstack(np.meshgrid(e, n))), 3) - sea; g = contour_generator(e, n, z); out = []
+    for level in range(int(z.min() // step + 1) * step, int(z.max()) + 1, step):
         for p in g.lines(level):
             if len(p) < 30: continue
-            q = thin(p[:-1], 6) if np.hypot(*(p[0] - p[-1])) < 1 else thin(p, 6); q = np.round(q).astype(int) - (596000, 7341400)
-            out.append([level, 'M%d %dl' % (q[0][0], -q[0][1]) + ' '.join('%d %d' % (a, -b) for a, b in np.diff(q, axis=0)) + ('z' if np.hypot(*(p[0] - p[-1])) < 1 else '')])
+            shut = np.hypot(*(p[0] - p[-1])) < 1; q = np.round(thin(p[:-1] if shut else p, near)).astype(int) - corner
+            out.append([level, 'M%d %dl' % (q[0][0], -q[0][1]) + ' '.join('%d %d' % (a, -b) for a, b in np.diff(q, axis=0)) + ('z' if shut else '')])
+    return out
+
+def contours():
+    """Height lines every 20 metres for the trail map, from the same survey."""
+    out = heights(dict(tiles=ARCTIC, zone=32635), np.arange(596240, 598041, 8.), np.arange(7341460, 7339139, -8.), 20, (596000, 7341400), 6, 18)
     with open(os.path.join(PUBLIC, 'contours.js'), 'w') as f:
         f.write('/* Made by tools/terrain.py: height lines at Ruka every 20 metres, as [metres above the sea, path]. Ground: ArcticDEM version 4.1 (CC BY 4.0), Polar Geospatial Center. */\nexport default ' + json.dumps(out, separators=(',', ':')) + ';\n')
 
@@ -260,7 +350,7 @@ def lands():
         f.write('// Made by tools/terrain.py: the ground of every run, which the game asks for one at a time.\n' + ''.join(f"import {n} from '../public/land/{n}.js';\n" for n in names) + 'export const LANDS = { ' + ', '.join(names) + ' };\n')
 
 if __name__ == '__main__':
-    for name in sys.argv[1:] or ['freeway', *TRAILS, 'ruka']:
-        {'freeway': freeway, 'ruka': ruka}.get(name, lambda: trail(name))()
+    for name in sys.argv[1:] or ['freeway', *TRAILS, 'ruka', 'tremblant']:
+        {'freeway': freeway, 'ruka': ruka, 'tremblant': tremblant}.get(name, lambda: trail(name))()
         if name == 'ruka': contours()
     lands()

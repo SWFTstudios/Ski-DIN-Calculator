@@ -1,11 +1,26 @@
-/* The trail map of Ruka: every slope and lift where it really is, on real height lines. Tap a slope to ride it. */
+/* The trail maps of Ruka and Tremblant: every slope and lift where it really is, on real height lines. Tap a slope to ride it.
+   Tremblant is five kilometres wide, so it also has a close view of each side of the mountain. */
 import {SLOPES,LIFTS} from './ruka.js';
 import CONTOURS from './contours.js';
-const COLOURS={green:'#1c9a55',blue:'#1f63e0',red:'#dd2c1c',black:'#1b1f2a',free:'#c98a00',park:'#8a3fd0'};
-const LEVELS={green:'First turns',blue:'Easy',red:'Medium',black:'Hard',free:'Never groomed',park:'Park'};
-const BOX=[250,20,1790,2220], esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
-const lines=SLOPES.map(([id,no,title,level,length,fall,top,path])=>({id,no,title,level,length,fall,top,at:path.split(' ').map(p=>p.split(',').map(Number))}));
-
+import {TRAILS} from './tremblant.js';
+import * as T from './tremblantmap.js';
+const COLOURS={green:'#1c9a55',blue:'#1f63e0',red:'#dd2c1c',black:'#1b1f2a',free:'#c98a00',park:'#8a3fd0',double:'#1b1f2a'};
+const esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const read=list=>list.map(([id,no,title,level,length,fall,top,path,side,kind])=>({id,no,title,level,length,fall,top,side,kind,at:path.split(' ').map(p=>p.split(',').map(Number))}));
+// The part of the map that holds these trails, with room around them, never much wider or taller than a phone shows well.
+function frame(list,room=130){
+  const x=list.flatMap(l=>l.at.map(p=>p[0])), y=list.flatMap(l=>l.at.map(p=>p[1])), a=Math.min(...x)-room, b=Math.min(...y)-room;let w=Math.max(...x)+room-a, h=Math.max(...y)+room-b;
+  const W=Math.max(w,h/1.25), H=Math.max(h,W*.72);return [a-(W-w)/2,b-(H-h)/2,W,H].map(Math.round);
+}
+const MAPS={
+  ruka:{name:'Ruka',lines:read(SLOPES),contours:CONTOURS,major:100,lifts:LIFTS,links:[],levels:{green:'First turns',blue:'Easy',red:'Medium',black:'Hard',free:'Never groomed',park:'Park'}},
+  tremblant:{name:'Tremblant',lines:read(TRAILS),contours:T.CONTOURS,major:200,lifts:T.LIFTS,links:T.LINKS,sides:{'':'All',South:'South',Soleil:'Soleil',North:'North',Edge:'Edge'},
+    levels:{green:'Easy',blue:'Difficult',black:'Very difficult',double:'Extreme ◆◆',park:'Snowpark'}}
+};
+for(const m of Object.values(MAPS)){
+  m.own=m.lines.filter(l=>l.kind!=='top'); // several trails in a row are drawn only when picked
+  m.box={'':m===MAPS.ruka?[250,20,1790,2220]:frame(m.own)};for(const k in m.sides)if(k)m.box[k]=frame(m.own.filter(l=>l.side===k));
+}
 // A point part of the way along a line.
 function along(at,k){
   const d=at.slice(1).map((p,i)=>Math.hypot(p[0]-at[i][0],p[1]-at[i][1]));let left=d.reduce((a,b)=>a+b)*k;
@@ -14,30 +29,46 @@ function along(at,k){
 // Smooth corners: the line through the middle of each leg, bending at each point.
 function curve(at){let d=`M${at[0]}`;for(let i=1;i<at.length-1;i++)d+=`Q${at[i]} ${at[i].map((v,j)=>(v+at[i+1][j])/2)}`;return d+`L${at.at(-1)}`;}
 // Number plates go where there is most room, away from the ones already placed. Short slopes have least choice, so they go first.
-for(const l of [...lines].sort((a,b)=>a.length-b.length)){
-  const room=p=>Math.min(200,...lines.filter(o=>o.badge).map(o=>Math.hypot(o.badge[0]-p[0],o.badge[1]-p[1])));
+for(const m of Object.values(MAPS))for(const l of [...m.own].sort((a,b)=>a.length-b.length)){
+  const room=p=>Math.min(200,...m.own.filter(o=>o.badge).map(o=>Math.hypot(o.badge[0]-p[0],o.badge[1]-p[1])));
   l.badge=[.5,.42,.58,.34,.66,.26,.74,.18,.82,.1,.9].map(k=>along(l.at,k)).reduce((a,p)=>room(p)>room(a)+8?p:a);
 }
 const toLine=(p,at)=>Math.min(...at.slice(1).map((b,i)=>{const a=at[i],x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y||1)));return Math.hypot(p[0]-a[0]-x*t,p[1]-a[1]-y*t);}));
 /* Which slope a tap means: a number plate if you hit one, or else the nearest line. `reach` is how far off you may be, in metres. */
-export function slopeAt(x,y,reach){
-  const p=[x,y], far=l=>Math.hypot(l.badge[0]-x,l.badge[1]-y), near=lines.reduce((a,l)=>far(l)<far(a)?l:a);if(far(near)<reach*.55)return near.id;
+export function slopeAt(x,y,reach,map='ruka',side='',plates=true){
+  const lines=MAPS[map].own.filter(l=>!side||l.side===side);
+  const p=[x,y], far=l=>Math.hypot(l.badge[0]-x,l.badge[1]-y), near=lines.reduce((a,l)=>far(l)<far(a)?l:a);if(plates&&far(near)<reach*.55)return near.id;
   const best=lines.map(l=>[toLine(p,l.at),l.id]).sort((a,b)=>a[0]-b[0])[0];return best[0]<reach?best[1]:'';
 }
-const about=l=>`<b style="--c:${COLOURS[l.level]}">${esc(l.no||'•')}</b><span><strong>${esc(l.title)}</strong>${LEVELS[l.level]} · ${l.length} m long · ${l.fall} m down</span>`;
+const KIND={glade:'Glade',mogul:'Moguls',park:'Snowpark',top:'Top to bottom'};
+const ink=l=>l.kind==='park'?COLOURS.park:COLOURS[l.level];
+const about=(l,m)=>`<b style="--c:${ink(l)}">${esc(l.no||'•')}</b><span><strong>${esc(l.title)}</strong>${[m.levels[l.level],l.kind!=='park'||l.level==='park'?KIND[l.kind]:'Snowpark',`${l.length} m long`,`${l.fall} m down`].filter(Boolean).join(' · ')}</span>`;
+const mapOf=run=>run.startsWith('trem')?'tremblant':run.startsWith('ruka')?'ruka':'';
+let last='ruka', side='', drawn='';
 export function drawMap(el,now,pick){
-  const on=lines.find(l=>l.id===now), order=on?[...lines.filter(l=>l!==on),on]:lines;
-  el.innerHTML=`<div class="mapHead"><h4>Ruka trail map</h4><small>${lines.length} slopes, ${(lines.reduce((n,l)=>n+l.length,0)/1000).toFixed(1)} km</small></div>
-  <svg viewBox="${BOX.join(' ')}" role="img" aria-label="Trail map of Ruka. The list above has the same slopes.">
-    <rect x="${BOX[0]}" y="${BOX[1]}" width="${BOX[2]}" height="${BOX[3]}" fill="#eef4fa"/>
-    <g fill="none" stroke="#b9c9da" stroke-width="3">${CONTOURS.map(([h,d])=>`<path d="${d}"${h%100?'':' stroke="#93a9c0" stroke-width="5"'}/>`).join('')}</g>
-    <g stroke="#6b7889" stroke-width="5" stroke-dasharray="16 12">${LIFTS.map(([,,a,b,c,d])=>`<path d="M${a} ${b}L${c} ${d}"/><path d="M${a} ${b}h.1M${c} ${d}h.1" stroke-width="22" stroke-linecap="square" stroke-dasharray="none"/>`).join('')}</g>
-    <g fill="none" stroke-linecap="round" stroke-linejoin="round">${order.map(l=>`<path d="${curve(l.at)}" stroke="#fff" stroke-width="${l===on?44:22}"/><path d="${curve(l.at)}" stroke="${COLOURS[l.level]}" stroke-width="${l===on?26:12}"${l.level==='free'?' stroke-dasharray="22 20"':''}/>`).join('')}</g>
-    <g font-size="46" font-weight="800" text-anchor="middle" fill="#fff">${order.filter(l=>l.no||l===on).map(l=>`<g transform="translate(${l.badge.map(Math.round)})"><circle r="${l===on?52:38}" fill="${COLOURS[l.level]}" stroke="#fff" stroke-width="7"/><text y="15"${l.no.length>2?' font-size="36"':''}>${esc(l.no)}</text></g>`).join('')}</g>
+  // A newly picked run brings up its own mountain, and at Tremblant the side it is on.
+  if(now!==drawn){drawn=now;if(mapOf(now)){last=mapOf(now);const l=MAPS[last].lines.find(l=>l.id===now);side=l?.kind==='top'?'':l?.side||'';}}
+  const m=MAPS[last], on=m.lines.find(l=>l.id===now), mine=l=>!side||l.side===side||l===on, box=m.box[side], close=!m.sides||!!side, k=box[2]/1790, w=n=>+(n*k).toFixed(1);
+  const order=[...m.own.filter(l=>l!==on&&!mine(l)),...m.own.filter(l=>l!==on&&mine(l)),...on?[on]:[]], shown=side?m.own.filter(mine):m.own;
+  // At the top of the mountain many trails start side by side. Plates that would cover another one are left off.
+  const size=l=>w(l===on?52:38), plates=[];if(close)for(const l of [...on?[on]:[],...order.filter(l=>l!==on&&l.no&&mine(l))]){if(!l.badge)continue;if(l===on||plates.every(o=>Math.hypot(o.badge[0]-l.badge[0],o.badge[1]-l.badge[1])>(size(o)+size(l))*.9))plates.unshift(l);}
+  const tabs=(list,at,key)=>`<div class="mapTabs">${Object.entries(list).map(([k,n])=>`<button data-${key}="${k}" aria-pressed="${k===at}">${n}</button>`).join('')}</div>`;
+  el.style.minHeight='auto';
+  el.innerHTML=`${tabs({ruka:'Ruka',tremblant:'Tremblant'},last,'map')}<div class="mapHead"><h4>${m.name} trail map</h4><small>${shown.length} ${m.sides?'trails':'slopes'}, ${(shown.reduce((n,l)=>n+l.length,0)/1000).toFixed(1)} km</small></div>${m.sides?tabs(m.sides,side,'side'):''}
+  <svg viewBox="${box.join(' ')}" style="aspect-ratio:${box[2]}/${box[3]}" role="img" aria-label="Trail map of ${m.name}. The list above has the same slopes.">
+    <rect x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" fill="#eef4fa"/>
+    <g fill="none" stroke="#b9c9da" stroke-width="${w(3)}">${m.contours.map(([h,d])=>`<path d="${d}"${h%m.major?'':` stroke="#93a9c0" stroke-width="${w(5)}"`}/>`).join('')}</g>
+    <g fill="none" stroke="#a9b6c6" stroke-width="${w(7)}">${m.links.map(d=>`<path d="M${d.replaceAll(' ','L')}"/>`).join('')}</g>
+    <g stroke="#6b7889" stroke-width="${w(5)}" stroke-dasharray="${w(16)} ${w(12)}">${m.lifts.map(([,,a,b,c,d])=>`<path d="M${a} ${b}L${c} ${d}"/><path d="M${a} ${b}h.1M${c} ${d}h.1" stroke-width="${w(22)}" stroke-linecap="square" stroke-dasharray="none"/>`).join('')}</g>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">${order.map(l=>`<g${mine(l)?'':' opacity=".3"'}><path d="${curve(l.at)}" stroke="#fff" stroke-width="${w(l===on?44:22)}"/><path d="${curve(l.at)}" stroke="${ink(l)}" stroke-width="${w(l===on?26:12)}"${l.level==='free'||l.kind==='glade'?` stroke-dasharray="${w(22)} ${w(20)}"`:''}/></g>`).join('')}</g>
+    <g font-size="${w(46)}" font-weight="800" text-anchor="middle" fill="#fff">${plates.map(l=>`<g transform="translate(${l.badge.map(Math.round)})"><circle r="${size(l)}" fill="${ink(l)}" stroke="#fff" stroke-width="${w(7)}"/><text y="${w(15)}"${l.no.length>2?` font-size="${w(36)}"`:''}>${esc(l.no)}</text></g>`).join('')}</g>
   </svg>
-  <p class="mapNow" aria-live="polite">${on?about(on):'<span>Tap a slope to ride it.</span>'}</p>
-  <p class="mapKey">${Object.entries(LEVELS).map(([k,n])=>`<span style="--c:${COLOURS[k]}">${n}</span>`).join('')}<span class="lift">Lift</span></p>`;
+  <p class="mapNow" aria-live="polite">${on?about(on,m):`<span>Tap a ${m.sides?'trail':'slope'} to ride it.</span>`}</p>
+  <p class="mapKey">${Object.entries(m.levels).map(([k,n])=>`<span style="--c:${COLOURS[k]}">${n}</span>`).join('')}${m.sides?'<span style="--c:repeating-linear-gradient(90deg,#1f63e0 0 4px,#fff 4px 7px)">Glade</span>':''}<span class="lift">Lift</span></p>`;
   const svg=el.querySelector('svg');
-  svg.onclick=e=>{const m=svg.getScreenCTM(), p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()), id=slopeAt(p.x,p.y,26/m.a);
-    if(!id||id===now)return;el.querySelector('.mapNow').innerHTML=about(lines.find(l=>l.id===id));pick(id);};
+  svg.onclick=e=>{const q=svg.getScreenCTM(), p=new DOMPoint(e.clientX,e.clientY).matrixTransform(q.inverse()), id=slopeAt(p.x,p.y,26/q.a,last,side,close);
+    if(!id||id===now)return;el.querySelector('.mapNow').innerHTML=about(m.lines.find(l=>l.id===id),m);pick(id);};
+  // Looking at another map or side changes nothing about the ride.
+  const look=(key,set)=>el.querySelectorAll(`[data-${key}]`).forEach(b=>b.onclick=()=>{set(b.dataset[key]);drawMap(el,now,pick);el.querySelector(`[data-${key}="${b.dataset[key]}"]`).focus({preventScroll:true});});
+  look('map',v=>{last=v;side='';});look('side',v=>{side=v;});
 }

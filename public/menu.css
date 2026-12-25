@@ -114,7 +114,9 @@ input,select,textarea{font-size:max(16px,1em)}
 
 /* The trail map keeps its shape before it is drawn, so the page does not jump */
 #trailMap{min-height:min(calc((100vw - 32px)*1.24 + 130px),830px)}#trailMap>*+*{margin-top:8px}
-#trailMap svg{display:block;width:100%;max-width:560px;height:auto;aspect-ratio:1790/2220;border-radius:10px;cursor:pointer;touch-action:manipulation}
+#trailMap svg{display:block;width:100%;max-width:560px;height:auto;border-radius:10px;cursor:pointer;touch-action:manipulation}
+#trailMap .mapTabs{display:flex;flex-wrap:wrap;gap:6px}#trailMap .mapTabs button{flex:1 1 auto;min-height:44px;padding:0 10px}
+#trailMap .mapTabs [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #trailMap p{margin:8px 0 0}.mapHead{display:flex;align-items:baseline;gap:10px}.mapHead h4{margin:0;font-size:17px}.mapHead small{font-size:14px}
 .mapNow{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;line-height:1.35}.mapNow strong{display:block;font-size:16px}
 .mapNow b{flex:none;min-width:36px;height:36px;padding:0 6px;border-radius:18px;background:var(--c);border:2px solid #fff;color:#fff;line-height:32px;text-align:center}

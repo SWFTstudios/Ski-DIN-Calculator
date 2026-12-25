@@ -3,6 +3,7 @@
    The rider and the snow you see both read height(), so what you ride is what you see. */
 import {pipe} from './pipe.js';
 import {SLOPES} from './ruka.js';
+import {TRAILS} from './tremblant.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const rad=Math.PI/180, mix=(a,b,t)=>a+(b-a)*t;
 
@@ -94,7 +95,7 @@ export async function loadRun(name){
 export function makeCourse(run){
   if(typeof run.land!=='string')return course(run);
   const land=LAND.get(run.land);if(!land)throw new Error(run.land+' is not loaded');
-  return course({features:land.features,powder:land.powder,...run,land});
+  return course({features:land.features,powder:land.powder,width:land.width,...run,land});
 }
 function course({land,decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],length=400,finish=length+1e6}){
   const STEP=.5, from=-60, n=Math.ceil((length+260)/STEP)+1, H=new Float64Array(n), G=new Float64Array(n);
@@ -420,5 +421,14 @@ const slope=([id,no,title,level,finish,fall,top])=>{
       signs:[[22,13,sign,`${finish} m · ${fall} m down`,INK[level]],[finish-55,w/2+1,'SLOW DOWN','The lift is just below','#1f7a43']],
       guns:level==='free'?[]:Array.from({length:Math.floor((finish-60)/150)},(_,i)=>60+i*150),nets:[]}};
 };
+/* ---------- Tremblant, Quebec, Canada: every named trail on all four sides, real ground, real metres ----------
+   The lidar shows the trees too, so the width of each trail is measured as well. It is in the trail's own file in land/, as are the jumps,
+   rails, moguls and powder set out by tools/features.mjs. Those are ours, but the four snowparks are on the trails where they really are. */
+const TREMBLANT='Real ground at true length, drop, steepness and width: HRDEM Mosaic. Contains information licensed under the Open Government Licence – Canada (Natural Resources Canada). Big turns are drawn gentler than they are.\nTrail lines: © OpenStreetMap contributors (ODbL). Jumps and rails are our own. Not made by or with the resort.';
+const FOOT={South:'TREMBLANT VILLAGE',North:'NORTH SIDE',Edge:'THE EDGE',Soleil:'VERSANT SOLEIL'}, SHADE={green:'#1f7a43',blue:'#1b46d1',black:'#1c2433',double:'#1c2433'};
+const trail=([id,no,title,level,finish,fall,top,,side,kind])=>({name:'Tremblant · '+title,land:id,credit:TREMBLANT,length:finish+90,finish,ramp:9,roughness:kind==='glade'?1:level==='double'?.6:.45,
+  decor:{see:760,title:`TREMBLANT ${top} m`,lodge:FOOT[side],
+    signs:[[Math.min(22,finish/4),11,(no?no+' · ':'')+title.toUpperCase(),`${finish} m · ${fall} m down`,kind==='park'?'#e07a12':SHADE[level]],...(finish>200?[[finish-55,14,'SLOW DOWN','The end is just below','#1f7a43']]:[])],
+    guns:kind==='glade'?[]:Array.from({length:Math.max(0,Math.floor((finish-60)/150))},(_,i)=>60+i*150),nets:[]}});
 const OWN={rukafis:RUKAFIS,rukavuosseli:RUKAVUOSSELI,rukapark:RUKAPARK,rukalong:RUKALONG};
-export const RUNS={laps:MOUNTAIN,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),bigsnow:INDOOR};
+export const RUNS={laps:MOUNTAIN,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),bigsnow:INDOOR};

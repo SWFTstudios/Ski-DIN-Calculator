@@ -122,10 +122,12 @@ function sync3d() { if (!W) return; document.body.dataset.view = view; const on 
     return;
   }
   if (on) { motions[view](); if(view==='trick'&&pov)applyEye();else if(view==='trick'&&!$('legend').hidden) W.guide(true); if(view==='trick' && step>=0) selectStep(step); $('play').textContent = W.paused() ? 'Play' : 'Pause'; } W.run(on && !document.hidden && !(view === 'ride' && paused) && !W.isStill()); }
+let TRAILS = []; // Tremblant's
 async function start3d() {
   try {
     const first = new URLSearchParams(location.search).get('park') === 'bigsnow' ? 'bigsnow' : S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await cloth.fetchCloth().catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
+    ({ TRAILS } = await import('./tremblant.js'));
     W = m.makeWorld($('canvas'), { hud, taped, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); (padOn ? padKeys : keys).step(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     sync3d(); window.lapsReady = true; ONLINE.ready(); setTimeout(keepLands, 20000);
@@ -138,13 +140,18 @@ async function goRun(r) {
   if (r === W.currentRun()) return true;
   try { await W.fetchRun(r); } catch (e) { console.warn(e); return false; }
   if (mine !== picked) return true;
-  S.run = W.setRun(r); S.spot = ''; save(); return true;
+  S.run = W.setRun(r); S.spot = ''; save(); if (r.startsWith('trem')) keepLands(); return true;
 }
 // Once the game is up, quietly keep every run's ground for days without signal: about 300 KB in all, and none of it in data saver.
+// Tremblant's trails are another 1 MB, so they are kept once you ride there.
+const kept = new Set();
 async function keepLands() {
   if (!navigator.serviceWorker?.controller || navigator.connection?.saveData) return;
   const { SLOPES } = await import('./ruka.js');
-  for (const id of ['freeway', 'payday', 'dreammaker', 'superstar', ...SLOPES.map(t => t[0])]) { try { await (await fetch(`/land/${id}.js`, { priority: 'low' })).arrayBuffer(); } catch { return; } }
+  for (const id of ['freeway', 'payday', 'dreammaker', 'superstar', ...SLOPES.map(t => t[0]), ...W?.currentRun().startsWith('trem') ? TRAILS.map(t => t[0]) : []]) {
+    if (kept.has(id)) continue; kept.add(id);
+    try { await (await fetch(`/land/${id}.js`, { priority: 'low' })).arrayBuffer(); } catch { kept.delete(id); return; }
+  }
 }
 const redraw = () => { if (PARTY.on) return PARTY.refresh(); if (W && view !== 'replay') { W.setMe(rider()); W.meTag.firstChild.textContent = S.name || 'You'; sync3d(); ONLINE.changed(); } };
 
@@ -483,10 +490,10 @@ const HOW=[
 // iPhone browsers can't hide their bars for a game. A game on the Home Screen opens without them.
 const installed=()=>matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches||navigator.standalone===true;
 const canFill=!!document.documentElement.requestFullscreen&&document.fullscreenEnabled;
-// Every run in one list, with Ruka's slopes together under their numbers.
+// Every run in one list, with Ruka's slopes together under their numbers, and Tremblant's trails by side of the mountain.
 const runs=()=>{
-  const now=W.currentRun(), all=Object.entries(W.runs()), here=k=>k.startsWith('ruka'), option=([k,n])=>`<option value="${esc(k)}" ${k===now?'selected':''}>${esc(n)}</option>`;
-  return `<label>Run<select data-set="run">${all.filter(([k])=>!here(k)).map(option).join('')}<optgroup label="Ruka, Finland, by night">${all.filter(([k])=>here(k)).map(([k,n])=>option([k,n.replace('Ruka by night · ','')])).join('')}</optgroup></select></label>`;
+  const now=W.currentRun(), all=Object.entries(W.runs()), here=k=>k.startsWith('ruka'), trem=t=>`<option value="${t[0]}" ${t[0]===now?'selected':''}>${esc((t[1]?t[1]+' · ':'')+t[2])}</option>`, option=([k,n])=>`<option value="${esc(k)}" ${k===now?'selected':''}>${esc(n)}</option>`;
+  return `<label>Run<select data-set="run">${all.filter(([k])=>!here(k)&&!k.startsWith('trem')).map(option).join('')}<optgroup label="Ruka, Finland, by night">${all.filter(([k])=>here(k)).map(([k,n])=>option([k,n.replace('Ruka by night · ','')])).join('')}</optgroup>${[['top','top to bottom'],['South','South Side'],['Soleil','Versant Soleil'],['North','North Side'],['Edge','The Edge']].map(([k,n])=>`<optgroup label="Tremblant, Quebec: ${n}">${TRAILS.filter(t=>(t[9]==='top'?'top':t[8])===k).map(trem).join('')}</optgroup>`).join('')}</select></label>`;
 };
 // Leave the menu for another panel, and let that panel carry on the ride.
 const handOver=next=>{const was=goOn;goOn=false;shut();setTimeout(()=>next(was));};
