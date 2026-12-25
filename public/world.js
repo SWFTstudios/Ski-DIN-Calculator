@@ -4,7 +4,7 @@ import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings} from './freeride.js';
-import {VIEWS,makeLook,chase,firstPerson,eyes,makeLens,exposure,makePace} from './views.js';
+import {VIEWS,makeLook,makeFollower,chase,firstPerson,eyes,makeLens,exposure,makePace} from './views.js';
 import {aim as aimAction,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCourse,RUNS} from './course.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
@@ -87,7 +87,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
   /* ---------- state ---------- */
   let focus = '', lit = '', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
   let capture; let indoorLane=5; const P = spawn(course,4,course.decor.indoor?indoorLane:0); P.startLine=course.decor.indoor?"Line A":"Course"; let lastAir = 0;
-  let view = 'mid', left = null; const gaze = makeLook(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye', actionView = () => mode === 'ride' && view === 'action';
+  let view = 'mid', left = null; const gaze = makeLook(), follower = makeFollower(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye', actionView = () => mode === 'ride' && view === 'action';
   // Skis or board on your feet, or lying in the snow where you stepped out of them.
   function kit() {
     if (me.bare !== P.foot) { me.bare = P.foot; if (P.foot && !left) scene.add(left = me.leave()); if (!P.foot && left) { left.removeFromParent(); left = null; } me.equip(!P.foot); }
@@ -240,21 +240,22 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
       const x=me.root.position.x; let fov;
       if(view==='eye'){firstPerson(cam,me,P,course,gaze,mem,real,steady);fov=(tall?96:80)+Math.min(1,P.v/24)*6;}
       else if(view==='action'){aimAction(cam,me,P,course,action,actionMem,mem,gaze,running||f?dt:0,{cut:snap,calm:steady,ground:mountain.ground});fov=cam.fov;}
-      else{const c=chase(view,P,course,mountain.ground,x,lastAir,gaze,tall,steady);
+      else{if(view==='filmer'){if(snap)follower.reset();follower.step(real,P);}
+        const c=chase(view,P,course,mountain.ground,x,lastAir,gaze,tall,steady,follower);
         // Carry the rig with the rider. Smooth only the relative camera motion,
         // otherwise at 20 m/s the skier can leave a side-on shot.
         if(view==='filmer'&&!snap&&gaze.track){
           const dx=x-gaze.track.x, dz=P.s-gaze.track.s;
           cam.position.x+=dx;cam.position.z+=dz;look.x+=dx;look.z+=dz;
-          const dy=P.y-gaze.track.y;
-          cam.position.y+=dy*.78;look.y+=dy;
+          // The lens rises and falls with whoever carries it, and tilts to follow you.
+          cam.position.y+=(c.eye[1]-gaze.track.eye)*.78;look.y+=P.y-gaze.track.y;
         }
-        if(view==='filmer')gaze.track={x,s:P.s,y:P.y};
+        if(view==='filmer')gaze.track={x,s:P.s,y:P.y,eye:c.eye[1]};
         else gaze.track=null;
         aim(...c.eye,...c.at,snap||gaze.drag?1:1-Math.exp(-real*c.k));fov=c.fov;
         const bank=(P.rail?P.tip*.026:P.edge*.047)*(view==='near'?1:view==='mid'?.65:.3);
         roll+=(bank-roll)*(1-Math.exp(-Math.max(0,real)*6));
-        if(!steady)cam.rotateZ(roll+P.ripple*.12);
+        if(!steady)cam.rotateZ(roll+P.ripple*.12+(c.roll||0));
       }
       if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*(snap?1:1-Math.exp(-real*(view==='eye'?9:3)));cam.updateProjectionMatrix();}
       cut=snap;snap=false;if(left)left.visible=true;

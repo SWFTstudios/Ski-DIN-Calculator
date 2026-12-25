@@ -875,7 +875,7 @@ export function animateRide(p,r,course){
   const drift=(Math.sin(p.sway*.31)+.6*Math.sin(p.sway*.73+1.3))/1.6*(air||rail?0:1), gaze=(Math.sin(p.sway*.17+2)+.7*Math.sin(p.sway*.41))/1.7*(air||rail?0:1);
   // As one turn ends and the next begins, the pole on the new inside reaches forward and touches the snow.
   if(r.moved&&p.sway<r.moved.sway)r.moved=null; // back at the start: a new run, not the end of the old one
-  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0,tweak:0,back:!board&&!rail&&!air&&Math.cos(p.heading)<0?1:0}, gone=p.sway-m.sway;
+  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0,tweak:0,up:0,open:0,hang:0,back:!board&&!rail&&!air&&Math.cos(p.heading)<0?1:0}, gone=p.sway-m.sway;
   // Joints fire in order. Landing, the knees give first and the back folds after them. Popping, the chest rises first and the legs push last.
   // `snap` is how far the legs are ahead of the back: + while they fold, - while they push.
   if(gone>0){const dt=Math.min(.1,gone/(2.8+p.v*.15));m.flex+=(p.flex-m.flex)*(1-Math.exp(-6*dt));
@@ -887,7 +887,13 @@ export function animateRide(p,r,course){
     const hold=Math.max(0,...Object.values(p.holds));m.tweak+=((hold>.7&&p.left>.3?1:0)-m.tweak)*(1-Math.exp(-(hold>.7&&p.left>.3?6:9)*dt));
     // Settling into riding backwards takes a moment: the body opens up instead of snapping round.
     const switched=!board&&!rail&&Math.cos(p.heading)<0?1:0;m.back+=((air?0:switched)-m.back)*(1-Math.exp(-7*dt));
-    m.swing+=(arms-m.swing)*(1-Math.exp(-14*dt));}
+    m.swing+=(arms-m.swing)*(1-Math.exp(-14*dt));
+    // Leaving the lip, the arms fly out wide and the one leading the spin goes up. They come in again once the turn is going.
+    m.up=air?m.up+dt:0;
+    const open=air?clamp(m.up*5,0,1)*Math.exp(-Math.max(0,m.up-.3)*1.6):0;
+    m.open+=(open-m.open)*(1-Math.exp(-8*dt));
+    const hang=air||rail||r.o.poles?0:clamp(1-Math.abs(p.press)*2-sit-over,0,1)*clamp(1-p.prepare,0,1)*(board?1:.35*(1-m.back));
+    m.hang+=(hang-m.hang)*(1-Math.exp(-(hang>m.hang?6:8)*dt));}
   const back=m.back, way=1-2*back; // riding backwards, and which way the body leans for it
   const snap=clamp(p.flex-m.flex,-.4,.4), tight=air?clamp(Math.abs(p.spin)/10,0,1)*clamp(p.left*4-.6,0,1):0;
   if(gone>0){const speed=clamp((p.edge-m.edge)/gone*2.8,-3,3);m.to+=(speed-m.to)*Math.min(1,gone*3);m.edge=p.edge;m.sway=p.sway;}
@@ -918,6 +924,17 @@ export function animateRide(p,r,course){
     pose.arms+=Math.abs(catchUp)*.65;
     pose.hipX-=catchUp*.09;
   }
+  // Between tricks a boarder's arms just hang, a little out from the body, the back one trailing. With poles the hands stay up in front.
+  const free=1-Math.max(0,...Object.values(p.holds)), spin=clamp(p.spin*.16,-1,1);
+  pose.hang=m.hang;pose.spread=p.absorb;
+  pose.arms+=.14*m.open*free;
+  pose.throw=spin*m.open*free*(board?1:.6);
+  // A spin is never flat: the shoulders dip into it while there is time, and level out for the landing.
+  if(air)pose.tilt+=spin*free*.16*clamp(p.left*3-.6,0,1);
+  // The ground comes up hard: hips drop, the chest folds over the knees and the arms catch the balance.
+  pose.crouch+=.3*p.absorb;
+  pose.lean+=.45*p.fold;
+  pose.arms+=.2*p.absorb;
   pose.twist-=counter;
   pose.look+=counter*1.4+m.lead*.7;
   pose.twist+=m.lead;
