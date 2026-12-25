@@ -253,8 +253,9 @@ export function makeLens(gl){
   const was=new T.Matrix4(), seen=new T.Matrix4(), shift=new T.Matrix4(), m=new T.Matrix4(), c=new T.Vector3();
   let target, fresh=false;
   /* riders: [{r, air, up}], you first. `dt` is the time since the last picture, and `cut` says the camera jumped, so there is no movement to show.
-     `worn` is what you look through, if anything: {o, me, every}, see goggles.js. `look` is how a replay is filmed: {grade, soft, focus}. */
-  return (scene,cam,amount,riders=[],dt=1/60,cut=false,worn=null,look=null)=>{
+     `worn` is what you look through, if anything: {o, me, every}, see goggles.js. `open` is how long the shutter stays open, if a replay sets it.
+     `look` is how a replay is filmed: {grade, soft, focus}. */
+  return (scene,cam,amount,riders=[],dt=1/60,cut=false,worn=null,look=null,open=null)=>{
     cam.updateMatrixWorld();
     seen.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
     const ready=fresh&&!cut&&amount>.02&&dt>0;
@@ -279,7 +280,7 @@ export function makeLens(gl){
       uniforms.before.value.multiplyMatrices(was,shift);
       uniforms.back.value.multiplyMatrices(seen,shift).invert();
       uniforms.image.value=target.texture;uniforms.depth.value=target.depthTexture;
-      uniforms.reach.value=ready?amount*Math.min(1.2,SHUTTER/dt):0;uniforms.aspect.value=cam.aspect;uniforms.range.value.set(cam.near,cam.far);
+      uniforms.reach.value=ready?amount*Math.min(1.2,(open??SHUTTER)/dt):0;uniforms.aspect.value=cam.aspect;uniforms.range.value.set(cam.near,cam.far);
       uniforms.rider.value.set(0,0,0);
       if(riders[0]){const r=riders[0].r;r.body.getWorldPosition(c);const z=-c.clone().applyMatrix4(m.copy(cam.matrixWorldInverse)).z;if(z>.6){const p=c.clone().project(cam);uniforms.rider.value.set((p.x*.5+.5)*cam.aspect,p.y*.5+.5,r.H*.9*cam.projectionMatrix.elements[5]*.5/z);}}
       movers.set(riders,at);

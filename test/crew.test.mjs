@@ -7,6 +7,8 @@ import {makeTape,makePlayer} from '../public/replay.js';
 import {makeCrew,CREW} from '../public/crew.js';
 import studio from '../public/studio.js';
 const {EDIT}=studio;
+// The same made-up rides every time.
+let dice=7919;Math.random=()=>(dice=dice*16807%2147483647)/2147483647;
 function line(run,seconds=40){
   const c=makeCourse(RUNS[run]), p=Object.assign(spawn(c,4,0),{going:true,level:'beginner'}), mind={pace:17,bag:[{spin:1,grab:2},{spin:-1,grab:0}]}, tape=makeTape({run,rider:{}},0);
   for(let t=0;t<seconds&&!p.done;t+=1/60){pilot(p,c,mind,1/60);advance(p,c,1/60);tape.add(1/60,p,[],c);}
@@ -62,3 +64,10 @@ test('Clips the studio makes stay inside the line, and cover the whole trick',()
   assert.equal(EDIT.proofs(t).length,6);
 });
 test('The studio and the crew agree on the camera names',()=>assert.deepEqual(EDIT.CREW,CREW));
+test('A replay video is 24 frames with a 180 degree shutter unless you pick something else',()=>{
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' and '+b);
+  near(EDIT.shutter({}).open,1/48);near(EDIT.shutter({fps:30}).open,1/60);near(EDIT.shutter({fps:60}).open,1/120);
+  assert.equal(EDIT.shutter({fps:7}).fps,24);
+  const fast=EDIT.shutter({shutter:'fast'});assert.ok(fast.open<1/180&&fast.parts===1);
+  for(const [fps] of EDIT.RATES)assert.ok(EDIT.shutter({fps}).parts>1);
+});

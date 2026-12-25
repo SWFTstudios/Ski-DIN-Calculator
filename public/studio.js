@@ -81,6 +81,13 @@ const EDIT={
   },
   // When a moment of the ride is first on screen, or nothing if it was cut out.
   when(e,src){let at=0;for(const c of e.clips){if(src>=c.from&&src<=c.to)return at+(src-c.from)/c.rate;at+=EDIT.span(c);}return null;},
+  /* The 180 degree rule: a film camera's shutter is open for half of each frame, so whatever moves is smeared over half the way it
+     goes before the next one. At 24 frames a second that is 1/48 s, the look of cinema. A fast shutter freezes each picture. */
+  RATES:[[24,'24 cinema'],[30,'30'],[60,'60 smooth']], SHUTTERS:[['180','180° natural'],['fast','Fast, crisp']],
+  shutter(e){
+    const fps=[24,30,60].includes(e.fps)?e.fps:24, turn=e.shutter==='fast'?1/8:1/2;
+    return {fps,turn,open:turn/fps,parts:turn<.5?1:{24:4,30:3,60:2}[fps]}; // `parts`: pictures laid over each other for one saved frame
+  },
   LEAST:.1,
   // Each change returns false when there is nothing to do, so a button can say so.
   split(e,t){
@@ -141,7 +148,8 @@ function makeStudio(app){
     }
     const now=here(), c=edit.clips[now.i];
     if(now.i!==was.i&&(Math.abs(c.from-edit.clips[was.i].to)>.05||c.cam!==edit.clips[was.i].cam))jumped=true;
-    return {exporting:!!busy,src:now.src,dt:jumped?0:(t-before)*c.rate,cut:jumped,cam:c.cam,look:c.look,size:c.size||0,film:film(),shot:c.cam==='action'?c.shot:null};
+    const dt=jumped?0:(t-before)*c.rate, {fps,turn}=EDIT.shutter(edit), open=busy?.slice?busy.slice*c.rate:turn*Math.min(dt,c.rate/fps);
+    return {open,exporting:!!busy,src:now.src,dt,cut:jumped,cam:c.cam,look:c.look,size:c.size||0,film:film(),shot:c.cam==='action'?c.shot:null};
   }
   /* What is written on the picture. The same drawing goes on the preview and into the video. */
   function draw(g,w,h){
@@ -248,6 +256,8 @@ function makeStudio(app){
       else if(d.camera)change(()=>{const v=app.cameras.find(([k])=>String(k)===d.camera);c.cam=v[2]??v[0];c.look=[0,0];EDIT.dress(edit,app.shot());});
       else if(d.framing)change(()=>{c.size=+d.framing;});
       else if(d.colour)change(()=>{edit.grade=d.colour;});
+      else if(d.frames)change(()=>{edit.fps=+d.frames;});
+      else if(d.shutter)change(()=>{edit.shutter=d.shutter;});
       else if(d.background)change(()=>{edit.soft=d.background==='soft';});
       else if(d.setup)setup(c);
       else if(d.speed)change(()=>{const a=here();c.rate=+d.speed;t=a.start+(a.src-c.from)/c.rate;});
@@ -284,6 +294,8 @@ function makeStudio(app){
       <p class="soft">Drag the picture to turn the camera for this clip.</p>
       <h3>Whole video</h3>
       <div class="opt"><span>Shape</span>${pick('Shape',Object.entries(EDIT.SHAPES).map(([k,v])=>[k,v[0]]),edit.shape)}</div>
+      <div class="opt"><span>Frames a second</span>${pick('Frames',EDIT.RATES,EDIT.shutter(edit).fps)}</div>
+      <div class="opt"><span>Shutter</span>${pick('Shutter',EDIT.SHUTTERS,edit.shutter||'180')}</div>
       <div class="opt"><span>Color</span>${pick('Colour',EDIT.GRADES,edit.grade||'natural')}</div>
       <div class="opt"><span>Background</span>${pick('Background',[['sharp','Sharp'],['soft','Blurred']],edit.soft?'soft':'sharp')}</div>
       <div class="opt"><span>Speed and tricks</span>${pick('Words',[['on','Show'],['off','Hide']],edit.stamp?'on':'off')}</div>
@@ -330,7 +342,7 @@ function makeStudio(app){
     $('stGhost').disabled=!peers.length;
     $('ghostHelp').textContent=peers.length?'Cyan rider at the same downhill distance. Preview only.':'Record another run on this mountain to compare.';
     $('studyRun').ontoggle=()=>{if(take)tick();};
-    fit();tricks=W().film(x,{step,drawn})||[];
+    fit();tricks=W().film(x,{step,drawn,fps:()=>playing&&!busy&&!loop?EDIT.shutter(edit).fps:0})||[];
     $('stTrick').innerHTML=tricks.map((k,i)=>`<option value="${i}">${clock(k.off)} · ${app.esc(k.name)}</option>`).join('')||'<option>No jumps or rails on this line</option>';
     for(const id of ['stTrick','stClip','stShoot','stMontage'])$(id).disabled=!tricks.length;
     say('');parts();refresh();
@@ -394,20 +406,27 @@ function makeStudio(app){
   /* ---------- saving ---------- */
   async function save(){
     if(busy)return;endLoop();panel.hide();stop();
-    const job=busy={off:false,stop(){this.off=true;}}, keepT=t, [,w,h]=EDIT.SHAPES[edit.shape];
+    const job=busy={off:false,stop(){this.off=true;}}, keepT=t, [,w,h]=EDIT.SHAPES[edit.shape], {fps,open,parts}=EDIT.shutter(edit);
     app.sheet(`<h2>Saving your video</h2><p class="soft" id="stSaving" role="status">Getting ready…</p><progress id="stBar" max="1" value="0"></progress><div class="row"><button data-shut>Cancel</button></div>`,()=>job.stop());
     let file=null, problem='';
     try{
       const {film}=await import('./video.js');
       await document.fonts?.load('800 40px Archivo').catch(()=>{});
-      const world=W(), began=performance.now();
+      const world=W(), began=performance.now();let i=0;job.slice=open/parts;
       file=await film({
-        width:w,height:h,seconds:total(),off:()=>job.off,
+        width:w,height:h,seconds:total(),fps,off:()=>job.off,
         size:(a,b)=>world.size(a,b),
         // The first picture is a cut, so time only starts moving with the second.
-        first(){t=0;cut=true;world.shoot(0);},
-        next(dt){world.shoot(dt);},
-        draw(g,a,b){g.drawImage($('canvas'),0,0,a,b);draw(g,a,b);},
+        first(){i=0;t=0;cut=true;}, next(){i++;},
+        /* One frame is a few moments from while the shutter was open, laid over each other, so arms, skis and snow all smear the way they
+           really moved. A cut in the middle starts the frame again: two shots never show at once. */
+        draw(g,a,b){
+          for(let k=0,n=0;k<parts;k++){
+            if(world.shoot(Math.max(0,i/fps+job.slice*(k+.5)-t)))n=0;
+            g.globalAlpha=1/++n;g.drawImage($('canvas'),0,0,a,b);
+          }
+          g.globalAlpha=1;draw(g,a,b);
+        },
         progress(k){const bar=$('stBar');if(!bar)return;bar.value=k;const left=(performance.now()-began)/k*(1-k)/1000;$('stSaving').textContent=k>.04?`${Math.round(k*100)}%. About ${left<60?Math.max(1,Math.round(left))+' s':Math.ceil(left/60)+' min'} left. Keep this open.`:'Drawing every frame. Keep this open.';}
       });
     }catch(e){console.warn(e);problem=e.known?e.message:'Something went wrong while saving. Try a shorter edit, or close other apps first.';}
@@ -416,7 +435,7 @@ function makeStudio(app){
     if(!file){app.sheet(`<h2>The video wasn’t saved</h2><p>${app.esc(problem)}</p><div class="row"><button data-shut class="main">Close</button></div>`);return;}
     if(link)URL.revokeObjectURL(link);link=URL.createObjectURL(file);
     const share=navigator.canShare?.({files:[file]});
-    app.sheet(`<video src="${link}" controls playsinline autoplay loop muted></video><h2>Your video is ready</h2><p class="soft">${w} × ${h}, 60 frames a second, ${(file.size/1e6).toFixed(0)} MB.</p>
+    app.sheet(`<video src="${link}" controls playsinline autoplay loop muted></video><h2>Your video is ready</h2><p class="soft">${w} × ${h}, ${fps} frames a second, ${(file.size/1e6).toFixed(0)} MB.</p>
       <div class="row">${share?'<button id="stShare" class="main">Share</button>':''}<a class="btn ${share?'':'main'}" href="${link}" download="${file.name}">Download</a><button id="stKeep">Add to my clips</button><button data-shut>Done</button></div><p class="msg" id="stMsg" role="status"></p>`);
     given(file,share);
   }

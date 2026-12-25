@@ -148,7 +148,13 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     kit();animateRide(P,me,course);me.shadow.visible=false;
     if(f.cut)me.rest();
     drawGhost(f);
-    if(dt>0){effects(was);mark();}
+    // Snow is thrown up 60 times a second of the ride, however many pictures are drawn in that time.
+    if(f.cut){reel.owed=0;reel.was=null;}
+    else if(dt>0){
+      if(reel.was===null)reel.was=was;reel.owed+=dt*60;
+      for(let i=0;i<4&&reel.owed>.999;i++){reel.owed--;effects(reel.was);reel.was=P.surface;}
+      reel.owed%=1;mark();
+    }
     bots.forEach((b,i)=>{
       const p=b.p, ok=reel.bots[i]?.(p,f.src,course);b.r.root.visible=!!ok&&!!p.shown;
       if(!b.r.root.visible)return;
@@ -233,8 +239,11 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
 
   function frame(now) {
     raf = running ? requestAnimationFrame(frame) : 0; const real = Math.max(0, Math.min(.05, (now - last) / 1000 || .016)); last = now; // after a long pause a frame can be stamped earlier than the last one
-    draw(real);
+    const fps=running&&reel?.on.fps?.();if(!fps||fps>=60){draw(real);return;}
+    // A video at 24 or 30 pictures a second is previewed that way too: hold each one until the next is due.
+    waited+=real;const n=Math.floor((waited+.002)*fps);if(n>0){waited=Math.max(0,waited-n/fps);draw(n/fps);}
   }
+  let waited=0;
   // What there is to hear from here: the snow, the lift on one side, the snow guns on the other, and whoever rides past.
   let slowed=1;
   function listen(f,span,dt){
@@ -322,8 +331,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     if (!still || f) { me.cloth(dt); if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r.root.visible && b.r.cloth(dt)); }
     me.root.getWorldPosition(feet); light.follow(feet);
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
-    if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate});
-    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null); drawLabels(); if (f) reel.on.drawn(); else pace();
+    if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate,open:f?.open??null});
+    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null); drawLabels(); if (f) reel.on.drawn(); else pace();
   }
   // Keep it smooth on older phones: if frames run long, drop to fewer pixels, then turn the shadows off.
   const gait = makePace(); let eased = 0, drawnAt = 0, fps = 0;
@@ -386,10 +395,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
       const live = reel?.live || { run: where, P: { ...P, runners: P.runners.map(r => ({ ...r })), holds: { ...P.holds } }, bots: bots.map(b => b.p) }, was = reel?.was || view, set = reel?.set || action;
       reel = null; mode = 'ride'; if (take.run !== where) this.setRun(take.run); else this.ride();
       this.setMe(take.rider); bots.forEach((b, i) => { b.p = spawn(course, 0, 0); b.r.root.visible = false; });
-      reel = { live, was, set, on, me: makePlayer(take.me), bots: take.bots.map(makePlayer), crew: makeCrew(take, course), post: -1 }; size();
+      reel = { live, was, set, on, me: makePlayer(take.me), bots: take.bots.map(makePlayer), crew: makeCrew(take, course), post: -1, owed: 0, was: null }; size();
       return reel.crew.tricks;
     },
-    shoot(seconds) { draw(seconds); }, size(w, h) { forced = w ? [w, h] : null; size(); },
+    shoot(seconds) { draw(seconds); return cut; }, size(w, h) { forced = w ? [w, h] : null; size(); },
     look(x, y) { gaze.x = x; gaze.y = y; },
     boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); },
     capture(value){capture=value;},

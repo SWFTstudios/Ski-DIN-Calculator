@@ -33,7 +33,7 @@ export function tricksOf(path,marks=[]){
   return out;
 }
 function read(track,course){
-  const play=makePlayer(track), p=spawn(course,4,0), end=track.time.at(-1)||0, n=Math.max(2,Math.floor(end*HZ)+1);
+  const play=makePlayer(track), p=spawn(course,4,0), end=track.time.at(-1)||0, n=Math.max(2,Math.ceil(end*HZ)+1);
   const path={n,s:new Float64Array(n),x:new Float64Array(n),y:new Float64Array(n),up:[],rail:[],hold:[]};
   for(let i=0;i<n;i++){
     play(p,i/HZ,course);path.s[i]=p.s;path.x[i]=p.x;path.y[i]=p.y;
@@ -105,6 +105,9 @@ export function makeCrew(take,course){
     if(last-free>2.2||!list.length)fill(free,last);else list.at(-1).to=last;
     for(const p of list){
       const room=course.half(p.s)+.5;p.x=clamp(p.x,-room,room);
+      // Never stand where you are about to ride.
+      let j=at(p.from);for(let i=j;i<=at(p.to);i++)if(Math.abs(path.s[i]-p.s)<Math.abs(path.s[j]-p.s))j=i;
+      if(Math.abs(path.s[j]-p.s)<3&&Math.abs(path.x[j]-p.x)<2.4){const k=path.x[j]>p.x?-1:1, x=path.x[j]+k*2.4;p.x=Math.abs(x)>room?path.x[j]-k*2.4:x;}
       const y=course.height(p.s,p.x)+p.h;p.y=y;
       for(let i=p.see[0];i<=p.see[1];i+=2)if(Math.hypot(path.s[i]-p.s,path.x[i]-p.x)>1)p.y=Math.max(p.y,clear(p.s,p.x,y,i));
       p.y=Math.min(p.y,y+(long?6:2.4));
@@ -115,7 +118,7 @@ export function makeCrew(take,course){
   /* One picture. `look` is how far you dragged the camera round and up, `size` how big you are in it: -1 wide, 0 medium, 1 close. */
   function shot(kind,t,{look=[0,0],size=0,tall=false,calm=false}={}){
     const plan=plans[kind]||=kind==='side'?side():posts(kind==='long');
-    const ts=between(path.s,t), tx=between(aimX,t), ty=between(aimY,t);let s,x,y,post=0,about=[ts,tx];
+    const ts=between(path.s,t);let tx=between(aimX,t), ty=between(aimY,t), s,x,y,post=0,about=[ts,tx];
     if(plan.moving){s=between(plan.s,t);x=between(plan.x,t);y=between(plan.y,t);}
     else{post=plan.list.findIndex(p=>t<p.to);if(post<0)post=plan.list.length-1;({s,x,y,about}=plan.list[post]);}
     if(look[0]||look[1]){
@@ -123,6 +126,8 @@ export function makeCrew(take,course){
       s=about[0]+ds*c-dx*k;x=about[1]+dx*c+ds*k;
       y=Math.max(course.height(s,x)+.4,course.height(s,x)+up+Math.sin(look[1])*out);
     }
+    // Right next to the lens there is no time for a hand to lag behind you.
+    const near=1-ease((Math.hypot(ts-s,tx-x)-2)/5);tx=mix(tx,between(path.x,t),near);ty=mix(ty,between(mid,t),near);
     const long=kind==='long', wx=(s,x)=>course.centre(s)+x;
     const eye=[wx(s,x),y,s], to=[wx(ts,tx),ty,ts], far=Math.max(1.2,Math.hypot(to[0]-eye[0],to[1]-eye[1],to[2]-eye[2]));
     // Zoom so you fill the same share of the picture however far away you are, as far as the lens goes.
@@ -139,5 +144,5 @@ export function makeCrew(take,course){
     }
     return {eye,at:to,fov,roll,post,far};
   }
-  return {tricks,shot,end:(n-1)/HZ};
+  return {tricks,shot,end:take.me.time.at(-1)||0};
 }
