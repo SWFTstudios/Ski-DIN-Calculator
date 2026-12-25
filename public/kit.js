@@ -137,11 +137,12 @@ export function pole(l, look) {
   return join([[put(new THREE.CylinderGeometry(.0062, .0085, l * .92, 8), 0, l * .04, 0), look.deck], [put(new THREE.CylinderGeometry(.0088, .0088, l * .1, 8), 0, -l * .2, 0), look.ink], [put(new THREE.CapsuleGeometry(.0135, .1, 4, 10), 0, -h + .03, 0), dark], [put(new THREE.SphereGeometry(.019, 10, 8), 0, -h - .035, 0, 0, 0, 0, 1, .7, 1), dark],
     [put(new THREE.TorusGeometry(.03, .0035, 5, 14), 0, -h + .045, -.03, 0, Math.PI / 2, 0, 1, 1.5, 1), dark], [put(new THREE.CylinderGeometry(.032, .02, .008, 14), 0, h - .06, 0), dark], [put(new THREE.ConeGeometry(.006, .06, 8), 0, h - .03, 0, Math.PI), '#b9bec2']]);
 }
-export function binding(board, foot, look) {
-  const dark = '#15181b', l = [];
+// `under`: long loose pants fall over the highback, so it is cut low and close enough to stay inside them.
+export function binding(board, foot, look, under) {
+  const dark = '#15181b', l = [], tall = under ? .07 : .15, wide = under ? .82 : 1;
   if (board) { l.push([put(new THREE.BoxGeometry(.13, .018, .25), 0, .036, 0), dark], [put(new THREE.CylinderGeometry(.05, .05, .012, 20), 0, .047, .01), '#8f969b'],
-      [put(new THREE.CylinderGeometry(.09, .07, .15, 18, 1, true, Math.PI * .68, Math.PI * .64), 0, .125, -.07, -.16), dark], [put(new THREE.TorusGeometry(.09, .006, 5, 16, Math.PI * .64), 0, .199, -.082, Math.PI / 2 - .16, 0, Math.PI * 1.18), look.ink], [put(new THREE.TorusGeometry(.068, .008, 6, 16, Math.PI), 0, .075, -.045, -Math.PI / 2), dark]);
-    for (const [y, z, r] of [[.104, .1, .066], [.15, .02, .076]]) l.push([put(new THREE.TorusGeometry(r, .009, 6, 18, Math.PI), 0, y - .05, z, .35, 0, 0, .92, 1, 2.1), look.ink]); }
+      [put(new THREE.CylinderGeometry(.09 * wide, .07 * wide, tall, 18, 1, true, Math.PI * .68, Math.PI * .64), 0, .05 + tall / 2, under ? -.045 : -.07, -.16), dark], [put(new THREE.TorusGeometry(.09 * wide, .006, 5, 16, Math.PI * .64), 0, .049 + tall, under ? -.051 : -.082, Math.PI / 2 - .16, 0, Math.PI * 1.18), look.ink], [put(new THREE.TorusGeometry(.068, .008, 6, 16, Math.PI), 0, .075, -.045, -Math.PI / 2), dark]);
+    for (const [y, z, r] of [[.104, .1, .066], [.15, .02, .076]]) l.push([put(new THREE.TorusGeometry(r, .009, 6, 18, Math.PI), 0, y - .05, z, .35, 0, 0, .92 * (under ? .8 : 1), 1, under ? 1.3 : 2.1), under ? dark : look.ink]); }
   else l.push([put(new THREE.BoxGeometry(.07, .014, .11), 0, .035, foot * .58), dark], [put(new THREE.CapsuleGeometry(.02, .03, 5, 12), 0, .058, foot * .68, Math.PI / 2 - .25, 0, 0, 1.35, 1, .9), look.ink], [put(new THREE.BoxGeometry(.07, .02, .034), 0, .07, foot * .6), dark],
     [put(new THREE.BoxGeometry(.066, .014, .15), 0, .035, -foot * .46), dark], [put(new THREE.CapsuleGeometry(.019, .034, 5, 12), 0, .064, -foot * .5, .5, 0, 0, 1.3, 1, 1), dark], [put(new THREE.BoxGeometry(.04, .012, .075), 0, .094, -foot * .57, .4), look.ink], [put(new THREE.BoxGeometry(.105, .008, .012), 0, .043, -foot * .3), '#aeb4b8']);
   return join(l);

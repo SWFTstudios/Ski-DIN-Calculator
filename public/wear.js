@@ -72,7 +72,7 @@ const strap = (pts, w, lift = 0) => { const c = new THREE.CatmullRomCurve3(pts.m
 /* Builds what the rider carries. `body` parts ride on the chest, `sway` parts hang from the shoulders and swing, `tail` hangs from the waist, `head` parts sit on the hat. */
 export function extras(H, T, look, geo) {
   const on = k => look.extras.includes(k), z = surface(geo), body = [], sway = [], brush = [], head = [], h = H, F = (x, y, out = .004) => [x * h, y * h, z(x * h, y * h) + out * h], B = (x, y, out = .004) => [x * h, y * h, z(x * h, y * h, -1) - out * h];
-  const top = T + .004, sx = .062; // where a strap crosses the shoulder
+  const loose = look.draped ? .03 : 0, top = T + .004, sx = .062; // where a strap crosses the shoulder
   if (on('pack')) {
     const c = look.pack || look.ink, d = z(0, .12 * h, -1) - .034 * h, k = shade(c, .72);
     body.push([put(lump(.148 * h, .235 * h, .078 * h, 5, 26), 0, .108 * h, d), c], [put(lump(.118 * h, .09 * h, .034 * h, 5), 0, .056 * h, d - .042 * h), k], [put(lump(.15 * h, .05 * h, .084 * h, 4), 0, .212 * h, d), k],
@@ -85,7 +85,7 @@ export function extras(H, T, look, geo) {
     body.push([strap([b[0], ...a], .017 * h), dark], [strap(b, .017 * h), dark]);
     const p = F(.012, .115, .017); body.push([put(lump(.12 * h, .066 * h, .036 * h, 4, 24), ...p, 0, .06, -.72), c], [put(new THREE.BoxGeometry(.085 * h, .003 * h, .003 * h), p[0] + .006 * h, p[1] + .008 * h, p[2] + .0175 * h, 0, .06, -.72), '#d8d6cf']);
   }
-  if (on('chain')) { const n = 46, gold = '#e2b23c'; for (let i = 0; i <= n; i++) { const t = (i / n - .5) * 2, x = t * .052, y = .14 + .112 * Math.abs(t) ** 2.2; body.push([put(new THREE.TorusGeometry(.0043 * h, .0017 * h, 5, 8), ...F(x, y, .0045), i % 2 ? .5 : -.4, i % 2 ? .9 : -.4, t * 1.1), gold]); }
+  if (on('chain')) { const n = 46, gold = '#e2b23c'; for (let i = 0; i <= n; i++) { const t = (i / n - .5) * 2, x = t * .052, y = .14 + .112 * Math.abs(t) ** 2.2; body.push([put(new THREE.TorusGeometry(.0043 * h, .0017 * h, 5, 8), ...F(x, y, .0045 + loose * (1.15 - Math.abs(t))), i % 2 ? .5 : -.4, i % 2 ? .9 : -.4, t * 1.1), gold]); }
     body.push([put(new THREE.CylinderGeometry(.0115 * h, .0115 * h, .004 * h, 18), ...F(0, .126, .007), Math.PI / 2), gold], [put(new THREE.TorusGeometry(.0078 * h, .0012 * h, 5, 16), ...F(0, .126, .0095)), '#a87a1e']); }
   if (on('pass')) { const p = F(-.062, .062, .008); body.push([put(new THREE.TorusGeometry(.009 * h, .0012 * h, 5, 14), p[0], p[1] + .004 * h, p[2]), '#b9bec2'], [put(new THREE.BoxGeometry(.03 * h, .046 * h, .0016 * h), p[0], p[1] - .026 * h, p[2] + .002 * h, -.1, .1, .12), '#f7f6f1'], [put(new THREE.BoxGeometry(.031 * h, .013 * h, .002 * h), p[0] - .0015 * h, p[1] - .014 * h, p[2] + .0008 * h + .002 * h, -.1, .1, .12), '#e8447a'], ...[0, 1, 2].map(i => [put(new THREE.BoxGeometry(.021 * h, .0022 * h, .0021 * h), p[0] + .001 * h, p[1] - (.028 + i * .006) * h, p[2] + .0032 * h, -.1, .1, .12), dark])); }
   if (on('radio')) { const p = F(.052, .165, .011); body.push([put(lump(.028 * h, .052 * h, .02 * h, 5, 14), ...p), '#1a1d20'], [put(new THREE.CylinderGeometry(.0022 * h, .003 * h, .05 * h, 7), p[0] + .009 * h, p[1] + .046 * h, p[2]), dark], [put(new THREE.CylinderGeometry(.004 * h, .004 * h, .01 * h, 8), p[0] - .006 * h, p[1] + .029 * h, p[2]), '#e8641b'], [put(new THREE.BoxGeometry(.017 * h, .011 * h, .002 * h), p[0], p[1] + .009 * h, p[2] + .01 * h), '#9fd6b0'], ...[0, 1, 2].map(i => [put(new THREE.BoxGeometry(.016 * h, .002 * h, .002 * h), p[0], p[1] - (.006 + i * .005) * h, p[2] + .0098 * h), '#5d6469'])); }

@@ -28,3 +28,9 @@ test('Clothes float in the air and are pressed down by a landing',()=>{
   step(18,vy*-60/18);assert.ok(u.air.value.z<lift-.3,'and drops again');assert.ok(u.fall.value.length()>heavy);
   r.dispose();
 });
+test('Every clothes shader keeps its #defines at the start of a line',async()=>{
+  const {clothe}=await import('../public/body.js');assert.ok(clothe);const common='#include <common>\n#include <begin_vertex>\n#include <map_fragment>';
+  const r=makeRider({legs:'sherpa',cut:'sherpa'});let seen=0;
+  r.root.traverse(m=>[].concat(m.material||[]).forEach(x=>{const s={uniforms:{},vertexShader:common,fragmentShader:common};x.onBeforeCompile?.(s);if(!s.uniforms.cling)return;seen++;for(const t of [s.vertexShader,s.fragmentShader])assert.ok(!/^[^\n]*[;)}] *#(define|if|endif|include)/m.test(t));}));
+  assert.ok(seen);r.dispose();
+});
