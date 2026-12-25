@@ -36,7 +36,7 @@ export function spawn(course,s=0,x=0){
     startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,buffer:0,cue:'',
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
     axis:0,lean:0,stretch:0,tweaked:false,loose:false,foot:false,kit:null,fix:null,run:false,view:0,stride:0,spinReady:true,flipReady:true,gasReady:true,gasWait:0,settling:false,left:1,tickN:0,popped:true,slip:false,windup:null,
-    grip:null,holds:{},grabs:[],sector:null,again:false,liftAt:-9,restFor:0,spent:false,carry:false,slide:0,
+    grip:null,holds:{},grabs:[],bone:0,boned:[],sector:null,again:false,liftAt:-9,restFor:0,spent:false,carry:false,slide:0,
     low:false,lowTime:0,crouch:0,way:0,combo:0,noseReady:true,resume:false,from:[0,0],
     done:false,time:0,stats:{top:0,air:0,drop:0,tricks:0,rails:0,best:0,bestName:'',falls:0}};
 }
@@ -345,7 +345,7 @@ function launch(p,impulse,approach=null){
   p.approach=approach;p.airTime=0;p.takeoff={s:p.s,y:p.y};p.tickN=0;
   p.fromRail=!!p.rail;p.rail=null;p.surface='air';p.startYaw=p.yaw;p.popped=impulse>1;
   p.spin=spin;p.flip=0;p.pitch=0;p.axis=0;p.lean=0;p.settling=false;p.slip=false;
-  p.grabbed='';p.buffer=0;p.grip=null;p.sector=null;p.grabs=[];p.liftAt=-9;p.restFor=0;p.left=1;p.carry=p.resume;p.low=false;p.way=p.combo=0;p.rate=0;
+  p.grabbed='';p.buffer=0;p.grip=null;p.sector=null;p.grabs=[];p.boned=[];p.liftAt=-9;p.restFor=0;p.left=1;p.carry=p.resume;p.low=false;p.way=p.combo=0;p.rate=0;
   // Whatever the steering thumb was doing on the snow is not a trick. Speed up or
   // brake never carries into a flip, and a gentle steer never carries into a spin.
   // A full sideways hold is a wind-up, and rail turns stay direct.
@@ -469,7 +469,7 @@ function contact(p,course,rail,rideOn=false){
     if(rail){p.missed=rail;p.grabbed='';p.approach=null;p.slip=true;p.vy=.5;p.x+=(Math.sign(p.x-rail.x)||1)*(rail.w/2+.35);return;}
     p.down=1;
   } else {
-    const grabScore=p.grabs.reduce((n,g)=>n+g.pts,0)*Math.max(1,p.grabs.length);
+    const grabScore=p.grabs.reduce((n,g)=>n+g.pts*(p.boned.includes(g)?1.5:1),0)*Math.max(1,p.grabs.length);
     const offAxis=Math.abs(p.lean)>.62 && !flips && Math.abs(rotation)>=180?120:0;
     const airScore=Math.round(grabScore)+450*Math.abs(flips)+offAxis;
     if(rail){
@@ -606,7 +606,8 @@ function rotate(p,dt){
   p.pitch+=p.flip*dt;
   if(corked){const l=p.pitch-upright;if(Math.abs(l)>Math.abs(p.lean))p.lean=l;}
 }
-const HAND_ON=.24, HAND_OFF=.3; // seconds
+const named=p=>{p.grabbed=p.grabs.map(g=>(p.boned.includes(g)?'Tweaked ':'')+g.name).join(' to ');};
+const HAND_ON=.24, HAND_OFF=.3, BONE_ON=.42, BONE_OFF=.26; // seconds
 // Right thumb in the air. Grabs melt into each other, and each new one that
 // really connects joins the trick.
 function grab(p,dt){
@@ -621,7 +622,11 @@ function grab(p,dt){
     if(id!==on && n<.03)delete p.holds[id];else p.holds[id]=n>=1?1:Math.max(0,n*n*(3-2*n));
   }
   const got=on && p.holds[on]>.72 && grabInfo(p.board,on);
-  if(got && !p.grabs.includes(got)){p.grabs.push(got);p.grabbed=p.grabs.map(g=>g.name).join(' to ');}
+  if(got && !p.grabs.includes(got)){p.grabs.push(got);named(p);}
+  // Once the hand has settled, keep pushing and the grab is poked out as far as the body goes. Ease off, or run out of air, and it comes back.
+  const info=got && p.holds[on]>.9 && got, poke=info && info.tw && p.held && p.sector!=='rest' && p.left>.36 && Math.hypot(p.hand,p.weight)>.8;
+  p.bone=clamp(p.bone+(poke?dt/BONE_ON:-dt/BONE_OFF),0,1);
+  if(poke && p.bone>.7 && !p.boned.includes(info)){p.boned.push(info);named(p);}
   p.tucked=p.stretch=0;
   for(const id in p.holds)p[grabInfo(p.board,id).free?'stretch':'tucked']+=p.holds[id];
 }
@@ -830,7 +835,7 @@ function tick(p,course,dt,board,poles){
     const flush=course.rails.find(f=>f.ramp&&p.s>=f.s+f.on&&p.s-vh*cs*dt<f.s+f.on&&Math.abs(p.x-f.x)<f.w/2+.08);
     if(flush&&p.v>1.6&&Math.abs(p.turn)<.28&&(board||p.level!=='advanced'||railSupport(p,flush))){
       p.y=course.railY(flush,p.s);p.startYaw=p.heading;p.fromRail=false;
-      p.grabs=[];p.grabbed='';p.takeoff=null;p.airTime=0;
+      p.grabs=[];p.boned=[];p.grabbed='';p.takeoff=null;p.airTime=0;
       finishButter(p,true);contact(p,course,flush,true);
     }else if(a<-(G+REACH) && p.v>2.2 && h<p.y+p.vy*dt-G*dt*dt/2){
       // The ground fell away faster than you can fall. That is what a takeoff is.
@@ -968,7 +973,7 @@ export function animateRide(p,r,course){
     // The upper body stays taller than the skis in a turn and counters a wobble on a rail.
     tilt:rail?p.tip*.42:board?lean*.25*side:lean*.62*way-stride*.17-.02*drift, twist:board?0:rail?-.78*Math.sin(p.yaw):(.5*back-(p.turn*.45+stride*.16)*(1-back))+.035*drift,
     look:.09*gaze+(board?side*1.05:rail?-.72*Math.sin(p.yaw):Math.cos(p.heading)<0?1.2:clamp(p.rate*.32,-.5,.5)),
-    holds:p.holds,tweak:m.tweak,float:p.reach,reach:over
+    holds:p.holds,tweak:m.tweak,bone:p.bone*p.bone*(3-2*p.bone),float:p.reach,reach:over
   };
   // Follow the slope at each boot, leaving the torso free to absorb the
   // difference. On a board the feet share a deck, never two separate lifts.

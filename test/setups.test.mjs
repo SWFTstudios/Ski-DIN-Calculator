@@ -104,7 +104,7 @@ test('Listening hears a button, a stick and a throttle, and waits for them to be
 });
 test('Hints and the full list use your own keys and buttons',()=>{
   const n=SETUPS.names(SETUPS.forKeys({layout:'lefty',map:{}})), pad=SETUPS.names(SETUPS.forPad(SETUPS.identify(fake('ps5')))), one=SETUPS.names(SETUPS.forKeys({layout:'left'}));
-  assert.equal(KEYS.hints('snow',false,n)[0][0],'↑');assert.deepEqual(KEYS.hints('air',false,n)[3],['W A S D','Grab']);
+  assert.equal(KEYS.hints('snow',false,n)[0][0],'↑');assert.deepEqual(KEYS.hints('air',false,n)[3],['W A S D','Grab, hold it to tweak']);
   assert.equal(KEYS.hints('air',false,pad)[0][0],'Left stick ↔\uFE0E');assert.equal(pad.pop,'R2');assert.match(one.grab,/^Space \+ W A S D/);
   for(const names of [n,pad,one])for(const board of [true,false]){assert.ok(!/undefined|null/.test(JSON.stringify(KEYS.table(board,names))));for(const s of ['snow','stopped','air','rail','foot'])assert.ok(KEYS.hints(s,board,names).every(([k,t])=>k&&t));}
 });
