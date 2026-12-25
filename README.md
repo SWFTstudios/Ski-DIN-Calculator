@@ -34,7 +34,7 @@ The app works without an account. Signing in with an emailed link or code saves 
 In Mountain, open the menu, then Practice a feature, and drop in above **Long tube**. Its 12 m ramp leads to 42 m of steel. The nine rideable features have 34–52 m of slide. The distance display changes to **Pop off!** near the end.
 
 - Hold pop and pull the steering stick back for a tail press, or push it forward for a nose press. Swing the stick sideways to butter, from a small slide up to 360. Centre it to settle, or let go of pop to spring out of it. This works on snow, rails and boxes. On a keyboard it is Space with S or W, then A or D.
-- On skis a nose press stands on the bent front of the skis: tails high, chest folded over the tips, arms wide. In a butter you turn about the spot where they touch the snow.
+- On skis a nose press stands on the bent front of the skis: tails high, chest folded over the tips, arms wide. A tail press is the other way round: tips high, sitting back over the bent tails. Pull the stick further back to lean back more and bend the skis more; it does not brake until the press is over. In a butter you turn about the spot where they touch the snow.
 - How far a butter turns follows the stick, your speed and the slope. Snow drags on the loaded end, so a nose butter whips round and a tail butter resists until you are past sideways.
 - If you were already tucking when you pressed pop, you stay tucked. Let the stick go and push it forward again for a nose press.
 - Still holding pop at the lip of a jump pops you there. Slide the thumb out to pop straight into that grab.

@@ -34,7 +34,7 @@ function film({sport='ski',goofy=false,sw=false,course=hill,s=50,v=13,aspect=1.7
   return out;
 }
 const spin=(way,secs,at=.4)=>(p,t,c)=>{if(!p.did&&t>=at){pop(p,c);p.vy+=3;p.did=true;}p.move=p.surface==='air'&&p.airTime<secs?way:0;};
-const butter=way=>(p,t)=>{p.pressure=t>.3&&t<2.2?1:0;p.move=t>.6&&t<2.2?way:0;};
+const butter=(way,end=1)=>(p,t)=>{p.pressure=t>.3&&t<2.2?end:0;p.gas=end<0&&t>.6&&t<1.8?-1:0;p.move=t>.6&&t<2.2?way:0;};
 const worst=(f,k)=>f.reduce((a,b)=>Math.abs(b[k])>Math.abs(a[k])?b:a);
 const RIDES={};
 for(const sport of ['ski','board'])for(const goofy of sport==='board'?[false,true]:[false])for(const sw of [false,true]){
@@ -46,6 +46,7 @@ for(const sport of ['ski','board'])for(const goofy of sport==='board'?[false,tru
   for(const way of [1,-1]){
     for(const secs of [.12,.3,.6,1.2])RIDES[name+' spin '+way*secs]=[who,spin(way,secs)];
     RIDES[name+' butter '+way]=[who,butter(way)];
+    RIDES[name+' tail butter '+way]=[who,butter(way,-1)];
     RIDES[name+' rail '+way]=[{...who,course:steel,s:92,v:10},(p,t,c)=>{if(!p.did&&p.nextRail){pop(p,c);p.did=true;}p.move=p.surface==='air'&&p.airTime<.35?way:0;}];
   }
 }
