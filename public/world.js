@@ -15,7 +15,7 @@ import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo,
 const SLOPE = .2, LOOP = 144, mod = (a, n) => ((a % n) + n) % n;
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-export function makeWorld(canvas, { hud, labels, input, run, taped }) {
+export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .15, 900);
   const ACTIONCAM=globalThis.ACTIONCAM, actionLens=makeActionLens(gl), actionMem=memory();
   let action=ACTIONCAM.clean(), rate=1;
@@ -234,9 +234,21 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
     raf = running ? requestAnimationFrame(frame) : 0; const real = Math.max(0, Math.min(.05, (now - last) / 1000 || .016)); last = now; // after a long pause a frame can be stamped earlier than the last one
     draw(real);
   }
+  // What there is to hear from here: the snow, the lift on one side, the snow guns on the other, and whoever rides past.
+  let slowed=1;
+  function listen(f,span,dt){
+    if(!hear)return;
+    if(f){if(!f.cut)slowed=Math.min(1,dt/span);}else slowed=rate;
+    const half=course.half(P.s), pass=(s,x,reach)=>{const a=s-P.s,b=x-P.x,d=Math.hypot(a,b,P.y-course.height(P.s,P.x));return {near:Math.max(0,1-d/reach)**2,pan:-b/(Math.abs(b)+Math.abs(a)*.6+2)};};
+    const loudest=list=>list.reduce((a,b)=>b.near>(a?.near||0)?b:a,null), indoor=!!course.decor.indoor;
+    hear(P,{rate:slowed,cut:!!f?.cut,indoor,inside:view==='eye'||view==='action'&&fromInside(action),down:P.s/course.finish,off:Math.abs(P.x)-half,
+      lift:indoor||P.s>course.finish+14?null:pass(6+Math.round((P.s-6)/56)*56,-half-9.5,48),
+      gun:loudest(course.decor.guns.map(s=>pass(s,course.half(s)+3.2,34))),
+      other:loudest([...bots,...friends.values()].filter(b=>b.r.root.visible&&b.p.surface==='snow'&&b.p.v>1).map(b=>{const o=pass(b.p.s,b.p.x,22);o.near*=Math.min(1,b.p.v/12)*(.5+Math.abs(b.p.edge)+b.p.brake);return o;}))});
+  }
   // One picture, `real` seconds after the last one. Saving a video calls this directly, as fast as the device can draw.
   function draw(real) {
-    let dt = real * speed; const f = reel?.on.step(real); if (f) dt = real = f.dt; clock += dt;
+    const span = real; let dt = real * speed; const f = reel?.on.step(real); if (f) dt = real = f.dt; clock += dt;
     if (!me) return;
     const tall = cam.aspect < .8, steady=calm??reduced.matches;
     if (mode === 'ride') {
@@ -270,6 +282,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
         if(!steady)cam.rotateZ(roll+P.ripple*.12+(c.roll||0));
       }
       if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*(snap?1:1-Math.exp(-real*(view==='eye'?9:3)));cam.updateProjectionMatrix();}
+      if(running&&span>0)listen(f,span,dt);
       cut=snap;snap=false;if(left)left.visible=true;
       mountain.update(P.s, dt);
     } else if (mode === 'show') {
