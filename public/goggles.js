@@ -19,7 +19,7 @@ export const GLASS=`
       float light(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
       vec3 glass(vec3 c){
         vec2 p=v*2.-1.;
-        float wide=clamp(aspect,.55,1.9), nose=exp(-pow(p.x*wide/.3,2.));
+        float wide=clamp(aspect,.55,1.9), nx=p.x*wide/.3, nose=exp(-nx*nx); // pow() of a negative number is undefined, and black on some phones
         // How close to the rim: 1 is where the foam starts.
         vec2 q=abs(vec2(p.x,p.y+(p.y>0.?.045:0.)));
         if(p.y<0.)q.y/=1.-mix(.1,.05,open)*nose;
