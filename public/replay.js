@@ -99,3 +99,23 @@ export function makePlayer(tr){
     return true;
   };
 }
+
+// Index first downhill crossings once per comparison. A stationary start
+// or a short backtrack must not put the lookup out of order.
+export function distanceIndex(track){
+  const col=track.cols.indexOf('s'), n=track.cols.length, xs=[],times=[];
+  if(col<0)return ()=>null;
+  for(let i=0;i<track.time.length;i++){
+    const s=track.data[i*n+col];
+    if(Number.isFinite(s)&&(!xs.length||s>xs.at(-1))){xs.push(s);times.push(track.time[i]);}
+  }
+  return s=>{
+    if(!xs.length||s<xs[0]||s>xs.at(-1))return null;
+    let lo=0,hi=xs.length-1;
+    while(lo<hi){const m=(lo+hi)>>1;if(xs[m]<s)lo=m+1;else hi=m;}
+    if(xs[lo]===s)return times[lo];
+    const gap=xs[lo]-xs[lo-1];
+    if(gap>6)return null;
+    return times[lo-1]+(times[lo]-times[lo-1])*(s-xs[lo-1])/gap;
+  };
+}
