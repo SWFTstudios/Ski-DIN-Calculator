@@ -651,6 +651,7 @@ function route() { if(view==='ride')clearPads();if(camPanel.open){camResume=fals
   const direct=location.hash.startsWith('#pov-');
   fitting = location.hash === '#wardrobe'; document.body.classList.toggle('fitting', fitting);
   const was = view, h = location.hash.slice(1).replace(/^pov-/,'t-'), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : h === 'wardrobe' ? 'me' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['ride', 'tricks', 'me', 'replay'].includes(h) ? h : 'tricks', same = v === view; view = v; document.body.dataset.view = v; $('over').hidden = v !== 'replay'; if (was === 'ride' && !same) W?.record(false); if (v === 'replay' && was === 'ride') setPaused(true); if (was === 'replay' && !same) { STUDIO.close(); W?.setMe(rider()); } if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
+  holdStill();
   showEye(!!t&&direct);
   if(W&&studyFit&&(was==='trick')!==(v==='trick'))W.setMe(rider());
   if (t && t.sport !== S.sport) { S.sport = t.sport; save(); if (W) W.setMe(rider()); } draw[v](); $('demoBar').hidden = v !== 'trick' || !W;
@@ -868,6 +869,16 @@ addEventListener('resize',()=>{if(pads.some(p=>p.pid!==null))clearPads();});
 if(desk&&!S.pads)setKeys(true);
 addEventListener('orientationchange',clearPads);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearPads();});
+// Thumbs on both pads can look like a pinch, so the page holds still in the game (see menu.css).
+// If it is already zoomed in, pinching stays on so there is a way back out.
+const lens=window.visualViewport,scaleTag=document.querySelector('meta[name=viewport]'),plainScale=scaleTag.content;
+function holdStill(){
+  const game=view==='ride'||view==='replay',zoomed=(lens?.scale||1)>1.01;
+  document.body.classList.toggle('steady',game&&!zoomed);document.body.classList.toggle('zoomed',game&&zoomed);
+  const want=game?plainScale+',maximum-scale=1':plainScale;if(scaleTag.content!==want)scaleTag.content=want;
+}
+lens?.addEventListener('resize',holdStill);
+document.addEventListener('gesturestart',e=>{if(document.body.classList.contains('steady'))e.preventDefault();},{passive:false}); // iPhone and iPad only
 $('rideHelp').onclick=rideOptions;
 $('exitRide').onclick=()=>location.hash='tricks';
 $('pause').onclick=()=>setPaused(!paused);

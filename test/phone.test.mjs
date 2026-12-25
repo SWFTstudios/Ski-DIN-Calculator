@@ -27,3 +27,9 @@ test('Every stylesheet the game loads is served by the Worker and kept in the of
   const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8'),sw=read('public/sw.js'),worker=read('src/worker.js');
   for(const [,file] of read('public/index.html').matchAll(/href="(\w+\.css)"/g)){assert.ok(sw.includes(`'/${file}'`),file);assert.match(worker,new RegExp(`'/${file}': \\[`));}
 });
+test('The page cannot be zoomed by accident in the game, and can still be pinched elsewhere',()=>{
+  const css=readFileSync(new URL('../public/menu.css',import.meta.url),'utf8'),html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+  assert.match(css,/body\.steady,body\.steady \*\{touch-action:pan-x pan-y\}/);
+  assert.match(css,/^body\{touch-action:manipulation\}/m);
+  assert.doesNotMatch(html,/user-scalable=no|maximum-scale/);
+});
