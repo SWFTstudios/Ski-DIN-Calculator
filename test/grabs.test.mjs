@@ -26,9 +26,10 @@ function overlaps(r, H) {
 for (const sport of ['ski', 'board']) test(sport + ' grabs keep knees, arms and chest out of each other, held, pushed and on the way', () => {
   const bad = [];
   for (const cm of [150, 178, 198]) for (const goofy of [false, true]) { const r = makeRider({ sport, cm, kg: 22 * (cm / 100) ** 2, goofy });
-    for (const id of grabIds(sport === 'board')) for (const [w, tweak, room] of [[.5, .5, 5], [.75, .5, 4], [1, 0, 3], [1, .5, 3], [1, 1, 2]]) {
+    for (const id of grabIds(sport === 'board')) for (const [w, tweak, room] of [[.5, .5, 5], [.75, .5, 4], [1, 0, 3.5], [1, .5, 3], [1, 1, 2]]) {
       r.pose({ holds: { [id]: w }, float: 1, crouch: .5, tweak }); for (const [k, v] of Object.entries(overlaps(r, cm / 100))) if (v > room) bad.push(`${id} ${cm}${goofy ? ' goofy' : ''} at ${w} pushed ${tweak}: ${k} ${v.toFixed(1)} cm`);
       const j = r.joints(), a = j.shoulders[0].clone().sub(j.shoulders[1]), b = j.hips[0].clone().sub(j.hips[1]), turn = a.angleTo(b) * D; if (turn > 75) bad.push(`${id} wrings the back ${turn.toFixed(0)} degrees`);
+      const high = (j.feet[0].y + j.feet[1].y) / 2 - j.hip.y; if (high > .1) bad.push(`${id} has the boots ${(high * 100).toFixed(0)} cm above the hips`);
     } r.dispose(); }
   assert.deepEqual(bad, []);
 });

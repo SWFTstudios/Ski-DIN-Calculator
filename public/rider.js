@@ -42,14 +42,14 @@ const GRABS = {
     shifty:   { name: 'Shifty', pts: 60, cr: .49, lean: 0, tilt: 0, twist: -.68, hips: .42, open: [.11, 0], B: [.11, .09, .02, .09, .94, -.04], free: 1.15 },
     nose:     { name: 'Nose', pts: 140, cr: .4, lean: -.54, tilt: -.82, twist: .01, hips: .18, open: [.36, 0], B: [-.06, .17, .15, .23, .31, .34], front: [0, .97] },
     rocket:   { name: 'Rocket', pts: 250, cr: -.07, lean: -1.01, tilt: -.62, twist: -.58, hips: -.18, open: [-.8, -.26], B: [-.46, .18, -.44, .57, .91, .47], front: [-1, .88], back: [1, .88] },
-    crail:    { name: 'Crail', pts: 180, cr: 1.04, lean: -.34, tilt: -.32, twist: 1.23, hips: .26, open: [2, 2.22], B: [.24, .25, 1.21, -1.5, -.43, .06], back: [1, .62] },
-    indy:     { name: 'Indy', pts: 100, cr: .85, lean: -.21, tilt: -.2, twist: 1.33, hips: .25, open: [1.78, 2.27], B: [-.04, .4, .73, -.97, -.08, .08], back: [1, -.04] },
-    truck:    { name: 'Truck driver', pts: 260, cr: .85, lean: -.67, tilt: .4, twist: -1.38, hips: -.63, open: [2.2, 1.46], B: [-.18, 1.21, .19, -2.55, .33, -.24], back: [1, -.1], front: [-1, .1] },
+    crail:    { name: 'Crail', pts: 180, cr: .93, lean: .17, tilt: .31, twist: 1.22, hips: -.18, open: [1.53, 2.2], B: [.53, -.3, .8, -.71, -.61, .12], back: [1, .62] },
+    indy:     { name: 'Indy', pts: 100, cr: .81, lean: .14, tilt: .14, twist: 1.26, hips: .15, open: [2.2, 2.2], B: [.04, -.05, .46, -.71, -.05, .05], back: [1, -.04] },
+    truck:    { name: 'Truck driver', pts: 260, cr: .11, lean: -1.15, tilt: -1.1, twist: 1.1, hips: -.64, open: [1.02, 2.84], B: [.16, .37, -.43, .34, -.54, .33], back: [1, -.1], front: [-1, .1] },
     stale:    { name: 'Stalefish', pts: 170, cr: .29, lean: -.51, tilt: 1.03, twist: -.66, hips: .55, open: [-.02, -.44], B: [-.2, .14, -.01, .43, .32, -.39], back: [-1, -.1] },
     tail:     { name: 'Tail', pts: 130, cr: .4, lean: -.55, tilt: .8, twist: -.01, hips: -.23, open: [0, .36], B: [.07, .17, .15, .23, -.32, -.35], back: [0, -.97] },
     method:   { name: 'Method', pts: 190, cr: 0, lean: -.78, tilt: -.67, twist: .59, hips: .24, open: [-.61, .56], B: [-.07, .43, -.51, 1.38, -.42, .19], front: [-1, .14] },
     melon:    { name: 'Melon', pts: 110, cr: .44, lean: -.75, tilt: -.59, twist: .94, hips: -.4, open: [0, .52], B: [.21, .35, -.51, .35, -.37, .2], front: [-1, .14] },
-    mute:     { name: 'Mute', pts: 110, cr: .94, lean: -.25, tilt: -.15, twist: -1.16, hips: .07, open: [2.25, .99], B: [.14, .36, .46, -.64, .23, .08], front: [1, .12] }
+    mute:     { name: 'Mute', pts: 110, cr: 1.04, lean: .15, tilt: -.52, twist: -1.45, hips: .31, open: [2.2, 1.96], B: [.27, -.53, .2, -.51, -.23, .37], front: [1, .12] }
   }
 };
 /* The grab dial, clockwise from the top, and what a double tap turns each one into. */
@@ -245,7 +245,7 @@ export function makeRider(o) {
     const toe = board ? clamp(p.edge || 0, -1, 1) : 0, back_ = clamp(p.back || 0), ptc = p.pitch || [0, 0]; // toe is + on the toe edge, - on the heels
     const own = [1, -1].map((s, i) => board ? [0, rise + (p.heave || 0), 0, 0, 0, -front * (angle + ptc[0])] : [s * wide, flatRise + stands[i].up + (lift[i] || 0), fz[i], angle + tails[i] + (p.tips || 0) + ptc[i], s * (Math.abs(p.skate || 0) * .38 - (p.wedge || 0)), (p.cross || 0) * (i ? 0 : 1)]);
     // `tweak` is how far a grab is pushed past just holding on. It scales the turning of the body and the skis, not where they are.
-    const push = p.tweak ?? 1, bone = n => n > 3 ? mix(.35, 1, push) : 1;
+    const push = p.tweak ?? 1, bone = n => n > 3 ? mix(.65, 1, push) : 1;
     const planted = own.map((f, i) => f.map((v, n) => blend(v, g => { const q = board ? g.B[n] * ([0, 4, 5].includes(n) ? flipX : 1) : g[i ? 'R' : 'L'][n]; return n < 3 ? q * size : q * bone(n); })));
     // Standing on snow, the pose is solved the way a body has to do it. The ankle flexes only as far as the boot lets it, that
     // sets the knee, the knee sets the hips, and the back folds forward just enough to keep your weight over your feet.

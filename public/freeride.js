@@ -606,7 +606,7 @@ function rotate(p,dt){
   p.pitch+=p.flip*dt;
   if(corked){const l=p.pitch-upright;if(Math.abs(l)>Math.abs(p.lean))p.lean=l;}
 }
-const REACH=.24, LETGO=.3; // seconds
+const HAND_ON=.24, HAND_OFF=.3; // seconds
 // Right thumb in the air. Grabs melt into each other, and each new one that
 // really connects joins the trick.
 function grab(p,dt){
@@ -617,7 +617,7 @@ function grab(p,dt){
   if(on && !(on in p.holds))p.holds[on]=0;
   for(const id in p.holds){
     // A hand starts slowly, flies, and settles on the edge, and comes off the same way.
-    const n=.5-Math.sin(Math.asin(1-2*clamp(p.holds[id],0,1))/3)+(id===on?dt/REACH:-dt/LETGO);
+    const n=.5-Math.sin(Math.asin(1-2*clamp(p.holds[id],0,1))/3)+(id===on?dt/HAND_ON:-dt/HAND_OFF);
     if(id!==on && n<.03)delete p.holds[id];else p.holds[id]=n>=1?1:Math.max(0,n*n*(3-2*n));
   }
   const got=on && p.holds[on]>.72 && grabInfo(p.board,on);

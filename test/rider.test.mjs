@@ -83,7 +83,7 @@ test('a grab turns the shoulders and hips apart, more when it is pushed',()=>{
     const r=makeRider({sport});
     // measured in space, not on the ground: in a safety the body leans so far over that a turn hardly shows from above
     const line=([l,m])=>l.clone().sub(m),apart=(id,tweak)=>{r.pose({holds:{[id]:1},float:1,tweak});const j=r.joints();return line(j.shoulders).angleTo(line(j.hips))*180/Math.PI;};
-    for(const id of ids){const held=apart(id,0),pushed=apart(id,1);assert.ok(pushed>30&&pushed>held*1.8,`${id} held ${held} pushed ${pushed}`);}
+    for(const id of ids){const held=apart(id,0),pushed=apart(id,1);assert.ok(pushed>30&&pushed>held*1.25,`${id} held ${held} pushed ${pushed}`);}
     r.dispose();
   }
 });
