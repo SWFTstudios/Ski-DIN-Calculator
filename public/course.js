@@ -2,6 +2,9 @@
    s is metres downhill on the map, x is metres across the trail (positive is camera left), heights are metres.
    The rider and the snow you see both read height(), so what you ride is what you see. */
 import FREEWAY from './freeway.js';
+import PAYDAY from './payday.js';
+import DREAMMAKER from './dreammaker.js';
+import SUPERSTAR from './superstar.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const rad=Math.PI/180;
 
@@ -39,13 +42,14 @@ function snow(f,d,dx){
 
 /* ---------- real ground ---------- */
 // Measured heights every few metres, joined by a cubic spline: no creases, so nothing throws the rider that isn't really there.
+// Most trails are measured `along` their own middle line. Freeway is measured on a straight map, so its bends are added back here.
 function survey(d){
   const raw=atob(d.heights), n=d.rows*d.cols, H=new Float32Array(n);
-  for(let i=0;i<n;i++)H[i]=((raw.charCodeAt(i*2)|raw.charCodeAt(i*2+1)<<8)<<16>>16)/100;
+  for(let i=0;i<n;i++)H[i]=(((raw.charCodeAt(i*2)|raw.charCodeAt(i*2+1)<<8)<<16>>16)+(d.mid||0))/100;
   const cubic=t=>{const u=1-t;return [u*u*u/6,(3*t*t*t-6*t*t+4)/6,(3*u*u*u-6*u*u+4)/6,t*t*t/6];};
   return {
-    at(s,l){
-      const a=clamp((s-d.s0)/d.step,0,d.rows-1.001), b=clamp((l-d.x0)/d.step,0,d.cols-1.001), i=a|0, j=b|0, p=cubic(a-i), q=cubic(b-j);
+    at(s,c,x){
+      const a=clamp((s-d.s0)/d.step,0,d.rows-1.001), b=clamp(((d.along?x:c+x)-d.x0)/d.step,0,d.cols-1.001), i=a|0, j=b|0, p=cubic(a-i), q=cubic(b-j);
       let y=0;
       for(let m=0;m<4;m++){const r=clamp(i+m-1,0,d.rows-1)*d.cols;let z=0;for(let k=0;k<4;k++)z+=q[k]*H[r+clamp(j+k-1,0,d.cols-1)];y+=p[m]*z;}
       return y;
@@ -66,7 +70,7 @@ export function makeCourse({land,decor,grade=[[0,0]],roughness=0,ramp=0,bends=[]
   for(let i=0;i<n;i++){const s=from+i*STEP;G[i]=-Math.tan((lerp(grade,s)+Math.max(0,...steps.map(f=>f(s))))*rad);}
   for(let i=1;i<n;i++)H[i]=H[i-1]+(G[i]+G[i-1])/2*STEP;
   const zero=H[Math.round(-from/STEP)], real=land&&survey(land);
-  const base=real?s=>real.at(s,real.centre(s)):s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0,t=q-i,u=1-t;
+  const base=real?s=>real.at(s,land.along?0:real.centre(s),0):s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0,t=q-i,u=1-t;
     return H[i]*u*u*(1+2*t)+H[i+1]*t*t*(3-2*t)+STEP*(G[i]*t*u*u-G[i+1]*t*t*u)-zero;};
   const pitch=real?s=>(base(s+.25)-base(s-.25))/.5:s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0;return G[i]+(G[i+1]-G[i])*(q-i);};
   // Bends slide the whole trail sideways between two points. Feature sections stay straight.
@@ -78,11 +82,11 @@ export function makeCourse({land,decor,grade=[[0,0]],roughness=0,ramp=0,bends=[]
   /* Real ground tips sideways too. Crews build a feature level across, so near one the snow is raked flat to its middle line. */
   const bed=(s,x)=>{
     if(!real)return base(s);
-    const c=centre(s), y=real.at(s,c+x);let sum=0, all=0;
+    const c=centre(s), y=real.at(s,c,x);let sum=0, all=0;
     for(const f of list){
       if(f.s-24>s)break;
       const a=ease(Math.min((s-f.s+24)/20,(f.s+f.end+20-s)/20)), b=a&&1-ease((Math.abs(x-f.x)-(f.width||f.w)/2-1)/6);
-      if(b>0){sum+=a*b*(real.at(s,c+f.x)-y);all+=a*b;}
+      if(b>0){sum+=a*b*(real.at(s,c,f.x)-y);all+=a*b;}
     }
     return y+sum/Math.max(1,all);
   };
@@ -192,4 +196,76 @@ export const INDOOR={
       [187,10,'03   /   TUBE','Low line','#037b92'],[187,-10,'03   /   RAIL','Long down','#9b2753']],
     guns:[],nets:[[0,292,-1],[0,292,1]]}
 };
-export const RUNS={laps:MOUNTAIN,freeway:BRECK,bigsnow:INDOOR};
+
+/* ---------- full mountain runs: top of the lift to the base, real ground, real metres ----------
+   Same rule as Freeway: the hill is measured, the jumps and rails are ours, and each jump is sized for the speed the hill gives
+   there. At Killington the halfpipe walls and the rolls you fly off on Dream Maker are in the survey, so nothing is built on them. */
+const SURVEY='Real ground at true length, drop and steepness: USGS 3D Elevation Program lidar. Big turns are drawn gentler than they are. Trail line © OpenStreetMap contributors. Jumps and rails are our own. Not affiliated with the resort.';
+const hit=(name,size,s,x,h,angle,table,land,width)=>({kind:'jump',name,size,s,x,h,angle,table,land,width});
+const bar=(name,s,x,colour,path,more)=>({kind:'rail',name,s,x,colour,path,...more});
+export const PARKCITY={
+  name:'PayDay, Park City',land:PAYDAY,credit:SURVEY,
+  length:1915,finish:1822,roughness:.6,ramp:12,
+  width:[[0,30],[60,36],[400,40],[620,46],[960,46],[1120,40],[1500,38],[1640,34],[1720,30],[1822,44],[1915,60]],
+  features:[
+    {kind:'roller',name:'Morning rollers',s:70,x:0,h:.6,long:14,count:3,width:14,soft:3},
+    hit('Warm-up left','S',168,5.5,.7,13,4,17,5),hit('Warm-up right','S',168,-5.5,.85,15,4.5,18,5),
+    bar('Flat box',318,5,'#1b7fd1',[[0,.45],[34,.45]],{w:.6,box:true}),
+    bar('First rail',320,-5,'#e8452b',[[0,.5],[34,.5]]),
+    hit('Silver medium','M',470,-9,1.3,13,9,34,6),hit('Silver booter','L',470,8,1.9,17,13,40,7),
+    hit('Second medium','M',560,-9,1.5,14,10,36,6),hit('Second booter','L',560,8,2.4,19,16,44,7),
+    {kind:'roller',name:'Big roller',s:690,x:0,h:1,long:22,count:1,width:20,soft:3},
+    bar('Long tube',1012,6.5,'#202a3c',[[0,.6],[42,.6]],{w:.3,tube:true}),
+    bar('Butter box',1014,0,'#23a36b',[[0,.4],[38,.4]],{w:1.8,box:true}),
+    bar('Kinked rail',1012,-6.5,'#8e44ad',[[0,.5],[15,.5],[26,1.4],[44,.5]]),
+    hit('Creek medium','M',1215,-7,1.3,13,9,34,6),hit('Creek booter','L',1215,7.5,1.8,16,12,38,7),
+    hit('Town booter','L',1318,5,2.4,18,16,44,8),
+    bar('Down rail',1430,5,'#e8452b',[[0,.5],[38,.5]]),bar('Down box',1432,-5,'#f2b21d',[[0,.45],[38,.45]],{w:.6,box:true}),
+    hit('Last hit','M',1545,2,1.4,12,11,40,8)
+  ],
+  decor:{
+    see:1050,title:'PAYDAY',lodge:'BASE LODGE',
+    signs:[[24,13,'PAYDAY','1.8 km · 382 m down','#1f7a43'],[150,16,'WARM UP','Look before you leap','#e07a12'],[452,18,'JUMP LINE','Speed + clean lip','#1c2433'],[780,21,'THE FACE','Wide open. Big turns','#1b46d1'],[995,19,'JIB GARDEN','Hold your balance','#e07a12'],[1195,18,'CREEK LINE','Steep landings','#1c2433'],[1700,15,'TO TOWN','Slow zone ahead','#1f7a43']],
+    guns:[60,280,440,640,900,1080,1290,1500,1660],
+    nets:[[1150,1500,-1],[1640,1800,1]]
+  }
+};
+export const KILLINGTON={
+  name:'Dream Maker and superpipe, Killington',land:DREAMMAKER,credit:SURVEY,
+  length:1780,finish:1690,roughness:.6,ramp:12,
+  width:[[0,30],[60,34],[260,34],[320,26],[480,28],[560,30],[1000,32],[1400,32],[1480,40],[1650,40],[1690,46],[1780,60]],
+  features:[
+    bar('Top rail',462,4.5,'#e8452b',[[0,.5],[34,.5]]),bar('Top box',464,-4.5,'#1b7fd1',[[0,.45],[34,.45]],{w:.6,box:true}),
+    hit('Dream medium','M',590,-6,1.3,14,8,30,5),hit('Dream booter','L',590,6,1.8,18,11,34,6),
+    bar('Long tube',668,5,'#202a3c',[[0,.6],[40,.6]],{w:.3,tube:true}),bar('Butter box',670,-5,'#23a36b',[[0,.4],[36,.4]],{w:1.8,box:true}),
+    hit('Bear hit','M',744,0,1.5,16,9,34,8),
+    hit('Bear medium','M',862,-6,1.4,14,9,34,5),hit('Bear booter','L',862,6,2,18,12,38,6),
+    bar('Rainbow',1016,5,'#8e44ad',Array.from({length:13},(_,i)=>[i*3,.5+1.1*Math.sin(Math.PI*i/12)]),{w:.5,box:true}),
+    bar('Down-flat-down',1016,-5,'#d53b7a',[[0,.5],[12,.5],[22,1.4],[37,.5]]),
+    hit('Pipe side','S',1192,-5.5,1,15,6,24,5),hit('Pipe side big','M',1192,5.5,1.4,18,8,28,5),
+    hit('Last booter','L',1266,0,1.9,17,12,40,8)
+  ],
+  decor:{
+    see:1050,title:'DREAM MAKER',lodge:'BASE LODGE',
+    signs:[[22,13,'SKYE PEAK','1.7 km · 442 m down','#1f7a43'],[70,16,'HEADWALL','Steep. Make big turns','#1c2433'],[280,14,'CAT TRACK','The ground drops away','#e07a12'],[575,15,'DREAM MAKER','Jumps and rails','#1b46d1'],[1095,16,'NATURAL KICKER','It is in the hill','#e07a12'],[1445,18,'SUPERPIPE','Real walls','#1b46d1'],[1655,19,'TO THE LODGE','Slow zone ahead','#1f7a43']],
+    guns:[50,200,380,560,720,900,1080,1240,1400,1660],
+    nets:[[300,460,1],[300,460,-1],[1300,1440,-1]]
+  }
+};
+export const STEEP={
+  name:'Superstar, Killington',land:SUPERSTAR,credit:SURVEY,
+  length:1030,finish:940,roughness:.6,ramp:12,
+  width:[[0,30],[60,36],[500,38],[700,36],[880,36],[940,50],[1030,60]],
+  features:[
+    hit('First drop','M',196,7,1.4,12,12,42,6),hit('First roll','S',196,-7,.8,8,8,34,6),
+    hit('Star booter','L',396,0,2,14,17,48,8),
+    {kind:'roller',name:'Headwall roller',s:540,x:0,h:.7,long:26,count:1,width:20,soft:3}
+  ],
+  decor:{
+    see:1050,title:'SUPERSTAR',lodge:'BASE LODGE',
+    signs:[[22,13,'SUPERSTAR','361 m down in 940 m','#1c2433'],[176,17,'FIRST DROP','You will be fast','#e07a12'],[374,17,'STAR BOOTER','Speed + clean lip','#1c2433'],[600,17,'THE HEADWALL','27 degrees. Make turns','#1b46d1'],[890,19,'TO THE LODGE','Slow zone ahead','#1f7a43']],
+    guns:[40,140,300,460,620,780,900],
+    nets:[[60,360,1],[580,860,1],[580,860,-1]]
+  }
+};
+export const RUNS={laps:MOUNTAIN,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,bigsnow:INDOOR};
