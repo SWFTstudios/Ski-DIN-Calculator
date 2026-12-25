@@ -606,6 +606,7 @@ function rotate(p,dt){
   p.pitch+=p.flip*dt;
   if(corked){const l=p.pitch-upright;if(Math.abs(l)>Math.abs(p.lean))p.lean=l;}
 }
+const HAND_ON=.24, HAND_OFF=.3; // seconds
 // Right thumb in the air. Grabs melt into each other, and each new one that
 // really connects joins the trick.
 function grab(p,dt){
@@ -615,8 +616,9 @@ function grab(p,dt){
   const on=p.left>.17?p.grip:null; // let go in time to land
   if(on && !(on in p.holds))p.holds[on]=0;
   for(const id in p.holds){
-    p.holds[id]=follow(p.holds[id],id===on?1:0,id===on?13:11,dt);
-    if(id!==on && p.holds[id]<.004)delete p.holds[id];
+    // A hand starts slowly, flies, and settles on the edge, and comes off the same way.
+    const n=.5-Math.sin(Math.asin(1-2*clamp(p.holds[id],0,1))/3)+(id===on?dt/HAND_ON:-dt/HAND_OFF);
+    if(id!==on && n<.03)delete p.holds[id];else p.holds[id]=n>=1?1:Math.max(0,n*n*(3-2*n));
   }
   const got=on && p.holds[on]>.72 && grabInfo(p.board,on);
   if(got && !p.grabs.includes(got)){p.grabs.push(got);p.grabbed=p.grabs.map(g=>g.name).join(' to ');}
@@ -942,7 +944,7 @@ export function animateRide(p,r,course){
     m.lead+=(want-m.lead)*(1-Math.exp(-9*dt));
     const quick=p.flex-m.flex, arms=p.windup?-.5:clamp(-quick*(quick<0?4:1.6),-.5,1)*(1-tuck);
     // Once the hand is on, keep pushing the grab further. Let it back in when the ground comes up.
-    const hold=Math.max(0,...Object.values(p.holds));m.tweak+=((hold>.7&&p.left>.3?1:0)-m.tweak)*(1-Math.exp(-(hold>.7&&p.left>.3?6:9)*dt));
+    const hold=Math.max(0,...Object.values(p.holds));m.tweak+=((hold>.7&&p.left>.3?1:0)-m.tweak)*(1-Math.exp(-(hold>.7&&p.left>.3?5:7)*dt));
     // Settling into riding backwards takes a moment: the body opens up instead of snapping round.
     const switched=!board&&!rail&&Math.cos(p.heading)<0?1:0;m.back+=((air?0:switched)-m.back)*(1-Math.exp(-7*dt));
     m.swing+=(arms-m.swing)*(1-Math.exp(-14*dt));
