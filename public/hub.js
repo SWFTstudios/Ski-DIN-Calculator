@@ -29,6 +29,16 @@ const ACCOUNT = makeAccount({
 const STAT = ['Not yet', 'Learning', 'Landed'];
 const st = id => S.status[id] || 0, sportTricks = () => all.filter(t => t.sport === S.sport);
 
+/* Riding with friends. online.js does the work; this is what it may use from here. */
+const ONLINE = makeOnline({
+  esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
+  me: () => ({ name: S.name, sport: S.sport, goofy: S.goofy, poles: polesOn(), run: S.run || 'laps', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
+  dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }),
+  riding: () => view === 'ride', paused: () => paused, run: r => { if (W && r !== (S.run || 'laps')) { S.run = W.setRun(r); S.spot = ''; save(); } },
+  ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); }, clear: () => clearPads(),
+  sheet: h => { const resume = view === 'ride' && !paused; if (view === 'ride') setPaused(true); openSheet(h); sheet.addEventListener('close', () => { if (view === 'ride' && resume) setPaused(false); }, { once: true }); }
+});
+
 /* ---------- 3D ---------- */
 let W = null, view = '', trickId = '', paused = false, clips = [], guest = null, guestH = '';
 const localClips = () => clips.filter(c => !c.owner || c.owner === ACCOUNT.owner()), patchClip = async (id, f) => { await CLIPS.patch(id, f); const c = clips.find(c => c.id === id); if (c) Object.assign(c, f); };
@@ -118,10 +128,10 @@ async function start3d() {
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     W = m.makeWorld($('canvas'), { hud, taped, run: S.run, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
-    sync3d(); window.lapsReady = true;
+    sync3d(); window.lapsReady = true; ONLINE.ready();
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
-const redraw = () => { if (W && view !== 'replay') { W.setMe(rider()); W.meTag.firstChild.textContent = S.name || 'You'; sync3d(); } };
+const redraw = () => { if (W && view !== 'replay') { W.setMe(rider()); W.meTag.firstChild.textContent = S.name || 'You'; sync3d(); ONLINE.changed(); } };
 
 /* ---------- pages ---------- */
 /* Distances in rider.js space. Short loops automatically stretch to a watchable duration. */
@@ -346,7 +356,7 @@ function watch(id=''){wanted=id;location.hash='replay';}
 $('recDot').onclick=toggleRec;$('recWatch').onclick=()=>watch(lastTake);
 function drawFinish(p){
   const s=p.stats, rows=[['Points',p.points],['Time',Math.floor(p.time/60)+':'+String(Math.floor(p.time%60)).padStart(2,'0')],['Top speed',Math.round(s.top*3.6)+' km/h'],['Longest air',s.air.toFixed(1)+' s'],['Tricks',s.tricks],['Rails',s.rails]];
-  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}<div class="row">${lastTake?'<button id="rewatch" class="main">Watch and edit</button>':''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button><button id="toTricks">Learn a trick</button></div>`;
+  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}<div class="row">${lastTake?'<button id="rewatch" class="main">Watch and edit</button>':''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button><button id="toTricks">Learn a trick</button></div>`;
   if(lastTake)$('rewatch').onclick=()=>watch(lastTake);
   $('again').onclick=()=>{clearPads();W.resetRun();};
   $('toTricks').onclick=()=>location.hash='tricks';

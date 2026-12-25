@@ -1,0 +1,42 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import {Room,SEATS,FULL,rooms,card} from '../src/room.js';
+class Sock{got=[];a=null;closed=0;send(m){this.got.push(typeof m==='string'?JSON.parse(m):m);}close(c){this.closed=c||1000;this.room.socks.delete(this);}serializeAttachment(a){this.a=structuredClone(a);}deserializeAttachment(){return this.a;}}
+function make(){
+  const store=new Map(),ctx={socks:new Set(),getWebSockets(){return [...this.socks];},storage:{get:async k=>store.get(k),put:async(k,v)=>store.set(k,v),setAlarm:async t=>store.set('alarm',t),deleteAll:async()=>store.clear()}};
+  const room=new Room(ctx);
+  return {room,store,ctx,join:async(name,key=name)=>{const s=new Sock();s.room=ctx;ctx.socks.add(s);await room.webSocketMessage(s,JSON.stringify({t:'hi',key,name,run:'laps',look:{}}));return s;}};
+}
+const last=s=>s.got.at(-1);
+test('riders hear who is there, who comes and who goes, and never each other’s key',async()=>{
+  const r=make(),a=await r.join('Ana','secret-a'),b=await r.join('Ben','secret-b');
+  assert.deepEqual(a.got[0],{t:'in',you:1,riders:[]});assert.equal(last(a).t,'rider');assert.equal(last(a).name,'Ben');
+  assert.equal(b.got[0].you,2);assert.equal(b.got[0].riders[0].name,'Ana');assert.ok(!JSON.stringify([a.got,b.got]).includes('secret'));
+  r.room.leave(b);assert.deepEqual(last(a),{t:'gone',n:2});
+});
+test('moves go to everyone else with the rider’s number in front',async()=>{
+  const r=make(),a=await r.join('Ana'),b=await r.join('Ben'),n=a.got.length;
+  await r.room.webSocketMessage(a,new Float32Array([1.5,-2]).buffer);
+  const m=last(b);assert.equal(new DataView(m).getUint32(0,true),1);assert.deepEqual([...new Float32Array(m.slice(4))],[1.5,-2]);assert.equal(a.got.length,n);
+  const before=b.got.length;await r.room.webSocketMessage(a,new ArrayBuffer(4096));await r.room.webSocketMessage(a,new ArrayBuffer(5));assert.equal(b.got.length,before,'too big or odd is dropped');
+});
+test('eight can ride, the ninth is told it is full, and a phone coming back takes its own place',async()=>{
+  const r=make(),all=[];for(let i=0;i<SEATS;i++)all.push(await r.join('R'+i));
+  const extra=await r.join('late');assert.equal(extra.closed,FULL);
+  const back=await r.join('R3');assert.ok(all[3].closed);assert.equal(back.got[0].t,'in');assert.equal(back.got[0].riders.length,SEATS-1);
+});
+test('someone flooding the group is ignored, and a silent phone loses its place',async()=>{
+  const r=make(),a=await r.join('Ana'),b=await r.join('Ben');b.got=[];
+  for(let i=0;i<500;i++)await r.room.webSocketMessage(a,new ArrayBuffer(8));assert.ok(b.got.length<100,String(b.got.length));
+  r.room.seen.get(b).at-=60000;r.room.seen.set(a,{left:80,at:Date.now()});r.room.swept=0;await r.room.webSocketMessage(a,new ArrayBuffer(8));assert.ok(b.closed);assert.deepEqual(last(a),{t:'gone',n:2});
+});
+test('only a name, a mountain and clothes are passed on',()=>{
+  const c=card({name:'  Zo\u0000e\u202e  the   very long named one',cm:180,kg:70,email:'x@y.z',run:'<b>',sport:'x',look:{jacket:'#112233',pants:'url(x)',email:'x@y.z',wear:{hat:'beanie',cut:'"><img>'}}});
+  assert.equal(c.name,'Zoe the very lon');assert.equal(c.run,'laps');assert.deepEqual(c.look,{jacket:'#112233',wear:{hat:'beanie'}});assert.ok(!/cm|kg|email/.test(JSON.stringify(c)));
+});
+test('an unused group is forgotten',async()=>{const r=make();r.store.set('open',1);await r.room.alarm();assert.equal(r.store.size,0);});
+test('groups start only from the game itself, with a code that is easy to read out',async()=>{
+  const env={LIMIT:{limit:async()=>({success:true})},CLIP_LIMIT:{limit:async()=>({success:true})},ROOMS:{idFromName:n=>n,get:n=>({fetch:async()=>new Response(n)})}},ask=(path,o)=>rooms(new Request('https://a.b'+path,o),env),origin={origin:'https://a.b'};
+  assert.equal((await ask('/api/room',{method:'POST',headers:{origin:'https://evil.com'}})).status,403);
+  assert.match((await (await ask('/api/room',{method:'POST',headers:origin})).json()).code,/^[A-HJKMNP-Z2-9]{6}$/);
+  assert.equal((await ask('/api/room/nope',{headers:origin})).status,404);assert.equal((await ask('/api/room/ABCDEF',{headers:origin})).status,426);
+});

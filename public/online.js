@@ -1,0 +1,117 @@
+/* Riding with friends: joining a group, who is in it, and lining up to drop in together. The other riders are drawn by world.js from
+   the moves in net.js, and src/room.js passes those moves around. Groups are private: you need the link or the code to get in. */
+const makeOnline = app => {
+  const $ = id => document.getElementById(id), esc = app.esc, KEY = 'laps-group', RATE = 66, FULL = 4003, GONE = 4004, MOVED = 4005;
+  const COLOURS = ['#dbff71', '#ff9d5c', '#7fd0ff', '#ff8fc0', '#ffd84d', '#b79cff', '#7ff0c0', '#ffffff'];
+  const keep = v => { try { v ? sessionStorage.setItem(KEY, JSON.stringify(v)) : sessionStorage.removeItem(KEY); } catch {} }, saved = () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } };
+  let code = '', key = '', ws = null, state = 'off', me = 0, riders = new Map(), tries = 0, retry = 0, timer = 0, heard = 0, pinged = 0, sent = 0, points = 0, sentCard = '', wanted = '', note = '', round = false, count = 0, said = 0, drawn = 0, first = true;
+  const W = () => app.world(), colour = n => COLOURS[(n - 1) % COLOURS.length], link = () => `${location.origin}/#join-${code}`;
+  const tidy = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), good = c => /^[A-HJKMNP-Z2-9]{6}$/.test(c);
+  const send = m => { if (ws?.readyState === 1 && ws.bufferedAmount < 20000) ws.send(m instanceof ArrayBuffer ? m : JSON.stringify(m)); }; // on a bad signal, skip moves instead of queueing old ones
+
+  /* ---------- connection ---------- */
+  function connect() {
+    clearTimeout(retry); if (!code) return; state = 'joining'; draw(true);
+    const s = ws = new WebSocket(`${location.protocol === 'http:' ? 'ws' : 'wss'}://${location.host}/api/room/${code}`); s.binaryType = 'arraybuffer'; heard = pinged = performance.now();
+    s.onopen = () => { if (s !== ws) return; sentCard = JSON.stringify(app.me()); send({ t: 'hi', key, ...app.me() }); };
+    s.onmessage = e => { if (s !== ws) return; heard = performance.now(); if (e.data === 'pong') return; if (typeof e.data !== 'string') return W()?.hear(new DataView(e.data).getUint32(0, true), e.data.slice(4)); let m; try { m = JSON.parse(e.data); } catch { return; } on[m.t]?.(m); };
+    s.onclose = e => { if (s !== ws) return; ws = null;
+      if (e.code === FULL) return quit('That group is full. Eight can ride together.'); if (e.code === GONE) return quit('That group has ended. Start a new one.'); if (e.code === MOVED) return quit('You joined this group in another window.');
+      state = 'lost'; retry = setTimeout(connect, Math.min(15000, 600 * 2 ** tries++)); draw(true); };
+    clearInterval(timer); timer = setInterval(tick, RATE);
+  }
+  function drop1(n) { W()?.unfriend(n); riders.get(n)?.el.remove(); riders.delete(n); }
+  function clear() { for (const n of [...riders.keys()]) drop1(n); }
+  function quit(why = '') { const s = ws; ws = null; code = ''; state = 'off'; round = false; first = true; clearTimeout(retry); clearInterval(timer); stopCount(); keep(null); clear(); s?.close(1000); note = why; draw(true); if (why && !$('crewPage')) app.sheet(page()), wire(); }
+  function join(c, name) { if (code) quit(); note = ''; code = c; tries = 0; app.name(name); key = saved()?.code === c && saved().key || [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); keep({ code, key }); connect(); }
+  function seat(c) { // someone came in, or changed their clothes or mountain
+    const old = riders.get(c.n), el = old?.el || document.createElement('span'); if (!old) { el.hidden = true; el.append(document.createElement('b'), document.createElement('i')); el.style.setProperty('--c', colour(c.n)); $('crewTags').append(el); }
+    el.firstChild.textContent = c.name; riders.set(c.n, { ...c, el, final: old?.final || null }); W()?.friend(c.n, { ...app.dress(c), run: c.run, el });
+  }
+  const on = {
+    in(m) { me = m.you; state = 'in'; tries = 0; clear(); m.riders.forEach(seat); if (first && m.riders.length) app.run(m.riders[0].run); first = false; changed(); draw(true); },
+    rider(m) { const fresh = !riders.has(m.n); seat(m); if (fresh) say(m.n, 'joined'); draw(true); },
+    gone(m) { const r = riders.get(m.n); if (r) { say(m.n, 'left'); drop1(m.n); } draw(true); },
+    trick(m) { say(m.n, `${m.name} +${m.pts}`); },
+    drop(m) { if (app.riding()) lineUp(m); }
+  };
+  function changed() { if (state !== 'in') return; const c = JSON.stringify(app.me()); if (c !== sentCard) { sentCard = c; send({ t: 'look', ...app.me() }); } }
+
+  /* ---------- while you ride ---------- */
+  function tick() {
+    const now = performance.now(), w = W();
+    if (ws && now - heard > 12000) { const s = ws; ws = null; s.close(); state = 'lost'; draw(true); return connect(); } // the signal went without saying so
+    if (now - pinged > 5000) { pinged = now; if (ws?.readyState === 1) ws.send('ping'); }
+    if (state !== 'in' || !w) return;
+    changed();
+    const p = w.stats(), away = !app.riding() || app.paused() || document.hidden, still = away || !p.fix && p.v < .05 && p.surface !== 'air' && !p.held;
+    if (now - sent >= (still ? 900 : RATE - 8)) { sent = now; send(w.tell(away)); }
+    if (p.points > points && p.msg) send({ t: 'trick', name: p.msg.split('  +')[0], pts: p.points - points }); points = p.points;
+    for (const r of riders.values()) { const at = w.whereIs(r.n); r.at = at; if (at?.done && !r.final) r.final = { points: at.points }; }
+    if (now - drawn > 400) draw();
+  }
+  function say(n, text) { const r = riders.get(n); if (!r) return; const el = $('crewSay'), b = document.createElement('b'); b.textContent = r.name; b.style.color = colour(n); el.replaceChildren(b, ' ' + text); clearTimeout(said); said = setTimeout(() => el.replaceChildren(), 3000); }
+  /* Everyone lines up at the top of the same mountain, and one countdown lets you all go. */
+  function lineUp(m) {
+    app.ride(); app.run(m.run); for (const r of riders.values()) r.final = null; round = true; points = 0;
+    const line = [me, ...riders.keys()].sort((a, b) => a - b), x = (line.indexOf(me) - (line.length - 1) / 2) * 1.7, el = $('crewCount'), end = performance.now() + 3600;
+    W().lineUp(x); stopCount(true); el.hidden = false;
+    count = setInterval(() => { const left = end - performance.now(), text = left > 600 ? String(Math.ceil((left - 600) / 1000)) : 'Go!'; if (el.textContent !== text) el.textContent = text; if (left < 600) W().gate(false); if (left < 0) stopCount(); }, 50);
+  }
+  function stopCount(again) { clearInterval(count); const el = $('crewCount'); if (el) { el.hidden = true; el.textContent = ''; } if (!again) W()?.gate(false); }
+
+  /* ---------- what you see ---------- */
+  const others = () => [...riders.values()];
+  function board() { // best first: the run you finished counts, otherwise the one you are on
+    const p = W()?.stats(), mine = { n: me, name: app.name() || 'You', you: true, points: p?.points || 0, done: !!p?.done };
+    return [mine, ...others().map(r => ({ n: r.n, name: r.name, run: r.run, at: r.at, points: r.final?.points ?? r.at?.points ?? 0, done: !!r.final, away: !r.at || r.at.away }))].sort((a, b) => b.points - a.points);
+  }
+  function draw(all) {
+    drawn = performance.now(); const el = $('crew'); if (!el) return; el.hidden = !code;
+    if (code) { const list = board(), top = list.slice(0, 4), html = (state === 'in' ? '' : `<em>${state === 'joining' && !tries ? 'Joining…' : 'Reconnecting…'}</em>`) + (state === 'in' && list.length === 1 ? '<em>Invite friends</em>' : list.length > 1 ? top.map(r => `<span style="--c:${colour(r.n || 1)}" class="${r.you ? 'you' : r.away ? 'off' : ''}"><b>${esc(r.name)}</b><i>${r.points}</i></span>`).join('') + (list.length > 4 ? `<em>+${list.length - 4} more</em>` : '') : ''); if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } }
+    if ($('crewFinish')) $('crewFinish').innerHTML = results();
+    if ($('crewPage')) { if (all) { $('crewPage').innerHTML = inside(); wire(); } else if ($('crewList')) { const h = list(); if ($('crewList').dataset.h !== h) { $('crewList').dataset.h = h; $('crewList').innerHTML = h; } } }
+  }
+  const results = () => { if (!riders.size) return ''; const b = board(), over = b.every(r => r.done || r.away && !r.you); return `<h3>${over && b[0].points && b[0].points !== b[1].points ? `${b[0].you ? 'You win' : esc(b[0].name) + ' wins'}` : 'Your group'}</h3><ol>${b.map(r => `<li style="--c:${colour(r.n || 1)}"><b>${esc(r.you ? 'You' : r.name)}</b><span>${r.done ? '' : r.away ? 'Paused' : 'Still riding'}</span><i>${r.points}</i></li>`).join('')}</ol>`; };
+  const finish = () => code && riders.size ? `<div id="crewFinish">${results()}</div>` : '';
+  const list = () => { const w = W(), here = w?.stats().s || 0, names = w?.runs() || {}, run = app.me().run;
+    return `<li style="--c:${colour(me || 1)}"><b>${esc(app.name() || 'You')}</b><span>You</span></li>` + others().map(r => `<li style="--c:${colour(r.n)}"><b>${esc(r.name)}</b><span>${r.run !== run ? 'On ' + esc(names[r.run] || 'another mountain') : !r.at || r.at.away ? 'Paused' : Math.abs(r.at.s - here) < 15 ? 'Next to you' : Math.round(Math.abs(r.at.s - here)) + (r.at.s > here ? ' m below' : ' m above')}</span>${app.riding() && (r.run !== run || r.at && !r.at.away) ? `<button data-crew="find" data-n="${r.n}">${r.run !== run ? 'Go there' : 'Ride with'}</button>` : ''}</li>`).join(''); };
+  function inside() {
+    const msg = `<p class="msg" id="crewMsg" role="alert">${esc(note)}</p>`;
+    if (!code) return `<p class="soft">Ride the same mountain live with up to seven friends. Only people with your link can join.</p>
+      <label class="lab">Your name on the mountain<input id="crewName" maxlength="16" autocomplete="off" value="${esc(app.name())}"></label>
+      ${wanted ? '<button class="main" data-crew="join">Join the group</button><button data-crew="skip">Not now</button>' : `<button class="main" data-crew="start">Start a group</button>
+      <div class="row"><input id="crewCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Have a code?" aria-label="Group code"><button data-crew="code">Join</button></div>`}${msg}`;
+    return `<div class="crewCode"><strong aria-label="Group code">${code}</strong><button class="main" data-crew="share">Invite friends</button></div>${state === 'in' ? '' : `<p role="status">${tries ? 'Reconnecting…' : 'Joining…'}</p>`}
+      <ul id="crewList">${list()}</ul>
+      <button data-crew="drop" ${state === 'in' ? '' : 'disabled'}>Line up and drop in together</button><p class="soft">Everyone goes to the top of your mountain. Most points at the bottom wins.</p><button data-crew="leave">Leave the group</button>${msg}`;
+  }
+  const page = () => `<div class="rideSettings"><div class="brand"><h2>Ride with friends</h2><button data-shut>Done</button></div>${html()}</div>`, html = () => `<div id="crewPage">${inside()}</div>`;
+  const tell = t => { note = t; if ($('crewMsg')) $('crewMsg').textContent = t; };
+  const name = () => ($('crewName')?.value || '').trim().slice(0, 16) || app.name() || 'Rider';
+  const act = {
+    async start(b) { b.disabled = true; try { const r = await fetch('/api/room', { method: 'POST' }), j = await r.json(); if (!r.ok) throw r.status; join(j.code, name()); share(); } catch (e) { b.disabled = false; tell(e === 429 ? 'Too many tries. Wait a minute.' : 'Couldn’t start a group. Check your signal and try again.'); } },
+    code() { const c = tidy($('crewCode').value); good(c) ? join(c, name()) : tell('Codes are six letters and numbers.'); },
+    join() { const c = wanted; wanted = ''; join(c, name()); app.ride(); }, skip() { wanted = ''; draw(true); },
+    share, drop() { send({ t: 'drop' }); if (!app.riding()) app.ride(); }, leave() { quit(); },
+    find(b) { const r = riders.get(+b.dataset.n); if (!r) return; if (r.run !== app.me().run) { app.run(r.run); changed(); return draw(true); } app.ride(); W().dropBy(r.n); points = 0; }
+  };
+  async function share() {
+    const data = { title: 'Laps', text: 'Come ride with me', url: link() };
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share(data); } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(link()); tell('Link copied. Send it to your friends.'); } catch { tell(link()); }
+  }
+  function wire() { const el = $('crewPage'); if (!el) return; el.onclick = e => { const b = e.target.closest('[data-crew]'); if (b) act[b.dataset.crew](b); }; el.onkeydown = e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault(); el.querySelector(e.target.id === 'crewCode' ? '[data-crew=code]' : '.main').click(); }; }
+  const show = () => { app.sheet(page()); wire(); };
+  // A link opens the mountain and asks for a name. The page's own address loses the code, so reloading doesn't ask again.
+  function invited() { const m = location.hash.match(/^#join-([a-z0-9]{6})$/i); if (!m) return; wanted = tidy(m[1]); if (!good(wanted) || wanted === code) wanted = ''; history.replaceState(null, '', '/#ride'); return true; }
+  invited(); addEventListener('hashchange', () => { if (invited() && wanted) setTimeout(show); });
+  addEventListener('visibilitychange', () => { if (!document.hidden && code && (!ws || performance.now() - heard > 12000)) { tries = 0; const s = ws; ws = null; s?.close(); connect(); } }, true);
+  addEventListener('DOMContentLoaded', () => { $('crew').onclick = show; });
+  return {
+    // Once the mountain has loaded: go back to the group you were in before a reload, or answer an invite.
+    ready() { if (wanted) return show(); const s = saved(); if (s && good(s.code) && !code) { code = s.code; key = s.key; first = false; connect(); } for (const r of riders.values()) seat(r); },
+    changed, finish, show, draw: () => draw(true), get code() { return code; },
+    menu: { title: 'Ride with friends', note: () => code ? riders.size ? `${riders.size + 1} riding` : 'Waiting for friends' : 'Off', html, wire }
+  };
+};
