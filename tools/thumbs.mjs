@@ -15,7 +15,7 @@ const shot = id => { const [t, k] = id.split('-');
   const near = { pack: { ty: 1.2, d: 2.3, a: 3.7 }, scarf: { ty: 1.2, d: 2.5, a: 3.7 }, tail: { ty: .82, d: 2.5, a: 3.8 }, phones: { ...HEAD, dy: .05, d: 1.15 }, camera: { ...HEAD, dy: .09, d: 1.15 } }[k] || { ty: 1.23, d: 1.5, up: .05, a: .3 };
   return { o: { ...base, extras: [k], cut: k === 'chain' ? 'hoodie' : 'shell', jacket: '#4d5a63', deck: '#c8432b', ink: '#f2b84b' }, ...near }; };
 const page = `<body style="margin:0"><canvas id=c></canvas><script type=module>
-import * as THREE from '/vendor/three-0.170.0.module.min.js';import{makeRider}from'/rider.js';
+import * as THREE from '/vendor/three-0.170.0.module.min.js';import{makeRider}from'/rider.js';import{fetchCloth}from'/tailor.js';await fetchCloth();
 const S=${SIZE},X=2,shots=${JSON.stringify(W.PICTURES.map(shot))},rows=Math.ceil(shots.length/8),gl=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});gl.setSize(S*X,S*X);gl.shadowMap.enabled=true;
 const sheet=k=>{const e=document.createElement('canvas');e.width=S*8*k;e.height=S*rows*k;const g=e.getContext('2d');g.imageSmoothingQuality='high';return[e,g]},[small,sg]=sheet(1),[large,lg]=sheet(X);
 const s=new THREE.Scene();s.background=new THREE.Color('#b9cbe0');s.add(new THREE.HemisphereLight('#c3dbff','#aebfe0',2.15));

@@ -13,6 +13,10 @@ const WARDROBE = (() => {
   // Prints cover a whole skin and only come with it.
   const PRINTS = ['none', 'dye', 'bones', 'cow', 'block', 'crew'];
   const KITS = {
+    redhood: { name: 'Red hood', jacket: '#ded7c6', second: '#a81e27', pants: '#26272b', helmet: '#141618', cut: 'anorak', legs: 'plain', hat: 'hood', lens: '#ff7a1f', frame: '#1a1b1d', mask: '#17181a', mitts: '#1c1d20', deck: '#a8262b', ink: '#e9e4d8', boots: '#24262a' },
+    cream: { name: 'All cream', jacket: '#d9d2c1', pants: '#cfc7b4', helmet: '#17191c', cut: 'hoodie', legs: 'plain', lens: '#3d8dff', frame: '#17191c', mask: '#17191c', mitts: '#1b1c1f', deck: '#22262b', ink: '#d9d2c1', boots: '#d8d3c6' },
+    olive: { name: 'Olive hoodie', jacket: '#4b523c', pants: '#25262a', helmet: '#5e1c28', cut: 'hoodie', legs: 'plain', hat: 'beanie', lens: '#ff8a3a', frame: '#17181a', strap: '#d8d2c3', mask: '#1b1c1e', mitts: '#d8d2c3', deck: '#2f4a66', ink: '#e6dfcf', boots: '#8a6f4d' },
+    stealth: { name: 'Night hood', jacket: '#2b2d32', pants: '#3a3c40', helmet: '#111214', cut: 'shell', legs: 'plain', hat: 'hood', lens: '#ff4f9a', frame: '#0f1012', mask: '#131416', mitts: '#1a1b1d', deck: '#d9d3c4', ink: '#c2452d', boots: '#1d1f22' },
     night: { name: 'Night flash', jacket: '#3a463f', pants: '#8b8673', helmet: '#2a2e2c', cut: 'hoodie', legs: 'camo', lens: '#ff7a1f', frame: '#f2f1ec', mask: '#1b1e1d', deck: '#c8432b', ink: '#f2f1ec', boots: '#d9d6cc' },
     desert: { name: 'Desert shell', jacket: '#b9a078', pants: '#1c1c20', helmet: '#edeae3', cut: 'shell', lens: '#a0389a', frame: '#17171a', mask: '#edeae3', mitts: '#b98a4a', deck: '#f4f4f2', ink: '#c0302a', boots: '#26282b', extras: ['pack'] },
     knit: { name: 'Rail knit', jacket: '#4a2436', pants: '#1d2138', helmet: '#17181a', cut: 'knit', hat: 'beanie', lens: '#7fd0dc', frame: '#141414', mask: '#141414', deck: '#9fd0dc', ink: '#2f8a5a', boots: '#d9d6cc' },

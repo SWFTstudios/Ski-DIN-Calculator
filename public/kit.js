@@ -56,7 +56,7 @@ export function makeHead(H, look, soft) {
   band[0] = at(band[0]);
   const stitch = [at(sheet(44, 1, (u, v) => { const a = mix(WRAP + .3, Math.PI * 2 - WRAP - .3, u); return around(a, (v - .5) * .006, .0007); }, false)), look.lens];
   // frame: a rounded rim along the outline, with a dark foam skirt back to the face
-  const loop = Array.from({ length: 56 }, (_, i) => { const [a, y] = lensEdge(i / 56 * Math.PI * 2); return V(...visor(a, y, .0005)); }), rim = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), 84, .0036, 7, true);
+  const loop = Array.from({ length: 56 }, (_, i) => { const [a, y] = lensEdge(i / 56 * Math.PI * 2); return V(...visor(a, y, .0005)); }), rim = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), 84, .0025, 7, true);
   const foam = sheet(56, 1, (u, v) => { const [a, y] = lensEdge(u * Math.PI * 2); return visor(a, y, -.024 * v); }, false);
   // speed shades: one wide shield, a thin top bar and two arms back to the ears
   const shield = (u, v, out = 0) => { const x = (u - .5) * 2, a = x * 1.18, nose = Math.exp(-((a / .16) ** 2)), up = .021 - .006 * x * x, low = -.021 + .013 * nose + .016 * Math.abs(x) ** 3; return visor(a, mix(up, low, v), (covered ? .001 : -.008) + out); };
@@ -109,14 +109,17 @@ outgoingLight=hue*mix(snowy,sky,up)+vec3(1.,.95,.85)*(smoothstep(.985,.998,dot(r
 }
 
 /* ---------- hands and feet ---------- */
+// A padded mitten, curled the way a relaxed hand curls. The long cuff runs up inside the sleeve.
 export function mitt(H, side, look) {
-  const s = side, h = H, tone = look.mitts, cuff = look.cuffs || '#0f1112';
-  return join([
-    [put(new THREE.SphereGeometry(1, 16, 14), 0, -.032 * h, .002 * h, .12, 0, 0, .0215 * h, .042 * h, .031 * h), tone],
-    [put(new THREE.CapsuleGeometry(.0115 * h, .024 * h, 4, 10), s * .012 * h, -.021 * h, .03 * h, -.55, 0, 0), tone],
-    [put(new THREE.CylinderGeometry(.034 * h, .026 * h, .034 * h, 16, 1), 0, .012 * h, 0), tone],
-    [put(new THREE.TorusGeometry(.0345 * h, .0036 * h, 6, 18), 0, .029 * h, 0, Math.PI / 2), cuff],
-    [put(new THREE.BoxGeometry(.052 * h, .009 * h, .012 * h), 0, -.003 * h, -.024 * h), cuff]]);
+  const s = side, h = H, tone = look.mitts, dark = look.cuffs || '#0f1112', parts = [];
+  // along the hand: distance down, half width across the palm, half thickness, how far it has curled forward
+  const cut = [[.034, .021, .021, 0], [.024, .0222, .0215, 0], [.012, .0215, .0195, 0], [0, .0245, .021, .001], [-.018, .029, .0225, .002], [-.036, .0305, .0225, .005], [-.052, .0285, .0205, .009], [-.066, .0225, .016, .013], [-.074, .012, .009, .0155], [-.076, .001, .001, .016]];
+  const along = v => { const x = v * (cut.length - 1), i = Math.min(cut.length - 2, Math.floor(x)), f = x - i, p = [cut[Math.max(0, i - 1)], cut[i], cut[i + 1], cut[Math.min(cut.length - 1, i + 2)]]; return p[1].map((n, k) => n + .5 * f * (p[2][k] - p[0][k] + f * (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k] + f * (3 * (p[1][k] - p[2][k]) + p[3][k] - p[0][k])))); };
+  parts.push([sheet(22, 26, (u, v) => { const a = u * Math.PI * 2, [y, w, t, z] = along(v), c = Math.cos(a), n = Math.sin(a), sq = (Math.abs(c) ** 2.6 + Math.abs(n) ** 2.6) ** (-1 / 2.6), puff = 1 + .035 * Math.sin(v * 38) * clamp(1 - Math.abs(v - .55) * 3.4);
+    return [n * sq * t * h * puff, y * h, (c * sq * w * puff + z) * h]; }, true), tone]);
+  parts.push([put(new THREE.SphereGeometry(1, 14, 12), s * .013 * h, -.024 * h, .036 * h, -.5, 0, s * -.12, .0125 * h, .0265 * h, .0135 * h), tone]);
+  parts.push([put(new THREE.TorusGeometry(.0225 * h, .0034 * h, 6, 20), 0, .004 * h, .0005 * h, Math.PI / 2, 0, 0, .93, 1.05, 1.7), dark]);
+  return join(parts);
 }
 // A ski boot: hard shell, two buckles over the foot, lugs at toe and heel. A snowboard boot: soft, laced, thick sole.
 export function boot(board, foot, base, look) {
@@ -134,11 +137,12 @@ export function pole(l, look) {
   return join([[put(new THREE.CylinderGeometry(.0062, .0085, l * .92, 8), 0, l * .04, 0), look.deck], [put(new THREE.CylinderGeometry(.0088, .0088, l * .1, 8), 0, -l * .2, 0), look.ink], [put(new THREE.CapsuleGeometry(.0135, .1, 4, 10), 0, -h + .03, 0), dark], [put(new THREE.SphereGeometry(.019, 10, 8), 0, -h - .035, 0, 0, 0, 0, 1, .7, 1), dark],
     [put(new THREE.TorusGeometry(.03, .0035, 5, 14), 0, -h + .045, -.03, 0, Math.PI / 2, 0, 1, 1.5, 1), dark], [put(new THREE.CylinderGeometry(.032, .02, .008, 14), 0, h - .06, 0), dark], [put(new THREE.ConeGeometry(.006, .06, 8), 0, h - .03, 0, Math.PI), '#b9bec2']]);
 }
-export function binding(board, foot, look) {
-  const dark = '#15181b', l = [];
+// `under`: long loose pants fall over the highback, so it is cut low and close enough to stay inside them.
+export function binding(board, foot, look, under) {
+  const dark = '#15181b', l = [], tall = under ? .07 : .15, wide = under ? .82 : 1;
   if (board) { l.push([put(new THREE.BoxGeometry(.13, .018, .25), 0, .036, 0), dark], [put(new THREE.CylinderGeometry(.05, .05, .012, 20), 0, .047, .01), '#8f969b'],
-      [put(new THREE.CylinderGeometry(.09, .07, .15, 18, 1, true, Math.PI * .68, Math.PI * .64), 0, .125, -.07, -.16), dark], [put(new THREE.TorusGeometry(.09, .006, 5, 16, Math.PI * .64), 0, .199, -.082, Math.PI / 2 - .16, 0, Math.PI * 1.18), look.ink], [put(new THREE.TorusGeometry(.068, .008, 6, 16, Math.PI), 0, .075, -.045, -Math.PI / 2), dark]);
-    for (const [y, z, r] of [[.104, .1, .066], [.15, .02, .076]]) l.push([put(new THREE.TorusGeometry(r, .009, 6, 18, Math.PI), 0, y - .05, z, .35, 0, 0, .92, 1, 2.1), look.ink]); }
+      [put(new THREE.CylinderGeometry(.09 * wide, .07 * wide, tall, 18, 1, true, Math.PI * .68, Math.PI * .64), 0, .05 + tall / 2, under ? -.045 : -.07, -.16), dark], [put(new THREE.TorusGeometry(.09 * wide, .006, 5, 16, Math.PI * .64), 0, .049 + tall, under ? -.051 : -.082, Math.PI / 2 - .16, 0, Math.PI * 1.18), look.ink], [put(new THREE.TorusGeometry(.068, .008, 6, 16, Math.PI), 0, .075, -.045, -Math.PI / 2), dark]);
+    for (const [y, z, r] of [[.104, .1, .066], [.15, .02, .076]]) l.push([put(new THREE.TorusGeometry(r, .009, 6, 18, Math.PI), 0, y - .05, z, .35, 0, 0, .92 * (under ? .8 : 1), 1, under ? 1.3 : 2.1), under ? dark : look.ink]); }
   else l.push([put(new THREE.BoxGeometry(.07, .014, .11), 0, .035, foot * .58), dark], [put(new THREE.CapsuleGeometry(.02, .03, 5, 12), 0, .058, foot * .68, Math.PI / 2 - .25, 0, 0, 1.35, 1, .9), look.ink], [put(new THREE.BoxGeometry(.07, .02, .034), 0, .07, foot * .6), dark],
     [put(new THREE.BoxGeometry(.066, .014, .15), 0, .035, -foot * .46), dark], [put(new THREE.CapsuleGeometry(.019, .034, 5, 12), 0, .064, -foot * .5, .5, 0, 0, 1.3, 1, 1), dark], [put(new THREE.BoxGeometry(.04, .012, .075), 0, .094, -foot * .57, .4), look.ink], [put(new THREE.BoxGeometry(.105, .008, .012), 0, .043, -foot * .3), '#aeb4b8']);
   return join(l);
