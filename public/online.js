@@ -117,7 +117,7 @@ const makeOnline = app => {
     async find(b) { const r = riders.get(+b.dataset.n); if (!r) return; if (r.run !== app.me().run) { await app.run(r.run); changed(); return draw(true); } app.ride(); W().dropBy(r.n); points = 0; }
   };
   async function share() {
-    const data = { title: 'Laps', text: 'Come ride with me', url: link() };
+    const data = { title: 'STEEZ!', text: 'Come ride with me', url: link() };
     if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share(data); } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(link()); tell('Link copied. Send it to your friends.'); } catch { tell(link()); }
   }

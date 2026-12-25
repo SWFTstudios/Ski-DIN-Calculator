@@ -22,7 +22,7 @@ export async function report(env, viewer, b, now, origin) {
 async function notify(env, now, origin) { // at most one email an hour, with no details in it
   const { results } = await env.DB.prepare("SELECT email FROM users WHERE role = 'owner'").all(); if (!results.length) return;
   const r = await env.DB.prepare("INSERT INTO settings VALUES ('notified', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1 WHERE CAST(value AS INTEGER) < ?2").bind(String(now), now - 36e5).run(); if (!r.meta.changes) return;
-  for (const o of results) await env.EMAIL.send({ from: { email: env.MAIL_FROM, name: 'Laps' }, to: o.email, subject: 'Something was reported on Laps', text: `There’s a new report to look at:\n${origin}/review.html`, html: `<p>There’s a new report to look at.</p><p><a href="${origin}/review.html">Open reports</a></p>` }).catch(e => console.error('report email failed', e?.code || e?.name));
+  for (const o of results) await env.EMAIL.send({ from: { email: env.MAIL_FROM, name: 'STEEZ!' }, to: o.email, subject: 'Something was reported on STEEZ!', text: `There’s a new report to look at:\n${origin}/review.html`, html: `<p>There’s a new report to look at.</p><p><a href="${origin}/review.html">Open reports</a></p>` }).catch(e => console.error('report email failed', e?.code || e?.name));
 }
 
 // Someone whose clip or profile was taken down asks for another look.
