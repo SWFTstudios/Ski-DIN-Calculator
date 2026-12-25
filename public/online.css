@@ -6,7 +6,7 @@
 #crew span{display:flex;justify-content:space-between;gap:6px}#crew b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--c);font-weight:700}#crew i{font-style:normal;font-variant-numeric:tabular-nums}#crew em{font-style:normal;color:#dfe5e8}#crew .off{opacity:.55}
 #crewSay{margin:5px 14px 0;max-width:min(60vw,260px);color:#fff;font:600 14px/1.3 Archivo,system-ui;text-shadow:0 1px 2px #14181b,0 0 8px #14181b}#crewSay:empty{display:none}
 #crewCount{position:absolute;left:0;right:0;top:32%;margin:0 auto;text-align:center;color:#fff;font:800 clamp(90px,28vw,190px)/1 Archivo,system-ui;font-stretch:115%;text-shadow:0 4px 0 #14181b,0 0 30px #14181b99;pointer-events:none}
-#crewPage{display:grid;gap:12px;margin-top:8px}#crewPage p{margin:0}#crewPage .msg:empty{display:none}#crewPage .msg{overflow-wrap:anywhere}#crewPage .lab input{margin-top:5px}
+#crewPage{display:grid;gap:12px;margin-top:8px}.menuPage #crewPage{margin:0}.menuPage #crewList li::before{content:none}.menuPage #crewList li{padding-left:0}#crewPage p{margin:0}#crewPage .msg:empty{display:none}#crewPage .msg{overflow-wrap:anywhere}#crewPage .lab input{margin-top:5px}
 #crewPage .row input{text-transform:uppercase}#crewPage .row input::placeholder{text-transform:none}
 .crewCode{display:flex;justify-content:space-between;align-items:center;gap:12px}.crewCode strong{font-size:28px;letter-spacing:.1em;user-select:all;-webkit-user-select:all}
 #crewList li,#crewFinish li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;min-height:48px;border-top:1px solid var(--line)}
@@ -14,5 +14,5 @@
 #crewList span,#crewFinish span{color:var(--soft);font-size:14px}
 #crewFinish{margin:0 0 14px}#crewFinish h3{margin:0 0 6px;font-size:18px}#crewFinish ol{max-height:26vh;overflow-y:auto}#crewFinish li{min-height:34px}#crewFinish i{font:700 16px Archivo,system-ui;font-variant-numeric:tabular-nums}
 .filming :is(#crew,#crewSay){visibility:hidden}
-@media(min-width:900px){#v-ride #crew{position:absolute;left:20px;top:20px;margin:0;width:190px;border:0;border-radius:8px;background:#14181b;font-size:15px}#crewSay{position:absolute;left:22px;top:150px}}
+@media(min-width:900px){#v-ride #crew{position:absolute;left:20px;top:86px;margin:0;width:190px;border:0;border-radius:8px;background:#14181b;font-size:15px}#crewSay{position:absolute;left:226px;top:96px}}
 @media(orientation:landscape) and (max-height:560px){#v-ride #crew{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(var(--safe) + 52px);margin:0}#crewSay{position:absolute;left:calc(max(12px,env(safe-area-inset-left)) + 128px);top:calc(var(--safe) + 58px)}}

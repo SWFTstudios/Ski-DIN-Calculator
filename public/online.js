@@ -17,7 +17,7 @@ const makeOnline = app => {
     s.onmessage = e => { if (s !== ws) return; heard = performance.now(); if (e.data === 'pong') return; if (typeof e.data !== 'string') return W()?.hear(new DataView(e.data).getUint32(0, true), e.data.slice(4)); let m; try { m = JSON.parse(e.data); } catch { return; } on[m.t]?.(m); };
     s.onclose = e => { if (s !== ws) return; ws = null;
       if (e.code === FULL) return quit('That group is full. Eight can ride together.'); if (e.code === GONE) return quit('That group has ended. Start a new one.'); if (e.code === MOVED) return quit('You joined this group in another window.');
-      state = 'lost'; retry = setTimeout(connect, Math.min(15000, 600 * 2 ** tries++)); draw(true); };
+      state = 'lost'; retry = setTimeout(connect, Math.min(15000, 500 * 1.7 ** tries++)); draw(true); };
     clearInterval(timer); timer = setInterval(tick, RATE);
   }
   function drop1(n) { W()?.unfriend(n); riders.get(n)?.el.remove(); riders.delete(n); }
@@ -29,7 +29,7 @@ const makeOnline = app => {
     el.firstChild.textContent = c.name; riders.set(c.n, { ...c, el, final: old?.final || null }); W()?.friend(c.n, { ...app.dress(c), run: c.run, el });
   }
   const on = {
-    in(m) { me = m.you; state = 'in'; tries = 0; clear(); m.riders.forEach(seat); if (first && m.riders.length) app.run(m.riders[0].run); first = false; changed(); draw(true); },
+    in(m) { me = m.you; state = 'in'; tries = 0; clear(); m.riders.forEach(seat); if (first && m.riders.length) app.run(m.riders[0].run); first = false; if (m.riders.length) W()?.sideStep([0, 1.7, -1.7, 3.4, -3.4, 5.1, -5.1, 6.8][(me - 1) % 8]); changed(); draw(true); },
     rider(m) { const fresh = !riders.has(m.n); seat(m); if (fresh) say(m.n, 'joined'); draw(true); },
     gone(m) { const r = riders.get(m.n); if (r) { say(m.n, 'left'); drop1(m.n); } draw(true); },
     trick(m) { say(m.n, `${m.name} +${m.pts}`); },
@@ -62,13 +62,13 @@ const makeOnline = app => {
 
   /* ---------- what you see ---------- */
   const others = () => [...riders.values()];
-  function board() { // best first: the run you finished counts, otherwise the one you are on
+  function board(live) { // best first. The results keep the run a friend finished, the list on the mountain shows the one they are on now
     const p = W()?.stats(), mine = { n: me, name: app.name() || 'You', you: true, points: p?.points || 0, done: !!p?.done };
-    return [mine, ...others().map(r => ({ n: r.n, name: r.name, run: r.run, at: r.at, points: r.final?.points ?? r.at?.points ?? 0, done: !!r.final, away: !r.at || r.at.away }))].sort((a, b) => b.points - a.points);
+    return [mine, ...others().map(r => ({ n: r.n, name: r.name, run: r.run, at: r.at, points: (live ? null : r.final?.points) ?? r.at?.points ?? 0, done: !!r.final, away: !r.at || r.at.away }))].sort((a, b) => b.points - a.points);
   }
   function draw(all) {
     drawn = performance.now(); const el = $('crew'); if (!el) return; el.hidden = !code;
-    if (code) { const list = board(), top = list.slice(0, 4), html = (state === 'in' ? '' : `<em>${state === 'joining' && !tries ? 'Joining…' : 'Reconnecting…'}</em>`) + (state === 'in' && list.length === 1 ? '<em>Invite friends</em>' : list.length > 1 ? top.map(r => `<span style="--c:${colour(r.n || 1)}" class="${r.you ? 'you' : r.away ? 'off' : ''}"><b>${esc(r.name)}</b><i>${r.points}</i></span>`).join('') + (list.length > 4 ? `<em>+${list.length - 4} more</em>` : '') : ''); if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } }
+    if (code) { const list = board(true), top = list.slice(0, 4), html = (state === 'in' ? '' : `<em>${state === 'joining' && !tries ? 'Joining…' : 'Reconnecting…'}</em>`) + (state === 'in' && list.length === 1 ? '<em>Invite friends</em>' : list.length > 1 ? top.map(r => `<span style="--c:${colour(r.n || 1)}" class="${r.you ? 'you' : r.away ? 'off' : ''}"><b>${esc(r.name)}</b><i>${r.points}</i></span>`).join('') + (list.length > 4 ? `<em>+${list.length - 4} more</em>` : '') : ''); if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } }
     if ($('crewFinish')) $('crewFinish').innerHTML = results();
     if ($('crewPage')) { if (all) { $('crewPage').innerHTML = inside(); wire(); } else if ($('crewList')) { const h = list(); if ($('crewList').dataset.h !== h) { $('crewList').dataset.h = h; $('crewList').innerHTML = h; } } }
   }
