@@ -204,7 +204,7 @@ export function makeActionLens(gl){
   }
   /* riders: as in makeLens, you first. `amount` is how much shutter blur the ride allows, 0 to 1. `dust` is the snow in the air, whose flakes are sized for a flat lens.
      `rate` is how fast time runs. Asked for 24 or 30 frames a second it holds each picture until the next is due. */
-  function render(scene,cam,s,mem,amount,riders=[],dt=1/60,{cut=false,quality=1,dust=null,rate=1}={}){
+  function render(scene,cam,s,mem,amount,riders=[],dt=1/60,{cut=false,quality=1,dust=null,rate=1,open:held=null}={}){
     ready(s,quality);mem.owed+=dt;mem.since+=dt;
     const hold=s.fps&&!cut&&before&&mem.owed<1/s.fps-.003;
     if(!hold){
@@ -221,9 +221,10 @@ export function makeActionLens(gl){
       gl.shadowMap.autoUpdate=shadows;if(dust)dust.material.size=flake;gl.setRenderTarget(null);
       const u=bent.uniforms;u.image.value=atlas.texture;u.depth.value=atlas.depthTexture;u.range.value.set(near,far);u.wet.value=s.wet?mem.wet:0;
       draw(bent,sheet);
-      const f=finish.uniforms,L=CAM.LOOK[s.look],lapse=mem.since,open=CAM.shutter(s);mem.since=0;clock=(clock+17.31)%997;
+      const f=finish.uniforms,L=CAM.LOOK[s.look],lapse=mem.since,open=held??CAM.shutter(s)*rate; // a replay can set the shutter for the whole video
+      mem.since=0;clock=(clock+17.31)%997;
       f.image.value=sheet.texture;f.px.value.set(1/size.x,1/size.y);f.shape.value=size.x/size.y;f.seed.value=clock;
-      f.reach.value=!cut&&before&&lapse>0?amount*Math.min(1.2,open*rate/lapse):0;if(f.reach.value<.01)f.reach.value=0;
+      f.reach.value=!cut&&before&&lapse>0?amount*Math.min(1.2,open/lapse):0;if(f.reach.value<.01)f.reach.value=0;
       f.now.value.setFromMatrix4(m.makeRotationFromQuaternion(cam.quaternion));f.then.value.setFromMatrix4(m.makeRotationFromQuaternion(q.copy(thenQ).invert()));f.moved_.value.subVectors(cam.position,thenP);
       movers.set(riders,cam.position);
       // Set the camera warmer than the light and the picture turns orange, cooler and it turns blue.

@@ -173,11 +173,12 @@ export function exposure(p,steady=false){
   if(steady||p.foot||p.fix)return 0;
   return p.surface==='air'?1:clamp((p.v-1)/3,0,1);
 }
+export const GRADES=['natural','film','dusk','mono'];
 export function makeLens(gl){
   const size=new T.Vector2(), screen=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,0,1), movers=makeMovers(), goggles=makeGoggles(gl);
-  const uniforms={image:{value:null},depth:{value:null},back:{value:new T.Matrix4()},before:{value:new T.Matrix4()},away:{value:new T.Vector3()},reach:{value:0},aspect:{value:1},range:{value:new T.Vector2()},rider:{value:new T.Vector3()},...movers.uniforms,...goggles.uniforms};
-  const paint=glass=>new T.ShaderMaterial({
-    uniforms,defines:glass?{GOGGLES:1}:{},depthTest:false,depthWrite:false,
+  const uniforms={image:{value:null},depth:{value:null},back:{value:new T.Matrix4()},before:{value:new T.Matrix4()},away:{value:new T.Vector3()},focus:{value:5},open:{value:0},grade:{value:0},reach:{value:0},aspect:{value:1},range:{value:new T.Vector2()},rider:{value:new T.Vector3()},...movers.uniforms,...goggles.uniforms};
+  const paint=kind=>new T.ShaderMaterial({
+    uniforms,defines:kind?{[kind]:1}:{},depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 v;
       void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`precision highp float;
@@ -186,7 +187,8 @@ export function makeLens(gl){
       uniform mat4 back, before;${MOVED}
       uniform vec3 rider;
       uniform vec2 range;
-      uniform float reach, aspect;
+      uniform float reach, aspect, focus, open;
+      uniform int grade;
       varying vec2 v;
       #ifdef GOGGLES${GLASS}
       #endif
@@ -211,26 +213,61 @@ export function makeLens(gl){
           }
           c/=sum;
         }
+        #ifdef FILM
+        /* A wide open lens: what is nearer or further than you goes soft, by as much as real glass would soften it. */
+        float mine=metres(d), soft=open*min(1.,abs(mine-focus)/mine);
+        if(soft>.0012){
+          float turn=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), sum=.35;
+          c*=.35;
+          for(int i=0;i<40;i++){
+            float r=sqrt((float(i)+.5)/40.), a=turn+float(i)*2.39996;
+            vec2 u=v+vec2(cos(a)/aspect,sin(a))*r*soft;
+            float there=metres(texture2D(depth,u).r);
+            // You are sharp, so your jacket must not bleed into the hill behind you.
+            float w=there<mine*.9?clamp(open*abs(there-focus)/there/max(r*soft,1e-4),0.,1.):1.;
+            vec4 k=texture2D(image,u);w*=1.+2.*smoothstep(.75,1.,min(k.r,k.b));
+            c+=k*w;sum+=w;
+          }
+          c/=sum;
+        }
+        #endif
         #ifdef GOGGLES
         c.rgb=glass(c.rgb);
         #endif
         gl_FragColor=vec4(c.rgb,1.);
         #include <colorspace_fragment>
+        #ifdef FILM
+        if(grade>0){
+          vec3 g=gl_FragColor.rgb;float l=dot(g,vec3(.3,.59,.11)), edge=dot(v-.5,v-.5);
+          if(grade==1)g=mix(vec3(l),g,.9)*vec3(1.03,1.,.95)+vec3(.0,.012,.03)*(1.-l);
+          else if(grade==2)g=mix(vec3(l),g,.82)*mix(vec3(.36,.46,.78),vec3(1.02,.88,.74),smoothstep(.35,1.,l));
+          else g=vec3(l);
+          g=mix(g,g*g*(3.-2.*g),grade==3?.75:.4);
+          gl_FragColor.rgb=g*(1.-edge*(grade==2?.7:.42));
+        }
+        #endif
       }`
   });
-  const sheet=new T.Mesh(new T.PlaneGeometry(2,2),paint(false)), plain=sheet.material;screen.add(sheet);
-  let glass;
+  const sheet=new T.Mesh(new T.PlaneGeometry(2,2),paint('')), plain=sheet.material;screen.add(sheet);
+  let glass, film;
   const was=new T.Matrix4(), seen=new T.Matrix4(), shift=new T.Matrix4(), m=new T.Matrix4(), c=new T.Vector3();
   let target, fresh=false;
   /* riders: [{r, air, up}], you first. `dt` is the time since the last picture, and `cut` says the camera jumped, so there is no movement to show.
-     `worn` is what you look through, if anything: {o, me, every}, see goggles.js. */
-  return (scene,cam,amount,riders=[],dt=1/60,cut=false,worn=null)=>{
+     `worn` is what you look through, if anything: {o, me, every}, see goggles.js. `open` is how long the shutter stays open, if a replay sets it.
+     `look` is how a replay is filmed: {grade, soft, focus}. */
+  return (scene,cam,amount,riders=[],dt=1/60,cut=false,worn=null,look=null,open=null)=>{
     cam.updateMatrixWorld();
     seen.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
     const ready=fresh&&!cut&&amount>.02&&dt>0;
-    if(!ready&&!worn)gl.render(scene,cam);
+    if(look&&!look.soft&&!(GRADES.indexOf(look.grade)>0))look=null;
+    if(!ready&&!worn&&!look)gl.render(scene,cam);
     else {
-      sheet.material=worn?glass||=paint(true):plain;
+      sheet.material=worn?glass||=paint('GOGGLES'):look?film||=paint('FILM'):plain;
+      if(look){
+        // The blur disc of a full frame camera at f/1.8, as a share of the picture's height.
+        const F=.012/Math.tan(cam.fov*Math.PI/360);uniforms.focus.value=look.focus;uniforms.grade.value=Math.max(0,GRADES.indexOf(look.grade));
+        uniforms.open.value=look.soft?Math.min(.022,F*F/1.8/Math.max(.5,look.focus-F)/.024/2):0;
+      }
       gl.getDrawingBufferSize(size);
       if(!target){
         target=new T.WebGLRenderTarget(size.x,size.y,{samples:Math.min(2,gl.capabilities.maxSamples),colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(size.x,size.y,T.UnsignedIntType)});
@@ -243,7 +280,7 @@ export function makeLens(gl){
       uniforms.before.value.multiplyMatrices(was,shift);
       uniforms.back.value.multiplyMatrices(seen,shift).invert();
       uniforms.image.value=target.texture;uniforms.depth.value=target.depthTexture;
-      uniforms.reach.value=ready?amount*Math.min(1.2,SHUTTER/dt):0;uniforms.aspect.value=cam.aspect;uniforms.range.value.set(cam.near,cam.far);
+      uniforms.reach.value=ready?amount*Math.min(1.2,(open??SHUTTER)/dt):0;uniforms.aspect.value=cam.aspect;uniforms.range.value.set(cam.near,cam.far);
       uniforms.rider.value.set(0,0,0);
       if(riders[0]){const r=riders[0].r;r.body.getWorldPosition(c);const z=-c.clone().applyMatrix4(m.copy(cam.matrixWorldInverse)).z;if(z>.6){const p=c.clone().project(cam);uniforms.rider.value.set((p.x*.5+.5)*cam.aspect,p.y*.5+.5,r.H*.9*cam.projectionMatrix.elements[5]*.5/z);}}
       movers.set(riders,at);
