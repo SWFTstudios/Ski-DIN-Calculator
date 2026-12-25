@@ -46,12 +46,18 @@ In Mountain, open the menu, then Practice a feature, and drop in above **Long tu
 - First person looks through your own goggles: the foam edge, a light tint from the lens you wear, and faint reflections of what is really behind you, plus haze when the sun hits the lens. Shades have no foam and let daylight in below. Turn it off in the menu under Camera.
 - Motion blur works like a camera shutter: each point in the picture streaks as far as it really moved in 1/60 s. The rider you follow stays sharp, and spins smear.
 
+## Landing page
+
+`/` is the landing page and the game is at `/play`. Old links with a `#` part, such as invites and sign-in emails, and the home screen app are passed on to `/play`. Everything on the page comes from the game: `tools/landing/film.js` films it, `pack.sh` turns the frames into `site/media`, `jump.mjs` works out the speed slider's landings and `data.mjs` copies the trick steps and hill shapes. Run `data.mjs` and `jump.mjs` again if the trick text, the terrain or the jump physics change.
+
 ## Code
 
 Plain HTML, CSS and JavaScript, no build step.
 
 | File | What it does |
 | --- | --- |
+| `public/home.html`, `home.css`, `home.js` | The landing page. Its data, `homedata.js` and `homejump.js`, is made by `tools/landing` |
+| `site/media/` | The landing page's film and pictures, kept in the `laps-clips` bucket under `landing/` so they don't count towards the Worker's size. After changing one, run `tools/landing/upload.sh --remote` |
 | `public/tricks.js` | Trick library, attributes and levels. One line per trick. |
 | `public/find.js` | Search, filters and sort orders. Works out each trick's type and obstacle from its line in `tricks.js`, so new tricks file themselves |
 | `public/rider.js` | The jointed rider, the motion for every trick, and the grab table: one line per grab, plus the dial that maps thumb directions to grabs |
