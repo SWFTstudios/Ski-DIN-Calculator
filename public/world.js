@@ -61,7 +61,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
         const lip = new THREE.Mesh(new THREE.BoxGeometry(.07, .05, len), blue), [x, y] = pipeAt(top); lip.position.set(s * x, y, 14); g.add(new THREE.Mesh(tinted(p, .8), powder), lip); } }
     if (m.k) g.scale.set(Math.sqrt(m.k), m.k, m.k); hill.add(g); return g;
   }
-  let mountain = makeMountain(course); scene.add(mountain.group);
+  let mountain = makeMountain(course); scene.add(mountain.group); scene.fog.far = mountain.see;
 
   /* snow spray and soft shadows */
   const PN = 900, pp = new Float32Array(PN * 3).fill(-99), pv = Array.from({ length: PN }, () => [0, 0, 0, 0]), pgm = new THREE.BufferGeometry(); pgm.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const puff = new THREE.Points(pgm, new THREE.PointsMaterial({ map: flake(), color: '#ffffff', size: .3, transparent: true, opacity: .62, depthWrite: false }));
@@ -229,7 +229,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
   function aim(x, y, z, lx, ly, lz, k) { camTo.set(x, y, z); lookTo.set(lx, ly, lz); if (mode !== 'ride') { hill.localToWorld(camTo); hill.localToWorld(lookTo); } if (snap) { cam.position.copy(camTo); look.copy(lookTo); snap = false; } else { cam.position.lerp(camTo, k); look.lerp(lookTo, k); } cam.lookAt(look); }
 
   function frame(now) {
-    raf = running ? requestAnimationFrame(frame) : 0; const real = Math.min(.05, (now - last) / 1000 || .016); last = now;
+    raf = running ? requestAnimationFrame(frame) : 0; const real = Math.max(0, Math.min(.05, (now - last) / 1000 || .016)); last = now; // after a long pause a frame can be stamped earlier than the last one
     draw(real);
   }
   // One picture, `real` seconds after the last one. Saving a video calls this directly, as fast as the device can draw.
@@ -383,7 +383,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
     // Move everyone to another mountain. The old one is taken down first, so only one is ever in memory.
     setRun(name) {
       if (!RUNS[name] || name === where) return where;
-      where = name; const shown = mountain.group.visible; mountain.dispose(); course = makeCourse(RUNS[name]); mountain = makeMountain(course); mountain.group.visible = shown; scene.add(mountain.group);
+      where = name; const shown = mountain.group.visible; mountain.dispose(); course = makeCourse(RUNS[name]); mountain = makeMountain(course); mountain.group.visible = shown; scene.add(mountain.group); scene.fog.far = mountain.see;
       this.resetRun(); return where;
     },
     currentRun(){return where;},

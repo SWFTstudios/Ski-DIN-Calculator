@@ -162,11 +162,14 @@ float glitter(vec3 p,vec3 eye){
 }`;
 
 export function makeMountain(course) {
-  const decor = course.decor;
+  const decor = course.decor, see = decor.see || 620; // metres you can see through the haze
   const all = new THREE.Group(), R = random(4242), M = (c, o) => new THREE.MeshPhongMaterial({ color: c, specular: '#222831', shininess: 30, ...o }), steel = M('#39424f'), wood = M('#6d4a33'), dark = M('#1c2433'), snowCap = M('#f4f8ff');
   const world = (s, x, y) => V(course.centre(s) + x, y, s), END = course.length + 170;
+  // Seen from high above, the base must not end in a straight edge: past the lodge and out to the sides it rolls off into the woods.
+  const edge = (s, e) => { const wild = 22 * fbm(s / 30, e / 30 + 9), k = Math.max((s - course.finish - 112 - wild) / 60, ease((s - course.finish + 60) / 60) * (e - 62 - wild) / 70); return k > 0 ? 34 * k * k : 0; };
   // Away from the trail the ground is only scenery: forest rising on the left, falling away to the valley on the right.
-  const ground = (s, x) => { const e = Math.abs(x) - course.half(s) - 6; if (e <= 0 || course.real) return course.height(s, x);
+  const ground = (s, x) => { const e = Math.abs(x) - course.half(s) - 6; if (decor.see && s > course.finish - 60) return course.height(s, x) - edge(s, e);
+    if (e <= 0 || course.real) return course.height(s, x);
     const rim = course.height(s, Math.sign(x) * (course.half(s) + 6)), k = ease(e / 14); return rim + k * (x > 0 ? .17 : -.12) * e + (fbm(s / 26, x / 26 + 40) - .47) * 5 * k; };
   const out = [1, 3, 6, 10, 15, 22, 31, 44, 64, 95, 150];
   const lips = course.features.filter(f => f.kind !== 'roller').map(f => f.s + f.lip);
@@ -190,6 +193,8 @@ export function makeMountain(course) {
   /* forest */
   const stands = []; if(!decor.indoor)for (let a = -40; a < END; a += 80) { const list = []; for (let i = 0; i < 190; i++) { const s = a + R() * 80, side = R() < .5 ? -1 : 1, e = 3.6 + 64 * R() ** 1.7, x = side * (course.half(s) + e);
       if ((x < 0 && Math.abs(e - 9.5) < 4.5) || s < 14 && s > -14 && e < 16 || s > course.finish - 26 && e < 44 || noise(s / 19, x / 19) < .27) continue; list.push({ x: course.centre(s) + x, y: ground(s, x) - .25, z: s, k: .8 + 1.15 * R() ** 1.3 * (.55 + .45 * ease(e / 14)), a: R() * 3 }); } makeFirs(list, all); stands.push(list); }
+  if (decor.see) { const list = []; for (let i = 0; i < 900; i++) { const s = course.finish - 40 + R() * (END - course.finish + 36), x = (R() * 2 - 1) * (course.half(s) + 150), e = Math.abs(x) - course.half(s);
+      if (s < course.finish + 116 && e < 48) continue; list.push({ x: course.centre(s) + x, y: ground(s, x) - .25, z: s, k: .9 + 1.1 * R(), a: R() * 3 }); } makeFirs(list, all); }
 
   const box = (w, h, d, m, x, y, z, parent = all) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; parent.add(b); return b; };
   const rod = (r, h, m, x, y, z, parent = all) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 10), m); b.position.set(x, y, z); b.castShadow = true; parent.add(b); return b; };
@@ -280,11 +285,11 @@ for (const o of decor.signs) sign(...o);
   if(!decor.indoor){ const cols = ['#d6371f', '#1b46d1', '#f2b21d', '#23a36b', '#ffffff', '#1c2433'].map(c => M(c)); for (let i = 0; i < 26; i++) { const s = course.finish + 40 + 44 * R(), x = (R() < .5 ? -1 : 1) * (9 + 20 * R()), g = place(s, x), tall = 1.5 + .35 * R(), c = cols[R() * 6 | 0]; g.rotation.y = R() * 6; const b = new THREE.Mesh(new THREE.CapsuleGeometry(.2, tall * .28, 3, 8), c); b.position.y = tall * .66; b.castShadow = true; const l = new THREE.Mesh(new THREE.CapsuleGeometry(.14, tall * .36, 3, 8), cols[5]); l.position.y = tall * .28; const h = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), cols[R() * 6 | 0]); h.position.y = tall * .95; g.add(b, l, h); } }
 
   let clock = 0;
-  return { group: all, ground, dispose() { all.removeFromParent();
+  return { group: all, ground, see, dispose() { all.removeFromParent();
     if(decor.indoor)all.traverse(o=>{if(o.isInstancedMesh&&o.material.isMeshBasicMaterial)o.material.dispose();}); all.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); }, build(from, to) { for (const c of chunks) if (c.a < to && c.a + LONG > from) { c.fine ||= add(chunk(c.a, c.a + LONG, .5, .7)); c.coarse ||= add(chunk(c.a, c.a + LONG, 2.5, 3.2)); } },
     update(s, dt) {
       clock += dt; let budget = 2; // make new snow a little at a time so nothing stutters
-      for (const c of chunks) { const d = c.a - s, near = d > -LONG - 40 && d < 90, seen = d > -LONG - 60 && d < 760;
+      for (const c of chunks) { const d = c.a - s, near = d > -LONG - 40 && d < 90, seen = d > -LONG - 60 && d < Math.min(900, see + 140);
         if (seen && !c.coarse && budget-- > 0) c.coarse = add(chunk(c.a, c.a + LONG, 2.5, 3.2)); if ((near || d > 0 && d < 170) && !c.fine && budget-- > 0) c.fine = add(chunk(c.a, c.a + LONG, .5, .7));
         if (c.fine) c.fine.visible = near; if (c.coarse) c.coarse.visible = seen && !(near && c.fine); }
       for (let i = 0; i < seats * 2; i++) { const up = i < seats, u = ((i % seats) / seats + (up ? -1 : 1) * clock * .0021 + 9) % 1, p = along(u); dummy.position.set(p.x + (up ? 2.1 : -2.1), p.y, p.z); dummy.rotation.set(0, up ? 0 : Math.PI, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); chairParts.forEach(m => m.setMatrixAt(i, dummy.matrix)); }
