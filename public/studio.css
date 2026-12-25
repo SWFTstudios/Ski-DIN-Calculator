@@ -51,7 +51,7 @@ button:disabled:is(#v-replay *){opacity:.4;cursor:default}
 /* One tool at a time */
 .tray{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 .tray section{display:none;gap:8px;align-content:start}
-#v-replay[data-tab=tricks] [data-tab=tricks],#v-replay[data-tab=camera] [data-tab=camera],#v-replay[data-tab=clip] [data-tab=clip],#v-replay[data-tab=look] [data-tab=look],#v-replay[data-tab=text] [data-tab=text],#v-replay[data-tab=video] [data-tab=video]{display:grid}
+#v-replay[data-tab=tricks] [data-tab=tricks],#v-replay[data-tab=camera] [data-tab=camera],#v-replay[data-tab=selfie] [data-tab=selfie],#v-replay[data-tab=clip] [data-tab=clip],#v-replay[data-tab=look] [data-tab=look],#v-replay[data-tab=text] [data-tab=text],#v-replay[data-tab=video] [data-tab=video]{display:grid}
 .tray h3{display:none}
 .stRowOf{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600}.stRowOf>span{flex:none;color:var(--soft)}.stRowOf input{flex:1}
 .stChips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px;align-items:center}.stRowOf .stChips{flex:1}
@@ -62,6 +62,18 @@ button:disabled:is(#v-replay *){opacity:.4;cursor:default}
 .stTabs{flex:none;display:grid;grid-template-columns:repeat(6,1fr);margin:0 -6px}
 .stTabs button{display:grid;justify-items:center;gap:3px;min-height:52px;padding:5px 0;border:0;border-radius:10px;background:none;color:var(--soft);font-size:12px;line-height:1.2}
 .stTabs [aria-selected=true]{color:var(--ink);background:var(--pale)}
+/* 360 footage. On a phone one of four small pages at a time, two rows each like every other tool. */
+#v-replay:not(.has360) [data-goto=selfie]{display:none}#v-replay.has360 .stTabs{grid-template-columns:repeat(7,1fr)}
+[data-tab=selfie] .of{display:none}[data-page=aim] .of.aim,[data-page=lens] .of.lens,[data-page=views] .of.views,[data-page=moves] .of.moves,[data-page=look] .of.look{display:grid}
+@media(orientation:landscape) and (max-height:560px){[data-tab=selfie] .pages{flex-wrap:nowrap;gap:4px}[data-tab=selfie] .pages button{padding:0 7px;font-size:13px;min-height:36px}}
+[data-tab=selfie] .of{gap:6px}[data-tab=selfie] .of.aim{grid-template-columns:96px 1fr;gap:12px;align-items:center}
+@media(max-width:899px) and (orientation:portrait){body[data-view=replay]:not(.stBig):has(#v-replay:is([data-tab=selfie],[data-tab=clip])){--desk:calc(344px + var(--foot))}[data-tab=selfie] :is(.lens,.look) .slide{min-height:31px}[data-tab=selfie] .of.lens{gap:0}[data-tab=selfie] .look .slides{grid-template-columns:1fr auto;gap:12px;align-items:center}[data-tab=selfie] .look .slide{grid-template-columns:auto 1fr 40px}}
+.slides{display:grid;gap:2px;min-width:0}.slide{display:grid;grid-template-columns:104px 1fr 54px;align-items:center;gap:8px;font-size:14px;font-weight:600;min-height:34px}.aim .slide{grid-template-columns:62px 1fr 46px}
+.slide span{color:var(--soft)}.slide input{width:100%;min-width:0;min-height:34px;margin:0;padding:0;border:0;background:none;accent-color:var(--go);touch-action:none}.slide output{text-align:right;font-variant-numeric:tabular-nums}
+.ticks{display:flex;flex-wrap:wrap;gap:4px 14px}.ticks .tick{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:600;min-height:30px}.ticks input{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--go)}
+#stDial{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:grab}#stDial text{font:700 9px Archivo,system-ui;text-anchor:middle;fill:var(--soft)}
+#stDial .ring{fill:var(--pale)}#stDial .see{fill:#1b63d8;opacity:.28}#stDial .you{fill:var(--ink)}#stDial .you circle{fill:var(--bg)}#stDial .rod{stroke:#1b63d8;stroke-width:2}#stDial .cam{fill:#1b63d8;stroke:#fff;stroke-width:1.5}
+#stKeys{font-size:14px;color:var(--soft);white-space:nowrap}#stMarks i.key{top:6px;border-radius:1px;rotate:45deg;background:#1b63d8;width:7px;height:7px}
 /* Trick analysis takes the place of the tools */
 #studyRun{display:none;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;gap:8px}
 #v-replay[data-tab=study] #studyRun{display:grid}#v-replay[data-tab=study] :is(.tray,.stTabs){display:none}
@@ -93,6 +105,7 @@ body.stBig[data-view=replay]{--desk:calc(130px + var(--foot));--head:calc(var(--
   .stTabs,#v-replay #stStudy,#v-replay #stStudied{display:none}#v-replay .tray{display:block;flex:none;overflow:visible}
   body:not(.stBig) .desk{overflow-y:auto}.stTop{position:sticky;top:-14px;z-index:4;background:var(--bg);margin:-14px -18px 0;padding:14px 18px 8px}
   #v-replay .tray section,#v-replay #studyRun{display:grid;flex:none;overflow:visible}.tray section{padding-bottom:22px}.tray h3{display:block;font-size:17px}
+  [data-tab=selfie] .of{display:grid}[data-tab=selfie] .pages{display:none}#v-replay .to360{display:none}#v-replay .tray [data-tab=selfie] .of.aim{grid-template-columns:132px 1fr}
   .stRowOf{flex-direction:column;align-items:stretch;gap:6px}#v-replay .grip{display:block}
 }
 /* The action camera panel covers the controls, never the picture. */
@@ -102,3 +115,4 @@ body.stBig[data-view=replay]{--desk:calc(130px + var(--foot));--head:calc(var(--
 .proofs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 14px}.proofs button{padding:0;min-height:0;overflow:hidden;border-radius:8px;background:var(--pale)}.proofs canvas{display:block;width:100%;height:100%}
 .shotBig{display:block;width:auto!important;max-width:100%;max-height:62dvh;margin:0 auto 8px;border-radius:8px}
 #sheet .row:has(#stKeep){flex-wrap:wrap}#sheet .row:has(#stKeep)>*{flex:1 1 auto;white-space:nowrap;text-align:center}
+#rec #poleHand{font-variant-numeric:tabular-nums}

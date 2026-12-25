@@ -25,7 +25,7 @@ const KEYS={
     ['On rails and boxes',[[turn,'Keep your balance'],[lean,'Press the nose / tail'],[both(n.pop,lean),'Press and use '+turn+' to butter. Your hips keep the balance'],['Lift '+both(n.pop,turn),'Pop and turn. With assists, swap mid-rail or spin out near the end'],['Pretzel','Reverse the last turn for a 270 out'],['K-Fed','On skis, front swap through downhill, then reverse for a 270 out'],[!n.one&&n.grab,'Pop off into a grab']]],
     ['Standing still',[[n.boots,'Buckle or loosen your boots'],[n.bindings,board?'Unstrap, or strap back in':'Step out of your skis, or click back in'],[n.body,'Walk, once you are out.'+(n.tweak?' '+n.tweak+' runs':'')],[!n.one&&n.grab,'Look around']]],
     ['Camera',[[cams,'First person, near, middle, far'],[n.action,'Action cam: GoPro, DJI and Insta360 lenses and mounts'],[n.lens,'Action cam settings'],[n.camera,'Next camera'],...n.keys?[['Right mouse','Hold to crouch, release to pop. Drag to grab.'],['Drag','Look around']]:[]]],
-    ['Ride',[[n.keys?(n.pause?n.pause+' or ':'')+'Esc':n.pause,'Pause'],[n.restart,'Back to the top'],[n.record,'Start or stop recording your line'],[n.sound,'Slope sounds on or off'],[n.help,'This list']]]
+    ['Ride',[[n.keys?(n.pause?n.pause+' or ':'')+'Esc':n.pause,'Pause'],[n.restart,'Back to the top'],[n.record,'Start or stop recording your line'],[n.hand,'Camera pole to your other hand'],[n.sound,'Slope sounds on or off'],[n.help,'This list']]]
     ].map(([h,rows])=>[h,rows.filter(([k])=>k)]).filter(([,rows])=>rows.length);
   }
 };

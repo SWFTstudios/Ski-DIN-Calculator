@@ -3,9 +3,9 @@
 import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
-import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,stopAngle} from './freeride.js';
+import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,stopAngle,wield} from './freeride.js';
 import {VIEWS,makeLook,makeFollower,chase,firstPerson,eyes,makeLens,exposure,makePace} from './views.js';
-import {aim as aimAction,memory,inside as fromInside,makeActionLens} from './actionview.js';
+import {aim as aimAction,aimSelf,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCrew,CREW} from './crew.js';
 import {makeSplit} from './split.js';
 import {makeCourse,RUNS,loadRun,hasRun} from './course.js';
@@ -19,7 +19,7 @@ const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .15, 900);
-  const ACTIONCAM=globalThis.ACTIONCAM, actionLens=makeActionLens(gl), actionMem=memory();
+  const ACTIONCAM=globalThis.ACTIONCAM, actionLens=makeActionLens(gl), actionMem=memory(), selfMem={};
   let action=ACTIONCAM.clean(), rate=1;
   const renderLens=makeLens(gl), reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let calm, roll=0, cut=false, wear=true;
@@ -113,16 +113,17 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   /* ---------- state ---------- */
   let focus = '', lit = '', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
   let capture; let indoorLane=5; const P = spawn(course,4,course.decor.indoor?indoorLane:0); P.startLine=course.decor.indoor?"Line A":"Course"; let lastAir = 0;
-  let view = 'mid', left = null; const gaze = makeLook(), follower = makeFollower(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye', actionView = () => mode === 'ride' && view === 'action';
+  let view = 'mid', left = null; const gaze = makeLook(), follower = makeFollower(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye', actionView = () => mode === 'ride' && view === 'action', selfView = () => mode === 'ride' && view === 'self' && !!reel;
+  const snowAt = (x, z) => mountain.ground(z, x - course.centre(z)); // the height of the snow at a spot in the world
   // Skis or board on your feet, or lying in the snow where you stepped out of them.
   function kit() {
     if (me.bare !== P.foot) { me.bare = P.foot; if (P.foot && !left) scene.add(left = me.leave()); if (!P.foot && left) { left.removeFromParent(); left = null; } me.equip(!P.foot); }
     if (me.slack !== P.loose) { me.slack = P.loose; me.buckles(!P.loose); }
   }
-  function lens() { me?.inside(firstView()||actionView()&&fromInside(action)||!!demo?.eye); const near = demo?.eye ? .025 : firstView() || actionView() ? .05 : .15; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); } }
+  function lens() { me?.inside(firstView()||actionView()&&fromInside(action)||!!demo?.eye); me?.camera?.ghost(selfView()); const near = demo?.eye ? .025 : firstView() || actionView() || selfView() ? .05 : .15; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); } }
   /* Recording and replays. `tape` is the line being recorded. `reel` is one being played back: the ride physics rest, and the
      recorded state goes through the same rider, snow and cameras instead. */
-  let tape=null, reel=null, forced=null, worn=null; // `worn` is the clip's action camera settings now in use
+  let self=null, tape=null, reel=null, forced=null, worn=null; // `worn` is the clip's action camera settings now in use
   function endTape(){if(!tape)return null;const take=tape.done();tape=null;taped?.(take);return take;}
   let ghost=null, focal=5;
   function compare(other){
@@ -154,7 +155,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     if(f.cam!==view){view=f.cam;lens();f.cut=true;}
     gaze.a=f.look[0];gaze.e=f.look[1];gaze.idle=9;
     const was=P.surface;
-    reel.me(P,f.src,course);P.view=gaze.a;
+    reel.me(P,f.src,course);P.view=gaze.a;self=f.self;
+    if(view==='self'&&self)P.poleLen=self.len; // the pole is not in the picture, so it can be made longer or shorter afterwards
     if(f.cut){
       snap=true;tp.fill(0);tg.attributes.position.needsUpdate=true;lastMark=null;roll=0;Object.assign(mem,eyes());pv.forEach((q,i)=>{q[3]=0;pp[i*3+1]=-99;});
       lastAir=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0;mountain.build(P.s-60,P.s+130);if(CREW.includes(view))mountain.build(P.s-420,P.s-60,true);
@@ -176,12 +178,14 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
       animateRide(p,b.r,course);if(b.r.root.position.distanceTo(cam.position)<3.6)b.r.root.visible=false;
     });
   }
+  // The grab you get when one hand is busy with the camera pole.
+  const freed=(board,id)=>{const s=me?.o.selfie;return s?.on?SELFIE.free({pole:1,poleHand:s.hand,board,goofy:!!me.o.goofy},id):id;};
   // What the ride needs to know about whoever is on the skis.
   function fit(p,r){
     p.capture=capture;
     p.skiHalf=r.half;
     p.skiWidth=(r.o.waist||88)/1000;
-    p.level=r.o.assist||'beginner';p.goofy=!!r.o.goofy;p.board=r.board;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;
+    p.level=r.o.assist||'beginner';p.goofy=!!r.o.goofy;p.board=r.board;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;wield(p,r.o.selfie);
   }
   function player(dt){
     if(dt)input?.(dt,P);
@@ -295,13 +299,13 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; const soft = pk[i * 3] > .5, drag = Math.exp(-(soft ? 3.2 : .7) * dt); q[0] *= drag; q[2] *= drag; q[1] = q[1] * drag - (soft ? 4 : 9.8) * dt; if (soft) pk[i * 3] += dt * 1.6; pk[i * 3 + 1] = Math.min(1, q[3] * (soft ? 1.5 : 5)) * (soft ? q[4] : .95); pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = pgm.attributes.grain.needsUpdate = true;
   }
   // Riders sharing this screen, each in their own pane (split.js).
-  const split = makeSplit({ gl, scene, canvas, P, me: () => me, course: () => course, mountain: () => mountain, lane: () => course.decor.indoor ? indoorLane : 0, fit, effects, mark, drift, running: () => running, gated: () => gate,
+  const split = makeSplit({ gl, scene, canvas, P, me: () => me, course: () => course, mountain: () => mountain, lane: () => course.decor.indoor ? indoorLane : 0, fit, snowAt, effects, mark, drift, running: () => running, gated: () => gate,
     steady: () => calm ?? reduced.matches, company: (dt, gap) => company(dt, gap, false).filter(f => f.here), hear: (p, real, dt, turned, inside) => { if (running && real > 0) listen(null, real, dt, p, turned, inside); },
     rider: o => { const r = addRider(o); r.root.visible = true; return r; },
     surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = true; far.position.copy(c.position); sky(); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); } });
   // One picture, `real` seconds after the last one. Saving a video calls this directly, as fast as the device can draw.
   function draw(real) {
-    const span = real; let dt = real * speed; const f = reel?.on.step(real); if (f) dt = real = f.dt; clock += dt;
+    let stuck = false, dressedAt = -1; const span = real; let dt = real * speed; const f = reel?.on.step(real); if (f) dt = real = f.dt; clock += dt;
     if (!me) return;
     if (split.on && mode === 'ride' && !reel) { bots.forEach(b => { b.shown = b.r.root.visible = false; }); friends.forEach(f => { if (f.el) f.el.hidden = true; }); split.draw(real, running && !still ? dt : 0); pace(); return; }
     const tall = cam.aspect < .8, steady=calm??reduced.matches;
@@ -316,8 +320,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
       }
       const up=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0; lastAir+=(up-lastAir)*(1-Math.exp(-real*5));
       const x=me.root.position.x; let fov;
+      if(selfView()&&!still){me.cloth(dt);dressedAt=clock;} // the camera is in your hand, so the arm has to be where it will be drawn
       if(view==='eye'){firstPerson(cam,me,P,course,gaze,mem,real,steady);fov=(tall?96:80)+Math.min(1,P.v/24)*6;}
       else if(view==='action'){aimAction(cam,me,P,course,action,actionMem,mem,gaze,running||f?dt:0,{cut:snap,calm:steady,ground:mountain.ground});fov=cam.fov;}
+      else if(selfView()){aimSelf(cam,me.stick(dt,snowAt),me,P,course,self||{},selfMem,dt,{cut:snap});fov=cam.fov;stuck=true;}
       else if(f&&CREW.includes(view)){
         const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,calm:steady});
         if(c.post!==reel.post)snap=true;reel.post=c.post;gaze.track=null;roll=0;
@@ -347,7 +353,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
       mountain.update(P.s,dt,f&&CREW.includes(view)?460:undefined);
     } else if (mode === 'show') {
       orbit.a += orbit.v * real; orbit.v *= .94; if (!orbit.drag && !still) orbit.a += real * (focus ? Math.cos(clock * .6) * .35 : .25); const s = 20, bob = Math.sin(clock * 1.8) * .025;
-      const idle = Math.sin(clock * .75); me.pose({ crouch: .24 + bob, arms: .2 + bob, wide: .6, hipX: idle * .02, tilt: idle * -.05, twist: Math.sin(clock * .5) * .12, nod: Math.sin(clock * 1.5) * .03, look: (me.board ? .85 * (me.o.goofy ? -1 : 1) : 0) + Math.sin(clock * .43) * .22 }); me.root.position.set(0, 0, s); me.root.rotation.set(0, 0, 0); me.spin.rotation.set(0, 0, 0); shadow(me);
+      const idle = Math.sin(clock * .75), worn = me.o.selfie, dir = worn?.on && SELFIE.way(worn.hold, worn.hand, me.board, me.o.goofy ? -1 : 1); me.pose({ stick: dir ? { poleHand: worn.hand, poleLen: Math.min(worn.len, .8), poleX: dir[0], poleY: dir[1], poleZ: dir[2] } : null, crouch: .24 + bob, arms: .2 + bob, wide: .6, hipX: idle * .02, tilt: idle * -.05, twist: Math.sin(clock * .5) * .12, nod: Math.sin(clock * 1.5) * .03, look: (me.board ? .85 * (me.o.goofy ? -1 : 1) : 0) + Math.sin(clock * .43) * .22 }); me.root.position.set(0, 0, s); me.root.rotation.set(0, 0, 0); me.spin.rotation.set(0, 0, 0); shadow(me);
       const near = focus === 'head' ? [.62, .86] : focus === 'feet' ? [1.25, .16] : focus === 'hands' ? [1.3, .5] : null, d = me.H * (near ? near[0] * (cam.aspect < .8 ? 1.25 : 1) : tall ? 2.5 : cam.aspect > 1.4 ? 1.95 : 2.1), y = me.H * (near ? near[1] : .5); aim(Math.sin(orbit.a) * d, y + (focus === 'head' ? .12 : focus === 'feet' ? .9 : .55), s + Math.cos(orbit.a) * d, 0, y, s, snap ? 1 : 1 - Math.exp(-real * 10)); layout(s);
     } else if (demo) {
       const { m, lo, hi } = demo;
@@ -372,11 +378,12 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     }
     drift(dt);
     hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = !hill.visible; far.position.copy(cam.position); far.rotation.y = 0;
-    if (!still || f) { me.cloth(dt); if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r.root.visible && b.r.cloth(dt)); }
+    if (!still || f) { if (dressedAt !== clock || !selfView()) me.cloth(dt); if (!stuck) me.stick(dt, mode === 'ride' ? snowAt : null); stuck = false; if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r.root.visible && b.r.cloth(dt)); }
     me.helmetArms(cam);
     sky(); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x));
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate,open:f?.open??null});
+    else if(selfView())actionLens.render(scene,cam,selfMem.shot,actionMem,blur,riding(),real,{cut,quality:forced?1:[1,.8,.62][eased],dust:puff,open:f?.open??null});
     else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null); drawLabels(); if (f) reel.on.drawn(); else pace();
   }
   // Keep it smooth on older phones: if frames run long, drop to fewer pixels, then turn the shadows off.
@@ -399,7 +406,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
 
   // A replay's picture is smaller than the ride's, so it can be sharper for the same work.
   const sharp = () => forced ? 1 : reel ? Math.min(devicePixelRatio || 1, 3, Math.max(1, Math.sqrt((eased ? 45e4 : 95e4) / (canvas.clientWidth * canvas.clientHeight || 1)))) : eased ? 1 : Math.min(devicePixelRatio || 1, 1.75);
-  const size = () => { const w = forced?.[0] || canvas.clientWidth, h = forced?.[1] || canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(sharp()); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : firstView() || actionView() ? .05 : .15; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
+  const size = () => { const w = forced?.[0] || canvas.clientWidth, h = forced?.[1] || canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(sharp()); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : firstView() || actionView() || selfView() ? .05 : .15; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
   const once = () => { last = performance.now(); const r = running; running = false; frame(last); running = r; };
   new ResizeObserver(size).observe(canvas);
   /* drag steers on the mountain and turns the camera elsewhere */
@@ -433,7 +440,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     film(take, on) {
       compare(null);
       if (!take) {
-        if (!reel) return; const { live, was, set } = reel; reel = null; forced = worn = null; action = set;
+        if (!reel) return; const { live, was, set } = reel; reel = self = null; forced = worn = null; action = set;
         bots.forEach((b, i) => { b.p = live.bots[i]; }); if (where !== live.run) this.setRun(live.run); else { Object.assign(P, live.P); P.runners = live.P.runners; mountain.build(P.s - 60, P.s + 130); }
         left?.removeFromParent(); left = null; view = was; lens(); gaze.a = gaze.e = 0; snap = true; tp.fill(0); lastMark = null; size(); return;
       }
@@ -449,6 +456,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); },
     capture(value){capture=value;},
     motion(value){calm=value;},
+    // The 360 camera pole: other hand, other hold or another length, without building the rider again.
+    selfie(o){if(me?.o.selfie?.on&&o?.on)me.o.selfie={...me.o.selfie,...o};},
     // Look through your own goggles in first person, or without them.
     goggles(on){wear=!!on;if(!running&&me&&firstView())once();},
     setMe(o) { calm=o.calm;const old = me; me = addRider(o); old && (old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
@@ -503,8 +512,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     },
     stats(){return P;}, place(){P.y=course.height(P.s,P.x);P.grade=course.pitch(P.s);P.lie=-Math.atan(P.grade);mountain.build(P.s-60,P.s+240);snap=true;}, features(){return course.features;},
     drive(x,y){P.move=x; P.gas=y;},
-    dial(board){return dial(board).ring.map(([a])=>grabInfo(board,a).name.replace('Screamin’ s','S').replace('Stalefish','Stale'));},
-    grabTable(board){const {rest,ring}=dial(board),n=id=>grabInfo(board,id).name,row=(arrow,[a,b])=>[arrow,n(a),a===b?'':n(b)];return [...ring.map((r,i)=>row('↑↗→↘↓↙←↖'[i],r)),row('Hold',rest)];},
+    dial(board){return dial(board).ring.map(([a])=>grabInfo(board,freed(board,a)).name.replace('Screamin’ s','S').replace('Stalefish','Stale'));},
+    grabTable(board){const {rest,ring}=dial(board),n=id=>grabInfo(board,freed(board,id)).name,row=(arrow,[a,b])=>[arrow,n(a),n(a)===n(b)?'':n(b)];return [...ring.map((r,i)=>row('↑↗→↘↓↙←↖'[i],r)),row('Hold',rest)];},
     load(x,y,tweak){if(running)loadPad(P,x,y,course,tweak);},
     release(){if(mode==='ride' && running) release(P,course);},
     cancelHand(){cancelTrick(P);},
