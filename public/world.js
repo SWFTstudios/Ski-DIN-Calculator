@@ -274,7 +274,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     if(f){if(!f.cut)slowed=Math.min(1,dt/span);}else slowed=rate;
     const half=course.half(P.s), pass=(s,x,reach)=>{const a=s-P.s,b=x-P.x,d=Math.hypot(a,b,P.y-course.height(P.s,P.x));return {near:Math.max(0,1-d/reach)**2,pan:-b/(Math.abs(b)+Math.abs(a)*.6+2)};};
     const loudest=list=>list.reduce((a,b)=>b.near>(a?.near||0)?b:a,null), indoor=!!course.decor.indoor;
-    hear(P,{rate:slowed,cut:!!f?.cut,indoor,inside:view==='eye'||view==='action'&&fromInside(action),down:P.s/course.finish,off:Math.abs(P.x)-half,
+    hear(P,{rate:slowed,cut:!!f?.cut,indoor,inside:view==='eye'||view==='action'&&fromInside(action),down:P.s/course.finish,off:Math.abs(P.x)-half,soft:course.snow(P.s,P.x),
       lift:indoor||P.s>course.finish+14?null:pass(6+Math.round((P.s-6)/56)*56,-half-9.5,48),
       gun:loudest(course.decor.guns.map(s=>pass(s,course.half(s)+3.2,34))),
       other:loudest([...bots,...friends.values()].filter(b=>b.r.root.visible&&b.p.surface==='snow'&&b.p.v>1).map(b=>{const o=pass(b.p.s,b.p.x,22);o.near*=Math.min(1,b.p.v/12)*(.5+Math.abs(b.p.edge)+b.p.brake);return o;}))});

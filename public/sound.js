@@ -18,11 +18,11 @@ export function snowUnder(p,env){
     case 'slush':return {soft:.35,wet:1,hard:0};
   }
   if(env.indoor)return {soft:0,wet:0,hard:.4};
-  const soft=clamp(p.soft??(env.off+1)/4);
+  const soft=clamp(env.soft??(env.off+1)/4);
   return {soft,wet:clamp((env.down-.72)/.28)*.6*(1-soft),hard:.2*(1-soft)};
 }
 
-/* env: {down: share of the run behind you, off: metres past the edge of the piste, indoor, inside: seen through the rider's
+/* env: {down: share of the run behind you, off: metres past the edge of the piste, soft: how deep the snow is there (course.snow), indoor, inside: seen through the rider's
    own eyes, snow, lift, gun, other: {near, pan, ...} for things you pass}. Gains are 0 to about 1, frequencies in Hz. */
 export function mix(p,env){
   const v=Math.max(0,p.v), air=p.surface==='air', rail=!!p.rail, foot=!!p.foot, snow=!air&&!rail&&!foot;

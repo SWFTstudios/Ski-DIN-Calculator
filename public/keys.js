@@ -8,7 +8,7 @@ const KEYS={
   hints(state,board){
     const kit=board?'board':'skis';
     return {
-      snow:[['W','Push, tuck'],['A D','Carve'],['S','Brake'],['Space','Hold to crouch, lift to pop'],['Space + W S','Nose / tail press, A D to butter'],['← ↑ ↓ →','Pop and grab'],['C','Camera'],['H','All keys']],
+      snow:[['W','Push, tuck'],['A D','Carve'],['S','Stop, tap to check speed'],['Space','Hold to crouch, lift to pop'],['Space + W S','Nose / tail press, A D to butter'],['← ↑ ↓ →','Pop and grab'],['C','Camera'],['H','All keys']],
       stopped:[['W','Push off'],['B','Boots'],['F',board?'Unstrap':'Step out of skis'],['← ↑ ↓ →','Look'],['C','Camera'],['H','All keys']],
       air:[['A D','Spin'],['W S','Front, back flip'],['Q E','Rodeo'],['← ↑ ↓ →','Grab'],['Shift','Tweak it']],
       rail:[['A D','Balance'],['Shift','Gently'],['W S','Nose / tail press'],['Space + W S','Press, A D to butter'],['Space','Lift to pop'],['← ↑ ↓ →','Pop off and grab']],
@@ -16,7 +16,7 @@ const KEYS={
     }[state];
   },
   table:board=>[
-    ['On the snow',[['W','Push off, then tuck'],['A / D','Carve left / right'],['S','Brake'],['Space','Hold to crouch, lift to pop. A quick tap works too. Held to the lip of a jump, it pops there'],['Space + S','Tail press. Add A or D to butter around, up to a full 360'],['Space + W','Nose press. Press W after Space, or you just stay in your tuck'],['Z / X','Nose / tail press without the crouch. Let go to settle'],['Shift','Hold for gentler edges'],['Arrows','Pop and grab in one press. Before a jump, it waits for the lip']]],
+    ['On the snow',[['W','Push off, then tuck'],['A / D','Carve left / right'],['S','Hold for a '+(board?'hard stop':'hockey stop, or a pizza when you are slow')+'. Tap for a speed check'],['Shift + S',board?'Slide on your heels to a slow stop':'Slow pizza stop'],['Space','Hold to crouch, lift to pop. A quick tap works too. Held to the lip of a jump, it pops there'],['Space + S','Tail press. Add A or D to butter around, up to a full 360'],['Space + W','Nose press. Press W after Space, or you just stay in your tuck'],['Z / X','Nose / tail press without the crouch. Let go to settle'],['Shift','Hold for gentler edges'],['Arrows','Pop and grab in one press. Before a jump, it waits for the lip']]],
     ['In the air',[['A / D','Spin left / right'],['W / S','Front flip / backflip'],['S + A / D','Cork'],['W + A / D','Bio'],['Q / E','Rodeo left / right. Add W for a misty'],['Q / E, then A / D','Keep turning for a 720 or 900. Spin first for a flatspin'],['Arrows','Grab. Hold two for the corners'],['Shift, or tap twice','The bigger version of that grab'],['Space, held','No-hands grab: '+(board?'shifty':'spread eagle')]]],
     ['On rails and boxes',[['A / D','Keep your balance'],['W / S','Press the nose / tail'],['Space + W / S','Press and use A / D to butter. Your hips keep the balance'],['Lift Space + A / D','Pop and turn. With assists, swap mid-rail or spin out near the end'],['Pretzel','Reverse the last turn for a 270 out'],['K-Fed','On skis, front swap through downhill, then reverse for a 270 out'],['Arrows','Pop off into a grab']]],
     ['Standing still',[['B','Buckle or loosen your boots'],['F',board?'Unstrap, or strap back in':'Step out of your skis, or click back in'],['WASD','Walk, once you are out. Shift runs']]],
