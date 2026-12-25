@@ -95,7 +95,8 @@ export function chase(view,p,course,ground,x,lastAir,look,tall,steady=false,trai
 /* Through the goggles, live. The head is the rider's own (neck.js), so the view turns when it does and never further.
    Landings and snow chatter are the same as in the trick lessons. */
 const V=(...a)=>new T.Vector3(...a), X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(), to=V(), spine=V(), chest=V(), q=new T.Quaternion(), eye=new T.Quaternion(), AROUND=new T.Quaternion().setFromAxisAngle(Y,Math.PI);
-export const eyes=()=>({glance:null,down:0,air:false,t:0,hit:null});
+const ROOM=.125; // how far the eyes stay from your own legs: the corners of a wide picture start 10 cm out
+export const eyes=()=>({glance:null,tails:null,down:0,air:false,t:0,hit:null});
 export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   dt=Math.max(0,dt);
   const air=p.surface==='air'&&!p.slip, bend=Math.atan(course.bend(p.s));
@@ -108,12 +109,15 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   mem.glance=ease(mem.glance??glance,glance,9,dt);
   const neck=p.foot?look.a:clamp(p.neck+mem.glance+look.a,-REACH-.45,REACH+.45);
   const behind=p.foot?0:T.MathUtils.smoothstep(Math.abs(p.neck),1.8,2.4);
+  // A landscape lens needs more downward pitch to catch the tails while riding switch.
+  const tails=!r.board&&!air?.17*behind*T.MathUtils.smoothstep(cam.aspect,.62,1.4):0;
+  mem.tails=ease(mem.tails??tails,tails,8,dt);
   const tilt=p.foot?0:Math.atan(course.pitch(p.s+3)), over=Math.abs(p.pitch);
   mem.down=ease(mem.down,(air?-.34:p.foot?-.14:-.27)+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
   if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));
   else if(!steady)eye.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.34:-p.edge*.85)*.32));
-  eye.multiply(q.setFromAxisAngle(Y,(p.foot?0:p.yaw+front(p))+neck)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down-.12*behind+look.e));
+  eye.multiply(q.setFromAxisAngle(Y,(p.foot?0:p.yaw+front(p))+neck)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down-.12*behind-mem.tails+look.e));
   cam.quaternion.copy(eye);
   r.head.updateWorldMatrix(true,false);
   cam.position.copy(r.head.localToWorld(to.set(0,.005*r.H,.074*r.H)));
@@ -121,9 +125,10 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   const m=r.head.parent.matrixWorld;to.set(0,0,-1).applyQuaternion(eye);
   const k=T.MathUtils.smoothstep(chest.set(0,0,1).transformDirection(m).angleTo(to),.9,1.8)*r.H;
   // Looking right behind it leans off that shoulder instead. Helmet footage of people skiing switch shows the same things low in one corner:
-  // the shoulder, that arm held out, the glove with its pole, and the tails of the skis.
+  // the arm held out, the glove with its pole, and the tails of the skis.
   cam.position.addScaledVector(to,.15*(1-behind)*k).addScaledVector(spine.set(0,1,0).transformDirection(m),T.MathUtils.lerp(.13,.12,behind)*k).addScaledVector(axis.set(1,0,0).applyQuaternion(eye),-.14*r.H*behind*Math.sign(p.neck));
-  r.inside(true,behind>.01?T.MathUtils.lerp(.9,.12,behind):9); // your back comes into view with it
+  r.clear(cam.position,ROOM);
+  r.inside(true); // Keep the same mask through switch, including during replay cuts.
   if(!steady){
     cam.position.y+=p.ripple*.42;
     cam.rotateZ(clamp(p.runners[0].y-p.runners[1].y,-.02,.02)*.19);
@@ -176,7 +181,7 @@ export function exposure(p,steady=false){
 export const GRADES=['natural','film','dusk','mono'];
 export function makeLens(gl){
   const size=new T.Vector2(), screen=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,0,1), movers=makeMovers(), goggles=makeGoggles(gl);
-  const uniforms={image:{value:null},depth:{value:null},back:{value:new T.Matrix4()},before:{value:new T.Matrix4()},away:{value:new T.Vector3()},focus:{value:5},open:{value:0},grade:{value:0},reach:{value:0},aspect:{value:1},range:{value:new T.Vector2()},rider:{value:new T.Vector3()},...movers.uniforms,...goggles.uniforms};
+  const uniforms={image:{value:null},depth:{value:null},back:{value:new T.Matrix4()},before:{value:new T.Matrix4()},away:{value:new T.Vector3()},focus:{value:5},aperture:{value:0},grade:{value:0},reach:{value:0},aspect:{value:1},range:{value:new T.Vector2()},rider:{value:new T.Vector3()},...movers.uniforms,...goggles.uniforms};
   const paint=kind=>new T.ShaderMaterial({
     uniforms,defines:kind?{[kind]:1}:{},depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 v;
@@ -187,7 +192,7 @@ export function makeLens(gl){
       uniform mat4 back, before;${MOVED}
       uniform vec3 rider;
       uniform vec2 range;
-      uniform float reach, aspect, focus, open;
+      uniform float reach, aspect, focus, aperture;
       uniform int grade;
       varying vec2 v;
       #ifdef GOGGLES${GLASS}
@@ -215,7 +220,7 @@ export function makeLens(gl){
         }
         #ifdef FILM
         /* A wide open lens: what is nearer or further than you goes soft, by as much as real glass would soften it. */
-        float mine=metres(d), soft=open*min(1.,abs(mine-focus)/mine);
+        float mine=metres(d), soft=aperture*min(1.,abs(mine-focus)/mine);
         if(soft>.0012){
           float turn=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), sum=.35;
           c*=.35;
@@ -224,7 +229,7 @@ export function makeLens(gl){
             vec2 u=v+vec2(cos(a)/aspect,sin(a))*r*soft;
             float there=metres(texture2D(depth,u).r);
             // You are sharp, so your jacket must not bleed into the hill behind you.
-            float w=there<mine*.9?clamp(open*abs(there-focus)/there/max(r*soft,1e-4),0.,1.):1.;
+            float w=there<mine*.9?clamp(aperture*abs(there-focus)/there/max(r*soft,1e-4),0.,1.):1.;
             vec4 k=texture2D(image,u);w*=1.+2.*smoothstep(.75,1.,min(k.r,k.b));
             c+=k*w;sum+=w;
           }
@@ -266,7 +271,7 @@ export function makeLens(gl){
       if(look){
         // The blur disc of a full frame camera at f/1.8, as a share of the picture's height.
         const F=.012/Math.tan(cam.fov*Math.PI/360);uniforms.focus.value=look.focus;uniforms.grade.value=Math.max(0,GRADES.indexOf(look.grade));
-        uniforms.open.value=look.soft?Math.min(.022,F*F/1.8/Math.max(.5,look.focus-F)/.024/2):0;
+        uniforms.aperture.value=look.soft?Math.min(.022,F*F/1.8/Math.max(.5,look.focus-F)/.024/2):0;
       }
       gl.getDrawingBufferSize(size);
       if(!target){

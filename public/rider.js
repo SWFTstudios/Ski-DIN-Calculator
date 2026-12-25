@@ -319,9 +319,15 @@ export function makeRider(o) {
         : at(s * (R.sh + (.03 + .05 * flap + .18 * flap * flap) * H), L.torso * (.28 + .1 * flap + .36 * flap * flap) + uneven * .03 * H, (.2 - .1 * flap * flap + uneven * .025) * H);
       // On the nose the arms go out wide for balance, one ahead and one trailing, with the elbows up.
       const out = nose.fold * stand * (1 - clamp(p.reach || 0)); if (out) to.lerp(at(s * R.sh * 1.12, L.torso * .88, 0).add(swingD.set(s * .255 * H, (-.075 + .035 * s) * H, (.03 + .05 * s) * H)), out);
-      if (back_) to.lerp(s * (p.over || 1) > 0 ? at(s * (R.sh + (.1 + .06 * flap) * H), L.torso * .4, -.25 * H) : at(s * (R.sh + (.05 + .09 * flap) * H), L.torso * .38, .17 * H), back_ * .9 * (1 - out)); // riding backwards: that shoulder opens and its arm goes out behind you, where you are headed
+      if (back_) to.lerp(s * (p.over || 1) > 0 ? at(s * (R.sh + (.08 + .055 * flap) * H), L.torso * .16, -.21 * H) : at(s * (R.sh + (.05 + .09 * flap) * H), L.torso * .38, .17 * H), back_ * .9 * (1 - out)); // riding backwards: that shoulder opens and its arm goes out behind you, where you are headed
       // A hanging arm points at the ground, not along the back, however far the rider is folded over.
       if (p.hang) to.lerp(at(s * R.sh * 1.12, L.torso * .88, 0).add(swingD.set(s * ((board && s === front ? .05 : .09) + .25 * (p.spread || 0)) * H, (-.272 + .16 * (p.spread || 0)) * H, (!board ? .07 + s * .02 : s === front ? .06 : .015) * H)), p.hang);
+      if (p.drape || p.sweep) {
+        const bias = s * (p.drape || 0), sweep = s * (p.sweep || 0);
+        to.y += H * (.075 * bias - .034 * sweep);
+        to.z += H * (.083 * bias + .055 * sweep);
+        to.x += s * H * (.042 * Math.abs(bias) + .034 * Math.abs(sweep));
+      }
       if (p.throw) { to.y += s * p.throw * .13 * H; to.x += s * .03 * H * Math.abs(p.throw); to.z -= s * p.throw * .06 * H; }
       if(p.counter){
         to.y+=s*p.counter*.11;
@@ -382,7 +388,50 @@ export function makeRider(o) {
     const lit = new Set(part === 'head' ? HEAD : part === 'ankles' ? cuffs.flatMap(c => c.children) : []); [...HEAD, ...cuffs.flatMap(c => c.children)].forEach(m => { m.userData.own ||= m.material; if (lit.has(m)) { m.material = mats['lit' + m.id] ||= Object.assign(m.userData.own.clone(), { emissive: new THREE.Color('#ffd400') }); } else m.material = m.userData.own; });
   }
   // Seen from inside the helmet, the head, neck and hood are out of the way.
-  function inside(on, near = 9) { head.visible = !on; within.value = on ? near : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
+  // A sliced skinned arm leaves an open ring when looking over a shoulder.
+  // Draw closed cuffs from the real wrists back below the helmet instead.
+  // Keep them out of third person, shadow passes and equipment snapshots.
+  const sleeves=[], wristAt=V(), low=V(), armAxis=V();
+  function helmetArms(cam) {
+    if (!within.value) return;
+    body.updateWorldMatrix(true,false);
+    hands.forEach((hand,i)=>{
+      let sleeve=sleeves[i];
+      if (!sleeve) {
+        const profile=[[0,0],[.031,.002],[.033,.034],[.042,.043],[.04,.07],[.046,.09],[.044,.13],[.051,.19],[.053,.28],[.054,.4],[0,.4]];
+        sleeve=sleeves[i]=mesh(new THREE.LatheGeometry(profile.map(([x,y])=>new THREE.Vector2(x*H,y*H)),20),C.jacket,body);
+        sleeve.castShadow=false;
+      }
+      wristAt.set(0,.016*H,0).applyQuaternion(hand.quaternion).add(hand.position);
+      low.copy(elbows[i]).applyMatrix4(body.matrixWorld).sub(cam.position).applyQuaternion(q.copy(cam.quaternion).invert());
+      low.y=Math.min(low.y,-.22*H);
+      low.z=Math.max(low.z,-.095*H);
+      low.applyQuaternion(cam.quaternion).add(cam.position);
+      body.worldToLocal(low);
+      armAxis.subVectors(low,wristAt);
+      sleeve.position.copy(wristAt);
+      sleeve.scale.y=armAxis.length()/(.4*H);
+      sleeve.quaternion.setFromUnitVectors(UP,armAxis.normalize());
+      sleeve.visible=true;
+    });
+  }
+  function inside(on) { if(!on)sleeves.forEach(m=>m.visible=false); head.visible = !on; within.value = on ? 1 : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
+  /* Moves a point that sits inside the rider's legs, or closer to them than `room` metres, out to where it is clear. World space, in place.
+     Folded over a grab or a nose press, a knee can come right up to the eyes. */
+  const limbA = V(), limb = V(), out_ = V();
+  function clear(eye, room) {
+    body.updateWorldMatrix(true, false); un.copy(body.matrixWorld).invert(); eye.applyMatrix4(un);
+    for (let n = 0; n < 8; n++) {
+      let worst = 1e-4, found = false;
+      for (const i of [0, 1]) for (const low of [0, 1]) {
+        const a = low ? knees[i] : limbA.copy(hipAt).addScaledVector(side, i ? -1 : 1), b = limb.copy(low ? feetAt[i] : knees[i]).sub(a);
+        b.multiplyScalar(clamp(swingD.subVectors(eye, a).dot(b) / b.lengthSq())).add(a);
+        const far = b.distanceTo(eye), deep = .078 * H * g + room - far; if (deep > worst) { worst = deep; found = true; out_.subVectors(eye, b).divideScalar(far || 1); }
+      }
+      if (!found) break; eye.addScaledVector(out_, worst);
+    }
+    return eye.applyMatrix4(body.matrixWorld);
+  }
   /* Lets the clothes feel the ride. Call once a frame after posing: it works out the speed and the spin from how the rider moved. */
   const was = { p: V(), q: new THREE.Quaternion(), on: false, vy: 0, load: 1 }, spun = new THREE.Quaternion();
   function cloth(dt) {
@@ -428,7 +477,7 @@ export function makeRider(o) {
   pose({}); if (load.sway || load.tail) trail();
   // How far ahead of the boots the skis meet the snow in a nose press. The rest of the ski and the rider turn about that spot.
   const bite = p => { const n = noseOf(p); return noseAt(n.angle).ahead * n.fold; }; // the weight moves there as the chest does
-  return { bite, root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
+  return { bite, root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, clear, helmetArms, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */

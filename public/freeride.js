@@ -1049,6 +1049,43 @@ export function animateRide(p,r,course){
     }
   }
   const bend=course?Math.atan(course.bend(p.s)):0;
+  // Let the legs carry the turn. The hands follow the change of edge a
+  // little later. Use the existing turn, flex and reach signals so scrubbing
+  // a replay doesn't start a second animation clock.
+  const relaxed=free*(1-sit)*(1-over)*(1-p.prepare);
+  const riding=relaxed*clamp((p.v-2)/7,0,1)*(1-push)*(1-tuck)*(1-wedge)*(1-across);
+  const carve=air||rail?0:riding*(1-clamp(Math.abs(weight)*3,0,1));
+  const edge=p.edge*carve, trail=clamp(m.to*.42,-1,1)*carve;
+  const fold=air?relaxed*p.reach*clamp((p.left-.08)*4,0,1):0;
+  const stable=rail?clamp(1-Math.abs(p.tip)*1.6,0,1):0;
+  m.lock??=stable;
+  if(gone>0)m.lock=follow(m.lock,stable,rail?10:16,Math.min(.1,gone/(2.8+p.v*.15)));
+  const lock=m.lock*relaxed;
+  if(board){
+    // Sit deeper on heels, drive the knees through toes. The front shoulder
+    // stays open while the back hand sweeps around behind the hip.
+    const face=side*forward;
+    pose.crouch+=.12*Math.max(0,-toe)*carve+.13*fold+.09*lock;
+    pose.hipX+=.034*face*Math.abs(edge)-.032*side*fold;
+    pose.twist+=.19*face*Math.abs(edge)-.12*trail+.16*side*fold;
+    pose.tilt-=.11*face*Math.abs(edge);
+    pose.drape=.9*face*Math.abs(edge)+side*(.62*lock+.65*fold);
+    pose.sweep=trail*.55+edge*.45;
+  }else{
+    // Inside knee comes forward while the outside leg stays long. In the
+    // air bring one boot up first, with the shoulders quiet over the skis.
+    const lead=.06*edge*way+.064*fold*(.55+.45*spin);
+    pose.footZ[0]+=lead;pose.footZ[1]-=lead;
+    pose.lift[0]+=.054*fold;
+    pose.hipX+=.025*edge*way;
+    pose.crouch+=.18*fold+.055*lock;
+    pose.twist-=.13*edge*way+.09*fold;
+    pose.drape=-.68*edge*way+.4*fold-.54*lateral*lock;
+    pose.sweep=.65*trail;
+  }
+  // Settle into a balanced slide, opening up again for a correction.
+  pose.arms-=.22*lock+(board?.19:.28)*fold;
+  pose.hang+=(1-pose.hang)*.36*lock;
   applyBody(p,pose);
   poseHead(p,pose,board,stop);
   r.pose(pose);

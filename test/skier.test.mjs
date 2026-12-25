@@ -23,3 +23,17 @@ test('Poles stay in the hands through every ski grab',()=>{
   const poles=stick(r);assert.equal(poles.length,2);
   for(const id of ['safety','mute','nose','tail','japan','eagle']){r.pose({crouch:.5,arms:.7,float:1,holds:{[id]:1}});assert.ok(poles.every(p=>p.visible),id);}
 });
+test('Free hands and knees style the apex, then release for landing in both sports',()=>{
+  for(const sport of ['ski','board']){
+    const r=makeRider({sport}),p=Object.assign(spawn(course,5,0),{board:r.board,surface:'air',v:14,reach:1,flex:.46,arm:.77});
+    let pose;
+    const solve=r.pose;r.pose=o=>{pose=o;solve(o);};
+    p.left=.6;animateRide(p,r,course);const apex=pose;
+    p.left=.06;animateRide(p,r,course);
+    assert.ok(apex.crouch>pose.crouch&&apex.arms<pose.arms);
+    assert.ok(apex.drape>0&&pose.drape===0);
+    if(r.board)assert.ok(apex.hipX<pose.hipX);
+    else assert.ok(apex.lift[0]>apex.lift[1]);
+    r.dispose();
+  }
+});
