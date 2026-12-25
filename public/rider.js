@@ -309,7 +309,7 @@ export function makeRider(o) {
         place(bar,a,b);bar.scale.y=a.distanceTo(b);
       });
     }
-    const flap = p.arms ?? .35;
+    const flap = p.arms ?? .35, held = [false, false];
     [0, 1].forEach(i => {
       const s = i ? -1 : 1;
       // Hands rest low and in front, elbows out and bent, one always a little ahead of the other. Nobody relaxed holds both arms the same.
@@ -321,7 +321,7 @@ export function makeRider(o) {
       const out = nose.fold * stand * (1 - clamp(p.reach || 0)); if (out) to.lerp(at(s * R.sh * 1.12, L.torso * .88, 0).add(swingD.set(s * .255 * H, (-.075 + .035 * s) * H, (.03 + .05 * s) * H)), out);
       if (back_) to.lerp(s * (p.over || 1) > 0 ? at(s * (R.sh + (.1 + .06 * flap) * H), L.torso * .4, -.25 * H) : at(s * (R.sh + (.05 + .09 * flap) * H), L.torso * .38, .17 * H), back_ * .9 * (1 - out)); // riding backwards: that shoulder opens and its arm goes out behind you, where you are headed
       // A hanging arm points at the ground, not along the back, however far the rider is folded over.
-      if (p.hang) to.lerp(at(s * R.sh * 1.12, L.torso * .88, 0).add(swingD.set(s * ((s === front ? .05 : .09) + .25 * (p.spread || 0)) * H, (-.272 + .16 * (p.spread || 0)) * H, (s === front ? .06 : .015) * H)), p.hang);
+      if (p.hang) to.lerp(at(s * R.sh * 1.12, L.torso * .88, 0).add(swingD.set(s * ((board && s === front ? .05 : .09) + .25 * (p.spread || 0)) * H, (-.272 + .16 * (p.spread || 0)) * H, (!board ? .07 + s * .02 : s === front ? .06 : .015) * H)), p.hang);
       if (p.throw) { to.y += s * p.throw * .13 * H; to.x += s * .03 * H * Math.abs(p.throw); to.z -= s * p.throw * .06 * H; }
       if(p.counter){
         to.y+=s*p.counter*.11;
@@ -341,7 +341,7 @@ export function makeRider(o) {
       } else if(p.skate) to.z-=s*p.skate*.32;
       if (p.reach) to.lerp(V(s * (wide + .05), base + .2, .05), p.reach);
       if (K) { // the free arm is thrown up and back, against the grab
-        const rest = to.multiplyScalar(1 - K); let miss = 0;
+        const rest = to.multiplyScalar(1 - K); let miss = 0; held[i] = holds.some(([g]) => spot(g, s));
         for (const [g, w] of holds) { const t = spot(g, s); rest.addScaledVector(t ? t[0] : g.free ? at(s * (R.sh + .27 * H), L.torso * g.free, -.03 * H) : at(s * (R.sh + .2 * H), L.torso * 1.32, -.13 * H), w); if (t) miss += w * Math.max(0, t[0].distanceTo(shoulder(s, t[0])) - arm); }
         touch.gap[i] = miss;
       } else touch.gap[i] = 0;
@@ -356,7 +356,10 @@ export function makeRider(o) {
        setBone(8 + i, e, to, away); hands[i].position.copy(to); hands[i].quaternion.copy(bones[8 + i].quaternion).multiply(q.setFromEuler(wrist.set(free * (.26 + clamp(o.bend[i].x, -.8, .8)), 0, free * (-s * .1 + clamp(o.bend[i].z, -.6, .6))))); elbows[i].copy(e); shoulders[i].copy(sh);
       windows[i].copy(e).lerp(to,.4+.45*(g-1)).lerp(at(s*R.sh*1.8,L.torso*.09,H*(.2+.17*(g-1))),.43);
       if (poles[i]) { const len = H * .66, down = Math.min(len - .02, to.y - .02), rz = Math.sqrt(Math.max(0, len * len - down * down));
-        tips[i].set(to.x + s * .05, to.y - down, to.z - rz * (1 - 1.35 * plant)); if (out) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s * .8, -.2 + .08 * s, -.5).normalize(), out).setLength(len); tips[i].copy(to).add(swingD); } poles[i].visible = K <= .2; if (!slack || !o.poles) place(poles[i], fist(i), tips[i]); }
+        tips[i].set(to.x + s * .05, to.y - down, to.z - rz * (1 - 1.35 * plant)); if (out) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s * .8, -.2 + .08 * s, -.5).normalize(), out).setLength(len); tips[i].copy(to).add(swingD); } 
+        // The poles never leave the hands. In a grab the grabbing hand's pole sticks out to the side and the free one follows the arm.
+        const wave = Math.max(K, .75 * (p.flare || 0) * (1 - plant)); if (wave) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s, K ? .1 : -.3, -.65).normalize().addScaledVector(swingB.subVectors(to, e).normalize(), .6 * K * (held[i] ? 0 : 1)), wave).setLength(len); tips[i].copy(to).add(swingD); }
+        if (!slack || !o.poles) place(poles[i], fist(i), tips[i]); }
     });
     }; solve(null);
     measure(leanA, twist, roll);
