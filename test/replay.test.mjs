@@ -98,3 +98,22 @@ test('the video file is laid out so players can find every frame',()=>{
   assert.deepEqual([v.getUint32(found.stss[0]+8),v.getUint32(found.stss[0]+12)],[1,4]);
   assert.equal(v.getUint32(found.mvhd[0]+16),6000);assert.equal(v.getInt32(found.ctts[0]+20),1500);assert.equal(v.getInt32(found.ctts[0]+28),-1500);
 });
+test('Dragging the end of a clip trims it, brings back what was cut, and stops at the ends of the ride',()=>{
+  const e=EDIT.start({length:20});EDIT.split(e,8);
+  EDIT.pull(e,1,'from',11,20);assert.equal(e.clips[1].from,11);assert.equal(EDIT.length(e),17);
+  EDIT.pull(e,1,'from',5,20);assert.equal(e.clips[1].from,5);
+  EDIT.pull(e,1,'from',-3,20);assert.equal(e.clips[1].from,0);
+  EDIT.pull(e,1,'to',99,20);assert.equal(e.clips[1].to,20);
+  EDIT.pull(e,0,'to',-1,20);assert.ok(EDIT.span(e.clips[0])>=EDIT.LEAST-1e-9);
+});
+test('One camera can go on every clip, and each clip keeps its own copy',()=>{
+  const e=EDIT.start({length:20});EDIT.split(e,8);Object.assign(e.clips[1],{cam:'side',size:1,look:[.4,0]});
+  EDIT.match(e,1);assert.deepEqual(e.clips.map(c=>[c.cam,c.size,c.look[0]]),[['side',1,.4],['side',1,.4]]);
+  e.clips[0].look[0]=1;assert.equal(e.clips[1].look[0],.4);assert.equal(e.clips[0].to,8);
+});
+test('A line has a name short enough for the top bar of a phone',()=>{
+  const now=new Date(2026,11,25,14,30).getTime();
+  assert.match(studio.lineName({at:now-6e5,length:39.2},now),/^Today .*2:20.* · 0:39$/);
+  assert.doesNotMatch(studio.lineName({at:now-864e5*2,length:125.7},now),/Today/);
+  assert.ok(studio.lineName({at:now-864e5*2,length:125.7},now).endsWith('2:06'));
+});

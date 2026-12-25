@@ -56,7 +56,7 @@ const EDIT={
     }
   },
   CREW:['side','knuckle','long'], SIZES:[[-1,'Wide'],[0,'Medium'],[1,'Close']],
-  GRADES:[['natural','Natural'],['film','Film'],['dusk','Dusk'],['mono','Black and white']],
+  GRADES:[['natural','Natural'],['film','Film'],['dusk','Dusk'],['mono','Mono']],
   /* Cut a trick the way ski films do: ride in with the skier next to you, then see it once more, slowly, from under the jump. */
   film(t,length){
     const part=(a,b,rate,cam,size=0)=>({from:Math.max(0,a),to:Math.min(length,b),rate,cam,look:[0,0],size});
@@ -100,10 +100,38 @@ const EDIT={
     if(side==='start'?c.to-src<EDIT.LEAST||src<=c.from:src-c.from<EDIT.LEAST||src>=c.to)return false;
     c[side==='start'?'from':'to']=src;return true;
   },
+  // Drag one end of a clip to another moment of the ride. It can go back out over what was cut off before.
+  pull(e,i,side,src,length){
+    const c=e.clips[i];
+    if(side==='from')c.from=Math.max(0,Math.min(c.to-EDIT.LEAST,src));else c.to=Math.min(length,Math.max(c.from+EDIT.LEAST,src));
+  },
+  // The same camera on every clip.
+  match(e,i){const {cam,look,size,shot}=e.clips[i];for(const c of e.clips){Object.assign(c,{cam,look:[...look],size});if(shot)c.shot=structuredClone(shot);}},
   remove(e,i){if(e.clips.length<2)return false;e.clips.splice(i,1);return true;},
   copy(e,i){e.clips.splice(i+1,0,structuredClone(e.clips[i]));return true;}
 };
 const clock=t=>{const n=Math.round(t*10)/10;return Math.floor(n/60)+':'+(n%60).toFixed(1).padStart(4,'0');};
+
+// Short enough to read whole in the top bar: "Today 2:46 AM · 0:39".
+const lineName=(x,now=Date.now())=>{
+  const d=new Date(x.at), s=Math.round(x.length);
+  return (d.toDateString()===new Date(now).toDateString()?'Today':d.toLocaleDateString([],{month:'short',day:'numeric'}))+' '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' · '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+};
+const ICON=(()=>{
+  const line=d=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  return {
+    play:line('<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'), pause:line('<path d="M8 5v14M16 5v14" stroke-width="3.5"/>'),
+    back:line('<path d="M15 5l-7 7 7 7"/>'), on:line('<path d="M9 5l7 7-7 7"/>'),
+    undo:line('<path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 010 11h-3"/>'),
+    photo:line('<path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.4"/>'),
+    big:line('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>'), small:line('<path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/>'),
+    tricks:line('<path d="M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4zM19 17v4M17 19h4"/>'),
+    camera:line('<rect x="3" y="7" width="12" height="11" rx="2"/><path d="M15 11l6-3v9l-6-3"/>'),
+    clip:line('<circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8.2L20 18M8.2 15.8L20 6"/>'),
+    look:line('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 000-17z" fill="currentColor"/>'),
+    text:line('<path d="M5 7V5h14v2M12 5v14M9 19h6"/>'), video:line('<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M8 3.5h8M8 20.5h8"/>')
+  };
+})();
 
 /* The last lines you rode, on this device. An edited line stays until you delete it. */
 const TAKES=(()=>{
@@ -121,7 +149,7 @@ const TAKES=(()=>{
 /* app: {world(), cameras, camera(), esc, sheet(html), shut(), leave(), keepClip(file), changed()} */
 function makeStudio(app){
   const $=id=>document.getElementById(id), root=$('v-replay'), over=$('over');
-  let takes=[], take=null, edit=null, undo=[], t=0, playing=false, cut=true, busy=null, link='', saveAt=0, note='', noteAt=0;
+  let takes=[], take=null, edit=null, undo=[], t=0, playing=false, cut=true, busy=null, link='', saveAt=0, noteAt=0;
   const ready=(async()=>{try{takes=[...takes,...await TAKES.all()];}catch{}app.changed();})();
   const W=()=>app.world(), here=()=>EDIT.at(edit,t), total=()=>EDIT.length(edit);
   let tricks=[], pose=null; // `pose` is a photo being taken: it says what to show in place of the video
@@ -189,7 +217,8 @@ function makeStudio(app){
   function stop(){playing=false;W()?.run(false);buttons();}
 
   /* ---------- the screen ---------- */
-  function say(text){note=text;noteAt=performance.now();const el=$('stNote');if(el)el.textContent=text;}
+  // A few words over the picture. They leave by themselves, so they never push the controls around.
+  function say(text){clearTimeout(noteAt);const el=$('stNote');if(!el)return;el.textContent=text;if(text)noteAt=setTimeout(()=>{el.textContent='';},6000);}
   function change(f,no){
     const was=JSON.stringify(edit);
     if(f()===false){say(no||'');return;}
@@ -197,25 +226,44 @@ function makeStudio(app){
     undo.push(was);if(undo.length>60)undo.shift();
     take.edit=edit;store();say('');t=Math.min(t,total());cut=true;parts();refresh();
   }
-  const pick=(name,items,on)=>`<div class="seg" data-many="${items.length>5}" role="group" aria-label="${name}">${items.map(([v,n])=>`<button data-${name.toLowerCase()}="${v}" aria-pressed="${String(v)===String(on)}">${n}</button>`).join('')}</div>`;
+  // One row of choices with its name in front. On a phone a long row slides sideways.
+  const pick=(name,items,on,label=name)=>`<div class="stRowOf"><span>${label}</span><div class="stChips" role="group" aria-label="${label}" data-keep="${name}">${items.map(([v,n])=>`<button data-${name.toLowerCase()}="${v}" aria-pressed="${String(v)===String(on)}">${n}</button>`).join('')}</div></div>`;
+  const TABS=[['tricks','Tricks'],['camera','Camera'],['clip','Clip'],['look','Look'],['text','Text'],['video','Video']];
+  let tab='';
+  function show(name){
+    tab=name;root.dataset.tab=name;
+    root.querySelectorAll('[data-goto]').forEach(b=>b.setAttribute('aria-selected',b.dataset.goto===name));
+    reveal();if(name==='study')tick();
+  }
+  // Bring the choice in use into sight when its row is longer than the screen.
+  function reveal(){root.querySelectorAll('.stChips [aria-pressed=true]').forEach(b=>{const row=b.parentElement;if(row.scrollWidth>row.clientWidth)row.scrollLeft=b.offsetLeft-row.offsetLeft-(row.clientWidth-b.offsetWidth)/2;});}
+  function enlarge(on){
+    document.body.classList.toggle('stBig',on);const b=$('stFit');if(!b)return;
+    b.innerHTML=on?ICON.small:ICON.big;b.setAttribute('aria-label',on?'Show the editing tools':'Make the picture bigger');
+  }
   let panel=null, filming=null; // the clip whose action camera is being set up
   function setup(c){stop();filming={c,was:JSON.stringify(edit)};panel.show();}
   function build(){
-    root.innerHTML=`<header><button id="stBack" aria-label="Back to the mountain">‹</button>
+    root.innerHTML=`<header><button id="stBack" aria-label="Back to the mountain">${ICON.back}</button>
       <select id="stTake" aria-label="Recorded line"></select>
       <button id="stSave" class="main">Save video</button></header>
-      <div class="desk"><div class="stTop"><div class="stRow"><button id="stPlay" class="main"></button><button data-nudge="-.1" aria-label="Back a tenth of a second">‹</button><button data-nudge=".1" aria-label="Forward a tenth of a second">›</button><b id="stTime"></b><button id="stUndo">Undo</button></div>
-      <div id="stLine" role="slider" tabindex="0" aria-label="Position in the video" aria-valuemin="0"><div id="stClips"></div><div id="stMarks"></div><i id="stHead"></i></div></div>
-      <p id="stNote" role="status"></p>
-      <div id="stFilm"><label>Film a trick<select id="stTrick"></select></label><div class="stGo"><button id="stClip" class="main">Make a clip</button><button id="stShoot" class="main">Photo shoot</button><button id="stMontage">Edit my whole line</button></div></div>
-      <div class="tools"><button data-do="photo">Take a photo</button><button data-do="split">Split</button><button data-do="start">Trim start to here</button><button data-do="end">Trim end to here</button><button data-do="copy">Repeat clip</button><button data-do="remove">Delete clip</button></div>
-      <details id="studyRun"><summary>Trick analysis &amp; ghost</summary>
+      <p id="stNote" role="status"></p><button id="stFit"></button>
+      <div class="desk"><div class="stTop">
+        <div class="stRow"><button id="stPlay"></button><button data-nudge="-.1" aria-label="Back a tenth of a second">${ICON.back}</button><button data-nudge=".1" aria-label="Forward a tenth of a second">${ICON.on}</button><b id="stTime"></b><button data-do="photo" aria-label="Take a photo" title="Take a photo">${ICON.photo}</button><button id="stUndo" aria-label="Undo" title="Undo">${ICON.undo}</button></div>
+        <div id="stLine" role="slider" tabindex="0" aria-label="Position in the video" aria-valuemin="0"><div id="stMarks"></div><div id="stClips"></div><b class="grip" data-grip="from" aria-hidden="true"></b><b class="grip" data-grip="to" aria-hidden="true"></b><i id="stHead"></i></div></div>
+      <div class="tray"><section id="stFilm" data-tab="tricks"><h3>Film a trick</h3>
+        <select id="stTrick" aria-label="Trick to film"></select>
+        <div class="stChips"><button id="stClip">Make a clip</button><button id="stShoot">Photos</button><button id="stMontage" aria-label="Edit my whole line">Whole line</button><button id="stStudy">Analyze</button></div></section>
+        <div id="stOpts"></div></div>
+      <div id="studyRun"><div class="head"><h3>Trick analysis &amp; ghost</h3><button id="stStudied">Done</button></div>
         <label>Review a landing<select id="stEvent"></select></label>
-        <p id="stReport"></p><div><button id="stJump">Go to contact</button><button id="stLoop">Loop at ¼×</button></div>
+        <p id="stReport"></p><div class="two"><button id="stJump">Go to contact</button><button id="stLoop">Loop at ¼×</button></div>
+        <output id="stNumbers"></output>
         <label>Ghost run<select id="stGhost"></select></label>
-        <p id="ghostHelp"></p><output id="stNumbers"></output>
-      </details>
-      <div id="stOpts"></div></div><div id="stCam" role="dialog" aria-label="Action camera for this clip" hidden></div>`;
+        <p id="ghostHelp"></p>
+      </div>
+      <div class="stTabs" role="tablist" aria-label="Editing tools">${TABS.map(([k,n])=>`<button role="tab" data-goto="${k}">${ICON[k]}<span>${n}</span></button>`).join('')}</div></div>
+      <div id="stCam" role="dialog" aria-label="Action camera for this clip" hidden></div>`;
     panel=makeCamPanel($('stCam'),{done:'Done',slow:false,get:()=>ACTIONCAM.clean(filming?.c.shot),
       set:o=>{if(!filming)return;filming.c.shot=o;take.edit=edit;store(true);cut=true;refresh();},
       // However much you try in the panel, it is one step to undo.
@@ -225,8 +273,8 @@ function makeStudio(app){
     const chosen=()=>tricks[+$('stTrick').value];
     $('stTrick').onchange=()=>{const k=chosen(), at=k&&EDIT.when(edit,k.best);if(at!=null){stop();go(at);}};
     const direct=(clips,said)=>{stop();change(()=>{edit.clips=clips;edit.stamp=false;Object.assign(edit,film(true));t=0;});say(said);play();};
-    $('stClip').onclick=()=>{const k=chosen();if(k)direct(EDIT.film(k,take.length),'Filmed from beside you, then again in slow motion. Change any clip below, or Undo.');};
-    $('stMontage').onclick=()=>direct(EDIT.montage(tricks,take.length),'Your tricks, back to back. Change any clip below, or Undo.');
+    $('stClip').onclick=()=>{const k=chosen();if(k)direct(EDIT.film(k,take.length),'Filmed from beside you, then again in slow motion. Change any clip with the tools below, or Undo.');};
+    $('stMontage').onclick=()=>direct(EDIT.montage(tricks,take.length),'Your tricks, back to back. Change any clip with the tools below, or Undo.');
     $('stShoot').onclick=()=>shootTrick(chosen());
     $('stEvent').onchange=$('stJump').onclick=()=>{
       const w=windows[+$('stEvent').value];if(w){$('stReport').textContent=w.report||'';stop();go(w.time);}
@@ -240,30 +288,57 @@ function makeStudio(app){
       W().compare(takes.find(x=>x.id===e.target.value));
       cut=true;refresh();
     };
-    $('stSave').onclick=save;$('stPlay').onclick=()=>playing?stop():play();
-    $('stUndo').onclick=()=>{if(!undo.length)return;edit=take.edit=JSON.parse(undo.pop());store();t=Math.min(t,total());cut=true;parts();refresh();};
-    const line=$('stLine'), seek=e=>{const r=line.getBoundingClientRect();stop();go((e.clientX-r.left)/r.width*total());};
-    line.onpointerdown=e=>{line.setPointerCapture(e.pointerId);seek(e);};
-    line.onpointermove=e=>{if(line.hasPointerCapture(e.pointerId))seek(e);};
+    $('stSave').onclick=ask;$('stFit').onclick=()=>enlarge(!document.body.classList.contains('stBig'));enlarge(false);
+    $('stStudy').onclick=()=>show('study');$('stStudied').onclick=()=>show('tricks');
+    $('stPlay').onclick=()=>playing?stop():play();
+    $('stUndo').onclick=()=>{if(!undo.length)return;edit=take.edit=JSON.parse(undo.pop());fit();store();t=Math.min(t,total());cut=true;parts();refresh();};
+    const line=$('stLine'), seek=(x,snap)=>{
+      const r=line.getBoundingClientRect(), sum=total();stop();let to=(x-r.left)/r.width*sum;
+      // A tap close to a trick's dot goes right to it.
+      if(snap)for(const m of $('stMarks').children){const at=+m.dataset.at;if(Math.abs(at-to)/sum*r.width<14)to=at;}
+      go(to);
+    };
+    let grip=null;
+    line.onpointerdown=e=>{
+      line.setPointerCapture(e.pointerId);const side=e.target.dataset.grip;
+      if(!side)return seek(e.clientX,e.clientY<$('stClips').getBoundingClientRect().top);
+      stop();endLoop();const {i,start}=here(), c=edit.clips[i];
+      grip={side,i,start,c,x:e.clientX,src:c[side],px:line.clientWidth/total(),was:JSON.stringify(edit)};root.classList.add('pulling');
+    };
+    line.onpointermove=e=>{
+      if(!line.hasPointerCapture(e.pointerId))return;
+      if(!grip)return seek(e.clientX);
+      const {side,i,start,c,x,src,px}=grip, strip=$('stClips');
+      EDIT.pull(edit,i,side,src+(e.clientX-x)/px*c.rate,take.length);
+      // The end under your finger moves and the rest of the clip stays where it is.
+      strip.style.width=total()*px+'px';strip.style.marginLeft=side==='from'?(c.from-src)/c.rate*px+'px':'';strip.children[i].style.flexGrow=EDIT.span(c);
+      t=side==='from'?start+.001:start+EDIT.span(c)-.001;cut=true;refresh();
+    };
+    line.onpointerup=line.onpointercancel=()=>{
+      if(!grip)return;const {was}=grip;grip=null;root.classList.remove('pulling');$('stClips').style.cssText='';
+      if(was!==JSON.stringify(edit)){undo.push(was);take.edit=edit;store();}
+      parts();
+    };
     root.querySelector('.desk').addEventListener('click',e=>{
       const b=e.target.closest('button');if(!b)return;const d=b.dataset, i=here().i, c=edit.clips[i];
-      if(d.nudge){stop();go(t+ +d.nudge);}
+      if(d.goto)show(d.goto);
+      else if(d.nudge){stop();go(t+ +d.nudge);}
       else if(d.do==='photo')photo({src:here().src,cam:c.cam,look:c.look,size:c.size||0,shot:c.shot});
       else if(d.do==='split')change(()=>EDIT.split(edit,t),'Move the playhead inside a clip to split it.');
       else if(d.do==='start'||d.do==='end')change(()=>{const a=here();if(!EDIT.trim(edit,t,d.do))return false;if(d.do==='start')t=a.start;},'There is nothing to trim on that side.');
       else if(d.do==='copy')change(()=>EDIT.copy(edit,i));
       else if(d.do==='remove')change(()=>{const a=here();if(!EDIT.remove(edit,i))return false;t=a.start;},'This is the only clip. Split it first, then delete the part you don’t want.');
       else if(d.camera)change(()=>{const v=app.cameras.find(([k])=>String(k)===d.camera);c.cam=v[2]??v[0];c.look=[0,0];EDIT.dress(edit,app.shot());});
+      else if(d.aim)change(()=>{c.look=[0,0];});
+      else if(d.all)change(()=>EDIT.match(edit,i));
       else if(d.framing)change(()=>{c.size=+d.framing;});
       else if(d.colour)change(()=>{edit.grade=d.colour;});
-      else if(d.frames)change(()=>{edit.fps=+d.frames;});
-      else if(d.shutter)change(()=>{edit.shutter=d.shutter;});
       else if(d.background)change(()=>{edit.soft=d.background==='soft';});
       else if(d.setup)setup(c);
       else if(d.speed)change(()=>{const a=here();c.rate=+d.speed;t=a.start+(a.src-c.from)/c.rate;});
       else if(d.shape)change(()=>{edit.shape=d.shape;fit();});
       else if(d.words)change(()=>{edit.stamp=d.words==='on';});
-      else if(d.drop){if(b.dataset.sure){const x=take;takes=takes.filter(k=>k!==x);clearTimeout(saveAt);unsaved=null;TAKES.remove(x.id).catch(()=>{});app.changed();if(takes.length)load(takes[0]);else app.leave();}else{b.dataset.sure=1;b.textContent='Tap again to delete this line';}}
+      else if(d.drop){if(b.dataset.sure){const x=take;takes=takes.filter(k=>k!==x);clearTimeout(saveAt);unsaved=null;TAKES.remove(x.id).catch(()=>{});app.changed();if(takes.length)load(takes[0]);else app.leave();}else{b.dataset.sure=1;b.textContent='Tap again to delete it for good';}}
     });
   }
   const camName=c=>app.cameras.find(([k,,v])=>JSON.stringify(v??k)===JSON.stringify(c.cam))?.[0];
@@ -275,9 +350,10 @@ function makeStudio(app){
     $('stReport').textContent=windows[0]?.report||'';
     pick.disabled=$('stLoop').disabled=$('stJump').disabled=!windows.length;
     const sum=total();
-    $('stTake').innerHTML=takes.map(x=>`<option value="${x.id}" ${x===take?'selected':''}>${new Date(x.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} · ${clock(x.length)}${x.edit?' · edited':''}</option>`).join('');
-    $('stClips').innerHTML=edit.clips.map((c,i)=>`<span style="flex:${EDIT.span(c)} 0 0" data-i="${i}">${c.rate!==1?`<b>${c.rate}×</b>`:''}</span>`).join('');
-    let at=0;$('stMarks').innerHTML=edit.clips.map(c=>{const s=at;at+=EDIT.span(c);return take.marks.filter(m=>m.t>=c.from&&m.t<=c.to).map(m=>`<i style="left:${(s+(m.t-c.from)/c.rate)/sum*100}%" title="${app.esc(m.name)}"></i>`).join('');}).join('');
+    const choice=x=>`<option value="${x.id}" ${x===take?'selected':''}>${lineName(x)}</option>`, mine=takes.filter(x=>x.edit), rest=takes.filter(x=>!x.edit);
+    $('stTake').innerHTML=mine.length?`<optgroup label="Edited, kept until you delete them">${mine.map(choice).join('')}</optgroup>${rest.length?`<optgroup label="Last lines">${rest.map(choice).join('')}</optgroup>`:''}`:rest.map(choice).join('');
+    $('stClips').innerHTML=edit.clips.map((c,i)=>`<span style="flex:${EDIT.span(c)} 0 0" data-i="${i}"><b>${app.cameras.find(([k])=>k===camName(c))?.[1]||''}${c.rate!==1?` ${c.rate}×`:''}</b></span>`).join('');
+    let at=0;$('stMarks').innerHTML=edit.clips.map(c=>{const s=at;at+=EDIT.span(c);return take.marks.filter(m=>m.t>=c.from&&m.t<=c.to).map(m=>{const when=s+(m.t-c.from)/c.rate;return `<i data-at="${when}" style="left:${when/sum*100}%" title="${app.esc(m.name)}"></i>`;}).join('');}).join('');
     $('stUndo').disabled=!undo.length;shown=-1;
     if($('stTitle')!==document.activeElement||!$('stTitle'))options();
     buttons();
@@ -285,31 +361,37 @@ function makeStudio(app){
   const shotName=o=>{const s=ACTIONCAM.clean(o);return [ACTIONCAM.CAMERAS[s.camera].name,ACTIONCAM.lensName(s.camera,s.lens),ACTIONCAM.MOUNTS[s.mount].name].join(' · ');};
   let shown=-1;
   function options(){
-    const i=here().i, c=edit.clips[i];shown=i;
-    $('stOpts').innerHTML=`<h3>Clip ${i+1} of ${edit.clips.length}</h3>
-      <div class="opt"><span>Camera</span>${pick('Camera',app.cameras,camName(c))}</div>
-      ${c.cam==='action'&&c.shot?`<div class="opt"><span>Setup</span><button class="setup" data-setup="1"><span>${shotName(c.shot)}</span><b>Change</b></button></div>`:''}
-      ${EDIT.CREW.includes(c.cam)?`<div class="opt"><span>Framing</span>${pick('Framing',EDIT.SIZES,c.size||0)}</div>`:''}
-      <div class="opt"><span>Speed</span>${pick('Speed',EDIT.SPEEDS.map(v=>[v,v+'×']),c.rate)}</div>
-      <p class="soft">Drag the picture to turn the camera for this clip.</p>
-      <h3>Whole video</h3>
-      <div class="opt"><span>Shape</span>${pick('Shape',Object.entries(EDIT.SHAPES).map(([k,v])=>[k,v[0]]),edit.shape)}</div>
-      <div class="opt"><span>Frames a second</span>${pick('Frames',EDIT.RATES,EDIT.shutter(edit).fps)}</div>
-      <div class="opt"><span>Shutter</span>${pick('Shutter',EDIT.SHUTTERS,edit.shutter||'180')}</div>
-      <div class="opt"><span>Color</span>${pick('Colour',EDIT.GRADES,edit.grade||'natural')}</div>
-      <div class="opt"><span>Background</span>${pick('Background',[['sharp','Sharp'],['soft','Blurred']],edit.soft?'soft':'sharp')}</div>
-      <div class="opt"><span>Speed and tricks</span>${pick('Words',[['on','Show'],['off','Hide']],edit.stamp?'on':'off')}</div>
-      <label class="opt"><span>Opening title</span><input id="stTitle" maxlength="40" autocomplete="off" placeholder="None" value="${app.esc(edit.title)}"></label>
-      <button data-drop="1">Delete this line</button>`;
+    const i=here().i, c=edit.clips[i], fresh=shown!==i, kept={};shown=i;
+    const aimed=c.look[0]||c.look[1], more=`${aimed?'<button data-aim="1">Reset aim</button>':''}${edit.clips.length>1?'<button data-all="1">Use on all clips</button>':''}`;
+    root.querySelectorAll('#stOpts [data-keep]').forEach(r=>{kept[r.dataset.keep]=r.scrollLeft;});
+    $('stOpts').innerHTML=`<section data-tab="camera"><h3>Camera</h3>${pick('Camera',app.cameras,camName(c))}
+        ${EDIT.CREW.includes(c.cam)?pick('Framing',EDIT.SIZES,c.size||0):''}
+        <div class="stChips extra">${c.cam==='action'&&c.shot?`<button class="setup" data-setup="1">Set up · ${shotName(c.shot)}</button>`:''}${more}${EDIT.CREW.includes(c.cam)||c.cam==='action'&&c.shot?'':'<p>Drag the picture to aim.</p>'}</div></section>
+      <section data-tab="clip"><h3>Clip ${i+1} of ${edit.clips.length}</h3>
+        <div class="stChips" data-keep="cuts"><button data-do="split">Split</button><button data-do="start">Trim start</button><button data-do="end">Trim end</button><button data-do="copy">Repeat</button><button data-do="remove">Delete</button></div>
+        ${pick('Speed',EDIT.SPEEDS.map(v=>[v,v+'×']),c.rate)}</section>
+      <section data-tab="look"><h3>Look</h3>${pick('Colour',EDIT.GRADES,edit.grade||'natural','Color')}
+        ${pick('Background',[['sharp','Sharp'],['soft','Blurred']],edit.soft?'soft':'sharp')}</section>
+      <section data-tab="text"><h3>Text</h3><label class="stRowOf"><span>Title</span><input id="stTitle" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Opening title" value="${app.esc(edit.title)}"></label>
+        ${pick('Words',[['on','Show'],['off','Hide']],edit.stamp?'on':'off','Speed and tricks')}</section>
+      <section data-tab="video"><h3>Whole video</h3>${pick('Shape',Object.entries(EDIT.SHAPES).map(([k,v])=>[k,v[0]]),edit.shape)}
+        <div class="stChips"><button data-drop="1">Delete this line</button></div></section>`;
+    if(fresh)reveal();else root.querySelectorAll('#stOpts [data-keep]').forEach(r=>{r.scrollLeft=kept[r.dataset.keep]||0;});
+    $('stTitle').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
     let typed=false;
     $('stTitle').oninput=e=>{const v=e.target.value;if(!typed){typed=true;change(()=>{edit.title=v;});}else{edit.title=v;take.edit=edit;store(true);refresh();}};
     mark();
   }
-  const mark=()=>[...$('stClips').children].forEach((el,i)=>el.classList.toggle('on',i===shown));
-  function buttons(){const b=$('stPlay');if(b){b.textContent=playing?'Pause':'Play';}}
+  function mark(){
+    [...$('stClips').children].forEach((el,i)=>el.classList.toggle('on',i===shown));
+    let from=0;for(let i=0;i<shown;i++)from+=EDIT.span(edit.clips[i]);
+    const sum=total(), [a,b]=root.querySelectorAll('.grip');a.style.left=from/sum*100+'%';b.style.left=(from+EDIT.span(edit.clips[shown]))/sum*100+'%';
+  }
+  function buttons(){const b=$('stPlay');if(b){b.innerHTML=playing?ICON.pause:ICON.play;b.setAttribute('aria-label',playing?'Pause':'Play');}}
+  const grip=()=>root.classList.contains('pulling');
   function tick(){
     if(!$('stHead'))return;
-    if($('studyRun').open){
+    if(tab==='study'||$('studyRun').offsetParent){
       const p=W().stats(),g=W().comparison();
       const lines=[Math.round(p.v*3.6)+' km/h · '+(p.surface==='air'?p.airTime.toFixed(2)+' s in air':p.surface)];
       if(p.reviewTime>0&&p.review&&p.surface==='snow'){
@@ -327,7 +409,7 @@ function makeStudio(app){
     const sum=total(), text=clock(t)+' / '+clock(sum);
     $('stHead').style.left=t/sum*100+'%';if($('stTime').textContent!==text)$('stTime').textContent=text;
     const line=$('stLine');line.setAttribute('aria-valuemax',sum.toFixed(1));line.setAttribute('aria-valuenow',t.toFixed(1));line.setAttribute('aria-valuetext',text);
-    if(here().i!==shown&&$('stTitle')!==document.activeElement)options();
+    if(!grip()&&here().i!==shown&&$('stTitle')!==document.activeElement)options();
   }
   function fit(){const [,w,h]=EDIT.SHAPES[edit.shape];$('stage').style.setProperty('--ar',w/h);}
 
@@ -341,18 +423,17 @@ function makeStudio(app){
     $('stGhost').innerHTML='<option value="">Off</option>'+peers.map(y=>`<option value="${app.esc(y.id)}">${new Date(y.at).toLocaleString()} · ${clock(y.length)}</option>`).join('');
     $('stGhost').disabled=!peers.length;
     $('ghostHelp').textContent=peers.length?'Cyan rider at the same downhill distance. Preview only.':'Record another run on this mountain to compare.';
-    $('studyRun').ontoggle=()=>{if(take)tick();};
     fit();tricks=W().film(x,{step,drawn,fps:()=>playing&&!busy&&!loop?EDIT.shutter(edit).fps:0})||[];
     $('stTrick').innerHTML=tricks.map((k,i)=>`<option value="${i}">${clock(k.off)} · ${app.esc(k.name)}</option>`).join('')||'<option>No jumps or rails on this line</option>';
     for(const id of ['stTrick','stClip','stShoot','stMontage'])$(id).disabled=!tricks.length;
-    say('');parts();refresh();
+    say('');parts();show(tab&&tab!=='study'?tab:tricks.length?'tricks':'camera');refresh();
   }
   async function open(id){
     await ready;if(document.body.dataset.view!=='replay'||!W())return;
     if(!takes.length){app.leave();return;}
     if(!take)load(takes.find(x=>x.id===id)||takes[0]);
   }
-  function close(){if(!take)return;panel.hide();busy?.stop();stop();take=edit=null;W()?.film(null);root.innerHTML='';over.width=0;}
+  function close(){if(!take)return;panel.hide();busy?.stop();stop();take=edit=null;enlarge(false);clearTimeout(noteAt);W()?.film(null);root.innerHTML='';over.width=0;}
 
   /* ---------- photos ---------- */
   /* Takes one picture. The half second before it is played first, so the snow in the air and the swing of the clothes are right.
@@ -404,10 +485,25 @@ function makeStudio(app){
   }
 
   /* ---------- saving ---------- */
+  // What the file will be, before the wait.
+  function ask(){
+    if(busy)return;stop();panel.hide();
+    const [,w,h]=EDIT.SHAPES[edit.shape], {fps}=EDIT.shutter(edit);
+    app.sheet(`<div class="stAsk"><h2>Save video</h2><p class="soft">${clock(total())} long, ${w} × ${h}</p>
+      ${pick('Frames',EDIT.RATES,fps,'Frames a second')}${pick('Shutter',EDIT.SHUTTERS,edit.shutter||'180','Motion blur')}
+      <p class="soft">Natural blur looks like film. Fast saves sooner.</p>
+      <div class="row"><button id="stGoSave" class="main">Save</button><button data-shut>Cancel</button></div></div>`);
+    $('stGoSave').onclick=save;
+    document.querySelector('.stAsk').addEventListener('click',e=>{
+      const b=e.target.closest('[data-frames],[data-shutter]');if(!b)return;const d=b.dataset;
+      change(()=>{if(d.frames)edit.fps=+d.frames;else edit.shutter=d.shutter;});
+      for(const x of b.parentElement.children)x.setAttribute('aria-pressed',x===b);
+    });
+  }
   async function save(){
     if(busy)return;endLoop();panel.hide();stop();
     const job=busy={off:false,stop(){this.off=true;}}, keepT=t, [,w,h]=EDIT.SHAPES[edit.shape], {fps,open,parts}=EDIT.shutter(edit);
-    app.sheet(`<h2>Saving your video</h2><p class="soft" id="stSaving" role="status">Getting ready…</p><progress id="stBar" max="1" value="0"></progress><div class="row"><button data-shut>Cancel</button></div>`,()=>job.stop());
+    app.sheet(`<canvas id="stPeek" aria-hidden="true"></canvas><h2>Saving your video</h2><p class="soft" id="stSaving" role="status">Getting ready…</p><progress id="stBar" max="1" value="0"></progress><div class="row"><button data-shut>Cancel</button></div>`,()=>job.stop());
     let file=null, problem='';
     try{
       const {film}=await import('./video.js');
@@ -426,6 +522,8 @@ function makeStudio(app){
             g.globalAlpha=1/++n;g.drawImage($('canvas'),0,0,a,b);
           }
           g.globalAlpha=1;draw(g,a,b);
+          // Show the video as it is made.
+          const peek=$('stPeek');if(peek&&i%4===0){if(!peek.width||peek.height!==240){peek.height=240;peek.width=Math.round(240*a/b);}peek.getContext('2d').drawImage(g.canvas,0,0,peek.width,peek.height);}
         },
         progress(k){const bar=$('stBar');if(!bar)return;bar.value=k;const left=(performance.now()-began)/k*(1-k)/1000;$('stSaving').textContent=k>.04?`${Math.round(k*100)}%. About ${left<60?Math.max(1,Math.round(left))+' s':Math.ceil(left/60)+' min'} left. Keep this open.`:'Drawing every frame. Keep this open.';}
       });
@@ -446,6 +544,7 @@ function makeStudio(app){
     if(e.code==='Space'){if(e.target.matches?.('button')&&e.target.id!=='stPlay')return;e.preventDefault();if(!e.repeat)playing?stop():play();}
     else if(go_){e.preventDefault();stop();go(t+go_*(e.shiftKey?10:1));}
     else if(e.code==='KeyS')root.querySelector('[data-do=split]').click();
+    else if(e.code==='Escape'&&document.body.classList.contains('stBig'))enlarge(false);
     else if(e.code==='KeyZ')$('stUndo').click();
     else if(e.code==='Backspace'||e.code==='Delete'){e.preventDefault();root.querySelector('[data-do=remove]').click();}
   });
@@ -459,7 +558,7 @@ function makeStudio(app){
     drag.moved=true;const eye=drag.c.cam==='eye'||drag.c.cam==='action'&&!ACTIONCAM.MOUNTS[drag.c.shot?.mount]?.stick, k=eye?.004:EDIT.CREW.includes(drag.c.cam)?.006:-.006;
     drag.c.look=[Math.max(-3.1,Math.min(3.1,drag.look[0]+dx*k)),Math.max(eye?-1:-.32,Math.min(eye?.8:.95,drag.look[1]+dy*(eye?.004:.005)))];cut=!playing;refresh();
   };
-  over.onpointerup=over.onpointercancel=()=>{if(drag?.moved){undo.push(drag.was);take.edit=edit;store();$('stUndo').disabled=false;}else if(drag&&!filming)playing?stop():play();drag=null;};
+  over.onpointerup=over.onpointercancel=()=>{if(drag?.moved){undo.push(drag.was);take.edit=edit;store();$('stUndo').disabled=false;options();}else if(drag&&!filming)playing?stop():play();drag=null;};
 
   return {
     open, close, takes:()=>takes, resized:()=>refresh(),
@@ -471,4 +570,4 @@ function makeStudio(app){
     }
   };
 }
-if(typeof module!=='undefined')module.exports={EDIT,clock};
+if(typeof module!=='undefined')module.exports={EDIT,clock,lineName};

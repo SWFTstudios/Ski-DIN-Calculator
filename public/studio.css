@@ -11,58 +11,94 @@
 @media(min-width:900px){#rec{top:86px;right:20px}#rec button{border:0;border-radius:8px;background:#14181b}}
 @media(min-width:900px) and (max-width:1279px) and (hover:hover) and (pointer:fine){#rec{right:172px}}
 
-body[data-view=replay]{overflow:hidden;--desk:min(46dvh,392px);--head:calc(58px + env(safe-area-inset-top,0px))}
+/* The replay screen. On a phone: the picture, the timeline, one tool at a time, and the tools along the bottom in reach of a thumb.
+   Installed on an iPhone, the system blurs a strip just under the clock, so the top bar starts a little lower there. */
+body[data-view=replay]{overflow:hidden;--foot:max(6px,env(safe-area-inset-bottom,0px) - 10px);--desk:calc(290px + var(--foot));--notch:env(safe-area-inset-top,0px);--lip:min(12px,var(--notch));--head:calc(56px + var(--notch) + var(--lip))}
+body[data-view=replay]:is(:has(#stCam:not([hidden])),:has(#v-replay[data-tab=study])){--desk:min(50dvh,430px)}
 body[data-view=replay] .dock,body[data-view=replay] #labels{display:none}
 body[data-view=replay] #v-replay{display:block;animation:none}
 body[data-view=replay] #stage{inset:var(--head) 0 var(--desk);height:auto;background:#0c0f11;display:grid;place-items:center;container-type:size;z-index:1}
 body[data-view=replay] :is(#canvas,#over){grid-area:1/1;width:min(100cqw,100cqh*var(--ar,1.78));height:min(100cqh,100cqw/var(--ar,1.78))}
 #over{display:block;touch-action:none;cursor:grab;z-index:1}#over[hidden]{display:none}
-#v-replay{position:fixed;inset:0;color:var(--ink);background:var(--bg)}
-#v-replay header{position:absolute;inset:0 0 auto;height:var(--head);display:flex;align-items:center;gap:8px;padding:env(safe-area-inset-top,0) 10px 0}
-#v-replay header select{flex:1;min-width:0;padding:0 8px}
-#stBack{font-size:26px;line-height:1;padding:0 14px 4px}
-.desk{position:absolute;inset:auto 0 0;height:var(--desk);overflow-y:auto;padding:10px 12px calc(16px + env(safe-area-inset-bottom,0px));display:grid;grid-auto-rows:max-content;gap:10px;align-content:start}
-.stTop{position:sticky;top:-10px;z-index:2;display:grid;gap:10px;margin:-10px -12px 0;padding:10px 12px 6px;background:var(--bg)}
-.desk .stRow{display:flex;align-items:center;gap:6px}
-.desk .stRow button{padding:6px 12px}#stPlay{min-width:74px}#stTime{flex:1;text-align:center;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
-#stLine{position:relative;height:52px;touch-action:none;cursor:pointer;margin:0 4px}
-#stClips{display:flex;gap:2px;height:100%}
-#stClips span{display:grid;place-items:center;min-width:2px;overflow:hidden;border-radius:6px;background:var(--pale);border:2px solid transparent;font-size:12px}
-#stClips .on{border-color:var(--link)}
-#stMarks i{position:absolute;bottom:7px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--ink);pointer-events:none}
-#stHead{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--go);pointer-events:none}
-#stNote{margin:0;font-size:14px}#stNote:empty{display:none}
-.desk .tools{display:flex;gap:6px;overflow-x:auto;margin:0 -12px;padding:0 12px;scrollbar-width:none}.desk .tools button{flex:none;padding:6px 13px;font-size:14px}
-#stOpts{display:grid;gap:8px}#stOpts h3{margin:6px 0 0;font-size:16px}#stOpts p{margin:0;font-size:14px}
-.opt{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;font-weight:600}.opt .seg button{padding:6px 11px;font-size:14px}.opt input{min-width:0;width:min(60vw,260px);font-size:16px}
-@media(max-width:420px){.opt:not(label){flex-direction:column;align-items:stretch;gap:4px}.opt .seg button{flex:1;padding:6px 4px}}
-#stUndo:disabled{opacity:.45;cursor:default}
+/* The controls lie over the picture, and let touches through everywhere else */
+#v-replay{position:fixed;inset:0;z-index:2;pointer-events:none;color:var(--ink);user-select:none;-webkit-user-select:none}
+#v-replay>:not(#stNote){pointer-events:auto}#v-replay svg{display:block}
+#v-replay header{position:absolute;inset:0 0 auto;height:var(--head);display:flex;align-items:center;gap:8px;padding:calc(var(--notch) + var(--lip)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+#v-replay header select{flex:1;padding:0 6px 0 10px;text-overflow:ellipsis;border-color:transparent;font-weight:600}
+#v-replay header button{flex:none;padding:6px 14px}#v-replay #stBack{width:44px;padding:0;display:grid;place-items:center;border:0;background:none}
+#stFit{position:absolute;z-index:3;right:10px;bottom:calc(var(--desk) + 10px);width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:#14181bd9;color:#fff}
+#stNote{position:absolute;z-index:3;left:50%;translate:-50% 0;top:calc(var(--head) + 10px);width:max-content;max-width:min(calc(100% - 24px),420px);margin:0;padding:9px 14px;border-radius:10px;background:#14181bf2;color:#fff;font-size:14px;line-height:1.4;pointer-events:none}#stNote:empty{display:none}
+.desk{position:absolute;inset:auto 0 0;height:var(--desk);display:flex;flex-direction:column;gap:8px;padding:8px max(12px,env(safe-area-inset-right)) var(--foot) max(12px,env(safe-area-inset-left))}
+.stTop{display:grid;gap:4px;flex:none}
+.stRow{display:flex;align-items:center;gap:6px}
+.stRow button{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;background:none}#v-replay #stPlay{width:56px;background:var(--ink);color:var(--bg)}
+#stTime{flex:1;text-align:center;font-variant-numeric:tabular-nums;font-size:15px;white-space:nowrap}
+@media(max-width:399px),(orientation:landscape) and (max-height:560px){.stRow{gap:2px}.stRow button{width:38px}#v-replay #stPlay{width:48px}#stTime{font-size:13px}}
+button:disabled:is(#v-replay *){opacity:.4;cursor:default}
+/* The timeline. Trick dots sit in the strip along the top, clips below it. */
+#stLine{position:relative;height:66px;padding-top:18px;touch-action:none!important;cursor:pointer;margin:0 8px}
+#stLine *{touch-action:none!important}
+#stClips{display:flex;gap:2px;height:48px}
+#stClips span{display:flex;align-items:center;min-width:2px;overflow:hidden;border-radius:6px;background:var(--pale);border:2px solid transparent;font-size:12px}
+#stClips b{padding:0 14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--soft)}
+#stClips .on{border-color:var(--ink)}#stClips .on b{color:var(--ink)}
+#stMarks i{position:absolute;top:5px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--hot);pointer-events:none}
+#stHead{position:absolute;top:0;bottom:-3px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--go);pointer-events:none}
+#stHead::before{content:"";position:absolute;top:0;left:-5px;width:13px;height:13px;border-radius:50%;background:inherit}
+.grip{display:none;position:absolute;top:18px;height:48px;width:28px;margin-left:-14px;cursor:ew-resize}
+.grip::before{content:"";position:absolute;inset:0 9px;border-radius:4px;background:var(--ink)}.grip::after{content:"";position:absolute;inset:16px 13px;border-radius:1px;background:var(--bg)}
+#v-replay[data-tab=clip] .grip{display:block}.pulling :is(#stMarks,#stHead),#v-replay.pulling .grip{visibility:hidden}.pulling #stClips .on{border-color:var(--hot)}
+/* One tool at a time */
+.tray{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.tray section{display:none;gap:8px;align-content:start}
+#v-replay[data-tab=tricks] [data-tab=tricks],#v-replay[data-tab=camera] [data-tab=camera],#v-replay[data-tab=clip] [data-tab=clip],#v-replay[data-tab=look] [data-tab=look],#v-replay[data-tab=text] [data-tab=text],#v-replay[data-tab=video] [data-tab=video]{display:grid}
+.tray h3{display:none}
+.stRowOf{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600}.stRowOf>span{flex:none;color:var(--soft)}.stRowOf input{flex:1}
+.stChips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px;align-items:center}.stRowOf .stChips{flex:1}
+:is([data-tab=camera],[data-tab=video])>.stRowOf:first-of-type>span{display:none}[data-keep=cuts]{gap:5px}[data-keep=cuts] button{padding:6px 10px}
+.stChips button{flex:none;padding:6px 12px;font-size:14px;border-color:transparent;background:var(--pale)}.stChips [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.stChips p{margin:0;font-size:14px;color:var(--soft)}.stChips.extra{min-height:44px}[data-tab=camera]:has([data-keep=Framing]) .extra:not(:has(button)){display:none}
+.stChips .setup{max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stTabs{flex:none;display:grid;grid-template-columns:repeat(6,1fr);margin:0 -6px}
+.stTabs button{display:grid;justify-items:center;gap:3px;min-height:52px;padding:5px 0;border:0;border-radius:10px;background:none;color:var(--soft);font-size:12px;line-height:1.2}
+.stTabs [aria-selected=true]{color:var(--ink);background:var(--pale)}
+/* Trick analysis takes the place of the tools */
+#studyRun{display:none;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;gap:8px}
+#v-replay[data-tab=study] #studyRun{display:grid}#v-replay[data-tab=study] :is(.tray,.stTabs){display:none}
+#studyRun .head{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg)}#studyRun h3{font-size:17px}
+#studyRun label{display:grid;gap:4px;font-size:14px;font-weight:600}#studyRun .two{display:flex;gap:6px}#studyRun .two button{flex:1;padding:6px}
+#studyRun p{margin:0;font-size:14px;color:var(--soft)}#studyRun p:empty{display:none}
+#stNumbers{white-space:pre-line;font:600 14px/1.5 Archivo,system-ui;font-variant-numeric:tabular-nums}
+/* The picture as big as it goes, with only play and the timeline */
+.stBig #v-replay :is(header,.tray,.stTabs,#studyRun){display:none!important}
+body.stBig[data-view=replay]{--desk:calc(130px + var(--foot));--head:calc(var(--notch) + var(--lip))}
+.stAsk{display:grid;gap:12px}.stAsk :is(h2,p){margin:0}.stAsk .stRowOf{display:grid;gap:6px}.stAsk .stChips{margin:0;padding:0}.stAsk .stChips button{flex:1;padding:6px 8px}.stAsk .row button{flex:1;min-height:50px}
+#stPeek{display:block;height:min(240px,34dvh);margin:0 auto 14px;border-radius:8px;background:#0c0f11}
 #sheet progress{width:100%;height:12px;accent-color:var(--go);margin:4px 0 16px}
 #sheet a.btn{border:1px solid var(--line);color:var(--ink)}#sheet a.btn.main{color:#fff}
+/* Beside the picture on a computer, or a phone on its side */
 @media(min-width:900px),(orientation:landscape) and (max-height:560px){
-  body[data-view=replay]{--desk:clamp(300px,34vw,440px)}
-  body[data-view=replay] #stage{inset:var(--head) var(--desk) 0 0}
-  .desk{inset:var(--head) 0 0 auto;width:var(--desk);height:auto;box-sizing:border-box;padding:14px 18px}
-  .desk .tools{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
-  .opt{flex-direction:column;align-items:stretch!important;gap:4px}.opt .seg button{flex:1;padding:6px 4px}.opt input{width:100%;box-sizing:border-box}
+  body[data-view=replay],body[data-view=replay]:is(:has(#stCam:not([hidden])),:has(#v-replay[data-tab=study])){--desk:clamp(320px,34vw,440px)}
+  body[data-view=replay]:not(.stBig) #stage{inset:var(--head) var(--desk) 0 0}
+  body:not(.stBig) .desk{inset:var(--head) 0 0 auto;width:var(--desk);height:auto}
+  body:not(.stBig) #stFit{right:calc(var(--desk) + 12px);bottom:12px}
+  body:not(.stBig) #stNote{left:calc(50% - var(--desk)/2);max-width:min(420px,calc(100% - var(--desk) - 24px))}
+  body.stBig[data-view=replay]{--desk:calc(130px + var(--foot))}
+  .stChips{flex-wrap:wrap;margin-right:0;padding-right:0}
+}
+/* With a whole screen to use, every tool is out at once */
+@media(min-width:900px) and (min-height:561px){
+  #v-replay header{justify-content:space-between}#v-replay header select{flex:0 1 320px;margin-right:auto}
+  .desk{padding:14px 18px;gap:16px}.stBig .desk{padding:8px 18px}
+  .stTabs,#v-replay #stStudy,#v-replay #stStudied{display:none}#v-replay .tray{display:block;flex:none;overflow:visible}
+  body:not(.stBig) .desk{overflow-y:auto}.stTop{position:sticky;top:-14px;z-index:4;background:var(--bg);margin:-14px -18px 0;padding:14px 18px 8px}
+  #v-replay .tray section,#v-replay #studyRun{display:grid;flex:none;overflow:visible}.tray section{padding-bottom:22px}.tray h3{display:block;font-size:17px}
+  .stRowOf{flex-direction:column;align-items:stretch;gap:6px}#v-replay .grip{display:block}
 }
 /* The action camera panel covers the controls, never the picture. */
 #v-replay #stCam{inset:auto 0 0;width:auto;height:var(--desk);max-height:none;box-sizing:border-box;border-radius:0}
 #stCam[hidden]{display:none}
-.opt .setup{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:1;text-align:left;min-width:0}.opt .setup b{flex:none}
 @media(min-width:900px),(orientation:landscape) and (max-height:560px){#v-replay #stCam{inset:var(--head) 0 0 auto;width:var(--desk);height:auto}}
-#studyRun{background:#182126;border:1px solid #364850;border-radius:12px;padding:10px 12px;min-width:0}
-#studyRun summary{color:#fff;cursor:pointer;font-weight:700}
-#studyRun label,#studyRun select{display:block;width:100%;min-width:0;margin:8px 0;font-size:16px}
-#studyRun div{display:flex;gap:6px;flex-wrap:wrap}
-#studyRun button{flex:1;min-height:44px}
-#ghostHelp{font-size:13px;color:#c4d5dc;margin:4px 0}
-#stNumbers{display:block;white-space:pre-line;color:#8feaff;font:600 14px/1.6 system-ui;font-variant-numeric:tabular-nums}
-#stReport{font-size:14px;color:#ffd585;margin:6px 0 10px}
-#stReport:empty{display:none}
-#stFilm{display:grid;gap:8px}#stFilm label{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700}#stFilm select{flex:1;min-width:0;font-size:16px}
-.stGo{display:flex;gap:6px;flex-wrap:wrap}.stGo button{flex:1 1 auto;padding:6px 12px;font-size:14px}.stGo button:disabled{opacity:.45;cursor:default}
 .proofs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 14px}.proofs button{padding:0;min-height:0;overflow:hidden;border-radius:8px;background:var(--pale)}.proofs canvas{display:block;width:100%;height:100%}
 .shotBig{display:block;width:auto!important;max-width:100%;max-height:62dvh;margin:0 auto 8px;border-radius:8px}
-.seg[data-many=true]{display:grid;grid-template-columns:repeat(3,1fr)}
 #sheet .row:has(#stKeep){flex-wrap:wrap}#sheet .row:has(#stKeep)>*{flex:1 1 auto;white-space:nowrap;text-align:center}

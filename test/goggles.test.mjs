@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import * as T from '../public/vendor/three-0.170.0.module.min.js';
 import '../public/wardrobe.js';
 import {tintOf,makeGoggles} from '../public/goggles.js';
+import {makeLens} from '../public/views.js';
 import {SUN} from '../public/mountain.js';
 const lensesIn=f=>[...fs.readFileSync(new URL('../public/'+f,import.meta.url),'utf8').matchAll(/lens: '(#[0-9a-f]{6})'/g)].map(m=>m[1]);
 
@@ -47,4 +48,42 @@ test('The goggle mask and replay aperture use separate shader uniforms',()=>{
   const src=fs.readFileSync(new URL('../public/views.js',import.meta.url),'utf8');
   assert.doesNotMatch(src,/uniform float [^;]*\bopen\b/);
   assert.match(src,/uniforms\.aperture\.value/);
+});
+
+/* A stand-in for the renderer. It hands over every lens shader, and can turn one down the way a phone's graphics card might. */
+const screenOf=refuse=>{
+  const seen=[], props=new Map();
+  return {seen,shadowMap:{autoUpdate:true},capabilities:{maxSamples:4},target:null,direct:0,
+    properties:{get:m=>props.get(m)||{}},getDrawingBufferSize:v=>v.set(90,160),getRenderTarget(){return this.target;},setRenderTarget(t){this.target=t;},
+    render(s){const m=s.children[0]?.material;if(m?.isShaderMaterial){seen.push(m);props.set(m,{currentProgram:{diagnostics:refuse?.(m)?{runnable:false}:undefined}});}else if(!this.target)this.direct++;}};
+};
+const hill=new T.Scene(), worn={o:{},me,every:1,moving:true}, soft={grade:'film',soft:true,focus:5};
+test('No lens shader names the same thing twice, or uses something it is never given',()=>{
+  const gl=screenOf(), lens=makeLens(gl);
+  lens(hill,eye,1);lens(hill,eye,1);lens(hill,eye,1,[],1/60,false,worn);lens(hill,eye,1,[],1/60,false,null,soft);
+  const kinds=new Set(gl.seen);assert.equal(kinds.size,3);
+  for(const m of kinds){
+    const on=Object.keys(m.defines), stack=[], names=[];
+    for(const line of m.fragmentShader.replace(/\/\*[\s\S]*?\*\//g,'').split('\n').map(l=>l.replace(/\/\/.*/,''))){
+      const d=line.match(/^\s*#ifdef (\w+)/);if(d){stack.push(on.includes(d[1]));continue;}
+      if(/^\s*#endif/.test(line)){stack.pop();continue;}
+      if(stack.includes(false))continue;
+      const u=line.match(/^\s*uniform\s+(?:(?:highp|mediump|lowp)\s+)?\w+\s+([^;]+);/);
+      if(u)names.push(...u[1].split(',').map(n=>n.trim().replace(/\[.*/,'')));
+    }
+    assert.ok(names.length>8);
+    assert.deepEqual(names.filter((n,i)=>names.indexOf(n)!==i),[],on+' names a uniform twice');
+    for(const n of names)assert.ok(n in m.uniforms,n+' is never set');
+  }
+});
+test('If a phone turns the goggle shader down, first person still draws the hill',()=>{
+  const gl=screenOf(m=>'GOGGLES' in m.defines), lens=makeLens(gl), warn=console.warn;console.warn=()=>{};
+  try{
+    lens(hill,eye,0,[],1/60,false,worn);assert.equal(gl.direct,1,'the first picture');
+    lens(hill,eye,0,[],1/60,false,worn);assert.equal(gl.direct,2);assert.equal(gl.seen.length,1,'not tried again');
+    lens(hill,eye,1,[],1/60,false,worn);assert.equal(gl.seen.at(-1).defines.GOGGLES,undefined,'the blur still works');
+  }finally{console.warn=warn;}
+});
+test('The goggle shader never raises a number that can be negative to a power',()=>{
+  assert.doesNotMatch(fs.readFileSync(new URL('../public/goggles.js',import.meta.url),'utf8'),/pow\(p\./);
 });
