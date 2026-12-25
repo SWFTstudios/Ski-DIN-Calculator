@@ -319,9 +319,15 @@ export function makeRider(o) {
         : at(s * (R.sh + (.03 + .05 * flap + .18 * flap * flap) * H), L.torso * (.28 + .1 * flap + .36 * flap * flap) + uneven * .03 * H, (.2 - .1 * flap * flap + uneven * .025) * H);
       // On the nose the arms go out wide for balance, one ahead and one trailing, with the elbows up.
       const out = nose.fold * stand * (1 - clamp(p.reach || 0)); if (out) to.lerp(at(s * R.sh * 1.12, L.torso * .88, 0).add(swingD.set(s * .255 * H, (-.075 + .035 * s) * H, (.03 + .05 * s) * H)), out);
-      if (back_) to.lerp(s * (p.over || 1) > 0 ? at(s * (R.sh + (.1 + .06 * flap) * H), L.torso * .4, -.25 * H) : at(s * (R.sh + (.05 + .09 * flap) * H), L.torso * .38, .17 * H), back_ * .9 * (1 - out)); // riding backwards: that shoulder opens and its arm goes out behind you, where you are headed
+      if (back_) to.lerp(s * (p.over || 1) > 0 ? at(s * (R.sh + (.08 + .055 * flap) * H), L.torso * .16, -.21 * H) : at(s * (R.sh + (.05 + .09 * flap) * H), L.torso * .38, .17 * H), back_ * .9 * (1 - out)); // riding backwards: that shoulder opens and its arm goes out behind you, where you are headed
       // A hanging arm points at the ground, not along the back, however far the rider is folded over.
       if (p.hang) to.lerp(at(s * R.sh * 1.12, L.torso * .88, 0).add(swingD.set(s * ((board && s === front ? .05 : .09) + .25 * (p.spread || 0)) * H, (-.272 + .16 * (p.spread || 0)) * H, (!board ? .07 + s * .02 : s === front ? .06 : .015) * H)), p.hang);
+      if (p.drape || p.sweep) {
+        const bias = s * (p.drape || 0), sweep = s * (p.sweep || 0);
+        to.y += H * (.075 * bias - .034 * sweep);
+        to.z += H * (.083 * bias + .055 * sweep);
+        to.x += s * H * (.042 * Math.abs(bias) + .034 * Math.abs(sweep));
+      }
       if (p.throw) { to.y += s * p.throw * .13 * H; to.x += s * .03 * H * Math.abs(p.throw); to.z -= s * p.throw * .06 * H; }
       if(p.counter){
         to.y+=s*p.counter*.11;
@@ -382,7 +388,7 @@ export function makeRider(o) {
     const lit = new Set(part === 'head' ? HEAD : part === 'ankles' ? cuffs.flatMap(c => c.children) : []); [...HEAD, ...cuffs.flatMap(c => c.children)].forEach(m => { m.userData.own ||= m.material; if (lit.has(m)) { m.material = mats['lit' + m.id] ||= Object.assign(m.userData.own.clone(), { emissive: new THREE.Color('#ffd400') }); } else m.material = m.userData.own; });
   }
   // Seen from inside the helmet, the head, neck and hood are out of the way.
-  function inside(on, near = 9) { head.visible = !on; within.value = on ? near : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
+  function inside(on) { head.visible = !on; within.value = on ? 1 : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
   /* Lets the clothes feel the ride. Call once a frame after posing: it works out the speed and the spin from how the rider moved. */
   const was = { p: V(), q: new THREE.Quaternion(), on: false, vy: 0, load: 1 }, spun = new THREE.Quaternion();
   function cloth(dt) {

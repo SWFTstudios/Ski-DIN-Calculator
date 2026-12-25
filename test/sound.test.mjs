@@ -39,3 +39,13 @@ test('Slope sounds never use a media element, which would stop music from anothe
   const code=readFileSync(new URL('../public/sound.js',import.meta.url),'utf8').replace(/\/\*[^]*?\*\//g,'');
   assert.doesNotMatch(code,/new Audio\(|createElement|MediaElement|MediaStream/);assert.match(code,/'ambient'/);
 });
+test('Edge pitch follows load and a pop off steel rings just once',()=>{
+  const turn={v:13,edge:.8};
+  assert.ok(at({...turn,load:1.7}).carveHz>at({...turn,load:.5}).carveHz);
+  assert.ok(at(turn).carveHz>at({...turn,board:true}).carveHz);
+  const rail=keep({surface:'rail',rail:{}}), air={surface:'air',popped:true,v:13,vy:4,airTime:.01};
+  assert.deepEqual(events(rail,air).map(x=>x[0]),['railOff']);
+  assert.ok(events(rail,air)[0][1]>events(rail,{...air,popped:false})[0][1]);
+  assert.deepEqual(events(keep(air),air),[]);
+  assert.deepEqual(events(keep({surface:'box',rail:{box:true}}),{surface:'snow',v:8}).map(x=>x[0]),['boxOff']);
+});

@@ -37,7 +37,7 @@ export function mix(p,env){
     rush:near*.34*clamp((pace-6)/24,0,1.2)**2, rushHz:900+pace*46,
     glide:touch*.42*go**.8*(1-.45*soft)*(1-.35*wet), glideHz:(p.board?1050:1650)*lerp(1,.45,soft)*lerp(1,.55,wet)*(1+.35*hard)*(.75+.35*go),
     grit:touch*.5*go*(.35+.65*hard+.3*edge)*(1-.8*soft)*(1-.8*wet), gritRate:.55+v/26,
-    carve:touch*.75*edge**1.3*clamp(v/14,0,1.25)*(1-.5*soft)*(1-.4*wet), carveHz:(p.board?2100:3000)*lerp(1,.5,Math.max(soft,wet))*(1+.4*hard),
+    carve:touch*.88*edge**1.3*clamp(v/14,0,1.25)*(1-.5*soft)*(1-.4*wet), carveHz:(p.board?1850:2550)*(.68+.36*edge+.24*go+.12*touch)*lerp(1,.5,Math.max(soft,wet))*(1+.4*hard),
     scrape:touch*.95*sliding*(1-.35*soft)*(1+.35*hard), scrapeHz:(p.board?800:1150)*lerp(1,.55,Math.max(soft,wet))*(1+.7*hard),
     plume:touch*.6*soft*go*(.45+.55*edge+.4*sliding),
     slush:touch*.95*wet*clamp(v/12,0,1.2)**.7*(.5+.4*edge+.5*sliding), slushRate:.7+v/40,
@@ -56,9 +56,11 @@ export function events(was,p){
   if((p.down||0)>was.down+.3)out.push(['fall',clamp(p.v/12,.4,1)]);
   if(was.surface==='air'&&now.surface==='snow'&&p.airTime>.1)out.push(['land',clamp((p.impact||0)*clamp(p.airTime/.5,.3,1),.08,1)]);
   if(!slid(was.surface)&&slid(now.surface))out.push([p.rail?.box?'box':'rail',clamp(((p.load||1)-1)*.6+.4,.35,1)]);
-  if(now.surface==='air'&&was.surface!=='air'&&p.airTime<.2){
-    if(slid(was.surface))out.push([was.box?'boxOff':'railOff',.5]);
-    else if(p.popped)out.push(['pop',clamp((p.vy||0)/5,.35,1)]);
+  if(slid(was.surface)&&!slid(now.surface)){
+    const kick=now.surface==='air'&&p.popped?clamp((p.vy||0)/5)*.42:0;
+    out.push([was.box?'boxOff':'railOff',clamp(.27+p.v/55+kick)]);
+  }else if(now.surface==='air'&&was.surface!=='air'&&p.airTime<.2){
+    if(p.popped)out.push(['pop',clamp((p.vy||0)/5,.35,1)]);
   }
   if(now.foot&&was.foot&&now.step!==was.step)out.push(['step',p.run?.8:.5]);
   if(was.fix&&!now.fix)out.push(['click',.7]);
@@ -147,7 +149,7 @@ export function makeDesk(ctx,out=ctx.destination){
     fall(t,k,s){for(let i=0;i<5;i++){const at=t+i*(.1+.05*R()),g=k*.8**i;tone(at,{hz:80,end:45,gain:.55*g,fall:.1});puff(at,{sound:'pink',hz:900*(1-.4*s.soft),gain:1.1*g,fall:.2,end:260});}puff(t,{sound:'crackle',type:'highpass',hz:700,gain:.7*k,fall:.8});},
     rail(t,k){bars(t,k*.2,[[416,1,.22],[1127,.8,.3],[2183,.55,.22],[3541,.3,.14]]);puff(t,{hz:3800,gain:.5*k,fall:.05});tone(t,{hz:140,end:80,gain:.4*k,fall:.06});},
     box(t,k){tone(t,{hz:150,end:88,gain:.75*k,fall:.11});puff(t,{sound:'pink',type:'bandpass',hz:620,q:1.4,gain:1.3*k,fall:.09});},
-    railOff(t,k){bars(t,k*.13,[[416,1,.4],[1127,.7,.45],[2183,.4,.3]]);},
+    railOff(t,k){puff(t,{type:"bandpass",hz:3200,q:1.1,gain:.68*k,fall:.047,end:950});tone(t,{hz:210,end:95,gain:.34*k,fall:.055});bars(t,k*.13,[[416,1,.4],[1127,.7,.45],[2183,.4,.3]]);},
     boxOff(t,k){tone(t,{hz:130,end:95,gain:.4*k,fall:.07});},
     step(t,k){puff(t,{sound:'crackle',type:'bandpass',hz:1500+R()*500,q:.6,gain:1.5*k,rise:.02,fall:.13});puff(t,{sound:'pink',hz:300,gain:.6*k,fall:.06});},
     click(t,k){for(const [d,g] of [[0,.7],[.07,1]]){bars(t+d,.16*k*g,[[1720,1,.03],[2960,.8,.025]]);puff(t+d,{type:'highpass',hz:1800,gain:.35*k*g,fall:.025});}}

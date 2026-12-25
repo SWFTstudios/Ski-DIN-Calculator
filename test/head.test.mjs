@@ -112,3 +112,24 @@ test('Action cameras on the helmet follow the same neck, through switch, spins, 
     assert.ok(Math.abs(f.at(-1).total-eye.at(-1).total)<20,mount+' '+name+' ends '+f.at(-1).total.toFixed()+'°, first person '+eye.at(-1).total.toFixed()+'°');
   }
 });
+test('Switch keeps both ski tails low in portrait and landscape and restores the rider after a camera cut',()=>{
+  for(const aspect of [1.7,.47]){
+    const r=makeRider({sport:'ski',poles:true}),cam=new T.PerspectiveCamera(aspect<1?96:80,aspect,.05,900);
+    const p=Object.assign(spawn(hill,50,0),{v:13,going:true,heading:Math.PI,yaw:Math.PI}),mem=eyes();
+    for(let i=0;i<90;i++){
+      advance(p,hill,1/60);animateRide(p,r,hill);
+      firstPerson(cam,r,p,hill,makeLook(),mem,1/60,true);
+    }
+    assert.equal(r.head.visible,false);
+    const tails=[];
+    for(const m of r.kit){
+      m.geometry.computeBoundingBox();
+      const z=m.geometry.boundingBox.min.z;
+      if(z<-.6)tails.push(m.localToWorld(new T.Vector3(0,0,z)).project(cam));
+    }
+    assert.equal(tails.length,2);
+    for(const q of tails)assert.ok(Math.abs(q.x)<1&&q.y> -1&&q.y<-.6&&q.z<1);
+    r.inside(false);assert.equal(r.head.visible,true);
+    r.dispose();
+  }
+});

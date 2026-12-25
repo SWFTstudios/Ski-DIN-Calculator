@@ -95,7 +95,7 @@ export function chase(view,p,course,ground,x,lastAir,look,tall,steady=false,trai
 /* Through the goggles, live. The head is the rider's own (neck.js), so the view turns when it does and never further.
    Landings and snow chatter are the same as in the trick lessons. */
 const V=(...a)=>new T.Vector3(...a), X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(), to=V(), spine=V(), chest=V(), q=new T.Quaternion(), eye=new T.Quaternion(), AROUND=new T.Quaternion().setFromAxisAngle(Y,Math.PI);
-export const eyes=()=>({glance:null,down:0,air:false,t:0,hit:null});
+export const eyes=()=>({glance:null,tails:null,down:0,air:false,t:0,hit:null});
 export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   dt=Math.max(0,dt);
   const air=p.surface==='air'&&!p.slip, bend=Math.atan(course.bend(p.s));
@@ -108,12 +108,15 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   mem.glance=ease(mem.glance??glance,glance,9,dt);
   const neck=p.foot?look.a:clamp(p.neck+mem.glance+look.a,-REACH-.45,REACH+.45);
   const behind=p.foot?0:T.MathUtils.smoothstep(Math.abs(p.neck),1.8,2.4);
+  // A landscape lens needs more downward pitch to catch the tails while riding switch.
+  const tails=!r.board&&!air?.17*behind*T.MathUtils.smoothstep(cam.aspect,.62,1.4):0;
+  mem.tails=ease(mem.tails??tails,tails,8,dt);
   const tilt=p.foot?0:Math.atan(course.pitch(p.s+3)), over=Math.abs(p.pitch);
   mem.down=ease(mem.down,(air?-.34:p.foot?-.14:-.27)+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
   if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));
   else if(!steady)eye.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.34:-p.edge*.85)*.32));
-  eye.multiply(q.setFromAxisAngle(Y,(p.foot?0:p.yaw+front(p))+neck)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down-.12*behind+look.e));
+  eye.multiply(q.setFromAxisAngle(Y,(p.foot?0:p.yaw+front(p))+neck)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down-.12*behind-mem.tails+look.e));
   cam.quaternion.copy(eye);
   r.head.updateWorldMatrix(true,false);
   cam.position.copy(r.head.localToWorld(to.set(0,.005*r.H,.074*r.H)));
@@ -121,9 +124,9 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   const m=r.head.parent.matrixWorld;to.set(0,0,-1).applyQuaternion(eye);
   const k=T.MathUtils.smoothstep(chest.set(0,0,1).transformDirection(m).angleTo(to),.9,1.8)*r.H;
   // Looking right behind it leans off that shoulder instead. Helmet footage of people skiing switch shows the same things low in one corner:
-  // the shoulder, that arm held out, the glove with its pole, and the tails of the skis.
+  // the arm held out, the glove with its pole, and the tails of the skis.
   cam.position.addScaledVector(to,.15*(1-behind)*k).addScaledVector(spine.set(0,1,0).transformDirection(m),T.MathUtils.lerp(.13,.12,behind)*k).addScaledVector(axis.set(1,0,0).applyQuaternion(eye),-.14*r.H*behind*Math.sign(p.neck));
-  r.inside(true,behind>.01?T.MathUtils.lerp(.9,.12,behind):9); // your back comes into view with it
+  r.inside(true); // Keep the same mask through switch, including during replay cuts.
   if(!steady){
     cam.position.y+=p.ripple*.42;
     cam.rotateZ(clamp(p.runners[0].y-p.runners[1].y,-.02,.02)*.19);

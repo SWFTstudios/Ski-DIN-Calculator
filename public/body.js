@@ -226,7 +226,12 @@ transformed.y=mix(transformed.y,max(vRest.y,(-.05+.4*vRest.y))*tall,up_);if(posi
   transformed+=vec3(transformed.z,0.,-transformed.x)*air.y*loose*.07;transformed.y+=air.z*(loose*.028+skirt*.03*tall); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + CLOTH)
       .replace('#include <color_fragment>', `#include <color_fragment>
-if(within>0.&&length(vViewPosition)<within&&vCloth>0.&&vWear.z<.93&&vRest.y>-.02)discard; // your own chest never blocks the helmet view
+// Mask the jacket in bind space, including the hanging hem. Only the
+// outer sleeve survives, even when the shoulder twists behind the lens.
+if(within>0.){
+  bool sleeve=vWear.z>.93&&vWear.x>.35&&abs(vRest.x)>.16;
+  if((vCloth>0.&&!sleeve)||length(vViewPosition)<.14*tall)discard;
+}
 float lift=drape(),edge=fwidth(vCloth)*.75+.0001;float over_=smoothstep(-edge,edge,vCloth);
 diffuseColor.rgb*=mix(over_<1.?lowOf():vec3(0.),over_>0.?topOf():vec3(0.),over_)*tone*mix(1.,.42,clamp(lineAt,0.,1.));
 diffuseColor.rgb*=.93+.14*n3(vRest*420.);`)
