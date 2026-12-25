@@ -200,7 +200,8 @@ function chooseStop(p,dt){
 }
 function swish(p){p.check=SWISH;p.slashSide=sideways(p);}
 // Steer to pick the side. Carry on round if you are already turning. Otherwise it is the other side from last time.
-const sideways=p=>Math.abs(p.move)>.2?Math.sign(p.move):Math.abs(p.turn)>.15?Math.sign(p.turn):-p.slashSide;
+// Riding backwards on skis, you swing them round to the side you are already looking over, so your eyes never leave the hill.
+const sideways=p=>!p.board&&Math.cos(p.heading)<0&&p.neck?Math.sign(p.neck):Math.abs(p.move)>.2?Math.sign(p.move):Math.abs(p.turn)>.15?Math.sign(p.turn):-p.slashSide;
 // In the air, on steel or on foot there is nothing to brake against.
 function endStop(p,dt){p.stopping='';p.check=p.pullTime=p.pullMost=0;p.slash=follow(p.slash,0,12,dt);p.plow=follow(p.plow,0,12,dt);p.sink=follow(p.sink,0,9,dt);p.soft=follow(p.soft,0,4,dt);}
 // Which way the equipment points, measured from where it would be if you let it run. Boards always stop on the heels, facing down the hill.
@@ -1032,11 +1033,12 @@ export function animateRide(p,r,course){
   const touch=r.o.poles&&!board&&!air&&!rail&&back<.5&&!tuck?clamp(Math.abs(m.to)-.35,0,1)*Math.exp(-(((p.edge+Math.sign(m.to)*.12)/.3)**2))*clamp((p.v-3)/3,0,1):0;
   const pose={
     crouch:p.flex+breath+.2*sit, arms:p.arm+breath+.03*drift+(rail?.5*Math.abs(p.tip):0)+.4*sit-.4*tight,wide:rail?1:.42+.65*Math.abs(stride)+wedge*1.5,
-    edge:toe,back,sway:board?0:-stride*.1,plant:[m.to>0?touch:0,m.to<0?touch:0],hipX:board?.006*drift:stride*.085+.009*drift+(rail?p.tip*.05:0)-lean*.03*way,wedge:wedge*.36,
-    skate:stride,footZ:[stride*.21-.07*back,-stride*.21+.07*back],lift:[0,0],
-    push:r.o.poles?push:0,beat,lean:.28*tuck+.3*over+.1*push-Math.min(.22,Math.abs(snap)*1.1),shift:0,tuck,swing:m.swing,
+    edge:toe,back,sway:board?0:-stride*.1,plant:[m.to>0?touch:0,m.to<0?touch:0],hipX:board?.006*drift:stride*.085+.009*drift+(rail?p.tip*.05:0)-lean*.03*way,wedge:wedge*.36*way, // going backwards the tails lead, so they come together and the tips open
+   
+    skate:stride,footZ:[stride*.21*(1-.6*back),-stride*.21*(1-.6*back)],lift:[0,0],
+    push:r.o.poles?push:0,beat,lean:.28*tuck*(1-.45*back)+.3*over+.1*push-Math.min(.22,Math.abs(snap)*1.1),shift:0,tuck,swing:m.swing,
     // The upper body stays taller than the skis in a turn and counters a wobble on a rail.
-    tilt:rail?p.tip*.42:board?lean*.25*side:lean*.62*way-stride*.17-.02*drift, twist:board?0:rail?-.78*Math.sin(p.yaw):(.5*back-(p.turn*.45+stride*.16)*(1-back))+.035*drift,
+    tilt:rail?p.tip*.42:board?lean*.25*side:lean*.62*way-stride*.17-.02*drift, twist:board?0:rail?-.78*Math.sin(p.yaw):(.5*back-p.turn*.45*(1-.25*back)-stride*.16*(1-back))+.035*drift*(1+back),
     look:.09*gaze+(board?side*1.05:rail?-.72*Math.sin(p.yaw):Math.cos(p.heading)<0?1.2:clamp(p.rate*.32,-.5,.5)),
     holds:p.holds,tweak:m.tweak,bone:p.bone*p.bone*(3-2*p.bone),float:p.reach,reach:over
   };
@@ -1093,7 +1095,7 @@ export function animateRide(p,r,course){
   const dig=across*(board?.4:.64)*clamp(p.v/7,.3,1), swim=p.sink*.22*Math.sin(p.sway*1.35)*clamp(p.v/8,0,1);
   if(!board&&across>.001){
     const round=Math.sign(p.slash)*(Math.cos(p.heading)<0?-1:1);
-    pose.wide+=.18*across;pose.twist-=.62*stop*(1-back);pose.lean+=.1*across;pose.arms+=.3*across;pose.flare=Math.max(pose.flare||0,.55*across);
+    pose.wide+=.18*across;pose.twist-=.62*stop*way;pose.lean+=.1*across;pose.arms+=.3*across;pose.flare=Math.max(pose.flare||0,.55*across);
     pose.footZ[0]+=.07*round*across;pose.footZ[1]-=.07*round*across; // the uphill ski leads
   }
   if(!air&&course){
@@ -1157,10 +1159,13 @@ export function animateRide(p,r,course){
     pose.footZ[0]+=lead;pose.footZ[1]-=lead;
     pose.lift[0]+=.054*fold;
     // Boots together, the legs swing from side to side as one under a chest that stays upright and faces down the hill.
-    pose.hipX+=.085*edge*way*(1-.6*back);
-    pose.tilt+=.22*lean*way*carve*(1-back);pose.lean-=.14*(1-back)*carve*Math.max(deep*.6,Math.min(1,Math.abs(m.to)));
-    pose.wide+=.3*deep*(1-back);
-    pose.crouch+=(.1*deep-.1*change)*(1-back)+.18*fold+.055*lock;
+    // Backwards, the foot under the shoulder you look over sits back a little, which lets the hips and chest open that way.
+    const open=Math.sign(p.neck||1)*back*(1-wedge)*(1-across)*free;
+    {const step=(.085+.02*drift)*open*(1-.5*deep);pose.footZ[0]-=step;pose.footZ[1]+=step;}pose.twist+=.2*open;pose.arms+=(.3*deep+.45*wedge)*back;pose.turnBack=late*way;
+    pose.hipX+=.085*edge*way*(1-.3*back);
+    pose.tilt+=.22*lean*way*carve*(1-.45*back);pose.lean-=.14*(1-back)*carve*Math.max(deep*.6,Math.min(1,Math.abs(m.to)));
+    pose.wide+=.3*deep*(1-.4*back);
+    pose.crouch+=(.1*deep-.1*change)*(1-.5*back)+.18*fold+.055*lock;
     pose.twist-=.13*(late+(edge-late)*back)*way+.09*fold;
     pose.drape=.4*fold-.54*lateral*lock;
     // Hands: with poles, both out in front and level with the hill. Without, low and loose, the inside one back and the outside one round in front.
@@ -1174,7 +1179,7 @@ export function animateRide(p,r,course){
   pose.hang+=(1-pose.hang)*.36*lock;
   applyBody(p,pose);
   // The arms balance a slide or a flight one way and a carve another, so that habit rests while you turn.
-  pose.balance*=1-.85*carve*(1-back);
+  pose.balance*=1-.85*carve;
   // Style comes last: tall and loose on the snow, quiet in the air, deep and unhurried on the landing.
   const now=moment(p);m.style??=now.w;
   if(gone>0)m.style+=(now.w-m.style)*(1-Math.exp(-12*Math.min(.1,gone/(2.8+p.v*.15))));
