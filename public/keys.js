@@ -20,7 +20,7 @@ const KEYS={
     ['In the air',[['A / D','Spin left / right'],['W / S','Front flip / backflip'],['S + A / D','Cork'],['W + A / D','Bio'],['Q / E','Rodeo left / right. Add W for a misty'],['Q / E, then A / D','Keep turning for a 720 or 900. Spin first for a flatspin'],['Arrows','Grab. Hold two for the corners'],['Shift, or tap twice','The bigger version of that grab'],['Space, held','No-hands grab: '+(board?'shifty':'spread eagle')]]],
     ['On rails and boxes',[['A / D','Keep your balance'],['W / S','Press the nose / tail'],['Space + W / S','Press and use A / D to butter. Your hips keep the balance'],['Lift Space + A / D','Pop and turn. With assists, swap mid-rail or spin out near the end'],['Pretzel','Reverse the last turn for a 270 out'],['K-Fed','On skis, front swap through downhill, then reverse for a 270 out'],['Arrows','Pop off into a grab']]],
     ['Standing still',[['B','Buckle or loosen your boots'],['F',board?'Unstrap, or strap back in':'Step out of your skis, or click back in'],['WASD','Walk, once you are out. Shift runs']]],
-    ['Camera',[['1 2 3 4','First person, near, middle, far'],['5','Action cam: GoPro, DJI and Insta360 lenses and mounts'],['V','Action cam settings'],['C','Next camera'],['Drag','Look around'],['Arrows','Look around while standing or walking']]],
+    ['Camera',[['1 2 3 4','First person, near, middle, far'],['5','Action cam: GoPro, DJI and Insta360 lenses and mounts'],['V','Action cam settings'],['C','Next camera'],['Right mouse','Hold to crouch, release to pop. Drag to grab.'],['Drag','Look around'],['Arrows','Look around while standing or walking']]],
     ['Ride',[['P or Esc','Pause'],['R','Back to the top'],['L','Start or stop recording your line'],['H','This list']]]
   ]
 };
@@ -84,4 +84,15 @@ function makeKeys(act){
     }
   };
 }
-if(typeof module!=='undefined')module.exports={KEYS,makeKeys};
+// Unit circle shared by mouse gestures and both pads. Remove drift near
+// centre and ease in the first part of a carve for fine rail approaches.
+function thumbAxes(dx,dy,radius,curve='normal'){
+  const length=Math.hypot(dx,dy);
+  if(length<=radius*.12)return [0,0];
+  const u=Math.min(1,(length/radius-.12)/.88);
+  const power=curve==='soft'?1.7:curve==='quick'?.76:1.16;
+  const scale=u**power/length;
+  const x=dx*scale,y=-dy*scale;
+  return [Math.abs(dx)<.13*length?0:x,Math.abs(dy)<.13*length?0:y];
+}
+if(typeof module!=='undefined')module.exports={KEYS,makeKeys,thumbAxes};

@@ -31,8 +31,12 @@ export function spawn(course,s=0,x=0){
     low:false,lowTime:0,crouch:0,way:0,combo:0,noseReady:true,resume:false,from:[0,0],
     done:false,time:0,stats:{top:0,air:0,drop:0,tricks:0,rails:0,best:0,bestName:'',falls:0}};
 }
+// A system gesture can take just the trick thumb. Never spring on cancel.
+export function cancelTrick(p){
+  Object.assign(p,{padPressure:0,flick:false,gripTimer:0,weight:0,hand:0,held:false,buffer:0,grip:null,sector:null,spent:false,carry:false,low:false,way:0,combo:0,resume:false});
+}
 export function neutral(p){
-  Object.assign(p,{windup:null,pressure:0,padPressure:0,flick:false,gripTimer:0,move:0,gas:0,weight:0,hand:0,held:false,buffer:0,grip:null,sector:null,spent:false,carry:false,low:false,way:0,combo:0,resume:false});
+  cancelTrick(p);Object.assign(p,{windup:null,pressure:0,move:0,gas:0});
 }
 // Track the approach separately from spin. A goofy rider faces camera left.
 // Frontside/backside describes the approach, including when riding switch.

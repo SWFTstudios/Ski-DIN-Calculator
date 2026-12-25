@@ -3,7 +3,7 @@
 import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
-import {spawn,advance,animateRide,neutral,release,loadPad,doubleTap,pilot,buckle,bindings} from './freeride.js';
+import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings} from './freeride.js';
 import {VIEWS,makeLook,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCourse,RUNS} from './course.js';
@@ -316,6 +316,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
     grabTable(board){const {rest,ring}=dial(board),n=id=>grabInfo(board,id).name,row=(arrow,[a,b])=>[arrow,n(a),a===b?'':n(b)];return [...ring.map((r,i)=>row('↑↗→↘↓↙←↖'[i],r)),row('Hold',rest)];},
     load(x,y,tweak){if(running)loadPad(P,x,y,course,tweak);},
     release(){if(mode==='ride' && running) release(P,course);},
+    cancelHand(){cancelTrick(P);},
     cancel(){neutral(P);gaze.x=gaze.y=0;},
     focus(part) { if (part && part !== focus) { orbit.a = me?.board ? -.9 : .3; orbit.v = 0; } focus = part; if (!running) once(); }, // the wardrobe looks closer at the head or the feet
     show() { mode = 'show'; focus = ''; dressed(); me?.show(lit = ''); if (me) hill.add(me.root, me.shadow); clearDemo(); speed = 1; hideBots(); orbit.a = me?.board ? -.9 : .45; snap = true; if (!running) once(); },
