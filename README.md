@@ -1,4 +1,4 @@
-# Laps (working name)
+# STEEZ!
 
 A phone-first web app for skiers and snowboarders. Live at https://ski-din-calculator.elombe.workers.dev
 
@@ -57,6 +57,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | File | What it does |
 | --- | --- |
 | `public/home.html`, `home.css`, `home.js` | The landing page. Its data, `homedata.js` and `homejump.js`, is made by `tools/landing` |
+| `tools/brand/make.js` | Draws the app icons, the favicon and the link picture from a still of the game |
 | `site/media/` | The landing page's film and pictures, kept in the `laps-clips` bucket under `landing/` so they don't count towards the Worker's size. After changing one, run `tools/landing/upload.sh --remote` |
 | `public/tricks.js` | Trick library, attributes and levels. One line per trick. |
 | `public/find.js` | Search, filters and sort orders. Works out each trick's type and obstacle from its line in `tricks.js`, so new tricks file themselves |

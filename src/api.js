@@ -11,7 +11,7 @@ const sha = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder
 const sixDigits = () => { const b = new Uint32Array(1); do crypto.getRandomValues(b); while (b[0] >= 4294000000); return String(b[0] % 1e6).padStart(6, '0'); };
 const cookie = (v, age) => ({ 'set-cookie': `${COOKIE}=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}` });
 const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
-const RESERVED = new Set(['admin', 'administrator', 'support', 'help', 'laps', 'official', 'staff', 'moderator', 'security', 'root', 'me', 'api']);
+const RESERVED = new Set(['admin', 'administrator', 'support', 'help', 'laps', 'steez', 'official', 'staff', 'moderator', 'security', 'root', 'me', 'api']);
 
 const parse = d => { try { return d ? JSON.parse(d) : null; } catch { return null; } };
 const mine = u => ({ id: u.id, email: u.email, handle: u.handle, public: !!u.public, held: !!u.held, owner: u.role === 'owner', rev: u.rev, data: parse(u.data) });
@@ -37,9 +37,9 @@ export function publicProfile(u) {
 
 async function sendMail(env, to, link, code) {
   await env.EMAIL.send({
-    from: { email: env.MAIL_FROM, name: 'Laps' }, to, subject: `${code} is your Laps sign-in code`,
-    text: `Sign in to Laps\n\nOpen this link:\n${link}\n\nOr type this code in the app: ${code}\n\nUsing Laps from your home screen? Use the code.\n\nBoth work once and stop after 15 minutes. If you didn't ask for this, ignore it.`,
-    html: `<div style="font-family:system-ui,sans-serif;max-width:440px;margin:auto;color:#101a3c;font-size:16px;line-height:1.5"><h1 style="font-size:24px">Sign in to Laps</h1><p><a href="${link}" style="display:inline-block;background:#1b46d1;color:#fff;padding:13px 24px;border-radius:10px;text-decoration:none;font-weight:600">Sign in</a></p><p>Or type this code in the app:</p><p style="font-size:32px;font-weight:700;letter-spacing:5px;margin:8px 0">${code}</p><p>Using Laps from your home screen? Use the code.</p><p style="color:#4d5777;font-size:14px">Both work once and stop after 15 minutes. If you didn’t ask for this, ignore it.</p></div>`
+    from: { email: env.MAIL_FROM, name: 'STEEZ!' }, to, subject: `${code} is your STEEZ! sign-in code`,
+    text: `Sign in to STEEZ!\n\nOpen this link:\n${link}\n\nOr type this code in the app: ${code}\n\nUsing STEEZ! from your home screen? Use the code.\n\nBoth work once and stop after 15 minutes. If you didn't ask for this, ignore it.`,
+    html: `<div style="font-family:system-ui,sans-serif;max-width:440px;margin:auto;color:#101a3c;font-size:16px;line-height:1.5"><h1 style="font-size:24px">Sign in to STEEZ!</h1><p><a href="${link}" style="display:inline-block;background:#1b46d1;color:#fff;padding:13px 24px;border-radius:10px;text-decoration:none;font-weight:600">Sign in</a></p><p>Or type this code in the app:</p><p style="font-size:32px;font-weight:700;letter-spacing:5px;margin:8px 0">${code}</p><p>Using STEEZ! from your home screen? Use the code.</p><p style="color:#4d5777;font-size:14px">Both work once and stop after 15 minutes. If you didn’t ask for this, ignore it.</p></div>`
   });
 }
 
