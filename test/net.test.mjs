@@ -4,6 +4,8 @@ import {makeRider} from '../public/rider.js';
 import {makeCourse,RUNS} from '../public/course.js';
 import {pack,open,makeInbox,BYTES} from '../public/net.js';
 const course=makeCourse(RUNS.laps);
+// The robot picks its lines and tricks by chance. The same dice every time, so the ride always has something of everything in it.
+let dice=7919;Math.random=()=>(dice=dice*16807%2147483647)/2147483647;
 function ride(board,seconds,each){
   const p=spawn(course,6,0);p.level='beginner';p.board=board;p.going=true;p.v=6;
   const mind={pace:14,lane:0,bag:[{},{spin:1,grab:2},{spin:-1,grab:6},{grab:4}]};

@@ -78,7 +78,7 @@ test('Before a jump the arrow waits for the lip, then grabs, however early you p
   for(const [early,tap] of [[1.4,false],[1,true],[.5,false],[.2,true]]){
     const {p,k,go,land}=rig({s:f.s+f.lip-40,x:f.x,v:13},mountain);p.y=mountain.height(p.s,p.x);p.grade=(mountain.height(p.s+.2,p.x)-mountain.height(p.s-.2,p.x))/.4;p.vy=p.v*p.grade;
     go(6,()=>p.surface==='snow'&&p.lipIn!==null&&p.lipIn<=early);k.press('ArrowRight');if(tap){go(.03);k.lift('ArrowRight');}
-    go(3,()=>p.surface==='air');const off=p.s-f.s-f.lip;assert.ok(Math.abs(off)<1.2,early+' left at '+off);land();assert.match(p.msg,/^Safety/);
+    go(3,()=>p.surface==='air');const off=p.s-f.s-f.lip;assert.ok(Math.abs(off)<1.2,early+' left at '+off);land();assert.match(p.msg,/^(Tweaked )?Safety/);
   }
 });
 test('An arrow on a rail pops off into the grab',()=>{

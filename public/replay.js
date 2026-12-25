@@ -1,7 +1,7 @@
 /* Records a ride as movement, not as pixels: every number, word and yes/no on the rider's state, up to 60 times a second.
    Played back, the same rider rides the same line, so a replay can be filmed from any camera at any speed.
    A minute takes about 2 MB. New fields in freeride.js are picked up by themselves as long as they are plain values, or a small object of plain values. */
-const SKIP=new Set(['capture','runners','holds','rail','stats','approach','missed','nextRail','railFlight','takeoff','grabs','chain','windup','swap']);
+const SKIP=new Set(['capture','runners','holds','rail','stats','approach','missed','nextRail','railFlight','takeoff','grabs','boned','chain','windup','swap']);
 const small=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const MOST=300; // seconds in one take
 
