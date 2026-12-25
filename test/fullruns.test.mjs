@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {PACKS} from '../src/packs.js';
 import {readFileSync} from 'node:fs';
 import {makeCourse,RUNS} from '../public/course.js';
 import {go,checkHill} from './fixtures/hills.mjs';
@@ -18,8 +19,9 @@ test('Killington keeps its superpipe walls, with nothing built between them',()=
 });
 test('The ground of every run is served, and none of it is loaded before that run is picked',()=>{
   const lands=readFileSync('src/lands.js','utf8'), sw=readFileSync('public/sw.js','utf8');
+  const away=Object.assign({},...Object.values(PACKS).map(p=>p.land)); // the resorts' ground comes from the bucket
   assert.ok(readFileSync('src/worker.js','utf8').includes('...Object.fromEntries(Object.entries(LANDS).map(([name, land]) => [`/land/${name}.js`, [land, JS]]))'));
-  for(const {land} of Object.values(RUNS))if(land)assert.ok(lands.includes(`import ${land} from '../public/land/${land}.js';`)&&lands.match(/LANDS = .*/)[0].includes(land),land);
+  for(const {land} of Object.values(RUNS))if(land)assert.ok(land in away||lands.includes(`import ${land} from '../public/land/${land}.js';`)&&lands.match(/LANDS = .*/)[0].includes(land),land);
   // Each is fetched when picked, so none may slow a first visit.
   assert.ok(!sw.includes("'/land/"));for(const f of ['course.js','ruka.js','world.js','hub.js'])assert.ok(!/(from|import\()\s*'\.\/land/.test(readFileSync('public/'+f,'utf8')),f);
 });

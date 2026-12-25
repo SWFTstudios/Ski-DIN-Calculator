@@ -7,6 +7,7 @@ import {execFile} from 'node:child_process';
 import {availableParallelism} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {makeCourse,loadRun,RUNS} from '../public/course.js';
+import {JOINS} from '../public/joins.js';
 import {spawn,advance} from '../public/freeride.js';
 const go=(c,s,x,v,level)=>{const p=Object.assign(spawn(c,s,x),{going:true,v,level,grade:c.pitch(s)});p.vy=v*p.grade/Math.hypot(1,p.grade);return p;};
 const steer=p=>{p.move=p.rail?Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46)):0;};
@@ -30,7 +31,7 @@ function trip(c){
   return null;
 }
 const key=f=>f.s+','+f.x;
-async function check(id){
+export async function check(id){
   await loadRun(id);const run=RUNS[id], c=makeCourse(run), out=misfits(c,makeCourse({...run,only:{features:[]}})).map(key);
   for(let i=0;i<20;i++){
     const now=makeCourse({...run,only:{features:c.features.filter(f=>!out.includes(key(f)))}}), bad=trip(now);if(!bad)return out;
@@ -42,7 +43,7 @@ const here=fileURLToPath(import.meta.url);
 if(process.argv[1]===here){
   if(process.argv[2])console.log(JSON.stringify(await check(process.argv[2])));
   else{
-    const left=Object.keys(RUNS).filter(k=>RUNS[k].legs), skip={}, file=new URL('../public/joins.js',import.meta.url), old=readFileSync(file,'utf8'), cut=old.indexOf('// Jumps and rails left out');
+    const left=Object.keys(RUNS).filter(k=>RUNS[k].legs&&k in JOINS), skip={}, file=new URL('../public/joins.js',import.meta.url), old=readFileSync(file,'utf8'), cut=old.indexOf('// Jumps and rails left out');
     const head=(cut<0?old.replace(/export const SKIP=.*\n/,''):old.slice(0,cut));writeFileSync(file,head+'// Jumps and rails left out\nexport const SKIP={};\n');
     await Promise.all(Array.from({length:availableParallelism()},async()=>{for(let id;id=left.shift();)await new Promise((ok,no)=>execFile(process.execPath,[here,id],(e,o)=>{if(e)return no(e);const list=JSON.parse(o);if(list.length)skip[id]=list;ok();}));}));
     writeFileSync(file,head+'// Jumps and rails left out of a way down, because you arrive too fast or too slow for them there. Made by tools/joins.mjs.\nexport const SKIP='+JSON.stringify(Object.fromEntries(Object.entries(skip).sort()))+';\n');
