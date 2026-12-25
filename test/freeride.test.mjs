@@ -99,7 +99,7 @@ test('Every direction of the grab dial connects, and a second tap changes it',()
 test('The thumb that popped slides straight into a grab, and grabs chain without lifting',()=>{
   const p=ride(park,{s:60,v:14.5});until(p,park,p=>p.lipIn!==null&&p.lipIn<.09);loadPad(p,0,0,park);until(p,park,p=>p.surface==='air',40);assert.equal(p.surface,'air');
   advance(p,park,.25);assert.equal(p.grabbed,'');push(p,7);advance(p,park,.35);push(p,4);advance(p,park,.35);until(p,park,p=>p.surface!=='air');
-  assert.match(p.msg,/^Mute to Blunt/);
+  assert.match(p.msg,/^(Tweaked )?Mute to (Tweaked )?Blunt/);
 });
 test('Resting on the pad in the air is a spread eagle, and landing with it does not pop',()=>{
   const p=air();loadPad(p,0,0,hill);advance(p,hill,.4);

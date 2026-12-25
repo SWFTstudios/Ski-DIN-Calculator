@@ -36,7 +36,7 @@ export function spawn(course,s=0,x=0){
     startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,buffer:0,cue:'',
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
     axis:0,lean:0,stretch:0,tweaked:false,loose:false,foot:false,kit:null,fix:null,run:false,view:0,stride:0,spinReady:true,flipReady:true,gasReady:true,gasWait:0,settling:false,left:1,tickN:0,popped:true,slip:false,windup:null,
-    grip:null,holds:{},grabs:[],sector:null,again:false,liftAt:-9,restFor:0,spent:false,carry:false,slide:0,
+    grip:null,holds:{},grabs:[],bone:0,boned:[],sector:null,again:false,liftAt:-9,restFor:0,spent:false,carry:false,slide:0,
     low:false,lowTime:0,crouch:0,way:0,combo:0,noseReady:true,resume:false,from:[0,0],
     done:false,time:0,stats:{top:0,air:0,drop:0,tricks:0,rails:0,best:0,bestName:'',falls:0}};
 }
@@ -345,7 +345,7 @@ function launch(p,impulse,approach=null){
   p.approach=approach;p.airTime=0;p.takeoff={s:p.s,y:p.y};p.tickN=0;
   p.fromRail=!!p.rail;p.rail=null;p.surface='air';p.startYaw=p.yaw;p.popped=impulse>1;
   p.spin=spin;p.flip=0;p.pitch=0;p.axis=0;p.lean=0;p.settling=false;p.slip=false;
-  p.grabbed='';p.buffer=0;p.grip=null;p.sector=null;p.grabs=[];p.liftAt=-9;p.restFor=0;p.left=1;p.carry=p.resume;p.low=false;p.way=p.combo=0;p.rate=0;
+  p.grabbed='';p.buffer=0;p.grip=null;p.sector=null;p.grabs=[];p.boned=[];p.liftAt=-9;p.restFor=0;p.left=1;p.carry=p.resume;p.low=false;p.way=p.combo=0;p.rate=0;
   // Whatever the steering thumb was doing on the snow is not a trick. Speed up or
   // brake never carries into a flip, and a gentle steer never carries into a spin.
   // A full sideways hold is a wind-up, and rail turns stay direct.
@@ -469,7 +469,7 @@ function contact(p,course,rail,rideOn=false){
     if(rail){p.missed=rail;p.grabbed='';p.approach=null;p.slip=true;p.vy=.5;p.x+=(Math.sign(p.x-rail.x)||1)*(rail.w/2+.35);return;}
     p.down=1;
   } else {
-    const grabScore=p.grabs.reduce((n,g)=>n+g.pts,0)*Math.max(1,p.grabs.length);
+    const grabScore=p.grabs.reduce((n,g)=>n+g.pts*(p.boned.includes(g)?1.5:1),0)*Math.max(1,p.grabs.length);
     const offAxis=Math.abs(p.lean)>.62 && !flips && Math.abs(rotation)>=180?120:0;
     const airScore=Math.round(grabScore)+450*Math.abs(flips)+offAxis;
     if(rail){
@@ -606,7 +606,8 @@ function rotate(p,dt){
   p.pitch+=p.flip*dt;
   if(corked){const l=p.pitch-upright;if(Math.abs(l)>Math.abs(p.lean))p.lean=l;}
 }
-const HAND_ON=.24, HAND_OFF=.3; // seconds
+const named=p=>{p.grabbed=p.grabs.map(g=>(p.boned.includes(g)?'Tweaked ':'')+g.name).join(' to ');};
+const HAND_ON=.24, HAND_OFF=.3, BONE_ON=.42, BONE_OFF=.26; // seconds
 // Right thumb in the air. Grabs melt into each other, and each new one that
 // really connects joins the trick.
 function grab(p,dt){
@@ -621,7 +622,11 @@ function grab(p,dt){
     if(id!==on && n<.03)delete p.holds[id];else p.holds[id]=n>=1?1:Math.max(0,n*n*(3-2*n));
   }
   const got=on && p.holds[on]>.72 && grabInfo(p.board,on);
-  if(got && !p.grabs.includes(got)){p.grabs.push(got);p.grabbed=p.grabs.map(g=>g.name).join(' to ');}
+  if(got && !p.grabs.includes(got)){p.grabs.push(got);named(p);}
+  // Once the hand has settled, keep pushing and the grab is poked out as far as the body goes. Ease off, or run out of air, and it comes back.
+  const info=got && p.holds[on]>.9 && got, poke=info && info.tw && p.held && p.sector!=='rest' && p.left>.36 && Math.hypot(p.hand,p.weight)>.8;
+  p.bone=clamp(p.bone+(poke?dt/BONE_ON:-dt/BONE_OFF),0,1);
+  if(poke && p.bone>.7 && !p.boned.includes(info)){p.boned.push(info);named(p);}
   p.tucked=p.stretch=0;
   for(const id in p.holds)p[grabInfo(p.board,id).free?'stretch':'tucked']+=p.holds[id];
 }
@@ -830,7 +835,7 @@ function tick(p,course,dt,board,poles){
     const flush=course.rails.find(f=>f.ramp&&p.s>=f.s+f.on&&p.s-vh*cs*dt<f.s+f.on&&Math.abs(p.x-f.x)<f.w/2+.08);
     if(flush&&p.v>1.6&&Math.abs(p.turn)<.28&&(board||p.level!=='advanced'||railSupport(p,flush))){
       p.y=course.railY(flush,p.s);p.startYaw=p.heading;p.fromRail=false;
-      p.grabs=[];p.grabbed='';p.takeoff=null;p.airTime=0;
+      p.grabs=[];p.boned=[];p.grabbed='';p.takeoff=null;p.airTime=0;
       finishButter(p,true);contact(p,course,flush,true);
     }else if(a<-(G+REACH) && p.v>2.2 && h<p.y+p.vy*dt-G*dt*dt/2){
       // The ground fell away faster than you can fall. That is what a takeoff is.
@@ -935,13 +940,17 @@ export function animateRide(p,r,course){
   const drift=(Math.sin(p.sway*.31)+.6*Math.sin(p.sway*.73+1.3))/1.6*(air||rail?0:1), gaze=(Math.sin(p.sway*.17+2)+.7*Math.sin(p.sway*.41))/1.7*(air||rail?0:1);
   // As one turn ends and the next begins, the pole on the new inside reaches forward and touches the snow.
   if(r.moved&&p.sway<r.moved.sway)r.moved=null; // back at the start: a new run, not the end of the old one
-  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0,tweak:0,up:0,open:0,hang:0,loose:0,back:!board&&!rail&&!air&&Math.cos(p.heading)<0?1:0}, gone=p.sway-m.sway;
+  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0,tweak:0,up:0,open:0,hang:0,loose:0,late:p.edge,steer:0,back:!board&&!rail&&!air&&Math.cos(p.heading)<0?1:0}, gone=p.sway-m.sway;
   // Joints fire in order. Landing, the knees give first and the back folds after them. Popping, the chest rises first and the legs push last.
   // `snap` is how far the legs are ahead of the back: + while they fold, - while they push.
   if(gone>0){const dt=Math.min(.1,gone/(2.8+p.v*.15));m.flex+=(p.flex-m.flex)*(1-Math.exp(-6*dt));
     // Shoulders start a turn or a spin and the feet follow. They come back square in time to land.
     const want=air?clamp(p.spin*.05,-.45,.45)*clamp(p.left*3.5-.35,0,1):board&&!rail?clamp(p.rate*.22,-.24,.24):0;
     m.lead+=(want-m.lead)*(1-Math.exp(-9*dt));
+    // The legs roll into a turn first. The chest and hands follow a moment later.
+    m.late+=((air||rail?0:p.edge)-m.late)*(1-Math.exp(-7*dt));
+    // The hands come up for a turn and stay there from one turn to the next. They only drop once you ride straight again.
+    const steer=air||rail?0:clamp(Math.abs(p.edge)*2.2,0,1);m.steer+=(steer-m.steer)*(1-Math.exp(-(steer>m.steer?7:.9)*dt));
     const quick=p.flex-m.flex, arms=p.windup?-.5:clamp(-quick*(quick<0?4:1.6),-.5,1)*(1-tuck);
     // Once the hand is on, keep pushing the grab further. Let it back in when the ground comes up.
     const hold=Math.max(0,...Object.values(p.holds));m.tweak+=((hold>.7&&p.left>.3?1:0)-m.tweak)*(1-Math.exp(-(hold>.7&&p.left>.3?5:7)*dt));
@@ -968,7 +977,7 @@ export function animateRide(p,r,course){
     // The upper body stays taller than the skis in a turn and counters a wobble on a rail.
     tilt:rail?p.tip*.42:board?lean*.25*side:lean*.62*way-stride*.17-.02*drift, twist:board?0:rail?-.78*Math.sin(p.yaw):(.5*back-(p.turn*.45+stride*.16)*(1-back))+.035*drift,
     look:.09*gaze+(board?side*1.05:rail?-.72*Math.sin(p.yaw):Math.cos(p.heading)<0?1.2:clamp(p.rate*.32,-.5,.5)),
-    holds:p.holds,tweak:m.tweak,float:p.reach,reach:over
+    holds:p.holds,tweak:m.tweak,bone:p.bone*p.bone*(3-2*p.bone),float:p.reach,reach:over
   };
   // Follow the slope at each boot, leaving the torso free to absorb the
   // difference. On a board the feet share a deck, never two separate lifts.
@@ -1058,7 +1067,7 @@ export function animateRide(p,r,course){
   const relaxed=free*(1-sit)*(1-over)*(1-p.prepare);
   const riding=relaxed*clamp((p.v-2)/7,0,1)*(1-push)*(1-tuck)*(1-wedge)*(1-across);
   const carve=air||rail?0:riding*(1-clamp(Math.abs(weight)*3,0,1));
-  const edge=p.edge*carve, trail=clamp(m.to*.42,-1,1)*carve;
+  const edge=p.edge*carve, late=m.late*carve, trail=clamp(m.to*.42,-1,1)*carve, deep=Math.abs(edge), change=clamp(Math.abs(m.to)-.3,0,1)*(1-deep)*carve;
   const fold=air?relaxed*p.reach*clamp((p.left-.08)*4,0,1):0;
   const stable=rail?clamp(1-Math.abs(p.tip)*1.6,0,1):0;
   m.lock??=stable;
@@ -1068,33 +1077,49 @@ export function animateRide(p,r,course){
     // Sit deeper on heels, drive the knees through toes. The front shoulder
     // stays open while the back hand sweeps around behind the hip.
     const face=side*forward;
-    pose.crouch+=.12*Math.max(0,-toe)*carve+.13*fold+.09*lock;
-    pose.hipX+=.034*face*Math.abs(edge)-.032*side*fold;
-    pose.twist+=.19*face*Math.abs(edge)-.12*trail+.16*side*fold;
-    pose.tilt-=.11*face*Math.abs(edge);
-    pose.drape=.9*face*Math.abs(edge)+side*(.62*lock+.65*fold);
-    pose.sweep=trail*.55+edge*.45;
+    // Toe side, the knees and hips press forward over the edge and the back stays long. Heel side, you sit down behind it with the chest up.
+    const toes=Math.max(0,toe)*carve, heels=Math.max(0,-toe)*carve;
+    pose.crouch+=.05*heels-.03*toes-.12*change+.13*fold+.09*lock;
+    pose.drive=toes;pose.sit=heels;pose.lean-=.16*heels;
+    pose.hipX+=.03*face*deep-.032*side*fold;
+    // The front shoulder opens on the heels and closes over the toes, and the head looks through the turn.
+    pose.twist+=face*(.34*heels-.1*toes)-.12*trail+.16*side*fold;
+    pose.tilt-=.08*face*deep;
+    pose.glide=deep;
+    pose.hang*=1-.8*deep;
+    pose.drape=side*(.62*lock+.65*fold);
+    pose.sweep=trail*.4;
   }else{
     // Inside knee comes forward while the outside leg stays long. In the
     // air bring one boot up first, with the shoulders quiet over the skis.
-    const lead=.06*edge*way+.064*fold*(.55+.45*spin);
+    const lead=.02*edge*way+.064*fold*(.55+.45*spin);
     pose.footZ[0]+=lead;pose.footZ[1]-=lead;
     pose.lift[0]+=.054*fold;
-    pose.hipX+=.025*edge*way;
-    pose.crouch+=.18*fold+.055*lock;
-    pose.twist-=.13*edge*way+.09*fold;
-    pose.drape=-.68*edge*way+.4*fold-.54*lateral*lock;
-    pose.sweep=.65*trail;
+    // Boots together, the legs swing from side to side as one under a chest that stays upright and faces down the hill.
+    pose.hipX+=.085*edge*way*(1-.6*back);
+    pose.tilt+=.22*lean*way*carve*(1-back);pose.lean-=.14*(1-back)*carve*Math.max(deep*.6,Math.min(1,Math.abs(m.to)));
+    pose.wide+=.3*deep*(1-back);
+    pose.crouch+=(.1*deep-.1*change)*(1-back)+.18*fold+.055*lock;
+    pose.twist-=.13*(late+(edge-late)*back)*way+.09*fold;
+    pose.drape=.4*fold-.54*lateral*lock;
+    // Hands: with poles, both out in front and level with the hill. Without, low and loose, the inside one back and the outside one round in front.
+    const steer=Math.max(m.steer,(r.o.poles?.36:.3)*m.hang)*carve*(1-back);
+    pose.ready=r.o.poles?steer:0;pose.loose=r.o.poles?0:steer;pose.turnSide=late*way;
+    pose.hang*=1-steer;
+    pose.sweep=r.o.poles?.12*trail:.3*trail;
   }
   // Settle into a balanced slide, opening up again for a correction.
   pose.arms-=.22*lock+(board?.19:.28)*fold;
   pose.hang+=(1-pose.hang)*.36*lock;
   applyBody(p,pose);
+  // The arms balance a slide or a flight one way and a carve another, so that habit rests while you turn.
+  pose.balance*=1-.85*carve*(1-back);
   // Style comes last: tall and loose on the snow, quiet in the air, deep and unhurried on the landing.
   const now=moment(p);m.style??=now.w;
   if(gone>0)m.style+=(now.w-m.style)*(1-Math.exp(-12*Math.min(.1,gone/(2.8+p.v*.15))));
   carry(pose,board,now,m.style*(1-over),m.kept??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   poseHead(p,pose,board,stop);
+  pose.slope=air||rail||board?0:lean*way;
   r.pose(pose);
   if(air)orient(r,p.yaw,p.pitch,p.axis);else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);
   lay(r,bend,p.lie,p.turn,(air?0:rail?-p.tip*.34:-lean)-1.15*sit*p.downSide,dig);
