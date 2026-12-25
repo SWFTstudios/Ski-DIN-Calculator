@@ -7,7 +7,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {execFile} from 'node:child_process';
 import {availableParallelism} from 'node:os';
 import {fileURLToPath} from 'node:url';
-import {makeCourse,loadRun,RUNS} from '../public/course.js';
+import {makeCourse,loadRun,TRAIL as RUNS} from '../public/course.js';
 import {SLOPES} from '../public/ruka.js';
 import {TRAILS} from '../public/tremblant.js';
 import {spawn,advance} from '../public/freeride.js';

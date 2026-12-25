@@ -4,6 +4,7 @@
 import {pipe} from './pipe.js';
 import {SLOPES} from './ruka.js';
 import {TRAILS} from './tremblant.js';
+import {JOINS,SKIP} from './joins.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const rad=Math.PI/180, mix=(a,b,t)=>a+(b-a)*t;
 
@@ -85,26 +86,91 @@ function survey(d){
 /* ---------- a run ---------- */
 // A run with real ground names its file in land/. Fetch that with loadRun() before making the course.
 const LAND=new Map();
-export const hasRun=name=>typeof RUNS[name]?.land!=='string'||LAND.has(RUNS[name].land);
+export const landsOf=name=>{const run=RUNS[name];return run?.legs?run.legs.map(l=>l.id):typeof run?.land==='string'?[run.land]:[];};
+export const hasRun=name=>landsOf(name).every(l=>LAND.has(l));
 export async function loadRun(name){
-  if(hasRun(name))return;
-  const land=RUNS[name].land, path=`./land/${land}.js`;
-  // Some browsers remember a failed import, so the second try has a new address.
-  LAND.set(land,(await import(path).catch(()=>import(path+'?again='+Date.now()))).default);
+  await Promise.all(landsOf(name).filter(l=>!LAND.has(l)).map(async land=>{
+    const path=`./land/${land}.js`;
+    // Some browsers remember a failed import, so the second try has a new address.
+    LAND.set(land,(await import(path).catch(()=>import(path+'?again='+Date.now()))).default);
+  }));
+}
+/* ---------- several trails in a row ----------
+   Where a trail ends on another one, you ride on down that one. Each trail keeps its own ground, jumps, rails, powder and trees, moved to
+   where it now is on the way down. Over the last MEET metres before the join, one trail's steepness, sideways tilt and bend turn into the next one's. */
+const SETTLE=40; // metres to find your line on a new trail before anything is built on it
+const MEET=32, EARLY=8; // a trail's own ground starts to flatten for a finish area EARLY metres before its end
+// Follows one rate of change into another. Always goes down by at least `least`, if given.
+function hand(a,b,from,y0,least){
+  const N=MEET*2, rate=Array.from({length:N+1},(_,i)=>{const s=from+i/2,k=ease(i/N),g=a(s)*(1-k)+b(s)*k;return least?g+Math.min(0,-least-g)*ease(4*k*(1-k)):g;}), Y=[y0];
+  for(let i=1;i<=N;i++)Y[i]=Y[i-1]+(rate[i]+rate[i-1])/4;
+  return {end:Y[N],at(s){const q=clamp((s-from)*2,0,N-1e-6),i=q|0,t=q-i,u=1-t;return Y[i]*u*u*(1+2*t)+Y[i+1]*t*t*(3-2*t)+.5*(rate[i]*t*u*u-rate[i+1]*t*t*u);}};
+}
+// You can come onto a trail slower than from its own start. A hump that would then stop you is shaved into the dip above it: metres up or down at each metre.
+function rake(y,a,b){
+  const D=4, n=Math.max(4,Math.ceil((b-a)/D)+1), was=Array.from({length:n},(_,i)=>y(a+i*D)), runs=[], least=.045*D;
+  for(const [i,h] of was.entries()){runs.push([h+least*i,1]);while(runs.length>1&&runs.at(-2)[0]<runs.at(-1)[0]){const [v,m]=runs.pop(), q=runs.at(-1);q[0]=(q[0]*q[1]+v*m)/(q[1]+m);q[1]+=m;}}
+  const by=runs.flatMap(([v,m])=>Array(m).fill(v)).map((v,i)=>v-least*i-was[i]);
+  if(by.every(v=>Math.abs(v)<.01))return ()=>0;
+  return s=>{const q=clamp((s-a)/D,0,n-1.001),i=q|0,u=q-i,v=1-u,g=k=>by[clamp(k,0,n-1)];return (v*v*v*g(i-1)+(3*u*u*u-6*u*u+4)*g(i)+(3*v*v*v-6*v*v+4)*g(i+1)+u*u*u*g(i+2))/6;};
+}
+function chain(legs){
+  const parts=legs.map(l=>({...l,real:survey(LAND.get(l.id))})), slope=(f,s)=>(f(s+.25)-f(s-.25))/.5;
+  let high=0, across=0;
+  for(const [i,p] of parts.entries()){
+    const own=s=>p.real.at(p.at+s-p.s,0,0), rise=p.rise=i?rake(own,p.s,p.s+TRAIL[p.id].finish-p.at-EARLY):()=>0;
+    p.y=s=>own(s)+rise(s);p.c=s=>p.real.centre(p.at+s-p.s);
+    p.up=i?high-p.y(p.s):0;p.over=i?across-p.c(p.s):0;
+    const n=parts[i+1];if(!n)break;
+    const y=s=>n.real.at(n.at+s-n.s,0,0), c=s=>n.real.centre(n.at+s-n.s), a=n.s-MEET;
+    p.fall=hand(s=>slope(p.y,s),s=>slope(y,s),a,p.y(a)+p.up,.05);p.swing=hand(s=>slope(p.c,s),s=>slope(c,s),a,p.c(a)+p.over);
+    high=p.fall.end;across=p.swing.end;
+  }
+  const on=s=>{let i=0;while(i<parts.length-1&&s>=parts[i+1].s)i++;return i;};
+  return {
+    at(s,_,x){
+      const i=on(s), p=parts[i], n=parts[i+1], l=p.at+s-p.s;
+      if(!n||s<=n.s-MEET)return p.real.at(l,0,x)+p.rise(s)+p.up;
+      const k=ease((s-n.s+MEET)/MEET), m=n.at+s-n.s, y=p.fall.at(s);
+      return x?y+(p.real.at(l,0,x)-p.real.at(l,0,0))*(1-k)+(n.real.at(m,0,x)-n.real.at(m,0,0))*k:y;
+    },
+    centre(s){const i=on(s), p=parts[i], n=parts[i+1];return !n||s<=n.s-MEET?p.c(s)+p.over:p.swing.at(s);}
+  };
+}
+// The part of a list of [metres, value] between two places, moved to where that part now is.
+const part=(list,a,b,by)=>[[a,lerp(list,a)],...list.filter(([s])=>s>a&&s<b),[b,lerp(list,b)]].map(([s,v])=>[s+by,v]);
+function join(run){
+  const width=[], roughness=[], features=[], powder=[];
+  for(const [i,leg] of run.legs.entries()){
+    const own=TRAIL[leg.id], land=LAND.get(leg.id), last=i===run.legs.length-1, by=leg.s-leg.at, to=last?own.length:run.legs[i+1].s-by;
+    const from=i?leg.at:-60, first=i?leg.at+SETTLE:0, stop=last?own.length:to-MEET, {features:mine=[],powder:deep=[],width:wide}={...land,...own};
+    width.push(...part(wide,from,to-(last?0:MEET),by));roughness.push([from+by,own.roughness],[stop+by,own.roughness]);
+    const skip=SKIP[run.id]||[];
+    for(const f of mine){
+      const f2={...f,s:f.s+by};if(f.s<first||f.s+build[f.kind]({...(f.kind==='rail'?{ramp:0}:{}),...f}).end+12>stop||skip.includes(f2.s+','+f.x))continue;
+      if(features.some(o=>o.name===f.name&&o.leg!==i))f2.name+=' · '+leg.title;features.push(Object.assign(f2,{leg:i}));
+    }
+    for(const [a,b,...rest] of deep){const p=Math.max(a,first), q=Math.min(b,stop);if(q-p>25)powder.push([p+by,q+by,...rest]);}
+  }
+  return {features,width,powder,roughness};
 }
 export function makeCourse(run){
+  if(run.legs){
+    for(const l of run.legs)if(!LAND.has(l.id))throw new Error(l.id+' is not loaded');
+    return course({...run,...join(run),...run.only,land:{along:true},real:chain(run.legs)});
+  }
   if(typeof run.land!=='string')return course(run);
   const land=LAND.get(run.land);if(!land)throw new Error(run.land+' is not loaded');
   return course({features:land.features,powder:land.powder,width:land.width,...run,land});
 }
-function course({land,decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],length=400,finish=length+1e6}){
+const lerp=(t,s)=>{let i=1,j=t.length-1;while(i<j){const m=(i+j)>>1;if(s>t[m][0])i=m+1;else j=m;}const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
+function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],length=400,finish=length+1e6}){
   const STEP=.5, from=-60, n=Math.ceil((length+260)/STEP)+1, H=new Float64Array(n), G=new Float64Array(n);
-  const lerp=(t,s)=>{let i=1;while(i<t.length-1&&s>t[i][0])i++;const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
   // Every jump is dug into its own step: the hill itself falls away under the landing, so you meet it at a slant, not flat.
   const steps=features.filter(f=>f.step).map(f=>{const j=jump({...f}), a=f.s+j.knuckle-1, b=f.s+j.end-f.land*.3;return s=>f.step*(ease((s-a)/5)-ease((s-b)/(f.land*.45)));});
   for(let i=0;i<n;i++){const s=from+i*STEP;G[i]=-Math.tan((lerp(grade,s)+Math.max(0,...steps.map(f=>f(s))))*rad);}
   for(let i=1;i<n;i++)H[i]=H[i-1]+(G[i]+G[i-1])/2*STEP;
-  const zero=H[Math.round(-from/STEP)], real=land&&survey(land);
+  const zero=H[Math.round(-from/STEP)], rough=typeof roughness==='number'?()=>roughness:s=>lerp(roughness,s);
   const base=real?s=>real.at(s,land.along?0:real.centre(s),0):s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0,t=q-i,u=1-t;
     return H[i]*u*u*(1+2*t)+H[i+1]*t*t*(3-2*t)+STEP*(G[i]*t*u*u-G[i+1]*t*t*u)-zero;};
   const pitch=real?s=>(base(s+.25)-base(s-.25))/.5:s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0;return G[i]+(G[i+1]-G[i])*(q-i);};
@@ -126,7 +192,7 @@ function course({land,decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,
     return y+sum/Math.max(1,all);
   };
   const height=(s,x)=>{
-    let h=0, wear=roughness;
+    let h=0, wear=rough(s);
     for(const f of list){if(f.s>s+6)break;
       // Park crews smooth the run-ins and landings. Fade the ripples out before the lip.
       if(wear && s<f.s+f.end+6)wear*=ease(Math.max(f.s-s,s-f.s-f.end)/6);
@@ -150,7 +216,7 @@ function course({land,decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,
   };
   const rails=list.filter(f=>f.kind==='rail');rails.forEach(f=>f.set(s=>bed(s,f.x)));
   const railY=(f,s)=>f.steel(s);
-  return {real:!!real,decor,length,finish,roughness,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,curve,half,height,snow:snow_,railY};
+  return {real:!!real,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,curve,half,height,snow:snow_,railY};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});
@@ -431,4 +497,22 @@ const trail=([id,no,title,level,finish,fall,top,,side,kind])=>({name:'Tremblant 
     signs:[[Math.min(22,finish/4),11,(no?no+' · ':'')+title.toUpperCase(),`${finish} m · ${fall} m down`,kind==='park'?'#e07a12':SHADE[level]],...(finish>200?[[finish-55,14,'SLOW DOWN','The end is just below','#1f7a43']]:[])],
     guns:kind==='glade'?[]:Array.from({length:Math.max(0,Math.floor((finish-60)/150))},(_,i)=>60+i*150),nets:[]}});
 const OWN={rukafis:RUKAFIS,rukavuosseli:RUKAVUOSSELI,rukapark:RUKAPARK,rukalong:RUKALONG};
-export const RUNS={laps:MOUNTAIN,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),bigsnow:INDOOR};
+// Every trail by itself, from its own start to its own end.
+export const TRAIL={laps:MOUNTAIN,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),bigsnow:INDOOR};
+
+/* What you ride: from the top of the trail you pick, on through every trail below it, to the one finish at the foot of the mountain. */
+const LAST=new Map([...SLOPES,...TRAILS].map(t=>[t[0],t]));
+function descent(id){
+  const legs=[{id,at:0,s:0}];
+  for(let to;to=JOINS[legs.at(-1).id];){const l=legs.at(-1);legs.push({id:to[0],at:to[1],s:l.s+TRAIL[l.id].finish-EARLY-l.at});}
+  if(legs.length<2)return TRAIL[id];
+  for(const l of legs)Object.assign(l,{title:LAST.get(l.id)[2],no:LAST.get(l.id)[1]});
+  const last=legs.at(-1), top=TRAIL[id], finish=last.s+TRAIL[last.id].finish-last.at, km=m=>m<1000?m+' m':(m/1000).toFixed(1)+' km';
+  const all=pick=>legs.flatMap((l,i)=>pick(TRAIL[l.id].decor,l,i));
+  const between=(s,i)=>s>(i?legs[i].at+30:-1)&&(i===legs.length-1||s<legs[i+1].s-legs[i].s+legs[i].at-MEET-8);
+  return {...top,id,legs,finish,length:finish+90,decor:{...top.decor,lodge:TRAIL[last.id].decor.lodge,
+    // Each trail's own signs, one with its name where you come onto it, and only the last tells you to slow down.
+    signs:all((d,l,i)=>{const [s,x,name,,ink]=d.signs[0], by=l.s-l.at;return [i?[l.s+12,x,name,km(finish-l.s)+' to the bottom',ink]:[s,x,name,km(finish)+' to the bottom',ink],...d.signs.slice(1).filter(g=>between(g[0],i)&&(i===legs.length-1||!/^SLOW|^TO THE/.test(g[2]))).map(([s,...r])=>[s+by,...r])];}),
+    guns:all((d,l,i)=>d.guns.filter(s=>between(s,i)).map(s=>s+l.s-l.at)),nets:all((d,l,i)=>d.nets.filter(n=>between(n[0],i)&&between(n[1],i)).map(([a,b,k])=>[a+l.s-l.at,b+l.s-l.at,k]))}};
+}
+export const RUNS=Object.fromEntries(Object.keys(TRAIL).map(id=>[id,JOINS[id]?descent(id):TRAIL[id]]));

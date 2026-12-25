@@ -1,7 +1,7 @@
 // Tremblant's trails: the shared checks, then whole rides over everything built on them, on skis and on a board.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeCourse,RUNS} from '../../public/course.js';
+import {makeCourse,TRAIL as RUNS} from '../../public/course.js';
 import {TRAILS} from '../../public/tremblant.js';
 import {spawn,advance} from '../../public/freeride.js';
 import {checkHill} from './hills.mjs';

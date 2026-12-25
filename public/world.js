@@ -212,8 +212,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
       // Deep snow never closes quietly: it boils up off the shins and trails behind you.
       else if(deep>.45&&p.v>4&&Math.random()<fast)spray(x,p.y,p.s,3,vx*1.35,vz*1.35,.9+.7*fast,deep,null,fall);
       if(Math.abs(p.pivotRate)>1)spray(x,p.y,p.s,2,vx-p.pivotRate*.5,vz,.55,deep);
-      // On the nose, the bent front of the skis pushes a little snow up where it digs in.
-      if(!p.board&&p.press>.7&&Math.random()<p.v/14)spray(course.centre(p.s)+p.x,p.y,p.s,1,vx,vz*1.25,.45,deep);
+      // On the nose or tail, the bent end of the skis pushes a little snow up where it digs in.
+      if(!p.board&&Math.abs(p.press)>.7&&Math.random()<p.v/14)spray(course.centre(p.s)+p.x,p.y,p.s,1,vx,vz*1.25,.45,deep);
       if(was==='air')spray(x,p.y,p.s,Math.round((8+30*p.impact)*(1+.4*deep)),vx,vz,(.7+p.impact)*(1+.3*deep),deep);
       if(p.down>.2)spray(x,p.y,p.s,5,vx,vz,1,deep);
     }

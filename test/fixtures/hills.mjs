@@ -1,7 +1,7 @@
 // What every run on real ground must pass. Used by fullruns.test.mjs and the ruka tests.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeCourse,RUNS} from '../../public/course.js';
+import {makeCourse,TRAIL as RUNS} from '../../public/course.js';
 import {spawn,advance} from '../../public/freeride.js';
 import './load-runs.mjs';
 export const go=(course,s,x,v,level='advanced')=>{const p=Object.assign(spawn(course,s,x),{going:true,v,level,grade:course.pitch(s)});p.vy=v*p.grade/Math.hypot(1,p.grade);return p;};
