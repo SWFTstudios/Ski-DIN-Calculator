@@ -97,3 +97,11 @@
 @media(max-width:899px){#v-tricks,#v-trick,#v-me,#v-u{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}}
 /* Marking a landing video has a page to itself, so its fold-out stays open */
 .menuPage #landingMotion{margin:0;border:0}.menuPage #landingMotion summary{padding-top:0;pointer-events:none;list-style:none}.menuPage #landingMotion summary::-webkit-details-marker{display:none}
+
+/* No accidental zoom. Two quick taps never zoom. While riding or watching a replay, two thumbs never pinch the page either; the trick library still pinches.
+   The star matters: iPhones forget the rule inside anything that scrolls. */
+body{touch-action:manipulation}
+body.steady,body.steady *{touch-action:pan-x pan-y}
+body.zoomed #canvas,body.zoomed #over{touch-action:manipulation}
+/* iPhones zoom in on any field with smaller text than this */
+input,select,textarea{font-size:max(16px,1em)}
