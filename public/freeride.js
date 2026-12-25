@@ -17,6 +17,7 @@ const REACH=4;  // m/s² the legs can add by stretching to stay on the snow over
 const HOLD=6;   // the same on steel, where the knees are already bent and waiting for the kink
 const SCRUB=.1; // share of the speed into the ground that a landing also takes off your speed along it
 const BODY=.5;  // metres either side of the feet that skis and legs smooth out
+const LETGO=.45; // seconds after touching down that a stick still held back from the air is not yet a brake
 const ahead=f=>f.s+f.off;
 
 export function spawn(course,s=0,x=0){
@@ -29,7 +30,7 @@ export function spawn(course,s=0,x=0){
     runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
     startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,buffer:0,cue:'',
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
-    axis:0,lean:0,stretch:0,tweaked:false,loose:false,foot:false,kit:null,fix:null,run:false,view:0,stride:0,spinReady:true,flipReady:true,gasReady:true,settling:false,left:1,tickN:0,popped:true,slip:false,windup:null,
+    axis:0,lean:0,stretch:0,tweaked:false,loose:false,foot:false,kit:null,fix:null,run:false,view:0,stride:0,spinReady:true,flipReady:true,gasReady:true,gasWait:0,settling:false,left:1,tickN:0,popped:true,slip:false,windup:null,
     grip:null,holds:{},grabs:[],sector:null,again:false,liftAt:-9,restFor:0,spent:false,carry:false,slide:0,
     low:false,lowTime:0,crouch:0,way:0,combo:0,noseReady:true,resume:false,from:[0,0],
     done:false,time:0,stats:{top:0,air:0,drop:0,tricks:0,rails:0,best:0,bestName:'',falls:0}};
@@ -482,11 +483,11 @@ function contact(p,course,rail,rideOn=false){
   }
   if(!rail)p.swap=null;
   p.approach=null;p.gripTimer=0;p.grip=null;p.sector=null;p.settling=false;
-  // A thumb still resting on the grab must not pop on landing, and a flip must not brake.
+  // A thumb still resting on the grab must not pop on landing, and a flip must not brake. A brake held since before the bump was never a flip.
   const again=p.buffer>(rail?SOON-.17:0) && !miss && !p.slip;p.buffer=0;
   if(miss||p.slip)p.resume=p.low=false;
   touchdown(p,again);
-  p.flick=false;p.gasReady=p.gas>-.3;p.slide=.32;p.popped=true;
+  p.flick=false;p.gasReady=p.gas>-.3||p.gasReady&&!p.flipReady;p.gasWait=0;p.slide=.32;p.popped=true;
   p.surface=rail?(rail.box?'box':'rail'):'snow';
   p.turn=way;p.heading=Math.round((p.yaw-way)/(rail?pi/2:pi))*(rail?pi/2:pi);p.pitch=p.spin=p.flip=p.lean=p.axis=0;
   p.slip=false;
@@ -731,6 +732,9 @@ function tick(p,course,dt,board,poles){
     }
     p.yaw=p.surface==='air'?p.yaw:p.heading+p.pivotTurn;
   } else {
+    // A stick still back from a flip or a press gets a moment to let go. Held longer than that, it is asking to stop.
+    if(!p.gasReady&&!p.way&&(p.gasWait+=dt)>=LETGO)p.gasReady=true;
+    if(p.gasReady||p.way)p.gasWait=0;
     const brake=p.gasReady?Math.max(0,-gas):0;
     p.brake=follow(p.brake,brake,7,dt);
     p.spring=follow(p.spring,drive,drive>p.spring?5:2.2,dt);
