@@ -179,7 +179,7 @@ export function exposure(p,steady=false){
 export const GRADES=['natural','film','dusk','mono'];
 export function makeLens(gl){
   const size=new T.Vector2(), screen=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,0,1), movers=makeMovers(), goggles=makeGoggles(gl);
-  const uniforms={image:{value:null},depth:{value:null},back:{value:new T.Matrix4()},before:{value:new T.Matrix4()},away:{value:new T.Vector3()},focus:{value:5},open:{value:0},grade:{value:0},reach:{value:0},aspect:{value:1},range:{value:new T.Vector2()},rider:{value:new T.Vector3()},...movers.uniforms,...goggles.uniforms};
+  const uniforms={image:{value:null},depth:{value:null},back:{value:new T.Matrix4()},before:{value:new T.Matrix4()},away:{value:new T.Vector3()},focus:{value:5},aperture:{value:0},grade:{value:0},reach:{value:0},aspect:{value:1},range:{value:new T.Vector2()},rider:{value:new T.Vector3()},...movers.uniforms,...goggles.uniforms};
   const paint=kind=>new T.ShaderMaterial({
     uniforms,defines:kind?{[kind]:1}:{},depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 v;
@@ -190,7 +190,7 @@ export function makeLens(gl){
       uniform mat4 back, before;${MOVED}
       uniform vec3 rider;
       uniform vec2 range;
-      uniform float reach, aspect, focus, open;
+      uniform float reach, aspect, focus, aperture;
       uniform int grade;
       varying vec2 v;
       #ifdef GOGGLES${GLASS}
@@ -218,7 +218,7 @@ export function makeLens(gl){
         }
         #ifdef FILM
         /* A wide open lens: what is nearer or further than you goes soft, by as much as real glass would soften it. */
-        float mine=metres(d), soft=open*min(1.,abs(mine-focus)/mine);
+        float mine=metres(d), soft=aperture*min(1.,abs(mine-focus)/mine);
         if(soft>.0012){
           float turn=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), sum=.35;
           c*=.35;
@@ -227,7 +227,7 @@ export function makeLens(gl){
             vec2 u=v+vec2(cos(a)/aspect,sin(a))*r*soft;
             float there=metres(texture2D(depth,u).r);
             // You are sharp, so your jacket must not bleed into the hill behind you.
-            float w=there<mine*.9?clamp(open*abs(there-focus)/there/max(r*soft,1e-4),0.,1.):1.;
+            float w=there<mine*.9?clamp(aperture*abs(there-focus)/there/max(r*soft,1e-4),0.,1.):1.;
             vec4 k=texture2D(image,u);w*=1.+2.*smoothstep(.75,1.,min(k.r,k.b));
             c+=k*w;sum+=w;
           }
@@ -269,7 +269,7 @@ export function makeLens(gl){
       if(look){
         // The blur disc of a full frame camera at f/1.8, as a share of the picture's height.
         const F=.012/Math.tan(cam.fov*Math.PI/360);uniforms.focus.value=look.focus;uniforms.grade.value=Math.max(0,GRADES.indexOf(look.grade));
-        uniforms.open.value=look.soft?Math.min(.022,F*F/1.8/Math.max(.5,look.focus-F)/.024/2):0;
+        uniforms.aperture.value=look.soft?Math.min(.022,F*F/1.8/Math.max(.5,look.focus-F)/.024/2):0;
       }
       gl.getDrawingBufferSize(size);
       if(!target){

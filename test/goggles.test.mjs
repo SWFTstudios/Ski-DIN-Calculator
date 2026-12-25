@@ -43,3 +43,8 @@ test('Sun only shines into the lens when you face it',()=>{
   const s=g.uniforms.sun.value;assert.ok(Math.abs(s.x-.5)<.01&&Math.abs(s.y-.5)<.01&&s.w===1);
   eye.lookAt(SUN.clone().negate());eye.updateMatrixWorld();g.set({},eye,{},me,0);assert.equal(s.w,0);
 });
+test('The goggle mask and replay aperture use separate shader uniforms',()=>{
+  const src=fs.readFileSync(new URL('../public/views.js',import.meta.url),'utf8');
+  assert.doesNotMatch(src,/uniform float [^;]*\bopen\b/);
+  assert.match(src,/uniforms\.aperture\.value/);
+});
