@@ -331,7 +331,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     } else if (mode === 'show') {
       orbit.a += orbit.v * real; orbit.v *= .94; if (!orbit.drag && !still) orbit.a += real * (focus ? Math.cos(clock * .6) * .35 : .25); const s = 20, bob = Math.sin(clock * 1.8) * .025;
       const idle = Math.sin(clock * .75); me.pose({ crouch: .24 + bob, arms: .2 + bob, wide: .6, hipX: idle * .02, tilt: idle * -.05, twist: Math.sin(clock * .5) * .12, nod: Math.sin(clock * 1.5) * .03, look: (me.board ? .85 * (me.o.goofy ? -1 : 1) : 0) + Math.sin(clock * .43) * .22 }); me.root.position.set(0, 0, s); me.root.rotation.set(0, 0, 0); me.spin.rotation.set(0, 0, 0); shadow(me);
-      const near = focus === 'head' ? [.62, .86] : focus === 'feet' ? [1.25, .16] : null, d = me.H * (near ? near[0] * (cam.aspect < .8 ? 1.25 : 1) : tall ? 2.5 : cam.aspect > 1.4 ? 1.95 : 2.1), y = me.H * (near ? near[1] : .5); aim(Math.sin(orbit.a) * d, y + (focus === 'head' ? .12 : focus === 'feet' ? .9 : .55), s + Math.cos(orbit.a) * d, 0, y, s, snap ? 1 : 1 - Math.exp(-real * 10)); layout(s);
+      const near = focus === 'head' ? [.62, .86] : focus === 'feet' ? [1.25, .16] : focus === 'hands' ? [1.3, .5] : null, d = me.H * (near ? near[0] * (cam.aspect < .8 ? 1.25 : 1) : tall ? 2.5 : cam.aspect > 1.4 ? 1.95 : 2.1), y = me.H * (near ? near[1] : .5); aim(Math.sin(orbit.a) * d, y + (focus === 'head' ? .12 : focus === 'feet' ? .9 : .55), s + Math.cos(orbit.a) * d, 0, y, s, snap ? 1 : 1 - Math.exp(-real * 10)); layout(s);
     } else if (demo) {
       const { m, lo, hi } = demo;
       if (!demo.pause) {
