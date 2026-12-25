@@ -388,7 +388,34 @@ export function makeRider(o) {
     const lit = new Set(part === 'head' ? HEAD : part === 'ankles' ? cuffs.flatMap(c => c.children) : []); [...HEAD, ...cuffs.flatMap(c => c.children)].forEach(m => { m.userData.own ||= m.material; if (lit.has(m)) { m.material = mats['lit' + m.id] ||= Object.assign(m.userData.own.clone(), { emissive: new THREE.Color('#ffd400') }); } else m.material = m.userData.own; });
   }
   // Seen from inside the helmet, the head, neck and hood are out of the way.
-  function inside(on) { head.visible = !on; within.value = on ? 1 : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
+  // A sliced skinned arm leaves an open ring when looking over a shoulder.
+  // Draw closed cuffs from the real wrists back below the helmet instead.
+  // Keep them out of third person, shadow passes and equipment snapshots.
+  const sleeves=[], wristAt=V(), low=V(), armAxis=V();
+  function helmetArms(cam) {
+    if (!within.value) return;
+    body.updateWorldMatrix(true,false);
+    hands.forEach((hand,i)=>{
+      let sleeve=sleeves[i];
+      if (!sleeve) {
+        const profile=[[0,0],[.031,.002],[.033,.034],[.042,.043],[.04,.07],[.046,.09],[.044,.13],[.051,.19],[.053,.28],[.054,.4],[0,.4]];
+        sleeve=sleeves[i]=mesh(new THREE.LatheGeometry(profile.map(([x,y])=>new THREE.Vector2(x*H,y*H)),20),C.jacket,body);
+        sleeve.castShadow=false;
+      }
+      wristAt.set(0,.016*H,0).applyQuaternion(hand.quaternion).add(hand.position);
+      low.copy(elbows[i]).applyMatrix4(body.matrixWorld).sub(cam.position).applyQuaternion(q.copy(cam.quaternion).invert());
+      low.y=Math.min(low.y,-.22*H);
+      low.z=Math.max(low.z,-.095*H);
+      low.applyQuaternion(cam.quaternion).add(cam.position);
+      body.worldToLocal(low);
+      armAxis.subVectors(low,wristAt);
+      sleeve.position.copy(wristAt);
+      sleeve.scale.y=armAxis.length()/(.4*H);
+      sleeve.quaternion.setFromUnitVectors(UP,armAxis.normalize());
+      sleeve.visible=true;
+    });
+  }
+  function inside(on) { if(!on)sleeves.forEach(m=>m.visible=false); head.visible = !on; within.value = on ? 1 : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
   /* Lets the clothes feel the ride. Call once a frame after posing: it works out the speed and the spin from how the rider moved. */
   const was = { p: V(), q: new THREE.Quaternion(), on: false, vy: 0, load: 1 }, spun = new THREE.Quaternion();
   function cloth(dt) {
@@ -434,7 +461,7 @@ export function makeRider(o) {
   pose({}); if (load.sway || load.tail) trail();
   // How far ahead of the boots the skis meet the snow in a nose press. The rest of the ski and the rider turn about that spot.
   const bite = p => { const n = noseOf(p); return noseAt(n.angle).ahead * n.fold; }; // the weight moves there as the chest does
-  return { bite, root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
+  return { bite, root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, helmetArms, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */
