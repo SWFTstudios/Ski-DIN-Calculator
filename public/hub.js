@@ -122,15 +122,15 @@ function sync3d() { if (!W) return; document.body.dataset.view = view; const on 
     return;
   }
   if (on) { motions[view](); if(view==='trick'&&pov)applyEye();else if(view==='trick'&&!$('legend').hidden) W.guide(true); if(view==='trick' && step>=0) selectStep(step); $('play').textContent = W.paused() ? 'Play' : 'Pause'; } W.run(on && !document.hidden && !(view === 'ride' && paused) && !W.isStill()); }
-let TRAILS = []; // Tremblant's
+let COURSE = null, looking = ''; // the list of mountains and trails, and the mountain whose map is open
 async function start3d() {
   try {
     const first = new URLSearchParams(location.search).get('park') === 'bigsnow' ? 'bigsnow' : S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await cloth.fetchCloth().catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    ({ TRAILS } = await import('./tremblant.js'));
+    COURSE = await import('./course.js');
     W = m.makeWorld($('canvas'), { hud, taped, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); (padOn ? padKeys : keys).step(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
-    sync3d(); window.lapsReady = true; ONLINE.ready(); setTimeout(keepLands, 20000);
+    looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; ONLINE.ready(); setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
@@ -140,15 +140,15 @@ async function goRun(r) {
   if (r === W.currentRun()) return true;
   try { await W.fetchRun(r); } catch (e) { console.warn(e); return false; }
   if (mine !== picked) return true;
-  S.run = W.setRun(r); S.spot = ''; save(); if (r.startsWith('trem')) keepLands(); return true;
+  S.run = W.setRun(r); S.spot = ''; save(); looking = COURSE.mountainOf(r); keepLands(); return true;
 }
 // Once the game is up, quietly keep every run's ground for days without signal: about 300 KB in all, and none of it in data saver.
-// Tremblant's trails are another 1 MB, so they are kept once you ride there.
+// The big resorts are another 1 MB each, so one is kept only once you ride there.
 const kept = new Set();
 async function keepLands() {
   if (!navigator.serviceWorker?.controller || navigator.connection?.saveData) return;
   const { SLOPES } = await import('./ruka.js');
-  for (const id of ['freeway', 'payday', 'dreammaker', 'superstar', ...SLOPES.map(t => t[0]), ...W?.currentRun().startsWith('trem') ? TRAILS.map(t => t[0]) : []]) {
+  for (const id of ['freeway', 'payday', 'dreammaker', 'superstar', ...SLOPES.map(t => t[0]), ...COURSE.mountainOf(W.currentRun()) ? COURSE.trailsOf(COURSE.mountainOf(W.currentRun())).flatMap(g => g[1].map(t => t[0])) : []]) {
     if (kept.has(id)) continue; kept.add(id);
     try { await (await fetch(`/land/${id}.js`, { priority: 'low' })).arrayBuffer(); } catch { kept.delete(id); return; }
   }
@@ -458,7 +458,7 @@ const SNOWNOTE={auto:'Groomed on the piste, soft past its edge, wetter near the 
 const phone=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 const spots=()=>Object.fromEntries([...new Set((W?.features()||[]).map(f=>f.name))].map(n=>[n,n]));
 const SET={
-  run:v=>goRun(v),
+  run:v=>goRun(v),mountain:v=>{looking=v;},
   assist:v=>{S.assist=v;save();redraw();},
   sport:v=>{S.sport=v;save();redraw();drawRide();W?.resetRun();},
   goofy:v=>{S.goofy=v==='1';save();redraw();W?.resetRun();},
@@ -491,10 +491,11 @@ const HOW=[
 // iPhone browsers can't hide their bars for a game. A game on the Home Screen opens without them.
 const installed=()=>matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches||navigator.standalone===true;
 const canFill=!!document.documentElement.requestFullscreen&&document.fullscreenEnabled;
-// Every run in one list, with Ruka's slopes together under their numbers, and Tremblant's trails by side of the mountain.
+// First the mountain, then one of its trails. Looking at another mountain changes nothing about the ride until you pick a trail.
 const runs=()=>{
-  const now=W.currentRun(), all=Object.entries(W.runs()), here=k=>k.startsWith('ruka'), trem=t=>`<option value="${t[0]}" ${t[0]===now?'selected':''}>${esc((t[1]?t[1]+' · ':'')+t[2])}</option>`, option=([k,n])=>`<option value="${esc(k)}" ${k===now?'selected':''}>${esc(n)}</option>`;
-  return `<label>Run<select data-set="run">${all.filter(([k])=>!here(k)&&!k.startsWith('trem')).map(option).join('')}<optgroup label="Ruka, Finland, by night">${all.filter(([k])=>here(k)).map(([k,n])=>option([k,n.replace('Ruka by night · ','')])).join('')}</optgroup>${[['top','top to bottom'],['South','South Side'],['Soleil','Versant Soleil'],['North','North Side'],['Edge','The Edge']].map(([k,n])=>`<optgroup label="Tremblant, Quebec: ${n}">${TRAILS.filter(t=>(t[9]==='top'?'top':t[8])===k).map(trem).join('')}</optgroup>`).join('')}</select></label>`;
+  const now=W.currentRun(), here=COURSE.mountainOf(now), alone=Object.entries(W.runs()).filter(([k])=>!COURSE.mountainOf(k)), option=([k,n])=>`<option value="${esc(k)}" ${k===now?'selected':''}>${esc(n)}</option>`;
+  return `<label>Mountain<select data-set="mountain">${COURSE.MOUNTAINS.map(m=>`<option value="${m.id}" ${m.id===looking?'selected':''}>${esc(m.name)}, ${esc(m.place)}</option>`).join('')}<option value="" ${looking?'':'selected'}>Single runs and parks</option></select></label>
+    <label>${looking?'Trail':'Run'}<select data-set="run">${here===looking?'':'<option value="" disabled selected>Pick one, or tap the map</option>'}${looking?COURSE.trailsOf(looking).map(([n,list])=>`<optgroup label="${esc(n)}">${list.map(option).join('')}</optgroup>`).join(''):alone.map(option).join('')}</select></label>`;
 };
 // Leave the menu for another panel, and let that panel carry on the ride.
 const handOver=next=>{const was=goOn;goOn=false;shut();setTimeout(()=>next(was));};
@@ -502,12 +503,12 @@ const MENU={
   online:ONLINE.menu,
   party:{title:'Split screen',note:()=>PARTY.menu.note(),html:()=>PARTY.menu.html(),wire:()=>PARTY.menu.wire()},
   mountain:{title:'Mountain',note:()=>W?.runs()[W.currentRun()]||'',
-    html:()=>`${W?runs():''}<p class="msg" id="runMsg" role="alert"></p>${W?'<div id="trailMap"></div>':''}<small>${esc(W?.credit())}</small>
+    html:()=>`${W?runs():''}<p class="msg" id="runMsg" role="alert"></p>${W&&looking?'<div id="trailMap"></div>':''}<small>${esc(W?.credit())}</small>
       ${W?.currentRun()==='bigsnow'?'<div id="indoorLines"><div class="row"><button data-lane="5">A · Progression</button><button data-lane="-5">B · Steel</button><button data-lane="0">Open lane</button></div></div>':''}
       ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small>`,
     wire:(root,_,change)=>{
       root.querySelectorAll('[data-lane]').forEach(b=>b.onclick=()=>{goOn=true;W.resetRun('',0,false,+b.dataset.lane);shut();});
-      const map=$('trailMap');if(map)import('./trailmap.js').then(m=>{if(map.isConnected)m.drawMap(map,W.currentRun(),id=>change('run',id));}).catch(e=>console.warn(e));
+      const map=$('trailMap');if(map)import('./trailmap.js').then(m=>{if(map.isConnected)return m.drawMap(map,W.currentRun(),id=>change('run',id),looking);}).catch(e=>{console.warn(e);if(map.isConnected)map.textContent='The trail map needs a signal the first time. You can still pick a trail above.';});
     }},
   rider:{title:'Rider',note:()=>S.sport==='board'?'Snowboard':'Skis',
     html:()=>{

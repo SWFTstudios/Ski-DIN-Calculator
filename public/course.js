@@ -4,7 +4,8 @@
 import {pipe} from './pipe.js';
 import {SLOPES} from './ruka.js';
 import {TRAILS} from './tremblant.js';
-import {JOINS,SKIP} from './joins.js';
+import {JOINS as OLD_JOINS,SKIP as OLD_SKIP} from './joins.js';
+import {RESORTS} from './resorts.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const rad=Math.PI/180, mix=(a,b,t)=>a+(b-a)*t;
 
@@ -88,6 +89,8 @@ function survey(d){
 const LAND=new Map();
 export const landsOf=name=>{const run=RUNS[name];return run?.legs?run.legs.map(l=>l.id):typeof run?.land==='string'?[run.land]:[];};
 export const hasRun=name=>landsOf(name).every(l=>LAND.has(l));
+// For the tools: what was just set out on a trail, without reading its file again.
+export const forget=(land,put)=>LAND.set(land,{...LAND.get(land),...put});
 export async function loadRun(name){
   await Promise.all(landsOf(name).filter(l=>!LAND.has(l)).map(async land=>{
     const path=`./land/${land}.js`;
@@ -496,12 +499,22 @@ const trail=([id,no,title,level,finish,fall,top,,side,kind])=>({name:'Tremblant 
   decor:{see:760,title:`TREMBLANT ${top} m`,lodge:FOOT[side],
     signs:[[Math.min(22,finish/4),11,(no?no+' · ':'')+title.toUpperCase(),`${finish} m · ${fall} m down`,kind==='park'?'#e07a12':SHADE[level]],...(finish>200?[[finish-55,14,'SLOW DOWN','The end is just below','#1f7a43']]:[])],
     guns:kind==='glade'?[]:Array.from({length:Math.max(0,Math.floor((finish-60)/150))},(_,i)=>60+i*150),nets:[]}});
+/* ---------- resorts made by tools/resort.mjs ----------
+   Adding one takes an entry in tools/resorts.json and one command. See docs/adding-a-resort.md. */
+const GROUND={usgs:'U.S. Geological Survey, 3D Elevation Program.',canada:'HRDEM Mosaic. Contains information licensed under the Open Government Licence – Canada (Natural Resources Canada).'};
+const SIZE={S:'Small park',M:'Medium park',L:'Large park',XL:'Expert park',pipe:'22 ft halfpipe'};
+const resort=r=>([id,,title,level,finish,fall,top,,side,kind,,size])=>({name:r.name+' · '+title,land:id,length:finish+90,finish,ramp:9,roughness:kind==='glade'||kind==='bowl'?1:level==='double'?.6:.45,
+  credit:`Real ground at true length, drop and steepness: ${GROUND[r.ground]} Tree lines: Meta and World Resources Institute (CC BY 4.0). Big turns are drawn gentler than they are.\nTrail lines: © OpenStreetMap contributors (ODbL). Jumps, rails and pipes are our own. Not made by or with the resort.`,
+  decor:{see:760,title:`${r.name.toUpperCase()} ${top} m`,lodge:(r.sides[side]||side).toUpperCase(),
+    signs:[[Math.min(22,finish/4),11,title.toUpperCase(),size?SIZE[size]:`${finish} m · ${fall} m down`,size?'#e07a12':SHADE[level]],...(finish>200?[[finish-55,14,'SLOW DOWN','The end is just below','#1f7a43']]:[])],
+    guns:kind==='glade'||kind==='bowl'?[]:Array.from({length:Math.max(0,Math.floor((finish-60)/150))},(_,i)=>60+i*150),nets:[]}});
+const JOINS=Object.assign({},OLD_JOINS,...RESORTS.map(r=>r.joins)), SKIP=Object.assign({},OLD_SKIP,...RESORTS.map(r=>r.skip));
 const OWN={rukafis:RUKAFIS,rukavuosseli:RUKAVUOSSELI,rukapark:RUKAPARK,rukalong:RUKALONG};
 // Every trail by itself, from its own start to its own end.
-export const TRAIL={laps:MOUNTAIN,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),bigsnow:INDOOR};
+export const TRAIL={laps:MOUNTAIN,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),bigsnow:INDOOR};
 
 /* What you ride: from the top of the trail you pick, on through every trail below it, to the one finish at the foot of the mountain. */
-const LAST=new Map([...SLOPES,...TRAILS].map(t=>[t[0],t]));
+const LAST=new Map([...SLOPES,...TRAILS,...RESORTS.flatMap(r=>r.trails)].map(t=>[t[0],t]));
 function descent(id){
   const legs=[{id,at:0,s:0}];
   for(let to;to=JOINS[legs.at(-1).id];){const l=legs.at(-1);legs.push({id:to[0],at:to[1],s:l.s+TRAIL[l.id].finish-EARLY-l.at});}
@@ -516,3 +529,13 @@ function descent(id){
     guns:all((d,l,i)=>d.guns.filter(s=>between(s,i)).map(s=>s+l.s-l.at)),nets:all((d,l,i)=>d.nets.filter(n=>between(n[0],i)&&between(n[1],i)).map(([a,b,k])=>[a+l.s-l.at,b+l.s-l.at,k]))}};
 }
 export const RUNS=Object.fromEntries(Object.keys(TRAIL).map(id=>[id,JOINS[id]?descent(id):TRAIL[id]]));
+// The mountains with a trail map, in the order they are listed. Every other run stands by itself.
+export const MOUNTAINS=[...RESORTS.map(r=>({id:r.id,name:r.name,place:r.place})),{id:'tremblant',name:'Tremblant',place:'Quebec, Canada'},{id:'ruka',name:'Ruka',place:'Finland, by night'}];
+export const mountainOf=run=>run.startsWith('ruka')?'ruka':run.startsWith('trem')?'tremblant':RESORTS.find(r=>run.startsWith(r.prefix)&&run in TRAIL)?.id||'';
+// The trails of a mountain in groups, as [title, [[run, name], ...]].
+export function trailsOf(id){
+  const r=RESORTS.find(r=>r.id===id), label=t=>[t[0],(t[1]?t[1]+' · ':'')+t[2]+(t[11]?' · '+SIZE[t[11]]:'')];
+  if(id==='ruka')return [['Every slope',SLOPES.map(label)]];
+  if(!r)return [['Top to bottom',TRAILS.filter(t=>t[9]==='top').map(label)],...Object.entries({South:'South Side',Soleil:'Versant Soleil',North:'North Side',Edge:'The Edge'}).map(([k,n])=>[n,TRAILS.filter(t=>t[9]!=='top'&&t[8]===k).map(label)])];
+  return [['Terrain parks and pipes',r.trails.filter(t=>t[11]).map(label)],...Object.keys(r.sides).map(s=>[s,r.trails.filter(t=>t[8]===s&&!t[11]).map(label)])].filter(g=>g[1].length);
+}

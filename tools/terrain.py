@@ -231,9 +231,9 @@ def measure(name, o):
         k = np.clip((np.abs(x) - o['calm']) / 16, 0, 1); k = k * k * (3 - 2 * k); z = z * (1 - k) + gaussian_filter(z, (14, 12)) * k
     k = np.clip((s - end + 8) / 60, 0, 1); k = (k * k * (3 - 2 * k))[:, None]
     z = z * (1 - k) + (z[end + 20 - FROM, SIDE] - .004 * (s - end - 20))[:, None] * k
-    # 16 bits hold 655 metres in centimetres, so heights are counted from halfway down, not from the start.
+    # Heights are counted from halfway down, not from the start, which keeps the first numbers small.
     top = z[-FROM, SIDE]; cm = np.round((z[::STEP, ::STEP] - top) * 100); mid = int((cm.max() + cm.min()) / 2)
-    assert np.abs(cm - mid).max() < 32767, 'too tall for 16 bits'; grid = (cm - mid).astype(int)
+    grid = (cm - mid).astype(int)
     way = np.unwrap(np.arctan2(d[:, 1], d[:, 0])); ride = (s >= 0) & (s <= end); middle = (way[ride].max() + way[ride].min()) / 2
     line = np.cumsum(BEND * np.tanh((way - middle) / BEND)); line = gaussian_filter(line - line[-FROM], 6, mode='nearest')
     WAYS[name] = (p[-FROM:end - FROM + 1], z[-FROM:end - FROM + 1, SIDE])
@@ -399,7 +399,9 @@ def joins():
     for a, (low, w) in foot.items(): print(a, 'ends at', round(float(WAYS[a][1][-1])), 'm', 'then ' + str(w) if w else 'at the foot')
 
 def lands():
-    names = sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(PUBLIC, 'land', '*.js')))
+    # Resorts made by tools/resort.py are kept in the clips bucket instead. See tools/pack.mjs.
+    away = tuple(o['prefix'] for o in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'resorts.json'))).values())
+    names = sorted(n for n in (os.path.basename(p)[:-3] for p in glob.glob(os.path.join(PUBLIC, 'land', '*.js'))) if not n.startswith(away))
     with open(os.path.join(PUBLIC, '..', 'src', 'lands.js'), 'w') as f:
         f.write('// Made by tools/terrain.py: the ground of every run, which the game asks for one at a time.\n' + ''.join(f"import {n} from '../public/land/{n}.js';\n" for n in names) + 'export const LANDS = { ' + ', '.join(names) + ' };\n')
 

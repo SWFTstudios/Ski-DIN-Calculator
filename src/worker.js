@@ -61,6 +61,8 @@ import sound from '../public/sound.js';
 import course from '../public/course.js';
 import ruka from '../public/ruka.js';
 import tremblant from '../public/tremblant.js';
+import resorts from '../public/resorts.js';
+import { PACKS } from './packs.js';
 import joins from '../public/joins.js';
 import tremblantmap from '../public/tremblantmap.js';
 import trailmap from '../public/trailmap.js';
@@ -111,7 +113,7 @@ const FILES = {
   '/online.js': [online, JS], '/online.css': [onlineCss, CSS], '/net.js': [net, JS], '/pipe.js': [pipe, JS],
   '/split.js': [split, JS], '/party.js': [party, JS], '/party.css': [partyCss, CSS], '/link.js': [link, JS], '/qr.js': [qr, JS], '/pad.html': [padPage, HTML], '/pad.js': [padJs, JS], '/pad.css': [padCss, CSS],
   '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/neck.js': [neck, JS], '/goggles.js': [goggles, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/find.js': [find, JS], '/clips.js': [clips, JS],
-  '/sync.js': [sync, JS], '/safety.js': [safety, JS], '/review.html': [review, HTML], '/review.js': [reviewJs, JS], '/cloud.js': [cloud, JS], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/world.js': [world, JS], '/sound.js': [sound, JS], '/course.js': [course, JS], '/ruka.js': [ruka, JS], '/tremblant.js': [tremblant, JS], '/joins.js': [joins, JS], '/tremblantmap.js': [tremblantmap, JS], '/trailmap.js': [trailmap, JS], '/contours.js': [contours, JS], '/mountain.js': [mountain, JS], '/body.js': [body, JS], '/kit.js': [kit, JS], '/gloves.js': [gloves, JS], '/wear.js': [wear, JS], '/flow.js': [flow, JS], '/wardrobe.js': [wardrobe, JS], '/coach.js': [coach, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
+  '/sync.js': [sync, JS], '/safety.js': [safety, JS], '/review.html': [review, HTML], '/review.js': [reviewJs, JS], '/cloud.js': [cloud, JS], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/world.js': [world, JS], '/sound.js': [sound, JS], '/course.js': [course, JS], '/ruka.js': [ruka, JS], '/tremblant.js': [tremblant, JS], '/resorts.js': [resorts, JS], '/joins.js': [joins, JS], '/tremblantmap.js': [tremblantmap, JS], '/trailmap.js': [trailmap, JS], '/contours.js': [contours, JS], '/mountain.js': [mountain, JS], '/body.js': [body, JS], '/kit.js': [kit, JS], '/gloves.js': [gloves, JS], '/wear.js': [wear, JS], '/flow.js': [flow, JS], '/wardrobe.js': [wardrobe, JS], '/coach.js': [coach, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
   '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png'], '/icon-mask.png': [iconMask, 'image/png'], '/favicon.png': [favicon, 'image/png'], '/favicon.ico': [favicon, 'image/png'], '/wardrobe.webp': [racks, 'image/webp'],
   ...Object.fromEntries(Object.entries(LANDS).map(([name, land]) => [`/land/${name}.js`, [land, JS]]))
 };
@@ -129,6 +131,14 @@ async function media(req, env) {
   const body = req.method === 'HEAD' ? null : (await env.CLIPS.get(key, { range: { offset: from, length: to - from + 1 } }))?.body;
   return new Response(body, { status: part ? 206 : 200, headers: h });
 }
+/* The ground and trail maps of the resorts made by tools/resort.mjs: a piece of that resort's file in the bucket. See tools/pack.mjs. */
+const PIECES = new Map(Object.entries(PACKS).flatMap(([id, p]) => { let at = p.map; return [[`/maps/${id}.js`, [p.key, 0, p.map]], ...Object.entries(p.land).map(([name, n]) => { const piece = [`/land/${name}.js`, [p.key, at, n]]; at += n; return piece; })]; }));
+async function ground(req, env, [key, offset, length]) {
+  const tag = `"${key.slice(7, -4)}"`, h = { 'content-type': JS, 'cache-control': 'no-cache', etag: tag, 'x-content-type-options': 'nosniff' };
+  if (req.headers.get('if-none-match')?.includes(tag)) return new Response(null, { status: 304, headers: h });
+  const o = await env.CLIPS.get(key, { range: { offset, length } }); if (!o) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+  return new Response(req.method === 'HEAD' ? null : o.body, { headers: h });
+}
 export default {
   async fetch(req, env) {
     const at = new URL(req.url).pathname;
@@ -137,6 +147,7 @@ export default {
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
     if (at.startsWith('/media/')) return media(req, env);
+    if (PIECES.has(at)) return ground(req, env, PIECES.get(at));
     const path = at, f = FILES[path];
     if (!f) return new Response('Not found', { status: 404 });
     const cache = path.startsWith('/vendor/') ? 'public, max-age=31536000, immutable' : 'no-cache';

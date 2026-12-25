@@ -1,0 +1,38 @@
+# Adding a resort
+
+One entry and one command. It takes one to two minutes and prints about eight lines, so there is no need to read the trail data or the ground files.
+
+    pip install rasterio numpy scipy contourpy pyarrow shapely
+    node tools/resort.mjs <id>      # builds, rides and checks everything
+    node tools/pack.mjs             # updates src/packs.js
+    node --test test/resorts.test.mjs
+
+`PASS` means it is ready. `LOOK AT` says what to look at. Then raise the cache name in `public/sw.js`.
+
+## The entry, in `tools/resorts.json`
+
+| Key | What it is |
+| --- | --- |
+| `name`, `place` | As shown in the mountain list. Plain names only: no logos and no copies of the resort's own map |
+| `prefix` | Four letters that start every run name of this resort. No two resorts share one, and `ruka` and `trem` are taken |
+| `box` | West, south, east, north in degrees, with a little room around the lifts |
+| `ground` | `usgs:<project>[,<project>]` for the USA (a folder in the `prd-tnm` bucket under `StagedProducts/Elevation/1m/Projects/`), or `canada:<tile>` for a tile of the HRDEM Mosaic, such as `9_2` |
+| `sides` | The parts of the mountain, each with the first letters of its lifts' names. A trail belongs to the lift nearest its middle. The first part takes every lift not named. Lifts under `-` belong to another resort, and their trails are left out |
+| `parks` | Terrain parks by their name on the map: `S`, `M`, `L`, `XL` or `pipe` for a 22 ft halfpipe. Only list what the resort says it has |
+| `foot` | Optional: the sign at the bottom of each side |
+| `skip` | Optional: names to leave out |
+
+Projects that cover other resorts, checked in December 2026: Breckenridge, Keystone, Vail, Winter Park `CO_Central_Western_2016`; Snowmass, Buttermilk, Steamboat `CO_CONMGaps_D24`; Telluride `CO_SanLuisJuanMiguel_2020_D20`;
+Park City, Alta and Snowbird `UT_StatewideNCentral_2020_A20`; Jackson Hole `WY_GrandTetonNP_D22`; Palisades Tahoe, Northstar, Heavenly `CA_SierraNevada_B22`; Big Sky `MT_Statewide_Phase4_B22`; Sun Valley `ID_SouthernGaps_D23`; Killington, Stowe `VT_Statewide_A23`.
+
+## What it does by itself
+
+- Reads trails and lifts from OpenStreetMap (by way of Overture Maps) and strings pieces with the same name together from top to bottom.
+- Measures the ground along each trail, and how far apart the trees stand.
+- Leaves out trails with a cliff, an uphill stretch, or almost no drop. They stay on the map as thin grey lines.
+- Sets out jumps, rails, moguls, pipes and powder. A park gets the features that suit its size and that the hill's own speed carries you over. They are ours, not the resort's.
+- Rides every trail on skis and a board, from three starting places, and takes out any that fails. Then it joins trails down to the base and rides those too.
+
+## Going live
+
+The ground does not fit in the Worker, so it is one file per resort in the `laps-clips` bucket. **Before** deploying, run `node tools/pack.mjs --upload`. File names carry a fingerprint, so this never touches what the live game reads.

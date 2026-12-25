@@ -1,0 +1,95 @@
+{
+ "mammoth": {
+  "name": "Mammoth",
+  "place": "California, USA",
+  "prefix": "mamm",
+  "box": [
+   -119.09,
+   37.61,
+   -118.98,
+   37.68
+  ],
+  "ground": "usgs:CA_SierraNevada_B22",
+  "sides": {
+   "Main Lodge": [],
+   "Canyon & Eagle": [
+    "Canyon",
+    "Eagle",
+    "Chair 7",
+    "Chair 8",
+    "Schoolyard",
+    "Roller",
+    "Chair 2",
+    "Cloud",
+    "Gold",
+    "High Five",
+    "Village",
+    "Festival"
+   ],
+   "Summit": [
+    "Panorama Gondola Upper",
+    "Chair 23"
+   ],
+   "Outpost": [
+    "Chair 12",
+    "Chair 13",
+    "Chair 14"
+   ]
+  },
+  "parks": {
+   "Main Park": "XL",
+   "Main Park Half Pipe": "pipe",
+   "South Park": "L",
+   "Forest Trail Park": "M",
+   "Jibs & More": "L",
+   "X-Course": "S"
+  }
+ },
+ "copper": {
+  "name": "Copper",
+  "place": "Colorado, USA",
+  "prefix": "copp",
+  "box": [
+   -106.2,
+   39.46,
+   -106.11,
+   39.51
+  ],
+  "ground": "usgs:CO_Central_Western_2016",
+  "sides": {
+   "Center Village": [],
+   "East Village": [
+    "Super Bee",
+    "Alpine",
+    "Resolution",
+    "Excelerator",
+    "Stinger"
+   ],
+   "West Village": [
+    "Kokomo",
+    "Woodward",
+    "Lumberjack",
+    "Timberline",
+    "American Flyer",
+    "Rug Rat",
+    "Slingshot"
+   ],
+   "The Bowls": [
+    "Storm King",
+    "Rendezvous",
+    "Mountain Chief",
+    "Three Bears",
+    "Blackjack",
+    "Sierra",
+    "Celebrity"
+   ]
+  },
+  "parks": {
+   "Central Park": "L",
+   "Main Vein": "pipe",
+   "Loverly Lane": "S",
+   "Green Acres": "S",
+   "Family Cross": "S"
+  }
+ }
+}

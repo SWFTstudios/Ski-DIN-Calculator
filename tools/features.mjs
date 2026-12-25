@@ -10,9 +10,11 @@ import {fileURLToPath} from 'node:url';
 import {makeCourse,loadRun,TRAIL as RUNS} from '../public/course.js';
 import {SLOPES} from '../public/ruka.js';
 import {TRAILS} from '../public/tremblant.js';
+import {RESORTS} from '../public/resorts.js';
 import {spawn,advance} from '../public/freeride.js';
 
 const SIZES={
+  XL:[[3,24,20],[2.7,23,18],[2.4,21,16]].map(([h,angle,table])=>({h,angle,table,land:50,width:9})),
   L:[[1.9,17,12],[1.7,16,10],[1.5,15,9]].map(([h,angle,table])=>({h,angle,table,land:38,width:7})),
   M:[[1.35,14,9],[1.2,13,8],[1.1,13,6]].map(([h,angle,table])=>({h,angle,table,land:32,width:6})),
   S:[[.8,12,5],[.7,11,4],[.55,10,3],[.45,9,2]].map(([h,angle,table])=>({h,angle,table,land:22,width:5}))
@@ -28,14 +30,16 @@ const PLAN={
   green:['S','box'], blue:['roll','S','box','M|S','roll','S'], red:['M|S','L|M|S',['flat','rail'],'M|S','M|S','S'], black:['M|S','M|S','S'], free:['S','M|S'],
   park:[['flat','rail'],['M|S','L|M|S'],['M|S','L|M|S'],['tube','kink'],['M|S','L|M|S'],['M|S','L|M|S']]
 };
-const TITLE={S:['Side hit','Small table','Roadside hit'],M:['Medium table','Forest medium','Lower medium','Last medium'],L:['Big table','Lower booter','Last booter']};
+const TITLE={S:['Side hit','Small table','Roadside hit'],M:['Medium table','Forest medium','Lower medium','Last medium'],L:['Big table','Lower booter','Last booter'],XL:['Money booter','Pro table','Last money booter']};
 
 // Tremblant's trails are measured as wide as they are, so the plan follows the kind of trail as well as its colour.
-const KIND={green:'green',blue:'blue',black:'red',double:'black',glade:'glade',mogul:'mogul',park:'park',top:'top'};
-Object.assign(PLAN,{glade:['S'],mogul:[],top:['S','M|S','S','M|S','S','M|S','S'],small:['box','S','box','S','rail','S']});
+const KIND={green:'green',blue:'blue',black:'red',double:'black',glade:'glade',mogul:'mogul',park:'park',top:'top',bowl:'bowl',pipe:'pipe'};
+// A resort's terrain park is one of these over and over, from top to bottom.
+const PARK={S:['box','S','rail','S'],M:[['flat','box'],['S','M|S'],'tube',['S','M|S']],L:[['flat','kink'],['M|S','L|M|S'],['tube','rail'],['M|S','L|M|S']],XL:[['flat','rail'],['L|M|S','XL|L|M'],['tube','kink'],['L|M|S','XL|L|M'],['M|S','XL|L|M']]};
+Object.assign(PLAN,{glade:['S'],bowl:['S','S'],pipe:[],mogul:[],top:['S','M|S','S','M|S','S','M|S','S'],small:['box','S','box','S','rail','S']});
 
 export function plan(slope){
-  const [id,,,colour,,,,,side,kind]=slope, run=side?{...RUNS[id],width:landOf(id).width}:RUNS[id], level=!side?colour:kind==='park'&&colour==='green'?'small':KIND[kind||colour];
+  const [id,,,colour,,,,,side,kind,,size]=slope, run=side?{...RUNS[id],width:landOf(id).width}:RUNS[id], level=!side?colour:kind==='park'&&colour==='green'?'small':KIND[kind||colour];
   // The groomer leaves strips of powder along the trees. Slopes that are never groomed are deep from side to side.
   // Vuosseli FreeRide joins the groomed Vuosseli slope after 390 m.
   const plain=makeCourse({...run,features:[],powder:[]}), tight=(a,b)=>{let w=99;for(let s=a;s<=b;s+=4)w=Math.min(w,plain.half(s));return w;};
@@ -61,7 +65,13 @@ export function plan(slope){
     }
   };
   const long=f=>makeCourse({...run,features:[f],powder}).features[0].end;
-  if(level==='mogul'){ // As high as they can be with a straight line down them still rideable.
+  if(level==='pipe'){ // As low on the trail as it fits, where it is steep enough to carry you from wall to wall.
+    for(const long of [180,150,120])for(let s=end-long-46;s>46&&!out.length;s-=10){
+      const fall=(bare.base(s+10)-bare.base(s+long-10))/(long-20);if(fall<.13||tight(s-10,s+long+10)<20)continue;
+      const f={kind:'pipe',name:'Superpipe',s,x:0,long}, c=makeCourse({...run,features:[f],powder});
+      if([false,true].every(board=>[-3,0,3].every(x=>{const p=go(c,4,x,2,'beginner');p.board=board;for(let t=0;!p.done&&t<300;t+=1/120)advance(p,c,1/120);return p.done&&!p.stats.falls;})))out.push(f);
+    }
+  }else if(level==='mogul'){ // As high as they can be with a straight line down them still rideable.
     // If they can't fill the trail, they fill the half of it where they can.
     for(const [h,a,b] of [[0,1],[.45,1],[0,.5]].flatMap(([a,b])=>[.45,.35,.25,.18].map(h=>[h,56+Math.round((end-116)*a),56+(end-116)*b]))){
       const w=Math.floor(tight(a-16,b))-1.7, count=Math.floor((b-a-6)/7), cols=Math.max(2,Math.round(w*2/6)+1);
@@ -72,7 +82,7 @@ export function plan(slope){
   }else if(id==='ruka3'){ // the bump run
     for(const [i,x] of [-9,-3,3,9].entries())out.push({kind:'roller',name:'Moguls',s:70+(i%2)*3.5,x,h:.45,long:7,count:22,width:3.4,soft:2.4});
   }else{
-    const todo=end<200?[]:PLAN[level], room=(end-60-60)/todo.length;let next=level==='green'?50:62, side=1;
+    const line=PARK[size], todo=line?Array.from({length:Math.max(0,Math.min(14,Math.floor((end-110)/70)))},(_,i)=>line[i%line.length]):end<200?[]:PLAN[level], room=(end-60-60)/todo.length;let next=level==='green'?50:62, side=1;
     for(const [i,want] of todo.entries()){
       if(want==='roll'){const s=Math.max(next,Math.round(60+room*i));if(s+45>end-55)continue;out.push({kind:'roller',name:name('roll',['Rollers','Low rollers']),s,x:0,h:.6,long:15,count:2,width:14,soft:3});next=s+60;continue;}
       const s0=Math.max(next,Math.round(60+room*i)), half=side?tight(s0,Math.min(end,s0+90)):bare.half(end/2), pair=Array.isArray(want), x=pair?half>17?7:half>12||!side?6:5:Math.round(half*.34);
@@ -102,19 +112,27 @@ function snowfall(c,end,level){
     const deep=[];let from=0;for(let s=14;s<=end-20;s+=2){const steep=s<end-20&&(c.base(Math.max(0,s-14))-c.base(s+14))/28>.17;if(steep)from||=s;else if(from){if(s-from>30)deep.push([from,s,-9,9,1]);from=0;}}
     return deep;
   }
-  if(level==='mogul'||end<200)return [];
+  if(level==='bowl'){ // Nobody grooms a bowl: deep from side to side, except where it is too flat to get through that.
+    const deep=[];let from=0;for(let s=14;s<=end-20;s+=2){const steep=s<end-20&&(c.base(Math.max(0,s-14))-c.base(s+14))/28>.2;if(steep)from||=s;else if(from){if(s-from>30){let w=99;for(let q=from;q<=s;q+=4)w=Math.min(w,c.half(q));w=Math.floor(w);deep.push([from,s,-w,w,1]);}from=0;}}
+    return deep;
+  }
+  if(level==='mogul'||level==='pipe'||end<200)return [];
   return [.16,.42,.68].map((k,i)=>{const a=Math.round(end*k), b=a+Math.round(Math.min(110,end*.2));let h=99;for(let s=a;s<=b;s+=4)h=Math.min(h,c.half(s));h=Math.floor(h);
     return h<10?null:i%2?[a,b,-h,5-h,1]:[a,b,h-5,h,1];}).filter(Boolean);
 }
 const here=fileURLToPath(import.meta.url), file=id=>new URL(`../public/land/${id}.js`,import.meta.url);
 const landOf=id=>{const t=readFileSync(file(id),'utf8');return JSON.parse(t.slice(t.indexOf('export default ')+15,t.lastIndexOf(';')));};
-const ALL=[...SLOPES,...TRAILS], what=process.argv[2]||'ruka';
+const ALL=[...SLOPES,...TRAILS,...RESORTS.flatMap(r=>r.trails)], what=process.argv[2]||'ruka';
 const jobs=what==='tremblant'?TRAILS:SLOPES.filter(t=>RUNS[t[0]].name===`Ruka by night · ${t[2]}`&&!['rukafis','rukavuosseli','rukapark','rukalong'].includes(t[0]));
-if(ALL.some(t=>t[0]===what)){
-  const slope=ALL.find(t=>t[0]===what);await loadRun(slope[0]);const put=plan(slope), old=readFileSync(file(slope[0]),'utf8');
+// Works out what goes on one trail and writes it into the trail's own file.
+export async function furnish(slope){
+  await loadRun(slope[0]);const put=plan(slope), old=readFileSync(file(slope[0]),'utf8');
   const cut=old.indexOf('export default '), land=JSON.parse(old.slice(cut+15,old.lastIndexOf(';'))), {heights,...rest}=land;
   writeFileSync(file(slope[0]),old.slice(0,cut)+'export default '+JSON.stringify({...rest,...put}).slice(0,-1)+',\n"heights":"'+heights+'"};\n');
-  console.log(slope[0].padEnd(10),put.features.map(f=>`${f.s} ${f.name}${f.size?' '+f.size:''}`).join(', '));
+  return put;
+}
+if(process.argv[1]===here&&ALL.some(t=>t[0]===what)){
+  const put=await furnish(ALL.find(t=>t[0]===what));console.log(what.padEnd(10),put.features.map(f=>`${f.s} ${f.name}${f.size?' '+f.size:''}`).join(', '));
 }else if(process.argv[1]===here){
   const left=[...jobs];await Promise.all(Array.from({length:availableParallelism()},async()=>{for(let t;t=left.shift();)await new Promise((ok,no)=>execFile(process.execPath,[here,t[0]],(e,o)=>{if(e)return no(e);process.stdout.write(o);ok();}));}));
 }
