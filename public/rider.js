@@ -416,6 +416,22 @@ export function makeRider(o) {
     });
   }
   function inside(on) { if(!on)sleeves.forEach(m=>m.visible=false); head.visible = !on; within.value = on ? 1 : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
+  /* Moves a point that sits inside the rider's legs, or closer to them than `room` metres, out to where it is clear. World space, in place.
+     Folded over a grab or a nose press, a knee can come right up to the eyes. */
+  const limbA = V(), limb = V(), out_ = V();
+  function clear(eye, room) {
+    body.updateWorldMatrix(true, false); un.copy(body.matrixWorld).invert(); eye.applyMatrix4(un);
+    for (let n = 0; n < 8; n++) {
+      let worst = 1e-4, found = false;
+      for (const i of [0, 1]) for (const low of [0, 1]) {
+        const a = low ? knees[i] : limbA.copy(hipAt).addScaledVector(side, i ? -1 : 1), b = limb.copy(low ? feetAt[i] : knees[i]).sub(a);
+        b.multiplyScalar(clamp(swingD.subVectors(eye, a).dot(b) / b.lengthSq())).add(a);
+        const far = b.distanceTo(eye), deep = .078 * H * g + room - far; if (deep > worst) { worst = deep; found = true; out_.subVectors(eye, b).divideScalar(far || 1); }
+      }
+      if (!found) break; eye.addScaledVector(out_, worst);
+    }
+    return eye.applyMatrix4(body.matrixWorld);
+  }
   /* Lets the clothes feel the ride. Call once a frame after posing: it works out the speed and the spin from how the rider moved. */
   const was = { p: V(), q: new THREE.Quaternion(), on: false, vy: 0, load: 1 }, spun = new THREE.Quaternion();
   function cloth(dt) {
@@ -461,7 +477,7 @@ export function makeRider(o) {
   pose({}); if (load.sway || load.tail) trail();
   // How far ahead of the boots the skis meet the snow in a nose press. The rest of the ski and the rider turn about that spot.
   const bite = p => { const n = noseOf(p); return noseAt(n.angle).ahead * n.fold; }; // the weight moves there as the chest does
-  return { bite, root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, helmetArms, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
+  return { bite, root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, clear, helmetArms, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */

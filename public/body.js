@@ -210,7 +210,7 @@ export function clothe(look, skin, region, air, within, cling, fall, tuck) {
   if (bare) return m;
   const u = { jacket: { value: new THREE.Color(look.jacket) }, pants: { value: new THREE.Color(look.pants) }, second: { value: new THREE.Color(look.second || look.jacket) }, cut: { value: CUTS[look.cut] || 0 }, legs: { value: LEGS[look.legs] || 0 }, print: { value: PRINTS[look.print] || 0 }, tall: { value: look.H }, hem: { value: fitOf(look.cut, look.legs).hem }, air, within, cling, fall, tuck };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float cloth;attribute vec3 wear;uniform vec4 air;uniform vec3 cling[5],fall;uniform float tall,hem,tuck;varying float vCloth;varying vec3 vWear,vRest;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n#define WAIST .045\nattribute float cloth;attribute vec3 wear;uniform vec4 air;uniform vec3 cling[5],fall;uniform float tall,hem,tuck,within;varying float vCloth;varying vec3 vWear,vRest;').replace('#include <begin_vertex>', `#include <begin_vertex>
 vCloth=cloth;vWear=wear;vRest=position/tall;
 float up_=vRest.y>.0?0.:tuck*(1.-(cloth<0.?0.:wear.z))*smoothstep(.0,hem,vRest.y)*(1.-smoothstep(hem-.005,hem-.06,vRest.y)); // folded in half, the jacket rides up and bunches
 transformed.y=mix(transformed.y,max(vRest.y,(-.05+.4*vRest.y))*tall,up_);if(position.z<0.)transformed.z*=1.-.6*up_*(1.-smoothstep(.05,.1,abs(vRest.x)));`).replace('#include <skinning_vertex>', `#include <skinning_vertex>
@@ -223,17 +223,24 @@ transformed.y=mix(transformed.y,max(vRest.y,(-.05+.4*vRest.y))*tall,up_);if(posi
   float loose=max(max(leg_,cuff_*.6),skirt),run=low||sleeve_>.4?d*5.:-vRest.y*22.,t=air.w;
   float wave=sin(run-t*15.+n_.x*2.2+float(side)*2.)*.6+sin(run*1.7-t*21.+n_.z*2.6)*.4;
   transformed+=n_*wave*loose*tall*(.0022+.0155*air.x);transformed+=n_*loose*tall*(.006*air.x+.016*max(0.,air.z));       // fills with air on the way down
-  transformed+=vec3(transformed.z,0.,-transformed.x)*air.y*loose*.07;transformed.y+=air.z*(loose*.028+skirt*.03*tall); }`);
+  transformed+=vec3(transformed.z,0.,-transformed.x)*air.y*loose*.07;transformed.y+=air.z*(loose*.028+skirt*.03*tall); }
+// From inside the helmet the chest, neck and arms are drawn together into the waist and close it like a lid, so you never look down
+// into empty pants. The helmet view has its own closed sleeves (rider.js).
+if(within>0.){ float arm_=cloth>0.?step(.02,wear.z):0.,up=max(smoothstep(WAIST,WAIST+.1,vRest.y),arm_),k=max(smoothstep(-.03,WAIST,vRest.y),arm_);
+  mat4 hips=bindMatrixInverse*getBoneMatrix(0.)*bindMatrix;
+  transformed=mix(transformed,(hips*vec4(position.x*(1.-up),(mix(min(vRest.y,WAIST),WAIST+.02,up))*tall,position.z*(1.-up),1.)).xyz,k);
+  vNormal=normalize(mix(vNormal,normalize(normalMatrix*mat3(hips)*vec3(0.,1.,0.)),max(up,smoothstep(WAIST-.02,WAIST+.02,vRest.y)))); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + CLOTH)
       .replace('#include <color_fragment>', `#include <color_fragment>
-// The helmet has its own closed sleeves. Keep the lower body and boots.
-if(within>0.&&(vCloth>0.||length(vViewPosition)<.14*tall))discard;
+if(within>0.&&length(vViewPosition)<.06*tall)discard; // a knee right at the glass
 float lift=drape(),edge=fwidth(vCloth)*.75+.0001;float over_=smoothstep(-edge,edge,vCloth);
 diffuseColor.rgb*=mix(over_<1.?lowOf():vec3(0.),over_>0.?topOf():vec3(0.),over_)*tone*mix(1.,.42,clamp(lineAt,0.,1.));
 diffuseColor.rgb*=.93+.14*n3(vRest*420.);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px);float det=dot(px,r1);
   vec2 dh=vec2(dFdx(lift),dFdy(lift))*tall*step(fwidth(vCloth),.5);vec3 grad=sign(det)*(dh.x*r1+dh.y*r2);normal=normalize(abs(det)*normal-clamp(grad,-2.2*abs(det),2.2*abs(det))); }`); };
+  // The cloth has an inside too. A fold seen from behind is dark lining, not a hole.
+  m.side = THREE.DoubleSide; m.shadowSide = THREE.BackSide;
   m.customProgramCacheKey = () => 'suit';
   return m;
 }

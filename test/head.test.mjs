@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../public/vendor/three-0.170.0.module.min.js';
-import {spawn,advance,animateRide,pop} from '../public/freeride.js';
+import {spawn,advance,animateRide,pop,loadPad} from '../public/freeride.js';
 import {plainSlope} from '../public/course.js';
 import {makeRider} from '../public/rider.js';
 import {firstPerson,eyes,makeLook} from '../public/views.js';
@@ -132,4 +132,18 @@ test('Switch keeps both ski tails low in portrait and landscape and restores the
     r.inside(false);assert.equal(r.head.visible,true);
     r.dispose();
   }
+});
+test('Your own clothes never cut into the first person view: the eyes stay out of the legs and nothing is see-through',()=>{
+  const legs=(r,at)=>{const j=r.joints(),d=[];for(const i of [0,1])for(const [a,b] of [[j.hips[i],j.knees[i]],[j.knees[i],j.feet[i]]])d.push(new T.Line3(a,b).closestPointToPoint(at,true,new T.Vector3()).distanceTo(at));return Math.min(...d);};
+  for(const sport of ['ski','board'])for(const sw of [false,true])for(const act of [(p,t)=>{p.gas=1;},butter(1),...[0,2,4,6].map(g=>(p,t,c)=>{if(!p.did&&t>.3){pop(p,c);p.vy+=4;p.did=true;}if(p.surface==='air'&&!p.gr){p.gr=true;loadPad(p,Math.sin(g*Math.PI/4),Math.cos(g*Math.PI/4),c);}})]){
+    const r=rider(sport),cam=new T.PerspectiveCamera(80,1.7,.05,900),mem=eyes(),board=sport==='board';
+    const p=Object.assign(spawn(hill,50,0),{going:true,level:'beginner',v:13,board,heading:sw?Math.PI:0,yaw:sw?Math.PI:0});
+    for(let i=0;i<130;i++){
+      act(p,i/60,hill);advance(p,hill,1/60,board);animateRide(p,r,hill);firstPerson(cam,r,p,hill,makeLook(),mem,1/60,true);
+      const d=legs(r,r.body.worldToLocal(cam.position.clone()));
+      assert.ok(d>.2*r.H/1.75,sport+(sw?' switch':'')+' at '+(i/60).toFixed(2)+' s: '+d.toFixed(2)+' m from a leg');
+    }
+  }
+  const cloth=[];rider('ski').body.traverse(m=>{if(m.isSkinnedMesh)cloth.push(...m.material.filter(x=>x.onBeforeCompile.toString().includes('WAIST')));});
+  assert.ok(cloth.length>5&&cloth.every(m=>m.side===T.DoubleSide&&m.shadowSide===T.BackSide));
 });

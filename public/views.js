@@ -95,6 +95,7 @@ export function chase(view,p,course,ground,x,lastAir,look,tall,steady=false,trai
 /* Through the goggles, live. The head is the rider's own (neck.js), so the view turns when it does and never further.
    Landings and snow chatter are the same as in the trick lessons. */
 const V=(...a)=>new T.Vector3(...a), X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(), to=V(), spine=V(), chest=V(), q=new T.Quaternion(), eye=new T.Quaternion(), AROUND=new T.Quaternion().setFromAxisAngle(Y,Math.PI);
+const ROOM=.125; // how far the eyes stay from your own legs: the corners of a wide picture start 10 cm out
 export const eyes=()=>({glance:null,tails:null,down:0,air:false,t:0,hit:null});
 export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   dt=Math.max(0,dt);
@@ -126,6 +127,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   // Looking right behind it leans off that shoulder instead. Helmet footage of people skiing switch shows the same things low in one corner:
   // the arm held out, the glove with its pole, and the tails of the skis.
   cam.position.addScaledVector(to,.15*(1-behind)*k).addScaledVector(spine.set(0,1,0).transformDirection(m),T.MathUtils.lerp(.13,.12,behind)*k).addScaledVector(axis.set(1,0,0).applyQuaternion(eye),-.14*r.H*behind*Math.sign(p.neck));
+  r.clear(cam.position,ROOM);
   r.inside(true); // Keep the same mask through switch, including during replay cuts.
   if(!steady){
     cam.position.y+=p.ripple*.42;
