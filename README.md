@@ -13,6 +13,7 @@ A phone-first web app for skiers and snowboarders. Live at https://ski-din-calcu
   - **FIS slope** (slope 4): 170 m down in 640 m, up to 26 degrees. **Vuosseli** (24): 950 m and 168 m down, wide, with two jump lines. **Ruka Park** (14): 618 m of jumps and rails. **Ahonlaita** (27): the longest, 1.2 km of easy cruising.
 
   ![The four Ruka runs](docs/ruka.webp)
+- **Big SNOW, New Jersey**: the indoor slope, laid out from its park map: a full-length park under the quad, Switchback, and two learner slopes with a banked slalom. See docs/indoor-park.md.
 - **All the way down**: at Ruka and Tremblant no trail ends half way. Where one runs into another you ride on down that one, and the only finish is at the foot of the mountain. The trail map draws the whole way down.
 - **Mammoth, California and Copper, Colorado**: 282 trails with their real length, drop and steepness, their terrain parks sized as the resorts rate them, and a 22 ft halfpipe at each. Pick a mountain, then a trail from the list or the map, which you can zoom and drag. More resorts take one entry and one command: see [docs/adding-a-resort.md](docs/adding-a-resort.md).
 - **Tremblant, Quebec**: all four sides of the mountain by day: 114 trails and snowparks, 82 km, plus five top to bottom runs. Nansen from the summit is 5 km and 614 m down. Length, drop, steepness and the width between the trees are all measured. The four snowparks are on their real trails, with our own jumps and rails. Pick a trail from the list or tap it on the map, which has a close view of each side.
