@@ -126,7 +126,7 @@ async function start3d() {
   try {
     const m = await import('./world.js'); const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    W = m.makeWorld($('canvas'), { hud, taped, run: new URLSearchParams(location.search).get("park")==="bigsnow"?"bigsnow":S.run, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, taped, hear: (p, env) => SOUND?.hear(p, env), run: new URLSearchParams(location.search).get("park")==="bigsnow"?"bigsnow":S.run, input: (dt, p) => keys.step(dt, p), labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     sync3d(); window.lapsReady = true; ONLINE.ready();
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
@@ -278,6 +278,12 @@ function selectStep(i,seek=true,top=seek){
   if(COACH){if(step>=0)coachPhase=COACH.phase(t.motion,(lo+hi)/2);drawCoach();}
 }
 const levelName = () => { const l = TRICKS.levelOf(S.sport, S.disc, S.status); return l ? LEVELS[l] : 'New here'; };
+/* Slope sounds. sound.js makes them; phones and browsers only let them start from a tap or a key. */
+let SOUND=null;
+import('./sound.js').then(m=>{SOUND=m.makeSound({volume:S.sound||'mid',snow:S.snowSound||'auto'});});
+const wakeSound=()=>{if(view==='ride'||view==='replay')SOUND?.wake();};
+for(const e of ['pointerdown','pointerup','touchend','click','keydown'])addEventListener(e,wakeSound,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)SOUND?.rest(true);});
 function drawRide(){
   $('v-ride').dataset.pad=S.padSize==='large'?'large':S.padSize==='small'?'small':'normal';
   $('v-ride').classList.toggle('mirror',!!S.mirror);
@@ -423,6 +429,9 @@ const ASSIST={beginner:'Beginner',intermediate:'Medium',advanced:'Off'}, ASSISTS
   intermediate:'Closer entries get help with alignment. Choose your turn with Steer.',
   advanced:'Manual entry. Carry sideways speed and time the rotation yourself.'
 };
+const VOLUMES={off:'Off',low:'Low',mid:'Medium',high:'High'}, SNOWS={auto:'Automatic',packed:'Groomed',powder:'Powder',ice:'Icy',slush:'Slush'};
+const SNOWNOTE={auto:'Groomed on the piste, soft past its edge, wetter near the bottom.',packed:'A steady hiss with a light crunch.',powder:'Deep and quiet.',ice:'Hard, bright and scratchy.',slush:'Wet and heavy, like a warm spring afternoon.'};
+const phone=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 const spots=()=>Object.fromEntries([...new Set((W?.features()||[]).map(f=>f.name))].map(n=>[n,n]));
 const SET={
   run:v=>{S.run=W.setRun(v);S.spot='';save();},
@@ -437,6 +446,8 @@ const SET={
   cam:v=>setCamera(v),
   calm:v=>{S.calm=v==='auto'?undefined:v==='steady';keep();W?.motion(S.calm);},
   clear:v=>{S.clear=v==='1'||undefined;keep();W?.goggles(!S.clear);},
+  sound:v=>{if(v!=='off')S.soundOn=v;S.sound=v;keep();SOUND?.set({volume:v});if(v!=='off')SOUND?.wake();},
+  snowSound:v=>{S.snowSound=v;keep();SOUND?.set({snow:v});},
   rec:v=>{S.rec=v==='1'?undefined:false;keep();},
   spot:v=>{S.spot=v;save();},line:v=>{S.line=+v;save();},startSwitch:v=>{S.startSwitch=v==='1';save();}
 };
@@ -486,6 +497,9 @@ const MENU={
       ${choice('clear','Goggles in first person',{0:'On',1:'Off'},+!!S.clear)}
       <button id="camGear">Set up the action camera</button><small>GoPro, DJI and Insta360 lenses and mounts.</small>`,
     wire:()=>$('camGear').onclick=()=>handOver(cameraSettings)},
+  sound:{title:'Sound',note:()=>VOLUMES[S.sound||'mid'],
+    html:()=>`${choice('sound','Slope sounds',VOLUMES,S.sound||'mid')}<small>Playing music in another app? It keeps going, and you hear the slope over it.${phone?' On an iPhone, turn Silent Mode off to hear the slope.':''}</small>
+      ${choice('snowSound','Snow sounds like',SNOWS,S.snowSound||'auto')}<small>${SNOWNOTE[S.snowSound||'auto']}</small>`},
   landing:{title:'Landing motion',note:()=>'',html:()=>'<details id="landingMotion" open></details>',
     wire:()=>{const panel=$('landingMotion');panel.onclick=e=>e.stopPropagation(); // its Back and Reset are not the app's
       import('./motion.js').then(m=>{if(panel.isConnected)m.captureUI(panel,sheet,c=>W?.capture(c));});}},
@@ -761,6 +775,7 @@ const doKey={
   camera:()=>{const all=Object.keys(KEYS.views);setCamera(all[(all.indexOf(S.cam||'mid')+1)%all.length]);},
   boots:()=>paused||W.boots(),bindings:()=>paused||W.bindings(),
   record:toggleRec,
+  sound:()=>{const on=(S.sound||'mid')==='off';SET.sound(on?S.soundOn||'mid':'off');if(W&&!paused)Object.assign(W.stats(),{msg:on?'Slope sounds on':'Slope sounds off',ttl:1.65});},
   restart:()=>{if(paused)return;clearPads();W.resetRun();},pause:()=>setPaused(!paused),help:()=>keyHelp()
 };
 const keys=makeKeys({drive:(x,y)=>W.drive(x,y),load:(x,y,t)=>W.load(x,y,t),release:()=>W.release(),look:(x,y)=>W.look(x,y)});

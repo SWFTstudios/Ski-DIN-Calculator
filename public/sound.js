@@ -1,0 +1,213 @@
+/* What the ride sounds like. Every sound is made here from noise, so there are no files to load and nothing to license.
+   `mix` turns the rider's state into how loud and how bright each layer is, and `events` picks out the moments: a pop, a
+   landing, a rail. Both are plain sums, so tests can read them. `makeDesk` is the audio graph and `makeSound` runs it live.
+
+   Music from another app has to keep playing. Phones decide that from the page's audio session: "ambient" is the kind that
+   mixes. An <audio> or <video> element can still take over, so everything here goes through Web Audio. */
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t;
+const KINDS=['auto','packed','powder','ice','slush']; // named in the Sound page of the menu, in hub.js
+const LOUD={off:0,low:.32,mid:.7,high:1.25};
+
+/* How soft, wet and hard the snow under you is, 0 to 1. Left on automatic it is groomed in the middle, soft past the edge of
+   the piste, and slushy near the bottom, where it is warmest. Indoors it is cold and packed all the way. */
+export function snowUnder(p,env){
+  switch(env.snow){
+    case 'packed':return {soft:0,wet:0,hard:.25};
+    case 'powder':return {soft:1,wet:0,hard:0};
+    case 'ice':return {soft:0,wet:0,hard:1};
+    case 'slush':return {soft:.35,wet:1,hard:0};
+  }
+  if(env.indoor)return {soft:0,wet:0,hard:.4};
+  const soft=clamp((env.off+1)/4);
+  return {soft,wet:clamp((env.down-.72)/.28)*.6*(1-soft),hard:.2*(1-soft)};
+}
+
+/* env: {down: share of the run behind you, off: metres past the edge of the piste, indoor, inside: seen through the rider's
+   own eyes, snow, lift, gun, other: {near, pan, ...} for things you pass}. Gains are 0 to about 1, frequencies in Hz. */
+export function mix(p,env){
+  const v=Math.max(0,p.v), air=p.surface==='air', rail=!!p.rail, foot=!!p.foot, snow=!air&&!rail&&!foot;
+  const pace=air?Math.hypot(v,p.vy||0):v, {soft,wet,hard}=snowUnder(p,env);
+  const near=env.inside?1.25:1, under=env.inside?.85:1;
+  // Contact comes from how hard you press on the snow, so it fades over a roller and swells in a compression.
+  const touch=snow?clamp(p.load??1,0,2.2)**.6*under:0, go=clamp(v/22,0,1.3);
+  const edge=clamp(Math.abs(p.edge||0)), sliding=clamp((p.brake||0)*1.1+(p.skid||0)*.8+Math.abs(Math.sin(p.pivotTurn||0))*.8+(p.down||0)*.7)*clamp(v/5);
+  const out={
+    air:env.indoor?.02:.1, hum:env.indoor?.09:0,
+    wind:near*.85*clamp(pace/26,0,1.3)**1.6*(env.indoor?.8:1), windHz:240+pace*26,
+    rush:near*.34*clamp((pace-6)/24,0,1.2)**2, rushHz:900+pace*46,
+    glide:touch*.42*go**.8*(1-.45*soft)*(1-.35*wet), glideHz:(p.board?1050:1650)*lerp(1,.45,soft)*lerp(1,.55,wet)*(1+.35*hard)*(.75+.35*go),
+    grit:touch*.5*go*(.35+.65*hard+.3*edge)*(1-.8*soft)*(1-.8*wet), gritRate:.55+v/26,
+    carve:touch*.75*edge**1.3*clamp(v/14,0,1.25)*(1-.5*soft)*(1-.4*wet), carveHz:(p.board?2100:3000)*lerp(1,.5,Math.max(soft,wet))*(1+.4*hard),
+    scrape:touch*.95*sliding*(1-.35*soft)*(1+.35*hard), scrapeHz:(p.board?800:1150)*lerp(1,.55,Math.max(soft,wet))*(1+.7*hard),
+    plume:touch*.6*soft*go*(.45+.55*edge+.4*sliding),
+    slush:touch*.95*wet*clamp(v/12,0,1.2)**.7*(.5+.4*edge+.5*sliding), slushRate:.7+v/40,
+    steel:rail&&!p.rail.box?1.25*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0,
+    plastic:rail&&p.rail.box?.95*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0, railRate:.8+v/45
+  };
+  for(const k of ['lift','gun','other']){const o=env[k];out[k]=o?clamp(o.near):0;out[k+'Pan']=o?clamp(o.pan,-1,1):0;}
+  return out;
+}
+
+/* The moments between two pictures. `was` is what `keep` saved from the last one. */
+export const keep=p=>({surface:p.surface,down:p.down||0,box:!!p.rail?.box,foot:!!p.foot,step:Math.floor((p.stride||0)/Math.PI),fix:p.fix?.what||''});
+export function events(was,p){
+  if(!was)return [];
+  const now=keep(p), out=[], slid=s=>s==='rail'||s==='box';
+  if((p.down||0)>was.down+.3)out.push(['fall',clamp(p.v/12,.4,1)]);
+  if(was.surface==='air'&&now.surface==='snow'&&p.airTime>.1)out.push(['land',clamp((p.impact||0)*clamp(p.airTime/.5,.3,1),.08,1)]);
+  if(!slid(was.surface)&&slid(now.surface))out.push([p.rail?.box?'box':'rail',clamp(((p.load||1)-1)*.6+.4,.35,1)]);
+  if(now.surface==='air'&&was.surface!=='air'&&p.airTime<.2){
+    if(slid(was.surface))out.push([was.box?'boxOff':'railOff',.5]);
+    else if(p.popped)out.push(['pop',clamp((p.vy||0)/5,.35,1)]);
+  }
+  if(now.foot&&was.foot&&now.step!==was.step)out.push(['step',p.run?.8:.5]);
+  if(was.fix&&!now.fix)out.push(['click',.7]);
+  return out;
+}
+
+/* ---------- the audio graph ---------- */
+const seeded=n=>()=>(n=(n*16807)%2147483647)/2147483647;
+// A loop of samples, faded into its own start so the join can't be heard, and set to one loudness.
+function loop(ctx,seconds,fill){
+  const n=Math.round(seconds*ctx.sampleRate), fade=Math.round(.12*ctx.sampleRate), raw=new Float32Array(n+fade);fill(raw,ctx.sampleRate);
+  for(let i=0;i<fade;i++){const u=i/fade;raw[i]=raw[i]*Math.sqrt(u)+raw[n+i]*Math.sqrt(1-u);}
+  let sum=0;for(let i=0;i<n;i++)sum+=raw[i]*raw[i];
+  const k=.25/Math.sqrt(sum/n||1), buffer=ctx.createBuffer(1,n,ctx.sampleRate), to=buffer.getChannelData(0);
+  for(let i=0;i<n;i++)to[i]=clamp(raw[i]*k,-1,1);
+  return buffer;
+}
+const white=R=>a=>{for(let i=0;i<a.length;i++)a[i]=R()*2-1;};
+const pink=R=>a=>{let b0=0,b1=0,b2=0;for(let i=0;i<a.length;i++){const w=R()*2-1;b0=.99765*b0+w*.099046;b1=.963*b1+w*.2965164;b2=.57*b2+w*1.0526913;a[i]=b0+b1+b2+w*.1848;}};
+// Snow crystals breaking: thousands of tiny ticks, none alike.
+const crackle=R=>(a,rate)=>{for(let k=0;k<a.length/rate*900;k++){const at=R()*a.length|0, size=R()**4*(R()<.5?-1:1), len=rate*(.0004+.0022*R());for(let i=0;i<len*4&&at+i<a.length;i++)a[at+i]+=size*(R()*2-1)*Math.exp(-i/len);}};
+// Wet snow: heavier slaps, some with the falling "plop" of water closing up.
+const splats=R=>(a,rate)=>{
+  for(let k=0;k<a.length/rate*70;k++){
+    const at=R()*a.length|0, size=.25+R()**2, len=rate*(.008+.03*R()), plop=R()<.35, f=(260+R()*620)/rate*6.283;let low=0;
+    for(let i=0;i<len*4&&at+i<a.length;i++){const e=Math.exp(-i/len)*Math.min(1,i/40);low+=((R()*2-1)-low)*.32;a[at+i]+=size*e*(low+(plop?.22*Math.sin(f*i*(1+.5*i/len)):0));}
+  }
+};
+
+export function makeDesk(ctx,out=ctx.destination){
+  const R=seeded(4711), LOOPS={white:loop(ctx,3.1,white(R)),pink:loop(ctx,7.3,pink(R)),crackle:loop(ctx,4.7,crackle(R)),splats:loop(ctx,5.3,splats(R))};
+  const node=(kind,o={})=>{const n=ctx['create'+kind]();for(const k in o)n[k] instanceof AudioParam?n[k].value=o[k]:n[k]=o[k];return n;};
+  const chain=(...n)=>{n.reduce((a,b)=>(a.connect(b),b));return n.at(-1);};
+  const filter=(type,frequency,Q=.7)=>node('BiquadFilter',{type,frequency,Q});
+  // Rumble too low for a phone or earbuds is cut, to leave room for the rest. Slow motion darkens everything. The compressor keeps a hard landing at top speed from clipping.
+  const bus=node('Gain'), dull=filter('lowpass',18000,.5), squash=node('DynamicsCompressor',{threshold:-14,knee:12,ratio:5,attack:.004,release:.18}), master=node('Gain',{gain:0});
+  chain(bus,filter('highpass',45),dull,squash,master,out);
+  const L={}, playing=[];
+  function layer(name,sound,filters,{pan=0,rate=1}={}){
+    const src=node('BufferSource',{buffer:LOOPS[sound],loop:true,playbackRate:rate}), gain=node('Gain',{gain:0}), side=ctx.createStereoPanner?node('StereoPanner',{pan}):null;
+    chain(src,...filters,gain,...(side?[side]:[]),bus);src.start(0,R()*LOOPS[sound].duration);playing.push(src);
+    return L[name]={src,f:filters[0],gain,side,rate};
+  }
+  layer('air','pink',[filter('lowpass',420)]);
+  layer('hum','pink',[filter('lowpass',160,2)]);
+  // Two winds, one in each ear, so it has width and the gusts wander.
+  for(const [n,pan,rate] of [['windL',-.75,1],['windR',.75,.93]])layer(n,'pink',[filter('bandpass',400,.6),filter('lowpass',2600)],{pan,rate});
+  for(const [n,pan,rate] of [['rushL',-.85,1],['rushR',.85,1.07]])layer(n,'white',[filter('bandpass',1500,1.6)],{pan,rate});
+  layer('glide','white',[filter('bandpass',1500,.55),filter('lowpass',5200)]);
+  layer('grit','crackle',[filter('highpass',900)]);
+  layer('carve','white',[filter('bandpass',3000,.9),filter('highpass',900)]);
+  layer('scrape','pink',[filter('bandpass',1100,.6)]);
+  layer('plume','pink',[filter('lowpass',620)],{rate:.8});
+  layer('slush','splats',[filter('lowpass',2400)]);
+  layer('steel','white',[filter('bandpass',1240,9)]);layer('ring','white',[filter('bandpass',3150,16)]);
+  layer('plastic','pink',[filter('bandpass',520,1.1)]);
+  layer('lift','pink',[filter('bandpass',190,3)]);layer('sheave','crackle',[filter('bandpass',1300,1.5)],{rate:.5});
+  layer('gun','white',[filter('highpass',1800)]);
+  layer('other','white',[filter('bandpass',1900,.6)]);
+  // Old phones feel every change to the graph, so a layer that has hardly moved is left alone.
+  const told=new Map(), to=(param,x,t,k=.05)=>{const old=told.get(param);if(old!==undefined&&Math.abs(old-x)<=Math.max(Math.abs(old)*.012,1e-4))return;told.set(param,x);param.setTargetAtTime(x,t,k);}, set=(n,g,t,o={})=>{const l=L[n];to(l.gain.gain,g,t,o.k);if(o.hz)to(l.f.frequency,Math.min(o.hz,ctx.sampleRate*.45),t,.06);if(o.rate)to(l.src.playbackRate,o.rate,t,.06);if(o.pan!==undefined&&l.side)to(l.side.pan,o.pan,t,.08);};
+
+  // One short burst of noise, and one short falling tone. Every knock, crunch and clang is made of these.
+  function puff(t,{sound='white',type='lowpass',hz=800,q=.7,gain=.5,rise=.003,fall=.12,rate=1,end}){
+    const s=node('BufferSource',{buffer:LOOPS[sound],loop:true,playbackRate:rate}), f=filter(type,hz,q), g=node('Gain',{gain:0});
+    chain(s,f,g,bus);if(end)f.frequency.exponentialRampToValueAtTime(end,t+rise+fall*2);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+rise);g.gain.setTargetAtTime(0,t+rise,fall/2.5);
+    s.start(t,R()*LOOPS[sound].duration);s.stop(t+rise+fall*3);
+  }
+  function tone(t,{hz=90,end=hz,gain=.5,fall=.12,type='sine'}){
+    const s=node('Oscillator',{type}), g=node('Gain',{gain:0});chain(s,g,bus);
+    s.frequency.setValueAtTime(hz,t);s.frequency.exponentialRampToValueAtTime(end,t+fall*2);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.002);g.gain.setTargetAtTime(0,t+.002,fall/2.5);
+    s.start(t);s.stop(t+fall*3);
+  }
+  const bars=(t,k,list)=>list.forEach(([hz,g,fall])=>tone(t,{hz,gain:g*k,fall}));
+  const HIT={
+    pop(t,k){tone(t,{hz:170,end:80,gain:.32*k,fall:.06});puff(t,{hz:2600,gain:.42*k,fall:.09,end:700});},
+    land(t,k,s){
+      tone(t,{hz:lerp(95,70,k),end:38,gain:.95*k,fall:.09+.1*k});
+      puff(t,{sound:'pink',hz:lerp(900,420,s.soft),gain:1.5*k,fall:.12+.12*k,end:160});
+      puff(t+.01,{hz:lerp(4200,1500,Math.max(s.soft,s.wet)),gain:.42*k*(1+.5*s.hard),fall:.16+.2*k,end:900});
+      if(s.wet>.3)puff(t+.02,{sound:'splats',hz:1700,gain:1.6*k*s.wet,fall:.3});
+      if(k>.45)bars(t,.05*k,[[1480,1,.05],[2230,.7,.04]]); // bindings rattle
+    },
+    fall(t,k,s){for(let i=0;i<5;i++){const at=t+i*(.1+.05*R()),g=k*.8**i;tone(at,{hz:80,end:45,gain:.55*g,fall:.1});puff(at,{sound:'pink',hz:900*(1-.4*s.soft),gain:1.1*g,fall:.2,end:260});}puff(t,{sound:'crackle',type:'highpass',hz:700,gain:.7*k,fall:.8});},
+    rail(t,k){bars(t,k*.2,[[416,1,.22],[1127,.8,.3],[2183,.55,.22],[3541,.3,.14]]);puff(t,{hz:3800,gain:.5*k,fall:.05});tone(t,{hz:140,end:80,gain:.4*k,fall:.06});},
+    box(t,k){tone(t,{hz:150,end:88,gain:.75*k,fall:.11});puff(t,{sound:'pink',type:'bandpass',hz:620,q:1.4,gain:1.3*k,fall:.09});},
+    railOff(t,k){bars(t,k*.13,[[416,1,.4],[1127,.7,.45],[2183,.4,.3]]);},
+    boxOff(t,k){tone(t,{hz:130,end:95,gain:.4*k,fall:.07});},
+    step(t,k){puff(t,{sound:'crackle',type:'bandpass',hz:1500+R()*500,q:.6,gain:1.5*k,rise:.02,fall:.13});puff(t,{sound:'pink',hz:300,gain:.6*k,fall:.06});},
+    click(t,k){for(const [d,g] of [[0,.7],[.07,1]]){bars(t+d,.16*k*g,[[1720,1,.03],[2960,.8,.025]]);puff(t+d,{type:'highpass',hz:1800,gain:.35*k*g,fall:.025});}}
+  };
+  let gust=0, aim=0, shift=0, due=0;
+  return {
+    /* Bring every layer to where `m` says it should be. `rate` is how fast time runs: 1, or less in slow motion. */
+    set(m,t,dt,rate=1){
+      // Wind never blows evenly. A new strength every second or so, eased into, and a side it leans to.
+      if((due-=dt)<0){due=.5+R()*1.7;aim=R()*2-1;shift=R()*2-1;}
+      gust+=(aim-gust)*(1-Math.exp(-dt*1.6));const slow=rate<1?Math.sqrt(Math.max(.1,rate)):1, w=1+.32*gust;
+      set('air',m.air*(1+.6*gust),t,{hz:420+170*gust,k:.3});set('hum',m.hum,t,{k:.3});
+      set('windL',m.wind*w*(1+.22*shift),t,{hz:m.windHz*(1+.14*gust)*slow});set('windR',m.wind*w*(1-.22*shift),t,{hz:m.windHz*1.09*(1+.14*gust)*slow});
+      set('rushL',m.rush*w*(1+.3*shift),t,{hz:m.rushHz*slow});set('rushR',m.rush*w*(1-.3*shift),t,{hz:m.rushHz*1.12*slow});
+      set('glide',m.glide,t,{hz:m.glideHz*slow,k:.03});set('grit',m.grit,t,{rate:m.gritRate*slow,k:.03});
+      set('carve',m.carve,t,{hz:m.carveHz*slow,k:.04});set('scrape',m.scrape,t,{hz:m.scrapeHz*slow,k:.03});
+      set('plume',m.plume,t);set('slush',m.slush,t,{rate:m.slushRate*slow,k:.03});
+      set('steel',m.steel,t,{hz:1240*m.railRate*slow,k:.015});set('ring',m.steel*.7,t,{hz:3150*m.railRate*slow,k:.015});set('plastic',m.plastic,t,{hz:520*m.railRate*slow,k:.015});
+      set('lift',m.lift*.5,t,{pan:m.liftPan,k:.2});set('sheave',m.lift**3*.3,t,{pan:m.liftPan,k:.1});
+      set('gun',m.gun*.3,t,{pan:m.gunPan,k:.1});set('other',m.other*.35,t,{pan:m.otherPan,k:.08});
+      to(dull.frequency,rate<1?Math.max(1400,18000*rate**1.6):18000,t,.08);
+    },
+    hit(name,k,snow,t){HIT[name]?.(t,k,snow);},
+    level(x,t,k=.08){master.gain.cancelScheduledValues(t);master.gain.setTargetAtTime(x,t,k);},
+    stop(){playing.forEach(s=>s.stop());}
+  };
+}
+
+/* The live one. `hear` is called once a picture while you ride. When the pictures stop, for a pause, a menu or another tab,
+   the sound fades and the phone's audio is given back. Browsers only allow sound after a tap or a key, which is `wake`. */
+export function makeSound({volume='mid',snow='auto'}={}){
+  const Ctx=globalThis.AudioContext||globalThis.webkitAudioContext, session=globalThis.navigator?.audioSession;
+  let ctx=null, desk=null, was=null, timer=0, last=0, up=false, tried=0;
+  // "ambient" plays along with music from other apps. It is only claimed while you ride, so clips you watch are not changed.
+  const claim=on=>{const to=on?'ambient':'auto';if(session&&session.type!==to)try{session.type=to;}catch{}};
+  function rest(now=false){
+    clearTimeout(timer);timer=0;was=null;if(!ctx)return;
+    if(up)desk.level(0,ctx.currentTime,now?.005:.05);up=false;
+    timer=setTimeout(()=>{timer=0;if(!up)ctx.suspend().then(()=>{if(!up)claim(false);},()=>{});},now?30:260);
+  }
+  function wake(){
+    if(!Ctx||!LOUD[volume])return;
+    if(!ctx){claim(true);try{ctx=new Ctx({latencyHint:'interactive'});desk=makeDesk(ctx);}catch(e){console.warn(e);ctx=desk=null;return;}}
+    if(ctx.state!=='running')resume();
+    if(!up){clearTimeout(timer);timer=setTimeout(rest,1500);} // a tap in a menu: nothing to hear, so let go again
+  }
+  function resume(){tried=performance.now();claim(true);ctx.resume().catch(()=>{});}
+  return {
+    wake, rest, get on(){return !!LOUD[volume];}, get state(){return ctx?ctx.state:'none';},
+    set(o){if(o.volume in LOUD)volume=o.volume;if(KINDS.includes(o.snow))snow=o.snow;if(!LOUD[volume])rest();else if(up)desk.level(LOUD[volume],ctx.currentTime);},
+    hear(p,env){
+      if(!ctx||!LOUD[volume])return;
+      clearTimeout(timer);timer=setTimeout(rest,320);
+      if(ctx.state!=='running'){up=false;was=null;if(performance.now()-tried>700)resume();return;} // a phone call or an alarm can stop it
+      const t=ctx.currentTime, e={...env,snow};
+      if(!up){up=true;last=t;desk.level(LOUD[volume],t,.12);}
+      desk.set(mix(p,e),t,clamp(t-last,0,.1),env.rate);last=t;
+      if(env.cut)was=null;
+      for(const [name,k] of events(was,p))desk.hit(name,k,snowUnder(p,e),t+.005);
+      was=keep(p);
+    }
+  };
+}
