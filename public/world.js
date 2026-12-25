@@ -4,7 +4,7 @@ import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings} from './freeride.js';
-import {VIEWS,makeLook,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
+import {VIEWS,makeLook,chase,firstPerson,eyes,makeLens,exposure,makePace} from './views.js';
 import {aim as aimAction,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCourse,RUNS} from './course.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
@@ -270,14 +270,20 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
     me.root.getWorldPosition(feet); light.follow(feet);
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate});
-    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f}:null); drawLabels(); if (f) reel.on.drawn(); else pace(real);
+    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f}:null); drawLabels(); if (f) reel.on.drawn(); else pace();
   }
   // Keep it smooth on older phones: if frames run long, drop to fewer pixels, then turn the shadows off.
-  let slow = 0, count = 0, eased = 0;
-  function pace(dt) { if (mode !== 'ride' || !running) return; slow += dt; if (++count < 80) return; const ms = slow / count * 1000; slow = count = 0; if (ms > 27 && eased < 2) { eased++; if (eased === 1) { gl.setPixelRatio(1); gl.setSize(canvas.clientWidth, canvas.clientHeight, false); } else { gl.shadowMap.enabled = false; light.sun.castShadow = false; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); } } }
+  const gait = makePace(); let eased = 0, drawnAt = 0, fps = 0;
+  function pace() {
+    if (mode !== 'ride' || !running) return; const now = performance.now(), ms = now - drawnAt; drawnAt = now; if (ms > 250) return; // the ride was paused
+    const next = gait.frame(ms); fps = gait.fps; if (next === eased) return;
+    const shade = next < 2, was = eased < 2; eased = next; gl.setPixelRatio(sharp()); gl.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    if (shade !== was) { gl.shadowMap.enabled = light.sun.castShadow = shade; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
+  }
   function drawLabels() { const w = canvas.clientWidth, h = canvas.clientHeight; [{ r: me, el: labels.me }, ...bots].forEach(b => { if (!b.el) return; if (mode !== 'ride' || reel || view === 'action' || !b.r || b.r===me) { b.el.hidden = true; return; } v3.set(b.r.root.position.x, b.r.root.position.y + b.r.H * 1.12 + .15, b.r.root.position.z); hill.localToWorld(v3); const dist = v3.distanceTo(cam.position); v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h; b.el.hidden = v3.z > 1 || dist > 42 || dist < 3 || x < 20 || x > w - 20 || y < 95 || y > h - 120; b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }); }
 
-  const size = () => { const w = forced?.[0] || canvas.clientWidth, h = forced?.[1] || canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(eased || forced ? 1 : Math.min(devicePixelRatio || 1, 1.75)); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : firstView() || actionView() ? .05 : .15; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
+  const sharp = () => eased || forced ? 1 : Math.min(devicePixelRatio || 1, 1.75);
+  const size = () => { const w = forced?.[0] || canvas.clientWidth, h = forced?.[1] || canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(sharp()); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : firstView() || actionView() ? .05 : .15; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
   const once = () => { last = performance.now(); const r = running; running = false; frame(last); running = r; };
   new ResizeObserver(size).observe(canvas);
   /* drag steers on the mountain and turns the camera elsewhere */
@@ -393,7 +399,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
     },
     light(part) { lit = part; me?.show(part); if (!running) once(); }, body() { return me?.touch.body; }, snapshot, at() { return demo ? demo.d : 0; },
     pauseDemo(v) { if (demo) demo.pause = v; }, paused: () => !!demo?.pause, slow(v) { speed = v ? .35 : 1; }, seek(d) { if (demo) { snap = true; demo.d = d; demo.pause = true; if (!running) once(); } },
-    run(v) { if (v === running) return; running = v; last = performance.now(); if (v) raf = requestAnimationFrame(frame); else cancelAnimationFrame(raf); }, still(v) { still = v; }, isStill: () => still
+    run(v) { if (v === running) return; running = v; last = performance.now(); if (v) raf = requestAnimationFrame(frame); else cancelAnimationFrame(raf); }, still(v) { still = v; }, isStill: () => still, fps: () => fps
   };
   /* A photo of the rider at distance d of the trick, framed on one body part and marked up, copied into `to`. It is taken on the stage's
      own canvas and the stage is drawn again before the browser shows anything, so nobody sees it happen. */

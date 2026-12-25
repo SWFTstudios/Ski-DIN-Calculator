@@ -170,13 +170,19 @@ const icons={
 document.querySelectorAll('.dock a').forEach((a,i)=>a.insertAdjacentHTML('afterbegin',glyph(icons[['mountain','book','gear','me'][i]])));
 const row=t=>`<button class="t" data-open="${t.id}" data-s="${st(t.id)}"><i>${glyph(icons[t.motion.kind]||icons.mountain)}</i><strong>${t.name}</strong><span>${['level','hard'].includes(filters.sort)?'':LEVELS[t.level]+' · '}${FIND.about(t)}</span><em>${['›','Learning','✓ Landed'][st(t.id)]}</em></button>`;
 const MORE={size:'Spin size',grab:'Grab',dir:'Direction',stance:'Stance',level:'Difficulty',status:'Progress'};
+// Every choice shows how many tricks it leaves, and the ones that would leave none are put away, so there is no dead end.
 function filterSheet(){
-  const pool=sportTricks(), opts=FIND.options(pool), draft={...filters};
-  openSheet(`<h2>Filter tricks</h2><div class="filters">${Object.entries(MORE).map(([key,label])=>`<label>${label}<select data-f="${key}">${[['','Any'],...Object.entries(opts[key])].map(([v,n])=>`<option value="${v}" ${draft[key]===v?'selected':''}>${n}</option>`).join('')}</select></label>`).join('')}</div>
-  <div class="row apply"><button data-reset>Reset all</button><button class="main" id="apply"></button></div>`);
-  const tally=()=>{const n=FIND.filter(pool,draft,st).length;$('apply').textContent=n?`Show ${n} trick${n===1?'':'s'}`:'No tricks match';$('apply').disabled=!n;};
-  sheet.querySelectorAll('[data-f]').forEach(x=>x.onchange=()=>{draft[x.dataset.f]=x.value;tally();});
-  $('apply').onclick=()=>{filters=draft;shut();drawTricks();}; tally();
+  const pool=sportTricks(), opts=FIND.options(pool);
+  let draft={...filters};
+  if(!FIND.filter(pool,draft,st).length)draft={...FIND.EMPTY,sort:filters.sort}; // nothing to narrow down: start again
+  openSheet(`<div class="filterSheet"><div class="brand"><h2>Filter tricks</h2><button data-reset>Reset</button></div>${Object.entries(MORE).map(([key,label])=>`<fieldset><legend>${label}</legend><div class="chips">${Object.entries(opts[key]).map(([v,n])=>`<button data-f="${key}" data-to="${v}">${n} <small></small></button>`).join('')}</div></fieldset>`).join('')}
+  <div class="apply"><button class="main" id="apply"></button></div></div>`);
+  const tally=()=>{
+    const n=FIND.filter(pool,draft,st).length;$('apply').textContent=`Show ${n} trick${n===1?'':'s'}`;
+    for(const key in MORE){const c=FIND.counts(pool,draft,key,st);sheet.querySelectorAll(`[data-f=${key}]`).forEach(b=>{const v=b.dataset.to,on=draft[key]===v;b.setAttribute('aria-pressed',on);b.hidden=!c[v]&&!on;b.lastElementChild.textContent=c[v];});}
+  };
+  sheet.firstElementChild.onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const {f,to}=b.dataset;draft[f]=draft[f]===to?'':to;tally();};
+  $('apply').onclick=()=>{filters=draft;$('find').value=draft.q;shut();drawTricks();}; tally();
 }
 function drawTricks(){
   document.querySelectorAll('#sport button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.sport));
@@ -184,7 +190,7 @@ function drawTricks(){
   f.q=$('find').value;
   for(const k of ['grab','dir','size']) if(f[k]&&!opts[k][f[k]]) f[k]=''; // the other sport may not have it
   const chips=(id,key,names)=>{ const n=FIND.counts(pool,f,key,st), had=$(id).contains(document.activeElement);
-    $(id).innerHTML=Object.entries({'':'All',...names}).map(([k,v])=>`<button data-chip="${key}" data-v="${k}" aria-pressed="${f[key]===k}" ${n[k]||f[key]===k?'':'disabled'}>${v}${k?` <small>${n[k]}</small>`:''}</button>`).join('');
+    $(id).innerHTML=Object.entries({'':key==='type'?'All tricks':'Anywhere',...names}).map(([k,v])=>`<button data-chip="${key}" data-v="${k}" aria-pressed="${f[key]===k}" ${n[k]||f[key]===k?'':'disabled'}>${v}${k?` <small>${n[k]}</small>`:''}</button>`).join('');
     if(had) $(id).querySelector('[aria-pressed=true]').focus({preventScroll:true}); };
   chips('types','type',FIND.TYPES); chips('places','place',FIND.PLACES);
   const more=Object.keys(MORE).filter(k=>f[k]), any=more.length||f.type||f.place||f.q.trim();
@@ -265,6 +271,7 @@ const levelName = () => { const l = TRICKS.levelOf(S.sport, S.disc, S.status); r
 function drawRide(){
   $('v-ride').dataset.pad=S.padSize==='large'?'large':S.padSize==='small'?'small':'normal';
   $('v-ride').classList.toggle('mirror',!!S.mirror);
+  $('v-ride').classList.toggle('paused',paused);
   $('pause').textContent=paused?'Ride':'Ⅱ';
   $('pause').setAttribute('aria-label',paused?'Resume ride':'Pause ride');
   if(W && $('dial').dataset.v!==S.sport){$('dial').dataset.v=S.sport;$('dial').innerHTML=W.dial(S.sport==='board').map((n,i)=>`<b style="--a:${i*45}deg">${n}</b>`).join('');}
@@ -356,92 +363,123 @@ function setPaused(v){
   if(!paused) W?.still(false);
   W?.run(!paused && view==='ride' && !document.hidden);
 }
+/* The pause menu. A short list of rows, each opening one small page. On a wide screen the list and the page sit side by side.
+   A page is {title, note, html, wire}: `note` is the grey text on its row, `html` the page, `wire` runs once it is on screen.
+   A page can also have `show`, which says whether it is listed at all. Settings go through SET, so a page only lists its choices. */
+let goOn=true; // ride on when the menu shuts
+// `items` is {value: name}, or pairs when the values are numbers, which an object would put in its own order.
+const choice=(key,label,items,now)=>`<fieldset class="choice"><legend>${label}</legend><div>${(Array.isArray(items)?items:Object.entries(items)).map(([v,n])=>`<button data-set="${key}" data-to="${v}" aria-pressed="${String(now)===v}">${n}</button>`).join('')}</div></fieldset>`;
+const choose=(key,label,items,now)=>`<label>${label}<select data-set="${key}">${Object.entries(items).map(([v,n])=>`<option value="${esc(v)}" ${String(now)===v?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
+const ASSIST={beginner:'Beginner',intermediate:'Medium',advanced:'Off'}, ASSISTS={
+  beginner:'Wide catch zone. The game guides your path and turn onto nearby rails.',
+  intermediate:'Closer entries get help with alignment. Choose your turn with Steer.',
+  advanced:'Manual entry. Carry sideways speed and time the rotation yourself.'
+};
+const spots=()=>Object.fromEntries([...new Set((W?.features()||[]).map(f=>f.name))].map(n=>[n,n]));
+const SET={
+  run:v=>{S.run=W.setRun(v);S.spot='';save();},
+  assist:v=>{S.assist=v;save();redraw();},
+  sport:v=>{S.sport=v;save();redraw();drawRide();W?.resetRun();},
+  goofy:v=>{S.goofy=v==='1';save();redraw();W?.resetRun();},
+  poles:v=>{S.poles=v==='1';save();redraw();},
+  mirror:v=>{S.mirror=v==='1';save();drawRide();},
+  padSize:v=>{S.padSize=v;keep();drawRide();},
+  steering:v=>{S.steering=v;keep();},
+  pads:v=>{S.pads=v==='1';keep();setKeys(!S.pads);},
+  cam:v=>setCamera(v),
+  calm:v=>{S.calm=v==='auto'?undefined:v==='steady';keep();W?.motion(S.calm);},
+  clear:v=>{S.clear=v==='1'||undefined;keep();W?.goggles(!S.clear);},
+  rec:v=>{S.rec=v==='1'?undefined:false;keep();},
+  spot:v=>{S.spot=v;save();},line:v=>{S.line=+v;save();},startSwitch:v=>{S.startSwitch=v==='1';save();}
+};
+const HOW=[
+  ['Getting going','Push up to get going, then the hill does the work. Up tucks and bends your legs. Down brakes. Sideways carves.'],
+  ['Popping','Tap to pop. Hold to crouch, then lift to pop higher. It adds to your tuck. Lift right as you reach the lip for a perfect pop. Still holding at the lip? You pop there anyway.'],
+  ['Spins and flips','In the air, the steer pad turns your body. Sideways spins. Up is a front flip, down is a backflip. Diagonals go off axis: a little down corks it, more makes a rodeo. A little up is a bio, more is a misty. Let go and you level out to land.'],
+  ['Grabs','In the air, the pop pad is your hand. The grab names appear when you take off. It’s your skis or board seen from above: up for the nose, down for the tail, sideways for each edge. Holding on the snow, slide your thumb out to pop straight into that grab. Tap the same way twice for the bigger version.'],
+  ['Presses and butters','Hold pop, then pull the steer pad back for a tail press or push it forward for a nose press. Swing it sideways to butter, from a small slide to a full 360. Speed and steeper snow carry you further. Nose butters whip round by themselves. Tail butters need a push to get past sideways. Centre the steer pad to settle, or lift your thumb to pop out of it. It works the same on rails and boxes.</p><p>You can also hold Nose or Tail at the rim of the pop pad. Lift to settle, or slide to the centre to pop.'],
+  ['Rails and boxes','Line up straight to ride on, or tap the centre to pop on. Steer toward the rail for a regular slide or away for a lipslide. On a board, stay centred for 50-50.</p><p>Once you’re on, a balance bar shows. You tip a little by yourself, like on a real rail. Push the other way with small nudges and keep the dot in the middle. Hold up or down for a nose or tail press. With pop held too, sideways turns you and your hips keep the balance.'],
+  ['Swaps and exits','With assist, pop and flick sideways mid-rail for a swap. Reverse the last turn at “Pop off!” for a pretzel 270. On skis, a front swap through downhill followed by that reverse 270 is a K-Fed.']
+];
+// iPhone browsers can't hide their bars for a game. A game on the Home Screen opens without them.
+const installed=()=>matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches||navigator.standalone===true;
+const canFill=!!document.documentElement.requestFullscreen&&document.fullscreenEnabled;
+// Leave the menu for another panel, and let that panel carry on the ride.
+const handOver=next=>{const was=goOn;goOn=false;shut();setTimeout(()=>next(was));};
+const MENU={
+  mountain:{title:'Mountain',note:()=>W?.runs()[S.run||'laps']||'',
+    html:()=>`${W?choose('run','Run',W.runs(),S.run||'laps'):''}<small>${esc(W?.credit())}</small>
+      ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small>`},
+  rider:{title:'Rider',note:()=>S.sport==='board'?'Snowboard':'Skis',
+    html:()=>{
+      const p=W?.stats(), board=S.sport==='board', free=!!p&&!p.fix&&(p.foot||p.surface==='snow'&&p.v<1.2), off=free?'':'disabled';
+      return `${choice('sport','Ride',{ski:'Skis',board:'Snowboard'},S.sport)}
+      ${board?choice('goofy','Stance',{0:'Regular',1:'Goofy'},+!!S.goofy):choice('poles','Poles',[['1','With poles'],['0','No poles']],+!!polesOn())}
+      <div class="two"><button id="doBoots" ${off}>${p?.loose?'Buckle boots':'Loosen boots'}</button><button id="doKit" ${off}>${board?(p?.foot?'Strap in':'Unstrap'):(p?.foot?'Click in':'Step out of skis')}</button></div>
+      ${free?'':'<small>Come to a stop to change boots or walk.</small>'}<a class="btn" href="#wardrobe" data-leave>Open the wardrobe</a>`;
+    },
+    // Standing still, the menu can also undo your boots or take the skis off. The pads then walk you around.
+    wire:()=>{for(const [id,what] of [['doBoots','boots'],['doKit','bindings']])$(id).onclick=()=>{goOn=true;shut();W[what]();};}},
+  controls:{title:'Controls',note:()=>byKeys()?'Keyboard':S.mirror?'Left-handed':'Right-handed',
+    html:()=>`${desk?choice('pads','Play with',{0:'Keyboard',1:'On-screen pads'},+!!S.pads):''}
+      ${choice('mirror','Pop with your',[['1','Left thumb'],['0','Right thumb']],+!!S.mirror)}
+      ${choice('padSize','Pad size',{small:'Small',normal:'Medium',large:'Large'},S.padSize||'normal')}
+      ${choice('steering','Steering',{soft:'Precise',normal:'Balanced',quick:'Quick'},S.steering||'normal')}
+      ${desk?'<button id="allKeys">All keyboard controls</button>':''}`,
+    wire:()=>{if(desk)$('allKeys').onclick=()=>handOver(keyHelp);}},
+  camera:{title:'Camera',note:()=>KEYS.views[S.cam||'mid'],
+    html:()=>`${choice('cam','View',KEYS.views,S.cam||'mid')}
+      ${choice('calm','Camera movement',{auto:'Automatic',steady:'Steady',full:'Full'},S.calm==null?'auto':S.calm?'steady':'full')}
+      ${choice('clear','Goggles in first person',{0:'On',1:'Off'},+!!S.clear)}
+      <button id="camGear">Set up the action camera</button><small>GoPro, DJI and Insta360 lenses and mounts.</small>`,
+    wire:()=>$('camGear').onclick=()=>handOver(cameraSettings)},
+  landing:{title:'Landing motion',note:()=>'',html:()=>'<details id="landingMotion" open></details>',
+    wire:()=>{const panel=$('landingMotion');panel.onclick=e=>e.stopPropagation(); // its Back and Reset are not the app's
+      import('./motion.js').then(m=>{if(panel.isConnected)m.captureUI(panel,sheet,c=>W?.capture(c));});}},
+  record:{title:'Recording',note:()=>S.rec===false?'When you tap REC':'Every run',
+    html:()=>`${choice('rec','Record',[['1','Every run'],['0','When I tap REC']],S.rec===false?0:1)}<button id="toReplay" ${STUDIO.takes().length?'':'disabled'}>Watch and edit replays</button>`,
+    wire:()=>$('toReplay').onclick=()=>{goOn=false;shut();watch();}},
+  practice:{title:'Practice a feature',note:()=>'',
+    html:()=>`${choose('spot','Drop in just above',spots(),S.spot)}
+      ${choice('line','Where it sits',[['1','On my left'],['0','Ahead'],['-1','On my right']],S.line??0)}
+      ${choice('startSwitch','Start',{0:'Forward',1:'Switch'},+!!S.startSwitch)}
+      <button id="goSpot" class="main">Drop in</button>`,
+    wire:root=>$('goSpot').onclick=()=>dropIn(root.querySelector('[data-set=spot]').value)},
+  match:{title:'Match a trick',note:()=>'2 players',html:()=>'<div id="matchPanel"></div>',wire:()=>drawMatch()},
+  help:{title:'How to play',note:()=>'',
+    html:()=>HOW.map(([h,t],i)=>`<details ${i?'':'open'}><summary>${h}</summary><p>${t}</p>${h==='Grabs'&&W?`<table class="grabs"><thead><tr><th>Push</th><th>Grab</th><th>Two taps</th></tr></thead><tbody>${W.grabTable(S.sport==='board').map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:''}</details>`).join('')},
+  screen:{title:'Full screen',note:()=>document.fullscreenElement?'On':'',show:()=>!desk&&!installed(),
+    html:()=>canFill?`<button id="fill" class="main">${document.fullscreenElement?'Leave full screen':'Go full screen'}</button>`:`<p>Put the game on your Home Screen and it opens without the browser bars.</p>
+      <ol><li>Tap the Share button, the square with an arrow, next to the web address or at the bottom.</li><li>Choose <b>Add to Home Screen</b>. You may need to scroll, or tap <b>More</b>.</li><li>Leave <b>Open as Web App</b> on if you see it, then tap <b>Add</b>.</li></ol>
+      <p>${ACCOUNT.user()?'Sign in again there to bring your tricks and rider with you.':'It starts fresh there. To bring your tricks and rider with you, <a href="#me" data-leave>sign in on the Me tab</a> first, then sign in there too.'}</p>`,
+    wire:()=>{if(canFill)$('fill').onclick=async()=>{try{await (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'}));}catch{}goOn=true;shut();};}}
+};
+function dropIn(spot){goOn=true;W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
+let menuPage='mountain';
 function rideOptions(){
-  let resume=!paused;
-  setPaused(true);
-  const options=(key,label,items,current)=>`<label>${label}<select id="${key}">${Object.entries(items).map(([v,n])=>`<option value="${v}" ${String(current)===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
-  openSheet(`<div class="rideSettings"><div class="brand"><h2>Free ride</h2><button data-shut>Done</button></div>
-  <div class="seg"><button data-ski="ski" aria-pressed="${S.sport==='ski'}">Skis</button><button data-ski="board" aria-pressed="${S.sport==='board'}">Snowboard</button></div>
-  ${W?options('runPick','Mountain',W.runs(),S.run||'laps'):''}<small id="runNote">${esc(W?.credit())}</small>
-  ${options('difficulty','Assist level',{beginner:'Beginner',intermediate:'Intermediate',advanced:'Advanced · off'},S.assist||'beginner')}
-  <small id="assistNote"></small>
-  <div class="settingsPair">
-  ${options('handed','Dominant hand',{right:'Right · pop',left:'Left · pop'},S.mirror?'left':'right')}
-  ${options('boardFoot','Stance',{0:'Regular',1:'Goofy'},+S.goofy)}
-  <button id="poles">Poles · ${polesOn()?'Equipped':'Off'}</button></div>
-  <div class="settingsPair">
-  ${options('padSize','Thumb pads',{small:'Compact',normal:'Standard',large:'Large'},S.padSize||'normal')}
-  ${options('steering','Steering response',{soft:'Precision',normal:'Balanced',quick:'Quick'},S.steering||'normal')}
-  ${options('camView','Camera',KEYS.views,S.cam||'mid')}
-  ${options('motion','Camera motion',{auto:'System default',steady:'Steady',full:'Full'},S.calm==null?'auto':S.calm?'steady':'full')}
-  ${options('gogglesOn','First person view',{1:'Through your goggles',0:'Clear'},S.clear?0:1)}
-  ${desk?options('controls','Controls',{keys:'Keyboard',pads:'On-screen pads'},S.pads?'pads':'keys'):''}
-  <button id="doBoots">Boots</button><button id="doKit">Gear</button></div>
-  <div class="settingsPair">${options('recAuto','Record my runs',{1:'Every run',0:'Only when I tap REC'},S.rec===false?0:1)}<button id="toReplay" ${STUDIO.takes().length?'':'disabled'}>Replays</button></div>
-  <details id="landingMotion"></details>
-  <button id="camGear">Action camera settings · GoPro, DJI, Insta360</button>
-  ${desk?'<button id="allKeys">All keyboard controls</button>':''}
-  <details open><summary>Practice one feature</summary>
-  <label>Drop in just above<select id="spot">${[...new Set((W?.features()||[]).map(f=>f.name))].map(n=>`<option ${n===S.spot?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
-  <div class="settingsPair" style="margin-top:8px">${options('entrySide','Where it sits',{'1':'On my left','0':'Straight ahead','-1':'On my right'},S.line??0)}
-  ${options('startSwitch','Start',{0:'Forward',1:'Switch'},+!!S.startSwitch)}</div>
-  <div class="row"><button id="goSpot" class="main">Drop in</button><button id="goTop">From the top</button></div></details>
-  <details><summary>How to play</summary>
-  <p><b>Steer pad</b> · Push up to get going, then the hill does the work. Up tucks and bends your legs. Down brakes. Sideways carves.</p>
-  <p><b>Pop pad</b> · Tap to pop. Hold to crouch, then lift to pop higher. It adds to your tuck. Lift right as you reach the lip for a perfect pop. Still holding at the lip? You pop there anyway.</p>
-  <p><b>In the air, the steer pad turns your body</b> · Sideways spins. Up is a front flip, down is a backflip. Diagonals go off axis: a little down corks it, more makes a rodeo. A little up is a bio, more is a misty. Let go and you level out to land.</p>
-  <p><b>In the air, the pop pad is your hand</b> · The grab names appear when you take off. It’s your skis or board seen from above: up for the nose, down for the tail, sideways for each edge. Holding on the snow, slide your thumb out to pop straight into that grab. Tap the same way twice for the bigger version.</p>
-  <table class="grabs"><thead><tr><th>Push</th><th>Grab</th><th>Two taps</th></tr></thead><tbody id="grabRows"></tbody></table>
-  <p><b>Presses and butters</b> · Hold pop, then pull the steer pad back for a tail press or push it forward for a nose press. Swing it sideways to butter, from a small slide to a full 360. Speed and steeper snow carry you further. Nose butters whip round by themselves. Tail butters need a push to get past sideways. Centre the steer pad to settle, or lift your thumb to pop out of it. It works the same on rails and boxes.</p>
-  <p><b>One-thumb press</b> · You can also hold Nose or Tail at the rim of the pop pad. Lift to settle, or slide to the centre to pop.</p>
-  <p><b>Rails and boxes</b> · Line up straight to ride on, or tap the centre to pop on. Steer toward the rail for a regular slide or away for a lipslide. On a board, stay centred for 50-50.</p>
-  <p><b>Balance</b> · Once you’re on, a balance bar shows. You tip a little by yourself, like on a real rail. Push the other way with small nudges and keep the dot in the middle. Hold up or down for a nose or tail press. With pop held too, sideways turns you and your hips keep the balance.</p>
-  <p><b>Swaps and exits</b> · With assist, pop and flick sideways mid-rail for a swap. Reverse the last turn at “Pop off!” for a pretzel 270. On skis, a front swap through downhill followed by that reverse 270 is a K-Fed.</p></details>
-  <details><summary>Match a trick · two players</summary><div id="matchPanel"></div></details>
-  </div>`);
-  const showSport=()=>{
-    $('poles').hidden=S.sport==='board';
-    const out=W?.stats().foot;$('doKit').textContent=S.sport==='board'?(out?'Strap in':'Unstrap'):(out?'Click in':'Step out of skis');
-    $('grabRows').innerHTML=W?W.grabTable(S.sport==='board').map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):'';
-    $('boardFoot').parentElement.hidden=S.sport!=='board';
-    sheet.querySelectorAll('[data-ski]').forEach(b=>b.setAttribute('aria-pressed',S.sport===b.dataset.ski));
+  goOn=true;setPaused(true);
+  const listed=Object.entries(MENU).filter(([,m])=>!m.show||m.show());
+  if(!listed.some(([k])=>k===menuPage))menuPage='mountain';
+  openSheet(`<div class="pauseMenu"><div class="menuHead"><button id="menuBack" aria-label="Back to the menu">‹</button><h2><span>Paused</span><span id="menuTitle"></span></h2><button data-shut aria-label="Close the menu and ride">✕</button></div>
+    <div class="menuHome"><div class="two"><button data-shut class="main">Ride</button><button id="goTop">Restart run</button></div>
+    <nav aria-label="Menu">${listed.map(([k,m])=>`<button data-page="${k}"><b>${m.title}</b><small></small></button>`).join('')}</nav>${W?.fps()?`<small id="speed">Running at ${W.fps()} frames a second</small>`:''}</div>
+    <div class="menuPage" id="menuPage" tabindex="-1"></div></div>`);
+  const root=sheet.firstElementChild, page=$('menuPage');
+  const notes=()=>root.querySelectorAll('[data-page]').forEach(b=>{b.lastElementChild.textContent=MENU[b.dataset.page].note();b.setAttribute('aria-current',b.dataset.page===menuPage);});
+  const fill=()=>{page.innerHTML=`<h3>${MENU[menuPage].title}</h3>`+MENU[menuPage].html();MENU[menuPage].wire?.(page);notes();};
+  const open=on=>{root.classList.toggle('inPage',on);$('menuTitle').textContent=MENU[menuPage].title;};
+  const change=(key,to)=>{SET[key](to);const at=page.scrollTop;fill();page.scrollTop=at;page.querySelector(`select[data-set="${key}"],[data-set="${key}"][data-to="${to}"]`)?.focus({preventScroll:true});};
+  root.onclick=e=>{
+    const b=e.target.closest('button,a');if(!b)return;const d=b.dataset;
+    if(d.page){menuPage=d.page;fill();open(true);page.scrollTop=sheet.scrollTop=0;page.focus({preventScroll:true});}
+    else if(d.set&&b.getAttribute('aria-pressed')!=='true')change(d.set,d.to);
+    else if('leave' in d){goOn=false;shut();}
   };
-  const note=()=>$('assistNote').textContent={
-    beginner:'Wide catch zone. The game guides your path and turn onto nearby rails.',
-    intermediate:'Closer entries get help with alignment. Choose your turn with Steer.',
-    advanced:'Manual entry. Carry sideways speed and time the rotation yourself.'
-  }[$('difficulty').value];
-  note();showSport();drawMatch();
-  // Standing still, the menu can also undo your boots or take the skis off. The pads then walk you around.
-  const p=W?.stats(), free=!!p&&!p.fix&&(p.foot||p.surface==='snow'&&p.v<1.2);
-  $('doBoots').textContent=p?.loose?'Buckle boots':'Loosen boots';
-  for(const [id,what] of [['doBoots','boots'],['doKit','bindings']]){$(id).disabled=!free;if(!free)$(id).title='Stop first';$(id).onclick=()=>{resume=true;shut();W[what]();};}
-  const panel=$('landingMotion');
-  import('./motion.js').then(m=>{if(panel.isConnected)m.captureUI(panel,sheet,c=>W?.capture(c));});
-  $('motion').onchange=e=>{S.calm=e.target.value==='auto'?undefined:e.target.value==='steady';keep();W?.motion(S.calm);};
-  $('recAuto').onchange=e=>{S.rec=e.target.value==='1'?undefined:false;keep();};
-  $('toReplay').onclick=()=>{resume=false;shut();watch();};
-  $('gogglesOn').onchange=e=>{S.clear=e.target.value==='0'||undefined;keep();W?.goggles(!S.clear);};
-  for(const k of ['padSize','steering'])$(k).onchange=e=>{S[k]=e.target.value;keep();drawRide();};
-  $('camView').onchange=e=>setCamera(e.target.value);
-  $('camGear').onclick=()=>{const was=resume;resume=false;shut();setTimeout(()=>cameraSettings(was));};
-  if(desk){$('controls').onchange=e=>{S.pads=e.target.value==='pads';keep();setKeys(!S.pads);};$('allKeys').onclick=()=>{const was=resume;resume=false;shut();setTimeout(()=>keyHelp(was));};}
-  $('difficulty').onchange=e=>{S.assist=e.target.value;note();save();redraw();};
-  $('handed').onchange=e=>{S.mirror=e.target.value==='left';save();drawRide();};
-  $('boardFoot').onchange=e=>{S.goofy=!!+e.target.value;save();redraw();W?.resetRun();};
-  sheet.querySelectorAll('[data-ski]').forEach(b=>b.onclick=()=>{
-    if(S.sport===b.dataset.ski)return;
-    S.sport=b.dataset.ski;save();redraw();drawRide();W?.resetRun();showSport();
-  });
-  $('poles').onclick=()=>{S.poles=!polesOn();save();redraw();$('poles').textContent='Poles · '+(S.poles?'Equipped':'Off');};
-  if($('runPick'))$('runPick').onchange=e=>{
-    S.run=W.setRun(e.target.value);save();$('runNote').textContent=W.credit();
-    $('spot').innerHTML=[...new Set(W.features().map(f=>f.name))].map(n=>`<option>${esc(n)}</option>`).join('');
-  };
-  const drop=spot=>{S.line=+$('entrySide').value;S.startSwitch=!!+$('startSwitch').value;S.spot=$('spot').value;save();resume=true;W?.resetRun(spot,S.line,S.startSwitch);shut();};
-  $('goSpot').onclick=()=>drop($('spot').value);
-  $('goTop').onclick=()=>drop('');
-  sheet.addEventListener('close',()=>{if(view==='ride'&&resume)setPaused(false);},{once:true});
+  root.onchange=e=>{if(e.target.matches('select[data-set]'))change(e.target.dataset.set,e.target.value);};
+  $('menuBack').onclick=()=>{open(false);root.querySelector(`[data-page="${menuPage}"]`).focus({preventScroll:true});};
+  $('goTop').onclick=()=>dropIn('');
+  fill();
+  sheet.addEventListener('close',()=>{if(view==='ride'&&goOn)setPaused(false);},{once:true});
 }
 let match=null;
 function drawMatch(){
@@ -556,7 +594,8 @@ function redrawAll() {
 }
 
 /* ---------- sheets ---------- */
-const sheet = $('sheet'), openSheet = h => { sheet.innerHTML = h; if (!sheet.open) sheet.showModal(); }, shut = () => sheet.close();
+// The first button would get a focus ring after a tap, so the sheet itself takes the focus unless someone is using Tab.
+const sheet = $('sheet'), openSheet = h => { sheet.innerHTML = h; if (sheet.open) return; sheet.showModal(); if (!tabbed && document.activeElement?.tagName === 'BUTTON') sheet.focus({ preventScroll: true }); }, shut = () => sheet.close();
 sheet.addEventListener('close', () => sheet.innerHTML = ''); sheet.addEventListener('click', e => { if (e.target === sheet || e.target.closest('[data-shut]')) shut(); });
 function botSheet(i) { const b = BOTS[i]; openSheet(`<h2>${b.name}</h2><p class="soft">Robot ${b.sport === 'ski' ? 'skier' : 'snowboarder'}. Not a real person.</p><h3 style="margin:16px 0 8px">Bag of tricks</h3><div class="pills">${b.ids.map(k => `<button data-open="${k}">${byId[k].name}</button>`).join('')}</div><p><button data-shut class="main">Close</button></p>`); }
 const COL = { jacket: ['#3a463f', '#b9a078', '#4a2436', '#d3372f', '#d99a1c', '#5f7fa8', '#f1f1ee', '#1c1c20'], pants: ['#8b8673', '#1c1c20', '#1d2138', '#6d5a45', '#d8632b', '#8d7bb0', '#e9e6dc', '#59605c'], helmet: ['#2a2e2c', '#edeae3', '#17181a', '#c8432b', '#6f7f57', '#7fa9c9'], deck: ['#c8432b', '#f4f4f2', '#141517', '#f3c62f', '#35a7c9', '#7cc043', '#e8447a', '#3b2f78'], lens: ['#ff7a1f', '#e33b2f', '#a0389a', '#4aa3d8', '#58b04a', '#e8b23a', '#c9ced2', '#24282c'], skin: ['#f0cbb0', '#e0ac86', '#c98d62', '#a06a45', '#7b4d32', '#54331f'] };

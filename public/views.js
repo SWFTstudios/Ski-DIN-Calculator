@@ -218,3 +218,19 @@ export function makeLens(gl){
     movers.keep(riders);
   };
 }
+/* How hard to draw: 0 is everything, 1 is fewer pixels, 2 is no shadows either. Each step needs 80 slow frames in a row.
+   An iPhone in Low Power Mode shows 30 frames a second whatever the game does. If both steps change nothing
+   and it still sits at 30, that is the phone's limit, so the full picture comes back and only a slower ride eases it again. */
+export function makePace(){
+  let total=0,count=0,level=0,limit=27,ms=0;
+  return{
+    get fps(){return ms?Math.round(1000/ms):0;},
+    frame(dt){
+      total+=dt;if(++count<80)return level;
+      ms=total/count;total=count=0;
+      if(level===2&&limit===27&&ms>32&&ms<35){level=0;limit=36;}
+      else if(ms>limit&&level<2)level++;
+      return level;
+    }
+  };
+}
