@@ -1,0 +1,152 @@
+/* The STEEZ! look of the landing page (home.css) on every page of the app. Colours, type and shapes only: order and
+   words stay with each page's own stylesheet. Loaded last. The phone controller has its own copy of the colours, pad.css. */
+:root body{
+  --bg:light-dark(#f3f2ec,#0b0e0f);--ink:light-dark(#0b0e0f,#f3f2ec);--soft:light-dark(#465156,#c3cbce);--card:light-dark(#fff,#151b1d);--field:var(--card);--pale:light-dark(#e1e0d6,#1f282b);--line:light-dark(#aeb1a9,#44525a);
+  /* --key is what you press or have picked, --onkey the words on it. Lime words never sit on snow: they can't be read there. */
+  --key:light-dark(#0b0e0f,#ceff29);--onkey:light-dark(#ceff29,#0b0e0f);--link:var(--key);--go:var(--key);--blue:var(--key);--hot:#ceff29;
+  --race:"Barlow Condensed","Arial Narrow",sans-serif;--pen:"Caveat Brush",cursive;--stripe:repeating-linear-gradient(90deg,var(--key) 0 6px,transparent 6px 10px);
+  & :is(#v-tricks,#v-trick,#v-me,#v-u,#v-start,#v-learn,#v-replay,#school,#finish,#partyPanel,main,.wrap,dialog) :is(h1,h2,h3,h4){font:italic 800 34px/.95 var(--race);letter-spacing:-.01em;text-transform:uppercase}
+  & :is(#v-tricks,#v-trick,#v-me,#v-u,#v-start,#v-learn,#v-replay,#school,#finish,#partyPanel,main,.wrap,dialog) :is(h3,h4){font-size:26px}
+  & :is(#v-tricks,#v-trick,#v-me,#v-u,#v-start,#v-learn,#v-replay,#school,#finish,#partyPanel,main,.wrap,dialog) h1{font-size:clamp(44px,13vw,58px);line-height:.9;letter-spacing:-.018em}
+  & :is(button,input,select,textarea,.btn,.pick,.fix,.kits label,.forum,details){border-radius:4px}
+  & :is(.stats,.startBar,.tally,.padLive,.binds,.caution,.care,#stLine){--hot:var(--key)}
+  & .tick input{accent-color:var(--key)}
+  & #labels span{border-radius:4px}
+
+  /* Slanted keys: the slant sits behind the words, so the words stay upright and the focus ring is whole */
+  & :is(button.main,.btn.main,.chips button,.pills button,#xp,#active button){position:relative;isolation:isolate;background:none;border-color:transparent}
+  & :is(button.main,.btn.main,.chips button,.pills button,#xp,#active button)::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-10deg);border-radius:4px;background:var(--fill,var(--card));border:1px solid var(--edge,var(--line))}
+  & :is(button.main,.btn.main,.chips [aria-pressed=true],#xp){color:var(--onkey)!important;--fill:var(--key);--edge:var(--key)}
+  & :is(button.main,.btn.main){background:none!important;border-color:transparent!important;font:italic 800 21px/1 var(--race);text-transform:uppercase;padding-inline:20px;justify-content:center}
+  & .pick{color:var(--onkey)}& .pick.alt{color:var(--ink)}
+  & #xp{font:italic 800 20px/1 var(--race);padding:8px 14px}
+  @media(hover:hover){& .chips button:not([aria-pressed=true]):hover{--edge:var(--ink)}& :is(button.main,.btn.main):hover{--fill:var(--ink);--edge:var(--ink);color:var(--bg)!important}}
+  /* Picked, on plain buttons */
+  & :is(.choice,.wide,.seg,.steps,.ways,.stChips,.lenses,.presets) [aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--onkey)}
+  & :is(#v-ride,#v-replay) :is(#camPanel,#stCam) [aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--onkey)}
+
+  /* The bar with the four pages */
+  & .dock{background:#0b0e0f;border-color:#44525a}
+  & .dock a{color:#c3cbce;font:italic 800 17px/1 var(--race);text-transform:uppercase}
+  & .dock [aria-current]{color:#ceff29;border-color:#ceff29}
+
+  & dialog{border-radius:6px 6px 0 0}
+  & dialog:has(.pauseMenu){border-radius:0}
+
+  /* Trick library */
+  & #sport{border-radius:4px;padding:0;background:var(--pale)}
+  & #sport button{font:italic 800 23px/1 var(--race);text-transform:uppercase;border-radius:4px;min-height:48px}
+  & #sport [aria-pressed=true]{background:var(--key);color:var(--onkey);box-shadow:none}
+  & #upnext button{border-radius:4px;background:#18343d}
+  & #upnext strong{font:italic 800 34px/.95 var(--race);text-transform:uppercase}
+  & #upnext small{color:#ceff29;font-size:13px;letter-spacing:.04em}
+  & #upnext svg{circle{fill:#ceff29}path:last-child{fill:#ceff29;stroke:#ceff29}}
+  & .academyCard{border-radius:4px;background:#ceff29;color:#0b0e0f}
+  & .academyCard b{font:italic 800 30px/1 var(--race);text-transform:uppercase}
+  & #list h2{display:flex;align-items:center;gap:10px;font-size:27px;margin:26px 0 8px}
+  & #list h2::before{content:"";flex:none;width:27px;height:15px;transform:skewX(-21deg);background:var(--stripe)}
+  & #list h2 small{font:400 14px Archivo,system-ui,sans-serif}
+  & #list .t{border-radius:4px}
+  & #list .t strong{font:italic 800 24px/1 var(--race);text-transform:uppercase}
+  & #list i{border-radius:4px;transform:skewX(-10deg);background:var(--pale);color:var(--ink)}& #list i svg{transform:skewX(10deg)}
+  & #list .t[data-s="2"] i{background:var(--key);color:var(--onkey)}
+  & #list .t em{font-weight:700}
+
+  /* One trick, and the player above it */
+  & #cue{border-radius:4px;border-width:0 0 0 6px;border-color:var(--key);background:var(--card)}
+  & #cue strong{font:italic 800 30px/1 var(--race);text-transform:uppercase}
+  & .chapterNo{letter-spacing:.04em;font-size:13px}
+  & #outline button b{font:italic 800 21px/1 var(--race);text-transform:uppercase}
+  & #coach li [aria-expanded=true]{box-shadow:inset 5px 0 var(--key)}& #coach figure canvas{border-radius:4px}
+  & #demoBar :is(.camera,.studyTools,#eyeHud) :is(button,#eyeToggle){background:#0b0e0fe6;color:#fff;border-radius:4px}
+  & #demoBar :is(.camera,.studyTools) [aria-pressed=true],& #demoBar #sight [aria-pressed=true]{background:#ceff29;color:#0b0e0f;border-radius:4px}
+  & :is(#phaseLabel,#legend,#sight,#eyeStep){border-radius:4px;background:#0b0e0feb}
+  & #demoBar .transport #play{background:var(--key);color:var(--onkey)}
+  & #demoBar #timeline{accent-color:var(--key)}
+
+  /* Rider and public profile */
+  & #v-me h1+.row{flex:none}
+  & #v-me .row+.soft{font:400 23px/1.15 var(--pen);color:var(--link)}
+  & .stats .num{font:italic 800 28px/1 var(--race)}
+  & .stats i{border-radius:2px;transform:skewX(-21deg);height:12px}
+
+  /* On the mountain: dark plates over snow, whatever the phone's own light or dark setting */
+  & #v-ride{color-scheme:dark;--glass:#0b0e0fdb;--edge:1px solid #ffffff47}
+  & :is(#runInfo,#crew,#cycleView,#kitBar button,#rec button,#camPick,#camPick button,#keyBar){border-radius:6px}
+  & .telemetry b{font:italic 800 clamp(20px,5.8vw,28px)/1 var(--race);letter-spacing:0}
+  & :is(#points,#called,#v-ride.now #surface){color:#ceff29}
+  & #surface{font:italic 800 19px/1.1 var(--race);text-transform:uppercase}
+  & #called{font:italic 800 23px/1 var(--race);text-transform:uppercase}
+  & #v-ride #hop i,& #v-ride .game #stick i{background:#ceff29;color:#0b0e0f}& #v-ride.now #hop i{background:#fff}
+  & #dial b.on{background:#ceff29;border-radius:4px}
+  & #camPick button[aria-pressed=true]{background:#ceff29;color:#0b0e0f}
+  & :is(#crewCount,#partyCount){font-family:var(--race);font-style:italic}
+  & #finish{border-radius:6px;border-top:6px solid #ceff29}& #finish dd{font:italic 800 27px/1 var(--race)}
+  & kbd{border-radius:4px}
+
+  /* Pause menu */
+  & .menuHome nav b{font:italic 800 23px/1 var(--race);text-transform:uppercase}
+  & .menuHome nav button{border-radius:0}
+  & .menuHead button{border-radius:4px}
+  & .menuPage li::before{font:italic 800 24px/1 var(--race)}
+  & .crewCode strong{font:italic 800 36px/1 var(--race)}
+
+  /* Replay studio */
+  & .stTabs [aria-selected=true]{background:var(--key);color:var(--onkey);border-radius:4px}
+  & #v-replay #stPlay{background:var(--key);color:var(--onkey)}
+  & #stClips span{border-radius:4px}
+  & #studyRun h3,& #camPanel h2,& #stCam h2{font:italic 800 26px/1 var(--race);text-transform:uppercase}
+
+  & :is(#camPanel,#stCam) .presets button{border-radius:4px}& #camPanel{border-radius:6px 6px 0 0}
+
+  /* Welcome and lessons */
+  & #v-start{border-radius:6px 6px 0 0}
+  & #v-start .steez{width:min(100%,300px);aspect-ratio:461/119;font-size:0;background:var(--ink);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 461 119'%3E%3Cg transform='translate(29 2) skewX(-14)'%3E%3Cpath d='M1 75H33V87Q33 93 41 93T49 86Q49 80 42 77L15 62Q1 54 1 34Q1 0 43 0Q82 0 82 32V39H50V30Q50 23 42 23T34 30Q34 35 41 39L68 54Q82 62 82 81Q82 115 40 115Q1 115 1 85Z'/%3E%3Cpath d='M78 2H160V30H137V113H102V30H78Z'/%3E%3Cpath d='M163 2H233V29H197V44H229V70H197V86H233V113H163Z'/%3E%3Cpath d='M237 2H307V29H271V44H303V70H271V86H307V113H237Z'/%3E%3Cpath d='M311 2H389V26L350 86H389V113H310V89L349 29H311Z'/%3E%3Cpath d='M393 2H430L425 78H397ZM395 83H426V113H395Z'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat;rotate:-3deg;margin:10px 0 8px}
+  & .lead{font:400 28px/1.1 var(--pen);color:var(--link)}
+  & .plain{font:italic 800 20px/1.1 var(--race);text-transform:uppercase}
+  & :is(#v-start,#v-learn) .wide1{font-size:25px}
+  & .pick1{border-radius:4px}& .pick1 b,& .lessons b{font:italic 800 26px/1 var(--race);text-transform:uppercase}
+  & .lessons a{border-radius:4px}& .lessons i{border-radius:4px;transform:skewX(-10deg);font:italic 800 24px/1 var(--race)}
+  & .lessons .got i{background:var(--key);color:var(--onkey)}
+  & .jobs em{color:var(--link)}
+  & .tryPads button{border-radius:50%}
+  & :is(.tryPads i,.tryPads button:last-child i,.thumb i){background:#ceff29}
+  & #school{border-radius:6px;background:#0b0e0ff2}
+  & #school[data-phase=good]{background:#14572ff2}
+  & #school h2{font-size:27px;line-height:1}
+  & #school .tag{border-radius:4px;background:#ceff29}& #school[data-phase=show] .tag{background:#fff}& #school[data-phase=miss] .tag{background:#f2b84b}
+  & #school .acts .main{font-size:23px}
+  & #goalBar i{background:#ceff29}
+
+  /* Split screen */
+  & #partyPanel{background:#0b0e0f}
+  & #partyPanel :is(button,select,.note,.scan svg){border-radius:4px}
+  & #partyPanel .main{font-size:27px;border:0}
+  & #partyPanel .note{background:var(--pale)}
+  & #partyPanel .code{color:#ceff29}
+  & .pane .called{font-family:var(--race);font-style:italic;text-transform:uppercase;font-size:max(24px,7.5cqmin)}
+
+  /* DIN calculator, gear.html */
+  & nav.top a:not(.mini){font:italic 800 19px/1.2 var(--race);text-transform:uppercase}
+  & .mini b,& .readout strong,& #chain strong{font-family:var(--race);font-style:italic;font-weight:800}
+  & .mini b{font-size:27px}& #chain strong{font-size:46px}
+  & .band.blue{background:#18343d}
+  & .blue button{background:#ceff29;color:#0b0e0f}& .blue .pick{background:#ceff29;color:#0b0e0f}
+  & .tabs button{font:italic 800 21px/1 var(--race);text-transform:uppercase}& .tabs [aria-selected=true]{border-color:var(--key)}
+  & .opts label{border-radius:4px}
+  & :is(aside,.window,.stage,div.stop){border-radius:4px}
+  & #chain li,& #chain li:first-child{border-radius:0}& #chain li:last-child{background:var(--key);color:var(--onkey);border-radius:0}
+  & .bars .on i{background:var(--key)}
+  & .window #dial::after{background:#e0301e}
+}
+@media(min-width:900px){:root body{
+  & :is(#v-tricks,#v-trick,#v-me,#v-u) h1{font-size:55px}
+  & .dock{border-radius:6px}& .dock a{font-size:20px;border-radius:4px}& .dock [aria-current]{background:#ceff29;color:#0b0e0f}
+  & dialog,& dialog:has(.pauseMenu){border-radius:6px}& dialog h2{font-size:44px}
+  &.keys .telemetry #velocity{font-size:112px}&.keys .telemetry #points{color:#0b0e0f!important}
+}}
+@media(orientation:landscape) and (max-height:560px){:root body{
+  & .pauseMenu .menuHead h2{font-size:27px}
+  & #school h2{font-size:21px}
+  & #surface{font-size:17px}
+}}
