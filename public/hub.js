@@ -258,6 +258,7 @@ function selectStep(i,seek=true,top=seek){
 }
 const levelName = () => { const l = TRICKS.levelOf(S.sport, S.disc, S.status); return l ? LEVELS[l] : 'New here'; };
 function drawRide(){
+  $('v-ride').dataset.pad=S.padSize==='large'?'large':S.padSize==='small'?'small':'normal';
   $('v-ride').classList.toggle('mirror',!!S.mirror);
   $('pause').textContent=paused?'Ride':'Ⅱ';
   $('pause').setAttribute('aria-label',paused?'Resume ride':'Pause ride');
@@ -289,10 +290,13 @@ function hud(p){
   recording(p);
   put('called',p.ttl>0?p.msg:'');
   if(byKeys())drawHints(air?'air':rail?'rail':p.foot?'foot':p.v<1&&!p.done?'stopped':'snow');
+  const directions=air?['Front','Back']:p.foot?['Walk','Back']:p.low||rail?['Nose','Tail']:['Push','Brake'];
+  for(let i=0;i<2;i++)if(arrows[i].textContent!==directions[i])arrows[i].textContent=directions[i];
+  view.classList.toggle('walking',!!p.foot);
   put('steerLabel',air?'Spin':p.combo?'Butter':p.low&&p.v>1.2?'Press':rail?'Balance':loaded?'Pivot':'Steer');
-  put('popLabel',air?(p.held&&p.grip?'':'Grab'):'Pop');
+  put('popLabel',p.foot?'Look':air?(p.held&&p.grip?'':'Grab'):p.padPressure?(p.padPressure>0?'Nose':'Tail'):p.low?'Load':'Pop');
   put('leftHint',p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':p.combo?'Turn to butter':p.low&&p.v>1.2?'↑ Nose · ↓ Tail\uFE0E':rail?'Keep the dot centred':p.gas>.35?'Tuck':'Carve ↔\uFE0E');
-  put('rightHint',air?(p.twoTap?'2 taps: '+p.twoTap:p.grip?'Slide to change':'Push to grab'):p.low?'Lift to pop':p.padPressure?'Slide to centre to pop':'Tap to pop · Hold to crouch');
+  put('rightHint',p.foot?'Look around':air?(p.twoTap?'2 taps: '+p.twoTap:p.grip?'Slide to change':'Push to grab'):p.low?'Lift to pop':p.padPressure?'In to pop':'Tap pop · Hold low');
   view.classList.toggle('air',air);view.classList.toggle('rail',rail);view.classList.toggle('now',now&&!air&&!paused);
   if(rail){$('beam').style.setProperty('--tip',(-p.tip*50).toFixed(1)+'%');$('beam').dataset.state=Math.abs(p.tip)<.3?'good':Math.abs(p.tip)<.65?'ok':'bad';}
   const lit=air&&p.held&&p.sector!=='rest'?p.sector:null;
@@ -358,6 +362,8 @@ function rideOptions(){
   ${options('boardFoot','Stance',{0:'Regular',1:'Goofy'},+S.goofy)}
   <button id="poles">Poles · ${polesOn()?'Equipped':'Off'}</button></div>
   <div class="settingsPair">
+  ${options('padSize','Thumb pads',{small:'Compact',normal:'Standard',large:'Large'},S.padSize||'normal')}
+  ${options('steering','Steering response',{soft:'Precision',normal:'Balanced',quick:'Quick'},S.steering||'normal')}
   ${options('camView','Camera',KEYS.views,S.cam||'mid')}
   ${options('motion','Camera motion',{auto:'System default',steady:'Steady',full:'Full'},S.calm==null?'auto':S.calm?'steady':'full')}
   ${options('gogglesOn','First person view',{1:'Through your goggles',0:'Clear'},S.clear?0:1)}
@@ -375,7 +381,7 @@ function rideOptions(){
   <p><b>Steer pad</b> · Push up to get going, then the hill does the work. Up tucks and bends your legs. Down brakes. Sideways carves.</p>
   <p><b>Pop pad</b> · Tap to pop. Hold to crouch, then lift to pop higher. It adds to your tuck. Lift right as you reach the lip for a perfect pop. Still holding at the lip? You pop there anyway.</p>
   <p><b>In the air, the steer pad turns your body</b> · Sideways spins. Up is a front flip, down is a backflip. Diagonals go off axis: a little down corks it, more makes a rodeo. A little up is a bio, more is a misty. Let go and you level out to land.</p>
-  <p><b>In the air, the pop pad is your hand</b> · The grab names are always there, faint until you take off. It’s your skis or board seen from above: up for the nose, down for the tail, sideways for each edge. Holding on the snow, slide your thumb out to pop straight into that grab. Tap the same way twice for the bigger version.</p>
+  <p><b>In the air, the pop pad is your hand</b> · The grab names appear when you take off. It’s your skis or board seen from above: up for the nose, down for the tail, sideways for each edge. Holding on the snow, slide your thumb out to pop straight into that grab. Tap the same way twice for the bigger version.</p>
   <table class="grabs"><thead><tr><th>Push</th><th>Grab</th><th>Two taps</th></tr></thead><tbody id="grabRows"></tbody></table>
   <p><b>Presses and butters</b> · Hold pop, then pull the steer pad back for a tail press or push it forward for a nose press. Swing it sideways to butter, from a small slide to a full 360. Speed and steeper snow carry you further. Nose butters whip round by themselves. Tail butters need a push to get past sideways. Centre the steer pad to settle, or lift your thumb to pop out of it. It works the same on rails and boxes.</p>
   <p><b>One-thumb press</b> · You can also hold Nose or Tail at the rim of the pop pad. Lift to settle, or slide to the centre to pop.</p>
@@ -405,6 +411,7 @@ function rideOptions(){
   $('recAuto').onchange=e=>{S.rec=e.target.value==='1'?undefined:false;keep();};
   $('toReplay').onclick=()=>{resume=false;shut();watch();};
   $('gogglesOn').onchange=e=>{S.clear=e.target.value==='0'||undefined;keep();W?.goggles(!S.clear);};
+  for(const k of ['padSize','steering'])$(k).onchange=e=>{S[k]=e.target.value;keep();drawRide();};
   $('camView').onchange=e=>setCamera(e.target.value);
   $('camGear').onclick=()=>{const was=resume;resume=false;shut();setTimeout(()=>cameraSettings(was));};
   if(desk){$('controls').onchange=e=>{S.pads=e.target.value==='pads';keep();setKeys(!S.pads);};$('allKeys').onclick=()=>{const was=resume;resume=false;shut();setTimeout(()=>keyHelp(was));};}
@@ -632,6 +639,7 @@ function cameraSettings(resume=!paused){
 const SLIDERS='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>';
 $('camSet').innerHTML=SLIDERS;$('camSet').onclick=()=>cameraSettings();
 function drawKeys(){
+  $('cycleView').textContent='◉  '+({eye:'POV',near:'Near',mid:'Mid',far:'Far',action:'Action'}[S.cam]||'Mid');
   $('camPick').innerHTML=Object.entries(KEYS.views).map(([v,n],i)=>`<button data-view="${v}" aria-pressed="${(S.cam||'mid')===v}"><kbd>${i+1}</kbd>${n}</button>`).join('')+(S.cam==='action'?`<button data-cam-settings aria-label="Action camera settings" title="Settings (V)">${SLIDERS}</button>`:'');
   $('camSet').hidden=S.cam!=='action';
   $('keyBar').dataset.v='';
@@ -671,12 +679,14 @@ $('camPick').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.da
 sheet.addEventListener('close',()=>setTimeout(()=>{tabbed=false;if(view==='ride'&&!sheet.open)document.activeElement?.blur();}));
 // A mouse click shouldn't leave a button holding the keyboard.
 $('v-ride').addEventListener('click',e=>{if(e.detail)e.target.closest('button')?.blur();});
-const pads=[$('stick'),$('hop')];
+$('cycleView').onclick=doKey.camera;
+const pads=[$('stick'),$('hop')],arrows=$('stick').querySelectorAll('b');
+let mouseGrab=null;
 function clearPads(){
-  keys.clear();W?.cancel();
+  mouseGrab=null;keys.clear();W?.cancel();
   for(const pad of pads){
     if(pad.pid!==null && pad.hasPointerCapture(pad.pid))pad.releasePointerCapture(pad.pid);
-    pad.pid=null;pad.loading=false;pad.firstElementChild.style.transform='';
+    pad.pid=null;pad.loading=false;pad.classList.remove('pressed');pad.firstElementChild.style.transform='';
   }
 }
 pads.forEach((pad,i)=>{
@@ -685,8 +695,8 @@ pads.forEach((pad,i)=>{
     if(e.pointerId!==pad.pid)return;
     const r=pad.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
     const travel=r.width*.34, length=Math.hypot(dx,dy);
-    const scale=Math.min(1,Math.max(0,(length/travel-.17)/.83))/Math.max(length,.01);
-    const x=dx*scale,y=-dy*scale;
+    const [x,y]=thumbAxes(dx,dy,travel,i?'normal':S.steering);
+    if(i&&W.stats().foot){W.look(x,y);return;}
     pad.firstElementChild.style.transform='translate('+x*travel*.77+'px,'+(-y*travel*.77)+'px)';
     // Only a touch starting on the vertical rim loads the equipment.
     // Anywhere else bends the legs, and lifting pops.
@@ -699,18 +709,40 @@ pads.forEach((pad,i)=>{
   }
   pad.onpointerdown=e=>{
     if(!W||paused||pad.pid!==null||e.button!==0)return;
-    e.preventDefault();pad.pid=e.pointerId;pad.setPointerCapture(e.pointerId);move(e);
+    e.preventDefault();pad.classList.add('pressed');pad.pid=e.pointerId;pad.setPointerCapture(e.pointerId);move(e);
   };
   pad.onpointermove=move;
   pad.onpointerup=e=>{
     if(e.pointerId!==pad.pid)return;
-    if(i){W.stats().padPressure=0;W.release();}else W.drive(0,0);
-    pad.pid=null;pad.loading=false;pad.firstElementChild.style.transform='';
+    if(i){W.look(0,0);W.stats().padPressure=0;if(!pad.loading)W.release();}else W.drive(0,0);
+    pad.pid=null;pad.loading=false;pad.classList.remove('pressed');pad.firstElementChild.style.transform='';
   };
-  pad.onlostpointercapture=pad.onpointercancel=e=>{if(e.pointerId===pad.pid)clearPads();};
+  pad.onlostpointercapture=pad.onpointercancel=e=>{
+    if(e.pointerId!==pad.pid)return;
+    if(i){W.look(0,0);W.cancelHand();}else W.drive(0,0);
+    pad.pid=null;pad.loading=false;pad.classList.remove('pressed');pad.firstElementChild.style.transform='';
+  };
   pad.oncontextmenu=e=>e.preventDefault();
 });
+// A mouse can do the trick thumb while the other hand stays on WASD.
+const slopeCanvas=$('canvas');
+slopeCanvas.addEventListener('contextmenu',e=>{if(view==='ride')e.preventDefault();});
+slopeCanvas.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse'||e.button!==2||view!=='ride'||!W||paused||W.stats().foot)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  mouseGrab={id:e.pointerId,x:e.clientX,y:e.clientY};
+  slopeCanvas.setPointerCapture(e.pointerId);W.load(0,0);
+},true);
+slopeCanvas.addEventListener('pointermove',e=>{
+  if(e.pointerId!==mouseGrab?.id)return;
+  e.stopImmediatePropagation();W.load(...thumbAxes(e.clientX-mouseGrab.x,e.clientY-mouseGrab.y,65));
+},true);
+for(const event of ['pointerup','lostpointercapture','pointercancel'])slopeCanvas.addEventListener(event,e=>{
+  if(e.pointerId!==mouseGrab?.id)return;
+  mouseGrab=null;if(event==='pointerup')W.release();else W.cancelHand();
+},true);
 addEventListener('blur',clearPads);
+addEventListener('resize',()=>{if(pads.some(p=>p.pid!==null))clearPads();});
 if(desk&&!S.pads)setKeys(true);
 addEventListener('orientationchange',clearPads);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearPads();});

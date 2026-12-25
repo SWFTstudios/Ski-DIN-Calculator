@@ -38,9 +38,10 @@
     <div id="finish" role="status" hidden></div>
     <div id="beam" aria-hidden="true"><i></i></div>
     <div id="keyBar" aria-hidden="true"></div>
+    <button id="cycleView" aria-label="Cycle camera">View</button>
     <div class="game">
-      <div><button id="stick" aria-label="Steer and control speed. In the air, spin and flip"><i id="steerLabel">Steer</i></button><span id="leftHint">Speed</span></div>
-      <div><button id="hop" aria-label="Tap to pop, hold to crouch. In the air, push any way to grab"><i id="popLabel">Pop</i><span id="dial" aria-hidden="true"></span></button><span id="rightHint">Tap to pop</span></div>
+      <div><button id="stick" aria-label="Steer and control speed. In the air, spin and flip"><i id="steerLabel">Steer</i><b class="north" aria-hidden="true">Push</b><b class="south" aria-hidden="true">Brake</b></button><span id="leftHint">Speed</span></div>
+      <div><button id="hop" aria-label="Tap to pop, hold to crouch. In the air, push any way to grab"><i id="popLabel">Pop</i><b class="north" aria-hidden="true">Nose</b><b class="south" aria-hidden="true">Tail</b><span id="dial" aria-hidden="true"></span></button><span id="rightHint">Tap to pop</span></div>
     </div>
   </section>
   <section id="v-tricks" aria-label="Tricks">
