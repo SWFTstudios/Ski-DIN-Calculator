@@ -26,6 +26,27 @@ export function makeLook(){
 }
 // Where the chase cameras stand and what they aim at, in world metres.
 export function chase(view,p,course,ground,x,lastAir,look,tall,steady=false){
+  if(view==='filmer'&&!p.foot){
+    // Approach from behind, arc alongside the steel, then fall back on runout.
+    // Use course coordinates so a switch or a swap never whips the lens around.
+    let side=0;
+    for(const f of course.rails){
+      const gap=Math.max(f.s+f.on-p.s,p.s-f.s-f.off,0);
+      const across=Math.abs(f.x-p.x)-f.w/2;
+      side=Math.max(side,(1-T.MathUtils.smoothstep(gap,0,12))*(1-T.MathUtils.smoothstep(across,1,4)));
+    }
+    const speed=clamp(p.v/24,0,1), a=Math.atan(course.bend(p.s))+look.a+.32+side*1.04;
+    const distance=(tall?4.1:3.35)+speed*.42+Math.min(lastAir*.24,.8);
+    const flat=distance*Math.cos(look.e);
+    const ex=x-flat*Math.sin(a), ez=p.s-flat*Math.cos(a);
+    const floor=ground(ez,ex-course.centre(ez));
+    const dip=steady?0:p.impact*.14+p.ripple*.45;
+    const ey=Math.max(floor+.52,p.y+1.18-.92*side+Math.sin(look.e)*distance
+      +(ez-p.s)*course.pitch(p.s)-dip-Math.min(.8,lastAir*.25));
+    const lead=(1.45-1.22*side)*clamp(1-Math.abs(look.a),0,1);
+    return {eye:[ex,ey,ez],at:[x+course.bend(p.s)*lead,p.y+.92+course.pitch(p.s)*lead-dip*.22,p.s+lead],
+      k:12,fov:(tall?76:60)+speed*4};
+  }
   const [back0,up,ahead,aimY,k,lens]=SHOT[view]||SHOT.mid, fast=Math.min(1,p.v/24), bend=Math.atan(course.bend(p.s));
   const close=p.foot?.72:1, flat=(back0*close+(tall?.4:0)+fast*1.5*back0/6+Math.min(3,lastAir*.55)), back=flat*Math.cos(look.e);
   const way=bend+(p.foot?0:p.turn*.4)+look.a, lead=ahead*(p.foot?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4);

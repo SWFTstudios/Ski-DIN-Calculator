@@ -2,6 +2,7 @@
    An edit is a list of clips. Each one is a stretch of the recording with its own speed and camera.
    An action camera clip also keeps its `shot`: the camera, lens, mount and look, as actioncam.js describes them. Times are in seconds. */
 const EDIT={
+  cameras:live=>[...Object.entries(live),['filmer','Filmer']],
   SHAPES:{wide:['Wide 16:9',1920,1080],tall:['Tall 9:16',1080,1920],square:['Square',1080,1080]},
   SPEEDS:[.25,.5,1,2],
   start:(take,cam='mid',shape='wide',shot)=>EDIT.dress({shape,stamp:true,title:'',clips:[{from:0,to:take.length,rate:1,cam,look:[0,0]}]},shot),
