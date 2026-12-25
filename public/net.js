@@ -4,7 +4,7 @@
 import {grabIds} from './rider.js';
 const NUMS=['s','x','y','v','turn','rate','yaw','pitch','axis','heading','spin','left','lie','grade','flex','reach','arm','edge','brake','down','downSide',
   'press','pivotRate','gas','phase','stride','sway','tip','tipV','ripple','neck','settleYaw','points','time',
-  'edgeBias','absorb','fold','prepare','balanceArm'];
+  'edgeBias','absorb','fold','prepare','balanceArm','slash','plow','sink'];
 const FLAGS=['foot','loose','run','done','slip','held','going'];
 const STEEL=7;                               // which ski the rail is under: two more bits after the flags
 const HEAD=3, HOLDS=4;                       // clock, bits, rail

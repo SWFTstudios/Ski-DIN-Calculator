@@ -185,7 +185,7 @@ export function makeMountain(course) {
       pos.push(cx + x, y, s); uv.push(x / 2.4, s / 2.4);
       // Groomer passes leave a faint seam every five metres, and riders scrape the takeoffs a little bluer.
       const seam = Math.abs(((x + 2.5) / 5 % 1 + 1) % 1 - .5) > .485 ? .95 : 1, worn = 1 - .05 * noise(s * .33, x * .5), v = k < 0 || k > n ? .985 : seam * worn; col.push(v * .975, v * .988, v);
-      if (j && i) { const q = j * W + i; (k > 0 && k <= n ? trail : off).push(q - W - 1, q - 1, q - W, q - W, q - 1, q); }
+      if (j && i) { const q = j * W + i; (k > 0 && k <= n && course.snow(s - step / 2, x - dx / 2) < .32 ? trail : off).push(q - W - 1, q - 1, q - W, q - W, q - 1, q); }
     } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setIndex([...trail, ...off]); g.addGroup(0, trail.length, 0); g.addGroup(trail.length, off.length, 1); g.computeVertexNormals();

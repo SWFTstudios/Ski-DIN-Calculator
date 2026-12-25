@@ -65,9 +65,9 @@ const dip = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Qua
 export const orient = (r, yaw, pitch, axis = 0) => r.spin.quaternion.copy(qa.setFromAxisAngle(dip.set(Math.cos(axis), 0, Math.sin(axis)), pitch)).multiply(qb.setFromAxisAngle(UP, yaw));
 
 /* Sets the rider down on the hill: `bend` follows the trail round, `lie` is the pitch of the snow, and `lean` tips the
-   whole body about the skis, which point `turn` away from straight down. */
+   whole body about the skis, which point `turn` away from straight down. `dig` tips it back against the way you are going. */
 const qc = new THREE.Quaternion(), FWD = V(0, 0, 1), SIDE = V(1, 0, 0);
-export const lay = (r, bend, lie, turn, lean) => r.root.quaternion.setFromAxisAngle(UP, bend).multiply(qc.setFromAxisAngle(SIDE, lie)).multiply(qc.setFromAxisAngle(UP, turn)).multiply(qc.setFromAxisAngle(FWD, lean)).multiply(qc.setFromAxisAngle(UP, -turn));
+export const lay = (r, bend, lie, turn, lean, dig = 0) => r.root.quaternion.setFromAxisAngle(UP, bend).multiply(qc.setFromAxisAngle(SIDE, lie)).multiply(qc.setFromAxisAngle(UP, turn)).multiply(qc.setFromAxisAngle(FWD, lean)).multiply(qc.setFromAxisAngle(SIDE, -dig)).multiply(qc.setFromAxisAngle(UP, -turn));
 
 /* ---------- body ---------- */
 // The parts of the back from the bottom up: bone, share of the bend, share of the twist.
