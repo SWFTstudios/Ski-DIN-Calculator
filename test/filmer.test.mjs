@@ -62,3 +62,18 @@ test('Portrait and landscape preserve head and ski framing across the rail',()=>
     }
   }
 });
+
+import keys from '../public/keys.js';
+import studio from '../public/studio.js';
+import {VIEWS} from '../public/views.js';
+test('Filmer is a per-clip editor option only',()=>{
+  assert.deepEqual(Object.keys(keys.KEYS.views),VIEWS);
+  assert.ok(!VIEWS.includes('filmer'));
+  assert.ok(!Object.values(keys.KEYS.act).includes('filmer'));
+  const cameras=studio.EDIT.cameras(keys.KEYS.views);
+  assert.equal(new Map(cameras).get('filmer'),'Filmer');
+  const edit=studio.EDIT.start({length:5},'near');
+  studio.EDIT.split(edit,2);
+  edit.clips[1].cam='filmer';
+  assert.deepEqual(edit.clips.map(c=>c.cam),['near','filmer']);
+});

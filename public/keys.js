@@ -2,8 +2,8 @@
    WASD is the body. The arrows are the grab hand: riding, one press pops and grabs. Space is the pop pad: hold to crouch, lift to pop. Standing still or walking, they look around. */
 const KEYS={
   play:new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyZ','KeyX','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']),
-  act:{Digit1:'eye',Digit2:'near',Digit3:'mid',Digit4:'far',Digit5:'action',Digit6:'filmer',KeyV:'lens',KeyC:'camera',KeyB:'boots',KeyF:'bindings',KeyR:'restart',KeyL:'record',KeyP:'pause',Escape:'pause',KeyH:'help',Slash:'help'},
-  views:{eye:'First person',near:'Near',mid:'Middle',far:'Far',action:'Action cam',filmer:'Filmer'},
+  act:{Digit1:'eye',Digit2:'near',Digit3:'mid',Digit4:'far',Digit5:'action',KeyV:'lens',KeyC:'camera',KeyB:'boots',KeyF:'bindings',KeyR:'restart',KeyL:'record',KeyP:'pause',Escape:'pause',KeyH:'help',Slash:'help'},
+  views:{eye:'First person',near:'Near',mid:'Middle',far:'Far',action:'Action cam'},
   // The bar at the bottom of the screen, by what you are doing.
   hints(state,board){
     const kit=board?'board':'skis';
@@ -20,7 +20,7 @@ const KEYS={
     ['In the air',[['A / D','Spin left / right'],['W / S','Front flip / backflip'],['S + A / D','Cork'],['W + A / D','Bio'],['Q / E','Rodeo left / right. Add W for a misty'],['Q / E, then A / D','Keep turning for a 720 or 900. Spin first for a flatspin'],['Arrows','Grab. Hold two for the corners'],['Shift, or tap twice','The bigger version of that grab'],['Space, held','No-hands grab: '+(board?'shifty':'spread eagle')]]],
     ['On rails and boxes',[['A / D','Keep your balance'],['W / S','Press the nose / tail'],['Space + W / S','Press and use A / D to butter. Your hips keep the balance'],['Lift Space + A / D','Pop and turn. With assists, swap mid-rail or spin out near the end'],['Pretzel','Reverse the last turn for a 270 out'],['K-Fed','On skis, front swap through downhill, then reverse for a 270 out'],['Arrows','Pop off into a grab']]],
     ['Standing still',[['B','Buckle or loosen your boots'],['F',board?'Unstrap, or strap back in':'Step out of your skis, or click back in'],['WASD','Walk, once you are out. Shift runs']]],
-    ['Camera',[['1 2 3 4','First person, near, middle, far'],['5','Action cam: GoPro, DJI and Insta360 lenses and mounts'],['6','Filmer · low tracking shot beside rails'],['V','Action cam settings'],['C','Next camera'],['Right mouse','Hold to crouch, release to pop. Drag to grab.'],['Drag','Look around'],['Arrows','Look around while standing or walking']]],
+    ['Camera',[['1 2 3 4','First person, near, middle, far'],['5','Action cam: GoPro, DJI and Insta360 lenses and mounts'],['V','Action cam settings'],['C','Next camera'],['Right mouse','Hold to crouch, release to pop. Drag to grab.'],['Drag','Look around'],['Arrows','Look around while standing or walking']]],
     ['Ride',[['P or Esc','Pause'],['R','Back to the top'],['L','Start or stop recording your line'],['H','This list']]]
   ]
 };

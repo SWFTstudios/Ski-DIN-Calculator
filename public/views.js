@@ -4,7 +4,7 @@ import * as T from './vendor/three-0.170.0.module.min.js';
 import {REACH,front} from './neck.js';
 import {shake} from './headcam.js';
 import {GLASS,makeGoggles} from './goggles.js';
-export const VIEWS=['eye','near','mid','far','action','filmer'];
+export const VIEWS=['eye','near','mid','far','action'];
 const clamp=T.MathUtils.clamp, ease=(v,to,k,dt)=>v+(to-v)*(1-Math.exp(-k*dt));
 //            back  up   aim ahead, aim height, follow speed, lens
 const SHOT={near:[3.5,1.35,4,1.1,17,54], mid:[6,2.15,5,1.15,10,48], far:[11.5,4.3,7,1,9,46]};
