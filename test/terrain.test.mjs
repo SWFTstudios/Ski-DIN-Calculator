@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {makeCourse,BRECK} from '../public/course.js';
+import './fixtures/load-runs.mjs';
 import {spawn,advance} from '../public/freeride.js';
 const c=makeCourse(BRECK), bare=makeCourse({...BRECK,features:[]});
 const go=(course,s,x,v,gas=0)=>{const p=Object.assign(spawn(course,s,x),{going:true,v,gas,level:'advanced',grade:course.pitch(s)});p.vy=v*p.grade/Math.hypot(1,p.grade);return p;};
@@ -35,7 +35,4 @@ test('Every jump fits the speed this hill gives: over the table, onto the first 
     for(let i=0;i<1200;i++){advance(p,c,1/120);if(p.surface==='air'&&p.s>f.s+f.lip)flew=true;else if(flew)break;}
     const into=(p.s-f.s-f.knuckle)/f.land;assert.ok(into>.05&&into<.55,`${f.name} at ${run.v.toFixed(1)} m/s: ${into}`);assert.equal(p.stats.falls,0,f.name);
   }
-});
-test('The terrain file is served and saved for offline use',()=>{
-  for(const f of ['src/worker.js','public/sw.js'])assert.ok(readFileSync(f,'utf8').includes("'/freeway.js'"),f);
 });

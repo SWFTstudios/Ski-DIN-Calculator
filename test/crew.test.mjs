@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {PerspectiveCamera,Vector3} from '../public/vendor/three-0.170.0.module.min.js';
 import {spawn,advance,pilot} from '../public/freeride.js';
 import {makeCourse,RUNS} from '../public/course.js';
+import './fixtures/load-runs.mjs';
 import {makeTape,makePlayer} from '../public/replay.js';
 import {makeCrew,CREW} from '../public/crew.js';
 import studio from '../public/studio.js';

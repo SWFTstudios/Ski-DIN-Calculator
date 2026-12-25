@@ -413,8 +413,12 @@ function makeStudio(app){
   }
   function fit(){const [,w,h]=EDIT.SHAPES[edit.shape];$('stage').style.setProperty('--ar',w/h);}
 
-  function load(x){
-    if(!x)return;
+  let wanted=null;
+  // The mountain a run was filmed on may still have to be fetched.
+  async function load(x){
+    if(!x)return;wanted=x;
+    try{await W().fetchRun(x.run);}catch(e){console.warn(e);if(wanted!==x)return;if(root.firstChild)say('That mountain needs signal the first time. Try again in a moment.');else app.leave();return;}
+    if(wanted!==x||document.body.dataset.view!=='replay')return;
     panel?.hide();stop();take=x;undo=[];t=0;cut=true;
     edit=x.edit?EDIT.dress(x.edit,app.shot()):EDIT.start(x,app.camera(),innerWidth<innerHeight?'tall':'wide',app.shot());
     if(!root.firstChild)build();
@@ -431,9 +435,9 @@ function makeStudio(app){
   async function open(id){
     await ready;if(document.body.dataset.view!=='replay'||!W())return;
     if(!takes.length){app.leave();return;}
-    if(!take)load(takes.find(x=>x.id===id)||takes[0]);
+    if(!take)await load(takes.find(x=>x.id===id)||takes[0]);
   }
-  function close(){if(!take)return;panel.hide();busy?.stop();stop();take=edit=null;enlarge(false);clearTimeout(noteAt);W()?.film(null);root.innerHTML='';over.width=0;}
+  function close(){wanted=null;if(!take)return;panel.hide();busy?.stop();stop();take=edit=null;enlarge(false);clearTimeout(noteAt);W()?.film(null);root.innerHTML='';over.width=0;}
 
   /* ---------- photos ---------- */
   /* Takes one picture. The half second before it is played first, so the snow in the air and the swing of the clothes are right.

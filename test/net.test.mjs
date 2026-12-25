@@ -2,6 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import {spawn,advance,animateRide,pilot} from '../public/freeride.js';
 import {makeRider} from '../public/rider.js';
 import {makeCourse,RUNS} from '../public/course.js';
+import './fixtures/load-runs.mjs';
 import {pack,open,makeInbox,BYTES} from '../public/net.js';
 const course=makeCourse(RUNS.laps);
 function ride(board,seconds,each){

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn,advance} from '../public/freeride.js';
 import {plainSlope,makeCourse,RUNS} from '../public/course.js';
+import './fixtures/load-runs.mjs';
 const hill=plainSlope(10);
 // Coming down with the stick already held back, as after a backflip or when reaching for the brake early.
 const landing=(c,o={})=>{
