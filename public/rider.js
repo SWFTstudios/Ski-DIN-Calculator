@@ -285,7 +285,7 @@ export function makeRider(o) {
     const stand = (1 - K) * (1 - clamp(p.float || 0));
     const ankleY = base + .07, hipY = mix(base + (L.thigh + L.shin) * (1 - .46 * cr) * .985, ankleY + (L.thigh + L.shin) * (.98 - .16 * cr - .3 * cr * cr), stand), midFoot = (fz[0] + fz[1]) / 2 + (p.shift || 0), flexed = rad(board ? 12 + 27 * cr : Math.min(31, 15 + 24 * cr));
     const kneeY = ankleY + L.shin * Math.cos(flexed), kneeZ = -.035 + L.shin * Math.sin(flexed), back = kneeZ - Math.sqrt(Math.max(.002, L.thigh ** 2 - clamp(hipY - kneeY, -L.thigh, L.thigh) ** 2));
-    const hip0 = V((p.hipX || 0) * H, hipY + flatRise * .65, mix(-(.03 + .15 * cr) * H * (board ? .8 : 1), back, stand) + midFoot + toe * stand * (toe > 0 ? .085 : .075) * H), hold = p.push || p.skate ? .35 : 1;
+    const hip0 = V((p.hipX || 0) * H, hipY + flatRise * .65, mix(-(.03 + .15 * cr) * H * (board ? .8 : 1), back, stand) + midFoot + toe * stand * (toe > 0 ? .085 : .075) * H + stand * ((p.drive || 0) * .075 - (p.sit || 0) * .02) * H), hold = p.push || p.skate ? .35 : 1;
     // Up on the nose the legs carry on almost straight out of the boots, so the hips end up high and over the bend in the skis.
     if (nose.fold > .001) {
       const a = nose.angle, shin = a + .1, thigh = .03 + .2 * cr, y = base + .07;
@@ -295,7 +295,7 @@ export function makeRider(o) {
     const legsZ = .2 * (kneeZ + back) / 2 + .1 * (kneeZ - .035) / 2, armsZ = .1 * (.17 + .12 * (p.tuck || 0)) * H, upright = Math.asin(clamp((.068 + .03 * (p.tuck || 0) - legsZ - armsZ - .68 * back) / (.68 * .64 * L.torso), .08, .94));
     // in the air the hips stay put and the legs fold up under them
     body.position.y = (p.float || 0) * (pivot - hipY - .05 * H);
-    const leanA = mix(mix((.12 + .72 * Math.min(1, cr)) * (board ? .72 : 1), upright * hold + (1 - hold) * .35, stand), 1.06, nose.fold * stand) + blend((p.lean || 0) - stand * (toe > 0 ? .46 * toe : .16 * toe) - .1 * back_, g => g.lean || 0);
+    const leanA = mix(mix((.12 + .72 * Math.min(1, cr)) * (board ? .72 : 1), upright * hold + (1 - hold) * .35, stand), 1.06, nose.fold * stand) + blend((p.lean || 0) - stand * (toe > 0 ? .46 * toe : .16 * toe) - .1 * back_, g => g.lean || 0) - stand * (.06 * (p.drive || 0));
     const twist = blend(p.twist || 0, g => (g.twist || 0) * flipX * bone(4)), roll = blend((p.tilt || 0) * (1 - .7 * nose.fold * stand), g => (g.tilt || 0) * flipX * bone(4)), // folded right over, a side bend would swing the chest round instead
       swivel = holds.reduce((v, [g, w]) => v + w * (g.hips || 0) * flipX * bone(4), 0),
       look = clamp((p.look || 0) - .8 * K * (twist - (p.twist || 0)), -1.35, 1.35), free = 1 - K, hung = clamp(p.float || 0);
@@ -376,6 +376,11 @@ export function makeRider(o) {
         to.z += H * (.083 * bias + .055 * sweep);
         to.x += s * H * (.042 * Math.abs(bias) + .034 * Math.abs(sweep));
       }
+      // Hands in a carve, measured from the shoulder. `ready` carries poles in front, `loose` has none to carry, `glide` is a snowboarder's.
+      const tiltS = Math.sin(p.slope || 0), tiltC = Math.cos(p.slope || 0), carving = (n, x, y, z) => { if (n > .001) to.lerp(at(s * R.sh * 1.12, L.torso * .88, 0).add(swingD.set((s * x * tiltC - y * tiltS) * H, (y * tiltC + s * x * tiltS) * H, z * H)), n); }, inside = s * (p.turnSide || 0);
+      carving(p.ready || 0, .175, -.15, .1 + .03 * inside);
+      carving(p.loose || 0, .14 - .01 * inside, -.2 - .015 * inside, .07 - .07 * inside);
+      if (board && p.glide) lead > 0 ? carving(p.glide, .19, -.14, .06) : toe > 0 ? carving(p.glide, .11, -.2, .1) : carving(p.glide, .19, -.13, -.02);
       if (p.throw) { to.y += s * p.throw * .13 * H; to.x += s * .03 * H * Math.abs(p.throw); to.z -= s * p.throw * .06 * H; }
       if(p.counter){
         to.y+=s*p.counter*.11;
@@ -410,8 +415,11 @@ export function makeRider(o) {
         away.copy(rest).applyAxisAngle(u, turn).applyQuaternion(q.setFromUnitVectors(u, swingD.subVectors(to, e).normalize())); setBone(6 + i, sh, e, rest.applyAxisAngle(u, turn * .4)); }
        setBone(8 + i, e, to, away); hands[i].position.copy(to); hands[i].quaternion.copy(bones[8 + i].quaternion).multiply(q.setFromEuler(wrist.set(free * (.26 + clamp(o.bend[i].x, -.8, .8)), 0, free * (-s * .1 + clamp(o.bend[i].z, -.6, .6))))); elbows[i].copy(e); shoulders[i].copy(sh);
       windows[i].copy(e).lerp(to,.4+.45*(g-1)).lerp(at(s*R.sh*1.8,L.torso*.09,H*(.2+.17*(g-1))),.43);
-      if (poles[i]) { const len = H * .66, down = Math.min(len - .02, to.y - .02), rz = Math.sqrt(Math.max(0, len * len - down * down));
-        tips[i].set(to.x + s * .05, to.y - down, to.z - rz * (1 - 1.35 * plant)); if (out) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s * .8, -.2 + .08 * s, -.5).normalize(), out).setLength(len); tips[i].copy(to).add(swingD); } 
+      if (poles[i]) { const len = H * .66, tilted = p.slope || 0, down = Math.min(len - .02, to.y - .02), rz = Math.sqrt(Math.max(0, len * len - down * down));
+        tips[i].set(to.x + s * .05, to.y - down, to.z - rz * (1 - 1.35 * plant));
+        // Leaned over, the snow is no longer square to the body: the pole trails behind the hand, its tip just off the real ground.
+        if (tilted) { const S = Math.sin(tilted), C_ = Math.cos(tilted), high = to.y * C_ - to.x * S, drop = Math.min(len * mix(.45, .96, plant), Math.max(.02, high - .03)); { const flat = Math.sqrt(Math.max(.001, len * len - drop * drop)), out_ = .62 * (1 - plant); swingD.set(S * drop + s * C_ * flat * out_, -C_ * drop + s * S * flat * out_, -flat * Math.sqrt(1 - out_ * out_) * (1 - 1.35 * plant)).setLength(len); } tips[i].lerp(swingC.copy(to).add(swingD), Math.min(1, Math.abs(tilted) * 5)); }
+        if (out) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s * .8, -.2 + .08 * s, -.5).normalize(), out).setLength(len); tips[i].copy(to).add(swingD); } 
         // The poles never leave the hands. In a grab the grabbing hand's pole sticks out to the side and the free one follows the arm.
         const wave = Math.max(K, .75 * (p.flare || 0) * (1 - plant)); if (wave) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s, K ? .1 : -.3, -.65).normalize().addScaledVector(swingB.subVectors(to, e).normalize(), .6 * K * (held[i] ? 0 : 1)), wave).setLength(len); tips[i].copy(to).add(swingD); }
         if (!slack || !o.poles) place(poles[i], fist(i), tips[i]); }

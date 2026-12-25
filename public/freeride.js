@@ -940,13 +940,17 @@ export function animateRide(p,r,course){
   const drift=(Math.sin(p.sway*.31)+.6*Math.sin(p.sway*.73+1.3))/1.6*(air||rail?0:1), gaze=(Math.sin(p.sway*.17+2)+.7*Math.sin(p.sway*.41))/1.7*(air||rail?0:1);
   // As one turn ends and the next begins, the pole on the new inside reaches forward and touches the snow.
   if(r.moved&&p.sway<r.moved.sway)r.moved=null; // back at the start: a new run, not the end of the old one
-  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0,tweak:0,up:0,open:0,hang:0,loose:0,back:!board&&!rail&&!air&&Math.cos(p.heading)<0?1:0}, gone=p.sway-m.sway;
+  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0,tweak:0,up:0,open:0,hang:0,loose:0,late:p.edge,steer:0,back:!board&&!rail&&!air&&Math.cos(p.heading)<0?1:0}, gone=p.sway-m.sway;
   // Joints fire in order. Landing, the knees give first and the back folds after them. Popping, the chest rises first and the legs push last.
   // `snap` is how far the legs are ahead of the back: + while they fold, - while they push.
   if(gone>0){const dt=Math.min(.1,gone/(2.8+p.v*.15));m.flex+=(p.flex-m.flex)*(1-Math.exp(-6*dt));
     // Shoulders start a turn or a spin and the feet follow. They come back square in time to land.
     const want=air?clamp(p.spin*.05,-.45,.45)*clamp(p.left*3.5-.35,0,1):board&&!rail?clamp(p.rate*.22,-.24,.24):0;
     m.lead+=(want-m.lead)*(1-Math.exp(-9*dt));
+    // The legs roll into a turn first. The chest and hands follow a moment later.
+    m.late+=((air||rail?0:p.edge)-m.late)*(1-Math.exp(-7*dt));
+    // The hands come up for a turn and stay there from one turn to the next. They only drop once you ride straight again.
+    const steer=air||rail?0:clamp(Math.abs(p.edge)*2.2,0,1);m.steer+=(steer-m.steer)*(1-Math.exp(-(steer>m.steer?7:.9)*dt));
     const quick=p.flex-m.flex, arms=p.windup?-.5:clamp(-quick*(quick<0?4:1.6),-.5,1)*(1-tuck);
     // Once the hand is on, keep pushing the grab further. Let it back in when the ground comes up.
     const hold=Math.max(0,...Object.values(p.holds));m.tweak+=((hold>.7&&p.left>.3?1:0)-m.tweak)*(1-Math.exp(-(hold>.7&&p.left>.3?5:7)*dt));
@@ -1063,7 +1067,7 @@ export function animateRide(p,r,course){
   const relaxed=free*(1-sit)*(1-over)*(1-p.prepare);
   const riding=relaxed*clamp((p.v-2)/7,0,1)*(1-push)*(1-tuck)*(1-wedge)*(1-across);
   const carve=air||rail?0:riding*(1-clamp(Math.abs(weight)*3,0,1));
-  const edge=p.edge*carve, trail=clamp(m.to*.42,-1,1)*carve;
+  const edge=p.edge*carve, late=m.late*carve, trail=clamp(m.to*.42,-1,1)*carve, deep=Math.abs(edge), change=clamp(Math.abs(m.to)-.3,0,1)*(1-deep)*carve;
   const fold=air?relaxed*p.reach*clamp((p.left-.08)*4,0,1):0;
   const stable=rail?clamp(1-Math.abs(p.tip)*1.6,0,1):0;
   m.lock??=stable;
@@ -1073,33 +1077,49 @@ export function animateRide(p,r,course){
     // Sit deeper on heels, drive the knees through toes. The front shoulder
     // stays open while the back hand sweeps around behind the hip.
     const face=side*forward;
-    pose.crouch+=.12*Math.max(0,-toe)*carve+.13*fold+.09*lock;
-    pose.hipX+=.034*face*Math.abs(edge)-.032*side*fold;
-    pose.twist+=.19*face*Math.abs(edge)-.12*trail+.16*side*fold;
-    pose.tilt-=.11*face*Math.abs(edge);
-    pose.drape=.9*face*Math.abs(edge)+side*(.62*lock+.65*fold);
-    pose.sweep=trail*.55+edge*.45;
+    // Toe side, the knees and hips press forward over the edge and the back stays long. Heel side, you sit down behind it with the chest up.
+    const toes=Math.max(0,toe)*carve, heels=Math.max(0,-toe)*carve;
+    pose.crouch+=.05*heels-.03*toes-.12*change+.13*fold+.09*lock;
+    pose.drive=toes;pose.sit=heels;pose.lean-=.16*heels;
+    pose.hipX+=.03*face*deep-.032*side*fold;
+    // The front shoulder opens on the heels and closes over the toes, and the head looks through the turn.
+    pose.twist+=face*(.34*heels-.1*toes)-.12*trail+.16*side*fold;
+    pose.tilt-=.08*face*deep;
+    pose.glide=deep;
+    pose.hang*=1-.8*deep;
+    pose.drape=side*(.62*lock+.65*fold);
+    pose.sweep=trail*.4;
   }else{
     // Inside knee comes forward while the outside leg stays long. In the
     // air bring one boot up first, with the shoulders quiet over the skis.
-    const lead=.06*edge*way+.064*fold*(.55+.45*spin);
+    const lead=.02*edge*way+.064*fold*(.55+.45*spin);
     pose.footZ[0]+=lead;pose.footZ[1]-=lead;
     pose.lift[0]+=.054*fold;
-    pose.hipX+=.025*edge*way;
-    pose.crouch+=.18*fold+.055*lock;
-    pose.twist-=.13*edge*way+.09*fold;
-    pose.drape=-.68*edge*way+.4*fold-.54*lateral*lock;
-    pose.sweep=.65*trail;
+    // Boots together, the legs swing from side to side as one under a chest that stays upright and faces down the hill.
+    pose.hipX+=.085*edge*way*(1-.6*back);
+    pose.tilt+=.22*lean*way*carve*(1-back);pose.lean-=.14*(1-back)*carve*Math.max(deep*.6,Math.min(1,Math.abs(m.to)));
+    pose.wide+=.3*deep*(1-back);
+    pose.crouch+=(.1*deep-.1*change)*(1-back)+.18*fold+.055*lock;
+    pose.twist-=.13*(late+(edge-late)*back)*way+.09*fold;
+    pose.drape=.4*fold-.54*lateral*lock;
+    // Hands: with poles, both out in front and level with the hill. Without, low and loose, the inside one back and the outside one round in front.
+    const steer=Math.max(m.steer,(r.o.poles?.36:.3)*m.hang)*carve*(1-back);
+    pose.ready=r.o.poles?steer:0;pose.loose=r.o.poles?0:steer;pose.turnSide=late*way;
+    pose.hang*=1-steer;
+    pose.sweep=r.o.poles?.12*trail:.3*trail;
   }
   // Settle into a balanced slide, opening up again for a correction.
   pose.arms-=.22*lock+(board?.19:.28)*fold;
   pose.hang+=(1-pose.hang)*.36*lock;
   applyBody(p,pose);
+  // The arms balance a slide or a flight one way and a carve another, so that habit rests while you turn.
+  pose.balance*=1-.85*carve*(1-back);
   // Style comes last: tall and loose on the snow, quiet in the air, deep and unhurried on the landing.
   const now=moment(p);m.style??=now.w;
   if(gone>0)m.style+=(now.w-m.style)*(1-Math.exp(-12*Math.min(.1,gone/(2.8+p.v*.15))));
   carry(pose,board,now,m.style*(1-over),m.kept??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   poseHead(p,pose,board,stop);
+  pose.slope=air||rail||board?0:lean*way;
   r.pose(pose);
   if(air)orient(r,p.yaw,p.pitch,p.axis);else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);
   lay(r,bend,p.lie,p.turn,(air?0:rail?-p.tip*.34:-lean)-1.15*sit*p.downSide,dig);
