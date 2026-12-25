@@ -94,6 +94,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
   const track = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ map: groove(), transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); track.frustumCulled = false; scene.add(track);
   let ti = 0, lastMark = null;
+  // The floodlit runs are the only dark place. The practice slope and the rider screens keep their daylight.
+  let night = false;
+  function sky() { const on = mode === 'ride' && mountain.night; if (on === night) return; night = scene.userData.night = on; light.night(on); far.night(on); puff.material.color.set(on ? '#dfe4ee' : '#ffffff'); track.material.color.set(on ? '#aab4ca' : '#ffffff'); }
   function mark() {
     if (P.surface !== 'snow' || P.v < .4) { lastMark = null; return; }
     const cx = course.centre(P.s), w = me.board ? .13 : .05, now = (me.board ? [0] : [-.13, .13]).map(o => { const off = Math.abs(P.slash), a = off > .12 ? P.turn : P.yaw, c = Math.cos(a), s = Math.sin(a), wide = w * (1 + 3 * Math.abs(Math.sin(P.yaw - P.turn)) + P.brake * 2 + 1.6 * P.soft) + 1.3 * Math.abs(Math.sin(off * 1.4)); return [-1, 1].map(k => { const x = P.x + (o + k * wide / 2) * c, z = P.s - (o + k * wide / 2) * s; return [cx + x, course.height(z, x) + .014, z]; }); });
@@ -354,7 +357,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = !hill.visible; far.position.copy(cam.position); far.rotation.y = 0;
     if (!still || f) { me.cloth(dt); if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r.root.visible && b.r.cloth(dt)); }
     me.helmetArms(cam);
-    me.root.getWorldPosition(feet); light.follow(feet);
+    sky(); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x));
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate,open:f?.open??null});
     else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null); drawLabels(); if (f) reel.on.drawn(); else pace();
@@ -532,7 +535,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     photo.aspect = w / h; const p = STILL.frame(photo, me, part, phase, target, floor, (a, b) => { ray.set(a, b.clone().sub(a).normalize()); ray.far = a.distanceTo(b); return !!demo.g && ray.intersectObject(demo.g, true).length > 0; });
     p.soles = me.soles(); p.snow = new THREE.Vector3(0, 1, 0).transformDirection(hill.matrixWorld);
     const gap = p.hands.map(v => p.feet.map(f => v.distanceTo(f))), best = Math.min(...gap.flat()); p.held = phase === 'grab' ? gap.findIndex(g => g.includes(best)) : -1; p.heldFoot = p.held < 0 ? 0 : gap[p.held].indexOf(best);
-    me.root.getWorldPosition(feet); light.follow(feet); far.position.copy(photo.position); puff.visible = false;
+    me.root.getWorldPosition(feet); sky(); light.follow(feet); far.position.copy(photo.position); puff.visible = false;
     gl.setViewport(0, 0, w / pr, h / pr); gl.render(scene, photo);
     to.width = w; to.height = h; const g = to.getContext('2d'); g.drawImage(canvas, 0, full.y - h, w, h, 0, 0, w, h);
     STILL.draw(g, w, h, photo, me, p, part, phase, target, Math.sign(o.yaw - turned) || 1);

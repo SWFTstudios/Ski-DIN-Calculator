@@ -8,6 +8,10 @@ A phone-first web app for skiers and snowboarders. Live at https://ski-din-calcu
   - **PayDay, Park City**: 1.8 km and 382 m down, from a mellow warm-up through two jump lines and a jib garden to town.
   - **Dream Maker and superpipe, Killington**: 1.7 km and 442 m down, over the headwall, through the park and into the superpipe between its real walls.
   - **Superstar, Killington**: 361 m down in under a kilometre. Steep and fast, with three jumps.
+- **Ruka by night**: four floodlit runs on the real fell at Ruka, Finland, with the northern lights over them. Same rule: true length, drop and steepness, our own jumps, rails and light poles.
+  - **FIS slope** (slope 4): 170 m down in 640 m, up to 26 degrees. **Vuosseli** (24): 950 m and 168 m down, wide, with two jump lines. **Ruka Park** (14): 618 m of jumps and rails. **Ahonlaita** (27): the longest, 1.2 km of easy cruising.
+
+  ![The four Ruka runs](docs/ruka.webp)
 - **Keyboard**: on a computer, WASD moves the body (carve and tuck, then spin and flip in the air), Space pops (hold to crouch, lift to pop), and one press of an arrow pops and grabs (before a jump it waits for the lip). Standing still or walking, the arrows look around. 1 to 5 or C change the camera, V sets up the action camera, B does your boots, F steps out of the skis so you can walk, H lists every key. Phones have the camera, boots and skis in the ride menu.
 - **Action camera**: ride through a GoPro, DJI or Insta360. Pick the camera, its lens (Wide, SuperView, HyperView, Linear, tiny planet and more), where it is mounted (helmet, chest, chin, skis, backpack pole, invisible stick), tilt it up or down, and set steadying, horizon lock, color, exposure, shutter, frame rate, picture shape and slow motion. Everything shows live beside the panel.
 - **Record and replay**: every run records itself from the first push. The red dot at the top right shows it, and tapping the dot (or L) stops or starts. **Watch line** opens the replay, where you drag the ends of a clip to trim it, split, repeat and slow down clips, pick a camera for each and drag the picture to turn it, and add a title. On a phone the tools sit in tabs along the bottom, and the arrows on the picture make it fill the screen. It saves an MP4 (wide, tall, square or 4:5, 1080p). The last 8 lines stay on the device, and edited ones stay until you delete them.
@@ -65,6 +69,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/course.js` | The shape of the mountain: slope, bends, every jump and rail. Add a feature with one line in `MOUNTAIN`. |
 | `public/freeway.js` | Real ground under the Freeway trail in Breckenridge, Colorado, at true scale. Made by `tools/terrain.py` from USGS lidar (public domain) and an OpenStreetMap trail line (© OpenStreetMap contributors, ODbL) |
 | `public/payday.js`, `dreammaker.js`, `superstar.js` | The same for the full mountain runs, but measured along the trail so it can wind. To add a hill, put its trail line in `TRAILS` in `tools/terrain.py`, run it, then add the course to `RUNS` |
+| `public/ruka.js` | The same for the four runs at Ruka, from ArcticDEM (CC BY 4.0, Polar Geospatial Center). `night: true` in a run's `decor` gives it floodlights and a dark sky: the pools of light are painted into the snow and trees when they are built, so more lamps cost no drawing time |
 | `public/mountain.js` | How the mountain looks: snow, trees, peaks, lift, lodge. Everything is drawn in code, no image downloads. |
 | `public/world.js` | The 3D stage: camera, demos, snow spray, robots |
 | `public/hub.js`, `hub.css`, `clips.js` | App screens and on-device clips |

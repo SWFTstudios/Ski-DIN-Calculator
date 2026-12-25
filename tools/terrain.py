@@ -4,12 +4,16 @@
     public/payday.js      PayDay, Park City, Utah, from the top of its lift to town
     public/dreammaker.js  Dream Maker and the superpipe, Bear Mountain, Killington, Vermont
     public/superstar.js   Superstar, Killington, Vermont
+    public/ruka.js        four runs at Ruka, Kuusamo, Finland: the FIS slope, Vuosseli, Ruka Park and Ahonlaita
 
 Ground: USGS 3D Elevation Program, 1 metre lidar models. Public domain.
+Ruka: ArcticDEM Mosaics version 4.1, 2 metres, CC BY 4.0. DEMs provided by the Polar Geospatial Center under NSF-OPP awards
+1043681, 1559691, 1542736, 1810976, and 2129685. Porter, Claire, et al., 2023, https://doi.org/10.7910/DVN/3VDC4W. Its heights
+are above the ellipsoid, about 17 m more than above the sea. Only differences in height are used.
 Trail lines: (c) OpenStreetMap contributors, ODbL. Freeway is way 127129007; the others came by way of Overture Maps, release 2026-12-16.0.
 
     pip install rasterio numpy scipy
-    python3 tools/terrain.py payday      (or several names, or none for all four)
+    python3 tools/terrain.py payday      (or several names, or none for all of them; `ruka` makes its four)
 
 Freeway is nearly straight, so its map is only turned until the trail runs along s. The other trails wind too much for that.
 They are measured along the trail instead: s is metres down the middle of it and x is metres square to it. Length, drop and
@@ -18,6 +22,7 @@ side slope stay true. Only the turns are drawn gentler than they are, never more
 import base64, json, os, sys
 import numpy as np, rasterio
 from rasterio.merge import merge
+from rasterio.vrt import WarpedVRT
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 URL = '/vsicurl/https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CO_Central_Western_2016/TIFF/USGS_one_meter_%s_CO_Central_Western_2016.tif'
@@ -76,6 +81,27 @@ TRAILS = {
         [677323, 4830675], [677327, 4830718], [677328, 4830760], [677332, 4830810], [677337, 4830862], [677344, 4830930], [677347, 4830997], [677352, 4831068], [677358, 4831139], [677364, 4831202],
         [677367, 4831253], [677368, 4831274], [677366, 4831346], [677347, 4831424], [677328, 4831496], [677311, 4831539], [677287, 4831590], [677261, 4831633]]),
 }
+ARCTIC = ['/vsicurl/https://pgc-opendata-dems.s3.us-west-2.amazonaws.com/arcticdem/mosaics/v4.1/2m/33_66/33_66_2_1_2m_v4.1_dem.tif']
+# UTM zone 35N. Lines by way of Overture Maps, release 2026-12-16.0. The blur is wider: this survey is made from satellite pictures.
+RUKA = {
+    # Slope 4, then the flat run-out beside the Talvijarvi lift.
+    'fis': dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=6, finish=640, floor=[[0, 0], [380, 0], [430, -3], [640, 0]], line=[
+        [596993, 7340080], [596966, 7340150], [596938, 7340183], [596902, 7340213], [596872, 7340231], [596843, 7340245], [596792, 7340265], [596749, 7340279], [596667, 7340300], [596647, 7340308],
+        [596635, 7340318], [596610, 7340349], [596597, 7340372], [596583, 7340407], [596579, 7340424], [596576, 7340456], [596574, 7340511], [596565, 7340536], [596550, 7340556], [596499, 7340612]]),
+    # Slope 24, top to bottom beside the Vuosseli Express.
+    'vuosseli': dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=6, finish=950, floor=[[0, 0], [950, 0]], line=[
+        [597035, 7340002], [597056, 7340016], [597096, 7340044], [597150, 7340073], [597225, 7340111], [597283, 7340141], [597348, 7340177], [597384, 7340196], [597473, 7340235], [597498, 7340244],
+        [597537, 7340258], [597633, 7340300], [597742, 7340355], [597813, 7340395], [597861, 7340415]]),
+    # Slope 14, Ruka Park Iso Linja, from the top of the Saarua Express.
+    'park': dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=4, finish=618, floor=[[0, 0], [618, 0]], line=[
+        [597103, 7340427], [597118, 7340399], [597145, 7340379], [597176, 7340370], [597216, 7340380], [597237, 7340390], [597253, 7340402], [597283, 7340434], [597328, 7340510], [597353, 7340553],
+        [597401, 7340624], [597460, 7340682], [597513, 7340727], [597524, 7340739]]),
+    # Slope 27, the longest run at Ruka.
+    'ahonlaita': dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=6, finish=1180, floor=[[0, 0], [1180, 0]], line=[
+        [597035, 7340002], [597065, 7339971], [597104, 7339950], [597136, 7339939], [597182, 7339928], [597239, 7339921], [597289, 7339921], [597340, 7339926], [597364, 7339932], [597400, 7339951],
+        [597425, 7339962], [597455, 7339971], [597517, 7339984], [597573, 7339990], [597635, 7340001], [597674, 7340010], [597701, 7340016], [597735, 7340029], [597772, 7340052], [597795, 7340072],
+        [597843, 7340125], [597883, 7340179], [597953, 7340238], [597977, 7340274], [597983, 7340304], [597983, 7340331], [597970, 7340353], [597932, 7340382]]),
+}
 SIDE, AFTER, BEND = 104, 270, .36  # metres mapped either side and past the finish, and the steepest sideways slope the drawn trail may take
 
 def along(line, floor):
@@ -91,13 +117,15 @@ def along(line, floor):
     q = even(q + np.column_stack((-t[:, 1], t[:, 0])) * shift[:, None])
     zero = int(np.argmin(np.hypot(*(q - line[0]).T))); return q, turn(q), zero
 
-def trail(name):
-    o = TRAILS[name]; q, t, zero = along(np.array(o['line'], float), o['floor']); zero += o['top']; end = o['finish']
+def measure(name, o):
+    q, t, zero = along(np.array(o['line'], float), o['floor']); zero += o['top']; end = o['finish']
     s, x = np.arange(FROM, end + AFTER + 1), np.arange(-SIDE, SIDE + 1.); p, d = q[s + zero], t[s + zero]
     E, N = p[:, :1] - d[:, 1:] * x, p[:, 1:] + d[:, :1] * x
     box = (np.floor(E.min()) - 5, np.floor(N.min()) - 5, np.ceil(E.max()) + 5, np.ceil(N.max()) + 5)
-    dem, _ = merge([rasterio.open(u) for u in o['tiles']], bounds=box); dem = dem[0].astype(float); assert dem.min() > 0, 'a hole in the survey'
-    z = gaussian_filter(map_coordinates(dem, [box[3] - .5 - N, E - box[0] - .5], order=1, mode='nearest'), (5, 3))
+    src = [rasterio.open(u) for u in o['tiles']]
+    if 'zone' in o: src = [WarpedVRT(d, crs=o['zone'], resampling=rasterio.enums.Resampling.bilinear) for d in src]
+    dem, _ = merge(src, bounds=box, res=o.get('res', 1)); dem = dem[0].astype(float); assert dem.min() > 0, 'a hole in the survey'
+    z = gaussian_filter(map_coordinates(dem, [box[3] - .5 - N, E - box[0] - .5], order=1, mode='nearest'), o.get('blur', (5, 3)))
     k = np.clip((s - end + 8) / 60, 0, 1); k = (k * k * (3 - 2 * k))[:, None]
     z = z * (1 - k) + (z[end + 20 - FROM, SIDE] - .004 * (s - end - 20))[:, None] * k
     # 16 bits hold 655 metres in centimetres, so heights are counted from halfway down, not from the start.
@@ -106,14 +134,24 @@ def trail(name):
     way = np.unwrap(np.arctan2(d[:, 1], d[:, 0])); ride = (s >= 0) & (s <= end); middle = (way[ride].max() + way[ride].min()) / 2
     line = np.cumsum(BEND * np.tanh((way - middle) / BEND)); line = gaussian_filter(line - line[-FROM], 6, mode='nearest')
     meta = dict(step=STEP, s0=FROM, x0=-SIDE, rows=grid.shape[0], cols=grid.shape[1], top=round(float(top), 1), mid=mid, along=True, line=[round(float(n), 1) for n in line[::STEP * 2]], lineStep=STEP * 2)
+    tight = 1 / np.abs(np.gradient(way[ride])).max()
+    print(name, grid.shape, 'start at', round(float(top), 1), 'm; drop', round(float(top - z[end - FROM, SIDE]), 1), 'm; turns through', round(float(np.degrees(np.ptp(way[ride])))), 'degrees; tightest radius', round(float(tight)), 'm;', len(grid.tobytes()) * 4 // 3072, 'KB')
+    return meta, base64.b64encode(grid.tobytes()).decode()
+
+def trail(name):
+    o = TRAILS[name]; meta, heights = measure(name, o)
     out = os.path.join(os.path.dirname(__file__), '..', 'public', name + '.js')
     open(out, 'w').write('/* Made by tools/terrain.py: real ground at ' + o['place'] + ', 1 unit = 1 metre, measured along the trail.\n   Heights are 16-bit centimetres from `mid`, which is centimetres from the start.\n'
         '   Ground: USGS 3D Elevation Program (public domain). Trail line: (c) OpenStreetMap contributors, ODbL. */\n'
-        'export default ' + json.dumps(meta)[:-1] + ',\n"heights":"' + base64.b64encode(grid.tobytes()).decode() + '"};\n')
-    tight = 1 / np.abs(np.gradient(way[ride])).max()
-    print(name, grid.shape, 'start at', round(float(top), 1), 'm; drop', round(float(top - z[end - FROM, SIDE]), 1), 'm; turns through', round(float(np.degrees(np.ptp(way[ride])))), 'degrees; tightest radius', round(float(tight)), 'm;', os.path.getsize(out) // 1024, 'KB')
-    return z
+        'export default ' + json.dumps(meta)[:-1] + ',\n"heights":"' + heights + '"};\n')
+
+def ruka():
+    out = os.path.join(os.path.dirname(__file__), '..', 'public', 'ruka.js')
+    with open(out, 'w') as f:
+        f.write('/* Made by tools/terrain.py: real ground at Ruka, Kuusamo, Finland, 1 unit = 1 metre, measured along each trail.\n   Heights are 16-bit centimetres from `mid`, which is centimetres from the start.\n'
+            '   Ground: ArcticDEM version 4.1 (CC BY 4.0). DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691,\n   1542736, 1810976, and 2129685. Trail lines: (c) OpenStreetMap contributors, ODbL. */\n')
+        for name, o in RUKA.items(): meta, heights = measure(name, o); f.write('export const ' + name + '=' + json.dumps(meta)[:-1] + ',\n"heights":"' + heights + '"};\n')
 
 if __name__ == '__main__':
-    for name in sys.argv[1:] or ['freeway', *TRAILS]:
-        freeway() if name == 'freeway' else trail(name)
+    for name in sys.argv[1:] or ['freeway', *TRAILS, 'ruka']:
+        {'freeway': freeway, 'ruka': ruka}.get(name, lambda: trail(name))()

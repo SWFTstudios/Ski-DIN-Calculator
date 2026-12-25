@@ -67,7 +67,7 @@ export function makeGoggles(gl){
       way.set(0,0,-1).applyQuaternion(view.quaternion);
       s.copy(SUN).multiplyScalar(400).add(view.position).project(view);
       const ahead=way.dot(SUN);
-      uniforms.sun.value.set(s.x*.5+.5,s.y*.5+.5,ahead,T.MathUtils.smoothstep(ahead,.3,.75));
+      uniforms.sun.value.set(s.x*.5+.5,s.y*.5+.5,ahead,scene.userData?.night?0:T.MathUtils.smoothstep(ahead,.3,.75)); // no sun at night
       uniforms.seen.value=every?1:0;
       if(!every||!(now||turnOf++%every===0))return;
       target||=new T.WebGLRenderTarget(W,H,{colorSpace:T.SRGBColorSpace,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
