@@ -377,7 +377,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   }
   function drawLabels() { const w = canvas.clientWidth, h = canvas.clientHeight; friends.forEach(f => tag(f, w, h)); [{ r: me, el: labels.me }, ...bots].forEach(b => { if (!b.el) return; if (mode !== 'ride' || reel || view === 'action' || !b.r || b.r===me) { b.el.hidden = true; return; } v3.set(b.r.root.position.x, b.r.root.position.y + b.r.H * 1.12 + .15, b.r.root.position.z); hill.localToWorld(v3); const dist = v3.distanceTo(cam.position); v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h; b.el.hidden = v3.z > 1 || dist > 42 || dist < 3 || x < 20 || x > w - 20 || y < 95 || y > h - 120; b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }); }
 
-  const sharp = () => eased || forced ? 1 : Math.min(devicePixelRatio || 1, 1.75);
+  // A replay's picture is smaller than the ride's, so it can be sharper for the same work.
+  const sharp = () => forced ? 1 : reel ? Math.min(devicePixelRatio || 1, 3, Math.max(1, Math.sqrt((eased ? 45e4 : 95e4) / (canvas.clientWidth * canvas.clientHeight || 1)))) : eased ? 1 : Math.min(devicePixelRatio || 1, 1.75);
   const size = () => { const w = forced?.[0] || canvas.clientWidth, h = forced?.[1] || canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(sharp()); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : firstView() || actionView() ? .05 : .15; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
   const once = () => { last = performance.now(); const r = running; running = false; frame(last); running = r; };
   new ResizeObserver(size).observe(canvas);

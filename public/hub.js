@@ -905,6 +905,19 @@ CLIPS.all().then(async c => { clips = c; if (c.length) redrawClips(); CLOUD.run(
 }).catch(() => {});
 addEventListener('online', () => CLOUD.refresh());
 start3d().then(() => { $('demoBar').hidden = view !== 'trick' || !W; drawStill(); });
+/* A phone keeps the game open for days, and an open page keeps running the version it started with. So look for a new one whenever
+   you come back to it. If you are in the middle of something you get a button; otherwise it just starts the new one. */
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+  let newer=false, checked=false, looked=Date.now();
+  const busy=()=>view==='replay'||sheet.open||W?.record()!=null||!!ONLINE.code;
+  const start=async()=>{if(W?.record()!=null){W.record(false);await new Promise(ok=>setTimeout(ok,500));}location.reload();};
+  const look=()=>{if(Date.now()-looked<60000)return;looked=Date.now();checked=true;navigator.serviceWorker.getRegistration().then(r=>r?.update()).catch(()=>{});};
+  $('newer').onclick=start;
+  // An update found while the page was loading doesn't count: that page already came fresh from the network.
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(checked){newer=true;$('newer').hidden=false;}});
+  addEventListener('hashchange',look);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(newer&&!busy())start();else look();});
+}
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready)
     .then(()=>{ $('signal').textContent='✓ Offline ready'; })

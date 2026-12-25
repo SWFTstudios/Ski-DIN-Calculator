@@ -95,6 +95,8 @@
 }
 /* On the Home Screen there are no browser bars, so keep clear of the camera cutout ourselves */
 @media(max-width:899px){#v-tricks,#v-trick,#v-me,#v-u{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}}
+/* An iPhone opens a Home Screen app one status bar too short, with an empty band at the bottom, and only stretches it if the page asks for the full height */
+@media(display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}}
 /* Marking a landing video has a page to itself, so its fold-out stays open */
 .menuPage #landingMotion{margin:0;border:0}.menuPage #landingMotion summary{padding-top:0;pointer-events:none;list-style:none}.menuPage #landingMotion summary::-webkit-details-marker{display:none}
 
@@ -105,3 +107,7 @@ body.steady,body.steady *{touch-action:pan-x pan-y}
 body.zoomed #canvas,body.zoomed #over{touch-action:manipulation}
 /* iPhones zoom in on any field with smaller text than this */
 input,select,textarea{font-size:max(16px,1em)}
+
+/* A newer version of the game is waiting. Never over a ride. */
+#newer{position:fixed;z-index:25;left:50%;translate:-50% 0;bottom:calc(env(safe-area-inset-bottom,0px) + 68px);min-height:44px;padding:0 20px;border-radius:22px;white-space:nowrap;box-shadow:0 6px 24px #0008}
+#newer[hidden],body[data-view=ride] #newer{display:none}
