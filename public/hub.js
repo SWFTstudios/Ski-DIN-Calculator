@@ -337,7 +337,7 @@ function hud(p){
   const status=p.fix?(p.fix.what==='boots'?(p.loose?'Buckling up':'Loosening your boots'):p.foot?(p.board?'Strapping in':'Clicking in'):(p.board?'Unstrapping':'Stepping out')):p.foot?(p.v>.3?p.run?'Running':'Walking':'On foot'):air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
     rail?(balance||on.name)+' · '+(exit?'Pop off!':Math.ceil(end)+' m left'):
     balance?balance+(Math.abs(p.pivotTurn)>.3?' · '+Math.round(Math.abs(p.pivotTurn)*180/Math.PI)+'°':''):
-    p.done?'Bottom of the run':p.v<.1&&!p.going?(byKeys()?`${names().keys?'Press':'Push'} ${names().push} to start`:'Push up to start'):p.low?'Crouched':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':p.soft>.75?'Deep powder':p.soft>.3?'Off piste':'Free ride';
+    p.done?'Bottom of the mountain':p.v<.1&&!p.going?(byKeys()?`${names().keys?'Press':'Push'} ${names().push} to start`:'Push up to start'):p.low?'Crouched':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':p.soft>.75?'Deep powder':p.soft>.3?'Off piste':'Free ride';
   put('surface',paused?'Paused':rail?status:centered?'Ride on or pop':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
   recording(p);
   put('called',p.ttl>0?p.msg:'');

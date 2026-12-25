@@ -9,6 +9,7 @@
     public/contours.js         height lines for that map
     public/land/trem*.js       every trail at Tremblant, Quebec
     public/tremblant.js        the same list for Tremblant, and tremblantmap.js its height lines, lifts and links
+    public/joins.js            where each trail runs into the next one, all the way to the foot of the mountain
     src/lands.js               the list of ground files the Worker serves
 
 After `ruka` or `tremblant`, run `node tools/features.mjs ruka` or `node tools/features.mjs tremblant` to set out the jumps, rails and powder again.
@@ -20,6 +21,8 @@ are above the ellipsoid, about 17 m more than above the sea. Only differences in
 Tremblant: High Resolution Digital Elevation Model Mosaic, 1 metre lidar, Natural Resources Canada, Open Government Licence - Canada.
 Its surface model still has the trees in it, so there the open width of each trail is measured too.
 Trail lines: (c) OpenStreetMap contributors, ODbL. Tremblant's are in tools/tremblant.json. Freeway is way 127129007; the others came by way of Overture Maps, release 2026-12-16.0.
+
+After `ruka` or `tremblant`, also run `python3 tools/terrain.py joins`, and last `node tools/joins.mjs`, which rides every way down.
 
     pip install rasterio numpy scipy contourpy
     python3 tools/terrain.py payday      (or several names, or none for all of them; `ruka` makes all of its slopes)
@@ -52,7 +55,11 @@ def pack(grid):
         out.append(SIGNS[u] if u < 90 else '~' + SIGNS[u // 8100] + SIGNS[u // 90 % 90] + SIGNS[u % 90])
     return ''.join(out)
 
+DRY = False  # joins() measures every trail again without writing it
+WAYS = {}    # each trail measured so far: where it goes, and how high it is, every metre
+
 def save(name, note, meta, grid):
+    if DRY: return
     os.makedirs(os.path.join(PUBLIC, 'land'), exist_ok=True); out = os.path.join(PUBLIC, 'land', name + '.js')
     open(out, 'w').write('/* Made by tools/terrain.py: ' + note + ' */\nexport default ' + json.dumps(meta, separators=(',', ':'))[:-1] + ',\n"heights":"' + pack(grid) + '"};\n')
 
@@ -229,6 +236,7 @@ def measure(name, o):
     assert np.abs(cm - mid).max() < 32767, 'too tall for 16 bits'; grid = (cm - mid).astype(int)
     way = np.unwrap(np.arctan2(d[:, 1], d[:, 0])); ride = (s >= 0) & (s <= end); middle = (way[ride].max() + way[ride].min()) / 2
     line = np.cumsum(BEND * np.tanh((way - middle) / BEND)); line = gaussian_filter(line - line[-FROM], 6, mode='nearest')
+    WAYS[name] = (p[-FROM:end - FROM + 1], z[-FROM:end - FROM + 1, SIDE])
     meta = dict(step=STEP, s0=FROM, x0=-SIDE, rows=grid.shape[0], cols=grid.shape[1], top=round(float(top), 1), mid=mid, along=True, line=[round(float(n), 1) for n in line[::STEP * 2]], lineStep=STEP * 2)
     tight = 1 / np.abs(np.gradient(way[ride])).max()
     print(name, end, 'm long; from', o['top'], 'm down the line; start at', round(float(top), 1), 'm; drop', round(float(top - z[end - FROM, SIDE]), 1), 'm; turns through', round(float(np.degrees(np.ptp(way[ride])))), 'degrees; tightest radius', round(float(tight)), 'm')
@@ -245,11 +253,14 @@ def thin(p, near=5):
     a, d = p[0], p[-1] - p[0]; off = np.abs(d[0] * (p[:, 1] - a[1]) - d[1] * (p[:, 0] - a[0])) / max(1e-9, np.hypot(*d)); i = int(off.argmax())
     return np.array([p[0], p[-1]]) if off[i] < near else np.vstack((thin(p[:i + 1], near)[:-1], thin(p[i:], near)))
 
+def ruka_trail(name, mapped):
+    line = np.array([q.split(',') for q in mapped.split()], float) + (596000, 7339000)
+    return line, RUKA.get(name) or dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=6, finish=0, floor=[[0, 0], [1, 0]], round=24, line=line)
+
 def ruka():
     trails = []
     for name, (no, title, level, mapped) in SLOPES.items():
-        line = np.array([q.split(',') for q in mapped.split()], float) + (596000, 7339000)
-        o = RUKA.get(name) or dict(tiles=ARCTIC, zone=32635, blur=(8, 5), top=6, finish=0, floor=[[0, 0], [1, 0]], round=24, line=line)
+        line, o = ruka_trail(name, mapped)
         meta, grid = measure(name, o)
         meta['fall'] = round(-float(grid[(o['finish'] - FROM) // STEP, SIDE // STEP] + meta['mid']) / 100)
         save(name, 'real ground at Ruka, Kuusamo, Finland, 1 unit = 1 metre, measured along the trail.\n   Heights are centimetres from `mid`, which is centimetres from the start.\n'
@@ -309,11 +320,19 @@ def tremble(job):
         '   Ground: HRDEM Mosaic, Natural Resources Canada, Open Government Licence - Canada. Trail line: (c) OpenStreetMap contributors, ODbL.', meta, grid)
     return [name, no, title, level, end, meta['fall'], round(meta['top']), ' '.join('%d,%d' % (e - box[0], AREA[3] - n) for e, n in thin(line)), side, kind, round(float(np.median(wide)))]
 
-def tremblant():
-    from multiprocessing import Pool
+def tremble_way(job):
+    global DRY; DRY = True; tremble(job); return job[0][0], WAYS[job[0][0]]
+
+def mountain():
+    """What Tremblant's trails are measured from."""
     book = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tremblant.json'))); box = book['from']
     ground = [canada('dtm')]; tall = os.path.join(tempfile.gettempdir(), 'tremblant-trees.tif')
     with rasterio.open(ground[0]) as g, rasterio.open(canada('dsm')) as d, rasterio.open(tall, 'w', **g.profile) as f: f.write(np.maximum(d.read(1) - g.read(1), 0) + 1, 1)  # one metre up, since the survey treats 0 as a hole
+    return book, box, ground, tall
+
+def tremblant():
+    from multiprocessing import Pool
+    book, box, ground, tall = mountain()
     down = lambda e, n: '%d,%d' % (e - box[0], AREA[3] - n)
     with Pool() as pool: trails = pool.map(tremble, [(t, box, ground[0], tall) for t in book['trails']], 1)
     with open(os.path.join(PUBLIC, 'tremblant.js'), 'w') as f:
@@ -344,13 +363,48 @@ def contours():
     with open(os.path.join(PUBLIC, 'contours.js'), 'w') as f:
         f.write('/* Made by tools/terrain.py: height lines at Ruka every 20 metres, as [metres above the sea, path]. Ground: ArcticDEM version 4.1 (CC BY 4.0), Polar Geospatial Center. */\nexport default ' + json.dumps(out, separators=(',', ':')) + ';\n')
 
+# Where the map leaves out the last flat or open stretch between two trails: the trail that goes on from there.
+ONWARD = {'ruka2': 'rukalake', 'ruka5': 'rukalake', 'ruka7': 'rukalake', 'tremmarieclaudeassel': 'tremlowellthomas', 'trembanzai': 'tremlowellthomas', 'tremtunnel': 'tremlowellthomas'}
+# Voyageur is the walk through Tremblant's village, below the lifts. The foot of the mountain is where it starts.
+VILLAGE = ['tremvoyageur']
+
+def joins():
+    """No trail ends half way down. From the end of each, the nearest trail that goes on down, and how many metres down it you come in."""
+    global DRY; DRY = True
+    from multiprocessing import Pool
+    for name, (_, _, _, mapped) in SLOPES.items(): measure(name, ruka_trail(name, mapped)[1])
+    book, box, ground, tall = mountain()
+    with Pool() as pool: WAYS.update(pool.map(tremble_way, [(t, box, ground[0], tall) for t in book['trails']], 1))
+    DRY = False; tops = {t[0] for t in book['trails'] if t[5] == 'top'}; near = {}
+    for a, (way, high) in WAYS.items():
+        near[a] = []
+        for b, (there, other) in WAYS.items():
+            if a == b or a[:4] != b[:4] or b in tops or b in VILLAGE or ONWARD.get(a, b) != b: continue
+            far = np.hypot(*(there - way[-1]).T); i = int(far.argmin()); rise = other[i] - high[-1]
+            if far[i] < (999 if a in ONWARD else 70) and -30 < rise < 6 and len(there) - 1 - i >= 60: near[a].append((float(far[i]), b, i))
+        near[a].sort()
+    foot = {}
+    def bottom(a, seen=()):  # how high the way on from here ends, taking the nearest trail that really goes lower
+        if a in foot: return foot[a][0]
+        best = (WAYS[a][1][-1], None)
+        for far, b, i in near[a]:
+            if b in seen: continue
+            low = bottom(b, (*seen, a))
+            if low < WAYS[a][1][-1] - 8: best = (low, [b, i, round(far)]); break
+        foot[a] = best; return best[0]
+    for a in WAYS: bottom(a)
+    with open(os.path.join(PUBLIC, 'joins.js'), 'w') as f:
+        f.write("/* Made by tools/terrain.py: where each trail runs into the next. Trail lines: (c) OpenStreetMap contributors, ODbL.\n   Each trail: the one that goes on from its end, and how many metres down that one you come in. A trail that is not here ends at the foot of the mountain. */\n"
+            'export const JOINS={\n' + ',\n'.join('%s:["%s",%d]' % (a, *w[:2]) for a, (_, w) in foot.items() if w) + '\n};\nexport const SKIP={};\n')
+    for a, (low, w) in foot.items(): print(a, 'ends at', round(float(WAYS[a][1][-1])), 'm', 'then ' + str(w) if w else 'at the foot')
+
 def lands():
     names = sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(PUBLIC, 'land', '*.js')))
     with open(os.path.join(PUBLIC, '..', 'src', 'lands.js'), 'w') as f:
         f.write('// Made by tools/terrain.py: the ground of every run, which the game asks for one at a time.\n' + ''.join(f"import {n} from '../public/land/{n}.js';\n" for n in names) + 'export const LANDS = { ' + ', '.join(names) + ' };\n')
 
 if __name__ == '__main__':
-    for name in sys.argv[1:] or ['freeway', *TRAILS, 'ruka', 'tremblant']:
-        {'freeway': freeway, 'ruka': ruka, 'tremblant': tremblant}.get(name, lambda: trail(name))()
+    for name in sys.argv[1:] or ['freeway', *TRAILS, 'ruka', 'tremblant', 'joins']:
+        {'freeway': freeway, 'ruka': ruka, 'tremblant': tremblant, 'joins': joins}.get(name, lambda: trail(name))()
         if name == 'ruka': contours()
     lands()

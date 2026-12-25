@@ -34,7 +34,7 @@ export function spawn(course,s=0,x=0){
     touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
     skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,railSupport:0,
     runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
-    startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,buffer:0,cue:'',
+    startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,leg:Math.max(0,(course?.legs||[]).findLastIndex(l=>l.s<=s)),buffer:0,cue:'',
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
     pipe:0,wall:0,u:0,goS:0,goX:0,goY:0,push:1,bite:0,offLip:0,heldTurn:0,toLip:null,
     axis:0,lean:0,stretch:0,tweaked:false,loose:false,foot:false,kit:null,fix:null,run:false,view:0,stride:0,spinReady:true,flipReady:true,gasReady:true,gasWait:0,settling:false,left:1,tickN:0,popped:true,slip:false,windup:null,
@@ -318,7 +318,7 @@ function suspension(p,course,dt){
   p.edgeBias=follow(p.edgeBias,p.board?0:bias,16,dt);
   const grip=clamp(.34+.52*Math.abs(p.edge)+.4*p.brake+.16*Math.abs(p.load-1),0,1.25);
   const chop=4*p.soft*(1-p.soft); // skied-out snow is lumpy. Untouched deep snow is the smoothest ride of all
-  const texture=snow?(course.roughness*(1-.8*p.soft)+.9*chop)*(.7+.3*Math.sin(.57*p.s+1.8*p.x)):p.rail?.48:0;
+  const texture=snow?(course.roughness(p.s)*(1-.8*p.soft)+.9*chop)*(.7+.3*Math.sin(.57*p.s+1.8*p.x)):p.rail?.48:0;
   p.buzz=follow(p.buzz,moving*texture*(p.rail?.65:grip),p.surface==='air'?32:17,dt);
   for(let i=0;i<2;i++){
     const a=p.runners[i], u=p.s*(p.rail?4.05:5.1)+p.x*2.8+i*1.85;
@@ -916,6 +916,8 @@ function tick(p,course,dt,board,poles){
   guardEdges(p,course,oldX);
   if(p.missed && p.s>=ahead(p.missed))p.missed=null;
   if(!p.done && p.s>=course.finish){p.done=true;p.finished=true;}
+  // Riding from one trail onto the next, its name comes up once you are on the snow and nothing else is being called out.
+  if(p.leg<course.legs.length-1&&p.s>=course.legs[p.leg+1].s){if(p.ttl<=0&&p.surface==='snow'&&!p.done){p.leg=course.legs.findLastIndex(l=>l.s<=p.s);announce(p,course.legs[p.leg].title);}}
 }
 export function advance(p,course,seconds,board=false,poles=false){
   const n=Math.ceil(seconds*120);

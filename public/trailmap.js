@@ -4,6 +4,7 @@ import {SLOPES,LIFTS} from './ruka.js';
 import CONTOURS from './contours.js';
 import {TRAILS} from './tremblant.js';
 import * as T from './tremblantmap.js';
+import {RUNS} from './course.js';
 const COLOURS={green:'#1c9a55',blue:'#1f63e0',red:'#dd2c1c',black:'#1b1f2a',free:'#c98a00',park:'#8a3fd0',double:'#1b1f2a'};
 const esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 const read=list=>list.map(([id,no,title,level,length,fall,top,path,side,kind])=>({id,no,title,level,length,fall,top,side,kind,at:path.split(' ').map(p=>p.split(',').map(Number))}));
@@ -33,6 +34,13 @@ for(const m of Object.values(MAPS))for(const l of [...m.own].sort((a,b)=>a.lengt
   const room=p=>Math.min(200,...m.own.filter(o=>o.badge).map(o=>Math.hypot(o.badge[0]-p[0],o.badge[1]-p[1])));
   l.badge=[.5,.42,.58,.34,.66,.26,.74,.18,.82,.1,.9].map(k=>along(l.at,k)).reduce((a,p)=>room(p)>room(a)+8?p:a);
 }
+// The trails you ride on down after this one, each from where you come onto it.
+export function onward(id){
+  return (RUNS[id].legs||[]).slice(1).map(({id,at})=>{
+    const l=MAPS[mapOf(id)].lines.find(l=>l.id===id), k=Math.min(.98,at/l.length), from=along(l.at,k), whole=l.at.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-l.at[i][0],p[1]-l.at[i][1]),0);let gone=0;
+    return {...l,at:[from,...l.at.filter((p,i)=>i&&(gone+=Math.hypot(p[0]-l.at[i-1][0],p[1]-l.at[i-1][1]))>whole*k)]};
+  });
+}
 const toLine=(p,at)=>Math.min(...at.slice(1).map((b,i)=>{const a=at[i],x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y||1)));return Math.hypot(p[0]-a[0]-x*t,p[1]-a[1]-y*t);}));
 /* Which slope a tap means: a number plate if you hit one, or else the nearest line. `reach` is how far off you may be, in metres. */
 export function slopeAt(x,y,reach,map='ruka',side='',plates=true){
@@ -42,7 +50,9 @@ export function slopeAt(x,y,reach,map='ruka',side='',plates=true){
 }
 const KIND={glade:'Glade',mogul:'Moguls',park:'Snowpark',top:'Top to bottom'};
 const ink=l=>l.kind==='park'?COLOURS.park:COLOURS[l.level];
-const about=(l,m)=>`<b style="--c:${ink(l)}">${esc(l.no||'•')}</b><span><strong>${esc(l.title)}</strong>${[m.levels[l.level],l.kind!=='park'||l.level==='park'?KIND[l.kind]:'Snowpark',`${l.length} m long`,`${l.fall} m down`].filter(Boolean).join(' · ')}</span>`;
+const km=m=>m<1000?m+' m':(m/1000).toFixed(1)+' km';
+const wayDown=l=>{const on=onward(l.id);return on.length?`<em>${km(RUNS[l.id].finish)} to the bottom: on down ${on.map(o=>esc(o.title)).join(', ')}</em>`:'';};
+const about=(l,m)=>`<b style="--c:${ink(l)}">${esc(l.no||'•')}</b><span><strong>${esc(l.title)}</strong>${[m.levels[l.level],l.kind!=='park'||l.level==='park'?KIND[l.kind]:'Snowpark',`${l.length} m long`,`${l.fall} m down`].filter(Boolean).join(' · ')}${wayDown(l)}</span>`;
 const mapOf=run=>run.startsWith('trem')?'tremblant':run.startsWith('ruka')?'ruka':'';
 let last='ruka', side='', drawn='';
 export function drawMap(el,now,pick){
@@ -61,6 +71,7 @@ export function drawMap(el,now,pick){
     <g fill="none" stroke="#a9b6c6" stroke-width="${w(7)}">${m.links.map(d=>`<path d="M${d.replaceAll(' ','L')}"/>`).join('')}</g>
     <g stroke="#6b7889" stroke-width="${w(5)}" stroke-dasharray="${w(16)} ${w(12)}">${m.lifts.map(([,,a,b,c,d])=>`<path d="M${a} ${b}L${c} ${d}"/><path d="M${a} ${b}h.1M${c} ${d}h.1" stroke-width="${w(22)}" stroke-linecap="square" stroke-dasharray="none"/>`).join('')}</g>
     <g fill="none" stroke-linecap="round" stroke-linejoin="round">${order.map(l=>`<g${mine(l)?'':' opacity=".3"'}><path d="${curve(l.at)}" stroke="#fff" stroke-width="${w(l===on?44:22)}"/><path d="${curve(l.at)}" stroke="${ink(l)}" stroke-width="${w(l===on?26:12)}"${l.level==='free'||l.kind==='glade'?` stroke-dasharray="${w(22)} ${w(20)}"`:''}/></g>`).join('')}</g>
+    ${on&&onward(now).length?`<g fill="none" stroke-linecap="round" stroke-linejoin="round">${onward(now).map(l=>`<path d="${curve(l.at)}" stroke="#fff" stroke-width="${w(44)}"/>`).join('')}${onward(now).map(l=>`<path d="${curve(l.at)}" stroke="${ink(l)}" stroke-width="${w(26)}"/>`).join('')}<path d="${curve(on.at)}" stroke="${ink(on)}" stroke-width="${w(26)}"/></g>`:''}
     <g font-size="${w(46)}" font-weight="800" text-anchor="middle" fill="#fff">${plates.map(l=>`<g transform="translate(${l.badge.map(Math.round)})"><circle r="${size(l)}" fill="${ink(l)}" stroke="#fff" stroke-width="${w(7)}"/><text y="${w(15)}"${l.no.length>2?` font-size="${w(36)}"`:''}>${esc(l.no)}</text></g>`).join('')}</g>
   </svg>
   <p class="mapNow" aria-live="polite">${on?about(on,m):`<span>Tap a ${m.sides?'trail':'slope'} to ride it.</span>`}</p>
