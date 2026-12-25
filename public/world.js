@@ -3,7 +3,7 @@
 import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
-import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,stopAngle,wield} from './freeride.js';
+import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,NEARBY,stopAngle,wield} from './freeride.js';
 import {VIEWS,makeLook,makeFollower,chase,firstPerson,eyes,makeLens,exposure,makePace} from './views.js';
 import {aim as aimAction,aimSelf,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCrew,CREW} from './crew.js';
@@ -115,9 +115,18 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   let capture; let indoorLane=5; const P = spawn(course,4,course.decor.indoor?indoorLane:0); P.startLine=course.decor.indoor?"Line A":"Course"; let lastAir = 0;
   let view = 'mid', left = null; const gaze = makeLook(), follower = makeFollower(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye', actionView = () => mode === 'ride' && view === 'action', selfView = () => mode === 'ride' && view === 'self' && !!reel;
   const snowAt = (x, z) => mountain.ground(z, x - course.centre(z)); // the height of the snow at a spot in the world
-  // Skis or board on your feet, or lying in the snow where you stepped out of them.
+  // Skis or board on your feet, on your shoulder, or lying in the snow where you left them.
+  const slopeUp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), faceQ = new THREE.Quaternion();
   function kit() {
-    if (me.bare !== P.foot) { me.bare = P.foot; if (P.foot && !left) scene.add(left = me.leave()); if (!P.foot && left) { left.removeFromParent(); left = null; } me.equip(!P.foot); }
+    if (me.bare !== P.foot) { me.bare = P.foot; me.equip(!P.foot); }
+    const lies = P.foot && !P.haul && P.kit;
+    if (left && (!lies || left.of !== me)) { left.removeFromParent(); left = null; }
+    if (lies) {
+      if (!left) { scene.add(left = me.leave()); left.of = me; }
+      const { s, x } = lies, h = (a, b) => course.height(s + a, x + b);
+      left.position.set(course.centre(s) + x, h(0, 0) - .02, s);
+      left.quaternion.setFromUnitVectors(UP, slopeUp.set(h(0, -.4) - h(0, .4), .8, h(-.4, 0) - h(.4, 0)).normalize()).multiply(faceQ.setFromAxisAngle(UP, lies.heading + lies.turn + Math.atan(course.bend(s))));
+    }
     if (me.slack !== P.loose) { me.slack = P.loose; me.buckles(!P.loose); }
   }
   function lens() { me?.inside(firstView()||actionView()&&fromInside(action)||!!demo?.eye); me?.camera?.ghost(selfView()); const near = demo?.eye ? .025 : firstView() || actionView() || selfView() ? .05 : .15; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); } }
@@ -453,7 +462,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     },
     shoot(seconds) { draw(seconds); return cut; }, size(w, h) { forced = w ? [w, h] : null; size(); },
     look(x, y) { gaze.x = x; gaze.y = y; },
-    boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); },
+    boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); }, haul() { if (mode === 'ride') haul(P); }, reach: NEARBY,
     capture(value){capture=value;},
     motion(value){calm=value;},
     // The 360 camera pole: other hand, other hold or another length, without building the rider again.

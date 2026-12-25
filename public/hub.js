@@ -334,7 +334,7 @@ function hud(p){
   const now=exit||!!ready||lip!==null&&lip<.24;
   const loaded=Math.abs(p.press)>.4?(p.press>0?'Nose':'Tail'):'';
   const balance=loaded?loaded+(rail?' press':' butter'):'';
-  const status=p.fix?(p.fix.what==='boots'?(p.loose?'Buckling up':'Loosening your boots'):p.foot?(p.board?'Strapping in':'Clicking in'):(p.board?'Unstrapping':'Stepping out')):p.foot?(p.v>.3?p.run?'Running':'Walking':'On foot'):air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
+  const status=p.fix?(p.fix.what==='boots'?(p.loose?'Buckling up':'Loosening your boots'):p.fix.what==='lift'?'Picking up':p.fix.what==='drop'?'Putting down':p.foot?(p.board?'Strapping in':'Clicking in'):(p.board?'Unstrapping':'Stepping out')):p.foot?(p.v>.3?p.run?'Running':'Walking':p.haul?(p.board?'Carrying your board':'Carrying your skis'):'On foot'):air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
     rail?(balance||on.name)+' · '+(exit?'Pop off!':Math.ceil(end)+' m left'):
     balance?balance+(Math.abs(p.pivotTurn)>.3?' · '+Math.round(Math.abs(p.pivotTurn)*180/Math.PI)+'°':''):
     p.done?'Bottom of the mountain':p.v<.1&&!p.going?(byKeys()?`${names().keys?'Press':'Push'} ${names().push} to start`:'Push up to start'):p.low?'Crouched':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':p.soft>.75?'Deep powder':p.soft>.3?'Off piste':'Free ride';
@@ -347,7 +347,7 @@ function hud(p){
   if(byKeys())drawHints(air?'air':rail?'rail':p.foot?'foot':p.v<1&&!p.done?'stopped':'snow');
   const directions=air?['Front','Back']:p.foot?['Walk','Back']:p.low||rail?['Nose','Tail']:['Push','Brake'];
   for(let i=0;i<2;i++)if(arrows[i].textContent!==directions[i])arrows[i].textContent=directions[i];
-  view.classList.toggle('walking',!!p.foot);
+  view.classList.toggle('walking',!!p.foot);drawKit(p);
   put('steerLabel',air?'Spin':p.combo?'Butter':p.low&&p.v>1.2?'Press':rail?'Balance':loaded?'Pivot':'Steer');
   put('popLabel',p.foot?'Look':air?(p.held&&p.grip?'':'Grab'):p.padPressure?(p.padPressure>0?'Nose':'Tail'):p.low?'Load':'Pop');
   put('leftHint',p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':p.combo?'Turn to butter':p.low&&p.v>1.2?'↑ Nose · ↓ Tail\uFE0E':rail?'Keep the dot centred':p.gas>.35?'Tuck':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:'Carve ↔\uFE0E');
@@ -359,6 +359,15 @@ function hud(p){
   const over=p.done&&p.v<1.5&&!air&&!p.foot&&!p.fix;
   if($('finish').hidden===over){$('finish').hidden=!over;if(over)drawFinish(p);}
 }
+/* Buttons for your skis or board, there whenever you stand still: off, on, pick up, put down. */
+let kitKey='';
+function drawKit(p){
+  const near=p.foot&&!p.haul&&Math.hypot(p.s-p.kit.s,p.x-p.kit.x)<=W.reach, b=p.board, gear=b?'board':'skis';
+  const rows=paused||p.fix||p.down||p.done&&!p.foot||PARTY.on?[]:p.foot?p.haul?[['haul','Put down '+gear],['bindings',b?'Strap in':'Click in']]:near?[['haul','Carry '+gear],['bindings',b?'Strap in':'Click in']]:[]:p.surface==='snow'&&p.v<.6?[['bindings',b?'Unstrap':'Unclip skis']]:[];
+  const key=JSON.stringify(rows);if(key===kitKey)return;kitKey=key;
+  $('kitBar').innerHTML=rows.map(([k,n])=>`<button data-do="${k}">${n}</button>`).join('');
+}
+$('kitBar').onclick=e=>{const k=e.target.closest('button')?.dataset.do;if(k)doKey[k]();};
 /* Every run records itself from the first push, unless that is turned off. The red dot says so, and tapping it stops or starts. */
 let recOff=false, wanted='', lastTake='';
 const clipName=c=>c.trick==='line'?'My line':byId[c.trick]?.name;
@@ -836,12 +845,12 @@ const doKey={
   hand:()=>{if(paused||!S.selfie?.on)return;setPole({hand:-poleSet().hand});if(W)Object.assign(W.stats(),{msg:'Camera in your '+(poleSet().hand>0?'left':'right')+' hand',ttl:1.3});},
   eye:()=>setCamera('eye'),near:()=>setCamera('near'),mid:()=>setCamera('mid'),far:()=>setCamera('far'),action:()=>setCamera('action'),lens:()=>cameraSettings(),
   camera:()=>{const all=Object.keys(KEYS.views);setCamera(all[(all.indexOf(S.cam||'mid')+1)%all.length]);},
-  boots:()=>paused||W.boots(),bindings:()=>paused||W.bindings(),
+  boots:()=>paused||W.boots(),bindings:()=>paused||W.bindings(),haul:()=>paused||W.haul(),
   record:toggleRec,
   sound:()=>{const on=(S.sound||'mid')==='off';SET.sound(on?S.soundOn||'mid':'off');if(W&&!paused)Object.assign(W.stats(),{msg:on?'Slope sounds on':'Slope sounds off',ttl:1.65});},
   restart:()=>{if(paused)return;clearPads();W.resetRun();},pause:()=>setPaused(!paused),help:()=>keyHelp()
 };
-const hands={drive:(x,y)=>W.drive(x,y),load:(x,y,t)=>W.load(x,y,t),release:()=>W.release(),look:(x,y)=>W.look(x,y)}, keys=makeKeys(hands), padKeys=makeKeys(hands);
+const hands={drive:(x,y)=>W.drive(x,y),load:(x,y,t)=>W.load(x,y,t),release:()=>W.release(),look:(x,y)=>W.look(x,y),haul:()=>W.haul()}, keys=makeKeys(hands), padKeys=makeKeys(hands);
 /* Which key does what. Real keys go in here and come out as the ones makeKeys knows, see setups.js. */
 const CONTROLS=makeControlsUI({esc,choice,state:()=>S,keep,pad:()=>pad(),hold:()=>{padKeys.clear();reader.hush();},changed:()=>readSetups(),
   help:kind=>handOver(resume=>keyHelp(resume,kind==='pad'?SETUPS.names(CONTROLS.padSetup(pad().who)):keyNames))});
