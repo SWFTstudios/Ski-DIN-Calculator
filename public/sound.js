@@ -18,11 +18,11 @@ export function snowUnder(p,env){
     case 'slush':return {soft:.35,wet:1,hard:0};
   }
   if(env.indoor)return {soft:0,wet:0,hard:.4};
-  const soft=clamp((env.off+1)/4);
+  const soft=clamp(env.soft??(env.off+1)/4);
   return {soft,wet:clamp((env.down-.72)/.28)*.6*(1-soft),hard:.2*(1-soft)};
 }
 
-/* env: {down: share of the run behind you, off: metres past the edge of the piste, indoor, inside: seen through the rider's
+/* env: {down: share of the run behind you, off: metres past the edge of the piste, soft: how deep the snow is there (course.snow), indoor, inside: seen through the rider's
    own eyes, snow, lift, gun, other: {near, pan, ...} for things you pass}. Gains are 0 to about 1, frequencies in Hz. */
 export function mix(p,env){
   const v=Math.max(0,p.v), air=p.surface==='air', rail=!!p.rail, foot=!!p.foot, snow=!air&&!rail&&!foot;
@@ -30,7 +30,7 @@ export function mix(p,env){
   const near=env.inside?1.25:1, under=env.inside?.85:1;
   // Contact comes from how hard you press on the snow, so it fades over a roller and swells in a compression.
   const touch=snow?clamp(p.load??1,0,2.2)**.6*under:0, go=clamp(v/22,0,1.3);
-  const edge=clamp(Math.abs(p.edge||0)), sliding=clamp((p.brake||0)*1.1+(p.skid||0)*.8+Math.abs(Math.sin(p.pivotTurn||0))*.8+(p.down||0)*.7)*clamp(v/5);
+  const edge=clamp(Math.abs(p.edge||0)), sliding=clamp((p.brake||0)*1.1+Math.abs(p.slash||0)*.4+(p.skid||0)*.8+Math.abs(Math.sin(p.pivotTurn||0))*.8+(p.down||0)*.7)*clamp(v/5);
   const out={
     air:env.indoor?.02:.1, hum:env.indoor?.09:0,
     wind:near*.85*clamp(pace/26,0,1.3)**1.6*(env.indoor?.8:1), windHz:240+pace*26,

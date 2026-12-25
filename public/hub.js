@@ -294,6 +294,8 @@ function drawRide(){
   $('riderName').textContent=(S.name||'Free ride')+' / '+(S.sport==='board'?'Board':'Ski');
   drawKeys();
 }
+// How far you pull the stick down picks one of these: what skiers call it, then snowboarders.
+const STOPS={check:['Speed check','Speed check'],pizza:['Pizza stop','Heel slide'],hockey:['Hockey stop','Hard stop'],skid:['Skidding','Skidding']};
 function hud(p){
   const on=p.rail||p.float&&p.railFlight?.rail, air=p.surface==='air'&&!p.float, rail=!!on, view=$('v-ride');
   const put=(id,text)=>{if($(id).textContent!==text) $(id).textContent=text;};
@@ -313,7 +315,7 @@ function hud(p){
   const status=p.fix?(p.fix.what==='boots'?(p.loose?'Buckling up':'Loosening your boots'):p.foot?(p.board?'Strapping in':'Clicking in'):(p.board?'Unstrapping':'Stepping out')):p.foot?(p.v>.3?p.run?'Running':'Walking':'On foot'):air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
     rail?(balance||on.name)+' · '+(exit?'Pop off!':Math.ceil(end)+' m left'):
     balance?balance+(Math.abs(p.pivotTurn)>.3?' · '+Math.round(Math.abs(p.pivotTurn)*180/Math.PI)+'°':''):
-    p.done?'Bottom of the run':p.v<.1&&!p.going?(byKeys()?'Press W to start':'Push up to start'):p.low?'Crouched':p.gas<-.25&&p.gasReady?'Braking':p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':'Free ride';
+    p.done?'Bottom of the run':p.v<.1&&!p.going?(byKeys()?'Press W to start':'Push up to start'):p.low?'Crouched':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':p.soft>.75?'Deep powder':p.soft>.3?'Off piste':'Free ride';
   put('surface',paused?'Paused':rail?status:centered?'Ride on or pop':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
   recording(p);
   put('called',p.ttl>0?p.msg:'');
@@ -326,7 +328,7 @@ function hud(p){
   view.classList.toggle('walking',!!p.foot);
   put('steerLabel',air?'Spin':p.combo?'Butter':p.low&&p.v>1.2?'Press':rail?'Balance':loaded?'Pivot':'Steer');
   put('popLabel',p.foot?'Look':air?(p.held&&p.grip?'':'Grab'):p.padPressure?(p.padPressure>0?'Nose':'Tail'):p.low?'Load':'Pop');
-  put('leftHint',p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':p.combo?'Turn to butter':p.low&&p.v>1.2?'↑ Nose · ↓ Tail\uFE0E':rail?'Keep the dot centred':p.gas>.35?'Tuck':'Carve ↔\uFE0E');
+  put('leftHint',p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':p.combo?'Turn to butter':p.low&&p.v>1.2?'↑ Nose · ↓ Tail\uFE0E':rail?'Keep the dot centred':p.gas>.35?'Tuck':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:'Carve ↔\uFE0E');
   put('rightHint',p.foot?'Look around':air?(p.twoTap?'2 taps: '+p.twoTap:p.grip?'Slide to change':'Push to grab'):p.low?'Lift to pop':p.padPressure?'In to pop':'Tap pop · Hold low');
   view.classList.toggle('air',air);view.classList.toggle('rail',rail);view.classList.toggle('now',now&&!air&&!paused);
   if(rail){$('beam').style.setProperty('--tip',(-p.tip*50).toFixed(1)+'%');$('beam').dataset.state=Math.abs(p.tip)<.3?'good':Math.abs(p.tip)<.65?'ok':'bad';}
@@ -452,7 +454,9 @@ const SET={
   spot:v=>{S.spot=v;save();},line:v=>{S.line=+v;save();},startSwitch:v=>{S.startSwitch=v==='1';save();}
 };
 const HOW=[
-  ['Getting going','Push up to get going, then the hill does the work. Up tucks and bends your legs. Down brakes. Sideways carves.'],
+  ['Getting going','Push up to get going, then the hill does the work. Up tucks and bends your legs. Down slows you. Sideways carves.'],
+  ['Slowing and stopping','How far you pull the steer pad down picks the stop. A little is a speed check, over and over while you hold it, and a quick flick is just one. Half way is a slow pizza, or a heel slide on a board. All the way at speed is a hockey stop with a wall of spray. Under about 20 km/h, skis pizza. Steer as you pull to pick the side.'],
+  ['Kinds of snow','Groomed snow is fast, grips best and stops you shortest. Off piste is lumpy and slides out sooner. In deep powder you sink in, turns come round slower and a pizza hardly works, but it floats once you have speed. It lies along the edges of every outdoor run and on the open faces between the parks.'],
   ['Popping','Tap to pop. Hold to crouch, then lift to pop higher. It adds to your tuck. Lift right as you reach the lip for a perfect pop. Still holding at the lip? You pop there anyway.'],
   ['Spins and flips','In the air, the steer pad turns your body. Sideways spins. Up is a front flip, down is a backflip. Diagonals go off axis: a little down corks it, more makes a rodeo. A little up is a bio, more is a misty. Let go and you level out to land.'],
   ['Grabs','In the air, the pop pad is your hand. The grab names appear when you take off. It’s your skis or board seen from above: up for the nose, down for the tail, sideways for each edge. Holding on the snow, slide your thumb out to pop straight into that grab. Tap the same way twice for the bigger version.'],
