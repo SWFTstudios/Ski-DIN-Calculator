@@ -89,24 +89,45 @@ export function makeRider(o) {
   // the binding zone so the boots, bindings and deck still move as one.
   const runners = [];
   function flexible(mesh, len) {
-    const attr = mesh.geometry.attributes.position, profile = new Float32Array(attr.count * 2);
+    const attr = mesh.geometry.attributes.position, profile = new Float32Array(attr.count * 2), flat = attr.array.slice(), shade = mesh.geometry.attributes.normal, lit = shade.array.slice();
     for (let i = 0; i < attr.count; i++) {
       const t = attr.getZ(i) * 2 / len;
       profile[2*i] = attr.getY(i);
       profile[2*i+1] = Math.sign(t) * Math.max(0, (Math.abs(t) - .36) / .64) ** 2;
     }
-    attr.setUsage(THREE.DynamicDrawUsage);
-    runners.push({attr, profile, bent:false});
+    attr.setUsage(THREE.DynamicDrawUsage); shade.setUsage(THREE.DynamicDrawUsage);
+    runners.push({attr, profile, flat, shade, lit, bent:false, curled:false});
   }
-  function deflect(press, vibration, flexion) {
+  /* A nose press on skis. The ski stays straight under the boot, which is stiff, then curves through the shovel until the
+     front of it lies flat on the snow. `from` to `to` is the part that curves, measured forward from the boot.
+     Given how steeply the ski stands, this says how high that holds the boot and how far ahead the ski meets the snow. */
+  const NOSE = .6; // about 35 degrees, read off footage of a skier holding one
+  const curve = () => { const from = foot * .5 + .02, tip = half + mid; return { from, to: from + (tip - from) * .62 }; };
+  const noseAt = a => { const { from, to } = curve(), l = to - from; if (a < 1e-4) return { up: 0, ahead: 0 }; return { up: from * Math.sin(a) + l * (1 - Math.cos(a)) / a, ahead: from * Math.cos(a) + l * Math.sin(a) / a }; };
+  // The chest goes first and the tails follow. Coming down, the tails drop first and the chest comes up last.
+  const noseOf = p => { const k = board ? 0 : clamp(p.press || 0) * (1 - (p.crossRail || 0)); return { fold: 1 - (1 - k) ** 1.7, angle: NOSE * k ** 1.5 }; };
+  function curl(runner, a) {
+    const { attr, flat, shade, lit } = runner, { from, to } = curve(), l = to - from;
+    for (let i = 0; i < attr.count; i++) {
+      const u = flat[3 * i + 2] + mid - from; if (u <= 0) continue;
+      const turn = a * Math.min(1, u / l), over = Math.max(0, u - l), c = Math.cos(turn), s = Math.sin(turn), y = attr.getY(i), ny = lit[3 * i + 1], nz = lit[3 * i + 2];
+      attr.setY(i, l * (1 - c) / a + over * s + y * c);
+      attr.setZ(i, from - mid + l * s / a + over * c - y * s);
+      shade.setY(i, ny * c + nz * s); shade.setZ(i, nz * c - ny * s);
+    }
+    shade.needsUpdate = true;
+  }
+  function deflect(press, vibration, flexion, curls) {
     runners.forEach((runner, j) => {
-      const {attr, profile} = runner, buzz = vibration?.[j] || 0, flex = flexion?.[j] || 0;
-      if (!runner.bent && !press && !buzz && !flex) return;
+      const {attr, profile} = runner, buzz = vibration?.[j] || 0, flex = flexion?.[j] || 0, a = curls?.[j] || 0;
+      if (runner.curled) { attr.array.set(runner.flat); runner.shade.array.set(runner.lit); attr.needsUpdate = runner.shade.needsUpdate = true; runner.curled = false; }
+      if (!runner.bent && !press && !buzz && !flex && !a) return;
       for (let i = 0; i < attr.count; i++) {
         const weight = profile[2*i+1], loaded = weight * press > 0;
         const bend = loaded ? .073 * Math.abs(press) * half + buzz * .25 : buzz;
         attr.setY(i, profile[2*i] + Math.abs(weight) * (bend + flex));
       }
+      if (a > 1e-4) { curl(runner, a); runner.curled = true; }
       attr.needsUpdate = true;
       runner.bent = !!(press || buzz || flex);
     });
@@ -200,13 +221,15 @@ export function makeRider(o) {
     const cr = clamp(blend(clamp(p.crouch ?? .35), g => g.cr), 0, 1.1), wide = board ? .25 * H / 1.78 : mix(.112, .17, (p.wide ?? .4) + .55 * clamp(p.back || 0)) * size, fz = p.footZ || [0, 0], lift = p.lift || [0, 0];
     // Pitch about a point on the running surface near the loaded end.
     // The board runs across the body, so its local roll is ski pitch.
-    const press = p.press || 0, angle = (board ? .25 : .205) * press;
-    const plantedRise = Math.abs(Math.sin(angle)) * half * .76 + Math.sin(angle) * mid - .027 * half * Math.abs(press);
-    const rise = mix(plantedRise, Math.abs(Math.sin(angle)) * (board ? .31 : .225) * Math.abs(press), p.crossRail || 0);
-    deflect(press, p.vibration, p.flexion);
+    const press = p.press || 0, nose = noseOf(p), across = p.crossRail || 0, rigid = board || press < 0 ? press : press * across, angle = (board ? .25 : .205) * rigid;
+    const plantedRise = Math.abs(Math.sin(angle)) * half * .76 + Math.sin(angle) * mid - .027 * half * Math.abs(rigid);
+    // On the nose the two skis never stand quite the same: one tail rides a little higher than the other.
+    const tails = [1, -1].map(s => nose.angle * (1 + .07 * s)), stands = tails.map(noseAt);
+    const flatRise = mix(plantedRise, Math.abs(Math.sin(angle)) * (board ? .31 : .225) * Math.abs(rigid), across), rise = flatRise + (stands[0].up + stands[1].up) / 2;
+    deflect(rigid, p.vibration, p.flexion, tails);
     // feet: x y z pitch yaw roll
     const toe = board ? clamp(p.edge || 0, -1, 1) : 0, back_ = clamp(p.back || 0), ptc = p.pitch || [0, 0]; // toe is + on the toe edge, - on the heels
-    const own = [1, -1].map((s, i) => board ? [0, rise + (p.heave || 0), 0, 0, 0, -front * (angle + ptc[0])] : [s * wide, rise + (lift[i] || 0), fz[i], angle + (p.tips || 0) + ptc[i], s * (Math.abs(p.skate || 0) * .38 - (p.wedge || 0)), (p.cross || 0) * (i ? 0 : 1)]);
+    const own = [1, -1].map((s, i) => board ? [0, rise + (p.heave || 0), 0, 0, 0, -front * (angle + ptc[0])] : [s * wide, flatRise + stands[i].up + (lift[i] || 0), fz[i], angle + tails[i] + (p.tips || 0) + ptc[i], s * (Math.abs(p.skate || 0) * .38 - (p.wedge || 0)), (p.cross || 0) * (i ? 0 : 1)]);
     // `tweak` is how far a grab is pushed past just holding on. It scales the turning of the body and the skis, not where they are.
     const push = p.tweak ?? 1, bone = n => n > 3 ? mix(.35, 1, push) : 1;
     const planted = own.map((f, i) => f.map((v, n) => blend(v, g => { const q = board ? g.B[n] * ([0, 4, 5].includes(n) ? flipX : 1) : g[i ? 'R' : 'L'][n]; return n < 3 ? q * size : q * bone(n); })));
@@ -215,12 +238,19 @@ export function makeRider(o) {
     const stand = (1 - K) * (1 - clamp(p.float || 0));
     const ankleY = base + .07, hipY = mix(base + (L.thigh + L.shin) * (1 - .46 * cr) * .985, ankleY + (L.thigh + L.shin) * (.98 - .16 * cr - .3 * cr * cr), stand), midFoot = (fz[0] + fz[1]) / 2 + (p.shift || 0), flexed = rad(board ? 12 + 27 * cr : Math.min(31, 15 + 24 * cr));
     const kneeY = ankleY + L.shin * Math.cos(flexed), kneeZ = -.035 + L.shin * Math.sin(flexed), back = kneeZ - Math.sqrt(Math.max(.002, L.thigh ** 2 - clamp(hipY - kneeY, -L.thigh, L.thigh) ** 2));
-    const hip0 = V((p.hipX || 0) * H, hipY + rise * .65, mix(-(.03 + .15 * cr) * H * (board ? .8 : 1), back, stand) + midFoot + toe * stand * (toe > 0 ? .085 : .075) * H), hold = p.push || p.skate ? .35 : 1;
+    const hip0 = V((p.hipX || 0) * H, hipY + flatRise * .65, mix(-(.03 + .15 * cr) * H * (board ? .8 : 1), back, stand) + midFoot + toe * stand * (toe > 0 ? .085 : .075) * H), hold = p.push || p.skate ? .35 : 1;
+    // Up on the nose the legs carry on almost straight out of the boots, so the hips end up high and over the bend in the skis.
+    if (nose.fold > .001) {
+      const a = nose.angle, shin = a + .1, thigh = .03 + .2 * cr, y = base + .07;
+      hip0.lerp(V(hip0.x, rise + .035 * Math.sin(a) + y * Math.cos(a) + L.shin * Math.cos(shin) + L.thigh * Math.cos(thigh),
+        (fz[0] + fz[1]) / 2 - .035 * Math.cos(a) + y * Math.sin(a) + L.shin * Math.sin(shin) - L.thigh * Math.sin(thigh)), nose.fold * stand);
+    }
     const legsZ = .2 * (kneeZ + back) / 2 + .1 * (kneeZ - .035) / 2, armsZ = .1 * (.17 + .12 * (p.tuck || 0)) * H, upright = Math.asin(clamp((.068 + .03 * (p.tuck || 0) - legsZ - armsZ - .68 * back) / (.68 * .64 * L.torso), .08, .94));
     // in the air the hips stay put and the legs fold up under them
     body.position.y = (p.float || 0) * (pivot - hipY - .05 * H);
-    const leanA = mix((.12 + .72 * Math.min(1, cr)) * (board ? .72 : 1), upright * hold + (1 - hold) * .35, stand) + blend((p.lean || 0) - stand * (toe > 0 ? .46 * toe : .16 * toe) - .1 * back_, g => g.lean || 0);
-    const twist = blend(p.twist || 0, g => (g.twist || 0) * flipX * bone(4)), roll = blend(p.tilt || 0, g => (g.tilt || 0) * flipX * bone(4)), swivel = holds.reduce((v, [g, w]) => v + w * (g.hips || 0) * flipX * bone(4), 0),
+    const leanA = mix(mix((.12 + .72 * Math.min(1, cr)) * (board ? .72 : 1), upright * hold + (1 - hold) * .35, stand), 1.06, nose.fold * stand) + blend((p.lean || 0) - stand * (toe > 0 ? .46 * toe : .16 * toe) - .1 * back_, g => g.lean || 0);
+    const twist = blend(p.twist || 0, g => (g.twist || 0) * flipX * bone(4)), roll = blend((p.tilt || 0) * (1 - .7 * nose.fold * stand), g => (g.tilt || 0) * flipX * bone(4)), // folded right over, a side bend would swing the chest round instead
+      swivel = holds.reduce((v, [g, w]) => v + w * (g.hips || 0) * flipX * bone(4), 0),
       look = clamp((p.look || 0) - .8 * K * (twist - (p.twist || 0)), -1.35, 1.35), free = 1 - K, hung = clamp(p.float || 0);
     aim.lean = leanA; aim.twist = twist; aim.tilt = roll; aim.look = look; aim.K = K; aim.push = p.push || p.reach || 0; aim.hung = hung;
     /* Everything from here on is solved twice when the rider is moving: once for the exact pose, then again with the looseness added. */
@@ -287,7 +317,9 @@ export function makeRider(o) {
       let to = p.foot ? at(s * (R.sh + (.035 + .17 * flap) * H), L.torso * (-.07 + .6 * flap) + uneven * .012 * H, .045 * H)
         : board ? at(s * (R.sh + (.045 + .05 * flap + .15 * flap * flap + .035 * lead) * H), L.torso * (.1 + .11 * lead + .15 * flap + .5 * flap * flap), (.1 + .035 * lead - .06 * flap - .05 * Math.min(0, toe) - .05 * Math.max(0, toe)) * H)
         : at(s * (R.sh + (.03 + .05 * flap + .18 * flap * flap) * H), L.torso * (.28 + .1 * flap + .36 * flap * flap) + uneven * .03 * H, (.2 - .1 * flap * flap + uneven * .025) * H);
-      if (back_) to.lerp(s * (p.over || 1) > 0 ? at(s * (R.sh + (.1 + .06 * flap) * H), L.torso * .4, -.25 * H) : at(s * (R.sh + (.05 + .09 * flap) * H), L.torso * .38, .17 * H), back_ * .9); // riding backwards: that shoulder opens and its arm goes out behind you, where you are headed
+      // On the nose the arms go out wide for balance, one ahead and one trailing, with the elbows up.
+      const out = nose.fold * stand * (1 - clamp(p.reach || 0)); if (out) to.lerp(at(s * R.sh * 1.12, L.torso * .88, 0).add(swingD.set(s * .255 * H, (-.075 + .035 * s) * H, (.03 + .05 * s) * H)), out);
+      if (back_) to.lerp(s * (p.over || 1) > 0 ? at(s * (R.sh + (.1 + .06 * flap) * H), L.torso * .4, -.25 * H) : at(s * (R.sh + (.05 + .09 * flap) * H), L.torso * .38, .17 * H), back_ * .9 * (1 - out)); // riding backwards: that shoulder opens and its arm goes out behind you, where you are headed
       // A hanging arm points at the ground, not along the back, however far the rider is folded over.
       if (p.hang) to.lerp(at(s * R.sh * 1.12, L.torso * .88, 0).add(swingD.set(s * ((s === front ? .05 : .09) + .25 * (p.spread || 0)) * H, (-.272 + .16 * (p.spread || 0)) * H, (s === front ? .06 : .015) * H)), p.hang);
       if (p.throw) { to.y += s * p.throw * .13 * H; to.x += s * .03 * H * Math.abs(p.throw); to.z -= s * p.throw * .06 * H; }
@@ -314,7 +346,7 @@ export function makeRider(o) {
         touch.gap[i] = miss;
       } else touch.gap[i] = 0;
       // An elbow only folds one way: back when the arm hangs, down when it reaches out. Without that it can flip as the hand swings past the hip.
-      to.addScaledVector(o.hand[i], free); const sh = shoulder(s, to); to = reach(sh, to, arm); const e = joint(sh, to, L.up, L.fore, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), K).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y))).addScaledVector(o.elbow[i], 7 * free)); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); 
+      to.addScaledVector(o.hand[i], free); const sh = shoulder(s, to); to = reach(sh, to, arm); const e = joint(sh, to, L.up, L.fore, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), K).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y))).lerp(swingC.set(s * .25, .3, -.8), out).addScaledVector(o.elbow[i], 7 * free)); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); 
       /* The upper arm swings without twisting. The turn toward the elbow is then shared down the arm and never goes past what a sleeve
          can follow, so the jacket folds at the shoulder and elbow instead of wringing. */
       { const from = swingA.set(s * .7513, -.66, 0), u = swingB.subVectors(e, sh).normalize(), local = swingD.copy(u).applyQuaternion(q.copy(torso.quaternion).invert());
@@ -324,7 +356,7 @@ export function makeRider(o) {
        setBone(8 + i, e, to, away); hands[i].position.copy(to); hands[i].quaternion.copy(bones[8 + i].quaternion).multiply(q.setFromEuler(wrist.set(free * (.26 + clamp(o.bend[i].x, -.8, .8)), 0, free * (-s * .1 + clamp(o.bend[i].z, -.6, .6))))); elbows[i].copy(e); shoulders[i].copy(sh);
       windows[i].copy(e).lerp(to,.4+.45*(g-1)).lerp(at(s*R.sh*1.8,L.torso*.09,H*(.2+.17*(g-1))),.43);
       if (poles[i]) { const len = H * .66, down = Math.min(len - .02, to.y - .02), rz = Math.sqrt(Math.max(0, len * len - down * down));
-        tips[i].set(to.x + s * .05, to.y - down, to.z - rz * (1 - 1.35 * plant)); poles[i].visible = K <= .2; if (!slack || !o.poles) place(poles[i], fist(i), tips[i]); }
+        tips[i].set(to.x + s * .05, to.y - down, to.z - rz * (1 - 1.35 * plant)); if (out) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s * .8, -.2 + .08 * s, -.5).normalize(), out).setLength(len); tips[i].copy(to).add(swingD); } poles[i].visible = K <= .2; if (!slack || !o.poles) place(poles[i], fist(i), tips[i]); }
     });
     }; solve(null);
     measure(leanA, twist, roll);
@@ -391,7 +423,9 @@ export function makeRider(o) {
   function buckles(tight) { cuffs.forEach(c => { c.scale.set(H / 1.82 * (tight ? 1 : 1.16), 1, H / 1.82 * (tight ? 1 : 1.24)); c.rotation.x = tight ? 0 : -.07; }); }
   function leave() { const g = new THREE.Group(); root.updateMatrixWorld(true); kit.forEach(m => { const c = new THREE.Mesh(m.geometry, m.material); c.matrixAutoUpdate = false; c.matrix.copy(m.matrixWorld); c.castShadow = c.receiveShadow = true; g.add(c); }); return g; }
   pose({}); if (load.sway || load.tail) trail();
-  return { root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
+  // How far ahead of the boots the skis meet the snow in a nose press. The rest of the ski and the rider turn about that spot.
+  const bite = p => { const n = noseOf(p); return noseAt(n.angle).ahead * n.fold; }; // the weight moves there as the chest does
+  return { bite, root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); suit.skeleton.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */

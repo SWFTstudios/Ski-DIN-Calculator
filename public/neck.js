@@ -49,6 +49,8 @@ export function poseHead(p,pose,board,stop=0){
   if(p.foot)return;
   const over=clamp((Math.abs(p.neck)-1.6)/.6,0,1)*Math.sign(p.neck);
   pose.twist+=.5*(over-(pose.back||0));
+  // Folded over the front of the skis, a neck gets you less far round, so the shoulders open more to help it.
+  if(!board)pose.twist+=.24*over*clamp(pose.press||0,0,1)*(1-(pose.crossRail||0));
   const drift=.02*Math.sin((p.sway||0)*.3);
   pose.look=clamp(p.neck-stop-pose.twist,-1.35,1.35)+drift;
   pose.over=Math.sign(p.neck)||1;
