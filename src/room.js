@@ -1,8 +1,10 @@
 // Riding together. Each group is one Room: up to eight riders joined by a WebSocket, passing on each other's moves.
+// A Room also pairs a big screen with the phones that steer its riders: the phones talk to the screen, the screen to each phone, never to each other.
 // Nothing about anyone is stored. A name and a look live only as long as that rider is connected, and a group is forgotten a day after it was last used.
 import { publicLook } from './api.js';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE = /^[A-HJKMNP-Z2-9]{6}$/, DAY = 864e5;
 export const SEATS = 8;
+export const PADS = 8; // phones on one screen
 const MOVE = 512, TALK = 4096, QUIET = 45e3; // biggest move and message in bytes, and how long until a silent phone loses its seat
 export const FULL = 4003, GONE = 4004, MOVED = 4005;
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => LETTERS[b % LETTERS.length]).join('');
@@ -28,12 +30,19 @@ const text = (v, n) => typeof v === 'string' ? v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu
 // What the others are told about a rider. Field by field, so nothing else someone's phone sends gets passed on.
 export const card = m => ({ name: text(m.name, 16) || 'Rider', sport: m.sport === 'board' ? 'board' : 'ski', goofy: m.goofy === true, poles: m.poles === true, run: /^[a-z0-9]{1,20}$/i.test(m.run) ? m.run : 'laps', look: publicLook(m.look && typeof m.look === 'object' ? m.look : {}) });
 
+// Friends on one screen each hold a place of their own. `with` is the rider whose screen it is, and `mute` asks for no copies.
+const sharing = m => ({ ...Number.isInteger(m.with) && m.with > 0 ? { with: m.with } : {}, ...m.mute === true ? { mute: true } : {} });
+const seen = ({ key, mute, ...a }) => a, toScreen = ({ mute, ...a }) => a; // a screen keeps its phones' keys, so one that comes back gets its own rider
+
 export class Room {
   constructor(ctx) { this.ctx = ctx; this.seen = new Map(); this.swept = 0;
     if (globalThis.WebSocketRequestResponsePair) ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } // answers without waking the room
-  riders() { return this.ctx.getWebSockets().map(ws => [ws, ws.deserializeAttachment()]).filter(([, a]) => a?.n).sort((x, y) => x[1].n - y[1].n); }
+  all() { return this.ctx.getWebSockets().map(ws => [ws, ws.deserializeAttachment()]).filter(([, a]) => a); }
+  screen() { return this.all().find(([, a]) => a.role === 'screen'); }
+  pads() { return this.all().filter(([, a]) => a.role === 'pad'); }
+  riders() { return this.all().filter(([, a]) => a.n).sort((x, y) => x[1].n - y[1].n); }
   say(ws, m) { try { ws.send(m instanceof ArrayBuffer ? m : JSON.stringify(m)); } catch {} }
-  tell(m, but) { for (const [ws] of this.riders()) if (ws !== but) this.say(ws, m); }
+  tell(m, but) { for (const [ws, a] of this.riders()) if (ws !== but && !a.mute) this.say(ws, m); } // the second rider on one screen needs no copy of what the first one hears
   async fetch(req) {
     const s = this.ctx.storage;
     if (req.method === 'POST') { await s.put('open', Date.now()); await s.setAlarm(Date.now() + DAY); return new Response('ok'); }
@@ -51,33 +60,60 @@ export class Room {
   }
   leave(ws, why = '') {
     const a = ws.deserializeAttachment(); this.seen.delete(ws);
-    if (a?.n) { ws.serializeAttachment(null); this.tell({ t: 'gone', n: a.n }, ws); }
+    if (a) ws.serializeAttachment(null);
+    if (a?.n) this.tell({ t: 'gone', n: a.n }, ws);
+    if (a?.role === 'pad' && why !== 'moved') { const s = this.screen(); if (s) this.say(s[0], { t: 'gone', id: a.id }); }
+    if (a?.role === 'screen' && why !== 'moved') for (const [p] of this.pads()) this.say(p, { t: 'dark' });
     try { ws.close(why === 'full' ? FULL : why === 'moved' ? MOVED : 1000, why); } catch {}
   }
   async webSocketMessage(ws, m) {
     const now = Date.now(), me = ws.deserializeAttachment(); if (this.busy(ws, now)) return; this.sweep(now);
     if (typeof m !== 'string') { // a move: pass it on with the rider's number in front
-      if (!me?.n || m.byteLength > MOVE || m.byteLength % 4) return;
-      const out = new Uint8Array(m.byteLength + 4); new DataView(out.buffer).setUint32(0, me.n, true); out.set(new Uint8Array(m), 4);
+      if (!me || !me.n && me.role !== 'pad' || m.byteLength > MOVE || m.byteLength % 4) return;
+      const out = new Uint8Array(m.byteLength + 4); new DataView(out.buffer).setUint32(0, me.n || me.id, true); out.set(new Uint8Array(m), 4);
+      if (me.role) { const s = this.screen(); if (s) this.say(s[0], out.buffer); return; }
       return this.tell(out.buffer, ws);
     }
     if (m.length > TALK) return; let d; try { d = JSON.parse(m); } catch { return; } if (!d || typeof d !== 'object') return;
-    if (d.t === 'hi' && !me?.n) {
+    if (d.t === 'screen' || d.t === 'pad') return me ? undefined : this.pair(ws, d);
+    if (me?.role) return this.pass(me, d);
+    if (d.t === 'hi' && !me) {
       const key = text(d.key, 40), all = this.riders(), old = key && all.find(([, a]) => a.key === key);
       if (old) this.leave(old[0], 'moved'); // the same phone coming back after losing signal
       const others = this.riders(); if (others.length >= SEATS) return this.leave(ws, 'full');
-      const a = { n: Math.max(await this.ctx.storage.get('last') || 0, ...others.map(([, o]) => o.n)) + 1, key, ...card(d) };
+      const a = { n: Math.max(await this.ctx.storage.get('last') || 0, ...others.map(([, o]) => o.n)) + 1, key, ...card(d), ...sharing(d) };
       await this.ctx.storage.put('last', a.n);
       if (this.riders().length >= SEATS) return this.leave(ws, 'full');
       ws.serializeAttachment(a);
-      const { key: _, ...shown } = a;
-      this.say(ws, { t: 'in', you: a.n, riders: others.map(([, { key, ...o }]) => o) });
+      const shown = seen(a);
+      this.say(ws, { t: 'in', you: a.n, riders: others.map(([, o]) => seen(o)) });
       return this.tell({ t: 'rider', ...shown }, ws);
     }
     if (!me?.n) return;
-    if (d.t === 'look') { const a = { n: me.n, key: me.key, ...card(d) }; ws.serializeAttachment(a); const { key: _, ...shown } = a; return this.tell({ t: 'rider', ...shown }, ws); }
+    if (d.t === 'look') { const a = { n: me.n, key: me.key, ...card(d), ...sharing(me) }; ws.serializeAttachment(a); return this.tell({ t: 'rider', ...seen(a) }, ws); }
     if (d.t === 'trick') { const name = text(d.name, 60), pts = Math.round(+d.pts); if (name && pts > 0 && pts < 1e5) this.tell({ t: 'trick', n: me.n, name, pts }, ws); return; }
     if (d.t === 'drop') { if (now - (this.dropped || 0) < 5000) return; this.dropped = now; return this.tell({ t: 'drop', n: me.n, run: me.run }); }
+  }
+  /* A screen shows the code. Phones that scan it become controllers. */
+  async pair(ws, d) {
+    const key = text(d.key, 40); if (!key) return;
+    if (d.t === 'screen') {
+      const had = this.screen(); if (had) { if (had[1].key !== key) return this.leave(ws, 'full'); this.leave(had[0], 'moved'); }
+      ws.serializeAttachment({ role: 'screen', key });
+      this.say(ws, { t: 'pads', pads: this.pads().map(([, a]) => toScreen(a)) });
+      for (const [p] of this.pads()) this.say(p, { t: 'lit' });
+      return;
+    }
+    const old = this.pads().find(([, a]) => a.key === key), id = old ? old[1].id : (await this.ctx.storage.get('pad') || 0) + 1;
+    if (old) this.leave(old[0], 'moved'); else { if (this.pads().length >= PADS) return this.leave(ws, 'full'); await this.ctx.storage.put('pad', id); }
+    const a = { role: 'pad', id, key, ...card(d), named: !!text(d.name, 16), own: d.own === true }; ws.serializeAttachment(a);
+    const s = this.screen(); this.say(ws, { t: 'you', id, lit: !!s }); if (s) this.say(s[0], { t: 'pad', ...toScreen(a) });
+  }
+  // Short notes between a screen and one of its phones. Whoever gets one checks it.
+  pass(me, d) {
+    if (d.t !== 'say' || !d.d || typeof d.d !== 'object') return;
+    if (me.role === 'pad') { const s = this.screen(); if (s) this.say(s[0], { t: 'say', id: me.id, d: d.d }); return; }
+    const p = this.pads().find(([, a]) => a.id === d.id); if (p) this.say(p[0], { t: 'say', d: d.d });
   }
   webSocketClose(ws) { this.leave(ws); }
   webSocketError(ws) { this.leave(ws); }
