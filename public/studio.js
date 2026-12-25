@@ -30,9 +30,9 @@ const EDIT={
     const out=[];let base=0;
     for(const c of edit.clips){
       for(const e of events)if(e.src>=c.from&&e.src<c.to){
-        const at=s=>base+(s-c.from)/c.rate;
+        const at=s=>base+EDIT.time(c,s);
         out.push({...e,time:at(e.src),from:at(Math.max(c.from,e.src-1.6)),
-          to:at(Math.min(c.to,e.src+1.1)),rate:c.rate});
+          to:at(Math.min(c.to,e.src+1.1)),rate:EDIT.pace(c,e.src)});
       }
       base+=EDIT.span(c);
     }
@@ -41,17 +41,48 @@ const EDIT={
   cameras:live=>[...Object.entries(live),['filmer','Filmer'],['side','Side by side'],['knuckle','Under the jump'],['long','Long lens']],
   SHAPES:{wide:['Wide 16:9',1920,1080],tall:['Tall 9:16',1080,1920],square:['Square',1080,1080],post:['Post 4:5',1080,1350]},
   SPEEDS:[.25,.5,1,2],
-  start:(take,cam='mid',shape='wide',shot)=>EDIT.dress({shape,stamp:true,title:'',clips:[{from:0,to:take.length,rate:1,cam,look:[0,0]}]},shot),
+  start:(take,cam='mid',shape='wide',shot)=>EDIT.dress({shape,stamp:true,title:'',clips:[{from:0,to:take.length,rate:1,cam,look:[0,0]}]},shot,take.rider?.selfie),
   // Give every action camera clip settings: the ones already in this video, or else yours from the ride.
-  dress(e,shot){for(const c of e.clips)if(c.cam==='action'&&!c.shot){const s=e.clips.find(k=>k.shot)?.shot||shot;if(s)c.shot=structuredClone(s);}return e;},
-  span:c=>(c.to-c.from)/c.rate,
+  dress(e,shot,worn){for(const c of e.clips){if(c.cam==='self'&&!worn?.on)c.cam='mid';if(c.cam==='self')c.self=SELFIE.tidy(c.self||e.clips.find(k=>k.self)?.self&&{...e.clips.find(k=>k.self).self,keys:null},worn);}for(const c of e.clips)if(c.cam==='action'&&!c.shot){const s=e.clips.find(k=>k.shot)?.shot||shot;if(s)c.shot=structuredClone(s);}return e;},
+  /* Speed. `rate` goes for the whole clip. A clip can also have a `ramp`: moments of the ride and how fast time runs there, [[seconds, factor], …],
+     with an even change in between. Kept against the ride and not the clip, so splitting or trimming never moves the slow part. */
+  pace(c,s){
+    const r=c.ramp;if(!r?.length)return c.rate;
+    if(s<=r[0][0])return c.rate*r[0][1];
+    for(let i=1;i<r.length;i++)if(s<r[i][0]){const [a,f]=r[i-1],[b,g]=r[i];return c.rate*(f+(g-f)*(s-a)/(b-a));}
+    return c.rate*r.at(-1)[1];
+  },
+  // The stretches of a clip between two moments of the ride: from, to, and the speed at either end.
+  legs(c,from,to){const cuts=[from,...(c.ramp||[]).map(k=>k[0]).filter(s=>s>from&&s<to),to];return cuts.slice(1).map((b,i)=>[cuts[i],b,EDIT.pace(c,cuts[i]),EDIT.pace(c,b)]);},
+  // How long after the clip starts a moment of the ride is on screen, and the other way round.
+  time(c,s){
+    if(!c.ramp?.length)return (s-c.from)/c.rate;if(s<=c.from)return (s-c.from)/EDIT.pace(c,c.from);
+    return EDIT.legs(c,c.from,s).reduce((n,[a,b,f,g])=>n+(b-a)/(Math.abs(g-f)<1e-6?f:(g-f)/Math.log(g/f)),0);
+  },
+  src(c,t){
+    if(!c.ramp?.length)return c.from+t*c.rate;
+    for(const [a,b,f,g] of EDIT.legs(c,c.from,c.to)){
+      const same=Math.abs(g-f)<1e-6, d=(b-a)/(same?f:(g-f)/Math.log(g/f));if(t>=d){t-=d;continue;}
+      const m=(g-f)/(b-a);return a+(same?f*t:f*(Math.exp(m*t)-1)/m);
+    }
+    return c.to;
+  },
+  RAMPS:[['none','Even'],['slow','Slow in the air'],['rush','Fast, then slow']],
+  // Ease into slow motion for each trick in the clip, or around the moment on screen when there is none.
+  ramp(c,kind,tricks,now){
+    delete c.ramp;delete c.ramped;if(kind==='none')return;
+    const base=kind==='rush'?1.8:1, list=tricks.filter(t=>t.land>c.from+.2&&t.off<c.to-.2), at=list.length?list:[{off:now-.45,land:now+.45}], out=[], put=(s,f)=>{if(!out.length||s>out.at(-1)[0]+.02)out.push([s,f]);};
+    for(const t of at){const d=t.land-t.off, in_=Math.min(.35,d*.3);if(out.length&&t.off-.45<out.at(-1)[0])out.pop();put(t.off-.4,base);put(t.off+in_,.3);put(t.land-in_*.6,.3);put(t.land+.4,base);}
+    c.ramp=out;c.ramped=kind;
+  },
+  span:c=>EDIT.time(c,c.to),
   length:e=>e.clips.reduce((n,c)=>n+EDIT.span(c),0),
   // Which clip is on screen at a moment of the finished video, and which moment of the ride it shows.
   at(e,t){
     let start=0;
     for(let i=0;i<e.clips.length;i++){
       const c=e.clips[i], d=EDIT.span(c);
-      if(t<start+d||i===e.clips.length-1)return {i,start,src:c.from+Math.min(d,Math.max(0,t-start))*c.rate};
+      if(t<start+d||i===e.clips.length-1)return {i,start,src:EDIT.src(c,Math.min(d,Math.max(0,t-start)))};
       start+=d;
     }
   },
@@ -80,7 +111,7 @@ const EDIT={
     return [p(t.best,'side',1),p(t.best,'knuckle',0),p(t.best,'long',0),p(t.off+d*.2,'side',0),p(t.best,'side',0,[-.75,0]),p(t.land+.12,'side',0)];
   },
   // When a moment of the ride is first on screen, or nothing if it was cut out.
-  when(e,src){let at=0;for(const c of e.clips){if(src>=c.from&&src<=c.to)return at+(src-c.from)/c.rate;at+=EDIT.span(c);}return null;},
+  when(e,src){let at=0;for(const c of e.clips){if(src>=c.from&&src<=c.to)return at+EDIT.time(c,src);at+=EDIT.span(c);}return null;},
   /* The 180 degree rule: a film camera's shutter is open for half of each frame, so whatever moves is smeared over half the way it
      goes before the next one. At 24 frames a second that is 1/48 s, the look of cinema. A fast shutter freezes each picture. */
   RATES:[[24,'24 cinema'],[30,'30'],[60,'60 smooth']], SHUTTERS:[['180','180° natural'],['fast','Fast, crisp']],
@@ -106,7 +137,8 @@ const EDIT={
     if(side==='from')c.from=Math.max(0,Math.min(c.to-EDIT.LEAST,src));else c.to=Math.min(length,Math.max(c.from+EDIT.LEAST,src));
   },
   // The same camera on every clip.
-  match(e,i){const {cam,look,size,shot}=e.clips[i];for(const c of e.clips){Object.assign(c,{cam,look:[...look],size});if(shot)c.shot=structuredClone(shot);}},
+  match(e,i){const {cam,look,size,shot,self,from}=e.clips[i];for(const c of e.clips){Object.assign(c,{cam,look:[...look],size});if(shot)c.shot=structuredClone(shot);
+    if(self&&c!==e.clips[i])c.self={...structuredClone(self),keys:[SELFIE.key(c.from,self.keys.length>1?SELFIE.at(self,from):self.keys[0])]};}}, // keys belong to a moment, so another clip gets the framing and not the moves
   remove(e,i){if(e.clips.length<2)return false;e.clips.splice(i,1);return true;},
   copy(e,i){e.clips.splice(i+1,0,structuredClone(e.clips[i]));return true;}
 };
@@ -126,6 +158,7 @@ const ICON=(()=>{
     photo:line('<path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.4"/>'),
     big:line('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>'), small:line('<path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/>'),
     tricks:line('<path d="M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4zM19 17v4M17 19h4"/>'),
+    selfie:line('<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.6" ry="8.5"/><path d="M3.5 12h17"/>'),
     camera:line('<rect x="3" y="7" width="12" height="11" rx="2"/><path d="M15 11l6-3v9l-6-3"/>'),
     clip:line('<circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8.2L20 18M8.2 15.8L20 6"/>'),
     look:line('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 000-17z" fill="currentColor"/>'),
@@ -164,8 +197,9 @@ function makeStudio(app){
   /* The world asks for one picture: which moment of the ride, from where, and how much time has passed since the last. */
   // Clips and photos the studio makes for you start with film color and a blurred background, unless you picked something else.
   const film=pro=>({grade:edit.grade||(pro?'film':'natural'),soft:edit.soft??!!pro});
+  const framed=(c,src)=>c.cam==='self'&&c.self?{...SELFIE.at(c.self,src),cam:c.self.cam,track:c.self.track,horizon:c.self.horizon,steady:c.self.steady}:null;
   function step(real){
-    if(pose){const p=pose, first=!p.on;p.on=true;p.t=first?p.t:Math.min(p.src,p.t+real);return {exporting:true,src:p.t,dt:first?0:real,cut:first,cam:p.cam,look:p.look,size:p.size,shot:p.cam==='action'?p.shot:null,film:film(p.pro)};}
+    if(pose){const p=pose, first=!p.on;p.on=true;p.t=first?p.t:Math.min(p.src,p.t+real);return {exporting:true,src:p.t,dt:first?0:real,cut:first,cam:p.cam,look:p.look,size:p.size,shot:p.cam==='action'?p.shot:null,self:framed(p,p.src),film:film(p.pro)};}
     const was=here(), before=t;let jumped=cut;cut=false;
     if(playing||busy){
       if(loop&&!busy){
@@ -176,8 +210,8 @@ function makeStudio(app){
     }
     const now=here(), c=edit.clips[now.i];
     if(now.i!==was.i&&(Math.abs(c.from-edit.clips[was.i].to)>.05||c.cam!==edit.clips[was.i].cam))jumped=true;
-    const dt=jumped?0:(t-before)*c.rate, {fps,turn}=EDIT.shutter(edit), open=busy?.slice?busy.slice*c.rate:turn*Math.min(dt,c.rate/fps);
-    return {open,exporting:!!busy,src:now.src,dt,cut:jumped,cam:c.cam,look:c.look,size:c.size||0,film:film(),shot:c.cam==='action'?c.shot:null};
+    const pace=EDIT.pace(c,now.src), dt=jumped?0:c.ramp&&now.i===was.i?Math.max(0,now.src-was.src):(t-before)*pace, {fps,turn}=EDIT.shutter(edit), open=busy?.slice?busy.slice*pace:turn*Math.min(dt,pace/fps);
+    return {open,exporting:!!busy,src:now.src,dt,cut:jumped,cam:c.cam,look:c.look,size:c.size||0,film:film(),shot:c.cam==='action'?c.shot:null,self:framed(c,now.src)};
   }
   /* What is written on the picture. The same drawing goes on the preview and into the video. */
   function draw(g,w,h){
@@ -228,7 +262,7 @@ function makeStudio(app){
   }
   // One row of choices with its name in front. On a phone a long row slides sideways.
   const pick=(name,items,on,label=name)=>`<div class="stRowOf"><span>${label}</span><div class="stChips" role="group" aria-label="${label}" data-keep="${name}">${items.map(([v,n])=>`<button data-${name.toLowerCase()}="${v}" aria-pressed="${String(v)===String(on)}">${n}</button>`).join('')}</div></div>`;
-  const TABS=[['tricks','Tricks'],['camera','Camera'],['clip','Clip'],['look','Look'],['text','Text'],['video','Video']];
+  const TABS=[['tricks','Tricks'],['camera','Camera'],['selfie','360°'],['clip','Clip'],['look','Look'],['text','Text'],['video','Video']];
   let tab='';
   function show(name){
     tab=name;root.dataset.tab=name;
@@ -309,9 +343,9 @@ function makeStudio(app){
       if(!line.hasPointerCapture(e.pointerId))return;
       if(!grip)return seek(e.clientX);
       const {side,i,start,c,x,src,px}=grip, strip=$('stClips');
-      EDIT.pull(edit,i,side,src+(e.clientX-x)/px*c.rate,take.length);
+      EDIT.pull(edit,i,side,src+(e.clientX-x)/px*EDIT.pace(c,src),take.length);
       // The end under your finger moves and the rest of the clip stays where it is.
-      strip.style.width=total()*px+'px';strip.style.marginLeft=side==='from'?(c.from-src)/c.rate*px+'px':'';strip.children[i].style.flexGrow=EDIT.span(c);
+      strip.style.width=total()*px+'px';strip.style.marginLeft=side==='from'?(c.from-src)/EDIT.pace(c,src)*px+'px':'';strip.children[i].style.flexGrow=EDIT.span(c);
       t=side==='from'?start+.001:start+EDIT.span(c)-.001;cut=true;refresh();
     };
     line.onpointerup=line.onpointercancel=()=>{
@@ -323,25 +357,29 @@ function makeStudio(app){
       const b=e.target.closest('button');if(!b)return;const d=b.dataset, i=here().i, c=edit.clips[i];
       if(d.goto)show(d.goto);
       else if(d.nudge){stop();go(t+ +d.nudge);}
-      else if(d.do==='photo')photo({src:here().src,cam:c.cam,look:c.look,size:c.size||0,shot:c.shot});
+      else if(d.do==='photo')photo({src:here().src,cam:c.cam,look:c.look,size:c.size||0,shot:c.shot,self:c.self});
       else if(d.do==='split')change(()=>EDIT.split(edit,t),'Move the playhead inside a clip to split it.');
       else if(d.do==='start'||d.do==='end')change(()=>{const a=here();if(!EDIT.trim(edit,t,d.do))return false;if(d.do==='start')t=a.start;},'There is nothing to trim on that side.');
       else if(d.do==='copy')change(()=>EDIT.copy(edit,i));
       else if(d.do==='remove')change(()=>{const a=here();if(!EDIT.remove(edit,i))return false;t=a.start;},'This is the only clip. Split it first, then delete the part you don’t want.');
-      else if(d.camera)change(()=>{const v=app.cameras.find(([k])=>String(k)===d.camera);c.cam=v[2]??v[0];c.look=[0,0];EDIT.dress(edit,app.shot());});
+      else if(d.camera)change(()=>{const v=cams().find(([k])=>String(k)===d.camera);c.cam=v[2]??v[0];c.look=[0,0];EDIT.dress(edit,app.shot(),worn());});
       else if(d.aim)change(()=>{c.look=[0,0];});
       else if(d.all)change(()=>EDIT.match(edit,i));
       else if(d.framing)change(()=>{c.size=+d.framing;});
       else if(d.colour)change(()=>{edit.grade=d.colour;});
       else if(d.background)change(()=>{edit.soft=d.background==='soft';});
       else if(d.setup)setup(c);
-      else if(d.speed)change(()=>{const a=here();c.rate=+d.speed;t=a.start+(a.src-c.from)/c.rate;});
+      else if(d.speed)change(()=>{const a=here();c.rate=+d.speed;t=a.start+EDIT.time(c,a.src);});
+      else if(d.ramp)change(()=>{const a=here();EDIT.ramp(c,d.ramp,tricks,a.src);t=a.start+EDIT.time(c,a.src);});
+      else if(b.closest('[data-tab=selfie]'))reframing(b,c);
       else if(d.shape)change(()=>{edit.shape=d.shape;fit();});
       else if(d.words)change(()=>{edit.stamp=d.words==='on';});
       else if(d.drop){if(b.dataset.sure){const x=take;takes=takes.filter(k=>k!==x);clearTimeout(saveAt);unsaved=null;TAKES.remove(x.id).catch(()=>{});app.changed();if(takes.length)load(takes[0]);else app.leave();}else{b.dataset.sure=1;b.textContent='Tap again to delete it for good';}}
     });
   }
-  const camName=c=>app.cameras.find(([k,,v])=>JSON.stringify(v??k)===JSON.stringify(c.cam))?.[0];
+  // The 360 camera is only there when you rode with it.
+  const worn=()=>take.rider?.selfie, cams=()=>worn()?.on?[['self','360° selfie'],...app.cameras]:app.cameras;
+  const camName=c=>cams().find(([k,,v])=>JSON.stringify(v??k)===JSON.stringify(c.cam))?.[0];
   function parts(){
     endLoop();
     windows=EDIT.windows(edit,events);
@@ -352,8 +390,8 @@ function makeStudio(app){
     const sum=total();
     const choice=x=>`<option value="${x.id}" ${x===take?'selected':''}>${lineName(x)}</option>`, mine=takes.filter(x=>x.edit), rest=takes.filter(x=>!x.edit);
     $('stTake').innerHTML=mine.length?`<optgroup label="Edited, kept until you delete them">${mine.map(choice).join('')}</optgroup>${rest.length?`<optgroup label="Last lines">${rest.map(choice).join('')}</optgroup>`:''}`:rest.map(choice).join('');
-    $('stClips').innerHTML=edit.clips.map((c,i)=>`<span style="flex:${EDIT.span(c)} 0 0" data-i="${i}"><b>${app.cameras.find(([k])=>k===camName(c))?.[1]||''}${c.rate!==1?` ${c.rate}×`:''}</b></span>`).join('');
-    let at=0;$('stMarks').innerHTML=edit.clips.map(c=>{const s=at;at+=EDIT.span(c);return take.marks.filter(m=>m.t>=c.from&&m.t<=c.to).map(m=>{const when=s+(m.t-c.from)/c.rate;return `<i data-at="${when}" style="left:${when/sum*100}%" title="${app.esc(m.name)}"></i>`;}).join('');}).join('');
+    $('stClips').innerHTML=edit.clips.map((c,i)=>`<span style="flex:${EDIT.span(c)} 0 0" data-i="${i}"><b>${cams().find(([k])=>k===camName(c))?.[1]||''}${c.rate!==1?` ${c.rate}×`:''}${c.ramp?' ⤳':''}</b></span>`).join('');
+    let at=0;$('stMarks').innerHTML=edit.clips.map(c=>{const s=at;at+=EDIT.span(c);return take.marks.filter(m=>m.t>=c.from&&m.t<=c.to).map(m=>{const when=s+EDIT.time(c,m.t);return `<i data-at="${when}" style="left:${when/sum*100}%" title="${app.esc(m.name)}"></i>`;}).join('');}).join('');
     $('stUndo').disabled=!undo.length;shown=-1;
     if($('stTitle')!==document.activeElement||!$('stTitle'))options();
     buttons();
@@ -364,12 +402,12 @@ function makeStudio(app){
     const i=here().i, c=edit.clips[i], fresh=shown!==i, kept={};shown=i;
     const aimed=c.look[0]||c.look[1], more=`${aimed?'<button data-aim="1">Reset aim</button>':''}${edit.clips.length>1?'<button data-all="1">Use on all clips</button>':''}`;
     root.querySelectorAll('#stOpts [data-keep]').forEach(r=>{kept[r.dataset.keep]=r.scrollLeft;});
-    $('stOpts').innerHTML=`<section data-tab="camera"><h3>Camera</h3>${pick('Camera',app.cameras,camName(c))}
+    $('stOpts').innerHTML=`<section data-tab="camera"><h3>Camera</h3>${pick('Camera',cams(),camName(c))}
         ${EDIT.CREW.includes(c.cam)?pick('Framing',EDIT.SIZES,c.size||0):''}
-        <div class="stChips extra">${c.cam==='action'&&c.shot?`<button class="setup" data-setup="1">Set up · ${shotName(c.shot)}</button>`:''}${more}${EDIT.CREW.includes(c.cam)||c.cam==='action'&&c.shot?'':'<p>Drag the picture to aim.</p>'}</div></section>
-      <section data-tab="clip"><h3>Clip ${i+1} of ${edit.clips.length}</h3>
+        <div class="stChips extra">${c.cam==='action'&&c.shot?`<button class="setup" data-setup="1">Set up · ${shotName(c.shot)}</button>`:''}${more}${EDIT.CREW.includes(c.cam)||c.cam==='action'&&c.shot?'':c.cam==='self'?'<button data-goto="selfie" class="to360">Reframe</button>':'<p>Drag the picture to aim.</p>'}</div></section>
+      ${worn()?.on?selfieTools(c):''}<section data-tab="clip"><h3>Clip ${i+1} of ${edit.clips.length}</h3>
         <div class="stChips" data-keep="cuts"><button data-do="split">Split</button><button data-do="start">Trim start</button><button data-do="end">Trim end</button><button data-do="copy">Repeat</button><button data-do="remove">Delete</button></div>
-        ${pick('Speed',EDIT.SPEEDS.map(v=>[v,v+'×']),c.rate)}</section>
+        ${pick('Speed',EDIT.SPEEDS.map(v=>[v,v+'×']),c.rate)}${pick('Ramp',EDIT.RAMPS,c.ramped||'none','Speed ramp')}</section>
       <section data-tab="look"><h3>Look</h3>${pick('Colour',EDIT.GRADES,edit.grade||'natural','Color')}
         ${pick('Background',[['sharp','Sharp'],['soft','Blurred']],edit.soft?'soft':'sharp')}</section>
       <section data-tab="text"><h3>Text</h3><label class="stRowOf"><span>Title</span><input id="stTitle" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Opening title" value="${app.esc(edit.title)}"></label>
@@ -378,9 +416,76 @@ function makeStudio(app){
         <div class="stChips"><button data-drop="1">Delete this line</button></div></section>`;
     if(fresh)reveal();else root.querySelectorAll('#stOpts [data-keep]').forEach(r=>{r.scrollLeft=kept[r.dataset.keep]||0;});
     $('stTitle').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
+    wire360();
     let typed=false;
     $('stTitle').oninput=e=>{const v=e.target.value;if(!typed){typed=true;change(()=>{edit.title=v;});}else{edit.title=v;take.edit=edit;store(true);refresh();}};
     mark();
+  }
+  /* ---------- the 360 tools ----------
+     The dial is you from above. The blue wedge is what is in the picture and the dot is the camera on its pole: turn it to turn the view. */
+  let page='aim', sliding=null;
+  const SLIDES={yaw:['Rotation','°',1],pitch:['Tilt','°',1],fov:['Field of view','°',1],len:['Pole',' cm',100],bend:['Lens distortion','%',1],roll:['Roll','°',1]};
+  const shows=(k,v)=>Math.round(v*SLIDES[k][2])+SLIDES[k][1];
+  const slide=(k,v)=>{const [a,b]=SELFIE.LIMITS[k];return `<label class="slide"><span>${SLIDES[k][0]}</span><input type="range" data-slide="${k}" min="${a}" max="${b}" step="${k==='len'?.05:1}" value="${v}" aria-label="${SLIDES[k][0]}"><output>${shows(k,v)}</output></label>`;};
+  const tick_=(k,n,on)=>`<label class="tick"><input type="checkbox" data-tick="${k}" ${on?'checked':''}>${n}</label>`;
+  function selfieTools(c){
+    if(c.cam!=='self'||!c.self)return `<section data-tab="selfie"><h3>360° selfie</h3><div class="stChips"><button data-use="1">Use the 360° camera on this clip</button></div></section>`;
+    const s=c.self, v=SELFIE.at(s,here().src);
+    return `<section data-tab="selfie" data-page="${page}"><h3>360° selfie</h3>
+      <div class="stChips pages" role="group" aria-label="360 tools">${[['aim','Aim'],['lens','Lens'],['views','Views'],['moves','Moves'],['look','Camera']].map(([k,n])=>`<button data-page360="${k}" aria-pressed="${k===page}">${n}</button>`).join('')}</div>
+      <div class="of aim"><svg id="stDial" viewBox="-60 -60 120 120" role="img" aria-label="You from above, and where the camera looks"></svg><div class="slides">${slide('yaw',v.yaw)}${slide('pitch',v.pitch)}<div class="ticks">${tick_('track','Follow me',s.track)}${tick_('horizon','Level horizon',s.horizon)}</div></div></div>
+      <div class="of lens slides">${slide('fov',v.fov)}${slide('len',v.len)}${slide('bend',v.bend)}</div>
+      <div class="of views">${pick('Preset',Object.entries(SELFIE.PRESETS).map(([k,p])=>[k,p.name]),'','View')}<div class="stChips"><button data-auto="1">Auto reframe</button><p>Keys set for you, around your tricks.</p></div></div>
+      <div class="of moves"><div class="stChips" data-keep="keys"><button data-key="prev" aria-label="Previous key">◂</button><button data-key="add" id="stKey">◆ Add key</button><button data-key="next" aria-label="Next key">▸</button><span id="stKeys"></span></div>
+        ${pick('Ease',Object.entries(SELFIE.EASES),s.ease,'Between keys')}</div>
+      
+      <div class="of look">${pick('Profile',Object.entries(SELFIE.PROFILES).map(([k,p])=>[k,p.name.replace(' style','')]),s.cam,'Camera')}<div class="slides">${slide('roll',v.roll)}<div class="ticks">${tick_('steady','Stabilization',s.steady)}</div></div></div></section>`;
+  }
+  function dials(){
+    const a=here(), c=edit?.clips[a.i];if(c?.cam!=='self'||!c.self)return;const v=SELFIE.at(c.self,a.src), n=c.self.keys.length;
+    root.querySelectorAll('[data-slide]').forEach(x=>{if(x!==sliding)x.value=v[x.dataset.slide];x.nextElementSibling.textContent=shows(x.dataset.slide,v[x.dataset.slide]);});
+    const at=$('stDial');if(at){
+      // The pole is where your hand really has it at this moment, with the way you face at the top.
+      const p=W().stats(), way=p.board?(p.goofy?-1:1):0, L=p.poleX||0, F=p.poleZ??1, x=way?F*way:-L, y=-(way?L*way:F), d=Math.hypot(x,y)||1, r=20+24*Math.sqrt(v.len/3), cx=x/d*r, cy=y/d*r;
+      const to=(c.self.track?Math.atan2(-cy,-cx):p.yaw-p.turn-Math.PI/2)+v.yaw*Math.PI/180, half=Math.min(170,v.fov/2)*Math.PI/180, reach=40, e=b=>`${(cx+Math.cos(b)*reach).toFixed(1)} ${(cy+Math.sin(b)*reach).toFixed(1)}`;
+      const you=p.board?'<rect x="-3.5" y="-17" width="7" height="34" rx="3.5"/>':'<rect x="-7" y="-17" width="4" height="34" rx="2"/><rect x="3" y="-17" width="4" height="34" rx="2"/>';
+      at.innerHTML=`<circle r="58" class="ring"/><text y="-47">FRONT</text><text y="54">REAR</text><path class="see" d="M${cx.toFixed(1)} ${cy.toFixed(1)}L${e(to-half)}A${reach} ${reach} 0 ${half>Math.PI/2?1:0} 1 ${e(to+half)}Z"/><g class="you">${you}<ellipse rx="9" ry="6" ${p.board?'transform="rotate(90)"':''}/><circle r="4.5"/></g><path class="rod" d="M0 0L${cx.toFixed(1)} ${cy.toFixed(1)}"/><circle class="cam" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5"/>`;
+      at.dataset.x=cx;at.dataset.y=cy;
+    }
+    const i=SELFIE.on(c.self,a.src), b=$('stKey');if(b){const on=n>1&&i>=0;b.textContent=on?'◇ Remove key':'◆ Add key';b.dataset.key=on?'drop':'add';$('stKeys').textContent=n>1?(on?`Key ${i+1} of ${n}`:`${n} keys`):'Move to a moment and add a key';}
+  }
+  // One slide or one turn of the dial is one step to undo.
+  function wire360(){
+    let was=null;
+    const begin=()=>{was??=JSON.stringify(edit);}, end=()=>{if(was!==null&&was!==JSON.stringify(edit)){undo.push(was);take.edit=edit;store();$('stUndo').disabled=false;keys360();}was=null;};
+    const put=o=>{const a=here();SELFIE.put(edit.clips[a.i].self,a.src,o);cut=!playing;refresh();dials();};
+    root.querySelectorAll('[data-slide]').forEach(x=>{x.oninput=()=>{sliding=x;begin();put({[x.dataset.slide]:+x.value});};x.onchange=()=>{sliding=null;end();};});
+    root.querySelectorAll('[data-tick]').forEach(x=>{x.onchange=()=>change(()=>{edit.clips[here().i].self[x.dataset.tick]=x.checked;});});
+    const at=$('stDial');if(at){
+      const turn=e=>{const b=at.getBoundingClientRect(), k=120/b.width, x=(e.clientX-b.left)*k-60-at.dataset.x, y=(e.clientY-b.top)*k-60-at.dataset.y;return Math.atan2(y,x)*180/Math.PI;};let from=0;
+      at.onpointerdown=e=>{at.setPointerCapture(e.pointerId);begin();from=turn(e);};
+      at.onpointermove=e=>{if(!at.hasPointerCapture(e.pointerId))return;const now=turn(e), a=here(), v=SELFIE.at(edit.clips[a.i].self,a.src);put({yaw:SELFIE.turn(v.yaw+SELFIE.turn(now-from))});from=now;};
+      at.onpointerup=at.onpointercancel=end;
+    }
+    keys360();dials();
+  }
+  // The keys of the 360 clips, as diamonds on the timeline.
+  function keys360(){
+    const sum=total();let at=0, out='';
+    for(const c of edit.clips){if(c.cam==='self'&&c.self.keys.length>1)for(const k of c.self.keys)if(k.t>=c.from-.001&&k.t<=c.to+.001){const w=at+EDIT.time(c,k.t);out+=`<i class="key" data-at="${w}" style="left:${w/sum*100}%"></i>`;}at+=EDIT.span(c);}
+    $('stMarks').querySelectorAll('.key').forEach(x=>x.remove());$('stMarks').insertAdjacentHTML('beforeend',out);
+  }
+  function reframing(b,c){
+    const d=b.dataset, a=here();
+    if(d.page360){page=d.page360;options();return;}
+    if(d.use)return change(()=>{c.cam='self';c.look=[0,0];EDIT.dress(edit,app.shot(),worn());});
+    if(d.auto)return change(()=>{SELFIE.reframe(c.self,tricks,c.from,c.to);say(c.self.keys.length>1?'Reframed around your tricks. Change any key with the tools below.':'No tricks in this clip, so the view stays on you.');});
+    if(d.preset)return change(()=>{const {name,...p}=SELFIE.PRESETS[d.preset], look=SELFIE.PROFILES[c.self.cam];SELFIE.put(c.self,a.src,{fov:look.fov,bend:look.bend,len:worn().len,...p});});
+    if(d.profile)return change(()=>{const was=SELFIE.PROFILES[c.self.cam], now=SELFIE.PROFILES[d.profile];c.self.cam=d.profile;for(const k of c.self.keys){if(k.fov===was.fov)k.fov=now.fov;if(k.bend===was.bend)k.bend=now.bend;}});
+    if(d.ease)return change(()=>{c.self.ease=d.ease;});
+    if(d.key==='add')return change(()=>SELFIE.add(c.self,a.src),'There is a key here already.');
+    if(d.key==='drop')return change(()=>SELFIE.drop(c.self,a.src),'Move to a key first.');
+    if(d.key){const k=SELFIE.next(c.self,a.src,d.key==='next'?1:-1);if(k&&k.t>=c.from&&k.t<=c.to){stop();go(a.start+EDIT.time(c,k.t));}}
   }
   function mark(){
     [...$('stClips').children].forEach((el,i)=>el.classList.toggle('on',i===shown));
@@ -410,6 +515,7 @@ function makeStudio(app){
     $('stHead').style.left=t/sum*100+'%';if($('stTime').textContent!==text)$('stTime').textContent=text;
     const line=$('stLine');line.setAttribute('aria-valuemax',sum.toFixed(1));line.setAttribute('aria-valuenow',t.toFixed(1));line.setAttribute('aria-valuetext',text);
     if(!grip()&&here().i!==shown&&$('stTitle')!==document.activeElement)options();
+    dials();
   }
   function fit(){const [,w,h]=EDIT.SHAPES[edit.shape];$('stage').style.setProperty('--ar',w/h);}
 
@@ -420,17 +526,18 @@ function makeStudio(app){
     try{await W().fetchRun(x.run);}catch(e){console.warn(e);if(wanted!==x)return;if(root.firstChild)say('That mountain needs signal the first time. Try again in a moment.');else app.leave();return;}
     if(wanted!==x||document.body.dataset.view!=='replay')return;
     panel?.hide();stop();take=x;undo=[];t=0;cut=true;
-    edit=x.edit?EDIT.dress(x.edit,app.shot()):EDIT.start(x,app.camera(),innerWidth<innerHeight?'tall':'wide',app.shot());
+    edit=x.edit?EDIT.dress(x.edit,app.shot(),x.rider?.selfie):EDIT.start(x,x.rider?.selfie?.on?'self':app.camera(),innerWidth<innerHeight?'tall':'wide',app.shot());
     if(!root.firstChild)build();
     events=EDIT.landings(x);
     const peers=takes.filter(y=>y.id!==x.id&&y.run===x.run);
     $('stGhost').innerHTML='<option value="">Off</option>'+peers.map(y=>`<option value="${app.esc(y.id)}">${new Date(y.at).toLocaleString()} · ${clock(y.length)}</option>`).join('');
     $('stGhost').disabled=!peers.length;
     $('ghostHelp').textContent=peers.length?'Cyan rider at the same downhill distance. Preview only.':'Record another run on this mountain to compare.';
+    root.classList.toggle('has360',!!x.rider?.selfie?.on);if(!x.rider?.selfie?.on&&tab==='selfie')tab='';
     fit();tricks=W().film(x,{step,drawn,fps:()=>playing&&!busy&&!loop?EDIT.shutter(edit).fps:0})||[];
     $('stTrick').innerHTML=tricks.map((k,i)=>`<option value="${i}">${clock(k.off)} · ${app.esc(k.name)}</option>`).join('')||'<option>No jumps or rails on this line</option>';
     for(const id of ['stTrick','stClip','stShoot','stMontage'])$(id).disabled=!tricks.length;
-    say('');parts();show(tab&&tab!=='study'?tab:tricks.length?'tricks':'camera');refresh();
+    say('');parts();show(tab&&tab!=='study'?tab:x.rider?.selfie?.on?'selfie':tricks.length?'tricks':'camera');refresh();
   }
   async function open(id){
     await ready;if(document.body.dataset.view!=='replay'||!W())return;
@@ -556,13 +663,25 @@ function makeStudio(app){
   addEventListener('pagehide',flush);
   // Turning the camera by dragging the picture. One drag is one step to undo.
   let drag=null;
-  over.onpointerdown=e=>{if(!take||busy)return;over.setPointerCapture(e.pointerId);const c=edit.clips[here().i];drag={x:e.clientX,y:e.clientY,c,look:[...c.look],was:JSON.stringify(edit),moved:false};};
+  /* On 360 footage a drag turns the view, and a wheel or a pinch zooms. The picture follows the finger, however wide the lens is. */
+  const fingers=new Map();let pinch=null, spun=0;
+  const zoom=k=>{const {i,src}=here(), c=edit.clips[i];SELFIE.put(c.self,src,{fov:SELFIE.at(c.self,src).fov*k});cut=!playing;refresh();dials();};
+  over.addEventListener('wheel',e=>{if(!take||busy||edit.clips[here().i].cam!=='self')return;e.preventDefault();if(!spun)undo.push(JSON.stringify(edit));clearTimeout(spun);zoom(Math.exp(e.deltaY*.0012));spun=setTimeout(()=>{spun=0;take.edit=edit;store();options();},300);},{passive:false});
+  over.addEventListener('pointerdown',e=>{fingers.set(e.pointerId,e);if(fingers.size===2&&drag&&edit.clips[here().i].cam==='self'){const [a,b]=[...fingers.values()];pinch=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);drag.moved=true;}});
+  over.addEventListener('pointermove',e=>{if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,e);if(pinch&&fingers.size===2){const [a,b]=[...fingers.values()], d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(d>8){zoom(pinch/d);pinch=d;}}});
+  for(const n of ['pointerup','pointercancel'])over.addEventListener(n,e=>{fingers.delete(e.pointerId);if(fingers.size<2)setTimeout(()=>{pinch=null;});});
+  over.onpointerdown=e=>{if(!take||busy||drag)return;over.setPointerCapture(e.pointerId);const c=edit.clips[here().i];drag={id:e.pointerId,x:e.clientX,y:e.clientY,c,look:[...c.look],was:JSON.stringify(edit),moved:false};};
   over.onpointermove=e=>{
-    if(!drag)return;const dx=e.clientX-drag.x, dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<6)return;
-    drag.moved=true;const eye=drag.c.cam==='eye'||drag.c.cam==='action'&&!ACTIONCAM.MOUNTS[drag.c.shot?.mount]?.stick, k=eye?.004:EDIT.CREW.includes(drag.c.cam)?.006:-.006;
+    if(!drag||e.pointerId!==drag.id||pinch)return;const dx=e.clientX-drag.x, dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<6)return;
+    drag.moved=true;
+    if(drag.c.cam==='self'){
+      const s=drag.c.self, src=here().src, v=SELFIE.at(s,src), px=Math.min(150,v.fov)/Math.max(over.clientWidth,over.clientHeight);
+      SELFIE.put(s,src,{yaw:SELFIE.turn(v.yaw-(e.clientX-drag.x)*px),pitch:v.pitch+(e.clientY-drag.y)*px});drag.x=e.clientX;drag.y=e.clientY;cut=!playing;refresh();dials();return;
+    }
+    const eye=drag.c.cam==='eye'||drag.c.cam==='action'&&!ACTIONCAM.MOUNTS[drag.c.shot?.mount]?.stick, k=eye?.004:EDIT.CREW.includes(drag.c.cam)?.006:-.006;
     drag.c.look=[Math.max(-3.1,Math.min(3.1,drag.look[0]+dx*k)),Math.max(eye?-1:-.32,Math.min(eye?.8:.95,drag.look[1]+dy*(eye?.004:.005)))];cut=!playing;refresh();
   };
-  over.onpointerup=over.onpointercancel=()=>{if(drag?.moved){undo.push(drag.was);take.edit=edit;store();$('stUndo').disabled=false;options();}else if(drag&&!filming)playing?stop():play();drag=null;};
+  over.onpointerup=over.onpointercancel=e=>{if(!drag||e.pointerId!==drag.id)return;if(drag.moved){undo.push(drag.was);take.edit=edit;store();$('stUndo').disabled=false;options();}else if(drag&&!filming)playing?stop():play();drag=null;};
 
   return {
     open, close, takes:()=>takes, resized:()=>refresh(),
