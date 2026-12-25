@@ -120,6 +120,7 @@ input,select,textarea{font-size:max(16px,1em)}
 #trailMap p{margin:8px 0 0}.mapHead{display:flex;align-items:baseline;gap:10px}.mapHead h4{margin:0;font-size:17px}.mapHead small{font-size:14px}
 .mapNow{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;line-height:1.35}.mapNow strong{display:block;font-size:16px}
 .mapNow b{flex:none;min-width:36px;height:36px;padding:0 6px;border-radius:18px;background:var(--c);border:2px solid #fff;color:#fff;line-height:32px;text-align:center}
+.mapNow em{display:block;font-style:normal;font-weight:600}
 .mapKey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}.mapKey span::before{content:"";display:inline-block;width:14px;height:6px;margin-right:6px;border-radius:3px;background:var(--c);box-shadow:0 0 0 1px #fff8;vertical-align:middle}
 .mapKey .lift::before{--c:repeating-linear-gradient(90deg,#8794a5 0 4px,#0000 4px 7px);box-shadow:none}
 [aria-busy=true]{cursor:progress}[aria-busy=true] #trailMap svg{opacity:.6}#runMsg:empty{display:none}
