@@ -16,7 +16,7 @@ const makeCloud = app => {
     const name = app.name(c), s = await ask('POST', 'clips', { id: c.id, trick: c.trick, kind: c.kind, at: c.at, type: image ? 'image/jpeg' : 'video/mp4', size: data.byteLength });
     if (!s.ready) {
       const n = Math.ceil(data.byteLength / s.part), done = new Set(s.done);
-      for (let i = 1; i <= n; i++) { if (user() !== me) throw err('user'); if (done.has(i)) continue; say(`Backing up ${name}, ${Math.round((i - 1) / n * 100)}%. Keep Laps open.`); await put(`clips/${c.id}/${i}`, data.slice((i - 1) * s.part, i * s.part)); }
+      for (let i = 1; i <= n; i++) { if (user() !== me) throw err('user'); if (done.has(i)) continue; say(`Backing up ${name}, ${Math.round((i - 1) / n * 100)}%. Keep STEEZ! open.`); await put(`clips/${c.id}/${i}`, data.slice((i - 1) * s.part, i * s.part)); }
       if (c.thumb) await put(`clips/${c.id}/thumb`, await blobOf(c.thumb)).catch(() => {});
       const now = app.clips().find(x => x.id === c.id); if (!now || user() !== me) { if (!now) await app.call('DELETE', 'clips/' + c.id); throw err('user'); }
       await ask('POST', `clips/${c.id}/done`, { shown: !!now.show });

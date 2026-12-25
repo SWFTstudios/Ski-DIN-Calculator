@@ -226,14 +226,14 @@ export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:
 const bar=(name,s,x,colour,parts,more)=>({kind:'rail',name,s,x,colour,...(Array.isArray(parts[0])&&typeof parts[0][0]==='string'?{parts}:{path:parts}),...more});
 const bow=(long,rise,h=.45)=>Array.from({length:11},(_,i)=>[long*i/10,h+rise*Math.sin(Math.PI*i/10)]);
 
-/* ---------- Laps Mountain: about a kilometre, green cruise to big park to the lodge ---------- */
+/* ---------- Steez Mountain: about a kilometre, green cruise to big park to the lodge ---------- */
 const S=(s,x)=>({kind:'jump',name:'Small table',size:'S',s,x,h:1,angle:15,table:7,land:20,width:4.6,step:5});
 const M=(s,x)=>({kind:'jump',name:'Medium table',size:'M',s,x,h:2,angle:22,table:12,land:34,width:5.4,step:12});
 const L=(s,x)=>({kind:'jump',name:'Large table',size:'L',s,x,h:3.3,angle:27.5,table:18,land:38,width:6.4,step:12});
 export const MOUNTAIN={
-  name:'Laps Mountain',
+  name:'Steez Mountain',
   decor:{
-    title:'LAPS MOUNTAIN',lodge:'SUMMIT LODGE',
+    title:'STEEZ MOUNTAIN',lodge:'SUMMIT LODGE',
     signs:[[26,12,'TOP TO BOTTOM','1 km · 190 m down','#1f7a43'],[140,-15.5,'SMALL PARK','Look before you leap','#e07a12'],[400,14.5,'THE FACE','Steep. Make big turns','#1b46d1'],[406,-20,'POWDER STASH','Soft, deep, slower','#1b7fd1'],[528,15.5,'JIB GARDEN','Hold your balance','#e07a12'],[795,17,'BIG AIR','Speed + clean lip','#1c2433'],[912,16.5,'TO THE LODGE','Slow zone ahead','#1f7a43']],
     guns:[66,212,372,470,636,780,872],
     nets:[[300,336,1],[812,884,1],[812,884,-1],[404,520,1]]
