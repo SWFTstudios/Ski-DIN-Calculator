@@ -916,7 +916,8 @@ export function animateRide(p,r,course){
   // A sideways press contacts the narrow steel directly under the loaded
   // foot. The lower tip can hang below the top, unlike a press on snow.
   pose.crossRail=rail?Math.abs(lateral)*clamp(1-p.rail.w/1.3,0,1):0;
-  pose.arms+=.22*Math.abs(weight);
+  const onNose=board?0:Math.max(0,weight)*(1-pose.crossRail);
+  pose.arms+=.22*(Math.abs(weight)-onNose);
   // The upper body follows a correction more slowly than the feet.
   if(rail&&!board){
     const catchUp=clamp(p.tipV*.12,-.26,.26);
@@ -939,8 +940,9 @@ export function animateRide(p,r,course){
   pose.look+=counter*1.4+m.lead*.7;
   pose.twist+=m.lead;
   pose.hipX+=board?side*weight*.119:0;
-  pose.shift=board?0:weight*.15;
-  pose.lean+=board?0:weight*.12;
+  pose.shift=board?0:(weight-onNose)*.15;
+  // Holding it is a balancing act: the chest keeps rocking a little to stay over the bend in the skis.
+  pose.lean+=board?0:(weight-onNose)*.12+onNose*(.035*Math.sin(p.sway*1.9)+.02*Math.sin(p.sway*3.1));
   pose.tilt-=board?side*weight*.21:0;
   if(!board&&p.skiFlex){
     pose.flexion=[p.skiFlex.left,p.skiFlex.right];
@@ -980,7 +982,7 @@ export function animateRide(p,r,course){
   if(air)orient(r,p.yaw,p.pitch,p.axis);else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);
   lay(r,bend,p.lie,p.turn,(air?0:rail?-p.tip*.34:-lean)-1.15*sit*p.downSide);
   // Slide the equipment under the hips toward the contact patch as it loads.
-  const shift=(board?.31:.225)*weight;
+  const shift=(board?.31:.225)*(weight-onNose)+(onNose?r.bite(pose):0);
   r.root.position.set((course?course.centre(p.s):0)+p.x-shift*Math.sin(p.yaw+bend),
     p.y+shift*forward*Math.sin(p.lie)+.22*sit,p.s-shift*Math.cos(p.yaw+bend)*Math.cos(p.lie));
 }

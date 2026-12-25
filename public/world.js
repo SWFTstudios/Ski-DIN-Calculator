@@ -174,6 +174,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped }) {
       // Edges throw snow to the outside of the turn. A hockey stop throws a wall of it.
       if(Math.abs(P.edge)>.34||P.brake>.25)spray(x,P.y,P.s,Math.ceil((Math.abs(P.edge)*2.4+P.brake*5)*Math.min(1,P.v/12)),vx-Math.sign(P.edge)*2.6*Math.abs(P.edge),vz+P.brake*2,1+P.brake*.5);
       if(Math.abs(P.pivotRate)>1)spray(x,P.y,P.s,2,vx-P.pivotRate*.5,vz,.55);
+      // On the nose, the bent front of the skis pushes a little snow up where it digs in.
+      if(!P.board&&P.press>.7&&Math.random()<P.v/14)spray(course.centre(P.s)+P.x,P.y,P.s,1,vx,vz*1.25,.45);
       if(was==='air')spray(x,P.y,P.s,Math.round(8+30*P.impact),vx,vz,.7+P.impact);
       if(P.down>.2)spray(x,P.y,P.s,5,vx,vz,1);
     }
