@@ -102,8 +102,9 @@ def book(rid, o, box, crs, dem):
     flat = lambda at: np.column_stack(transform(4326, crs, *zip(*at))); inside = lambda p: ((p > np.array(box[:2]) + 170) & (p < np.array(box[2:]) - 170)).all()
     lifts = [(neat(r['name']), r['kind'], flat([r['at'][0], r['at'][-1]])) for r in overture(rid, 'infrastructure', 'aerialway', o['box']) if r['kind'] in ('chair_lift', 'gondola', 'cable_car', 't-bar', 'platter', 'mixed_lift', 'drag_lift', 'rope_tow', 'magic_carpet')]
     lifts = [l for l in lifts if inside(l[2])]
-    side = lambda n: next((s for s, names in o['sides'].items() if any(n.lower().startswith(x.lower()) for x in names)), next(iter(o['sides'])))
-    home = [(side(n), l) for n, k, l in lifts if k != 'magic_carpet']
+    east = o.get('east', {}); edge = float(transform(4326, crs, [east['of']], [(o['box'][1] + o['box'][3]) / 2])[0][0]) if east else None
+    side = lambda n, l: east['side'] if east and l[0][0] > edge else next((s for s, names in o['sides'].items() if any(n.lower().startswith(x.lower()) for x in names)), next(iter(o['sides'])))
+    home = [(side(n, l), l) for n, k, l in lifts if k != 'magic_carpet']
     parks, skip, named, links = {neat(p): v for p, v in o.get('parks', {}).items()}, set(o.get('skip', [])), {}, []
     with rasterio.open(dem) as f:
         high = lambda p: float(next(f.sample([p]))[0])
@@ -130,7 +131,7 @@ def book(rid, o, box, crs, dem):
                 trails.append(dict(id=sid, title=title, level=level, side=s, kind=kind, size=size, line=line.tolist()))
     for name in o.get('parks', {}):
         if not any(t['title'] == neat(name) for t in trails): SAY(f'  park not found on the map: {name}')
-    return trails, links, [l for l in lifts if side(l[0]) != '-']
+    return trails, links, [l for l in lifts if side(l[0], l[2]) != '-']
 
 # ---------- one trail ----------
 JOB = {}
