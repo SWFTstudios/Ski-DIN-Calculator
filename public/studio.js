@@ -38,8 +38,8 @@ const EDIT={
     }
     return out;
   },
-  cameras:live=>[...Object.entries(live),['filmer','Filmer']],
-  SHAPES:{wide:['Wide 16:9',1920,1080],tall:['Tall 9:16',1080,1920],square:['Square',1080,1080]},
+  cameras:live=>[...Object.entries(live),['filmer','Filmer'],['side','Side by side'],['knuckle','Under the jump'],['long','Long lens']],
+  SHAPES:{wide:['Wide 16:9',1920,1080],tall:['Tall 9:16',1080,1920],square:['Square',1080,1080],post:['Post 4:5',1080,1350]},
   SPEEDS:[.25,.5,1,2],
   start:(take,cam='mid',shape='wide',shot)=>EDIT.dress({shape,stamp:true,title:'',clips:[{from:0,to:take.length,rate:1,cam,look:[0,0]}]},shot),
   // Give every action camera clip settings: the ones already in this video, or else yours from the ride.
@@ -55,6 +55,32 @@ const EDIT={
       start+=d;
     }
   },
+  CREW:['side','knuckle','long'], SIZES:[[-1,'Wide'],[0,'Medium'],[1,'Close']],
+  GRADES:[['natural','Natural'],['film','Film'],['dusk','Dusk'],['mono','Black and white']],
+  /* Cut a trick the way ski films do: ride in with the skier next to you, then see it once more, slowly, from under the jump. */
+  film(t,length){
+    const part=(a,b,rate,cam,size=0)=>({from:Math.max(0,a),to:Math.min(length,b),rate,cam,look:[0,0],size});
+    return [part(t.off-1.6,t.land+1.3,1,'side'),part(t.off-(t.rail?.1:.3),t.land+.5,.5,'knuckle')];
+  },
+  // The whole line: only the tricks, a new angle each time, and the longest one twice.
+  montage(tricks,length){
+    const cams=['side','knuckle','side','long'], big=tricks.reduce((a,b)=>b.land-b.off>a.land-a.off?b:a,tricks[0]), out=[];let last=0;
+    tricks.forEach((t,i)=>{
+      const [first,again]=EDIT.film(t,length);
+      const cam=cams[i%cams.length], lead=cam==='side'||t.rail?1.3:.6; // from below, the jump hides you until you are nearly at the lip
+      if(t===big)out.push({...first,from:Math.min(t.off-.2,Math.max(last,first.from))},again);
+      else out.push({...first,cam,from:Math.max(0,Math.min(t.off-.2,Math.max(last,t.off-lead))),to:Math.min(length,t.land+1)});
+      last=out.at(-1).to;
+    });
+    return out;
+  },
+  // What a photographer would shoot of one trick, best first.
+  proofs(t){
+    const d=t.land-t.off, p=(src,cam,size,look=[0,0])=>({src,cam,size,look});
+    return [p(t.best,'side',1),p(t.best,'knuckle',0),p(t.best,'long',0),p(t.off+d*.2,'side',0),p(t.best,'side',0,[-.75,0]),p(t.land+.12,'side',0)];
+  },
+  // When a moment of the ride is first on screen, or nothing if it was cut out.
+  when(e,src){let at=0;for(const c of e.clips){if(src>=c.from&&src<=c.to)return at+(src-c.from)/c.rate;at+=EDIT.span(c);}return null;},
   LEAST:.1,
   // Each change returns false when there is nothing to do, so a button can say so.
   split(e,t){
@@ -91,6 +117,7 @@ function makeStudio(app){
   let takes=[], take=null, edit=null, undo=[], t=0, playing=false, cut=true, busy=null, link='', saveAt=0, note='', noteAt=0;
   const ready=(async()=>{try{takes=[...takes,...await TAKES.all()];}catch{}app.changed();})();
   const W=()=>app.world(), here=()=>EDIT.at(edit,t), total=()=>EDIT.length(edit);
+  let tricks=[], pose=null; // `pose` is a photo being taken: it says what to show in place of the video
   let unsaved=null,loop=null,events=[],windows=[];
   function endLoop(){
     loop=null;
@@ -100,7 +127,10 @@ function makeStudio(app){
   const store=later=>{if(unsaved!==take)flush();unsaved=take;clearTimeout(saveAt);if(later)saveAt=setTimeout(flush,250);else flush();};
 
   /* The world asks for one picture: which moment of the ride, from where, and how much time has passed since the last. */
+  // Clips and photos the studio makes for you start with film color and a blurred background, unless you picked something else.
+  const film=pro=>({grade:edit.grade||(pro?'film':'natural'),soft:edit.soft??!!pro});
   function step(real){
+    if(pose){const p=pose, first=!p.on;p.on=true;p.t=first?p.t:Math.min(p.src,p.t+real);return {exporting:true,src:p.t,dt:first?0:real,cut:first,cam:p.cam,look:p.look,size:p.size,shot:p.cam==='action'?p.shot:null,film:film(p.pro)};}
     const was=here(), before=t;let jumped=cut;cut=false;
     if(playing||busy){
       if(loop&&!busy){
@@ -111,7 +141,7 @@ function makeStudio(app){
     }
     const now=here(), c=edit.clips[now.i];
     if(now.i!==was.i&&(Math.abs(c.from-edit.clips[was.i].to)>.05||c.cam!==edit.clips[was.i].cam))jumped=true;
-    return {exporting:!!busy,src:now.src,dt:jumped?0:(t-before)*c.rate,cut:jumped,cam:c.cam,look:c.look,shot:c.cam==='action'?c.shot:null};
+    return {exporting:!!busy,src:now.src,dt:jumped?0:(t-before)*c.rate,cut:jumped,cam:c.cam,look:c.look,size:c.size||0,film:film(),shot:c.cam==='action'?c.shot:null};
   }
   /* What is written on the picture. The same drawing goes on the preview and into the video. */
   function draw(g,w,h){
@@ -139,13 +169,13 @@ function makeStudio(app){
     g.shadowColor='transparent';
   }
   function drawn(){
-    if(busy)return;
+    if(busy||pose)return;
     const k=Math.min(2,devicePixelRatio||1), w=Math.round(over.clientWidth*k), h=Math.round(over.clientHeight*k);
     if(over.width!==w||over.height!==h){over.width=w;over.height=h;}
     const g=over.getContext('2d');g.clearRect(0,0,w,h);if(w&&h)draw(g,w,h);
     tick();
   }
-  const refresh=()=>{if(take&&W()&&!playing&&!busy)W().shoot(0);};
+  const refresh=()=>{if(take&&W()&&!playing&&!busy&&!pose)W().shoot(0);};
   function go(to){endLoop();t=Math.min(total(),Math.max(0,to));cut=true;refresh();}
   function play(){if(busy)return;if(t>=total()-.02){t=0;cut=true;}playing=true;W().run(true);buttons();}
   function stop(){playing=false;W()?.run(false);buttons();}
@@ -159,7 +189,7 @@ function makeStudio(app){
     undo.push(was);if(undo.length>60)undo.shift();
     take.edit=edit;store();say('');t=Math.min(t,total());cut=true;parts();refresh();
   }
-  const pick=(name,items,on)=>`<div class="seg" role="group" aria-label="${name}">${items.map(([v,n])=>`<button data-${name.toLowerCase()}="${v}" aria-pressed="${String(v)===String(on)}">${n}</button>`).join('')}</div>`;
+  const pick=(name,items,on)=>`<div class="seg" data-many="${items.length>5}" role="group" aria-label="${name}">${items.map(([v,n])=>`<button data-${name.toLowerCase()}="${v}" aria-pressed="${String(v)===String(on)}">${n}</button>`).join('')}</div>`;
   let panel=null, filming=null; // the clip whose action camera is being set up
   function setup(c){stop();filming={c,was:JSON.stringify(edit)};panel.show();}
   function build(){
@@ -169,7 +199,8 @@ function makeStudio(app){
       <div class="desk"><div class="stTop"><div class="stRow"><button id="stPlay" class="main"></button><button data-nudge="-.1" aria-label="Back a tenth of a second">‹</button><button data-nudge=".1" aria-label="Forward a tenth of a second">›</button><b id="stTime"></b><button id="stUndo">Undo</button></div>
       <div id="stLine" role="slider" tabindex="0" aria-label="Position in the video" aria-valuemin="0"><div id="stClips"></div><div id="stMarks"></div><i id="stHead"></i></div></div>
       <p id="stNote" role="status"></p>
-      <div class="tools"><button data-do="split">Split</button><button data-do="start">Trim start to here</button><button data-do="end">Trim end to here</button><button data-do="copy">Repeat clip</button><button data-do="remove">Delete clip</button></div>
+      <div id="stFilm"><label>Film a trick<select id="stTrick"></select></label><div class="stGo"><button id="stClip" class="main">Make a clip</button><button id="stShoot" class="main">Photo shoot</button><button id="stMontage">Edit my whole line</button></div></div>
+      <div class="tools"><button data-do="photo">Take a photo</button><button data-do="split">Split</button><button data-do="start">Trim start to here</button><button data-do="end">Trim end to here</button><button data-do="copy">Repeat clip</button><button data-do="remove">Delete clip</button></div>
       <details id="studyRun"><summary>Trick analysis &amp; ghost</summary>
         <label>Review a landing<select id="stEvent"></select></label>
         <p id="stReport"></p><div><button id="stJump">Go to contact</button><button id="stLoop">Loop at ¼×</button></div>
@@ -183,6 +214,12 @@ function makeStudio(app){
       close:()=>{if(!filming)return;const {was}=filming;filming=null;if(was!==JSON.stringify(edit)){undo.push(was);flush();}parts();root.querySelector('[data-setup]')?.focus({preventScroll:true});}});
     $('stBack').onclick=()=>app.leave();
     $('stTake').onchange=e=>load(takes.find(x=>x.id===e.target.value));
+    const chosen=()=>tricks[+$('stTrick').value];
+    $('stTrick').onchange=()=>{const k=chosen(), at=k&&EDIT.when(edit,k.best);if(at!=null){stop();go(at);}};
+    const direct=(clips,said)=>{stop();change(()=>{edit.clips=clips;edit.stamp=false;Object.assign(edit,film(true));t=0;});say(said);play();};
+    $('stClip').onclick=()=>{const k=chosen();if(k)direct(EDIT.film(k,take.length),'Filmed from beside you, then again in slow motion. Change any clip below, or Undo.');};
+    $('stMontage').onclick=()=>direct(EDIT.montage(tricks,take.length),'Your tricks, back to back. Change any clip below, or Undo.');
+    $('stShoot').onclick=()=>shootTrick(chosen());
     $('stEvent').onchange=$('stJump').onclick=()=>{
       const w=windows[+$('stEvent').value];if(w){$('stReport').textContent=w.report||'';stop();go(w.time);}
     };
@@ -203,11 +240,15 @@ function makeStudio(app){
     root.querySelector('.desk').addEventListener('click',e=>{
       const b=e.target.closest('button');if(!b)return;const d=b.dataset, i=here().i, c=edit.clips[i];
       if(d.nudge){stop();go(t+ +d.nudge);}
+      else if(d.do==='photo')photo({src:here().src,cam:c.cam,look:c.look,size:c.size||0,shot:c.shot});
       else if(d.do==='split')change(()=>EDIT.split(edit,t),'Move the playhead inside a clip to split it.');
       else if(d.do==='start'||d.do==='end')change(()=>{const a=here();if(!EDIT.trim(edit,t,d.do))return false;if(d.do==='start')t=a.start;},'There is nothing to trim on that side.');
       else if(d.do==='copy')change(()=>EDIT.copy(edit,i));
       else if(d.do==='remove')change(()=>{const a=here();if(!EDIT.remove(edit,i))return false;t=a.start;},'This is the only clip. Split it first, then delete the part you don’t want.');
       else if(d.camera)change(()=>{const v=app.cameras.find(([k])=>String(k)===d.camera);c.cam=v[2]??v[0];c.look=[0,0];EDIT.dress(edit,app.shot());});
+      else if(d.framing)change(()=>{c.size=+d.framing;});
+      else if(d.colour)change(()=>{edit.grade=d.colour;});
+      else if(d.background)change(()=>{edit.soft=d.background==='soft';});
       else if(d.setup)setup(c);
       else if(d.speed)change(()=>{const a=here();c.rate=+d.speed;t=a.start+(a.src-c.from)/c.rate;});
       else if(d.shape)change(()=>{edit.shape=d.shape;fit();});
@@ -238,10 +279,13 @@ function makeStudio(app){
     $('stOpts').innerHTML=`<h3>Clip ${i+1} of ${edit.clips.length}</h3>
       <div class="opt"><span>Camera</span>${pick('Camera',app.cameras,camName(c))}</div>
       ${c.cam==='action'&&c.shot?`<div class="opt"><span>Setup</span><button class="setup" data-setup="1"><span>${shotName(c.shot)}</span><b>Change</b></button></div>`:''}
+      ${EDIT.CREW.includes(c.cam)?`<div class="opt"><span>Framing</span>${pick('Framing',EDIT.SIZES,c.size||0)}</div>`:''}
       <div class="opt"><span>Speed</span>${pick('Speed',EDIT.SPEEDS.map(v=>[v,v+'×']),c.rate)}</div>
       <p class="soft">Drag the picture to turn the camera for this clip.</p>
       <h3>Whole video</h3>
       <div class="opt"><span>Shape</span>${pick('Shape',Object.entries(EDIT.SHAPES).map(([k,v])=>[k,v[0]]),edit.shape)}</div>
+      <div class="opt"><span>Color</span>${pick('Colour',EDIT.GRADES,edit.grade||'natural')}</div>
+      <div class="opt"><span>Background</span>${pick('Background',[['sharp','Sharp'],['soft','Blurred']],edit.soft?'soft':'sharp')}</div>
       <div class="opt"><span>Speed and tricks</span>${pick('Words',[['on','Show'],['off','Hide']],edit.stamp?'on':'off')}</div>
       <label class="opt"><span>Opening title</span><input id="stTitle" maxlength="40" autocomplete="off" placeholder="None" value="${app.esc(edit.title)}"></label>
       <button data-drop="1">Delete this line</button>`;
@@ -286,7 +330,10 @@ function makeStudio(app){
     $('stGhost').disabled=!peers.length;
     $('ghostHelp').textContent=peers.length?'Cyan rider at the same downhill distance. Preview only.':'Record another run on this mountain to compare.';
     $('studyRun').ontoggle=()=>{if(take)tick();};
-    fit();W().film(x,{step,drawn});say('');parts();refresh();
+    fit();tricks=W().film(x,{step,drawn})||[];
+    $('stTrick').innerHTML=tricks.map((k,i)=>`<option value="${i}">${clock(k.off)} · ${app.esc(k.name)}</option>`).join('')||'<option>No jumps or rails on this line</option>';
+    for(const id of ['stTrick','stClip','stShoot','stMontage'])$(id).disabled=!tricks.length;
+    say('');parts();refresh();
   }
   async function open(id){
     await ready;if(document.body.dataset.view!=='replay'||!W())return;
@@ -294,6 +341,55 @@ function makeStudio(app){
     if(!take)load(takes.find(x=>x.id===id)||takes[0]);
   }
   function close(){if(!take)return;panel.hide();busy?.stop();stop();take=edit=null;W()?.film(null);root.innerHTML='';over.width=0;}
+
+  /* ---------- photos ---------- */
+  /* Takes one picture. The half second before it is played first, so the snow in the air and the swing of the clothes are right.
+     The last frame has no time in it, so nothing is smeared. */
+  function expose(p,w,h){
+    const world=W(), lead=Math.min(.5,p.src);pose={...p,t:p.src-lead};
+    try{
+      world.size(Math.round(w/4),Math.round(h/4));pose.on=false;pose.t=p.src-lead;
+      for(let i=0;i<=15;i++)world.shoot(i?lead/15:0);
+      pose.t=p.src;world.size(w,h);world.shoot(0);
+      const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d',{alpha:false}).drawImage($('canvas'),0,0,w,h);return c;
+    }finally{pose=null;}
+  }
+  const after=()=>{busy=null;cut=true;W()?.size(0,0);refresh();}, breath=()=>new Promise(ok=>setTimeout(ok,30));
+  async function photo(p,back){
+    if(busy)return;endLoop();panel.hide();stop();busy={stop(){}};
+    app.sheet('<h2>Taking your photo</h2><p class="soft" role="status">One moment…</p>');
+    let file=null, w, h;
+    try{
+      await breath();
+      for(const k of [1.5,1]){ // smaller if the device can't draw the big one
+        [,w,h]=EDIT.SHAPES[edit.shape].map(n=>typeof n==='number'?Math.round(n*k):n);
+        try{const c=expose(p,w,h), blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.94));if(blob?.size>9000){file=new File([blob],'my-trick.jpg',{type:'image/jpeg'});break;}}catch(e){console.warn(e);}
+      }
+    }finally{after();}
+    if(!file){app.sheet('<h2>The photo wasn’t taken</h2><p>This device ran out of room for it. Close other apps and try again.</p><div class="row"><button data-shut class="main">Close</button></div>');return;}
+    if(link)URL.revokeObjectURL(link);link=URL.createObjectURL(file);
+    const share=navigator.canShare?.({files:[file]});
+    app.sheet(`<img class="shotBig" src="${link}" alt="Your photo"><p class="soft">${w} × ${h}</p>
+      <div class="row">${share?'<button id="stShare" class="main">Share</button>':''}<a class="btn ${share?'':'main'}" href="${link}" download="${file.name}">Download</a><button id="stKeep">Add to my clips</button>${back?'<button id="stMore">More angles</button>':''}<button data-shut>Done</button></div><p class="msg" id="stMsg" role="status"></p>`);
+    given(file,share);if(back)$('stMore').onclick=back;
+  }
+  function given(file,share){
+    if(share)$('stShare').onclick=()=>navigator.share({files:[file]}).catch(()=>{});
+    $('stKeep').onclick=async e=>{e.target.disabled=true;$('stMsg').textContent='Adding…';try{await app.keepClip(file);$('stMsg').textContent='Added. It’s on the Me tab under Clips.';}catch{e.target.disabled=false;$('stMsg').textContent='There isn’t room for it on this device. Download it instead.';}};
+  }
+  // Six small pictures of one trick to choose from.
+  async function shootTrick(k){
+    if(busy||!k)return;endLoop();panel.hide();stop();const job=busy={off:false,stop(){this.off=true;}};
+    const list=EDIT.proofs(k).map(p=>({...p,pro:true,src:Math.min(p.src,take.length)})), [,w,h]=EDIT.SHAPES[edit.shape], z=520/Math.max(w,h);
+    app.sheet(`<h2>${app.esc(k.name)}</h2><p class="soft" id="stPick" role="status">Taking photos…</p><div class="proofs">${list.map((p,i)=>`<button disabled data-proof="${i}" style="aspect-ratio:${w}/${h}" aria-label="Photo ${i+1}"></button>`).join('')}</div><div class="row"><button data-shut>Close</button></div>`,()=>job.stop());
+    const cells=[...document.querySelectorAll('[data-proof]')];
+    try{for(let i=0;i<list.length&&!job.off;i++){await breath();if(job.off)break;cells[i].append(expose(list[i],Math.round(w*z),Math.round(h*z)));}}
+    catch(e){console.warn(e);}
+    finally{after();}
+    if(job.off)return;
+    $('stPick').textContent='Tap one to get it full size.';
+    cells.forEach((b,i)=>{b.disabled=!b.firstChild;b.onclick=()=>photo(list[i],()=>shootTrick(k));});
+  }
 
   /* ---------- saving ---------- */
   async function save(){
@@ -322,8 +418,7 @@ function makeStudio(app){
     const share=navigator.canShare?.({files:[file]});
     app.sheet(`<video src="${link}" controls playsinline autoplay loop muted></video><h2>Your video is ready</h2><p class="soft">${w} × ${h}, 60 frames a second, ${(file.size/1e6).toFixed(0)} MB.</p>
       <div class="row">${share?'<button id="stShare" class="main">Share</button>':''}<a class="btn ${share?'':'main'}" href="${link}" download="${file.name}">Download</a><button id="stKeep">Add to my clips</button><button data-shut>Done</button></div><p class="msg" id="stMsg" role="status"></p>`);
-    if(share)$('stShare').onclick=()=>navigator.share({files:[file]}).catch(()=>{});
-    $('stKeep').onclick=async e=>{e.target.disabled=true;$('stMsg').textContent='Adding…';try{await app.keepClip(file);$('stMsg').textContent='Added. It’s on the Me tab under Clips.';}catch{e.target.disabled=false;$('stMsg').textContent='There isn’t room for it on this device. Download it instead.';}};
+    given(file,share);
   }
 
   addEventListener('keydown',e=>{
@@ -342,7 +437,7 @@ function makeStudio(app){
   over.onpointerdown=e=>{if(!take||busy)return;over.setPointerCapture(e.pointerId);const c=edit.clips[here().i];drag={x:e.clientX,y:e.clientY,c,look:[...c.look],was:JSON.stringify(edit),moved:false};};
   over.onpointermove=e=>{
     if(!drag)return;const dx=e.clientX-drag.x, dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<6)return;
-    drag.moved=true;const eye=drag.c.cam==='eye'||drag.c.cam==='action'&&!ACTIONCAM.MOUNTS[drag.c.shot?.mount]?.stick, k=eye?.004:-.006;
+    drag.moved=true;const eye=drag.c.cam==='eye'||drag.c.cam==='action'&&!ACTIONCAM.MOUNTS[drag.c.shot?.mount]?.stick, k=eye?.004:EDIT.CREW.includes(drag.c.cam)?.006:-.006;
     drag.c.look=[Math.max(-3.1,Math.min(3.1,drag.look[0]+dx*k)),Math.max(eye?-1:-.32,Math.min(eye?.8:.95,drag.look[1]+dy*(eye?.004:.005)))];cut=!playing;refresh();
   };
   over.onpointerup=over.onpointercancel=()=>{if(drag?.moved){undo.push(drag.was);take.edit=edit;store();$('stUndo').disabled=false;}else if(drag&&!filming)playing?stop():play();drag=null;};

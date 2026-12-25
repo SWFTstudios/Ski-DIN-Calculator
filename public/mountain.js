@@ -289,10 +289,11 @@ for (const o of decor.signs) sign(...o);
 
   let clock = 0;
   return { group: all, ground, see, dispose() { all.removeFromParent();
-    if(decor.indoor)all.traverse(o=>{if(o.isInstancedMesh&&o.material.isMeshBasicMaterial)o.material.dispose();}); all.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); }, build(from, to) { for (const c of chunks) if (c.a < to && c.a + LONG > from) { c.fine ||= add(chunk(c.a, c.a + LONG, .5, .7)); c.coarse ||= add(chunk(c.a, c.a + LONG, 2.5, 3.2)); } },
-    update(s, dt) {
+    if(decor.indoor)all.traverse(o=>{if(o.isInstancedMesh&&o.material.isMeshBasicMaterial)o.material.dispose();}); all.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); }, build(from, to, rough) { for (const c of chunks) if (c.a < to && c.a + LONG > from) { if (!rough) c.fine ||= add(chunk(c.a, c.a + LONG, .5, .7)); c.coarse ||= add(chunk(c.a, c.a + LONG, 2.5, 3.2)); } },
+    // `back` is how far up the hill behind you the snow has to be there. Only a camera looking back up needs more than a little.
+    update(s, dt, back = LONG + 60) {
       clock += dt; let budget = 2; // make new snow a little at a time so nothing stutters
-      for (const c of chunks) { const d = c.a - s, near = d > -LONG - 40 && d < 90, seen = d > -LONG - 60 && d < Math.min(900, see + 140);
+      for (const c of chunks) { const d = c.a - s, near = d > -LONG - 40 && d < 90, seen = d > -back && d < Math.min(900, see + 140);
         if (seen && !c.coarse && budget-- > 0) c.coarse = add(chunk(c.a, c.a + LONG, 2.5, 3.2)); if ((near || d > 0 && d < 170) && !c.fine && budget-- > 0) c.fine = add(chunk(c.a, c.a + LONG, .5, .7));
         if (c.fine) c.fine.visible = near; if (c.coarse) c.coarse.visible = seen && !(near && c.fine); }
       for (let i = 0; i < seats * 2; i++) { const up = i < seats, u = ((i % seats) / seats + (up ? -1 : 1) * clock * .0021 + 9) % 1, p = along(u); dummy.position.set(p.x + (up ? 2.1 : -2.1), p.y, p.z); dummy.rotation.set(0, up ? 0 : Math.PI, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); chairParts.forEach(m => m.setMatrixAt(i, dummy.matrix)); }
