@@ -201,7 +201,7 @@ const ICON=(()=>{
     clip:line('<circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8.2L20 18M8.2 15.8L20 6"/>'),
     look:line('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 000-17z" fill="currentColor"/>'),
     text:line('<path d="M5 7V5h14v2M12 5v14M9 19h6"/>'), redo:line('<path d="M16 5l4 4-4 4M20 9H10a5.5 5.5 0 000 11h3"/>'),
-    fx:line('<path d="M13 3L5 13.5h6L10 21l9-11.5h-6.5z"/>'), bin:line('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>'), tv:line('<rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M8 20.5h8"/>'),
+    fx:line('<path d="M13 3L5 13.5h6L10 21l9-11.5h-6.5z"/>'), bin:line('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>'), phone:line('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.500h2"/>'), tv:line('<rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M8 20.5h8"/>'),
     inn:line('<path d="M7 4v16M20 12H11M14.5 8.5L11 12l3.5 3.5"/>'), out:line('<path d="M17 4v16M4 12h9M9.5 8.5L13 12l-3.5 3.5"/>'), more:line('<path d="M12 5v14M5 12h14"/>'), less:line('<path d="M5 12h14"/>'), help:line('<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 114 2c-1 .7-1.6 1.200-1.600 2.400M12 16.800v.1"/>'),
     video:line('<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M8 3.5h8M8 20.5h8"/>')
   };
@@ -338,7 +338,7 @@ function makeStudio(app){
     const tool=(act,icon,name,more='')=>`<button data-do="${act}" aria-label="${name}" title="${name}" ${more}>${ICON[icon]}</button>`;
     root.innerHTML=`<header><button id="stBack" aria-label="Back to the mountain">${ICON.back}</button>
       <select id="stTake" aria-label="Recorded line"></select>
-      <button id="stTv" class="plain" aria-pressed="false" title="Big buttons for a TV, a remote or a game controller">${ICON.tv}<span>TV mode</span></button>
+      <button id="stPhone" class="plain" title="Use your phone to edit">${ICON.phone}<span>Edit with phone</span></button><button id="stTv" class="plain" aria-pressed="false" title="Big buttons for a TV, a remote or a game controller">${ICON.tv}<span>TV mode</span></button>
       <button id="stSave" class="main">Save video</button></header>
       <p id="stNote" role="status"></p><button id="stFit"></button>
       <div class="desk"><div class="stTop">
@@ -377,7 +377,7 @@ function makeStudio(app){
     };
     $('stSave').onclick=ask;$('stFit').onclick=()=>enlarge(!document.body.classList.contains('stBig'));enlarge(false);
     $('stStudied').onclick=()=>show('tricks');
-    $('stPlay').onclick=()=>playing?stop():play();$('stTv').onclick=()=>television(!tv);television(tv);
+    $('stPlay').onclick=()=>playing?stop():play();$('stPhone').onclick=pair;$('stTv').onclick=()=>television(!tv);television(tv);
     let pull=null;
     line=makeTimeline($('stLine'),{
       total, now:()=>t, go:(to,hit)=>{go(to);if(hit&&!hit.key)show('fx');}, stop:()=>{stop();endLoop();}, centre:()=>tv||!desk.matches, ratio:()=>{const [,w,h]=EDIT.SHAPES[edit.shape];return w/h;},
@@ -400,7 +400,7 @@ function makeStudio(app){
       else if(d.nudge)nudge(+d.nudge);
       else if(d.do)act[d.do]?.();
       else if(d.mix)mix(d.mix);
-      else if(d.face)change(()=>{const fx=LOOKS.LIST.some(([k])=>k===d.face);if(fx&&d.face!=='none'){edit.fx=d.face;edit.grade='natural';}else{delete edit.fx;edit.grade=d.face;}});
+      else if(d.face)face(d.face);
       else if(d.hit)hit(d.hit);
       else if(d.strike)change(()=>EDIT.strike(edit,lastHit,tricks,d.strike),tricks.length?'It is on all of them already.':'There are no jumps or rails on this line.');
       else if(d.camera)change(()=>{const v=cams().find(([k])=>String(k)===d.camera);c.cam=v[2]??v[0];c.look=[0,0];EDIT.dress(edit,app.shot(),worn());});
@@ -428,6 +428,8 @@ function makeStudio(app){
     if(before!==JSON.stringify(edit))say(`${EDIT.MIXES[name][0]}: ${EDIT.MIXES[name][1].toLowerCase()}. Change anything you like, or undo it.`);
     t=0;cut=true;play();
   }
+  // One look at a time: a colour, or a whole camera.
+  const face=k=>change(()=>{if(k!=='none'&&LOOKS.LIST.some(([n])=>n===k)){edit.fx=k;edit.grade='natural';}else{delete edit.fx;edit.grade=k==='none'?'natural':k;}});
   // Drop a hit where the playhead is, and show what it does.
   function hit(kind){const at=t;stop();lastHit=kind;let ok=false;change(()=>ok=EDIT.hit(edit,at,kind),`There is a ${LOOKS.HITS[kind].name.toLowerCase()} here already.`);if(!ok)return;taste(at-.4,LOOKS.HITS[kind].secs+.7);setTimeout(()=>{if(take&&!playing&&!busy)go(at+.001);},LOOKS.HITS[kind].secs*1000+800);}
   const under=()=>EDIT.hits(edit).findLast(h=>t>=h.at-.03&&t<h.at+LOOKS.HITS[h.kind].secs);
@@ -447,6 +449,61 @@ function makeStudio(app){
   };
   const shove=by=>change(()=>{const i=here().i;if(!EDIT.move(edit,i,i+by))return false;t=edit.clips.slice(0,i+by).reduce((n,c)=>n+EDIT.span(c),0)+.001;},'It is at the end already.');
   function shortcuts(){app.sheet(`<h2>Keyboard shortcuts</h2><dl class="stKeysList">${[['Space','Play or pause'],['J K L','Back, stop, forward. Press again to go faster'],['← →','A tenth of a second. Shift for a whole one'],['↑ ↓','The cut before, the cut after'],['S','Split'],['Q W','Trim the start or the end to here'],['Delete','Delete the clip'],['1 to 6','Drop an effect'],['⌘Z','Undo. Add Shift to redo'],['+ −','Zoom the timeline. Shift Z fits it all']].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><div class="row"><button data-shut class="main">Got it</button></div>`);}
+
+  /* ---------- a TV ----------
+     Big buttons, and the arrows of a remote, a keyboard or a game controller walk from one to the next. On the timeline, left and right move through the film. */
+  const TVS=/SMART-?TV|SmartTV|Tizen|Web0S|webOS\.TV|GoogleTV|Android TV|AFT[A-Z]|BRAVIA|CrKey|HbbTV|NetCast/i, KEEP='laps-tv';
+  let tv=TVS.test(navigator.userAgent);try{const v=localStorage.getItem(KEEP);if(v)tv=v==='1';}catch{}
+  function television(on){
+    if(on!==tv)try{localStorage.setItem(KEEP,on?'1':'0');}catch{}
+    tv=on;document.body.classList.toggle('stTv',on);const b=$('stTv');b.setAttribute('aria-pressed',on);b.lastElementChild.textContent=on?'Leave TV mode':'TV mode';
+    line?.whole();if(on){clearInterval(padTimer);padTimer=setInterval(controller,60);if(!root.contains(document.activeElement)||document.activeElement===document.body)$('stPlay').focus();}
+  }
+  function walk(way){
+    const box=document.querySelector('dialog[open]')||(filming?$('stCam'):root), all=[...box.querySelectorAll('button,select,input,a[href],[role=slider]')].filter(e=>!e.disabled&&e.getClientRects().length), from=document.activeElement;
+    if(!all.includes(from)){(box===root?$('stPlay'):all[0])?.focus();return;}
+    const a=from.getBoundingClientRect(), flat=way==='left'||way==='right', sign=way==='left'||way==='up'?-1:1;let best=null, least=1e9;
+    for(const e of all){
+      if(e===from)continue;const b=e.getBoundingClientRect(), ahead=flat?sign>0?b.left-a.right:a.left-b.right:sign>0?b.top-a.bottom:a.top-b.bottom;if(ahead<-6)continue;
+      const off=flat?Math.max(0,b.top-a.bottom,a.top-b.bottom):Math.max(0,b.left-a.right,a.left-b.right), mid=flat?Math.abs(b.top+b.bottom-a.top-a.bottom)/2:Math.abs(b.left+b.right-a.left-a.right)/2, cost=Math.max(0,ahead)+off*4+mid*.3;
+      if(cost<least){least=cost;best=e;}
+    }
+    best?.focus({preventScroll:true});best?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  // Answers whether the key was for walking about.
+  function remote(way){
+    const on=document.activeElement, side=way==='left'||way==='right';
+    if(way==='ok'){if(on?.id==='stLine'||!on||on===document.body)act.play();else if(on.matches('select'))on.showPicker?.();else on.click();return;}
+    if(way==='back'){if(document.querySelector('dialog[open]'))document.querySelector('dialog[open]').close();else app.leave();return;}
+    if(side&&on?.id==='stLine')return nudge(way==='left'?-.5:.5);
+    if(side&&on?.matches('select')){const i=on.selectedIndex+(way==='left'?-1:1);if(on.options[i]){on.selectedIndex=i;on.dispatchEvent(new Event('change'));return;}}
+    if(side&&on?.type==='range'){way==='left'?on.stepDown(on.max>50?5:4):on.stepUp(on.max>50?5:4);on.dispatchEvent(new Event('input'));on.dispatchEvent(new Event('change'));return;}
+    walk(way);
+  }
+  let padTimer=0, padWas='', padAt=0;
+  function controller(){
+    if(!take||!tv){clearInterval(padTimer);return;}if(document.hidden||busy)return;
+    let now='';for(const p of navigator.getGamepads?.()||[]){if(!p||p.mapping!=='standard')continue;const b=i=>p.buttons[i]?.pressed, [x=0,y=0]=p.axes;
+      now=b(0)?'ok':b(1)?'back':b(2)?'split':b(3)?'undo':b(4)?'prev':b(5)?'next':b(9)?'play':b(14)||x<-.6?'left':b(15)||x>.6?'right':b(12)||y<-.6?'up':b(13)||y>.6?'down':'';if(now)break;}
+    const t_=performance.now();if(now!==padWas){padWas=now;padAt=t_+420;}else if(!['left','right','up','down'].includes(now)||t_<padAt)return;else padAt=t_+110;
+    if(now)['ok','back','left','right','up','down'].includes(now)?remote(now):act[now]();
+  }
+
+  /* ---------- a phone as the editing pad ---------- */
+  function pair(){const p=app.phones?.();if(!p?.scan)return;stop();app.sheet('<h2>Edit with your phone</h2><p class="soft">Swipe through the film, cut it and drop effects from the couch.</p><div id="stScan"></div><div class="row"><button data-shut class="main">Close</button></div>',()=>p.hidden());p.scan($('stScan'));}
+  const tellPhone=()=>{
+    if(!edit)return {};let at=0;const cuts=edit.clips.slice(0,80).map(c=>{const x=at;at+=EDIT.span(c);return +x.toFixed(2);}), d=x=>+x.toFixed(1);
+    return {t:playing?Math.round(t):d(t),total:d(total()),playing,cuts,hits:EDIT.hits(edit).slice(0,80).map(h=>d(h.at)),look:LOOKS.has(edit)?edit.fx:edit.grade||'natural',undo:!!undo.length,redo:!!redo.length,wait:!!busy,lit:under()?.kind||''};
+  };
+  const PHONE_MAY=['play','split','start','end','copy','remove','undo','redo','prev','next','unhit','left','right'];
+  function phoned(d){
+    if(!take||busy||document.querySelector('dialog[open]')&&!$('stScan'))return;if($('stScan'))document.querySelector('dialog[open]')?.close();
+    const v=d.v;if(PHONE_MAY.includes(d.a))act[d.a]();
+    else if(d.a==='scrub'&&Number.isFinite(v))nudge(Math.max(-60,Math.min(60,v)));
+    else if(d.a==='hit'&&Object.hasOwn(LOOKS.HITS,v))hit(v);
+    else if(d.a==='mix'&&Object.hasOwn(EDIT.MIXES,v))mix(v);
+    else if(d.a==='look'&&[...EDIT.GRADES,...LOOKS.LIST].some(([k])=>k===v))face(v);
+  }
 
   /* ---------- little pictures ----------
      Drawn by the game itself while nothing else is going on: one for each stretch of the timeline, and one for each look and edit. */
@@ -512,14 +569,15 @@ function makeStudio(app){
   const shotName=o=>{const s=ACTIONCAM.clean(o);return [ACTIONCAM.CAMERAS[s.camera].name,ACTIONCAM.lensName(s.camera,s.lens),ACTIONCAM.MOUNTS[s.mount].name].join(' · ');};
   let shown=-1;
   function options(){
+    const held=root.contains(document.activeElement)&&document.activeElement.closest('.tray')?document.activeElement:null, mark=held&&(held.id?'#'+held.id:[...held.attributes].filter(a=>/^data-/.test(a.name)&&!['data-pic','data-sure'].includes(a.name)).map(a=>`[${a.name}="${a.value}"]`).join(''));
     const i=here().i, c=edit.clips[i], fresh=shown!==i, kept={};shown=i;
     const aimed=c.look[0]||c.look[1], more=`${aimed?'<button data-aim="1">Reset aim</button>':''}${edit.clips.length>1?'<button data-all="1">Use on all clips</button>':''}`;
     root.querySelectorAll('.tray [data-keep]').forEach(r=>{kept[r.dataset.keep]=r.scrollLeft;});
-    const trick=$('stTrick')?.value||0, face=LOOKS.has(edit)?edit.fx:edit.grade||'natural', crew=EDIT.CREW.includes(c.cam);
+    const trick=$('stTrick')?.value||0, now=LOOKS.has(edit)?edit.fx:edit.grade||'natural', crew=EDIT.CREW.includes(c.cam);
     $('stLib').innerHTML=`<section data-tab="tricks"><h3>One-tap edits</h3><div class="cards" data-keep="mixes">${Object.entries(EDIT.MIXES).map(([k,[n]])=>card('data-mix',k,n)).join('')}</div>
         <h3 class="next">One trick</h3><div class="stChips" data-keep="trick"><select id="stTrick" aria-label="Trick to film" ${tricks.length?'':'disabled'}>${tricks.map((k,i)=>`<option value="${i}">${app.esc(k.name)} · ${clock(k.off)}</option>`).join('')||'<option>No jumps or rails on this line</option>'}</select>
         ${tricks.length?'<button data-do="clip">Make a clip</button><button data-do="shoot">Photos</button>':''}<button data-do="study" id="stStudy">Analyze</button></div></section>
-      <section data-tab="look"><h3>Looks</h3><div class="cards" data-keep="looks">${[...EDIT.GRADES,...LOOKS.LIST.slice(1)].map(([k,n])=>card('data-face',k,n,k===face)).join('')}</div>
+      <section data-tab="look"><h3>Looks</h3><div class="cards" data-keep="looks">${[...EDIT.GRADES,...LOOKS.LIST.slice(1)].map(([k,n])=>card('data-face',k,n,k===now)).join('')}</div>
         ${LOOKS.has(edit)?`<label class="slide"><span>Strength</span><input type="range" id="stAmount" min="20" max="100" value="${Math.round((edit.fxAmount??1)*100)}"><output>${Math.round((edit.fxAmount??1)*100)}%</output></label>`:pick('Background',[['sharp','Sharp'],['soft','Blurred']],edit.soft?'soft':'sharp')}</section>
       <section data-tab="fx"><h3>Effects</h3><div class="stChips hitters" data-keep="hitters">${Object.entries(LOOKS.HITS).map(([k,h])=>`<button data-hit="${k}">${h.name}</button>`).join('')}</div>
         <div class="stChips" data-keep="strikes"><button data-do="unhit" id="stUnhit" hidden></button><span class="lead"><b id="stLast">${LOOKS.HITS[lastHit].name}</b> on every</span><button data-strike="off">take-off</button><button data-strike="land">landing</button><button data-strike="best">grab</button></div>
@@ -541,6 +599,7 @@ function makeStudio(app){
     wireFilmer(c);
     $('stTitle').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
     wire360();
+    if(mark)(root.querySelector('.tray '+mark)||root.querySelector('.tray .pages [aria-pressed=true]'))?.focus({preventScroll:true});
     let typed=false;
     $('stTitle').oninput=e=>{const v=e.target.value;if(!typed){typed=true;change(()=>{edit.title=v;});}else{edit.title=v;take.edit=edit;store(true);refresh();}};
   }
@@ -710,14 +769,15 @@ function makeStudio(app){
     $('ghostHelp').textContent=peers.length?'Cyan rider at the same downhill distance. Preview only.':'Record another run on this mountain to compare.';
     root.classList.toggle('has360',!!x.rider?.selfie?.on);if(!x.rider?.selfie?.on&&tab==='selfie')tab='';
     fit();tricks=W().film(x,{step,drawn,fps:()=>playing&&!busy&&!loop?EDIT.shutter(edit).fps:0})||[];
-    say('');parts();show(tab&&tab!=='study'?tab:x.rider?.selfie?.on?'selfie':tricks.length?'tricks':'camera');refresh();portraits();
+    app.phones?.()?.edit?.({state:tellPhone,command:phoned});
+    say('');parts();show(tab&&tab!=='study'?tab:x.rider?.selfie?.on?'selfie':'tricks');refresh();portraits();
   }
   async function open(id){
     await ready;if(document.body.dataset.view!=='replay'||!W())return;
     if(!takes.length){app.leave();return;}
     if(!take)await load(takes.find(x=>x.id===id)||takes[0]);
   }
-  function close(){wanted=null;if(!take)return;panel.hide();busy?.stop();stop();clearTimeout(developing);wantedPics.clear();facing=[];take=edit=null;line=null;finish.canvas.hidden=true;enlarge(false);document.body.classList.remove('stTv');clearTimeout(noteAt);W()?.film(null);root.innerHTML='';over.width=0;}
+  function close(){wanted=null;if(!take)return;panel.hide();busy?.stop();stop();clearInterval(padTimer);app.phones?.()?.edit?.(null);clearTimeout(developing);wantedPics.clear();facing=[];take=edit=null;line=null;finish.canvas.hidden=true;enlarge(false);document.body.classList.remove('stTv');clearTimeout(noteAt);W()?.film(null);root.innerHTML='';over.width=0;}
 
   /* ---------- photos ---------- */
   /* Takes one picture. The half second before it is played first, so the snow in the air and the swing of the clothes are right.
@@ -824,15 +884,20 @@ function makeStudio(app){
     given(file,share);
   }
 
+  const WAYS={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Enter:'ok',GoBack:'back',BrowserBack:'back',XF86Back:'back'}, BACK=new Set([10009,461]); // the back key of Samsung and LG remotes
   addEventListener('keydown',e=>{
-    if(!take||busy||filming||document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.altKey||e.target.matches?.('input,select'))return;
-    const go_={ArrowLeft:-.1,ArrowRight:.1}[e.code];
-    if(e.code==='Space'){if(e.target.matches?.('button')&&e.target.id!=='stPlay')return;e.preventDefault();if(!e.repeat)playing?stop():play();}
-    else if(go_){e.preventDefault();stop();go(t+go_*(e.shiftKey?10:1));}
-    else if(e.code==='KeyS')root.querySelector('[data-do=split]').click();
+    if(!take)return;const open=document.querySelector('dialog[open]'), typing=e.target.matches?.('input:not([type=range]),textarea'), way=WAYS[e.key]||(BACK.has(e.keyCode)?'back':'');
+    if(tv&&way&&!busy&&!(typing&&['left','right'].includes(way))&&!(way==='ok'&&(typing||e.target.matches?.('button,a')))){e.preventDefault();remote(way);return;}
+    if(busy||filming||open||e.altKey||typing)return;
+    if(e.metaKey||e.ctrlKey){if(e.code==='KeyZ'){e.preventDefault();e.shiftKey?act.redo():act.undo();}else if(e.code==='KeyY'){e.preventDefault();act.redo();}else if(e.code==='KeyK'||e.code==='KeyB'){e.preventDefault();act.split();}return;}
+    if(e.target.matches?.('select,input'))return;
+    const n=/^Digit([1-9])$/.exec(e.code)?.[1], kind=n&&Object.keys(LOOKS.HITS)[n-1], does={KeyJ:()=>shuttle(-1),KeyK:stop,KeyL:()=>shuttle(1),ArrowLeft:()=>nudge(e.shiftKey?-1:-.1),ArrowRight:()=>nudge(e.shiftKey?1:.1),ArrowUp:act.prev,ArrowDown:act.next,
+      KeyS:act.split,KeyB:act.split,KeyQ:act.start,KeyW:act.end,Backspace:act.remove,Delete:act.remove,Equal:act.in,Minus:act.out,KeyZ:e.shiftKey?act.whole:act.undo,Home:()=>nudge(-1e6),End:()=>nudge(1e6)}[e.code];
+    if(e.code==='Space'){if(e.target.matches?.('button')&&e.target.id!=='stPlay')return;e.preventDefault();if(!e.repeat)act.play();}
+    else if(e.key==='?')shortcuts();
+    else if(kind)hit(kind);
+    else if(does){e.preventDefault();if(!e.repeat||/Arrow|Equal|Minus/.test(e.code))does();}
     else if(e.code==='Escape'&&document.body.classList.contains('stBig'))enlarge(false);
-    else if(e.code==='KeyZ')$('stUndo').click();
-    else if(e.code==='Backspace'||e.code==='Delete'){e.preventDefault();root.querySelector('[data-do=remove]').click();}
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();if(playing)stop();}});
   addEventListener('pagehide',flush);

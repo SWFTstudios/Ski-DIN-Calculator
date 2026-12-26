@@ -41,3 +41,9 @@ body.splitPanel #partyPanel{display:grid}
 /* Not wide enough for a panel at the side: it goes underneath */
 @media(max-width:899px){body.splitPanel #panes,body[data-view=ride].splitPanel #stage{right:0;bottom:48dvh;height:auto}#partyPanel{top:auto;left:0;width:auto;height:48dvh;padding:16px}}
 .menuPage h4{margin:8px 0 -8px;font-size:17px}.menuPage .row:has(#padCode){display:flex;gap:8px}.menuPage #padCode{flex:1;min-width:0;text-transform:uppercase}.menuPage #padCode::placeholder{text-transform:none}
+/* The Phone controller page in the ride menu. */
+#phonePage,.phoneScan{display:grid;gap:12px;justify-items:start}#phonePage p,.phoneScan p{margin:0}
+.phoneScan .scan{display:grid;grid-template-columns:minmax(150px,210px) minmax(0,1fr);gap:16px;align-items:center}.phoneScan .scan svg{display:block;width:100%;border-radius:8px}
+.phoneScan .code{font-size:24px;letter-spacing:.12em;color:#ceff29;user-select:all;-webkit-user-select:all}
+.pauseMenu button.inline{display:inline;width:auto;min-height:44px;padding:0 4px;border:0;background:none;color:#ceff29;text-decoration:underline;font:inherit;font-weight:700}
+.phoneOn #keyBar{display:none!important}
