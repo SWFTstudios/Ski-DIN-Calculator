@@ -22,8 +22,8 @@ for(const r of RESORTS){
   test(r.name+': the list, the map and the ground files belong together',async()=>{
     const m=await loadMap(r.id), pack=PACKS[r.id], bytes=f=>readFileSync(new URL('../public/'+f,import.meta.url)).length;
     assert.equal(m.lines.length,r.trails.length);assert.ok(m.contours.length>10&&m.lifts.length>5);
-    assert.equal(pack.map,bytes(`maps/${r.id}.js`),'run node tools/pack.mjs');assert.deepEqual(Object.keys(pack.land),r.trails.map(t=>t[0]));
-    assert.equal(trailsOf(r.id).flatMap(g=>g[1]).length,r.trails.length);
+    assert.equal(pack.map,bytes(`maps/${r.id}.js`),'run node tools/pack.mjs');assert.deepEqual(Object.keys(pack.land).filter(k=>!RUNS[k].open),r.trails.map(t=>t[0]));
+    assert.equal(trailsOf(r.id).flatMap(g=>g[1]).filter(([k])=>!RUNS[k].open).length,r.trails.length);
     for(const t of r.trails){
       assert.match(t[0],/^[a-z0-9]{1,20}$/);assert.equal(mountainOf(t[0]),r.id);assert.equal(pack.land[t[0]],bytes(`land/${t[0]}.js`),t[0]);
       assert.ok(RUNS[t[0]].credit.includes('OpenStreetMap')&&RUNS[t[0]].credit.includes('Meta'));

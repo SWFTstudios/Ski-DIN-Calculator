@@ -38,3 +38,15 @@ Park City `UT_Central_QL1_B1_2018,UT_FEMAHQ_2018_D18` (the statewide survey has 
 ## Going live
 
 The ground does not fit in the Worker, so it is one file per resort in the `laps-clips` bucket. **Before** deploying, run `node tools/pack.mjs --upload`. File names carry a fingerprint, so this never touches what the live game reads.
+
+## Free roam
+
+One piece of ground for the whole mountain, with no edges: `public/land/<prefix>roam.js`. Copper has one.
+
+    python3 tools/roam.py <id>      # ground, tree cover, trails, links and lifts, about 550 KB
+    node tools/pack.mjs
+    node --test test/roam.test.mjs
+
+Then add the resort to `ROAM` in `public/course.js`, with the trail you start on. `public/roam.js` is the ground, the trees, the side hits and which way is down. `public/roamview.js` draws what is near you.
+A rider there carries `base`, the way down from where they are, and `turn` is measured from it. Trees and side hits come from whole-number hashes, so every phone has the same ones.
+Split screen leaves free roam out, because the mountain is built round one rider.
