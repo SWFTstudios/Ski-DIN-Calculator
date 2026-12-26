@@ -23,6 +23,7 @@ One entry and one command. It takes one to two minutes, or about five for one as
 | `east` | Optional, for two hills whose lifts share names: `{"of": <longitude>, "side": "Bear Mountain"}` puts every lift that starts east of that line in that part |
 | `foot` | Optional: the sign at the bottom of each side |
 | `skip` | Optional: names to leave out |
+| `add` | Optional: parks the map doesn't draw, each with `name`, `level` (`green`, `blue`, `black`, `double`), `size`, `line` (longitude, latitude, top first) and, if you want to choose it, `id`. Put its name and size in `parks` too |
 
 Projects that cover other resorts, checked in December 2026: Breckenridge, Keystone, Vail, Winter Park `CO_Central_Western_2016`; Snowmass, Buttermilk, Steamboat `CO_CONMGaps_D24`; Telluride `CO_SanLuisJuanMiguel_2020_D20`;
 Park City `UT_Central_QL1_B1_2018,UT_FEMAHQ_2018_D18` (the statewide survey has a hole there); Alta and Snowbird `UT_StatewideNCentral_2020_A20` (not tried); Jackson Hole `WY_GrandTetonNP_D22`; Palisades Tahoe, Northstar, Heavenly `CA_SierraNevada_B22`; Big Sky `MT_Statewide_Phase4_B22`; Sun Valley `ID_SouthernGaps_D23`; Killington, Stowe `VT_Statewide_A23`; Big Bear `CA_SoCal_Wildfires_B1_2018`.
@@ -32,7 +33,7 @@ Park City `UT_Central_QL1_B1_2018,UT_FEMAHQ_2018_D18` (the statewide survey has 
 - Reads trails and lifts from OpenStreetMap (by way of Overture Maps) and strings pieces with the same name together from top to bottom.
 - Measures the ground along each trail, and how far apart the trees stand.
 - Leaves out trails with a cliff, an uphill stretch, or almost no drop. They stay on the map as thin grey lines.
-- Sets out jumps, rails, moguls, pipes and powder. A park gets the features that suit its size and that the hill's own speed carries you over. They are ours, not the resort's.
+- Sets out jumps, rails, moguls, pipes and powder. A park gets the features that suit its size and that the hill's own speed carries you over. They are ours, not the resort's. A park laid out by hand in `tools/venues.mjs` gets exactly that instead. See `contest-parks.md`.
 - Rides every trail on skis and a board, from three starting places, and takes out any that fails. Then it joins trails down to the base and rides those too.
 
 ## Going live
