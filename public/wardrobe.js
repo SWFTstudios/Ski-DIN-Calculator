@@ -43,7 +43,7 @@ const WARDROBE = (() => {
   // Only things that exist. Anything else in a saved or shared rider is dropped.
   const clean = w => { const o = {}; if (!w || typeof w !== 'object') return o;
     for (const [k, s] of Object.entries(SLOTS)) if (typeof w[k] === 'string' && Object.hasOwn(s.items, w[k])) o[k] = w[k];
-    for (const k of ['deck', 'lens', 'mitts', 'trim', 'mask']) if (HEX.test(w[k])) o[k] = w[k];
+    for (const k of ['deck', 'ink', 'lens', 'frame', 'strap', 'mitts', 'second', 'trim', 'mask']) if (HEX.test(w[k])) o[k] = w[k];
     if (Array.isArray(w.extras)) o.extras = Object.keys(EXTRAS).filter(k => w.extras.includes(k));
     return o; };
   const kit = id => ({ ...BASE, ...(Object.hasOwn(KITS, id) ? KITS[id] : KITS.plain) });
