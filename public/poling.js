@@ -1,0 +1,54 @@
+/* How a skier gets going with poles and skating. Numbers only, no pictures: freeride.js runs the clock and rider.js draws the result.
+   A pole works because its tip stays put. It goes in beside the boots, bites, and you pull yourself up to it and push yourself past it. So
+   the tip is pinned to one spot on the snow (`pinL`, `pinR`: metres ahead of the boots) and the hands go wherever a pole of that length
+   lets them. From a stop the tips go in behind the boots, already leaning, because there is no speed yet to carry you over them.
+   The stomach folds first, then the shoulders pull, and the arms straighten last. On the way back up the legs and hips stand tall again. */
+const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,t)=>a+(b-a)*t, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
+export const DRIVE=.44; // the part of each stroke the poles can be in the snow. The rest swings them forward again
+const LEN=1.175, FRONT=.12, BACK=-1.22, OUT=-9; // pole length of a rider 1.78 m tall, and how far ahead and behind the boots the tips work
+const turn=x=>((x%1)+1)%1;
+export const stroke=(phase,half=0)=>turn((phase-pi/2)/(2*pi)+half); // 0 as the poles go in
+const spell=(p,rate)=>2*pi/Math.max(3,rate); // seconds for one whole stroke
+// Where the tips go in: far enough ahead that you finish the push with them well behind you, never further than you can reach.
+export const aim=(v,rate)=>{const t=DRIVE*spell(0,rate);return clamp(v*t+1.6*t*t+BACK+.1,-.5,FRONT);};
+/* Moves the pins on by one step of the ride. Call after the clock has moved from `was` to p.phase. */
+export function pin(p,was,rate,dt,on){
+  for(const [k,half] of [['pinL',0],['pinR',.5]]){
+    if(!on){p[k]=OUT;continue;}
+    p[k]=stroke(p.phase,half)<stroke(was,half)?aim(p.v,rate):Math.max(OUT,p[k]-p.v*dt);
+  }
+}
+// Hands on a planted pole: up by the chin as it goes in, down past the hip as it comes out. Metres from the snow and ahead of the boots.
+const onPole=(tip,deep)=>{const q=clamp((FRONT-tip)/(FRONT-BACK)), y=mix(1.13,.76,q**.8), up=y-deep;return [y,tip+Math.sqrt(LEN*LEN-up*up)];};
+// The way back: hands thrown behind, then low past the hips and up in front. Time, height, ahead, and how far the pole leans back.
+const HOME=[[0,.84,-.46,1.2],[.18,.86,-.42,1.2],[.55,.86,.1,.98],[.84,1.08,.44,.66]];
+function home(r,end){
+  const k=[...HOME,[1,...end]];let i=0;while(i<k.length-2&&r>k[i+1][0])i++;
+  const a=k[i], b=k[i+1], w=b[0]-a[0], t=clamp((r-a[0])/w), slope=(j,n)=>j<=0||j>=k.length-1?0:(k[j+1][n]-k[j-1][n])/(k[j+1][0]-k[j-1][0]);
+  return [1,2,3].map(n=>{const t2=t*t,t3=t2*t;return (2*t3-3*t2+1)*a[n]+(t3-2*t2+t)*w*slope(i,n)+(3*t2-2*t3)*b[n]+(t3-t2)*w*slope(i+1,n);});
+}
+/* One arm at one moment: {y,z} of the hand, {ty,tz} of the pole tip and `on`, how firmly it is in the snow.
+   `deep` is the height the tip stops at: a little into firm snow, and held up by its basket in powder. */
+export function arm(u,tip,v,rate,deep){
+  const go=aim(v,rate), [py,pz]=onPole(go,deep), [y1,z1,lean]=home((u-DRIVE)/(1-DRIVE),[py,pz,Math.asin(clamp((pz-go)/LEN,-1,1))]);
+  const on=u<DRIVE+.05&&tip>OUT+1?ease((tip-BACK)/.14+.5)*ease((DRIVE+.05-u)/.06):0;
+  let y=y1, z=z1, ty=y1-LEN*Math.cos(lean), tz=z1-LEN*Math.sin(lean);
+  if(on){const [a,b]=onPole(clamp(tip,BACK-.1,FRONT),deep);y=mix(y,a,on);z=mix(z,b,on);ty=mix(ty,deep,on);tz=mix(tz,tip,on);}
+  return {y,z,ty,tz,on};
+}
+// How far the body is folded onto the poles, 0 standing tall to 1. It leads the arms going down and is back up before the next plant.
+export const crunch=u=>u<DRIVE?ease(u/(DRIVE*.72)):1-ease((u-DRIVE*1.12)/((1-DRIVE)*.72));
+// Tall and tipped forward from the ankles, just before and as the poles go in.
+export const tall=u=>Math.max(ease((u-.8)/.17),1-ease(u/.12));
+
+/* Skating. Each ski lands under you, carries you while you are over it, then pushes out off its inside edge and comes home through the
+   air. `w` is how far that leg is through its own turn: 0 as it lands. The poles go in as the left ski lands, one push for every two skis. */
+const HOLD=.6, SPREAD=.36;
+export function leg(w,v,rate){
+  w=turn(w);
+  const down=w<HOLD, a=clamp(w/HOLD), b=clamp((w-HOLD)/(1-HOLD)), back=ease(b), lift=down?0:Math.sin(pi*b)**.8;
+  // The ski slides the way it points, so how far it opens follows from how fast you go: wide off the mark, narrow at speed.
+  const open=clamp(Math.atan(.75*SPREAD/(Math.max(.1,v)*HOLD*spell(0,rate))),.15,.36), drive=down?ease((a-.4)/.5):1-ease(b*3);
+  return {x:down?SPREAD*a:SPREAD*(1-back),z:down?mix(.12,-.22,a):mix(-.22,.12,back),lift:.13*lift,yaw:open,edge:drive,load:down?Math.sin(pi*a):0,pitch:.05*lift};
+}
+export const over=u=>Math.cos(2*pi*(u-.14)); // which ski carries you: +1 the left, -1 the right
