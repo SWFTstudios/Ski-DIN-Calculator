@@ -16,3 +16,8 @@ test('Every script the game loads is served by the Worker and kept in the offlin
     assert.ok(sw.includes(`'/${name}'`),`sw.js does not keep ${name}`);assert.ok(worker.includes(`'/${name}': [`)&&worker.includes(`from '../public/${name}'`),`src/worker.js does not serve ${name}`);
   }
 });
+// A lost import passes every other test, and then Cloudflare refuses the whole Worker.
+test('Everything the Worker serves is imported',()=>{
+  const worker=readFileSync(new URL('../src/worker.js',import.meta.url),'utf8'),has=new Set([...worker.matchAll(/^import (\w+) from/gm)].map(m=>m[1])),served=[...worker.matchAll(/'(\/[^']*)': \[(\w+),/g)];
+  assert.ok(served.length>100);assert.deepEqual(served.filter(m=>!has.has(m[2])).map(m=>m[1]),[]);
+});

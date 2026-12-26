@@ -73,17 +73,19 @@ const LINK=(()=>{
      so it only ever connects on the same network. If it can't, everything keeps going the long way round. */
   const can=()=>typeof RTCPeerConnection!=='undefined';
   const ready=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const t=setTimeout(ok,1500);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok();}});});
-  async function call(send){ // on the phone
+  async function call(send,hear){ // on the phone
     const pc=new RTCPeerConnection({iceServers:[]}), line=pc.createDataChannel('pads',{ordered:false,maxRetransmits:0});
+    line.onmessage=m=>{try{hear?.(JSON.parse(m.data));}catch{}};
     await pc.setLocalDescription(await pc.createOffer());await ready(pc);send({rtc:pc.localDescription.sdp});
     return {get open(){return line.readyState==='open';},send:b=>{if(line.readyState==='open'&&line.bufferedAmount<2000)line.send(b);},
       answer:sdp=>pc.setRemoteDescription({type:'answer',sdp}).catch(()=>{}),close:()=>pc.close()};
   }
   async function answer(sdp,send,hear){ // on the screen
-    const pc=new RTCPeerConnection({iceServers:[]});
-    pc.ondatachannel=e=>{e.channel.binaryType='arraybuffer';e.channel.onmessage=m=>hear(m.data);};
+    const pc=new RTCPeerConnection({iceServers:[]});let back=null;
+    pc.ondatachannel=e=>{back=e.channel;e.channel.binaryType='arraybuffer';e.channel.onmessage=m=>hear(m.data);};
     await pc.setRemoteDescription({type:'offer',sdp});await pc.setLocalDescription(await pc.createAnswer());await ready(pc);send({rtc:pc.localDescription.sdp});
-    return {close:()=>pc.close()};
+    // Says something back to the phone. False when the line is not open, so it can go through the server instead.
+    return {tell:d=>{if(back?.readyState!=='open')return false;if(back.bufferedAmount<2000)back.send(JSON.stringify(d));return true;},close:()=>pc.close()};
   }
   const tidy=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6), good=c=>/^[A-HJKMNP-Z2-9]{6}$/.test(c);
   const key=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');

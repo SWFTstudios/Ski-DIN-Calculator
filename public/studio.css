@@ -169,3 +169,20 @@ body.stBig[data-view=replay]{--desk:calc(var(--clip) + 104px + var(--foot))!impo
 .shotBig{display:block;width:auto!important;max-width:100%;max-height:62dvh;margin:0 auto 8px;border-radius:8px}
 #sheet .row:has(#stKeep){flex-wrap:wrap}#sheet .row:has(#stKeep)>*{flex:1 1 auto;white-space:nowrap;text-align:center}
 #rec #poleHand{font-variant-numeric:tabular-nums}
+
+/* The storyboard: cards for the shots of a film, and the strip on the ride screen while you ride one. */
+.sb{display:grid;gap:14px;align-content:start}.sb :is(h2,h3,p){margin:0}.sb fieldset{border:0;margin:0;padding:0;min-width:0}.sb legend,.sb label{font-weight:600;font-size:14px;padding:0}.sb legend{margin-bottom:6px}
+.sb label{display:grid;gap:6px}.sb :is(input,select){width:100%;min-height:48px;font-size:16px}.sb .row{display:flex;gap:10px;margin:0}.sb .row button{flex:1;min-height:50px}
+.sbTop{display:flex;align-items:center;gap:8px}.sbTop button{flex:none;width:44px;min-height:44px;padding:0;font-size:24px}.sbTop input{flex:1;font-weight:700;font-size:20px}
+.sbPlans{display:grid;gap:10px}.sbPlans button{display:grid;grid-template-columns:1fr auto;gap:2px 12px;text-align:left;padding:12px 16px;min-height:64px}.sbPlans b{font-size:17px}.sbPlans small{grid-row:2;font-weight:400;color:var(--soft);font-size:14px}.sbPlans i{grid-area:1/2/3;align-self:center;font-style:normal;font-size:14px;color:var(--soft)}
+.sbCards,.sbFilms{list-style:none;margin:0;padding:0;display:grid;gap:8px}.sbFilms button{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;min-height:52px}.sbFilms small{color:var(--soft);font-weight:400}
+.sbCards button{width:100%;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;text-align:left;padding:8px}.sbCards b,.sbCards small{display:block}.sbCards small{color:var(--soft);font-weight:400;font-size:14px;line-height:1.35}
+.sbCards .pic{width:96px;aspect-ratio:16/9;border-radius:6px;display:grid;place-items:center;font-size:22px;font-weight:800;background:var(--pale) center/cover;border:1px dashed var(--line)}.sbCards .done .pic{border-style:solid}.sbCards .pic[style]{color:#fff;text-shadow:0 1px 6px #000}
+.sbChips{display:flex;flex-wrap:wrap;gap:6px}.sbChips button{min-height:44px;padding:6px 14px;font-size:15px}.sbChips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sbWhere{display:flex;align-items:center;justify-content:space-between;gap:12px}.sbWhere small{display:block;color:var(--soft)}
+@media(min-width:700px){#sheet:has(.sb){max-width:640px;margin:auto;border-radius:12px}}
+#shotBar{position:absolute;z-index:3;top:calc(var(--safe,0px) + 116px);left:max(12px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px;max-width:min(420px,calc(100vw - 150px));padding:6px 6px 6px 14px;border-radius:12px;background:#14181b;color:#fff}
+#shotBar[hidden]{display:none}#shotBar span{min-width:0}#shotBar b,#shotBar small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#shotBar small{color:#b9c2c8}#shotBar button{flex:none;min-height:44px;min-width:44px;padding:0 12px}#shotBar [data-stop]{background:none;border-color:transparent;color:#fff}
+@media(min-width:900px){#shotBar{top:150px;left:20px}}
+body:has(#shotBar:not([hidden])) #recWatch{display:none}
+@media(max-width:899px){#shotBar{gap:4px;padding:5px 5px 5px 12px}#shotBar b{white-space:normal;font-size:14px;line-height:1.15}#shotBar .main{font-size:15px}}
