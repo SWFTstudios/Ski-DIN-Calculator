@@ -49,7 +49,7 @@ export function mix(p,env){
 }
 
 /* The moments between two pictures. `was` is what `keep` saved from the last one. */
-export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor((p.stride||0)/Math.PI),fix:p.fix?.what||'',hop:p.hop||0});
+export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor((p.stride||0)/Math.PI),fix:p.fix?.what||'',hop:p.hop||0,pin:p.pinL??-9});
 export function events(was,p){
   if(!was)return [];
   const now=keep(p), out=[], slid=s=>s==='rail'||s==='box';
@@ -63,6 +63,7 @@ export function events(was,p){
     if(p.popped)out.push(['pop',clamp((p.vy||0)/5,.35,1)]);
   }
   if(now.foot&&was.foot&&now.step!==was.step)out.push(['step',p.run?.8:.5]);
+  if(!now.foot&&now.surface==='snow'&&now.pin>was.pin+.3)out.push(['step',.45]); // the poles bite
   if(was.fix&&!now.fix)out.push(['click',.7]);
   return out;
 }
