@@ -33,7 +33,7 @@ export function makeSplit(w){
     advance(p,w.course(),dt,r.board,r.o.poles);
     p.twoTap=p.surface==='air'&&p.held?doubleTap(p):'';
     animateRide(p,r,w.course());r.shadow.visible=false;
-    if(dt){w.effects(was,p,r);w.mark(p,r,q.mark,dt);}
+    if(dt){w.effects(was,p,r);w.breathe(dt,p,r);w.mark(p,r,q.mark,dt);}
   }
   function film(q,real,aspect){
     const {p,r,cam}=q, course=w.course(), x=r.root.position.x, tall=aspect<.8, steady=w.steady(), set=w.shake?.(), much=set===undefined?steady?0:1:strength(set);

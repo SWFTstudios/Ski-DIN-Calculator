@@ -19,7 +19,8 @@ button{min-height:48px;padding:0 18px;border:1px solid #58646b;border-radius:4px
 .thumbs i{grid-area:1/1;display:grid;place-items:center;width:42%;height:42%;border-radius:50%;background:#eef1f2;color:#0b0e0f;font-style:normal;font-weight:700;pointer-events:none;z-index:1;translate:calc(var(--ox,0)*var(--d)) calc(var(--oy,0)*var(--d))}#hop i{background:var(--c)}
 .thumbs b{position:absolute;left:0;right:0;font-size:14px;color:#c3ccd2;pointer-events:none}.thumbs b:first-child{top:8%}.thumbs b:last-child{bottom:8%}
 /* The camera pad: above the sticks held upright, between them held sideways */
-#mid{grid-area:mid;align-self:stretch;justify-self:stretch;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;min-height:0}
+#mid{grid-area:mid;align-self:stretch;justify-self:stretch;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;min-height:0}#track{grid-row:2}#views{grid-row:3}
+#wipe{grid-row:1;min-height:44px;border-radius:10px;background:#151b1d;color:#b4bfc5;font-size:14px;touch-action:none}#wipe.on{border-color:var(--c)}#wipe.done{background:var(--c);color:#0b0e0f}
 #track{display:grid;place-items:center;border:1px solid #58646b;border-radius:10px;background:#151b1d;touch-action:none;color:#b4bfc5;font-size:14px;text-align:center;min-height:0;overflow:hidden}#track p{padding:6px;pointer-events:none}#track.on{border-color:var(--c)}
 #views{display:flex;flex-wrap:wrap;gap:6px}#views button{flex:1 1 auto;min-height:44px;padding:0 8px;font-size:15px}#views [aria-pressed=true],.feel [aria-pressed=true]{background:#eef1f2;border-color:#eef1f2;color:#0b0e0f}
 /* Calibration sits where the camera pad was, so the sticks stay exactly where they are in play */

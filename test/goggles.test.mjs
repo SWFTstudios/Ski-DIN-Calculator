@@ -15,9 +15,18 @@ test('Every lens color gives a tint you can still see through',()=>{
   for(const hex of all){
     const t=tintOf(hex), through=t.toArray().map(c=>c**.1); // the middle of the lens
     assert.ok(t.toArray().every(c=>c>0&&c<=1),hex);
-    if(hex!=='#000000')assert.ok(Math.max(...t.toArray())>.999,hex);
     assert.ok(Math.min(...through)>.65,hex+' is too strong');
   }
+});
+test('What you see through a lens is the color of that lens, about as strongly for every color, and dark glass is darker',()=>{
+  const hsl={}, own={};
+  for(const hex of ['#ff7a1f','#e33b2f','#a0389a','#4aa3d8','#58b04a','#e8b23a']){
+    const t=tintOf(hex).toArray();new T.Color(...t).getHSL(hsl,T.LinearSRGBColorSpace);new T.Color(hex).getHSL(own,T.LinearSRGBColorSpace);
+    assert.ok(Math.abs((hsl.h-own.h+1.5)%1-.5)<.06,hex+' looks like another color');
+    const seen=t.map(c=>c**.1);assert.ok(Math.max(...seen)>.99&&Math.min(...seen)<.75,hex+' is too faint');
+  }
+  assert.ok(Math.min(...tintOf('#c9ced2').toArray().map(c=>c**.1))>.95,'silver is nearly clear');
+  assert.ok(Math.max(...tintOf('#24282c').toArray().map(c=>c**.1))<.8,'smoke is dark');
 });
 test('The tint keeps the color of the lens, and an odd value falls back to the default',()=>{
   const [r,,b]=tintOf('#4aa3d8').toArray();assert.ok(b>r);
