@@ -109,7 +109,7 @@ function* build(b, { ground, dark }, all, live) {
         sign(p.name, Math.min(g + 1.2, 11), 1.15, '#1c2433', 0, Y + rise * .3, z + 1.05); bulbs(w, H - .1, d / 2 + 1.28, .9);
         for (const x of [-w * .36, w * .36]) at(x, H + 1, d * .24, -pi / 2, () => { box(wall, p.col, d * .3, 2, 2.4, 0, .4, 0); at(d * .15, -.4, 0, pi / 2, () => windows(2.6, 1, -.8, 0)); roof(d * .3, 2.4, 1.4, .8, .4, wall, p.col, p.roof, .22); });
         box('stone', S.stone, 1.9, top + 1.4, 1.6, -w * .3, (top + 1.4) / 2, -d * .16); box('snow', '#f5f8fd', 1.8, .22, 1.5, -w * .3, top + 1.5, -d * .16);
-      } else { door(0, d / 2); sign(p.name, w * .6, .9, '#1c2433', 0, H + .35, d / 2 + .14); bulbs(w, H - .1, d / 2 + 1.28); box('stone', S.stone, 1.2, top + 1, 1.2, w * .32, (top + 1) / 2, 0); }
+      } else { door(0, d / 2); sign(p.name, w * .5, .8, '#1c2433', 0, H - 1.3 * pitch + .5, d / 2 + 1.5); bulbs(w, H - .1, d / 2 + 1.28); box('stone', S.stone, 1.2, top + 1, 1.2, w * .32, (top + 1) / 2, 0); }
       if (p.deck) { const y = f > 1 ? .5 : .22, D = p.deck, z = d / 2 + D / 2; box('wood', '#9a7450', w - 1, .16, D, 0, y - .08, z); box('plain', trims, w - 1, y + 1, .14, 0, y / 2 - .6, z + D / 2 - .06); for (let k = 0; k < 3; k++) box('wood', '#8a6646', 5, .14, .4, 0, y - .1 - k * .16, z + D / 2 + .2 + k * .36);
         if (f > 1) for (const k of [-1, 1]) { const from = 2.8, to = w / 2 - .6, n = Math.ceil((to - from) / 2); for (let i = 0; i <= n; i++) { const x = k * (from + (to - from) * i / n); box('plain', trims, .12, 1.05, .12, x, y + .5, z + D / 2 - .1); if (i % 2) dot(amber, .09, x, y + 1.12, z + D / 2 - .1); } for (const h of [.4, .7, 1.02]) box('plain', trims, to - from, .06, .07, k * (from + to) / 2, y + h, z + D / 2 - .1); } }
       glow(0, d / 2 + 7, w * .5, '#c98a45'); glow(0, d / 2 + 2, w * .32, '#d99a50');
@@ -128,6 +128,7 @@ function* build(b, { ground, dark }, all, live) {
     gondola(p) { // the station: open at the front, with cabins going round inside
       for (const x of [-4.9, 4.9]) { box('stone', S.stone, 1.1, 4.6, 14, x, .8, 0); box(S.wall, p.col, .5, 3, 14, x, 4.4, 0); } box('stone', S.stone, 10, 7, .8, 0, 2.4, -6.6); box('plain', '#5d646d', 10, .2, 14, 0, .1, 0); roof(11, 14.4, 5.7, .22, 1.2, S.wall, p.col, p.roof);
       box('plain', IRON, 5.6, .5, 11, 0, 5.1, .6); for (const [x, z, c] of [[-2.2, 5, '#c8372a'], [2.2, 3, '#f0f2f4'], [-2.2, .4, '#1d5fb8'], [2.2, -1.8, '#c8372a']]) { rod('plain', IRON, .06, 2, x, 4, z); box('plain', c, 1.7, .8, 1.9, x, 1.05, z); box('pane', '#33475c', 1.62, 1.15, 1.82, x, 2, z); box('plain', c, 1.7, .3, 1.9, x, 2.7, z); for (const k of [-.8, .8]) box('plain', c, .08, 1.2, 1.9, x + k, 2, z); skis(x + .5, .6, z + 1.05, x * 3 + z, 0); }
+      for (const x of [-5.17, 5.17]) for (let z = -5; z <= 5; z += 2.5) { box('plain', trims, .06, 1.75, 1.7, x, 4.4, z); box('lit', amber.clone().multiplyScalar(.7), .1, 1.45, 1.4, x, 4.4, z); }
       sign('GONDOLA', 6.4, 1, '#1c2433', 0, 6.3, 8.1 - .7); for (let x = -4; x <= 4; x += 2) box('lit', amber, 1.2, .1, .3, x, 5.6, 6); glow(0, 9, 7, '#b88a50');
     },
     tower(p) {
