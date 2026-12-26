@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {mix,events,keep,snowUnder} from '../public/sound.js';
+import {mix,events,keep,snowUnder,song} from '../public/sound.js';
 import {spawn,advance,pop,loadPad,release} from '../public/freeride.js';
+import {BEAT} from '../public/village.js';
 import {plainSlope} from '../public/course.js';
 const env={down:.3,off:-9,snow:'auto',indoor:false}, hill=plainSlope(10);
 const at=(o,e={})=>mix({...spawn(hill,50,0),...o},{...env,...e});
@@ -48,4 +49,8 @@ test('Edge pitch follows load and a pop off steel rings just once',()=>{
   assert.ok(events(rail,air)[0][1]>events(rail,{...air,popped:false})[0][1]);
   assert.deepEqual(events(keep(air),air),[]);
   assert.deepEqual(events(keep({surface:'box',rail:{box:true}}),{surface:'snow',v:8}).map(x=>x[0]),['boxOff']);
+});
+test('The music at the lodge is only there near it, keeps to the beat of the lights, and never clips',()=>{
+  assert.equal(at({v:3}).party,0);assert.equal(at({v:3},{party:{near:.4,pan:-.5}}).party,.4);assert.equal(at({v:3},{fire:{near:.2,pan:0}}).fire,.2);
+  const a=song(8000);assert.equal(a.length,Math.round(BEAT*32*8000));let top=0;for(const v of a){assert.ok(Number.isFinite(v));top=Math.max(top,Math.abs(v));}assert.ok(top>.3&&top<1);
 });
