@@ -11,12 +11,12 @@ const FILMER = (() => {
      speed: as fast as they dare, m/s. push: how hard they can speed up or brake, m/s². late: seconds before they react.
      eye: how quickly the lens finds you again (higher is better). round: how far round you they can ride. ang, dist, high: where they like to be. */
   const WHO = {
-    rookie: { name: 'First-timer', about: 'Phone in one hand, hangs back, shaky. Waits at the bottom of anything big.', gear: 'phone', air: .35, beside: .75, speed: 12, push: 4, late: .35, eye: 4.2, shake: 2.1, round: 45, ang: 16, dist: 6.5, high: 1.45 },
-    buddy: { name: 'Your buddy', about: 'Rides with you every day. Follows small jumps, goes round big ones.', gear: 'pole', air: .85, beside: 1.7, speed: 19, push: 6, late: .2, eye: 6.5, shake: 1.1, round: 95, ang: 24, dist: 4.8, high: 1.15 },
-    pro: { name: 'Park filmer', about: 'Close, low and smooth. Hits most jumps right behind you.', gear: 'gimbal', air: 1.45, beside: 2.6, speed: 27, push: 9, late: .08, eye: 10, shake: .55, round: 136, ang: 26, dist: 3.9, high: .85 },
+    rookie: { name: 'First-timer', about: 'Phone in one hand, hangs back, shaky. Waits at the bottom of anything big.', gear: 'phone', air: .4, beside: .9, speed: 16, push: 5, late: .35, eye: 4.2, shake: 2.1, round: 45, ang: 16, dist: 6.5, high: 1.45 },
+    buddy: { name: 'Your buddy', about: 'Rides with you every day. Follows small jumps, goes round big ones.', gear: 'pole', air: 1.15, beside: 2, speed: 20, push: 6, late: .2, eye: 6.5, shake: 1.1, round: 95, ang: 24, dist: 4.8, high: 1.15 },
+    pro: { name: 'Park filmer', about: 'Close, low and smooth. Hits most jumps right behind you.', gear: 'gimbal', air: 1.6, beside: 2.8, speed: 27, push: 9, late: .08, eye: 10, shake: .55, round: 136, ang: 26, dist: 3.9, high: .85 },
     legend: { name: 'Follow-cam legend', about: 'In the air with you, almost close enough to touch. Only the very biggest are too much.', gear: 'pole', air: 2.1, beside: 3.4, speed: 34, push: 12, late: .03, eye: 14, shake: .5, round: 150, ang: 32, dist: 3.1, high: .8 },
-    oldie: { name: 'Old-school', about: 'Tape camcorder, quick zooms, stands by the rail and shouts.', gear: 'camcorder', air: .5, beside: 1.1, speed: 18, push: 6, late: .18, eye: 5.5, shake: 1.4, round: 80, ang: 30, dist: 4.4, high: .95, punch: true },
-    tech: { name: '360 crew', about: '360° camera on a three metre pole. Floats round you and the horizon stays level.', gear: 'cam360', air: 1, beside: 2.2, speed: 22, push: 7, late: .12, eye: 12, shake: .8, round: 120, ang: 34, dist: 4, high: 2.1 }
+    oldie: { name: 'Old-school', about: 'Tape camcorder, quick zooms, stands by the rail and shouts.', gear: 'camcorder', air: .5, beside: 1.1, speed: 20, push: 6, late: .18, eye: 5.5, shake: 1.4, round: 80, ang: 30, dist: 4.4, high: .95, punch: true },
+    tech: { name: '360 crew', about: '360° camera on a three metre pole. Floats round you and the horizon stays level.', gear: 'cam360', air: 1.2, beside: 2.4, speed: 22, push: 7, late: .12, eye: 12, shake: .8, round: 120, ang: 34, dist: 4, high: 2.1 }
   };
   // tight, wide: the lens from fully zoomed in to fully out, degrees up and down in a wide picture. reach: the highest they can hold it above the snow.
   const GEAR = {
