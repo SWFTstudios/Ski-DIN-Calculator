@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn,advance,loadPad,release,gesture} from '../public/freeride.js';
+import {trickName,spawn,advance,loadPad,release,gesture} from '../public/freeride.js';
 import {plainSlope} from '../public/course.js';
 import lib from '../public/keys.js';
 const JUMP={kind:'jump',name:'Big',s:120,x:0,h:3.2,angle:28,table:14,land:34,width:7,step:14};
@@ -17,7 +17,7 @@ function hit(o,stick,air=()=>{},seen=()=>{}){
   assert.equal(p.surface,'air');until(p,park,()=>{if(p.surface==='air'){air(p,p.airTime);seen(p);}return p.surface!=='air';});return p;
 }
 test('A stick already held back or forward at the pop goes straight into the flip',()=>{
-  for(const level of ['intermediate','advanced'])for(const board of [false,true])for(const way of [-1,1]){
+  for(const level of ['beginner','intermediate','advanced'])for(const board of [false,true])for(const way of [-1,1]){
     let early=0;
     const p=hit({level,board},(p)=>{p.gas=way;},(p,t)=>{if(t<=.2)early=p.pitch;p.gas=Math.abs(p.pitch)<3?way:0;if(level==='advanced'&&Math.abs(p.pitch)>=5&&Math.abs(p.flip)>1)p.gas=-way*.5;});
     assert.ok(early*way>1,'turning within a fifth of a second '+early);
@@ -40,9 +40,9 @@ test('Simple controls never start any of it',()=>{
 });
 const roll=(from,to,at=.2,time=.16)=>(p,t)=>aim(p,from+(to-from)*Math.max(0,Math.min(1,(at-t)/time)));
 test('Stick moves: J turns and hooks each give their own trick, both ways and on both kits',()=>{
-  for(const board of [false,true])for(const side of [1,-1])for(const [from,to,name] of [[180,90,/cork \d+°/],[0,90,/misty \d+°/],[90,180,/flatspin \d+°/],[90,0,/underflip \d+°/]]){
+  for(const level of ['beginner','intermediate'])for(const board of [false,true])for(const side of [1,-1])for(const [from,to,name] of [[180,90,/cork \d+°/],[0,90,/misty \d+°/],[90,180,/flatspin \d+°/],[90,0,/underflip \d+°/]]){
     const [a,b]=side>0?[from,to]:[360-from,360-to];
-    const p=hit({board},roll(a,b),(p,t)=>{if(p.left<.5||t>.55)p.move=p.gas=0;});
+    const p=hit({board,level},roll(a,b),(p,t)=>{if(p.left<.5||t>.55)p.move=p.gas=0;});
     assert.match(p.msg,name,[board,side,from,to]+'');assert.match(p.msg,side>0?/Left/:/Right/);assert.equal(p.stats.falls,0);
   }
 });
@@ -58,8 +58,8 @@ test('All the way round is a double, but only where there is air for it',()=>{
 const land=(o,lean,hold=lean)=>{const c=o.c||plainSlope(5),p=start(c,{v:9,level:'advanced',...o});p.y+=2.2;Object.assign(p,{surface:'air',vy:1,left:1,popped:true,startYaw:0});
   until(p,c,()=>{if(p.left<.3)p.gas=lean;return p.surface==='snow';});p.gas=hold;return [p,c];};
 test('Leaning a little as you land carries on into a press without pop, and centring ends it',()=>{
-  for(const way of [-1,1])for(const board of [false,true]){
-    const [p,c]=land({board},.62*way);assert.equal(p.stats.falls,0);step(p,c,120);
+  for(const level of ['beginner','advanced'])for(const way of [-1,1])for(const board of [false,true]){
+    const [p,c]=land({board,level},.62*way);assert.equal(p.stats.falls,0);step(p,c,120);
     assert.ok(p.press*way>.6);assert.ok(Math.abs(p.balance)<.4,p.balance);assert.ok(p.v>7);
     p.gas=0;step(p,c,40);assert.ok(Math.abs(p.press)<.1);assert.equal(p.way,0);assert.match(p.msg,/butter|Nose|Tail/);
   }
@@ -70,7 +70,8 @@ test('Holding a press: forgiving on the flat, and steep snow puts you down if yo
   assert.equal(hold(3,1)[0],4);
   const [t,p]=hold(18,1);assert.ok(t>.9&&t<3.2,t);assert.match(p.msg,/Tail dug in/);assert.ok(p.down>0);
   assert.equal(hold(18,p=>Math.max(.3,Math.min(1,.62-p.balance*.6)))[0],4); // someone watching the bar can hold it
-  assert.equal(hold(18,1,{level:'beginner'})[0],4);
+  assert.equal(hold(18,1,{plain:true})[0],4);
+  assert.ok(hold(18,1,{level:'beginner'})[0]<3.2); // the level is help on rails, not a simpler press
 });
 test('The pop gauge fills while you hold, empties when you let go, and knows the moment',()=>{
   const p=start(park);assert.equal(p.charge,0);loadPad(p,0,0,park);step(p,park,40);assert.ok(p.charge>.9);
@@ -95,4 +96,8 @@ test('Controllers and radios: a stick already back when pop is let go is a backf
       h.step(1/60,q);step(q,park);}
     assert.match(q.msg,name);
   }
+});
+test('Riding switch, a flip over the shoulder is named by the way you really tip',()=>{
+  assert.match(trickName(180,1,0,true,'under'),/Switch Left flatspin 540/);assert.match(trickName(180,-1,0,true,true),/Switch Left underflip 540/);
+  assert.match(trickName(180,-1,0,true),/Switch Left misty 540/);assert.match(trickName(180,1,0,false,'under'),/^Left underflip 540/);
 });
