@@ -62,7 +62,7 @@ const PHOTO = (() => {
   const pixels = pic => { const o = []; for (let i = 0; i < pic.data.length; i += 4) o.push([pic.data[i], pic.data[i + 1], pic.data[i + 2]]); return o; };
   // The palette, and which of it is the main colour and which stands out most from it.
   function palette(pic) { const c = colors(pixels(pic), 6), main = c[0] || [128, 128, 128, 1], other = c.slice(1).filter(x => x[3] > .05).sort((a, b) => apart(b, main) * b[3] ** .4 - apart(a, main) * a[3] ** .4)[0] || main; return { all: [...new Set(c.map(hex))], main: hex(main), second: hex(other) }; }
-  return { colors, ground, find, flatten, trim, brighten, bands, palette, sleeves, hex, apart };
+  return { colors, ground, find, flatten, trim, brighten, bands, palette, sleeves, isGround, hex, apart };
 })();
 
 /* What can be scanned. size: the picture kept. edge: what the marked edge of the frame is. roles: the colours it sets. shape: the wardrobe slot it fits. */
@@ -140,8 +140,10 @@ function makeScan(app) {
   function cut() {
     const g = GEAR[now.kind], k = now.kind; let pic = PHOTO.flatten(now.im, now.corners, ...g.size); if (now.clean && !g.plain) pic = PHOTO.trim(pic, PHOTO.ground(now.im), { legs: k === 'low', keep: k === 'hat' }); now.pic = PHOTO.brighten(pic, now.light); now.tones = PHOTO.palette(now.pic);
     const arm = k === 'top' && PHOTO.sleeves(now.im, now.corners); now.tones.arm = arm ? PHOTO.hex(arm.map(v => Math.min(255, v * now.light))) : now.tones.main;
+    if (k === 'eyes') { const f = PHOTO.ground(now.im), rim = (from, to) => { const px = []; for (let y = 20; y < 108; y += 3) for (let x = from; x < to; x++) for (const q of [x, now.pic.width - 1 - x]) px.push([0, 1, 2].map(c => now.pic.data[(y * now.pic.width + q) * 4 + c])); return px; }, band = PHOTO.colors(rim(0, 14).filter(c => !PHOTO.isGround(f, c.map(v => v / now.light))), 3)[0]; now.tones.band = band && PHOTO.hex(band); }
+    if (g.plain) { const f = PHOTO.ground(now.im), kept = now.tones.all.filter(h => !PHOTO.isGround(f, [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / now.light))); if (kept.length) { now.tones.all = kept; if (!kept.includes(now.tones.main)) now.tones.main = kept[0]; if (!kept.includes(now.tones.second)) now.tones.second = kept[1] || kept[0]; } }
   }
-  const first = role => ['ink', 'frame', 'strap'].includes(role) ? now.tones.second : role === 'second' ? now.tones.arm : now.tones.main;
+  const first = role => role === 'strap' && now.tones.band ? now.tones.band : ['ink', 'frame', 'strap'].includes(role) ? now.tones.second : role === 'second' ? now.tones.arm : now.tones.main;
   function check() {
     const g = GEAR[now.kind], look = app.look(), skip = ['sherpa', 'camo', 'denim', 'stripe', 'flannel', 'mohawk', 'dino', 'bunny', 'prop', 'hood', 'paws', 'bones', 'bare'], fits = g.shape && Object.entries(app.slots[g.shape].items).filter(([k]) => !skip.includes(k)), have = fits?.some(([k]) => k === look[g.shape]) ? look[g.shape] : { cut: 'shell', legs: 'plain', hat: 'helmet', eyes: 'goggles', hands: 'gloves' }[g.shape];
     const tint = (role, name) => { const on = now.colors?.[role] || first(role); return `<fieldset class="tint"><legend class="lab">${name}</legend><div class="cols">${[...new Set([on, ...now.tones.all])].map((c, i) => `<label style="--c:${c}"><input type="radio" name="hue-${role}" value="${c}" aria-label="${name} ${i + 1}" ${c === on ? 'checked' : ''}></label>`).join('')}</div></fieldset>`; };
