@@ -48,6 +48,7 @@ test('Deep snow is slower, turns rounder, and makes a pizza weak',()=>{
 });
 test('Snow gets deeper towards the trees, stays groomed at every jump and rail, and indoors is all groomed',()=>{
   for(const [name,run] of Object.entries(RUNS)){
+    if(run.open)continue; // free roam has no edges to measure from: see roam.test.mjs
     const c=makeCourse(run), s=run.finish-90;
     if(run.decor.indoor){assert.equal(c.snow(s,c.half(s)+5),0);continue;}
     assert.ok(c.snow(s,c.half(s)+5)>.95,name);

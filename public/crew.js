@@ -34,9 +34,9 @@ export function tricksOf(path,marks=[]){
 }
 function read(track,course){
   const play=makePlayer(track), p=spawn(course,4,0), end=track.time.at(-1)||0, n=Math.max(2,Math.ceil(end*HZ)+1);
-  const path={n,s:new Float64Array(n),x:new Float64Array(n),y:new Float64Array(n),up:[],rail:[],hold:[]};
+  const path={n,s:new Float64Array(n),x:new Float64Array(n),y:new Float64Array(n),way:new Float64Array(n),up:[],rail:[],hold:[]};
   for(let i=0;i<n;i++){
-    play(p,i/HZ,course);path.s[i]=p.s;path.x[i]=p.x;path.y[i]=p.y;
+    play(p,i/HZ,course);path.s[i]=p.s;path.x[i]=p.x;path.y[i]=p.y;path.way[i]=course.open?p.base:0;
     path.rail[i]=!!p.rail;path.up[i]=!p.foot&&!p.slip&&(p.surface==='air'||!!p.rail);path.hold[i]=Math.min(1,Math.max(0,...Object.values(p.holds)));
   }
   return path;
@@ -46,6 +46,8 @@ export function makeCrew(take,course){
   const at=t=>clamp(Math.round(t*HZ),0,n-1);
   // Everything is worked out along the trail (s, x) and only turned into world metres at the end.
   const mid=Float64Array.from(path.y,y=>y+.95), S=smooth(path.s,.12), X=smooth(path.x,.3), slow=smooth(mid,.16);
+  // In free roam down is not always along s. This is a place so far down from another, and so far to the side of it, at sample i.
+  const W=smooth(path.way,.5), by=(s,x,down,across,i)=>[s+down*Math.cos(W[i])-across*Math.sin(W[i]),x+down*Math.sin(W[i])+across*Math.cos(W[i])];
   const aimY=mid.map((y,i)=>mix(y,slow[i],.45)), aimX=path.x.map((x,i)=>mix(x,X[i],.6));
   const things=tricks.map((t,i)=>{
     const a=at(t.off), b=at(t.land), s0=path.s[a], s1=path.s[b], x=path.x[a];
@@ -82,7 +84,7 @@ export function makeCrew(take,course){
       const p=keys[k], q=keys[Math.min(k+1,keys.length-1)], u=q===p?0:ease((t-p[0])/(q[0]-p[0]));
       a[i]=mix(p[1],q[1],u);r[i]=mix(p[2],q[2],u);h[i]=mix(p[3],q[3],u);}
     const A=smooth(a,.22), D=smooth(r,.22), rise=smooth(h,.2), es=new Float64Array(n), ex=new Float64Array(n), low=new Float64Array(n);
-    for(let i=0;i<n;i++){es[i]=S[i]-Math.cos(A[i])*D[i];const room=course.half(es[i])+1;ex[i]=clamp(X[i]+Math.sin(A[i])*D[i],-room,room);low[i]=course.height(es[i],ex[i])+.45;}
+    for(let i=0;i<n;i++){es[i]=S[i]-Math.cos(A[i]-W[i])*D[i];const room=course.half(es[i])+1;ex[i]=clamp(X[i]+Math.sin(A[i]-W[i])*D[i],-room,room);low[i]=course.height(es[i],ex[i])+.45;}
     const floor=smooth(highest(low,.1),.12), want=new Float64Array(n);
     for(let i=0;i<n;i++){const y=floor[i]-.45+rise[i];want[i]=Math.min(y+2.6,clear(es[i],ex[i],y,i));}
     const ey=smooth(highest(want,.12),.16);
@@ -92,21 +94,23 @@ export function makeCrew(take,course){
   function posts(long){
     const list=[], last=(n-1)/HZ, step=5;
     const fill=(from,to)=>{const k=Math.max(1,Math.round((to-from)/step));for(let i=0;i<k;i++){
-      const a=mix(from,to,i/k), b=mix(from,to,(i+1)/k), j=at(mix(a,b,long?1:.5)), s=path.s[j]+(long?24:0), k2=path.x[j]>0?-1:1;
-      list.push({from:a,to:b,s,x:path.x[j]+k2*(long?5:4.6),h:long?1.6:.9,see:[at(a),at(b)],soft:true});}};
+      const a=mix(from,to,i/k), b=mix(from,to,(i+1)/k), j=at(mix(a,b,long?1:.5)), k2=path.x[j]>0?-1:1, [s,x]=by(path.s[j],path.x[j],long?24:0,k2*(long?5:4.6),j);
+      list.push({from:a,to:b,s,x,h:long?1.6:.9,see:[at(a),at(b)],soft:true});}};
     let free=0;
     things.forEach((t,i)=>{
       const next=things[i+1], from=Math.max(free,t.off-(long?2.4:1.8)), end=Math.min(last,t.land+1.5), to=next?Math.min(end,(t.land+next.off)/2):end;
       if(from-free>2.2)fill(free,from);else if(list.length)list.at(-1).to=from;
-      const s=long?t.s1+30:mix(t.s0,t.s1,t.rail?.6:.66);
-      list.push({from:from-free>2.2||list.length?from:0,to,s,x:long?t.x+t.side*5:t.x+t.side*(t.wide+(t.rail?2.3:1.9)),h:long?1.6:.6,see:[t.a,Math.min(n-1,t.b+HZ)],trick:t});
+      const u=long?1:t.rail?.6:.66, j=Math.round(mix(t.a,t.b,u)), [s,x]=by(mix(t.s0,t.s1,u),course.open?path.x[j]:t.x,long?30:0,t.side*(long?5:t.wide+(t.rail?2.3:1.9)),j);
+      list.push({from:from-free>2.2||list.length?from:0,to,s,x,h:long?1.6:.6,see:[t.a,Math.min(n-1,t.b+HZ)],trick:t});
       free=to;
     });
     if(last-free>2.2||!list.length)fill(free,last);else list.at(-1).to=last;
     for(const p of list){
       const room=course.half(p.s)+.5;p.x=clamp(p.x,-room,room);
       // Never stand where you are about to ride.
-      let j=at(p.from);for(let i=j;i<=at(p.to);i++)if(Math.abs(path.s[i]-p.s)<Math.abs(path.s[j]-p.s))j=i;
+      const off=i=>course.open?Math.hypot(path.s[i]-p.s,path.x[i]-p.x):Math.abs(path.s[i]-p.s);
+      let j=at(p.from);for(let i=j;i<=at(p.to);i++)if(off(i)<off(j))j=i;
+      if(course.open){if(off(j)<2.4)[p.s,p.x]=by(path.s[j],path.x[j],0,2.4,j);for(let i=0;i<8&&course.block(p.s,p.x);i++)p.s+=1.5;}else
       if(Math.abs(path.s[j]-p.s)<3&&Math.abs(path.x[j]-p.x)<2.4){const k=path.x[j]>p.x?-1:1, x=path.x[j]+k*2.4;p.x=Math.abs(x)>room?path.x[j]-k*2.4:x;}
       const y=course.height(p.s,p.x)+p.h;p.y=y;
       for(let i=p.see[0];i<=p.see[1];i+=2)if(Math.hypot(path.s[i]-p.s,path.x[i]-p.x)>1)p.y=Math.max(p.y,clear(p.s,p.x,y,i));

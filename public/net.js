@@ -4,7 +4,7 @@
 import {grabIds} from './rider.js';
 const NUMS=['s','x','y','v','turn','rate','yaw','pitch','axis','heading','spin','left','lie','grade','flex','reach','arm','edge','brake','down','downSide',
   'press','pivotRate','gas','phase','stride','sway','tip','tipV','ripple','neck','settleYaw','points','time',
-  'edgeBias','absorb','fold','prepare','balanceArm','slash','plow','sink','airTime','touchAge','touchForce','bone','wall','sitBack'];
+  'edgeBias','absorb','fold','prepare','balanceArm','slash','plow','sink','airTime','touchAge','touchForce','bone','wall','sitBack','base'];
 const FLAGS=['foot','loose','run','done','slip','held','going'];
 const STEEL=7;                               // which ski the rail is under: two more bits after the flags
 const HEAD=3, HOLDS=4;                       // clock, bits, rail
@@ -31,7 +31,7 @@ export function open(buffer,course){
   const a=new Float32Array(buffer);
   for(const v of a)if(!Number.isFinite(v)||Math.abs(v)>1e7)return null;
   const s=a[AT.s], y=a[AT.y];
-  if(s<-50||s>course.finish+400||Math.abs(a[AT.x])>200||Math.abs(y-course.height(s,a[AT.x]))>80||a[AT.v]>80)return null;
+  if(s<-50||s>course.finish+400||Math.abs(a[AT.x])>(course.wide||200)||Math.abs(y-course.height(s,a[AT.x]))>80||a[AT.v]>80)return null;
   return a;
 }
 const surface=a=>a[1]&SNOW?1:0;
@@ -80,7 +80,7 @@ export function makeInbox(){
       // Nothing newer has come. Carry on the way they were going for a moment, then wait.
       blend(p,b,b,0,course);
       const over=Math.min(.25,t-b[0]);
-      p.s+=p.v*Math.cos(p.turn)*over;if(!p.wall)p.x+=p.v*Math.sin(p.turn)*over;
+      p.s+=p.v*Math.cos(p.turn+p.base)*over;if(!p.wall)p.x+=p.v*Math.sin(p.turn+p.base)*over;
       if(p.surface==='snow')p.y=course.height(p.s,p.x);
       else if(p.rail)p.y=course.railY(p.rail,p.s);
       return true;
