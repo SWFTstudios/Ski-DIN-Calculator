@@ -40,3 +40,7 @@ body[data-at=edit] #edit{display:grid;grid-template-rows:auto minmax(110px,1fr) 
 #edTools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-content:start;min-height:168px}#edTools button{padding:0 4px;font-size:15px}#edOff{grid-column:1/-1}
 #edit button:disabled,#edit.wait{opacity:.45}
 @media(orientation:landscape){body[data-at=edit] #edit{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto auto;align-content:stretch}#edit header{grid-column:1/-1}#edJog{grid-column:1;grid-row:2}#edit .go{grid-column:1}#edit .tabs{grid-column:2;grid-row:2;align-self:start}#edTools{grid-column:2;grid-row:2/5;margin-top:56px;overflow-y:auto;min-height:0}}
+
+/* The pop charging, sent by the big screen */
+#hop{--charge:0}#hop::after{content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(var(--c) calc(var(--charge)*360deg),#0000 0);mask:radial-gradient(closest-side,#0000 91%,#000 92%);-webkit-mask:radial-gradient(closest-side,#0000 91%,#000 92%)}
+#hop.now::after{background:#ceff29;mask:radial-gradient(closest-side,#0000 82%,#000 83%);-webkit-mask:radial-gradient(closest-side,#0000 82%,#000 83%)}

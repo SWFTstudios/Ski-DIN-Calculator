@@ -25,9 +25,10 @@ function makeParty(o){
     if(!own)q.pick=KITS.indexOf(FIRST[seats.length]);
     if(mine&&VIEWS[o.camera()])q.view=o.camera();
     q.act={};for(const k of ['drive','load','release','look','turn','centre','cancel'])q.act[k]=(...a)=>{const i=seats.indexOf(q);if(i>=0)W().split.hands(i)[k](...a);};
-    if(kind!=='phone'){q.keys=makeKeys(q.act);if(kind==='pad')q.play=makePadPlay(q.keys);}
+    if(kind!=='phone'){q.keys=makeKeys(q.act);q.keys.feel(o.keyFeel?.());if(kind==='pad')q.play=makePadPlay(q.keys);}
     else{q.link.seat=q;q.link.thumbs=LINK.hands(q.act);q.link.turns=LINK.swipes(q.act.turn);}
     q.mate={key:q.key,me:()=>({...card(q),run:W().currentRun()}),stats:()=>W().split.stats(seats.indexOf(q)),tell:away=>W().tellSeat(seats.indexOf(q),away)};
+    q.sense=RUMBLE.makeFeel();if(kind==='pad')q.shake=RUMBLE.makeShake();
     seats.push(q);return q;
   }
   function remove(q){if(seats.length<2)return;if(q.link)q.link.seat=null;seats=seats.filter(s=>s!==q);lobby();}
@@ -122,7 +123,11 @@ function makeParty(o){
     if(play)q.keys.press(play);else shortcut(q,a);return true;
   }
   const frame=()=>poll();
-  function input(i,dt,p){const q=seats[i];if(!q)return;if(q.kind==='phone'){q.link.turns.step(dt);q.link.thumbs.step(dt);}else q.keys.step(dt,p);}
+  function input(i,dt,p){
+    const q=seats[i];if(!q)return;
+    if(state==='ride'&&!counting&&q.kind!=='keys'){const f=q.sense.step(p,dt), t=performance.now();if(q.kind==='pad')q.shake.play(q.pad,f,o.rumble(),t);else if(!q.link.away)q.link.feel.step(f,o.rumble(),t);}
+    if(q.kind==='phone'){q.link.turns.step(dt);q.link.thumbs.step(dt);}else q.keys.step(dt,p);
+  }
 
   /* ---------- phones ---------- */
   async function dial(){
