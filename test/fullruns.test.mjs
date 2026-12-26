@@ -32,9 +32,9 @@ test('Popped at the speed the hill gives, the Star booter holds you up for about
   let t=0;while(p.surface==='air'){advance(p,c,1/120);t+=1/120;}
   assert.ok(t>2&&t<2.5,t);assert.equal(p.stats.falls,0);assert.ok(p.s<f.s+f.end);
 });
-test('Ruka is the only place at night, and each of its runs credits the survey and the map',()=>{
+test('Only Ruka and two contest courses are ridden at night, and each Ruka run credits the survey and the map',()=>{
   for(const [name,run] of Object.entries(RUNS)){
-    assert.equal(!!run.decor.night,name.startsWith('ruka'),name);
-    if(run.decor.night)for(const who of ['ArcticDEM','Polar Geospatial Center','OpenStreetMap'])assert.ok(run.credit.includes(who),name+' '+who);
+    assert.equal(!!run.decor.night,name.startsWith('ruka')||['bttrbigair','bttrsuperpipe'].includes(name),name);
+    if(name.startsWith('ruka'))for(const who of ['ArcticDEM','Polar Geospatial Center','OpenStreetMap'])assert.ok(run.credit.includes(who),name+' '+who);
   }
 });

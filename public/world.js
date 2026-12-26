@@ -124,7 +124,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   // The floodlit runs are the only dark place. The practice slope and the rider screens keep their daylight.
   let night = false, inside = false;
-  function sky() { const on = mode === 'ride' && mountain.night, hall = mode === 'ride' && mountain.hall; if (on === night && hall === inside) return; night = scene.userData.night = on; inside = hall; light.night(on, hall); far.night(on); far.visible = !hall; puff.material.color.set(on ? '#dfe4ee' : '#ffffff'); clouds.colour(on ? '#aeb8cc' : '#ffffff'); track.material.color.set(on ? '#aab4ca' : '#ffffff'); }
+  function sky() { const on = mode === 'ride' && mountain.night, hall = mode === 'ride' && mountain.hall; if (on === night && hall === inside) return; night = on; scene.userData.night = !!on; inside = hall; light.night(!!on, hall); far.night(on); far.visible = !hall; puff.material.color.set(on ? '#dfe4ee' : '#ffffff'); clouds.colour(on ? '#aeb8cc' : '#ffffff'); track.material.color.set(on ? '#aab4ca' : '#ffffff'); }
   const mine = { get last() { return lastMark; }, set last(v) { lastMark = v; } };
   function mark(p = P, r = me, own = mine) {
     if (trench(p, r, own) || p.surface !== 'snow' || p.v < .4) { own.last = null; return; }

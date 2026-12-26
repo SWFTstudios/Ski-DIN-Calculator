@@ -576,9 +576,18 @@ const trail=([id,no,title,level,finish,fall,top,,side,kind])=>({name:'Tremblant 
    Adding one takes an entry in tools/resorts.json and one command. See docs/adding-a-resort.md. */
 const GROUND={usgs:'U.S. Geological Survey, 3D Elevation Program.',canada:'HRDEM Mosaic. Contains information licensed under the Open Government Licence – Canada (Natural Resources Canada).'};
 const SIZE={S:'Small park',M:'Medium park',L:'Large park',XL:'Expert park',pipe:'22 ft halfpipe'};
+// The parks laid out by hand in tools/venues.mjs, and what we know about each. Contests at Buttermilk ride big air and the pipe under lights.
+const LAID={
+  bttrslopestyle:'Laid out like the January contests held here: three rail sections, then three jumps. Its length and the 23 m (75 ft) last gap are published; the other sizes are ours.',
+  bttrbigair:'The last jump of the contest course by itself, with its published 23 m (75 ft) gap.',
+  bttrsuperpipe:'In the trench the real pipe is cut into, at its published 173 m (567 ft) and 6.7 m (22 ft) walls.',
+  copppipedream:'The park says small and medium jumps, rails and a 13 ft halfpipe. Where it runs is our estimate.',
+  copppeacepark:'Where it runs and what is in it are our estimate.',
+  copploverlylane:'A rail park on Loverly Lane, right after Central Park. The rails are ours.'
+}, LIT=['bttrbigair','bttrsuperpipe'];
 const resort=r=>([id,,title,level,finish,fall,top,,side,kind,,size])=>({name:r.name+' · '+title,land:id,length:finish+90,finish,ramp:9,roughness:kind==='glade'||kind==='bowl'?1:level==='double'?.6:.45,
-  credit:`Real ground at true length, drop and steepness: ${GROUND[r.ground]} Tree lines: Meta and World Resources Institute (CC BY 4.0). Big turns are drawn gentler than they are.\nTrail lines: © OpenStreetMap contributors (ODbL). Jumps, rails and pipes are our own. Not made by or with the resort.`,
-  decor:{see:760,title:`${r.name.toUpperCase()} ${top} m`,lodge:(r.sides[side]||side).toUpperCase(),
+  credit:`Real ground at true length, drop and steepness: ${GROUND[r.ground]} Tree lines: Meta and World Resources Institute (CC BY 4.0). Big turns are drawn gentler than they are.\nTrail lines: © OpenStreetMap contributors (ODbL). Jumps, rails and pipes are our own. Not made by or with the resort${LAID[id]?' or any contest':''}.${LAID[id]?'\n'+LAID[id]:''}`,
+  decor:{see:760,...(LIT.includes(id)?{night:true}:{}),title:`${r.name.toUpperCase()} ${top} m`,lodge:(r.sides[side]||side).toUpperCase(),
     signs:[[Math.min(22,finish/4),11,title.toUpperCase(),size?SIZE[size]:`${finish} m · ${fall} m down`,size?'#e07a12':SHADE[level]],...(finish>200?[[finish-55,14,'SLOW DOWN','The end is just below','#1f7a43']]:[])],
     guns:kind==='glade'||kind==='bowl'?[]:Array.from({length:Math.max(0,Math.floor((finish-60)/150))},(_,i)=>60+i*150),nets:[]}});
 const JOINS=Object.assign({},OLD_JOINS,...RESORTS.map(r=>r.joins)), SKIP=Object.assign({},OLD_SKIP,...RESORTS.map(r=>r.skip));
