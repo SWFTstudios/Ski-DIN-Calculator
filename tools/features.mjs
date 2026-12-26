@@ -12,6 +12,7 @@ import {SLOPES} from '../public/ruka.js';
 import {TRAILS} from '../public/tremblant.js';
 import {RESORTS} from '../public/resorts.js';
 import {spawn,advance} from '../public/freeride.js';
+import {VENUES} from './venues.mjs';
 
 const SIZES={
   XL:[[3,24,20],[2.7,23,18],[2.4,21,16]].map(([h,angle,table])=>({h,angle,table,land:50,width:9})),
@@ -65,7 +66,8 @@ export function plan(slope){
     }
   };
   const long=f=>makeCourse({...run,features:[f],powder}).features[0].end;
-  if(level==='pipe'){ // As low on the trail as it fits, where it is steep enough to carry you from wall to wall.
+  if(VENUES[id])out.push(...VENUES[id].features);
+  else if(level==='pipe'){ // As low on the trail as it fits, where it is steep enough to carry you from wall to wall.
     for(const long of [180,150,120])for(let s=end-long-46;s>46&&!out.length;s-=10){
       const fall=(bare.base(s+10)-bare.base(s+long-10))/(long-20);if(fall<.13||tight(s-10,s+long+10)<20)continue;
       const f={kind:'pipe',name:'Superpipe',s,x:0,long}, c=makeCourse({...run,features:[f],powder});
@@ -96,7 +98,7 @@ export function plan(slope){
       }
     }
   }
-  if(side){ // Then the whole trail, from both sides of it: whatever trips a rider on the way comes out again.
+  if(side&&!VENUES[id]){ // Then the whole trail, from both sides of it: whatever trips a rider on the way comes out again.
     for(let left=out.length;left>0;left--){
       const c=makeCourse({...run,features:out,powder});let fell=0;
       for(const board of [false,true])for(const x of [-3,0,3]){const p=go(c,4,x,2,'beginner');p.board=board;for(let t=0;!p.done&&!p.stats.falls&&t<500;t+=1/120){p.move=p.rail?Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46)):0;advance(p,c,1/120);}if(p.stats.falls||!p.done)fell=Math.max(fell,p.s);}
@@ -104,7 +106,7 @@ export function plan(slope){
       const i=out.reduce((a,f,i)=>f.s<fell&&(a<0||f.s>=out[a].s)?i:a,-1);if(i<0)break;out.splice(i,1);
     }
   }
-  return {features:out,powder};
+  return {features:out,powder:VENUES[id]?VENUES[id].powder||[]:powder};
 }
 // The groomer leaves strips of powder along the trees of a wide trail. Glades are never groomed.
 function snowfall(c,end,level){
