@@ -52,6 +52,7 @@ import homeCss from '../public/home.css';
 import homeJs from '../public/home.js';
 import homeData from '../public/homedata.js';
 import homeJump from '../public/homejump.js';
+import homeCoach from '../public/homecoach.js';
 import index from '../public/index.html';
 import gearPage from '../public/gear.html';
 import hubCss from '../public/hub.css';
@@ -128,7 +129,7 @@ import favicon from '../public/favicon.png';
 
 const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8', CLOTH = 'application/octet-stream';
 const FILES = {
-  '/': [home, HTML], '/home.css': [homeCss, CSS], '/home.js': [homeJs, JS], '/homedata.js': [homeData, JS], '/homejump.js': [homeJump, JS], '/play': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
+  '/': [home, HTML], '/home.css': [homeCss, CSS], '/home.js': [homeJs, JS], '/homedata.js': [homeData, JS], '/homejump.js': [homeJump, JS], '/homecoach.js': [homeCoach, JS], '/play': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
   '/academy.js': [academy, JS], '/onboard.js': [onboard, JS], '/onboard.css': [onboardCss, CSS], '/look.css': [lookCss, CSS],
   '/motion.js': [motion, JS], '/tailor.js': [tailor, JS], '/steez.js': [steez, JS], '/stuff.js': [stuff, JS], '/face.js': [face, JS], '/cloth/face.cloth': [faceShape, CLOTH], '/cloth/face.webp': [faceSkin, 'image/webp'], '/cloth/baggy.cloth': [baggy, CLOTH], '/cloth/wide.cloth': [wide, CLOTH], '/cloth/shell.cloth': [shell, CLOTH], '/cloth/hoodie.cloth': [hoodie, CLOTH], '/cloth/puffer.cloth': [puffer, CLOTH], '/cloth/baggy.webp': [baggySewn, 'image/webp'], '/cloth/wide.webp': [wideSewn, 'image/webp'], '/cloth/shell.webp': [shellSewn, 'image/webp'], '/cloth/hoodie.webp': [hoodieSewn, 'image/webp'], '/cloth/anorak.webp': [anorakSewn, 'image/webp'], '/cloth/puffer.webp': [pufferSewn, 'image/webp'], '/keys.css': [keysCss, CSS], '/menu.css': [menuCss, CSS], '/keys.js': [keys, JS], '/setups.js': [setups, JS], '/controlsui.js': [controlsui, JS], '/views.js': [views, JS], '/crew.js': [crew, JS], '/selfie.js': [selfie, JS], '/filmers.js': [filmers, JS], '/actioncam.js': [actioncam, JS], '/actionview.js': [actionview, JS], '/camui.js': [camui, JS], '/replay.js': [replay, JS], '/studio.js': [studio, JS], '/studio.css': [studioCss, CSS], '/video.js': [video, JS],
   '/online.js': [online, JS], '/online.css': [onlineCss, CSS], '/net.js': [net, JS], '/pipe.js': [pipe, JS], '/hall.js': [hall, JS], '/roam.js': [roam, JS], '/roamview.js': [roamView, JS], '/graphics.js': [graphics, JS], '/rich.js': [rich, JS],
