@@ -519,6 +519,7 @@ export function makeRider(o) {
         const swing=(mix(p.beat,s*p.beat,p.march||0)+1)*.5;
         to.lerp(at(s*R.sh*1.4,L.torso*(.02+.78*swing),H*(swing*.6-.25)).lerp(at(s*R.sh*(1.5-.2*swing),L.torso*(.12+.4*swing),H*(.36-.2*swing)),back_),p.push); // backwards you plant in front of your toes and push yourself away
       } else if(p.skate) to.z-=s*p.skate*mix(.32,.1,back_);
+      if (poles[i] && back_ && p.tuck) { const k = p.tuck * back_ * H; to.x += s * .05 * k; to.y += .03 * k; } // tucked backwards, the hands stay outside the knees so the poles have room
       if (p.reach) to.lerp(V(s * (wide + .05), base + .2, .05), p.reach);
       if (K) { // the free arm is thrown up and back, against the grab
         // The legs come up first, then the hand goes round the outside of the knee and down to the ski. Letting go runs the other way.
