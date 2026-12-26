@@ -1,0 +1,137 @@
+/* Build your own park: the buttons over the hill, your list of parks, and links to them. parkview.js has the camera and your finger, parks.js the
+   pieces and the rules. Parks are kept on this device. A link holds the whole park, so sending one stores nothing anywhere. */
+import {PIECES,GROUPS,HILLS,STARTERS,COLOURS,MOST,pieceOf,reach,item,clash,nearest,encode,decode,nameParks,toHash,fromHash,tidyName} from './parks.js';
+const KEPT='steez-parks', FULL=60, MARK={
+  Jumps:'M2 21h6q7 0 10-12h7q6 12 21 12', Rails:'M2 15h44M9 15v7M39 15v7', Boxes:'M4 12h40v5H4zM10 17v5M38 17v5', Jibs:'M3 20 41 7M20 14v8', Snow:'M2 21q11 0 15-9t14 0 15 9'},
+  OF={b:'M2 14h9q6 0 9-7h7q5 15 19 15',c:'M8 21q9 0 12-11h5q3 11 13 11',e:'M2 9l13 5h15l15 6M8 12v10M38 17v5',f:'M2 7l9 4h7l9 4h7l12 5M7 10v12M40 17v5',g:'M2 13h34l9 6M8 13v9M34 13v9',h:'M2 21q8 0 9-7M18 13h28M23 13v9M41 13v9',k:'M4 19q20-20 40 0M12 13v9M36 13v9',l:'M2 10l22 6h22M8 12v10M40 16v6',m:'M3 18h16l12-7h14M9 18v4M39 11v11',n:'M3 12h42v6H3zM11 18v4M37 18v4',o:'M4 14h40v8H4z',p:'M4 21 40 7M36 9v13',q:'M6 12h36a4 4 0 0 1 0 8H6a4 4 0 0 1 0-8',r:'M18 9h12v13H18z',t:'M8 21q6 0 9-10 7-5 14 0 3 10 9 10',u:'M2 21q3-9 12-9h20q9 0 12 9',v:'M4 6q20 0 20 8t20 8',w:'M3 5q2 17 15 17h12q13 0 15-17'};
+const icon=p=>`<svg viewBox="0 0 48 26" aria-hidden="true"><path d="${OF[p.id]||MARK[p.group]}"/></svg>`;
+/* app: {world(), esc, el, ride(), here(run), speed(m/s), sheet(html), shut(), run(r), hush(), no()}: `no` says why you can't build right now, `hush` stops the ride */
+export function makeBuilder(app){
+  const {esc,el}=app, W=()=>app.world();
+  let list=[], now=null, park=null, picked=null, group=GROUPS[0], past=[], step=0, note='', open=false, sure='', told='';
+  try{list=(JSON.parse(localStorage.getItem(KEPT))||[]).filter(p=>p&&decode(p.run)).map(p=>({id:String(p.id),name:tidyName(p.name)||'My park',run:p.run,at:+p.at||0,...p.from?{from:true}:{}}));}catch{}
+  nameParks(list);
+  const store=()=>{list.sort((a,b)=>b.at-a.at);nameParks(list);try{localStorage.setItem(KEPT,JSON.stringify(list));return true;}catch{note='This device is out of room, so the park isn’t saved.';return false;}};
+  const freeName=(base='My park')=>{let n=base, i=2;while(list.some(p=>p.name===n))n=base+' '+i++;return n;};
+  const keep=o=>{const p={id:Math.random().toString(36).slice(2,10),at:Date.now(),...o};list.unshift(p);store();return p;};
+
+  /* ---------- building ---------- */
+  function start(p){
+    if(!W()||app.no())return false;
+    now=p;park=decode(p.run);picked=null;past=[p.run];step=0;note='';open=true;app.hush();document.body.classList.add('building');el.hidden=false;
+    W().build({pick,hold,drop},park,p.run);W().run(true);app.here(p.run);draw();el.querySelector('[data-b=ride]').focus({preventScroll:true});return true;
+  }
+  function stop(){if(!open)return;open=false;park=picked=null;el.hidden=true;el.innerHTML='';document.body.classList.remove('building');W()?.built();app.here(now.run);}
+  // Every change goes through here: the hill is set out again, the park is saved and the step can be undone.
+  function change(said='',undoing){
+    const run=encode(park);if(!undoing&&run!==past[step]){past=[...past.slice(0,step+1),run].slice(-80);step=past.length-1;}
+    Object.assign(now,{run,at:Date.now()});note=said;store();app.here(run);W().rebuild(run,park,picked);draw();
+  }
+  function undo(by){const to=step+by;if(!past[to])return;step=to;park=decode(past[step]);picked=null;change(by<0?'Undone':'Put back',true);}
+  const pick=o=>{picked=o;note='';W().yard.pick(o);draw();};
+  const hold=(o,ok)=>{const t=ok?`${Math.round(o.s)} m down`:clash(park,o,picked)==='edge'?'Too close to the edge':'Something is in the way', n=el.querySelector('#bdNote');if(n.textContent!==t){n.textContent=t;n.classList.toggle('bad',!ok);}};
+  function drop(was,to,ok){
+    const o=ok?to:nearest(park,to,was);if(!o){note='There is no room there.';draw();return;}
+    Object.assign(was,{s:o.s,x:o.x});change(ok?'':'Moved to the nearest free spot');
+  }
+  function add(id){
+    if(park.items.length>=MOST){note=`A park holds ${MOST} pieces. Remove one first.`;return draw();}
+    const at=W().yard.at, want=item(id,Math.max(0,at.s-reach({id,size:pieceOf({id}).usual}).long*.3),Math.round(at.x*2)/2), o=nearest(park,want);
+    if(!o){note='There is no room left for that one.';return draw();}
+    o.size=W().yard.suit(o);park.items.push(o);picked=o;change();if(Math.abs(o.s-at.s)>18||reach(o).long>at.far)W().yard.look(o);
+  }
+  function copy(){
+    if(park.items.length>=MOST){note=`A park holds ${MOST} pieces. Remove one first.`;return draw();}
+    const o=nearest(park,{...picked,s:picked.s+reach(picked).long+6});if(!o){note='There is no room for another.';return draw();}
+    park.items.push(o);picked=o;change();W().yard.look(o);
+  }
+  function remove(){park.items=park.items.filter(o=>o!==picked);picked=null;change('Removed. Undo brings it back');}
+  function resize(by){
+    const size=picked.size+by;if(size<0||size>=pieceOf(picked).sizes.length)return;
+    const o=nearest(park,{...picked,size},picked);if(!o){note='There is no room for a bigger one here.';return draw();}
+    const moved=o.s!==picked.s||o.x!==picked.x;Object.assign(picked,o);change(moved?'Moved a little to make it fit':'');
+  }
+  function nudge(s,x){
+    if(!picked){W().yard.go(W().yard.at.s+s*8);return;}
+    const o={...picked,s:picked.s+s,x:pieceOf(picked).alone?0:picked.x+x}, why=clash(park,o,picked);
+    if(why){note=why==='edge'?'That is the edge of the park':'Something is in the way';return draw();}
+    Object.assign(picked,o);change();
+  }
+
+  /* ---------- the screen ---------- */
+  const SAYS={good:t=>`Lands clean, ${t.air.toFixed(1)} s in the air.`,short:()=>'Too slow here: you land short. Move it down the hill or make it smaller.',long:()=>'Too fast here: you fly past the landing. Move it up the hill or make it bigger.',hard:()=>'A hard landing. Try another size or spot.'};
+  const about=o=>{const t=W().yard.tell(o);return `You get here at ${app.speed(t.speed)}. ${SAYS[t.says]?.(t)||''}`;};
+  const nameOf=o=>{const p=pieceOf(o);return p.name+(p.sizes.length>1?' · '+p.sizes[o.size]:'');};
+  function strip(){ // the whole park seen from above, the way you look down it, so the start is at the bottom: tap to go there
+    const h=HILLS[park.hill], tall=h.finish/8;
+    return `<svg viewBox="-3.4 0 6.8 ${tall}" preserveAspectRatio="none" aria-hidden="true">${park.items.map(o=>{const r=reach(o), says=W().yard.tell(o).says;return `<rect x="${(-(o.x+r.half)/8).toFixed(2)}" y="${(tall-(o.s+r.long)/8).toFixed(1)}" width="${(r.half/4).toFixed(2)}" height="${Math.max(1.6,r.long/8).toFixed(1)}" class="${o===picked?'on':says&&says!=='good'?'off':''}"/>`;}).join('')}</svg>`;
+  }
+  const button=(b,text,more='')=>`<button data-b="${b}" ${more}>${text}</button>`;
+  function draw(){
+    if(!open)return;const p=picked&&pieceOf(picked), had=document.activeElement?.closest?.('#builder [data-b]'), key=had&&[had.dataset.b,had.dataset.v], scrolled=el.querySelector('.bdCards')?.scrollLeft||0;
+    el.innerHTML=`<div class="bdTop">${button('done','Close','aria-label="Close the builder"')}<label><span class="sr">Name of this park</span><input id="bdName" maxlength="24" autocomplete="off" value="${esc(now.name)}"></label>${button('undo','↶',`aria-label="Undo" ${step?'':'disabled'}`)}${button('redo','↷',`aria-label="Redo" ${past[step+1]?'':'disabled'}`)}${button('ride','Ride','class="main"')}</div>
+      <button id="bdStrip" data-b="strip" aria-label="Move along the hill">${strip()}</button>
+      <div class="bdView">${button('turn','View','aria-label="Change the view"')}${button('in','+','aria-label="Closer"')}${button('out','−','aria-label="Further away"')}</div>
+      <p id="bdNote" role="status">${esc(note||(picked?'Drag it to move it.':park.items.length?'Tap a piece to change it. Drag the snow to move along.':'Pick a piece below to put it on the hill.'))}</p>
+      <footer>${picked?`<div class="bdPicked"><div><b>${esc(nameOf(picked))}</b><span>${esc(about(picked))}</span></div>
+        <div class="bdDo">${p.sizes.length>1?button('less','Smaller',picked.size?'':'disabled')+button('more','Bigger',picked.size<p.sizes.length-1?'':'disabled'):''}${p.paint===undefined?'':button('paint',`<i style="--c:${COLOURS[picked.paint][1]}"></i>Color`,`aria-label="Change the color, now ${COLOURS[picked.paint][0]}"`)}${p.alone?'':button('copy','Copy')}${button('try','Ride it')}${button('remove','Remove')}${button('back','Done')}</div></div>`
+        :`<div class="bdGroups" role="group" aria-label="Kinds of pieces">${GROUPS.map(g=>button('group',g,`data-v="${g}" aria-pressed="${g===group}"`)).join('')}</div>
+        <div class="bdCards">${PIECES.filter(p=>p.group===group).map(p=>button('add',icon(p)+`<span>${esc(p.name)}</span>`,`data-v="${p.id}"`)).join('')}</div>`}</footer>`;
+    const cards=el.querySelector('.bdCards');if(cards)cards.scrollLeft=scrolled;
+    el.style.setProperty('--foot',el.querySelector('footer').offsetHeight+'px');
+    if(key)[...el.querySelectorAll('[data-b]')].find(b=>b.dataset.b===key[0]&&b.dataset.v===key[1]&&!b.disabled)?.focus({preventScroll:true});
+  }
+  const DO={
+    done(){stop();app.ride();}, ride(){stop();app.ride();}, undo:()=>undo(-1), redo:()=>undo(1), turn:()=>W().yard.turn(), in:()=>W().yard.zoom(.75), out:()=>W().yard.zoom(1.33),
+    strip(b,e){const r=b.getBoundingClientRect();if(e.clientY)W().yard.go((r.bottom-e.clientY)/r.height*HILLS[park.hill].finish);},
+    group(b){group=b.dataset.v;note='';el.querySelector('.bdCards').scrollLeft=0;draw();}, add:b=>add(b.dataset.v), less:()=>resize(-1), more:()=>resize(1), copy, remove, back:()=>pick(null),
+    paint(){picked.paint=(picked.paint+1)%COLOURS.length;change();},
+    try(){const {s,x}=picked;stop();W().tryAt(s,x);app.ride();}
+  };
+  el.addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b||!open)return;e.stopPropagation();DO[b.dataset.b](b,e);});
+  el.addEventListener('change',e=>{if(e.target.id!=='bdName')return;now.name=tidyName(e.target.value)||now.name;store();e.target.value=now.name;});
+  // Nothing you type or press here may reach the ride's own keys.
+  document.addEventListener('keydown',e=>{
+    if(!open||e.target.closest?.('dialog'))return;e.stopPropagation();
+    if(e.target.matches?.('input')){if(e.key==='Enter')e.target.blur();return;}
+    const go={ArrowUp:[1,0],ArrowDown:[-1,0],ArrowLeft:[0,.5],ArrowRight:[0,-.5]}[e.key], z=(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z';
+    if(z)undo(e.shiftKey?1:-1);else if(e.ctrlKey||e.metaKey||e.altKey)return;
+    else if(go)nudge(go[0]*(e.shiftKey?5:1),go[1]*(e.shiftKey?4:1));
+    else if(picked&&(e.key==='Delete'||e.key==='Backspace'))remove();else if(picked&&e.key==='Escape')pick(null);
+    else if(picked&&(e.key==='+'||e.key==='='))resize(1);else if(picked&&e.key==='-')resize(-1);else return;
+    e.preventDefault();
+  },true);
+
+  /* ---------- your parks, in the pause menu ---------- */
+  const mine=run=>list.find(p=>p.run===run), link=p=>location.origin+'/play'+toHash(p.run,p.name);
+  async function send(p){
+    if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:'STEEZ!',text:'Ride the park I built',url:link(p)});}catch(e){if(e.name==='AbortError')return;}
+    try{await navigator.clipboard.writeText(link(p));told='Link copied. Send it to a friend.';}catch{told=link(p);}
+  }
+  const count=p=>{const n=decode(p.run).items.length;return n===1?'1 piece':n+' pieces';};
+  const row=p=>`<li><b>${esc(p.name)}</b><span>${p.from?'From a friend · ':''}${HILLS[p.run[4]].name} · ${count(p)}</span><div class="row"><button data-park="ride" data-id="${p.id}" class="main">Ride</button><button data-park="edit" data-id="${p.id}">Edit</button><button data-park="send" data-id="${p.id}">Send link</button><button data-park="drop" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">${sure===p.id?'Really remove?':'Remove'}</button></div></li>`;
+  const inside=()=>`${list.length?`<ul>${list.map(row).join('')}</ul>`:''}<p class="msg" role="status">${esc(told)}</p>
+    ${list.length>=FULL?'<p>You have the most parks this device keeps. Remove one to start another.</p>':`<h4>Start a new park</h4><div class="parkNew">${STARTERS.map((s,i)=>s.park?`<button data-park="new" data-id="${i}"><b>${s.name}</b><small>${s.note}</small></button>`:Object.entries(HILLS).map(([k,h])=>`<button data-park="new" data-id="${i}" data-hill="${k}"><b>Empty · ${h.name}</b><small>${h.note}</small></button>`).join('')).join('')}</div>`}`;
+  const PARK={
+    async ride(p){if(await app.run(p.run)){app.shut();app.ride();}else told='That park couldn’t be opened.';},
+    edit(p){if(told=app.no())return;app.shut();start(p);}, send, drop(p){if(sure!==p.id){sure=p.id;return;}sure='';list=list.filter(o=>o!==p);store();},
+    new(_,b){if(told=app.no())return;const s=STARTERS[+b.dataset.id];app.shut();start(keep({name:freeName(s.park?s.name:'My park'),run:encode(s.park||{hill:b.dataset.hill,items:[]})}));}
+  };
+  function wire(root){
+    told='';const page=root.querySelector('#parkPage');
+    page.onclick=async e=>{const b=e.target.closest('[data-park]');if(!b)return;e.stopPropagation();const d=b.dataset;if(d.park!=='drop')sure='';told='';await PARK[d.park](list.find(p=>p.id===d.id),b);if(page.isConnected){page.innerHTML=inside();if(!page.contains(document.activeElement))page.querySelector(`[data-park="${d.park}"][data-id="${d.id}"]`)?.focus({preventScroll:true});}};
+  }
+  return {
+    get on(){return open;}, stop, mine,
+    // Go on building the park you are riding.
+    edit(run){const p=mine(run);if(p)start(p);},
+    // Someone sent you a park.
+    got(hash){
+      const p=fromHash(hash);if(!p)return app.sheet('<div class="rideSettings"><div class="brand"><h2>No park here</h2><button data-shut>Done</button></div><p>This link is damaged or cut short. Ask for it again.</p></div>');
+      const had=mine(p.run);
+      app.sheet(`<div class="rideSettings"><div class="brand"><h2>${esc(p.name)}</h2><button data-shut>Not now</button></div><p>A friend built this park on the ${HILLS[p.run[4]].name.toLowerCase()}: ${count(p)}.</p><button class="main" id="parkGo">Ride it</button><small>${had?'You already have it':'It goes'} in Build a park, where you can change your own copy.</small></div>`);
+      document.getElementById('parkGo').onclick=async()=>{const mineNow=had||(list.length<FULL?keep({...p,from:true}):p);app.shut();if(await app.run(mineNow.run))app.ride();};
+    },
+    menu:{title:'Build a park',note:()=>list.length?list.length===1?'1 park':list.length+' parks':'New',html:()=>`<p>Set out jumps, rails and boxes on your own hill, ride it, and send it to friends.</p><div id="parkPage">${inside()}</div>`,wire}
+  };
+}

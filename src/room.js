@@ -29,8 +29,9 @@ export async function rooms(req, env) {
 }
 
 const text = (v, n) => typeof v === 'string' ? v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n) : '';
+const RUN = /^([a-z0-9]{1,20}|own1[a-z0-9]{1,241})$/i; // a mountain, or a park someone built: its name holds the whole layout (public/parks.js)
 // What the others are told about a rider. Field by field, so nothing else someone's phone sends gets passed on.
-export const card = m => ({ name: text(m.name, 16) || 'Rider', sport: m.sport === 'board' ? 'board' : 'ski', goofy: m.goofy === true, poles: m.poles === true, run: /^[a-z0-9]{1,20}$/i.test(m.run) ? m.run : 'laps', look: publicLook(m.look && typeof m.look === 'object' ? m.look : {}) });
+export const card = m => ({ name: text(m.name, 16) || 'Rider', sport: m.sport === 'board' ? 'board' : 'ski', goofy: m.goofy === true, poles: m.poles === true, run: typeof m.run === 'string' && RUN.test(m.run) ? m.run : 'laps', look: publicLook(m.look && typeof m.look === 'object' ? m.look : {}) });
 
 // Friends on one screen each hold a place of their own. `with` is the rider whose screen it is, and `mute` asks for no copies.
 const sharing = m => ({ ...Number.isInteger(m.with) && m.with > 0 ? { with: m.with } : {}, ...m.mute === true ? { mute: true } : {} });
