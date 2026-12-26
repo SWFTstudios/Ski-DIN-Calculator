@@ -39,7 +39,7 @@ const GRABS = {
       tw: { cr: .43, lean: -.57, tilt: .41, twist: -.12, hips: .47, open: [1.14, .1], L: [.52, .29, .45, -.14, -.48, .36], R: [-.44, -.06, -.08, .52, -.77, -.63] } },
     mute:     { name: 'Mute', pts: 110, cr: .81, lean: .09, tilt: .68, twist: 1.23, hips: .09, open: [1.15, 1.29], L: [-.21, .03, .2, -.48, -.28, -1], R: [-.06, -.06, -.2, .35, .81, .11], hr: ['L', 1, .24], arm: [.28, 1, .1],
       tw: { cr: 1, lean: -.37, tilt: .8, twist: 1.76, hips: .57, open: [2.13, .61], L: [.49, .04, .08, -.37, -.52, .32], R: [.42, .05, -.37, .52, .57, .67] } },
-    octo:     { name: 'Octograb', pts: 300, cr: .61, lean: -.34, tilt: -.14, twist: .9, hips: .34, open: [-.17, .3], L: [.27, .1, -.44, -.2, .28, .66], R: [.27, .26, -.08, .93, -.3, .9], hr: ['L', -1, .84], hl: ['R', 1, -.8],
+    octo:     { name: 'Octograb', pts: 300, cr: .61, lean: -.3, tilt: -.14, twist: .9, hips: .34, open: [-.17, .3], L: [.27, .1, -.44, -.2, .28, .66], R: [.27, .26, -.1, .82, -.32, .9], hr: ['L', -1, .84], hl: ['R', 1, -.8],
       tw: { cr: .69, lean: -.08, tilt: -.19, twist: 1.05, hips: .29, open: [-.57, .15], L: [.46, .16, -.45, -.27, .44, .73], R: [.55, .39, -.27, 1.4, -.29, .97] } },
     japan:    { name: 'Japan', pts: 170, cr: .28, lean: .04, tilt: .53, twist: .31, hips: .34, open: [-.6, -.33], L: [-.18, -.3, -.37, .71, -.27, -.68], R: [-.13, .29, -.25, .84, .04, -.42], hr: ['L', -1, -.06],
       tw: { cr: .44, lean: -.17, tilt: .27, twist: -.11, hips: .28, open: [-.6, -.3], L: [-.4, .02, -.59, 1.1, -.34, -.7], R: [-.51, .54, -.44, 1.24, -.32, -.55] } },
@@ -81,7 +81,7 @@ const GRABS = {
     method:   { name: 'Method', pts: 190, cr: 0, lean: -.78, tilt: -.67, twist: .59, hips: .24, open: [-.61, .56], B: [-.07, .43, -.51, 1.38, -.42, .19], front: [-1, .14],
       tw: { cr: .09, lean: -.68, tilt: -.6, twist: 1.06, hips: -.08, open: [-.6, .56], B: [-.07, .47, -.59, 1.5, -.57, .29] } },
     melon:    { name: 'Melon', pts: 110, cr: .44, lean: -.75, tilt: -.59, twist: .94, hips: -.4, open: [0, .52], B: [.21, .35, -.51, .35, -.37, .2], front: [-1, .14],
-      tw: { cr: .45, lean: -.76, tilt: -.66, twist: 1.28, hips: -.5, open: [.68, .69], B: [.4, .15, -.88, .43, .31, .02] } },
+      tw: { cr: .48, lean: -.74, tilt: -.7, twist: 1.27, hips: -.5, open: [.68, .69], B: [.4, .15, -.88, .43, .31, .02] } },
     mute:     { name: 'Mute', pts: 110, cr: 1.04, lean: .15, tilt: -.52, twist: -1.45, hips: .31, open: [2.2, 1.96], B: [.27, -.53, .2, -.51, -.23, .37], front: [1, .12],
       tw: { cr: .26, lean: .13, tilt: -.61, twist: -.95, hips: .06, open: [2.2, 1.96], B: [1.91, -1.95, 1.34, -.99, .78, .87] } }
   }
@@ -531,6 +531,9 @@ export function makeRider(o) {
     if (K > .35 && holds.length) { const off = [V(), V()], n = [0, 0];
       for (const s of [1, -1]) if (!busy[s > 0 ? 0 : 1]) for (const [g, w] of holds) { const t = spot(g, s); if (t && clasp(s, swingB.subVectors(t[0], shoulder(s, t[0])).normalize())) { off[t[1]].add(swingC.set(s * EDGE[0] * H, EDGE[1] * H, EDGE[2] * H).applyQuaternion(claspQ).multiplyScalar(w)); n[t[1]] += w; } }
       const [a, b] = off.map((v, i) => n[i] ? v.multiplyScalar(ease((K - .35) / .6) / Math.max(n[i], K)) : null); [a || b, b || a].forEach((v, i) => { if (v) { feet[i][0] += v.x; feet[i][1] += v.y; feet[i][2] += v.z; } }); setFeet(); }
+    // No leg gets longer than it is: what it can't reach comes up to it, and the arm holding on bends instead.
+    if (K > .35 && holds.length) for (let n = 0; n < 3; n++) { const back = [0, 1].map(i => { const v = hipJoint(i).sub(V(0, base + .16, -.035).applyMatrix4(boots[i].matrix)), d = v.length(); return v.multiplyScalar(Math.max(0, 1 - (L.thigh + L.shin * .82) * 1.07 / d) * ease((K - .35) / .3)); });
+      if (back[0].lengthSq() + back[1].lengthSq() < 1e-8) break; if (board) back[0].add(back[1]), back[1] = back[0]; back.forEach((v, i) => { feet[i][0] += v.x; feet[i][1] += v.y; feet[i][2] += v.z; }); setFeet(); }
     [0, 1].forEach(i => { const s = i ? -1 : 1, h = hipJoint(i), an = V(0, base + .16, -.035).applyMatrix4(boots[i].matrix); touch.leg[i] = an.distanceTo(h) / (L.thigh + L.shin * .82);
       const k = joint(h, an, L.thigh, L.shin * .82, turning(i, put, h, an, V(s * ((board ? .5 : .16 - .1 * back_ - .7 * Math.abs(p.wedge || 0)) + holds.reduce((v, [g, w]) => v + w * (g.open ? g.open[board && flipX < 0 ? 1 - i : i] : 0), 0)), .1 + (board ? 1.1 * K : 0), 1).lerp(swingD.set(0, .3, 1).applyQuaternion(boots[i].quaternion), board ? 0 : .45 * K).lerp(swingD.set(s * .3, 1, .25), put ? put.knee * W : 0).lerp(put?.bend ? toward(put.knees[i], h, an, .035) : swingD, put?.bend || 0)).addScaledVector(o.knee[i], 5)); const foot = V(0, base + .07, -.035).applyMatrix4(boots[i].matrix), ahead = V().subVectors(k, h.clone().lerp(foot, .5)); if (ahead.z < .02) ahead.z = .02;
       const toe = V(0, 0, 1).applyQuaternion(boots[i].quaternion); ahead.normalize().lerp(toe, .35);
@@ -629,9 +632,9 @@ export function makeRider(o) {
          wristQ.multiply(wristT.invert()); const bent_ = 2 * Math.acos(clamp(wristQ.w, -1, 1)); wristQ.slerp(STRAIGHT, 1 - taking * Math.min(1, 1.15 / (bent_ || 1))); const rest_ = q.copy(arm0).invert().multiply(hands[i].quaternion).slerp(STRAIGHT, taking); hands[i].quaternion.copy(arm0).multiply(rest_).multiply(wristQ).multiply(wristT.set(0, Math.sin(roll_ / 2), 0, Math.cos(roll_ / 2))); }
        if (taking && tries) { claspQ.copy(hands[i].quaternion); back(to); }
       }
+      { const t = q.copy(bones[8 + i].quaternion).invert().multiply(hands[i].quaternion); let a = 2 * Math.atan2(t.y, t.w); if (a > Math.PI) a -= 2 * Math.PI; else if (a < -Math.PI) a += 2 * Math.PI; rolled.value.setComponent(i, a); } // the skin of the forearm twists with the hand
        touch.off[i] = taking ? swingC.set(s * EDGE[0] * H, EDGE[1] * H, EDGE[2] * H).applyQuaternion(hands[i].quaternion).add(to).distanceTo(edge) : 0; if (taking) touch.gap[i] = mix(touch.gap[i], touch.off[i], taking); // how far the fingers are from what they hold
        hands[i].userData.fold(Math.max(taking, i === bearer ? ease(clamp(load_)) : 0), poles.length ? 1 : 0);
-       { const t = q.copy(bones[8 + i].quaternion).invert().multiply(hands[i].quaternion); let a = 2 * Math.atan2(t.y, t.w); if (a > Math.PI) a -= 2 * Math.PI; else if (a < -Math.PI) a += 2 * Math.PI; rolled.value.setComponent(i, a); }
       windows[i].copy(e).lerp(to,.4+.45*(g-1)).lerp(at(s*R.sh*1.8,L.torso*.09,H*(.2+.17*(g-1))),.43);
       if (poles[i]) { const len = H * .66, tilted = p.slope || 0, down = Math.min(len - .02, to.y - .02), rz = Math.sqrt(Math.max(0, len * len - down * down));
         tips[i].set(to.x + s * .05, to.y - down, to.z - rz * (1 - 1.35 * plant));
