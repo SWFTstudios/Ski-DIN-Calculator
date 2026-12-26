@@ -2,7 +2,7 @@
    arrows or the mouse: a is left and right, e is up and down. */
 import * as T from './vendor/three-0.170.0.module.min.js';
 import {REACH,front} from './neck.js';
-import {along,beside} from './freeride.js';
+import {along as alongRail,beside as besideRail} from './freeride.js';
 import {shake} from './headcam.js';
 import {GLASS,makeGoggles} from './goggles.js';
 import {LAID,makeRich} from './rich.js';
@@ -58,8 +58,8 @@ function filmer(p,course,ground,x,lastAir,look,tall,steady,trail){
   // Use course coordinates so a switch or a swap never whips the lens around.
   let side=0;
   for(const f of course.jibsAt?.(p.s,p.x)||course.rails){
-    const at=along(f,p), gap=Math.max(f.on-at,at-f.off,0);
-    const across=Math.abs(beside(f,p))-f.w/2;
+    const at=alongRail(f,p), gap=Math.max(f.on-at,at-f.off,0);
+    const across=Math.abs(besideRail(f,p))-f.w/2;
     side=Math.max(side,(1-T.MathUtils.smoothstep(gap,0,12))*(1-T.MathUtils.smoothstep(across,1,4)));
   }
   const speed=clamp(p.v/24,0,1), a=course.turned(p.s)+look.a+.24+side*1.12, mix=T.MathUtils.lerp;
