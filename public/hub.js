@@ -141,7 +141,7 @@ async function start3d() {
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     COURSE = await import('./course.js');
     W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
-    W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'busy'); W.setBots([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))]); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
+    W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'busy'); W.setBots([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))]); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
     looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
@@ -570,6 +570,8 @@ const SET={
   signs:v=>{S.signs=v;save();HUD.signs(v);},
   mini:v=>{S.mini=v;keep();},crowd:v=>{S.crowd=v;keep();W?.crowd(v);},marks:v=>{S.marks=v==='1';keep();},
   calm:v=>{S.calm=v==='auto'?undefined:v==='steady';keep();W?.motion(S.calm);},
+  dry:v=>{S.dry=v==='1'||undefined;keep();W?.water(!S.dry,!S.rub);},
+  rub:v=>{S.rub=v==='1'||undefined;keep();W?.water(!S.dry,!S.rub);},
   clear:v=>{S.clear=v==='1'||undefined;keep();W?.goggles(!S.clear);},
   graphics:v=>{S.graphics=v==='auto'?undefined:v;keep();W?.graphics(v);},
   rumble:v=>{S.rumble=v;keep();tryRumble();},
@@ -660,6 +662,8 @@ const MENU={
       ${choice('calm','Camera movement',{auto:'Automatic',steady:'Steady',full:'Full'},S.calm==null?'auto':S.calm?'steady':'full')}
       <label class="shaker"><span>Camera shake<output>${shaky(W?.shake()??1)}</output></span><input type="range" id="rideShake" min="0" max="200" step="5" value="${Math.round((W?.shake()??1)*100)}"></label><small>None keeps the camera perfectly still behind you. 100% is steady hands, 200% is a wild filmer.</small>
       ${choice('clear','Goggles in first person',{0:'On',1:'Off'},+!!S.clear)}
+      ${choice('dry','Water and fog on the goggles',{0:'On',1:'Off'},+!!S.dry)}
+      ${choice('rub','Wipe the goggles',{0:'Automatic',1:'Only when I rub'},+!!S.rub)}<small>In first person, rub side to side along the top of the picture, or on the strip at the top of a phone controller’s pad.</small>
       <button id="camGear">Set up the action camera</button><small>GoPro, DJI and Insta360 lenses and mounts.</small>`,
     wire:()=>{$('camGear').onclick=()=>handOver(cameraSettings);const el=$('rideShake');el.oninput=()=>{S.shake=el.value/100;el.previousElementSibling.lastElementChild.textContent=shaky(S.shake);W?.shake(S.shake);keep();};}},
   graphics:{title:'Graphics',note:()=>LOOKS[S.graphics||'auto'],
@@ -1179,7 +1183,7 @@ addEventListener('gamepaddisconnected',e=>{
 /* A phone as the controller for this ride, see phone.js. */
 const PHONE=makePhone({
   esc, small:()=>!desk, busy:()=>PARTY.on, me:()=>({name:S.name,sport:S.sport}), kit:()=>JSON.parse(kitKey||'[]'),
-  act:{drive,load:(x,y)=>W?.load(x,y),release:()=>W?.release(),cancel:()=>W?.cancel(),turn:(x,y,held)=>W?.turn(x,y,held),centre:()=>W?.centre()}, press:()=>SCHOOL.press(),
+  act:{drive,load:(x,y)=>W?.load(x,y),release:()=>W?.release(),cancel:()=>W?.cancel(),turn:(x,y,held)=>W?.turn(x,y,held),centre:()=>W?.centre(),wipe:()=>W?.rub()}, wipes:()=>!!W?.rubs, press:()=>SCHOOL.press(),
   views:KEYS.views, view:v=>{if(v)setCamera(v);return S.cam||'mid';},
   state:()=>view!=='ride'||!W?'away':sheet.open||paused||camPanel.open?'paused':$('finish').hidden?'ride':'over',
   say:msg=>{if(W&&view==='ride')Object.assign(W.stats(),{msg,ttl:2.4});},
