@@ -219,8 +219,8 @@ const TAKES=(()=>{
   return {
     all:async()=>(await run('readonly',s=>s.getAll())).sort((a,b)=>b.at-a.at),
     put:t=>run('readwrite',s=>s.put(t)), remove:id=>run('readwrite',s=>s.delete(id)),
-    // Which of these are too old to keep.
-    old:list=>list.filter(t=>!t.edit&&!t.parts).slice(KEEP)
+    // Which of these are too old to keep. Tries from your marker are counted apart, so they never push out a whole run.
+    old:list=>[false,true].flatMap(again=>list.filter(t=>!t.edit&&!t.parts&&!!t.again===again).slice(KEEP))
   };
 })();
 
