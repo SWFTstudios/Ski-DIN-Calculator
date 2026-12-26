@@ -46,6 +46,7 @@ In Mountain, open the menu, then Practice a feature, and drop in above **Long tu
 - If you were already tucking when you pressed pop, you stay tucked. Let the stick go and push it forward again for a nose press.
 - Still holding pop at the lip of a jump pops you there. Slide the thumb out to pop straight into that grab.
 - One thumb also works: start on Nose or Tail at the rim of the pop pad, then lift to settle or slide to the centre to pop. Z and X do the same on a keyboard.
+- Nothing steers you but you: not a trail's bends, a jump, a rail or a tree. Let go and you go straight on, and the camera comes round behind you. The one help left is on rails: ride straight at one or pop right next to it and you are eased onto it, unless **Help on rails** is Off.
 - Line up straight for a ride-on, or pop just before the steel and turn sideways. Balance with A/D or the steering pad. W/S presses the nose or tail on the rail.
 - With assist, tap Space (or lift it) and steer in the first fraction of a second. A mid-rail pop from a sideways slide swaps feet. A pop near the end spins out. Reverse the previous rotation for a pretzel 270. For a K-Fed on skis, enter left, front swap right through downhill and turn left 270 off, or mirror the whole sequence. Advanced leaves spin timing to you.
 - Speed matters. Ride a kinked rail slowly and it holds you. From about 45 km/h you float over the kink and drop back onto the steel, and dips press harder and shake your balance. Come on at an angle and you keep only the speed that points along the rail.
@@ -90,8 +91,10 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/crew.js` | The film crew for replays. It reads the whole recording first, so each camera is in place before you take off. Every shot is a plain function of the time in the recording |
 | `public/replay.js` | Records a run as movement (about 2 to 4 MB a minute), and plays it back at any moment. New plain fields in `freeride.js` are recorded by themselves |
 | `public/studio.js`, `studio.css` | The replay screen, the edit list, and recorded lines on the device |
+| `public/film.js`, `storyboard.js` | A film made from several runs, and the storyboard cards it is planned with |
 | `public/video.js` | Saves an edit frame by frame as MP4, using the browser's own encoder |
 | `public/course.js` | The shape of the mountain: slope, bends, every jump and rail. Add a feature with one line in `MOUNTAIN`. |
+| `public/cloth/body.cloth` | The rider's body, 5,074 points (167 KB). Made by `tools/body/human.mjs` from MakeHuman's base figure and shapes, which are public domain (CC0, released by Data Collection AB, Joel Palmius and Jonas Hauquier) |
 | `public/fabrics.webp` | Twelve scanned cloths the riders wear, as grey heights and shades (265 KB, fetched after the game has started). Made by `tools/fabric/`: `fetch.py` gets the scans, `tiles.py` cuts this file, `pack.py` builds the Blender fabric pack. `fabrics.json` lists every cloth and where it is used. All scans are from [Poly Haven](https://polyhaven.com), CC0. |
 | `public/pipe.js` | The halfpipe: its shape, and riding up, off and back down walls that are nearly upright |
 | `public/land/` | Real ground under each real run at true scale, one small file per run (6 to 19 KB sent). `loadRun()` in `public/course.js` fetches a run's file when it is picked, so the number of runs barely changes how long the game takes to start. Made by `tools/terrain.py` from USGS lidar (public domain) and, for Ruka, ArcticDEM (CC BY 4.0, Polar Geospatial Center). All but Freeway are measured along the trail so it can wind. To add a run, add its trail line to the script, run it, then add the run to `public/course.js`. |

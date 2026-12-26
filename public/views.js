@@ -74,12 +74,12 @@ function filmer(p,course,ground,x,lastAir,look,tall,steady,trail){
     const across=Math.abs(besideRail(f,p))-f.w/2;
     side=Math.max(side,(1-T.MathUtils.smoothstep(gap,0,12))*(1-T.MathUtils.smoothstep(across,1,4)));
   }
-  const speed=clamp(p.v/24,0,1), a=course.turned(p.s)+look.a+.24+side*1.12, mix=T.MathUtils.lerp;
+  const speed=clamp(p.v/24,0,1), turn=course.turned(p.s)+(p.behind||0), a=turn+look.a+.24+side*1.12, mix=T.MathUtils.lerp;
   const distance=mix(tall?4:3.9,tall?4.1:3.35,side)+speed*.42+Math.min(lastAir*.24,.8);
   const flat=distance*Math.cos(look.e);
   let ex=x-flat*Math.sin(a), ez=p.s-flat*Math.cos(a);
   const under=(s,x)=>ground(s,x-course.centre(s)), floor=under(ez,ex);
-  const dip=steady?0:p.impact*.14+p.ripple*.45;
+  const dip=(1-steady)*(p.impact*.14+p.ripple*.45);
   // Their height is yours when you were there. Without a memory of it, work your flight backwards until it meets the snow.
   const off=course.open?-flat*Math.cos(look.a+.24+side*1.12):ez-p.s, t=-off/Math.max(3,p.v*Math.cos(p.turn));
   if(course.open)trail=null; // it remembers your height by `s`, which only works when every metre of s is ridden once
@@ -91,7 +91,7 @@ function filmer(p,course,ground,x,lastAir,look,tall,steady,trail){
   const tilt=(trail?.tilt??tilting(p))*(1-side)*(tall?1:.7);
   // Off a jump the aim stays on you, not on the slope ahead.
   const slope=p.surface==='air'?0:course.pitch(p.s)*lead;
-  return {eye:[ex,ey,ez],at:[x+(course.open?Math.sin(p.base):course.bend(p.s))*lead,p.y+.92+mix(slope,course.pitch(p.s)*lead,side)+tilt-dip*.22,p.s+lead*(course.open?Math.cos(p.base):1)],
+  return {eye:[ex,ey,ez],at:[x+(course.open||p.behind?Math.sin(turn):course.bend(p.s))*lead,p.y+.92+mix(slope,course.pitch(p.s)*lead,side)+tilt-dip*.22,p.s+lead*(course.open||p.behind?Math.cos(turn):1)],
     k:12,fov:mix(tall?64:52,tall?76:60,Math.min(1,side*3))+speed*4};
 }
 /* In a halfpipe the friend with the camera rides down the floor behind you and looks up as you go by: nearer the middle than you are,
@@ -99,7 +99,7 @@ function filmer(p,course,ground,x,lastAir,look,tall,steady,trail){
 const PIPE={near:[3.6,.74],mid:[5.2,.64],far:[11,.4],filmer:[4.3,.66]};
 function inPipe(shot,view,p,f,course,ground,look,tall){
   const [back,near]=PIPE[view]||PIPE.mid, d=p.s-f.s, k=T.MathUtils.smoothstep(d,2,16)*(1-T.MathUtils.smoothstep(d,f.end-12,f.end+6));
-  const mid=course.centre(p.s)+f.x, dx=p.x-f.x, a=look.a+course.turned(p.s), far=(back+(tall?1:0))*Math.cos(look.e);
+  const mid=course.centre(p.s)+f.x, dx=p.x-f.x, a=look.a+course.turned(p.s)+(p.behind||0), far=(back+(tall?1:0))*Math.cos(look.e);
   const ex=mid+dx*near-Math.sin(a)*far, ez=p.s-Math.cos(a)*far, up=p.y-course.base(p.s);
   const ey=Math.max(course.base(ez)+1.5+up*.55+Math.sin(look.e)*back,ground(ez,ex-course.centre(ez))+.7);
   const mix=(m,n)=>m.map((v,i)=>v+(n[i]-v)*k), nx=Math.sin(p.wall||0), ny=Math.cos(p.wall||0);
@@ -112,6 +112,10 @@ function inPipe(shot,view,p,f,course,ground,look,tall){
    `much` is the shake slider: 0 is a camera on rails, 1 is a good filmer, 2 is a wild one. `t` is the time in the ride, so a replay always looks the same. */
 // The top half of the slider climbs faster, so the end of it is properly wild.
 export const strength=v=>v>1?v**1.7:Math.max(0,v);
+/* Riding, you steer by this picture, so the same slider gives far less than it does in a film: 1 is steady hands, 2 is about what a film has at 1.
+   `hand` is the sway and knocks, `loose` how late they turn after you, `steady` how closely the camera keeps to its spot (1 is exactly). */
+const RIDING=.3;
+export const carried=(v,film)=>{const hand=film?v:v*RIDING;return {hand,loose:Math.min(1,hand),steady:film?0:1-Math.min(1,hand*1.6)};};
 const sway=(t,a,b,c)=>.6*Math.sin(t*a+c)+.4*Math.sin(t*b+c*2.3), turnTo=a=>Math.atan2(Math.sin(a),Math.cos(a)), nose=new T.Vector3(), UP=new T.Vector3(0,1,0), nudge=new T.Quaternion();
 export function makeHand(){
   let last=null, hits=[], was=false, speed=0, float=0;const off=new T.Vector3();
@@ -158,23 +162,26 @@ export function chase(view,p,course,ground,...rest){
   return f?inPipe(shot,view,p,f,course,ground,rest[2],rest[3]):shot;
 }
 // Where the chase cameras stand and what they aim at, in world metres.
+const ABOVE=.75; // metres
 function stand(view,p,course,ground,x,lastAir,look,tall,steady=false,trail=null){
   if(view==='filmer'&&!p.foot)return filmer(p,course,ground,x,lastAir,look,tall,steady,trail);
-  const [back0,up,ahead,aimY,k,lens]=SHOT[view]||SHOT.mid, fast=Math.min(1,p.v/24), bend=course.turned(p.s);
+  const [back0,up,ahead,aimY,k,lens]=SHOT[view]||SHOT.mid, fast=Math.min(1,p.v/24), bend=course.turned(p.s), behind=p.behind||0; // behind: a person's camera comes round after them, not after the trail
   const close=p.foot?.72:1, flat=(back0*close+(tall?.4:0)+fast*1.5*back0/6+Math.min(3,lastAir*.55)), back=flat*Math.cos(look.e);
-  const way=bend+(p.foot?0:p.turn*.4)+look.a, lead=ahead*(p.foot?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4);
+  const way=bend+behind+(p.foot?0:(p.turn-behind)*.4)+look.a, lead=ahead*(p.foot?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4);
   let ez=p.s-Math.cos(way)*back, ex=x-Math.sin(way)*back;
   let ey=p.y-sl*back*Math.cos(look.a)*.75+up*close+lastAir*.12+Math.sin(look.e)*flat;
   /* Whoever films you skis in your track. They are still down on the ramp when you leave the lip, up in the air as you come down, and they swing
      out through each turn after you do. How far they stray from the plain spot behind you is limited, so you always see where you are going. */
-  const then=!steady&&!p.foot&&trail?.ago(back);
+  const then=steady<1&&!p.foot&&trail?.ago(back);
   if(then){
-    const k=T.MathUtils.smoothstep(p.v,2,7)*clamp(Math.cos(look.a)*1.6-.6,0,1), most=1.1;
+    const k=(1-steady)*T.MathUtils.smoothstep(p.v,2,7)*clamp(Math.cos(look.a)*1.6-.6,0,1), most=1.1;
     ex+=k*.55*clamp(then[0]-ex,-most,most);ez+=k*.55*clamp(then[2]-ez,-most,most);ey+=k*.8*clamp(then[1]+up+Math.sin(look.e)*flat-ey,-most,most);
   }
-  const dip=steady?0:clamp(p.shock,-.6,1)*.09+p.impact*.09-p.ripple*.9;
+  const dip=(1-steady)*(clamp(p.shock,-.6,1)*.09+p.impact*.09-p.ripple*.9);
   ey-=dip;
   ey=Math.max(ey,ground(ez,ex-course.centre(ez))+.7+Math.min(.4,up*.2));
+  // Close behind, the lens stays a little above your eyes, or your own back hides what is coming.
+  if(view==='near'&&!p.foot)ey=Math.max(ey,p.y+1.64*Math.sqrt(p.tall||1)+ABOVE+Math.min(0,Math.sin(look.e)*flat));
   return {eye:[ex,ey,ez],at:[x+Math.sin(way)*lead,p.y+sl*lead+aimY-dip*.35-Math.min(2.4,lastAir*.42),p.s+Math.cos(way)*lead],k,fov:lens+(tall?12:0)+fast*7};
 }
 /* Through the goggles, live. The head is the rider's own (neck.js), so the view turns when it does and never further.

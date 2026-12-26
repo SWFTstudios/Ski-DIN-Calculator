@@ -2,7 +2,7 @@
    so the group online, the sound and everything else that asks about "you" keeps working. The others live here.
    `w` is what world.js lends: its scene and mountain, and the parts of a frame that are the same for everyone. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import {chase,firstPerson,eyes,makeLook,makeFollower,makeHand,strength} from './views.js';
+import {chase,firstPerson,eyes,makeLook,makeFollower,makeHand,strength,carried} from './views.js';
 import {advance,animateRide,doubleTap,loadPad,neutral,release,spawn} from './freeride.js';
 
 export const SEATS=4, SPLITVIEWS=['near','mid','far','eye'];
@@ -27,7 +27,7 @@ export function makeSplit(w){
   /* one rider, `dt` seconds on. The same steps as the ride for one in world.js. */
   function move(q,i,dt){
     const {p,r}=q;
-    if(dt)use.input?.(i,dt,p);
+    p.own=true;if(dt)use.input?.(i,dt,p);
     q.gaze.step(dt,p,q.view==='eye');p.view=q.gaze.a;
     w.fit(p,r);const was=p.surface;
     advance(p,w.course(),dt,r.board,r.o.poles);
@@ -43,13 +43,13 @@ export function makeSplit(w){
     if(q.view==='eye'){firstPerson(cam,r,p,course,q.gaze,q.mem,real,steady,much);fov=(tall?96:80)+Math.min(1,p.v/24)*6;}
     else{
       if(q.snap){q.trail.reset();q.hand.reset();}q.trail.step(real,p,x);q.t+=real;
-      const c=chase(q.view,p,course,w.mountain().ground,x,q.air,q.gaze,tall,steady,q.trail);
+      const held=carried(much), c=chase(q.view,p,course,w.mountain().ground,x,q.air,q.gaze,tall,steady||held.steady,q.trail);
       to.set(...c.eye);aimed.set(...c.at);fov=c.fov;
       const k=q.snap?1:1-Math.exp(-real*c.k);q.hand.lift(cam);
       cam.position.lerp(to,k);q.look.lerp(aimed,k);cam.lookAt(q.look);
       const bank=(p.rail?p.tip*.026:p.edge*.047)*(q.view==='near'?1:q.view==='mid'?.65:.3);
-      q.roll+=(bank-q.roll)*(1-Math.exp(-real*6));if(!steady)cam.rotateZ(q.roll+p.ripple*.12*much);
-      q.hand.step(cam,real,p,q.t,{much,loose:steady?0:1});
+      q.roll+=(bank-q.roll)*(1-Math.exp(-real*6));if(!steady)cam.rotateZ(q.roll+p.ripple*.12*held.hand);
+      q.hand.step(cam,real,p,q.t,{much:held.hand,loose:steady?0:held.loose});
     }
     if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*(q.snap?1:1-Math.exp(-real*3));cam.updateProjectionMatrix();}
     q.snap=false;cam.updateMatrixWorld();
