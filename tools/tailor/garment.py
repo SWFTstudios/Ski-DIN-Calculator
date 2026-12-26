@@ -47,11 +47,11 @@ PANTS={ # thigh, knee, shin, cuff radius; how far past the ankle; extra cloth
  'baggy': dict(r=(.074,.069,.068,.064),long=1.19,seat=.03,slack=(.006,.05),draw=.84,bend=2e-6,iron=6,pad=.02),
  'wide':  dict(r=(.082,.08,.082,.084),long=1.23,seat=.045,slack=(.006,.035),draw=.97,bend=2e-6,iron=8,pad=.02)}
 TOPS={ # chest and hem: half width and half depth. sleeve: radius at the shoulder, elbow, forearm and cuff
- 'shell': dict(hem=-.112,chest=(.128,.093),skirt=(.149,.114),sleeve=(.053,.05,.046,.033),slack=(.006,.016),hood=True,neck='hood',zip=True,draw=.9,cuff=.8,bend=6e-7,iron=9,pad=.02),
- 'jacket':dict(hem=-.1,chest=(.13,.094),skirt=(.149,.114),sleeve=(.053,.05,.046,.033),slack=(.006,.016),hood=False,neck='collar',bag=True,zip=True,draw=.86,cuff=.78,bend=6e-7,iron=9,pad=.02),
- 'hoodie':dict(hem=-.085,chest=(.127,.09),skirt=(.146,.112),sleeve=(.051,.048,.045,.031),slack=(.008,.022),hood=False,neck='cowl',draw=.74,cuff=.72,bend=9e-7,iron=9,pad=.018),
- 'puffer':dict(hem=-.07,chest=(.134,.1),skirt=(.15,.118),sleeve=(.057,.055,.051,.034),slack=(.0,.01),hood=False,neck='collar',zip=True,draw=.8,cuff=.72,bend=1e-6,iron=12,pad=.05,tall=1.12,thick=1.25),
- 'shirt': dict(hem=-.1,chest=(.127,.09),skirt=(.152,.116),sleeve=(.049,.046,.043,.032),slack=(.008,.02),hood=False,neck='leaf',draw=1.,cuff=.8,bend=1.2e-6,iron=6,pad=.012),
+ 'shell': dict(hem=-.112,chest=(.128,.093),skirt=(.149,.114),sleeve=(.053,.05,.047,.038),slack=(.006,.016),hood=True,neck='hood',zip=True,draw=.9,cuff=.88,bend=6e-7,iron=9,pad=.02),
+ 'jacket':dict(hem=-.1,chest=(.13,.094),skirt=(.149,.114),sleeve=(.053,.05,.047,.038),slack=(.006,.016),hood=False,neck='collar',bag=True,zip=True,draw=.86,cuff=.86,bend=6e-7,iron=9,pad=.02),
+ 'hoodie':dict(hem=-.085,chest=(.127,.09),skirt=(.146,.112),sleeve=(.051,.048,.046,.036),slack=(.008,.022),hood=False,neck='cowl',draw=.74,cuff=.82,bend=9e-7,iron=9,pad=.018),
+ 'puffer':dict(hem=-.07,chest=(.134,.1),skirt=(.15,.118),sleeve=(.057,.055,.052,.039),slack=(.0,.01),hood=False,neck='collar',zip=True,draw=.8,cuff=.82,bend=1e-6,iron=12,pad=.05,tall=1.12,thick=1.25),
+ 'shirt': dict(hem=-.1,chest=(.127,.09),skirt=(.152,.116),sleeve=(.049,.046,.044,.037),slack=(.008,.02),hood=False,neck='leaf',draw=1.,cuff=.88,bend=1.2e-6,iron=6,pad=.012),
  'tee':   dict(hem=-.095,chest=(.122,.086),skirt=(.151,.115),sleeve=(.05,.052,.05,.05),slack=(.008,.02),hood=False,neck='crew',ends=.62,draw=1.,cuff=1.,bend=2e-6,iron=5,pad=.008)}
 # A hood that is down: a soft roll crossing at the throat and rising round the back of the neck, with the bag hanging behind it.
 RX,RZ,RC=.068,.066,-.008
@@ -128,7 +128,7 @@ def weights(v,kind,P):
     t,u,a,q=thigh.on(ax,y),shin.on(ax,y),upper.on(ax,y),fore.on(ax,y)
     off=np.abs((ax-upper.x)*upper.dy-(y-upper.y)*upper.dx)
     hem=P.get('hem',0)
-    arm=ease(-.12,.3,a)*ease(.115,.08,off)*ease(SH*.5,SH*.95,ax) if top else np.zeros(n); elbow=ease(-.2,.2,q)
+    arm=ease(-.26,.4,a)*ease(.125,.075,off)*ease(SH*.38,SH*1.05,ax) if top else np.zeros(n); elbow=ease(-.26,.26,q)
     if top: leg=.55*ease(.015,-.16,y)
     else: leg=mix(ease(.03,.34,t)*ease(.012,-.05,y),ease(.1,.48,t)*ease(-.045,-.115,y),ease(.01,-.05,z))
     knee=ease(-.18,.18,u); upv=y/TOR; b1=ease(-.02,.26,upv); b2=ease(.24,.52,upv); b3=ease(.48,.76,upv)

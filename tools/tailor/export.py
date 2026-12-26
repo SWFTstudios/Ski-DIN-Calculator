@@ -90,4 +90,4 @@ def finish(low,top,names,size=1536):
         x=R[n]; out=np.load(f'out/{nm}.out.npz'); ao,ao2=G.shade(x['stand'],x['n_stand'],meshes('stand'),32),G.shade(x['deep'],x['n_deep'],meshes('deep'),32); ao,ao2=soft(ao,x['q'],3),soft(ao2,x['q'],3)
         hid=(x['v'][:,1]>-.05) if n=='low' else None   # pants the shortest jacket always covers
         write(nm,pack(x,n,x['P'],ao,ao2,out['uv0'],hid),n,x['P']); [picture(nm,out,k[2:],size) for k in out.files if k.startswith('n_')]
-if __name__=='__main__': low,top=sys.argv[1:3]; finish(low,top,{'top':top} if top=='puffer' else {'low':low,'top':top})
+if __name__=='__main__': low,top=sys.argv[1:3]; finish(low,top,{**({'low':low} if f'{low} {top}' in ('wide hoodie','baggy shell') else {}),'top':top})
