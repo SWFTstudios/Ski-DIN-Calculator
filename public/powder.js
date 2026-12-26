@@ -41,7 +41,7 @@ export function makeTrench(scene,material,ground,sun){
   const normals=i=>{const a=(i+N-1)%N, b=(i+1)%N;for(let j=0;j<W;j++){
     const l=(i*W+Math.min(W-1,j+1))*3, r=(i*W+Math.max(0,j-1))*3, f=(b*W+j)*3, g=(a*W+j)*3, k=(i*W+j)*3;
     const ax=pos[l]-pos[r], ay=pos[l+1]-pos[r+1], az=pos[l+2]-pos[r+2], bx=pos[f]-pos[g], by=pos[f+1]-pos[g+1], bz=pos[f+2]-pos[g+2];
-    let x=by*az-bz*ay, y=bz*ax-bx*az, z=bx*ay-by*ax;const n=Math.hypot(x,y,z)||1, s=y<0?-1:1;nor[k]=x/n*s;nor[k+1]=n<1e-9?1:y/n*s;nor[k+2]=z/n*s;}};
+    let x=by*az-bz*ay, y=bz*ax-bx*az, z=bx*ay-by*ax;const l_=Math.hypot(x,y,z), n=l_||1, s=y<0?-1:1;nor[k]=x/n*s;nor[k+1]=l_<1e-9?1:y/n*s; /* standing still there is no slope yet: straight up, or the hole is black */nor[k+2]=z/n*s;}};
   const cap=(i,o,ahead)=>{const x=o.x+o.fx*ahead, z=o.z+o.fz*ahead;point(i,x,ground(x,z)+.02,z);};
   // Only the slices that changed go to the graphics chip: the last few behind you and the ones just ahead.
   const send=()=>{const a=i-8, b=i+5;if(a<0||b>=N||at.position.updateRanges.length>12)whole=true;
