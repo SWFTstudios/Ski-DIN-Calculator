@@ -4,7 +4,7 @@ import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {pieceAt,throwFor,throwSki,yardSale,tickThrows,guessDin} from './yard.js';
-import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,sit,crawl,hop,NEARBY,stopAngle,wield} from './freeride.js';
+import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,sit,crawl,hop,NEARBY,stopAngle,wield,depthOf} from './freeride.js';
 import {makeRest,VIEWS,makeLook,makeFollower,makeHand,strength,carried,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,aimSelf,aimCell,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCrew,CREW as POSTED} from './crew.js';
@@ -23,6 +23,7 @@ import {RICH,makeSolid} from './rich.js';
 import {airAt,clean as cleanAir} from './weather.js';
 import {FLAKES,makeSnowfall} from './snowfall.js';
 import {DEEP,makeClouds,makeTrench} from './powder.js';
+import {makePrints} from './prints.js';
 import { breeze } from './flow.js';
 import {makeRoam} from './roamview.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
@@ -50,7 +51,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   /* the slope: everything inside `hill` is flat, and the group is tilted */
   const hill = new THREE.Group(); hill.rotation.x = SLOPE; scene.add(hill);
   const pg = new THREE.PlaneGeometry(200, 260, 50, 60); pg.rotateX(-Math.PI / 2); { const p = pg.attributes.position; for (let i = 0; i < p.count; i++) { const e = Math.max(0, Math.abs(p.getX(i)) - 11.5); p.setY(i, Math.min(e * .16, 9) + (e ? (R() - .3) * .7 : 0) - .05); } pg.computeVertexNormals(); }
-  const [cord, powder] = snowMaterials(), tinted = (g, k) => { const n = g.attributes.position.count, p = g.attributes.position, u = g.attributes.uv; g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(k), 3)); for (let i = 0; i < n; i++) u.setXY(i, p.getX(i) / 2.4, p.getZ(i) / 2.4); return g; };
+  const [cord, powder, trodden] = snowMaterials(), tinted = (g, k) => { const n = g.attributes.position.count, p = g.attributes.position, u = g.attributes.uv; g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(k), 3)); for (let i = 0; i < n; i++) u.setXY(i, p.getX(i) / 2.4, p.getZ(i) / 2.4); return g; };
   const ground = new THREE.Mesh(tinted(pg, .97), powder), piste = new THREE.Mesh(tinted(new THREE.PlaneGeometry(22, 200).rotateX(-Math.PI / 2), .97), cord); ground.receiveShadow = piste.receiveShadow = true; hill.add(ground, piste);
 
   const trees = Array.from({ length: 76 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (14.5 + R() ** 1.5 * 32), y: 0, z: 0, s: R() * LOOP, k: .7 + R() * .8, a: R() * 3 })), firs = makeFirs(trees, hill); firs.forEach(m => m.frustumCulled = false);
@@ -134,15 +135,20 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     }
   }
   // In deep snow you leave a trench instead, and throw up clouds (powder.js). Everyone on this screen has their own.
-  const clouds = makeClouds(scene), trenches = new Set();
-  const wipe = () => { tp.fill(0); tg.attributes.position.needsUpdate = true; lastMark = null; fill(); clouds.clear(); trenches.forEach(t => t.clear()); };
+  const clouds = makeClouds(scene), trenches = new Set(), prints = makePrints(scene, trodden, (x, z) => mountain.drawn(z, x - course.centre(z)), SUN);
+  const wipe = () => { tp.fill(0); tg.attributes.position.needsUpdate = true; lastMark = null; fill(); clouds.clear(); prints.clear(); mine.lay = null; trenches.forEach(t => t.clear()); };
+  const lying = (p, own, far) => { if (own.lay && Math.hypot(p.s - own.lay.s, p.x - own.lay.x) > far) own.lay = null; return !!own.lay; };
   function trench(p, r, own) {
-    const in_ = p.surface === 'snow' && !p.foot && !p.pipe && p.soft > DEEP && !(p.down > .2); if (!in_) { own.trench?.cut(null); return false; }
+    // Crawling, or sliding along on your side, you plough one wide furrow.
+    const flat = p.tumble > 0 ? .4 : p.prone > .5 ? .29 : 0, soft = flat ? course.snow(p.s, p.x) : p.soft;
+    const in_ = (flat || p.surface === 'snow' && !p.foot && !(p.down > .2)) && !p.pipe && soft > DEEP; if (!in_) { own.trench?.cut(null); return false; }
+    // Back on your feet you are still in the hole you made lying down: nothing new is cut until you are out of it.
+    if (flat) own.lay = { s: p.s, x: p.x }; else if (lying(p, own, 1.2)) { own.trench?.cut(null); return true; }
     if (!own.trench) trenches.add(own.trench = makeTrench(scene, powder, (x, z) => mountain.ground(z, x - course.centre(z)), SUN));
-    const { side, half, way } = wake(p, r), k = Math.min(1, (p.soft - DEEP) / .3), x = course.centre(p.s) + p.x, z = p.s, edge = p.edge, bank = .05 + .05 * Math.min(1, p.v / 12), y = p.y - p.sink, d = mountain.ground(z, p.x) - y;
+    const { side, half, way } = wake(p, r), k = Math.min(1, (soft - DEEP) / .3), x = course.centre(p.s) + p.x, z = p.s, edge = p.edge, bank = .05 + .05 * Math.min(1, p.v / 12), y = p.y - p.sink, d = mountain.ground(z, p.x) - y;
     own.trench.light(mountain.tint && ((z, x) => mountain.tint(z, x - course.centre(z))));
     // The outside of a turn gets the pile. `edge` is above zero when you turn left, so the outside is on the right.
-    own.trench.cut({ x, z, vx: Math.sin(way), vz: Math.cos(way), w: half, d: Math.max(.03, d * k), floor: r.board ? 1.02 : .9, left: k * (bank + .13 * Math.max(0, -edge)), right: k * (bank + .13 * Math.max(0, edge)) });
+    own.trench.cut({ x, z, vx: Math.sin(way), vz: Math.cos(way), w: flat || half, d: Math.max(.03, d * k), floor: r.board || flat ? 1.02 : .9, left: k * (bank + .13 * Math.max(0, -edge)), right: k * (bank + .13 * Math.max(0, edge)) });
     own.trench.send(); return true;
   }
   // Which way you are going, which way is out of the turn, and how wide a path your skis or board push through the snow.
@@ -166,15 +172,27 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   // The mountain is only built again when it goes from day to night or back: the floodlights and the light on the snow are part of it.
   function settle(show = !running) {
-    if (!mountain.hall && darkness(sked(), course) !== mountain.dark) { goMountain(where, course); if (mode === 'ride') mountain.build(P.s - 60, P.s + 130); }
+    if (!mountain.hall && darkness(sked(), course) !== mountain.dark) { goMountain(where, course); wipe(); mine.stand = {}; /* prints and tracks were painted in the old light */ if (mode === 'ride') mountain.build(P.s - 60, P.s + 130); }
     if (show && me) once();
   }
   // Snow in the air, for the picture `cam` is about to take. `real` is 0 when the camera has just jumped.
   const snowing = (cam, real, tall = canvas.clientHeight) => flakes.show(cam, mode === 'ride' && !mountain.hall && now_ ? now_.fall : 0, FLAKES[step], now_?.flakes, real, tall);
   const mine = { get last() { return lastMark; }, set last(v) { lastMark = v; } };
-  function mark(p = P, r = me, own = mine) {
+  /* Boots, mittens, knees and wherever you sit or lie leave prints (prints.js), and powder puffs up as they go in and come out. */
+  function steps(p, r, own, dt) {
+    const down = p.tumble > 0 && !(p.rise > .5), low = p.prone > .5, sat = p.seat > .7; own.stand ||= {};
+    if (!p.foot && !down && !sat) { own.stand = {}; return; }
+    const soft = course.snow(p.s, p.x), thick = depthOf(soft), furrow = soft > DEEP && (down || low || lying(p, own, 1)); // in the furrow there is nothing left to print on
+    prints.light(mountain.tint && ((z, x) => mountain.tint(z, x - course.centre(z))));
+    for (const [kind, i, x, y, z, yaw] of r.parts({ feet: p.foot && !low && !furrow, knees: low && !furrow, hands: (low || down || sat) && !furrow, seat: sat && !furrow, side: down && !furrow })) {
+      const body = kind === 'seat' || kind === 'side', gone = prints.touch(own.stand, kind + i, kind, x, y, z, yaw, dt, { least: -.025, firm: body ? .035 : kind === 'knee' ? .016 : .02, most: body ? .3 : .5 });
+      if (thick > .15 && Math.abs(gone) > .06) spray(x, y + Math.abs(gone), z, gone < 0 ? 2 : 1, Math.sin(yaw) * p.v * .7, Math.cos(yaw) * p.v * .7, gone < 0 ? .75 : .45, soft);
+    }
+  }
+  function mark(p = P, r = me, own = mine, dt = 1 / 60) {
+    steps(p, r, own, dt); r.caked.step(dt, p, p.surface === 'air' ? 0 : depthOf(p.foot || p.tumble > 0 ? course.snow(p.s, p.x) : p.soft), outside.fall || 0);
     if (trench(p, r, own) || p.surface !== 'snow' || p.v < .4) { own.last = null; return; }
-    const cx = course.centre(p.s), flat = Math.cos(p.wall || 0), up = Math.sin(p.wall || 0), w = r.board ? .13 : .05, now = (r.board ? [0] : [-.13, .13]).map(o => { const off = Math.abs(p.slash), a = (off > .12 ? p.turn : p.yaw) + p.base, c = Math.cos(a), s = Math.sin(a), wide = w * (1 + 3 * Math.abs(Math.sin(p.yaw - p.turn)) + p.brake * 2 + 1.6 * p.soft) + 1.3 * Math.abs(Math.sin(off * 1.4)); return [-1, 1].map(k => { const x = p.x + (o + k * wide / 2) * c * flat, z = p.s - (o + k * wide / 2) * s; return [cx + x - .014 * up, course.height(z, x) + .014 * flat, z]; }); });
+    const cx = course.centre(p.s), flat = Math.cos(p.wall || 0), up = Math.sin(p.wall || 0), w = r.board ? .13 : .05, now = (r.board ? [0] : [-.13, .13]).map(o => { const off = Math.abs(p.slash), a = (off > .12 ? p.turn : p.yaw) + p.base, c = Math.cos(a), s = Math.sin(a), wide = p.tumble > 0 ? .34 : w * (1 + 3 * Math.abs(Math.sin(p.yaw - p.turn)) + p.brake * 2 + 1.6 * p.soft) + 1.3 * Math.abs(Math.sin(off * 1.4)); return [-1, 1].map(k => { const x = p.x + (o + k * wide / 2) * c * flat, z = p.s - (o + k * wide / 2) * s; return [cx + x - .014 * up, course.height(z, x) + .014 * flat, z]; }); });
     if (own.last && Math.hypot(p.s - own.last.s, p.x - own.last.x) < .28) return;
     if (own.last) now.forEach(([a, b], i) => { const [c, d] = own.last.now[i]; tp.set([...c, ...d, ...a, ...b], (ti % (TN * 2)) * 12); ti++; });
     own.last = { s: p.s, x: p.x, now }; tg.attributes.position.needsUpdate = true;
@@ -246,7 +264,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(course.spots.includes(o))stood=o;
     scatter();
     Object.assign(P,spawn(course,o.s,o.x),{base:o.base,v,going:v>0});P.startLine=o.name;course.at(P);
-    P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);tp.fill(0);lastMark=null;lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
+    P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);tp.fill(0);lastMark=null;prints.clear();mine.stand={};lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
     mountain.build();snap=true;
   }
   function atTurn(dt){
@@ -349,7 +367,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     else if(dt>0){
       if(reel.was===null)reel.was=was;reel.owed+=dt*60;
       for(let i=0;i<4&&reel.owed>.999;i++){reel.owed--;effects(reel.was);reel.was=P.surface;}
-      reel.owed%=1;mark();
+      reel.owed%=1;mark(P,me,mine,dt);
     }
     others=bots.filter((b,i)=>{const p=b.p, ok=reel.bots[i]?.(p,f.src,course);if(ok&&p.shown)return true;if(b.r)b.r.root.visible=false;return false;});
     crowd.draw(others,course,bodies({phone:device.phone,step}));
@@ -371,7 +389,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     advance(P,course,dt,me.board,me.o.poles);
     P.twoTap=P.surface==='air'&&P.held?doubleTap(P):'';
     kit();animateRide(P,me,course);me.shadow.visible=false;
-    effects(was);mark();
+    effects(was);if(dt)mark(P,me,mine,dt);
     hud(P);
   }
   function effects(was,p=P,r=me){
@@ -420,10 +438,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         if((b.wait-=dt)>0||!b.first&&looked++)return; // looking for a place takes a moment, so one at a time
         const m=b.mate, spot=m&&!m.out&&Math.hypot(m.p.s-P.s,m.p.x-P.x)>(b.first?30:60)&&(b.first||unseen(m.p.s,m.p.x))?{s:m.p.s-6*Math.cos(m.p.base+m.p.turn),x:m.p.x-6*Math.sin(m.p.base+m.p.turn),base:m.p.base}:findSpot(b,course,P,unseen,b.first);
         if(!spot){b.wait=.4+Math.random();b.tries=(b.tries||0)+1;if(b.tries>6)b.first=false;return;}
-        begin(b,course,spot,b.first);b.out=b.first=false;b.tries=0;
+        begin(b,course,spot,b.first);b.r?.caked.clear();b.out=b.first=false;b.tries=0;
       }
       rideOn(b,course,dt,people);b.shown=true;
-      if(b.gap<45&&b.r?.root.visible)plume(b.p,b.r);
+      if(b.gap<45&&b.r?.root.visible){plume(b.p,b.r);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);}
     });
     others=bots.filter(b=>!b.out);crowd.draw(others,course,bodies({phone:device.phone,step}));
   }
@@ -439,7 +457,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(f.bare!==f.p.foot){f.bare=f.p.foot;f.r.equip(!f.p.foot);}
       if(f.slack!==f.p.loose){f.slack=f.p.loose;f.r.buckles(!f.p.loose);}
       dropped(f.p,dt);animateRide(f.p,f.r,course);strew(f.p,f.r);
-      if(dt&&f.gap<45)plume(f.p,f.r);
+      if(dt&&f.gap<45){plume(f.p,f.r);steps(f.p,f.r,f.mark||={},dt);f.r.caked.step(dt,f.p,f.p.surface==='air'?0:depthOf(course.snow(f.p.s,f.p.x)),outside.fall||0);}
       if(clear&&f.r.root.position.distanceTo(cam.position)<3.6)f.r.root.visible=false; // nobody blocks the view
     });
     return list;
@@ -505,14 +523,14 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     weather += dt; const open = mode === 'ride' && !mountain.hall; if (mode === 'ride' && mountain.hall) outside.wind.set(0, 0, 0); else breeze(weather, outside.wind);
     // How hard it snows, 0 to 1. In a storm the same breeze blows harder.
     outside.fall = open && now_ ? now_.fall : 0; if (open && now_) outside.wind.multiplyScalar(now_.wind); if (outside.fall) flakes.step(dt, outside.wind, outside.fall); outside.snow = mode === 'ride' ? snowAt : null;
-    clouds.step(dt);
+    clouds.step(dt); prints.age(dt, outside.fall);
     for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; const soft = q[5] || pk[i * 3] > .5, drag = Math.exp(-(soft ? 3.2 : .7) * dt); q[0] *= drag; q[2] *= drag; q[1] = q[1] * drag - (q[5] ? -.35 : soft ? 4 : 9.8) * dt; if (soft) pk[i * 3] += dt * 1.6; pk[i * 3 + 1] = Math.min(1, q[3] * (soft ? 1.5 : 5)) * (soft ? q[4] : .95); pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = pgm.attributes.grain.needsUpdate = true;
   }
   // Riders sharing this screen, each in their own pane (split.js).
   const split = makeSplit({ gl, scene, canvas, P, me: () => me, course: () => course, mountain: () => mountain, lane: () => course.decor.indoor ? indoorLane : 0, fit, snowAt, effects, breathe, mark, drift, outside: () => outside, running: () => running, gated: () => gate,
     steady: () => calm ?? reduced.matches, shake: () => shaking, company: (dt, gap) => company(dt, gap, false).filter(f => f.here), hear: (p, real, dt, turned, inside) => { if (running && real > 0) listen(null, real, dt, p, turned, inside); },
     rider: o => { const r = addRider(o); r.root.visible = true; return r; },
-    surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); far.position.copy(c.position); sky(); snowing(c, dt, canvas.clientHeight / (split.count > 2 ? 2 : 1)); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); RICH.near.value = 0; } });
+    surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); prints.show(true); far.position.copy(c.position); sky(); snowing(c, dt, canvas.clientHeight / (split.count > 2 ? 2 : 1)); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); RICH.near.value = 0; } });
   // One picture, `real` seconds after the last one. Saving a video calls this directly, as fast as the device can draw.
   function draw(real) {
     let stuck = false, dressedAt = -1; const span = real; let dt = real * speed * (rest ? LINGER : 1); const f = reel?.on.step(real); if (f && reel.parts) cutTo(f); if (f) dt = real = f.dt; clock += dt;
@@ -594,7 +612,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       layout(s);
     }
     drift(dt);
-    hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = !hill.visible; trenches.forEach(t => t.show(!hill.visible)); far.position.copy(cam.position); far.rotation.y = 0;
+    hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = !hill.visible; trenches.forEach(t => t.show(!hill.visible)); prints.show(!hill.visible); far.position.copy(cam.position); far.rotation.y = 0;
     if (!still || f) { if (dressedAt !== clock || !handView()) me.cloth(dt, outside); if (!stuck) me.stick(dt, mode === 'ride' ? snowAt : null); stuck = false; if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r?.root.visible && b.r.cloth(dt, outside)); }
     // Water on your goggles, and the glove that wipes them.
     lensWet=null;
@@ -881,7 +899,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     return true;
   }
   // Everywhere but the mountain you are shown with your gear on.
-  function dressed() { if (me) { me.equip(true); me.buckles(true); me.bare = me.slack = undefined; } lens(); if (left) left.visible = false; }
+  function dressed() { if (me) { me.caked.clear(); me.equip(true); me.buckles(true); me.bare = me.slack = undefined; } lens(); if (left) left.visible = false; }
   function hideBots() { crowd.hide(bots); friends.forEach(f => { f.r.root.visible = false; }); }
   function clearDemo() { const eye=demo?.eye; me?.inside(false);me?.diagram(false); if (demo?.g) { demo.g.traverse(o => o.geometry?.dispose()); demo.g.removeFromParent(); } demo = null; if(eye){cam.up.set(0,1,0);cam.near=.15;cam.fov=cam.aspect<.7?58:48;cam.updateProjectionMatrix();} }
 }
