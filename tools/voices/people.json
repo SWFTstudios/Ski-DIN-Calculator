@@ -1,0 +1,8 @@
+{
+  "rowan": {"seed": 3, "who": "Male, 24 years old, American freestyle skier, relaxed surfer-like tenor, stoked and a little out of breath, talking loudly to a helmet camera over the wind while skiing fast"},
+  "skye": {"seed": 5, "who": "Female, 23 years old, American freestyle skier, bright confident voice, excited and breathing hard, calling out loudly to a friend filming while skiing fast"},
+  "marlo": {"seed": 7, "who": "Male, 30 years old, American snowboarder, low gravelly laid-back voice, straining a little with effort, speaking loudly over the wind"},
+  "june": {"seed": 11, "who": "Female, 28 years old, American snowboarder, warm low husky voice, cool and playful, slightly out of breath, speaking loudly over the wind"},
+  "cass": {"seed": 19, "who": "Androgynous young adult voice, impossible to tell if male or female, contralto-tenor range around 180 Hz, American snowboarder, upbeat and a little breathy, speaking up over the wind"},
+  "dex": {"seed": 23, "who": "Androgynous adult voice, impossible to tell if male or female, light husky low alto around 165 Hz, American skier, calm, dry humor, a little short of breath, speaking up over the wind"}
+}
