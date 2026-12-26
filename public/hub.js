@@ -390,8 +390,8 @@ const STUDIO=makeStudio({
   sheet:(h,closed)=>{openSheet(h);if(closed)sheet.addEventListener('close',closed,{once:true});},
   leave:()=>location.hash='ride', changed:()=>recording(), phones:()=>PHONE,
   keepClip:async file=>{clips.unshift(await CLIPS.add(file,'line','landed',ACCOUNT.owner()));CLOUD.run();},
-  // saving to the account: save(file,{poster},tell), room() -> {used,total} or null, projects.list/save/open/remove
-  cloud:{save:CLOUD.save,room:CLOUD.room,projects:CLOUD.projects,signIn:()=>ACCOUNT.signIn()}
+  // saving to the account: save(file,{poster},tell), room() -> {used,total} or null, projects.all/save/open/remove
+  cloud:{save:CLOUD.save,room:CLOUD.room,projects:CLOUD.projects}
 });
 function taped(take){if(take){STUDIO.add(take);lastTake=take.id;}recording();if(!$('finish').hidden)drawFinish(W.stats());}
 function recording(p){
@@ -415,6 +415,14 @@ function toggleRec(){
   recording();
 }
 function watch(id=''){wanted=id;location.hash='replay';}
+// Opening a project from the account. A copy of the same run on this device may hold newer work, so that is asked.
+async function openProject(b,force){
+  const p=CLOUD.projects.all().find(p=>p.id===b.dataset.project);if(!p)return;
+  if(!force&&STUDIO.takes().some(t=>t.id===p.ref))return openSheet(`<h2>This run is on this device too</h2><p>Which edit do you want to open? The one in your account replaces the one here.</p><div class="row"><button class="main" data-here="${esc(p.ref)}">The one here</button><button data-project="${p.id}" data-over="1">The one in my account</button></div>`);
+  b.disabled=true;b.textContent='Opening…';
+  try{const x=await CLOUD.projects.open(p.id);await STUDIO.bring(x);if(sheet.open)shut();watch(x.id);}
+  catch(e){b.disabled=false;b.textContent=e.known?e.message:'It couldn’t be opened. Try again';}
+}
 $('recDot').onclick=toggleRec;$('recWatch').onclick=()=>watch(lastTake);
 // Local, opt-in playtest log. No profile, contact details or clips.
 function parkReview(p){
@@ -712,7 +720,7 @@ function drawMe() {
   ${stats(S.sport, S.status)}
   <h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Mark a trick as landed and it goes in here. Practise the timing in Free Ride.</p><button data-quick class="main">Add what I can already do</button>'}${landed.length ? '<p><button data-quick>Add more</button></p>' : ''}
   <h2>Setup</h2><dl class="facts">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>${S.sport === 'ski' ? '<p><a href="/gear.html#gear">Edit gear</a></p>' : ''}
-  <h2>Clips</h2>${clipGrid(myClips()) || '<p class="soft">Open any trick to add a video or photo.</p>'}${ACCOUNT.user() ? `<label class="tick" style="margin-top:12px"><input type="checkbox" id="backup" ${S.backup ? 'checked' : ''}>Back up my clips</label><p class="soft">Backups are private and use your data plan. We remove hidden location details first. <span id="cloudState" role="status">${esc(CLOUD.status())}</span></p>${CLOUD.room() ? `<meter class="room" min="0" max="${CLOUD.room().total}" high="${CLOUD.room().total * .9}" value="${CLOUD.room().used}" aria-label="Space used in your account"></meter>` : ''}` : ''}${ACCOUNT.section()}`;
+  <h2>Clips</h2>${clipGrid(myClips()) || '<p class="soft">Open any trick to add a video or photo.</p>'}${CLOUD.projects.all().length ? `<h2>Projects</h2><ul class="projects">${CLOUD.projects.all().map(p => `<li><span><b>${esc(p.name || 'My line')}</b><small>${new Date(p.at).toLocaleDateString()}, ${(p.size / 1e6).toFixed(1)} MB</small></span><button data-project="${p.id}">Open</button><button data-unproject="${p.id}">Delete</button></li>`).join('')}</ul>` : ''}${ACCOUNT.user() ? `<label class="tick" style="margin-top:12px"><input type="checkbox" id="backup" ${S.backup ? 'checked' : ''}>Back up my clips</label><p class="soft">Backups are private and use your data plan. We remove hidden location details first. <span id="cloudState" role="status">${esc(CLOUD.status())}</span></p>${CLOUD.room() ? `<meter class="room" min="0" max="${CLOUD.room().total}" high="${CLOUD.room().total * .9}" value="${CLOUD.room().used}" aria-label="Space used in your account"></meter>` : ''}` : ''}${ACCOUNT.section()}`;
 }
 /* ---------- wardrobe ---------- everything is tried on straight away, and saved as you go */
 let fitting = false, rail = 'kit';
@@ -819,6 +827,8 @@ const setStatus = (id, v) => {
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.open) { shut(); location.hash = 't-' + d.open; }
+  else if (d.project) openProject(b, d.over); else if (d.here) { shut(); watch(d.here); }
+  else if (d.unproject) { if (d.sure) { try { await CLOUD.projects.remove(d.unproject); } catch { b.textContent = 'Couldn’t delete. Try with signal'; } } else { d.sure = 1; b.textContent = 'Tap again to delete'; } }
   else if (d.back !== undefined) location.hash = 'tricks'; else if (d.edit !== undefined) editSheet(); else if (d.quick !== undefined) quickSheet(); else if (d.clip) clipSheet(d.clip);
   else if(d.step!==undefined) selectStep(+d.step);
   else if(d.skip) scrub(+d.skip,true);

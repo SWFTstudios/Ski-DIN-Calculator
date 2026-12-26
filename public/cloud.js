@@ -1,11 +1,11 @@
 /* Backing clips up to the account, in small pieces that pick up where they left off. hub.js passes in the clips and redraws. */
 const makeCloud = app => {
   const STOP = { big: 'over 250 MB', type: 'a type we can’t back up', full: 'no space left in your account' }, failed = new Map();
-  let list = null, max = 1e9, total = 0, uid = '', running = false, again = false, timer = 0, text = '';
+  let list = null, max = 1e9, total = 0, saved = [], uid = '', running = false, again = false, timer = 0, text = '';
   const err = m => Object.assign(new Error(m), { known: true }), user = () => app.user()?.id || '', find = id => list?.find(c => c.id === id);
   const say = t => { text = t; const el = document.getElementById('cloudState'); if (el) el.textContent = status(); };
   const status = () => text || (list ? `${list.length} backed up, ${(total / 1e6).toFixed(0)} MB of ${(max / 1e6).toFixed(0)} MB used.` : '');
-  const load = async () => { const r = await ask('GET', 'clips'); total = r.used; max = r.max; return r.clips; };
+  const load = async () => { const [r, p] = await Promise.all([ask('GET', 'clips'), ask('GET', 'projects')]); total = r.used; max = r.max; saved = p.projects.map(p => ({ ...p, thumb: p.thumb ? `/api/clip/${p.id}/thumb` : '' })); return r.clips; };
   const ask = async (m, p, b) => { const r = await app.call(m, p, b); if (!r.ok) throw r.status === 429 ? new Error('slow') : err(r.error); return r; };
   const put = async (path, body) => { const r = await fetch('/api/' + path, { method: 'PUT', credentials: 'same-origin', body }); if (!r.ok) { const e = (await r.json().catch(() => ({}))).error; throw r.status >= 500 ? new Error('server') : err(e || 'type'); } };
   const blobOf = async url => (await fetch(url)).blob();
@@ -29,7 +29,7 @@ const makeCloud = app => {
   const save = async (file, meta = {}, tell = () => {}) => { const data = await file.arrayBuffer(), poster = typeof meta.poster === 'string' ? meta.poster : await app.thumb(data, 'video/mp4');
     try { STRIP(data); } catch { throw Object.assign(new Error(WHY.type), { known: true }); } return keep(data, { type: 'video/mp4' }, poster, tell); };
   const projects = {
-    list: async () => (await ask('GET', 'projects')).projects.map(p => ({ ...p, thumb: p.thumb ? `/api/clip/${p.id}/thumb` : '' })),
+    all: () => user() ? saved : [],
     save: (take, meta = {}, tell = () => {}) => keep(PROJECT.pack(take), { type: PROJECT.TYPE, ref: take.id, name: meta.name || '' }, meta.poster, tell),
     open: async id => { const r = await fetch('/api/clip/' + id, { credentials: 'same-origin' }).catch(() => null); if (!r?.ok) throw Object.assign(new Error('That project couldn’t be loaded. Try again.'), { known: true }); return PROJECT.unpack(await r.arrayBuffer()); },
     remove: async id => { await ask('DELETE', 'clips/' + id); list = await load(); app.redraw(); }
@@ -54,7 +54,7 @@ const makeCloud = app => {
       try { await upload(c, me); list = await load(); app.redraw(); }
       catch (e) { if (!e.known) { wait = 1; break; } if (e.message === 'signed_out') break; failed.set(c.id, STOP[e.message] || 'something went wrong'); app.redraw(); if (e.message === 'full') break; } } }
     finally { running = false; } say(wait ? 'Backup is waiting for a better signal.' : ''); if (wait) timer = setTimeout(run, 30000); else if (again) { again = false; run(); } }
-  async function refresh() { const me = user(); if (me !== uid) { uid = me; list = null; failed.clear(); text = ''; } if (!me) return; try { const l = await load(); if (user() !== me) return; list = l; app.redraw(); run(); } catch { timer = setTimeout(refresh, 30000); } }
+  async function refresh() { const me = user(); if (me !== uid) { uid = me; list = null; saved = []; failed.clear(); text = ''; } if (!me) return; try { const l = await load(); if (user() !== me) return; list = l; app.redraw(); run(); } catch { timer = setTimeout(refresh, 30000); } }
   return { save, projects, room: () => user() && list ? { used: total, total: max } : null, refresh, run, find, status, all: () => list || [], problem: id => failed.get(id) || '', retry: id => { failed.delete(id); run(); },
     show: async (id, on) => { const r = find(id); if (r) { await ask('PUT', 'clips/' + id, { shown: on }); r.shown = on ? 1 : 0; } else { await app.patch(id, { show: on }); failed.delete(id); run(); } },
     // the account copy goes first, so a clip never vanishes here while others can still see it
