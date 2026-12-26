@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn,advance,animateRide,bindings} from '../public/freeride.js';
 import {fall} from '../public/moves.js';
-import {plainSlope} from '../public/course.js';
+import {plainSlope,makeCourse,RUNS} from '../public/course.js';
+import {begin,place,step} from '../public/crowd.js';
 import {makeRider} from '../public/rider.js';
 import {pack,open,blend,LAYOUT} from '../public/net.js';
 import {letGo,strain,guessDin,count,pieceAt} from '../public/yard.js';
@@ -65,4 +66,15 @@ test('However hard the slam, the snow never throws anyone back up or speeds them
   try{for(let n=0;n<12;n++){const v=6+Math.random()*12;let top=0,fast=0;const vel=[Math.random()*4-2,-Math.random()*13,v];
     crash({v,hit:v*.8,how:{vel,turn:[Math.random()*8-4,Math.random()*4-2,Math.random()*6-3]},each(p,c,r,t){if(!p.sim||p.rise)return;const q=p.sim.x[0];if(t>.5)top=Math.max(top,q[1]-c.height(q[2],q[0]));fast=Math.max(fast,Math.hypot(...middle(p.sim.v)));}});
     assert.ok(top<1.6,'hips '+top+' m up');assert.ok(fast<Math.hypot(...vel)+2.5,fast+' m/s');}}finally{Math.random=real;}
+});
+
+test('Computer riders tumble for real but keep their gear, and ride on',()=>{
+  const course=makeCourse(RUNS.laps);let fell=0;
+  for(let i=0;i<8;i++){
+    const b={sport:i%2?'board':'ski',skill:'cruiser',poles:!(i%2)};let at=null;for(let n=0;n<400&&!at;n++)at=place(b,course,{s:4,x:0,v:0},()=>true,true);if(!at)continue;
+    const p=begin(b,course,at);p.v=14;assert.equal(fall(p,16,9,1),true);fell++;
+    for(let t=0;t<14;t+=1/60){step(b,course,1/60,[]);assert.equal(p.lost||0,0);assert.ok(!p.foot);}
+    assert.ok(!p.tumble,'still down');
+  }
+  assert.ok(fell>4);
 });

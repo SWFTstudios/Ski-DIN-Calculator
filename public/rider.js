@@ -2,13 +2,14 @@
    Axes: +z downhill, +y up. In body space the chest faces +z and the rider's left is +x. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { sculpt, clothe, clothOf, BONES, SPINE } from './body.js';
-import { ready, cutCloth, topOf, pictureOf, LOWS } from './tailor.js';
+import { ready, cutCloth, topOf, onRack, pictureOf, LOWS } from './tailor.js';
 import { hat, soft, extras } from './wear.js';
 import { read, trunk, HL, HR, SL, SR, HD, EL, ER, WL, KL, KR, FL, FR, TL } from './ragdoll.js';
 import { mitt, cuff, HOLD, EDGE } from './gloves.js';
 import { gear } from './stuff.js';
 import { figure, cutBones, bonesOf, reshape, SKULL } from './shape.js';
 import { cutBody, bodyOf, limbsOf, SLEEVE } from './anatomy.js';
+import { restOn } from './drape.js';
 import { skinOf, furOf } from './face.js';
 import { print, side as sideways, sideOn } from './scanned.js';
 import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, graphic, pole } from './kit.js';
@@ -205,10 +206,10 @@ export function makeRider(o) {
   const painted = mats.painted = gear(), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
   let L = cutBones(H), R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .092 * H * Math.sqrt(g) };
   // Draped clothes, if this outfit has them and they have loaded. Anything else wears the older sculpted ones.
-  const cowled = C.hat === 'hood', [topCut, sewn] = topOf(C.cut, cowled) || [], lowCut = LOWS[o.leg] || (board ? 'wide' : 'baggy'), draped = o.draped !== false && topCut && ready(topCut, lowCut); if (draped) R.sh = .1 * H * Math.sqrt(g);
+  const tee = !!C.under && C.cut === 'knit', cowled = C.hat === 'hood' && !tee, [topCut, sewn] = onRack(topOf(C.cut, cowled, tee)) || [], lowCut = LOWS[o.leg] || (board ? 'wide' : 'baggy'), draped = o.draped !== false && topCut && ready(topCut, lowCut); if (draped) R.sh = .1 * H * Math.sqrt(g);
   // The clothes are cut for one simple body of this height and build, then moved onto the rider's own skeleton and shape.
   const cutFor = [L, R], bind0 = bindPose(L, R); [L, R] = bonesOf(fig, R); const worn = geo => reshape(geo, fig, cutFor[0], L, bind0, bindPose(L, R)); C.neck = L.torso / H - .3; C.yoke = [(L.sho - cutFor[0].sho * L.torso / cutFor[0].torso) / H * .8, R.sh / cutFor[1].sh]; /* where a strap crosses the shoulder: how much higher and further out than on the cutting body */
-  const hooded = draped && cowled, tee = !!C.under && C.cut === 'knit', fleshed = ready('body') && !(o.lite && !tee); C.fleshed = fleshed;
+  const hooded = draped && cowled, fleshed = ready('body') && !(o.lite && !tee); C.fleshed = fleshed;
 
   const isBoard = board, kit = [], kept = m => (kit.push(m), m), gearG = [new THREE.Group(), new THREE.Group()], base = board ? .075 : .085, foot = clamp((o.bsl || 310) / 1000, .2, .38);
   // Cache the unloaded profile once. Flex only the shovel and tail outside
@@ -285,9 +286,10 @@ export function makeRider(o) {
   const made_ = [handle(clothOf(C)), handle(clothOf(C, true))], packed = ['pack', 'cape', 'wings', 'bib', 'teddy'].some(k => C.extras.includes(k));
   const feel = { gust: { value: V() }, buried: { value: new THREE.Vector2() }, wring: { value: 0 }, feel: { value: made_.map((f, i) => V(f.flap, f.fine, i || packed ? 0 : f.give)) } };
   const bones = [...BONES, 'head'].map(() => new THREE.Bone()); bones.forEach(b => body.add(b)); let skin = null, skeleton, skinHem = -.09;
+  const resting = draped ? restOn(limbsOf(fig, L), H) : null;
   if (draped) {
     skeleton = new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
-    const fitted = name => { const c = cutCloth(name, H, g, o.lite); c.geo = worn(c.geo); return c; }, cutTop = fitted(topCut), over = skinHem = cutTop.hem; for (const name of [lowCut, topCut]) { const piece = name === topCut ? cutTop : fitted(name), m = clothe(C, C.mask, piece.kind === 'top' ? 'core' : 'hips', air, within, cling, fall, tuck, { ...piece, fold, over, picture: pictureOf(name === topCut ? sewn : name) }, feel), x = new THREE.SkinnedMesh(piece.geo, m); mats['draped' + name] = m; geos.push(piece.geo); if (piece === cutTop) skin = piece.geo;
+    const fitted = name => { const c = cutCloth(name, H, g, o.lite); c.geo = worn(c.geo); return c; }, cutTop = fitted(topCut), over = skinHem = cutTop.hem; for (const name of [lowCut, topCut]) { const piece = name === topCut ? cutTop : fitted(name), m = clothe(C, C.mask, piece.kind === 'top' ? 'core' : 'hips', air, within, cling, fall, tuck, { ...piece, tee: topCut === 'tee', fold, over, rest: resting, picture: pictureOf(name === topCut ? sewn : name) }, feel), x = new THREE.SkinnedMesh(piece.geo, m); mats['draped' + name] = m; geos.push(piece.geo); if (piece === cutTop) skin = piece.geo;
       for (const k of piece.kind === 'top' ? ['core', 'shoulders', 'arms'] : ['hips', 'thighs', 'knees', 'shins']) (glow[k] ||= []).push(m); x.frustumCulled = false; body.add(x); x.bind(skeleton, new THREE.Matrix4()); }
   }
   if (!draped) { const made = sculpt(H, g, ...cutFor, C.cut, C.legs); skin = worn(made.geo); geos.push(skin);
@@ -295,15 +297,15 @@ export function makeRider(o) {
       skeleton = new THREE.Skeleton(bones.slice(0, BONES.length), bindPose(L, R).slice(0, BONES.length).map(m => m.invert())); suit.bind(skeleton, new THREE.Matrix4()); } }
   /* The body itself. `o.base` leaves the clothes off and shows it in its base layer, to look at the shape. */
   const rolled = { value: new THREE.Vector2() }; let flesh = null, frame = null;
-  if (fleshed) {
-    const geo = worn(cutBody(H, g, o.base ? {} : { top: 1, sleeve: tee ? SLEEVE : 2.4 }, o.lite)), own = frame = draped ? skeleton : new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
+  if (fleshed) { // the base layer takes the color of the top, so a fold that opens at the armpit shows more of the same and never a hole
+    const geo = worn(cutBody(H, g, o.base ? {} : { top: 1, sleeve: tee ? SLEEVE : 2.4, open: topCut === 'shirt' }, o.lite)), own = frame = draped ? skeleton : new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
     if (o.base) body.traverse(m => { if (m.isSkinnedMesh) m.visible = false; });
-    flesh = new THREE.SkinnedMesh(geo, mats.flesh = bodyOf(C, { turn: rolled, within, elbow: { value: new THREE.Vector2(R.sh * 1.12 + Math.sin(.85) * L.up, L.sho - Math.cos(.85) * L.up) } })); geos.push(geo); flesh.frustumCulled = false; body.add(flesh); flesh.bind(own, new THREE.Matrix4());
+    flesh = new THREE.SkinnedMesh(geo, mats.flesh = bodyOf(o.base || topCut === 'shirt' ? C : { ...C, layer: new THREE.Color(C.jacket).multiplyScalar(.8) }, { turn: rolled, within, elbow: { value: new THREE.Vector2(R.sh * 1.12 + Math.sin(.85) * L.up, L.sho - Math.cos(.85) * L.up) } })); geos.push(geo); flesh.frustumCulled = false; body.add(flesh); flesh.bind(own, new THREE.Matrix4());
   }
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
   const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + SKULL * H * own_.head; head.scale.setScalar(.82 * own_.head);
-  const made = makeHead(H, C, soft(C), o.lite), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
+  const made = makeHead(H, { ...C, draped }, soft(C), o.lite), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
   const face = solid(made.face, head), photo = print(C.scan?.hat), lid = solid(made.lid, head, photo ? (sideways(made.lid, C.helmet), mats.lid = gear({ key: 'shot', more: sideOn(photo) })) : painted), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
   const bare = made.who.skin ? [solid(made.who.skin, head, mats.skin = skinOf(C))] : []; if (made.who.hair) solid(made.who.hair, head, mats.hair = furOf(C.hair || '#2a1d16', .12)); if (made.who.beard) solid(made.who.beard, head, mats.beard = furOf(C.hair || '#3a261a', .55));
   if (over && cowled && !hooded) solid(over, head, mats.cowl = gear({ side: THREE.DoubleSide }));
@@ -651,6 +653,7 @@ export function makeRider(o) {
         letGo[i] = 1 - Math.max(held[i] ? K : 0, busy[i], i === bearer ? 1 : 0); if (!slack || !o.poles) place(poles[i], fist(i), tips[i].copy(grip(i, tips[i], letGo[i]))); }
     });
     if (draped) { const f = fold.value, a = (u, v, w) => Math.PI - swingA.subVectors(u, v).angleTo(swingB.subVectors(w, v)); [0, 1].forEach(i => { f[i] = clamp((a(hipJoint(i), knees[i], feetAt[i]) - .42) / 1.3, -.2, .9); f[2 + i] = clamp((a(shoulders[i], elbows[i], hands[i].position) - .4) / .85, -.2, 1); }); f[4] = clamp((lean - .16) / .69, -.2, 1.15); }
+    resting?.settle(bones);
     }; solve(null);
     if (stick) aimStick(0); stowPoles();
     measure(leanA, twist, roll);
@@ -704,6 +707,33 @@ export function makeRider(o) {
     const lit = new Set(part === 'head' ? HEAD : part === 'ankles' ? cuffs.flatMap(c => c.children) : []); [...HEAD, ...cuffs.flatMap(c => c.children)].forEach(m => { m.userData.own ||= m.material; if (lit.has(m)) { m.material = mats['lit' + m.id] ||= Object.assign(m.userData.own.clone(), { emissive: new THREE.Color('#ffd400'), onBeforeCompile: m.userData.own.onBeforeCompile, customProgramCacheKey: m.userData.own.customProgramCacheKey }); } else m.material = m.userData.own; });
   }
   // Seen from inside the helmet, the head, neck and hood are out of the way.
+  /* Lifts a glove to the goggles in first person: `k` how far up, `x` where across the picture, 1 is right. The body is already posed, so this only
+     moves one arm and its pole. */
+  const wipeAt=V(), wipeTurn=new THREE.Quaternion(), wipeTip=V(), wipeFace=[-1,1].map(s=>{ // palm on the lens, fingers across it and up, thumb on top
+    const x=V(0,0,s), y=V(s*.8,-.6,0);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,V().crossVectors(x,y)));
+  });
+  /* Which hand can reach the goggles: on skis either, so null. Sideways on a board only the one on the side you look toward. */
+  const wiper=cam=>{if(!board)return null;body.updateWorldMatrix(true,false);const [l,r]=shoulders.map(v=>body.localToWorld(wipeTip.copy(v)).distanceToSquared(wipeAt.set(0,0,-.19).applyQuaternion(cam.quaternion).add(cam.position)));return l<r?0:1;};
+  function wipeLens(cam,i,k,x){
+    if(!within.value||!(k>0))return;
+    body.updateWorldMatrix(true,false);const hand=hands[i], s=i?1:-1;
+    wipeAt.set(x*.085+s*.03,-.05+.03*(1-x*x),-.19).applyQuaternion(cam.quaternion).add(cam.position);
+    // The arm goes from where it is to the lens, bending at the elbow: shoulder, elbow and hand stay as far apart as they really are.
+    const sh=shoulders[i], to=reach(sh,V().copy(hand.position).lerp(body.worldToLocal(wipeAt),k),L.up+L.fore-.01), bend=V().copy(elbows[i]).sub(sh).normalize();
+    bend.lerp(body.worldToLocal(wipeTip.set(s*.5,-.38,-.12).applyQuaternion(cam.quaternion).add(cam.position)).sub(sh).normalize(),k); // the elbow points down and out on its own side
+    const e=joint(sh,to,L.up,L.fore,bend), away=V().copy(sh).lerp(to,.5).sub(e);if(away.lengthSq()<1e-5)away.set(0,.3,1);
+    hand.position.copy(to);elbows[i].copy(e);setBone(6+i,sh,e,away);setBone(8+i,e,to,away);
+    body.getWorldQuaternion(wipeTurn).invert().multiply(cam.quaternion).multiply(wipeFace[i]);hand.quaternion.slerp(wipeTurn,k);
+    hand.userData.fold(0,poles.length?1-k:0); // the fingers open out on the lens
+    // The pole hangs from its strap, outside the middle of the picture. With a camera in the other hand, this one has both.
+    poles.forEach((m,n)=>{
+      if(n!==i&&!held_.p)return;
+      wipeTip.set(s*.35,-1,.1).applyQuaternion(cam.quaternion).transformDirection(wipeInverse.copy(body.matrixWorld).invert()).multiplyScalar(H*.66);
+      // The loop is round the wrist, so the grip dangles behind it, off the palm.
+      const f=fist(i).clone();f.lerp(wipeAt.set(s*.015,-.05,-.075).applyQuaternion(cam.quaternion).transformDirection(wipeInverse).multiplyScalar(.09).add(hand.position),k);if(n!==i)f.x+=.014;place(m,f,wipeTip.add(f));
+    });
+  }
+  const wipeInverse=new THREE.Matrix4();
   function inside(on) { head.visible = !on; scarf.visible = !!on; within.value = on ? 1 : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
   /* Moves a point that sits inside the rider's legs, or closer to them than `room` metres, out to where it is clear. World space, in place.
      Folded over a grab or a nose press, a knee can come right up to the eyes. */
@@ -807,7 +837,7 @@ export function makeRider(o) {
   if (load.sway || load.tail) trail();
   // How far ahead of the boots the skis meet the snow in a press, or behind them on the tail. The rest of the ski and the rider turn about that spot.
   const bite = p => { const n = pressOf(p); return n.fold ? n.end * standAt(n.angle, n.end).out * n.fold : 0; }; // the weight moves there as the chest does
-  return { driven, tips, stick: aimStick, camera, cell, bite, root, spin, inner, body, head, windows, joints, bones15, strip, piece, sole: base + .07, soles, poles, pose, diagram, inside, clear, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, get limbs() { return limbsOf(fig, L); }, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); frame?.dispose(); root.removeFromParent(); } };
+  return { driven, tips, stick: aimStick, camera, cell, bite, root, spin, inner, body, head, windows, joints, bones15, strip, piece, sole: base + .07, soles, poles, pose, diagram, inside, clear, wipeLens, wiper, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, get limbs() { return limbsOf(fig, L); }, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); frame?.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */

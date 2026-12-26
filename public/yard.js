@@ -23,7 +23,7 @@ export const strain={
   wrench:k=>k/6.2 // metres a second a tumbling ski is knocked away from its boot
 };
 // The skis that let go under these two strains, as bits.
-export const letGo=(p,[l,r])=>{if(p.board||p.foot)return 0;const k=p.din/(p.dinFit||p.din);return (l>k&&!(p.lost&1)?1:0)|(r>k&&!(p.lost&2)?2:0);};
+export const letGo=(p,[l,r])=>{if(p.board||p.foot||p.keeps)return 0;const k=p.din/(p.dinFit||p.din);return (l>k&&!(p.lost&1)?1:0)|(r>k&&!(p.lost&2)?2:0);};
 export const YARD=5.1; // metres a second taken off you in a tenth of a second
 
 /* ---------- throwing ---------- */

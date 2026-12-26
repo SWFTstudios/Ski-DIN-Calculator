@@ -60,7 +60,7 @@ export function tumbling(p,course,dt){
     p.s=h[2];p.x=h[0]-course.centre(h[2]);p.v=Math.hypot(v[0],v[2]);p.vy=v[1];p.down=.95;
     const free=letGo(p,d.wrench.map(k=>strain.wrench(k)));
     for(const i of [0,1])if(free>>i&1){throwSki(p,i,d.x[FL+i],d.v[TL+i]);unclip(d,i);}
-    if(d.hit>YARD&&!p.sale){p.sale=true;const fast=d.fast||v;
+    if(d.hit>YARD&&!p.sale&&!p.keeps){p.sale=true;const fast=d.fast||v;
       if(!p.board)for(const i of [0,1])if(!(p.lost>>i&1)&&p.din<(p.dinFit||p.din)*1.9){throwSki(p,i,d.x[FL+i],fast);unclip(d,i);}
       p.sold=yardSale(p,d.x[POINTS.indexOf('head')],fast,{poles:!p.board&&p.poles});}
     return true;
