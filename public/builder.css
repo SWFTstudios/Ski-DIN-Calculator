@@ -1,5 +1,5 @@
 /* Building your own park: a bar on top, the park from above on the left, the pieces along the bottom. */
-body.building #v-ride>:not(#builder){display:none!important}body.building #canvas{touch-action:none;cursor:grab;filter:none!important}body.building #labels{visibility:hidden}
+body.building :is(app-bar,.dock){display:none!important}body.building #v-ride>:not(#builder){display:none!important}body.building #canvas{touch-action:none;cursor:grab;filter:none!important}body.building #labels{visibility:hidden}
 #builder[hidden]{display:none}
 #builder{position:absolute;inset:0;z-index:8;pointer-events:none;color:#fff;font-size:15px;--pad:max(10px,env(safe-area-inset-left)) }
 #builder :is(.bdTop,footer,button,.bdView){pointer-events:auto}

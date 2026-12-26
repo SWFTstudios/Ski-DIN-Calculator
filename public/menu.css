@@ -1,57 +1,20 @@
 /* The pause menu, the filter sheet, and how the game fits a phone held either way. Loaded last, so it has the final word. */
 #sheet:focus,#menuPage:focus{outline:none}
 
-/* Pause menu: on a phone it fills the screen, one short page at a time */
-#sheet:has(.pauseMenu){color-scheme:dark;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0;padding:0;overflow:hidden;color:var(--ink)}
-.pauseMenu{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.menuHead{display:flex;align-items:center;gap:8px;padding:10px 14px}
-.pauseMenu .menuHead h2{flex:1;margin:0;font-size:26px;font-weight:700}
-.menuHead button{width:44px;height:44px;padding:0;border-radius:50%;font-size:17px;flex:none}
-#menuTitle,.inPage .menuHead h2 span:first-child{display:none}.inPage #menuTitle{display:inline}
-#speed{display:block;margin-top:12px;text-align:center}
-#menuBack{display:none;font-size:28px;line-height:1;padding-bottom:4px}
-.menuHome,.menuPage{grid-area:2/1;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 20px}
+/* Pages of the pause menu. How the menu itself is laid out is in ridehud.css. */
 .pauseMenu .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.menuHome>.two{margin-bottom:14px}.menuHome>.two button{min-height:54px;font-size:17px}
-.menuHome nav{display:grid}
-.menuHome nav button{display:flex;align-items:center;gap:12px;min-height:54px;padding:6px 2px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}
-.menuHome nav button:last-child{border-bottom:0}
-.menuHome nav b{flex:none;font-size:17px;font-weight:600}
-.menuHome nav small{flex:1;font-size:14px;font-weight:500;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.menuHome nav button::after{content:"";flex:none;width:8px;height:8px;margin-right:4px;border:solid var(--soft);border-width:2px 2px 0 0;rotate:45deg}
-.menuPage{display:none;align-content:start;gap:18px}
-.menuPage>h3{display:none}.menuPage>small{margin-top:-10px;font-size:14px;line-height:1.4}.menuPage>small:empty{display:none}
+.menuPage>small{margin-top:-10px;font-size:14px;line-height:1.4}.menuPage>small:empty{display:none}
 .menuPage p{margin:0;line-height:1.5}.menuPage p+p{margin-top:10px}
 .menuPage>label{display:grid;gap:6px;font-size:15px;font-weight:600}.menuPage>button,.menuPage>.btn{min-height:50px;justify-content:center;border:1px solid var(--line);color:var(--ink)}
 .menuPage>button.main{color:#fff}
 .menuPage ol{display:grid;gap:12px;counter-reset:step}.menuPage li{position:relative;padding-left:32px;counter-increment:step}.menuPage li::before{content:counter(step);position:absolute;left:4px;font-weight:700;color:var(--hot)}
 .menuPage details{margin-top:-18px;padding:0 0 4px}.menuPage details:first-of-type{border-top:0}.menuPage details p{padding-bottom:12px}
-.pauseMenu.inPage .menuHome{display:none}.pauseMenu.inPage .menuPage{display:grid}.pauseMenu.inPage #menuBack{display:block}
 .pauseMenu .shaker{display:grid;gap:2px;font-size:15px;font-weight:600}.pauseMenu .shaker span{display:flex;justify-content:space-between}.pauseMenu .shaker output{color:var(--soft);font-variant-numeric:tabular-nums}.pauseMenu .shaker input{width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;accent-color:var(--go)}
 .choice legend{font-size:15px;font-weight:600;margin-bottom:6px}
 .choice>div{display:flex;flex-wrap:wrap;gap:6px}
 .choice button{flex:1 1 auto;min-width:84px;min-height:46px;padding:6px 12px;font-size:15px}
 .choice [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 #matchPanel{gap:12px}
-
-/* With room to the side, the list and the page share the screen */
-@media(min-width:900px),(orientation:landscape) and (min-width:560px){
-  .pauseMenu,.pauseMenu.inPage{grid-template-columns:minmax(250px,2fr) 3fr}
-  .menuHead{grid-column:1/-1}
-  .pauseMenu.inPage .menuHome{display:block}.pauseMenu .menuPage{display:grid;grid-area:2/2;border-left:1px solid var(--line);padding-left:20px}
-  .pauseMenu.inPage #menuBack,.inPage #menuTitle{display:none}.inPage .menuHead h2 span:first-child{display:inline}
-  .menuHome nav button{padding-inline:10px;border:0;border-radius:10px}.menuHome nav [aria-current=true]{background:var(--pale)}
-  .menuHome nav button::after{display:none}
-}
-@media(min-width:900px) and (min-height:561px){
-  #sheet:has(.pauseMenu){width:min(880px,92vw);height:min(660px,88dvh);margin:auto;border-radius:12px}
-  .menuHead{padding:18px 22px 12px}.menuHome,.menuPage{padding:4px 22px 22px}.pauseMenu .menuHead h2{font-size:32px}
-}
-@media(orientation:landscape) and (max-height:560px){
-  .menuHead{padding:4px 14px}.pauseMenu .menuHead h2{font-size:21px}
-  .menuHome>.two{margin-bottom:6px}.menuHome>.two button{min-height:46px;font-size:16px;padding:6px 8px}.menuHome nav button{min-height:44px}.menuHome nav b{font-size:16px}
-  .menuPage{gap:14px}
-}
 
 /* Filters: one line for each kind, swipe along it */
 .filterSheet{display:grid;gap:14px}.filterSheet .brand button{min-height:44px;border:0;background:none;color:var(--link);padding:0 4px}
