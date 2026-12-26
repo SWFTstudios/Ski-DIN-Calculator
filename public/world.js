@@ -261,7 +261,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     gaze.a=f.look[0];gaze.e=f.look[1];gaze.idle=9;
     if(JSON.stringify([f.cell?.model,f.cell?.shot,f.cell?.hand,f.cell?.ultra])!==JSON.stringify([cell?.model,cell?.shot,cell?.hand,cell?.ultra]))f.cut=true;cell=f.cell||null;
     const was=P.surface, sunk=P.sink;P.pole=0;P.cell=''; // older takes know of neither
-    reel.me(P,f.src,course);P.sinkV=dt>0&&!f.cut?(P.sink-sunk)/dt:0;P.view=gaze.a;P.soft=P.surface==='snow'&&!P.pipe?course.snow(P.s,P.x):0;self=f.self;
+    reel.me(P,f.src,course);P.sinkV=dt>0&&!f.cut?(P.sink-sunk)/dt:0;P.view=gaze.a;P.behind=course.open?0:f.cut?P.turn:P.behind+(P.turn-P.behind)*(1-Math.exp(-2.6*dt));P.soft=P.surface==='snow'&&!P.pipe?course.snow(P.s,P.x):0;self=f.self;
     if(view==='self'&&self)P.poleLen=self.len; // the pole is not in the picture, so it can be made longer or shorter afterwards
     if(view==='cell'&&cell)CELL.carry(P,cell);
     if(f.cut){
@@ -295,7 +295,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     p.level=r.o.assist||'beginner';p.goofy=!!r.o.goofy;p.board=r.board;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
   }
   function player(dt){
-    if(dt)input?.(dt,P);
+    P.own=true;if(dt)input?.(dt,P); // nothing steers this rider but whoever holds the controls
     gaze.step(dt,P,view==='eye'||view==='action'&&fromInside(action));P.view=gaze.a;
     fit(P,me);
     const was=P.surface;P.others=[...bots.filter(b=>b.shown).map(b=>b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)];

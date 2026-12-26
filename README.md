@@ -45,6 +45,7 @@ In Mountain, open the menu, then Practice a feature, and drop in above **Long tu
 - If you were already tucking when you pressed pop, you stay tucked. Let the stick go and push it forward again for a nose press.
 - Still holding pop at the lip of a jump pops you there. Slide the thumb out to pop straight into that grab.
 - One thumb also works: start on Nose or Tail at the rim of the pop pad, then lift to settle or slide to the centre to pop. Z and X do the same on a keyboard.
+- Nothing steers you but you: not a trail's bends, a jump, a rail or a tree. Let go and you go straight on, and the camera comes round behind you. The one help left is on rails: ride straight at one or pop right next to it and you are eased onto it, unless **Help on rails** is Off.
 - Line up straight for a ride-on, or pop just before the steel and turn sideways. Balance with A/D or the steering pad. W/S presses the nose or tail on the rail.
 - With assist, tap Space (or lift it) and steer in the first fraction of a second. A mid-rail pop from a sideways slide swaps feet. A pop near the end spins out. Reverse the previous rotation for a pretzel 270. For a K-Fed on skis, enter left, front swap right through downhill and turn left 270 off, or mirror the whole sequence. Advanced leaves spin timing to you.
 - Speed matters. Ride a kinked rail slowly and it holds you. From about 45 km/h you float over the kink and drop back onto the steel, and dips press harder and shake your balance. Come on at an angle and you keep only the speed that points along the rail.

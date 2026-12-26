@@ -2,6 +2,7 @@
    in a deep crouch, and the rider's knees, elbows and back slide between the two. Sizes are in body heights. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { fetchFace } from './face.js';
+import { fetchHands } from './gloves.js';
 import { fetchFabrics } from './stuff.js';
 const TYPE = { int16: Int16Array, uint16: Uint16Array, int8: Int8Array, uint8: Uint8Array }, rack = new Map();
 export const TOPS = ['shell', 'anorak', 'hoodie', 'flannel', 'knit', 'puffer', 'sherpa'], LOWS = { wide: 'wide' };
@@ -14,7 +15,7 @@ export function unpack(name, buffer) {
   rack.set(name, { ...head, a }); return rack.get(name);
 }
 const get = async (url, as) => { const r = await fetch(url); if (!r.ok) throw Error('No ' + url); return r[as](); }, prints = new Map();
-export const fetchCloth = (names = SHAPES, base = '/cloth/') => Promise.all([fetchFace(base).catch(e => console.warn(e)), ...names.filter(n => !rack.has(n)).map(async n => unpack(n, await get(base + n + '.cloth', 'arrayBuffer'))), ...PICTURES.filter(n => !prints.has(n)).map(async n => prints.set(n, unfold(await createImageBitmap(await get(base + n + '.webp', 'blob')))))]).then(r => { fetchFabrics(); return r; }); // the cloth scans come after, so they never hold up the start
+export const fetchCloth = (names = SHAPES, base = '/cloth/') => Promise.all([fetchFace(base).catch(e => console.warn(e)), fetchHands(base).catch(e => console.warn(e)), ...names.filter(n => !rack.has(n)).map(async n => unpack(n, await get(base + n + '.cloth', 'arrayBuffer'))), ...PICTURES.filter(n => !prints.has(n)).map(async n => prints.set(n, unfold(await createImageBitmap(await get(base + n + '.webp', 'blob')))))]).then(r => { fetchFabrics(); return r; }); // the cloth scans come after, so they never hold up the start
 export const SHAPES = ['baggy', 'wide', 'shell', 'hoodie', 'puffer'], PICTURES = ['baggy', 'wide', 'shell', 'hoodie', 'anorak', 'puffer'];
 // The picture file holds four grey ones side by side, which stay sharp when squeezed. Here they become the four channels of one texture.
 function unfold(img) {
