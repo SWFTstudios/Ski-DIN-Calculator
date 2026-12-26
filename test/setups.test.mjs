@@ -106,7 +106,12 @@ test('Hints and the full list use your own keys and buttons',()=>{
   const n=SETUPS.names(SETUPS.forKeys({layout:'lefty',map:{}})), pad=SETUPS.names(SETUPS.forPad(SETUPS.identify(fake('ps5')))), one=SETUPS.names(SETUPS.forKeys({layout:'left'}));
   assert.equal(KEYS.hints('snow',false,n)[0][0],'↑');assert.deepEqual(KEYS.hints('air',false,n)[3],['W A S D','Grab, hold it to tweak']);
   assert.equal(KEYS.hints('air',false,pad)[0][0],'Left stick ↔\uFE0E');assert.equal(pad.pop,'R2');assert.match(one.grab,/^Space \+ W A S D/);
-  for(const names of [n,pad,one])for(const board of [true,false]){assert.ok(!/undefined|null/.test(JSON.stringify(KEYS.table(board,names))));for(const s of ['snow','stopped','air','rail','foot'])assert.ok(KEYS.hints(s,board,names).every(([k,t])=>k&&t));}
+  for(const names of [n,pad,one])for(const board of [true,false]){assert.ok(!/undefined|null/.test(JSON.stringify(KEYS.table(board,names))));for(const s of ['snow','stopped','air','land','tail','nose','rail','foot'])assert.ok(KEYS.hints(s,board,names).every(([k,t])=>k&&t));}
+});
+test('Home row leaves no job out, uses each key once, and draws every key it steers, grabs and pops with',()=>{
+  const {map}=SETUPS.forKeys({layout:'home'}), all=Object.values(map).flat();assert.equal(new Set(all).size,all.length);
+  for(const a in SETUPS.DO)assert.ok(map[a]?.length,a);
+  const board=SETUPS.BOARD.flat();for(const id in SETUPS.KEYLAYOUTS)for(const a of ['push','brake','left','right','pop'])assert.ok(board.includes(SETUPS.forKeys({layout:id}).map[a][0]),id+' '+a);
 });
 
 test('Pocket mode 2 stick names follow the channel order and learned switch positions',()=>{
@@ -211,7 +216,7 @@ test('Pocket hints say to jump before you click, and hold no gaps',()=>{
   const n=SETUPS.names(rig('radio').setup);
   assert.equal(n.jump,'SE, then SA or SD');assert.equal(n.grab,'SA, SD, Left stick');
   for(const s of ['snow','stopped','air','rail','foot'])assert.ok(KEYS.hints(s,false,n).every(([k,t])=>k&&t));
-  assert.ok(!/undefined|null|Roll|Pitch|Yaw|Throttle/.test(JSON.stringify([KEYS.table(false,n),KEYS.table(true,n)])));
+  assert.ok(!/undefined|null|Roll(?! (Left|Right) stick)|Pitch|Yaw|Throttle/.test(JSON.stringify([KEYS.table(false,n),KEYS.table(true,n)])));
 });
 
 /* Someone doing what the page asks: hands off, then both sticks round and round. `off`, `far` and `shake` are what is wrong with the sticks. */

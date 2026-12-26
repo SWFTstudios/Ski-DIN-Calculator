@@ -65,7 +65,7 @@ function makeControlsUI(o){
   function calPage(setup){
     const {phase}=cal.run, [step,title,text]=CAL[phase], hold=cal.which.parked.length?' The left stick can stay at the height it is.':'';
     return `<div class="tour"><small>${step}</small><h4>${title}</h4>${PAD_VIEW.diagram(setup)}<p role="status">${text}${phase==='rest'?hold:''}</p>
-      ${phase==='done'?`<strong data-live="feel">Steering 0%</strong>${choice('steering','Steering',{soft:'Precise',normal:'Balanced',quick:'Quick'},o.state().steering||'normal')}`:'<progress max="1" value="0" aria-label="Progress"></progress>'}
+      ${phase==='done'?`<strong data-live="feel">Steering 0%</strong>${choice('steering','Steering',{soft:'Precise',normal:'Balanced',quick:'Quick'},o.state().steering||'normal')}<small>${SETUPS.STEERING[o.state().steering]||SETUPS.STEERING.normal} A full push turns just as hard in all three.</small>`:'<progress max="1" value="0" aria-label="Progress"></progress>'}
       <div class="two"><button data-cal="again">Start over</button>${phase==='done'?'<button data-cal="done" class="main">Done</button>':'<button data-cal="stop">Stop</button>'}</div></div>`;
   }
   function hearCal(pad){
@@ -141,16 +141,33 @@ function makeControlsUI(o){
       ${setup.changed?'<button data-reset="pad">Put this layout back</button>':''}<button data-all="pad">All controls</button>
       <details><summary>Connect another controller</summary>${HOWTO}</details>`;
   }
+  // The keyboard itself, with the layout's keys coloured in. It also shows what your keyboard can hear at once, because many can't hear every three keys together.
+  const picture=setup=>`<div class="board" id="board" tabindex="0" role="img" aria-label="${esc('Your keys. '+setup.about)}">${SETUPS.BOARD.map(r=>`<div>${r.map(c=>{const a=Object.keys(SETUPS.JOBS).find(a=>setup.map[a]?.includes(c));return `<i data-key="${c}" class="${a?SETUPS.JOBS[a]:''}${c==='KeyF'||c==='KeyJ'?' bump':''}">${esc(setup.label(c).replace('Right ',''))}</i>`;}).join('')}</div>`).join('')}</div>
+      <p class="boardKey"><span class="steer">Steer</span><span class="grab">Grab</span><span class="pop">Pop</span><span class="more">Extras</span></p>
+      <p id="heard" role="status">Click the picture, then hold the keys you use together, like steer, pop and grab. Each one your keyboard hears lights up.</p>`;
+  const HANDS=`<details><summary>Comfortable hands</summary><p>Keep the keyboard right in front of you, shoulders loose, elbows by your sides and wrists straight. Rest your fingers, don’t press them down.</p>
+      <p><b>MacBook:</b> the arrow keys are small and far to the right, which bends your right wrist. Home row keeps both hands in the middle, with the trackpad free between them.</p>
+      <p><b>Windows:</b> pressing Shift five times opens Sticky Keys. Home row uses A instead of Shift. Or turn it off in Settings, Accessibility, Keyboard, Sticky keys, “Keyboard shortcut for Sticky keys”.</p>
+      <p><b>If a key stays dark</b> while you hold others, your keyboard can’t send them together. Try another layout, or change that key below.</p></details>`;
+  function tryKeys(el){
+    const b=el.querySelector('#board'), held=new Set();let most=0;if(!b)return;
+    const show=()=>{b.querySelectorAll('[data-key]').forEach(k=>k.classList.toggle('on',held.has(k.dataset.key)));const n=held.size;if(n>most){most=n;const h=el.querySelector('#heard');if(h)h.textContent=`Heard ${n} key${n>1?'s':''} at once: ${[...held].map(SETUPS.keyLabel).join(' + ')}.`;}};
+    b.onclick=()=>{b.focus({preventScroll:true});most=0;};
+    b.onkeydown=e=>{if(['Tab','Escape'].includes(e.key)||e.metaKey||e.ctrlKey||e.altKey)return;e.preventDefault();e.stopPropagation();if(!e.repeat){held.add(e.code);show();}};
+    b.onkeyup=e=>{held.delete(e.code);if(!held.size)most=0;show();};b.onblur=()=>{held.clear();most=0;show();};
+  }
   function keyPage(){
-    const setup=keySetup();
+    const setup=keySetup(), feel=o.state().keyFeel||'normal';
     return `${choice('keyLayout','Layout',layouts(SETUPS.KEYLAYOUTS),setup.id)}<small>${setup.about}${setup.changed?' You have changed some of it.':''}</small>
+      ${picture(setup)}${HANDS}
+      ${choice('keyFeel','Turning with keys',{soft:'Smooth',normal:'Balanced',quick:'Quick'},feel)}<small>${SETUPS.TURNING[feel]}</small>
       <p id="bindNote" role="status">${esc(note)||'Tap a key below, then press the one you want instead.'}</p>
       ${rows(setup)}<small>Esc always pauses.</small>
       ${setup.changed?'<button data-reset="key">Put this layout back</button>':''}<button data-all="key">All controls</button>`;
   }
   let kind='', page=null, redraw=null;
   function wire(el,which,again){
-    root=el;kind=which;redraw=again;
+    root=el;kind=which;redraw=again;tryKeys(el);
     el.onclick=e=>{
       const b=e.target.closest('button');if(!b)return;const d=b.dataset;
       if(d.cal){

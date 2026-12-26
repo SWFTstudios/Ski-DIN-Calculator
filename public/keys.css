@@ -45,7 +45,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;backgr
 :is(#camPanel,#stCam) input[type=range]{padding:0;border:0;background:none;min-height:36px;accent-color:var(--go);touch-action:pan-y}
 :is(#camPanel,#stCam) .settingsPair{display:grid;grid-template-columns:1fr 1fr;gap:10px}:is(#camPanel,#stCam) details{padding:0;border-top:1px solid var(--line)}:is(#camPanel,#stCam) details[open]{display:grid;gap:10px;padding-bottom:6px}:is(#camPanel,#stCam) summary{min-height:44px;display:flex;align-items:center;font-weight:650;cursor:pointer}
 :is(#camPanel,#stCam) [data-cam-auto]:disabled{opacity:.45;cursor:default}
-.filming #v-ride .game,.filming #runInfo,.filming #miniMap,.filming #ways,.filming #keyBar,.filming #camPick,.filming #camSet,.filming #rec,.filming #finish,.filming #v-ride header{visibility:hidden}
+.filming #v-ride .game,.filming #runInfo,.filming #miniMap,.filming #ways,.filming #marks,.filming #keyBar,.filming #camPick,.filming #camSet,.filming #rec,.filming #finish,.filming #v-ride header{visibility:hidden}
 @media(min-width:700px){#camPanel{left:auto;top:0;width:min(400px,46vw);max-height:none;border-radius:0;padding:0 20px 24px}}
 @media(min-width:900px) and (max-width:1620px){#runInfo{top:86px}}
 @media(min-width:900px) and (max-width:1420px) and (hover:hover) and (pointer:fine){#camPick{top:142px;right:20px;height:auto;flex-direction:column}}
@@ -121,3 +121,11 @@ body.padNav #sheet :focus{outline:3px solid var(--hot);outline-offset:2px}
 .switchMap button{min-width:0;padding:6px}
 .tour progress{width:100%;height:12px;accent-color:var(--hot)}
 .tour p[role=status]{min-height:2.8em}
+/* The keyboard picture on the Keyboard page */
+.board{display:grid;gap:4px;margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:8px;cursor:pointer}.board>div{display:flex;gap:4px}
+.board i{flex:1 1 0;min-width:0;display:grid;place-items:center;height:32px;border:1px solid var(--line);border-radius:5px;font:600 11px Archivo,system-ui;font-style:normal;color:var(--soft);overflow:hidden}
+.board>div:nth-child(2){padding-left:3%}.board [data-key=ShiftLeft]{flex-grow:1.5}.board [data-key=Space]{flex-grow:7}.board>div:last-child{padding-left:18%}
+.board .steer,.boardKey .steer::before{background:var(--go);color:#0b0e0f;border-color:var(--go)}.board .grab,.boardKey .grab::before{background:#eef1f2;color:#0b0e0f;border-color:#eef1f2}
+.board .pop,.boardKey .pop::before{background:#ffb03a;color:#0b0e0f;border-color:#ffb03a}.board .more,.boardKey .more::before{border:2px dashed var(--soft);color:var(--ink)}
+.board .bump{text-decoration:underline;text-underline-offset:3px}.board .on{outline:3px solid var(--ink);outline-offset:-1px;transform:translateY(2px)}
+.boardKey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}.boardKey span{display:flex;align-items:center;gap:6px}.boardKey span::before{content:'';width:14px;height:14px;border-radius:4px;box-sizing:border-box}

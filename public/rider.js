@@ -1,14 +1,15 @@
 /* The 3D rider: a jointed figure sized from height, weight and gear, plus the motion engine that performs a trick.
    Axes: +z downhill, +y up. In body space the chest faces +z and the rider's left is +x. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import { sculpt, clothe, BONES, SPINE } from './body.js';
+import { sculpt, clothe, clothOf, BONES, SPINE } from './body.js';
 import { ready, cutCloth, topOf, pictureOf, LOWS } from './tailor.js';
 import { hat, soft, extras } from './wear.js';
 import { mitt, cuff } from './gloves.js';
 import { gear } from './stuff.js';
 import { skinOf, furOf } from './face.js';
+import { print, side as sideways, sideOn } from './scanned.js';
 import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, graphic, pole } from './kit.js';
-import { weight, chase, pendulum } from './flow.js';
+import { weight, chase, pendulum, edge, handle } from './flow.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), rad = d => d * Math.PI / 180;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 
@@ -117,6 +118,27 @@ function selfieStick(H) {
     // In its own footage the pole and camera are not there. Their shadow on the snow is.
     ghost(on) { mats.forEach(m => { m.colorWrite = m.depthWrite = !on; }); } };
 }
+/* The phones, open and ready to film. The origin is where the hand has them, +y is up and +z is the side with the main lens. `lens` is how far up that is,
+   and `front` says it has a second one above the screen, so for a selfie the screen faces you. */
+function cellPhones() {
+  const group = new THREE.Group(), geos = [], mats = [], M = (color, glow) => { const m = new THREE.MeshLambertMaterial({ color, emissive: glow || '#000000' }); mats.push(m); return m; };
+  const dark = M('#15181c'), silver = M('#b9c0c8'), metal = M('#8d3f5c'), glass = M('#0c1118', '#1c3350'), keys = M('#d9e2ea', '#39424a'), blue = M('#33435a');
+  const slab = (w, h, d, r, m, x, y, z, to, tip = 0) => {
+    const a = w / 2 - r, b = h / 2 - r, s = new THREE.Shape(); s.absarc(a, b, r, 0, Math.PI / 2); s.absarc(-a, b, r, Math.PI / 2, Math.PI); s.absarc(-a, -b, r, Math.PI, Math.PI * 1.5); s.absarc(a, -b, r, Math.PI * 1.5, Math.PI * 2);
+    const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 5 }); g.translate(0, 0, -d / 2); geos.push(g); const x_ = new THREE.Mesh(g, m); x_.position.set(x, y, z); x_.rotation.x = tip; to.add(x_); return x_;
+  };
+  const lens = (r, x, y, z, to) => { const g = new THREE.CylinderGeometry(r, r, .003, 14); g.rotateX(Math.PI / 2); geos.push(g); const m = new THREE.Mesh(g, glass); m.position.set(x, y, z); to.add(m); };
+  const pad = (y, z, w, to) => { for (let r = 0; r < 4; r++) for (let c = -1; c < 2; c++) slab(w, .0085, .0015, .002, keys, c * (w + .0025), y - r * .0115, z, to); };
+  const flip = new THREE.Group(), lid = new THREE.Group(), slide = new THREE.Group(), smart = new THREE.Group();
+  slab(.049, .09, .013, .009, silver, 0, 0, 0, flip); pad(.016, -.0068, .0115, flip); slab(.02, .014, .0015, .006, dark, 0, .033, -.0068, flip);
+  lid.position.set(0, .046, 0); lid.rotation.x = -.24; flip.add(lid); slab(.049, .086, .011, .009, silver, 0, .044, 0, lid); slab(.037, .05, .0015, .002, glass, 0, .046, -.0058, lid); slab(.026, .018, .0015, .003, blue, 0, .032, .0058, lid); lens(.0052, 0, .062, .0066, lid); slab(.007, .034, .007, .003, dark, .019, .1, 0, lid);
+  slab(.051, .098, .007, .006, metal, 0, 0, .0036, slide); pad(-.012, -.0004, .0125, slide); slab(.051, .098, .007, .006, metal, 0, .05, -.0036, slide); slab(.046, .024, .001, .005, dark, 0, .082, .0002, slide); slab(.041, .056, .0015, .002, glass, 0, .064, -.0072, slide); lens(.0048, 0, .082, .001, slide);
+  slab(.072, .15, .008, .011, dark, 0, .036, 0, smart); slab(.067, .144, .001, .009, glass, 0, .036, -.0042, smart); slab(.03, .034, .0025, .008, blue, .017, .088, .005, smart); for (const [x, y] of [[.024, .096], [.024, .08], [.01, .088]]) lens(.0058, x, y, .0068, smart);
+  const all = { flip, slide, smart }, raise = { flip: .026, slide: .036, smart: .018 }; for (const k in all) { all[k].visible = false; all[k].position.y = raise[k]; /* held low down, so the glove doesn't hide it */ group.add(all[k]); } group.visible = false;
+  return { group, geos, mats, up: { flip: .133, slide: .118, smart: .118 }, front: k => k === 'smart',
+    show(k) { group.visible = !!k; for (const n in all) all[n].visible = n === k; },
+    ghost(on) { mats.forEach(m => { m.colorWrite = m.depthWrite = !on; }); } };
+}
 export const grabInfo = (board, id) => GRABS[board ? 'board' : 'ski'][id];
 export const grabIds = board => Object.keys(GRABS[board ? 'board' : 'ski']);
 export const dial = board => DIAL[board ? 'board' : 'ski'];
@@ -129,6 +151,8 @@ export const orient = (r, yaw, pitch, axis = 0) => r.spin.quaternion.copy(qa.set
 /* Sets the rider down on the hill: `bend` follows the trail round, `lie` is the pitch of the snow, and `lean` tips the
    whole body about the skis, which point `turn` away from straight down. `dig` tips it back against the way you are going. */
 const qc = new THREE.Quaternion(), FWD = V(0, 0, 1), SIDE = V(1, 0, 0);
+// Down on the ground the whole body turns: `lay` onto the back or front, `roll` onto a side, `over` head over heels the way it was going. `front` is how far the chest is turned from the skis or board.
+export const laid = (r, yaw, front, way, put) => { const w = put.w; r.spin.quaternion.setFromAxisAngle(dip.set(Math.cos(way), 0, -Math.sin(way)), put.over).multiply(qb.setFromAxisAngle(UP, yaw + front)).multiply(qb.setFromAxisAngle(SIDE, put.lay * w)).multiply(qb.setFromAxisAngle(FWD, put.roll * w)).multiply(qb.setFromAxisAngle(UP, -front)); };
 export const lay = (r, bend, lie, turn, lean, dig = 0, wall = 0) => r.root.quaternion.setFromAxisAngle(UP, bend).multiply(qc.setFromAxisAngle(SIDE, lie)).multiply(qc.setFromAxisAngle(FWD, wall)).multiply(qc.setFromAxisAngle(UP, turn)).multiply(qc.setFromAxisAngle(FWD, lean)).multiply(qc.setFromAxisAngle(SIDE, -dig)).multiply(qc.setFromAxisAngle(UP, -turn));
 
 /* ---------- body ---------- */
@@ -145,11 +169,11 @@ export function makeRider(o) {
   const pivot = .52 * H; spin.rotation.order = 'YXZ'; spin.position.y = pivot; inner.position.y = -pivot;
   root.add(spin); spin.add(inner); inner.add(body);
   body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
-  const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf', 'trim', 'head']) if (o[k]) C[k] = o[k];
+  const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf', 'trim', 'head', 'mark', 'under', 'hatInk', 'curb', 'scan']) if (o[k] || o[k] === 0) C[k] = o[k];
   const painted = mats.painted = gear(), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
   const L = { thigh: .235 * H, shin: .245 * H, torso: .3 * H, up: .175 * H, fore: .145 * H }, R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .092 * H * Math.sqrt(g) };
   // Draped clothes, if this outfit has them and they have loaded. Anything else wears the older sculpted ones.
-  const cowled = C.hat === 'hood', [topCut, sewn] = topOf(C.cut, cowled) || [], lowCut = LOWS[o.leg] || (board ? 'wide' : 'baggy'), draped = o.draped !== false && C.legs !== 'sherpa' && topCut && ready(topCut, lowCut); if (draped) R.sh = .1 * H * Math.sqrt(g);
+  const cowled = C.hat === 'hood', [topCut, sewn] = topOf(C.cut, cowled) || [], lowCut = LOWS[o.leg] || (board ? 'wide' : 'baggy'), draped = o.draped !== false && topCut && ready(topCut, lowCut); if (draped) R.sh = .1 * H * Math.sqrt(g);
   const hooded = draped && cowled;
 
   const isBoard = board, kit = [], kept = m => (kit.push(m), m), gearG = [new THREE.Group(), new THREE.Group()], base = board ? .075 : .085, foot = clamp((o.bsl || 310) / 1000, .2, .38);
@@ -207,7 +231,7 @@ export function makeRider(o) {
     const len = clamp(o.boardLen || H * 100 * .88, 90, 175) / 100;
     deck = new THREE.Group(); const m = solid(plank(len, .295, .252, .295, true, true), deck, mats.deck = graphic(C, len, 0, true)); m.rotation.y = Math.PI / 2 * (o.goofy ? -1 : 1); m.position.y = .02; flexible(m, len); kept(m); body.add(deck);
   }
-  const markers = [];
+  const markers = [], binds = [], unbound = new THREE.Matrix4(), strapped = new THREE.Matrix4(); let loosed = -1;
   const boots = [1, -1].map((s, i) => {
     const G = gearG[i]; body.add(G);
     if (!board) {
@@ -218,26 +242,28 @@ export function makeRider(o) {
       marker.visible = false;
       markers.push(marker);
     }
-    kept(solid(binding(board, foot, C, draped), G)); solid(boot(board, foot, base, C), G);
+    binds.push(kept(solid(binding(board, foot, C, draped), G))); solid(boot(board, foot, base, C), G);
     return G;
   });
 
   /* one smooth body, bent by bones */
-  const air = { value: new THREE.Vector4() }, within = { value: 0 }, cling = { value: Array.from({ length: 5 }, () => V()) }, fall = { value: V(0, -1, 0) }, tuck = { value: 0 }, fold = { value: [0, 0, 0, 0, 0] }, glow = {};
-  const bones = [...BONES, 'head'].map(() => new THREE.Bone()); bones.forEach(b => body.add(b)); let skin = null, skeleton;
+  const air = { value: new THREE.Vector4() }, within = { value: 0 }, cling = { value: Array.from({ length: 18 }, () => V()) }, fall = { value: V(0, -1, 0) }, tuck = { value: 0 }, fold = { value: [0, 0, 0, 0, 0] }, glow = {};
+  const made_ = [handle(clothOf(C)), handle(clothOf(C, true))], packed = ['pack', 'cape', 'wings', 'bib', 'teddy'].some(k => C.extras.includes(k));
+  const feel = { gust: { value: V() }, buried: { value: new THREE.Vector2() }, wring: { value: 0 }, feel: { value: made_.map((f, i) => V(f.flap, f.fine, i || packed ? 0 : f.give)) } };
+  const bones = [...BONES, 'head'].map(() => new THREE.Bone()); bones.forEach(b => body.add(b)); let skin = null, skeleton, skinHem = -.09;
   if (draped) {
     skeleton = new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
-    const cutTop = cutCloth(topCut, H, g, o.lite), over = cutTop.hem; for (const name of [lowCut, topCut]) { const piece = name === topCut ? cutTop : cutCloth(name, H, g, o.lite), m = clothe(C, C.mask, piece.kind === 'top' ? 'core' : 'hips', air, within, cling, fall, tuck, { ...piece, fold, over, picture: pictureOf(name === topCut ? sewn : name) }), x = new THREE.SkinnedMesh(piece.geo, m); mats['draped' + name] = m; geos.push(piece.geo); if (piece === cutTop) skin = piece.geo;
+    const cutTop = cutCloth(topCut, H, g, o.lite), over = skinHem = cutTop.hem; for (const name of [lowCut, topCut]) { const piece = name === topCut ? cutTop : cutCloth(name, H, g, o.lite), m = clothe(C, C.mask, piece.kind === 'top' ? 'core' : 'hips', air, within, cling, fall, tuck, { ...piece, fold, over, picture: pictureOf(name === topCut ? sewn : name) }, feel), x = new THREE.SkinnedMesh(piece.geo, m); mats['draped' + name] = m; geos.push(piece.geo); if (piece === cutTop) skin = piece.geo;
       for (const k of piece.kind === 'top' ? ['core', 'shoulders', 'arms'] : ['hips', 'thighs', 'knees', 'shins']) (glow[k] ||= []).push(m); x.frustumCulled = false; body.add(x); x.bind(skeleton, new THREE.Matrix4()); }
   }
   if (!draped) { const made = sculpt(H, g, L, R, C.cut, C.legs); skin = made.geo;
-    { const dress = made.kinds.map(k => { const m = mats['b' + k] = clothe(C, C.mask, k, air, within, cling, fall, tuck); (glow[k] ||= []).push(m); return m; }), suit = new THREE.SkinnedMesh(skin, dress); suit.frustumCulled = false; body.add(suit);
+    { const dress = made.kinds.map(k => { const m = mats['b' + k] = clothe(C, C.mask, k, air, within, cling, fall, tuck, null, feel); (glow[k] ||= []).push(m); return m; }), suit = new THREE.SkinnedMesh(skin, dress); suit.frustumCulled = false; body.add(suit);
       skeleton = new THREE.Skeleton(bones.slice(0, BONES.length), made.bind.map(m => m.clone().invert())); suit.bind(skeleton, new THREE.Matrix4()); } }
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
   const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + .092 * H; head.scale.setScalar(.82);
   const made = makeHead(H, C, soft(C), o.lite), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
-  const face = solid(made.face, head), lid = solid(made.lid, head), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
+  const face = solid(made.face, head), photo = print(C.scan?.hat), lid = solid(made.lid, head, photo ? (sideways(made.lid, C.helmet), mats.lid = gear({ key: 'shot', more: sideOn(photo) })) : painted), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
   const bare = made.who.skin ? [solid(made.who.skin, head, mats.skin = skinOf(C))] : []; if (made.who.hair) solid(made.who.hair, head, mats.hair = furOf(C.hair || '#2a1d16', .12)); if (made.who.beard) solid(made.who.beard, head, mats.beard = furOf(C.hair || '#3a261a', .55));
   if (over && cowled && !hooded) solid(over, head, mats.cowl = gear({ side: THREE.DoubleSide }));
   // The neck as you see it from your own eyes, when the head and collar around it are not drawn.
@@ -250,7 +276,9 @@ export function makeRider(o) {
   // the stiff cuff of the boot, mostly hidden by the pants
   const cuffs = [4, 5].map(i => { const c = new THREE.Group(), a = solid(join([[new THREE.CylinderGeometry(.062, .058, .16, 16), C.boots]], board ? 'leather' : 'shell'), c), b = solid(join([[new THREE.CylinderGeometry(.065, .065, .03, 16), '#14171a']]), c); a.position.set(0, .085, -.004); b.position.set(0, .135, -.004); a.scale.z = b.scale.z = 1.1; bones[i].add(c); c.scale.set(H / 1.82, 1, H / 1.82); c.position.y = -L.shin; return c; });
   const camera = o.selfie?.on ? selfieStick(H) : null; if (camera) { body.add(camera.group); geos.push(...camera.geos); camera.mats.forEach((m, i) => { mats['selfie' + i] = m; }); }
-  const hands = [0, 1].map(n => { const m = new THREE.Group(); const grip = !board && !!o.poles, open = solid(mitt(H, n ? 1 : -1, C, grip), m); if (camera && !grip) { const shut = solid(mitt(H, n ? 1 : -1, C, true), m); shut.visible = false; m.userData.fist = on => { open.visible = !on; shut.visible = on; }; } body.add(m); const wide = cuff(H, C); if (wide) { const x = solid(wide, bones[8 + n]); x.position.y = -L.fore; carried.push(x); } return m; });
+  // A phone. `handy` riders have empty hands but may be given one, in a replay.
+  const cell = o.selfie?.on || o.cell?.on || o.handy ? cellPhones() : null; if (cell) { body.add(cell.group); geos.push(...cell.geos); cell.mats.forEach((m, i) => { mats['cell' + i] = m; }); }
+  const hands = [0, 1].map(n => { const m = new THREE.Group(); const grip = !board && !!o.poles, open = solid(mitt(H, n ? 1 : -1, C, grip), m); if (cell && !grip) { const shut = solid(mitt(H, n ? 1 : -1, C, true), m); shut.visible = false; m.userData.fist = on => { open.visible = !on; shut.visible = on; }; } body.add(m); const wide = cuff(H, C); if (wide) { const x = solid(wide, bones[8 + n]); x.position.y = -L.fore; carried.push(x); } return m; });
   const poles = !board && o.poles ? [1, -1].map(() => solid(pole(H * .66, C), body)) : [];
 
   const q = new THREE.Quaternion(), d = V(), place = (m, a, b) => { d.subVectors(b, a); m.position.addVectors(a, b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(UP, d.normalize()); };
@@ -349,7 +377,8 @@ export function makeRider(o) {
     const board = isBoard && !p.foot; // off the board you walk like anyone else
     body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
     markers.forEach((m,i) => { m.visible = p.outside === (i ? -1 : 1); });
-    const stick = camera && p.stick || null, busy = [0, 1].map(i => stick ? ease(1 + (i ? -1 : 1) * stick.poleHand) : 0), swapped = !!stick && stick.poleHand < 0; held_.p = stick; if (camera) camera.group.visible = !!stick;
+    const stick = p.stick && (p.stick.cell ? cell : camera) ? p.stick : null, busy = [0, 1].map(i => stick ? ease(1 + (i ? -1 : 1) * stick.poleHand) : 0), swapped = !!stick && stick.poleHand < 0; held_.p = stick; if (camera) camera.group.visible = !!stick && !stick.cell; cell?.show(stick?.cell || '');
+    if (!stick) hands.forEach(h => h.userData.fist?.(false));
     const holds = Object.entries(p.holds || (p.grab ? { [p.grab]: p.grabK || 0 } : {})).filter(([k, w]) => w > .002 && grabInfo(board, k)).map(([k, w]) => [boned(swapped ? mirrored(grabInfo(board, k)) : grabInfo(board, k), clamp(p.bone || 0) * clamp(w * 2.5 - 1.5)), w]);
     const sum = holds.reduce((n, h) => n + h[1], 0), over = Math.max(1, sum), K = sum / over; holds.forEach(h => h[1] /= over);
     const blend = (rest, get) => holds.reduce((v, [g, w]) => v + w * (get(g) ?? rest), rest * (1 - K));
@@ -368,6 +397,8 @@ export function makeRider(o) {
     // `tweak` is how far a grab is pushed past just holding on. It scales the turning of the body and the skis, not where they are.
     const push = p.tweak ?? 1, bone = n => n > 3 ? mix(.65, 1, push) : 1;
     const planted = own.map((f, i) => f.map((v, n) => blend(v, g => { const q = board ? g.B[n] * ([0, 4, 5].includes(n) ? flipX : 1) : g[i ? 'R' : 'L'][n]; return n < 3 ? q * size : q * bone(n); })));
+    // Down in the snow, crawling or strapping in, moves.js says where everything goes: `put.w` is how much of that you see.
+    const put = p.put && p.put.w > .001 ? p.put : null, W = put ? put.w : 0; if (put) planted.forEach((f, i) => f.forEach((v, n) => { f[n] = mix(v, put.feet[i][n] * (n < 3 ? H : 1), W); }));
     // Standing on snow, the pose is solved the way a body has to do it. The ankle flexes only as far as the boot lets it, that
     // sets the knee, the knee sets the hips, and the back folds forward just enough to keep your weight over your feet.
     const stand = (1 - K) * (1 - clamp(p.float || 0));
@@ -385,13 +416,14 @@ export function makeRider(o) {
       const over = (stands[0].out + stands[1].out) / 2 + (.1 + .06 * stood.deep) * H, sit = clamp((over + knee) / L.thigh, .5 + .1 * cr, .95), up = Math.sqrt(1 - sit * sit);
       hip0.lerp(V(hip0.x, rise - .035 * Math.sin(a) + y * Math.cos(a) + L.shin * Math.cos(shin) + L.thigh * up, (fz[0] + fz[1]) / 2 + knee - L.thigh * sit), stood.fold * stand);
     }
+    if (put) hip0.lerp(V(put.hip[0] * H, put.hip[1] * H, put.hip[2] * H), W);
     const legsZ = .2 * (kneeZ + back) / 2 + .1 * (kneeZ - .035) / 2, armsZ = .1 * (.17 + .12 * (p.tuck || 0)) * H, upright = Math.asin(clamp((.068 + .03 * (p.tuck || 0) - legsZ - armsZ - .68 * back) / (.68 * .64 * L.torso), .08, .94));
     // in the air the hips stay put and the legs fold up under them
-    body.position.y = (p.float || 0) * (pivot - hipY - .05 * H);
-    const leanA = mix(mix((.12 + .72 * Math.min(1, cr)) * (board ? .72 : 1), upright * hold + (1 - hold) * .35, stand), stood.end > 0 ? 1.06 : .44 - .16 * stood.deep, stood.fold * stand) + blend((p.lean || 0) - stand * (toe > 0 ? .46 * toe : .16 * toe) - .1 * back_, g => g.lean || 0) - stand * (.06 * (p.drive || 0));
-    const twist = blend(p.twist || 0, g => (g.twist || 0) * flipX * bone(4)), roll = blend((p.tilt || 0) * (1 - .7 * (stood.end > 0) * stood.fold * stand), g => (g.tilt || 0) * flipX * bone(4)), // folded right over, a side bend would swing the chest round instead
-      swivel = holds.reduce((v, [g, w]) => v + w * (g.hips || 0) * flipX * bone(4), 0),
-      look = clamp((p.look || 0) - .8 * K * (twist - (p.twist || 0)), -1.35, 1.35), free = 1 - K, hung = clamp(p.float || 0);
+    body.position.y = (p.float || 0) * (pivot - hipY - .05 * H) + (p.up || 0);
+    const lean0 = mix(mix((.12 + .72 * Math.min(1, cr)) * (board ? .72 : 1), upright * hold + (1 - hold) * .35, stand), stood.end > 0 ? 1.06 : .44 - .16 * stood.deep, stood.fold * stand) + blend((p.lean || 0) - stand * (toe > 0 ? .46 * toe : .16 * toe) - .1 * back_, g => g.lean || 0) - stand * (.06 * (p.drive || 0));
+    const leanA = put ? mix(lean0, put.lean, W) : lean0, twist0 = blend(p.twist || 0, g => (g.twist || 0) * flipX * bone(4)), twist = put ? mix(twist0, put.twist, W) : twist0, roll0 = blend((p.tilt || 0) * (1 - .7 * (stood.end > 0) * stood.fold * stand), g => (g.tilt || 0) * flipX * bone(4)), // folded right over, a side bend would swing the chest round instead
+      roll = put ? mix(roll0, put.tilt, W) : roll0, swivel = holds.reduce((v, [g, w]) => v + w * (g.hips || 0) * flipX * bone(4), 0),
+      look = mix(clamp((p.look || 0) - .8 * K * (twist - (p.twist || 0)), -1.35, 1.35), put ? put.look : 0, W), free = 1 - K, hung = clamp(p.float || 0);
     aim.lean = leanA; aim.twist = twist; aim.tilt = roll; aim.look = look; aim.K = K; aim.push = p.push || p.reach || 0; aim.hung = hung;
     /* Everything from here on is solved twice when the rider is moving: once for the exact pose, then again with the looseness added. */
     solve = slack => {
@@ -408,7 +440,7 @@ export function makeRider(o) {
       last = n; bones[n].position.copy(stem); bones[n].quaternion.setFromEuler(bent);
     });
     torso.rotation.copy(bent); torso.position.copy(stem).sub(swingD.set(0, SPINE[3] * L.torso, 0).applyQuaternion(torso.quaternion)); bones[1].position.copy(torso.position);
-    head.rotation.set(clamp(-lean * .96, -1.05, .8) + (p.nod || 0) - o.nod, look + o.look, -tip * .8);
+    head.rotation.set(clamp(-lean * .96, -1.05, .8) + mix(p.nod || 0, put ? put.nod : 0, W) - o.nod, look + o.look, -tip * .8);
     if (draped) { const b = bones[12]; b.quaternion.copy(torso.quaternion).multiply(head.quaternion); b.position.copy(head.position).applyQuaternion(torso.quaternion).add(torso.position).sub(swingD.set(0, head.position.y - L.torso, 0).applyQuaternion(b.quaternion)); }
     torso.updateMatrix(); chestTurn.copy(torso.quaternion).invert();
     const at = (x, y, z) => V(x, y, z).applyMatrix4(trunk), arm = L.up + L.fore - .004;
@@ -420,6 +452,8 @@ export function makeRider(o) {
     const setFeet = () => boots.forEach((G, i) => { const s = i ? -1 : 1, f = feet[i];
       G.rotation.set(f[3], f[4], f[5]); G.position.set(f[0], f[1], f[2]);
       if (board) { G.position.add(V(s * wide, 0, 0).applyQuaternion(G.quaternion)); if (!i) { deck.position.set(f[0], f[1], f[2]); deck.quaternion.copy(G.quaternion); } G.quaternion.multiply(q.setFromAxisAngle(UP, s * .18)); }
+      // Skating along with one foot out: that boot goes where it likes and its binding stays on the board.
+      if (board) { const out = p.free && s === -front ? p.free : null; if (out) { G.updateMatrix(); strapped.copy(G.matrix); G.position.lerp(swingD.set(out.x * front * H, out.y * H, out.z * H), out.w); G.quaternion.slerp(q.setFromAxisAngle(UP, front * out.yaw), out.w); G.updateMatrix(); binds[i].matrixAutoUpdate = false; binds[i].matrix.multiplyMatrices(unbound.copy(G.matrix).invert(), strapped); binds[i].matrixWorldNeedsUpdate = true; loosed = i; } else if (loosed === i) { loosed = -1; binds[i].matrixAutoUpdate = true; } }
       G.updateMatrix(); });
     // where a hand belongs for grab g: s is +1 left, -1 right
     const spot = (g, s) => {
@@ -435,7 +469,7 @@ export function makeRider(o) {
       setFeet();
     }
     [0, 1].forEach(i => { const s = i ? -1 : 1, h = hipJoint(i), an = V(0, base + .16, -.035).applyMatrix4(boots[i].matrix); touch.leg[i] = an.distanceTo(h) / (L.thigh + L.shin * .82);
-      const k = joint(h, an, L.thigh, L.shin * .82, V(s * ((board ? .5 : .16 - .1 * back_ - .7 * Math.abs(p.wedge || 0)) + holds.reduce((v, [g, w]) => v + w * (g.open ? g.open[board && flipX < 0 ? 1 - i : i] : 0), 0)), .1 + (board ? 1.1 * K : 0), 1).lerp(swingD.set(0, .3, 1).applyQuaternion(boots[i].quaternion), board ? 0 : .45 * K).addScaledVector(o.knee[i], 5)); const foot = V(0, base + .07, -.035).applyMatrix4(boots[i].matrix), ahead = V().subVectors(k, h.clone().lerp(foot, .5)); if (ahead.z < .02) ahead.z = .02;
+      const k = joint(h, an, L.thigh, L.shin * .82, V(s * ((board ? .5 : .16 - .1 * back_ - .7 * Math.abs(p.wedge || 0)) + holds.reduce((v, [g, w]) => v + w * (g.open ? g.open[board && flipX < 0 ? 1 - i : i] : 0), 0)), .1 + (board ? 1.1 * K : 0), 1).lerp(swingD.set(0, .3, 1).applyQuaternion(boots[i].quaternion), board ? 0 : .45 * K).lerp(swingD.set(s * .3, 1, .25), put ? put.knee * W : 0).addScaledVector(o.knee[i], 5)); const foot = V(0, base + .07, -.035).applyMatrix4(boots[i].matrix), ahead = V().subVectors(k, h.clone().lerp(foot, .5)); if (ahead.z < .02) ahead.z = .02;
       const toe = V(0, 0, 1).applyQuaternion(boots[i].quaternion); ahead.normalize().lerp(toe, .35);
       if (!i) tuck.value = 0; tuck.value += .5 * ease((.3 + V().subVectors(k, h).normalize().dot(V(0, 1, 0).applyQuaternion(bones[0].quaternion))) / .7); setBone(2 + i, h, k, ahead); setBone(4 + i, k, foot, ahead); knees[i].copy(k); feetAt[i].copy(foot);
       if(overlay?.layer.visible){
@@ -492,7 +526,7 @@ export function makeRider(o) {
       if (p.swing) { const swung = p.swing * (1 - .75 * (p.hang || 0)); to.y += .12 * H * swung; to.z += (swung > 0 ? .08 : .13) * H * swung; }
       const plant = p.plant ? p.plant[i] : 0; if (plant) to.addScaledVector(at(s * .02 * H, -.05 * H, .09 * H).sub(hip), plant);
       if (p.push) {
-        const swing=(p.beat+1)*.5;
+        const swing=(mix(p.beat,s*p.beat,p.march||0)+1)*.5;
         to.lerp(at(s*R.sh*1.4,L.torso*(.02+.78*swing),H*(swing*.6-.25)).lerp(at(s*R.sh*(1.5-.2*swing),L.torso*(.12+.4*swing),H*(.36-.2*swing)),back_),p.push); // backwards you plant in front of your toes and push yourself away
       } else if(p.skate) to.z-=s*p.skate*mix(.32,.1,back_);
       if (p.reach) to.lerp(V(s * (wide + .05), base + .2, .05), p.reach);
@@ -502,9 +536,13 @@ export function makeRider(o) {
         for (const [g, w] of holds) { const t = spot(g, s); rest.addScaledVector(t ? t[0] : g.free ? at(s * (R.sh + .27 * H), L.torso * g.free, -.03 * H) : at(s * (R.sh + (g.arm || FREE[+board])[0] * H), L.torso * (g.arm || FREE[+board])[1], (g.arm || FREE[+board])[2] * H), w / K * H1); if (t) rest.add(swingD.set(s * .1 * bow * w * H, 0, .05 * bow * w * H).applyQuaternion(torso.quaternion)); if (t) miss += w * Math.max(0, t[0].distanceTo(shoulder(s, t[0])) - arm); }
         touch.gap[i] = miss;
       } else touch.gap[i] = 0;
+      // An arm up between you and what you are about to brush past.
+      if (p.guard?.[i]) to.lerp(at(s * R.sh * 1.15, L.torso * 1.02, .2 * H), p.guard[i]);
+      if (put) to.lerp(swingD.set(put.hands[i][0] * H, put.hands[i][1] * H, put.hands[i][2] * H), W);
       if (busy[i]) { // this arm carries the camera: half stretched the way the pole points, whatever the other one is doing
         const x = stick.poleX, y = stick.poleY, z = stick.poleZ; swingD.set(x, y - .42 + .2 * Math.max(0, y), Math.max(z, -.12) + .22).normalize();
-        to.lerp(swingC.copy(swingD).multiplyScalar(arm * (.66 + .16 * Math.max(0, y))).add(shoulder(s)), busy[i]); held[i] = false; touch.gap[i] *= 1 - busy[i];
+        const far = stick.cell ? (swingD.set(x, y, z).normalize(), clamp(stick.poleLen, .3, .97)) : .66 + .16 * Math.max(0, y); // a phone goes straight where the arm points
+        to.lerp(swingC.copy(swingD).multiplyScalar(arm * far).add(shoulder(s)), busy[i]); held[i] = false; touch.gap[i] *= 1 - busy[i];
       }
       if (i === bearer) to.lerp(grip_, ease(clamp(load_)));
       // An elbow only folds one way: back when the arm hangs, down when it reaches out. Without that it can flip as the hand swings past the hip. The loose swing (`o.elbow`) stays smaller than that pull, or in a fast spin it wins and the elbow jumps across.
@@ -520,7 +558,7 @@ export function makeRider(o) {
       if (poles[i]) { const len = H * .66, tilted = p.slope || 0, down = Math.min(len - .02, to.y - .02), rz = Math.sqrt(Math.max(0, len * len - down * down));
         tips[i].set(to.x + s * .05, to.y - down, to.z - rz * (1 - 1.35 * plant));
         // Pushing: the tip goes in beside the boots, stays there while the hands drive past it, then lifts clear on the way forward again.
-        if (p.push) tips[i].lerp(swingC.set(to.x + s * .12, to.y - len * .72, to.z - len * .69), p.push * (1 - back_) * Math.max(0, p.recover * .6, -p.beat * .9));
+        if (p.push) tips[i].lerp(swingC.set(to.x + s * .12, to.y - len * .72, to.z - len * .69), p.push * (1 - back_) * Math.max(0, p.recover * .6 * (1 - (p.march || 0)), -mix(p.beat, s * p.beat, p.march || 0) * .9));
         // Leaned over, the snow is no longer square to the body: the pole trails behind the hand, its tip just off the real ground.
         if (tilted) { const S = Math.sin(tilted), C_ = Math.cos(tilted), high = to.y * C_ - to.x * S, drop = Math.min(len * mix(.45, .96, plant), Math.max(.02, high - .03)); { const flat = Math.sqrt(Math.max(.001, len * len - drop * drop)), out_ = .62 * (1 - plant); swingD.set(S * drop + s * C_ * flat * out_, -C_ * drop + s * S * flat * out_, -flat * Math.sqrt(1 - out_ * out_) * (1 - 1.35 * plant)).setLength(len); } tips[i].lerp(swingC.copy(to).add(swingD), Math.min(1, Math.abs(tilted) * 5)); }
         if (out) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s * .8, -.2 + .08 * s, -.5).normalize(), out).setLength(len); tips[i].copy(to).add(swingD); } 
@@ -538,7 +576,7 @@ export function makeRider(o) {
      stays above the snow. `tick` lets the far end trail a little, as a metre of carbon with a camera on it does. Call after posing. */
   const held_ = { p: null, snow: null }, tipLag = weight(9, .55, .1 * H), eye = V(), handAt = V(), along = V(), near = V(), ground_ = V(), ribs = V();
   function aimStick(dt, snow = held_.snow) {
-    const p = held_.p; if (!p) return null; held_.snow = snow; body.updateWorldMatrix(true, false);
+    const p = held_.p; if (!p) return null; held_.snow = snow; body.updateWorldMatrix(true, false); if (p.cell) return aimPhone(p);
     const main = p.poleHand >= 0 ? 0 : 1, part = clamp(Math.abs(p.poleHand)), len = clamp(p.poleLen, .3, 3); handAt.copy(fist(main)); if (part < 1) handAt.lerp(ground_.copy(fist(1 - main)), .5 * (1 - part));
     along.set(p.poleX, p.poleY, p.poleZ).normalize(); torso.updateMatrix(); const chest = ribs.set(0, L.torso * .5, 0).applyMatrix4(torso.matrix), top = near.set(0, L.torso + .1 * H, 0).applyMatrix4(torso.matrix).clone();
     const away = [[top, .135], [chest, .15], [hipAt, .13], [knees[0], .085], [knees[1], .085]];
@@ -547,11 +585,23 @@ export function makeRider(o) {
     ribs.copy(handAt).applyMatrix4(body.matrixWorld); near.subVectors(eye, ribs).setLength(len);
     if (snow) for (let n = 0; n < 3; n++) { const low = snow(ribs.x + near.x, ribs.z + near.z) + .22 - ribs.y; if (near.y >= low) break; const flat = Math.hypot(near.x, near.z) || 1, y = Math.min(low, len * .98), k = Math.sqrt(len * len - y * y) / flat; near.set(near.x * k, y, near.z * k); }
     eye.addVectors(ribs, near); near.copy(eye); body.worldToLocal(near); camera.lay(handAt, near, len);
+    freeHand(main, part); return eye;
+  }
+  function freeHand(main, part) {
     hands[main].userData.fist?.(true); hands[1 - main].userData.fist?.(part < 1);
     // The other hand carries both ski poles.
     if (poles.length) { poles[main].quaternion.copy(poles[1 - main].quaternion); poles[main].position.copy(poles[1 - main].position).add(ground_.set(main ? -.012 : .012, 0, .014)); }
     stowPoles();
-    return eye;
+  }
+  // A phone in the hand: turned to your face for a selfie, or out along the way you ride. Gives back where its lens is.
+  const upright = V(), aside = V(), turned_ = new THREE.Matrix4();
+  function aimPhone(p) {
+    const main = p.poleHand >= 0 ? 0 : 1, part = clamp(Math.abs(p.poleHand)), selfie = p.poleHold !== 'pov'; handAt.copy(fist(main)); if (part < 1) handAt.lerp(ground_.copy(fist(1 - main)), .5 * (1 - part));
+    torso.updateMatrix(); if (selfie) along.set(0, L.torso + .12 * H, 0).applyMatrix4(torso.matrix).sub(handAt); else along.set(board ? o.goofy ? -.85 : .85 : 0, -.06, board ? .5 : 1); along.normalize();
+    const back = selfie && cell.front(p.cell) ? -1 : 1; near.copy(along).multiplyScalar(back); aside.crossVectors(UP, near).normalize(); upright.crossVectors(near, aside);
+    cell.group.quaternion.setFromRotationMatrix(turned_.makeBasis(aside, upright, near)); cell.group.position.copy(handAt);
+    eye.copy(handAt).addScaledVector(upright, cell.up[p.cell]).addScaledVector(along, .02).applyMatrix4(body.matrixWorld);
+    freeHand(main, part); return eye;
   }
   /* What a coach would read off the picture, in degrees. Straight legs are 0. */
   const knees = [V(), V()], feetAt = [V(), V()], elbows = [V(), V()], shoulders = [V(), V()], angle = (a, b, c) => 180 - V().subVectors(a, b).angleTo(V().subVectors(c, b)) * 180 / Math.PI;
@@ -587,24 +637,45 @@ export function makeRider(o) {
     }
     return eye.applyMatrix4(body.matrixWorld);
   }
-  /* Lets the clothes feel the ride. Call once a frame after posing: it works out the speed and the spin from how the rider moved. */
+  /* Lets the clothes feel the ride. Call once a frame after posing: it works out the speed and the spin from how the rider moved.
+     `sky` is what is around them: the `wind`, and `snow(x, z)`, how high the snow stands at a spot. Without it the air is still. */
   const was = { p: V(), q: new THREE.Quaternion(), on: false, vy: 0, load: 1 }, spun = new THREE.Quaternion();
-  function cloth(dt) {
+  const past = V(), blowing = V(), around = { wind: null, time: 0, snow: 0 };
+  function cloth(dt, sky) {
     if (!(dt > 0)) return; const a = air.value, k = 1 - Math.exp(-dt * 7);
     spun.copy(was.q).invert().multiply(spin.quaternion); if (spun.w < 0) spun.set(-spun.x, -spun.y, -spun.z, -spun.w);
     const v = was.on ? Math.min(30, root.position.distanceTo(was.p) / dt) : 0, turn = was.on ? clamp(2 * spun.y / dt, -9, 9) : 0, drop = was.on ? clamp((was.p.y - root.position.y) / dt, -7, 7) : 0;
     // How heavy the cloth feels: nothing in the air, where it floats up and fills, and double as the snow pushes back.
     const pull = was.on ? clamp(1 + (-drop - was.vy) / dt / 9.81, 0, 2.2) : 1; was.vy = was.on ? -drop : 0; was.load += (pull - was.load) * (1 - Math.exp(-dt * 11));
+    past.set(0, 0, 0); if (was.on && v < 30) past.subVectors(was.p, root.position).divideScalar(dt); if (sky?.wind) past.add(sky.wind); blowing.lerp(past, 1 - Math.exp(-dt * 9)); const u = Math.min(30, blowing.length());
     was.p.copy(root.position); was.q.copy(spin.quaternion); was.on = true;
-    a.x += (.12 + Math.min(1, v / 18) - a.x) * k; a.y += (turn / 9 - a.y) * k; a.z += (clamp(drop / 14 + 1 - was.load, -.6, 1) - a.z) * k; a.w = (a.w + dt * (.4 + Math.min(1.2, v / 14))) % 1000;
+    a.x += (.12 + Math.min(1, u / 18) - a.x) * k; a.y += (turn / 9 - a.y) * k; a.z += (clamp(drop / 14 + 1 - was.load, -.6, 1) - a.z) * k; a.w = (a.w + dt * (.4 + Math.min(1.2, u / 14))) % 1000;
     if (load.sway || load.tail) trail();
-    loosen(Math.min(dt, .05));
+    loosen(Math.min(dt, .05), sky);
   }
   /* The loose layer. Shoulders, elbows, wrists, hips, knees and poles each trail the pose on their own spring, and so do the cuffs, hem and sleeves. */
   const slack = slackness(), lag = cling.value, soft_ = { hand: [weight(11, .5, .09 * H), weight(10, .48, .09 * H)], elbow: [weight(9.5, .45, .07 * H), weight(8.8, .45, .07 * H)], knee: [weight(12, .4, .05 * H), weight(11, .4, .05 * H)], foot: [weight(10, .35, .06 * H), weight(9, .35, .06 * H)], hip: weight(12, .45, .035 * H) };
-  const drag = [weight(7.8, .17, .044 * H), weight(7.3, .17, .044 * H), weight(8.6, .17, .034 * H), weight(8.1, .17, .034 * H), weight(6.8, .19, .044 * H)], turn = { lean: chase(12, .42), twist: chase(10, .4), tilt: chase(10, .4), look: chase(15, .75) }, hang = [pendulum(), pendulum()];
+  const turn = { lean: chase(12, .42), twist: chase(10, .4), tilt: chase(10, .4), look: chase(15, .75) }, hang = [pendulum(), pendulum()];
   const spot_ = V(), hold_ = V(), unturn = new THREE.Quaternion(), full = new THREE.Quaternion(), un = new THREE.Matrix4();
-  function loosen(dt) {
+  // Where the loose edges are tied: round the hem on the pelvis, round the bottom of each shin, and one on each forearm.
+  const rim = [edge(8), edge(4), edge(4), edge(1), edge(1)], tied = rim.map(r => [new Float64Array(r.o.length), new Float64Array(r.o.length)]), hemAt = (draped ? skinHem : -.09) * H, rise = Math.max(.004, (-.04 - hemAt / H) * .2) * H /* the hem never lifts clear of the pants */, belted = C.extras.includes('bumbag') ? .3 : 1;
+  function hems(dt, sky) {
+    around.wind = sky?.wind || null; around.time = air.value.w; const put = (k, i, p, face) => { const [at, out] = tied[k]; p.applyMatrix4(body.matrixWorld).toArray(at, i * 3); face?.applyQuaternion(full).toArray(out, i * 3); };
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, b = bones[0], x = Math.sin(a), z = Math.cos(a); put(0, i, spot_.set(x * .13 * H, hemAt, z * .1 * H).applyQuaternion(b.quaternion).add(b.position), hold_.set(x, 0, z).applyQuaternion(b.quaternion)); }
+    for (const s of [0, 1]) { const b = bones[4 + s]; for (let i = 0; i < 4; i++) { const x = [0, 1, 0, -1][i] * (s ? -1 : 1), z = [1, 0, -1, 0][i]; put(1 + s, i, spot_.set(x * .06 * H, -L.shin * .92, z * .06 * H).applyQuaternion(b.quaternion).add(b.position), hold_.set(x, 0, z).applyQuaternion(b.quaternion)); }
+      put(3 + s, 0, spot_.copy(elbows[s]).lerp(hands[s].position, .3)); }
+    let from = 0; rim.forEach((r, k) => {
+      const low = k === 1 || k === 2, m = made_[low ? 1 : 0], [at, out] = tied[k]; around.snow = 0;
+      if (low && sky?.snow) { const deep = sky.snow(at[0], at[2]) - at[1]; around.snow = deep > 0 && deep < 1.6 ? clamp(deep / .22) : 0; feel.buried.value.setComponent(k - 1, deep < 1.6 ? clamp((deep - .03) / L.shin, 0, 1.6) : 0); }
+      const o = r.follow(at, k < 3 ? out : null, dt, m, (k > 2 ? .036 : low ? .052 : .07 * belted) * H * m.give, around);
+      for (let i = 0; i < o.length; i += 3) { const l = local_(lag[from++].fromArray(o, i)); if (!k && l.y > rise) l.y = rise + (l.y - rise) * .1; }
+    });
+    feel.gust.value.copy(blowing).applyQuaternion(unturn); around.snow = 0;
+    // how far the chest is turned from the hips, which wrings the jacket between them
+    q.copy(bones[0].quaternion).invert().multiply(bones[1].quaternion); feel.wring.value += (clamp(2 * Math.atan2(q.y, q.w), -1.5, 1.5) - feel.wring.value) * (1 - Math.exp(-dt * 14));
+  }
+  const local_ = v => v.applyQuaternion(unturn);
+  function loosen(dt, sky) {
     if (!solve) return; body.updateWorldMatrix(true, false); un.copy(body.matrixWorld).invert(); full.setFromRotationMatrix(body.matrixWorld); unturn.copy(full).invert();
     const world = (p, to = spot_) => to.copy(p).applyMatrix4(body.matrixWorld), local = v => v.applyQuaternion(unturn);
     for (const k in turn) slack[k] = turn[k].follow(aim[k], dt); slack.lean = clamp(slack.lean, -.35, .35); slack.twist = clamp(slack.twist, -.6, .6); slack.tilt = clamp(slack.tilt, -.4, .4);
@@ -613,20 +684,17 @@ export function makeRider(o) {
       local(slack.hand[i].copy(soft_.hand[i].follow(world(hands[i].position), dt))); local(slack.elbow[i].copy(soft_.elbow[i].follow(world(elbows[i]), dt))); local(slack.knee[i].copy(soft_.knee[i].follow(world(knees[i]), dt))); slack.knee[i].z = 0;
       local(slack.foot[i].copy(soft_.foot[i].follow(world(feetAt[i]), dt))); slack.dangle[i] = clamp(-slack.foot[i].y / H * 5, -.3, .3) * (board ? 0 : 1);
       slack.bend[i].copy(soft_.hand[i].at).applyQuaternion(unturn).applyQuaternion(q.copy(hands[i].quaternion).invert()).multiplyScalar(-6 / H);  slack.bend[i].set(-slack.bend[i].z, 0, slack.bend[i].x);
-      // cloth: cuffs of the pants, sleeves
-      local(lag[i].copy(drag[i].follow(world(hold_.copy(knees[i]).lerp(feetAt[i], .6)), dt, .0021))); local(lag[2 + i].copy(drag[2 + i].follow(world(hold_.copy(elbows[i]).lerp(hands[i].position, .3)), dt, .0016)));
     }
-    local(lag[4].copy(drag[4].follow(world(hipAt), dt, .002)));
     fall.value.set(0, -1, 0).applyQuaternion(unturn).multiplyScalar(clamp(.25 + .75 * was.load, .25, 1.35));
     slack.poles = poles.length > 0; solve(slack);
     poles.forEach((m, i) => { const len = H * .66, h = world(fist(i), hold_), t = hang[i].follow(h, world(tips[i]), len, dt, aim.push > .1 ? 300 : aim.hung > .2 ? 26 : 60);
-      hold_.copy(t).applyMatrix4(un); if (aim.hung < .2 && hold_.y < .02) { hold_.y = .02; } hold_.copy(grip(i, hold_, letGo[i], dt)); place(m, fist(i), hold_); }); stowPoles();
+      hold_.copy(t).applyMatrix4(un); if (aim.hung < .2 && hold_.y < .02) { hold_.y = .02; } hold_.copy(grip(i, hold_, letGo[i], dt)); place(m, fist(i), hold_); }); stowPoles(); hems(dt, sky);
   }
   // A scarf or tail hangs straight down whatever the back is doing, lifts with speed and swings out in a spin.
   function trail() { const a = air.value, wag = Math.sin(a.w * 9) * (.04 + a.x * .07); swing.rotation.set(-torso.rotation.x * .4 + clamp(a.x * .95 + a.z * .4 + wag, .08, 1.7), 0, clamp(a.y * -.9, -1, 1) + wag * .8); wagger.rotation.set(-bones[0].rotation.x * .9 + clamp(.12 + a.x * .8 + a.z * .4 + wag, .08, 1.6), 0, clamp(a.y * -.9, -1, 1) + wag * 1.4); }
   // Skis or board on or off, and the cuffs done up or hanging open. `leave` gives copies to lie in the snow where you stepped out.
   function equip(on) { kit.forEach(m => { m.visible = on; }); }
-  function rest() { tipLag.reset(); for (const x of [...soft_.hand, ...soft_.elbow, ...soft_.knee, ...soft_.foot, soft_.hip, ...drag, ...hang, ...Object.values(turn)]) x.reset(); lag.forEach(v => v.set(0, 0, 0)); }
+  function rest() { tipLag.reset(); for (const x of [...soft_.hand, ...soft_.elbow, ...soft_.knee, ...soft_.foot, soft_.hip, ...rim, ...hang, ...Object.values(turn)]) x.reset(); lag.forEach(v => v.set(0, 0, 0)); }
   function buckles(tight) { cuffs.forEach(c => { c.scale.set(H / 1.82 * (tight ? 1 : 1.16), 1, H / 1.82 * (tight ? 1 : 1.24)); c.rotation.x = tight ? 0 : -.07; }); }
   // The skis or board on their own, lying flat with the tips along z.
   function leave() { const g = new THREE.Group(); packs.forEach((x, i) => { const c = x.clone(); c.position.copy(lying[i]); c.quaternion.identity(); g.add(c); }); return g; }
@@ -635,7 +703,7 @@ export function makeRider(o) {
   if (load.sway || load.tail) trail();
   // How far ahead of the boots the skis meet the snow in a press, or behind them on the tail. The rest of the ski and the rider turn about that spot.
   const bite = p => { const n = pressOf(p); return n.fold ? n.end * standAt(n.angle, n.end).out * n.fold : 0; }; // the weight moves there as the chest does
-  return { stick: aimStick, camera, bite, root, spin, inner, body, head, windows, joints, soles, poles, pose, diagram, inside, clear, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); root.removeFromParent(); } };
+  return { stick: aimStick, camera, cell, bite, root, spin, inner, body, head, windows, joints, soles, poles, pose, diagram, inside, clear, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */

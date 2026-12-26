@@ -27,7 +27,7 @@ export function checkHill(name,fall,low,high,fast=34,long=200,off=6){
       assert.ok(p.done,'stuck at '+p.s);assert.equal(p.stats.falls,0);assert.ok(Math.max(...speed.filter(Boolean))<fast);}
   });
   test(name+': every jump fits the speed of the hill, and every rail can be ridden',()=>{
-    for(const f of c.features.filter(f=>f.kind!=='roller')){
+    for(const f of c.features.filter(f=>f.kind!=='roller'&&!f.bonk)){ // stumps have their own test, in jibs.test.mjs
       const v=at(f.s-15), p=go(c,f.s-15,f.x,v,f.kind==='rail'?'beginner':'advanced');let used=false;
       assert.ok(Math.abs(f.x)+(f.width||f.w)/2<c.half(f.s),f.name+' is off the trail');
       for(let i=0;i<1500&&p.s<f.s+f.end+25;i++){

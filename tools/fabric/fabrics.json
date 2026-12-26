@@ -1,0 +1,27 @@
+{
+  "source": "Poly Haven (polyhaven.com), license CC0 1.0: free for commercial use, changing and sharing, no credit needed",
+  "fabrics": [
+    {"name": "Shell nylon", "scan": "stretch_poplin", "for": "shell jackets, anoraks, puffers, plain pants", "metres": 0.291, "dye": "#c8432b", "sheen": 0.05, "bump_mm": 0.12, "game": ["nylon", 0.03, 0.05]},
+    {"name": "Ripstop", "scan": "terlenka", "for": "long shells, light bags", "metres": 0.266, "dye": "#3a5a78", "sheen": 0.05, "bump_mm": 0.2, "game": ["ripstop", 0.03, 0.05]},
+    {"name": "Softshell stretch", "scan": "bi_stretch", "for": "softshell jackets, pipe gloves", "metres": 0.265, "dye": "#2b2d32", "sheen": 0.05, "bump_mm": 0.15},
+    {"name": "Puffer satin", "scan": "crepe_satin", "for": "shiny puffers", "metres": 0.263, "dye": "#d3372f", "sheen": 0, "bump_mm": 0.12},
+    {"name": "Hoodie jersey", "scan": "jogging_melange", "for": "hoodies, sweatpants", "metres": 0.273, "dye": "#8d9096", "sheen": 0.3, "bump_mm": 0.3, "game": ["jersey", 0.034, 0.09]},
+    {"name": "Smooth jersey", "scan": "cotton_jersey", "for": "tees, neck tubes, base layers", "metres": 0.264, "dye": "#ded7c6", "sheen": 0.2, "bump_mm": 0.2},
+    {"name": "Chunky knit", "scan": "knitted_fleece", "for": "beanies, knit sweaters, cuffs", "metres": 0.266, "dye": "#4b523c", "sheen": 0.4, "bump_mm": 0.6, "game": ["knit", 0.03, 0.13]},
+    {"name": "Felted wool", "scan": "caban", "for": "flannels, hats", "metres": 0.274, "dye": "#a8322a", "sheen": 0.6, "bump_mm": 0.5, "game": ["wool", 0.05, 0.1]},
+    {"name": "Herringbone wool", "scan": "poly_wool_herringbone", "for": "overshirts, trousers", "metres": 0.27, "dye": "#6d6a63", "sheen": 0.4, "bump_mm": 0.4},
+    {"name": "Waffle cotton", "scan": "waffle_pique_cotton", "for": "thermals", "metres": 0.281, "dye": "#e2a81d", "sheen": 0.2, "bump_mm": 1.2},
+    {"name": "Polar fleece", "scan": "polar_fleece", "for": "fleeces, linings, ear flaps", "metres": 0.273, "dye": "#6f9fc2", "sheen": 0.8, "bump_mm": 1.0, "game": ["fleece", 0.06, 0.1]},
+    {"name": "Sherpa", "scan": "curly_teddy_natural", "for": "sherpa jackets and pants", "metres": 0.336, "dye": "#eee6d6", "sheen": 0.8, "bump_mm": 4.0, "game": ["sherpa", 0.09, 0.13]},
+    {"name": "Terry", "scan": "terry_cloth", "for": "goggle wipes, towels, headbands", "metres": 0.367, "dye": "#1f8f96", "sheen": 0.6, "bump_mm": 1.5},
+    {"name": "Light denim", "scan": "denim_fabric_03", "for": "jeans, bucket hats", "metres": 0.271, "dye": "#5d7489", "sheen": 0.1, "bump_mm": 0.3, "game": ["denim", 0.03, 0.13]},
+    {"name": "Dark denim", "scan": "denim_fabric_06", "for": "jeans, jackets", "metres": 0.254, "dye": "#26303f", "sheen": 0.1, "bump_mm": 0.3},
+    {"name": "Work canvas", "scan": "hessian_380", "for": "double knee pants, cargos, caps", "metres": 0.274, "dye": "#b9a078", "sheen": 0.1, "bump_mm": 0.4, "game": ["canvas", 0.03, 0.1]},
+    {"name": "Linen canvas", "scan": "rough_linen", "for": "light cargos, bags", "metres": 0.271, "dye": "#8b8673", "sheen": 0.1, "bump_mm": 0.3},
+    {"name": "Corduroy", "scan": "ribbed_corduroy", "for": "pants, caps", "metres": 0.266, "dye": "#7a5236", "sheen": 0.6, "bump_mm": 1.0, "game": ["corduroy", 0.045, 0.12]},
+    {"name": "Velour", "scan": "velour_velvet", "for": "tracksuits", "metres": 0.284, "dye": "#4a2436", "sheen": 1.0, "bump_mm": 0.5},
+    {"name": "Glove leather", "scan": "leather_red_03", "for": "work gloves, palms, trapper hats", "metres": 0.3, "dye": "#b98a4a", "sheen": 0, "bump_mm": 0.3, "game": ["leather", 0.05, 0.08], "color": "coll1"},
+    {"name": "Worn leather", "scan": "brown_leather", "for": "boots, straps", "metres": 0.4, "dye": "#5a3a24", "sheen": 0, "bump_mm": 0.6, "color": "albedo"},
+    {"name": "Suede", "scan": "scuba_suede", "for": "glove palms, trims", "metres": 0.285, "dye": "#c98f52", "sheen": 0.7, "bump_mm": 0.3, "game": ["suede", 0.05, 0.08]}
+  ]
+}
