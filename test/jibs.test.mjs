@@ -81,3 +81,7 @@ test('Every one of them is named before you reach it, and a tree on your line is
   const r=makeCourse(RUNS.copproam);let n=0;const some=r.rails.slice(0,60);for(const f of some)n+=featuresAhead({course:r,p:{s:f.s-20*f.c,x:f.x-20*f.n,base:f.way,turn:0,v:9}}).some(o=>o.name===f.name);assert.ok(n>54,n+' of 60');
   const t=c.trees.find(t=>!c.around(t.s-6,t.x,5).some(o=>o!==t&&o.s<t.s)), d=hazardAhead({course:c,p:{...spawn(c,t.s-7,t.x+.4),v:9}});assert.equal(d.what,'Tree');assert.equal(d.go,1);
 });
+test('Walking or sliding on your side among the trees of the Jib Line, you never end up inside one',()=>{
+  const t=c.trees.find(t=>!c.around(t.s-6,t.x,5).some(o=>o!==t&&o.s<t.s));
+  for(const how of [{foot:true},{}]){const p=ride(c,t.s-5,t.x+.05,9,{level:'advanced',...how});let near=9;for(let i=0;i<600;i++){p.move=0;p.gas=how.foot?1:0;if(!how.foot&&p.s<t.s-3){p.x=t.x;p.turn=0;}advance(p,c,1/120);near=Math.min(near,Math.hypot(p.s-t.s,p.x-t.x));}assert.ok(near>.3,near+'');}
+});

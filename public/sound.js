@@ -49,11 +49,11 @@ export function mix(p,env){
 }
 
 /* The moments between two pictures. `was` is what `keep` saved from the last one. */
-export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor((p.stride||0)/Math.PI),fix:p.fix?.what||''});
+export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor((p.stride||0)/Math.PI),fix:p.fix?.what||'',hop:p.hop||0});
 export function events(was,p){
   if(!was)return [];
   const now=keep(p), out=[], slid=s=>s==='rail'||s==='box';
-  if((p.down||0)>was.down+.3)out.push(['fall',clamp(p.v/12,.4,1)]);
+  if((p.down||0)>was.down+.3||p.hop>0&&was.hop>0&&was.hop<.64&&p.hop>=.64)out.push(['fall',clamp(p.v/12,.4,1)]);
   if(was.surface==='air'&&now.surface==='snow'&&p.airTime>.1)out.push(['land',clamp((p.impact||0)*clamp(p.airTime/.5,.3,1),.08,1)]);
   if(!slid(was.surface)&&slid(now.surface))out.push([now.box?'box':'rail',clamp(((p.load||1)-1)*.6+.4,.35,1)]);
   if(slid(was.surface)&&!slid(now.surface)){
