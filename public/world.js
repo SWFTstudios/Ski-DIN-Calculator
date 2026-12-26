@@ -11,7 +11,8 @@ import {makeSplit} from './split.js';
 import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt} from './course.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
 import {pack,open as unpack,makeInbox} from './net.js';
-import {makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
+import {SUN,makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
+import {DEEP,makeClouds,makeTrench} from './powder.js';
 import {makeRoam} from './roamview.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo, pace as speedOf, PIPE, pipeAt } from './rider.js';
@@ -99,12 +100,29 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
   const track = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ map: groove(), transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); track.frustumCulled = false; scene.add(track);
   let ti = 0, lastMark = null;
+  // In deep snow you leave a trench instead, and throw up clouds (powder.js). Everyone on this screen has their own.
+  const clouds = makeClouds(scene), trenches = new Set();
+  const wipe = () => { tp.fill(0); tg.attributes.position.needsUpdate = true; lastMark = null; clouds.clear(); trenches.forEach(t => t.clear()); };
+  function trench(p, r, own) {
+    const in_ = p.surface === 'snow' && !p.foot && !p.pipe && p.soft > DEEP && !(p.down > .2); if (!in_) { own.trench?.cut(null); return false; }
+    if (!own.trench) trenches.add(own.trench = makeTrench(scene, powder, (x, z) => mountain.ground(z, x - course.centre(z)), SUN));
+    const { side, half, way } = wake(p, r), k = Math.min(1, (p.soft - DEEP) / .3), x = course.centre(p.s) + p.x, z = p.s, edge = p.edge, bank = .05 + .05 * Math.min(1, p.v / 12), y = p.y - p.sink, d = mountain.ground(z, p.x) - y;
+    own.trench.light(mountain.tint && ((z, x) => mountain.tint(z, x - course.centre(z))));
+    // The outside of a turn gets the pile. `edge` is above zero when you turn left, so the outside is on the right.
+    own.trench.cut({ x, z, vx: Math.sin(way), vz: Math.cos(way), w: half, d: Math.max(.03, d * k), floor: r.board ? 1.02 : .9, left: k * (bank + .13 * Math.max(0, -edge)), right: k * (bank + .13 * Math.max(0, edge)) });
+    own.trench.send(); return true;
+  }
+  // Which way you are going, which way is out of the turn, and how wide a path your skis or board push through the snow.
+  function wake(p, r) {
+    const way = p.turn + (course.turned ? course.turned(p.s) : Math.atan(course.bend(p.s))), out = -(Math.sign(p.edge) || 1), across = Math.abs(Math.sin(r.board ? p.yaw - p.turn : p.slash * 1.4));
+    return { way, side: [Math.cos(way) * out, -Math.sin(way) * out], half: (r.board ? .2 : .27) + .05 * Math.abs(p.edge) + across * (r.board ? .55 : .6) };
+  }
   // The floodlit runs are the only dark place. The practice slope and the rider screens keep their daylight.
   let night = false, inside = false;
-  function sky() { const on = mode === 'ride' && mountain.night, hall = mode === 'ride' && mountain.hall; if (on === night && hall === inside) return; night = scene.userData.night = on; inside = hall; light.night(on, hall); far.night(on); far.visible = !hall; puff.material.color.set(on ? '#dfe4ee' : '#ffffff'); track.material.color.set(on ? '#aab4ca' : '#ffffff'); }
+  function sky() { const on = mode === 'ride' && mountain.night, hall = mode === 'ride' && mountain.hall; if (on === night && hall === inside) return; night = scene.userData.night = on; inside = hall; light.night(on, hall); far.night(on); far.visible = !hall; puff.material.color.set(on ? '#dfe4ee' : '#ffffff'); clouds.colour(on ? '#aeb8cc' : '#ffffff'); track.material.color.set(on ? '#aab4ca' : '#ffffff'); }
   const mine = { get last() { return lastMark; }, set last(v) { lastMark = v; } };
   function mark(p = P, r = me, own = mine) {
-    if (p.surface !== 'snow' || p.v < .4) { own.last = null; return; }
+    if (trench(p, r, own) || p.surface !== 'snow' || p.v < .4) { own.last = null; return; }
     const cx = course.centre(p.s), flat = Math.cos(p.wall || 0), up = Math.sin(p.wall || 0), w = r.board ? .13 : .05, now = (r.board ? [0] : [-.13, .13]).map(o => { const off = Math.abs(p.slash), a = (off > .12 ? p.turn : p.yaw) + p.base, c = Math.cos(a), s = Math.sin(a), wide = w * (1 + 3 * Math.abs(Math.sin(p.yaw - p.turn)) + p.brake * 2 + 1.6 * p.soft) + 1.3 * Math.abs(Math.sin(off * 1.4)); return [-1, 1].map(k => { const x = p.x + (o + k * wide / 2) * c * flat, z = p.s - (o + k * wide / 2) * s; return [cx + x - .014 * up, course.height(z, x) + .014 * flat, z]; }); });
     if (own.last && Math.hypot(p.s - own.last.s, p.x - own.last.x) < .28) return;
     if (own.last) now.forEach(([a, b], i) => { const [c, d] = own.last.now[i]; tp.set([...c, ...d, ...a, ...b], (ti % (TN * 2)) * 12); ti++; });
@@ -127,7 +145,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if (left && (!lies || left.of !== me)) { left.removeFromParent(); left = null; }
     if (lies) {
       if (!left) { scene.add(left = me.leave()); left.of = me; }
-      const { s, x } = lies, h = (a, b) => course.height(s + a, x + b);
+      const { s, x } = lies, h = (a, b) => mountain.ground(s + a, x + b);
       left.position.set(course.centre(s) + x, h(0, 0) - .02, s);
       left.quaternion.setFromUnitVectors(UP, slopeUp.set(h(0, -.4) - h(0, .4), .8, h(-.4, 0) - h(.4, 0)).normalize()).multiply(faceQ.setFromAxisAngle(UP, lies.heading + lies.turn + course.turned(s)));
     }
@@ -209,11 +227,11 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(f.shot&&f.shot!==worn){const now=ACTIONCAM.clean(f.shot);worn=f.shot;if(JSON.stringify(now)!==JSON.stringify(action)){action=now;f.cut=true;lens();}}
     if(f.cam!==view){view=f.cam;lens();f.cut=true;}
     gaze.a=f.look[0];gaze.e=f.look[1];gaze.idle=9;
-    const was=P.surface;
-    reel.me(P,f.src,course);P.view=gaze.a;self=f.self;
+    const was=P.surface, sunk=P.sink;
+    reel.me(P,f.src,course);P.sinkV=dt>0&&!f.cut?(P.sink-sunk)/dt:0;P.view=gaze.a;P.soft=P.surface==='snow'&&!P.pipe?course.snow(P.s,P.x):0;self=f.self;
     if(view==='self'&&self)P.poleLen=self.len; // the pole is not in the picture, so it can be made longer or shorter afterwards
     if(f.cut){
-      snap=true;tp.fill(0);tg.attributes.position.needsUpdate=true;lastMark=null;roll=0;Object.assign(mem,eyes());pv.forEach((q,i)=>{q[3]=0;pp[i*3+1]=-99;});
+      snap=true;wipe();roll=0;Object.assign(mem,eyes());pv.forEach((q,i)=>{q[3]=0;pp[i*3+1]=-99;});
       lastAir=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0;mountain.build(P.s-60,P.s+130);if(CREW.includes(view))mountain.build(P.s-420,P.s-60,true);
       left?.removeFromParent();left=null;me.bare=P.foot;me.equip(!P.foot);me.moved=null;
     }
@@ -256,16 +274,17 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function effects(was,p=P,r=me){
     const x=r.root.position.x,way=p.turn+course.turned(p.s), vz=p.v*Math.cos(way)*.55,vx=p.v*Math.sin(way)*.55*Math.cos(p.wall||0); // which way you are going in the world, bends included
     if(p.surface==='snow'&&p.v>1.4){
-      const deep=p.soft, fall=Math.min(0,p.vy)*.6, fast=Math.min(1,p.v/12), across=Math.abs(p.slash), edge=Math.abs(p.edge), rest=p.brake*(1-across);
+      const deep=p.soft, thick=Math.max(0,Math.min(1,(deep-DEEP)/.35)), fall=Math.min(0,p.vy)*.6, fast=Math.min(1,p.v/12), across=Math.abs(p.slash), edge=Math.abs(p.edge), rest=p.brake*(1-across);
+      // Deep snow: a wall of it off the outside of each turn, a wash past the shins between them, and a burst when you drop into it.
+      if(thick){const {way,side,half}=wake(p,r), drop=Math.max(0,Math.min(1,(p.sinkV||0)/1.1-.25));
+        clouds.ride({x,y:mountain.ground(p.s,p.x),z:p.s,vx:Math.sin(way)*p.v,vz:Math.cos(way)*p.v,v:p.v,deep:thick,edge:Math.min(1,edge+across*.7),side,half,burst:was==='air'?1:drop});}
       // Sideways skis push a wall of snow ahead of them, off the whole length of the edge. The faster you were going, the higher it goes.
       if(across>.15){
         const a=way+stopAngle(p,r.board), half=r.half*.85, go=p.v*(1-.3*deep);
         spray(x+Math.sin(way)*.25,p.y,p.s+Math.cos(way)*.25,Math.ceil(across*p.brake*(3+8*fast)),Math.sin(way)*go,Math.cos(way)*go,(.7+p.v*.2)*(1+.3*deep),deep,[Math.sin(a)*half,Math.cos(a)*half],fall);
       }
       // Edges throw snow to the outside of the turn, and hardly any at walking pace. A wedge pushes a little out of the way, low down.
-      if(p.v>2&&(edge>.34-.2*deep||rest>.25))spray(x,p.y,p.s,Math.floor((edge*2.4*(1+.6*deep)+rest*2.4)*fast**1.5+Math.random()),vx-Math.sign(p.edge)*2.6*edge*Math.cos(p.base),vz+rest+Math.sign(p.edge)*2.6*edge*Math.sin(p.base),(1+.5*deep)*(1-.4*rest),deep,null,fall);
-      // Deep snow never closes quietly: it boils up off the shins and trails behind you.
-      else if(deep>.45&&p.v>4&&Math.random()<fast)spray(x,p.y,p.s,3,vx*1.35,vz*1.35,.9+.7*fast,deep,null,fall);
+      if(p.v>2&&(edge>.34-.2*deep||rest>.25))spray(x,p.y,p.s,Math.floor((edge*2.4*(1+.6*deep)*(1-.6*thick)+rest*2.4)*fast**1.5+Math.random()),vx-Math.sign(p.edge)*2.6*edge*Math.cos(p.base),vz+rest+Math.sign(p.edge)*2.6*edge*Math.sin(p.base),(1+.5*deep)*(1-.4*rest),deep,null,fall);
       if(Math.abs(p.pivotRate)>1)spray(x,p.y,p.s,2,vx-p.pivotRate*.5,vz,.55,deep);
       // On the nose or tail, the bent end of the skis pushes a little snow up where it digs in.
       if(!p.board&&Math.abs(p.press)>.7&&Math.random()<p.v/14)spray(course.centre(p.s)+p.x,p.y,p.s,1,vx,vz*1.25,.45,deep);
@@ -351,13 +370,14 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   // Snow in the air falls and thins out.
   function drift(dt) {
+    clouds.step(dt);
     for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; const soft = pk[i * 3] > .5, drag = Math.exp(-(soft ? 3.2 : .7) * dt); q[0] *= drag; q[2] *= drag; q[1] = q[1] * drag - (soft ? 4 : 9.8) * dt; if (soft) pk[i * 3] += dt * 1.6; pk[i * 3 + 1] = Math.min(1, q[3] * (soft ? 1.5 : 5)) * (soft ? q[4] : .95); pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = pgm.attributes.grain.needsUpdate = true;
   }
   // Riders sharing this screen, each in their own pane (split.js).
   const split = makeSplit({ gl, scene, canvas, P, me: () => me, course: () => course, mountain: () => mountain, lane: () => course.decor.indoor ? indoorLane : 0, fit, snowAt, effects, mark, drift, running: () => running, gated: () => gate,
     steady: () => calm ?? reduced.matches, company: (dt, gap) => company(dt, gap, false).filter(f => f.here), hear: (p, real, dt, turned, inside) => { if (running && real > 0) listen(null, real, dt, p, turned, inside); },
     rider: o => { const r = addRider(o); r.root.visible = true; return r; },
-    surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = true; far.position.copy(c.position); sky(); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); } });
+    surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); far.position.copy(c.position); sky(); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); } });
   // One picture, `real` seconds after the last one. Saving a video calls this directly, as fast as the device can draw.
   function draw(real) {
     let stuck = false, dressedAt = -1; const span = real; let dt = real * speed; const f = reel?.on.step(real); if (f) dt = real = f.dt; clock += dt;
@@ -433,7 +453,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       layout(s);
     }
     drift(dt);
-    hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = !hill.visible; far.position.copy(cam.position); far.rotation.y = 0;
+    hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = clouds.points.visible = !hill.visible; trenches.forEach(t => t.show(!hill.visible)); far.position.copy(cam.position); far.rotation.y = 0;
     if (!still || f) { if (dressedAt !== clock || !selfView()) me.cloth(dt); if (!stuck) me.stick(dt, mode === 'ride' ? snowAt : null); stuck = false; if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r.root.visible && b.r.cloth(dt)); }
     me.helmetArms(cam);
     sky(); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x));
@@ -498,7 +518,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if (!take) {
         if (!reel) return; const { live, was, set } = reel; reel = self = null; forced = worn = null; action = set;
         bots.forEach((b, i) => { b.p = live.bots[i]; }); if (where !== live.run) this.setRun(live.run); else { Object.assign(P, live.P); P.runners = live.P.runners; mountain.build(P.s - 60, P.s + 130); }
-        left?.removeFromParent(); left = null; view = was; lens(); gaze.a = gaze.e = 0; snap = true; tp.fill(0); lastMark = null; size(); return;
+        left?.removeFromParent(); left = null; view = was; lens(); gaze.a = gaze.e = 0; snap = true; wipe(); size(); return;
       }
       if (this.record() !== null) endTape();
       const live = reel?.live || { run: where, P: { ...P, runners: P.runners.map(r => ({ ...r })), holds: { ...P.holds } }, bots: bots.map(b => b.p) }, was = reel?.was || view, set = reel?.set || action;
@@ -549,7 +569,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       gate=false;endTape();Object.assign(P,spawn(course,s,f?f.x-side*1.1:course.decor.indoor?lane:0));
       P.startLine=f?f.name:course.decor.indoor?laneName(lane):'Course';
       if(f){P.v=f.kind==='rail'?9:f.kind==='pipe'?11:f.kind==='banks'?6:14;P.going=true;}
-      P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;tp.fill(0);lastMark=null;lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
+      P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       bots.forEach((b,i)=>{b.p=start(b,Math.min(course.finish-24,P.s+30+i*34),b.lane);b.p.v=P.v||6;b.wait=3+i*5;});
       mountain.build(P.s-60,P.s+130);
       split.line();
@@ -558,7 +578,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // For lessons: stand or roll at one exact spot, with nobody else on the hill.
     dropAt({s=4,x=0,v=0,sw=false}={}){
       gate=false;endTape();Object.assign(P,spawn(course,s,x));P.startLine='Lesson';P.v=v;P.going=v>0;
-      P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;tp.fill(0);lastMark=null;lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
+      P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       mountain.build(P.s-60,P.s+130);split.line();this.ride();
     },
     alone(on){solo=!!on;},

@@ -2,6 +2,7 @@
    the haze, and a rough shape of the whole mountain under that. Trees, lifts and signs come and go the same way. The shapes are in roam.js. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeFirs, noise, snowMaterials } from './mountain.js';
+import { cover } from './powder.js';
 import { CELL } from './roam.js';
 const FINE = 48, MID = 192, NEAR = 70, PARTS = MID / FINE; // metres: the side of each kind of square, and how far fine snow reaches
 const INK = { green: '#1c9a55', blue: '#1f63e0', black: '#1b1f2a', double: '#1b1f2a' };
@@ -12,23 +13,24 @@ export function makeRoam(course) {
   const mats = snowMaterials(), side = course.wide, add = m => { all.add(m); return m; }, drop = m => { m.removeFromParent(); m.geometry?.dispose(); };
   /* One square of snow. The slope at each corner is measured, not averaged from the triangles, so squares meet without a seam. `skirt` hangs
      a little snow off the edges to hide the step to coarser snow. */
+  const top = (s, x) => course.height(s, x) + cover(course.snow(s, x), s, x); // deep snow lies on top of the firm hill (powder.js)
   function sheet(s0, x0, size, n, skirt = 0) {
     const d = size / n, W = n + 3, Y = new Float32Array(W * W), pos = [], nor = [], uv = [], col = [], groomed = [], wild = [];
-    for (let i = 0; i < W; i++) for (let j = 0; j < W; j++) Y[i * W + j] = course.height(s0 + (i - 1) * d, x0 + (j - 1) * d);
+    for (let i = 0; i < W; i++) for (let j = 0; j < W; j++) Y[i * W + j] = top(s0 + (i - 1) * d, x0 + (j - 1) * d);
     const m = course.near(s0 + size / 2, x0 + size / 2, null, true), way = m ? m.t.dir[m.i] : 0, c = Math.cos(way), e = Math.sin(way), soft = new Float32Array((n + 1) ** 2); // the groomer's ridges run along the trail
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
-      const s = s0 + i * d, x = x0 + j * d, k = (i + 1) * W + j + 1, a = (Y[k + 1] - Y[k - 1]) / 2 / d, b = (Y[k + W] - Y[k - W]) / 2 / d, l = Math.hypot(a, b, 1), f = soft[i * (n + 1) + j] = course.snow(s, x), rough = f > .3 ? (noise(s * .8, x * .8) - .5) * .12 * Math.min(1, f) : 0;
-      pos.push(x, Y[k] + rough - (skirt && (!i || !j || i === n || j === n) ? skirt : 0), s); nor.push(-a / l, 1 / l, -b / l); uv.push((x * c - s * e) / 2.4, (s * c + x * e) / 2.4);
+      const s = s0 + i * d, x = x0 + j * d, k = (i + 1) * W + j + 1, a = (Y[k + 1] - Y[k - 1]) / 2 / d, b = (Y[k + W] - Y[k - W]) / 2 / d, l = Math.hypot(a, b, 1), f = soft[i * (n + 1) + j] = course.snow(s, x);
+      pos.push(x, Y[k] - (skirt && (!i || !j || i === n || j === n) ? skirt : 0), s); nor.push(-a / l, 1 / l, -b / l); uv.push((x * c - s * e) / 2.4, (s * c + x * e) / 2.4);
       const shade = 1 - (size > FINE ? .3 : .08) * course.woods(s, x) * Math.min(1, f * 2), v = (f > .3 ? .985 : 1 - .05 * noise(s * .33, x * .5)) * shade, lip = size > FINE ? 0 : Math.min(1, course.lump(s, x)); col.push(v * (.975 - .2 * lip), v * (.988 - .11 * lip), v);
     }
-    const g = new THREE.BufferGeometry(); for (const [name, list, w] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, w));
+    const g = new THREE.BufferGeometry(); for (const [name, list, w] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3], ['soft', soft, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, w));
     // `gaps` are the parts that finer snow covers now.
     g.fill = gaps => {
       groomed.length = wild.length = 0; const q = n / PARTS;
       for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { if (gaps?.has((i / q | 0) * PARTS + (j / q | 0))) continue; const a = i * (n + 1) + j, b = a + n + 1; (Math.min(soft[a], soft[b + 1]) < .32 ? groomed : wild).push(a, b, a + 1, a + 1, b, b + 1); }
       g.setIndex([...groomed, ...wild]); g.clearGroups(); g.addGroup(0, groomed.length, 0); g.addGroup(groomed.length, wild.length, 1);
     };
-    g.fill(); g.computeBoundingSphere(); const o = new THREE.Mesh(g, mats); o.receiveShadow = size === FINE; return add(o);
+    g.fill(); g.computeBoundingSphere(); const o = new THREE.Mesh(g, mats); o.receiveShadow = size === FINE; o.renderOrder = 2; /* after everything else: see powder.js */ return add(o);
   }
   // The whole mountain in 48 metre steps, a little lower than it is so it never shows through, with its forests painted on.
   {
@@ -116,7 +118,7 @@ export function makeRoam(course) {
     return made;
   }
   const move = () => { const p = course.here(); here = { s: p.s, x: p.x }; };
-  return { group: all, ground: course.height, see, night: false, hall: false, lamp: () => null,
+  return { group: all, ground: top, see, night: false, hall: false, lamp: () => null,
     build() { move(); refresh(200); },
     update(s, dt) { move(); clock += dt; if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
     dispose() { all.removeFromParent(); all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.sign?.dispose(); }); } };

@@ -102,7 +102,7 @@ export function openCourse(run,d,{survey,jump,bump}){
   /* ---------- snow ---------- */
   const soft=(s,x)=>{
     const n=near(s,x,null,true), out=n?clamp((n.edge+1)/4.5,0,1):1;if(!out)return 0;
-    return out*(.52+.42*woods(s,x)); // cut up in the open, deep under the trees where nobody has been
+    return out*(.68+.28*woods(s,x)); // knee deep in the open, deepest under the trees where nobody has been
   };
   /* Which way is down from here. A trail pulls you along it until you are well off it, or crossing it. Without one it is the fall line. */
   const down=(s,x,going)=>{

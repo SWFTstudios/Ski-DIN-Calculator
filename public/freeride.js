@@ -31,7 +31,7 @@ export function spawn(course,s=0,x=0){
     s,x,y:course?course.height(s,x):0,v:0,vy:0,turn:0,rate:0,grade:0,load:1,lie:0,going:false,heading:0,yaw:0,pitch:0,spin:0,flip:0,
     surface:'snow',rail:null,slideTime:0,centerTime:0,review:null,reviewTime:0,settleYaw:0,pressure:0,padPressure:0,pressV:0,sitBack:0,pressTime:0,loaded:0,
     pivotTurn:0,pivotRate:0,railFlight:null,float:false,swap:null,buzz:0,ripple:0,shock:0,
-    soft:0,sink:0,stopping:'',slash:0,plow:0,slashSide:1,check:0,pullTime:0,pullMost:0,
+    soft:0,sink:0,sinkV:0,stopping:'',slash:0,plow:0,slashSide:1,check:0,pullTime:0,pullMost:0,
     touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
     skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,railSupport:0,
     runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
@@ -209,7 +209,7 @@ function swish(p){p.check=SWISH;p.slashSide=sideways(p);}
 // Riding backwards on skis, you swing them round to the side you are already looking over, so your eyes never leave the hill.
 const sideways=p=>!p.board&&Math.cos(p.heading)<0&&p.neck?Math.sign(p.neck):Math.abs(p.move)>.2?Math.sign(p.move):Math.abs(p.turn)>.15?Math.sign(p.turn):-p.slashSide;
 // In the air, on steel or on foot there is nothing to brake against.
-function endStop(p,dt){p.stopping='';p.check=p.pullTime=p.pullMost=0;p.slash=follow(p.slash,0,12,dt);p.plow=follow(p.plow,0,12,dt);p.sink=follow(p.sink,0,9,dt);p.soft=follow(p.soft,0,4,dt);}
+function endStop(p,dt){p.stopping='';p.check=p.pullTime=p.pullMost=0;p.slash=follow(p.slash,0,12,dt);p.plow=follow(p.plow,0,12,dt);p.sink=follow(p.sink,0,9,dt);p.sinkV=0;p.soft=follow(p.soft,0,4,dt);}
 // Which way the equipment points, measured from where it would be if you let it run. Boards always stop on the heels, facing down the hill.
 export const stopAngle=(p,board=p.board)=>p.surface==='air'||p.rail||p.foot?0:board?
   1.35*clamp(Math.abs(p.slash)+p.plow,0,1)*(p.goofy?-1:1)*(Math.cos(p.heading)<0?-1:1)*clamp(p.v/2+Math.abs(p.slash),0,1):p.slash*ACROSS;
@@ -407,7 +407,7 @@ const cadence=p=>p.poling?8.6-.3*Math.min(p.v,8):5+p.v*.3;
 function pipeSnow(p,course,f,dt,board,poles,drive,tuck){
   if(!p.gasReady&&!p.way&&(p.gasWait+=dt)>=LETGO)p.gasReady=true;
   if(p.gasReady||p.way)p.gasWait=0;
-  p.soft=follow(p.soft,0,9,dt);p.sink=follow(p.sink,0,9,dt);
+  p.soft=follow(p.soft,0,9,dt);p.sink=follow(p.sink,0,9,dt);p.sinkV=0;
   chooseStop(p,dt);
   p.spring=follow(p.spring,drive,drive>p.spring?5:2.2,dt);
   const push=shove(p,drive,board,poles), across=Math.abs(p.slash);
@@ -596,7 +596,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
       else if(p.airTime>.55) {p.points+=score;announce(p,(hit>7?'Heavy landing':'Clean landing')+'  '+p.airTime.toFixed(1)+' s');}
       p.entry=0;p.chain=[];p.bank=0;
     } else {p.v*=.8;p.down=Math.max(p.down,.55);}
-    p.yaw=snap;p.impact=clamp(hit/7,.12,1);
+    p.yaw=snap;p.impact=clamp(hit/7,.12,1);p.sinkV+=depthOf(course.snow(p.s,p.x))*Math.min(3,.5*hit);
   }
   if(!rail)p.swap=null;
   p.approach=null;p.gripTimer=0;p.grip=null;p.sector=null;p.settling=false;
@@ -782,6 +782,16 @@ function walk(p,course,dt){
   p.x=course.room(p.s,p.x,was);
   p.y=course.height(p.s,p.x);p.yaw=p.turn;p.grade=g;p.vy=0;p.load=1;p.lie=0;p.pitch=0;
 }
+/* Deep snow lies COVER metres thick on the firm hill the ride runs on, and is only drawn on top of it (powder.js). `sink` is how much further
+   down you press. `depthOf` turns softness into how much of all that there is: none on the trail, all of it in untouched snow. */
+export const COVER=.24, depthOf=soft=>{const t=clamp((soft-.3)/.6,0,1);return t*t*(3-2*t);};
+/* You ride deep snow like a slow spring. Speed lifts you towards the top. Leaning into a turn or landing presses you down, and letting go
+   at the end of the turn floats you back up, a little higher than you started. */
+function floating(p,dt){
+  const d=depthOf(p.soft)*float(p), to=d*(.24-.2*clamp(p.v/15,0,1)+.17*p.edge*p.edge+.07*clamp(p.load-1,-1,2)+.12*Math.abs(p.slash));
+  p.sinkV+=((to-p.sink)*62-p.sinkV*6.4)*dt;p.sink=clamp(p.sink+p.sinkV*dt,-.09*d,.44*d);
+  if(d<.01)p.sink=p.sinkV=0;else if(p.sink<=-.09*d||p.sink>=.44*d)p.sinkV=0;
+}
 /* Free roam. The way down swings round as the hill does, and the skis keep pointing where they point: only what you steer from changes. */
 function wayDown(p,course,dt){
   const to=course.down(p.s,p.x,going(p)), by=clamp(wrap(to-p.base,2*pi)*1.8,-1.1,1.1)*clamp(.35+p.v/8,0,1)*dt;
@@ -935,8 +945,7 @@ function tick(p,course,dt,board,poles){
     const soft=p.soft, across=Math.abs(p.slash);
     if(course.open)wayDown(p,course,dt);
     chooseStop(p,dt);
-    // Speed lifts you towards the top of deep snow. Slow down and you sink in.
-    p.sink=follow(p.sink,clamp((soft-.3)/.7,0,1)*(.21-.1*clamp(p.v/16,0,1))*float(p),5,dt);
+    floating(p,dt);
     p.spring=follow(p.spring,drive,drive>p.spring?5:2.2,dt);
     const pivoting=p.combo||p.pressure||p.padPressure||Math.abs(p.pivotTurn)>.01;
     // Steering asks for a direction. How fast the skis can come round is set by how hard you can lean at this speed.
@@ -1196,7 +1205,7 @@ export function animateRide(p,r,course){course?.at?.(p);
   pose.vibration=board?[p.ripple]:p.runners.map(a=>a.y);
   pose.pitch=[0,0];
   /* A hockey stop: the skis go across the hill, the hips drop back over the uphill edges and the chest and hands stay facing down it. */
-  const dig=across*(board?.4:.64)*clamp(p.v/7,.3,1), swim=p.sink*.22*Math.sin(p.sway*1.35)*clamp(p.v/8,0,1);
+  const dig=across*(board?.4:.64)*clamp(p.v/7,.3,1), swim=p.sink*.12*Math.sin(p.sway*1.35)*clamp(p.v/8,0,1);
   if(!board&&across>.001){
     const round=Math.sign(p.slash)*(Math.cos(p.heading)<0?-1:1);
     pose.wide+=.18*across;pose.twist-=.62*stop*way;pose.lean+=.1*across;pose.arms+=.3*across;pose.flare=Math.max(pose.flare||0,.55*across);
@@ -1219,7 +1228,7 @@ export function animateRide(p,r,course){course?.at?.(p);
         const offset=sign*(.112+.058*(pose.wide+.55*back))*r.H/1.75;
         const z=pose.footZ[i];
         const ground=surface(z,offset), a=surface(z-.5,offset), b=surface(z+.5,offset);
-        pose.pitch[i]=clamp(a-b,-.09,.09)+buzz*.7-p.sink*.95*(1-across); // the tips ride up out of deep snow
+        pose.pitch[i]=clamp(a-b,-.09,.09)+buzz*.7-clamp(p.sink*.95,-.04,.26)*(1-across); // the tips ride up out of deep snow
         const roll=rail?-p.tip*.34:-lean;
         const support=Math.max(ground,(a+b)*.5)-offset*(Math.sin(roll)*Math.cos(point-p.turn)-Math.sin(dig)*Math.sin(point-p.turn));
         const free=rail&&p.railSupport&&!(p.railSupport&(1<<i));
@@ -1227,6 +1236,8 @@ export function animateRide(p,r,course){course?.at?.(p);
       }
     }
   }
+  // In deep snow the feet stay close and the legs do the work: long as they press down, drawn up as the skis float back to the top.
+  if(!rail&&!p.foot){const d=clamp(p.sink/.14,0,1)*(1-across);pose.wide-=.3*d*(board?.2:1);pose.crouch+=clamp((.13-p.sink)*1.5,-.22,.12)*d;pose.arms+=.12*d;}
   const bend=course?course.turned(p.s):0;
   // Let the legs carry the turn. The hands follow the change of edge a
   // little later. Use the existing turn, flex and reach signals so scrubbing
