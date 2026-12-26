@@ -2,7 +2,7 @@
    so the group online, the sound and everything else that asks about "you" keeps working. The others live here.
    `w` is what world.js lends: its scene and mountain, and the parts of a frame that are the same for everyone. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import {chase,firstPerson,eyes,makeLook,makeFollower} from './views.js';
+import {chase,firstPerson,eyes,makeLook,makeFollower,makeHand,strength} from './views.js';
 import {advance,animateRide,doubleTap,loadPad,neutral,release,spawn} from './freeride.js';
 
 export const SEATS=4, SPLITVIEWS=['near','mid','far','eye'];
@@ -19,7 +19,7 @@ export const lane=(i,n,gap=1.7)=>(i-(n-1)/2)*gap;
 export function makeSplit(w){
   const {gl,scene,canvas}=w, v=new THREE.Vector3(), to=new THREE.Vector3(), aimed=new THREE.Vector3(), feet=new THREE.Vector3();
   let seats=[], on=false, use=null, rects=[], ear=0;
-  const seat=(p,r,view='mid')=>({p,r,view,cam:new THREE.PerspectiveCamera(50,1,.15,900),look:new THREE.Vector3(),gaze:makeLook(),trail:makeFollower(),mem:eyes(),snap:true,roll:0,air:0,mark:{last:null}});
+  const seat=(p,r,view='mid')=>({p,r,view,cam:new THREE.PerspectiveCamera(50,1,.15,900),look:new THREE.Vector3(),gaze:makeLook(),trail:makeFollower(),hand:makeHand(),t:0,mem:eyes(),snap:true,roll:0,air:0,mark:{last:null}});
   const put=(q,s,x)=>{const c=w.course(), half=c.half(s)-1;Object.assign(q.p,spawn(c,s,Math.max(-half,Math.min(half,x))));q.p.grade=c.pitch(s);q.snap=true;q.air=q.roll=0;q.mem=eyes();q.trail.reset();q.mark.last=null;q.gaze.a=q.gaze.e=0;};
   const drop=q=>{q.r.shadow.removeFromParent();q.r.dispose();};
   function clear(){seats.slice(1).forEach(drop);seats=[];}
@@ -36,18 +36,20 @@ export function makeSplit(w){
     if(dt){w.effects(was,p,r);w.mark(p,r,q.mark);}
   }
   function film(q,real,aspect){
-    const {p,r,cam}=q, course=w.course(), x=r.root.position.x, tall=aspect<.8, steady=w.steady();
+    const {p,r,cam}=q, course=w.course(), x=r.root.position.x, tall=aspect<.8, steady=w.steady(), set=w.shake?.(), much=set===undefined?steady?0:1:strength(set);
     q.air+=((p.surface==='air'?Math.max(0,p.y-course.height(p.s,p.x)):0)-q.air)*(1-Math.exp(-real*5));
     const near=q.view==='eye'?.05:.15;let fov;
     if(cam.aspect!==aspect||cam.near!==near){cam.aspect=aspect;cam.near=near;cam.updateProjectionMatrix();}
-    if(q.view==='eye'){firstPerson(cam,r,p,course,q.gaze,q.mem,real,steady);fov=(tall?96:80)+Math.min(1,p.v/24)*6;}
+    if(q.view==='eye'){firstPerson(cam,r,p,course,q.gaze,q.mem,real,steady,much);fov=(tall?96:80)+Math.min(1,p.v/24)*6;}
     else{
+      if(q.snap){q.trail.reset();q.hand.reset();}q.trail.step(real,p,x);q.t+=real;
       const c=chase(q.view,p,course,w.mountain().ground,x,q.air,q.gaze,tall,steady,q.trail);
       to.set(...c.eye);aimed.set(...c.at);fov=c.fov;
-      const k=q.snap?1:1-Math.exp(-real*c.k);
+      const k=q.snap?1:1-Math.exp(-real*c.k);q.hand.lift(cam);
       cam.position.lerp(to,k);q.look.lerp(aimed,k);cam.lookAt(q.look);
       const bank=(p.rail?p.tip*.026:p.edge*.047)*(q.view==='near'?1:q.view==='mid'?.65:.3);
-      q.roll+=(bank-q.roll)*(1-Math.exp(-real*6));if(!steady)cam.rotateZ(q.roll+p.ripple*.12);
+      q.roll+=(bank-q.roll)*(1-Math.exp(-real*6));if(!steady)cam.rotateZ(q.roll+p.ripple*.12*much);
+      q.hand.step(cam,real,p,q.t,{much,loose:steady?0:1});
     }
     if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*(q.snap?1:1-Math.exp(-real*3));cam.updateProjectionMatrix();}
     q.snap=false;cam.updateMatrixWorld();
