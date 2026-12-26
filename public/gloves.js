@@ -22,11 +22,11 @@ const thumbAt = (s, close, k = 1) => close ? [V(0, -.01, .016), V(-s * .004, -.0
 const FINGERS = [[.0195, .041, .05], [.0066, .046, .01], [-.0062, .043, -.03], [-.0185, .034, -.08]]; // across the palm, how long, how far it spreads
 
 // A five finger glove: `k` how padded, `y` where the knuckles are.
-function five(s, close, tone, { k = 1, pads = .05, tips, palm } = {}) {
+function five(s, close, tone, { k = 1, pads = .05, tips, palm, hide = 'suede' } = {}) {
   const parts = [[hull([[.034, .0205 * k, .0185 * k, 0], [.022, .021 * k, .0185 * k, 0], [.01, .0205 * k, .0165 * k, 0], [-.004, .0235 * k, .0165 * k, .0005], [-.02, .0265 * k, .0165 * k, .001], [-.036, .0262 * k, .0142 * k, .001], [-.046, .0245 * k, .0118 * k, .0008], [-.054, .021 * k, .0088 * k, .0005], [-.059, .014 * k, .004 * k, .0002], [-.06, .001, .001, 0]], 2.9, () => 1, 20, 18), tone]];
   FINGERS.forEach(([z, l, spread], i) => parts.push([finger(reach(s, -.043, z * k, l * (.92 + .08 * k), close, spread), (i === 3 ? .0075 : .0083) * k, pads), tips && i < 2 ? tips : tone]));
   parts.push([finger(thumbAt(s, close, k), .0092 * k, pads), tone]);
-  if (palm) parts.push([of('leather', put(lump(.008, .045, .043 * k, 4, 14), -s * .0135 * k, -.024, .001)), palm]);
+  if (palm) parts.push([of(hide, put(lump(.008, .045, .043 * k, 4, 14), -s * .0135 * k, -.024, .001)), palm]);
   return parts;
 }
 const strap = (tone, y = .004, r = .0218, w = 1.7, k = .0034) => [of('webbing', put(new THREE.TorusGeometry(r, k, 6, 20), 0, y, 0, Math.PI / 2, 0, 0, .9, 1.05, w)), tone];
@@ -50,7 +50,7 @@ const HANDS = {
   pipe: (s, close, c, trim) => [...five(s, close, c, { k: .93, pads: .02, tips: trim, palm: shade(c, .7) }), [put(new THREE.TorusGeometry(.0185, .0026, 6, 20), 0, .008, 0, Math.PI / 2, 0, 0, .92, 1.05, 2.4), trim], [put(lump(.003, .01, .014, 6, 10), s * .0152, -.018, 0), trim]],
   work(s, close, c, trim) { // leather with a knitted wrist
     const seam = shade(c, .62), rib = sheet(60, 6, (u, v) => { const a = u * TAU, r = .0218 + .0011 * Math.sin(a * 20) + .0012 * Math.sin(v * Math.PI); return [Math.sin(a) * r * .92, mix(.002, .034, v), Math.cos(a) * r * 1.05]; }, false);
-    return [...five(s, close, c, { k: 1.06, pads: .03, palm: shade(c, .78) }), [of('knit', rib), trim], ...[.0135, .0002, -.0127].map(z => [put(new THREE.CapsuleGeometry(.0009, .026, 2, 5), s * .0172, -.026, z), seam]), [put(new THREE.TorusGeometry(.0215, .0016, 5, 20), 0, .001, 0, Math.PI / 2, 0, 0, .92, 1.05, 1.4), seam]];
+    return [...five(s, close, c, { k: 1.06, pads: .03, palm: shade(c, .78), hide: 'leather' }), [of('knit', rib), trim], ...[.0135, .0002, -.0127].map(z => [put(new THREE.CapsuleGeometry(.0009, .026, 2, 5), s * .0172, -.026, z), seam]), [put(new THREE.TorusGeometry(.0215, .0016, 5, 20), 0, .001, 0, Math.PI / 2, 0, 0, .92, 1.05, 1.4), seam]];
   },
   gauntlet: (s, close, c, trim) => [...five(s, close, c, { k: 1.12, pads: .08, palm: trim }), [put(lump(.007, .02, .046, 5, 14), s * .0168, -.034, .001), shade(c, .72)], strap(trim, .002, .0228), tab(s, trim, .002, .0235)],
   bones(s, close, c, trim) { // a skeleton's hand printed on the back
