@@ -161,7 +161,7 @@ export function makeCrew(take,course){
     const home=wish||1, max=who.round, keys=[], base=side=>[who.ang*side,who.dist,who.high];
     calls.forEach((t,i)=>{
       const d=t.land-t.off, near=t.rail?Math.max(2.6,who.dist*.8):t.wide+Math.max(2,who.dist*.6), r=a=>Math.min(max,a)*t.side, prev=calls[i-1]?.land??-9, next=calls[i+1]?.off??1e9;
-      const k=t.do==='up'?[[-1.3,...base(t.side)],[-.1,9*t.side,who.dist+.2,who.high],[d*.5,Math.min(24,max*.2)*t.side,who.dist-.2,who.high],[d+.1,12*t.side,who.dist+.2,who.high+.1],[d+1.6,...base(t.side)]]
+      const k=t.do==='up'?[[-1.3,...base(t.side)],[-.1,9*t.side,who.dist+.2,who.high],[d*.5,(max>140?75:max*.18)*t.side,who.dist-.2,who.high],[d+.1,12*t.side,who.dist+.2,who.high+.1],[d+1.6,...base(t.side)]]
         :[[-1.4,...base(t.side)],[-.1,r(62),near+.3,who.high],[d*.5,r(92),near,who.high*.85],[d,r(t.rail?116:128),near+.5,who.high*.9],[d+1.8,...base(t.side)]];
       for(const [t0,...v] of k)if(!(t0<0&&t.off+t0<prev+.35||t0>d&&t.off+t0>next-.35))keys.push([t.off+t0,...v]);
     });
@@ -192,6 +192,7 @@ export function makeCrew(take,course){
         vs+=as;vx+=ax;s+=vs*dt;x+=vx*dt;
         const gap=Math.hypot(s-path.s[i],x-path.x[i]);if(gap<1.7){const c=gap<.05?[0,home]:[(s-path.s[i])/gap,(x-path.x[i])/gap];s=path.s[i]+c[0]*1.7;x=path.x[i]+c[1]*1.7;}
       }
+      const tree=course.open&&course.block(s,x);if(tree){const ds=s-tree.s, dx=x-tree.x, d=Math.hypot(ds,dx)||.01;s=tree.s+ds/d*Math.max(d,1.1);x=tree.x+dx/d*Math.max(d,1.1);} // round the tree, not through it
       const room=course.half(s)+1.5;x=clamp(x,-room,room);es[i]=s;ex[i]=x;
     }
     // Each stretch between cuts is smoothed by itself, so a cut stays a cut.
@@ -235,7 +236,7 @@ export function makeCrew(take,course){
       s=ts+ds*c-dx*k;x=tx+dx*c+ds*k;y=Math.max(course.height(s,x)+.4,course.height(s,x)+up+Math.sin(look[1])*out);
     }
     const wx=(s,x)=>course.centre(s)+x, eye=[wx(s,x),y,s], you=[wx(ts,tx),ty,ts], far=Math.max(1.2,Math.hypot(you[0]-eye[0],you[1]-eye[1],you[2]-eye[2]));
-    const share=(tall?.36:.46)*(1+.35*clamp(size+between(plan.size,t),-1,1));
+    const share=who.fill*(tall?.78:1)*(1+.35*clamp(size+between(plan.size,t),-1,1));
     let fov=2*Math.atan(2.3/(2*share*far))*180/Math.PI;
     if(who.punch){const c=plan.calls.find(c=>t>c.off-.3&&t<c.land+.7);if(c)fov*=1-.3*ease((t-c.off+.05)/.18)*(1-ease((t-c.land-.1)/.5));} // a quick zoom in as you go
     fov=clamp(fov,gear.tight,gear.wide+(tall?14:0));
