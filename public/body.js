@@ -2,6 +2,7 @@
    Units are metres for a rider of height H and build g (1 is average). +x is the rider's left, +z is the way the chest faces.
    The middle of the hips is the origin. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
+import { REST } from './drape.js';
 import { printOf } from './kioskprint.js';
 import { STUFF, LAY, patches, shine } from './stuff.js';
 import { print, lay } from './scanned.js';
@@ -234,7 +235,7 @@ export function clothe(look, skin, region, air, within, cling, fall, tuck, drape
   const bare = region === 'neck', m = draped ? new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: look.cut === 'puffer' ? .68 : look.cut === 'shell' || look.cut === 'anorak' ? .72 : .95, metalness: 0, side: THREE.DoubleSide }) : new THREE.MeshPhongMaterial({ color: bare ? skin : '#ffffff', vertexColors: true, specular: '#10141c', shininess: look.cut === 'puffer' || look.cut === 'anorak' ? 26 : 8 });
   if (bare) return m;
   const u = { jacket: { value: new THREE.Color(look.jacket) }, pants: { value: new THREE.Color(look.pants) }, second: { value: new THREE.Color(look.second || look.jacket) }, cut: { value: CUTS[look.cut] || 0 }, legs: { value: LEGS[look.legs] || 0 }, print: { value: PRINTS[look.print] || 0 }, mark: { value: printOf(look.mark) }, under: { value: look.under ? new THREE.Vector4(...new THREE.Color(look.under).toArray(), look.fleshed ? 2 : 1) : new THREE.Vector4(0, 0, 0, 0) }, tall: { value: look.H }, neck: { value: look.neck || 0 }, hem: { value: draped?.hem ?? fitOf(look.cut, look.legs).hem }, air, within, cling, fall, tuck, ...feel };
-  if (draped) { u.sewn = { value: draped.picture }; u.fold = draped.fold; u.over = { value: draped.over }; m.defines = { ...m.defines, DRAPED: draped.kind === 'top' ? '1.' : '-1.', FOLD: '.2' }; } else m.defines = { ...m.defines, FOLD: '1.' };
+  if (draped) { u.sewn = { value: draped.picture }; u.fold = draped.fold; u.over = { value: draped.over }; if (draped.rest) { u.limb = draped.rest.limb; u.first = { value: draped.rest.first }; m.defines = { ...m.defines, LIMBS: draped.rest.n }; } m.defines = { ...m.defines, DRAPED: draped.kind === 'top' ? '1.' : '-1.', FOLD: '.2' }; } else m.defines = { ...m.defines, FOLD: '1.' };
   // A photo of real clothes takes the place of the plain colour, under the weave and the stitching.
   const own = look.scan || {}, shot = draped && (draped.kind === 'low' ? print(own.low) : print(own.top) || print(own.back && own.back + '-back')); if (shot) { lay(draped.geo, draped.kind); m.defines.SHOT = draped.kind === 'top' ? '1' : '2'; Object.assign(u, { shotA: { value: shot }, shotB: { value: print(own.back) || print(own.top + '-back') || shot } }); }
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
@@ -244,7 +245,8 @@ attribute vec3 dpos,cut;attribute vec4 dnor;attribute vec2 open;uniform float fo
 #ifdef SHOT
 attribute vec2 shot;varying vec2 vShot;
 #endif
-float folded(){ float k=0.;for(int i=0;i<4;i++){ float b=skinIndex[i];k+=skinWeight[i]*(b<1.5||b>9.5?fold[4]:mod(b,2.)<.5?(b<5.5?fold[0]:fold[2]):(b<5.5?fold[1]:fold[3])); }return k; }`)
+float folded(){ float k=0.;for(int i=0;i<4;i++){ float b=skinIndex[i];k+=skinWeight[i]*(b<1.5||b>9.5?fold[4]:mod(b,2.)<.5?(b<5.5?fold[0]:fold[2]):(b<5.5?fold[1]:fold[3])); }return k; }
+${REST}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(mix(normal,dnor.xyz,clamp(folded(),0.,1.)));');
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + (draped ? '' : 'attribute float cloth;\n') + '#define COLLAR .335\n#define CLEAR .13\n#define DRAPED_ ' + !!draped + '\nattribute vec3 wear;uniform vec4 air;uniform vec3 cling[18],fall,gust,feel[2];uniform vec2 buried;uniform float wring;uniform float tall,hem,tuck,within,neck;varying float vCloth;varying vec3 vWear,vRest;' + `
 // The loose edges are rings of points that each move on their own (flow.js): 8 round the hem from the front, 4 round each pant leg, one a sleeve.
@@ -280,6 +282,9 @@ transformed.y=mix(transformed.y,max(vRest.y,(-.05+.4*vRest.y))*tall,up_);if(posi
     transformed+=n_*tall*.0055*tight*(fold3*fold3-.45);vec3 round3=normalize(cross(vec3(0.,1.,0.),n_)+vec3(1e-4,0.,0.));slope+=(round3*rows/.12+vec3(0.,rise,0.))*.0055*tight*fold3*cos(p3); }
   slope-=n_*dot(slope,n_);vNormal=normalize(vNormal-normalMatrix*slope*(DRAPED_?1.:.5));                                                 // so the folds catch the light
   transformed+=n_*loose*tall*(1.-snow_)*.016*max(0.,air.z);transformed.y+=air.z*(DRAPED_?leg_*.028:loose*.028+skirt*.03*tall); }                             // fills with air on the way down
+#ifdef LIMBS
+vNormal=normalize(vNormal+normalMatrix*rest(transformed));
+#endif
 // Seen from inside the helmet the body is all there: shoulders, arms and back, so you look over them and never through them.
 // The collar and hood lie flat around the neck, since the head that filled them is not drawn. Whatever comes right up to the eyes
 // is moved out along the line of sight. That keeps its place in the picture and never cuts it open.
