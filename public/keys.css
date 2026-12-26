@@ -45,7 +45,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;backgr
 :is(#camPanel,#stCam) input[type=range]{padding:0;border:0;background:none;min-height:36px;accent-color:var(--go);touch-action:pan-y}
 :is(#camPanel,#stCam) .settingsPair{display:grid;grid-template-columns:1fr 1fr;gap:10px}:is(#camPanel,#stCam) details{padding:0;border-top:1px solid var(--line)}:is(#camPanel,#stCam) details[open]{display:grid;gap:10px;padding-bottom:6px}:is(#camPanel,#stCam) summary{min-height:44px;display:flex;align-items:center;font-weight:650;cursor:pointer}
 :is(#camPanel,#stCam) [data-cam-auto]:disabled{opacity:.45;cursor:default}
-.filming #v-ride .game,.filming #runInfo,.filming #miniMap,.filming #ways,.filming #keyBar,.filming #camPick,.filming #camSet,.filming #rec,.filming #finish,.filming #v-ride header{visibility:hidden}
+.filming #v-ride .game,.filming #runInfo,.filming #miniMap,.filming #ways,.filming #marks,.filming #keyBar,.filming #camPick,.filming #camSet,.filming #rec,.filming #finish,.filming #v-ride header{visibility:hidden}
 @media(min-width:700px){#camPanel{left:auto;top:0;width:min(400px,46vw);max-height:none;border-radius:0;padding:0 20px 24px}}
 @media(min-width:900px) and (max-width:1620px){#runInfo{top:86px}}
 @media(min-width:900px) and (max-width:1420px) and (hover:hover) and (pointer:fine){#camPick{top:142px;right:20px;height:auto;flex-direction:column}}
