@@ -8,7 +8,7 @@ const WEAR = ['jacket', 'pants', 'helmet', 'skin'], pickWear = o => Object.fromE
 const dressed = p => !p || p.kit || !p.jacket ? p : p.jacket === '#ff5a2b' && p.pants === '#101a3c' && p.helmet === '#f4f6ff' ? { ...p, ...pickWear(KITS.night), kit: 'night' } : { ...p, kit: 'plain' };
 // A rider is a skin, the colours changed on it, and the pieces swapped in from the wardrobe.
 const lookOf = p => { const w = pickWear(p); return { ink: w.jacket, ...WARDROBE.kit(p.kit), ...w, ...WARDROBE.clean(p.wear) }; };
-const BLANK = { name: '', sport: 'ski', disc: 'park', goofy: false, kit: 'night', wear: {}, ...pickWear(KITS.night), skin: '#c98d62', boardLen: null, level: '', simple: false, intro: false, status: {}, dates: {}, pick: '', ready: false };
+const BLANK = { name: '', sport: 'ski', disc: 'park', goofy: false, voice: '', kit: 'night', wear: {}, ...pickWear(KITS.night), skin: '#c98d62', boardLen: null, level: '', simple: false, intro: false, status: {}, dates: {}, pick: '', ready: false };
 function loadProfile(data){
   const profile={ ...structuredClone(BLANK), ...dressed(data) };
   if(data&&data.intro===undefined)profile.intro=true; // played before there was a welcome
@@ -386,7 +386,7 @@ $('kitBar').onclick=e=>{const k=e.target.closest('button')?.dataset.do;if(k)doKe
 let recOff=false, wanted='', lastTake='';
 const clipName=c=>c.trick==='line'?'My line':byId[c.trick]?.name;
 const STUDIO=makeStudio({
-  world:()=>W, cameras:EDIT.cameras(KEYS.views), camera:()=>S.cam||'mid', shot:()=>ACTIONCAM.clean(S.action), esc,
+  world:()=>W, cameras:EDIT.cameras(KEYS.views), camera:()=>S.cam||'mid', shot:()=>ACTIONCAM.clean(S.action), voice:()=>S.voice, grab:(board,id)=>W?.grab(board,id), esc,
   sheet:(h,closed)=>{openSheet(h);if(closed)sheet.addEventListener('close',closed,{once:true});},
   leave:()=>location.hash='ride', changed:()=>recording(), phones:()=>PHONE,
   keepClip:async file=>{clips.unshift(await CLIPS.add(file,'line','landed',ACCOUNT.owner()));CLOUD.run();}
@@ -785,6 +785,7 @@ function editSheet() {
   <label>I ride<span>${sel('e-sport', S.sport, { ski: 'Skis', board: 'Snowboard' })}</span></label><label>Focus<span>${sel('e-disc', S.disc, DISCS)}</span></label>
   <div><span class="lab">Height</span><div class="pair" style="margin-top:5px"><input id="e-ft" aria-label="Feet" placeholder="ft" inputmode="numeric" value="${inch ? Math.floor(inch / 12) : ''}"><input id="e-in" aria-label="Inches" placeholder="in" inputmode="decimal" value="${inch ? Math.round(inch % 12 * 4) / 4 : ''}"></div></div><label>Weight, lb<input id="e-lb" inputmode="decimal" value="${lb}"></label>
   <label>Inventory · ski poles${sel('e-poles',polesOn()?'1':'0',{0:'Off',1:'Equipped'})}</label>
+  <label>Voice in replays${sel('e-voice', S.voice, Object.fromEntries(CALLOUTS.VOICES))}</label>
   <label>Board stance<span>${sel('e-goofy', S.goofy ? '1' : '0', { 0: 'Regular', 1: 'Goofy' })}</span></label><label>Board length, cm<input id="e-board" inputmode="numeric" value="${S.boardLen || ''}"></label>
   <fieldset class="full"><legend class="lab">Skin</legend><div class="kits rack">${Object.entries(KITS).filter(([k]) => k !== 'plain' || S.kit === 'plain').map(([k, o]) => `<label><input type="radio" name="kit" value="${k}" ${S.kit === k ? 'checked' : ''}>${picture('kit-' + k)}${o.name}</label>`).join('')}</div></fieldset>
   <div class="full"><span class="lab">Skin tone</span><div class="cols">${COL.skin.map((c, i) => `<label style="--c:${c}"><input type="radio" name="skin" value="${c}" aria-label="Skin tone ${i + 1}" ${S.skin === c ? 'checked' : ''}></label>`).join('')}</div></div><p class="soft full" style="margin:0">Hats, pants, graphics and extras are in the Wardrobe on the Me tab.</p></div><button class="main" style="width:100%">${first ? 'Drop in' : 'Save'}</button></form>`);
@@ -840,7 +841,7 @@ sheet.addEventListener('change', async e => { const t = e.target; if (t.id !== '
   try { const there = CLOUD.find(t.dataset.id); await CLOUD.show(t.dataset.id, on); m.textContent = !on ? 'Hidden from your profile.' : !there ? 'Uploading. It shows when that’s done.' : ACCOUNT.user()?.public ? 'It’s on your profile.' : 'It will show if you make your profile public.'; } catch { t.checked = !on; m.textContent = 'That didn’t save. Try again when you have signal.'; } t.disabled = false; });
 sheet.addEventListener('change', e => { if (e.target.dataset.q) { setStatus(e.target.dataset.q, e.target.checked ? 2 : 0); sheet.querySelectorAll('[data-q]').forEach(x => x.checked = st(x.dataset.q) === 2); draw[view](); } });
 sheet.addEventListener('submit', e => { if (e.target.id !== 'edit') return; e.preventDefault(); const v = id => $(id).value.trim(), n = id => { const x = parseFloat(v(id)); return isFinite(x) && x > 0 ? x : null; };
-  S.poles=v('e-poles')==='1'; S.name = v('e-name'); S.sport = v('e-sport'); S.disc = v('e-disc'); S.goofy = v('e-goofy') === '1'; S.boardLen = n('e-board'); { const r = sheet.querySelector('[name=kit]:checked'); if (r) { if (r.value !== S.kit) Object.assign(S, pickWear(KITS[r.value]), { wear: {} }); S.kit = r.value; } }
+  S.poles=v('e-poles')==='1'; S.name = v('e-name'); S.sport = v('e-sport'); S.disc = v('e-disc'); S.goofy = v('e-goofy') === '1'; S.voice = v('e-voice'); S.boardLen = n('e-board'); { const r = sheet.querySelector('[name=kit]:checked'); if (r) { if (r.value !== S.kit) Object.assign(S, pickWear(KITS[r.value]), { wear: {} }); S.kit = r.value; } }
   { const r = sheet.querySelector('[name=skin]:checked'); if (r) S.skin = r.value; } S.ready = true; save();
   const g = gear(), ft = n('e-ft'), lb = n('e-lb'), m = { ...g.mine }; if (ft) { g.inches = ft * 12 + (n('e-in') || 0); m.ft = 1; } if (lb) { g.lb = lb; m.lb = 1; } if (ft || lb) { g.mine = m; try { localStorage.setItem(GEARKEY, JSON.stringify(g)); } catch {} }
   shut(); draw[view](); redraw(); });

@@ -360,11 +360,11 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // What there is to hear from here: the snow, the lift on one side, the snow guns on the other, and whoever rides past.
   let slowed=1;
   function listen(f,span,dt,p=P,turned=false,inside=view==='eye'||view==='action'&&fromInside(action)){
-    if(!hear)return;
+    const to=f?.hear||hear;if(!to)return;
     if(f){if(!f.cut)slowed=Math.min(1,dt/span);}else slowed=rate;
     const half=course.half(p.s), pass=(s,x,reach)=>{const a=s-p.s,b=x-p.x,d=Math.hypot(a,b,p.y-course.height(p.s,p.x));return {near:Math.max(0,1-d/reach)**2,pan:-b/(Math.abs(b)+Math.abs(a)*.6+2)};};
     const loudest=list=>list.reduce((a,b)=>b.near>(a?.near||0)?b:a,null), indoor=!!course.decor.indoor;
-    hear(p,{rate:slowed,cut:!!f?.cut||turned,indoor,inside,down:p.s/course.finish,off:Math.abs(p.x)-half,soft:course.snow(p.s,p.x),
+    to(p,{rate:slowed,cut:!!f?.cut||turned,indoor,inside,down:p.s/course.finish,off:Math.abs(p.x)-half,soft:course.snow(p.s,p.x),
       lift:indoor||p.s>course.finish+14?null:pass(6+Math.round((p.s-6)/56)*56,-half-9.5,48),
       gun:loudest(course.decor.guns.map(s=>pass(s,course.half(s)+3.2,34))),
       other:loudest([...bots,...friends.values()].filter(b=>b.r.root.visible&&b.p.surface==='snow'&&b.p.v>1).map(b=>{const o=pass(b.p.s,b.p.x,22);o.near*=Math.min(1,b.p.v/12)*(.5+Math.abs(b.p.edge)+b.p.brake);return o;}))});
@@ -425,7 +425,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         if(!steady)cam.rotateZ(roll+P.ripple*.12+(c.roll||0));
       }
       if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*(snap?1:1-Math.exp(-real*(view==='eye'?9:3)));cam.updateProjectionMatrix();}
-      if(running&&span>0)listen(f,span,dt);
+      if((running||f?.hear)&&span>0)listen(f,span,dt);
       cut=snap;snap=false;if(left)left.visible=true;
       mountain.update(P.s,dt,f&&CREW.includes(view)?460:undefined);
     } else if (mode === 'show') {
@@ -516,6 +516,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // What this filmer will do on the take that is open: their choice at each trick, and their path seen from above.
     filming(filmer){return reel?.crew.filming(filmer)||null;},
     comparison(){return ghost?.model.root.visible?ghost.state:null;},
+    grab:grabInfo,
     film(take, on) {
       compare(null);
       if (!take) {
