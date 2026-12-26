@@ -31,22 +31,22 @@ export function makeCrowdView({scene,cam,build,most=20}){
   }
   const off=b=>{if(b.r)b.r.root.visible=false;};
   return {
-    /* `list` is everyone out now. `full` of them get a body. New bodies are made one a picture, so nothing stutters. */
+    /* `list` is everyone out now. `full` of them get a body. Making a body takes long enough to see (gloves most of all), so it
+       never happens here: someone without one yet stays a simple figure until ready() has made it. */
     draw(list,course,full){
       for(const o of Object.values(meshes)){o.count=0;o.visible=true;}
-      let made=false;const near=[];
+      const near=[];
       for(const b of list){b.gap=where(b.p,course).distanceTo(cam.position);near.push(b);}
       near.sort((a,b)=>a.gap-b.gap).forEach((b,i)=>{
-        if(i>=full||b.gap>CLOSE||!b.r&&(made||b.gap>45)){off(b);if(b.gap>ROOM*2)figure(b,course);return;}
-        if(!b.r){build(b);made=true;}
+        if(i>=full||b.gap>CLOSE||!b.r){off(b);if(b.gap>ROOM*2)figure(b,course);return;}
         const was=b.r.root.visible;b.r.root.visible=true;if(!was)b.r.moved=null;
         animateRide(b.p,b.r,course);if(!was)b.r.rest();
         if(b.r.root.position.distanceTo(cam.position)<ROOM)off(b); // nobody blocks the view
       });
       for(const o of Object.values(meshes)){o.visible=o.count>0;if(o.count){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;}}
     },
-    // Getting a body ready while nothing moves, so it is there when you need it.
-    ready(list){const b=list.find(b=>!b.r);if(b){build(b);off(b);}return !!b;},
+    // Getting a body ready while nothing moves, so it is there when you need it. Whoever is nearest goes first.
+    ready(list){const b=list.filter(b=>!b.r).sort((a,b)=>a.gap-b.gap)[0];if(b){build(b);off(b);}return !!b;},
     hide(list){for(const o of Object.values(meshes))o.visible=false;list.forEach(off);},
     figures:()=>meshes.jacket.visible?meshes.jacket.count:0
   };
