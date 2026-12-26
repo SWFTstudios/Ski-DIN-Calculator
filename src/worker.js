@@ -7,6 +7,7 @@ import stuff from '../public/stuff.js';
 import face from '../public/face.js';
 import faceShape from '../public/cloth/face.cloth';
 import handShapes from '../public/cloth/hands.cloth';
+import fabricScans from '../public/fabrics.webp';
 import faceSkin from '../public/cloth/face.webp';
 import baggy from '../public/cloth/baggy.cloth';
 import wide from '../public/cloth/wide.cloth';
@@ -24,6 +25,8 @@ import onboard from '../public/onboard.js';
 import onboardCss from '../public/onboard.css';
 import lookCss from '../public/look.css';
 import barCss from '../public/bar.css';
+import rideHudCss from '../public/ridehud.css';
+import rideHud from '../public/ridehud.js';
 import bar from '../public/bar.js';
 import keysCss from '../public/keys.css';
 import menuCss from '../public/menu.css';
@@ -151,13 +154,13 @@ import favicon from '../public/favicon.png';
 const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8', CLOTH = 'application/octet-stream';
 const FILES = {
   '/': [home, HTML], '/home.css': [homeCss, CSS], '/home.js': [homeJs, JS], '/homedata.js': [homeData, JS], '/homejump.js': [homeJump, JS], '/homecoach.js': [homeCoach, JS], '/homeflight.js': [homeFlight, JS], '/train.html': [trainPage, HTML], '/train.js': [trainJs, JS], '/play': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
-  '/academy.js': [academy, JS], '/onboard.js': [onboard, JS], '/onboard.css': [onboardCss, CSS], '/look.css': [lookCss, CSS], '/bar.css': [barCss, CSS], '/bar.js': [bar, JS],
+  '/academy.js': [academy, JS], '/onboard.js': [onboard, JS], '/onboard.css': [onboardCss, CSS], '/look.css': [lookCss, CSS], '/ridehud.css': [rideHudCss, CSS], '/ridehud.js': [rideHud, JS], '/bar.css': [barCss, CSS], '/bar.js': [bar, JS],
   '/motion.js': [motion, JS], '/moves.js': [moves, JS], '/tailor.js': [tailor, JS], '/steez.js': [steez, JS], '/stuff.js': [stuff, JS], '/scan.js': [scan, JS], '/scanned.js': [scanned, JS], '/scan.css': [scanCss, CSS], '/face.js': [face, JS], '/cloth/face.cloth': [faceShape, CLOTH], '/cloth/hands.cloth': [handShapes, CLOTH], '/cloth/face.webp': [faceSkin, 'image/webp'], '/cloth/baggy.cloth': [baggy, CLOTH], '/cloth/wide.cloth': [wide, CLOTH], '/cloth/shell.cloth': [shell, CLOTH], '/cloth/hoodie.cloth': [hoodie, CLOTH], '/cloth/puffer.cloth': [puffer, CLOTH], '/cloth/baggy.webp': [baggySewn, 'image/webp'], '/cloth/wide.webp': [wideSewn, 'image/webp'], '/cloth/shell.webp': [shellSewn, 'image/webp'], '/cloth/hoodie.webp': [hoodieSewn, 'image/webp'], '/cloth/anorak.webp': [anorakSewn, 'image/webp'], '/cloth/puffer.webp': [pufferSewn, 'image/webp'], '/keys.css': [keysCss, CSS], '/menu.css': [menuCss, CSS], '/keys.js': [keys, JS], '/setups.js': [setups, JS], '/controlsui.js': [controlsui, JS], '/views.js': [views, JS], '/crew.js': [crew, JS], '/selfie.js': [selfie, JS], '/cell.js': [cell, JS], '/filmers.js': [filmers, JS], '/actioncam.js': [actioncam, JS], '/actionview.js': [actionview, JS], '/camui.js': [camui, JS], '/replay.js': [replay, JS], '/studio.js': [studio, JS], '/studio.css': [studioCss, CSS], '/video.js': [video, JS],
   '/minimap.js': [minimap, JS], '/marks.js': [marks, JS], '/kiosk.js': [kiosk, JS], '/kioskprint.js': [kioskPrint, JS], '/kiosk.webp': [kioskPrints, 'image/webp'], '/kioskrack.webp': [kioskRack, 'image/webp'], '/jibs.js': [jibs, JS], '/online.js': [online, JS], '/online.css': [onlineCss, CSS], '/net.js': [net, JS], '/ghostline.js': [ghostLine, JS], '/ghosts.js': [ghostsJs, JS], '/pipe.js': [pipe, JS], '/hall.js': [hall, JS], '/roam.js': [roam, JS], '/roamview.js': [roamView, JS], '/graphics.js': [graphics, JS], '/rich.js': [rich, JS],
   '/split.js': [split, JS], '/phone.js': [phone, JS], '/looks.js': [looks, JS], '/timeline.js': [timeline, JS], '/padedit.js': [padEdit, JS], '/party.js': [party, JS], '/party.css': [partyCss, CSS], '/link.js': [link, JS], '/qr.js': [qr, JS], '/pad.html': [padPage, HTML], '/pad.js': [padJs, JS], '/pad.css': [padCss, CSS],
   '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/neck.js': [neck, JS], '/goggles.js': [goggles, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/find.js': [find, JS], '/clips.js': [clips, JS],
   '/sync.js': [sync, JS], '/safety.js': [safety, JS], '/review.html': [review, HTML], '/review.js': [reviewJs, JS], '/cloud.js': [cloud, JS], '/project.js': [project, JS], '/privacy.html': [privacy, HTML], '/terms.html': [terms, HTML], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/world.js': [world, JS], '/sound.js': [sound, JS], '/course.js': [course, JS], '/ruka.js': [ruka, JS], '/tremblant.js': [tremblant, JS], '/resorts.js': [resorts, JS], '/joins.js': [joins, JS], '/forks.js': [forks, JS], '/tremblantmap.js': [tremblantmap, JS], '/trailmap.js': [trailmap, JS], '/contours.js': [contours, JS], '/mountain.js': [mountain, JS], '/powder.js': [powder, JS], '/body.js': [body, JS], '/kit.js': [kit, JS], '/gloves.js': [gloves, JS], '/wear.js': [wear, JS], '/flow.js': [flow, JS], '/wardrobe.js': [wardrobe, JS], '/coach.js': [coach, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
-  '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png'], '/icon-mask.png': [iconMask, 'image/png'], '/favicon.png': [favicon, 'image/png'], '/favicon.ico': [favicon, 'image/png'], '/wardrobe.webp': [racks, 'image/webp'],
+  '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png'], '/icon-mask.png': [iconMask, 'image/png'], '/favicon.png': [favicon, 'image/png'], '/favicon.ico': [favicon, 'image/png'], '/wardrobe.webp': [racks, 'image/webp'], '/fabrics.webp': [fabricScans, 'image/webp'],
   ...Object.fromEntries(Object.entries(LANDS).map(([name, land]) => [`/land/${name}.js`, [land, JS]]))
 };
 /* The landing page's film and pictures are kept in the laps-clips bucket under landing/ (copied from site/media by tools/landing/upload.sh), so they don't count towards the Worker's size limit.

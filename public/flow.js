@@ -47,6 +47,12 @@ export const HANDLE = {
   fleece: { spring: 8, calm: .34, air: .011, give: .65, flap: .22, fine: .66 },
   canvas: { spring: 8.4, calm: .22, air: .018, give: .85, flap: .5, fine: .86 },
   denim:  { spring: 9.4, calm: .3, air: .011, give: .7, flap: .24, fine: .78 },
+  ripstop: { spring: 7.2, calm: .15, air: .031, give: 1, flap: 1, fine: 1 },
+  jersey: { spring: 6.6, calm: .26, air: .015, give: .9, flap: .42, fine: .74 },
+  wool:   { spring: 7.4, calm: .28, air: .014, give: .8, flap: .36, fine: .74 },
+  sherpa: { spring: 8.4, calm: .38, air: .0105, give: .6, flap: .18, fine: .6 },
+  suede:  { spring: 9, calm: .3, air: .011, give: .7, flap: .24, fine: .76 },
+  corduroy: { spring: 9, calm: .3, air: .012, give: .72, flap: .26, fine: .76 },
 };
 export const handle = name => HANDLE[name] || HANDLE.canvas;
 /* The wind on the hill: a steady breeze that swings round slowly, with gusts that come and go. `t` is in seconds, the answer in metres a second. */

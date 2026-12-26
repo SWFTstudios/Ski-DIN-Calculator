@@ -59,13 +59,17 @@ test('Rails and boxes take the same presses and butters, and keep the crouch fro
     release(p,course);assert.equal(p.surface,'air');until(p,course,()=>p.surface==='snow');assert.equal(p.stats.falls,0,f.name);
   }
 });
-test('Still holding at the lip pops there, keeps the thumb for a grab, and lets go without a second pop',()=>{
-  for(const early of [.12,.8]){
-    const p=ride(park,{s:70,v:13.5}),f=park.features[0];until(p,park,()=>p.lipIn!==null&&p.lipIn<early);loadPad(p,0,0,park);
-    until(p,park,()=>p.surface==='air');assert.ok(Math.abs(p.s-f.s-f.lip)<.6);assert.equal(p.msg,early<.2?'Perfect pop':'Good pop');
-    advance(p,park,.2);loadPad(p,1,0,park);advance(p,park,.3);assert.equal(p.grabbed,'Safety');
-    until(p,park,()=>p.surface==='snow');release(p,park);advance(p,park,.1);assert.equal(p.surface,'snow');
+test('Nothing pops until you let go: held past the lip you ride off it, and a hair late still helps',()=>{
+  const off=(late,o={})=>{const p=ride(park,{s:70,v:13.5,...o});until(p,park,()=>p.lipIn!==null&&p.lipIn<.8);loadPad(p,0,0,park);
+    until(p,park,()=>p.surface==='air');assert.equal(p.popped,false);assert.equal(p.msg,'');const up=p.vy;advance(p,park,late);release(p,park);return [p,up];};
+  for(const board of [false,true])for(const level of ['beginner','advanced']){
+    const [p]=off(.3,{board,level});assert.equal(p.popped,false);assert.equal(p.msg,'');
+    advance(p,park,.1);loadPad(p,1,0,park);advance(p,park,.25);assert.equal(p.grabbed,board?p.grabbed:'Safety');assert.ok(p.grabbed);release(p,park);
+    until(p,park,()=>p.surface==='snow');advance(p,park,.1);assert.equal(p.surface,'snow');assert.equal(p.stats.falls,0);
+    const [q,up]=off(.05,{board,level});assert.equal(q.msg,'Late pop');assert.ok(q.vy>up);
   }
+  const held=ride(park,{s:70,v:13.5});loadPad(held,0,0,park);until(held,park,()=>held.surface==='air');until(held,park,()=>held.surface==='snow');advance(held,park,.3);
+  assert.equal(held.surface,'snow');release(held,park);advance(held,park,.2);loadPad(held,0,0,park);advance(held,park,.2);release(held,park);assert.equal(held.surface,'air','the next pop works');
 });
 test('Sliding the pop thumb out goes straight into that grab, and a thumb set down off centre just crouches',()=>{
   const p=ride(hill);loadPad(p,0,0,hill);advance(p,hill,.3);loadPad(p,1,0,hill);assert.equal(p.surface,'air');advance(p,hill,.25);assert.equal(p.grabbed,'Safety');

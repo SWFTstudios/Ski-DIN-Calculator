@@ -3,7 +3,7 @@
    `goal(p,m)` looks at the ride every frame and returns how far along you are from 0 to 1, {done:'what went well'} or {miss:'what to change'}.
    Nothing here can be failed: a miss puts you back where the step starts, as often as you like. */
 const ACADEMY=(()=>{
-  const kmh=v=>Math.round(v*3.6), cap=s=>s[0].toUpperCase()+s.slice(1), clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+  const fast=v=>typeof SPEED==='undefined'?Math.round(v*3.6)+' km/h':SPEED.text(v), cap=s=>s[0].toUpperCase()+s.slice(1), clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
   const backwards=p=>Math.cos(p.heading)<0;
 
   /* ---------- words for your controls ----------
@@ -39,12 +39,12 @@ const ACADEMY=(()=>{
       {id:'push',title:'Push off',do:['push'],from:{},say:c=>`${cap(c.push)} to push off.`,why:'You stand still until you push. After that the hill does the work.',
         show:(p,t)=>({x:0,y:t>.5?1:0}),goal:p=>p.v>4.2?{done:'You’re riding!'}:p.v/4.2,tip:(p,c)=>p.v<.4?`${cap(c.push)} and keep it there.`:''},
       {id:'glide',title:'Let it run',do:[],from:{v:4.5},say:c=>`Now ${c.free} and let the hill pull you.`,why:'You speed up by yourself. Steeper hills pull harder.',
-        show:()=>still,goal:(p,m)=>{m.free=Math.abs(p.gas)<.2&&Math.abs(p.move)<.2?(m.free||0)+m.dt:0;return m.free>3?{done:`${kmh(p.v)} km/h without pushing.`}:m.free/3;},tip:(p,c)=>`${cap(c.free)}. Gravity is enough.`}
+        show:()=>still,goal:(p,m)=>{m.free=Math.abs(p.gas)<.2&&Math.abs(p.move)<.2?(m.free||0)+m.dt:0;return m.free>3?{done:`${fast(p.v)} without pushing.`}:m.free/3;},tip:(p,c)=>`${cap(c.free)}. Gravity is enough.`}
     ]},
     {id:'speed',name:'Moving and controlling speed',group:FUN,about:'Go faster in a tuck, slow down with speed checks.',steps:[
-      {id:'tuck',title:'Tuck to go faster',do:['push'],from:{v:7},say:c=>`${cap(stay(c.push))} to crouch into a tuck. Reach 40 km/h.`,why:'A small body meets less wind.',
-        show:()=>({x:0,y:1}),goal:p=>p.v>11.1?{done:'40 km/h. Fast!'}:clamp((p.v-7)/4.1),tip:(p,c)=>p.gas<.4?`${cap(stay(c.push))}.`:''},
-      {id:'check',title:'Check your speed',do:['brake'],from:{v:11},say:c=>`Too fast? ${cap(c.flick)}. Do it until you are under 20 km/h.`,why:'A quick skid takes the edge off your speed. You never have to stop to feel in control.',
+      {id:'tuck',title:'Tuck to go faster',do:['push'],from:{v:7},say:c=>`${cap(stay(c.push))} to crouch into a tuck. Reach ${fast(11.1)}.`,why:'A small body meets less wind.',
+        show:()=>({x:0,y:1}),goal:p=>p.v>11.1?{done:`${fast(11.1)}. Fast!`}:clamp((p.v-7)/4.1),tip:(p,c)=>p.gas<.4?`${cap(stay(c.push))}.`:''},
+      {id:'check',title:'Check your speed',do:['brake'],from:{v:11},say:c=>`Too fast? ${cap(c.flick)}. Do it until you are under ${fast(5.56)}.`,why:'A quick skid takes the edge off your speed. You never have to stop to feel in control.',
         show:(p,t)=>({x:0,y:t>.5&&t%.75<.22?-.6:0}),goal:(p,m)=>p.v<5.6&&p.v>.5&&m.t>.4?{done:'Nice and slow. That’s control.'}:p.v<=.5&&m.t>.4?{done:'You stopped completely. Shorter pulls only slow you down.'}:clamp((11-p.v)/5.4),tip:(p,c)=>`${cap(c.flick)}, then again.`}
     ]},
     {id:'turns',name:'Turning and carving',group:FUN,about:'Steer both ways, then lean in and hold a carve.',steps:[
