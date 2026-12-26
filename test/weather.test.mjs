@@ -33,3 +33,10 @@ test('a saved choice that makes no sense becomes the ordinary day', () => {
   for (const o of [null, undefined, {}, { time: 'noon', sky: 'toString' }]) assert.deepEqual(clean(o), { time: 'own', sky: 'blue' });
   assert.deepEqual(clean({ time: 'evening', sky: 'storm', x: 1 }), { time: 'evening', sky: 'storm' });
 });
+test('a storm lands on the goggles and gets wiped off, and light snow only leaves specks', async () => {
+  const { makeWet } = await import('../public/wet.js'), p = { surface: 'snow', v: 12, soft: 0 };
+  const ride = fall => { const w = makeWet(); let wipes = 0, was = false, most = 0; for (let i = 0; i < 60 * 60; i++) { const o = w.step(1 / 60, p, { fall }); if (w.wiping && !was) wipes++; was = w.wiping; most = Math.max(most, o.snow + o.wet); } return { wipes, most }; };
+  const clear = ride(0), light = ride(.45), storm = ride(1);
+  assert.equal(clear.most, 0); assert.ok(light.most > .05 && light.most < .3, `light ${light.most}`); assert.equal(light.wipes, 0);
+  assert.ok(storm.wipes >= 1 && storm.wipes <= 4, `storm wiped ${storm.wipes} times`);
+});
