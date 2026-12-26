@@ -130,7 +130,7 @@ async function start3d() {
     const first = new URLSearchParams(location.search).get('park') === 'bigsnow' ? 'bigsnow' : S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await cloth.fetchCloth().catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     COURSE = await import('./course.js');
-    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; ONLINE.ready(); PHONE.ready(); SCHOOL.ready(); setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
@@ -524,11 +524,13 @@ const SET={
   calm:v=>{S.calm=v==='auto'?undefined:v==='steady';keep();W?.motion(S.calm);},
   clear:v=>{S.clear=v==='1'||undefined;keep();W?.goggles(!S.clear);},
   graphics:v=>{S.graphics=v==='auto'?undefined:v;keep();W?.graphics(v);},
+  rumble:v=>{S.rumble=v;keep();tryRumble();},
   sound:v=>{if(v!=='off')S.soundOn=v;S.sound=v;keep();SOUND?.set({volume:v});if(v!=='off')SOUND?.wake();},
   snowSound:v=>{S.snowSound=v;keep();SOUND?.set({snow:v});},
   rec:v=>{S.rec=v==='1'?undefined:false;keep();},
   spot:v=>{S.spot=v;save();},line:v=>{S.line=+v;save();},startSwitch:v=>{S.startSwitch=v==='1';save();}
 };
+const tryRumble=()=>{const p=pad()?.pad, k=.8*shaking();if(k&&RUMBLE.can(p))RUMBLE.effect(p,k,k,300);};
 const LOOKS={auto:'Automatic',best:'Best looking',light:'Smoothest'};
 const afresh=()=>SCHOOL.busy?SCHOOL.restart():W?.resetRun();
 const HOW=[
@@ -609,6 +611,12 @@ const MENU={
     html:()=>{const g=W?.graphics();return `${choice('graphics','How it looks',LOOKS,S.graphics||'auto')}
       <small>${{auto:g?.phone?'Watches how smoothly your phone draws the ride and eases the picture when it has to.':'Fits the picture to your computer and screen, and eases it when the ride stops being smooth. It goes up again while you stand still.',best:g?.phone?'Solid trees, long shadows and glinting snow. Made for strong computers, so it may be slow on a phone.':'Solid trees, long shadows and glinting snow, even if it runs slower.',light:'A plainer picture that runs smoothly. Good for AirPlay, older computers and low battery.'}[S.graphics||'auto']}</small>
       ${g?`<small>Now: ${g.now}${W.fps()?`, ${W.fps()} frames a second`:''}</small>`:''}`;}},
+  rumble:{title:'Vibration',note:()=>({off:'Off',low:'Light'})[S.rumble]||'Full',
+    html:()=>{const at=pad();return `${choice('rumble','Feel the snow',{off:'Off',low:'Light',mid:'Full'},S.rumble||'mid')}<small>The snow under your skis, the crouch before a pop, takeoffs, landings and rails. A tap tells you when to let go at the lip.</small>
+      <p role="status">${!at?'Connect a controller that vibrates, or play with an Android phone as your controller.':at.who.kind==='radio'?'A drone radio can’t feel the game, because it only sends over USB. It can buzz by itself, see below.':RUMBLE.can(at.pad)?`${esc(at.who.name)} can vibrate.`:`${esc(at.who.name)} can’t vibrate in this browser. Chrome, Edge and Safari on a computer can.`}</p>${RUMBLE.can(at?.pad)&&S.rumble!=='off'?'<button class="btn" id="feelIt">Feel it</button>':''}
+      <details><summary>iPhone as a controller</summary><p>No browser on an iPhone may vibrate from a game. The ring around the pop pad fills as you charge instead, and lights up when it is time to let go.</p></details>
+      <details ${at?.who.kind==='radio'?'open':''}><summary>RadioMaster Pocket</summary><p>In EdgeTX, open Model settings, Special Functions, and add two lines. First: switch SE down, function Haptic, value 0, repeated every 1 second. Second: switch SE up, function Haptic, value 1, played once. Turn both on. The radio then buzzes while you hold a crouch and once when you jump. It can’t feel the snow or landings.</p></details>`;},
+    wire:()=>{if($('feelIt'))$('feelIt').onclick=tryRumble;}},
   sound:{title:'Sound',note:()=>VOLUMES[S.sound||'mid'],
     html:()=>`${choice('sound','Slope sounds',VOLUMES,S.sound||'mid')}<small>Playing music in another app? It keeps going, and you hear the slope over it.${phone?' On an iPhone, turn Silent Mode off to hear the slope.':''}</small>
       ${choice('snowSound','Snow sounds like',SNOWS,S.snowSound||'auto')}<small>${SNOWNOTE[S.snowSound||'auto']}</small>`},
@@ -965,6 +973,12 @@ function padTick(){
   if(paused)return;
   padPlay.step(now.setup,read);
 }
+/* What the ride feels like: in the controller, or in the phone that steers. See rumble.js. */
+const sense=RUMBLE.makeFeel(), shake=RUMBLE.makeShake(), shaking=()=>RUMBLE.LEVELS[S.rumble]??1;
+function feelRide(dt,p){
+  const f=sense.step(p,dt), t=performance.now();if(SCHOOL.watching)return;
+  if(PHONE.on)PHONE.feel(f,shaking(),t);else if(padOn){const at=pad();if(at)shake.play(at.pad,f,shaking(),t);}
+}
 /* The menu from the sofa: d-pad or steering moves, the bottom button picks, the right one goes back. */
 function padMenu(now,read){
   const b=n=>{const i=SETUPS.translate('b'+n,now.who.raw);return now.who.kind!=='radio'&&i&&padValue(now.pad,i)>.5;};
@@ -1036,7 +1050,7 @@ const PARTY=makeParty({
   me:()=>({name:S.name,sport:S.sport,goofy:S.goofy,poles:polesOn(),look:{...pickWear(S),kit:S.kit,wear:WARDROBE.clean(S.wear)}}), colours:k=>pickWear({skin:BLANK.skin,...KITS[k]}),
   dress:c=>({sport:c.sport,goofy:c.goofy,poles:c.poles,...lookOf(dressed({...pickWear(BLANK),...c.look}))}),
   run:v=>goRun(v), back:()=>{W.setMe(rider());W.view(S.cam||'mid');clearPads();setPaused(false);},
-  pads:()=>allPads(), pad:()=>padOn?pad()?.pad:null, padInfo, keyFor:c=>Object.hasOwn(keyFor,c)?keyFor[c]:'', menuKey:()=>pad()?.names.pause||'The menu button'
+  rumble:()=>shaking(), pads:()=>allPads(), pad:()=>padOn?pad()?.pad:null, padInfo, keyFor:c=>Object.hasOwn(keyFor,c)?keyFor[c]:'', menuKey:()=>pad()?.names.pause||'The menu button'
 });
 let tabbed=false; // only someone moving through the buttons with Tab wants Space to press one
 addEventListener('keydown',e=>{

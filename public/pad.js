@@ -29,7 +29,7 @@ function show(){
 function leave(why){cal=null;wire?.close();wire=null;direct?.close();direct=null;status={state:'',seat:null};$('why').textContent=why||'';show();}
 async function line(){ // the quick way, when both are on the same wifi
   direct?.close();direct=null;if(!LINK.can())return;
-  try{const d=await LINK.call(m=>wire?.say({t:'say',d:m}));if(wire&&lit)direct=d;else d.close();}catch{}
+  try{const d=await LINK.call(m=>wire?.say({t:'say',d:m}),d=>{if(d?.feel)feel(d.feel);});if(wire&&lit)direct=d;else d.close();}catch{}
 }
 function connect(c){
   leave();code=c;history.replaceState(null,'','#'+c);
@@ -38,7 +38,7 @@ function connect(c){
       if(m.t==='you'){lit=!!m.lit;if(lit)line();}
       else if(m.t==='lit'){lit=true;line();}
       else if(m.t==='dark'){lit=false;}
-      else if(m.t==='say'&&m.d){if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){status={all:m.d,state:m.d.state,solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
+      else if(m.t==='say'&&m.d){if(m.d.feel){feel(m.d.feel);return;}if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){status={all:m.d,state:m.d.state,solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
       show();
     },
     state:(s,why)=>{state=s;if(s==='over')return leave(WHY[why]);show();}
@@ -48,6 +48,19 @@ function connect(c){
 let wake=null;async function awake(){try{wake=await navigator.wakeLock?.request('screen');}catch{}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){lift();}else if(wire)awake();});
 
+/* What the snow does, from rumble.js on the big screen. Android phones vibrate. No browser on an iPhone may, so there you only see it:
+   the pop pad fills as the pop charges, and lights up when it is time to let go. */
+let hum=0, humAt=-1e9, humming=0, knocked=0;
+function feel(f){
+  const n=(v,max)=>Number.isFinite(v)?Math.max(0,Math.min(max,v)):0, el=$('hop');
+  hum=n(f.h,4);humAt=performance.now();el.style.setProperty('--charge',n(f.c,10)/10);el.classList.toggle('now',!!f.n);
+  const k=n(f.k,450);if(k){knocked=humAt+k;navigator.vibrate?.(k);}
+  if(hum&&!humming)humming=setInterval(buzz,200);
+}
+function buzz(){
+  const t=performance.now();if(!hum||t-humAt>2500||document.body.dataset.at!=='play'){clearInterval(humming);humming=0;hum=0;if(t>knocked)navigator.vibrate?.(0);return;}
+  if(t<knocked)return;const ms=3+hum*5;navigator.vibrate?.([ms,50-ms,ms,50-ms,ms,50-ms,ms]); // short ticks: more of each second for rougher snow
+}
 /* ---------- thumbs ---------- */
 const s={x:0,y:0,hx:0,hy:0,held:false,lost:false,taps:0,tx:0,ty:0,turn:false};let n=0, fresh=true, sentAt=0, wiredAt=0;
 /* What calibration keeps on this phone, once for each way of holding it. For each thumb: where it rests (`c`, away from the middle of the pad)
@@ -66,7 +79,7 @@ function pads(el,i){
     knob.style.transform=`translate(${x*rx*.77}px,${-y*ry*.77}px)`;fresh=true;
   };
   const up=lost=>{if(id===null)return;id=null;el.classList.remove('on');knob.style.transform='';if(i){s.hx=s.hy=0;s.held=false;s.lost=lost;}else s.x=s.y=0;fresh=true;send();};
-  el.onpointerdown=e=>{if(id!==null||e.button!==0)return;e.preventDefault();if(cal&&cal.step<3)return;id=e.pointerId;try{el.setPointerCapture(id);}catch{}el.classList.add('on');if(i){s.held=true;s.lost=false;s.taps++;}move(e);send();};
+  el.onpointerdown=e=>{if(id!==null||e.button!==0)return;e.preventDefault();if(cal&&cal.step<3)return;id=e.pointerId;try{el.setPointerCapture(id);}catch{}el.classList.add('on');if(i){s.held=true;s.lost=false;s.taps++;if(!cal)navigator.vibrate?.(8);}move(e);send();};
   el.onpointermove=e=>{if(e.pointerId===id)move(e);};
   el.onpointerup=e=>{if(e.pointerId===id)up(false);};
   el.onpointercancel=el.onlostpointercapture=e=>{if(e.pointerId===id)up(true);};
