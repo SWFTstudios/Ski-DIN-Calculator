@@ -28,3 +28,9 @@ test('Matching an outfit takes its strongest color and a different second one',(
   assert.deepEqual(C.fromOutfit(['#1c1c20','#d3372f','#c8432b','#5f7fa8']),{main:'#d3372f',second:'#5f7fa8'});
   assert.equal(C.fromOutfit([]).main,'#ceff29');
 });
+test('Gear and the wardrobe are one section, and old links still open',()=>{
+  const hub=read('public/hub.js'),gear=read('public/gear.html'),bar=read('public/bar.js');
+  assert.match(hub,/fitting = \/\^#\(gear\|wardrobe\)\$\//,'#wardrobe opens the same place as #gear');
+  assert.ok(!hub.includes('href="#wardrobe"')&&!bar.includes('/gear.html\' : \'/play'),'one way in from every menu');
+  for(const [f,a,b] of [[hub,'#gear','#setup'],[gear,'/play#gear','#top']]){const nav=f.match(/<nav class="gearTabs".*?<\/nav>/)[0];assert.ok(nav.includes(`href="${a}"`)&&nav.includes(`href="${b}"`));}
+});
