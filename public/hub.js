@@ -415,9 +415,27 @@ const STUDIO=makeStudio({
   leave:()=>location.hash='ride', changed:()=>recording(), phones:()=>PHONE,
   keepClip:async file=>{clips.unshift(await CLIPS.add(file,'line','landed',ACCOUNT.owner()));CLOUD.run();},
   // saving to the account: save(file,{poster},tell), room() -> {used,total} or null, projects.all/save/open/remove
-  cloud:{save:CLOUD.save,room:CLOUD.room,projects:CLOUD.projects}
+  cloud:{save:CLOUD.save,room:CLOUD.room,projects:CLOUD.projects},
+  // the storyboard: open(id), ride(id,card), begin(take,tricks)
+  film:{open:id=>BOARD.open(id),ride:(id,c)=>BOARD.ride(id,c),begin:(take,tricks)=>BOARD.begin(take,tricks)}
 });
-function taped(take){if(take){STUDIO.add(take);lastTake=take.id;}recording();if(!$('finish').hidden)drawFinish(W.stats());}
+/* Films from a storyboard. While you are out riding a shot, every run records, and what you rode is offered to that card. */
+let shotEnds=false;
+const endShot=()=>{shotEnds=true;try{return W?.record()!=null?W.record(false):(BOARD.offer(null),null);}finally{shotEnds=false;}};
+const BOARD=makeStoryboard({
+  world:()=>W, studio:()=>STUDIO, esc, shut:()=>{if(sheet.open)shut();}, bar:$('shotBar'), watch, say:msg=>{if(W)Object.assign(W.stats(),{msg,ttl:1.65});},
+  sheet:h=>{const fresh=!sheet.open;if(fresh&&view==='ride')setPaused(true);if(fresh)goOn=true;openSheet(h);sheet.scrollTop=0;if(fresh)sheet.addEventListener('close',()=>{if(view==='ride'&&goOn)setPaused(false);},{once:true});},
+  place:()=>({run:W?.currentRun()||S.run||'laps',spot:''}), placeName:r=>COURSE?.RUNS[r]?.name||'Where you are', spots:()=>spots(), tricks:()=>Object.values(byId).filter(t=>t.sport===S.sport).map(t=>t.name),
+  cameras:()=>EDIT.cameras(KEYS.views).map(([k])=>k), end:endShot, drop:()=>W?.record(false),
+  go:async(run,spot,still)=>{
+    if(SCHOOL.busy)return 'Finish your lesson first.';if(PARTY.on)return 'Leave split screen first.';if(!W)return 'The mountain is still loading.';
+    if(view!=='ride'){const there=new Promise(ok=>addEventListener('hashchange',()=>setTimeout(ok),{once:true}));location.hash='ride';await there;}
+    if(run!==W.currentRun()&&!await goRun(run))return '';
+    if(!still())return '';
+    goOn=true;if(sheet.open)shut();clearPads();W.resetRun(spot&&spots()[spot]?spot:'',S.line??0,false);recOff=false;setPaused(false);return true;
+  }
+});
+function taped(take){if(BOARD.on){if(shotEnds||take?.length>299)setTimeout(()=>BOARD.offer(take));return recording();}if(take){STUDIO.add(take);lastTake=take.id;}recording();if(!$('finish').hidden)drawFinish(W.stats());}
 function recording(p){
   if(!W)return;
   if(p)GHOSTS.tick();
@@ -425,8 +443,8 @@ function recording(p){
   if(p){
     if(p.time<.1)recOff=false;
     const over=p.done&&p.v<1.5&&p.surface!=='air';
-    if(t===null&&S.rec!==false&&!SCHOOL.busy&&!recOff&&!paused&&p.going&&!p.done&&p.v>.3){W.record(true);t=0;}
-    else if(t!==null&&over){W.record(false);return;}
+    if(t===null&&(S.rec!==false||BOARD.on)&&!SCHOOL.busy&&!recOff&&!paused&&p.going&&!p.done&&p.v>.3){W.record(true);t=0;}
+    else if(t!==null&&over){BOARD.on?endShot():W.record(false);return;}
   }
   const on=t!==null, dot=$('recDot'), text=on?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'REC';
   if(dot.dataset.t!==text){dot.dataset.t=text;dot.lastElementChild.textContent=text;dot.classList.toggle('on',on);dot.setAttribute('aria-pressed',on);dot.setAttribute('aria-label',on?'Recording your line. Stop recording':'Not recording. Record your line');}
@@ -434,6 +452,7 @@ function recording(p){
 }
 function toggleRec(){
   if(!W||paused)return;
+  if(BOARD.on&&W.record()!==null){endShot();return;}
   if(W.record()!==null){recOff=true;if(!W.record(false))Object.assign(W.stats(),{msg:'Too short to keep',ttl:1.65});}
   else if(W.stats().done)Object.assign(W.stats(),{msg:'Ride again to record',ttl:1.65});
   else{recOff=false;W.record(true);}
@@ -443,7 +462,7 @@ function watch(id=''){wanted=id;location.hash='replay';}
 // Opening a project from the account. A copy of the same run on this device may hold newer work, so that is asked.
 async function openProject(b,force){
   const p=CLOUD.projects.all().find(p=>p.id===b.dataset.project);if(!p)return;
-  if(!force&&STUDIO.takes().some(t=>t.id===p.ref))return openSheet(`<h2>This run is on this device too</h2><p>Which edit do you want to open? The one in your account replaces the one here.</p><div class="row"><button class="main" data-here="${esc(p.ref)}">The one here</button><button data-project="${p.id}" data-over="1">The one in my account</button></div>`);
+  if(!force&&STUDIO.has(p.ref))return openSheet(`<h2>This run is on this device too</h2><p>Which edit do you want to open? The one in your account replaces the one here.</p><div class="row"><button class="main" data-here="${esc(p.ref)}">The one here</button><button data-project="${p.id}" data-over="1">The one in my account</button></div>`);
   b.disabled=true;b.textContent='Opening…';
   try{const x=await CLOUD.projects.open(p.id);await STUDIO.bring(x);if(sheet.open)shut();watch(x.id);}
   catch(e){b.disabled=false;b.textContent=e.known?e.message:'It couldn’t be opened. Try again';}
@@ -636,7 +655,7 @@ const MENU={
   camera:{title:'Camera',note:()=>KEYS.views[S.cam||'mid'],
     html:()=>`${choice('cam','View',KEYS.views,S.cam||'mid')}
       ${choice('calm','Camera movement',{auto:'Automatic',steady:'Steady',full:'Full'},S.calm==null?'auto':S.calm?'steady':'full')}
-      <label class="shaker"><span>Camera shake<output>${shaky(W?.shake()??1)}</output></span><input type="range" id="rideShake" min="0" max="200" step="5" value="${Math.round((W?.shake()??1)*100)}"></label><small>None is a camera on rails. 100% is a good filmer skiing behind you.</small>
+      <label class="shaker"><span>Camera shake<output>${shaky(W?.shake()??1)}</output></span><input type="range" id="rideShake" min="0" max="200" step="5" value="${Math.round((W?.shake()??1)*100)}"></label><small>None keeps the camera perfectly still behind you. 100% is steady hands, 200% is a wild filmer.</small>
       ${choice('clear','Goggles in first person',{0:'On',1:'Off'},+!!S.clear)}
       <button id="camGear">Set up the action camera</button><small>GoPro, DJI and Insta360 lenses and mounts.</small>`,
     wire:()=>{$('camGear').onclick=()=>handOver(cameraSettings);const el=$('rideShake');el.oninput=()=>{S.shake=el.value/100;el.previousElementSibling.lastElementChild.textContent=shaky(S.shake);W?.shake(S.shake);keep();};}},
@@ -656,6 +675,9 @@ const MENU={
   record:{title:'Recording',note:()=>S.rec===false?'When you tap REC':'Every run',
     html:()=>`${choice('rec','Record',[['1','Every run'],['0','When I tap REC']],S.rec===false?0:1)}<button id="toReplay" ${STUDIO.takes().length?'':'disabled'}>Watch and edit replays</button>`,
     wire:()=>$('toReplay').onclick=()=>{goOn=false;shut();watch();}},
+  film:{title:'Make a film',note:()=>{const n=STUDIO.films().length;return n?n===1?'1 film':n+' films':'';},show:()=>!SCHOOL.busy&&!PARTY.on,
+    html:()=>'<p>Plan your shots on cards, ride them one by one, and get one film.</p><button id="toFilm" class="main">Open the storyboard</button>',
+    wire:()=>$('toFilm').onclick=()=>BOARD.home()},
   practice:{title:'Practice a feature',show:()=>!SCHOOL.busy,note:()=>'',
     html:()=>`${choose('spot','Drop in just above',spots(),S.spot)}
       ${choice('line','Where it sits',[['1','On my left'],['0','Ahead'],['-1','On my right']],S.line??0)}
