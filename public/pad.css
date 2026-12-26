@@ -22,3 +22,12 @@ button{min-height:48px;padding:0 18px;border:1px solid #58646b;border-radius:4px
 body.far #play::after{content:"Reconnecting…";position:absolute;left:50%;top:40%;translate:-50% 0;padding:10px 18px;border-radius:4px;background:#c62a1c;font-weight:700}
 :focus-visible{outline:3px solid #ceff29;outline-offset:3px}
 @media(orientation:landscape){.hint{display:none}.thumbs button{--d:min(38vw,70dvh,340px)}}
+/* The editing pad (padedit.js) */
+body[data-at=edit] #edit{display:grid;grid-template-rows:auto minmax(110px,1fr) auto auto auto auto;gap:10px;touch-action:manipulation}
+#edit header{display:flex;justify-content:space-between;align-items:center}#edTime{font-size:22px;font-variant-numeric:tabular-nums}#edit header span{display:flex;gap:8px}
+#edJog{position:relative;border:1px solid #58646b;border-radius:6px;background:#151b1d;touch-action:none;display:grid}#edJog canvas{width:100%;height:100%;min-height:0;position:absolute;inset:0}#edJog p{align-self:end;justify-self:center;padding:8px;color:#b4bfc5;font-size:14px;pointer-events:none}
+#edit .go{display:flex;gap:8px}#edit .go button{flex:1;padding:0 4px;font-size:16px}#edit .go .main{flex:2;font-size:28px}
+#edit .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}#edit .tabs button{border-color:transparent;background:none;color:#c3ccd2}#edit [aria-pressed=true]{background:#ceff29!important;color:#0b0e0f!important}
+#edTools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-content:start;min-height:168px}#edTools button{padding:0 4px;font-size:15px}#edOff{grid-column:1/-1}
+#edit button:disabled,#edit.wait{opacity:.45}
+@media(orientation:landscape){body[data-at=edit] #edit{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto auto;align-content:stretch}#edit header{grid-column:1/-1}#edJog{grid-column:1;grid-row:2}#edit .go{grid-column:1}#edit .tabs{grid-column:2;grid-row:2;align-self:start}#edTools{grid-column:2;grid-row:2/5;margin-top:56px;overflow-y:auto;min-height:0}}
