@@ -3,6 +3,7 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeFirs, noise, snowMaterials, trailPoles } from './mountain.js';
 import { cover } from './powder.js';
+import { drawJib } from './jibs.js';
 import { CELL, PAD } from './roam.js';
 const FINE = 48, MID = 192, NEAR = 70, PARTS = MID / FINE; // metres: the side of each kind of square, and how far fine snow reaches
 const INK = { green: '#1c9a55', blue: '#1f63e0', black: '#1b1f2a', double: '#1b1f2a' };
@@ -99,6 +100,7 @@ export function makeRoam(course) {
   const stakes = add(trailPoles([], 420)); let staked = null;
   function stake() { if (staked && Math.hypot(here.s - staked.s, here.x - staked.x) < 40) return; staked = { ...here };
     stakes.put(edges.map(o => [Math.hypot(o.s - here.s, o.x - here.x), o]).filter(o => o[0] < 280).sort((a, b) => a[0] - b[0]).map(([, o]) => (o.p ||= new THREE.Vector3(o.x, course.height(o.s, o.x), o.s), o))); }
+  for (const f of course.rails) props.push({ s: f.s, x: f.x, far: 190, make: () => drawJib(f, course.height) });
 
   /* ---------- what is there now ---------- */
   const fine = new Map(), mid = new Map(), trees = new Map(), few = new Map();

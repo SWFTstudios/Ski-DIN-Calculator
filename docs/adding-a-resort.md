@@ -54,3 +54,10 @@ The small map and the trail signs while riding (`public/minimap.js`) need nothin
 and `onMap` of the open course and the resort's file in `public/maps/`. `test/minimap.test.mjs` checks every resort with a free roam by itself.
 
 Split screen leaves free roam out, because the mountain is built round one rider.
+
+## Ledges, logs and stumps
+Trails at big resorts get a few fallen logs and tree stumps at their edges by themselves (`wild` in `public/course.js`), and free roam gets logs, leaning
+trunks, stumps and park rails (`jibs` in `public/roam.js`). Nothing needs to be mapped. They stand only where the ground is even, clear of the park
+features, and always in the same places. `JIBS` in `public/course.js` has the pieces for a hand-laid run: `ledge`, `gap`, `jam`, `log` and `stump`.
+The Jib Line uses all of them, with trees inside the run set by `groves`. `public/jibs.js` draws them, with an orange flag on each side.
+`test/jibs.test.mjs` rides them.
