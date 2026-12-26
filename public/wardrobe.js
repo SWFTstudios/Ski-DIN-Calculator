@@ -13,6 +13,13 @@ const WARDROBE = (() => {
     face: { name: 'Face cover', tint: 'mask', items: { tube: 'Neck tube', bare: 'Bare face', bandana: 'Bandana', skull: 'Skull tube', beard: 'Beard' } }
   };
   const EXTRAS = { pack: 'Backpack', sling: 'Sling bag', chain: 'Chain', phones: 'Headphones', camera: 'Helmet camera', pass: 'Lift pass', radio: 'Radio', scarf: 'Long scarf', tail: 'Fox tail', bumbag: 'Bum bag', beads: 'Party beads', cape: 'Cape', wings: 'Cardboard wings', teddy: 'Teddy bear', bib: 'Race bib' };
+  /* Body shape: each slider runs from -10 to 10. Its name, and what the two ends do. shape.js bends the rider to it. */
+  const BODY = { Overall: { tall: ['Height', 'Shorter', 'Taller'], build: ['Build', 'Lighter', 'Sturdier'] },
+    'Upper body': { shoulders: ['Shoulders', 'Narrower', 'Broader'], chest: ['Torso', 'Slimmer', 'Deeper'], waist: ['Waist', 'Narrower', 'Wider'], arms: ['Arms', 'Slimmer', 'Thicker'], reach: ['Arm length', 'Shorter', 'Longer'] },
+    'Lower body': { hips: ['Hips', 'Narrower', 'Wider'], legs: ['Legs', 'Slimmer', 'Thicker'], stride: ['Leg length', 'Shorter', 'Longer'] }, Head: { head: ['Head size', 'Smaller', 'Bigger'] } };
+  const PARTS = Object.values(BODY).flatMap(o => Object.keys(o));
+  const SHAPES = { lanky: { name: 'Lanky', tall: 6, build: -6, shoulders: -2, waist: -3, arms: -4, reach: 6, legs: -4, stride: 7 }, compact: { name: 'Compact', tall: -6, build: 2, shoulders: 3, arms: 3, legs: 4, stride: -4 },
+    quick: { name: 'Quick', tall: -2, build: -5, waist: -4, legs: 2, arms: -2, stride: 3 }, power: { name: 'Powerhouse', tall: 2, build: 4, shoulders: 7, chest: 5, waist: -2, arms: 6, legs: 7, hips: 2 }, solid: { name: 'Solid', tall: 0, build: 7, chest: 4, waist: 5, hips: 4, arms: 3, legs: 4 }, giant: { name: 'Giant', tall: 10, build: 4, shoulders: 6, chest: 4, arms: 3, reach: 4, legs: 2, head: -3 } };
   // Prints cover a whole skin and only come with it.
   const PRINTS = ['none', 'dye', 'bones', 'cow', 'block', 'crew'];
   const KITS = {
@@ -56,8 +63,9 @@ const WARDROBE = (() => {
     for (const k of ['deck', 'ink', 'lens', 'frame', 'strap', 'mitts', 'second', 'trim', 'mask']) if (HEX.test(w[k])) o[k] = w[k];
     for (const k of Object.keys(LINE.SLOTS)) if (piece(k, w[k])) o[k] = w[k];
     if (Array.isArray(w.extras)) o.extras = Object.keys(EXTRAS).filter(k => w.extras.includes(k));
+    const b = w.body && typeof w.body === 'object' ? Object.fromEntries(PARTS.filter(k => Number.isInteger(w.body[k]) && Math.abs(w.body[k]) <= 10).map(k => [k, w.body[k]])) : {}; if (Object.keys(b).length) o.body = b;
     return o; };
   const kit = id => ({ ...BASE, ...(Object.hasOwn(KITS, id) ? KITS[id] : KITS.plain) });
-  return { SLOTS, EXTRAS, PRINTS, KITS, BASE, PICTURES, clean, kit, piece, dress };
+  return { SLOTS, EXTRAS, PRINTS, KITS, BASE, PICTURES, BODY, PARTS, SHAPES, clean, kit, piece, dress };
 })();
 if (typeof module !== 'undefined') module.exports = WARDROBE;
