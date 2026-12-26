@@ -107,6 +107,8 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/joins.js` | Which trail each one runs into and how far down it you come in. `RUNS` in `public/course.js` strings the trails together from it, while `TRAIL` has each by itself. Made by `python3 tools/terrain.py joins`, then `node tools/joins.mjs`, which rides every way down and leaves out the jumps you would now reach too fast. |
 | `tools/features.mjs` | Sets out the jumps, rails, moguls and powder on Ruka's slopes and Tremblant's trails, trying each one by riding it. Run it with `ruka` or `tremblant` after `tools/terrain.py`. |
 | `public/mountain.js` | How the mountain looks: snow, trees, peaks, lift, lodge. Everything is drawn in code, no image downloads. |
+| `public/prints.js` | Prints pressed into the snow by boots, mittens, knees and falls, as deep as whatever made them went in |
+| `public/caked.js` | Snow that cakes on clothes and gear in powder, falls and snowfall, and shakes off again |
 | `public/world.js` | The 3D stage: camera, demos, snow spray |
 | `public/crowd.js`, `public/crowdview.js` | The other riders on the hill: six kinds from first-timers to racers, how each picks a line, where they come from, and how many get a full body |
 | `public/hub.js`, `hub.css`, `clips.js` | App screens and on-device clips |

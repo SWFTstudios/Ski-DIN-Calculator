@@ -993,6 +993,26 @@ function sidestep(p,course,way){
   for(const o of course.around(p.s,p.x,2)){const a=o.s-p.s, b=o.x-p.x, u=a*c+b*n, w=b*c-a*n, room=o.r+.42;if(u>0&&u<near&&Math.abs(w)<room){near=u;by=-(Math.sign(w)||1)*Math.atan2(room-Math.abs(w),Math.max(.15,u-o.r));}}
   return by;
 }
+/* Your walk right now: how fast, how quickly the legs go round (rad/s), what `share` of the time each boot stands on the snow, and how far
+   ahead of the hips it lands. A boot that stands has to stay where it is while you pass over it, so its reach comes from the other three. */
+export function gait(p){
+  const low=p.prone, run=p.run&&!low, wade=p.wade||0;
+  const pace=mix((run?5:2.4)*(p.loose?1.1:1)*(p.haul?.92:1)*(1-.52*wade),.75,low)*clamp(1-1.3*Math.max(0,p.grade||0),.35,1);
+  const beat=mix((run?13:9.8)*(1-.42*wade),5.4,low), share=mix(run?.34:.56,.64,wade);
+  return {pace,beat,share,reach:share*pi*pace/beat};
+}
+/* One leg, once round. At 0 it is halfway through the air, at pi it stands under you. `z` runs from 1, just landed, to -1, about to leave.
+   `up` is how high the boot is lifted, `tip` how far it is rolled (heel first, then up on the toe) and `in_` how much of your weight is on it. */
+export function legAt(a,share,wade=0){
+  a=wrap(a,2*pi);const half=(1-share)*pi;
+  if(Math.abs(a)<half){
+    const u=(a/half+1)/2, k=clamp(mix(u,(u-.2)/.74,wade),0,1), m=Math.max(-1.3,-2*(1-share)/share), q=k*k, c=q*k; // out of deep snow it comes straight up first
+    return {z:-(2*c-3*q+1)+(c-2*q+k)*m+(3*q-2*c)+(c-q)*m,up:Math.sin(pi*u)**mix(.9,.7,wade),tip:.5*(1-ease_(u*1.5))-.26*ease_((u-.5)*2),in_:0};
+  }
+  const t=((a<0?a+2*pi:a)-half)/(2*pi*share);
+  return {z:1-2*t,up:0,tip:-.26*(1-ease_(t/.15))+.5*ease_((t-.64)/.36),in_:ease_(t/.24)};
+}
+const PLUNGE=.15; // on foot all your weight is on one boot, so it goes this much deeper than the firm snow skis float on
 // Walking in boots, quicker than real ones allow so a resort doesn't take all day: 2.4 m/s, or 5 running. Forward is away from the camera, uphill is slower, and nothing slides.
 function walk(p,course,dt){
   const sat=p.seat>0||p.seated;posture(p,dt);
@@ -1002,10 +1022,9 @@ function walk(p,course,dt){
   if(p.jog)p.run=true; // the Run button stays on, Shift is only while held
   // Deep snow comes up to the knee: every step has to be lifted out and pushed in again, so you wade.
   p.wade=follow(p.wade,p.hop?0:depthOf(course.snow(p.s,p.x)),5,dt);
-  const low=p.prone, run=p.run&&!low;
-  const pace=mix((run?5:2.4)*(p.loose?1.1:1)*(p.haul?.92:1)*(1-.52*p.wade),.75,low)*clamp(1-1.3*Math.max(0,g),.35,1);
+  p.grade=g;const {pace,beat}=gait(p);
   p.v=follow(p.v,size>.05?pace*size:0,9,dt);
-  p.stride+=dt*mix((run?13:8.6)*(1-.38*p.wade),5.4,low)*Math.min(1,p.v/pace);
+  p.stride+=dt*beat*Math.min(1,p.v/pace);
   const was=p.x;p.s=clamp(p.s+p.v*cs*dt,0,Math.min(course.length,course.decor?.indoor||course.open?1e9:course.finish+84));p.x+=p.v*sn*dt;
   if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was);
   if(course.block){const t=p.turn;crash(p,course);p.turn=t;}
@@ -1405,12 +1424,16 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   const kitting=p.fix?.what==='bindings', step_=kitting&&!p.board;
   const over=p.fix&&!(kitting&&p.board)?Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi)*(step_&&p.foot?.25:1):0; // bent down over the boots
   if(p.foot){
-    const go=Math.min(1,p.v/mix(1.4,.8,p.wade)), step=Math.sin(p.stride)*go, up=Math.cos(p.stride)*go, b=.018*Math.sin(p.sway), run=p.run?1-p.wade:0, wade=p.wade, march=wade*go, [air_,dip]=hopping(p);
+    const go=ease_(p.v/.6), G=gait(p), legs=[0,pi].map(o=>legAt(p.stride+o,G.share,p.wade)), step=(legs[0].z-legs[1].z)/2*go, up=Math.cos(p.stride)*go, b=.018*Math.sin(p.sway), run=p.run?1-p.wade:0, wade=p.wade, march=wade*go, [air_,dip]=hopping(p);
     // Hard boots don't bend, so you roll from heel to toe, rock over the standing foot and let the arms swing against the legs.
-    const roll=[step,-step].map((n,i)=>((n>0?-.3*n*n:.42*n*n)+(i?-1:1)*up*-.1)*(1-.6*wade)), rise=[Math.max(0,up),Math.max(0,-up)], idle=(1-go)*(1-over);
-    const foot={foot:true,crouch:p.flex+b+.1*Math.abs(step)+.14*march+.62*dip,arms:.1+b+.12*run*go+.42*march+.5*clamp(air_*4,0,1),wide:.45+.5*wade,haul:p.haul?1-over:null,skate:step*(.85+.3*run),footZ:[step*(.3+.06*run+.04*march),-step*(.3+.06*run+.04*march)],pitch:roll,
+    const roll=legs.map(l=>l.tip*go*(1-.5*wade)), idle=(1-go)*(1-over), reach=Math.min(G.reach,.27*r.H)*go, deep=PLUNGE*wade*(1-(put?.w||0)), stance=.06*(1-go);
+    // Each boot stands on its own bit of hill: higher or lower than the middle of you, and tipped the way the snow is there.
+    const cy=Math.cos(p.yaw+(p.base||0)), sy=Math.sin(p.yaw+(p.base||0)), apart=.13*r.H/1.75, hill=(z,x)=>course?.height?clamp(course.height(p.s+z*cy-x*sy,p.x+z*sy+x*cy)-p.y,-.5,.5):0;
+    const along=clamp((hill(.2,0)-hill(-.2,0))/.4,-.7,.7), across=clamp((hill(0,.2)-hill(0,-.2))/.4,-.7,.7), ground=air_?0:1;
+    const footZ=legs.map((l,i)=>l.z*reach+(i?-1:1)*stance*.4);
+    const foot={foot:true,crouch:p.flex+b+.1*Math.abs(step)+.14*march+.62*dip,arms:.1+b+.12*run*go+.42*march+.5*clamp(air_*4,0,1),wide:.45+.5*wade,haul:p.haul?1-over:null,skate:.32,footZ,pitch:roll.map((a,i)=>a-ground*Math.atan(along)*(1-.6*legs[i].up*go)),cant:Math.atan(across)*ground,march:go,
       // Wading, each knee comes up high enough to lift the boot out of the snow before it goes forward.
-      lift:rise.map((n,i)=>n*(.12+.08*run+.24*march)+Math.abs(Math.sin(roll[i]))*.1),lean:.08*go+.17*run*go+.3*over+.16*march+.1*dip,twist:(-step*(.2+.12*march)+idle*.12*Math.sin(p.sway*.4))*(p.haul?.35:1),tilt:up*(.07+.05*march)+idle*.05*Math.sin(p.sway*.45),
+      lift:legs.map((l,i)=>go*(l.up*(.09+.13*run+.33*wade)+(1-l.in_)*(1-l.up)*deep*.8)+4*go*(1-go)*.03+Math.abs(Math.sin(roll[i]))*.14+ground*hill(footZ[i],i?-apart:apart)),lean:.08*go+.17*run*go+.3*over+.16*march+.1*dip,twist:(-step*(.2+.12*march)+idle*.12*Math.sin(p.sway*.4))*(p.haul?.35:1),tilt:up*(.07+.05*march)+idle*.05*Math.sin(p.sway*.45),
       sway:-up*(.09+.05*march),hipX:-up*(.02+.02*march)+idle*.022*Math.sin(p.sway*.45),look:step*.12+idle*.35*Math.sin(p.sway*.31)+p.glance*(1-idle*.5),reach:over,float:0,swing:air_>0?.5:-.6*dip*(air_?0:1),stick:p.pole?p:null,put,up:air_};
     if(step_){ // stepping into skis: one boot at a time, toe down into the front, then the heel stamped home
       const u=p.fix.t/p.fix.time, one=i=>clamp((u-.12-i*.4)/.4,0,1);
@@ -1422,7 +1445,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     r.spin.rotation.set(0,p.yaw+(p.board&&kitting?front(p,true)*put.w:0),0);
     r.root.rotation.set(0,course?course.turned(p.s):0,0);
     if(put?.lay)laid(r,p.yaw,0,p.turn,put);
-    r.root.position.set((course?course.centre(p.s):0)+p.x,p.y-.05*(1-(put?.w||0))+(put?put.sink*put.w*r.H:0),p.s);
+    r.root.position.set((course?course.centre(p.s):0)+p.x,p.y-.05*(1-(put?.w||0))-deep+(put?put.sink*put.w*r.H:0),p.s);
     return;
   }
   if(r.moved&&p.sway<r.moved.sway)r.moved=null; // back at the start: a new run, not the end of the old one

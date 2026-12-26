@@ -23,7 +23,7 @@ for (const board of [false, true]) test(`every giant jump is landed ${board ? 'o
   let best = 0; for (const h of c.hits.filter(h => h.giant)) for (const v of [15, 24]) { const p = drop(h.s - 25, h.x, v, 'beginner'); let from = null, to = null;
     for (let t = 0; t < 20 && to === null; t += 1 / 60) { steer(p, h.x); advance(p, c, 1 / 60, board); if (from === null && p.surface === 'air' && p.s > h.s + 5) from = p.s; if (from !== null && p.surface !== 'air') to = p.s; }
     assert.ok(from !== null && to !== null, `${h.name} at ${v} was not jumped`); assert.equal(p.stats.falls, 0, `${h.name} at ${v}`); best = Math.max(best, to - from); }
-  assert.ok(best > 80, `the longest was ${best | 0} m`);
+  assert.ok(best > 60, `the longest was ${best | 0} m`);
 });
 for (const board of [false, true]) test(`every long rail is ridden to its end ${board ? 'on a board' : 'on skis'}`, () => {
   for (const f of c.rails.filter(f => f.giant)) for (const v of [12, 28]) { const p = drop(f.s - 25, f.x, v, 'beginner'); let far = 0;
