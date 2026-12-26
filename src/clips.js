@@ -1,11 +1,12 @@
 import { SEEN } from './safety.js';
 // Backed-up clips. Files sit in a private R2 bucket and are only ever read through serve(), which checks who's asking.
 export const PART = 5 * 1024 * 1024, MAX_CLIP = 250e6, MAX_PERSON = 1e9;
-const MAX_APP = 9e9, STALE = 2 * 864e5; // MAX_APP keeps the whole app inside R2's free 10 GB
+const MAX_APP = 100e9, STALE = 2 * 864e5; // MAX_APP caps the storage bill: 100 GB is under $2 a month (R2, 2027 price)
+const PROJECT = 'application/x-steez', UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/; // a recorded run and its edit, see public/project.js
 const HEAD = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const json = (b, status = 200) => Response.json(b, { status, headers: HEAD }), fail = (error, status = 400) => json({ error }, status);
 const key = c => `${c.user_id}/${c.id}`, thumbKey = c => key(c) + '.jpg';
-const TYPES = { 'video/mp4': b => String.fromCharCode(...b.slice(4, 8)) === 'ftyp', 'image/jpeg': b => b[0] === 255 && b[1] === 216 && b[2] === 255 };
+const TYPES = { 'video/mp4': b => String.fromCharCode(...b.slice(4, 8)) === 'ftyp', 'image/jpeg': b => b[0] === 255 && b[1] === 216 && b[2] === 255, [PROJECT]: b => String.fromCharCode(...b.slice(0, 4)) === 'STZ1' };
 const abort = (env, c) => c.upload ? env.CLIPS.resumeMultipartUpload(key(c), c.upload).abort().catch(() => {}) : null;
 export const isRaw = (method, path) => method === 'PUT' && /^clips\/[0-9a-f-]{36}\/(\d{1,3}|thumb)$/.test(path);
 export const publicClips = async (env, userId) => (await env.DB.prepare('SELECT id, trick, kind, type, thumb FROM clips WHERE user_id = ? AND shown = 1 AND ready = 1 AND removed = 0 ORDER BY at DESC LIMIT 60').bind(userId).all()).results;
@@ -18,7 +19,7 @@ export async function removeAll(env, userId) { // files first, so a failure neve
 
 async function begin(env, user, b, now) {
   if (!(await env.CLIP_LIMIT.limit({ key: user.id })).success) return fail('slow', 429);
-  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(b.id) || !/^[a-z0-9-]{1,24}$/i.test(b.trick) || !['landed', 'progress'].includes(b.kind) || !TYPES[b.type] || !Number.isInteger(b.size) || b.size < 100 || !Number.isFinite(b.at)) return fail('json');
+  if (!UUID.test(b.id) || (b.type === PROJECT && !UUID.test(b.ref)) || !/^[a-z0-9-]{1,24}$/i.test(b.trick) || !['landed', 'progress'].includes(b.kind) || !TYPES[b.type] || !Number.isInteger(b.size) || b.size < 100 || !Number.isFinite(b.at)) return fail('json');
   if (b.size > MAX_CLIP) return fail('big', 413);
   const db = env.DB, old = await db.prepare('SELECT * FROM clips WHERE id = ?').bind(b.id).first();
   if (old && old.user_id !== user.id) return fail('taken', 409);
@@ -28,9 +29,9 @@ async function begin(env, user, b, now) {
   for (const c of (await db.prepare('SELECT * FROM clips WHERE ready = 0 AND started < ? LIMIT 5').bind(now - STALE).all()).results) await remove(env, c); // uploads nobody finished
   const up = await env.CLIPS.createMultipartUpload(`${user.id}/${b.id}`, { httpMetadata: { contentType: b.type } });
   // the space checks and the insert are one statement, so two phones can't slip past together
-  const r = await db.prepare(`INSERT INTO clips (id, user_id, trick, kind, type, size, at, upload, started) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
+  const r = await db.prepare(`INSERT INTO clips (id, user_id, trick, kind, type, size, at, upload, started, name, ref) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
     WHERE (SELECT COALESCE(SUM(size), 0) FROM clips WHERE user_id = ?2) + ?6 <= ${MAX_PERSON} AND (SELECT COALESCE(SUM(size), 0) FROM clips) + ?6 <= ${MAX_APP}`)
-    .bind(b.id, user.id, b.trick, b.kind, b.type, b.size, Math.round(b.at), up.uploadId, now).run();
+    .bind(b.id, user.id, b.trick, b.kind, b.type, b.size, Math.round(b.at), up.uploadId, now, typeof b.name === 'string' ? b.name.trim().slice(0, 60) : '', b.type === PROJECT ? b.ref : null).run();
   if (!r.meta.changes) { await up.abort().catch(() => {}); return fail('full', 413); }
   return json({ part: PART, done: [] });
 }
@@ -40,20 +41,25 @@ async function finish(env, c, b) {
   const parts = (await env.DB.prepare('SELECT n AS partNumber, etag FROM clip_parts WHERE clip_id = ? ORDER BY n').bind(c.id).all()).results;
   if (parts.length !== Math.ceil(c.size / PART)) return fail('parts', 409);
   try { await env.CLIPS.resumeMultipartUpload(key(c), c.upload).complete(parts); } catch (e) { if (!await env.CLIPS.head(key(c))) throw e; } // another tab may have finished it
-  const r = await env.DB.prepare('UPDATE clips SET ready = 1, upload = NULL, shown = ? WHERE id = ?').bind(b.shown === true ? 1 : 0, c.id).run();
+  const r = await env.DB.prepare('UPDATE clips SET ready = 1, upload = NULL, shown = ? WHERE id = ?').bind(b.shown === true && c.type !== PROJECT ? 1 : 0, c.id).run();
   if (!r.meta.changes) { await env.CLIPS.delete([key(c), thumbKey(c)]); return fail('missing', 404); } // deleted while uploading
-  await env.DB.prepare('DELETE FROM clip_parts WHERE clip_id = ?').bind(c.id).run(); return json({ ok: true });
+  await env.DB.prepare('DELETE FROM clip_parts WHERE clip_id = ?').bind(c.id).run();
+  // the new save is safe, so older saves of the same run can go
+  if (c.type === PROJECT) for (const o of (await env.DB.prepare('SELECT * FROM clips WHERE user_id = ? AND ref = ? AND id != ? AND started <= ?').bind(c.user_id, c.ref, c.id, c.started).all()).results) await remove(env, o);
+  return json({ ok: true });
 }
 
 export async function clips(req, env, path, user, body, now) {
   const m = req.method, db = env.DB, [, id, sub] = path.split('/');
+  if (path === 'projects') return m === 'GET' ? json({ projects: (await db.prepare('SELECT id, name, ref, size, at, thumb FROM clips WHERE user_id = ? AND ready = 1 AND type = ? ORDER BY at DESC').bind(user.id, PROJECT).all()).results }) : fail('missing', 404);
   if (!id) {
     if (m === 'POST') return begin(env, user, body, now); if (m !== 'GET') return fail('missing', 404);
-    const { results } = await db.prepare('SELECT id, trick, kind, type, size, at, shown, thumb, removed FROM clips WHERE user_id = ? AND ready = 1 ORDER BY at DESC').bind(user.id).all(); return json({ clips: results, max: MAX_PERSON });
+    const { results } = await db.prepare('SELECT id, trick, kind, type, size, at, shown, thumb, removed FROM clips WHERE user_id = ? AND ready = 1 AND type != ? ORDER BY at DESC').bind(user.id, PROJECT).all();
+    const { used } = await db.prepare('SELECT COALESCE(SUM(size), 0) AS used FROM clips WHERE user_id = ?').bind(user.id).first(); return json({ clips: results, used, max: MAX_PERSON });
   }
   const c = await db.prepare('SELECT * FROM clips WHERE id = ? AND user_id = ?').bind(id, user.id).first(); if (!c) return fail('missing', 404);
   if (m === 'DELETE' && !sub) { await remove(env, c); return json({ ok: true }); }
-  if (m === 'PUT' && !sub) { await db.prepare('UPDATE clips SET shown = ? WHERE id = ?').bind(body.shown === true ? 1 : 0, id).run(); return json({ ok: true }); }
+  if (m === 'PUT' && !sub) { await db.prepare('UPDATE clips SET shown = ? WHERE id = ?').bind(body.shown === true && c.type !== PROJECT ? 1 : 0, id).run(); return json({ ok: true }); }
   if (m === 'POST' && sub === 'done') return finish(env, c, body);
   if (m === 'PUT' && sub) {
     const n = +sub, want = sub === 'thumb' ? 0 : n >= 1 && n <= Math.ceil(c.size / PART) ? Math.min(PART, c.size - (n - 1) * PART) : -1, len = +req.headers.get('content-length');
