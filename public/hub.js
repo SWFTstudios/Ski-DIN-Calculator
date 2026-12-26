@@ -130,7 +130,7 @@ async function start3d() {
     const first = new URLSearchParams(location.search).get('park') === 'bigsnow' ? 'bigsnow' : S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await cloth.fetchCloth().catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     COURSE = await import('./course.js');
-    W = m.makeWorld($('canvas'), { hud, taped, turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; ONLINE.ready(); PHONE.ready(); SCHOOL.ready(); setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
@@ -515,11 +515,13 @@ const SET={
   cam:v=>setCamera(v),
   calm:v=>{S.calm=v==='auto'?undefined:v==='steady';keep();W?.motion(S.calm);},
   clear:v=>{S.clear=v==='1'||undefined;keep();W?.goggles(!S.clear);},
+  graphics:v=>{S.graphics=v==='auto'?undefined:v;keep();W?.graphics(v);},
   sound:v=>{if(v!=='off')S.soundOn=v;S.sound=v;keep();SOUND?.set({volume:v});if(v!=='off')SOUND?.wake();},
   snowSound:v=>{S.snowSound=v;keep();SOUND?.set({snow:v});},
   rec:v=>{S.rec=v==='1'?undefined:false;keep();},
   spot:v=>{S.spot=v;save();},line:v=>{S.line=+v;save();},startSwitch:v=>{S.startSwitch=v==='1';save();}
 };
+const LOOKS={auto:'Automatic',best:'Best looking',light:'Smoothest'};
 const afresh=()=>SCHOOL.busy?SCHOOL.restart():W?.resetRun();
 const HOW=[
   ['Getting going','Push up to get going, then the hill does the work. Up tucks and bends your legs. Down slows you. Sideways carves.'],
@@ -595,6 +597,10 @@ const MENU={
       ${choice('clear','Goggles in first person',{0:'On',1:'Off'},+!!S.clear)}
       <button id="camGear">Set up the action camera</button><small>GoPro, DJI and Insta360 lenses and mounts.</small>`,
     wire:()=>$('camGear').onclick=()=>handOver(cameraSettings)},
+  graphics:{title:'Graphics',note:()=>LOOKS[S.graphics||'auto'],
+    html:()=>{const g=W?.graphics();return `${choice('graphics','How it looks',LOOKS,S.graphics||'auto')}
+      <small>${{auto:g?.phone?'Watches how smoothly your phone draws the ride and eases the picture when it has to.':'Fits the picture to your computer and screen, and eases it when the ride stops being smooth. It goes up again while you stand still.',best:g?.phone?'Solid trees, long shadows and glinting snow. Made for strong computers, so it may be slow on a phone.':'Solid trees, long shadows and glinting snow, even if it runs slower.',light:'A plainer picture that runs smoothly. Good for AirPlay, older computers and low battery.'}[S.graphics||'auto']}</small>
+      ${g?`<small>Now: ${g.now}${W.fps()?`, ${W.fps()} frames a second`:''}</small>`:''}`;}},
   sound:{title:'Sound',note:()=>VOLUMES[S.sound||'mid'],
     html:()=>`${choice('sound','Slope sounds',VOLUMES,S.sound||'mid')}<small>Playing music in another app? It keeps going, and you hear the slope over it.${phone?' On an iPhone, turn Silent Mode off to hear the slope.':''}</small>
       ${choice('snowSound','Snow sounds like',SNOWS,S.snowSound||'auto')}<small>${SNOWNOTE[S.snowSound||'auto']}</small>`},
