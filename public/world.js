@@ -109,9 +109,27 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
   const track = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ map: groove(), transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); track.frustumCulled = false; scene.add(track);
   let ti = 0, lastMark = null;
+  /* Where poles bit the snow: a small dent, pulled long in the direction you pushed yourself. The oldest ones are used again. */
+  const HOLES = 120, holes = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7688a8', transparent: true, opacity: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), HOLES), holeAt = new THREE.Object3D(); holes.frustumCulled = false; let hole = 0;
+  const fill = () => { holeAt.scale.setScalar(0); holeAt.updateMatrix(); for (let i = 0; i < HOLES; i++) holes.setMatrixAt(i, holeAt.matrix); holes.instanceMatrix.needsUpdate = true; }; fill(); scene.add(holes);
+  // Poles at work: a crunch of grains as each tip bites, a little more while you lean on it, and a flick behind you as it comes out.
+  const biteAt = new THREE.Vector3(), biteBy = new THREE.Vector3();
+  function bite(p, r, way) {
+    if (!r.poles.length) return; const on = p.surface === 'snow' && !p.foot, had = r.bit ||= [0, 0];
+    for (const i of [0, 1]) {
+      const now = on ? r.driven[i] : 0, was = had[i]; had[i] = now; if (now < .5 && was < .5) continue;
+      r.body.localToWorld(biteAt.copy(r.tips[i])); const x = biteAt.x, z = biteAt.z, y = mountain.ground(z, x - course.centre(z)), soft = p.soft, sx = Math.sin(way), sz = Math.cos(way);
+      if (now >= .5 && was < .5) {
+        spray(x, y, z, 2.6 + soft, -sx * .3, -sz * .3, .45 + .3 * soft, soft);
+        const e = .5, up = biteBy.set(-(mountain.ground(z, x + e - course.centre(z)) - y) / e, 1, -(mountain.ground(z + e, x - course.centre(z + e)) - y) / e).normalize(), wide = .028 + .05 * soft;
+        holeAt.position.set(x, y + .012, z); holeAt.quaternion.setFromUnitVectors(holeAt.up, up); holeAt.rotateY(way); holeAt.scale.set(wide, 1, wide * 2.4); holeAt.updateMatrix(); hole = (hole + 1) % HOLES; holes.setMatrixAt(hole, holeAt.matrix); holes.instanceMatrix.needsUpdate = true;
+      } else if (now < .5) spray(x, y, z, 2.6 + 2 * soft, -sx * 1.2 + sx * p.v * .3, -sz * 1.2 + sz * p.v * .3, .8 + .5 * soft, soft);
+      else if (Math.random() < .12 + .3 * soft) spray(x, y, z, .4, -sx * .5, -sz * .5, .35, soft);
+    }
+  }
   // In deep snow you leave a trench instead, and throw up clouds (powder.js). Everyone on this screen has their own.
   const clouds = makeClouds(scene), trenches = new Set();
-  const wipe = () => { tp.fill(0); tg.attributes.position.needsUpdate = true; lastMark = null; clouds.clear(); trenches.forEach(t => t.clear()); };
+  const wipe = () => { tp.fill(0); tg.attributes.position.needsUpdate = true; lastMark = null; fill(); clouds.clear(); trenches.forEach(t => t.clear()); };
   function trench(p, r, own) {
     const in_ = p.surface === 'snow' && !p.foot && !p.pipe && p.soft > DEEP && !(p.down > .2); if (!in_) { own.trench?.cut(null); return false; }
     if (!own.trench) trenches.add(own.trench = makeTrench(scene, powder, (x, z) => mountain.ground(z, x - course.centre(z)), SUN));
@@ -282,6 +300,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   function effects(was,p=P,r=me){
     const x=r.root.position.x,way=p.turn+course.turned(p.s), vz=p.v*Math.cos(way)*.55,vx=p.v*Math.sin(way)*.55*Math.cos(p.wall||0); // which way you are going in the world, bends included
+    bite(p,r,way);
     if(p.surface==='snow'&&p.v>1.4){
       const deep=p.soft, thick=Math.max(0,Math.min(1,(deep-DEEP)/.35)), fall=Math.min(0,p.vy)*.6, fast=Math.min(1,p.v/12), across=Math.abs(p.slash), edge=Math.abs(p.edge), rest=p.brake*(1-across);
       // Deep snow: a wall of it off the outside of each turn, a wash past the shins between them, and a burst when you drop into it.
@@ -398,7 +417,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const split = makeSplit({ gl, scene, canvas, P, me: () => me, course: () => course, mountain: () => mountain, lane: () => course.decor.indoor ? indoorLane : 0, fit, snowAt, effects, mark, drift, outside: () => outside, running: () => running, gated: () => gate,
     steady: () => calm ?? reduced.matches, shake: () => shaking, company: (dt, gap) => company(dt, gap, false).filter(f => f.here), hear: (p, real, dt, turned, inside) => { if (running && real > 0) listen(null, real, dt, p, turned, inside); },
     rider: o => { const r = addRider(o); r.root.visible = true; return r; },
-    surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); far.position.copy(c.position); sky(); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); RICH.near.value = 0; } });
+    surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); far.position.copy(c.position); sky(); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); RICH.near.value = 0; } });
   // One picture, `real` seconds after the last one. Saving a video calls this directly, as fast as the device can draw.
   function draw(real) {
     let stuck = false, dressedAt = -1; const span = real; let dt = real * speed; const f = reel?.on.step(real); if (f) dt = real = f.dt; clock += dt;
@@ -479,7 +498,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       layout(s);
     }
     drift(dt);
-    hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = clouds.points.visible = !hill.visible; trenches.forEach(t => t.show(!hill.visible)); far.position.copy(cam.position); far.rotation.y = 0;
+    hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = !hill.visible; trenches.forEach(t => t.show(!hill.visible)); far.position.copy(cam.position); far.rotation.y = 0;
     if (!still || f) { if (dressedAt !== clock || !handView()) me.cloth(dt, outside); if (!stuck) me.stick(dt, mode === 'ride' ? snowAt : null); stuck = false; if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r?.root.visible && b.r.cloth(dt, outside)); }
 
     sky(); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead));
