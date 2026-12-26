@@ -44,7 +44,7 @@ export function mix(p,env){
     steel:rail&&!p.rail.box&&!p.rail.log?1.25*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0,
     plastic:rail&&(p.rail.box||p.rail.log)?.95*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0, railRate:.8+v/45
   };
-  for(const k of ['lift','gun','other']){const o=env[k];out[k]=o?clamp(o.near):0;out[k+'Pan']=o?clamp(o.pan,-1,1):0;}
+  for(const k of ['lift','gun','other','party','fire']){const o=env[k];out[k]=o?clamp(o.near):0;out[k+'Pan']=o?clamp(o.pan,-1,1):0;}
   return out;
 }
 
@@ -91,6 +91,23 @@ const splats=R=>(a,rate)=>{
   }
 };
 
+/* The music at the stage by the lodge: sixteen seconds of house, made here like everything else, so nobody has to be paid for it. `beat` is village.js's BEAT. */
+export function song(rate,beat=60/118){
+  const R=seeded(118), n=Math.round(beat*32*rate), out=new Float32Array(n);
+  const note=(at,len,f)=>{const a=Math.round(at*beat*rate), m=Math.round(len*rate);for(let i=0;i<m;i++)out[(a+i)%n]+=f(i/rate);}; // tails run on into the start, so the join can't be heard
+  const hz=k=>55*2**(k/12), CHORDS=[[0,3,7,10],[-4,0,3,7],[3,7,10,14],[-2,2,5,9]], saw=(f,t)=>2*((f*t)%1)-1;
+  for(let b=0;b<32;b++){
+    const c=CHORDS[b>>3], drop=b>=28&&b<31; // the drum stops for a moment before it all comes round again
+    if(!drop)note(b,.32,t=>.95*Math.sin(6.2832*(48*t+9*(1-Math.exp(-t*34))))*Math.exp(-t*9));
+    if(b%2)note(b,.2,t=>.34*(R()*2-1)*Math.exp(-t*22));
+    note(b+.5,.09,t=>.2*(R()*2-1)*Math.exp(-t*50));for(const q of [.25,.75])note(b+q,.04,t=>.08*(R()*2-1)*Math.exp(-t*90));
+    for(const [q,k] of b%2?[[.5,0],[.75,12]]:[[.25,0],[.5,0],[.75,7]])note(b+q,.2,t=>.3*Math.tanh(2*Math.sin(6.2832*hz(c[0])*t))*Math.exp(-t*8)*Math.min(1,t*300));
+    if(b%4===0||b%4===2)for(const [i,k] of c.entries())note(b+(b%4?.75:.0),.42,t=>.075*(saw(hz(k+24),t)+saw(hz(k+24)*1.006,t))*Math.exp(-t*6)*Math.min(1,t*200)*(i?1:.7));
+    if(b>=16)note(b+(b%3?.5:.25),.3,t=>.1*Math.sin(6.2832*hz(c[(b*3)%4]+36)*t)*Math.exp(-t*7)*Math.min(1,t*300));
+  }
+  for(let i=0;i<n;i++)out[i]=Math.tanh(out[i]*.8);return out;
+}
+
 export function makeDesk(ctx,out=ctx.destination){
   const R=seeded(4711), LOOPS={white:loop(ctx,3.1,white(R)),pink:loop(ctx,7.3,pink(R)),crackle:loop(ctx,4.7,crackle(R)),splats:loop(ctx,5.3,splats(R))};
   const node=(kind,o={})=>{const n=ctx['create'+kind]();for(const k in o)n[k] instanceof AudioParam?n[k].value=o[k]:n[k]=o[k];return n;};
@@ -121,6 +138,8 @@ export function makeDesk(ctx,out=ctx.destination){
   layer('lift','pink',[filter('bandpass',190,3)]);layer('sheave','crackle',[filter('bandpass',1300,1.5)],{rate:.5});
   layer('gun','white',[filter('highpass',1800)]);
   layer('other','white',[filter('bandpass',1900,.6)]);
+  {const rate=22050, a=song(rate);LOOPS.song=ctx.createBuffer(1,a.length,rate);LOOPS.song.getChannelData(0).set(a);}
+  layer('party','song',[filter('lowpass',300)]);layer('fire','crackle',[filter('bandpass',1500,.5)],{rate:.55});layer('blaze','pink',[filter('lowpass',260)]);
   // Old phones feel every change to the graph, so a layer that has hardly moved is left alone.
   const told=new Map(), to=(param,x,t,k=.05)=>{const old=told.get(param);if(old!==undefined&&Math.abs(old-x)<=Math.max(Math.abs(old)*.012,1e-4))return;told.set(param,x);param.setTargetAtTime(x,t,k);}, set=(n,g,t,o={})=>{const l=L[n];to(l.gain.gain,g,t,o.k);if(o.hz)to(l.f.frequency,Math.min(o.hz,ctx.sampleRate*.45),t,.06);if(o.rate)to(l.src.playbackRate,o.rate,t,.06);if(o.pan!==undefined&&l.side)to(l.side.pan,o.pan,t,.08);};
 
@@ -171,6 +190,8 @@ export function makeDesk(ctx,out=ctx.destination){
       set('steel',m.steel,t,{hz:1240*m.railRate*slow,k:.015});set('ring',m.steel*.7,t,{hz:3150*m.railRate*slow,k:.015});set('plastic',m.plastic,t,{hz:520*m.railRate*slow,k:.015});
       set('lift',m.lift*.5,t,{pan:m.liftPan,k:.2});set('sheave',m.lift**3*.3,t,{pan:m.liftPan,k:.1});
       set('gun',m.gun*.3,t,{pan:m.gunPan,k:.1});set('other',m.other*.35,t,{pan:m.otherPan,k:.08});
+      // From far off you only hear the bass of the music. The rest comes in as you get close.
+      set('party',m.party**.8*1.1,t,{hz:(160+9000*m.party**1.4)*slow,pan:m.partyPan,k:.2});set('fire',m.fire*.5,t,{pan:m.firePan,k:.15});set('blaze',m.fire*.45,t,{pan:m.firePan,k:.15});
       to(dull.frequency,rate<1?Math.max(1400,18000*rate**1.6):18000,t,.08);
     },
     hit(name,k,snow,t){HIT[name]?.(t,k,snow);},
