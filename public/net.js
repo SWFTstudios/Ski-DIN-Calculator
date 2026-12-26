@@ -48,7 +48,7 @@ export function blend(p,a,b,u,course){
   const near=u<.5?a:b;
   NUMS.forEach((k,i)=>{const c=HEAD+i, place=c<HEAD+3;p[k]=snap&&!place?near[c]:a[c]+(b[c]-a[c])*u;});
   FLAGS.forEach((k,i)=>{p[k]=!!(near[1]&1<<i);});
-  p.railSupport=near[1]>>STEEL&3;p.haul=!!(near[1]&HAUL);p.surface=surface(near)?'snow':'air';p.windup=near[1]&WINDUP?{}:null;
+  p.railSupport=near[1]>>STEEL&3;p.lost=near[AT.lost]&255;p.haul=!!(near[1]&HAUL);p.surface=surface(near)?'snow':'air';p.windup=near[1]&WINDUP?{}:null;
   const f=course.features[near[2]];p.rail=f?.kind==='rail'?f:null;if(p.rail)p.surface='rail';
   let n=HEAD+NUMS.length;
   for(const r of p.runners){r.y=a[n]+(b[n]-a[n])*u;n++;}
@@ -57,7 +57,7 @@ export function blend(p,a,b,u,course){
   for(const [q,w] of [[a,1-u],[b,u]])for(let i=0;i<HOLDS;i++){const id=ids[q[n+i*2]];if(id)holds[id]=(holds[id]||0)+Math.max(0,Math.min(1,q[n+i*2+1]))*w;}
   p.holds=holds;n+=HOLDS*2;
   p.fix=near[1]&FIX?{t:near[n],time:Math.max(.1,near[n+1]),what:near[1]&KIT?'bindings':''}:null;
-  const here=q=>q[BODY]>=0&&q[BODY+1]>0, joints=q=>POINTS.map((_,i)=>unsqueeze(q[BODY+i])), two=here(a)&&here(b)&&[joints(a),joints(b)];
+  const here=q=>POINTS.every((_,i)=>q[BODY+i]>=0)&&q[BODY+1]>0, joints=q=>POINTS.map((_,i)=>unsqueeze(q[BODY+i])), two=here(a)&&here(b)&&[joints(a),joints(b)];
   p.doll=two?write({x:two[0].map((v,i)=>v.map((n,k)=>n+(two[1][i][k]-n)*u))},{},[0,0,0]):here(near)?write({x:joints(near)},{},[0,0,0]):null;
   p.head||={};
 }

@@ -629,7 +629,7 @@ const MENU={
       ${free?'':'<small>Come to a stop to change boots or walk.</small>'}<a class="btn" href="#gear" data-leave>Open your gear</a>`;
     },
     // Standing still, the menu can also undo your boots or take the skis off. The pads then walk you around.
-    wire:()=>{const el=$('rideDin');if(el){el.oninput=()=>{S.din=+el.value;el.previousElementSibling.lastElementChild.textContent=dinSays();};el.onchange=()=>SET.din(el.value);}
+    wire:(_,__,change)=>{const el=$('rideDin');if(el){el.oninput=()=>{S.din=+el.value;el.previousElementSibling.lastElementChild.textContent=dinSays();};el.onchange=()=>change('din',el.value);}
       for(const [id,what] of [['doBoots','boots'],['doKit','bindings']])$(id).onclick=()=>{goOn=true;shut();W[what]();};}},
   controller:{title:'Controller',note:()=>pad()?.who.name||'Not connected',html:()=>CONTROLS.padPage()+(pad()?'':'<p>No controller? <button class="inline" data-go="phone">Use your phone</button></p>'),wire:(el,fill)=>CONTROLS.wire(el,'pad',fill)},
   keyboard:{title:'Keyboard',note:()=>{const k=CONTROLS.keySetup();return k.changed?'Custom':k.name;},show:()=>desk||typing&&!padOn,html:()=>CONTROLS.keyPage(),wire:(el,fill)=>CONTROLS.wire(el,'key',fill)},

@@ -99,6 +99,13 @@ function step(d,world,h){
   }
   // Nothing in a body whips about faster than this, whatever two joints were squeezed between.
   {const m=middle(v);for(let i=0;i<N;i++){const a=sub(v[i],m), l=Math.hypot(...a);if(l>14)for(let k=0;k<3;k++)v[i][k]=m[k]+a[k]*14/l;}}
+  /* Snow, trees and joints can only take energy away, never give it: a body that is let go in the air follows its arc, one that hits can be
+     thrown up only a little, and nobody comes out of a crash faster than they went in. */
+  {const m=middle(v), hit=grip.some(Boolean), put=to=>{for(let i=0;i<N;i++)for(let k=0;k<3;k++)v[i][k]+=to[k]-m[k];};
+    if(!hit)put([m0[0],m0[1]-G*h,m0[2]].map(q=>q*damp));
+    else{const out=dot(m,up), most=Math.max(dot(m0,up),.18*Math.hypot(...m0));if(out>most)put(m.map((q,k)=>q-up[k]*(out-most)));}
+    const energy=(q,y)=>q.reduce((e,a,i)=>e+MASS[i]*(.5*dot(a,a)+G*y[i][1]),0), had=energy(before,was), high=x.reduce((e,q,i)=>e+MASS[i]*G*q[1],0), now=energy(v,x);
+    if(now>had){const less=Math.sqrt(Math.max(0,had-high)/Math.max(1e-6,now-high));for(const q of v)for(let k=0;k<3;k++)q[k]*=less;}}
   // What each binding feels: how hard its ski is being knocked compared with the boot in it.
   for(let i=0;i<2;i++){const f=FL+i, t=TL+i, k=d.board?0:Math.hypot(...sub(v[f],before[f]).map((n,j)=>n+(j===1?G*h:0)))*.5+Math.hypot(...sub(v[t],before[t]))*.5;
     d.twist[i]=d.twist[i]*Math.exp(-h/.04)+k*(1-Math.exp(-h/.012));d.wrench[i]=Math.max(d.wrench[i],d.twist[i]);}

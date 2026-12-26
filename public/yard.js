@@ -24,7 +24,7 @@ export const strain={
 };
 // The skis that let go under these two strains, as bits.
 export const letGo=(p,[l,r])=>{if(p.board||p.foot)return 0;const k=p.din/(p.dinFit||p.din);return (l>k&&!(p.lost&1)?1:0)|(r>k&&!(p.lost&2)?2:0);};
-export const YARD=5.6; // metres a second taken off you in a tenth of a second
+export const YARD=5.1; // metres a second taken off you in a tenth of a second
 
 /* ---------- throwing ---------- */
 const throwOf=(at,vel)=>({t:0,s:at[2],x:at[0],y:at[1],vs:vel[2],vx:vel[0],vy:vel[1],k:Math.random()*97});
