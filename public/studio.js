@@ -20,7 +20,7 @@ const EDIT={
         const src=time[j],mark=take.marks?.find(m=>Math.abs(m.t-src)<.08);
         const hit=number(j,'review.hit'), error=number(j,'review.error');
         const report=Number.isFinite(hit)&&Number.isFinite(error)?
-          Math.round(number(j,'v')*3.6)+' km/h on exit · '+Math.round(error)+'° off · '+hit.toFixed(1)+' m/s impact':'';
+          (typeof SPEED==='undefined'?Math.round(number(j,'v')*3.6)+' km/h':SPEED.text(number(j,'v')))+' on exit · '+Math.round(error)+'° off · '+hit.toFixed(1)+' m/s impact':'';
         events.push({src,name:mark?.name||'Landing',report});
       }
       prev=timer;
@@ -273,8 +273,8 @@ function makeStudio(app){
     g.textBaseline='alphabetic';g.fillStyle='#fff';g.shadowColor='#0b1830a0';g.shadowBlur=u*1.6;g.shadowOffsetY=u*.25;
     if(edit.stamp&&!c.slate){
       g.textAlign='left';g.font=`800 ${u*13}px ${face}`;
-      const n=String(Math.round(p.v*3.6)), y=h-u*6;g.fillText(n,u*6,y);
-      const x=u*7.5+g.measureText(n).width;g.font=`600 ${u*4}px ${face}`;g.fillText('km/h',x,y);
+      const n=String(Math.round(SPEED.of(p.v))), y=h-u*6;g.fillText(n,u*6,y);
+      const x=u*7.5+g.measureText(n).width;g.font=`600 ${u*4}px ${face}`;g.fillText(SPEED.name,x,y);
       if(p.ttl>0&&p.msg){
         g.textAlign='right';g.fillStyle='#f2b84b';
         const lines=p.msg.split('  +')[0].split(' · ').slice(-3);let size=u*5.4;g.font=`700 ${size}px ${face}`;
@@ -771,15 +771,15 @@ function makeStudio(app){
     if(!line||!$('stLine'))return;
     if(tab==='study'||$('studyRun').offsetParent){
       const p=W().stats(),g=W().comparison();
-      const lines=[Math.round(p.v*3.6)+' km/h · '+(p.surface==='air'?p.airTime.toFixed(2)+' s in air':p.surface)];
+      const lines=[SPEED.text(p.v)+' · '+(p.surface==='air'?p.airTime.toFixed(2)+' s in air':p.surface)];
       if(p.reviewTime>0&&p.review&&p.surface==='snow'){
         const r=p.review;
         lines.push((r.miss?'Miss · ':'')+Math.round(r.error)+'° off · '+r.hit.toFixed(1)+' m/s impact');
         if(r.center!=null)lines.push(Math.round(r.center)+'% of slide centered');
       }
       if(g){
-        const diff=(p.v-g.v)*3.6;
-        lines.push('You vs ghost · '+(diff>=0?'+':'')+diff.toFixed(1)+' km/h · '+Math.abs(p.x-g.x).toFixed(1)+' m apart sideways');
+        const diff=SPEED.of(p.v-g.v);
+        lines.push('You vs ghost · '+(diff>=0?'+':'')+diff.toFixed(1)+' '+SPEED.name+' · '+Math.abs(p.x-g.x).toFixed(1)+' m apart sideways');
       }else if($('stGhost').value)lines.push('Outside the shared section');
       const value=lines.join('\n');
       if($('stNumbers').textContent!==value)$('stNumbers').textContent=value;
