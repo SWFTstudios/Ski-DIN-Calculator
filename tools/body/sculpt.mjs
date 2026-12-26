@@ -81,7 +81,7 @@ function dress([x, y, z]) {
   W[6 + r] = arm * (1 - elbow); W[8 + r] = arm * elbow; const rest = 1 - arm; W[2 + r] = rest * leg * (1 - knee); W[4 + r] = rest * leg * knee; const back = rest * (1 - leg); W[0] = back * (1 - b1); W[10] = back * b1 * (1 - b2); W[11] = back * b1 * b2 * (1 - b3); W[1] = back * b1 * b2 * b3 * (1 - head); W[12] = back * b1 * b2 * b3 * head;
   if (ax < .022) { const m = W[2 + r] * .5 * (1 - ease(0, .022, ax)); W[2 + r] -= m; W[3 - r] += m; }
   const best = [...W.keys()].sort((m, n) => W[n] - W[m]).slice(0, 4), sum = best.reduce((n, i) => n + W[i], 0), far = arm > .3 ? clamp(a) + clamp(q, 0, 1) : leg > .3 ? 3 + clamp(t) + clamp(u, 0, 1) : -1;
-  const bare = Math.max((a - .52) * upper.l - .4 * (1 - ease(0, .5, arm)), y + .34 * z - (.306 + 1.2 * ax * ax * (z > 0 ? 1 : .3)) - .3 * arm);
+  const bare = Math.max((a - .52) * upper.l - 1.2 * (1 - ease(0, .5, arm)), y + .34 * z - (.306 + 1.2 * ax * ax * (z > 0 ? 1 : .3)) - .3 * arm);
   return { bones: best, share: best.map(i => W[i] / sum), wear: [far, clamp(bare, -.5, .5)] };
 }
 const SC = 32767 / .72;
