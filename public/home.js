@@ -6,8 +6,6 @@ const make=(parent,tag,text,on)=>{const e=document.createElement(tag);e.textCont
 const press=(box,i)=>[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
 try{if(JSON.parse(localStorage.getItem('laps-v1'))?.ready)document.querySelectorAll('[data-play]').forEach(e=>e.textContent='Keep riding');}catch{}
 
-const nav=$('nav'), menu=document.querySelector('.menu'), openNav=on=>{nav.classList.toggle('open',on);menu.setAttribute('aria-expanded',on);};
-menu.onclick=()=>openNav(!nav.classList.contains('open'));nav.onclick=()=>openNav(false);addEventListener('keydown',e=>{if(e.key==='Escape')openNav(false);});
 const guide=$('guide');$('how').onclick=()=>guide.showModal();$('shut').onclick=()=>guide.close();guide.onclick=e=>{if(e.target===guide)guide.close();};
 
 /* Films play only while you can see them. */
