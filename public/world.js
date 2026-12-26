@@ -446,9 +446,11 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(townOf?.v!==v||townOf.c!==course||townOf.crowded!==crowded||townOf.room!==room){townOf={v,c:course,crowded,room};town.fill(course,v,v?atBase(placeOf(where,mountainOf(where)),day,room,crowded,v.big):0,mountain.ground);}
     town.draw(dt,{me:P,hidden:unseen,eye});
   }
+  // Well behind you and not catching up: you won't see them again, so someone else can turn up instead.
+  const passed=b=>{const w=(P.base||0)+P.turn;return (b.p.s-P.s)*Math.cos(w)+(b.p.x-P.x)*Math.sin(w)<-45&&b.p.v<P.v+1;};
   function others_(dt){
     count(dt);const most=Math.min(want,howMany(crowded,{phone:device.phone,step})), people=[P,...others.map(b=>b.p)];let looked=0, n=bots.filter(b=>!b.out).length;
-    for(const b of bots)if(!b.out&&gone(b,course,P,unseen)){b.out=true;b.shown=false;b.wait=Math.random()*5;n--;}
+    for(const b of bots)if(!b.out&&(gone(b,course,P,unseen)||passed(b)&&unseen(b.p.s,b.p.x))){b.out=true;b.shown=false;b.wait=Math.random()*5;n--;}
     // Whoever suits this trail best turns up first.
     for(const b of turnUp){
       if(!b.out||n>=most||(b.wait-=dt)>0||b.with&&(!b.mate||b.mate.out)||!b.first&&looked++)continue; // looking for a place takes a moment, so one at a time

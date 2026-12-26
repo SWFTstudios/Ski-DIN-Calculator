@@ -63,8 +63,8 @@ export function place(b,course,P,hidden,first=false){
         all.push([t,i]);
       }
     }
-    // More often than not on the trail you are on yourself, so you have company.
-    const here=all.filter(([t])=>t===mine), from=here.length>3&&Math.random()<.6?here:all;
+    // Nearly always on the trail you are on yourself, so you have company.
+    const here=all.filter(([t])=>t===mine), from=here.length>3&&Math.random()<.85?here:all;
     for(let n=0;n<8&&from.length;n++){
       const [t,i]=from[Math.random()*from.length|0], half=Math.min(t.l[i],t.r[i]), off=any(-.6,.6)*half, way=t.dir[i], s=t.p[i][0]-Math.sin(way)*off, x=t.p[i][1]+Math.cos(way)*off;
       if(clear(course,s,x)&&steepness(course,s,x,way)<k.steep)return {s,x,base:way};
