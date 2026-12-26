@@ -32,5 +32,6 @@ test('Gear and the wardrobe are one section, and old links still open',()=>{
   const hub=read('public/hub.js'),gear=read('public/gear.html'),bar=read('public/bar.js');
   assert.match(hub,/fitting = \/\^#\(gear\|wardrobe\)\$\//,'#wardrobe opens the same place as #gear');
   assert.ok(!hub.includes('href="#wardrobe"')&&!bar.includes('/gear.html\' : \'/play'),'one way in from every menu');
-  for(const [f,a,b] of [[hub,'#gear','#setup'],[gear,'/play#gear','#top']]){const nav=f.match(/<nav class="gearTabs".*?<\/nav>/)[0];assert.ok(nav.includes(`href="${a}"`)&&nav.includes(`href="${b}"`));}
+  assert.ok(hub.includes("${gearTop('gear')}")&&hub.includes("${gearTop('setup')}"),'both halves draw the same title and switch');
+  assert.match(gear,/<nav class="gearTabs".*href="\/play#gear".*<\/nav>/);assert.match(read('public/bar.css'),/\.inside :is\(nav\.top,\.gearTabs\)\{display:none\}/,'no second bar inside the app');
 });
