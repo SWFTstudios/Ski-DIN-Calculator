@@ -127,8 +127,6 @@ input,select,textarea{font-size:max(16px,1em)}
 [aria-busy=true]{cursor:progress}[aria-busy=true] #trailMap svg{opacity:.6}#runMsg:empty{display:none}
 
 /* The gear page opens inside the game, so full screen carries on */
-body[data-view=gear] #stage{display:none}body[data-view=gear] #v-gear{display:block;position:fixed;inset:0 0 var(--dock)}#v-gear iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
-@media(min-width:900px){body[data-view=gear] #v-gear{bottom:0}}
 /* Riding in full screen, the bar steps aside for the mountain. The menu and the arrow still get you out */
 @media(min-width:900px){:root:fullscreen body[data-view=ride] .dock{display:none}:root:fullscreen #v-ride #exitRide{display:block;margin-right:auto}}
 /* Colors */
@@ -173,3 +171,8 @@ body[data-view=gear] #stage{display:none}body[data-view=gear] #v-gear{display:bl
 @media(min-width:900px) and (min-height:561px){#marks span{font-size:15px;min-height:32px}#riderName.onTrail{font-size:15px;max-width:280px}}
 /* Here the camera list stands along the right edge, so signs that point right stop beside it. */
 @media(min-width:900px) and (max-width:1199px){.keys #ways .right{margin-left:-150px}}
+
+/* Gear: the title row is the same height and place on the wardrobe and the ski setup */
+.gearTop{justify-content:space-between;flex-wrap:nowrap}
+.setupBar{position:sticky;top:0;z-index:1;background:var(--bg);padding-block:8px;margin-top:2px}.setupBar b{margin-left:3px}
+#setupFrame{display:block;width:100%;min-height:100svh;margin-top:6px;border:0;border-radius:8px;background:var(--bg)}
