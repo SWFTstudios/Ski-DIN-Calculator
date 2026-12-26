@@ -38,7 +38,7 @@ export function spawn(course,s=0,x=0){
     startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,leg:Math.max(0,(course?.legs||[]).findLastIndex(l=>l.s<=s)),buffer:0,cue:'',
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
     pipe:0,wall:0,u:0,goS:0,goX:0,goY:0,push:1,poling:false,bite:0,offLip:0,heldTurn:0,toLip:null,
-    axis:0,lean:0,stretch:0,tweaked:false,loose:false,foot:false,kit:null,haul:false,fix:null,run:false,view:0,stride:0,spinReady:true,flipReady:true,gasReady:true,gasWait:0,settling:false,left:1,tickN:0,popped:true,slip:false,windup:null,
+    axis:0,lean:0,stretch:0,tweaked:false,loose:false,foot:false,kit:null,haul:false,jog:false,fix:null,run:false,view:0,stride:0,spinReady:true,flipReady:true,gasReady:true,gasWait:0,settling:false,left:1,tickN:0,popped:true,slip:false,windup:null,
     grip:null,holds:{},grabs:[],bone:0,boned:[],sector:null,again:false,liftAt:-9,restFor:0,spent:false,carry:false,slide:0,
     low:false,lowTime:0,crouch:0,way:0,combo:0,noseReady:true,resume:false,from:[0,0],
     pole:0,poleHand:0,poleTo:1,poleLen:1.2,poleX:0,poleY:0,poleZ:1, // a 360 camera on a pole: held by the left (1) or right (-1) hand, how long, and which way it points in body space
@@ -758,17 +758,18 @@ function fixing(p,dt){
   if(f.what==='boots'){p.loose=!p.loose;announce(p,p.loose?'Boots loose':'Boots buckled');}
   else if(f.what==='lift')announce(p,p.board?'Board under your arm':'Skis on your shoulder');
   else if(f.what==='drop')announce(p,p.board?'Board down':'Skis down');
-  else if(p.foot){p.foot=p.haul=false;p.surface='snow';p.heading=p.kit.heading;p.s=p.kit.s;p.x=p.kit.x;p.turn=p.kit.turn;p.yaw=p.heading+p.turn;p.kit=null;p.rate=p.edge=p.vy=0;announce(p,p.board?'Strapped in':'Clicked in');}
+  else if(p.foot){p.foot=p.haul=false;p.surface='snow';p.heading=p.kit.heading;p.s=p.kit.s;p.x=p.kit.x;p.turn=p.kit.turn;p.yaw=p.heading+p.turn;p.kit=null;p.jog=p.run=false;p.rate=p.edge=p.vy=0;announce(p,p.board?'Strapped in':'Clicked in');}
   else {p.foot=true;p.haul=false;p.surface='foot';p.kit={s:p.s,x:p.x,turn:p.turn,heading:p.heading};p.turn=p.yaw;p.rate=p.edge=p.brake=p.press=0;p.spring=0;announce(p,p.board?'Unstrapped':'Out of your skis');}
 }
-// Walking in boots. Forward is away from the camera, uphill is slower, and nothing slides.
+// Walking in boots, quicker than real ones allow so a resort doesn't take all day: 2.4 m/s, or 5 running. Forward is away from the camera, uphill is slower, and nothing slides.
 function walk(p,course,dt){
   const size=p.fix?0:Math.min(1,Math.hypot(p.move,p.gas)), way=p.view+Math.atan2(p.move,p.gas);
   if(size>.05)p.turn+=wrap(way-p.turn,2*pi)*(1-Math.exp(-9*dt));
   const cs=Math.cos(p.turn), sn=Math.sin(p.turn), g=(course.height(p.s+.4*cs,p.x+.4*sn)-course.height(p.s-.4*cs,p.x-.4*sn))/.8;
-  const pace=(p.run?2.9:1.55)*(p.loose?1.1:1)*(p.haul?.92:1)*clamp(1-1.3*Math.max(0,g),.35,1);
+  if(p.jog)p.run=true; // the Run button stays on, Shift is only while held
+  const pace=(p.run?5:2.4)*(p.loose?1.1:1)*(p.haul?.92:1)*clamp(1-1.3*Math.max(0,g),.35,1);
   p.v=follow(p.v,size>.05?pace*size:0,9,dt);
-  p.stride+=dt*(p.run?9.5:6.6)*Math.min(1,p.v/pace);
+  p.stride+=dt*(p.run?13:8.6)*Math.min(1,p.v/pace);
   const was=p.x;p.s=clamp(p.s+p.v*cs*dt,0,course.length);p.x+=p.v*sn*dt;
   p.x=course.room(p.s,p.x,was);
   p.y=course.height(p.s,p.x);p.yaw=p.turn;p.grade=g;p.vy=0;p.load=1;p.lie=0;p.pitch=0;
@@ -1038,8 +1039,8 @@ export function animateRide(p,r,course){
     const go=Math.min(1,p.v/1.4), step=Math.sin(p.stride)*go, up=Math.cos(p.stride)*go, b=.018*Math.sin(p.sway);
     // Hard boots don't bend, so you roll from heel to toe, rock over the standing foot and let the arms swing against the legs.
     const roll=[step,-step].map((n,i)=>(n>0?-.3*n*n:.42*n*n)+(i?-1:1)*up*-.1), rise=[Math.max(0,up),Math.max(0,-up)], idle=(1-go)*(1-over);
-    r.pose({foot:true,crouch:p.flex+b+.1*Math.abs(step),arms:.1+b+.12*(p.run?go:0),wide:.45,haul:p.haul?1-over:null,skate:step*(p.run?1:.8),footZ:[step*.27,-step*.27],pitch:roll,
-      lift:rise.map((n,i)=>n*.12+Math.abs(Math.sin(roll[i]))*.1),lean:.08*go+(p.run?.1*go:0)+.3*over,twist:(-step*.2+idle*.12*Math.sin(p.sway*.4))*(p.haul?.35:1),tilt:up*.07+idle*.05*Math.sin(p.sway*.45),
+    r.pose({foot:true,crouch:p.flex+b+.1*Math.abs(step),arms:.1+b+.12*(p.run?go:0),wide:.45,haul:p.haul?1-over:null,skate:step*(p.run?1.15:.85),footZ:[step*(p.run?.36:.3),-step*(p.run?.36:.3)],pitch:roll,
+      lift:rise.map((n,i)=>n*(p.run?.2:.12)+Math.abs(Math.sin(roll[i]))*.1),lean:.08*go+(p.run?.17*go:0)+.3*over,twist:(-step*.2+idle*.12*Math.sin(p.sway*.4))*(p.haul?.35:1),tilt:up*.07+idle*.05*Math.sin(p.sway*.45),
       sway:-up*.09,hipX:-up*.02+idle*.022*Math.sin(p.sway*.45),look:step*.12+idle*.35*Math.sin(p.sway*.31),reach:over,float:0,stick:p.pole?p:null});
     r.spin.rotation.set(0,p.yaw,0);
     r.root.rotation.set(0,Math.atan(course?course.bend(p.s):0),0);
