@@ -69,3 +69,22 @@ test('On foot you can run off a trail through the trees, and never fall over one
   for(let i=0;i<3600;i++){p.move=.8;p.gas=.6;advance(p,c,1/60);assert.ok(Number.isFinite(p.s+p.x+p.y));}
   assert.ok(Math.hypot(p.s-o.s,p.x-o.x)>100,'went '+Math.hypot(p.s-o.s,p.x-o.x));assert.equal(p.stats.falls,0);assert.equal(p.points,0);
 });
+test('Nobody gets out of the map, and the mountain carries on well past where you are turned back',async()=>{
+  const {PAD,RIM}=await import('../public/roam.js'), gap=p=>Math.min(p.s,c.length-p.s,c.wide-Math.abs(p.x));
+  for(const o of [...c.spots,...c.lifts.map(l=>({s:l.foot[0],x:l.foot[1]}))])assert.ok(gap(o)>RIM+20,o.name);
+  // From near each side, head straight out: running, riding and in the air.
+  for(const [s,x,way] of [[RIM+25,-300,Math.PI],[c.length-RIM-25,-300,0],[2500,c.wide-RIM-25,Math.PI/2],[2500,RIM+25-c.wide,-Math.PI/2]])for(const how of ['foot','ski','air']){
+    const p=drop({s,x,base:way},'advanced');let least=1e9;p.v=how==='foot'?0:20;if(how==='foot')Object.assign(p,{foot:true,jog:true,view:0});if(how==='air'){p.surface='air';p.y+=6;p.vy=8;}
+    for(let i=0;i<1500;i++){p.gas=how==='foot'?1:.3;p.move=0;advance(p,c,1/60);least=Math.min(least,gap(p));assert.ok(Number.isFinite(p.s+p.x+p.y));}
+    assert.ok(least>=RIM-.01,`${how} got to ${least} m from the end`);
+  }
+  // No step where the survey ends, and hills, not a cliff, beyond it.
+  for(let k=-c.wide;k<c.wide;k+=37)for(const at of [d=>[-d,k],d=>[c.length+d,k],d=>[Math.min(c.length,k+c.wide),c.wide+d],d=>[Math.min(c.length,k+c.wide),-c.wide-d]]){
+    assert.ok(Math.abs(c.ground(...at(.5))-c.ground(...at(-.5)))<2.5);
+    for(let d=0;d<PAD-10;d+=8)assert.ok(Math.abs(c.ground(...at(d+8))-c.ground(...at(d)))<20,`${at(d)}`);
+  }
+});
+test('On an ordinary run you can walk down to the lodge, but not into it',()=>{
+  const c=makeCourse(RUNS.coppandysencore), p=Object.assign(spawn(c,c.finish+60,0),{foot:true,jog:true,going:true,gas:1,view:0});
+  for(let i=0;i<1200;i++){p.gas=1;advance(p,c,1/60);}assert.ok(p.s>c.finish+75&&p.s<c.finish+87,`${p.s-c.finish}`);
+});

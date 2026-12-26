@@ -1,0 +1,25 @@
+/* The navigation bar on every page: tabs along the bottom of a phone, a bar in the top left corner of a computer.
+   Loaded before a page's own styles, which may only hide it. The four colors are set by bar.js. */
+:root{--acc:#ceff29;--onacc:#0b0e0f;--acct:#ceff29;--alt:#18343d;--dock:calc(65px + env(safe-area-inset-bottom,0px))}
+app-bar{display:contents}
+.dock{position:fixed;z-index:20;inset:auto 0 0;margin:0;display:grid;grid-template-columns:repeat(4,1fr);background:#0b0e0f;border-top:1px solid #44525a;padding-bottom:env(safe-area-inset-bottom,0)}
+.dock a{display:grid;place-items:center;align-content:center;gap:3px;min-height:64px;color:#c3cbce;text-decoration:none;font:italic 800 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;border-top:3px solid transparent}
+.dock [aria-current]{color:var(--acct);border-color:var(--acct)}
+.dock :focus-visible{outline:3px solid var(--acct);outline-offset:-3px}
+.dock :is(.home,.tool){display:none}
+.inside body{padding-bottom:0!important}
+@media(orientation:landscape) and (max-height:560px) and (max-width:899px){
+  :root{--dock:calc(45px + env(safe-area-inset-bottom,0px))}
+  .dock a{display:flex;justify-content:center;gap:8px;min-height:44px}.dock svg{width:20px;height:20px}
+}
+@media(min-width:900px){
+  :root{--dock:0px}
+  .dock{display:flex;gap:4px;inset:20px auto auto 20px;padding:5px;border:0;border-radius:6px}
+  .dock a{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 15px;border:0;border-radius:4px;color:#fff;font-size:20px}
+  .dock svg{width:19px;height:19px}
+  .dock :is(a,button):hover{background:#2c3439;color:#fff}.dock a[aria-current]{background:var(--acc);color:var(--onacc)}
+  .dock .home{display:flex;padding:0 10px 0 8px}.dock .home svg{width:97px;height:25px}
+  .dock .tool{display:grid;place-items:center;width:44px;min-height:44px;padding:0;border:0;background:none;color:#fff;cursor:pointer;border-radius:4px}
+  .dock .tool i{width:21px;height:21px;border-radius:50%;border:2px solid #fff;background:linear-gradient(115deg,var(--acc) 50%,var(--alt) 50%)}
+}
+@media(min-width:900px) and (max-width:1180px){.dock a:not(.home,.tool){padding:0 11px;font-size:18px}.dock a:not(.home,.tool) svg{display:none}}

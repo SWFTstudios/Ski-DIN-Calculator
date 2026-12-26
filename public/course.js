@@ -12,17 +12,38 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t
 const rad=Math.PI/180, mix=(a,b,t)=>a+(b-a)*t;
 
 /* ---------- snow shapes, measured from the feature's start ---------- */
-// A takeoff is a true circular arc, so the lip angle and the squeeze on the way up belong together.
+/* A takeoff is a true circular arc, so the lip angle and the squeeze on the way up belong together.
+   `angle` is what the jump was drawn with and sets where everything stands. The snow is then cut `kick` degrees steeper: it starts to
+   rise a little later and points you up at the lip. See kicks() for how much. */
 function jump(f){
-  const R=f.h/(1-Math.cos(f.angle*rad)), run=R*Math.sin(f.angle*rad), knuckle=run+f.table, deck=f.deck??f.h*.8;
+  const run=f.h/Math.tan(f.angle*rad/2), steep=Math.min(38,f.angle+(f.kick||0))*rad, R=f.h/(1-Math.cos(steep)), late=run-R*Math.sin(steep);
+  const knuckle=run+f.table, deck=f.deck??f.h*.8;
   const a=.16,b=.34,peak=1/(1-(a+b)/2); // landing: round knuckle, straight pitch, soft runout
-  return Object.assign(f,{lip:run,knuckle,end:knuckle+f.land,R,shape(d){
-    if(d<=0||d>=f.end)return 0;
-    if(d<=run)return R-Math.sqrt(R*R-d*d);
+  return Object.assign(f,{lip:run,knuckle,end:knuckle+f.land,R,late,shape(d){
+    if(d<=late||d>=f.end)return 0;
+    if(d<=run)return R-Math.sqrt(R*R-(d-late)**2);
     if(d<knuckle)return f.deck===undefined?deck+(f.h-deck)*Math.max(0,1-(d-run)/.45):deck; // cut away behind the lip, then a flat deck
     const u=(d-knuckle)/f.land, g=u<a?peak*u*u/(2*a):u<1-b?peak*(u-a/2):1-peak*(1-u)**2/(2*b);
     return deck*(1-g);
   }});
+}
+/* The crew cuts each lip as steep as the hill allows, up to 5 degrees more than drawn. `base` is the hill. They let somebody stand up straight
+   from the top, see how fast they get to the jump, and stop where that rider would come down past the steep part of the landing. */
+const STEEPEST=5, HARD=8; // degrees, and m/s into the snow
+function kicks(list,base){
+  const jumps=list.filter(f=>f.kind==='jump'&&f.kick===undefined);if(!jumps.length)return;
+  // Every landing on the way costs some of it.
+  const v2=[4];for(let s=5,end=Math.max(...jumps.map(f=>f.s))+1;s<=end;s++){const fall=base(s-1)-base(s), v=v2.at(-1)*(jumps.some((f,i)=>Math.round(f.s+20)===s&&!jumps.slice(0,i).some(o=>Math.abs(o.s-f.s)<20))?.93:1);v2.push(Math.max(4,v+2*(9.81*fall-.045*9.81-.00357*v)));}
+  for(const f of jumps){
+    for(let kick=STEEPEST;kick>=0;kick-=.5){
+      const j=jump({...f,kick}), way=(Math.min(38,f.angle+kick))*rad, y0=base(f.s+j.lip)+f.h, g=Math.tan(way)-(base(f.s+j.lip-.5)-base(f.s+j.lip+.5)), c=1/Math.hypot(1,g);
+      const at=(v2[Math.max(0,Math.round(f.s)-4)]??4)+2*9.81*(base(f.s)-y0)-4*j.lip, v=Math.sqrt(Math.max(4,at));
+      // `pop` in m/s, off the ramp. Where that comes down, as a share of the landing, or 1 if it hits too hard.
+      const into=pop=>{const vx=v*c-pop*g*c, vy=v*c*g+pop*c;let t=.1;while(t<4){const d=j.lip+vx*t-.0018*vx*vx*t*t;if(d>=j.end||y0+vy*t-4.905*t*t<=base(f.s+d)+j.shape(d)){
+        const down=(base(f.s+d-.5)+j.shape(d-.5)-base(f.s+d+.5)-j.shape(d+.5));return vx*-down-vy+9.81*t>HARD*Math.hypot(1,down)?1:(d-j.knuckle)/f.land;}t+=.02;}return 1;};
+      f.kick=kick;if(into(0)<.5&&into(1.5)<.7)break;
+    }
+  }
 }
 function roller(f){return Object.assign(f,{end:f.long*f.count,shape:d=>d<=0||d>=f.end?0:f.h*(1-Math.cos(2*Math.PI*d/f.long))/2});}
 /* Rails and boxes. Steel is straight: it doesn't follow the bumps in the snow under it. `parts` lists its sections, [kind, metres]:
@@ -198,7 +219,8 @@ function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughn
   const bend=s=>(centre(s+.5)-centre(s-.5));
   const curve=s=>(centre(s+2)+centre(s-2)-2*centre(s))/4;
   const half=s=>lerp(width,s)/2;
-  const list=features.map(f=>build[f.kind]({...(f.kind==='rail'?{ramp}:{}),...f})).sort((a,b)=>a.s-b.s);
+  const plans=features.map(f=>({...(f.kind==='rail'?{ramp}:{}),...f}));kicks(plans,base);
+  const list=plans.map(f=>build[f.kind](f)).sort((a,b)=>a.s-b.s);
   /* Real ground tips sideways too. Crews build a feature level across, so near one the snow is raked flat to its middle line. */
   const bed=(s,x)=>{
     if(!real)return base(s);
@@ -447,7 +469,7 @@ export const STEEP={
   width:[[0,30],[60,36],[500,38],[700,36],[880,36],[940,50],[1030,60]],
   features:[
     hit('First drop','M',196,7,1.4,12,12,42,6),hit('First roll','S',196,-7,0.8,13,9,48,6),
-    {...hit('Star booter','L',396,0,3.8,18,28,34,8),deck:3.8}, // about 2.1 s in the air with a clean pop, like the big jumps in our reference footage
+    {...hit('Star booter','L',396,0,3.8,18,28,34,8),deck:3.8,kick:1.5}, // about 2.1 s in the air with a clean pop, like the big jumps in our reference footage
     {kind:'roller',name:'Headwall roller',s:540,x:0,h:.7,long:26,count:1,width:20,soft:3}
   ],
   decor:{
@@ -554,16 +576,25 @@ const trail=([id,no,title,level,finish,fall,top,,side,kind])=>({name:'Tremblant 
    Adding one takes an entry in tools/resorts.json and one command. See docs/adding-a-resort.md. */
 const GROUND={usgs:'U.S. Geological Survey, 3D Elevation Program.',canada:'HRDEM Mosaic. Contains information licensed under the Open Government Licence – Canada (Natural Resources Canada).'};
 const SIZE={S:'Small park',M:'Medium park',L:'Large park',XL:'Expert park',pipe:'22 ft halfpipe'};
+// The parks laid out by hand in tools/venues.mjs, and what we know about each. Contests at Buttermilk ride big air and the pipe under lights.
+const LAID={
+  bttrslopestyle:'Laid out like the January contests held here: three rail sections, then three jumps. Its length and the 23 m (75 ft) last gap are published; the other sizes are ours.',
+  bttrbigair:'The last jump of the contest course by itself, with its published 23 m (75 ft) gap.',
+  bttrsuperpipe:'In the trench the real pipe is cut into, at its published 173 m (567 ft) and 6.7 m (22 ft) walls.',
+  copppipedream:'The park says small and medium jumps, rails and a 13 ft halfpipe. Where it runs is our estimate.',
+  copppeacepark:'Where it runs and what is in it are our estimate.',
+  copploverlylane:'A rail park on Loverly Lane, right after Central Park. The rails are ours.'
+}, LIT=['bttrbigair','bttrsuperpipe'];
 const resort=r=>([id,,title,level,finish,fall,top,,side,kind,,size])=>({name:r.name+' · '+title,land:id,length:finish+90,finish,ramp:9,roughness:kind==='glade'||kind==='bowl'?1:level==='double'?.6:.45,
-  credit:`Real ground at true length, drop and steepness: ${GROUND[r.ground]} Tree lines: Meta and World Resources Institute (CC BY 4.0). Big turns are drawn gentler than they are.\nTrail lines: © OpenStreetMap contributors (ODbL). Jumps, rails and pipes are our own. Not made by or with the resort.`,
-  decor:{see:760,title:`${r.name.toUpperCase()} ${top} m`,lodge:(r.sides[side]||side).toUpperCase(),
+  credit:`Real ground at true length, drop and steepness: ${GROUND[r.ground]} Tree lines: Meta and World Resources Institute (CC BY 4.0). Big turns are drawn gentler than they are.\nTrail lines: © OpenStreetMap contributors (ODbL). Jumps, rails and pipes are our own. Not made by or with the resort${LAID[id]?' or any contest':''}.${LAID[id]?'\n'+LAID[id]:''}`,
+  decor:{see:760,...(LIT.includes(id)?{night:true}:{}),title:`${r.name.toUpperCase()} ${top} m`,lodge:(r.sides[side]||side).toUpperCase(),
     signs:[[Math.min(22,finish/4),11,title.toUpperCase(),size?SIZE[size]:`${finish} m · ${fall} m down`,size?'#e07a12':SHADE[level]],...(finish>200?[[finish-55,14,'SLOW DOWN','The end is just below','#1f7a43']]:[])],
     guns:kind==='glade'||kind==='bowl'?[]:Array.from({length:Math.max(0,Math.floor((finish-60)/150))},(_,i)=>60+i*150),nets:[]}});
 const JOINS=Object.assign({},OLD_JOINS,...RESORTS.map(r=>r.joins)), SKIP=Object.assign({},OLD_SKIP,...RESORTS.map(r=>r.skip));
 const OWN={rukafis:RUKAFIS,rukavuosseli:RUKAVUOSSELI,rukapark:RUKAPARK,rukalong:RUKALONG};
 // Every trail by itself, from its own start to its own end.
 // Whole mountains you can ride anywhere, made by tools/roam.py: the resort, and the trail you start on.
-const ROAM={copper:'coppandysencore'};
+const ROAM={copper:'coppandysencore',buttermilk:'bttrridgetrail',bigbear:'bigbsummitrun',mammoth:'mammstumpalley',breckenridge:'brec4oclock',keystone:'keysschoolmarm',parkcity:'pctyhomerun'};
 const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);return [r.prefix+'roam',{name:r.name+' · Free roam',land:r.prefix+'roam',open:true,start,length:r.size[1],finish:r.size[1]+1e3,
   credit:`Real ground at true height, distance and steepness: ${GROUND[r.ground]} Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own. Not made by or with the resort.`,
   decor:{see:950,title:r.name.toUpperCase(),lodge:r.name.toUpperCase(),signs:[],guns:[],nets:[]}}];};

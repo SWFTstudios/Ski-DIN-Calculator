@@ -145,6 +145,6 @@ test('Your own clothes never cut into the first person view: the eyes stay out o
       assert.ok(d>.2*r.H/1.75,sport+(sw?' switch':'')+' at '+(i/60).toFixed(2)+' s: '+d.toFixed(2)+' m from a leg');
     }
   }
-  const cloth=[];rider('ski').body.traverse(m=>{if(m.isSkinnedMesh)cloth.push(...m.material.filter(x=>x.onBeforeCompile.toString().includes('WAIST')));});
+  const cloth=[];rider('ski').body.traverse(m=>{if(m.isSkinnedMesh)cloth.push(...m.material.filter(x=>x.onBeforeCompile.toString().includes('COLLAR')));});
   assert.ok(cloth.length>5&&cloth.every(m=>m.side===T.DoubleSide&&m.shadowSide===T.BackSide));
 });

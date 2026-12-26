@@ -8,7 +8,7 @@ import numpy as np, rasterio
 from rasterio.warp import transform_bounds
 from scipy.ndimage import gaussian_filter, map_coordinates
 import resort as R, terrain as T
-BEARING = {'copper': 0}
+BEARING = {'copper': 0, 'breckenridge': 90}  # quarter turns only: any other angle would leave corners with no survey
 STEP = 8
 
 def build(rid):

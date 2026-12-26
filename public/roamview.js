@@ -3,7 +3,7 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeFirs, noise, snowMaterials } from './mountain.js';
 import { cover } from './powder.js';
-import { CELL } from './roam.js';
+import { CELL, PAD } from './roam.js';
 const FINE = 48, MID = 192, NEAR = 70, PARTS = MID / FINE; // metres: the side of each kind of square, and how far fine snow reaches
 const INK = { green: '#1c9a55', blue: '#1f63e0', black: '#1b1f2a', double: '#1b1f2a' };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
@@ -34,10 +34,10 @@ export function makeRoam(course) {
   }
   // The whole mountain in 48 metre steps, a little lower than it is so it never shows through, with its forests painted on.
   {
-    const D = 48, a = Math.ceil(course.length / D), b = Math.ceil(side * 2 / D), pos = [], nor = [], col = [], q = [];
+    const D = 48, a = Math.ceil((course.length + PAD * 2) / D), b = Math.ceil((side + PAD) * 2 / D), pos = [], nor = [], col = [], q = [];
     for (let i = 0; i <= a; i++) for (let j = 0; j <= b; j++) {
-      const s = i * D, x = j * D - side, k = [(course.ground(s, x + D) - course.ground(s, x - D)) / 2 / D, (course.ground(s + D, x) - course.ground(s - D, x)) / 2 / D], l = Math.hypot(...k, 1), w = clamp(course.woods(s, x) * 1.15) * .86, edge = Math.min(s, course.length - s, side - Math.abs(x));
-      pos.push(x, course.ground(s, x) - 5 - Math.max(0, 60 - edge) * .3, s); nor.push(-k[0] / l, 1 / l, -k[1] / l); col.push(mix(.97, .12, w), mix(.98, .19, w), mix(1, .24, w));
+      const s = i * D - PAD, x = j * D - side - PAD, k = [(course.ground(s, x + D) - course.ground(s, x - D)) / 2 / D, (course.ground(s + D, x) - course.ground(s - D, x)) / 2 / D], l = Math.hypot(...k, 1), w = clamp(course.woods(s, x) * 1.15) * .86, edge = Math.min(s, course.length - s, side - Math.abs(x)) + PAD;
+      pos.push(x, course.ground(s, x) - 5 - Math.max(0, 90 - edge) * 2, s); nor.push(-k[0] / l, 1 / l, -k[1] / l); col.push(mix(.97, .12, w), mix(.98, .19, w), mix(1, .24, w));
       if (i && j) { const u = i * (b + 1) + j; q.push(u - b - 2, u - 1, u - b - 1, u - b - 1, u - 1, u); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(q);
@@ -88,7 +88,7 @@ export function makeRoam(course) {
     const g = new THREE.Group(), a = t.dir[2], off = t.r[2] + 1.2, s = this.s + Math.sin(a) * off, x = this.x - Math.cos(a) * off; g.position.set(x, course.ground(s, x), s); g.rotation.y = a;
     for (const k of [-.9, .9]) box(.09, 2.3, .09, wood_, k, 1.1, 0, g); box(2.3, 1.1, .08, wood_, 0, 1.9, 0, g); const b = board(t.title.toUpperCase(), t.kind === 'park' ? '#e07a12' : INK[t.level] || INK.blue, 2.2, 1, t.level === 'double' ? '◆◆ Experts only' : t.kind === 'glade' ? 'Through the trees' : t.level === 'black' ? '◆ Advanced' : ''); b.position.set(0, 1.9, -.07); g.add(b); return g; } })),
   ...lines.flatMap(l => [0, 1].map(top => ({ s: (top ? l.top.at(-1) : l.top[0]).z, x: (top ? l.top.at(-1) : l.top[0]).x, far: 700, make() {
-    const g = new THREE.Group(), c = Math.cos(l.way), e = Math.sin(l.way), k = top ? 7 : -7, s = this.s + c * k, x = this.x + e * k; g.position.set(x, course.ground(s, x), s); g.rotation.y = l.way; hut(g, 5.4, 4, 4.4, M(top ? '#8a2f22' : '#4d5b70')); const b = board(l.name.toUpperCase(), '#173a8f', 5, 1, top ? '' : 'Stop here to ride up'); b.position.set(0, 2.7, -2.25); g.add(b); const b2 = b.clone(); b2.rotation.y = 0; b2.position.z = 2.25; g.add(b2); return g; } })))];
+    const g = new THREE.Group(), c = Math.cos(l.way), e = Math.sin(l.way), k = top ? 2 : -7, w = top ? 11 : 0, s = this.s + c * k - e * w, x = this.x + e * k + c * w;/* beside the top, not where riders step off */ g.position.set(x, course.ground(s, x), s); g.rotation.y = l.way; hut(g, 5.4, 4, 4.4, M(top ? '#8a2f22' : '#4d5b70')); const b = board(l.name.toUpperCase(), '#173a8f', 5, 1, top ? '' : 'Stop here to ride up'); b.position.set(0, 2.7, -2.25); g.add(b); const b2 = b.clone(); b2.rotation.y = 0; b2.position.z = 2.25; g.add(b2); return g; } })))];
   { const l = lines.reduce((a, b) => b.top[0].y < a.top[0].y ? b : a); // the village stands below the lowest big lift
     props.push({ s: l.top[0].z, x: l.top[0].x, far: 950, make() { const g = new THREE.Group(), s = this.s + 52, x = this.x; g.position.set(x, course.ground(s, x), s); hut(g, 30, 9, 13, wood_); const glass = M('#ffdc94', { emissive: '#ffb347', emissiveIntensity: .55 }); for (let i = 0; i < 7; i++) for (const y of [2, 5.4]) box(2.5, 1.6, .12, glass, -12 + i * 4, y, -6.55, g); const b = board(course.decor.lodge + ' BASE', '#1c2433', 11, 1.4); b.position.set(0, 7.5, -6.7); g.add(b); return g; } }); }
 
@@ -98,8 +98,8 @@ export function makeRoam(course) {
   const away = (s0, x0, size) => Math.hypot(Math.max(s0 - here.s, 0, here.s - s0 - size), Math.max(x0 - here.x, 0, here.x - x0 - size)); // metres from you to a square
   // Squares of one size within `far`, nearest first.
   function around(size, far) {
-    const out = []; for (let i = Math.floor((here.s - far) / size); i <= (here.s + far) / size; i++) for (let j = Math.floor((here.x + side - far) / size); j <= (here.x + side + far) / size; j++) {
-      const s0 = i * size, x0 = j * size - side, a = away(s0, x0, size); if (a <= far && s0 >= 0 && x0 >= -side && s0 + 10 < course.length && x0 + 10 < side) out.push([i * 4096 + j, s0, x0, a, i, j]); } return out.sort((a, b) => a[3] - b[3]); }
+    const out = [], u = here.s + PAD, v = here.x + side + PAD; for (let i = Math.max(0, Math.floor((u - far) / size)); i <= (u + far) / size; i++) for (let j = Math.max(0, Math.floor((v - far) / size)); j <= (v + far) / size; j++) {
+      const s0 = i * size - PAD, x0 = j * size - side - PAD, a = away(s0, x0, size); if (a <= far && s0 + 10 < course.length + PAD && x0 + 10 < side + PAD) out.push([i * 4096 + j, s0, x0, a, i, j]); } return out.sort((a, b) => a[3] - b[3]); }
   const clear = (map, size, far) => { for (const [k, o] of map) if (away(o.s0, o.x0, size) > far) { map.delete(k); if (o.m.isGroup) { o.m.children.forEach(c => { c.geometry.dispose(); c.dispose?.(); }); o.m.removeFromParent(); } else drop(o.m); } };
   function keep(map, size, far, make, budget) { let n = 0; for (const [k, s0, x0, , i, j] of around(size, far)) if (!map.has(k)) { if (n >= budget) break; n++; map.set(k, { m: make(s0, x0), s0, x0, i, j }); } return n; }
   let covered = '';

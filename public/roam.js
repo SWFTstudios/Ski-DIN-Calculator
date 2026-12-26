@@ -3,20 +3,24 @@
    a rider carries `base`, the way down from where they are, and steers to either side of it. On a trail that is along the trail, in the trees
    it is straight down the hill. The data comes from tools/roam.py. */
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+const mix=(a,b,t)=>a+(b-a)*t;
 const round=a=>a-2*Math.PI*Math.round(a/(2*Math.PI));
 // The same trees and side hits on every phone, so friends dodge the same ones: whole numbers only.
 const roll=(i,j,k=0)=>{let h=Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(k,1274126177)|0;h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296;};
 export const CELL=6;              // metres: at most one tree stands in each square this size
+export const PAD=960, RIM=90;    // metres of made-up mountain drawn past the survey so its end is never seen, and how far inside it riders are turned back
 const BIN=48, WILD=new Set(['glade','bowl','mogul']);
 const TRUNK=.34, REACH=16;        // how thick a tree is to run into, and how far from a trail its direction still counts
 
 export function openCourse(run,d,{survey,jump,bump}){
-  const real=survey(d), length=(d.rows-1)*d.step, side=(d.cols-1)*d.step/2, ground=(s,x)=>real.at(s,0,x);
+  const real=survey(d), length=(d.rows-1)*d.step, side=(d.cols-1)*d.step/2, 
+    // Past the survey the hill carries on the way it was going: the last stretch turned over, and flattening out further away.
+    ground=(s,x)=>{const a=clamp(s,0,length), b=clamp(x,-side,side), y=real.at(a,0,b);if(a===s&&b===x)return y;const rise=y-real.at(clamp(2*a-s,0,length),0,clamp(2*b-x,-side,side));return y+rise/(1+Math.abs(rise)/260);};
   /* ---------- trees ---------- */
   const wide=Math.ceil(d.cols/2)*2, cover=new Uint8Array(d.rows*wide);
   for(let i=0;i<d.trees.length;i++){const c=d.trees.charCodeAt(i), v=c>92?c-36:c-35;cover[i*2]=v/9|0;cover[i*2+1]=v%9;}
   // How much of the ground here is under trees, 0 to 1.
-  const woods=(s,x)=>{const a=clamp(s/d.step,0,d.rows-1.001), b=clamp((x-d.x0)/d.step,0,d.cols-1.001), i=a|0, j=b|0, u=a-i, v=b-j, at=(i,j)=>cover[i*wide+j];
+  const woods=(s,x)=>{s=2*clamp(s,0,length)-s;x=2*clamp(x,-side,side)-x;const a=clamp(s/d.step,0,d.rows-1.001), b=clamp((x-d.x0)/d.step,0,d.cols-1.001), i=a|0, j=b|0, u=a-i, v=b-j, at=(i,j)=>cover[i*wide+j];
     return ((at(i,j)*(1-v)+at(i,j+1)*v)*(1-u)+(at(i+1,j)*(1-v)+at(i+1,j+1)*v)*u)/8;};
 
   /* ---------- trails ---------- */
@@ -78,10 +82,10 @@ export function openCourse(run,d,{survey,jump,bump}){
   const kicker=(s,x)=>{for(const h of lumps.get(key(s,x))||NONE){const a=s-h.s, b=x-h.x, u=a*h.c+b*h.n;if(u>-24&&u<=h.lip&&Math.abs(b*h.c-a*h.n)<h.width/2+.4)return {left:h.lip-u,on:u>h.lip*.35,h};}return null;};
 
   /* ---------- where each tree stands ---------- */
-  const N=Math.ceil(length/CELL)+1, W=Math.ceil(side*2/CELL)+1, known=new Uint8Array(N*W);
+  const M=PAD/CELL, N=Math.ceil(length/CELL)+1+M, W=Math.ceil(side*2/CELL)+1+M, known=new Uint8Array((N+M)*(W+M));
   // The tree in one square, or null.
   const tree=(i,j)=>{
-    if(i<0||j<0||i>=N||j>=W)return null;const at=i*W+j;if(known[at]===1)return null;
+    if(i<-M||j<-M||i>=N||j>=W)return null;const at=(i+M)*(W+M)+j+M;if(known[at]===1)return null;
     const s=(i+.5+(roll(i,j,1)-.5)*.62)*CELL, x=(j+.5+(roll(i,j,2)-.5)*.62)*CELL-side;
     if(!known[at]){
       const c=woods(s,x);let yes=c>.1&&roll(i,j,3)<Math.min(.93,c*1.2);
@@ -110,6 +114,9 @@ export function openCourse(run,d,{survey,jump,bump}){
     let c=Math.cos(going)*.03, e=Math.sin(going)*.03;const w=n?1-ease(n.edge/REACH):0;
     if(steep>.02){const k=(1-w)*Math.min(1,steep/.12);c-=k*a/steep;e-=k*b/steep;}
     if(w){const to=bearing(n);c+=w*Math.cos(to);e+=w*Math.sin(to);}
+    // Close to where the map ends, down never leads out: it swings along the edge and a little back in.
+    const back=(v,gap)=>{const k=1-ease((gap-RIM)/110);return Math.max(v,mix(v,.35,k));};
+    c=back(c,s);c=-back(-c,length-s);e=back(e,x+side);e=-back(-e,side-x);
     return going+round(Math.atan2(e,c)-going);
   };
   /* The rest of the game asks about a place by `s` alone: how steep, how high. Here that means along `base` from the rider it was last asked for. */
@@ -123,7 +130,7 @@ export function openCourse(run,d,{survey,jump,bump}){
   const m=d.map, onMap=(s,x)=>{const [a,b]=m.down;return [m.origin[0]+s*a-x*b,m.tall-(m.origin[1]+s*b+x*a)];};
   return {open:true,real:true,decor:run.decor,length,finish:length+1e3,wide:side,legs:[],features:[],rails:[],pipes:[],roughness:()=>.55,
     at,here:()=>me,base,pitch:s=>(base(s+.4)-base(s-.4))/.8,centre:()=>0,bend:()=>Math.tan(me.base),turned:()=>me.base,curve:()=>0,half:()=>side,
-    room:(s,x)=>clamp(x,-side+20,side-20),height,ground,snow:soft,railY:()=>0,woods,near,down,tree,block,kicker,lump,trails,lifts,hits,spots,start,onMap,
+    span:[RIM,length-RIM],room:(s,x)=>clamp(x,RIM-side,side-RIM),height,ground,snow:soft,railY:()=>0,woods,near,down,tree,block,kicker,lump,trails,lifts,hits,spots,start,onMap,
     // `on` is the trail you were on: where two meet you stay on it until you really leave it.
     onTrail:(s,x,on=-1)=>{const n=near(s,x);if(!n||n.edge>=0)return null;return trails[on]&&n.t.n!==on&&near(s,x,null,false,on)?.edge<3?trails[on]:n.t.title?n.t:null;},
     around:(s,x,far)=>{const out=[], i=Math.floor(s/CELL), j=Math.floor((x+side)/CELL), m=Math.ceil(far/CELL);for(let a=-m;a<=m;a++)for(let b=-m;b<=m;b++){const o=tree(i+a,j+b);if(o)out.push(o);}for(const o of posts.get(key(s,x))||NONE)out.push(o);return out;},

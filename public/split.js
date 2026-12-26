@@ -118,7 +118,7 @@ export function makeSplit(w){
         film(q,real,wide/high);
         // Nobody blocks the view, and only you see out of your own helmet.
         people.forEach((o,k)=>{o.r.root.visible=shown[k]&&(o.r===q.r||o.r.root.position.distanceTo(q.cam.position)>2.4);});
-        const inside=q.view==='eye';q.r.inside(inside);if(inside)q.r.helmetArms(q.cam);
+        const inside=q.view==='eye';q.r.inside(inside);
         mountain.update(q.p.s,i?0:dt);w.surround(q.cam,q.r.root.getWorldPosition(feet),q.p,i?0:dt);
         gl.setViewport(left,H-top-high,wide,high);gl.setScissor(left,H-top-high,wide,high);gl.render(scene,q.cam);
         if(inside)q.r.inside(false);

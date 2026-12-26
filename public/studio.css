@@ -45,7 +45,7 @@ button:disabled:is(#v-replay *){opacity:.4;cursor:default}
 #stLine .marks{position:absolute;inset:0 0 auto;height:20px}
 #stLine .flag{position:absolute;top:1px;margin-left:-4px;padding:0 6px 0 13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-style:normal;font-size:12px;font-weight:600;line-height:18px;color:var(--soft)}
 #stLine .flag::before{content:"";position:absolute;left:0;top:5px;width:8px;height:8px;border-radius:50%;background:var(--key)}#stLine .flag.bare{color:transparent}
-#stLine .key{position:absolute;top:calc(20px + var(--clip)/2 - 5px);z-index:3;width:10px;height:10px;margin-left:-5px;rotate:45deg;border:1.5px solid #0b0e0f;border-radius:1px;background:#ceff29;pointer-events:none}
+#stLine .key{position:absolute;top:calc(20px + var(--clip)/2 - 5px);z-index:3;width:10px;height:10px;margin-left:-5px;rotate:45deg;border:1.5px solid #0b0e0f;border-radius:1px;background:var(--acc);pointer-events:none}
 #stLine .film{position:absolute;top:20px;left:0;height:var(--clip)}
 #stLine .film span{position:absolute;top:0;height:100%;overflow:hidden;border-radius:5px;background:#2c3439;color:#fff}
 #stLine .film em{position:absolute;inset:0;display:flex}#stLine .film em i{flex:none;height:100%;background:center/cover}
@@ -54,7 +54,7 @@ button:disabled:is(#v-replay *){opacity:.4;cursor:default}
 #stLine .film .lifted{z-index:5;opacity:.88;box-shadow:0 8px 24px #000a;cursor:grabbing}#stLine.sorting :is(.grip,.hits,.head,.marks){visibility:hidden}
 #stLine .drop{position:absolute;top:14px;height:calc(var(--clip) + 12px);width:4px;border-radius:2px;background:var(--key)}#stLine .drop[hidden]{display:none}
 #stLine .hits{position:absolute;top:calc(20px + var(--clip) - 7px);left:0}
-#stLine .hits i{position:absolute;box-sizing:border-box;min-width:24px;width:max(24px,var(--long));height:24px;padding:0 6px;overflow:hidden;white-space:nowrap;border:1.5px solid #0b0e0f;border-radius:4px;background:#ceff29;color:#0b0e0f;font-style:normal;font-size:11px;font-weight:700;line-height:21px;cursor:grab}
+#stLine .hits i{position:absolute;box-sizing:border-box;min-width:24px;width:max(24px,var(--long));height:24px;padding:0 6px;overflow:hidden;white-space:nowrap;border:1.5px solid #0b0e0f;border-radius:4px;background:var(--acc);color:var(--onacc);font-style:normal;font-size:11px;font-weight:700;line-height:21px;cursor:grab}
 #stLine .head{width:3px;margin-left:-1.5px;border-radius:2px;background:#ff4b33;pointer-events:none;z-index:4;box-shadow:0 0 0 1px #0b0e0f66}
 #stLine .head::before{content:"";position:absolute;top:0;left:-5px;width:13px;height:13px;border-radius:50%;background:inherit}
 #stLine .grip{position:absolute;z-index:3;top:20px;height:var(--clip);width:30px;margin-left:-15px;cursor:ew-resize}

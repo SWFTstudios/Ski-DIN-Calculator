@@ -72,7 +72,7 @@ export function makeFar(gl) {
         vec2 a=q.xz/(y+.2);float glow=0.,top=0.;
         for(int i=0;i<2;i++){float k=float(i),b=a.y-2.35-1.0*k-1.5*(n(vec2(a.x*.5+time*.012+k*9.,time*.008))-.5)-.5*(n(vec2(a.x*1.7-time*.02,k*5.))-.5);
           float ray=.55+.45*n(vec2(a.x*9.+time*.05,k+time*.03)),edge=smoothstep(.10,-.04,b)*exp(min(b,0.)*1.5);glow+=edge*ray*(1.-.45*k);top+=edge*smoothstep(-.35,-1.3,b);}
-        float seen=smoothstep(.03,.12,y)*(.35+.65*n(vec2(a.x*.6+4.,time*.015)));c+=(vec3(.10,.62,.36)*glow+vec3(.22,.08,.36)*top)*seen*.95;
+        float seen=smoothstep(.03,.12,y)*(.35+.65*n(vec2(a.x*.6+4.,time*.015)));c+=(vec3(.10,.62,.36)*glow+vec3(.22,.08,.36)*top)*seen*.95*step(1.5,night); // 2 is a night in the far north, 1 is anywhere else
         // The same far hills as by day, a fraction as tall, which is about what there is around Kuusamo.
         float e=degrees(asin(q.y));vec4 m=texture2D(pano,vec2(atan(q.x,q.z)/6.2831853,clamp(((e>0.?e*4.5:e)-(${LOW}.))/${HIGH - LOW}.,.002,.998)));
         c=mix(c,m.rgb/max(m.a,.001)*vec3(.15,.20,.34)+vec3(.012,.02,.045),m.a);
@@ -344,7 +344,7 @@ for (const o of decor.signs) sign(...o);
   if(!decor.indoor){ const cols = ['#d6371f', '#1b46d1', '#f2b21d', '#23a36b', '#ffffff', '#1c2433'].map(c => M(c)); for (let i = 0; i < 26; i++) { const s = course.finish + 40 + 44 * R(), x = (R() < .5 ? -1 : 1) * (9 + 20 * R()), g = place(s, x), tall = 1.5 + .35 * R(), c = cols[R() * 6 | 0]; g.rotation.y = R() * 6; const b = new THREE.Mesh(new THREE.CapsuleGeometry(.2, tall * .28, 3, 8), c); b.position.y = tall * .66; b.castShadow = true; const l = new THREE.Mesh(new THREE.CapsuleGeometry(.14, tall * .36, 3, 8), cols[5]); l.position.y = tall * .28; const h = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), cols[R() * 6 | 0]); h.position.y = tall * .95; g.add(b, l, h); } }
 
   let clock = 0;
-  return { group: all, ground: (s, x) => ground(s, x) + cover(course.snow(s, x), s, x), tint: decor.night ? glow : null, see, night: !!decor.night, hall: !!hall, lamp, dispose() { all.removeFromParent();
+  return { group: all, ground: (s, x) => ground(s, x) + cover(course.snow(s, x), s, x), tint: decor.night ? glow : null, see, night: decor.night ? decor.laden ? 2 : 1 : 0, hall: !!hall, lamp, dispose() { all.removeFromParent();
     hall?.dispose(); all.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); }, build(from, to, rough) { for (const c of chunks) if (c.a < to && c.a + LONG > from) { if (!rough) c.fine ||= add(chunk(c.a, c.a + LONG, .5, .7)); c.coarse ||= add(chunk(c.a, c.a + LONG, 2.5, 3.2)); } },
     // `back` is how far up the hill behind you the snow has to be there. Only a camera looking back up needs more than a little.
     update(s, dt, back = LONG + 60) {

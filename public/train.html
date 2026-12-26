@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Train with STEEZ! | For athletes and coaches</title>
+<meta name="description" content="How STEEZ! works as a training simulator: compare a rider with the model, read your speed, set it to your own measurements and see the jump from your own eye height.">
+<meta name="theme-color" content="#0b0e0f"><link rel="icon" type="image/svg+xml" href="/media/mark.svg"><link rel="icon" type="image/png" sizes="96x96" href="favicon.png"><link rel="apple-touch-icon" href="icon.png">
+<meta property="og:title" content="Train like an Olympian. In your bedroom."><meta property="og:description" content="STEEZ! as a training simulator for athletes and coaches."><meta property="og:type" content="website"><meta property="og:image" content="https://ski-din-calculator.elombe.workers.dev/media/thumb.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&family=Barlow+Condensed:ital,wght@1,800&family=Caveat+Brush&display=swap">
+<link rel="stylesheet" href="bar.css"><script src="bar.js"></script><link rel="stylesheet" href="home.css">
+</head><body class="page">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="0 0 461 119"><g fill="currentColor" transform="translate(29 2) skewX(-14)"><path d="M1 75H33V87Q33 93 41 93T49 86Q49 80 42 77L15 62Q1 54 1 34Q1 0 43 0Q82 0 82 32V39H50V30Q50 23 42 23T34 30Q34 35 41 39L68 54Q82 62 82 81Q82 115 40 115Q1 115 1 85Z"/><path d="M78 2H160V30H137V113H102V30H78Z"/><path d="M163 2H233V29H197V44H229V70H197V86H233V113H163Z"/><path d="M237 2H307V29H271V44H303V70H271V86H307V113H237Z"/><path d="M311 2H389V26L350 86H389V113H310V89L349 29H311Z"/><path d="M393 2H430L425 78H397ZM395 83H426V113H395Z"/></g></symbol></svg>
+<a class="skip" href="#train">Skip to the comparison</a>
+<app-bar></app-bar>
+<header id="top"><a href="/" class="logo" aria-label="STEEZ! home"><svg aria-hidden="true"><use href="#logo"/></svg></a>
+<a class="btn" href="/play#ride"><span data-play>Play now</span></a></header>
+<main>
+<section class="open"><img src="/media/still-wide.webp" alt="In the game: a skier holds a grab in mid-air at night, under the northern lights" width="1280" height="720" fetchpriority="high"><div><p class="pen">For athletes and coaches</p><h1>Train like an Olympian. In your bedroom.</h1><p>That’s where this is going. Here’s what already works, and what comes next.</p></div></section>
+<section id="train" class="dark"><div class="intro"><div><p class="pen">Move for move</p><h2>See what the model does that you don’t.</h2></div>
+  <p>Next up: upload your own clip and watch it beside the model, matched moment for moment. Here’s a preview. Drag to the landing and watch the knees.</p></div>
+  <div class="versus">
+    <div class="pair"><figure><canvas id="mine" width="600" height="640" role="img" aria-label="The athlete at this moment of the trick, with lines drawn along the body"></canvas><figcaption><b>Athlete</b><span id="mineKnee"></span></figcaption></figure>
+    <figure><canvas id="ours" width="600" height="640" role="img" aria-label="The model at the same moment, with the same lines"></canvas><figcaption><b>Model</b><span id="oursKnee"></span></figcaption></figure></div>
+    <div class="read"><p class="label" id="when"></p><p class="gap" id="gap"></p><p id="note"></p>
+      <label for="both">Move both riders</label><input type="range" id="both" min="0" max="23" value="20"><button class="plain" id="lines" aria-pressed="true">Hide the lines</button>
+      <p class="small">An example, not a real athlete: both riders are from the game, and the angles are measured on them.</p></div>
+  </div>
+  <dl class="stages"><div><dt>In the game now</dt><dd>Film one landing from the side and mark it in three frames. Your rider then soaks up landings with your timing, and the clip never leaves your device.</dd></div><div class="soon"><dt>Coming next</dt><dd>Upload a whole trick from your own camera and compare it with the model from takeoff to ride-out.</dd></div></dl>
+  <div class="who"><div><h3>If you ride</h3><p>Go through the trick as often as you like before you try it on snow: where to look, when to pop, when to let go of the grab. Then watch your run back from any side, in slow motion.</p><a class="btn" href="/play#ride"><span>Start training</span></a></div>
+    <div><h3>If you coach</h3><p>Stop the model at any moment and point at what matters. Send an athlete one trick with a link, then meet on the same mountain, up to eight of you at a time, wherever everyone is.</p><a class="btn" href="/play#tricks"><span>Open the trick library</span></a></div></div></section>
+
+<section id="speed" class="light"><div class="intro"><h2>Speed decides.</h2>
+  <p>One jump, an 18 metre table. Change your speed and see where you come down. These landings come from the same physics you ride with, so the feel you build here is about reading speed, not mashing buttons.</p></div>
+  <div class="jump"><svg id="arc" viewBox="-17 -7 92 28" role="img" aria-labelledby="verdict"><path id="snow"/><path id="ghosts"/><path id="flight"/><g id="spot"><circle r=".85"/></g></svg>
+    <div class="dial"><label for="kmh">Speed at the lip</label><output id="speedOut" for="kmh"></output><input type="range" id="kmh"></div>
+    <div class="result" aria-live="polite"><p class="verdict" id="verdict"></p><p id="why"></p></div>
+    <dl class="facts"><div><dt>Distance</dt><dd id="far"></dd></div><div><dt>In the air</dt><dd id="air"></dd></div><div><dt>Hits like a drop of</dt><dd id="fall"></dd></div></dl></div>
+  <p class="aside">The rest is built the same way. The superpipe has 6.7 m walls cut to the FIS rules, rails are the lengths real parks use, and the way riders carve was modeled on footage of real ones.</p></section>
+
+<section id="pov" class="dark"><div class="intro"><h2>Through your own eyes.</h2>
+  <p>First person puts you at your rider’s eye height, and that changes what you see. Same jump, same spot on the run-in: grow a little and the landing comes into view sooner.</p></div>
+  <div class="goggles"><img id="sight" src="/media/eyes-175.webp" alt="In the game: the view down the run-in of a jump from a rider’s own eyes" width="1600" height="900" loading="lazy"><svg viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"><path fill-rule="evenodd" d="M-5-5H1605V905H-5ZM210 40C480 4 1120 4 1390 40C1530 60 1580 170 1580 380C1580 660 1500 850 1270 866C1110 876 1010 850 930 770C880 720 840 690 800 690C760 690 720 720 670 770C590 850 490 876 330 866C100 850 20 660 20 380C20 170 70 60 210 40Z"/></svg></div>
+  <div class="tallness"><label for="tall">Your height</label><output id="tallOut" for="tall"></output><input type="range" id="tall" min="0" max="4" value="2"></div>
+  <dl class="stages"><div><dt>In the game now</dt><dd>Ride in first person at the height you enter, with or without goggles.</dd></div><div class="soon"><dt>Coming next</dt><dd>A VR headset set to your own eye line and your glasses or lens prescription, so the mountain looks the way it does when you stand on it.</dd></div></dl></section>
+
+<section id="fit" class="light"><div class="sized"><figure id="fitted"><img id="fitPic" src="/media/fit-ski.webp" alt="In the game: a skier standing on the snow, with lines marking height, eye line and equipment" width="900" height="1100" loading="lazy"><svg id="tape" viewBox="0 0 900 1100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg></figure>
+  <div><h2>Built to your measure.</h2><p>A trick feels different on a taller rider, a longer ski or a wider stance. So the rider should be you.</p>
+  <div class="tabs" role="group" aria-label="Your equipment"><button data-fit="ski" aria-pressed="true">Ski</button><button data-fit="board" aria-pressed="false">Snowboard</button></div>
+  <dl class="stages"><div><dt>In the game now</dt><dd id="fitNow"></dd></div><div class="soon"><dt>Coming next</dt><dd id="fitNext"></dd></div></dl>
+  <h3>Then, how you move.</h3><p>The plan is two cameras in your room. You stretch, squat and jump, and they pick up your stance and your full range of motion, so the simulator knows how you move and what you can already do.</p></div></div></section>
+
+<section id="hills" class="dark"><div class="intro"><h2>Real hills, true scale.</h2>
+  <p>These runs sit on measured ground, so the length, the drop and the steep bits are where the mountain put them. We added our own jumps and rails.</p></div>
+  <div class="hills"><svg id="map" viewBox="-60 -40 5160 720" role="img" aria-label="Side view of five runs, all drawn to the same scale"></svg><div id="runs" role="group" aria-label="Runs"></div></div>
+  <p class="aside">Also in the game: all 38 slopes at Ruka under floodlights, 114 trails and snowparks at Tremblant, and Superstar at Killington.</p></section>
+
+<section id="faq" class="dark"><h2>Fair questions.</h2><div>
+  <details><summary>Will this help me on snow?</summary><p>It helps you study. You can rehearse the order of a trick, where to look and when to let go of a grab, and get a feel for how speed changes a jump. Landing it here doesn’t mean you’re ready to do it on snow. Start small, wear a helmet, and learn new tricks with a coach or instructor.</p></details>
+  <details><summary>I’m a coach. What can I use today?</summary><p>The trick library, the frame-by-frame model, shared rides, replays and the landing timing tool all work now. Comparing a full video with the model, motion capture and VR are still to come. Use it next to your coaching on snow, not instead of it.</p></details>
+  <details><summary>Which mountains are real?</summary><p>Runs at Tremblant, Park City, Killington, Breckenridge and Ruka use measured ground. The jumps and rails on them are ours. STEEZ! isn’t made by or connected to any of these resorts.</p></details>
+</div></section>
+<section class="last"><h2>Drop in.</h2><a class="btn big" href="/play#ride"><span data-play>Play now</span></a></section>
+</main>
+<footer><a href="/" class="logo" aria-label="STEEZ! home"><svg aria-hidden="true"><use href="#logo"/></svg></a><p><a href="#train">Compare</a><a href="#speed">Speed</a><a href="#pov">Eyes</a><a href="#fit">Fit</a><a href="#hills">Mountains</a></p><p><a href="/play#tricks">Trick library</a><a href="/gear.html">Ski DIN calculator</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></p><p class="small">Trail lines © OpenStreetMap contributors. Terrain: USGS, Natural Resources Canada (Open Government Licence – Canada), ArcticDEM by the Polar Geospatial Center (CC BY 4.0).</p></footer>
+<script src="homejump.js"></script><script src="homecoach.js"></script><script src="homedata.js"></script><script src="train.js"></script>
+</body></html>

@@ -568,6 +568,11 @@ function makeStudio(app){
   }
   const shotName=o=>{const s=ACTIONCAM.clean(o);return [ACTIONCAM.CAMERAS[s.camera].name,ACTIONCAM.lensName(s.camera,s.lens),ACTIONCAM.MOUNTS[s.mount].name].join(' · ');};
   let shown=-1;
+  // Never swap the buttons under a finger: a button that is gone when you let go gets no click.
+  let pressing=false;
+  root.addEventListener('pointerdown',()=>{pressing=true;},true);root.addEventListener('click',()=>{pressing=false;},true);
+  for(const k of ['pointerup','pointercancel'])addEventListener(k,()=>setTimeout(()=>{pressing=false;},80));
+  addEventListener('pointermove',e=>{if(!e.buttons)pressing=false;},{passive:true}); // a list that opened may keep the pointerup to itself
   function options(){
     const held=root.contains(document.activeElement)&&document.activeElement.closest('.tray')?document.activeElement:null, mark=held&&(held.id?'#'+held.id:[...held.attributes].filter(a=>/^data-/.test(a.name)&&!['data-pic','data-sure'].includes(a.name)).map(a=>`[${a.name}="${a.value}"]`).join(''));
     const i=here().i, c=edit.clips[i], fresh=shown!==i, kept={};shown=i;
@@ -749,7 +754,7 @@ function makeStudio(app){
     line.tick();if($('stTime').textContent!==text)$('stTime').textContent=text;
     const bar=$('stLine');bar.setAttribute('aria-valuemax',sum.toFixed(1));bar.setAttribute('aria-valuenow',t.toFixed(1));bar.setAttribute('aria-valuetext',text);
     const h=under(), un=$('stUnhit'), word=h?'Remove '+LOOKS.HITS[h.kind].name.toLowerCase():'';if(un&&un.textContent!==word){un.textContent=word;un.hidden=!h;}
-    if(!line.busy&&here().i!==shown&&$('stTitle')!==document.activeElement)options();
+    if(!pressing&&!line.busy&&here().i!==shown&&$('stTitle')!==document.activeElement)options();
     dials();if(role==='moves'&&!wantMap)wantMap=setTimeout(()=>{wantMap=0;if(take)drawMap();},playing?120:0);
   }
   function fit(){const [,w,h]=EDIT.SHAPES[edit.shape];$('stage').style.setProperty('--ar',w/h);line?.films();}
