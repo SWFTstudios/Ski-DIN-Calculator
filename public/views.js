@@ -313,9 +313,9 @@ export function makeLens(gl){
       }
       gl.getDrawingBufferSize(size);
       // The full picture needs room for light brighter than white.
-      const deep=!!level;if(target&&target.deep!==deep){target.depthTexture.dispose();target.dispose();target=null;}
+      const deep=level;if(target&&target.deep!==deep){target.depthTexture.dispose();target.dispose();target=null;}
       if(!target){
-        target=new T.WebGLRenderTarget(size.x,size.y,{samples:Math.min(deep?4:2,gl.capabilities.maxSamples),...deep?{type:T.HalfFloatType}:{colorSpace:T.SRGBColorSpace},depthTexture:new T.DepthTexture(size.x,size.y,T.UnsignedIntType)});
+        target=new T.WebGLRenderTarget(size.x,size.y,{samples:Math.min(level>1?4:2,gl.capabilities.maxSamples),...deep?{type:T.HalfFloatType}:{colorSpace:T.SRGBColorSpace},depthTexture:new T.DepthTexture(size.x,size.y,T.UnsignedIntType)});
       }
       target.deep=deep;target.setSize(size.x,size.y);
       gl.setRenderTarget(target);gl.render(scene,cam);gl.setRenderTarget(null);

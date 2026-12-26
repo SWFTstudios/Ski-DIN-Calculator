@@ -5,8 +5,8 @@ const ride=(p,ms,seconds,calm=false)=>{for(let t=0;t<seconds*1000;t+=ms)p.frame(
 test('The first guess fits the device',()=>{
   const at=(gpu,o)=>guess({gpu,...o});
   assert.equal(at('ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)'),4);
-  assert.equal(at('ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)'),TOP);
-  assert.equal(at('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)'),TOP);
+  assert.equal(at('ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)'),5);
+  assert.equal(at('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)'),5);
   assert.equal(at('Apple GPU'),4);assert.equal(at('Apple GPU',{phone:true}),PLAIN);
   assert.equal(at('ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)'),PLAIN);
   assert.equal(at('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device))'),1);assert.equal(at('Apple M1',{memory:4}),PLAIN);assert.equal(guess(),PLAIN);

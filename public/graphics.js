@@ -1,14 +1,16 @@
-/* How richly to draw. Six steps, from a plain picture any old phone can keep up with to the full one for a strong computer.
+/* How richly to draw. Seven steps, from a plain picture any old phone can keep up with to the full one for a strong computer.
    `guess` picks the first step from what the browser says about the device. After that only the measured frame rate counts, so a hot laptop,
    a TV with four times the pixels or a screen shared over the air all end up on a step that runs smoothly. */
 export const STEPS=[
+  // Pixels cost the most: on an M3 MacBook, High at 1.8 million takes no longer than the plain picture did at 2.4 million. So each step has a budget.
   // sharp: most pixels per point of the screen. most: most pixels in all. shade: shadow picture size, and how far out it reaches in metres. rich: soft contact shadows, glare and fine snow. firs: how far out the trees are solid.
-  {name:'Lightest',sharp:.75,most:12e5,shade:0,reach:24,rich:0,firs:0},
-  {name:'Light',sharp:1,most:25e5,shade:0,reach:24,rich:0,firs:0},
-  {name:'Medium',sharp:1,most:37e5,shade:1024,reach:24,rich:0,firs:0},
-  {name:'Standard',sharp:1.75,most:6e6,shade:1024,reach:24,rich:0,firs:0},
-  {name:'High',sharp:1.5,most:42e5,shade:2048,reach:44,rich:1,firs:42},
-  {name:'Full',sharp:2,most:8e6,shade:4096,reach:80,rich:2,firs:75}
+  {name:'Lightest',sharp:.75,most:9e5,shade:0,reach:24,rich:0,firs:0},
+  {name:'Light',sharp:1,most:14e5,shade:0,reach:24,rich:0,firs:0},
+  {name:'Medium',sharp:1,most:16e5,shade:1024,reach:24,rich:0,firs:0},
+  {name:'Standard',sharp:1.75,most:21e5,shade:1024,reach:24,rich:0,firs:0},
+  {name:'High',sharp:1.75,most:18e5,shade:2048,reach:44,rich:1,firs:42},
+  {name:'Very high',sharp:2,most:3e6,shade:2048,reach:44,rich:1,firs:55},
+  {name:'Full',sharp:2,most:5e6,shade:4096,reach:80,rich:2,firs:75}
 ];
 export const PLAIN=3, TOP=STEPS.length-1;
 // What a player can pick in the menu. Each is a floor and a ceiling for the steps.
@@ -18,7 +20,7 @@ export const CHOICES={auto:[0,TOP],best:[4,TOP],light:[0,2]};
 export function guess({gpu='',phone=false,memory=8,cores=8}={}){
   if(/swiftshader|llvmpipe|software|basic render/i.test(gpu))return 1;
   if(phone||memory<=4||cores<=2)return PLAIN;
-  if(/Apple M\d+ (Pro|Max|Ultra)|\bRTX\b|Radeon (RX|Pro) ?\d{4}|\bArc\b.*[AB]\d{3}/i.test(gpu))return TOP;
+  if(/Apple M\d+ (Pro|Max|Ultra)|\bRTX\b|Radeon (RX|Pro) ?\d{4}|\bArc\b.*[AB]\d{3}/i.test(gpu))return 5;
   if(/Apple M\d|Apple GPU|\bGTX\b|GeForce|Radeon (RX|Pro)/i.test(gpu))return 4;
   return PLAIN; // shared graphics in most laptops: the plain picture first, and up from there if it runs well
 }
