@@ -258,7 +258,7 @@ export function makeRider(o) {
   if (over && cowled && !hooded) solid(over, head, mats.cowl = gear({ side: THREE.DoubleSide }));
   // The neck as you see it from your own eyes, when the head and collar around it are not drawn.
   const neck_ = new THREE.SphereGeometry(1, 20, 14); neck_.scale(.105 * H, .03 * H, .09 * H); neck_.translate(0, L.torso - .01 * H, .004 * H);
-  const scarf = solid(neck_, torso, mats.scarf = new THREE.MeshStandardMaterial({ color: new THREE.Color(C.jacket).multiplyScalar(.62), roughness: 1, side: THREE.DoubleSide, shadowSide: THREE.BackSide })); scarf.visible = false;
+  const scarf = solid(neck_, torso, mats.scarf = new THREE.MeshStandardMaterial({ color: new THREE.Color(C.jacket).multiplyScalar(.62), roughness: 1, side: THREE.DoubleSide, shadowSide: THREE.BackSide })); scarf.position.y = -.02 * H; scarf.visible = false; // under the chin, out of the view down at the hands
   if (!draped) (glow.shoulders ||= []).push(solid(hood(H, L.torso / H, C), torso, mats.hood = gear({ side: THREE.DoubleSide })).material);
   // what they carry: some of it fixed to the chest or hat, some of it swinging behind
   const load = C.extras.length && !o.base ? extras(H, L.torso / H, { ...C, draped }, skin) : {}, carried = [], swing = new THREE.Group(); swing.position.set(0, L.torso + .02 * H, -.118 * H * Math.sqrt(g) * own_.chest); torso.add(swing); const wagger = new THREE.Group(); wagger.position.set(.012 * H, -.055 * H, -.115 * H * g * own_.hips); bones[0].add(wagger);
@@ -490,7 +490,7 @@ export function makeRider(o) {
         to.lerp(near ? at(s * (R.sh + (.055 + .1 * flap) * H), L.torso * (.02 + .3 * flap * flap), (-.13 + sway_) * H) : at(s * (R.sh + (.075 + .1 * flap) * H), L.torso * (.12 + .3 * flap * flap), (.12 + sway_) * H), back_ * .94 * (1 - out));
       }
       // A hanging arm points at the ground, not along the back, however far the rider is folded over.
-      if (p.hang) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * ((board && s === front ? .05 : .09) + .25 * (p.spread || 0)) * H, (-.272 + .16 * (p.spread || 0)) * H, (!board ? .07 + s * .02 : s === front ? .06 : .015) * H)), p.hang);
+      if (p.hang) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * ((board && s === front ? .05 : .09) + .25 * (p.spread || 0)) * H, (-.28 + .16 * (p.spread || 0)) * H, (!board ? .07 + s * .02 : s === front ? .06 : .015) * H)), p.hang);
       if (p.drape || p.sweep) {
         const bias = s * (p.drape || 0), sweep = s * (p.sweep || 0);
         to.y += H * (.075 * bias - .034 * sweep);
@@ -499,7 +499,7 @@ export function makeRider(o) {
       }
       // Hands in a carve, measured from the shoulder. `ready` carries poles in front, `loose` has none to carry, `glide` is a snowboarder's.
       const tiltS = Math.sin(p.slope || 0), tiltC = Math.cos(p.slope || 0), carving = (n, x, y, z) => { if (n > .001) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set((s * x * tiltC - y * tiltS) * H, (y * tiltC + s * x * tiltS) * H, z * H)), n); }, inside = s * (p.turnSide || 0);
-      carving(p.ready || 0, .175, -.15, .1 + .03 * inside);
+      carving(p.ready || 0, .175, -.17, .1 + .03 * inside);
       carving(p.loose || 0, .14 - .01 * inside, -.2 - .015 * inside, .07 - .07 * inside);
       if (board && p.glide) lead > 0 ? carving(p.glide, .19, -.14, .06) : toe > 0 ? carving(p.glide, .11, -.2, .1) : carving(p.glide, .19, -.13, -.02);
       if (p.throw) { to.y += s * p.throw * .13 * H; to.x += s * .03 * H * Math.abs(p.throw); to.z -= s * p.throw * .06 * H; }
