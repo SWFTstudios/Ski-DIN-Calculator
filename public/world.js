@@ -521,7 +521,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if (demo) demo.elevation = Math.max(.03,Math.min(1.53,demo.elevation + dy*.009));
     }
     px = e.clientX; py = e.clientY; if (!running) once(); }
-    else { gaze.drag = true; gaze.turn(dx * (eyeish() ? .004 : -.006), (e.clientY - py) * (eyeish() ? .004 : .005), eyeish() && !P.foot); px = e.clientX; py = e.clientY; if (!running) once(); } });
+    else { gaze.drag = true; gaze.swipe(dx, e.clientY - py, eyeish(), P.foot); px = e.clientX; py = e.clientY; if (!running) once(); } });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => canvas.addEventListener(n, e => { if (e.pointerId !== finger) return; finger = px = null; orbit.drag = gaze.drag = false; }));
 
   return {
@@ -553,6 +553,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     },
     shoot(seconds) { draw(seconds); return cut; }, size(w, h) { forced = w ? [w, h] : null; size(); },
     look(x, y) { gaze.x = x; gaze.y = y; },
+    // The camera pad on a phone: a small pad for a big picture, so a slide goes further than on the picture itself.
+    turn(dx, dy, held) { if (mode !== 'ride') return; gaze.drag = !!held || finger !== null && gaze.drag; if (dx || dy) gaze.swipe(dx, dy, eyeish(), P.foot, 2.2); },
+    centre() { gaze.home = true; },
     boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); }, haul() { if (mode === 'ride') haul(P); }, reach: NEARBY,
     capture(value){capture=value;},
     motion(value){calm=value;},

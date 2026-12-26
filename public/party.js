@@ -24,9 +24,9 @@ function makeParty(o){
     q.sport=more.sport||own?.sport||'ski';const given=own?.name||more.name;Object.defineProperty(q,'name',{get:()=>given||'Player '+(seats.indexOf(q)+1)}); // no name? then the number of your pane
     if(!own)q.pick=KITS.indexOf(FIRST[seats.length]);
     if(mine&&VIEWS[o.camera()])q.view=o.camera();
-    q.act={};for(const k of ['drive','load','release','look','cancel'])q.act[k]=(...a)=>{const i=seats.indexOf(q);if(i>=0)W().split.hands(i)[k](...a);};
+    q.act={};for(const k of ['drive','load','release','look','turn','centre','cancel'])q.act[k]=(...a)=>{const i=seats.indexOf(q);if(i>=0)W().split.hands(i)[k](...a);};
     if(kind!=='phone'){q.keys=makeKeys(q.act);if(kind==='pad')q.play=makePadPlay(q.keys);}
-    else{q.link.seat=q;q.link.thumbs=LINK.hands(q.act);}
+    else{q.link.seat=q;q.link.thumbs=LINK.hands(q.act);q.link.turns=LINK.swipes(q.act.turn);}
     q.mate={key:q.key,me:()=>({...card(q),run:W().currentRun()}),stats:()=>W().split.stats(seats.indexOf(q)),tell:away=>W().tellSeat(seats.indexOf(q),away)};
     seats.push(q);return q;
   }
@@ -81,7 +81,7 @@ function makeParty(o){
     const i=seats.indexOf(q), all=Object.keys(VIEWS);
     if(a==='pause')pause();
     else if(a==='restart'){if(!counting)W().split.again(i);}
-    else if(a==='camera'||VIEWS[a]){q.view=a==='camera'?all[(all.indexOf(q.view)+1)%all.length]:a;W().split.view(i,q.view);W().split.stats(i).msg=VIEWS[q.view]+' camera';W().split.stats(i).ttl=1.2;}
+    else if(a==='camera'||VIEWS[a]){q.view=a==='camera'?all[(all.indexOf(q.view)+1)%all.length]:a;W().split.view(i,q.view);W().split.stats(i).msg=VIEWS[q.view]+' camera';W().split.stats(i).ttl=1.2;tellPhones();}
   }
   // In the panel a stick is a set of arrow keys: once per push, then again if you hold it.
   function nudge(q,[x,y]){
@@ -122,7 +122,7 @@ function makeParty(o){
     if(play)q.keys.press(play);else shortcut(q,a);return true;
   }
   const frame=()=>poll();
-  function input(i,dt,p){const q=seats[i];if(!q)return;if(q.kind==='phone')q.link.thumbs.step(dt);else q.keys.step(dt,p);}
+  function input(i,dt,p){const q=seats[i];if(!q)return;if(q.kind==='phone'){q.link.turns.step(dt);q.link.thumbs.step(dt);}else q.keys.step(dt,p);}
 
   /* ---------- phones ---------- */
   async function dial(){
@@ -135,16 +135,17 @@ function makeParty(o){
         if(m.t==='pads'){const here=new Set((m.pads||[]).map(p=>p.id));for(const p of phones.values())if(!here.has(p.id))gone(p.id);(m.pads||[]).forEach(phone);}
         else if(m.t==='pad')phone(m);else if(m.t==='gone')gone(m.id);else if(m.t==='say')heard(m.id,m.d);
       },
-      move:b=>{if(b.byteLength===LINK.SIZE+4)phones.get(new DataView(b).getUint32(0,true))?.thumbs?.hear(LINK.open(b.slice(4)));},
+      move:b=>{if(b.byteLength===LINK.SIZE+4)hear(phones.get(new DataView(b).getUint32(0,true)),LINK.open(b.slice(4)));},
       state:(s,why)=>{if(s==='over'){line=null;LINK.forget();code='';if(state&&why==='gone')dial();}drawPanel();}
     });
     drawPanel();
   }
+  const hear=(p,s)=>{p?.thumbs?.hear(s);p?.turns?.hear(s);};
   function phone(m){
     if(!Number.isInteger(m.id))return;
     let p=phones.get(m.id)||[...phones.values()].find(p=>m.key&&p.card.key===m.key); // back after a reload or a lost signal: the same phone, under a new number
     if(!p)p={id:m.id,sent:''};else phones.delete(p.id);p.id=m.id;phones.set(m.id,p);
-    p.card=m;p.away=false;p.sent='';p.direct?.close();p.direct=null;p.thumbs?.forget();
+    p.card=m;p.away=false;p.sent='';p.direct?.close();p.direct=null;p.thumbs?.forget();p.turns?.forget();
     if(p.seat){p.seat.lost=false;drawPanel();tellPhones();return;}
     if(!waiting.includes(p))waiting.push(p);
     if(state==='lobby')lobby();else tellPhones();
@@ -158,21 +159,23 @@ function makeParty(o){
       any||=!!q;return !q;
     });return any;
   }
-  function gone(id){const p=phones.get(id);if(!p)return;p.away=true;p.direct?.close();p.direct=null;p.thumbs?.forget();waiting=waiting.filter(q=>q!==p);if(p.seat){p.seat.lost=true;drawPanel();}else phones.delete(id);}
+  function gone(id){const p=phones.get(id);if(!p)return;p.away=true;p.direct?.close();p.direct=null;p.thumbs?.forget();p.turns?.forget();waiting=waiting.filter(q=>q!==p);if(p.seat){p.seat.lost=true;drawPanel();}else phones.delete(id);}
   function heard(id,d){
     const p=phones.get(id), q=p?.seat;if(!p||!d||typeof d!=='object')return;
-    if(typeof d.rtc==='string'&&d.rtc.length<3500&&LINK.can()){p.direct?.close();LINK.answer(d.rtc,m=>line?.say({t:'say',id,d:m}),b=>p.thumbs?.hear(LINK.open(b))).then(x=>{if(p.away||!phones.has(id))x.close();else p.direct=x;}).catch(()=>{});return;}
+    if(typeof d.rtc==='string'&&d.rtc.length<3500&&LINK.can()){p.direct?.close();LINK.answer(d.rtc,m=>line?.say({t:'say',id,d:m}),b=>hear(p,LINK.open(b))).then(x=>{if(p.away||!phones.has(id))x.close();else p.direct=x;}).catch(()=>{});return;}
     if(!q)return;
     if(d.do==='go'){if(state!=='ride')go();}
     else if(d.do==='pause')pause();
     else if(d.do==='look'&&state==='lobby')change(q,d.by===-1?-1:1);
     else if(d.do==='sport'&&state==='lobby')change(q,0,true);
     else if((d.do==='camera'||d.do==='restart')&&state==='ride')shortcut(q,d.do);
+    else if(d.do==='view'&&Object.hasOwn(VIEWS,d.what)){if(q.view!==d.what&&state==='ride')shortcut(q,d.what);}
+    else if(d.do==='centre')q.act.centre();
   }
   // Each phone only needs to know whose it is and what is going on.
   function tellPhones(){
     for(const p of phones.values()){
-      const q=p.seat, i=seats.indexOf(q), d={state,seat:i<0?null:{n:i+1,colour:COLOURS[i],name:q.name,sport:q.sport,look:lookName(q)}}, text=JSON.stringify(d);
+      const q=p.seat, i=seats.indexOf(q), d={state,views:Object.entries(VIEWS),view:q?.view,seat:i<0?null:{n:i+1,colour:COLOURS[i],name:q.name,sport:q.sport,look:lookName(q)}}, text=JSON.stringify(d);
       if(p.sent!==text&&!p.away){p.sent=text;line?.say({t:'say',id:p.id,d});}
     }
   }

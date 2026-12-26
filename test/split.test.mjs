@@ -56,3 +56,8 @@ test('the code to scan is a proper QR code',()=>{
   const g=QR.grid('https://ski-din-calculator.elombe.workers.dev/pad.html#ABC234'),n=g.length;assert.equal((n-17)%4,0);
   for(const [y,x] of [[0,0],[0,n-7],[n-7,0]])for(let i=0;i<7;i++)assert.ok(g[y][x+i]&&g[y+i][x]&&g[y+3][x+3]);
 });
+test('the camera pad: lost packets, wrapping and a finger held too long',()=>{
+  let x=0,y=0,held=null;const w=LINK.swipes((a,b,h)=>{x+=a;y+=b;held=h;}), at=(n,s)=>w.hear(LINK.open(LINK.pack(n,{...S,turn:true,...s}))), run=n=>{for(let i=0;i<n;i++)w.step(.016);};
+  at(1,{tx:8180,ty:0});at(4,{tx:8200,ty:3.25});at(3,{tx:8190,ty:0});run(40);assert.ok(Math.abs(x-20)<.01&&Math.abs(y-3.25)<.01,`${x} ${y}`);assert.equal(held,true);
+  run(120);assert.equal(held,false,'no word for a while lets go');at(5,{tx:8210,ty:3.25,turn:false});run(40);assert.ok(Math.abs(x-30)<.01);
+});
