@@ -12,7 +12,7 @@ function makeParty(o){
   function look(q){const n=KITS.length+ +!!q.own, at=wrap(q.pick,n)-+!!q.own;return at<0?null:KITS[at];}
   function card(q){
     const kit=look(q), base=q.own||{goofy:false,poles:false};
-    return {name:q.name,sport:q.sport,goofy:base.goofy,poles:base.poles,look:kit?{...o.colours(kit),kit}:base.look};
+    return {name:q.name,sport:q.sport,goofy:base.goofy,poles:base.poles,look:kit?{...o.colours(kit),kit,...(base.look?.wear?.body?{wear:{body:base.look.wear.body}}:{})}:base.look};
   }
   // The same object until something changes, so a rider is only built again when they look different.
   function options(q){const c=card(q), id=JSON.stringify(c);if(q.made!==id){q.made=id;q.opt=q.mine&&!look(q)?{...o.rider(),sport:q.sport}:{...o.dress(c),assist:q.mine?o.rider().assist:undefined};}return q.opt;}

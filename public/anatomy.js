@@ -1,0 +1,79 @@
+/* The rider's body under the clothes: neck, trunk, arms and legs with real muscles, always in a plain base layer. Sculpted by tools/body/sculpt.mjs on the same
+   bones the clothes are cut on; shape.js then moves both onto the rider's own skeleton and shape, so the clothes keep sitting on it.
+   Sizes are in body heights until a rider's height is put in. */
+import * as THREE from './vendor/three-0.170.0.module.min.js';
+import { piece } from './tailor.js';
+import { STUFF, LAY, patches, shine } from './stuff.js';
+import { CUT } from './shape.js';
+const mix = (a, b, t) => a + (b - a) * t, ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, SPLAY = .2, ARM = .85;
+export const SLEEVE = .62; // where a T-shirt ends: this far down the upper arm
+
+/* The body at the size the clothes are cut to: H is the height, g the build. `worn` says what is on over it: { top, sleeve: how far down the arm it goes }.
+   Wherever something is worn the body draws in a little, so it never shows through a fold. A bare forearm, neck or wrist keeps its true size. */
+export function cutBody(H, g, worn = {}, lite) {
+  const { a, scale } = piece('body'), k = lite ? 'lite_' : '', P = a[k + 'position'][0], N = a[k + 'normal'][0], F = a[k + 'wear'][0], n = P.length / 3, w = Math.sqrt(g), fat = mix(1, w, .7), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), wear = new Float32Array(n * 3);
+  const B = a[k + 'bone'][0], S = a[k + 'share'][0], sl = Math.sin(SPLAY), cl = Math.cos(SPLAY), sa = Math.sin(ARM), ca = Math.cos(ARM);
+  for (let i = 0; i < n; i++) {
+    let x = P[i * 3] * scale; const y = P[i * 3 + 1] * scale, z = P[i * 3 + 2] * scale, side = x < 0 ? -1 : 1; x *= side; wear[i * 3] = F[i * 2] / 6000; wear[i * 3 + 1] = F[i * 2 + 1] / 60000;
+    let arm = 0, leg = 0; for (let j = i * 4; j < i * 4 + 4; j++) { const b = B[j]; if (b > 1 && b < 6) leg += S[j] / 255; else if (b > 5 && b < 10) arm += S[j] / 255; }
+    // A broader build has thicker arms and legs, but the same wrists. Every part shares the change with its neighbours by how much it follows each bone.
+    const down = ((x - .112) * sa - (y - CUT.sho) * ca) / CUT.up, far = down > 1 ? 1 + (down - 1) * CUT.up / CUT.fore : down, thick = (fat - 1) * ease(.05, .35, far) * (1 - ease(1.6, 1.95, far)), out = (x - .112) * ca + (y - CUT.sho) * sa;
+    const low = (x * sl - y * cl) / CUT.thigh, wide = (fat - 1) * ease(.05, .4, low), across = (x - .052) * cl + y * sl, trunk = 1 - arm - leg;
+    const X = trunk * x * mix(w, 1, ease(.27, .31, y)) + arm * (x + out * thick * ca) + leg * (x + across * wide * cl), Y = y + arm * out * thick * sa + leg * across * wide * sl, Z = z * (trunk * w + arm * (1 + thick) + leg * mix(w, fat, ease(.05, .4, low)));
+    const nx = N[i * 4] / 127, ny = N[i * 4 + 1] / 127, nz = N[i * 4 + 2] / 127, tight = worn.top ? trunk * .017 * (1 - ease(.27, .3, y) * ease(.07, .045, x)) + leg * .007 + arm * mix(.013, .005, ease(.2, .6, far)) * (1 - ease(worn.sleeve - .3, worn.sleeve - .1, far)) : 0;
+    if (worn.top) wear[i * 3 + 2] = Math.min(1, trunk * (1 - ease(.27, .3, y) * ease(.07, .045, x)) + leg * (1 - ease(1.75, 1.9, low > 1 ? 1 + (low - 1) * CUT.thigh / CUT.shin : low)) + arm * (1 - ease(worn.sleeve - .25, worn.sleeve - .1, far)) * (1 - ease(1.7, 1.9, far)));
+    pos[i * 3] = (X * side - nx * tight) * H; pos[i * 3 + 1] = (Y - ny * tight) * H; pos[i * 3 + 2] = (Z - nz * tight) * H; nor[i * 3] = nx; nor[i * 3 + 1] = ny; nor[i * 3 + 2] = nz;
+  }
+  const geo = new THREE.BufferGeometry(), set = (k, arr, m, norm) => geo.setAttribute(k, new THREE.BufferAttribute(arr, m, norm)); set('position', pos, 3); set('normal', nor, 3); set('wear', wear, 3); set('skinIndex', a[k + 'bone'][0], 4); set('skinWeight', a[k + 'share'][0], 4, true);
+  // Under closed clothes only the parts an opening can show are drawn: the neck, the waist where a jacket lifts, the wrists and ankles, and the arms out of a T-shirt.
+  let index = a[k + 'index'][0]; if (worn.top) { const short = worn.sleeve < 1, seen = i => { const x = Math.abs(P[i * 3] * scale), y = P[i * 3 + 1] * scale, far = wear[i * 3]; return far > 2.9 ? far > 4.3 || y > -.1 : far > -.5 ? far > (short ? .2 : 1.45) : y > .235 ? x < .07 || short : y < .13; }; const l = []; for (let i = 0; i < index.length; i += 3) if (seen(index[i]) && seen(index[i + 1]) && seen(index[i + 2])) l.push(index[i], index[i + 1], index[i + 2]); index = new Uint16Array(l); }
+  geo.setIndex(new THREE.BufferAttribute(index, 1)); return geo;
+}
+
+/* Skin and base layer in one go. `turn` is how far each hand is turned round against its elbow: real forearms twist along their whole length, so the skin does too.
+   `elbow` is where the left elbow sits in the resting pose. */
+export function bodyOf(look, { turn, elbow, within }) {
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 }), u = { turn, elbow, within, bare: { value: new THREE.Color(look.skin) }, layer: { value: new THREE.Color(look.layer || '#33383f') }, tall: { value: look.H } }, [sl, ss] = STUFF.skin, [kl, ks] = STUFF.nylon;
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, u, { patches: { value: patches() } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+attribute vec3 wear;uniform vec2 turn;uniform vec2 elbow;varying vec2 vWear;varying vec3 vRest,vFlat;
+vec3 rolled(vec3 v,vec3 k,float a){return v*cos(a)+cross(k,v)*sin(a)+k*dot(k,v)*(1.-cos(a));}`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+vWear=wear.xy;vRest=position;vFlat=normal;float s_=position.x<0.?-1.:1.,roll_=(s_>0.?turn.x:turn.y)*smoothstep(1.12,1.95,wear.x)*step(wear.x,2.5);vec3 k_=vec3(-s_*${Math.sin(ARM).toFixed(5)},${Math.cos(ARM).toFixed(5)},0.);objectNormal=rolled(objectNormal,k_,roll_);`)
+      .replace('#include <begin_vertex>', 'vec3 o_=vec3(s_*elbow.x,elbow.y,0.),transformed=o_+rolled(position-o_,k_,roll_);');
+    // Under cloth the body counts as a little further away than it is, so a fold that sinks into it still hides it.
+    s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+if(wear.z>0.){ vec4 far_=projectionMatrix*vec4(mvPosition.xyz*(1.+wear.z*.055*tall/length(mvPosition.xyz)),1.);gl_Position.z=far_.z/far_.w*gl_Position.w; }`).replace('#include <common>', '#include <common>\nuniform float tall;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWear;varying vec3 vRest,vFlat;uniform vec3 bare,layer;uniform float tall,within;')
+      .replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\n' + LAY)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+if(within>.5&&vWear.x<-.5&&vRest.y>.2*tall)discard;
+float e_=vWear.y,w_=fwidth(e_)+1e-5,skin_=smoothstep(-w_,w_,e_);vec2 ux_,uy_,vx_,vy_;vec4 a_=lay(${sl}.,${ss.toFixed(3)},vRest,vFlat,ux_,uy_),b_=lay(${kl}.,${(ks * .6).toFixed(3)},vRest,vFlat,vx_,vy_);
+float joint_=smoothstep(.13,.0,abs(vWear.x-1.))*.5; // skin is a little redder over the elbow
+vec3 flesh_=bare*(.86+.18*a_.b/.784)*mix(vec3(1.),vec3(1.03,.9,.86),joint_)*(1.-.35*smoothstep(.007,0.,e_));
+float seam_=smoothstep(w_,0.,abs(e_+.006)-.0004)*.35;vec3 worn_=layer*(.7+.4*b_.b)*(1.-seam_);
+diffuseColor.rgb=mix(worn_,flesh_,skin_);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.92,.6,skin_);')
+      .replace('#include <normal_fragment_maps>', 'normal=press(normal,mix((b_.rg-.502)*.55,(a_.rg-.502)*.3,skin_),mix(vx_,ux_,skin_),mix(vy_,uy_,skin_));')
+      // Light goes a little way into skin and comes out red, the same as on the face
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+{ float l_=dot(normalize(vNormal),directionalLights[0].direction);reflectedLight.directDiffuse+=skin_*diffuseColor.rgb*directionalLights[0].color*vec3(.11,.03,.015)*smoothstep(-.35,.05,l_)*(1.-smoothstep(.05,.6,l_)); }
+#endif`); shine(s); };
+  m.customProgramCacheKey = () => 'body'; return m;
+}
+
+/* The same body as a few rounded limbs, for cloth to rest on. Each has a bone, two ends in that bone's own space, and the half width (side to side) and half depth
+   (front to back) at each end, in metres. They sit just inside the skin and follow every body setting. `s`: the part settings from figure(). */
+const LIMBS = [
+  [0, [0, -.03, -.004], [.0, .03, -.002], [.083, .058], [.074, .054]], [0, [.042, -.034, -.03], [.042, -.03, -.028], [.04, .034], [.04, .034]], // hips and seat
+  [10, [0, 0, 0], [0, .06, 0], [.07, .049], [.07, .048]], [11, [0, .01, -.004], [0, .07, -.005], [.074, .053], [.081, .056]], [1, [0, .19, -.006], [0, .235, -.008], [.083, .057], [.083, .046]], [1, [.02, .3, -.014], [.1, .272, -.006], [.016, .018], [.018, .02]], [1, [0, .29, -.01], [0, .35, 0], [.033, .034], [.03, .031]],
+  [2, [0, 0, 0], [0, -.12, 0], [.045, .048], [.043, .045]], [2, [0, -.12, 0], [0, -.235, 0], [.043, .045], [.029, .03]], [4, [0, 0, 0], [0, -.075, -.005], [.029, .03], [.031, .033]], [4, [0, -.075, -.005], [0, -.23, -.002], [.031, .033], [.017, .02]],
+  [6, [0, 0, 0], [0, -.09, 0], [.028, .031], [.024, .028]], [6, [0, -.09, 0], [0, -.175, 0], [.024, .028], [.019, .02]], [8, [0, 0, 0], [0, -.04, 0], [.02, .02], [.02, .022]], [8, [0, -.04, 0], [0, -.145, 0], [.02, .022], [.0098, .0138]]
+];
+export function limbsOf({ H, g, s }, L) {
+  const w = Math.sqrt(g), fat = mix(1, w, .7), k = { spine: L.torso / (CUT.torso * H), 2: L.thigh / (CUT.thigh * H), 4: L.shin / (CUT.shin * H), 6: L.up / (CUT.up * H), 8: L.fore / (CUT.fore * H) };
+  const wide = (b, low) => b === 0 ? [w * s.hips, w * s.hips] : b === 10 ? [w * s.waist, w * s.waist] : b === 11 ? [w * (s.waist + s.shoulders) / 2, w * (s.waist + s.chest) / 2] : b === 1 ? [w * (1 + s.shoulders) / 2, w * s.chest] : b === 2 ? [fat * s.legs, fat * s.legs] : b === 4 ? (low ? [1, 1] : [fat * s.legs, fat * s.legs]) : b === 8 && low ? [1, 1] : [fat * s.arms, fat * s.arms];
+  return LIMBS.flatMap(([b, p, q, r, t]) => { const end = (e, f, low) => { const [u, v] = wide(b, low), long = b < 2 || b > 9 ? k.spine : k[b]; return { at: [e[0] * (b < 2 ? u : 1) * H, e[1] * long * H, e[2] * H], r: [f[0] * u * H, f[1] * v * H] }; }, A = end(p, r, false), B = end(q, t, b === 4 ? q[1] < -.2 : b === 8 && q[1] < -.1), pair = b > 1 && b < 10 || p[0] || q[0];
+    return (pair ? [1, -1] : [1]).map(side => ({ bone: b > 1 && b < 10 && side < 0 ? b + 1 : b, a: [A.at[0] * side, A.at[1], A.at[2]], b: [B.at[0] * side, B.at[1], B.at[2]], ra: A.r, rb: B.r })); });
+}
