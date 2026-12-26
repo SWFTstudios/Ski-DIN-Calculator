@@ -57,11 +57,13 @@ const BASES={
   'MAIN BUTTERMILK':base('modern',2,{food:[3,2]}), 'TIEHACK':base('timber',1), 'WEST BUTTERMILK':base('timber',1),
   'TREMBLANT VILLAGE':base('quebec',3,{extra:['gondola','church'],food:[1,2,5]}), 'VERSANT SOLEIL':base('quebec',2,{food:[1,2],flip:true}), 'NORTH SIDE':base('log',1),
   'RUKA VILLAGE':base('log',3,{extra:['gondola','kota','reindeer'],food:[1,2,3]}), 'RUKA VALLEY':base('log',2,{extra:['kota'],food:[1,2],flip:true}), 'RUKA MASTO':base('log',1,{extra:['kota']}),
+  'THE BELLY':base('log',2,{extra:['gondola'],food:[4,0,2]}), // Leviathan Peak, which is made up (peaks.js)
   'EAGLE LODGE':base('chalet',2,{food:[5,2]}), 'CANYON LODGE':base('chalet',2,{food:[0,3],flip:true}), 'RIVER RUN':base('timber',3,{extra:['gondola','tower'],food:[1,0,2],flip:true}), 'MOUNTAIN HOUSE':base('timber',2,{food:[5,2]})
 };
 const REMOTE=base('timber',0,{food:[2]}); // every other place is up on the mountain, far from the village
 // In free roam a resort has all its bases at once, each at the foot of the lift that really leaves from there.
 const ROAM={
+  'THE BELLY':[['Leviathan Gondola','THE BELLY']],
   COPPER:[['American Eagle','CENTER VILLAGE'],['Super Bee','EAST VILLAGE'],['Kokomo Express','WEST VILLAGE'],['Timberline Express','TIMBERLINE']],
   BRECKENRIDGE:[['QuickSilver SuperChair','PEAK 9'],['Colorado SuperChair','PEAK 8'],['Independence SuperChair','PEAK 7']],
   KEYSTONE:[['River Run Gondola','RIVER RUN'],['Peru Express','MOUNTAIN HOUSE'],['Santiago Express','NORTH PEAK'],['Outback Express','THE OUTBACK']],
