@@ -185,3 +185,25 @@ test('No joint snaps through a run-up, a spinning jump and the landing, and the 
     assert.ok(flown>30);assert.ok(rise>before+.12,'the arms swing up through the pop');assert.ok(twist>12,'the shoulders lead the spin');r.dispose();
   }
 });
+test('Clipping the side of a jump never throws you higher than riding over the lip does',()=>{
+  const c=plainSlope(12,[{...TABLE,h:2.4,angle:22}]),f=c.features[0];
+  const high=(x,from,turn,v)=>{const p=ride(c,{s:f.s+from,x,v,turn,time:1,level:'advanced'});let most=0,up=0;for(let i=0;i<500&&p.s<f.s+f.end;i++){advance(p,c,1/120);if(p.surface==='air'){up=Math.max(up,p.vy);most=Math.max(most,p.y-c.height(p.s,p.x));}}return {most,up};};
+  const over=high(0,-15,0,21);assert.ok(over.up>2);
+  for(const turn of [.2,.5,1])for(const from of [-4,3,8,14])for(const off of [-5,-2])for(const v of [14,21]){const {most,up}=high(-f.width/2+off,from,turn,v);
+    assert.ok(up<over.up+1&&most<over.most+2.5,`${most.toFixed(1)} m high, ${up.toFixed(1)} m/s up, from ${from},${off} at ${turn}`);}
+});
+test('Lips are cut steeper where the landing has room, and the jump stays where it was',()=>{
+  const c=plainSlope(14,[TABLE]),g=plainSlope(14,[{...TABLE,kick:0}]),slow=makeCourse({grade:[[-60,1],[80,4],[98,9],[400,9]],width:[[0,60]],length:400,features:[TABLE]});
+  assert.equal(c.features[0].lip,g.features[0].lip);assert.equal(c.features[0].end,g.features[0].end);assert.ok(slow.features[0].kick>c.features[0].kick);
+  const f=slow.features[0],k=slow.height(f.s+f.lip,0)-slow.base(f.s+f.lip);assert.ok(Math.abs(k-TABLE.h)<.01,'as high as drawn '+k);
+});
+test('Skis and boards bend to the ramp instead of cutting into it',()=>{
+  const c=plainSlope(9,[TABLE]),f=c.features[0];
+  for(const sport of ['ski','board']){
+    const board=sport==='board',r=makeRider({sport}),p=ride(c,{s:f.s-9,v:16,time:1,level:'advanced',board}),planks=[];let seen=0;
+    r.root.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh){o.geometry.computeBoundingBox();const {min,max}=o.geometry.boundingBox;if(max.z-min.z>1.3&&max.y-min.y<.3)planks.push(o);}});assert.equal(planks.length,board?1:2);
+    for(;;){advance(p,c,1/120,board);if(p.surface!=='snow')break;animateRide(p,r,c);r.root.updateMatrixWorld(true);if(p.s<f.s+f.late+1)continue;seen++;
+      const v=r.root.position.clone();for(const o of planks){const at=o.geometry.attributes.position;for(let i=0;i<at.count;i++){v.fromBufferAttribute(at,i).applyMatrix4(o.matrixWorld);if(v.z<f.s+f.lip-.02)assert.ok(v.y>c.height(v.z,v.x)-.012,`${sport} ${((c.height(v.z,v.x)-v.y)*100).toFixed(1)} cm deep`);}}}
+    assert.ok(seen>20);r.dispose();
+  }
+});
