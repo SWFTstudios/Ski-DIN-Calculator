@@ -117,6 +117,27 @@ function selfieStick(H) {
     // In its own footage the pole and camera are not there. Their shadow on the snow is.
     ghost(on) { mats.forEach(m => { m.colorWrite = m.depthWrite = !on; }); } };
 }
+/* The phones, open and ready to film. The origin is where the hand has them, +y is up and +z is the side with the main lens. `lens` is how far up that is,
+   and `front` says it has a second one above the screen, so for a selfie the screen faces you. */
+function cellPhones() {
+  const group = new THREE.Group(), geos = [], mats = [], M = (color, glow) => { const m = new THREE.MeshLambertMaterial({ color, emissive: glow || '#000000' }); mats.push(m); return m; };
+  const dark = M('#15181c'), silver = M('#b9c0c8'), metal = M('#8d3f5c'), glass = M('#0c1118', '#1c3350'), keys = M('#d9e2ea', '#39424a'), blue = M('#33435a');
+  const slab = (w, h, d, r, m, x, y, z, to, tip = 0) => {
+    const a = w / 2 - r, b = h / 2 - r, s = new THREE.Shape(); s.absarc(a, b, r, 0, Math.PI / 2); s.absarc(-a, b, r, Math.PI / 2, Math.PI); s.absarc(-a, -b, r, Math.PI, Math.PI * 1.5); s.absarc(a, -b, r, Math.PI * 1.5, Math.PI * 2);
+    const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 5 }); g.translate(0, 0, -d / 2); geos.push(g); const x_ = new THREE.Mesh(g, m); x_.position.set(x, y, z); x_.rotation.x = tip; to.add(x_); return x_;
+  };
+  const lens = (r, x, y, z, to) => { const g = new THREE.CylinderGeometry(r, r, .003, 14); g.rotateX(Math.PI / 2); geos.push(g); const m = new THREE.Mesh(g, glass); m.position.set(x, y, z); to.add(m); };
+  const pad = (y, z, w, to) => { for (let r = 0; r < 4; r++) for (let c = -1; c < 2; c++) slab(w, .0085, .0015, .002, keys, c * (w + .0025), y - r * .0115, z, to); };
+  const flip = new THREE.Group(), lid = new THREE.Group(), slide = new THREE.Group(), smart = new THREE.Group();
+  slab(.049, .09, .013, .009, silver, 0, 0, 0, flip); pad(.016, -.0068, .0115, flip); slab(.02, .014, .0015, .006, dark, 0, .033, -.0068, flip);
+  lid.position.set(0, .046, 0); lid.rotation.x = -.24; flip.add(lid); slab(.049, .086, .011, .009, silver, 0, .044, 0, lid); slab(.037, .05, .0015, .002, glass, 0, .046, -.0058, lid); slab(.026, .018, .0015, .003, blue, 0, .032, .0058, lid); lens(.0052, 0, .062, .0066, lid); slab(.007, .034, .007, .003, dark, .019, .1, 0, lid);
+  slab(.051, .098, .007, .006, metal, 0, 0, .0036, slide); pad(-.012, -.0004, .0125, slide); slab(.051, .098, .007, .006, metal, 0, .05, -.0036, slide); slab(.046, .024, .001, .005, dark, 0, .082, .0002, slide); slab(.041, .056, .0015, .002, glass, 0, .064, -.0072, slide); lens(.0048, 0, .082, .001, slide);
+  slab(.072, .15, .008, .011, dark, 0, .036, 0, smart); slab(.067, .144, .001, .009, glass, 0, .036, -.0042, smart); slab(.03, .034, .0025, .008, blue, .017, .088, .005, smart); for (const [x, y] of [[.024, .096], [.024, .08], [.01, .088]]) lens(.0058, x, y, .0068, smart);
+  const all = { flip, slide, smart }, raise = { flip: .026, slide: .036, smart: .018 }; for (const k in all) { all[k].visible = false; all[k].position.y = raise[k]; /* held low down, so the glove doesn't hide it */ group.add(all[k]); } group.visible = false;
+  return { group, geos, mats, up: { flip: .133, slide: .118, smart: .118 }, front: k => k === 'smart',
+    show(k) { group.visible = !!k; for (const n in all) all[n].visible = n === k; },
+    ghost(on) { mats.forEach(m => { m.colorWrite = m.depthWrite = !on; }); } };
+}
 export const grabInfo = (board, id) => GRABS[board ? 'board' : 'ski'][id];
 export const grabIds = board => Object.keys(GRABS[board ? 'board' : 'ski']);
 export const dial = board => DIAL[board ? 'board' : 'ski'];
@@ -252,7 +273,9 @@ export function makeRider(o) {
   // the stiff cuff of the boot, mostly hidden by the pants
   const cuffs = [4, 5].map(i => { const c = new THREE.Group(), a = solid(join([[new THREE.CylinderGeometry(.062, .058, .16, 16), C.boots]], board ? 'leather' : 'shell'), c), b = solid(join([[new THREE.CylinderGeometry(.065, .065, .03, 16), '#14171a']]), c); a.position.set(0, .085, -.004); b.position.set(0, .135, -.004); a.scale.z = b.scale.z = 1.1; bones[i].add(c); c.scale.set(H / 1.82, 1, H / 1.82); c.position.y = -L.shin; return c; });
   const camera = o.selfie?.on ? selfieStick(H) : null; if (camera) { body.add(camera.group); geos.push(...camera.geos); camera.mats.forEach((m, i) => { mats['selfie' + i] = m; }); }
-  const hands = [0, 1].map(n => { const m = new THREE.Group(); const grip = !board && !!o.poles, open = solid(mitt(H, n ? 1 : -1, C, grip), m); if (camera && !grip) { const shut = solid(mitt(H, n ? 1 : -1, C, true), m); shut.visible = false; m.userData.fist = on => { open.visible = !on; shut.visible = on; }; } body.add(m); const wide = cuff(H, C); if (wide) { const x = solid(wide, bones[8 + n]); x.position.y = -L.fore; carried.push(x); } return m; });
+  // A phone. `handy` riders have empty hands but may be given one, in a replay.
+  const cell = o.selfie?.on || o.cell?.on || o.handy ? cellPhones() : null; if (cell) { body.add(cell.group); geos.push(...cell.geos); cell.mats.forEach((m, i) => { mats['cell' + i] = m; }); }
+  const hands = [0, 1].map(n => { const m = new THREE.Group(); const grip = !board && !!o.poles, open = solid(mitt(H, n ? 1 : -1, C, grip), m); if (cell && !grip) { const shut = solid(mitt(H, n ? 1 : -1, C, true), m); shut.visible = false; m.userData.fist = on => { open.visible = !on; shut.visible = on; }; } body.add(m); const wide = cuff(H, C); if (wide) { const x = solid(wide, bones[8 + n]); x.position.y = -L.fore; carried.push(x); } return m; });
   const poles = !board && o.poles ? [1, -1].map(() => solid(pole(H * .66, C), body)) : [];
 
   const q = new THREE.Quaternion(), d = V(), place = (m, a, b) => { d.subVectors(b, a); m.position.addVectors(a, b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(UP, d.normalize()); };
@@ -351,7 +374,8 @@ export function makeRider(o) {
     const board = isBoard && !p.foot; // off the board you walk like anyone else
     body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
     markers.forEach((m,i) => { m.visible = p.outside === (i ? -1 : 1); });
-    const stick = camera && p.stick || null, busy = [0, 1].map(i => stick ? ease(1 + (i ? -1 : 1) * stick.poleHand) : 0), swapped = !!stick && stick.poleHand < 0; held_.p = stick; if (camera) camera.group.visible = !!stick;
+    const stick = p.stick && (p.stick.cell ? cell : camera) ? p.stick : null, busy = [0, 1].map(i => stick ? ease(1 + (i ? -1 : 1) * stick.poleHand) : 0), swapped = !!stick && stick.poleHand < 0; held_.p = stick; if (camera) camera.group.visible = !!stick && !stick.cell; cell?.show(stick?.cell || '');
+    if (!stick) hands.forEach(h => h.userData.fist?.(false));
     const holds = Object.entries(p.holds || (p.grab ? { [p.grab]: p.grabK || 0 } : {})).filter(([k, w]) => w > .002 && grabInfo(board, k)).map(([k, w]) => [boned(swapped ? mirrored(grabInfo(board, k)) : grabInfo(board, k), clamp(p.bone || 0) * clamp(w * 2.5 - 1.5)), w]);
     const sum = holds.reduce((n, h) => n + h[1], 0), over = Math.max(1, sum), K = sum / over; holds.forEach(h => h[1] /= over);
     const blend = (rest, get) => holds.reduce((v, [g, w]) => v + w * (get(g) ?? rest), rest * (1 - K));
@@ -514,7 +538,8 @@ export function makeRider(o) {
       if (put) to.lerp(swingD.set(put.hands[i][0] * H, put.hands[i][1] * H, put.hands[i][2] * H), W);
       if (busy[i]) { // this arm carries the camera: half stretched the way the pole points, whatever the other one is doing
         const x = stick.poleX, y = stick.poleY, z = stick.poleZ; swingD.set(x, y - .42 + .2 * Math.max(0, y), Math.max(z, -.12) + .22).normalize();
-        to.lerp(swingC.copy(swingD).multiplyScalar(arm * (.66 + .16 * Math.max(0, y))).add(shoulder(s)), busy[i]); held[i] = false; touch.gap[i] *= 1 - busy[i];
+        const far = stick.cell ? (swingD.set(x, y, z).normalize(), clamp(stick.poleLen, .3, .97)) : .66 + .16 * Math.max(0, y); // a phone goes straight where the arm points
+        to.lerp(swingC.copy(swingD).multiplyScalar(arm * far).add(shoulder(s)), busy[i]); held[i] = false; touch.gap[i] *= 1 - busy[i];
       }
       if (i === bearer) to.lerp(grip_, ease(clamp(load_)));
       // An elbow only folds one way: back when the arm hangs, down when it reaches out. Without that it can flip as the hand swings past the hip. The loose swing (`o.elbow`) stays smaller than that pull, or in a fast spin it wins and the elbow jumps across.
@@ -548,7 +573,7 @@ export function makeRider(o) {
      stays above the snow. `tick` lets the far end trail a little, as a metre of carbon with a camera on it does. Call after posing. */
   const held_ = { p: null, snow: null }, tipLag = weight(9, .55, .1 * H), eye = V(), handAt = V(), along = V(), near = V(), ground_ = V(), ribs = V();
   function aimStick(dt, snow = held_.snow) {
-    const p = held_.p; if (!p) return null; held_.snow = snow; body.updateWorldMatrix(true, false);
+    const p = held_.p; if (!p) return null; held_.snow = snow; body.updateWorldMatrix(true, false); if (p.cell) return aimPhone(p);
     const main = p.poleHand >= 0 ? 0 : 1, part = clamp(Math.abs(p.poleHand)), len = clamp(p.poleLen, .3, 3); handAt.copy(fist(main)); if (part < 1) handAt.lerp(ground_.copy(fist(1 - main)), .5 * (1 - part));
     along.set(p.poleX, p.poleY, p.poleZ).normalize(); torso.updateMatrix(); const chest = ribs.set(0, L.torso * .5, 0).applyMatrix4(torso.matrix), top = near.set(0, L.torso + .1 * H, 0).applyMatrix4(torso.matrix).clone();
     const away = [[top, .135], [chest, .15], [hipAt, .13], [knees[0], .085], [knees[1], .085]];
@@ -557,11 +582,23 @@ export function makeRider(o) {
     ribs.copy(handAt).applyMatrix4(body.matrixWorld); near.subVectors(eye, ribs).setLength(len);
     if (snow) for (let n = 0; n < 3; n++) { const low = snow(ribs.x + near.x, ribs.z + near.z) + .22 - ribs.y; if (near.y >= low) break; const flat = Math.hypot(near.x, near.z) || 1, y = Math.min(low, len * .98), k = Math.sqrt(len * len - y * y) / flat; near.set(near.x * k, y, near.z * k); }
     eye.addVectors(ribs, near); near.copy(eye); body.worldToLocal(near); camera.lay(handAt, near, len);
+    freeHand(main, part); return eye;
+  }
+  function freeHand(main, part) {
     hands[main].userData.fist?.(true); hands[1 - main].userData.fist?.(part < 1);
     // The other hand carries both ski poles.
     if (poles.length) { poles[main].quaternion.copy(poles[1 - main].quaternion); poles[main].position.copy(poles[1 - main].position).add(ground_.set(main ? -.012 : .012, 0, .014)); }
     stowPoles();
-    return eye;
+  }
+  // A phone in the hand: turned to your face for a selfie, or out along the way you ride. Gives back where its lens is.
+  const upright = V(), aside = V(), turned_ = new THREE.Matrix4();
+  function aimPhone(p) {
+    const main = p.poleHand >= 0 ? 0 : 1, part = clamp(Math.abs(p.poleHand)), selfie = p.poleHold !== 'pov'; handAt.copy(fist(main)); if (part < 1) handAt.lerp(ground_.copy(fist(1 - main)), .5 * (1 - part));
+    torso.updateMatrix(); if (selfie) along.set(0, L.torso + .12 * H, 0).applyMatrix4(torso.matrix).sub(handAt); else along.set(board ? o.goofy ? -.85 : .85 : 0, -.06, board ? .5 : 1); along.normalize();
+    const back = selfie && cell.front(p.cell) ? -1 : 1; near.copy(along).multiplyScalar(back); aside.crossVectors(UP, near).normalize(); upright.crossVectors(near, aside);
+    cell.group.quaternion.setFromRotationMatrix(turned_.makeBasis(aside, upright, near)); cell.group.position.copy(handAt);
+    eye.copy(handAt).addScaledVector(upright, cell.up[p.cell]).addScaledVector(along, .02).applyMatrix4(body.matrixWorld);
+    freeHand(main, part); return eye;
   }
   /* What a coach would read off the picture, in degrees. Straight legs are 0. */
   const knees = [V(), V()], feetAt = [V(), V()], elbows = [V(), V()], shoulders = [V(), V()], angle = (a, b, c) => 180 - V().subVectors(a, b).angleTo(V().subVectors(c, b)) * 180 / Math.PI;
@@ -645,7 +682,7 @@ export function makeRider(o) {
   if (load.sway || load.tail) trail();
   // How far ahead of the boots the skis meet the snow in a press, or behind them on the tail. The rest of the ski and the rider turn about that spot.
   const bite = p => { const n = pressOf(p); return n.fold ? n.end * standAt(n.angle, n.end).out * n.fold : 0; }; // the weight moves there as the chest does
-  return { stick: aimStick, camera, bite, root, spin, inner, body, head, windows, joints, soles, poles, pose, diagram, inside, clear, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); root.removeFromParent(); } };
+  return { stick: aimStick, camera, cell, bite, root, spin, inner, body, head, windows, joints, soles, poles, pose, diagram, inside, clear, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */
