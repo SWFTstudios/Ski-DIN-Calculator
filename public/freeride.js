@@ -797,7 +797,7 @@ function wayDown(p,course,dt){
   const to=course.down(p.s,p.x,going(p)), by=clamp(wrap(to-p.base,2*pi)*1.8,-1.1,1.1)*clamp(.35+p.v/8,0,1)*dt;
   p.base+=by;p.turn-=by;p.yaw-=by;p.swing=follow(p.swing,by/dt,8,dt);
   // Metres through the trees are counted, and called out when you come back out onto a trail.
-  if(course.woods(p.s,p.x)>.3&&p.soft>.3)p.woods+=p.v*dt;
+  if(!p.foot&&course.woods(p.s,p.x)>.3&&p.soft>.3)p.woods+=p.v*dt;
   if((p.tickN=(p.tickN+1)%12)||p.ttl>0)return;
   const t=course.onTrail(p.s,p.x,p.on);if(!t){if(!course.near(p.s,p.x))p.on=-1;return;}
   const m=Math.round(p.woods);p.woods=0;
@@ -819,7 +819,7 @@ function crash(p,course){
   p.s=o.s+ds/far*r;p.x=o.x+dx/far*r;
   if(square<=0)return false;
   p.turn+=side*Math.min(.6,square*.5);
-  if(square*p.v<3.2||p.down>.4){p.v*=1-.5*square;if(!air)p.yaw=p.heading+p.turn+p.pivotTurn;return false;}
+  if(p.foot||square*p.v<3.2||p.down>.4){p.v*=1-.5*square;if(!air)p.yaw=p.heading+p.turn+p.pivotTurn;return false;}
   if(!air)finishButter(p,true);
   p.v=Math.max(.6,p.v*.12);p.woods=0;p.windup=null;p.chain=[];p.bank=0;p.impact=1;p.downSide=side;p.stats.falls++;p.swing=0;
   if(air){p.slip=true;p.vy=Math.min(p.vy,0);}else{p.down=1;p.rate=0;p.y=course.height(p.s,p.x);p.vy=0;p.grade=0;p.yaw=p.heading+p.turn;}
