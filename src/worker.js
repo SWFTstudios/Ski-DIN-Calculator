@@ -5,6 +5,7 @@ import tailor from '../public/tailor.js';
 import steez from '../public/steez.js';
 import shape from '../public/shape.js';
 import anatomy from '../public/anatomy.js';
+import bodyShape from '../public/cloth/body.cloth';
 import poling from '../public/poling.js';
 import stuff from '../public/stuff.js';
 import face from '../public/face.js';
