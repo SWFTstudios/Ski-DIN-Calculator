@@ -32,7 +32,7 @@ test('a player asks, an adult pays, and Stripe’s message turns Pro on once', a
   assert.deepEqual(await w.go('pay/look', { token }), { status: 200, who: 'k•••@b.co', cents: 1999, test: true, paid: false });
   assert.equal((await w.go('pay/start', { token })).error, 'adult'); assert.equal((await w.go('pay/start', { token: 'no', adult: true })).error, 'expired');
   const a = await w.go('pay/start', { token, adult: true }), b = await w.go('pay/start', { token, adult: true }); assert.equal(a.url, b.url); assert.equal(w.pages.size, 1);
-  const sent = w.asked.find(x => x[1] === '')[2].body; assert.ok(!sent.includes('kai')); assert.ok(!sent.includes('payment_method_types'));
+  const sent = w.asked.find(x => x[1] === '')[2].body; assert.ok(!sent.includes('kai')); assert.ok(sent.includes('STEEZ+PRO')); assert.ok(!sent.includes('payment_method_types'));
   await w.tell('checkout.session.completed', { ...w.pages.get('cs_0') }); assert.equal(await isPro(w.env, 'me'), false, 'not paid yet');
   w.paid('cs_0'); for (let i = 0; i < 2; i++) assert.equal(await w.tell('checkout.session.completed', w.pages.get('cs_0')), 200);
   assert.equal(await isPro(w.env, 'me'), true); assert.equal(await isPro(w.env, 'you'), false); assert.equal(w.lite.prepare('SELECT COUNT(*) n FROM purchases').get().n, 1);

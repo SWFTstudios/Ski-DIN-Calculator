@@ -83,6 +83,8 @@ export async function pay(req, env, path, user, body, now, origin) {
       mode: 'payment', 'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': PRO.currency, 'line_items[0][price_data][unit_amount]': String(PRO.cents),
       'line_items[0][price_data][product_data][name]': PRO.name, 'line_items[0][price_data][product_data][description]': 'One payment, no subscription. Films save without the STEEZ! mark.',
       'metadata[sells]': 'pro', 'metadata[user]': ask.user_id, client_reference_id: ask.user_id, integration_identifier: TAG,
+      // The Stripe account has its own business name, so the page and the card statement say STEEZ too. Banks allow 22 letters in all.
+      'branding_settings[display_name]': 'STEEZ!', 'payment_intent_data[statement_descriptor_suffix]': 'STEEZ PRO',
       success_url: `${back}?paid=1#${body.token}`, cancel_url: `${back}#${body.token}` }, `${hash.slice(0, 40)}-${was ? was.id.slice(-20) : 'first'}`);
     await db.prepare('UPDATE asks SET session = ? WHERE hash = ?').bind(s.id, hash).run();
     return json({ url: s.url });
