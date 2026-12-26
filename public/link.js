@@ -79,6 +79,15 @@ const LINK=(()=>{
     join();
     return {say,close(){document.removeEventListener('visibilitychange',wake);end();}};
   }
-  return {SIZE,pack,open,hands,can,call,answer,tidy,good,key,wire};
+  // This screen's own code, the same one until it runs out, so a reload or a change of mode needs no new scan. Throws the status when there is none to be had.
+  const SAVED='laps-screen';
+  const forget=()=>{try{sessionStorage.removeItem(SAVED);}catch{}};
+  async function room(){
+    let s=null;try{s=JSON.parse(sessionStorage.getItem(SAVED));}catch{}
+    if(s&&good(s.code)&&s.key)return s;
+    const r=await fetch('/api/room',{method:'POST'});if(!r.ok)throw r.status;
+    s={code:(await r.json()).code,key:key()};try{sessionStorage.setItem(SAVED,JSON.stringify(s));}catch{}return s;
+  }
+  return {SIZE,pack,open,hands,can,call,answer,tidy,good,key,wire,room,forget};
 })();
 if(typeof module!=='undefined')module.exports={LINK};
