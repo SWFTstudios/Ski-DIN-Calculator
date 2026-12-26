@@ -151,7 +151,7 @@ export function makeRider(o) {
   const painted = mats.painted = gear(), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
   const L = { thigh: .235 * H, shin: .245 * H, torso: .3 * H, up: .175 * H, fore: .145 * H }, R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .092 * H * Math.sqrt(g) };
   // Draped clothes, if this outfit has them and they have loaded. Anything else wears the older sculpted ones.
-  const cowled = C.hat === 'hood', [topCut, sewn] = topOf(C.cut, cowled) || [], lowCut = LOWS[o.leg] || (board ? 'wide' : 'baggy'), draped = o.draped !== false && C.legs !== 'sherpa' && topCut && ready(topCut, lowCut); if (draped) R.sh = .1 * H * Math.sqrt(g);
+  const cowled = C.hat === 'hood', [topCut, sewn] = topOf(C.cut, cowled) || [], lowCut = LOWS[o.leg] || (board ? 'wide' : 'baggy'), draped = o.draped !== false && topCut && ready(topCut, lowCut); if (draped) R.sh = .1 * H * Math.sqrt(g);
   const hooded = draped && cowled;
 
   const isBoard = board, kit = [], kept = m => (kit.push(m), m), gearG = [new THREE.Group(), new THREE.Group()], base = board ? .075 : .085, foot = clamp((o.bsl || 310) / 1000, .2, .38);
