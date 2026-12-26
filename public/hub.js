@@ -7,7 +7,7 @@ const WEAR = ['jacket', 'pants', 'helmet', 'skin'], pickWear = o => Object.fromE
 // Riders saved before outfits: the old starting colours move to the new starting outfit, colours someone chose are kept.
 const dressed = p => !p || p.kit || !p.jacket ? p : p.jacket === '#ff5a2b' && p.pants === '#101a3c' && p.helmet === '#f4f6ff' ? { ...p, ...pickWear(KITS.night), kit: 'night' } : { ...p, kit: 'plain' };
 // A rider is a skin, the colours changed on it, and the pieces swapped in from the wardrobe.
-const lookOf = p => { const w = pickWear(p); return { ink: w.jacket, ...WARDROBE.kit(p.kit), ...w, ...WARDROBE.clean(p.wear) }; };
+const lookOf = p => { const w = pickWear(p); return WARDROBE.dress({ ink: w.jacket, ...WARDROBE.kit(p.kit), ...w, ...WARDROBE.clean(p.wear) }); };
 const BLANK = { name: '', sport: 'ski', disc: 'park', goofy: false, kit: 'night', wear: {}, ...pickWear(KITS.night), skin: '#c98d62', boardLen: null, level: '', simple: false, intro: false, status: {}, dates: {}, pick: '', ready: false };
 function loadProfile(data){
   const profile={ ...structuredClone(BLANK), ...dressed(data) };
@@ -118,7 +118,7 @@ $('eyeFit').onclick=()=>{
 $('eyeToggle').onclick=()=>showEye(!pov);
 $('eyeBack').onclick=()=>selectStep(step-1);
 $('eyeNext').onclick=()=>$('next').click();
-function sync3d() { if (!W) return; document.body.dataset.view = view; const on = !['tricks', 'learn', 'gear'].includes(view); if (view === 'replay') { motions.replay(); return; } if (!on) {
+function sync3d() { if (!W) return; document.body.dataset.view = view; const on = !['tricks', 'learn'].includes(view); if (view === 'replay') { motions.replay(); return; } if (!on) {
     W.run(false);
     W.show();
     return;
@@ -732,6 +732,7 @@ function drawTrick() {
 }
 function drawMe() {
   if (fitting) return drawWardrobe();
+  if (tuning) return drawSetup();
   if (coloring) return drawColors();
   const g = gear(), kit = (a, b, c) => [g[a], g[b], g[c]].filter(Boolean).join(' '), landed = sportTricks().filter(t => st(t.id) === 2).sort((a, b) => b.level - a.level), din = S.sport === 'ski' && mine(g, 'bsl') && mine(g, 'lb', 'kg') ? DIN.calc(g) : null;
   const facts = S.sport === 'ski' ? [['Skis', kit('skiBrand', 'skiModel', 'skiYear') || 'Not added'], ['Boots', kit('bootBrand', 'bootModel', 'bootYear') || 'Not added'], ['DIN', din?.ok ? din.z : 'Finish your gear to see it']] : [['Board', S.boardLen ? S.boardLen + ' cm' : 'Not added'], ['Stance', S.goofy ? 'Goofy, right foot forward' : 'Regular, left foot forward']];
@@ -764,8 +765,10 @@ function drawColors() {
 $('v-me').addEventListener('click', e => { if (e.target.closest('#fullHow')) openSheet(`<h2>Full screen</h2>${MENU.screen.html()}<p><button data-shut class="main">Got it</button></p>`); });
 /* ---------- gear ---------- the wardrobe (#gear, and #wardrobe from older links) and the ski setup (#setup) are one section.
    Everything in the wardrobe is tried on straight away, and saved as you go */
-let fitting = false, rail = 'kit';
-const RAILS = { kit: 'Skins', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras', camera: 'Cameras' }, ALSO = { face: ['head', 'face', 'eyes'] };
+let fitting = false, tuning = false, rail = 'kit';
+// The title and the switch are the same on both halves and never move; only what is under them changes.
+const gearTop = on => `<div class="row gearTop"><h1>Gear</h1><nav class="gearTabs" aria-label="Gear">${[['gear', 'Wardrobe'], ['setup', 'Ski setup']].map(([k, n]) => `<a href="#${k}"${k === on ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav></div>`;
+const RAILS = { kit: 'Skins', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras', kiosk: 'KIOSK', camera: 'Cameras' }, ALSO = { face: ['head', 'face', 'eyes'] };
 const picture = id => { const i = WARDROBE.PICTURES.indexOf(id), rows = Math.ceil(WARDROBE.PICTURES.length / 8); return `<span class="pic" aria-hidden="true" style="background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%"></span>`; };
 const swatches = (key, label, on) => `<fieldset class="tint"><legend class="lab">${label}</legend><div class="cols">${[...new Set([on, ...COL[key]])].filter(Boolean).map((c, i) => `<label style="--c:${c}"><input type="radio" name="tint-${key}" value="${c}" aria-label="${label} ${i + 1}" ${c === on ? 'checked' : ''}></label>`).join('')}</div></fieldset>`;
 // The 360 camera is gear like the rest: put it on here, and every run you ride with it can be filmed again afterwards.
@@ -783,25 +786,58 @@ function poleRack() {
     <h2>Hand</h2>${group('Hand', radio('pole-hand', 1, s.hand === 1, 'Left hand') + radio('pole-hand', -1, s.hand === -1, 'Right hand'))}
     <h2>Pole length</h2><label class="poleLen"><input type="range" name="pole-len" min="${SELFIE.LENGTH[0]}" max="${SELFIE.LENGTH[1]}" step=".1" value="${s.len}" aria-label="Pole length"><output id="poleLong">${Math.round(s.len * 100)} cm</output></label>` : ''}`;
 }
+/* KIOSK is a real clothing line, by the people who make this game. Wearing it here is free. The only way out to the shop is the marked link, in its own tab.
+   The shop is asked what is on sale (/api/kiosk), so a piece it has dropped leaves the rack and a new release stops saying "coming soon". */
+let onSale = null, asked = false;
+const RACK = Object.keys(KIOSK.items), SECTIONS = { ktop: 'Tops', khat: 'Hats', kneck: 'Chain' };
+function askShop() { if (asked) return; asked = true; fetch('/api/kiosk').then(r => r.ok ? r.json() : null).then(d => { if (d?.sale) onSale = d.sale; else asked = false; if (d?.sale && fitting && rail === 'kiosk') $('rack').innerHTML = racks(); }).catch(() => { asked = false; }); }
+function kioskRack() {
+  askShop(); const w = WARDROBE.clean(S.wear), rows = Math.ceil(RACK.length / 8);
+  return `<div class="kioskNote"><b>Real clothes from KIOSK</b><p>KIOSK is our own clothing brand. Wearing it here is free. Links marked “shop” open a real store that takes real money, so check with a parent first.</p></div>` + Object.entries(SECTIONS).map(([slot, title]) => {
+    const on = WARDROBE.piece(slot, w[slot]), list = RACK.filter(id => KIOSK.items[id].slot === KIOSK.SLOTS[slot] && (!onSale || id in onSale || on?.id === id));
+    const soon = id => onSale ? !onSale[id] : KIOSK.items[id].soon;
+    const card = on ? `<div class="kioskCard" role="group" aria-label="${esc(on.name)}"><b>${esc(on.name)}</b><span class="soft">${esc(on.way.name)}. ${soon(on.id) ? 'Coming soon' : 'On sale now'}</span><div class="cols">${on.ways.map((c, i) => `<label style="--c:${c.color}"><input type="radio" name="kway-${slot}" value="${on.id}.${i}" aria-label="${esc(c.name)}" ${i === on.at ? 'checked' : ''}></label>`).join('')}</div>
+      <a class="btn" target="_blank" rel="noopener" href="${KIOSK.shop}/vault?p=${on.id}&cw=${on.at}&utm_source=steez&utm_medium=game">See it in the KIOSK shop <span aria-hidden="true">↗</span><span class="sr">, opens a store in a new tab</span></a></div>` : '';
+    return `<h2>${title}</h2><div class="kits rack" role="group" aria-label="KIOSK ${title.toLowerCase()}"><label><input type="radio" name="k-${slot}" value="" ${on ? '' : 'checked'}><span class="pic none" aria-hidden="true"></span>No KIOSK</label>${list.map(id => { const i = RACK.indexOf(id), o = KIOSK.items[id]; return `<label><input type="radio" name="k-${slot}" value="${id}.0" ${on?.id === id ? 'checked' : ''}><span class="pic" aria-hidden="true" style="background-image:url(kioskrack.webp);background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%"></span>${esc(o.name)}${soon(id) ? '<small>Coming soon</small>' : ''}</label>`; }).join('')}</div>${card}`; }).join('');
+}
 function racks() {
   const look = lookOf(S), tile = (type, name, v, on, pic, text) => `<label><input type="${type}" name="${name}" value="${v}" ${on ? 'checked' : ''}>${picture(pic)}${text}</label>`, tiles = (l, h) => `<div class="kits rack" role="group" aria-label="${l}">${h}</div>`;
   if (rail === 'camera') return poleRack();
+  if (rail === 'kiosk') return kioskRack();
   if (rail === 'kit') return tiles('Skins', Object.entries(KITS).filter(([k]) => k !== 'plain' || S.kit === 'plain').map(([k, o]) => tile('radio', 'w-kit', k, S.kit === k, 'kit-' + k, o.name)).join('')) + swatches('skin', 'Skin tone', look.skin);
   if (rail === 'extras') return tiles('Extras', Object.entries(WARDROBE.EXTRAS).map(([k, n]) => tile('checkbox', 'w-extras', k, look.extras.includes(k), 'extra-' + k, n)).join('')) + swatches('trim', 'Extras color', look.trim) + '<p class="soft">Wear as many as you like.</p>';
   return (ALSO[rail] || [rail]).map(s => { const o = WARDROBE.SLOTS[s]; return (ALSO[rail] ? `<h2>${o.name}</h2>` : '') + tiles(o.name, Object.entries(o.items).map(([k, n]) => tile('radio', 'w-' + s, k, look[s] === k, (s === 'art' && S.sport === 'board' ? 'board' : s) + '-' + k, n)).join('')) + swatches(o.tint, { helmet: 'Hat color', jacket: 'Top color', pants: 'Pants color', deck: 'Base color', lens: 'Lens color', mitts: 'Glove color', skin: 'Skin tone', mask: 'Neck tube color' }[o.tint], look[o.tint]); }).join('') + (rail === 'hat' ? '<p class="soft">On real snow, wear a helmet.</p>' : '');
 }
 function drawWardrobe() {
-  $('v-me').innerHTML = `<div class="row" style="justify-content:space-between"><h1>Gear</h1><nav class="gearTabs" aria-label="Gear"><a href="#gear" aria-current="page">Wardrobe</a><a href="#setup">Ski setup</a></nav></div><div class="chips" role="group" aria-label="Wardrobe sections">${Object.entries(RAILS).map(([k, n]) => `<button data-rail="${k}" aria-pressed="${k === rail}">${n}</button>`).join('')}</div><div id="rack">${racks()}</div>`;
+  $('v-me').innerHTML = `${gearTop('gear')}<div class="chips" role="group" aria-label="Wardrobe sections">${Object.entries(RAILS).map(([k, n]) => `<button data-rail="${k}" aria-pressed="${k === rail}">${n}</button>`).join('')}</div><div id="rack">${racks()}</div>`;
   aimFit();
 }
+// The ski setup is gear.html shown in the same panel. It is as tall as its content, so the page scrolls like the wardrobe does.
+function drawSetup() {
+  if ($('setupFrame')) return;
+  $('v-me').innerHTML = `${gearTop('setup')}<div class="chips setupBar" role="group" aria-label="Ski setup sections">${[['top', 'DIN <b id="setupDin"></b>'], ['gear', 'Setup'], ['why', 'Why'], ['photos', 'Photos'], ['set', 'Set it']].map(([k, n], i) => `<button data-part="${k}" aria-pressed="${!i}">${n}</button>`).join('')}</div><iframe id="setupFrame" src="/gear.html?in=1" title="Ski setup and DIN" scrolling="no"></iframe>`;
+  const f = $('setupFrame'); f.onload = () => {
+    const d = f.contentDocument, z = d.getElementById('miniZ'), fit = () => { f.style.height = d.body.offsetHeight + 'px'; }, din = () => { $('setupDin').textContent = z.textContent; };
+    fit(); din(); new f.contentWindow.ResizeObserver(fit).observe(d.body); new f.contentWindow.MutationObserver(() => $('setupDin') && din()).observe(z, { childList: true, characterData: true, subtree: true });
+  };
+  aimFit();
+}
+const setupPart = k => $('setupFrame')?.contentDocument?.getElementById(k), setupTop = k => $('setupFrame').getBoundingClientRect().top + setupPart(k).offsetTop - $('v-me').querySelector('.setupBar').offsetHeight;
+$('v-me').addEventListener('click', e => { const b = e.target.closest('[data-part]'); if (b && setupPart(b.dataset.part)) scrollTo({ top: b.dataset.part === 'top' ? 0 : scrollY + setupTop(b.dataset.part), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+addEventListener('scroll', () => { if (!tuning || !setupPart('set')) return; const all = [...$('v-me').querySelectorAll('[data-part]')], end = scrollY + innerHeight >= document.documentElement.scrollHeight - 4, on = end ? all.at(-1) : all.filter((b, i) => !i || setupTop(b.dataset.part) < 90).at(-1); all.forEach(b => b.setAttribute('aria-pressed', b === on)); }, { passive: true });
 const aimFit = () => W?.focus(!fitting ? '' : ['hat', 'face'].includes(rail) ? 'head' : rail === 'art' ? 'feet' : rail === 'hands' ? 'hands' : '');
 $('v-me').addEventListener('click', e => { const b = e.target.closest('[data-rail]'); if (!b) return; rail = b.dataset.rail; $('v-me').querySelectorAll('[data-rail]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('rack').innerHTML = racks(); aimFit(); });
 $('v-me').addEventListener('input', e => { if (e.target.name === 'pole-len') $('poleLong').textContent = Math.round(e.target.value * 100) + ' cm'; });
-$('v-me').addEventListener('change', e => { const { name, value } = e.target; if (name.startsWith('pole-') || name === 'cell-shot') { SET[{ 'cell-shot': 'cellShot', 'pole-cam': 'selfie', 'pole-hold': 'poleHold', 'pole-hand': 'poleHand', 'pole-len': 'poleLen' }[name]](value); if (name === 'pole-cam') $('rack').innerHTML = racks(); return; } if (!/^(w|tint)-/.test(name)) return; const [kind, k] = name.split('-');
+$('v-me').addEventListener('change', e => { const { name, value } = e.target; if (name.startsWith('pole-') || name === 'cell-shot') { SET[{ 'cell-shot': 'cellShot', 'pole-cam': 'selfie', 'pole-hold': 'poleHold', 'pole-hand': 'poleHand', 'pole-len': 'poleLen' }[name]](value); if (name === 'pole-cam') $('rack').innerHTML = racks(); return; } if (/^k(way)?-/.test(name)) { // put on, or taken off, on its own: the rest of the outfit stays
+    const slot = name.split('-')[1], wear = { ...S.wear }; if (value) wear[slot] = value; else delete wear[slot]; S.wear = wear; save(); W?.setMe(rider()); $('rack').innerHTML = kioskRack(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); return; }
+  if (!/^(w|tint)-/.test(name)) return; const [kind, k] = name.split('-');
   if (name === 'w-kit') Object.assign(S, pickWear(KITS[value]), { kit: value, wear: S.wear?.head ? { head: S.wear.head } : {} } /* a new outfit, the same face */);
   else if (name === 'w-extras') S.wear = { ...S.wear, extras: [...$('rack').querySelectorAll('[name=w-extras]:checked')].map(x => x.value) };
   else if (kind === 'w' || ['deck', 'lens', 'mitts', 'trim', 'mask'].includes(k)) S.wear = { ...S.wear, [k]: value };
   else S[k] = value;
+  // Picking another top, hat or color takes the KIOSK one off, since its colors are the shop's own.
+  const gone = { 'w-cut': 'ktop', 'tint-jacket': 'ktop', 'w-hat': 'khat', 'tint-helmet': 'khat' }[name]; if (gone && S.wear?.[gone]) { S.wear = { ...S.wear }; delete S.wear[gone]; $('rack').innerHTML = racks(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); }
+  if (name === 'w-extras' && S.wear.kneck) { if (!S.wear.extras.includes('chain')) delete S.wear.kneck; else S.wear.extras = S.wear.extras.filter(x => x !== 'chain'); }
   save(); W?.setMe(rider()); });
 const stats = (sport, status) => `<div class="stats">${TRICKS.attributes(sport, status).map(([a, v]) => `<div><span>${a}</span><span class="num">${v}</span><i style="--v:${v}%"></i></div>`).join('')}</div>`;
 function drawGuest() { // someone's public profile
@@ -809,7 +845,7 @@ function drawGuest() { // someone's public profile
   const landed = all.filter(t => t.sport === u.sport && u.status[t.id] === 2).sort((a, b) => b.level - a.level), l = TRICKS.levelOf(u.sport, DISCS[u.disc] ? u.disc : 'all', u.status), kit = (...k) => k.map(x => u.gear[x]).filter(Boolean).join(' '), rows = u.sport === 'ski' ? [['Skis', kit('skiBrand', 'skiModel', 'skiYear')], ['Boots', kit('bootBrand', 'bootModel', 'bootYear')]].filter(r => r[1]) : [];
   $('v-u').innerHTML = `<h1>${esc(u.name || h)}</h1><p class="soft">@${esc(u.handle)}. ${u.sport === 'ski' ? 'Skier' : 'Snowboarder'}${l ? ', ' + LEVELS[l].toLowerCase() : ''}</p>${stats(u.sport, u.status)}<h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Nothing landed yet.</p>'}${u.clips?.length ? `<h2>Clips</h2>${clipGrid(u.clips.map(online))}` : ''}${rows.length ? `<h2>Setup</h2><dl class="facts">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : ''}${SAFETY.profile()}`; }
 function openGuest(h) { guest = null; guestH = h; ACCOUNT.profile(h).then(r => r.ok ? r : r.status === 404 ? false : undefined, () => undefined).then(r => { if (guestH !== h) return; guest = r; if (view === 'u') { drawGuest(); redraw(); } }); }
-const draw = { start: () => SCHOOL.drawStart(), learn: () => SCHOOL.drawLearn(), ride: drawRide, replay: () => {}, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest, gear: () => { if (!$('v-gear').firstChild) $('v-gear').innerHTML = '<iframe src="/gear.html?in=1" title="Gear and DIN setting"></iframe>'; } };
+const draw = { start: () => SCHOOL.drawStart(), learn: () => SCHOOL.drawLearn(), ride: drawRide, replay: () => {}, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest };
 function route() { if(view==='ride')clearPads(); if(PARTY.on&&location.hash!=='#ride')PARTY.leave();if(camPanel.open){camResume=false;camPanel.hide();} if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
   // Someone new sees the welcome first, unless they followed a link to one trick, a profile or a friend.
   if (!S.intro && /^(#ride|#tricks|#start|)$/.test(location.hash) && !/^#join-/.test(came)) { if (location.hash !== '#start') { history.replaceState(null, '', '#start'); } }
@@ -818,13 +854,13 @@ function route() { if(view==='ride')clearPads(); if(PARTY.on&&location.hash!=='#
   document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed','false'));
   $('legend').hidden=true;document.body.classList.remove('tallStudy');document.querySelector('[data-cam=tall]').textContent='Tall';
   const direct=location.hash.startsWith('#pov-');
-  const wasFitting = fitting; fitting = /^#(gear|wardrobe)$/.test(location.hash); coloring = location.hash === '#colors'; document.body.classList.toggle('fitting', fitting);
-  const was = view, h = location.hash.slice(1).replace(/^pov-/,'t-'), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : lesson ? 'ride' : fitting || coloring ? 'me' : h === 'setup' ? 'gear' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['start', 'learn', 'ride', 'tricks', 'me', 'replay'].includes(h) ? h : 'tricks', same = v === view; view = v; document.body.dataset.view = v; if (v !== 'gear') $('v-gear').textContent = ''; $('over').hidden = v !== 'replay'; if (was === 'ride' && !same) W?.record(false); if (v === 'replay' && was === 'ride') setPaused(true); if (was === 'replay' && !same) { STUDIO.close(); W?.setMe(rider()); } if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
+  const wasGear = fitting + tuning * 2; tuning = location.hash === '#setup'; fitting = /^#(gear|wardrobe)$/.test(location.hash); coloring = location.hash === '#colors'; document.body.classList.toggle('fitting', fitting);
+  const was = view, h = location.hash.slice(1).replace(/^pov-/,'t-'), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : lesson ? 'ride' : fitting || tuning || coloring ? 'me' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['start', 'learn', 'ride', 'tricks', 'me', 'replay'].includes(h) ? h : 'tricks', same = v === view; view = v; document.body.dataset.view = v; $('over').hidden = v !== 'replay'; if (was === 'ride' && !same) W?.record(false); if (v === 'replay' && was === 'ride') setPaused(true); if (was === 'replay' && !same) { STUDIO.close(); W?.setMe(rider()); } if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
   holdStill();
   showEye(!!t&&direct);
   if(W&&studyFit&&(was==='trick')!==(v==='trick'))W.setMe(rider());
   if (t && t.sport !== S.sport) { S.sport = t.sport; save(); if (W) W.setMe(rider()); } draw[v](); $('demoBar').hidden = v !== 'trick' || !W;
-  document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (coloring ? 'colors' : fitting ? 'gear' : v === 'trick' || v === 'learn' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t || fitting !== wasFitting) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); if (v === 'ride' && !lesson && W?.currentRun() === 'academy' && S.run !== 'academy') { paused = false; goRun(S.run || 'laps'); } sync3d(); if (lesson) SCHOOL.begin(lesson); }
+  document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (coloring ? 'colors' : fitting || tuning ? 'gear' : v === 'trick' || v === 'learn' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t || fitting + tuning * 2 !== wasGear) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); if (v === 'ride' && !lesson && W?.currentRun() === 'academy' && S.run !== 'academy') { paused = false; goRun(S.run || 'laps'); } sync3d(); if (lesson) SCHOOL.begin(lesson); }
 addEventListener('scroll', () => { if (view === 'tricks') route.y = scrollY; }, { passive: true });
 
 function redrawAll() {
