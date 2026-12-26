@@ -30,15 +30,15 @@ export function onSquare(pos,a,b,c,d,x,z){
 export function makePrints(scene,material,top,sun){
   const N=MOST*V, pos=new Float32Array(N*3), nor=new Float32Array(N*3), col=new Float32Array(N*3), uv=new Float32Array(N*2), soft=new Float32Array(N).fill(.3);
   const at={position:new THREE.BufferAttribute(pos,3),normal:new THREE.BufferAttribute(nor,3),color:new THREE.BufferAttribute(col,3),uv:new THREE.BufferAttribute(uv,2),soft:new THREE.BufferAttribute(soft,1)};
-  const one=[], lids=[];for(let r=0;r<RINGS-1;r++)for(let j=0;j<S;j++){const a=r*S+j,b=r*S+(j+1)%S;one.push(a,a+S,b,b,a+S,b+S);}
-  for(let j=0;j<S;j++){one.push((RINGS-1)*S+j,S*RINGS,(RINGS-1)*S+(j+1)%S);lids.push(2*S+j,S*RINGS+1,2*S+(j+1)%S);}
+  const one=[], lids=[];for(let r=0;r<RINGS-1;r++)for(let j=0;j<S;j++){const a=r*S+j,b=r*S+(j+1)%S;one.push(a,b,a+S,b,b+S,a+S);}
+  for(let j=0;j<S;j++){one.push((RINGS-1)*S+j,(RINGS-1)*S+(j+1)%S,S*RINGS);lids.push(2*S+j,S*RINGS+1,2*S+(j+1)%S);}
   const all=(list)=>{const o=new Uint32Array(MOST*list.length);for(let i=0;i<MOST;i++)for(let k=0;k<list.length;k++)o[i*list.length+k]=list[k]+i*V;return new THREE.BufferAttribute(o,1);};
   const shape=(list,m,order)=>{const g=new THREE.BufferGeometry();for(const k in at)g.setAttribute(k,at[k]);g.setIndex(all(list));g.setDrawRange(0,0);const o=new THREE.Mesh(g,m);o.frustumCulled=false;o.renderOrder=order;scene.add(o);return o;};
   const cut=shape(one,material,0), lid=shape(lids,new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),1);cut.receiveShadow=true;
   const made=Array(MOST).fill(null);let next=0, used=0, tint=null, aged=0, turn=0;
   // How far out and how high each ring is: tucked under the hill, the snow pushed up round the edge, the edge, the wall and the floor.
   function draw(i){
-    const o=made[i], K=KINDS[o.kind], line=LINE[o.kind], {x,z,d}=o, c=Math.cos(o.yaw), n=Math.sin(o.yaw), deep=clamp((d-.04)/.12), pile=mix(.007,.05,deep)*(o.pile??1)*Math.min(1,d/.02), wide=mix(.022,.07,deep), k0=i*V, light=tint?.(z,x);
+    const o=made[i], K=KINDS[o.kind], line=LINE[o.kind], {x,z,d}=o, c=Math.cos(o.yaw), n=Math.sin(o.yaw), deep=clamp((d-.04)/.12), flat_=o.kind==='seat'||o.kind==='side', pile=mix(flat_?.002:.005,.05,deep)*(o.pile??1)*Math.min(1,d/.02), wide=mix(flat_?.09:.015,.07,deep), k0=i*V, light=tint?.(z,x);
     // A leg goes in and out at a slant, so a deep hole is longer at the top than the boot is, and longest in front where the toe was dragged out.
     const pull=o.kind==='ski'||o.kind==='board'?deep*d*.34:0, rough=deep*Math.min(.05,d*.13), sole=K.sole;
     for(let r=0;r<RINGS;r++)for(let j=0;j<S;j++){
