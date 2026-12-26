@@ -41,7 +41,7 @@ vec3 rest(inout vec3 p){ float H=tall;vec3 up=vec3(0.);int side=position.x>0.?0:
     for(int i=first[0];i<first[1];i++)lift(p,up,i,body,.004*H,0.);
     // The thighs push the skirt out, but only so far: on a big rider sitting down it would be hauled right up over the lap. There the lap stays in front.
     vec3 was=p,up_=up;for(int i=first[3];i<first[5];i++)lift(p,up,i,1.-s,.028*H,.7);
-    float far_=smoothstep(.13,.08,length(p-was)/H);p=mix(was,p,far_);up=mix(up_,up,far_);
+    float far_=smoothstep(.09,.04,length(p-was)/H);p=mix(was,p,far_);up=mix(up_,up,far_);
     float slack=near_.w-.05*H;if(slack>0.)p+=near_.xyz*slack*.7*skirt*smoothstep(0.,.3,bent);
   }
   return up/(.04*H); }
