@@ -38,7 +38,17 @@ const ONLINE = makeOnline({
   dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }),
   riding: () => view === 'ride', paused: () => paused, run: r => goRun(r),
   ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); PARTY.ride(); }, clear: () => clearPads(),
-  sheet: h => { const resume = view === 'ride' && !paused; if (view === 'ride') setPaused(true); openSheet(h); sheet.addEventListener('close', () => { if (view === 'ride' && resume) setPaused(false); }, { once: true }); }
+  ghost: id => GHOSTS.got(id), sheet: h => overRide(h)
+});
+// A sheet over the ride: it waits, and carries on when the sheet shuts.
+function overRide(h) { const resume = view === 'ride' && !paused; if (view === 'ride') setPaused(true); openSheet(h); sheet.addEventListener('close', () => { if (view === 'ride' && resume) setPaused(false); }, { once: true }); }
+/* Friends' lines, and sending yours: ghosts.js. */
+const GHOSTS = makeGhostBook({
+  esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
+  card: () => ({ name: S.name || 'Rider', run: '', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
+  dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }),
+  run: r => goRun(r), sheet: h => overRide(h), takes: () => STUDIO.takes(), group: { get code() { return ONLINE.code; }, ghost: id => ONLINE.ghost(id) },
+  ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); }
 });
 
 /* ---------- 3D ---------- */
@@ -132,7 +142,7 @@ async function start3d() {
     COURSE = await import('./course.js');
     W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
-    looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; ONLINE.ready(); PHONE.ready(); SCHOOL.ready(); setTimeout(keepLands, 20000);
+    looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; ONLINE.ready(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
@@ -395,6 +405,7 @@ const STUDIO=makeStudio({
 function taped(take){if(take){STUDIO.add(take);lastTake=take.id;}recording();if(!$('finish').hidden)drawFinish(W.stats());}
 function recording(p){
   if(!W)return;
+  if(p)GHOSTS.tick();
   let t=W.record();
   if(p){
     if(p.time<.1)recOff=false;
@@ -475,9 +486,9 @@ function nextRuns(p){
 const nextName=id=>{const [m,t]=COURSE.RUNS[id].name.split(' · '), f=COURSE.RUNS[id].finish;return `<b>${esc(t||m)}</b><small>${COURSE.mountainOf(W.currentRun())?'':esc(m.replace(' by night',''))+' · '}${f<1000?Math.round(f)+' m':(f/1000).toFixed(1)+' km'}</small>`;};
 function drawFinish(p){
   const s=p.stats, rows=[['Points',p.points],['Time',Math.floor(p.time/60)+':'+String(Math.floor(p.time%60)).padStart(2,'0')],['Top speed',Math.round(s.top*3.6)+' km/h'],['Longest air',s.air.toFixed(1)+' s'],['Tricks',s.tricks],['Rails',s.rails]];
-  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}">${nextName(id)}</button>`).join('')}</div>`:'')(nextRuns(p))}<div class="row">${lastTake?'<button id="rewatch" class="main">Watch and edit</button>':''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button><button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
+  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}">${nextName(id)}</button>`).join('')}</div>`:'')(nextRuns(p))}<div class="row">${lastTake?`<button id="rewatch" class="main">Watch and edit</button>${SCHOOL.busy||PARTY.on?'':'<button id="sendLine">Send as a ghost</button>'}`:''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button><button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
   $('ratePark').onclick=()=>parkReview(p);
-  if(lastTake)$('rewatch').onclick=()=>watch(lastTake);
+  if(lastTake){$('rewatch').onclick=()=>watch(lastTake);if($('sendLine'))$('sendLine').onclick=()=>GHOSTS.share(lastTake);}
   $('finish').querySelectorAll('[data-onto]').forEach(b=>b.onclick=async()=>{
     b.disabled=true;b.lastChild.textContent='Riding up…';clearPads();
     if(!await goRun(b.dataset.onto)){b.disabled=false;b.lastChild.textContent='Needs signal the first time';}
@@ -562,6 +573,7 @@ const handOver=next=>{const was=goOn;goOn=false;shut();setTimeout(()=>next(was))
 const MENU={
   academy:{title:'Lessons',note:()=>SCHOOL.on?'Leave or change lesson':'STEEZ! Academy',html:()=>`<p>Short lessons you ride yourself, from pushing off to your first rail.</p><a class="btn main" href="#learn" data-leave>All lessons</a>${SCHOOL.busy?'<a class="btn" href="#ride" data-leave>Leave the lesson and ride</a>':''}`},
   online:ONLINE.menu,
+  ghosts:{...GHOSTS.menu,show:()=>!SCHOOL.busy&&!PARTY.on},
   party:{title:'Split screen',note:()=>PARTY.menu.note(),html:()=>PARTY.menu.html(),wire:()=>PARTY.menu.wire()},
   phone:{title:'Phone controller',note:()=>PHONE.menu.note(),html:()=>PHONE.menu.html(),wire:el=>PHONE.menu.wire(el)},
   mountain:{title:'Mountain',show:()=>!SCHOOL.busy,note:()=>W?.runs()[W.currentRun()]||'',
@@ -786,7 +798,7 @@ function openGuest(h) { guest = null; guestH = h; ACCOUNT.profile(h).then(r => r
 const draw = { start: () => SCHOOL.drawStart(), learn: () => SCHOOL.drawLearn(), ride: drawRide, replay: () => {}, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest, gear: () => { if (!$('v-gear').firstChild) $('v-gear').innerHTML = '<iframe src="/gear.html?in=1" title="Gear and DIN setting"></iframe>'; } };
 function route() { if(view==='ride')clearPads(); if(PARTY.on&&location.hash!=='#ride')PARTY.leave();if(camPanel.open){camResume=false;camPanel.hide();} if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
   // Someone new sees the welcome first, unless they followed a link to one trick, a profile or a friend.
-  if (!S.intro && /^(#ride|#tricks|#start|)$/.test(location.hash) && !/^#join-/.test(came)) { if (location.hash !== '#start') { history.replaceState(null, '', '#start'); } }
+  if (!S.intro && /^(#ride|#tricks|#start|)$/.test(location.hash) && !/^#(join|ghost)-/.test(came)) { if (location.hash !== '#start') { history.replaceState(null, '', '#start'); } }
   const lesson = location.hash.match(/^#lesson-(\w+)$/)?.[1];if (!lesson) SCHOOL.leave();
   $('timeline').value=0;
   document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed','false'));

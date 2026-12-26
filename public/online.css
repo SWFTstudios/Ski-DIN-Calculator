@@ -16,3 +16,8 @@
 .filming :is(#crew,#crewSay){visibility:hidden}
 @media(min-width:900px){#v-ride #crew{position:absolute;left:20px;top:86px;margin:0;width:190px;border:0;border-radius:8px;background:#14181b;font-size:15px}#crewSay{position:absolute;left:226px;top:96px}}
 @media(orientation:landscape) and (max-height:560px){#v-ride #crew{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(var(--safe) + 52px);margin:0}#crewSay{position:absolute;left:calc(max(12px,env(safe-area-inset-left)) + 128px);top:calc(var(--safe) + 58px)}}
+/* Ghosts of friends' lines (ghosts.js). */
+#crewTags .ghost{background:#14181b8c;border-bottom-style:dashed}
+#ghostPage{display:grid;gap:12px}#ghostPage p,#ghostPage h4{margin:0}#ghostPage h4{font-size:16px}#ghostPage .msg:empty{display:none}#ghostPage .msg{overflow-wrap:anywhere}#ghostPage .lab input{margin-top:5px}
+#ghostPage ul{margin:0;padding:0;list-style:none}#ghostPage li{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--line)}.menuPage #ghostPage li::before{content:none}
+#ghostPage [data-ghost=ride]{flex:1}#ghostPage li[style] b::before{content:"";display:inline-block;width:11px;height:11px;margin-right:8px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px #14181b66}#ghostPage li span{color:var(--soft);font-size:14px}
