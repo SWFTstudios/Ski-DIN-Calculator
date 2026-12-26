@@ -144,7 +144,7 @@ async function start3d() {
     const first = new URLSearchParams(location.search).get('park') === 'bigsnow' ? 'bigsnow' : S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await SCAN.load().catch(e => console.warn(e)); await cloth.fetchCloth(cloth.piecesOf(rider(), rider().sport === 'board')).catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     COURSE = await import('./course.js');
-    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, weather: { time: S.time, sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'busy'); W.setBots([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))]); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
     looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
@@ -585,8 +585,10 @@ const SET={
   sound:v=>{if(v!=='off')S.soundOn=v;S.sound=v;keep();SOUND?.set({volume:v});if(v!=='off')SOUND?.wake();},
   snowSound:v=>{S.snowSound=v;keep();SOUND?.set({snow:v});},
   rec:v=>{S.rec=v==='1'?undefined:false;keep();},
+  time:v=>{S.time=v==='own'?undefined:v;save();W?.weather({time:v});},sky:v=>{S.sky=v==='blue'?undefined:v;save();W?.weather({sky:v});},
   spot:v=>{S.spot=v;save();},line:v=>{S.line=+v;save();},startSwitch:v=>{S.startSwitch=v==='1';save();}
 };
+const TIMES={own:'As the trail is',morning:'Morning',day:'Midday',evening:'Evening',night:'Night'}, SKIES={blue:'Bluebird',cloud:'Overcast',snow:'Snowing',storm:'Heavy snow',white:'Whiteout',change:'Changing'};
 const tryRumble=()=>{const p=pad()?.pad, k=.8*shaking();if(k&&RUMBLE.can(p))RUMBLE.effect(p,k,k,300);};
 const LOOKS={auto:'Automatic',best:'Best looking',light:'Smoothest'};
 const afresh=()=>SCHOOL.busy?SCHOOL.restart():W?.resetRun();
@@ -643,6 +645,9 @@ const MENU={
         return m.drawMap(map,W.currentRun(),id=>r?dropIn(id):change('run',id),looking,r);
       }}).catch(e=>{console.warn(e);if(map.isConnected)map.textContent='The trail map needs a signal the first time. You can still pick a trail above.';});
     }},
+  weather:{title:'Weather and light',show:()=>!SCHOOL.busy&&!!W&&!W.hall(),note:()=>[S.time&&TIMES[S.time],SKIES[S.sky||'blue']].filter(Boolean).join(', '),
+    html:()=>`${choice('time','Time of day',TIMES,S.time||'own')}<small>${{own:'Midday on most mountains. Ruka is floodlit at night.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'own']}</small>
+      ${choice('sky','Weather',SKIES,S.sky||'blue')}<small>${{blue:'Clear sky and sharp shadows.',cloud:'Flat light: bumps are harder to see.',snow:'Steady snow. The far peaks are gone.',storm:'Thick snow and wind.',white:'You see about 40 metres. Follow the poles.',change:'A storm rolls in and clears again, every six minutes or so. Friends riding with this on get the same weather.'}[S.sky||'blue']}</small>`},
   rider:{title:'Rider',note:()=>S.sport==='board'?'Snowboard':'Skis',
     html:()=>{
       const p=W?.stats(), board=S.sport==='board', free=!!p&&!p.fix&&(p.foot||p.surface==='snow'&&p.v<1.2), off=free?'':'disabled';

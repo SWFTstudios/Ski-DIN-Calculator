@@ -11,6 +11,8 @@ export function splash(p){
   const fast=Math.min(1,p.v/12), across=Math.abs(p.slash||0), edge=Math.abs(p.edge||0), deep=clamp(p.soft||0);
   return across*(p.brake||0)*fast*.4+Math.max(0,edge-.34)*fast*(.05+.3*deep)+deep*fast*.035;
 }
+// Snow falling from the sky lands on the lens too, `fall` from 0 to 1. Riding fast runs you into more of it.
+export const caught=(p,fall)=>fall*(.012+.003*Math.min(20,p.v||0));
 // A hand is free: standing, walking or cruising, with no jump, rail or trick in the next moment.
 export const free=p=>p.surface!=='air'&&!p.rail&&!p.held&&!(p.down>0)&&!p.slip&&!p.fix&&!(p.haul>0)&&Math.abs(p.edge||0)<.4&&Math.abs(p.press||0)<.25&&(p.brake||0)<.5&&!(p.lipIn!=null&&p.lipIn<1.6);
 const able=p=>!(p.down>0)&&!p.slip&&!p.fix&&!(p.haul>0)&&!Object.values(p.holds||{}).some(v=>v>.05); // enough for a wipe the player asked for
@@ -36,17 +38,17 @@ export function makeWet(){
   return {
     reset, get wiping(){return t>=0;}, get amount(){return {snow,wet,fog};},
     rub(){if(t<0)asked=WAIT;},
-    /* `auto`: wipe without being asked. `calm`: the player wants less movement, so the lens just clears. `near`: the only hand that reaches, if just one does. Gives back what to draw. */
-    step(dt,p,{auto=true,calm=false,near=null}={}){
+    /* `auto`: wipe without being asked. `calm`: the player wants less movement, so the lens just clears. `near`: the only hand that reaches, if just one does. `fall`: how hard it snows. Gives back what to draw. */
+    step(dt,p,{auto=true,calm=false,near=null,fall=0}={}){
       dt=clamp(dt,0,.1);
       if(dt){
         const flying=p.surface==='air', down=p.down>0, deep=clamp(p.soft||0);
-        snow+=splash(p)*1.9*dt;
+        snow+=(splash(p)*1.9+caught(p,fall))*dt;
         if(air&&!flying)snow+=(.06+.3*(p.impact||0))*(1+1.5*deep);
         if(down&&!fell)snow+=.8;
         air=flying;fell=down;
         // It melts within a few seconds. Some of it blows off instead.
-        snow=Math.min(1,snow);const melt=snow*(1-Math.exp(-dt*.2));snow-=melt;if(snow<.01)snow=0;wet+=melt*.6;
+        snow=Math.min(1,snow);const melt=snow*(1-Math.exp(-dt*.2));snow-=melt;if(snow<.01&&!fall)snow=0;wet+=melt*.6;
         wet=clamp(wet-dt*(.006+.0007*p.v)*(wet>0),0,MOST);
         // Moving air clears breath; standing still or working hard brings it on. It takes the better part of a minute either way.
         const work=clamp(Math.max(p.brake||0,p.foot?.5:0,p.v<4?p.gas||0:0)), goal=Math.min(MIST,.2+.38*Math.exp(-p.v/4)+.2*work);
