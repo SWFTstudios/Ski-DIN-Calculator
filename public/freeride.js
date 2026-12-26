@@ -17,6 +17,9 @@ const wrap=(a,unit)=>a-Math.round(a/unit)*unit;
 const G=9.81, AIR=1.0, TALL=.6, TUCK=.33, SNOW=.045, SLICK={rail:.07,box:.09};
 const LEAN=.92; // a body can hold about 53° of lean, which is what limits how tightly you can turn at speed
 const REACH=4;  // m/s² the legs can add by stretching to stay on the snow over a roller
+const SPRING=26, PRESS=45; // m/s² the snow can push a body up with: bumps, and the smooth face of a jump. Anything sharper the legs take
+const KERB=1.5; // m/s: the most a touchdown against something rising sends you back up. From there the snow has to push
+const FACE=.65; // share of a pop left at the end of a ramp, where the legs are already holding you up against it
 const HOLD=6;   // the same on steel, where the knees are already bent and waiting for the kink
 const SCRUB=.1; // share of the speed into the ground that a landing also takes off your speed along it
 const BODY=.5;  // metres either side of the feet that skis and legs smooth out
@@ -335,7 +338,7 @@ function suspension(p,course,dt){
     if(!p.board){
       const side=i?'right':'left', share=1+(i?-1:1)*p.edgeBias;
       const load=(snow||p.rail)&&!p.foot?share*p.kg/84:0;
-      const bend=load*(.014*Math.abs(p.edge)+.013*Math.max(0,p.load-1)+.024*p.impact+.008*Math.abs(p.press));
+      const bend=load*(.014*Math.abs(p.edge)+.02*Math.max(0,p.load-1)+.024*p.impact+.008*Math.abs(p.press));
       p.skiFlex[side]=follow(p.skiFlex[side],clamp(bend,0,.058),bend>p.skiFlex[side]?32:13,dt);
     }
     const excitation=p.buzz*(Math.sin(u)+.55*Math.sin(1.63*u+i)+.28*Math.sin(.58*u));
@@ -377,6 +380,7 @@ function lift(p,impulse=0,approach=null){
 }
 // The jump whose ramp you are on.
 const ramp=(p,course)=>course.features.find(f=>f.kind==='jump'&&p.s>f.s+f.lip*.35&&p.s<=f.s+f.lip&&Math.abs(p.x-f.x)<f.width/2+.4);
+const face=(p,course)=>{const hit=course.kicker?.(p.s,p.x);return hit?hit.left<hit.h.lip:course.features.some(f=>f.kind==='jump'&&p.s>f.s&&p.s<=f.s+f.lip&&Math.abs(p.x-f.x)<=f.width/2);};
 // Up and over the lip of a halfpipe, or a hop from somewhere on its wall.
 function offPipe(p,course,f,impulse,lip){
   const w=p.windup, held=p.held&&!p.spent, spin=p.pivotRate;
@@ -434,14 +438,14 @@ export function pop(p,course){
   const vs=Math.max(.5,p.v*Math.cos(p.turn)), kicker=!p.rail&&ramp(p,course), hit=course.kicker?.(p.s,p.x);
   if(hit?.on){ // a side hit in free roam: the same timing, by the clock
     const t=hit.left/Math.max(.5,p.v);
-    if(t<.26){p.windup={s:1e9,wait:Math.max(0,t-.12/Math.max(1,p.v)),impulse:impulse*(t<.13?.95:.75),perfect:t<.13};return;}
+    if(t<.26){p.windup={s:1e9,wait:Math.max(0,t-.12/Math.max(1,p.v)),impulse:impulse*FACE*(t<.13?.95:.75),perfect:t<.13};return;}
     launch(p,impulse*.45);announce(p,'Popped early');return;
   }
   if(kicker){
     // The legs are already pushing against the squeeze of the ramp, so timing decides how much of the pop you keep.
     const t=(kicker.lip+kicker.s-p.s)/vs;
     // Standing up takes about a quarter of a second, so a tap just before the lip leaves the snow right on it.
-    if(t<.26){p.windup={s:kicker.s+kicker.lip-.12,impulse:impulse*(t<.13?.95:.75),perfect:t<.13};return;}
+    if(t<.26){p.windup={s:kicker.s+kicker.lip-.12,impulse:impulse*FACE*(t<.13?.95:.75),perfect:t<.13};return;}
     launch(p,impulse*.45);announce(p,'Popped early');
     return;
   }
@@ -529,7 +533,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
   const scrub=!rail&&!p.board&&p.level==='advanced'&&!miss&&!p.slip?
     Math.sin(error)**2*clamp(.15+hit*.045,.15,.55):0;
   const retained=along*(1-scrub-(single ? .035 : 0));
-  p.v=retained;p.grade=slope;p.vy=retained*c*slope;p.load=clamp(1+hit*.28,1,4);
+  p.v=retained;p.grade=rail||tube?slope:Math.min(slope,KERB/Math.max(KERB*2,retained));p.vy=retained*p.grade/Math.hypot(1,p.grade);p.load=clamp(1+hit*.28,1,4);
   if(miss){
     p.chain=[];p.bank=0;p.entry=0;p.v*=.45;p.impact=1;st.falls++;
     announce(p,rail?'Missed the rail':flat?'Landed flat':'Off balance');
@@ -993,15 +997,22 @@ function tick(p,course,dt,board,poles){
       const y=p.y+p.vy*dt, a=Math.abs(p.turn)<.5?targetEntry(p,course):null;
       lift(p,0,a&&Math.abs(a.f.x-p.x)<.6+a.f.w/2&&p.s-a.f.s>a.f.lip-1?a:null);p.y=Math.max(y,h);
     } else {
-      p.y=h;p.vy=vy;p.grade=g2;
+      /* Snow can only push a body up so hard. The side wall of a jump, or its back edge, comes up under the skis far quicker than that: the
+         knees fold, it costs speed, and the body keeps most of the way it was going instead of being thrown up the wall. */
+      let up=vy, slope=g2;
+      if(a>SPRING){
+        const most=p.vy+Math.min(a,face(p,course)?PRESS:SPRING)*dt;
+        if(most<vy){up=most;const k=clamp(up/Math.max(.5,p.v),-.95,.95);slope=k/Math.sqrt(1-k*k);p.v*=1-dt*Math.min(3,(vy-up)*.35);}
+      }
+      p.y=h;p.vy=up;p.grade=slope;
       p.load=follow(p.load,clamp(1+a/G,0,3.6),14,dt);
       p.lie=follow(p.lie,-Math.atan((h-course.height(p.s-.15*Math.cos(p.base),p.x-.15*Math.sin(p.base)))/.15),16,dt); // skis stay flat on the hill whichever way they point
       p.yaw=p.heading+p.turn+p.pivotTurn;
       // Still holding at the lip: the legs let go there by themselves. Pressed only just before, it counts as a tap right on it.
       if(p.low&&!p.windup){
         const f=ramp(p,course), hit=course.kicker?.(p.s,p.x);
-        if(hit?.on&&hit.left<.3){const perfect=p.lowTime<.2;p.windup={s:1e9,wait:0,impulse:power(p)*(perfect?.95:.8),perfect};}
-        if(f&&p.s>=f.s+f.lip-.3){const perfect=p.lowTime<.2;p.windup={s:f.s+f.lip-.12,impulse:power(p)*(perfect?.95:.8),perfect};}
+        if(hit?.on&&hit.left<.3){const perfect=p.lowTime<.2;p.windup={s:1e9,wait:0,impulse:power(p)*FACE*(perfect?.95:.8),perfect};}
+        if(f&&p.s>=f.s+f.lip-.3){const perfect=p.lowTime<.2;p.windup={s:f.s+f.lip-.12,impulse:power(p)*FACE*(perfect?.95:.8),perfect};}
       }
       if(p.windup&&(p.s>=p.windup.s||p.windup.wait!==undefined&&(p.windup.wait-=dt)<=0))lift(p);
     }
@@ -1089,6 +1100,7 @@ export function pilot(p,course,mind,dt,avoid=[]){
     if(t<.09&&t>-.02&&(f.kind!=='rail'||f.off-f.on>p.v*1.3&&nearby(p,course)===f))pop(p,course);
   }
 }
+const ROLL=10; // how quickly a body rolls from edge to edge, rad/s
 export function animateRide(p,r,course){course?.at?.(p);
   const over=p.fix?Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi):0; // bent down over the boots
   if(p.foot){
@@ -1103,18 +1115,23 @@ export function animateRide(p,r,course){course?.at?.(p);
     r.root.position.set((course?course.centre(p.s):0)+p.x,p.y-.05,p.s);
     return;
   }
+  if(r.moved&&p.sway<r.moved.sway)r.moved=null; // back at the start: a new run, not the end of the old one
+  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0,tweak:0,up:0,open:0,hang:0,loose:0,late:p.edge,roll:p.edge,rolling:0,steer:0,back:!r.board&&!p.rail&&p.surface!=='air'&&Math.cos(p.heading)<0?1:0}, gone=p.sway-m.sway;
+  /* What you see roll from edge to edge has weight. The skis answer the stick at once, and the body eases into the lean, swings through
+     the middle and eases out again, so the hips never snap across. The ride itself, its speed and its line are the same. */
+  if(gone>.6)m.roll=p.edge,m.rolling=0;
+  else for(let left=gone/(2.8+p.v*.15);left>1e-6;left-=1/120){const dt=Math.min(left,1/120);m.rolling+=(ROLL*ROLL*(p.edge-m.roll)-2*ROLL*m.rolling)*dt;m.roll+=m.rolling*dt;}
+  p.roll=m.roll;
   const air=p.surface==='air', rail=!!p.rail, board=r.board, side=r.o.goofy?-1:1;
   const drive=board||air||rail||p.done||Math.abs(p.press)>.25?0:Math.max(0,p.gas);
   const push=effort(drive)*reachable(p.v), skate=push*(r.o.poles?clamp((4-p.v)/2,0,1):1);
   const beat=Math.sin(p.phase), haul=r.o.poles?push*(1-beat)/2:0, stride=skate*beat, breath=.018*Math.sin(p.sway);
-  const tuck=air||rail?0:Math.max(0,p.gas)*clamp((p.v-5)/4,0,1)*(1-push), lean=air&&!p.pipe||rail?0:p.edge*LEAN*.92, sit=p.down>0?Math.sin(Math.min(1,p.down*1.4)*pi/2):0;
-  const toe=board&&!air&&!rail?-p.edge*side*Math.cos(p.yaw)-p.brake*clamp(p.v/2,0,1)*.7:0, stop=stopAngle(p,board), across=air||rail?0:Math.abs(p.slash); // + on the toe edge
+  const tuck=air||rail?0:Math.max(0,p.gas)*clamp((p.v-5)/4,0,1)*(1-push), lean=air&&!p.pipe||rail?0:m.roll*LEAN*.92, sit=p.down>0?Math.sin(Math.min(1,p.down*1.4)*pi/2):0;
+  const toe=board&&!air&&!rail?-m.roll*side*Math.cos(p.yaw)-p.brake*clamp(p.v/2,0,1)*.7:0, stop=stopAngle(p,board), across=air||rail?0:Math.abs(p.slash); // + on the toe edge
   const wedge=board||air||rail?0:p.plow*clamp(p.v/2,0,1)*(1-across);
   // Nobody holds still: the weight drifts from foot to foot and the eyes wander, on clocks that never quite line up.
   const drift=(Math.sin(p.sway*.31)+.6*Math.sin(p.sway*.73+1.3))/1.6*(air||rail?0:1), gaze=(Math.sin(p.sway*.17+2)+.7*Math.sin(p.sway*.41))/1.7*(air||rail?0:1);
   // As one turn ends and the next begins, the pole on the new inside reaches forward and touches the snow.
-  if(r.moved&&p.sway<r.moved.sway)r.moved=null; // back at the start: a new run, not the end of the old one
-  const m=r.moved||={edge:p.edge,sway:p.sway,to:0,touch:0,flex:p.flex,lead:0,swing:0,tweak:0,up:0,open:0,hang:0,loose:0,late:p.edge,steer:0,back:!board&&!rail&&!air&&Math.cos(p.heading)<0?1:0}, gone=p.sway-m.sway;
   // Joints fire in order. Landing, the knees give first and the back folds after them. Popping, the chest rises first and the legs push last.
   // `snap` is how far the legs are ahead of the back: + while they fold, - while they push.
   if(gone>0){const dt=Math.min(.1,gone/(2.8+p.v*.15));m.flex+=(p.flex-m.flex)*(1-Math.exp(-6*dt));
@@ -1122,9 +1139,9 @@ export function animateRide(p,r,course){course?.at?.(p);
     const want=air?clamp(p.spin*.05,-.45,.45)*clamp(p.left*3.5-.35,0,1):board&&!rail?clamp(p.rate*.22,-.24,.24):0;
     m.lead+=(want-m.lead)*(1-Math.exp(-9*dt));
     // The legs roll into a turn first. The chest and hands follow a moment later.
-    m.late+=((air||rail?0:p.edge)-m.late)*(1-Math.exp(-7*dt));
+    m.late+=((air||rail?0:m.roll)-m.late)*(1-Math.exp(-7*dt));
     // The hands come up for a turn and stay there from one turn to the next. They only drop once you ride straight again.
-    const steer=air||rail?0:clamp(Math.abs(p.edge)*2.2,0,1);m.steer+=(steer-m.steer)*(1-Math.exp(-(steer>m.steer?7:.9)*dt));
+    const steer=air||rail?0:clamp(Math.abs(m.roll)*2.2,0,1);m.steer+=(steer-m.steer)*(1-Math.exp(-(steer>m.steer?7:.9)*dt));
     const quick=p.flex-m.flex, arms=p.windup?-.5:clamp(-quick*(quick<0?4:1.6),-.5,1)*(1-tuck);
     // Once the hand is on, keep pushing the grab further. Let it back in when the ground comes up.
     const hold=Math.max(0,...Object.values(p.holds));m.tweak+=((hold>.7&&p.left>.3?1:0)-m.tweak)*(1-Math.exp(-(hold>.7&&p.left>.3?5:7)*dt));
@@ -1136,13 +1153,13 @@ export function animateRide(p,r,course){course?.at?.(p);
     const open=air?clamp(m.up*5,0,1)*Math.exp(-Math.max(0,m.up-.3)*1.6):0;
     m.open+=(open-m.open)*(1-Math.exp(-8*dt));
     // On skis the hands come forward again to drive a hard turn, plant a pole, push or tuck.
-    const hang=air||rail?0:clamp(1-Math.abs(p.press)*2-sit-over,0,1)*clamp(1-p.prepare,0,1)*(board?1:(1-m.back)*(1-tuck)*(1-push)*(1-wedge)*(1-across)*(1-.6*clamp(Math.abs(p.edge)*1.6-.3,0,1)));
+    const hang=air||rail?0:clamp(1-Math.abs(p.press)*2-sit-over,0,1)*clamp(1-p.prepare,0,1)*(board?1:(1-m.back)*(1-tuck)*(1-push)*(1-wedge)*(1-across)*(1-.6*clamp(Math.abs(m.roll)*1.6-.3,0,1)));
     m.hang+=(hang-m.hang)*(1-Math.exp(-(hang>m.hang?6:8)*dt));
     m.loose+=((rail||!air&&hang<=0?0:air?.7:m.hang)-m.loose)*(1-Math.exp(-6*dt));}
   const back=m.back, way=1-2*back; // riding backwards, and which way the body leans for it
   const snap=clamp(p.flex-m.flex,-.4,.4), tight=air?clamp(Math.abs(p.spin)/10,0,1)*clamp(p.left*4-.6,0,1):0;
-  if(gone>0){const speed=clamp((p.edge-m.edge)/gone*2.8,-3,3);m.to+=(speed-m.to)*Math.min(1,gone*3);m.edge=p.edge;m.sway=p.sway;}
-  const touch=r.o.poles&&!board&&!air&&!rail&&back<.5&&!tuck?clamp(Math.abs(m.to)-.35,0,1)*Math.exp(-(((p.edge+Math.sign(m.to)*.12)/.3)**2))*clamp((p.v-3)/3,0,1):0;
+  if(gone>0){const speed=clamp((m.roll-m.edge)/gone*2.8,-3,3);m.to+=(speed-m.to)*Math.min(1,gone*3);m.edge=m.roll;m.sway=p.sway;}
+  const touch=r.o.poles&&!board&&!air&&!rail&&back<.5&&!tuck?clamp(Math.abs(m.to)-.35,0,1)*Math.exp(-(((m.roll+Math.sign(m.to)*.12)/.3)**2))*clamp((p.v-3)/3,0,1):0;
   const pose={
     crouch:p.flex+breath+.2*sit+.2*haul, arms:p.arm+breath+.03*drift+(rail?.5*Math.abs(p.tip):0)+.4*sit-.4*tight,wide:rail?1:.42+.65*Math.abs(stride)+wedge*1.5,
     edge:toe,back,sway:board?0:-stride*.1,plant:[m.to>0?touch:0,m.to<0?touch:0],hipX:board?.006*drift:stride*.085+.009*drift+(rail?p.tip*.05:0)-lean*.03*way,wedge:wedge*.36*way, // going backwards the tails lead, so they come together and the tips open
@@ -1215,11 +1232,18 @@ export function animateRide(p,r,course){course?.at?.(p);
     const surface=(along,across)=>{
       const u=along*forward-across*lateral, w=along*lateral+across*forward, cb=Math.cos(p.base), sb=Math.sin(p.base), ds=u*cb-w*sb, dx=u*sb+w*cb;
       const h=rail?course.railY(p.rail,p.s+ds):course.height(p.s+ds,p.x+dx);
-      return clamp(h-p.y+u*Math.tan(p.lie),-.07,.07);
+      return h-p.y+u*Math.tan(p.lie);
     };
+    const near=(along,across)=>clamp(surface(along,across),-.07,.07);
+    // Half a metre ahead of the foot. Past the end of a ramp there is nothing to stand on, and the ski runs straight on over the edge.
+    const ahead=(z,off,mid,behind)=>{const b=surface(z+.5,off), on=2*mid-behind;return clamp(b<on-.03?on:b,-.07,.07);};
+    /* Skis and boards are springs: the middle is pushed down and the ends come up until they lie along the snow, a ramp or a dip.
+       How far each end [behind, in front] comes up, for something held `at` this height with this much `pitch`. */
+    const ends=(z,off,at,pitch,more)=>{const [a,b]=[-1,1].map(way=>{const u=way*p.skiHalf*.8;return (surface(z+u,off)-at+pitch*u)/.47;});return [b>a&&a<-.1?b:a,a>b&&b<-.1?a:b].map(v=>clamp(v,0,.16)+more);}; // an end out over the edge keeps the bend of the other
     if(board){
       pose.heave=p.ripple*.4;
-      pose.pitch[0]=clamp(surface(-.5,0)-surface(.5,0),-.08,.08)+p.ripple*.54;
+      pose.pitch[0]=0;{const mid=near(0,0), a=near(-.5,0), tip=clamp(a-ahead(0,0,mid,a),-.08,.08);pose.pitch[0]=tip+p.ripple*.54;
+        if(!rail)pose.contour=[ends(0,0,0,tip,clamp(.018*(p.load-1),0,.035))];}
       pose.hipX+=side*(p.runners[0].y-p.runners[1].y)*.6;
     }else{
       for(let i=0;i<2;i++){
@@ -1227,10 +1251,11 @@ export function animateRide(p,r,course){course?.at?.(p);
         pose.footZ[i]+=.085*inside+sign*.032*weight;
         const offset=sign*(.112+.058*(pose.wide+.55*back))*r.H/1.75;
         const z=pose.footZ[i];
-        const ground=surface(z,offset), a=surface(z-.5,offset), b=surface(z+.5,offset);
+        const ground=near(z,offset), a=near(z-.5,offset), b=ahead(z,offset,ground,a);
         pose.pitch[i]=clamp(a-b,-.09,.09)+buzz*.7-clamp(p.sink*.95,-.04,.26)*(1-across); // the tips ride up out of deep snow
         const roll=rail?-p.tip*.34:-lean;
         const support=Math.max(ground,(a+b)*.5)-offset*(Math.sin(roll)*Math.cos(point-p.turn)-Math.sin(dig)*Math.sin(point-p.turn));
+        if(!rail&&!p.foot)(pose.contour||=[])[i]=ends(z,offset,Math.max(ground,(a+b)*.5),clamp(a-b,-.09,.09),0).map(v=>v*(1-across)*(1-clamp(p.sink*8,0,1)));
         const free=rail&&p.railSupport&&!(p.railSupport&(1<<i));
         pose.lift[i]=Math.max(0,sign*stride*-.11)+support/(Math.cos(roll)*Math.cos(dig))+buzz*.42+(free ? .045 : 0);
       }
@@ -1245,7 +1270,7 @@ export function animateRide(p,r,course){course?.at?.(p);
   const relaxed=free*(1-sit)*(1-over)*(1-p.prepare);
   const riding=relaxed*clamp((p.v-2)/7,0,1)*(1-push)*(1-tuck)*(1-wedge)*(1-across);
   const carve=air||rail?0:riding*(1-clamp(Math.abs(weight)*3,0,1));
-  const edge=p.edge*carve, late=m.late*carve, trail=clamp(m.to*.42,-1,1)*carve, deep=Math.abs(edge), change=clamp(Math.abs(m.to)-.3,0,1)*(1-deep)*carve;
+  const edge=m.roll*carve, late=m.late*carve, trail=clamp(m.to*.42,-1,1)*carve, deep=Math.abs(edge), change=clamp(Math.abs(m.to)-.3,0,1)*(1-deep)*carve;
   const fold=air?relaxed*p.reach*clamp((p.left-.08)*4,0,1):0;
   const stable=rail?clamp(1-Math.abs(p.tip)*1.6,0,1):0;
   m.lock??=stable;
