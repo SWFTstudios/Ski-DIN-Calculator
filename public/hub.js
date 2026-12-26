@@ -130,9 +130,9 @@ async function start3d() {
     const first = new URLSearchParams(location.search).get('park') === 'bigsnow' ? 'bigsnow' : S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await cloth.fetchCloth().catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     COURSE = await import('./course.js');
-    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); if (!SCHOOL.watching) (padOn ? padKeys : keys).step(dt, p); SCHOOL.tick(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
-    looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; ONLINE.ready(); SCHOOL.ready(); setTimeout(keepLands, 20000);
+    looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; ONLINE.ready(); PHONE.ready(); SCHOOL.ready(); setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
@@ -555,6 +555,7 @@ const MENU={
   academy:{title:'Lessons',note:()=>SCHOOL.on?'Leave or change lesson':'STEEZ! Academy',html:()=>`<p>Short lessons you ride yourself, from pushing off to your first rail.</p><a class="btn main" href="#learn" data-leave>All lessons</a>${SCHOOL.busy?'<a class="btn" href="#ride" data-leave>Leave the lesson and ride</a>':''}`},
   online:ONLINE.menu,
   party:{title:'Split screen',note:()=>PARTY.menu.note(),html:()=>PARTY.menu.html(),wire:()=>PARTY.menu.wire()},
+  phone:{title:'Phone controller',note:()=>PHONE.menu.note(),html:()=>PHONE.menu.html(),wire:el=>PHONE.menu.wire(el)},
   mountain:{title:'Mountain',show:()=>!SCHOOL.busy,note:()=>W?.runs()[W.currentRun()]||'',
     html:()=>`${W?runs()+roaming():''}<p class="msg" id="runMsg" role="alert"></p>${W&&looking?'<div id="trailMap"></div>':''}<small>${esc(W?.credit())}</small>
       ${W?.lanes().length?`<div id="indoorLines"><div class="row">${W.lanes().map(([n,x])=>`<button data-lane="${x}">${esc(n)}</button>`).join('')}</div></div>`:''}
@@ -580,7 +581,7 @@ const MENU={
     },
     // Standing still, the menu can also undo your boots or take the skis off. The pads then walk you around.
     wire:()=>{for(const [id,what] of [['doBoots','boots'],['doKit','bindings']])$(id).onclick=()=>{goOn=true;shut();W[what]();};}},
-  controller:{title:'Controller',note:()=>pad()?.who.name||'Not connected',html:()=>CONTROLS.padPage(),wire:(el,fill)=>CONTROLS.wire(el,'pad',fill)},
+  controller:{title:'Controller',note:()=>pad()?.who.name||'Not connected',html:()=>CONTROLS.padPage()+(pad()?'':'<p>No controller? <button class="inline" data-go="phone">Use your phone</button></p>'),wire:(el,fill)=>CONTROLS.wire(el,'pad',fill)},
   keyboard:{title:'Keyboard',note:()=>{const k=CONTROLS.keySetup();return k.changed?'Custom':k.name;},show:()=>desk||typing&&!padOn,html:()=>CONTROLS.keyPage(),wire:(el,fill)=>CONTROLS.wire(el,'key',fill)},
   controls:{get title(){return desk?'On-screen pads':'Touch controls';},note:()=>desk&&!S.pads?'Off':S.mirror?'Left-handed':'Right-handed',
     html:()=>`${desk?choice('pads','Play with',{0:'Keyboard',1:'On-screen pads'},+!!S.pads):''}
@@ -639,7 +640,7 @@ function rideOptions(){
   const change=async(key,to)=>{const wait=SET[key](to);if(wait?.then){page.setAttribute('aria-busy','true');const ok=await wait;page.removeAttribute('aria-busy');if(!page.isConnected)return;if(!ok){fill();if($('runMsg'))$('runMsg').textContent='Couldn’t load that run. Check your signal and try again.';return;}}const at=page.scrollTop;fill();page.scrollTop=at;page.querySelector(`select[data-set="${key}"],[data-set="${key}"][data-to="${to}"]`)?.focus({preventScroll:true});};
   root.onclick=e=>{
     const b=e.target.closest('button,a');if(!b)return;const d=b.dataset;
-    if(d.page){CONTROLS.forget();menuPage=d.page;fill();open(true);page.scrollTop=sheet.scrollTop=0;page.focus({preventScroll:true});}
+    const to=d.page||d.go;if(to){CONTROLS.forget();PHONE.hidden();menuPage=to;fill();open(true);page.scrollTop=sheet.scrollTop=0;page.focus({preventScroll:true});}
     else if(d.set&&b.getAttribute('aria-pressed')!=='true')change(d.set,d.to);
     else if('leave' in d){goOn=false;shut();}
   };
@@ -647,7 +648,7 @@ function rideOptions(){
   $('menuBack').onclick=()=>{CONTROLS.forget();fill();open(false);root.querySelector(`[data-page="${menuPage}"]`).focus({preventScroll:true});};
   $('goTop').onclick=()=>dropIn('');
   fill();
-  sheet.addEventListener('close',()=>{CONTROLS.forget();if(view==='ride'&&goOn)setPaused(false);},{once:true});
+  sheet.addEventListener('close',()=>{CONTROLS.forget();PHONE.hidden();if(view==='ride'&&goOn)setPaused(false);},{once:true});
 }
 let match=null;
 function drawMatch(){
@@ -860,7 +861,7 @@ $('timeline').oninput=e=>scrub(e.target.value/1000);
 /* Keyboard. On a computer it is on from the start; anywhere else the first key you press turns it on, and a touch brings the pads back. */
 const desk=matchMedia('(hover:hover) and (pointer:fine)').matches;
 let typing=false;
-const byKeys=()=>typing;
+const byKeys=()=>typing&&!PHONE.on;
 function setKeys(on){if(on===typing)return;typing=on;document.body.classList.toggle('keys',on);clearPads();$('keyBar').dataset.v='';}
 function setCamera(v){S.cam=v;keep();W?.view(v);drawKeys();}
 /* Action camera settings. The ride waits while the panel is open and goes on when it shuts, unless you had paused it yourself. */
@@ -928,7 +929,7 @@ function padInfo(p){let i=padSets.get(p.id);if(!i){const who=SETUPS.identify(p),
 // The one touched last is the one in use.
 function pad(){const all=allPads(), p=all.find(p=>p.index===padAt)||all[0];return p?{pad:p,...padInfo(p)}:null;}
 const names=()=>padOn&&pad()?.names||keyNames;
-function usePad(on){if(on===padOn)return;padOn=on;keys.clear();padKeys.clear();keyDown.clear();document.body.classList.toggle('padOn',on);if(on)setKeys(true);drawKeys();}
+function usePad(on){PHONE.off();if(on===padOn)return;padOn=on;keys.clear();padKeys.clear();keyDown.clear();document.body.classList.toggle('padOn',on);if(on)setKeys(true);drawKeys();}
 function padTick(){
   if(PARTY.on){PARTY.poll();return;}
   if(document.hidden)return;
@@ -998,9 +999,27 @@ addEventListener('gamepaddisconnected',e=>{
   }
   padPage();
 });
+/* A phone as the controller for this ride, see phone.js. */
+const PHONE=makePhone({
+  esc, small:()=>!desk, busy:()=>PARTY.on, me:()=>({name:S.name,sport:S.sport}), kit:()=>JSON.parse(kitKey||'[]'),
+  act:{drive,load:(x,y)=>W?.load(x,y),release:()=>W?.release(),cancel:()=>W?.cancel()}, press:()=>SCHOOL.press(),
+  state:()=>view!=='ride'||!W?'away':sheet.open||paused||camPanel.open?'paused':$('finish').hidden?'ride':'over',
+  say:msg=>{if(W&&view==='ride')Object.assign(W.stats(),{msg,ttl:2.4});},
+  using:on=>{document.body.classList.toggle('phoneOn',on);if(on){keys.clear();padKeys.clear();keyDown.clear();if(padOn){padOn=false;document.body.classList.remove('padOn');}}$('keyBar').dataset.v='';},
+  lost:()=>{if(sheet.open||camPanel.open)return;menuPage='phone';rideOptions();},
+  split:()=>sheet.open?handOver(PARTY.open):PARTY.open(),
+  press1:a=>{
+    if(a==='pause'){if(!paused&&!sheet.open)rideOptions();}
+    else if(a!=='go')doKey[a]();
+    else if(camPanel.open)camPanel.hide();
+    else if(sheet.open){goOn=true;shut();}
+    else if(paused)setPaused(false);
+    else if(!$('finish').hidden)$('again')?.click();
+  }
+});
 /* Split screen. party.js runs the lobby and hands everyone's controls to their own rider. */
 const PARTY=makeParty({
-  esc, world:()=>W, kits:KITS, online:ONLINE, rider, handOver:next=>handOver(next), pause:v=>setPaused(v), camera:()=>S.cam||'mid', steering:()=>S.steering,
+  esc, world:()=>W, phones:PHONE, kits:KITS, online:ONLINE, rider, handOver:next=>handOver(next), pause:v=>setPaused(v), camera:()=>S.cam||'mid', steering:()=>S.steering,
   me:()=>({name:S.name,sport:S.sport,goofy:S.goofy,poles:polesOn(),look:{...pickWear(S),kit:S.kit,wear:WARDROBE.clean(S.wear)}}), colours:k=>pickWear({skin:BLANK.skin,...KITS[k]}),
   dress:c=>({sport:c.sport,goofy:c.goofy,poles:c.poles,...lookOf(dressed({...pickWear(BLANK),...c.look}))}),
   run:v=>goRun(v), back:()=>{W.setMe(rider());W.view(S.cam||'mid');clearPads();setPaused(false);},
@@ -1037,7 +1056,7 @@ $('cycleView').onclick=doKey.camera;$('poleHand').onclick=()=>doKey.hand();
 const pads=[$('stick'),$('hop')],arrows=$('stick').querySelectorAll('b');
 let mouseGrab=null;
 function clearPads(){
-  PARTY.clear();mouseGrab=null;keys.clear();padKeys.clear();keyDown.clear();reader.hush();padPlay.forget();W?.cancel();
+  PARTY.clear();PHONE.clear();mouseGrab=null;keys.clear();padKeys.clear();keyDown.clear();reader.hush();padPlay.forget();W?.cancel();
   for(const pad of pads){
     if(pad.pid!==null && pad.hasPointerCapture(pad.pid))pad.releasePointerCapture(pad.pid);
     pad.pid=null;pad.loading=false;pad.classList.remove('pressed');pad.firstElementChild.style.transform='';

@@ -62,8 +62,8 @@ export function makeFar(gl) {
   pano.scissorTest = true; const clears = gl.autoClear; gl.autoClear = false;
   for (let i = 0; i < 16; i++) { pano.scissor.set(i * 256, 0, 256, 640); gl.setRenderTarget(pano); gl.render(flat, eye); gl.getContext().flush(); }
   gl.setRenderTarget(null); gl.autoClear = clears; paint.dispose();
-  const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: { sun: { value: SUN }, pano: { value: pano.texture }, night: { value: 0 }, time: { value: 0 } },
-    vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, pano: { value: pano.texture }, night: { value: 0 }, time: { value: 0 } },
+    vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
     fragmentShader: `precision highp float;varying vec3 d;uniform vec3 sun;uniform sampler2D pano;uniform float night,time;${NOISE}
       // A clear winter night in the north: stars, a slow green aurora down the hill, low dark fells and the lights of a few villages.
       vec3 dark(vec3 q){float y=max(q.y,0.);
@@ -94,7 +94,7 @@ export function makeFar(gl) {
         gl_FragColor=sRGBTransferEOTF(vec4(c,1.));
         #include <colorspace_fragment>
       }` }));
-  dome.renderOrder = -3; dome.frustumCulled = false; far.add(dome); far.night = on => { dome.material.uniforms.night.value = +on; }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
+  dome.renderOrder = 9; /* last, right at the back: only the sky you can see is worked out */ dome.frustumCulled = false; far.add(dome); far.night = on => { dome.material.uniforms.night.value = +on; }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
 }
 
 /* ---------- firs: painted once, then stood up as three crossed cards ---------- */
