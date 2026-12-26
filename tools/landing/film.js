@@ -8,7 +8,7 @@
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=path.join(__dirname,'../../public'), [,,out,raw]=process.argv, job={w:1280,h:720,fps:24,secs:3,rate:1,cam:'side',size:0,seed:7919,pace:17,start:4,ride:45,slices:3,bag:[{spin:1,grab:2}],...JSON.parse(raw)};
 const page=`<!doctype html><body style="margin:0;background:#000"><canvas id="c" style="position:fixed;inset:0;width:100%;height:100%"></canvas>
-<script src="/wardrobe.js"></script><script src="/actioncam.js"></script><script src="/tricks.js"></script><script type="module">
+<script src="/kiosk.js"></script><script src="/wardrobe.js"></script><script src="/actioncam.js"></script><script src="/tricks.js"></script><script type="module">
 import {makeWorld} from '/world.js';import {spawn,advance,pilot} from '/freeride.js';import {makeCourse,RUNS,loadRun} from '/course.js';import {makeTape} from '/replay.js';import {fetchCloth} from '/tailor.js';
 const J=${JSON.stringify(job)};let dice=J.seed;const real=Math.random;const roll=()=>(dice=dice*16807%2147483647)/2147483647;
 await loadRun(J.run);await fetchCloth();

@@ -10,6 +10,7 @@ export { sit, crawl, hop } from './moves.js';
 import { dial, grabInfo, orient, lay, laid } from './rider.js';
 import { turnHead, poseHead, front } from './neck.js';
 import { moment, carry } from './steez.js';
+import * as POLE from './poling.js';
 import { pipeAt, enter, leave, ride, fly, takeoff, airName } from './pipe.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const follow=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
@@ -56,7 +57,7 @@ export function spawn(course,s=0,x=0){
     own:false,behind:0, // own: a person is steering, so nothing else may. behind: which way their camera looks, measured from the trail
     base:0,swing:0,woods:0,on:-1, // free roam: which way the camera looks, how fast that turns, metres ridden through trees, and which trail you are on
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
-    pipe:0,wall:0,u:0,goS:0,goX:0,goY:0,push:1,poling:false,bite:0,offLip:0,heldTurn:0,toLip:null,
+    pipe:0,wall:0,u:0,goS:0,goX:0,goY:0,push:1,poling:false,pinL:-9,pinR:-9,bite:0,offLip:0,heldTurn:0,toLip:null,
     axis:0,lean:0,stretch:0,tweaked:false,loose:false,foot:false,kit:null,haul:false,jog:false,fix:null,run:false,view:0,stride:0,spinReady:true,flipReady:true,gasReady:true,gasWait:0,settling:false,left:1,tickN:0,popped:true,slip:false,windup:null,
     grip:null,holds:{},grabs:[],bone:0,boned:[],sector:null,again:false,liftAt:-9,restFor:0,spent:false,carry:false,slide:0,
     low:false,lowTime:0,crouch:0,way:0,combo:0,noseReady:true,resume:false,from:[0,0],
@@ -501,7 +502,8 @@ function shove(p,drive,board,poles){
   return work*(board?3.2*(1-.55*Math.cos(p.phase)):poles?5.6*(1-.6*Math.cos(p.phase)):4.6*(1-.4*Math.cos(2*p.phase)));
 }
 // How fast the arms and legs go round. Short quick strokes get you off the line, longer ones keep you rolling.
-const cadence=p=>p.poling?(8.6-.3*Math.min(p.v,8))*(p.v<2&&(p.grade>.1||p.soft>.7)?.72:1):5+p.v*.3;
+const strokes=p=>(7.3-.22*Math.min(p.v,8))*(p.v<2&&(p.grade>.1||p.soft>.7)?.72:1), cadence=p=>p.poling?strokes(p):5+p.v*.3;
+function pump(p,dt,poles){const was=p.phase, rate=cadence(p);p.phase+=dt*rate;POLE.pin(p,was,rate,dt,p.poling&&poles);}
 function pipeSnow(p,course,f,dt,board,poles,drive,tuck){
   if(!p.gasReady&&!p.way&&(p.gasWait+=dt)>=LETGO)p.gasReady=true;
   if(p.gasReady||p.way)p.gasWait=0;
@@ -510,7 +512,7 @@ function pipeSnow(p,course,f,dt,board,poles,drive,tuck){
   p.spring=follow(p.spring,drive,drive>p.spring?5:2.2,dt);
   const push=shove(p,drive,board,poles), across=Math.abs(p.slash);
   p.toLip=ride(p,course,f,dt,(weight,edge)=>push-(SNOW+.018*Math.abs(p.press))*Math.hypot(weight,edge)-drag(p,tuck)*p.v*p.v-stopping(p)*(p.v>.1?1:0)-.4*across);
-  p.v=Math.min(p.v,34);p.phase+=dt*cadence(p);
+  p.v=Math.min(p.v,34);pump(p,dt,poles&&!board);
   p.edge=follow(p.edge,clamp(p.bite/LEAN,-1,1),11,dt);
   p.load=follow(p.load,clamp(p.push,0,3.6),14,dt);
   p.yaw=p.heading+p.turn+p.pivotTurn;p.pitch=0;
@@ -1222,7 +1224,7 @@ function tick(p,course,dt,board,poles){
     if(p.going)p.v+=dt*(-G*g*c-(SNOW+.03*soft+.018*Math.abs(p.press)+.07*Math.abs(Math.sin(p.pivotTurn)))*grip-drag(p,tuck)*p.v*p.v-.07*Math.abs(force)-(carving?p.skid*grip*.11:0)-stopping(p)*(p.v>.1?1:0)-PLOUGH*soft*soft*float(p)*p.v*p.v+push);
     p.v=clamp(p.v,0,34);
     if(p.v<.35&&p.brake>.2)p.v=0;
-    p.phase+=dt*cadence(p);
+    pump(p,dt,poles&&!board);
     const vh=p.v*c, cs=Math.cos(going(p)), sn=Math.sin(going(p));
     const was=p.x;p.s+=vh*cs*dt;p.x+=vh*sn*dt;
     const room=course.open?p.x:course.room(p.s,p.x,was);
@@ -1387,8 +1389,8 @@ export function animateRide(p,r,course){course?.at?.(p);
   p.roll=m.roll;
   const air=p.surface==='air', rail=!!p.rail, board=r.board, side=r.o.goofy?-1:1;
   const drive=board||air||rail||p.done||Math.abs(p.press)>.25?0:Math.max(0,p.gas);
-  const push=effort(drive)*reachable(p.v), skate=push*(r.o.poles?clamp((4-p.v)/2,0,1):1);
-  const beat=Math.sin(p.phase), haul=r.o.poles?push*(1-beat)/2:0, stride=skate*beat, breath=.018*Math.sin(p.sway);
+  const push=clamp(effort(drive)*1.5,0,1)*clamp(reachable(p.v)*2.5,0,1), skate=push*(r.o.poles?clamp((8-p.v)/2,0,1):1);
+  const beat=Math.sin(p.phase), beatAt=POLE.stroke(p.phase), haul=r.o.poles?push*POLE.crunch(beatAt):0, high=r.o.poles?push*POLE.tall(beatAt):0, carried=skate*POLE.over(beatAt), breath=.018*Math.sin(p.sway);
   const tuck=air||rail?0:Math.max(0,p.gas)*clamp((p.v-5)/4,0,1)*(1-push), lean=air&&!p.pipe||rail?0:m.roll*LEAN*.92, sit=p.down>0&&!p.tumble?Math.sin(Math.min(1,p.down*1.4)*pi/2):0;
   const toe=board&&!air&&!rail?-m.roll*side*Math.cos(p.yaw)-p.brake*clamp(p.v/2,0,1)*.7:0, stop=stopAngle(p,board), across=air||rail?0:Math.abs(p.slash); // + on the toe edge
   const wedge=board||air||rail?0:p.plow*clamp(p.v/2,0,1)*(1-across);
@@ -1427,13 +1429,13 @@ export function animateRide(p,r,course){course?.at?.(p);
   const slow=clamp((2.6-p.v)/1.2,0,1), stuck=air||rail||p.done?0:slow*clamp(Math.max((p.grade-.03)*9,(p.soft-.45)*2.6),0,1), press_=push||board&&effort(Math.max(0,p.gas))*reachable(p.v)*(air||rail||p.done||Math.abs(p.press)>.25||p.low?0:1);
   const march=board?0:press_*stuck*(1-back);
   const pose={
-    crouch:p.flex+breath+.2*sit+.2*haul, arms:p.arm+breath+.03*drift+(rail?.5*Math.abs(p.tip):0)+.4*sit-.4*tight,wide:rail?1:.42+.65*Math.abs(stride)+wedge*1.5,
-    edge:toe,back,sway:board?0:-stride*.1,plant:[m.to>0?touch:0,m.to<0?touch:0],hipX:board?.006*drift:stride*.085+.009*drift+(rail?p.tip*.05:0)-lean*.03*way,wedge:wedge*.36*way, // going backwards the tails lead, so they come together and the tips open
+    crouch:p.flex+breath+.2*sit+.2*haul-.26*high, arms:p.arm+breath+.03*drift+(rail?.5*Math.abs(p.tip):0)+.4*sit-.4*tight,wide:rail?1:.42-.1*skate+wedge*1.5,
+    edge:toe,back,sway:board?0:-carried*.12,plant:[m.to>0?touch:0,m.to<0?touch:0],hipX:board?.006*drift:carried*.07+.009*drift+(rail?p.tip*.05:0)-lean*.03*way,wedge:wedge*.36*way, // going backwards the tails lead, so they come together and the tips open
    
-    skate:stride,footZ:[stride*.21*(1-.6*back),-stride*.21*(1-.6*back)],lift:[0,0],
-    push:r.o.poles?push:0,march,beat,recover:Math.cos(p.phase),lean:.28*tuck*(1-.45*back)+.3*over+.06*push+.36*haul-Math.min(.22,Math.abs(snap)*1.1),shift:0,tuck,swing:m.swing,
+    skate:carried,footZ:[0,0],lift:[0,0],
+    push:r.o.poles?push:0,march,beat,recover:Math.cos(p.phase),lean:.28*tuck*(1-.45*back)+.3*over+.24*high-.02*push+.56*haul-Math.min(.22,Math.abs(snap)*1.1),shift:.07*high-.03*haul,tuck,swing:m.swing,
     // The upper body stays taller than the skis in a turn and counters a wobble on a rail.
-    tilt:rail?p.tip*.42:board?lean*.25*side:lean*.62*way-stride*.17-.02*drift, twist:board?0:rail?-.78*Math.sin(p.yaw):(.5*back-p.turn*.45*(1-.25*back)-stride*.16*(1-back))+.035*drift*(1+back),
+    tilt:rail?p.tip*.42:board?lean*.25*side:lean*.62*way-carried*.1-.02*drift, twist:board?0:rail?-.78*Math.sin(p.yaw):(.5*back-p.turn*.45*(1-.25*back)+carried*(r.o.poles?.13:-.16)*(1-back))+.035*drift*(1+back),
     look:.09*gaze+(board?side*1.05:rail?-.72*Math.sin(p.yaw):Math.cos(p.heading)<0?1.2:clamp(p.rate*.32,-.5,.5)),
     holds:p.holds,stick:p.pole?p:null,tweak:m.tweak,bone:p.bone*p.bone*(3-2*p.bone),float:p.reach,reach:over
   };
@@ -1462,7 +1464,7 @@ export function animateRide(p,r,course){course?.at?.(p);
   pose.throw=spin*m.open*free*(board?1:.6);
   if(!board){
     // A park skier rides with the boots almost touching and the back rounded over soft knees.
-    pose.wide-=.75*m.loose*(1-wedge)*(1-Math.min(1,Math.abs(stride)*2));
+    pose.wide-=.75*m.loose*(1-wedge)*(1-Math.min(1,skate*2));
     {const calm=m.hang*(1-clamp(p.fold*5,0,1))*(1-p.absorb);pose.lean+=.2*calm;pose.crouch+=.1*calm;}
     // The poles swing out to the sides off the lip and as the landing hits.
     pose.arms+=.22*m.open*free;pose.flare=Math.min(1,.8*m.open+p.absorb+.35*Math.abs(p.fold));
@@ -1523,7 +1525,7 @@ export function animateRide(p,r,course){course?.at?.(p);
         const support=Math.max(ground,(a+b)*.5)-offset*(Math.sin(roll)*Math.cos(point-p.turn)-Math.sin(dig)*Math.sin(point-p.turn));
         if(!rail&&!p.foot)(pose.contour||=[])[i]=ends(z,offset,Math.max(ground,(a+b)*.5),clamp(a-b,-.09,.09),0).map(v=>v*(1-across)*(1-clamp(p.sink*8,0,1)));
         const free=rail&&p.railSupport&&!(p.railSupport&(1<<i));
-        pose.lift[i]=Math.max(0,sign*stride*-.11)+support/(Math.cos(roll)*Math.cos(dig))+buzz*.42+(free ? .045 : 0);
+        pose.lift[i]=support/(Math.cos(roll)*Math.cos(dig))+buzz*.42+(free ? .045 : 0);
         if(rail){
           /* Two skis, two legs. As you tip to one side the weight goes onto that ski, and the other comes up, swings out and drops its tip.
              Turned across the rail, the feet scissor back and forth under you instead. */
@@ -1598,10 +1600,22 @@ export function animateRide(p,r,course){course?.at?.(p);
   const now=moment(p);m.style??=now.w;
   if(gone>0)m.style+=(now.w-m.style)*(1-Math.exp(-12*Math.min(.1,gone/(2.8+p.v*.15))));
   carry(pose,board,now,m.style*(1-over),m.kept??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
+  // Skating: the hips ride over whichever ski is gliding while the other one pushes off its edge and comes home. Each arm works a planted pole.
+  if(skate*(1-march)>.001||march>.001&&p.grade>.05){
+    const w=skate*(1-march), climb=march*clamp(p.grade*5-.2,0,1), way_=mix(1,-.8,back);
+    pose.steps=[0,.5].map(half=>{const l=POLE.leg(beatAt+half,p.v,strokes(p));return {x:w*(l.x-.03)+.05*climb,z:w*l.z*(1-.6*back),lift:w*l.lift,yaw:(w*l.yaw+.3*climb)*way_,edge:w*.3*l.edge+.12*climb,pitch:w*l.pitch,load:l.load};}); // up a hill the tips open and the inside edges hold, like a fishbone
+    pose.crouch+=w*(.04+.16*Math.max(pose.steps[0].load,pose.steps[1].load));
+  }
+  {const up=(skate+march*(1-skate))*clamp(p.grade*1.2,0,.5);pose.lean+=.7*up;pose.shift+=.12*up;} // climbing, you lean into the hill
+  if(push>.001&&r.o.poles&&!board){
+    const deep=mix(-.03,.1,depthOf(p.soft)), rate=strokes(p), at=(half,tip)=>POLE.arm(POLE.stroke(p.phase,half),tip,p.v,rate,deep);
+    pose.strokes=[at(0,p.pinL),at(0,p.pinL)];
+    if(march>.001){const l=at(.5,p.pinR);for(const k in l)l[k]=mix(pose.strokes[0][k],l[k],march);pose.strokes[0]=l;} // marching, each pole goes with the opposite foot
+  }
   if(march>.001){
-    const up=Math.cos(p.phase), k=march, high=.1+.13*clamp(p.soft,0,1), go=beat*(1-skate);
-    pose.footZ[0]+=.2*k*go;pose.footZ[1]-=.2*k*go;pose.lift[0]+=high*k*Math.max(0,up);pose.lift[1]+=high*k*Math.max(0,-up);pose.skate*=1-k;pose.sway-=.1*k*up;pose.hipX-=.03*k*up;
-    pose.pitch=[-.14*k*Math.max(0,up),-.14*k*Math.max(0,-up)];pose.lean+=k*(.12-.3*haul);pose.crouch-=.12*haul*k;pose.twist-=.16*k*beat;
+    const up=Math.cos(p.phase), k=march, tall=.1+.13*clamp(p.soft,0,1), go=beat;
+    pose.footZ[0]+=.2*k*go;pose.footZ[1]-=.2*k*go;pose.lift[0]+=tall*k*Math.max(0,up);pose.lift[1]+=tall*k*Math.max(0,-up);pose.skate*=1-k;pose.sway-=.1*k*up;pose.hipX-=.03*k*up;
+    pose.pitch=[-.14*k*Math.max(0,up),-.14*k*Math.max(0,-up)];pose.lean+=k*(.16-.4*haul);pose.crouch-=.12*haul*k;pose.twist+=.2*k*beat;
   }
   if(board&&press_>.001){
     // On a board the back foot comes out and pushes beside the heel edge, a little behind the front one, then rides on the board against the binding.
