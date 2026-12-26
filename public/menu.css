@@ -137,3 +137,26 @@ body[data-view=gear] #stage{display:none}body[data-view=gear] #v-gear{display:bl
 .palettes [aria-pressed=true]{outline:3px solid var(--link);outline-offset:-1px}
 .ownColors{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.ownColors input{display:block;width:100%;height:52px;margin-top:6px;padding:4px;cursor:pointer}
 .appRow{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0} .appRow .btn{border:1px solid var(--line);color:var(--ink)}
+
+/* The small map and the trail signs while you ride (minimap.js) */
+#v-ride #miniMap{--map:92px;position:absolute;z-index:1;left:max(12px,env(safe-area-inset-left));top:calc(var(--safe) + 138px);width:var(--map);height:var(--map);padding:0;border:3px solid #14181b;border-radius:50%;background:#eef4fa;box-shadow:0 0 0 1px #fff8,0 4px 14px #0b18304d;overflow:hidden}
+#miniMap canvas{display:block;width:100%;height:100%}#v-ride #miniMap[hidden],#ways[hidden],#ways span[hidden]{display:none}
+#v-ride:has(#crew:not([hidden])) #miniMap{left:auto;right:max(12px,env(safe-area-inset-right));top:calc(var(--safe) + 152px)}
+#ways{position:absolute;inset:0;overflow:hidden}
+#ways span{--c:#1f63e0;position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;max-width:min(46vw,250px);min-height:28px;padding:3px 9px 3px 7px;border-radius:6px;background:#0b0e0fdb;color:#fff;font:700 13px/1.1 Archivo,system-ui;white-space:nowrap;will-change:transform}
+#ways em{overflow:hidden;text-overflow:ellipsis;font-style:normal}#ways small{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+#ways span:not([class]),#ways span[class=""]{margin-top:-9px}#ways span:not(.left,.right)::after{content:"";position:absolute;left:50%;top:100%;border:6px solid #0000;border-top-color:#0b0e0fdb;border-bottom:0;translate:-50% 0}
+/* Trail signs keep the shapes they have on the hill, so nobody has to tell the colors apart */
+#ways i{flex:none;width:12px;height:12px;background:var(--c);outline:1.5px solid #fff}#ways [data-level=green]{--c:#1c9a55}#ways :is([data-level=green],[data-level=red]) i{border-radius:50%}#ways [data-level=red]{--c:#dd2c1c}
+#ways :is([data-level=black],[data-level=double],[data-level=free]) i{--c:#1b1f2a;width:10px;height:10px;margin:0 2px;rotate:45deg}#ways [data-level=double] i{position:relative;margin-right:14px}#ways [data-level=double] i::after{content:"";position:absolute;inset:0;translate:9px -9px;background:var(--c);outline:1.5px solid #fff}#ways [data-level=free] i{--c:#c98a00}
+#ways [data-level=park]{--c:#8a3fd0}#ways [data-level=park] i{width:16px;border-radius:6px}
+#ways [data-level=lift] i{width:auto;height:auto;background:none;outline:0;font:inherit}#ways [data-level=lift] i::before{content:"↑ Lift"}
+#ways b{display:none;font-size:17px;line-height:1}#ways .left b,#ways .right b{display:block}#ways .left b::before{content:"←"}#ways .right b{order:9}#ways .right b::before{content:"→"}
+@media(orientation:landscape) and (max-height:560px){
+  #v-ride #miniMap,#v-ride:has(#crew:not([hidden])) #miniMap{--map:96px;left:var(--in);right:auto;top:calc(var(--safe) + 52px)}#v-ride:has(#crew:not([hidden])) #miniMap{left:calc(var(--in) + 130px)}
+  .mapped #v-ride #turnOff.left{left:calc(var(--in) + 106px)}
+}
+@media(min-width:900px) and (min-height:561px){
+  #v-ride #miniMap{--map:176px;left:20px;top:86px}#v-ride:has(#crew:not([hidden])) #miniMap{left:222px;right:auto;top:86px}
+  .mapped #v-ride #turnOff.left{top:max(34%,280px)}#ways span{font-size:15px;min-height:32px;max-width:300px}#ways small{font-size:13px}
+}
