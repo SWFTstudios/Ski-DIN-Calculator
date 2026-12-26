@@ -4,7 +4,7 @@ import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,sit,crawl,hop,NEARBY,stopAngle,wield} from './freeride.js';
-import {VIEWS,makeLook,makeFollower,makeHand,strength,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
+import {VIEWS,makeLook,makeFollower,makeHand,strength,carried,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,aimSelf,aimCell,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCrew,CREW as POSTED} from './crew.js';
 const CREW=[...POSTED,'follow'];
@@ -448,7 +448,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         fov=c.fov;if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
       }
       else{if(snap){follower.reset();hand.reset();}follower.step(real,P,x);
-        const c=chase(view,P,course,mountain.ground,x,lastAir,gaze,tall,steady,follower);
+        const held=carried(much,f), c=chase(view,P,course,mountain.ground,x,lastAir,gaze,tall,steady||held.steady,follower);
         // Carry the rig with the rider. Smooth only the relative camera motion,
         // otherwise at 20 m/s the skier can leave a side-on shot.
         if(view==='filmer'&&!snap&&gaze.track){
@@ -464,8 +464,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         aim(...c.eye,...c.at,snap?1:Math.max(hold,1-Math.exp(-real*c.k)));fov=c.fov;
         const bank=(P.rail?P.tip*.026:P.edge*.047)*(view==='near'?1:view==='mid'?.65:.3);
         roll+=(bank-roll)*(1-Math.exp(-Math.max(0,real)*6));
-        if(!steady)cam.rotateZ(roll+P.ripple*.12*much);
-        hand.step(cam,real,P,f?f.src:handT,{much,loose:steady?0:1-hold});
+        if(!steady)cam.rotateZ(roll+P.ripple*.12*held.hand);
+        hand.step(cam,real,P,f?f.src:handT,{much:held.hand,loose:steady?0:held.loose*(1-hold)});
       }
       if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*(snap?1:1-Math.exp(-real*(view==='eye'?9:3)));cam.updateProjectionMatrix();}
       if(running&&span>0)listen(f,span,dt);
