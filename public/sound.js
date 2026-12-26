@@ -49,7 +49,7 @@ export function mix(p,env){
 }
 
 /* The moments between two pictures. `was` is what `keep` saved from the last one. */
-export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor((p.stride||0)/Math.PI),fix:p.fix?.what||'',hop:p.hop||0});
+export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor(((p.stride||0)-1.35)/Math.PI),fix:p.fix?.what||'',hop:p.hop||0});
 export function events(was,p){
   if(!was)return [];
   const now=keep(p), out=[], slid=s=>s==='rail'||s==='box';

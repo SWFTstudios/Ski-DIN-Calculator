@@ -3,6 +3,7 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeFirs, noise, snowMaterials, trailPoles } from './mountain.js';
 import { cover } from './powder.js';
+import { onSquare } from './prints.js';
 import { drawJib } from './jibs.js';
 import { CELL, PAD } from './roam.js';
 const FINE = 48, MID = 192, NEAR = 70, PARTS = MID / FINE; // metres: the side of each kind of square, and how far fine snow reaches
@@ -128,7 +129,12 @@ export function makeRoam(course) {
     return made;
   }
   const move = () => { const p = course.here(); here = { s: p.s, x: p.x }; };
-  return { group: all, ground: top, see, night: false, hall: false, lamp: () => null,
+  // The height of the fine snow as it is drawn at a spot, triangle by triangle (prints.js).
+  function drawn(s, x) {
+    const i = Math.floor((s + PAD) / FINE), j = Math.floor((x + side + PAD) / FINE), o = fine.get(i * 4096 + j); if (!o) return top(s, x);
+    const n = 64, d = FINE / n, u = clamp(Math.floor((s - o.s0) / d), 0, n - 1), v = clamp(Math.floor((x - o.x0) / d), 0, n - 1), a = u * (n + 1) + v; return onSquare(o.m.geometry.attributes.position.array, a, a + n + 1, a + 1, a + n + 2, x, s);
+  }
+  return { group: all, ground: top, drawn, see, night: false, hall: false, lamp: () => null,
     build() { move(); refresh(200); stake(); },
     update(s, dt) { move(); stake(); clock += dt; if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
     dispose() { all.removeFromParent(); all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.sign?.dispose(); }); } };
