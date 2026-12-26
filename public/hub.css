@@ -174,14 +174,19 @@ body[data-view=ride] #stage,body[data-view=ride] #v-ride{inset:0;height:100dvh}
 .grabs{width:100%;border-collapse:collapse;font-size:15px;margin:4px 0 12px}.grabs th{text-align:left;font-size:13px;color:var(--soft)}.grabs td,.grabs th{padding:5px 8px 5px 0;border-bottom:1px solid var(--line)}
 @media(orientation:landscape) and (max-height:560px){#v-ride #hop{--diam:clamp(124px,40dvh,160px)}}
 
-/* Balance bar on rails and boxes */
+/* Pop gauge: it fills while you hold pop, and the ring closes in on it as the lip comes up. Green means let go now. */
+#popGauge{position:absolute;left:calc(50% + min(24vw,120px));bottom:calc(clamp(136px,42vw,172px) + 104px + env(safe-area-inset-bottom));width:58px;height:58px;translate:-50% 0;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#14181be6 0 56%,#0000 58%),conic-gradient(var(--hue,#f2b84b) calc(var(--fill,0)*1turn),#ffffff4d 0);opacity:0;transition:opacity .15s;pointer-events:none}
+#popGauge.on{opacity:1}#popGauge b{font:700 13px Archivo,system-ui;color:#fff}
+#popGauge i{position:absolute;inset:0;border-radius:50%;border:3px solid #fff;opacity:0;scale:var(--ring,1)}#popGauge.lip i{opacity:.95}
+#popGauge.go{--hue:#38b77a}#popGauge.go i{border-color:#38b77a}#popGauge.go b{color:#7be3b2}
+/* Balance bar on rails and boxes, and in a nose or tail press */
 #beam{position:absolute;left:50%;bottom:calc(clamp(136px,42vw,172px) + 74px + env(safe-area-inset-bottom));width:min(62vw,270px);height:16px;translate:-50% 0;border-radius:9px;border:2px solid #ffffffcc;background:linear-gradient(90deg,#e2453c 0 12%,#f0a53a 12% 34%,#38b77a 34% 66%,#f0a53a 66% 88%,#e2453c 88%);box-shadow:0 4px 14px #081d4240;opacity:0;transition:opacity .15s;pointer-events:none}
-#v-ride.rail #beam{opacity:1}
+#v-ride.rail #beam,#v-ride.press #beam{opacity:1}
 #beam i{position:absolute;top:50%;left:calc(50% + var(--tip,0%));width:26px;height:26px;margin:-13px;border-radius:50%;background:#fff;border:4px solid #14181b;box-shadow:0 3px 10px #03153566}
 #beam[data-state=bad] i{border-color:#e2453c}
 #finish{position:absolute;left:50%;top:50%;translate:-50% -56%;width:min(88vw,380px);background:var(--bg);color:var(--ink);border-radius:20px;padding:20px 18px;box-shadow:0 14px 50px #0315356b;z-index:3}
 #finish h2{margin:0 0 12px}#finish dl{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 10px;margin:0 0 14px}#finish dt{font-size:12px;color:var(--soft)}#finish dd{margin:0;font:700 19px Archivo,system-ui}#finish p{margin:0 0 14px}#finish button{flex:1}
-@media(orientation:landscape) and (max-height:560px){#beam{bottom:26px;width:34vw}#finish{translate:-50% -50%}#finish dl{grid-template-columns:repeat(6,auto)}#finish{width:min(92vw,620px);padding:14px 16px}}
+@media(orientation:landscape) and (max-height:560px){#popGauge{bottom:56px;width:50px;height:50px}#beam{bottom:26px;width:34vw}#finish{translate:-50% -50%}#finish dl{grid-template-columns:repeat(6,auto)}#finish{width:min(92vw,620px);padding:14px 16px}}
 /* Body position */
 #coach h2{margin:18px 0 8px}#coach .phases{flex-wrap:wrap;margin-bottom:8px}#coach .phases button{width:auto;flex:none;padding-inline:13px;font-size:14px}
 #coach ul{list-style:none;margin:0;padding:0}#coach li{border-top:1px solid var(--line)}

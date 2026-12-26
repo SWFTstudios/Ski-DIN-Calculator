@@ -14,7 +14,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;backgr
 .keys #v-ride .game{justify-content:flex-end;inset-inline-end:26px;bottom:84px;pointer-events:none}
 .keys #v-ride .game>div{opacity:0;transition:opacity .15s}
 .keys #v-ride.air .game>div{opacity:1}
-.keys #beam{bottom:92px}
+.keys #beam{bottom:92px}.keys #popGauge{bottom:122px}
 .keyHelp{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 28px}
 .keyHelp .brand{grid-column:1/-1}
 .rideSettings.keyHelp .brand button{flex:none}
@@ -77,11 +77,13 @@ body:not(.keys) #v-ride .game #hop{--diam:clamp(106px,calc(var(--reach)*1.09*var
   #v-ride #cycleView{bottom:calc(max(10px,env(safe-area-inset-bottom)) + min(44vw,calc(var(--reach)*1.1*var(--pad-scale))) + 40px)}
   body:not(.keys) #v-ride.rail #cycleView{display:none}
   body:not(.keys) #beam{bottom:calc(min(44vw,calc(var(--reach)*1.1*var(--pad-scale))) + 62px + env(safe-area-inset-bottom))}
+  body:not(.keys) #popGauge{bottom:calc(min(44vw,calc(var(--reach)*1.1*var(--pad-scale))) + 92px + env(safe-area-inset-bottom))}
 }
 @media(orientation:landscape) and (max-height:500px){
   #v-ride{--reach:min(31dvh,132px)}
   body:not(.keys) #v-ride .game{bottom:max(5px,env(safe-area-inset-bottom))}
   body:not(.keys) #beam{bottom:66px;width:30vw}
+  body:not(.keys) #popGauge{bottom:96px}
   #v-ride .game>div>span{padding:3px 7px;font-size:10px}
 }
 /* Changing keys and controller buttons, in the ride menu */
@@ -108,3 +110,16 @@ body.padNav #sheet :focus{outline:3px solid var(--hot);outline-offset:2px}
 #kitBar button{min-height:44px;padding:0 16px;border:var(--edge);border-radius:22px;background:var(--glass);color:#fff;font:700 14px Archivo,system-ui;touch-action:manipulation}
 .keys #kitBar{bottom:92px}.filming #kitBar{visibility:hidden}
 @media(orientation:landscape) and (max-height:610px){body:not(.keys) #kitBar{bottom:calc(14px + env(safe-area-inset-bottom))}}
+
+.padFrame{width:100%;max-width:366px;margin:0 auto;aspect-ratio:360/218}
+.padArt{display:block;width:100%;height:auto}
+.padArt text{fill:white;font:700 16px system-ui;text-anchor:middle}
+.padArt rect:not([fill]){fill:#11191c;stroke:#769097;stroke-width:1.5}
+.padArt .aim rect{stroke:var(--hot);stroke-width:3}
+.padArt .lit rect{fill:var(--hot)}
+.padArt .lit text{fill:#101719}
+.switchMap{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.switchMap select{grid-column:1/-1;min-width:0;width:100%;font:inherit;padding:10px}
+.switchMap button{min-width:0;padding:6px}
+.tour progress{width:100%;height:12px;accent-color:var(--hot)}
+.tour p[role=status]{min-height:2.8em}
