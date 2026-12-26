@@ -1,5 +1,5 @@
 #!/bin/sh
-# Upload a Worker version without promoting it to production.
+# Create a Worker Preview without promoting it to production.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 if [ -n "$(git status --porcelain -- public src wrangler.jsonc)" ]; then
@@ -12,5 +12,5 @@ if [ -n "${WRANGLER:-}" ]; then
 else
   set -- npx wrangler
 fi
-"$@" versions upload --preview-alias "pr-$sha" --message "Preview $(git branch --show-current) $sha"
+"$@" preview --ignore-base-config --name "pr-$sha" --message "Preview $(git branch --show-current) $sha"
 echo "[Play $sha](https://pr-$sha-ski-din-calculator.elombe.workers.dev/play#lesson-welcome)"
