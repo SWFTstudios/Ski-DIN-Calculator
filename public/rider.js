@@ -155,7 +155,7 @@ export function makeRider(o) {
   const isBoard = board, kit = [], kept = m => (kit.push(m), m), gearG = [new THREE.Group(), new THREE.Group()], base = board ? .075 : .085, foot = clamp((o.bsl || 310) / 1000, .2, .38);
   // Cache the unloaded profile once. Flex only the shovel and tail outside
   // the binding zone so the boots, bindings and deck still move as one.
-  const runners = [];
+  const runners = [], FLAT = [0, 0];
   function flexible(mesh, len) {
     const attr = mesh.geometry.attributes.position, profile = new Float32Array(attr.count * 2), flat = attr.array.slice(), shade = mesh.geometry.attributes.normal, lit = shade.array.slice();
     for (let i = 0; i < attr.count; i++) {
@@ -186,19 +186,20 @@ export function makeRider(o) {
     }
     shade.needsUpdate = true;
   }
-  function deflect(press, vibration, flexion, curls, end) {
+  // `contour` is how far each end [tail, tip] is pushed up by the shape of the snow it lies on.
+  function deflect(press, vibration, flexion, curls, end, contour) {
     runners.forEach((runner, j) => {
-      const {attr, profile} = runner, buzz = vibration?.[j] || 0, flex = flexion?.[j] || 0, a = curls?.[j] || 0;
+      const {attr, profile} = runner, buzz = vibration?.[j] || 0, flex = flexion?.[j] || 0, a = curls?.[j] || 0, [tail, tip] = contour?.[j] || FLAT;
       if (runner.curled) { attr.array.set(runner.flat); runner.shade.array.set(runner.lit); attr.needsUpdate = runner.shade.needsUpdate = true; runner.curled = false; }
-      if (!runner.bent && !press && !buzz && !flex && !a) return;
+      if (!runner.bent && !press && !buzz && !flex && !a && !tail && !tip) return;
       for (let i = 0; i < attr.count; i++) {
         const weight = profile[2*i+1], loaded = weight * press > 0;
         const bend = loaded ? .073 * Math.abs(press) * half + buzz * .25 : buzz;
-        attr.setY(i, profile[2*i] + Math.abs(weight) * (bend + flex));
+        attr.setY(i, profile[2*i] + Math.abs(weight) * (bend + flex + (weight > 0 ? tip : tail)));
       }
       if (a > 1e-4) { curl(runner, a, end); runner.curled = true; }
       attr.needsUpdate = true;
-      runner.bent = !!(press || buzz || flex);
+      runner.bent = !!(press || buzz || flex || tail || tip);
     });
   }
   let deck = null;
@@ -323,7 +324,7 @@ export function makeRider(o) {
     // The two skis never stand quite the same: one rides a little higher than the other.
     const tilts = [1, -1].map(s => stood.angle * (1 + .07 * s)), stands = tilts.map(a => standAt(a, stood.end));
     const flatRise = mix(plantedRise, Math.abs(Math.sin(angle)) * (board ? .31 : .225) * Math.abs(rigid), across), rise = flatRise + (stands[0].up + stands[1].up) / 2;
-    deflect(rigid, p.vibration, p.flexion, tilts, stood.end);
+    deflect(rigid, p.vibration, p.flexion, tilts, stood.end, p.contour);
     // feet: x y z pitch yaw roll
     const toe = board ? clamp(p.edge || 0, -1, 1) : 0, back_ = clamp(p.back || 0), ptc = p.pitch || [0, 0]; // toe is + on the toe edge, - on the heels
     const own = [1, -1].map((s, i) => board ? [0, rise + (p.heave || 0), 0, 0, 0, -front * (angle + ptc[0])] : [s * wide, flatRise + stands[i].up + (lift[i] || 0), fz[i], angle + stood.end * tilts[i] + (p.tips || 0) + ptc[i], s * (Math.abs(p.skate || 0) * mix(.38, -.3, back_) - (p.wedge || 0)), (p.cross || 0) * (i ? 0 : 1)]);
@@ -469,8 +470,8 @@ export function makeRider(o) {
         to.lerp(swingC.copy(swingD).multiplyScalar(arm * (.66 + .16 * Math.max(0, y))).add(shoulder(s)), busy[i]); held[i] = false; touch.gap[i] *= 1 - busy[i];
       }
       if (i === bearer) to.lerp(grip_, ease(clamp(load_)));
-      // An elbow only folds one way: back when the arm hangs, down when it reaches out. Without that it can flip as the hand swings past the hip.
-      to.addScaledVector(o.hand[i], free); const sh = shoulder(s, to); to = reach(sh, to, arm); const e = joint(sh, to, L.up, L.fore, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), Math.max(K, busy[i])).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y) + 1.6 * free * clamp(swingD.y * 2))).lerp(swingC.set(s * .25, .3, -.8), out).addScaledVector(o.elbow[i], 7 * free)); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); 
+      // An elbow only folds one way: back when the arm hangs, down when it reaches out. Without that it can flip as the hand swings past the hip. The loose swing (`o.elbow`) stays smaller than that pull, or in a fast spin it wins and the elbow jumps across.
+      to.addScaledVector(o.hand[i], free); const sh = shoulder(s, to); to = reach(sh, to, arm); const e = joint(sh, to, L.up, L.fore, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), Math.max(K, busy[i])).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y) + 1.6 * free * clamp(swingD.y * 2))).lerp(swingC.set(s * .25, .3, -.8), out).addScaledVector(o.elbow[i], free * Math.min(7, .2 / (o.elbow[i].length() || 1)))); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); 
       /* The upper arm swings without twisting. The turn toward the elbow is then shared down the arm and never goes past what a sleeve
          can follow, so the jacket folds at the shoulder and elbow instead of wringing. */
       { const from = swingA.set(s * .7513, -.66, 0), u = swingB.subVectors(e, sh).normalize(), local = swingD.copy(u).applyQuaternion(q.copy(torso.quaternion).invert());
