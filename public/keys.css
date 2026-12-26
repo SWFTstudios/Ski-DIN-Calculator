@@ -108,3 +108,24 @@ body.padNav #sheet :focus{outline:3px solid var(--hot);outline-offset:2px}
 #kitBar button{min-height:44px;padding:0 16px;border:var(--edge);border-radius:22px;background:var(--glass);color:#fff;font:700 14px Archivo,system-ui;touch-action:manipulation}
 .keys #kitBar{bottom:92px}.filming #kitBar{visibility:hidden}
 @media(orientation:landscape) and (max-height:610px){body:not(.keys) #kitBar{bottom:calc(14px + env(safe-area-inset-bottom))}}
+
+.padFrame{width:100%;max-width:366px;margin:0 auto;aspect-ratio:360/218}
+.padArt{display:block;width:100%;height:auto}
+.padArt text{fill:white;font:700 16px system-ui;text-anchor:middle}
+.padArt rect:not([fill]){fill:#11191c;stroke:#769097;stroke-width:1.5}
+.padArt .aim rect{stroke:var(--hot);stroke-width:3}
+.padArt .lit rect{fill:var(--hot)}
+.padArt .lit text{fill:#101719}
+.switchMap{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.switchMap select{grid-column:1/-1;min-width:0;width:100%;font:inherit;padding:10px}
+.switchMap button{min-width:0;padding:6px}
+.tour progress{width:100%;height:12px;accent-color:var(--hot)}
+.tour p[role=status]{min-height:2.8em}
+/* The keyboard picture on the Keyboard page */
+.board{display:grid;gap:4px;margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:8px;cursor:pointer}.board>div{display:flex;gap:4px}
+.board i{flex:1 1 0;min-width:0;display:grid;place-items:center;height:32px;border:1px solid var(--line);border-radius:5px;font:600 11px Archivo,system-ui;font-style:normal;color:var(--soft);overflow:hidden}
+.board>div:nth-child(2){padding-left:3%}.board [data-key=ShiftLeft]{flex-grow:1.5}.board [data-key=Space]{flex-grow:7}.board>div:last-child{padding-left:18%}
+.board .steer,.boardKey .steer::before{background:var(--go);color:#0b0e0f;border-color:var(--go)}.board .grab,.boardKey .grab::before{background:#eef1f2;color:#0b0e0f;border-color:#eef1f2}
+.board .pop,.boardKey .pop::before{background:#ffb03a;color:#0b0e0f;border-color:#ffb03a}.board .more,.boardKey .more::before{border:2px dashed var(--soft);color:var(--ink)}
+.board .bump{text-decoration:underline;text-underline-offset:3px}.board .on{outline:3px solid var(--ink);outline-offset:-1px;transform:translateY(2px)}
+.boardKey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}.boardKey span{display:flex;align-items:center;gap:6px}.boardKey span::before{content:'';width:14px;height:14px;border-radius:4px;box-sizing:border-box}

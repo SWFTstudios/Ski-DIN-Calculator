@@ -24,7 +24,7 @@ function makeOnboard(app){
       return `<h2>${k==='pad'&&!app.pads()?'Connect a controller':'Your controls'}</h2><div class="ways" role="group" aria-label="Play with">${Object.entries(WAY).map(([v,[n]])=>`<button data-way="${v}" aria-pressed="${v===k}">${n}${v===found()?'<small>Found</small>':''}</button>`).join('')}</div>
       ${k==='pad'&&!app.pads()?CONNECT:`<p>${k==='pad'?`<b>${esc(padName||app.padName())}</b> is connected. Move the sticks and press the buttons to test them.`:k==='touch'?'Try both thumbs here.':'Press the keys to try them.'}</p>
       ${k==='touch'?`<div class="tryPads ${app.state().mirror?'flip':''}"><button data-pad="steer" aria-label="Test the steering pad"><i>Steer</i></button><button data-pad="pop" aria-label="Test the pop pad"><i>Pop</i></button></div>`:''}
-      ${k==='pad'?'<div class="sticks" aria-hidden="true"><span><i id="dishA"></i></span><span><i id="dishB"></i></span></div>':''}
+      ${k==='pad'?PAD_VIEW.diagram(app.controller().setup):''}
       <ul class="jobs">${jobs.map(([id,n,acts])=>`<li data-job="${id}" class="${tried.has(id)?'ok':''}"><b>${n}</b><span>${acts.map(a=>c(...a)).join('')}</span><em aria-label="${tried.has(id)?'Works':'Not tried yet'}">${tried.has(id)?'✓':''}</em></li>`).join('')}</ul>`}
       <p class="status" id="allGood" role="status">${tried.size===3?'Everything works.':''}</p><button class="main wide1" data-go="ride">${app.state().level==='advanced'?'Go to the mountain':'Start riding'}</button>`;
     }
@@ -56,6 +56,13 @@ function makeOnboard(app){
   const TURN={up:0,'up and right':45,right:90,'down and right':135,down:180,'down and left':225,left:270,'up and left':315};
   function chip(w,act,s){
     const c=w.chip(act,s), on=`data-act="${act}${s===undefined?'':s}"`;
+    if(w.kind==='pad'&&app.controller()){
+      const setup=app.controller().setup;
+      const job=act==='hold'?'pop':act==='grab'?(setup.one?'right':['gUp','gRight','gRight','gDown','gDown','gLeft','gLeft','gUp'][s]):act;
+      const d=PAD_VIEW.direction(setup,setup.map[job]?.[0]);
+      if(d)return `<span class="stickCue" ${on}><i aria-hidden="true" style="--dx:${d.x*13}px;--dy:${d.y*13}px"></i>${esc(c.key)}</span>`;
+      if(!c.key)return `<kbd ${on}>Map ${esc(job)} in Controller</kbd>`;
+    }
     if(c.key)return `<kbd ${on}>${esc(c.key)}</kbd>`;
     return `<span class="thumb ${c.pad}" ${on}><i class="${c.way in TURN?'':c.way}" ${c.way in TURN?`style="--turn:${TURN[c.way]}deg"`:''}>${c.way in TURN?'↑':''}</i><small>${c.label}${c.way==='hold'?', hold':c.way==='tap'?', tap':''}</small></span>`;
   }
@@ -150,9 +157,9 @@ function makeOnboard(app){
     restart(){if(T.on&&T.phase!=='end')T.retry();else if(T.on)begin(T.lesson.id);},
     reload(){if(T.on&&T.phase!=='end')drawLesson(T.phase);},
     key(a){if(page==='how'&&JOB[a]){if(kind()!=='keys'){chosen='keys';drawStart();}worked(JOB[a]);const e=document.querySelectorAll('#v-start [data-act]');e.forEach(x=>{if(x.dataset.act===a){x.classList.add('on');setTimeout(()=>x.classList.remove('on'),220);}});return true;}return false;},
-    pad(read,name){
-      if(page!=='how')return;padName=name;if(kind()!=='pad'||!$('dishA')){chosen='pad';drawStart();}
-      const put=(id,[x,y])=>{const e=$(id);if(e)e.style.transform=`translate(${x*22}px,${-y*22}px)`;};put('dishA',read.body);put('dishB',read.hand);
+    pad(read,controller){
+      if(page!=='how')return;padName=controller.who.name;if(kind()!=='pad'||!$('v-start').querySelector('.padArt')){chosen='pad';drawStart();}
+      PAD_VIEW.update($('v-start'),controller.setup,controller.pad);
       if(Math.abs(read.body[0])>.6)worked('steer');if(Math.abs(read.body[1])>.6)worked('go');if(read.down.includes('pop'))worked('pop');
     },
     pads(){if(page==='how'){chosen='';tried.clear();drawStart();}}

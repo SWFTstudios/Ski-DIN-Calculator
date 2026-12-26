@@ -1,0 +1,12 @@
+/* Writes the body for the tailor's tools: `node tools/body/export.mjs <folder>`. body.json is the usual one, thin.json and broad.json are as far as the settings go,
+   all on the clothes' own cutting bones and pose, in body heights, hips at the origin. limbs.json is the same body as rounded limbs for cloth to rest on. */
+import fs from 'node:fs'; import path from 'node:path'; import * as THREE from '../../public/vendor/three-0.170.0.module.min.js';
+import { unpack } from '../../public/tailor.js'; import { cutBody, limbsOf } from '../../public/anatomy.js'; import { figure, reshape, cutBones, CUT, NARROW } from '../../public/shape.js'; import { bindPose } from '../../public/rider.js';
+const to = process.argv[2]; if (!to) throw Error('Which folder?'); fs.mkdirSync(to, { recursive: true }); const b = fs.readFileSync(new URL('../../public/cloth/body.cloth', import.meta.url)); unpack('body', b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+const L = cutBones(1), bind = bindPose(L, { hipW: .052, sh: .1 }), PARTS = ['build', 'shoulders', 'chest', 'waist', 'arms', 'hips', 'legs'], r = v => +v.toFixed(5), BN = ['pelvis', 'chest', 'thighL', 'thighR', 'shinL', 'shinR', 'upperL', 'upperR', 'foreL', 'foreR', 'belly', 'ribs', 'head'], limbs = {};
+for (const [name, v] of [['body', 0], ['thin', -10], ['broad', 10]]) {
+  const f = figure(175, 70.4, { tall: 0, ...Object.fromEntries(PARTS.map(k => [k, v])) }); f.H = 1; limbs[name] = limbsOf(f, L).map(l => ({ ...l, bone: BN[l.bone] })); f.s.shoulders /= NARROW; let geo = cutBody(1, f.g); if (v) geo = reshape(geo, f, L, L, bind, bind);
+  const at = geo.attributes, rows = (a, w, fn = x => x) => Array.from({ length: a.count }, (_, i) => Array.from({ length: w }, (_, j) => fn(a.getComponent(i, j)))), I = geo.index.array;
+  fs.writeFileSync(path.join(to, name + '.json'), JSON.stringify({ units: 'body heights, hips at the origin, +x rider left, +y up, +z chest', pose: { legs: .2, arms: .85 }, bones: BN, joints: Object.fromEntries(bind.map((m, i) => [BN[i], [m.elements[12], m.elements[13], 0].map(r)])), lengths: CUT, vertices: rows(at.position, 3, r), normals: rows(at.normal, 3, r), faces: Array.from({ length: I.length / 3 }, (_, i) => [...I.slice(i * 3, i * 3 + 3)]), bone: rows(at.skinIndex, 4), weight: rows(at.skinWeight, 4, r), far: rows(at.wear, 1, r).flat() }));
+}
+fs.writeFileSync(path.join(to, 'limbs.json'), JSON.stringify(limbs, (k, v) => typeof v === 'number' ? r(v) : v));
