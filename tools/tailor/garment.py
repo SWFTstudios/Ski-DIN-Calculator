@@ -102,7 +102,7 @@ def top_field(P):
         x=np.abs(x0); t=ease(.16,P['hem'],y); up=ease(.17,.29,y)
         # the body is cut like a real one: front and back panels, a sloped shoulder, a little shape at the waist
         waist=np.exp(-((y-.03)/.05)**2)*.004; w=mix(cw,hw,t)-waist-up*.012; d_=mix(cd,hd,t)-waist-up*.028; d=tube(x,z+.004-up*.004,w,d_)
-        roof=(y-(.292-np.clip(x-.05,0,1)*.3-np.abs(z)*.18)); d=smax(d,roof,.03); d=smax(d,P['hem']-.05-y,.01)
+        roof=(y-(.31-np.clip(x-.05,0,1)*.2-np.abs(z)*.16)); d=smax(d,roof,.03); d=smax(d,P['hem']-.05-y,.01)
         arm=cone(upper,x,y,z,[(0,a),(.4,a*.99),(1,b)],0,-.002); arm=smin(arm,cone(fore,x,y,z,[(0,b),(.4,c),(.86,e*1.15),(1.2,e*.98)]),.015); d=smin(d,arm,.022)
         d=smin(d,egg(x,y,z,(0,.285,-.004),(.07,.034,.058)),.03)
         if P['hood']:

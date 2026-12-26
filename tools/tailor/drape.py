@@ -1,6 +1,7 @@
-import os
+import os, json
+HERE=os.path.dirname(os.path.abspath(__file__))
 OUT=os.path.abspath('out') # Blender needs a full path
-import garment as G, numpy as np, ctypes, bpy, bmesh, sys, time, pickle
+import fit, garment as G, numpy as np, ctypes, bpy, bmesh, sys, time, pickle
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import eigsh
 M=G.M; lib=ctypes.CDLL('./sim.so')
@@ -57,16 +58,16 @@ def cinch(sp,v,edge,nm,P):
     t=G.fore.on(np.abs(mid[:,0]),mid[:,1]); al=np.abs(np.where(mid[:,0]>0,1,-1)*d[:,0]*G.fore.dx+d[:,1]*G.fore.dy)/ln; arm=(np.abs(mid[:,0])>.2); L*=np.where(arm&(t>.84)&(al<.6),P['cuff'],1.)
     if P['hood']: L*=np.where((mid[:,1]>G.TOR+.03),1/(1+np.mean(P['slack'])*.8),1.); on=np.zeros(len(v),bool); on[edge]=True; L[on[e].all(1)&(v[e][:,:,2]>.0).all(1)&(y[e]>.3).all(1)]*=.95
     return e,L,c
-def prims(hood):
+LIMBS=json.load(open(os.path.join(HERE,'limbs.json')))
+def prims(hood,who='body'):
+    """the body as rounded limbs, each on its own bone (tools/body made them, just inside the skin), with the boots and helmet added"""
     b,k,d=[],[],[]
-    def egg(bone,c,r): b.append(G.BN.index(bone)); k.append(0); d.append([*(np.array(c)*M),*(np.array(r)*M),0,0])
-    def con(bone,l,t0,t1,r0,r1,s,oz=0): b.append(G.BN.index(bone)); k.append(1); P=lambda t:np.array([s*(l.x+l.dx*l.l*t),l.y+l.dy*l.l*t,oz])*M; d.append([*P(t0),*P(t1),r0*M,r1*M])
-    egg('pelvis',(0,.02,-.004),(.088,.08,.062)); egg('pelvis',(0,-.025,0),(.088,.06,.064)); egg('belly',(0,.085,0),(.084,.075,.06)); egg('ribs',(0,.15,0),(.092,.075,.066)); egg('chest',(0,.215,0),(.098,.08,.068)); egg('chest',(0,.315,.002),(.04,.05,.042))
+    def egg(bone,c,r): b.append(G.BN.index(bone)); k.append(0); d.append([*(np.array(c)*M),*(np.array(r)*M),0,0,1])
+    for l in LIMBS[who]:
+        i=G.BN.index(l['bone']); at=lambda p:(G.BIND[i]@np.array([*p,1.]))[:3]*M; (rx,rz),(sx,sz)=l['ra'],l['rb']; b.append(i); k.append(1); d.append([*at(l['a']),*at(l['b']),rx*M,sx*M,(rx/rz+sx/sz)/2])
     for s,z in ((1,'L'),(-1,'R')):
-        egg('pelvis',(s*.04,-.03,-.034),(.05,.055,.048)); egg('chest',(s*.078,.262,-.004),(.05,.034,.04))
-        con('thigh'+z,G.thigh,0,.5,.052,.046,s); con('thigh'+z,G.thigh,.5,1,.046,.036,s); con('shin'+z,G.shin,0,.35,.036,.038,s); con('shin'+z,G.shin,.35,.7,.038,.036,s); con('shin'+z,G.shin,.72,1.15,.044,.047,s,.004)
-        con('upper'+z,G.upper,0,.5,.036,.031,s); con('upper'+z,G.upper,.5,1,.031,.026,s); con('fore'+z,G.fore,0,.4,.026,.026,s); con('fore'+z,G.fore,.4,1.1,.026,.02,s)
-        egg('shin'+z,(s*(G.shin.x+G.shin.dx*G.shin.l*1.12),G.shin.y+G.shin.dy*G.shin.l*1.12-.008,.045),(.036,.034,.075))  # the boot
+        ex,ey=G.shin.x+G.shin.dx*G.shin.l,G.shin.y+G.shin.dy*G.shin.l; b.append(G.BN.index('shin'+z)); k.append(1); d.append([s*(G.shin.x+G.shin.dx*G.shin.l*.72)*M,(G.shin.y+G.shin.dy*G.shin.l*.72)*M,.004*M,s*(ex+.012)*M,(ey-.03)*M,.004*M,.044*M,.047*M,1])
+        egg('shin'+z,(s*(ex+.006),ey-.036,.045),(.036,.034,.075))  # the boot
     if hood: egg('head',(0,G.HEAD[1]+.002,-.006),(.076,.079,.087)); egg('head',(0,G.HEAD[1]-.045,.012),(.055,.055,.06))
     return np.array(b,np.int32),np.array(k,np.int32),np.array(d,np.float32)
 def run(low,top,n=(7000,8800),keys=None):
@@ -89,7 +90,9 @@ def run(low,top,n=(7000,8800),keys=None):
     N=[len(p['v']) for p in parts]; off=[0,N[0]]; cat=lambda f:np.concatenate([f(p,o) for p,o in zip(parts,off)]); f32=lambda a:np.ascontiguousarray(a,np.float32); i32=lambda a:np.ascontiguousarray(a,np.int32); pt=lambda a:a.ctypes.data_as(ctypes.c_void_p)
     pos=f32(cat(lambda p,o:p['v']*M)); goal=f32(np.concatenate([cat(lambda p,o:G.lbs(p['v'],p['W'],mats[f])*M) for f in range(F)])); pin=f32(cat(lambda p,o:p['pin'])); lay=i32(cat(lambda p,o:np.full(len(p['v']),o>0))); ei=i32(cat(lambda p,o:p['sp'][0]+o)); er=f32(cat(lambda p,o:p['sp'][1])); ec=f32(cat(lambda p,o:p['sp'][2])); pb,pk,pd=prims(PT['hood'])
     snap=i32([F1,F2]); out=np.empty((2,sum(N),3),np.float32); fl=ctypes.c_float; t1=time.time()
-    ma=f32(mm); lib.drape(sum(N),pt(pos),pt(goal),F,pt(pin),pt(lay),len(ei),pt(ei),pt(er),pt(ec),len(pb),pt(pb),pt(pk),pt(pd),13,pt(ma),F,16,pt(snap),2,pt(out),fl(.004),fl(.011),fl(5.),fl(2.),fl(.5))
+    KR=.016; VN=np.zeros_like(fit.V); a_,b_,c_=fit.F.T; nf=np.cross(fit.V[b_]-fit.V[a_],fit.V[c_]-fit.V[a_]); [np.add.at(VN,i,nf) for i in (a_,b_,c_)]; VN/=np.maximum(np.linalg.norm(VN,axis=1,keepdims=True),1e-12); VN*=np.sign((VN*fit.V*[1,0,1]).sum())
+    use=(fit.V[:,1]>-.12)&(G.fore.on(np.abs(fit.V[:,0]),fit.V[:,1])<.2)|(fit.V[:,1]>.28); ball=fit.V[use]-VN[use]*(KR+.0015); sk=f32(np.concatenate([G.lbs(ball,fit.W[use],mats[f])*M for f in range(F)]))
+    ma=f32(mm); lib.drape(sum(N),pt(pos),pt(goal),F,pt(pin),pt(lay),len(ei),pt(ei),pt(er),pt(ec),len(pb),pt(pb),pt(pk),pt(pd),13,pt(ma),F,16,pt(snap),2,pt(out),fl(.004),fl(.011),fl(5.),fl(2.),fl(.5),int(use.sum()),pt(sk),fl(KR*M))
     print(low,top,N,'mesh',round(t1-t0,1),'sim',round(time.time()-t1,1),flush=True); res={}
     for p,o in zip(parts,off):
         r={k:p[k] for k in 'v q o w W edge P q0 n0 how'.split()}; qq=[tuple(a) for a in p['q']]
@@ -121,13 +124,13 @@ KEYS=[(0,G.pose(**S0,k=0.))]+[(3+3*i,G.pose(**S0,k=(i+1)/6)) for i in range(6)];
 def look(res,out,ang=(.5,2.4,1.57)):
     """quick clay render to judge the folds"""
     bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; mat={}
-    for nm,c in (('low',(.09,.09,.1)),('top',(.75,.72,.66)),('skin',(.02,.02,.02))): m=bpy.data.materials.new(nm); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*c,1); b.inputs['Roughness'].default_value=.85; mat[nm]=m
+    for nm,c in (('low',(.09,.09,.1)),('top',(.75,.72,.66)),('skin',(.25,.1,.06))): m=bpy.data.materials.new(nm); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*c,1); b.inputs['Roughness'].default_value=.85; mat[nm]=m
     x=0
     for pi,pn in enumerate(('stand','deep')):
         for a in ang:
             R=G.rz(0); c,s=np.cos(a),np.sin(a); R=np.array([[c,0,-s],[0,1,0],[s,0,c]])
             for nm in ('low','top'): r=res[nm]; o=G.obj(nm,r[pn]@R.T+[x,0,0],[tuple(f) for f in r['q']]); o.data.materials.append(mat[nm]); [setattr(p,'use_smooth',True) for p in o.data.polygons]
-            v,t=G.surface(G.body_low,.014); o_,w=G.weights(v,'low',{}); vv=G.lbs(v,G.full(o_,w),res['mats'][pi]); o=G.obj('b',vv@R.T+[x,0,0],t); o.data.materials.append(mat['skin'])
+            vv=G.lbs(fit.V,fit.W,res['mats'][pi]); o=G.obj('b',vv@R.T+[x,0,0],fit.F); [setattr(p,'use_smooth',True) for p in o.data.polygons]; o.data.materials.append(mat['skin'])
             v,t=G.surface(G.helmet,.014); vv=G.lbs(v,np.eye(13)[np.full(len(v),12)],res['mats'][pi]); o=G.obj('h',vv@R.T+[x,0,0],t); o.data.materials.append(mat['skin']); x+=.62
     cam=bpy.data.objects.new('c',bpy.data.cameras.new('c')); sc.collection.objects.link(cam); cam.data.type='ORTHO'; cam.data.ortho_scale=x*G.M; cam.location=((x/2-.31)*G.M,-10,-.02*G.M); cam.rotation_euler=(np.pi/2,0,0); sc.camera=cam
     for e,r,s in ((3.2,(.9,0,.7),.1),(.8,(1.2,0,-1.2),.5)): l=bpy.data.objects.new('l',bpy.data.lights.new('l','SUN')); l.data.energy=e; l.data.angle=s; l.rotation_euler=r; sc.collection.objects.link(l)
