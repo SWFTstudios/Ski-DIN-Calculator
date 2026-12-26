@@ -4,6 +4,7 @@ One entry and one command. It takes one to two minutes, or about five for one as
 
     pip install rasterio numpy scipy contourpy pyarrow shapely
     node tools/resort.mjs <id>      # builds, rides and checks everything
+    node tools/forks.mjs            # finds where you can turn off one trail onto another
     node tools/pack.mjs             # updates src/packs.js
     node --test test/resorts.test.mjs
 

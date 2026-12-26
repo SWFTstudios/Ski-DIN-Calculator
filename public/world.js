@@ -8,7 +8,7 @@ import {VIEWS,makeLook,makeFollower,chase,firstPerson,eyes,makeLens,exposure,mak
 import {aim as aimAction,aimSelf,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCrew,CREW} from './crew.js';
 import {makeSplit} from './split.js';
-import {makeCourse,RUNS,loadRun,hasRun} from './course.js';
+import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt} from './course.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
 import {pack,open as unpack,makeInbox} from './net.js';
 import {makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
@@ -17,7 +17,7 @@ import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo,
 const SLOPE = .2, LOOP = 144, mod = (a, n) => ((a % n) + n) % n;
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
+export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned }) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .15, 900);
   const ACTIONCAM=globalThis.ACTIONCAM, actionLens=makeActionLens(gl), actionMem=memory(), selfMem={};
   let action=ACTIONCAM.clean(), rate=1;
@@ -29,7 +29,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   const riding=()=>[{r:me,p:P},...[...bots,...friends.values()].filter(b=>b.r.root.visible).sort((a,b)=>Math.abs(a.p.s-P.s)-Math.abs(b.p.s-P.s))].slice(0,4).map(b=>({r:b.r,air:b.p.surface==='air',up:lean(b.p)}));
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
   const light = makeLight(scene), far = makeFar(gl), feet = new THREE.Vector3(); scene.add(far);
-  let where = RUNS[run] && hasRun(run) ? run : 'laps', course = makeCourse(RUNS[where]);
+  let where = RUNS[run] && hasRun(run) ? run : 'laps', course = makeCourse(RUNS[where]), turns = turnsOf(where), turn = null;
   const M = c => new THREE.MeshLambertMaterial({ color: c }), snow = M('#ffffff'), steel = M('#101a3c'), hot = M('#ff5a2b'), blue = M('#1b46d1'), R = rnd(77);
 
   /* the slope: everything inside `hill` is flat, and the group is tilted */
@@ -134,7 +134,34 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
   /* Recording and replays. `tape` is the line being recorded. `reel` is one being played back: the ride physics rest, and the
      recorded state goes through the same rider, snow and cameras instead. */
   let self=null, tape=null, reel=null, forced=null, worn=null; // `worn` is the clip's action camera settings now in use
-  function endTape(){if(!tape)return null;const take=tape.done();tape=null;taped?.(take);return take;}
+  /* Turning off onto another trail while you ride. A little before each turn-off the other way down is made ready. Keep to its side, or tap its
+     name, and the hill ahead becomes that trail. Everything up to there is the same, so your speed, points and recording go on. */
+  const ASK=170;
+  function goMountain(name,made){
+    where=name;turn=null;turns=turnsOf(name);const shown=mountain.group.visible;mountain.dispose();course=made||makeCourse(wayOf(name));mountain=makeMountain(course);mountain.group.visible=shown;scene.add(mountain.group);scene.fog.far=mountain.see;
+  }
+  function atTurn(dt){
+    if(solo||split.on||friends.size||reel||gate||P.done||P.foot){turn=null;return;}
+    if(!turn){
+      const t=turns.find(t=>P.s<t.s-60&&P.s>t.s-ASK-90);if(!t)return;
+      const mine=turn={...t,at:0,made:null,wanted:0,going:0};
+      loadRun(t.to).then(()=>{if(turn!==mine)return;mine.made=makeCourse(wayOf(t.to));mine.at=partAt(course,mine.made,t.s);}).catch(e=>{console.warn(e);if(turn===mine)mine.made=false;});
+      return;
+    }
+    const t=turn;if(P.s>t.s-34||P.s<t.s-ASK-140){turns=turns.filter(o=>o.s>P.s+60);turn=null;return;}
+    if(!t.made)return;
+    t.near=P.s>t.at-120;t.on=t.wanted||(P.x*t.side>course.half(P.s)*.38?1:0);
+    if(t.going){if((t.going-=dt)>0)return;}
+    else if(P.s<t.at-4||!t.on||P.surface!=='snow'||P.rail||P.down)return;
+    else{t.going=.13;return;} // a moment for the snow to blow across the picture
+    if(P.surface!=='snow'||P.rail){t.going=.01;return;}
+    goMountain(t.to,t.made);if(tape)tape.run=t.to;
+    P.nextRail=P.missed=P.approach=null;P.y=course.height(P.s,P.x);
+    // Robots further down were on the other trail. They come back on this one.
+    for(const b of bots)if(b.p.s>P.s+8){b.p=start(b,P.s+400,0);b.wait=1+Math.random()*3;b.shown=b.r.root.visible=false;}
+    mountain.build(P.s-60,P.s+130);turned?.();
+  }
+  function endTape(){if(!tape)return null;const take=tape.done();if(take&&tape.run)take.run=tape.run;tape=null;taped?.(take);return take;}
   let ghost=null, focal=5;
   function compare(other){
     if(ghost){
@@ -324,7 +351,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
       else {
         // Slow motion, if you ask for it: time eases down once you are in the air and back up for the landing. Replays have their own speed.
         const to=view==='action'&&action.slow>1&&P.surface==='air'&&!P.float&&!P.slip&&P.airTime>.12&&P.left>.12?1/action.slow:1;rate=running?rate+(to-rate)*(1-Math.exp(-real*(to<1?9:16))):1;if(rate>.98)rate=1;dt*=rate;
-        player(still || !running || gate ? 0 : dt);
+        player(still || !running || gate ? 0 : dt);if(running&&!still)atTurn(dt);
         company(still || !running ? 0 : dt);
         if (running && !still) { if (solo||friends.size) bots.forEach(b => { b.shown = b.r.root.visible = false; }); else bots.forEach(b => bot(b, dt)); if (tape) { tape.add(dt, P, bots, course); if (tape.full) endTape(); } }
       }
@@ -483,14 +510,20 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     fetchRun: loadRun,
     // Move everyone to another mountain. The old one is taken down first, so only one is ever in memory.
     setRun(name) {
-      if (!RUNS[name] || name === where || !hasRun(name)) return where;
-      where = name; const shown = mountain.group.visible; mountain.dispose(); course = makeCourse(RUNS[name]); mountain = makeMountain(course); mountain.group.visible = shown; scene.add(mountain.group); scene.fog.far = mountain.see;
-      this.resetRun(); return where;
+      if (!wayOf(name) || name === where || !hasRun(name)) return where;
+      endTape();goMountain(name);
+      this.resetRun('',0,false,undefined,true); return where;
     },
-    currentRun(){return where;}, lanes(){return RUNS[where].lanes||[];},
-    runs() { return Object.fromEntries(Object.entries(RUNS).map(([k, r]) => [k, r.name])); }, credit() { return RUNS[where].credit || ''; },
+    // The run you picked. Turning off on the way down doesn't change it, and you start on it again.
+    currentRun(){return rootOf(where);}, lanes(){return wayOf(where).lanes||[];},
+    // The turn-off coming up: which trail, which side, and whether you are taking it. `takeTurn` takes it, or not after all.
+    turnOff(){const t=turn;return t&&t.made&&t.near?{title:t.title,level:t.level,side:t.side,on:!!t.on,going:!!t.going,left:Math.max(0,Math.round(t.at-P.s))}:null;},
+    takeTurn(){if(turn)turn.wanted=turn.wanted?0:1;},
+    runs() { return Object.fromEntries(Object.entries(RUNS).map(([k, r]) => [k, r.name])); }, credit() { return wayOf(where).credit || ''; },
     // Back to the top, or straight to one spot on the mountain to practise it.
-    resetRun(name='',side=0,sw=false,lane=indoorLane) {
+    resetRun(name='',side=0,sw=false,lane=indoorLane,keep=false) {
+      if(!keep&&!name&&where!==rootOf(where))return this.setRun(rootOf(where)); // from the top, every turn is open again
+      turn=null;turns=turnsOf(where);
       if(course.decor.indoor&&!name)indoorLane=lane;
       const f=name&&course.features.find(f=>f.name===name), clear=f?Math.max(6,...course.features.filter(o=>o.kind!=='roller'&&o.s<f.s&&Math.abs(o.x-f.x)<(o.width||o.w)/2+2).map(o=>o.s+o.end+1)):0, // never on top of the feature before it
         s=f?Math.max(clear,f.s-(f.kind==='rail'?26:f.kind==='banks'?7:42)):4;
@@ -515,7 +548,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear }) {
     friend(id,o){const old=friends.get(id),f=meet(id,o);if(old){f.inbox=old.run===f.run?old.inbox:f.inbox;old.r.root.removeFromParent();old.r.dispose();}friends.set(id,f);if(!running&&me)once();},
     unfriend(id){const f=friends.get(id);if(f){f.r.root.removeFromParent();f.r.dispose();friends.delete(id);}},
     hear(id,data){const f=friends.get(id),a=f&&f.run===where&&unpack(data,course);if(a)f.inbox.add(a,wall());},
-    tell(away){return pack(P,course,wall(),away);},
+    tell(away){return pack(P,course,wall(),away||where!==rootOf(where));},
     whereIs(id){const f=friends.get(id);return f&&f.run===where&&wall()-f.inbox.heard<4?f.inbox.now():null;},
     // Someone who has just arrived at the top stands beside the others, not inside them.
     sideStep(x){if(P.s<6&&P.v<.2&&!gate){P.x=x;P.y=course.height(P.s,x);snap=true;}},

@@ -5,6 +5,7 @@ import {pipe} from './pipe.js';
 import {SLOPES} from './ruka.js';
 import {TRAILS} from './tremblant.js';
 import {JOINS as OLD_JOINS,SKIP as OLD_SKIP} from './joins.js';
+import {FORKS} from './forks.js';
 import {RESORTS} from './resorts.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const rad=Math.PI/180, mix=(a,b,t)=>a+(b-a)*t;
@@ -92,7 +93,7 @@ function survey(d){
 /* ---------- a run ---------- */
 // A run with real ground names its file in land/. Fetch that with loadRun() before making the course.
 const LAND=new Map();
-export const landsOf=name=>{const run=RUNS[name];return run?.legs?run.legs.map(l=>l.id):typeof run?.land==='string'?[run.land]:[];};
+export const landsOf=name=>{const run=wayOf(name);return run?.legs?run.legs.map(l=>l.id):typeof run?.land==='string'?[run.land]:[];};
 export const hasRun=name=>landsOf(name).every(l=>LAND.has(l));
 // For the tools: what was just set out on a trail, without reading its file again.
 export const forget=(land,put)=>LAND.set(land,{...LAND.get(land),...put});
@@ -107,6 +108,7 @@ export async function loadRun(name){
    Where a trail ends on another one, you ride on down that one. Each trail keeps its own ground, jumps, rails, powder and trees, moved to
    where it now is on the way down. Over the last MEET metres before the join, one trail's steepness, sideways tilt and bend turn into the next one's. */
 const SETTLE=40; // metres to find your line on a new trail before anything is built on it
+const OPEN=210; // and this far before the first jump on a trail you turned off onto, because you can come in faster than it was built for
 const MEET=32, EARLY=8; // a trail's own ground starts to flatten for a finish area EARLY metres before its end
 // Follows one rate of change into another. Always goes down by at least `least`, if given.
 function hand(a,b,from,y0,least){
@@ -151,10 +153,13 @@ function join(run){
   const width=[], roughness=[], features=[], powder=[];
   for(const [i,leg] of run.legs.entries()){
     const own=TRAIL[leg.id], land=LAND.get(leg.id), last=i===run.legs.length-1, by=leg.s-leg.at, to=last?own.length:run.legs[i+1].s-by;
-    const from=i?leg.at:-60, first=i?leg.at+SETTLE:0, stop=last?own.length:to-MEET, {features:mine=[],powder:deep=[],width:wide}={...land,...own};
+    const from=i?leg.at:-60, first=i?leg.at+SETTLE:0, open=leg.turn?leg.at+OPEN:0, stop=last?own.length:to-MEET, {features:mine=[],powder:deep=[],width:wide}={...land,...own};
     width.push(...part(wide,from,to-(last?0:MEET),by));roughness.push([from+by,own.roughness],[stop+by,own.roughness]);
-    const skip=SKIP[run.id]||[];
-    for(const f of mine){
+    const skip=run.skip||SKIP[run.id]||[];
+    for(let f of mine){
+      if(f.s<open&&f.kind==='jump')continue;
+      // A long field of moguls stops where you turn off, instead of being left out.
+      if(!last&&run.legs[i+1].turn&&f.kind==='roller'&&f.s+f.long*f.count+12>stop&&f.s+f.long*2+12<stop)f={...f,count:Math.floor((stop-12-f.s)/f.long)};
       const f2={...f,s:f.s+by};if(f.s<first||f.s+build[f.kind]({...(f.kind==='rail'?{ramp:0}:{}),...f}).end+12>stop||skip.includes(f2.s+','+f.x))continue;
       if(features.some(o=>o.name===f.name&&o.leg!==i))f2.name+=' · '+leg.title;features.push(Object.assign(f2,{leg:i}));
     }
@@ -162,7 +167,11 @@ function join(run){
   }
   return {features,width,powder,roughness};
 }
-export function makeCourse(run){
+// Before each turn-off, a sign on the side it goes off to.
+const LEVEL={green:'#1c9a55',blue:'#1f63e0',red:'#dd2c1c',black:'#1b1f2a',double:'#1b1f2a',free:'#c98a00',park:'#e07a12'};
+export function makeCourse(way){
+  const turns=way.id||typeof way.land==='string'?turnsOf(way.id||way.land):[], run=turns.length?{...way,decor:{...way.decor,signs:[...way.decor.signs,
+    ...turns.map(t=>[t.s-80,t.side*12,(t.side>0?'← ':'')+t.title.toUpperCase()+(t.side>0?'':' →'),'Keep '+(t.side>0?'left':'right')+' to turn off',LEVEL[t.level]])]}}:way;
   if(run.legs){
     for(const l of run.legs)if(!LAND.has(l.id))throw new Error(l.id+' is not loaded');
     return course({...run,...join(run),...run.only,land:{along:true},real:chain(run.legs)});
@@ -555,23 +564,68 @@ export const TRAIL={laps:MOUNTAIN,academy:ACADEMY,superpipe:SUPERPIPE,freeway:BR
 
 /* What you ride: from the top of the trail you pick, on through every trail below it, to the one finish at the foot of the mountain. */
 const LAST=new Map([...SLOPES,...TRAILS,...RESORTS.flatMap(r=>r.trails)].map(t=>[t[0],t]));
-function descent(id){
-  const legs=[{id,at:0,s:0}];
+function descent(id,legs=[{id,at:0,s:0}],more){
   for(let to;to=JOINS[legs.at(-1).id];){const l=legs.at(-1);legs.push({id:to[0],at:to[1],s:l.s+TRAIL[l.id].finish-EARLY-l.at});}
   if(legs.length<2)return TRAIL[id];
   for(const l of legs)Object.assign(l,{title:LAST.get(l.id)[2],no:LAST.get(l.id)[1]});
   const last=legs.at(-1), top=TRAIL[id], finish=last.s+TRAIL[last.id].finish-last.at, km=m=>m<1000?m+' m':(m/1000).toFixed(1)+' km';
   const all=pick=>legs.flatMap((l,i)=>pick(TRAIL[l.id].decor,l,i));
   const between=(s,i)=>s>(i?legs[i].at+30:-1)&&(i===legs.length-1||s<legs[i+1].s-legs[i].s+legs[i].at-MEET-8);
-  return {...top,id,legs,finish,length:finish+90,decor:{...top.decor,lodge:TRAIL[last.id].decor.lodge,
+  return {...top,...more,id,legs,finish,length:finish+90,decor:{...top.decor,lodge:TRAIL[last.id].decor.lodge,
     // Each trail's own signs, one with its name where you come onto it, and only the last tells you to slow down.
     signs:all((d,l,i)=>{const [s,x,name,,ink]=d.signs[0], by=l.s-l.at;return [i?[l.s+12,x,name,km(finish-l.s)+' to the bottom',ink]:[s,x,name,km(finish)+' to the bottom',ink],...d.signs.slice(1).filter(g=>between(g[0],i)&&(i===legs.length-1||!/^SLOW|^TO THE/.test(g[2]))).map(([s,...r])=>[s+by,...r])];}),
     guns:all((d,l,i)=>d.guns.filter(s=>between(s,i)).map(s=>s+l.s-l.at)),nets:all((d,l,i)=>d.nets.filter(n=>between(n[0],i)&&between(n[1],i)).map(([a,b,k])=>[a+l.s-l.at,b+l.s-l.at,k]))}};
 }
 export const RUNS=Object.fromEntries(Object.keys(TRAIL).map(id=>[id,JOINS[id]?descent(id):TRAIL[id]]));
+/* ---------- turning off onto another trail ----------
+   Where another trail goes off to one side you can take it, and ride on down that one. The way you then have gets a name of its own: the run you
+   started on, then ~metres~trail~metres down that trail for each turn you took. Up to the turn it is the same hill, so the ride goes on without a break. */
+const legsOf=run=>run.legs||(FORKS[run.land]?[{id:run.land,at:0,s:0}]:[]);
+// Everything you can turn off onto along a run: {s, id, at, side, title, level, to}, where `side` is 1 for the left (+x), and `to` the run it makes.
+export function turnsOf(name){
+  const run=wayOf(name), legs=run?legsOf(run):[], out=[];
+  legs.forEach((l,i)=>{for(const [m,id,at,right] of FORKS[l.id]||[]){
+    const s=m+l.s-l.at;
+    // Not before you have found your line on this trail, not past its end, and never back onto a trail you came down.
+    if(m<l.at+120||s>(legs[i+1]?.s??1e9)+1||s<(out.at(-1)?.s||0)+120||legs.some(o=>o.id===id)||!TRAIL[id])continue;
+    const t=LAST.get(id);out.push({s,id,at,side:-right,title:t[2],level:t[11]?'park':t[3],to:`${name}~${Math.round(s*10)/10}~${id}~${at}`});
+  }});
+  return out;
+}
+// Where you change from one course to the other at a turn: the last spot before it where both are still the same hill, jumps and all.
+export function partAt(from,to,s){
+  let at=s-MEET-14;
+  for(const f of from.features){
+    if(f.s>s)break;const g=to.features.find(g=>g.kind===f.kind&&g.s===f.s&&g.x===f.x);
+    if(!g)at=Math.min(at,f.s-38);else if(g.end<f.end)at=Math.min(at,g.s+g.end-24);
+  }
+  return at;
+}
+// Features that proved too fast to ride on a trail you come onto from another one, as metres down that trail and metres across.
+let fast=null;
+const fastOn=id=>{
+  if(!fast){fast={};for(const [way,list] of Object.entries(SKIP))for(const f of list){const [s,x]=f.split(','), l=RUNS[way]?.legs?.findLast(l=>l.s<=+s);if(l)(fast[l.id]??=[]).push([+s-l.s+l.at,x]);}}
+  return fast[id]||[];
+};
+const made=new Map();
+export const rootOf=name=>String(name).split('~')[0];
+// Any run by its name, also one with turns in it. Undefined if there is no such run.
+export function wayOf(name){
+  if(Object.hasOwn(RUNS,name))return RUNS[name];if(made.has(name))return made.get(name);
+  const [id,...turns]=String(name).split('~');let run=Object.hasOwn(RUNS,id)?RUNS[id]:undefined;if(!run||!turns.length||turns.length%3||turns.length>60)return undefined;
+  let skip=[...SKIP[id]||[]];
+  for(let i=0;i<turns.length;i+=3){
+    const s=+turns[i], to=turns[i+1], at=+turns[i+2], legs=legsOf(run).filter(l=>l.s<s).map(({id,at,s,turn})=>({id,at,s,turn}));
+    if(!legs.length||!(s>0)||!(at>=0)||!Object.hasOwn(TRAIL,to)||!LAST.has(to)||at>TRAIL[to].finish-60)return undefined;
+    const kept=legs.length;legs.push({id:to,at,s,turn:true});run=descent(id,legs);
+    skip=[...skip.filter(f=>+f.split(',')[0]<s),...run.legs.slice(kept).flatMap(l=>fastOn(l.id).map(([m,x])=>(m+l.s-l.at)+','+x))];run.skip=skip;
+  }
+  run={...run,id:name,name:RUNS[id].name};made.set(name,run);return run;
+}
 // The mountains with a trail map, in the order they are listed. Every other run stands by itself.
 export const MOUNTAINS=[...RESORTS.map(r=>({id:r.id,name:r.name,place:r.place})),{id:'tremblant',name:'Tremblant',place:'Quebec, Canada'},{id:'ruka',name:'Ruka',place:'Finland, by night'}];
-export const mountainOf=run=>run.startsWith('ruka')?'ruka':run.startsWith('trem')?'tremblant':RESORTS.find(r=>run.startsWith(r.prefix)&&run in TRAIL)?.id||'';
+export const mountainOf=name=>mountain(rootOf(name));
+const mountain=run=>run.startsWith('ruka')?'ruka':run.startsWith('trem')?'tremblant':RESORTS.find(r=>run.startsWith(r.prefix)&&run in TRAIL)?.id||'';
 // The trails of a mountain in groups, as [title, [[run, name], ...]].
 export function trailsOf(id){
   const r=RESORTS.find(r=>r.id===id), label=t=>[t[0],(t[1]?t[1]+' · ':'')+t[2]+(t[11]?' · '+SIZE[t[11]]:'')];
