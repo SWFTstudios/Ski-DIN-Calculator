@@ -3,6 +3,7 @@
    skis and a direction `turn` away from straight down. In the air v is the level part of the speed and vy the rest.
    Small fixed steps (120 a second) keep contact with thin rails and sharp lips predictable. */
 import './selfie.js';
+import './cell.js';
 import { moveBody, applyBody } from './motion.js';
 import { MOVES, fall, tumbling, posture, notice, bodyOf, hopping } from './moves.js';
 export { sit, crawl, hop } from './moves.js';
@@ -58,6 +59,7 @@ export function spawn(course,s=0,x=0){
     axis:0,lean:0,stretch:0,tweaked:false,loose:false,foot:false,kit:null,haul:false,jog:false,fix:null,run:false,view:0,stride:0,spinReady:true,flipReady:true,gasReady:true,gasWait:0,settling:false,left:1,tickN:0,popped:true,slip:false,windup:null,
     grip:null,holds:{},grabs:[],bone:0,boned:[],sector:null,again:false,liftAt:-9,restFor:0,spent:false,carry:false,slide:0,
     low:false,lowTime:0,crouch:0,way:0,combo:0,noseReady:true,resume:false,from:[0,0],
+    cell:'', // which phone is in that hand instead of the pole, if any
     pole:0,poleHand:0,poleTo:1,poleLen:1.2,poleX:0,poleY:0,poleZ:1, // a 360 camera on a pole: held by the left (1) or right (-1) hand, how long, and which way it points in body space
     ...MOVES, // falling, sitting, crawling, hopping and noticing things: moves.js
     done:false,time:0,stats:{top:0,air:0,drop:0,tricks:0,rails:0,best:0,bestName:'',falls:0}};
@@ -1129,14 +1131,15 @@ function shoulderPole(p,dt){
   const to=p.poleTo<0?-1:1;
   if(!p.poleHand)p.poleHand=to;
   else if(p.poleHand!==to&&!(p.tucked>.03)&&!p.grip&&!p.fix)p.poleHand=clamp(p.poleHand+to*dt/.28,-1,1)||to*.001;
-  const front=p.goofy?-1:1, l=SELFIE.way(p.poleHold,1,p.board&&!p.foot,front), r=SELFIE.way(p.poleHold,-1,p.board&&!p.foot,front), k=(p.poleHand+1)/2, mid=1-Math.abs(p.poleHand);
+  const front=p.goofy?-1:1, {way}=p.cell?CELL:SELFIE, l=way(p.poleHold,1,p.board&&!p.foot,front), r=way(p.poleHold,-1,p.board&&!p.foot,front), k=(p.poleHand+1)/2, mid=1-Math.abs(p.poleHand);
   const x=l[0]*k+r[0]*(1-k), y=l[1]*k+r[1]*(1-k)+.25*mid, z=l[2]*k+r[2]*(1-k)+.8*mid, n=Math.hypot(x,y,z)||1, first=!p.poleX&&!p.poleY&&p.poleZ===1, ease=first?1:1-Math.exp(-dt*9);
   p.poleX+=(x/n-p.poleX)*ease;p.poleY+=(y/n-p.poleY)*ease;p.poleZ+=(z/n-p.poleZ)*ease;p.poleLen+=((p.poleWant||1.2)-p.poleLen)*(first?1:1-Math.exp(-dt*4));
 }
-// What the rider wears decides it: `worn` is the cleaned SELFIE settings, or nothing.
+// What the rider wears decides it: `worn` is the cleaned SELFIE settings, the cleaned CELL settings, or nothing. A phone's `poleLen` is how far the arm is stretched, 0 to 1.
 export function wield(p,worn){
-  if(!worn?.on){p.pole=0;return;}
-  p.pole=1;p.poleTo=worn.hand;p.poleWant=worn.len;p.poleHold=worn.hold;
+  if(!worn?.on){p.pole=0;p.cell='';return;}
+  p.pole=1;p.poleTo=worn.hand;p.cell=worn.model||'';
+  if(p.cell){p.poleHold=worn.shot;p.poleWant=CELL.SHOTS[worn.shot].reach;}else{p.poleHold=worn.hold;p.poleWant=worn.len;}
 }
 export function advance(p,course,seconds,board=false,poles=false){
   const n=Math.ceil(seconds*120);
