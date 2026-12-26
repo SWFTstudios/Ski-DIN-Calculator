@@ -3,6 +3,7 @@
 import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
+import {pieceAt,throwFor,throwSki,yardSale,tickThrows,guessDin} from './yard.js';
 import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,sit,crawl,hop,NEARBY,stopAngle,wield} from './freeride.js';
 import {VIEWS,makeLook,makeFollower,makeHand,strength,carried,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,aimSelf,aimCell,memory,inside as fromInside,makeActionLens} from './actionview.js';
@@ -169,7 +170,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const slopeUp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), faceQ = new THREE.Quaternion();
   function kit() {
     if (me.bare !== P.foot) { me.bare = P.foot; me.equip(!P.foot); }
-    const lies = P.foot && !P.haul && P.kit;
+    const lies = P.foot && !P.haul && P.kit && !(P.lost & 3);
+    strew(P, me);
     if (left && (!lies || left.of !== me)) { left.removeFromParent(); left = null; }
     if (lies) {
       if (!left) { scene.add(left = me.leave()); left.of = me; }
@@ -178,6 +180,27 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       left.quaternion.setFromUnitVectors(UP, slopeUp.set(h(0, -.4) - h(0, .4), .8, h(-.4, 0) - h(.4, 0)).normalize()).multiply(faceQ.setFromAxisAngle(UP, lies.heading + lies.turn + course.turned(s)));
     }
     if (me.slack !== P.loose) { me.slack = P.loose; me.buckles(!P.loose); }
+  }
+  // Gear that came off in a crash: flying, sliding, then lying in the snow until it is picked up.
+  const mess = new Map();
+  function strew(p, r) {
+    let on = mess.get(r); if (!p.lost) { if (on) { on.forEach(m => m?.removeFromParent()); mess.delete(r); } return; }
+    if (!on) mess.set(r, on = []);
+    for (let i = 0; i < 8; i++) {
+      const o = p.lost >> i & 1 ? throwFor(p, i) : null; if (!o) { if (on[i]) on[i].visible = false; continue; }
+      const m = on[i] ||= r.piece(i), f = pieceAt(o, i, course.height); if (!m.parent) scene.add(m); m.visible = true;
+      m.position.set(course.centre(f.s) + f.x, f.y, f.s); const h = (a, b) => course.height(f.s + a, f.x + b);
+      if (f.down) m.quaternion.setFromUnitVectors(UP, slopeUp.set(h(0, -.3) - h(0, .3), .6, h(-.3, 0) - h(.3, 0)).normalize()); else m.quaternion.identity();
+      m.quaternion.multiply(faceQ.setFromEuler(tumbleE.set(f.pitch, f.yaw + course.turned(f.s), f.roll)));
+    }
+  }
+  const tidy = r => { mess.get(r)?.forEach(m => m?.removeFromParent()); mess.delete(r); }; // before a rider is taken away
+  const tumbleE = new THREE.Euler(0, 0, 0, 'YXZ');
+  // A friend's phone only says what they have lost. Where it lands is worked out here, from how fast they were going.
+  function dropped(p, dt) {
+    const fresh = p.lost & ~(p.hadLost || 0); p.hadLost = p.lost; const way = p.turn + p.base, vel = [p.v * Math.sin(way), 1, p.v * Math.cos(way)], at = [p.x, p.y + .8, p.s];
+    if (fresh & 1) throwSki(p, 0, at, vel); if (fresh & 2) throwSki(p, 1, at, vel); if (fresh & 252 && !p.yard) { const l = p.lost; p.lost &= 3; yardSale(p, at, vel, { poles: true }); p.lost = l; }
+    if (!p.lost) p.off0 = p.off1 = p.yard = null; tickThrows(p, dt);
   }
   function lens() { me?.inside(firstView()||actionView()&&fromInside(action)||!!demo?.eye); me?.camera?.ghost(selfView()); me?.cell?.ghost(cellView()); const near = demo?.eye ? .025 : firstView() || actionView() || handView() ? .05 : .15; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); } }
   /* Recording and replays. `tape` is the line being recorded. `reel` is one being played back: the ride physics rest, and the
@@ -313,7 +336,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     p.capture=capture;
     p.skiHalf=r.half;
     p.skiWidth=(r.o.waist||88)/1000;
-    p.level=p.taught||r.o.assist||'beginner';p.goofy=!!r.o.goofy;p.board=r.board;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
+    p.level=p.taught||r.o.assist||'beginner';p.goofy=!!r.o.goofy;p.board=r.board;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;p.dinFit=r.o.dinFit||guessDin(r.o.kg||74,p.level);p.din=r.o.din||p.dinFit;p.quickKit=!!r.o.quick;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
   }
   function player(dt){
     P.own=true;if(dt)input?.(dt,P); // nothing steers this rider but whoever holds the controls
@@ -390,7 +413,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       f.r.root.visible=f.here&&i<5&&f.gap<160;if(!f.r.root.visible)return;
       if(f.bare!==f.p.foot){f.bare=f.p.foot;f.r.equip(!f.p.foot);}
       if(f.slack!==f.p.loose){f.slack=f.p.loose;f.r.buckles(!f.p.loose);}
-      animateRide(f.p,f.r,course);
+      dropped(f.p,dt);animateRide(f.p,f.r,course);strew(f.p,f.r);
       if(dt&&f.gap<45)plume(f.p,f.r);
       if(clear&&f.r.root.position.distanceTo(cam.position)<3.6)f.r.root.visible=false; // nobody blocks the view
     });
@@ -551,7 +574,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate,open:f?.open??null});
     else if(handView())actionLens.render(scene,cam,(selfView()?selfMem:cellMem).shot,actionMem,blur,riding(),real,{cut,quality:forced?1:[1,.8,.62][eased],dust:puff,open:f?.open??null});
-    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f,wet:lensWet}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null,STEPS[step].rich); drawLabels(); if (f) reel.on.drawn(); else pace();
+    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&!(P.lost&16)&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f,wet:lensWet}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null,STEPS[step].rich); drawLabels(); if (f) reel.on.drawn(); else pace();
   }
   /* How richly to draw (graphics.js). It starts from what the device looks like it can do, or where it settled last time on this screen, and then
      follows the frame rate. Another screen, or more riders on this one, is a new start. */
@@ -661,7 +684,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // Rubbing does something only where there is a lens to wipe.
     get rubs(){return watery&&wear&&firstView()&&!split.on&&!reel;}, rub(){if(this.rubs)wet.rub();},
     goggles(on){wear=!!on;if(!running&&me&&firstView())once();},
-    setMe(o) { calm=o.calm;shaking=o.shake;const old = me; me = addRider(o); old && (old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
+    setMe(o) { calm=o.calm;shaking=o.shake;const old = me; me = addRider(o); old && (tidy(old), old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
       if (mode === 'demo') me.show(lit); lens(); if (!running) once(); },
     setBots(list) { bots = list.map(b => ({ ...b, r: null, p: spawn(course, 0, 0), out: true, first: true, wait: 0, shown: false, gap: 1e9 })); bots.forEach((b, i) => { if (b.with) b.mate = bots[i - 1]; }); },
     // Bodies wait until every piece of clothing has arrived, or they would be made in the plain older clothes.
@@ -718,8 +741,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     async ghostLine(take,card){await loadRun(take.run);return makeLine(take,take.run===where?course:makeCourse(wayOf(take.run)),card);},
     rideGhost(id){const at=haunts.start(id);if(at&&course.open){put({name:'Ghost',base:at.base,s:at.s-1.6*Math.sin(at.base),x:at.x+1.6*Math.cos(at.base)});this.ride();}else{this.resetRun();if(at&&!course.decor.indoor)this.sideStep(at.x+(at.x>0?-1.6:1.6));}}, // beside them, not inside them
     // Riding together. `online.js` calls these.
-    friend(id,o){const old=friends.get(id),f=meet(id,o);if(old){f.inbox=old.run===f.run?old.inbox:f.inbox;old.r.root.removeFromParent();old.r.dispose();}friends.set(id,f);if(!running&&me)once();},
-    unfriend(id){const f=friends.get(id);if(f){f.r.root.removeFromParent();f.r.dispose();friends.delete(id);}},
+    friend(id,o){const old=friends.get(id),f=meet(id,o);if(old){f.inbox=old.run===f.run?old.inbox:f.inbox;tidy(old.r);old.r.root.removeFromParent();old.r.dispose();}friends.set(id,f);if(!running&&me)once();},
+    unfriend(id){const f=friends.get(id);if(f){tidy(f.r);f.r.root.removeFromParent();f.r.dispose();friends.delete(id);}},
     hear(id,data){const f=friends.get(id),a=f&&f.run===where&&unpack(data,course);if(a)f.inbox.add(a,wall());},
     tell(away){return pack(P,course,wall(),away||where!==rootOf(where));},
     whereIs(id){const f=friends.get(id);return f&&f.run===where&&wall()-f.inbox.heard<4?f.inbox.now():null;},
