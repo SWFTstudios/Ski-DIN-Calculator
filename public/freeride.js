@@ -1378,8 +1378,10 @@ export function animateRide(p,r,course){
   ride_(p,r,course,held?held.put:put);
   const at=[(course?course.centre(p.s):0)+p.x,p.y,p.s];held?.settle(at);r.strip?.(p.lost||0);
   if(held&&p.rise&&course){ // pushing yourself up, nothing passes through the snow
-    let up=0;r.bones15().forEach(([x,y,s],i)=>{if(i<5||i===7||i===8||i===11||i===12)up=Math.max(up,course.height(s,p.x+x-at[0])+THICK[i]*.8-y);});r.root.position.y+=up;
-  }
+    let up=0;r.bones15().forEach(([x,y,s],i)=>{if(i<5||i===7||i===8||i===11||i===12)up=Math.max(up,course.height(s,p.x+x-at[0])+THICK[i]*.8-y);});
+    const was=r.heave, gone=was?p.rise-was[0]:-1;if(gone>=0&&gone<.05)up=Math.min(up,was[1]+gone*3.5); // never in one jerk, even if a leg swings through
+    r.heave=[p.rise,up];r.root.position.y+=up;
+  }else r.heave=null;
   if(!p.joints||p.drawn!==r){Object.defineProperty(p,'drawn',{value:r,writable:true,configurable:true});Object.defineProperty(p,'joints',{configurable:true,writable:true,value:()=>r.bones15?.().map(q=>q.map((v,k)=>v-p.placed[k]))});}
   Object.defineProperty(p,'placed',{value:at,writable:true,configurable:true});
 }

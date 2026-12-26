@@ -7,7 +7,7 @@ import {plainSlope} from '../public/course.js';
 import {makeRider} from '../public/rider.js';
 import {pack,open,blend,LAYOUT} from '../public/net.js';
 import {letGo,strain,guessDin,count,pieceAt} from '../public/yard.js';
-import {THICK} from '../public/ragdoll.js';
+import {THICK,middle} from '../public/ragdoll.js';
 const DT=1/60, hill=()=>plainSlope(12);
 const crash=({v=10,hit=9,how,tree,board=false,din=0,c=hill(),secs=12,each}={})=>{
   if(tree)c.around=()=>[{s:60+tree,x:.05,r:.25,k:1}];
@@ -61,7 +61,7 @@ test('Replays and friends see the same body and the same missing gear',()=>{
 });
 test('However hard the slam, the snow never throws anyone back up or speeds them up',()=>{
   const real=Math.random;let seed=7;Math.random=()=>(seed=seed*16807%2147483647)/2147483647;
-  try{for(let n=0;n<12;n++){const v=6+Math.random()*12;let top=0,fast=0;
-    crash({v,hit:v*.8,how:{vel:[Math.random()*4-2,-Math.random()*13,v],turn:[Math.random()*8-4,Math.random()*4-2,Math.random()*6-3]},each(p,c,r,t){if(!p.sim||p.rise)return;const q=p.sim.x[0];if(t>.5)top=Math.max(top,q[1]-c.height(q[2],q[0]));fast=Math.max(fast,Math.hypot(...p.sim.v[0]));}});
-    assert.ok(top<1.6,'hips '+top+' m up');assert.ok(fast<22,fast+' m/s');}}finally{Math.random=real;}
+  try{for(let n=0;n<12;n++){const v=6+Math.random()*12;let top=0,fast=0;const vel=[Math.random()*4-2,-Math.random()*13,v];
+    crash({v,hit:v*.8,how:{vel,turn:[Math.random()*8-4,Math.random()*4-2,Math.random()*6-3]},each(p,c,r,t){if(!p.sim||p.rise)return;const q=p.sim.x[0];if(t>.5)top=Math.max(top,q[1]-c.height(q[2],q[0]));fast=Math.max(fast,Math.hypot(...middle(p.sim.v)));}});
+    assert.ok(top<1.6,'hips '+top+' m up');assert.ok(fast<Math.hypot(...vel)+2.5,fast+' m/s');}}finally{Math.random=real;}
 });
