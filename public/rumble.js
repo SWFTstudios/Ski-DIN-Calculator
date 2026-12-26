@@ -27,13 +27,14 @@ const RUMBLE=(()=>{
             strong+=clamp(((p.load??1)-1.15)*.32,0,.5)*go+.1*Math.abs(p.edge||0)*go+.12*clamp(p.brake||0)*clamp(v/6);
           }else weak+=(p.rail?.box?.12:.26)*(.4+.6*go);
         }
-        /* Holding a pop: it tightens as it charges, clicks when it is full, and taps when it is time to let go. */
-        const low=!!p.low&&!air&&!foot, charge=low?clamp(p.charge??p.crouch??0):0, ripe=low&&(p.popNow??(p.lipIn!=null&&p.lipIn<.2));
+        /* Holding a pop: it tightens as it charges, clicks when it is full, and taps just ahead of the best moment to let go,
+           because a thumb needs about .15 s to answer. */
+        const low=!!p.low&&!air&&!foot, charge=low?clamp(p.charge??p.crouch??0):0, ripe=low&&(p.popNow||p.lipIn!=null&&p.lipIn<.28);
         weak+=.24*charge;strong+=.2*charge*charge;
         if(charge>.93&&!full)bump(.15,.8,45);full=charge>.93||full&&charge>.7;
         if(ripe&&!now)bump(.45,1,60);now=!!ripe;
-        // Near the end of your balance in a press or on a rail.
-        if(!air&&!foot&&Number.isFinite(p.balance))weak+=.7*clamp(Math.abs(p.balance)-.5,0,.5);
+        // Near the end of your balance: either way on a rail, only over the tip in a press, where -1 just means sinking back down.
+        if(!air&&!foot&&Number.isFinite(p.balance))weak+=.7*clamp((p.rail?Math.abs(p.balance):p.balance)-.5,0,.5);
         for(const k of kicks){strong=Math.max(strong,k.strong);weak=Math.max(weak,k.weak);k.left-=dt;}
         kicks=kicks.filter(k=>k.left>0);
         return {strong:clamp(strong),weak:clamp(weak),hit,charge,now};

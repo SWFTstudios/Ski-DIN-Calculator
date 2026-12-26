@@ -21,14 +21,15 @@ test('a pop tightens as it charges, clicks once when full, and kicks as it lets 
 test('it taps when it is time to let go, once for each lip, and only while the pop is held',()=>{
   const taps=p=>{const feel=RUMBLE.makeFeel();run(feel,snow,2);let n=0;for(const lipIn of [1,.6,.3,.18,.1,.05])if(feel.step({...snow,...p,lipIn},dt).now&&feel.step({...snow,...p,lipIn},dt).hit===0)n++;return n;};
   assert.ok(taps({low:true,crouch:.6})>0);assert.equal(taps({}),0);
-  const feel=RUMBLE.makeFeel();run(feel,snow);assert.equal(feel.step({...snow,low:true,crouch:.4,popNow:true},dt).now,true);assert.ok(feel.step({...snow,low:true,crouch:.4,popNow:false,lipIn:.1},dt).now===false,'the rider’s own timing wins');
+  const feel=RUMBLE.makeFeel();run(feel,snow);assert.equal(feel.step({...snow,low:true,crouch:.4,popNow:true},dt).now,true);assert.equal(feel.step({...snow,crouch:.4,popNow:true},dt).now,false,'not while the pop is up');
 });
 test('a hard landing hits harder than a soft one, and rails, falls and losing your balance are felt',()=>{
   const land=touchForce=>{const feel=RUMBLE.makeFeel();run(feel,air,5);return feel.step({...snow,touchForce},dt).strong;};
   assert.ok(land(1)>land(.1)+.3);
   const feel=RUMBLE.makeFeel();run(feel,air,5);assert.ok(feel.step({...snow,surface:'rail',rail:{}},dt).weak>.8);
   run(feel,snow,40);assert.ok(feel.step({...snow,down:2},dt).strong>.9);
-  const tip=b=>run(RUMBLE.makeFeel(),{...snow,balance:b},3).weak;assert.ok(tip(.95)>tip(.2)+.2);assert.equal(tip(.2),tip(undefined));
+  const tip=b=>run(RUMBLE.makeFeel(),{...snow,balance:b},3).weak;assert.ok(tip(.95)>tip(.2)+.2);assert.equal(tip(.2),tip(undefined));assert.equal(tip(-1),tip(0),'sinking out of a press is no danger');
+  const rail=b=>run(RUMBLE.makeFeel(),{...snow,surface:'rail',rail:{},balance:b},3).weak;assert.ok(rail(-.95)>rail(0)+.2);
 });
 test('a controller is played a few times a second, let go when it is quiet, and never breaks the game',async()=>{
   const said=[], pad={vibrationActuator:{playEffect:(k,e)=>{said.push(e);return Promise.reject(new Error('gone'));},reset:()=>{said.push('off');return Promise.reject(new Error('gone'));}}};
