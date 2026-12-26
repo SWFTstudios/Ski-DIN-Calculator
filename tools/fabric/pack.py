@@ -56,7 +56,7 @@ q = [(j * A + i, (j + 1) * A + i, (j + 1) * A + (i + 1) % A, j * A + (i + 1) % A
 draped = D.meshes.new('Draped sample'); draped.from_pydata(v, [], q); draped.validate()
 for p in draped.polygons: p.use_smooth = True
 
-COLS = 6; ROWS = math.ceil(len(mats) / COLS); GX, GY = .135, .15
+COLS = 6; ROWS = math.ceil(len(mats) / COLS); GX, GY = .14, .172
 for i, m in enumerate(mats):
     me = draped.copy(); me.materials.append(m); o = D.objects.new('Sample ' + m.name, me); o.location = ((i % COLS - (COLS - 1) / 2) * GX, -(i // COLS - (ROWS - 1) / 2) * GY, .045); o.rotation_euler.z = i * 1.1
     s = o.modifiers.new('smooth', 'SUBSURF'); s.levels = 0; s.render_levels = 1; t = o.modifiers.new('thick', 'SOLIDIFY'); t.thickness = .0012 if m.name != 'Sherpa' else .003
@@ -66,7 +66,7 @@ def lamp(name, at, size, power, colour=(1, 1, 1)):
     a = D.lights.new(name, 'AREA'); a.size = size; a.energy = power; a.color = colour; o = D.objects.new(name, a); o.location = at; o.rotation_euler = (-__import__('mathutils').Vector(at)).to_track_quat('-Z', 'Y').to_euler(); S.collection.objects.link(o)
 lamp('Sun side', (-1.1, .9, .8), .5, 34, (1, .95, .88)); lamp('Sky side', (1.3, -.6, 1.2), 1.4, 16, (.85, .92, 1))
 S.world = D.worlds.new('World'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.7, .8, 1, 1); S.world.node_tree.nodes['Background'].inputs[1].default_value = .55
-cam = D.cameras.new('Camera'); cam.type = 'ORTHO'; co = D.objects.new('Camera', cam); co.location = (0, -1.2, 1.9); co.rotation_euler = (math.atan2(1.2, 1.9), 0, 0); S.collection.objects.link(co); S.camera = co
+cam = D.cameras.new('Camera'); cam.type = 'ORTHO'; co = D.objects.new('Camera', cam); co.location = (0, -1.2, 1.9 + .035); co.rotation_euler = (math.atan2(1.2, 1.9), 0, 0); S.collection.objects.link(co); S.camera = co
 S.render.engine = 'CYCLES'; S.cycles.samples = int(os.environ.get('SAMPLES', 48)); S.cycles.use_denoising = True; S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'
 tilt = math.cos(co.rotation_euler.x); cam.ortho_scale = COLS * GX; S.render.resolution_x = 2400; S.render.resolution_y = round(2400 * ROWS * GY * tilt / (COLS * GX))
 S.render.filepath = os.path.join(out, 'samples.png'); bpy.ops.render.render(write_still=True); print('rendered', flush=True)
@@ -77,7 +77,7 @@ for i, m in enumerate(mats):  # the asset browser shows each cloth's own sample
     p = m.preview_ensure(); p.image_size = (256, 256); p.image_pixels_float.foreach_set(a.ravel())
 from PIL import ImageDraw, ImageFont
 font = ImageFont.load_default(30); pen = ImageDraw.Draw(sheet)
-for i, m in enumerate(mats): pen.text(((i % COLS + .5) * w, (i // COLS + .93) * h), m.name, fill='#17181a', font=font, anchor='mm')
+for i, m in enumerate(mats): pen.text(((i % COLS + .5) * w, (i // COLS + .95) * h), m.name, fill='#17181a', font=font, anchor='mm')
 sheet.save(os.path.join(out, 'samples.jpg'), quality=90); os.remove(S.render.filepath)
 open(os.path.join(out, 'blender_assets.cats.txt'), 'w').write(f'VERSION 1\n\n{CAT}:Gear fabrics:Gear fabrics\n')
 open(os.path.join(out, 'SOURCES.md'), 'w').write(f"# Where the fabrics come from\n\nEvery scan is from {J['source']}.\nLicense: https://creativecommons.org/publicdomain/zero/1.0/ and https://polyhaven.com/license\n\n| Fabric | For | Scan | Real width |\n|---|---|---|---|\n" + ''.join(f"| {f['name']} | {f['for']} | https://polyhaven.com/a/{f['scan']} | {f['metres'] * 100:.0f} cm |\n" for f in FAB) + '\nThe ripstop grid is our own, drawn over the Terlenka scan.\n')
