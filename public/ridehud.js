@@ -12,6 +12,7 @@ const SIGNS={bold:1,light:.72,faint:.42};
 function makeTally(){
   let was=null, shown=0;const due=[];
   return {
+    clear(){was=null;due.length=0;},
     more(points){const n=was===null||points<was?0:points-was;if(was===null||points<was){due.length=0;shown=points;}was=points;return n;},
     add(n,at){due.push({n,at,left:n});},
     // The number to show now. Each trick counts in over .6 s from its own moment.
@@ -35,7 +36,7 @@ function makeRideHud(o){
   // One quiet line under your status: what you did and what it earned.
   function line(kind,names,pts){score.className=kind;score.innerHTML=`<span>${names.map(esc).join(' · ')}</span> <b>+${pts.toLocaleString('en-US')}</b>`;}
   function points(p,t){
-    if(p.stats!==run){run=p.stats;bank=0;key=told='';score.className='';}
+    if(p.stats!==run){run=p.stats;bank=0;key=told='';tally.clear();score.className='';}
     const got=tally.more(p.points);
     if(got){line('won',(p.msg||'').split('  ')[0].split(' · ').filter(Boolean),got);told=p.msg;key='';bank=0;away=t+2.2;tally.add(got,t+.25);}
     else if(p.chain.length&&p.bank>0){ // still on the rail or in the air: earned once you ride away
