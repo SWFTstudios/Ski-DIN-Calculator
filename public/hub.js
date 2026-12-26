@@ -132,7 +132,7 @@ async function start3d() {
     COURSE = await import('./course.js');
     W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
-    looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; import('./minimap.js').then(m => { mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); PHONE.ready(); SCHOOL.ready(); setTimeout(keepLands, 20000);
+    looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); PHONE.ready(); SCHOOL.ready(); setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
@@ -317,7 +317,7 @@ function drawRide(){
   $('pause').textContent=paused?'Ride':'Ⅱ';
   $('pause').setAttribute('aria-label',paused?'Resume ride':'Pause ride');
   if(W && $('dial').dataset.v!==S.sport){$('dial').dataset.v=S.sport;$('dial').innerHTML=W.dial(S.sport==='board').map((n,i)=>`<b style="--a:${i*45}deg">${n}</b>`).join('');}
-  $('riderName').textContent=(S.name||'Free ride')+' / '+(S.sport==='board'?'Board':'Ski');
+  drawName();
   drawKeys();
 }
 // How far you pull the stick down picks one of these: what skiers call it, then snowboarders.
@@ -344,7 +344,8 @@ function hud(p){
     p.done?'Bottom of the mountain':p.v<.1&&!p.going?(byKeys()?`${names().keys?'Press':'Push'} ${names().push} to start`:'Push up to start'):p.low?'Crouched':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':p.soft>.75?'Deep powder':p.soft>.3?'Off piste':'Free ride';
   put('surface',paused?'Paused':rail?status:centered?'Ride on or pop':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
   recording(p);
-  put('called',p.ttl>0?p.msg:'');
+  // The trail you came onto is already the top line, so it isn't said twice.
+  put('called',p.ttl>0&&!(trailKey&&W.atlas().course.trails?.some(t=>t.title===p.msg))?p.msg:'');
   const rep=p.review;
   put('repReadout',rep&&p.reviewTime>0&&!air&&!rail?
     (rep.miss?'Miss · ':'')+(rep.center===null?'':rep.center+'% centered · ')+rep.error+'° off · '+rep.hit.toFixed(1)+' m/s impact':'');
@@ -373,11 +374,14 @@ function drawTurn(p){
 }
 $('turnOff').onclick=()=>W.takeTurn();
 /* The small map, and signs to the trails near you. Lessons and split screen go without. Tap the map for the big one. */
-let mini=null;
+let mini=null, marks=null, trailKey='';
 function guide(on,w,h){
-  if(!mini)return;const show=on&&view==='ride'&&!SCHOOL.busy&&!PARTY.on;
-  mini.draw(show?W.atlas():null,S.mini||'on',w,h);document.body.classList.toggle('mapped',!$('miniMap').hidden);
+  if(!mini)return;const show=on&&view==='ride'&&!SCHOOL.busy&&!PARTY.on, ride=show?W.atlas():null;
+  mini.draw(ride,S.mini||'on',w,h,marks.draw(ride,S.marks!==false,w,h));
+  const t=show?mini.trail:null, key=t?t.level+t.title:'';if(key!==trailKey){trailKey=key;drawName();}document.body.classList.toggle('mapped',!$('miniMap').hidden);
 }
+// The line over your status: the trail you are on, or who is riding what where there is no trail map.
+function drawName(){const t=trailKey&&mini?.trail, el=$('riderName');el.innerHTML=t?`${t.level?'<i></i>':''}<em>${esc(t.title)}</em>`:esc((S.name||'Free ride')+' / '+(S.sport==='board'?'Board':'Ski'));el.dataset.level=t?t.level:'';el.classList.toggle('onTrail',!!t);}
 $('miniMap').onclick=()=>{looking=COURSE.mountainOf(W.currentRun());menuPage='mountain';rideOptions();sheet.querySelector('[data-page=mountain]')?.click();$('trailMap')?.scrollIntoView();};
 /* Buttons for your skis or board, there whenever you stand still: off, on, pick up, put down. */
 let kitKey='';
@@ -528,7 +532,7 @@ const SET={
   pads:v=>{S.pads=v==='1';keep();setKeys(!S.pads);},
   keyLayout:v=>CONTROLS.pick('keyLayout',v),padLayout:v=>CONTROLS.pick('padLayout',v),padDead:v=>CONTROLS.pick('padDead',v),
   cam:v=>setCamera(v),
-  mini:v=>{S.mini=v;keep();},
+  mini:v=>{S.mini=v;keep();},marks:v=>{S.marks=v==='1';keep();},
   calm:v=>{S.calm=v==='auto'?undefined:v==='steady';keep();W?.motion(S.calm);},
   clear:v=>{S.clear=v==='1'||undefined;keep();W?.goggles(!S.clear);},
   graphics:v=>{S.graphics=v==='auto'?undefined:v;keep();W?.graphics(v);},
@@ -577,6 +581,7 @@ const MENU={
     html:()=>`${W?runs()+roaming():''}<p class="msg" id="runMsg" role="alert"></p>${W&&looking?'<div id="trailMap"></div>':''}<small>${esc(W?.credit())}</small>
       ${W?.lanes().length?`<div id="indoorLines"><div class="row">${W.lanes().map(([n,x])=>`<button data-lane="${x}">${esc(n)}</button>`).join('')}</div></div>`:''}
       ${W&&COURSE.mountainOf(W.currentRun())&&!PARTY.on?choice('mini','Small map while you ride',{on:'Map and trail signs',map:'Map only',off:'Off'},S.mini||'on'):''}
+      ${PARTY.on?'':choice('marks','Markers on jumps, rails and trees',{1:'On',0:'Off'},+(S.marks!==false))}
       ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small>`,
     wire:(root,_,change)=>{
       root.querySelector('[data-roam]')?.addEventListener('click',e=>change('run',e.currentTarget.dataset.roam));
