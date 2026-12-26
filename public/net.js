@@ -2,6 +2,7 @@
    Only what animateRide() reads is sent. If you make it read a new field, add the field to NUMS or FLAGS on the end:
    test/net.test.mjs fails until you do. Riders on different versions of the game ignore each other's moves, because the length differs. */
 import {grabIds} from './rider.js';
+import {along} from './freeride.js';
 const NUMS=['s','x','y','v','turn','rate','yaw','pitch','axis','heading','spin','left','lie','grade','flex','reach','arm','edge','brake','down','downSide',
   'press','pivotRate','gas','phase','stride','sway','tip','tipV','ripple','neck','settleYaw','points','time',
   'edgeBias','absorb','fold','prepare','balanceArm','slash','plow','sink','airTime','touchAge','touchForce','bone','wall','sitBack','base'];
@@ -82,7 +83,7 @@ export function makeInbox(){
       const over=Math.min(.25,t-b[0]);
       p.s+=p.v*Math.cos(p.turn+p.base)*over;if(!p.wall)p.x+=p.v*Math.sin(p.turn+p.base)*over;
       if(p.surface==='snow')p.y=course.height(p.s,p.x);
-      else if(p.rail)p.y=course.railY(p.rail,p.s);
+      else if(p.rail)p.y=course.railY(p.rail,p.rail.s+along(p.rail,p));
       return true;
     },
     get last(){return q.at(-1)||null;}, get away(){return !q.length||!!(q.at(-1)[1]&AWAY);}, get heard(){return heard;},

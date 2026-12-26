@@ -7,7 +7,7 @@ import {TRAILS} from './tremblant.js';
 import {JOINS as OLD_JOINS,SKIP as OLD_SKIP} from './joins.js';
 import {FORKS} from './forks.js';
 import {RESORTS} from './resorts.js';
-import {openCourse} from './roam.js';
+import {openCourse,roll} from './roam.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const rad=Math.PI/180, mix=(a,b,t)=>a+(b-a)*t;
 
@@ -51,7 +51,7 @@ function roller(f){return Object.assign(f,{end:f.long*f.count,shape:d=>d<=0||d>=
    `path` instead lists [metres along, height above a straight line down the hill]. Corners are rounded like bent steel.
    `ground` says how high the snow is along the middle, once the hill is known. */
 function rail(f){
-  const long=f.parts?f.parts.reduce((n,[,m])=>n+m,0):f.path.at(-1)[0], lip=f.ramp||7, on=f.ramp?lip:7.5, off=on+long;
+  const long=f.parts?f.parts.reduce((n,[,m])=>n+m,0):f.path.at(-1)[0], lip=f.bare?.6:f.ramp||7, on=f.bare||f.ramp?lip:7.5, off=on+long;
   let P=f.path||[[0,f.h||.45],[long,f.h||.45]], from=0, fall=0;
   const raw=d=>{d=Math.max(d,P[0][0]);let i=1;while(i<P.length-1&&d>P[i][0])i++;const [a,b]=[P[i-1],P[i]];return a[1]+(b[1]-a[1])*(d-a[0])/(b[0]-a[0]);};
   const top=d=>{const u=d-on;return (raw(u-.7)+raw(u-.35)+2*raw(u)+raw(u+.35)+raw(u+.7))/6;};
@@ -62,10 +62,10 @@ function rail(f){
       if(f.parts){P=[[0,f.h||.45]];for(const [kind,m,more=0] of f.parts){const [d,h]=P.at(-1);P.push([d+m,h+(kind==='flat'?-fall*m:-Math.tan(more*rad)*m)]);}}
       // Where the hill bulges up under it, the crew sets the whole thing higher so it never touches the snow.
       let low=1;for(let d=on+1;d<=off;d+=.5)low=Math.min(low,from+fall*(d-on)+top(d)-y(d));
-      if(low<.28)P=P.map(([d,h])=>[d,h+.28-low]);
+      if(low<.28&&!f.jam)P=P.map(([d,h])=>[d,h+.28-low]);
     },
     // Groom the approach flush to the steel. A short snow apron falls away underneath it.
-    shape:d=>{const lift=f.ramp?top(on):P[0][1]-.03;return d<=0?0:f.ramp?lift*ease(d/lip)*(1-ease((d-lip)/1.1)):d>lip?0:lift*(d/lip)**1.35;}});
+    shape:d=>{if(f.bare)return 0;const lift=f.ramp?top(on):P[0][1]-.03;return d<=0?0:f.ramp?lift*ease(d/lip)*(1-ease((d-lip)/1.1)):d>lip?0:lift*(d/lip)**1.35;}});
   return f;
 }
 /* A slalom of banked turns for learners: an S-shaped channel with a soft wall of snow on the outside of every bend. */
@@ -73,10 +73,16 @@ function banks(f){const wave=2*Math.PI/f.long;return Object.assign(f,{end:f.long
   if(d<=0||d>=this.end||Math.abs(dx)>=f.width/2)return 0;
   const off=Math.abs(dx-f.swing*Math.sin(d*wave))/Math.hypot(1,f.swing*wave*Math.cos(d*wave));
   return f.h*ease((off-1.5)/2.8)*(1-ease((off-4.4)/2.6))*ease(Math.min(d,this.end-d)/9)*ease((f.width/2-Math.abs(dx))/1.6);}});}
-const build={jump,roller,rail,pipe,banks};
+/* Snow the crew piles up to play on. A mound is a round bump you pop off in any direction. A spine is a long ridge down the hill: ride along it,
+   or cross over from one side to the other. */
+function mound(f){return Object.assign(f,{end:2*f.r,width:2*f.r,shape(d,dx=0){const q=Math.hypot(d-f.r,dx)/f.r;return q>=1?0:f.h*(1+Math.cos(Math.PI*q))/2;}});}
+function spine(f){return Object.assign(f,{end:f.long,shape(d,dx=0){const q=Math.abs(dx)*2/f.width;return q>=1||d<=0||d>=f.long?0:f.h*(1+Math.cos(Math.PI*q))/2*ease(Math.min(d,f.long-d)/8);}});}
+const build={jump,roller,rail,pipe,banks,mound,spine};
+export const makeRail=rail;
 // Snow features taper at the sides instead of ending in a wall.
 function snow(f,d,dx){
-  if(f.kind==='pipe'||f.kind==='banks')return f.shape(d,dx);
+  if(f.bare)return 0;
+  if(f.kind==='pipe'||f.kind==='banks'||f.kind==='mound'||f.kind==='spine')return f.shape(d,dx);
   if(d<=0||d>=(f.kind==='rail'?f.lip+(f.ramp?1.1:0):f.end))return 0;
   const h=f.shape(d);if(!h)return 0;
   const half=(f.kind==='rail'?Math.max(1.15,f.w/2+.7):f.width/2+(f.kind==='jump'?2.4*ease((d-f.knuckle+5)/9):0));
@@ -178,7 +184,7 @@ function join(run){
     const from=i?leg.at:-60, first=i?leg.at+SETTLE:0, open=leg.turn?leg.at+OPEN:0, stop=last?own.length:to-MEET, {features:mine=[],powder:deep=[],width:wide}={...land,...own};
     width.push(...part(wide,from,to-(last?0:MEET),by));roughness.push([from+by,own.roughness],[stop+by,own.roughness]);
     const skip=run.skip||SKIP[run.id]||[];
-    for(let f of mine){
+    for(let f of [...mine,...wild(leg.id)]){
       if(f.s<open&&f.kind==='jump')continue;
       // A long field of moguls stops where you turn off, instead of being left out.
       if(!last&&run.legs[i+1].turn&&f.kind==='roller'&&f.s+f.long*f.count+12>stop&&f.s+f.long*2+12<stop)f={...f,count:Math.floor((stop-12-f.s)/f.long)};
@@ -200,11 +206,11 @@ export function makeCourse(way){
   }
   if(typeof run.land!=='string')return course(run);
   const land=LAND.get(run.land);if(!land)throw new Error(run.land+' is not loaded');
-  if(run.open)return openCourse(run,land,{survey,jump,bump:snow});
-  return course({features:land.features,powder:land.powder,width:land.width,...run,land});
+  if(run.open)return openCourse(run,land,{survey,jump,bump:snow,rail});
+  return course({features:[...land.features||[],...wild(run.land)],powder:land.powder,width:land.width,...run,land});
 }
 const lerp=(t,s)=>{let i=1,j=t.length-1;while(i<j){const m=(i+j)>>1;if(s>t[m][0])i=m+1;else j=m;}const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
-function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],length=400,finish=length+1e6}){
+function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],groves=[],length=400,finish=length+1e6}){
   const STEP=.5, from=-60, n=Math.ceil((length+260)/STEP)+1, H=new Float64Array(n), G=new Float64Array(n);
   // Every jump is dug into its own step: the hill itself falls away under the landing, so you meet it at a slant, not flat.
   const steps=features.filter(f=>f.step).map(f=>{const j=jump({...f}), a=f.s+j.knuckle-1, b=f.s+j.end-f.land*.3;return s=>f.step*(ease((s-a)/5)-ease((s-b)/(f.land*.45)));});
@@ -266,8 +272,8 @@ function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughn
     return clamp(x,a,b);
   };
   const rails=list.filter(f=>f.kind==='rail');rails.forEach(f=>f.set(s=>bed(s,f.x)));
-  const railY=(f,s)=>f.steel(s);
-  return {real:!!real,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,snow:snow_,railY};
+  const railY=(f,s)=>f.steel(s), grove=groves.length?plant(groves,list):null;
+  return {real:!!real,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,snow:snow_,railY,...grove};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});
@@ -276,6 +282,49 @@ export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:
    60 cm and 6.5 to 12 m down-flat-downs are in the Schneestern park equipment catalogue). Short ones leave room for two sets in a row. */
 const bar=(name,s,x,colour,parts,more)=>({kind:'rail',name,s,x,colour,...(Array.isArray(parts[0])&&typeof parts[0][0]==='string'?{parts}:{path:parts}),...more});
 const bow=(long,rise,h=.45)=>Array.from({length:11},(_,i)=>[long*i/10,h+rise*Math.sin(Math.PI*i/10)]);
+
+/* ---------- ledges, gaps and jibs ---------- */
+// A ledge is a long low block with steel edges and no ramp: ride beside it and hop on, slide it, hop off either side.
+const ledge=(name,s,x,long,more)=>bar(name,s,x,'#8d99a8',[['down',long]],{w:1,box:true,solid:true,bare:true,ledge:true,h:.38,...more});
+// A gap rail: a small kicker, then air, then steel that starts by itself.
+const gap=(name,s,x,colour,parts,more={})=>[{kind:'jump',name:name+' kicker',size:'S',s,x,h:.75,angle:17,table:.1,land:1,deck:0,width:2.6,kick:0},bar(name,s+5+(more.air||3.2),x,colour,parts,{bare:true,h:.75,...more})];
+// A pole jam comes up out of the snow, so you ride straight onto it and off the high end.
+const jam=(name,s,x,long,rise,more)=>bar(name,s,x,'#e8452b',[[0,.04],[long*.35,rise*.24+.04],[long,rise]],{w:.2,bare:true,jam:true,...more});
+const BARK='#6f4a30', wooden={tube:true,log:true,jib:true};
+const log=(name,s,x,long,more)=>bar(name,s,x,BARK,[['down',long]],{w:.42,h:.5,...wooden,...more});
+const stump=(name,s,x,h=.55)=>bar(name,s,x,BARK,[[0,h],[.5,h]],{w:.5,bare:true,bonk:true,...wooden});
+export const JIBS={ledge,gap,jam,log,stump};
+/* Trees that stand inside a run. `groves` lists where: [from s, to s, from x, to x, metres apart]. They stay clear of everything you can ride,
+   and of the way up to it. The same ones for everyone. */
+function plant(groves,list){
+  const BIN=8, bins=new Map(), trees=[];
+  groves.forEach(([a,b,l,r,gap],n)=>{for(let i=0;i<(b-a)/gap;i++)for(let j=0;j<(r-l)/gap;j++){
+    const s=a+(i+.5+(roll(i,j,n*9+1)-.5)*.6)*gap, x=l+(j+.5+(roll(i,j,n*9+2)-.5)*.6)*gap;
+    if(roll(i,j,n*9+3)>.86||list.some(f=>s>f.s-16&&s<f.s+f.end+13&&Math.abs(x-f.x)<(f.width||f.w)/2+1.9))continue;
+    const t={s,x,k:.8+.7*roll(i,j,n*9+4),a:3*roll(i,j,n*9+5),r:.3}, k=Math.floor(s/BIN);trees.push(t);if(bins.has(k))bins.get(k).push(t);else bins.set(k,[t]);
+  }});
+  const around=(s,x,far)=>{const out=[];for(let k=Math.floor((s-far)/BIN);k<=(s+far)/BIN;k++)for(const t of bins.get(k)||[])if(Math.abs(t.x-x)<=far)out.push(t);return out;};
+  return {trees,around,woods:(s,x)=>groves.some(([a,b,l,r])=>s>a-8&&s<b&&x>l&&x<r)?.5:0,
+    block:(s,x)=>{let best=null, least=1.4;for(const t of around(s,x,1.4)){const d=Math.hypot(t.s-s,t.x-x);if(d<least){least=d;best=t;}}return best;}};
+}
+/* Jibs nobody built: a fallen log or a stump at the edge of the trees, here and there down every trail of the big mountains. They keep away from the
+   jumps and rails, stand where the ground is even, and are always the same. */
+const wilds=new Map();
+function wild(id){
+  if(wilds.has(id))return wilds.get(id);
+  const own=TRAIL[id], land=LAND.get(id), t=LAST.get(id), out=[];
+  if(!own||!t||!land?.along||LAID[id]||t[11]||t[9]==='glade'||own.decor.indoor){wilds.set(id,out);return out;}
+  const real=survey(land), mine=(own.features||land.features||[]).map(f=>[f.s,f.s+build[f.kind]({...(f.kind==='rail'?{ramp:9}:{}),...f}).end]), seed=[...id].reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0)|0,7), width=own.width||land.width;
+  for(let s=150+90*roll(seed,0);s<own.finish-150;s+=130+130*roll(seed,Math.round(s))){
+    const at=Math.round(s), k=roll(seed,at,1)<.5?1:-1, half=lerp(width,at)/2, x=Math.round(10*k*(half-1.1))/10, long=6+Math.round(5*roll(seed,at,2)), y=d=>real.at(at+d,0,x), fall=(y(9)-y(9+long))/long;
+    if(half<6||fall<.09||fall>.42||mine.some(([a,b])=>at<b+34&&at+long+45>a))continue;
+    // Even ground from the run-in to the runout, and a trail that isn't bending.
+    let rough=0;for(let d=-6;d<long+22;d+=3)rough=Math.max(rough,Math.abs(y(d)-2*y(d+3)+y(d+6)));
+    if(rough>.7||Math.abs(real.centre(at-12)+real.centre(at+36)-2*real.centre(at+12))>3)continue;
+    out.push(roll(seed,at,3)<.3?stump('Tree stump',at,x):log('Fallen log',at,x,long,{ramp:9}));
+  }
+  wilds.set(id,out);return out;
+}
 
 /* ---------- Steez Mountain: about a kilometre, green cruise to big park to the lodge ---------- */
 const S=(s,x)=>({kind:'jump',name:'Small table',size:'S',s,x,h:1,angle:15,table:7,land:20,width:4.6,step:5});
@@ -308,6 +357,37 @@ export const MOUNTAIN={
     L(812,3.2),{...S(816,-9.5),name:'Medium line',size:'M',h:1.8,angle:20,table:12,land:36,width:5.4,step:0},
     {kind:'roller',name:'Last roller',s:900,x:0,h:.8,long:16,count:1,width:18,soft:3}
   ]
+};
+
+/* ---------- The Jib Line: ledges, gaps, snow shapes, then a line through the trees ----------
+   Everything here is ours. Each row has an easy way on one side and a harder one on the other, with the middle open to ride past. */
+export const JIBLINE={
+  name:'The Jib Line · ledges and tree jibs',
+  credit:'A made-up park for ledges, gap rails, snow shapes and tree jibs.',
+  length:960,finish:870,roughness:.35,ramp:8,
+  grade:[[-60,3],[4,6],[30,10],[70,9],[450,9],[500,10.5],[790,10.5],[850,6],[880,2],[960,0]],
+  width:[[0,30],[50,38],[450,40],[510,44],[800,44],[870,50],[960,64]],
+  powder:[[505,800,12,24,1],[505,800,-24,-12,1]],
+  groves:[[512,792,-23,-2.6,4.6],[512,792,2.6,23,4.6]],
+  features:[
+    ledge('First ledge',62,5,14),ledge('Second ledge',84,1.6,14),ledge('Third ledge',106,5,14),
+    ledge('Low ledge',62,-8,10,{h:.28,w:1.4}),ledge('Long ledge',84,-8,24,{h:.45}),
+    ...gap('Gap rail',150,6,'#e8452b',[['down',11]]),...gap('Gap box',150,-6,'#1b7fd1',[['down',9]],{w:.7,box:true}),
+    bar('Transfer left',196,7.2,'#f2b21d',[['down',14]],{h:.5}),bar('Transfer right',206,5,'#d53b7a',[['down',14]],{h:.5,bare:true}),
+    jam('Pole jam',204,-6,6.5,1.05),
+    {kind:'mound',name:'Volcano',s:248,x:7,h:1.1,r:6},{kind:'mound',name:'Little volcano',s:250,x:-7,h:.7,r:5},
+    {kind:'spine',name:'Dragon’s back',s:276,x:0,h:1.15,long:42,width:9},
+    bar('Up box',338,7,'#23a36b',[[0,.4],[3,.4],[8,1.15],[10,1.15]],{w:.7,box:true}),bar('Close-out gap rail',336,-7,'#8e44ad',[['down',4],['flat',2],['down',5]],{h:.5}),
+    ...gap('Gap to down-flat-down',384,7,'#d53b7a',[['down',4],['flat',3],['down',4]],{air:3.6}),ledge('Steel ledge',388,-7,16,{w:.7,h:.4}),
+    bar('Last tube',430,5,'#51657f',[['down',12]],{w:.4,tube:true}),{kind:'mound',name:'Hip bump',s:432,x:-7,h:.9,r:5.5},
+    log('Log slide',524,0,9),stump('First stump',560,3.6),stump('Second stump',574,-3.6),
+    log('Left log',596,-6.5,11),jam('Leaning trunk',600,6.5,7,1.2,{colour:BARK,w:.36,...wooden}),
+    log('Long log',644,0,16),stump('Third stump',684,-5,.6),log('Bent log',688,5.5,0,{parts:undefined,path:bow(8,.55,.5)}),
+    ...gap('Log gap',724,-5,BARK,[['down',10]],{w:.42,...wooden}),log('Last log',756,5,12),stump('Last stump',778,-1)
+  ],
+  decor:{title:'THE JIB LINE',lodge:'BASE LODGE',
+    signs:[[22,13,'THE JIB LINE','870 m · hop, slide, bonk','#e07a12'],[44,16,'LEDGES','Ride beside one. Hop on, hop off','#1b46d1'],[136,16,'GAPS','Pop off the lip, land on steel','#1c2433'],[234,17,'SNOW SHAPES','Bumps and a dragon’s back','#1f7a43'],[372,17,'GAPS AGAIN','A little further','#1c2433'],[500,17,'TREE JIBS','Orange tape marks each one','#e07a12'],[826,19,'TO THE LODGE','Slow zone ahead','#1f7a43']],
+    guns:[60,230,410],nets:[]}
 };
 
 /* ---------- STEEZ! Academy: a wide, gentle nursery slope ----------
@@ -598,7 +678,7 @@ const ROAM={copper:'coppandysencore'};
 const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);return [r.prefix+'roam',{name:r.name+' · Free roam',land:r.prefix+'roam',open:true,start,length:r.size[1],finish:r.size[1]+1e3,
   credit:`Real ground at true height, distance and steepness: ${GROUND[r.ground]} Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own. Not made by or with the resort.`,
   decor:{see:950,title:r.name.toUpperCase(),lodge:r.name.toUpperCase(),signs:[],guns:[],nets:[]}}];};
-export const TRAIL={laps:MOUNTAIN,academy:ACADEMY,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
+export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,academy:ACADEMY,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
 
 /* What you ride: from the top of the trail you pick, on through every trail below it, to the one finish at the foot of the mountain. */
 const LAST=new Map([...SLOPES,...TRAILS,...RESORTS.flatMap(r=>r.trails)].map(t=>[t[0],t]));
