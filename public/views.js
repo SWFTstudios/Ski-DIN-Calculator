@@ -57,17 +57,18 @@ function filmer(p,course,ground,x,lastAir,look,tall,steady,trail){
     const across=Math.abs(f.x-p.x)-f.w/2;
     side=Math.max(side,(1-T.MathUtils.smoothstep(gap,0,12))*(1-T.MathUtils.smoothstep(across,1,4)));
   }
-  const speed=clamp(p.v/24,0,1), a=Math.atan(course.bend(p.s))+look.a+.24+side*1.12, mix=T.MathUtils.lerp;
+  const speed=clamp(p.v/24,0,1), a=course.turned(p.s)+look.a+.24+side*1.12, mix=T.MathUtils.lerp;
   const distance=mix(tall?4:3.9,tall?4.1:3.35,side)+speed*.42+Math.min(lastAir*.24,.8);
   const flat=distance*Math.cos(look.e);
   let ex=x-flat*Math.sin(a), ez=p.s-flat*Math.cos(a);
   const under=(s,x)=>ground(s,x-course.centre(s)), floor=under(ez,ex);
   const dip=steady?0:p.impact*.14+p.ripple*.45;
   // Their height is yours when you were there. Without a memory of it, work your flight backwards until it meets the snow.
-  const t=(p.s-ez)/Math.max(3,p.v*Math.cos(p.turn));
+  const off=course.open?-flat*Math.cos(look.a+.24+side*1.12):ez-p.s, t=-off/Math.max(3,p.v*Math.cos(p.turn));
+  if(course.open)trail=null; // it remembers your height by `s`, which only works when every metre of s is ridden once
   const line=trail?.at(ez)??(p.surface==='air'?Math.max(under(ez,x),p.y-(p.vy||0)*t-4.905*t*t):under(ez,x));
   const behind=clamp(line,p.y-2.6,p.y+2.6)+1.12;
-  const beside=p.y+.26+(ez-p.s)*course.pitch(p.s)-dip-Math.min(.8,lastAir*.25);
+  const beside=p.y+.26+off*course.pitch(p.s)-dip-Math.min(.8,lastAir*.25);
   let ey=Math.max(floor+.52,mix(behind,beside,side)+Math.sin(look.e)*distance);
   const lead=(1.45-1.22*side)*clamp(1-Math.abs(look.a),0,1);
   // A hand is never quite still, and less so on rough snow. It goes by distance, so a replay looks the same every time.
@@ -76,7 +77,7 @@ function filmer(p,course,ground,x,lastAir,look,tall,steady,trail){
   const tilt=(trail?.tilt??tilting(p))*(1-side)*(tall?1:.7);
   // Off a jump the aim stays on you, not on the slope ahead.
   const slope=p.surface==='air'?0:course.pitch(p.s)*lead;
-  return {eye:[ex,ey,ez],at:[x+course.bend(p.s)*lead,p.y+.92+mix(slope,course.pitch(p.s)*lead,side)+tilt-dip*.22,p.s+lead],
+  return {eye:[ex,ey,ez],at:[x+(course.open?Math.sin(p.base):course.bend(p.s))*lead,p.y+.92+mix(slope,course.pitch(p.s)*lead,side)+tilt-dip*.22,p.s+lead*(course.open?Math.cos(p.base):1)],
     k:12,fov:mix(tall?64:52,tall?76:60,Math.min(1,side*3))+speed*4,roll:shake*(.016*Math.sin(n*.19)+.008*Math.sin(n*.55+.7))};
 }
 /* In a halfpipe the friend with the camera rides down the floor behind you and looks up as you go by: nearer the middle than you are,
@@ -84,7 +85,7 @@ function filmer(p,course,ground,x,lastAir,look,tall,steady,trail){
 const PIPE={near:[3.6,.74],mid:[5.2,.64],far:[11,.4],filmer:[4.3,.66]};
 function inPipe(shot,view,p,f,course,ground,look,tall){
   const [back,near]=PIPE[view]||PIPE.mid, d=p.s-f.s, k=T.MathUtils.smoothstep(d,2,16)*(1-T.MathUtils.smoothstep(d,f.end-12,f.end+6));
-  const mid=course.centre(p.s)+f.x, dx=p.x-f.x, a=look.a+Math.atan(course.bend(p.s)), far=(back+(tall?1:0))*Math.cos(look.e);
+  const mid=course.centre(p.s)+f.x, dx=p.x-f.x, a=look.a+course.turned(p.s), far=(back+(tall?1:0))*Math.cos(look.e);
   const ex=mid+dx*near-Math.sin(a)*far, ez=p.s-Math.cos(a)*far, up=p.y-course.base(p.s);
   const ey=Math.max(course.base(ez)+1.5+up*.55+Math.sin(look.e)*back,ground(ez,ex-course.centre(ez))+.7);
   const mix=(m,n)=>m.map((v,i)=>v+(n[i]-v)*k), nx=Math.sin(p.wall||0), ny=Math.cos(p.wall||0);
@@ -97,7 +98,7 @@ export function chase(view,p,course,ground,...rest){
 // Where the chase cameras stand and what they aim at, in world metres.
 function stand(view,p,course,ground,x,lastAir,look,tall,steady=false,trail=null){
   if(view==='filmer'&&!p.foot)return filmer(p,course,ground,x,lastAir,look,tall,steady,trail);
-  const [back0,up,ahead,aimY,k,lens]=SHOT[view]||SHOT.mid, fast=Math.min(1,p.v/24), bend=Math.atan(course.bend(p.s));
+  const [back0,up,ahead,aimY,k,lens]=SHOT[view]||SHOT.mid, fast=Math.min(1,p.v/24), bend=course.turned(p.s);
   const close=p.foot?.72:1, flat=(back0*close+(tall?.4:0)+fast*1.5*back0/6+Math.min(3,lastAir*.55)), back=flat*Math.cos(look.e);
   const way=bend+(p.foot?0:p.turn*.4)+look.a, lead=ahead*(p.foot?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4);
   const ez=p.s-Math.cos(way)*back, ex=x-Math.sin(way)*back;
@@ -114,7 +115,7 @@ const ROOM=.125; // how far the eyes stay from your own legs: the corners of a w
 export const eyes=()=>({glance:null,tails:null,down:0,air:false,t:0,hit:null});
 export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   dt=Math.max(0,dt);
-  const air=p.surface==='air'&&!p.slip, bend=Math.atan(course.bend(p.s));
+  const air=p.surface==='air'&&!p.slip, bend=course.turned(p.s);
   mem.t+=dt;if(mem.hit)mem.hit.s+=dt;
   if(mem.air&&!air)mem.hit={s:.001,k:clamp(p.impact,.15,1)};
   mem.air=air;

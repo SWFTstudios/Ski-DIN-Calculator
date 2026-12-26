@@ -28,7 +28,7 @@ export function aim(cam,r,p,course,s,mem,eyes,look,dt,{cut=false,calm=false,grou
   if(p.down>.2||p.brake>.6&&p.v>6)mem.wet=Math.min(1,mem.wet+dt*(p.down>.2?2:.5));
   mem.wet*=Math.exp(-dt/5);
   r.root.updateWorldMatrix(true,true);
-  const bend=Math.atan(course.bend(p.s)),slope=course.pitch(p.s+2),travel=p.foot?p.yaw:p.turn;
+  const bend=course.turned(p.s),slope=course.pitch(p.s+2),travel=p.foot?p.yaw:p.turn;
   // Which way the ride is going, a little behind the skis. Standing, it is where you face.
   const way=bend+travel;mem.way=cut||!mem.on?way:mem.way+Math.atan2(Math.sin(way-mem.way),Math.cos(way-mem.way))*(1-Math.exp(-dt*7));
   let pan=degToRad(s.pan),tilt=degToRad(s.tilt+mount.tilt);
@@ -106,7 +106,7 @@ export function aimSelf(cam,eye,r,p,course,k,mem,dt,{cut=false}={}){
   cam.position.copy(eye);
   // At the chest, between the hips and the head, however far you are folded.
   r.spin.getWorldPosition(aimAt);r.head.getWorldPosition(lift);aimAt.lerp(lift,.45);
-  const way=Math.atan(course.bend(p.s))+(p.foot?p.yaw:p.turn), slope=Math.atan(course.pitch(p.s+2));
+  const way=course.turned(p.s)+(p.foot?p.yaw:p.turn), slope=Math.atan(course.pitch(p.s+2));
   a.subVectors(aimAt,cam.position).normalize();if(k.track===false)a.set(Math.sin(way)*Math.cos(slope),Math.sin(slope),Math.cos(way)*Math.cos(slope));
   // Steadying is done in the software of these cameras. The view has its own swing: it keeps turning at the speed you spin, so it never falls
   // behind, and smooths out every knock. Off, it follows at once.

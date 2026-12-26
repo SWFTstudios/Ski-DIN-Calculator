@@ -64,7 +64,7 @@ function makeParty(o){
     const w=W();if(!w||state)return;
     w.record(false);state='lobby';seats=[];worn=null;note='';document.body.classList.add('split');$('party').hidden=false;
     const pad=o.pad();pad?add('pad',{pad,index:pad.index}):add('keys');
-    lobby();dial();awake(true);
+    lobby();dial();awake(true);if(w.roam())o.run(w.currentRun()).then(()=>{if(state==='lobby')lobby();}); // in free roam the mountain is built round one rider, so take a run instead
   }
   function leave(){
     if(!state)return;state='';stopCount();const w=W();
@@ -228,7 +228,7 @@ function makeParty(o){
       ${state==='paused'?'<button data-do="top">Everyone back to the top</button><button data-do="lobby">Change players</button>':state==='over'?'<button data-do="lobby">Change players</button>':''}
       ${state!=='paused'?`${room?`<div class="join"><h3>Add a player</h3>${code?`<div class="scan">${QR.svg(link)}<p><b>Phone</b> Scan this. It turns into a controller.</p></div><p class="soft">Or open <b>${esc(host)}/pad.html</b> and type <b class="code">${code}</b></p>`:''}
         <p><b>Controller</b> Connect it, then press any button.</p>${seats.some(q=>q.kind==='keys')?'':'<p><b>Keyboard</b> Press Space.</p>'}</div>`:'<p class="soft">Four players is a full screen.</p>'}
-      <label>Mountain<select id="partyRun">${Object.entries(W().runs()).map(([k,n])=>`<option value="${k}" ${k===W().currentRun()?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
+      <label>Mountain<select id="partyRun">${Object.entries(W().runs()).filter(([k])=>!W().openRun(k)).map(([k,n])=>`<option value="${k}" ${k===W().currentRun()?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
       <p class="soft">On a controller, left and right change your outfit, up and down swap skis and snowboard. ${esc(o.menuKey())} starts.</p>`:''}
       <div class="row">${document.fullscreenEnabled?`<button data-do="full">${full?'Leave full screen':'Full screen'}</button>`:''}<button data-do="online">Friends online</button><button data-do="leave">Leave split screen</button></div>`;
     if(el.was!==html){el.was=html;const at=el.scrollTop, on=el.contains(document.activeElement)&&document.activeElement.dataset.do;el.innerHTML=html;el.scrollTop=at;if(on)el.querySelector(`[data-do="${on}"]`)?.focus();}

@@ -88,9 +88,10 @@ function names(list,w,box,on,far){
   }
   return `<g font-weight="700" text-anchor="middle" stroke-linejoin="round">${out.join('')}</g>`;
 }
-let last='', side='', drawn='', zoom=1, mid=null;
-/* Draws one mountain. `now` is the run you are on, and `pick` is called with the run you tap. */
-export async function drawMap(el,now,pick,which=mountainOf(now)||'ruka'){
+let last='', side='', drawn='', zoom=1, mid=null, you=null;
+/* Draws one mountain. In free roam `me` is where you are: {at:[right,down], way}, and every trail is a place to drop in. `now` is the run you are on, and `pick` is called with the run you tap. */
+export async function drawMap(el,now,pick,which=mountainOf(now)||'ruka',me=you){
+  you=me;
   // A newly picked run brings up its side of the mountain.
   const own=MAPS[which]||await loadMap(which);if(!own)return;
   if(which!==last||now!==drawn){
@@ -117,8 +118,9 @@ export async function drawMap(el,now,pick,which=mountainOf(now)||'ruka'){
     ${on&&onward(now).length?`<g fill="none" stroke-linecap="round" stroke-linejoin="round">${onward(now).map(l=>`<path d="${curve(l.at)}" stroke="#fff" stroke-width="${w(44)}"/>`).join('')}${onward(now).map(l=>`<path d="${curve(l.at)}" stroke="${ink(l)}" stroke-width="${w(26)}"/>`).join('')}<path d="${curve(on.at)}" stroke="${ink(on)}" stroke-width="${w(26)}"/></g>`:''}
     <g font-size="${w(46)}" font-weight="800" text-anchor="middle" fill="#fff">${plates.map(l=>`<g transform="translate(${l.badge.map(Math.round)})"><circle r="${size(l)}" fill="${ink(l)}" stroke="#fff" stroke-width="${w(7)}"/><text y="${w(15)}"${l.no.length>2?` font-size="${w(36)}"`:''}>${esc(l.no)}</text></g>`).join('')}</g>
     ${m.named?names(shown,w,box,on,!!m.sides&&!side&&zoom===1):''}
+    ${you?`<g transform="translate(${you.at.map(Math.round)}) rotate(${Math.round(-you.way*180/Math.PI)})"><path d="M0 ${w(-58)}L${w(40)} ${w(44)}L0 ${w(20)}L${w(-40)} ${w(44)}Z" fill="#e4002b" stroke="#fff" stroke-width="${w(10)}" stroke-linejoin="round"/><title>You are here</title></g>`:''}
   </svg></div>
-  <p class="mapNow" aria-live="polite">${on?about(on,m):`<span>Tap a ${m.sides?'trail':'slope'} to ride it.</span>`}</p>
+  <p class="mapNow" aria-live="polite">${on?about(on,m):`<span>${you?'The red arrow is you. Tap a trail to drop in at its top, then ride anywhere.':`Tap a ${m.sides?'trail':'slope'} to ride it.`}</span>`}</p>
   <p class="mapKey">${Object.entries(m.levels).map(([k,n])=>`<span style="--c:${COLOURS[k]}">${n}</span>`).join('')}${m.sides?'<span style="--c:repeating-linear-gradient(90deg,#1f63e0 0 4px,#fff 4px 7px)">Glade</span>':''}<span class="lift">Lift</span></p>`;
   const svg=el.querySelector('svg');
   let from=null, dragged=false;
@@ -129,7 +131,7 @@ export async function drawMap(el,now,pick,which=mountainOf(now)||'ruka'){
   const look=(key,set)=>el.querySelectorAll(`[data-${key}]`).forEach(b=>b.onclick=()=>{set(b.dataset[key]);drawMap(el,now,pick,which);el.querySelector(`[data-${key}="${b.dataset[key]}"]`)?.focus({preventScroll:true});});
   look('side',v=>{side=v;zoom=1;mid=null;});look('zoom',v=>{
     // The first step closer goes to the trail you are on.
-    if(zoom===1&&on&&+v>1)mid=along(on.at,.5);zoom=Math.max(1,Math.min(8,zoom*v));});
+    if(zoom===1&&+v>1&&(you||on))mid=you?you.at:along(on.at,.5);zoom=Math.max(1,Math.min(8,zoom*v));});
   svg.onpointerdown=e=>{if(zoom>1){from=[e.clientX,e.clientY,...box];svg.setPointerCapture?.(e.pointerId);}dragged=false;};
   svg.onpointermove=e=>{if(!from)return;const a=box[2]/svg.clientWidth, dx=e.clientX-from[0], dy=e.clientY-from[1];if(Math.hypot(dx,dy)>6)dragged=true;if(!dragged)return;
     box[0]=from[2]-dx*a;box[1]=from[3]-dy*a;hold();svg.setAttribute('viewBox',box.join(' '));};
