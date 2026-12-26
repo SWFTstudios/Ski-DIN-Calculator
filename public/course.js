@@ -7,6 +7,7 @@ import {TRAILS} from './tremblant.js';
 import {JOINS as OLD_JOINS,SKIP as OLD_SKIP} from './joins.js';
 import {FORKS} from './forks.js';
 import {RESORTS} from './resorts.js';
+import {openCourse} from './roam.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const rad=Math.PI/180, mix=(a,b,t)=>a+(b-a)*t;
 
@@ -73,7 +74,7 @@ function survey(d){
   for(let i=0;i<n;i++){
     let u=next();if(u===90)u=(next()*90+next())*90+next();
     const j=i%C, up=i>=C?Z[i-C]:0, left=j?Z[i-1]:0;
-    Z[i]=(u&1?-(u+1)/2:u/2)+up+left-(i>=C&&j?Z[i-C-1]:0);H[i]=(Z[i]+(d.mid||0))/100;
+    Z[i]=(u&1?-(u+1)/2:u/2)+up+left-(i>=C&&j?Z[i-C-1]:0);H[i]=(Z[i]+(d.mid||0))/(d.unit||100);
   }
   const cubic=t=>{const u=1-t;return [u*u*u/6,(3*t*t*t-6*t*t+4)/6,(3*u*u*u-6*u*u+4)/6,t*t*t/6];};
   return {
@@ -178,6 +179,7 @@ export function makeCourse(way){
   }
   if(typeof run.land!=='string')return course(run);
   const land=LAND.get(run.land);if(!land)throw new Error(run.land+' is not loaded');
+  if(run.open)return openCourse(run,land,{survey,jump,bump:snow});
   return course({features:land.features,powder:land.powder,width:land.width,...run,land});
 }
 const lerp=(t,s)=>{let i=1,j=t.length-1;while(i<j){const m=(i+j)>>1;if(s>t[m][0])i=m+1;else j=m;}const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
@@ -243,7 +245,7 @@ function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughn
   };
   const rails=list.filter(f=>f.kind==='rail');rails.forEach(f=>f.set(s=>bed(s,f.x)));
   const railY=(f,s)=>f.steel(s);
-  return {real:!!real,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,curve,half,room,height,snow:snow_,railY};
+  return {real:!!real,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,snow:snow_,railY};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});
@@ -560,7 +562,12 @@ const resort=r=>([id,,title,level,finish,fall,top,,side,kind,,size])=>({name:r.n
 const JOINS=Object.assign({},OLD_JOINS,...RESORTS.map(r=>r.joins)), SKIP=Object.assign({},OLD_SKIP,...RESORTS.map(r=>r.skip));
 const OWN={rukafis:RUKAFIS,rukavuosseli:RUKAVUOSSELI,rukapark:RUKAPARK,rukalong:RUKALONG};
 // Every trail by itself, from its own start to its own end.
-export const TRAIL={laps:MOUNTAIN,academy:ACADEMY,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),bigsnow:INDOOR};
+// Whole mountains you can ride anywhere, made by tools/roam.py: the resort, and the trail you start on.
+const ROAM={copper:'coppandysencore'};
+const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);return [r.prefix+'roam',{name:r.name+' · Free roam',land:r.prefix+'roam',open:true,start,length:r.size[1],finish:r.size[1]+1e3,
+  credit:`Real ground at true height, distance and steepness: ${GROUND[r.ground]} Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own. Not made by or with the resort.`,
+  decor:{see:950,title:r.name.toUpperCase(),lodge:r.name.toUpperCase(),signs:[],guns:[],nets:[]}}];};
+export const TRAIL={laps:MOUNTAIN,academy:ACADEMY,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
 
 /* What you ride: from the top of the trail you pick, on through every trail below it, to the one finish at the foot of the mountain. */
 const LAST=new Map([...SLOPES,...TRAILS,...RESORTS.flatMap(r=>r.trails)].map(t=>[t[0],t]));
@@ -624,6 +631,8 @@ export function wayOf(name){
 }
 // The mountains with a trail map, in the order they are listed. Every other run stands by itself.
 export const MOUNTAINS=[...RESORTS.map(r=>({id:r.id,name:r.name,place:r.place})),{id:'tremblant',name:'Tremblant',place:'Quebec, Canada'},{id:'ruka',name:'Ruka',place:'Finland, by night'}];
+// The free roam of a mountain, or ''.
+export const roamOf=id=>{const r=RESORTS.find(r=>r.id===id&&ROAM[id]);return r?r.prefix+'roam':'';};
 export const mountainOf=name=>mountain(rootOf(name));
 const mountain=run=>run.startsWith('ruka')?'ruka':run.startsWith('trem')?'tremblant':RESORTS.find(r=>run.startsWith(r.prefix)&&run in TRAIL)?.id||'';
 // The trails of a mountain in groups, as [title, [[run, name], ...]].
@@ -631,5 +640,5 @@ export function trailsOf(id){
   const r=RESORTS.find(r=>r.id===id), label=t=>[t[0],(t[1]?t[1]+' · ':'')+t[2]+(t[11]?' · '+SIZE[t[11]]:'')];
   if(id==='ruka')return [['Every slope',SLOPES.map(label)]];
   if(!r)return [['Top to bottom',TRAILS.filter(t=>t[9]==='top').map(label)],...Object.entries({South:'South Side',Soleil:'Versant Soleil',North:'North Side',Edge:'The Edge'}).map(([k,n])=>[n,TRAILS.filter(t=>t[9]!=='top'&&t[8]===k).map(label)])];
-  return [['Terrain parks and pipes',r.trails.filter(t=>t[11]).map(label)],...Object.keys(r.sides).map(s=>[s,r.trails.filter(t=>t[8]===s&&!t[11]).map(label)])].filter(g=>g[1].length);
+  return [...ROAM[id]?[['The whole mountain',[[roamOf(id),'Free roam · ride anywhere']]]]:[],['Terrain parks and pipes',r.trails.filter(t=>t[11]).map(label)],...Object.keys(r.sides).map(s=>[s,r.trails.filter(t=>t[8]===s&&!t[11]).map(label)])].filter(g=>g[1].length);
 }
