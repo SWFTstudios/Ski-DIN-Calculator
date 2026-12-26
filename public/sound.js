@@ -213,3 +213,26 @@ export function makeSound({volume='mid',snow='auto'}={}){
     }
   };
 }
+
+/* The sound of a saved video. Each picture tells `hear` what there is to hear at `t` seconds, and `make` turns all of it into
+   one recording at the end, with `more(ctx, out)` laid over it. */
+export function makeFilmSound(snow='auto'){
+  const steps=[], hits=[];let was=null, last=-1;
+  return {
+    hear(p,env,t){
+      const e={...env,snow};
+      if(env.cut)was=null;
+      for(const [name,k] of events(was,p))hits.push([t,name,k,snowUnder(p,e)]);
+      was=keep(p);
+      if(t-last>.03||t<last||env.cut){steps.push([t,mix(p,e),env.rate]);last=t;}
+    },
+    async make(seconds,more){
+      const Off=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext, ctx=new Off(2,Math.ceil(seconds*48000),48000), desk=makeDesk(ctx);
+      desk.level(LOUD.mid,0,.02);desk.level(0,Math.max(0,seconds-.12),.04);
+      let before=0;for(const [t,m,rate] of steps){desk.set(m,t,clamp(t-before,0,.1),rate);before=t;}
+      for(const [t,name,k,s] of hits)desk.hit(name,k,s,t+.005);
+      more?.(ctx,ctx.destination);
+      return ctx.startRendering();
+    }
+  };
+}
