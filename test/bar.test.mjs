@@ -9,7 +9,7 @@ const C=createRequire(import.meta.url)('../public/bar.js'), ratio=(a,b)=>{const 
 
 test('Every page of the app has the one navigation bar',()=>{
   const worker=read('src/worker.js'),sw=read('public/sw.js');
-  for(const f of ['home','index','gear','privacy','terms','review']){const h=read(`public/${f}.html`);assert.equal(h.split('<app-bar>').length,2,f);assert.ok(h.indexOf('bar.js')<h.indexOf('<body'),f+' sets the colors before it draws');assert.ok(!h.includes('class="dock"'),f);}
+  for(const f of ['home','train','index','gear','privacy','terms','review']){const h=read(`public/${f}.html`);assert.equal(h.split('<app-bar>').length,2,f);assert.ok(h.indexOf('bar.js')<h.indexOf('<body'),f+' sets the colors before it draws');assert.ok(!h.includes('class="dock"'),f);}
   for(const f of ['bar.js','bar.css']){assert.ok(worker.includes(`'/${f}': [`),f);assert.ok(sw.includes(`'/${f}'`),f);}
   assert.match(worker,/'\/gear\.html' \? 'SAMEORIGIN' : 'DENY'/,'the game may show the gear page, no one else may');
 });
