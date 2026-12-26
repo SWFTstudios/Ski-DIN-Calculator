@@ -228,9 +228,11 @@ function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughn
   const plans=features.map(f=>({...(f.kind==='rail'?{ramp}:{}),...f}));kicks(plans,base);
   const list=plans.map(f=>build[f.kind](f)).sort((a,b)=>a.s-b.s);
   /* Real ground tips sideways too. Crews build a feature level across, so near one the snow is raked flat to its middle line. */
+  // Below the finish stands the village (village.js), and crews keep that ground level from side to side.
+  const plaza=s=>decor?.indoor?0:ease((s-finish-4)/32);
   const bed=(s,x)=>{
     if(!real)return base(s);
-    const c=centre(s), y=real.at(s,c,x);let sum=0, all=0;
+    const c=centre(s), k=plaza(s), y0=real.at(s,c,x), y=k?y0+(real.at(s,c,0)-y0)*k*.94:y0;let sum=0, all=0;
     for(const f of list){
       if(f.s-24>s)break;
       const a=ease(Math.min((s-f.s+24)/20,(f.s+f.end+20-s)/20)), b=a&&1-ease((Math.abs(x-f.x)-(f.width||f.w)/2-1)/6);
@@ -246,7 +248,7 @@ function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughn
       if(s>f.s&&s<f.s+f.end){const g=snow(f,s-f.s,x-f.x);if(g>h)h=g;}}
     const e=Math.abs(x)-half(s);
     const ruts=wear?wear*(.045*Math.sin(.48*s+.78*x)+.012*Math.sin(.87*s-1.9*x+.6*Math.sin(s*.32))):0;
-    return bed(s,x)+h+ruts+(e>0&&!real?e<8?.02*e*e:1.28+.32*(e-8):0);
+    return bed(s,x)+h+ruts+(e>0&&!real?(e<8?.02*e*e:1.28+.32*(e-8))*(1-plaza(s)):0);
   };
   /* How soft the snow is: 0 is groomed, about .5 is off piste and cut up, 1 is deep powder. The groomer stops at the edge of the trail,
      and it gets deeper towards the trees. `powder` lists places on the run it leaves alone: [from s, to s, from x, to x, how deep].
