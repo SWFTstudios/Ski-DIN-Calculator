@@ -29,3 +29,4 @@ app-bar{display:contents}
 .gearTabs a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:7px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap}
 .gearTabs [aria-current]{background:var(--acc);color:var(--onacc)}
 .hero .gearTabs{margin-bottom:18px}
+.inside :is(nav.top,.gearTabs){display:none}.inside .band{padding-inline:16px}.inside :is(section,header){scroll-margin-top:64px}
