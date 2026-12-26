@@ -7,6 +7,7 @@ import { hat, soft, extras } from './wear.js';
 import { mitt, cuff } from './gloves.js';
 import { gear } from './stuff.js';
 import { figure, cutBones, bonesOf, reshape, SKULL } from './shape.js';
+import { cutBody, bodyOf, limbsOf, SLEEVE } from './anatomy.js';
 import { skinOf, furOf } from './face.js';
 import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, graphic, pole } from './kit.js';
 import { weight, chase, pendulum } from './flow.js';
@@ -137,7 +138,7 @@ export const lay = (r, bend, lie, turn, lean, dig = 0, wall = 0) => r.root.quate
 /* ---------- body ---------- */
 // The parts of the back from the bottom up: bone, share of the bend, share of the twist.
 // Where every bone sits in the pose the draped clothes were cut in: legs a little apart, arms half out.
-const bindPose = (L, R) => { const at = (x, y, a) => new THREE.Matrix4().makeRotationZ(a).setPosition(x, y, 0), up = y => new THREE.Matrix4().setPosition(0, y, 0), leg = .2, arm = .85, sh = R.sh * 1.12, S = Math.sin, K = Math.cos;
+export const bindPose = (L, R) => { const at = (x, y, a) => new THREE.Matrix4().makeRotationZ(a).setPosition(x, y, 0), up = y => new THREE.Matrix4().setPosition(0, y, 0), leg = .2, arm = .85, sh = R.sh * 1.12, S = Math.sin, K = Math.cos;
   return [up(0), up(0), at(R.hipW, 0, leg), at(-R.hipW, 0, -leg), ...[1, -1].map(s => at(s * (R.hipW + S(leg) * L.thigh), -K(leg) * L.thigh, s * leg)), ...[1, -1].map(s => at(s * sh, L.sho, s * arm)), ...[1, -1].map(s => at(s * (sh + S(arm) * L.up), L.sho - K(arm) * L.up, s * arm)), up(SPINE[1] * L.torso), up(SPINE[2] * L.torso), up(L.torso)]; };
 const BACK = [[0, 0, 0], [10, .4, .18], [11, .72, .6], [1, 1, 1]];
 export function makeRider(o) {
@@ -155,7 +156,7 @@ export function makeRider(o) {
   const cowled = C.hat === 'hood', [topCut, sewn] = topOf(C.cut, cowled) || [], lowCut = LOWS[o.leg] || (board ? 'wide' : 'baggy'), draped = o.draped !== false && C.legs !== 'sherpa' && topCut && ready(topCut, lowCut); if (draped) R.sh = .1 * H * Math.sqrt(g);
   // The clothes are cut for one simple body of this height and build, then moved onto the rider's own skeleton and shape.
   const cutFor = [L, R], bind0 = bindPose(L, R); [L, R] = bonesOf(fig, R); const worn = geo => reshape(geo, fig, cutFor[0], L, bind0, bindPose(L, R)); C.neck = L.torso / H - .3;
-  const hooded = draped && cowled;
+  const hooded = draped && cowled, tee = !!C.under && C.cut === 'knit', fleshed = ready('body') && !(o.lite && !tee); C.fleshed = fleshed;
 
   const isBoard = board, kit = [], kept = m => (kit.push(m), m), gearG = [new THREE.Group(), new THREE.Group()], base = board ? .075 : .085, foot = clamp((o.bsl || 310) / 1000, .2, .38);
   // Cache the unloaded profile once. Flex only the shovel and tail outside
@@ -238,6 +239,13 @@ export function makeRider(o) {
   if (!draped) { const made = sculpt(H, g, ...cutFor, C.cut, C.legs); skin = worn(made.geo); if (skin !== made.geo) geos.push(skin);
     { const dress = made.kinds.map(k => { const m = mats['b' + k] = clothe(C, C.mask, k, air, within, cling, fall, tuck); (glow[k] ||= []).push(m); return m; }), suit = new THREE.SkinnedMesh(skin, dress); suit.frustumCulled = false; body.add(suit);
       skeleton = new THREE.Skeleton(bones.slice(0, BONES.length), (bindPose(L, R).slice(0, BONES.length)).map(m => m.clone().invert())); suit.bind(skeleton, new THREE.Matrix4()); } }
+  /* The body itself. `o.base` leaves the clothes off and shows it in its base layer, to look at the shape. */
+  const rolled = { value: new THREE.Vector2() }; let flesh = null, frame = null;
+  if (fleshed) {
+    const geo = worn(cutBody(H, g, o.base ? {} : { top: 1, sleeve: tee ? SLEEVE : 2.4 }, o.lite)), own = frame = draped ? skeleton : new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
+    if (o.base) body.traverse(m => { if (m.isSkinnedMesh) m.visible = false; });
+    flesh = new THREE.SkinnedMesh(geo, mats.flesh = bodyOf(C, { turn: rolled, within, elbow: { value: new THREE.Vector2(R.sh * 1.12 + Math.sin(.85) * L.up, L.sho - Math.cos(.85) * L.up) } })); geos.push(geo); flesh.frustumCulled = false; body.add(flesh); flesh.bind(own, new THREE.Matrix4());
+  }
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
   const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + SKULL * H * own_.head; head.scale.setScalar(.82 * own_.head);
@@ -418,7 +426,7 @@ export function makeRider(o) {
     });
     torso.rotation.copy(bent); torso.position.copy(stem).sub(swingD.set(0, SPINE[3] * L.torso, 0).applyQuaternion(torso.quaternion)); bones[1].position.copy(torso.position);
     head.rotation.set(clamp(-lean * .96, -1.05, .8) + mix(p.nod || 0, put ? put.nod : 0, W) - o.nod, look + o.look, -tip * .8);
-    if (draped) { const b = bones[12]; b.quaternion.copy(torso.quaternion).multiply(head.quaternion); b.position.copy(head.position).applyQuaternion(torso.quaternion).add(torso.position).sub(swingD.set(0, head.position.y - L.torso, 0).applyQuaternion(b.quaternion)); }
+    { const b = bones[12]; b.quaternion.copy(torso.quaternion).multiply(head.quaternion); b.position.copy(head.position).applyQuaternion(torso.quaternion).add(torso.position).sub(swingD.set(0, head.position.y - L.torso, 0).applyQuaternion(b.quaternion)); }
     torso.updateMatrix(); chestTurn.copy(torso.quaternion).invert();
     const at = (x, y, z) => V(x, y, z).applyMatrix4(trunk), arm = L.up + L.fore - .004;
     // The shoulder blade slides on the ribs, so the shoulder goes with the hand: forward and down on a long reach, up when the arm lifts.
@@ -529,7 +537,7 @@ export function makeRider(o) {
         const rest = swingC.set(0, 0, 1).applyQuaternion(q.setFromUnitVectors(from, local)).applyQuaternion(torso.quaternion); rest.addScaledVector(u, -rest.dot(u)).normalize();
         away.addScaledVector(u, -away.dot(u)); const a = Math.atan2(swingD.crossVectors(rest, away).dot(u), rest.dot(away)), turn = Math.sign(a) * Math.min(Math.abs(a), .8 * (Math.PI - Math.abs(a)));
         away.copy(rest).applyAxisAngle(u, turn).applyQuaternion(q.setFromUnitVectors(u, swingD.subVectors(to, e).normalize())); setBone(6 + i, sh, e, rest.applyAxisAngle(u, turn * .4)); }
-       setBone(8 + i, e, to, away); hands[i].position.copy(to); hands[i].quaternion.copy(bones[8 + i].quaternion).multiply(q.setFromEuler(wrist.set(free * (.26 + clamp(o.bend[i].x, -.8, .8)), 0, free * (-s * .1 + clamp(o.bend[i].z, -.6, .6))))); elbows[i].copy(e); shoulders[i].copy(sh);
+       setBone(8 + i, e, to, away); hands[i].position.copy(to); hands[i].quaternion.copy(bones[8 + i].quaternion).multiply(q.setFromEuler(wrist.set(free * (.26 + clamp(o.bend[i].x, -.8, .8)), 0, free * (-s * .1 + clamp(o.bend[i].z, -.6, .6))))); elbows[i].copy(e); shoulders[i].copy(sh); { const t = q.copy(bones[8 + i].quaternion).invert().multiply(hands[i].quaternion); let a = 2 * Math.atan2(t.y, t.w); if (a > Math.PI) a -= 2 * Math.PI; else if (a < -Math.PI) a += 2 * Math.PI; rolled.value.setComponent(i, a); }
       windows[i].copy(e).lerp(to,.4+.45*(g-1)).lerp(at(s*R.sh*1.8,L.torso*.09,H*(.2+.17*(g-1))),.43);
       if (poles[i]) { const len = H * .66, tilted = p.slope || 0, down = Math.min(len - .02, to.y - .02), rz = Math.sqrt(Math.max(0, len * len - down * down));
         tips[i].set(to.x + s * .05, to.y - down, to.z - rz * (1 - 1.35 * plant));
@@ -649,7 +657,7 @@ export function makeRider(o) {
   if (load.sway || load.tail) trail();
   // How far ahead of the boots the skis meet the snow in a press, or behind them on the tail. The rest of the ski and the rider turn about that spot.
   const bite = p => { const n = pressOf(p); return n.fold ? n.end * standAt(n.angle, n.end).out * n.fold : 0; }; // the weight moves there as the chest does
-  return { stick: aimStick, camera, bite, root, spin, inner, body, head, windows, joints, soles, poles, pose, diagram, inside, clear, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); root.removeFromParent(); } };
+  return { stick: aimStick, camera, bite, root, spin, inner, body, head, windows, joints, soles, poles, pose, diagram, inside, clear, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, get limbs() { return limbsOf(fig, L); }, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); frame?.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */

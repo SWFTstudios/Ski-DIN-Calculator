@@ -210,7 +210,7 @@ vec3 topOf(){ vec3 c=jacket;float y=vRest.y;if(CUT(2.)&&y>.2)c=second;if(CUT(4.)
   if(CUT(5.))c=plaid(c);if(CUT(6.)&&sleeve()<.4&&vRest.z>0.&&box(vec2(vRest.x-.052,y-.15),vec2(.03,.034),.004)<0.)c=mix(c*.42,second,.25);
   if(PRINT(1.))c=dye(jacket,second);if(PRINT(2.))c=bones(c);if(PRINT(3.))c=cow(c);if(PRINT(4.))c=block(jacket,second);if(PRINT(5.))c=crew(c);
   c=marked(c);
-  if(under.a>.5){ if(sleeve()>.4){ if(vWear.x>.62)c=second;if(vWear.x>.68)c=under.rgb; }else if(y>HOODED)c=under.rgb; } // a tee, worn over a hoodie
+  if(under.a>.5){ if(sleeve()>.4){ if(vWear.x>.62)c=second;if(vWear.x>.68){ if(under.a>1.5)discard;c=under.rgb; } }else if(y>HOODED){ if(under.a>1.5)discard;c=under.rgb; } } // a tee: the sleeves and hood it was cut with are left off, and the arms and neck under it are real (or, before the body has loaded, a hoodie's)
   return mix(c,pants,smoothstep(.4,.6,bib())); }
 vec3 lowOf(){ vec3 c=pants;if(LEG(1.))c=woodland(c);if(LEG(2.)){float s=step(.3,vWear.y),q=abs(vWear.z);c=mix(c,vec3(.94),s*max(smoothstep(.05,.03,abs(q-.13)),smoothstep(.05,.03,abs(q-.36))));}
   if(PRINT(2.))c=bones(c);return c; }`;
@@ -219,7 +219,7 @@ const WOVEN = { hoodie: 'knit', shell: 'nylon', anorak: 'nylon', puffer: 'nylon'
 export function clothe(look, skin, region, air, within, cling, fall, tuck, draped) {
   const bare = region === 'neck', m = draped ? new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: look.cut === 'puffer' ? .68 : look.cut === 'shell' || look.cut === 'anorak' ? .72 : .95, metalness: 0, side: THREE.DoubleSide }) : new THREE.MeshPhongMaterial({ color: bare ? skin : '#ffffff', vertexColors: true, specular: '#10141c', shininess: look.cut === 'puffer' || look.cut === 'anorak' ? 26 : 8 });
   if (bare) return m;
-  const u = { jacket: { value: new THREE.Color(look.jacket) }, pants: { value: new THREE.Color(look.pants) }, second: { value: new THREE.Color(look.second || look.jacket) }, cut: { value: CUTS[look.cut] || 0 }, legs: { value: LEGS[look.legs] || 0 }, print: { value: PRINTS[look.print] || 0 }, mark: { value: printOf(look.mark) }, under: { value: look.under ? new THREE.Vector4(...new THREE.Color(look.under).toArray(), 1) : new THREE.Vector4(0, 0, 0, 0) }, tall: { value: look.H }, neck: { value: look.neck || 0 }, hem: { value: draped?.hem ?? fitOf(look.cut, look.legs).hem }, air, within, cling, fall, tuck };
+  const u = { jacket: { value: new THREE.Color(look.jacket) }, pants: { value: new THREE.Color(look.pants) }, second: { value: new THREE.Color(look.second || look.jacket) }, cut: { value: CUTS[look.cut] || 0 }, legs: { value: LEGS[look.legs] || 0 }, print: { value: PRINTS[look.print] || 0 }, mark: { value: printOf(look.mark) }, under: { value: look.under ? new THREE.Vector4(...new THREE.Color(look.under).toArray(), look.fleshed ? 2 : 1) : new THREE.Vector4(0, 0, 0, 0) }, tall: { value: look.H }, neck: { value: look.neck || 0 }, hem: { value: draped?.hem ?? fitOf(look.cut, look.legs).hem }, air, within, cling, fall, tuck };
   if (draped) { u.sewn = { value: draped.picture }; u.fold = draped.fold; u.over = { value: draped.over }; m.defines = { ...m.defines, DRAPED: draped.kind === 'top' ? '1.' : '-1.', FOLD: '.2' }; } else m.defines = { ...m.defines, FOLD: '1.' };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
     const woven = STUFF[draped?.kind === 'low' ? WOVEN_LEG[look.legs] || 'nylon' : WOVEN[look.cut] || 'nylon']; if (draped) { s.uniforms.patches = { value: patches() }; s.uniforms.woven = { value: new THREE.Vector4(woven[0], woven[1], woven[2] * .8, woven[3]) }; }

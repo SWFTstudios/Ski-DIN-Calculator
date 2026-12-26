@@ -13,7 +13,7 @@ export function unpack(name, buffer) {
   rack.set(name, { ...head, a }); return rack.get(name);
 }
 const get = async (url, as) => { const r = await fetch(url); if (!r.ok) throw Error('No ' + url); return r[as](); }, prints = new Map();
-export const fetchCloth = (names = SHAPES, base = '/cloth/') => Promise.all([fetchFace(base).catch(e => console.warn(e)), ...names.filter(n => !rack.has(n)).map(async n => unpack(n, await get(base + n + '.cloth', 'arrayBuffer'))), ...PICTURES.filter(n => !prints.has(n)).map(async n => prints.set(n, unfold(await createImageBitmap(await get(base + n + '.webp', 'blob')))))]);
+export const fetchCloth = (names = SHAPES, base = '/cloth/') => Promise.all([fetchFace(base).catch(e => console.warn(e)), rack.has('body') || get(base + 'body.cloth', 'arrayBuffer').then(b => unpack('body', b)).catch(e => console.warn(e)), ...names.filter(n => !rack.has(n)).map(async n => unpack(n, await get(base + n + '.cloth', 'arrayBuffer'))), ...PICTURES.filter(n => !prints.has(n)).map(async n => prints.set(n, unfold(await createImageBitmap(await get(base + n + '.webp', 'blob')))))]);
 export const SHAPES = ['baggy', 'wide', 'shell', 'hoodie', 'puffer'], PICTURES = ['baggy', 'wide', 'shell', 'hoodie', 'anorak', 'puffer'];
 // The picture file holds four grey ones side by side, which stay sharp when squeezed. Here they become the four channels of one texture.
 function unfold(img) {
@@ -23,7 +23,7 @@ function unfold(img) {
 }
 const sheet = (data, n) => { const t = new THREE.DataTexture(data, n, n); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
 let bare; export const pictureOf = name => prints.get(name) || (bare ||= sheet(new Uint8Array([128, 128, 255, 128]), 1));
-export const ready = (...names) => names.every(n => rack.has(n));
+export const piece = name => rack.get(name), ready = (...names) => names.every(n => rack.has(n));
 
 /* One garment at the rider's real size. g is the build: 1 is average, more is broader. `lite` has a third of the triangles, for riders seen from further off. */
 export function cutCloth(name, H, g, lite) {

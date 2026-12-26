@@ -15,11 +15,12 @@ export function figure(cm, kg, body) {
    (de Leva 1996, joint centre to joint centre; shoulder height and neck from standing body measurements): a longer thigh and shin, a shorter upper arm and longer
    forearm, and shoulders that sit higher on the ribs than the cutting body's do. */
 export const HUMAN = { thigh: .2425, shin: .249, torso: .31, sho: .285, up: .162, fore: .154 }, CUT = { thigh: .235, shin: .245, torso: .3, sho: .264, up: .175, fore: .145 };
+export const NARROW = .93; // and the shoulder joints sit a little closer in
 export const SKULL = .084; // from the root of the neck to the middle of the head
 /* How far real joints go, in radians. A knee and an elbow are hinges: straight, or folded until calf meets thigh and forearm meets upper arm. */
 export const LIMITS = { knee: 2.62, elbow: 2.58, neck: 1.35, back: 1.3 };
 export const cutBones = H => Object.fromEntries(Object.entries(CUT).map(([k, v]) => [k, v * H]));
-export const bonesOf = ({ H, s }, R) => { const own = { thigh: s.stride, shin: s.stride, torso: s.back, sho: s.back, up: s.reach, fore: s.reach }; return [Object.fromEntries(Object.entries(HUMAN).map(([k, v]) => [k, v * H * own[k]])), { ...R, arm: R.arm * s.arms, leg: R.leg * s.legs, hipW: R.hipW * s.hips, sh: R.sh * s.shoulders }]; };
+export const bonesOf = ({ H, s }, R) => { const own = { thigh: s.stride, shin: s.stride, torso: s.back, sho: s.back, up: s.reach, fore: s.reach }; return [Object.fromEntries(Object.entries(HUMAN).map(([k, v]) => [k, v * H * own[k]])), { ...R, arm: R.arm * s.arms, leg: R.leg * s.legs, hipW: R.hipW * s.hips, sh: R.sh * s.shoulders * NARROW }]; };
 
 /* Moves every point of a garment, or of the body under it, from the cutting body to the rider's own. A point follows the same bones it hangs on, so where two
    parts meet the change is shared and no seam opens. Sleeves and legs go back to their usual width at the cuff, where the gloves and boots are.
@@ -33,7 +34,7 @@ export function reshape(geo, { H, s }, A, B, from, to) {
   const limb = (k, x, z, l) => { u = t = 1 + (k - 1) * Math.min(1, .055 * H / (Math.hypot(x, z) || 1)); v = l; }; // loose folds far from the arm move no further than the sleeve itself
   const scale = (b, x, y, z) => { up = 0;
     if (b === 0) { u = s.hips; v = 1; t = mix(1, s.hips, .8); }
-    else if (b === 1) { const far = Math.abs(x) / H; u = 1 + (s.shoulders - 1) * ease(.025, .1, far); v = long.spine; t = mix(s.chest, 1, ease(.82, 1, y / A.torso)); up = lift * ease(.03, .1, far) * ease(.55, .85, y / A.torso); }
+    else if (b === 1) { const far = Math.abs(x) / H; u = 1 + (s.shoulders * NARROW - 1) * ease(.045, .1, far); v = long.spine; t = mix(s.chest, 1, ease(.82, 1, y / A.torso)); up = lift * ease(.03, .1, far) * ease(.55, .85, y / A.torso); }
     else if (b === 10) { u = t = s.waist; v = long.spine; } else if (b === 11) { u = mix(s.waist, s.shoulders, .5); v = long.spine; t = mix(s.waist, s.chest, .5); }
     else if (b < 4) { u = t = s.legs; v = long.thigh; } else if (b < 6) { u = t = mix(s.legs, 1, ease(.45, .95, -y / A.shin)); v = long.shin; }
     else if (b < 8) limb(mix(1, s.arms, ease(.1, .6, -y / A.up)), x, z, long.up); else if (b < 10) limb(mix(s.arms, 1, ease(.5, .95, -y / A.fore)), x, z, long.fore);
