@@ -35,7 +35,7 @@ test('Someone is always about: ahead of you, or coming past from behind, and nev
   }
 });
 test('Slow devices get fewer riders and fewer full bodies, and you can have the hill to yourself',()=>{
-  assert.equal(howMany('busy',{step:5}),4+CAST.length);assert.equal(howMany('busy',{phone:true,step:3}),9);assert.equal(howMany('busy',{step:0}),6);assert.equal(howMany('few',{step:5}),5);assert.equal(howMany('off',{step:5}),0);
+for(const want of ['real','busy','few']){assert.equal(howMany(want,{step:5}),4+CAST.length);assert.equal(howMany(want,{phone:true,step:3}),9);assert.equal(howMany(want,{step:0}),6);}assert.equal(howMany('off',{step:5}),0);
   assert.ok(bodies({phone:true,step:6})<=4);for(let i=1;i<7;i++)assert.ok(bodies({step:i})>=bodies({step:i-1}));
   for(const b of CAST)assert.ok(SKILLS[b.skill],b.name);assert.equal(new Set(CAST.map(b=>b.name)).size,CAST.length);
 });
