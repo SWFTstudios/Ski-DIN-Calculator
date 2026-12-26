@@ -1,7 +1,7 @@
 /* Your marker: a spot on the hill you can come back to with one press, at the speed you had there, to try a trick again.
    It remembers the last moment you were riding on snow, so setting it in the air, on a rail or after a fall gives you the run-in, not the crash.
    No graphics in here. world.js puts you back and draws the flag. */
-const rolling=p=>p.surface==='snow'&&!p.rail&&!p.foot&&!p.fix&&!p.pipe&&!p.done&&!p.slip&&!p.tumble&&!(p.down>0)&&!(p.seat>0)&&!(p.prone>0);
+const rolling=p=>p.surface==='snow'&&!p.rail&&!p.foot&&!p.fix&&!p.pipe&&!p.done&&!p.slip&&!p.tumble&&!p.sim&&!p.lost&&!(p.down>0)&&!(p.seat>0)&&!(p.prone>0);
 export function makeMarker(){
   let last=null, at=null;
   return {

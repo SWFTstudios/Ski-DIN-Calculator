@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
 // The site is only the files the Worker names. A script missing there works on your computer and breaks the live game.
 test('Every script the game loads is served by the Worker and kept in the offline copy',()=>{
   const dir=new URL('../public/',import.meta.url),read=(f,d=dir)=>readFileSync(new URL(f,d),'utf8'),sw=read('sw.js'),worker=read('../src/worker.js');
@@ -20,4 +21,10 @@ test('Every script the game loads is served by the Worker and kept in the offlin
 test('Everything the Worker serves is imported',()=>{
   const worker=readFileSync(new URL('../src/worker.js',import.meta.url),'utf8'),has=new Set([...worker.matchAll(/^import (\w+) from/gm)].map(m=>m[1])),served=[...worker.matchAll(/'(\/[^']*)': \[(\w+),/g)];
   assert.ok(served.length>100);assert.deepEqual(served.filter(m=>!has.has(m[2])).map(m=>m[1]),[]);
+});
+
+test('Every script the game loads can be read by a browser',()=>{ // world.js is never loaded by the other tests, so a name used twice would slip through
+  const bad=readdirSync(new URL('../public/',import.meta.url)).filter(f=>f.endsWith('.js')).filter(f=>{const input=readFileSync(new URL('../public/'+f,import.meta.url)), module=/^\s*(import|export)\b/m.test(input);
+    return spawnSync(process.execPath,[...(module?['--input-type=module']:['--input-type=commonjs']),'--check'],{input}).status;});
+  assert.deepEqual(bad,[]);
 });

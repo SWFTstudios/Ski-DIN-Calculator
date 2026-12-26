@@ -15,7 +15,7 @@ test('Going back gives the same place, speed, direction, time and points',()=>{
 });
 test('Set in the air, on a rail or after a fall, it marks the run-in',()=>{
   const hill=plainSlope(12), m=makeMarker(), p=Object.assign(spawn(hill,40,0),{v:12,going:true});m.watch(p,'x',hill);
-  for(const odd of [{surface:'air'},{surface:'rail',rail:{}},{tumble:.4},{down:.9},{foot:true},{done:true}]){m.watch({...spawn(hill,90,3),...odd},'x',hill);assert.equal(m.here().s,40);}
+  for(const odd of [{surface:'air'},{surface:'rail',rail:{}},{tumble:.4},{lost:1},{sim:{}},{down:.9},{foot:true},{done:true}]){m.watch({...spawn(hill,90,3),...odd},'x',hill);assert.equal(m.here().s,40);}
   m.fresh();assert.equal(m.set(),false);
 });
 test('Coming back switch stays switch, and tries do not change the marker',()=>{
@@ -31,4 +31,12 @@ test('A marker before each jump of the park launches the same way every time',()
 test('Every layout has the marker, and a button you gave to something else stays yours',()=>{
   for(const [name,L] of Object.entries({...SETUPS.KEYLAYOUTS,...SETUPS.PADLAYOUTS}))assert.equal(L.map.spot?.length,1,name);
   const k=SETUPS.forKeys({layout:'standard',map:{sound:['KeyG']}});assert.deepEqual(k.map.sound,['KeyG']);assert.deepEqual(k.map.spot,[]);
+});
+test('After a crash that throws your gear, going back puts it all on again',()=>{
+  const hill=plainSlope(12), m=makeMarker(), p=Object.assign(spawn(hill,40,0),{v:16,going:true});m.watch(p,'x',hill);m.set();
+  Object.assign(p,{surface:'air',vy:6,y:p.y+5,yaw:1.6,pitch:2,spin:9});for(let i=0;i<180;i++){advance(p,hill,1/60,p.board);m.watch(p,'x',hill);}
+  assert.ok(p.stats.falls>0,'it was a crash');
+  Object.assign(p,spawn(hill,m.at.s,m.at.x));rewind(p,m.at,hill);
+  assert.ok(!p.lost&&!p.sim&&!p.tumble&&!p.fix);assert.equal(p.stats.falls,0);
+  ride(p,hill,1);assert.equal(p.surface,'snow');assert.ok(p.v>14&&p.stats.falls===0);
 });
