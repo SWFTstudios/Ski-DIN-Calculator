@@ -20,15 +20,17 @@ import {SUN,makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mount
 import {makeWet,makeBreath} from './wet.js';
 import {CHOICES,PLAIN,STEPS,guess,makeTuner,pixels,roof} from './graphics.js';
 import {RICH,makeSolid} from './rich.js';
+import {airAt,clean as cleanAir} from './weather.js';
+import {FLAKES,makeSnowfall} from './snowfall.js';
 import {DEEP,makeClouds,makeTrench} from './powder.js';
 import { breeze } from './flow.js';
 import {makeRoam} from './roamview.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo, pace as speedOf, PIPE, pipeAt } from './rider.js';
-const SLOPE = .2, LOOP = 144, mod = (a, n) => ((a % n) + n) % n;
+const CLEAR = { time: 'own', sky: 'blue' }, SLOPE = .2, LOOP = 144, mod = (a, n) => ((a % n) + n) % n;
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned, graphics = 'auto' }) {
+export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned, graphics = 'auto', weather: weatherNow }) {
   const device = { phone: /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, memory: navigator.deviceMemory, cores: navigator.hardwareConcurrency };
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: device.phone ? 'low-power' : 'high-performance' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .15, 900);
   const ACTIONCAM=globalThis.ACTIONCAM, actionLens=makeActionLens(gl), actionMem=memory(), selfMem={}, cellMem={};
@@ -77,7 +79,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         const lip = new THREE.Mesh(new THREE.BoxGeometry(.07, .05, len), blue), [x, y] = pipeAt(top); lip.position.set(s * x, y, 14); g.add(new THREE.Mesh(tinted(p, .8), powder), lip); } }
     if (m.k) g.scale.set(Math.sqrt(m.k), m.k, m.k); hill.add(g); return g;
   }
-  const scenery = c => c.open ? makeRoam(c) : makeMountain(c); let mountain = scenery(course); scene.add(mountain.group); scene.fog.far = mountain.see;
+  /* The weather and time of day you picked, or the ones a take was recorded in. Lessons are always given on a clear day. */
+  let air = cleanAir(weatherNow), reelAir = null, now_ = null; const sked = () => solo ? CLEAR : reelAir || air, darkness = (a, c) => a.time === 'own' ? !!c.decor.night : a.time === 'night';
+  const scenery = c => { const dark = darkness(sked(), c), m = c.open ? makeRoam(c, dark) : makeMountain(c, dark); m.dark = dark; return m; }; let mountain = scenery(course); scene.add(mountain.group);
 
   /* snow spray and soft shadows */
   const PN = 1600, pp = new Float32Array(PN * 3).fill(-99), pv = Array.from({ length: PN }, () => [0, 0, 0, 0]), pgm = new THREE.BufferGeometry(); pgm.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const puff = new THREE.Points(pgm, new THREE.PointsMaterial({ map: flake(), color: '#ffffff', size: .3, transparent: true, opacity: .62, depthWrite: false }));
@@ -147,8 +151,26 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     return { way, side: [Math.cos(way) * out, -Math.sin(way) * out], half: (r.board ? .2 : .27) + .05 * Math.abs(p.edge) + across * (r.board ? .55 : .6) };
   }
   // The floodlit runs are the only dark place. The practice slope and the rider screens keep their daylight.
-  let night = false, inside = false;
-  function sky() { const on = mode === 'ride' && mountain.night, hall = mode === 'ride' && mountain.hall; if (on === night && hall === inside) return; night = on; scene.userData.night = !!on; inside = hall; light.night(!!on, hall); far.night(on); far.visible = !hall; puff.material.color.set(on ? '#dfe4ee' : '#ffffff'); clouds.colour(on ? '#aeb8cc' : '#ffffff'); track.material.color.set(on ? '#aab4ca' : '#ffffff'); }
+  let night = 0, aired = ''; const flakes = makeSnowfall(scene), hue = new THREE.Color();
+  const wallClock = () => reel ? (reelAir?.at || 0) + reel.t : Date.now() / 1000;
+  function sky() {
+    const ride = mode === 'ride', a = ride ? sked() : CLEAR, hall = ride && !!mountain.hall, on = ride && mountain.night, key = [a.time, a.sky, on, hall, ride, mountain.see].join();
+    if (key === aired && a.sky !== 'change') return; const fresh = key !== aired; aired = key; night = on;
+    // Daylight on a floodlit trail that nobody has asked to be anything else is still its own night.
+    const o = now_ = airAt({ time: on ? 'night' : a.time === 'own' || a.time === 'night' ? 'day' : a.time, sky: hall ? 'blue' : a.sky }, wallClock(), ride ? mountain.see : 620);
+    if (fresh) SUN.set(...o.sun).normalize();
+    scene.userData.night = !!on || o.cover > .5; light.air(o, hall, o.see); far.air(o, on, ride && mountain.north, ride && !on); far.visible = !hall;
+    // Powder, spray and tracks are not lit by the lamps, so they get the light of the hour here.
+    const k = on ? [.874, .894, .933] : o.time === 'evening' ? [1, .86, .80] : o.time === 'morning' ? [1, .96, .92] : [1, 1, 1], put = (c, v) => c.setRGB(...v, THREE.SRGBColorSpace);
+    put(puff.material.color, k); put(track.material.color, on ? [.667, .706, .792] : k); holes.material.color.set(on ? '#3c465e' : '#7688a8'); clouds.colour(on ? '#aeb8cc' : put(hue, k));
+  }
+  // The mountain is only built again when it goes from day to night or back: the floodlights and the light on the snow are part of it.
+  function settle(show = !running) {
+    if (!mountain.hall && darkness(sked(), course) !== mountain.dark) { goMountain(where, course); if (mode === 'ride') mountain.build(P.s - 60, P.s + 130); }
+    if (show && me) once();
+  }
+  // Snow in the air, for the picture `cam` is about to take. `real` is 0 when the camera has just jumped.
+  const snowing = (cam, real, tall = canvas.clientHeight) => flakes.show(cam, mode === 'ride' && !mountain.hall && now_ ? now_.fall : 0, FLAKES[step], now_?.flakes, real, tall);
   const mine = { get last() { return lastMark; }, set last(v) { lastMark = v; } };
   function mark(p = P, r = me, own = mine) {
     if (trench(p, r, own) || p.surface !== 'snow' || p.v < .4) { own.last = null; return; }
@@ -210,7 +232,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
      name, and the hill ahead becomes that trail. Everything up to there is the same, so your speed, points and recording go on. */
   const ASK=170;
   function goMountain(name,made){
-    where=name;turn=null;turns=turnsOf(name);const shown=mountain.group.visible;mountain.dispose();course=made||makeCourse(wayOf(name));mountain=scenery(course);mountain.group.visible=shown;scene.add(mountain.group);scene.fog.far=mountain.see;
+    where=name;turn=null;turns=turnsOf(name);const shown=mountain.group.visible;mountain.dispose();course=made||makeCourse(wayOf(name));mountain=scenery(course);mountain.group.visible=shown;scene.add(mountain.group);aired='';
   }
   /* In free roam the lifts run. Stop where one loads and you can ride it up: it asks the same way a turn-off does. */
   let boarding=0, stood=null; // the lift you are getting on, and where you last dropped in
@@ -260,13 +282,15 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(!s||s.course!==course)reel.seats.set(x,s={course,me:makePlayer(x.me),bots:x.bots.map(makePlayer),crew:makeCrew(x,course)});
     Object.assign(reel,{x,me:s.me,bots:s.bots,crew:s.crew,post:-1,owed:0,was:null});
   }
+  // The weather a run was ridden in.
+  const airOf=x=>({...cleanAir(x.air),at:x.air?.at||0});
   function swapRun(x){
     const r=reel;if(r.x===x)return false;
-    compare(null);quiet=true;
+    compare(null);quiet=true;reelAir=airOf(x);
     try{
       if(x.run!==where){reel=null;api.setRun(x.run,r.seats.get(r.parts.find(y=>y.run===x.run&&r.seats.has(y)))?.course);reel=r;}
       if(JSON.stringify(x.rider)!==JSON.stringify(r.x.rider))api.setMe({ ...x.rider, handy: true });
-      clean();thread(x);
+      clean();thread(x);settle(false);
     }finally{reel=r;quiet=false;}
     return true;
   }
@@ -302,6 +326,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     ghost.last=time;
   }
   function rerun(f){
+    reel.t=f.src;
     const dt=f.dt;
     if(f.shot&&f.shot!==worn){const now=ACTIONCAM.clean(f.shot);worn=f.shot;if(JSON.stringify(now)!==JSON.stringify(action)){action=now;f.cut=true;lens();}}
     if(f.cam!==view){view=f.cam;lens();f.cut=true;}
@@ -456,7 +481,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(f){if(!f.cut)slowed=Math.min(1,dt/span);}else slowed=rate;
     const half=course.half(p.s), pass=(s,x,reach)=>{const a=s-p.s,b=x-p.x,d=Math.hypot(a,b,p.y-course.height(p.s,p.x));return {near:Math.max(0,1-d/reach)**2,pan:-b/(Math.abs(b)+Math.abs(a)*.6+2)};};
     const loudest=list=>list.reduce((a,b)=>b.near>(a?.near||0)?b:a,null), indoor=!!course.decor.indoor;
-    hear(p,{rate:slowed,cut:!!f?.cut||turned,indoor,inside,down:p.s/course.finish,off:Math.abs(p.x)-half,soft:course.snow(p.s,p.x),
+    hear(p,{rate:slowed,cut:!!f?.cut||turned,indoor,inside,storm:indoor||!now_?0:now_.wind-1,down:p.s/course.finish,off:Math.abs(p.x)-half,soft:course.snow(p.s,p.x),
       lift:indoor||p.s>course.finish+14?null:pass(6+Math.round((p.s-6)/56)*56,-half-9.5,48),
       gun:loudest(course.decor.guns.map(s=>pass(s,course.half(s)+3.2,34))),
       other:loudest([...bots,...friends.values()].filter(b=>b.r?.root.visible&&b.p.surface==='snow'&&b.p.v>1).map(b=>{const o=pass(b.p.s,b.p.x,22);o.near*=Math.min(1,b.p.v/12)*(.5+Math.abs(b.p.edge)+b.p.brake);return o;}))});
@@ -477,7 +502,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // The wind on the hill and the snow about your legs, for the clothes. Indoors the air is still.
   const outside = { wind: new THREE.Vector3(), snow: null }; let weather = 0;
   function drift(dt) {
-    weather += dt; if (mode === 'ride' && mountain.hall) outside.wind.set(0, 0, 0); else breeze(weather, outside.wind); outside.snow = mode === 'ride' ? snowAt : null;
+    weather += dt; const open = mode === 'ride' && !mountain.hall; if (mode === 'ride' && mountain.hall) outside.wind.set(0, 0, 0); else breeze(weather, outside.wind);
+    // How hard it snows, 0 to 1. In a storm the same breeze blows harder.
+    outside.fall = open && now_ ? now_.fall : 0; if (open && now_) outside.wind.multiplyScalar(now_.wind); if (outside.fall) flakes.step(dt, outside.wind, outside.fall); outside.snow = mode === 'ride' ? snowAt : null;
     clouds.step(dt);
     for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; const soft = q[5] || pk[i * 3] > .5, drag = Math.exp(-(soft ? 3.2 : .7) * dt); q[0] *= drag; q[2] *= drag; q[1] = q[1] * drag - (q[5] ? -.35 : soft ? 4 : 9.8) * dt; if (soft) pk[i * 3] += dt * 1.6; pk[i * 3 + 1] = Math.min(1, q[3] * (soft ? 1.5 : 5)) * (soft ? q[4] : .95); pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = pgm.attributes.grain.needsUpdate = true;
   }
@@ -485,7 +512,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const split = makeSplit({ gl, scene, canvas, P, me: () => me, course: () => course, mountain: () => mountain, lane: () => course.decor.indoor ? indoorLane : 0, fit, snowAt, effects, breathe, mark, drift, outside: () => outside, running: () => running, gated: () => gate,
     steady: () => calm ?? reduced.matches, shake: () => shaking, company: (dt, gap) => company(dt, gap, false).filter(f => f.here), hear: (p, real, dt, turned, inside) => { if (running && real > 0) listen(null, real, dt, p, turned, inside); },
     rider: o => { const r = addRider(o); r.root.visible = true; return r; },
-    surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); far.position.copy(c.position); sky(); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); RICH.near.value = 0; } });
+    surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); far.position.copy(c.position); sky(); snowing(c, dt, canvas.clientHeight / (split.count > 2 ? 2 : 1)); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); RICH.near.value = 0; } });
   // One picture, `real` seconds after the last one. Saving a video calls this directly, as fast as the device can draw.
   function draw(real) {
     let stuck = false, dressedAt = -1; const span = real; let dt = real * speed * (rest ? LINGER : 1); const f = reel?.on.step(real); if (f && reel.parts) cutTo(f); if (f) dt = real = f.dt; clock += dt;
@@ -571,10 +598,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if (!still || f) { if (dressedAt !== clock || !handView()) me.cloth(dt, outside); if (!stuck) me.stick(dt, mode === 'ride' ? snowAt : null); stuck = false; if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r?.root.visible && b.r.cloth(dt, outside)); }
     // Water on your goggles, and the glove that wipes them.
     lensWet=null;
-    if(watery&&wear&&firstView()&&!split.on){if(f?.cut)wet.reset();lensWet=wet.step(f||running&&!gate?dt:0,P,{near:me.wiper(cam),auto:selfWipe&&eased<2,calm:still||(calm??reduced.matches)});me.wipeLens(cam,lensWet.hand,lensWet.k,lensWet.x);}
+    if(watery&&wear&&firstView()&&!split.on){if(f?.cut)wet.reset();lensWet=wet.step(f||running&&!gate?dt:0,P,{fall:outside.fall||0,near:me.wiper(cam),auto:selfWipe&&eased<2,calm:still||(calm??reduced.matches)});me.wipeLens(cam,lensWet.hand,lensWet.k,lensWet.x);}
     if(mode==='ride'&&me&&!split.on){const b=breathe(f||running?dt:0,P,me,!firstView());if(lensWet)lensWet.breath=b;}
 
-    sky(); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead));
+    sky(); snowing(cam, cut ? 0 : real); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead));
     solid.follow(mountain.group, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].firs : 0); RICH.fine.value = STEPS[step].rich ? 1 : 0;
     { const d = me && mode === 'ride' && !firstView() ? me.root.position.distanceTo(cam.position) - .6 : 0; RICH.clear.value = d > 1 && d < 14 ? d : 0; }
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
@@ -645,7 +672,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     shot(o) { if (o) { if (o.action) this.action(o.action); if (o.view) this.view(o.view); } return { view: rest?.was || view, action: { ...action } }; },
     action(o) { if (o) { action = ACTIONCAM.clean(o); snap = true; lens(); if (!running && me && view === 'action') once(); } return { ...action }; },
     // Start or stop recording the line. What was recorded goes to `taped`, or nothing if it was too short to keep.
-    record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) tape = makeTape({ run: where, rider: structuredClone(me.o) }, bots.length); return 0; },
+    record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) tape = makeTape({ run: where, rider: structuredClone(me.o), air: { ...air, at: Date.now() / 1000 } }, bots.length); return 0; },
     /* Play a take back. `on.step(seconds)` says what to show next: {src, dt, cut, cam, look, size, filmer, shot, film}, where `shot` is the action camera's settings
        and `film` is {grade, soft}. Gives back the tricks in the take. `film(null)` puts the live ride back. */
     compare,
@@ -662,15 +689,15 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     film(take, on) {
       this.rest(false); compare(null);
       if (!take) {
-        if (!reel) return; const { live, was, set } = reel; reel = self = null; forced = worn = null; action = set;
+        if (!reel) return; const { live, was, set } = reel; reel = self = reelAir = null; forced = worn = null; action = set;
         bots.forEach((b, i) => { b.p = live.bots[i]; }); if (where !== live.run) this.setRun(live.run); else { Object.assign(P, live.P); P.runners = live.P.runners; mountain.build(P.s - 60, P.s + 130); }
-        left?.removeFromParent(); left = null; view = was; lens(); gaze.a = gaze.e = 0; snap = true; wipe(); size(); return;
+        left?.removeFromParent(); left = null; settle(false); view = was; lens(); gaze.a = gaze.e = 0; snap = true; wipe(); size(); return;
       }
       if (this.record() !== null) endTape();
       const live = reel?.live || { run: where, P: { ...P, runners: P.runners.map(r => ({ ...r })), holds: { ...P.holds } }, bots: bots.map(b => b.p) }, was = reel?.was || view, set = reel?.set || action;
-      const parts = take.parts || null, x = parts ? parts[0] : take; reel = null; mode = 'ride'; if (x.run !== where) this.setRun(x.run); else this.ride();
+      const parts = take.parts || null, x = parts ? parts[0] : take; reel = null; reelAir = airOf(x); mode = 'ride'; if (x.run !== where) this.setRun(x.run); else this.ride();
       this.setMe({ ...x.rider, handy: true }); clean();
-      reel = { live, was, set, on, parts, seats: new Map() }; thread(x); size();
+      reel = { live, was, set, on, parts, seats: new Map(), t: 0 }; thread(x); settle(false); size();
       return parts ? parts.flatMap(p => p.tricks.map(k => ({ ...k, off: k.off + p.base, land: k.land + p.base, best: k.best + p.base }))) : reel.crew.tricks;
     },
     /* Hold the moment and let the camera drift round it, or stop. {x, y} is where the rider should be, off the middle. */
@@ -749,7 +776,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       mountain.build(P.s-60,P.s+130);split.line();this.ride();
     },
-    alone(on){solo=!!on;if(!on)P.taught=undefined;},
+    hall:()=>!!mountain.hall,
+    alone(on){if(!on)P.taught=undefined;if(solo!==!!on){solo=!!on;settle();}},
+    // {time, sky} from weather.js. Gives back what is picked and what it is like right now.
+    weather(o){if(o){air=cleanAir({...air,...o});settle();}return {...air,now:now_};},
     split, tellSeat(i,away){return pack(split.stats(i),course,wall(),away);},
     /* Ghosts. `ghosts.js` calls these. `ghosts(list)` says which lines to show, `ghostLine` makes a take into a file to share,
        and `rideGhost` puts you where that ghost dropped in. */
@@ -842,7 +872,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     photo.aspect = w / h; const p = STILL.frame(photo, me, part, phase, target, floor, (a, b) => { ray.set(a, b.clone().sub(a).normalize()); ray.far = a.distanceTo(b); return !!demo.g && ray.intersectObject(demo.g, true).length > 0; });
     p.soles = me.soles(); p.snow = new THREE.Vector3(0, 1, 0).transformDirection(hill.matrixWorld);
     const gap = p.hands.map(v => p.feet.map(f => v.distanceTo(f))), best = Math.min(...gap.flat()); p.held = phase === 'grab' ? gap.findIndex(g => g.includes(best)) : -1; p.heldFoot = p.held < 0 ? 0 : gap[p.held].indexOf(best);
-    me.root.getWorldPosition(feet); sky(); light.follow(feet); far.position.copy(photo.position); puff.visible = false;
+    me.root.getWorldPosition(feet); sky(); light.follow(feet); far.position.copy(photo.position); flakes.mesh.visible = false; puff.visible = false;
     gl.setViewport(0, 0, w / pr, h / pr); gl.render(scene, photo);
     to.width = w; to.height = h; const g = to.getContext('2d'); g.drawImage(canvas, 0, full.y - h, w, h, 0, 0, w, h);
     STILL.draw(g, w, h, photo, me, p, part, phase, target, Math.sign(o.yaw - turned) || 1);
