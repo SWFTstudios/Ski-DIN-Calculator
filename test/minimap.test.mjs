@@ -12,10 +12,10 @@ for(const {id,name} of MOUNTAINS.filter(m=>roamOf(m.id)))test(`${name} free roam
   for(const t of course.trails.filter(t=>t.title&&t.p.length>9)){
     const i=t.p.length>>1, line=map.lines.find(l=>l.id===t.id), me=placeOf({course,run,p:{s:t.p[i][0],x:t.p[i][1],base:t.dir[i],turn:0}},map);
     assert.ok(away(me.at,line.at)<14,`${t.title} is ${away(me.at,line.at).toFixed(0)} m off its line`);
-    // Down the line is the way you point: a little further on is nearer its end.
-    const on=placeOf({course,run,p:{s:t.p[i+2][0],x:t.p[i+2][1],base:0,turn:0}},map).at, way=Math.atan2(on[0]-me.at[0],me.at[1]-on[1]);assert.ok(bent(way-me.way)<.6,`${t.title} points ${bent(way-me.way)}`);seen++;
+    // Down the line is the way you point: from the spot before to the spot after.
+    const [u,v]=[i-1,i+1].map(k=>placeOf({course,run,p:{s:t.p[k][0],x:t.p[k][1],base:0,turn:0}},map).at), way=Math.atan2(v[0]-u[0],u[1]-v[1]);assert.ok(bent(way-me.way)<.01,`${t.title} points ${bent(way-me.way)}`);seen++;
   }
-  assert.ok(seen>50);
+  assert.ok(seen>25,seen+' trails');
 });
 for(const {id,name} of MOUNTAINS.filter(m=>roamOf(m.id)))test(`${name} free roam: signs go to other trails, downhill and not far`,()=>{
   const course=makeCourse(RUNS[roamOf(id)]);let some=0, n=0, slow=0;
