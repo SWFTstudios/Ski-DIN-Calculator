@@ -1,5 +1,6 @@
 /* Cameras for Free Ride: first person, near, middle and far. The action camera is in actionview.js. `look` is where you are turning your eyes with the
    arrows or the mouse: a is left and right, e is up and down. */
+import {over} from './moves.js';
 import * as T from './vendor/three-0.170.0.module.min.js';
 import {REACH,front} from './neck.js';
 import {shake} from './headcam.js';
@@ -154,6 +155,11 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
     lift=clamp(lift,0,T.MathUtils.lerp(.12,.07,behind)*r.H);mem.lift=ease(mem.lift??lift,lift,10,dt);cam.position.addScaledVector(to.set(0,1,0).applyQuaternion(eye),mem.lift);cam.rotateX(-.6*mem.lift*behind);}
   r.clear(cam.position,ROOM);
   r.inside(true); // Keep the same mask through switch, including during replay cuts.
+  // Going down, the world tips with you, about half of what it really does so nobody feels sick, and your eyes stay out of the snow.
+  if(p.tumble>0||p.seat>0){
+    const o=over(p);if(!steady&&o){cam.rotateX(-.55*Math.sin(o));cam.rotateZ(.4*p.fallSide*Math.sin(o*.5)**2);}
+    cam.position.y=Math.max(cam.position.y,course.height(p.s,p.x)+(course.snow(p.s,p.x)>.5?.44:.22));
+  }
   if(!steady){
     cam.position.y+=p.ripple*.42;
     cam.rotateZ(clamp(p.runners[0].y-p.runners[1].y,-.02,.02)*.19);
