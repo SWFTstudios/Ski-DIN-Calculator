@@ -11,14 +11,17 @@ const clamp=T.MathUtils.clamp, ease=(v,to,k,dt)=>v+(to-v)*(1-Math.exp(-k*dt));
 const SHOT={near:[3.5,1.35,4,1.1,17,54], mid:[6,2.15,5,1.15,10,48], far:[11.5,4.3,7,1,9,46]};
 
 export function makeLook(){
-  const look={a:0,e:0,x:0,y:0,idle:9};
-  look.turn=(da,de,eye)=>{look.a+=da;look.e+=de;look.idle=0;look.limit(eye);};
+  const look={a:0,e:0,x:0,y:0,idle:9,home:false};
+  look.turn=(da,de,eye)=>{look.a+=da;look.e+=de;look.idle=0;look.home=false;look.limit(eye);};
+  // A mouse or finger dragged this many pixels.
+  look.swipe=(dx,dy,eye,foot,k=1)=>look.turn(dx*(eye?.004:-.006)*k,dy*(eye?.004:.005)*k,eye&&!foot);
   look.limit=(eye,foot)=>{if(eye&&!foot)look.a=clamp(look.a,-1.75,1.75);look.e=clamp(look.e,eye?-1:-.32,eye?.8:.95);};
   look.step=(dt,p,eye)=>{
     dt=Math.max(0,dt);
     if(look.x||look.y)look.turn(-look.x*(eye?2.6:2)*dt,look.y*1.1*dt,eye&&!p.foot);
     else look.idle+=dt;
     look.limit(eye,p.foot);
+    if(look.home){look.a=ease(look.a,0,9,dt);look.e=ease(look.e,0,9,dt);if(Math.abs(look.a)+Math.abs(look.e)<.01){look.a=look.e=0;look.home=false;}}
     if(Math.abs(look.a)>Math.PI)look.a-=Math.sign(look.a)*2*Math.PI;
     // Riding, the eyes come back to the line by themselves. Standing or walking, they stay where you put them.
     if(!p.foot&&!look.drag&&p.v>1.5&&look.idle>(eye?.12:.8)){look.a=ease(look.a,0,eye?6:3,dt);look.e=ease(look.e,0,eye?6:3,dt);}

@@ -3,17 +3,19 @@
    the same wifi, which is quicker. No DOM in here. */
 const LINK=(()=>{
   const SIZE=12, byte=v=>Math.round(Math.max(-1,Math.min(1,v||0))*127);
+  // tx, ty: how far a finger has slid on the camera pad altogether, in pixels; turn, is it down. A total, so a lost packet costs nothing.
   // s: x, y the steering thumb; hx, hy the pop thumb; held, is it down; taps, how often it has come down; lost, the phone took the touch away
   function pack(n,s){
     const a=new DataView(new ArrayBuffer(SIZE));
     a.setUint16(0,n&65535);a.setInt8(2,byte(s.x));a.setInt8(3,byte(s.y));a.setInt8(4,byte(s.hx));a.setInt8(5,byte(s.hy));
-    a.setUint8(6,s.taps&255);a.setUint8(7,(s.held?1:0)|(s.lost?2:0));
+    a.setUint8(6,s.taps&255);a.setUint8(7,(s.held?1:0)|(s.lost?2:0)|(s.turn?4:0));
+    a.setInt16(8,Math.round((s.tx||0)*4)<<16>>16);a.setInt16(10,Math.round((s.ty||0)*4)<<16>>16);
     return a.buffer;
   }
   function open(b){
     if(!(b instanceof ArrayBuffer)||b.byteLength!==SIZE)return null;
     const a=new DataView(b), at=i=>Math.max(-1,a.getInt8(i)/127), f=a.getUint8(7);
-    return {n:a.getUint16(0),x:at(2),y:at(3),hx:at(4),hy:at(5),taps:a.getUint8(6),held:!!(f&1),lost:!!(f&2)};
+    return {n:a.getUint16(0),x:at(2),y:at(3),hx:at(4),hy:at(5),taps:a.getUint8(6),held:!!(f&1),lost:!!(f&2),turn:!!(f&4),tx:a.getInt16(8)/4,ty:a.getInt16(10)/4};
   }
   /* Turns those into the calls a touch pad makes. `act` is one rider's hands. Taps are counted, so a quick one that came and went between two frames still pops. */
   const QUIET=1.5; // seconds without a word before the thumbs count as lifted
@@ -37,6 +39,24 @@ const LINK=(()=>{
         if(n||!held)return;
         if(!now.held){if(now.lost){act.cancel();held=false;}else lift();}
         else if(now.hx!==hx||now.hy!==hy)act.load(hx=now.hx,hy=now.hy);
+      }
+    };
+  }
+  /* The camera pad. `turn(dx, dy, held)` gets how far the finger slid, in pixels, spread over a few frames so the view glides between packets. */
+  function swipes(turn){
+    let last=null, x=0, y=0, held=false, told=false, age=0;
+    const wrap=v=>(v*4<<16>>16)/4;
+    return {
+      hear(s){
+        if(!s)return;
+        if(last){const ahead=s.n-last.n&65535;if(!ahead||ahead>32767)return;const dx=wrap(s.tx-last.tx), dy=wrap(s.ty-last.ty);if(Math.abs(dx)<3000&&Math.abs(dy)<3000){x+=dx;y+=dy;}}
+        last=s;held=s.turn;age=0;
+      },
+      forget(){last=null;x=y=0;held=false;if(told){told=false;turn(0,0,false);}},
+      step(dt){
+        if(held&&(age+=dt)>QUIET)held=false;
+        if(!x&&!y&&held===told)return;
+        const k=Math.abs(x)+Math.abs(y)<.5?1:1-Math.exp(-dt*35), dx=x*k, dy=y*k;x-=dx;y-=dy;told=held;turn(dx,dy,held);
       }
     };
   }
@@ -88,6 +108,6 @@ const LINK=(()=>{
     const r=await fetch('/api/room',{method:'POST'});if(!r.ok)throw r.status;
     s={code:(await r.json()).code,key:key()};try{sessionStorage.setItem(SAVED,JSON.stringify(s));}catch{}return s;
   }
-  return {SIZE,pack,open,hands,can,call,answer,tidy,good,key,wire,room,forget};
+  return {SIZE,pack,open,hands,swipes,can,call,answer,tidy,good,key,wire,room,forget};
 })();
 if(typeof module!=='undefined')module.exports={LINK};
