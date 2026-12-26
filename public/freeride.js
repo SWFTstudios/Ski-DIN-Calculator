@@ -1347,7 +1347,7 @@ export function animateRide(p,r,course){course?.at?.(p);
     // Hard boots don't bend, so you roll from heel to toe, rock over the standing foot and let the arms swing against the legs.
     const roll=legs.map(l=>l.tip*go*(1-.5*wade)), idle=(1-go)*(1-over), reach=Math.min(G.reach,.27*r.H)*go, deep=PLUNGE*wade*(1-(put?.w||0)), stance=.06*(1-go);
     // Each boot stands on its own bit of hill: higher or lower than the middle of you, and tipped the way the snow is there.
-    const cy=Math.cos(p.yaw), sy=Math.sin(p.yaw), apart=.13*r.H/1.75, hill=(z,x)=>course?.height?clamp(course.height(p.s+z*cy-x*sy,p.x+z*sy+x*cy)-p.y,-.5,.5):0;
+    const cy=Math.cos(p.yaw+(p.base||0)), sy=Math.sin(p.yaw+(p.base||0)), apart=.13*r.H/1.75, hill=(z,x)=>course?.height?clamp(course.height(p.s+z*cy-x*sy,p.x+z*sy+x*cy)-p.y,-.5,.5):0;
     const along=clamp((hill(.2,0)-hill(-.2,0))/.4,-.7,.7), across=clamp((hill(0,.2)-hill(0,-.2))/.4,-.7,.7), ground=air_?0:1;
     const footZ=legs.map((l,i)=>l.z*reach+(i?-1:1)*stance*.4);
     const foot={foot:true,crouch:p.flex+b+.1*Math.abs(step)+.14*march+.62*dip,arms:.1+b+.12*run*go+.42*march+.5*clamp(air_*4,0,1),wide:.45+.5*wade,haul:p.haul?1-over:null,skate:.32,footZ,pitch:roll.map((a,i)=>a-ground*Math.atan(along)*(1-.6*legs[i].up*go)),cant:Math.atan(across)*ground,march:go,
