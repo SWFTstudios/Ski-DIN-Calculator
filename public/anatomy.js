@@ -1,4 +1,4 @@
-/* The rider's body under the clothes: neck, trunk, arms and legs with real muscles, always in a plain base layer. Sculpted by tools/body/sculpt.mjs on the same
+/* The rider's body under the clothes: neck, trunk, arms and legs, always in a plain base layer. Made by tools/body/human.mjs from a real human figure, on the same
    bones the clothes are cut on; shape.js then moves both onto the rider's own skeleton and shape, so the clothes keep sitting on it.
    Sizes are in body heights until a rider's height is put in. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
@@ -11,7 +11,7 @@ export const SLEEVE = .62; // where a T-shirt ends: this far down the upper arm
 /* The body at the size the clothes are cut to: H is the height, g the build. `worn` says what is on over it: { top, sleeve: how far down the arm it goes }.
    Wherever something is worn the body draws in a little, so it never shows through a fold. A bare forearm, neck or wrist keeps its true size. */
 export function cutBody(H, g, worn = {}, lite) {
-  const { a, scale } = piece('body'), k = lite ? 'lite_' : '', P = a[k + 'position'][0], N = a[k + 'normal'][0], F = a[k + 'wear'][0], n = P.length / 3, w = Math.sqrt(g), fat = mix(1, w, .7), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), wear = new Float32Array(n * 3);
+  const { a, scale } = piece('body'), k = lite && a.lite_position ? 'lite_' : '', P = a[k + 'position'][0], N = a[k + 'normal'][0], F = a[k + 'wear'][0], n = P.length / 3, w = Math.sqrt(g), fat = mix(1, w, .7), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), wear = new Float32Array(n * 3);
   const B = a[k + 'bone'][0], S = a[k + 'share'][0], sl = Math.sin(SPLAY), cl = Math.cos(SPLAY), sa = Math.sin(ARM), ca = Math.cos(ARM);
   for (let i = 0; i < n; i++) {
     let x = P[i * 3] * scale; const y = P[i * 3 + 1] * scale, z = P[i * 3 + 2] * scale, side = x < 0 ? -1 : 1; x *= side; wear[i * 3] = F[i * 2] / 6000; wear[i * 3 + 1] = F[i * 2 + 1] / 60000;
@@ -66,10 +66,10 @@ diffuseColor.rgb=mix(worn_,flesh_,skin_);`)
 /* The same body as a few rounded limbs, for cloth to rest on. Each has a bone, two ends in that bone's own space, and the half width (side to side) and half depth
    (front to back) at each end, in metres. They sit just inside the skin and follow every body setting. `s`: the part settings from figure(). */
 const LIMBS = [
-  [0, [0, -.03, -.004], [.0, .03, -.002], [.083, .058], [.074, .054]], [0, [.042, -.034, -.03], [.042, -.03, -.028], [.04, .034], [.04, .034]], // hips and seat
-  [10, [0, 0, 0], [0, .06, 0], [.07, .049], [.07, .048]], [11, [0, .01, -.004], [0, .07, -.005], [.074, .053], [.081, .056]], [1, [0, .19, -.006], [0, .235, -.008], [.083, .057], [.083, .046]], [1, [.02, .3, -.014], [.1, .272, -.006], [.016, .018], [.018, .02]], [1, [0, .29, -.01], [0, .35, 0], [.033, .034], [.03, .031]],
-  [2, [0, 0, 0], [0, -.12, 0], [.045, .048], [.043, .045]], [2, [0, -.12, 0], [0, -.235, 0], [.043, .045], [.029, .03]], [4, [0, 0, 0], [0, -.075, -.005], [.029, .03], [.031, .033]], [4, [0, -.075, -.005], [0, -.23, -.002], [.031, .033], [.017, .02]],
-  [6, [0, 0, 0], [0, -.09, 0], [.028, .031], [.024, .028]], [6, [0, -.09, 0], [0, -.175, 0], [.024, .028], [.019, .02]], [8, [0, 0, 0], [0, -.04, 0], [.02, .02], [.02, .022]], [8, [0, -.04, 0], [0, -.145, 0], [.02, .022], [.0098, .0138]]
+  [0, [0, -.03, -.004], [.0, .03, .002], [.086, .058], [.075, .058]], [0, [.042, -.034, -.024], [.042, -.03, -.022], [.042, .036], [.042, .036]], // hips and seat
+  [10, [0, 0, .004], [0, .06, .01], [.073, .057], [.067, .05]], [11, [0, .01, .009], [0, .07, .005], [.068, .053], [.08, .058]], [1, [0, .19, .005], [0, .235, .002], [.084, .059], [.084, .053]], [1, [.02, .3, -.006], [.1, .266, -.006], [.018, .022], [.022, .034]], [1, [0, .29, -.005], [0, .35, .002], [.036, .036], [.034, .03]],
+  [2, [0, 0, -.008], [-.006, -.12, .008], [.045, .05], [.045, .047]], [2, [-.006, -.12, .008], [-.003, -.235, -.002], [.045, .047], [.031, .035]], [4, [-.003, 0, -.002], [.004, -.075, -.014], [.031, .035], [.031, .033]], [4, [.004, -.075, -.014], [.002, -.23, 0], [.031, .033], [.016, .026]],
+  [6, [.002, 0, -.001], [-.003, -.09, 0], [.026, .036], [.025, .028]], [6, [-.003, -.09, 0], [0, -.175, .004], [.025, .028], [.021, .021]], [8, [0, 0, .004], [0, -.04, .002], [.021, .021], [.02, .021]], [8, [0, -.04, .002], [0, -.145, 0], [.02, .021], [.0098, .0138]]
 ];
 export function limbsOf({ H, g, s }, L) {
   const w = Math.sqrt(g), fat = mix(1, w, .7), k = { spine: L.torso / (CUT.torso * H), 2: L.thigh / (CUT.thigh * H), 4: L.shin / (CUT.shin * H), 6: L.up / (CUT.up * H), 8: L.fore / (CUT.fore * H) };
