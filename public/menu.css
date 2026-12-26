@@ -27,6 +27,7 @@
 .menuPage ol{display:grid;gap:12px;counter-reset:step}.menuPage li{position:relative;padding-left:32px;counter-increment:step}.menuPage li::before{content:counter(step);position:absolute;left:4px;font-weight:700;color:var(--hot)}
 .menuPage details{margin-top:-18px;padding:0 0 4px}.menuPage details:first-of-type{border-top:0}.menuPage details p{padding-bottom:12px}
 .pauseMenu.inPage .menuHome{display:none}.pauseMenu.inPage .menuPage{display:grid}.pauseMenu.inPage #menuBack{display:block}
+.pauseMenu .shaker{display:grid;gap:2px;font-size:15px;font-weight:600}.pauseMenu .shaker span{display:flex;justify-content:space-between}.pauseMenu .shaker output{color:var(--soft);font-variant-numeric:tabular-nums}.pauseMenu .shaker input{width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;accent-color:var(--go)}
 .choice legend{font-size:15px;font-weight:600;margin-bottom:6px}
 .choice>div{display:flex;flex-wrap:wrap;gap:6px}
 .choice button{flex:1 1 auto;min-width:84px;min-height:46px;padding:6px 12px;font-size:15px}

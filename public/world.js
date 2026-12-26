@@ -4,7 +4,7 @@ import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,NEARBY,stopAngle,wield} from './freeride.js';
-import {VIEWS,makeLook,makeFollower,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
+import {VIEWS,makeLook,makeFollower,makeHand,strength,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,aimSelf,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCrew,CREW as POSTED} from './crew.js';
 const CREW=[...POSTED,'follow'];
@@ -29,7 +29,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   let action=ACTIONCAM.clean(), rate=1;
   const renderLens=makeLens(gl), reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let solo=false;
-  let calm, roll=0, cut=false, wear=true;
+  let calm, shaking, handT=0, roll=0, cut=false, wear=true;
   // Who moves with you in the picture: you, then the nearest robots.
   const lean=(p,up=new THREE.Vector3())=>up.set(0,1,p.surface==='air'?0:-p.grade).normalize();
   const riding=()=>[{r:me,p:P},...[...bots,...friends.values()].filter(b=>b.r.root.visible).sort((a,b)=>Math.abs(a.p.s-P.s)-Math.abs(b.p.s-P.s))].slice(0,4).map(b=>({r:b.r,air:b.p.surface==='air',up:lean(b.p)}));
@@ -140,7 +140,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   /* ---------- state ---------- */
   let focus = '', lit = '', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
   let capture; let indoorLane=RUNS.bigsnow.lanes[0][1];const laneName=x=>RUNS.bigsnow.lanes.find(l=>l[1]===x)?.[0]||'Open slope'; const P = spawn(course,4,course.decor.indoor?indoorLane:0); P.startLine=course.decor.indoor?laneName(indoorLane):"Course"; let lastAir = 0;
-  let view = 'mid', left = null, hold = 0; /* how firmly a drag has hold of the camera: it eases in and out, so nothing jumps */ const gaze = makeLook(), follower = makeFollower(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye', actionView = () => mode === 'ride' && view === 'action', selfView = () => mode === 'ride' && view === 'self' && !!reel;
+  let view = 'mid', left = null, hold = 0; /* how firmly a drag has hold of the camera: it eases in and out, so nothing jumps */ const gaze = makeLook(), follower = makeFollower(), hand = makeHand(), mem = eyes(), firstView = () => mode === 'ride' && view === 'eye', actionView = () => mode === 'ride' && view === 'action', selfView = () => mode === 'ride' && view === 'self' && !!reel;
   const snowAt = (x, z) => mountain.ground(z, x - course.centre(z)); // the height of the snow at a spot in the world
   // Skis or board on your feet, on your shoulder, or lying in the snow where you left them.
   const slopeUp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), faceQ = new THREE.Quaternion();
@@ -380,7 +380,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   // Riders sharing this screen, each in their own pane (split.js).
   const split = makeSplit({ gl, scene, canvas, P, me: () => me, course: () => course, mountain: () => mountain, lane: () => course.decor.indoor ? indoorLane : 0, fit, snowAt, effects, mark, drift, running: () => running, gated: () => gate,
-    steady: () => calm ?? reduced.matches, company: (dt, gap) => company(dt, gap, false).filter(f => f.here), hear: (p, real, dt, turned, inside) => { if (running && real > 0) listen(null, real, dt, p, turned, inside); },
+    steady: () => calm ?? reduced.matches, shake: () => shaking, company: (dt, gap) => company(dt, gap, false).filter(f => f.here), hear: (p, real, dt, turned, inside) => { if (running && real > 0) listen(null, real, dt, p, turned, inside); },
     rider: o => { const r = addRider(o); r.root.visible = true; return r; },
     surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); far.position.copy(c.position); sky(); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); RICH.near.value = 0; } });
   // One picture, `real` seconds after the last one. Saving a video calls this directly, as fast as the device can draw.
@@ -389,6 +389,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if (!me) return;
     if (split.on && mode === 'ride' && !reel) { bots.forEach(b => { b.shown = b.r.root.visible = false; }); friends.forEach(f => { if (f.el) f.el.hidden = true; }); split.draw(real, running && !still ? dt : 0); pace(); return; }
     const tall = cam.aspect < .8, steady=calm??reduced.matches;
+    // The shake slider: a clip in the editor has its own, riding has one in the menu. Left alone, it is whatever suits the camera.
+    const asked=f?f.shake:shaking, set=asked===undefined?asked:strength(asked), much=set??(steady?0:1);
     if (mode === 'ride') {
       if (f) { rerun(f); friends.forEach(g => { g.r.root.visible = false; }); }
       else {
@@ -401,16 +403,16 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       const up=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0; lastAir+=(up-lastAir)*(1-Math.exp(-real*5));
       course.at?.(P); const x=me.root.position.x; let fov;
       if(selfView()&&!still){me.cloth(dt);dressedAt=clock;} // the camera is in your hand, so the arm has to be where it will be drawn
-      if(view==='eye'){firstPerson(cam,me,P,course,gaze,mem,real,steady);fov=(tall?96:80)+Math.min(1,P.v/24)*6;}
-      else if(view==='action'){aimAction(cam,me,P,course,action,actionMem,mem,gaze,running||f?dt:0,{cut:snap,calm:steady,ground:mountain.ground});fov=cam.fov;}
-      else if(selfView()){aimSelf(cam,me.stick(dt,snowAt),me,P,course,self||{},selfMem,dt,{cut:snap});fov=cam.fov;stuck=true;}
+      if(view==='eye'){firstPerson(cam,me,P,course,gaze,mem,real,steady,much);fov=(tall?96:80)+Math.min(1,P.v/24)*6;}
+      else if(view==='action'){aimAction(cam,me,P,course,action,actionMem,mem,gaze,running||f?dt:0,{cut:snap,calm:steady,ground:mountain.ground,much:set});fov=cam.fov;}
+      else if(selfView()){aimSelf(cam,me.stick(dt,snowAt),me,P,course,self||{},selfMem,dt,{cut:snap,much:set});fov=cam.fov;stuck=true;}
       else if(f&&CREW.includes(view)){
-        const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,calm:steady,filmer:f.filmer});
+        const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,much,filmer:f.filmer});
         if(c.post!==reel.post)snap=true;reel.post=c.post;gaze.track=null;roll=0;
         cam.position.set(...c.eye);cam.lookAt(...c.at);cam.rotateZ(c.roll);focal=c.far;
         fov=c.fov;if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
       }
-      else{if(view==='filmer'){if(snap)follower.reset();follower.step(real,P);}
+      else{if(snap){follower.reset();hand.reset();}follower.step(real,P,x);
         const c=chase(view,P,course,mountain.ground,x,lastAir,gaze,tall,steady,follower);
         // Carry the rig with the rider. Smooth only the relative camera motion,
         // otherwise at 20 m/s the skier can leave a side-on shot.
@@ -423,10 +425,12 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         if(view==='filmer')gaze.track={x,s:P.s,y:P.y,eye:c.eye[1]};
         else gaze.track=null;
         hold+=((gaze.drag?1:0)-hold)*(running?1-Math.exp(-real*7):1);
+        if(running&&!still)handT+=real;hand.lift(cam);
         aim(...c.eye,...c.at,snap?1:Math.max(hold,1-Math.exp(-real*c.k)));fov=c.fov;
         const bank=(P.rail?P.tip*.026:P.edge*.047)*(view==='near'?1:view==='mid'?.65:.3);
         roll+=(bank-roll)*(1-Math.exp(-Math.max(0,real)*6));
-        if(!steady)cam.rotateZ(roll+P.ripple*.12+(c.roll||0));
+        if(!steady)cam.rotateZ(roll+P.ripple*.12*much);
+        hand.step(cam,real,P,f?f.src:handT,{much,loose:steady?0:1-hold});
       }
       if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*(snap?1:1-Math.exp(-real*(view==='eye'?9:3)));cam.updateProjectionMatrix();}
       if(running&&span>0)listen(f,span,dt);
@@ -559,11 +563,12 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); }, haul() { if (mode === 'ride') haul(P); }, reach: NEARBY,
     capture(value){capture=value;},
     motion(value){calm=value;},
+    shake(...v){if(v.length)shaking=v[0];return shaking??((calm??reduced.matches)?0:1);},
     // The 360 camera pole: other hand, other hold or another length, without building the rider again.
     selfie(o){if(me?.o.selfie?.on&&o?.on)me.o.selfie={...me.o.selfie,...o};},
     // Look through your own goggles in first person, or without them.
     goggles(on){wear=!!on;if(!running&&me&&firstView())once();},
-    setMe(o) { calm=o.calm;const old = me; me = addRider(o); old && (old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
+    setMe(o) { calm=o.calm;shaking=o.shake;const old = me; me = addRider(o); old && (old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
       if (mode === 'demo') me.show(lit); lens(); if (!running) once(); },
     setBots(list) { bots = list.map((b, i) => { const o = { ...b, r: addRider({ ...b, lite: true }), wait: 3 + i * 5, bag: b.air }; o.p = start(o, 26 + i * 34, b.lane); o.p.v = 7; o.r.shadow.visible = false; return o; }); if (mode !== 'ride') bots.forEach(b => b.r.root.visible = b.r.shadow.visible = false); },
     ride() {

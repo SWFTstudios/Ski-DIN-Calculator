@@ -136,8 +136,10 @@ const EDIT={
     const c=e.clips[i];
     if(side==='from')c.from=Math.max(0,Math.min(c.to-EDIT.LEAST,src));else c.to=Math.min(length,Math.max(c.from+EDIT.LEAST,src));
   },
+  // How much the picture shakes: 0 not at all, 1 like someone good filming by hand, 2 wild. Until you move the slider it is what that camera does by itself.
+  shake:c=>c.shake??(c.cam==='action'?({off:1,on:.2}[c.shot?.stable]??.1):c.cam==='self'?+(c.self?.steady===false):1),
   // The same camera on every clip.
-  match(e,i){const {cam,look,size,shot,self,filmer,from}=e.clips[i];for(const c of e.clips){if(filmer&&c!==e.clips[i])c.filmer={...structuredClone(filmer),keys:[]};Object.assign(c,{cam,look:[...look],size});if(shot)c.shot=structuredClone(shot);
+  match(e,i){const {cam,look,size,shake,shot,self,filmer,from}=e.clips[i];for(const c of e.clips){if(shake===undefined)delete c.shake;else c.shake=shake;if(filmer&&c!==e.clips[i])c.filmer={...structuredClone(filmer),keys:[]};Object.assign(c,{cam,look:[...look],size});if(shot)c.shot=structuredClone(shot);
     if(self&&c!==e.clips[i])c.self={...structuredClone(self),keys:[SELFIE.key(c.from,self.keys.length>1?SELFIE.at(self,from):self.keys[0])]};}}, // keys belong to a moment, so another clip gets the framing and not the moves
   remove(e,i){if(e.clips.length<2)return false;e.clips.splice(i,1);return true;},
   copy(e,i){e.clips.splice(i+1,0,structuredClone(e.clips[i]));return true;},
@@ -240,7 +242,7 @@ function makeStudio(app){
   const film=pro=>({grade:edit.grade||(pro?'film':'natural'),soft:edit.soft??!!pro});
   const framed=(c,src)=>c.cam==='self'&&c.self?{...SELFIE.at(c.self,src),cam:c.self.cam,track:c.self.track,horizon:c.self.horizon,steady:c.self.steady}:null;
   function step(real){
-    if(pose){const p=pose, first=!p.on;p.on=true;p.t=first?p.t:Math.min(p.src,p.t+real);return {exporting:true,src:p.t,dt:first?0:real,cut:first,cam:p.cam,look:p.look,size:p.size,shot:p.cam==='action'?p.shot:null,self:framed(p,p.src),filmer:p.cam==='follow'?p.filmer:null,film:p.film||film(p.pro)};}
+    if(pose){const p=pose, first=!p.on;p.on=true;p.t=first?p.t:Math.min(p.src,p.t+real);return {exporting:true,src:p.t,dt:first?0:real,cut:first,cam:p.cam,look:p.look,size:p.size,shake:p.shake,shot:p.cam==='action'?p.shot:null,self:framed(p,p.src),filmer:p.cam==='follow'?p.filmer:null,film:p.film||film(p.pro)};}
     const was=here(), before=t;let jumped=cut;cut=false;
     if(playing||busy){
       if(loop&&!busy){
@@ -252,7 +254,7 @@ function makeStudio(app){
     const now=here(), c=edit.clips[now.i];
     if(now.i!==was.i&&(Math.abs(c.from-edit.clips[was.i].to)>.05||c.cam!==edit.clips[was.i].cam))jumped=true;
     const pace=EDIT.pace(c,now.src), dt=jumped||t<before?0:c.ramp&&now.i===was.i?Math.max(0,now.src-was.src):(t-before)*pace, {fps,turn}=EDIT.shutter(edit), open=busy?.slice?busy.slice*pace:turn*Math.min(dt,pace/fps);
-    return {open,exporting:!!busy,src:now.src,dt,cut:jumped,cam:c.cam,look:c.look,size:c.size||0,film:film(),shot:c.cam==='action'?c.shot:null,self:framed(c,now.src),filmer:c.cam==='follow'?c.filmer:null};
+    return {open,exporting:!!busy,src:now.src,dt,cut:jumped,cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,film:film(),shot:c.cam==='action'?c.shot:null,self:framed(c,now.src),filmer:c.cam==='follow'?c.filmer:null};
   }
   /* What is written on the picture. The same drawing goes on the preview and into the video. */
   function draw(g,w,h){
@@ -297,8 +299,9 @@ function makeStudio(app){
   const refresh=()=>{if(take&&W()&&!playing&&!busy&&!pose)W().shoot(0);};
   function go(to){endLoop();t=Math.min(total(),Math.max(0,to));cut=true;refresh();}
   function play(){if(busy)return;clearTimeout(tasting);if(t>=total()-.02&&speed>0){t=0;cut=true;}playing=true;W().run(true);buttons();}
-  let tasting=0;
-  function stop(){clearTimeout(tasting);playing=false;speed=1;W()?.run(false);buttons();line?.films();}
+  let tasting=0, showing=0;
+  const shaky=v=>+v?Math.round(v)+'%':'None';
+  function stop(){clearTimeout(tasting);clearTimeout(showing);playing=false;speed=1;W()?.run(false);buttons();line?.films();}
   // Play a second or so around a change, so you see at once what it does.
   function taste(from,secs){stop();t=Math.max(0,from);cut=true;play();tasting=setTimeout(stop,secs*1000);}
 
@@ -437,7 +440,7 @@ function makeStudio(app){
   const shuttle=way=>{const v=playing&&Math.sign(speed)===way?Math.max(-4,Math.min(4,speed*2)):way;if(!playing)play();speed=v;};
   const act={project:()=>keepProject(),
     play:()=>playing?stop():play(), undo:()=>step_(undo,redo), redo:()=>step_(redo,undo), prev:()=>jump(-1), next:()=>jump(1),
-    photo(){const {i,src}=here(), c=edit.clips[i];photo({src,cam:c.cam,look:c.look,size:c.size||0,shot:c.shot,self:c.self,filmer:c.filmer});},
+    photo(){const {i,src}=here(), c=edit.clips[i];photo({src,cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,shot:c.shot,self:c.self,filmer:c.filmer});},
     split:()=>change(()=>EDIT.split(edit,t),'Move the playhead inside a clip to split it.'),
     start:()=>change(()=>{const a=here();if(!EDIT.trim(edit,t,'start'))return false;t=a.start;},'There is nothing to trim on that side.'),
     end:()=>change(()=>EDIT.trim(edit,t,'end'),'There is nothing to trim on that side.'),
@@ -508,11 +511,11 @@ function makeStudio(app){
   /* ---------- little pictures ----------
      Drawn by the game itself while nothing else is going on: one for each stretch of the timeline, and one for each look and edit. */
   const shots=new Map(), wantedPics=new Map(), faces={};let developing=0;
-  const look_=c=>c.cam+'|'+(c.size||0)+'|'+c.look.map(x=>x.toFixed(1))+(c.cam==='action'?JSON.stringify(c.shot):c.cam==='self'?JSON.stringify(c.self):c.cam==='follow'?JSON.stringify(c.filmer):'');
+  const look_=c=>c.cam+'|'+(c.size||0)+'|'+(c.shake??'')+'|'+c.look.map(x=>x.toFixed(1))+(c.cam==='action'?JSON.stringify(c.shot):c.cam==='self'?JSON.stringify(c.self):c.cam==='follow'?JSON.stringify(c.filmer):'');
   const idle=()=>take&&!playing&&!busy&&!pose&&!drag&&!line?.busy&&!filming&&!document.hidden;
   function thumb(c,src){
     const at=Math.round(src*2)/2, key=take.id+edit.shape+at+look_(c), have=shots.get(key);if(have)return have;
-    if(!wantedPics.has(key))wantedPics.set(key,{src:Math.min(take.length,at),cam:c.cam,look:c.look,size:c.size||0,shot:c.shot,self:c.self,filmer:c.filmer});develop();return '';
+    if(!wantedPics.has(key))wantedPics.set(key,{src:Math.min(take.length,at),cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,shot:c.shot,self:c.self,filmer:c.filmer});develop();return '';
   }
   // One picture from the game, cropped to w by h.
   function still(p,w,h){
@@ -590,6 +593,7 @@ function makeStudio(app){
     if($('stTrick').options[trick])$('stTrick').value=trick;
     $('stIns').innerHTML=`<section data-tab="camera"><h3>Camera</h3>${pick('Camera',cams(),camName(c))}
         ${crew?pick('Framing',EDIT.SIZES,c.size||0):''}${c.cam==='follow'&&c.filmer?filmerTools(c):''}
+        <label class="slide shaker"><span>Camera shake</span><input type="range" id="stShake" min="0" max="200" step="5" value="${Math.round(EDIT.shake(c)*100)}"><output>${shaky(EDIT.shake(c)*100)}</output></label>
         <div class="stChips extra">${c.cam==='action'&&c.shot?`<button class="setup" data-setup="1">Set up · ${shotName(c.shot)}</button>`:''}${more}${crew||c.cam==='action'&&c.shot||c.cam==='follow'?'':c.cam==='self'?'<button data-goto="selfie" class="to360">Reframe</button>':'<p>Drag the picture to aim.</p>'}</div></section>
       ${worn()?.on?selfieTools(c):''}<section data-tab="clip"><h3>Clip ${i+1} of ${edit.clips.length}</h3>
         <div class="stChips" data-keep="cuts"><button data-do="split">Split</button><button data-do="remove">Delete</button><button data-do="start">Trim start</button><button data-do="end">Trim end</button><button data-do="copy">Repeat</button>${edit.clips.length>1?'<button data-do="left">Move back</button><button data-do="right">Move on</button>':''}</div>
@@ -600,6 +604,11 @@ function makeStudio(app){
         <div class="stChips">${app.cloud?'<button data-do="project" id="stProject">Save project to my account</button>':''}<button data-drop="1">Delete this line</button></div></section>`;
     if(fresh)reveal();root.querySelectorAll('.tray [data-keep]').forEach(r=>{if(!fresh||r.closest('#stLib'))r.scrollLeft=kept[r.dataset.keep]||0;});
     $('stTrick').onchange=()=>{const k=chosen(), at=k&&EDIT.when(edit,k.best);if(at!=null){stop();go(at);}};
+    const shaker=$('stShake');{let was=null;
+      shaker.oninput=()=>{was??=JSON.stringify(edit);c.shake=shaker.value/100;shaker.nextElementSibling.textContent=shaky(shaker.value);refresh();};
+      // Let go, and it plays a moment of the clip: shake only shows when the film moves.
+      shaker.onchange=()=>{const old=was;was=null;if(!old||old===JSON.stringify(edit))return;did(old);take.edit=edit;store();$('stUndo').disabled=false;
+        if(!playing){const back=t;taste(Math.max(0,Math.min(t,total()-1.6)),1.6);showing=setTimeout(()=>{if(take&&!playing&&!busy)go(back);},1700);}};}
     const strong=$('stAmount');if(strong){let was=null;strong.oninput=()=>{was??=JSON.stringify(edit);edit.fxAmount=strong.value/100;strong.nextElementSibling.textContent=strong.value+'%';refresh();};strong.onchange=()=>{if(was&&was!==JSON.stringify(edit)){did(was);take.edit=edit;store();$('stUndo').disabled=false;}was=null;};}
     wireFilmer(c);
     $('stTitle').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};

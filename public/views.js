@@ -32,15 +32,26 @@ export function makeLook(){
    the lip, so the lens looks up at you against the sky, then in the air themselves, looking down on you as you land.
    This remembers the line you took, and how late the hand holding the camera is in tilting after you. */
 export function makeFollower(){
-  let log=[];
+  let log=[], line=[], gone=0;
   const f={tilt:null,
-    reset(){log=[];f.tilt=null;},
-    step(dt,p){
+    reset(){log=[];line=[];gone=0;f.tilt=null;},
+    step(dt,p,x){
+      if(x!==undefined){
+        const l=line.at(-1), d=l?Math.hypot(x-l[1],p.s-l[3]):0;
+        if(d>4){line=[];gone=0;}
+        if(!l||d>.05){gone+=d;line.push([gone,x,p.y-(p.rail?.5:0),p.s]);if(line.length>500)line.splice(0,120);}
+      }
       while(log.length&&log.at(-1)[0]>p.s-.02)log.pop();
       if(log.length&&p.s-log.at(-1)[0]>4)log=[]; // moved somewhere else
       log.push([p.s,p.y]);if(log.length>400)log.splice(0,100);
       const to=tilting(p);
       f.tilt=f.tilt===null?to:ease(f.tilt,to,p.surface==='air'?7:4.5,dt);
+    },
+    // Where you were this many metres of riding ago: [x, y, s]. Nothing if that was not seen.
+    ago(d){
+      const to=gone-d;if(!line.length||to<line[0][0])return null;
+      let i=line.length-1;while(i>0&&line[i][0]>to)i--;
+      const a=line[i], b=line[Math.min(i+1,line.length-1)], k=b[0]>a[0]?(to-a[0])/(b[0]-a[0]):0;return [1,2,3].map(j=>a[j]+(b[j]-a[j])*k);
     },
     // How high you were when you passed `s`, or nothing if that was not seen.
     at(s){
@@ -75,14 +86,11 @@ function filmer(p,course,ground,x,lastAir,look,tall,steady,trail){
   const beside=p.y+.26+off*course.pitch(p.s)-dip-Math.min(.8,lastAir*.25);
   let ey=Math.max(floor+.52,mix(behind,beside,side)+Math.sin(look.e)*distance);
   const lead=(1.45-1.22*side)*clamp(1-Math.abs(look.a),0,1);
-  // A hand is never quite still, and less so on rough snow. It goes by distance, so a replay looks the same every time.
-  const shake=steady?0:(p.surface==='air'?.6:1)*speed*(1-side), n=p.s;
-  ex+=shake*(.035*Math.sin(n*.31)+.018*Math.sin(n*.83+1));ey+=shake*(.028*Math.sin(n*.47+2)+.012*Math.sin(n*1.3));
   const tilt=(trail?.tilt??tilting(p))*(1-side)*(tall?1:.7);
   // Off a jump the aim stays on you, not on the slope ahead.
   const slope=p.surface==='air'?0:course.pitch(p.s)*lead;
   return {eye:[ex,ey,ez],at:[x+(course.open?Math.sin(p.base):course.bend(p.s))*lead,p.y+.92+mix(slope,course.pitch(p.s)*lead,side)+tilt-dip*.22,p.s+lead*(course.open?Math.cos(p.base):1)],
-    k:12,fov:mix(tall?64:52,tall?76:60,Math.min(1,side*3))+speed*4,roll:shake*(.016*Math.sin(n*.19)+.008*Math.sin(n*.55+.7))};
+    k:12,fov:mix(tall?64:52,tall?76:60,Math.min(1,side*3))+speed*4};
 }
 /* In a halfpipe the friend with the camera rides down the floor behind you and looks up as you go by: nearer the middle than you are,
    and never pressed against a wall. Coming in and going out it takes over a little at a time. */
@@ -93,7 +101,55 @@ function inPipe(shot,view,p,f,course,ground,look,tall){
   const ex=mid+dx*near-Math.sin(a)*far, ez=p.s-Math.cos(a)*far, up=p.y-course.base(p.s);
   const ey=Math.max(course.base(ez)+1.5+up*.55+Math.sin(look.e)*back,ground(ez,ex-course.centre(ez))+.7);
   const mix=(m,n)=>m.map((v,i)=>v+(n[i]-v)*k), nx=Math.sin(p.wall||0), ny=Math.cos(p.wall||0);
-  return {...shot,eye:mix(shot.eye,[ex,ey,ez]),at:mix(shot.at,[mid+dx-nx*.8,p.y+ny*.9+.1,p.s+.6]),k:shot.k+(9-shot.k)*k,fov:shot.fov+((tall?68:54)-shot.fov)*k,roll:(shot.roll||0)*(1-k)};
+  return {...shot,eye:mix(shot.eye,[ex,ey,ez]),at:mix(shot.at,[mid+dx-nx*.8,p.y+ny*.9+.1,p.s+.6]),k:shot.k+(9-shot.k)*k,fov:shot.fov+((tall?68:54)-shot.fov)*k};
+}
+/* The hands and legs of whoever is behind you with the camera. It goes on after the camera is placed and aimed.
+   - They follow you by eye: late when you pop, past you when you land, then back on you.
+   - Their knees and their own turns move the lens, and rough snow buzzes through it. In the air there is no buzz, only a slow float.
+   - They hit the same landing you did, a moment later, and it goes through their arms.
+   `much` is the shake slider: 0 is a camera on rails, 1 is a good filmer, 2 is a wild one. `t` is the time in the ride, so a replay always looks the same. */
+// The top half of the slider climbs faster, so the end of it is properly wild.
+export const strength=v=>v>1?v**1.7:Math.max(0,v);
+const sway=(t,a,b,c)=>.6*Math.sin(t*a+c)+.4*Math.sin(t*b+c*2.3), turnTo=a=>Math.atan2(Math.sin(a),Math.cos(a)), nose=new T.Vector3(), UP=new T.Vector3(0,1,0), nudge=new T.Quaternion();
+export function makeHand(){
+  let last=null, hits=[], was=false, speed=0, float=0;const off=new T.Vector3();
+  const h={
+    reset(){last=null;hits=[];was=false;off.set(0,0,0);},
+    // Before the camera is moved again: take the sway back out, or the next frame would build on it.
+    lift(cam){cam.position.sub(off);off.set(0,0,0);},
+    step(cam,dt,p,t,{much=1,loose=1}={}){
+      const air=p.surface==='air', far=5/Math.max(4,p.v);
+      if(last&&(t<last.t-1e-6||t>last.t+.5))h.reset();
+      if(!last){speed=p.v;float=air?1:0;was=air;}
+      if(dt>0){speed=ease(speed,p.v,4,dt);float=ease(float,air?1:0,5,dt);}
+      if(was&&!air&&!p.foot)hits.push([t+far,clamp(p.impact,.2,1)]);
+      else if(!was&&air&&p.v>3)hits.push([t+far*.6,-.22]); // their own pop
+      was=air;hits=hits.filter(([at])=>t<at+1.1);
+      cam.getWorldDirection(nose);
+      const yaw=Math.atan2(nose.x,nose.z), tilt=Math.asin(clamp(nose.y,-1,1));
+      if(!last)last={yaw,tilt,a:0,e:0,va:0,ve:0,ra:0,re:0,t};
+      else if(dt>0){
+        // How fast you cross their view, and an eye and arm that chase that speed like a spring.
+        const ra=clamp(turnTo(yaw-last.yaw)/dt,-3,3), re=clamp((tilt-last.tilt)/dt,-3,3), w=8.5;let left=dt;
+        while(left>1e-6){const s=Math.min(left,1/120);left-=s;
+          const to=1-Math.exp(-s*9);last.ra+=(ra-last.ra)*to;last.re+=(re-last.re)*to; // what they think you are doing
+          last.va+=(-last.a*w*w+1.2*w*(last.ra-last.va))*s;last.a=clamp(last.a+(last.va-ra)*s,-.055,.055);
+          last.ve+=(-last.e*w*w+1.2*w*(last.re-last.ve))*s;last.e=clamp(last.e+(last.ve-re)*s,-.055,.055);}
+        last.yaw=yaw;last.tilt=tilt;
+      }
+      last.t=t;
+      const lag=loose*(p.foot?.4:1), go=.3+.7*clamp(speed/16,0,1), on=1-float, m=1.5*much*(p.foot?.6:1);
+      let knock=0, drop=0;
+      for(const [at,k] of hits){const s=t-at;if(s>0){knock+=k*Math.exp(-6.5*s)*Math.sin(19*s);drop+=k*Math.exp(-6*s)*Math.sin(10*s);}}
+      const buzz=on*Math.min(1.5,p.buzz||0);
+      const chop=go*on*.0028*(Math.sin(t*15.3)+.6*Math.sin(t*23.7+1)); // their skis on the snow
+      const da=last.a*lag+m*(chop*.6+.0085*go*sway(t,2.9,7.3,1)+.0016*buzz*Math.sin(t*41)), de=last.e*lag+m*(chop+.0075*go*sway(t,3.7,9.1,2)+.0022*buzz*Math.sin(t*47+1)-.03*knock);
+      const x=m*go*.075*Math.sin(t*2.1+.5), y=m*(go*on*.035*Math.sin(t*4.2+1)-.07*drop);
+      off.set(x,0,0).applyQuaternion(cam.quaternion);off.y+=y;cam.position.add(off);
+      cam.quaternion.premultiply(nudge.setFromAxisAngle(UP,da));cam.rotateX(de);
+      cam.rotateZ(m*(.012*go*sway(t,1.7,5.3,3)+.0015*buzz*Math.sin(t*37)+.012*knock));
+    }};
+  return h;
 }
 export function chase(view,p,course,ground,...rest){
   const shot=stand(view,p,course,ground,...rest), f=!p.foot&&course.pipes?.find(f=>p.s>f.s&&p.s<f.s+f.end+6&&Math.abs(p.x-f.x)<f.half+2);
@@ -105,8 +161,15 @@ function stand(view,p,course,ground,x,lastAir,look,tall,steady=false,trail=null)
   const [back0,up,ahead,aimY,k,lens]=SHOT[view]||SHOT.mid, fast=Math.min(1,p.v/24), bend=course.turned(p.s);
   const close=p.foot?.72:1, flat=(back0*close+(tall?.4:0)+fast*1.5*back0/6+Math.min(3,lastAir*.55)), back=flat*Math.cos(look.e);
   const way=bend+(p.foot?0:p.turn*.4)+look.a, lead=ahead*(p.foot?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4);
-  const ez=p.s-Math.cos(way)*back, ex=x-Math.sin(way)*back;
+  let ez=p.s-Math.cos(way)*back, ex=x-Math.sin(way)*back;
   let ey=p.y-sl*back*Math.cos(look.a)*.75+up*close+lastAir*.12+Math.sin(look.e)*flat;
+  /* Whoever films you skis in your track. They are still down on the ramp when you leave the lip, up in the air as you come down, and they swing
+     out through each turn after you do. How far they stray from the plain spot behind you is limited, so you always see where you are going. */
+  const then=!steady&&!p.foot&&trail?.ago(back);
+  if(then){
+    const k=T.MathUtils.smoothstep(p.v,2,7)*clamp(Math.cos(look.a)*1.6-.6,0,1), most=1.1;
+    ex+=k*.55*clamp(then[0]-ex,-most,most);ez+=k*.55*clamp(then[2]-ez,-most,most);ey+=k*.8*clamp(then[1]+up+Math.sin(look.e)*flat-ey,-most,most);
+  }
   const dip=steady?0:clamp(p.shock,-.6,1)*.09+p.impact*.09-p.ripple*.9;
   ey-=dip;
   ey=Math.max(ey,ground(ez,ex-course.centre(ez))+.7+Math.min(.4,up*.2));
@@ -117,7 +180,7 @@ function stand(view,p,course,ground,x,lastAir,look,tall,steady=false,trail=null)
 const V=(...a)=>new T.Vector3(...a), X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(), to=V(), spine=V(), chest=V(), q=new T.Quaternion(), eye=new T.Quaternion(), un=new T.Quaternion(), AROUND=new T.Quaternion().setFromAxisAngle(Y,Math.PI);
 const ROOM=.125; // how far the eyes stay from your own legs: the corners of a wide picture start 10 cm out
 export const eyes=()=>({glance:null,tails:null,down:0,air:false,t:0,hit:null});
-export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
+export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?0:1){
   dt=Math.max(0,dt);
   const air=p.surface==='air'&&!p.slip, bend=course.turned(p.s);
   mem.t+=dt;if(mem.hit)mem.hit.s+=dt;
@@ -154,10 +217,10 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
     lift=clamp(lift,0,T.MathUtils.lerp(.12,.07,behind)*r.H);mem.lift=ease(mem.lift??lift,lift,10,dt);cam.position.addScaledVector(to.set(0,1,0).applyQuaternion(eye),mem.lift);cam.rotateX(-.6*mem.lift*behind);}
   r.clear(cam.position,ROOM);
   r.inside(true); // Keep the same mask through switch, including during replay cuts.
-  if(!steady){
-    cam.position.y+=p.ripple*.42;
-    cam.rotateZ(clamp(p.runners[0].y-p.runners[1].y,-.02,.02)*.19);
-    shake(cam,{t:mem.t,buzz:air||p.foot?0:p.buzz,hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
+  if(much>0){
+    cam.position.y+=p.ripple*.42*much;
+    cam.rotateZ(clamp(p.runners[0].y-p.runners[1].y,-.02,.02)*.19*much);
+    shake(cam,{much,t:mem.t,buzz:air||p.foot?0:p.buzz,hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
   }
   cam.updateMatrixWorld();
 }
