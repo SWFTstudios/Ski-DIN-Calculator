@@ -11,7 +11,8 @@ import {makeCrew,CREW as POSTED} from './crew.js';
 const CREW=[...POSTED,'follow'];
 import {makeSplit} from './split.js';
 import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt} from './course.js';
-import {begin,bodies,gone,howMany,place as findSpot,step as rideOn} from './crowd.js';
+import {begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
+import {newDay,placeOf,wanted} from './population.js';
 import {makeCrowdView} from './crowdview.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
 import {pack,open as unpack,makeInbox} from './net.js';
@@ -378,28 +379,32 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(Math.abs(p.edge)>.4||p.brake>.3||deep>.5&&p.v>5&&Math.random()<.5)spray(r.root.position.x,p.y,p.s,hard?3:1,0,p.v*(hard?.9:.5),hard?1.5:1,deep);
   }
   /* The other riders on the hill (crowd.js), each with their own skill and line. Once you leave one behind they drop in again somewhere else. */
-  let others=[], crowded='busy', clothed=false;
+  let others=[], crowded='real', clothed=false, day=newDay(), dayAt=null, want=0, counted=0;
   const crowd=makeCrowdView({scene,cam,build:b=>{b.r=addRider({...b,lite:true});b.r.shadow.visible=false;if(mode!=='ride')scene.add(b.r.root);}});
   const sight=new THREE.Vector3(), unseen=(s,x)=>{sight.set(course.centre(s)+x,course.height(s,x)+1,s).project(cam);return sight.z>1||Math.abs(sight.x)>1.15||Math.abs(sight.y)>1.3;};
   const empty=()=>{bots.forEach(b=>{b.shown=false;b.out=true;b.wait=0;b.first=true;});others=[];crowd.hide(bots);};
   // Everyone finds a new place on the hill, because you have just arrived somewhere else.
   const scatter=()=>{bots.forEach(b=>{b.out=true;b.shown=false;b.wait=0;b.first=true;});};
   // Making a rider takes a moment, so it is done one at a time while you stand still or are in the menu, before anyone needs them.
-  const warm=()=>{if(!clothed)return;const all=bots.slice(0,howMany(crowded,{phone:device.phone,step}));if(!running||P.v<.5&&!reel)crowd.ready(all);if(all.some(b=>!b.r))setTimeout(warm,running?300:150);};
+  const warm=()=>{if(!clothed)return;const all=bots;if(!running||P.v<.5&&!reel)crowd.ready(all);if(all.some(b=>!b.r))setTimeout(warm,running?300:150);};
+  // How many belong near you just now, from how busy this resort really is and what kind of trail you are on (population.js).
+  function count(dt){
+    const at=placeOf(where,mountainOf(where));if(at!==dayAt){dayAt=at;day=newDay();counted=0;}
+    if((counted-=dt)>0)return;counted=1.5;const here=spotOf(course,P);want=wanted(at,day,here,crowded);
+    turnUp=bots.map((b,i)=>[b,Math.random()**(1/Math.max(.02,suits(b,here.level)))]).sort((a,b)=>b[1]-a[1]).map(o=>o[0]);
+  }
+  let turnUp=[];
   function others_(dt){
-    const n=howMany(crowded,{phone:device.phone,step}), people=[P,...others.map(b=>b.p)];let looked=0;
-    bots.forEach((b,i)=>{
-      if(i>=n){b.out=true;b.shown=false;return;}
-      if(!b.out&&gone(b,course,P,unseen)){b.out=true;b.shown=false;b.wait=Math.random()*5;}
-      if(b.out){
-        if((b.wait-=dt)>0||!b.first&&looked++)return; // looking for a place takes a moment, so one at a time
-        const m=b.mate, spot=m&&!m.out&&Math.hypot(m.p.s-P.s,m.p.x-P.x)>(b.first?30:60)&&(b.first||unseen(m.p.s,m.p.x))?{s:m.p.s-6*Math.cos(m.p.base+m.p.turn),x:m.p.x-6*Math.sin(m.p.base+m.p.turn),base:m.p.base}:findSpot(b,course,P,unseen,b.first);
-        if(!spot){b.wait=.4+Math.random();b.tries=(b.tries||0)+1;if(b.tries>6)b.first=false;return;}
-        begin(b,course,spot,b.first);b.out=b.first=false;b.tries=0;
-      }
-      rideOn(b,course,dt,people);b.shown=true;
-      if(b.gap<45&&b.r?.root.visible)plume(b.p,b.r);
-    });
+    count(dt);const most=Math.min(want,howMany(crowded,{phone:device.phone,step})), people=[P,...others.map(b=>b.p)];let looked=0, n=bots.filter(b=>!b.out).length;
+    for(const b of bots)if(!b.out&&gone(b,course,P,unseen)){b.out=true;b.shown=false;b.wait=Math.random()*5;n--;}
+    // Whoever suits this trail best turns up first.
+    for(const b of turnUp){
+      if(!b.out||n>=most||(b.wait-=dt)>0||b.with&&(!b.mate||b.mate.out)||!b.first&&looked++)continue; // looking for a place takes a moment, so one at a time
+      const m=b.mate, spot=m&&!m.out&&Math.hypot(m.p.s-P.s,m.p.x-P.x)>(b.first?30:60)&&(b.first||unseen(m.p.s,m.p.x))?{s:m.p.s-6*Math.cos(m.p.base+m.p.turn),x:m.p.x-6*Math.sin(m.p.base+m.p.turn),base:m.p.base}:findSpot(b,course,P,unseen,b.first);
+      if(!spot){b.wait=.4+Math.random();b.tries=(b.tries||0)+1;if(b.tries>6)b.first=false;continue;}
+      begin(b,course,spot,b.first);b.out=b.first=false;b.tries=0;n++;
+    }
+    for(const b of bots){if(b.out)continue;rideOn(b,course,dt,people);b.shown=true;if(b.gap<45&&b.r?.root.visible)plume(b.p,b.r);}
     others=bots.filter(b=>!b.out);crowd.draw(others,course,bodies({phone:device.phone,step}));
   }
   /* Friends riding with you from their own phones. Their moves arrive over the network (net.js) and go through the same rider as yours.
