@@ -12,6 +12,9 @@ const KEYS={
       snow:[[n.push,'Push, tuck'],[turn,'Carve'],[n.brake,'Stop, tap to check speed'],[n.pop,'Hold to crouch, lift to pop'],[n.pop+' + '+lean,'Nose / tail press, '+turn+' to butter'],...n.one?[]:[[n.grab,'Pop and grab']],[n.camera,'Camera'],all],
       stopped:[[n.push,'Push off'],[n.boots,'Boots'],[n.bindings,board?'Unstrap':'Step out of skis'],[n.rodeoL,'Sit'],...look,[n.camera,'Camera'],all],
       air:[[turn,'Spin'],[lean,'Front, back flip'],[n.pair('rodeoL','rodeoR',' '),'Rodeo'],[n.grab,'Grab, hold it to tweak'],[n.tweak,'Bigger grab']],
+      land:[[n.brake,n.keys?'Hold to land in a tail press':'Half way: land in a tail press'],[n.push,n.keys?'Hold to land in a nose press':'Half way: land in a nose press'],[n.grab,'Grab']],
+      tail:[[n.brake,n.keys?'Tap to stay up':'Lean back to stay up'],[n.push,'Pull back if you tip too far'],[turn,'Butter'],[n.pop,'Pop out of it']],
+      nose:[[n.push,n.keys?'Tap to stay up':'Lean forward to stay up'],[n.brake,'Pull back if you tip too far'],[turn,'Butter'],[n.pop,'Pop out of it']],
       rail:[[turn,'Balance'],[n.keys?n.tweak:'','Gently'],[lean,'Nose / tail press'],[n.pop+' + '+lean,'Press, '+turn+' to butter'],[n.pop,'Lift to pop'],...n.one?[]:[[n.grab,'Pop off and grab']]],
       foot:[[n.body,'Walk'],[n.tweak,'Run'],[n.rodeoR,'Hop'],[n.rodeoL,'Sit'],[n.tail,'Crawl'],...look,[n.pop,'Pick up or put down your '+kit],[n.boots,'Boots'],[n.bindings,'Back into your '+kit]]
     }[state]).filter(([k])=>k);
@@ -20,15 +23,16 @@ const KEYS={
     const turn=n.pair('left','right'), lean=n.pair('push','brake'), rodeo=n.pair('rodeoL','rodeoR'), both=(a,b)=>a&&b?a+' + '+b:'';
     const cams=['eye','near','mid','far'].map(a=>n[a]).filter(Boolean).join(' ');
     return [
-    ['On the snow',[[n.push,'Push off, then tuck'],[turn,'Carve left / right'],[n.brake,(n.keys?'Hold for a '+(board?'hard stop':'hockey stop, or a pizza when you are slow'):'Pull all the way for a '+(board?'hard stop':'hockey stop')+', half way for a slow '+(board?'heel slide':'pizza'))+'. Tap for a speed check'],[n.keys&&both(n.tweak,n.brake),board?'Slide on your heels to a slow stop':'Slow pizza stop'],[n.pop,'Hold to crouch, lift to pop. A quick tap works too. Held to the lip of a jump, it pops there'],[both(n.pop,n.brake),'Tail press. Add '+turn+' to butter around, up to a full 360'],[both(n.pop,n.push),'Nose press. Push after you press pop, or you just stay in your tuck'],[n.pair('nose','tail'),'Nose / tail press without the crouch. Let go to settle'],[n.keys&&n.tweak,'Hold for gentler edges'],[!n.one&&n.grab,'Pop and grab in one press. Before a jump, it waits for the lip']]],
-    ['In the air',[[turn,'Spin left / right'],[lean,'Front flip / backflip'],[both(n.brake,turn),'Cork'],[both(n.push,turn),'Bio'],[rodeo,'Rodeo left / right. Add '+n.push+' for a misty'],[rodeo&&rodeo+', then '+turn,'Keep turning for a 720 or 900. Spin first for a flatspin'],[n.grab,n.one?'Grab. Your spin carries on by itself while you hold it':'Grab. Two directions at once reach the corners'],[n.grab&&n.grab+', keep holding','Tweak it: poke it out for extra points. '+(n.keys?'Let go':'Ease off')+' to bring it back'],[(n.tweak?n.tweak+', or ':'')+'tap twice','The bigger version of that grab'],[n.pop&&n.pop+', held','No-hands grab: '+(board?'shifty':'spread eagle')]]],
-    ['On rails and boxes',[[turn,'Keep your balance'],[lean,'Press the nose / tail'],[both(n.pop,lean),'Press and use '+turn+' to butter. Your hips keep the balance'],['Lift '+both(n.pop,turn),'Pop and turn. With assists, swap mid-rail or spin out near the end'],['Pretzel','Reverse the last turn for a 270 out'],['K-Fed','On skis, front swap through downhill, then reverse for a 270 out'],[!n.one&&n.grab,'Pop off into a grab']]],
+    ['On the snow',[[n.push,'Push off, then tuck'],[turn,'Carve left / right'],[n.brake,(n.keys?'Hold for a '+(board?'hard stop':'hockey stop, or a pizza when you are slow'):'Pull all the way for a '+(board?'hard stop':'hockey stop')+', half way for a slow '+(board?'heel slide':'pizza'))+'. Tap for a speed check'],[n.keys&&both(n.tweak,n.brake),board?'Slide on your heels to a slow stop':'Slow pizza stop'],[n.pop,'Hold to crouch, lift to pop. A quick tap works too. Nothing pops until you let go'],[both(n.pop,n.brake),'Tail press. Add '+turn+' to butter around, up to a full 360'],[both(n.pop,n.push),'Nose press. Push after you press pop, or you just stay in your tuck'],['In a press','Keep the dot in the green. '+(n.keys?'Tap the key you lean with to stay up, tap the other one if you tip too far. Let go to settle':'A bit past half way holds it')+'. Steeper snow is harder. Too far and you dig in'],[n.pair('nose','tail'),'Nose / tail press without the crouch. Let go to settle'],[n.keys&&n.tweak,'Hold for gentler edges'],[!n.one&&n.grab,'Pop and grab in one press. Before a jump, it waits for the lip']]],
+    ['In the air',[[turn,'Spin left / right'],[lean,'Front flip / backflip. Already holding it as you pop? It goes straight off the lip'],[both(n.brake,turn),'Cork'],[both(n.push,turn),'Bio'],[rodeo,'Rodeo left / right. Add '+n.push+' for a misty'],[rodeo&&rodeo+', then '+turn,'Keep turning for a 720 or 900. Spin first for a flatspin'],['Roll '+n.body,'Stick moves, as you pop or just after. Back then side: cork. Forward then side: misty. Side then back: flatspin. Side then forward: underflip. All the way round: a double'],[lean,(n.keys?'Press and hold':'Lean a little')+' just before you land, and you land in a nose or tail press'],[n.grab,n.one?'Grab. Your spin carries on by itself while you hold it':'Grab. Two directions at once reach the corners'],[n.grab&&n.grab+', keep holding','Tweak it: poke it out for extra points. '+(n.keys?'Let go':'Ease off')+' to bring it back'],[(n.tweak?n.tweak+', or ':'')+'tap twice','The bigger version of that grab'],[n.pop&&n.pop+', held','No-hands grab: '+(board?'shifty':'spread eagle')]]],
+    ['On rails and boxes',[[turn,'Keep your balance'],[lean,'Press the nose / tail'],[both(n.pop,lean),'Press and use '+turn+' to butter. Your hips keep the balance'],['Lift '+both(n.pop,turn),'Pop and turn. With assists, swap mid-rail or spin out near the end'],['Hold '+turn+', then '+n.pop,'Hop off to that side, or onto the next rail'],['Pretzel','Reverse the last turn for a 270 out'],['K-Fed','On skis, front swap through downhill, then reverse for a 270 out'],[!n.one&&n.grab,'Pop off into a grab']]],
     ['Standing still',[[n.boots,'Buckle or loosen your boots'],[n.bindings,board?'Unstrap, or strap back in':'Step out of your skis, or click back in'],[n.body,'Walk, once you are out.'+(n.tweak?' '+n.tweak+' runs':'')],[n.pop,'On foot: pick up your '+(board?'board':'skis')+' and carry '+(board?'it':'them')+', or put '+(board?'it':'them')+' down'],[n.rodeoL,'Sit down in the snow, or get up'],[n.rodeoR,'On foot: hop'],[n.tail,'On foot: crawl, or stand up'],[!n.one&&n.grab,'Look around']]],
     ['Camera',[[cams,'First person, near, middle, far'],[n.action,'Action cam: GoPro, DJI and Insta360 lenses and mounts'],[n.lens,'Action cam settings'],[n.camera,'Next camera'],...n.keys?[['Right mouse','Hold to crouch, release to pop. Drag to grab.'],['Drag','Look around']]:[]]],
     ['Ride',[[n.keys?(n.pause?n.pause+' or ':'')+'Esc':n.pause,'Pause'],[n.restart,'Back to the top'],[n.record,'Start or stop recording your line'],[n.hand,'Camera pole to your other hand'],[n.sound,'Slope sounds on or off'],[n.help,'This list']]]
     ].map(([h,rows])=>[h,rows.filter(([k])=>k)]).filter(([,rows])=>rows.length);
   }
 };
+const LEANT=.74, EASED=.12; // how far a held key leans you in a press, and where the opposite one takes you
 function makeKeys(act){
   const down=new Map(), CHORD=.045, LIP=.24, SOON=.3, ARROWS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
   const tapped=new Set(), glance=new Set(); // glance: arrows pressed while standing: they look around, and never turn into a grab
@@ -65,8 +69,16 @@ function makeKeys(act){
       }
       const off=axis('KeyE','KeyQ');
       if(air&&off){tx=off*.55;ty=ty>0?.83:-.83;}
-      if(!air&&!foot&&hard&&!body){tx*=.3;if(ty<0)ty=-.65;}
-      if(air||foot||body){x=tx;y=ty;}else{x=ramp(x,tx,dt);y=ramp(y,ty,dt);}
+      /* A key is all or nothing, but a press needs a feel. So in a press the key you lean with slides you a little past the sweet spot, letting
+         go eases you back, and the opposite key pulls you back faster (hold it and the press ends), which is how tapping keeps you balanced. Shift leans right out.
+         Pressed just before the snow, W or S leans only enough to land in a press. Held since before the jump, it still brakes. */
+      const pressed=!body&&p.way&&!air&&!foot;
+      if(pressed&&(on('KeyW')||on('KeyS'))){const push=ty*p.way;ty=p.way*(push>0?hard?.95:LEANT:EASED);}
+      else if(!body&&air&&p.left<.5&&p.airTime>.15&&(hard||p.dipFree&&!p.plain&&Math.abs(p.flip)<3))ty*=.62;
+      else if(!air&&!foot&&hard&&!body){tx*=.3;if(ty<0)ty=-.65;}
+      if(air||foot||body){x=tx;y=ty;}
+      else if(pressed){x=ramp(x,tx,dt);const rate=ty?ty*p.way<=EASED?y*p.way>.27?3:.1:2:tx?6:1.1;y+=Math.max(-rate*dt,Math.min(rate*dt,ty-y));}
+      else{x=ramp(x,tx,dt);y=ramp(y,ty,dt);}
       p.run=hard;
       p.pressure=foot?0:axis('KeyZ','KeyX');
       const moving=!!(x||y||tx||ty);

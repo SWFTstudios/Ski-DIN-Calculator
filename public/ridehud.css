@@ -1,0 +1,103 @@
+/* The ride screen in three states, from ridehud.js: waiting or standing (body[data-ride=wait|stand|done]), riding (go) and paused. Loaded last. */
+
+/* Riding: only what the ride needs. The bars wait until you stop, pause, or move the mouse. */
+body[data-view=ride] :is(.dock,#camPick,#keyBar),#v-ride #exitRide{transition:opacity .25s,visibility .25s}
+body[data-view=ride][data-ride=go]:not(.peek) .dock,
+body[data-ride=go]:not(.peek) #v-ride #exitRide,
+body[data-ride=go]:not(.peek) #camPick:not(.flash,.open),
+body[data-ride=go].hintsRead #v-ride #keyBar{opacity:0;visibility:hidden;pointer-events:none}
+body[data-ride=go] #rec button{opacity:.82}
+body[data-ride=go] #riderName:not(.onTrail){display:none}
+
+/* One button to pause, and it says so */
+#v-ride #rideHelp{display:flex;align-items:center;justify-content:center;gap:9px}
+#rideHelp i{width:14px;height:16px;border:solid #fff;border-width:0 5px;box-sizing:border-box}
+#rideHelp :is(span,kbd){display:none}
+.keys #v-ride:not(.paused) #pause{display:none}
+
+/* Waiting at the top: the one thing to do next is the biggest thing said */
+body[data-ride=wait] #v-ride #runInfo{background:var(--acc);border-color:var(--acc)}
+body[data-ride=wait] #v-ride #surface{color:var(--onacc)}body[data-ride=wait] #v-ride #riderName{color:var(--onacc)!important}
+
+/* Speed: a bar that fills as you go faster, full at 100 km/h */
+.telemetry{position:relative}
+#pace{position:absolute;left:18px;right:18px;bottom:4px;height:4px;transform:skewX(-21deg);background:#ffffff2e;overflow:hidden}
+#pace::before{content:"";position:absolute;inset:0;background:var(--acc);transform-origin:0 50%;transform:scaleX(var(--pace,0))}
+#v-ride.fast #pace::before{background:linear-gradient(90deg,var(--acc) 55%,#fff)}
+#points{font-variant-numeric:tabular-nums}
+
+/* Points: one line under your status, then the total counts up. Dimmed while the trick is still being ridden, struck out if you lose it. */
+#score{display:none}#score:is(.open,.won,.lost){display:block}
+#score{margin-top:3px;font:600 15px/1.25 Archivo,system-ui;color:#fff}#score b{font-weight:750;color:var(--acct);font-variant-numeric:tabular-nums;white-space:nowrap}
+#score.open{opacity:.65}#score.lost{opacity:.5;text-decoration:line-through}#score.lost b{color:inherit}
+@media(prefers-reduced-motion:no-preference){#score.won{animation:settle .3s ease-out}@keyframes settle{from{opacity:0}}}
+body[data-lesson] #score{display:none}
+
+/* Over the mountain: what you read while riding is see-through, and nothing sits on the next feature. --signs is the setting, set by ridehud.js. */
+body[data-ride=go] #v-ride :is(#runInfo,.telemetry,#keyBar,#rec button){background:rgb(11 14 15/calc(var(--signs,.72)*.8));box-shadow:none}
+body[data-ride=go] #repReadout{display:none}
+#marks span{background:rgb(11 14 15/calc(var(--signs,.72)*.85));color:#fff;box-shadow:none;margin-top:-30px;opacity:calc(var(--near,1)*min(1,var(--signs,.72) + .28));transition:opacity .2s}
+#marks span::after{border:0;width:1.5px;height:26px;background:#fff;box-shadow:0 0 0 .5px #0b0e0f80}
+#marks span>i{color:var(--acct)}
+#marks span.more{min-width:0;padding:6px 7px;min-height:0}#marks .more :is(em,small){display:none}
+#marks span.danger{background:#d3161b;margin-top:-9px;opacity:1}#marks span.danger::after{width:0;height:0;border:6px solid #0000;border-top-color:#fff;border-bottom:0;background:none;box-shadow:none}#marks .danger>i{color:inherit}
+#ways span{opacity:min(1,var(--signs,.72) + .1);transition:opacity .2s}
+#v-ride:is(.air,.rail,.now) #ways span{opacity:calc(var(--signs,.72)*.35)}
+
+/* Pop: fills from the ground up while you hold it. Coming to a lip, a line drops onto the top of it: let go when they meet. */
+#popGauge{position:absolute;left:calc(50% + min(27vw,150px));bottom:calc(clamp(136px,42vw,172px) + 70px + env(safe-area-inset-bottom));width:26px;height:124px;transform:skewX(-8deg);border-radius:4px;background:#0b0e0fe0;outline:2px solid #ffffffd9;opacity:0;transition:opacity .15s;pointer-events:none;--hue:var(--acc)}
+#popGauge.on{opacity:1}
+#popGauge i{position:absolute;inset:4px;background:var(--hue);clip-path:inset(calc((1 - var(--fill,0))*100%) 0 0)}
+#popGauge i::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,#0000 0 11px,#0b0e0f 11px 14px)}
+#popGauge s{position:absolute;left:-9px;right:-9px;top:-3px;height:5px;background:#fff;box-shadow:0 0 0 1.5px #0b0e0f;transform:translateY(calc(var(--lip,0)*-64px));opacity:0}#popGauge.lip s{opacity:1}
+#popGauge b{position:absolute;left:50%;top:calc(100% + 8px);translate:-50% 0;padding:3px 9px 4px;border-radius:4px;background:#0b0e0fe6;color:#fff;font:italic 800 18px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;white-space:nowrap}
+#popGauge.full b{color:var(--acct)}
+#popGauge.go{outline:4px solid var(--acc)}#popGauge.go b{background:var(--acc);color:var(--onacc);font-size:25px}
+@media(prefers-reduced-motion:no-preference){#popGauge.full:not(.go){animation:full .12s infinite alternate}@keyframes full{to{translate:1.5px 0}}}
+@media(orientation:landscape) and (max-height:560px){#popGauge{left:calc(50% + 100px);bottom:104px;height:92px}#score{font-size:13px;margin:0}}
+
+/* Paused: the mountain goes grey and dark, so nothing about it looks like playing */
+#canvas{transition:filter .2s}
+body[data-view=ride][data-ride=paused]:not(.filming,[data-lesson]) #canvas{filter:grayscale(.85) brightness(.5)}
+#sheet:has(.pauseMenu)::backdrop{background:#0b0e0f8c}
+body[data-ride=paused]:not(.filming,[data-lesson]) :is(#keyBar,#camPick,#rec,#miniMap,#ways,#marks,.game,#kitBar){visibility:hidden!important}
+body[data-view=ride][data-ride=paused]:not([data-lesson]) .dock{visibility:hidden}
+/* Paused with no menu open, such as when the phone asks for less motion */
+body[data-ride=paused]:not([data-lesson]) #v-ride #rideHelp{visibility:hidden}
+body[data-ride=paused]:not([data-lesson]) #v-ride.paused #pause{display:block;position:fixed;left:50%;top:50%;translate:-50% -50%;width:auto;height:auto;padding:16px 34px 19px;border:0;border-radius:4px;background:var(--acc);color:var(--onacc);font:italic 800 40px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}
+:root body #sheet .pauseMenu .menuHead h2{display:flex;align-items:center;font-size:44px}
+.pauseMenu .menuHead h2 span:first-child::before{content:"";display:inline-block;width:.42em;height:.62em;margin-right:.3em;border:solid var(--acct);border-width:0 .15em;box-sizing:border-box;transform:skewX(-10deg)}
+:root body .menuHome>.two button{min-height:60px;font-size:19px}:root body .menuHome>.two button.main{font-size:29px}
+:root body .menuHome nav b{font-size:26px}.menuHome nav button{min-height:58px}.menuHome nav small{font-size:15px;color:var(--ink)}
+:root body .menuHome nav [aria-current=true]{background:var(--acc);color:var(--onacc)}.menuHome nav [aria-current=true] small{color:inherit}
+@media(max-width:899px) and (orientation:portrait){:root body .menuHome nav [aria-current=true]{background:none;color:inherit}}
+.menuPage :is(legend,label),.pauseMenu .choice legend{font-size:17px}.pauseMenu .choice button{font-size:16px;min-height:50px}.menuPage>small,.menuPage p{font-size:16px;color:var(--ink)}
+.elsewhere{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.elsewhere a{display:grid;place-items:center;min-height:50px;border:1px solid var(--line);border-radius:4px;color:var(--ink);text-decoration:none;font:italic 800 22px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}
+@media(orientation:landscape) and (max-height:560px){:root body #sheet .pauseMenu .menuHead h2{font-size:30px}:root body .menuHome>.two button{min-height:46px;font-size:16px}:root body .menuHome>.two button.main{font-size:23px}:root body .menuHome nav b{font-size:22px}.menuHome nav button{min-height:46px}}
+
+@media(min-width:900px) and (min-height:561px){
+  #sheet:has(.pauseMenu){width:min(1080px,94vw);height:min(780px,92dvh)}
+  :root body #sheet .pauseMenu .menuHead h2{font-size:64px}
+  #v-ride header #rideHelp{width:auto;padding:0 18px}#rideHelp span{display:block;font:italic 800 23px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}.keys #rideHelp kbd{display:block}
+  body[data-ride=wait] #v-ride #surface{font-size:32px}body[data-ride=wait] #v-ride #runInfo{padding:11px 26px 13px}
+  body[data-ride=go]:not(.peek) #v-ride #runInfo{top:20px}#v-ride #runInfo{transition:top .25s}
+  #score{font-size:17px}
+  #popGauge{left:calc(50% + 150px);bottom:170px;height:168px;width:32px}#popGauge b{font-size:22px}#popGauge.go b{font-size:32px}
+  #popGauge i::after{background:repeating-linear-gradient(0deg,#0000 0 15px,#0b0e0f 15px 19px)}
+  .keys #v-ride #keyBar{max-width:min(900px,calc(100vw - 500px))}
+  /* The speed keeps its corner, now on a plate, so it reads on snow, trees and at night */
+  body.keys .telemetry{left:20px;bottom:20px;padding:12px 24px 14px 20px;background:#0b0e0fcc;border-radius:6px;gap:0 9px;min-width:212px;box-sizing:border-box}
+  body.keys .telemetry b,body.keys .telemetry span{color:#fff}
+  :root body.keys .telemetry #velocity{font-size:104px;line-height:.82;min-width:1.6ch;transform-origin:0 100%;transform:scale(calc(.9 + var(--pace,0)*.12))}
+  body.keys .telemetry span{font-size:19px}:root body.keys .telemetry #points{color:#fff!important;font:700 24px/1 Archivo,system-ui;justify-self:end}body.keys .telemetry #points+span{font-size:15px}
+  body.keys #pace{position:relative;inset:auto;grid-column:1/-1;order:0;height:5px;margin:12px 0 11px}
+}
+/* The camera list folds to the one in use. Press it, or C, for the others. */
+@media(min-width:900px) and (hover:hover) and (pointer:fine){
+  .keys #v-ride #camPick{top:20px;right:calc(20px + var(--pauseWide,160px) + 8px);height:auto;min-height:54px;flex-direction:row}
+  #camPick:not(.open,.flash) button:not([aria-pressed=true],[data-cam-settings]){display:none}
+  #camPick:not(.open,.flash) button[aria-pressed=true]{background:none;color:#fff}
+  .keys #v-ride #rec{top:86px;right:20px}
+}
+@media(min-width:900px) and (max-width:1420px) and (hover:hover) and (pointer:fine){.keys #v-ride #camPick:is(.open,.flash){flex-direction:column}.keys #ways .right{margin-left:0}}

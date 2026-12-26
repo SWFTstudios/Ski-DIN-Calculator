@@ -52,3 +52,7 @@ test('A rub is back and forth. One long drag is only a drag',()=>{
   go(400,30);assert.equal(n,0);t+=1000;go(40);go(-40);assert.equal(n,0);go(40);assert.equal(n,1);
   t+=1000;go(40);t+=1000;go(-40);t+=1000;go(40);assert.equal(n,1);for(let i=0;i<20;i++)go(i%2?4:-4);assert.equal(n,1);
 });
+test('Sideways on a board only the front hand reaches. If it holds the camera pole, the lens clears without a glove',()=>{
+  for(const near of [0,1]){const w=makeWet();w.rub();const o=run(w,ride(),.5,{near}).at(-1);assert.equal(o.hand,near);assert.ok(o.k>0);}
+  const w=makeWet();run(w,ride({slash:1,brake:1}),3,{auto:false});w.rub();assert.ok(run(w,ride({pole:1,poleHand:1}),2,{near:0,auto:false}).every(o=>o.k===0));assert.ok(w.amount.wet<.05);
+});

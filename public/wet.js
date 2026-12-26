@@ -36,8 +36,8 @@ export function makeWet(){
   return {
     reset, get wiping(){return t>=0;}, get amount(){return {snow,wet,fog};},
     rub(){if(t<0)asked=WAIT;},
-    /* `auto`: wipe without being asked. `calm`: the player wants less movement, so the lens just clears. Gives back what to draw. */
-    step(dt,p,{auto=true,calm=false}={}){
+    /* `auto`: wipe without being asked. `calm`: the player wants less movement, so the lens just clears. `near`: the only hand that reaches, if just one does. Gives back what to draw. */
+    step(dt,p,{auto=true,calm=false,near=null}={}){
       dt=clamp(dt,0,.1);
       if(dt){
         const flying=p.surface==='air', down=p.down>0, deep=clamp(p.soft||0);
@@ -53,7 +53,8 @@ export function makeWet(){
         fog+=(goal-fog)*(1-Math.exp(-dt*.05));breath+=dt*(1.5+.9*work);
         since+=dt;asked=Math.max(0,asked-dt);smear=Math.max(0,smear-dt*.7);waited=wet+snow>.3?waited+dt:0;
         if(t<0&&(asked>0&&able(p)||auto&&since>REST&&(wet+snow*.6>.5||fog>.5||waited>10)&&free(p))){
-          t=0;asked=0;still=calm;hand=p.pole&&(p.poleHand??1)<0?0:1; // the right hand, unless it holds the camera pole
+          const full=p.pole?(p.poleHand??1)<0?1:0:-1; // the hand with the camera pole, the only one that can't
+          t=0;asked=0;hand=near??(full===1?0:1);still=calm||hand===full;
         }
         if(t>=0){
           t+=dt;
