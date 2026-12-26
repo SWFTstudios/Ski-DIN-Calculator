@@ -66,7 +66,7 @@ function makeRideHud(o){
       const now=performance.now(), dt=Math.min(.1,(now-last)/1000);last=now;const go=moving(p,dt);
       mode(go?'go':p.done?'done':p.going||p.foot?'stand':'wait');
       if(peek&&now>peek){peek=0;body.classList.remove('peek');}if(flash&&now>flash){flash=0;$('camPick').classList.remove('flash');}
-      const does=p.surface==='air'?'air':p.rail?'rail':p.foot?'foot':'snow';seen[does]=(seen[does]||0)+(go?dt:0);
+      const does=p.surface==='air'?p.airTime>.4&&p.left<.6?'land':'air':p.rail?'rail':p.foot?'foot':p.way?'press':'snow';seen[does]=(seen[does]||0)+(go?dt:0);
       const quiet=go&&seen[does]>10;if(read.quiet!==quiet){read.quiet=quiet;body.classList.toggle('hintsRead',quiet);}
       speed(p);points(p,now/1000);pop(p,end);
     },
