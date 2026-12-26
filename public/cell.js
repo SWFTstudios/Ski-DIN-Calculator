@@ -1,0 +1,41 @@
+/* Phones: a flip phone, a slim slide phone and a smartphone, in the rider's hand and as cameras for a clip. Plain data and maths, no 3D in here.
+   rider.js draws and holds them, actionview.js films from them, studio.js offers them. The designs are nobody's in particular.
+   A recording is movement, so any run can be filmed on any phone afterwards, also one ridden with empty hands: `carry` puts it in the hand. */
+const CELL = (() => {
+  const POLE = globalThis.SELFIE || (typeof require === 'function' ? require('./selfie.js') : null);
+  /* fov is along the long side of the picture: [selfie, handheld], `ultra` is the second lens. rows is how many lines the short side has, nothing for
+     as sharp as the screen. fps is pictures a second. cheap is how badly the video is squeezed, rough how much of your hand gets through.
+     grade is as in selfie.js. These are the style of their time, not measured from a real phone. */
+  const MODELS = {
+    flip: { name: 'Flip phone', short: 'Flip', note: 'Tiny, blocky video. Early 2000s.', fov: [58, 56], rows: 176, fps: 15, cheap: 1, rough: 1.35, lag: .03, iso: 800, sharp: 'high', grade: { c: 1.1, s: .74, lift: .05, tint: [.97, 1.06], open: 0, ev: .1 } },
+    slide: { name: 'Slide phone', short: 'Slide', note: 'Slim metal, soft and warm video.', fov: [60, 60], rows: 288, fps: 20, cheap: .55, rough: 1.15, lag: .04, iso: 400, sharp: 'medium', grade: { c: 1.09, s: .92, lift: .03, tint: [1.05, .95], open: .1, ev: .06 } },
+    smart: { name: 'Smartphone', short: 'Smart', note: 'Sharp and steady, with a wide lens.', fov: [74, 73], ultra: 106, rows: 0, fps: 0, cheap: 0, rough: .55, lag: .08, iso: 100, sharp: 'medium', grade: { c: 1.04, s: 1.1, lift: 0, tint: [1.01, 1], open: .6, ev: 0 } }
+  };
+  /* The two ways to hold it. `reach` is how far the arm is stretched, and the pairs are degrees round from the chest and up, as in SELFIE.HOLDS. */
+  const SHOTS = {
+    selfie: { name: 'Selfie', reach: .93, ski: [24, 10], lead: [54, 10], rear: [14, 14] },
+    pov: { name: 'Handheld POV', reach: .72, ski: [-4, 12], lead: [40, 12], rear: [-34, 14] }
+  };
+  const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), R = Math.PI / 180;
+  const clean = (o, board = false, goofy = false) => {
+    const s = o && typeof o === 'object' ? o : {};
+    return { on: s.on === true, model: has(MODELS, s.model) ? s.model : 'flip', shot: has(SHOTS, s.shot) ? s.shot : 'selfie', hand: s.hand === 1 || s.hand === -1 ? s.hand : board && goofy ? -1 : 1 };
+  };
+  // Which way the hand is stretched out, in body space (left, up, chest).
+  function way(shot, s, board, front = 1) {
+    const h = SHOTS[shot] || SHOTS.selfie, [round, up] = !board ? h.ski : s === front ? h.lead : h.rear, a = round * R, e = up * R;
+    return [s * Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
+  }
+  // What a clip keeps: {model, shot, hand, ultra}. It starts as the phone you carried, or a flip phone.
+  function tidy(o, worn, board, goofy) { const { model, shot, hand } = clean(o || worn, board, goofy); return { model, shot, hand, ultra: !!(o?.ultra && MODELS[model].ultra) }; }
+  const view = c => c.ultra && MODELS[c.model].ultra || MODELS[c.model].fov[+(c.shot === 'pov')];
+  // Put a phone in the hand at one moment of a recording. A grab that needs that hand is done with the other one, as when you ride with it.
+  function carry(p, c) {
+    const [x, y, z] = way(c.shot, c.hand, p.board && !p.foot, p.goofy ? -1 : 1);
+    Object.assign(p, { pole: 1, cell: c.model, poleHold: c.shot, poleHand: c.hand, poleTo: c.hand, poleLen: SHOTS[c.shot].reach, poleX: x, poleY: y, poleZ: z });
+    const holds = {}; for (const id in p.holds) { const to = POLE.free(p, id); holds[to] = Math.max(holds[to] || 0, p.holds[id]); } p.holds = holds;
+  }
+  return { MODELS, SHOTS, clean, way, tidy, view, carry };
+})();
+globalThis.CELL = CELL;
+if (typeof module !== 'undefined') module.exports = CELL;
