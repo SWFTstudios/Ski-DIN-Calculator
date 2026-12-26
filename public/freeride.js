@@ -82,7 +82,7 @@ export function nearby(p,course){
   let best=null;
   for(const f of steels(p,course)){
     const v=p.v*Math.cos(askew(f,p)), d=along(f,p), dx=Math.abs(beside(f,p));
-    if(dx<1.85+f.w/2 && d>=f.on-v*.55-.3 && d<f.off-.3-v*.42 && (!best||dx<Math.abs(beside(best,p))))best=f;
+    if(dx<1.85+f.w/2 && d>=f.on-v*(f.bonk?.65:.55)-.3 && d<(f.bonk?f.on-v*.2:f.off-.3-v*.42) && (!best||dx<Math.abs(beside(best,p))))best=f;
   }
   return best;
 }
@@ -471,6 +471,7 @@ export function pop(p,course){
 function reachFor(p,course,f,impulse,vs){
   const at=spot(f,p), near=Math.max(.34,(f.s+f.on-at)/vs+.03), far=Math.max(near,Math.min(.47,(ahead(f)-at)/vs-.03));
   const c=1/Math.hypot(1,p.grade), rise=t=>((course.railY(f,at+vs*t)+.01-p.y)/t+G*t/2)/c-p.v*p.grade;
+  if(f.bonk)return clamp(rise(Math.max(.24,(f.s+f.on+.1-at)/vs)),.7,5);
   return Math.max(.7,clamp(impulse,rise(near),Math.max(rise(near),rise(far))));
 }
 /* Hold the stick to one side and pop: you hop off a rail, box or ledge to that side. If another one runs beside it there, you land on that instead. */

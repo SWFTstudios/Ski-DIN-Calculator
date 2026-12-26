@@ -2,6 +2,7 @@
    are no pictures or models to download. The snow surface comes from course.js, the same one the rider rides on. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { cover } from './powder.js';
+import { drawRail, drawLegs, drawFlags, gate } from './jibs.js';
 import { RICH, yielding } from './rich.js';
 import { makeHall, quadParts, CABLE } from './hall.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -284,13 +285,8 @@ export function makeMountain(course) {
     return near.set(.62, .74, clamp(all ? along / all / 34 : 0, -.4, .4)).normalize(); };
 
   /* park features */
-  const sweep = (pts, prof, m) => { // carry a cross-section along a path
-    const p = [], q = [], n = prof.length; pts.forEach(o => prof.forEach(([x, y]) => p.push(o.x + x, o.y + y, o.z)));
-    for (let i = 1; i < pts.length; i++) for (let j = 0; j < n; j++) { const a = (i - 1) * n + j, b = (i - 1) * n + (j + 1) % n; q.push(a, a + n, b, b, a + n, b + n); }
-    for (const o of [0, (pts.length - 1) * n]) for (let j = 1; j < n - 1; j++) q.push(...(o ? [o, o + j + 1, o + j] : [o, o + j, o + j + 1]));
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(q); const f = prof.length < 6 ? g.toNonIndexed() : g; f.computeVertexNormals(); const x = new THREE.Mesh(f, m); x.castShadow = true; x.receiveShadow = true; all.add(x); return x; };
   const ribbon = (pts, w, m) => { const p = [], q = []; pts.forEach(([a, b], i) => { p.push(a.x, a.y + .018, a.z, b.x, b.y + .018, b.z); if (i) { const k = i * 2; q.push(k - 2, k, k - 1, k - 1, k, k + 1); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(q); g.computeVertexNormals(); const x = new THREE.Mesh(g, m); x.receiveShadow = true; all.add(x); };
-  const fence = [], legs = [], leg = (a, b, w, d) => legs.push([a, b, w, d]);
+  const fence = [], flags = [], legs = [], leg = (a, b, w, d) => legs.push([a, b, w, d]);
   const dye = M('#3f7fe0', { side: THREE.DoubleSide, transparent: true, opacity: .62 });
   for (const f of course.features) {
     const on = (s, x) => world(s, f.x + x, course.height(s, f.x + x));
@@ -307,25 +303,12 @@ export function makeMountain(course) {
       ribbon(lip.map(s => { const y = course.height(s, f.x + side * (f.half + .04)); return [world(s, f.x + side * (f.half - .02), y), world(s, f.x + side * (f.half - .06), y - .17)]; }), 0, dye);
       for (let s = f.s + 16; s < f.s + f.end - 12; s += 4) fence.push([s, f.x + side * (f.half + 3)]);
     }
-    if (f.kind !== 'rail') continue;
-    const pts = [], paint = M(f.colour, { shininess: 70, specular: '#667' }); const steps = Math.ceil((f.off - f.on) / .3);
-    for (let i = 0; i <= steps; i++) {
-      const s = f.s + f.on + (f.off - f.on) * i / steps;
-      pts.push(world(s, f.x, course.railY(f, s)));
-    }
-    if (f.box) { const w = f.w / 2; sweep(pts, [[-w, -.02], [-w, -.3], [w, -.3], [w, -.02]], paint); sweep(pts, [[-w + .03, 0], [-w + .03, -.02], [w - .03, -.02], [w - .03, 0]], M('#e9eef5', { shininess: 90, specular: '#8898aa' })); for (const s of [-1, 1]) sweep(pts, [[s * w - .025, .004], [s * w - .025, -.05], [s * w + .025, -.05], [s * w + .025, .004]], steel); }
-    else { const r = f.w / 2, sides = f.tube ? 18 : 12; sweep(pts, Array.from({ length: sides }, (_, i) => [Math.cos(-i * Math.PI * 2 / sides) * r, Math.sin(-i * Math.PI * 2 / sides) * r - r]), paint);
-      if (f.tube) for (const [p, q, way] of [[pts[0], pts[1], -1], [pts.at(-1), pts.at(-2), 1]]) { const hole = new THREE.Mesh(new THREE.CircleGeometry(r * .86, 18), dark); hole.position.copy(p); hole.position.y -= r; hole.position.z += way * .012; if (way < 0) hole.rotation.y = Math.PI; hole.rotation.x = Math.atan2(q.y - p.y, Math.abs(q.z - p.z)) * 1; all.add(hole); } // an open pipe, dark inside
-      else sweep(pts.map(p => p.clone().setY(p.y - .27)), [[.025, 0], [.025, -.05], [-.025, -.05], [-.025, 0]], steel); } // the second bar that keeps a thin rail stiff
-    // Legs: pairs under a box, a splayed pair under a rail or tube, more of them where kinks take the hits.
-    const count = Math.max(2, Math.round((f.off - f.on) / 2.4) + 1);
-    for (let i = 0; i < count; i++) {
-      const s = f.s + mix(f.on + .35, f.off - .35, i / (count - 1)), top = course.railY(f, s) - (f.box ? .28 : f.tube ? f.w * .8 : .04), g = Math.min(course.height(s, f.x), top) - .3, tall = top - g;
-      for (const k of [-1, 1]) leg(world(s, f.x + k * (f.box ? f.w * .36 : f.tube ? f.w * .22 : .02), top), world(s, f.x + k * (f.box ? f.w * .36 : (f.tube ? f.w * .22 : .02) + .24 * tall), g), .06, .08);
-      if (!f.box && !f.tube) leg(world(s, f.x, top), world(s, f.x, top - .28), .04, .06);
-    }
+    if (f.kind === 'mound' || f.kind === 'spine') { const w = f.width * .34, n = 12; for (const d of f.kind === 'mound' ? [.3, .5] : [.06, .3, .55, .8]) ribbon(Array.from({ length: n + 1 }, (_, i) => { const x = -w + 2 * w * i / n, s = f.s + f.end * d + (f.kind === 'mound' ? x * x / f.end * .9 : 0); return [on(s - .09, x), on(s + .09, x)]; }), 0, dye); } // lines of dye over it, so a white bump shows on white snow
+    if (!decor.indoor && f.kind !== 'pipe' && f.kind !== 'roller' && f.kind !== 'banks' && !f.gap) flags.push(...gate(f).map(([d, x]) => on(f.s + d, x)));
+    if (f.kind === 'rail') drawRail(f, (d, x, y) => world(f.s + d, f.x + x, y), d => course.railY(f, f.s + d), (d, x) => course.height(f.s + d, f.x + x), leg, all);
   }
-  if (legs.length) { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steel, legs.length), d = V(); legs.forEach(([a, b, w, l], i) => { dummy.position.addVectors(a, b).multiplyScalar(.5); d.subVectors(a, b); dummy.scale.set(w, d.length(), l); dummy.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }); m.castShadow = true; m.computeBoundingSphere(); all.add(m); }
+  drawLegs(legs, all); drawFlags(flags, all);
+  if (course.trees) makeFirs(course.trees.map(t => ({ x: course.centre(t.s) + t.x, y: course.height(t.s, t.x) - .25, z: t.s, k: t.k, a: t.a, c: decor.night && glow(t.s, t.x) })), all, true, decor.laden);
 
   /* resort: start hut, signs, snow guns, fences, finish arch, lodge */
   const house = (g, w, h, d, wall, roof = '#39424f') => { box(w, h, d, wall, 0, h / 2, 0, g); const sh = new THREE.Shape([new THREE.Vector2(-w / 2 - .7, 0), new THREE.Vector2(0, w * .3), new THREE.Vector2(w / 2 + .7, 0)]), r = (t, m, y) => { const e = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: d + 1.4, bevelEnabled: false }), m); e.scale.y = t; e.position.set(0, h + y, -d / 2 - .7); e.castShadow = true; g.add(e); }; r(1, M(roof), 0); r(1.02, snowCap, .22); };
@@ -333,7 +316,6 @@ export function makeMountain(course) {
   const sign = (s, x, text, sub, back) => { const g = place(s, x); for (const k of [-.9, .9]) rod(.05, 2.2, wood, k, 1.1, 0, g); const b = board(text, 2.2, 1, back, '#ffffff', sub); b.position.set(0, 1.9, -.07); b.rotation.y = Math.PI; g.add(b); box(2.3, 1.1, .08, wood, 0, 1.9, 0, g); };
 for (const o of decor.signs) sign(...o);
   for (const s of decor.guns) { const g = place(s, course.half(s) + 3.2); rod(.07, 2.6, M('#e9b91c'), 0, 1.3, 0, g); const b = rod(.42, .95, M('#e4e8ee'), 0, 2.8, 0, g); b.rotation.set(1.2, 0, .5); }
-  // Boxes with solid sides, the way small parks build them: painted boards from the deck down into the snow.
   for (const f of course.features) if (f.solid) for (const side of [-1, 1]) { const p = [], q = [], x = f.x + side * (f.w / 2 + .01), n = Math.ceil(f.off - f.on); for (let i = 0; i <= n; i++) { const s = f.s + mix(f.on, f.off, i / n), top = course.railY(f, s) - .05; p.push(...world(s, x, top).toArray(), ...world(s, x, Math.min(top, course.height(s, x)) - .25).toArray()); if (i) { const k = i * 2; q.push(k - 2, k, k - 1, k - 1, k, k + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(q); g.computeVertexNormals(); const m = new THREE.Mesh(g, M(f.colour, { side: THREE.DoubleSide, shininess: 60 })); m.castShadow = m.receiveShadow = true; all.add(m); }
   const poles = [], netA = []; if (hall) for (const [a, b, x] of decor.hall.nets) for (let s = a; s <= b; s += 4) { poles.push(world(s, x, ground(s, x) + .6)); if (s + 4 <= b) netA.push([world(s, x, ground(s, x) + .2), world(s + 4, x, ground(s + 4, x) + .2)]); } for (const [a, b, side] of decor.nets) for (let s = a; s < b; s += 4) { const x = side * (course.half(s) + 1.6); poles.push(world(s, x, ground(s, x) + .6)); if (s + 4 < b) { const x2 = side * (course.half(s + 4) + 1.6); netA.push([world(s, x, ground(s, x) + .25), world(s + 4, x2, ground(s + 4, x2) + .25)]); } }
   fence.forEach(([s, x], i) => { const y = course.height(s, x), next = fence[i + 1]; poles.push(world(s, x, y + .6)); if (next && next[1] === x) netA.push([world(s, x, y + .25), world(next[0], x, course.height(next[0], x) + .25)]); });

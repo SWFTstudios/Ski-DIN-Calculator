@@ -3,6 +3,7 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeFirs, noise, snowMaterials } from './mountain.js';
 import { cover } from './powder.js';
+import { drawJib } from './jibs.js';
 import { CELL, PAD } from './roam.js';
 const FINE = 48, MID = 192, NEAR = 70, PARTS = MID / FINE; // metres: the side of each kind of square, and how far fine snow reaches
 const INK = { green: '#1c9a55', blue: '#1f63e0', black: '#1b1f2a', double: '#1b1f2a' };
@@ -91,6 +92,8 @@ export function makeRoam(course) {
     const g = new THREE.Group(), c = Math.cos(l.way), e = Math.sin(l.way), k = top ? 2 : -7, w = top ? 11 : 0, s = this.s + c * k - e * w, x = this.x + e * k + c * w;/* beside the top, not where riders step off */ g.position.set(x, course.ground(s, x), s); g.rotation.y = l.way; hut(g, 5.4, 4, 4.4, M(top ? '#8a2f22' : '#4d5b70')); const b = board(l.name.toUpperCase(), '#173a8f', 5, 1, top ? '' : 'Stop here to ride up'); b.position.set(0, 2.7, -2.25); g.add(b); const b2 = b.clone(); b2.rotation.y = 0; b2.position.z = 2.25; g.add(b2); return g; } })))];
   { const l = lines.reduce((a, b) => b.top[0].y < a.top[0].y ? b : a); // the village stands below the lowest big lift
     props.push({ s: l.top[0].z, x: l.top[0].x, far: 950, make() { const g = new THREE.Group(), s = this.s + 52, x = this.x; g.position.set(x, course.ground(s, x), s); hut(g, 30, 9, 13, wood_); const glass = M('#ffdc94', { emissive: '#ffb347', emissiveIntensity: .55 }); for (let i = 0; i < 7; i++) for (const y of [2, 5.4]) box(2.5, 1.6, .12, glass, -12 + i * 4, y, -6.55, g); const b = board(course.decor.lodge + ' BASE', '#1c2433', 11, 1.4); b.position.set(0, 7.5, -6.7); g.add(b); return g; } }); }
+
+  for (const f of course.rails) props.push({ s: f.s, x: f.x, far: 190, make: () => drawJib(f, course.height) });
 
   /* ---------- what is there now ---------- */
   const fine = new Map(), mid = new Map(), trees = new Map(), few = new Map();

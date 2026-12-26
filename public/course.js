@@ -287,7 +287,7 @@ const bow=(long,rise,h=.45)=>Array.from({length:11},(_,i)=>[long*i/10,h+rise*Mat
 // A ledge is a long low block with steel edges and no ramp: ride beside it and hop on, slide it, hop off either side.
 const ledge=(name,s,x,long,more)=>bar(name,s,x,'#8d99a8',[['down',long]],{w:1,box:true,solid:true,bare:true,ledge:true,h:.38,...more});
 // A gap rail: a small kicker, then air, then steel that starts by itself.
-const gap=(name,s,x,colour,parts,more={})=>[{kind:'jump',name:name+' kicker',size:'S',s,x,h:.75,angle:17,table:.1,land:1,deck:0,width:2.6,kick:0},bar(name,s+5+(more.air||3.2),x,colour,parts,{bare:true,h:.75,...more})];
+const gap=(name,s,x,colour,parts,more={})=>[{kind:'jump',name:name+' kicker',size:'S',s,x,h:.75,angle:17,table:.1,land:1,deck:0,width:2.6,kick:0},bar(name,s+5+(more.air||3.2),x,colour,parts,{bare:true,gap:true,h:.75,...more})];
 // A pole jam comes up out of the snow, so you ride straight onto it and off the high end.
 const jam=(name,s,x,long,rise,more)=>bar(name,s,x,'#e8452b',[[0,.04],[long*.35,rise*.24+.04],[long,rise]],{w:.2,bare:true,jam:true,...more});
 const BARK='#6f4a30', wooden={tube:true,log:true,jib:true};
@@ -316,8 +316,8 @@ function wild(id){
   if(!own||!t||!land?.along||LAID[id]||t[11]||t[9]==='glade'||own.decor.indoor){wilds.set(id,out);return out;}
   const real=survey(land), mine=(own.features||land.features||[]).map(f=>[f.s,f.s+build[f.kind]({...(f.kind==='rail'?{ramp:9}:{}),...f}).end]), seed=[...id].reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0)|0,7), width=own.width||land.width;
   for(let s=150+90*roll(seed,0);s<own.finish-150;s+=130+130*roll(seed,Math.round(s))){
-    const at=Math.round(s), k=roll(seed,at,1)<.5?1:-1, half=lerp(width,at)/2, x=Math.round(10*k*(half-1.1))/10, long=6+Math.round(5*roll(seed,at,2)), y=d=>real.at(at+d,0,x), fall=(y(9)-y(9+long))/long;
-    if(half<6||fall<.09||fall>.42||mine.some(([a,b])=>at<b+34&&at+long+45>a))continue;
+    const at=Math.round(s), k=roll(seed,at,1)<.5?1:-1, half=lerp(width,at)/2, x=Math.round(10*k*(half-1.1))/10, long=9+Math.round(5*roll(seed,at,2)), y=d=>real.at(at+d,0,x), fall=(y(9)-y(9+long))/long;
+    if(half<6||fall<.09||fall>.42||(y(-12)-y(0))/12>fall+.06||mine.some(([a,b])=>at<b+34&&at+long+45>a))continue;
     // Even ground from the run-in to the runout, and a trail that isn't bending.
     let rough=0;for(let d=-6;d<long+22;d+=3)rough=Math.max(rough,Math.abs(y(d)-2*y(d+3)+y(d+6)));
     if(rough>.7||Math.abs(real.centre(at-12)+real.centre(at+36)-2*real.centre(at+12))>3)continue;
@@ -368,7 +368,7 @@ export const JIBLINE={
   grade:[[-60,3],[4,6],[30,10],[70,9],[450,9],[500,10.5],[790,10.5],[850,6],[880,2],[960,0]],
   width:[[0,30],[50,38],[450,40],[510,44],[800,44],[870,50],[960,64]],
   powder:[[505,800,12,24,1],[505,800,-24,-12,1]],
-  groves:[[512,792,-23,-2.6,4.6],[512,792,2.6,23,4.6]],
+  groves:[[512,792,-20.5,-2.6,4.6],[512,792,2.6,20.5,4.6]],
   features:[
     ledge('First ledge',62,5,14),ledge('Second ledge',84,1.6,14),ledge('Third ledge',106,5,14),
     ledge('Low ledge',62,-8,10,{h:.28,w:1.4}),ledge('Long ledge',84,-8,24,{h:.45}),

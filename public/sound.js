@@ -41,21 +41,21 @@ export function mix(p,env){
     scrape:touch*.95*sliding*(1-.35*soft)*(1+.35*hard), scrapeHz:(p.board?800:1150)*lerp(1,.55,Math.max(soft,wet))*(1+.7*hard),
     plume:touch*.6*soft*go*(.45+.55*edge+.4*sliding),
     slush:touch*.95*wet*clamp(v/12,0,1.2)**.7*(.5+.4*edge+.5*sliding), slushRate:.7+v/40,
-    steel:rail&&!p.rail.box?1.25*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0,
-    plastic:rail&&p.rail.box?.95*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0, railRate:.8+v/45
+    steel:rail&&!p.rail.box&&!p.rail.log?1.25*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0,
+    plastic:rail&&(p.rail.box||p.rail.log)?.95*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0, railRate:.8+v/45
   };
   for(const k of ['lift','gun','other']){const o=env[k];out[k]=o?clamp(o.near):0;out[k+'Pan']=o?clamp(o.pan,-1,1):0;}
   return out;
 }
 
 /* The moments between two pictures. `was` is what `keep` saved from the last one. */
-export const keep=p=>({surface:p.surface,down:p.down||0,box:!!p.rail?.box,foot:!!p.foot,step:Math.floor((p.stride||0)/Math.PI),fix:p.fix?.what||''});
+export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor((p.stride||0)/Math.PI),fix:p.fix?.what||''});
 export function events(was,p){
   if(!was)return [];
   const now=keep(p), out=[], slid=s=>s==='rail'||s==='box';
   if((p.down||0)>was.down+.3)out.push(['fall',clamp(p.v/12,.4,1)]);
   if(was.surface==='air'&&now.surface==='snow'&&p.airTime>.1)out.push(['land',clamp((p.impact||0)*clamp(p.airTime/.5,.3,1),.08,1)]);
-  if(!slid(was.surface)&&slid(now.surface))out.push([p.rail?.box?'box':'rail',clamp(((p.load||1)-1)*.6+.4,.35,1)]);
+  if(!slid(was.surface)&&slid(now.surface))out.push([now.box?'box':'rail',clamp(((p.load||1)-1)*.6+.4,.35,1)]);
   if(slid(was.surface)&&!slid(now.surface)){
     const kick=now.surface==='air'&&p.popped?clamp((p.vy||0)/5)*.42:0;
     out.push([was.box?'boxOff':'railOff',clamp(.27+p.v/55+kick)]);
