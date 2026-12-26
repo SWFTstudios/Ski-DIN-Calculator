@@ -200,15 +200,15 @@ const PAD_VIEW=(()=>{
         return cap([50,100,260,310,249,293,293,337,180][i],[22,22,22,22,76,50,102,76,70][i],
           setup.who.kind==='ps'?['L2','L1','R1','R2','□','△','✕','○','☰'][i]:['LT','LB','RB','RT','X','Y','A','B','☰'][i],input?[input]:[]);
       });
-    return `<svg class="padArt" viewBox="0 0 360 218" role="img" aria-label="${radio?'Mode 2 radio':'Gamepad'} with live sticks and buttons">
+    return `<div class="padFrame"><svg class="padArt" viewBox="0 0 360 218" role="img" aria-label="${radio?'Mode 2 radio':'Gamepad'} with live sticks and buttons">
       <path fill="#243338" stroke="#608087" stroke-width="2" d="M12 166 Q16 30 67 30 H293 Q344 30 348 166 Q350 226 303 207 L254 176 H106 L57 207 Q10 226 12 166Z"/>
       ${buttons.join('')}
       ${[0,1].map(i=>`<g transform="translate(${radio?84+192*i:106+148*i} ${radio?115:145})">
         <circle r="47" fill="#101719" stroke="#658084" stroke-width="3"/><path d="M-42 0H42 M0 -42V42" stroke="#486065" stroke-width="2"/>
         ${aim?.side===i?`<g transform="rotate(${Math.atan2(aim.y,aim.x)*180/Math.PI})"><path fill="var(--hot)" d="M9 -4H27V-13L44 0 27 13V4H9Z"/></g>`:''}
         <circle r="12" data-knob="${i}" fill="#f6fbff" stroke="#839398" stroke-width="3"/>
-        <text y="${radio?70:68}">${i?'RIGHT':'LEFT'}</text></g>`).join('')}
-      ${radio?'<rect x="138" y="123" width="84" height="40" rx="6" fill="#101719"/><text x="180" y="150">M2</text>':''}</svg>`;
+        <text x="${radio?(i?21:-21):0}" y="${radio?73:68}">${i?'RIGHT':'LEFT'}</text></g>`).join('')}
+      ${radio?'<rect x="138" y="123" width="84" height="40" rx="6" fill="#101719"/><text x="180" y="150">Mode 2</text>':''}</svg></div>`;
   }
   function update(root,setup,pad){
     const svg=root.querySelector('.padArt');if(!svg)return;

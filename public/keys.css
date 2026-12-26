@@ -109,7 +109,8 @@ body.padNav #sheet :focus{outline:3px solid var(--hot);outline-offset:2px}
 .keys #kitBar{bottom:92px}.filming #kitBar{visibility:hidden}
 @media(orientation:landscape) and (max-height:610px){body:not(.keys) #kitBar{bottom:calc(14px + env(safe-area-inset-bottom))}}
 
-.padArt{display:block;width:min(100%,390px);margin:0 auto}
+.padFrame{width:100%;max-width:366px;margin:0 auto;aspect-ratio:360/218}
+.padArt{display:block;width:100%;height:auto}
 .padArt text{fill:white;font:700 16px system-ui;text-anchor:middle}
 .padArt rect:not([fill]){fill:#11191c;stroke:#769097;stroke-width:1.5}
 .padArt .aim rect{stroke:var(--hot);stroke-width:3}
