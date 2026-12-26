@@ -240,6 +240,9 @@ export function makeRider(o) {
   const face = solid(made.face, head), lid = solid(made.lid, head), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
   const bare = made.who.skin ? [solid(made.who.skin, head, mats.skin = skinOf(C))] : []; if (made.who.hair) solid(made.who.hair, head, mats.hair = furOf(C.hair || '#2a1d16', .12)); if (made.who.beard) solid(made.who.beard, head, mats.beard = furOf(C.hair || '#3a261a', .55));
   if (over && cowled && !hooded) solid(over, head, mats.cowl = gear({ side: THREE.DoubleSide }));
+  // The neck as you see it from your own eyes, when the head and collar around it are not drawn.
+  const neck_ = new THREE.SphereGeometry(1, 20, 14); neck_.scale(.105 * H, .03 * H, .09 * H); neck_.translate(0, L.torso - .01 * H, .004 * H);
+  const scarf = solid(neck_, torso, mats.scarf = new THREE.MeshStandardMaterial({ color: new THREE.Color(C.jacket).multiplyScalar(.62), roughness: 1, side: THREE.DoubleSide, shadowSide: THREE.BackSide })); scarf.visible = false;
   if (!draped) (glow.shoulders ||= []).push(solid(hood(H, L.torso / H, C), torso, mats.hood = gear({ side: THREE.DoubleSide })).material);
   // what they carry: some of it fixed to the chest or hat, some of it swinging behind
   const load = C.extras.length ? extras(H, L.torso / H, { ...C, draped }, skin) : {}, carried = [], swing = new THREE.Group(); swing.position.set(0, L.torso + .02 * H, -.118 * H * Math.sqrt(g)); torso.add(swing); const wagger = new THREE.Group(); wagger.position.set(.012 * H, -.055 * H, -.115 * H * g); bones[0].add(wagger);
@@ -305,10 +308,44 @@ export function makeRider(o) {
   }
   // How far each joint is trailing behind the pose. `STILL` is none at all.
   const pair = () => [V(), V()], slackness = () => ({ hand: pair(), elbow: pair(), bend: pair(), knee: pair(), foot: pair(), dangle: [0, 0], hip: V(), lean: 0, twist: 0, tilt: 0, look: 0, nod: 0, poles: false });
+  /* A pole runs through the closed hand from the little finger side, so the hand turns with it: the forearm rolls, the wrist gives a little,
+     and what is left the pole takes up in the grip. `tip` is where the pole wants to end. It first moves off anything of yours in the way,
+     so it goes round your legs and hips and not through them. Returns where the tip ended up. */
+  const LEGS_ = [[.082, .078], [.066, .062]], gripZ = V(), gripD = V(), gripA = V(), gripB = V(), gripC = V(), gripQ = new THREE.Quaternion(), gripR = new THREE.Quaternion(), tipOut = V();
+  function clearOfLegs(from, dir, len, s) {
+    for (let n = 0; n < 6; n++) {
+      let short = .002, found = false;
+      for (const i of [0, 1]) for (const low of [0, 1]) {
+        const a = low ? knees[i] : gripA.copy(hipAt).addScaledVector(side, (i ? -1 : 1)), b = low ? feetAt[i] : knees[i], thick = LEGS_[low];
+        for (let k = 0; k <= 4; k++) { // points down the leg, each as wide as the pants are there
+          const t = k / 4, at = gripB.copy(a).lerp(b, t), along_ = clamp(gripC.subVectors(at, from).dot(dir), 0, len); if (along_ < .1 * len) continue;
+          gripC.copy(dir).multiplyScalar(along_).add(from).sub(at); const gap = gripC.length(), need = (thick[0] + (thick[1] - thick[0]) * t) * H * g - gap;
+          if (need / along_ > short) { short = need / along_; found = true; gripD.copy(gripC).divideScalar(gap || 1); gripD.x += .6 * s; gripD.z -= .25; gripD.normalize(); }
+        }
+      }
+      if (!found) break; dir.addScaledVector(gripD, Math.min(.6, short * 1.1)).normalize();
+    }
+    return dir;
+  }
+  const gripped = [0, 1].map(() => ({ dir: null, turn: new THREE.Quaternion() }));
+  function grip(i, tip, loose, dt = 0) {
+    const s = i ? -1 : 1, len = H * .66, hand = hands[i], had = gripped[i], dir = swingA.subVectors(tip, fist(i)).normalize(), arm0 = gripR.copy(hand.quaternion); if (!loose) { if (dt) had.dir = null; return tip; }
+    if (!p_.push) { dir.x = s * Math.max(-.12, s * dir.x); dir.z = Math.min(.3, dir.z); clearOfLegs(fist(i), dir.normalize(), len, s); }
+    // Nothing jumps: the pole and the wrist both take a moment to get there.
+    if (had.dir && dt > 0) { const far = had.dir.angleTo(dir), most = 13 * dt; if (far > most) { gripD.crossVectors(had.dir, dir); if (gripD.lengthSq() < 1e-8) gripD.set(s, 0, 0); dir.copy(had.dir).applyAxisAngle(gripD.normalize(), most); } }
+    const arm_ = swingB.set(0, 1, 0).applyQuaternion(hand.quaternion), z = swingC.set(0, 0, 1).applyQuaternion(hand.quaternion);
+    gripZ.copy(dir).negate().addScaledVector(arm_, dir.dot(arm_)); const flat = gripZ.length(); // the part of it a rolling forearm can follow
+    if (flat > .05) { const roll = Math.atan2(gripD.crossVectors(z, gripZ).dot(arm_), z.dot(gripZ)); hand.quaternion.premultiply(gripQ.setFromAxisAngle(arm_, 1.15 * Math.tanh(roll / 1.15) * ease(clamp((flat - .1) / .45)) * loose)); }
+    z.set(0, 0, 1).applyQuaternion(hand.quaternion); gripD.copy(dir).negate(); const off = z.angleTo(gripD);
+    if (off > .01) { gripZ.crossVectors(z, gripD).normalize(); hand.quaternion.premultiply(gripQ.setFromAxisAngle(gripZ, Math.min(off * .7, .5) * loose)); }
+    gripQ.copy(arm0).invert().multiply(hand.quaternion); if (dt > 0) { if (had.dir) had.turn.slerp(gripQ, 1 - Math.exp(-14 * dt)); else had.turn.copy(gripQ); hand.quaternion.copy(arm0).multiply(had.turn); had.dir = (had.dir || V()).copy(dir); }
+    return tipOut.copy(dir).multiplyScalar(len).add(fist(i));
+  }
+  let p_ = {}; const letGo = [1, 1];
   const fist = i => palm.set((i ? 1 : -1) * -.004 * H, -.036 * H, .012 * H).applyQuaternion(hands[i].quaternion).add(hands[i].position); // the middle of the closed hand
   const swingA = V(), swingB = V(), swingC = V(), swingD = V(), palm = V(), STILL = slackness(), aim = {}, tips = pair(), hipAt = V(), trunk = new THREE.Matrix4(), bent = new THREE.Euler(0, 0, 0, 'YXZ'), stem = V(), wrist = new THREE.Euler(); let solve = null, last = 0;
   const side = V(R.hipW, 0, 0), hipJoint = i => hipAt.clone().addScaledVector(side, i ? -1 : 1), ONE = V(1, 1, 1), girdle = V(), chestTurn = new THREE.Quaternion();
-  function pose(p) {
+  function pose(p) { p_ = p;
     const board = isBoard && !p.foot; // off the board you walk like anyone else
     body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
     markers.forEach((m,i) => { m.visible = p.outside === (i ? -1 : 1); });
@@ -489,7 +526,7 @@ export function makeRider(o) {
         if (out) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s * .8, -.2 + .08 * s, -.5).normalize(), out).setLength(len); tips[i].copy(to).add(swingD); } 
         // The poles never leave the hands. In a grab the grabbing hand's pole sticks out to the side and the free one follows the arm.
         const wave = Math.max(K, .75 * (p.flare || 0) * (1 - plant)); if (wave) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s, K ? .1 : -.3, -.65).normalize().addScaledVector(swingB.subVectors(to, e).normalize(), .6 * K * (held[i] ? 0 : 1)), wave).setLength(len); tips[i].copy(to).add(swingD); }
-        if (!slack || !o.poles) place(poles[i], fist(i), tips[i]); }
+        letGo[i] = 1 - Math.max(held[i] ? K : 0, busy[i], i === bearer ? 1 : 0); if (!slack || !o.poles) place(poles[i], fist(i), tips[i].copy(grip(i, tips[i], letGo[i]))); }
     });
     if (draped) { const f = fold.value, a = (u, v, w) => Math.PI - swingA.subVectors(u, v).angleTo(swingB.subVectors(w, v)); [0, 1].forEach(i => { f[i] = clamp((a(hipJoint(i), knees[i], feetAt[i]) - .42) / 1.3, -.2, .9); f[2 + i] = clamp((a(shoulders[i], elbows[i], hands[i].position) - .4) / .85, -.2, 1); }); f[4] = clamp((lean - .16) / .69, -.2, 1.15); }
     }; solve(null);
@@ -533,35 +570,8 @@ export function makeRider(o) {
     const lit = new Set(part === 'head' ? HEAD : part === 'ankles' ? cuffs.flatMap(c => c.children) : []); [...HEAD, ...cuffs.flatMap(c => c.children)].forEach(m => { m.userData.own ||= m.material; if (lit.has(m)) { m.material = mats['lit' + m.id] ||= Object.assign(m.userData.own.clone(), { emissive: new THREE.Color('#ffd400'), onBeforeCompile: m.userData.own.onBeforeCompile, customProgramCacheKey: m.userData.own.customProgramCacheKey }); } else m.material = m.userData.own; });
   }
   // Seen from inside the helmet, the head, neck and hood are out of the way.
-  // A sliced skinned arm leaves an open ring when looking over a shoulder.
-  // Draw closed cuffs from the real wrists back below the helmet instead.
-  // Keep them out of third person, shadow passes and equipment snapshots.
-  const sleeves=[], wristAt=V(), low=V(), armAxis=V();
-  function helmetArms(cam) {
-    if (!within.value) return;
-    body.updateWorldMatrix(true,false);
-    hands.forEach((hand,i)=>{
-      let sleeve=sleeves[i];
-      if (!sleeve) {
-        const profile=[[0,0],[.031,.002],[.033,.034],[.042,.043],[.04,.07],[.046,.09],[.044,.13],[.051,.19],[.053,.28],[.054,.4],[0,.4]];
-        sleeve=sleeves[i]=solid(join([[new THREE.LatheGeometry(profile.map(([x,y])=>new THREE.Vector2(x*H,y*H)),20),C.jacket]],fabricOf(C)),body);
-        sleeve.castShadow=false;
-      }
-      wristAt.set(0,.016*H,0).applyQuaternion(hand.quaternion).add(hand.position);
-      low.copy(elbows[i]).applyMatrix4(body.matrixWorld).sub(cam.position).applyQuaternion(q.copy(cam.quaternion).invert());
-      low.y=Math.min(low.y,-.22*H);
-      low.z=Math.max(low.z,-.095*H);
-      low.applyQuaternion(cam.quaternion).add(cam.position);
-      body.worldToLocal(low);
-      armAxis.subVectors(low,wristAt);
-      sleeve.position.copy(wristAt);
-      sleeve.scale.y=armAxis.length()/(.4*H);
-      sleeve.quaternion.setFromUnitVectors(UP,armAxis.normalize());
-      sleeve.visible=true;
-    });
-  }
   /* Lifts a glove to the goggles in first person: `k` how far up, `x` where across the picture, 1 is right. The body is already posed, so this only
-     moves the hand and its pole, and helmetArms draws the sleeve to wherever the hand is. Call it before that. */
+     moves one arm and its pole. */
   const wipeAt=V(), wipeTurn=new THREE.Quaternion(), wipeTip=V(), wipeFace=[-1,1].map(s=>{ // palm on the lens, fingers across it and up, thumb on top
     const x=V(0,0,s), y=V(s*.8,-.6,0);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,V().crossVectors(x,y)));
   });
@@ -569,8 +579,11 @@ export function makeRider(o) {
     if(!within.value||!(k>0))return;
     body.updateWorldMatrix(true,false);const hand=hands[i], s=i?1:-1;
     wipeAt.set(x*.085+s*.03,-.05+.03*(1-x*x),-.19).applyQuaternion(cam.quaternion).add(cam.position);
-    body.worldToLocal(wipeAt);hand.position.lerp(wipeAt,k);
-    elbows[i].lerp(body.worldToLocal(wipeTip.set(s*.44,-.38,-.2).applyQuaternion(cam.quaternion).add(cam.position)),k); // the forearm comes up from below, on its own side
+    // The arm goes from where it is to the lens, bending at the elbow: shoulder, elbow and hand stay as far apart as they really are.
+    const sh=shoulders[i], to=reach(sh,V().copy(hand.position).lerp(body.worldToLocal(wipeAt),k),L.up+L.fore-.01), bend=V().copy(elbows[i]).sub(sh).normalize();
+    bend.lerp(body.worldToLocal(wipeTip.set(s*.5,-.38,-.12).applyQuaternion(cam.quaternion).add(cam.position)).sub(sh).normalize(),k); // the elbow points down and out on its own side
+    const e=joint(sh,to,L.up,L.fore,bend), away=V().copy(sh).lerp(to,.5).sub(e);if(away.lengthSq()<1e-5)away.set(0,.3,1);
+    hand.position.copy(to);elbows[i].copy(e);setBone(6+i,sh,e,away);setBone(8+i,e,to,away);
     body.getWorldQuaternion(wipeTurn).invert().multiply(cam.quaternion).multiply(wipeFace[i]);hand.quaternion.slerp(wipeTurn,k);
     // The pole hangs from its strap, outside the middle of the picture. With a camera in the other hand, this one has both.
     poles.forEach((m,n)=>{
@@ -580,7 +593,7 @@ export function makeRider(o) {
     });
   }
   const wipeInverse=new THREE.Matrix4();
-  function inside(on) { if(!on)sleeves.forEach(m=>m.visible=false); head.visible = !on; within.value = on ? 1 : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
+  function inside(on) { head.visible = !on; scarf.visible = !!on; within.value = on ? 1 : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
   /* Moves a point that sits inside the rider's legs, or closer to them than `room` metres, out to where it is clear. World space, in place.
      Folded over a grab or a nose press, a knee can come right up to the eyes. */
   const limbA = V(), limb = V(), out_ = V();
@@ -630,7 +643,7 @@ export function makeRider(o) {
     fall.value.set(0, -1, 0).applyQuaternion(unturn).multiplyScalar(clamp(.25 + .75 * was.load, .25, 1.35));
     slack.poles = poles.length > 0; solve(slack);
     poles.forEach((m, i) => { const len = H * .66, h = world(fist(i), hold_), t = hang[i].follow(h, world(tips[i]), len, dt, aim.push > .1 ? 300 : aim.hung > .2 ? 26 : 60);
-      hold_.copy(t).applyMatrix4(un); if (aim.hung < .2 && hold_.y < .02) { hold_.y = .02; } place(m, fist(i), hold_); }); stowPoles();
+      hold_.copy(t).applyMatrix4(un); if (aim.hung < .2 && hold_.y < .02) { hold_.y = .02; } hold_.copy(grip(i, hold_, letGo[i], dt)); place(m, fist(i), hold_); }); stowPoles();
   }
   // A scarf or tail hangs straight down whatever the back is doing, lifts with speed and swings out in a spin.
   function trail() { const a = air.value, wag = Math.sin(a.w * 9) * (.04 + a.x * .07); swing.rotation.set(-torso.rotation.x * .4 + clamp(a.x * .95 + a.z * .4 + wag, .08, 1.7), 0, clamp(a.y * -.9, -1, 1) + wag * .8); wagger.rotation.set(-bones[0].rotation.x * .9 + clamp(.12 + a.x * .8 + a.z * .4 + wag, .08, 1.6), 0, clamp(a.y * -.9, -1, 1) + wag * 1.4); }
@@ -645,7 +658,7 @@ export function makeRider(o) {
   if (load.sway || load.tail) trail();
   // How far ahead of the boots the skis meet the snow in a press, or behind them on the tail. The rest of the ski and the rider turn about that spot.
   const bite = p => { const n = pressOf(p); return n.fold ? n.end * standAt(n.angle, n.end).out * n.fold : 0; }; // the weight moves there as the chest does
-  return { stick: aimStick, camera, bite, root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, clear, helmetArms, wipeLens, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); root.removeFromParent(); } };
+  return { stick: aimStick, camera, bite, root, spin, inner, body, head, windows, joints, soles, poles, pose, diagram, inside, clear, wipeLens, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */

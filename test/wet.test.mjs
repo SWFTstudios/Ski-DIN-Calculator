@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {makeWet,splash,free,WIPE} from '../public/wet.js';
+import {makeWet,makeBreath,splash,free,WIPE} from '../public/wet.js';
 const {LINK}=createRequire(import.meta.url)('../public/link.js');
 const ride=(more={})=>({surface:'snow',v:10,edge:0,brake:0,slash:0,soft:0,impact:0,down:0,press:0,gas:0,holds:{},lipIn:null,...more});
 const run=(w,p,seconds,o)=>{const seen=[];for(let i=0;i<seconds*60;i++)seen.push({...w.step(1/60,p,o)});return seen;};
@@ -10,19 +10,24 @@ const run=(w,p,seconds,o)=>{const seen=[];for(let i=0;i<seconds*60;i++)seen.push
 test('Cruising hardly wets the lens. A hockey stop, deep snow and a hard landing do',()=>{
   assert.equal(splash(ride()),0);
   assert.ok(splash(ride({slash:1,brake:1}))>.2);assert.ok(splash(ride({soft:1,edge:.8}))>splash(ride({edge:.8})));
-  const w=makeWet();run(w,ride({surface:'air'}),.5);run(w,ride({impact:1}),.1);assert.ok(w.amount.wet>.1);
-  const off=makeWet();run(off,ride({surface:'air',slash:1,brake:1}),2);assert.equal(off.amount.wet,0);
+  const w=makeWet();run(w,ride({surface:'air'}),.5);run(w,ride({impact:1}),.1);assert.ok(w.amount.snow>.3);const stuck=w.amount;run(w,ride(),4);assert.ok(w.amount.snow<stuck.snow*.6&&w.amount.wet>stuck.wet+.05,'it melts into drops');
+  const off=makeWet();run(off,ride({surface:'air',slash:1,brake:1}),2);assert.equal(off.amount.wet+off.amount.snow,0);
 });
 test('Fog stays light however long you stand there, and speed clears it',()=>{
   const w=makeWet(), still=ride({v:0,brake:1});run(w,still,600,{auto:false});
   assert.ok(w.amount.fog>.4&&w.amount.fog<=.7);const was=w.amount.fog;run(w,ride({v:20}),40,{auto:false});assert.ok(w.amount.fog<was*.6);
 });
 test('The glove comes by itself once the lens is wet, and leaves it clean',()=>{
-  const w=makeWet();run(w,ride({slash:1,brake:1}),3);assert.ok(!w.wiping,'not in the middle of a stop');const wet=w.amount.wet;assert.ok(wet>.5);
+  const w=makeWet();run(w,ride({slash:1,brake:1}),3);assert.ok(!w.wiping,'not in the middle of a stop');assert.ok(w.amount.wet+w.amount.snow>.8);
   let seen=run(w,ride(),14);const up=seen.filter(o=>o.k>0);
   assert.ok(up.length>50&&up.length<=WIPE*60+1);assert.equal(Math.max(...up.map(o=>o.k)),1);
-  assert.ok(up[0].x>.9&&up.at(-1).x<-.9);assert.ok(w.amount.wet<.05);
+  assert.ok(up[0].x>.9&&up.at(-1).x<-.9);assert.ok(w.amount.wet+w.amount.snow<.05);
   assert.ok(seen.slice(0,-1).every((o,i)=>Math.abs(seen[i+1].k-o.k)<.12),'no jumps');
+});
+test('You breathe out about every four seconds, quicker when you work, and speed thins it',()=>{
+  const puffs=(p,s=60)=>{const b=makeBreath();let n=0,was=0,most=0;for(let i=0;i<s*60;i++){const o=b.step(1/60,p);if(o.blow>0&&!was)n++;was=o.blow;most=Math.max(most,o.power);assert.ok(o.age>=0&&o.age<=1&&o.blow>=0);}return [n,most];};
+  const [rest,thick]=puffs(ride({v:0})), [work]=puffs(ride({v:1,gas:1})), [,thin]=puffs(ride({v:20}));
+  assert.ok(rest>=14&&rest<=17,rest+'');assert.ok(work>rest*1.5&&work<32,work+'');assert.ok(thin<thick*.7);
 });
 test('It waits for a jump, a rail or a grab to be over',()=>{
   for(const p of [{surface:'air'},{rail:{}},{lipIn:.8},{held:true},{edge:.8},{press:1}])assert.ok(!free(ride(p)),JSON.stringify(p));

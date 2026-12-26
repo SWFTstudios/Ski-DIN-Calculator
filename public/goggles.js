@@ -5,11 +5,13 @@
    snow, sky and trees you see in it are the ones you just passed. */
 import * as T from './vendor/three-0.170.0.module.min.js';
 import {SUN} from './mountain.js';
-/* What a lens lets through, from its colour. Eyes get used to the dark, so it colours the hill far more than it dims it.
-   The same colour twice is a deeper one, which is how the shader makes the edge. */
+/* What a lens lets through, from its colour. Every coloured lens tints the hill about as strongly, so blue glass looks as blue as orange
+   looks orange. Eyes get used to the dark, so only smoked glass dims it. The same colour twice is a deeper one, which is how the shader makes the edge. */
 export function tintOf(hex,out=new T.Vector3()){
-  const c=new T.Color(/^#[0-9a-f]{6}$/i.test(hex)?hex:'#ff7a1f'), most=Math.max(c.r,c.g,c.b,.02);
-  return out.set(c.r,c.g,c.b).divideScalar(most).clampScalar(.02,1);
+  const c=new T.Color(/^#[0-9a-f]{6}$/i.test(hex)?hex:'#ff7a1f'), most=Math.max(c.r,c.g,c.b,.002), least=Math.max(Math.min(c.r,c.g,c.b)/most,.004), bright=Math.max(...c.clone().convertLinearToSRGB().toArray());
+  const full=Math.min(1,(1-least**.42)*1.6), low=Math.log(1-.32*full)*10, was=Math.log(least); // how much colour is in the glass, and so what the weakest channel should let through
+  const deep=was<-.001?low/was:1, smoke=(1-.24*T.MathUtils.clamp((.62-bright)/.45,0,1))**10;
+  return out.set(...[c.r,c.g,c.b].map(x=>Math.max(.016,Math.max(x/most,.004)**deep*smoke)));
 }
 export const GLASS=`
       uniform sampler2D behind;
@@ -17,7 +19,8 @@ export const GLASS=`
       uniform vec4 sun; // where it is in the picture, how far in front, how much of it reaches the lens
       uniform float open, seen; // 1 for shades, which have no foam; 1 when there is a picture of what is behind you
       uniform vec4 water; // drops, breath fog, which drops, streaks left by the glove
-      uniform vec3 wiped; // how far the glove has come across, which side it came from, how many sizes of drops
+      uniform vec4 steam; // your last breath out: how old, how thick, which one, how fast you are going
+      uniform vec4 wiped; // how far the glove has come across, which side it came from, how many sizes of drops, snow stuck on
       float light(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
       vec3 three(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
       float noise(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(three(i).x,three(i+vec2(1.,0.)).x,f.x),mix(three(i+vec2(0.,1.)).x,three(i+vec2(1.,1.)).x,f.x),f.y);}
@@ -37,11 +40,40 @@ export const GLASS=`
         in_+=light(in_)*.35*smoothstep(.45,0.,length(d/r-vec2(-.35,.4)));
         return mix(c,in_,.92*(1.-smoothstep(.72,1.,far)));
       }
+      /* Snow that has stuck: ragged clumps of crystals, lit by the hill behind them, that shrink as they melt. The same grid as the drops. */
+      vec3 clumps(vec3 c,vec2 at,float size,float much){
+        vec2 g=at*size, id=floor(g);
+        vec3 h=three(id+water.z*29.+5.);
+        float r=.4*smoothstep(0.,.35,much-h.x)*(.35+.65*h.y*h.z);
+        if(r<.03)return c;
+        vec2 d=fract(g)-.5-(h.yz-.5)*.24;
+        float far=length(d)/r+(noise(g*9.+h.xy*40.)-.5)*.9+(noise(g*23.)-.5)*.45;
+        float on=1.-smoothstep(.55,.95,far);
+        if(on<=0.)return c;
+        float bright=light(texture2D(image,clamp(v+d*.5,0.,1.)).rgb)*.35+light(texture2D(image,vec2(.5,.35)).rgb)*.65;
+        float lit=.8+.3*smoothstep(-r,r,d.y)+.22*(noise(g*31.+7.)-.5); // from above, with a grainy face and a blue shaded foot
+        return mix(c,bright*lit*mix(vec3(.74,.85,1.),vec3(1.05,1.06,1.08),smoothstep(-.8*r,.5*r,d.y)),on*.94);
+      }
+      /* A breath out: a soft cloud from under the goggles that rolls up in front of them, spreads and thins. Speed pulls it apart sooner. */
+      vec3 breathed(vec3 c,vec2 p){
+        float age=steam.x, rise=1.-(1.-age)*(1.-age), wide=.35+.95*rise;
+        vec2 q=vec2(p.x*min(aspect,1.5),p.y+1.1-1.65*rise)/vec2(wide,.4+.65*rise);
+        float body=1.-smoothstep(.25,1.,length(q));
+        if(body<=0.)return c;
+        vec2 g=vec2(p.x*min(aspect,1.5),p.y)*(2.6-rise)+vec2(steam.z*7.3,steam.z*3.1-rise*2.4);
+        g+=(noise(g*.8+age*1.5)-.5)*1.4;
+        float wisps=noise(g)*.55+noise(g*2.3+4.)*.3+noise(g*5.1-age*2.)*.15;
+        float thick=steam.y*smoothstep(0.,.12,age)*(1.-age)*body*(.3+.7*smoothstep(.36-.2*body,.76,wisps))*(1.-.35*steam.w);
+        vec2 w=vec2(.02/aspect,.02);
+        float bright=light(texture2D(image,clamp(v+w,0.,1.)).rgb+texture2D(image,clamp(v-w,0.,1.)).rgb)*.1+max(light(texture2D(image,vec2(.4,.2)).rgb),light(texture2D(image,vec2(.62,.3)).rgb))*.8; // as white as the snow in front of you
+        return mix(c,bright*mix(vec3(.86,.93,1.02),vec3(1.12,1.14,1.18),smoothstep(.35,.7,wisps)),min(.8,thick*3.));
+      }
       vec3 wetted(vec3 c,vec2 p){
+        if(steam.y>.01&&steam.x<1.)c=breathed(c,p);
         vec2 at=vec2(v.x*aspect,v.y);
         float clean=smoothstep(-.12,.12,(p.x-wiped.x)*wiped.y+.07*sin(p.y*5.)), left=1.-clean;
         if(water.w>.01){ // the glove drags a thin film along with it, gone in a second
-          float line=noise(vec2(p.x*1.3+water.z,p.y*17.+sin(p.x*2.)*1.5)), on=water.w*(abs(wiped.x)>1.5?1.:smoothstep(.45,1.,(p.x-wiped.x)*wiped.y))*smoothstep(.35,.8,line);
+          float line=noise(vec2(p.x*1.3+water.z,p.y*17.+sin(p.x*2.)*1.5)), on=water.w*(abs(wiped.x)>1.5?1.:smoothstep(.75,1.3,(p.x-wiped.x)*wiped.y))*smoothstep(.35,.8,line);
           if(on>.01){
             vec2 w=vec2(.022,.003)*(.6+.8*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
             c=mix(c,(texture2D(image,clamp(v+w,0.,1.)).rgb+texture2D(image,clamp(v-w,0.,1.)).rgb+texture2D(image,clamp(v+w*2.2,0.,1.)).rgb+texture2D(image,clamp(v-w*2.2,0.,1.)).rgb)*.255,on*.75);
@@ -60,6 +92,11 @@ export const GLASS=`
           float much=water.x*left;
           if(wiped.z>1.5)c=beads(c,at+3.7,17.,much*1.1);
           c=beads(c,at,6.5,much*.85);
+        }
+        if(wiped.w>.005){
+          float stuck=wiped.w*left;
+          if(wiped.z>1.5)c=clumps(c,at+1.9,21.,stuck*.8);
+          c=clumps(c,at+.6,9.,stuck*.6);
         }
         return c;
       }
@@ -104,7 +141,7 @@ export const GLASS=`
       }`;
 export function makeGoggles(gl){
   const W=240, H=135, cam=new T.PerspectiveCamera(88,W/H,.2,900), turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI), s=new T.Vector3(), way=new T.Vector3();
-  const uniforms={behind:{value:null},lens:{value:new T.Vector3(1,1,1)},sun:{value:new T.Vector4()},open:{value:0},seen:{value:0},water:{value:new T.Vector4()},wiped:{value:new T.Vector3()}};
+  const uniforms={behind:{value:null},lens:{value:new T.Vector3(1,1,1)},sun:{value:new T.Vector4()},open:{value:0},seen:{value:0},water:{value:new T.Vector4()},steam:{value:new T.Vector4(1,0,0,0)},wiped:{value:new T.Vector4()}};
   let target, turnOf=0;
   return {uniforms,
     /* `o` is what the rider wears, `me` the rider, who is left out of the picture behind. Every how many pictures that one is
@@ -113,7 +150,7 @@ export function makeGoggles(gl){
     set(scene,view,o,me,every=2,now=false,wet=null){
       tintOf(o.lens,uniforms.lens.value);uniforms.open.value=o.eyes==='shades'?1:0;
       uniforms.wiped.value.z=wet&&every?every>2?1:2:0;
-      if(wet){uniforms.water.value.set(wet.wet,wet.fog*(uniforms.open.value?.4:1),wet.seed,wet.smear);uniforms.wiped.value.x=wet.front;uniforms.wiped.value.y=wet.hand?1:-1;} // shades let the breath out
+      if(wet){uniforms.water.value.set(wet.wet,wet.fog*(uniforms.open.value?.4:1),wet.seed,wet.smear);uniforms.wiped.value.x=wet.front;uniforms.wiped.value.w=wet.snow||0;uniforms.wiped.value.y=wet.hand?1:-1;const b=wet.breath;uniforms.steam.value.set(b?b.age:1,b?b.power:0,b?b.seed:0,b?b.rush:0);} // shades let the breath out
       way.set(0,0,-1).applyQuaternion(view.quaternion);
       s.copy(SUN).multiplyScalar(400).add(view.position).project(view);
       const ahead=way.dot(SUN);

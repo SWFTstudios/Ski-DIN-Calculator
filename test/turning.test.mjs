@@ -33,3 +33,22 @@ for (const goofy of [false, true]) test('A snowboarder presses the hips over the
 test('Nothing jumps from one frame to the next', () => {
   for (const o of [{ sport: 'ski', poles: true }, { sport: 'ski' }, { sport: 'board' }]) { const all = turns(o); let most = 0; for (let i = 1; i < all.length; i++) for (const k of [0, 1]) most = Math.max(most, all[i].rel[k].distanceTo(all[i - 1].rel[k])); assert.ok(most < .09, (o.sport + ' hand moves ' + (most * 100).toFixed(1) + ' cm in a frame')); }
 });
+test('The hips roll from edge to edge without snapping, on the same line as before', () => {
+  for (const sport of ['ski', 'board']) {
+    const r = makeRider({ sport, poles: sport === 'ski', cm: 178, kg: 74 }), p = Object.assign(spawn(hill, 40, 0), { going: true, level: 'beginner', board: sport === 'board', v: 12 }); let last, most = 0, wide = 0;
+    for (let i = 0; i < 400; i++) { p.move = Math.floor(i / 50) % 2 ? 1 : -1; p.v = 12; advance(p, hill, 1 / 60, p.board, true); animateRide(p, r, hill); r.root.updateMatrixWorld(true);
+      const j = r.joints(), w = v => r.body.localToWorld(v.clone()), x = w(j.hip).x - mid(j.feet.map(w)).x; if (i > 60) { most = Math.max(most, Math.abs(x - last) * 60); wide = Math.max(wide, Math.abs(x)); } last = x; }
+    assert.ok(most < 4.2, sport + ' hips cross at ' + most.toFixed(1) + ' m/s'); assert.ok(wide > .5, 'still lean right over: ' + wide.toFixed(2)); r.dispose();
+  }
+});
+test('Poles go round the legs, and neither pole nor wrist jumps', () => {
+  for (const sw of [false, true]) for (const [name, act] of [['straight', () => {}], ['tuck', p => { p.gas = 1; }], ['stop', (p, t) => { p.gas = t > 1 ? -1 : 0; }], ['turns', (p, t) => { p.move = Math.sin(t * 2.4); }]]) {
+    const r = makeRider({ sport: 'ski', poles: true, cm: 178, kg: 74 }), p = Object.assign(spawn(hill, 40, 0), { going: true, level: 'beginner', v: 12, heading: sw ? Math.PI : 0, yaw: sw ? Math.PI : 0 }); const V = (x, y, z) => r.hands[0].position.clone().set(x, y, z); let inside = 0, all = 0, jump = 0; const was = [];
+    for (let i = 0; i < 180; i++) { act(p, i / 60); advance(p, hill, 1 / 60, false, true); animateRide(p, r, hill); r.cloth(1 / 60); if (i < 30) continue; const j = r.joints(), long = r.H * .66;
+      r.poles.forEach((m, h) => { all++; const way = V(0, 1, 0).applyQuaternion(m.quaternion); if (was[h]) jump = Math.max(jump, was[h].angleTo(way) * D); was[h] = way; let deep = 1;
+        for (let k = .15; k < 1; k += .1) { const at = V(0, (k - .5) * long, 0).applyQuaternion(m.quaternion).add(m.position);
+          for (const s of [0, 1]) for (const [a, b] of [[j.hips[s], j.knees[s]], [j.knees[s], j.feet[s]]]) { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, at.clone().sub(a).dot(ab) / ab.lengthSq())); deep = Math.min(deep, at.distanceTo(a.clone().addScaledVector(ab, t)) - .035 * r.H); } }
+        if (deep < 0) inside++; }); }
+    assert.ok(inside / all < .06, `${sw ? 'switch ' : ''}${name}: a pole is inside a leg in ${(inside / all * 100).toFixed()}% of pictures`); assert.ok(jump < 20, name + ' pole jumps ' + jump.toFixed()); r.dispose();
+  }
+});
