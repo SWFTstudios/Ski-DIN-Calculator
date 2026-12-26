@@ -136,3 +136,47 @@ test('A shared USB identifier alone does not establish the Pocket model',()=>{
   assert.ok(!device.pocket);
   assert.equal(SETUPS.identify(pad,{[device.key]:{model:'pocket'}}).pocket,true);
 });
+
+test('Pocket latches arm independent airborne grabs and only SE jumps from the snow',()=>{
+  for(const [button,side] of [[0,'gLeft'],[1,'gRight']]){
+    const r=rig('radio'), {pad,setup,reader,p}=r;
+    assert.equal(setup.id,'pocket');
+    assert.equal(SETUPS.names(setup).pop,'SE');
+    hit(pad,button);
+    r.go(.4);
+    assert.equal(p.surface,'snow');
+    assert.equal(p.low,false);
+    hit(pad,2);r.go(.4);assert.ok(p.low);
+    hit(pad,2,false);r.go(.35);
+    assert.equal(p.surface,'air');
+    assert.deepEqual(reader.read(pad,setup,p).grab,[side]);
+    assert.ok(p.grabbed);
+    hit(pad,button,false);r.go(.1);
+    assert.deepEqual(reader.read(pad,setup,p).grab,[]);
+    assert.equal(p.held,false);
+  }
+});
+
+test('Pocket levers hold one direction, center releases, and CH12 stays unassigned',()=>{
+  const {reader,pad,setup}=rig('radio',{layout:'pocketTaer'});
+  hit(pad,3);
+  for(const [axis,up,down] of [[5,'nose','tail'],[6,'rodeoL','rodeoR']]){
+    for(const [v,action] of [[-1,up],[1,down]]){
+      pad.axes[axis]=v;
+      assert.deepEqual(reader.read(pad,setup).pressed,[action]);
+      assert.deepEqual(reader.read(pad,setup).down,[action]);
+      assert.deepEqual(reader.read(pad,setup).pressed,[]);
+      pad.axes[axis]=0;
+      assert.deepEqual(reader.read(pad,setup).down,[]);
+    }
+  }
+});
+
+test('S1 camera is opt in, has end stops and does not repeat around a boundary',()=>{
+  for(const wheel of [true,false]){
+    const {reader,pad,setup}=rig('radio',{wheel});
+    const sample=v=>{pad.axes[4]=v;return reader.read(pad,setup).pressed;};
+    const events=[0,-1,-1,-.36,-.31,0,.7,1,1,.33,0].flatMap(sample);
+    assert.deepEqual(events,wheel?['near','mid','far','mid']:[]);
+  }
+});

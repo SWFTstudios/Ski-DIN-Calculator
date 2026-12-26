@@ -49,6 +49,17 @@ const SETUPS=(()=>{
     aetr:{name:'Default (AETR)',about:FLY+' For radios in the usual AETR channel order.',sticks:['Roll','Pitch','Throttle','Yaw'],map:radio(0,1,2,3)},
     taer:{name:'TAER',about:FLY+' For radios set to throttle first.',sticks:['Throttle','Roll','Pitch','Yaw'],map:radio(1,2,0,3)}
   };
+  // EdgeTX Classic. This profile matches the ski model, not a factory channel order.
+  const pocket=(order,name)=>{
+    const base=RADIOLAYOUTS[order];
+    return {name,sticks:base.sticks,pocket:true,
+      about:'Mode 2 · Steer with the right stick. Hold SE to crouch and release to jump. In the air, click SA for a left grab or SD for a right grab. Click again to release.',
+      switches:{b0:'SA',b1:'SD',b2:'SE','a5-':'SB ↑','a5+':'SB ↓','a6-':'SC ↑','a6+':'SC ↓'},
+      map:{...base.map,pop:['b2'],gLeft:['b0',...base.map.gLeft],gRight:['b1',...base.map.gRight],
+        nose:['a5-'],tail:['a5+'],rodeoL:['a6-'],rodeoR:['a6+']}};
+  };
+  const POCKET={pocket:pocket('aetr','Pocket AETR'),pocketTaer:pocket('taer','Pocket TAER'),
+    aetr:{...RADIOLAYOUTS.aetr,name:'Stick AETR'},taer:{...RADIOLAYOUTS.taer,name:'Stick TAER'}};
   const DIRS=["↑","↓","←","→"].map(d=>"D-pad "+d);
   const FAMILY={
     xbox:['A','B','X','Y','LB','RB','LT','RT','View','Menu','Left stick click','Right stick click',...DIRS,'Xbox button'],
@@ -71,7 +82,7 @@ const SETUPS=(()=>{
     const pocket=model==='pocket'||(!model&&kind==='radio'&&/pocket/i.test(id));
     return pocket?{...device,pocket:true,kind:'radio',raw:''}:device;
   }
-  const layoutsFor=who=>who.kind==='radio'?RADIOLAYOUTS:PADLAYOUTS;
+  const layoutsFor=who=>who.pocket?POCKET:who.kind==='radio'?RADIOLAYOUTS:PADLAYOUTS;
   const translate=(input,raw)=>{if(!raw)return input;const n=RAW[raw][input[0]][+input.match(/\d+/)[0]];return n===undefined?null:input.replace(/\d+/,n);};
   function untranslate(input,raw){if(!raw)return input;const n=RAW[raw][input[0]].indexOf(+input.match(/\d+/)[0]);return n<0?null:input.replace(/\d+/,n);}
   function padLabel(input,who,layout){
@@ -99,9 +110,10 @@ const SETUPS=(()=>{
   function forPad(who,saved){
     const all=layoutsFor(who), id=Object.hasOwn(all,saved?.layout||'')?saved.layout:Object.keys(all)[0], L=all[id];
     const base=Object.fromEntries(Object.entries(L.map).map(([a,v])=>[a,v.map(i=>translate(i,who.raw)).filter(Boolean)]));
-    const switches=saved?.switches||{};
+    const switches=saved?.switches??L.switches??{};
+    const wheel=!!(L.pocket&&saved?.wheel);
     const label=i=>switches[i]||padLabel(i,who,id);
-    return {id,...L,who,switches,map:settle(base,saved?.map),dead:+saved?.dead||0,changed:Object.keys(saved?.map||{}).length>0,label};
+    return {id,...L,who,switches,wheel,map:settle(base,saved?.map),dead:+saved?.dead||0,changed:Object.keys(saved?.map||{}).length>0,label};
   }
   /* Give an action a new input. Whatever had it gets the old one in exchange, so nothing is left without a button by surprise.
      Half a stick brings the other half along. Returns only what changed. */
@@ -136,11 +148,11 @@ function padValue(pad,input){
 /* Reads a controller through its setup, once a frame. `shape` bends the steering stick the way the touch pad does. */
 function makePadReader(shape){
   const DIR=new Set(['push','brake','left','right','gUp','gDown','gLeft','gRight']);
-  let on=new Set(), quiet=new Set(), sector=null, ready=false, seen=new Map();
+  let wheelZone=null, on=new Set(), quiet=new Set(), sector=null, ready=false, seen=new Map();
   return {
     // Whatever is held now does nothing until it has been let go. The button that closed a menu must not also pop.
     hush(){quiet=new Set(on);sector=null;},
-    forget(){on.clear();quiet.clear();seen.clear();sector=null;ready=false;},
+    forget(){wheelZone=null;on.clear();quiet.clear();seen.clear();sector=null;ready=false;},
     // Has this one been touched since last time? A stick that only drifts has not.
     moved(pad){
       const now=[...pad.axes,...pad.buttons.map(b=>b.value||+b.pressed)], was=seen.get(pad.index);
@@ -155,7 +167,11 @@ function makePadReader(shape){
       /* A throttle that both pops and grabs: on the snow it only pops. In the air it has to come down first, then it is the hand. */
       const shared=map.pop.find(i=>map.gUp.includes(i)||map.gDown.includes(i)), up=shared?padValue(pad,shared):0;
       if(!air)ready=false;else if(up<.3)ready=true;
-      const level=a=>map[a].reduce((m,i)=>Math.max(m,i===shared&&!ready?0:padValue(pad,i)),0);
+      const level=a=>map[a].reduce((m,i)=>{
+        // A latched shoulder can be armed before takeoff. Never send it as a ground flick.
+        if(!air&&['SA','SD'].includes(setup.switches?.[i]))return m;
+        return Math.max(m,i===shared&&!ready?0:padValue(pad,i));
+      },0);
       const [hx,hy]=near(level('gRight')-level('gLeft'),level('gUp')-level('gDown')), push=Math.hypot(hx,hy);
       if(push<(sector===null?.5:.35))sector=null;
       else{const s=Math.atan2(hx,hy)/(Math.PI/4), off=sector===null?9:Math.abs(((s-sector)%8+12)%8-4);if(off>.65)sector=(Math.round(s)+8)%8;}
@@ -164,6 +180,14 @@ function makePadReader(shape){
         const v=a==='pop'&&shared&&air&&ready?map.pop.reduce((m,i)=>i===shared?m:Math.max(m,padValue(pad,i)),0):get(a);
         if(v>=(on.has(a)?.35:.5)){now.add(a);if(!on.has(a))pressed.push(a);}
       }
+      // The S1 pot has hard stops. Change view once per band, with hysteresis at the boundaries.
+      if(setup.wheel&&Number.isFinite(pad.axes[4])){
+        const v=pad.axes[4];
+        const low=wheelZone==='near' ? -.26 : -.4, high=wheelZone==='far' ? .26 : .4;
+        const zone=v<low?'near':v>high?'far':'mid';
+        if(wheelZone&&zone!==wheelZone&&!pressed.includes(zone))pressed.push(zone);
+        wheelZone=zone;
+      }else wheelZone=null;
       for(const a of quiet)if(!now.has(a))quiet.delete(a);
       on=now;
       const grab=sector===null?[]:[...sector===7||sector<2?['gUp']:[],...sector>2&&sector<6?['gDown']:[],...sector>0&&sector<4?['gRight']:[],...sector>4?['gLeft']:[]];
