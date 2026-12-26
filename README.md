@@ -107,6 +107,8 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/joins.js` | Which trail each one runs into and how far down it you come in. `RUNS` in `public/course.js` strings the trails together from it, while `TRAIL` has each by itself. Made by `python3 tools/terrain.py joins`, then `node tools/joins.mjs`, which rides every way down and leaves out the jumps you would now reach too fast. |
 | `tools/features.mjs` | Sets out the jumps, rails, moguls and powder on Ruka's slopes and Tremblant's trails, trying each one by riding it. Run it with `ruka` or `tremblant` after `tools/terrain.py`. |
 | `public/mountain.js` | How the mountain looks: snow, trees, peaks, lift, lodge. Everything is drawn in code, no image downloads. |
+| `public/prints.js` | Prints pressed into the snow by boots, mittens, knees and falls, as deep as whatever made them went in |
+| `public/caked.js` | Snow that cakes on clothes and gear in powder, falls and snowfall, and shakes off again |
 | `public/world.js` | The 3D stage: camera, demos, snow spray |
 | `public/crowd.js`, `public/crowdview.js` | The other riders on the hill: six kinds from first-timers to racers, how each picks a line, where they come from, and how many get a full body |
 | `public/hub.js`, `hub.css`, `clips.js` | App screens and on-device clips |
@@ -116,6 +118,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | `src/safety.js` | Reports, blocks and takedowns. Three signed-in people reporting a clip hides it until the owner decides. |
 | `public/safety.js`, `review.html` | The report and block screens, and the owner's reports page |
 | `public/sound.js` | Slope sounds, made in the browser from noise: wind, snow, edges, slush, rails and landings that follow the ride. Uses the "ambient" audio session, so music from another app keeps playing. |
+| `public/weather.js`, `snowfall.js` | Time of day and weather as plain numbers, and the falling snow. `mountain.js` turns them into light, sky and haze; night builds the mountain with floodlights. |
 | `public/split.js` | Split screen: where the panes go, and moving and filming everyone after the first rider |
 | `public/party.js` | Who plays on this screen and with what: lobby, outfits, pause and results |
 | `public/phone.js` | A phone steering a ride on your own, and the code in the menu. Lends its phones to split screen and the replay editor |
