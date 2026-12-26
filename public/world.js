@@ -15,7 +15,6 @@ import {begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits}
 import {atBase,newDay,placeOf,wanted} from './population.js';
 import {makeCrowdView} from './crowdview.js';
 import {makeBaseView} from './baseview.js';
-import {nearest,villageOf} from './village.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
 import {pack,open as unpack,makeInbox} from './net.js';
 import {makeGhosts,makeLine,openLine} from './ghostline.js';
