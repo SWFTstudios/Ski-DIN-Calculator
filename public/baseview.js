@@ -2,7 +2,7 @@
 import {makeFolk} from './basefolk.js';
 import {HOP,LOOK,POSES,TWIST,makePeople,mixPose,newPose} from './people.js';
 const SEEN=420, FINE=130; // metres: how near the base has to be to draw anyone, and to move them on every frame
-export function makeBaseView({scene,cam,most=90}){
+export function makeBaseView({scene,cam,most=130}){
   const people=makePeople({scene,most,shadows:true}), pose=newPose(), at={x:0,y:0,z:0,yaw:0,pitch:0,roll:0};let base=null, folk=null, mid=null, clock=0, turn=0, ground=null, course=null;
   return {
     /* Fill a base with `count` people. `village` is one of the bases of this mountain (village.js), or null. `snow` says how high the ground is. */

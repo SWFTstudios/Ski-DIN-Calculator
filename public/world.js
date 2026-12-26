@@ -10,7 +10,7 @@ import {aim as aimAction,aimSelf,aimCell,memory,inside as fromInside,makeActionL
 import {makeCrew,CREW as POSTED} from './crew.js';
 const CREW=[...POSTED,'follow'];
 import {makeSplit} from './split.js';
-import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt} from './course.js';
+import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt,mountainOf} from './course.js';
 import {begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
 import {atBase,newDay,placeOf,wanted} from './population.js';
 import {makeCrowdView} from './crowdview.js';
@@ -399,7 +399,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // The people at the base nearest to you (basefolk.js). They stay whoever you ride with; only Nobody sends them home.
   const town=makeBaseView({scene,cam});let townOf=null;
   function atTown(dt,eye){
-    const v=nearest(villageOf(course),P.s,P.x)?.base||null, room=device.phone?step<2?26:42:step<2?40:90;
+    const v=nearest(villageOf(course),P.s,P.x)?.base||null, room=device.phone?step<2?32:56:step<2?60:130;
     if(townOf?.v!==v||townOf.c!==course||townOf.crowded!==crowded||townOf.room!==room){townOf={v,c:course,crowded,room};town.fill(course,v,v?atBase(placeOf(where,mountainOf(where)),day,room,crowded,v.big):0,mountain.ground);}
     town.draw(dt,{me:P,hidden:unseen,eye});
   }
@@ -704,7 +704,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // Bodies wait until every piece of clothing has arrived, or they would be made in the plain older clothes.
     dressBots() { clothed = true; setTimeout(warm, 600); },
     // How many others are on the hill: 'busy', 'few' or 'off'.
-    crowd(v) { if (v) { crowded = v; if (bots.length) warm(); } return { set: crowded, out: others.length, bodies: bots.filter(b => b.r?.root.visible).length, figures: crowd.figures() }; },
+    crowd(v) { if (v) { crowded = v; if (bots.length) warm(); } return { set: crowded, out: others.length, bodies: bots.filter(b => b.r?.root.visible).length, figures: crowd.figures(), base: town.out }; },
     ride() {
       mode='ride';me?.show(lit='');clearDemo();speed=1;snap=true;
       bots.forEach(b=>{if(b.r)scene.add(b.r.root);});if(me)scene.add(me.root);lens();

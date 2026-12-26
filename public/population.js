@@ -51,5 +51,5 @@ export function wanted(place,day,where,want='real',u){
 }
 export const cellAt=(name,s,x=0)=>name+':'+Math.floor(s/CELL)+':'+Math.floor(x/CELL);
 /* How many people to draw at a base when the device can draw `room` of them. `big` is the size of the base, 3 for a resort town to 0 for a hut far
-   up the mountain (village.js). The square root keeps a small hill from looking deserted next to a huge one. */
-export const atBase=(place,day,room,want='real',big=3)=>want==='off'?0:Math.round(room*clamp(.92*Math.sqrt(peopleHere(place,day)*RESTING/2600)*(want==='few'?.5:want==='busy'?1.35:1),.3,1)*[.14,.5,.8,1][big]);
+   up the mountain (village.js). Half of them are there however quiet the resort is, so no base looks deserted; the real numbers decide the rest. */
+export const atBase=(place,day,room,want='real',big=3)=>want==='off'?0:Math.round(room*clamp((.5+.5*Math.sqrt(peopleHere(place,day)*RESTING/2600))*(want==='few'?.5:want==='busy'?1.35:1),.3,1)*[.14,.5,.8,1][big]);

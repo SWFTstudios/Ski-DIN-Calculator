@@ -4,7 +4,7 @@
 import {dress} from './people.js';
 const line=o=>o?.do==='queue'||o?.do==='lift'; // people here stand one behind the other
 const any=(r,a,b)=>a+(b-a)*r(), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-const STAY={stand:[25,80],eat:[35,90],sit:[40,110],warm:[30,100],dance:[40,150],queue:[5,11],lift:[3,6],rack:[4,8],door:[12,70]}, WISH={stand:3,eat:2.4,sit:2,warm:2.6,dance:3,queue:2.4,lift:1.8};
+const STAY={stand:[25,80],eat:[35,90],sit:[40,110],warm:[30,100],dance:[40,150],queue:[5,11],lift:[3,6],rack:[4,8],door:[12,70]}, WISH={stand:3,eat:2.4,sit:2,warm:2.6,dance:4.5,queue:2.4,lift:1.8};
 export const STAFF=['dj','serve'];
 /* ---------- ways round the walls ---------- */
 const LOOSE=.45;
@@ -39,7 +39,7 @@ export function makeFolk(base,{count,rand=Math.random}){
     for(const [,g] of groups){const o=g[0].do;if(kind?o!==kind:!WISH[o])continue;
       const taken=g.filter(o=>o.who).length, free=line(g[0])?g.find((q,i)=>!q.who&&g.slice(i).every(r=>!r.who)):g[Math.floor(rand()*g.length)]?.who?g.find(q=>!q.who):null, spot=free||(!line(g[0])?g.find(q=>!q.who):null);if(!spot||p.spot&&spot.g===p.spot.g)continue;
       if(p.fed&&o==='queue'||o==='eat'&&!p.fed&&!kind)continue;
-      const w=(kind?1:WISH[o])*Math.sqrt(g.length)*(taken&&taken<g.length?2.2:1);all+=w;list.push([w,spot]);}
+      const w=(kind?1:WISH[o])*Math.sqrt(g.length)*(taken&&taken<g.length?g.length>12?2.2:5:1);all+=w;list.push([w,spot]);}
     let n=rand()*all;for(const [w,spot] of list)if((n-=w)<=0)return spot;return list.at(-1)?.[1];
   }
   const leave=p=>{if(p.spot?.who===p)p.spot.who=null;};

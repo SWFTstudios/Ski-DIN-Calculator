@@ -17,7 +17,7 @@ const limb=(a,b,long)=>turned([[0,-long-b*.7],[b*.8,-long-b*.35],[b,-long],[(a+b
 const box=(w,h,d,x=0,y=0,z=0)=>new THREE.BoxGeometry(w,h,d).translate(x,y,z), ball=(r,sx=1,sy=1,sz=1,n=9)=>new THREE.SphereGeometry(r,n,7).scale(sx,sy,sz);
 const PIECES=()=>({
   // A puffy jacket: quilted rings, a collar, and a hem over the hips.
-  torso:join([turned([[0,-.17],[.22,-.18],[.248,-.14],[.232,-.07],[.252,-.01],[.236,.06],[.258,.13],[.24,.2],[.264,.27],[.246,.34],[.25,.4],[.2,.49],[.112,.535],[.118,.6],[.095,.62],[0,.61]],1,.7,14),ball(.13,1.05,.75,.62).translate(0,.5,-.13)]),
+  torso:join([turned([[0,-.17],[.22,-.18],[.248,-.14],[.232,-.07],[.252,-.01],[.236,.06],[.258,.13],[.24,.2],[.264,.27],[.246,.34],[.25,.4],[.2,.49],[.112,.535],[.118,.6],[.095,.62],[0,.61]],1,.7,14),ball(.13,1.05,.7,.5).translate(0,.5,-.1)]),
   hips:join([turned([[0,-.12],[.13,-.11],[.19,-.03],[.185,.08],[.15,.14],[0,.15]],1,.74,10)]),
   upper:limb(.096,.083,UPPER), fore:limb(.083,.066,FORE), glove:join([ball(.062,.85,1.25,.75).translate(0,-.05,0),ball(.026,1,1.6,1).translate(0,-.03,.05)]),
   thigh:limb(.128,.11,THIGH), shin:turned([[0,-SHIN-.055],[.128,-SHIN-.05],[.13,-SHIN+.02],[.112,-SHIN*.55],[.11,-.03],[.09,.05],[0,.08]],1,1,9), boot:join([box(.115,.13,.2,0,-.02,0),box(.11,.09,.3,0,-.055,.05)]),
