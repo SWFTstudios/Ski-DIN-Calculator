@@ -196,7 +196,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function mark(p = P, r = me, own = mine, dt = 1 / 60) {
     steps(p, r, own, dt); r.caked.step(dt, p, p.surface === 'air' ? 0 : depthOf(p.foot || p.tumble > 0 ? course.snow(p.s, p.x) : p.soft), outside.fall || 0);
     if (trench(p, r, own) || p.surface !== 'snow' || p.v < .4) { own.last = null; return; }
-    const cx = course.centre(p.s), flat = Math.cos(p.wall || 0), up = Math.sin(p.wall || 0), w = r.board ? .13 : .05, now = (r.board ? [0] : [-.13, .13]).map(o => { const off = Math.abs(p.slash), a = (off > .12 ? p.turn : p.yaw) + p.base, c = Math.cos(a), s = Math.sin(a), wide = p.tumble > 0 ? .34 : w * (1 + 3 * Math.abs(Math.sin(p.yaw - p.turn)) + p.brake * 2 + 1.6 * p.soft) + 1.3 * Math.abs(Math.sin(off * 1.4)); return [-1, 1].map(k => { const x = p.x + (o + k * wide / 2) * c * flat, z = p.s - (o + k * wide / 2) * s; return [cx + x - .014 * up, course.height(z, x) + .014 * flat, z]; }); });
+    const cx = course.centre(p.s), flat = Math.cos(p.wall || 0), up = Math.sin(p.wall || 0), w = r.board ? .13 : .05, now = (r.board ? [0] : [-.13, .13]).map(o => { const off = Math.abs(p.slash), a = (off > .12 ? p.turn : p.yaw) + p.base, c = Math.cos(a), s = Math.sin(a), wide = p.tumble > 0 ? .6 : w * (1 + 3 * Math.abs(Math.sin(p.yaw - p.turn)) + p.brake * 2 + 1.6 * p.soft) + 1.3 * Math.abs(Math.sin(off * 1.4)); return [-1, 1].map(k => { const x = p.x + (o + k * wide / 2) * c * flat, z = p.s - (o + k * wide / 2) * s; return [cx + x - .014 * up, course.height(z, x) + .014 * flat, z]; }); });
     if (own.last && Math.hypot(p.s - own.last.s, p.x - own.last.x) < .28) return;
     if (own.last) now.forEach(([a, b], i) => { const [c, d] = own.last.now[i]; tp.set([...c, ...d, ...a, ...b], (ti % (TN * 2)) * 12); ti++; });
     own.last = { s: p.s, x: p.x, now }; tg.attributes.position.needsUpdate = true;
@@ -428,11 +428,20 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       // On the nose or tail, the bent end of the skis pushes a little snow up where it digs in.
       if(!p.board&&Math.abs(p.press)>.7&&Math.random()<p.v/14)spray(course.centre(p.s)+p.x,p.y,p.s,1,vx,vz*1.25,.45,deep);
       if(was==='air')spray(x,p.y,p.s,Math.round((8+30*p.impact)*(1+.4*deep)),vx,vz,(.7+p.impact)*(1+.3*deep),deep);
-      if(p.down>.2)spray(x,p.y,p.s,5,vx,vz,1,deep);
+      if(p.down>.2)spray(x+Math.sin(way)*.3,p.y,p.s+Math.cos(way)*.3,Math.round(7*fast+Math.random()),vx*1.35,vz*1.35,.5+1.5*fast,deep,[Math.cos(way)*.45,-Math.sin(way)*.45]); // ploughing along, a wave of snow ahead of you
     }
+    slams(p,r,x,vx,vz);
+  }
+  // Each time the body hits, snow is knocked out from under it: low and wide on a groomed run, a cloud in powder.
+  function slams(p,r,x,vx,vz){
+    const n=Math.round(p.thuds||0), fresh=p.tumble>0&&n>(r.thuds??n);r.thuds=n;if(!fresh)return;
+    const k=p.thud||0, deep=course.snow(p.s,p.x), y=mountain.ground(p.s,p.x);
+    const way=p.turn+course.turned(p.s);for(const a of [way+Math.PI/2,way])spray(x,y,p.s,Math.round((5+18*k)*(1+.5*deep)),vx*1.2,vz*1.2,(1+2*k)*(1+.3*deep),deep,[Math.sin(a)*.6,Math.cos(a)*.6]);
+    if(deep>DEEP){for(const a of [0,1])clouds.ride({x,y,z:p.s,vx:Math.sin(way)*p.v,vz:Math.cos(way)*p.v,v:p.v,deep:Math.min(1,(deep-DEEP)/.35),edge:0,side:[Math.cos(way)*(a?1:-1),-Math.sin(way)*(a?1:-1)],half:.5,burst:k});}
   }
   // The same, much thinner, for everyone else on the hill.
   function plume(p,r){
+    if(p.tumble>0){const way=p.turn+course.turned(p.s);slams(p,r,r.root.position.x,Math.sin(way)*p.v*.55,Math.cos(way)*p.v*.55);return;}
     if(p.surface!=='snow')return;
     const deep=course.snow(p.s,p.x), hard=Math.abs(p.slash)>.4;
     if(Math.abs(p.edge)>.4||p.brake>.3||deep>.5&&p.v>5&&Math.random()<.5)spray(r.root.position.x,p.y,p.s,hard?3:1,0,p.v*(hard?.9:.5),hard?1.5:1,deep);
