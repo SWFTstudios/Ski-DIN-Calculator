@@ -147,10 +147,10 @@ body[data-view=gear] #stage{display:none}body[data-view=gear] #v-gear{display:bl
 #ways em{overflow:hidden;text-overflow:ellipsis;font-style:normal}#ways small{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
 #ways span:not([class]),#ways span[class=""]{margin-top:-9px}#ways span:not(.left,.right)::after{content:"";position:absolute;left:50%;top:100%;border:6px solid #0000;border-top-color:#0b0e0fdb;border-bottom:0;translate:-50% 0}
 /* Trail signs keep the shapes they have on the hill, so nobody has to tell the colors apart */
-#ways i{flex:none;width:12px;height:12px;background:var(--c);outline:1.5px solid #fff}#ways [data-level=green]{--c:#1c9a55}#ways :is([data-level=green],[data-level=red]) i{border-radius:50%}#ways [data-level=red]{--c:#dd2c1c}
-#ways :is([data-level=black],[data-level=double],[data-level=free]) i{--c:#1b1f2a;width:10px;height:10px;margin:0 2px;rotate:45deg}#ways [data-level=double] i{position:relative;margin-right:14px}#ways [data-level=double] i::after{content:"";position:absolute;inset:0;translate:9px -9px;background:var(--c);outline:1.5px solid #fff}#ways [data-level=free] i{--c:#c98a00}
-#ways [data-level=park]{--c:#8a3fd0}#ways [data-level=park] i{width:16px;border-radius:6px}
-#ways [data-level=lift] i{width:auto;height:auto;background:none;outline:0;font:inherit}#ways [data-level=lift] i::before{content:"↑ Lift"}
+#ways i,#riderName i{flex:none;width:12px;height:12px;background:var(--c);outline:1.5px solid #fff}:is(#ways span,#riderName)[data-level=green]{--c:#1c9a55}:is(#ways span,#riderName):is([data-level=green],[data-level=red]) i{border-radius:50%}:is(#ways span,#riderName)[data-level=red]{--c:#dd2c1c}
+:is(#ways span,#riderName):is([data-level=black],[data-level=double],[data-level=free]) i{--c:#1b1f2a;width:10px;height:10px;margin:0 2px;rotate:45deg}:is(#ways span,#riderName)[data-level=double] i{position:relative;margin-right:14px}:is(#ways span,#riderName)[data-level=double] i::after{content:"";position:absolute;inset:0;translate:9px -9px;background:var(--c);outline:1.5px solid #fff}:is(#ways span,#riderName)[data-level=free] i{--c:#c98a00}
+:is(#ways span,#riderName)[data-level=park]{--c:#8a3fd0}:is(#ways span,#riderName)[data-level=park] i{width:16px;border-radius:6px}
+:is(#ways span,#riderName)[data-level=lift] i{width:auto;height:auto;background:none;outline:0;font:inherit}:is(#ways span,#riderName)[data-level=lift] i::before{content:"↑ Lift"}
 #ways b{display:none;font-size:17px;line-height:1}#ways .left b,#ways .right b{display:block}#ways .left b::before{content:"←"}#ways .right b{order:9}#ways .right b::before{content:"→"}
 @media(orientation:landscape) and (max-height:560px){
   #v-ride #miniMap,#v-ride:has(#crew:not([hidden])) #miniMap{--map:96px;left:var(--in);right:auto;top:calc(var(--safe) + 52px)}#v-ride:has(#crew:not([hidden])) #miniMap{left:calc(var(--in) + 130px)}
@@ -160,3 +160,16 @@ body[data-view=gear] #stage{display:none}body[data-view=gear] #v-gear{display:bl
   #v-ride #miniMap{--map:176px;left:20px;top:86px}#v-ride:has(#crew:not([hidden])) #miniMap{left:222px;right:auto;top:86px}
   .mapped #v-ride #turnOff.left{top:max(34%,280px)}#ways span{font-size:15px;min-height:32px;max-width:300px}#ways small{font-size:13px}
 }
+
+#riderName.onTrail{--c:#1f63e0;display:flex;align-items:center;justify-content:center;gap:7px;font:700 13px/1.2 Archivo,system-ui;letter-spacing:0;text-transform:none;color:#fff}#riderName em{overflow:hidden;text-overflow:ellipsis;font-style:normal}
+@media(orientation:landscape) and (max-height:560px){#v-ride #riderName.onTrail{display:flex;justify-content:flex-start;font-size:12px}#runInfo:has(#called:not(:empty)) #riderName.onTrail{display:none}}
+/* Markers on jumps, rails and what you could hit (marks.js) */
+#marks{position:absolute;inset:0;overflow:hidden}#marks[hidden],#marks span[hidden]{display:none}
+#marks span{position:absolute;left:0;top:0;margin-top:-9px;display:flex;align-items:center;gap:6px;max-width:260px;min-height:28px;padding:3px 9px 3px 7px;border-radius:6px;background:var(--acc);color:var(--onacc);font:750 13px/1.1 Archivo,system-ui;white-space:nowrap;will-change:transform;box-shadow:0 2px 8px #0b18304d}
+#marks span::after{content:"";position:absolute;left:50%;top:100%;border:6px solid #0000;border-top-color:var(--acc);border-bottom:0;translate:-50% 0}
+#marks em{overflow:hidden;text-overflow:ellipsis;font-style:normal}#marks small{color:inherit;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+#marks i{flex:none;font-style:normal;line-height:1}#marks .jump{width:14px;height:11px;background:currentColor;clip-path:polygon(0 100%,100% 0,100% 100%)}#marks .rail{width:16px;height:10px;border:solid;border-width:3px 0 0;background:linear-gradient(currentColor,currentColor) 3px 0/2px 100% no-repeat,linear-gradient(currentColor,currentColor) 11px 0/2px 100% no-repeat}
+#marks .danger{background:#d3161b;color:#fff;outline:2px solid #fff;font-size:15px;min-height:34px}#marks .danger::after{border-top-color:#fff}#marks .left::before{content:"←"}#marks .right::before{content:"→"}#marks .danger i{font-size:19px}
+@media(min-width:900px) and (min-height:561px){#marks span{font-size:15px;min-height:32px}#riderName.onTrail{font-size:15px;max-width:280px}}
+/* Here the camera list stands along the right edge, so signs that point right stop beside it. */
+@media(min-width:900px) and (max-width:1199px){.keys #ways .right{margin-left:-150px}}

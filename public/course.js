@@ -207,7 +207,7 @@ export function makeCourse(way){
   if(typeof run.land!=='string')return course(run);
   const land=LAND.get(run.land);if(!land)throw new Error(run.land+' is not loaded');
   if(run.open)return openCourse(run,land,{survey,jump,bump:snow,rail});
-  return course({features:[...land.features||[],...wild(run.land)],powder:land.powder,width:land.width,...run,land});
+  return Object.assign(course({features:[...land.features||[],...wild(run.land)],powder:land.powder,width:land.width,...run,land}),{id:run.land});
 }
 const lerp=(t,s)=>{let i=1,j=t.length-1;while(i<j){const m=(i+j)>>1;if(s>t[m][0])i=m+1;else j=m;}const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
 function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],groves=[],length=400,finish=length+1e6}){
@@ -726,6 +726,8 @@ const fastOn=id=>{
   return fast[id]||[];
 };
 const made=new Map();
+// How hard a trail is, the way its signs are colored: green, blue, black, double, red, free or park. Empty for a run that is not on a trail map.
+export const levelOf=id=>{const t=LAST.get(id);return t?t[11]?'park':t[3]:'';};
 export const rootOf=name=>String(name).split('~')[0];
 // Any run by its name, also one with turns in it. Undefined if there is no such run.
 export function wayOf(name){

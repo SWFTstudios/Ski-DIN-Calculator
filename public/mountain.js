@@ -3,11 +3,22 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { cover } from './powder.js';
 import { drawRail, drawLegs, drawFlags, gate } from './jibs.js';
+import { levelOf } from './course.js';
 import { RICH, yielding } from './rich.js';
 import { makeHall, quadParts, CABLE } from './hall.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+/* Trail edge poles. Each `list` entry is {p, way, level}. `most` leaves room to stand them somewhere else later with `put`. */
+export const EDGE = { green: '#1c9a55', blue: '#1f63e0', black: '#14181f', double: '#14181f', red: '#dd2c1c', free: '#c98a00', park: '#8a3fd0' };
+export function trailPoles(list, most = list.length) {
+  const g = new THREE.Group(), d = new THREE.Object3D(), c = new THREE.Color(), part = (geo, m) => { const x = new THREE.InstancedMesh(geo, m, Math.max(1, most)); x.frustumCulled = false; g.add(x); return x; };
+  const flat = o => new THREE.MeshPhongMaterial({ shininess: 20, specular: '#222831', ...o }), parts = [part(new THREE.CylinderGeometry(.035, .035, 1.75, 6).translate(0, .85, 0), flat({ color: '#e8842a' })),
+    part(new THREE.CylinderGeometry(.25, .25, .03, 18).rotateX(Math.PI / 2).translate(0, 1.78, 0), flat({ color: '#ffffff' })), part(new THREE.CylinderGeometry(.2, .2, .045, 18).rotateX(Math.PI / 2).translate(0, 1.78, 0), flat({}))];
+  g.put = now => { const n = Math.min(most, now.length); for (let i = 0; i < n; i++) { const o = now[i]; d.position.copy(o.p); d.rotation.set(0, o.way, 0); d.updateMatrix(); for (const m of parts) m.setMatrixAt(i, d.matrix); parts[2].setColorAt(i, c.set(EDGE[o.level] || '#f28a1c')); }
+    for (const m of parts) { m.count = n; m.instanceMatrix.needsUpdate = true; } if (parts[2].instanceColor) parts[2].instanceColor.needsUpdate = true; };
+  g.put(list); return g;
+}
 export const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = ease(x - i), v = ease(y - j); return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
 const fbm = (x, y, n = 4) => { let a = .5, s = 0; for (; n--; a /= 2, x = x * 2.03 + 11, y = y * 2.03 + 7) s += a * noise(x, y); return s; };
 export const SUN = V(-.72, .52, .3).normalize(), HAZE = '#c4d8f3', DUSK = '#101a30', COLD = '#c9ced0', OVERHEAD = V(-.6, .68, -.3).normalize();
@@ -317,6 +328,12 @@ export function makeMountain(course) {
 for (const o of decor.signs) sign(...o);
   for (const s of decor.guns) { const g = place(s, course.half(s) + 3.2); rod(.07, 2.6, M('#e9b91c'), 0, 1.3, 0, g); const b = rod(.42, .95, M('#e4e8ee'), 0, 2.8, 0, g); b.rotation.set(1.2, 0, .5); }
   for (const f of course.features) if (f.solid) for (const side of [-1, 1]) { const p = [], q = [], x = f.x + side * (f.w / 2 + .01), n = Math.ceil(f.off - f.on); for (let i = 0; i <= n; i++) { const s = f.s + mix(f.on, f.off, i / n), top = course.railY(f, s) - .05; p.push(...world(s, x, top).toArray(), ...world(s, x, Math.min(top, course.height(s, x)) - .25).toArray()); if (i) { const k = i * 2; q.push(k - 2, k, k - 1, k - 1, k, k + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(q); g.computeVertexNormals(); const m = new THREE.Mesh(g, M(f.colour, { side: THREE.DoubleSide, shininess: 60 })); m.castShadow = m.receiveShadow = true; all.add(m); }
+  // Poles down both edges with a disc in the color of the trail, so you can see where it runs. Trails without a map get orange ones.
+  if (!decor.indoor) {
+    const legs = course.legs?.length ? course.legs : [{ id: course.id || '', s: 0 }], list = [];
+    for (let s = 30; s < course.finish - 12; s += 36) for (const k of [-1, 1]) { const x = k * (course.half(s) + .9); if (decor.nets.some(([a, b, side]) => side === k && s > a - 6 && s < b + 6)) continue; list.push({ p: world(s, x, course.height(s, x)), way: course.turned?.(s) || 0, level: levelOf(legs.findLast(l => l.s <= s)?.id) }); }
+    all.add(trailPoles(list));
+  }
   const poles = [], netA = []; if (hall) for (const [a, b, x] of decor.hall.nets) for (let s = a; s <= b; s += 4) { poles.push(world(s, x, ground(s, x) + .6)); if (s + 4 <= b) netA.push([world(s, x, ground(s, x) + .2), world(s + 4, x, ground(s + 4, x) + .2)]); } for (const [a, b, side] of decor.nets) for (let s = a; s < b; s += 4) { const x = side * (course.half(s) + 1.6); poles.push(world(s, x, ground(s, x) + .6)); if (s + 4 < b) { const x2 = side * (course.half(s + 4) + 1.6); netA.push([world(s, x, ground(s, x) + .25), world(s + 4, x2, ground(s + 4, x2) + .25)]); } }
   fence.forEach(([s, x], i) => { const y = course.height(s, x), next = fence[i + 1]; poles.push(world(s, x, y + .6)); if (next && next[1] === x) netA.push([world(s, x, y + .25), world(next[0], x, course.height(next[0], x) + .25)]); });
   { const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(.03, .03, 1.5, 6), M(hall ? '#1d2126' : '#d6371f'), poles.length); poles.forEach((p, i) => { dummy.position.copy(p); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }); m.computeBoundingSphere(); all.add(m);

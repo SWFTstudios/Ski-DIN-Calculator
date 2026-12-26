@@ -6,6 +6,7 @@ import {spawn,advance,animateRide,pop,along,beside} from '../public/freeride.js'
 import {makeRider} from '../public/rider.js';
 import {gate} from '../public/jibs.js';
 import {pack,open,makeInbox} from '../public/net.js';
+import {featuresAhead,hazardAhead} from '../public/marks.js';
 import './fixtures/load-runs.mjs';
 const c=makeCourse(JIBLINE), named=(n,k='rail')=>c.features.find(f=>f.name===n&&f.kind===k);
 const balance=p=>p.rail?Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46)):0;
@@ -74,4 +75,9 @@ test('A friend on a rail that points its own way is seen on that rail',()=>{
   const r=makeCourse(RUNS.copproam), f=r.rails.find(f=>f.log&&!f.bonk&&Math.abs(f.way)>.4), d=(f.on+f.off)/2, p=spawn(r,f.s+d*f.c,f.x+d*f.n);Object.assign(p,{rail:f,surface:'rail',base:f.way,v:6,y:f.steel(f.s+d)});
   const box=makeInbox();for(let i=0;i<4;i++){const a=open(pack(p,r,i/15),r);assert.ok(a);box.add(a,i/15);}
   const q=spawn(r,0,0);box.play(q,.2,r);assert.equal(q.rail,f);assert.ok(Math.abs(q.y-f.steel(f.s+d))<.05);
+});
+test('Every one of them is named before you reach it, and a tree on your line is called out',()=>{
+  for(const f of c.features.filter(f=>!f.gap)){const [o]=featuresAhead({course:c,p:{...spawn(c,f.s-22,f.x),v:9}},9).filter(o=>Math.abs(o.x-f.x)<.01);assert.ok(o,f.name);assert.ok(o.short&&!/kicker/.test(o.name),o.name);}
+  const r=makeCourse(RUNS.copproam);let n=0;const some=r.rails.slice(0,60);for(const f of some)n+=featuresAhead({course:r,p:{s:f.s-20*f.c,x:f.x-20*f.n,base:f.way,turn:0,v:9}}).some(o=>o.name===f.name);assert.ok(n>54,n+' of 60');
+  const t=c.trees.find(t=>!c.around(t.s-6,t.x,5).some(o=>o!==t&&o.s<t.s)), d=hazardAhead({course:c,p:{...spawn(c,t.s-7,t.x+.4),v:9}});assert.equal(d.what,'Tree');assert.equal(d.go,1);
 });
