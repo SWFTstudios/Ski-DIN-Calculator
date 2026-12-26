@@ -29,7 +29,7 @@ function show(){
 function leave(why){cal=null;wire?.close();wire=null;direct?.close();direct=null;status={state:'',seat:null};$('why').textContent=why||'';show();}
 async function line(){ // the quick way, when both are on the same wifi
   direct?.close();direct=null;if(!LINK.can())return;
-  try{const d=await LINK.call(m=>wire?.say({t:'say',d:m}));if(wire&&lit)direct=d;else d.close();}catch{}
+  try{const d=await LINK.call(m=>wire?.say({t:'say',d:m}),d=>{if(d?.feel)feel(d.feel);});if(wire&&lit)direct=d;else d.close();}catch{}
 }
 function connect(c){
   leave();code=c;history.replaceState(null,'','#'+c);
@@ -38,7 +38,7 @@ function connect(c){
       if(m.t==='you'){lit=!!m.lit;if(lit)line();}
       else if(m.t==='lit'){lit=true;line();}
       else if(m.t==='dark'){lit=false;}
-      else if(m.t==='say'&&m.d){if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){status={all:m.d,state:m.d.state,solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
+      else if(m.t==='say'&&m.d){if(m.d.feel){feel(m.d.feel);return;}if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){status={all:m.d,state:m.d.state,solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
       show();
     },
     state:(s,why)=>{state=s;if(s==='over')return leave(WHY[why]);show();}
@@ -48,6 +48,19 @@ function connect(c){
 let wake=null;async function awake(){try{wake=await navigator.wakeLock?.request('screen');}catch{}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){lift();}else if(wire)awake();});
 
+/* What the snow does, from rumble.js on the big screen. Android phones vibrate. No browser on an iPhone may, so there you only see it:
+   the pop pad fills as the pop charges, and lights up when it is time to let go. */
+let hum=0, humAt=-1e9, humming=0, knocked=0;
+function feel(f){
+  const n=(v,max)=>Number.isFinite(v)?Math.max(0,Math.min(max,v)):0, el=$('hop');
+  hum=n(f.h,4);humAt=performance.now();el.style.setProperty('--charge',n(f.c,10)/10);el.classList.toggle('now',!!f.n);
+  const k=n(f.k,450);if(k){knocked=humAt+k;navigator.vibrate?.(k);}
+  if(hum&&!humming)humming=setInterval(buzz,200);
+}
+function buzz(){
+  const t=performance.now();if(!hum||t-humAt>2500||document.body.dataset.at!=='play'){clearInterval(humming);humming=0;hum=0;if(t>knocked)navigator.vibrate?.(0);return;}
+  if(t<knocked)return;const ms=3+hum*5;navigator.vibrate?.([ms,50-ms,ms,50-ms,ms,50-ms,ms]); // short ticks: more of each second for rougher snow
+}
 /* ---------- thumbs ---------- */
 const s={x:0,y:0,hx:0,hy:0,held:false,lost:false,taps:0,tx:0,ty:0,turn:false};let n=0, fresh=true, sentAt=0, wiredAt=0;
 /* What calibration keeps on this phone, once for each way of holding it. For each thumb: where it rests (`c`, away from the middle of the pad)
@@ -66,7 +79,7 @@ function pads(el,i){
     knob.style.transform=`translate(${x*rx*.77}px,${-y*ry*.77}px)`;fresh=true;
   };
   const up=lost=>{if(id===null)return;id=null;el.classList.remove('on');knob.style.transform='';if(i){s.hx=s.hy=0;s.held=false;s.lost=lost;}else s.x=s.y=0;fresh=true;send();};
-  el.onpointerdown=e=>{if(id!==null||e.button!==0)return;e.preventDefault();if(cal&&cal.step<3)return;id=e.pointerId;try{el.setPointerCapture(id);}catch{}el.classList.add('on');if(i){s.held=true;s.lost=false;s.taps++;}move(e);send();};
+  el.onpointerdown=e=>{if(id!==null||e.button!==0)return;e.preventDefault();if(cal&&cal.step<3)return;id=e.pointerId;try{el.setPointerCapture(id);}catch{}el.classList.add('on');if(i){s.held=true;s.lost=false;s.taps++;if(!cal)navigator.vibrate?.(8);}move(e);send();};
   el.onpointermove=e=>{if(e.pointerId===id)move(e);};
   el.onpointerup=e=>{if(e.pointerId===id)up(false);};
   el.onpointercancel=el.onlostpointercapture=e=>{if(e.pointerId===id)up(true);};
@@ -86,6 +99,8 @@ const lifts=[pads($('stick'),0),pads($('hop'),1)], lift=()=>lifts.forEach(f=>f()
 /* ---------- calibration ----------
    Rest, reach, feel: the same three steps, with the same names, as for a controller (controlsui.js). */
 const SIDES=8;
+// The same words as SETUPS.STEERING, which this small page doesn't load.
+const FEELS={soft:'Precise: half a push gives about a quarter of a turn. Best for lining up a rail or holding a straight line.',normal:'Balanced: half a push gives a little over a third of a turn. A good start for everyone.',quick:'Quick: half a push already gives more than half a turn. Best for fast carves, but it wanders more easily.'};
 function calibrate(){
   if(!wire||cal)return;const riding=status.state==='ride'&&document.body.dataset.at==='play';lift();
   if(riding)wire.say({t:'say',d:{do:'pause'}});
@@ -108,7 +123,7 @@ function drawCal(){
     `<small>Step ${n} of 3</small><h2 id="calTitle">${['','Rest your thumbs','Push both sticks all the way round','How should steering feel?'][n]}</h2>`+
     (n===1?`<p role="status">Hold the phone the way you play and keep both thumbs still.</p>${b('next','Skip')}${b('cancel','Cancel')}`:
      n===2?`<p role="status">Slide each thumb in a big circle, as far as is comfortable.</p>${b('next','Next',1)}${b('over','Start over')}`:
-     `<div class="feel">${[['soft','Precise'],['normal','Balanced'],['quick','Quick']].map(([k,t])=>`<button data-feel="${k}" aria-pressed="${cal.feel===k}">${t}</button>`).join('')}</div><p>Try the sticks. A full push fits your thumbs now.</p>${b('done','Done',1)}${b('over','Start over')}`);
+     `<div class="feel">${[['soft','Precise'],['normal','Balanced'],['quick','Quick']].map(([k,t])=>`<button data-feel="${k}" aria-pressed="${cal.feel===k}">${t}</button>`).join('')}</div><p role="status">${FEELS[cal.feel]}</p><p>A full push turns just as hard in all three. Try the sticks, and change it any time.</p>${b('done','Done',1)}${b('over','Start over')}`);
   [$('stick'),$('hop')].forEach((el,i)=>{
     el.classList.toggle('ok',!!cal?.done[i]);el.querySelectorAll('u').forEach(u=>u.remove());
     if(n===2)for(let k=0;k<SIDES;k++){const u=document.createElement('u'), a=k/SIDES*2*Math.PI;u.style.left=50+Math.cos(a)*44+'%';u.style.top=50+Math.sin(a)*44+'%';el.append(u);}
@@ -147,7 +162,7 @@ matchMedia('(orientation:landscape)').addEventListener('change',()=>{if(cal)step
 $('calOpen').onclick=$('calLobby').onclick=calibrate;
 $('cal').onclick=e=>{
   const b=e.target.closest('button');if(!b||!cal)return;const {cal:k,feel}=b.dataset;
-  if(feel){cal.feel=feel;$('cal').querySelectorAll('[data-feel]').forEach(o=>o.setAttribute('aria-pressed',o===b));}
+  if(feel){cal.feel=feel;$('cal').querySelectorAll('[data-feel]').forEach(o=>o.setAttribute('aria-pressed',o===b));$('cal').querySelector('[role=status]').textContent=FEELS[feel];}
   else if(k==='next')next();else if(k==='over'||k==='again')step(1);else if(k==='done')closeCal(cal.step===3);else if(k==='cancel')closeCal(false);
   else if(k==='reset'){tune[cal.grip]=null;tune.feel=me?.steering||'normal';keep(CAL,JSON.stringify(tune));closeCal(false);}
 };
