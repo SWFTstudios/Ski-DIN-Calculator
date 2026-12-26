@@ -136,7 +136,7 @@ function follow(parts, geo, h) {
 /* Builds what the rider carries. `body` parts bend with the jacket, `sway` parts hang from the shoulders and swing, `tail` hangs from the waist, `head` parts sit on the hat. */
 export function extras(H, T, look, geo) {
   const loose = look.draped ? .009 : 0, on = k => look.extras.includes(k), z = surface(geo, H), body = [], sway = [], brush = [], head = [], stiff = (from, y) => { for (let i = from; i < body.length; i++) body[i][2] = y * h; }, h = H, F = (x, y, out = .004) => [x * h, y * h, z(x * h, y * h) + (out + loose) * h], B = (x, y, out = .004) => [x * h, y * h, z(x * h, y * h, -1) - (out + loose) * h];
-  const  top = T + (look.draped ? .012 : .004), sx = look.draped ? .092 : .062; // where a strap crosses the shoulder
+  const [rise, wider] = look.yoke || [0, 1], top = T + (look.draped ? .012 : .004) + rise, sx = (look.draped ? .092 : .062) * wider; // where a strap crosses the shoulder
   let n0 = 0;
   if (on('pack')) {
     const c = look.trim || look.pack || look.ink, d = z(0, .12 * h, -1) - .034 * h, k = shade(c, .72);
