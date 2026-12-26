@@ -193,7 +193,7 @@ function makePadReader(shape){
         if(clicked.has(i)&&(map.gLeft.includes(i)||map.gRight.includes(i))&&(air||on.has('pop')))grip=grip===i?null:i;
       }
       if(setup.hold!==undefined){
-        const v=pad.axes[setup.hold]||0;if(Math.abs(v)<.3)live=true;
+        const v=pad.axes[setup.hold]||0;if(Math.abs(v)<.3&&pad.axes.some(a=>a))live=true; // all zeros is a radio that has not reported yet, not a stick in the middle
         pressing=air||!live?0:Math.abs(v)>(pressing?.5:.7)?Math.sign(v):0;
       }
       const level=a=>map[a].reduce((m,i)=>{

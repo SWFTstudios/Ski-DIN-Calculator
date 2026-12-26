@@ -175,10 +175,11 @@ test('Pocket trick lever left over after a landing does not spin the next jump',
 test('Pocket left stick stays where you leave it: it presses on the snow, grabs in the air, and never by just sitting there',()=>{
   for(const [layout,axis] of [['pocket',2],['pocketTaer',0]]){
     const {pad,setup,reader}=rig('radio',{layout}), at=(v,s)=>{pad.axes[axis]=v;const r=reader.read(pad,setup,{surface:s});return [...r.down,...r.grab];};
+    at(0,'snow'); // before its first report every axis says 0
     assert.deepEqual(at(-1,'snow'),[]);assert.deepEqual(at(-1,'air'),[]);assert.deepEqual(at(-1,'snow'),[]);
-    at(0,'snow');assert.deepEqual(at(1,'snow'),['nose']);assert.deepEqual(at(-1,'snow'),['tail']);
+    at(.01,'snow');assert.deepEqual(at(1,'snow'),['nose']);assert.deepEqual(at(-1,'snow'),['tail']);
     assert.deepEqual(at(-1,'air'),[],'a press held into the jump is not a grab');
-    at(0,'air');assert.deepEqual(at(1,'air'),['gUp']);assert.deepEqual(at(1,'snow'),[]);
+    at(.01,'air');assert.deepEqual(at(1,'air'),['gUp']);assert.deepEqual(at(1,'snow'),[]);
   }
 });
 
