@@ -28,3 +28,8 @@ test('Every script the game loads can be read by a browser',()=>{ // world.js is
     return spawnSync(process.execPath,[...(module?['--input-type=module']:['--input-type=commonjs']),'--check'],{input}).status;});
   assert.deepEqual(bad,[]);
 });
+// It was once used without being declared, and every drag on the picture threw an error instead of turning the camera.
+test('Dragging the picture declares what it remembers between touches',()=>{
+  const world=readFileSync(new URL('../public/world.js',import.meta.url),'utf8');
+  for(const name of ['py','finger','rubbing'])assert.match(world,new RegExp(`let px = null[^;]*\\b${name} = `),name);
+});
