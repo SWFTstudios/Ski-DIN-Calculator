@@ -27,7 +27,7 @@ export function fall(p,v,hit=0,side=0,course=null,how=null){
   const at=p.joints?.()||standing().map(([x,y,q])=>{const f=p.yaw+frontOf(p)+(course?.turned?.(p.s)||0);return [x*Math.cos(f)+q*Math.sin(f),y,q*Math.cos(f)-x*Math.sin(f)];});
   p.sim=makeDoll(at.map(q=>[q[0]+z,q[1]+p.y,q[2]+p.s]),vel,spin,{board:p.board});
   for(const i of [0,1])if(p.lost>>i&1)unclip(p.sim,i);
-  p.sale=false;show(p,course);return true;
+  p.sale=false;p.pinL=p.pinR=-9;show(p,course);return true;
 }
 const centre=(p,course)=>(course?.centre?.(p.s)||0)+p.x;
 const show=(p,course)=>{p.doll=write(p.sim,{},[centre(p,course),p.y,p.s]);};

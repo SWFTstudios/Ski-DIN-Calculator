@@ -3,6 +3,7 @@ import motion from '../public/motion.js';
 import moves from '../public/moves.js';
 import ragdoll from '../public/ragdoll.js';
 import yard from '../public/yard.js';
+import poling from '../public/poling.js';
 import tailor from '../public/tailor.js';
 import steez from '../public/steez.js';
 import shape from '../public/shape.js';
