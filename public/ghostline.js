@@ -46,6 +46,7 @@ export function openLine(buffer){
   if(!Number.isInteger(n)||n<2||n>MOST||hz!==HZ||!Array.isArray(cols)||cols.length>200||!Array.isArray(grabs))bad();
   const data=new Float32Array(n*N), ids=grabIds(h.sport==='board');let at=8+words;
   for(let i=0;i<n;i++)for(let k=0;k<4;k++)data[i*N+C['hold'+k]]=-1;
+  for(const k of ['pinL','pinR'])if(!cols.includes(k))for(let i=0;i<n;i++)data[i*N+C[k]]=-9; // lines from before poles stayed planted: no tip in the snow
   for(const k of cols){const c=C[k],f=fine(String(k)),hold=/^hold\d$/.test(k);at=spread(b,at,n,PLACE.test(k),(i,v)=>{if(c>0)data[i*N+c]=hold?ids.indexOf(grabs[v]):v*f;});}
   for(let i=0;i<n;i++)data[i*N]=i/hz;
   for(const v of data)if(!Number.isFinite(v)||Math.abs(v)>1.7e7)bad();
