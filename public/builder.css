@@ -12,7 +12,7 @@ body.building #v-ride>:not(#builder){display:none!important}body.building #canva
 #builder #bdStrip{position:absolute;left:var(--pad);top:calc(max(10px,env(safe-area-inset-top)) + 58px);bottom:calc(var(--foot,200px) + 14px);width:44px;padding:4px 0;touch-action:manipulation}
 #bdStrip svg{display:block;width:100%;height:100%;transform:scaleY(1)}#bdStrip rect{fill:#fff9}#bdStrip .off{fill:#ffb21a}#bdStrip .on{fill:var(--key)}
 #builder .bdView{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 58px);display:grid;gap:6px}
-#bdNote{position:absolute;left:60px;right:76px;bottom:calc(var(--foot,200px) + 14px);margin:0;text-align:center;font-weight:700;text-shadow:0 1px 3px #000,0 0 10px #000b}#bdNote.bad{color:#ff9d94}
+#bdNote{position:absolute;max-width:none;left:60px;right:76px;bottom:calc(var(--foot,200px) + 14px);margin:0;text-align:center;font-weight:700;text-shadow:0 1px 3px #000,0 0 10px #000b}#bdNote.bad{color:#ff9d94}
 #builder footer{position:absolute;left:0;right:0;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) var(--pad);background:#14181bf2;border-top:1.5px solid #ffffff24}
 #builder .bdGroups,#builder .bdCards{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}#builder .bdGroups::-webkit-scrollbar,#builder .bdCards::-webkit-scrollbar{display:none}
 #builder .bdGroups button{flex:1 0 auto;border-color:#0000;background:none;color:#ffffffc4}#builder .bdGroups [aria-pressed=true]{background:#fff;color:#14181b}
