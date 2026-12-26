@@ -400,7 +400,7 @@ function guide(on,w,h){
 }
 // The line over your status: the trail you are on, or who is riding what where there is no trail map.
 function drawName(){const t=trailKey&&mini?.trail, el=$('riderName');el.innerHTML=t?`${t.level?'<i></i>':''}<em>${esc(t.title)}</em>`:esc((S.name||'Free ride')+' / '+(S.sport==='board'?'Board':'Ski'));el.dataset.level=t?t.level:'';el.classList.toggle('onTrail',!!t);}
-$('miniMap').onclick=()=>{looking=COURSE.mountainOf(W.currentRun());menuPage='mountain';rideOptions();sheet.querySelector('[data-page=mountain]')?.click();$('trailMap')?.scrollIntoView();};
+$('miniMap').onclick=()=>{looking=COURSE.mountainOf(W.currentRun());rideOptions('mountain');$('trailMap')?.scrollIntoView();};
 /* Buttons for your skis or board, there whenever you stand still: off, on, pick up, put down. */
 let kitKey='', moreMoves=false; // the bar holds four buttons: hopping, sitting and crawling share its second page
 function drawKit(p){
@@ -721,32 +721,78 @@ const MENU={
     wire:()=>{if(FULL.can)$('fill').onclick=async()=>{await FULL.toggle();goOn=true;shut();};}}
 };
 function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
-let menuPage='mountain';
-function rideOptions(){
-  goOn=true;setPaused(true);
-  const listed=Object.entries(MENU).filter(([,m])=>!m.show||m.show());
-  if(!listed.some(([k])=>k===menuPage))menuPage=SCHOOL.busy?'academy':'mountain';
-  openSheet(`<div class="pauseMenu"><div class="menuHead"><button id="menuBack" aria-label="Back to the menu">‹</button><h2><span>Paused</span><span id="menuTitle"></span></h2><button data-shut aria-label="Close the menu and ride">✕</button></div>
-    <div class="menuHome"><div class="two"><button data-shut class="main">Keep riding</button><button id="goTop">Restart run</button></div>
-    <nav aria-label="Menu">${listed.map(([k,m])=>`<button data-page="${k}"><b>${m.title}</b><small></small></button>`).join('')}</nav>${W?.fps()?`<small id="speed">Running at ${W.fps()} frames a second</small>`:''}
-    <div class="elsewhere"><a href="#tricks" data-leave>Tricks</a><a href="#gear" data-leave>Gear</a><a href="#me" data-leave>Me</a></div></div>
-    <div class="menuPage" id="menuPage" tabindex="-1"></div></div>`);
-  const root=sheet.firstElementChild, page=$('menuPage');
-  const notes=()=>root.querySelectorAll('[data-page]').forEach(b=>{b.lastElementChild.textContent=MENU[b.dataset.page].note();b.setAttribute('aria-current',b.dataset.page===menuPage);});
-  const fill=()=>{page.innerHTML=`<h3>${MENU[menuPage].title}</h3>`+MENU[menuPage].html();page.onclick=null;MENU[menuPage].wire?.(page,()=>{const at=page.scrollTop;fill();page.scrollTop=at;},change);notes();};
-  const open=on=>{root.classList.toggle('inPage',on);$('menuTitle').textContent=MENU[menuPage].title;};
-  const change=async(key,to)=>{const wait=SET[key](to);if(wait?.then){page.setAttribute('aria-busy','true');const ok=await wait;page.removeAttribute('aria-busy');if(!page.isConnected)return;if(!ok){fill();if($('runMsg'))$('runMsg').textContent='Couldn’t load that run. Check your signal and try again.';return;}}const at=page.scrollTop;fill();page.scrollTop=at;page.querySelector(`select[data-set="${key}"],[data-set="${key}"][data-to="${to}"]`)?.focus({preventScroll:true});};
+/* The pause menu: seven quiet doors over the paused mountain, and behind each a few pages of MENU. A page nobody listed lands in Settings. */
+const DOORS={
+  mountain:['Mountain','Trails, park and weather',['mountain','weather','parks','practice']],
+  friends:['Friends','Ride together or split the screen',['online','ghosts','party','match']],
+  film:['Film','Your runs, replays and films',['record','film']],
+  rider:['Rider','Skis or board, stance and colors',['rider','colors']],
+  learn:['Learn','Lessons and how to play',['academy','help']],
+  controls:['Controls','Keys, controller, phone',['keyboard','controls','controller','phone','rumble']],
+  settings:['Settings','Sound, camera and picture',['sound','camera','graphics','speed','screen','landing']]
+};
+const doorOf=k=>Object.keys(DOORS).find(d=>DOORS[d][2].includes(k))||'settings';
+const pagesOf=d=>[...DOORS[d][2],...d==='settings'?Object.keys(MENU).filter(k=>!Object.values(DOORS).some(x=>x[2].includes(k))):[]].filter(k=>MENU[k]&&(!MENU[k].show||MENU[k].show()));
+let menuPage='';
+function rideOptions(first=''){
+  goOn=true;setPaused(true);menuPage='';
+  const doors=Object.keys(DOORS).filter(d=>pagesOf(d).length), run=W?.currentRun(), hill=W&&COURSE.MOUNTAINS.find(m=>m.id===COURSE.mountainOf(run)), name=SCHOOL.busy?'Your lesson':W?.runs()[run]||'The mountain', p=W?.stats();
+  const best=p?.stats?.bestName, place=hill&&!SCHOOL.busy?hill.name:'', sofar=!SCHOOL.busy&&p?.points>0?p.points.toLocaleString('en-US')+' points so far'+(best?', best '+best:''):'';
+  openSheet(`<div class="pauseMenu">
+    <div class="menuHome" tabindex="-1"><header><p class="held"><i aria-hidden="true"></i>Paused${place?' · '+esc(place):''}</p><h2>${esc(place&&name.startsWith(place+' · ')?name.slice(place.length+3):name)}</h2>${sofar?`<p class="sofar">${esc(sofar)}</p>`:''}</header>
+      <button data-shut class="main">Keep riding</button>
+      <div class="extras">${PARTY.on?'':'<button id="lookOn">Look around</button>'}<button id="goTop">Restart run</button></div>
+      <nav aria-label="Menu">${doors.map(d=>`<button data-door="${d}"><b>${DOORS[d][0]}</b><small>${DOORS[d][1]}</small></button>`).join('')}</nav>
+      <div class="elsewhere"><a href="#tricks" data-leave>Tricks</a><a href="#gear" data-leave>Gear</a><a href="#me" data-leave>Me</a></div></div>
+    <section class="menuSide" aria-labelledby="menuTitle"><div class="menuHead"><button id="menuBack" aria-label="Back to the menu">‹</button><h2 id="menuTitle"></h2></div><div class="menuTabs" role="group" aria-label="Pages"></div><div class="menuPage" id="menuPage" tabindex="-1"></div></section>
+    <div class="lookBar"><button id="lookBack">Back</button><button id="lookShot" class="main">Take a photo</button><small></small></div></div>`);
+  const root=sheet.firstElementChild, page=$('menuPage'), tabs=root.querySelector('.menuTabs');
+  const fill=()=>{page.innerHTML=MENU[menuPage].html();page.onclick=null;MENU[menuPage].wire?.(page,()=>{const at=page.scrollTop;fill();page.scrollTop=at;},change);};
+  // Leave the rider in view: right of the words on a wide screen, above them on a phone.
+  const frame=()=>{
+    const tall=innerHeight>innerWidth, on=root.classList, from=on.contains('inPage')?root.querySelector('.menuSide').offsetLeft+root.querySelector('.menuSide').offsetWidth:0;
+    W?.rest(on.contains('looking')?{}:tall?{y:(root.querySelector('.menuHome').offsetTop+70)/2/innerHeight-.5}:{x:innerWidth-from<220||!from?.17:(from+innerWidth)/2/innerWidth-.5});
+  };
+  const open=k=>{
+    CONTROLS.forget();PHONE.hidden();menuPage=k;const door=doorOf(k), list=pagesOf(door);$('menuTitle').textContent=DOORS[door][0];
+    tabs.hidden=list.length<2;tabs.innerHTML=list.map(q=>`<button data-page="${q}" aria-pressed="${q===k}">${MENU[q].title}</button>`).join('');
+    root.querySelectorAll('[data-door]').forEach(b=>b.setAttribute('aria-current',b.dataset.door===door));
+    root.classList.add('inPage');fill();page.scrollTop=0;frame();
+  };
+  const home=()=>{
+    const door=menuPage&&doorOf(menuPage), looked=root.classList.contains('looking');CONTROLS.forget();PHONE.hidden();menuPage='';page.innerHTML='';root.classList.remove('inPage','looking');frame();
+    root.querySelectorAll('[data-door]').forEach(b=>b.removeAttribute('aria-current'));(looked?$('lookOn'):root.querySelector(`[data-door="${door}"]`))?.focus({preventScroll:true});
+  };
+  const change=async(key,to)=>{const wait=SET[key](to);if(wait?.then){page.setAttribute('aria-busy','true');const ok=await wait;page.removeAttribute('aria-busy');if(!page.isConnected||!menuPage)return;if(!ok){fill();if($('runMsg'))$('runMsg').textContent='Couldn’t load that run. Check your signal and try again.';return;}}const at=page.scrollTop;fill();page.scrollTop=at;page.querySelector(`select[data-set="${key}"],[data-set="${key}"][data-to="${to}"]`)?.focus({preventScroll:true});};
   root.onclick=e=>{
     const b=e.target.closest('button,a');if(!b)return;const d=b.dataset;
-    const to=d.page||d.go;if(to){CONTROLS.forget();PHONE.hidden();menuPage=to;fill();open(true);page.scrollTop=sheet.scrollTop=0;page.focus({preventScroll:true});}
+    if(d.door){if(b.getAttribute('aria-current')==='true')return home();open(d.door==='controls'&&padOn?'controller':pagesOf(d.door)[0]);page.focus({preventScroll:true});}
+    else if(d.page||d.go){open(d.page||d.go);tabs.querySelector('[aria-pressed=true]')?.focus();}
     else if(d.set&&b.getAttribute('aria-pressed')!=='true')change(d.set,d.to);
     else if('leave' in d){goOn=false;shut();}
   };
   root.onchange=e=>{if(e.target.matches('select[data-set]'))change(e.target.dataset.set,e.target.value);};
-  $('menuBack').onclick=()=>{CONTROLS.forget();fill();open(false);root.querySelector(`[data-page="${menuPage}"]`).focus({preventScroll:true});};
-  $('goTop').onclick=()=>dropIn('');
-  fill();
-  sheet.addEventListener('close',()=>{CONTROLS.forget();PHONE.hidden();if(view==='ride'&&goOn)setPaused(false);},{once:true});
+  $('menuBack').onclick=home;$('goTop').onclick=()=>dropIn('');
+  // Look around: the words step aside, and dragging turns the camera round the moment you paused in.
+  const say=t=>{root.querySelector('.lookBar small').textContent=t;};
+  if($('lookOn'))$('lookOn').onclick=()=>{root.classList.add('looking');say(padOn?'Turn with the stick':desk?'Drag to turn, scroll to come closer':'Drag to turn, pinch to come closer');frame();$('lookBack').focus({preventScroll:true});};
+  $('lookBack').onclick=home;
+  $('lookShot').onclick=async()=>{
+    const pic=await W?.photo();if(!pic){say('That didn’t work. Try again');return;}
+    const file=new File([pic],'steez-'+Date.now()+'.jpg',{type:'image/jpeg'});
+    if(!desk&&navigator.canShare?.({files:[file]}))try{await navigator.share({files:[file]});return;}catch(e){if(e.name==='AbortError')return;}
+    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);say('Photo saved');
+  };
+  const held=new Map(), apart=()=>{const [a,b]=[...held.values()];return Math.hypot(a.x-b.x,a.y-b.y);};
+  root.onpointerdown=e=>{if(e.button||e.target.closest('button,a,.menuSide')||!e.target.matches('.pauseMenu,.menuHome'))return;held.set(e.pointerId,{x:e.clientX,y:e.clientY});root.setPointerCapture(e.pointerId);};
+  root.onpointermove=e=>{const was=held.get(e.pointerId);if(!was)return;const gap=held.size===2?apart():0, dx=e.clientX-was.x, dy=e.clientY-was.y;was.x=e.clientX;was.y=e.clientY;if(held.size===2)W?.orbit(0,0,(gap-apart())*3);else W?.orbit(dx,dy);};
+  root.onpointerup=root.onpointercancel=e=>held.delete(e.pointerId);
+  root.onwheel=e=>{if(root.classList.contains('looking'))W?.orbit(0,0,e.deltaY);};
+  // Escape goes back one step at a time, and from the first screen back to the ride.
+  const back=e=>{if(!root.isConnected||!root.matches('.inPage,.looking'))return;e.preventDefault();home();};
+  sheet.addEventListener('cancel',back);addEventListener('resize',frame);
+  if(first&&MENU[first])open(first);else frame();
+  sheet.addEventListener('close',()=>{sheet.removeEventListener('cancel',back);removeEventListener('resize',frame);menuPage='';W?.rest();CONTROLS.forget();PHONE.hidden();if(view==='ride'&&goOn)setPaused(false);},{once:true});
 }
 let match=null;
 function drawMatch(){
@@ -1174,11 +1220,13 @@ function padMenu(now,read){
   const b=n=>{const i=SETUPS.translate('b'+n,now.who.raw);return now.who.kind!=='radio'&&i&&padValue(now.pad,i)>.5;};
   const trying=CONTROLS.showing(); // on the controller page the sticks and buttons are for trying out
   let [x,y]=[b(15)-b(14),b(12)-b(13)];if(!x&&!y&&!trying)[x,y]=read.body;
+  const looking=!!sheet.querySelector('.pauseMenu.looking');
+  if(looking){const [rx,ry]=now.who.kind==='radio'?[0,0]:[now.pad.axes[2]||0,now.pad.axes[3]||0], lx=x||(Math.abs(rx)>.15?rx:0), ly=y||(Math.abs(ry)>.15?-ry:0);if(lx||ly)W?.orbit(-lx*7,ly*5);x=y=0;}
   const way=Math.hypot(x,y)<.5?'':Math.abs(x)>Math.abs(y)?x>0?'right':'left':y>0?'up':'down', t=performance.now();
   if(!way)navWay='';else if(way!==navWay||t>navAt){navAt=t+(way===navWay?130:380);navWay=way;moveFocus(way);}
   const yes=b(0)||!trying&&now.who.kind==='radio'&&read.down.includes('pop'), no=b(1)||!b(0)&&read.down.includes('pause'), any=yes||no;
   if(any&&!navHeld){
-    if(no){const back=$('menuBack');if(back?.offsetParent)back.click();else shut();}
+    if(no){const back=looking?$('lookBack'):sheet.querySelector('.pauseMenu.inPage')&&$('menuBack');if(back)back.click();else shut();}
     else if(document.body.classList.contains('padNav')&&sheet.contains(document.activeElement)&&document.activeElement!==sheet)document.activeElement.click();
   }
   navHeld=any;
@@ -1189,7 +1237,7 @@ function moveFocus(way){
     if(at.tagName==='SELECT'){const i=at.selectedIndex+step;if(at.options[i]){at.selectedIndex=i;at.dispatchEvent(new Event('change',{bubbles:true}));}return;}
     if(at.type==='range'){at[step>0?'stepUp':'stepDown']();at.dispatchEvent(new Event('input',{bubbles:true}));return;}
   }
-  const all=[...sheet.querySelectorAll('button,a[href],select,input,summary')].filter(e=>!e.disabled&&e.getClientRects().length), was=sheet.contains(at)&&all.includes(at)?at.getBoundingClientRect():null;
+  const all=[...sheet.querySelectorAll('button,a[href],select,input,summary')].filter(e=>!e.disabled&&e.getClientRects().length&&(!e.checkVisibility||e.checkVisibility({visibilityProperty:true}))), was=sheet.contains(at)&&all.includes(at)?at.getBoundingClientRect():null;
   if(!was){(all.find(e=>e.matches('.main,[data-page]'))||all[0])?.focus();return;}
   const mid=r=>[r.left+r.width/2,r.top+r.height/2], [cx,cy]=mid(was);let best=null, near=1e9;
   for(const e of all){
@@ -1211,7 +1259,7 @@ addEventListener('gamepaddisconnected',e=>{
   if(e.gamepad.index===padAt||!allPads().length){
     const playing=padOn;padAt=-1;reader.forget();padPlay.forget();usePad(false);
     if(CONTROLS.listening()&&menuPage==='controller')CONTROLS.forget();
-    if(playing){setKeys(desk&&!S.pads);if(view==='ride'&&!paused&&!sheet.open&&!camPanel.open){menuPage='controller';rideOptions();}}
+    if(playing){setKeys(desk&&!S.pads);if(view==='ride'&&!paused&&!sheet.open&&!camPanel.open){rideOptions('controller');}}
   }
   padPage();
 });
@@ -1223,7 +1271,7 @@ const PHONE=makePhone({
   state:()=>view!=='ride'||!W?'away':sheet.open||paused||camPanel.open?'paused':$('finish').hidden?'ride':'over',
   say:msg=>{if(W&&view==='ride')Object.assign(W.stats(),{msg,ttl:2.4});},
   using:on=>{document.body.classList.toggle('phoneOn',on);if(on){keys.clear();padKeys.clear();keyDown.clear();if(padOn){padOn=false;document.body.classList.remove('padOn');}}$('keyBar').dataset.v='';},
-  lost:()=>{if(sheet.open||camPanel.open)return;menuPage='phone';rideOptions();},
+  lost:()=>{if(sheet.open||camPanel.open)return;rideOptions('phone');},
   split:()=>sheet.open?handOver(PARTY.open):PARTY.open(),
   press1:a=>{
     if(a==='pause'){if(!paused&&!sheet.open)rideOptions();}
@@ -1351,7 +1399,7 @@ function holdStill(){
 }
 lens?.addEventListener('resize',holdStill);
 document.addEventListener('gesturestart',e=>{if(document.body.classList.contains('steady'))e.preventDefault();},{passive:false}); // iPhone and iPad only
-$('rideHelp').onclick=rideOptions;
+$('rideHelp').onclick=()=>rideOptions();
 $('exitRide').onclick=()=>location.hash=SCHOOL.busy?SCHOOL.home:'tricks';
 $('pause').onclick=()=>setPaused(!paused);
 $('v-trick').addEventListener('click',e=>{
@@ -1373,7 +1421,7 @@ $('slow').onclick = () => { const on = $('slow').getAttribute('aria-pressed') !=
 document.addEventListener('visibilitychange', () => { if (W && view !== 'replay') W.run(!document.hidden && view !== 'tricks' && !(view === 'ride' && paused) && !W.isStill()); });
 /* The welcome and the lessons, see onboard.js. */
 const SCHOOL=makeOnboard({
-  calibrate(then){menuPage='controller';rideOptions();goOn=false;sheet.querySelector('[data-page=controller]').click();sheet.addEventListener('close',()=>{paused=false;then();},{once:true});sheet.querySelector('[data-cal=start]')?.click();},
+  calibrate(then){rideOptions('controller');goOn=false;sheet.addEventListener('close',()=>{paused=false;then();},{once:true});sheet.querySelector('[data-cal=start]')?.click();},
   esc, world:()=>W, state:()=>S, save, redraw, desk, clear:clearPads, trip, trick:id=>byId[id], thumbs:()=>pads,
   controller:pad, padOn:()=>padOn, typing:byKeys, names, keyNames:()=>keyNames, pads:()=>allPads().length>0, padNames:()=>pad()?.names||{}, padName:()=>pad()?.who.name||'Your controller',
   hold(v){clearPads();paused=v;drawRide();if(!v)W?.still(false);W?.run(!v&&view==='ride'&&!document.hidden);},
