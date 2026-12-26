@@ -109,3 +109,20 @@ test('Leaning too far in a fast press on steep snow throws you off your feet, an
   for(let t=0;t<400&&!p.stats.falls;t++)step(p,c);
   assert.equal(p.stats.falls,1);assert.ok(p.tumble);step(p,c,6);assert.equal(p.balance,0);p.gas=0;step(p,c,900);assert.equal(p.tumble,0);
 });
+const byKeys=(p,c)=>lib.makeKeys({drive:(x,y)=>{p.move=x;p.gas=y;},load:(x,y,t)=>loadPad(p,x,y,c,t),release:()=>release(p,c),look(){}});
+test('On keys, W or S alone just before the snow lands you in a press, and S still brakes',()=>{
+  const ride=(key,at,o={})=>{const p=start(park,{v:13.5,...o}),k=byKeys(p,park);let flew=false,n=0;k.press('Space');
+    for(let i=0;i<1500&&n<120;i++){k.step(1/60,p);step(p,park);if(p.popNow)k.lift('Space');if(p.surface==='air'){flew=true;if(p.left<at)k.press(key);}else if(flew)n++;}
+    return [p,k,m=>{for(let i=0;i<m;i++){k.step(1/60,p);step(p,park);}}];};
+  for(const [key,way] of [['KeyS',-1],['KeyW',1]])for(const board of [false,true])for(const level of ['beginner','intermediate'])for(const at of [.8,.4,.1]){
+    const [p]=ride(key,at,{board,level});assert.equal(p.way,way,[key,board,level,at]+'');assert.equal(p.stats.falls,0);assert.ok(p.brake<.05);
+  }
+  const [p,k,go]=ride('KeyS',.3);k.lift('KeyS');go(50);assert.equal(p.way,0);k.press('KeyS');go(40);assert.ok(p.brake>.5,'let go and press again to brake');
+  const [q]=ride('KeyS',.3,{plain:true});assert.equal(q.way,0);
+});
+test('Tapping keys balances a press on steep snow, where only holding tips you over',()=>{
+  const hold=(deg,tap)=>{const c=plainSlope(deg),p=start(c,{v:9}),k=byKeys(p,c);k.press('Space');k.step(1/60,p);k.press('KeyS');let t=0;
+    for(;t<360&&!p.stats.falls;t++){k.step(1/60,p);step(p,c);if(tap&&t>12&&t%12===0){if(p.balance>.25){k.lift('KeyS');if(p.balance>.6)k.press('KeyW');}else{k.lift('KeyW');k.press('KeyS');}}}
+    return t/60;};
+  assert.equal(hold(5),6);assert.ok(hold(18)<4);assert.equal(hold(18,true),6);
+});
