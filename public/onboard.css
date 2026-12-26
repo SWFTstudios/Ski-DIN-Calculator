@@ -83,3 +83,5 @@ body.simple #v-ride #hop>b,body.simple #v-ride:not(.air) #dial::before,body.simp
 #school .moves{font-size:15px;max-height:34dvh;overflow:auto;margin-top:6px}#school .moves li{padding:6px 0;grid-template-columns:76px 1fr}
 #school[data-phase=drill]{padding:9px 14px 11px}#school[data-phase=drill] p{font-size:15.5px;margin-top:4px}#school[data-phase=drill] .top small{color:#fff;font-weight:650}
 @media(orientation:landscape) and (max-height:560px){#school .moves{max-height:19dvh}}
+#v-start .padArt g:has(>[data-knob])>text{fill:var(--ink)}
+.jobs li:has(.stickCue){grid-template-columns:1fr 26px}.jobs li:has(.stickCue)>span{grid-column:1/-1;grid-row:2;justify-content:start;padding-bottom:8px}
