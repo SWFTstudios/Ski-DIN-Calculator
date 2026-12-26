@@ -69,12 +69,14 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
 
   /* snow spray and soft shadows */
   const PN = 1600, pp = new Float32Array(PN * 3).fill(-99), pv = Array.from({ length: PN }, () => [0, 0, 0, 0]), pgm = new THREE.BufferGeometry(); pgm.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const puff = new THREE.Points(pgm, new THREE.PointsMaterial({ map: flake(), color: '#ffffff', size: .3, transparent: true, opacity: .62, depthWrite: false }));
-  // Snow in the air is a few soft puffs among a lot of fine grains. Each one has its own size and thins out as it falls.
+  // Snow in the air is a few soft puffs among a lot of fine grains. Each one has its own size and thins out as it falls, and near the camera, so it never hides you.
   const pk = new Float32Array(PN * 3); pgm.setAttribute('grain', new THREE.BufferAttribute(pk, 3));
-  puff.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 grain;varying float vThin;varying float vShade;').replace('gl_PointSize = size;', 'gl_PointSize = size*grain.x;vThin=grain.y;vShade=grain.z;');
+  puff.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 grain;varying float vThin;varying float vShade;').replace('gl_PointSize = size;', 'gl_PointSize = size*grain.x;vThin=grain.y*smoothstep(.6,2.8,-mvPosition.z);vShade=grain.z;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;varying float vShade;').replace('#include <map_particle_fragment>', '#include <map_particle_fragment>\ndiffuseColor.a*=vThin;diffuseColor.rgb*=mix(vec3(.72,.8,.93),vec3(1.),vShade);'); };
   puff.frustumCulled = false; scene.add(puff); let pi = 0;
-  function flake() { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(.35, '#ffffffb0'); g.addColorStop(1, '#ffffff00'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); }
+  // The soft dot is worked out here, not painted on a canvas: iPhone browsers add faint colour noise to canvases, which showed up as rainbow speckles.
+  function flake() { const n = 32, d = new Uint8Array(n * n * 4).fill(255); for (let i = 0; i < n * n; i++) { const r = Math.hypot(i % n - 15.5, Math.floor(i / n) - 15.5) / 16; d[i * 4 + 3] = 255 * Math.max(0, r < .35 ? 1 - r / .35 * .31 : .69 * (1 - (r - .35) / .65)); }
+    const t = new THREE.DataTexture(d, n, n); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = t.needsUpdate = true; return t; }
   /* Snow thrown up at a point in the world, carried along by `vx,vz` and falling at the real rate. `deep` is how soft the snow is there
      (course.snow). Groomed snow is a thin fan of fine ice grains that drops at once. Cut-up snow throws lumps. Deep powder goes up as
      big soft clouds that hang behind you. `edge` spreads it along a line, for skis thrown sideways, and `fall` is how fast the hill drops. */
@@ -260,8 +262,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         const a=way+stopAngle(p,r.board), half=r.half*.85, go=p.v*(1-.3*deep);
         spray(x+Math.sin(way)*.25,p.y,p.s+Math.cos(way)*.25,Math.ceil(across*p.brake*(3+8*fast)),Math.sin(way)*go,Math.cos(way)*go,(.7+p.v*.2)*(1+.3*deep),deep,[Math.sin(a)*half,Math.cos(a)*half],fall);
       }
-      // Edges throw snow to the outside of the turn. A wedge pushes a little out of the way, low down.
-      if(p.v>2&&(edge>.34-.2*deep||rest>.25))spray(x,p.y,p.s,Math.ceil((edge*2.4*(1+.6*deep)+rest*2.4)*fast),vx-Math.sign(p.edge)*2.6*edge*Math.cos(p.base),vz+rest+Math.sign(p.edge)*2.6*edge*Math.sin(p.base),(1+.5*deep)*(1-.4*rest),deep,null,fall);
+      // Edges throw snow to the outside of the turn, and hardly any at walking pace. A wedge pushes a little out of the way, low down.
+      if(p.v>2&&(edge>.34-.2*deep||rest>.25))spray(x,p.y,p.s,Math.floor((edge*2.4*(1+.6*deep)+rest*2.4)*fast**1.5+Math.random()),vx-Math.sign(p.edge)*2.6*edge*Math.cos(p.base),vz+rest+Math.sign(p.edge)*2.6*edge*Math.sin(p.base),(1+.5*deep)*(1-.4*rest),deep,null,fall);
       // Deep snow never closes quietly: it boils up off the shins and trails behind you.
       else if(deep>.45&&p.v>4&&Math.random()<fast)spray(x,p.y,p.s,3,vx*1.35,vz*1.35,.9+.7*fast,deep,null,fall);
       if(Math.abs(p.pivotRate)>1)spray(x,p.y,p.s,2,vx-p.pivotRate*.5,vz,.55,deep);
