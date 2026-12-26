@@ -8,12 +8,12 @@ import {makeCourse,ACADEMY} from '../public/course.js';
 const {LESSONS,words,makeTeacher}=academy, course=makeCourse(ACADEMY), HZ=1/60;
 // The same calls hub.js gives the teacher, on the real physics.
 function rig(board=false,goofy=false){
-  const p=spawn(course,4,0), log=[], w=words('touch');
+  const p=Object.assign(spawn(course,4,0),{own:true}), log=[], w=words('touch');
   const world={stats:()=>p,features:()=>course.features,clear(){neutral(p);},
     dropAt({s=4,x=0,v=0,sw=false,level='beginner'}){Object.assign(p,spawn(course,s,x),{v,going:v>0,level,board,goofy});p.grade=course.pitch(p.s);p.vy=p.v*p.grade/Math.hypot(1,p.grade);p.heading=p.yaw=sw?Math.PI:0;},
     hands:{drive(x,y){p.move=x;p.gas=y;},load(x,y){loadPad(p,x,y,course);},release(){release(p,course);}}};
   const T=makeTeacher(world,(e,d)=>{if(e!=='bar')log.push([e,d]);},{words:()=>w});
-  return {p,T,log,world,step(){T.tick(HZ,p);advance(p,course,HZ,board,!board);}};
+  return {p,T,log,world,step(){p.own=true;T.tick(HZ,p);advance(p,course,HZ,board,!board);}};
 }
 // A pupil who copies what was shown.
 const copy=(r,m)=>{const a=r.T.step.show(r.p,m.t,m);r.world.hands.drive(a.x,a.y);if(a.hand){r.world.hands.load(...a.hand);m.held=true;}else if(a.pop){if(!m.held){r.world.hands.load(0,0);m.held=true;}}else if(m.held){r.world.hands.release();m.held=false;}};

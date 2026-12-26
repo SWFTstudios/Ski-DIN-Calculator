@@ -34,7 +34,7 @@ for(const keys of [false,true])test(`The practice spots suit their tricks: the l
   const bad=[];let n=0;
   for(const t of TRICKS.all.filter(t=>t.motion.kind==='jump')){
     const board=t.sport==='board', q=howto.spot(t), c=makeCourseOnce(q.run), f=spotOf(c,q), g=onKeys(howto.plan(t,dial(board)),keys), want=t.motion;
-    const p=Object.assign(spawn(c,f.s-q.back,f.x),{v:q.v,going:true,level:'intermediate',board});p.grade=c.pitch(p.s);p.vy=p.v*p.grade/Math.hypot(1,p.grade);p.heading=p.yaw=q.sw?Math.PI:0;
+    const p=Object.assign(spawn(c,f.s-q.back,f.x),{own:true,v:q.v,going:true,level:'intermediate',board});p.grade=c.pitch(p.s);p.vy=p.v*p.grade/Math.hypot(1,p.grade);p.heading=p.yaw=q.sw?Math.PI:0;
     let held=false,yaw=0,pitch=0,flew=false,grab='';
     for(let i=0;i<60*12;i++){
       const air=p.surface==='air';

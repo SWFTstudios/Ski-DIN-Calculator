@@ -94,7 +94,7 @@ const ACADEMY=(()=>{
         show:(p,t)=>({x:0,y:t>.5&&t%.75<.22?-.6:0}),goal:(p,m)=>p.v<5.6&&p.v>.5&&m.t>.4?{done:'Nice and slow. That’s control.'}:p.v<=.5&&m.t>.4?{done:'You stopped completely. Shorter pulls only slow you down.'}:clamp((11-p.v)/5.4),tip:(p,c)=>`${cap(c.flick)}, then again.`}
     ]},
     {id:'turns',name:'Turning and carving',group:FUN,about:'Steer both ways, then lean in and hold a carve.',steps:[
-      {id:'both',title:'Turn left, then right',do:['left','right'],from:{v:7},say:c=>`${cap(c.left)}, then ${c.right}. Make one turn each way.`,why:'You steer from the feet up. Let one turn finish before you start the next.',
+      {id:'both',title:'Turn left, then right',do:['left','right'],from:{v:7},say:c=>`${cap(c.left)}, then ${c.right}. Make one turn each way.`,why:'When you let go, you keep going the way you point. Turn the other way to come back.',
         show:(p,t)=>({x:at([0,0],[.4,.8],[1.5,-.8],[3.6,0])(t),y:0}),goal:(p,m)=>{if(p.turn>.28)m.l=true;if(p.turn<-.28)m.r=true;return m.l&&m.r?{done:'One each way. You can go anywhere now.'}:(+!!m.l+ +!!m.r)/2;},
         tip:(p,c,m)=>m.l&&!m.r?`Good left. Now ${c.right}.`:m.r&&!m.l?`Good right. Now ${c.left}.`:`${cap(c.left)} or ${c.right} for a moment.`},
       {id:'carve',title:'Hold a carve',do:['left','right'],from:{v:9.5},say:c=>`${cap(far(c.left))} until the bar is half full. Then do the other side.`,why:'Tip onto your edges and wait. The turn comes to you.',

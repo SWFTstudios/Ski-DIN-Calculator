@@ -525,8 +525,8 @@ let goOn=true; // ride on when the menu shuts
 const choice=(key,label,items,now)=>`<fieldset class="choice"><legend>${label}</legend><div>${(Array.isArray(items)?items:Object.entries(items)).map(([v,n])=>`<button data-set="${key}" data-to="${v}" aria-pressed="${String(now)===v}">${n}</button>`).join('')}</div></fieldset>`;
 const choose=(key,label,items,now)=>`<label>${label}<select data-set="${key}">${Object.entries(items).map(([v,n])=>`<option value="${esc(v)}" ${String(now)===v?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
 const ASSIST={beginner:'Beginner',intermediate:'Medium',advanced:'Off'}, ASSISTS={
-  beginner:'Wide catch zone. The game guides your path and turn onto nearby rails.',
-  intermediate:'Closer entries get help with alignment. Choose your turn with Steer.',
+  beginner:'Pop right next to a rail and you are helped onto it. Choose your turn with Steer.',
+  intermediate:'The same help, from closer in.',
   advanced:'Manual entry. Carry sideways speed and time the rotation yourself.'
 };
 const VOLUMES={off:'Off',low:'Low',mid:'Medium',high:'High'}, SNOWS={auto:'Automatic',packed:'Groomed',powder:'Powder',ice:'Icy',slush:'Slush'};
