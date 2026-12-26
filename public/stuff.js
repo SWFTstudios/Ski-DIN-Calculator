@@ -1,9 +1,11 @@
 /* What things are made of. Every material is a small repeating patch, worked out here in code, so there is nothing to download. All the patches
-   sit in one stacked texture, and each point of a rider's gear says which one it uses, so a whole helmet or boot still draws in one go. */
+   sit in one stacked texture, and each point of a rider's gear says which one it uses, so a whole helmet or boot still draws in one go.
+   The cloth ones are then swapped for scans of real cloth (public/fabrics.webp, made by tools/fabric/) as soon as that small file arrives. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 // name: [layer, size of one patch in metres, how strongly it catches the light, base roughness, metal]
-export const STUFF = { plastic: [0, .05, .35, .42, 0], knit: [1, .034, 1.1, .96, 0], leather: [2, .032, .9, .62, 0], nylon: [3, .03, .7, .74, 0], webbing: [4, .018, 1, .8, 0], fleece: [5, .05, 1.2, 1, 0], metal: [6, .04, .4, .3, 1], skin: [7, .026, .5, .56, 0],
-  rubber: [8, .03, .8, .85, 0], denim: [9, .022, .9, .95, 0], canvas: [10, .02, .9, .9, 0], hair: [11, .03, 1, .7, 0], shell: [0, .05, .3, .2, 0], print: [3, .03, .4, .6, 0] };
+export const STUFF = { plastic: [0, .05, .35, .42, 0], knit: [1, .062, 1.3, .96, 0], leather: [2, .04, .8, .62, 0], nylon: [3, .045, .6, .74, 0], webbing: [4, .018, 1, .8, 0], fleece: [5, .06, 1.2, 1, 0], metal: [6, .04, .4, .3, 1], skin: [7, .026, .5, .56, 0],
+  rubber: [8, .03, .8, .85, 0], denim: [9, .045, 1, .95, 0], canvas: [10, .042, 1, .9, 0], hair: [11, .03, 1, .7, 0], shell: [0, .05, .3, .2, 0], print: [3, .03, .4, .6, 0],
+  ripstop: [13, .045, .8, .72, 0], jersey: [14, .05, 1.1, .96, 0], wool: [15, .05, 1, .98, 0], sherpa: [16, .1, 2.3, 1, 0], suede: [17, .04, .8, .95, 0], corduroy: [18, .07, 1, .95, 0] };
 const NAMES = Object.keys(STUFF), N = 256;
 export const isStuff = k => k in STUFF, stuffId = k => NAMES.indexOf(k);
 // Says what a shape is made of. join() in kit.js keeps it for every point.
@@ -34,13 +36,27 @@ const PATCH = [
   (u, v) => { const r = (a, s) => 1 - Math.abs(noise(u + .05 * noise(u, v, 4, 4, s + 50), v + .05 * noise(u, v, 4, 4, s + 60), a, a, s) * 2 - 1), h = .5 * r(5, 24) ** 2 + .32 * r(10, 25) ** 2 + .18 * r(21, 26) ** 2; return [h * .8, .9 + .16 * h - .08 * noise(u, v, 3, 3, 27)]; }
 ];
 export const CREASED = 12;
-let made; // built the first time something is drawn
+// Cloth layers with a scan, in the order they sit in fabrics.webp: heights in the top row, shades in the row under it, both grey.
+export const SCANNED = ['nylon', 'ripstop', 'jersey', 'knit', 'wool', 'fleece', 'sherpa', 'denim', 'canvas', 'corduroy', 'leather', 'suede'];
+// Until the scans are here, a cloth that only exists as a scan borrows the nearest drawn patch.
+const STANDIN = [3, 1, 10, 5, 2, 4];
+let made, scans; // built the first time something is drawn
+const lay2 = (px, k, H, C) => { for (let j = 0, i = 0; j < N; j++) for (let x = 0; x < N; x++, i++) { const at = (p, q) => H[(q + N) % N * N + (p + N) % N], o = (k * N * N + i) * 4; px[o] = Math.max(0, Math.min(255, 128 + (at(x - 1, j) - at(x + 1, j)) * 170)); px[o + 1] = Math.max(0, Math.min(255, 128 + (at(x, j - 1) - at(x, j + 1)) * 170)); px[o + 2] = Math.max(0, Math.min(255, C[i] * 200)); px[o + 3] = H[i] * 255; } };
+const layScans = px => { for (const [k, H, C] of scans) lay2(px, k, H, C); };
 export function patches() {
-  if (made) return made; const px = new Uint8Array(N * N * 4 * PATCH.length), H = new Float32Array(N * N), C = new Float32Array(N * N);
-  PATCH.forEach((f, k) => { for (let j = 0, i = 0; j < N; j++) for (let x = 0; x < N; x++, i++) [H[i], C[i]] = f((x + .5) / N, (j + .5) / N);
-    for (let j = 0, i = 0; j < N; j++) for (let x = 0; x < N; x++, i++) { const at = (p, q) => H[(q + N) % N * N + (p + N) % N], o = (k * N * N + i) * 4; px[o] = Math.max(0, Math.min(255, 128 + (at(x - 1, j) - at(x + 1, j)) * 170)); px[o + 1] = Math.max(0, Math.min(255, 128 + (at(x, j - 1) - at(x, j + 1)) * 170)); px[o + 2] = Math.max(0, Math.min(255, C[i] * 200)); px[o + 3] = H[i] * 255; } });
-  made = new THREE.DataArrayTexture(px, N, N, PATCH.length); made.wrapS = made.wrapT = THREE.RepeatWrapping; made.magFilter = THREE.LinearFilter; made.minFilter = THREE.LinearMipmapLinearFilter; made.generateMipmaps = true; made.anisotropy = 1; made.needsUpdate = true; return made;
+  if (made) return made; const S = N * N * 4, px = new Uint8Array(S * (PATCH.length + STANDIN.length)), H = new Float32Array(N * N), C = new Float32Array(N * N);
+  PATCH.forEach((f, k) => { for (let j = 0, i = 0; j < N; j++) for (let x = 0; x < N; x++, i++) [H[i], C[i]] = f((x + .5) / N, (j + .5) / N); lay2(px, k, H, C); });
+  STANDIN.forEach((from, k) => px.copyWithin(S * (PATCH.length + k), S * from, S * (from + 1))); if (scans) layScans(px);
+  made = new THREE.DataArrayTexture(px, N, N, PATCH.length + STANDIN.length); made.wrapS = made.wrapT = THREE.RepeatWrapping; made.magFilter = THREE.LinearFilter; made.minFilter = THREE.LinearMipmapLinearFilter; made.generateMipmaps = true; made.anisotropy = 1; made.needsUpdate = true; return made;
 }
+// `d` is the picture's pixels, four numbers each, SCANNED.length patches wide and two high.
+export function useScans(d) {
+  const W = N * SCANNED.length; if (d.length !== W * N * 2 * 4) throw Error('fabrics.webp is the wrong size');
+  scans = SCANNED.map((name, c) => { const part = row => Float32Array.from({ length: N * N }, (_, i) => d[((row * N + (i / N | 0)) * W + c * N + i % N) * 4] / 255); return [STUFF[name][0], part(0), part(1)]; });
+  if (made) { layScans(made.image.data); made.needsUpdate = true; }
+}
+// Never holds the game up: without the file, the drawn patches stay.
+let asked; export const fetchFabrics = (url = '/fabrics.webp') => asked ||= (async () => { const r = await fetch(url); if (!r.ok) throw Error('No ' + url); const img = await createImageBitmap(await r.blob()), c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); useScans(x.getImageData(0, 0, c.width, c.height).data); img.close?.(); c.width = c.height = 1; })().catch(e => { asked = null; console.warn(e); });
 /* Shader: lays a patch on a surface from whichever side it faces most, so nothing needs unwrapping. `p` is in metres on the resting shape. */
 export const LAY = `uniform highp sampler2DArray patches;
 vec4 lay(float layer,float size,vec3 p,vec3 n,out vec2 ux,out vec2 uy){ vec3 a=abs(n),dx=dFdx(p)/size,dy=dFdy(p)/size;vec2 at;

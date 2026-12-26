@@ -19,7 +19,7 @@ const EDIT={
         const src=time[j],mark=take.marks?.find(m=>Math.abs(m.t-src)<.08);
         const hit=number(j,'review.hit'), error=number(j,'review.error');
         const report=Number.isFinite(hit)&&Number.isFinite(error)?
-          Math.round(number(j,'v')*3.6)+' km/h on exit · '+Math.round(error)+'° off · '+hit.toFixed(1)+' m/s impact':'';
+          (typeof SPEED==='undefined'?Math.round(number(j,'v')*3.6)+' km/h':SPEED.text(number(j,'v')))+' on exit · '+Math.round(error)+'° off · '+hit.toFixed(1)+' m/s impact':'';
         events.push({src,name:mark?.name||'Landing',report});
       }
       prev=timer;
@@ -38,12 +38,12 @@ const EDIT={
     }
     return out;
   },
-  cameras:live=>[['follow','Real filmer'],...Object.entries(live),['filmer','Chase cam'],['side','Side by side'],['knuckle','Under the jump'],['long','Long lens']],
+  cameras:live=>[['follow','Real filmer'],...Object.entries(live),['filmer','Chase cam'],['cell','Phone'],['side','Side by side'],['knuckle','Under the jump'],['long','Long lens']],
   SHAPES:{wide:['Wide 16:9',1920,1080],tall:['Tall 9:16',1080,1920],square:['Square',1080,1080],post:['Post 4:5',1080,1350],tape:['Old TV 4:3',1440,1080]},
   SPEEDS:[.25,.5,1,2],
-  start:(take,cam='mid',shape='wide',shot)=>EDIT.dress({shape,stamp:true,title:'',clips:[{from:0,to:take.length,rate:1,cam,look:[0,0]}]},shot,take.rider?.selfie),
+  start:(take,cam='mid',shape='wide',shot)=>EDIT.dress({shape,stamp:true,title:'',clips:[{from:0,to:take.length,rate:1,cam,look:[0,0]}]},shot,take.rider),
   // Give every action camera clip settings: the ones already in this video, or else yours from the ride.
-  dress(e,shot,worn){if(typeof FILMER!=='undefined')for(const c of e.clips)if(c.cam==='follow'){const k=e.clips.find(k=>k.filmer)?.filmer;c.filmer=FILMER.tidy(c.filmer||k&&{...k,keys:[]});}if(typeof LOOKS!=='undefined')LOOKS.tidy(e);for(const c of e.clips){if(c.cam==='self'&&!worn?.on)c.cam='mid';if(c.cam==='self')c.self=SELFIE.tidy(c.self||e.clips.find(k=>k.self)?.self&&{...e.clips.find(k=>k.self).self,keys:null},worn);}for(const c of e.clips)if(c.cam==='action'&&!c.shot){const s=e.clips.find(k=>k.shot)?.shot||shot;if(s)c.shot=structuredClone(s);}return e;},
+  dress(e,shot,rider){const worn=rider?.selfie;if(typeof FILMER!=='undefined')for(const c of e.clips)if(c.cam==='follow'){const k=e.clips.find(k=>k.filmer)?.filmer;c.filmer=FILMER.tidy(c.filmer||k&&{...k,keys:[]});}if(typeof LOOKS!=='undefined')LOOKS.tidy(e);for(const c of e.clips){if(c.cam==='self'&&!worn?.on)c.cam='mid';if(c.cam==='self')c.self=SELFIE.tidy(c.self||e.clips.find(k=>k.self)?.self&&{...e.clips.find(k=>k.self).self,keys:null},worn);if(c.cam==='cell')c.cell=CELL.tidy(c.cell||e.clips.find(k=>k.cell)?.cell,rider?.cell,rider?.sport==='board',rider?.goofy);}for(const c of e.clips)if(c.cam==='action'&&!c.shot){const s=e.clips.find(k=>k.shot)?.shot||shot;if(s)c.shot=structuredClone(s);}return e;},
   /* Speed. `rate` goes for the whole clip. A clip can also have a `ramp`: moments of the ride and how fast time runs there, [[seconds, factor], …],
      with an even change in between. Kept against the ride and not the clip, so splitting or trimming never moves the slow part. */
   pace(c,s){
@@ -139,7 +139,7 @@ const EDIT={
   // How much the picture shakes: 0 not at all, 1 like someone good filming by hand, 2 wild. Until you move the slider it is what that camera does by itself.
   shake:c=>c.shake??(c.cam==='action'?({off:1,on:.2}[c.shot?.stable]??.1):c.cam==='self'?+(c.self?.steady===false):1),
   // The same camera on every clip.
-  match(e,i){const {cam,look,size,shake,shot,self,filmer,from}=e.clips[i];for(const c of e.clips){if(shake===undefined)delete c.shake;else c.shake=shake;if(filmer&&c!==e.clips[i])c.filmer={...structuredClone(filmer),keys:[]};Object.assign(c,{cam,look:[...look],size});if(shot)c.shot=structuredClone(shot);
+  match(e,i){const {cam,look,size,shake,shot,self,filmer,cell,from}=e.clips[i];for(const c of e.clips){if(shake===undefined)delete c.shake;else c.shake=shake;if(filmer&&c!==e.clips[i])c.filmer={...structuredClone(filmer),keys:[]};Object.assign(c,{cam,look:[...look],size});if(shot)c.shot=structuredClone(shot);if(cell)c.cell={...cell};
     if(self&&c!==e.clips[i])c.self={...structuredClone(self),keys:[SELFIE.key(c.from,self.keys.length>1?SELFIE.at(self,from):self.keys[0])]};}}, // keys belong to a moment, so another clip gets the framing and not the moves
   remove(e,i){if(e.clips.length<2)return false;e.clips.splice(i,1);return true;},
   copy(e,i){e.clips.splice(i+1,0,structuredClone(e.clips[i]));return true;},
@@ -241,8 +241,9 @@ function makeStudio(app){
   // Clips and photos the studio makes for you start with film color and a blurred background, unless you picked something else.
   const film=pro=>({grade:edit.grade||(pro?'film':'natural'),soft:edit.soft??!!pro});
   const framed=(c,src)=>c.cam==='self'&&c.self?{...SELFIE.at(c.self,src),cam:c.self.cam,track:c.self.track,horizon:c.self.horizon,steady:c.self.steady}:null;
+  const ringing=(c,src)=>c.cam==='cell'&&c.cell?{...c.cell,pace:c.rate?EDIT.pace(c,src):1}:null;
   function step(real){
-    if(pose){const p=pose, first=!p.on;p.on=true;p.t=first?p.t:Math.min(p.src,p.t+real);return {exporting:true,src:p.t,dt:first?0:real,cut:first,cam:p.cam,look:p.look,size:p.size,shake:p.shake,shot:p.cam==='action'?p.shot:null,self:framed(p,p.src),filmer:p.cam==='follow'?p.filmer:null,film:p.film||film(p.pro)};}
+    if(pose){const p=pose, first=!p.on;p.on=true;p.t=first?p.t:Math.min(p.src,p.t+real);return {exporting:true,src:p.t,dt:first?0:real,cut:first,cam:p.cam,look:p.look,size:p.size,shake:p.shake,shot:p.cam==='action'?p.shot:null,self:framed(p,p.src),cell:ringing(p,p.src),filmer:p.cam==='follow'?p.filmer:null,film:p.film||film(p.pro)};}
     const was=here(), before=t;let jumped=cut;cut=false;
     if(playing||busy){
       if(loop&&!busy){
@@ -254,7 +255,7 @@ function makeStudio(app){
     const now=here(), c=edit.clips[now.i];
     if(now.i!==was.i&&(Math.abs(c.from-edit.clips[was.i].to)>.05||c.cam!==edit.clips[was.i].cam))jumped=true;
     const pace=EDIT.pace(c,now.src), dt=jumped||t<before?0:c.ramp&&now.i===was.i?Math.max(0,now.src-was.src):(t-before)*pace, {fps,turn}=EDIT.shutter(edit), open=busy?.slice?busy.slice*pace:turn*Math.min(dt,pace/fps);
-    return {open,exporting:!!busy,src:now.src,dt,cut:jumped,cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,film:film(),shot:c.cam==='action'?c.shot:null,self:framed(c,now.src),filmer:c.cam==='follow'?c.filmer:null};
+    return {open,exporting:!!busy,src:now.src,dt,cut:jumped,cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,film:film(),shot:c.cam==='action'?c.shot:null,self:framed(c,now.src),cell:ringing(c,now.src),filmer:c.cam==='follow'?c.filmer:null};
   }
   /* What is written on the picture. The same drawing goes on the preview and into the video. */
   function draw(g,w,h){
@@ -262,8 +263,8 @@ function makeStudio(app){
     g.textBaseline='alphabetic';g.fillStyle='#fff';g.shadowColor='#0b1830a0';g.shadowBlur=u*1.6;g.shadowOffsetY=u*.25;
     if(edit.stamp){
       g.textAlign='left';g.font=`800 ${u*13}px ${face}`;
-      const n=String(Math.round(p.v*3.6)), y=h-u*6;g.fillText(n,u*6,y);
-      const x=u*7.5+g.measureText(n).width;g.font=`600 ${u*4}px ${face}`;g.fillText('km/h',x,y);
+      const n=String(Math.round(SPEED.of(p.v))), y=h-u*6;g.fillText(n,u*6,y);
+      const x=u*7.5+g.measureText(n).width;g.font=`600 ${u*4}px ${face}`;g.fillText(SPEED.name,x,y);
       if(p.ttl>0&&p.msg){
         g.textAlign='right';g.fillStyle='#f2b84b';
         const lines=p.msg.split('  +')[0].split(' · ').slice(-3);let size=u*5.4;g.font=`700 ${size}px ${face}`;
@@ -406,7 +407,7 @@ function makeStudio(app){
       else if(d.face)face(d.face);
       else if(d.hit)hit(d.hit);
       else if(d.strike)change(()=>EDIT.strike(edit,lastHit,tricks,d.strike),tricks.length?'It is on all of them already.':'There are no jumps or rails on this line.');
-      else if(d.camera)change(()=>{const v=cams().find(([k])=>String(k)===d.camera);c.cam=v[2]??v[0];c.look=[0,0];EDIT.dress(edit,app.shot(),worn());});
+      else if(d.camera)change(()=>{const v=cams().find(([k])=>String(k)===d.camera);c.cam=v[2]??v[0];c.look=[0,0];EDIT.dress(edit,app.shot(),take.rider);});
       else if(d.aim)change(()=>{c.look=[0,0];});
       else if(d.all)change(()=>EDIT.match(edit,i));
       else if(d.framing)change(()=>{c.size=+d.framing;});
@@ -427,7 +428,7 @@ function makeStudio(app){
   const direct=(clips,said)=>{stop();change(()=>{edit.clips=clips;edit.stamp=false;Object.assign(edit,film(true));t=0;});say(said);play();};
   function mix(name){
     stop();const before=JSON.stringify(edit);
-    change(()=>{EDIT.mix(edit,name,tricks,take.length,!!W().filming);EDIT.dress(edit,app.shot(),worn());fit();t=0;});
+    change(()=>{EDIT.mix(edit,name,tricks,take.length,!!W().filming);EDIT.dress(edit,app.shot(),take.rider);fit();t=0;});
     if(before!==JSON.stringify(edit))say(`${EDIT.MIXES[name][0]}: ${EDIT.MIXES[name][1].toLowerCase()}. Change anything you like, or undo it.`);
     t=0;cut=true;play();
   }
@@ -440,7 +441,7 @@ function makeStudio(app){
   const shuttle=way=>{const v=playing&&Math.sign(speed)===way?Math.max(-4,Math.min(4,speed*2)):way;if(!playing)play();speed=v;};
   const act={project:()=>keepProject(),
     play:()=>playing?stop():play(), undo:()=>step_(undo,redo), redo:()=>step_(redo,undo), prev:()=>jump(-1), next:()=>jump(1),
-    photo(){const {i,src}=here(), c=edit.clips[i];photo({src,cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,shot:c.shot,self:c.self,filmer:c.filmer});},
+    photo(){const {i,src}=here(), c=edit.clips[i];photo({src,cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,shot:c.shot,self:c.self,filmer:c.filmer,cell:c.cell});},
     split:()=>change(()=>EDIT.split(edit,t),'Move the playhead inside a clip to split it.'),
     start:()=>change(()=>{const a=here();if(!EDIT.trim(edit,t,'start'))return false;t=a.start;},'There is nothing to trim on that side.'),
     end:()=>change(()=>EDIT.trim(edit,t,'end'),'There is nothing to trim on that side.'),
@@ -511,11 +512,11 @@ function makeStudio(app){
   /* ---------- little pictures ----------
      Drawn by the game itself while nothing else is going on: one for each stretch of the timeline, and one for each look and edit. */
   const shots=new Map(), wantedPics=new Map(), faces={};let developing=0;
-  const look_=c=>c.cam+'|'+(c.size||0)+'|'+(c.shake??'')+'|'+c.look.map(x=>x.toFixed(1))+(c.cam==='action'?JSON.stringify(c.shot):c.cam==='self'?JSON.stringify(c.self):c.cam==='follow'?JSON.stringify(c.filmer):'');
+  const look_=c=>c.cam+'|'+(c.size||0)+'|'+(c.shake??'')+'|'+c.look.map(x=>x.toFixed(1))+(c.cam==='action'?JSON.stringify(c.shot):c.cam==='self'?JSON.stringify(c.self):c.cam==='follow'?JSON.stringify(c.filmer):c.cam==='cell'?JSON.stringify(c.cell):'');
   const idle=()=>take&&!playing&&!busy&&!pose&&!drag&&!line?.busy&&!filming&&!document.hidden;
   function thumb(c,src){
     const at=Math.round(src*2)/2, key=take.id+edit.shape+at+look_(c), have=shots.get(key);if(have)return have;
-    if(!wantedPics.has(key))wantedPics.set(key,{src:Math.min(take.length,at),cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,shot:c.shot,self:c.self,filmer:c.filmer});develop();return '';
+    if(!wantedPics.has(key))wantedPics.set(key,{src:Math.min(take.length,at),cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,shot:c.shot,self:c.self,filmer:c.filmer,cell:c.cell});develop();return '';
   }
   // One picture from the game, cropped to w by h.
   function still(p,w,h){
@@ -592,7 +593,7 @@ function makeStudio(app){
         <p class="hint">Tap one to drop it where the playhead is. Drag it on the timeline to move it.</p></section>`;
     if($('stTrick').options[trick])$('stTrick').value=trick;
     $('stIns').innerHTML=`<section data-tab="camera"><h3>Camera</h3>${pick('Camera',cams(),camName(c))}
-        ${crew?pick('Framing',EDIT.SIZES,c.size||0):''}${c.cam==='follow'&&c.filmer?filmerTools(c):''}
+        ${crew?pick('Framing',EDIT.SIZES,c.size||0):''}${c.cam==='follow'&&c.filmer?filmerTools(c):''}${c.cam==='cell'&&c.cell?phoneTools(c):''}
         <label class="slide shaker"><span>Camera shake</span><input type="range" id="stShake" min="0" max="200" step="5" value="${Math.round(EDIT.shake(c)*100)}"><output>${shaky(EDIT.shake(c)*100)}</output></label>
         <div class="stChips extra">${c.cam==='action'&&c.shot?`<button class="setup" data-setup="1">Set up · ${shotName(c.shot)}</button>`:''}${more}${crew||c.cam==='action'&&c.shot||c.cam==='follow'?'':c.cam==='self'?'<button data-goto="selfie" class="to360">Reframe</button>':'<p>Drag the picture to aim.</p>'}</div></section>
       ${worn()?.on?selfieTools(c):''}<section data-tab="clip"><h3>Clip ${i+1} of ${edit.clips.length}</h3>
@@ -611,11 +612,17 @@ function makeStudio(app){
         if(!playing){const back=t;taste(Math.max(0,Math.min(t,total()-1.6)),1.6);showing=setTimeout(()=>{if(take&&!playing&&!busy)go(back);},1700);}};}
     const strong=$('stAmount');if(strong){let was=null;strong.oninput=()=>{was??=JSON.stringify(edit);edit.fxAmount=strong.value/100;strong.nextElementSibling.textContent=strong.value+'%';refresh();};strong.onchange=()=>{if(was&&was!==JSON.stringify(edit)){did(was);take.edit=edit;store();$('stUndo').disabled=false;}was=null;};}
     wireFilmer(c);
+    for(const [id,k] of [['cModel','model'],['cShot','shot'],['cHand','hand'],['cLens','ultra']])if($(id))$(id).onchange=e=>change(()=>{const v=e.target.value;c.cell[k]=k==='hand'?+v:k==='ultra'?v==='1':v;c.cell=CELL.tidy(c.cell);});
     $('stTitle').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
     wire360();
     if(mark)(root.querySelector('.tray '+mark)||root.querySelector('.tray .pages [aria-pressed=true]'))?.focus({preventScroll:true});
     let typed=false;
     $('stTitle').oninput=e=>{const v=e.target.value;if(!typed){typed=true;change(()=>{edit.title=v;});}else{edit.title=v;take.edit=edit;store(true);refresh();}};
+  }
+  // A phone in your hand, on any run: which one, which way round, and in which hand.
+  function phoneTools(c){
+    const s=c.cell, M=CELL.MODELS[s.model], menu=(id,name,opts,on)=>`<label>${name}<select id="${id}">${opts.map(([v,n])=>`<option value="${v}" ${String(v)===String(on)?'selected':''}>${n}</option>`).join('')}</select></label>`;
+    return `<div class="phoneCam">${menu('cModel','Phone',Object.entries(CELL.MODELS).map(([k,m])=>[k,m.short]),s.model)}${menu('cShot','Shot',[['selfie','Selfie'],['pov','POV']],s.shot)}${menu('cHand','Hand',[[1,'Left'],[-1,'Right']],s.hand)}${M.ultra?menu('cLens','Lens',[[0,'Normal'],[1,'Wide']],+s.ultra):''}</div>`;
   }
   /* ---------- the 360 tools ----------
      The dial is you from above. The blue wedge is what is in the picture and the dot is the camera on its pole: turn it to turn the view. */
@@ -732,7 +739,7 @@ function makeStudio(app){
   function reframing(b,c){
     const d=b.dataset, a=here();
     if(d.page360){page=d.page360;options();return;}
-    if(d.use)return change(()=>{c.cam='self';c.look=[0,0];EDIT.dress(edit,app.shot(),worn());});
+    if(d.use)return change(()=>{c.cam='self';c.look=[0,0];EDIT.dress(edit,app.shot(),take.rider);});
     if(d.auto)return change(()=>{SELFIE.reframe(c.self,tricks,c.from,c.to);say(c.self.keys.length>1?'Reframed around your tricks. Change any key with the tools below.':'No tricks in this clip, so the view stays on you.');});
     if(d.preset)return change(()=>{const {name,...p}=SELFIE.PRESETS[d.preset], look=SELFIE.PROFILES[c.self.cam];SELFIE.put(c.self,a.src,{fov:look.fov,bend:look.bend,len:worn().len,...p});});
     if(d.profile)return change(()=>{const was=SELFIE.PROFILES[c.self.cam], now=SELFIE.PROFILES[d.profile];c.self.cam=d.profile;for(const k of c.self.keys){if(k.fov===was.fov)k.fov=now.fov;if(k.bend===was.bend)k.bend=now.bend;}});
@@ -746,15 +753,15 @@ function makeStudio(app){
     if(!line||!$('stLine'))return;
     if(tab==='study'||$('studyRun').offsetParent){
       const p=W().stats(),g=W().comparison();
-      const lines=[Math.round(p.v*3.6)+' km/h · '+(p.surface==='air'?p.airTime.toFixed(2)+' s in air':p.surface)];
+      const lines=[SPEED.text(p.v)+' · '+(p.surface==='air'?p.airTime.toFixed(2)+' s in air':p.surface)];
       if(p.reviewTime>0&&p.review&&p.surface==='snow'){
         const r=p.review;
         lines.push((r.miss?'Miss · ':'')+Math.round(r.error)+'° off · '+r.hit.toFixed(1)+' m/s impact');
         if(r.center!=null)lines.push(Math.round(r.center)+'% of slide centered');
       }
       if(g){
-        const diff=(p.v-g.v)*3.6;
-        lines.push('You vs ghost · '+(diff>=0?'+':'')+diff.toFixed(1)+' km/h · '+Math.abs(p.x-g.x).toFixed(1)+' m apart sideways');
+        const diff=SPEED.of(p.v-g.v);
+        lines.push('You vs ghost · '+(diff>=0?'+':'')+diff.toFixed(1)+' '+SPEED.name+' · '+Math.abs(p.x-g.x).toFixed(1)+' m apart sideways');
       }else if($('stGhost').value)lines.push('Outside the shared section');
       const value=lines.join('\n');
       if($('stNumbers').textContent!==value)$('stNumbers').textContent=value;
@@ -775,7 +782,7 @@ function makeStudio(app){
     try{await W().fetchRun(x.run);}catch(e){console.warn(e);if(wanted!==x)return;if(root.firstChild)say('That mountain needs signal the first time. Try again in a moment.');else app.leave();return;}
     if(wanted!==x||document.body.dataset.view!=='replay')return;
     panel?.hide();stop();take=x;undo=[];redo=[];wantedPics.clear();facing=[];t=0;cut=true;
-    edit=x.edit?EDIT.dress(x.edit,app.shot(),x.rider?.selfie):EDIT.start(x,x.rider?.selfie?.on?'self':app.camera(),innerWidth<innerHeight?'tall':'wide',app.shot());
+    edit=x.edit?EDIT.dress(x.edit,app.shot(),x.rider):EDIT.start(x,x.rider?.selfie?.on?'self':x.rider?.cell?.on?'cell':app.camera(),innerWidth<innerHeight?'tall':'wide',app.shot());
     if(!root.firstChild)build();
     events=EDIT.landings(x);
     const peers=takes.filter(y=>y.id!==x.id&&y.run===x.run);
@@ -949,7 +956,7 @@ function makeStudio(app){
       const s=drag.c.self, src=here().src, v=SELFIE.at(s,src), px=Math.min(150,v.fov)/Math.max(over.clientWidth,over.clientHeight);
       SELFIE.put(s,src,{yaw:SELFIE.turn(v.yaw-(e.clientX-drag.x)*px),pitch:v.pitch+(e.clientY-drag.y)*px});drag.x=e.clientX;drag.y=e.clientY;cut=!playing;refresh();dials();return;
     }
-    const eye=drag.c.cam==='eye'||drag.c.cam==='action'&&!ACTIONCAM.MOUNTS[drag.c.shot?.mount]?.stick, k=eye?.004:EDIT.CREW.includes(drag.c.cam)?.006:-.006;
+    const eye=drag.c.cam==='eye'||drag.c.cam==='cell'||drag.c.cam==='action'&&!ACTIONCAM.MOUNTS[drag.c.shot?.mount]?.stick, k=eye?.004:EDIT.CREW.includes(drag.c.cam)?.006:-.006;
     drag.c.look=[Math.max(-3.1,Math.min(3.1,drag.look[0]+dx*k)),Math.max(eye?-1:-.32,Math.min(eye?.8:.95,drag.look[1]+dy*(eye?.004:.005)))];cut=!playing;refresh();
   };
   over.onpointerup=over.onpointercancel=e=>{if(!drag||e.pointerId!==drag.id)return;if(drag.moved){did(drag.was);take.edit=edit;store();$('stUndo').disabled=false;options();}else if(drag&&!filming)playing?stop():play();drag=null;};

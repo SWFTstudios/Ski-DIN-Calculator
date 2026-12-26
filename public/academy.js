@@ -3,7 +3,7 @@
    `goal(p,m)` looks at the ride every frame and returns how far along you are from 0 to 1, {done:'what went well'} or {miss:'what to change'}.
    Nothing here can be failed: a miss puts you back where the step starts, as often as you like. */
 const ACADEMY=(()=>{
-  const kmh=v=>Math.round(v*3.6), cap=s=>s[0].toUpperCase()+s.slice(1), clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+  const fast=v=>typeof SPEED==='undefined'?Math.round(v*3.6)+' km/h':SPEED.text(v), cap=s=>s[0].toUpperCase()+s.slice(1), clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
   const backwards=p=>Math.cos(p.heading)<0;
 
   /* ---------- words for your controls ----------
@@ -41,7 +41,7 @@ const ACADEMY=(()=>{
   // Pop on the lip of a jump, or by the clock.
   const lip=(p,f)=>p.surface==='snow'&&p.lipIn!==null&&p.lipIn!==undefined&&p.lipIn<(f||.12);
 
-  /* The stick on the way into a jump: crouch, swing the stick from one side to the other, let go on green, and hold it out until `enough`. */
+  /* The stick on the way into a jump: crouch, swing the stick from one side to the other, let go when the word Pop lights up, and hold it out until `enough`. */
   const AT={up:0,left:90,side:90,down:180,right:270}, inFlip=p=>Math.abs(p.pitch)*180/Math.PI;
   function swing(from,to,enough){
     return p=>{
@@ -68,7 +68,7 @@ const ACADEMY=(()=>{
       tip:(p,c)=>`One smooth move: ${c.roll(from,to)}.`};
   }
   function press(id,way,title,act,to,why){
-    return {id,title,full:true,do:['hold',act],from:{v:7.5},say:c=>`${cap(c.hold)}, then ${c.kind==='keys'?c[act]:c.lean(to)}. ${c.balance(way)} Three seconds in the green.`,why,
+    return {id,title,full:true,do:['hold',act],from:{v:7.5},say:c=>`${cap(c.hold)}, then ${c.kind==='keys'?c[act]:c.lean(to)}. ${c.balance(way)} Keep the dot in the middle for three seconds.`,why,
       show:(p,t)=>({x:0,y:t>.9?way*clamp(.62-.5*(p.balance||0),.3,.8):0,pop:t>.4}),
       goal:(p,m)=>{
         if(p.stats.falls>(m.falls||0))return {miss:'Too far over the end, and it dug in. Ease off a little when the dot goes right.'};
@@ -85,12 +85,12 @@ const ACADEMY=(()=>{
       {id:'push',title:'Push off',do:['push'],from:{},say:c=>`${cap(c.push)} to push off.`,why:'You stand still until you push. After that the hill does the work.',
         show:(p,t)=>({x:0,y:t>.5?1:0}),goal:p=>p.v>4.2?{done:'You’re riding!'}:p.v/4.2,tip:(p,c)=>p.v<.4?`${cap(c.push)} and keep it there.`:''},
       {id:'glide',title:'Let it run',do:[],from:{v:4.5},say:c=>`Now ${c.free} and let the hill pull you.`,why:'You speed up by yourself. Steeper hills pull harder.',
-        show:()=>still,goal:(p,m)=>{m.free=Math.abs(p.gas)<.2&&Math.abs(p.move)<.2?(m.free||0)+m.dt:0;return m.free>3?{done:`${kmh(p.v)} km/h without pushing.`}:m.free/3;},tip:(p,c)=>`${cap(c.free)}. Gravity is enough.`}
+        show:()=>still,goal:(p,m)=>{m.free=Math.abs(p.gas)<.2&&Math.abs(p.move)<.2?(m.free||0)+m.dt:0;return m.free>3?{done:`${fast(p.v)} without pushing.`}:m.free/3;},tip:(p,c)=>`${cap(c.free)}. Gravity is enough.`}
     ]},
     {id:'speed',name:'Moving and controlling speed',group:FUN,about:'Go faster in a tuck, slow down with speed checks.',steps:[
-      {id:'tuck',title:'Tuck to go faster',do:['push'],from:{v:7},say:c=>`${cap(stay(c.push))} to crouch into a tuck. Reach 40 km/h.`,why:'A small body meets less wind.',
-        show:()=>({x:0,y:1}),goal:p=>p.v>11.1?{done:'40 km/h. Fast!'}:clamp((p.v-7)/4.1),tip:(p,c)=>p.gas<.4?`${cap(stay(c.push))}.`:''},
-      {id:'check',title:'Check your speed',do:['brake'],from:{v:11},say:c=>`Too fast? ${cap(c.flick)}. Do it until you are under 20 km/h.`,why:'A quick skid takes the edge off your speed. You never have to stop to feel in control.',
+      {id:'tuck',title:'Tuck to go faster',do:['push'],from:{v:7},say:c=>`${cap(stay(c.push))} to crouch into a tuck. Reach ${fast(11.1)}.`,why:'A small body meets less wind.',
+        show:()=>({x:0,y:1}),goal:p=>p.v>11.1?{done:`${fast(11.1)}. Fast!`}:clamp((p.v-7)/4.1),tip:(p,c)=>p.gas<.4?`${cap(stay(c.push))}.`:''},
+      {id:'check',title:'Check your speed',do:['brake'],from:{v:11},say:c=>`Too fast? ${cap(c.flick)}. Do it until you are under ${fast(5.56)}.`,why:'A quick skid takes the edge off your speed. You never have to stop to feel in control.',
         show:(p,t)=>({x:0,y:t>.5&&t%.75<.22?-.6:0}),goal:(p,m)=>p.v<5.6&&p.v>.5&&m.t>.4?{done:'Nice and slow. That’s control.'}:p.v<=.5&&m.t>.4?{done:'You stopped completely. Shorter pulls only slow you down.'}:clamp((11-p.v)/5.4),tip:(p,c)=>`${cap(c.flick)}, then again.`}
     ]},
     {id:'turns',name:'Turning and carving',group:FUN,about:'Steer both ways, then lean in and hold a carve.',steps:[
@@ -144,16 +144,16 @@ const ACADEMY=(()=>{
         goal:(p,m)=>onRail(p,m,()=>({done:'First rail. You’re a park rider now.'})),tip:(p,c)=>`${cap(c.pop)} when the pad lights up.`}
     ]},
     /* From here on the lessons need every control, so `full` switches Simple controls off for as long as the step lasts. */
-    {id:'timing',name:'Perfect pop',group:STICK,about:'Load up, watch the ring close, let go on green.',steps:[
-      {id:'charge',title:'Load the pop',full:true,do:['hold'],from:{v:7},say:c=>`${cap(c.hold)} and watch the gauge fill. Let go when it is full.`,why:'A full gauge is a deep crouch. It gives you the biggest pop.',
-        show:(p,t)=>({x:0,y:0,pop:t>.4&&t<1.7}),goal:(p,m)=>{if(p.charge>.9)m.full=true;m.load=p.charge;return landed(p,m,air=>m.full?{done:`Full pop. ${air.toFixed(1)} seconds of air on flat snow.`}:{miss:'You let go before the gauge was full. Hold on a little longer.'},()=>(m.load||0)*.7);},tip:(p,c)=>`${cap(c.hold)} until the ring around “Pop” is full.`},
-      {id:'perfect',title:'Let go on green',full:true,do:['hold'],spot:'Practice jump',from:{back:46,v:11.5},say:c=>`${cap(c.hold)} on the way in. The ring closes as the edge comes up. ${cap(c.lift)} the moment it turns green.`,why:'Too early and the ramp eats your pop. On green you get all of it.',
+    {id:'timing',name:'Perfect pop',group:STICK,about:'Load up, watch the line drop, let go when the word Pop lights up.',steps:[
+      {id:'charge',title:'Load the pop',full:true,do:['hold'],from:{v:7},say:c=>`${cap(c.hold)} and watch the pop bar fill. Let go when it is full.`,why:'A full bar is a deep crouch. It gives you the biggest pop.',
+        show:(p,t)=>({x:0,y:0,pop:t>.4&&t<1.7}),goal:(p,m)=>{if(p.charge>.9)m.full=true;m.load=p.charge;return landed(p,m,air=>m.full?{done:`Full pop. ${air.toFixed(1)} seconds of air on flat snow.`}:{miss:'You let go before the bar was full. Hold on a little longer.'},()=>(m.load||0)*.7);},tip:(p,c)=>`${cap(c.hold)} until the pop bar is full.`},
+      {id:'perfect',title:'Let go on the edge',full:true,do:['hold'],spot:'Practice jump',from:{back:46,v:11.5},say:c=>`${cap(c.hold)} on the way in. A white line drops onto the pop bar as the edge comes up. ${cap(c.lift)} the moment the word Pop lights up.`,why:'Too early and the ramp eats your pop. Right on the edge you get all of it.',
         show:(p,t)=>({x:0,y:0,pop:t>.5&&p.surface==='snow'&&!p.popNow&&t<9}),goal:(p,m)=>{if(p.windup)m.green=!!p.windup.perfect;if(p.msg==='Popped early')m.early=true;
-          return overJump(p,m,'Practice jump',()=>m.green?{done:'Perfect pop, right on the edge.'}:{miss:m.early||m.green===false?'A bit early. Wait until the ring turns green.':'You held on past the edge. Let go as soon as it turns green.'});},tip:(p,c)=>`${cap(c.hold)} now, and wait for green.`}
+          return overJump(p,m,'Practice jump',()=>m.green?{done:'Perfect pop, right on the edge.'}:{miss:m.early||m.green===false?'A bit early. Wait until the word Pop lights up.':'You held on past the edge. Let go as soon as the word Pop lights up.'});},tip:(p,c)=>`${cap(c.hold)} now, and wait for the word Pop to light up.`}
     ]},
     {id:'flips',name:'Flips off the lip',group:STICK,about:'Lean before you pop and go straight into a flip.',steps:[
-      flip('back','Backflip','brake','down',c=>`${cap(c.hold)}, then ${c.brake} before the edge and keep it there. ${cap(c.lift)} when the ring turns green. You go straight into a backflip.`,'Look back for the snow and let your hips follow. When you see the landing, let go.'),
-      flip('front','Front flip','push','up',c=>`${cap(c.hold)} first, then ${c.push} and keep it there. Pop on green.`,'Pop first, then roll forward over your toes. If you push before you crouch, you just tuck.')
+      flip('back','Backflip','brake','down',c=>`${cap(c.hold)}, then ${c.brake} before the edge and keep it there. ${cap(c.lift)} when the word Pop lights up. You go straight into a backflip.`,'Look back for the snow and let your hips follow. When you see the landing, let go.'),
+      flip('front','Front flip','push','up',c=>`${cap(c.hold)} first, then ${c.push} and keep it there. Pop when the word Pop lights up.`,'Pop first, then roll forward over your toes. If you push before you crouch, you just tuck.')
     ]},
     {id:'rolls',name:'Roll the stick',group:STICK,about:'Cork, misty, flatspin and underflip, one roll each.',steps:[
       roll('cork','Cork','down','side',['brake','left'],'Back, then round. You spin leaning over, with your feet up beside you.'),
