@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn,advance,animateRide,bindings,sit,crawl,hop,pop} from '../public/freeride.js';
-import {fall,bodyOf} from '../public/moves.js';
+import {fall,bodyOf,over} from '../public/moves.js';
+import * as T from '../public/vendor/three-0.170.0.module.min.js';
+import {firstPerson,eyes,makeLook} from '../public/views.js';
 import {plainSlope} from '../public/course.js';
 import {makeRider} from '../public/rider.js';
 import {makeKeys} from './../public/keys.js';
@@ -50,4 +52,13 @@ test('Q sits, E hops and X crawls, each once a press',()=>{
   const did=[],act=Object.fromEntries(['drive','load','release','look','haul','sit','crawl','hop'].map(k=>[k,()=>did.push(k)])),k=makeKeys(act);
   const p=foot(hill());for(const code of ['KeyQ','KeyE','KeyX']){k.press(code);for(let i=0;i<9;i++)k.step(DT,p);k.lift(code);k.step(DT,p);}
   assert.deepEqual(did,['sit','hop','crawl']);did.length=0;const q=rider(hill(),{v:9});k.press('KeyQ');k.step(DT,q);k.lift('KeyQ');assert.ok(!did.includes('sit'));
+});
+test('First person: a tumble never puts your own body in front of your eyes',()=>{
+  for(const board of [false,true]){
+    const c=hill(8),p=rider(c,{v:11,board}),r=makeRider({sport:board?'board':'ski'}),cam=new T.PerspectiveCamera(80,1.7,.05,900),mem=eyes(),look=makeLook();fall(p,11,9,1);
+    for(let i=0;i<60*8&&p.tumble>0;i++){advance(p,c,1/60,board);animateRide(p,r,c);firstPerson(cam,r,p,c,look,mem,1/60);r.root.updateWorldMatrix(true,true);
+      assert.ok(cam.position.toArray().every(Number.isFinite)&&cam.position.y>c.height(p.s,p.x)+.2);
+const j=r.joints(),o=over(p);if(o&&Math.sin(o/2)**2>.35)for(const at of [j.neck,...j.knees,...j.feet,...j.hips])assert.ok(r.body.localToWorld(new T.Vector3().copy(at)).applyMatrix4(cam.matrixWorldInverse).z>0,`body in view at ${p.tumble.toFixed(2)}`);}
+    assert.equal(p.tumble,0);
+  }
 });

@@ -13,7 +13,7 @@ export const MOVES={tumble:0,slideFor:0,slideV:0,hurt:0,rolls:0,fallSide:1,rise:
 const HARD=5; // m/s of trouble: below this you stumble and ride on, above it you go down
 /* `v` is how fast you were going and `hit` how hard you met the ground, m/s. Gives false when it is only a stumble. */
 export function fall(p,v,hit=0,side=0){
-  if(p.foot||p.wall||p.pipe)return false;
+  if(p.foot||p.fix||p.wall||p.pipe)return false;
   const bad=v*.7+hit*.6;if(bad<HARD)return false;
   p.hurt=clamp((bad-HARD)/11);p.tumble=1e-4;p.rise=0;
   p.slideV=Math.max(.5,p.v);p.slideFor=clamp(p.slideV/3.6,.55,2.3);
