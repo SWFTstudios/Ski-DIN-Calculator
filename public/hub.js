@@ -38,7 +38,17 @@ const ONLINE = makeOnline({
   dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }),
   riding: () => view === 'ride', paused: () => paused, run: r => goRun(r),
   ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); PARTY.ride(); }, clear: () => clearPads(),
-  sheet: h => { const resume = view === 'ride' && !paused; if (view === 'ride') setPaused(true); openSheet(h); sheet.addEventListener('close', () => { if (view === 'ride' && resume) setPaused(false); }, { once: true }); }
+  ghost: id => GHOSTS.got(id), sheet: h => overRide(h)
+});
+// A sheet over the ride: it waits, and carries on when the sheet shuts.
+function overRide(h) { const resume = view === 'ride' && !paused; if (view === 'ride') setPaused(true); openSheet(h); sheet.addEventListener('close', () => { if (view === 'ride' && resume) setPaused(false); }, { once: true }); }
+/* Friends' lines, and sending yours: ghosts.js. */
+const GHOSTS = makeGhostBook({
+  esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
+  card: () => ({ name: S.name || 'Rider', run: '', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
+  dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }),
+  run: r => goRun(r), sheet: h => overRide(h), takes: () => STUDIO.takes(), group: { get code() { return ONLINE.code; }, ghost: id => ONLINE.ghost(id) },
+  ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); }
 });
 
 /* ---------- 3D ---------- */
@@ -51,9 +61,9 @@ const SAFETY = makeSafety({ esc, user: () => ACCOUNT.user(), call: (...a) => ACC
 const online = c => ({ ...c, away: true, thumb: c.thumb ? `/api/clip/${c.id}/thumb` : '' });
 const myClips = () => [...localClips(), ...CLOUD.all().filter(c => !clips.some(l => l.id === c.id)).map(online)].sort((a, b) => b.at - a.at);
 const guestRider = () => ({ sport: guest.sport, goofy: guest.goofy, ...lookOf(dressed({ ...pickWear(BLANK), ...guest.look })), poles: guest.disc !== 'park' });
-const polesOn=()=>S.poles ?? (S.disc!=='park'), poleSet=()=>SELFIE.clean(S.selfie,S.sport==='board',S.goofy);
+const polesOn=()=>S.poles ?? (S.disc!=='park'), poleSet=()=>SELFIE.clean(S.selfie,S.sport==='board',S.goofy), cellSet=()=>CELL.clean(S.cell,S.sport==='board',S.goofy), inHand=()=>S.selfie?.on?poleSet():S.cell?.on?cellSet():null; // the 360° pole or a phone, never both
 let studyFit=null;
-const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(S), scan: S.scan, poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : {}), assist:SCHOOL.busy?'beginner':S.assist, calm:S.calm, shake:S.shake, ...(view==='trick'?studyFit:null) }; };
+const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(S), scan: S.scan, poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : S.cell?.on ? { cell: cellSet() } : {}), assist:SCHOOL.busy?'beginner':S.assist, calm:S.calm, shake:S.shake, ...(view==='trick'?studyFit:null) }; };
 const B = (name, sport, look, ids) => ({ name, sport, ...WARDROBE.BASE, ...look, ids, bag: ids.map(i => byId[i].motion), poles: false });
 const BOTS = [
   { ...B('Pip', 'ski', { cm: 168, kg: 62, ...KITS.knit, jacket: '#5f7fa8', pants: '#e9e6dc', skin: '#8a5a3c', head: 'four' }, ['pop', 'safety', '180', 'box', 'slide']), lane: 5, pace: 12, air: [{}, { grab: 2 }, { spin: 1 }] },
@@ -132,7 +142,7 @@ async function start3d() {
     COURSE = await import('./course.js');
     W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
-    looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); PHONE.ready(); SCHOOL.ready(); setTimeout(keepLands, 20000);
+    looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
@@ -407,6 +417,7 @@ const STUDIO=makeStudio({
 function taped(take){if(take){STUDIO.add(take);lastTake=take.id;}recording();if(!$('finish').hidden)drawFinish(W.stats());}
 function recording(p){
   if(!W)return;
+  if(p)GHOSTS.tick();
   let t=W.record();
   if(p){
     if(p.time<.1)recOff=false;
@@ -487,9 +498,9 @@ function nextRuns(p){
 const nextName=id=>{const [m,t]=COURSE.RUNS[id].name.split(' · '), f=COURSE.RUNS[id].finish;return `<b>${esc(t||m)}</b><small>${COURSE.mountainOf(W.currentRun())?'':esc(m.replace(' by night',''))+' · '}${f<1000?Math.round(f)+' m':(f/1000).toFixed(1)+' km'}</small>`;};
 function drawFinish(p){
   const s=p.stats, rows=[['Points',p.points],['Time',Math.floor(p.time/60)+':'+String(Math.floor(p.time%60)).padStart(2,'0')],['Top speed',Math.round(s.top*3.6)+' km/h'],['Longest air',s.air.toFixed(1)+' s'],['Tricks',s.tricks],['Rails',s.rails]];
-  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}">${nextName(id)}</button>`).join('')}</div>`:'')(nextRuns(p))}<div class="row">${lastTake?'<button id="rewatch" class="main">Watch and edit</button>':''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button><button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
+  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}">${nextName(id)}</button>`).join('')}</div>`:'')(nextRuns(p))}<div class="row">${lastTake?`<button id="rewatch" class="main">Watch and edit</button>${SCHOOL.busy||PARTY.on?'':'<button id="sendLine">Send as a ghost</button>'}`:''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button><button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
   $('ratePark').onclick=()=>parkReview(p);
-  if(lastTake)$('rewatch').onclick=()=>watch(lastTake);
+  if(lastTake){$('rewatch').onclick=()=>watch(lastTake);if($('sendLine'))$('sendLine').onclick=()=>GHOSTS.share(lastTake);}
   $('finish').querySelectorAll('[data-onto]').forEach(b=>b.onclick=async()=>{
     b.disabled=true;b.lastChild.textContent='Riding up…';clearPads();
     if(!await goRun(b.dataset.onto)){b.disabled=false;b.lastChild.textContent='Needs signal the first time';}
@@ -525,7 +536,7 @@ const SET={
   sport:v=>{S.sport=v;save();redraw();drawRide();afresh();},
   goofy:v=>{S.goofy=v==='1';save();redraw();afresh();},
   poles:v=>{S.poles=v==='1';save();redraw();},
-  selfie:v=>setPole(v==='off'?{on:false}:{on:true,cam:v}),poleHold:v=>setPole({hold:v}),poleHand:v=>setPole({hand:+v}),poleLen:v=>setPole({len:+v}),
+  selfie:v=>pickCam(v),cellShot:v=>setPole({shot:v}),poleHold:v=>setPole({hold:v}),poleHand:v=>setPole({hand:+v}),poleLen:v=>setPole({len:+v}),
   mirror:v=>{S.mirror=v==='1';save();drawRide();SCHOOL.reload();},
   simple:v=>{S.simple=v==='1';save();drawRide();},
   padSize:v=>{S.padSize=v;keep();drawRide();},
@@ -577,6 +588,7 @@ const handOver=next=>{const was=goOn;goOn=false;shut();setTimeout(()=>next(was))
 const MENU={
   academy:{title:'Lessons',note:()=>SCHOOL.on?'Leave or change lesson':'STEEZ! Academy',html:()=>`<p>Short lessons you ride yourself, from pushing off to your first rail.</p><a class="btn main" href="#learn" data-leave>All lessons</a>${SCHOOL.busy?'<a class="btn" href="#ride" data-leave>Leave the lesson and ride</a>':''}`},
   online:ONLINE.menu,
+  ghosts:{...GHOSTS.menu,show:()=>!SCHOOL.busy&&!PARTY.on},
   party:{title:'Split screen',note:()=>PARTY.menu.note(),html:()=>PARTY.menu.html(),wire:()=>PARTY.menu.wire()},
   phone:{title:'Phone controller',note:()=>PHONE.menu.note(),html:()=>PHONE.menu.html(),wire:el=>PHONE.menu.wire(el)},
   mountain:{title:'Mountain',show:()=>!SCHOOL.busy,note:()=>W?.runs()[W.currentRun()]||'',
@@ -599,7 +611,8 @@ const MENU={
       const p=W?.stats(), board=S.sport==='board', free=!!p&&!p.fix&&(p.foot||p.surface==='snow'&&p.v<1.2), off=free?'':'disabled';
       return `${choice('sport','Ride',{ski:'Skis',board:'Snowboard'},S.sport)}
       ${board?choice('goofy','Stance',{0:'Regular',1:'Goofy'},+!!S.goofy):choice('poles','Poles',[['1','With poles'],['0','No poles']],+!!polesOn())}
-      ${choice('selfie','360° camera on a pole',poleChoices(),S.selfie?.on?poleSet().cam:'off')}
+      ${choice('selfie','Camera in your hand',poleChoices(),camNow())}
+      ${S.cell?.on&&!S.selfie?.on?choice('cellShot','Hold it',Object.entries(CELL.SHOTS).map(([k,h])=>[k,h.name]),cellSet().shot)+choice('poleHand','In your',[['1','Left hand'],['-1','Right hand']],cellSet().hand)+'<small>Your other hand does the grabs. The run opens on your phone in Watch and edit replays.</small>':''}
       ${S.selfie?.on?choice('poleHold','Hold it',Object.entries(SELFIE.HOLDS).map(([k,h])=>[k,h.name]),poleSet().hold)+choice('poleHand','In your',[['1','Left hand'],['-1','Right hand']],poleSet().hand)+choice('poleLen','Pole length',[.6,1.2,1.8,2.6].map(n=>[String(n),n*100+' cm']),poleSet().len)+'<small>Your other hand does the grabs. Reframe the footage after the run, in Watch and edit replays.</small>':''}
       <div class="two"><button id="doBoots" ${off}>${p?.loose?'Buckle boots':'Loosen boots'}</button><button id="doKit" ${off}>${board?(p?.foot?'Strap in':'Unstrap'):(p?.foot?'Click in':'Step out of skis')}</button></div>
       ${free?'':'<small>Come to a stop to change boots or walk.</small>'}<a class="btn" href="#gear" data-leave>Open your gear</a>`;
@@ -767,14 +780,20 @@ $('v-me').addEventListener('click', e => { if (e.target.closest('#fullHow')) ope
 let fitting = false, tuning = false, rail = 'kit';
 // The title and the switch are the same on both halves and never move; only what is under them changes.
 const gearTop = on => `<div class="row gearTop"><h1>Gear</h1><nav class="gearTabs" aria-label="Gear">${[['gear', 'Wardrobe'], ['setup', 'Ski setup']].map(([k, n]) => `<a href="#${k}"${k === on ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav></div>`;
-const RAILS = { kit: 'Skins', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras', kiosk: 'KIOSK', camera: '360° camera' }, ALSO = { face: ['head', 'face', 'eyes'] };
+const RAILS = { kit: 'Skins', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras', kiosk: 'KIOSK', camera: 'Cameras' }, ALSO = { face: ['head', 'face', 'eyes'] };
 const picture = id => { const i = WARDROBE.PICTURES.indexOf(id), rows = Math.ceil(WARDROBE.PICTURES.length / 8); return `<span class="pic" aria-hidden="true" style="background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%"></span>`; };
 const swatches = (key, label, on) => `<fieldset class="tint"><legend class="lab">${label}</legend><div class="cols">${[...new Set([on, ...COL[key]])].filter(Boolean).map((c, i) => `<label style="--c:${c}"><input type="radio" name="tint-${key}" value="${c}" aria-label="${label} ${i + 1}" ${c === on ? 'checked' : ''}></label>`).join('')}</div></fieldset>`;
 // The 360 camera is gear like the rest: put it on here, and every run you ride with it can be filmed again afterwards.
 function poleRack() {
   const s = poleSet(), radio = (name, v, on, text, note = '') => `<label><input type="radio" name="${name}" value="${v}" ${on ? 'checked' : ''}>${text}${note ? `<small>${note}</small>` : ''}</label>`, group = (l, h) => `<div class="kits poleKit" role="group" aria-label="${l}">${h}</div>`;
-  return `<p class="soft">Carry a 360° camera on a pole. It films every way at once, so you pick the angle after the run. One hand holds it and the other does the grabs.</p>
-    ${group('Camera', radio('pole-cam', 'off', !s.on, 'No camera', 'Both hands free.') + Object.entries(SELFIE.PROFILES).map(([k, p]) => radio('pole-cam', k, s.on && s.cam === k, p.name, p.note)).join(''))}
+  const c = cellSet(), now = camNow();
+  return `<p class="soft">Carry a camera. One hand holds it and the other does the grabs.</p>
+    ${group('No camera', radio('pole-cam', 'off', now === 'off', 'No camera', 'Both hands free.'))}
+    <h2>Phones</h2>${group('Phones', Object.entries(CELL.MODELS).map(([k, p]) => radio('pole-cam', k, now === k, p.name, p.note)).join(''))}
+    ${c.on && !s.on ? `<h2>How you hold it</h2>${group('How you hold it', radio('cell-shot', 'selfie', c.shot === 'selfie', 'Selfie', 'Turned to your face.') + radio('cell-shot', 'pov', c.shot === 'pov', 'Handheld POV', 'Pointed down the hill.'))}
+    <h2>Hand</h2>${group('Hand', radio('pole-hand', 1, c.hand === 1, 'Left hand') + radio('pole-hand', -1, c.hand === -1, 'Right hand'))}` : ''}
+    <h2>360° camera on a pole</h2><p class="soft">It films every way at once, so you pick the angle after the run.</p>
+    ${group('360° camera', Object.entries(SELFIE.PROFILES).map(([k, p]) => radio('pole-cam', k, s.on && s.cam === k, p.name, p.note)).join(''))}
     ${s.on ? `<h2>How you hold it</h2>${group('How you hold it', Object.entries(SELFIE.HOLDS).map(([k, h]) => radio('pole-hold', k, s.hold === k, h.name)).join(''))}
     <h2>Hand</h2>${group('Hand', radio('pole-hand', 1, s.hand === 1, 'Left hand') + radio('pole-hand', -1, s.hand === -1, 'Right hand'))}
     <h2>Pole length</h2><label class="poleLen"><input type="range" name="pole-len" min="${SELFIE.LENGTH[0]}" max="${SELFIE.LENGTH[1]}" step=".1" value="${s.len}" aria-label="Pole length"><output id="poleLong">${Math.round(s.len * 100)} cm</output></label>` : ''}`;
@@ -824,7 +843,7 @@ addEventListener('scroll', () => { if (!tuning || !setupPart('set')) return; con
 const aimFit = () => W?.focus(!fitting ? '' : ['hat', 'face'].includes(rail) ? 'head' : rail === 'art' ? 'feet' : rail === 'hands' ? 'hands' : '');
 $('v-me').addEventListener('click', e => { const b = e.target.closest('[data-rail]'); if (!b) return; rail = b.dataset.rail; $('v-me').querySelectorAll('[data-rail]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('rack').innerHTML = racks(); aimFit(); });
 $('v-me').addEventListener('input', e => { if (e.target.name === 'pole-len') $('poleLong').textContent = Math.round(e.target.value * 100) + ' cm'; });
-$('v-me').addEventListener('change', e => { const { name, value } = e.target; if (name.startsWith('pole-')) { SET[{ 'pole-cam': 'selfie', 'pole-hold': 'poleHold', 'pole-hand': 'poleHand', 'pole-len': 'poleLen' }[name]](value); if (name === 'pole-cam') $('rack').innerHTML = racks(); return; } if (/^k(way)?-/.test(name)) { // put on, or taken off, on its own: the rest of the outfit stays
+$('v-me').addEventListener('change', e => { const { name, value } = e.target; if (name.startsWith('pole-') || name === 'cell-shot') { SET[{ 'cell-shot': 'cellShot', 'pole-cam': 'selfie', 'pole-hold': 'poleHold', 'pole-hand': 'poleHand', 'pole-len': 'poleLen' }[name]](value); if (name === 'pole-cam') $('rack').innerHTML = racks(); return; } if (/^k(way)?-/.test(name)) { // put on, or taken off, on its own: the rest of the outfit stays
     const slot = name.split('-')[1], wear = { ...S.wear }; if (value) wear[slot] = value; else delete wear[slot]; S.wear = wear; if (value) S.scan = { ...S.scan, ...{ ktop: { top: '', back: '' }, khat: { hat: '' } }[slot] }; /* the shop's print, not a photo */ save(); W?.setMe(rider()); $('rack').innerHTML = kioskRack(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); return; }
   if (!/^(w|tint)-/.test(name)) return; const [kind, k] = name.split('-');
   if (name === 'w-kit') Object.assign(S, pickWear(KITS[value]), { kit: value, scan: {}, wear: S.wear?.head ? { head: S.wear.head } : {} } /* a new outfit, the same face */);
@@ -845,7 +864,7 @@ function openGuest(h) { guest = null; guestH = h; ACCOUNT.profile(h).then(r => r
 const draw = { start: () => SCHOOL.drawStart(), learn: () => SCHOOL.drawLearn(), ride: drawRide, replay: () => {}, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest };
 function route() { if(view==='ride')clearPads(); if(PARTY.on&&location.hash!=='#ride')PARTY.leave();if(camPanel.open){camResume=false;camPanel.hide();} if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
   // Someone new sees the welcome first, unless they followed a link to one trick, a profile or a friend.
-  if (!S.intro && /^(#ride|#tricks|#start|)$/.test(location.hash) && !/^#join-/.test(came)) { if (location.hash !== '#start') { history.replaceState(null, '', '#start'); } }
+  if (!S.intro && /^(#ride|#tricks|#start|)$/.test(location.hash) && !/^#(join|ghost)-/.test(came)) { if (location.hash !== '#start') { history.replaceState(null, '', '#start'); } }
   const lesson = location.hash.match(/^#lesson-(\w+)$/)?.[1];if (!lesson) SCHOOL.leave();
   $('timeline').value=0;
   document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed','false'));
@@ -980,19 +999,23 @@ function keyHelp(resume=!paused,n=names()){
   openSheet(`<div class="rideSettings keyHelp"><div class="brand"><h2>${n.keys?'Keyboard':'Controller'} controls</h2><button data-shut>Done</button></div>${KEYS.table(S.sport==='board',n).map(([h,rows])=>`<section><h3>${h}</h3><dl>${rows.map(([k,t])=>`<div><dt><kbd>${esc(k)}</kbd></dt><dd>${esc(t)}</dd></div>`).join('')}</dl></section>`).join('')}</div>`);
   sheet.addEventListener('close',()=>{if(view==='ride'&&resume)setPaused(false);},{once:true});
 }
-const poleChoices=()=>[['off','None'],...Object.entries(SELFIE.PROFILES).map(([k,p])=>[k,p.name.replace(' style','')])];
-// Taking the pole out or putting it away changes the rider. Anything else about it is only another way to hold the same one.
-function setPole(change){
-  const was=!!S.selfie?.on;S.selfie={...poleSet(),...change};save();const now=poleSet();drawPole();
-  if(was!==now.on&&view==='ride'&&W&&W.record()!==null)W.record(false); // a recording is all with the camera or all without it
-  if(was!==now.on){if(fitting)W?.setMe(rider());else redraw();}else if(W?.selfie)W.selfie(now);
+const camNow=()=>S.selfie?.on?poleSet().cam:S.cell?.on?cellSet().model:'off';
+const poleChoices=()=>[['off','None'],...Object.entries(CELL.MODELS).map(([k,p])=>[k,p.name]),...Object.entries(SELFIE.PROFILES).map(([k,p])=>[k,p.name.replace(' style','')+' on a pole'])];
+const pickCam=v=>v==='off'?setPole({on:false}):CELL.MODELS[v]?setPole({on:true,model:v},true):setPole({on:true,cam:v},false);
+// Taking the pole or phone out or putting it away changes the rider. Anything else about it is only another way to hold the same one.
+function setPole(change,phone=!S.selfie?.on&&!!S.cell?.on){
+  const kind=()=>S.selfie?.on?'pole':S.cell?.on?'phone':'', was=kind();
+  if(phone){S.cell={...cellSet(),...change};if(S.cell.on&&S.selfie)S.selfie={...S.selfie,on:false};}else{S.selfie={...poleSet(),...change};if(S.selfie.on&&S.cell)S.cell={...S.cell,on:false};}
+  save();const now=kind();drawPole();
+  if(was!==now&&view==='ride'&&W&&W.record()!==null)W.record(false); // a recording is all with the camera or all without it
+  if(was!==now){if(fitting)W?.setMe(rider());else redraw();}else if(W?.selfie)W.selfie(inHand());
   if(view==='ride'&&W)$('dial').dataset.v='';
 }
 function drawPole(){
-  const b=$('poleHand'), s=poleSet();b.hidden=!s.on||PARTY.on;b.textContent=(s.hand>0?'L':'R')+' ⇄';b.setAttribute('aria-label',`Camera pole in your ${s.hand>0?'left':'right'} hand. Switch hands`);
+  const b=$('poleHand'), s=inHand();b.hidden=!s||PARTY.on;if(!s)return;b.textContent=(s.hand>0?'L':'R')+' ⇄';b.setAttribute('aria-label',`Camera in your ${s.hand>0?'left':'right'} hand. Switch hands`);
 }
 const doKey={
-  hand:()=>{if(paused||!S.selfie?.on)return;setPole({hand:-poleSet().hand});if(W)Object.assign(W.stats(),{msg:'Camera in your '+(poleSet().hand>0?'left':'right')+' hand',ttl:1.3});},
+  hand:()=>{if(paused||!inHand())return;setPole({hand:-inHand().hand});if(W)Object.assign(W.stats(),{msg:(S.selfie?.on?'Camera':'Phone')+' in your '+(inHand().hand>0?'left':'right')+' hand',ttl:1.3});},
   eye:()=>setCamera('eye'),near:()=>setCamera('near'),mid:()=>setCamera('mid'),far:()=>setCamera('far'),action:()=>setCamera('action'),lens:()=>cameraSettings(),
   camera:()=>{const all=Object.keys(KEYS.views);setCamera(all[(all.indexOf(S.cam||'mid')+1)%all.length]);},
   jog:()=>{if(paused||!W)return;const p=W.stats();p.jog=!p.jog;p.run=p.jog;},boots:()=>paused||W.boots(),bindings:()=>paused||SCHOOL.busy||W.bindings(),haul:()=>paused||SCHOOL.busy||W.haul(),sit:()=>paused||SCHOOL.busy||W.sit(),crawl:()=>paused||SCHOOL.busy||W.crawl(),hop:()=>paused||SCHOOL.busy||W.hop(),more:()=>{moreMoves=!moreMoves;},

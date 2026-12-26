@@ -13,6 +13,8 @@ const HEAD=3, HOLDS=4;                       // clock, bits, rail
 const SIZE=HEAD+NUMS.length+4+HOLDS*2+2;     // two runners, how far each ski bends, up to four blended grabs, and being bent over the boots
 const AT=Object.fromEntries(NUMS.map((k,i)=>[k,HEAD+i]));
 export const BYTES=SIZE*4;
+// The name of every number in a move, in order. Saved lines (ghostline.js) keep these names, so they still open after fields are added here.
+export const LAYOUT=['clock','bits','rail',...NUMS,'leg0','leg1','flexL','flexR',...Array.from({length:HOLDS},(_,i)=>['hold'+i,'much'+i]).flat(),'fixT','fixTime'];
 const SNOW=1<<20, WINDUP=1<<21, AWAY=1<<22, FIX=1<<23, HAUL=1<<9, KIT=1<<10; // HAUL: carrying the skis or board. Older games skip the bit, so the length stays the same
 export function pack(p,course,clock,away=false){
   const a=new Float32Array(SIZE);
@@ -37,7 +39,7 @@ export function open(buffer,course){
   return a;
 }
 const surface=a=>a[1]&SNOW?1:0;
-function blend(p,a,b,u,course){
+export function blend(p,a,b,u,course){
   // Landing sets the angles back in one step. Never turn someone round through that.
   const gap=Math.max(.01,b[0]-a[0]), snap=surface(a)!==surface(b)||a[2]!==b[2]||Math.abs(b[AT.yaw]-a[AT.yaw])>1+14*gap||Math.abs(b[AT.pitch]-a[AT.pitch])>1+14*gap;
   const near=u<.5?a:b;
@@ -54,7 +56,7 @@ function blend(p,a,b,u,course){
   p.fix=near[1]&FIX?{t:near[n],time:Math.max(.1,near[n+1]),what:near[1]&KIT?'bindings':''}:null;
   p.head||={};
 }
-const far=(a,b)=>Math.abs(b[AT.s]-a[AT.s])>4+45*Math.max(0,b[0]-a[0])||Math.abs(b[AT.x]-a[AT.x])>4+30*Math.max(0,b[0]-a[0]);
+export const far=(a,b)=>Math.abs(b[AT.s]-a[AT.s])>4+45*Math.max(0,b[0]-a[0])||Math.abs(b[AT.x]-a[AT.x])>4+30*Math.max(0,b[0]-a[0]);
 /* Moves arrive unevenly, so a friend is drawn a moment in the past: just enough that the next move is nearly always here already.
    `offset` is their clock against ours on the quickest message so far, `late` how far behind that the slow ones run. */
 export function makeInbox(){
