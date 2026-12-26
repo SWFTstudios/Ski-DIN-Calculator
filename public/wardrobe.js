@@ -1,6 +1,7 @@
 /* The wardrobe: every hat, top, pair of pants, graphic and extra a rider can wear, and the skins that put them together. No DOM in here.
    The ids are what kit.js and body.js draw, so each one below exists in the 3D rider. */
 const WARDROBE = (() => {
+  const LINE = typeof KIOSK !== 'undefined' ? KIOSK : require('./kiosk.js');
   const SLOTS = {
     hat: { name: 'Hats', tint: 'helmet', items: { helmet: 'Park helmet', brim: 'Brim helmet', ears: 'Fleece ears', beanie: 'Cuffed beanie', pom: 'Pom beanie', cap: 'Backwards cap', bucket: 'Bucket hat', trapper: 'Trapper hat', hood: 'Hood up', mohawk: 'Mohawk lid', dino: 'Dino spikes', bunny: 'Bunny ears', prop: 'Propeller beanie' } },
     cut: { name: 'Tops', tint: 'jacket', items: { hoodie: 'Heavy hoodie', shell: 'Long shell', anorak: 'Half-zip anorak', puffer: 'Puffer', flannel: 'Flannel', sherpa: 'Sherpa fleece', knit: 'Rail knit' } },
@@ -40,13 +41,23 @@ const WARDROBE = (() => {
   // The pictures in wardrobe.webp, eight to a row, in this order. tools/thumbs.mjs draws them from the real rider.
   const PICTURES = [...Object.keys(KITS).map(k => 'kit-' + k), ...Object.entries(SLOTS).flatMap(([s, o]) => Object.keys(o.items).map(k => s + '-' + k)), ...Object.keys(SLOTS.art.items).map(k => 'board-' + k), ...Object.keys(EXTRAS).map(k => 'extra-' + k)];
   const HEX = /^#[0-9a-f]{6}$/i;
+  /* KIOSK pieces. A saved one reads 'ess-tee.1': the piece, then which of its colours. */
+  const piece = (slot, v) => { const m = typeof v === 'string' && /^([a-z0-9-]{2,24})\.(\d)$/.exec(v), o = m && Object.hasOwn(LINE.items, m[1]) && LINE.items[m[1]]; return o && Object.hasOwn(LINE.SLOTS, slot) && LINE.SLOTS[slot] === o.slot && o.ways[m[2]] ? { id: m[1], at: +m[2], ...o, way: o.ways[m[2]] } : null; };
+  const dark = c => { const n = parseInt(c.slice(1), 16); return .2126 * (n >> 16) + .7152 * (n >> 8 & 255) + .0722 * (n & 255) < 90; };
+  // What they change on the rider. Everything else about the outfit stays.
+  const dress = look => { const top = piece('ktop', look.ktop), hat = piece('khat', look.khat), neck = piece('kneck', look.kneck), o = { ...look };
+    if (top) Object.assign(o, { cut: top.type === 'hoodie' ? 'hoodie' : 'knit', print: 'none', jacket: top.way.color, second: top.way.rib || top.way.color, mark: top.way.cell }, top.type === 'tee' ? { under: dark(top.way.color) ? '#cfcac0' : '#1d1f22' } : {});
+    if (hat) Object.assign(o, { hat: hat.type, helmet: hat.way.color, hatInk: hat.way.ink });
+    if (neck) Object.assign(o, { extras: [...new Set([...look.extras || [], 'chain'])], curb: neck.way.color });
+    return o; };
   // Only things that exist. Anything else in a saved or shared rider is dropped.
   const clean = w => { const o = {}; if (!w || typeof w !== 'object') return o;
     for (const [k, s] of Object.entries(SLOTS)) if (typeof w[k] === 'string' && Object.hasOwn(s.items, w[k])) o[k] = w[k];
     for (const k of ['deck', 'ink', 'lens', 'frame', 'strap', 'mitts', 'second', 'trim', 'mask']) if (HEX.test(w[k])) o[k] = w[k];
+    for (const k of Object.keys(LINE.SLOTS)) if (piece(k, w[k])) o[k] = w[k];
     if (Array.isArray(w.extras)) o.extras = Object.keys(EXTRAS).filter(k => w.extras.includes(k));
     return o; };
   const kit = id => ({ ...BASE, ...(Object.hasOwn(KITS, id) ? KITS[id] : KITS.plain) });
-  return { SLOTS, EXTRAS, PRINTS, KITS, BASE, PICTURES, clean, kit };
+  return { SLOTS, EXTRAS, PRINTS, KITS, BASE, PICTURES, clean, kit, piece, dress };
 })();
 if (typeof module !== 'undefined') module.exports = WARDROBE;

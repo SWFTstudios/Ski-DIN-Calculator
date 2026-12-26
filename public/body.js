@@ -2,6 +2,7 @@
    Units are metres for a rider of height H and build g (1 is average). +x is the rider's left, +z is the way the chest faces.
    The middle of the hips is the origin. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
+import { printOf } from './kioskprint.js';
 import { STUFF, LAY, patches, shine } from './stuff.js';
 import { print, lay } from './scanned.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
@@ -112,7 +113,8 @@ export function sculpt(H, g, L, R, cutOf, legsOf) {
 /* What the clothes are made of. Everything is worked out per pixel from the sculpting pose, so folds, seams and prints stay put when the rider moves.
    The numbers behind each cut, pair of pants and print are below. `air` is the wind in the cloth: how hard it flaps, which way it trails, and the time. */
 const CUTS = { shell: 0, hoodie: 1, puffer: 2, knit: 3, anorak: 4, flannel: 5, sherpa: 6 }, LEGS = { cargo: 0, camo: 1, stripe: 2, denim: 3, work: 4, bibs: 5, sherpa: 6, plain: 7 }, PRINTS = { none: 0, dye: 1, bones: 2, cow: 3, block: 4, crew: 5 };
-const CLOTH = `uniform vec3 jacket,pants,second;uniform float cut,legs,print,tall,within,hem;varying float vCloth;varying vec3 vWear,vRest;
+const CLOTH = `#define HOODED (.29+max(0.,abs(vRest.x)-.09)*.3)
+uniform vec3 jacket,pants,second;uniform float cut,legs,print,tall,within,hem;uniform sampler2D mark;uniform vec4 under;varying float vCloth;varying vec3 vWear,vRest;
 #define CUT(n) (abs(cut-n)<.5)
 #define LEG(n) (abs(legs-n)<.5)
 #define PRINT(n) (abs(print-n)<.5)
@@ -201,9 +203,15 @@ vec3 block(vec3 a,vec3 b){ vec3 p=vRest;float y=p.y+p.x*.35,w=sleeve()>.4?vWear.
   float z=abs(fract(p.x*9.)-.5)*.05+p.y;return mix(o,vec3(.1,.09,.16),step(abs(z-.045),.006)*step(w,9.)*step(8.,w)); }
 vec3 crew(vec3 c){ vec3 p=vRest;float m=abs(p.x),b=sleeve()>.4?band(vWear.x-1.35,.12):max(band(p.y-.055,.02),band(m-.055,.016)*step(.055,p.y));float t=sleeve()>.4?band(vWear.x-1.35,.24):max(band(p.y-.055,.036),band(m-.055,.032)*step(.055,p.y));
   return mix(mix(c,vec3(.86,.92,.2),t),vec3(1.15,1.18,1.2),b); }
+/* A KIOSK print. The two squares are .25 of a body height wide, and the picture has its colour already multiplied by how solid it is. */
+vec3 marked(vec3 c){ float f=step(0.,vRest.z);vec2 q=vec2(vRest.x*(f*2.-1.)/.25+.5,(vRest.y-mix(.02,.055,f))/.25);
+  vec4 m=texture2D(mark,vec2((clamp(q.x,.004,.996)+1.-f)*.5,q.y));if(sleeve()>.4||vCloth<0.||!gl_FrontFacing||q.x<0.||q.x>1.||q.y<0.||q.y>1.)return c;
+  return mix(c,pow(m.rgb/max(m.a,.01),vec3(2.2)),m.a); }
 vec3 topOf(){ vec3 c=jacket;float y=vRest.y;if(CUT(2.)&&y>.2)c=second;if(CUT(4.)&&!PRINT(4.)){ if(DRAPED_?(sleeve()>.5?vWear.x<.92:y>(vRest.z>0.?.192+abs(vRest.x)*.12:.215-abs(vRest.x)*.1)):y>.178)c=second; }
   if(CUT(5.))c=plaid(c);if(CUT(6.)&&sleeve()<.4&&vRest.z>0.&&box(vec2(vRest.x-.052,y-.15),vec2(.03,.034),.004)<0.)c=mix(c*.42,second,.25);
   if(PRINT(1.))c=dye(jacket,second);if(PRINT(2.))c=bones(c);if(PRINT(3.))c=cow(c);if(PRINT(4.))c=block(jacket,second);if(PRINT(5.))c=crew(c);
+  c=marked(c);
+  if(under.a>.5){ if(sleeve()>.4){ if(vWear.x>.62)c=second;if(vWear.x>.68)c=under.rgb; }else if(y>HOODED)c=under.rgb; } // a tee, worn over a hoodie
   return mix(c,pants,smoothstep(.4,.6,bib())); }
 vec3 lowOf(){ vec3 c=pants;if(LEG(1.))c=woodland(c);if(LEG(2.)){float s=step(.3,vWear.y),q=abs(vWear.z);c=mix(c,vec3(.94),s*max(smoothstep(.05,.03,abs(q-.13)),smoothstep(.05,.03,abs(q-.36))));}
   if(PRINT(2.))c=bones(c);return c; }`;
@@ -223,7 +231,7 @@ const WOVEN = { hoodie: 'knit', shell: 'nylon', anorak: 'nylon', puffer: 'nylon'
 export function clothe(look, skin, region, air, within, cling, fall, tuck, draped) {
   const bare = region === 'neck', m = draped ? new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: look.cut === 'puffer' ? .68 : look.cut === 'shell' || look.cut === 'anorak' ? .72 : .95, metalness: 0, side: THREE.DoubleSide }) : new THREE.MeshPhongMaterial({ color: bare ? skin : '#ffffff', vertexColors: true, specular: '#10141c', shininess: look.cut === 'puffer' || look.cut === 'anorak' ? 26 : 8 });
   if (bare) return m;
-  const u = { jacket: { value: new THREE.Color(look.jacket) }, pants: { value: new THREE.Color(look.pants) }, second: { value: new THREE.Color(look.second || look.jacket) }, cut: { value: CUTS[look.cut] || 0 }, legs: { value: LEGS[look.legs] || 0 }, print: { value: PRINTS[look.print] || 0 }, tall: { value: look.H }, hem: { value: draped?.hem ?? fitOf(look.cut, look.legs).hem }, air, within, cling, fall, tuck };
+  const u = { jacket: { value: new THREE.Color(look.jacket) }, pants: { value: new THREE.Color(look.pants) }, second: { value: new THREE.Color(look.second || look.jacket) }, cut: { value: CUTS[look.cut] || 0 }, legs: { value: LEGS[look.legs] || 0 }, print: { value: PRINTS[look.print] || 0 }, mark: { value: printOf(look.mark) }, under: { value: look.under ? new THREE.Vector4(...new THREE.Color(look.under).toArray(), 1) : new THREE.Vector4(0, 0, 0, 0) }, tall: { value: look.H }, hem: { value: draped?.hem ?? fitOf(look.cut, look.legs).hem }, air, within, cling, fall, tuck };
   if (draped) { u.sewn = { value: draped.picture }; u.fold = draped.fold; u.over = { value: draped.over }; m.defines = { ...m.defines, DRAPED: draped.kind === 'top' ? '1.' : '-1.', FOLD: '.2' }; } else m.defines = { ...m.defines, FOLD: '1.' };
   // A photo of real clothes takes the place of the plain colour, under the weave and the stitching.
   const own = look.scan || {}, shot = draped && (draped.kind === 'low' ? print(own.low) : print(own.top) || print(own.back && own.back + '-back')); if (shot) { lay(draped.geo, draped.kind); m.defines.SHOT = draped.kind === 'top' ? '1' : '2'; Object.assign(u, { shotA: { value: shot }, shotB: { value: print(own.back) || print(own.top + '-back') || shot } }); }

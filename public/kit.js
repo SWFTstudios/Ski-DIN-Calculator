@@ -104,7 +104,7 @@ export function makeHead(H, look, soft, lite) {
 }
 
 // Tops with a second colour wear it on the shoulders and hood.
-export const yoke = look => ['puffer', 'anorak'].includes(look.cut) && look.second || look.jacket;
+export const yoke = look => look.under || ['puffer', 'anorak'].includes(look.cut) && look.second || look.jacket;
 /* The hood, down: a thick collar that crosses at the throat and hangs in folds behind the neck. T is the height of the shoulders. */
 export function hood(H, T, look) {
   const inner = new THREE.Color(look.jacket).multiplyScalar(.5), outer = new THREE.Color(yoke(look)).multiplyScalar(look.cut === 'flannel' ? .5 : 1), col = [], puff = look.cut === 'puffer';
