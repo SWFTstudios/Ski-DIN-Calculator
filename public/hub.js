@@ -118,7 +118,7 @@ $('eyeFit').onclick=()=>{
 $('eyeToggle').onclick=()=>showEye(!pov);
 $('eyeBack').onclick=()=>selectStep(step-1);
 $('eyeNext').onclick=()=>$('next').click();
-function sync3d() { if (!W) return; document.body.dataset.view = view; const on = view !== 'tricks' && view !== 'learn'; if (view === 'replay') { motions.replay(); return; } if (!on) {
+function sync3d() { if (!W) return; document.body.dataset.view = view; const on = !['tricks', 'learn', 'gear'].includes(view); if (view === 'replay') { motions.replay(); return; } if (!on) {
     W.run(false);
     W.show();
     return;
@@ -203,7 +203,6 @@ const icons={
   gear:'M3 7h18M3 17h18M8 4v6m8 4v6',
   me:'M4 21a8 8 0 0 1 16 0M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0'
 };
-document.querySelectorAll('.dock a').forEach((a,i)=>a.insertAdjacentHTML('afterbegin',glyph(icons[['mountain','book','gear','me'][i]])));
 const row=t=>`<button class="t" data-open="${t.id}" data-s="${st(t.id)}"><i>${glyph(icons[t.motion.kind]||icons.mountain)}</i><strong>${t.name}</strong><span>${['level','hard'].includes(filters.sort)?'':LEVELS[t.level]+' · '}${FIND.about(t)}</span><em>${['›','Learning','✓ Landed'][st(t.id)]}</em></button>`;
 const MORE={size:'Spin size',grab:'Grab',dir:'Direction',stance:'Stance',level:'Difficulty',status:'Progress'};
 // Every choice shows how many tricks it leaves, and the ones that would leave none are put away, so there is no dead end.
@@ -552,7 +551,6 @@ const HOW=[
 ];
 // iPhone browsers can't hide their bars for a game. A game on the Home Screen opens without them.
 const installed=()=>matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches||navigator.standalone===true;
-const canFill=!!document.documentElement.requestFullscreen&&document.fullscreenEnabled;
 // First the mountain, then one of its trails. Looking at another mountain changes nothing about the ride until you pick a trail.
 const runs=()=>{
   const now=W.currentRun(), here=COURSE.mountainOf(now), alone=Object.entries(W.runs()).filter(([k])=>!COURSE.mountainOf(k)), option=([k,n])=>`<option value="${esc(k)}" ${k===now?'selected':''}>${esc(n)}</option>`;
@@ -616,6 +614,7 @@ const MENU={
     html:()=>{const g=W?.graphics();return `${choice('graphics','How it looks',LOOKS,S.graphics||'auto')}
       <small>${{auto:g?.phone?'Watches how smoothly your phone draws the ride and eases the picture when it has to.':'Fits the picture to your computer and screen, and eases it when the ride stops being smooth. It goes up again while you stand still.',best:g?.phone?'Solid trees, long shadows and glinting snow. Made for strong computers, so it may be slow on a phone.':'Solid trees, long shadows and glinting snow, even if it runs slower.',light:'A plainer picture that runs smoothly. Good for AirPlay, older computers and low battery.'}[S.graphics||'auto']}</small>
       ${g?`<small>Now: ${g.now}${W.fps()?`, ${W.fps()} frames a second`:''}</small>`:''}`;}},
+  colors:{title:'Colors',note:()=>S.colors?Object.keys(PALETTES).find(n=>PALETTES[n].join()===S.colors.main+','+S.colors.second)||'Your own':'Lime',html:()=>colorsHtml(),wire:(el,fill)=>wireColors(el,fill)},
   sound:{title:'Sound',note:()=>VOLUMES[S.sound||'mid'],
     html:()=>`${choice('sound','Slope sounds',VOLUMES,S.sound||'mid')}<small>Playing music in another app? It keeps going, and you hear the slope over it.${phone?' On an iPhone, turn Silent Mode off to hear the slope.':''}</small>
       ${choice('snowSound','Snow sounds like',SNOWS,S.snowSound||'auto')}<small>${SNOWNOTE[S.snowSound||'auto']}</small>`},
@@ -634,11 +633,11 @@ const MENU={
   match:{title:'Match a trick',note:()=>'2 players',html:()=>'<div id="matchPanel"></div>',wire:()=>drawMatch()},
   help:{title:'How to play',note:()=>'',
     html:()=>HOW.map(([h,t],i)=>`<details ${i?'':'open'}><summary>${h}</summary><p>${t}</p>${h==='Grabs'&&W?`<table class="grabs"><thead><tr><th>Push</th><th>Grab</th><th>Two taps</th></tr></thead><tbody>${W.grabTable(S.sport==='board').map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:''}</details>`).join('')},
-  screen:{title:'Full screen',note:()=>document.fullscreenElement?'On':'',show:()=>!desk&&!installed(),
-    html:()=>canFill?`<button id="fill" class="main">${document.fullscreenElement?'Leave full screen':'Go full screen'}</button>`:`<p>Put the game on your Home Screen and it opens without the browser bars.</p>
+  screen:{title:'Full screen',note:()=>document.fullscreenElement?'On':'',show:()=>!installed()||FULL.on(),
+    html:()=>FULL.can?`<button id="fill" class="main">${FULL.on()?'Leave full screen':'Go full screen'}</button>${desk?'<small>Press Escape to leave it at any time. Your ride carries on.</small>':''}`:`<p>Put the game on your Home Screen and it opens without the browser bars.</p>
       <ol><li>Tap the Share button, the square with an arrow, next to the web address or at the bottom.</li><li>Choose <b>Add to Home Screen</b>. You may need to scroll, or tap <b>More</b>.</li><li>Leave <b>Open as Web App</b> on if you see it, then tap <b>Add</b>.</li></ol>
       <p>${ACCOUNT.user()?'Sign in again there to bring your tricks and rider with you.':'It starts fresh there. To bring your tricks and rider with you, <a href="#me" data-leave>sign in on the Me tab</a> first, then sign in there too.'}</p>`,
-    wire:()=>{if(canFill)$('fill').onclick=async()=>{try{await (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'}));}catch{}goOn=true;shut();};}}
+    wire:()=>{if(FULL.can)$('fill').onclick=async()=>{await FULL.toggle();goOn=true;shut();};}}
 };
 function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
 let menuPage='mountain';
@@ -708,7 +707,7 @@ function drawTrick() {
   <section id="coach" aria-label="Body position"></section>
   ${t.note||t.level>=4||t.motion.kind==='rail'?`<p class="caution">${t.note|| (t.level>=4?'Advanced study only. Work with a qualified coach.':'Start on a low, wide park box with a coach. Inspect it first. Avoid street rails.')}</p>`:''}
   <div class="seg wide" role="group" aria-label="Your progress">${STAT.map((l, i) => `<button data-v="${i}" id="s-${i}" aria-pressed="${s === i}">${l}</button>`).join('')}</div>
-  <details><summary>Helmet camera fit</summary><p>${Math.round(rider().cm)} cm · ${Math.round(rider().kg)} kg · ${t.sport==='board'?(rider().goofy?'Goofy':'Regular'):'Skis'}${t.motion.sw?' · Switch':''}</p><p>${!studyFit&&(!gear().inches||!gear().lb)?'Missing measurements use defaults. ':''}Height sets the camera position with your pose. Weight affects estimated body proportions. Set measurements in <a href="/gear.html">Gear</a> and board stance in <a href="#me">Me</a>.</p><p>Line tracks a visual reference. Horizon provides a level guide. L gap and R gap inspect the space under each arm. These are simulated views, not measured eye movements.</p></details>
+  <details><summary>Helmet camera fit</summary><p>${Math.round(rider().cm)} cm · ${Math.round(rider().kg)} kg · ${t.sport==='board'?(rider().goofy?'Goofy':'Regular'):'Skis'}${t.motion.sw?' · Switch':''}</p><p>${!studyFit&&(!gear().inches||!gear().lb)?'Missing measurements use defaults. ':''}Height sets the camera position with your pose. Weight affects estimated body proportions. Set measurements in <a href="#gear">Gear</a> and board stance in <a href="#me">Me</a>.</p><p>Line tracks a visual reference. Horizon provides a level guide. L gap and R gap inspect the space under each arm. These are simulated views, not measured eye movements.</p></details>
   <details><summary>Troubleshooting & sources</summary><p>${esc(t.fix)}</p>
   ${t.motion.kind==='rail'&&t.motion.in?`<div class="forum"><b>Rider discussion</b><p>${t.sport==='ski'?'Sliding off early? Compare your direction of travel before and after takeoff. The skis turn across the rail while your body keeps moving along it.':'Unwinding early? Pause at contact and compare the shoulders with the board. Check whether the upper body has already turned past the exit.'}</p><a target="_blank" rel="noopener" href="https://www.reddit.com/r/${t.sport==='ski'?'Freeskiing/comments/1iqjbnl':'snowboardingnoobs/comments/1wwhv2w/tips_on_backside_boardslides/'}">Read the discussion ↗</a></div>`:''}
   <p class="soft">These are study cues. The model illustrates joint motion, without measured forces or motion capture. Links cover the technique family and may show a different variation.</p>${refs}</details>
@@ -721,14 +720,36 @@ function drawTrick() {
 }
 function drawMe() {
   if (fitting) return drawWardrobe();
+  if (coloring) return drawColors();
   const g = gear(), kit = (a, b, c) => [g[a], g[b], g[c]].filter(Boolean).join(' '), landed = sportTricks().filter(t => st(t.id) === 2).sort((a, b) => b.level - a.level), din = S.sport === 'ski' && mine(g, 'bsl') && mine(g, 'lb', 'kg') ? DIN.calc(g) : null;
   const facts = S.sport === 'ski' ? [['Skis', kit('skiBrand', 'skiModel', 'skiYear') || 'Not added'], ['Boots', kit('bootBrand', 'bootModel', 'bootYear') || 'Not added'], ['DIN', din?.ok ? din.z : 'Finish your gear to see it']] : [['Board', S.boardLen ? S.boardLen + ' cm' : 'Not added'], ['Stance', S.goofy ? 'Goofy, right foot forward' : 'Regular, left foot forward']];
   $('v-me').innerHTML = `<div class="row" style="justify-content:space-between"><h1>${esc(S.name || 'Your rider')}</h1><span class="row"><a class="btn main" href="#wardrobe">Wardrobe</a><button data-edit>Edit</button></span></div><p class="soft">${S.sport === 'ski' ? 'Skier' : 'Snowboarder'}, ${DISCS[S.disc].toLowerCase()}, ${levelName().toLowerCase()}</p>
+  <div class="appRow"><a class="btn" href="#colors">Colors</a>${installed() ? '' : FULL.can ? '<button data-full>Full screen</button>' : '<button id="fullHow">Full screen</button>'}</div>
   ${stats(S.sport, S.status)}
   <h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Mark a trick as landed and it goes in here. Practise the timing in Free Ride.</p><button data-quick class="main">Add what I can already do</button>'}${landed.length ? '<p><button data-quick>Add more</button></p>' : ''}
-  <h2>Setup</h2><dl class="facts">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>${S.sport === 'ski' ? '<p><a href="/gear.html#gear">Edit gear</a></p>' : ''}
+  <h2>Setup</h2><dl class="facts">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>${S.sport === 'ski' ? '<p><a href="#gear">Edit gear</a></p>' : ''}
   <h2>Clips</h2>${clipGrid(myClips()) || '<p class="soft">Open any trick to add a video or photo.</p>'}${CLOUD.projects.all().length ? `<h2>Projects</h2><ul class="projects">${CLOUD.projects.all().map(p => `<li><span><b>${esc(p.name || 'My line')}</b><small>${new Date(p.at).toLocaleDateString()}, ${(p.size / 1e6).toFixed(1)} MB</small></span><button data-project="${p.id}">Open</button><button data-unproject="${p.id}">Delete</button></li>`).join('')}</ul>` : ''}${ACCOUNT.user() ? `<label class="tick" style="margin-top:12px"><input type="checkbox" id="backup" ${S.backup ? 'checked' : ''}>Back up my clips</label><p class="soft">Backups are private and use your data plan. We remove hidden location details first. <span id="cloudState" role="status">${esc(CLOUD.status())}</span></p>${CLOUD.room() ? `<meter class="room" min="0" max="${CLOUD.room().total}" high="${CLOUD.room().total * .9}" value="${CLOUD.room().used}" aria-label="Space used in your account"></meter>` : ''}` : ''}${ACCOUNT.section()}`;
 }
+/* ---------- colors ---------- the bar, keys and highlights everywhere. Saved with the rider, so they follow the account */
+let coloring = false;
+const PALETTES = { Lime: ['#ceff29', '#18343d'], Ice: ['#5fd4ff', '#14304a'], Blaze: ['#ff7a1f', '#3a1d12'], Cherry: ['#ff4b4b', '#3b1420'], Bubblegum: ['#ff8ac6', '#3b1a35'], Lilac: ['#b9a0ff', '#2a2148'], Mint: ['#6ff0b4', '#123a30'], Gold: ['#ffd23f', '#3a2e10'], Snow: ['#f3f2ec', '#2b3438'] };
+const colorsHtml = () => { const c = S.colors || COLORS.USUAL;
+  return `<p>Pick a pair, or make your own to match your closet.</p><button data-outfit class="main">Match my outfit</button>
+    <div class="palettes" role="group" aria-label="Color pairs" style="margin-top:14px">${Object.entries(PALETTES).map(([n, [a, b]]) => `<button data-pair="${a},${b}" aria-pressed="${a === c.main && b === c.second}" style="--a:${a};--b:${b}"><i></i>${n}</button>`).join('')}</div>
+    <div class="ownColors"><label>Main color<input type="color" data-own="main" value="${c.main}"></label><label>Second color<input type="color" data-own="second" value="${c.second}"></label></div>
+    <small>Very dark or very bright picks are eased a little where words need to stay readable.</small>`; };
+function wireColors(root, fill) {
+  const set = (c, again) => { if (c.main === COLORS.USUAL.main && c.second === COLORS.USUAL.second) delete S.colors; else S.colors = c; save(); COLORS.show(S.colors); if (again) fill(); };
+  root.querySelectorAll('[data-pair]').forEach(b => b.onclick = () => { const [main, second] = b.dataset.pair.split(','); set({ main, second }, true); root.querySelector('.palettes [aria-pressed=true]')?.focus({ preventScroll: true }); });
+  root.querySelector('[data-outfit]').onclick = () => { const l = lookOf(S); set(COLORS.fromOutfit([l.jacket, l.pants, l.second, l.helmet, l.mitts, l.trim, l.lens]), true); root.querySelector('[data-outfit]').focus({ preventScroll: true }); };
+  const own = [...root.querySelectorAll('[data-own]')], now = () => Object.fromEntries(own.map(i => [i.dataset.own, i.value]));
+  own.forEach(i => { i.oninput = () => COLORS.show(now()); i.onchange = () => set(now(), true); });
+}
+function drawColors() {
+  $('v-me').innerHTML = `<div class="row" style="justify-content:space-between"><h1>Colors</h1><a class="btn main" href="#me">Done</a></div><div id="colorPage"></div>`;
+  const page = $('colorPage'), fill = () => { page.innerHTML = colorsHtml(); wireColors(page, fill); }; fill();
+}
+$('v-me').addEventListener('click', e => { if (e.target.closest('#fullHow')) openSheet(`<h2>Full screen</h2>${MENU.screen.html()}<p><button data-shut class="main">Got it</button></p>`); });
 /* ---------- wardrobe ---------- everything is tried on straight away, and saved as you go */
 let fitting = false, rail = 'kit';
 const RAILS = { kit: 'Skins', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras', camera: '360° camera' }, ALSO = { face: ['head', 'face', 'eyes'] };
@@ -769,7 +790,7 @@ function drawGuest() { // someone's public profile
   const landed = all.filter(t => t.sport === u.sport && u.status[t.id] === 2).sort((a, b) => b.level - a.level), l = TRICKS.levelOf(u.sport, DISCS[u.disc] ? u.disc : 'all', u.status), kit = (...k) => k.map(x => u.gear[x]).filter(Boolean).join(' '), rows = u.sport === 'ski' ? [['Skis', kit('skiBrand', 'skiModel', 'skiYear')], ['Boots', kit('bootBrand', 'bootModel', 'bootYear')]].filter(r => r[1]) : [];
   $('v-u').innerHTML = `<h1>${esc(u.name || h)}</h1><p class="soft">@${esc(u.handle)}. ${u.sport === 'ski' ? 'Skier' : 'Snowboarder'}${l ? ', ' + LEVELS[l].toLowerCase() : ''}</p>${stats(u.sport, u.status)}<h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Nothing landed yet.</p>'}${u.clips?.length ? `<h2>Clips</h2>${clipGrid(u.clips.map(online))}` : ''}${rows.length ? `<h2>Setup</h2><dl class="facts">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : ''}${SAFETY.profile()}`; }
 function openGuest(h) { guest = null; guestH = h; ACCOUNT.profile(h).then(r => r.ok ? r : r.status === 404 ? false : undefined, () => undefined).then(r => { if (guestH !== h) return; guest = r; if (view === 'u') { drawGuest(); redraw(); } }); }
-const draw = { start: () => SCHOOL.drawStart(), learn: () => SCHOOL.drawLearn(), ride: drawRide, replay: () => {}, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest };
+const draw = { start: () => SCHOOL.drawStart(), learn: () => SCHOOL.drawLearn(), ride: drawRide, replay: () => {}, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest, gear: () => { if (!$('v-gear').firstChild) $('v-gear').innerHTML = '<iframe src="/gear.html?in=1" title="Gear and DIN setting"></iframe>'; } };
 function route() { if(view==='ride')clearPads(); if(PARTY.on&&location.hash!=='#ride')PARTY.leave();if(camPanel.open){camResume=false;camPanel.hide();} if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
   // Someone new sees the welcome first, unless they followed a link to one trick, a profile or a friend.
   if (!S.intro && /^(#ride|#tricks|#start|)$/.test(location.hash) && !/^#join-/.test(came)) { if (location.hash !== '#start') { history.replaceState(null, '', '#start'); } }
@@ -778,17 +799,17 @@ function route() { if(view==='ride')clearPads(); if(PARTY.on&&location.hash!=='#
   document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed','false'));
   $('legend').hidden=true;document.body.classList.remove('tallStudy');document.querySelector('[data-cam=tall]').textContent='Tall';
   const direct=location.hash.startsWith('#pov-');
-  fitting = location.hash === '#wardrobe'; document.body.classList.toggle('fitting', fitting);
-  const was = view, h = location.hash.slice(1).replace(/^pov-/,'t-'), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : lesson ? 'ride' : h === 'wardrobe' ? 'me' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['start', 'learn', 'ride', 'tricks', 'me', 'replay'].includes(h) ? h : 'tricks', same = v === view; view = v; document.body.dataset.view = v; $('over').hidden = v !== 'replay'; if (was === 'ride' && !same) W?.record(false); if (v === 'replay' && was === 'ride') setPaused(true); if (was === 'replay' && !same) { STUDIO.close(); W?.setMe(rider()); } if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
+  fitting = location.hash === '#wardrobe'; coloring = location.hash === '#colors'; document.body.classList.toggle('fitting', fitting);
+  const was = view, h = location.hash.slice(1).replace(/^pov-/,'t-'), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : lesson ? 'ride' : h === 'wardrobe' || h === 'colors' ? 'me' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['start', 'learn', 'ride', 'tricks', 'me', 'gear', 'replay'].includes(h) ? h : 'tricks', same = v === view; view = v; document.body.dataset.view = v; if (v !== 'gear') $('v-gear').textContent = ''; $('over').hidden = v !== 'replay'; if (was === 'ride' && !same) W?.record(false); if (v === 'replay' && was === 'ride') setPaused(true); if (was === 'replay' && !same) { STUDIO.close(); W?.setMe(rider()); } if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
   holdStill();
   showEye(!!t&&direct);
   if(W&&studyFit&&(was==='trick')!==(v==='trick'))W.setMe(rider());
   if (t && t.sport !== S.sport) { S.sport = t.sport; save(); if (W) W.setMe(rider()); } draw[v](); $('demoBar').hidden = v !== 'trick' || !W;
-  document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (v === 'trick' || v === 'learn' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); if (v === 'ride' && !lesson && W?.currentRun() === 'academy' && S.run !== 'academy') { paused = false; goRun(S.run || 'laps'); } sync3d(); if (lesson) SCHOOL.begin(lesson); }
+  document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (coloring ? 'colors' : v === 'trick' || v === 'learn' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); if (v === 'ride' && !lesson && W?.currentRun() === 'academy' && S.run !== 'academy') { paused = false; goRun(S.run || 'laps'); } sync3d(); if (lesson) SCHOOL.begin(lesson); }
 addEventListener('scroll', () => { if (view === 'tricks') route.y = scrollY; }, { passive: true });
 
 function redrawAll() {
-  readSetups();
+  readSetups(); COLORS.show(S.colors);
   if (!view) return;
   if (view === 'trick') S.sport = byId[trickId].sport;
   draw[view]();
