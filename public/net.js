@@ -4,17 +4,18 @@
 import {grabIds} from './rider.js';
 const NUMS=['s','x','y','v','turn','rate','yaw','pitch','axis','heading','spin','left','lie','grade','flex','reach','arm','edge','brake','down','downSide',
   'press','pivotRate','gas','phase','stride','sway','tip','tipV','ripple','neck','settleYaw','points','time',
-  'edgeBias','absorb','fold','prepare','balanceArm','slash','plow','sink','airTime','touchAge','touchForce','bone','wall','sitBack','base'];
+  'edgeBias','absorb','fold','prepare','balanceArm','slash','plow','sink','airTime','touchAge','touchForce','bone','wall','sitBack','base',
+  'tumble','slideFor','hurt','rolls','fallSide','rise','seat','prone','hop','wade','guard','guardSide','glance','soft'];
 const FLAGS=['foot','loose','run','done','slip','held','going'];
 const STEEL=7;                               // which ski the rail is under: two more bits after the flags
 const HEAD=3, HOLDS=4;                       // clock, bits, rail
 const SIZE=HEAD+NUMS.length+4+HOLDS*2+2;     // two runners, how far each ski bends, up to four blended grabs, and being bent over the boots
 const AT=Object.fromEntries(NUMS.map((k,i)=>[k,HEAD+i]));
 export const BYTES=SIZE*4;
-const SNOW=1<<20, WINDUP=1<<21, AWAY=1<<22, FIX=1<<23, HAUL=1<<9; // HAUL: carrying the skis or board. Older games skip the bit, so the length stays the same
+const SNOW=1<<20, WINDUP=1<<21, AWAY=1<<22, FIX=1<<23, HAUL=1<<9, KIT=1<<10; // HAUL: carrying the skis or board. Older games skip the bit, so the length stays the same
 export function pack(p,course,clock,away=false){
   const a=new Float32Array(SIZE);
-  let bits=(p.surface==='air'?0:SNOW)|(p.windup?WINDUP:0)|(away?AWAY:0)|(p.fix?FIX:0)|(p.haul?HAUL:0)|(p.railSupport||0)<<STEEL;
+  let bits=(p.surface==='air'?0:SNOW)|(p.windup?WINDUP:0)|(away?AWAY:0)|(p.fix?FIX:0)|(p.fix?.what==='bindings'?KIT:0)|(p.haul?HAUL:0)|(p.railSupport||0)<<STEEL;
   FLAGS.forEach((k,i)=>{if(p[k])bits|=1<<i;});
   a[0]=clock;a[1]=bits;a[2]=p.rail?course.features.indexOf(p.rail):-1;
   NUMS.forEach((k,i)=>{a[HEAD+i]=p[k]||0;});
@@ -49,7 +50,7 @@ function blend(p,a,b,u,course){
   const ids=grabIds(p.board), holds={};
   for(const [q,w] of [[a,1-u],[b,u]])for(let i=0;i<HOLDS;i++){const id=ids[q[n+i*2]];if(id)holds[id]=(holds[id]||0)+Math.max(0,Math.min(1,q[n+i*2+1]))*w;}
   p.holds=holds;n+=HOLDS*2;
-  p.fix=near[1]&FIX?{t:near[n],time:Math.max(.1,near[n+1])}:null;
+  p.fix=near[1]&FIX?{t:near[n],time:Math.max(.1,near[n+1]),what:near[1]&KIT?'bindings':''}:null;
   p.head||={};
 }
 const far=(a,b)=>Math.abs(b[AT.s]-a[AT.s])>4+45*Math.max(0,b[0]-a[0])||Math.abs(b[AT.x]-a[AT.x])>4+30*Math.max(0,b[0]-a[0]);
