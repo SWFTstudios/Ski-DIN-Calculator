@@ -16,9 +16,56 @@ export const GLASS=`
       uniform vec3 lens;
       uniform vec4 sun; // where it is in the picture, how far in front, how much of it reaches the lens
       uniform float open, seen; // 1 for shades, which have no foam; 1 when there is a picture of what is behind you
+      uniform vec4 water; // drops, breath fog, which drops, streaks left by the glove
+      uniform vec3 wiped; // how far the glove has come across, which side it came from, how many sizes of drops
       float light(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+      vec3 three(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
+      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(three(i).x,three(i+vec2(1.,0.)).x,f.x),mix(three(i+vec2(0.,1.)).x,three(i+vec2(1.,1.)).x,f.x),f.y);}
+      /* One size of drops: a grid with at most one in each square. Each has its own turn to appear as the lens gets wetter, and grows from there. */
+      vec3 beads(vec3 c,vec2 at,float size,float much){
+        vec2 g=at*size, id=floor(g);
+        vec3 h=three(id+water.z*17.);
+        float r=.28*smoothstep(0.,.3,much-h.x)*(.4+.6*h.y*h.y);
+        if(r<.03)return c;
+        vec2 d=fract(g)-.5-(h.yz-.5)*.36;
+        d+=.13*r*sin(d.yx/r*1.7+h.xy*6.);d.y*=mix(1.,.82,h.z); // never quite round
+        float far=length(d)/r;
+        if(far>1.)return c;
+        // Water bends the hill into a tiny upside down picture, dark at the rim with a glint on one side. The eye can't focus this close, so it is soft.
+        vec3 in_=texture2D(image,clamp(v-d/r*vec2(.2/aspect,.26)*(.5+far*far),0.,1.)).rgb;
+        in_*=mix(1.06,.52,smoothstep(.3,1.,far));
+        in_+=light(in_)*.35*smoothstep(.45,0.,length(d/r-vec2(-.35,.4)));
+        return mix(c,in_,.92*(1.-smoothstep(.72,1.,far)));
+      }
+      vec3 wetted(vec3 c,vec2 p){
+        vec2 at=vec2(v.x*aspect,v.y);
+        float clean=smoothstep(-.12,.12,(p.x-wiped.x)*wiped.y+.07*sin(p.y*5.)), left=1.-clean;
+        if(water.w>.01){ // the glove drags a thin film along with it, gone in a second
+          float line=noise(vec2(p.x*1.3+water.z,p.y*17.+sin(p.x*2.)*1.5)), on=water.w*(abs(wiped.x)>1.5?1.:smoothstep(.45,1.,(p.x-wiped.x)*wiped.y))*smoothstep(.35,.8,line);
+          if(on>.01){
+            vec2 w=vec2(.022,.003)*(.6+.8*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
+            c=mix(c,(texture2D(image,clamp(v+w,0.,1.)).rgb+texture2D(image,clamp(v-w,0.,1.)).rgb+texture2D(image,clamp(v+w*2.2,0.,1.)).rgb+texture2D(image,clamp(v-w*2.2,0.,1.)).rgb)*.255,on*.75);
+          }
+        }
+        if(water.y>.01){
+          float edge=noise(vec2(p.x*2.3,p.y*2.+water.z))*.22, low=smoothstep(-.1,1.,-p.y+edge-.16*abs(p.x));
+          float mist=water.y*low*(.2+.8*left);
+          if(mist>.004){
+            vec2 w=vec2(.03/aspect,.03);
+            vec3 soft=(texture2D(image,clamp(v+w,0.,1.)).rgb+texture2D(image,clamp(v-w,0.,1.)).rgb+texture2D(image,clamp(v+w*vec2(1.,-1.),0.,1.)).rgb+texture2D(image,clamp(v-w*vec2(1.,-1.),0.,1.)).rgb)*.25;
+            c=mix(c,mix(soft,light(soft)*vec3(.76,.84,.92)+.03,.85),min(.8,mist*2.));
+          }
+        }
+        if(water.x>.005){
+          float much=water.x*left;
+          if(wiped.z>1.5)c=beads(c,at+3.7,17.,much*1.1);
+          c=beads(c,at,6.5,much*.85);
+        }
+        return c;
+      }
       vec3 glass(vec3 c){
         vec2 p=v*2.-1.;
+        if(wiped.z>.5)c=wetted(c,p);
         float wide=clamp(aspect,.55,1.9), nx=p.x*wide/.3, nose=exp(-nx*nx); // pow() of a negative number is undefined, and black on some phones
         // How close to the rim: 1 is where the foam starts.
         vec2 q=abs(vec2(p.x,p.y+(p.y>0.?.045:0.)));
@@ -57,13 +104,16 @@ export const GLASS=`
       }`;
 export function makeGoggles(gl){
   const W=240, H=135, cam=new T.PerspectiveCamera(88,W/H,.2,900), turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI), s=new T.Vector3(), way=new T.Vector3();
-  const uniforms={behind:{value:null},lens:{value:new T.Vector3(1,1,1)},sun:{value:new T.Vector4()},open:{value:0},seen:{value:0}};
+  const uniforms={behind:{value:null},lens:{value:new T.Vector3(1,1,1)},sun:{value:new T.Vector4()},open:{value:0},seen:{value:0},water:{value:new T.Vector4()},wiped:{value:new T.Vector3()}};
   let target, turnOf=0;
   return {uniforms,
     /* `o` is what the rider wears, `me` the rider, who is left out of the picture behind. Every how many pictures that one is
        drawn again: it is faint and out of focus, so every other one is plenty. 0 leaves it out, for phones that struggle. */
-    set(scene,view,o,me,every=2,now=false){
+    /* `wet` is what is on the lens, from wet.js. Slow devices get one size of drops, and the slowest none. */
+    set(scene,view,o,me,every=2,now=false,wet=null){
       tintOf(o.lens,uniforms.lens.value);uniforms.open.value=o.eyes==='shades'?1:0;
+      uniforms.wiped.value.z=wet&&every?every>2?1:2:0;
+      if(wet){uniforms.water.value.set(wet.wet,wet.fog*(uniforms.open.value?.4:1),wet.seed,wet.smear);uniforms.wiped.value.x=wet.front;uniforms.wiped.value.y=wet.hand?1:-1;} // shades let the breath out
       way.set(0,0,-1).applyQuaternion(view.quaternion);
       s.copy(SUN).multiplyScalar(400).add(view.position).project(view);
       const ahead=way.dot(SUN);

@@ -559,6 +559,26 @@ export function makeRider(o) {
       sleeve.visible=true;
     });
   }
+  /* Lifts a glove to the goggles in first person: `k` how far up, `x` where across the picture, 1 is right. The body is already posed, so this only
+     moves the hand and its pole, and helmetArms draws the sleeve to wherever the hand is. Call it before that. */
+  const wipeAt=V(), wipeTurn=new THREE.Quaternion(), wipeTip=V(), wipeFace=[-1,1].map(s=>{ // palm on the lens, fingers across it and up, thumb on top
+    const x=V(0,0,s), y=V(s*.8,-.6,0);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,V().crossVectors(x,y)));
+  });
+  function wipeLens(cam,i,k,x){
+    if(!within.value||!(k>0))return;
+    body.updateWorldMatrix(true,false);const hand=hands[i], s=i?1:-1;
+    wipeAt.set(x*.085+s*.03,-.05+.03*(1-x*x),-.19).applyQuaternion(cam.quaternion).add(cam.position);
+    body.worldToLocal(wipeAt);hand.position.lerp(wipeAt,k);
+    elbows[i].lerp(body.worldToLocal(wipeTip.set(s*.44,-.38,-.2).applyQuaternion(cam.quaternion).add(cam.position)),k); // the forearm comes up from below, on its own side
+    body.getWorldQuaternion(wipeTurn).invert().multiply(cam.quaternion).multiply(wipeFace[i]);hand.quaternion.slerp(wipeTurn,k);
+    // The pole hangs from its strap, outside the middle of the picture. With a camera in the other hand, this one has both.
+    poles.forEach((m,n)=>{
+      if(n!==i&&!held_.p)return;
+      wipeTip.set(s*.35,-1,.1).applyQuaternion(cam.quaternion).transformDirection(wipeInverse.copy(body.matrixWorld).invert()).multiplyScalar(H*.66);
+      const f=fist(i).clone();if(n!==i)f.x+=.014;place(m,f,wipeTip.add(f));
+    });
+  }
+  const wipeInverse=new THREE.Matrix4();
   function inside(on) { if(!on)sleeves.forEach(m=>m.visible=false); head.visible = !on; within.value = on ? 1 : 0; glow.neck?.forEach(m => { m.visible = !on; }); if (mats.hood) mats.hood.visible = !on; carried.forEach(m => { m.visible = !on; }); }
   /* Moves a point that sits inside the rider's legs, or closer to them than `room` metres, out to where it is clear. World space, in place.
      Folded over a grab or a nose press, a knee can come right up to the eyes. */
@@ -624,7 +644,7 @@ export function makeRider(o) {
   if (load.sway || load.tail) trail();
   // How far ahead of the boots the skis meet the snow in a press, or behind them on the tail. The rest of the ski and the rider turn about that spot.
   const bite = p => { const n = pressOf(p); return n.fold ? n.end * standAt(n.angle, n.end).out * n.fold : 0; }; // the weight moves there as the chest does
-  return { stick: aimStick, camera, bite, root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, clear, helmetArms, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); root.removeFromParent(); } };
+  return { stick: aimStick, camera, bite, root, spin, inner, body, head, windows, joints, soles, pose, diagram, inside, clear, helmetArms, wipeLens, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */
