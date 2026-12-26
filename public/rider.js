@@ -7,6 +7,7 @@ import { hat, soft, extras } from './wear.js';
 import { mitt, cuff, HOLD, EDGE } from './gloves.js';
 import { gear } from './stuff.js';
 import { skinOf, furOf } from './face.js';
+import { print, side as sideways, sideOn } from './scanned.js';
 import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, graphic, pole } from './kit.js';
 import { weight, chase, pendulum } from './flow.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), rad = d => d * Math.PI / 180;
@@ -35,7 +36,7 @@ const GRABS = {
       tw: { cr: .43, lean: -.57, tilt: .41, twist: -.12, hips: .47, open: [1.14, .1], L: [.52, .29, .45, -.14, -.48, .36], R: [-.44, -.06, -.08, .52, -.77, -.63] } },
     mute:     { name: 'Mute', pts: 110, cr: .81, lean: .09, tilt: .68, twist: 1.23, hips: .09, open: [1.15, 1.29], L: [-.21, .03, .2, -.48, -.28, -1], R: [-.06, -.06, -.2, .35, .81, .11], hr: ['L', 1, .24], arm: [.28, 1, .1],
       tw: { cr: 1, lean: -.37, tilt: .8, twist: 1.76, hips: .57, open: [2.13, .61], L: [.49, .04, .08, -.37, -.52, .32], R: [.42, .05, -.37, .52, .57, .67] } },
-    octo:     { name: 'Octograb', pts: 300, cr: .7, lean: -.33, tilt: -.32, twist: .97, hips: .34, open: [-.17, .3], L: [.29, .11, -.44, -.37, .25, .67], R: [.26, .26, -.09, .93, -.31, .91], hr: ['L', -1, .84], hl: ['R', 1, -.8],
+    octo:     { name: 'Octograb', pts: 300, cr: .61, lean: -.34, tilt: -.14, twist: .9, hips: .34, open: [-.17, .3], L: [.27, .1, -.44, -.2, .28, .66], R: [.27, .26, -.08, .93, -.3, .9], hr: ['L', -1, .84], hl: ['R', 1, -.8],
       tw: { cr: .69, lean: -.08, tilt: -.19, twist: 1.05, hips: .29, open: [-.57, .15], L: [.46, .16, -.45, -.27, .44, .73], R: [.55, .39, -.27, 1.4, -.29, .97] } },
     japan:    { name: 'Japan', pts: 170, cr: .28, lean: .04, tilt: .53, twist: .31, hips: .34, open: [-.6, -.33], L: [-.18, -.3, -.37, .71, -.27, -.68], R: [-.13, .29, -.25, .84, .04, -.42], hr: ['L', -1, -.06],
       tw: { cr: .44, lean: -.17, tilt: .27, twist: -.11, hips: .28, open: [-.6, -.3], L: [-.4, .02, -.59, 1.1, -.34, -.7], R: [-.51, .54, -.44, 1.24, -.32, -.55] } },
@@ -147,7 +148,7 @@ export function makeRider(o) {
   const pivot = .52 * H; spin.rotation.order = 'YXZ'; spin.position.y = pivot; inner.position.y = -pivot;
   root.add(spin); spin.add(inner); inner.add(body);
   body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
-  const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf', 'trim', 'head']) if (o[k]) C[k] = o[k];
+  const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf', 'trim', 'head', 'mark', 'under', 'hatInk', 'curb', 'scan']) if (o[k] || o[k] === 0) C[k] = o[k];
   const painted = mats.painted = gear(), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
   const L = { thigh: .235 * H, shin: .245 * H, torso: .3 * H, up: .175 * H, fore: .145 * H }, R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .092 * H * Math.sqrt(g) };
   // Draped clothes, if this outfit has them and they have loaded. Anything else wears the older sculpted ones.
@@ -239,7 +240,7 @@ export function makeRider(o) {
   const windows=[V(),V()];
   const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + .092 * H; head.scale.setScalar(.82);
   const made = makeHead(H, C, soft(C), o.lite), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
-  const face = solid(made.face, head), lid = solid(made.lid, head), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
+  const face = solid(made.face, head), photo = print(C.scan?.hat), lid = solid(made.lid, head, photo ? (sideways(made.lid, C.helmet), mats.lid = gear({ key: 'shot', more: sideOn(photo) })) : painted), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
   const bare = made.who.skin ? [solid(made.who.skin, head, mats.skin = skinOf(C))] : []; if (made.who.hair) solid(made.who.hair, head, mats.hair = furOf(C.hair || '#2a1d16', .12)); if (made.who.beard) solid(made.who.beard, head, mats.beard = furOf(C.hair || '#3a261a', .55));
   if (over && cowled && !hooded) solid(over, head, mats.cowl = gear({ side: THREE.DoubleSide }));
   // The neck as you see it from your own eyes, when the head and collar around it are not drawn.

@@ -1,7 +1,7 @@
 /* Draws public/wardrobe.webp from the real 3D rider. Run it after changing a hat, print or skin: node tools/thumbs.mjs (needs Playwright).
-   Give it a file name to also save the pictures at double size. */
+   Give it a file name to also save the pictures at double size. With --kiosk it draws the KIOSK rack instead, public/kioskrack.webp. */
 import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
-const require = createRequire(import.meta.url), { chromium } = require('playwright'), W = require('../public/wardrobe.js'), root = path.join(import.meta.dirname, '../public'), SIZE = 192;
+const require = createRequire(import.meta.url), { chromium } = require('playwright'), W = require('../public/wardrobe.js'), KIOSK = process.argv[2] === '--kiosk' && require('../public/kiosk.js'), FILE = KIOSK ? 'kioskrack.webp' : 'wardrobe.webp', root = path.join(import.meta.dirname, '../public'), SIZE = 192;
 const base = { ...W.kit('night'), legs: 'plain', jacket: '#7d8f9c', pants: '#8b8673', helmet: '#c8432b', second: '#e9e6dc', skin: '#c98d62', cm: 178, kg: 74 };
 const HEAD = { head: 1, dy: .02, d: .98, up: .1, a: .55 };
 const shot = id => { const [t, k] = id.split('-');
@@ -13,13 +13,17 @@ const shot = id => { const [t, k] = id.split('-');
   if (t === 'cut') return { o: { ...base, cut: k, jacket: k === 'flannel' ? '#a8322a' : '#5f7fa8' }, ty: 1.17, d: 2.45, up: .1, a: .4 };
   if (t === 'legs') return { o: { ...base, legs: k, pants: { denim: '#5d7489', stripe: '#1d2f6b' }[k] || '#8b8673' }, ty: k === 'bibs' ? .82 : .62, d: k === 'bibs' ? 3 : 2.6, up: .15, a: .75 };
   if (t === 'art' || t === 'board') return { o: { ...base, art: k, sport: t === 'board' ? 'board' : 'ski' }, ty: .05, tz: t === 'board' ? .3 : .62, d: 1.35, up: 1.75, a: .45 };
-  if (t === 'hands') return { o: { ...base, hands: k, mitts: { work: '#b98a4a', paws: '#7a4a2a', puffy: '#c8432b', bones: '#17181a' }[k] || '#2c3036', cut: 'shell', jacket: '#5f7fa8' }, hand: 1, d: .75, up: .1, a: .9 };
+  if (t === 'hands') return { o: { ...base, hands: k, mitts: { work: '#b98a4a', paws: '#7a4a2a', puffy: '#c8432b', bones: '#17181a' }[k] || '#2c3036', cut: 'shell', jacket: '#5f7fa8' }, hand: 1, d: .8, up: .1, a: -1.15 };
   const back = { ty: 1.15, d: 2.6, a: 3.7 };
   const near = { cape: back, wings: back, teddy: back, bumbag: { ty: .95, d: 1.7, a: .4 }, bib: { ty: 1.15, d: 1.9, up: .05, a: .3 }, pack: { ty: 1.2, d: 2.3, a: 3.7 }, scarf: { ty: 1.2, d: 2.5, a: 3.7 }, tail: { ty: .82, d: 2.5, a: 3.8 }, phones: { ...HEAD, dy: .05, d: 1.15 }, camera: { ...HEAD, dy: .09, d: 1.15 } }[k] || { ty: 1.23, d: 1.5, up: .05, a: .3 };
   return { o: { ...base, extras: [k], cut: k === 'chain' ? 'hoodie' : 'shell', jacket: '#4d5a63', deck: '#c8432b', ink: '#f2b84b' }, ...near }; };
+// KIOSK pieces are shown from the side their big print is on.
+const kioskShot = ([id, o]) => { const top = o.slot === 'top', look = W.dress({ ...base, hat: 'beanie', helmet: '#2a2e2c', [{ top: 'ktop', hat: 'khat', neck: 'kneck' }[o.slot]]: id + '.0' });
+  return { o: look, ...(top ? { ty: 1.17, d: 2.1, up: .1, a: o.back ? 3.3 : .25 } : o.type === 'cap' ? { ...HEAD, dy: .05, d: 1.12, a: 2.7 } : o.slot === 'hat' ? { ...HEAD, dy: .05, d: .95, a: .2 } : { ty: 1.23, d: 1.5, up: .05, a: .3 }) }; };
+const SHOTS = KIOSK ? Object.entries(KIOSK.items).map(kioskShot) : W.PICTURES.map(shot);
 const page = `<body style="margin:0"><canvas id=c></canvas><script type=module>
-import * as THREE from '/vendor/three-0.170.0.module.min.js';import{makeRider}from'/rider.js';import{fetchCloth}from'/tailor.js';await fetchCloth();
-const S=${SIZE},X=2,shots=${JSON.stringify(W.PICTURES.map(shot))},rows=Math.ceil(shots.length/8),gl=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});gl.setSize(S*X,S*X);gl.shadowMap.enabled=true;
+import * as THREE from '/vendor/three-0.170.0.module.min.js';import{makeRider}from'/rider.js';import{fetchCloth}from'/tailor.js';import{fetchPrints}from'/kioskprint.js';await fetchCloth();await fetchPrints();
+const S=${SIZE},X=2,shots=${JSON.stringify(SHOTS)},rows=Math.ceil(shots.length/8),gl=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});gl.setSize(S*X,S*X);gl.shadowMap.enabled=true;
 const sheet=k=>{const e=document.createElement('canvas');e.width=S*8*k;e.height=S*rows*k;const g=e.getContext('2d');g.imageSmoothingQuality='high';return[e,g]},[small,sg]=sheet(1),[large,lg]=sheet(X);
 const s=new THREE.Scene();s.background=new THREE.Color('#b9cbe0');s.add(new THREE.HemisphereLight('#c3dbff','#aebfe0',2.15));
 const sun=new THREE.DirectionalLight('#fff0d6',2.35);sun.position.set(5,8,6);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-3,right:3,top:3,bottom:-3});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;s.add(sun);
@@ -34,4 +38,4 @@ await new Promise(r => server.once('listening', r));
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage(); p.on('pageerror', e => console.error(e.message));
 await p.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'commit' }); await p.waitForFunction(() => window.done, null, { timeout: 60000 });
 const [small, big] = await p.evaluate(() => window.done), save = (f, u) => fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64'));
-save(path.join(root, 'wardrobe.webp'), small); if (process.argv[2]) save(process.argv[2], big); console.log(W.PICTURES.length, 'pictures,', fs.statSync(path.join(root, 'wardrobe.webp')).size, 'bytes'); await b.close(); server.close();
+const large = process.argv[KIOSK ? 3 : 2]; save(path.join(root, FILE), small); if (large) save(large, big); console.log(SHOTS.length, 'pictures,', fs.statSync(path.join(root, FILE)).size, 'bytes'); await b.close(); server.close();
