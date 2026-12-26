@@ -128,6 +128,7 @@ function* build(b, { ground, dark }, all, live) {
     gondola(p) { // the station: open at the front, with cabins going round inside
       for (const x of [-4.9, 4.9]) { box('stone', S.stone, 1.1, 4.6, 14, x, .8, 0); box(S.wall, p.col, .5, 3, 14, x, 4.4, 0); } box('stone', S.stone, 10, 7, .8, 0, 2.4, -6.6); box('plain', '#5d646d', 10, .2, 14, 0, .1, 0); roof(11, 14.4, 5.7, .22, 1.2, S.wall, p.col, p.roof);
       box('plain', IRON, 5.6, .5, 11, 0, 5.1, .6); for (const [x, z, c] of [[-2.2, 5, '#c8372a'], [2.2, 3, '#f0f2f4'], [-2.2, .4, '#1d5fb8'], [2.2, -1.8, '#c8372a']]) { rod('plain', IRON, .06, 2, x, 4, z); box('plain', c, 1.7, .8, 1.9, x, 1.05, z); box('pane', '#33475c', 1.62, 1.15, 1.82, x, 2, z); box('plain', c, 1.7, .3, 1.9, x, 2.7, z); for (const k of [-.8, .8]) box('plain', c, .08, 1.2, 1.9, x + k, 2, z); skis(x + .5, .6, z + 1.05, x * 3 + z, 0); }
+      for (const x of [-5.17, 5.17]) for (let z = -5; z <= 5; z += 2.5) { box('plain', trims, .06, 1.75, 1.7, x, 4.4, z); box('lit', amber.clone().multiplyScalar(.7), .1, 1.45, 1.4, x, 4.4, z); }
       sign('GONDOLA', 6.4, 1, '#1c2433', 0, 6.3, 8.1 - .7); for (let x = -4; x <= 4; x += 2) box('lit', amber, 1.2, .1, .3, x, 5.6, 6); glow(0, 9, 7, '#b88a50');
     },
     tower(p) {

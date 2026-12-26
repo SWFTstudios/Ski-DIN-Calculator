@@ -106,7 +106,7 @@ function plan(b,name,{side=36,lift=null}={}){
   }else if(b.big>1){put('hotel',97,29,pi-.5,{w:16,d:10,floors:2,col:col(1),roof:top(1),shop:1});put('hotel',95,-31,pi+.45,{w:17,d:10,floors:2,col:col(2),roof:top(2),shop:1});}
   else put('hotel',93,-26,pi+.5,{w:11,d:8,floors:1,col:col(1),roof:top(1)});
   const more={gondola:()=>put('gondola',town?103:84,town?53:side+16,pi-.25,{col:col(0),roof:top(0)}),tower:()=>put('tower',88,-22.5,pi,{col:col(0),roof:top(0)}),church:()=>put('church',88,-24,pi,{col:'#efe9da',roof:top(0)}),
-    kota:()=>{put('kota',46,town?22:24,L);if(town)put('kota',88,-23,pi);}};
+    kota:()=>{put('kota',46,24,L);if(town)put('kota',88,-23,pi);}};
   for(const e of b.extra)more[e]?more[e]():put('statue',86.5,24.5,pi,{what:e});
   put('flags',40,-side+2.5,R);put('cat',29,side+7,2.6);put('pile',31,-side-9,0);if(b.big>1)put('pile',92,town?23:-20,1);
   for(const [u,v] of [[86,-17.5],[94,19.5],[94,-19.5],[50,side+1],[67,side+1]])put('tree',u,v,0,{lit:1});

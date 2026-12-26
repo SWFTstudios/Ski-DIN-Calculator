@@ -2,7 +2,9 @@
    trees near you. Which device gets it is decided in graphics.js. */
 import * as T from './vendor/three-0.170.0.module.min.js';
 // Shared by every shader that has something extra to show. `fine` is 0 on the plain picture, so it costs those devices nothing but the question.
-export const RICH={fine:{value:0},near:{value:0},eye:{value:new T.Vector3()},clear:{value:0}}; // clear: metres of branches to look through, so none hides the rider
+// Soft leaf edges. The picture itself must stay solid, or the page behind it shows through at every edge, as dark specks in fog.
+export const LEAFY={alphaToCoverage:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor};
+export const RICH={fine:{value:0},near:{value:0},eye:{value:new T.Vector3()},clear:{value:0},air:{value:new T.Vector3(1,1,1)}}; // clear: metres of branches to look through, so none hides the rider. air: the light of the hour on the trees, which are painted
 const NOISE='float grain_(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}';
 
 /* ---------- shade and glare ----------
@@ -108,11 +110,11 @@ function fir(seed,laden){
 }
 const FADE=`uniform vec3 eye_;uniform float near_;varying float gone_;`, SWAP='gone_=near_>0.?smoothstep(near_,near_-BAND_,distance((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz,eye_.xz)):0.;'.replace('BAND_',BAND.toFixed(1));
 const THIN='if(clear_>0.&&1./gl_FragCoord.w<clear_*1.15&&grain_(gl_FragCoord.xy+7.)>=smoothstep(clear_*.7,clear_*1.15,1./gl_FragCoord.w))discard;\n';
-const lend=s=>{s.uniforms.eye_=RICH.eye;s.uniforms.near_=RICH.near;s.uniforms.clear_=RICH.clear;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+FADE).replace('#include <project_vertex>','#include <project_vertex>\n'+SWAP);};
+const lend=s=>{s.uniforms.eye_=RICH.eye;s.uniforms.near_=RICH.near;s.uniforms.clear_=RICH.clear;s.uniforms.air_=RICH.air;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+FADE).replace('#include <project_vertex>','#include <project_vertex>\n'+SWAP);};
 // The card trees step back where a solid one stands.
 export function yielding(m){
   m.onBeforeCompile=s=>{lend(s);s.vertexShader=s.vertexShader.replace(SWAP,SWAP+'if(gone_>=1.)gl_Position=vec4(2.,2.,2.,1.);');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float gone_;uniform float clear_;'+NOISE).replace('#include <map_fragment>',THIN+'if(gone_>.5&&grain_(gl_FragCoord.xy)<gone_*2.-1.)discard;\n#include <map_fragment>');};
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float gone_;uniform float clear_;uniform vec3 air_;'+NOISE).replace('#include <map_fragment>',THIN+'if(gone_>.5&&grain_(gl_FragCoord.xy)<gone_*2.-1.)discard;\n#include <map_fragment>\ndiffuseColor.rgb*=air_;');};
   m.customProgramCacheKey=()=>'yielding';return m;
 }
 export function makeSolid(scene,sun){
@@ -120,10 +122,10 @@ export function makeSolid(scene,sun){
   function build(){
     const map=spray();
     return [0,1].flatMap(laden=>[5,23,71].map(seed=>{
-      const m=new T.MeshBasicMaterial({map,alphaTest:.4,side:T.DoubleSide,alphaToCoverage:true});
+      const m=new T.MeshBasicMaterial({map,alphaTest:.4,side:T.DoubleSide,...LEAFY});
       m.onBeforeCompile=s=>{lend(s);s.uniforms.sun_={value:sun};s.uniforms.laden_={value:laden};
         s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float deep;varying float deep_;varying vec3 out_;').replace(SWAP,SWAP+'deep_=deep;out_=mat3(modelMatrix)*mat3(instanceMatrix)*normal;');
-        s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 sun_;uniform float laden_;varying float gone_,deep_;varying vec3 out_;uniform float clear_;'+NOISE)
+        s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 sun_;uniform float laden_;varying float gone_,deep_;varying vec3 out_;uniform float clear_;uniform vec3 air_;'+NOISE)
           .replace('#include <map_fragment>',THIN+`if(grain_(gl_FragCoord.xy)>=gone_*2.)discard;
             float bark=step(vMapUv.x,-.5);vec4 k=texture2D(map,vMapUv);if(bark>.5)k=vec4(.022,.020,.018,1.);
             float white=smoothstep(.35,.7,k.g);
@@ -133,7 +135,7 @@ export function makeSolid(scene,sun){
             vec3 n=normalize(out_);float lit=clamp(dot(n,sun_)*.75+.35,0.,1.)*smoothstep(.25,.85,deep_);
             // Snow in the shade is blue. Needles let some light through.
             k.rgb*=mix(mix(vec3(.55,.62,.70),vec3(1.35,1.28,1.10),lit),mix(vec3(.36,.47,.68),vec3(1.04,1.01,.95),lit),white)*mix(.45,1.,deep_);
-            diffuseColor*=k;`);};
+            k.rgb*=air_;diffuseColor*=k;`);};
       m.customProgramCacheKey=()=>'solid';
       const o=new T.InstancedMesh(fir(seed,laden),m,CAP);o.setColorAt(0,tint.set('#fff'));o.count=0;o.frustumCulled=false;o.visible=false;scene.add(o);return o;}));
   }

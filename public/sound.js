@@ -32,7 +32,7 @@ export function mix(p,env){
   const touch=snow?clamp(p.load??1,0,2.2)**.6*under:0, go=clamp(v/22,0,1.3);
   const edge=clamp(Math.abs(p.edge||0)), sliding=clamp((p.brake||0)*1.1+Math.abs(p.slash||0)*.4+(p.skid||0)*.8+Math.abs(Math.sin(p.pivotTurn||0))*.8+(p.down||0)*.7)*clamp(v/5);
   const out={
-    air:env.indoor?.02:.1, hum:env.indoor?.09:0,
+    air:env.indoor?.02:.1+.13*clamp(env.storm||0,0,2), hum:env.indoor?.09:0,
     wind:near*.85*clamp(pace/26,0,1.3)**1.6*(env.indoor?.8:1), windHz:240+pace*26,
     rush:near*.34*clamp((pace-6)/24,0,1.2)**2, rushHz:900+pace*46,
     glide:touch*.42*go**.8*(1-.45*soft)*(1-.35*wet), glideHz:(p.board?1050:1650)*lerp(1,.45,soft)*lerp(1,.55,wet)*(1+.35*hard)*(.75+.35*go),
@@ -138,8 +138,9 @@ export function makeDesk(ctx,out=ctx.destination){
   layer('lift','pink',[filter('bandpass',190,3)]);layer('sheave','crackle',[filter('bandpass',1300,1.5)],{rate:.5});
   layer('gun','white',[filter('highpass',1800)]);
   layer('other','white',[filter('bandpass',1900,.6)]);
-  {const rate=22050, a=song(rate);LOOPS.song=ctx.createBuffer(1,a.length,rate);LOOPS.song.getChannelData(0).set(a);}
-  layer('party','song',[filter('lowpass',300)]);layer('fire','crackle',[filter('bandpass',1500,.5)],{rate:.55});layer('blaze','pink',[filter('lowpass',260)]);
+  // The song takes a moment to make, so it is made a few seconds in, not while the game starts.
+  const tune=()=>{if(L.party)return;const rate=22050, a=song(rate);LOOPS.song=ctx.createBuffer(1,a.length,rate);LOOPS.song.getChannelData(0).set(a);layer('party','song',[filter('lowpass',300)]);};setTimeout(tune,4000);
+  layer('fire','crackle',[filter('bandpass',1500,.5)],{rate:.55});layer('blaze','pink',[filter('lowpass',260)]);
   // Old phones feel every change to the graph, so a layer that has hardly moved is left alone.
   const told=new Map(), to=(param,x,t,k=.05)=>{const old=told.get(param);if(old!==undefined&&Math.abs(old-x)<=Math.max(Math.abs(old)*.012,1e-4))return;told.set(param,x);param.setTargetAtTime(x,t,k);}, set=(n,g,t,o={})=>{const l=L[n];to(l.gain.gain,g,t,o.k);if(o.hz)to(l.f.frequency,Math.min(o.hz,ctx.sampleRate*.45),t,.06);if(o.rate)to(l.src.playbackRate,o.rate,t,.06);if(o.pan!==undefined&&l.side)to(l.side.pan,o.pan,t,.08);};
 
@@ -191,7 +192,7 @@ export function makeDesk(ctx,out=ctx.destination){
       set('lift',m.lift*.5,t,{pan:m.liftPan,k:.2});set('sheave',m.lift**3*.3,t,{pan:m.liftPan,k:.1});
       set('gun',m.gun*.3,t,{pan:m.gunPan,k:.1});set('other',m.other*.35,t,{pan:m.otherPan,k:.08});
       // From far off you only hear the bass of the music. The rest comes in as you get close.
-      set('party',m.party**.8*1.1,t,{hz:(160+9000*m.party**1.4)*slow,pan:m.partyPan,k:.2});set('fire',m.fire*.5,t,{pan:m.firePan,k:.15});set('blaze',m.fire*.45,t,{pan:m.firePan,k:.15});
+      if(L.party)set('party',m.party**.8*1.1,t,{hz:(160+9000*m.party**1.4)*slow,pan:m.partyPan,k:.2});set('fire',m.fire*.5,t,{pan:m.firePan,k:.15});set('blaze',m.fire*.45,t,{pan:m.firePan,k:.15});
       to(dull.frequency,rate<1?Math.max(1400,18000*rate**1.6):18000,t,.08);
     },
     hit(name,k,snow,t){HIT[name]?.(t,k,snow);},
