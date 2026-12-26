@@ -10,12 +10,14 @@ const ACADEMY=(()=>{
      Each of these is an action and how to say it. `chip` is the same thing as a small picture: which thumb and which way, or the key. */
   const WAYS={push:'up',brake:'down',left:'left',right:'right'}, DIAL=['up','up and right','right','down and right','down','down and left','left','up and left'];
   const EDGE={up:'the top',down:'the bottom',left:'the left',right:'the right',side:'either side'};
+// Balancing a press with a thumb or a stick.
+  const SOFT={less:()=>'ease back toward the middle',more:()=>'push a little further',balance:()=>'Dot going right? Ease back toward the middle. Going left? Push a little further.'};
   function words(kind,n={},mirror=false){
     if(kind==='touch'){
       const a=mirror?'right':'left', b=mirror?'left':'right';
       return {kind,push:`push your ${a} thumb up`,brake:`pull your ${a} thumb all the way down`,ease:`pull your ${a} thumb half way down`,flick:`pull your ${a} thumb down a little and let go`,left:`slide your ${a} thumb left`,right:`slide your ${a} thumb right`,
         pop:`tap your ${b} thumb`,hold:`hold your ${b} thumb down`,lift:'lift it',grab:s=>`push your ${b} thumb ${DIAL[s]} and hold it`,free:'take your thumb off',
-        less:()=>'ease back toward the middle',more:'push a little further',stick:`your ${a} thumb`,roll:(from,to)=>`roll your ${a} thumb from ${EDGE[from]} round to ${EDGE[to]}`,round:`roll your ${a} thumb all the way round the edge`,lean:way=>`push your ${a} thumb ${way} a little, about half way`,
+        ...SOFT,stick:`your ${a} thumb`,roll:(from,to)=>`roll your ${a} thumb from ${EDGE[from]} round to ${EDGE[to]}`,round:`roll your ${a} thumb all the way round the edge`,lean:way=>`push your ${a} thumb ${way} a little, about half way`,
         chip:(act,s)=>act in WAYS?{pad:a,way:WAYS[act],label:cap(a)+' thumb'}:act==='grab'?{pad:b,way:DIAL[s],label:cap(b)+' thumb'}:{pad:b,way:act==='hold'?'hold':'tap',label:cap(b)+' thumb'}};
     }
     const say=(name,verb)=>{const m=String(name||'').match(/^(.*) ([↑↓←→])$/);return m?`push the ${m[1].toLowerCase()} ${({'↑':'up','↓':'down','←':'left','→':'right'})[m[2]]}`:`${verb} ${name}`;};
@@ -24,8 +26,8 @@ const ACADEMY=(()=>{
     // The steering stick as a whole. Four keys can't be rolled, so there one key follows the other.
     const stem=String(n.push||'').match(/^(.*stick) ↑$/i)?.[1].toLowerCase(), KEY={up:n.push,down:n.brake,left:n.left,right:n.right,side:`${n.left} or ${n.right}`};
     const moves=stem?{stick:'the '+stem,roll:(from,to)=>`roll the ${stem} from ${EDGE[from]} round to ${EDGE[to]}`,round:`roll the ${stem} all the way round`,lean:way=>`push the ${stem} ${way}, about half way`}:
-      {stick:`${n.push}, ${n.brake}, ${n.left} and ${n.right}`,roll:(from,to)=>`hold ${KEY[from]}, add ${KEY[to]}, then let go of ${KEY[from]}`,round:`press ${n.push}, ${n.left}, ${n.brake} and ${n.right} one after the other, quickly`,lean:way=>`hold ${n.keys&&n.tweak?n.tweak+' and ':''}${KEY[way]}`};
-    const nudge=n.keys?{less:way=>`add ${way<0?n.push:n.brake} for a moment`,more:n.tweak?`add ${n.tweak} for a moment`:'keep holding'}:{less:()=>'ease back toward the middle',more:'push a little further'};
+      {stick:`${n.push}, ${n.brake}, ${n.left} and ${n.right}`,roll:(from,to)=>`hold ${KEY[from]}, add ${KEY[to]}, then let go of ${KEY[from]}`,round:`press ${n.push}, ${n.left}, ${n.brake} and ${n.right} one after the other, quickly`,lean:way=>`press and hold ${KEY[way]}`};
+    const nudge=n.keys?{less:way=>`tap ${way<0?n.push:n.brake}`,more:way=>`hold ${way<0?n.brake:n.push}`,balance:way=>`Tap ${way<0?n.brake:n.push} to stay up. Tap ${way<0?n.push:n.brake} if you tip too far.`}:SOFT;
     return {kind,...nudge,...moves,...n.keys&&n.rodeoL&&n.rodeoR?{rodeo:{left:n.rodeoL,right:n.rodeoR,up:n.push}}:{},push:say(n.push,'hold'),brake:say(n.brake,'hold'),ease:n.keys?`hold ${n.tweak} and ${n.brake}`:say(n.brake,'hold')+' half way',flick:n.keys?`tap ${n.brake}`:say(n.brake,'tap')+' and let go',left:say(n.left,'hold'),right:say(n.right,'hold'),
       pop:n.pop==='Left stick ↑'?'raise the left stick and bring it back down':`tap ${n.pop}`,hold:n.pop==='Left stick ↑'?'raise the left stick and hold it':`hold ${n.pop}`,lift:n.pop==='Left stick ↑'?'lower it':'let go',grab:s=>!n.one&&['SA','SD'].includes(grabs(s))?`click ${grabs(s)} to grab, then click it again to release`:n.keys||n.one?`hold ${grabs(s)}`:`push ${[...new Set(dirs[s].map(a=>n[a].replace(/ [↑↓←→]$/,'').toLowerCase()))].map(x=>/stick/.test(x)?'the '+x:x).join(' and ')} ${DIAL[s]} and hold it`,free:'let go',
       chip:(act,s)=>/^rodeo/.test(act)?{key:n[act],label:''}:({key:act==='grab'?grabs(s):act==='hold'?'Hold '+n.pop:n[act==='pop'?'pop':act]||n.pop,label:''})};
@@ -66,14 +68,14 @@ const ACADEMY=(()=>{
       tip:(p,c)=>`One smooth move: ${c.roll(from,to)}.`};
   }
   function press(id,way,title,act,to,why){
-    return {id,title,full:true,do:['hold',act],from:{v:7.5},say:c=>`${cap(c.hold)}, then ${c.kind==='keys'?c[act]:c.lean(to)}. Dot going right? ${cap(c.less(way))}. Going left? ${cap(c.more)}. Three seconds in the green.`,why,
+    return {id,title,full:true,do:['hold',act],from:{v:7.5},say:c=>`${cap(c.hold)}, then ${c.kind==='keys'?c[act]:c.lean(to)}. ${c.balance(way)} Three seconds in the green.`,why,
       show:(p,t)=>({x:0,y:t>.9?way*clamp(.62-.5*(p.balance||0),.3,.8):0,pop:t>.4}),
       goal:(p,m)=>{
         if(p.stats.falls>(m.falls||0))return {miss:'Too far over the end, and it dug in. Ease off a little when the dot goes right.'};
         const up=p.surface==='snow'&&p.press*way>.45;
         if(up&&Math.abs(p.balance)<.34)m.hold=(m.hold||0)+m.dt;
         return m.hold>3?{done:`${title}, held like a manual.`}:(m.hold||0)/3;
-      },tip:(p,c)=>!p.low?`${cap(c.hold)} first, and keep it down.`:p.press*way<.45?`Now ${c.kind==='keys'?c[act]:c.lean(to)}.`:p.balance>.34?`Too far over. ${cap(c.less(way))}.`:p.balance<-.34?`Sinking back. ${cap(c.more)}.`:'Good. Keep it right there.'};
+      },tip:(p,c)=>!p.low?`${cap(c.hold)} first, and keep it down.`:p.press*way<.45?`Now ${c.kind==='keys'?c[act]:c.lean(to)}.`:p.balance>.34?`Too far over. ${cap(c.less(way))}.`:p.balance<-.34?`Sinking back. ${cap(c.more(way))}.`:'Good. Keep it right there.'};
   }
 
   /* ---------- the lessons ---------- */
@@ -162,7 +164,7 @@ const ACADEMY=(()=>{
     {id:'presses',name:'Presses and balance',group:STICK,about:'Hold a tail or nose press like a manual, then land in one.',steps:[
       press('tail',-1,'Tail press','brake','down',b=>b?'Weight on the back foot, front foot light.':'Sit back over the tails and let the tips float.'),
       press('nose',1,'Nose press','push','up',b=>b?'Weight over the front foot, back foot light.':'Lean over the tips and let the tails float.'),
-      {id:'land',title:'Land in a press',full:true,do:['hold','brake'],spot:'Practice jump',from:{back:40,v:10.5},say:c=>`Pop off the jump and wait. Just before you land, ${c.lean('down')}, and keep it there.`,why:'A small lean dips your tails, so they touch first. All the way back is still a brake.',
+      {id:'land',title:'Land in a press',full:true,do:['hold','brake'],spot:'Practice jump',from:{back:40,v:10.5},say:c=>`Pop off the jump and wait. Just before you land, ${c.lean('down')}. ${c.kind==='keys'?c.balance(-1):'Keep it there.'}`,why:'A small lean dips your tails, so they touch first. All the way back is still a brake.',
         show:p=>p.surface==='air'?{x:0,y:p.left<.36&&p.airTime>.4?-.62:0}:p.manual?{x:0,y:-.62-.5*(p.balance||0)}:{x:0,y:0,pop:p.lipIn!==null&&p.lipIn<.8&&!p.popNow},
         // Any nose or tail press that starts as you touch down or within a second of it counts, whichever way you started it.
         goal:(p,m)=>{

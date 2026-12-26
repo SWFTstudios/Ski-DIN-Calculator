@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import academy from '../public/academy.js';
+import {makeKeys} from '../public/keys.js';
 import setups from '../public/setups.js';
 import {spawn,advance,release,loadPad,neutral} from '../public/freeride.js';
 import {makeCourse,ACADEMY} from '../public/course.js';
@@ -30,5 +31,26 @@ test('There are twelve lessons in three groups, and every step can show itself a
     for(const [,d] of r.log.filter(x=>x[0]==='shown'))assert.ok(d.ok,`${l.id}: the demonstration of ${d.id} misses its own goal`);
     assert.equal(r.log.filter(x=>x[0]==='shown').length,l.steps.length);
     assert.equal(r.T.phase,'end',`${board?'board':'ski'} ${l.id} stuck on ${r.T.step?.id}: ${r.T.note}`);assert.ok(misses<=1,`${l.id} missed ${misses} times: ${r.T.note}`);
+  }
+});
+
+test('On a keyboard, S or W alone lands in a press and taps hold it, the way the lesson says',()=>{
+  const l=LESSONS.find(l=>l.id==='presses');
+  for(const board of [false,true]){
+    const p0=rig(board), {p,T,world}=p0, keys=makeKeys({drive:(x,y)=>world.hands.drive(x,y),load:(x,y)=>world.hands.load(x,y),release:()=>world.hands.release()});
+    const set=(k,on)=>on?keys.press(k):keys.lift(k);let time=0,misses=0,was='';
+    T.start('presses');
+    while(T.phase!=='end'&&time<120){
+      if(T.phase!==was){was=T.phase;if(was==='miss')misses++;for(const k of ['Space','KeyS','KeyW'])keys.lift(k);}
+      if(T.phase==='show')T.ready();
+      if(T.phase==='try'){
+        const id=T.step.id, own=id==='nose'?'KeyW':'KeyS', other=id==='nose'?'KeyS':'KeyW';
+        if(id==='land'){set('Space',p.surface==='snow'&&p.lipIn!=null&&p.lipIn<.8&&!p.popNow);const near=p.surface==='air'&&p.left<.5&&p.airTime>.4;set('KeyS',near||!!p.way&&p.balance<.2);}
+        else{set('Space',true);set(own,p.low&&(p.press*(id==='nose'?1:-1)<.45||p.balance<.1));set(other,p.balance>.5);}
+        keys.step(HZ,p);
+      }
+      time+=HZ;p0.step();
+    }
+    assert.equal(T.phase,'end',`${board} stuck on ${T.step?.id}: ${T.note}`);assert.ok(misses<=1,`missed ${misses}: ${T.note}`);
   }
 });
