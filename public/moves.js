@@ -3,44 +3,103 @@
    The state is plain numbers on the rider (`p.tumble`, `p.rise`, `p.seat`, `p.prone`, ...), so replays and friends get it by themselves.
    `bodyOf` turns those numbers into a whole pose. Its lengths are shares of the rider's height, in the body's own space: x is left, y is up
    from the snow, z is the way the chest faces. A foot is [x, y, z, pitch, yaw, roll]. */
+import {makeDoll,stepDoll,standing,still,write,read,trunk,unclip,speedOf,HL,HR,TL,FL,POINTS} from './ragdoll.js';
+import {strain,letGo,throwSki,yardSale,YARD} from './yard.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 const frontOf=p=>p.board&&!p.foot?(p.goofy?1:-1)*pi/2:0;
 
-export const MOVES={tumble:0,slideFor:0,slideV:0,hurt:0,rolls:0,fallSide:1,rise:0,seat:0,seated:false,prone:0,crawling:false,hop:0,wade:0,guard:0,guardSide:0,glance:0,seen:0,toGlance:0,toGuard:0,toSide:0};
+export const MOVES={tumble:0,hurt:0,fallSide:1,rise:0,seat:0,seated:false,prone:0,crawling:false,hop:0,wade:0,guard:0,guardSide:0,glance:0,seen:0,sim:null,doll:null,far:1,sale:false,sold:false,lost:0,off0:null,off1:null,yard:null,din:6,dinFit:6,toGlance:0,toGuard:0,toSide:0};
 
 /* ---------- falling and getting up ---------- */
 const HARD=5; // m/s of trouble: below this you stumble and ride on, above it you go down
-/* `v` is how fast you were going and `hit` how hard you met the ground, m/s. Gives false when it is only a stumble. */
-export function fall(p,v,hit=0,side=0){
+/* `v` is how fast you were going and `hit` how hard you met the ground, m/s. Gives false when it is only a stumble.
+   From here physics has the body: `how` is the speed it had, [across, up, downhill], and how it was turning about those three. */
+export function fall(p,v,hit=0,side=0,course=null,how=null){
   if(p.foot||p.fix||p.wall||p.pipe)return false;
   const bad=v*.7+hit*.6;if(bad<HARD)return false;
   p.hurt=clamp((bad-HARD)/11);p.tumble=1e-4;p.rise=0;
-  p.slideV=Math.max(.5,p.v);p.slideFor=clamp(p.slideV/3.6,.55,2.3);
-  p.rolls=p.slideV>3.4&&p.hurt>.72?2:p.slideV>2.6&&p.hurt>.34?1:0;
   p.fallSide=Math.sign(side||p.downSide)||1;p.seated=false;p.seat=0;
-  return true;
+  const way=p.turn+(course?.turned?.(p.s)||0), s=Math.sin(way), c=Math.cos(way), lean=p.fallSide*(1.2+2*p.hurt), trip=1+2.2*p.hurt;
+  const {vel=[p.v*s,p.vy,p.v*c],turn=[0,0,0]}=how||{};
+  // Something always gives first: you go over the way you were heading, and towards the side you were falling.
+  const spin=[turn[0]+trip*c+lean*s*.5,turn[1],turn[2]-trip*s+lean*c*.5], z=centre(p,course);
+  const at=p.joints?.()||standing().map(([x,y,q])=>{const f=p.yaw+frontOf(p)+(course?.turned?.(p.s)||0);return [x*Math.cos(f)+q*Math.sin(f),y,q*Math.cos(f)-x*Math.sin(f)];});
+  p.sim=makeDoll(at.map(q=>[q[0]+z,q[1]+p.y,q[2]+p.s]),vel,spin,{board:p.board});
+  for(const i of [0,1])if(p.lost>>i&1)unclip(p.sim,i);
+  p.sale=false;show(p,course);return true;
+}
+const centre=(p,course)=>(course?.centre?.(p.s)||0)+p.x;
+const show=(p,course)=>{p.doll=write(p.sim,{},[centre(p,course),p.y,p.s]);};
+/* What there is to hit within a few metres. Trees and towers are posts, people are thinner ones, and rails and boxes are bars you can land on,
+   hang over or bounce off the side of. */
+function around(p,course){
+  const s=p.s, x=p.x, posts=[], bars=[];
+  for(const o of course.around?.(s,x,4)||[])posts.push({z:o.s,x:course.centre(o.s)+o.x,r:o.r,top:course.height(o.s,o.x)+8.4*(o.k||1)});
+  for(const o of p.others||[])if(o!==p&&Math.hypot(o.s-s,o.x-x)<4)posts.push({z:o.s,x:course.centre(o.s)+o.x,r:.2,top:o.y+1.6});
+  for(const f of course.jibsAt?.(s,x)||course.rails||[]){
+    const c=f.c??1, n=f.n||0, d=(s-f.s)*c+(x-f.x)*n, b=(x-f.x)*c-(s-f.s)*n;if(d<f.on-3||d>f.off+3||Math.abs(b)>f.w/2+3)continue;
+    const solid=f.box||f.w>.5, z=course.centre(s);
+    bars.push({hit:(q,fat)=>{
+      const u=(q[2]-f.s)*c+(q[0]-z-f.x)*n, w=(q[0]-z-f.x)*c-(q[2]-f.s)*n;if(u<f.on||u>f.off)return null;
+      const top=course.railY(f,f.s+u)+fat-q[1], out=f.w/2+fat-Math.abs(w);if(top<=0||out<=0||!solid&&top>.16+2*fat)return null;
+      if(top<out+.03){q[1]+=top;return [0,1,0,top];}
+      const e=Math.sign(w)||1;q[0]+=e*c*out;q[2]-=e*n*out;return [e*c,0,-e*n,out];
+    }});
+  }
+  return {ground:(z,X)=>course.height(z,X-course.centre(z)),soft:(z,X)=>clamp((course.snow(z,X-course.centre(z))-.3)/.6),posts,bars};
+}
+/* One step of a fall. The body goes where physics takes it and the ride state follows its hips, so the cameras do too. Bindings and gear let go
+   when the knocks are too much for them. Once it lies still you get up. Gives true while it lasts. */
+export function tumbling(p,course,dt){
+  p.tumble+=dt;const d=p.sim;
+  if(d&&!p.rise){
+    const before=speedOf(d);if(d.jolt<2||!d.fast)d.fast=before; // the speed gear flies off with is what you had before the hit
+    stepDoll(d,around(p,course),dt);
+    const h=[0,1,2].map(k=>(d.x[HL][k]+d.x[HR][k])/2), v=speedOf(d);
+    p.s=h[2];p.x=h[0]-course.centre(h[2]);p.v=Math.hypot(v[0],v[2]);p.vy=v[1];p.down=.95;
+    const free=letGo(p,d.wrench.map(k=>strain.wrench(k)));
+    for(const i of [0,1])if(free>>i&1){throwSki(p,i,d.x[FL+i],d.v[TL+i]);unclip(d,i);}
+    if(d.hit>YARD&&!p.sale){p.sale=true;const fast=d.fast||v;
+      if(!p.board)for(const i of [0,1])if(!(p.lost>>i&1)&&p.din<(p.dinFit||p.din)*1.9){throwSki(p,i,d.x[FL+i],fast);unclip(d,i);}
+      p.sold=yardSale(p,d.x[POINTS.indexOf('head')],fast,{poles:!p.board&&p.poles});}
+    return true;
+  }
+  const quick=p.held||Math.hypot(p.move,p.gas)>.4?1.7:1;
+  p.v=0;p.down=Math.min(p.down,.6);
+  p.rise=Math.min(1,p.rise+dt*quick/(p.foot?1.7:UP[+p.board])*(p.rise<.32?1/p.far:1));
+  if(p.rise>=.32)p.doll=null;
+  // Standing again, the skis swing round to point where you will ride.
+  if(p.rise>.78&&!p.foot)p.yaw+=wrap(p.turn-p.yaw)*(1-Math.exp(-9*dt));
+  if(p.rise<1)return true;
+  if(p.foot)p.turn=p.yaw;else{p.heading=Math.round((p.yaw-p.turn)/(2*pi))*2*pi;p.settleYaw=wrap(p.yaw-p.turn);p.yaw=p.heading+p.turn;}
+  p.tumble=p.rise=p.down=p.v=0;p.sim=p.doll=null;p.going=false;return false;
+}
+// The ride state has moved to its final place for this step: carry the body along if the edge of the run held it back, then lay it out for drawing.
+export function placed(p,course,by,to){
+  const d=p.sim;if(!d||p.rise)return;
+  const [s,x]=by, ds=p.s-s, dx=p.x-x+course.centre(p.s)-course.centre(s);
+  if(Math.abs(ds)+Math.abs(dx)>1e-6)d.x.forEach((q,i)=>{q[0]+=dx;q[2]+=ds;if(dx*d.v[i][0]<0)d.v[i][0]*=-.2;if(ds*d.v[i][2]<0)d.v[i][2]*=-.2;});
+  p.y=Math.max(to,(d.x[HL][1]+d.x[HR][1])/2-1);show(p,course);
+  const push=p.held||Math.hypot(p.move,p.gas)>.4;
+  if(still(d)&&p.tumble>.5&&d.calm>(push?.45:.45+breath(p)))settle(p,course);
 }
 // Lying still for a breath, longer after a hard one. Any push or pop gets you up sooner.
-const breath=p=>.3+.55*p.hurt, UP=[1.55,1.75];
-// Where the skis or board end up: across the hill with you above them, which is the only way to stand up without sliding off.
-function restYaw(p){return p.turn+(p.board?(p.fallSide>0?0:pi)-frontOf(p):p.fallSide*1.42);}
-/* One step of a fall. The snow stops you, you turn so the skis are below you, then you get up. Gives true while it lasts. */
-export function tumbling(p,course,dt){
-  p.tumble+=dt;const u=clamp(p.tumble/p.slideFor);
-  p.v=p.slideV*(1-u)**1.15;
-  const to=wrap(restYaw(p)-p.yaw);
-  if(!p.rise)p.yaw+=to*(1-Math.exp(-(u<1?2.6:7)*dt));
-  p.down=u<1?.95:Math.min(p.down,.6);
-  if(u>=1&&p.tumble>p.slideFor+breath(p)){
-    const quick=p.held||Math.hypot(p.move,p.gas)>.4?1.7:1;
-    p.rise=Math.min(1,p.rise+dt*quick/UP[+p.board]);
-    // Standing again, the skis swing round to point where you will ride.
-    if(p.rise>.78)p.yaw+=wrap(p.turn-p.yaw)*(1-Math.exp(-9*dt));
+const breath=p=>.1+.5*p.hurt, UP=[1.55,1.75];
+/* How to get up from the way you ended up. On skis or a board they first have to come round across the hill below you, which is the only way to
+   stand up without sliding off. With a ski gone you get up in your boots, whichever way you lie. */
+function settle(p,course){
+  const t=trunk(p.sim.x), bend=course.turned(p.s), flat=v=>Math.atan2(v[0],v[2])-bend, turned=(a,b)=>Math.abs(wrap(a-b));
+  if(!p.board&&p.lost&3){ // one ski is no use to walk on, so the other comes off too
+    for(const i of [0,1])if(!(p.lost>>i&1))throwSki(p,i,p.sim.x[FL+i],[0,0,0]);
+    const back=t.front[1]>-.25;p.fallSide=back?1:-1;p.yaw=p.yaw+wrap(flat(back?t.up.map(n=>-n):t.up)-p.yaw);
+    p.foot=true;p.haul=p.jog=p.run=p.crawling=false;p.prone=0;p.surface='foot';p.kit={s:p.s,x:p.x,turn:clamp(p.turn,-1.3,1.3),heading:0};p.rate=p.edge=p.brake=p.press=0;p.far=1;
+  }else{
+    if(p.board)p.fallSide=t.front[1]>0?1:-1;else{const f=flat(t.front)-p.turn;p.fallSide=Math.sin(f)>=0?1:-1;}
+    const yaw=p.turn+(p.board?(p.fallSide>0?0:pi)-frontOf(p):p.fallSide*1.42), lies=flat(p.board?t.up.map(n=>-n*p.fallSide):t.front);
+    p.far=1+turned(lies,p.board?p.turn+(p.fallSide>0?0:pi):yaw)/pi*.9;p.yaw+=wrap(yaw-p.yaw);
   }
-  if(p.rise<1)return true;
-  p.heading=Math.round((p.yaw-p.turn)/(2*pi))*2*pi;p.settleYaw=wrap(p.yaw-p.turn);p.yaw=p.heading+p.turn;
-  p.tumble=p.rise=p.down=p.v=0;p.going=false;return false;
+  p.rise=1e-4;p.v=0;
 }
 
 /* ---------- sitting, crawling, hopping ---------- */
@@ -104,7 +163,6 @@ const both=(x,y,z)=>[[x,y,z],[-x,y,z]];
 // On skis, lying on or sitting beside the left hip. The other side is the mirror image.
 const SKI={
   flat:key([0,.47,-.02],.32,[[.17,.86,.16],[-.14,.5,.24]],[foot(.05,.06,.1,-.12,.1,.05),foot(-.13,.03,-.07,.1,-.12,.1)],{roll:-1.42,sink:-.39,tilt:.12,nod:.15}),
-  ball:key([0,.42,-.05],.95,[[.24,.55,.28],[-.27,.7,.12]],[foot(.12,.22,.1,-.3,.22,.1),foot(-.13,.17,-.08,.25,-.25,-.12)],{sink:-.2,nod:.35}),
   seat:key([.27,.1,-.04],.18,[[.45,.03,-.02],[.02,.24,.2]],[foot(.06,.02,.05,0,0,-.42),foot(-.05,0,-.02,0,0,-.42)],{tilt:-.3,look:-.35}),
   push:key([.17,.25,.03],.85,[[.4,.03,.2],[.22,.05,.34]],[foot(.07,.015,.02,0,0,-.3),foot(-.05,0,0,0,0,-.3)],{tilt:-.35,twist:.35,look:-.2}),
   squat:key([.02,.26,-.1],.95,[[.22,.28,.3],[-.17,.3,.3]],[foot(.07,0,.02),foot(-.07,0,-.02)],{nod:-.1})
@@ -114,20 +172,21 @@ const LEFT=SKI, RIGHT=Object.fromEntries(Object.entries(SKI).map(([k,v])=>[k,mir
 // Strapped to a board you end up on your back or bottom above it, or on your knees and hands.
 const HEEL={
   flat:key([0,.47,-.03],-.05,[[.3,.72,-.1],[-.33,.62,.02]],pair(0,.08,.12,-.1),{lay:-1.38,sink:-.4,nod:.3}),
-  ball:key([0,.42,-.08],1,[[.25,.6,.2],[-.28,.5,.25]],pair(0,.2,.08),{sink:-.2,nod:.3}),
   seat:key([0,.085,-.36],.42,[[.17,.27,-.1],[-.2,.03,-.5]],pair(0,.035,.04,-.38),{knee:1}),
   push:key([0,.15,-.25],.8,[[.1,.2,.12],[-.2,.03,-.4]],pair(0,.012,.02,-.14),{knee:.6}),
   squat:key([0,.24,-.11],.95,[[.24,.25,.2],[-.24,.27,.14]],pair(0,0,0))
 };
 const TOE={
   flat:key([0,.47,.02],-.08,[[.24,.98,.14],[-.27,.94,.16]],pair(0,.06,-.1,.25),{lay:1.42,sink:-.4,nod:-.35}),
-  ball:HEEL.ball,
   seat:key([0,.27,.08],1.05,[[.2,.03,.5],[-.19,.03,.46]],pair(0,.085,-.2,.75),{nod:-.3}),
   push:key([0,.36,.02],1.25,[[.19,.03,.4],[-.19,.03,.36]],pair(0,.02,-.05,.22)),
   squat:HEEL.squat
 };
 // In boots.
 const BOOTS={
+  flat:key([0,.47,-.03],-.05,[[.3,.72,-.1],[-.33,.62,.02]],[foot(.09,.05,.1,-.1,.15),foot(-.1,.05,.06,-.1,-.15)],{lay:-1.38,sink:-.42,nod:.3}),
+  belly:key([0,.47,.02],-.08,[[.24,.98,.14],[-.27,.94,.16]],[foot(.08,.05,-.1,.5),foot(-.08,.05,-.13,.5)],{lay:1.42,sink:-.42,nod:-.35}),
+  knees:key([0,.285,-.02],1.28,[[.12,.02,.44],[-.12,.02,.44]],[foot(.075,.1,-.26,1.2),foot(-.075,.1,-.26,1.2)],{nod:-.45}),
   seat:key([0,.075,-.24],.22,[[.15,.27,.07],[-.21,.02,-.42]],[foot(.09,0,.13,0,.18),foot(-.1,0,.09,0,-.22)],{look:.15,knee:1}),
   push:key([0,.15,-.17],.75,[[.13,.26,.16],[-.2,.02,-.3]],[foot(.09,0,.08,0,.1),foot(-.1,0,-.02,0,-.1)],{knee:.6}),
   squat:key([0,.25,-.09],.95,[[.13,.28,.2],[-.13,.28,.2]],[foot(.08,0,.04),foot(-.08,0,-.04)])
@@ -141,42 +200,32 @@ const blend=(a,b,k)=>{
 function down(set,k){return k<.4?{...set.squat,w:ease(k/.4)}:{...(k<.7?blend(set.squat,set.push,ease((k-.4)/.3)):blend(set.push,set.seat,ease((k-.7)/.3))),w:1};}
 const shift=(k,y)=>({...k,hip:[k.hip[0],k.hip[1]+y,k.hip[2]]});
 
-const round=p=>p.rolls?ease(clamp(p.tumble/p.slideFor/.86)**.8):0;
-// How far head over heels a fall has you right now, for the view from your own eyes.
-export const over=p=>p.tumble>0&&!p.rise?round(p)*p.rolls*2*pi:0;
+// How far over a fall has you right now, 0 upright and pi upside down, for the view from your own eyes.
+export const over=p=>p.tumble>0&&p.doll?Math.acos(clamp(trunk(read(p.doll)).up[1],-1,1))*(1-ease(p.rise/.32)):0;
 /* The whole pose for falling, sitting, crawling or stepping in, or null when the rider is just riding or walking.
-   `w` is how much of it you see, `over` how far a tumble has gone round, head over heels. */
+   `w` is how much of it you see, and `limp` how much of the body physics still has: rider.js draws that part from `p.doll`. */
 export function bodyOf(p){
   const board=p.board&&!p.foot;
   if(p.tumble>0){
-    const set=board?p.fallSide>0?HEEL:TOE:p.fallSide>0?LEFT:RIGHT;
-    if(p.rise>.32)return {...down(set,1-(p.rise-.32)/.68),over:0};
-    if(p.rise>0)return {...blend(set.flat,set.seat,ease(p.rise/.32)),w:1,over:0};
-    const u=clamp(p.tumble/p.slideFor), t=p.tumble, going=1-u;
-    const curl=p.rolls?Math.sin(pi*clamp(u/.86))**.6:0;
-    let k=blend(set.flat,set.ball,curl);
-    // Nothing is held: arms and legs swing about for as long as you are moving, each on its own clock.
-    const f=going*(.35+.65*p.hurt), wag=(rate,o)=>Math.sin(t*rate+o)*f;
-    k={...k,lean:k.lean+.22*wag(9,1),twist:k.twist+.3*wag(7,2),look:k.look+.3*wag(6,0),
-      hands:k.hands.map((h,i)=>[h[0]+.09*wag(11,i*2.1),h[1]+.12*wag(9.3,1+i*2.6),h[2]+.1*wag(8.1,i*1.7)]),
-      feet:k.feet.map((q,i)=>board?[q[0],q[1]+.03*wag(8,0),q[2]+.05*wag(7,1),q[3]+.12*wag(8,2),q[4],q[5]]:[q[0],q[1]+.05*wag(8.4,i*2.4),q[2]+.08*wag(7.2,1+i*2.9),q[3]+.3*wag(8,i*2),q[4]+.2*wag(6.6,i*2.7),q[5]+.2*wag(7.7,i)])};
-    // The bumps throw you clear of the snow for a moment while you roll.
-    k.sink+=.09*Math.abs(Math.sin(over(p)))*going;
-    return {...k,w:ease(t/.2),over:over(p)};
+    const k=p.rise/.32;
+    if(p.foot&&p.fallSide<0)return {...(k<1?blend(BOOTS.belly,BOOTS.knees,ease(k)):blend(BOOTS.knees,BOOTS.squat,ease((p.rise-.32)/.34))),w:k<1?1:ease((1-p.rise)/.34),limp:1-ease(k)};
+    const set=p.foot?BOOTS:board?p.fallSide>0?HEEL:TOE:p.fallSide>0?LEFT:RIGHT;
+    // Limp while physics has you, then each part finds its place as you push yourself up.
+    return p.rise>.32?{...down(set,1-(p.rise-.32)/.68),limp:0}:{...blend(set.flat,set.seat,ease(k)),w:1,limp:p.doll?1-ease(k):0};
   }
   if(p.fix?.what==='bindings'&&p.board){ // strapping in, or out: sit down, front foot, back foot, up again
     const u=p.fix.t/p.fix.time, k=Math.max(p.seat,ease(Math.min(u/.26,(1-u)/.26))), front=p.goofy?1:0, side=ease((u-.44)/.12), work=ease(Math.min((u-.2)/.08,(.8-u)/.08))*k;
     const set=down(HEEL,k), at=mix(front?-1:1,front?1:-1,p.foot?side:1-side)*.14, tug=.018*Math.sin(p.fix.t*16);
     const hands=set.hands.map((h,i)=>h.map((v,n)=>mix(v,[at+(i?-.045:.045),.14+tug*(i?1:-1),.015][n],work)));
     // Out of the straps the boots still stand apart, one on each binding.
-    return {...set,feet:p.foot?[foot(.14,.035*set.w,.04,-.3*set.w,.18),foot(-.14,.035*set.w,.04,-.3*set.w,-.18)]:set.feet,hands,lean:set.lean+.32*work,look:at*2*work,over:0};
+    return {...set,feet:p.foot?[foot(.14,.035*set.w,.04,-.3*set.w,.18),foot(-.14,.035*set.w,.04,-.3*set.w,-.18)]:set.feet,hands,lean:set.lean+.32*work,look:at*2*work};
   }
   if(p.prone>0){
     const a=Math.sin(p.stride)*clamp(p.v/.5), up=Math.cos(p.stride)*clamp(p.v/.5), k=ease(p.prone);
     const knees=key([.012*a,.285,-.02],1.28,[[.12,.02+.05*Math.max(0,up),.44+.1*a],[-.12,.02+.05*Math.max(0,-up),.44-.1*a]],
       [foot(.075,.1+.012*Math.max(0,-up),-.26-.075*a,1.2),foot(-.075,.1+.012*Math.max(0,up),-.26+.075*a,1.2)],{twist:.1*a,tilt:.05*up,nod:-.45,look:.12*a});
-    return {...(k<.5?BOOTS.squat:blend(BOOTS.squat,knees,ease(k*2-1))),w:clamp(k*2),over:0};
+    return {...(k<.5?BOOTS.squat:blend(BOOTS.squat,knees,ease(k*2-1))),w:clamp(k*2)};
   }
-  if(p.seat>0){const s=down(board?HEEL:p.foot?BOOTS:LEFT,p.seat), b=.004*Math.sin(p.sway);return {...shift(s,b),look:s.look+.3*Math.sin(p.sway*.21)*p.seat,over:0};}
+  if(p.seat>0){const s=down(board?HEEL:p.foot?BOOTS:LEFT,p.seat), b=.004*Math.sin(p.sway);return {...shift(s,b),look:s.look+.3*Math.sin(p.sway*.21)*p.seat};}
   return null;
 }

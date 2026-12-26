@@ -3,6 +3,7 @@
 import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
+import {pieceAt,missing,throwFor,throwSki,yardSale,tickThrows,guessDin} from './yard.js';
 import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,sit,crawl,hop,NEARBY,stopAngle,wield} from './freeride.js';
 import {VIEWS,makeLook,makeFollower,makeHand,strength,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,aimSelf,aimCell,memory,inside as fromInside,makeActionLens} from './actionview.js';
@@ -148,7 +149,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const slopeUp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), faceQ = new THREE.Quaternion();
   function kit() {
     if (me.bare !== P.foot) { me.bare = P.foot; me.equip(!P.foot); }
-    const lies = P.foot && !P.haul && P.kit;
+    const lies = P.foot && !P.haul && P.kit && !(P.lost & 3);
+    scatter(P, me);
     if (left && (!lies || left.of !== me)) { left.removeFromParent(); left = null; }
     if (lies) {
       if (!left) { scene.add(left = me.leave()); left.of = me; }
@@ -157,6 +159,26 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       left.quaternion.setFromUnitVectors(UP, slopeUp.set(h(0, -.4) - h(0, .4), .8, h(-.4, 0) - h(.4, 0)).normalize()).multiply(faceQ.setFromAxisAngle(UP, lies.heading + lies.turn + course.turned(s)));
     }
     if (me.slack !== P.loose) { me.slack = P.loose; me.buckles(!P.loose); }
+  }
+  // Gear that came off in a crash: flying, sliding, then lying in the snow until it is picked up.
+  const mess = new Map();
+  function scatter(p, r) {
+    let on = mess.get(r); if (!p.lost) { if (on) { on.forEach(m => m?.removeFromParent()); mess.delete(r); } return; }
+    if (!on) mess.set(r, on = []);
+    for (let i = 0; i < 8; i++) {
+      const o = p.lost >> i & 1 ? throwFor(p, i) : null; if (!o) { if (on[i]) on[i].visible = false; continue; }
+      const m = on[i] ||= r.piece(i), f = pieceAt(o, i, course.height); if (!m.parent) scene.add(m); m.visible = true;
+      m.position.set(course.centre(f.s) + f.x, f.y, f.s); const h = (a, b) => course.height(f.s + a, f.x + b);
+      if (f.down) m.quaternion.setFromUnitVectors(UP, slopeUp.set(h(0, -.3) - h(0, .3), .6, h(-.3, 0) - h(.3, 0)).normalize()); else m.quaternion.identity();
+      m.quaternion.multiply(faceQ.setFromEuler(tumbleE.set(f.pitch, f.yaw + course.turned(f.s), f.roll)));
+    }
+  }
+  const tumbleE = new THREE.Euler(0, 0, 0, 'YXZ');
+  // A friend's phone only says what they have lost. Where it lands is worked out here, from how fast they were going.
+  function dropped(p, dt) {
+    const fresh = p.lost & ~(p.hadLost || 0); p.hadLost = p.lost; const way = p.turn + p.base, vel = [p.v * Math.sin(way), 1, p.v * Math.cos(way)], at = [p.x, p.y + .8, p.s];
+    if (fresh & 1) throwSki(p, 0, at, vel); if (fresh & 2) throwSki(p, 1, at, vel); if (fresh & 252 && !p.yard) { const l = p.lost; p.lost &= 3; yardSale(p, at, vel, { poles: true }); p.lost = l; }
+    if (!p.lost) p.off0 = p.off1 = p.yard = null; tickThrows(p, dt);
   }
   function lens() { me?.inside(firstView()||actionView()&&fromInside(action)||!!demo?.eye); me?.camera?.ghost(selfView()); me?.cell?.ghost(cellView()); const near = demo?.eye ? .025 : firstView() || actionView() || handView() ? .05 : .15; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); } }
   /* Recording and replays. `tape` is the line being recorded. `reel` is one being played back: the ride physics rest, and the
@@ -267,7 +289,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     p.capture=capture;
     p.skiHalf=r.half;
     p.skiWidth=(r.o.waist||88)/1000;
-    p.level=r.o.assist||'beginner';p.goofy=!!r.o.goofy;p.board=r.board;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
+    p.level=r.o.assist||'beginner';p.goofy=!!r.o.goofy;p.board=r.board;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;p.dinFit=r.o.dinFit||guessDin(r.o.kg||74,p.level);p.din=r.o.din||p.dinFit;p.quickKit=!!r.o.quick;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
   }
   function player(dt){
     if(dt)input?.(dt,P);
@@ -335,7 +357,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       f.r.root.visible=f.here&&i<5&&f.gap<160;if(!f.r.root.visible)return;
       if(f.bare!==f.p.foot){f.bare=f.p.foot;f.r.equip(!f.p.foot);}
       if(f.slack!==f.p.loose){f.slack=f.p.loose;f.r.buckles(!f.p.loose);}
-      animateRide(f.p,f.r,course);
+      dropped(f.p,dt);animateRide(f.p,f.r,course);scatter(f.p,f.r);
       if(dt&&f.gap<45)plume(f.p,f.r);
       if(clear&&f.r.root.position.distanceTo(cam.position)<3.6)f.r.root.visible=false; // nobody blocks the view
     });

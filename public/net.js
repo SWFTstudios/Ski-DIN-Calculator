@@ -3,18 +3,20 @@
    test/net.test.mjs fails until you do. Riders on different versions of the game ignore each other's moves, because the length differs. */
 import {grabIds} from './rider.js';
 import {along} from './freeride.js';
+import {POINTS,read,write,squeeze,unsqueeze} from './ragdoll.js';
 const NUMS=['s','x','y','v','turn','rate','yaw','pitch','axis','heading','spin','left','lie','grade','flex','reach','arm','edge','brake','down','downSide',
   'press','pivotRate','gas','phase','stride','sway','tip','tipV','ripple','neck','settleYaw','points','time',
   'edgeBias','absorb','fold','prepare','balanceArm','slash','plow','sink','airTime','touchAge','touchForce','bone','wall','sitBack','base',
-  'tumble','slideFor','hurt','rolls','fallSide','rise','seat','prone','hop','wade','guard','guardSide','glance','soft'];
+  'tumble','hurt','fallSide','rise','seat','prone','hop','wade','guard','guardSide','glance','soft','giveF','giveS','giveT','giveA','lost'];
 const FLAGS=['foot','loose','run','done','slip','held','going'];
 const STEEL=7;                               // which ski the rail is under: two more bits after the flags
 const HEAD=3, HOLDS=4;                       // clock, bits, rail
-const SIZE=HEAD+NUMS.length+4+HOLDS*2+2;     // two runners, how far each ski bends, up to four blended grabs, and being bent over the boots
+const SIZE=HEAD+NUMS.length+4+HOLDS*2+2+POINTS.length; // two runners, how far each ski bends, up to four blended grabs, being bent over the boots, and in a fall every joint in one number (-1 when nobody is falling)
+const BODY=SIZE-POINTS.length;
 const AT=Object.fromEntries(NUMS.map((k,i)=>[k,HEAD+i]));
 export const BYTES=SIZE*4;
 // The name of every number in a move, in order. Saved lines (ghostline.js) keep these names, so they still open after fields are added here.
-export const LAYOUT=['clock','bits','rail',...NUMS,'leg0','leg1','flexL','flexR',...Array.from({length:HOLDS},(_,i)=>['hold'+i,'much'+i]).flat(),'fixT','fixTime'];
+export const LAYOUT=['clock','bits','rail',...NUMS,'leg0','leg1','flexL','flexR',...Array.from({length:HOLDS},(_,i)=>['hold'+i,'much'+i]).flat(),'fixT','fixTime',...POINTS.map(k=>'joint_'+k)];
 const SNOW=1<<20, WINDUP=1<<21, AWAY=1<<22, FIX=1<<23, HAUL=1<<9, KIT=1<<10; // HAUL: carrying the skis or board. Older games skip the bit, so the length stays the same
 export function pack(p,course,clock,away=false){
   const a=new Float32Array(SIZE);
@@ -27,6 +29,7 @@ export function pack(p,course,clock,away=false){
   const ids=grabIds(p.board), on=Object.entries(p.holds).sort((x,y)=>y[1]-x[1]);
   for(let i=0;i<HOLDS;i++){a[n++]=on[i]?ids.indexOf(on[i][0]):-1;a[n++]=on[i]?on[i][1]:0;}
   if(p.fix){a[n]=p.fix.t;a[n+1]=p.fix.time;}
+  const lies=p.doll&&read(p.doll);POINTS.forEach((_,i)=>{a[BODY+i]=lies?squeeze(lies[i]):-1;});
   return a.buffer;
 }
 // Strangers' numbers: anything that isn't a finite number, or is off the mountain, is thrown away.
@@ -54,6 +57,8 @@ export function blend(p,a,b,u,course){
   for(const [q,w] of [[a,1-u],[b,u]])for(let i=0;i<HOLDS;i++){const id=ids[q[n+i*2]];if(id)holds[id]=(holds[id]||0)+Math.max(0,Math.min(1,q[n+i*2+1]))*w;}
   p.holds=holds;n+=HOLDS*2;
   p.fix=near[1]&FIX?{t:near[n],time:Math.max(.1,near[n+1]),what:near[1]&KIT?'bindings':''}:null;
+  const here=q=>q[BODY]>=0&&q[BODY+1]>0, joints=q=>POINTS.map((_,i)=>unsqueeze(q[BODY+i])), two=here(a)&&here(b)&&[joints(a),joints(b)];
+  p.doll=two?write({x:two[0].map((v,i)=>v.map((n,k)=>n+(two[1][i][k]-n)*u))},{},[0,0,0]):here(near)?write({x:joints(near)},{},[0,0,0]):null;
   p.head||={};
 }
 export const far=(a,b)=>Math.abs(b[AT.s]-a[AT.s])>4+45*Math.max(0,b[0]-a[0])||Math.abs(b[AT.x]-a[AT.x])>4+30*Math.max(0,b[0]-a[0]);

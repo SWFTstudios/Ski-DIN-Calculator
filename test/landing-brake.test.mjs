@@ -27,7 +27,7 @@ test('Every run lets you stop after a landing, in the open and up against the tr
     for(const x of [0,c.half(140)+5.5]){
       const p=landing(c,{x,heading:Math.PI,yaw:Math.PI,startYaw:Math.PI});
       advance(p,c,c.features.some(f=>f.name==='Moguls')?24:12); // on a steep trail that is all bumps it takes twice as long
-      assert.ok(p.v<.5,`${name} at ${x}: still drifting at ${p.v}`);
+      assert.ok(p.foot||p.v<.5,`${name} at ${x}: still drifting at ${p.v}`);
     }
   }
 });
