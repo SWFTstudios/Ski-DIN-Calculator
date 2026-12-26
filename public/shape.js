@@ -17,8 +17,9 @@ export function figure(cm, kg, body) {
 export const HUMAN = { thigh: .2425, shin: .249, torso: .31, sho: .285, up: .162, fore: .154 }, CUT = { thigh: .235, shin: .245, torso: .3, sho: .264, up: .175, fore: .145 };
 export const NARROW = .93; // and the shoulder joints sit a little closer in
 export const SKULL = .084; // from the root of the neck to the middle of the head
-/* How far real joints go, in radians. A knee and an elbow are hinges: straight, or folded until calf meets thigh and forearm meets upper arm. */
-export const LIMITS = { knee: 2.62, elbow: 2.58, neck: 1.35, back: 1.3 };
+/* How far real joints fold, in degrees from straight: until the calf is pressed against the thigh, as when a hand pulls the boot in, and the forearm the upper arm. Neither goes past straight.
+   Every pose and grab is checked against these in test/shape.test.mjs. */
+export const LIMITS = { knee: 160, elbow: 150 };
 export const cutBones = H => Object.fromEntries(Object.entries(CUT).map(([k, v]) => [k, v * H]));
 export const bonesOf = ({ H, s }, R) => { const own = { thigh: s.stride, shin: s.stride, torso: s.back, sho: s.back, up: s.reach, fore: s.reach }; return [Object.fromEntries(Object.entries(HUMAN).map(([k, v]) => [k, v * H * own[k]])), { ...R, arm: R.arm * s.arms, leg: R.leg * s.legs, hipW: R.hipW * s.hips, sh: R.sh * s.shoulders * NARROW }]; };
 
