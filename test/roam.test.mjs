@@ -58,3 +58,8 @@ test('Friends see which way you point, and a replay films you from beside your l
   for(const kind of ['side','knuckle','long'])for(let t=1;t<14;t+=.5){const s=crew.shot(kind,t);assert.ok(s.eye.every(Number.isFinite),kind);far=Math.max(far,Math.hypot(s.eye[0]-s.at[0],s.eye[2]-s.at[2]));}
   assert.ok(far<90,far+' metres away');
 });
+test('On foot you can run off a trail through the trees, and never fall over one',()=>{
+  const o=c.spots.find(o=>o.id==='coppandysencore'), p=drop(o);Object.assign(p,{foot:true,v:0,jog:true,going:true});
+  for(let i=0;i<3600;i++){p.move=.8;p.gas=.6;advance(p,c,1/60);assert.ok(Number.isFinite(p.s+p.x+p.y));}
+  assert.ok(Math.hypot(p.s-o.s,p.x-o.x)>100,'went '+Math.hypot(p.s-o.s,p.x-o.x));assert.equal(p.stats.falls,0);assert.equal(p.points,0);
+});
