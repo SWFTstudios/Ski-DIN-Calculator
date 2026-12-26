@@ -50,4 +50,7 @@ One piece of ground for the whole mountain, with no edges: `public/land/<prefix>
 
 If the mountain mostly falls east, south or west, give its quarter turn in `BEARING` in roam.py. Then add the resort to `ROAM` in `public/course.js`, with the trail you start on. `public/roam.js` is the ground, the trees, the side hits and which way is down. `public/roamview.js` draws what is near you.
 A rider there carries `base`, the way down from where they are, and `turn` is measured from it. Trees and side hits come from whole-number hashes, so every phone has the same ones.
+The small map and the trail signs while riding (`public/minimap.js`) need nothing extra: they read `trails`, `lifts`, `onTrail`, `ground`
+and `onMap` of the open course and the resort's file in `public/maps/`. `test/minimap.test.mjs` checks every resort with a free roam by itself.
+
 Split screen leaves free roam out, because the mountain is built round one rider.
