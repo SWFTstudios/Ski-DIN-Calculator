@@ -27,7 +27,7 @@ export function makeSplit(w){
   /* one rider, `dt` seconds on. The same steps as the ride for one in world.js. */
   function move(q,i,dt){
     const {p,r}=q;
-    if(dt)use.input?.(i,dt,p);
+    p.own=true;if(dt)use.input?.(i,dt,p);
     q.gaze.step(dt,p,q.view==='eye');p.view=q.gaze.a;
     w.fit(p,r);const was=p.surface;
     advance(p,w.course(),dt,r.board,r.o.poles);
