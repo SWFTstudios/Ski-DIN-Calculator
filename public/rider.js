@@ -455,7 +455,7 @@ export function makeRider(o) {
       const plant = p.plant ? p.plant[i] : 0; if (plant) to.addScaledVector(at(s * .02 * H, -.05 * H, .09 * H).sub(hip), plant);
       if (p.push) {
         const swing=(p.beat+1)*.5;
-        to.lerp(at(s*R.sh*1.45,L.torso*(.08+.57*swing),H*(swing*.47-.17)).lerp(at(s*R.sh*(1.5-.2*swing),L.torso*(.12+.4*swing),H*(.36-.2*swing)),back_),p.push); // backwards you plant in front of your toes and push yourself away
+        to.lerp(at(s*R.sh*1.4,L.torso*(.02+.78*swing),H*(swing*.6-.25)).lerp(at(s*R.sh*(1.5-.2*swing),L.torso*(.12+.4*swing),H*(.36-.2*swing)),back_),p.push); // backwards you plant in front of your toes and push yourself away
       } else if(p.skate) to.z-=s*p.skate*mix(.32,.1,back_);
       if (p.reach) to.lerp(V(s * (wide + .05), base + .2, .05), p.reach);
       if (K) { // the free arm is thrown up and back, against the grab
@@ -481,6 +481,8 @@ export function makeRider(o) {
       windows[i].copy(e).lerp(to,.4+.45*(g-1)).lerp(at(s*R.sh*1.8,L.torso*.09,H*(.2+.17*(g-1))),.43);
       if (poles[i]) { const len = H * .66, tilted = p.slope || 0, down = Math.min(len - .02, to.y - .02), rz = Math.sqrt(Math.max(0, len * len - down * down));
         tips[i].set(to.x + s * .05, to.y - down, to.z - rz * (1 - 1.35 * plant));
+        // Pushing: the tip goes in beside the boots, stays there while the hands drive past it, then lifts clear on the way forward again.
+        if (p.push) tips[i].lerp(swingC.set(to.x + s * .12, to.y - len * .72, to.z - len * .69), p.push * (1 - back_) * Math.max(0, p.recover * .6, -p.beat * .9));
         // Leaned over, the snow is no longer square to the body: the pole trails behind the hand, its tip just off the real ground.
         if (tilted) { const S = Math.sin(tilted), C_ = Math.cos(tilted), high = to.y * C_ - to.x * S, drop = Math.min(len * mix(.45, .96, plant), Math.max(.02, high - .03)); { const flat = Math.sqrt(Math.max(.001, len * len - drop * drop)), out_ = .62 * (1 - plant); swingD.set(S * drop + s * C_ * flat * out_, -C_ * drop + s * S * flat * out_, -flat * Math.sqrt(1 - out_ * out_) * (1 - 1.35 * plant)).setLength(len); } tips[i].lerp(swingC.copy(to).add(swingD), Math.min(1, Math.abs(tilted) * 5)); }
         if (out) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s * .8, -.2 + .08 * s, -.5).normalize(), out).setLength(len); tips[i].copy(to).add(swingD); } 
