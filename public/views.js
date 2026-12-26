@@ -114,7 +114,7 @@ function stand(view,p,course,ground,x,lastAir,look,tall,steady=false,trail=null)
 }
 /* Through the goggles, live. The head is the rider's own (neck.js), so the view turns when it does and never further.
    Landings and snow chatter are the same as in the trick lessons. */
-const V=(...a)=>new T.Vector3(...a), X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(), to=V(), spine=V(), chest=V(), q=new T.Quaternion(), eye=new T.Quaternion(), AROUND=new T.Quaternion().setFromAxisAngle(Y,Math.PI);
+const V=(...a)=>new T.Vector3(...a), X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(), to=V(), spine=V(), chest=V(), q=new T.Quaternion(), eye=new T.Quaternion(), un=new T.Quaternion(), AROUND=new T.Quaternion().setFromAxisAngle(Y,Math.PI);
 const ROOM=.125; // how far the eyes stay from your own legs: the corners of a wide picture start 10 cm out
 export const eyes=()=>({glance:null,tails:null,down:0,air:false,t:0,hit:null});
 export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
@@ -137,7 +137,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   eye.setFromAxisAngle(Y,bend);
   if(up)eye.multiply(q.setFromAxisAngle(Z,mem.wall*.82)); // on the wall of a halfpipe the hill is beside you
   if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));
-  else if(!steady)eye.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.34:-p.edge*.85)*.32));
+  else if(!steady)eye.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.34:-(p.roll??p.edge)*.85)*.32));
   eye.multiply(q.setFromAxisAngle(Y,(p.foot?0:p.yaw+front(p))+neck)).multiply(AROUND).multiply(q.setFromAxisAngle(X,mem.down-.12*behind-mem.tails+look.e));
   cam.quaternion.copy(eye);
   r.head.updateWorldMatrix(true,false);
@@ -147,7 +147,11 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   const k=T.MathUtils.smoothstep(chest.set(0,0,1).transformDirection(m).angleTo(to),.9,1.8)*r.H;
   // Looking right behind it leans off that shoulder instead. Helmet footage of people skiing switch shows the same things low in one corner:
   // the arm held out, the glove with its pole, and the tails of the skis.
-  cam.position.addScaledVector(to,.15*(1-behind)*k).addScaledVector(spine.set(0,1,0).transformDirection(m),T.MathUtils.lerp(.13,.12,behind)*k).addScaledVector(axis.set(1,0,0).applyQuaternion(eye),-.14*r.H*behind*Math.sign(p.neck));
+  cam.position.addScaledVector(to,.15*(1-behind)*k).addScaledVector(spine.set(0,1,0).transformDirection(m),T.MathUtils.lerp(.13,.11,behind)*k).addScaledVector(axis.set(1,0,0).applyQuaternion(eye),-.10*r.H*behind*Math.sign(p.neck));
+  // Heads stay level while the body leans, so a shoulder can come up into the picture. You hold your head clear of it, as anyone would.
+  {const j=r.joints();un.copy(eye).invert();let lift=0;
+    for(const at of j.shoulders){to.copy(at).applyMatrix4(r.body.matrixWorld).sub(cam.position).applyQuaternion(un);const far=-to.z+.05*r.H;lift=Math.max(lift,(to.y+.075*r.H+.75*Math.max(0,far))*T.MathUtils.smoothstep(far,0,.1*r.H));}
+    lift=clamp(lift,0,T.MathUtils.lerp(.12,.07,behind)*r.H);mem.lift=ease(mem.lift??lift,lift,10,dt);cam.position.addScaledVector(to.set(0,1,0).applyQuaternion(eye),mem.lift);cam.rotateX(-.6*mem.lift*behind);}
   r.clear(cam.position,ROOM);
   r.inside(true); // Keep the same mask through switch, including during replay cuts.
   if(!steady){
