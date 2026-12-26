@@ -171,7 +171,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function kit() {
     if (me.bare !== P.foot) { me.bare = P.foot; me.equip(!P.foot); }
     const lies = P.foot && !P.haul && P.kit && !(P.lost & 3);
-    scatter(P, me);
+    strew(P, me);
     if (left && (!lies || left.of !== me)) { left.removeFromParent(); left = null; }
     if (lies) {
       if (!left) { scene.add(left = me.leave()); left.of = me; }
@@ -183,7 +183,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   // Gear that came off in a crash: flying, sliding, then lying in the snow until it is picked up.
   const mess = new Map();
-  function scatter(p, r) {
+  function strew(p, r) {
     let on = mess.get(r); if (!p.lost) { if (on) { on.forEach(m => m?.removeFromParent()); mess.delete(r); } return; }
     if (!on) mess.set(r, on = []);
     for (let i = 0; i < 8; i++) {
@@ -413,7 +413,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       f.r.root.visible=f.here&&i<5&&f.gap<160;if(!f.r.root.visible)return;
       if(f.bare!==f.p.foot){f.bare=f.p.foot;f.r.equip(!f.p.foot);}
       if(f.slack!==f.p.loose){f.slack=f.p.loose;f.r.buckles(!f.p.loose);}
-      dropped(f.p,dt);animateRide(f.p,f.r,course);scatter(f.p,f.r);
+      dropped(f.p,dt);animateRide(f.p,f.r,course);strew(f.p,f.r);
       if(dt&&f.gap<45)plume(f.p,f.r);
       if(clear&&f.r.root.position.distanceTo(cam.position)<3.6)f.r.root.visible=false; // nobody blocks the view
     });
