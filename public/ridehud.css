@@ -94,7 +94,7 @@ body[data-ride=paused]:not([data-lesson]) #v-ride.paused #pause{display:block;po
 .menuTabs{display:flex;flex-wrap:wrap;gap:2px 20px;padding:4px 0 6px}.menuTabs[hidden]{display:none}
 .menuTabs button{min-height:44px;padding:0 1px;border:0;border-bottom:3px solid #0000;border-radius:0;background:none;color:#cdd4d5;font-size:16px;font-weight:600}
 .menuTabs [aria-pressed=true]{border-color:var(--acct);color:#fff}
-.menuPage{display:grid;align-content:start;gap:20px;overflow-y:auto;overscroll-behavior:contain;padding:14px 4px calc(28px + var(--b)) 0;scrollbar-width:thin;scrollbar-color:#ffffff40 #0000}
+.menuPage{display:grid;align-content:start;gap:20px;overflow-y:auto;overscroll-behavior:contain;margin-left:-6px;padding:14px 6px calc(28px + var(--b));scrollbar-width:thin;scrollbar-color:#ffffff40 #0000}
 .menuPage>small{margin-top:-12px;line-height:1.45}.menuPage>small:empty{display:none}
 .menuPage :is(legend,label),.pauseMenu .choice legend{font-size:16px}.pauseMenu .choice button{font-size:16px;min-height:48px;background:#ffffff14;border-color:#0000}
 :root body .pauseMenu .choice [aria-pressed=true]{background:#f3f2ec;color:#0b0e0f}
@@ -110,17 +110,17 @@ body[data-ride=paused]:not([data-lesson]) #v-ride.paused #pause{display:block;po
 
 /* With room to the side: words on the left, the page beside them, the mountain round both */
 @media(min-width:900px),(orientation:landscape) and (min-width:560px){
-  .pauseMenu::before{background:linear-gradient(90deg,rgb(var(--shade)/.88) 0,rgb(var(--shade)/.74) 26%,rgb(var(--shade)/.32) 44%,rgb(var(--shade)/0) 60%)}
+  .pauseMenu::before{background:linear-gradient(90deg,rgb(var(--shade)/.9) 0,rgb(var(--shade)/.8) var(--words),rgb(var(--shade)/.62) calc(var(--words) + 60px),rgb(var(--shade)/.3) calc(var(--words) + 150px),rgb(var(--shade)/.09) calc(var(--words) + 230px),rgb(var(--shade)/0) calc(var(--words) + 300px))}.pauseMenu{--words:min(38%,360px)}
   .menuHome{background:none;inset:0 auto 0 0;width:min(46%,440px);align-content:center;padding:var(--t) 14px var(--b) var(--l);gap:10px}
   .menuSide{inset:0 0 0 min(46%,440px);background:rgb(var(--shade)/.86);padding-left:22px}
   .menuHome nav [aria-current=true]{background:#ffffff26;box-shadow:inset 3px 0 var(--acct)}
 }
 @media(orientation:landscape) and (max-height:560px){
   :root body #sheet .menuHome h2{font-size:28px;margin-top:3px}.held,.sofar{font-size:14px}.sofar{margin-top:3px}:root body #sheet .menuHome button.main{min-height:46px;font-size:22px}
-  .menuHome{gap:7px}.extras button{min-height:44px}.menuHome nav button{min-height:44px;padding-block:2px}.menuHome nav b{font-size:17px}.menuHome{align-content:safe center}.pauseMenu::before{background:linear-gradient(90deg,rgb(var(--shade)/.88) 0,rgb(var(--shade)/.74) 40%,rgb(var(--shade)/0) 66%)}:root body #sheet .menuHead h2{font-size:26px}
+  .menuHome{gap:7px}.extras button{min-height:44px}.menuHome nav button{min-height:44px;padding-block:2px}.menuHome nav b{font-size:17px}.menuHome{align-content:safe center}:root body #sheet .menuHead h2{font-size:26px}
 }
 @media(min-width:900px) and (min-height:561px){
-  .pauseMenu{--l:clamp(28px,4.4vw,84px);--t:32px;--b:32px}
+  .pauseMenu{--l:clamp(28px,4.4vw,84px);--t:32px;--b:32px;--words:calc(var(--l) + 320px)}
   .menuHome{width:calc(var(--l) + 372px);gap:16px;align-content:safe center}
   :root body #sheet .menuHome h2{font-size:clamp(46px,4.6vw,66px)}.held,.sofar{font-size:16px}
   :root body #sheet .menuHome button.main{min-height:66px;font-size:32px}
