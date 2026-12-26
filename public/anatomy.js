@@ -14,7 +14,8 @@ export function cutBody(H, g, worn = {}, lite) {
   const { a, scale } = piece('body'), k = lite ? 'lite_' : '', P = a[k + 'position'][0], N = a[k + 'normal'][0], F = a[k + 'wear'][0], n = P.length / 3, w = Math.sqrt(g), fat = mix(1, w, .7), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), wear = new Float32Array(n * 3);
   const B = a[k + 'bone'][0], S = a[k + 'share'][0], sl = Math.sin(SPLAY), cl = Math.cos(SPLAY), sa = Math.sin(ARM), ca = Math.cos(ARM);
   for (let i = 0; i < n; i++) {
-    let x = P[i * 3] * scale; const y = P[i * 3 + 1] * scale, z = P[i * 3 + 2] * scale, side = x < 0 ? -1 : 1; x *= side; wear[i * 3] = F[i * 2] / 6000; wear[i * 3 + 1] = F[i * 2 + 1] / 60000;
+    let x = P[i * 3] * scale; const y = P[i * 3 + 1] * scale, z = P[i * 3 + 2] * scale, side = x < 0 ? -1 : 1; x *= side; wear[i * 3] = F[i * 2] / 6000; wear[i * 3 + 1] = F[i * 2 + 1] / 60000 + (worn.sleeve < 1 && wear[i * 3] > -.5 && wear[i * 3] < 1 ? .06 : 0); // under a tee the base layer's own sleeve stops short of its hem
+   
     let arm = 0, leg = 0; for (let j = i * 4; j < i * 4 + 4; j++) { const b = B[j]; if (b > 1 && b < 6) leg += S[j] / 255; else if (b > 5 && b < 10) arm += S[j] / 255; }
     // A broader build has thicker arms and legs, but the same wrists. Every part shares the change with its neighbours by how much it follows each bone.
     const down = ((x - .112) * sa - (y - CUT.sho) * ca) / CUT.up, far = down > 1 ? 1 + (down - 1) * CUT.up / CUT.fore : down, thick = (fat - 1) * ease(.05, .35, far) * (1 - ease(1.6, 1.95, far)), out = (x - .112) * ca + (y - CUT.sho) * sa;

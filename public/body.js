@@ -204,8 +204,8 @@ vec3 block(vec3 a,vec3 b){ vec3 p=vRest;float y=p.y+p.x*.35,w=sleeve()>.4?vWear.
   float z=abs(fract(p.x*9.)-.5)*.05+p.y;return mix(o,vec3(.1,.09,.16),step(abs(z-.045),.006)*step(w,9.)*step(8.,w)); }
 vec3 crew(vec3 c){ vec3 p=vRest;float m=abs(p.x),b=sleeve()>.4?band(vWear.x-1.35,.12):max(band(p.y-.055,.02),band(m-.055,.016)*step(.055,p.y));float t=sleeve()>.4?band(vWear.x-1.35,.24):max(band(p.y-.055,.036),band(m-.055,.032)*step(.055,p.y));
   return mix(mix(c,vec3(.86,.92,.2),t),vec3(1.15,1.18,1.2),b); }
-/* A KIOSK print. The two squares are .25 of a body height wide, and the picture has its colour already multiplied by how solid it is. */
-vec3 marked(vec3 c){ float f=step(0.,vRest.z);vec2 q=vec2(vRest.x*(f*2.-1.)/.25+.5,(vRest.y-mix(.02,.055,f))/.25);
+/* A KIOSK print. The square on the back is .25 of a body height wide and the one in front .205, to fit between the sleeves, and the picture has its colour already multiplied by how solid it is. */
+vec3 marked(vec3 c){ float f=step(0.,vRest.z);float w=mix(.25,.205,f);vec2 q=vec2(vRest.x*(f*2.-1.)/w+.5,(vRest.y-mix(.02,.07,f))/w);
   vec4 m=texture2D(mark,vec2((clamp(q.x,.004,.996)+1.-f)*.5,q.y));if(sleeve()>.4||vCloth<0.||!gl_FrontFacing||q.x<0.||q.x>1.||q.y<0.||q.y>1.)return c;
   return mix(c,pow(m.rgb/max(m.a,.01),vec3(2.2)),m.a); }
 vec3 topOf(){ vec3 c=jacket;float y=vRest.y;if(CUT(2.)&&y>.2)c=second;if(CUT(4.)&&!PRINT(4.)){ if(DRAPED_?(sleeve()>.5?vWear.x<.92:y>(vRest.z>0.?.192+abs(vRest.x)*.12:.215-abs(vRest.x)*.1)):y>.178)c=second; }
