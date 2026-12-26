@@ -90,11 +90,12 @@ export function makeHead(H, look, soft, lite) {
     const inside = p => { const y = p[1];
       if (y > .004) { const k = Math.hypot(p[0] / sx, y / sy, (p[2] + .002) / sz), t = ease((y - .004) / .02); if (k > 1) { const q = mix(1, 1 / k, t); p[0] *= q; p[1] *= q; p[2] *= q; } }
       const a = Math.atan2(p[0], p[2] + .002);
-      if (Math.abs(a) < 1.3 && p[1] < .045 && p[2] > 0) { const [x, , z] = visor(a, y), k = shades ? ease((y + .022) / .014) : ease((y + .034) / .014), far = Math.hypot(p[0], p[2] + .002), most = Math.hypot(x, z) - (shades ? .0125 : .005); if (far > most) { const q = mix(1, most / far, k * (1 - ease((Math.abs(a) - 1.1) / .2))); p[0] *= q; p[2] = (p[2] + .002) * q - .002; } }
+      if (!look.eyes && Math.abs(a) < 1.3 && p[1] < .045 && p[2] > 0) { // `eyes`: the goggles came off, so the face is its own shape there
+        const [x, , z] = visor(a, y), k = shades ? ease((y + .022) / .014) : ease((y + .034) / .014), far = Math.hypot(p[0], p[2] + .002), most = Math.hypot(x, z) - (shades ? .0125 : .005); if (far > most) { const q = mix(1, most / far, k * (1 - ease((Math.abs(a) - 1.1) / .2))); p[0] *= q; p[2] = (p[2] + .002) * q - .002; } }
       if (covered && y < -.012 && Math.abs(a) < 2.1) { const w = wrap(a, y); under(p, w[0], w[2], .0025); }
       if (look.face === 'bandana' && y < -.012 && Math.abs(a) < 1.6) { const w = at2(.5 + a / 3.24, clamp((-.016 - y) / .1)); under(p, w[0], w[2], .003); }
       if (y < -.088) { const t = ease((-.088 - y) / .02), far = Math.hypot(p[0], p[2]); if (far > .047) { const q = mix(1, .047 / far, t); p[0] *= q; p[2] *= q; } } };
-    who = makeFace(H, look, inside, { hair: soft, beard: look.face === 'beard', lite, hidden: p => p[1] > .052 || covered && p[1] < -.032 || !shades && p[2] > .03 && Math.abs(p[0]) < .05 && p[1] > -.012 && p[1] < .036 });
+    who = makeFace(H, look, inside, { hair: soft, beard: look.face === 'beard', lite, hidden: p => p[1] > .052 || covered && p[1] < -.032 || !shades && !look.eyes && p[2] > .03 && Math.abs(p[0]) < .05 && p[1] > -.012 && p[1] < .036 });
     if (open) cover.push([of('rubber', at(put(new THREE.SphereGeometry(1, 12, 8), 0, -.0525, .056, 0, 0, 0, .022, .007, .0145))), '#1c0c0a']); // the dark between the lips
     for (const s of [1, -1]) cover.push([of('shell', at(put(new THREE.SphereGeometry(.0098, 12, 9), s * .0243, .004, .0502))), '#e9e4dd'], [of('shell', at(put(new THREE.SphereGeometry(.0048, 10, 7), s * .0243, .004, .0563, 0, 0, 0, 1, 1, .8))), '#2b1a10']);
   }
