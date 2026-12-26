@@ -474,9 +474,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const spot = () => [device.gpu, screen.width, screen.height, devicePixelRatio, split.on ? split.count : 1].join('|');
   function tune() {
     place = spot(); const [floor, most] = CHOICES[choice], seats = split.on ? split.count : 1, top = Math.max(floor, choice === 'auto' ? Math.min(most, roof(device)) : most); let kept;
-    // What was too much last time stays off for three days. After that it may try again: the laptop may have been hot, or on its battery.
+    // What was too much last time stays off for six hours. After that it may try again: the laptop may have been hot, or busy with something else.
     try { kept = JSON.parse(localStorage.getItem(KEPT))?.[place]; } catch {}
-    const fresh = choice === 'auto' && kept && Date.now() - kept.at < 2592e5 && kept.top >= 0;
+    const fresh = choice === 'auto' && kept && Date.now() - kept.at < 216e5 && kept.top >= 0;
     tuner = makeTuner({ start: fresh ? kept.step : choice === 'best' ? Math.max(4, guess(device)) : guess(device) - Math.max(0, seats - 1), floor, top: fresh ? Math.min(top, kept.top) : top }); goStep(tuner.level);
   }
   function keepStep() { if (choice !== 'auto') return; try { const all = JSON.parse(localStorage.getItem(KEPT)) || {}; all[place] = { step, top: tuner.ceiling, at: Date.now() }; localStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-8)))); } catch {} }

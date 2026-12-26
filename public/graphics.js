@@ -31,12 +31,13 @@ export const pixels=(step,ratio,w,h)=>{const o=STEPS[step];return Math.max(.5,Ma
 /* Watches the frame rate and says which step to be on.
    Down: as soon as the picture is slow, two steps at once if it is very slow. The rich steps are extras, so they have to keep up a good 50 pictures a second.
    Up: only after a good stretch of smooth riding, and only when `calm` (standing still), because a new step can take a moment to get ready.
-   A step that turned out too much is not tried again on this screen.
+   A step that turned out too much is left alone until the ride has been smooth for well over a minute, and longer each time it fails: something else
+   on the computer may have been in the way.
    A phone in Low Power Mode or a TV on an old cable shows 30 pictures a second whatever the game does. If going down changes nothing and it still sits
    at 30, that is the screen's limit, so the plain picture comes back and only a slower ride eases it again. */
 export function makeTuner({start=PLAIN,top=TOP,floor=0}={}){
-  let level=Math.min(Math.max(start,floor),top), ceiling=top, limit=27, total=0, count=0, skip=30, good=0, ms=0;
-  const go=to=>{level=to;good=0;skip=30;};
+  let level=Math.min(Math.max(start,floor),top), ceiling=top, limit=27, total=0, count=0, skip=30, good=0, bad=0, patience=60, ms=0;
+  const go=to=>{level=to;good=bad=0;skip=30;};
   return {
     get level(){return level;}, get ceiling(){return ceiling;}, get fps(){return ms?Math.round(1000/ms):0;},
     get held(){return limit>27;},
@@ -48,8 +49,8 @@ export function makeTuner({start=PLAIN,top=TOP,floor=0}={}){
       ms=total/count;total=count=0;
       const slow=limit===27&&level>PLAIN?20:limit;
       if(limit===27&&level<=Math.max(floor,1)&&start>=2&&ms>32&&ms<35){limit=36;ceiling=Math.min(top,Math.max(floor,PLAIN));go(ceiling);}
-      else if(ms>slow){if(level>floor){ceiling=level-1;go(Math.max(floor,level-(ms>slow*1.7?2:1)));}good=0;}
-      else if(ms<18){good++;if(calm&&good>=4&&level<ceiling)go(level+1);}
+      else if(ms>slow){good=0;const far=ms>slow*1.7;if(level>floor&&(far||level<=PLAIN||++bad>1)){if(ceiling<top)patience*=2;ceiling=level-1;go(Math.max(floor,level-(far?2:1)));}} // one short stutter doesn't cost a rich step
+      else if(ms<18){good++;bad=0;if(good>=patience&&ceiling<top){ceiling++;patience*=2;}if(calm&&good>=4&&level<ceiling)go(level+1);}
       else good=0;
       return level;
     },

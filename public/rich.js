@@ -89,11 +89,11 @@ function fir(seed,laden){
   const R=luck(seed), pos=[], nor=[], uv=[], deep=[], q=[], thin=laden?.66:1, n=new T.Vector3();
   const point=(x,y,z,nx,ny,nz,u,v,d)=>{n.set(nx,ny,nz).normalize();pos.push(x,y,z);nor.push(n.x,n.y,n.z);uv.push(u,v);deep.push(d);return pos.length/3-1;};
   for(let i=0;i<=1;i++)for(let k=0;k<=6;k++){const a=k/6*Math.PI*2, r=i?.02:.15;point(Math.cos(a)*r,i?8.1:-.3,Math.sin(a)*r,Math.cos(a),0,Math.sin(a),-1,-1,i?.4:.15);if(i&&k){const b=7+k;q.push(k-1,b-1,k,k,b-1,b);}}
-  const rings=laden?25:26;
+  const rings=laden?28:30;
   for(let j=0;j<rings;j++){
-    const t=j/(rings-1), y=mix(.75,7.95,t**.9), reach=(2.1*thin*(1-t)**.86+.26)*(.9+.2*R()), count=Math.round(mix(10,6,t)), off=R()*7;
+    const t=j/(rings-1), y=mix(.75,8.0,t**.8), reach=(2.1*thin*(1-t)**.86+.26)*(.9+.2*R()), count=Math.round(mix(10,6,t)), off=R()*7;
     for(let k=0;k<count;k++){
-      const a=off+(k+.45*(R()-.5))/count*Math.PI*2, l=reach*(.74+.38*R()), c=Math.cos(a), s=Math.sin(a), wide=l*.40+.17, rise=mix(-.05,.42,t)+.16*(R()-.5), sag=(laden?.62:.46)*(1-t*.5)+.12*R(), tip=.12*R();
+      const a=off+(k+.45*(R()-.5))/count*Math.PI*2, l=reach*(.74+.38*R()), c=Math.cos(a), s=Math.sin(a), wide=l*.38+.21, rise=mix(-.05,.42,t)+.16*(R()-.5), sag=(laden?.62:.46)*(1-t*.5)+.12*R(), tip=.12*R();
       const at=u=>[l*u,y+l*(rise*u-sag*u*u+tip*u**4)];let last=null;
       for(let i=0;i<=3;i++){
         const u=i/3, [r,h]=at(u), w=wide*(i===3?.8:1), fold=w*.38; // the sides hang a little, like a roof

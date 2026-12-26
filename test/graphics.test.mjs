@@ -16,9 +16,9 @@ test('A smooth ride keeps its picture, and goes up only while standing still',()
   const p=makeTuner();assert.equal(ride(p,16.7,30),PLAIN);assert.equal(p.fps,60);
   assert.equal(ride(p,16.7,2,true),PLAIN+1);assert.equal(ride(p,16.7,30,true),TOP);
 });
-test('A slow ride eases step by step, a very slow one faster, and a step that was too much is not tried again',()=>{
-  const p=makeTuner({start:TOP});assert.equal(ride(p,24,2.8),TOP-1);assert.equal(p.ceiling,TOP-1);
-  ride(p,16.7,60,true);assert.equal(p.level,TOP-1);
+test('A slow ride eases step by step, a very slow one faster, and a step that was too much is left alone for a good while',()=>{
+  const p=makeTuner({start:TOP});assert.equal(ride(p,24,5),TOP-1);assert.equal(p.ceiling,TOP-1);
+  ride(p,16.7,60,true);assert.equal(p.level,TOP-1);ride(p,16.7,60,true);assert.equal(p.level,TOP); // a long smooth stretch earns another try
   const q=makeTuner({start:TOP});assert.equal(ride(q,100,5),TOP-2);assert.equal(ride(q,100,30),0);
   assert.equal(ride(makeTuner({start:PLAIN}),24,60),PLAIN); // 42 a second is fine for the plain picture
 });
