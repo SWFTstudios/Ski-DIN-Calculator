@@ -45,12 +45,12 @@ test('A turn stays where you leave it, holding it does not take you up the hill,
   p.v=0;p.gas=0;const from=p.base+p.turn;for(let i=0;i<60;i++){p.v=0;p.move=1;advance(p,c,1/60);}assert.ok(off(p.base+p.turn,from)>.8);
 });
 test('Leave a trail on either side, ride through the trees and come out on another run',()=>{
-  let crossed=0, woods=0;
+  let crossed=0, woods=0, falls=0, rides=0; // this simple rider hits a tree now and then, and which ride it happens on shifts with any small change of speed, so the average counts too
   for(const o of c.spots.filter((o,i)=>i%9===0))for(const k of [1,-1]){
     const seen=new Set(), p=ride(drop(o),45,(p,t)=>{p.move=weave(p)||(t>4&&t<6?k*.8:0);},p=>{const t=c.onTrail(p.s,p.x);if(t)seen.add(t.id);});
-    crossed+=seen.size>1;woods+=p.stats.woods>0;assert.ok(p.stats.falls<5,`${o.name} ${p.stats.falls} falls`);
+    crossed+=seen.size>1;woods+=p.stats.woods>0;falls+=p.stats.falls;rides++;assert.ok(p.stats.falls<5,`${o.name} ${p.stats.falls} falls`);
   }
-  assert.ok(crossed>15,crossed+' rides reached another run');assert.ok(woods>3,woods+' came out of a tree line');
+  assert.ok(falls<rides*.4,`${falls} falls in ${rides} rides`);assert.ok(crossed>15,crossed+' rides reached another run');assert.ok(woods>3,woods+' came out of a tree line');
 });
 test('Trees stop you, stand clear of the trails, and are the same ones on every phone',()=>{
   const other=makeCourse(run), found=[];
