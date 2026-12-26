@@ -11,15 +11,18 @@ const hello=()=>({t:'pad',key,name:name(),...me?.ready?{own:true,sport:me.sport,
 const WHY={full:'That screen already has all the phones it can take.',gone:'That code has run out. Use the one on the screen now.',moved:'This controller is open in another tab.'};
 
 function show(){
-  const q=status.seat, at=!wire?'code':q?status.state==='ride'?'play':'lobby':'wait';
+  const q=status.seat, at=!wire?'code':q&&status.state==='edit'&&window.PADEDIT?'edit':q&&status.state!=='away'?status.state==='ride'?'play':'lobby':'wait';
   if(document.body.dataset.at!==at){document.body.dataset.at=at;lift();}
   document.body.classList.toggle('far',state!=='in'||!lit);
   if(q)document.body.style.setProperty('--c',/^#[0-9a-f]{6}$/i.test(q.colour)?q.colour:'#f2b84b');
-  $('who').textContent=q?.name||'';$('hello').textContent=!q?'':q.name==='Player '+q.n?`You are player ${q.n}`:`${q.name}, you are player ${q.n}`;$('look').textContent=q?.look||'';$('sport').textContent=q?.sport==='board'?'Riding a snowboard. Swap to skis':'Riding skis. Swap to a snowboard';
+  if(at==='edit')PADEDIT.show(status.all,d=>wire?.say({t:'say',d:{...d,do:'edit'}})); // the replay editor's pad, from padedit.js
+  $('who').textContent=q?.name||'';$('hello').textContent=!q?'':status.solo?'You’re connected':q.name==='Player '+q.n?`You are player ${q.n}`:`${q.name}, you are player ${q.n}`;$('look').textContent=q?.look||'';$('sport').textContent=q?.sport==='board'?'Riding a snowboard. Swap to skis':'Riding skis. Swap to a snowboard';
   const lobby=status.state==='lobby';for(const el of [$('sport'),$('rename'),$('look').parentElement])el.hidden=!lobby;
   $('go').textContent=lobby?'Drop in':status.state==='paused'?'Ride on':'Ride again';
   const [title,text]=state!=='in'?['Connecting…','']:!lit?['Waiting for the big screen','Open Split screen on it again.']:status.state?['You’re next','You get a rider on the next run. Four can ride at once.']:['Connecting…',''];
-  $('waitTitle').textContent=title;$('waitText').textContent=text;
+  const solo=lit&&state==='in'&&status.solo&&!q, away=solo?false:q&&status.state==='away';
+  $('waitTitle').textContent=solo?'Someone is riding':away?'You’re connected':title;$('waitText').textContent=solo?'Share the screen and ride together.':away?'Open the mountain on the big screen to ride.':text;$('together').hidden=!solo||status.state==='away';
+  const kit=JSON.stringify(q?status.kit:[]);if($('kit').was!==kit){$('kit').was=kit;$('kit').replaceChildren(...JSON.parse(kit).map(([what,name])=>{const b=document.createElement('button');b.dataset.do='kit';b.dataset.what=what;b.textContent=name;return b;}));}
 }
 function leave(why){wire?.close();wire=null;direct?.close();direct=null;status={state:'',seat:null};$('why').textContent=why||'';show();}
 async function line(){ // the quick way, when both are on the same wifi
@@ -33,7 +36,7 @@ function connect(c){
       if(m.t==='you'){lit=!!m.lit;if(lit)line();}
       else if(m.t==='lit'){lit=true;line();}
       else if(m.t==='dark'){lit=false;}
-      else if(m.t==='say'&&m.d){if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){status={state:m.d.state,seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
+      else if(m.t==='say'&&m.d){if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){status={all:m.d,state:m.d.state,solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
       show();
     },
     state:(s,why)=>{state=s;if(s==='over')return leave(WHY[why]);show();}
@@ -78,7 +81,7 @@ function send(){
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-do]');if(!b)return;const d=b.dataset;
   if(d.do==='lobbyName'){leave();$('name').focus();return;}
-  wire?.say({t:'say',d:{do:d.do,...d.by?{by:+d.by}:{}}});
+  wire?.say({t:'say',d:{do:d.do,...d.what?{what:d.what}:{},...d.by?{by:+d.by}:{}}});
 });
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false}); // iPhone only
 $('codeForm').onsubmit=e=>{e.preventDefault();const c=LINK.tidy($('code').value);if(!LINK.good(c)){$('why').textContent='Codes are six letters and numbers.';return;}keep(NAME,name());document.activeElement?.blur();connect(c);};

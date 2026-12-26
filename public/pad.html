@@ -8,11 +8,11 @@
 <section id="join"><h1>Phone controller</h1><p>Type the code from the big screen.</p>
   <form id="codeForm"><label>Code<input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><label>Your name<input id="name" maxlength="16" autocomplete="nickname"></label><button class="main">Connect</button></form>
   <p id="why" role="alert"></p><a href="/play#ride">Play on this phone instead</a></section>
-<section id="wait"><h1 id="waitTitle">Connecting…</h1><p id="waitText"></p></section>
+<section id="wait"><h1 id="waitTitle">Connecting…</h1><p id="waitText"></p><button class="main" id="together" data-do="split" hidden>Split the screen</button></section>
 <section id="lobby"><p id="hello"></p><div class="pick"><button data-do="look" data-by="-1" aria-label="Outfit before this one">‹</button><strong id="look"></strong><button data-do="look" data-by="1" aria-label="Next outfit">›</button></div>
   <button data-do="sport" id="sport"></button><button data-do="go" class="main" id="go">Drop in</button><button data-do="lobbyName" id="rename">Change my name</button></section>
 <section id="play"><header><b id="who"></b><span><button data-do="restart">Top</button><button data-do="camera">Camera</button><button data-do="pause" aria-label="Pause for everyone">Ⅱ</button></span></header>
   <div class="thumbs"><button id="stick" aria-label="Steer and control speed. In the air, spin and flip"><b>Push</b><i>Steer</i><b>Brake</b></button><button id="hop" aria-label="Tap to pop, hold to crouch. In the air, push any way to grab"><b>Nose</b><i>Pop</i><b>Tail</b></button></div>
-  <p class="hint">Hold Pop to crouch, lift to jump. In the air, steer to spin and slide Pop to grab.</p></section>
+  <div id="kit"></div><p class="hint">Hold Pop to crouch, lift to jump. In the air, steer to spin and slide Pop to grab.</p></section>
 <script src="keys.js"></script><script src="link.js"></script><script src="pad.js"></script>
 </body></html>

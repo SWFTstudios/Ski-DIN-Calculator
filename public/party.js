@@ -3,8 +3,8 @@
 function makeParty(o){
   const $=id=>document.getElementById(id), {esc}=o, MOST=4, COLOURS=['#f2b84b','#7fd0ff','#ff8fc0','#a4f078'];
   const KITS=Object.keys(o.kits).filter(k=>k!=='plain'), FIRST=['retro','puffer','swirl','track'], VIEWS={near:'Near',mid:'Middle',far:'Far',eye:'First person'};
-  let state='', seats=[], phones=new Map(), readers=new Map(), waiting=[], line=null, code='', key='', sign='', stopAt=0, counting=0, over=0, note='', wake=null, worn=null;
-  const W=()=>o.world(), SAVED='laps-screen';
+  let state='', seats=[], phones=new Map(), readers=new Map(), waiting=[], line=null, code='', key='', sign='', stopAt=0, counting=0, over=0, note='', boss='', wake=null, worn=null;
+  const W=()=>o.world();
   const wrap=(n,m)=>((n%m)+m)%m;
 
   /* ---------- who is who ---------- */
@@ -19,7 +19,7 @@ function makeParty(o){
   const label=q=>q.kind==='keys'?'Keyboard':q.kind==='phone'?'Phone':o.padInfo(q.pad)?.who.name||'Controller';
   function add(kind,more={}){
     if(seats.length>=MOST)return null;
-    const mine=kind!=='phone'&&!seats.some(q=>q.mine), own=mine?o.me():more.own;
+    const mine=(kind!=='phone'||more.boss)&&!seats.some(q=>q.mine), own=mine?o.me():more.own;
     const q={kind,mine,own,pick:0,view:'mid',key:LINK.key(),lost:false,...more};q.own=own;
     q.sport=more.sport||own?.sport||'ski';const given=own?.name||more.name;Object.defineProperty(q,'name',{get:()=>given||'Player '+(seats.indexOf(q)+1)}); // no name? then the number of your pane
     if(!own)q.pick=KITS.indexOf(FIRST[seats.length]);
@@ -61,16 +61,16 @@ function makeParty(o){
   function pause(){if(state==='ride'&&!counting){o.pause(true);set('paused');}else if(state==='paused')go();}
   function finish(){set('over');}
   function open(){
-    const w=W();if(!w||state)return;
+    const w=W();if(!w||state)return;boss=o.phones.host();o.phones.hand();
     w.record(false);state='lobby';seats=[];worn=null;note='';document.body.classList.add('split');$('party').hidden=false;
     const pad=o.pad();pad?add('pad',{pad,index:pad.index}):add('keys');
     lobby();dial();awake(true);if(w.roam())o.run(w.currentRun()).then(()=>{if(state==='lobby')lobby();}); // in free roam the mountain is built round one rider, so take a run instead
   }
   function leave(){
     if(!state)return;state='';stopCount();const w=W();
-    line?.close();line=null;for(const p of phones.values())p.direct?.close();phones.clear();readers.clear();waiting=[];seats=[];o.online.mates([]);
+    const had=phones.size>0;line?.close();line=null;for(const p of phones.values())p.direct?.close();phones.clear();readers.clear();waiting=[];seats=[];o.online.mates([]);
     document.body.classList.remove('split','splitPanel','splitLobby');$('party').hidden=true;$('panes').replaceChildren();sign='';awake(false);
-    w.split.stop();w.gate(false);o.back();w.resetRun();
+    w.split.stop();w.gate(false);o.back();w.resetRun();o.phones.ready(had);
   }
   async function awake(on){try{if(on)wake=await navigator.wakeLock?.request('screen');else{wake?.release();wake=null;}}catch{}}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state)awake(true);});
@@ -127,11 +127,8 @@ function makeParty(o){
   /* ---------- phones ---------- */
   async function dial(){
     if(line)return;
-    let s=null;try{s=JSON.parse(sessionStorage.getItem(SAVED));}catch{}
-    if(!s||!LINK.good(s.code)){
-      try{const r=await fetch('/api/room',{method:'POST'});if(!r.ok)throw r.status;s={code:(await r.json()).code,key:LINK.key()};sessionStorage.setItem(SAVED,JSON.stringify(s));}
-      catch(e){if(state){code='';note=e===429?'Too many tries. Wait a minute to add phones.':'Phones need the internet to join. Controllers and the keyboard work without it.';drawPanel();}return;}
-    }
+    let s;try{s=await LINK.room();}
+    catch(e){if(state){code='';note=e===429?'Too many tries. Wait a minute to add phones.':'Phones need the internet to join. Controllers and the keyboard work without it.';drawPanel();}return;}
     if(!state||line)return;({code,key}=s);
     line=LINK.wire(code,()=>({t:'screen',key}),{
       word:m=>{
@@ -139,7 +136,7 @@ function makeParty(o){
         else if(m.t==='pad')phone(m);else if(m.t==='gone')gone(m.id);else if(m.t==='say')heard(m.id,m.d);
       },
       move:b=>{if(b.byteLength===LINK.SIZE+4)phones.get(new DataView(b).getUint32(0,true))?.thumbs?.hear(LINK.open(b.slice(4)));},
-      state:(s,why)=>{if(s==='over'){line=null;try{sessionStorage.removeItem(SAVED);}catch{}code='';if(state&&why==='gone')dial();}drawPanel();}
+      state:(s,why)=>{if(s==='over'){line=null;LINK.forget();code='';if(state&&why==='gone')dial();}drawPanel();}
     });
     drawPanel();
   }
@@ -155,6 +152,8 @@ function makeParty(o){
   function seatWaiting(){
     let any=false;waiting=waiting.filter(p=>{
       if(p.away||p.seat)return false;const m=p.card;
+      // The phone you were already riding with keeps your own rider, in the first pane.
+      if(m.key&&m.key===boss){const s=seats[0];boss='';if(s&&s.mine&&s.kind==='keys'){seats.shift();const q=add('phone',{link:p,sport:s.sport,boss:true});seats.unshift(seats.pop());any=true;return !q;}}
       const q=add('phone',{link:p,sport:m.sport==='board'?'board':'ski',name:m.named?m.name:'',own:m.own?{name:m.name,sport:m.sport,goofy:!!m.goofy,poles:!!m.poles,look:m.look||{}}:null});
       any||=!!q;return !q;
     });return any;
@@ -253,8 +252,7 @@ function makeParty(o){
     me(){const q=seats[0];return {...card(q),run:W().currentRun()};},
     menu:{title:'Split screen',note:()=>'Up to 4 on one screen',
       html:()=>`<p>Put this on a big screen and share it. Everyone gets their own rider and their own view, with a controller, the keyboard, or their phone.</p>
-        <button id="partyOpen" class="main">Set up split screen</button><h4>Use this phone as a controller</h4><p>Scan the code on the big screen with your camera, or type it here.</p>
-        <div class="row"><input id="padCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code on the screen" aria-label="Code on the big screen"><button id="padGo">Connect</button></div>`,
-      wire:()=>{$('partyOpen').onclick=()=>o.handOver(open);const go=()=>{const c=LINK.tidy($('padCode').value);if(LINK.good(c))location.href='/pad.html#'+c;else $('padCode').focus();};$('padGo').onclick=go;$('padCode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go();}};}}
+        <button id="partyOpen" class="main">Set up split screen</button><p>Short of controllers? Any phone can be one. <button type="button" class="inline" data-go="phone">Phone controller</button></p>`,
+      wire:()=>{$('partyOpen').onclick=()=>o.handOver(open);}}
   };
 }
