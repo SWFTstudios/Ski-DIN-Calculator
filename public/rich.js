@@ -2,7 +2,7 @@
    trees near you. Which device gets it is decided in graphics.js. */
 import * as T from './vendor/three-0.170.0.module.min.js';
 // Shared by every shader that has something extra to show. `fine` is 0 on the plain picture, so it costs those devices nothing but the question.
-export const RICH={fine:{value:0},near:{value:0},eye:{value:new T.Vector3()}};
+export const RICH={fine:{value:0},near:{value:0},eye:{value:new T.Vector3()},clear:{value:0}}; // clear: metres of branches to look through, so none hides the rider
 const NOISE='float grain_(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}';
 
 /* ---------- shade and glare ----------
@@ -107,11 +107,12 @@ function fir(seed,laden){
   const g=new T.BufferGeometry();for(const [k,l,w] of [['position',pos,3],['normal',nor,3],['uv',uv,2],['deep',deep,1]])g.setAttribute(k,new T.Float32BufferAttribute(l,w));g.setIndex(q);return g;
 }
 const FADE=`uniform vec3 eye_;uniform float near_;varying float gone_;`, SWAP='gone_=near_>0.?smoothstep(near_,near_-BAND_,distance((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz,eye_.xz)):0.;'.replace('BAND_',BAND.toFixed(1));
-const lend=s=>{s.uniforms.eye_=RICH.eye;s.uniforms.near_=RICH.near;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+FADE).replace('#include <project_vertex>','#include <project_vertex>\n'+SWAP);};
+const THIN='if(clear_>0.&&1./gl_FragCoord.w<clear_*1.15&&grain_(gl_FragCoord.xy+7.)>=smoothstep(clear_*.7,clear_*1.15,1./gl_FragCoord.w))discard;\n';
+const lend=s=>{s.uniforms.eye_=RICH.eye;s.uniforms.near_=RICH.near;s.uniforms.clear_=RICH.clear;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+FADE).replace('#include <project_vertex>','#include <project_vertex>\n'+SWAP);};
 // The card trees step back where a solid one stands.
 export function yielding(m){
   m.onBeforeCompile=s=>{lend(s);s.vertexShader=s.vertexShader.replace(SWAP,SWAP+'if(gone_>=1.)gl_Position=vec4(2.,2.,2.,1.);');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float gone_;'+NOISE).replace('#include <map_fragment>','if(gone_>.5&&grain_(gl_FragCoord.xy)<gone_*2.-1.)discard;\n#include <map_fragment>');};
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float gone_;uniform float clear_;'+NOISE).replace('#include <map_fragment>',THIN+'if(gone_>.5&&grain_(gl_FragCoord.xy)<gone_*2.-1.)discard;\n#include <map_fragment>');};
   m.customProgramCacheKey=()=>'yielding';return m;
 }
 export function makeSolid(scene,sun){
@@ -122,8 +123,8 @@ export function makeSolid(scene,sun){
       const m=new T.MeshBasicMaterial({map,alphaTest:.4,side:T.DoubleSide,alphaToCoverage:true});
       m.onBeforeCompile=s=>{lend(s);s.uniforms.sun_={value:sun};s.uniforms.laden_={value:laden};
         s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float deep;varying float deep_;varying vec3 out_;').replace(SWAP,SWAP+'deep_=deep;out_=mat3(modelMatrix)*mat3(instanceMatrix)*normal;');
-        s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 sun_;uniform float laden_;varying float gone_,deep_;varying vec3 out_;'+NOISE)
-          .replace('#include <map_fragment>',`if(grain_(gl_FragCoord.xy)>=gone_*2.)discard;
+        s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 sun_;uniform float laden_;varying float gone_,deep_;varying vec3 out_;uniform float clear_;'+NOISE)
+          .replace('#include <map_fragment>',THIN+`if(grain_(gl_FragCoord.xy)>=gone_*2.)discard;
             float bark=step(vMapUv.x,-.5);vec4 k=texture2D(map,vMapUv);if(bark>.5)k=vec4(.022,.020,.018,1.);
             float white=smoothstep(.35,.7,k.g);
             // From below you see the dark side of a branch: needles, no snow.

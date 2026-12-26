@@ -10,14 +10,24 @@ const round = a => Math.abs(((a + Math.PI * 3) % TAU) - Math.PI) / Math.PI; // 0
 const SX = .0735, SY = .092, SZ = .0815; // a soft hat follows the head closely
 const skull = (a, y, k = 1) => { const r = Math.sqrt(Math.max(0, 1 - (y / SY) ** 2)) * k; return [Math.sin(a) * SX * r, y, Math.cos(a) * SZ * r - .002]; };
 
+/* KIOSK lettering for hats, in strokes from [x, y] to [x, y] on a letter one high. The first K faces backwards, as on the shop's mark. */
+const K = [[0, 0, 0, 1], [0, .45, .55, 1], [.14, .56, .58, 0]], LETTERS = [[K.map(([a, b, d, e]) => [.55 - a, b, .55 - d, e]), .55], [[[.05, 0, .05, 1]], .1], [[[0, .1, 0, .9], [.6, .1, .6, .9], [.1, 0, .5, 0], [.1, 1, .5, 1]], .6], [[[0, .55, 0, .92], [.05, 1, .5, 1], [.05, .52, .47, .48], [.52, .08, .52, .45], [0, 0, .47, 0]], .52], [K, .55]];
+const stroke = ([a, b, d, e], size, thick, deep) => put(new THREE.BoxGeometry(Math.hypot(d - a, e - b) * size + thick * .8, thick, deep), (a + d) / 2 * size, (b + e) / 2 * size, 0, 0, 0, Math.atan2(e - b, d - a));
+const word = ink => { const size = .0135, wide = LETTERS.reduce((n, [, w]) => n + w + .26, -.26), l = []; let x = -wide / 2; // across the front of a beanie's cuff, following its curve
+  for (const [strokes, w] of LETTERS) { const a = (x + w / 2) * size / .0895; for (const s of strokes) { const g = stroke(s, size, .0024, .0016); g.translate(-w / 2 * size, -size / 2, 0); l.push([put(g, Math.sin(a) * (SX * 1.045 + .0062), .0475, Math.cos(a) * (SZ * 1.045 + .0062) - .003, 0, a), ink]); } x += w + .26; }
+  return l; };
+const badge = (c, ink) => { // the round K on a cap, which sits at the back here because the cap is worn backwards
+  const disc = put(new THREE.CylinderGeometry(.0165, .0165, .0025, 32), 0, 0, 0, Math.PI / 2), l = [[disc, ink]]; for (const s of K) { const g = stroke(s, .0175, .0034, .0012); g.translate(-.0052, -.0087, .0016); l.push([g, c]); }
+  return l.map(([g, tone]) => { g.rotateX(-.42); g.rotateY(Math.PI); g.translate(0, .064, -.0815); return [g, tone]; }); };
+
 /* ---------- hats ---------- each returns the parts of one mesh, or nothing for the plain helmet from kit.js */
 const HATS = {
-  beanie(c) {
+  beanie(c, look) {
     const edge = a => mix(.034, -.024, ease((round(a) - .22) / .3)), rib = a => Math.sin(a * 34) * .0011;
     const crown = sheet(136, 14, (u, v) => { const a = u * TAU, e = edge(a) + .012, y = mix(SY * 1.05, e, 1 - Math.cos(v * Math.PI / 2)), r = Math.sin(Math.min(1, v * 1.08) * Math.PI / 2) ** .8; return [Math.sin(a) * (SX * 1.035 * r + rib(a) * v), y + (1 - v) * .004, Math.cos(a) * (SZ * 1.03 * r + rib(a) * v) - .003 - (1 - v) * .012]; }, true);
     const cuff = sheet(136, 10, (u, v) => { const a = u * TAU, b = v * TAU, e = edge(a), t = .0052, r = 1.045 + rib(a) * 6; return [Math.sin(a) * (SX * r + Math.cos(b) * t), e + .013 + Math.sin(b) * .0155, Math.cos(a) * (SZ * r + Math.cos(b) * t) - .003]; }, false);
     const tag = put(new THREE.BoxGeometry(.017, .011, .0016), .034, .046, .0825, -.05, .42);
-    return [[crown, c], [cuff, shade(c, .84)], [tag, '#e9e6dc']];
+    return [[crown, c], [cuff, shade(c, .84)], ...(look?.hatInk ? word(look.hatInk) : [[tag, '#e9e6dc']])];
   },
   pom(c, look) { const l = HATS.beanie(c); l[1][1] = look.second || look.deck; l.push([put(fluff(.026, .2, 22), 0, SY + .022, -.016), look.ink]); return l; },
   cap(c, look) {
@@ -25,7 +35,7 @@ const HATS = {
     const crown = sheet(60, 14, (u, v) => { const a = u * TAU, e = low(a), y = mix(SY * 1.02, e, 1 - Math.cos(v * Math.PI / 2)), r = Math.sin(v * Math.PI / 2) ** .72, seam = Math.abs(Math.sin(a * 3)) < .06 ? -.0008 : 0; return [Math.sin(a) * (SX * 1.06 * r + seam), y, Math.cos(a) * (SZ * 1.05 * r + seam) - .003]; }, true);
     const peak = lay => sheet(22, 8, (u, v) => { const x = (u - .5) * 2, a = Math.PI + x * .88, [px, , pz] = skull(a, .012, 1.05), out = v * .058 * Math.sqrt(Math.max(0, 1 - x * x * .92)); return [px * (1 + v * .04), .016 - out * .3 - x * x * .012 * v - lay * .0022, pz - out]; }, !!lay);
     const strap = sheet(16, 1, (u, v) => skull((u - .5) * 1.1, .036 + (v - .5) * .009, 1.075), false);
-    return [[crown, c], [peak(0), look.jacket], [peak(1), shade(look.jacket, .6)], [strap, shade(c, .6)], [put(new THREE.SphereGeometry(.0055, 10, 8), 0, SY * 1.02, -.003, 0, 0, 0, 1, .6, 1), look.jacket]];
+    return [[crown, c], ...(look.hatInk ? badge(c, look.hatInk) : []), [peak(0), look.hatInk ? c : look.jacket], [peak(1), shade(look.hatInk ? c : look.jacket, .6)], [strap, shade(c, .6)], [put(new THREE.SphereGeometry(.0055, 10, 8), 0, SY * 1.02, -.003, 0, 0, 0, 1, .6, 1), look.hatInk ? c : look.jacket]];
   },
   bucket(c) {
     const e = .044, crown = sheet(52, 10, (u, v) => { const a = u * TAU, t = clamp(v * 1.6), s = clamp((v - .42) / .58), r = mix(0, .92, Math.sqrt(t)) + s * .17; return [Math.sin(a) * SX * r, SY * 1.03 - .006 * t * t - s * (SY * 1.03 - .006 - e), Math.cos(a) * SZ * r - .003]; }, true);
@@ -134,13 +144,13 @@ export function extras(H, T, look, geo) {
     body.push([strap([b[0], ...a], .017 * h), dark], [strap(b, .017 * h), dark]);
     const p = F(.012, .115, .017); n0 = body.length; body.push([put(lump(.12 * h, .066 * h, .036 * h, 4, 24), ...p, 0, .06, -.72), c], [put(new THREE.BoxGeometry(.085 * h, .003 * h, .003 * h), p[0] + .006 * h, p[1] + .008 * h, p[2] + .0175 * h, 0, .06, -.72), '#d8d6cf']);stiff(n0, 0.115); 
   }
-  if (on('chain')) { const gold = '#e2b23c', out = look.draped ? -.006 : .0035, half = Array.from({ length: 25 }, (_, i) => { const t = i / 24; return F(t * (look.draped ? .07 : .052), .14 + (look.draped ? .155 : .144) * t ** 1.8, out); });
+  if (on('chain')) { const gold = look.curb || '#e2b23c', out = look.draped ? -.006 : .0035, half = Array.from({ length: 25 }, (_, i) => { const t = i / 24; return F(t * (look.draped ? .07 : .052), .14 + (look.draped ? .155 : .144) * t ** 1.8, out); });
     // Resting weight: it bridges the dips between folds instead of diving into them, then goes over the shoulder.
     const z0 = half.map(p => p[2]); half.forEach((p, i) => { let top = z0[i]; for (let a = Math.max(0, i - 6); a < i; a++) for (let b = i + 1; b < Math.min(25, i + 7); b++) top = Math.max(top, z0[a] + (z0[b] - z0[a]) * (i - a) / (b - a)); p[2] = top; });
     if (look.draped) half.push([.082 * h, (T + .012) * h, half[24][2] * .45], [.086 * h, (T + .018) * h, -.02 * h]);
     const line = new THREE.CatmullRomCurve3([...half.slice(1).reverse().map(([x, y, z]) => V(-x, y, z)), ...half.map(p => V(...p))]), n = Math.round(line.getLength() / (.0068 * h)), along = V(), turn = new THREE.Quaternion(), roll = new THREE.Quaternion(), X = V(1, 0, 0);
     for (let i = 0; i <= n; i++) { const p = line.getPointAt(i / n), g = new THREE.TorusGeometry(.0043 * h, .0016 * h, 6, 10); g.scale(1.3, 1, 1); g.applyQuaternion(roll.setFromAxisAngle(X, i % 2 ? .95 : -.6)); g.applyQuaternion(turn.setFromUnitVectors(X, line.getTangentAt(i / n, along))); g.translate(p.x, p.y, p.z); body.push([g, gold]); }
-    body.push([put(new THREE.CylinderGeometry(.0115 * h, .0115 * h, .004 * h, 18), ...F(0, .126, out + .0035), Math.PI / 2), gold], [put(new THREE.TorusGeometry(.0078 * h, .0012 * h, 5, 16), ...F(0, .126, out + .006)), '#a87a1e']); }
+    if (!look.curb) body.push([put(new THREE.CylinderGeometry(.0115 * h, .0115 * h, .004 * h, 18), ...F(0, .126, out + .0035), Math.PI / 2), gold], [put(new THREE.TorusGeometry(.0078 * h, .0012 * h, 5, 16), ...F(0, .126, out + .006)), '#a87a1e']); }
   if (on('pass')) { const p = F(-.062, .062, .008); n0 = body.length; body.push([put(new THREE.TorusGeometry(.009 * h, .0012 * h, 5, 14), p[0], p[1] + .004 * h, p[2]), '#b9bec2'], [put(new THREE.BoxGeometry(.03 * h, .046 * h, .0016 * h), p[0], p[1] - .026 * h, p[2] + .002 * h, -.1, .1, .12), '#f7f6f1'], [put(new THREE.BoxGeometry(.031 * h, .013 * h, .002 * h), p[0] - .0015 * h, p[1] - .014 * h, p[2] + .0008 * h + .002 * h, -.1, .1, .12), '#e8447a'], ...[0, 1, 2].map(i => [put(new THREE.BoxGeometry(.021 * h, .0022 * h, .0021 * h), p[0] + .001 * h, p[1] - (.028 + i * .006) * h, p[2] + .0032 * h, -.1, .1, .12), dark]));stiff(n0, 0.05);  }
   if (on('radio')) { const p = F(.052, .165, .011); n0 = body.length; body.push([put(lump(.028 * h, .052 * h, .02 * h, 5, 14), ...p), '#1a1d20'], [put(new THREE.CylinderGeometry(.0022 * h, .003 * h, .05 * h, 7), p[0] + .009 * h, p[1] + .046 * h, p[2]), dark], [put(new THREE.CylinderGeometry(.004 * h, .004 * h, .01 * h, 8), p[0] - .006 * h, p[1] + .029 * h, p[2]), '#e8641b'], [put(new THREE.BoxGeometry(.017 * h, .011 * h, .002 * h), p[0], p[1] + .009 * h, p[2] + .01 * h), '#9fd6b0'], ...[0, 1, 2].map(i => [put(new THREE.BoxGeometry(.016 * h, .002 * h, .002 * h), p[0], p[1] - (.006 + i * .005) * h, p[2] + .0098 * h), '#5d6469']));stiff(n0, 0.165);  }
   if (on('scarf')) {
