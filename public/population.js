@@ -50,5 +50,6 @@ export function wanted(place,day,where,want='real',u){
   return poisson(Math.min(mean,40),u??hash(day.seed,cell));
 }
 export const cellAt=(name,s,x=0)=>name+':'+Math.floor(s/CELL)+':'+Math.floor(x/CELL);
-// How many people are at the base, out of `room` places to be. The square root keeps a small hill from looking deserted next to a huge one.
-export const atBase=(place,day,room,want='real')=>want==='off'?0:Math.round(room*clamp(.92*Math.sqrt(peopleHere(place,day)*RESTING/2600)*(want==='few'?.5:want==='busy'?1.35:1),.12,1));
+/* How many people to draw at a base when the device can draw `room` of them. `big` is the size of the base, 3 for a resort town to 0 for a hut far
+   up the mountain (village.js). The square root keeps a small hill from looking deserted next to a huge one. */
+export const atBase=(place,day,room,want='real',big=3)=>want==='off'?0:Math.round(room*clamp(.92*Math.sqrt(peopleHere(place,day)*RESTING/2600)*(want==='few'?.5:want==='busy'?1.35:1),.3,1)*[.14,.5,.8,1][big]);

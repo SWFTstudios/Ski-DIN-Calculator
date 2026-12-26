@@ -17,14 +17,15 @@ const limb=(a,b,long)=>turned([[0,-long-b*.7],[b*.8,-long-b*.35],[b,-long],[(a+b
 const box=(w,h,d,x=0,y=0,z=0)=>new THREE.BoxGeometry(w,h,d).translate(x,y,z), ball=(r,sx=1,sy=1,sz=1,n=9)=>new THREE.SphereGeometry(r,n,7).scale(sx,sy,sz);
 const PIECES=()=>({
   // A puffy jacket: quilted rings, a collar, and a hem over the hips.
-  torso:join([turned([[0,-.1],[.2,-.1],[.225,-.06],[.205,0],[.23,.06],[.212,.12],[.24,.18],[.224,.24],[.252,.3],[.236,.36],[.24,.42],[.19,.5],[.105,.54],[.11,.6],[.09,.62],[0,.61]],1,.7,12)]),
+  torso:join([turned([[0,-.17],[.22,-.18],[.248,-.14],[.232,-.07],[.252,-.01],[.236,.06],[.258,.13],[.24,.2],[.264,.27],[.246,.34],[.25,.4],[.2,.49],[.112,.535],[.118,.6],[.095,.62],[0,.61]],1,.7,14),ball(.13,1.05,.75,.62).translate(0,.5,-.13)]),
   hips:join([turned([[0,-.12],[.13,-.11],[.19,-.03],[.185,.08],[.15,.14],[0,.15]],1,.74,10)]),
-  upper:limb(.088,.074,UPPER), fore:limb(.074,.056,FORE), glove:join([ball(.062,.85,1.25,.75).translate(0,-.05,0),ball(.026,1,1.6,1).translate(0,-.03,.05)]),
-  thigh:limb(.112,.092,THIGH), shin:limb(.092,.098,SHIN), boot:join([box(.115,.13,.2,0,-.02,0),box(.11,.09,.3,0,-.055,.05)]),
+  upper:limb(.096,.083,UPPER), fore:limb(.083,.066,FORE), glove:join([ball(.062,.85,1.25,.75).translate(0,-.05,0),ball(.026,1,1.6,1).translate(0,-.03,.05)]),
+  thigh:limb(.128,.11,THIGH), shin:turned([[0,-SHIN-.055],[.128,-SHIN-.05],[.13,-SHIN+.02],[.112,-SHIN*.55],[.11,-.03],[.09,.05],[0,.08]],1,1,9), boot:join([box(.115,.13,.2,0,-.02,0),box(.11,.09,.3,0,-.055,.05)]),
   head:join([ball(.103,.88,1.12,1,12),ball(.022,.8,1.2,1.1,6).translate(0,-.012,.105),turned([[.055,-.17],[.052,-.05]],1,1,8)]),
+  hair:join([ball(.112,1,1.05,.95,10).translate(0,.01,-.022),turned([[0,-.2],[.05,-.19],[.085,-.1],[.09,0]],1,.6,8).translate(0,0,-.055)]),
   beanie:join([turned([[.112,.018],[.118,.05],[.112,.062],[.108,.1],[.075,.148],[0,.165]],.93,1.04,12),ball(.034).translate(0,.178,0)]),
-  helmet:join([turned([[.118,-.03],[.132,0],[.134,.06],[.112,.125],[.06,.16],[0,.168]],.92,1.08,12),box(.2,.02,.06,0,.045,.13)]),
-  lens:join([ball(.1,.92,.42,.5,10).translate(0,.022,.068)]), strap:join([turned([[.119,.004],[.119,.04]],.93,1.04,12)]),
+  helmet:join([turned([[.118,-.03],[.132,0],[.134,.06],[.112,.125],[.06,.16],[0,.168]],.92,1.08,12),box(.17,.018,.035,0,.05,.132)]),
+  lens:join([ball(.108,.95,.52,.5,12).translate(0,.018,.07)]), strap:join([turned([[.119,.004],[.119,.04]],.93,1.04,12)]),
   ski:join([box(.092,.02,1.55,0,0,-.02),new THREE.BoxGeometry(.092,.02,.2).rotateX(-.45).translate(0,.04,.83),box(.07,.05,.34,0,.03,0)]),
   board:join([box(1.2,.022,.265),new THREE.CylinderGeometry(.1325,.1325,.022,12,1,false).translate(.6,.012,0),new THREE.CylinderGeometry(.1325,.1325,.022,12,1,false).translate(-.6,.012,0),box(.12,.05,.26,.25,.03,0),box(.12,.05,.26,-.25,.03,0)]),
   pole:join([new THREE.CylinderGeometry(.009,.007,1.12,5).translate(0,-.45,0),new THREE.CylinderGeometry(.04,.04,.01,8).translate(0,-.93,0)]),
@@ -53,6 +54,7 @@ export function makePeople({scene,most=60,shadows=false}){
       joint(hip,root,0,high,0,p[LEAN]*.3,p[TWIST]*.35,p[TILT]);put('hips',hip,look.pants);
       joint(back,hip,0,.1,0,p[LEAN]*.7,p[TWIST]*.65,-p[TILT]*1.4);put('torso',back,look.jacket);
       joint(head,back,0,BACK+.2,.015,p[NOD]-p[LEAN]*.75,p[LOOK]-p[TWIST]*.8,p[TILT]*.4);put('head',head,look.skin);
+      if(look.hair)put('hair',head,look.hair);
       put(look.helmet?'helmet':'beanie',head,look.helmet||look.hat);
       if(look.lens){if(look.up){joint(d,head,0,.055,.012,-.35);put('lens',d,look.lens);}else{put('lens',head,look.lens);if(!look.helmet)put('strap',head,'#22262c');}}
       if(look.cans)put('cans',joint(d,head,0,.01,0),'#17191d');
@@ -73,7 +75,7 @@ export function makePeople({scene,most=60,shadows=false}){
       if(at.on&&board&&look.sport){joint(d,root,0,.03,.02);put('board',d,look.deck||'#33383d');}
       // Skis over the shoulder, or the board under the arm.
       if(at.carry&&!board)for(const s of [0,1]){joint(d,back,.2+s*.02,BACK+.05,.1+s*.03,-.3,.12,s*.05);put('ski',d,look.deck||'#d8dce2');}
-      if(at.carry&&board){joint(d,back,.33,.12,.05,0,Math.PI/2,Math.PI/2-.0);d.multiply(step.makeRotationX(0));put('board',d,look.deck||'#33383d');}
+      if(at.carry&&board){joint(d,back,.31,.06,.05,Math.PI/2,Math.PI/2);put('board',d,look.deck||'#33383d');}
     },
     done(){for(const o of Object.values(meshes)){o.visible=o.count>0;if(o.count){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;}}},
     hide(){for(const o of Object.values(meshes))o.visible=false;},
@@ -83,10 +85,10 @@ export function makePeople({scene,most=60,shadows=false}){
 }
 /* ---------- clothes ---------- */
 const JACKETS=['#d6452b','#1f5fbf','#f0b429','#2c8c6a','#e9e4d8','#22262e','#7c4fb0','#e26d9f','#4fb3c9','#8a5a34','#5c7a3a','#c94f7c','#30425e','#ef7f3a'], PANTS=['#1f2329','#2b3a4f','#5b5346','#3b4c3a','#7a7f86','#c9bfa8','#432d3a','#22262e','#22262e'],
-  HATS=['#f2efe6','#c8372d','#1d2a44','#e2b13c','#2d6b57','#8b8f96','#d98bb0','#202227'], SKIN=['#f0cdb0','#e2b08d','#c98f68','#a06a45','#7a4c30','#57341f'], LENS=['#ff9a3c','#4aa3df','#b85cd6','#2c2f36','#58c08a'], DECKS=['#e2502f','#2d6cd2','#f1f1ee','#1d1f24','#f2c230','#38a889'];
+  HATS=['#f2efe6','#c8372d','#1d2a44','#e2b13c','#2d6b57','#8b8f96','#d98bb0','#202227'], HAIR=['#2a1c14','#4a3122','#7a5230','#c9a25e','#15120f','#8a3d22'], SKIN=['#f0cdb0','#e2b08d','#c98f68','#a06a45','#7a4c30','#57341f'], LENS=['#ff9a3c','#4aa3df','#b85cd6','#2c2f36','#58c08a'], DECKS=['#e2502f','#2d6cd2','#f1f1ee','#1d1f24','#f2c230','#38a889'];
 export function dress(rand=Math.random){
   const of=l=>l[rand()*l.length|0], helmet=rand()<.5;
-  return {cm:158+rand()*32,jacket:of(JACKETS),pants:of(PANTS),hat:of(HATS),helmet:helmet?of(['#1b1d21','#f0f0ee','#39424f','#b8322a','#2f5c8f']):null,lens:helmet||rand()<.35?of(LENS):null,up:rand()<.75,skin:of(SKIN),gloves:of(['#1c1f24','#1c1f24','#5a3d28','#8d9299']),
+  return {cm:158+rand()*32,jacket:of(JACKETS),pants:of(PANTS),hat:of(HATS),helmet:helmet?of(['#1b1d21','#f0f0ee','#39424f','#b8322a','#2f5c8f']):null,lens:helmet||rand()<.35?of(LENS):null,up:rand()<.75,skin:of(SKIN),hair:rand()<.45?of(HAIR):null,gloves:of(['#1c1f24','#1c1f24','#5a3d28','#8d9299']),
     boots:of(['#24272d','#e8e8e6','#c23b2c','#24272d']),sport:rand()<.62?'ski':'board',deck:of(DECKS),poles:true};
 }
 /* ---------- poses ---------- */
@@ -152,4 +154,4 @@ export const POSES={
     if(o.down){p[SIT]=o.down;p[SEAT]=.02;const d=o.down;for(const i of [0,1]){p[LEG+i*3]+=(1.25-p[LEG+i*3])*d;p[LEG+2+i*3]+=(.7-p[LEG+2+i*3])*d;p[ARM+i*4]+=(-.5-p[ARM+i*4])*d;}p[LEAN]+=(-.15-p[LEAN])*d;}
   }
 };
-POSES.queue=(p,t,o)=>POSES.stand(p,t,o);POSES.glide=(p,t,o)=>POSES.ride(p,t,{...o,across:o.sport==='board'?-1:0});POSES.rack=(p,t,o)=>{POSES.stand(p,t,{way:.9});p[LEAN]=.3;p[NOD]=.2;arm(p,0,.8,.1,.5+S(t*2)*.15,.1);arm(p,1,.8,.1,.5+S(t*2+1)*.15,.1);};
+POSES.queue=POSES.lift=POSES.door=(p,t,o)=>POSES.stand(p,t,o);POSES.glide=(p,t,o)=>POSES.ride(p,t,{...o,across:o.sport==='board'?-1:0});POSES.rack=(p,t,o)=>{POSES.stand(p,t,{way:.9});p[LEAN]=.3;p[NOD]=.2;arm(p,0,.8,.1,.5+S(t*2)*.15,.1);arm(p,1,.8,.1,.5+S(t*2+1)*.15,.1);};
