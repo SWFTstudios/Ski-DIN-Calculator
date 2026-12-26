@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import vm from 'node:vm';
 import {createRequire} from 'node:module';
-const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8'), html=read('public/home.html'), T=createRequire(import.meta.url)('../public/tricks.js');
+const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8'), html=read('public/home.html'), train=read('public/train.html'), both=html+train, T=createRequire(import.meta.url)('../public/tricks.js');
 const {data,jump}=vm.runInNewContext(read('public/homedata.js')+read('public/homejump.js')+';({data:HOMEDATA,jump:HOMEJUMP})');
 
 test('Links made before the game moved to /play still reach it, and the page\'s own links stay',()=>{
@@ -16,8 +16,8 @@ test('Links made before the game moved to /play still reach it, and the page\'s 
 });
 test('Everything the landing page names is served',()=>{
   const worker=read('src/worker.js'), sw=read('public/sw.js');
-  for(const [,f] of html.matchAll(/(?:src|href)="(home[\w.]+)"/g)){assert.ok(worker.includes(`'/${f}': [`),f);assert.ok(sw.includes(`'/${f}'`),f);}
-  const media=[...(html+read('public/home.js')).matchAll(/\/media\/([\w.-]+\.\w+)/g)].map(m=>m[1]).concat(data.tricks.map(t=>t.id+'.webp'));
+  for(const [,f] of both.matchAll(/(?:src|href)="\/?((?:home|train)[\w.]+)"/g)){assert.ok(worker.includes(`'/${f}': [`),f);assert.ok(sw.includes(`'/${f}'`),f);}
+  const media=[...(both+['home','homeflight','train'].map(f=>read(`public/${f}.js`)).join('')).matchAll(/\/media\/([\w.-]+\.\w+)/g)].map(m=>m[1]).concat(data.tricks.map(t=>t.id+'.webp'));
   for(const f of media)assert.ok(existsSync(new URL('../site/media/'+f,import.meta.url)),f+' is missing');
 });
 test('The icons and the shared picture carry the STEEZ! name and are served',()=>{
@@ -37,5 +37,13 @@ test('The training part has every picture it asks for, and its numbers are the r
   assert.equal(K.model.length,24);assert.equal(K.athlete.length,24);
   assert.ok(K.athlete[20].knee>K.model[20].knee+20,'the page opens on a landing the athlete rides too straight');
   for(const k of ['fit-ski','fit-board'])for(const j of ['head','hipL','hipR','footL','footR'])assert.ok(K[k].two[j].every(v=>v>0&&v<100),k+' '+j);
-  assert.equal(new Set([...html.matchAll(/ id="([^"]+)"/g)].map(m=>m[1])).size,[...html.matchAll(/ id="([^"]+)"/g)].length,'no id is used twice');
+  for(const page of [html,train]){const ids=[...page.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(ids).size,ids.length,'no id is used twice');}
+});
+test('The flight has all its pictures, in both sizes, and the page asks for as many as there are',()=>{
+  const js=read('public/homeflight.js');
+  for(const [kind,at] of [['tall',0],['wide',1]]){
+    const [night,day]=['NIGHT','DAY'].map(k=>+js.match(new RegExp(k+'=tall\\?(\\d+):(\\d+)'))[1+at]),ids=[];
+    for(let c=0;c<8;c++){const b=readFileSync(new URL(`../site/media/flight-${kind}-${c}.bin`,import.meta.url)),n=b.readUInt32LE(0);let size=4+n*8;for(let i=0;i<n;i++){ids.push(b.readUInt32LE(4+i*8));const long=b.readUInt32LE(8+i*8);assert.equal(b.toString('latin1',size+8,size+12),'WEBP');size+=long;}assert.equal(size,b.length);}
+    assert.deepEqual(ids.sort((a,b)=>a-b),[...Array(night+day).keys()],kind);assert.ok(existsSync(new URL(`../site/media/lens-${kind}.webp`,import.meta.url)));
+  }
 });
