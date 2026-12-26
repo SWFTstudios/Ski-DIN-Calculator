@@ -362,7 +362,7 @@ function hud(p){
   if(byKeys())drawHints(air?p.airTime>.4&&p.left<.6&&!p.plain&&!p.pipe&&!p.approach&&Math.abs(p.flip)<3?'land':'air':rail?'rail':p.foot?'foot':p.v<1&&!p.done?'stopped':p.way?p.way<0?'tail':'nose':'snow');
   const directions=air?['Front','Back']:p.foot?['Walk','Back']:p.low||rail?['Nose','Tail']:['Push','Brake'];
   for(let i=0;i<2;i++)if(arrows[i].textContent!==directions[i])arrows[i].textContent=directions[i];
-  view.classList.toggle('walking',!!p.foot);drawKit(p);drawTurn(p);
+  view.classList.toggle('walking',!!p.foot);drawKit(p);drawTurn(p);SPOT.draw();
   put('steerLabel',air?'Spin':p.combo?'Butter':p.low&&p.v>1.2?'Press':rail?'Balance':loaded?'Pivot':'Steer');
   put('popLabel',p.foot?'Look':air?(p.held&&p.grip?'':'Grab'):p.padPressure?(p.padPressure>0?'Nose':'Tail'):p.low?'Load':'Pop');
   put('leftHint',p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':p.combo?'Turn to butter':p.low&&p.v>1.2?'↑ Nose · ↓ Tail\uFE0E':rail?'Keep the dot centred':p.gas>.35?'Tuck':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:'Carve ↔\uFE0E');
@@ -520,14 +520,14 @@ function nextRuns(p){
 const nextName=id=>{const [m,t]=COURSE.RUNS[id].name.split(' · '), f=COURSE.RUNS[id].finish;return `<b>${esc(t||m)}</b><small>${COURSE.mountainOf(W.currentRun())?'':esc(m.replace(' by night',''))+' · '}${f<1000?Math.round(f)+' m':(f/1000).toFixed(1)+' km'}</small>`;};
 function drawFinish(p){
   const s=p.stats, rows=[['Points',p.points],['Time',Math.floor(p.time/60)+':'+String(Math.floor(p.time%60)).padStart(2,'0')],['Top speed',SPEED.text(s.top)],['Longest air',s.air.toFixed(1)+' s'],['Tricks',s.tricks],['Rails',s.rails]];
-  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}">${nextName(id)}</button>`).join('')}</div>`:'')(nextRuns(p))}<div class="row">${lastTake?`<button id="rewatch" class="main">Watch and edit</button>${SCHOOL.busy||PARTY.on?'':'<button id="sendLine">Send as a ghost</button>'}`:''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button><button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
+  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}">${nextName(id)}</button>`).join('')}</div>`:'')(nextRuns(p))}<div class="row">${lastTake?`<button id="rewatch" class="main">Watch and edit</button>${SCHOOL.busy||PARTY.on?'':'<button id="sendLine">Send as a ghost</button>'}`:''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button>${W.marked?'<button id="toSpot">Back to your marker</button>':''}<button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
   $('ratePark').onclick=()=>parkReview(p);
   if(lastTake){$('rewatch').onclick=()=>watch(lastTake);if($('sendLine'))$('sendLine').onclick=()=>GHOSTS.share(lastTake);}
   $('finish').querySelectorAll('[data-onto]').forEach(b=>b.onclick=async()=>{
     b.disabled=true;b.lastChild.textContent='Riding up…';clearPads();
     if(!await goRun(b.dataset.onto)){b.disabled=false;b.lastChild.textContent='Needs signal the first time';}
   });
-  $('again').onclick=()=>{clearPads();W.resetRun();};
+  $('again').onclick=()=>{clearPads();W.resetRun();};if($('toSpot'))$('toSpot').onclick=()=>SPOT.back();
   $('toTricks').onclick=()=>location.hash='tricks';
 }
 function setPaused(v){
@@ -1073,7 +1073,25 @@ function setPole(change,phone=!S.selfie?.on&&!!S.cell?.on){
 function drawPole(){
   const b=$('poleHand'), s=inHand();b.hidden=!s||PARTY.on;if(!s)return;b.textContent=(s.hand>0?'L':'R')+' ⇄';b.setAttribute('aria-label',`Camera in your ${s.hand>0?'left':'right'} hand. Switch hands`);
 }
+/* The marker. One button: the first tap sets it, a tap after that takes you back, and holding it moves it to where you were when you pressed. */
+const SPOT=(()=>{
+  let timer=0, spot=null;const ok=()=>W&&view==='ride'&&!SCHOOL.busy&&!PARTY.on&&!W.gated, tell=(msg,ttl=2.2)=>Object.assign(W.stats(),{msg,ttl});
+  const place=()=>{if(!W.setSpot(spot))return tell('Ride a little first, then set your marker');const k=names().spot;tell(typing||padOn?k?`Marker set. ${k} takes you back`:'Marker set':'Marker set');draw();};
+  function draw(){
+    const b=$('spotBtn'), off=!ok(), k=!padOn&&typing?names().spot:'', v=off+'|'+!!W?.marked+'|'+k;if(b.dataset.v===v)return;b.dataset.v=v;b.hidden=off;
+    if(off)return;b.innerHTML=`<i aria-hidden="true">⚑</i> ${W.marked?'Go back':'Mark'}${k?` <kbd>${esc(k)}</kbd>`:''}`;b.setAttribute('aria-label',W.marked?'Go back to your marker. Hold to move it here':'Set a marker here');
+  }
+  return {
+    draw,
+    down(){if(timer||paused||!ok()||camPanel.open)return;spot=W.spotHere();if(!W.marked)return place();timer=setTimeout(()=>{timer=0;if(!paused&&ok())place();},450);},
+    up(){if(timer&&!paused)SPOT.back();},
+    back(){if(!ok()||!W.marked)return;clearPads();W.toSpot();recording();},
+    cancel(){clearTimeout(timer);timer=0;}
+  };
+})();
+{const b=$('spotBtn');b.onpointerdown=e=>{if(e.button)return;e.preventDefault();b.setPointerCapture(e.pointerId);SPOT.down();};b.onpointerup=()=>SPOT.up();b.onpointercancel=()=>SPOT.cancel();b.oncontextmenu=e=>e.preventDefault();b.onclick=e=>{if(!e.detail){SPOT.down();SPOT.up();}};}
 const doKey={
+  spot:()=>SPOT.down(),
   hand:()=>{if(paused||!inHand())return;setPole({hand:-inHand().hand});if(W)Object.assign(W.stats(),{msg:(S.selfie?.on?'Camera':'Phone')+' in your '+(inHand().hand>0?'left':'right')+' hand',ttl:1.3});},
   eye:()=>setCamera('eye'),near:()=>setCamera('near'),mid:()=>setCamera('mid'),far:()=>setCamera('far'),action:()=>setCamera('action'),lens:()=>cameraSettings(),
   camera:()=>{const all=Object.keys(KEYS.views);setCamera(all[(all.indexOf(S.cam||'mid')+1)%all.length]);},
@@ -1097,7 +1115,7 @@ function readSetups(){
 }
 /* Controllers. The browser only tells you when asked, so ask once a frame while one is connected. */
 const reader=makePadReader(thumbAxes), padSets=new Map(), padPlay=makePadPlay(padKeys);
-let padOn=false, padAt=-1, padLoop=0, navAt=0, navWay='', navHeld=true;
+let padSpot=false, padOn=false, padAt=-1, padLoop=0, navAt=0, navWay='', navHeld=true;
 const allPads=()=>{try{return [...navigator.getGamepads?.()||[]].filter(p=>p?.connected&&(p.axes.length||p.buttons.length));}catch{return [];}};
 function padInfo(p){let i=padSets.get(p.id);if(!i){const who=SETUPS.identify(p,S.padmaps), setup=CONTROLS.padSetup(who);padSets.set(p.id,i={who,setup,names:SETUPS.names(setup)});}return i;}
 // The one touched last is the one in use.
@@ -1119,6 +1137,7 @@ function padTick(){
   if(view!=='ride'||!W||camPanel.open)return;
   if(touched)usePad(true);
   if(!padOn)return;
+  if(padSpot&&!read.down.includes('spot'))SPOT.up();padSpot=read.down.includes('spot');
   for(const a of read.pressed){
     if(a==='pop'&&SCHOOL.press())return;
     if(a==='pop'&&!$('finish').hidden){$('again')?.click();return;}
@@ -1224,6 +1243,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{
   if(PARTY.on){PARTY.press(e,false);return;}
+  if(keyFor[e.code]==='spot')SPOT.up();
   const code=SETUPS.DO[keyFor[e.code]]?.[1], held=keyDown.delete(e.code);
   if(!held&&!(e.code==='Space'&&view==='ride'&&!tabbed&&!sheet.open))return;
   e.preventDefault();if(held&&![...keyDown].some(c=>SETUPS.DO[keyFor[c]]?.[1]===code))keys.lift(code); // two keys can share a job
@@ -1239,6 +1259,7 @@ $('cycleView').onclick=doKey.camera;$('poleHand').onclick=()=>doKey.hand();
 const pads=[$('stick'),$('hop')],arrows=$('stick').querySelectorAll('b');
 let mouseGrab=null;
 function clearPads(){
+  SPOT.cancel();
   PARTY.clear();PHONE.clear();mouseGrab=null;keys.clear();padKeys.clear();keyDown.clear();reader.hush();padPlay.forget();W?.cancel();
   for(const pad of pads){
     if(pad.pid!==null && pad.hasPointerCapture(pad.pid))pad.releasePointerCapture(pad.pid);
