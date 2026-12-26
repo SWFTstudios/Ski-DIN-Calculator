@@ -23,7 +23,7 @@ function makePhone(o){
   }
   function stop(){
     clearInterval(timer);timer=0;line?.close();line=null;code='';
-    for(const p of phones.values()){p.direct?.close();p.thumbs.forget();}phones.clear();host=null;use(false);
+    for(const p of phones.values()){p.direct?.close();p.thumbs.forget();p.turns.forget();}phones.clear();host=null;use(false);
   }
   function tick(){
     const t=performance.now();
@@ -38,16 +38,17 @@ function makePhone(o){
     if(!Number.isInteger(m.id))return;
     let p=phones.get(m.id)||[...phones.values()].find(p=>m.key&&p.card.key===m.key);
     if(!p){p={sent:''};p.thumbs=LINK.hands(hands(p));}else phones.delete(p.id);
+    p.turns?.forget();p.turns||=LINK.swipes((x,y,held)=>{if(p===host)o.act.turn(x,y,held);});
     p.id=m.id;p.card=m;p.away=false;p.sent='';p.direct?.close();p.direct=null;p.thumbs.forget();phones.set(m.id,p);
     if(!host){lead(p);o.say('Phone connected');}else if(p!==host)o.say('Another phone is here. Try Split screen');
     tell();draw();
   }
   function gone(id){
-    const p=phones.get(id);if(!p)return;p.away=true;p.left=performance.now();p.direct?.close();p.direct=null;p.thumbs.forget();
+    const p=phones.get(id);if(!p)return;p.away=true;p.left=performance.now();p.direct?.close();p.direct=null;p.thumbs.forget();p.turns.forget();
     if(p!==host)phones.delete(id);else if(on&&o.state()==='ride')o.lost();
     draw();
   }
-  function hear(p,s){if(!p||!s)return;if(p===host&&!on&&(s.held||Math.hypot(s.x,s.y)>.3)&&o.state()==='ride')use(true);p.thumbs.hear(s);}
+  function hear(p,s){if(!p||!s)return;if(p===host&&!on&&(s.held||Math.hypot(s.x,s.y)>.3)&&o.state()==='ride')use(true);p.thumbs.hear(s);p.turns.hear(s);}
   function use(v){if(v===on)return;on=v;host?.thumbs.forget();o.using(v);}
   // Only the phone in charge moves the rider. A press that answered a lesson card is not also a pop.
   function hands(p){
@@ -65,7 +66,13 @@ function makePhone(o){
     if(editor){if(d.do==='edit')editor.command(d);return tell();}
     if(d.do==='split'){if(phones.size>1&&o.state()!=='away')o.split();return;}
     if(p!==host)return;
-    if(['go','pause','restart','camera'].includes(d.do)){o.press1(d.do);if(d.do==='go'&&o.state()==='ride')use(true);}
+    if(['go','pause','restart','camera'].includes(d.do)){
+      o.press1(d.do);
+      // The menu shuts a moment after it is told to, so look again then.
+      if(d.do==='go'){const ride=()=>{if(p===host&&!p.away&&o.state()==='ride'){use(true);tell();}};ride();setTimeout(ride,60);}
+    }
+    else if(d.do==='view'){if(Object.hasOwn(o.views,d.what))o.view(d.what);}
+    else if(d.do==='centre')o.act.centre();
     else if(d.do==='kit'&&o.kit().some(([k])=>k===d.what))o.press1(d.what);
     tell();
   }
@@ -73,7 +80,7 @@ function makePhone(o){
     const state=editor?'edit':o.state(), me=o.me(), extra=editor?.state();
     for(const p of phones.values()){
       if(p.away)continue;
-      const d=editor?{...extra,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,kit:state==='ride'?o.kit():[],seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
+      const d=editor?{...extra,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,kit:state==='ride'?o.kit():[],views:Object.entries(o.views),view:o.view(),seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
       if(p.sent!==text){p.sent=text;line?.say({t:'say',id:p.id,d});}
     }
   }
@@ -96,6 +103,8 @@ function makePhone(o){
   return {
     get on(){return on;},
     step(dt){host?.thumbs.step(dt);},
+    // The camera pad works whatever steers, so a keyboard rider can keep a phone beside it for the camera.
+    look(dt){host?.turns.step(dt);},
     clear(){for(const p of phones.values())p.thumbs.forget();},
     off(){use(false);},
     // Split screen takes the phones over, and gives them back.

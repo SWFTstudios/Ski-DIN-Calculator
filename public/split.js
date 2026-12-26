@@ -98,6 +98,8 @@ export function makeSplit(w){
         load(x,y,tweak){if(ok())loadPad(p(),x,y,w.course(),tweak);},
         release(){if(ok())release(p(),w.course());},
         look(x,y){const q=seats[i];if(q){q.gaze.x=x;q.gaze.y=y;}},
+        turn(dx,dy,held){const q=seats[i];if(q){q.gaze.drag=!!held;if(dx||dy)q.gaze.swipe(dx,dy,q.view==='eye',q.p.foot,2.2);}},
+        centre(){const q=seats[i];if(q)q.gaze.home=true;},
         cancel(){const q=seats[i];if(q){neutral(q.p);q.gaze.x=q.gaze.y=0;}}
       };
     },

@@ -3,14 +3,14 @@ import link from '../public/link.js'; import phone from '../public/phone.js';
 const {LINK}=link, wait=ms=>new Promise(r=>setTimeout(r,ms));
 /* phone.js with a pretend server: `on` is what it listens to, `sent` what it says. */
 async function rig(t,kept=''){
-  const store=new Map(kept?[['laps-phone',kept]]:[]), sent=[], did=[];let on, state='ride', eat=false;
+  const store=new Map(kept?[['laps-phone',kept]]:[]), sent=[], did=[], turns=[];let on, state='ride', eat=false;
   globalThis.sessionStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};globalThis.document={getElementById:()=>null};
   globalThis.LINK={...LINK,can:()=>false,room:async()=>({code:'ABCDEF',key:'tv'}),wire:(c,h,o)=>{on=o;return {say:m=>sent.push(m),close(){}};}};
   const P=phone.makePhone({esc:s=>s,small:()=>false,busy:()=>false,me:()=>({name:'Ana',sport:'ski'}),kit:()=>[['bindings','Unclip skis']],state:()=>state,say(){},using:v=>did.push(v?'phone':'keys'),lost:()=>did.push('lost'),split:()=>did.push('split'),press1:a=>did.push(a),press:()=>eat,
-    act:{drive:(x,y)=>void 0,load:()=>did.push('load'),release:()=>did.push('release'),cancel(){}}});
+    act:{drive:(x,y)=>void 0,turn:(x,y,h)=>turns.push([x,y,h]),centre:()=>did.push('centre'),load:()=>did.push('load'),release:()=>did.push('release'),cancel(){}},views:{mid:'Middle',far:'Far'},view:v=>v?did.push(v):'mid'});
   t.after(()=>P.hand());P.ready(true);await wait(5);let n=0;
-  const thumb=(id,s)=>{const b=new Uint8Array(LINK.SIZE+4);new DataView(b.buffer).setUint32(0,id,true);b.set(new Uint8Array(LINK.pack(++n,{x:0,y:0,hx:0,hy:0,taps:0,...s})),4);on.move(b.buffer);P.step(.016);};
-  return {P,did,sent,thumb,store,word:m=>on.word(m),set:s=>state=s,eat:v=>eat=v,seat:id=>sent.filter(m=>m.id===id).at(-1)?.d};
+  const thumb=(id,s)=>{const b=new Uint8Array(LINK.SIZE+4);new DataView(b.buffer).setUint32(0,id,true);b.set(new Uint8Array(LINK.pack(++n,{x:0,y:0,hx:0,hy:0,taps:0,...s})),4);on.move(b.buffer);P.look(.016);P.step(.016);};
+  return {P,did,turns,sent,thumb,store,word:m=>on.word(m),set:s=>state=s,eat:v=>eat=v,seat:id=>sent.filter(m=>m.id===id).at(-1)?.d};
 }
 const pad=(id,key)=>({t:'pad',id,key,name:key});
 test('one phone steers the ride, and a quick first tap already pops',async t=>{
@@ -40,4 +40,18 @@ test('the replay editor borrows the paired phone, and gives it back',async t=>{
   assert.equal(r.seat(1).state,'edit');assert.equal(r.seat(1).clip,3);assert.equal(r.seat(2).state,'edit');
   r.word({t:'say',id:2,d:{do:'edit',a:'split',v:1}});r.word({t:'say',id:1,d:{do:'pause'}});assert.deepEqual(got,[{do:'edit',a:'split',v:1}]);assert.deepEqual(r.did,[]);
   r.P.edit(null);assert.equal(r.seat(1).state,'away');r.word({t:'say',id:1,d:{do:'edit',a:'x'}});assert.equal(got.length,1);
+});
+test('the camera pad turns the view, whoever steers, and only for the phone in charge',async t=>{
+  const r=await rig(t), sum=()=>r.turns.reduce((a,[x,y])=>[a[0]+x,a[1]+y],[0,0]).map(Math.round);r.word(pad(1,'a'));r.word(pad(2,'b'));
+  r.thumb(1,{tx:50});r.thumb(1,{tx:90,ty:-20,turn:true});assert.equal(r.P.on,false,'looking around leaves the keyboard in charge');
+  for(let i=0;i<40;i++)r.P.look(.016);assert.deepEqual(sum(),[40,-20],'only what was slid since the first word');assert.equal(r.turns.at(-1)[2],true);
+  r.thumb(2,{tx:0});r.thumb(2,{tx:300});for(let i=0;i<9;i++)r.P.look(.016);assert.deepEqual(sum(),[40,-20]);
+  r.word({t:'gone',id:1});assert.deepEqual(r.turns.at(-1),[0,0,false],'a phone that leaves lets go of the camera');
+});
+test('a phone picks a view by name, and only a real one',async t=>{
+  const r=await rig(t);r.word(pad(1,'a'));assert.deepEqual([r.seat(1).view,r.seat(1).views],['mid',[['mid','Middle'],['far','Far']]]);
+  for(const what of ['far','constructor','toString',7])r.word({t:'say',id:1,d:{do:'view',what}});r.word({t:'say',id:1,d:{do:'centre'}});assert.deepEqual(r.did,['far','centre']);
+});
+test('Ride on hands over even though the menu shuts a moment later',async t=>{
+  const r=await rig(t);r.word(pad(1,'a'));r.set('paused');r.word({t:'say',id:1,d:{do:'go'}});assert.equal(r.P.on,false);r.set('ride');await wait(90);assert.equal(r.P.on,true);
 });
