@@ -3,9 +3,11 @@
    side:    skis beside you, low. Behind your shoulder on the way in, under you in the air, ahead of you looking back as you land.
    knuckle: stands by the landing with the camera at knee height, so you fly past against the sky.
    long:    a long lens at the bottom of the landing, with the hill pressed flat behind you.
+   follow:  a real person riding with you (filmers.js), with a top speed, slow hands and a limit to what they will jump.
    Everything here is a plain function of the time in the recording: jumping to a moment gives the same picture as playing up to it. */
 import {makePlayer} from './replay.js';
 import {spawn} from './freeride.js';
+import './filmers.js';
 export const CREW=['side','knuckle','long'];
 const HZ=30, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), mix=(a,b,u)=>a+(b-a)*u, ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u);};
 function smooth(a,seconds){
@@ -90,6 +92,20 @@ export function makeCrew(take,course){
     const ey=smooth(highest(want,.12),.16);
     return {moving:true,s:es,x:ex,y:ey.map((y,i)=>Math.max(y,low[i]))};
   }
+  // Put someone who stands still where they are safe and can see you.
+  function settle(p,long){
+    const room=course.half(p.s)+.5;p.x=clamp(p.x,-room,room);
+    // Never stand where you are about to ride.
+    const off=i=>course.open?Math.hypot(path.s[i]-p.s,path.x[i]-p.x):Math.abs(path.s[i]-p.s);
+    let j=at(p.from);for(let i=j;i<=at(p.to);i++)if(off(i)<off(j))j=i;
+    if(course.open){if(off(j)<2.4)[p.s,p.x]=by(path.s[j],path.x[j],0,2.4,j);for(let i=0;i<8&&course.block(p.s,p.x);i++)p.s+=1.5;}else
+    if(Math.abs(path.s[j]-p.s)<3&&Math.abs(path.x[j]-p.x)<2.4){const k=path.x[j]>p.x?-1:1, x=path.x[j]+k*2.4;p.x=Math.abs(x)>room?path.x[j]-k*2.4:x;}
+    const y=course.height(p.s,p.x)+p.h;p.y=y;
+    for(let i=p.see[0];i<=p.see[1];i+=2)if(Math.hypot(path.s[i]-p.s,path.x[i]-p.x)>1)p.y=Math.max(p.y,clear(p.s,p.x,y,i));
+    p.y=Math.min(p.y,y+(long?6:2.4));
+    const m=(p.see[0]+p.see[1])>>1;p.about=[path.s[m],path.x[m]];
+    return p;
+  }
   // Someone standing still. One place for each trick, more places to fill long stretches between, and a cut from each to the next.
   function posts(long){
     const list=[], last=(n-1)/HZ, step=5;
@@ -105,22 +121,153 @@ export function makeCrew(take,course){
       free=to;
     });
     if(last-free>2.2||!list.length)fill(free,last);else list.at(-1).to=last;
-    for(const p of list){
-      const room=course.half(p.s)+.5;p.x=clamp(p.x,-room,room);
-      // Never stand where you are about to ride.
-      const off=i=>course.open?Math.hypot(path.s[i]-p.s,path.x[i]-p.x):Math.abs(path.s[i]-p.s);
-      let j=at(p.from);for(let i=j;i<=at(p.to);i++)if(off(i)<off(j))j=i;
-      if(course.open){if(off(j)<2.4)[p.s,p.x]=by(path.s[j],path.x[j],0,2.4,j);for(let i=0;i<8&&course.block(p.s,p.x);i++)p.s+=1.5;}else
-      if(Math.abs(path.s[j]-p.s)<3&&Math.abs(path.x[j]-p.x)<2.4){const k=path.x[j]>p.x?-1:1, x=path.x[j]+k*2.4;p.x=Math.abs(x)>room?path.x[j]-k*2.4:x;}
-      const y=course.height(p.s,p.x)+p.h;p.y=y;
-      for(let i=p.see[0];i<=p.see[1];i+=2)if(Math.hypot(path.s[i]-p.s,path.x[i]-p.x)>1)p.y=Math.max(p.y,clear(p.s,p.x,y,i));
-      p.y=Math.min(p.y,y+(long?6:2.4));
-      const m=(p.see[0]+p.see[1])>>1;p.about=[path.s[m],path.x[m]];
-    }
+    for(const p of list)settle(p,long);
     return {list};
   }
+  /* Someone real, riding down with you. First they decide about each trick, then what they would like to do is run through what a person on snow
+     can do: they react late, speed up and brake only so hard, never ride back up the hill, and go off a jump only where you did. */
+  function follow(F){
+    const who=FILMER.WHO[F.who], gear=FILMER.gear(F), sure=Float64Array.from({length:n},(_,i)=>FILMER.pull(F,i/HZ)), turned=i=>W[i];
+    const wish=F.side==='left'?1:F.side==='right'?-1:0;
+    const calls=things.map(t=>{
+      const air=t.land-t.off, asked=FILMER.route(F,t.off), long=air.toFixed(1)+' s in the air';let how=asked, why='You asked for this.';
+      if(asked==='auto'){
+        if(sure[t.a]>.5){how='beside';why='Your own keys lead here.';}
+        else if(t.rail){how=who.punch?'wait':'beside';why=who.punch?'Stands right by the rail.':'Rides along next to the rail.';}
+        else if(air<=who.air){how='up';why=long+': they can hit it right behind you.';}
+        else if(air<=who.beside){how='beside';why=long+': too big for them to jump, so they ride past beside it.';}
+        else{how='wait';why=long+': far too big for them, so they wait by the landing.';}
+      }
+      return {...t,do:how,why,side:wish||t.side};
+    });
+    // Standing: at the tricks they wait for, and wherever a key says to stand.
+    const stands=[];
+    calls.forEach((t,i)=>{
+      if(t.do!=='wait')return;
+      const lead=t.rail?1.1:1.3, from=Math.max(t.off-lead,((calls[i-1]?.land??-9)+t.off)/2,0), to=Math.min((n-1)/HZ,t.land+1.6,((calls[i+1]?.off??1e9)+t.land)/2), u=t.rail?.6:.72, j=Math.round(mix(t.a,t.b,u));
+      const [s,x]=by(mix(t.s0,t.s1,u),course.open?path.x[j]:t.x,0,t.side*(t.wide+(t.rail?2:2.6)),j);
+      stands.push(settle({from,to,s,x,h:Math.min(1.35,who.high+.3),see:[t.a,Math.min(n-1,t.b+HZ)]},false));
+    });
+    F.keys.forEach((k,i)=>{
+      if(!k.stand)return;
+      const j=at(k.t), to=F.keys[i+1]?.t??Math.min((n-1)/HZ,k.t+4), a=k.ang*Math.PI/180, [s,x]=by(path.s[j],path.x[j],-Math.cos(a)*k.dist,-Math.sin(a)*k.dist,j);
+      for(let q=stands.length;q--;)if(stands[q].from<to&&stands[q].to>k.t)stands.splice(q,1);
+      const room=course.half(s)+3, xx=clamp(x,-room,room);stands.push({from:k.t,to,s,x:xx,y:course.height(s,xx)+k.high,key:true});
+    });
+    stands.sort((a,b)=>a.from-b.from);
+    // Too little time to ride in between: they stay where they are until the next one.
+    stands.forEach((p,i)=>{const q=stands[i+1];if(q&&!p.key&&q.from-p.to<1.5)p.to=q.from;});
+    // Where they want to be: [time, degrees round you, metres away, lens above the snow], degrees + on your left here.
+    const home=wish||1, max=who.round, keys=[], base=side=>[who.ang*side,who.dist,who.high];
+    calls.forEach((t,i)=>{
+      const d=t.land-t.off, near=t.rail?Math.max(2.6,who.dist*.8):t.wide+Math.max(2,who.dist*.6), r=a=>Math.min(max,a)*t.side, prev=calls[i-1]?.land??-9, next=calls[i+1]?.off??1e9;
+      const k=t.do==='up'?[[-1.3,...base(t.side)],[-.1,9*t.side,who.dist+.2,who.high],[d*.5,(max>140?75:max*.18)*t.side,who.dist-.2,who.high],[d+.1,12*t.side,who.dist+.2,who.high+.1],[d+1.6,...base(t.side)]]
+        :[[-1.4,...base(t.side)],[-.1,r(62),near+.3,who.high],[d*.5,r(92),near,who.high*.85],[d,r(t.rail?116:128),near+.5,who.high*.9],[d+1.8,...base(t.side)]];
+      for(const [t0,...v] of k)if(!(t0<0&&t.off+t0<prev+.35||t0>d&&t.off+t0>next-.35))keys.push([t.off+t0,...v]);
+    });
+    if(!keys.length)keys.push([0,...base(home)]);
+    const line=[1,2,3].map(c=>{const o=new Float64Array(n);for(let i=0,k=0;i<n;i++){const t=i/HZ;while(k<keys.length-1&&t>keys[k+1][0])k++;const p=keys[k],q=keys[Math.min(k+1,keys.length-1)];o[i]=mix(p[c],q[c],q===p?0:ease((t-p[0])/(q[0]-p[0])));}return smooth(o,.22);});
+    const [ang,away,high]=line, size=new Float64Array(n);
+    // Your keys on top. They are drawn round the short way.
+    for(let i=0;i<n;i++)if(sure[i]>0){const k=FILMER.at(F,i/HZ), u=sure[i];ang[i]+=FILMER.turn(-k.ang-ang[i])*u;away[i]=mix(away[i],k.dist,u);high[i]=mix(high[i],k.high,u);size[i]=k.size*u;}
+    const es=new Float64Array(n), ex=new Float64Array(n), post=new Int32Array(n), still=new Uint8Array(n), late=Math.round(who.late*HZ), dt=1/HZ;
+    let s=0,x=0,vs=0,vx=0,shotNo=0,standing=null,fresh=true;
+    const goal=i=>{const a=ang[i]*Math.PI/180-turned(i);let gs=S[i]-Math.cos(a)*away[i];const room=course.half(gs)+1;return [gs,clamp(X[i]+Math.sin(a)*away[i],-room,room)];};
+    for(let i=0;i<n;i++){
+      const t=i/HZ, p=stands.find(p=>t>=p.from&&t<p.to)||null;
+      if(p!==standing){standing=p;shotNo++;fresh=true;}
+      post[i]=shotNo;
+      if(p){es[i]=p.s;ex[i]=p.x;still[i]=1;continue;}
+      const [gs,gx]=goal(i), j=Math.max(0,i-1);
+      // Hopelessly behind: that is a cut, and they start again next to you.
+      if(!fresh&&Math.hypot(gs-s,gx-x)>24){fresh=true;post[i]=++shotNo;}
+      if(fresh){s=gs;x=gx;const k=Math.min(n-1,i+1);vs=(S[k]-S[j])/((k-j)*dt);vx=(X[k]-X[j])/((k-j)*dt);const v=Math.hypot(vs,vx);if(v>who.speed){vs*=who.speed/v;vx*=who.speed/v;}fresh=false;}
+      else{
+        // With your own keys they ride as well as the best of them, or the keys would do nothing.
+        const u=sure[i], top=mix(who.speed,45,u), push=mix(who.push,30,u), q=Math.max(0,Math.round(i-late*(1-u))), q0=Math.max(0,q-1), [ga,gb]=goal(q), [ha,hb]=goal(q0), lag=(i-q)*dt;
+        const fs=q===q0?0:(ga-ha)/dt, fx=q===q0?0:(gb-hb)/dt, k=mix(1.6+push*.16,6,u);
+        let ws=fs+(ga+fs*lag-s)*k, wx=fx+(gb+fx*lag-x)*k;const w=Math.hypot(ws,wx);if(w>top){ws*=top/w;wx*=top/w;}
+        const down=ws*Math.cos(turned(i))+wx*Math.sin(turned(i));if(down<0&&u<.5){ws-=down*Math.cos(turned(i));wx-=down*Math.sin(turned(i));}
+        let as=ws-vs, ax=wx-vx;const a=Math.hypot(as,ax), most=push*dt;if(a>most){as*=most/a;ax*=most/a;}
+        vs+=as;vx+=ax;s+=vs*dt;x+=vx*dt;
+        const gap=Math.hypot(s-path.s[i],x-path.x[i]);if(gap<1.7){const c=gap<.05?[0,home]:[(s-path.s[i])/gap,(x-path.x[i])/gap];s=path.s[i]+c[0]*1.7;x=path.x[i]+c[1]*1.7;}
+      }
+      const tree=course.open&&course.block(s,x);if(tree){const ds=s-tree.s, dx=x-tree.x, d=Math.hypot(ds,dx)||.01;s=tree.s+ds/d*Math.max(d,1.1);x=tree.x+dx/d*Math.max(d,1.1);} // round the tree, not through it
+      const room=course.half(s)+1.5;x=clamp(x,-room,room);es[i]=s;ex[i]=x;
+    }
+    // Each stretch between cuts is smoothed by itself, so a cut stays a cut.
+    const runs=[];for(let i=0;i<n;){let j=i;while(j+1<n&&post[j+1]===post[i])j++;runs.push([i,j+1]);i=j+1;}
+    const each=(a,f)=>{for(const [i,j] of runs)if(!still[i])a.set(f(a.slice(i,j)),i);return a;};
+    each(es,a=>smooth(a,.1));each(ex,a=>smooth(a,.1));
+    // Their skis: on the snow, or up where you were if they followed you off the jump.
+    const feet=new Float64Array(n), under=new Float64Array(n), flying=new Uint8Array(n), thumps=[];
+    for(let i=0;i<n;i++){
+      under[i]=feet[i]=course.height(es[i],ex[i]);if(still[i])continue;
+      const t=calls.find(t=>t.do==='up'&&!t.rail&&i>=t.a&&i<=t.b+2*HZ);if(!t)continue;
+      let j=t.a,d=1e9;for(let k=Math.max(0,t.a-10);k<=Math.min(n-1,t.b+10);k++){const c=Math.hypot(path.s[k]-es[i],path.x[k]-ex[i]);if(c<d){d=c;j=k;}}
+      if(j>t.a&&j<t.b&&path.y[j]>under[i]+.05){feet[i]=path.y[j];flying[i]=1;}
+      else if(i&&flying[i-1]&&!flying[i])thumps.push([i/HZ,clamp((t.land-t.off)*.8,.3,1.4)]);
+    }
+    const low=under.map(y=>y+.4), eye=new Float64Array(n);
+    for(let i=0;i<n;i++){
+      const p=still[i]&&stands.find(p=>i/HZ>=p.from&&i/HZ<p.to);if(p){eye[i]=p.y;continue;}
+      const y=feet[i]+high[i];eye[i]=flying[i]?y:Math.min(Math.max(y,feet[i]+gear.reach),clear(es[i],ex[i],y,i));
+    }
+    // Smoothed as height over their skis: smoothed as it is, a steep slope would lift the lens.
+    const legs=each(new Float64Array(feet),a=>smooth(a,.08)), arms=each(eye.map((y,i)=>y-feet[i]),a=>smooth(highest(a,.06),.13));for(let i=0;i<n;i++)if(!still[i])eye[i]=legs[i]+arms[i];
+    for(let i=0;i<n;i++)eye[i]=Math.max(eye[i],low[i]);
+    /* The hand that points it follows you like a spring: fine while you glide, behind you off the lip, past you when you land. */
+    const lens=raw=>{const o=new Float64Array(n), w=who.eye, sub=4, h=dt/sub;let p=raw[0],v=(raw[Math.min(n-1,3)]-raw[0])/(Math.min(n-1,3)*dt||1);
+      for(let i=0;i<n;i++){o[i]=p;const a=raw[i], b=raw[Math.min(n-1,i+1)], vel=(b-a)/dt;for(let k=1;k<=sub;k++){v+=((a+(b-a)*k/sub-p)*w*w+(vel-v)*2*.75*w)*h;p+=v*h;}}return o;};
+    const as=lens(S), ax=lens(aimX), ay=lens(aimY);
+    return {follow:true,who,gear,calls,stands,s:es,x:ex,y:eye,as,ax,ay,size,post,still,thumps};
+  }
+  const people=new Map();
+  // The same settings always give the same film, so it is worked out once.
+  function planFor(filmer){const F=FILMER.tidy(filmer), id=JSON.stringify(F);let p=people.get(id);if(!p){if(people.size>11)people.delete(people.keys().next().value);p=follow(F);people.set(id,p);}return p;}
+  // Between two samples, but never through a cut.
+  const cutAt=(plan,a,t)=>{const q=clamp(t*HZ,0,n-1), i=Math.min(n-2,q|0);return plan.post[i]===plan.post[i+1]?mix(a[i],a[i+1],q-i):a[i];};
+  const wave=(t,a,b,c)=>.6*Math.sin(t*a+c)+.4*Math.sin(t*b+c*2.3);
+  function filmed(t,{look=[0,0],size=0,tall=false,calm=false,filmer}={}){
+    const plan=planFor(filmer), {who,gear}=plan, i=clamp(Math.floor(t*HZ),0,n-1), still=!!plan.still[i];
+    const ts=between(path.s,t), tx=between(path.x,t), ty=between(mid,t);let s=cutAt(plan,plan.s,t), x=cutAt(plan,plan.x,t), y=cutAt(plan,plan.y,t);
+    if(look[0]||look[1]){
+      const c=Math.cos(look[0]), k=Math.sin(look[0]), ds=s-ts, dx=x-tx, out=Math.hypot(ds,dx), up=y-course.height(s,x);
+      s=ts+ds*c-dx*k;x=tx+dx*c+ds*k;y=Math.max(course.height(s,x)+.4,course.height(s,x)+up+Math.sin(look[1])*out);
+    }
+    const wx=(s,x)=>course.centre(s)+x, eye=[wx(s,x),y,s], you=[wx(ts,tx),ty,ts], far=Math.max(1.2,Math.hypot(you[0]-eye[0],you[1]-eye[1],you[2]-eye[2]));
+    const share=who.fill*(tall?.78:1)*(1+.35*clamp(size+between(plan.size,t),-1,1));
+    let fov=2*Math.atan(2.3/(2*share*far))*180/Math.PI;
+    if(who.punch){const c=plan.calls.find(c=>t>c.off-.3&&t<c.land+.7);if(c)fov*=1-.3*ease((t-c.off+.05)/.18)*(1-ease((t-c.land-.1)/.5));} // a quick zoom in as you go
+    fov=clamp(fov,gear.tight,gear.wide+(tall?14:0));
+    const half=Math.tan(fov*Math.PI/360)*far, wide=half*(tall?.5:1), most=.34;
+    // They lose you a little, but never out of the picture.
+    let ox=wx(between(plan.as,t),between(plan.ax,t))-you[0], oy=between(plan.ay,t)-you[1], oz=between(plan.as,t)-ts;
+    const off=Math.hypot(ox,oz), kx=off>wide*most?wide*most/off:1;ox*=kx;oz*=kx;oy=clamp(oy,-half*most,half*most);
+    const to=[you[0]+ox,you[1]+oy-half*.08,you[2]+oz];let roll=0;
+    if(!calm){
+      const hand=who.shake*gear.shake*(still?.45:.5+.5*Math.min(1,Math.abs(between(path.s,t+.05)-between(path.s,t-.05))*10/18)), q=half*hand*.03;
+      to[0]+=q*wave(t,4.7,11.3,1);to[1]+=q*(wave(t,6.1,13.9,2)+.35*Math.sin(t*23+who.eye));
+      if(!still)eye[1]+=.03*hand*Math.sin(t*7.9);
+      // Their own landing goes through the arms into the picture, and so does the odd bump.
+      for(const [a,k] of plan.thumps)if(t>=a&&t<a+.9)to[1]-=half*.16*k*(.35+gear.shake*.65)*Math.exp(-(t-a)*6)*Math.sin((t-a)*21);
+      if(who.shake>1.2&&!still){const beat=1.9, k=Math.floor(t/beat), r=Math.abs(Math.sin(k*91.7)), a=t-(k+r*.6)*beat;if(a>0&&a<.5)to[r>.5?0:1]+=half*.05*who.shake*gear.shake*Math.exp(-a*8)*Math.sin(a*26);}
+      if(!gear.level)roll=hand*(.02*Math.sin(t*1.7+who.eye)+.008*Math.sin(t*5.3));
+    }
+    return {eye,at:to,fov,roll,post:plan.post[i],far};
+  }
+  /* What a filmer will do on this ride, for the editor. The path is in world metres, ten times a second. */
+  function filming(filmer){
+    const plan=planFor(filmer), wx=(s,x)=>course.centre(s)+x, spot=(t,s,x)=>{ // from trail metres to round you and away
+      const j=at(t), ds=s-path.s[j], dx=x-path.x[j], a=Math.atan2(dx,-ds)+W[j];return {ang:FILMER.turn(-a*180/Math.PI),dist:Math.hypot(ds,dx)};};
+    const out=[];for(let t=0,was=plan.post[0];t<=(n-1)/HZ+1e-6;t+=.1){const i=at(t);out.push({t:+t.toFixed(1),me:[wx(path.s[i],path.x[i]),path.s[i]],them:[wx(plan.s[i],plan.x[i]),plan.s[i]],still:!!plan.still[i],cut:plan.post[i]!==was});was=plan.post[i];}
+    return {tricks:plan.calls.map(({off,land,name,rail,do:how,why})=>({off,land,name,rail,do:how,why})),path:out,
+      at(t){const i=at(t);return {...spot(t,plan.s[i],plan.x[i]),high:plan.y[i]-course.height(plan.s[i],plan.x[i]),size:plan.size[i]};},
+      from:(t,x,z)=>spot(t,z,x-course.centre(z))};
+  }
   /* One picture. `look` is how far you dragged the camera round and up, `size` how big you are in it: -1 wide, 0 medium, 1 close. */
-  function shot(kind,t,{look=[0,0],size=0,tall=false,calm=false}={}){
+  function shot(kind,t,{look=[0,0],size=0,tall=false,calm=false,filmer}={}){
+    if(kind==='follow')return filmed(t,{look,size,tall,calm,filmer});
     const plan=plans[kind]||=kind==='side'?side():posts(kind==='long');
     const ts=between(path.s,t);let tx=between(aimX,t), ty=between(aimY,t), s,x,y,post=0,about=[ts,tx];
     if(plan.moving){s=between(plan.s,t);x=between(plan.x,t);y=between(plan.y,t);}
@@ -148,5 +295,5 @@ export function makeCrew(take,course){
     }
     return {eye,at:to,fov,roll,post,far};
   }
-  return {tricks,shot,end:take.me.time.at(-1)||0};
+  return {tricks,shot,filming,end:take.me.time.at(-1)||0};
 }
