@@ -97,7 +97,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/mountain.js` | How the mountain looks: snow, trees, peaks, lift, lodge. Everything is drawn in code, no image downloads. |
 | `public/world.js` | The 3D stage: camera, demos, snow spray, robots |
 | `public/hub.js`, `hub.css`, `clips.js` | App screens and on-device clips |
-| `public/gear.html`, `app.js`, `styles.css` | Gear page |
+| `public/gear.html`, `app.js`, `styles.css` | Ski setup and DIN calculator. In the app it is the second half of Gear (`/play#setup`); the wardrobe is the first (`/play#gear`, and `#wardrobe` from older links) |
 | `src/api.js` | Accounts: sign-in, saved data, public profiles |
 | `public/account.js`, `sync.js` | Sign-in screens, and joining changes from two devices |
 | `src/safety.js` | Reports, blocks and takedowns. Three signed-in people reporting a clip hides it until the owner decides. |
