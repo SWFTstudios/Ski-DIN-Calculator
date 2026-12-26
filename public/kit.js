@@ -19,7 +19,7 @@ export function join(parts, base = 'plastic') {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('stuff', new THREE.Float32BufferAttribute(made, 1)); g.setIndex(idx); return g;
 }
 // What each top is cut from.
-export const fabricOf = look => ({ hoodie: 'knit', knit: 'knit', flannel: 'canvas', sherpa: 'fleece' })[look.cut] || 'nylon';
+export const fabricOf = look => ({ hoodie: 'jersey', knit: 'knit', flannel: 'wool', sherpa: 'sherpa', shell: 'ripstop' })[look.cut] || 'nylon';
 export const put = (g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(sx, sy, sz)));
 // A sheet of points from f(u, v), both 0 to 1.
 export function sheet(nu, nv, f, flip) {

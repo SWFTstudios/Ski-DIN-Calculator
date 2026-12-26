@@ -208,7 +208,7 @@ vec3 marked(vec3 c){ float f=step(0.,vRest.z);vec2 q=vec2(vRest.x*(f*2.-1.)/.25+
   vec4 m=texture2D(mark,vec2((clamp(q.x,.004,.996)+1.-f)*.5,q.y));if(sleeve()>.4||vCloth<0.||!gl_FrontFacing||q.x<0.||q.x>1.||q.y<0.||q.y>1.)return c;
   return mix(c,pow(m.rgb/max(m.a,.01),vec3(2.2)),m.a); }
 vec3 topOf(){ vec3 c=jacket;float y=vRest.y;if(CUT(2.)&&y>.2)c=second;if(CUT(4.)&&!PRINT(4.)){ if(DRAPED_?(sleeve()>.5?vWear.x<.92:y>(vRest.z>0.?.192+abs(vRest.x)*.12:.215-abs(vRest.x)*.1)):y>.178)c=second; }
-  if(CUT(5.))c=plaid(c);if(CUT(6.)&&sleeve()<.4&&vRest.z>0.&&box(vec2(vRest.x-.052,y-.15),vec2(.03,.034),.004)<0.)c=mix(c*.42,second,.25);
+  if(CUT(5.))c=plaid(c);if(CUT(6.)&&!DRAPED_&&sleeve()<.4&&vRest.z>0.&&box(vec2(vRest.x-.052,y-.15),vec2(.03,.034),.004)<0.)c=mix(c*.42,second,.25);
   if(PRINT(1.))c=dye(jacket,second);if(PRINT(2.))c=bones(c);if(PRINT(3.))c=cow(c);if(PRINT(4.))c=block(jacket,second);if(PRINT(5.))c=crew(c);
   c=marked(c);
   if(under.a>.5){ if(sleeve()>.4){ if(vWear.x>.62)c=second;if(vWear.x>.68)c=under.rgb; }else if(y>HOODED)c=under.rgb; } // a tee, worn over a hoodie
@@ -227,7 +227,7 @@ vec3 shotOf(vec3 c){ vec3 f=texture2D(shotA,vShot).rgb;
 #endif
 }`;
 // What each top and pair of pants is woven from: patches in stuff.js.
-const WOVEN = { hoodie: 'knit', shell: 'nylon', anorak: 'nylon', puffer: 'nylon', flannel: 'canvas', sherpa: 'fleece', knit: 'knit' }, WOVEN_LEG = { denim: 'denim', stripe: 'knit', work: 'canvas', camo: 'canvas', cargo: 'canvas', sherpa: 'fleece' };
+const WOVEN = { hoodie: 'jersey', shell: 'ripstop', anorak: 'nylon', puffer: 'nylon', flannel: 'wool', sherpa: 'sherpa', knit: 'knit' }, WOVEN_LEG = { denim: 'denim', stripe: 'jersey', work: 'canvas', camo: 'canvas', cargo: 'ripstop', bibs: 'canvas', sherpa: 'sherpa' };
 // The fabric's name in flow.js, which knows how it moves. Padding moves like padding whatever the outside is woven from.
 export const clothOf = (look, low) => low ? WOVEN_LEG[look.legs] || 'nylon' : look.cut === 'puffer' ? 'padded' : WOVEN[look.cut] || 'nylon';
 export function clothe(look, skin, region, air, within, cling, fall, tuck, draped, feel) {

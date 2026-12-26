@@ -1,7 +1,6 @@
 /* A whole mountain with no edges: real ground, real tree cover, and every trail, link and lift where it really is. No graphics in here.
    s and x lie on a straight map: s runs the way the mountain mostly falls and x to the left of it. A trail can point any way across that map, so
-   a rider carries `base`, the way down from where they are, and steers to either side of it. On a trail that is along the trail, in the trees
-   it is straight down the hill. The data comes from tools/roam.py. */
+   a rider carries `base`, the way they have been going, which the camera looks along. It follows the rider and never the trail. The data comes from tools/roam.py. */
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const mix=(a,b,t)=>a+(b-a)*t;
 const round=a=>a-2*Math.PI*Math.round(a/(2*Math.PI));
@@ -153,6 +152,8 @@ export function openCourse(run,d,{survey,jump,bump,rail}){
     c=back(c,s);c=-back(-c,length-s);e=back(e,x+side);e=-back(-e,side-x);
     return going+round(Math.atan2(e,c)-going);
   };
+  // Straight down the hill from here, whatever trails there are. Null where it is close to flat.
+  const fall=(s,x)=>{const g=9, a=ground(s+g,x)-ground(s-g,x), b=ground(s,x+g)-ground(s,x-g);return Math.hypot(a,b)/2/g>.07?Math.atan2(-b,-a):null;};
   /* The rest of the game asks about a place by `s` alone: how steep, how high. Here that means along `base` from the rider it was last asked for. */
   let me={s:0,x:0,base:0,c:1,n:0};
   const at=p=>{const base=p.base||0;me={s:p.s,x:p.x,base,c:Math.cos(base),n:Math.sin(base)};}, base=s=>{const u=s-me.s;return ground(me.s+u*me.c,me.x+u*me.n);};
@@ -164,7 +165,7 @@ export function openCourse(run,d,{survey,jump,bump,rail}){
   const m=d.map, onMap=(s,x)=>{const [a,b]=m.down;return [m.origin[0]+s*a-x*b,m.tall-(m.origin[1]+s*b+x*a)];};
   return {open:true,real:true,decor:run.decor,length,finish:length+1e3,wide:side,legs:[],features:jibs,rails:jibs,jibsAt,pipes:[],roughness:()=>.55,
     at,here:()=>me,base,pitch:s=>(base(s+.4)-base(s-.4))/.8,centre:()=>0,bend:()=>Math.tan(me.base),turned:()=>me.base,curve:()=>0,half:()=>side,
-    span:[RIM,length-RIM],room:(s,x)=>clamp(x,RIM-side,side-RIM),height,ground,snow:soft,railY:(f,s)=>f.steel(s),woods,near,down,tree,block,kicker,lump,trails,lifts,hits,spots,start,onMap,
+    span:[RIM,length-RIM],room:(s,x)=>clamp(x,RIM-side,side-RIM),height,ground,snow:soft,railY:(f,s)=>f.steel(s),woods,near,down,fall,tree,block,kicker,lump,trails,lifts,hits,spots,start,onMap,
     // `on` is the trail you were on: where two meet you stay on it until you really leave it.
     onTrail:(s,x,on=-1)=>{const n=near(s,x);if(!n||n.edge>=0)return null;return trails[on]&&n.t.n!==on&&near(s,x,null,false,on)?.edge<3?trails[on]:n.t.title?n.t:null;},
     around:(s,x,far)=>{const out=[], i=Math.floor(s/CELL), j=Math.floor((x+side)/CELL), m=Math.ceil(far/CELL);for(let a=-m;a<=m;a++)for(let b=-m;b<=m;b++){const o=tree(i+a,j+b);if(o)out.push(o);}for(const o of posts.get(key(s,x))||NONE)out.push(o);return out;},
