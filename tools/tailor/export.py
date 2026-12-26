@@ -3,8 +3,19 @@ OUT=os.path.abspath('out') # Blender needs a full path
 
 import drape as D, garment as G, numpy as np, json, sys
 SC=32767/.72
+def soften(r,times=60):
+    """Shares the pull of the arm out over a wider band round the armhole, so the cloth there bends in a round fold and not a sharp tuck. The draped shape stays the same."""
+    import scipy.sparse as S
+    q=r['q']; n=len(r['v']); a=np.concatenate([q[:,i] for i in range(4)]); b=np.concatenate([q[:,(i+1)%4] for i in range(4)]); on=a!=b; a,b=a[on],b[on]
+    A=S.coo_matrix((np.ones(2*len(a)),(np.r_[a,b],np.r_[b,a])),(n,n)).tocsr(); A.data[:]=1; A=S.diags(1/np.maximum(A.sum(1).A1 if hasattr(A.sum(1),'A1') else np.asarray(A.sum(1)).ravel(),1))@A
+    W=r['W'].copy(); arm=W[:,6:10].sum(1); near=4*arm*(1-arm); X=W.copy()
+    for _ in range(times): X=.5*X+.5*(A@X); near=np.maximum(near,.5*near+.5*(A@near))
+    k=np.clip(near*1.6,0,1)[:,None]; W=W*(1-k)+X*k; o=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,o,1); w/=w.sum(1,keepdims=True); W=G.full(o,w)
+    def undo(p,m): M=np.einsum('nb,bij->nij',W,m); return np.einsum('nij,nj->ni',np.linalg.inv(M),np.c_[p,np.ones(n)])[:,:3]
+    r=dict(r); r.update(W=W,o=o,w=w,rest=undo(r['stand'],r['m'][0]),bent=undo(r['deep'],r['m'][1])); return r
 def pack(r,kind,P,ao,ao2,uv,hidden=None):
     """r: the game's points only. A point on a pattern edge is stored once for each piece it belongs to."""
+    if kind=='top': r=soften(r)
     q=r['q']; keep=np.ones(len(r['v']),bool) if hidden is None else ~hidden; fi=np.nonzero(keep[q].any(1))[0]; q=q[fi]; uv=uv[fi]; key={}; u=[]; at=[]; tri=[]; pos=r['stand']
     def corner(v,t):
         k=(int(v),*(np.round(t*4096).astype(int)))
