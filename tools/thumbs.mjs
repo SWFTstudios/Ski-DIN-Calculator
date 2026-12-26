@@ -22,7 +22,7 @@ const kioskShot = ([id, o]) => { const top = o.slot === 'top', look = W.dress({ 
   return { o: look, ...(top ? { ty: 1.17, d: 2.1, up: .1, a: o.back ? 3.3 : .25 } : o.type === 'cap' ? { ...HEAD, dy: .05, d: 1.12, a: 2.7 } : o.slot === 'hat' ? { ...HEAD, dy: .05, d: .95, a: .2 } : { ty: 1.23, d: 1.5, up: .05, a: .3 }) }; };
 const SHOTS = KIOSK ? Object.entries(KIOSK.items).map(kioskShot) : W.PICTURES.map(shot);
 const page = `<body style="margin:0"><canvas id=c></canvas><script type=module>
-import * as THREE from '/vendor/three-0.170.0.module.min.js';import{makeRider}from'/rider.js';import{fetchCloth}from'/tailor.js';import{fetchPrints}from'/kioskprint.js';await fetchCloth();await fetchPrints();
+import * as THREE from '/vendor/three-0.170.0.module.min.js';import{makeRider}from'/rider.js';import{fetchCloth}from'/tailor.js';import{fetchFabrics}from'/stuff.js';import{fetchPrints}from'/kioskprint.js';await fetchCloth();await fetchFabrics();await fetchPrints();
 const S=${SIZE},X=2,shots=${JSON.stringify(SHOTS)},rows=Math.ceil(shots.length/8),gl=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});gl.setSize(S*X,S*X);gl.shadowMap.enabled=true;
 const sheet=k=>{const e=document.createElement('canvas');e.width=S*8*k;e.height=S*rows*k;const g=e.getContext('2d');g.imageSmoothingQuality='high';return[e,g]},[small,sg]=sheet(1),[large,lg]=sheet(X);
 const s=new THREE.Scene();s.background=new THREE.Color('#b9cbe0');s.add(new THREE.HemisphereLight('#c3dbff','#aebfe0',2.15));
