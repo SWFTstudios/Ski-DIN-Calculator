@@ -247,7 +247,7 @@ export function makeRider(o) {
   /* The body itself. `o.base` leaves the clothes off and shows it in its base layer, to look at the shape. */
   const rolled = { value: new THREE.Vector2() }; let flesh = null, frame = null;
   if (fleshed) {
-    const geo = worn(cutBody(H, g, o.base ? {} : { top: 1, sleeve: tee ? SLEEVE : 2.4, open: topCut === 'shirt' || topCut === 'tee' }, o.lite)), own = frame = draped ? skeleton : new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
+    const geo = worn(cutBody(H, g, o.base ? {} : { top: 1, sleeve: tee ? SLEEVE : 2.4, open: topCut === 'shirt' }, o.lite)), own = frame = draped ? skeleton : new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
     if (o.base) body.traverse(m => { if (m.isSkinnedMesh) m.visible = false; });
     flesh = new THREE.SkinnedMesh(geo, mats.flesh = bodyOf(C, { turn: rolled, within, elbow: { value: new THREE.Vector2(R.sh * 1.12 + Math.sin(.85) * L.up, L.sho - Math.cos(.85) * L.up) } })); geos.push(geo); flesh.frustumCulled = false; body.add(flesh); flesh.bind(own, new THREE.Matrix4());
   }
