@@ -77,7 +77,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         const lip = new THREE.Mesh(new THREE.BoxGeometry(.07, .05, len), blue), [x, y] = pipeAt(top); lip.position.set(s * x, y, 14); g.add(new THREE.Mesh(tinted(p, .8), powder), lip); } }
     if (m.k) g.scale.set(Math.sqrt(m.k), m.k, m.k); hill.add(g); return g;
   }
-  const scenery = c => c.open ? makeRoam(c) : makeMountain(c); let mountain = scenery(course); scene.add(mountain.group); scene.fog.far = mountain.see;
+  const scenery = c => c.open ? makeRoam(c) : makeMountain(c); let mountain = scenery(course); scene.add(mountain.group); scene.fog.far = mountain.see; cam.far = Math.max(900, mountain.see);
 
   /* snow spray and soft shadows */
   const PN = 1600, pp = new Float32Array(PN * 3).fill(-99), pv = Array.from({ length: PN }, () => [0, 0, 0, 0]), pgm = new THREE.BufferGeometry(); pgm.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const puff = new THREE.Points(pgm, new THREE.PointsMaterial({ map: flake(), color: '#ffffff', size: .3, transparent: true, opacity: .62, depthWrite: false }));
@@ -210,7 +210,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
      name, and the hill ahead becomes that trail. Everything up to there is the same, so your speed, points and recording go on. */
   const ASK=170;
   function goMountain(name,made){
-    where=name;turn=null;turns=turnsOf(name);const shown=mountain.group.visible;mountain.dispose();course=made||makeCourse(wayOf(name));mountain=scenery(course);mountain.group.visible=shown;scene.add(mountain.group);scene.fog.far=mountain.see;
+    where=name;turn=null;turns=turnsOf(name);const shown=mountain.group.visible;mountain.dispose();course=made||makeCourse(wayOf(name));mountain=scenery(course);mountain.group.visible=shown;scene.add(mountain.group);scene.fog.far=mountain.see;cam.far=Math.max(900,mountain.see);cam.updateProjectionMatrix();
   }
   /* In free roam the lifts run. Stop where one loads and you can ride it up: it asks the same way a turn-off does. */
   let boarding=0, stood=null; // the lift you are getting on, and where you last dropped in
