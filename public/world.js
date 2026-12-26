@@ -460,7 +460,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     drift(dt);
     hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = clouds.points.visible = !hill.visible; trenches.forEach(t => t.show(!hill.visible)); far.position.copy(cam.position); far.rotation.y = 0;
     if (!still || f) { if (dressedAt !== clock || !selfView()) me.cloth(dt); if (!stuck) me.stick(dt, mode === 'ride' ? snowAt : null); stuck = false; if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r.root.visible && b.r.cloth(dt)); }
-    me.helmetArms(cam);
+
     sky(); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead));
     solid.follow(mountain.group, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].firs : 0); RICH.fine.value = STEPS[step].rich ? 1 : 0;
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
