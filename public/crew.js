@@ -228,7 +228,7 @@ export function makeCrew(take,course){
   // Between two samples, but never through a cut.
   const cutAt=(plan,a,t)=>{const q=clamp(t*HZ,0,n-1), i=Math.min(n-2,q|0);return plan.post[i]===plan.post[i+1]?mix(a[i],a[i+1],q-i):a[i];};
   const wave=(t,a,b,c)=>.6*Math.sin(t*a+c)+.4*Math.sin(t*b+c*2.3);
-  function filmed(t,{look=[0,0],size=0,tall=false,calm=false,filmer}={}){
+  function filmed(t,{look=[0,0],size=0,tall=false,calm=false,much=calm?0:1,filmer}={}){
     const plan=planFor(filmer), {who,gear}=plan, i=clamp(Math.floor(t*HZ),0,n-1), still=!!plan.still[i];
     const ts=between(path.s,t), tx=between(path.x,t), ty=between(mid,t);let s=cutAt(plan,plan.s,t), x=cutAt(plan,plan.x,t), y=cutAt(plan,plan.y,t);
     if(look[0]||look[1]){
@@ -245,13 +245,13 @@ export function makeCrew(take,course){
     let ox=wx(between(plan.as,t),between(plan.ax,t))-you[0], oy=between(plan.ay,t)-you[1], oz=between(plan.as,t)-ts;
     const off=Math.hypot(ox,oz), kx=off>wide*most?wide*most/off:1;ox*=kx;oz*=kx;oy=clamp(oy,-half*most,half*most);
     const to=[you[0]+ox,you[1]+oy-half*.08,you[2]+oz];let roll=0;
-    if(!calm){
-      const hand=who.shake*gear.shake*(still?.45:.5+.5*Math.min(1,Math.abs(between(path.s,t+.05)-between(path.s,t-.05))*10/18)), q=half*hand*.03;
+    if(much>0){
+      const hand=much*who.shake*gear.shake*(still?.45:.5+.5*Math.min(1,Math.abs(between(path.s,t+.05)-between(path.s,t-.05))*10/18)), q=half*hand*.03;
       to[0]+=q*wave(t,4.7,11.3,1);to[1]+=q*(wave(t,6.1,13.9,2)+.35*Math.sin(t*23+who.eye));
       if(!still)eye[1]+=.03*hand*Math.sin(t*7.9);
       // Their own landing goes through the arms into the picture, and so does the odd bump.
-      for(const [a,k] of plan.thumps)if(t>=a&&t<a+.9)to[1]-=half*.16*k*(.35+gear.shake*.65)*Math.exp(-(t-a)*6)*Math.sin((t-a)*21);
-      if(who.shake>1.2&&!still){const beat=1.9, k=Math.floor(t/beat), r=Math.abs(Math.sin(k*91.7)), a=t-(k+r*.6)*beat;if(a>0&&a<.5)to[r>.5?0:1]+=half*.05*who.shake*gear.shake*Math.exp(-a*8)*Math.sin(a*26);}
+      for(const [a,k] of plan.thumps)if(t>=a&&t<a+.9)to[1]-=much*half*.16*k*(.35+gear.shake*.65)*Math.exp(-(t-a)*6)*Math.sin((t-a)*21);
+      if(who.shake>1.2&&!still){const beat=1.9, k=Math.floor(t/beat), r=Math.abs(Math.sin(k*91.7)), a=t-(k+r*.6)*beat;if(a>0&&a<.5)to[r>.5?0:1]+=much*half*.05*who.shake*gear.shake*Math.exp(-a*8)*Math.sin(a*26);}
       if(!gear.level)roll=hand*(.02*Math.sin(t*1.7+who.eye)+.008*Math.sin(t*5.3));
     }
     return {eye,at:to,fov,roll,post:plan.post[i],far};
@@ -266,8 +266,8 @@ export function makeCrew(take,course){
       from:(t,x,z)=>spot(t,z,x-course.centre(z))};
   }
   /* One picture. `look` is how far you dragged the camera round and up, `size` how big you are in it: -1 wide, 0 medium, 1 close. */
-  function shot(kind,t,{look=[0,0],size=0,tall=false,calm=false,filmer}={}){
-    if(kind==='follow')return filmed(t,{look,size,tall,calm,filmer});
+  function shot(kind,t,{look=[0,0],size=0,tall=false,calm=false,much=calm?0:1,filmer}={}){
+    if(kind==='follow')return filmed(t,{look,size,tall,much,filmer});
     const plan=plans[kind]||=kind==='side'?side():posts(kind==='long');
     const ts=between(path.s,t);let tx=between(aimX,t), ty=between(aimY,t), s,x,y,post=0,about=[ts,tx];
     if(plan.moving){s=between(plan.s,t);x=between(plan.x,t);y=between(plan.y,t);}
@@ -287,10 +287,10 @@ export function makeCrew(take,course){
     // A little high in the frame, with the snow you are going to land on below.
     to[1]-=half*.12;
     let roll=0;
-    if(!calm){ // held by hand
-      const w=plan.moving?1:.45;
+    if(much>0){ // held by hand
+      const w=much*(plan.moving?1:.45);
       to[0]+=half*w*(.02*Math.sin(t*5.1)+.011*Math.sin(t*11.3+1));to[1]+=half*w*(.02*Math.sin(t*6.3+2)+.012*Math.sin(t*13.7));
-      if(plan.moving)eye[1]+=.02*Math.sin(t*7.9);
+      if(plan.moving)eye[1]+=much*.02*Math.sin(t*7.9);
       roll=w*(.012*Math.sin(t*2.3)+.006*Math.sin(t*5.9+.7));
     }
     return {eye,at:to,fov,roll,post,far};
