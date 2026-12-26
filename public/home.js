@@ -69,6 +69,45 @@ function fly(){
 }
 kmh.oninput=fly;kmh.value=J.runs.findIndex(r=>r.far>J.table&&r.fall<1.7);fly();
 
+/* The athlete beside the model. Both are tall pictures like the lessons, with the joints of every moment in homecoach.js. */
+const K=HOMECOACH, both=$('both'), views=[['mine','athlete','#ff6b4a'],['ours','model','#ceff29']].map(([id,who,color])=>({g:$(id).getContext('2d'),out:$(id+'Knee'),who,color,s:null}));let marked=true;
+function body(v,{two:j,knee}){
+  const c=v.g,at=k=>[j[k][0]*6,j[k][1]*6.4],go=(...ks)=>{c.beginPath();ks.forEach((k,i)=>c[i?'lineTo':'moveTo'](...at(k)));c.stroke();};
+  c.lineJoin=c.lineCap='round';for(const [color,wide] of [['#0b0e0f',11],[v.color,5]]){c.strokeStyle=color;c.lineWidth=wide;go('head','neck');go('elbowR','shR','neck','shL','elbowL');go('footR','kneeR','hipR','neck','hipL','kneeL','footL');go('hipL','hipR');}
+  c.fillStyle='#0b0e0f';c.strokeStyle=v.color;c.lineWidth=4;for(const k of ['kneeL','kneeR','hipL','hipR','shL','shR']){c.beginPath();c.arc(...at(k),7,0,7);c.fill();c.stroke();}
+  const x=Math.min(...['kneeL','kneeR'].map(k=>at(k)[0]))-104,y=(at('kneeL')[1]+at('kneeR')[1])/2;c.fillStyle='#0b0e0f';c.fillRect(x,y-27,84,52);c.fillStyle=v.color;c.font='italic 800 40px "Barlow Condensed","Arial Narrow",sans-serif';c.textAlign='center';c.fillText(knee+'°',x+44,y+13);
+}
+function match(){
+  const i=+both.value,[me,us]=views.map(v=>K[v.who][i]),gap=me.knee-us.knee,part=i<5?0:i<15?1:i<19?2:3;fill(both);
+  for(const v of views){const s=v.s;if(s?.complete&&s.naturalWidth){const h=s.naturalHeight/24;v.g.drawImage(s,0,i*h,s.naturalWidth,h,0,0,600,640);if(marked)body(v,K[v.who][i]);}v.out.textContent=`Knees at ${K[v.who][i].knee}°`;}
+  $('when').textContent=['Takeoff','In the air','Reaching for the snow','Landing'][part];
+  $('gap').textContent=Math.abs(gap)<10?'Right with the model.':`Knees ${Math.abs(gap)}° ${gap>0?'straighter':'deeper'}.`;
+  $('note').textContent=Math.abs(gap)<10?['The legs match here. Move along to see where they part ways.','Same tuck, same grab. This part of the trick is already there.','Both riders stretch their legs to meet the snow.','Matched again.'][part]:
+    ['The model sinks before the lip, then stands up through it. The athlete rolls in tall, so there’s less left to pop with.','The shapes are close, but the athlete opens up a little more than the model.','The athlete gets long early. Arrive with some bend in hand.','The model keeps sinking to soak up the landing. The athlete stays tall, so the legs take it as a jolt. Bend more, and for longer.'][part];
+  both.setAttribute('aria-valuetext',$('when').textContent+'. '+$('gap').textContent);
+}
+both.oninput=match;$('lines').onclick=e=>{marked=!marked;e.target.textContent=marked?'Hide the lines':'Show the lines';e.target.setAttribute('aria-pressed',marked);match();};match();document.fonts?.ready.then(match);
+new IntersectionObserver((e,o)=>{if(!e[0].isIntersecting)return;o.disconnect();for(const v of views){v.s=new Image();v.s.onload=match;v.s.src=`/media/coach-${v.who}.webp`;}},{rootMargin:'600px'}).observe($('train'));
+
+/* The measured rider. Solid labels are in the game, dashed ones are to come. */
+const FIT={ski:{now:'Height and weight, ski length, width and mount point, boot sole length, and a DIN setting from the standard charts.',next:'The exact boots and bindings you ride, down to how they flex.'},
+  board:{now:'Height and weight, board length, and which foot leads.',next:'Your bindings, the angle of each foot and the width between them.'}};
+function measure(kind){
+  const j=K['fit-'+kind].two,p=k=>[j[k][0]*9,j[k][1]*11],out=[],eye=p('head')[1]-8,mid=k=>[(p(k+'L')[0]+p(k+'R')[0])/2,(p(k+'L')[1]+p(k+'R')[1])/2],feet=mid('foot'),head=p('head');
+  const tag=(x,y,text,next)=>{const w=text.length*13.5+34;out.push(`<g class="${next?'n':''}"><rect x="${x}" y="${y-24}" width="${w}" height="48" rx="4"/><text x="${x+w/2}" y="${y+11}" text-anchor="middle">${text}</text></g>`);},line=(x1,y1,x2,y2,next)=>out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${next?'next':''}"/>`);
+  const top=head[1]-62,low=feet[1]+52,x=172;line(x,top,x,low);line(x-22,top,x+22,top);line(x-22,low,x+22,low);tag(x-72,(top+low)/2,'Height');
+  line(head[0]+44,eye,630,eye,true);tag(630,eye,'Eye line',true);
+  const hip=mid('hip');line(hip[0]+70,hip[1]+30,630,hip[1]+30);tag(630,hip[1]+30,'Weight');
+  const boot=p('footL')[0]>p('footR')[0]?p('footL'):p('footR');line(boot[0]+20,boot[1],630,boot[1]-10,true);tag(630,boot[1]-10,kind==='ski'?'Boots':'Foot angles',true);
+  line(feet[0],feet[1]+70,feet[0],low+130);tag(feet[0]-(kind==='ski'?104:98),low+150,kind==='ski'?'Skis and DIN':'Board length');
+  $('tape').innerHTML=out.join('');$('fitPic').src=`/media/fit-${kind}.webp`;$('fitNow').textContent=FIT[kind].now;$('fitNext').textContent=FIT[kind].next;document.querySelectorAll('[data-fit]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fit===kind));
+}
+document.querySelectorAll('[data-fit]').forEach(b=>b.onclick=()=>measure(b.dataset.fit));measure('ski');
+
+/* The same jump from five eye heights. The other four pictures load when the slider is close. */
+const TALL=[145,160,175,190,205], up=$('tall'), look=()=>{const cm=TALL[up.value];fill(up);$('sight').src=`/media/eyes-${cm}.webp`;$('tallOut').textContent=cm+' cm';up.setAttribute('aria-valuetext',cm+' centimetres');};
+up.oninput=look;look();new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();TALL.forEach(cm=>{new Image().src=`/media/eyes-${cm}.webp`;});}},{rootMargin:'300px'}).observe($('pov'));
+
 /* The hills, one metre to one unit both ways. */
 const map=$('map'), NS='http://www.w3.org/2000/svg', H=HOMEDATA.hills;
 const el=(tag,o)=>{const e=document.createElementNS(NS,tag);for(const k in o)e.setAttribute(k,o[k]);map.append(e);return e;};
