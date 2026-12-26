@@ -5,7 +5,7 @@ import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {pieceAt,throwFor,throwSki,yardSale,tickThrows,guessDin} from './yard.js';
 import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,sit,crawl,hop,NEARBY,stopAngle,wield,depthOf} from './freeride.js';
-import {VIEWS,makeLook,makeFollower,makeHand,strength,carried,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
+import {makeRest,VIEWS,makeLook,makeFollower,makeHand,strength,carried,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,aimSelf,aimCell,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCrew,CREW as POSTED} from './crew.js';
 const CREW=[...POSTED,'follow'];
@@ -517,6 +517,11 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     waited+=real;const n=Math.floor((waited+.002)*fps);if(n>0){waited=Math.max(0,waited-n/fps);draw(n/fps);}
   }
   let waited=0;
+  /* Paused, the hill stays alive behind the menu: hanging snow and loose cloth move very slowly and the camera drifts round you. Thirty pictures
+     a second are plenty for that, and after two minutes with nobody there it stops, to spare the battery. */
+  const LINGER=.12, AWAY=120;let rest=null, resting=0;
+  const alive=()=>rest&&!running&&!still&&!(calm??reduced.matches)&&rest.idle<AWAY;
+  const linger=()=>{if(!resting&&alive())resting=requestAnimationFrame(now=>{resting=0;if(!alive())return;const real=(now-last)/1000;if(real>.03){last=now;draw(Math.min(.05,Math.max(0,real)));}linger();});};
   // What there is to hear from here: the snow, the lift on one side, the snow guns on the other, and whoever rides past.
   let slowed=1, partyOn=true;
   function listen(f,span,dt,p=P,turned=false,inside=view==='eye'||view==='action'&&fromInside(action)){
@@ -560,7 +565,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); prints.show(true); far.position.copy(c.position); sky(); snowing(c, dt, canvas.clientHeight / (split.count > 2 ? 2 : 1)); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); RICH.near.value = 0; } });
   // One picture, `real` seconds after the last one. Saving a video calls this directly, as fast as the device can draw.
   function draw(real) {
-    let stuck = false, dressedAt = -1; const span = real; let dt = real * speed; const f = reel?.on.step(real); if (f && reel.parts) cutTo(f); if (f) dt = real = f.dt; clock += dt;
+    let stuck = false, dressedAt = -1; const span = real; let dt = real * speed * (rest ? LINGER : 1); const f = reel?.on.step(real); if (f && reel.parts) cutTo(f); if (f) dt = real = f.dt; clock += dt;
     if (!me) return; haunts.show(mode === 'ride' && !reel && !split.on && !solo); plant();
     if (split.on && mode === 'ride' && !reel) { empty(); friends.forEach(f => { if (f.el) f.el.hidden = true; }); atTown(running && !still ? dt : 0, me.root.position); split.draw(real, running && !still ? dt : 0); pace(); return; }
     const tall = cam.aspect < .8, steady=calm??reduced.matches;
@@ -578,7 +583,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       const up=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0; lastAir+=(up-lastAir)*(1-Math.exp(-real*5));
       course.at?.(P); const x=me.root.position.x; let fov;
       if(handView()&&!still){me.cloth(dt, outside);dressedAt=clock;} // the camera is in your hand, so the arm has to be where it will be drawn
-      if(view==='eye'){firstPerson(cam,me,P,course,gaze,mem,real,steady,much);fov=(tall?96:80)+Math.min(1,P.v/24)*6;}
+      if(rest){fov=rest.step(cam,me.root.position,me.H,P,course,mountain.ground,real,tall,steady);listen(null,1,dt,{...P,v:0,vy:0,rail:null,surface:'snow',edge:0,brake:0,slash:0,skid:0,pivotTurn:0,down:0,hop:0,fix:null},true,false);}
+      else if(view==='eye'){firstPerson(cam,me,P,course,gaze,mem,real,steady,much);fov=(tall?96:80)+Math.min(1,P.v/24)*6;}
       else if(view==='action'){aimAction(cam,me,P,course,action,actionMem,mem,gaze,running||f?dt:0,{cut:snap,calm:steady,ground:mountain.ground,much:set});fov=cam.fov;}
       else if(selfView()){aimSelf(cam,me.stick(dt,snowAt),me,P,course,self||{},selfMem,dt,{cut:snap,much:set});fov=cam.fov;stuck=true;}
       else if(cellView()&&cell){aimCell(cam,me.stick(dt,snowAt),me,P,course,cell,cellMem,mem,gaze,dt,{cut:snap,much});fov=cam.fov;stuck=true;}
@@ -694,7 +700,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const once = () => { if (quiet) return; last = performance.now(); const r = running; running = false; frame(last); running = r; };
   tune(); new ResizeObserver(size).observe(canvas);
   /* Drag turns the camera, with a mouse or a finger. Only the finger that started a drag moves it, so both thumbs can stay on the pads. */
-  const eyeish = () => view === 'eye' || view === 'action' && fromInside(action); let px = null, py = 0, finger = null; canvas.addEventListener('pointerdown', e => { if (finger !== null) return; finger = e.pointerId; px = e.clientX; py = e.clientY; orbit.drag = true; /* a rub along the top edge wipes the goggles and leaves the camera alone */ rubbing = watery && wear && firstView() && !split.on && !reel && running && py - canvas.getBoundingClientRect().top < canvas.clientHeight * .18 ? LINK.rub(() => wet.rub()) : null; canvas.setPointerCapture(e.pointerId); });
+  const eyeish = () => view === 'eye' || view === 'action' && fromInside(action); let px = null, py = 0, finger = null, rubbing = null; canvas.addEventListener('pointerdown', e => { if (finger !== null) return; finger = e.pointerId; px = e.clientX; py = e.clientY; orbit.drag = true; /* a rub along the top edge wipes the goggles and leaves the camera alone */ rubbing = watery && wear && firstView() && !split.on && !reel && running && py - canvas.getBoundingClientRect().top < canvas.clientHeight * .18 ? LINK.rub(() => wet.rub()) : null; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (e.pointerId !== finger) return; const dx = e.clientX - px; if (rubbing) { rubbing(dx, e.timeStamp); px = e.clientX; py = e.clientY; return; } if (mode !== 'ride') { const dy = e.clientY - py;
     if(demo?.eye){
       demo.lookX=THREE.MathUtils.clamp(demo.lookX-dx*.006,-1.35,1.35);
@@ -711,9 +717,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => canvas.addEventListener(n, e => { if (e.pointerId !== finger) return; finger = px = null; orbit.drag = gaze.drag = false; }));
 
   const api = {
-    view(v) { if (VIEWS.includes(v) && v !== view) { view = v; gaze.a = gaze.e = 0; snap = true; lens(); if (!running && me) once(); } return view; },
+    view(v) { if (rest) { if (VIEWS.includes(v)) rest.was = v; return rest.was; } if (VIEWS.includes(v) && v !== view) { view = v; gaze.a = gaze.e = 0; snap = true; lens(); if (!running && me) once(); } return view; },
     // The whole camera choice as one plain object, to save with a clip or put back.
-    shot(o) { if (o) { if (o.action) this.action(o.action); if (o.view) this.view(o.view); } return { view, action: { ...action } }; },
+    shot(o) { if (o) { if (o.action) this.action(o.action); if (o.view) this.view(o.view); } return { view: rest?.was || view, action: { ...action } }; },
     action(o) { if (o) { action = ACTIONCAM.clean(o); snap = true; lens(); if (!running && me && view === 'action') once(); } return { ...action }; },
     // Start or stop recording the line. What was recorded goes to `taped`, or nothing if it was too short to keep.
     record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) tape = makeTape({ run: where, rider: structuredClone(me.o), air: { ...air, at: Date.now() / 1000 }, ...P.startLine==='Marker'&&{again:true} }, bots.length); return 0; },
@@ -731,7 +737,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     tricksIn(take){return take.run===where?makeCrew(take,course).tricks.map(({off,land,best,rail,name})=>({off,land,best,rail,name})):[];},
     comparison(){return ghost?.model.root.visible?ghost.state:null;},
     film(take, on) {
-      compare(null);
+      this.rest(false); compare(null);
       if (!take) {
         if (!reel) return; const { live, was, set } = reel; reel = self = reelAir = null; forced = worn = null; action = set;
         bots.forEach((b, i) => { b.p = live.bots[i]; }); if (where !== live.run) this.setRun(live.run); else { Object.assign(P, live.P); P.runners = live.P.runners; mountain.build(P.s - 60, P.s + 130); }
@@ -744,6 +750,16 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       reel = { live, was, set, on, parts, seats: new Map(), t: 0 }; thread(x); settle(false); size();
       return parts ? parts.flatMap(p => p.tricks.map(k => ({ ...k, off: k.off + p.base, land: k.land + p.base, best: k.best + p.base }))) : reel.crew.tricks;
     },
+    /* Hold the moment and let the camera drift round it, or stop. {x, y} is where the rider should be, off the middle. */
+    rest(o) {
+      if (!o) { if (!rest) return; cancelAnimationFrame(resting); resting = 0; view = rest.was; rest = null; cam.clearViewOffset(); gaze.a = gaze.e = 0; lens(); snap = true; if (!running && me && mode === 'ride') once(); return; }
+      if (mode !== 'ride' || reel || split.on || !me) return;
+      if (!rest) { rest = makeRest(); rest.was = view; view = 'mid'; lens(); rest.begin(cam, me.root.position, P, course); }
+      rest.x = o.x || 0; rest.y = o.y || 0; if (alive()) linger(); else once();
+    },
+    orbit(dx, dy, zoom = 0) { if (!rest) return; if (zoom) rest.zoom(zoom); else rest.turn(dx, dy); if (alive()) linger(); else once(); },
+    // The picture on the stage right now, as a file.
+    photo() { once(); return new Promise(done => canvas.toBlob(done, 'image/jpeg', .93)); },
     shoot(seconds) { draw(seconds); return cut; }, size(w, h) { forced = w ? [w, h] : null; size(); },
     look(x, y) { gaze.x = x; gaze.y = y; },
     // The camera pad on a phone: a small pad for a big picture, so a slide goes further than on the picture itself.
