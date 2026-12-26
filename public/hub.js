@@ -765,7 +765,7 @@ $('v-me').addEventListener('click', e => { if (e.target.closest('#fullHow')) ope
 let fitting = false, tuning = false, rail = 'kit';
 // The title and the switch are the same on both halves and never move; only what is under them changes.
 const gearTop = on => `<div class="row gearTop"><h1>Gear</h1><nav class="gearTabs" aria-label="Gear">${[['gear', 'Wardrobe'], ['setup', 'Ski setup']].map(([k, n]) => `<a href="#${k}"${k === on ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav></div>`;
-const RAILS = { kit: 'Skins', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras', camera: '360° camera' }, ALSO = { face: ['head', 'face', 'eyes'] };
+const RAILS = { kit: 'Skins', body: 'Body', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras', camera: '360° camera' }, ALSO = { face: ['head', 'face', 'eyes'] };
 const picture = id => { const i = WARDROBE.PICTURES.indexOf(id), rows = Math.ceil(WARDROBE.PICTURES.length / 8); return `<span class="pic" aria-hidden="true" style="background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%"></span>`; };
 const swatches = (key, label, on) => `<fieldset class="tint"><legend class="lab">${label}</legend><div class="cols">${[...new Set([on, ...COL[key]])].filter(Boolean).map((c, i) => `<label style="--c:${c}"><input type="radio" name="tint-${key}" value="${c}" aria-label="${label} ${i + 1}" ${c === on ? 'checked' : ''}></label>`).join('')}</div></fieldset>`;
 // The 360 camera is gear like the rest: put it on here, and every run you ride with it can be filmed again afterwards.
@@ -777,9 +777,23 @@ function poleRack() {
     <h2>Hand</h2>${group('Hand', radio('pole-hand', 1, s.hand === 1, 'Left hand') + radio('pole-hand', -1, s.hand === -1, 'Right hand'))}
     <h2>Pole length</h2><label class="poleLen"><input type="range" name="pole-len" min="${SELFIE.LENGTH[0]}" max="${SELFIE.LENGTH[1]}" step=".1" value="${s.len}" aria-label="Pole length"><output id="poleLong">${Math.round(s.len * 100)} cm</output></label>` : ''}`;
 }
+/* Body shape. Height and build start where the Ski setup puts them and are only saved, and only shown to friends, once they are moved here. */
+const bodyAt = k => { const b = S.wear?.body || {}; if (b[k] !== undefined) return b[k]; const r = rider(), g = Math.sqrt(r.kg / (r.cm / 100) ** 2 / 23) - 1, v = k === 'tall' ? (r.cm - 175) / 2.5 : k === 'build' ? g / (g < 0 ? .016 : .034) : 0; return Math.max(-10, Math.min(10, Math.round(v))); };
+function bodyRack() {
+  const same = o => { const b = S.wear?.body || {}; return WARDROBE.PARTS.every(k => (b[k] ?? null) === (o[k] ?? null)); };
+  return `<p class="soft">Shape your rider. Clothes follow, and it never changes how you ride.</p><div class="shapes" role="group" aria-label="Quick shapes"><button data-shape="" aria-pressed="${same({})}">My start</button>${Object.entries(WARDROBE.SHAPES).map(([k, o]) => `<button data-shape="${k}" aria-pressed="${same(o)}">${o.name}</button>`).join('')}</div>
+    ${Object.entries(WARDROBE.BODY).map(([h, parts]) => `<h2>${h}</h2>${Object.entries(parts).map(([k, [n, lo, hi]]) => `<label class="part"><b>${n}</b><input type="range" name="body-${k}" min="-10" max="10" step="1" value="${bodyAt(k)}"><span aria-hidden="true"><i>${lo}</i><i>${hi}</i></span></label>`).join('')}`).join('')}
+    <p class="soft">My start uses the height and weight in your Ski setup. Friends you ride with see the shape you pick, never those numbers.</p>`;
+}
+// The rider changes while you drag, as often as the device can rebuild them.
+let shaping = 0, shapeCost = 60;
+const reshapeMe = () => { shaping = 0; const t = performance.now(); W?.setMe(rider()); shapeCost = performance.now() - t; };
+$('v-me').addEventListener('input', e => { if (!e.target.name?.startsWith('body-')) return; S.wear = { ...S.wear, body: { ...S.wear?.body, [e.target.name.slice(5)]: +e.target.value } }; shaping ||= setTimeout(reshapeMe, Math.min(400, 40 + shapeCost * 2)); });
+$('v-me').addEventListener('change', e => { if (!e.target.name?.startsWith('body-')) return; clearTimeout(shaping); save(); reshapeMe(); $('rack').querySelectorAll('[data-shape]').forEach(b => b.setAttribute('aria-pressed', false)); });
+$('v-me').addEventListener('click', e => { const b = e.target.closest('[data-shape]'); if (!b) return; const { name, ...o } = WARDROBE.SHAPES[b.dataset.shape] || {}, { body, ...wear } = S.wear || {}; S.wear = name ? { ...wear, body: o } : wear; save(); $('rack').innerHTML = racks(); $('rack').querySelector(`[data-shape="${b.dataset.shape}"]`).focus({ preventScroll: true }); reshapeMe(); });
 function racks() {
   const look = lookOf(S), tile = (type, name, v, on, pic, text) => `<label><input type="${type}" name="${name}" value="${v}" ${on ? 'checked' : ''}>${picture(pic)}${text}</label>`, tiles = (l, h) => `<div class="kits rack" role="group" aria-label="${l}">${h}</div>`;
-  if (rail === 'camera') return poleRack();
+  if (rail === 'camera') return poleRack(); if (rail === 'body') return bodyRack();
   if (rail === 'kit') return tiles('Skins', Object.entries(KITS).filter(([k]) => k !== 'plain' || S.kit === 'plain').map(([k, o]) => tile('radio', 'w-kit', k, S.kit === k, 'kit-' + k, o.name)).join('')) + swatches('skin', 'Skin tone', look.skin);
   if (rail === 'extras') return tiles('Extras', Object.entries(WARDROBE.EXTRAS).map(([k, n]) => tile('checkbox', 'w-extras', k, look.extras.includes(k), 'extra-' + k, n)).join('')) + swatches('trim', 'Extras color', look.trim) + '<p class="soft">Wear as many as you like.</p>';
   return (ALSO[rail] || [rail]).map(s => { const o = WARDROBE.SLOTS[s]; return (ALSO[rail] ? `<h2>${o.name}</h2>` : '') + tiles(o.name, Object.entries(o.items).map(([k, n]) => tile('radio', 'w-' + s, k, look[s] === k, (s === 'art' && S.sport === 'board' ? 'board' : s) + '-' + k, n)).join('')) + swatches(o.tint, { helmet: 'Hat color', jacket: 'Top color', pants: 'Pants color', deck: 'Base color', lens: 'Lens color', mitts: 'Glove color', skin: 'Skin tone', mask: 'Neck tube color' }[o.tint], look[o.tint]); }).join('') + (rail === 'hat' ? '<p class="soft">On real snow, wear a helmet.</p>' : '');
@@ -805,7 +819,7 @@ const aimFit = () => W?.focus(!fitting ? '' : ['hat', 'face'].includes(rail) ? '
 $('v-me').addEventListener('click', e => { const b = e.target.closest('[data-rail]'); if (!b) return; rail = b.dataset.rail; $('v-me').querySelectorAll('[data-rail]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('rack').innerHTML = racks(); aimFit(); });
 $('v-me').addEventListener('input', e => { if (e.target.name === 'pole-len') $('poleLong').textContent = Math.round(e.target.value * 100) + ' cm'; });
 $('v-me').addEventListener('change', e => { const { name, value } = e.target; if (name.startsWith('pole-')) { SET[{ 'pole-cam': 'selfie', 'pole-hold': 'poleHold', 'pole-hand': 'poleHand', 'pole-len': 'poleLen' }[name]](value); if (name === 'pole-cam') $('rack').innerHTML = racks(); return; } if (!/^(w|tint)-/.test(name)) return; const [kind, k] = name.split('-');
-  if (name === 'w-kit') Object.assign(S, pickWear(KITS[value]), { kit: value, wear: S.wear?.head ? { head: S.wear.head } : {} } /* a new outfit, the same face */);
+  if (name === 'w-kit') Object.assign(S, pickWear(KITS[value]), { kit: value, wear: Object.fromEntries(['head', 'body'].filter(k => S.wear?.[k]).map(k => [k, S.wear[k]])) } /* a new outfit, the same face and body */);
   else if (name === 'w-extras') S.wear = { ...S.wear, extras: [...$('rack').querySelectorAll('[name=w-extras]:checked')].map(x => x.value) };
   else if (kind === 'w' || ['deck', 'lens', 'mitts', 'trim', 'mask'].includes(k)) S.wear = { ...S.wear, [k]: value };
   else S[k] = value;

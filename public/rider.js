@@ -6,6 +6,7 @@ import { ready, cutCloth, topOf, pictureOf, LOWS } from './tailor.js';
 import { hat, soft, extras } from './wear.js';
 import { mitt, cuff } from './gloves.js';
 import { gear } from './stuff.js';
+import { figure, bonesOf, reshape } from './shape.js';
 import { skinOf, furOf } from './face.js';
 import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, graphic, pole } from './kit.js';
 import { weight, chase, pendulum } from './flow.js';
@@ -140,7 +141,7 @@ const bindPose = (L, R) => { const at = (x, y, a) => new THREE.Matrix4().makeRot
   return [up(0), up(0), at(R.hipW, 0, leg), at(-R.hipW, 0, -leg), ...[1, -1].map(s => at(s * (R.hipW + S(leg) * L.thigh), -K(leg) * L.thigh, s * leg)), ...[1, -1].map(s => at(s * sh, L.torso * .88, s * arm)), ...[1, -1].map(s => at(s * (sh + S(arm) * L.up), L.torso * .88 - K(arm) * L.up, s * arm)), up(SPINE[1] * L.torso), up(SPINE[2] * L.torso), up(L.torso)]; };
 const BACK = [[0, 0, 0], [10, .4, .18], [11, .72, .6], [1, 1, 1]];
 export function makeRider(o) {
-  const H = clamp(o.cm || 175, 90, 215) / 100, kg = clamp(o.kg || 74, 15, 200), g = clamp(Math.sqrt(kg / (H * H) / 23), .84, 1.4), board = o.sport === 'board';
+  const fig = figure(o.cm || 175, clamp(o.kg || 74, 15, 200), o.body), { H, g, real, s: own_ } = fig, board = o.sport === 'board';
   const mats = {}, mat = (c, k) => mats[c + (k || '')] ||= new THREE.MeshLambertMaterial({ color: c, flatShading: !!k }), geos = [];
   const mesh = (geo, c, parent) => { geos.push(geo); const m = new THREE.Mesh(geo, mat(c)); parent.add(m); return m; };
   const root = new THREE.Group(), spin = new THREE.Group(), inner = new THREE.Group(), body = new THREE.Group();
@@ -149,9 +150,11 @@ export function makeRider(o) {
   body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
   const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf', 'trim', 'head']) if (o[k]) C[k] = o[k];
   const painted = mats.painted = gear(), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
-  const L = { thigh: .235 * H, shin: .245 * H, torso: .3 * H, up: .175 * H, fore: .145 * H }, R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .092 * H * Math.sqrt(g) };
+  let L = { thigh: .235 * H, shin: .245 * H, torso: .3 * H, up: .175 * H, fore: .145 * H }, R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .092 * H * Math.sqrt(g) };
   // Draped clothes, if this outfit has them and they have loaded. Anything else wears the older sculpted ones.
   const cowled = C.hat === 'hood', [topCut, sewn] = topOf(C.cut, cowled) || [], lowCut = LOWS[o.leg] || (board ? 'wide' : 'baggy'), draped = o.draped !== false && C.legs !== 'sherpa' && topCut && ready(topCut, lowCut); if (draped) R.sh = .1 * H * Math.sqrt(g);
+  // The clothes are cut for the usual body of this height and build, then moved onto the one that was picked.
+  const cutFor = [L, R], bind0 = fig.changed && bindPose(L, R), [L1, R1] = bonesOf(fig, L, R), worn = geo => fig.changed ? reshape(geo, fig, cutFor[0], bind0, bindPose(L, R)) : geo; L = L1; R = R1; C.neck = L.torso / H - .3;
   const hooded = draped && cowled;
 
   const isBoard = board, kit = [], kept = m => (kit.push(m), m), gearG = [new THREE.Group(), new THREE.Group()], base = board ? .075 : .085, foot = clamp((o.bsl || 310) / 1000, .2, .38);
@@ -206,14 +209,14 @@ export function makeRider(o) {
   }
   let deck = null;
   if (board) {
-    const len = clamp(o.boardLen || H * 100 * .88, 90, 175) / 100;
+    const len = clamp(o.boardLen || real * 100 * .88, 90, 175) / 100;
     deck = new THREE.Group(); const m = solid(plank(len, .295, .252, .295, true, true), deck, mats.deck = graphic(C, len, 0, true)); m.rotation.y = Math.PI / 2 * (o.goofy ? -1 : 1); m.position.y = .02; flexible(m, len); kept(m); body.add(deck);
   }
   const markers = [], binds = [], unbound = new THREE.Matrix4(), strapped = new THREE.Matrix4(); let loosed = -1;
   const boots = [1, -1].map((s, i) => {
     const G = gearG[i]; body.add(G);
     if (!board) {
-      const len = clamp(o.skiLen || H * 100 * .95, 80, 205) / 100, m = solid(plank(len, (o.tip || 116) / 1000, (o.waist || 88) / 1000, (o.tail || 110) / 1000, o.twin !== false), G, mats['ski' + i] = graphic(C, len, i));
+      const len = clamp(o.skiLen || real * 100 * .95, 80, 205) / 100, m = solid(plank(len, (o.tip || 116) / 1000, (o.waist || 88) / 1000, (o.tail || 110) / 1000, o.twin !== false), G, mats['ski' + i] = graphic(C, len, i));
       m.position.set(0, .02, clamp(-(o.mount ?? -2), -8, 14) / 100); flexible(m, len); kept(m);
       const marker = mesh(new THREE.BoxGeometry(.038, .022, len * .78), '#ff3800', G);
       marker.position.set(-s * .04, .047, 0);
@@ -229,15 +232,15 @@ export function makeRider(o) {
   const bones = [...BONES, 'head'].map(() => new THREE.Bone()); bones.forEach(b => body.add(b)); let skin = null, skeleton;
   if (draped) {
     skeleton = new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
-    const cutTop = cutCloth(topCut, H, g, o.lite), over = cutTop.hem; for (const name of [lowCut, topCut]) { const piece = name === topCut ? cutTop : cutCloth(name, H, g, o.lite), m = clothe(C, C.mask, piece.kind === 'top' ? 'core' : 'hips', air, within, cling, fall, tuck, { ...piece, fold, over, picture: pictureOf(name === topCut ? sewn : name) }), x = new THREE.SkinnedMesh(piece.geo, m); mats['draped' + name] = m; geos.push(piece.geo); if (piece === cutTop) skin = piece.geo;
+    const fitted = name => { const c = cutCloth(name, H, g, o.lite); c.geo = worn(c.geo); return c; }, cutTop = fitted(topCut), over = cutTop.hem; for (const name of [lowCut, topCut]) { const piece = name === topCut ? cutTop : fitted(name), m = clothe(C, C.mask, piece.kind === 'top' ? 'core' : 'hips', air, within, cling, fall, tuck, { ...piece, fold, over, picture: pictureOf(name === topCut ? sewn : name) }), x = new THREE.SkinnedMesh(piece.geo, m); mats['draped' + name] = m; geos.push(piece.geo); if (piece === cutTop) skin = piece.geo;
       for (const k of piece.kind === 'top' ? ['core', 'shoulders', 'arms'] : ['hips', 'thighs', 'knees', 'shins']) (glow[k] ||= []).push(m); x.frustumCulled = false; body.add(x); x.bind(skeleton, new THREE.Matrix4()); }
   }
-  if (!draped) { const made = sculpt(H, g, L, R, C.cut, C.legs); skin = made.geo;
+  if (!draped) { const made = sculpt(H, g, ...cutFor, C.cut, C.legs); skin = worn(made.geo); if (skin !== made.geo) geos.push(skin);
     { const dress = made.kinds.map(k => { const m = mats['b' + k] = clothe(C, C.mask, k, air, within, cling, fall, tuck); (glow[k] ||= []).push(m); return m; }), suit = new THREE.SkinnedMesh(skin, dress); suit.frustumCulled = false; body.add(suit);
-      skeleton = new THREE.Skeleton(bones.slice(0, BONES.length), made.bind.map(m => m.clone().invert())); suit.bind(skeleton, new THREE.Matrix4()); } }
+      skeleton = new THREE.Skeleton(bones.slice(0, BONES.length), (fig.changed ? bindPose(L, R).slice(0, BONES.length) : made.bind).map(m => m.clone().invert())); suit.bind(skeleton, new THREE.Matrix4()); } }
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
-  const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + .092 * H; head.scale.setScalar(.82);
+  const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + .092 * H * own_.head; head.scale.setScalar(.82 * own_.head);
   const made = makeHead(H, C, soft(C), o.lite), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
   const face = solid(made.face, head), lid = solid(made.lid, head), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
   const bare = made.who.skin ? [solid(made.who.skin, head, mats.skin = skinOf(C))] : []; if (made.who.hair) solid(made.who.hair, head, mats.hair = furOf(C.hair || '#2a1d16', .12)); if (made.who.beard) solid(made.who.beard, head, mats.beard = furOf(C.hair || '#3a261a', .55));
@@ -247,7 +250,7 @@ export function makeRider(o) {
   const scarf = solid(neck_, torso, mats.scarf = new THREE.MeshStandardMaterial({ color: new THREE.Color(C.jacket).multiplyScalar(.62), roughness: 1, side: THREE.DoubleSide, shadowSide: THREE.BackSide })); scarf.visible = false;
   if (!draped) (glow.shoulders ||= []).push(solid(hood(H, L.torso / H, C), torso, mats.hood = gear({ side: THREE.DoubleSide })).material);
   // what they carry: some of it fixed to the chest or hat, some of it swinging behind
-  const load = C.extras.length ? extras(H, L.torso / H, { ...C, draped }, skin) : {}, carried = [], swing = new THREE.Group(); swing.position.set(0, L.torso + .02 * H, -.118 * H * Math.sqrt(g)); torso.add(swing); const wagger = new THREE.Group(); wagger.position.set(.012 * H, -.055 * H, -.115 * H * g); bones[0].add(wagger);
+  const load = C.extras.length ? extras(H, L.torso / H, { ...C, draped }, skin) : {}, carried = [], swing = new THREE.Group(); swing.position.set(0, L.torso + .02 * H, -.118 * H * Math.sqrt(g) * own_.chest); torso.add(swing); const wagger = new THREE.Group(); wagger.position.set(.012 * H, -.055 * H, -.115 * H * g * own_.hips); bones[0].add(wagger);
   if (load.body) { const x = new THREE.SkinnedMesh(load.body, mats.worn = gear({ key: 'worn', more: m => { m.uniforms.lean = { get value() { return draped ? fold.value[4] : 0; } }; m.vertexShader = 'attribute vec3 dpos;uniform float lean;\n' + m.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+dpos*lean;'); } })); geos.push(load.body); x.frustumCulled = false; body.add(x); x.bind(skeleton, new THREE.Matrix4()); carried.push(x); } if (load.head) solid(load.head, head); for (const [geo, to] of [[load.sway, swing], [load.tail, wagger]]) if (geo) carried.push(solid(geo, to, mats.sway ||= gear({ side: THREE.DoubleSide })));
   // the stiff cuff of the boot, mostly hidden by the pants
   const cuffs = [4, 5].map(i => { const c = new THREE.Group(), a = solid(join([[new THREE.CylinderGeometry(.062, .058, .16, 16), C.boots]], board ? 'leather' : 'shell'), c), b = solid(join([[new THREE.CylinderGeometry(.065, .065, .03, 16), '#14171a']]), c); a.position.set(0, .085, -.004); b.position.set(0, .135, -.004); a.scale.z = b.scale.z = 1.1; bones[i].add(c); c.scale.set(H / 1.82, 1, H / 1.82); c.position.y = -L.shin; return c; });
@@ -264,8 +267,9 @@ export function makeRider(o) {
   };
   const reach = (a, b, l) => { const v = V().subVectors(b, a), n = v.length(); return n > l ? a.clone().addScaledVector(v, l / n) : b; };
 
-  const size = H / 1.75, half = board ? clamp(o.boardLen || H * 100 * .88, 90, 175) / 200 : clamp(o.skiLen || H * 100 * .95, 80, 205) / 200, mid = board ? 0 : clamp(-(o.mount ?? -2), -8, 14) / 100;
-  const front = o.goofy ? -1 : 1, flipX = board && o.goofy ? -1 : 1, touch = { gap: [0, 0], leg: [0, 0] };
+  const size = H / 1.75, half = board ? clamp(o.boardLen || real * 100 * .88, 90, 175) / 200 : clamp(o.skiLen || real * 100 * .95, 80, 205) / 200, mid = board ? 0 : clamp(-(o.mount ?? -2), -8, 14) / 100;
+  // A smaller body on the same skis takes hold nearer the boots, where its hands can get to.
+  const holdAt = half * Math.min(1, H / real), front = o.goofy ? -1 : 1, flipX = board && o.goofy ? -1 : 1, touch = { gap: [0, 0], leg: [0, 0] };
   /* p.holds weighs grabs, so one can melt into the next: {mute:.4, blunt:.6} */
   // Attach the diagram to the same local IK points used to place the meshes.
   // Allocate it lazily so other riders never pay for the study view.
@@ -321,7 +325,7 @@ export function makeRider(o) {
         const a = low ? knees[i] : gripA.copy(hipAt).addScaledVector(side, (i ? -1 : 1)), b = low ? feetAt[i] : knees[i], thick = LEGS_[low];
         for (let k = 0; k <= 4; k++) { // points down the leg, each as wide as the pants are there
           const t = k / 4, at = gripB.copy(a).lerp(b, t), along_ = clamp(gripC.subVectors(at, from).dot(dir), 0, len); if (along_ < .1 * len) continue;
-          gripC.copy(dir).multiplyScalar(along_).add(from).sub(at); const gap = gripC.length(), need = (thick[0] + (thick[1] - thick[0]) * t) * H * g - gap;
+          gripC.copy(dir).multiplyScalar(along_).add(from).sub(at); const gap = gripC.length(), need = (thick[0] + (thick[1] - thick[0]) * t) * H * g * own_.legs - gap;
           if (need / along_ > short) { short = need / along_; found = true; gripD.copy(gripC).divideScalar(gap || 1); gripD.x += .6 * s; gripD.z -= .25; gripD.normalize(); }
         }
       }
@@ -430,8 +434,8 @@ export function makeRider(o) {
       G.updateMatrix(); });
     // where a hand belongs for grab g: s is +1 left, -1 right
     const spot = (g, s) => {
-      if (board) { const h = s === front ? g.front : g.back; if (!h) return null; deck.updateMatrix(); return [V(front * h[1] * half, .04, h[0] * .135).applyMatrix4(deck.matrix), 0]; }
-      const h = s > 0 ? g.hl : g.hr; if (!h) return null; const i = h[0] === 'L' ? 0 : 1; return [V((i ? -1 : 1) * h[1] * .055, .04, h[2] * half + mid).applyMatrix4(boots[i].matrix), i];
+      if (board) { const h = s === front ? g.front : g.back; if (!h) return null; deck.updateMatrix(); return [V(front * h[1] * holdAt, .04, h[0] * .135).applyMatrix4(deck.matrix), 0]; }
+      const h = s > 0 ? g.hl : g.hr; if (!h) return null; const i = h[0] === 'L' ? 0 : 1; return [V((i ? -1 : 1) * h[1] * .055, .04, h[2] * holdAt + mid).applyMatrix4(boots[i].matrix), i];
     };
     setFeet();
     for (let n = 0; n < 6 && holds.length; n++) { // bring the equipment to the hand
@@ -591,7 +595,7 @@ export function makeRider(o) {
       for (const i of [0, 1]) for (const low of [0, 1]) {
         const a = low ? knees[i] : limbA.copy(hipAt).addScaledVector(side, i ? -1 : 1), b = limb.copy(low ? feetAt[i] : knees[i]).sub(a);
         b.multiplyScalar(clamp(swingD.subVectors(eye, a).dot(b) / b.lengthSq())).add(a);
-        const far = b.distanceTo(eye), deep = .078 * H * g + room - far; if (deep > worst) { worst = deep; found = true; out_.subVectors(eye, b).divideScalar(far || 1); }
+        const far = b.distanceTo(eye), deep = .078 * H * g * own_.legs + room - far; if (deep > worst) { worst = deep; found = true; out_.subVectors(eye, b).divideScalar(far || 1); }
       }
       if (!found) break; eye.addScaledVector(out_, worst);
     }
