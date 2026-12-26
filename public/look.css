@@ -27,7 +27,6 @@
 
 
   & dialog{border-radius:6px 6px 0 0}
-  & dialog:has(.pauseMenu){border-radius:0}
 
   /* Trick library */
   & #sport{border-radius:4px;padding:0;background:var(--pale)}
@@ -81,9 +80,6 @@
   & kbd{border-radius:4px}
 
   /* Pause menu */
-  & .menuHome nav b{font:italic 800 23px/1 var(--race);text-transform:uppercase}
-  & .menuHome nav button{border-radius:0}
-  & .menuHead button{border-radius:4px}
   & .menuPage li::before{font:italic 800 24px/1 var(--race)}
   & .crewCode strong{font:italic 800 36px/1 var(--race)}
 
@@ -137,11 +133,10 @@
 }
 @media(min-width:900px){:root body{
   & :is(#v-tricks,#v-trick,#v-me,#v-u) h1{font-size:55px}
-  & dialog,& dialog:has(.pauseMenu){border-radius:6px}& dialog h2{font-size:44px}
+  & dialog{border-radius:6px}& dialog h2{font-size:44px}
   &.keys .telemetry #velocity{font-size:112px}&.keys .telemetry #points{color:#0b0e0f!important}
 }}
 @media(orientation:landscape) and (max-height:560px){:root body{
-  & .pauseMenu .menuHead h2{font-size:27px}
   & #school h2{font-size:21px}
   & #surface{font-size:17px}
 }}
