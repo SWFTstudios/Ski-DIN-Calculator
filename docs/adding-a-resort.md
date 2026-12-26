@@ -42,12 +42,12 @@ The ground does not fit in the Worker, so it is one file per resort in the `laps
 
 ## Free roam
 
-One piece of ground for the whole mountain, with no edges: `public/land/<prefix>roam.js`. Copper has one.
+One piece of ground for the whole mountain, with no edges: `public/land/<prefix>roam.js`. Seven resorts have one.
 
-    python3 tools/roam.py <id>      # ground, tree cover, trails, links and lifts, about 550 KB
+    python3 tools/roam.py <id>      # ground, tree cover, trails, links and lifts, 260 KB to 2.2 MB
     node tools/pack.mjs
-    node --test test/roam.test.mjs
+    node --test test/roam-all.test.mjs
 
-Then add the resort to `ROAM` in `public/course.js`, with the trail you start on. `public/roam.js` is the ground, the trees, the side hits and which way is down. `public/roamview.js` draws what is near you.
+If the mountain mostly falls east, south or west, give its quarter turn in `BEARING` in roam.py. Then add the resort to `ROAM` in `public/course.js`, with the trail you start on. `public/roam.js` is the ground, the trees, the side hits and which way is down. `public/roamview.js` draws what is near you.
 A rider there carries `base`, the way down from where they are, and `turn` is measured from it. Trees and side hits come from whole-number hashes, so every phone has the same ones.
 Split screen leaves free roam out, because the mountain is built round one rider.
