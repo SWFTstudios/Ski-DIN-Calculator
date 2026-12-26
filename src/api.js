@@ -43,10 +43,13 @@ async function sendMail(env, to, link, code) {
   });
 }
 
+// 13 or older, from a month and a year. In the month of the 13th birthday the day decides, and we don't ask for it, so that waits a month.
+export const oldEnough = (b, now) => { const d = new Date(now), y = b?.year, m = b?.month; return Number.isInteger(y) && Number.isInteger(m) && m >= 1 && m <= 12 && y >= d.getUTCFullYear() - 120 && (d.getUTCFullYear() - y) * 12 + d.getUTCMonth() + 1 - m > 156; };
+
 async function login(env, url, body, now) {
   const email = String(body.email || '').trim().toLowerCase();
   if (email.length > 200 || !/^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[a-z0-9-]{2,}$/.test(email)) return fail('email');
-  if (body.over13 !== true) return fail('age');
+  if (!oldEnough(body.born, now)) return fail('age'); // only the answer is used, the birthday is never stored
   const key = await sha(email), db = env.DB;
   await db.batch([db.prepare('DELETE FROM logins WHERE expires < ?').bind(now), db.prepare('DELETE FROM sessions WHERE expires < ?').bind(now), db.prepare('DELETE FROM sends WHERE at < ?').bind(now - DAY)]);
   // at most 3 emails per address in 15 minutes and 10 a day, and a daily ceiling for the whole app
@@ -104,7 +107,7 @@ export async function api(req, env) {
   if (get && path === 'me') return json({ user: user ? mine(user) : null });
   if (get && path.startsWith('clip/')) return serve(req, env, path, user);
   if (!user) return fail('signed_out', 401);
-  if (path === 'clips' || path.startsWith('clips/')) return clips(req, env, path, user, body, now);
+  if (path === 'clips' || path === 'projects' || path.startsWith('clips/')) return clips(req, env, path, user, body, now);
   if (path === 'blocks' || path.startsWith('blocks/')) return blocks(env, req.method, path, user, body, now);
   if (path === 'review') { if (user.role !== 'owner') return fail('missing', 404); return get ? queue(env) : req.method === 'POST' ? moderate(env, user, body, now) : fail('missing', 404); }
   switch (`${req.method} ${path}`) {
