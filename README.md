@@ -106,6 +106,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | `src/safety.js` | Reports, blocks and takedowns. Three signed-in people reporting a clip hides it until the owner decides. |
 | `public/safety.js`, `review.html` | The report and block screens, and the owner's reports page |
 | `public/sound.js` | Slope sounds, made in the browser from noise: wind, snow, edges, slush, rails and landings that follow the ride. Uses the "ambient" audio session, so music from another app keeps playing. |
+| `public/weather.js`, `snowfall.js` | Time of day and weather as plain numbers, and the falling snow. `mountain.js` turns them into light, sky and haze; night builds the mountain with floodlights. |
 | `public/split.js` | Split screen: where the panes go, and moving and filming everyone after the first rider |
 | `public/party.js` | Who plays on this screen and with what: lobby, outfits, pause and results |
 | `public/phone.js` | A phone steering a ride on your own, and the code in the menu. Lends its phones to split screen and the replay editor |
