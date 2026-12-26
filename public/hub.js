@@ -132,7 +132,7 @@ async function start3d() {
     COURSE = await import('./course.js');
     W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
-    looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; ONLINE.ready(); PHONE.ready(); SCHOOL.ready(); setTimeout(keepLands, 20000);
+    looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; ONLINE.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
@@ -145,7 +145,8 @@ async function goRun(r) {
   S.run = W.setRun(r); S.spot = ''; save(); looking = COURSE.mountainOf(r); keepLands(); return true;
 }
 // A lesson borrows the Academy slope. Your own run stays the one you go back to.
-async function trip(r) { const mine = ++picked; try { await W.fetchRun(r); } catch (e) { console.warn(e); return false; } if (mine !== picked) return false; W.setRun(r); return true; }
+let borrowed = false;
+async function trip(r) { borrowed = true; const mine = ++picked; try { await W.fetchRun(r); } catch (e) { console.warn(e); return false; } if (mine !== picked) return false; W.setRun(r); return true; }
 // Once the game is up, quietly keep every run's ground for days without signal: about 300 KB in all, and none of it in data saver.
 // The big resorts are another 1 MB each, so one is kept only once you ride there.
 const kept = new Set();
@@ -705,8 +706,10 @@ function drawTrick() {
   <div id="cue" aria-live="polite"></div>
   <div class="row actions"><button id="prev">← Back</button><button id="next" class="main">Next →</button></div>
   <div id="outline">${steps.map((x,i)=>`<button data-step="${i}"><span>0${i+1}</span>${esc(x.title)}<span>↗</span></button>`).join('')}</div>
+  <section id="inGame" data-trick="${t.id}" aria-label="In the game">${SCHOOL.howto(t)}</section>
+  <h2>On real snow</h2><p>${esc(HOWTO.care(t))}</p>
   <section id="coach" aria-label="Body position"></section>
-  ${t.note||t.level>=4||t.motion.kind==='rail'?`<p class="caution">${t.note|| (t.level>=4?'Advanced study only. Work with a qualified coach.':'Start on a low, wide park box with a coach. Inspect it first. Avoid street rails.')}</p>`:''}
+  ${t.note||t.motion.kind==='rail'?`<p class="caution">${t.note|| ('Start on a low, wide park box with a coach. Inspect it first. Avoid street rails.')}</p>`:''}
   <div class="seg wide" role="group" aria-label="Your progress">${STAT.map((l, i) => `<button data-v="${i}" id="s-${i}" aria-pressed="${s === i}">${l}</button>`).join('')}</div>
   <details><summary>Helmet camera fit</summary><p>${Math.round(rider().cm)} cm · ${Math.round(rider().kg)} kg · ${t.sport==='board'?(rider().goofy?'Goofy':'Regular'):'Skis'}${t.motion.sw?' · Switch':''}</p><p>${!studyFit&&(!gear().inches||!gear().lb)?'Missing measurements use defaults. ':''}Height sets the camera position with your pose. Weight affects estimated body proportions. Set measurements in <a href="/gear.html">Gear</a> and board stance in <a href="#me">Me</a>.</p><p>Line tracks a visual reference. Horizon provides a level guide. L gap and R gap inspect the space under each arm. These are simulated views, not measured eye movements.</p></details>
   <details><summary>Troubleshooting & sources</summary><p>${esc(t.fix)}</p>
@@ -773,7 +776,7 @@ const draw = { start: () => SCHOOL.drawStart(), learn: () => SCHOOL.drawLearn(),
 function route() { if(view==='ride')clearPads(); if(PARTY.on&&location.hash!=='#ride')PARTY.leave();if(camPanel.open){camResume=false;camPanel.hide();} if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
   // Someone new sees the welcome first, unless they followed a link to one trick, a profile or a friend.
   if (!S.intro && /^(#ride|#tricks|#start|)$/.test(location.hash) && !/^#join-/.test(came)) { if (location.hash !== '#start') { history.replaceState(null, '', '#start'); } }
-  const lesson = location.hash.match(/^#lesson-(\w+)$/)?.[1];if (!lesson) SCHOOL.leave();
+  const lesson = location.hash.match(/^#(?:lesson-(\w+)|(practice-[\w-]+))$/)?.slice(1).find(Boolean);if (!lesson) SCHOOL.leave();
   $('timeline').value=0;
   document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed','false'));
   $('legend').hidden=true;document.body.classList.remove('tallStudy');document.querySelector('[data-cam=tall]').textContent='Tall';
@@ -784,7 +787,7 @@ function route() { if(view==='ride')clearPads(); if(PARTY.on&&location.hash!=='#
   showEye(!!t&&direct);
   if(W&&studyFit&&(was==='trick')!==(v==='trick'))W.setMe(rider());
   if (t && t.sport !== S.sport) { S.sport = t.sport; save(); if (W) W.setMe(rider()); } draw[v](); $('demoBar').hidden = v !== 'trick' || !W;
-  document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (v === 'trick' || v === 'learn' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); if (v === 'ride' && !lesson && W?.currentRun() === 'academy' && S.run !== 'academy') { paused = false; goRun(S.run || 'laps'); } sync3d(); if (lesson) SCHOOL.begin(lesson); }
+  document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (v === 'trick' || v === 'learn' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); if (v === 'ride' && !lesson && W && (borrowed || W.currentRun() === 'academy') && W.currentRun() !== (S.run || 'laps')) { borrowed = false; paused = false; goRun(S.run || 'laps'); } sync3d(); if (lesson) SCHOOL.begin(lesson); }
 addEventListener('scroll', () => { if (view === 'tricks') route.y = scrollY; }, { passive: true });
 
 function redrawAll() {
@@ -928,7 +931,7 @@ const doKey={
   restart:()=>{if(paused)return;clearPads();afresh();},pause:()=>setPaused(!paused),help:()=>keyHelp()
 };
 /* Simple controls: in the air the steering only spins, holding pop only crouches, and any firm pull down is a proper stop. */
-const drive=(x,y)=>{W.stats().plain=!!(S.simple&&!PARTY.on);if(S.simple&&!PARTY.on){const p=W.stats();if(p.foot){}else if(p.surface==='air'||p.rail||p.low&&y<0)y=0;else if(y<-.72)y=-1;}W.drive(x,y);};
+const drive=(x,y)=>{const plain=!!S.simple&&!PARTY.on&&!SCHOOL.full;W.stats().plain=plain;if(plain){const p=W.stats();if(p.foot){}else if(p.surface==='air'||p.rail||p.low&&y<0)y=0;else if(y<-.72)y=-1;}W.drive(x,y);};
 const hands={drive,load:(x,y,t)=>W.load(x,y,t),release:()=>W.release(),look:(x,y)=>W.look(x,y),haul:()=>SCHOOL.busy||W.haul()}, keys=makeKeys(hands), padKeys=makeKeys(hands);
 /* Which key does what. Real keys go in here and come out as the ones makeKeys knows, see setups.js. */
 const CONTROLS=makeControlsUI({esc,choice,state:()=>S,keep,pad:()=>pad(),hold:()=>{padKeys.clear();reader.hush();},changed:()=>{readSetups();SCHOOL.reload();},
@@ -1151,7 +1154,7 @@ function holdStill(){
 lens?.addEventListener('resize',holdStill);
 document.addEventListener('gesturestart',e=>{if(document.body.classList.contains('steady'))e.preventDefault();},{passive:false}); // iPhone and iPad only
 $('rideHelp').onclick=rideOptions;
-$('exitRide').onclick=()=>location.hash=SCHOOL.busy?'learn':'tricks';
+$('exitRide').onclick=()=>location.hash=SCHOOL.busy?SCHOOL.home:'tricks';
 $('pause').onclick=()=>setPaused(!paused);
 $('v-trick').addEventListener('click',e=>{
   const ph=e.target.closest('[data-phase]'), part=e.target.closest('[data-part]');
@@ -1172,7 +1175,8 @@ $('slow').onclick = () => { const on = $('slow').getAttribute('aria-pressed') !=
 document.addEventListener('visibilitychange', () => { if (W && view !== 'replay') W.run(!document.hidden && view !== 'tricks' && !(view === 'ride' && paused) && !W.isStill()); });
 /* The welcome and the lessons, see onboard.js. */
 const SCHOOL=makeOnboard({
-  esc, world:()=>W, state:()=>S, save, redraw, desk, clear:clearPads, trip, thumbs:()=>pads,
+  calibrate(then){menuPage='controller';rideOptions();goOn=false;sheet.querySelector('[data-page=controller]').click();sheet.addEventListener('close',()=>{paused=false;then();},{once:true});sheet.querySelector('[data-cal=start]')?.click();},
+  esc, world:()=>W, state:()=>S, save, redraw, desk, clear:clearPads, trip, trick:id=>byId[id], thumbs:()=>pads,
   controller:pad, padOn:()=>padOn, typing:byKeys, names, keyNames:()=>keyNames, pads:()=>allPads().length>0, padNames:()=>pad()?.names||{}, padName:()=>pad()?.who.name||'Your controller',
   hold(v){clearPads();paused=v;drawRide();if(!v)W?.still(false);W?.run(!v&&view==='ride'&&!document.hidden);},
   // What was picked in the welcome. A touch, a key or a button still changes it later.

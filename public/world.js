@@ -263,7 +263,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     p.capture=capture;
     p.skiHalf=r.half;
     p.skiWidth=(r.o.waist||88)/1000;
-    p.level=r.o.assist||'beginner';p.goofy=!!r.o.goofy;p.board=r.board;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;wield(p,r.o.selfie);
+    p.level=p.taught||r.o.assist||'beginner';p.goofy=!!r.o.goofy;p.board=r.board;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;wield(p,r.o.selfie);
   }
   function player(dt){
     if(dt)input?.(dt,P);
@@ -603,12 +603,12 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       this.ride();
     },
     // For lessons: stand or roll at one exact spot, with nobody else on the hill.
-    dropAt({s=4,x=0,v=0,sw=false}={}){
-      gate=false;endTape();Object.assign(P,spawn(course,s,x));P.startLine='Lesson';P.v=v;P.going=v>0;
+    dropAt({s=4,x=0,v=0,sw=false,level}={}){
+      gate=false;endTape();Object.assign(P,spawn(course,s,x));P.startLine='Lesson';P.taught=level;if(level)P.level=level;P.v=v;P.going=v>0;
       P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       mountain.build(P.s-60,P.s+130);split.line();this.ride();
     },
-    alone(on){solo=!!on;},
+    alone(on){solo=!!on;if(!on)P.taught=undefined;},
     split, tellSeat(i,away){return pack(split.stats(i),course,wall(),away);},
     // Riding together. `online.js` calls these.
     friend(id,o){const old=friends.get(id),f=meet(id,o);if(old){f.inbox=old.run===f.run?old.inbox:f.inbox;old.r.root.removeFromParent();old.r.dispose();}friends.set(id,f);if(!running&&me)once();},
@@ -632,6 +632,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     },
     stats(){return P;}, roam(){return course.open?{at:course.onMap(P.s,P.x),way:P.base+P.turn,spots:course.spots,down:course.trails.length}:null;}, place(){course.at?.(P);P.y=course.height(P.s,P.x);P.grade=course.pitch(P.s);P.lie=-Math.atan(P.grade);mountain.build(P.s-60,P.s+240);snap=true;}, features(){return course.features;},
     drive(x,y){P.move=x; P.gas=y;},
+    ring:board=>dial(board),
     dial(board){return dial(board).ring.map(([a])=>grabInfo(board,freed(board,a)).name.replace('Screamin’ s','S').replace('Stalefish','Stale'));},
     grabTable(board){const {rest,ring}=dial(board),n=id=>grabInfo(board,freed(board,id)).name,row=(arrow,[a,b])=>[arrow,n(a),n(a)===n(b)?'':n(b)];return [...ring.map((r,i)=>row('↑↗→↘↓↙←↖'[i],r)),row('Hold',rest)];},
     load(x,y,tweak){if(running)loadPad(P,x,y,course,tweak);},

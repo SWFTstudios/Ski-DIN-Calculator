@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import academy from '../public/academy.js';
+import setups from '../public/setups.js';
+import {spawn,advance,release,loadPad} from '../public/freeride.js';
+import {makeCourse} from '../public/course.js';
+const {words}=academy, HZ=1/60;
+import howto from '../public/howto.js';
+import TRICKS from '../public/tricks.js';
+import {RUNS} from '../public/course.js';
+import {dial} from '../public/rider.js';
+const spotOf=(c,q)=>{const f=q.name&&c.features.find(f=>f.name===q.name);assert.ok(!q.name||f,q.name);return f;};
+test('Every trick says how to do it in the game, in every way of playing, and has somewhere to practise',()=>{
+  const n=setups.SETUPS.names(setups.SETUPS.forKeys());
+  for(const t of TRICKS.all)for(const c of [words('touch'),words('touch',{},true),words('keys',n),words('pad',setups.SETUPS.names(setups.SETUPS.forPad(setups.SETUPS.identify({id:'DualSense Wireless Controller (Vendor: 054c Product: 0ce6)',mapping:'standard',axes:[0,0,0,0],buttons:Array(18).fill({value:0})}))))]){
+    const rows=howto.steps(t,c,dial(t.sport==='board')), q=howto.spot(t);
+    if(t.motion.kind==='skin'){assert.equal(q,null);continue;}
+    assert.ok(rows.length,t.id);spotOf(makeCourseOnce(q.run),q);assert.ok(howto.care(t));
+    for(const r of rows){assert.ok(!/undefined|null|NaN/.test(r.text),t.id+': '+r.text);for(const [a,s] of r.do)assert.ok(c.chip(a,s).key||c.chip(a,s).pad,t.id+' '+a);}
+    if(t.motion.grab)assert.ok(rows.some(r=>r.part==='Grab'),t.id+' has no way to grab '+t.motion.grab);
+  }
+});
+// A key is all the way or nothing: two together lean into the corner, and Q and E are a set angle.
+const onKeys=(g,keys)=>keys&&g.x&&g.y?{...g,...Math.abs(g.x)>Math.abs(g.y)?{x:Math.sign(g.x),y:Math.sign(g.y)}:{x:Math.sign(g.x)*.55,y:Math.sign(g.y)*.83}}:g;
+const made={};function makeCourseOnce(run){return made[run]??=makeCourse(RUNS[run]);}
+// The stick on the way in: held out already for a flip, or rolled round the edge for a cork, misty, flatspin or double.
+const AT={up:0,left:90,down:180,right:270};
+function aim(p,g,u){
+  if(!g.roll){p.gas=u<.4&&!g.x?g.y:0;p.move=0;return;}
+  let a=AT[g.roll.from],b=AT[g.roll.to];if(g.roll.round)b=a+(g.roll.to==='left'?-330:330);else if(b-a>180)b-=360;else if(a-b>180)b+=360;
+  const slow=g.roll.round?.4:.16, k=Math.max(0,Math.min(1,(slow+.04-u)/slow)), r=(a+(b-a)*k)*Math.PI/180, on=u<slow+.2;p.move=on?Math.sin(r):0;p.gas=on?Math.cos(r):0;
+}
+for(const keys of [false,true])test(`The practice spots suit their tricks: the listed ${keys?'keys':'inputs'} land the listed rotation there`,()=>{
+  const bad=[];let n=0;
+  for(const t of TRICKS.all.filter(t=>t.motion.kind==='jump')){
+    const board=t.sport==='board', q=howto.spot(t), c=makeCourseOnce(q.run), f=spotOf(c,q), g=onKeys(howto.plan(t,dial(board)),keys), want=t.motion;
+    const p=Object.assign(spawn(c,f.s-q.back,f.x),{v:q.v,going:true,level:'intermediate',board});p.grade=c.pitch(p.s);p.vy=p.v*p.grade/Math.hypot(1,p.grade);p.heading=p.yaw=q.sw?Math.PI:0;
+    let held=false,yaw=0,pitch=0,flew=false,grab='';
+    for(let i=0;i<60*12;i++){
+      const air=p.surface==='air';
+      if(!air&&!flew){p.gas=p.v<15.5&&q.run==='laps'?.0:0;if(p.lipIn!==null&&p.lipIn<.5&&!held){loadPad(p,0,0,c);held=true;}if(held&&p.popNow){release(p,c);held=false;}aim(p,g,p.lipIn??9);}
+      if(air&&p.s>f.s){flew=true;yaw=Math.abs(p.yaw-p.startYaw)*180/Math.PI;pitch=Math.abs(p.pitch)*180/Math.PI;
+        const go=!(g.roll&&!g.roll.round)&&g.flip&&pitch<g.flip-(p.flip?70:0)||g.spin&&yaw<g.spin-(g.flip?75:40);if(!go)p.move=p.gas=0;else if(g.roll||!g.x&&g.y)aim(p,g,-p.airTime);else{const over=g.flip&&g.spin>=360&&pitch>g.flip-90;p.move=over?Math.sign(g.x):g.x;p.gas=over?0:g.y;}
+        if(g.grab&&g.grab.sector>=0&&p.airTime>.15&&p.left>.3){const a=g.grab.sector*Math.PI/4;loadPad(p,Math.sin(a),Math.cos(a),c,g.grab.twice);held=true;}else if(held&&p.left<=.3){release(p,c);held=false;}
+        if(p.grabbed)grab=p.grabbed;}
+      advance(p,c,HZ,board,false);if(flew&&p.surface!=='air')break;
+    }
+    n++;const y=Math.round(yaw/180)*180, fl=Math.round(pitch/360)*360;
+    const kind=!want.spin?null:want.cork?(want.cork>0?/cork/:/bio/):!want.flip?null:want.over?(want.sw?/flatspin|underflip/:/flatspin/):want.flip>0?/misty/:want.flip<-360?/double cork/:/rodeo/, total=g.spin+g.flip, got=+(p.msg.match(/(\d+)°/)?.[1]||0);
+    if(process.env.SAY&&(kind||g.flip))console.log(t.id,total,'=>',p.msg);
+    if(p.stats.falls||kind&&(!kind.test(p.msg)||got!==total)||(!g.flip&&y!==g.spin)||(g.flip&&fl!==g.flip)||(want.grab&&g.grab.sector>=0&&!grab))bad.push(`${t.id} got ${y}/${fl} air ${p.stats.air.toFixed(1)} falls ${p.stats.falls} ${p.msg}`);
+  }
+  if(process.env.SAY)console.log(n,'jump tricks,',bad.length,'not landed\n',bad.join('\n '));
+  assert.deepEqual(bad,[]);
+});
