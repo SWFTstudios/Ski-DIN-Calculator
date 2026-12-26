@@ -21,7 +21,8 @@ export function publicLook(p) {
   const look = {}; for (const k of ['jacket', 'pants', 'helmet', 'skin']) if (/^#[0-9a-f]{6}$/i.test(p[k])) look[k] = p[k];
   if (/^[a-z]{2,8}$/.test(p.kit)) look.kit = p.kit;
   if (plain(p.wear)) { const w = {}; for (const k of ['hat', 'cut', 'legs', 'hands', 'art', 'eyes', 'head', 'face']) if (typeof p.wear[k] === 'string' && /^[a-z]{2,10}$/.test(p.wear[k])) w[k] = p.wear[k];
-    for (const k of ['deck', 'lens', 'mitts', 'trim', 'mask']) if (/^#[0-9a-f]{6}$/i.test(p.wear[k])) w[k] = p.wear[k];
+    for (const k of ['deck', 'ink', 'lens', 'frame', 'strap', 'mitts', 'second', 'trim', 'mask']) if (/^#[0-9a-f]{6}$/i.test(p.wear[k])) w[k] = p.wear[k];
+    for (const k of ['ktop', 'khat', 'kneck']) if (typeof p.wear[k] === 'string' && /^[a-z0-9-]{2,24}\.\d$/.test(p.wear[k])) w[k] = p.wear[k];
     if (Array.isArray(p.wear.extras)) w.extras = p.wear.extras.filter(x => typeof x === 'string' && /^[a-z]{2,10}$/.test(x)).slice(0, 24); look.wear = w; }
   return look;
 }
