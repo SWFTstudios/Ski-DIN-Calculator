@@ -730,9 +730,9 @@ let menuPage='';
 function rideOptions(first=''){
   goOn=true;setPaused(true);menuPage='';
   const doors=Object.keys(DOORS).filter(d=>pagesOf(d).length), run=W?.currentRun(), hill=W&&COURSE.MOUNTAINS.find(m=>m.id===COURSE.mountainOf(run)), name=SCHOOL.busy?'Your lesson':W?.runs()[run]||'The mountain', p=W?.stats();
-  const best=p?.stats?.bestName, place=hill&&!name.startsWith(hill.name)?hill.name:'', sofar=!SCHOOL.busy&&p?.points>0?p.points.toLocaleString('en-US')+' points so far'+(best?', best '+best:''):'';
+  const best=p?.stats?.bestName, place=hill&&!SCHOOL.busy?hill.name:'', sofar=!SCHOOL.busy&&p?.points>0?p.points.toLocaleString('en-US')+' points so far'+(best?', best '+best:''):'';
   openSheet(`<div class="pauseMenu">
-    <div class="menuHome" tabindex="-1"><header><p class="held"><i aria-hidden="true"></i>Paused${place?' · '+esc(place):''}</p><h2>${esc(name)}</h2>${sofar?`<p class="sofar">${esc(sofar)}</p>`:''}</header>
+    <div class="menuHome" tabindex="-1"><header><p class="held"><i aria-hidden="true"></i>Paused${place?' · '+esc(place):''}</p><h2>${esc(place&&name.startsWith(place+' · ')?name.slice(place.length+3):name)}</h2>${sofar?`<p class="sofar">${esc(sofar)}</p>`:''}</header>
       <button data-shut class="main">Keep riding</button>
       <div class="extras">${PARTY.on?'':'<button id="lookOn">Look around</button>'}<button id="goTop">Restart run</button></div>
       <nav aria-label="Menu">${doors.map(d=>`<button data-door="${d}"><b>${DOORS[d][0]}</b><small>${DOORS[d][1]}</small></button>`).join('')}</nav>
@@ -1211,7 +1211,7 @@ function moveFocus(way){
     if(at.tagName==='SELECT'){const i=at.selectedIndex+step;if(at.options[i]){at.selectedIndex=i;at.dispatchEvent(new Event('change',{bubbles:true}));}return;}
     if(at.type==='range'){at[step>0?'stepUp':'stepDown']();at.dispatchEvent(new Event('input',{bubbles:true}));return;}
   }
-  const all=[...sheet.querySelectorAll('button,a[href],select,input,summary')].filter(e=>!e.disabled&&e.getClientRects().length), was=sheet.contains(at)&&all.includes(at)?at.getBoundingClientRect():null;
+  const all=[...sheet.querySelectorAll('button,a[href],select,input,summary')].filter(e=>!e.disabled&&e.getClientRects().length&&(!e.checkVisibility||e.checkVisibility({visibilityProperty:true}))), was=sheet.contains(at)&&all.includes(at)?at.getBoundingClientRect():null;
   if(!was){(all.find(e=>e.matches('.main,[data-page]'))||all[0])?.focus();return;}
   const mid=r=>[r.left+r.width/2,r.top+r.height/2], [cx,cy]=mid(was);let best=null, near=1e9;
   for(const e of all){

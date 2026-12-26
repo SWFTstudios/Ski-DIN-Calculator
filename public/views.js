@@ -187,26 +187,26 @@ function stand(view,p,course,ground,x,lastAir,look,tall,steady=false,trail=null)
 /* Paused. The moment holds still and the camera drifts round it, a little closer than you ride, until you drag it yourself.
    `x` and `y` move the rider off the middle, as a share of the picture, so the menu never covers them. */
 export function makeRest(){
-  const sway=.045, at=new T.Vector3();let a=0,e=0,r=0,sweep=0,free=false,fresh=true,ox=0,oy=0;
+  const sway=.045, at=new T.Vector3();let a=0,e=0,r=0,sweep=0,free=false,ox=0,oy=0;
   return {
     x:0,y:0,idle:0,
     begin(cam,root,p,course){
       const dx=cam.position.x-root.x, dy=cam.position.y-root.y-1, dz=cam.position.z-root.z, far=Math.hypot(dx,dy,dz);
       if(far>1.6&&far<14){a=Math.atan2(dx,dz);e=clamp(Math.asin(clamp(dy/far,-1,1)),.02,.6);r=far;}
       else{a=course.turned(p.s)+(p.behind||0)+Math.PI;e=.25;r=3;} // from inside your own goggles
-      sweep=2.1;free=false;fresh=true;this.idle=0;
+      sweep=2.1;free=false;this.idle=0;
     },
     turn(dx,dy){a-=dx*.006;e=clamp(e+dy*.005,-.15,1.25);sweep=0;free=true;this.idle=0;},
     zoom(d){r=clamp(r*Math.exp(d*.0012),1.7,11);free=true;this.idle=0;},
     // `still`: someone who asked for less motion gets the finished picture at once, and nothing drifts.
     step(cam,root,H,p,course,ground,dt,tall,still){
-      this.idle+=dt;const k=still&&fresh?1:1-Math.exp(-dt*1.3), want=tall?5.6:4.6;
+      this.idle+=dt;const k=still?1:1-Math.exp(-dt*1.3), want=tall?8:4.6;
       if(!free){r+=(want-r)*k;e+=(.17-e)*k;const s=sweep*k;a+=s;sweep-=s;if(!still)a+=sway*dt;}
-      const o=still&&fresh?1:1-Math.exp(-dt*2.6);ox+=(this.x-ox)*o;oy+=(this.y-oy)*o;fresh=false;
+      const o=still?1:1-Math.exp(-dt*2.6);ox+=(this.x-ox)*o;oy+=(this.y-oy)*o;
       at.set(root.x,root.y+H*.5,root.z);
       const ex=at.x+Math.sin(a)*Math.cos(e)*r, ez=at.z+Math.cos(a)*Math.cos(e)*r;
       cam.position.set(ex,Math.max(at.y+Math.sin(e)*r,ground(ez,ex-course.centre(ez))+.45),ez);cam.lookAt(at);
-      cam.setViewOffset(1000,1000,-ox*1000,-oy*1000,1000,1000);
+      const h=1000, w=h*cam.aspect;cam.setViewOffset(w,h,-ox*w,-oy*h,w,h); // it takes the picture's shape from w and h
       return tall?50:40;
     }
   };

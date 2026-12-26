@@ -80,7 +80,7 @@ body[data-ride=paused]:not([data-lesson]) #v-ride.paused #pause{display:block;po
 .sofar{margin:7px 0 0;font-size:15px;color:#dfe4e4}
 :root body #sheet .menuHome button.main{justify-self:stretch;min-height:58px;font-size:27px}
 .menuHome :is(nav button,.extras button,.elsewhere a){border:0;background:none;color:inherit;border-radius:6px;transition:background .15s}
-.extras{display:flex;gap:8px}.extras button{flex:1;min-height:46px;font-size:16px;font-weight:600;background:#ffffff1a}
+.extras{display:flex;gap:8px}.menuHome .extras button{flex:1;min-height:46px;font-size:16px;font-weight:600;background:#ffffff1a}
 .menuHome nav{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
 .menuHome nav button{display:grid;align-content:center;gap:2px;min-height:48px;margin-left:-10px;padding:6px 10px;text-align:left}
 .menuHome nav b{font-size:19px;font-weight:600}.menuHome nav small{display:none;font-size:14px;line-height:1.3;color:#cdd4d5}
@@ -117,7 +117,7 @@ body[data-ride=paused]:not([data-lesson]) #v-ride.paused #pause{display:block;po
 }
 @media(orientation:landscape) and (max-height:560px){
   :root body #sheet .menuHome h2{font-size:28px;margin-top:3px}.held,.sofar{font-size:14px}.sofar{margin-top:3px}:root body #sheet .menuHome button.main{min-height:46px;font-size:22px}
-  .menuHome{gap:7px}.extras button{min-height:44px}.menuHome nav button{min-height:44px;padding-block:2px}.menuHome nav b{font-size:17px}.elsewhere{display:none}:root body #sheet .menuHead h2{font-size:26px}
+  .menuHome{gap:7px}.extras button{min-height:44px}.menuHome nav button{min-height:44px;padding-block:2px}.menuHome nav b{font-size:17px}.menuHome{align-content:safe center}.pauseMenu::before{background:linear-gradient(90deg,rgb(var(--shade)/.88) 0,rgb(var(--shade)/.74) 40%,rgb(var(--shade)/0) 66%)}:root body #sheet .menuHead h2{font-size:26px}
 }
 @media(min-width:900px) and (min-height:561px){
   .pauseMenu{--l:clamp(28px,4.4vw,84px);--t:32px;--b:32px}
