@@ -14,6 +14,7 @@ export function makeCaked(){
     u.cakeLow.value.set(on.shins,high,on.knees,on.seat);u.cakeSide.value.set(on.front,on.back,on.left,on.right);u.cakeTop.value.set(on.arms,on.crown,on.dust,0);
     much.boot.value=Math.max(on.shins,on.dust);much.hand.value=Math.max(on.hands,on.dust*.8);much.head.value=Math.max(on.crown,on.dust*.8);much.gear.value=Math.max(on.dust,on.shins*.75);
   };
+  send(); // a new Vector4 ends in 1, which would start everyone off snowy
   const gain=(k,to,rate,dt)=>{if(to>on[k])on[k]+=(to-on[k])*(1-Math.exp(-rate*dt));};
   return {
     on, u, much, get high(){return high;},

@@ -48,3 +48,7 @@ test('powder cakes on the legs, a fall on the side you land on, and riding shake
   c.clear();go(60,{surface:'snow',v:0},0,1);assert.ok(c.on.crown>.5&&c.on.shins<.1,'snowfall settles on the hat');
   for(const k in c.on)assert.ok(c.on[k]>=0&&c.on[k]<=1);
 });
+
+test('nobody starts out snowy, even before the first step',()=>{
+  const {u,much}=makeCaked();for(const k in u)assert.deepEqual(u[k].value.toArray(),[0,0,0,0],k);for(const k in much)assert.equal(much[k].value,0,k);
+});
