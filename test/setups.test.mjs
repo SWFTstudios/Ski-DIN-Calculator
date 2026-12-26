@@ -4,7 +4,7 @@ import lib from '../public/keys.js';
 import setups from '../public/setups.js';
 import {spawn,advance,release,loadPad} from '../public/freeride.js';
 import {plainSlope} from '../public/course.js';
-const {SETUPS,makePadReader,makePadLearner,padValue}=setups, {KEYS,makeKeys,thumbAxes}=lib, hill=plainSlope(10);
+const {tuneAxis,tunePad,stickAxes,makeCalibrator,SETUPS,makePadReader,makePadLearner,padValue}=setups, {KEYS,makeKeys,thumbAxes}=lib, hill=plainSlope(10);
 const IDS={
   xbox:['Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)','standard',17,4],
   ps5:['DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)','standard',18,4],
@@ -212,4 +212,36 @@ test('Pocket hints say to jump before you click, and hold no gaps',()=>{
   assert.equal(n.jump,'SE, then SA or SD');assert.equal(n.grab,'SA, SD, Left stick');
   for(const s of ['snow','stopped','air','rail','foot'])assert.ok(KEYS.hints(s,false,n).every(([k,t])=>k&&t));
   assert.ok(!/undefined|null|Roll|Pitch|Yaw|Throttle/.test(JSON.stringify([KEYS.table(false,n),KEYS.table(true,n)])));
+});
+
+/* Someone doing what the page asks: hands off, then both sticks round and round. `off`, `far` and `shake` are what is wrong with the sticks. */
+function calibrate(kind,{off=0,far=1,shake=0,park}={}){
+  const {pad,setup,reader}=rig(kind), run=makeCalibrator(stickAxes(setup)), log=[];
+  const go=(s,f)=>{for(let i=0;i<s*60&&run.phase!=='done';i++){f(i/60);run.step(pad,1/60);if(log.at(-1)!==run.phase)log.push(run.phase);}};
+  const rest=t=>{for(let n=0;n<4;n++)pad.axes[n]=n===park?-.9:off+shake*Math.sin(t*50+n);};
+  go(1.5,rest);go(4,t=>{for(let n=0;n<4;n++)pad.axes[n]=off+far*(n%2?Math.cos(t*4):Math.sin(t*4))*(1-Math.abs(off));});go(2,rest);
+  return {pad,setup,reader,run,log,cal:run.result()};
+}
+test('Calibration: a stick that rests off the middle and stops short steers straight and all the way',()=>{
+  const {pad,setup,reader,log,cal}=calibrate('xbox',{off:.18,far:.8,shake:.01});
+  assert.deepEqual(log,['rest','reach','done']);assert.deepEqual(Object.keys(cal),['0','1','2','3']);
+  const read=(x,c)=>{pad.axes=[x,.18,.18,.18];return reader.read(pad,{...setup,cal:c},{surface:'snow'}).body[0];};
+  assert.ok(read(.18+.656,null)<.9&&read(.18-.656,null)>-.5,'worn sticks are uneven without it');
+  assert.equal(read(.185,cal),0);assert.ok(read(.18+.65,cal)>.99);assert.ok(read(.18-.65,cal)<-.99);
+  assert.ok(Math.abs(read(.18+.3,cal)+read(.18-.3,cal))<.02,'the same both ways');
+});
+test('Calibration waits: for a first report, for hands off, and for every end of every stick',()=>{
+  const {pad,setup}=rig('ps5'), run=makeCalibrator(stickAxes(setup)), go=(s,f=()=>{})=>{for(let i=0;i<s*60;i++){f(i/60);run.step(pad,1/60);}};
+  go(3);assert.equal(run.awake,false);assert.equal(run.phase,'rest');
+  pad.axes=[.9,0,0,0];go(3);assert.equal(run.phase,'rest','held over is not at rest');
+  pad.axes=[.01,0,0,0];go(1.2);assert.equal(run.phase,'reach');
+  go(5,t=>{pad.axes[0]=Math.sin(t*5);pad.axes[1]=Math.cos(t*5);});assert.equal(run.phase,'reach','the right stick has not moved');assert.ok(run.part>.4&&run.part<.6);
+  assert.equal(run.result(),null);
+});
+test('Calibration of a Pocket: the left stick may stay down, and its middle is half way',()=>{
+  const {setup,cal,pad,reader}=calibrate('radio',{off:.02,park:2});
+  assert.deepEqual(stickAxes(setup).parked,[2]);assert.ok(Math.abs(cal[2][0])<.1);
+  assert.equal(tunePad(pad,null),pad);assert.equal(tuneAxis(0,cal[2]),0);
+  pad.axes.fill(0);pad.axes[2]=-.98;const s={...setup,cal};assert.deepEqual(reader.read(pad,s,{surface:'snow'}).down,[]);
+  assert.equal(SETUPS.forPad(setup.who,{cal}).cal,cal);
 });

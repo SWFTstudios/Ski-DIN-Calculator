@@ -116,7 +116,7 @@ const SETUPS=(()=>{
     const switches=saved?.switches??L.switches??{};
     const wheel=!!L.pocket&&saved?.wheel!==false; // a channel that never moves never changes the camera
     const label=i=>switches[i]||padLabel(i,who,id);
-    return {id,...L,who,switches,wheel,map:settle(base,saved?.map),dead:+saved?.dead||0,changed:Object.keys(saved?.map||{}).length>0,label};
+    return {id,...L,who,switches,wheel,cal:saved?.cal||null,map:settle(base,saved?.map),dead:+saved?.dead||0,changed:Object.keys(saved?.map||{}).length>0,label};
   }
   /* Give an action a new input. Whatever had it gets the old one in exchange, so nothing is left without a button by surprise.
      Half a stick brings the other half along. Returns only what changed. */
@@ -154,6 +154,53 @@ function padValue(pad,input){
   if(!Number.isFinite(v)||v===0)return 0;
   return Math.max(0,Math.min(1,input.endsWith('r')?(v*d+1)/2:v*d));
 }
+/* Calibration. Every stick rests a little off the middle and stops a little short of the end, each in its own way.
+   What is measured is saved per axis as [rest, lowest, highest, how much it shakes]. */
+function tuneAxis(v,c){
+  if(!c||!Number.isFinite(v)||v===0)return v; // exactly 0 is a controller that has not reported yet
+  const [mid,lo,hi,still]=c, d=v-mid, way=d>0?1:-1, far=(d>0?hi-mid:mid-lo)*.97-still;
+  return Math.abs(d)<=still||far<=0?0:way*Math.min(1,(Math.abs(d)-still)/far)||way*1e-6;
+}
+// The same controller as its sticks should have been.
+function tunePad(pad,cal){return cal?{index:pad.index,id:pad.id,buttons:pad.buttons,axes:Array.from(pad.axes,(v,i)=>tuneAxis(v,cal[i]))}:pad;}
+/* Which axes are sticks. A stick that stays where you leave it has no rest, so its middle is half way between its ends. */
+function stickAxes(setup){
+  if(setup.sticks)return {axes:[0,1,2,3],parked:[setup.sticks.indexOf('Throttle')]};
+  const axes=new Set();for(const a of ['left','right','push','brake','gUp','gDown','gLeft','gRight'])for(const i of setup.map[a])if(/^a\d+[+-]$/.test(i))axes.add(parseInt(i.slice(1)));
+  return {axes:[...axes],parked:[]};
+}
+/* Fed with the raw controller every frame. `rest` ends after a second without moving, `reach` once every stick has been to all its ends and stops going further. */
+function makeCalibrator({axes,parked}){
+  const REST=1, AWAY=.4, still=new Map(), ends=new Map(axes.map(n=>[n,[Infinity,-Infinity]]));
+  let phase='rest', time=0, calm=0, awake=false, first=null;
+  const middle=n=>{if(!parked.includes(n))return still.get(n);const [lo,hi]=ends.get(n);return {mid:(lo+hi)/2,shake:0};};
+  const been=n=>{const [lo,hi]=ends.get(n);if(parked.includes(n))return Math.max(0,Math.min(1,(hi-lo)/(AWAY*2)));const {mid}=still.get(n);return (Math.min(1,Math.max(0,(hi-mid)/AWAY))+Math.min(1,Math.max(0,(mid-lo)/AWAY)))/2;};
+  return {
+    get phase(){return phase;},
+    // How far along this step is, 0 to 1. `awake` is false while the controller has sent nothing at all.
+    get part(){return phase==='rest'?Math.min(1,time/REST):phase==='reach'?axes.reduce((m,n)=>m+been(n),0)/axes.length:1;},
+    get awake(){return awake;},
+    step(pad,dt){
+      const at=n=>Number.isFinite(pad.axes[n])?pad.axes[n]:0;
+      if(!awake){awake=pad.axes.some(v=>v)||pad.buttons.some(b=>b.pressed);if(!awake)return;}
+      if(phase==='rest'){
+        const free=axes.filter(n=>!parked.includes(n)), now=free.map(at);
+        // A stick held over is not at rest, and one that moves is not either.
+        if(!first||now.some((v,i)=>Math.abs(v-first[i])>.06||Math.abs(v)>.35)){first=now;time=0;for(const n of free)still.set(n,{sum:0,count:0,lo:Infinity,hi:-Infinity});return;}
+        time+=dt;free.forEach((n,i)=>{const s=still.get(n), v=now[i];s.sum+=v;s.count++;s.lo=Math.min(s.lo,v);s.hi=Math.max(s.hi,v);});
+        if(time<REST)return;
+        for(const n of free){const s=still.get(n), mid=s.sum/s.count;still.set(n,{mid,shake:Math.max(s.hi-mid,mid-s.lo)});}
+        phase='reach';return;
+      }
+      if(phase!=='reach')return;
+      let grew=false;
+      for(const n of axes){const e=ends.get(n), v=at(n);if(v<e[0]-.01||v>e[1]+.01)grew=true;e[0]=Math.min(e[0],v);e[1]=Math.max(e[1],v);}
+      calm=grew||axes.some(n=>been(n)<1)?0:calm+dt;
+      if(calm>=.9)phase='done';
+    },
+    result(){return phase!=='done'?null:Object.fromEntries(axes.map(n=>{const [lo,hi]=ends.get(n), {mid,shake}=middle(n);return [n,[mid,lo,hi,parked.includes(n)?0:Math.min(.15,Math.max(.02,shake*2.5))].map(v=>+v.toFixed(4))];}));}
+  };
+}
 /* Reads a controller through its setup, once a frame. `shape` bends the steering stick the way the touch pad does. */
 function makePadReader(shape){
   const DIR=new Set(['push','brake','left','right','gUp','gDown','gLeft','gRight']);
@@ -174,6 +221,7 @@ function makePadReader(shape){
       seen.set(pad.index,now);return true;
     },
     read(pad,setup,p={},curve='normal'){
+      pad=tunePad(pad,setup.cal);
       const {map,dead}=setup, get=a=>map[a].reduce((m,i)=>Math.max(m,padValue(pad,i)),0), air=p.surface==='air';
       const near=(x,y)=>{const l=Math.hypot(x,y);if(l<=dead)return [0,0];const k=dead?(l-dead)/(1-dead)/l:1;return [x*k,y*k];};
       const [bx,by]=near(get('right')-get('left'),get('push')-get('brake')), body=shape(bx,-by,1,curve);
@@ -260,4 +308,4 @@ function makePadLearner(pad){
     free(pad){if(!got)return false;const n=parseInt(got.slice(1));return got[0]==='b'?!pad.buttons[n]?.pressed:Math.abs(pad.axes[n]-base.a[n])<.4;}
   };
 }
-if(typeof module!=='undefined')module.exports={SETUPS,padValue,makePadReader,makePadPlay,makePadLearner};
+if(typeof module!=='undefined')module.exports={SETUPS,padValue,tuneAxis,tunePad,stickAxes,makeCalibrator,makePadReader,makePadPlay,makePadLearner};

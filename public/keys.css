@@ -119,3 +119,5 @@ body.padNav #sheet :focus{outline:3px solid var(--hot);outline-offset:2px}
 .switchMap{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .switchMap select{grid-column:1/-1;min-width:0;width:100%;font:inherit;padding:10px}
 .switchMap button{min-width:0;padding:6px}
+.tour progress{width:100%;height:12px;accent-color:var(--hot)}
+.tour p[role=status]{min-height:2.8em}

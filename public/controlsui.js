@@ -2,7 +2,7 @@
    `o` is what hub.js lends it: esc, choice, state (S), keep, pad() for the controller in use, changed() after an edit, and hold() while it listens. */
 function makeControlsUI(o){
   const {esc,choice}=o, {DO,GROUPS,PAIR}=SETUPS;
-  let root=null, waiting=null, learner=null, tour=null, note='';
+  let root=null, waiting=null, learner=null, tour=null, note='', cal=null;
   const keySetup=()=>SETUPS.forKeys(o.state().keymap), padSetup=who=>SETUPS.forPad(who,o.state().padmaps?.[who.key]);
   const short=a=>DO[a][0].split(':')[0], layouts=all=>Object.entries(all).map(([k,l])=>[k,l.name]);
   const rows=(setup,only)=>GROUPS.map(([title,ids],i)=>{
@@ -23,7 +23,7 @@ function makeControlsUI(o){
   }
 
   /* listening for one key or button */
-  function stop(){waiting=null;learner=null;tour=null;removeEventListener('keydown',onKey,true);o.hold(false);}
+  function stop(){waiting=null;learner=null;tour=null;cal=null;removeEventListener('keydown',onKey,true);o.hold(false);}
   function listen(kind,action){
     stop();waiting={kind,action};o.hold(true);addEventListener('keydown',onKey,true);
     if(kind==='pad'){waiting.device=o.pad().pad.index;learner=makePadLearner(o.pad().pad);}
@@ -55,6 +55,31 @@ function makeControlsUI(o){
     const setup=padSetup(who), used=new Set(Object.values(found).flat()), map={};
     for(const a in DO)map[a]=found[a]?.length?found[a]:setup.map[a].filter(i=>!used.has(i));
     savePad(who,{map});say('Saved. Push things below to try it out.');draw();
+  }
+  /* calibrate: where the sticks rest, how far they go, and how quick the steering feels. The phone controller asks the same three things. */
+  const CAL={rest:['Step 1 of 3','Rest','Let go of both sticks.'],reach:['Step 2 of 3','Reach','Push each stick all the way round, a few times.'],done:['Step 3 of 3','Feel','How should steering feel? Move the stick to try it.']};
+  function startCal(){
+    const {pad,setup}=o.pad();stop();note='';waiting={kind:'cal',device:pad.index};o.hold(true);addEventListener('keydown',onKey,true);
+    const which=stickAxes(setup);cal={which,run:makeCalibrator(which),at:performance.now(),reader:makePadReader(thumbAxes)};draw();root.scrollTop=0;
+  }
+  function calPage(setup){
+    const {phase}=cal.run, [step,title,text]=CAL[phase], hold=cal.which.parked.length?' The left stick can stay at the height it is.':'';
+    return `<div class="tour"><small>${step}</small><h4>${title}</h4>${PAD_VIEW.diagram(setup)}<p role="status">${text}${phase==='rest'?hold:''}</p>
+      ${phase==='done'?`<strong data-live="feel">Steering 0%</strong>${choice('steering','Steering',{soft:'Precise',normal:'Balanced',quick:'Quick'},o.state().steering||'normal')}`:'<progress max="1" value="0" aria-label="Progress"></progress>'}
+      <div class="two"><button data-cal="again">Start over</button>${phase==='done'?'<button data-cal="done" class="main">Done</button>':'<button data-cal="stop">Stop</button>'}</div></div>`;
+  }
+  function hearCal(pad){
+    const {setup,who}=o.pad(), now=performance.now(), was=cal.run.phase;
+    if(was==='done'){
+      PAD_VIEW.update(root,setup,pad);
+      const [x]=cal.reader.read(pad,setup,{},o.state().steering).body, el=root.querySelector('[data-live=feel]'), text=`Steering ${Math.round(Math.abs(x)*100)}%${Math.abs(x)<.005?'':x>0?' right':' left'}`;
+      if(el&&el.textContent!==text)el.textContent=text;return;
+    }
+    PAD_VIEW.update(root,{...setup,cal:null},pad);
+    cal.run.step(pad,Math.min(.1,(now-cal.at)/1000));cal.at=now;
+    if(cal.run.phase!==was){if(cal.run.phase==='done')savePad(who,{cal:cal.run.result()});draw();return;}
+    const bar=root.querySelector('progress'), el=root.querySelector('.tour [role=status]');if(bar)bar.value=cal.run.part;
+    if(!cal.run.awake&&el)el.textContent='Move a stick once, then let go of both.';else if(el&&was==='rest'&&/^Move/.test(el.textContent))el.textContent=CAL.rest[2];
   }
   function took(input){
     const a=waiting.action;
@@ -93,6 +118,7 @@ function makeControlsUI(o){
     const at=o.pad();
     if(!at)return `<p>Connect a controller and press a button. On a Pocket, use the top USB-C data port, choose USB Joystick and move a stick.</p>${HOWTO}`;
     const {who}=at, setup=padSetup(who);
+    if(cal)return calPage(setup);
     if(tour){
       const [act,title,text]=TOUR[tour.at];
       const input=tour.letGo?waiting.got:setup.map[act]?.[0];
@@ -106,6 +132,8 @@ function makeControlsUI(o){
       ${who.kind==='radio'||who.kind==='other'?`<button data-model="toggle">${who.pocket?'RadioMaster Pocket · Use automatic layout instead':'Use RadioMaster Pocket layout'}</button>`:''}
       ${choice('padLayout','Layout',layouts(all),setup.id)}<small>${setup.about}${setup.changed?' You have changed some of it.':''}</small>
       <button data-tour="start" class="${who.sure?'':'main'}">Set up step by step</button>
+      <h4>Calibrate</h4><small role="status">${setup.cal?'Calibrated. Every stick rests in its own middle and reaches all the way.':'Takes ten seconds. The game learns where your sticks rest and how far they go, so steering feels right.'}</small>
+      <div class="two"><button data-cal="start">${setup.cal?'Calibrate again':'Calibrate'}</button>${setup.cal?'<button data-cal="reset">Reset</button>':''}</div>
       ${who.pocket?switchMap(setup):''}
       ${choice('padDead','If a stick drifts',[['0','Normal'],['0.12','Ignore a little'],['0.25','Ignore more']],String(setup.dead))}
       <p id="bindNote" role="status">${esc(note)||'Tap a button below, then press the one you want instead.'}</p>
@@ -125,6 +153,11 @@ function makeControlsUI(o){
     root=el;kind=which;redraw=again;
     el.onclick=e=>{
       const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+      if(d.cal){
+        if(d.cal==='start'||d.cal==='again')startCal();
+        else{const {who}=o.pad();stop();note='';if(d.cal==='reset')savePad(who,{cal:null});draw();}
+        return;
+      }
       if(d.wheel){
         const {who,setup}=o.pad();stop();savePad(who,{wheel:!setup.wheel});draw();return;
       }
@@ -163,6 +196,7 @@ function makeControlsUI(o){
     // Called every frame with the controller while the page listens for it.
     hear(pad){
       if(!root?.isConnected){stop();return;}
+      if(cal){if(waiting.device!==pad.index){stop();draw();}else hearCal(pad);return;}
       if(waiting?.kind!=='pad'||!learner)return;
       if(waiting.device!==pad.index){stop();draw();return;}
       PAD_VIEW.update(root,o.pad().setup,pad);
@@ -171,7 +205,7 @@ function makeControlsUI(o){
     },
     live(read,setup,pad){
       if(!root?.isConnected||kind!=='pad')return;
-      PAD_VIEW.update(root,setup,pad);
+      PAD_VIEW.update(root,setup,pad);pad=tunePad(pad,setup.cal);
       const on=[...read.down,...read.grab], now=root.querySelector('[data-live=now]');
       const active=Object.keys(DO).filter(a=>setup.map[a].some(i=>padValue(pad,i)>.5&&!((a==='gUp'||a==='gDown')&&setup.map.pop.includes(i))));
       const text=active.map(short).join(' · ')||'Move a stick or press a button';
@@ -223,7 +257,7 @@ const PAD_VIEW=(()=>{
       ${radio?'<rect x="138" y="123" width="84" height="40" rx="6" fill="#101719"/><text x="180" y="150">STEEZ!</text>':''}</svg></div>`;
   }
   function update(root,setup,pad){
-    const svg=root.querySelector('.padArt');if(!svg)return;
+    const svg=root.querySelector('.padArt');if(!svg)return;pad=tunePad(pad,setup.cal);
     sticks(setup).forEach(([x,y],i)=>{
       const dx=pad.axes[x]||0, dy=(pad.axes[y]||0)*(setup.sticks?-1:1);
       const k=34/Math.max(1,Math.hypot(dx,dy));
