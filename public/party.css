@@ -44,6 +44,6 @@ body.splitPanel #partyPanel{display:grid}
 /* The Phone controller page in the ride menu. */
 #phonePage,.phoneScan{display:grid;gap:12px;justify-items:start}#phonePage p,.phoneScan p{margin:0}
 .phoneScan .scan{display:grid;grid-template-columns:minmax(150px,210px) minmax(0,1fr);gap:16px;align-items:center}.phoneScan .scan svg{display:block;width:100%;border-radius:8px}
-.phoneScan .code{font-size:24px;letter-spacing:.12em;color:#ceff29;user-select:all;-webkit-user-select:all}
-.pauseMenu button.inline{display:inline;width:auto;min-height:44px;padding:0 4px;border:0;background:none;color:#ceff29;text-decoration:underline;font:inherit;font-weight:700}
+.phoneScan .code{font-size:24px;letter-spacing:.12em;color:var(--acct);user-select:all;-webkit-user-select:all}
+.pauseMenu button.inline{display:inline;width:auto;min-height:44px;padding:0 4px;border:0;background:none;color:var(--acct);text-decoration:underline;font:inherit;font-weight:700}
 .phoneOn #keyBar{display:none!important}
