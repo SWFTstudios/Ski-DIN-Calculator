@@ -89,6 +89,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/crew.js` | The film crew for replays. It reads the whole recording first, so each camera is in place before you take off. Every shot is a plain function of the time in the recording |
 | `public/replay.js` | Records a run as movement (about 2 to 4 MB a minute), and plays it back at any moment. New plain fields in `freeride.js` are recorded by themselves |
 | `public/studio.js`, `studio.css` | The replay screen, the edit list, and recorded lines on the device |
+| `public/film.js`, `storyboard.js` | A film made from several runs, and the storyboard cards it is planned with |
 | `public/video.js` | Saves an edit frame by frame as MP4, using the browser's own encoder |
 | `public/course.js` | The shape of the mountain: slope, bends, every jump and rail. Add a feature with one line in `MOUNTAIN`. |
 | `public/cloth/body.cloth` | The rider's body, 5,074 points (167 KB). Made by `tools/body/human.mjs` from MakeHuman's base figure and shapes, which are public domain (CC0, released by Data Collection AB, Joel Palmius and Jonas Hauquier) |
