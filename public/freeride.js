@@ -49,7 +49,7 @@ export function spawn(course,s=0,x=0){
     touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
     skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,railSupport:0,
     runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
-    startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,sideTime:0,oneSki:0,tapped:-1,hop:0,leg:Math.max(0,(course?.legs||[]).findLastIndex(l=>l.s<=s)),buffer:0,cue:'',
+    startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,sideTime:0,oneSki:0,tapped:-1,crossing:0,leg:Math.max(0,(course?.legs||[]).findLastIndex(l=>l.s<=s)),buffer:0,cue:'',
     base:0,swing:0,woods:0,on:-1,dodge:0, // free roam: which way is down, how fast that turns, metres ridden through trees, and which trail you are on
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
     pipe:0,wall:0,u:0,goS:0,goX:0,goY:0,push:1,poling:false,bite:0,offLip:0,heldTurn:0,toLip:null,
@@ -487,8 +487,8 @@ function hopOff(p,course,impulse){
   const helped=to&&p.level!=='advanced';
   if(helped)impulse=reachFor(p,course,to,impulse,vs);
   launch(p,impulse);p.missed=from;p.spinReady=false;p.sideTime=0;
-  if(helped){lineUp(to,p);p.approach={f:to,side,x:beside(to,p),dir:0,age:0,heading:p.heading,assisted:true};p.railFlight=null;p.fromRail=false;p.hop=2;}
-  else{p.turn=side*Math.min(.5,Math.atan2(to?Math.max(HOP,least/.6):HOP,vs));p.railFlight.exit=p.railFlight.off=true;p.hop=to?1:0;}
+  if(helped){lineUp(to,p);p.approach={f:to,side,x:beside(to,p),dir:0,age:0,heading:p.heading,assisted:true};p.railFlight=null;p.fromRail=false;p.crossing=2;}
+  else{p.turn=side*Math.min(.5,Math.atan2(to?Math.max(HOP,least/.6):HOP,vs));p.railFlight.exit=p.railFlight.off=true;p.crossing=to?1:0;}
   announce(p,to?'Across!':'Hop off');
 }
 /* A stump is only there to be tapped. The skis or board knock on its top on the way over, and it kicks you up a little. */
@@ -578,7 +578,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
     p.chain=[];p.bank=0;p.entry=0;p.v*=.45;p.impact=1;st.falls++;
     announce(p,rail?'Missed the rail':flat?'Landed flat':'Off balance');
     p.downSide=Math.sign(Math.sin(p.yaw-way))||1;p.yaw=Math.round((p.yaw-way)/pi)*pi+way;p.pitch=p.flip=p.spin=0;
-    if(rail){p.missed=rail;p.grabbed='';p.approach=null;p.slip=true;p.vy=.5;nudgeOff(rail,p,(Math.sign(beside(rail,p))||1)*(rail.w/2+.35));p.hop=0;return;}
+    if(rail){p.missed=rail;p.grabbed='';p.approach=null;p.slip=true;p.vy=.5;nudgeOff(rail,p,(Math.sign(beside(rail,p))||1)*(rail.w/2+.35));p.crossing=0;return;}
     p.down=1;
   } else {
     const grabScore=p.grabs.reduce((n,g)=>n+g.pts*(p.boned.includes(g)?1.5:1),0)*Math.max(1,p.grabs.length);
@@ -593,7 +593,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
       }
       else if(!p.fromRail){
         p.swap=null;p.entry=0;
-        if(p.hop){p.chain.push('Transfer');p.bank+=150;}
+        if(p.crossing){p.chain.push('Transfer');p.bank+=150;}
         p.chain.push((rideOn?'Ride-on · ':'')+entryName(p.board,p.goofy,p.approach?.side||0,rotation,sw));
       }
       if(rotation) p.entry=Math.sign(rotation);
@@ -644,7 +644,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
     p.yaw=snap;p.impact=clamp(hit/7,.12,1);p.sinkV+=depthOf(course.snow(p.s,p.x))*Math.min(3,.5*hit);
   }
   if(!rail)p.swap=null;
-  p.approach=null;p.gripTimer=0;p.grip=null;p.sector=null;p.settling=false;p.hop=0;
+  p.approach=null;p.gripTimer=0;p.grip=null;p.sector=null;p.settling=false;p.crossing=0;
   // A thumb still resting on the grab must not pop on landing, and a flip must not brake. A brake held since before the bump was never a flip.
   const again=p.buffer>(rail?SOON-.17:0) && !miss && !p.slip;p.buffer=0;
   if(miss||p.slip)p.resume=p.low=false;
