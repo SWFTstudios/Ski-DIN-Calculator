@@ -23,6 +23,7 @@ function show(){
   const [title,text]=state!=='in'?['Connecting…','']:!lit?['Waiting for the big screen','Open Split screen on it again.']:status.state?['You’re next','You get a rider on the next run. Four can ride at once.']:['Connecting…',''];
   const solo=lit&&state==='in'&&status.solo&&!q, away=solo?false:q&&status.state==='away';
   $('waitTitle').textContent=solo?'Someone is riding':away?'You’re connected':title;$('waitText').textContent=solo?'Share the screen and ride together.':away?'Open the mountain on the big screen to ride.':text;$('together').hidden=!solo||status.state==='away';
+  $('wipe').hidden=!(q&&status.wipe);
   const views=JSON.stringify(q?[status.view,status.views]:[]);if($('views').was!==views){$('views').was=views;$('views').replaceChildren(...(q?status.views:[]).map(([what,name])=>{const b=document.createElement('button');b.dataset.do='view';b.dataset.what=what;b.textContent=name;b.setAttribute('aria-pressed',what===status.view);return b;}));}
   const kit=JSON.stringify(q?status.kit:[]);if($('kit').was!==kit){$('kit').was=kit;$('kit').replaceChildren(...JSON.parse(kit).map(([what,name])=>{const b=document.createElement('button');b.dataset.do='kit';b.dataset.what=what;b.textContent=name;return b;}));}
 }
@@ -38,7 +39,7 @@ function connect(c){
       if(m.t==='you'){lit=!!m.lit;if(lit)line();}
       else if(m.t==='lit'){lit=true;line();}
       else if(m.t==='dark'){lit=false;}
-      else if(m.t==='say'&&m.d){if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){status={all:m.d,state:m.d.state,solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
+      else if(m.t==='say'&&m.d){if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){status={all:m.d,state:m.d.state,solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,wipe:!!m.d.wipe,views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
       show();
     },
     state:(s,why)=>{state=s;if(s==='over')return leave(WHY[why]);show();}
@@ -82,6 +83,17 @@ const lifts=[pads($('stick'),0),pads($('hop'),1)], lift=()=>lifts.forEach(f=>f()
   el.onpointermove=e=>{if(e.pointerId!==id)return;const dx=e.clientX-x, dy=e.clientY-y;x=e.clientX;y=e.clientY;far+=Math.hypot(dx,dy);s.tx+=dx;s.ty+=dy;fresh=true;};
   el.onpointerup=e=>{if(e.pointerId!==id)return;up();if(far>10||e.timeStamp-at>250)tapped=-1e9;else if(e.timeStamp-tapped<400){tapped=-1e9;navigator.vibrate?.(8);wire?.say({t:'say',d:{do:'centre'}});}else tapped=e.timeStamp;};
   el.onpointercancel=el.onlostpointercapture=e=>{if(e.pointerId===id)up();};el.oncontextmenu=e=>e.preventDefault();
+}
+/* The strip above it wipes the goggles in first person: rub it side to side. */
+{
+  const el=$('wipe');let id=null, x=0, rub=null;
+  const wipe=()=>{navigator.vibrate?.([10,30,10]);wire?.say({t:'say',d:{do:'wipe'}});el.classList.add('done');setTimeout(()=>el.classList.remove('done'),500);};
+  const up=()=>{id=null;el.classList.remove('on');};lifts.push(up);
+  el.onpointerdown=e=>{if(id!==null||e.button!==0||cal)return;id=e.pointerId;try{el.setPointerCapture(id);}catch{}el.classList.add('on');x=e.clientX;rub=LINK.rub(wipe);};
+  el.onpointermove=e=>{if(e.pointerId!==id)return;rub(e.clientX-x,e.timeStamp);x=e.clientX;};
+  el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{if(e.pointerId===id)up();};
+  el.onclick=e=>{if(e.detail===0)wipe();}; // a keyboard or a screen reader can't rub
+  el.oncontextmenu=e=>e.preventDefault();
 }
 /* ---------- calibration ----------
    Rest, reach, feel: the same three steps, with the same names, as for a controller (controlsui.js). */

@@ -13,6 +13,7 @@ import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt} from './cour
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
 import {pack,open as unpack,makeInbox} from './net.js';
 import {SUN,makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
+import {makeWet,makeBreath} from './wet.js';
 import {CHOICES,PLAIN,STEPS,guess,makeTuner,pixels,roof} from './graphics.js';
 import {RICH,makeSolid} from './rich.js';
 import {DEEP,makeClouds,makeTrench} from './powder.js';
@@ -29,7 +30,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   let action=ACTIONCAM.clean(), rate=1;
   const renderLens=makeLens(gl), reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let solo=false;
-  let calm, roll=0, cut=false, wear=true;
+  let calm, roll=0, cut=false, wear=true, watery=true, selfWipe=true, rubbing=null; const wet=makeWet(); let lensWet=null;
   // Who moves with you in the picture: you, then the nearest robots.
   const lean=(p,up=new THREE.Vector3())=>up.set(0,1,p.surface==='air'?0:-p.grade).normalize();
   const riding=()=>[{r:me,p:P},...[...bots,...friends.values()].filter(b=>b.r.root.visible).sort((a,b)=>Math.abs(a.p.s-P.s)-Math.abs(b.p.s-P.s))].slice(0,4).map(b=>({r:b.r,air:b.p.surface==='air',up:lean(b.p)}));
@@ -374,12 +375,24 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       other:loudest([...bots,...friends.values()].filter(b=>b.r.root.visible&&b.p.surface==='snow'&&b.p.v>1).map(b=>{const o=pass(b.p.s,b.p.x,22);o.near*=Math.min(1,b.p.v/12)*(.5+Math.abs(b.p.edge)+b.p.brake);return o;}))});
   }
   // Snow in the air falls and thins out.
+  /* The rider's breath: a few soft puffs from the mouth that roll forward, rise and fade. Inside your own goggles the lens draws it instead (goggles.js). */
+  const mouth = new THREE.Vector3(), facing = new THREE.Vector3();
+  function breathe(dt, p = P, r = me, seen = true) {
+    const b = (r.breath ||= makeBreath()).step(dt, p); if (!seen || !dt || p.down > 0) return b;
+    r.owed = Math.min(3, (r.owed || 0) + b.blow * dt * 34); if (r.owed < 1) return b;
+    r.head.updateWorldMatrix(true, false); r.head.localToWorld(mouth.set(0, -.04 * r.H, .1 * r.H)); facing.set(0, -.15, 1).transformDirection(r.head.matrixWorld);
+    const way = p.turn + course.turned(p.s), go = p.v * .85, past = Math.min(1, p.v / 8) * .2, // at speed the wind takes it round either side of the head
+       vary = () => (Math.random() - .5) * .5;
+    for (; r.owed >= 1; r.owed--) { pi = (pi + 1) % PN; pk[pi * 3] = .4 + Math.random() * .3; pk[pi * 3 + 1] = 0; pk[pi * 3 + 2] = .3 + Math.random() * .7; const to = (Math.random() < .5 ? -past : past); pp.set([mouth.x + Math.cos(way) * to, mouth.y, mouth.z - Math.sin(way) * to], pi * 3);
+      pv[pi] = [Math.sin(way) * go + facing.x * 2.3 + vary(), facing.y * 1.5 + .25 + vary(), Math.cos(way) * go + facing.z * 2.3 + vary(), .9 + Math.random() * .6, .75 * b.power * (.5 + Math.random() * .5), 1]; }
+    return b;
+  }
   function drift(dt) {
     clouds.step(dt);
-    for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; const soft = pk[i * 3] > .5, drag = Math.exp(-(soft ? 3.2 : .7) * dt); q[0] *= drag; q[2] *= drag; q[1] = q[1] * drag - (soft ? 4 : 9.8) * dt; if (soft) pk[i * 3] += dt * 1.6; pk[i * 3 + 1] = Math.min(1, q[3] * (soft ? 1.5 : 5)) * (soft ? q[4] : .95); pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = pgm.attributes.grain.needsUpdate = true;
+    for (let i = 0; i < PN; i++) { const q = pv[i]; if (q[3] > 0) { q[3] -= dt; const soft = q[5] || pk[i * 3] > .5, drag = Math.exp(-(soft ? 3.2 : .7) * dt); q[0] *= drag; q[2] *= drag; q[1] = q[1] * drag - (q[5] ? -.35 : soft ? 4 : 9.8) * dt; if (soft) pk[i * 3] += dt * 1.6; pk[i * 3 + 1] = Math.min(1, q[3] * (soft ? 1.5 : 5)) * (soft ? q[4] : .95); pp[i * 3] += q[0] * dt; pp[i * 3 + 1] += q[1] * dt; pp[i * 3 + 2] += q[2] * dt; if (q[3] <= 0) pp[i * 3 + 1] = -99; } } pgm.attributes.position.needsUpdate = pgm.attributes.grain.needsUpdate = true;
   }
   // Riders sharing this screen, each in their own pane (split.js).
-  const split = makeSplit({ gl, scene, canvas, P, me: () => me, course: () => course, mountain: () => mountain, lane: () => course.decor.indoor ? indoorLane : 0, fit, snowAt, effects, mark, drift, running: () => running, gated: () => gate,
+  const split = makeSplit({ gl, scene, canvas, P, me: () => me, course: () => course, mountain: () => mountain, lane: () => course.decor.indoor ? indoorLane : 0, fit, snowAt, effects, breathe, mark, drift, running: () => running, gated: () => gate,
     steady: () => calm ?? reduced.matches, company: (dt, gap) => company(dt, gap, false).filter(f => f.here), hear: (p, real, dt, turned, inside) => { if (running && real > 0) listen(null, real, dt, p, turned, inside); },
     rider: o => { const r = addRider(o); r.root.visible = true; return r; },
     surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); far.position.copy(c.position); sky(); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); RICH.near.value = 0; } });
@@ -460,13 +473,16 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     drift(dt);
     hill.visible = mode !== 'ride'; mountain.group.visible = track.visible = clouds.points.visible = !hill.visible; trenches.forEach(t => t.show(!hill.visible)); far.position.copy(cam.position); far.rotation.y = 0;
     if (!still || f) { if (dressedAt !== clock || !selfView()) me.cloth(dt); if (!stuck) me.stick(dt, mode === 'ride' ? snowAt : null); stuck = false; if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r.root.visible && b.r.cloth(dt)); }
-
+    // Water on your goggles, and the glove that wipes them.
+    lensWet=null;
+    if(watery&&wear&&firstView()&&!split.on){if(f?.cut)wet.reset();lensWet=wet.step(f||running&&!gate?dt:0,P,{auto:selfWipe&&eased<2,calm:still||(calm??reduced.matches)});me.wipeLens(cam,lensWet.hand,lensWet.k,lensWet.x);}
+    if(mode==='ride'&&me&&!split.on){const b=breathe(f||running?dt:0,P,me,!firstView());if(lensWet)lensWet.breath=b;}
     sky(); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead));
     solid.follow(mountain.group, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].firs : 0); RICH.fine.value = STEPS[step].rich ? 1 : 0;
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate,open:f?.open??null});
     else if(selfView())actionLens.render(scene,cam,selfMem.shot,actionMem,blur,riding(),real,{cut,quality:forced?1:[1,.8,.62][eased],dust:puff,open:f?.open??null});
-    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null,STEPS[step].rich); drawLabels(); if (f) reel.on.drawn(); else pace();
+    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f,wet:lensWet}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null,STEPS[step].rich); drawLabels(); if (f) reel.on.drawn(); else pace();
   }
   /* How richly to draw (graphics.js). It starts from what the device looks like it can do, or where it settled last time on this screen, and then
      follows the frame rate. Another screen, or more riders on this one, is a new start. */
@@ -508,8 +524,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const once = () => { last = performance.now(); const r = running; running = false; frame(last); running = r; };
   tune(); new ResizeObserver(size).observe(canvas);
   /* Drag turns the camera, with a mouse or a finger. Only the finger that started a drag moves it, so both thumbs can stay on the pads. */
-  const eyeish = () => view === 'eye' || view === 'action' && fromInside(action); let px = null, py = 0, finger = null; canvas.addEventListener('pointerdown', e => { if (finger !== null) return; finger = e.pointerId; px = e.clientX; py = e.clientY; orbit.drag = true; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointermove', e => { if (e.pointerId !== finger) return; const dx = e.clientX - px; if (mode !== 'ride') { const dy = e.clientY - py;
+  const eyeish = () => view === 'eye' || view === 'action' && fromInside(action); let px = null, py = 0, finger = null; canvas.addEventListener('pointerdown', e => { if (finger !== null) return; finger = e.pointerId; px = e.clientX; py = e.clientY; orbit.drag = true; /* a rub along the top edge wipes the goggles and leaves the camera alone */ rubbing = watery && wear && firstView() && !split.on && !reel && running && py - canvas.getBoundingClientRect().top < canvas.clientHeight * .18 ? LINK.rub(() => wet.rub()) : null; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => { if (e.pointerId !== finger) return; const dx = e.clientX - px; if (rubbing) { rubbing(dx, e.timeStamp); px = e.clientX; py = e.clientY; return; } if (mode !== 'ride') { const dy = e.clientY - py;
     if(demo?.eye){
       demo.lookX=THREE.MathUtils.clamp(demo.lookX-dx*.006,-1.35,1.35);
       demo.lookY=THREE.MathUtils.clamp(demo.lookY+dy*.006,-.95,.95);
@@ -562,6 +578,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // The 360 camera pole: other hand, other hold or another length, without building the rider again.
     selfie(o){if(me?.o.selfie?.on&&o?.on)me.o.selfie={...me.o.selfie,...o};},
     // Look through your own goggles in first person, or without them.
+    /* Drops and fog on the goggles: `on`, and `auto` to have them wiped without asking. */
+    water(on,auto){watery=on;selfWipe=auto;if(!on)wet.reset();if(!running&&me&&firstView())once();},
+    // Rubbing does something only where there is a lens to wipe.
+    get rubs(){return watery&&wear&&firstView()&&!split.on&&!reel;}, rub(){if(this.rubs)wet.rub();},
     goggles(on){wear=!!on;if(!running&&me&&firstView())once();},
     setMe(o) { calm=o.calm;const old = me; me = addRider(o); old && (old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
       if (mode === 'demo') me.show(lit); lens(); if (!running) once(); },

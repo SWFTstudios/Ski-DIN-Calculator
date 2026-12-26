@@ -73,6 +73,7 @@ function makePhone(o){
     }
     else if(d.do==='view'){if(Object.hasOwn(o.views,d.what))o.view(d.what);}
     else if(d.do==='centre')o.act.centre();
+    else if(d.do==='wipe')o.act.wipe?.();
     else if(d.do==='kit'&&o.kit().some(([k])=>k===d.what))o.press1(d.what);
     tell();
   }
@@ -80,7 +81,7 @@ function makePhone(o){
     const state=editor?'edit':o.state(), me=o.me(), extra=editor?.state();
     for(const p of phones.values()){
       if(p.away)continue;
-      const d=editor?{...extra,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,kit:state==='ride'?o.kit():[],views:Object.entries(o.views),view:o.view(),seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
+      const d=editor?{...extra,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,kit:state==='ride'?o.kit():[],views:Object.entries(o.views),view:o.view(),wipe:state==='ride'&&!!o.wipes?.(),seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
       if(p.sent!==text){p.sent=text;line?.say({t:'say',id:p.id,d});}
     }
   }

@@ -337,7 +337,7 @@ export function makeLens(gl){
       target.deep=deep;target.setSize(size.x,size.y);
       gl.setRenderTarget(target);gl.render(scene,cam);gl.setRenderTarget(null);
       if(level){const o=rich.work(target,cam,level);uniforms.shade.value=o.shade;uniforms.glare.value=o.glare;}
-      if(worn)goggles.set(scene,cam,worn.o,worn.me,worn.every,cut||!worn.moving);
+      if(worn)goggles.set(scene,cam,worn.o,worn.me,worn.every,cut||!worn.moving,worn.wet);
       const at=cam.position;
       shift.makeTranslation(at.x,at.y,at.z);
       uniforms.before.value.multiplyMatrices(was,shift);
