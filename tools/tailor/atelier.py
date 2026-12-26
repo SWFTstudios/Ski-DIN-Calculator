@@ -15,7 +15,7 @@ def noise(p):
 def box(x,y,cx,cy,w,h,r=.006): a,b=np.abs(x-cx)-w/2+r,np.abs(y-cy)-h/2+r; return np.hypot(np.maximum(a,0),np.maximum(b,0))+np.minimum(np.maximum(a,b),0)-r
 line=lambda d,w: np.clip(1.5-np.abs(d)/w,0,1)
 
-HEM={'shell':-.112,'anorak':-.1,'fleece':-.1,'hoodie':-.085,'puffer':-.07,'flannel':-.1,'tee':-.095} # as in garment.py
+HEM={'shell':-.112,'anorak':-.1,'zipup':-.1,'fleece':-.1,'hoodie':-.085,'puffer':-.07,'flannel':-.1,'tee':-.095} # as in garment.py
 class Sheet:
     """Height in metres and ink: under 0 is a darker line, over 0 is trim (zip teeth, snaps)."""
     def __init__(s,cut): s.P=cut*M; s.h=np.zeros(cut.shape[:-1],np.float32); s.ink=np.zeros_like(s.h); s.n1=noise(s.P*70); s.n2=noise(s.P*170+9)
@@ -61,14 +61,14 @@ def tailor(kind,detail,cut):
     slv=ease(.115,.075,np.abs(o1))*ease(-.12,-.02,q)*(ax>SH*.8); cuffl=(UP+FO*.99)*M; body=1-slv; hem=HEM[detail]*M; hood=ease(TOR+.028,TOR+.04,y)*(ax<.13) if detail=='shell' else np.zeros_like(x)
     tor=body*(1-hood)*(1-ease(TOR-.02,TOR,y) if detail!='shell' else 1); arm=slv
     # drop shoulder seam, side seams, under-sleeve seam
-    S.seam((q-.02)*UP*M,a,(ax>SH*.7)*(np.abs(o1)<.11),1,(.006,.012) if detail in ('shell','anorak') else (.004,.008)); S.seam(under*np.sign(phi),l,arm,1,(.006,)); S.seam(Z+.004,Y,tor*(ax>.07)*(y<TOR*.62),1,(.006,))
+    S.seam((q-.02)*UP*M,a,(ax>SH*.7)*(np.abs(o1)<.11),1,(.006,.012) if detail in ('shell','zipup','anorak') else (.004,.008)); S.seam(under*np.sign(phi),l,arm,1,(.006,)); S.seam(Z+.004,Y,tor*(ax>.07)*(y<TOR*.62),1,(.006,))
     if detail in ('hoodie',):
         rh=ease(hem+.056,hem+.053,Y)*tor; rc=ease(cuffl-.075,cuffl-.072,l)*arm; S.rib(np.arctan2(x,z)*.18,rh); S.rib(a,rc); S.seam(Y-hem-.057,X+Z,tor,1,(.004,.008)); S.seam(l-cuffl+.077,a,arm,-1,(.004,.008))
         k=np.maximum(AX*.80+np.maximum(Y-.015,0)*.6-.135,np.abs(Y-.023)-.085); S.patch(k,X+Y,tor*fr,.0045,(.003,.009))
         S.seam(ax*M-.0,Y,(y>TOR-.02)*(z<0)*1.,1,(.004,.008)); 
         for s in (-1,1): # the cord comes out of an eyelet at the neck and hangs down the chest
             S.snap(X,Y,s*.036,TOR*M-.045,.0055,fr*1.); low=TOR*M-(.205 if s>0 else .178); cx=s*(.036+.006*np.sin((Y-TOR*M)*22)); on=tor*fr*(Y<TOR*M-.047)*(Y>low); d=np.abs(X-cx); S.h+=on*np.sqrt(np.clip(1-(d/.0036)**2,0,1))*.0042; S.h+=on*(d<.0036)*np.sin(Y*2300+(X-cx)*900)*.0004; S.ink-=on*line(d-.0042,.0011)*.4; S.ink=np.where((on>.5)&(d<.0036)&(Y<low+.014),.6,S.ink)
-        S.seam(np.hypot(x/.075,(z+.004)/.072)*.075*M-.075*M,X+Z,(np.abs(y-TOR+.02)<.05)*(1-arm)*1.,1,(.005,),.6)
+        S.seam(np.hypot(x/.075,(z+.004)/.072)*.075*M-.075*M,X+Z,(np.abs(y-TOR+.02)<.05)*(1-arm)*(z<.02),1,(.005,),.6)
         S.h+=(S.n2-.5)*.0009
         return S
     if detail=='puffer':
@@ -80,7 +80,7 @@ def tailor(kind,detail,cut):
         S.seam(Y-(TOR-.012)*M,X+Z,body*1.,1,(.006,)); return S
     rad=np.hypot(x/.062,(z-.004)/.058)*.06*M
     if detail=='tee':
-        rib=(1-ease(.068*M,.071*M,rad))*(y>TOR-.05); S.rib(np.arctan2(x,z)*.11,rib,.0032); S.seam(rad-.0705*M,X+Z,(y>TOR-.05)*1.,1,(.004,),.7); S.seam(Z+.006,X,(ax<SH)*(y>TOR-.05)*(1-rib),1,(.004,),.5)
+        turn=np.arctan2(x,z); near=rad<.074*M; k=np.clip(((turn+np.pi)/(2*np.pi)*48).astype(int),0,47); top=np.array([y[near&(k==i)].max(initial=TOR-.06) for i in range(48)]); top=np.convolve(np.r_[top[-2:],top,top[:2]],np.ones(5)/5,'valid'); edge=np.maximum(rad-.069*M,(np.interp(turn,(np.arange(48)+.5)/48*2*np.pi-np.pi,top,period=2*np.pi)-.011-y)*M); rib=1-ease(-.002,.002,edge); S.rib(np.arctan2(x,z)*.11,rib,.0032); S.seam(edge-.002,X+Z,(y>TOR-.09)*1.,1,(.004,),.7); S.seam(Z+.006,X,(ax<SH)*(y>TOR-.05)*(1-rib),1,(.004,),.5)
         end=.62*UP*M; [S.dash(l,a,arm,end-t) for t in (.018,.022)]; [S.dash(Y,X+Z,tor,hem+t) for t in (.02,.024)]; S.h+=((l>end-.02)*arm+(Y<hem+.022)*tor)*.0008; return S
     if detail=='flannel':
         S.patch(np.abs(X)-.016,Y,fr*tor,.0016,(.003,)); [S.snap(X,Y,0,(TOR-.035)*M-k*.088,.0052,fr*1.) for k in range(8)]
@@ -94,7 +94,7 @@ def tailor(kind,detail,cut):
     # cuffs: a stitched edge and a hook-and-loop tab
     S.seam(l-cuffl+.03,a,arm,-1,(.004,)); tab=box(l,a,cuffl-.034,.03,.034,.095,.008); S.patch(tab,a,arm,.0032,(.003,)); S.seam(Y-hem-.026,X+Z,tor,1,(.004,))
     top=(TOR+.012)*M
-    if detail=='shell':
+    if detail in ('shell','zipup'):
         S.patch(np.maximum(np.abs(X-.004)-.021,Y-top-.02),Y,fr*1.,.0024,(.003,)); S.zip(X-.004,Y,fr*1.*(Y<top+.05),.0062)
         for s in (-1,1):
             dx=s*X-.115-(Y-.02)*-.32; S.zip(dx,Y,tor*fr*(np.abs(Y-.035)<.085),.0056); S.h+=tor*fr*np.exp(-np.maximum(np.abs(dx)-.008,0)/.01)*(np.abs(Y-.035)<.09)*.001
