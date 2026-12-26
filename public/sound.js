@@ -32,7 +32,7 @@ export function mix(p,env){
   const touch=snow?clamp(p.load??1,0,2.2)**.6*under:0, go=clamp(v/22,0,1.3);
   const edge=clamp(Math.abs(p.edge||0)), sliding=clamp((p.brake||0)*1.1+Math.abs(p.slash||0)*.4+(p.skid||0)*.8+Math.abs(Math.sin(p.pivotTurn||0))*.8+(p.down||0)*.7)*clamp(v/5);
   const out={
-    air:env.indoor?.02:.1, hum:env.indoor?.09:0,
+    air:env.indoor?.02:.1+.13*clamp(env.storm||0,0,2), hum:env.indoor?.09:0,
     wind:near*.85*clamp(pace/26,0,1.3)**1.6*(env.indoor?.8:1), windHz:240+pace*26,
     rush:near*.34*clamp((pace-6)/24,0,1.2)**2, rushHz:900+pace*46,
     glide:touch*.42*go**.8*(1-.45*soft)*(1-.35*wet), glideHz:(p.board?1050:1650)*lerp(1,.45,soft)*lerp(1,.55,wet)*(1+.35*hard)*(.75+.35*go),
@@ -49,7 +49,7 @@ export function mix(p,env){
 }
 
 /* The moments between two pictures. `was` is what `keep` saved from the last one. */
-export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor((p.stride||0)/Math.PI),fix:p.fix?.what||'',hop:p.hop||0,pin:p.pinL??-9});
+export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor(((p.stride||0)-1.35)/Math.PI),fix:p.fix?.what||'',hop:p.hop||0,pin:p.pinL??-9});
 export function events(was,p){
   if(!was)return [];
   const now=keep(p), out=[], slid=s=>s==='rail'||s==='box';

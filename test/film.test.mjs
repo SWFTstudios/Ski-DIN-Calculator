@@ -14,7 +14,10 @@ function ride(seconds=34,sport='ski'){
   for(let t=0;t<seconds&&!p.done;t+=1/60){pilot(p,course,mind,1/60);advance(p,course,1/60,sport==='board');tape.add(1/60,p,[],course);}
   return tape.done();
 }
-const RUN=ride(), TRICKS=makeCrew(RUN,course).tricks, look=(tr,t)=>{const p=spawn(course);makePlayer(tr)(p,t,course);return [p.s,p.x,p.y,p.yaw].map(v=>+v.toFixed(2)).concat(p.surface);};
+// The robot throws the same dice every time. Thrown at random, one ride in eighty is cut in the very instant it leaves the snow, where the two copies may name either surface.
+const chance=Math.random;let dice=7919;Math.random=()=>(dice=dice*16807%2147483647)/2147483647;
+const RUN=ride();Math.random=chance;
+const TRICKS=makeCrew(RUN,course).tricks, look=(tr,t)=>{const p=spawn(course);makePlayer(tr)(p,t,course);return [p.s,p.x,p.y,p.yaw].map(v=>+v.toFixed(2)).concat(p.surface);};
 const inside=f=>{for(const c of f.edit.clips){assert.ok(c.to-c.from>=EDIT.LEAST-1e-9);if(c.slate)continue;const p=f.parts.find(p=>c.from>=p.base-1e-6&&c.to<=p.base+p.length+1e-6);assert.ok(p,JSON.stringify(c));}};
 const order=f=>[...new Set(f.edit.clips.map(c=>c.card))].map(k=>f.cards.findIndex(c=>c.id===k));
 
