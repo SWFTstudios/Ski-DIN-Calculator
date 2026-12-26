@@ -6,7 +6,8 @@ import {along} from './headcam.js';
 import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,NEARBY,stopAngle,wield} from './freeride.js';
 import {VIEWS,makeLook,makeFollower,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,aimSelf,memory,inside as fromInside,makeActionLens} from './actionview.js';
-import {makeCrew,CREW} from './crew.js';
+import {makeCrew,CREW as POSTED} from './crew.js';
+const CREW=[...POSTED,'follow'];
 import {makeSplit} from './split.js';
 import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt} from './course.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
@@ -404,7 +405,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       else if(view==='action'){aimAction(cam,me,P,course,action,actionMem,mem,gaze,running||f?dt:0,{cut:snap,calm:steady,ground:mountain.ground});fov=cam.fov;}
       else if(selfView()){aimSelf(cam,me.stick(dt,snowAt),me,P,course,self||{},selfMem,dt,{cut:snap});fov=cam.fov;stuck=true;}
       else if(f&&CREW.includes(view)){
-        const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,calm:steady});
+        const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,calm:steady,filmer:f.filmer});
         if(c.post!==reel.post)snap=true;reel.post=c.post;gaze.track=null;roll=0;
         cam.position.set(...c.eye);cam.lookAt(...c.at);cam.rotateZ(c.roll);focal=c.far;
         fov=c.fov;if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
@@ -530,9 +531,11 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     action(o) { if (o) { action = ACTIONCAM.clean(o); snap = true; lens(); if (!running && me && view === 'action') once(); } return { ...action }; },
     // Start or stop recording the line. What was recorded goes to `taped`, or nothing if it was too short to keep.
     record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) tape = makeTape({ run: where, rider: structuredClone(me.o) }, bots.length); return 0; },
-    /* Play a take back. `on.step(seconds)` says what to show next: {src, dt, cut, cam, look, size, shot, film}, where `shot` is the action camera's settings
+    /* Play a take back. `on.step(seconds)` says what to show next: {src, dt, cut, cam, look, size, filmer, shot, film}, where `shot` is the action camera's settings
        and `film` is {grade, soft}. Gives back the tricks in the take. `film(null)` puts the live ride back. */
     compare,
+    // What this filmer will do on the take that is open: their choice at each trick, and their path seen from above.
+    filming(filmer){return reel?.crew.filming(filmer)||null;},
     comparison(){return ghost?.model.root.visible?ghost.state:null;},
     film(take, on) {
       compare(null);

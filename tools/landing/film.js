@@ -3,6 +3,7 @@
 // job: {run, kit, board, goofy, seed, pace, bag:[{spin,grab}], from, secs, w, h, cam, size, rate, fps, grade, soft, find, start, slices, look, shot}
 //   lesson:'360safety' draws the trick library's demo of that trick instead, `frames` pictures from `lo` to `hi`, seen from `orbit`.
 //   times:[seconds] with find:true takes a still at each of those moments.
+//   cam:'follow:rookie' films with that person from filmers.js, and filmer:{side, tricks, keys} holds the rest of their settings.
 //   find:true only looks for tricks: it writes one still of each, taken at its best moment, and prints when they happen.
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=path.join(__dirname,'../../public'), [,,out,raw]=process.argv, job={w:1280,h:720,fps:24,secs:3,rate:1,cam:'side',size:0,seed:7919,pace:17,start:4,ride:45,slices:3,bag:[{spin:1,grab:2}],...JSON.parse(raw)};
@@ -29,7 +30,7 @@ let want=null;const tricks=W.film(take,{step:()=>want,drawn(){},fps:()=>0});W.ru
 const film={grade:J.grade||'film',soft:J.soft??true},canvas=document.getElementById('c'),flat=document.createElement('canvas');flat.width=J.w;flat.height=J.h;const g=flat.getContext('2d');
 let last=null;
 window.shoot=(src,cam=J.cam,open=0)=>{const first=last===null||Math.abs(src-last)>.5,dt=first?0:src-last,n=first?1:J.slices;
-  for(let i=1;i<=n;i++){want={open:first?0:dt/2/n,exporting:true,src:first?src:last+dt/2+dt/2*i/n,dt:first?0:i===1?dt/2+dt/2/n:dt/2/n,cut:first,cam,look:J.look||{a:0,e:0},size:J.size,film,shot:J.shot||null};W.shoot(want.dt);g.globalAlpha=1/i;g.drawImage(canvas,0,0,J.w,J.h);}
+  for(let i=1;i<=n;i++){want={open:first?0:dt/2/n,exporting:true,src:first?src:last+dt/2+dt/2*i/n,dt:first?0:i===1?dt/2+dt/2/n:dt/2/n,cut:first,cam:cam.split(':')[0],filmer:cam.includes(':')?{who:cam.split(':')[1],...J.filmer}:J.filmer,look:J.look||{a:0,e:0},size:J.size,film,shot:J.shot||null};W.shoot(want.dt);g.globalAlpha=1/i;g.drawImage(canvas,0,0,J.w,J.h);}
   last=src;g.globalAlpha=1;return flat.toDataURL('image/jpeg',.93);};
 window.reset=()=>{last=null;};window.tricks=tricks;window.len=take.length;window.ready=true;
 </script>`;
@@ -41,7 +42,7 @@ http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/'){r.setHeader('c
   fs.mkdirSync(out,{recursive:true});const save=(n,d)=>fs.writeFileSync(path.join(out,n),Buffer.from(d.split(',')[1],'base64'));
   if(job.lesson){for(let i=0;i<job.frames;i++)save(String(i).padStart(4,'0')+'.jpg',await p.evaluate(d=>window.shoot(d),job.lo+(job.hi-job.lo)*i/(job.frames-1)));}
   else if(job.find){const T=job.times?job.times.map(t=>({off:t,best:t,land:t,name:'at'})):await p.evaluate('window.tricks.map(t=>({off:t.off,best:t.best,land:t.land,rail:t.rail,name:t.name}))');console.log('length',await p.evaluate('window.len'));
-    for(const [i,t] of T.entries()){console.log(i,t.name,t.rail?'rail':'',t.off.toFixed(1),t.best.toFixed(2),t.land.toFixed(1));for(const cam of job.cams||[job.cam]){await p.evaluate(()=>window.reset());save(`${String(i).padStart(2,'0')}-${cam}.jpg`,await p.evaluate(([t,c])=>window.shoot(t,c),[t.best,cam]));}}}
+    for(const [i,t] of T.entries()){console.log(i,t.name,t.rail?'rail':'',t.off.toFixed(1),t.best.toFixed(2),t.land.toFixed(1));for(const cam of job.cams||[job.cam]){await p.evaluate(()=>window.reset());save(`${String(i).padStart(2,'0')}-${cam.replace(':','-')}.jpg`,await p.evaluate(([t,c])=>window.shoot(t,c),[t.best,cam]));}}}
   else{const n=Math.round(job.secs*job.fps);const t0=Date.now();for(let i=0;i<n;i++){save(String(i).padStart(4,'0')+'.jpg',await p.evaluate(t=>window.shoot(t),job.from+i/job.fps*job.rate));if(i===5)console.log('sec/frame',((Date.now()-t0)/6000).toFixed(2));}}
   await b.close();process.exit(0);
 });

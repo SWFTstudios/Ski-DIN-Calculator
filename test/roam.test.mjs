@@ -57,6 +57,12 @@ test('Friends see which way you point, and a replay films you from beside your l
   const crew=makeCrew({...tape.done()},c);
   for(const kind of ['side','knuckle','long'])for(let t=1;t<14;t+=.5){const s=crew.shot(kind,t);assert.ok(s.eye.every(Number.isFinite),kind);far=Math.max(far,Math.hypot(s.eye[0]-s.at[0],s.eye[2]-s.at[2]));}
   assert.ok(far<90,far+' metres away');
+  // A filmer who rides with you turns with the hill, on the side you asked for, and goes round the trees.
+  for(const who of ['rookie','pro','legend']){
+    const film=crew.filming({who,side:'left'});let left=0;
+    for(let t=1;t<14;t+=.5){const s=crew.shot('follow',t,{filmer:{who,side:'left'}}), q=film.at(t);assert.ok(s.eye.every(Number.isFinite)&&q.dist<40,who+q.dist);assert.ok(s.eye[1]>c.height(s.eye[2],s.eye[0]-c.centre(s.eye[2]))+.25,who);left+=q.ang<0&&q.ang>-100;}
+    assert.ok(left>18,who+' '+left);
+  }
 });
 test('On foot you can run off a trail through the trees, and never fall over one',()=>{
   const o=c.spots.find(o=>o.id==='coppandysencore'), p=drop(o);Object.assign(p,{foot:true,v:0,jog:true,going:true});
