@@ -27,7 +27,7 @@ export function cutBody(H, g, worn = {}, lite) {
   }
   const geo = new THREE.BufferGeometry(), set = (k, arr, m, norm) => geo.setAttribute(k, new THREE.BufferAttribute(arr, m, norm)); set('position', pos, 3); set('normal', nor, 3); set('wear', wear, 3); set('skinIndex', a[k + 'bone'][0], 4); set('skinWeight', a[k + 'share'][0], 4, true);
   // Under closed clothes only the parts an opening can show are drawn: the neck, the waist where a jacket lifts, the wrists and ankles, and the arms out of a T-shirt.
-  let index = a[k + 'index'][0]; if (worn.top) { const short = worn.sleeve < 1, seen = i => { const x = Math.abs(P[i * 3] * scale), y = P[i * 3 + 1] * scale, far = wear[i * 3]; return far > 2.9 ? far > 4.3 || y > -.1 : far > -.5 ? far > (short ? .34 : 1.45) : y > .235 ? x < .07 : worn.open && y > .17 && P[i * 3 + 2] > 0 ? x < .06 : y < .13; }; const l = []; for (let i = 0; i < index.length; i += 3) if (seen(index[i]) && seen(index[i + 1]) && seen(index[i + 2])) l.push(index[i], index[i + 1], index[i + 2]); index = new Uint16Array(l); }
+  let index = a[k + 'index'][0]; if (worn.top) { const short = worn.sleeve < 1, seen = i => { const x = Math.abs(P[i * 3] * scale), y = P[i * 3 + 1] * scale, far = wear[i * 3]; return far > 2.9 ? far > 4.3 || y > -.1 : far > -.5 ? short || far > 1.45 : short || y > .235 ? short || x < .07 : worn.open && y > .17 && P[i * 3 + 2] > 0 ? x < .06 : y < .13; }; const l = []; for (let i = 0; i < index.length; i += 3) if (seen(index[i]) && seen(index[i + 1]) && seen(index[i + 2])) l.push(index[i], index[i + 1], index[i + 2]); index = new Uint16Array(l); }
   geo.setIndex(new THREE.BufferAttribute(index, 1)); return geo;
 }
 

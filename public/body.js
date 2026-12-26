@@ -295,7 +295,11 @@ if(within>0.){ float lid_=smoothstep(COLLAR,COLLAR+.014,vRest.y)*(1.-step(.5,wea
   transformed=mix(transformed,(chest_*vec4(worn_,1.)).xyz,lid_);
   vNormal=normalize(mix(vNormal,normalize(normalMatrix*mat3(chest_)*vec3(0.,1.,0.)),lid_));
   vec3 eye_=(modelViewMatrix*vec4(transformed,1.)).xyz;float near_=length(eye_);
-  if(near_<2.*CLEAR)transformed+=(inverse(modelViewMatrix)*vec4(eye_*((CLEAR+near_*.5)/max(near_,1e-4)-1.),0.)).xyz; }`);
+  if(near_<2.*CLEAR)transformed+=(inverse(modelViewMatrix)*vec4(eye_*((CLEAR+near_*.5)/max(near_,1e-4)-1.),0.)).xyz; }`).replace('#include <project_vertex>', `#include <project_vertex>
+#ifdef LIMBS
+// Under the hem of the top, pants count as a little further away than they are, the same as the body does, so the cloth over them always hides them.
+if(DRAPED<0.&&within<.5){ vec4 far_=projectionMatrix*vec4(mvPosition.xyz*(1.+smoothstep(-.03,.03,cut.y-over)*.03*tall/length(mvPosition.xyz)),1.);gl_Position.z=far_.z/far_.w*gl_Position.w; }
+#endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + (draped ? 'varying float vOpen;varying vec2 vSewn;varying vec3 vOut;uniform sampler2D sewn;uniform vec4 woven;vec4 sewn_,laid,worn_;vec2 ux_,uy_,wx_,wy_;\n' : '') + '#define DRAPED_ ' + !!draped + '\n' + CLOTH + (shot ? SHOT : ''))
       .replace('#include <color_fragment>', `#include <color_fragment>
 ${draped ? 'sewn_=texture2D(sewn,vSewn);float ink_=sewn_.a*2.-1.;lineAt=clamp(-ink_*1.15,0.,1.);tone=LEG(4.)&&vCloth<0.?.9:1.;' : 'float lift=drape();'}float edge=fwidth(vCloth)*.75+.0001;float over_=smoothstep(-edge,edge,vCloth);
