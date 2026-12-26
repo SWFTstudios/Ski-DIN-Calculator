@@ -23,3 +23,9 @@ app-bar{display:contents}
   .dock .tool i{width:21px;height:21px;border-radius:50%;border:2px solid #fff;background:linear-gradient(115deg,var(--acc) 50%,var(--alt) 50%)}
 }
 @media(min-width:900px) and (max-width:1180px){.dock a:not(.home,.tool){padding:0 11px;font-size:18px}.dock a:not(.home,.tool) svg{display:none}}
+
+/* Gear is one section in two parts: what you wear, and how the skis are set */
+.gearTabs{display:inline-flex;gap:4px;padding:4px;border-radius:10px;background:var(--card);border:1px solid var(--line)}
+.gearTabs a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:7px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap}
+.gearTabs [aria-current]{background:var(--acc);color:var(--onacc)}
+.hero .gearTabs{margin-bottom:18px}

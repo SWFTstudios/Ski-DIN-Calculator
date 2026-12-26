@@ -9,7 +9,7 @@ const {data,jump}=vm.runInNewContext(read('public/homedata.js')+read('public/hom
 test('Links made before the game moved to /play still reach it, and the page\'s own links stay',()=>{
   const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
   const goes=(hash,search='',app=false)=>{let to='';vm.runInNewContext(script,{location:{hash,search,replace:u=>{to=u;}},navigator:{standalone:false},matchMedia:()=>({matches:app}),addEventListener(){}});return to;};
-  for(const h of ['#signin='+'a'.repeat(64),'#join-ABC234','#u-elombe','#t-b-indy','#pov-mute','#ride','#tricks','#me','#replay','#wardrobe'])assert.equal(goes(h),'/play'+h);
+  for(const h of ['#signin='+'a'.repeat(64),'#join-ABC234','#u-elombe','#t-b-indy','#pov-mute','#ride','#tricks','#me','#replay','#gear','#setup','#wardrobe','#colors'])assert.equal(goes(h),'/play'+h);
   assert.equal(goes('','?park=bigsnow'),'/play?park=bigsnow');assert.equal(goes('','',true),'/play','the home screen app opens the game');
   for(const [,h] of html.matchAll(/href="(#[a-z]+)"/g))assert.equal(goes(h),'',h+' should stay on the page');
   assert.equal(goes(''),'');
