@@ -130,7 +130,7 @@ async function start3d() {
     const first = new URLSearchParams(location.search).get('park') === 'bigsnow' ? 'bigsnow' : S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await cloth.fetchCloth().catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     COURSE = await import('./course.js');
-    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; ONLINE.ready(); PHONE.ready(); SCHOOL.ready(); setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
@@ -1014,7 +1014,8 @@ addEventListener('gamepaddisconnected',e=>{
 /* A phone as the controller for this ride, see phone.js. */
 const PHONE=makePhone({
   esc, small:()=>!desk, busy:()=>PARTY.on, me:()=>({name:S.name,sport:S.sport}), kit:()=>JSON.parse(kitKey||'[]'),
-  act:{drive,load:(x,y)=>W?.load(x,y),release:()=>W?.release(),cancel:()=>W?.cancel()}, press:()=>SCHOOL.press(),
+  act:{drive,load:(x,y)=>W?.load(x,y),release:()=>W?.release(),cancel:()=>W?.cancel(),turn:(x,y,held)=>W?.turn(x,y,held),centre:()=>W?.centre()}, press:()=>SCHOOL.press(),
+  views:KEYS.views, view:v=>{if(v)setCamera(v);return S.cam||'mid';},
   state:()=>view!=='ride'||!W?'away':sheet.open||paused||camPanel.open?'paused':$('finish').hidden?'ride':'over',
   say:msg=>{if(W&&view==='ride')Object.assign(W.stats(),{msg,ttl:2.4});},
   using:on=>{document.body.classList.toggle('phoneOn',on);if(on){keys.clear();padKeys.clear();keyDown.clear();if(padOn){padOn=false;document.body.classList.remove('padOn');}}$('keyBar').dataset.v='';},
