@@ -19,13 +19,35 @@ test('Copper has a free roam, with every trail and lift to drop in at',()=>{
   for(const o of trails)assert.ok(all.has(o.id),o.id);
   for(const o of c.spots){const [x,y]=c.onMap(o.s,o.x);assert.ok(x>=0&&y>=0&&x<=c.wide*2+3000&&y<=c.length+3000,o.name);assert.ok(!c.block(o.s,o.x)||Math.hypot(c.block(o.s,o.x).s-o.s,c.block(o.s,o.x).x-o.x)>.6,o.name+' starts in a tree');}
 });
-test('Hands off, a trail takes you down the hill along itself, without a fall',()=>{
-  for(const id of ['coppandysencore','coppsoliloquy','copptripletreat']){const p=drop(c.spots.find(o=>o.id===id)), y=p.y;ride(p,60);assert.ok(y-p.y>60,id+' went down '+(y-p.y));assert.equal(p.stats.falls,0,id);}
+// Nothing steers round trees for you in free roam, so this rider looks where they are going.
+const weave=p=>{const a=p.base+p.turn, C=Math.cos(a), N=Math.sin(a);let near=18, by=0;for(const o of c.around(p.s,p.x,18)){const u=(o.s-p.s)*C+(o.x-p.x)*N, w=(o.x-p.x)*C-(o.s-p.s)*N;if(u>0&&u<near&&Math.abs(w)<1.7){near=u;by=w>0?-1:1;}}return by;};
+const off=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+test('Steer along a trail and it takes you down the hill, without a fall',()=>{
+  for(const id of ['coppandysencore','coppsoliloquy','copptripletreat']){const p=drop(c.spots.find(o=>o.id===id)), y=p.y;
+    ride(p,60,p=>{const n=c.near(p.s,p.x,p.base+p.turn);if(!n)return;const want=n.t.dir[n.i]-Math.atan(n.off/14), d=want-p.base-p.turn;p.move=Math.max(-1,Math.min(1,2*Math.atan2(Math.sin(d),Math.cos(d))));});
+    assert.ok(y-p.y>60,id+' went down '+(y-p.y));assert.equal(p.stats.falls,0,id);}
+});
+test('Nothing but you steers: hands off you go straight on, over trails and off them, and the camera looks where you go',()=>{
+  let crossed=0;
+  for(const o of c.spots.filter((o,i)=>i%7===0))for(const turn of [-.9,0,.9]){
+    const p=drop(o), seen=new Set();p.base+=turn;p.v=7;const way=p.base+p.turn;
+    for(let i=0;i<900;i++){easy(p);p.move=0;advance(p,c,1/60);if((c.jibsAt?.(p.s,p.x)||[]).some(f=>Math.hypot(f.s-p.s,f.x-p.x)<f.on+f.off+9)||p.stats.falls||p.surface!=='snow'||c.block(p.s,p.x)||c.lump(p.s,p.x)||Math.min(p.s,c.length-p.s,c.wide-Math.abs(p.x))<120)break;
+      const t=c.onTrail(p.s,p.x);if(t)seen.add(t.id);assert.ok(off(p.base+p.turn,way)<.03,`${o.name} was turned ${off(p.base+p.turn,way)}`);assert.ok(off(p.base,way)<.03,o.name+' camera');}
+    crossed+=seen.size>1;
+  }
+  assert.ok(crossed>8,crossed+' rides crossed onto another trail');
+});
+test('A turn stays where you leave it, holding it does not take you up the hill, and you can step round when you stop',()=>{
+  const p=drop(c.spots.find(o=>o.id==='coppandysencore'),'advanced');p.v=9;const way=p.base;
+  for(let i=0;i<40;i++){p.move=.8;advance(p,c,1/60);}for(let i=0;i<30;i++){p.move=0;advance(p,c,1/60);}
+  const now=p.base+p.turn;assert.ok(off(now,way)>.3,'turned '+off(now,way));for(let i=0;i<90;i++)advance(p,c,1/60);assert.ok(off(p.base+p.turn,now)<.03);assert.ok(off(p.base,now)<.1,'camera behind');
+  for(const k of [1,-1]){const p=drop(c.spots.find(o=>o.id==='copptripletreat'),'advanced');p.v=9;for(let i=0;i<150&&p.v>2.6;i++){p.move=k;advance(p,c,1/60);const f=c.fall(p.s,p.x);if(f!==null&&p.surface==='snow')assert.ok(off(p.base+p.turn,f)<2.2,'faced '+off(p.base+p.turn,f));}}
+  p.v=0;p.gas=0;const from=p.base+p.turn;for(let i=0;i<60;i++){p.v=0;p.move=1;advance(p,c,1/60);}assert.ok(off(p.base+p.turn,from)>.8);
 });
 test('Leave a trail on either side, ride through the trees and come out on another run',()=>{
   let crossed=0, woods=0;
   for(const o of c.spots.filter((o,i)=>i%9===0))for(const k of [1,-1]){
-    const seen=new Set(), p=ride(drop(o),45,(p,t)=>{p.move=t>4&&t<7?k*.8:0;},p=>{const t=c.onTrail(p.s,p.x);if(t)seen.add(t.id);});
+    const seen=new Set(), p=ride(drop(o),45,(p,t)=>{p.move=weave(p)||(t>4&&t<6?k*.8:0);},p=>{const t=c.onTrail(p.s,p.x);if(t)seen.add(t.id);});
     crossed+=seen.size>1;woods+=p.stats.woods>0;assert.ok(p.stats.falls<3,`${o.name} ${p.stats.falls} falls`);
   }
   assert.ok(crossed>15,crossed+' rides reached another run');assert.ok(woods>3,woods+' came out of a tree line');

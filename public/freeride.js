@@ -52,7 +52,7 @@ export function spawn(course,s=0,x=0){
     skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,railSupport:0,
     runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
     startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,sideTime:0,oneSki:0,tapped:-1,crossing:0,leg:Math.max(0,(course?.legs||[]).findLastIndex(l=>l.s<=s)),buffer:0,cue:'',
-    base:0,swing:0,woods:0,on:-1,dodge:0, // free roam: which way is down, how fast that turns, metres ridden through trees, and which trail you are on
+    base:0,swing:0,woods:0,on:-1, // free roam: which way the camera looks, how fast that turns, metres ridden through trees, and which trail you are on
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
     pipe:0,wall:0,u:0,goS:0,goX:0,goY:0,push:1,poling:false,bite:0,offLip:0,heldTurn:0,toLip:null,
     axis:0,lean:0,stretch:0,tweaked:false,loose:false,foot:false,kit:null,haul:false,jog:false,fix:null,run:false,view:0,stride:0,spinReady:true,flipReady:true,gasReady:true,gasWait:0,settling:false,left:1,tickN:0,popped:true,slip:false,windup:null,
@@ -879,10 +879,12 @@ function hem(p,course,dt){
   const s=clamp(p.s,...course.span), x=course.room(p.s,p.x);if(s===p.s&&x===p.x)return;
   p.s=s;p.x=x;p.v*=Math.max(0,1-dt*2.5);if(!p.ttl)announce(p,'Edge of the map');
 }
-/* Free roam. The way down swings round as the hill does, and the skis keep pointing where they point: only what you steer from changes. */
-function wayDown(p,course,dt){
-  const to=course.down(p.s,p.x,going(p)), by=clamp(wrap(to-p.base,2*pi)*1.8,-1.1,1.1)*clamp(.35+p.v/8,0,1)*dt;
-  p.base+=by;p.turn-=by;p.yaw-=by;p.swing=follow(p.swing,by/dt,8,dt);
+/* Free roam. Nothing but your own steering turns you, and no trail or slope ever does. `base` is what the camera looks along: it comes round
+   behind the way you are going, and the skis keep pointing where they point. */
+function heading(p,course,dt){
+  const by=p.turn*(1-Math.exp(-2.6*dt));p.base+=by;p.turn-=by;p.yaw-=by;p.swing=0;
+  // Standing still you can step round on the spot, so you are never stuck facing up the hill.
+  if(p.v<1.2&&Math.abs(p.move)>.2&&!p.pressure&&!p.padPressure)p.turn+=p.move*1.5*(1-p.v/1.2)*dt;
   // Metres through the trees are counted, and called out when you come back out onto a trail.
   if(!p.foot&&course.woods(p.s,p.x)>.3&&p.soft>.3)p.woods+=p.v*dt;
   if((p.tickN=(p.tickN+1)%12)||p.ttl>0)return;
@@ -890,6 +892,11 @@ function wayDown(p,course,dt){
   const m=Math.round(p.woods);p.woods=0;
   if(m>=40){p.points+=m;p.stats.woods=Math.max(p.stats.woods||0,m);announce(p,'Tree line '+m+' m  +'+m);p.on=-1;}
   else if(p.on!==t.n){p.on=t.n;announce(p,t.title);}
+}
+// The stick in free roam. Held on a slope it brings you round until you cross the hill, not on up it. At walking pace you can turn any way.
+function roaming(p,course){
+  const fall=p.v>2.5&&course.fall?.(p.s,p.x);if(fall==null||fall===false)return p.move;
+  const off=wrap(going(p)-fall,2*pi);return p.move*off>0?p.move*clamp((1.8-Math.abs(off))/.4,0,1):p.move;
 }
 // Help for riders who asked for it: a small lean round the next tree. Steering for yourself always wins.
 function dodge(p,course){
@@ -1034,24 +1041,23 @@ function tick(p,course,dt,board,poles){
     if(p.gasReady||p.way)p.gasWait=0;
     p.soft=follow(p.soft,course.snow(p.s,p.x),9,dt);
     const soft=p.soft, across=Math.abs(p.slash);
-    if(course.open)wayDown(p,course,dt);
+    if(course.open)heading(p,course,dt);
     chooseStop(p,dt);
     floating(p,dt);
     p.spring=follow(p.spring,drive,drive>p.spring?5:2.2,dt);
     const pivoting=p.combo||p.pressure||p.padPressure||Math.abs(p.pivotTurn)>.01;
     // Steering asks for a direction. How fast the skis can come round is set by how hard you can lean at this speed.
-    let aim=p.move*(1-p.slide/.4)*(course.open?1.3:1.05); // with no edges you can also ride straight across the hill
+    let aim=course.open?p.turn+roaming(p,course)*(1-p.slide/.4)*.45:p.move*1.05*(1-p.slide/.4); // in free roam you ask for a turn, and hands off you go straight on
     if(p.level!=='advanced'&&Math.abs(p.move)<.22&&p.v>3){
       const f=course.features.find(f=>f.kind!=='roller'&&!f.bonk&&f.s+(f.on||f.lip)>p.s&&f.s-p.s<34&&Math.abs(f.x-p.x)<(p.level==='beginner'?2.4:1.4)+(f.width||f.w)/4);
       if(f&&f!==p.missed)aim=clamp((f.x-p.x)/(Math.max(0,f.s-p.s)*.5+3),-.3,.3);
     }
     let jib=null;
     if(course.jibsAt&&p.level!=='advanced'&&Math.abs(p.move)<.22&&p.v>3)for(const f of course.jibsAt(p.s,p.x)){
-      const d=along(f,p), x=beside(f,p);if(f===p.missed||f.bonk||d>f.on||d<-20||Math.abs(x)>(p.level==='beginner'?2.4:1.4)||Math.abs(askew(f,p))>.6)continue;
+      const d=along(f,p), x=beside(f,p);if(f===p.missed||f.bonk||d>f.on||d<(course.open?-8:-20)||Math.abs(x)>(course.open?.7:p.level==='beginner'?2.4:1.4)||Math.abs(askew(f,p))>(course.open?.25:.6))continue; // free roam only trues you up when you are already riding at the rail
       jib=f;aim=clamp(-x/(Math.max(0,-d)*.5+3),-.3,.3)+f.way-p.base;aim=p.turn+wrap(aim-p.turn,2*pi);
     }
     if(!course.open&&course.block&&!pivoting&&Math.abs(p.move)<.45&&p.v>3&&!steels(p,course).some(f=>f.s-p.s<34&&ahead(f)>p.s&&Math.abs(beside(f,p))<1.6))aim+=dodge(p,course);
-    if(course.open&&!jib&&!pivoting&&Math.abs(p.move)<.45&&p.v>3){if(p.tickN%4===0)p.dodge=dodge(p,course);if(p.dodge)aim=p.turn+p.dodge+aim*.5;}
     if(pivoting)aim=p.turn;
     // Reduced normal force over a crest limits edge grip. Loading the
     // outside ski builds support again over several physics steps.
