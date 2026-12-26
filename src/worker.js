@@ -13,7 +13,6 @@ import face from '../public/face.js';
 import faceShape from '../public/cloth/face.cloth';
 import handShapes from '../public/cloth/hands.cloth';
 import fabricScans from '../public/fabrics.webp';
-import bodyShape from '../public/cloth/body.cloth';
 import faceSkin from '../public/cloth/face.webp';
 import baggy from '../public/cloth/baggy.cloth';
 import wide from '../public/cloth/wide.cloth';
