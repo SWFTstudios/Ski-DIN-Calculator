@@ -257,6 +257,7 @@ function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughn
     if(decor?.indoor)return 0;
     let soft=clamp((Math.abs(x)-half(s)+1)/4.5,0,1);
     for(const [a,b,l,r,deep] of powder)if(s>a&&s<b&&x>l&&x<r)soft=Math.max(soft,deep*ease(Math.min((s-a)/10,(b-s)/10))*ease(Math.min(x-l,r-x)/2.5));
+    if(s>finish)soft*=1-plaza(s)*(1-ease((Math.abs(x)-58)/12)); // groomed and walked flat between the buildings
     if(soft>0)for(const f of list){
       if(f.s-30>s)break;
       if(s<f.s+f.end+12)soft*=1-ease(Math.min((s-f.s+30)/10,(f.s+f.end+12-s)/10))*(1-ease((Math.abs(x-f.x)-(f.width||f.w)/2-.8)/2));

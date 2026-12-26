@@ -34,12 +34,12 @@ export const KIT={
 /* ---------- what each base is like ---------- */
 // wall: what the buildings are clad in, and the colours they come in. pitch: how steep the roofs are.
 export const STYLES={
-  timber:{wall:'wood',cols:['#7a5436','#8a6242','#694730'],trim:'#3f2c20',roof:'#454b52',stone:'#8d877e',pitch:.62},
-  chalet:{wall:'wood',cols:['#93673f','#e8dfcf','#7d5334'],trim:'#4a2f1e',roof:'#6a3a2a',stone:'#a7a196',pitch:.46},
+  timber:{wall:'wood',cols:['#a87a4f','#b98a5c','#8f6845'],trim:'#3f2c20',roof:'#454b52',stone:'#8d877e',pitch:.62},
+  chalet:{wall:'wood',cols:['#b98452','#efe7d8','#a3713f'],trim:'#4a2f1e',roof:'#6a3a2a',stone:'#a7a196',pitch:.46},
   quebec:{wall:'clap',cols:['#c9583f','#e2b04a','#4f7da3','#6f9a6b','#d9cdb8','#a94a58'],trim:'#f1ece0',roof:'#8c2f27',stone:'#9b968c',pitch:.95,roofs:['#8c2f27','#2f5f86','#3f7a5c','#6b6f78']},
   victorian:{wall:'clap',cols:['#7c4a3a','#3f6474','#b9853f','#5d7355'],trim:'#efe6d4',roof:'#3f444c',stone:'#8f8a80',pitch:.78},
-  log:{wall:'log',cols:['#5a3d28','#6b4a30','#4a3222'],trim:'#2c1f16',roof:'#2f343b',stone:'#77736c',pitch:.6},
-  modern:{wall:'wood',cols:['#4a4642','#7b5b40','#36393f'],trim:'#1f2226',roof:'#26292e',stone:'#8a8a8a',pitch:.2}
+  log:{wall:'log',cols:['#94694a','#a87a52','#7d5840'],trim:'#2c1f16',roof:'#2f343b',stone:'#77736c',pitch:.6},
+  modern:{wall:'wood',cols:['#77716a','#ad8158','#565b64'],trim:'#1f2226',roof:'#26292e',stone:'#8a8a8a',pitch:.2}
 };
 const FOOD=['TACOS','WAFFLES','HOT COCOA','BURGERS','RAMEN','PIZZA'];
 /* big: how much village there is: 3 is a resort town, 2 a base lodge with a plaza, 1 a day lodge, 0 a warming hut far from anywhere.
@@ -110,6 +110,8 @@ function plan(b,name,{side=36,lift=null}={}){
   for(const e of b.extra)more[e]?more[e]():put('statue',86.5,24.5,pi,{what:e});
   put('flags',40,-side+2.5,R);put('cat',29,side+7,2.6);put('pile',31,-side-9,0);if(b.big>1)put('pile',92,town?23:-20,1);
   for(const [u,v] of [[86,-17.5],[94,19.5],[94,-19.5],[50,side+1],[67,side+1]])put('tree',u,v,0,{lit:1});
+  // Woods come in between the buildings.
+  for(let i=0;i<(town?26:34);i++){const e=i%2?1:-1, u=34+82*roll(i,5), v=e*(side+(town?33:20)+22*roll(i,6));put('tree',u,v*f,0,{k:.95+.85*roll(i,7)});}
   // Strings of bulbs over the dance floor and the tables, as pairs of ends from one side to the other.
   put('lights',0,0,0,{lines:b.dj?[[48,side+1,48,14],[48,14,68,14],[68,14,68,side+1],[48,14,68,side+1],[68,14,48,side+1],[54,-20,54,-side+1],[54,-20,76,-19],[76,-19,76,-side+1],[54,-side+1,76,-19],[76,-side+1,54,-20]]:[[56,-19,56,-32],[56,-19,74,-19],[74,-19,74,-32],[56,-32,74,-19]]});
   return out;

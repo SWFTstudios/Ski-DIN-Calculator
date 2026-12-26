@@ -33,7 +33,7 @@ export const CAST=[
 // The most a device can have out at once. How many there really are comes from population.js: it depends on the resort and the spot you are at.
 export const howMany=(want,{phone=false,step=3}={})=>want==='off'?0:Math.min(phone?9:14,step<2?6:99);
 // How well this kind of rider suits a trail of this color. A first-timer is hardly ever on a black run.
-export const suits=(b,level)=>(EASY[b.skill]||EASY.park)[level||'']??.3;
+export const suits=(b,level)=>(EASY[b.skill]||EASY.park)[level||'']??.08;
 // What kind of place you are at, for population.js.
 export function spotOf(course,P){
   if(course.open){
