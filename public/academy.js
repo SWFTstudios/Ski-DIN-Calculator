@@ -15,7 +15,7 @@ const ACADEMY=(()=>{
       const a=mirror?'right':'left', b=mirror?'left':'right';
       return {kind,push:`push your ${a} thumb up`,brake:`pull your ${a} thumb all the way down`,ease:`pull your ${a} thumb half way down`,flick:`pull your ${a} thumb down a little and let go`,left:`slide your ${a} thumb left`,right:`slide your ${a} thumb right`,
         pop:`tap your ${b} thumb`,hold:`hold your ${b} thumb down`,lift:'lift it',grab:s=>`push your ${b} thumb ${DIAL[s]} and hold it`,free:'take your thumb off',
-        stick:`your ${a} thumb`,roll:(from,to)=>`roll your ${a} thumb from ${EDGE[from]} round to ${EDGE[to]}`,round:`roll your ${a} thumb all the way round the edge`,lean:way=>`push your ${a} thumb ${way} a little, about half way`,
+        less:()=>'ease back toward the middle',more:'push a little further',stick:`your ${a} thumb`,roll:(from,to)=>`roll your ${a} thumb from ${EDGE[from]} round to ${EDGE[to]}`,round:`roll your ${a} thumb all the way round the edge`,lean:way=>`push your ${a} thumb ${way} a little, about half way`,
         chip:(act,s)=>act in WAYS?{pad:a,way:WAYS[act],label:cap(a)+' thumb'}:act==='grab'?{pad:b,way:DIAL[s],label:cap(b)+' thumb'}:{pad:b,way:act==='hold'?'hold':'tap',label:cap(b)+' thumb'}};
     }
     const say=(name,verb)=>{const m=String(name||'').match(/^(.*) ([↑↓←→])$/);return m?`push the ${m[1].toLowerCase()} ${({'↑':'up','↓':'down','←':'left','→':'right'})[m[2]]}`:`${verb} ${name}`;};
@@ -25,7 +25,8 @@ const ACADEMY=(()=>{
     const stem=String(n.push||'').match(/^(.*stick) ↑$/i)?.[1].toLowerCase(), KEY={up:n.push,down:n.brake,left:n.left,right:n.right,side:`${n.left} or ${n.right}`};
     const moves=stem?{stick:'the '+stem,roll:(from,to)=>`roll the ${stem} from ${EDGE[from]} round to ${EDGE[to]}`,round:`roll the ${stem} all the way round`,lean:way=>`push the ${stem} ${way}, about half way`}:
       {stick:`${n.push}, ${n.brake}, ${n.left} and ${n.right}`,roll:(from,to)=>`hold ${KEY[from]}, add ${KEY[to]}, then let go of ${KEY[from]}`,round:`press ${n.push}, ${n.left}, ${n.brake} and ${n.right} one after the other, quickly`,lean:way=>`hold ${n.keys&&n.tweak?n.tweak+' and ':''}${KEY[way]}`};
-    return {kind,...moves,...n.keys&&n.rodeoL&&n.rodeoR?{rodeo:{left:n.rodeoL,right:n.rodeoR,up:n.push}}:{},push:say(n.push,'hold'),brake:say(n.brake,'hold'),ease:n.keys?`hold ${n.tweak} and ${n.brake}`:say(n.brake,'hold')+' half way',flick:n.keys?`tap ${n.brake}`:say(n.brake,'tap')+' and let go',left:say(n.left,'hold'),right:say(n.right,'hold'),
+    const nudge=n.keys?{less:way=>`add ${way<0?n.push:n.brake} for a moment`,more:n.tweak?`add ${n.tweak} for a moment`:'keep holding'}:{less:()=>'ease back toward the middle',more:'push a little further'};
+    return {kind,...nudge,...moves,...n.keys&&n.rodeoL&&n.rodeoR?{rodeo:{left:n.rodeoL,right:n.rodeoR,up:n.push}}:{},push:say(n.push,'hold'),brake:say(n.brake,'hold'),ease:n.keys?`hold ${n.tweak} and ${n.brake}`:say(n.brake,'hold')+' half way',flick:n.keys?`tap ${n.brake}`:say(n.brake,'tap')+' and let go',left:say(n.left,'hold'),right:say(n.right,'hold'),
       pop:n.pop==='Left stick ↑'?'raise the left stick and bring it back down':`tap ${n.pop}`,hold:n.pop==='Left stick ↑'?'raise the left stick and hold it':`hold ${n.pop}`,lift:n.pop==='Left stick ↑'?'lower it':'let go',grab:s=>!n.one&&['SA','SD'].includes(grabs(s))?`click ${grabs(s)} to grab, then click it again to release`:n.keys||n.one?`hold ${grabs(s)}`:`push ${[...new Set(dirs[s].map(a=>n[a].replace(/ [↑↓←→]$/,'').toLowerCase()))].map(x=>/stick/.test(x)?'the '+x:x).join(' and ')} ${DIAL[s]} and hold it`,free:'let go',
       chip:(act,s)=>/^rodeo/.test(act)?{key:n[act],label:''}:({key:act==='grab'?grabs(s):act==='hold'?'Hold '+n.pop:n[act==='pop'?'pop':act]||n.pop,label:''})};
   }
@@ -65,14 +66,14 @@ const ACADEMY=(()=>{
       tip:(p,c)=>`One smooth move: ${c.roll(from,to)}.`};
   }
   function press(id,way,title,act,to,why){
-    return {id,title,full:true,do:['hold',act],from:{v:7.5},say:c=>`${cap(c.hold)}, then ${c.kind==='keys'?c[act]:c.lean(to)}. Keep the dot in the green for three seconds.`,why,
+    return {id,title,full:true,do:['hold',act],from:{v:7.5},say:c=>`${cap(c.hold)}, then ${c.kind==='keys'?c[act]:c.lean(to)}. Dot going right? ${cap(c.less(way))}. Going left? ${cap(c.more)}. Three seconds in the green.`,why,
       show:(p,t)=>({x:0,y:t>.9?way*clamp(.62-.5*(p.balance||0),.3,.8):0,pop:t>.4}),
       goal:(p,m)=>{
         if(p.stats.falls>(m.falls||0))return {miss:'Too far over the end, and it dug in. Ease off a little when the dot goes right.'};
         const up=p.surface==='snow'&&p.press*way>.45;
         if(up&&Math.abs(p.balance)<.34)m.hold=(m.hold||0)+m.dt;
         return m.hold>3?{done:`${title}, held like a manual.`}:(m.hold||0)/3;
-      },tip:(p,c)=>!p.low?`${cap(c.hold)} first, and keep it down.`:p.press*way<.45?`Now ${c.kind==='keys'?c[act]:c.lean(to)}.`:p.balance>.34?'Too far over. Ease off a little.':p.balance<-.34?'You are sinking back. Lean a little further.':'Good. Keep it right there.'};
+      },tip:(p,c)=>!p.low?`${cap(c.hold)} first, and keep it down.`:p.press*way<.45?`Now ${c.kind==='keys'?c[act]:c.lean(to)}.`:p.balance>.34?`Too far over. ${cap(c.less(way))}.`:p.balance<-.34?`Sinking back. ${cap(c.more)}.`:'Good. Keep it right there.'};
   }
 
   /* ---------- the lessons ---------- */
@@ -116,7 +117,7 @@ const ACADEMY=(()=>{
         show:(p,t)=>({x:0,y:0,pop:t>.7&&t<.8}),goal:(p,m)=>landed(p,m,air=>air>.25&&{done:`${air.toFixed(1)} seconds in the air.`},()=>0),tip:(p,c)=>`${cap(c.pop)}.`},
       {id:'load',title:'Crouch, then pop higher',do:['hold'],from:{v:7},say:c=>`${cap(c.hold)} to crouch, then ${c.lift} to spring up.`,why:'The longer spring gives you more height.',
         show:(p,t)=>({x:0,y:0,pop:t>.4&&t<1.3}),goal:(p,m)=>{if(p.low)m.low=p.lowTime;return landed(p,m,air=>m.low>.3?{done:`${air.toFixed(1)} seconds. You loaded up and sprang.`}:{miss:'That was a quick tap. Hold it a little longer first.'},()=>clamp((m.low||0)/.5)*.6);},tip:(p,c)=>`${cap(c.hold)}, count to one, then ${c.lift}.`},
-      {id:'first',title:'Land your first jump',big:true,do:['hold'],spot:'First jump',from:{back:26,v:8.5},say:c=>`Ride straight at the jump. ${cap(c.hold)}, then ${c.lift} at the edge.`,why:'Bent knees up the ramp, stand tall off the edge, bend again to land. If you forget to let go, you still fly.',
+      {id:'first',title:'Land your first jump',big:true,do:['hold'],spot:'First jump',from:{back:26,v:8.5},say:c=>`Ride straight at the jump. ${cap(c.hold)}, then ${c.lift} at the edge.`,why:'Bent knees up the ramp, stand tall off the edge, bend again to land. If you hold on too long you roll off the edge, so let go in time.',
         show:(p,t)=>({x:0,y:0,pop:t>.5&&!lip(p)&&p.surface==='snow'&&t<4}),goal:(p,m)=>overJump(p,m,'First jump',air=>({done:`First jump landed! ${air.toFixed(1)} seconds of air.`})),tip:(p,c)=>p.v<3?`${cap(c.push)} for more speed.`:`${cap(c.hold)} on the way up.`}
     ]},
     {id:'tricks',name:'Spins and grabs',group:FREE,about:'A grab, a half turn and a full 360.',steps:[
@@ -163,12 +164,15 @@ const ACADEMY=(()=>{
       press('nose',1,'Nose press','push','up',b=>b?'Weight over the front foot, back foot light.':'Lean over the tips and let the tails float.'),
       {id:'land',title:'Land in a press',full:true,do:['hold','brake'],spot:'Practice jump',from:{back:40,v:10.5},say:c=>`Pop off the jump and wait. Just before you land, ${c.lean('down')}, and keep it there.`,why:'A small lean dips your tails, so they touch first. All the way back is still a brake.',
         show:p=>p.surface==='air'?{x:0,y:p.left<.36&&p.airTime>.4?-.62:0}:p.manual?{x:0,y:-.62-.5*(p.balance||0)}:{x:0,y:0,pop:p.lipIn!==null&&p.lipIn<.8&&!p.popNow},
+        // Any nose or tail press that starts as you touch down or within a second of it counts, whichever way you started it.
         goal:(p,m)=>{
-          if(p.stats.falls)return {miss:p.msg.endsWith('dug in')?'You held it too far back. Half way is enough.':fell(p)};
+          const press=p.surface==='snow'&&(p.way||Math.abs(p.press)>.3&&Math.sign(p.press));
+          if(press&&m.jumped){m.hold=(m.hold||0)+m.dt;if(m.hold>.35)return {done:`Straight into a ${press<0?'tail':'nose'} press. So smooth.`};}
+          if(p.stats.falls)return {miss:p.msg.endsWith('dug in')?'You held it too far over. Ease off as the dot goes right.':fell(p)};
           if(p.surface==='air'){m.jumped=m.jumped||p.s>m.spot.s+m.spot.lip-2;return .5;}
           if(!m.jumped)return p.s>m.spot.s+m.spot.lip+3?{miss:'You went round the jump. Ride straight at the middle.'}:clamp((p.s-m.from)/(m.spot.s+m.spot.lip-m.from))*.4;
-          if(p.way){m.hold=(m.hold||0)+m.dt;return m.hold>.8?{done:`Straight into a ${p.way<0?'tail':'nose'} press. So smooth.`}:.6+.4*m.hold/.8;}
-          m.flat=(m.flat||0)+m.dt;return m.flat>.35?{miss:m.hold?'You had it, then let it drop. Keep leaning after you land.':'You landed flat. Lean a moment before you touch down, about half way.'}:.6;
+          if(press)return .6+.4*m.hold/.35;
+          m.flat=(m.flat||0)+m.dt;return m.flat>1.1?{miss:m.hold?'You had it, then let it drop. Keep leaning after you land.':'You landed flat. Start leaning just before you touch down.'}:.6;
         },tip:(p,c)=>`Wait until the snow comes up, then ${c.lean('down')}.`}
     ]}
   ];
