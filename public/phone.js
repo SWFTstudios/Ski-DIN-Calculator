@@ -1,0 +1,119 @@
+/* A phone as the controller for a ride on your own. The code on the screen pairs it, and its thumbs steer the same rider the keyboard would.
+   Split screen (party.js) uses the same code and the same phones, so going from one to the other needs no new scan. `o` is what hub.js lends. */
+function makePhone(o){
+  const {esc}=o, KEEP='laps-phone', IDLE=6e5, AWAY=15e3; // how long an unused code stays open, and how long a phone that vanished keeps its place
+  let line=null, code='', key='', note='', phones=new Map(), host=null, on=false, timer=0, used=0, show=false, dialing=false, editor=null;
+  const stay=v=>{try{v?sessionStorage.setItem(KEEP,v):sessionStorage.removeItem(KEEP);}catch{}}, kept=()=>{try{return sessionStorage.getItem(KEEP)||'';}catch{return '';}}; // the phone in charge, by its key
+
+  /* ---------- the line ---------- */
+  async function dial(){
+    if(line||dialing||o.busy())return;dialing=true;note='';used=performance.now();
+    let s=null;try{s=await LINK.room();}catch(e){note=e===429?'Too many tries. Wait a minute, then open this page again.':'Pairing a phone needs the internet. The keyboard and controllers work without it.';}
+    dialing=false;if(!s||line||o.busy()){draw();return;}
+    ({code,key}=s);
+    line=LINK.wire(code,()=>({t:'screen',key}),{
+      word:m=>{
+        if(m.t==='pads'){const here=new Set((m.pads||[]).map(p=>p.id));for(const p of [...phones.values()])if(!here.has(p.id))gone(p.id);const boss=kept();(m.pads||[]).sort((a,b)=>(b.key===boss)-(a.key===boss)||a.id-b.id).forEach(phone);}
+        else if(m.t==='pad')phone(m);else if(m.t==='gone')gone(m.id);else if(m.t==='say')heard(m.id,m.d);
+      },
+      move:b=>{if(b.byteLength===LINK.SIZE+4)hear(phones.get(new DataView(b).getUint32(0,true)),LINK.open(b.slice(4)));},
+      state:(s,why)=>{if(s!=='over')return;line=null;LINK.forget();stop();if(why==='gone'&&show)dial();draw();}
+    });
+    clearInterval(timer);timer=setInterval(tick,200);draw();
+  }
+  function stop(){
+    clearInterval(timer);timer=0;line?.close();line=null;code='';
+    for(const p of phones.values()){p.direct?.close();p.thumbs.forget();}phones.clear();host=null;use(false);
+  }
+  function tick(){
+    const t=performance.now();
+    if(show||phones.size)used=t;else if(t-used>IDLE)return stop();
+    if(host?.away&&t-host.left>AWAY){const next=[...phones.values()].find(p=>!p.away);phones.delete(host.id);host=null;if(next)lead(next);else{stay(false);use(false);}draw();}
+    tell();
+  }
+
+  /* ---------- phones ---------- */
+  const lead=p=>{host=p;p.sent='';stay(p.card.key);};
+  function phone(m){
+    if(!Number.isInteger(m.id))return;
+    let p=phones.get(m.id)||[...phones.values()].find(p=>m.key&&p.card.key===m.key);
+    if(!p){p={sent:''};p.thumbs=LINK.hands(hands(p));}else phones.delete(p.id);
+    p.id=m.id;p.card=m;p.away=false;p.sent='';p.direct?.close();p.direct=null;p.thumbs.forget();phones.set(m.id,p);
+    if(!host){lead(p);o.say('Phone connected');}else if(p!==host)o.say('Another phone is here. Try Split screen');
+    tell();draw();
+  }
+  function gone(id){
+    const p=phones.get(id);if(!p)return;p.away=true;p.left=performance.now();p.direct?.close();p.direct=null;p.thumbs.forget();
+    if(p!==host)phones.delete(id);else if(on&&o.state()==='ride')o.lost();
+    draw();
+  }
+  function hear(p,s){if(!p||!s)return;if(p===host&&!on&&(s.held||Math.hypot(s.x,s.y)>.3)&&o.state()==='ride')use(true);p.thumbs.hear(s);}
+  function use(v){if(v===on)return;on=v;host?.thumbs.forget();o.using(v);}
+  // Only the phone in charge moves the rider. A press that answered a lesson card is not also a pop.
+  function hands(p){
+    let down=false, eaten=false;const mine=()=>on&&p===host;
+    return {
+      drive:(x,y)=>{if(mine())o.act.drive(x,y);},
+      load:(x,y)=>{if(!mine())return;if(!down){down=true;eaten=!!o.press();}if(!eaten)o.act.load(x,y);},
+      release:()=>{const was=down&&!eaten;down=eaten=false;if(mine()&&was)o.act.release();},
+      cancel:()=>{const was=down&&!eaten;down=eaten=false;if(mine()&&was)o.act.cancel();}
+    };
+  }
+  function heard(id,d){
+    const p=phones.get(id);if(!p||!d||typeof d!=='object')return;
+    if(typeof d.rtc==='string'&&d.rtc.length<3500&&LINK.can()){p.direct?.close();LINK.answer(d.rtc,m=>line?.say({t:'say',id,d:m}),b=>hear(p,LINK.open(b))).then(x=>{if(p.away||!phones.has(id))x.close();else p.direct=x;}).catch(()=>{});return;}
+    if(editor){if(d.do==='edit')editor.command(d);return tell();}
+    if(d.do==='split'){if(phones.size>1&&o.state()!=='away')o.split();return;}
+    if(p!==host)return;
+    if(['go','pause','restart','camera'].includes(d.do)){o.press1(d.do);if(d.do==='go'&&o.state()==='ride')use(true);}
+    else if(d.do==='kit'&&o.kit().some(([k])=>k===d.what))o.press1(d.what);
+    tell();
+  }
+  function tell(){
+    const state=editor?'edit':o.state(), me=o.me(), extra=editor?.state();
+    for(const p of phones.values()){
+      if(p.away)continue;
+      const d=editor?{...extra,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,kit:state==='ride'?o.kit():[],seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
+      if(p.sent!==text){p.sent=text;line?.say({t:'say',id:p.id,d});}
+    }
+  }
+
+  /* ---------- the menu page ---------- */
+  const here=()=>[...phones.values()].filter(p=>!p.away);
+  const entry='<h4>Use this phone as a controller</h4><p>Open this menu on the computer or TV to get a code, then scan it with your camera or type it here.</p><div class="row"><input id="padCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code on the screen" aria-label="Code on the big screen"><button id="padGo">Connect</button></div>';
+  const invite=()=>note?`<p role="alert">${esc(note)}</p>`:!code?'<p>Getting a code…</p>':`<div class="scan">${QR.svg(`${location.origin}/pad.html#${code}`)}<p>Point your phone’s camera at the code. There is no app to install.</p></div><p>Or open <b>${esc(location.host)}/pad.html</b> and type <b class="code">${code}</b></p>`;
+  function body(){
+    const n=here().length;if(editor)return (n?'<p role="status"><b>Phone connected</b></p><p>Edit from your phone now.</p>':'')+invite()+(n?'<button id="phoneOff">Disconnect</button>':'');
+    return (n?`<p role="status"><b>${n>1?n+' phones connected':'Phone connected'}</b></p>${n>1?'<button id="phoneSplit" class="main">Ride together in split screen</button>':'<p>Tap <b>Ride on</b> on the phone to play. Friends can scan the same code, and you can ride together in split screen.</p>'}`:'')+invite()+(n?'<button id="phoneOff">Disconnect</button>':'');
+  }
+  // The code and who is connected, in any element: the menu page, or a panel in the replay editor.
+  let place=null;
+  function draw(){if(show&&place&&!place.isConnected){show=false;place=null;}if(!place)return;const html=body();if(place.was===html)return;place.was=html;place.innerHTML=html;}
+  function scan(el){
+    place=el;el.classList.add('phoneScan');show=true;draw();dial();
+    el.onclick=e=>{const id=e.target.closest('button')?.id;if(id==='phoneSplit')o.split();else if(id==='phoneOff'){stay(false);stop();LINK.forget();dial();}};
+  }
+  return {
+    get on(){return on;},
+    step(dt){host?.thumbs.step(dt);},
+    clear(){for(const p of phones.values())p.thumbs.forget();},
+    off(){use(false);},
+    // Split screen takes the phones over, and gives them back.
+    host:()=>host&&!host.away?host.card.key:'',
+    hand(){stop();},
+    ready(had){if(had||kept())dial();},
+    menu:{title:'Phone controller',note:()=>{const n=here().length;return n>1?n+' phones connected':n?'Connected':'Play with your phone';},
+      html:()=>o.small()?entry+'<details id="phoneMore"><summary>Steer this screen with another phone</summary><div id="phonePage"></div></details>':'<div id="phonePage"></div>',
+      wire(root){
+        const el=root.querySelector('#phonePage'), more=root.querySelector('#phoneMore');
+        const open=()=>scan(el);if(more)more.ontoggle=()=>{if(more.open)open();};else open();
+        const go=()=>{const i=root.querySelector('#padCode'), c=LINK.tidy(i.value);if(LINK.good(c))location.href='/pad.html#'+c;else i.focus();};
+        if(root.querySelector('#padGo')){root.querySelector('#padGo').onclick=go;root.querySelector('#padCode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go();}};}
+      }},
+    hidden(){show=false;place=null;}, scan,
+    /* The replay editor uses the same phones as an editing pad. `e.state()` is what they are told, kept small and plain, and
+       `e.command(d)` gets whatever a phone sends as {do:'edit', ...}. Check it: anyone with the code can send one. null gives them back. */
+    edit(e){editor=e;use(false);tell();draw();}
+  };
+}
+if(typeof module!=='undefined')module.exports={makePhone};
