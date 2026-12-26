@@ -18,6 +18,7 @@ import {makeCrowdView} from './crowdview.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
 import {pack,open as unpack,makeInbox} from './net.js';
 import {makeGhosts,makeLine,openLine} from './ghostline.js';
+import {makeMarker,rewind} from './marker.js';
 import {SUN,makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
 import {makeWet,makeBreath} from './wet.js';
 import {CHOICES,PLAIN,STEPS,guess,makeTuner,pixels,roof} from './graphics.js';
@@ -255,6 +256,18 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     where=name;turn=null;turns=turnsOf(name);const shown=mountain.group.visible;mountain.dispose();course=made||makeCourse(wayOf(name));mountain=scenery(course);mountain.group.visible=shown;scene.add(mountain.group);aired='';
   }
   /* In free roam the lifts run. Stop where one loads and you can ride it up: it asks the same way a turn-off does. */
+  /* The marker, and the little flag that shows where it stands. It is planted beside your line, so you don't ride through it. */
+  const marker=makeMarker();let flag=null;
+  function plant(){
+    const on=marker.at&&marker.at.run===where&&mode==='ride'&&!reel&&!split.on&&!solo;
+    if(!on){if(flag)flag.visible=false;return;}
+    if(!flag){
+      flag=new THREE.Group();const pole=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,1.5,6),new THREE.MeshStandardMaterial({color:0x15191b,roughness:.6})), cloth=new THREE.Mesh(new THREE.PlaneGeometry(.52,.32),new THREE.MeshStandardMaterial({color:0xceff29,roughness:.8,side:THREE.DoubleSide}));
+      pole.position.y=.75;cloth.position.set(.27,1.32,0);flag.add(pole,cloth);scene.add(flag);
+    }
+    const {s,x,base,turn}=marker.at, way=base+turn, fs=s-1.2*Math.sin(way), fx=x+1.2*Math.cos(way);
+    flag.position.set(course.centre(fs)+fx,snowAt(course.centre(fs)+fx,fs)-.05,fs);flag.visible=true;
+  }
   let boarding=0, stood=null; // the lift you are getting on, and where you last dropped in
   function atLift(dt){
     const l=!P.rail&&P.surface==='snow'&&!P.fix&&!P.foot&&P.v<9?course.liftAt(P.s,P.x):null;
@@ -390,6 +403,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const was=P.surface;P.others=[...bots.filter(b=>b.shown).map(b=>b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)];
     advance(P,course,dt,me.board,me.o.poles);
     P.twoTap=P.surface==='air'&&P.held?doubleTap(P):'';
+    if(dt&&!solo&&!split.on)marker.watch(P,where,course);
     kit();animateRide(P,me,course);me.shadow.visible=false;
     effects(was);if(dt)mark(P,me,mine,dt);
     hud(P);
@@ -532,7 +546,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   /* Building your own park: the hill with nobody on it, seen from the camera in parkview.js. */
   const yard = makeParkView({ scene, cam, canvas, course: () => course, again: () => { if (!running && mode === 'build') once(); } });
   function drawPark(real) {
-    if (!yard.on) return; yard.frame(running ? real : 0); hill.visible = track.visible = holes.visible = clouds.points.visible = false; mountain.group.visible = true;
+    if (!yard.on) return; if (flag) flag.visible = false; yard.frame(running ? real : 0); hill.visible = track.visible = holes.visible = clouds.points.visible = false; mountain.group.visible = true;
     const s = yard.at.s, reach = yard.at.far * 1.4 + 50; mountain.update(s - 10, running ? real : 0, reach + 60);
     sky(); far.position.copy(cam.position); far.rotation.y = 0; feet.set(course.centre(s) + yard.at.x, course.height(s, yard.at.x), s); light.follow(feet, false, STEPS[step].reach > 24 && cam.getWorldDirection(ahead));
     solid.follow(mountain.group, cam.position, 0); RICH.fine.value = STEPS[step].rich ? 1 : 0; RICH.clear.value = 0;
@@ -540,7 +554,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   function draw(real) {
     let stuck = false, dressedAt = -1; const span = real; let dt = real * speed; const f = reel?.on.step(real); if (f && reel.parts) cutTo(f); if (f) dt = real = f.dt; clock += dt;
-    if (!me) return; if (mode === 'build') { drawPark(real); return; } haunts.show(mode === 'ride' && !reel && !split.on && !solo);
+    if (!me) return; if (mode === 'build') { drawPark(real); return; } haunts.show(mode === 'ride' && !reel && !split.on && !solo); plant();
     if (split.on && mode === 'ride' && !reel) { empty(); friends.forEach(f => { if (f.el) f.el.hidden = true; }); split.draw(real, running && !still ? dt : 0); pace(); return; }
     const tall = cam.aspect < .8, steady=calm??reduced.matches;
     // The shake slider: a clip in the editor has its own, riding has one in the menu. Left alone, it is whatever suits the camera.
@@ -695,7 +709,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     shot(o) { if (o) { if (o.action) this.action(o.action); if (o.view) this.view(o.view); } return { view, action: { ...action } }; },
     action(o) { if (o) { action = ACTIONCAM.clean(o); snap = true; lens(); if (!running && me && view === 'action') once(); } return { ...action }; },
     // Start or stop recording the line. What was recorded goes to `taped`, or nothing if it was too short to keep.
-    record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) tape = makeTape({ run: where, rider: structuredClone(me.o), air: { ...air, at: Date.now() / 1000 } }, bots.length); return 0; },
+    record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) tape = makeTape({ run: where, rider: structuredClone(me.o), air: { ...air, at: Date.now() / 1000 }, ...P.startLine==='Marker'&&{again:true} }, bots.length); return 0; },
     /* Play a take back. `on.step(seconds)` says what to show next: {src, dt, cut, cam, look, size, filmer, shot, film}, where `shot` is the action camera's settings
        and `film` is {grade, soft}. Gives back the tricks in the take. `film(null)` puts the live ride back. */
     compare,
@@ -758,7 +772,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if (me) me.root.visible = me.shadow.visible = false; if (left) left.visible = false; bots.forEach(b => { if (b.r) b.r.root.visible = false; }); cam.near = .15; cam.fov = cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix();
       yard.open(ui, park); mountain.build(yard.at.s - 90, yard.at.s + 90); if (!running) once();
     },
-    rebuild(name, park, picked) { if (mode !== 'build') return; if (name !== where) { goMountain(name); mountain.build(yard.at.s - 60, yard.at.s + 90); } yard.set(park, picked); },
+    rebuild(name, park, picked) { if (mode !== 'build') return; if (name !== where) { marker.clear(); goMountain(name); mountain.build(yard.at.s - 60, yard.at.s + 90); } yard.set(park, picked); },
     built() { if (mode !== 'build') return; yard.close(); mode = 'ride'; building = false; settle(false); if (me) me.root.visible = true; this.resetRun('', 0, false, undefined, true); size(); }, yard,
     // Drop in a little above one piece of your park.
     tryAt(s, x) { const c = course.features.filter(o => o.s + o.end < s && Math.abs(o.x - x) < (o.width || o.w) / 2 + 2).map(o => o.s + o.end + 1), from = Math.max(4, ...c, s - 42); this.dropAt({ s: from, x, v: yard.pace(course, from) }); P.taught = undefined; P.startLine = 'Your park'; },
@@ -767,7 +781,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // Move everyone to another mountain. The old one is taken down first, so only one is ever in memory.
     setRun(name,made) {
       if (!wayOf(name) || name === where || !hasRun(name)) return where;
-      endTape();goMountain(name,made);course.at?.(P);
+      endTape();if(marker.at&&rootOf(marker.at.run)!==rootOf(name))marker.clear();goMountain(name,made);course.at?.(P);
       this.resetRun('',0,false,undefined,true); return where;
     },
     // The run you picked. Turning off on the way down doesn't change it, and you start on it again.
@@ -779,7 +793,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // Back to the top, or straight to one spot on the mountain to practise it.
     resetRun(name='',side=0,sw=false,lane=indoorLane,keep=false) {
       if(!keep&&!name&&where!==rootOf(where))return this.setRun(rootOf(where)); // from the top, every turn is open again
-      turn=null;turns=turnsOf(where);
+      turn=null;turns=turnsOf(where);marker.fresh();
       if(course.open){gate=false;endTape();put(name&&course.spots.find(o=>o.id===name||o.name===name)||course.spots.includes(stood)&&stood||course.start);if(sw)P.heading=P.yaw=Math.PI;split.line();this.ride();return;}
       if(course.decor.indoor&&!name)indoorLane=lane;
       const f=name&&course.features.find(f=>f.name===name), clear=f?Math.max(6,...course.features.filter(o=>o.kind!=='roller'&&o.s<f.s&&Math.abs(o.x-f.x)<(o.width||o.w)/2+2).map(o=>o.s+o.end+1)):0, // never on top of the feature before it
@@ -792,6 +806,16 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       mountain.build(P.s-60,P.s+130);
       split.line();
       this.ride();
+    },
+    // Your marker. `spotHere` is where it would go now, `setSpot` puts it there and `toSpot` takes you back to it.
+    get marked(){return !!marker.at;}, spotHere:()=>gate?null:marker.here(), setSpot(spot){return !gate&&marker.set(spot);},
+    toSpot(){
+      const at=marker.at;if(!at||gate)return false;
+      endTape();if(at.run!==where)goMountain(at.run,at.course);turn=null;turns=turnsOf(where);
+      Object.assign(P,spawn(course,at.s,at.x));rewind(P,at,course);
+      wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
+      if(course.open)mountain.build();else mountain.build(P.s-60,P.s+130);
+      scatter();snap=true;split.line();this.ride();return true;
     },
     // For lessons: stand or roll at one exact spot, with nobody else on the hill.
     dropAt({s=4,x=0,v=0,sw=false,level}={}){
