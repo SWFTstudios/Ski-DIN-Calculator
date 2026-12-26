@@ -129,6 +129,8 @@ export const orient = (r, yaw, pitch, axis = 0) => r.spin.quaternion.copy(qa.set
 /* Sets the rider down on the hill: `bend` follows the trail round, `lie` is the pitch of the snow, and `lean` tips the
    whole body about the skis, which point `turn` away from straight down. `dig` tips it back against the way you are going. */
 const qc = new THREE.Quaternion(), FWD = V(0, 0, 1), SIDE = V(1, 0, 0);
+// Down on the ground the whole body turns: `lay` onto the back or front, `roll` onto a side, `over` head over heels the way it was going. `front` is how far the chest is turned from the skis or board.
+export const laid = (r, yaw, front, way, put) => { const w = put.w; r.spin.quaternion.setFromAxisAngle(dip.set(Math.cos(way), 0, -Math.sin(way)), put.over).multiply(qb.setFromAxisAngle(UP, yaw + front)).multiply(qb.setFromAxisAngle(SIDE, put.lay * w)).multiply(qb.setFromAxisAngle(FWD, put.roll * w)).multiply(qb.setFromAxisAngle(UP, -front)); };
 export const lay = (r, bend, lie, turn, lean, dig = 0, wall = 0) => r.root.quaternion.setFromAxisAngle(UP, bend).multiply(qc.setFromAxisAngle(SIDE, lie)).multiply(qc.setFromAxisAngle(FWD, wall)).multiply(qc.setFromAxisAngle(UP, turn)).multiply(qc.setFromAxisAngle(FWD, lean)).multiply(qc.setFromAxisAngle(SIDE, -dig)).multiply(qc.setFromAxisAngle(UP, -turn));
 
 /* ---------- body ---------- */
@@ -207,7 +209,7 @@ export function makeRider(o) {
     const len = clamp(o.boardLen || H * 100 * .88, 90, 175) / 100;
     deck = new THREE.Group(); const m = solid(plank(len, .295, .252, .295, true, true), deck, mats.deck = graphic(C, len, 0, true)); m.rotation.y = Math.PI / 2 * (o.goofy ? -1 : 1); m.position.y = .02; flexible(m, len); kept(m); body.add(deck);
   }
-  const markers = [];
+  const markers = [], binds = [], unbound = new THREE.Matrix4(), strapped = new THREE.Matrix4(); let loosed = -1;
   const boots = [1, -1].map((s, i) => {
     const G = gearG[i]; body.add(G);
     if (!board) {
@@ -218,7 +220,7 @@ export function makeRider(o) {
       marker.visible = false;
       markers.push(marker);
     }
-    kept(solid(binding(board, foot, C, draped), G)); solid(boot(board, foot, base, C), G);
+    binds.push(kept(solid(binding(board, foot, C, draped), G))); solid(boot(board, foot, base, C), G);
     return G;
   });
 
@@ -368,6 +370,8 @@ export function makeRider(o) {
     // `tweak` is how far a grab is pushed past just holding on. It scales the turning of the body and the skis, not where they are.
     const push = p.tweak ?? 1, bone = n => n > 3 ? mix(.65, 1, push) : 1;
     const planted = own.map((f, i) => f.map((v, n) => blend(v, g => { const q = board ? g.B[n] * ([0, 4, 5].includes(n) ? flipX : 1) : g[i ? 'R' : 'L'][n]; return n < 3 ? q * size : q * bone(n); })));
+    // Down in the snow, crawling or strapping in, moves.js says where everything goes: `put.w` is how much of that you see.
+    const put = p.put && p.put.w > .001 ? p.put : null, W = put ? put.w : 0; if (put) planted.forEach((f, i) => f.forEach((v, n) => { f[n] = mix(v, put.feet[i][n] * (n < 3 ? H : 1), W); }));
     // Standing on snow, the pose is solved the way a body has to do it. The ankle flexes only as far as the boot lets it, that
     // sets the knee, the knee sets the hips, and the back folds forward just enough to keep your weight over your feet.
     const stand = (1 - K) * (1 - clamp(p.float || 0));
@@ -385,13 +389,14 @@ export function makeRider(o) {
       const over = (stands[0].out + stands[1].out) / 2 + (.1 + .06 * stood.deep) * H, sit = clamp((over + knee) / L.thigh, .5 + .1 * cr, .95), up = Math.sqrt(1 - sit * sit);
       hip0.lerp(V(hip0.x, rise - .035 * Math.sin(a) + y * Math.cos(a) + L.shin * Math.cos(shin) + L.thigh * up, (fz[0] + fz[1]) / 2 + knee - L.thigh * sit), stood.fold * stand);
     }
+    if (put) hip0.lerp(V(put.hip[0] * H, put.hip[1] * H, put.hip[2] * H), W);
     const legsZ = .2 * (kneeZ + back) / 2 + .1 * (kneeZ - .035) / 2, armsZ = .1 * (.17 + .12 * (p.tuck || 0)) * H, upright = Math.asin(clamp((.068 + .03 * (p.tuck || 0) - legsZ - armsZ - .68 * back) / (.68 * .64 * L.torso), .08, .94));
     // in the air the hips stay put and the legs fold up under them
-    body.position.y = (p.float || 0) * (pivot - hipY - .05 * H);
-    const leanA = mix(mix((.12 + .72 * Math.min(1, cr)) * (board ? .72 : 1), upright * hold + (1 - hold) * .35, stand), stood.end > 0 ? 1.06 : .44 - .16 * stood.deep, stood.fold * stand) + blend((p.lean || 0) - stand * (toe > 0 ? .46 * toe : .16 * toe) - .1 * back_, g => g.lean || 0) - stand * (.06 * (p.drive || 0));
-    const twist = blend(p.twist || 0, g => (g.twist || 0) * flipX * bone(4)), roll = blend((p.tilt || 0) * (1 - .7 * (stood.end > 0) * stood.fold * stand), g => (g.tilt || 0) * flipX * bone(4)), // folded right over, a side bend would swing the chest round instead
-      swivel = holds.reduce((v, [g, w]) => v + w * (g.hips || 0) * flipX * bone(4), 0),
-      look = clamp((p.look || 0) - .8 * K * (twist - (p.twist || 0)), -1.35, 1.35), free = 1 - K, hung = clamp(p.float || 0);
+    body.position.y = (p.float || 0) * (pivot - hipY - .05 * H) + (p.up || 0);
+    const lean0 = mix(mix((.12 + .72 * Math.min(1, cr)) * (board ? .72 : 1), upright * hold + (1 - hold) * .35, stand), stood.end > 0 ? 1.06 : .44 - .16 * stood.deep, stood.fold * stand) + blend((p.lean || 0) - stand * (toe > 0 ? .46 * toe : .16 * toe) - .1 * back_, g => g.lean || 0) - stand * (.06 * (p.drive || 0));
+    const leanA = put ? mix(lean0, put.lean, W) : lean0, twist0 = blend(p.twist || 0, g => (g.twist || 0) * flipX * bone(4)), twist = put ? mix(twist0, put.twist, W) : twist0, roll0 = blend((p.tilt || 0) * (1 - .7 * (stood.end > 0) * stood.fold * stand), g => (g.tilt || 0) * flipX * bone(4)), // folded right over, a side bend would swing the chest round instead
+      roll = put ? mix(roll0, put.tilt, W) : roll0, swivel = holds.reduce((v, [g, w]) => v + w * (g.hips || 0) * flipX * bone(4), 0),
+      look = mix(clamp((p.look || 0) - .8 * K * (twist - (p.twist || 0)), -1.35, 1.35), put ? put.look : 0, W), free = 1 - K, hung = clamp(p.float || 0);
     aim.lean = leanA; aim.twist = twist; aim.tilt = roll; aim.look = look; aim.K = K; aim.push = p.push || p.reach || 0; aim.hung = hung;
     /* Everything from here on is solved twice when the rider is moving: once for the exact pose, then again with the looseness added. */
     solve = slack => {
@@ -408,7 +413,7 @@ export function makeRider(o) {
       last = n; bones[n].position.copy(stem); bones[n].quaternion.setFromEuler(bent);
     });
     torso.rotation.copy(bent); torso.position.copy(stem).sub(swingD.set(0, SPINE[3] * L.torso, 0).applyQuaternion(torso.quaternion)); bones[1].position.copy(torso.position);
-    head.rotation.set(clamp(-lean * .96, -1.05, .8) + (p.nod || 0) - o.nod, look + o.look, -tip * .8);
+    head.rotation.set(clamp(-lean * .96, -1.05, .8) + mix(p.nod || 0, put ? put.nod : 0, W) - o.nod, look + o.look, -tip * .8);
     if (draped) { const b = bones[12]; b.quaternion.copy(torso.quaternion).multiply(head.quaternion); b.position.copy(head.position).applyQuaternion(torso.quaternion).add(torso.position).sub(swingD.set(0, head.position.y - L.torso, 0).applyQuaternion(b.quaternion)); }
     torso.updateMatrix(); chestTurn.copy(torso.quaternion).invert();
     const at = (x, y, z) => V(x, y, z).applyMatrix4(trunk), arm = L.up + L.fore - .004;
@@ -420,6 +425,8 @@ export function makeRider(o) {
     const setFeet = () => boots.forEach((G, i) => { const s = i ? -1 : 1, f = feet[i];
       G.rotation.set(f[3], f[4], f[5]); G.position.set(f[0], f[1], f[2]);
       if (board) { G.position.add(V(s * wide, 0, 0).applyQuaternion(G.quaternion)); if (!i) { deck.position.set(f[0], f[1], f[2]); deck.quaternion.copy(G.quaternion); } G.quaternion.multiply(q.setFromAxisAngle(UP, s * .18)); }
+      // Skating along with one foot out: that boot goes where it likes and its binding stays on the board.
+      if (board) { const out = p.free && s === -front ? p.free : null; if (out) { G.updateMatrix(); strapped.copy(G.matrix); G.position.lerp(swingD.set(out.x * front * H, out.y * H, out.z * H), out.w); G.quaternion.slerp(q.setFromAxisAngle(UP, front * out.yaw), out.w); G.updateMatrix(); binds[i].matrixAutoUpdate = false; binds[i].matrix.multiplyMatrices(unbound.copy(G.matrix).invert(), strapped); binds[i].matrixWorldNeedsUpdate = true; loosed = i; } else if (loosed === i) { loosed = -1; binds[i].matrixAutoUpdate = true; } }
       G.updateMatrix(); });
     // where a hand belongs for grab g: s is +1 left, -1 right
     const spot = (g, s) => {
@@ -435,7 +442,7 @@ export function makeRider(o) {
       setFeet();
     }
     [0, 1].forEach(i => { const s = i ? -1 : 1, h = hipJoint(i), an = V(0, base + .16, -.035).applyMatrix4(boots[i].matrix); touch.leg[i] = an.distanceTo(h) / (L.thigh + L.shin * .82);
-      const k = joint(h, an, L.thigh, L.shin * .82, V(s * ((board ? .5 : .16 - .1 * back_ - .7 * Math.abs(p.wedge || 0)) + holds.reduce((v, [g, w]) => v + w * (g.open ? g.open[board && flipX < 0 ? 1 - i : i] : 0), 0)), .1 + (board ? 1.1 * K : 0), 1).lerp(swingD.set(0, .3, 1).applyQuaternion(boots[i].quaternion), board ? 0 : .45 * K).addScaledVector(o.knee[i], 5)); const foot = V(0, base + .07, -.035).applyMatrix4(boots[i].matrix), ahead = V().subVectors(k, h.clone().lerp(foot, .5)); if (ahead.z < .02) ahead.z = .02;
+      const k = joint(h, an, L.thigh, L.shin * .82, V(s * ((board ? .5 : .16 - .1 * back_ - .7 * Math.abs(p.wedge || 0)) + holds.reduce((v, [g, w]) => v + w * (g.open ? g.open[board && flipX < 0 ? 1 - i : i] : 0), 0)), .1 + (board ? 1.1 * K : 0), 1).lerp(swingD.set(0, .3, 1).applyQuaternion(boots[i].quaternion), board ? 0 : .45 * K).lerp(swingD.set(s * .3, 1, .25), put ? put.knee * W : 0).addScaledVector(o.knee[i], 5)); const foot = V(0, base + .07, -.035).applyMatrix4(boots[i].matrix), ahead = V().subVectors(k, h.clone().lerp(foot, .5)); if (ahead.z < .02) ahead.z = .02;
       const toe = V(0, 0, 1).applyQuaternion(boots[i].quaternion); ahead.normalize().lerp(toe, .35);
       if (!i) tuck.value = 0; tuck.value += .5 * ease((.3 + V().subVectors(k, h).normalize().dot(V(0, 1, 0).applyQuaternion(bones[0].quaternion))) / .7); setBone(2 + i, h, k, ahead); setBone(4 + i, k, foot, ahead); knees[i].copy(k); feetAt[i].copy(foot);
       if(overlay?.layer.visible){
@@ -492,7 +499,7 @@ export function makeRider(o) {
       if (p.swing) { const swung = p.swing * (1 - .75 * (p.hang || 0)); to.y += .12 * H * swung; to.z += (swung > 0 ? .08 : .13) * H * swung; }
       const plant = p.plant ? p.plant[i] : 0; if (plant) to.addScaledVector(at(s * .02 * H, -.05 * H, .09 * H).sub(hip), plant);
       if (p.push) {
-        const swing=(p.beat+1)*.5;
+        const swing=(mix(p.beat,s*p.beat,p.march||0)+1)*.5;
         to.lerp(at(s*R.sh*1.4,L.torso*(.02+.78*swing),H*(swing*.6-.25)).lerp(at(s*R.sh*(1.5-.2*swing),L.torso*(.12+.4*swing),H*(.36-.2*swing)),back_),p.push); // backwards you plant in front of your toes and push yourself away
       } else if(p.skate) to.z-=s*p.skate*mix(.32,.1,back_);
       if (p.reach) to.lerp(V(s * (wide + .05), base + .2, .05), p.reach);
@@ -502,6 +509,9 @@ export function makeRider(o) {
         for (const [g, w] of holds) { const t = spot(g, s); rest.addScaledVector(t ? t[0] : g.free ? at(s * (R.sh + .27 * H), L.torso * g.free, -.03 * H) : at(s * (R.sh + (g.arm || FREE[+board])[0] * H), L.torso * (g.arm || FREE[+board])[1], (g.arm || FREE[+board])[2] * H), w / K * H1); if (t) rest.add(swingD.set(s * .1 * bow * w * H, 0, .05 * bow * w * H).applyQuaternion(torso.quaternion)); if (t) miss += w * Math.max(0, t[0].distanceTo(shoulder(s, t[0])) - arm); }
         touch.gap[i] = miss;
       } else touch.gap[i] = 0;
+      // An arm up between you and what you are about to brush past.
+      if (p.guard?.[i]) to.lerp(at(s * R.sh * 1.15, L.torso * 1.02, .2 * H), p.guard[i]);
+      if (put) to.lerp(swingD.set(put.hands[i][0] * H, put.hands[i][1] * H, put.hands[i][2] * H), W);
       if (busy[i]) { // this arm carries the camera: half stretched the way the pole points, whatever the other one is doing
         const x = stick.poleX, y = stick.poleY, z = stick.poleZ; swingD.set(x, y - .42 + .2 * Math.max(0, y), Math.max(z, -.12) + .22).normalize();
         to.lerp(swingC.copy(swingD).multiplyScalar(arm * (.66 + .16 * Math.max(0, y))).add(shoulder(s)), busy[i]); held[i] = false; touch.gap[i] *= 1 - busy[i];
@@ -520,7 +530,7 @@ export function makeRider(o) {
       if (poles[i]) { const len = H * .66, tilted = p.slope || 0, down = Math.min(len - .02, to.y - .02), rz = Math.sqrt(Math.max(0, len * len - down * down));
         tips[i].set(to.x + s * .05, to.y - down, to.z - rz * (1 - 1.35 * plant));
         // Pushing: the tip goes in beside the boots, stays there while the hands drive past it, then lifts clear on the way forward again.
-        if (p.push) tips[i].lerp(swingC.set(to.x + s * .12, to.y - len * .72, to.z - len * .69), p.push * (1 - back_) * Math.max(0, p.recover * .6, -p.beat * .9));
+        if (p.push) tips[i].lerp(swingC.set(to.x + s * .12, to.y - len * .72, to.z - len * .69), p.push * (1 - back_) * Math.max(0, p.recover * .6 * (1 - (p.march || 0)), -mix(p.beat, s * p.beat, p.march || 0) * .9));
         // Leaned over, the snow is no longer square to the body: the pole trails behind the hand, its tip just off the real ground.
         if (tilted) { const S = Math.sin(tilted), C_ = Math.cos(tilted), high = to.y * C_ - to.x * S, drop = Math.min(len * mix(.45, .96, plant), Math.max(.02, high - .03)); { const flat = Math.sqrt(Math.max(.001, len * len - drop * drop)), out_ = .62 * (1 - plant); swingD.set(S * drop + s * C_ * flat * out_, -C_ * drop + s * S * flat * out_, -flat * Math.sqrt(1 - out_ * out_) * (1 - 1.35 * plant)).setLength(len); } tips[i].lerp(swingC.copy(to).add(swingD), Math.min(1, Math.abs(tilted) * 5)); }
         if (out) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s * .8, -.2 + .08 * s, -.5).normalize(), out).setLength(len); tips[i].copy(to).add(swingD); } 
