@@ -219,7 +219,7 @@ export function clothe(look, skin, region, air, within, cling, fall, tuck, drape
 attribute vec3 dpos,cut;attribute vec4 dnor;attribute vec2 open;uniform float fold[5],over;varying float vOpen;varying vec2 vSewn;varying vec3 vOut;
 float folded(){ float k=0.;for(int i=0;i<4;i++){ float b=skinIndex[i];k+=skinWeight[i]*(b<1.5||b>9.5?fold[4]:mod(b,2.)<.5?(b<5.5?fold[0]:fold[2]):(b<5.5?fold[1]:fold[3])); }return k; }`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(mix(normal,dnor.xyz,clamp(folded(),0.,1.)));');
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + (draped ? '' : 'attribute float cloth;\n') + '#define WAIST .045\n#define DRAPED_ ' + !!draped + '\nattribute vec3 wear;uniform vec4 air;uniform vec3 cling[5],fall;uniform float tall,hem,tuck,within;varying float vCloth;varying vec3 vWear,vRest;').replace('#include <begin_vertex>', draped ? `float fold_=folded();vec3 transformed=position+dpos*fold_;float cloth=DRAPED;vSewn=uv;vOut=normal;vCloth=cloth;vWear=wear;vRest=cut;vOpen=mix(open.x,open.y,clamp(fold_,0.,1.));
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + (draped ? '' : 'attribute float cloth;\n') + '#define COLLAR .335\n#define CLEAR .13\n#define DRAPED_ ' + !!draped + '\nattribute vec3 wear;uniform vec4 air;uniform vec3 cling[5],fall;uniform float tall,hem,tuck,within;varying float vCloth;varying vec3 vWear,vRest;').replace('#include <begin_vertex>', draped ? `float fold_=folded();vec3 transformed=position+dpos*fold_;float cloth=DRAPED;vSewn=uv;vOut=normal;vCloth=cloth;vWear=wear;vRest=cut;vOpen=mix(open.x,open.y,clamp(fold_,0.,1.));
 if(cloth<0.){ vec3 n0=objectNormal;transformed-=n0*tall*.013*smoothstep(over-.012,over+.02,cut.y);            // the pants sit in under the jacket, never through it
   n0.y=0.;transformed+=n0*tall*.012*smoothstep(1.55,1.95,wear.x); }                                            // and the cuffs open out over the boots` : `#include <begin_vertex>
 vCloth=cloth;vWear=wear;vRest=position/tall;
@@ -236,15 +236,18 @@ transformed.y=mix(transformed.y,max(vRest.y,(-.05+.4*vRest.y))*tall,up_);if(posi
   float wave=sin(run-t*15.+n_.x*2.2+float(side)*2.)*.6+sin(run*1.7-t*21.+n_.z*2.6)*.4;
   transformed+=n_*wave*loose*tall*(.0022+.0155*air.x);transformed+=n_*loose*tall*(.006*air.x+.016*max(0.,air.z));       // fills with air on the way down
   transformed+=vec3(transformed.z,0.,-transformed.x)*air.y*loose*.07;transformed.y+=air.z*(loose*.028+skirt*.03*tall); }
-// From inside the helmet the chest, neck and arms are drawn together into the waist and close it like a lid, so you never look down
-// into empty pants. The helmet view has its own closed sleeves (rider.js).
-if(within>0.){ float arm_=cloth>0.?step(.02,wear.z):0.,up=max(smoothstep(WAIST,WAIST+.1,vRest.y),arm_),k=max(smoothstep(-.03,WAIST,vRest.y),arm_);
-  mat4 hips=bindMatrixInverse*getBoneMatrix(0.)*bindMatrix;
-  transformed=mix(transformed,(hips*vec4(position.x*(1.-up),(mix(min(vRest.y,WAIST),WAIST+.02,up))*tall,position.z*(1.-up),1.)).xyz,k);
-  vNormal=normalize(mix(vNormal,normalize(normalMatrix*mat3(hips)*vec3(0.,1.,0.)),max(up,smoothstep(WAIST-.02,WAIST+.02,vRest.y)))); }`);
+// Seen from inside the helmet the body is all there: shoulders, arms and back, so you look over them and never through them.
+// The collar and hood lie flat around the neck, since the head that filled them is not drawn. Whatever comes right up to the eyes
+// is moved out along the line of sight. That keeps its place in the picture and never cuts it open.
+if(within>0.){ float lid_=smoothstep(COLLAR,COLLAR+.014,vRest.y)*(1.-step(.5,wear.z));
+  mat4 chest_=bindMatrixInverse*getBoneMatrix(1.)*bindMatrix;
+  vec3 worn_=(inverse(chest_)*vec4(transformed,1.)).xyz;worn_.y=min(worn_.y,(COLLAR+.004-.03*smoothstep(.075,.05,length(worn_.xz)/tall))*tall);
+  transformed=mix(transformed,(chest_*vec4(worn_,1.)).xyz,lid_);
+  vNormal=normalize(mix(vNormal,normalize(normalMatrix*mat3(chest_)*vec3(0.,1.,0.)),lid_));
+  vec3 eye_=(modelViewMatrix*vec4(transformed,1.)).xyz;float near_=length(eye_);
+  if(near_<2.*CLEAR)transformed+=(inverse(modelViewMatrix)*vec4(eye_*((CLEAR+near_*.5)/max(near_,1e-4)-1.),0.)).xyz; }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + (draped ? 'varying float vOpen;varying vec2 vSewn;varying vec3 vOut;uniform sampler2D sewn;uniform vec4 woven;vec4 sewn_,laid,worn_;vec2 ux_,uy_,wx_,wy_;\n' : '') + '#define DRAPED_ ' + !!draped + '\n' + CLOTH)
       .replace('#include <color_fragment>', `#include <color_fragment>
-if(within>0.&&length(vViewPosition)<.06*tall)discard; // a knee right at the glass
 ${draped ? 'sewn_=texture2D(sewn,vSewn);float ink_=sewn_.a*2.-1.;lineAt=clamp(-ink_*1.15,0.,1.);tone=LEG(4.)&&vCloth<0.?.9:1.;' : 'float lift=drape();'}float edge=fwidth(vCloth)*.75+.0001;float over_=smoothstep(-edge,edge,vCloth);
 diffuseColor.rgb*=mix(over_<1.?lowOf():vec3(0.),over_>0.?topOf():vec3(0.),over_)*tone*mix(1.,.42,clamp(lineAt,0.,1.));
 ` + (draped ? `laid=lay(woven.x,woven.y,vRest*tall,vOut,ux_,uy_);worn_=lay(12.,.5,vRest*tall,vOut,wx_,wy_);diffuseColor.rgb*=laid.b*worn_.b*1.55;` : 'diffuseColor.rgb*=.93+.14*n3(vRest*420.);') + (draped ? `
