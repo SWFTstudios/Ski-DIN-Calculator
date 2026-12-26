@@ -64,7 +64,10 @@ test('Leaning a little as you land carries on into a press without pop, and cent
     p.gas=0;step(p,c,40);assert.ok(Math.abs(p.press)<.1);assert.equal(p.way,0);assert.match(p.msg,/butter|Nose|Tail/);
   }
 });
-test('Right back on the stick at landing is still a brake',()=>{const [p,c]=land({},-1);step(p,c,60);assert.equal(p.way,0);assert.ok(p.brake>.3);});
+test('Right back on the stick at landing is still a brake',()=>{
+  for(const level of ['beginner','intermediate']){const [p,c]=land({level},-1);assert.equal(p.stats.falls,0);step(p,c,60);assert.equal(p.way,0);assert.ok(p.brake>.3);}
+  const [p]=land({level:'advanced'},-1);assert.equal(p.stats.falls,1,'without help it starts a flip you have no room for');assert.ok(p.tumble);
+});
 test('Holding a press: forgiving on the flat, and steep snow puts you down if you lean too far',()=>{
   const hold=(deg,out,o={})=>{const c=plainSlope(deg),p=start(c,{v:9,level:'advanced',...o});loadPad(p,0,0,c);let t=0;p.gas=-out;for(;t<240&&!p.stats.falls;t++){p.gas=typeof out==='function'?-out(p):-out;step(p,c);}return [t/60,p];};
   assert.equal(hold(3,1)[0],4);
@@ -100,4 +103,9 @@ test('Controllers and radios: a stick already back when pop is let go is a backf
 test('Riding switch, a flip over the shoulder is named by the way you really tip',()=>{
   assert.match(trickName(180,1,0,true,'under'),/Switch Left flatspin 540/);assert.match(trickName(180,-1,0,true,true),/Switch Left underflip 540/);
   assert.match(trickName(180,-1,0,true),/Switch Left misty 540/);assert.match(trickName(180,1,0,false,'under'),/^Left underflip 540/);
+});
+test('Leaning too far in a fast press on steep snow throws you off your feet, and you get up again',()=>{
+  const c=plainSlope(24),p=start(c,{v:13,level:'advanced'});loadPad(p,0,0,c);p.gas=-1;
+  for(let t=0;t<400&&!p.stats.falls;t++)step(p,c);
+  assert.equal(p.stats.falls,1);assert.ok(p.tumble);step(p,c,6);assert.equal(p.balance,0);p.gas=0;step(p,c,900);assert.equal(p.tumble,0);
 });
