@@ -67,7 +67,8 @@ export function buildPeak(){
     const c=ease((noise(s/150,x/130,5)*.7+noise(s/46,x/46,6)*.3-.5)*5)*ease((s-500)/900)*(1-ease((steep-.75)/.3))*ease((far[k]-6)/14)*(1-ease((s-5250)/150));
     trees[r*wide+q]=Math.round(8*c);
   }
-  return {rows,cols,step:STEP,x0:-SIDE,s0:0,along:true,H,cover:trees,links:[],...plan(hill),
+  const made=plan(hill);for(const o of made.sights)if(o.kind==='spire')for(let r=Math.floor((o.s-o.r-6)/STEP);r<=(o.s+o.r+6)/STEP;r++)for(let q=Math.floor((o.x+SIDE-o.r-6)/STEP);q<=(o.x+SIDE+o.r+6)/STEP;q++)if(r>=0&&r<rows&&q>=0&&q<cols)trees[r*wide+q]=0;
+  return {rows,cols,step:STEP,x0:-SIDE,s0:0,along:true,H,cover:trees,links:[],...made,
     trails:[...TRACKS,FINALE].map((t,i)=>[t.id,t.title,t.level,t.kind,i===4?76:58,lines[i]]),
     lifts:[['Leviathan Gondola','gondola',5790,-330,300,-330],['Tail Chair','chair_lift',4330,-900,2150,-860]],
     map:{down:[0,-1],origin:[SIDE,LONG],tall:LONG}};
@@ -79,6 +80,7 @@ export function buildPeak(){
 export const KICKERS={ // height and angle of the snow, on a 14.5 degree run-in
   S:{h:2.2,angle:15,width:10,table:3,land:24},M:{h:3.8,angle:19.5,width:11,table:3,land:32},L:{h:5.8,angle:23.5,width:14,table:3,land:40},XL:{h:8.6,angle:27.5,width:17,table:3,land:50}
 };
+export const JAW=[[-6,17.6],[-12,17.4],[-18,16.6],[-24,14.8]]; // the lower jaw of the skull lies on the snow along here, to each side: metres down the hill and across
 const INK={levsky:'#ff3d81',levbone:'#ffb000',levglass:'#22d3ee',levlong:'#3ddc84',levbelly:'#a855f7'};
 function plan(hill){
   const kicks=[], steel=[], rings=[], sights=[], blocks=[];
@@ -111,13 +113,20 @@ function plan(hill){
   const ribs=(t,k,d,long,wide,tall)=>{const [s,x]=at(t,k), n=Math.round(long/15);for(let i=0;i<=n;i++){const u=i/n, big=.55+.45*Math.sin(Math.PI*u)**.7;for(const side of [-1,1])blocks.push([s+d+long*u,x+side*wide*big,1.05,14]);}
     sights.push({kind:'ribs',s:s+d+long/2,s0:s+d,x,long,n,wide,tall});};
   ribs(1,1,-25,150,25,20);ribs(1,4,-45,210,27,30);
-  const skull=lips[6]-88, jaw=across(TRACKS[1],skull);sights.push({kind:'skull',s:skull,x:jaw});for(const side of [-1,1])blocks.push([skull,jaw+side*17,1.1,16]);
+  const skull=lips[6]-88, jaw=across(TRACKS[1],skull);sights.push({kind:'skull',s:skull,x:jaw});for(const side of [-1,1]){blocks.push([skull,jaw+side*17,1.1,16]);for(const [z,x] of JAW)blocks.push([skull+z,jaw+side*x,1,3]);}
   // Crystals crowd the edges of the Glasshouse and stand here and there in the rest of the mountain.
   const crystal=(s,x,tall,i)=>{sights.push({kind:'crystal',s,x,tall,seed:i,hue:roll(i,3,8)});blocks.push([s,x,1.1,tall*.8]);};
   for(let s=260,i=0;s<4960;s+=46,i++)for(const side of [-1,1]){const r=roll(i,side+2,7);if(r<.3)continue;crystal(s+18*r,across(TRACKS[2],s)+side*(33+15*roll(i,side+5,7)),7+19*r**2,i*2+(side>0));}
   for(const k of [1,3,5])sights.push({kind:'arch',s:lips[k]-150,x:across(TRACKS[2],lips[k]-150),way:Math.atan((across(TRACKS[2],lips[k]-140)-across(TRACKS[2],lips[k]-160))/20),wide:35,tall:30,seed:k});
   for(const o of sights.filter(o=>o.kind==='arch'))for(const side of [-1,1])blocks.push([o.s-side*35*Math.sin(o.way),o.x+side*35*Math.cos(o.way),1.2,16]);
   sights.push({kind:'gate',s:178,x:20,wide:58,tall:17,text:'LEVIATHAN PEAK',colour:'#ff3d81'},{kind:'gate',s:lips[7]-175,x:0,wide:44,tall:24,text:'THE BELLY',colour:'#a855f7'},{kind:'stadium',s:lips[7]+440,x:0});
+  // Towers of rock on the open ground between the ways down, clear of every track, jump and lift.
+  const lifts=[-330,-880];
+  for(let i=0,s=420;s<5250;s+=62,i++)for(let j=0;j<3;j++){
+    const S=s+50*roll(i,j,51), x=(roll(i,j,52)*2-1)*1050, r=8+15*roll(i,j,53)**1.7, room=r+(j?34:46);
+    if(TRACKS.some(t=>[-60,-30,0,30,60].some(d=>Math.abs(across(t,S+d)-x)<room))||S>4800&&Math.abs(x)<150||lifts.some(l=>Math.abs(l-x)<r+22)||sights.some(o=>o.kind==='spire'&&Math.hypot(o.s-S,o.x-x)<r+o.r+24))continue;
+    sights.push({kind:'spire',s:S,x,r,tall:r*(4.2+3.4*roll(i,j,54)),seed:i*3+j});blocks.push([S,x,r*.92,r*4]);
+  }
   return {kicks,steel,sights,blocks};
 }
 

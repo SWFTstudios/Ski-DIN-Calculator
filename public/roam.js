@@ -74,7 +74,7 @@ export function openCourse(run,d,{survey,jump,bump,rail}){
     const v=22.5, s=h.s+h.lip*h.c, x=h.x+h.lip*h.n, y=ground(s,x)+h.h, up=Math.tan(h.angle*Math.PI/180)-(ground(s-3*h.c,x-3*h.n)-ground(s,x))/3, k=1/Math.hypot(1,up);
     for(let i=0;i<h.ring;i++){const t=.75+i*.85, a=v*k*t;rings.push({s:s+a*h.c,x:x+a*h.n,y:y+v*k*up*t-G*t*t/2+1.1,way:h.way,c:h.c,n:h.n,r:5.2,colour:h.colour});}
   }
-  const claimed=(s,x)=>giants.some(h=>Math.abs(x-h.x)<h.width/2+14&&s>h.s-60&&s<h.s+h.end+150)||(d.steel||[]).some(f=>Math.abs(x-f.x)<18&&s>f.s-40&&s<f.s+f.parts[0][1]+60)||(d.blocks||[]).some(b=>Math.hypot(b[0]-s,b[1]-x)<12);
+  const claimed=(s,x)=>giants.some(h=>Math.abs(x-h.x)<h.width/2+14&&s>h.s-60&&s<h.s+h.end+150)||(d.steel||[]).some(f=>Math.abs(x-f.x)<18&&s>f.s-40&&s<f.s+f.parts[0][1]+60)||(d.blocks||[]).some(b=>Math.hypot(b[0]-s,b[1]-x)<11+b[2]);
   for(const t of trails){
     if(!t.title||t.kind==='glade'||t.kind==='pipe'||t.p.length<12)continue;
     for(let i=4+(roll(t.n,1)*4|0);i<t.p.length-5;i+=5+(roll(t.n,i)*6|0)){
@@ -145,7 +145,7 @@ export function openCourse(run,d,{survey,jump,bump,rail}){
   };
   // What you would ride into here: a tree or a lift tower, the nearest one.
   const posts=new Map();for(const [s,x] of towers)file(posts,[s-2,s+2,x-2,x+2],{s,x,k:1.1,r:.55});
-  for(const [s,x,r,k] of d.blocks||[])file(posts,[s-2,s+2,x-2,x+2],{s,x,k:k/8.4,r,what:'Pillar'});
+  for(const [s,x,r,k] of d.blocks||[])file(posts,[s-r-1,s+r+1,x-r-1,x+r+1],{s,x,k:k/8.4,r,what:r>5?'Rock tower':'Pillar'});
   const block=(s,x)=>{
     let best=null, least=1.4;const look=o=>{if(!o)return;const far=Math.hypot(o.s-s,o.x-x);if(far<least){least=far;best=o;}};
     const i=Math.floor(s/CELL), j=Math.floor((x+side)/CELL);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)look(tree(i+a,j+b));

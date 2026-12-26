@@ -692,7 +692,7 @@ export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,academy:ACADEMY,superpipe:SUPE
 export const PEAKS=[{id:'leviathan',name:'Leviathan Peak',place:'a made-up giant',run:'levroam'}];
 TRAIL.levroam={name:'Leviathan Peak · Ride anywhere',land:'levroam',open:true,start:'levsky',length:6000,finish:7000,float:.85,cushion:2.6,
   credit:'A made-up mountain: 6 km long and 1,700 m down. Jumps this big would hurt you on real snow, so here the landings are softer and you hang a little longer.',
-  decor:{see:760,far:2300,made:true,title:'LEVIATHAN PEAK',lodge:'THE BELLY',signs:[],guns:[],nets:[]}};
+  decor:{see:760,far:2300,made:true,time:'evening',title:'LEVIATHAN PEAK',lodge:'THE BELLY',signs:[],guns:[],nets:[]}};
 
 /* What you ride: from the top of the trail you pick, on through every trail below it, to the one finish at the foot of the mountain. */
 const LAST=new Map([...SLOPES,...TRAILS,...RESORTS.flatMap(r=>r.trails)].map(t=>[t[0],t]));

@@ -62,21 +62,40 @@ function drawRibs(course, o) {
       list.push(horn([V(k * w, course.ground(s, o.x + k * w) - 3, s), V(k * w * 1.1, mid + t * .42, s - 1), V(k * w * .82, mid + t * .84, s - 3), V(k * w * .4, mid + t * 1.02, s - 5), V(k * w * .07, mid + t * .98, s - 6)], v => 1.2 - .85 * v).translate(o.x, 0, 0)); } }
   const g = new THREE.Group(); mesh(merge(list), BONE(), g); return g;
 }
-// Its skull, half as big as a house block, lying across the Backbone with its jaws open up the hill. You ride in past the teeth and out at the neck.
+// Its skull lies across the Backbone with its jaws open up the hill. You ride in between the teeth and out at the neck.
 function drawSkull(course, o) {
-  const g = new THREE.Group(), y = course.ground(o.s, o.x), list = []; g.position.set(o.x, y, o.s);
-  const shell = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI * .5), p = shell.attributes.position; // open at both ends, long in the snout
-  for (let i = 0; i < p.count; i++) { let [x, h, z] = [p.getX(i), p.getY(i), p.getZ(i)]; const snout = clamp(-z), brow = Math.exp(-(((z + .28) / .2) ** 2)); h = h * (1 - .42 * snout) + .1 * brow * Math.abs(x); x *= 1 - .3 * snout ** 2; p.setXYZ(i, x * 19, 9 + h * 14, z * 25 - 2); }
-  shell.computeVertexNormals(); const bone = paint('#e6dbc3', { shininess: 14, side: THREE.DoubleSide }); mesh(shell, bone, g);
+  const all = new THREE.Group(), g = new THREE.Group(), y = course.ground(o.s, o.x), list = [], low = [], down = (z, x) => course.ground(o.s + z, o.x + x) - y; all.position.set(o.x, y, o.s); all.add(g);
+  g.rotation.x = Math.atan((down(-30, 0) - down(12, 0)) / 42); // it lies along the hill
+  // The shell: a brow that hangs over the eyes, a pinched bridge and a long snout, open at the back and underneath.
+  const shell = new THREE.SphereGeometry(1, 44, 22, 0, Math.PI * 2, 0, Math.PI * .5), p = shell.attributes.position;
+  for (let i = 0; i < p.count; i++) { let [x, h, z] = [p.getX(i), p.getY(i), p.getZ(i)]; const snout = clamp(-z), side = Math.abs(x), eye = Math.exp(-(((z + .42) / .15) ** 2) - ((side - .62) / .2) ** 2), brow = Math.exp(-(((z + .2) / .13) ** 2)) * Math.min(1, side * 1.7), cheek = Math.exp(-(((z + .28) / .2) ** 2)) * (1 - h);
+    h = h * (1 - .5 * ease(snout * 1.35)) + .17 * brow - .13 * eye; x *= (1 - .36 * ease(snout * 1.2)) * (1 + .1 * cheek) * (1 - .2 * eye); h -= .06 * Math.exp(-((x / .1) ** 2)) * snout; p.setXYZ(i, x * 21, 9 + h * 16, z * (z < 0 ? 31 : 22) - 2); }
+  shell.computeVertexNormals(); const bone = paint('#e6dbc3', { shininess: 14, side: THREE.DoubleSide }), dark = paint('#120d14', { shininess: 2 }); mesh(shell, bone, g);
   for (const k of [-1, 1]) {
-    list.push(horn([V(k * 17, -4, 0), V(k * 18.4, 5, 0), V(k * 18.6, 11, -1), V(k * 16, 15, -2)], v => 2.5 - .7 * v, 9, 8)); // cheek bones hold it up
-    list.push(horn([V(k * 12, 17, 6), V(k * 20, 24, 12), V(k * 25, 33, 20), V(k * 23, 42, 24)], v => 2.6 * (1 - v) + .12, 9, 16)); // horns
-    list.push(horn([V(k * 6, 20, 10), V(k * 9, 27, 18), V(k * 9, 32, 26)], v => 1.5 * (1 - v) + .08, 8, 10));
-    for (let i = 0; i < 6; i++) { const a = .16 + i * .24, x = Math.sin(a) * 14.6 * k, z = -2 - Math.cos(a) * 24, l = i === 1 ? 6.4 : 3.6 - i * .25; list.push(new THREE.ConeGeometry(.95, l, 7).rotateX(Math.PI).translate(x, 9.6 - l / 2, z)); }
-    const socket = mesh(new THREE.SphereGeometry(3.3, 14, 10), paint('#15121c', { shininess: 4 }), g); socket.scale.set(1, .8, .8); socket.position.set(k * 9.6, 17.2, -13.5); const eye = mesh(new THREE.SphereGeometry(1.5, 12, 10), glow('#ff9d2e', 1.4), g, false); eye.position.set(k * 10.2, 17.6, -16);
+    list.push(horn([V(k * 17, down(0, k * 17) - 4, 0), V(k * 18.6, 5, 0), V(k * 19.6, 11, -2), V(k * 17, 16, -4)], v => 2.7 - .8 * v, 9, 8)); // cheek bones hold it up
+    list.push(horn([V(k * 13, 20, 4), V(k * 24, 27, 9), V(k * 32, 38, 8), V(k * 31, 52, -2), V(k * 25, 60, -10)], v => 3.3 * (1 - v) ** .8 + .1, 10, 22)); // horns
+    list.push(horn([V(k * 6, 23, 8), V(k * 10, 32, 16), V(k * 10, 39, 26)], v => 1.7 * (1 - v) + .08, 8, 10));
+    list.push(horn([V(k * 17, 10, -1), V(k * 20.5, 12, 8), V(k * 26, 14, 18)], v => 1.8 * (1 - v) + .08, 8, 10));
+    const jaw = [V(k * 18.6, 5, 1), ...[[-6, 17.6], [-12, 17.4], [-18, 16.6], [-24, 14.8]].map(([z, x]) => V(k * x, down(z, k * x) + .3, z)), V(k * 13, down(-29, k * 13) - 1.4, -29)]; low.push(horn(jaw, v => 1.6 - .5 * v, 8, 18)); // the lower jaw, on the snow
+    for (let i = 0; i < 5; i++) { const z = -7 - i * 4.4, x = mix(17.5, 14.6, (i / 4) ** 2) * k, l = i === 4 ? 6.5 : 3.4; low.push(new THREE.ConeGeometry(.85, l, 7).rotateZ(k * .12).translate(x, down(z, x) + 1.2 + l / 2, z)); }
+    for (let i = 0; i < 8; i++) { const u = .12 + i * .2, x = Math.sin(u) * 20.4 * (1 - .36 * ease(Math.cos(u) * 1.2)) * k, z = -2 - Math.cos(u) * 30.4, l = i === 1 ? 5.4 : i ? 3.8 - i * .25 : 2.6; list.push(new THREE.ConeGeometry(1.05, l, 7).rotateX(Math.PI).translate(x, 9.8 - l / 2, z)); }
+    const socket = mesh(new THREE.SphereGeometry(1, 18, 14), dark, g); socket.scale.set(3.6, 3.1, 4.4); socket.position.set(k * 10.4, 17.2, -15.6); socket.rotation.set(0, k * -.35, k * -.3);
+    const nose = mesh(new THREE.SphereGeometry(1, 12, 10), dark, g); nose.scale.set(1, .9, 2); nose.position.set(k * 2.9, 14.6, -29.6); nose.rotation.x = .5;
+    const eye = mesh(new THREE.SphereGeometry(.62, 12, 10), glow('#ff6a1e', 1.6), g, false); eye.position.set(k * 11.6, 17.4, -19.4);
   }
-  mesh(merge(list), bone, g); return g;
+  mesh(merge(list), bone, g); mesh(merge(low), bone, all); return all;
 }
+// A tower of rock with smaller ones leaning on it. Snow lies wherever a face looks up.
+function drawSpire(course, o) {
+  const list = [];
+  for (let i = 0; i < 4; i++) { const a = i * 2.2 + o.seed, big = i ? .34 + .3 * roll(o.seed, i, 61) : 1, r = o.r * (i ? .55 : 1), tall = o.tall * big, n = 9, m = 8, g = new THREE.CylinderGeometry(1, 1, 1, n, m), p = g.attributes.position, lean = [(roll(o.seed, i, 62) - .5) * .3, (roll(o.seed, i, 63) - .5) * .3];
+    for (let q = 0; q < p.count; q++) { const x = p.getX(q), u = p.getY(q) + .5, z = p.getZ(q), row = Math.round(u * m), at = Math.round((Math.atan2(z, x) / Math.PI / 2 + 1) * n) % n, w = x || z ? r * (1.15 - u) ** .75 * (.72 + .5 * roll(o.seed * 9 + i, row * n + at, 64)) * (row === m ? .35 : 1) : 0, l = Math.hypot(x, z) || 1; p.setXYZ(q, x / l * w + lean[0] * u * tall, u * tall - 6, z / l * w + lean[1] * u * tall); }
+    g.translate(i ? Math.cos(a) * o.r * .62 : 0, 0, i ? Math.sin(a) * o.r * .62 : 0); const flat = g.toNonIndexed(); flat.computeVertexNormals(); const N = flat.attributes.normal, P = flat.attributes.position, c = new Float32Array(N.count * 3);
+    for (let q = 0; q < N.count; q++) { const f = Math.floor(q / 3), s = ease((N.getY(q) - .16) / .2), band = .75 + .35 * roll(o.seed + i, f, 65), low = clamp(P.getY(q) / tall); c.set([mix((.115 + .05 * low) * band, .9, s), mix((.105 + .03 * low) * band, .93, s), mix((.16 + .05 * low) * band, .99, s)], q * 3); }
+    flat.setAttribute('color', new THREE.BufferAttribute(c, 3)); list.push(flat); }
+  const g = new THREE.Group(); g.position.set(o.x, course.ground(o.s, o.x), o.s); mesh(merge(list), rock(), g); return g;
+}
+let stone = null; const rock = () => stone ||= new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 8, specular: '#2a2a35' });
 
 /* ---------- ice ---------- */
 const ICE = [['#1d5fd0', '#a7f3ff'], ['#5b2bd1', '#e2c4ff'], ['#0b8fb5', '#d5fff6']];
@@ -115,7 +134,7 @@ function drawStadium(course, o) {
 
 /* The props of a made-up mountain: where each stands, from how far it shows, and how to build it. */
 export function peakProps(course) {
-  const draw = { ribs: [drawRibs, 1500], skull: [drawSkull, 1500], crystal: [drawCrystal, 620], arch: [drawArch, 1300], gate: [drawGate, 900], stadium: [drawStadium, 1500] };
+  const draw = { ribs: [drawRibs, 1500], skull: [drawSkull, 1500], spire: [drawSpire, 1900], crystal: [drawCrystal, 620], arch: [drawArch, 1300], gate: [drawGate, 900], stadium: [drawStadium, 1500] };
   return [...course.sights.map(o => ({ s: o.s, x: o.x, far: draw[o.kind][1], make: () => draw[o.kind][0](course, o) })), ...course.hits.filter(h => h.giant).map(h => ({ s: h.s, x: h.x, far: 600, make: () => drawKicker(course, h) })),
     ...course.rings.map(o => ({ s: o.s, x: o.x, far: 650, make: () => drawRing(o), tick(clock) { this.g.scale.setScalar(1 + .025 * Math.sin(clock * 3 + o.s)); } }))];
 }
