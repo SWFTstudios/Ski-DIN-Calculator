@@ -5,10 +5,10 @@
 (function(){function on(){if(/^#(signin=|join-|u-|t-|pov-)|^#(ride|tricks|me|replay|wardrobe)$/i.test(location.hash)||/[?&]park=/.test(location.search)||navigator.standalone||matchMedia('(display-mode: standalone)').matches)location.replace('/play'+location.search+location.hash);}on();addEventListener('hashchange',on);})();
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>STEEZ! | The ski and snowboard sim that teaches the trick</title>
-<meta name="description" content="Learn 233 ski and snowboard tricks and techniques step by step, ride measured mountains with real jump physics, and drop in with friends. Free to open in your browser.">
+<title>STEEZ! | The ski and snowboard simulator that teaches the trick</title>
+<meta name="description" content="A ski and snowboard simulator for riders and coaches. Study 233 tricks and techniques step by step, ride measured mountains with real jump physics, and drop in with friends. Free to open in your browser.">
 <meta name="theme-color" content="#0b0e0f"><link rel="icon" type="image/svg+xml" href="/media/mark.svg"><link rel="icon" type="image/png" sizes="96x96" href="favicon.png"><link rel="apple-touch-icon" href="icon.png">
-<meta property="og:title" content="STEEZ! Learn the trick. Then go land it."><meta property="og:description" content="Freestyle ski and snowboard sim with real jump physics, measured mountains and step-by-step trick tips."><meta property="og:type" content="website"><meta property="og:image" content="https://ski-din-calculator.elombe.workers.dev/media/thumb.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="STEEZ! Learn the trick. Then go land it."><meta property="og:description" content="A ski and snowboard simulator for riders and coaches, with real jump physics, measured mountains and step-by-step trick tips."><meta property="og:type" content="website"><meta property="og:image" content="https://ski-din-calculator.elombe.workers.dev/media/thumb.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&family=Barlow+Condensed:ital,wght@1,800&family=Caveat+Brush&display=swap">
 <link rel="stylesheet" href="bar.css"><script src="bar.js"></script><link rel="stylesheet" href="home.css">
@@ -21,14 +21,14 @@
 <main>
 <section class="hero">
   <div class="reel"><picture><source media="(max-width:760px)" srcset="/media/hero-tall.webp"><img src="/media/hero.webp" alt="In the game: a skier in a lime jacket grabs their ski while spinning off a jump at night" width="1280" height="720" fetchpriority="high"></picture><video id="film" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div>
-  <div class="copy"><p class="label">Freestyle ski &amp; snowboard sim</p><h1><svg role="img" aria-label="STEEZ!"><use href="#logo"/></svg></h1>
-    <p class="lead">Learn the trick here. Land it out there. Ride with your friends on and off the mountain, and fill your bag of tricks with real trick tips and physics that show you why they work.</p>
+  <div class="copy"><p class="label">Ski &amp; snowboard simulator</p><h1><svg role="img" aria-label="STEEZ!"><use href="#logo"/></svg></h1>
+    <p class="lead">Learn the trick here. Land it out there. It plays like a game and it’s built like a simulator, so riders and coaches can take a trick apart, see why it works and ride it again.</p>
     <div class="actions"><a class="btn big" href="/play#ride"><span data-play>Play now</span></a><button class="plain" id="how">How to play</button></div>
     <p class="small">Opens in your browser. No download, no account.</p></div>
   <p class="scribble" id="called" aria-hidden="true"><svg viewBox="0 0 95 65" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M90 59Q27 62 14 8L5 33M14 8L39 23"/></svg><span>Left 540 safety</span></p>
   <p class="proof"><span>Filmed in the game</span><button id="hold" hidden>Pause</button></p>
 </section>
-<div class="tape"><ul><li>Ski &amp; snowboard</li><li>233 tricks &amp; techniques</li><li>Real mountains</li><li>Ride with friends</li><li>Film your lines</li></ul></div>
+<div class="tape"><ul><li>233 tricks &amp; techniques</li><li>For riders &amp; coaches</li><li>Real mountains</li><li>Ride with friends</li><li>Film your lines</li></ul></div>
 
 <section id="learn" class="dark"><div class="intro"><div><p class="pen">Style + ease</p><h2>Grow your trick bag.</h2></div>
   <p>Drag the rider through the trick and stop anywhere. All 233 tricks and techniques in the game break down like this: where to look, what your body does, and what you should feel under your feet.</p></div>
@@ -49,6 +49,32 @@
     <dl class="facts"><div><dt>Distance</dt><dd id="far"></dd></div><div><dt>In the air</dt><dd id="air"></dd></div><div><dt>Hits like a drop of</dt><dd id="fall"></dd></div></dl></div>
   <p class="aside">The rest is built the same way. The superpipe has 6.7 m walls cut to the FIS rules, rails are the lengths real parks use, and the way riders carve was modeled on footage of real ones.</p></section>
 
+<section id="train" class="dark"><div class="intro"><div><p class="pen">For athletes and coaches</p><h2>See what the model does that you don’t.</h2></div>
+  <p>Next up: upload your own clip and watch it beside the model, matched moment for moment. Here’s a preview. Drag to the landing and watch the knees.</p></div>
+  <div class="versus">
+    <div class="pair"><figure><canvas id="mine" width="600" height="640" role="img" aria-label="The athlete at this moment of the trick, with lines drawn along the body"></canvas><figcaption><b>Athlete</b><span id="mineKnee"></span></figcaption></figure>
+    <figure><canvas id="ours" width="600" height="640" role="img" aria-label="The model at the same moment, with the same lines"></canvas><figcaption><b>Model</b><span id="oursKnee"></span></figcaption></figure></div>
+    <div class="read"><p class="label" id="when"></p><p class="gap" id="gap"></p><p id="note"></p>
+      <label for="both">Move both riders</label><input type="range" id="both" min="0" max="23" value="20"><button class="plain" id="lines" aria-pressed="true">Hide the lines</button>
+      <p class="small">An example, not a real athlete: both riders are from the game, and the angles are measured on them.</p></div>
+  </div>
+  <dl class="stages"><div><dt>In the game now</dt><dd>Film one landing from the side and mark it in three frames. Your rider then soaks up landings with your timing, and the clip never leaves your device.</dd></div><div class="soon"><dt>Coming next</dt><dd>Upload a whole trick from your own camera and compare it with the model from takeoff to ride-out.</dd></div></dl>
+  <div class="who"><div><h3>If you ride</h3><p>Go through the trick as often as you like before you try it on snow: where to look, when to pop, when to let go of the grab. Then watch your run back from any side, in slow motion.</p><a class="btn" href="/play#ride"><span>Start training</span></a></div>
+    <div><h3>If you coach</h3><p>Stop the model at any moment and point at what matters. Send an athlete one trick with a link, then meet on the same mountain, up to eight of you at a time, wherever everyone is.</p><a class="btn" href="/play#tricks"><span>Open the trick library</span></a></div></div></section>
+
+<section id="fit" class="light"><div class="sized"><figure id="fitted"><img id="fitPic" src="/media/fit-ski.webp" alt="In the game: a skier standing on the snow, with lines marking height, eye line and equipment" width="900" height="1100" loading="lazy"><svg id="tape" viewBox="0 0 900 1100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg></figure>
+  <div><h2>Built to your measure.</h2><p>A trick feels different on a taller rider, a longer ski or a wider stance. So the rider should be you.</p>
+  <div class="tabs" role="group" aria-label="Your equipment"><button data-fit="ski" aria-pressed="true">Ski</button><button data-fit="board" aria-pressed="false">Snowboard</button></div>
+  <dl class="stages"><div><dt>In the game now</dt><dd id="fitNow"></dd></div><div class="soon"><dt>Coming next</dt><dd id="fitNext"></dd></div></dl>
+  <h3>Then, how you move.</h3><p>The plan is two cameras in your room. You stretch, squat and jump, and they pick up your stance and your full range of motion, so the simulator knows how you move and what you can already do.</p></div></div></section>
+
+<section id="pov" class="dark"><div class="intro"><h2>Through your own eyes.</h2>
+  <p>First person puts you at your rider’s eye height, and that changes what you see. Same jump, same spot on the run-in: grow a little and the landing comes into view sooner.</p></div>
+  <div class="goggles"><img id="sight" src="/media/eyes-175.webp" alt="In the game: the view down the run-in of a jump from a rider’s own eyes" width="1600" height="900" loading="lazy"><svg viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"><path fill-rule="evenodd" d="M-5-5H1605V905H-5ZM210 40C480 4 1120 4 1390 40C1530 60 1580 170 1580 380C1580 660 1500 850 1270 866C1110 876 1010 850 930 770C880 720 840 690 800 690C760 690 720 720 670 770C590 850 490 876 330 866C100 850 20 660 20 380C20 170 70 60 210 40Z"/></svg></div>
+  <div class="tallness"><label for="tall">Your height</label><output id="tallOut" for="tall"></output><input type="range" id="tall" min="0" max="4" value="2"></div>
+  <dl class="stages"><div><dt>In the game now</dt><dd>Ride in first person at the height you enter, with or without goggles.</dd></div><div class="soon"><dt>Coming next</dt><dd>A VR headset set to your own eye line and your glasses or lens prescription, so the mountain looks the way it does when you stand on it.</dd></div></dl></section>
+<div class="dream"><p><span class="pen">Where this is going</span>Train like an Olympian. In your bedroom.</p></div>
+
 <section id="hills" class="dark"><div class="intro"><h2>Real hills, true scale.</h2>
   <p>These runs sit on measured ground, so the length, the drop and the steep bits are where the mountain put them. We added our own jumps and rails.</p></div>
   <div class="hills"><svg id="map" viewBox="-60 -40 5160 720" role="img" aria-label="Side view of five runs, all drawn to the same scale"></svg><div id="runs" role="group" aria-label="Runs"></div></div>
@@ -63,6 +89,7 @@
 
 <section id="faq" class="dark"><h2>Before you drop in.</h2><div>
   <details><summary>Will this help me on snow?</summary><p>It helps you study. You can rehearse the order of a trick, where to look and when to let go of a grab, and get a feel for how speed changes a jump. Landing it here doesn’t mean you’re ready to do it on snow. Start small, wear a helmet, and learn new tricks with a coach or instructor.</p></details>
+  <details><summary>I’m a coach. What can I use today?</summary><p>The trick library, the frame-by-frame model, shared rides, replays and the landing timing tool all work now. Comparing a full video with the model, motion capture and VR are still to come. Use it next to your coaching on snow, not instead of it.</p></details>
   <details><summary>Do I need an app or an account?</summary><p>No. Open it in the browser on your phone, tablet or computer and ride. Make a free account only if you want your rider and progress on more than one device.</p></details>
   <details><summary>How do I ride with friends?</summary><p>Open the ride menu, start a group and share the link. Friends who tap it join your mountain. For one screen, pick Split screen in the same menu.</p></details>
   <details><summary>Can I use a controller?</summary><p>Yes. PlayStation, Xbox and most other controllers work, and so do a keyboard and touch. You can change every button, and there are layouts for riding with one hand.</p></details>
@@ -70,10 +97,10 @@
 </div></section>
 <section class="last"><h2>Drop in.</h2><a class="btn big" href="/play#ride"><span data-play>Play now</span></a></section>
 </main>
-<footer><a href="#top" class="logo" aria-label="Back to top"><svg aria-hidden="true"><use href="#logo"/></svg></a><p><a href="#learn">Learn</a><a href="#speed">Physics</a><a href="#hills">Mountains</a><a href="#crew">Crew</a><a href="#faq">FAQ</a></p><p><a href="/play#tricks">Trick library</a><a href="/gear.html">Ski DIN calculator</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></p><p class="small">Trail lines © OpenStreetMap contributors. Terrain: USGS, Natural Resources Canada (Open Government Licence – Canada), ArcticDEM by the Polar Geospatial Center (CC BY 4.0).</p></footer>
+<footer><a href="#top" class="logo" aria-label="Back to top"><svg aria-hidden="true"><use href="#logo"/></svg></a><p><a href="#learn">Learn</a><a href="#speed">Physics</a><a href="#train">Train</a><a href="#hills">Mountains</a><a href="#crew">Crew</a><a href="#faq">FAQ</a></p><p><a href="/play#tricks">Trick library</a><a href="/gear.html">Ski DIN calculator</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></p><p class="small">Trail lines © OpenStreetMap contributors. Terrain: USGS, Natural Resources Canada (Open Government Licence – Canada), ArcticDEM by the Polar Geospatial Center (CC BY 4.0).</p></footer>
 <dialog id="guide" aria-labelledby="guideTitle"><h2 id="guideTitle">How to play</h2>
   <h3>Phone or tablet</h3><p>Push the left pad up to start and slide it sideways to carve. Pull down to brake. Tap the right pad to pop, or hold it to crouch and lift to pop higher. In the air the left pad spins and flips you, and the right pad grabs.</p>
   <h3>Keyboard</h3><p>WASD rides, then spins and flips in the air. Space pops: hold to crouch, let go to jump. An arrow key pops and grabs. H shows every key.</p>
   <div class="actions"><a class="btn" href="/play#ride"><span>Play now</span></a><button class="plain" id="shut">Close</button></div></dialog>
-<script src="homejump.js"></script><script src="homedata.js"></script><script src="home.js"></script>
+<script src="homejump.js"></script><script src="homecoach.js"></script><script src="homedata.js"></script><script src="home.js"></script>
 </body></html>
