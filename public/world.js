@@ -10,6 +10,8 @@ import {aim as aimAction,aimSelf,aimCell,memory,inside as fromInside,makeActionL
 import {makeCrew,CREW as POSTED} from './crew.js';
 const CREW=[...POSTED,'follow'];
 import {makeSplit} from './split.js';
+import {makeParkView} from './parkview.js';
+import {named} from './parks.js';
 import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt,mountainOf} from './course.js';
 import {begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
 import {atBase,newDay,placeOf,wanted} from './population.js';
@@ -49,7 +51,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   { const c = gl.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); device.gpu = String(c.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : c.RENDERER)); }
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
   const light = makeLight(scene), far = makeFar(gl), feet = new THREE.Vector3(); scene.add(far);
-  let where = RUNS[run] && hasRun(run) ? run : 'laps', course = makeCourse(RUNS[where]), turns = turnsOf(where), turn = null;
+  let where = wayOf(run) && hasRun(run) ? run : 'laps', course = makeCourse(wayOf(where)), turns = turnsOf(where), turn = null;
   const M = c => new THREE.MeshLambertMaterial({ color: c }), snow = M('#ffffff'), steel = M('#101a3c'), hot = M('#ff5a2b'), blue = M('#1b46d1'), R = rnd(77);
 
   /* the slope: everything inside `hill` is flat, and the group is tilted */
@@ -85,7 +87,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if (m.k) g.scale.set(Math.sqrt(m.k), m.k, m.k); hill.add(g); return g;
   }
   /* The weather and time of day you picked, or the ones a take was recorded in. Lessons are always given on a clear day. */
-  let air = cleanAir(weatherNow), reelAir = null, now_ = null; const sked = () => solo ? CLEAR : reelAir || air, darkness = (a, c) => a.time === 'own' ? !!c.decor.night : a.time === 'night';
+  let air = cleanAir(weatherNow), reelAir = null, now_ = null, building = false; const sked = () => solo || building ? CLEAR : reelAir || air, darkness = (a, c) => a.time === 'own' ? !!c.decor.night : a.time === 'night';
   const scenery = c => { const dark = darkness(sked(), c), m = c.open ? makeRoam(c, dark) : makeMountain(c, dark); m.dark = dark; return m; }; let mountain = scenery(course); scene.add(mountain.group); cam.far = Math.max(900, mountain.see); // a made-up giant shows from further away
 
   /* snow spray and soft shadows */
@@ -564,9 +566,18 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     rider: o => { const r = addRider(o); r.root.visible = true; return r; },
     surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); prints.show(true); far.position.copy(c.position); sky(); snowing(c, dt, canvas.clientHeight / (split.count > 2 ? 2 : 1)); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); RICH.near.value = 0; } });
   // One picture, `real` seconds after the last one. Saving a video calls this directly, as fast as the device can draw.
+  /* Building your own park: the hill with nobody on it, seen from the camera in parkview.js. */
+  const yard = makeParkView({ scene, cam, canvas, course: () => course, again: () => { if (!running && mode === 'build') once(); } });
+  function drawPark(real) {
+    if (!yard.on) return; if (flag) flag.visible = false; yard.frame(running ? real : 0); hill.visible = track.visible = holes.visible = clouds.points.visible = false; mountain.group.visible = true;
+    const s = yard.at.s, reach = yard.at.far * 1.4 + 50; mountain.update(s - 10, running ? real : 0, reach + 60);
+    sky(); far.position.copy(cam.position); far.rotation.y = 0; feet.set(course.centre(s) + yard.at.x, course.height(s, yard.at.x), s); light.follow(feet, false, STEPS[step].reach > 24 && cam.getWorldDirection(ahead));
+    solid.follow(mountain.group, cam.position, 0); RICH.fine.value = STEPS[step].rich ? 1 : 0; RICH.clear.value = 0;
+    renderLens(scene, cam, 0, [], real, true, null, null, null, STEPS[step].rich); drawLabels();
+  }
   function draw(real) {
     let stuck = false, dressedAt = -1; const span = real; let dt = real * speed * (rest ? LINGER : 1); const f = reel?.on.step(real); if (f && reel.parts) cutTo(f); if (f) dt = real = f.dt; clock += dt;
-    if (!me) return; haunts.show(mode === 'ride' && !reel && !split.on && !solo); plant();
+    if (!me) return; if (mode === 'build') { drawPark(real); return; } haunts.show(mode === 'ride' && !reel && !split.on && !solo); plant();
     if (split.on && mode === 'ride' && !reel) { empty(); friends.forEach(f => { if (f.el) f.el.hidden = true; }); atTown(running && !still ? dt : 0, me.root.position); split.draw(real, running && !still ? dt : 0); pace(); return; }
     const tall = cam.aspect < .8, steady=calm??reduced.matches;
     // The shake slider: a clip in the editor has its own, riding has one in the menu. Left alone, it is whatever suits the camera.
@@ -700,8 +711,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const once = () => { if (quiet) return; last = performance.now(); const r = running; running = false; frame(last); running = r; };
   tune(); new ResizeObserver(size).observe(canvas);
   /* Drag turns the camera, with a mouse or a finger. Only the finger that started a drag moves it, so both thumbs can stay on the pads. */
-  const eyeish = () => view === 'eye' || view === 'action' && fromInside(action); let px = null, py = 0, finger = null, rubbing = null; canvas.addEventListener('pointerdown', e => { if (finger !== null) return; finger = e.pointerId; px = e.clientX; py = e.clientY; orbit.drag = true; /* a rub along the top edge wipes the goggles and leaves the camera alone */ rubbing = watery && wear && firstView() && !split.on && !reel && running && py - canvas.getBoundingClientRect().top < canvas.clientHeight * .18 ? LINK.rub(() => wet.rub()) : null; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointermove', e => { if (e.pointerId !== finger) return; const dx = e.clientX - px; if (rubbing) { rubbing(dx, e.timeStamp); px = e.clientX; py = e.clientY; return; } if (mode !== 'ride') { const dy = e.clientY - py;
+  const eyeish = () => view === 'eye' || view === 'action' && fromInside(action); let px = null, py = 0, finger = null, rubbing = null; canvas.addEventListener('pointerdown', e => { if (finger !== null || mode === 'build') return; finger = e.pointerId; px = e.clientX; py = e.clientY; orbit.drag = true; /* a rub along the top edge wipes the goggles and leaves the camera alone */ rubbing = watery && wear && firstView() && !split.on && !reel && running && py - canvas.getBoundingClientRect().top < canvas.clientHeight * .18 ? LINK.rub(() => wet.rub()) : null; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => { if (e.pointerId !== finger || mode === 'build') return; const dx = e.clientX - px; if (rubbing) { rubbing(dx, e.timeStamp); px = e.clientX; py = e.clientY; return; } if (mode !== 'ride') { const dy = e.clientY - py;
     if(demo?.eye){
       demo.lookX=THREE.MathUtils.clamp(demo.lookX-dx*.006,-1.35,1.35);
       demo.lookY=THREE.MathUtils.clamp(demo.lookY+dy*.006,-.95,.95);
@@ -789,6 +800,16 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       bots.forEach(b=>{if(b.r)scene.add(b.r.root);});if(me)scene.add(me.root);lens();
       if (!running) once();
     },
+    /* Your own park. `build(ui, park, name)` opens it with nobody on the hill, `rebuild` sets the hill out again after a change, and `built` closes it. */
+    build(ui, park, name) {
+      this.rest(false); mode = 'build'; building = true; if (name !== where) endTape(); if (name !== where || darkness(sked(), course) !== mountain.dark) goMountain(name); clearDemo(); empty(); wipe(); friends.forEach(f => { f.r.root.visible = false; }); haunts.show(false); trenches.forEach(t => t.show(false)); prints.show(false); town.fill(course, null, 0, mountain.ground); townOf = null;
+      if (me) me.root.visible = me.shadow.visible = false; if (left) left.visible = false; bots.forEach(b => { if (b.r) b.r.root.visible = false; }); cam.near = .15; cam.fov = cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix();
+      yard.open(ui, park); mountain.build(yard.at.s - 90, yard.at.s + 90); if (!running) once();
+    },
+    rebuild(name, park, picked) { if (mode !== 'build') return; if (name !== where) { marker.clear(); goMountain(name); mountain.build(yard.at.s - 60, yard.at.s + 90); } yard.set(park, picked); },
+    built() { if (mode !== 'build') return; yard.close(); mode = 'ride'; building = false; settle(false); if (me) me.root.visible = true; this.resetRun('', 0, false, undefined, true); size(); }, yard,
+    // Drop in a little above one piece of your park.
+    tryAt(s, x) { const c = course.features.filter(o => o.s + o.end < s && Math.abs(o.x - x) < (o.width || o.w) / 2 + 2).map(o => o.s + o.end + 1), from = Math.max(4, ...c, s - 42); this.dropAt({ s: from, x, v: yard.pace(course, from) }); P.taught = undefined; P.startLine = 'Your park'; },
     // Real ground is fetched when it is first wanted: wait for fetchRun() before setRun().
     fetchRun: loadRun,
     // Move everyone to another mountain. The old one is taken down first, so only one is ever in memory.
@@ -802,7 +823,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // The turn-off coming up: which trail, which side, and whether you are taking it. `takeTurn` takes it, or not after all.
     turnOff(){const t=turn;if(t?.lift)return {title:t.title,lift:true,level:t.level,side:1,on:boarding>0,going:boarding>0,left:0};return t&&t.made&&t.near?{title:t.title,level:t.level,side:t.side,on:!!t.on,going:!!t.going,left:Math.max(0,Math.round(t.at-P.s))}:null;},
     takeTurn(){if(turn?.lift){boarding=.45;return;}if(turn)turn.wanted=turn.wanted?0:1;},
-    openRun: k => !!RUNS[k]?.open, runs() { return Object.fromEntries(Object.entries(RUNS).map(([k, r]) => [k, r.name])); }, credit() { return wayOf(where).credit || ''; },
+    openRun: k => !!RUNS[k]?.open, runs() { return Object.fromEntries([...Object.entries(RUNS).map(([k, r]) => [k, r.name]), ...named(), ...where.startsWith('own1') ? [[where, wayOf(where).name]] : []]); }, credit() { return wayOf(where).credit || ''; },
     // Back to the top, or straight to one spot on the mountain to practise it.
     resetRun(name='',side=0,sw=false,lane=indoorLane,keep=false) {
       if(!keep&&!name&&where!==rootOf(where))return this.setRun(rootOf(where)); // from the top, every turn is open again

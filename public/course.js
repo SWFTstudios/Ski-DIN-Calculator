@@ -8,6 +8,7 @@ import {JOINS as OLD_JOINS,SKIP as OLD_SKIP} from './joins.js';
 import {FORKS} from './forks.js';
 import {RESORTS} from './resorts.js';
 import {openCourse,roll} from './roam.js';
+import {ownRun} from './parks.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const rad=Math.PI/180, mix=(a,b,t)=>a+(b-a)*t;
 
@@ -84,9 +85,9 @@ function banks(f){const wave=2*Math.PI/f.long;return Object.assign(f,{end:f.long
 function mound(f){return Object.assign(f,{end:2*f.r,width:2*f.r,shape(d,dx=0){const q=Math.hypot(d-f.r,dx)/f.r;return q>=1?0:f.h*(1+Math.cos(Math.PI*q))/2;}});}
 function spine(f){return Object.assign(f,{end:f.long,shape(d,dx=0){const q=Math.abs(dx)*2/f.width;return q>=1||d<=0||d>=f.long?0:f.h*(1+Math.cos(Math.PI*q))/2*ease(Math.min(d,f.long-d)/8);}});}
 const build={jump,roller,rail,pipe,banks,mound,spine};
-export const makeRail=rail;
+export const makeRail=rail, buildPiece=f=>build[f.kind](f);
 // Snow features taper at the sides instead of ending in a wall.
-function snow(f,d,dx){
+export function snow(f,d,dx){
   if(f.bare)return 0;
   if(f.kind==='pipe'||f.kind==='banks'||f.kind==='mound'||f.kind==='spine')return f.shape(d,dx);
   if(d<=0||d>=(f.kind==='rail'?f.lip+(f.ramp?1.1:0):f.end))return 0;
@@ -283,7 +284,7 @@ function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughn
   };
   const rails=list.filter(f=>f.kind==='rail');rails.forEach(f=>f.set(s=>bed(s,f.x)));
   const railY=(f,s)=>f.steel(s), grove=groves.length?plant(groves,list):null;
-  return {real:!!real,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,snow:snow_,railY,...grove};
+  return {real:!!real,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,railY,...grove};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});
@@ -749,6 +750,7 @@ export const rootOf=name=>String(name).split('~')[0];
 // Any run by its name, also one with turns in it. Undefined if there is no such run.
 export function wayOf(name){
   if(Object.hasOwn(RUNS,name))return RUNS[name];if(made.has(name))return made.get(name);
+  if(String(name).startsWith('own1'))return ownRun(name);
   const [id,...turns]=String(name).split('~');let run=Object.hasOwn(RUNS,id)?RUNS[id]:undefined;if(!run||!turns.length||turns.length%3||turns.length>60)return undefined;
   let skip=[...SKIP[id]||[]];
   for(let i=0;i<turns.length;i+=3){
