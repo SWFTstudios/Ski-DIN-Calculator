@@ -316,3 +316,12 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0}.kits{display:grid;grid-te
 #ratePark{width:100%;margin-top:8px}
 #finish{max-height:80dvh;overflow:auto}
 #rpText{font:inherit;font-size:16px;padding:10px;border-radius:8px;resize:vertical}
+
+/* turning off onto another trail, and where to go from the bottom */
+#turnOff{position:absolute;top:34%;display:flex;align-items:center;gap:10px;max-width:min(46vw,260px);min-height:52px;padding:8px 14px;border:2px solid #fff;border-radius:16px;background:#14181bd9;color:#fff;font:700 16px/1.15 Archivo,system-ui;text-align:left;z-index:2;--c:#1f63e0}
+#turnOff[hidden]{display:none}#turnOff.left{left:max(12px,env(safe-area-inset-left))}#turnOff.right{right:max(12px,env(safe-area-inset-right));flex-direction:row-reverse;text-align:right}
+#turnOff b{font-size:24px;line-height:1}#turnOff small{display:block;font-weight:500;font-size:12px;opacity:.85;margin-bottom:2px}
+#turnOff[data-level=green]{--c:#157a43}#turnOff[data-level=red]{--c:#c42414}#turnOff[data-level=black],#turnOff[data-level=double]{--c:#1b1f2a}#turnOff[data-level=park],#turnOff[data-level=free]{--c:#a85500}#turnOff.on{background:var(--c)}
+#gust{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 60%,#fffffff2,#f3f8fce0);opacity:0;transition:opacity .5s ease-out;z-index:1}#gust.on{opacity:.92;transition:opacity .11s}
+#onto{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}#finish #onto p{grid-column:1/-1;margin:0;font-size:13px;color:var(--soft)}
+#onto button{display:grid;gap:3px;align-content:center;min-height:56px;padding:8px;text-align:left;border-radius:12px;font-size:14px;line-height:1.15;overflow-wrap:anywhere}#onto b{font-weight:700}#onto small{font-size:12px;opacity:.75}

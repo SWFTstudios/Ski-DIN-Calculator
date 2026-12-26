@@ -130,7 +130,7 @@ async function start3d() {
     const first = new URLSearchParams(location.search).get('park') === 'bigsnow' ? 'bigsnow' : S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await cloth.fetchCloth().catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     COURSE = await import('./course.js');
-    W = m.makeWorld($('canvas'), { hud, taped, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); if (!SCHOOL.watching) (padOn ? padKeys : keys).step(dt, p); SCHOOL.tick(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, taped, turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, input: (dt, p) => { padTick(); if (!SCHOOL.watching) (padOn ? padKeys : keys).step(dt, p); SCHOOL.tick(dt, p); }, labels: { me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.setBots(BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })));
     looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; ONLINE.ready(); SCHOOL.ready(); setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
@@ -352,7 +352,7 @@ function hud(p){
   if(byKeys())drawHints(air?'air':rail?'rail':p.foot?'foot':p.v<1&&!p.done?'stopped':'snow');
   const directions=air?['Front','Back']:p.foot?['Walk','Back']:p.low||rail?['Nose','Tail']:['Push','Brake'];
   for(let i=0;i<2;i++)if(arrows[i].textContent!==directions[i])arrows[i].textContent=directions[i];
-  view.classList.toggle('walking',!!p.foot);drawKit(p);
+  view.classList.toggle('walking',!!p.foot);drawKit(p);drawTurn(p);
   put('steerLabel',air?'Spin':p.combo?'Butter':p.low&&p.v>1.2?'Press':rail?'Balance':loaded?'Pivot':'Steer');
   put('popLabel',p.foot?'Look':air?(p.held&&p.grip?'':'Grab'):p.padPressure?(p.padPressure>0?'Nose':'Tail'):p.low?'Load':'Pop');
   put('leftHint',p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':p.combo?'Turn to butter':p.low&&p.v>1.2?'↑ Nose · ↓ Tail\uFE0E':rail?'Keep the dot centred':p.gas>.35?'Tuck':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:'Carve ↔\uFE0E');
@@ -364,6 +364,15 @@ function hud(p){
   const over=p.done&&p.v<1.5&&!air&&!p.foot&&!p.fix;
   if($('finish').hidden===over){$('finish').hidden=!over;if(over)drawFinish(p);}
 }
+// The next trail you can turn off onto. Its button sits on the side it goes off to and lights up once you are taking it.
+let turnKey='';
+function drawTurn(p){
+  const t=paused||SCHOOL.busy||PARTY.on||p.done?null:W?.turnOff(), key=t?t.title+t.side+t.on+t.going:'';if(key===turnKey)return;turnKey=key;
+  const b=$('turnOff');b.hidden=!t;$('gust').classList.toggle('on',!!t?.going);if(!t)return;
+  b.className=(t.side>0?'left':'right')+(t.on?' on':'');b.dataset.level=t.level;b.setAttribute('aria-pressed',String(t.on));
+  b.children[0].textContent=t.side>0?'←':'→';b.children[1].innerHTML=`<small>${t.on?'Turning onto':`Keep ${t.side>0?'left':'right'} or tap`}</small>${esc(t.title)}`;
+}
+$('turnOff').onclick=()=>W.takeTurn();
 /* Buttons for your skis or board, there whenever you stand still: off, on, pick up, put down. */
 let kitKey='';
 function drawKit(p){
@@ -442,11 +451,28 @@ function parkReview(p){
   };
 }
 
+/* Where to go next, straight from the bottom: three other ways down this mountain, or one on each of three mountains if this run stands by itself. */
+let onto=null;
+function nextRuns(p){
+  if(ONLINE.finish()||PARTY.on||SCHOOL.busy)return [];
+  const now=W.currentRun();if(onto?.now===now&&onto.time===p.time)return onto.list;
+  const here=COURSE.mountainOf(now), any=l=>l[Math.floor(Math.random()*l.length)];
+  const long=(m,least)=>{const all=[...new Set(COURSE.trailsOf(m).flatMap(g=>g[1].map(t=>t[0])))].filter(id=>id!==now).sort((a,b)=>COURSE.RUNS[b].finish-COURSE.RUNS[a].finish);return all.slice(0,Math.max(least,all.length>>1));};
+  const list=[];
+  if(here){const pool=long(here,3);while(list.length<3&&pool.length)list.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);}
+  else{const m=COURSE.MOUNTAINS.map(m=>m.id);while(list.length<3)list.push(any(long(m.splice(Math.floor(Math.random()*m.length),1)[0],3)));}
+  onto={now,time:p.time,list};return list;
+}
+const nextName=id=>{const [m,t]=COURSE.RUNS[id].name.split(' · '), f=COURSE.RUNS[id].finish;return `<b>${esc(t||m)}</b><small>${COURSE.mountainOf(W.currentRun())?'':esc(m.replace(' by night',''))+' · '}${f<1000?Math.round(f)+' m':(f/1000).toFixed(1)+' km'}</small>`;};
 function drawFinish(p){
   const s=p.stats, rows=[['Points',p.points],['Time',Math.floor(p.time/60)+':'+String(Math.floor(p.time%60)).padStart(2,'0')],['Top speed',Math.round(s.top*3.6)+' km/h'],['Longest air',s.air.toFixed(1)+' s'],['Tricks',s.tricks],['Rails',s.rails]];
-  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}<div class="row">${lastTake?'<button id="rewatch" class="main">Watch and edit</button>':''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button><button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
+  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}">${nextName(id)}</button>`).join('')}</div>`:'')(nextRuns(p))}<div class="row">${lastTake?'<button id="rewatch" class="main">Watch and edit</button>':''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button><button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
   $('ratePark').onclick=()=>parkReview(p);
   if(lastTake)$('rewatch').onclick=()=>watch(lastTake);
+  $('finish').querySelectorAll('[data-onto]').forEach(b=>b.onclick=async()=>{
+    b.disabled=true;b.lastChild.textContent='Riding up…';clearPads();
+    if(!await goRun(b.dataset.onto)){b.disabled=false;b.lastChild.textContent='Needs signal the first time';}
+  });
   $('again').onclick=()=>{clearPads();W.resetRun();};
   $('toTricks').onclick=()=>location.hash='tricks';
 }
