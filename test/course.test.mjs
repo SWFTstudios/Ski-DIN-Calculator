@@ -38,11 +38,12 @@ test('Every file the app loads is served and saved for offline use',()=>{
   for(const f of ['rider','freeride','world','course','mountain','body','coach','keys','views','stills'])for(const text of [worker,sw])assert.ok(text.includes(`'/${f}.js'`),f);
 });
 test('Rails are straight steel, their flat parts are level',()=>{
+  const on=(f,d)=>f.way===undefined?[f.s+d,f.x]:[f.s+d*f.c,f.x+d*f.n]; // in free roam a rail points down its own trail
   for(const run of Object.values(RUNS)){
     const c=makeCourse(run);
-    for(const f of c.rails){
+    for(const f of c.rails.filter(f=>!f.bonk&&!f.jam)){ // a stump is short, and a pole jam starts in the snow
       assert.ok(f.off-f.on>=6&&f.off-f.on<=24.1,f.name+' '+(f.off-f.on));
-      for(let d=f.on+.5;d<=f.off;d+=.5)assert.ok(c.railY(f,f.s+d)>c.height(f.s+d,f.x)+.1,`${c.name||''} ${f.name} touches the snow at ${d}`);
+      for(let d=f.on+.5;d<=f.off;d+=.5)assert.ok(c.railY(f,f.s+d)>c.height(...on(f,d))+.1,`${c.name||''} ${f.name} touches the snow at ${d}`);
       let at=f.on;for(const [kind,m] of f.parts||[]){
         if(kind==='flat')assert.ok(Math.abs(c.railY(f,f.s+at+1)-c.railY(f,f.s+at+m-1))<.03,f.name+' is not level');
         at+=m;

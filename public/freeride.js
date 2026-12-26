@@ -30,6 +30,17 @@ const SWISH=.42, PAUSE=.3; // seconds one speed check takes, and the rest before
 const ACROSS=1.4; // how far round the skis go in a full hockey stop: 80°
 const LETGO=.45; // seconds after touching down that a stick still held back from the air is not yet a brake
 const ahead=f=>f.s+f.off;
+/* Rails usually point straight down the run. In free roam each has its own `way`. These say where someone is on a rail's own line: metres along
+   from its start and metres to its left, and `spot` is the same as `along` but counted the way railY wants it. */
+export const along=(f,p)=>f.way===undefined?p.s-f.s:(p.s-f.s)*f.c+(p.x-f.x)*f.n;
+export const beside=(f,p)=>f.way===undefined?p.x-f.x:(p.x-f.x)*f.c-(p.s-f.s)*f.n;
+const spot=(f,p)=>f.s+along(f,p);
+function put(f,p,d,x){if(f.way===undefined){p.s=f.s+d;p.x=f.x+x;}else{p.s=f.s+d*f.c-x*f.n;p.x=f.x+d*f.n+x*f.c;}}
+function nudgeOff(f,p,dx){if(f.way===undefined)p.x+=dx;else{p.x+=dx*f.c;p.s-=dx*f.n;}}
+const steels=(p,course)=>course.jibsAt?course.jibsAt(p.s,p.x):course.rails;
+// How far you are heading to the left of a rail's own line, and turning `base` onto that line so that 0 is straight along it.
+const askew=(f,p)=>f.way===undefined?p.turn:wrap(p.turn+p.base-f.way,2*Math.PI);
+function lineUp(f,p){if(f.way===undefined)return;const by=wrap(f.way-p.base,2*Math.PI);p.base+=by;p.turn-=by;p.yaw-=by;p.startYaw-=by;}
 
 export function spawn(course,s=0,x=0){
   return {level:'advanced',board:false,goofy:false,kg:84,tall:1,flick:false,gripTimer:0,approach:null,flex:.26,reach:0,airTime:0,sway:0,arm:.35,
@@ -40,7 +51,7 @@ export function spawn(course,s=0,x=0){
     touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
     skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,railSupport:0,
     runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
-    startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,leg:Math.max(0,(course?.legs||[]).findLastIndex(l=>l.s<=s)),buffer:0,cue:'',
+    startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,sideTime:0,oneSki:0,tapped:-1,crossing:0,leg:Math.max(0,(course?.legs||[]).findLastIndex(l=>l.s<=s)),buffer:0,cue:'',
     base:0,swing:0,woods:0,on:-1,dodge:0, // free roam: which way is down, how fast that turns, metres ridden through trees, and which trail you are on
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
     pipe:0,wall:0,u:0,goS:0,goX:0,goY:0,push:1,poling:false,bite:0,offLip:0,heldTurn:0,toLip:null,
@@ -71,51 +82,51 @@ export function entryName(board,goofy,side,rotation,sw=false){
 // The rail or box a pop would reach right now.
 export function nearby(p,course){
   if(p.surface!=='snow')return null;
-  const v=p.v*Math.cos(p.turn);
   let best=null;
-  for(const f of course.rails){
-    const d=p.s-f.s, dx=Math.abs(f.x-p.x);
-    if(dx<1.85+f.w/2 && d>=f.on-v*.55-.3 && d<f.off-.3-v*.42 && (!best||dx<Math.abs(best.x-p.x)))best=f;
+  for(const f of steels(p,course)){
+    const v=p.v*Math.cos(askew(f,p)), d=along(f,p), dx=Math.abs(beside(f,p));
+    if(dx<1.85+f.w/2 && d>=f.on-v*(f.bonk?.65:.55)-.3 && d<(f.bonk?f.on-v*.2:f.off-.3-v*.42) && (!best||dx<Math.abs(beside(best,p))))best=f;
   }
   return best;
 }
 function targetEntry(p,course){
   const f=nearby(p,course);
   if(!f||p.v<.6)return null;
-  const dx=f.x-p.x,side=Math.abs(dx)>.3+f.w/3?Math.sign(dx):0;
-  return {f,side,x:p.x,dir:0,age:0,heading:p.heading,assisted:p.level==='beginner'||(p.level==='intermediate'&&Math.abs(dx)<1.3+f.w/2)};
+  lineUp(f,p);
+  const dx=-beside(f,p),side=Math.abs(dx)>.3+f.w/3?Math.sign(dx):0;
+  return {f,side,x:-dx,dir:0,age:0,heading:p.heading,assisted:p.level==='beginner'||(p.level==='intermediate'&&Math.abs(dx)<1.3+f.w/2)};
 }
 // Assisted riders are steered onto the feature while they are in the air.
 function guide(p,course,dt){
   const a=p.approach;
   if(!a)return;
   a.age+=dt;
-  const f=a.f, top=course.railY(f,Math.max(p.s,f.s+f.on));
-  if(p.s>ahead(f)){p.approach=null;return;}
+  const f=a.f, top=course.railY(f,Math.max(spot(f,p),f.s+f.on));
+  if(spot(f,p)>ahead(f)){p.approach=null;return;}
   if(!a.assisted)return;
   if(!a.dir && Math.abs(p.move)>.24)a.dir=Math.sign(p.move);
   const remaining=(p.vy+Math.sqrt(Math.max(0,p.vy*p.vy+2*G*(p.y-top))))/G;
   // Stay on the approach side until the base clears the top.
   if(p.y>=top && a.clearAt===undefined)a.clearAt=a.age;
   const since=a.age-(a.clearAt??a.age), k=a.clearAt!==undefined?clamp(since/Math.max(.001,since+remaining),0,1):0, u=k*k*(3-2*k);
-  p.x=a.x+(f.x-a.x)*u;p.turn=0;
-  if(p.level==='beginner'||a.dir){
+  put(f,p,along(f,p),a.x*(1-u));p.turn=0;
+  if(!f.bonk&&(p.level==='beginner'||a.dir)){
     const turn=a.dir||((p.board||f.box)?0:a.side||1);
     p.yaw=a.heading+turn*pi*.5*u;p.spin=0;
   }
 }
 // Skis and boards can't pass through the side of a feature.
-function guardEdges(p,course,oldX){
+function guardEdges(p,course,oldX,oldS){
   if(p.rail)return;
   const span=Math.abs(Math.sin(p.yaw))*.7+(p.board?.14:.19)*Math.abs(Math.cos(p.yaw));
-  for(const f of course.rails){
-    const d=p.s-f.s;
-    if(d<f.on||d>f.off+.2||p.y>=course.railY(f,p.s)-.04)continue;
+  for(const f of steels(p,course)){
+    const d=along(f,p);
+    if(d<f.on||d>f.off+.2||p.y>=course.railY(f,f.s+d)-.04)continue;
     if(p.fromRail && p.surface==='air' && d>=f.off-.1)continue;
-    const side=Math.sign(oldX-f.x)||Math.sign(p.x-f.x)||1, limit=f.w/2+.05+span;
-    if((p.x-f.x)*side>=limit)continue;
-    p.x=f.x+side*limit;p.turn=side*Math.max(.03,p.turn*side);
-    if(p.surface==='snow' && !p.missed && d<f.off-3 && !p.slip){announce(p,'Pop to get on');p.missed=f;}
+    const at=beside(f,p), side=Math.sign(beside(f,{s:oldS,x:oldX}))||Math.sign(at)||1, limit=f.w/2+.05+span;
+    if(at*side>=limit)continue;
+    const off=askew(f,p);put(f,p,d,side*limit);p.turn+=side*Math.max(.03,off*side)-off;
+    if(p.surface==='snow' && !p.missed && d<f.off-3 && !p.slip){announce(p,f.bonk?'Pop to tap it':'Pop to get on');p.missed=f;}
   }
 }
 /* The pop pad. On snow and steel, holding it bends the legs and lifting it pops: a quick tap is a quick pop, a longer hold
@@ -320,10 +331,10 @@ function pressure(p,dt){
 // Project the running surfaces across the feature. Leave the rockered
 // ends unsupported. Bit 1 is the positive local X ski, bit 2 its partner.
 export function railSupport(p,f){
-  const sin=Math.sin(p.yaw), cos=Math.cos(p.yaw);
+  const yaw=f.way===undefined?p.yaw:p.yaw+p.base-f.way, sin=Math.sin(yaw), cos=Math.cos(yaw);
   const offset=.17*Math.sqrt(p.tall)*cos;
   const span=f.w/2+p.skiWidth*.5*Math.abs(cos)+p.skiHalf*.78*Math.abs(sin);
-  const x=p.x-f.x;
+  const x=beside(f,p);
   return (Math.abs(x+offset)<=span?1:0)|(Math.abs(x-offset)<=span?2:0);
 }
 function suspension(p,course,dt){
@@ -452,13 +463,41 @@ export function pop(p,course){
     launch(p,impulse*.45);announce(p,'Popped early');
     return;
   }
+  if(p.rail&&!p.combo&&p.sideTime>.12){hopOff(p,course,impulse);return;}
   const a=targetEntry(p,course);
   if(a?.assisted){
-    const f=a.f, near=Math.max(.34,(f.s+f.on-p.s)/vs+.03), far=Math.max(near,Math.min(.47,(ahead(f)-p.s)/vs-.03));
-    const c=1/Math.hypot(1,p.grade), rise=t=>((course.railY(f,p.s+vs*t)+.01-p.y)/t+G*t/2)/c-p.v*p.grade;
-    impulse=Math.max(.7,clamp(impulse,rise(near),Math.max(rise(near),rise(far))));
+    impulse=reachFor(p,course,a.f,impulse,vs);
   }
   launch(p,impulse,a);
+}
+// As strong a pop as it takes to come down on a rail, and no stronger.
+function reachFor(p,course,f,impulse,vs){
+  const at=spot(f,p), near=Math.max(.34,(f.s+f.on-at)/vs+.03), far=Math.max(near,Math.min(.47,(ahead(f)-at)/vs-.03));
+  const c=1/Math.hypot(1,p.grade), rise=t=>((course.railY(f,at+vs*t)+.01-p.y)/t+G*t/2)/c-p.v*p.grade;
+  if(f.bonk)return clamp(rise(Math.max(.24,(f.s+f.on+.1-at)/vs)),.7,5);
+  return Math.max(.7,clamp(impulse,rise(near),Math.max(rise(near),rise(far))));
+}
+/* Hold the stick to one side and pop: you hop off a rail, box or ledge to that side. If another one runs beside it there, you land on that instead. */
+const HOP=2.3; // m/s sideways
+function hopOff(p,course,impulse){
+  const from=p.rail, side=Math.sign(p.move), vs=Math.max(1.6,p.v);let to=null, least=3.4;
+  for(const f of steels(p,course)){
+    if(f===from||f.bonk||Math.abs(askew(f,p))>.2)continue;
+    const d=along(f,p), dx=beside(f,p)*-side;
+    if(dx>.5&&dx<least&&d>=f.on-vs*.55-.3&&d<f.off-.3-vs*.42){least=dx;to=f;}
+  }
+  // Riders who ride without help jump across by themselves, and have to land it.
+  const helped=to&&p.level!=='advanced';
+  if(helped)impulse=reachFor(p,course,to,impulse,vs);
+  launch(p,impulse);p.missed=from;p.spinReady=false;p.sideTime=0;
+  if(helped){lineUp(to,p);p.approach={f:to,side,x:beside(to,p),dir:0,age:0,heading:p.heading,assisted:true};p.railFlight=null;p.fromRail=false;p.crossing=2;}
+  else{p.turn=side*Math.min(.5,Math.atan2(to?Math.max(HOP,least/.6):HOP,vs));p.railFlight.exit=p.railFlight.off=true;p.crossing=to?1:0;}
+  announce(p,to?'Across!':'Hop off');
+}
+/* A stump is only there to be tapped. The skis or board knock on its top on the way over, and it kicks you up a little. */
+function tap(p,course,f){
+  p.tapped=f.s;p.y=Math.max(p.y,course.railY(f,f.s+f.on)+.01);p.vy=Math.max(p.vy,1.7);p.impact=Math.max(p.impact,.35);p.approach=null;p.touchForce=.3;
+  p.chain.push('Stump bonk');p.bank+=150;announce(p,p.chain.join(' · '));
 }
 // Lifting the thumb lets go of the grab. A second quick push in the same direction is the double tap.
 export function release(p,course){
@@ -490,7 +529,7 @@ function touchdown(p,again){
 }
 // Back on the steel after floating over a kink. It is still the same slide: same balance, only shaken by the drop.
 function settle(p,course,rail){
-  const g=(course.railY(rail,p.s+.2)-course.railY(rail,p.s-.2))/.4, c=1/Math.hypot(1,g), hit=Math.max(0,(p.v*g-p.vy)*c);
+  const at=spot(rail,p), g=(course.railY(rail,at+.2)-course.railY(rail,at-.2))/.4, c=1/Math.hypot(1,g), hit=Math.max(0,(p.v*g-p.vy)*c);
   p.v=Math.max(0,p.v*c+p.vy*g*c-SLICK[rail.box?'box':'rail']*hit);p.vy=p.v*c*g;p.grade=g;
   p.float=false;p.railFlight=null;p.rail=rail;p.surface=rail.box?'box':'rail';p.popped=true;
   p.load=clamp(1+hit*.28,1,4);p.impact=Math.max(p.impact,clamp(hit/7,0,1));jolt(p,hit);
@@ -504,8 +543,9 @@ const JOLT={beginner:.05,intermediate:.12,advanced:.2};
 function jolt(p,hit){p.tipV+=(Math.sign(p.tip)||1)*hit*(JOLT[p.level]||.05);}
 function contact(p,course,rail,rideOn=false,tube=null){
   if(rail&&p.float){settle(p,course,rail);return;}
-  p.railFlight=null;p.float=false;
-  const slope=tube?0:rail?(course.railY(rail,p.s+.2)-course.railY(rail,p.s-.2))/.4:(course.height(p.s,p.x)-(course.open?course.height(p.s-.15*Math.cos(going(p)),p.x-.15*Math.sin(going(p))):course.height(p.s-.15,p.x)))/.15;
+  p.railFlight=null;p.float=false;p.tapped=-1;p.sideTime=p.oneSki=0;
+  if(rail)lineUp(rail,p);const at=rail?spot(rail,p):0;
+  const slope=tube?0:rail?(course.railY(rail,at+.2)-course.railY(rail,at-.2))/.4:(course.height(p.s,p.x)-(course.open?course.height(p.s-.15*Math.cos(going(p)),p.x-.15*Math.sin(going(p))):course.height(p.s-.15,p.x)))/.15;
   p.railSupport=rail&&!p.board&&p.level==='advanced'?railSupport(p,rail):0;
   const single=p.railSupport===1||p.railSupport===2;
   const drift=rail?p.v*Math.sin(p.turn):0, level=rail?p.v*Math.cos(p.turn):p.v; // only the part of your speed that points down the rail carries on along it
@@ -541,7 +581,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
     p.chain=[];p.bank=0;p.entry=0;p.v*=.45;p.impact=1;st.falls++;
     announce(p,rail?'Missed the rail':flat?'Landed flat':'Off balance');
     p.downSide=Math.sign(Math.sin(p.yaw-way))||1;p.yaw=Math.round((p.yaw-way)/pi)*pi+way;p.pitch=p.flip=p.spin=0;
-    if(rail){p.missed=rail;p.grabbed='';p.approach=null;p.slip=true;p.vy=.5;p.x+=(Math.sign(p.x-rail.x)||1)*(rail.w/2+.35);return;}
+    if(rail){p.missed=rail;p.grabbed='';p.approach=null;p.slip=true;p.vy=.5;nudgeOff(rail,p,(Math.sign(beside(rail,p))||1)*(rail.w/2+.35));p.crossing=0;return;}
     p.down=1;fall(p,along,hit);
   } else {
     const grabScore=p.grabs.reduce((n,g)=>n+g.pts*(p.boned.includes(g)?1.5:1),0)*Math.max(1,p.grabs.length);
@@ -556,19 +596,20 @@ function contact(p,course,rail,rideOn=false,tube=null){
       }
       else if(!p.fromRail){
         p.swap=null;p.entry=0;
+        if(p.crossing){p.chain.push('Transfer');p.bank+=150;}
         p.chain.push((rideOn?'Ride-on · ':'')+entryName(p.board,p.goofy,p.approach?.side||0,rotation,sw));
       }
       if(rotation) p.entry=Math.sign(rotation);
       if(!p.fromRail)p.before=Math.round((base-p.turn)/pi)*pi;
       // Where you land on the feature decides how steady the slide starts.
-      const off=clamp((p.x-rail.x)/(rail.w/2+.3),-1,1);
+      const off=clamp(beside(rail,p)/(rail.w/2+.3),-1,1);
       if(p.level==='advanced'){
         // Repeatable entry. Lateral momentum and residual rotation disturb
         // balance most when the feet land away from the rail centre.
         p.tip=off*.62;
         if(single)p.tip+=.18*(p.railSupport===1?-1:1)*Math.cos(p.yaw);
         p.tipV=clamp(drift*.48+off*hit*.12+Math.sin(error)*Math.abs(p.spin)*.1,-2,2);
-        p.wob=(p.s-rail.s)*.45;
+        p.wob=(at-rail.s)*.45;
       }else{
         p.tip=p.approach?.assisted?(p.approach.side||(Math.random()<.5?-1:1))*.12:off*.5+(Math.random()<.5?-.06:.06);p.tipV=p.approach?.assisted?0:clamp(drift*.45,-1.6,1.6);p.wob=Math.random()*6;
       }
@@ -606,7 +647,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
     p.yaw=snap;p.impact=clamp(hit/7,.12,1);p.sinkV+=depthOf(course.snow(p.s,p.x))*Math.min(3,.5*hit);
   }
   if(!rail)p.swap=null;
-  p.approach=null;p.gripTimer=0;p.grip=null;p.sector=null;p.settling=false;
+  p.approach=null;p.gripTimer=0;p.grip=null;p.sector=null;p.settling=false;p.crossing=0;
   // A thumb still resting on the grab must not pop on landing, and a flip must not brake. A brake held since before the bump was never a flip.
   const again=p.buffer>(rail?SOON-.17:0) && !miss && !p.slip;p.buffer=0;
   if(miss||p.slip)p.resume=p.low=false;
@@ -615,7 +656,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
   p.surface=rail?(rail.box?'box':'rail'):'snow';
   p.turn=way;p.heading=Math.round((p.yaw-way)/(rail?pi/2:pi))*(rail?pi/2:pi);p.pitch=p.spin=p.flip=p.lean=p.axis=0;
   p.slip=false;
-  if(again&&!p.low){if(!tube)p.y=rail?course.railY(rail,p.s):course.height(p.s,p.x);pop(p,course);}
+  if(again&&!p.low){if(!tube)p.y=rail?course.railY(rail,spot(rail,p)):course.height(p.s,p.x);pop(p,course);}
 }
 // Left thumb in the air. Sideways spins, up and down flips, and the diagonals in
 // between go off axis: a little lean corks it, more takes it right round.
@@ -628,9 +669,9 @@ function spotRail(p,course,dt){
   if(Math.abs(p.gas)>.4&&p.flipReady){p.railFlight=null;return false;}
   // Popped halfway round a butter: finish on the nearest quarter.
   const square=Math.round(p.startYaw/(pi/2))*pi/2, start=p.startYaw;
-  const f=flight.rail, end=ahead(f), time=(end-p.s)/Math.max(.1,p.v);
-  if(p.airTime<=dt*1.1)flight.exit=time<=0||p.y+p.vy*time-G*time*time/2>course.railY(f,end);
-  if(!flight.dir&&Math.abs(p.move)>.42&&p.airTime<(flight.auto?.07:.19)){
+  const f=flight.rail, end=ahead(f), time=(end-spot(f,p))/Math.max(.1,p.v);
+  if(!flight.off&&p.airTime<=dt*1.1)flight.exit=time<=0||p.y+p.vy*time-G*time*time/2>course.railY(f,end);
+  if(!flight.off&&!flight.dir&&Math.abs(p.move)>.42&&p.airTime<(flight.auto?.07:.19)){
     flight.dir=Math.sign(p.move);flight.at=p.airTime-dt;flight.offset=p.yaw-p.startYaw;
   }
   const sideways=Math.abs(Math.sin(square))>.8;
@@ -725,8 +766,14 @@ function balance(p,dt){
   // Loading an end with pop held, the stick is busy turning you, so your hips do the balancing. The faster you spin, the harder that gets.
   const busy=!!p.combo, easy=busy?.3:1;
   const nudge=easy*(1+.22*Math.abs(p.pivotRate))*shake*clamp(.7+.025*p.v,.75,1.3)*(1+.24*Math.abs(p.press))*(Math.sin(p.wob*2.3)+.6*Math.sin(p.wob*5.1+1));
-  p.tipV+=dt*(easy*grow*thin*p.tip-(busy?3*p.tip:0)+nudge*thin+(busy?0:p.move*7.5)-damp*p.tipV);
+  // Pop held with the stick right over to one side is getting ready to hop off, so it hardly tips you.
+  const ready=p.low&&!busy&&Math.abs(p.move)>.72?.25:1;
+  p.sideTime=p.rail&&!busy&&Math.abs(p.move)>.72?p.sideTime+dt:0;
+  p.tipV+=dt*(easy*grow*thin*p.tip-(busy?3*p.tip:0)+nudge*thin+(busy?0:p.move*7.5*ready)-damp*p.tipV);
   p.tip+=p.tipV*dt;
+  // Lean that far on skis and only one of them is still down. Hold it there and it counts.
+  p.oneSki=!p.board&&p.rail&&Math.abs(p.tip)>.42&&Math.abs(Math.cos(p.yaw))>.7?p.oneSki+dt:0;
+  if(p.oneSki>.45&&!p.chain.includes('One ski')){p.chain.push('One ski');p.bank+=140;announce(p,p.chain.join(' · '));}
   p.steady+=dt*(Math.abs(p.tip)<.3?1:0);
   return Math.abs(p.tip)>1;
 }
@@ -734,7 +781,7 @@ function balance(p,dt){
    Loose boots walk fine but steer late, hold less edge and pop lower. */
 const still=p=>(p.surface==='snow'&&p.v<1.2||p.foot)&&!p.fix&&!p.down&&!p.tumble&&!p.hop;
 /* Down in the snow with your skis or board on: tumbling, getting up, or sitting. Nothing you steer moves you, only the slide does. */
-function down(p,course,dt,oldX){
+function down(p,course,dt,oldX,oldS){
   p.sway+=dt*2.8;p.ttl=Math.max(0,p.ttl-dt);p.impact*=Math.exp(-5*dt);p.buffer-=dt;endStop(p,dt);if(p.going)p.time+=dt;
   p.edge=follow(p.edge,0,8,dt);p.brake=follow(p.brake,0,8,dt);p.press=follow(p.press,0,9,dt);p.rate=p.edgeBias=p.pitch=0;p.windup=null;p.low=false;
   if(p.held&&p.spent)p.held=false;
@@ -742,8 +789,9 @@ function down(p,course,dt,oldX){
   if(p.foot){walk(p,course,dt);return;}
   if(p.tumble>0)tumbling(p,course,dt);else posture(p,dt);
   const c=1/Math.hypot(1,p.grade), was=p.x;p.s=Math.min(course.length,p.s+p.v*c*Math.cos(going(p))*dt);p.x+=p.v*c*Math.sin(going(p))*dt;
-  if(course.open){hem(p,course,dt);const t=p.turn,y=p.yaw,v=p.v;crash(p,course);if(p.v<v)p.slideV*=.8;p.turn=t;p.yaw=y;}else p.x=course.room(p.s,p.x,was);
-  const t=p.turn;guardEdges(p,course,oldX);p.turn=t;
+  if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was);
+  if(course.block){const t=p.turn,y=p.yaw,v=p.v;crash(p,course);if(p.v<v)p.slideV*=.8;p.turn=t;p.yaw=y;}
+  const t=p.turn;guardEdges(p,course,oldX,oldS);p.turn=t;
   const h=(s,x)=>course.height(s,x), n=.25;
   p.y=h(p.s,p.x);p.grade=(h(p.s+n*Math.cos(p.base),p.x+n*Math.sin(p.base))-h(p.s-n*Math.cos(p.base),p.x-n*Math.sin(p.base)))/n/2;
   p.lie=follow(p.lie,-Math.atan(p.grade),16,dt);p.vy=p.v*p.grade*c;p.load=1;
@@ -811,7 +859,8 @@ function walk(p,course,dt){
   p.v=follow(p.v,size>.05?pace*size:0,9,dt);
   p.stride+=dt*mix((run?13:8.6)*(1-.38*p.wade),5.4,low)*Math.min(1,p.v/pace);
   const was=p.x;p.s=clamp(p.s+p.v*cs*dt,0,Math.min(course.length,course.decor?.indoor||course.open?1e9:course.finish+84));p.x+=p.v*sn*dt;
-  if(course.open){hem(p,course,dt);const t=p.turn;crash(p,course);p.turn=t;}else p.x=course.room(p.s,p.x,was);
+  if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was);
+  if(course.block){const t=p.turn;crash(p,course);p.turn=t;}
   for(const o of p.others||[]){const a=p.s-o.s,b=p.x-o.x,far=Math.hypot(a,b);if(far<.75&&far>.01&&o.surface!=='air'){p.s=o.s+a/far*.75;p.x=o.x+b/far*.75;}} // step round people
   p.y=course.height(p.s,p.x);p.yaw=p.turn;p.grade=g;p.vy=0;p.load=1;p.lie=0;p.pitch=0;
 }
@@ -875,10 +924,10 @@ function drag(p,tuck){return .5*AIR*(TALL+(TUCK-TALL)*tuck)*p.tall/p.kg;}
 // Floated off the end, or tipped over in the air above it: from here it is an ordinary fall.
 function drop(p){
   p.float=false;
-  if(Math.abs(p.tip)>1){const side=Math.sign(p.tip);p.slip=true;p.turn=side*.32;p.x+=side*(p.railFlight.rail.w/2+.12);p.missed=p.railFlight.rail;p.chain=[];p.bank=p.entry=0;p.stats.falls++;announce(p,'Slipped off');}
+  if(Math.abs(p.tip)>1){const side=Math.sign(p.tip);p.slip=true;p.turn=side*.32;nudgeOff(p.railFlight.rail,p,side*(p.railFlight.rail.w/2+.12));p.missed=p.railFlight.rail;p.chain=[];p.bank=p.entry=0;p.stats.falls++;announce(p,'Slipped off');}
 }
 function tick(p,course,dt,board,poles){
-  const oldX=p.x, air=p.surface==='air', rail=p.rail;
+  const oldX=p.x, oldS=p.s, air=p.surface==='air', rail=p.rail;
   p.board=board;
   // A practice drop starts at speed. Initialise from the actual snow under
   // the boots so a rut on frame one cannot look like a sudden takeoff.
@@ -892,9 +941,9 @@ function tick(p,course,dt,board,poles){
   if(tube&&!p.pipe)enter(p,course,tube);else if(p.pipe&&!tube&&!p.fix)leave(p,course);
   if(!p.pipe)p.toLip=null;
   if(air||rail||p.foot||p.fix)endStop(p,dt);
-  if(p.tumble>0||p.seat>0||p.seated){down(p,course,dt,oldX);return;}
+  if(p.tumble>0||p.seat>0||p.seated){down(p,course,dt,oldX,oldS);return;}
   if(p.fix)fixing(p,dt);
-  if(p.foot||p.fix){p.move*=p.foot?1:0;p.sway+=dt*2.8;p.ttl=Math.max(0,p.ttl-dt);p.impact*=Math.exp(-5*dt);if(p.foot){walk(p,course,dt);const t=p.turn;guardEdges(p,course,oldX);p.turn=p.yaw=t;}return;}
+  if(p.foot||p.fix){p.move*=p.foot?1:0;p.sway+=dt*2.8;p.ttl=Math.max(0,p.ttl-dt);p.impact*=Math.exp(-5*dt);if(p.foot){walk(p,course,dt);const t=p.turn;guardEdges(p,course,oldX,oldS);p.turn=p.yaw=t;}return;}
   stance(p,dt);
   pressure(p,dt);
   p.sway+=dt*(2.8+p.v*.15);
@@ -914,7 +963,7 @@ function tick(p,course,dt,board,poles){
     if(p.tickN++%4===0){const l=landing(p,course);p.left=l.left;p.lieTo=-Math.atan(l.grade);}else p.left=Math.max(0,p.left-dt);
     p.lie=follow(p.lie,p.lieTo||0,2.2/Math.max(.35,p.left),dt);
     p.edge=follow(p.edge,0,6,dt);p.brake=follow(p.brake,0,8,dt);
-    if(p.float){p.spin=0;if(balance(p,dt)||p.s>ahead(p.railFlight.rail))drop(p);}
+    if(p.float){p.spin=0;if(balance(p,dt)||spot(p.railFlight.rail,p)>ahead(p.railFlight.rail))drop(p);}
     else if(!spotRail(p,course,dt))rotate(p,dt);
     grab(p,dt);
     const speed=Math.hypot(p.v,p.vy), k=drag(p,.35)*speed*dt, prev=p.y, was=p.s, side=p.x;
@@ -924,12 +973,14 @@ function tick(p,course,dt,board,poles){
     guide(p,course,dt);
     if(course.decor?.indoor)p.x=course.room(p.s,p.x,side); // the walls are there in the air too
     else if(course.open)hem(p,course,dt);
-    if(course.open&&crash(p,course))return;
-    if(!p.slip)for(const f of course.rails){
-      if(p.s<f.s+f.on-.25||p.s>ahead(f))continue;
-      const top=course.railY(f,p.s), catchAt=f.w/2+.3+(p.level==='beginner'?.2:p.level==='intermediate'?.08:0);
+    if(course.block&&crash(p,course))return;
+    if(!p.slip)for(const f of steels(p,course)){
+      const at=spot(f,p), before=spot(f,{s:was,x:side}), off=Math.abs(beside(f,p));
+      if(at<f.s+f.on-.25||at>ahead(f)+(f.bonk?.3:0)||course.open&&Math.abs(askew(f,p))>1)continue;
+      if(f.bonk){const top=course.railY(f,at);if(p.tapped!==f.s&&off<f.w/2+.3&&p.y<top+.1&&p.y>top-.3)tap(p,course,f);continue;}
+      const top=course.railY(f,at), catchAt=f.w/2+.3+(p.level==='beginner'?.2:p.level==='intermediate'?.08:0);
       if(!board&&p.level==='advanced'&&!railSupport(p,f))continue;
-      if(p.y<=top && prev>=course.railY(f,was)-.03 && Math.abs(p.x-f.x)<catchAt && p.vy<p.v*(top-course.railY(f,p.s-.2))/.2+.02){p.y=top;contact(p,course,f);if(p.rail)return;break;}
+      if(p.y<=top && prev>=course.railY(f,before)-.03 && off<catchAt && p.vy<p.v*(top-course.railY(f,at-.2))/.2+.02){p.y=top;contact(p,course,f);if(p.rail)return;break;}
     }
     const h=course.height(p.s,p.x);
     if(p.surface==='air' && p.y<=h){
@@ -938,40 +989,40 @@ function tick(p,course,dt,board,poles){
     }
     }
   } else if(rail){
-    const g=(course.railY(rail,p.s+.12)-course.railY(rail,p.s-.12))/.24, c=1/Math.hypot(1,g);
+    let d=along(rail,p), at=rail.s+d, x=beside(rail,p);
+    const g=(course.railY(rail,at+.12)-course.railY(rail,at-.12))/.24, c=1/Math.hypot(1,g);
     p.grade=g;p.phase+=dt*4;p.edge=follow(p.edge,0,9,dt);p.brake=0;p.rate=0;
     p.spring=follow(p.spring,.75*Math.abs(p.press),7,dt);
     // How hard the steel pushes back: your weight, plus speed squared times the bend. Dips press you down and drag more, humps let go.
-    const bend=(course.railY(rail,p.s+BODY)+course.railY(rail,p.s-BODY)-2*course.railY(rail,p.s))/BODY**2, push=(p.v*c)**2*bend*c;
+    const bend=(course.railY(rail,at+BODY)+course.railY(rail,at-BODY)-2*course.railY(rail,at))/BODY**2, push=(p.v*c)**2*bend*c;
     p.v+=dt*(-G*g*c-SLICK[rail.box?'box':'rail']*Math.max(0,G*c+push)-drag(p,0)*p.v*p.v);
-    let line=rail.x;
+    let line=0;
     if(!board&&p.level==='advanced'){
       // Keep a supporting ski over narrow steel as the feet rotate.
       const offset=.17*Math.sqrt(p.tall)*Math.cos(p.yaw);
       if(Math.abs(offset)>rail.w/2+p.skiWidth/2){
         const side=p.railSupport===1?1:p.railSupport===2?-1:
-          (p.x-rail.x)*offset>0?-1:1;
+          x*offset>0?-1:1;
         line-=side*offset;
       }
     }
-    p.s+=p.v*c*dt;
-    p.x=follow(p.x,line,9,dt);
+    d+=p.v*c*dt;at=rail.s+d;put(rail,p,d,follow(x,line,9,dt));
     if(!board&&p.level==='advanced')p.railSupport=railSupport(p,rail);
-    p.y=course.railY(rail,Math.min(p.s,ahead(rail)));p.vy=p.v*c*g;
+    p.y=course.railY(rail,Math.min(at,ahead(rail)));p.vy=p.v*c*g;
     if(push>G*.3)jolt(p,(push-G*.3)*dt);
     p.load=follow(p.load,clamp(1+push/G,.2,3.4),14,dt);p.lie=follow(p.lie,-Math.atan(g),10,dt);
     p.bank+=p.v*dt*12*(1.35-Math.min(1,Math.abs(p.tip)));
     const fell=balance(p,dt);
-    if(fell||p.v<1.6){
+    if(fell||p.v<(rail.w>.55?.7:1.6)){ // on something wide you can creep along
       const side=Math.sign(p.tip)||1;
-      p.v=Math.max(p.v,2);p.turn=0;launch(p,1.1);p.fromRail=true;p.slip=true;p.turn=side*.32;p.x+=side*(rail.w/2+.12);
+      p.v=Math.max(p.v,2);p.turn=0;launch(p,1.1);p.fromRail=true;p.slip=true;p.turn=side*.32;nudgeOff(rail,p,side*(rail.w/2+.12));
       p.missed=rail;p.chain=[];p.bank=0;p.entry=0;if(fell)p.stats.falls++;announce(p,fell?'Slipped off':'Out of speed');
-    } else if(push<-(G+HOLD)&&p.s<ahead(rail)-BODY){
+    } else if(push<-(G+HOLD)&&at<ahead(rail)-BODY){
       // Too fast for this kink: the steel drops away quicker than you can fall, so you float until it comes back up to meet you.
       launch(p,0);p.popped=true;
-      const time=(ahead(rail)-p.s)/Math.max(.1,p.v);
+      const time=(ahead(rail)-at)/Math.max(.1,p.v);
       p.float=p.y+p.vy*time-G*time*time/2<course.railY(rail,ahead(rail));
-    } else if(p.s>=ahead(rail)){
+    } else if(at>=ahead(rail)){
       if(p.steady>1&&Math.abs(p.tip)<.45){p.bank+=100;if(!p.chain.includes('Locked in'))p.chain.push('Locked in');}
       launch(p,0);p.popped=true;
     }
@@ -991,10 +1042,16 @@ function tick(p,course,dt,board,poles){
     // Steering asks for a direction. How fast the skis can come round is set by how hard you can lean at this speed.
     let aim=p.move*(1-p.slide/.4)*(course.open?1.3:1.05); // with no edges you can also ride straight across the hill
     if(p.level!=='advanced'&&Math.abs(p.move)<.22&&p.v>3){
-      const f=course.features.find(f=>f.kind!=='roller'&&f.s+(f.on||f.lip)>p.s&&f.s-p.s<34&&Math.abs(f.x-p.x)<(p.level==='beginner'?2.4:1.4)+(f.width||f.w)/4);
+      const f=course.features.find(f=>f.kind!=='roller'&&!f.bonk&&f.s+(f.on||f.lip)>p.s&&f.s-p.s<34&&Math.abs(f.x-p.x)<(p.level==='beginner'?2.4:1.4)+(f.width||f.w)/4);
       if(f&&f!==p.missed)aim=clamp((f.x-p.x)/(Math.max(0,f.s-p.s)*.5+3),-.3,.3);
     }
-    if(course.open&&!pivoting&&Math.abs(p.move)<.45&&p.v>3){if(p.tickN%4===0)p.dodge=dodge(p,course);if(p.dodge)aim=p.turn+p.dodge+aim*.5;}
+    let jib=null;
+    if(course.jibsAt&&p.level!=='advanced'&&Math.abs(p.move)<.22&&p.v>3)for(const f of course.jibsAt(p.s,p.x)){
+      const d=along(f,p), x=beside(f,p);if(f===p.missed||f.bonk||d>f.on||d<-20||Math.abs(x)>(p.level==='beginner'?2.4:1.4)||Math.abs(askew(f,p))>.6)continue;
+      jib=f;aim=clamp(-x/(Math.max(0,-d)*.5+3),-.3,.3)+f.way-p.base;aim=p.turn+wrap(aim-p.turn,2*pi);
+    }
+    if(!course.open&&course.block&&!pivoting&&Math.abs(p.move)<.45&&p.v>3&&!steels(p,course).some(f=>f.s-p.s<34&&ahead(f)>p.s&&Math.abs(beside(f,p))<1.6))aim+=dodge(p,course);
+    if(course.open&&!jib&&!pivoting&&Math.abs(p.move)<.45&&p.v>3){if(p.tickN%4===0)p.dodge=dodge(p,course);if(p.dodge)aim=p.turn+p.dodge+aim*.5;}
     if(pivoting)aim=p.turn;
     // Reduced normal force over a crest limits edge grip. Loading the
     // outside ski builds support again over several physics steps.
@@ -1021,17 +1078,18 @@ function tick(p,course,dt,board,poles){
     const room=course.open?p.x:course.room(p.s,p.x,was);
     if(room!==p.x){if((p.x-room)*p.turn>0)p.turn*=.92;p.x=room;p.v*=1-dt*.8;}
     if(p.s>course.length){p.s=course.length;p.v=0;}
-    if(course.open){hem(p,course,dt);if(crash(p,course))return;}
+    if(course.open)hem(p,course,dt);
+    if(course.block&&crash(p,course))return;
     const h=course.height(p.s,p.x), g2=(h-course.height(p.s-.15*cs,p.x-.15*sn))/.15, c2=1/Math.hypot(1,g2), vy=p.v*c2*g2, a=(vy-p.vy)/dt;
-    const flush=course.rails.find(f=>f.ramp&&p.s>=f.s+f.on&&p.s-vh*cs*dt<f.s+f.on&&Math.abs(p.x-f.x)<f.w/2+.08);
-    if(flush&&p.v>1.6&&Math.abs(p.turn)<.28&&(board||p.level!=='advanced'||railSupport(p,flush))){
-      p.y=course.railY(flush,p.s);p.startYaw=p.heading;p.fromRail=false;
+    const flush=steels(p,course).find(f=>(f.ramp&&!f.bare||f.jam)&&along(f,p)>=f.on&&along(f,{s:oldS,x:oldX})<f.on&&Math.abs(beside(f,p))<f.w/2+.08);
+    if(flush&&p.v>1.6&&Math.abs(askew(flush,p))<.28&&(board||p.level!=='advanced'||railSupport(p,flush))){
+      lineUp(flush,p);p.y=course.railY(flush,spot(flush,p));p.startYaw=p.heading;p.fromRail=false;
       p.grabs=[];p.boned=[];p.grabbed='';p.takeoff=null;p.airTime=0;
       finishButter(p,true);contact(p,course,flush,true);
     }else if(a<-(G+REACH) && p.v>2.2 && h<p.y+p.vy*dt-G*dt*dt/2){
       // The ground fell away faster than you can fall. That is what a takeoff is.
       const y=p.y+p.vy*dt, a=Math.abs(p.turn)<.5?targetEntry(p,course):null;
-      lift(p,0,a&&Math.abs(a.f.x-p.x)<.6+a.f.w/2&&p.s-a.f.s>a.f.lip-1?a:null);p.y=Math.max(y,h);
+      lift(p,0,a&&Math.abs(beside(a.f,p))<.6+a.f.w/2&&along(a.f,p)>a.f.lip-(a.f.bare?5:1)?a:null);p.y=Math.max(y,h);
     } else {
       /* Snow can only push a body up so hard. The side wall of a jump, or its back edge, comes up under the skis far quicker than that: the
          knees fold, it costs speed, and the body keeps most of the way it was going instead of being thrown up the wall. */
@@ -1054,8 +1112,8 @@ function tick(p,course,dt,board,poles){
     }
     p.pitch=0;
   }
-  guardEdges(p,course,oldX);
-  if(p.missed && p.s>=ahead(p.missed))p.missed=null;
+  guardEdges(p,course,oldX,oldS);
+  if(p.missed && (spot(p.missed,p)>=ahead(p.missed)||course.open&&Math.abs(beside(p.missed,p))>8))p.missed=null;
   if(!p.done && p.s>=course.finish){p.done=true;p.finished=true;}
   // Riding from one trail onto the next, its name comes up once you are on the snow and nothing else is being called out.
   if(p.leg<course.legs.length-1&&p.s>=course.legs[p.leg+1].s){if(p.ttl<=0&&p.surface==='snow'&&!p.done){p.leg=course.legs.findLastIndex(l=>l.s<=p.s);announce(p,course.legs[p.leg].title);}}
@@ -1119,7 +1177,7 @@ export function pilot(p,course,mind,dt,avoid=[]){
   }
   if(p.held)release(p);p.spent=false;
   if(!mind.goal||mind.goal.s+(mind.goal.lip||0)<p.s){
-    const next=course.features.filter(f=>f.s>p.s+14&&f.kind!=='roller'&&f.kind!=='pipe');
+    const next=course.features.filter(f=>f.s>p.s+14&&!['roller','pipe','mound','spine'].includes(f.kind)&&!f.jib);
     const row=next.filter(f=>f.s<next[0].s+16);
     mind.goal=row.length?row[Math.floor(Math.random()*row.length)]:null;
     mind.trick=mind.bag[Math.floor(Math.random()*mind.bag.length)];mind.swing=Math.random()*6;
@@ -1286,12 +1344,12 @@ export function animateRide(p,r,course){course?.at?.(p);
   if(!air&&course){
     const surface=(along,across)=>{
       const u=along*forward-across*lateral, w=along*lateral+across*forward, cb=Math.cos(p.base), sb=Math.sin(p.base), ds=u*cb-w*sb, dx=u*sb+w*cb;
-      const h=rail?course.railY(p.rail,p.s+ds):course.height(p.s+ds,p.x+dx);
+      const h=rail?course.railY(p.rail,spot(p.rail,{s:p.s+ds,x:p.x+dx})):course.height(p.s+ds,p.x+dx);
       return h-p.y+u*Math.tan(p.lie);
     };
-    const near=(along,across)=>clamp(surface(along,across),-.07,.07);
+    const give=rail&&!board?.13:.07, near=(along,across)=>clamp(surface(along,across),-give,give); // each leg gives more on its own over a kink
     // Half a metre ahead of the foot. Past the end of a ramp there is nothing to stand on, and the ski runs straight on over the edge.
-    const ahead=(z,off,mid,behind)=>{const b=surface(z+.5,off), on=2*mid-behind;return clamp(b<on-.03?on:b,-.07,.07);};
+    const ahead=(z,off,mid,behind)=>{const b=surface(z+.5,off), on=2*mid-behind;return clamp(b<on-.03?on:b,-give,give);};
     /* Skis and boards are springs: the middle is pushed down and the ends come up until they lie along the snow, a ramp or a dip.
        How far each end [behind, in front] comes up, for something held `at` this height with this much `pitch`. */
     const ends=(z,off,at,pitch,more)=>{const [a,b]=[-1,1].map(way=>{const u=way*p.skiHalf*.8;return (surface(z+u,off)-at+pitch*u)/.47;});return [b>a&&a<-.1?b:a,a>b&&b<-.1?a:b].map(v=>clamp(v,0,.16)+more);}; // an end out over the edge keeps the bend of the other
@@ -1313,6 +1371,14 @@ export function animateRide(p,r,course){course?.at?.(p);
         if(!rail&&!p.foot)(pose.contour||=[])[i]=ends(z,offset,Math.max(ground,(a+b)*.5),clamp(a-b,-.09,.09),0).map(v=>v*(1-across)*(1-clamp(p.sink*8,0,1)));
         const free=rail&&p.railSupport&&!(p.railSupport&(1<<i));
         pose.lift[i]=Math.max(0,sign*stride*-.11)+support/(Math.cos(roll)*Math.cos(dig))+buzz*.42+(free ? .045 : 0);
+        if(rail){
+          /* Two skis, two legs. As you tip to one side the weight goes onto that ski, and the other comes up, swings out and drops its tip.
+             Turned across the rail, the feet scissor back and forth under you instead. */
+          const tipped=p.tip*forward, lifted=clamp((-sign*tipped-.1)*.24,0,.17), saves=clamp(p.tipV*.05,-.09,.09);
+          pose.lift[i]+=lifted;pose.pitch[i]+=lifted*.9;
+          pose.footZ[i]+=sign*(saves*forward+clamp(p.tip*.1,-.07,.07)*lateral)-lifted*.5;
+          if(!i)pose.wide+=.5*Math.max(0,Math.abs(tipped)-.1);
+        }
       }
     }
   }

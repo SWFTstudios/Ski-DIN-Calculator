@@ -6,13 +6,13 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t
 const mix=(a,b,t)=>a+(b-a)*t;
 const round=a=>a-2*Math.PI*Math.round(a/(2*Math.PI));
 // The same trees and side hits on every phone, so friends dodge the same ones: whole numbers only.
-const roll=(i,j,k=0)=>{let h=Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(k,1274126177)|0;h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296;};
+export const roll=(i,j,k=0)=>{let h=Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(k,1274126177)|0;h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296;};
 export const CELL=6;              // metres: at most one tree stands in each square this size
 export const PAD=960, RIM=90;    // metres of made-up mountain drawn past the survey so its end is never seen, and how far inside it riders are turned back
 const BIN=48, WILD=new Set(['glade','bowl','mogul']);
 const TRUNK=.34, REACH=16;        // how thick a tree is to run into, and how far from a trail its direction still counts
 
-export function openCourse(run,d,{survey,jump,bump}){
+export function openCourse(run,d,{survey,jump,bump,rail}){
   const real=survey(d), length=(d.rows-1)*d.step, side=(d.cols-1)*d.step/2, 
     // Past the survey the hill carries on the way it was going: the last stretch turned over, and flattening out further away.
     ground=(s,x)=>{const a=clamp(s,0,length), b=clamp(x,-side,side), y=real.at(a,0,b);if(a===s&&b===x)return y;const rise=y-real.at(clamp(2*a-s,0,length),0,clamp(2*b-x,-side,side));return y+rise/(1+Math.abs(rise)/260);};
@@ -76,7 +76,41 @@ export function openCourse(run,d,{survey,jump,bump}){
       hits.push(h);const m=f.end+4;file(lumps,[s-m,s+m,x-m,x+m],h);
     }
   }
-  const lump=(s,x)=>{let y=0;const list=lumps.get(key(s,x));if(list)for(const h of list){const a=s-h.s, b=x-h.x;y=Math.max(y,bump(h,a*h.c+b*h.n,b*h.c-a*h.n));}return y;};
+  /* ---------- jibs ----------
+     Fallen logs, leaning trunks and stumps beside the trails and down the glades, and steel in the terrain parks. Each points down its trail (`way`), so
+     what other runs measure along s is measured along that here. They stand in `jibs`, filed by place. */
+  const jibs=[], steel=new Map(), BARK='#6f4a30', wood={tube:true,log:true,jib:true,colour:BARK};
+  const stand=(t,i,off,f,need)=>{
+    const way=t.dir[i], c=Math.cos(way), n=Math.sin(way), s=t.p[i][0]-n*off, x=t.p[i][1]+c*off, y=d=>ground(s+c*d,x+n*d), long=f.parts?f.parts.reduce((a,[,m])=>a+m,0):f.path.at(-1)[0], end=(f.bare?.6:f.ramp)+long;
+    let rough=0;for(let d=-9;d<end+18;d+=3)rough=Math.max(rough,Math.abs(y(d)-2*y(d+3)+y(d+6)));
+    const fall=(y(0)-y(end))/end, tip=Math.abs(ground(s-n*2,x+c*2)-ground(s+n*2,x-c*2))/4;
+    if(fall<.1||fall>.45||tip>.3||rough>.75||Math.abs(round(t.dir[Math.min(t.p.length-1,i+3)]-way))>.3||s<RIM+60||s>length-RIM-60||Math.abs(x)>side-RIM-60)return false;
+    const w=woods(s+c*end/2,x+n*end/2);if(need&&(w<.3||near(s+c*end/2,x+n*end/2).edge<.5))return false;
+    for(let d=-14;d<end+20;d+=5)if(inLine(s+c*d,x+n*d))return false;
+    if(hits.some(h=>Math.hypot(h.s-s,h.x-x)<26+end)||jibs.some(h=>Math.hypot(h.s-s,h.x-x)<(need?46:0)+end+h.end&&!(h.t===t&&!need&&(h.i===i||Math.hypot(h.s-s,h.x-x)>end+16))))return false;
+    const h=rail({kind:'rail',...f,s,x});Object.assign(h,{way,c,n,t,i,width:h.w});h.set(q=>y(q-s));jibs.push(h);
+    const m=h.end+22, box=[s-m,s+m,x-m,x+m];file(steel,box,h);return true;
+  };
+  for(const t of trails){
+    if(!t.title||t.kind==='pipe'||t.p.length<14)continue;
+    if(t.kind==='park')for(let i=5,k=0;i<t.p.length-6;i+=4,k++){
+      const half=Math.min(t.l[i],t.r[i]), out=Math.min(half-3,6);if(out<2)continue;
+      const set=[[{name:'Ledge',colour:'#8d99a8',parts:[['down',12]],w:1,h:.38,box:true,solid:true,bare:true,ledge:true},{name:'Down rail',colour:'#e8452b',parts:[['down',10]],h:.45,ramp:8}],
+        [{name:'Flat box',colour:'#1b7fd1',parts:[['down',8]],w:.6,box:true,h:.45,ramp:8},{name:'Down-flat-down',colour:'#d53b7a',parts:[['down',4],['flat',3],['down',4]],h:.45,ramp:8}],
+        [{name:'Tube',colour:'#51657f',parts:[['down',11]],w:.4,tube:true,h:.45,ramp:8},{name:'Butter box',colour:'#23a36b',parts:[['down',9]],w:1.8,box:true,h:.35,ramp:8}]][k%3];
+      stand(t,i,out,set[0],false);stand(t,i,-out,set[1],false);
+    }
+    else for(let i=4+(roll(t.n,2)*5|0);i<t.p.length-6;i+=5+(roll(t.n,i,5)*6|0)){
+      const glade=t.kind==='glade', k=roll(t.n,i,6)<.5?1:-1, kind=roll(t.n,i,7), long=6+Math.round(5*roll(t.n,i,8));
+      const f=kind<.25?{name:'Tree stump',path:[[0,.6],[.5,.6]],w:.5,bare:true,bonk:true,...wood}:kind<.42?{name:'Leaning trunk',path:[[0,.04],[2.4,.32],[7,1.2]],w:.36,bare:true,jam:true,...wood}:{name:'Fallen log',parts:[['down',long]],w:.42,h:.55,ramp:8,...wood};
+      // In a glade it lies right on your way down. Beside a trail it is a few metres into the trees.
+      if(glade)stand(t,i,k*2,f,false);else for(const out of [3.5,6])if(stand(t,i,k*((k>0?t.l[i]:t.r[i])+out),f,true))break;
+    }
+  }
+  const jibsAt=(s,x)=>steel.get(key(s,x))||NONE;
+  // Riders have packed the snow on the way up to a jib and past it. 0 is packed, 1 is as deep as around it.
+  const packed=(s,x)=>{let k=1;for(const h of jibsAt(s,x)){const a=s-h.s, b=x-h.x, u=a*h.c+b*h.n, w=Math.abs(b*h.c-a*h.n)-h.w/2;if(u>-18&&u<h.end+12&&w<2.4)k=Math.min(k,Math.max(ease((w-1.1)/1.3),1-ease(Math.min((u+18)/8,(h.end+12-u)/8))));}return k;};
+  const lump=(s,x)=>{let y=0;for(const h of jibsAt(s,x)){const a=s-h.s, b=x-h.x;y=Math.max(y,bump(h,a*h.c+b*h.n,b*h.c-a*h.n));}const list=lumps.get(key(s,x));if(list)for(const h of list){const a=s-h.s, b=x-h.x;y=Math.max(y,bump(h,a*h.c+b*h.n,b*h.c-a*h.n));}return y;};
   const height=(s,x)=>ground(s,x)+lump(s,x);
   // The side hit you are riding up: metres left to its lip.
   const kicker=(s,x)=>{for(const h of lumps.get(key(s,x))||NONE){const a=s-h.s, b=x-h.x, u=a*h.c+b*h.n;if(u>-24&&u<=h.lip&&Math.abs(b*h.c-a*h.n)<h.width/2+.4)return {left:h.lip-u,on:u>h.lip*.35,h};}return null;};
@@ -89,7 +123,7 @@ export function openCourse(run,d,{survey,jump,bump}){
     const s=(i+.5+(roll(i,j,1)-.5)*.62)*CELL, x=(j+.5+(roll(i,j,2)-.5)*.62)*CELL-side;
     if(!known[at]){
       const c=woods(s,x);let yes=c>.1&&roll(i,j,3)<Math.min(.93,c*1.2);
-      if(yes){const n=near(s,x,null);yes=!(n&&n.edge<(n.t.kind==='glade'?-1:1.6))&&!inLine(s,x)&&!(lumps.get(key(s,x))||NONE).some(h=>{const a=s-h.s,b=x-h.x,u=a*h.c+b*h.n;return u>-16&&u<h.end+12&&Math.abs(b*h.c-a*h.n)<4.5;});}
+      if(yes){const n=near(s,x,null);yes=!(n&&n.edge<(n.t.kind==='glade'?-1:1.6))&&!inLine(s,x)&&!(lumps.get(key(s,x))||NONE).some(h=>{const a=s-h.s,b=x-h.x,u=a*h.c+b*h.n;return u>-16&&u<h.end+12&&Math.abs(b*h.c-a*h.n)<4.5;})&&!jibsAt(s,x).some(h=>{const a=s-h.s,b=x-h.x,u=a*h.c+b*h.n;return u>-20&&u<h.end+15&&Math.abs(b*h.c-a*h.n)<h.w/2+2;});}
       known[at]=yes?2:1;if(!yes)return null;
     }
     const size=roll(i,j,4);return {s,x,k:.85+1.05*size**1.3,a:size*3,r:TRUNK};
@@ -106,7 +140,7 @@ export function openCourse(run,d,{survey,jump,bump}){
   /* ---------- snow ---------- */
   const soft=(s,x)=>{
     const n=near(s,x,null,true), out=n?clamp((n.edge+1)/4.5,0,1):1;if(!out)return 0;
-    return out*(.68+.28*woods(s,x)); // knee deep in the open, deepest under the trees where nobody has been
+    return out*(.68+.28*woods(s,x))*packed(s,x); // knee deep in the open, deepest under the trees where nobody has been
   };
   /* Which way is down from here. A trail pulls you along it until you are well off it, or crossing it. Without one it is the fall line. */
   const down=(s,x,going)=>{
@@ -128,9 +162,9 @@ export function openCourse(run,d,{survey,jump,bump}){
   const start=spots.find(o=>o.id===run.start)||spots[0];
   // From here to the picture on the trail map, in its metres right and down, and back.
   const m=d.map, onMap=(s,x)=>{const [a,b]=m.down;return [m.origin[0]+s*a-x*b,m.tall-(m.origin[1]+s*b+x*a)];};
-  return {open:true,real:true,decor:run.decor,length,finish:length+1e3,wide:side,legs:[],features:[],rails:[],pipes:[],roughness:()=>.55,
+  return {open:true,real:true,decor:run.decor,length,finish:length+1e3,wide:side,legs:[],features:jibs,rails:jibs,jibsAt,pipes:[],roughness:()=>.55,
     at,here:()=>me,base,pitch:s=>(base(s+.4)-base(s-.4))/.8,centre:()=>0,bend:()=>Math.tan(me.base),turned:()=>me.base,curve:()=>0,half:()=>side,
-    span:[RIM,length-RIM],room:(s,x)=>clamp(x,RIM-side,side-RIM),height,ground,snow:soft,railY:()=>0,woods,near,down,tree,block,kicker,lump,trails,lifts,hits,spots,start,onMap,
+    span:[RIM,length-RIM],room:(s,x)=>clamp(x,RIM-side,side-RIM),height,ground,snow:soft,railY:(f,s)=>f.steel(s),woods,near,down,tree,block,kicker,lump,trails,lifts,hits,spots,start,onMap,
     // `on` is the trail you were on: where two meet you stay on it until you really leave it.
     onTrail:(s,x,on=-1)=>{const n=near(s,x);if(!n||n.edge>=0)return null;return trails[on]&&n.t.n!==on&&near(s,x,null,false,on)?.edge<3?trails[on]:n.t.title?n.t:null;},
     around:(s,x,far)=>{const out=[], i=Math.floor(s/CELL), j=Math.floor((x+side)/CELL), m=Math.ceil(far/CELL);for(let a=-m;a<=m;a++)for(let b=-m;b<=m;b++){const o=tree(i+a,j+b);if(o)out.push(o);}for(const o of posts.get(key(s,x))||NONE)out.push(o);return out;},
