@@ -594,7 +594,7 @@ const JOINS=Object.assign({},OLD_JOINS,...RESORTS.map(r=>r.joins)), SKIP=Object.
 const OWN={rukafis:RUKAFIS,rukavuosseli:RUKAVUOSSELI,rukapark:RUKAPARK,rukalong:RUKALONG};
 // Every trail by itself, from its own start to its own end.
 // Whole mountains you can ride anywhere, made by tools/roam.py: the resort, and the trail you start on.
-const ROAM={copper:'coppandysencore'};
+const ROAM={copper:'coppandysencore',buttermilk:'bttrridgetrail',bigbear:'bigbsummitrun',mammoth:'mammstumpalley',breckenridge:'brec4oclock',keystone:'keysschoolmarm',parkcity:'pctyhomerun'};
 const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);return [r.prefix+'roam',{name:r.name+' · Free roam',land:r.prefix+'roam',open:true,start,length:r.size[1],finish:r.size[1]+1e3,
   credit:`Real ground at true height, distance and steepness: ${GROUND[r.ground]} Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own. Not made by or with the resort.`,
   decor:{see:950,title:r.name.toUpperCase(),lodge:r.name.toUpperCase(),signs:[],guns:[],nets:[]}}];};
