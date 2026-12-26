@@ -192,7 +192,7 @@ export function makeDesk(ctx,out=ctx.destination){
       set('lift',m.lift*.5,t,{pan:m.liftPan,k:.2});set('sheave',m.lift**3*.3,t,{pan:m.liftPan,k:.1});
       set('gun',m.gun*.3,t,{pan:m.gunPan,k:.1});set('other',m.other*.35,t,{pan:m.otherPan,k:.08});
       // From far off you only hear the bass of the music. The rest comes in as you get close.
-      if(L.party)set('party',m.party**.8*1.1,t,{hz:(160+9000*m.party**1.4)*slow,pan:m.partyPan,k:.2});set('fire',m.fire*.5,t,{pan:m.firePan,k:.15});set('blaze',m.fire*.45,t,{pan:m.firePan,k:.15});
+      if(L.party)set('party',m.party**.8*.8,t,{hz:(160+9000*m.party**1.4)*slow,pan:m.partyPan,k:.2});set('fire',m.fire*.5,t,{pan:m.firePan,k:.15});set('blaze',m.fire*.45,t,{pan:m.firePan,k:.15});
       to(dull.frequency,rate<1?Math.max(1400,18000*rate**1.6):18000,t,.08);
     },
     hit(name,k,snow,t){HIT[name]?.(t,k,snow);},
