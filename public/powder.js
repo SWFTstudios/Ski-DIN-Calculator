@@ -44,7 +44,9 @@ export function makeTrench(scene,material,ground,sun){
     let x=by*az-bz*ay, y=bz*ax-bx*az, z=bx*ay-by*ax;const n=Math.hypot(x,y,z)||1, s=y<0?-1:1;nor[k]=x/n*s;nor[k+1]=n<1e-9?1:y/n*s;nor[k+2]=z/n*s;}};
   const cap=(i,o,ahead)=>{const x=o.x+o.fx*ahead, z=o.z+o.fz*ahead;point(i,x,ground(x,z)+.02,z);};
   // Only the slices that changed go to the graphics chip: the last few behind you and the ones just ahead.
-  const send=()=>{const a=i-8, b=i+5, part=!whole&&a>=0&&b<N;for(const k in at)if(k!=='soft'){const t=at[k];t.clearUpdateRanges();if(part)t.addUpdateRange(a*W*t.itemSize,(b-a)*W*t.itemSize);t.needsUpdate=true;}whole=false;};
+  const send=()=>{const a=i-8, b=i+5;if(a<0||b>=N||at.position.updateRanges.length>12)whole=true;
+    for(const k in at)if(k!=='soft'){const t=at[k];if(whole)t.clearUpdateRanges();else t.addUpdateRange(a*W*t.itemSize,(b-a)*W*t.itemSize);t.needsUpdate=true;}};
+  cut.onAfterRender=()=>{whole=false;}; // sent and drawn. Until then nothing is taken off the list, or slices from pictures that were skipped would be lost
   return {
     /* You are at x,z in the world, with your feet `d` metres below the surface. Call it for every picture; null when you leave the snow. */
     cut(o){
