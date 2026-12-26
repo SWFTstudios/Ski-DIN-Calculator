@@ -16,7 +16,7 @@ def quad(f,n,cut):
   best=np.bincount(lab[[f[0] for f in q]]).argmax(); q=[f for f in q if lab[f[0]]==best]; used=np.unique([i for f in q for i in f]); mp=-np.ones(len(v),int); mp[used]=range(len(used)); q=np.array([[mp[i] for i in (f if len(f)==4 else (*f,f[2]))] for f in q]); v=v[used]
   if (G.normals(v,[tuple(a) for a in q])*(v-np.array([0,.05,0]))).sum()<0: q=q[:,::-1]
   return v,q
-def smooth_edge(v,q,it=6):
+def smooth_edge(v,q,it=16):
     """the cut edges come out jagged: run a little smoothing along the open edges"""
     e=np.sort(np.concatenate([q[:,[0,1]],q[:,[1,2]],q[:,[2,3]],q[:,[3,0]]]),1); e=e[e[:,0]!=e[:,1]]; u,c=np.unique(e,axis=0,return_counts=True); b=u[c==1]; v=v.copy()
     for _ in range(it):
@@ -78,9 +78,11 @@ def run(low,top,n=(7000,8800),keys=None):
         v,q=quad(f,k,lambda a:cut(P,a)); v,edge=smooth_edge(v,q); v0,q0=v,q; v,q=finer(v,q,f); how=finer.how; edge=smooth_edge(v,q,0)[1]; o,w=G.weights(v,nm,P); x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]
         if nm=='low': pin=np.where(y>.04,1.,0)
         else:
-            pin=np.where((G.fore.on(x,y)>.93)&(x>.2),1.,0)
+            pin=np.where((G.fore.on(x,y)>.93)&(x>.2)&('ends' not in P),1.,0)
             if P['hood']: pin=np.maximum(pin,np.where((z>.03)&(y>G.HEAD[1]+.05),.6,0))
-            else: pin=np.maximum(pin,np.where(G.cowl(x,y,z,P)<.006,np.where(z>0,.3,.12),0)*(y>G.TOR-.02))
+            else: pin=np.maximum(pin,np.where(G.neck_field(x,y,z,P)<.004,np.where((y>G.TOR+.012)&(P['neck']!='cowl'),.55,np.where(z>0,.3,.16)),0)*(y>G.TOR-.02))
+            if P.get('zip'): pin=np.maximum(pin,.03*G.ease(.024,.012,x)*(z>0)*(y<G.TOR+.02))   # the zip and its facing hold the front straight
+            pin=np.maximum(pin,.05*(y<P['hem']+.02)*(x<.2))
         # the filling: a gentle pull back to the cut shape, let go where a joint has to fold
         W=G.full(o,w); one=np.maximum(W[:,[0,1,10,11,12]].sum(1),W[:,2:10].max(1)); fill=P.get('pad',0)*(.15+.85*G.ease(.6,.96,one)); pin=np.where(pin>0,pin,fill)
         parts.append(dict(nm=nm,v=v,q=q,o=o,w=w,W=G.full(o,w),pin=pin,edge=edge,P=P,q0=q0,n0=len(v0),how=how,sp=cinch(taut(springs(v,q,P['slack'],P.get('bend',2.5e-5),2e-8),v,q0,P['slack']),v,edge,nm,P)))
