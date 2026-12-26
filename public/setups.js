@@ -8,23 +8,23 @@ const SETUPS=(()=>{
     pop:['Pop: hold to crouch, let go to jump','Space'],gUp:['Grab the nose','ArrowUp'],gDown:['Grab the tail','ArrowDown'],gLeft:['Grab on the left','ArrowLeft'],gRight:['Grab on the right','ArrowRight'],
     tweak:['Bigger grab, softer edges, run','ShiftLeft'],rodeoL:['Rodeo left','KeyQ'],rodeoR:['Rodeo right','KeyE'],nose:['Nose press','KeyZ'],tail:['Tail press','KeyX'],
     camera:['Next camera'],eye:['First person'],near:['Near camera'],mid:['Middle camera'],far:['Far camera'],action:['Action cam'],lens:['Action cam settings'],
-    boots:['Buckle or loosen boots'],bindings:['Step out of your kit, or back in'],hand:['Camera pole to your other hand'],record:['Record on or off'],sound:['Sound on or off'],restart:['Back to the top'],pause:['Pause'],help:['Show all controls']
+    boots:['Buckle or loosen boots'],bindings:['Step out of your kit, or back in'],hand:['Camera pole to your other hand'],record:['Record on or off'],sound:['Sound on or off'],spot:['Marker: tap to set it or go back to it, hold to move it'],restart:['Back to the top'],pause:['Pause'],help:['Show all controls']
   };
-  const GROUPS=[['Steer and spin',['push','brake','left','right','rodeoL','rodeoR']],['Pop and grab',['pop','gUp','gDown','gLeft','gRight','tweak','nose','tail']],['Shortcuts',['camera','pause','restart','record','boots','bindings','hand','sound','help']],['Pick a camera',['eye','near','mid','far','action','lens']]];
+  const GROUPS=[['Steer and spin',['push','brake','left','right','rodeoL','rodeoR']],['Pop and grab',['pop','gUp','gDown','gLeft','gRight','tweak','nose','tail']],['Shortcuts',['camera','pause','spot','restart','record','boots','bindings','hand','sound','help']],['Pick a camera',['eye','near','mid','far','action','lens']]];
   const PAIR={left:'right',push:'brake',gLeft:'gRight',gUp:'gDown'};for(const [a,b] of Object.entries(PAIR))PAIR[b]=a;
 
   /* keyboard */
   const CAMS={eye:['Digit1'],near:['Digit2'],mid:['Digit3'],far:['Digit4'],action:['Digit5'],lens:['KeyV'],camera:['KeyC']};
   const ARROWS={gUp:['ArrowUp'],gDown:['ArrowDown'],gLeft:['ArrowLeft'],gRight:['ArrowRight']};
   const WASD={push:['KeyW'],left:['KeyA'],brake:['KeyS'],right:['KeyD'],rodeoL:['KeyQ'],rodeoR:['KeyE'],nose:['KeyZ'],tail:['KeyX'],pop:['Space'],tweak:['ShiftLeft','ShiftRight']};
-  const REST={boots:['KeyB'],bindings:['KeyF'],restart:['KeyR'],record:['KeyL'],hand:['KeyT'],sound:['KeyM'],pause:['KeyP'],help:['KeyH','Slash']};
+  const REST={spot:['KeyG'],boots:['KeyB'],bindings:['KeyF'],restart:['KeyR'],record:['KeyL'],hand:['KeyT'],sound:['KeyM'],pause:['KeyP'],help:['KeyH','Slash']};
   // `one` is one-handed play: hold pop in the air and the steering keys, or the stick, pick the grab while your spin carries on.
   const KEYLAYOUTS={
     standard:{name:'Standard',about:'WASD steers with your left hand, the arrows grab with your right.',map:{...WASD,...ARROWS,...CAMS,...REST}},
-    home:{name:'Home row',about:'For two hands, with straight wrists. Rest your pointing fingers on the bumps of F and J: E, S, D and F steer, I, J, K and L grab, and either thumb pops with Space. A makes a grab bigger, so you don’t need Shift.',map:{...CAMS,push:['KeyE'],left:['KeyS'],brake:['KeyD'],right:['KeyF'],rodeoL:['KeyW'],rodeoR:['KeyR'],gUp:['KeyI','ArrowUp'],gLeft:['KeyJ','ArrowLeft'],gDown:['KeyK','ArrowDown'],gRight:['KeyL','ArrowRight'],pop:['Space'],tweak:['KeyA','ShiftLeft','ShiftRight'],nose:['KeyX'],tail:['KeyC'],camera:['KeyT'],boots:['KeyB'],bindings:['KeyG'],restart:['Backspace'],record:['Quote'],hand:['KeyY'],sound:['KeyM'],pause:['KeyP'],help:['KeyH','Slash']}},
+    home:{name:'Home row',about:'For two hands, with straight wrists. Rest your pointing fingers on the bumps of F and J: E, S, D and F steer, I, J, K and L grab, and either thumb pops with Space. A makes a grab bigger, so you don’t need Shift.',map:{...CAMS,push:['KeyE'],left:['KeyS'],brake:['KeyD'],right:['KeyF'],rodeoL:['KeyW'],rodeoR:['KeyR'],gUp:['KeyI','ArrowUp'],gLeft:['KeyJ','ArrowLeft'],gDown:['KeyK','ArrowDown'],gRight:['KeyL','ArrowRight'],pop:['Space'],tweak:['KeyA','ShiftLeft','ShiftRight'],nose:['KeyX'],tail:['KeyC'],camera:['KeyT'],boots:['KeyB'],bindings:['KeyG'],spot:['KeyN'],restart:['Backspace'],record:['Quote'],hand:['KeyY'],sound:['KeyM'],pause:['KeyP'],help:['KeyH','Slash']}},
     lefty:{name:'Left-handed',about:'The other way round: the arrows steer with your right hand, WASD grabs with your left.',map:{...CAMS,...REST,push:['ArrowUp'],brake:['ArrowDown'],left:['ArrowLeft'],right:['ArrowRight'],gUp:['KeyW'],gLeft:['KeyA'],gDown:['KeyS'],gRight:['KeyD'],rodeoL:['Comma'],rodeoR:['Period'],nose:['KeyZ'],tail:['KeyX'],pop:['Space'],tweak:['ShiftLeft','ShiftRight']}},
-    left:{name:'Left hand only',one:true,about:'Everything around WASD and Space. In the air, hold Space and push W, A, S or D to grab. Your spin carries on.',map:{...WASD,...ARROWS,...CAMS,...REST,record:['KeyG'],hand:['Backquote'],sound:['KeyT'],pause:['Tab'],help:['KeyH']}},
-    right:{name:'Right hand only',one:true,about:'IJKL or the arrows steer, Space or Enter pops. In the air, hold pop and push a direction to grab. Your spin carries on.',map:{...CAMS,push:['KeyI','ArrowUp'],left:['KeyJ','ArrowLeft'],brake:['KeyK','ArrowDown'],right:['KeyL','ArrowRight'],rodeoL:['KeyU'],rodeoR:['KeyO'],nose:['Comma'],tail:['Period'],pop:['Space','Enter'],tweak:['ShiftRight','Semicolon'],camera:['KeyY'],boots:['BracketLeft'],bindings:['BracketRight'],restart:['Backspace'],record:['Backslash'],hand:['Quote'],sound:['KeyM'],pause:['KeyP'],help:['KeyH','Slash']}}
+    left:{name:'Left hand only',one:true,about:'Everything around WASD and Space. In the air, hold Space and push W, A, S or D to grab. Your spin carries on.',map:{...WASD,...ARROWS,...CAMS,...REST,spot:['KeyN'],record:['KeyG'],hand:['Backquote'],sound:['KeyT'],pause:['Tab'],help:['KeyH']}},
+    right:{name:'Right hand only',one:true,about:'IJKL or the arrows steer, Space or Enter pops. In the air, hold pop and push a direction to grab. Your spin carries on.',map:{...CAMS,push:['KeyI','ArrowUp'],left:['KeyJ','ArrowLeft'],brake:['KeyK','ArrowDown'],right:['KeyL','ArrowRight'],rodeoL:['KeyU'],rodeoR:['KeyO'],nose:['Comma'],tail:['Period'],pop:['Space','Enter'],tweak:['ShiftRight','Semicolon'],camera:['KeyY'],boots:['BracketLeft'],bindings:['BracketRight'],spot:['KeyN'],restart:['Backspace'],record:['Backslash'],hand:['Quote'],sound:['KeyM'],pause:['KeyP'],help:['KeyH','Slash']}}
   };
   const KEYNAMES={Space:'Space',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',ShiftLeft:'Shift',ShiftRight:'Right Shift',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Backslash:'\\',Minus:'-',Equal:'=',Backquote:'`',Backspace:'Delete',CapsLock:'Caps Lock'};
   // The part of a keyboard you play on, row by row, for the picture on the Keyboard page.
@@ -41,13 +41,13 @@ const SETUPS=(()=>{
      4 5 shoulders, 6 7 triggers, 8 9 the small middle ones, 10 11 stick clicks, 12 to 15 the d-pad. */
   const stick=(n,x,y)=>({[x[0]]:[`a${n}-`],[x[1]]:[`a${n}+`],[y[0]]:[`a${n+1}-`],[y[1]]:[`a${n+1}+`]});
   const BODY=[['left','right'],['push','brake']], HAND=[['gLeft','gRight'],['gUp','gDown']];
-  const DPAD={nose:['b12'],tail:['b13'],record:['b14'],sound:['b15']}, MIDDLE={restart:['b8'],pause:['b9']};
+  const DPAD={nose:['b12'],tail:['b13'],record:['b14'],spot:['b15']}, MIDDLE={restart:['b8'],pause:['b9']};
   const PADLAYOUTS={
-    standard:{name:'Default',about:'Left stick steers, right stick grabs, right trigger pops.',map:{...stick(0,...BODY),...stick(2,...HAND),...DPAD,...MIDDLE,pop:['b7','b0'],tweak:['b6'],rodeoL:['b4'],rodeoR:['b5'],camera:['b1'],boots:['b2'],bindings:['b3'],action:['b11']}},
-    southpaw:{name:'Southpaw',about:'The other way round: right stick steers, left stick grabs, left trigger pops.',map:{...stick(2,...BODY),...stick(0,...HAND),...DPAD,...MIDDLE,pop:['b6','b0'],tweak:['b7'],rodeoL:['b4'],rodeoR:['b5'],camera:['b1'],boots:['b2'],bindings:['b3'],action:['b10']}},
-    buttons:{name:'Button grabs',about:'Left stick steers and the four face buttons grab. Right trigger pops.',map:{...stick(0,...BODY),...MIDDLE,gUp:['b3'],gDown:['b0'],gLeft:['b2'],gRight:['b1'],pop:['b7'],tweak:['b6'],rodeoL:['b4'],rodeoR:['b5'],camera:['b12'],record:['b13'],boots:['b14'],bindings:['b15'],action:['b11']}},
-    left:{name:'Left hand only',one:true,about:'Left stick steers, left trigger pops. In the air, hold the trigger and push the stick to grab. Your spin carries on.',map:{...stick(0,...BODY),pop:['b6'],tweak:['b4'],camera:['b12'],restart:['b13'],boots:['b14'],bindings:['b15'],pause:['b10','b8']}},
-    right:{name:'Right hand only',one:true,about:'Right stick steers, right trigger pops. In the air, hold the trigger and push the stick to grab. Your spin carries on.',map:{...stick(2,...BODY),pop:['b7'],tweak:['b5'],camera:['b3'],restart:['b1'],boots:['b2'],bindings:['b0'],pause:['b9','b11']}}
+    standard:{name:'Default',about:'Left stick steers, right stick grabs, right trigger pops.',map:{...stick(0,...BODY),...stick(2,...HAND),...DPAD,...MIDDLE,pop:['b7','b0'],tweak:['b6'],rodeoL:['b4'],rodeoR:['b5'],camera:['b1'],boots:['b2'],bindings:['b3'],action:['b11'],sound:['b10']}},
+    southpaw:{name:'Southpaw',about:'The other way round: right stick steers, left stick grabs, left trigger pops.',map:{...stick(2,...BODY),...stick(0,...HAND),...DPAD,...MIDDLE,pop:['b6','b0'],tweak:['b7'],rodeoL:['b4'],rodeoR:['b5'],camera:['b1'],boots:['b2'],bindings:['b3'],action:['b10'],sound:['b11']}},
+    buttons:{name:'Button grabs',about:'Left stick steers and the four face buttons grab. Right trigger pops.',map:{...stick(0,...BODY),...MIDDLE,gUp:['b3'],gDown:['b0'],gLeft:['b2'],gRight:['b1'],pop:['b7'],tweak:['b6'],rodeoL:['b4'],rodeoR:['b5'],camera:['b12'],record:['b13'],boots:['b10'],bindings:['b15'],spot:['b14'],action:['b11']}},
+    left:{name:'Left hand only',one:true,about:'Left stick steers, left trigger pops. In the air, hold the trigger and push the stick to grab. Your spin carries on.',map:{...stick(0,...BODY),pop:['b6'],tweak:['b4'],camera:['b12'],restart:['b13'],boots:['b14'],bindings:['b15'],pause:['b10'],spot:['b8']}},
+    right:{name:'Right hand only',one:true,about:'Right stick steers, right trigger pops. In the air, hold the trigger and push the stick to grab. Your spin carries on.',map:{...stick(2,...BODY),pop:['b7'],tweak:['b5'],camera:['b3'],restart:['b1'],boots:['b2'],bindings:['b11'],spot:['b0'],pause:['b9']}}
   };
   // A drone radio sends channels, not sticks. Forward on the pitch stick is plus, the opposite of a game controller.
   const radio=(roll,pitch,throttle,yaw)=>({right:[`a${roll}+`],left:[`a${roll}-`],push:[`a${pitch}+`],brake:[`a${pitch}-`],gRight:[`a${yaw}+`],gLeft:[`a${yaw}-`],gUp:[`a${throttle}+r`],pop:[`a${throttle}+r`]});
@@ -112,7 +112,11 @@ const SETUPS=(()=>{
 
   /* one finished map out of a layout and the changes someone made to it */
   const list=v=>(Array.isArray(v)?v:[]).filter(x=>typeof x==='string');
-  function settle(base,changes){const out={};for(const a in DO)out[a]=changes&&Array.isArray(changes[a])?list(changes[a]):base[a]||[];return out;}
+  // An input someone gave to another action stays theirs, also when a layout later gets a new action on it.
+  function settle(base,changes){
+    const own=a=>changes&&Array.isArray(changes[a]), taken=new Set(Object.keys(DO).filter(own).flatMap(a=>list(changes[a]))), out={};
+    for(const a in DO)out[a]=own(a)?list(changes[a]):(base[a]||[]).filter(i=>!taken.has(i));return out;
+  }
   function forKeys(saved){
     const id=Object.hasOwn(KEYLAYOUTS,saved?.layout||'')?saved.layout:'standard', L=KEYLAYOUTS[id], map=settle(L.map,saved?.map);
     return {id,...L,map,changed:Object.keys(saved?.map||{}).length>0,label:keyLabel};

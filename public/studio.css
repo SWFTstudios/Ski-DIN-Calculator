@@ -186,3 +186,7 @@ body.stBig[data-view=replay]{--desk:calc(var(--clip) + 104px + var(--foot))!impo
 @media(min-width:900px){#shotBar{top:150px;left:20px}}
 body:has(#shotBar:not([hidden])) #recWatch{display:none}
 @media(max-width:899px){#shotBar{gap:4px;padding:5px 5px 5px 12px}#shotBar b{white-space:normal;font-size:14px;line-height:1.15}#shotBar .main{font-size:15px}}
+/* The marker button: tap to go back to your spot, hold to move it. */
+#rec #spotBtn{touch-action:none;user-select:none;-webkit-user-select:none;white-space:nowrap}
+#rec #spotBtn i{font-style:normal;color:var(--lime,#ceff29)}
+#rec #spotBtn kbd{font:inherit;opacity:.7}
