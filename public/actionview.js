@@ -19,7 +19,7 @@ const HELMET={helmet:[0,.135,.03],side:[-.112,.035,.045],chin:[0,-.07,.125],eyes
 const facing=(to,dir,upward)=>to.setFromRotationMatrix(m2.lookAt(ORIGIN,dir,upward));
 
 /* Sets cam.position and cam.quaternion. `eyes` is the head movement memory the first person view uses. `ground(s,x)` is the snow. */
-export function aim(cam,r,p,course,s,mem,eyes,look,dt,{cut=false,calm=false,ground=null}={}){
+export function aim(cam,r,p,course,s,mem,eyes,look,dt,{cut=false,calm=false,ground=null,much}={}){
   dt=Math.max(0,dt);if(cut)Object.assign(mem,memory(),{q:mem.q,wet:mem.wet});
   const mount=CAM.MOUNTS[s.mount],H=r.H,planet=CAM.LENS[s.lens].kind==='planet',air=p.surface==='air'&&!p.slip,loose=s.stable==='off'&&!calm,spot=planet?'above':s.mount;
   mem.t+=dt;if(mem.hit)mem.hit.s+=dt;
@@ -87,12 +87,13 @@ export function aim(cam,r,p,course,s,mem,eyes,look,dt,{cut=false,calm=false,grou
     const off=mem.q.angleTo(raw);if(off>most&&keep!=='lock'&&keep!=='balance')mem.q.slerp(raw,1-most/off);
   }
   cam.quaternion.copy(mem.q);
-  if(!calm&&!planet){
+  if(much===undefined?!calm&&!planet:much>0){
     // What is left of the snow in the picture: all of it with steadying off, a trace of it with it on.
-    const left=(loose?1:s.stable==='on'?.22:.08)*(mount.stick?.5:1),onSki=mount.group==='On your gear'?1.6:1;
+    // The shake slider, once it is moved, says how much instead: 1 is what a camera with no steadying sees.
+    const own=much===undefined, rough=loose||!own, left=(own?loose?1:s.stable==='on'?.22:.08:1)*(mount.stick?.5:1),onSki=mount.group==='On your gear'?1.6:1;
     b.copy(cam.position);q.copy(cam.quaternion);
-    shake(cam,{t:mem.t,buzz:air||p.foot?0:Math.min(1.6,p.buzz*onSki+(loose?p.v/40:0)),hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
-    cam.position.lerpVectors(b,cam.position,Math.min(1,left*1.5));cam.quaternion.slerpQuaternions(q,cam.quaternion.clone(),left*(loose?1.8:1));
+    shake(cam,{much:own?1:much,t:mem.t,buzz:air||p.foot?0:Math.min(1.6,p.buzz*onSki+(rough?p.v/40:0)),hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
+    cam.position.lerpVectors(b,cam.position,Math.min(1,left*1.5));cam.quaternion.slerpQuaternions(q,cam.quaternion.clone(),left*(rough?1.8:1));
   }
   cam.updateMatrixWorld();
 }
@@ -100,7 +101,7 @@ export function aim(cam,r,p,course,s,mem,eyes,look,dt,{cut=false,calm=false,grou
 /* The 360 camera on your own pole, filmed again afterwards. `eye` is where the hand, the arm and the pole really put it. The camera saw every
    way at once, so only the direction and the lens are chosen here: `k` is one framing from SELFIE.at plus {cam, track, horizon, steady}. */
 const aimAt=V(), lift=V();
-export function aimSelf(cam,eye,r,p,course,k,mem,dt,{cut=false}={}){
+export function aimSelf(cam,eye,r,p,course,k,mem,dt,{cut=false,much=k.steady===false?1:0}={}){
   const P=SELFIE.PROFILES[k.cam]||SELFIE.PROFILES.flow;dt=Math.max(0,dt);
   if(!eye){r.spin.getWorldPosition(b);eye=b.add(up.set(0,.4,1.4));}
   cam.position.copy(eye);
@@ -128,7 +129,7 @@ export function aimSelf(cam,eye,r,p,course,k,mem,dt,{cut=false}={}){
     const flatly=Math.hypot(lift.x,lift.y);if(flatly>.05)roll=Math.atan2(-lift.x,lift.y)*(k.horizon===false?1:.35)*Math.min(1,flatly*2);
   }
   cam.quaternion.multiply(q.setFromAxisAngle(Z,roll-degToRad(k.roll||0)));
-  if(k.steady===false)shake(cam,{t:mem.t,buzz:p.surface==='air'||p.foot?0:Math.min(1.4,p.buzz+p.v/45),hits:[],step:0});
+  if(much>0)shake(cam,{much,t:mem.t,buzz:p.surface==='air'||p.foot?0:Math.min(1.4,p.buzz+p.v/45),hits:[],step:0});
   mem.shot=Object.assign(mem.shot||{...CAM.START,camera:'x6',lens:'mega',mount:'front',look:'natural',stable:'on',fps:0,wet:false},{self:k,grade:P.grade,sharp:P.sharp,ev:P.grade.ev});
   cam.updateMatrixWorld();
 }
