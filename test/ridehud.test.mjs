@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {signFade} from '../public/marks.js';
 const {SPEED,makeTally,popLoad,makeGoing}=createRequire(import.meta.url)('../public/ridehud.js');
 test('Speed reads in km/h or mph, and anything unknown is km/h',()=>{
   SPEED.use('mph');assert.equal(SPEED.text(11.1),'25 mph');SPEED.use('kmh');assert.equal(SPEED.text(11.1),'40 km/h');SPEED.use('toString');assert.equal(SPEED.unit,'kmh');SPEED.use(undefined);assert.equal(SPEED.name,'km/h');
@@ -20,4 +21,7 @@ test('The pop bar fills with the crouch and says when to let go',()=>{
 test('The bars leave as you ride off and wait a moment before they come back',()=>{
   const go=makeGoing(),p={going:false,v:0,surface:'snow'};assert.equal(go(p,.02),false);p.going=true;p.v=3;assert.equal(go(p,.02),true);
   p.v=.2;assert.equal(go(p,.5),true);assert.equal(go(p,1),false);p.v=5;p.done=true;assert.equal(go(p,.02),false);
+});
+test('A sign is full while you still have time to choose and gone before it covers the feature',()=>{
+  assert.equal(signFade(60,15),1);assert.equal(signFade(9,15),0);const mid=signFade(19,15);assert.ok(mid>0&&mid<1);assert.equal(signFade(40,0),1);
 });

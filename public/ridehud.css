@@ -24,26 +24,25 @@ body[data-ride=wait] #v-ride #surface{color:var(--onacc)}body[data-ride=wait] #v
 #pace{position:absolute;left:18px;right:18px;bottom:4px;height:4px;transform:skewX(-21deg);background:#ffffff2e;overflow:hidden}
 #pace::before{content:"";position:absolute;inset:0;background:var(--acc);transform-origin:0 50%;transform:scaleX(var(--pace,0))}
 #v-ride.fast #pace::before{background:linear-gradient(90deg,var(--acc) 55%,#fff)}
-#points{display:inline-block;font-variant-numeric:tabular-nums}
-@media(prefers-reduced-motion:no-preference){#points.up{animation:tally .16s infinite alternate}@keyframes tally{to{transform:translateY(-2px) scale(1.1)}}}
+#points{font-variant-numeric:tabular-nums}
 
-/* Points: the trick stamps in, waits as an outline while it is still being ridden, and flies to the total once landed */
-#score{position:absolute;z-index:2;left:50%;top:21%;translate:-50% 0;width:max-content;max-width:min(92vw,820px);display:none;justify-items:center;gap:6px;text-align:center;pointer-events:none;--race:"Barlow Condensed","Arial Narrow",sans-serif}
-#score:is(.open,.won,.lost){display:grid}
-#score small{padding:4px 11px;border-radius:4px;background:#0b0e0fe6;color:#fff;font:700 14px/1.1 Archivo,system-ui}
-#score strong{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
-#score span{padding:5px 13px 6px;border-radius:4px;background:#0b0e0fe6;color:#fff;font:italic 800 clamp(24px,6.4vw,38px)/1 var(--race);text-transform:uppercase}
-#score b{padding:3px 16px 6px;border-radius:4px;background:var(--acc);color:var(--onacc);font:italic 800 clamp(38px,10vw,62px)/1 var(--race);font-variant-numeric:tabular-nums}
-#score.open :is(span,b){font-size:clamp(20px,5vw,28px)}#score.open b{background:#0b0e0fe6;color:var(--acct);outline:2px dashed var(--acct);outline-offset:-2px}
-#score.huge b{font-size:clamp(52px,14vw,92px)}
-#score.lost b{background:#d3161b;color:#fff;outline:0;text-decoration:line-through}
-#score.lost{opacity:0;transition:opacity .7s .1s}
-@media(prefers-reduced-motion:no-preference){
-  #score.won span{animation:stamp .26s calc(var(--i)*.09s) cubic-bezier(.2,1.5,.5,1) backwards}#score.won b{animation:stamp .34s .14s cubic-bezier(.2,1.6,.5,1) backwards}#score.won small{animation:stamp .26s .3s backwards}
-  @keyframes stamp{from{opacity:0;transform:scale(1.9) skewX(-14deg)}}
-  #score.lost{transform:translateY(26px) rotate(-3deg);transition:opacity .7s .1s,transform .8s ease-in}
-}
+/* Points: one line under your status, then the total counts up. Dimmed while the trick is still being ridden, struck out if you lose it. */
+#score{display:none}#score:is(.open,.won,.lost){display:block}
+#score{margin-top:3px;font:600 15px/1.25 Archivo,system-ui;color:#fff}#score b{font-weight:750;color:var(--acct);font-variant-numeric:tabular-nums;white-space:nowrap}
+#score.open{opacity:.65}#score.lost{opacity:.5;text-decoration:line-through}#score.lost b{color:inherit}
+@media(prefers-reduced-motion:no-preference){#score.won{animation:settle .3s ease-out}@keyframes settle{from{opacity:0}}}
 body[data-lesson] #score{display:none}
+
+/* Over the mountain: what you read while riding is see-through, and nothing sits on the next feature. --signs is the setting, set by ridehud.js. */
+body[data-ride=go] #v-ride :is(#runInfo,.telemetry,#keyBar,#rec button){background:rgb(11 14 15/calc(var(--signs,.72)*.8));box-shadow:none}
+body[data-ride=go] #repReadout{display:none}
+#marks span{background:rgb(11 14 15/calc(var(--signs,.72)*.85));color:#fff;box-shadow:none;margin-top:-30px;opacity:calc(var(--near,1)*min(1,var(--signs,.72) + .28));transition:opacity .2s}
+#marks span::after{border:0;width:1.5px;height:26px;background:#fff;box-shadow:0 0 0 .5px #0b0e0f80}
+#marks span>i{color:var(--acct)}
+#marks span.more{min-width:0;padding:6px 7px;min-height:0}#marks .more :is(em,small){display:none}
+#marks span.danger{background:#d3161b;margin-top:-9px;opacity:1}#marks span.danger::after{width:0;height:0;border:6px solid #0000;border-top-color:#fff;border-bottom:0;background:none;box-shadow:none}#marks .danger>i{color:inherit}
+#ways span{opacity:min(1,var(--signs,.72) + .1);transition:opacity .2s}
+#v-ride:is(.air,.rail,.now) #ways span{opacity:calc(var(--signs,.72)*.35)}
 
 /* Pop: fills from the ground up while you hold it. Coming to a lip, a line drops onto the top of it: let go when they meet. */
 #popGauge{position:absolute;left:calc(50% + min(27vw,150px));bottom:calc(clamp(136px,42vw,172px) + 70px + env(safe-area-inset-bottom));width:26px;height:124px;transform:skewX(-8deg);border-radius:4px;background:#0b0e0fe0;outline:2px solid #ffffffd9;opacity:0;transition:opacity .15s;pointer-events:none;--hue:var(--acc)}
@@ -55,13 +54,13 @@ body[data-lesson] #score{display:none}
 #popGauge.full b{color:var(--acct)}
 #popGauge.go{outline:4px solid var(--acc)}#popGauge.go b{background:var(--acc);color:var(--onacc);font-size:25px}
 @media(prefers-reduced-motion:no-preference){#popGauge.full:not(.go){animation:full .12s infinite alternate}@keyframes full{to{translate:1.5px 0}}}
-@media(orientation:landscape) and (max-height:560px){#popGauge{left:calc(50% + 100px);bottom:104px;height:92px}#score{top:60px;gap:3px}#score span{font-size:22px}#score b{font-size:34px}#score.huge b{font-size:46px}}
+@media(orientation:landscape) and (max-height:560px){#popGauge{left:calc(50% + 100px);bottom:104px;height:92px}#score{font-size:13px;margin:0}}
 
 /* Paused: the mountain goes grey and dark, so nothing about it looks like playing */
 #canvas{transition:filter .2s}
 body[data-view=ride][data-ride=paused]:not(.filming,[data-lesson]) #canvas{filter:grayscale(.85) brightness(.5)}
 #sheet:has(.pauseMenu)::backdrop{background:#0b0e0f8c}
-body[data-ride=paused]:not(.filming,[data-lesson]) :is(#keyBar,#camPick,#rec,#miniMap,#ways,#marks,.game,#score,#kitBar){visibility:hidden!important}
+body[data-ride=paused]:not(.filming,[data-lesson]) :is(#keyBar,#camPick,#rec,#miniMap,#ways,#marks,.game,#kitBar){visibility:hidden!important}
 body[data-view=ride][data-ride=paused]:not([data-lesson]) .dock{visibility:hidden}
 /* Paused with no menu open, such as when the phone asks for less motion */
 body[data-ride=paused]:not([data-lesson]) #v-ride #rideHelp{visibility:hidden}
@@ -83,17 +82,16 @@ body[data-ride=paused]:not([data-lesson]) #v-ride.paused #pause{display:block;po
   #v-ride header #rideHelp{width:auto;padding:0 18px}#rideHelp span{display:block;font:italic 800 23px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}.keys #rideHelp kbd{display:block}
   body[data-ride=wait] #v-ride #surface{font-size:32px}body[data-ride=wait] #v-ride #runInfo{padding:11px 26px 13px}
   body[data-ride=go]:not(.peek) #v-ride #runInfo{top:20px}#v-ride #runInfo{transition:top .25s}
-  #score{top:19%}
+  #score{font-size:17px}
   #popGauge{left:calc(50% + 150px);bottom:170px;height:168px;width:32px}#popGauge b{font-size:22px}#popGauge.go b{font-size:32px}
   #popGauge i::after{background:repeating-linear-gradient(0deg,#0000 0 15px,#0b0e0f 15px 19px)}
   .keys #v-ride #keyBar{max-width:min(900px,calc(100vw - 500px))}
   /* The speed keeps its corner, now on a plate, so it reads on snow, trees and at night */
-  body.keys .telemetry{left:20px;bottom:20px;padding:12px 24px 14px 20px;background:#0b0e0fe6;border-radius:6px;gap:0 9px;min-width:212px;box-sizing:border-box}
+  body.keys .telemetry{left:20px;bottom:20px;padding:12px 24px 14px 20px;background:#0b0e0fcc;border-radius:6px;gap:0 9px;min-width:212px;box-sizing:border-box}
   body.keys .telemetry b,body.keys .telemetry span{color:#fff}
   :root body.keys .telemetry #velocity{font-size:104px;line-height:.82;min-width:1.6ch;transform-origin:0 100%;transform:scale(calc(.9 + var(--pace,0)*.12))}
-  body.keys .telemetry span{font-size:19px}:root body.keys .telemetry #points{color:var(--acct)!important;font-size:40px;justify-self:start;transform-origin:0 50%}
-  body.keys #pace{position:relative;inset:auto;grid-column:1/-1;order:0;height:13px;margin:11px 0 9px 3px}
-  body.keys #pace::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0000 0 9px,#0b0e0f 9px 12px)}
+  body.keys .telemetry span{font-size:19px}:root body.keys .telemetry #points{color:#fff!important;font:700 24px/1 Archivo,system-ui;justify-self:end}body.keys .telemetry #points+span{font-size:15px}
+  body.keys #pace{position:relative;inset:auto;grid-column:1/-1;order:0;height:5px;margin:12px 0 11px}
 }
 /* The camera list folds to the one in use. Press it, or C, for the others. */
 @media(min-width:900px) and (hover:hover) and (pointer:fine){

@@ -7,6 +7,7 @@ const SPEED={
   of:v=>v*SPEED.units[SPEED.unit][1], // from metres a second
   text:v=>Math.round(SPEED.of(v))+' '+SPEED.name
 };
+const SIGNS={bold:1,light:.72,faint:.42};
 /* A trick on its way into the total. `more(points)` says how much was just earned, 0 for nothing. A new run starts from nothing without a fuss. */
 function makeTally(){
   let was=null, shown=0;const due=[];
@@ -26,36 +27,25 @@ const popLoad=(p,end)=>({
 /* Moving or not. It takes a moment of standing still before the menus come back, so a slow turn doesn't make them flicker. */
 function makeGoing(){let still=9;return(p,dt)=>{still=!p.going&&p.v<.1?9:p.surface==='air'||p.rail||p.v>1?0:still+dt;return !p.done&&still<1.2;};}
 function makeRideHud(o){
-  const $=id=>document.getElementById(id), {esc}=o, body=document.body, tally=makeTally(), moving=makeGoing(), calm=matchMedia('(prefers-reduced-motion:reduce)');
+  const $=id=>document.getElementById(id), {esc}=o, body=document.body, tally=makeTally(), moving=makeGoing();
   const score=$('score'), gauge=$('popGauge'), read={};
   let last=performance.now(), key='', away=0, state='', peek=0, flash=0, bank=0, run=null, told='';
   const put=(el,k,v)=>{if(read[k]!==v){read[k]=v;el.textContent=v;}};
   const mode=v=>{if(v!==state)body.dataset.ride=state=v;};
-  const chips=l=>l.map((n,i)=>`<span style="--i:${i}">${esc(n)}</span>`).join('');
-  function card(kind,names,pts,tag=''){
-    score.className=kind;score.innerHTML=`${tag?`<small>${tag}</small>`:''}<strong>${chips(names)}</strong><b>+${pts}</b>`;
-  }
-  // The points leave the middle of the screen for the total in the corner.
-  function send(){
-    const b=score.lastElementChild;if(!b||calm.matches)return;const a=b.getBoundingClientRect(), to=$('points').getBoundingClientRect();
-    b.animate([{transform:'none',opacity:1},{transform:`translate(${to.left+to.width/2-a.left-a.width/2}px,${to.top+to.height/2-a.top-a.height/2}px) scale(.4)`,opacity:.9}],{duration:380,easing:'cubic-bezier(.5,0,.9,.5)',fill:'forwards'});
-  }
-  let sending=0;
+  // One quiet line under your status: what you did and what it earned.
+  function line(kind,names,pts){score.className=kind;score.innerHTML=`<span>${names.map(esc).join(' · ')}</span> <b>+${pts.toLocaleString('en-US')}</b>`;}
   function points(p,t){
-    if(p.stats!==run){run=p.stats;bank=0;key=told='';score.className='';sending=0;}
+    if(p.stats!==run){run=p.stats;bank=0;key=told='';score.className='';}
     const got=tally.more(p.points);
-    if(got){
-      const names=(p.msg||'').split('  ')[0].split(' · ').filter(Boolean), landed=p.review&&p.reviewTime>3.8&&!p.review.miss, tag=landed?(p.review.hit>7?'Heavy landing':'Clean landing'):'';
-      card('won'+(got>=800?' huge':''),names,got,names[0]===tag?'':tag);told=p.msg;key='';bank=0;sending=t+.75;away=t+1.9;tally.add(got,t+(calm.matches?0:1.1));
-    }else if(p.chain.length&&p.bank>0){ // still on the rail or in the air: earned once you ride away
-      const k=p.chain.join('·')+p.bank;if(k!==key){key=k;bank=Math.round(p.bank);card('open',p.chain,bank);}away=Infinity;sending=0;
-    }else if(bank){score.className=p.down||p.tumble||p.review?.miss||p.slip?'lost':'';bank=0;key='';away=t+.8;}
-    if(sending&&t>sending){sending=0;send();}
-    if(t>away&&score.className){score.className='';}
-    put($('points'),'points',String(tally.at(t)).padStart(4,'0'));$('points').classList.toggle('up',tally.busy&&!sending);
+    if(got){line('won',(p.msg||'').split('  ')[0].split(' · ').filter(Boolean),got);told=p.msg;key='';bank=0;away=t+2.2;tally.add(got,t+.25);}
+    else if(p.chain.length&&p.bank>0){ // still on the rail or in the air: earned once you ride away
+      const k=p.chain.join('·')+p.bank;if(k!==key){key=k;bank=Math.round(p.bank);line('open',p.chain,bank);}away=Infinity;
+    }else if(bank){score.className=p.down||p.tumble||p.review?.miss||p.slip?'lost':'';bank=0;key='';away=t+1;}
+    if(t>away&&score.className)score.className='';
+    put($('points'),'points',tally.at(t).toLocaleString('en-US'));
   }
   function speed(p){
-    put($('velocity'),'velocity',String(Math.round(SPEED.of(p.v))).padStart(2,'0'));put($('speedUnit'),'unit',SPEED.name);
+    put($('velocity'),'velocity',String(Math.round(SPEED.of(p.v))));put($('speedUnit'),'unit',SPEED.name);
     const pace=Math.min(1,p.v/28).toFixed(2);if(read.pace!==pace){read.pace=pace;const s=$('v-ride').style;s.setProperty('--pace',pace);} // the bar is full at 100 km/h
     const fast=p.v>19.4;if(read.fast!==fast){read.fast=fast;$('v-ride').classList.toggle('fast',fast);}
   }
@@ -82,9 +72,11 @@ function makeRideHud(o){
     },
     paused(on){if(on){mode('paused');gauge.classList.remove('on');}else if(state==='paused')mode('stand');},
     // Said by the score in the middle, so the top line need not say it too.
-    says:msg=>!!msg&&(msg===told||score.className==='open'&&score.querySelector('strong').textContent===msg.split(' · ').join('')),
+    says:msg=>!!msg&&(msg===told||score.className==='open'&&score.firstChild.textContent===msg),
     camera(){flash=performance.now()+1500;$('camPick').classList.add('flash');},
-    unit(){read.unit='';}
+    unit(){read.unit='';},
+    // How strongly signs and popups show over the mountain. Warnings and buttons always show in full.
+    signs(v){document.documentElement.style.setProperty('--signs',SIGNS[v]||SIGNS.light);}
   };
 }
-if(typeof module!=='undefined')module.exports={SPEED,makeTally,popLoad,makeGoing};
+if(typeof module!=='undefined')module.exports={SPEED,SIGNS,makeTally,popLoad,makeGoing};
