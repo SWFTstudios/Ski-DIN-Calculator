@@ -915,9 +915,8 @@ function tick(p,course,dt,board,poles){
     const g=p.grade,c=1/Math.hypot(1,g);
     // Skating and poling get you going, then gravity does the work.
     const push=(board?2.6:poles?4.2:3.6)*drive*clamp((8.5-p.v)/4,0,1);
-    const light=depthOf(soft)**2; // up on top of really deep snow the skis run freer
     const grip=Math.hypot(G*c*Math.max(0,p.load),force);
-    if(p.going)p.v+=dt*(-G*g*c-(SNOW+.03*soft*(1-.4*light)+.018*Math.abs(p.press)+.07*Math.abs(Math.sin(p.pivotTurn)))*grip-drag(p,tuck)*p.v*p.v-.07*Math.abs(force)-(carving?p.skid*grip*.11:0)-stopping(p)*(p.v>.1?1:0)-PLOUGH*soft*soft*float(p)*(1-.25*light*clamp(p.v/12,0,1))*p.v*p.v+push);
+    if(p.going)p.v+=dt*(-G*g*c-(SNOW+.03*soft+.018*Math.abs(p.press)+.07*Math.abs(Math.sin(p.pivotTurn)))*grip-drag(p,tuck)*p.v*p.v-.07*Math.abs(force)-(carving?p.skid*grip*.11:0)-stopping(p)*(p.v>.1?1:0)-PLOUGH*soft*soft*float(p)*p.v*p.v+push);
     p.v=clamp(p.v,0,34);
     if(p.v<.35&&p.brake>.2)p.v=0;
     p.phase+=dt*(5+p.v*.3);

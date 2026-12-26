@@ -116,7 +116,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   // The floodlit runs are the only dark place. The practice slope and the rider screens keep their daylight.
   let night = false, inside = false;
-  function sky() { const on = mode === 'ride' && mountain.night, hall = mode === 'ride' && mountain.hall; if (on === night && hall === inside) return; night = scene.userData.night = on; inside = hall; light.night(on, hall); far.night(on); far.visible = !hall; puff.material.color.set(on ? '#dfe4ee' : '#ffffff'); clouds.colour(on ? '#c3cbdc' : '#ffffff'); track.material.color.set(on ? '#aab4ca' : '#ffffff'); }
+  function sky() { const on = mode === 'ride' && mountain.night, hall = mode === 'ride' && mountain.hall; if (on === night && hall === inside) return; night = scene.userData.night = on; inside = hall; light.night(on, hall); far.night(on); far.visible = !hall; puff.material.color.set(on ? '#dfe4ee' : '#ffffff'); clouds.colour(on ? '#aeb8cc' : '#ffffff'); track.material.color.set(on ? '#aab4ca' : '#ffffff'); }
   const mine = { get last() { return lastMark; }, set last(v) { lastMark = v; } };
   function mark(p = P, r = me, own = mine) {
     if (trench(p, r, own) || p.surface !== 'snow' || p.v < .4) { own.last = null; return; }
@@ -209,8 +209,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(f.shot&&f.shot!==worn){const now=ACTIONCAM.clean(f.shot);worn=f.shot;if(JSON.stringify(now)!==JSON.stringify(action)){action=now;f.cut=true;lens();}}
     if(f.cam!==view){view=f.cam;lens();f.cut=true;}
     gaze.a=f.look[0];gaze.e=f.look[1];gaze.idle=9;
-    const was=P.surface;
-    reel.me(P,f.src,course);P.view=gaze.a;P.soft=P.surface==='snow'&&!P.pipe?course.snow(P.s,P.x):0;self=f.self;
+    const was=P.surface, sunk=P.sink;
+    reel.me(P,f.src,course);P.sinkV=dt>0&&!f.cut?(P.sink-sunk)/dt:0;P.view=gaze.a;P.soft=P.surface==='snow'&&!P.pipe?course.snow(P.s,P.x):0;self=f.self;
     if(view==='self'&&self)P.poleLen=self.len; // the pole is not in the picture, so it can be made longer or shorter afterwards
     if(f.cut){
       snap=true;wipe();roll=0;Object.assign(mem,eyes());pv.forEach((q,i)=>{q[3]=0;pp[i*3+1]=-99;});

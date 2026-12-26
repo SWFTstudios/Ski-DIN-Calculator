@@ -22,7 +22,7 @@ export function makeTrench(scene,material,ground,sun){
   const at={position:new THREE.BufferAttribute(pos,3),normal:new THREE.BufferAttribute(nor,3),color:new THREE.BufferAttribute(col,3),uv:new THREE.BufferAttribute(uv,2),soft:new THREE.BufferAttribute(soft,1)};
   const shape=(index,m,order)=>{const g=new THREE.BufferGeometry();for(const k in at)g.setAttribute(k,at[k]);g.setIndex(index);const o=new THREE.Mesh(g,m);o.frustumCulled=false;o.renderOrder=order;scene.add(o);return o;};
   const cut=shape(walls,material,0), top=shape(lid,new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),1);cut.receiveShadow=true;
-  let i=0, count=0, trail=[], last=null, dirty=false, tint=null;
+  let i=0, count=0, trail=[], last=null, dirty=false, whole=true, tint=null;
   const point=(i,x,y,z)=>{for(let j=0;j<W;j++){const k=(i*W+j)*3;pos[k]=x;pos[k+1]=y;pos[k+2]=z;nor[k]=nor[k+2]=0;nor[k+1]=1;}};
   // One slice across. `c` and `e` point to the left of the way you are going, `w` is half as wide as the trench, `d` how deep.
   function slice(i,o){
@@ -43,7 +43,8 @@ export function makeTrench(scene,material,ground,sun){
     const ax=pos[l]-pos[r], ay=pos[l+1]-pos[r+1], az=pos[l+2]-pos[r+2], bx=pos[f]-pos[g], by=pos[f+1]-pos[g+1], bz=pos[f+2]-pos[g+2];
     let x=by*az-bz*ay, y=bz*ax-bx*az, z=bx*ay-by*ax;const n=Math.hypot(x,y,z)||1, s=y<0?-1:1;nor[k]=x/n*s;nor[k+1]=n<1e-9?1:y/n*s;nor[k+2]=z/n*s;}};
   const cap=(i,o,ahead)=>{const x=o.x+o.fx*ahead, z=o.z+o.fz*ahead;point(i,x,ground(x,z)+.02,z);};
-  const send=()=>{for(const k in at)at[k].needsUpdate=true;};
+  // Only the slices that changed go to the graphics chip: the last few behind you and the ones just ahead.
+  const send=()=>{const a=i-8, b=i+5, part=!whole&&a>=0&&b<N;for(const k in at)if(k!=='soft'){const t=at[k];t.clearUpdateRanges();if(part)t.addUpdateRange(a*W*t.itemSize,(b-a)*W*t.itemSize);t.needsUpdate=true;}whole=false;};
   return {
     /* You are at x,z in the world, with your feet `d` metres below the surface. Call it for every picture; null when you leave the snow. */
     cut(o){
@@ -66,7 +67,7 @@ export function makeTrench(scene,material,ground,sun){
       normals((i+N-1)%N);normals(i);normals(nose);dirty=true;
     },
     send(){if(dirty)send();dirty=false;},
-    clear(){pos.fill(0);last=null;trail=[];dirty=true;}, light(f){tint=f;}, show(on){cut.visible=top.visible=on;},
+    clear(){pos.fill(0);last=null;trail=[];dirty=whole=true;this.send();}, light(f){tint=f;}, show(on){cut.visible=top.visible=on;},
     dispose(){for(const o of [cut,top]){o.removeFromParent();o.geometry.dispose();}top.material.dispose();}
   };
 }
