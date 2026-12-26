@@ -128,11 +128,14 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   // In deep snow you leave a trench instead, and throw up clouds (powder.js). Everyone on this screen has their own.
   const clouds = makeClouds(scene), trenches = new Set(), prints = makePrints(scene, trodden, (x, z) => mountain.drawn(z, x - course.centre(z)), SUN);
-  const wipe = () => { tp.fill(0); tg.attributes.position.needsUpdate = true; lastMark = null; fill(); clouds.clear(); prints.clear(); trenches.forEach(t => t.clear()); };
+  const wipe = () => { tp.fill(0); tg.attributes.position.needsUpdate = true; lastMark = null; fill(); clouds.clear(); prints.clear(); mine.lay = null; trenches.forEach(t => t.clear()); };
+  const lying = (p, own, far) => { if (own.lay && Math.hypot(p.s - own.lay.s, p.x - own.lay.x) > far) own.lay = null; return !!own.lay; };
   function trench(p, r, own) {
     // Crawling, or sliding along on your side, you plough one wide furrow.
     const flat = p.tumble > 0 ? .4 : p.prone > .5 ? .29 : 0, soft = flat ? course.snow(p.s, p.x) : p.soft;
     const in_ = (flat || p.surface === 'snow' && !p.foot && !(p.down > .2)) && !p.pipe && soft > DEEP; if (!in_) { own.trench?.cut(null); return false; }
+    // Back on your feet you are still in the hole you made lying down: nothing new is cut until you are out of it.
+    if (flat) own.lay = { s: p.s, x: p.x }; else if (lying(p, own, 1.2)) { own.trench?.cut(null); return true; }
     if (!own.trench) trenches.add(own.trench = makeTrench(scene, powder, (x, z) => mountain.ground(z, x - course.centre(z)), SUN));
     const { side, half, way } = wake(p, r), k = Math.min(1, (soft - DEEP) / .3), x = course.centre(p.s) + p.x, z = p.s, edge = p.edge, bank = .05 + .05 * Math.min(1, p.v / 12), y = p.y - p.sink, d = mountain.ground(z, p.x) - y;
     own.trench.light(mountain.tint && ((z, x) => mountain.tint(z, x - course.centre(z))));
@@ -153,9 +156,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function steps(p, r, own, dt) {
     const down = p.tumble > 0 && !(p.rise > .5), low = p.prone > .5, sat = p.seat > .7; own.stand ||= {};
     if (!p.foot && !down && !sat) { own.stand = {}; return; }
-    const soft = course.snow(p.s, p.x), thick = depthOf(soft), furrow = soft > DEEP && (down || low); // in the furrow there is nothing left to print on
+    const soft = course.snow(p.s, p.x), thick = depthOf(soft), furrow = soft > DEEP && (down || low || lying(p, own, 1)); // in the furrow there is nothing left to print on
     prints.light(mountain.tint && ((z, x) => mountain.tint(z, x - course.centre(z))));
-    for (const [kind, i, x, y, z, yaw] of r.parts({ feet: p.foot && !low, knees: low && !furrow, hands: (low || down || sat) && !furrow, seat: sat, side: down && !furrow })) {
+    for (const [kind, i, x, y, z, yaw] of r.parts({ feet: p.foot && !low && !furrow, knees: low && !furrow, hands: (low || down || sat) && !furrow, seat: sat && !furrow, side: down && !furrow })) {
       const body = kind === 'seat' || kind === 'side', gone = prints.touch(own.stand, kind + i, kind, x, y, z, yaw, dt, { least: -.025, firm: body ? .035 : kind === 'knee' ? .016 : .02, most: body ? .3 : .5 });
       if (thick > .15 && Math.abs(gone) > .06) spray(x, y + Math.abs(gone), z, gone < 0 ? 2 : 1, Math.sin(yaw) * p.v * .7, Math.cos(yaw) * p.v * .7, gone < 0 ? .75 : .45, soft);
     }
