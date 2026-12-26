@@ -92,7 +92,9 @@ function makeKeys(act){
       p.run=hard;
       p.pressure=foot?0:axis('KeyZ','KeyX');
       const moving=!!(x||y||tx||ty);
-      if(moving||driving)act.drive(-x,y);
+      // A gentle turn also grows from small to full, so a quick tap only trims your line.
+      const turn=!air&&!foot&&!body&&!pressed&&p.surface==='snow'&&KEYFEEL[turning]?x*Math.abs(x)**.7:x;
+      if(moving||driving)act.drive(-turn,y);
       driving=moving;
       /* hand: one press of an arrow is the whole grab. It pops for you, right away or at the lip if a jump is coming, and
          a quick tap still gets a short grab. Space, timed by hand, pops higher. */
