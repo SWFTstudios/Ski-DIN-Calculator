@@ -580,7 +580,7 @@ function makeStudio(app){
       <section data-tab="look"><h3>Looks</h3><div class="cards" data-keep="looks">${[...EDIT.GRADES,...LOOKS.LIST.slice(1)].map(([k,n])=>card('data-face',k,n,k===now)).join('')}</div>
         ${LOOKS.has(edit)?`<label class="slide"><span>Strength</span><input type="range" id="stAmount" min="20" max="100" value="${Math.round((edit.fxAmount??1)*100)}"><output>${Math.round((edit.fxAmount??1)*100)}%</output></label>`:pick('Background',[['sharp','Sharp'],['soft','Blurred']],edit.soft?'soft':'sharp')}</section>
       <section data-tab="fx"><h3>Effects</h3><div class="stChips hitters" data-keep="hitters">${Object.entries(LOOKS.HITS).map(([k,h])=>`<button data-hit="${k}">${h.name}</button>`).join('')}</div>
-        <div class="stChips" data-keep="strikes"><button data-do="unhit" id="stUnhit" hidden></button><span class="lead"><b id="stLast">${LOOKS.HITS[lastHit].name}</b> on every</span><button data-strike="off">take-off</button><button data-strike="land">landing</button><button data-strike="best">grab</button></div>
+        <div class="stChips" data-keep="strikes"><button data-do="unhit" id="stUnhit" hidden></button><span class="says"><b id="stLast">${LOOKS.HITS[lastHit].name}</b> on every</span><button data-strike="off">take-off</button><button data-strike="land">landing</button><button data-strike="best">grab</button></div>
         <p class="hint">Tap one to drop it where the playhead is. Drag it on the timeline to move it.</p></section>`;
     if($('stTrick').options[trick])$('stTrick').value=trick;
     $('stIns').innerHTML=`<section data-tab="camera"><h3>Camera</h3>${pick('Camera',cams(),camName(c))}
@@ -660,7 +660,7 @@ function makeStudio(app){
   /* ---------- your filmer ----------
      Who holds the camera, how they take each jump, and where they ride. The map is seen from above with your way down pointing up. */
   let role='who';
-  const FSLIDES={dist:['Distance',' m',1],high:['Camera height',' m',1],size:['Zoom','',1]}, fshow=(k,v)=>k==='size'?v<-.33?'Wide':v>.33?'Close':'Medium':v.toFixed(1)+' m';
+  const FSLIDES={dist:['Distance',' m',1],high:['Height',' m',1],size:['Zoom','',1]}, fshow=(k,v)=>k==='size'?v<-.33?'Wide':v>.33?'Close':'Medium':v.toFixed(1)+' m';
   const inClip=c=>tricks.filter(k=>k.off>=c.from-.3&&k.off<c.to);
   const nearest=c=>{const s=here().src;return inClip(c).reduce((a,k)=>!a||Math.abs(k.best-s)<Math.abs(a.best-s)?k:a,null);};
   const doing=(c,k)=>W().filming(c.filmer)?.tricks.find(x=>Math.abs(x.off-k.off)<.02);
@@ -684,7 +684,8 @@ function makeStudio(app){
     const at=$('fMap'), a=here(), c=edit.clips[a.i];if(!at||role!=='moves'||c.cam!=='follow'||!at.getClientRects().length)return;
     const m=mapped?.held?mapped:above(a.src);if(!m)return;if(!mapped?.held)mapped=m;const spot=mapped.spot||m.to(m.me.them), dots=k=>{let d='', pen='M';for(let q=a.src-3;q<=a.src+3;q+=.1){const p=ride(q);if(!p)continue;if(p.cut&&k==='them')pen='M';const [x,y]=m.to(p[k]);d+=pen+x.toFixed(1)+' '+y.toFixed(1);pen='L';}return d;};
     const see=Math.atan2(-spot[1],-spot[0]), p=b=>`${(spot[0]+Math.cos(b)*30).toFixed(1)} ${(spot[1]+Math.sin(b)*30).toFixed(1)}`;
-    at.innerHTML=`<path class="mine" d="${dots('me')}"/><path class="theirs" d="${dots('them')}"/><path class="see" d="M${spot[0].toFixed(1)} ${spot[1].toFixed(1)}L${p(see-.4)}L${p(see+.4)}Z"/><g class="you"><path d="M0 -8L5.500 6L0 3L-5.500 6Z"/></g><circle class="cam" cx="${spot[0].toFixed(1)}" cy="${spot[1].toFixed(1)}" r="7"/>`;
+    const map=`<path class="mine" d="${dots('me')}"/><path class="theirs" d="${dots('them')}"/><path class="see" d="M${spot[0].toFixed(1)} ${spot[1].toFixed(1)}L${p(see-.4)}L${p(see+.4)}Z"/><g class="you"><path d="M0 -8L5.500 6L0 3L-5.500 6Z"/></g><circle class="cam" cx="${spot[0].toFixed(1)}" cy="${spot[1].toFixed(1)}" r="7"/>`;
+    if(at.dataset.map!==map){at.dataset.map=map;at.innerHTML=map;}
     const f=c.filmer, on=FILMER.on(f,a.src), v=on>=0?f.keys[on]:W().filming(f).at(a.src);
     root.querySelectorAll('[data-fslide]').forEach(x=>{const k=x.dataset.fslide;if(x!==sliding)x.value=v[k];x.nextElementSibling.textContent=fshow(k,v[k]);});
     const b=$('fKey');b.textContent=on>=0?'◇ Remove spot':'◆ Add spot';b.dataset.fkey=on>=0?'drop':'add';$('fStand').disabled=on<0;$('fStand').setAttribute('aria-pressed',on>=0&&!!f.keys[on].stand);

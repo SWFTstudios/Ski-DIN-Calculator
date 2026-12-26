@@ -79,7 +79,7 @@ void main(){
     vec3 q=vec3(0.);for(int i=0;i<7;i++)q+=pic(u+vec2((float(i)-4.4)*.0034*a,.002*a));q/=7.;
     c=vec3(y)+(q-luma(q))*mix(1.,1.45,a)+ring*.35*a;
     c=mix(c,(c-.5)*.93+.54+vec3(.025,-.008,.02),a);
-    c+=a*((rnd(vec2(line,tick*1.7)+floor(v.x*330.))-.5)*(.085+.2*belt+.45*low));
+    c+=a*((rnd(vec2(line,tick*1.7)+floor(v.x*330.))-.5)*(.055+.2*belt+.45*low));
     if(rnd(vec2(line,tick*3.1))>.9987-.004*belt){float x=rnd(vec2(tick,line));c+=a*.75*step(x,v.x)*step(v.x,x+.06+.12*rnd(vec2(line,2.)));}
     c*=1.-.07*a*step(.5,fract(v.y*240.));
   }else if(look==2){

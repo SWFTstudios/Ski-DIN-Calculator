@@ -72,7 +72,7 @@ button:disabled:is(#v-replay *){opacity:.4;cursor:default}
 .stChips button{flex:none;padding:6px 12px;font-size:14px;border-color:transparent;background:var(--pale)}.stChips [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .stChips select{flex:none;max-width:210px;min-height:44px;padding:0 8px;font-size:14px;text-overflow:ellipsis}
 .stChips p{margin:0;font-size:14px;color:var(--soft)}.stChips.extra{min-height:44px}[data-tab=camera] .extra:not(:has(button,p)){display:none}
-.stChips .setup{max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stChips .lead{flex:none;font-size:14px;color:var(--soft)}.stChips .lead b{color:var(--ink)}
+.stChips .setup{max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stChips .says{flex:none;font-size:14px;color:var(--soft)}.stChips .says b{color:var(--ink)}
 .stChips .ratio{display:inline-block;height:16px;margin-right:7px;vertical-align:-3px;border:2px solid currentColor;border-radius:2px}
 .tray .hint{margin:0;font-size:14px;line-height:1.35;color:var(--soft)}
 /* Your own trick, on every edit and look */
@@ -87,7 +87,7 @@ button:disabled:is(#v-replay *){opacity:.4;cursor:default}
 .filmer{display:grid;gap:8px}.filmer .of{display:none;gap:8px}[data-role=who] .of.who,[data-role=jumps] .of.jumps,[data-role=moves] .of.moves{display:grid}
 .filmer .pages{gap:4px}.filmer .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.filmer .pair label{display:grid;gap:3px;font-size:13px;font-weight:600;color:var(--soft)}.filmer .pair select{width:100%;min-width:0;min-height:44px;font-size:14px}
 .filmer .of.moves{grid-template-columns:minmax(120px,38%) 1fr;gap:12px}.filmer .of.moves .stChips{flex-wrap:wrap;margin:0;padding:0;gap:4px}.filmer .of.moves .stChips button{padding:4px 9px;min-height:40px}
-.filmer .moves .slide{grid-template-columns:92px 1fr 52px}
+.filmer .moves .slide{grid-template-columns:60px minmax(40px,1fr) 54px}
 #fMap{width:100%;aspect-ratio:1;border-radius:6px;background:var(--pale);touch-action:none;cursor:grab}#fMap path{fill:none;stroke-width:2.500;stroke-linecap:round}#fMap .mine{stroke:var(--soft)}#fMap .theirs{stroke:#1b63d8;stroke-dasharray:3 4}#fMap .see{fill:#1b63d8;opacity:.22}#fMap .you path{fill:var(--ink)}#fMap .cam{fill:#1b63d8;stroke:#fff;stroke-width:2}
 /* 360 footage. On a phone one of four small pages at a time, two rows each like every other tool. */
 #v-replay:not(.has360) [data-goto=selfie]{display:none}
@@ -136,6 +136,7 @@ body.stBig[data-view=replay]{--desk:calc(var(--clip) + 104px + var(--foot))!impo
   .stChips{flex-wrap:wrap;margin-right:0;padding-right:0}.stRowOf{flex-direction:column;align-items:stretch;gap:6px}.stRowOf input{flex:none}
   .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));margin:0;padding:0;overflow:visible}#v-replay .card{width:auto;height:auto;aspect-ratio:3/2}
   :is([data-tab=camera],[data-tab=video])>.stRowOf:first-of-type>span{display:none}
+  .filmer .of.moves{grid-template-columns:1fr}#fMap{max-width:240px;justify-self:center}
   .filmer{padding:12px;border-radius:6px;background:var(--card)}
   body.stBig .stTop{height:auto}
 }
@@ -154,7 +155,7 @@ body.stBig[data-view=replay]{--desk:calc(var(--clip) + 104px + var(--foot))!impo
   body.stTv[data-view=replay]{--clip:84px;--head:76px;--ins:clamp(420px,36vw,720px);--desk:calc(var(--clip) + 156px)!important}
   .stTv #v-replay :is(button,select){min-height:60px;font-size:20px}.stTv #v-replay .stRow button{width:64px;height:64px}.stTv #v-replay #stPlay{width:96px}.stTv #stTime{font-size:24px;min-width:200px}.stTv .stRow .zooms{display:none}
   .stTv #v-replay .stTabs{height:84px}.stTv #v-replay .stTabs button{min-height:0;font-size:15px}.stTv .tray,.stTv #studyRun{top:calc(var(--head) + 84px)}
-  .stTv .cards{grid-template-columns:repeat(2,1fr);gap:14px}.stTv .card b{font-size:20px}.stTv .tray h3{font-size:34px!important}.stTv .tray :is(.hint,.stRowOf,.lead,.slide,.pair label){font-size:18px!important}
+  .stTv .cards{grid-template-columns:repeat(2,1fr);gap:14px}.stTv .card b{font-size:20px}.stTv .tray h3{font-size:34px!important}.stTv .tray :is(.hint,.stRowOf,.says,.slide,.pair label){font-size:18px!important}
   .stTv #stLine{font-size:16px}.stTv #stLine :is(.flag,.film b,.hits i){font-size:15px}
   .stTv #v-replay :focus{outline:5px solid #ff4b33!important;outline-offset:3px;z-index:5}.stTv #v-replay .tray{padding:20px}
 }
