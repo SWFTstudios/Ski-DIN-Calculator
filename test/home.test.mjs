@@ -31,3 +31,11 @@ test('What the page says matches the game',()=>{
   const {runs,table}=jump;runs.slice(1).forEach((r,i)=>{assert.ok(r.v>runs[i].v&&r.far>runs[i].far,'faster goes further');});
   assert.ok(runs[0].far<table&&runs.at(-1).flat&&runs.some(r=>r.far>table&&r.fall<2),'the slider has a short, a good and a long landing');
 });
+test('The training part has every picture it asks for, and its numbers are the rider\'s',()=>{
+  const K=vm.runInNewContext(read('public/homecoach.js')+';HOMECOACH');
+  for(const f of ['coach-model','coach-athlete','fit-ski','fit-board',...[145,160,175,190,205].map(cm=>'eyes-'+cm)])assert.ok(existsSync(new URL(`../site/media/${f}.webp`,import.meta.url)),f);
+  assert.equal(K.model.length,24);assert.equal(K.athlete.length,24);
+  assert.ok(K.athlete[20].knee>K.model[20].knee+20,'the page opens on a landing the athlete rides too straight');
+  for(const k of ['fit-ski','fit-board'])for(const j of ['head','hipL','hipR','footL','footR'])assert.ok(K[k].two[j].every(v=>v>0&&v<100),k+' '+j);
+  assert.equal(new Set([...html.matchAll(/ id="([^"]+)"/g)].map(m=>m[1])).size,[...html.matchAll(/ id="([^"]+)"/g)].length,'no id is used twice');
+});
