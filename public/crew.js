@@ -53,7 +53,7 @@ export function makeCrew(take,course){
   const aimY=mid.map((y,i)=>mix(y,slow[i],.45)), aimX=path.x.map((x,i)=>mix(x,X[i],.6));
   const things=tricks.map((t,i)=>{
     const a=at(t.off), b=at(t.land), s0=path.s[a], s1=path.s[b], x=path.x[a];
-    const f=course.features.filter(f=>f.kind!=='roller'&&s0>f.s-3&&s0<f.s+f.end+2).sort((p,q)=>Math.abs(p.x-x)-Math.abs(q.x-x))[0];
+    const f=course.features.filter(f=>!course.open&&f.kind!=='roller'&&s0>f.s-3&&s0<f.s+f.end+2).sort((p,q)=>Math.abs(p.x-x)-Math.abs(q.x-x))[0];
     return {...t,i,a,b,s0,s1,x:(x+path.x[b])/2,wide:t.rail?.8:Math.max(1.6,(f?.width||3)/2+.3)};
   });
   // Which side to stand: room on the piste, and no other jump in the way. Stay on the side you are on if both are as good.
@@ -61,7 +61,7 @@ export function makeCrew(take,course){
   for(const t of things){
     const cost=k=>{const x=t.x+k*(t.wide+2.4);let c=k===was?0:.6;
       for(let u=0;u<=1;u+=.125){const s=mix(t.s0-4,t.s1+4,u);c+=Math.max(0,Math.abs(x)-course.half(s)+1)*2+Math.max(0,course.height(s,x)-course.height(s,clamp(x+k*2,-course.half(s),course.half(s)))-.15)*3;}
-      for(const f of course.rails)if(f.s<t.s1&&f.s+f.end>t.s0&&Math.abs(f.x-x)<1.4)c+=4;
+      for(const f of course.rails)if(!course.open&&f.s<t.s1&&f.s+f.end>t.s0&&Math.abs(f.x-x)<1.4)c+=4;
       return c;};
     was=t.side=cost(1)<=cost(-1)?1:-1;
   }

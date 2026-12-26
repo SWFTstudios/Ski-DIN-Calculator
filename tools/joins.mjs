@@ -16,7 +16,7 @@ export function misfits(c,bare){
   const speed=[], p=go(bare,4,0,2,'advanced');for(let t=0;!p.done&&t<900;t+=1/120){advance(p,bare,1/120);speed[p.s|0]??=p.v;}
   const at=s=>{while(speed[s|0]===undefined)s--;return speed[s|0];};
   return c.features.filter(f=>{
-    if(!f.leg||f.kind==='roller')return false;
+    if(!f.leg||f.kind==='roller'||f.bonk)return false;
     const p=go(c,f.s-15,f.x,at(f.s-15),f.kind==='rail'?'beginner':'advanced');let used=false;
     for(let i=0;i<1500&&p.s<f.s+f.end+25;i++){steer(p);advance(p,c,1/120);if(f.kind==='rail')used||=p.rail===f;else if(p.surface==='air'&&p.s>f.s+f.lip)used=true;else if(used)break;}
     const into=(p.s-f.s-f.knuckle)/f.land;return !used||p.stats.falls>0||f.kind==='jump'&&!(into>.06&&into<.54);

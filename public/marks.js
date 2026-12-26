@@ -1,25 +1,26 @@
 /* Markers on what is ahead of you: a label over the next jumps and rails, and a red warning on a tree or lift tower you are about to ride into.
    The first half is plain sums, tested in test/marks.test.mjs. The rest draws. */
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const kindOf=f=>f.kind==='rail'?f.tube?'Tube':f.box?'Box':'Rail':{jump:'Jump',roller:'Rollers',banks:'Banks',pipe:'Halfpipe'}[f.kind]||f.name||'Feature';
+const kindOf=f=>f.kind==='rail'?f.bonk?'Stump':f.log?f.jam?'Leaning trunk':'Log':f.ledge?'Ledge':f.jam?'Pole jam':f.tube?'Tube':f.box?'Box':'Rail':{jump:'Jump',roller:'Rollers',banks:'Banks',pipe:'Halfpipe',mound:'Bump',spine:'Long bump'}[f.kind]||f.name||'Feature';
 /* The features you will reach in the next four and a half seconds, nearest first: {key,name,short,icon,s,x,far}. Only what is in front of you
    and near your line, the nearest row before the next, so a full park never fills the picture. */
 export function featuresAhead({course,p},most=3){
   const far=clamp(p.v*4.5,45,130);
   if(course.open){
     const w=p.base+p.turn, c=Math.cos(w), n=Math.sin(w);
-    return course.hits.map(h=>{const s=h.s+h.c*h.lip, x=h.x+h.n*h.lip, a=s-p.s, b=x-p.x, u=a*c+b*n;return {key:'hit'+h.s,name:'Side hit',short:'Side hit',icon:'jump',s,x,up:2.4,far:u,off:Math.abs(b*c-a*n),same:h.c*c+h.n*n};})
+    const spot=(h,to,more)=>{const s=h.s+h.c*to, x=h.x+h.n*to, a=s-p.s, b=x-p.x, u=a*c+b*n;return {...more,s,x,up:2.4,far:u,off:Math.abs(b*c-a*n),same:h.c*c+h.n*n};};
+    return [...course.hits.map(h=>spot(h,h.lip,{key:'hit'+h.s,name:'Side hit',short:'Side hit',icon:'jump'})),...(course.rails||[]).map(f=>spot(f,f.on,{key:'jib'+f.s+','+f.x,name:f.name,short:kindOf(f),icon:'rail'}))]
       .filter(o=>o.far>7&&o.far<far&&o.off<6+o.far*.3&&o.same>.5).sort((a,b)=>a.far-b.far).slice(0,Math.min(2,most));
   }
-  const list=course.features.filter(f=>f.s-p.s>7&&f.s-p.s<far&&(f.kind==='pipe'||f.kind==='roller'||Math.abs(f.x-p.x)<17)).sort((a,b)=>a.s-b.s), edge=(list[0]?.s||0)+14, first=f=>f.s<edge;
-  return list.sort((a,b)=>first(b)-first(a)||(first(a)?Math.abs(a.x-p.x)-Math.abs(b.x-p.x):a.s-b.s)).slice(0,most).map(f=>{const kind=kindOf(f), size=f.kind==='jump'&&f.size?f.size+' ':'';
-    return {key:f.kind+f.s+','+f.x,name:f.name?f.name+(size?' · '+f.size:''):size+kind,short:size?size+'jump':kind,icon:f.kind==='rail'?'rail':'jump',s:f.s+(f.lip||0),x:f.x,up:f.kind==='jump'?1.6:2.4,far:f.s-p.s};});
+  const list=course.features.filter(f=>!f.gap&&f.s-p.s>7&&f.s-p.s<far&&(f.kind==='pipe'||f.kind==='roller'||Math.abs(f.x-p.x)<17)).sort((a,b)=>a.s-b.s), edge=(list[0]?.s||0)+14, first=f=>f.s<edge;
+  return list.sort((a,b)=>first(b)-first(a)||(first(a)?Math.abs(a.x-p.x)-Math.abs(b.x-p.x):a.s-b.s)).slice(0,most).map(f=>{const gap=f.kind==='jump'&&/ kicker$/.test(f.name), kind=gap?'Gap':kindOf(f), size=f.kind==='jump'&&f.size&&!gap?f.size+' ':'';
+    return {key:f.kind+f.s+','+f.x,name:f.name?f.name.replace(/ kicker$/,'')+(size?' · '+f.size:''):size+kind,short:size?size+'jump':kind,icon:f.kind==='rail'?'rail':'jump',s:f.s+(f.lip||0),x:f.x,up:f.kind==='jump'?1.6:2.4,far:f.s-p.s};});
 }
 /* A tree or lift tower on the line you are riding, close enough that you have to act: {what,s,x,far,go}, where `go` is 1 to pass it on its
    left and -1 on its right. Among the trees there is always one ahead, so there it speaks up later. */
 export function hazardAhead({course,p}){
-  if(!course.open||p.foot||p.v<4||p.surface==='air'||p.rail)return null;
-  const w=p.base+p.turn, c=Math.cos(w), n=Math.sin(w), far=Math.min(48,p.v*(course.woods(p.s,p.x)>.3?1.2:2.2));
+  if(!course.block||p.foot||p.v<4||p.surface==='air'||p.rail)return null;
+  const w=(p.base||0)+p.turn, c=Math.cos(w), n=Math.sin(w), far=Math.min(48,p.v*(course.woods(p.s,p.x)>.3?1.2:2.2));
   for(let u=2.5;u<far;u+=1.3){const o=course.block(p.s+c*u,p.x+n*u);if(!o)continue;const a=o.s-p.s, b=o.x-p.x, off=b*c-a*n, on=a*c+b*n;if(on>1.5&&Math.abs(off)<.75+o.r)return {what:o.r>.5?'Lift tower':'Tree',s:o.s,x:o.x,far:on,go:off>0?-1:1};}
   return null;
 }
