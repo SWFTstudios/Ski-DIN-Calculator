@@ -5,6 +5,7 @@ import { makeFirs, noise, snowMaterials, trailPoles } from './mountain.js';
 import { cover } from './powder.js';
 import { drawJib } from './jibs.js';
 import { CELL, PAD } from './roam.js';
+import { makeVillages } from './villageview.js';
 const FINE = 48, MID = 192, NEAR = 70, PARTS = MID / FINE; // metres: the side of each kind of square, and how far fine snow reaches
 const INK = { green: '#1c9a55', blue: '#1f63e0', black: '#1b1f2a', double: '#1b1f2a' };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
@@ -90,8 +91,7 @@ export function makeRoam(course) {
     for (const k of [-.9, .9]) box(.09, 2.3, .09, wood_, k, 1.1, 0, g); box(2.3, 1.1, .08, wood_, 0, 1.9, 0, g); const b = board(t.title.toUpperCase(), t.kind === 'park' ? '#e07a12' : INK[t.level] || INK.blue, 2.2, 1, t.level === 'double' ? '◆◆ Experts only' : t.kind === 'glade' ? 'Through the trees' : t.level === 'black' ? '◆ Advanced' : ''); b.position.set(0, 1.9, -.07); g.add(b); return g; } })),
   ...lines.flatMap(l => [0, 1].map(top => ({ s: (top ? l.top.at(-1) : l.top[0]).z, x: (top ? l.top.at(-1) : l.top[0]).x, far: 700, make() {
     const g = new THREE.Group(), c = Math.cos(l.way), e = Math.sin(l.way), k = top ? 2 : -7, w = top ? 11 : 0, s = this.s + c * k - e * w, x = this.x + e * k + c * w;/* beside the top, not where riders step off */ g.position.set(x, course.ground(s, x), s); g.rotation.y = l.way; hut(g, 5.4, 4, 4.4, M(top ? '#8a2f22' : '#4d5b70')); const b = board(l.name.toUpperCase(), '#173a8f', 5, 1, top ? '' : 'Stop here to ride up'); b.position.set(0, 2.7, -2.25); g.add(b); const b2 = b.clone(); b2.rotation.y = 0; b2.position.z = 2.25; g.add(b2); return g; } })))];
-  { const l = lines.reduce((a, b) => b.top[0].y < a.top[0].y ? b : a); // the village stands below the lowest big lift
-    props.push({ s: l.top[0].z, x: l.top[0].x, far: 950, make() { const g = new THREE.Group(), s = this.s + 52, x = this.x; g.position.set(x, course.ground(s, x), s); hut(g, 30, 9, 13, wood_); const glass = M('#ffdc94', { emissive: '#ffb347', emissiveIntensity: .55 }); for (let i = 0; i < 7; i++) for (const y of [2, 5.4]) box(2.5, 1.6, .12, glass, -12 + i * 4, y, -6.55, g); const b = board(course.decor.lodge + ' BASE', '#1c2433', 11, 1.4); b.position.set(0, 7.5, -6.7); g.add(b); return g; } }); }
+  const town = makeVillages(course.village, { ground: top }); all.add(town.group);
 
   /* Poles down both edges of every trail in its color, the ones near you. None where another trail crosses, so the way across stays open. */
   const edges = course.trails.filter(t => t.title).flatMap(t => { const out = []; for (let i = 3; i < t.p.length - 1; i += 3) for (const k of [-1, 1]) {
@@ -129,7 +129,7 @@ export function makeRoam(course) {
   }
   const move = () => { const p = course.here(); here = { s: p.s, x: p.x }; };
   return { group: all, ground: top, see, night: false, hall: false, lamp: () => null,
-    build() { move(); refresh(200); stake(); },
-    update(s, dt) { move(); stake(); clock += dt; if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
-    dispose() { all.removeFromParent(); all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.sign?.dispose(); }); } };
+    build() { move(); town.update(here.s, here.x); refresh(200); stake(); },
+    update(s, dt) { move(); stake(); clock += dt; town.update(here.s, here.x, dt, 2); if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
+    dispose() { town.dispose(); all.removeFromParent(); all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.sign?.dispose(); }); } };
 }
