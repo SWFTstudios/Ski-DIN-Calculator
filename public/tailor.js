@@ -2,6 +2,7 @@
    in a deep crouch, and the rider's knees, elbows and back slide between the two. Sizes are in body heights. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { fetchFace } from './face.js';
+import { fetchHands } from './gloves.js';
 import { fetchFabrics } from './stuff.js';
 const TYPE = { int16: Int16Array, uint16: Uint16Array, int8: Int8Array, uint8: Uint8Array }, rack = new Map();
 export const LOWS = { wide: 'wide' };
@@ -19,7 +20,7 @@ export function unpack(name, buffer) {
 }
 const get = async (url, as) => { const r = await fetch(url); if (!r.ok) throw Error('No ' + url); return r[as](); }, prints = new Map();
 // Names of shapes and stitching: with none, everything. The rider's own come first, so the first visit never waits for the whole wardrobe.
-export const fetchCloth = (names = [...SHAPES, ...PICTURES], base = '/cloth/') => Promise.all([fetchFace(base).catch(e => console.warn(e)), rack.has('body') || get(base + 'body.cloth', 'arrayBuffer').then(b => unpack('body', b)).catch(e => console.warn(e)), ...SHAPES.filter(n => names.includes(n) && !rack.has(n)).map(async n => unpack(n, await get(base + n + '.cloth', 'arrayBuffer'))), ...PICTURES.filter(n => names.includes(n) && !prints.has(n)).map(async n => prints.set(n, unfold(await createImageBitmap(await get(base + n + '.webp', 'blob')))))]).then(r => { fetchFabrics(); return r; }); // the fabric scans come after, so they never hold up the start
+export const fetchCloth = (names = [...SHAPES, ...PICTURES], base = '/cloth/') => Promise.all([fetchFace(base).catch(e => console.warn(e)), fetchHands(base).catch(e => console.warn(e)), rack.has('body') || get(base + 'body.cloth', 'arrayBuffer').then(b => unpack('body', b)).catch(e => console.warn(e)), ...SHAPES.filter(n => names.includes(n) && !rack.has(n)).map(async n => unpack(n, await get(base + n + '.cloth', 'arrayBuffer'))), ...PICTURES.filter(n => names.includes(n) && !prints.has(n)).map(async n => prints.set(n, unfold(await createImageBitmap(await get(base + n + '.webp', 'blob')))))]).then(r => { fetchFabrics(); return r; }); // the fabric scans come after, so they never hold up the start
 export const SHAPES = ['baggy', 'wide', 'shell', 'jacket', 'hoodie', 'puffer', 'shirt', 'tee'], PICTURES = ['baggy', 'wide', 'shell', 'zipup', 'anorak', 'fleece', 'hoodie', 'puffer', 'flannel', 'tee'];
 // The picture file holds four grey ones side by side, which stay sharp when squeezed. Here they become the four channels of one texture.
 function unfold(img) {
