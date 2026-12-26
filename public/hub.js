@@ -24,7 +24,7 @@ const mine = (g, ...k) => k.some(x => g.mine?.[x]);
 const LOCAL = ['tab', 'tricks', 'goal', 'age']; // stays out of the account. Age is only for the binding setting
 const ACCOUNT = makeAccount({
   esc, data: () => ({ p: JSON.parse(JSON.stringify(S)), g: Object.fromEntries(Object.entries(gear()).filter(([k]) => !LOCAL.includes(k))) }), blank: () => ({ p: structuredClone(BLANK), g: {} }),
-  apply(d) { const g = gear(); S = loadProfile(d.p); keep(); try { localStorage.setItem(GEARKEY, JSON.stringify({ ...Object.fromEntries(LOCAL.filter(k => k in g).map(k => [k, g[k]])), ...d.g })); } catch {} redrawAll(); },
+  apply(d) { const g = gear(); S = loadProfile(d.p); SPEED.use(S.speed); HUD.signs(S.signs); keep(); try { localStorage.setItem(GEARKEY, JSON.stringify({ ...Object.fromEntries(LOCAL.filter(k => k in g).map(k => [k, g[k]])), ...d.g })); } catch {} redrawAll(); },
   redraw: () => redrawAll(), sheet: h => openSheet(h), close: () => shut(), home: () => { if (!S.ready && S.intro) editSheet(); }, signedIn: () => { if (!S.intro) { S.intro = true; save(); } if (location.hash === '#me') route(); else location.hash = 'me'; if (!S.ready) editSheet(); },
   claim: async (from, to) => { SCAN.claim(from, to); await CLIPS.claim(from, to); clips.forEach(c => { if ((c.owner || '') === from) c.owner = to; }); }, cloud: () => CLOUD.refresh(), safety: () => SAFETY.banner(), wipe: () => [KEY, GEARKEY].forEach(k => localStorage.removeItem(k))
 });
@@ -324,7 +324,7 @@ function drawRide(){
   $('v-ride').dataset.pad=S.padSize==='large'?'large':S.padSize==='small'?'small':'normal';
   $('v-ride').classList.toggle('mirror',!!S.mirror);document.body.classList.toggle('simple',!!S.simple);
   $('v-ride').classList.toggle('paused',paused);
-  $('pause').textContent=paused?'Ride':'Ⅱ';
+  $('pause').textContent=paused?'Ride':'Ⅱ';HUD.paused(paused);
   $('pause').setAttribute('aria-label',paused?'Resume ride':'Pause ride');
   if(W && $('dial').dataset.v!==S.sport){$('dial').dataset.v=S.sport;$('dial').innerHTML=W.dial(S.sport==='board').map((n,i)=>`<b style="--a:${i*45}deg">${n}</b>`).join('');}
   drawName();
@@ -332,11 +332,10 @@ function drawRide(){
 }
 // How far you pull the stick down picks one of these: what skiers call it, then snowboarders.
 const STOPS={check:['Speed check','Speed check'],pizza:['Pizza stop','Heel slide'],hockey:['Hockey stop','Hard stop'],skid:['Skidding','Skidding']};
+const HUD=makeRideHud({esc});HUD.signs(S.signs);SPEED.use(S.speed);
 function hud(p){
   const on=p.rail||p.float&&p.railFlight?.rail, air=p.surface==='air'&&!p.float, rail=!!on, view=$('v-ride');
   const put=(id,text)=>{if($(id).textContent!==text) $(id).textContent=text;};
-  put('velocity',String(Math.round(p.v*3.6)).padStart(2,'0'));
-  put('points',String(p.points).padStart(4,'0'));
   const angle=Math.round((p.yaw-p.startYaw)*180/Math.PI);
   const lean=Math.abs(p.pitch)>Math.PI*.55?(p.pitch<0?'Backflip ':'Front flip '):p.lean<-.45?'Cork ':p.lean>.45?'Bio ':'';
   // A lip or a rail in reach lights up the pop pad. On a lip, the last fifth of a second is the sweet spot.
@@ -344,6 +343,7 @@ function hud(p){
   const ready=p.nextRail&&p.level!=='advanced'&&p.v>.3&&(p.level==='beginner'||Math.abs(side)<1.25);
   const end=rail?on.s+on.off-p.s:0;
   const exit=rail&&end<p.v*.39;
+  HUD.tick(p,end);
   const centered=ready&&p.nextRail.ramp&&Math.abs(side)<p.nextRail.w/2+.08&&p.s<=p.nextRail.s+p.nextRail.on;
   const now=exit||!!ready||lip!==null&&lip<.24;
   const loaded=Math.abs(p.press)>.4?(p.press>0?'Nose':'Tail'):'';
@@ -355,7 +355,7 @@ function hud(p){
   put('surface',paused?'Paused':rail?status:centered?'Ride on or pop':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
   recording(p);
   // The trail you came onto is already the top line, so it isn't said twice.
-  put('called',p.ttl>0&&!(trailKey&&W.atlas().course.trails?.some(t=>t.title===p.msg))?p.msg:'');
+  put('called',p.ttl>0&&!HUD.says(p.msg)&&!(trailKey&&W.atlas().course.trails?.some(t=>t.title===p.msg))?p.msg:'');
   const rep=p.review;
   put('repReadout',rep&&p.reviewTime>0&&!air&&!rail?
     (rep.miss?'Miss · ':'')+(rep.center===null?'':rep.center+'% centered · ')+rep.error+'° off · '+rep.hit.toFixed(1)+' m/s impact':'');
@@ -398,7 +398,7 @@ let kitKey='', moreMoves=false; // the bar holds four buttons: hopping, sitting 
 function drawKit(p){
   if(!p.foot)moreMoves=false;
   const near=p.foot&&!p.haul&&Math.hypot(p.s-p.kit.s,p.x-p.kit.x)<=W.reach, b=p.board, gear=b?'board':'skis';
-  const rows=paused||SCHOOL.busy||p.fix||p.down||p.done&&!p.foot||PARTY.on?[]:p.tumble?[]:p.seated?[['sit','Stand up']]:p.crawling?[['crawl','Stand up']]:p.foot&&moreMoves?[['hop','Hop'],['sit','Sit'],...p.haul?[]:[['crawl','Crawl']],['more','Back']]:p.foot?[['jog',p.jog?'Walk':'Run'],...p.haul?[['haul','Put down '+gear],['bindings',b?'Strap in':'Click in']]:near?[['haul','Carry '+gear],['bindings',b?'Strap in':'Click in']]:[],['more','Moves']]:p.surface==='snow'&&p.v<.6?[['bindings',b?'Unstrap':'Unclip skis'],['sit','Sit']]:[];
+  const rows=paused||SCHOOL.busy||p.fix||p.down||p.done&&!p.foot||PARTY.on?[]:p.tumble?[]:p.seated?[['sit','Stand up']]:p.crawling?[['crawl','Stand up']]:p.foot&&moreMoves?[['hop','Hop'],['sit','Sit'],...p.haul?[]:[['crawl','Crawl']],['more','Back']]:p.foot?[['jog',p.jog?'Walk':'Run'],...p.haul?[['haul','Put down '+gear],['bindings',b?'Strap in':'Click in']]:near?[['haul','Carry '+gear],['bindings',b?'Strap in':'Click in']]:[],['more','Moves']]:p.surface==='snow'&&p.v<.6&&!(byKeys()&&names().bindings&&names().rodeoL)/* the key bar says both */?[['bindings',b?'Unstrap':'Unclip skis'],['sit','Sit']]:[];
   const key=JSON.stringify(rows);if(key===kitKey)return;kitKey=key;
   $('kitBar').innerHTML=rows.map(([k,n])=>`<button data-do="${k}">${n}</button>`).join('');
 }
@@ -457,7 +457,7 @@ function parkReview(p){
     falls:p.stats.falls,rails:p.stats.rails,tricks:p.stats.tricks};
   const pick=(id,title,values)=>`<label>${title}<select id="${id}">${values.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`;
   openSheet(`<div class="rideSettings"><div class="brand"><h2>Review this run</h2><button data-shut>Done</button></div>
-    <p>${esc(W.runs()[course])} · ${esc(summary.start)} · ${summary.topKmh} km/h peak</p>
+    <p>${esc(W.runs()[course])} · ${esc(summary.start)} · ${SPEED.text(p.stats.top)} peak</p>
     ${pick('rpFeature','Section',['Whole run',...new Set(names)])}
     ${pick('rpExperience','Have you ridden here?',['Yes','No'])}
     ${pick('rpSpeed','Speed',['Unsure','Too slow','Feels right','Too fast'])}
@@ -497,7 +497,7 @@ function nextRuns(p){
 }
 const nextName=id=>{const [m,t]=COURSE.RUNS[id].name.split(' · '), f=COURSE.RUNS[id].finish;return `<b>${esc(t||m)}</b><small>${COURSE.mountainOf(W.currentRun())?'':esc(m.replace(' by night',''))+' · '}${f<1000?Math.round(f)+' m':(f/1000).toFixed(1)+' km'}</small>`;};
 function drawFinish(p){
-  const s=p.stats, rows=[['Points',p.points],['Time',Math.floor(p.time/60)+':'+String(Math.floor(p.time%60)).padStart(2,'0')],['Top speed',Math.round(s.top*3.6)+' km/h'],['Longest air',s.air.toFixed(1)+' s'],['Tricks',s.tricks],['Rails',s.rails]];
+  const s=p.stats, rows=[['Points',p.points],['Time',Math.floor(p.time/60)+':'+String(Math.floor(p.time%60)).padStart(2,'0')],['Top speed',SPEED.text(s.top)],['Longest air',s.air.toFixed(1)+' s'],['Tricks',s.tricks],['Rails',s.rails]];
   $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}">${nextName(id)}</button>`).join('')}</div>`:'')(nextRuns(p))}<div class="row">${lastTake?`<button id="rewatch" class="main">Watch and edit</button>${SCHOOL.busy||PARTY.on?'':'<button id="sendLine">Send as a ghost</button>'}`:''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button><button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
   $('ratePark').onclick=()=>parkReview(p);
   if(lastTake){$('rewatch').onclick=()=>watch(lastTake);if($('sendLine'))$('sendLine').onclick=()=>GHOSTS.share(lastTake);}
@@ -544,6 +544,8 @@ const SET={
   pads:v=>{S.pads=v==='1';keep();setKeys(!S.pads);},
   keyLayout:v=>CONTROLS.pick('keyLayout',v),padLayout:v=>CONTROLS.pick('padLayout',v),padDead:v=>CONTROLS.pick('padDead',v),
   cam:v=>setCamera(v),
+  speed:v=>{S.speed=v;save();SPEED.use(v);HUD.unit();$('speedUnit').textContent=SPEED.name;if(W)$('velocity').textContent=String(Math.round(SPEED.of(W.stats().v)));},
+  signs:v=>{S.signs=v;save();HUD.signs(v);},
   mini:v=>{S.mini=v;keep();},marks:v=>{S.marks=v==='1';keep();},
   calm:v=>{S.calm=v==='auto'?undefined:v==='steady';keep();W?.motion(S.calm);},
   clear:v=>{S.clear=v==='1'||undefined;keep();W?.goggles(!S.clear);},
@@ -639,6 +641,8 @@ const MENU={
       <small>${{auto:g?.phone?'Watches how smoothly your phone draws the ride and eases the picture when it has to.':'Fits the picture to your computer and screen, and eases it when the ride stops being smooth. It goes up again while you stand still.',best:g?.phone?'Solid trees, long shadows and glinting snow. Made for strong computers, so it may be slow on a phone.':'Solid trees, long shadows and glinting snow, even if it runs slower.',light:'A plainer picture that runs smoothly. Good for AirPlay, older computers and low battery.'}[S.graphics||'auto']}</small>
       ${g?`<small>Now: ${g.now}${W.fps()?`, ${W.fps()} frames a second`:''}</small>`:''}`;}},
   colors:{title:'Colors',note:()=>S.colors?Object.keys(PALETTES).find(n=>PALETTES[n].join()===S.colors.main+','+S.colors.second)||'Your own':'Lime',html:()=>colorsHtml(),wire:(el,fill)=>wireColors(el,fill)},
+  speed:{title:'Speed and signs',note:()=>SPEED.name,html:()=>`${choice('speed','Show speed in',{kmh:'km/h',mph:'mph'},SPEED.unit)}<small>For the ride, your results, lessons and replays.</small>
+    ${choice('signs','Signs and popups',{bold:'Bold',light:'Light',faint:'Faint'},SIGNS[S.signs]?S.signs:'light')}<small>How strongly they show over the mountain. A tree or lift tower on your line always shows in full.</small>`},
   sound:{title:'Sound',note:()=>VOLUMES[S.sound||'mid'],
     html:()=>`${choice('sound','Slope sounds',VOLUMES,S.sound||'mid')}<small>Playing music in another app? It keeps going, and you hear the slope over it.${phone?' On an iPhone, turn Silent Mode off to hear the slope.':''}</small>
       ${choice('snowSound','Snow sounds like',SNOWS,S.snowSound||'auto')}<small>${SNOWNOTE[S.snowSound||'auto']}</small>`},
@@ -656,7 +660,7 @@ const MENU={
     wire:root=>$('goSpot').onclick=()=>dropIn(root.querySelector('[data-set=spot]').value)},
   match:{title:'Match a trick',note:()=>'2 players',html:()=>'<div id="matchPanel"></div>',wire:()=>drawMatch()},
   help:{title:'How to play',note:()=>'',
-    html:()=>HOW.map(([h,t],i)=>`<details ${i?'':'open'}><summary>${h}</summary><p>${t}</p>${h==='Grabs'&&W?`<table class="grabs"><thead><tr><th>Push</th><th>Grab</th><th>Two taps</th></tr></thead><tbody>${W.grabTable(S.sport==='board').map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:''}</details>`).join('')},
+    html:()=>HOW.map(([h,t],i)=>`<details ${i?'':'open'}><summary>${h}</summary><p>${t.replace('20 km/h',SPEED.text(5.56))}</p>${h==='Grabs'&&W?`<table class="grabs"><thead><tr><th>Push</th><th>Grab</th><th>Two taps</th></tr></thead><tbody>${W.grabTable(S.sport==='board').map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:''}</details>`).join('')},
   screen:{title:'Full screen',note:()=>document.fullscreenElement?'On':'',show:()=>!installed()||FULL.on(),
     html:()=>FULL.can?`<button id="fill" class="main">${FULL.on()?'Leave full screen':'Go full screen'}</button>${desk?'<small>Press Escape to leave it at any time. Your ride carries on.</small>':''}`:`<p>Put the game on your Home Screen and it opens without the browser bars.</p>
       <ol><li>Tap the Share button, the square with an arrow, next to the web address or at the bottom.</li><li>Choose <b>Add to Home Screen</b>. You may need to scroll, or tap <b>More</b>.</li><li>Leave <b>Open as Web App</b> on if you see it, then tap <b>Add</b>.</li></ol>
@@ -670,8 +674,9 @@ function rideOptions(){
   const listed=Object.entries(MENU).filter(([,m])=>!m.show||m.show());
   if(!listed.some(([k])=>k===menuPage))menuPage=SCHOOL.busy?'academy':'mountain';
   openSheet(`<div class="pauseMenu"><div class="menuHead"><button id="menuBack" aria-label="Back to the menu">‹</button><h2><span>Paused</span><span id="menuTitle"></span></h2><button data-shut aria-label="Close the menu and ride">✕</button></div>
-    <div class="menuHome"><div class="two"><button data-shut class="main">Ride</button><button id="goTop">Restart run</button></div>
-    <nav aria-label="Menu">${listed.map(([k,m])=>`<button data-page="${k}"><b>${m.title}</b><small></small></button>`).join('')}</nav>${W?.fps()?`<small id="speed">Running at ${W.fps()} frames a second</small>`:''}</div>
+    <div class="menuHome"><div class="two"><button data-shut class="main">Keep riding</button><button id="goTop">Restart run</button></div>
+    <nav aria-label="Menu">${listed.map(([k,m])=>`<button data-page="${k}"><b>${m.title}</b><small></small></button>`).join('')}</nav>${W?.fps()?`<small id="speed">Running at ${W.fps()} frames a second</small>`:''}
+    <div class="elsewhere"><a href="#tricks" data-leave>Tricks</a><a href="#gear" data-leave>Gear</a><a href="#me" data-leave>Me</a></div></div>
     <div class="menuPage" id="menuPage" tabindex="-1"></div></div>`);
   const root=sheet.firstElementChild, page=$('menuPage');
   const notes=()=>root.querySelectorAll('[data-page]').forEach(b=>{b.lastElementChild.textContent=MENU[b.dataset.page].note();b.setAttribute('aria-current',b.dataset.page===menuPage);});
@@ -989,7 +994,7 @@ const desk=matchMedia('(hover:hover) and (pointer:fine)').matches;
 let typing=false;
 const byKeys=()=>typing&&!PHONE.on;
 function setKeys(on){if(on===typing)return;typing=on;document.body.classList.toggle('keys',on);clearPads();$('keyBar').dataset.v='';}
-function setCamera(v){S.cam=v;keep();W?.view(v);drawKeys();}
+function setCamera(v){S.cam=v;keep();W?.view(v);drawKeys();HUD.camera();}
 /* Action camera settings. The ride waits while the panel is open and goes on when it shuts, unless you had paused it yourself. */
 let camResume=false;
 const camPanel=makeCamPanel($('camPanel'),{get:()=>ACTIONCAM.clean(S.action),set:o=>{S.action=o;keep();W?.action(o);},close:()=>{document.body.classList.remove('filming');drawKeys();if(view==='ride'&&camResume)setPaused(false);}});
@@ -1002,6 +1007,7 @@ $('camSet').innerHTML=SLIDERS;$('camSet').onclick=()=>cameraSettings();
 function drawKeys(){
   $('cycleView').textContent='◉  '+({eye:'POV',near:'Near',mid:'Mid',far:'Far',action:'Action'}[S.cam]||'Mid');
   $('camPick').innerHTML=Object.entries(KEYS.views).map(([v,n],i)=>`<button data-view="${v}" aria-pressed="${(S.cam||'mid')===v}">${keyNames[v]?`<kbd>${esc(keyNames[v])}</kbd>`:''}${n}</button>`).join('')+(S.cam==='action'?`<button data-cam-settings aria-label="Action camera settings" title="Settings${keyNames.lens?` (${esc(keyNames.lens)})`:''}">${SLIDERS}</button>`:'');
+  $('rideHelp').lastElementChild.textContent=names().pause||'Esc';
   $('camSet').hidden=S.cam!=='action';drawPole();
   $('keyBar').dataset.v='';
 }
@@ -1036,7 +1042,7 @@ const doKey={
   jog:()=>{if(paused||!W)return;const p=W.stats();p.jog=!p.jog;p.run=p.jog;},boots:()=>paused||W.boots(),bindings:()=>paused||SCHOOL.busy||W.bindings(),haul:()=>paused||SCHOOL.busy||W.haul(),sit:()=>paused||SCHOOL.busy||W.sit(),crawl:()=>paused||SCHOOL.busy||W.crawl(),hop:()=>paused||SCHOOL.busy||W.hop(),more:()=>{moreMoves=!moreMoves;},
   record:toggleRec,
   sound:()=>{const on=(S.sound||'mid')==='off';SET.sound(on?S.soundOn||'mid':'off');if(W&&!paused)Object.assign(W.stats(),{msg:on?'Slope sounds on':'Slope sounds off',ttl:1.65});},
-  restart:()=>{if(paused)return;clearPads();afresh();},pause:()=>setPaused(!paused),help:()=>keyHelp()
+  restart:()=>{if(paused)return;clearPads();afresh();},pause:()=>paused?setPaused(false):rideOptions(),help:()=>keyHelp()
 };
 /* Simple controls: in the air the steering only spins, holding pop only crouches, and any firm pull down is a proper stop. */
 const drive=(x,y)=>{if(S.simple&&!PARTY.on){const p=W.stats();if(p.foot){}else if(p.surface==='air'||p.rail||p.low&&y<0)y=0;else if(y<-.72)y=-1;}W.drive(x,y);};
@@ -1160,6 +1166,7 @@ let tabbed=false; // only someone moving through the buttons with Tab wants Spac
 addEventListener('keydown',e=>{
   if(e.key==='Tab'&&!(view==='ride'&&!sheet.open&&keyFor.Tab))tabbed=true;
   if(view==='start'&&!e.repeat&&SCHOOL.key(keyFor[e.code])){if(e.code!=='Tab')e.preventDefault();return;}
+  if(view==='ride'&&sheet.open&&!e.repeat&&keyFor[e.code]==='pause'&&e.code!=='Escape'&&sheet.querySelector('.pauseMenu')&&!e.target.closest?.('input,select,textarea,[data-bind]')){e.preventDefault();shut();return;}
   if(view!=='ride'||!W||sheet.open||camPanel.open)return;
   if(PARTY.on){if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&PARTY.press(e,true))e.preventDefault();return;}
   if(e.metaKey||e.ctrlKey||e.altKey){clearPads();return;} // the browser keeps its own shortcuts, and may never send the key-up
@@ -1178,7 +1185,8 @@ addEventListener('keyup',e=>{
   e.preventDefault();if(held&&![...keyDown].some(c=>SETUPS.DO[keyFor[c]]?.[1]===code))keys.lift(code); // two keys can share a job
 });
 addEventListener('pointerdown',e=>{tabbed=false;if(e.pointerType==='touch'&&typing){usePad(false);setKeys(false);}},true);
-$('camPick').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.view)setCamera(b.dataset.view);else cameraSettings();};
+$('camPick').onclick=e=>{const b=e.target.closest('button');if(!b)return;const list=$('camPick'), was=list.classList.contains('open');list.classList.toggle('open',!!b.dataset.view&&!was);b.blur();if(!b.dataset.view)cameraSettings();else if(was&&b.dataset.view!==(S.cam||'mid'))setCamera(b.dataset.view);};
+addEventListener('pointerdown',e=>{if(!e.target.closest?.('#camPick'))$('camPick').classList.remove('open');});
 // Closing a sheet hands focus back to the button that opened it, and Space would open it again instead of popping.
 sheet.addEventListener('close',()=>setTimeout(()=>{tabbed=false;if(view==='ride'&&!sheet.open)document.activeElement?.blur();}));
 // A mouse click shouldn't leave a button holding the keyboard.
