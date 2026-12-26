@@ -1,5 +1,6 @@
 // Accounts: emailed sign-in, saved profiles and the public profile page. Only hashes of tokens and codes are stored.
 import { clips, isRaw, publicClips, removeAll, serve } from './clips.js';
+import { hook, isPro, pay, selling } from './pay.js';
 import { SEEN, appeal, blocks, claimOwner, moderate, queue, report } from './safety.js';
 const MIN = 60e3, DAY = 864e5, LINK_LIFE = 15 * MIN, SESSION_LIFE = 90 * DAY, MAX_BODY = 60000, COOKIE = '__Host-laps';
 const HEAD = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
@@ -14,7 +15,7 @@ const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
 const RESERVED = new Set(['admin', 'administrator', 'support', 'help', 'laps', 'steez', 'official', 'staff', 'moderator', 'security', 'root', 'me', 'api']);
 
 const parse = d => { try { return d ? JSON.parse(d) : null; } catch { return null; } };
-const mine = u => ({ id: u.id, email: u.email, handle: u.handle, public: !!u.public, held: !!u.held, owner: u.role === 'owner', rev: u.rev, data: parse(u.data) });
+const mine = (u, pro) => ({ id: u.id, pro, email: u.email, handle: u.handle, public: !!u.public, held: !!u.held, owner: u.role === 'owner', rev: u.rev, data: parse(u.data) });
 
 // The colours and clothes of a rider someone else sent, with everything else dropped.
 export function publicLook(p) {
@@ -80,11 +81,12 @@ async function verify(env, body, now) {
   await db.prepare('INSERT INTO users (id, email, created) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING').bind(random(12), row.email, now).run();
   const user = await db.prepare('SELECT * FROM users WHERE email = ?').bind(row.email).first(), s = random(32);
   await db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').bind(await sha(s), user.id, now + SESSION_LIFE).run();
-  return json({ user: mine(user) }, 200, cookie(s, SESSION_LIFE / 1000));
+  return json({ user: mine(user, await isPro(env, user.id)) }, 200, cookie(s, SESSION_LIFE / 1000));
 }
 
 export async function api(req, env) {
   const url = new URL(req.url), path = url.pathname.slice(5), now = Date.now(), db = env.DB, get = req.method === 'GET';
+  if (path === 'pay/hook' && req.method === 'POST') return hook(req, env, now); // Stripe signs these itself
   const raw = (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-laps=([0-9a-f]{64})(?:;|$)/)?.[1], hash = raw && await sha(raw);
   const user = hash && await db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?').bind(hash, now).first();
   if (get && path.startsWith('u/')) { // unknown and private look the same
@@ -107,7 +109,8 @@ export async function api(req, env) {
     if (path === 'login') return login(env, url, body, now); if (path === 'verify') return verify(env, body, now);
     const l = await db.prepare('SELECT email FROM logins WHERE token_hash = ? AND expires > ?').bind(await sha(String(body.token)), now).first(); return l ? json(l) : fail('expired', 401);
   }
-  if (get && path === 'me') return json({ user: user ? mine(user) : null });
+  if (path.startsWith('pay/')) return (await env.LIMIT.limit({ key: `pay:${req.headers.get('cf-connecting-ip')}` })).success ? pay(req, env, path, user, body, now, url.origin) : fail('slow', 429);
+  if (get && path === 'me') return json({ user: user ? mine(user, await isPro(env, user.id)) : null, pay: selling(env) });
   if (get && path.startsWith('clip/')) return serve(req, env, path, user);
   if (!user) return fail('signed_out', 401);
   if (path === 'clips' || path === 'projects' || path.startsWith('clips/')) return clips(req, env, path, user, body, now);
