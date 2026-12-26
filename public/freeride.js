@@ -932,7 +932,7 @@ function down(p,course,dt,oldX,oldS){
   if(fell)tumbling(p,course,dt);else posture(p,dt);
   const limp=p.sim&&!p.rise, now=[p.s,p.x], c=1/Math.hypot(1,p.grade), was=p.x;
   if(limp){p.s=clamp(p.s,-40,course.length);tickSale(p);}else{p.s=Math.min(course.length,p.s+p.v*c*Math.cos(going(p))*dt);p.x+=p.v*c*Math.sin(going(p))*dt;}
-  if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was);
+  if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was,p.y);
   const h=(s,x)=>course.height(s,x), n=.25;
   if(!limp){const t=p.turn;guardEdges(p,course,oldX,oldS);p.turn=t;p.y=h(p.s,p.x);}else placed(p,course,now,h(p.s,p.x));
   p.grade=(h(p.s+n*Math.cos(p.base),p.x+n*Math.sin(p.base))-h(p.s-n*Math.cos(p.base),p.x-n*Math.sin(p.base)))/n/2;
@@ -1023,7 +1023,7 @@ function walk(p,course,dt){
   p.v=follow(p.v,size>.05?pace*size:0,9,dt);
   p.stride+=dt*beat*Math.min(1,p.v/pace);
   const was=p.x;p.s=clamp(p.s+p.v*cs*dt,0,Math.min(course.length,course.decor?.indoor||course.open?1e9:course.finish+84));p.x+=p.v*sn*dt;
-  if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was);
+  if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was,p.y);
   if(course.block){const t=p.turn;crash(p,course);p.turn=t;}
   for(const o of p.others||[]){const a=p.s-o.s,b=p.x-o.x,far=Math.hypot(a,b);if(far<.75&&far>.01&&o.surface!=='air'){p.s=o.s+a/far*.75;p.x=o.x+b/far*.75;}} // step round people
   p.y=course.height(p.s,p.x);p.yaw=p.turn;p.grade=g;p.vy=0;p.load=1;p.lie=0;p.pitch=0;
@@ -1160,7 +1160,7 @@ function tick(p,course,dt,board,poles){
     p.y+=p.vy*dt+G*dt*dt/2;
     p.s+=p.v*Math.cos(going(p))*dt;p.x+=p.v*Math.sin(going(p))*dt;
     guide(p,course,dt);
-    if(course.decor?.indoor)p.x=course.room(p.s,p.x,side); // the walls are there in the air too
+    if(course.decor?.indoor||course.city)p.x=course.room(p.s,p.x,side,p.y); // the walls are there in the air too
     else if(course.open)hem(p,course,dt);
     if(course.block&&crash(p,course))return;
     if(!p.slip)for(const f of steels(p,course)){
@@ -1265,7 +1265,7 @@ function tick(p,course,dt,board,poles){
     pump(p,dt,poles&&!board);
     const vh=p.v*c, cs=Math.cos(going(p)), sn=Math.sin(going(p));
     const was=p.x;p.s+=vh*cs*dt;p.x+=vh*sn*dt;
-    const room=course.open?p.x:course.room(p.s,p.x,was);
+    const room=course.open?p.x:course.room(p.s,p.x,was,p.y);
     if(room!==p.x){if((p.x-room)*p.turn>0)p.turn*=p.own?.985:.92;p.x=room;p.v*=1-dt*.8;}
     if(p.s>course.length){p.s=course.length;p.v=0;}
     if(course.open)hem(p,course,dt);

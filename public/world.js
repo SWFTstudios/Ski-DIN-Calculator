@@ -11,6 +11,7 @@ import {makeCrew,CREW as POSTED} from './crew.js';
 const CREW=[...POSTED,'follow'];
 import {makeSplit} from './split.js';
 import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt,mountainOf} from './course.js';
+import {spotAt} from './city.js';
 import {begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
 import {atBase,newDay,placeOf,wanted} from './population.js';
 import {makeCrowdView} from './crowdview.js';
@@ -164,10 +165,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   let night = 0, aired = ''; const flakes = makeSnowfall(scene), hue = new THREE.Color();
   const wallClock = () => reel ? (reelAir?.at || 0) + reel.t : Date.now() / 1000;
   function sky() {
-    const ride = mode === 'ride', a = ride ? sked() : CLEAR, hall = ride && !!mountain.hall, on = ride && mountain.night, key = [a.time, a.sky, on, hall, ride, mountain.see].join();
+    const ride = mode === 'ride', a = ride ? sked() : CLEAR, hall = ride && !!mountain.hall, on = ride && mountain.night, key = [a.time, a.sky, on, hall, ride, mountain.see, where].join();
     if (key === aired && a.sky !== 'change') return; const fresh = key !== aired; aired = key; night = on;
     // Daylight on a floodlit trail that nobody has asked to be anything else is still its own night.
-    const o = now_ = airAt({ time: on ? 'night' : a.time === 'own' || a.time === 'night' ? 'day' : a.time, sky: hall ? 'blue' : a.sky }, wallClock(), ride ? mountain.see : 620);
+    const o = now_ = airAt({ time: on ? 'night' : a.time === 'own' || a.time === 'night' ? ride && course.decor.time || 'day' : a.time, sky: hall ? 'blue' : a.sky }, wallClock(), ride ? mountain.see : 620);
     if (fresh) SUN.set(...o.sun).normalize();
     scene.userData.night = !!on || o.cover > .5; light.air(o, hall, o.see); far.air(o, on, ride && mountain.north, ride && !on); far.visible = !hall;
     // Powder, spray and tracks are not lit by the lamps, so they get the light of the hour here.
@@ -532,7 +533,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // The stage and the fires of the nearest village, on the side you really have them.
     const town=nearest(villageOf(course),p.s,p.x), way=p.turn+(course.open?p.base||0:0), from=(o,reach)=>{const a=o.s-p.s,b=o.x-p.x,d=Math.hypot(a,b),r=b*Math.cos(way)-a*Math.sin(way);return {near:Math.max(0,1-d/reach)**2,pan:-r/(d+3)};}, sounds=(kind,reach)=>town?.far<300?loudest(town.base.pieces.filter(o=>o.kind===kind).map(o=>from(o,reach))):null;
     hear(p,{rate:slowed,party:partyOn?sounds('stage',150):null,fire:sounds('fire',13),cut:!!f?.cut||turned,indoor,inside,storm:indoor||!now_?0:now_.wind-1,down:p.s/course.finish,off:Math.abs(p.x)-half,soft:course.snow(p.s,p.x),
-      lift:indoor||p.s>course.finish+14?null:pass(6+Math.round((p.s-6)/56)*56,-half-9.5,48),
+      lift:indoor||course.city||p.s>course.finish+14?null:pass(6+Math.round((p.s-6)/56)*56,-half-9.5,48),
       gun:loudest(course.decor.guns.map(s=>pass(s,course.half(s)+3.2,34))),
       other:loudest([...bots,...friends.values()].filter(b=>b.r?.root.visible&&b.p.surface==='snow'&&b.p.v>1).map(b=>{const o=pass(b.p.s,b.p.x,22);o.near*=Math.min(1,b.p.v/12)*(.5+Math.abs(b.p.edge)+b.p.brake);return o;}))});
   }
@@ -798,7 +799,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       this.resetRun('',0,false,undefined,true); return where;
     },
     // The run you picked. Turning off on the way down doesn't change it, and you start on it again.
-    currentRun(){return rootOf(where);}, lanes(){return wayOf(where).lanes||[];},
+    currentRun(){return rootOf(where);}, lanes(){return wayOf(where).lanes||[];}, streetSpots(){return course.open?[]:course.spots||[];},
     // The turn-off coming up: which trail, which side, and whether you are taking it. `takeTurn` takes it, or not after all.
     turnOff(){const t=turn;if(t?.lift)return {title:t.title,lift:true,level:t.level,side:1,on:boarding>0,going:boarding>0,left:0};return t&&t.made&&t.near?{title:t.title,level:t.level,side:t.side,on:!!t.on,going:!!t.going,left:Math.max(0,Math.round(t.at-P.s))}:null;},
     takeTurn(){if(turn?.lift){boarding=.45;return;}if(turn)turn.wanted=turn.wanted?0:1;},
@@ -810,10 +811,11 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(course.open){gate=false;endTape();put(name&&course.spots.find(o=>o.id===name||o.name===name)||course.spots.includes(stood)&&stood||course.start);if(sw)P.heading=P.yaw=Math.PI;split.line();this.ride();return;}
       if(course.decor.indoor&&!name)indoorLane=lane;
       const f=name&&course.features.find(f=>f.name===name), clear=f?Math.max(6,...course.features.filter(o=>o.kind!=='roller'&&o.s<f.s&&Math.abs(o.x-f.x)<(o.width||o.w)/2+2).map(o=>o.s+o.end+1)):0, // never on top of the feature before it
-        s=f?Math.max(clear,f.s-(f.kind==='rail'?26:f.kind==='banks'?7:42)):4;
-      gate=false;endTape();Object.assign(P,spawn(course,s,f?f.x-side*1.1:course.decor.indoor?lane:0));
-      P.startLine=f?f.name:course.decor.indoor?laneName(lane):'Course';
+        o=!f&&course.spots?.find(o=>o.name===name), s=f?Math.max(clear,f.s-(f.kind==='rail'?26:f.kind==='banks'?7:42)):o?o.s:4;
+      gate=false;endTape();Object.assign(P,spawn(course,s,f?f.x-side*1.1:o?o.x:course.decor.indoor?lane:0));
+      P.startLine=f?f.name:o?o.name:course.decor.indoor?laneName(lane):'Course';
       if(f){P.v=f.kind==='rail'?9:f.kind==='pipe'?11:f.kind==='banks'?6:14;P.going=true;}
+      if(o){P.v=o.v;P.going=true;}
       P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       scatter();
       mountain.build(P.s-60,P.s+130);
@@ -821,9 +823,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       this.ride();
     },
     // Your marker. `spotHere` is where it would go now, `setSpot` puts it there and `toSpot` takes you back to it.
-    get marked(){return !!marker.at;}, spotHere:()=>gate?null:marker.here(), setSpot(spot){return !gate&&marker.set(spot);},
+    get marked(){return !!marker.at||!!spotAt(!course.open&&course.spots,P.s);}, get flagged(){return !!marker.at;}, spotHere:()=>gate?null:marker.here(), setSpot(spot){return !gate&&marker.set(spot);},
     toSpot(){
-      const at=marker.at;if(!at||gate)return false;
+      const at=marker.at;if(gate)return false;if(!at){const o=spotAt(!course.open&&course.spots,P.s);if(!o)return false;this.resetRun(o.name,0,false,undefined,true);return true;} // in the city every spot is a marker already
       endTape();if(at.run!==where)goMountain(at.run,at.course);turn=null;turns=turnsOf(where);
       Object.assign(P,spawn(course,at.s,at.x));rewind(P,at,course);
       wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;

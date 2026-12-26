@@ -9,7 +9,7 @@ const corners=w=>[[1,1],[1,-1],[-1,1],[-1,-1]].map(([p,q])=>{const z=p*w.d/2,y=q
 const seen=new Map();for(const [id,r] of Object.entries(RUNS)){const k=r.open?id:r.decor.indoor?'hall':r.decor.lodge;if(!seen.has(k))seen.set(k,{r,c:makeCourse({...r,id})});}
 const DO=['sit','eat','stand','warm','dance','dj','serve','queue','rack','door'];
 test('Every mountain outside has somewhere to go at the bottom, and the hall has its own',()=>{
-  for(const [k,{r,c}] of seen){const v=villageOf(c);if(r.decor.indoor){assert.equal(v,null,k);continue;}
+  for(const [k,{r,c}] of seen){const v=villageOf(c);if(r.decor.indoor||r.decor.city){assert.equal(v,null,k);continue;}
     assert.ok(v?.bases.length,`${k} has a base`);assert.ok(v.bases.some(b=>b.spots.length>=8),`${k} has places to sit and stand`);assert.equal(villageOf(c),v,'worked out once');}
 });
 test('Places for people are open ground, apart from each other, and told in the agreed way',()=>{

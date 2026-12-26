@@ -631,6 +631,7 @@ const MENU={
   mountain:{title:'Mountain',show:()=>!SCHOOL.busy,note:()=>W?.runs()[W.currentRun()]||'',
     html:()=>`${W?runs()+roaming():''}<p class="msg" id="runMsg" role="alert"></p>${W&&looking?'<div id="trailMap"></div>':''}<small>${esc(W?.credit())}</small>
       ${W?.lanes().length?`<div id="indoorLines"><div class="row">${W.lanes().map(([n,x])=>`<button data-lane="${x}">${esc(n)}</button>`).join('')}</div></div>`:''}
+      ${W?.streetSpots().length?`<h4>Street spots</h4><div class="row" style="display:grid;grid-template-columns:1fr 1fr">${W.streetSpots().map(o=>`<button data-street="${esc(o.name)}" title="${esc(o.sub)}">${esc(o.name)}</button>`).join('')}</div><small>${esc('Each starts on its own run-in. While you ride, Go back takes you to the run-in of the spot you are at.')}</small>`:''}
       ${W&&COURSE.mountainOf(W.currentRun())&&!PARTY.on?choice('mini','Small map while you ride',{on:'Map and trail signs',map:'Map only',off:'Off'},S.mini||'on'):''}
       ${PARTY.on?'':choice('crowd','Other riders on the hill',{real:'Like real life',busy:'Busy',few:'A few',off:'Nobody'},S.crowd||'real')+'<small>Like real life follows how many people each resort really sees: more on easy trails and near the base, hardly anyone far from the lifts. They stay away while you ride with friends or a ghost.</small>'}
       ${PARTY.on?'':choice('marks','Markers on jumps, rails and trees',{1:'On',0:'Off'},+(S.marks!==false))}
@@ -639,6 +640,7 @@ const MENU={
       root.querySelector('[data-roam]')?.addEventListener('click',e=>change('run',e.currentTarget.dataset.roam));
       const spot=root.querySelector('[data-spot]');if(spot)spot.onchange=()=>{if(spot.value)dropIn(spot.value);};
       root.querySelectorAll('[data-lane]').forEach(b=>b.onclick=()=>{goOn=true;W.resetRun('',0,false,+b.dataset.lane);shut();});
+      root.querySelectorAll('[data-street]').forEach(b=>b.onclick=()=>dropIn(b.dataset.street));
       const map=$('trailMap');if(map)import('./trailmap.js').then(m=>{if(map.isConnected){
         const r=COURSE.mountainOf(W.currentRun())===looking&&W.roam();
         return m.drawMap(map,W.currentRun(),id=>r?dropIn(id):change('run',id),looking,r);

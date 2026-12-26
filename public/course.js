@@ -8,6 +8,7 @@ import {JOINS as OLD_JOINS,SKIP as OLD_SKIP} from './joins.js';
 import {FORKS} from './forks.js';
 import {RESORTS} from './resorts.js';
 import {openCourse,roll} from './roam.js';
+import {CITY} from './city.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const rad=Math.PI/180, mix=(a,b,t)=>a+(b-a)*t;
 
@@ -49,9 +50,10 @@ function roller(f){return Object.assign(f,{end:f.long*f.count,shape:d=>d<=0||d>=
 /* Rails and boxes. Steel is straight: it doesn't follow the bumps in the snow under it. `parts` lists its sections, [kind, metres]:
    'down' runs with the hill and 'flat' is truly level, so a down-flat-down climbs away from the snow in the middle and kinks twice.
    `path` instead lists [metres along, height above a straight line down the hill]. Corners are rounded like bent steel.
+   `level` gives [metres along, height above the ground where it starts] in true heights, for steel put up over stairs.
    `ground` says how high the snow is along the middle, once the hill is known. */
 function rail(f){
-  const long=f.parts?f.parts.reduce((n,[,m])=>n+m,0):f.path.at(-1)[0], lip=f.bare?.6:f.ramp||7, on=f.bare||f.ramp?lip:7.5, off=on+long;
+  const long=f.parts?f.parts.reduce((n,[,m])=>n+m,0):(f.path||f.level).at(-1)[0], lip=f.bare?.6:f.ramp||7, on=f.bare||f.ramp?lip:7.5, off=on+long;
   let P=f.path||[[0,f.h||.45],[long,f.h||.45]], from=0, fall=0;
   const raw=d=>{d=Math.max(d,P[0][0]);let i=1;while(i<P.length-1&&d>P[i][0])i++;const [a,b]=[P[i-1],P[i]];return a[1]+(b[1]-a[1])*(d-a[0])/(b[0]-a[0]);};
   const top=d=>{const u=d-on;return (raw(u-.7)+raw(u-.35)+2*raw(u)+raw(u+.35)+raw(u+.7))/6;};
@@ -60,6 +62,7 @@ function rail(f){
     set(ground){
       const y=d=>ground(f.s+d);from=y(on);fall=(y(off)-from)/long;
       if(f.parts){P=[[0,f.h||.45]];for(const [kind,m,more=0] of f.parts){const [d,h]=P.at(-1);P.push([d+m,h+(kind==='flat'?-fall*m:-Math.tan(more*rad)*m)]);}}
+      if(f.level)P=f.level.map(([d,h])=>[d,h-fall*d]);
       // Where the hill bulges up under it, the crew sets the whole thing higher so it never touches the snow.
       let low=1;for(let d=on+1;d<=off;d+=.5)low=Math.min(low,from+fall*(d-on)+top(d)-y(d));
       if(low<.28&&!f.jam)P=P.map(([d,h])=>[d,h+.28-low]);
@@ -210,7 +213,7 @@ export function makeCourse(way){
   return Object.assign(course({features:[...land.features||[],...wild(run.land)],powder:land.powder,width:land.width,...run,land}),{id:run.land});
 }
 const lerp=(t,s)=>{let i=1,j=t.length-1;while(i<j){const m=(i+j)>>1;if(s>t[m][0])i=m+1;else j=m;}const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
-function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],groves=[],length=400,finish=length+1e6}){
+function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],groves=[],length=400,finish=length+1e6}){
   const STEP=.5, from=-60, n=Math.ceil((length+260)/STEP)+1, H=new Float64Array(n), G=new Float64Array(n);
   // Every jump is dug into its own step: the hill itself falls away under the landing, so you meet it at a slant, not flat.
   const steps=features.filter(f=>f.step).map(f=>{const j=jump({...f}), a=f.s+j.knuckle-1, b=f.s+j.end-f.land*.3;return s=>f.step*(ease((s-a)/5)-ease((s-b)/(f.land*.45)));});
@@ -231,7 +234,7 @@ function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughn
   // Below the finish stands the village (village.js), and crews keep that ground level from side to side.
   const plaza=s=>decor?.indoor?0:ease((s-finish-4)/32);
   const bed=(s,x)=>{
-    if(!real)return base(s);
+    if(!real)return base(s);if(real.exact)return real.at(s,0,x);
     const c=centre(s), k=plaza(s), y0=real.at(s,c,x), y=k?y0+(real.at(s,c,0)-y0)*k*.94:y0;let sum=0, all=0;
     for(const f of list){
       if(f.s-24>s)break;
@@ -254,7 +257,7 @@ function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughn
      and it gets deeper towards the trees. `powder` lists places on the run it leaves alone: [from s, to s, from x, to x, how deep].
      Near a jump or a rail it is always groomed. */
   const snow_=(s,x)=>{
-    if(decor?.indoor)return 0;
+    if(decor?.indoor||decor?.city)return 0;
     let soft=clamp((Math.abs(x)-half(s)+1)/4.5,0,1);
     for(const [a,b,l,r,deep] of powder)if(s>a&&s<b&&x>l&&x<r)soft=Math.max(soft,deep*ease(Math.min((s-a)/10,(b-s)/10))*ease(Math.min(x-l,r-x)/2.5));
     if(s>finish)soft*=1-plaza(s)*(1-ease((Math.abs(x)-58)/12)); // groomed and walked flat between the buildings
@@ -266,7 +269,8 @@ function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughn
   };
   /* How far sideways a rider can go. Outdoors it is a few metres past the edge. Indoors there are walls, and nets nobody rides through:
      `was` is where the rider came from, so a net keeps them on their own side. */
-  const hall=decor?.hall, room=(s,x,was=x)=>{
+  const hall=decor?.hall, room=(s,x,was=x,y)=>{
+    if(real?.room)return real.room(s,x,was,y);
     let b=half(s)+6, a=-b;
     if(hall){
       b=half(s)-.7;a=s<hall.step?hall.left+.7:-b;
@@ -276,7 +280,7 @@ function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughn
   };
   const rails=list.filter(f=>f.kind==='rail');rails.forEach(f=>f.set(s=>bed(s,f.x)));
   const railY=(f,s)=>f.steel(s), grove=groves.length?plant(groves,list):null;
-  return {real:!!real,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,snow:snow_,railY,...grove};
+  return {real:!!real,city:real?.exact?real:null,spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,snow:snow_,railY,...grove};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});
@@ -681,7 +685,7 @@ const ROAM={copper:'coppandysencore',buttermilk:'bttrridgetrail',bigbear:'bigbsu
 const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);return [r.prefix+'roam',{name:r.name+' · Free roam',land:r.prefix+'roam',open:true,start,length:r.size[1],finish:r.size[1]+1e3,
   credit:`Real ground at true height, distance and steepness: ${GROUND[r.ground]} Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own. Not made by or with the resort.`,
   decor:{see:950,title:r.name.toUpperCase(),lodge:r.name.toUpperCase(),signs:[],guns:[],nets:[]}}];};
-export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,academy:ACADEMY,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
+export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,foundry:CITY,academy:ACADEMY,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
 
 /* What you ride: from the top of the trail you pick, on through every trail below it, to the one finish at the foot of the mountain. */
 const LAST=new Map([...SLOPES,...TRAILS,...RESORTS.flatMap(r=>r.trails)].map(t=>[t[0],t]));
