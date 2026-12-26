@@ -113,8 +113,12 @@ function drive(b,course,dt,people){
   p.going=true;const at=lie(b,course);
   if(!at||at.n&&(at.n.edge>45||at.n.i>=at.n.t.p.length-2)||p.s>course.finish-8||course.liftAt?.(p.s,p.x)){b.over+=dt;p.gas=-1;return;}
   b.over=Math.max(0,b.over-dt);b.stood=p.v<.6?b.stood+dt:0;
-  // Come to a stop against the front of a jump, and they shuffle sideways until they are past it.
-  if(b.stood>2.5&&!course.open){const f=course.features.find(f=>f.kind!=='roller'&&f.s+(f.end||0)>p.s&&f.s-p.s<4&&Math.abs(p.x-f.x)<(f.width||f.w)/2+1);if(f){p.x+=(p.x<f.x&&f.x-(f.width||f.w)/2>-at.half+2||f.x+(f.width||f.w)/2>at.half-2?-1:1)*1.3*dt;return;}}
+  // Come to a stop against the front of a jump or a rail, and they shuffle back and sideways until they are past it.
+  if(b.stood>2.5&&!course.open&&p.grade>.05){
+    const h=(x)=>course.height(p.s+.3,x)-course.height(p.s,x);let to=1;for(let d=.5;d<9;d+=.5){const k=[1,-1].find(k=>Math.abs(p.x+k*d)<at.half-1&&h(p.x+k*d)<0);if(k){to=k;break;}}
+    p.x+=to*1.3*dt;p.s-=.5*dt;b.shuffle=1.2;b.side=to;
+  }
+  if((b.shuffle=(b.shuffle||0)-dt)>0){p.x+=b.side*1.3*dt;p.y=course.height(p.s,p.x);return;}
   // Two who ride together: the second keeps a few metres behind the first, and stops when they stop.
   const mate=b.mate&&!b.mate.out&&b.mate.p, by=mate?Math.hypot(mate.s-p.s,mate.x-p.x):99, pair=by<45&&mate, pace=pair?clamp(mate.v+(by-7)*.45,1,k.pace+5):k.pace;
   if(pair&&b.mate.resting>2&&by<12){b.resting=b.mate.resting;return;}
