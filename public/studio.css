@@ -86,6 +86,7 @@ button:disabled:is(#v-replay *){opacity:.4;cursor:default}
 /* The filmer */
 .filmer{display:grid;gap:8px}.filmer .of{display:none;gap:8px}[data-role=who] .of.who,[data-role=jumps] .of.jumps,[data-role=moves] .of.moves{display:grid}
 .filmer .pages{gap:4px}.filmer .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.filmer .pair label{display:grid;gap:3px;font-size:13px;font-weight:600;color:var(--soft)}.filmer .pair select{width:100%;min-width:0;min-height:44px;font-size:14px}
+.phoneCam{display:flex;gap:8px;margin-bottom:8px}.phoneCam label{flex:1 1 0;min-width:0;display:grid;gap:3px;font-size:13px;font-weight:600;color:var(--soft)}.phoneCam select{width:100%;min-width:0;min-height:44px;font-size:14px;padding-inline:6px}
 .filmer .of.moves{grid-template-columns:minmax(120px,38%) 1fr;gap:12px}.filmer .of.moves .stChips{flex-wrap:wrap;margin:0;padding:0;gap:4px}.filmer .of.moves .stChips button{padding:4px 9px;min-height:40px}
 .filmer .moves .slide{grid-template-columns:60px minmax(40px,1fr) 54px}
 #fMap{width:100%;aspect-ratio:1;border-radius:6px;background:var(--pale);touch-action:none;cursor:grab}#fMap path{fill:none;stroke-width:2.500;stroke-linecap:round}#fMap .mine{stroke:var(--soft)}#fMap .theirs{stroke:#1b63d8;stroke-dasharray:3 4}#fMap .see{fill:#1b63d8;opacity:.22}#fMap .you path{fill:var(--ink)}#fMap .cam{fill:#1b63d8;stroke:#fff;stroke-width:2}
@@ -94,7 +95,7 @@ button:disabled:is(#v-replay *){opacity:.4;cursor:default}
 [data-tab=selfie] .of{display:none}[data-page=aim] .of.aim,[data-page=lens] .of.lens,[data-page=views] .of.views,[data-page=moves] .of.moves,[data-page=look] .of.look{display:grid}
 @media(orientation:landscape) and (max-height:560px){[data-tab=selfie] .pages{flex-wrap:nowrap;gap:4px}[data-tab=selfie] .pages button{padding:0 7px;font-size:13px;min-height:36px}}
 [data-tab=selfie] .of{gap:6px}[data-tab=selfie] .of.aim{grid-template-columns:96px 1fr;gap:12px;align-items:center}
-@media(max-width:899px) and (orientation:portrait){body[data-view=replay]:not(.stBig):has(#v-replay[data-tab=camera] .filmer){--desk:calc(430px + var(--foot))}body[data-view=replay]:not(.stBig):has(#v-replay[data-tab=selfie]){--desk:calc(374px + var(--foot))}[data-tab=selfie] :is(.lens,.look) .slide{min-height:31px}[data-tab=selfie] .of.lens{gap:0}[data-tab=selfie] .look .slides{grid-template-columns:1fr auto;gap:12px;align-items:center}[data-tab=selfie] .look .slide{grid-template-columns:auto 1fr 40px}}
+@media(max-width:899px) and (orientation:portrait){body[data-view=replay]:not(.stBig):has(#v-replay[data-tab=camera] .filmer){--desk:calc(430px + var(--foot))}body[data-view=replay]:not(.stBig):has(#v-replay[data-tab=camera] .phoneCam){--desk:calc(374px + var(--foot))}body[data-view=replay]:not(.stBig):has(#v-replay[data-tab=selfie]){--desk:calc(374px + var(--foot))}[data-tab=selfie] :is(.lens,.look) .slide{min-height:31px}[data-tab=selfie] .of.lens{gap:0}[data-tab=selfie] .look .slides{grid-template-columns:1fr auto;gap:12px;align-items:center}[data-tab=selfie] .look .slide{grid-template-columns:auto 1fr 40px}}
 .slides{display:grid;gap:2px;min-width:0}.slide{display:grid;grid-template-columns:104px 1fr 54px;align-items:center;gap:8px;font-size:14px;font-weight:600;min-height:34px}.aim .slide{grid-template-columns:62px 1fr 46px}
 .slide span{color:var(--soft)}.slide input{width:100%;min-width:0;min-height:34px;margin:0;padding:0;border:0;background:none;accent-color:var(--go);touch-action:none}.slide output{text-align:right;font-variant-numeric:tabular-nums}
 .ticks{display:flex;flex-wrap:wrap;gap:4px 14px}.ticks .tick{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:600;min-height:30px}.ticks input{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--go)}
@@ -136,7 +137,7 @@ body.stBig[data-view=replay]{--desk:calc(var(--clip) + 104px + var(--foot))!impo
   .stChips{flex-wrap:wrap;margin-right:0;padding-right:0}.stRowOf{flex-direction:column;align-items:stretch;gap:6px}.stRowOf input{flex:none}
   .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));margin:0;padding:0;overflow:visible}#v-replay .card{width:auto;height:auto;aspect-ratio:3/2}
   :is([data-tab=camera],[data-tab=video])>.stRowOf:first-of-type>span{display:none}
-  .filmer .of.moves{grid-template-columns:1fr}#fMap{max-width:240px;justify-self:center}
+  .phoneCam{display:grid;grid-template-columns:1fr 1fr}.filmer .of.moves{grid-template-columns:1fr}#fMap{max-width:240px;justify-self:center}
   .filmer{padding:12px;border-radius:6px;background:var(--card)}
   body.stBig .stTop{height:auto}
 }
