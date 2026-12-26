@@ -7,7 +7,7 @@ import {TRAILS} from './tremblant.js';
 import * as T from './tremblantmap.js';
 import {RUNS,mountainOf} from './course.js';
 import {RESORTS} from './resorts.js';
-const COLOURS={green:'#1c9a55',blue:'#1f63e0',red:'#dd2c1c',black:'#1b1f2a',free:'#c98a00',park:'#8a3fd0',double:'#1b1f2a'};
+export const COLOURS={green:'#1c9a55',blue:'#1f63e0',red:'#dd2c1c',black:'#1b1f2a',free:'#c98a00',park:'#8a3fd0',double:'#1b1f2a'};
 const esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 const read=list=>list.map(([id,no,title,level,length,fall,top,path,side,kind,,size])=>({id,no,title,level,length,fall,top,side,kind,size,at:path.split(' ').map(p=>p.split(',').map(Number))}));
 // The part of the map that holds these trails, with room around them, never much wider or taller than a phone shows well.
@@ -39,7 +39,7 @@ export async function loadMap(id){
     sides:sides.length>1?{'':'All',...Object.fromEntries(sides.map(s=>[s,s]))}:undefined,levels:{green:'Easy',blue:'Intermediate',black:'Advanced',double:'Experts only ◆◆',park:'Terrain park'}});
 }
 // A point part of the way along a line.
-function along(at,k){
+export function along(at,k){
   const d=at.slice(1).map((p,i)=>Math.hypot(p[0]-at[i][0],p[1]-at[i][1]));let left=d.reduce((a,b)=>a+b)*k;
   for(const [i,n] of d.entries()){if(left<=n)return at[i].map((v,j)=>v+(at[i+1][j]-v)*left/n);left-=n;}return at.at(-1);
 }

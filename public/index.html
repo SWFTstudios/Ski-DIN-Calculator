@@ -25,6 +25,7 @@
 </div>
 <main>
   <section id="v-ride" aria-label="Mountain">
+    <div id="ways" aria-hidden="true" hidden></div><div id="marks" aria-hidden="true" hidden></div>
     <header>
       <button id="exitRide" aria-label="Return to library">‹</button>
       <div class="telemetry"><b id="velocity">00</b><span>km/h</span><i></i><b id="points">0000</b><span>pts</span></div>
@@ -36,6 +37,7 @@
     <div id="camPanel" role="dialog" aria-label="Action camera settings" hidden></div>
     <div id="runInfo"><small id="riderName"></small><strong id="surface">Loading mountain…</strong><p id="called" role="status"></p><div id="repReadout"></div></div>
     <button id="crew" aria-label="Your group" hidden></button><p id="crewSay" role="status"></p><p id="crewCount" role="status" hidden></p>
+    <button id="miniMap" aria-label="Open the trail map" hidden><canvas></canvas></button>
     <button id="turnOff" hidden><b></b><span></span></button>
     <div id="gust" aria-hidden="true"></div>
     <div id="finish" role="status" hidden></div>
@@ -61,7 +63,6 @@
   <section id="v-trick" aria-label="Trick"></section>
   <section id="v-me" aria-label="Me"></section>
   <section id="v-replay" aria-label="Replay and edit"></section>
-  <section id="v-gear" aria-label="Gear"></section>
   <section id="v-u" aria-label="Profile"></section>
 </main>
 <div id="party" hidden><div id="panes"></div><p id="partyCount" role="status" hidden></p><aside id="partyPanel" aria-label="Split screen"></aside></div>

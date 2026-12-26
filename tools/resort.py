@@ -108,7 +108,9 @@ def book(rid, o, box, crs, dem):
     parks, skip, named, links = {neat(p): v for p, v in o.get('parks', {}).items()}, set(o.get('skip', [])), {}, []
     with rasterio.open(dem) as f:
         high = lambda p: float(next(f.sample([p]))[0])
-        for r in overture(rid, 'land_use', 'winter_sports', o['box']):
+        # Parks the map leaves out are drawn by hand in the entry, under `add`.
+        extra = [dict(kind='downhill', name=e['name'], at=e['line'], tags={'piste:difficulty': {v: k for k, v in LEVEL.items() if k in ('easy', 'intermediate', 'advanced', 'expert')}[e['level']]}) for e in o.get('add', [])]; own = {neat(e['name']): e.get('id') for e in o.get('add', [])}
+        for r in overture(rid, 'land_use', 'winter_sports', o['box']) + extra:
             t = r['tags']; p = flat(r['at'])
             if r['kind'] not in ('downhill', 'snow_park') or t.get('area') == 'yes' or t.get('access') == 'no' or not inside(p) or r['name'] in skip: continue
             far = [(float(toward(p, *l).min()), s) for s, l in home]; mid = min((float(toward(p[len(p) // 2:len(p) // 2 + 1], *l)[0]), s) for s, l in home)
@@ -123,9 +125,9 @@ def book(rid, o, box, crs, dem):
             for line in chains(g['segs'], high):
                 if reach(line) < (120 if not kept else 220) or high(line[0]) - high(line[-1]) < 12 or kept and apart(line, kept) < 30: links.append(line); continue
                 kept.append(line); title = n + (f' {len(kept)}' if len(kept) > 1 else '')
-                if parks.get(n) == 'pipe' and reach(line) < 330:  # the map shows only the pipe itself: add a run in and a run out
+                if parks.get(n) == 'pipe' and reach(line) < 330 and n not in own:  # the map shows only the pipe itself: add a run in and a run out
                     on = lambda a, b, m: a + (a - b) / np.hypot(*(a - b)) * m; line = np.vstack((on(line[0], line[min(3, len(line) - 1)], 70), line, on(line[-1], line[max(-4, -len(line))], 120)))
-                slug = o['prefix'] + re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD', title).encode('ascii', 'ignore').decode().lower())[:13]; k = 2; sid = slug
+                slug = own.get(n) or o['prefix'] + re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD', title).encode('ascii', 'ignore').decode().lower())[:13]; k = 2; sid = slug
                 while sid in used: sid = f'{slug}{k}'; k += 1
                 size = parks.get(n, 'M' if g['park'] else ''); used.add(sid); kind = 'pipe' if size == 'pipe' else 'park' if g['park'] else 'glade' if g['tags'].get('gladed') == 'yes' or re.search(r'\bglades?\b|\btrees\b', n, re.I) else 'mogul' if g['tags'].get('piste:grooming') == 'mogul' else ''
                 trails.append(dict(id=sid, title=title, level=level, side=s, kind=kind, size=size, line=line.tolist()))
