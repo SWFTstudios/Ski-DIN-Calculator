@@ -252,17 +252,17 @@ function stance(p,dt){
 }
 /* Holding a press by hand, the way you hold a manual. The sweet spot is a little past half way on the stick. Further out you tip over
    the end, less and you sink back down. Flat snow steadies you. The steeper it gets, the more it wants to throw you. */
-const SWEET=.62, NERVE={beginner:.5,intermediate:.75,advanced:1};
+const SWEET=.62;
 function poise(p,dt){
   const by=p.combo?p.way:Math.sign(p.padPressure||p.pressure), up=by&&p.surface==='snow'&&!p.down&&p.press*by>.45;
   if(!up){p.poise=follow(p.poise,0,9,dt);p.poiseV=0;return;}
   const out=p.combo?Math.max(p.gas*by,Math.abs(p.move)>.35?SWEET*Math.min(1,Math.abs(p.move)):0):clamp(SWEET+.38*p.gas*by,0,1);
-  const hard=clamp((Math.abs(p.grade)-.05)/.25,0,1)*NERVE[p.level], turning=1-.6*Math.min(1,Math.abs(p.pivotRate)/4);
+  const hard=clamp((Math.abs(p.grade)-.05)/.25,0,1), turning=1-.6*Math.min(1,Math.abs(p.pivotRate)/4);
   const shake=hard*(1.1*Math.sin(p.sway*1.7)+.7*Math.sin(p.sway*2.9+1));
   p.poiseV+=dt*((out-SWEET)*7*turning+shake-5*(1-1.25*hard)*p.poise-3.2*p.poiseV);
   p.poise=Math.max(-1,p.poise+p.poiseV*dt);
   if(p.poise<=1)return;
-  if(p.level==='beginner'||p.plain){p.poise=.95;p.poiseV=Math.min(0,p.poiseV);return;}
+  if(p.plain){p.poise=.95;p.poiseV=Math.min(0,p.poiseV);return;}
   // Too far over the end: it digs in and down you go.
   const nose=by>0;
   p.heading+=Math.round(p.pivotTurn/pi)*pi;
@@ -732,7 +732,7 @@ function rotate(p,dt){
   const helped=p.level!=='advanced';
   if(p.slip){p.yaw=follow(p.yaw,Math.round(p.yaw/pi)*pi,9,dt);p.pitch=follow(p.pitch,0,9,dt);return;}
   // Close to the snow and the right way up there is no time for a flip: the stick tips your ends instead, ready to land in a press.
-  const level=wrap(p.pitch,2*pi), low=!p.pipe&&!p.plain&&!p.approach&&p.level!=='beginner'&&p.left<.5&&p.airTime>.15&&Math.abs(level)<.5&&Math.abs(p.flip)<3;
+  const level=wrap(p.pitch,2*pi), low=!p.pipe&&!p.plain&&!p.approach&&p.left<.5&&p.airTime>.15&&Math.abs(level)<.5&&Math.abs(p.flip)<3;
   p.dip=low&&p.dipFree&&Math.abs(p.gas)>.25&&Math.abs(p.move)<.8*Math.abs(p.gas)?Math.sign(p.gas):0;
   if(p.dip){
     p.spin=follow(p.spin,helped?clamp((Math.round((p.yaw-p.turn)/pi)*pi+p.turn-p.yaw)*11,-12,12):0,helped?16:8,dt);p.yaw+=p.spin*dt;
