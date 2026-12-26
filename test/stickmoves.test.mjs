@@ -85,7 +85,7 @@ test('On a keyboard a held key finds the sweet spot, and S then A as you pop is 
   const go=n=>{for(let i=0;i<n;i++){k.step(1/60,p);step(p,c);}};k.press('Space');go(5);k.press('KeyS');go(200);assert.equal(p.stats.falls,0);assert.ok(p.press<-.7);assert.ok(Math.abs(p.balance)<.35);
   const q=start(park),h=lib.makeKeys({drive:(x,y)=>{q.move=x;q.gas=y;},load:(x,y,t)=>loadPad(q,x,y,park,t),release:()=>release(q,park),look(){}});
   h.press('Space');let n=0;for(let i=0;i<900&&!(q.stats.tricks||q.stats.falls);i++){
-    if(q.lipIn!==null&&q.lipIn<.3&&n===0){h.press('KeyS');n=1;}if(q.lipIn!==null&&q.lipIn<.14&&n===1){h.press('KeyA');n=2;}if(n===2&&q.surface==='air'){h.lift('KeyS');h.lift('Space');n=3;}if(n===3&&q.airTime>.5)h.lift('KeyA');
+    if(q.lipIn!==null&&q.lipIn<.3&&n===0){h.press('KeyS');n=1;}if(q.lipIn!==null&&q.lipIn<.14&&n===1){h.press('KeyA');n=2;}if(n===2&&q.lipIn!==null&&q.lipIn<.05){h.lift('Space');n=3;}if(n===3&&q.airTime>.03)h.lift('KeyS');if(n===3&&q.airTime>.5)h.lift('KeyA');
     h.step(1/60,q);step(q,park);}
   assert.match(q.msg,/Left cork/);
 });

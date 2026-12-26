@@ -139,6 +139,7 @@ function guardEdges(p,course,oldX,oldS){
 export const SOON=.3;
 // Letting go this many seconds before the lip is a perfect pop, or still a good one.
 export const PERFECT=.13, GOOD=.26;
+const LATE=.13; // and this long after it, there is still something to push off
 export function loadPad(p,x,y,course,tweak=false){
   if(p.foot||p.fix||p.seated)return;
   const sliding=p.held, far=Math.hypot(x,y);
@@ -152,14 +153,15 @@ export function loadPad(p,x,y,course,tweak=false){
   if(!sliding){
     p.carry=false;p.again=p.airTime-p.liftAt<.38;p.sector=null;p.restFor=0;
     if(p.float)p.buffer=.4; // over a kink, a pop waits for the steel
-    else if(!p.popped && p.airTime<.13 && !p.fromRail){ // a hair late off the lip still helps a little
-      p.popped=true;p.vy+=power(p)*.55;p.carry=true;announce(p,'Late pop');
+    else if(!p.popped && p.airTime<LATE && !p.fromRail){ // a hair late off the lip still helps a little
+      latePop(p);p.carry=true;
     } else if(p.left<SOON && p.airTime>.1 && far<.42)p.buffer=SOON;
   }
   p.held=true;p.hand=x;p.weight=y;
   if(far>.42)aimGrab(p,Math.round(Math.atan2(x,y)/(pi/4)+8)%8,tweak);
   else p.tweak=tweak;
 }
+function latePop(p){p.popped=true;p.vy+=power(p)*.55;announce(p,'Late pop');}
 function crouch(p){p.low=true;p.lowTime=0;p.noseReady=p.gas<.3;}
 function spring(p,course){
   if(p.way)p.gasReady=false; // the stick was loading the tail, so it must not brake until it has been let go
@@ -510,7 +512,6 @@ function pipeSnow(p,course,f,dt,board,poles,drive,tuck){
   p.load=follow(p.load,clamp(p.push,0,3.6),14,dt);
   p.yaw=p.heading+p.turn+p.pivotTurn;p.pitch=0;
   if(p.toLip!==0)return;
-  if(p.low&&!p.windup)p.windup={s:1e9,impulse:power(p)*(p.lowTime<.2?.95:.8),perfect:p.lowTime<.2};
   offPipe(p,course,f,.9,true);
 }
 export function pop(p,course){
@@ -582,6 +583,9 @@ export function release(p,course){
   p.spent=p.flick=false;p.held=false;p.weight=p.hand=0;
   if(low&&!spent&&p.surface!=='air'){spring(p,course);return;}
   if(spent||p.surface!=='air')return;
+  // Only letting go pops. Held past the lip you just roll off it, and letting go a hair late still helps a little.
+  if(p.resume&&!p.popped&&!p.fromRail&&p.airTime<LATE){latePop(p);p.fresh=true;}
+  p.resume=false;
   p.liftAt=p.airTime;p.again=false;p.sector=null;p.carry=false;
 }
 // Spins are counted the way riders count them: a flip adds a full turn, so a
@@ -1209,12 +1213,6 @@ function tick(p,course,dt,board,poles){
       p.load=follow(p.load,clamp(1+a/G,0,3.6),14,dt);
       p.lie=follow(p.lie,-Math.atan((h-course.height(p.s-.15*Math.cos(p.base),p.x-.15*Math.sin(p.base)))/.15),16,dt); // skis stay flat on the hill whichever way they point
       p.yaw=p.heading+p.turn+p.pivotTurn;
-      // Still holding at the lip: the legs let go there by themselves. Pressed only just before, it counts as a tap right on it.
-      if(p.low&&!p.windup){
-        const f=ramp(p,course), hit=course.kicker?.(p.s,p.x);
-        if(hit?.on&&hit.left<.3){const perfect=p.lowTime<.2;p.windup={s:1e9,wait:0,impulse:power(p)*FACE*(perfect?.95:.8),perfect};}
-        if(f&&p.s>=f.s+f.lip-.3){const perfect=p.lowTime<.2;p.windup={s:f.s+f.lip-.12,impulse:power(p)*FACE*(perfect?.95:.8),perfect};}
-      }
       if(p.windup&&(p.s>=p.windup.s||p.windup.wait!==undefined&&(p.windup.wait-=dt)<=0))lift(p);
     }
     p.pitch=0;
