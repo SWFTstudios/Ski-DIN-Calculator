@@ -220,7 +220,7 @@ const TAKES=(()=>{
   };
 })();
 
-/* app: {world(), cameras, camera(), esc, sheet(html), shut(), leave(), keepClip(file), changed()} */
+/* app: {world(), cameras, camera(), esc, sheet(html), shut(), leave(), keepClip(file), changed(), cloud} */
 function makeStudio(app){
   const $=id=>document.getElementById(id), root=$('v-replay'), over=$('over');
   let takes=[], take=null, edit=null, undo=[], t=0, playing=false, cut=true, busy=null, link='', saveAt=0, noteAt=0;
@@ -451,7 +451,7 @@ function makeStudio(app){
   const under=()=>EDIT.hits(edit).findLast(h=>t>=h.at-.03&&t<h.at+LOOKS.HITS[h.kind].secs);
   const jump=way=>{let at=0;const cuts=[0,...edit.clips.map(c=>at+=EDIT.span(c))], to=way>0?cuts.find(x=>x>t+.02):cuts.findLast(x=>x<t-.02);if(to!=null){stop();go(to>=total()-.001?to:to+.001);}};
   const shuttle=way=>{const v=playing&&Math.sign(speed)===way?Math.max(-4,Math.min(4,speed*2)):way;if(!playing)play();speed=v;};
-  const act={
+  const act={project:()=>keepProject(),
     play:()=>playing?stop():play(), undo:()=>step_(undo,redo), redo:()=>step_(redo,undo), prev:()=>jump(-1), next:()=>jump(1),
     photo(){const {i,src}=here(), c=edit.clips[i];photo({src,cam:c.cam,look:c.look,size:c.size||0,shot:c.shot,self:c.self,filmer:c.filmer});},
     split:()=>change(()=>EDIT.split(edit,t),'Move the playhead inside a clip to split it.'),
@@ -614,7 +614,7 @@ function makeStudio(app){
         ${calling()==='voice'?pick('Voice',CALLOUTS.VOICES,whose(),'Rider’s voice'):''}<label class="stRowOf"><span>Title</span><input id="stTitle" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Opening title" value="${app.esc(edit.title)}"></label>
         ${pick('Words',[['on','Show'],['off','Hide']],edit.stamp?'on':'off','Speed and tricks')}</section>
       <section data-tab="video"><h3>Shape</h3>${pick('Shape',Object.entries(EDIT.SHAPES).map(([k,v])=>[k,`<i class="ratio" style="aspect-ratio:${v[1]}/${v[2]}"></i>${v[0]}`]),edit.shape)}
-        <div class="stChips"><button data-drop="1">Delete this line</button></div></section>`;
+        <div class="stChips">${app.cloud?'<button data-do="project" id="stProject">Save project to my account</button>':''}<button data-drop="1">Delete this line</button></div></section>`;
     if(fresh)reveal();root.querySelectorAll('.tray [data-keep]').forEach(r=>{if(!fresh||r.closest('#stLib'))r.scrollLeft=kept[r.dataset.keep]||0;});
     $('stTrick').onchange=()=>{const k=chosen(), at=k&&EDIT.when(edit,k.best);if(at!=null){stop();go(at);}};
     const strong=$('stAmount');if(strong){let was=null;strong.oninput=()=>{was??=JSON.stringify(edit);edit.fxAmount=strong.value/100;strong.nextElementSibling.textContent=strong.value+'%';refresh();};strong.onchange=()=>{if(was&&was!==JSON.stringify(edit)){did(was);take.edit=edit;store();$('stUndo').disabled=false;}was=null;};}
@@ -904,8 +904,24 @@ function makeStudio(app){
     if(link)URL.revokeObjectURL(link);link=URL.createObjectURL(file);
     const share=navigator.canShare?.({files:[file]});
     app.sheet(`<video src="${link}" controls playsinline autoplay loop muted></video><h2>Your video is ready</h2><p class="soft">${w} × ${h}, ${fps} frames a second, ${(file.size/1e6).toFixed(0)} MB.</p>
-      <div class="row">${share?'<button id="stShare" class="main">Share</button>':''}<a class="btn ${share?'':'main'}" href="${link}" download="${file.name}">Download</a><button id="stKeep">Add to my clips</button><button data-shut>Done</button></div><p class="msg" id="stMsg" role="status"></p>`);
+      <div class="row">${share?'<button id="stShare" class="main">Share</button>':''}<a class="btn ${share?'':'main'}" href="${link}" download="${file.name}">Download</a>${app.cloud?'<button id="stCloud">Save to my account</button>':''}<button id="stKeep">Add to my clips</button><button data-shut>Done</button></div><p class="msg" id="stMsg" role="status"></p>`);
     given(file,share);
+    if(app.cloud)$('stCloud').onclick=async e=>{
+      const b=e.target, tell=m=>{if(b.isConnected)$('stMsg').textContent=m;};
+      if(!app.cloud.room())return tell('Sign in on the Me tab to save to your account. Download this one first, so you don’t lose it.');
+      b.disabled=true;tell('Saving to your account…');
+      try{await app.cloud.save(file,{},p=>tell(`Saving to your account, ${Math.round(p*100)}%. Keep this open.`));tell('Saved to your account. It’s on the Me tab under Clips.');}
+      catch(x){b.disabled=false;tell(x.known?x.message:'It wasn’t saved. Try again.');}
+    };
+  }
+  // The run and its edit, so it can be finished on another device. It also stays here.
+  async function keepProject(){
+    const b=$('stProject'), x=take, tell=m=>{if(take===x)say(m);};
+    if(!app.cloud.room())return say('Sign in on the Me tab to save projects to your account.');
+    b.disabled=true;tell('Saving your project…');
+    try{await app.cloud.projects.save({...x,edit},{name:edit.title||lineName(x)},p=>tell(`Saving your project, ${Math.round(p*100)}%.`));tell('Project saved. Open it on any device from the Me tab.');}
+    catch(e){tell(e.known?e.message:'Your project wasn’t saved. Try again.');}
+    const now=$('stProject');if(now)now.disabled=false;
   }
 
   const WAYS={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Enter:'ok',GoBack:'back',BrowserBack:'back',XF86Back:'back'}, BACK=new Set([10009,461]); // the back key of Samsung and LG remotes
@@ -949,6 +965,8 @@ function makeStudio(app){
 
   return {
     open, close, takes:()=>takes, resized:()=>refresh(),
+    // A project from the account. It takes the place of the same run here, so ask first if there is one.
+    async bring(x){await ready;if(take?.id===x.id)close();takes=[x,...takes.filter(k=>k.id!==x.id)].sort((a,b)=>b.at-a.at);await TAKES.put(x).catch(()=>{});app.changed();},
     // A new line, straight from the world.
     add(x){
       x.id=crypto.randomUUID();x.at=Date.now();takes.unshift(x);
