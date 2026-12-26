@@ -92,16 +92,16 @@ const spot=i=>{const x=Math.sin(i*127.1+11.7)*43758.5453;return (x-Math.floor(x)
 const flick=(t,seed)=>{const i=Math.floor(t/.62);return T.MathUtils.lerp(spot(i-1+seed),spot(i+seed),smoothstep(t/.62-i,0,.13));};
 
 /* What the snow and your own breathing do to a head that is trying to hold still. Shared by the trick lessons and Free Ride.
-   `hits` are landings: s seconds ago, k how hard (0 to 1). `buzz` is snow under the skis, `step` the phase of a walk. */
-export function shake(cam,{t,buzz=0,hits=[],step=0,calm=false}){
+   `hits` are landings: s seconds ago, k how hard (0 to 1). `buzz` is snow under the skis, `step` the phase of a walk. `much` scales all of it. */
+export function shake(cam,{t,buzz=0,hits=[],step=0,calm=false,much=1}){
   let drop=0,nod=0;
   for(const {s,k} of hits)if(s>0&&s<1.2){drop+=k*.075*Math.exp(-6*s)*Math.sin(11*s);nod+=k*.13*Math.exp(-7*s)*Math.sin(12*s);}
-  cam.position.y+=-drop+buzz*.004*(Math.sin(t*47)+.6*Math.sin(t*71+1))+Math.abs(Math.sin(step))*.022*(step?1:0);
-  const g=calm?.35:1;
+  cam.position.y+=much*(-drop+buzz*.004*(Math.sin(t*47)+.6*Math.sin(t*71+1))+Math.abs(Math.sin(step))*.022*(step?1:0));
+  const g=(calm?.35:1)*much;
   tip.set(
     -nod*g+g*(.009*Math.sin(t*2.1)+.011*flick(t,0)+buzz*.0032*(Math.sin(t*53)+.7*Math.sin(t*37+2))),
     g*(.013*Math.sin(t*1.37+1)+.02*flick(t,50)+buzz*.002*Math.sin(t*43+.5)),
-    calm?0:.008*Math.sin(t*1.7+.4)+buzz*.0026*Math.sin(t*41+1.3)+(step?.014*Math.sin(step):0),'YXZ');
+    calm?0:much*(.008*Math.sin(t*1.7+.4)+buzz*.0026*Math.sin(t*41+1.3)+(step?.014*Math.sin(step):0)),'YXZ');
   cam.quaternion.multiply(turn.setFromEuler(tip));
 }
 /* Puts the camera where the eyes are at distance d. `calm` keeps the horizon level and only moves the head. */

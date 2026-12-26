@@ -53,7 +53,7 @@ const myClips = () => [...localClips(), ...CLOUD.all().filter(c => !clips.some(l
 const guestRider = () => ({ sport: guest.sport, goofy: guest.goofy, ...lookOf(dressed({ ...pickWear(BLANK), ...guest.look })), poles: guest.disc !== 'park' });
 const polesOn=()=>S.poles ?? (S.disc!=='park'), poleSet=()=>SELFIE.clean(S.selfie,S.sport==='board',S.goofy);
 let studyFit=null;
-const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(S), poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : {}), assist:SCHOOL.busy?'beginner':S.assist, calm:S.calm, ...(view==='trick'?studyFit:null) }; };
+const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(S), poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : {}), assist:SCHOOL.busy?'beginner':S.assist, calm:S.calm, shake:S.shake, ...(view==='trick'?studyFit:null) }; };
 const B = (name, sport, look, ids) => ({ name, sport, ...WARDROBE.BASE, ...look, ids, bag: ids.map(i => byId[i].motion), poles: false });
 const BOTS = [
   { ...B('Pip', 'ski', { cm: 168, kg: 62, ...KITS.knit, jacket: '#5f7fa8', pants: '#e9e6dc', skin: '#8a5a3c', head: 'four' }, ['pop', 'safety', '180', 'box', 'slide']), lane: 5, pace: 12, air: [{}, { grab: 2 }, { spin: 1 }] },
@@ -516,6 +516,7 @@ const ASSIST={beginner:'Beginner',intermediate:'Medium',advanced:'Off'}, ASSISTS
 const VOLUMES={off:'Off',low:'Low',mid:'Medium',high:'High'}, SNOWS={auto:'Automatic',packed:'Groomed',powder:'Powder',ice:'Icy',slush:'Slush'};
 const SNOWNOTE={auto:'Groomed on the piste, soft past its edge, wetter near the bottom.',packed:'A steady hiss with a light crunch.',powder:'Deep and quiet.',ice:'Hard, bright and scratchy.',slush:'Wet and heavy, like a warm spring afternoon.'};
 const phone=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+const shaky=v=>v?Math.round(v*100)+'%':'None';
 const spots=()=>Object.fromEntries([...new Set((W?.features()||[]).map(f=>f.name))].map(n=>[n,n]));
 const SET={
   run:v=>goRun(v),mountain:v=>{looking=v;},
@@ -614,9 +615,10 @@ const MENU={
   camera:{title:'Camera',note:()=>KEYS.views[S.cam||'mid'],
     html:()=>`${choice('cam','View',KEYS.views,S.cam||'mid')}
       ${choice('calm','Camera movement',{auto:'Automatic',steady:'Steady',full:'Full'},S.calm==null?'auto':S.calm?'steady':'full')}
+      <label class="shaker"><span>Camera shake<output>${shaky(W?.shake()??1)}</output></span><input type="range" id="rideShake" min="0" max="200" step="5" value="${Math.round((W?.shake()??1)*100)}"></label><small>None is a camera on rails. 100% is a good filmer skiing behind you.</small>
       ${choice('clear','Goggles in first person',{0:'On',1:'Off'},+!!S.clear)}
       <button id="camGear">Set up the action camera</button><small>GoPro, DJI and Insta360 lenses and mounts.</small>`,
-    wire:()=>$('camGear').onclick=()=>handOver(cameraSettings)},
+    wire:()=>{$('camGear').onclick=()=>handOver(cameraSettings);const el=$('rideShake');el.oninput=()=>{S.shake=el.value/100;el.previousElementSibling.lastElementChild.textContent=shaky(S.shake);W?.shake(S.shake);keep();};}},
   graphics:{title:'Graphics',note:()=>LOOKS[S.graphics||'auto'],
     html:()=>{const g=W?.graphics();return `${choice('graphics','How it looks',LOOKS,S.graphics||'auto')}
       <small>${{auto:g?.phone?'Watches how smoothly your phone draws the ride and eases the picture when it has to.':'Fits the picture to your computer and screen, and eases it when the ride stops being smooth. It goes up again while you stand still.',best:g?.phone?'Solid trees, long shadows and glinting snow. Made for strong computers, so it may be slow on a phone.':'Solid trees, long shadows and glinting snow, even if it runs slower.',light:'A plainer picture that runs smoothly. Good for AirPlay, older computers and low battery.'}[S.graphics||'auto']}</small>
