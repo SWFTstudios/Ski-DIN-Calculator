@@ -38,12 +38,13 @@ test('On a keyboard, S or W alone lands in a press and taps hold it, the way the
   const l=LESSONS.find(l=>l.id==='presses');
   for(const board of [false,true]){
     const p0=rig(board), {p,T,world}=p0, keys=makeKeys({drive:(x,y)=>world.hands.drive(x,y),load:(x,y)=>world.hands.load(x,y),release:()=>world.hands.release()});
-    const set=(k,on)=>on?keys.press(k):keys.lift(k);let time=0,misses=0,was='';
+    const set=(k,on)=>on?keys.press(k):keys.lift(k);let time=0,misses=0,was='',rest=0;
     T.start('presses');
     while(T.phase!=='end'&&time<120){
-      if(T.phase!==was){was=T.phase;if(was==='miss')misses++;for(const k of ['Space','KeyS','KeyW'])keys.lift(k);}
+      if(T.phase!==was){was=T.phase;if(was==='miss')misses++;for(const k of ['Space','KeyS','KeyW'])keys.lift(k);rest=.2;}
       if(T.phase==='show')T.ready();
-      if(T.phase==='try'){
+      if((rest-=HZ)>0||T.phase!=='try')keys.step(HZ,p);
+      else{
         const id=T.step.id, own=id==='nose'?'KeyW':'KeyS', other=id==='nose'?'KeyS':'KeyW';
         if(id==='land'){set('Space',p.surface==='snow'&&p.lipIn!=null&&p.lipIn<.8&&!p.popNow);const near=p.surface==='air'&&p.left<.5&&p.airTime>.4;set('KeyS',near||!!p.way&&p.balance<.2);}
         else{set('Space',true);set(own,p.low&&(p.press*(id==='nose'?1:-1)<.45||p.balance<.1));set(other,p.balance>.5);}
