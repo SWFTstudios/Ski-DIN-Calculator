@@ -543,7 +543,7 @@ const SET={
   mirror:v=>{S.mirror=v==='1';save();drawRide();SCHOOL.reload();},
   simple:v=>{S.simple=v==='1';save();drawRide();},
   padSize:v=>{S.padSize=v;keep();drawRide();},
-  steering:v=>{S.steering=v;keep();},
+  steering:v=>{S.steering=v;keep();},keyFeel:v=>{S.keyFeel=v;keep();keys.feel(v);},
   pads:v=>{S.pads=v==='1';keep();setKeys(!S.pads);},
   keyLayout:v=>CONTROLS.pick('keyLayout',v),padLayout:v=>CONTROLS.pick('padLayout',v),padDead:v=>CONTROLS.pick('padDead',v),
   cam:v=>setCamera(v),
@@ -632,7 +632,7 @@ const MENU={
       ${choice('simple','Controls',{1:'Simple',0:'Full'},+!!S.simple)}<small>Simple leaves out flips and presses, so a thumb that slips can’t start one. Any pull down brakes hard.</small>
       ${choice('mirror','Pop with your',[['1','Left thumb'],['0','Right thumb']],+!!S.mirror)}
       ${choice('padSize','Pad size',{small:'Small',normal:'Medium',large:'Large'},S.padSize||'normal')}
-      ${choice('steering','Steering',{soft:'Precise',normal:'Balanced',quick:'Quick'},S.steering||'normal')}<small>This goes for a controller’s stick too.</small>`},
+      ${choice('steering','Steering',{soft:'Precise',normal:'Balanced',quick:'Quick'},S.steering||'normal')}<small>${SETUPS.STEERING[S.steering]||SETUPS.STEERING.normal} A full push turns just as hard in all three. This goes for a controller’s stick too.</small>`},
   camera:{title:'Camera',note:()=>KEYS.views[S.cam||'mid'],
     html:()=>`${choice('cam','View',KEYS.views,S.cam||'mid')}
       ${choice('calm','Camera movement',{auto:'Automatic',steady:'Steady',full:'Full'},S.calm==null?'auto':S.calm?'steady':'full')}
@@ -1044,7 +1044,7 @@ const keyDown=new Set();
 function readSetups(){
   keySet=CONTROLS.keySetup();keyNames=SETUPS.names(keySet);keyFor={Escape:'pause'};
   for(const a in keySet.map)for(const c of keySet.map[a])keyFor[c]=a;
-  keys.oneHand(keySet.one);padSets.clear();drawKeys();
+  keys.oneHand(keySet.one);keys.feel(S.keyFeel);padSets.clear();drawKeys();
 }
 /* Controllers. The browser only tells you when asked, so ask once a frame while one is connected. */
 const reader=makePadReader(thumbAxes), padSets=new Map(), padPlay=makePadPlay(padKeys);
@@ -1145,7 +1145,7 @@ const PHONE=makePhone({
 });
 /* Split screen. party.js runs the lobby and hands everyone's controls to their own rider. */
 const PARTY=makeParty({
-  esc, world:()=>W, phones:PHONE, kits:KITS, online:ONLINE, rider, handOver:next=>handOver(next), pause:v=>setPaused(v), camera:()=>S.cam||'mid', steering:()=>S.steering,
+  esc, world:()=>W, phones:PHONE, kits:KITS, online:ONLINE, rider, handOver:next=>handOver(next), pause:v=>setPaused(v), camera:()=>S.cam||'mid', steering:()=>S.steering, keyFeel:()=>S.keyFeel,
   me:()=>({name:S.name,sport:S.sport,goofy:S.goofy,poles:polesOn(),look:{...pickWear(S),kit:S.kit,wear:WARDROBE.clean(S.wear)}}), colours:k=>pickWear({skin:BLANK.skin,...KITS[k]}),
   dress:c=>({sport:c.sport,goofy:c.goofy,poles:c.poles,...lookOf(dressed({...pickWear(BLANK),...c.look}))}),
   run:v=>goRun(v), back:()=>{W.setMe(rider());W.view(S.cam||'mid');clearPads();setPaused(false);},

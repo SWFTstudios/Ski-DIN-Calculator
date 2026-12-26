@@ -108,3 +108,8 @@ test('Hints and the full list use your own keys and buttons',()=>{
   assert.equal(KEYS.hints('air',false,pad)[0][0],'Left stick ↔\uFE0E');assert.equal(pad.pop,'R2');assert.match(one.grab,/^Space \+ W A S D/);
   for(const names of [n,pad,one])for(const board of [true,false]){assert.ok(!/undefined|null/.test(JSON.stringify(KEYS.table(board,names))));for(const s of ['snow','stopped','air','land','tail','nose','rail','foot'])assert.ok(KEYS.hints(s,board,names).every(([k,t])=>k&&t));}
 });
+test('Home row leaves no job out, uses each key once, and draws every key it steers, grabs and pops with',()=>{
+  const {map}=SETUPS.forKeys({layout:'home'}), all=Object.values(map).flat();assert.equal(new Set(all).size,all.length);
+  for(const a in SETUPS.DO)assert.ok(map[a]?.length,a);
+  const board=SETUPS.BOARD.flat();for(const id in SETUPS.KEYLAYOUTS)for(const a of ['push','brake','left','right','pop'])assert.ok(board.includes(SETUPS.forKeys({layout:id}).map[a][0]),id+' '+a);
+});

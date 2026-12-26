@@ -86,6 +86,8 @@ const lifts=[pads($('stick'),0),pads($('hop'),1)], lift=()=>lifts.forEach(f=>f()
 /* ---------- calibration ----------
    Rest, reach, feel: the same three steps, with the same names, as for a controller (controlsui.js). */
 const SIDES=8;
+// The same words as SETUPS.STEERING, which this small page doesn't load.
+const FEELS={soft:'Precise: half a push gives about a quarter of a turn. Best for lining up a rail or holding a straight line.',normal:'Balanced: half a push gives a little over a third of a turn. A good start for everyone.',quick:'Quick: half a push already gives more than half a turn. Best for fast carves, but it wanders more easily.'};
 function calibrate(){
   if(!wire||cal)return;const riding=status.state==='ride'&&document.body.dataset.at==='play';lift();
   if(riding)wire.say({t:'say',d:{do:'pause'}});
@@ -108,7 +110,7 @@ function drawCal(){
     `<small>Step ${n} of 3</small><h2 id="calTitle">${['','Rest your thumbs','Push both sticks all the way round','How should steering feel?'][n]}</h2>`+
     (n===1?`<p role="status">Hold the phone the way you play and keep both thumbs still.</p>${b('next','Skip')}${b('cancel','Cancel')}`:
      n===2?`<p role="status">Slide each thumb in a big circle, as far as is comfortable.</p>${b('next','Next',1)}${b('over','Start over')}`:
-     `<div class="feel">${[['soft','Precise'],['normal','Balanced'],['quick','Quick']].map(([k,t])=>`<button data-feel="${k}" aria-pressed="${cal.feel===k}">${t}</button>`).join('')}</div><p>Try the sticks. A full push fits your thumbs now.</p>${b('done','Done',1)}${b('over','Start over')}`);
+     `<div class="feel">${[['soft','Precise'],['normal','Balanced'],['quick','Quick']].map(([k,t])=>`<button data-feel="${k}" aria-pressed="${cal.feel===k}">${t}</button>`).join('')}</div><p role="status">${FEELS[cal.feel]}</p><p>A full push turns just as hard in all three. Try the sticks, and change it any time.</p>${b('done','Done',1)}${b('over','Start over')}`);
   [$('stick'),$('hop')].forEach((el,i)=>{
     el.classList.toggle('ok',!!cal?.done[i]);el.querySelectorAll('u').forEach(u=>u.remove());
     if(n===2)for(let k=0;k<SIDES;k++){const u=document.createElement('u'), a=k/SIDES*2*Math.PI;u.style.left=50+Math.cos(a)*44+'%';u.style.top=50+Math.sin(a)*44+'%';el.append(u);}
@@ -147,7 +149,7 @@ matchMedia('(orientation:landscape)').addEventListener('change',()=>{if(cal)step
 $('calOpen').onclick=$('calLobby').onclick=calibrate;
 $('cal').onclick=e=>{
   const b=e.target.closest('button');if(!b||!cal)return;const {cal:k,feel}=b.dataset;
-  if(feel){cal.feel=feel;$('cal').querySelectorAll('[data-feel]').forEach(o=>o.setAttribute('aria-pressed',o===b));}
+  if(feel){cal.feel=feel;$('cal').querySelectorAll('[data-feel]').forEach(o=>o.setAttribute('aria-pressed',o===b));$('cal').querySelector('[role=status]').textContent=FEELS[feel];}
   else if(k==='next')next();else if(k==='over'||k==='again')step(1);else if(k==='done')closeCal(cal.step===3);else if(k==='cancel')closeCal(false);
   else if(k==='reset'){tune[cal.grip]=null;tune.feel=me?.steering||'normal';keep(CAL,JSON.stringify(tune));closeCal(false);}
 };

@@ -33,22 +33,31 @@ const KEYS={
   }
 };
 const LEANT=.74, EASED=.12; // how far a held key leans you in a press, and where the opposite one takes you
+/* How fast a held key brings on a turn: how quickly it starts and settles, per second. Null is straight there in a seventh of a second.
+   The turn starts gently, so a tap is a small correction and a hold is a full carve. */
+const KEYFEEL={soft:9,normal:14,quick:null};
 function makeKeys(act){
   const down=new Map(), CHORD=.045, LIP=.24, SOON=.3, ARROWS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
   const tapped=new Set(), glance=new Set(); // glance: arrows pressed while standing: they look around, and never turn into a grab
   let clock=0, x=0, y=0, driving=false, popped=false, snap=false, hand=false, grab=null, want=null, wantAt=0, looking=false, fresh=false, plan=null;
   const on=c=>down.has(c), axis=(a,b)=>+on(a)-+on(b), shift=()=>on('ShiftLeft')||on('ShiftRight');
   const ramp=(v,to,dt)=>{const most=(Math.abs(to)>Math.abs(v)&&to*v>=0?7:14)*dt;return v+Math.max(-most,Math.min(most,to-v));};
+  // Two soft steps, one after the other: no jolt as a turn starts, and none as it settles. Letting go, or turning back, is quicker than going in.
+  function curve(v,to,k,dt){
+    const g=1-Math.exp(-k*(Math.abs(to)>Math.abs(v)&&to*v>=0?1:1.6)*dt);ease+=(to-ease)*g;const n=v+(ease-v)*g;
+    if(Math.abs(to-n)<.004&&Math.abs(to-ease)<.004)return ease=to;return n;
+  }
   const asked=new Set(); // Q, E and X on foot, or Q standing still: sit, hop, crawl
   let tapAt=null; // when the pop key went down on foot. A quick tap picks up or puts down
+  let ease=0, turning='normal'; // ease: the first half of a gentle turn, see KEYFEEL
   let body=null, one=false, latch=null, armed=false; // body: a stick instead of keys. one: one-handed play
   const lent=new Set(); // directions the steering hand is grabbing with
   function press(code,again=false){if(on(code))return;down.set(code,clock);if(code==='Space')popped=armed=true;if((code==='KeyQ'||code==='KeyE'||code==='KeyX')&&!again)asked.add(code);if(ARROWS.includes(code)&&!again){fresh=true;tapped.add(code);}}
   const lift=code=>{down.delete(code);glance.delete(code);};
-  function clear(){down.clear();lent.clear();body=latch=null;armed=false;x=y=0;driving=popped=snap=hand=looking=fresh=false;grab=want=plan=null;glance.clear();tapped.clear();asked.clear();}
+  function clear(){down.clear();lent.clear();body=latch=null;armed=false;x=y=ease=0;driving=popped=snap=hand=looking=fresh=false;grab=want=plan=null;glance.clear();tapped.clear();asked.clear();}
   return {
     clear, held:on,
-    press:code=>press(code), swing:code=>press(code,true), lift, tilt(x,y){body=[x,y];}, oneHand(v){one=!!v;},
+    press:code=>press(code), swing:code=>press(code,true), lift, tilt(x,y){body=[x,y];}, oneHand(v){one=!!v;}, feel(v){turning=Object.hasOwn(KEYFEEL,v)?v:'normal';},
     step(dt,p){
       if(!(dt>0))return; // the first frame after a pause can arrive a hair before its own start time
       clock+=dt;
@@ -78,7 +87,8 @@ function makeKeys(act){
       else if(!air&&!foot&&hard&&!body){tx*=.3;if(ty<0)ty=-.65;}
       if(air||foot||body){x=tx;y=ty;}
       else if(pressed){x=ramp(x,tx,dt);const rate=ty?ty*p.way<=EASED?y*p.way>.27?3:.1:2:tx?6:1.1;y+=Math.max(-rate*dt,Math.min(rate*dt,ty-y));}
-      else{x=ramp(x,tx,dt);y=ramp(y,ty,dt);}
+      else{const k=p.surface==='snow'?KEYFEEL[turning]:null;x=k?curve(x,tx,k,dt):ramp(x,tx,dt);y=ramp(y,ty,dt);}
+      if(x!==0&&(air||foot||body||pressed||p.surface!=='snow'))ease=x;
       p.run=hard;
       p.pressure=foot?0:axis('KeyZ','KeyX');
       const moving=!!(x||y||tx||ty);
@@ -133,4 +143,4 @@ function thumbAxes(dx,dy,radius,curve='normal'){
   const x=dx*scale,y=-dy*scale;
   return [Math.abs(dx)<.13*length?0:x,Math.abs(dy)<.13*length?0:y];
 }
-if(typeof module!=='undefined')module.exports={KEYS,makeKeys,thumbAxes};
+if(typeof module!=='undefined')module.exports={KEYS,KEYFEEL,makeKeys,thumbAxes};

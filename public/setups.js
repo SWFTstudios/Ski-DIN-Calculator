@@ -21,11 +21,18 @@ const SETUPS=(()=>{
   // `one` is one-handed play: hold pop in the air and the steering keys, or the stick, pick the grab while your spin carries on.
   const KEYLAYOUTS={
     standard:{name:'Standard',about:'WASD steers with your left hand, the arrows grab with your right.',map:{...WASD,...ARROWS,...CAMS,...REST}},
+    home:{name:'Home row',about:'For two hands, with straight wrists. Rest your pointing fingers on the bumps of F and J: E, S, D and F steer, I, J, K and L grab, and either thumb pops with Space. A makes a grab bigger, so you don’t need Shift.',map:{...CAMS,push:['KeyE'],left:['KeyS'],brake:['KeyD'],right:['KeyF'],rodeoL:['KeyW'],rodeoR:['KeyR'],gUp:['KeyI','ArrowUp'],gLeft:['KeyJ','ArrowLeft'],gDown:['KeyK','ArrowDown'],gRight:['KeyL','ArrowRight'],pop:['Space'],tweak:['KeyA','ShiftLeft','ShiftRight'],nose:['KeyX'],tail:['KeyC'],camera:['KeyT'],boots:['KeyB'],bindings:['KeyG'],restart:['Backspace'],record:['Quote'],hand:['KeyY'],sound:['KeyM'],pause:['KeyP'],help:['KeyH','Slash']}},
     lefty:{name:'Left-handed',about:'The other way round: the arrows steer with your right hand, WASD grabs with your left.',map:{...CAMS,...REST,push:['ArrowUp'],brake:['ArrowDown'],left:['ArrowLeft'],right:['ArrowRight'],gUp:['KeyW'],gLeft:['KeyA'],gDown:['KeyS'],gRight:['KeyD'],rodeoL:['Comma'],rodeoR:['Period'],nose:['KeyZ'],tail:['KeyX'],pop:['Space'],tweak:['ShiftLeft','ShiftRight']}},
     left:{name:'Left hand only',one:true,about:'Everything around WASD and Space. In the air, hold Space and push W, A, S or D to grab. Your spin carries on.',map:{...WASD,...ARROWS,...CAMS,...REST,record:['KeyG'],hand:['Backquote'],sound:['KeyT'],pause:['Tab'],help:['KeyH']}},
     right:{name:'Right hand only',one:true,about:'IJKL or the arrows steer, Space or Enter pops. In the air, hold pop and push a direction to grab. Your spin carries on.',map:{...CAMS,push:['KeyI','ArrowUp'],left:['KeyJ','ArrowLeft'],brake:['KeyK','ArrowDown'],right:['KeyL','ArrowRight'],rodeoL:['KeyU'],rodeoR:['KeyO'],nose:['Comma'],tail:['Period'],pop:['Space','Enter'],tweak:['ShiftRight','Semicolon'],camera:['KeyY'],boots:['BracketLeft'],bindings:['BracketRight'],restart:['Backspace'],record:['Backslash'],hand:['Quote'],sound:['KeyM'],pause:['KeyP'],help:['KeyH','Slash']}}
   };
   const KEYNAMES={Space:'Space',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',ShiftLeft:'Shift',ShiftRight:'Right Shift',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Backslash:'\\',Minus:'-',Equal:'=',Backquote:'`',Backspace:'Delete',CapsLock:'Caps Lock'};
+  // The part of a keyboard you play on, row by row, for the picture on the Keyboard page.
+  const BOARD=[['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP'],['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL','Semicolon'],['ShiftLeft','KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma','Period','ArrowUp'],['Space','ArrowLeft','ArrowDown','ArrowRight']];
+  const JOBS={push:'steer',brake:'steer',left:'steer',right:'steer',gUp:'grab',gDown:'grab',gLeft:'grab',gRight:'grab',pop:'pop',tweak:'more',rodeoL:'more',rodeoR:'more'};
+  /* How far a stick has to go for how much turn. `half`: what half a push gives you, see thumbAxes in keys.js. */
+  const STEERING={soft:'Precise: half a push gives about a quarter of a turn. Best for lining up a rail or holding a straight line.',normal:'Balanced: half a push gives a little over a third of a turn. A good start for everyone.',quick:'Quick: half a push already gives more than half a turn. Best for fast carves, but it wanders more easily.'};
+  const TURNING={soft:'Smooth: a turn builds up over about half a second. A tap nudges you, holding the key carves.',normal:'Balanced: a turn builds up over about a third of a second.',quick:'Quick: you turn hard almost at once, even from a short tap.'};
   const keyLabel=c=>KEYNAMES[c]||c.replace(/^Key|^Digit/,'').replace(/^Numpad/,'Pad ');
   // Escape always pauses. The browser and the computer want the rest for themselves.
   const canUse=c=>!!c&&!/^(Escape|Control|Alt|Meta|OS|Fn|F\d)/.test(c);
@@ -115,7 +122,7 @@ const SETUPS=(()=>{
     n.keys=setup.label===keyLabel;
     return n;
   }
-  return {DO,GROUPS,PAIR,KEYLAYOUTS,PADLAYOUTS,RADIOLAYOUTS,canUse,keyLabel,identify,layoutsFor,padLabel,translate,forKeys,forPad,assign,names};
+  return {BOARD,JOBS,STEERING,TURNING,DO,GROUPS,PAIR,KEYLAYOUTS,PADLAYOUTS,RADIOLAYOUTS,canUse,keyLabel,identify,layoutsFor,padLabel,translate,forKeys,forPad,assign,names};
 })();
 
 /* How far one input is pushed, 0 to 1. Until a controller sends its first report every axis says exactly 0, which for a throttle would be half way up. */
