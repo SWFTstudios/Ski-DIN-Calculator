@@ -8,7 +8,7 @@ import {mp4} from '../public/video.js';
 import studio from '../public/studio.js';
 const {EDIT,clock}=studio, course=makeCourse(MOUNTAIN);
 
-// A robot rides the whole mountain while a tape runs. `kept` is what really happened, to compare with.
+// A robot rides the whole mountain while a tape runs. It picks its lines and tricks by dice, thrown the same way every time, or now and then it would ride past every rail. `kept` is what really happened, to compare with.
 function ride(seconds=70,fps=60,sport='ski'){
   const p=Object.assign(spawn(course,4,0),{going:true,level:'beginner'}), q=Object.assign(spawn(course,30,4),{going:true}), mind={pace:16,bag:[{spin:1,grab:2},{spin:-1},{grab:0}]}, other={pace:14,bag:[{}]};
   const tape=makeTape({run:'laps',rider:{sport}},1), kept=[];let t=0;
@@ -19,7 +19,8 @@ function ride(seconds=70,fps=60,sport='ski'){
   }
   return {take:tape.done(),kept};
 }
-const {take,kept}=ride();
+const chance=Math.random;let dice=7919;Math.random=()=>(dice=dice*16807%2147483647)/2147483647;
+const {take,kept}=ride();Math.random=chance;
 export {take};
 
 test('a replay is the same ride: place, turn, grabs, rails and words',()=>{

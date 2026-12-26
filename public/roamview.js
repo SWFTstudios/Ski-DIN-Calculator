@@ -3,6 +3,7 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { floodlights, makeFirs, noise, snowMaterials, trailPoles } from './mountain.js';
 import { cover } from './powder.js';
+import { onSquare } from './prints.js';
 import { drawJib } from './jibs.js';
 import { CELL, PAD } from './roam.js';
 import { makeVillages } from './villageview.js';
@@ -29,14 +30,19 @@ export function makeRoam(course, dark) {
     const m = course.near(s0 + size / 2, x0 + size / 2, null, true), way = m ? m.t.dir[m.i] : 0, c = Math.cos(way), e = Math.sin(way), soft = new Float32Array((n + 1) ** 2); // the groomer's ridges run along the trail
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
       const s = s0 + i * d, x = x0 + j * d, k = (i + 1) * W + j + 1, a = (Y[k + 1] - Y[k - 1]) / 2 / d, b = (Y[k + W] - Y[k - W]) / 2 / d, l = Math.hypot(a, b, 1), f = soft[i * (n + 1) + j] = course.snow(s, x);
-      pos.push(x, Y[k] - (skirt && (!i || !j || i === n || j === n) ? skirt : 0), s); nor.push(-a / l, 1 / l, -b / l); uv.push((x * c - s * e) / 2.4, (s * c + x * e) / 2.4);
+      pos.push(x, Y[k], s); nor.push(-a / l, 1 / l, -b / l); uv.push((x * c - s * e) / 2.4, (s * c + x * e) / 2.4);
       const shade = 1 - (size > FINE ? .3 : .08) * course.woods(s, x) * Math.min(1, f * 2), v = (f > .3 ? .985 : 1 - .05 * noise(s * .33, x * .5)) * shade, lip = size > FINE ? 0 : Math.min(1, course.lump(s, x)); const t = glow ? glow(s, x) : WHITE; col.push(v * (.975 - .2 * lip) * t[0], v * (.988 - .11 * lip) * t[1], v * t[2]);
     }
-    const g = new THREE.BufferGeometry(); for (const [name, list, w] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3], ['soft', soft, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, w));
+    // The skirt goes straight down from the edge, all the way round. The edge itself stays where the snow is, or there would be a dip to step in.
+    const rim = []; if (skirt) { for (let j = n; j > 0; j--) rim.push(j); for (let i = 0; i < n; i++) rim.push(i * (n + 1)); for (let j = 0; j < n; j++) rim.push(n * (n + 1) + j); for (let i = n; i > 0; i--) rim.push(i * (n + 1) + n); }
+    for (const a of rim) { const copy = (l, w) => l.push(...l.slice(a * w, a * w + w)); copy(pos, 3); pos[pos.length - 2] -= skirt; copy(nor, 3); copy(uv, 2); copy(col, 3); }
+    const under = (n + 1) ** 2, softs = [...soft, ...rim.map(a => soft[a])];
+    const g = new THREE.BufferGeometry(); for (const [name, list, w] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3], ['soft', softs, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, w));
     // `gaps` are the parts that finer snow covers now.
     g.fill = gaps => {
       groomed.length = wild.length = 0; const q = n / PARTS;
       for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { if (gaps?.has((i / q | 0) * PARTS + (j / q | 0))) continue; const a = i * (n + 1) + j, b = a + n + 1; (Math.min(soft[a], soft[b + 1]) < .32 ? groomed : wild).push(a, b, a + 1, a + 1, b, b + 1); }
+      rim.forEach((a, i) => { const e = (i + 1) % rim.length, b = rim[e]; (soft[a] < .32 ? groomed : wild).push(a, under + i, b, b, under + i, under + e); });
       g.setIndex([...groomed, ...wild]); g.clearGroups(); g.addGroup(0, groomed.length, 0); g.addGroup(groomed.length, wild.length, 1);
     };
     g.fill(); g.computeBoundingSphere(); const o = new THREE.Mesh(g, mats); o.receiveShadow = size === FINE; o.renderOrder = 2; /* after everything else: see powder.js */ return add(o);
@@ -139,7 +145,12 @@ export function makeRoam(course, dark) {
     return made;
   }
   const move = () => { const p = course.here(); here = { s: p.s, x: p.x }; };
-  return { group: all, ground: top, see, tint: glow, night: dark ? 1 : 0, north: false, hall: false, lamp: () => null,
+  // The height of the fine snow as it is drawn at a spot, triangle by triangle (prints.js).
+  function drawn(s, x) {
+    const i = Math.floor((s + PAD) / FINE), j = Math.floor((x + side + PAD) / FINE), o = fine.get(i * 4096 + j); if (!o) return top(s, x);
+    const n = 64, d = FINE / n, u = clamp(Math.floor((s - o.s0) / d), 0, n - 1), v = clamp(Math.floor((x - o.x0) / d), 0, n - 1), a = u * (n + 1) + v; return onSquare(o.m.geometry.attributes.position.array, a, a + n + 1, a + 1, a + n + 2, x, s);
+  }
+  return { group: all, ground: top, drawn, see, tint: glow, night: dark ? 1 : 0, north: false, hall: false, lamp: () => null,
     build() { move(); town.update(here.s, here.x); refresh(200); stake(); },
     update(s, dt) { move(); stake(); clock += dt; town.update(here.s, here.x, dt, 2); if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
     dispose() { town.dispose(); all.removeFromParent(); all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.sign?.dispose(); }); } };

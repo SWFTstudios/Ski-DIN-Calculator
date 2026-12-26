@@ -2,6 +2,7 @@
    are no pictures or models to download. The snow surface comes from course.js, the same one the rider rides on. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { cover } from './powder.js';
+import { onSquare } from './prints.js';
 import { drawRail, drawLegs, drawFlags, gate } from './jibs.js';
 import { levelOf } from './course.js';
 import { RICH, yielding, LEAFY } from './rich.js';
@@ -196,7 +197,15 @@ float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i)
           if(fine>0.)outgoingLight+=sparks(vSnow,normalize(vViewPosition))*min(1.,dot(reflectedLight.directDiffuse,vec3(.45)))*fine;
           #include <opaque_fragment>`); };
     m.customProgramCacheKey = () => 'snow'; return m; };
-  return snowMats = [mat(cord, .42, 0), mat(powder, .8, 1)];
+  return snowMats = [mat(cord, .42, 0), mat(powder, .8, 1), mat(soleMap(), 1, 1)]; // the third is for the inside of prints (prints.js)
+}
+/* What the soles look like from below: a ski boot in the first two fifths of the picture, a snowboard boot in the next two, and nothing in the rest.
+   The blocks press into the snow, so they are low here. */
+function soleMap() {
+  const box = (x, a, b, e = .02) => ease((x - a) / e) * ease((b - x) / e);
+  return bump((u, v) => { const grain = .25 * tile(u, v, 60, 4), k = u < .4 ? 0 : u < .8 ? 1 : 2, x = Math.abs((u - k * .4) / .4 - .5) * 2, y = v; if (k > 1) return grain;
+    if (!k) { const toe = box(y, .62, .95), heel = box(y, .06, .33), bars = .55 + .45 * Math.sign(Math.sin(y * 74)); return grain - 3 * box(x, .12, .9, .06) * Math.max(toe, heel) * bars - .9 * box(x, 0, .55, .1) * box(y, .33, .62); }
+    const zig = Math.sin((y + .1 * x) * 88); return grain - 2.6 * box(y, .04, .96) * box(x, -.1, .92, .05) * ease(.5 + zig * 1.6) * (1 - .8 * box(y, .4, .52, .04)) - 1.4 * box(x, .72, .95, .04) * ease(.5 + Math.sin(y * 60) * 2); }, 256, 1, .9);
 }
 /* Snow that people have ridden: long shallow lines that wander down the hill, scuffs across them, and a rough grain.
    Red and green are the way it tilts, blue is how deep it is. The picture tiles, eight metres to a side. */
@@ -256,6 +265,14 @@ export function floodlights(list, most = list.length) {
 export function makeMountain(course, gloom) {
   const decor = { ...course.decor, night: course.decor.indoor ? false : gloom ?? course.decor.night }, see = decor.see || 620; // metres you can see through the haze
   const all = new THREE.Group(), R = random(4242), M = (c, o) => new THREE.MeshPhongMaterial({ color: c, specular: '#222831', shininess: 30, ...o }), steel = M('#39424f'), wood = M('#6d4a33'), dark = M('#1c2433'), snowCap = M('#f4f8ff');
+  // The height of the snow as it is drawn at a spot, triangle by triangle (prints.js).
+  function drawn(s, x) {
+    const c = chunks[Math.floor((s + 40) / LONG)], g = c?.fine?.geometry; if (!g) return top(s, x);
+    const { rows, W } = g.grid, pos = g.attributes.position.array, at = course.centre(s) + x; let a = 0, b = rows.length - 1; while (b - a > 1) { const m = a + b >> 1; if (rows[m] > s) b = m; else a = m; }
+    let l = 0, h = W - 1; while (h - l > 1) { const m = l + h >> 1; if (pos[(a * W + m) * 3] > at) h = m; else l = m; }
+    return onSquare(pos, a * W + l, (a + 1) * W + l, a * W + h, (a + 1) * W + h, at, s);
+  }
+  const top = (s, x) => ground(s, x) + cover(course.snow(s, x), s, x);
   const world = (s, x, y) => V(course.centre(s) + x, y, s), END = course.length + 170;
   // Seen from high above, the base must not end in a straight edge: past the lodge and out to the sides it rolls off into the woods.
   const edge = (s, e) => { const wild = 22 * fbm(s / 30, e / 30 + 9), k = Math.max((s - course.finish - 112 - wild) / 60, ease((s - course.finish + 60) / 60) * (e - 62 - wild) / 70); return k > 0 ? 34 * k * k : 0; };
@@ -287,7 +304,7 @@ export function makeMountain(course, gloom) {
       if (j && i) { const q = j * W + i; (k > 0 && k <= n && course.snow(s - step / 2, pipe && i ? x - wide / 2 : x - dx / 2) < .32 ? trail : off).push(q - W - 1, q - 1, q - W, q - W, q - 1, q); }
     } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setAttribute('soft', new THREE.Float32BufferAttribute(soft, 1)); g.setIndex([...trail, ...off]); g.addGroup(0, trail.length, 0); g.addGroup(trail.length, off.length, 1); g.computeVertexNormals();
+    g.setAttribute('soft', new THREE.Float32BufferAttribute(soft, 1)); g.setIndex([...trail, ...off]); g.addGroup(0, trail.length, 0); g.addGroup(trail.length, off.length, 1); g.computeVertexNormals(); g.grid = { rows, W };
     const m = new THREE.Mesh(g, snowMaterials()); m.receiveShadow = true; m.renderOrder = 2; return m; // after everything else: see powder.js
   }
   const LONG = 40, chunks = []; for (let a = -40; a < END; a += LONG) chunks.push({ a, fine: null, coarse: null });
@@ -367,7 +384,7 @@ for (const o of decor.signs) sign(...o);
   if(!decor.indoor){ const cols = ['#d6371f', '#1b46d1', '#f2b21d', '#23a36b', '#ffffff', '#1c2433'].map(c => M(c)); for (let i = 0; i < 26; i++) { const s = course.finish + 40 + 44 * R(), x = (R() < .5 ? -1 : 1) * (9 + 20 * R()), g = place(s, x), tall = 1.5 + .35 * R(), c = cols[R() * 6 | 0]; g.rotation.y = R() * 6; const b = new THREE.Mesh(new THREE.CapsuleGeometry(.2, tall * .28, 3, 8), c); b.position.y = tall * .66; b.castShadow = true; const l = new THREE.Mesh(new THREE.CapsuleGeometry(.14, tall * .36, 3, 8), cols[5]); l.position.y = tall * .28; const h = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), cols[R() * 6 | 0]); h.position.y = tall * .95; g.add(b, l, h); } }
 
   let clock = 0;
-  return { group: all, ground: (s, x) => ground(s, x) + cover(course.snow(s, x), s, x), tint: decor.night ? glow : null, see, night: decor.night ? decor.laden ? 2 : 1 : 0, north: !!decor.laden, hall: !!hall, lamp, dispose() { all.removeFromParent();
+  return { group: all, ground: top, drawn, tint: decor.night ? glow : null, see, night: decor.night ? decor.laden ? 2 : 1 : 0, north: !!decor.laden, hall: !!hall, lamp, dispose() { all.removeFromParent();
     hall?.dispose(); town.dispose(); all.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); }, build(from, to, rough) { if (!rough) town.update(from + 60, 0); for (const c of chunks) if (c.a < to && c.a + LONG > from) { if (!rough) c.fine ||= add(chunk(c.a, c.a + LONG, .5, .7)); c.coarse ||= add(chunk(c.a, c.a + LONG, 2.5, 3.2)); } },
     // `back` is how far up the hill behind you the snow has to be there. Only a camera looking back up needs more than a little.
     update(s, dt, back = LONG + 60) {
