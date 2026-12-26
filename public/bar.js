@@ -46,7 +46,7 @@ else {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-full]'); if (b) { b.blur(); /* or Space would press it again mid-ride */ return FULL.toggle(); }
     const a = e.target.closest('a[href]'); if (!a) return;
-    if (inside && a.getAttribute('href').startsWith('/play')) a.target = '_top';
+    if (inside && a.pathname === '/play') { e.preventDefault(); parent.location.hash = a.hash; return; } // only the hash moves, so full screen stays on
     // A browser leaves full screen when another page loads, and only a press may bring it back.
     if (!game && FULL.on() && a.pathname === '/play') try { sessionStorage.setItem('steez-full', '1'); } catch {}
   });
@@ -57,7 +57,7 @@ else {
   customElements.define('app-bar', class extends HTMLElement {
     connectedCallback() {
       if (inside) return this.remove();
-      const here = location.pathname === '/gear.html' ? 'gear' : '', to = k => game ? '#' + k : k === 'gear' ? '/gear.html' : '/play#' + k;
+      const here = location.pathname === '/gear.html' ? 'gear' : '', to = k => (game ? '#' : '/play#') + k;
       this.innerHTML = `<nav class="dock" aria-label="App"><a class="home" href="/" aria-label="STEEZ! home">${LOGO}</a>${PAGES.map(([k, n, d]) => `<a href="${to(k)}"${k === here ? ' aria-current="page"' : ''}>${draw(d)}${n}</a>`).join('')}<a class="tool" href="${to('colors')}" aria-label="Colors" title="Colors"><i></i></a>${FULL.can ? '<button class="tool" data-full></button>' : ''}</nav>`;
       label();
     }

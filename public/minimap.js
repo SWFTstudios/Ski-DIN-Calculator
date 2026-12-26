@@ -66,7 +66,7 @@ export function makeMinimap({button,signs,see,taken}){
     for(const d of m.links)links.addPath(new Path2D('M'+d.replaceAll(' ','L')));for(const [,,a,b,x,y] of m.lifts){lifts.moveTo(a,b);lifts.lineTo(x,y);}
     lines={low,high,links,lifts,own:m.own.map(l=>({path:path(l.at),color:ink(l)}))};
   }
-  let turnedOn='';
+  let turnedOn='', trail='';
   function small(ride,me){
     const box=cv.clientWidth, dpr=Math.min(2,devicePixelRatio||1), px=Math.round(box*dpr);if(!px)return;if(cv.width!==px)cv.width=cv.height=px;
     const r=box>130?330:250;turnedOn=me.trail;
@@ -83,8 +83,8 @@ export function makeMinimap({button,signs,see,taken}){
     const a=-turned, R=px/2-8*dpr;g.font=`800 ${10*dpr}px Archivo,system-ui`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=3*dpr;g.lineJoin='round';g.strokeStyle='#eef4fa';g.fillStyle='#14181b';const n=[px/2+Math.sin(a)*R,px/2-Math.cos(a)*R];g.strokeText('N',...n);g.fillText('N',...n);
   }
   // A sign stands over its trail when that is in the picture. Otherwise it waits at the edge of the screen it is past.
-  function point(w,h){
-    const phone=w<900, tall=h>w, free=taken(), sides={left:0,right:0}, spots=[], low=h*(tall?.56:.5), top=h*(tall?.24:.2);
+  function point(w,h,spots){
+    const phone=w<900, tall=h>w, free=taken(), sides={left:0,right:0}, low=h*(tall?.56:.5), top=h*(tall?.24:.2);
     ways.forEach((o,i)=>{
       const el=els[i]||=signs.appendChild(Object.assign(document.createElement('span'),{innerHTML:'<b></b><i></i><em></em><small></small>'}));
       const v=o.title===free?null:see(o.s,o.x,7), key=o.title+o.level;el.hidden=!v;if(!v)return;
@@ -100,12 +100,12 @@ export function makeMinimap({button,signs,see,taken}){
   const hide=()=>{button.hidden=signs.hidden=true;};
   return {
     /* Once a picture. `ride` is null when there is nothing to show, `how` is 'on', 'map' or 'off'. */
-    draw(ride,how,w,h){
-      if(!ride||how==='off')return hide();
+    draw(ride,how,w,h,busy=[]){
+      if(!ride)return hide();
       const want=mountainOf(ride.run);if(want!==id){id=want;map=null;tiled=null;hide();if(want)loadMap(want).then(m=>{if(id===want&&m){ready(m);map=m;}}).catch(e=>{console.warn(e);setTimeout(()=>{if(id===want)id='';},15000);});}
-      if(ride.course!==course){course=ride.course;ways=[];looked=0;on=-1;turned=shown=null;}
+      if(ride.course!==course){course=ride.course;ways=[];looked=0;on=-1;trail='';turned=shown=null;}
       if(!map)return;
-      const now=performance.now(), me=placeOf(ride,map,on);if(!me)return hide();on=me.n;button.hidden=false;
+      const now=performance.now(), me=placeOf(ride,map,on);if(!me)return hide();on=me.n;trail=me.trail;if(how==='off')return hide();button.hidden=false;
       const dt=Math.min(.5,(now-last)/1000);
       // Where one trail joins the next the two lines can be some way apart on the map: slide across instead of jumping.
       if(turned===null)turned=me.way;
@@ -113,8 +113,9 @@ export function makeMinimap({button,signs,see,taken}){
       signs.hidden=how!=='on'||!!ride.p.done;if(signs.hidden)return;
       if(now-looked>400){looked=now;const old=new Map(ways.map(o=>[o.key,o]));ways=trailsNear(ride,w<900?2:3,[...old.keys()]).map(o=>{const q=old.get(o.key);return Object.assign(o,{ts:o.s,tx:o.x},q&&Math.hypot(q.s-o.s,q.x-o.x)<60?{s:q.s,x:q.x}:{});});}
       const go=1-Math.exp(-Math.min(.1,ride.dt||.016)*5);for(const o of ways){o.s+=(o.ts-o.s)*go;o.x+=(o.tx-o.x)*go;}
-      point(w,h);
+      point(w,h,busy);
     },
-    get trail(){return map?.lines.find(l=>l.id===turnedOn)?.title||'';}, get ways(){return ways;}
+    // The trail you are on: {title,level}, with no level when you are off them all. Null on a run that has no trail map.
+    get trail(){if(!map||!course)return null;const l=map.lines.find(l=>l.id===trail);return l?{title:l.title,level:l.kind==='park'||l.kind==='pipe'||l.size?'park':l.level}:{title:'Off the trails',level:''};}, get ways(){return ways;}
   };
 }
