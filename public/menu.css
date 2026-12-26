@@ -171,3 +171,5 @@ body[data-view=gear] #stage{display:none}body[data-view=gear] #v-gear{display:bl
 #marks i{flex:none;font-style:normal;line-height:1}#marks .jump{width:14px;height:11px;background:currentColor;clip-path:polygon(0 100%,100% 0,100% 100%)}#marks .rail{width:16px;height:10px;border:solid;border-width:3px 0 0;background:linear-gradient(currentColor,currentColor) 3px 0/2px 100% no-repeat,linear-gradient(currentColor,currentColor) 11px 0/2px 100% no-repeat}
 #marks .danger{background:#d3161b;color:#fff;outline:2px solid #fff;font-size:15px;min-height:34px}#marks .danger::after{border-top-color:#fff}#marks .left::before{content:"←"}#marks .right::before{content:"→"}#marks .danger i{font-size:19px}
 @media(min-width:900px) and (min-height:561px){#marks span{font-size:15px;min-height:32px}#riderName.onTrail{font-size:15px;max-width:280px}}
+/* Here the camera list stands along the right edge, so signs that point right stop beside it. */
+@media(min-width:900px) and (max-width:1199px){.keys #ways .right{margin-left:-150px}}
