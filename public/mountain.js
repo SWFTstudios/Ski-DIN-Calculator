@@ -5,7 +5,7 @@ import { cover } from './powder.js';
 import { onSquare } from './prints.js';
 import { drawRail, drawLegs, drawFlags, gate } from './jibs.js';
 import { levelOf } from './course.js';
-import { RICH, yielding } from './rich.js';
+import { RICH, yielding, LEAFY } from './rich.js';
 import { makeHall, quadParts, CABLE } from './hall.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -22,7 +22,7 @@ export function trailPoles(list, most = list.length) {
 }
 export const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = ease(x - i), v = ease(y - j); return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
 const fbm = (x, y, n = 4) => { let a = .5, s = 0; for (; n--; a /= 2, x = x * 2.03 + 11, y = y * 2.03 + 7) s += a * noise(x, y); return s; };
-export const SUN = V(-.72, .52, .3).normalize(), HAZE = '#c4d8f3', DUSK = '#101a30', COLD = '#c9ced0', OVERHEAD = V(-.6, .68, -.3).normalize();
+export const SUN = V(-.72, .52, .3).normalize(), HAZE = '#c4d8f3', COLD = '#c9ced0', OVERHEAD = V(-.6, .68, -.3).normalize();
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 
 /* ---------- light ---------- */
@@ -37,13 +37,17 @@ export function makeLight(scene) {
      (see `lit` below), so a hundred lamps cost a phone nothing. */
   let night = false; const way = V();
   let hall = false; // indoors, white lamps shine straight down and the white roof and walls fill in the shade
-  let wide = 24, dot = 48 / 1024;
+  let wide = 24, dot = 48 / 1024, power = 2.35;
   return { sun,
     // `size` is how fine the shadows are and `reach` how far out they fall, in metres to each side.
     shadows(size, reach) { if (sun.shadow.mapSize.x === size && wide === reach) return; wide = reach; dot = reach * 2 / size; sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null;
       Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: 130 + (reach - 24) * 3 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -.0006 * 120 / (sun.shadow.camera.far - 10); },
-    night(on, inside = false) { night = on; hall = inside; for (const c of [scene.background, scene.fog.color]) c.set(on ? DUSK : hall ? COLD : HAZE); sky.color.set(on ? '#86a2de' : hall ? '#f1f5f8' : '#c3dbff'); sky.groundColor.set(on ? '#8f9cc0' : hall ? '#c2c6c9' : '#aebfe0'); sky.intensity = on ? 1.15 : hall ? 1.2 : 2.15; sun.color.set(on ? '#fff1de' : hall ? '#f6faff' : '#fff0d6'); sun.intensity = hall ? 2 : 2.35; },
-    follow(p, lamp, ahead) { const q = dot, on = ahead ? wide * .62 : 0; way.copy(night && lamp || (hall ? OVERHEAD : SUN)); if (night) sun.intensity = 2.1 / Math.max(.4, way.y * .97 + way.z * .22); // the hill as a whole stays as bright while the light swings
+    // `a` is the weather and the time of day, from weather.js. A hall has its own light.
+    air(a, inside = false, see = 620) {
+      night = a.night; hall = inside; if (inside) { for (const c of [scene.background, scene.fog.color]) c.set(COLD); sky.color.set('#f1f5f8'); sky.groundColor.set('#c2c6c9'); sky.intensity = 1.2; sun.color.set('#f6faff'); sun.intensity = 2; scene.fog.near = 90; scene.fog.far = see; return; }
+      const put = (c, v) => c.setRGB(...v, THREE.SRGBColorSpace); put(scene.background, a.haze); put(scene.fog.color, a.haze); scene.fog.near = Math.min(a.clear, a.see * .5); scene.fog.far = a.see;
+      put(sky.color, a.above); put(sky.groundColor, a.below); sky.intensity = a.fill; put(sun.color, a.key); sun.intensity = power = a.power; RICH.air.value.set(...a.trees); },
+    follow(p, lamp, ahead) { const q = dot, on = ahead ? wide * .62 : 0; way.copy(night && lamp || (hall ? OVERHEAD : SUN)); if (night) sun.intensity = power * .894 / Math.max(.4, way.y * .97 + way.z * .22); // the hill as a whole stays as bright while the light swings
       sun.target.position.set(Math.round((p.x + (on && ahead.x * on)) / q) * q, p.y + (on && ahead.y * on), Math.round((p.z + (on && ahead.z * on)) / q) * q); sun.position.copy(sun.target.position).addScaledVector(way, 70 + (wide - 24) * 1.5); } };
 }
 
@@ -70,44 +74,53 @@ export function makeFar(gl) {
       float line=-.02+.16*n(p*3.)+.08*n(p*17.),wood=smoothstep(line+.05,line-.05,y)*smoothstep(.62,.4,steep);
       float clear=smoothstep(.63,.72,.5*n(p*vec2(9.,5.)+2.)+.28*n(p*31.)+.22*n(p*83.));c=mix(c,mix(vec3(.07,.13,.19),vec3(.16,.23,.27),lit)*(0.7+.6*n(p*150.)),wood*(1.-.8*clear));
       c=mix(c,vec3(.72,.82,.95),clamp(1.-exp(-(t-1.)*.085),0.,.8)*(1.-.35*smoothstep(-.3,1.2,y)));gl_FragColor=vec4(c,1.);}` });
-  flat.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), paint)); 
+  flat.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), paint)); pano.scissorTest = true; let painted = '';
   // Drawn in strips, so no single piece of work is long enough for an older phone to give up on it.
-  pano.scissorTest = true; const clears = gl.autoClear; gl.autoClear = false;
-  for (let i = 0; i < 16; i++) { pano.scissor.set(i * 256, 0, 256, 640); gl.setRenderTarget(pano); gl.render(flat, eye); gl.getContext().flush(); }
-  gl.setRenderTarget(null); gl.autoClear = clears; paint.dispose();
-  const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, pano: { value: pano.texture }, night: { value: 0 }, time: { value: 0 } },
+  // The light on the peaks is in the picture, so it is painted again when the sun has moved.
+  const repaint = () => { const now = SUN.toArray().map(v => v.toFixed(2)).join(); if (now === painted) return; painted = now; const clears = gl.autoClear, to = gl.getRenderTarget(); gl.autoClear = false;
+    for (let i = 0; i < 16; i++) { pano.scissor.set(i * 256, 0, 256, 640); gl.setRenderTarget(pano); gl.render(flat, eye); gl.getContext().flush(); }
+    gl.setRenderTarget(to); gl.autoClear = clears; };
+  const tone = Object.fromEntries(['low', 'mid', 'high', 'glow', 'lit', 'shade', 'grey', 'haze'].map(k => [k, { value: new THREE.Vector3() }])); for (const k of ['cover', 'gone', 'veil']) tone[k] = { value: 0 };
+  const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, pano: { value: pano.texture }, night: { value: 0 }, time: { value: 0 }, fells: { value: 1 }, ...tone },
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
-    fragmentShader: `precision highp float;varying vec3 d;uniform vec3 sun;uniform sampler2D pano;uniform float night,time;${NOISE}
+    fragmentShader: `precision highp float;varying vec3 d;uniform vec3 sun;uniform sampler2D pano;uniform float night,time,fells,cover,gone,veil;uniform vec3 low,mid,high,glow,lit,shade,grey,haze;${NOISE}
+      // Cloud: soft grey folds, darker underneath, that thicken into plain haze as the weather closes in.
+      vec3 closed(vec3 c,vec3 q){float y=max(q.y,0.);vec2 p=q.xz/(y+.22);float w=n(p*.9+time*.02)*.5+n(p*2.1-time*.015)*.3+n(p*4.7)*.2;
+        c=mix(c,grey*mix(.86,1.1,w),clamp(cover*1.25-.25*w,0.,1.)*mix(1.,.96,y));return mix(c,haze,max(veil,gone*exp(-y*9.)));}
       // A clear winter night in the north: stars, a slow green aurora down the hill, low dark fells and the lights of a few villages.
       vec3 dark(vec3 q){float y=max(q.y,0.);
         vec3 c=mix(vec3(.13,.18,.31),vec3(.025,.045,.12),smoothstep(0.,.45,y));c+=vec3(.20,.12,.06)*exp(-y*11.)*smoothstep(-.3,1.,q.z);
         vec2 g=q.xz/(1.+y)*80.,id=floor(g);float r=h(id);c+=vec3(.9,.95,1.)*smoothstep(.13,.02,length(fract(g)-.5-.5*(vec2(h(id+3.1),h(id+7.7))-.5)))*smoothstep(.90,1.,r)*smoothstep(.05,.3,y);
-        vec2 a=q.xz/(y+.2);float glow=0.,top=0.;
+        vec2 a=q.xz/(y+.2);float shine=0.,top=0.;
         for(int i=0;i<2;i++){float k=float(i),b=a.y-2.35-1.0*k-1.5*(n(vec2(a.x*.5+time*.012+k*9.,time*.008))-.5)-.5*(n(vec2(a.x*1.7-time*.02,k*5.))-.5);
-          float ray=.55+.45*n(vec2(a.x*9.+time*.05,k+time*.03)),edge=smoothstep(.10,-.04,b)*exp(min(b,0.)*1.5);glow+=edge*ray*(1.-.45*k);top+=edge*smoothstep(-.35,-1.3,b);}
-        float seen=smoothstep(.03,.12,y)*(.35+.65*n(vec2(a.x*.6+4.,time*.015)));c+=(vec3(.10,.62,.36)*glow+vec3(.22,.08,.36)*top)*seen*.95*step(1.5,night); // 2 is a night in the far north, 1 is anywhere else
-        // The same far hills as by day, a fraction as tall, which is about what there is around Kuusamo.
-        float e=degrees(asin(q.y));vec4 m=texture2D(pano,vec2(atan(q.x,q.z)/6.2831853,clamp(((e>0.?e*4.5:e)-(${LOW}.))/${HIGH - LOW}.,.002,.998)));
-        c=mix(c,m.rgb/max(m.a,.001)*vec3(.15,.20,.34)+vec3(.012,.02,.045),m.a);
+          float ray=.55+.45*n(vec2(a.x*9.+time*.05,k+time*.03)),edge=smoothstep(.10,-.04,b)*exp(min(b,0.)*1.5);shine+=edge*ray*(1.-.45*k);top+=edge*smoothstep(-.35,-1.3,b);}
+        float seen=smoothstep(.03,.12,y)*(.35+.65*n(vec2(a.x*.6+4.,time*.015)));c+=(vec3(.10,.62,.36)*shine+vec3(.22,.08,.36)*top)*seen*.95*step(1.5,night); // 2 is a night in the far north, 1 is anywhere else
+        c=closed(c,q);
+        // The same far hills as by day. In the far north they are a fraction as tall, which is about what there is around Kuusamo.
+        float e=degrees(asin(q.y));vec4 m=texture2D(pano,vec2(atan(q.x,q.z)/6.2831853,clamp(((e>0.?e*fells:e)-(${LOW}.))/${HIGH - LOW}.,.002,.998)));
+        c=mix(c,m.rgb/max(m.a,.001)*vec3(.15,.20,.34)+vec3(.012,.02,.045),m.a);c=mix(c,haze,max(veil,m.a*gone));
         vec2 t=vec2(atan(q.x,q.z)*170.,e*6.),at=floor(t),off=.5+.5*(vec2(h(at+2.),h(at+8.))-.5);float town=smoothstep(.76,.9,n(at*vec2(.07,.13)+3.));
-        c+=vec3(1.,.74,.42)*smoothstep(.26,.04,length(fract(t)-off))*(.4+.6*h(at+5.))*step(.6,h(at+.5))*town*smoothstep(-7.,-2.,e)*smoothstep(.1,-.7,e);
+        c+=vec3(1.,.74,.42)*smoothstep(.26,.04,length(fract(t)-off))*(.4+.6*h(at+5.))*step(.6,h(at+.5))*town*smoothstep(-7.,-2.,e)*smoothstep(.1,-.7,e)*(1.-gone);
         return c+(h(gl_FragCoord.xy)-.5)/170.; // a little grain, or a dark sky shows its steps
       }
       void main(){vec3 q=normalize(d);float y=max(q.y,0.);
         if(night>.5){gl_FragColor=sRGBTransferEOTF(vec4(dark(q),1.));
           #include <colorspace_fragment>
           return;}
-        vec3 c=mix(vec3(.80,.88,.97),vec3(.46,.66,.92),smoothstep(0.,.3,y));c=mix(c,vec3(.13,.33,.71),smoothstep(.2,.95,y));
-        float s=max(dot(q,sun),0.);c+=vec3(1.,.86,.62)*(pow(s,6.)*.14+pow(s,60.)*.25+smoothstep(.9992,.9996,s));
+        vec3 c=mix(low,mid,smoothstep(0.,.3,y));c=mix(c,high,smoothstep(.2,.95,y));
+        float s=max(dot(q,sun),0.);c+=glow*(pow(s,6.)*.14+pow(s,60.)*.25+smoothstep(.9992,.9996,s));
         vec2 p=q.xz/(y+.16)*vec2(1.1,2.6);float w=n(p*1.3)*.5+n(p*2.9+4.)*.3+n(p*6.1)*.2;
-        c=mix(c,vec3(1.),smoothstep(.52,.86,w)*.55*smoothstep(.05,.3,y));
-        vec4 m=texture2D(pano,vec2(atan(q.x,q.z)/6.2831853,clamp((degrees(asin(q.y))-(${LOW}.))/${HIGH - LOW}.,.002,.998)));
-        c=mix(c,m.rgb/max(m.a,.001),m.a);
+        c=mix(c,mix(vec3(1.),glow,.35),smoothstep(.52,.86,w)*.42*smoothstep(.05,.3,y)*(1.-cover));c=closed(c,q);
+        vec4 m=texture2D(pano,vec2(atan(q.x,q.z)/6.2831853,clamp(((q.y>0.?fells:1.)*degrees(asin(q.y))-(${LOW}.))/${HIGH - LOW}.,.002,.998)));
+        vec3 rock=m.rgb/max(m.a,.001);rock*=mix(shade,lit,smoothstep(.55,.95,dot(rock,vec3(.33))));
+        c=mix(c,mix(rock,haze,gone),m.a);c=mix(c,haze,veil);
         // These colours are picked as they should look on screen. Hand them on as light, so the sky matches with motion blur on or off.
         gl_FragColor=sRGBTransferEOTF(vec4(c,1.));
         #include <colorspace_fragment>
       }` }));
-  dome.renderOrder = 9; /* last, right at the back: only the sky you can see is worked out */ dome.frustumCulled = false; far.add(dome); far.night = on => { dome.material.uniforms.night.value = +on; }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
+  dome.renderOrder = 9; /* last, right at the back: only the sky you can see is worked out */ dome.frustumCulled = false; far.add(dome); const u = dome.material.uniforms;
+  // `night` is 2 in the far north, `north` says the far hills are low ones.
+  far.air = (a, night, north, sharp) => { u.night.value = +night; u.fells.value = north ? 4.5 : 1; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted) repaint(); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
 }
 
 /* ---------- firs: painted once, then stood up as three crossed cards ---------- */
@@ -130,7 +143,7 @@ function paintFir(seed, laden = 0) { // `laden`: the narrow spruces of the north
 }
 let bare = null, white = null;
 export function makeFirs(list, parent, cast = true, laden = false) { // list of {x,y,z,k,a}, and `c`, the light that falls on it, at night
-  const kind = () => [3, 11, 29].map(s => yielding(new THREE.MeshBasicMaterial({ map: paintFir(s, laden), alphaTest: .42, side: THREE.DoubleSide, alphaToCoverage: true }))), firs = laden ? white ||= kind() : bare ||= kind();
+  const kind = () => [3, 11, 29].map(s => yielding(new THREE.MeshBasicMaterial({ map: paintFir(s, laden), alphaTest: .42, side: THREE.DoubleSide, ...LEAFY }))), firs = laden ? white ||= kind() : bare ||= kind();
   const g = new THREE.BufferGeometry(), p = [], u = [], q = []; [0, 1, 2].forEach(i => { const a = i * Math.PI / 3, x = Math.cos(a) * 2.1, z = Math.sin(a) * 2.1, b = i * 4; p.push(-x, 0, -z, x, 0, z, x, 8.4, z, -x, 8.4, -z); u.push(0, 0, 1, 0, 1, 1, 0, 1); q.push(b, b + 1, b + 2, b, b + 2, b + 3); });
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(q);
   const d = new THREE.Object3D(), tint = new THREE.Color();
@@ -231,8 +244,24 @@ vec3 sparks(vec3 p,vec3 eye){
   float r=sh(c+17.),turn=dot(eye,vec3(53.,31.,67.))+r*40.;return step(.975,sh(c+131.))*pow(max(0.,sin(turn)),30.)*smoothstep(1.3,.5,length(o))*6.*(1.-smoothstep(.02,.09,px))*mix(vec3(1.),.6+.4*cos(6.2832*(r*3.+vec3(0.,.33,.67))),.45);
 }`;
 
-export function makeMountain(course) {
-  const decor = course.decor, see = decor.see || 620; // metres you can see through the haze
+/* Floodlights: a pole, a bank of lamps tipped at the trail, and a soft halo that shows through the dark from far off. Each `list` entry is {p, way}.
+   Haze swallows a lamp later than it does the trees beside it. `most` leaves room to stand the poles somewhere else later with `put`; the halos all stay. */
+const HIGH_UP = 11, DIM = 'gl_FragColor.a*=1.-smoothstep(fogFar*1.1,fogFar*3.,vFogDepth);';
+export function floodlights(list, most = list.length) {
+  const g = new THREE.Group(), o = new THREE.Object3D(), metal = new THREE.MeshPhongMaterial({ color: '#2b3340', specular: '#222831', shininess: 30 });
+  const parts = [[new THREE.CylinderGeometry(.09, .16, HIGH_UP + 1, 8).translate(0, HIGH_UP / 2 - .5, 0), metal], [new THREE.BoxGeometry(.24, .46, 1.7).rotateZ(.6).translate(-.12, HIGH_UP, 0), metal],
+    [new THREE.BoxGeometry(.22, .5, 1.9).rotateZ(.6).translate(-.34, HIGH_UP - .1, 0), new THREE.MeshBasicMaterial({ color: '#fff6e2' })]].map(([a, m]) => { const x = new THREE.InstancedMesh(a, m, Math.max(1, most)); g.add(x); return x; });
+  g.put = now => { const n = Math.min(most, now.length); for (let i = 0; i < n; i++) { o.position.copy(now[i].p); o.rotation.y = now[i].way; o.updateMatrix(); for (const x of parts) x.setMatrixAt(i, o.matrix); } for (const x of parts) { x.count = n; x.instanceMatrix.needsUpdate = true; x.computeBoundingSphere(); } };
+  g.put(list);
+  const [cv, x] = canvas(64, 64), r = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 12; i++) { const k = i / 12; r.addColorStop(k, `rgba(255,${238 - 30 * k | 0},${208 - 60 * k | 0},${(1 - k) ** 3 * .85 + .15 * Math.exp(-90 * k * k)})`); } x.fillStyle = r; x.fillRect(0, 0, 64, 64);
+  const at = new THREE.BufferGeometry(); at.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap(({ p, way }) => [p.x - .5 * Math.cos(way), p.y + HIGH_UP - .1, p.z + .5 * Math.sin(way)]), 3));
+  const halo = new THREE.CanvasTexture(cv); halo.colorSpace = THREE.SRGBColorSpace; const m = new THREE.PointsMaterial({ map: halo, size: 9, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', DIM); }; const glow = new THREE.Points(at, m); glow.frustumCulled = false; g.add(glow); return g;
+}
+
+/* `gloom` is night or day whatever the trail was made for. Left out, it is as the trail is. */
+export function makeMountain(course, gloom) {
+  const decor = { ...course.decor, night: course.decor.indoor ? false : gloom ?? course.decor.night }, see = decor.see || 620; // metres you can see through the haze
   const all = new THREE.Group(), R = random(4242), M = (c, o) => new THREE.MeshPhongMaterial({ color: c, specular: '#222831', shininess: 30, ...o }), steel = M('#39424f'), wood = M('#6d4a33'), dark = M('#1c2433'), snowCap = M('#f4f8ff');
   // The height of the snow as it is drawn at a spot, triangle by triangle (prints.js).
   function drawn(s, x) {
@@ -251,7 +280,7 @@ export function makeMountain(course) {
     const rim = course.height(s, Math.sign(x) * (course.half(s) + 6)), k = ease(e / 14); return rim + k * (x > 0 ? .17 : -.12) * e + (fbm(s / 26, x / 26 + 40) - .47) * 5 * k; };
   /* Floodlights: one row of poles down the side away from the lift. `lit` is how much of their light reaches a spot, 0 to 1, and `glow`
      the colour it gives: warm white under a lamp, deep blue where only the sky lights the snow. */
-  const GAP = 38, HIGH_UP = 11, lamps = []; if (decor.night) for (let s = -8; s < course.finish + 100; s += GAP) lamps.push({ s, x: course.half(s) + 4.4 });
+  const GAP = 38, lamps = []; if (decor.night) for (let s = -8; s < course.finish + 100; s += GAP) lamps.push({ s, x: course.half(s) + 4.4 });
   const lit = (s, x) => { let sum = 0; const w = course.half(s) + 7, i = Math.floor((s + 8) / GAP); for (let k = Math.max(0, i - 2); k < Math.min(lamps.length, i + 4); k++) { const a = (s - lamps[k].s) / 14, b = (x - w * .2) / w; sum += 1 / (1 + a * a + 1.1 * b * b) ** 2; } return 1 - Math.exp(-2.2 * sum); };
   const glow = (s, x) => { const l = lit(s, x); return [.05 + .93 * l, .085 + .895 * l, .18 + .79 * l]; };
   const out = [.7, 1.4, 2.1, 2.8, 3.5, 4.2, 4.9, 6, 8, 11, 15, 22, 31, 44, 64, 95, 150];
@@ -298,16 +327,7 @@ export function makeMountain(course) {
   const lut = path.getSpacedPoints(400), along = u => { const f = clamp(u, 0, .9999) * 400, i = f | 0; return spot.copy(lut[i]).lerp(lut[i + 1], f - i); };
 
   /* floodlights: a pole, a bank of lamps tipped at the trail, and a soft halo that shows through the dark from far off */
-  if (lamps.length) {
-    const many = (g, m, put) => { const x = new THREE.InstancedMesh(g, m, lamps.length); lamps.forEach((l, i) => { const o = new THREE.Object3D(); o.position.copy(world(l.s, l.x, ground(l.s, l.x))); o.rotation.y = Math.atan(course.bend(l.s)); put(o); o.updateMatrix(); x.setMatrixAt(i, o.matrix); }); x.computeBoundingSphere(); all.add(x); return x; };
-    many(new THREE.CylinderGeometry(.09, .16, HIGH_UP + 1, 8).translate(0, HIGH_UP / 2 - .5, 0), M('#2b3340'), () => {});
-    many(new THREE.BoxGeometry(.24, .46, 1.7).rotateZ(.6).translate(-.12, HIGH_UP, 0), M('#2b3340'), () => {});
-    many(new THREE.BoxGeometry(.22, .5, 1.9).rotateZ(.6).translate(-.34, HIGH_UP - .1, 0), new THREE.MeshBasicMaterial({ color: '#fff6e2', fog: false }), () => {});
-    const [cv, x] = canvas(64, 64), r = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 12; i++) { const k = i / 12; r.addColorStop(k, `rgba(255,${238 - 30 * k | 0},${208 - 60 * k | 0},${(1 - k) ** 3 * .85 + .15 * Math.exp(-90 * k * k)})`); } x.fillStyle = r; x.fillRect(0, 0, 64, 64);
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(lamps.flatMap(l => world(l.s, l.x - .5, ground(l.s, l.x) + HIGH_UP - .1).toArray()), 3));
-    const halo = new THREE.CanvasTexture(cv); halo.colorSpace = THREE.SRGBColorSpace;
-    all.add(new THREE.Points(g, new THREE.PointsMaterial({ map: halo, size: 9, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
-  }
+  if (lamps.length) all.add(floodlights(lamps.map(l => ({ p: world(l.s, l.x, ground(l.s, l.x)), way: Math.atan(course.bend(l.s)) }))));
   // The way to the lamps from where you are, the nearest counting most. It never drops so low that shadows run off the trail.
   const near = V(), lamp = (s, x) => { if (!lamps.length) return null; let along = 0, all = 0; const i = Math.floor((s + 8) / GAP); for (let k = Math.max(0, i - 1); k < Math.min(lamps.length, i + 3); k++) { const d = lamps[k].s - s, w = 1 / (60 + d * d) ** 2; along += d * w; all += w; }
     return near.set(.62, .74, clamp(all ? along / all / 34 : 0, -.4, .4)).normalize(); };
@@ -360,7 +380,7 @@ for (const o of decor.signs) sign(...o);
   if(!decor.indoor){ const cols = ['#d6371f', '#1b46d1', '#f2b21d', '#23a36b', '#ffffff', '#1c2433'].map(c => M(c)); for (let i = 0; i < 26; i++) { const s = course.finish + 40 + 44 * R(), x = (R() < .5 ? -1 : 1) * (9 + 20 * R()), g = place(s, x), tall = 1.5 + .35 * R(), c = cols[R() * 6 | 0]; g.rotation.y = R() * 6; const b = new THREE.Mesh(new THREE.CapsuleGeometry(.2, tall * .28, 3, 8), c); b.position.y = tall * .66; b.castShadow = true; const l = new THREE.Mesh(new THREE.CapsuleGeometry(.14, tall * .36, 3, 8), cols[5]); l.position.y = tall * .28; const h = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), cols[R() * 6 | 0]); h.position.y = tall * .95; g.add(b, l, h); } }
 
   let clock = 0;
-  return { group: all, ground: top, drawn, tint: decor.night ? glow : null, see, night: decor.night ? decor.laden ? 2 : 1 : 0, hall: !!hall, lamp, dispose() { all.removeFromParent();
+  return { group: all, ground: top, drawn, tint: decor.night ? glow : null, see, night: decor.night ? decor.laden ? 2 : 1 : 0, north: !!decor.laden, hall: !!hall, lamp, dispose() { all.removeFromParent();
     hall?.dispose(); all.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); }, build(from, to, rough) { for (const c of chunks) if (c.a < to && c.a + LONG > from) { if (!rough) c.fine ||= add(chunk(c.a, c.a + LONG, .5, .7)); c.coarse ||= add(chunk(c.a, c.a + LONG, 2.5, 3.2)); } },
     // `back` is how far up the hill behind you the snow has to be there. Only a camera looking back up needs more than a little.
     update(s, dt, back = LONG + 60) {
