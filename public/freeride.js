@@ -545,7 +545,7 @@ export function trickName(rotation,flips,lean,sw,shoulder=false){
   const n=Math.abs(flips), many=['','','Double ','Triple ','Quad '][Math.min(n,4)], tag=sw?'Switch ':'';
   if(!rotation)return n?tag+(n>1?many:'')+(n>1?(flips<0?'backflip':'front flip'):flips<0?'Backflip':'Front flip'):'';
   const spin=Math.abs(rotation)+360*n, off=Math.abs(lean)>.62;
-  const style=n?many.toLowerCase()+(shoulder==='under'?'underflip ':flips>0?'misty ':n>1?'cork ':shoulder?'flatspin ':'rodeo '):off?(lean>0?'bio ':'cork '):'';
+  const style=n?many.toLowerCase()+(flips>0?shoulder?'underflip ':'misty ':n>1?'cork ':shoulder?'flatspin ':'rodeo '):off?(lean>0?'bio ':'cork '):'';
   return tag+(rotation>0?'Left ':'Right ')+style+spin+'°';
 }
 // What the pop thumb is doing as you touch down. A press meant for the snow, or one held since before a bump, bends the legs.

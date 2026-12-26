@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn,advance,loadPad,release,gesture} from '../public/freeride.js';
+import {trickName,spawn,advance,loadPad,release,gesture} from '../public/freeride.js';
 import {plainSlope} from '../public/course.js';
 import lib from '../public/keys.js';
 const JUMP={kind:'jump',name:'Big',s:120,x:0,h:3.2,angle:28,table:14,land:34,width:7,step:14};
@@ -96,4 +96,8 @@ test('Controllers and radios: a stick already back when pop is let go is a backf
       h.step(1/60,q);step(q,park);}
     assert.match(q.msg,name);
   }
+});
+test('Riding switch, a flip over the shoulder is named by the way you really tip',()=>{
+  assert.match(trickName(180,1,0,true,'under'),/Switch Left flatspin 540/);assert.match(trickName(180,-1,0,true,true),/Switch Left underflip 540/);
+  assert.match(trickName(180,-1,0,true),/Switch Left misty 540/);assert.match(trickName(180,1,0,false,'under'),/^Left underflip 540/);
 });
