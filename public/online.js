@@ -48,10 +48,11 @@ const makeOnline = app => {
     el.firstChild.textContent = c.name; riders.set(c.n, { ...c, el, final: old?.final || null }); W()?.friend(c.n, { ...app.dress(c), name: c.name, run: c.run, el });
   }
   const on = {
-    in(m) { me = m.you; mine.add(me); state = 'in'; tries = 0; clear(); m.riders = m.riders.filter(c => !ours(c)); m.riders.forEach(seat); const spread = () => { if (m.riders.length) W()?.sideStep([0, 1.7, -1.7, 3.4, -3.4, 5.1, -5.1, 6.8][(me - 1) % 8]); changed(); draw(true); }; if (first && m.riders.length) app.run(m.riders[0].run).then(spread); else spread(); first = false; },
+    in(m) { me = m.you; mine.add(me); state = 'in'; tries = 0; clear(); m.riders = m.riders.filter(c => !ours(c)); m.riders.forEach(seat); (m.ghosts || []).forEach(id => app.ghost(id)); const spread = () => { if (m.riders.length) W()?.sideStep([0, 1.7, -1.7, 3.4, -3.4, 5.1, -5.1, 6.8][(me - 1) % 8]); changed(); draw(true); }; if (first && m.riders.length) app.run(m.riders[0].run).then(spread); else spread(); first = false; },
     rider(m) { if (ours(m)) return; const fresh = !riders.has(m.n); seat(m); if (fresh) say(m.n, 'joined'); draw(true); },
     gone(m) { const r = riders.get(m.n); if (r) { say(m.n, 'left'); drop1(m.n); } draw(true); },
     trick(m) { say(m.n, `${m.name} +${m.pts}`); },
+    async ghost(m) { const g = await app.ghost(m.id); if (g) say(m.n, 'left you a ghost'); },
     drop(m) { if (app.riding()) lineUp(m); }
   };
   function changed() { if (state !== 'in') return; const c = JSON.stringify(app.me()); if (c !== sentCard) { sentCard = c; send({ t: 'look', ...app.me() }); } }
@@ -133,6 +134,8 @@ const makeOnline = app => {
     ready() { if (wanted) return show(); const s = saved(); if (s && good(s.code) && !code) { code = s.code; key = s.key; first = false; connect(); } for (const r of riders.values()) seat(r); },
     // Who else rides on this screen: [{key, me(), stats(), tell(away)}]. The same object stays the same rider.
     mates(list) { mates.filter(m => !list.includes(m)).forEach(mateOut); mates = list; },
+    // Leave a line you rode for everyone in the group, also those who join later.
+    ghost(id) { send({ t: 'ghost', id }); },
     changed, finish, show, board: () => code ? others().map(r => ({ name: r.name, points: r.final?.points ?? r.at?.points ?? 0, colour: colour(r.n) })) : [], draw: () => draw(true), get code() { return code; },
     menu: { title: 'Ride with friends', note: () => code ? riders.size ? `${riders.size + 1} riding` : 'Waiting for friends' : 'Off', html, wire }
   };
