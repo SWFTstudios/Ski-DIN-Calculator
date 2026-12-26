@@ -1,7 +1,7 @@
 /* What free roam looks like. The mountain is far too big to build at once, so three layers follow you: fine snow close by, coarser snow out to
    the haze, and a rough shape of the whole mountain under that. Trees, lifts and signs come and go the same way. The shapes are in roam.js. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import { makeFirs, noise, snowMaterials } from './mountain.js';
+import { makeFirs, noise, snowMaterials, trailPoles } from './mountain.js';
 import { cover } from './powder.js';
 import { CELL, PAD } from './roam.js';
 const FINE = 48, MID = 192, NEAR = 70, PARTS = MID / FINE; // metres: the side of each kind of square, and how far fine snow reaches
@@ -92,6 +92,14 @@ export function makeRoam(course) {
   { const l = lines.reduce((a, b) => b.top[0].y < a.top[0].y ? b : a); // the village stands below the lowest big lift
     props.push({ s: l.top[0].z, x: l.top[0].x, far: 950, make() { const g = new THREE.Group(), s = this.s + 52, x = this.x; g.position.set(x, course.ground(s, x), s); hut(g, 30, 9, 13, wood_); const glass = M('#ffdc94', { emissive: '#ffb347', emissiveIntensity: .55 }); for (let i = 0; i < 7; i++) for (const y of [2, 5.4]) box(2.5, 1.6, .12, glass, -12 + i * 4, y, -6.55, g); const b = board(course.decor.lodge + ' BASE', '#1c2433', 11, 1.4); b.position.set(0, 7.5, -6.7); g.add(b); return g; } }); }
 
+  /* Poles down both edges of every trail in its color, the ones near you. None where another trail crosses, so the way across stays open. */
+  const edges = course.trails.filter(t => t.title).flatMap(t => { const out = []; for (let i = 3; i < t.p.length - 1; i += 3) for (const k of [-1, 1]) {
+    const off = k * ((k > 0 ? t.l[i] : t.r[i]) + .9), s = t.p[i][0] - Math.sin(t.dir[i]) * off, x = t.p[i][1] + Math.cos(t.dir[i]) * off, n = course.near(s, x); if (n && n.t !== t && n.edge < 1.5 || course.lump(s, x) > .05 || course.block(s, x)?.r > .5) continue;
+    out.push({ s, x, way: t.dir[i], level: t.kind === 'park' || t.kind === 'pipe' ? 'park' : t.level }); } return out; });
+  const stakes = add(trailPoles([], 420)); let staked = null;
+  function stake() { if (staked && Math.hypot(here.s - staked.s, here.x - staked.x) < 40) return; staked = { ...here };
+    stakes.put(edges.map(o => [Math.hypot(o.s - here.s, o.x - here.x), o]).filter(o => o[0] < 280).sort((a, b) => a[0] - b[0]).map(([, o]) => (o.p ||= new THREE.Vector3(o.x, course.height(o.s, o.x), o.s), o))); }
+
   /* ---------- what is there now ---------- */
   const fine = new Map(), mid = new Map(), trees = new Map(), few = new Map();
   let here = { s: 0, x: 0 }, clock = 0, busy = 0;
@@ -119,7 +127,7 @@ export function makeRoam(course) {
   }
   const move = () => { const p = course.here(); here = { s: p.s, x: p.x }; };
   return { group: all, ground: top, see, night: false, hall: false, lamp: () => null,
-    build() { move(); refresh(200); },
-    update(s, dt) { move(); clock += dt; if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
+    build() { move(); refresh(200); stake(); },
+    update(s, dt) { move(); stake(); clock += dt; if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
     dispose() { all.removeFromParent(); all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.sign?.dispose(); }); } };
 }
