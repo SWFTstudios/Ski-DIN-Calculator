@@ -11,7 +11,7 @@ const ACADEMY=(()=>{
   const WAYS={push:'up',brake:'down',left:'left',right:'right'}, DIAL=['up','up and right','right','down and right','down','down and left','left','up and left'];
   const EDGE={up:'the top',down:'the bottom',left:'the left',right:'the right',side:'either side'};
 // Balancing a press with a thumb or a stick.
-  const SOFT={less:()=>'ease back toward the middle',more:()=>'push a little further',balance:()=>'Dot going right? Ease back toward the middle. Going left? Push a little further.'};
+  const SOFT={less:()=>'ease back toward the middle',more:()=>'push a little further',balance:()=>'Dot going right? Ease back. Going left? Push more.'};
   function words(kind,n={},mirror=false){
     if(kind==='touch'){
       const a=mirror?'right':'left', b=mirror?'left':'right';
@@ -68,7 +68,7 @@ const ACADEMY=(()=>{
       tip:(p,c)=>`One smooth move: ${c.roll(from,to)}.`};
   }
   function press(id,way,title,act,to,why){
-    return {id,title,full:true,do:['hold',act],from:{v:7.5},say:c=>`${cap(c.hold)}, then ${c.kind==='keys'?c[act]:c.lean(to)}. ${c.balance(way)} Keep the dot in the middle for three seconds.`,why,
+    return {id,title,full:true,do:['hold',act],from:{v:7.5},say:c=>`${cap(c.hold)}, then ${c.kind==='keys'?c[act]:c.lean(to)}. ${c.balance(way)} Stay up for three seconds.`,why,
       show:(p,t)=>({x:0,y:t>.9?way*clamp(.62-.5*(p.balance||0),.3,.8):0,pop:t>.4}),
       goal:(p,m)=>{
         if(p.stats.falls>(m.falls||0))return {miss:'Too far over the end, and it dug in. Ease off a little when the dot goes right.'};
