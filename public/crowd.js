@@ -63,9 +63,10 @@ export function place(b,course,P,hidden,first=false){
   if(s<(behind?-34:8)||s>course.finish-70||behind&&!hidden(s,x)||!clear(course,s,x)||steepness(course,s,x)>k.steep)return null;
   return {s,x,base:0};
 }
+// They tumble like you do, but keep all their gear on (`keeps`), so nobody is left hunting for a ski in your way.
 export function begin(b,course,at,first=false){
   const p=spawn(course,at.s,at.x), k=SKILLS[b.skill]||SKILLS.park;
-  Object.assign(p,{base:at.base,level:k.level,goofy:!!b.goofy,board:b.sport==='board',kg:(b.kg||74)+10,tall:((b.cm||175)/175)**2,going:true,v:k.pace*.7});course.at?.(p);
+  Object.assign(p,{base:at.base,keeps:true,level:k.level,goofy:!!b.goofy,board:b.sport==='board',kg:(b.kg||74)+10,tall:((b.cm||175)/175)**2,going:true,v:k.pace*.7});course.at?.(p);
   p.grade=course.pitch(p.s);p.vy=p.v*p.grade/Math.hypot(1,p.grade);
   Object.assign(b,{p,side:Math.random()<.5?-1:1,want:0,line:any(-.45,.45),restIn:any(...k.rest),resting:0,stood:0,over:0,goal:null,onto:null,trick:null,swing:any(0,6),into:0});
   // Some are standing about when you get there, and set off when they are ready.
