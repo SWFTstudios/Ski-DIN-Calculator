@@ -8,9 +8,10 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {RESORTS} from '../public/resorts.js';
+import {roamOf} from '../public/course.js';
 const at=p=>new URL(p,import.meta.url), packs={}, dir=mkdtempSync(tmpdir()+'/pack-');
 for(const r of RESORTS){
-  const parts=[['maps/'+r.id],...r.trails.map(t=>['land/'+t[0]])].map(([n])=>[n,readFileSync(at(`../public/${n}.js`))]), all=Buffer.concat(parts.map(p=>p[1]));
+  const parts=[['maps/'+r.id],...r.trails.map(t=>['land/'+t[0]]),...roamOf(r.id)?[['land/'+roamOf(r.id)]]:[]].map(([n])=>[n,readFileSync(at(`../public/${n}.js`))]), all=Buffer.concat(parts.map(p=>p[1]));
   const key=`ground/${r.id}-${createHash('sha256').update(all).digest('hex').slice(0,12)}.txt`;let from=0;
   packs[r.id]={key,map:parts[0][1].length,land:Object.fromEntries(parts.slice(1).map(([n,b])=>[n.slice(5),b.length]))};
   if(process.argv[2]==='--upload'){

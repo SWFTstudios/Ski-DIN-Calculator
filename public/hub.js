@@ -138,7 +138,7 @@ async function start3d() {
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
 let picked = 0;
 async function goRun(r) {
-  if (!W?.runs()[r]) return false; const mine = ++picked;
+  if (!W?.runs()[r]) return false; if (PARTY.on && COURSE.RUNS[r].open) r = COURSE.RUNS[r].start; const mine = ++picked; // free roam follows one rider at a time
   if (r === W.currentRun()) return true;
   try { await W.fetchRun(r); } catch (e) { console.warn(e); return false; }
   if (mine !== picked) return true;
@@ -370,7 +370,7 @@ function drawTurn(p){
   const t=paused||SCHOOL.busy||PARTY.on||p.done?null:W?.turnOff(), key=t?t.title+t.side+t.on+t.going:'';if(key===turnKey)return;turnKey=key;
   const b=$('turnOff');b.hidden=!t;$('gust').classList.toggle('on',!!t?.going);if(!t)return;
   b.className=(t.side>0?'left':'right')+(t.on?' on':'');b.dataset.level=t.level;b.setAttribute('aria-pressed',String(t.on));
-  b.children[0].textContent=t.side>0?'←':'→';b.children[1].innerHTML=`<small>${t.on?'Turning onto':`Keep ${t.side>0?'left':'right'} or tap`}</small>${esc(t.title)}`;
+  b.children[0].textContent=t.lift?'↑':t.side>0?'←':'→';b.children[1].innerHTML=`<small>${t.lift?t.on?'Riding up':'Tap to ride the lift':t.on?'Turning onto':`Keep ${t.side>0?'left':'right'} or tap`}</small>${esc(t.title)}`;
 }
 $('turnOff').onclick=()=>W.takeTurn();
 /* Buttons for your skis or board, there whenever you stand still: off, on, pick up, put down. */
@@ -457,7 +457,7 @@ function nextRuns(p){
   if(ONLINE.finish()||PARTY.on||SCHOOL.busy)return [];
   const now=W.currentRun();if(onto?.now===now&&onto.time===p.time)return onto.list;
   const here=COURSE.mountainOf(now), any=l=>l[Math.floor(Math.random()*l.length)];
-  const long=(m,least)=>{const all=[...new Set(COURSE.trailsOf(m).flatMap(g=>g[1].map(t=>t[0])))].filter(id=>id!==now).sort((a,b)=>COURSE.RUNS[b].finish-COURSE.RUNS[a].finish);return all.slice(0,Math.max(least,all.length>>1));};
+  const long=(m,least)=>{const all=[...new Set(COURSE.trailsOf(m).flatMap(g=>g[1].map(t=>t[0])))].filter(id=>id!==now&&!COURSE.RUNS[id].open).sort((a,b)=>COURSE.RUNS[b].finish-COURSE.RUNS[a].finish);return all.slice(0,Math.max(least,all.length>>1));};
   const list=[];
   if(here){const pool=long(here,3);while(list.length<3&&pool.length)list.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);}
   else{const m=COURSE.MOUNTAINS.map(m=>m.id);while(list.length<3)list.push(any(long(m.splice(Math.floor(Math.random()*m.length),1)[0],3)));}
@@ -540,6 +540,13 @@ const runs=()=>{
   return `<label>Mountain<select data-set="mountain">${COURSE.MOUNTAINS.map(m=>`<option value="${m.id}" ${m.id===looking?'selected':''}>${esc(m.name)}, ${esc(m.place)}</option>`).join('')}<option value="" ${looking?'':'selected'}>Single runs and parks</option></select></label>
     <label>${looking?'Trail':'Run'}<select data-set="run">${here===looking?'':'<option value="" disabled selected>Pick one, or tap the map</option>'}${looking?COURSE.trailsOf(looking).map(([n,list])=>`<optgroup label="${esc(n)}">${list.map(option).join('')}</optgroup>`).join(''):alone.map(option).join('')}</select></label>`;
 };
+// The whole mountain with no edges, where there is one. Once you are in it, pick any trail or lift to drop in at.
+const roaming=()=>{
+  const id=COURSE.roamOf(looking), here=W.currentRun()===id&&W.roam();if(!id||PARTY.on)return '';
+  if(!here)return `<button data-roam="${id}" class="main">Free roam all of ${esc(COURSE.MOUNTAINS.find(m=>m.id===looking).name)}</button><small>No edges. Leave a trail wherever you like, ride the trees and side hits, come out on another run and take a lift back up.</small>`;
+  const list=(t,l)=>`<optgroup label="${t}">${l.map(o=>`<option value="${esc(o.id||o.name)}">${esc(o.name)}</option>`).join('')}</optgroup>`, by=(a,b)=>a.name.localeCompare(b.name);
+  return `<label>Drop in at<select data-spot><option value="">Pick a trail or a lift, or tap the map</option>${list('Top of a lift',here.spots.filter(o=>o.lift).sort(by))}${list('Top of a trail',here.spots.filter(o=>!o.lift).sort(by))}</select></label>`;
+};
 // Leave the menu for another panel, and let that panel carry on the ride.
 const handOver=next=>{const was=goOn;goOn=false;shut();setTimeout(()=>next(was));};
 const MENU={
@@ -547,12 +554,17 @@ const MENU={
   online:ONLINE.menu,
   party:{title:'Split screen',note:()=>PARTY.menu.note(),html:()=>PARTY.menu.html(),wire:()=>PARTY.menu.wire()},
   mountain:{title:'Mountain',show:()=>!SCHOOL.busy,note:()=>W?.runs()[W.currentRun()]||'',
-    html:()=>`${W?runs():''}<p class="msg" id="runMsg" role="alert"></p>${W&&looking?'<div id="trailMap"></div>':''}<small>${esc(W?.credit())}</small>
+    html:()=>`${W?runs()+roaming():''}<p class="msg" id="runMsg" role="alert"></p>${W&&looking?'<div id="trailMap"></div>':''}<small>${esc(W?.credit())}</small>
       ${W?.lanes().length?`<div id="indoorLines"><div class="row">${W.lanes().map(([n,x])=>`<button data-lane="${x}">${esc(n)}</button>`).join('')}</div></div>`:''}
       ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small>`,
     wire:(root,_,change)=>{
+      root.querySelector('[data-roam]')?.addEventListener('click',e=>change('run',e.currentTarget.dataset.roam));
+      const spot=root.querySelector('[data-spot]');if(spot)spot.onchange=()=>{if(spot.value)dropIn(spot.value);};
       root.querySelectorAll('[data-lane]').forEach(b=>b.onclick=()=>{goOn=true;W.resetRun('',0,false,+b.dataset.lane);shut();});
-      const map=$('trailMap');if(map)import('./trailmap.js').then(m=>{if(map.isConnected)return m.drawMap(map,W.currentRun(),id=>change('run',id),looking);}).catch(e=>{console.warn(e);if(map.isConnected)map.textContent='The trail map needs a signal the first time. You can still pick a trail above.';});
+      const map=$('trailMap');if(map)import('./trailmap.js').then(m=>{if(map.isConnected){
+        const r=COURSE.mountainOf(W.currentRun())===looking&&W.roam();
+        return m.drawMap(map,W.currentRun(),id=>r?dropIn(id):change('run',id),looking,r);
+      }}).catch(e=>{console.warn(e);if(map.isConnected)map.textContent='The trail map needs a signal the first time. You can still pick a trail above.';});
     }},
   rider:{title:'Rider',note:()=>S.sport==='board'?'Snowboard':'Skis',
     html:()=>{
