@@ -608,7 +608,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         else gaze.track=null;
         hold+=((gaze.drag?1:0)-hold)*(running?1-Math.exp(-real*7):1);
         if(running&&!still)handT+=real;hand.lift(cam);
-        aim(...c.eye,...c.at,snap?1:Math.max(hold,1-Math.exp(-real*c.k)));fov=c.fov;
+        aim(...c.eye,...c.at,snap?1:Math.max(hold,1-Math.exp(-real*c.k)));fov=c.fov*(f?.tight||1); // the coach stands closer
         const bank=(P.rail?P.tip*.026:P.edge*.047)*(view==='near'?1:view==='mid'?.65:.3);
         roll+=(bank-roll)*(1-Math.exp(-Math.max(0,real)*6));
         if(!steady)cam.rotateZ(roll+P.ripple*.12*held.hand);
@@ -871,6 +871,13 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     spot(s,x,up=0){
       v3.set(course.centre(s)+x,course.height(s,x)+up,s).applyMatrix4(cam.matrixWorldInverse);const front=v3.z<-1, right=v3.x>0;v3.applyMatrix4(cam.projectionMatrix);
       return {front,right,x:(v3.x+1)/2*canvas.clientWidth,y:(1-v3.y)/2*canvas.clientHeight};
+    },
+    /* For the coach in the replay: where the rider's joints and one place on the hill are in the picture on screen, as shares of its width and height.
+       `at` is that place, {s, x, y}. `ahead` is false for whatever is behind the camera. */
+    joints(at){
+      if(!me)return null;me.root.updateWorldMatrix(true,true);
+      const p=STILL.points(me), flat=v=>{const q=v.clone().applyMatrix4(cam.matrixWorldInverse), ahead=q.z<-.05;q.applyMatrix4(cam.projectionMatrix);return {x:(q.x+1)/2,y:(1-q.y)/2,ahead};}, all=k=>p[k].map(flat);
+      return {eyes:flat(p.eyes),sight:flat(p.eyes.clone().addScaledVector(p.gaze,1.1)),shoulders:all('shoulders'),hips:all('hips'),knees:all('knees'),feet:all('feet'),inside:view==='eye',at:at?flat(v3.set(course.centre(at.s)+at.x,at.y,at.s)):null};
     },
     // `way` is measured on the trail map, against the clock from straight up.
     roam(){const w=P.base+P.turn, a=course.open&&course.onMap(P.s,P.x), b=a&&course.onMap(P.s+Math.cos(w),P.x+Math.sin(w));return a?{at:a,way:Math.atan2(a[0]-b[0],a[1]-b[1]),spots:course.spots,down:course.trails.length}:null;}, place(){course.at?.(P);P.y=course.height(P.s,P.x);P.grade=course.pitch(P.s);P.lie=-Math.atan(P.grade);mountain.build(P.s-60,P.s+240);snap=true;}, features(){return course.features;},
