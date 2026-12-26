@@ -44,7 +44,7 @@ const SETUPS=(()=>{
   };
   // A drone radio sends channels, not sticks. Forward on the pitch stick is plus, the opposite of a game controller.
   const radio=(roll,pitch,throttle,yaw)=>({right:[`a${roll}+`],left:[`a${roll}-`],push:[`a${pitch}+`],brake:[`a${pitch}-`],gRight:[`a${yaw}+`],gLeft:[`a${yaw}-`],gUp:[`a${throttle}+r`],pop:[`a${throttle}+r`]});
-  const FLY='Roll and pitch steer. Raise the throttle to crouch and drop it to pop. In the air, yaw and throttle grab.';
+  const FLY='Mode 2 · Right stick steers and controls speed. Raise the left stick to crouch, lower it to jump. Move it sideways to grab in the air.';
   const RADIOLAYOUTS={
     aetr:{name:'Default (AETR)',about:FLY+' For radios in the usual AETR channel order.',sticks:['Roll','Pitch','Throttle','Yaw'],map:radio(0,1,2,3)},
     taer:{name:'TAER',about:FLY+' For radios set to throttle first.',sticks:['Throttle','Roll','Pitch','Yaw'],map:radio(1,2,0,3)}
@@ -59,14 +59,17 @@ const SETUPS=(()=>{
   const RAW={ps3:{b:[14,13,15,12,10,11,8,9,0,3,1,2,4,6,7,5,16],a:[0,1,2,5]},ps4:{b:[1,2,0,3,4,5,6,7,8,9,10,11,,,,,12,13],a:[0,1,2,5]}};
   const PS={'0268':'PS3 controller','05c4':'PS4 controller','09cc':'PS4 controller','0ba0':'PS4 controller','0ce6':'PS5 controller','0df2':'PS5 Edge controller'};
   // What is this thing? Browsers write the id in three different ways.
-  function identify(pad){
+  function identify(pad,profiles){
     const id=pad.id||'', m=id.match(/Vendor:\s*([0-9a-f]{4}).*Product:\s*([0-9a-f]{4})/i)||id.match(/^([0-9a-f]{1,4})-([0-9a-f]{1,4})-/i);
     const v=m?.[1].toLowerCase().padStart(4,'0'), p=m?.[2].toLowerCase().padStart(4,'0'), standard=pad.mapping==='standard';
     const plain=id.replace(/\s*\([^)]*(Vendor|STANDARD)[^)]*\)?/i,'').replace(/^[0-9a-f]{1,4}-[0-9a-f]{1,4}-/i,'').trim();
     const kind=v==='1209'&&p==='4f54'||/edgetx|opentx|radiomaster|taranis|frsky|jumper/i.test(id)?'radio':v==='054c'||/dualshock|dualsense|playstation|sony/i.test(id)?'ps':v==='057e'||/nintendo|joy-con|pro controller/i.test(id)?'nintendo':v==='045e'||/xbox|xinput/i.test(id)||standard?'xbox':'other';
     const raw=!standard&&kind==='ps'?p==='0268'||/ps\(r\)3|playstation.?3|dualshock ?3/i.test(id)?'ps3':'ps4':'';
-    return {key:m?v+':'+p:plain.toLowerCase().slice(0,60)||'controller',name:kind==='ps'&&PS[p]||plain.replace(/^(EdgeTX|OpenTX)\s+/i,'').replace(/\s+Joystick$/i,'')||(kind==='radio'?'Drone radio':'Controller'),kind,raw,
+    const device={key:m?v+':'+p:plain.toLowerCase().slice(0,60)||'controller',name:kind==='ps'&&PS[p]||plain.replace(/^(EdgeTX|OpenTX)\s+/i,'').replace(/\s+Joystick$/i,'')||(kind==='radio'?'Drone radio':'Controller'),kind,raw,
       sure:standard||!!raw||kind==='radio'};
+    const model=profiles?.[device.key]?.model;
+    const pocket=model==='pocket'||(!model&&kind==='radio'&&/pocket/i.test(id));
+    return pocket?{...device,pocket:true,kind:'radio',raw:''}:device;
   }
   const layoutsFor=who=>who.kind==='radio'?RADIOLAYOUTS:PADLAYOUTS;
   const translate=(input,raw)=>{if(!raw)return input;const n=RAW[raw][input[0]][+input.match(/\d+/)[0]];return n===undefined?null:input.replace(/\d+/,n);};
@@ -75,7 +78,9 @@ const SETUPS=(()=>{
     const n=+input.match(/\d+/)[0], way=/\+/.test(input), at=untranslate(input,who.raw);
     if(who.kind==='radio'){
       if(input[0]==='b')return 'CH'+(n+9);
-      const s=layoutsFor(who)[layout]?.sticks[n];return (s||'CH'+(n+1))+(input.endsWith('r')?'':s==='Pitch'||s==='Throttle'?way?' ↑':' ↓':way?' →':' ←');
+      const s=layoutsFor(who)[layout]?.sticks[n];
+      if(!s)return 'CH'+(n+1)+(way?' +':' −');
+      return (s==='Pitch'||s==='Roll'?'Right':'Left')+' stick '+(s==='Pitch'||s==='Throttle'?way?'↑':'↓':way?'→':'←');
     }
     if(at&&who.kind!=='other'){
       if(at[0]==='b')return FAMILY[who.kind][+at.slice(1)]||'Button '+(n+1);
@@ -94,7 +99,9 @@ const SETUPS=(()=>{
   function forPad(who,saved){
     const all=layoutsFor(who), id=Object.hasOwn(all,saved?.layout||'')?saved.layout:Object.keys(all)[0], L=all[id];
     const base=Object.fromEntries(Object.entries(L.map).map(([a,v])=>[a,v.map(i=>translate(i,who.raw)).filter(Boolean)]));
-    return {id,...L,map:settle(base,saved?.map),dead:+saved?.dead||0,changed:Object.keys(saved?.map||{}).length>0,label:i=>padLabel(i,who,id)};
+    const switches=saved?.switches||{};
+    const label=i=>switches[i]||padLabel(i,who,id);
+    return {id,...L,who,switches,map:settle(base,saved?.map),dead:+saved?.dead||0,changed:Object.keys(saved?.map||{}).length>0,label};
   }
   /* Give an action a new input. Whatever had it gets the old one in exchange, so nothing is left without a button by surprise.
      Half a stick brings the other half along. Returns only what changed. */

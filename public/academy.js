@@ -20,7 +20,7 @@ const ACADEMY=(()=>{
     const dirs=[['gUp'],['gUp','gRight'],['gRight'],['gDown','gRight'],['gDown'],['gDown','gLeft'],['gLeft'],['gUp','gLeft']];
     const grabs=s=>n.one?n.pop+' + '+n[['push','push','right','brake','brake','brake','left','push'][s]]:dirs[s].map(a=>n[a]).join(' + ');
     return {kind,push:say(n.push,'hold'),brake:say(n.brake,'hold'),ease:n.keys?`hold ${n.tweak} and ${n.brake}`:say(n.brake,'hold')+' half way',flick:n.keys?`tap ${n.brake}`:say(n.brake,'tap')+' and let go',left:say(n.left,'hold'),right:say(n.right,'hold'),
-      pop:`tap ${n.pop}`,hold:`hold ${n.pop}`,lift:'let go',grab:s=>n.keys||n.one?`hold ${grabs(s)}`:`push ${[...new Set(dirs[s].map(a=>n[a].replace(/ [↑↓←→]$/,'').toLowerCase()))].map(x=>/stick/.test(x)?'the '+x:x).join(' and ')} ${DIAL[s]} and hold it`,free:'let go',
+      pop:n.pop==='Left stick ↑'?'raise the left stick and bring it back down':`tap ${n.pop}`,hold:n.pop==='Left stick ↑'?'raise the left stick and hold it':`hold ${n.pop}`,lift:n.pop==='Left stick ↑'?'lower it':'let go',grab:s=>n.keys||n.one?`hold ${grabs(s)}`:`push ${[...new Set(dirs[s].map(a=>n[a].replace(/ [↑↓←→]$/,'').toLowerCase()))].map(x=>/stick/.test(x)?'the '+x:x).join(' and ')} ${DIAL[s]} and hold it`,free:'let go',
       chip:(act,s)=>({key:act==='grab'?grabs(s):act==='hold'?'Hold '+n.pop:n[act==='pop'?'pop':act]||n.pop,label:''})};
   }
 

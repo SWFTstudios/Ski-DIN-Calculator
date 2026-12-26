@@ -108,3 +108,13 @@ body.padNav #sheet :focus{outline:3px solid var(--hot);outline-offset:2px}
 #kitBar button{min-height:44px;padding:0 16px;border:var(--edge);border-radius:22px;background:var(--glass);color:#fff;font:700 14px Archivo,system-ui;touch-action:manipulation}
 .keys #kitBar{bottom:92px}.filming #kitBar{visibility:hidden}
 @media(orientation:landscape) and (max-height:610px){body:not(.keys) #kitBar{bottom:calc(14px + env(safe-area-inset-bottom))}}
+
+.padArt{display:block;width:min(100%,390px);margin:0 auto}
+.padArt text{fill:white;font:700 16px system-ui;text-anchor:middle}
+.padArt rect:not([fill]){fill:#11191c;stroke:#769097;stroke-width:1.5}
+.padArt .aim rect{stroke:var(--hot);stroke-width:3}
+.padArt .lit rect{fill:var(--hot)}
+.padArt .lit text{fill:#101719}
+.switchMap{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.switchMap select{grid-column:1/-1;min-width:0;width:100%;font:inherit;padding:10px}
+.switchMap button{min-width:0;padding:6px}

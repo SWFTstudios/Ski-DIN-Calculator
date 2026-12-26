@@ -108,3 +108,31 @@ test('Hints and the full list use your own keys and buttons',()=>{
   assert.equal(KEYS.hints('air',false,pad)[0][0],'Left stick ↔\uFE0E');assert.equal(pad.pop,'R2');assert.match(one.grab,/^Space \+ W A S D/);
   for(const names of [n,pad,one])for(const board of [true,false]){assert.ok(!/undefined|null/.test(JSON.stringify(KEYS.table(board,names))));for(const s of ['snow','stopped','air','rail','foot'])assert.ok(KEYS.hints(s,board,names).every(([k,t])=>k&&t));}
 });
+
+test('Pocket mode 2 stick names follow the channel order and learned switch positions',()=>{
+  for(const layout of ['aetr','taer']){
+    const device=SETUPS.identify(fake('radio'));
+    assert.equal(device.pocket,true);
+    const setup=SETUPS.forPad(device,{layout,map:{pop:['b0'],camera:['a4+'],pause:['a4-']},switches:{b0:'SE','a4+':'SB ↑','a4-':'SB ↓'}});
+    const names=SETUPS.names(setup);
+    assert.equal(names.push,'Right stick ↑');
+    assert.equal(names.gLeft,'Left stick ←');
+    assert.equal(names.pop,'SE');
+    assert.equal(names.camera,'SB ↑');
+    assert.equal(names.pause,'SB ↓');
+    const pad=fake('radio');
+    const reader=makePadReader(thumbAxes);
+    pad.axes[4]=1;
+    assert.deepEqual(reader.read(pad,setup).pressed,['camera']);
+    pad.axes[4]=-1;
+    assert.deepEqual(reader.read(pad,setup).pressed,['pause']);
+  }
+});
+
+test('A shared USB identifier alone does not establish the Pocket model',()=>{
+  const pad={id:'USB Joystick (Vendor: 1209 Product: 4f54)'};
+  const device=SETUPS.identify(pad);
+  assert.equal(device.kind,'radio');
+  assert.ok(!device.pocket);
+  assert.equal(SETUPS.identify(pad,{[device.key]:{model:'pocket'}}).pocket,true);
+});

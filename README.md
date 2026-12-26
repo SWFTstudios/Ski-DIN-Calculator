@@ -129,3 +129,7 @@ The reports page is at `/review.html`. Whoever enters the one-time owner code be
 ```sh
 npx wrangler d1 execute laps --remote --command "INSERT OR REPLACE INTO settings VALUES ('owner_code', '<sha256 of the code>')"
 ```
+
+### Preview a game change
+
+Push the feature branch, run `tools/preview.sh` from a clean checkout with Wrangler signed in, and put the printed link in the pull request description. Repeat after each new commit. The Branch preview check looks for the current commit’s link and opens the game page. Uploading a preview leaves production traffic unchanged. The preview shares the Worker’s service bindings, so use test accounts.
