@@ -81,7 +81,7 @@ const HOWTO=(()=>{
     const m=t.motion, big=sum(m), sw=!!m.sw||m.kind==='switch';
     if(m.kind==='skin')return null; // uphill, and there is no uphill in the game
     if(m.kind==='pipe')return {run:'superpipe',name:'Superpipe',back:8,v:11,where:'the superpipe'};
-    if(m.kind==='jump')return big>=900?{run:'laps',name:'Large table',back:46,v:17,sw,where:'the large jump'}:big>=540?{run:'laps',name:'Medium table',back:40,v:15,sw,where:'the medium jump'}:{run:'academy',name:'Practice jump',back:42,v:12.5,sw,where:'the small practice jump'};
+    if(m.kind==='jump')return big>=900?{run:'laps',name:'Large table',back:46,v:19,sw,where:'the large jump'}:big>=540?{run:'laps',name:'Medium table',back:40,v:15,sw,where:'the medium jump'}:{run:'academy',name:'Practice jump',back:42,v:12.5,sw,where:'the small practice jump'};
     if(m.kind==='rail')return {run:'academy',name:m.box?'Practice box':'Practice rail',back:24,v:9,sw,where:m.box?'a low box':'a low rail'};
     if(m.kind==='bumps')return {run:'laps',name:'Rollers',back:24,v:6,where:'the rollers'};
     if(m.kind==='drop')return {run:'laps',name:'Step-down',back:36,v:12,where:'the step-down'};
