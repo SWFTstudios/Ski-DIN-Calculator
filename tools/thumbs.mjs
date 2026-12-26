@@ -13,7 +13,7 @@ const shot = id => { const [t, k] = id.split('-');
   if (t === 'cut') return { o: { ...base, cut: k, jacket: k === 'flannel' ? '#a8322a' : '#5f7fa8' }, ty: 1.17, d: 2.45, up: .1, a: .4 };
   if (t === 'legs') return { o: { ...base, legs: k, pants: { denim: '#5d7489', stripe: '#1d2f6b' }[k] || '#8b8673' }, ty: k === 'bibs' ? .82 : .62, d: k === 'bibs' ? 3 : 2.6, up: .15, a: .75 };
   if (t === 'art' || t === 'board') return { o: { ...base, art: k, sport: t === 'board' ? 'board' : 'ski' }, ty: .05, tz: t === 'board' ? .3 : .62, d: 1.35, up: 1.75, a: .45 };
-  if (t === 'hands') return { o: { ...base, hands: k, mitts: { work: '#b98a4a', paws: '#7a4a2a', puffy: '#c8432b', bones: '#17181a' }[k] || '#2c3036', cut: 'shell', jacket: '#5f7fa8' }, hand: 1, d: .75, up: .1, a: .9 };
+  if (t === 'hands') return { o: { ...base, hands: k, mitts: { work: '#b98a4a', paws: '#7a4a2a', puffy: '#c8432b', bones: '#17181a' }[k] || '#2c3036', cut: 'shell', jacket: '#5f7fa8' }, hand: 1, d: .8, up: .1, a: -1.15 };
   const back = { ty: 1.15, d: 2.6, a: 3.7 };
   const near = { cape: back, wings: back, teddy: back, bumbag: { ty: .95, d: 1.7, a: .4 }, bib: { ty: 1.15, d: 1.9, up: .05, a: .3 }, pack: { ty: 1.2, d: 2.3, a: 3.7 }, scarf: { ty: 1.2, d: 2.5, a: 3.7 }, tail: { ty: .82, d: 2.5, a: 3.8 }, phones: { ...HEAD, dy: .05, d: 1.15 }, camera: { ...HEAD, dy: .09, d: 1.15 } }[k] || { ty: 1.23, d: 1.5, up: .05, a: .3 };
   return { o: { ...base, extras: [k], cut: k === 'chain' ? 'hoodie' : 'shell', jacket: '#4d5a63', deck: '#c8432b', ink: '#f2b84b' }, ...near }; };
@@ -22,7 +22,7 @@ const kioskShot = ([id, o]) => { const top = o.slot === 'top', look = W.dress({ 
   return { o: look, ...(top ? { ty: 1.17, d: 2.1, up: .1, a: o.back ? 3.3 : .25 } : o.type === 'cap' ? { ...HEAD, dy: .05, d: 1.12, a: 2.7 } : o.slot === 'hat' ? { ...HEAD, dy: .05, d: .95, a: .2 } : { ty: 1.23, d: 1.5, up: .05, a: .3 }) }; };
 const SHOTS = KIOSK ? Object.entries(KIOSK.items).map(kioskShot) : W.PICTURES.map(shot);
 const page = `<body style="margin:0"><canvas id=c></canvas><script type=module>
-import * as THREE from '/vendor/three-0.170.0.module.min.js';import{makeRider}from'/rider.js';import{fetchCloth}from'/tailor.js';import{fetchPrints}from'/kioskprint.js';await fetchCloth();await fetchPrints();
+import * as THREE from '/vendor/three-0.170.0.module.min.js';import{makeRider}from'/rider.js';import{fetchCloth}from'/tailor.js';import{fetchFabrics}from'/stuff.js';import{fetchPrints}from'/kioskprint.js';await fetchCloth();await fetchFabrics();await fetchPrints();
 const S=${SIZE},X=2,shots=${JSON.stringify(SHOTS)},rows=Math.ceil(shots.length/8),gl=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});gl.setSize(S*X,S*X);gl.shadowMap.enabled=true;
 const sheet=k=>{const e=document.createElement('canvas');e.width=S*8*k;e.height=S*rows*k;const g=e.getContext('2d');g.imageSmoothingQuality='high';return[e,g]},[small,sg]=sheet(1),[large,lg]=sheet(X);
 const s=new THREE.Scene();s.background=new THREE.Color('#b9cbe0');s.add(new THREE.HemisphereLight('#c3dbff','#aebfe0',2.15));
