@@ -38,7 +38,7 @@ export function spawn(course,s=0,x=0){
     startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,leg:Math.max(0,(course?.legs||[]).findLastIndex(l=>l.s<=s)),buffer:0,cue:'',
     base:0,swing:0,woods:0,on:-1,dodge:0, // free roam: which way is down, how fast that turns, metres ridden through trees, and which trail you are on
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
-    pipe:0,wall:0,u:0,goS:0,goX:0,goY:0,push:1,bite:0,offLip:0,heldTurn:0,toLip:null,
+    pipe:0,wall:0,u:0,goS:0,goX:0,goY:0,push:1,poling:false,bite:0,offLip:0,heldTurn:0,toLip:null,
     axis:0,lean:0,stretch:0,tweaked:false,loose:false,foot:false,kit:null,haul:false,jog:false,fix:null,run:false,view:0,stride:0,spinReady:true,flipReady:true,gasReady:true,gasWait:0,settling:false,left:1,tickN:0,popped:true,slip:false,windup:null,
     grip:null,holds:{},grabs:[],bone:0,boned:[],sector:null,again:false,liftAt:-9,restFor:0,spent:false,carry:false,slide:0,
     low:false,lowTime:0,crouch:0,way:0,combo:0,noseReady:true,resume:false,from:[0,0],
@@ -393,15 +393,26 @@ function pipeAir(p,course,f,dt){
   p.v=met.along;contact(p,course,null,false,met);
   if(Math.abs(p.move)>.2)p.heldTurn=Math.sign(p.move);
 }
+/* Getting going from a stop: poling and skating, m/s². The thumb only has to say "push": halfway up the pad is already full effort, and a
+   gentle touch is a gentle push. It comes in strokes, strongest as the hands drive back past the hips, and fades once you outrun your own arms. */
+const effort=gas=>Math.sin(pi/2*clamp((gas-.05)/.45,0,1)), reachable=v=>clamp((10-v)/4.5,0,1);
+function shove(p,drive,board,poles){
+  const work=effort(drive)*reachable(p.v);
+  // The first stroke starts with the hands already forward, so a push works the moment you ask for it.
+  if(work<.02)p.poling=false;else if(!p.poling){p.poling=true;if(!board)p.phase=1.2;}
+  return work*(board?3.2:poles?5.6*(1-.6*Math.cos(p.phase)):4.6*(1-.4*Math.cos(2*p.phase)));
+}
+// How fast the arms and legs go round. Short quick strokes get you off the line, longer ones keep you rolling.
+const cadence=p=>p.poling?8.6-.3*Math.min(p.v,8):5+p.v*.3;
 function pipeSnow(p,course,f,dt,board,poles,drive,tuck){
   if(!p.gasReady&&!p.way&&(p.gasWait+=dt)>=LETGO)p.gasReady=true;
   if(p.gasReady||p.way)p.gasWait=0;
   p.soft=follow(p.soft,0,9,dt);p.sink=follow(p.sink,0,9,dt);p.sinkV=0;
   chooseStop(p,dt);
   p.spring=follow(p.spring,drive,drive>p.spring?5:2.2,dt);
-  const push=(board?2.6:poles?4.2:3.6)*drive*clamp((8.5-p.v)/4,0,1), across=Math.abs(p.slash);
+  const push=shove(p,drive,board,poles), across=Math.abs(p.slash);
   p.toLip=ride(p,course,f,dt,(weight,edge)=>push-(SNOW+.018*Math.abs(p.press))*Math.hypot(weight,edge)-drag(p,tuck)*p.v*p.v-stopping(p)*(p.v>.1?1:0)-.4*across);
-  p.v=Math.min(p.v,34);p.phase+=dt*(5+p.v*.3);
+  p.v=Math.min(p.v,34);p.phase+=dt*cadence(p);
   p.edge=follow(p.edge,clamp(p.bite/LEAN,-1,1),11,dt);
   p.load=follow(p.load,clamp(p.push,0,3.6),14,dt);
   p.yaw=p.heading+p.turn+p.pivotTurn;p.pitch=0;
@@ -959,12 +970,12 @@ function tick(p,course,dt,board,poles){
     p.edge=follow(p.edge,clamp(Math.atan(force/G)/LEAN,-1,1),11,dt);
     const g=p.grade,c=1/Math.hypot(1,g);
     // Skating and poling get you going, then gravity does the work.
-    const push=(board?2.6:poles?4.2:3.6)*drive*clamp((8.5-p.v)/4,0,1);
+    const push=shove(p,drive,board,poles);
     const grip=Math.hypot(G*c*Math.max(0,p.load),force);
     if(p.going)p.v+=dt*(-G*g*c-(SNOW+.03*soft+.018*Math.abs(p.press)+.07*Math.abs(Math.sin(p.pivotTurn)))*grip-drag(p,tuck)*p.v*p.v-.07*Math.abs(force)-(carving?p.skid*grip*.11:0)-stopping(p)*(p.v>.1?1:0)-PLOUGH*soft*soft*float(p)*p.v*p.v+push);
     p.v=clamp(p.v,0,34);
     if(p.v<.35&&p.brake>.2)p.v=0;
-    p.phase+=dt*(5+p.v*.3);
+    p.phase+=dt*cadence(p);
     const vh=p.v*c, cs=Math.cos(going(p)), sn=Math.sin(going(p));
     const was=p.x;p.s+=vh*cs*dt;p.x+=vh*sn*dt;
     const room=course.room(p.s,p.x,was);
@@ -1094,9 +1105,9 @@ export function animateRide(p,r,course){course?.at?.(p);
   }
   const air=p.surface==='air', rail=!!p.rail, board=r.board, side=r.o.goofy?-1:1;
   const drive=board||air||rail||p.done||Math.abs(p.press)>.25?0:Math.max(0,p.gas);
-  const push=drive*clamp((8.5-p.v)/3,0,1), skate=push*(r.o.poles?clamp((4-p.v)/2,0,1):1);
-  const beat=Math.sin(p.phase), stride=skate*beat, breath=.018*Math.sin(p.sway);
-  const tuck=air||rail?0:Math.max(0,p.gas)*clamp((p.v-5)/4,0,1), lean=air&&!p.pipe||rail?0:p.edge*LEAN*.92, sit=p.down>0?Math.sin(Math.min(1,p.down*1.4)*pi/2):0;
+  const push=effort(drive)*reachable(p.v), skate=push*(r.o.poles?clamp((4-p.v)/2,0,1):1);
+  const beat=Math.sin(p.phase), haul=r.o.poles?push*(1-beat)/2:0, stride=skate*beat, breath=.018*Math.sin(p.sway);
+  const tuck=air||rail?0:Math.max(0,p.gas)*clamp((p.v-5)/4,0,1)*(1-push), lean=air&&!p.pipe||rail?0:p.edge*LEAN*.92, sit=p.down>0?Math.sin(Math.min(1,p.down*1.4)*pi/2):0;
   const toe=board&&!air&&!rail?-p.edge*side*Math.cos(p.yaw)-p.brake*clamp(p.v/2,0,1)*.7:0, stop=stopAngle(p,board), across=air||rail?0:Math.abs(p.slash); // + on the toe edge
   const wedge=board||air||rail?0:p.plow*clamp(p.v/2,0,1)*(1-across);
   // Nobody holds still: the weight drifts from foot to foot and the eyes wander, on clocks that never quite line up.
@@ -1133,11 +1144,11 @@ export function animateRide(p,r,course){course?.at?.(p);
   if(gone>0){const speed=clamp((p.edge-m.edge)/gone*2.8,-3,3);m.to+=(speed-m.to)*Math.min(1,gone*3);m.edge=p.edge;m.sway=p.sway;}
   const touch=r.o.poles&&!board&&!air&&!rail&&back<.5&&!tuck?clamp(Math.abs(m.to)-.35,0,1)*Math.exp(-(((p.edge+Math.sign(m.to)*.12)/.3)**2))*clamp((p.v-3)/3,0,1):0;
   const pose={
-    crouch:p.flex+breath+.2*sit, arms:p.arm+breath+.03*drift+(rail?.5*Math.abs(p.tip):0)+.4*sit-.4*tight,wide:rail?1:.42+.65*Math.abs(stride)+wedge*1.5,
+    crouch:p.flex+breath+.2*sit+.2*haul, arms:p.arm+breath+.03*drift+(rail?.5*Math.abs(p.tip):0)+.4*sit-.4*tight,wide:rail?1:.42+.65*Math.abs(stride)+wedge*1.5,
     edge:toe,back,sway:board?0:-stride*.1,plant:[m.to>0?touch:0,m.to<0?touch:0],hipX:board?.006*drift:stride*.085+.009*drift+(rail?p.tip*.05:0)-lean*.03*way,wedge:wedge*.36*way, // going backwards the tails lead, so they come together and the tips open
    
     skate:stride,footZ:[stride*.21*(1-.6*back),-stride*.21*(1-.6*back)],lift:[0,0],
-    push:r.o.poles?push:0,beat,lean:.28*tuck*(1-.45*back)+.3*over+.1*push-Math.min(.22,Math.abs(snap)*1.1),shift:0,tuck,swing:m.swing,
+    push:r.o.poles?push:0,beat,recover:Math.cos(p.phase),lean:.28*tuck*(1-.45*back)+.3*over+.06*push+.36*haul-Math.min(.22,Math.abs(snap)*1.1),shift:0,tuck,swing:m.swing,
     // The upper body stays taller than the skis in a turn and counters a wobble on a rail.
     tilt:rail?p.tip*.42:board?lean*.25*side:lean*.62*way-stride*.17-.02*drift, twist:board?0:rail?-.78*Math.sin(p.yaw):(.5*back-p.turn*.45*(1-.25*back)-stride*.16*(1-back))+.035*drift*(1+back),
     look:.09*gaze+(board?side*1.05:rail?-.72*Math.sin(p.yaw):Math.cos(p.heading)<0?1.2:clamp(p.rate*.32,-.5,.5)),
