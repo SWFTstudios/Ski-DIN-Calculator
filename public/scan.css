@@ -1,0 +1,14 @@
+/* Scanning your own gear: scan.js */
+.scans{margin:0 0 18px}.scanGo{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;background:var(--card);border:1.5px dashed var(--ink);color:var(--ink);cursor:pointer}
+.scanGo svg{width:30px;height:30px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.scanGo b,.scanGo small{display:block}.scanGo small{font-weight:400;font-size:14px;color:var(--soft)}
+.scans .kits{align-items:start}.scan{display:flex;flex-direction:column}.scan label{flex:1}.scan>button{min-height:44px;background:none;border:0;color:var(--soft);font-size:14px;text-decoration:underline}.scan>button.sure{color:var(--ink);font-weight:700}
+.shot{display:flex;align-items:center;justify-content:center;aspect-ratio:1;margin-bottom:7px;background:var(--pale);overflow:hidden}.shot img{width:100%;height:100%;object-fit:cover}.shot.tall img{width:auto;height:92%;object-fit:contain}
+.scanKinds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.scanKinds button{min-height:52px}
+.scanPick{flex-wrap:wrap}
+.scanStage{display:flex;justify-content:center;margin:14px -4px;padding:14px;background:var(--pale);border-radius:4px}
+.scanPhoto{position:relative;width:min(100%,calc(52vh*var(--r)));touch-action:none;user-select:none;-webkit-user-select:none}.scanPhoto canvas{display:block;width:100%;height:auto}
+.scanPhoto svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.scanPhoto polygon{fill:none;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000)}.scanPhoto line{stroke:var(--acc);stroke-width:6;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000)}
+#sheet .corner{position:absolute;width:44px;height:44px;min-height:0;padding:0;margin:-22px 0 0 -22px;border:0;background:radial-gradient(circle,var(--acc) 0 8px,#0b0e0f 8.5px 11px,transparent 11.5px);touch-action:none;cursor:grab;border-radius:50%}#sheet .corner:focus-visible{outline:3px solid #fff;outline-offset:-4px;box-shadow:0 0 0 2px #0b0e0f}
+.edge{position:absolute;translate:-50% -50%;padding:2px 7px;border-radius:3px;background:#0b0e0f;color:#fff;font-size:13px;font-weight:700;pointer-events:none}
+.scanCheck{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:18px;margin:14px 0}.scanCheck.tall{grid-template-columns:72px 1fr}.scanOut canvas{display:block;width:100%;height:auto;border-radius:4px}.scanCheck.tall canvas{height:min(46vh,420px);width:auto;max-width:72px}
+.scanCheck select,.scanCheck input[type=range]{width:100%;margin-top:5px}.scanCheck input[type=range]{padding:0;border:0;accent-color:var(--go)}.scanCheck .lab{margin-bottom:14px}.scanCheck .tint{margin:0 0 14px}
