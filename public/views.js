@@ -4,6 +4,7 @@ import * as T from './vendor/three-0.170.0.module.min.js';
 import {REACH,front} from './neck.js';
 import {shake} from './headcam.js';
 import {GLASS,makeGoggles} from './goggles.js';
+import {LAID,makeRich} from './rich.js';
 export const VIEWS=['eye','near','mid','far','action'];
 const clamp=T.MathUtils.clamp, ease=(v,to,k,dt)=>v+(to-v)*(1-Math.exp(-k*dt));
 //            back  up   aim ahead, aim height, follow speed, lens
@@ -197,10 +198,11 @@ export function exposure(p,steady=false){
 }
 export const GRADES=['natural','film','dusk','mono'];
 export function makeLens(gl){
+  const rich=makeRich(gl);
   const size=new T.Vector2(), screen=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,0,1), movers=makeMovers(), goggles=makeGoggles(gl);
-  const uniforms={image:{value:null},depth:{value:null},back:{value:new T.Matrix4()},before:{value:new T.Matrix4()},away:{value:new T.Vector3()},focus:{value:5},aperture:{value:0},grade:{value:0},reach:{value:0},aspect:{value:1},range:{value:new T.Vector2()},rider:{value:new T.Vector3()},...movers.uniforms,...goggles.uniforms};
-  const paint=kind=>new T.ShaderMaterial({
-    uniforms,defines:kind?{[kind]:1}:{},depthTest:false,depthWrite:false,
+  const uniforms={image:{value:null},depth:{value:null},back:{value:new T.Matrix4()},before:{value:new T.Matrix4()},away:{value:new T.Vector3()},focus:{value:5},aperture:{value:0},grade:{value:0},reach:{value:0},aspect:{value:1},range:{value:new T.Vector2()},rider:{value:new T.Vector3()},shade:{value:null},glare:{value:null},...movers.uniforms,...goggles.uniforms};
+  const paint=(...kinds)=>new T.ShaderMaterial({
+    uniforms,defines:Object.fromEntries(kinds.filter(Boolean).map(k=>[k,1])),depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 v;
       void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`precision highp float;
@@ -212,6 +214,9 @@ export function makeLens(gl){
       uniform float reach, aspect, focus, aperture;
       uniform int grade;
       varying vec2 v;
+      #ifdef RICH
+      ${LAID}
+      #endif
       #ifdef GOGGLES${GLASS}
       #endif
       float metres(float d){return range.x*range.y/(range.y-d*(range.y-range.x));}
@@ -253,11 +258,17 @@ export function makeLens(gl){
           c/=sum;
         }
         #endif
+        #ifdef RICH
+        c.rgb=laid(c.rgb,v);
+        #endif
         #ifdef GOGGLES
         c.rgb=glass(c.rgb);
         #endif
         gl_FragColor=vec4(c.rgb,1.);
         #include <colorspace_fragment>
+        #ifdef RICH
+        gl_FragColor.rgb=toned(clamp(gl_FragColor.rgb,0.,1.));
+        #endif
         #ifdef FILM
         if(grade>0){
           vec3 g=gl_FragColor.rgb;float l=dot(g,vec3(.3,.59,.11)), edge=dot(v-.5,v-.5);
@@ -271,7 +282,7 @@ export function makeLens(gl){
       }`
   });
   const sheet=new T.Mesh(new T.PlaneGeometry(2,2),paint('')), plain=sheet.material;screen.add(sheet);
-  let glass, film;
+  const mats={'':plain}, matOf=(kind,more)=>mats[kind+(more?'+':'')]||=paint(kind,more&&'RICH');let plainOnly=!(gl.extensions?.has('EXT_color_buffer_float')||gl.extensions?.has('EXT_color_buffer_half_float'));
   /* A phone's graphics card can turn a shader down, and then the whole picture is black. If that happens, that look is left out from then on. */
   const refused=new Set(), works=mat=>{
     if(refused.has(mat))return false;
@@ -283,15 +294,16 @@ export function makeLens(gl){
   /* riders: [{r, air, up}], you first. `dt` is the time since the last picture, and `cut` says the camera jumped, so there is no movement to show.
      `worn` is what you look through, if anything: {o, me, every}, see goggles.js. `open` is how long the shutter stays open, if a replay sets it.
      `look` is how a replay is filmed: {grade, soft, focus}. */
-  return (scene,cam,amount,riders=[],dt=1/60,cut=false,worn=null,look=null,open=null)=>{
+  return (scene,cam,amount,riders=[],dt=1/60,cut=false,worn=null,look=null,open=null,level=0)=>{
+    if(plainOnly)level=0;
     cam.updateMatrixWorld();
     seen.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
     const ready=fresh&&!cut&&amount>.02&&dt>0;
     if(look&&!look.soft&&!(GRADES.indexOf(look.grade)>0))look=null;
-    if(worn&&refused.has(glass))worn=null;
-    if(look&&refused.has(film))look=null;
-    const mat=worn?glass||=paint('GOGGLES'):look?film||=paint('FILM'):plain;
-    if(!ready&&!worn&&!look||refused.has(mat))gl.render(scene,cam);
+    if(worn&&refused.has(mats.GOGGLES))worn=null;
+    if(look&&refused.has(mats.FILM))look=null;
+    const mat=matOf(worn?'GOGGLES':look?'FILM':'',level);
+    if(!ready&&!worn&&!look&&!level||refused.has(mat))gl.render(scene,cam);
     else {
       sheet.material=mat;
       if(look){
@@ -300,11 +312,14 @@ export function makeLens(gl){
         uniforms.aperture.value=look.soft?Math.min(.022,F*F/1.8/Math.max(.5,look.focus-F)/.024/2):0;
       }
       gl.getDrawingBufferSize(size);
+      // The full picture needs room for light brighter than white.
+      const deep=!!level;if(target&&target.deep!==deep){target.depthTexture.dispose();target.dispose();target=null;}
       if(!target){
-        target=new T.WebGLRenderTarget(size.x,size.y,{samples:Math.min(2,gl.capabilities.maxSamples),colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(size.x,size.y,T.UnsignedIntType)});
+        target=new T.WebGLRenderTarget(size.x,size.y,{samples:Math.min(deep?4:2,gl.capabilities.maxSamples),...deep?{type:T.HalfFloatType}:{colorSpace:T.SRGBColorSpace},depthTexture:new T.DepthTexture(size.x,size.y,T.UnsignedIntType)});
       }
-      target.setSize(size.x,size.y);
+      target.deep=deep;target.setSize(size.x,size.y);
       gl.setRenderTarget(target);gl.render(scene,cam);gl.setRenderTarget(null);
+      if(level){const o=rich.work(target,cam,level);uniforms.shade.value=o.shade;uniforms.glare.value=o.glare;}
       if(worn)goggles.set(scene,cam,worn.o,worn.me,worn.every,cut||!worn.moving);
       const at=cam.position;
       shift.makeTranslation(at.x,at.y,at.z);
@@ -316,25 +331,9 @@ export function makeLens(gl){
       if(riders[0]){const r=riders[0].r;r.body.getWorldPosition(c);const z=-c.clone().applyMatrix4(m.copy(cam.matrixWorldInverse)).z;if(z>.6){const p=c.clone().project(cam);uniforms.rider.value.set((p.x*.5+.5)*cam.aspect,p.y*.5+.5,r.H*.9*cam.projectionMatrix.elements[5]*.5/z);}}
       movers.set(riders,at);
       gl.render(screen,camera);
-      if(!works(mat))gl.render(scene,cam);
+      if(!works(mat)){if(level)plainOnly=true;gl.render(scene,cam);}
     }
     was.copy(seen);fresh=true;
     movers.keep(riders);
-  };
-}
-/* How hard to draw: 0 is everything, 1 is fewer pixels, 2 is no shadows either. Each step needs 80 slow frames in a row.
-   An iPhone in Low Power Mode shows 30 frames a second whatever the game does. If both steps change nothing
-   and it still sits at 30, that is the phone's limit, so the full picture comes back and only a slower ride eases it again. */
-export function makePace(){
-  let total=0,count=0,level=0,limit=27,ms=0;
-  return{
-    get fps(){return ms?Math.round(1000/ms):0;},
-    frame(dt){
-      total+=dt;if(++count<80)return level;
-      ms=total/count;total=count=0;
-      if(level===2&&limit===27&&ms>32&&ms<35){level=0;limit=36;}
-      else if(ms>limit&&level<2)level++;
-      return level;
-    }
   };
 }

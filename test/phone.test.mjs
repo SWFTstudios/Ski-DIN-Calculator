@@ -1,18 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {makePace} from '../public/views.js';
 import FIND from '../public/find.js';
 import TRICKS from '../public/tricks.js';
-const ride=(p,ms,n)=>{let level;for(let i=0;i<n*80;i++)level=p.frame(ms);return level;};
-test('A smooth ride keeps the full picture and a slow one eases it',()=>{
-  const fast=makePace();assert.equal(ride(fast,16.7,5),0);assert.equal(fast.fps,60);
-  const slow=makePace();assert.equal(ride(slow,45,1),1);assert.equal(ride(slow,40,5),2);
-});
-test('A phone held to 30 frames a second gets its full picture back, and still eases if it falls behind',()=>{
-  const p=makePace();assert.equal(ride(p,33.4,2),2);assert.equal(ride(p,33.4,1),0);assert.equal(ride(p,33.4,9),0);
-  assert.equal(ride(p,50,2),2);assert.equal(ride(p,33.4,9),2);
-});
 test('Every filter choice says exactly how many tricks it leaves, whatever else is on',()=>{
   const st=id=>id.length%3;
   for(const sport of ['ski','board']){

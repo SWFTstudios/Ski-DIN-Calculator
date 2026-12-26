@@ -2,6 +2,7 @@
    are no pictures or models to download. The snow surface comes from course.js, the same one the rider rides on. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { cover } from './powder.js';
+import { RICH, yielding } from './rich.js';
 import { makeHall, quadParts, CABLE } from './hall.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -23,9 +24,14 @@ export function makeLight(scene) {
      (see `lit` below), so a hundred lamps cost a phone nothing. */
   let night = false; const way = V();
   let hall = false; // indoors, white lamps shine straight down and the white roof and walls fill in the shade
-  return { sun, night(on, inside = false) { night = on; hall = inside; for (const c of [scene.background, scene.fog.color]) c.set(on ? DUSK : hall ? COLD : HAZE); sky.color.set(on ? '#86a2de' : hall ? '#f1f5f8' : '#c3dbff'); sky.groundColor.set(on ? '#8f9cc0' : hall ? '#c2c6c9' : '#aebfe0'); sky.intensity = on ? 1.15 : hall ? 1.2 : 2.15; sun.color.set(on ? '#fff1de' : hall ? '#f6faff' : '#fff0d6'); sun.intensity = hall ? 2 : 2.35; },
-    follow(p, lamp) { const q = 48 / 1024; way.copy(night && lamp || (hall ? OVERHEAD : SUN)); if (night) sun.intensity = 2.1 / Math.max(.4, way.y * .97 + way.z * .22); // the hill as a whole stays as bright while the light swings
-      sun.target.position.set(Math.round(p.x / q) * q, p.y, Math.round(p.z / q) * q); sun.position.copy(sun.target.position).addScaledVector(way, 70); } };
+  let wide = 24, dot = 48 / 1024;
+  return { sun,
+    // `size` is how fine the shadows are and `reach` how far out they fall, in metres to each side.
+    shadows(size, reach) { if (sun.shadow.mapSize.x === size && wide === reach) return; wide = reach; dot = reach * 2 / size; sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null;
+      Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: 130 + (reach - 24) * 3 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -.0006 * 120 / (sun.shadow.camera.far - 10); },
+    night(on, inside = false) { night = on; hall = inside; for (const c of [scene.background, scene.fog.color]) c.set(on ? DUSK : hall ? COLD : HAZE); sky.color.set(on ? '#86a2de' : hall ? '#f1f5f8' : '#c3dbff'); sky.groundColor.set(on ? '#8f9cc0' : hall ? '#c2c6c9' : '#aebfe0'); sky.intensity = on ? 1.15 : hall ? 1.2 : 2.15; sun.color.set(on ? '#fff1de' : hall ? '#f6faff' : '#fff0d6'); sun.intensity = hall ? 2 : 2.35; },
+    follow(p, lamp, ahead) { const q = dot, on = ahead ? wide * .62 : 0; way.copy(night && lamp || (hall ? OVERHEAD : SUN)); if (night) sun.intensity = 2.1 / Math.max(.4, way.y * .97 + way.z * .22); // the hill as a whole stays as bright while the light swings
+      sun.target.position.set(Math.round((p.x + (on && ahead.x * on)) / q) * q, p.y + (on && ahead.y * on), Math.round((p.z + (on && ahead.z * on)) / q) * q); sun.position.copy(sun.target.position).addScaledVector(way, 70 + (wide - 24) * 1.5); } };
 }
 
 /* ---------- sky and far peaks ----------
@@ -111,11 +117,11 @@ function paintFir(seed, laden = 0) { // `laden`: the narrow spruces of the north
 }
 let bare = null, white = null;
 export function makeFirs(list, parent, cast = true, laden = false) { // list of {x,y,z,k,a}, and `c`, the light that falls on it, at night
-  const kind = () => [3, 11, 29].map(s => new THREE.MeshBasicMaterial({ map: paintFir(s, laden), alphaTest: .42, side: THREE.DoubleSide, alphaToCoverage: true })), firs = laden ? white ||= kind() : bare ||= kind();
+  const kind = () => [3, 11, 29].map(s => yielding(new THREE.MeshBasicMaterial({ map: paintFir(s, laden), alphaTest: .42, side: THREE.DoubleSide, alphaToCoverage: true }))), firs = laden ? white ||= kind() : bare ||= kind();
   const g = new THREE.BufferGeometry(), p = [], u = [], q = []; [0, 1, 2].forEach(i => { const a = i * Math.PI / 3, x = Math.cos(a) * 2.1, z = Math.sin(a) * 2.1, b = i * 4; p.push(-x, 0, -z, x, 0, z, x, 8.4, z, -x, 8.4, -z); u.push(0, 0, 1, 0, 1, 1, 0, 1); q.push(b, b + 1, b + 2, b, b + 2, b + 3); });
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(q);
   const d = new THREE.Object3D(), tint = new THREE.Color();
-  return firs.map((m, v) => { const own = list.filter((t, i) => i % 3 === v); if (!own.length) return null; const mesh = new THREE.InstancedMesh(g, m, own.length); mesh.castShadow = cast;
+  return firs.map((m, v) => { const own = list.filter((t, i) => i % 3 === v); if (!own.length) return null; const mesh = new THREE.InstancedMesh(g, m, own.length); mesh.castShadow = cast; mesh.trees = own; mesh.kind = v; mesh.laden = !!laden; // rich.js stands solid trees in for the near ones
     mesh.place = () => { own.forEach((t, i) => { d.position.set(t.x, t.y, t.z); d.rotation.y = t.a; d.scale.set(t.k * (t.w || 1), t.k, t.k * (t.w || 1)); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); }); mesh.instanceMatrix.needsUpdate = true; };
     own.forEach((t, i) => { const k = .8 + .3 * hash(t.x, t.k); mesh.setColorAt(i, t.c ? tint.setRGB(...t.c).multiplyScalar(k) : tint.setScalar(k)); }); mesh.place(); mesh.computeBoundingSphere(); parent.add(mesh); return mesh; }).filter(Boolean);
 }
@@ -135,7 +141,7 @@ export function snowMaterials() {
   const powder = bump((x, y) => 7 * tile(x, y, 4, 2) + 4.2 * tile(x, y, 9, 7) + 1.7 * tile(x, y, 26, 4) + .6 * tile(x, y, 70, 1), 256, 1, .55);
   const lines = riddenSnow(), mat = (normalMap, k, wild) => {
     const m = new THREE.MeshPhongMaterial({ color: '#ffffff', vertexColors: true, normalMap, normalScale: new THREE.Vector2(k, k), specular: '#2a3444', shininess: 26 });
-    m.onBeforeCompile = s => { s.uniforms.lines = { value: lines }; s.uniforms.wild = { value: wild };
+    m.onBeforeCompile = s => { s.uniforms.lines = { value: lines }; s.uniforms.wild = { value: wild }; s.uniforms.fine = RICH.fine;
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute float soft;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;${HASH}
 float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+1.),f.x),f.y);}`).replace('#include <project_vertex>', '#include <project_vertex>\nvSoft=soft;vSnow=(modelMatrix*vec4(transformed,1.)).xyz;vPatch=vec2(sn(vSnow.xz*vec2(.16,.05)),sn(vSnow.xz*vec2(.4,.16)+7.)); // slow changes, so once a corner is enough');
@@ -148,13 +154,19 @@ float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i)
           normal=normalize(mix(normal,plain_,max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),.72*deep_))); // riders flatten the groomer's ridges
           { vec3 ax=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,az=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;normal=normalize(normal-ax*rode.x-az*rode.y);
             // The wind leaves deep snow in soft pillows with faint ripples across them.
-            if(deep_>0.){ vec3 w=texture2D(normalMap,vSnow.xz*vec2(.13,.21)).xyz*2.-1.;normal=normalize(normal-(ax*w.x*1.05-az*w.y*.6)*deep_); } }`)
+            if(deep_>0.){ vec3 w=texture2D(normalMap,vSnow.xz*vec2(.13,.21)).xyz*2.-1.;normal=normalize(normal-(ax*w.x*1.05-az*w.y*.6)*deep_); }
+            // Up close, strong computers also show the crust: clumps and single grains.
+            if(fine>0.){ float px=length(fwidth(vSnow.xz)),near=smoothstep(.035,.004,px);if(near>0.){ vec2 k=(texture2D(lines,vSnow.zx*1.7).xy*2.-1.004)*.42+(texture2D(lines,vSnow.xz*vec2(-5.3,5.3)).xy*2.-1.004)*.30*smoothstep(.012,.002,px);
+              normal=normalize(normal-(ax*k.x+az*k.y)*near*fine); } } }`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           // Sun on snow is a warm white. Shade is a soft grey blue, never as blue as the sky that lights it.
           reflectedLight.directDiffuse*=vec3(1.16,1.13,1.08);reflectedLight.indirectDiffuse*=vec3(.90,.86,.80);
           reflectedLight.directSpecular+=glitter(vSnow,normalize(vViewPosition))*(1.+1.3*deep_)*smoothstep(.55,.85,dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))*reflectedLight.directDiffuse;`)
         .replace('#include <opaque_fragment>', `// Slopes that face the sun ease towards white, so their texture still shows.
+          outgoingLight*=1.-.08*fine; // the richer picture keeps more room for texture on the brightest slopes
           outgoingLight=mix(outgoingLight,.68+.32*(1.-exp((.68-outgoingLight)/.32)),step(.68,outgoingLight));
+          // Crystals brighter than white, each with its own tint. The lens turns these into glints.
+          if(fine>0.)outgoingLight+=sparks(vSnow,normalize(vViewPosition))*min(1.,dot(reflectedLight.directDiffuse,vec3(.45)))*fine;
           #include <opaque_fragment>`); };
     m.customProgramCacheKey = () => 'snow'; return m; };
   return snowMats = [mat(cord, .42, 0), mat(powder, .8, 1)];
@@ -175,10 +187,10 @@ function riddenSnow() {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = i / N, v = j / N; H[j * N + i] = (o[4 * (j * N + i)] / 255 - .5) * 3.1 + 1.15 * tile(u, v, 7, 3) + .5 * tile(u, v, 23, 8) + .26 * tile(u, v, 64, 5) + .2 * tile(u, v, 171, 2) + .12 * R(); }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const h = H[j * N + i], dx = H[j * N + w(i + 1)] - H[j * N + w(i - 1)], dy = H[w(j + 1) * N + i] - H[w(j - 1) * N + i];
     o.set([128 + 127 * clamp(dx * 1.3, -1, 1), 128 + 127 * clamp(dy * 1.3, -1, 1), 255 * clamp(.5 - (h - 1.1) * .42), 255], 4 * (j * N + i)); }
-  const t = new THREE.DataTexture(new Uint8Array(o.buffer.slice(0)), N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(new Uint8Array(o.buffer.slice(0)), N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 const HASH = `float sh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}`;
-const SNOW = `uniform sampler2D lines;uniform float wild;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;float worn_,deep_;
+const SNOW = `uniform sampler2D lines;uniform float wild,fine;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;float worn_,deep_;
 ${HASH}
 // xy: how the surface tilts, z: how much darker it is. Two sizes of the same picture, one mirrored, so the eye never finds the repeat.
 vec3 ridden(vec2 p){
@@ -192,6 +204,10 @@ vec3 ridden(vec2 p){
 float glitter(vec3 p,vec3 eye){
   float px=max(length(dFdx(p.xz)),length(dFdy(p.xz)));if(px>.22)return 0.;float cell=.012*exp2(ceil(log2(max(1.,px/.010))));vec2 c=mod(floor(p.xz/cell),1024.);
   float r=sh(c),turn=dot(eye,vec3(37.,53.,41.))+r*40.;return step(.955,sh(c+71.))*pow(max(0.,sin(turn)),24.)*1.1*(1.-smoothstep(.03,.22,px));
+}
+vec3 sparks(vec3 p,vec3 eye){
+  float px=max(length(dFdx(p.xz)),length(dFdy(p.xz)));if(px>.09)return vec3(0.);float cell=.012*exp2(ceil(log2(max(1.,px/.006))));vec2 c=mod(floor(p.xz/cell),1024.),o=(fract(p.xz/cell)-.5)*cell/max(fwidth(p.xz),vec2(1e-5));
+  float r=sh(c+17.),turn=dot(eye,vec3(53.,31.,67.))+r*40.;return step(.975,sh(c+131.))*pow(max(0.,sin(turn)),30.)*smoothstep(1.3,.5,length(o))*6.*(1.-smoothstep(.02,.09,px))*mix(vec3(1.),.6+.4*cos(6.2832*(r*3.+vec3(0.,.33,.67))),.45);
 }`;
 
 export function makeMountain(course) {
