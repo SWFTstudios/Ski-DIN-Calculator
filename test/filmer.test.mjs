@@ -73,7 +73,7 @@ test('Filmer is a per-clip editor option only',()=>{
   assert.ok(!VIEWS.includes('filmer'));
   assert.ok(!('filmer' in setups.SETUPS.DO));
   const cameras=studio.EDIT.cameras(keys.KEYS.views);
-  assert.equal(new Map(cameras).get('filmer'),'Filmer');
+  assert.equal(new Map(cameras).get('filmer'),'Chase cam');
   const edit=studio.EDIT.start({length:5},'near');
   studio.EDIT.split(edit,2);
   edit.clips[1].cam='filmer';

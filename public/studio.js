@@ -43,7 +43,7 @@ const EDIT={
   SPEEDS:[.25,.5,1,2],
   start:(take,cam='mid',shape='wide',shot)=>EDIT.dress({shape,stamp:true,title:'',clips:[{from:0,to:take.length,rate:1,cam,look:[0,0]}]},shot,take.rider?.selfie),
   // Give every action camera clip settings: the ones already in this video, or else yours from the ride.
-  dress(e,shot,worn){if(typeof FILMER!=='undefined')for(const c of e.clips)if(c.cam==='follow'&&!c.filmer){const k=e.clips.find(k=>k.filmer)?.filmer;c.filmer=FILMER.tidy(k&&{...k,keys:[]});}if(typeof LOOKS!=='undefined')LOOKS.tidy(e);for(const c of e.clips){if(c.cam==='self'&&!worn?.on)c.cam='mid';if(c.cam==='self')c.self=SELFIE.tidy(c.self||e.clips.find(k=>k.self)?.self&&{...e.clips.find(k=>k.self).self,keys:null},worn);}for(const c of e.clips)if(c.cam==='action'&&!c.shot){const s=e.clips.find(k=>k.shot)?.shot||shot;if(s)c.shot=structuredClone(s);}return e;},
+  dress(e,shot,worn){if(typeof FILMER!=='undefined')for(const c of e.clips)if(c.cam==='follow'){const k=e.clips.find(k=>k.filmer)?.filmer;c.filmer=FILMER.tidy(c.filmer||k&&{...k,keys:[]});}if(typeof LOOKS!=='undefined')LOOKS.tidy(e);for(const c of e.clips){if(c.cam==='self'&&!worn?.on)c.cam='mid';if(c.cam==='self')c.self=SELFIE.tidy(c.self||e.clips.find(k=>k.self)?.self&&{...e.clips.find(k=>k.self).self,keys:null},worn);}for(const c of e.clips)if(c.cam==='action'&&!c.shot){const s=e.clips.find(k=>k.shot)?.shot||shot;if(s)c.shot=structuredClone(s);}return e;},
   /* Speed. `rate` goes for the whole clip. A clip can also have a `ramp`: moments of the ride and how fast time runs there, [[seconds, factor], …],
      with an even change in between. Kept against the ride and not the clip, so splitting or trimming never moves the slow part. */
   pace(c,s){
@@ -338,7 +338,7 @@ function makeStudio(app){
     const tool=(act,icon,name,more='')=>`<button data-do="${act}" aria-label="${name}" title="${name}" ${more}>${ICON[icon]}</button>`;
     root.innerHTML=`<header><button id="stBack" aria-label="Back to the mountain">${ICON.back}</button>
       <select id="stTake" aria-label="Recorded line"></select>
-      <button id="stPhone" class="plain" title="Use your phone to edit">${ICON.phone}<span>Edit with phone</span></button><button id="stTv" class="plain" aria-pressed="false" title="Big buttons for a TV, a remote or a game controller">${ICON.tv}<span>TV mode</span></button>
+      <button id="stPhone" class="extra_" title="Use your phone to edit">${ICON.phone}<span>Edit with phone</span></button><button id="stTv" class="extra_" aria-pressed="false" title="Big buttons for a TV, a remote or a game controller">${ICON.tv}<span>TV mode</span></button>
       <button id="stSave" class="main">Save video</button></header>
       <p id="stNote" role="status"></p><button id="stFit"></button>
       <div class="desk"><div class="stTop">
@@ -524,7 +524,7 @@ function makeStudio(app){
     if(!idle()||!wantedPics.size&&!facing?.length){if(take&&(wantedPics.size||facing?.length))develop();return;}
     try{
       const began=performance.now();
-      while(facing?.length&&performance.now()-began<40)facing.shift()();
+      if(facing?.length)facing.shift()();
       for(const [key,p] of wantedPics){
         if(performance.now()-began>40)break;wantedPics.delete(key);
         const [,w,h]=EDIT.SHAPES[edit.shape], k=72/h;shots.set(key,still(p,Math.max(24,Math.round(w*k)),72).toDataURL('image/jpeg',.6));if(shots.size>600)shots.delete(shots.keys().next().value);

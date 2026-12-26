@@ -7,8 +7,8 @@
    the playhead moves, as in desktop editors. Zoom is `px`, screen pixels for a second. */
 function makeTimeline(el,o){
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), q=s=>el.querySelector(s);
-  el.innerHTML='<div class="roll"><div class="rule"></div><div class="marks"></div><div class="clips"></div><div class="hits"></div><b class="grip" data-grip="from"></b><b class="grip" data-grip="to"></b><u class="drop" hidden></u></div><i class="head"></i>';
-  const roll=q('.roll'), rule=q('.rule'), marks=q('.marks'), strip=q('.clips'), hits=q('.hits'), head=q('.head'), drop=q('.drop'), grips=[...el.querySelectorAll('.grip')];
+  el.innerHTML='<div class="roll"><div class="rule"></div><div class="marks"></div><div class="film"></div><div class="hits"></div><b class="grip" data-grip="from"></b><b class="grip" data-grip="to"></b><u class="drop" hidden></u></div><i class="head"></i>';
+  const roll=q('.roll'), rule=q('.rule'), marks=q('.marks'), strip=q('.film'), hits=q('.hits'), head=q('.head'), drop=q('.drop'), grips=[...el.querySelectorAll('.grip')];
   let px=0, x0=0, fitted=true, on=-1, act=null, ruled='', wide=0;
   const least=()=>Math.min(60,(wide-24)/Math.max(.5,o.total())), most=240, snug=()=>(wide-24)/Math.max(.5,o.total());
   // Where time zero sits, in pixels from the left of the timeline.
@@ -77,7 +77,7 @@ function makeTimeline(el,o){
     if(e.button)return;el.focus({preventScroll:true});fingers.set(e.pointerId,e.clientX);try{el.setPointerCapture(e.pointerId);}catch{}
     if(fingers.size===2){clearTimeout(act?.wait);if(act&&!['tap','scrub'].includes(act.kind))return;const [a,b]=[...fingers.values()];act={kind:'pinch',gap:Math.abs(a-b)||1,px};return;}
     if(fingers.size>2)return;
-    const side=e.target.dataset?.grip, chip=e.target.closest?.('.hits i'), clip=e.target.closest?.('.clips span');
+    const side=e.target.dataset?.grip, chip=e.target.closest?.('.hits i'), clip=e.target.closest?.('.film span');
     o.stop();
     if(side){const c=o.clips()[on];act={kind:'pull',pulling:true,side,i:on,x:e.clientX,x0,right:x0+(c.at+c.span)*px,at:c.at};el.classList.add('pulling');return;}
     act={kind:'tap',x:e.clientX,t:o.now(),hit:chip?.hit,chip,clip:clip?+clip.dataset.i:-1,mouse:e.pointerType==='mouse',flat:!o.centre()&&!clip&&!chip};
