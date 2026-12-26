@@ -905,7 +905,7 @@ const doKey={
 const drive=(x,y)=>{if(S.simple&&!PARTY.on){const p=W.stats();if(p.foot){}else if(p.surface==='air'||p.rail||p.low&&y<0)y=0;else if(y<-.72)y=-1;}W.drive(x,y);};
 const hands={drive,load:(x,y,t)=>W.load(x,y,t),release:()=>W.release(),look:(x,y)=>W.look(x,y),haul:()=>SCHOOL.busy||W.haul()}, keys=makeKeys(hands), padKeys=makeKeys(hands);
 /* Which key does what. Real keys go in here and come out as the ones makeKeys knows, see setups.js. */
-const CONTROLS=makeControlsUI({esc,choice,state:()=>S,keep,pad:()=>pad(),hold:()=>{padKeys.clear();reader.hush();},changed:()=>readSetups(),
+const CONTROLS=makeControlsUI({esc,choice,state:()=>S,keep,pad:()=>pad(),hold:()=>{padKeys.clear();reader.hush();},changed:()=>{readSetups();SCHOOL.reload();},
   help:kind=>handOver(resume=>keyHelp(resume,kind==='pad'?SETUPS.names(CONTROLS.padSetup(pad().who)):keyNames))});
 let keySet=null, keyNames={}, keyFor={};
 const keyDown=new Set();
@@ -918,23 +918,23 @@ function readSetups(){
 const reader=makePadReader(thumbAxes), padSets=new Map(), padPlay=makePadPlay(padKeys);
 let padOn=false, padAt=-1, padLoop=0, navAt=0, navWay='', navHeld=true;
 const allPads=()=>{try{return [...navigator.getGamepads?.()||[]].filter(p=>p?.connected&&(p.axes.length||p.buttons.length));}catch{return [];}};
-function padInfo(p){let i=padSets.get(p.id);if(!i){const who=SETUPS.identify(p), setup=CONTROLS.padSetup(who);padSets.set(p.id,i={who,setup,names:SETUPS.names(setup)});}return i;}
+function padInfo(p){let i=padSets.get(p.id);if(!i){const who=SETUPS.identify(p,S.padmaps), setup=CONTROLS.padSetup(who);padSets.set(p.id,i={who,setup,names:SETUPS.names(setup)});}return i;}
 // The one touched last is the one in use.
 function pad(){const all=allPads(), p=all.find(p=>p.index===padAt)||all[0];return p?{pad:p,...padInfo(p)}:null;}
 const names=()=>padOn&&pad()?.names||keyNames;
-function usePad(on){if(on===padOn)return;padOn=on;keys.clear();padKeys.clear();keyDown.clear();document.body.classList.toggle('padOn',on);if(on)setKeys(true);drawKeys();}
+function usePad(on){if(on===padOn)return;padOn=on;keys.clear();padKeys.clear();keyDown.clear();document.body.classList.toggle('padOn',on);if(on)setKeys(true);drawKeys();SCHOOL.reload();}
 function padTick(){
   if(PARTY.on){PARTY.poll();return;}
   if(document.hidden)return;
   const all=allPads();let touched=false;
-  for(const p of all)if(reader.moved(p)&&!touched){touched=true;if(p.index!==padAt){padAt=p.index;reader.forget();padPlay.forget();if(CONTROLS.showing()&&!CONTROLS.listening())CONTROLS.draw();}}
+  for(const p of all)if(reader.moved(p)&&!touched&&!CONTROLS.listening()){touched=true;if(p.index!==padAt){padAt=p.index;reader.forget();padPlay.forget();if(CONTROLS.showing()&&!CONTROLS.listening())CONTROLS.draw();}}
   const now=pad();if(!now)return;
   if(CONTROLS.listening()){CONTROLS.hear(now.pad);reader.read(now.pad,now.setup);reader.hush();navHeld=true;return;}
   const p=W?.stats(), read=reader.read(now.pad,now.setup,p,S.steering);
-  CONTROLS.live(read,now.setup);
-  if(sheet.open){padMenu(now,read);return;}
+  CONTROLS.live(read,now.setup,now.pad);
+  if(sheet.open){if(CONTROLS.showing()&&now.who.kind==='radio'){if(touched)usePad(true);return;}padMenu(now,read);return;}
   document.body.classList.remove('padNav');navHeld=true;
-  if(view==='start'){SCHOOL.pad(read,now.who.name);return;}
+  if(view==='start'){SCHOOL.pad(read,now);return;}
   if(view!=='ride'||!W||camPanel.open)return;
   if(touched)usePad(true);
   if(!padOn)return;
@@ -1128,7 +1128,7 @@ document.addEventListener('visibilitychange', () => { if (W && view !== 'replay'
 /* The welcome and the lessons, see onboard.js. */
 const SCHOOL=makeOnboard({
   esc, world:()=>W, state:()=>S, save, redraw, desk, clear:clearPads, trip, thumbs:()=>pads,
-  padOn:()=>padOn, typing:byKeys, names, keyNames:()=>keyNames, pads:()=>allPads().length>0, padNames:()=>pad()?.names||{}, padName:()=>pad()?.who.name||'Your controller',
+  controller:pad, padOn:()=>padOn, typing:byKeys, names, keyNames:()=>keyNames, pads:()=>allPads().length>0, padNames:()=>pad()?.names||{}, padName:()=>pad()?.who.name||'Your controller',
   hold(v){clearPads();paused=v;drawRide();if(!v)W?.still(false);W?.run(!v&&view==='ride'&&!document.hidden);},
   // What was picked in the welcome. A touch, a key or a button still changes it later.
   play(k){if(k==='pad')usePad(true);else{usePad(false);setKeys(k==='keys');}}

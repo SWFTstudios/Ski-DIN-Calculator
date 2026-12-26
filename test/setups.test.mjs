@@ -108,3 +108,107 @@ test('Hints and the full list use your own keys and buttons',()=>{
   assert.equal(KEYS.hints('air',false,pad)[0][0],'Left stick ↔\uFE0E');assert.equal(pad.pop,'R2');assert.match(one.grab,/^Space \+ W A S D/);
   for(const names of [n,pad,one])for(const board of [true,false]){assert.ok(!/undefined|null/.test(JSON.stringify(KEYS.table(board,names))));for(const s of ['snow','stopped','air','rail','foot'])assert.ok(KEYS.hints(s,board,names).every(([k,t])=>k&&t));}
 });
+
+test('Pocket mode 2 stick names follow the channel order and learned switch positions',()=>{
+  for(const layout of ['aetr','taer']){
+    const device=SETUPS.identify(fake('radio'));
+    assert.equal(device.pocket,true);
+    const setup=SETUPS.forPad(device,{layout,map:{pop:['b0'],camera:['a4+'],pause:['a4-']},switches:{b0:'SE','a4+':'SB ↑','a4-':'SB ↓'}});
+    const names=SETUPS.names(setup);
+    assert.equal(names.push,'Right stick ↑');
+    assert.equal(names.gLeft,'Left stick ←');
+    assert.equal(names.pop,'SE');
+    assert.equal(names.camera,'SB ↑');
+    assert.equal(names.pause,'SB ↓');
+    const pad=fake('radio');
+    const reader=makePadReader(thumbAxes);
+    pad.axes[4]=1;
+    assert.deepEqual(reader.read(pad,setup).pressed,['camera']);
+    pad.axes[4]=-1;
+    assert.deepEqual(reader.read(pad,setup).pressed,['pause']);
+  }
+});
+
+test('A shared USB identifier alone does not establish the Pocket model',()=>{
+  const pad={id:'USB Joystick (Vendor: 1209 Product: 4f54)'};
+  const device=SETUPS.identify(pad);
+  assert.equal(device.kind,'radio');
+  assert.ok(!device.pocket);
+  assert.equal(SETUPS.identify(pad,{[device.key]:{model:'pocket'}}).pocket,true);
+});
+
+test('Pocket shoulders act like buttons and only SE jumps from the snow',()=>{
+  for(const [button,side] of [[0,'gLeft'],[1,'gRight']]){
+    const r=rig('radio'), {pad,setup,reader,p}=r;
+    assert.equal(setup.id,'pocket');
+    assert.equal(SETUPS.names(setup).pop,'SE');
+    // A click on the snow is not a jump, and does not carry over to the next one.
+    hit(pad,button);r.go(.4);
+    assert.equal(p.surface,'snow');assert.equal(p.low,false);
+    hit(pad,2);r.go(.4);assert.ok(p.low);
+    hit(pad,2,false);r.go(.15);
+    assert.equal(p.surface,'air');assert.equal(p.grabbed||false,false);
+    // Unlocking it is a click like any other: it grabs. The next lets go.
+    hit(pad,button,false);r.go(.3);
+    assert.deepEqual(reader.read(pad,setup,p).grab,[side]);assert.ok(p.grabbed);
+    hit(pad,button);r.go(.1);
+    assert.deepEqual(reader.read(pad,setup,p).grab,[]);assert.equal(p.held,false);
+  }
+});
+
+test('Pocket shoulders: a click in the crouch waits for the jump, the other side takes over, and landing lets go',()=>{
+  const {pad,setup,reader}=rig('radio'), snow={surface:'snow'}, air={surface:'air'}, grab=p=>reader.read(pad,setup,p).grab;
+  grab(snow);hit(pad,2);grab(snow);hit(pad,0);assert.deepEqual(grab(snow),[]);
+  hit(pad,2,false);assert.deepEqual(grab(air),['gLeft']);
+  hit(pad,1);assert.deepEqual(grab(air),['gRight']);
+  assert.deepEqual(grab(snow),[]);assert.deepEqual(grab(air),[],'still locked over from the last jump');
+  hit(pad,1,false);assert.deepEqual(grab(air),['gRight']);
+});
+
+test('Pocket trick lever left over after a landing does not spin the next jump',()=>{
+  const {pad,setup,reader}=rig('radio'), down=s=>reader.read(pad,setup,{surface:s}).down;
+  pad.axes[6]=-1;assert.deepEqual(down('snow'),['rodeoL']);assert.deepEqual(down('air'),['rodeoL']);
+  assert.deepEqual(down('snow'),[]);assert.deepEqual(down('air'),[]);
+  pad.axes[6]=0;down('air');pad.axes[6]=1;assert.deepEqual(down('air'),['rodeoR']);
+});
+
+test('Pocket left stick stays where you leave it: it presses on the snow, grabs in the air, and never by just sitting there',()=>{
+  for(const [layout,axis] of [['pocket',2],['pocketTaer',0]]){
+    const {pad,setup,reader}=rig('radio',{layout}), at=(v,s)=>{pad.axes[axis]=v;const r=reader.read(pad,setup,{surface:s});return [...r.down,...r.grab];};
+    assert.deepEqual(at(-1,'snow'),[]);assert.deepEqual(at(-1,'air'),[]);assert.deepEqual(at(-1,'snow'),[]);
+    at(0,'snow');assert.deepEqual(at(1,'snow'),['nose']);assert.deepEqual(at(-1,'snow'),['tail']);
+    assert.deepEqual(at(-1,'air'),[],'a press held into the jump is not a grab');
+    at(0,'air');assert.deepEqual(at(1,'air'),['gUp']);assert.deepEqual(at(1,'snow'),[]);
+  }
+});
+
+test('Pocket levers hold one direction, center releases, and CH12 stays unassigned',()=>{
+  const {reader,pad,setup}=rig('radio',{layout:'pocketTaer'});
+  hit(pad,3);
+  for(const [axis,up,down] of [[5,'nose','tail'],[6,'rodeoL','rodeoR']]){
+    for(const [v,action] of [[-1,up],[1,down]]){
+      pad.axes[axis]=v;
+      assert.deepEqual(reader.read(pad,setup).pressed,[action]);
+      assert.deepEqual(reader.read(pad,setup).down,[action]);
+      assert.deepEqual(reader.read(pad,setup).pressed,[]);
+      pad.axes[axis]=0;
+      assert.deepEqual(reader.read(pad,setup).down,[]);
+    }
+  }
+});
+
+test('The Pocket wheel moves the camera unless switched off, has end stops and does not repeat around a boundary',()=>{
+  for(const wheel of [undefined,false]){
+    const {reader,pad,setup}=rig('radio',{wheel});
+    const sample=v=>{pad.axes[4]=v;return reader.read(pad,setup).pressed;};
+    const events=[0,-1,-1,-.36,-.31,0,.7,1,1,.33,0].flatMap(sample);
+    assert.deepEqual(events,wheel!==false?['near','mid','far','mid']:[]);
+  }
+});
+
+test('Pocket hints say to jump before you click, and hold no gaps',()=>{
+  const n=SETUPS.names(rig('radio').setup);
+  assert.equal(n.jump,'SE, then SA or SD');assert.equal(n.grab,'SA, SD, Left stick');
+  for(const s of ['snow','stopped','air','rail','foot'])assert.ok(KEYS.hints(s,false,n).every(([k,t])=>k&&t));
+  assert.ok(!/undefined|null|Roll|Pitch|Yaw|Throttle/.test(JSON.stringify([KEYS.table(false,n),KEYS.table(true,n)])));
+});

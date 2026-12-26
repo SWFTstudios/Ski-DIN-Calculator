@@ -1,0 +1,21 @@
+name: Branch preview
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+permissions: {}
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the preview for this commit
+        run: |
+          node <<'NODE'
+          const {pull_request:pr}=require(process.env.GITHUB_EVENT_PATH);
+          const sha=pr.head.sha.slice(0,8);
+          const url='https://pr-'+sha+'-ski-din-calculator.elombe.workers.dev/play';
+          if(!(pr.body||'').includes(url))throw Error('Run tools/preview.sh and paste the new preview link in the PR description.');
+          fetch(url,{redirect:'error',signal:AbortSignal.timeout(20000)}).then(async r=>{
+            if(!r.ok||!(await r.text()).includes('<title>STEEZ!</title>'))throw Error('Game preview unavailable at '+url);
+            require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY,'[Play this branch]('+url+')');
+          });
+          NODE
