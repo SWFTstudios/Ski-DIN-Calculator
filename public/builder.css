@@ -1,0 +1,31 @@
+/* Building your own park: a bar on top, the park from above on the left, the pieces along the bottom. */
+body.building #v-ride>:not(#builder){display:none!important}body.building #canvas{touch-action:none;cursor:grab;filter:none!important}body.building #labels{visibility:hidden}
+#builder[hidden]{display:none}
+#builder{position:absolute;inset:0;z-index:8;pointer-events:none;color:#fff;font-size:15px;--pad:max(10px,env(safe-area-inset-left)) }
+#builder :is(.bdTop,footer,button,.bdView){pointer-events:auto}
+#builder button{min-width:44px;min-height:44px;margin:0;padding:0 12px;border:1.5px solid #ffffff3d;border-radius:8px;background:#14181bd9;color:#fff;font:700 15px/1.15 inherit;font-family:inherit;white-space:nowrap}
+#builder button.main{background:var(--key);border-color:var(--key);color:var(--onkey);padding:0 20px}
+#builder button:disabled{opacity:.38}#builder button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#builder .bdTop{position:absolute;left:var(--pad);right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:6px;align-items:center}
+#builder .bdTop label{flex:1;min-width:0;max-width:300px;margin:0 auto 0 0}#builder .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#bdName{box-sizing:border-box;width:100%;min-height:44px;margin:0;padding:0 10px;border:1.5px solid #ffffff3d;border-radius:8px;background:#14181bd9;color:#fff;font:700 16px/1 inherit;font-family:inherit;text-overflow:ellipsis}
+#builder #bdStrip{position:absolute;left:var(--pad);top:calc(max(10px,env(safe-area-inset-top)) + 58px);bottom:calc(var(--foot,200px) + 14px);width:44px;padding:4px 0;touch-action:manipulation}
+#bdStrip svg{display:block;width:100%;height:100%;transform:scaleY(1)}#bdStrip rect{fill:#fff9}#bdStrip .off{fill:#ffb21a}#bdStrip .on{fill:var(--key)}
+#builder .bdView{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 58px);display:grid;gap:6px}
+#bdNote{position:absolute;left:60px;right:76px;bottom:calc(var(--foot,200px) + 14px);margin:0;text-align:center;font-weight:700;text-shadow:0 1px 3px #000,0 0 10px #000b}#bdNote.bad{color:#ff9d94}
+#builder footer{position:absolute;left:0;right:0;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) var(--pad);background:#14181bf2;border-top:1.5px solid #ffffff24}
+#builder .bdGroups,#builder .bdCards{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}#builder .bdGroups::-webkit-scrollbar,#builder .bdCards::-webkit-scrollbar{display:none}
+#builder .bdGroups button{flex:1 0 auto;border-color:#0000;background:none;color:#ffffffc4}#builder .bdGroups [aria-pressed=true]{background:#fff;color:#14181b}
+#builder .bdCards{margin-top:8px}#builder .bdCards button{flex:0 0 104px;height:86px;padding:8px 6px;display:grid;grid-template-rows:1fr auto;gap:4px;justify-items:center;align-items:center;background:#ffffff12;font-size:14px;white-space:normal}
+#builder .bdCards svg{width:72px;height:39px;fill:none;stroke:var(--key);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.bdPicked>div:first-child{display:grid;gap:3px;line-height:1.35}.bdPicked b{font-size:18px}.bdPicked span{color:#ffffffd9}
+#builder .bdDo{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#builder .bdDo button{flex:1 1 auto}.bdDo i{display:inline-block;width:14px;height:14px;margin-right:7px;border-radius:50%;background:var(--c);border:1.5px solid #fff;vertical-align:-3px}
+@media(min-width:900px){#builder footer{left:50%;right:auto;bottom:16px;translate:-50% 0;width:min(780px,calc(100vw - 180px));border:1.5px solid #ffffff24;border-radius:12px;padding:12px}#builder .bdCards{flex-wrap:wrap}#builder .bdCards button{flex:1 0 104px}#builder .bdView{top:70px}}
+/* A phone on its side: the pieces stand in a column on the right, so the hill keeps its height. */
+@media(max-height:520px){#builder{--foot:0px!important}#builder footer{left:auto;translate:none;top:0;bottom:0;right:0;width:274px;overflow-y:auto;border:0;border-left:1.5px solid #ffffff24;border-radius:0;padding-left:10px}
+  #builder .bdTop{right:calc(296px + env(safe-area-inset-right))}#builder .bdView{right:calc(296px + env(safe-area-inset-right))}#bdNote{right:calc(366px + env(safe-area-inset-right))}
+  #builder .bdGroups{flex-wrap:wrap}#builder .bdCards{flex-wrap:wrap;overflow:visible}#builder .bdCards button{flex:1 0 104px}}
+/* Your parks in the menu */
+#parkPage{display:grid;gap:12px}#parkPage p,#parkPage h4{margin:0}#parkPage h4{font-size:17px}#parkPage .msg{overflow-wrap:anywhere}#parkPage .msg:empty{display:none}
+#parkPage ul{margin:0;padding:0;list-style:none}#parkPage li{display:grid;gap:4px;padding:12px 0;border-top:1px solid var(--line)}.menuPage #parkPage li::before{content:none}#parkPage li>b{font-size:17px}#parkPage li .row{flex-wrap:wrap;margin-top:4px}#parkPage li .row button{flex:1 1 auto}
+.parkNew{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.parkNew button{display:grid;gap:3px;align-content:start;min-height:72px;padding:10px 12px;text-align:left}.parkNew small{font-weight:400;line-height:1.35}
