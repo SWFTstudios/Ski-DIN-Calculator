@@ -782,8 +782,8 @@ function walk(p,course,dt){
   const pace=(p.run?5:2.4)*(p.loose?1.1:1)*(p.haul?.92:1)*clamp(1-1.3*Math.max(0,g),.35,1);
   p.v=follow(p.v,size>.05?pace*size:0,9,dt);
   p.stride+=dt*(p.run?13:8.6)*Math.min(1,p.v/pace);
-  const was=p.x;p.s=clamp(p.s+p.v*cs*dt,0,course.length);p.x+=p.v*sn*dt;
-  p.x=course.room(p.s,p.x,was);
+  const was=p.x;p.s=clamp(p.s+p.v*cs*dt,0,Math.min(course.length,course.decor?.indoor||course.open?1e9:course.finish+84));p.x+=p.v*sn*dt;
+  if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was);
   p.y=course.height(p.s,p.x);p.yaw=p.turn;p.grade=g;p.vy=0;p.load=1;p.lie=0;p.pitch=0;
 }
 /* Deep snow lies COVER metres thick on the firm hill the ride runs on, and is only drawn on top of it (powder.js). `sink` is how much further
@@ -795,6 +795,11 @@ function floating(p,dt){
   const d=depthOf(p.soft)*float(p), to=d*(.24-.2*clamp(p.v/15,0,1)+.17*p.edge*p.edge+.07*clamp(p.load-1,-1,2)+.12*Math.abs(p.slash));
   p.sinkV+=((to-p.sink)*62-p.sinkV*6.4)*dt;p.sink=clamp(p.sink+p.sinkV*dt,-.09*d,.44*d);
   if(d<.01)p.sink=p.sinkV=0;else if(p.sink<=-.09*d||p.sink>=.44*d)p.sinkV=0;
+}
+// The end of a free roam map. You are held a good way inside it, on snow, on foot or in the air, and lose the speed that was taking you out.
+function hem(p,course,dt){
+  const s=clamp(p.s,...course.span), x=course.room(p.s,p.x);if(s===p.s&&x===p.x)return;
+  p.s=s;p.x=x;p.v*=Math.max(0,1-dt*2.5);if(!p.ttl)announce(p,'Edge of the map');
 }
 /* Free roam. The way down swings round as the hill does, and the skis keep pointing where they point: only what you steer from changes. */
 function wayDown(p,course,dt){
@@ -887,7 +892,8 @@ function tick(p,course,dt,board,poles){
     p.y+=p.vy*dt+G*dt*dt/2;
     p.s+=p.v*Math.cos(going(p))*dt;p.x+=p.v*Math.sin(going(p))*dt;
     guide(p,course,dt);
-    if(course.decor?.indoor||course.open)p.x=course.room(p.s,p.x,side); // the walls are there in the air too
+    if(course.decor?.indoor)p.x=course.room(p.s,p.x,side); // the walls are there in the air too
+    else if(course.open)hem(p,course,dt);
     if(course.open&&crash(p,course))return;
     if(!p.slip)for(const f of course.rails){
       if(p.s<f.s+f.on-.25||p.s>ahead(f))continue;
@@ -982,10 +988,10 @@ function tick(p,course,dt,board,poles){
     p.phase+=dt*cadence(p);
     const vh=p.v*c, cs=Math.cos(going(p)), sn=Math.sin(going(p));
     const was=p.x;p.s+=vh*cs*dt;p.x+=vh*sn*dt;
-    const room=course.room(p.s,p.x,was);
+    const room=course.open?p.x:course.room(p.s,p.x,was);
     if(room!==p.x){if((p.x-room)*p.turn>0)p.turn*=.92;p.x=room;p.v*=1-dt*.8;}
     if(p.s>course.length){p.s=course.length;p.v=0;}
-    if(course.open){p.s=Math.max(20,p.s);if(crash(p,course))return;}
+    if(course.open){hem(p,course,dt);if(crash(p,course))return;}
     const h=course.height(p.s,p.x), g2=(h-course.height(p.s-.15*cs,p.x-.15*sn))/.15, c2=1/Math.hypot(1,g2), vy=p.v*c2*g2, a=(vy-p.vy)/dt;
     const flush=course.rails.find(f=>f.ramp&&p.s>=f.s+f.on&&p.s-vh*cs*dt<f.s+f.on&&Math.abs(p.x-f.x)<f.w/2+.08);
     if(flush&&p.v>1.6&&Math.abs(p.turn)<.28&&(board||p.level!=='advanced'||railSupport(p,flush))){
