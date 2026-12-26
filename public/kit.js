@@ -1,6 +1,7 @@
 /* What the rider wears and rides besides clothes: helmet, goggles, face cover, boots, bindings, skis and board.
    Built from curves and shapes in code. Head sizes are in body heights before the head is scaled by .88 in rider.js. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
+import { print } from './scanned.js';
 import { of, guess, stuffId, LAY, patches, shine } from './stuff.js';
 import { faceReady, makeFace } from './face.js';
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -170,12 +171,16 @@ const ARTS = { brush: 0, flame: 1, check: 2, topo: 3, split: 4, daisy: 5 };
 export function graphic(look, len, flip, board) {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 }); m.defines = { ...m.defines, USE_UV: '', WIDE: board ? '1.3' : '.55' };
   const u = { deckA: { value: new THREE.Color(look.deck) }, deckB: { value: new THREE.Color(look.ink) }, art: { value: ARTS[look.art] || 0 }, span: { value: len }, flipped: { value: flip ? -1 : 1 } };
+  const shot = print(look.scan?.[board ? 'board' : 'ski']); if (shot) { m.defines.SHOT = 1; u.shotA = { value: shot }; } // a photo of the real one
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.uniforms.patches = { value: patches() }; shine(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFace;varying vec3 vAt,vOut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace=normal.y;vAt=position;vOut=normal;');
     // A clear top sheet with fine scratches along the ski, a waxed base with its ground-in structure, and steel edges.
     s.fragmentShader = s.fragmentShader.replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\n' + LAY).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vFace>.35?.42+.4*smoothstep(.62,.9,laid.a):vFace<-.35?.5:.34;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=abs(vFace)>.35?0.:.8;').replace('#include <normal_fragment_maps>', 'normal=press(normal,(laid.rg*255.-128.)/127.*.12,ux_,uy_);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 deckA,deckB;uniform float span,flipped,art;varying float vFace;varying vec3 vAt,vOut;
 #define ART(n) (abs(art-n)<.5)
+#ifdef SHOT
+uniform sampler2D shotA;
+#endif
 float hump(vec2 p){return sin(p.x*3.1+sin(p.y*2.3)*1.4)+sin(p.y*3.7+sin(p.x*1.9)*1.7)+sin((p.x+p.y)*2.1);}
 vec3 picture(vec2 q,float x,float t,vec3 a,vec3 b,vec3 ink){ // q is centimetres/10 along the ski, so shapes keep their size
   float w=fwidth(q.x)+fwidth(q.y)+.004;vec3 c=a;
@@ -195,7 +200,10 @@ else if(vFace>.35){
 }else if(vFace<-.35){
   float cell=floor(t*5.+x*.35);c=mod(cell,3.)<.5?deckB:mod(cell,3.)<1.5?deckA:ink;c=mix(c,vec3(.55,.57,.6),smoothstep(.93-wx,.93+wx,abs(x)));
 }else c=vec3(.5,.52,.54);
+#ifdef SHOT
+if(vFace>.35)c=texture2D(shotA,vec2(.5-vUv.x*.5,.5+t*.5)).rgb; // tip at the top, never mirrored, so names stay readable
+#endif
 vec2 ux_,uy_;vec4 laid=lay(6.,.09,vAt.zxy,vOut.zxy,ux_,uy_);c*=.94+.08*laid.a;
 diffuseColor.rgb*=c;`); };
-  m.customProgramCacheKey = () => 'graphic' + !!board; return m;
+  m.customProgramCacheKey = () => 'graphic' + !!board + !!shot; return m;
 }
