@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import link from '../public/link.js'; import phone from '../public/phone.js';
-const {LINK}=link, wait=ms=>new Promise(r=>setTimeout(r,ms));
+import link from '../public/link.js'; import phone from '../public/phone.js'; import rumble from '../public/rumble.js';
+globalThis.RUMBLE=rumble.RUMBLE;const {LINK}=link, wait=ms=>new Promise(r=>setTimeout(r,ms));
 /* phone.js with a pretend server: `on` is what it listens to, `sent` what it says. */
 async function rig(t,kept=''){
   const store=new Map(kept?[['laps-phone',kept]]:[]), sent=[], did=[], turns=[];let on, state='ride', eat=false;
@@ -54,4 +54,9 @@ test('a phone picks a view by name, and only a real one',async t=>{
 });
 test('Ride on hands over even though the menu shuts a moment later',async t=>{
   const r=await rig(t);r.word(pad(1,'a'));r.set('paused');r.word({t:'say',id:1,d:{do:'go'}});assert.equal(r.P.on,false);r.set('ride');await wait(90);assert.equal(r.P.on,true);
+});
+test('the phone in charge feels the ride, a waiting one does not',async t=>{
+  const r=await rig(t);r.word(pad(1,'a'));r.word(pad(2,'b'));r.thumb(1,{x:.6});r.sent.length=0;
+  r.P.feel({strong:.5,weak:.5,hit:90,charge:.5,now:true},1,1000);
+  assert.deepEqual(r.sent.filter(m=>m.d.feel),[{t:'say',id:1,d:{feel:{h:3,c:5,n:1,k:90}}}]);
 });

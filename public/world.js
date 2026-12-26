@@ -4,7 +4,7 @@ import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,sit,crawl,hop,NEARBY,stopAngle,wield} from './freeride.js';
-import {VIEWS,makeLook,makeFollower,makeHand,strength,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
+import {VIEWS,makeLook,makeFollower,makeHand,strength,carried,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,aimSelf,aimCell,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCrew,CREW as POSTED} from './crew.js';
 const CREW=[...POSTED,'follow'];
@@ -226,6 +226,33 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     mountain.build(P.s-60,P.s+130);turned?.();
   }
   function endTape(){if(!tape)return null;const take=tape.done();if(take&&tape.run)take.run=tape.run;tape=null;taped?.(take);return take;}
+  /* A film can be cut from several runs. Each is one of the film's `parts`, with a `base`: where its time begins in the film's recordings.
+     Only one is on the hill at a time. The others wait, read and ready, so a cut to them is quick. */
+  const runAt=(parts,src)=>parts.findLast(x=>src>=x.base-5)||parts[0];
+  // Everyone else as they were before the replay's first moment.
+  const clean=()=>{bots.forEach(b=>{b.p=spawn(course,0,0);b.p.board=b.sport==='board';b.p.goofy=!!b.goofy;});crowd.hide(bots);};
+  function thread(x){
+    let s=reel.seats.get(x);
+    if(!s||s.course!==course)reel.seats.set(x,s={course,me:makePlayer(x.me),bots:x.bots.map(makePlayer),crew:makeCrew(x,course)});
+    Object.assign(reel,{x,me:s.me,bots:s.bots,crew:s.crew,post:-1,owed:0,was:null});
+  }
+  function swapRun(x){
+    const r=reel;if(r.x===x)return false;
+    compare(null);quiet=true;
+    try{
+      if(x.run!==where){reel=null;api.setRun(x.run,r.seats.get(r.parts.find(y=>y.run===x.run&&r.seats.has(y)))?.course);reel=r;}
+      if(JSON.stringify(x.rider)!==JSON.stringify(r.x.rider))api.setMe({ ...x.rider, handy: true });
+      clean();thread(x);
+    }finally{reel=r;quiet=false;}
+    return true;
+  }
+  const inRun=(f,by)=>f&&by?FILMER.shift(f,-by):f;
+  function cutTo(f){
+    // Before the first run (a title card) the picture under it stays where it is.
+    if(f.src<0){f.src=reel.now||0;f.dt=0;return;}
+    const x=runAt(reel.parts,f.src);if(swapRun(x)){f.cut=true;f.dt=0;}
+    f.src=reel.now=Math.max(0,Math.min(x.length,f.src-x.base));if(f.filmer)f.filmer=inRun(f.filmer,x.base);
+  }
   let ghost=null, focal=5;
   function compare(other){
     if(ghost){
@@ -327,14 +354,14 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(Math.abs(p.edge)>.4||p.brake>.3||deep>.5&&p.v>5&&Math.random()<.5)spray(r.root.position.x,p.y,p.s,hard?3:1,0,p.v*(hard?.9:.5),hard?1.5:1,deep);
   }
   /* The other riders on the hill (crowd.js), each with their own skill and line. Once you leave one behind they drop in again somewhere else. */
-  let others=[], crowded='busy';
+  let others=[], crowded='busy', clothed=false;
   const crowd=makeCrowdView({scene,cam,build:b=>{b.r=addRider({...b,lite:true});b.r.shadow.visible=false;if(mode!=='ride')scene.add(b.r.root);}});
   const sight=new THREE.Vector3(), unseen=(s,x)=>{sight.set(course.centre(s)+x,course.height(s,x)+1,s).project(cam);return sight.z>1||Math.abs(sight.x)>1.15||Math.abs(sight.y)>1.3;};
   const empty=()=>{bots.forEach(b=>{b.shown=false;b.out=true;b.wait=0;b.first=true;});others=[];crowd.hide(bots);};
   // Everyone finds a new place on the hill, because you have just arrived somewhere else.
   const scatter=()=>{bots.forEach(b=>{b.out=true;b.shown=false;b.wait=0;b.first=true;});};
   // Making a rider takes a moment, so it is done one at a time while you stand still or are in the menu, before anyone needs them.
-  const warm=()=>{const all=bots.slice(0,howMany(crowded,{phone:device.phone,step}));if(!running||P.v<.5&&!reel)crowd.ready(all);if(all.some(b=>!b.r))setTimeout(warm,running?300:150);};
+  const warm=()=>{if(!clothed)return;const all=bots.slice(0,howMany(crowded,{phone:device.phone,step}));if(!running||P.v<.5&&!reel)crowd.ready(all);if(all.some(b=>!b.r))setTimeout(warm,running?300:150);};
   function others_(dt){
     const n=howMany(crowded,{phone:device.phone,step}), people=[P,...others.map(b=>b.p)];let looked=0;
     bots.forEach((b,i)=>{
@@ -420,7 +447,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     surround(c, at, p, dt) { hill.visible = false; mountain.group.visible = track.visible = holes.visible = clouds.points.visible = true; trenches.forEach(t => t.show(true)); far.position.copy(c.position); sky(); if (night) far.tick(dt); light.follow(at, night && mountain.lamp(p.s, p.x)); RICH.near.value = 0; } });
   // One picture, `real` seconds after the last one. Saving a video calls this directly, as fast as the device can draw.
   function draw(real) {
-    let stuck = false, dressedAt = -1; const span = real; let dt = real * speed; const f = reel?.on.step(real); if (f) dt = real = f.dt; clock += dt;
+    let stuck = false, dressedAt = -1; const span = real; let dt = real * speed; const f = reel?.on.step(real); if (f && reel.parts) cutTo(f); if (f) dt = real = f.dt; clock += dt;
     if (!me) return; haunts.show(mode === 'ride' && !reel && !split.on && !solo);
     if (split.on && mode === 'ride' && !reel) { empty(); friends.forEach(f => { if (f.el) f.el.hidden = true; }); split.draw(real, running && !still ? dt : 0); pace(); return; }
     const tall = cam.aspect < .8, steady=calm??reduced.matches;
@@ -449,7 +476,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         fov=c.fov;if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
       }
       else{if(snap){follower.reset();hand.reset();}follower.step(real,P,x);
-        const c=chase(view,P,course,mountain.ground,x,lastAir,gaze,tall,steady,follower);
+        const held=carried(much,f), c=chase(view,P,course,mountain.ground,x,lastAir,gaze,tall,steady||held.steady,follower);
         // Carry the rig with the rider. Smooth only the relative camera motion,
         // otherwise at 20 m/s the skier can leave a side-on shot.
         if(view==='filmer'&&!snap&&gaze.track){
@@ -465,8 +492,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         aim(...c.eye,...c.at,snap?1:Math.max(hold,1-Math.exp(-real*c.k)));fov=c.fov;
         const bank=(P.rail?P.tip*.026:P.edge*.047)*(view==='near'?1:view==='mid'?.65:.3);
         roll+=(bank-roll)*(1-Math.exp(-Math.max(0,real)*6));
-        if(!steady)cam.rotateZ(roll+P.ripple*.12*much);
-        hand.step(cam,real,P,f?f.src:handT,{much,loose:steady?0:1-hold});
+        if(!steady)cam.rotateZ(roll+P.ripple*.12*held.hand);
+        hand.step(cam,real,P,f?f.src:handT,{much:held.hand,loose:steady?0:held.loose*(1-hold)});
       }
       if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*(snap?1:1-Math.exp(-real*(view==='eye'?9:3)));cam.updateProjectionMatrix();}
       if(running&&span>0)listen(f,span,dt);
@@ -546,7 +573,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // A replay's picture is smaller than the ride's, so it can be sharper for the same work.
   const sharp = () => forced ? 1 : reel ? Math.min(devicePixelRatio || 1, 3, Math.max(1, Math.sqrt((eased ? 45e4 : 95e4) / (canvas.clientWidth * canvas.clientHeight || 1)))) : pixels(step, devicePixelRatio || 1, canvas.clientWidth, canvas.clientHeight);
   const size = () => { const w = forced?.[0] || canvas.clientWidth, h = forced?.[1] || canvas.clientHeight; if (!w || !h) return; gl.setPixelRatio(sharp()); gl.setSize(w, h, false); cam.aspect = w / h; cam.near=demo?.eye ? .025 : firstView() || actionView() || handView() ? .05 : .15; cam.fov = demo?.eye ? (cam.aspect<.8?110:95) : cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix(); snap = true; if (!running && me) once(); };
-  const once = () => { last = performance.now(); const r = running; running = false; frame(last); running = r; };
+  let quiet = false; // no extra pictures while a film changes from one run to the next
+  const once = () => { if (quiet) return; last = performance.now(); const r = running; running = false; frame(last); running = r; };
   tune(); new ResizeObserver(size).observe(canvas);
   /* Drag turns the camera, with a mouse or a finger. Only the finger that started a drag moves it, so both thumbs can stay on the pads. */
   const eyeish = () => view === 'eye' || view === 'action' && fromInside(action); let px = null, py = 0, finger = null; canvas.addEventListener('pointerdown', e => { if (finger !== null) return; finger = e.pointerId; px = e.clientX; py = e.clientY; orbit.drag = true; canvas.setPointerCapture(e.pointerId); });
@@ -565,7 +593,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     else { gaze.drag = true; gaze.swipe(dx, e.clientY - py, eyeish(), P.foot); px = e.clientX; py = e.clientY; if (!running) once(); } });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => canvas.addEventListener(n, e => { if (e.pointerId !== finger) return; finger = px = null; orbit.drag = gaze.drag = false; }));
 
-  return {
+  const api = {
     view(v) { if (VIEWS.includes(v) && v !== view) { view = v; gaze.a = gaze.e = 0; snap = true; lens(); if (!running && me) once(); } return view; },
     // The whole camera choice as one plain object, to save with a clip or put back.
     shot(o) { if (o) { if (o.action) this.action(o.action); if (o.view) this.view(o.view); } return { view, action: { ...action } }; },
@@ -576,7 +604,14 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
        and `film` is {grade, soft}. Gives back the tricks in the take. `film(null)` puts the live ride back. */
     compare,
     // What this filmer will do on the take that is open: their choice at each trick, and their path seen from above.
-    filming(filmer){return reel?.crew.filming(filmer)||null;},
+    filming(filmer,src){
+      if(!reel?.parts)return reel?.crew.filming(filmer)||null;
+      if(src>=0&&swapRun(runAt(reel.parts,src)))snap=true;
+      const by=reel.x.base, got=reel.crew.filming(inRun(filmer,by));
+      return got&&{tricks:got.tricks.map(k=>({...k,off:k.off+by,land:k.land+by})),path:got.path.map(k=>({...k,t:+(k.t+by).toFixed(1)})),at:t=>got.at(t-by),from:(t,...a)=>got.from(t-by,...a)};
+    },
+    // The tricks in a take from the run you are on now.
+    tricksIn(take){return take.run===where?makeCrew(take,course).tricks.map(({off,land,best,rail,name})=>({off,land,best,rail,name})):[];},
     comparison(){return ghost?.model.root.visible?ghost.state:null;},
     film(take, on) {
       compare(null);
@@ -587,10 +622,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       }
       if (this.record() !== null) endTape();
       const live = reel?.live || { run: where, P: { ...P, runners: P.runners.map(r => ({ ...r })), holds: { ...P.holds } }, bots: bots.map(b => b.p) }, was = reel?.was || view, set = reel?.set || action;
-      reel = null; mode = 'ride'; if (take.run !== where) this.setRun(take.run); else this.ride();
-      this.setMe({ ...take.rider, handy: true }); bots.forEach(b => { b.p = spawn(course, 0, 0); b.p.board = b.sport === 'board'; b.p.goofy = !!b.goofy; }); crowd.hide(bots);
-      reel = { live, was, set, on, me: makePlayer(take.me), bots: take.bots.map(makePlayer), crew: makeCrew(take, course), post: -1, owed: 0, was: null }; size();
-      return reel.crew.tricks;
+      const parts = take.parts || null, x = parts ? parts[0] : take; reel = null; mode = 'ride'; if (x.run !== where) this.setRun(x.run); else this.ride();
+      this.setMe({ ...x.rider, handy: true }); clean();
+      reel = { live, was, set, on, parts, seats: new Map() }; thread(x); size();
+      return parts ? parts.flatMap(p => p.tricks.map(k => ({ ...k, off: k.off + p.base, land: k.land + p.base, best: k.best + p.base }))) : reel.crew.tricks;
     },
     shoot(seconds) { draw(seconds); return cut; }, size(w, h) { forced = w ? [w, h] : null; size(); },
     look(x, y) { gaze.x = x; gaze.y = y; },
@@ -607,7 +642,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     goggles(on){wear=!!on;if(!running&&me&&firstView())once();},
     setMe(o) { calm=o.calm;shaking=o.shake;const old = me; me = addRider(o); old && (old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
       if (mode === 'demo') me.show(lit); lens(); if (!running) once(); },
-    setBots(list) { bots = list.map(b => ({ ...b, r: null, p: spawn(course, 0, 0), out: true, first: true, wait: 0, shown: false, gap: 1e9 })); bots.forEach((b, i) => { if (b.with) b.mate = bots[i - 1]; }); setTimeout(warm, 600); },
+    setBots(list) { bots = list.map(b => ({ ...b, r: null, p: spawn(course, 0, 0), out: true, first: true, wait: 0, shown: false, gap: 1e9 })); bots.forEach((b, i) => { if (b.with) b.mate = bots[i - 1]; }); },
+    // Bodies wait until every piece of clothing has arrived, or they would be made in the plain older clothes.
+    dressBots() { clothed = true; setTimeout(warm, 600); },
     // How many others are on the hill: 'busy', 'few' or 'off'.
     crowd(v) { if (v) { crowded = v; if (bots.length) warm(); } return { set: crowded, out: others.length, bodies: bots.filter(b => b.r?.root.visible).length, figures: crowd.figures() }; },
     ride() {
@@ -618,9 +655,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // Real ground is fetched when it is first wanted: wait for fetchRun() before setRun().
     fetchRun: loadRun,
     // Move everyone to another mountain. The old one is taken down first, so only one is ever in memory.
-    setRun(name) {
+    setRun(name,made) {
       if (!wayOf(name) || name === where || !hasRun(name)) return where;
-      endTape();goMountain(name);course.at?.(P);
+      endTape();goMountain(name,made);course.at?.(P);
       this.resetRun('',0,false,undefined,true); return where;
     },
     // The run you picked. Turning off on the way down doesn't change it, and you start on it again.
@@ -730,6 +767,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // How richly to draw: 'auto', 'best' or 'light'. Gives back the choice and the name of the step it is on now.
     graphics(to) { if (CHOICES[to] && to !== choice) { choice = to; tune(); if (!running && me) once(); } return { choice, now: STEPS[step].name, step, phone: device.phone }; }
   };
+  return api;
   /* A photo of the rider at distance d of the trick, framed on one body part and marked up, copied into `to`. It is taken on the stage's
      own canvas and the stage is drawn again before the browser shows anything, so nobody sees it happen. */
   function snapshot(to, part, phase, d) {
