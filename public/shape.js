@@ -14,8 +14,8 @@ export function figure(cm, kg, body) {
 /* The clothes are cut on a simple set of bones, so every rider's own skeleton is worked out from those. These are measured human ones, as parts of body height
    (de Leva 1996, joint centre to joint centre; shoulder height and neck from standing body measurements): a longer thigh and shin, a shorter upper arm and longer
    forearm, and shoulders that sit higher on the ribs than the cutting body's do. */
-export const HUMAN = { thigh: .2425, shin: .249, torso: .31, sho: .285, up: .162, fore: .154 }, CUT = { thigh: .235, shin: .245, torso: .3, sho: .264, up: .175, fore: .145 };
-export const NARROW = .93; // and the shoulder joints sit a little closer in
+export const HUMAN = { thigh: .2425, shin: .249, torso: .31, sho: .268, up: .162, fore: .154 }, CUT = { thigh: .235, shin: .245, torso: .3, sho: .264, up: .175, fore: .145 };
+export const NARROW = .97; // and the shoulder joints sit a little closer in
 export const SKULL = .084; // from the root of the neck to the middle of the head
 /* How far real joints fold, in degrees from straight: until the calf is pressed against the thigh, as when a hand pulls the boot in, and the forearm the upper arm. Neither goes past straight.
    Every pose and grab is checked against these in test/shape.test.mjs. */

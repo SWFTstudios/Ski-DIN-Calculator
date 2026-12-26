@@ -10,7 +10,7 @@ test('the cloth knows whose limb is whose: trunk, left arm, right arm, left leg,
 test('limbs follow their bones, keep their thickness, and the first one points up the hips', () => {
   const r = restOn(limbs, H); r.settle(bones); const before = r.limb.value.map(v => v.clone()), k = r.first[3] * 4;
   bones[2].position.set(.1, .5, 0); bones[2].quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2); r.settle(bones);
-  const [a, b] = r.limb.value.slice(k), far = v => Math.hypot(v.x, v.y, v.z); assert.ok(b.z > a.z + .1, 'a thigh lifted forward points forward'); assert.ok(Math.abs(b.y - a.y) < .02); assert.equal(a.w, before[k].w); assert.ok(far(r.limb.value[k + 2]) - 1 < 1e-6);
+  const [a, b] = r.limb.value.slice(k), far = v => Math.hypot(v.x, v.y, v.z); assert.ok(b.z > a.z + .1, 'a thigh lifted forward points forward'); assert.ok(Math.abs((b.y - a.y) - (before[k + 1].z - before[k].z)) < 1e-6, 'it turns exactly as far as its bone'); assert.equal(a.w, before[k].w); assert.ok(far(r.limb.value[k + 2]) - 1 < 1e-6);
   assert.ok(r.limb.value[1].y > r.limb.value[0].y);
 });
 test('a broader body holds the cloth further out', () => {
