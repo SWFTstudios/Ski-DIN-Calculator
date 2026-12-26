@@ -24,7 +24,7 @@ function makeOnboard(app){
       return `<h2>${k==='pad'&&!app.pads()?'Connect a controller':'Your controls'}</h2><div class="ways" role="group" aria-label="Play with">${Object.entries(WAY).map(([v,[n]])=>`<button data-way="${v}" aria-pressed="${v===k}">${n}${v===found()?'<small>Found</small>':''}</button>`).join('')}</div>
       ${k==='pad'&&!app.pads()?CONNECT:`<p>${k==='pad'?`<b>${esc(padName||app.padName())}</b> is connected. Move the sticks and press the buttons to test them.`:k==='touch'?'Try both thumbs here.':'Press the keys to try them.'}</p>
       ${k==='touch'?`<div class="tryPads ${app.state().mirror?'flip':''}"><button data-pad="steer" aria-label="Test the steering pad"><i>Steer</i></button><button data-pad="pop" aria-label="Test the pop pad"><i>Pop</i></button></div>`:''}
-      ${k==='pad'?PAD_VIEW.diagram(app.controller().setup):''}
+      ${k==='pad'?`${PAD_VIEW.diagram(app.controller().setup)}${app.controller().who.kind==='phone'?'':`<button data-calibrate>${app.controller().setup.cal?'Calibrated. Do it again':'Calibrate the sticks'}</button><small>Ten seconds. It finds where your sticks rest and how far they reach.</small>`}`:''}
       <ul class="jobs">${jobs.map(([id,n,acts])=>`<li data-job="${id}" class="${tried.has(id)?'ok':''}"><b>${n}</b><span>${acts.map(a=>c(...a)).join('')}</span><em aria-label="${tried.has(id)?'Works':'Not tried yet'}">${tried.has(id)?'✓':''}</em></li>`).join('')}</ul>`}
       <p class="status" id="allGood" role="status">${tried.size===3?'Everything works.':''}</p><button class="main wide1" data-go="ride">${app.state().level==='advanced'?'Go to the mountain':'Start riding'}</button>`;
     }
@@ -95,10 +95,10 @@ function makeOnboard(app){
     const el=$('school'), l=T.lesson, s=T.step;if(!l)return;
     el.hidden=false;el.dataset.phase=what==='back'?'try':what;document.body.dataset.lesson=T.phase;
     if(what==='end'){
-      const n=done().length, next=d.next, jump=LESSONS.findIndex(x=>x.id===l.id)<4&&next?.id!=='jump'&&!done().includes('jump');
-      el.innerHTML=`<h2 tabindex="-1">${l.id==='jump'&&!d.skipped?'You landed your first jump!':d.skipped?'Come back to it any time':'Lesson complete'}</h2><p>${esc(l.name)}. ${n} of ${LESSONS.length} completed.</p>
-        <div class="acts">${next?`<button class="main" data-school="next">Next: ${esc(next.name)}</button>`:'<button class="main" data-school="mountain">Ride the mountain</button>'}
-        <button data-school="over">Do it again</button>${next&&(l.id==='jump'||l.id==='tricks')?'<button data-school="mountain">Ride the mountain</button>':''}${jump&&l.id==='stops'?'<button data-school="jump">Skip to your first jump</button>':''}<button data-school="list">All lessons</button></div>`;
+      const n=done().length, next=d.next, plain=T.lesson.group==='Stick tricks'&&app.state().simple, jump=LESSONS.findIndex(x=>x.id===l.id)<4&&next?.id!=='jump'&&!done().includes('jump');
+      el.innerHTML=`<h2 tabindex="-1">${l.id==='jump'&&!d.skipped?'You landed your first jump!':d.skipped?'Come back to it any time':'Lesson complete'}</h2><p>${esc(l.name)}. ${n} of ${LESSONS.length} completed.</p>${plain?'<p class="why">These moves need full controls. You are on Simple, so they stay off on the mountain until you switch.</p>':''}
+        <div class="acts">${plain?'<button data-school="full">Switch to full controls</button>':''}${next?`<button class="main" data-school="next">Next: ${esc(next.name)}</button>`:'<button class="main" data-school="mountain">Ride the mountain</button>'}
+        <button data-school="over">Do it again</button>${next&&LESSONS.indexOf(l)>=5?'<button data-school="mountain">Ride the mountain</button>':''}${jump&&l.id==='stops'?'<button data-school="jump">Skip to your first jump</button>':''}<button data-school="list">All lessons</button></div>`;
       el.querySelector('h2').focus({preventScroll:true});return;
     }
     const w=speak(), say=what==='good'||what==='miss'?T.note:w&&s.say(w,board()), tag={show:'Watch',good:'Nice',miss:'Almost'}[what]||'Your turn';
@@ -110,17 +110,50 @@ function makeOnboard(app){
     // Point at the pad this step wants.
     const need=new Set(s.do.map(a=>['push','brake','left','right'].includes(a)?0:1));app.thumbs().forEach((e,i)=>e.classList.toggle('want',need.has(i)&&what!=='good'));
   }
+  /* ---------- one trick at a time ---------- */
+  // What to press for a trick, on whatever is in your hands now.
+  function howto(t){
+    const w=speak(), ring=app.world()?.ring;if(!w||!ring)return '<h2>In the game</h2><p class="soft">Getting your controls ready…</p>';
+    const rows=HOWTO.steps(t,w,ring(t.sport==='board')), q=HOWTO.spot(t);
+    if(!rows.length)return '<h2>In the game</h2><p class="soft">This one is for real snow only. There is no way to walk uphill on skins here yet.</p>';
+    return `<h2>In the game</h2><ol class="moves">${rows.map(r=>`<li><b>${r.part}</b><span>${esc(r.text)}</span>${r.do.length?`<i>${r.do.map(([a,s])=>chip(w,a,s)).join('')}</i>`:''}</li>`).join('')}</ol>
+      ${q?`<a class="btn main wide1" href="#practice-${t.id}">Practice it on ${esc(q.where)}</a>`:''}`;
+  }
+  let drill=null, flew=0, down=0, full=false;
+  function place(){
+    const {t,q}=drill, f=q.name&&app.world().features().find(f=>f.name===q.name);flew=down=0;app.clear();
+    app.world().dropAt({s:f?Math.max(4,f.s-q.back):q.s,x:f?f.x:q.x,v:q.v,sw:q.sw});
+  }
+  function drawDrill(){
+    const {t}=drill, rows=HOWTO.steps(t,speak(),app.world().ring(t.sport==='board')), key=rows.filter(r=>!['Approach','Takeoff','Landing'].includes(r.part)), el=$('school');
+    el.hidden=false;el.dataset.phase='drill';document.body.dataset.lesson='drill';
+    el.innerHTML=`<div class="top"><b class="tag">Practice</b><small>${esc(t.name)}</small></div>
+      ${full?`<ol class="moves">${rows.map(r=>`<li><b>${r.part}</b><span>${esc(r.text)}</span></li>`).join('')}</ol>`:`<p>${esc((key.length?key:rows).map(r=>r.text).join(' '))}</p>`}
+      <div class="acts"><button class="main" data-school="retry">Try again</button><button data-school="rows" aria-expanded="${full}">${full?'Fewer steps':'All steps'}</button><button data-school="trick">Done</button></div>`;
+  }
+  // Once you have landed and rolled out, you go back up for another go.
+  function watch(dt,p){
+    if(p.surface==='air'){flew+=dt;down=0;return;}
+    if(p.rail){flew=1;down=0;return;}
+    if(p.done||flew>.45&&drill.q.run!=='superpipe'){down+=dt;if(down>(p.stats.falls?4.5:3.2)&&!p.manual)place();}else flew=0;
+  }
   async function begin(id){
+    const t=id.startsWith('practice-')&&app.trick(id.slice(9)), q=t&&HOWTO.spot(t);if(id.startsWith('practice-')&&!q){location.hash='tricks';return;}
+    const run=q?q.run:'academy';drill=null;full=false;if(T.on)T.stop();
+    if(t&&t.sport!==app.state().sport){app.state().sport=t.sport;app.save();}
     wanted=id;const el=$('school');el.hidden=false;el.dataset.phase='wait';el.innerHTML='<h2>Getting the slope ready…</h2>';document.body.dataset.lesson='wait';
     if(!app.world())return; // ready() calls again
-    if(app.world().currentRun()!=='academy'&&!await app.trip('academy'))return;
+    if(app.world().currentRun()!==run&&!await app.trip(run))return;
     if(wanted!==id)return;
-    wanted='';app.world().alone(true);app.redraw();app.hold(false);T.start(id);
+    wanted='';app.world().alone(true);app.redraw();app.hold(false);
+    if(t){drill={t,q};place();drawDrill();}else T.start(id);
   }
-  function leave(){wanted='';if($('school').hidden&&!T.on)return;$('school').hidden=true;delete document.body.dataset.lesson;app.thumbs().forEach(e=>e.classList.remove('want'));if(T.on){T.stop();}app.world()?.alone(false);}
+  function leave(){wanted='';drill=null;if($('school').hidden&&!T.on)return;$('school').hidden=true;delete document.body.dataset.lesson;app.thumbs().forEach(e=>e.classList.remove('want'));if(T.on){T.stop();}app.world()?.alone(false);}
   $('school').onclick=e=>{const b=e.target.closest('[data-school]');if(b)act(b.dataset.school);};
   function act(a){
     const l=T.lesson, open=id=>{if(location.hash==='#lesson-'+id)begin(id);else location.hash='lesson-'+id;};
+    if(a==='retry'){place();return;}if(a==='rows'){full=!full;drawDrill();return;}if(a==='trick'){location.hash='t-'+drill.t.id;return;}
+    if(a==='full'){app.state().simple=false;app.save();app.redraw();tell('end',{id:l.id,next:LESSONS[LESSONS.indexOf(l)+1]||null});return;}
     if(a==='ready')T.ready();else if(a==='again')T.again();else if(a==='skip')T.skip();
     else if(a==='next')open(LESSONS[LESSONS.indexOf(l)+1].id);else if(a==='over')begin(l.id);else if(a==='jump')open('jump');
     else if(a==='mountain')location.hash='ride';else if(a==='list')location.hash='learn';
@@ -140,22 +173,25 @@ function makeOnboard(app){
   const card=()=>{const n=done().length;return `<a class="academyCard" href="#learn"><b>STEEZ! Academy</b><span>${n?`${n} of ${LESSONS.length} lessons completed`:'New here? Learn to ride, step by step'}</span></a>`;};
 
   /* ---------- trying the controls out ---------- */
-  $('v-start').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.go)go(b.dataset.go);else if(b.dataset.way){chosen=b.dataset.way;tried.clear();drawStart();}});
+  $('v-start').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.go)go(b.dataset.go);else if('calibrate' in b.dataset)app.calibrate(drawStart);else if(b.dataset.way){chosen=b.dataset.way;tried.clear();drawStart();}});
   let drag=null;
   $('v-start').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-pad]');if(!b)return;e.preventDefault();drag={b,x:e.clientX,y:e.clientY};b.setPointerCapture(e.pointerId);b.classList.add('pressed');if(b.dataset.pad==='pop')worked('pop');});
   $('v-start').addEventListener('pointermove',e=>{if(!drag)return;const x=e.clientX-drag.x,y=e.clientY-drag.y,k=Math.min(1,34/Math.max(1,Math.hypot(x,y)));drag.b.firstElementChild.style.transform=`translate(${x*k}px,${y*k}px)`;if(drag.b.dataset.pad==='steer'){if(Math.abs(x)>22)worked('steer');if(Math.abs(y)>22)worked('go');}});
   for(const n of ['pointerup','pointercancel'])$('v-start').addEventListener(n,()=>{if(!drag)return;drag.b.classList.remove('pressed');drag.b.firstElementChild.style.transform='';drag=null;});
   const JOB={push:'go',brake:'go',left:'steer',right:'steer',pop:'pop'};
   return {
-    LESSONS, T, chip, drawStart, drawLearn, card, begin, leave, act,
-    get on(){return T.on;}, get watching(){return T.on&&T.phase==='show';}, get over(){return T.on&&T.phase==='end';}, get busy(){return T.on||!!wanted;},
+    LESSONS, T, chip, drawStart, drawLearn, card, begin, leave, act, howto,
+    get on(){return T.on;}, get watching(){return T.on&&T.phase==='show';}, get over(){return T.on&&T.phase==='end';}, get busy(){return T.on||!!wanted||!!drill;},
+    get home(){return drill?'t-'+drill.t.id:'learn';},
+    // Steps that teach flips, stick moves and presses need every control, whatever is set in the menu.
+    get full(){return !!drill||T.on&&T.phase!=='end'&&!!T.step?.full;},
     // Once the mountain has loaded: start the lesson that was waiting for it.
     ready(){if(wanted)begin(wanted);},
-    tick(dt,p){if(!T.on)return;T.tick(dt,p);if(T.on)light(app.world().stats());},
+    tick(dt,p){if(drill){watch(dt,p);return;}if(!T.on)return;T.tick(dt,p);if(T.on)light(app.world().stats());},
     // A press while watching means you've seen enough.
     press(){if(this.watching&&performance.now()-shownAt>HOLD+500){T.ready();return true;}if(this.over){$('school').querySelector('.main')?.click();return true;}return false;},
-    restart(){if(T.on&&T.phase!=='end')T.retry();else if(T.on)begin(T.lesson.id);},
-    reload(){if(T.on&&T.phase!=='end')drawLesson(T.phase);},
+    restart(){if(drill)place();else if(T.on&&T.phase!=='end')T.retry();else if(T.on)begin(T.lesson.id);},
+    reload(){if(drill)drawDrill();else if(T.on&&T.phase!=='end')drawLesson(T.phase);const e=$('inGame'), t=e&&app.trick(e.dataset.trick);if(t)e.innerHTML=howto(t);},
     key(a){if(page==='how'&&JOB[a]){if(kind()!=='keys'){chosen='keys';drawStart();}worked(JOB[a]);const e=document.querySelectorAll('#v-start [data-act]');e.forEach(x=>{if(x.dataset.act===a){x.classList.add('on');setTimeout(()=>x.classList.remove('on'),220);}});return true;}return false;},
     pad(read,controller){
       if(page!=='how')return;padName=controller.who.name;if(kind()!=='pad'||!$('v-start').querySelector('.padArt')){chosen='pad';drawStart();}
