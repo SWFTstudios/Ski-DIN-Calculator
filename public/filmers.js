@@ -58,7 +58,9 @@ const FILMER = (() => {
   const next = (f, t, d) => d > 0 ? f.keys.find(k => k.t > t + NEAR) : f.keys.findLast(k => k.t < t - NEAR);
   const route = (f, off) => f.tricks[name(off)] || 'auto';
   function setRoute(f, off, how) { if (how === 'auto' || !has(ROUTES, how)) delete f.tricks[name(off)]; else f.tricks[name(off)] = how; }
-  return { WHO, GEAR, SIDES, ROUTES, LIMITS, START, tidy, gear, on, at, pull, put, add, drop, next, route, setRoute, turn };
+  // The same filmer with every moment `by` seconds later, for films cut from several runs.
+  const shift = (f, by) => ({ ...f, keys: (f.keys || []).map(k => ({ ...k, t: k.t + by })), tricks: Object.fromEntries(Object.entries(f.tricks || {}).map(([k, v]) => [name(+k + by), v])) });
+  return { shift, WHO, GEAR, SIDES, ROUTES, LIMITS, START, tidy, gear, on, at, pull, put, add, drop, next, route, setRoute, turn };
 })();
 globalThis.FILMER = FILMER;
 if (typeof module !== 'undefined') module.exports = FILMER;

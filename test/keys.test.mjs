@@ -144,3 +144,17 @@ test('Every shortcut has a place in the key list',()=>{
   const words=JSON.stringify(KEYS.table(false));for(const w of ['Buckle','Step out','First person','Pause','Back to the top'])assert.ok(words.includes(w),w);
   for(const s of ['snow','stopped','air','rail','foot'])assert.ok(KEYS.hints(s,true).length>3);
 });
+test('A held key eases into the turn, a tap is only a nudge, and it always gets all the way there and back',()=>{
+  const moves=(feel,hold)=>{const {p,k}=rig();k.feel(feel);const out=[];k.press('KeyD');for(let i=0;i<120;i++){if(i===Math.round(hold*60))k.lift('KeyD');k.step(1/60,p);out.push(Math.abs(p.move));}return out;};
+  for(const feel of ['soft','normal']){
+    const m=moves(feel,1), steps=m.slice(1,60).map((v,i)=>v-m[i]);
+    assert.ok(m[0]<.1&&steps[0]>m[0]*.9,'starts gently');assert.ok(Math.max(...steps)<.12,'no jolt');assert.ok(m[45]>.97);assert.equal(m.at(-1),0);
+    assert.ok(Math.max(...moves(feel,.08))<.4,'a tap is a nudge');
+  }
+  assert.ok(moves('quick',1)[9]===1);assert.ok(moves('soft',1)[12]<moves('normal',1)[12]);
+  assert.deepEqual(moves('nonsense',1),moves('normal',1));
+});
+test('Turning straight back the other way passes the middle without a stop',()=>{
+  const {p,k}=rig(), out=[];k.press('KeyD');for(let i=0;i<40;i++)k.step(1/60,p);k.lift('KeyD');k.press('KeyA');for(let i=0;i<40;i++){k.step(1/60,p);out.push(p.move);}
+  assert.ok(out.every((v,i)=>!i||v>=out[i-1]-1e-9));assert.ok(out.findIndex(v=>v>.0)<12);assert.ok(out.at(-1)>.95);
+});
