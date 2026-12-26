@@ -24,10 +24,13 @@ export function hazardAhead({course,p}){
   for(let u=2.5;u<far;u+=1.3){const o=course.block(p.s+c*u,p.x+n*u);if(!o)continue;const a=o.s-p.s, b=o.x-p.x, off=b*c-a*n, on=a*c+b*n;if(on>1.5&&Math.abs(off)<.75+o.r)return {what:o.r>.5?'Lift tower':'Tree',s:o.s,x:o.x,far:on,go:off>0?-1:1};}
   return null;
 }
+/* A sign lets go of the picture as you reach what it names: full from 1.8 seconds out, gone at .7. */
+export const signFade=(far,v)=>clamp((far/Math.max(v,3)-.7)/1.1,0,1);
 export function makeMarks({box,see}){
   const els=[];let looked=0, now=[], danger=null, seen=0, course=null;
-  const put=(i,cls,icon,text,small,x,y)=>{const el=els[i]||=box.appendChild(Object.assign(document.createElement('span'),{innerHTML:'<i></i><em></em><small></small>'})), key=cls+icon+text;el.hidden=false;
+  const put=(i,cls,icon,text,small,x,y,near=1)=>{const el=els[i]||=box.appendChild(Object.assign(document.createElement('span'),{innerHTML:'<i></i><em></em><small></small>'})), key=cls+icon+text;el.hidden=false;
     if(el.key!==key){el.key=key;el.className=cls;el.firstChild.className=icon;el.children[1].textContent=text;el.wide=0;}if(el.lastChild.textContent!==small)el.lastChild.textContent=small;
+    near=near.toFixed(2);if(el.near!==near){el.near=near;el.style.setProperty('--near',near);}
     el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;return el.wide||=el.offsetWidth;};
   return {
     // Once a picture. Gives back where the labels are, as [x, y, width], so the trail signs keep off them.
@@ -37,9 +40,10 @@ export function makeMarks({box,see}){
       if(time-looked>90){looked=time;now=featuresAhead(ride,phone?2:3);const d=hazardAhead(ride);if(d){danger=d;seen=time;}else if(time-seen>350)danger=null;}
       let i=0;
       if(danger){const v=see(danger.s,danger.x,2.6);if(v.front&&v.x>30&&v.x<w-30){const y=clamp(v.y,h*.2,h*.6);spots.push([v.x,y,put(i++,'danger',danger.go>0?'left':'right',danger.what,danger.go>0?'Go left':'Go right',v.x,y)]);}}
+      let said=0; // only the nearest to your line is named, the others are a small sign
       for(const o of now){const v=see(o.s,o.x,o.up);if(!v.front||v.x<24||v.x>w-24)continue;let y=clamp(v.y,h*.2,h*.62);
-        const name=phone?o.short:o.name, wide=name.length*8+60;for(const q of spots)if(Math.abs(q[0]-v.x)<(q[2]+wide)/2+4&&Math.abs(q[1]-y)<32)y=q[1]-34;
-        spots.push([v.x,y,put(i++,'',o.icon,name,Math.round(o.far/5)*5+' m',v.x,y)]);}
+        const name=phone?o.short:o.name, more=said++>0, wide=more?32:name.length*8+60;for(const q of spots)if(Math.abs(q[0]-v.x)<(q[2]+wide)/2+4&&Math.abs(q[1]-y)<32)y=q[1]-34;
+        spots.push([v.x,y,put(i++,more?'more':'',o.icon,name,Math.round(o.far/5)*5+' m',v.x,y,signFade(o.far,p.v)*(more?.7:1))]);}
       for(;i<els.length;i++)els[i].hidden=true;
       return spots;
     }

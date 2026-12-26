@@ -9,7 +9,7 @@ import {makePlayer} from './replay.js';
 export const HZ=15, MOST=300*HZ+2;
 const VERSION=1, N=LAYOUT.length, C=Object.fromEntries(LAYOUT.map((k,i)=>[k,i]));
 // How finely each number is kept. Places to 4 mm, whole numbers whole, and everything else (angles, bends) to a thousandth.
-const WHOLE=/^(bits|rail|points|hold\d)$/, PLACE=/^(s|x|y|leg\d)$/;
+const WHOLE=/^(bits|rail|points|lost|hold\d|joint_\w+)$/, PLACE=/^(s|x|y|leg\d)$/;
 const fine=k=>WHOLE.test(k)?1:PLACE.test(k)?.004:k==='time'?.01:1/1024;
 const known=m=>Object.assign(new Error(m),{known:true}), bad=()=>{throw known('This line can’t be opened.');};
 

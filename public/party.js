@@ -184,9 +184,9 @@ function makeParty(o){
   const lookName=q=>{const k=look(q);return k?o.kits[k].name:'Your own look';};
   const put=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
   function layout(){
-    const root=$('panes'), now=seats.map(q=>[q.key,q.name,q.sport,q.pick,q.lost]).join();if(sign===now)return;sign=now;
+    const root=$('panes'), now=seats.map(q=>[q.key,q.name,q.sport,q.pick,q.lost]).join()+SPEED.unit;if(sign===now)return;sign=now;
     root.innerHTML=seats.map((q,i)=>`<section class="pane" style="--c:${COLOURS[i]}" aria-label="${esc(q.name)}">
-      <div class="who"><b>${esc(q.name)}</b><span data-x="points">0</span></div><div class="pace"><span data-x="speed">0</span> km/h</div>
+      <div class="who"><b>${esc(q.name)}</b><span data-x="points">0</span></div><div class="pace"><span data-x="speed">0</span> ${SPEED.name}</div>
       <p class="does" data-x="does"></p><p class="called" data-x="called"></p><div class="tip" data-x="beam" hidden><i></i></div><div class="tags" aria-hidden="true"></div>
       <div class="dresser"><small>${esc(label(q))}</small><div><button data-seat="${i}" data-by="-1" aria-label="${esc(q.name)}: outfit before this one">‹</button><strong>${esc(lookName(q))}</strong><button data-seat="${i}" data-by="1" aria-label="${esc(q.name)}: next outfit">›</button></div>
       <div><button data-seat="${i}" data-sport>${q.sport==='board'?'Snowboard':'Skis'}</button>${seats.length>1?`<button data-seat="${i}" data-out>Remove</button>`:''}</div></div></section>`).join('');
@@ -205,7 +205,7 @@ function makeParty(o){
     list.forEach(({p,names},i)=>{
       const el=root.children[i], a=rects[i], q=seats[i], x=el.parts||=Object.fromEntries([...el.querySelectorAll('[data-x]')].map(e=>[e.dataset.x,e]));if(!q)return;
       const at=[a.x,a.y,a.w,a.h].join();if(el.at!==at){el.at=at;Object.assign(el.style,{left:a.x*100+'%',top:a.y*100+'%',width:a.w*100+'%',height:a.h*100+'%'});}
-      put(x.points,String(p.points));put(x.speed,String(Math.round(p.v*3.6)));put(x.does,does(p,q));put(x.called,p.ttl>0?p.msg:'');
+      put(x.points,String(p.points));put(x.speed,String(Math.round(SPEED.of(p.v))));put(x.does,does(p,q));put(x.called,p.ttl>0?p.msg:'');
       const rail=!!p.rail;if(x.beam.hidden===rail)x.beam.hidden=!rail;if(rail){x.beam.style.setProperty('--tip',(-p.tip*50).toFixed(1)+'%');x.beam.dataset.state=Math.abs(p.tip)<.3?'good':Math.abs(p.tip)<.65?'ok':'bad';}
       const tags=el.lastElementChild.previousElementSibling;
       while(tags.children.length<names.length)tags.append(document.createElement('span'));
