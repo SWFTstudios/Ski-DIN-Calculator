@@ -15,7 +15,7 @@ function makeParty(o){
     return {name:q.name,sport:q.sport,goofy:base.goofy,poles:base.poles,look:kit?{...o.colours(kit),kit,...(base.look?.wear?.body?{wear:{body:base.look.wear.body}}:{})}:base.look};
   }
   // The same object until something changes, so a rider is only built again when they look different.
-  function options(q){const c=card(q), id=JSON.stringify(c);if(q.made!==id){q.made=id;q.opt=q.mine&&!look(q)?{...o.rider(),sport:q.sport}:{...o.dress(c),assist:q.mine?o.rider().assist:undefined};}return q.opt;}
+  function options(q){const c=card(q), id=JSON.stringify(c);if(q.made!==id){q.made=id;q.opt=q.mine&&!look(q)?{...o.rider(),sport:q.sport,quick:true}:{...o.dress(c),assist:q.mine?o.rider().assist:undefined,quick:true};}return q.opt;}
   const label=q=>q.kind==='keys'?'Keyboard':q.kind==='phone'?'Phone':o.padInfo(q.pad)?.who.name||'Controller';
   function add(kind,more={}){
     if(seats.length>=MOST)return null;

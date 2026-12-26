@@ -257,7 +257,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   if(p.tumble>0||p.seat>0){
     const o=rolled(p);if(!steady&&o){cam.rotateX(-.55*Math.sin(o));cam.rotateZ(.4*p.fallSide*Math.sin(o*.5)**2);}
     // Upside down, your chest and legs hang where you are looking, so the eyes go out in front of whatever part is foremost.
-    if(o){const J=r.joints();axis.set(Math.sin(p.turn),0,Math.cos(p.turn));let far=0;
+    if(o){const J=r.joints();axis.set(0,0,-1).applyQuaternion(cam.quaternion).setY(0).normalize();let far=0;
       for(const list of [J.shoulders,J.hips,J.knees,J.feet,J.elbows,J.hands])for(const at of list)far=Math.max(far,to.copy(at).applyMatrix4(r.body.matrixWorld).sub(cam.position).dot(axis));
       cam.position.addScaledVector(axis,(far+.16*r.H)*T.MathUtils.smoothstep(Math.sin(o*.5)**2,0,.35));}
     cam.position.y=Math.max(cam.position.y,course.height(p.s,p.x)+(course.snow(p.s,p.x)>.5?.44:.22));
