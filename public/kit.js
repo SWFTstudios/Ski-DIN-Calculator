@@ -3,7 +3,7 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { print } from './scanned.js';
 import { of, guess, stuffId, LAY, patches, shine } from './stuff.js';
-import { faceReady, makeFace } from './face.js';
+import { faceReady, makeFace, makeEyes } from './face.js';
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 
 // The starting outfit, for anything a rider doesn't choose.
@@ -96,8 +96,9 @@ export function makeHead(H, look, soft, lite) {
       if (look.face === 'bandana' && y < -.012 && Math.abs(a) < 1.6) { const w = at2(.5 + a / 3.24, clamp((-.016 - y) / .1)); under(p, w[0], w[2], .003); }
       if (y < -.088) { const t = ease((-.088 - y) / .02), far = Math.hypot(p[0], p[2]); if (far > .047) { const q = mix(1, .047 / far, t); p[0] *= q; p[2] *= q; } } };
     who = makeFace(H, look, inside, { hair: soft, beard: look.face === 'beard', lite, hidden: p => p[1] > .052 || covered && p[1] < -.032 || !shades && !look.eyes && p[2] > .03 && Math.abs(p[0]) < .05 && p[1] > -.012 && p[1] < .036 });
-    if (open) cover.push([of('rubber', at(put(new THREE.SphereGeometry(1, 12, 8), 0, -.0525, .056, 0, 0, 0, .022, .007, .0145))), '#1c0c0a']); // the dark between the lips
-    for (const s of [1, -1]) cover.push([of('shell', at(put(new THREE.SphereGeometry(.0098, 12, 9), s * .0243, .004, .0502))), '#e9e4dd'], [of('shell', at(put(new THREE.SphereGeometry(.0048, 10, 7), s * .0243, .004, .0563, 0, 0, 0, 1, 1, .8))), '#2b1a10']);
+    if (who.move) { if (open || shades || look.eyes === 'none' || look.eyes === true) who.eyes = makeEyes(H, who.seam); }
+    else { if (open) cover.push([of('rubber', at(put(new THREE.SphereGeometry(1, 12, 8), 0, -.0525, .056, 0, 0, 0, .022, .007, .0145))), '#1c0c0a']); // the dark between the lips
+    for (const s of [1, -1]) cover.push([of('shell', at(put(new THREE.SphereGeometry(.0098, 12, 9), s * .0243, .004, .0502))), '#e9e4dd'], [of('shell', at(put(new THREE.SphereGeometry(.0048, 10, 7), s * .0243, .004, .0563, 0, 0, 0, 1, 1, .8))), '#2b1a10']); }
   }
   const face = join(cover, look.face === 'bandana' ? 'canvas' : 'knit');
   const neck = at(sheet(28, 8, (u, v) => { const a = u * Math.PI * 2, fold = Math.sin(v * 19 + Math.sin(a * 2)) * .0016, r = mix(mix(open ? .056 : .054, .05, v), .041, ease((v - .45) / .55) * (look.draped ? 1 : 0)) + fold; return [Math.sin(a) * r, mix(open && real ? -.085 : open || look.face === 'bandana' ? -.066 : -.05, -.148, v) + .004 * Math.sin(a * 3), Math.cos(a) * r * 1.05 + .002 - (look.draped ? .008 * ease((v - .45) / .55) : 0)]; }, true));

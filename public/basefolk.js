@@ -3,6 +3,7 @@
    Where there is to go comes from village.js: its `spots` and `walls`, in metres along and across the hill. */
 import {dress} from './people.js';
 import {dice} from './smalltalk.js';
+import {secsOf} from './gestures.js';
 const line=o=>o?.do==='queue'||o?.do==='lift'; // people here stand one behind the other
 const any=(r,a,b)=>a+(b-a)*r(), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const STAY={stand:[25,80],eat:[35,90],sit:[40,110],warm:[30,100],dance:[40,150],queue:[5,11],lift:[3,6],rack:[4,8],door:[12,70]}, WISH={stand:3,eat:2.4,sit:2,warm:2.6,dance:4.5,queue:2.4,lift:1.8};
@@ -76,6 +77,9 @@ export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
         p.doing='stand';if(!go(p,choose(p))){p.doing='in';p.left=4;}continue;
       }
       if(p.hi>0)p.hi=Math.max(0,p.hi-dt);
+      // Something they do with their hands (closeup.js draws it). While they shake yours, hangout.js moves them.
+      if(p.gestT>0&&!p.meeting){p.gestT+=dt/secsOf(p.gest);if(p.gestT>=1)p.gest=p.gestT=0;}
+      if(p.meeting||p.swing){p.see=me?Math.max(-1.1,Math.min(1.1,wrap(Math.atan2(me.x-p.x,me.s-p.s)-p.way))):null;p.talk=p.hear=p.laugh=false;continue;}
       // Talking with you: they stop what they were about to do and turn to you, or just look over from their seat.
       if(p.with&&me){
         const to=Math.atan2(me.x-p.x,me.s-p.s), seat=p.h&&p.doing!=='walk'||p.doing==='serve'||p.doing==='dj';p.v=0;if(!seat)p.way+=wrap(to-p.way)*(1-Math.exp(-6*dt));

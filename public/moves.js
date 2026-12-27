@@ -40,10 +40,10 @@ function around(p,course){
   for(const o of course.around?.(s,x,4)||[])posts.push({z:o.s,x:course.centre(o.s)+o.x,r:o.r,top:course.height(o.s,o.x)+8.4*(o.k||1)});
   for(const o of p.others||[])if(o!==p&&Math.hypot(o.s-s,o.x-x)<4)posts.push({z:o.s,x:course.centre(o.s)+o.x,r:.2,top:o.y+1.6});
   for(const f of course.jibsAt?.(s,x)||course.rails||[]){
-    const c=f.c??1, n=f.n||0, d=(s-f.s)*c+(x-f.x)*n, b=(x-f.x)*c-(s-f.s)*n;if(d<f.on-3||d>f.off+3||Math.abs(b)>f.w/2+3)continue;
+    const c=f.c??1, n=f.n||0, d=(s-f.s)*c+(x-f.x)*n, b=(x-f.x)*c-(s-f.s)*n-(f.side?.(d)||0);if(d<f.on-3||d>f.off+3||Math.abs(b)>f.w/2+3)continue;
     const solid=f.box||f.w>.5, z=course.centre(s);
     bars.push({hit:(q,fat)=>{
-      const u=(q[2]-f.s)*c+(q[0]-z-f.x)*n, w=(q[0]-z-f.x)*c-(q[2]-f.s)*n;if(u<f.on||u>f.off)return null;
+      const u=(q[2]-f.s)*c+(q[0]-z-f.x)*n, w=(q[0]-z-f.x)*c-(q[2]-f.s)*n-(f.side?.(u)||0);if(u<f.on||u>f.off)return null;
       const top=course.railY(f,f.s+u)+fat-q[1], out=f.w/2+fat-Math.abs(w);if(top<=0||out<=0||!solid&&top>.16+2*fat)return null;
       if(top<out+.03){q[1]+=top;return [0,1,0,top];}
       const e=Math.sign(w)||1;q[0]+=e*c*out;q[2]-=e*n*out;return [e*c,0,-e*n,out];
@@ -151,7 +151,7 @@ export function notice(p,course,dt,way){
     if(v>.8&&p.surface!=='air'&&!p.rail){
       if(course.around)for(const o of course.around(p.s,p.x,far))see(o.s,o.x,o.r);
       for(const f of course.jibsAt?.(p.s,p.x)||course.rails){ // in free roam a rail points its own way
-        const k=f.c??1, m=f.n||0, at=(p.s-f.s)*k+(p.x-f.x)*m, d=clamp(at,f.on,f.off);if(at<f.off&&f.on-at<far)see(f.s+d*k,f.x+d*m,f.w/2,true);
+        const k=f.c??1, m=f.n||0, at=(p.s-f.s)*k+(p.x-f.x)*m, d=clamp(at,f.on,f.off);if(at<f.off&&f.on-at<far){const y=f.side?.(d)||0;see(f.s+d*k-y*m,f.x+d*m+y*k,f.w/2,true);}
       }
       for(const o of p.others||[])if(o!==p)see(o.s,o.x,.3);
     }
@@ -198,7 +198,8 @@ const BOOTS={
 };
 export const blend=(a,b,k)=>{
   if(k<=0)return a;if(k>=1)return b;const n=(x,y)=>mix(x,y,k), v=(x,y)=>x.map((q,i)=>mix(q,y[i],k)), out={};
-  for(const i of ['lean','twist','tilt','look','nod','lay','roll','sink','knee','swing'])out[i]=n(a[i]||0,b[i]||0);
+  for(const i of ['lean','twist','tilt','look','nod','cock','lay','roll','sink','knee','swing'])out[i]=n(a[i]||0,b[i]||0);
+  for(const i of ['fold','palm'])if(a[i]||b[i])out[i]=v(a[i]||[0,0],b[i]||[0,0]);
   out.hip=v(a.hip,b.hip);out.hands=a.hands.map((h,i)=>v(h,b.hands[i]));out.feet=a.feet.map((f,i)=>v(f,b.feet[i]));return out;
 };
 // From standing (0) down to sitting (1), through a squat and a hand on the snow. Up is the same way back.

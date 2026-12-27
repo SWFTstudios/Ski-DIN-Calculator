@@ -17,6 +17,7 @@ export const NOTES={
   ruka:{say:'Floodlights and northern lights.'},
   laps:{name:'Steez Mountain',place:'Our own hill',say:'Jumps and rails, top to bottom.'},
   jibline:{name:'The Jib Line',place:'Our own hill',say:'Ledges, logs and a line through the trees.'},
+  steelyard:{name:'The Steel Yard',place:'Our own hill',say:'Rails and barrels in every size and bend.'},
   needle:{name:'The Needle',place:'Made-up backcountry',say:'Rock chutes, tight trees, deep snow.'},
   foundry:{shelf:'city',name:'Foundry Hill',place:'Made-up city streets',say:'Stairs, handrails and ledges, on skis or on foot.'},
   academy:{name:'STEEZ! Academy',place:'Our own hill',say:'Gentle and wide. Learn it here.'},
@@ -32,7 +33,7 @@ export const SPOTS={needle:[['First chute',100],['The drop',262],['Tight trees',
 /* Cards that open something other than a mountain: {id, shelf, name, place, say, link}. `link` is a place in the app, such as '#contest'. */
 export const LINKS=[{id:'contest',shelf:'contests',name:'Contests',place:'Against the computer or friends',say:'Slopestyle, halfpipe and races at three levels.',link:'#contest',pic:'relief/contest-card.webp'}];
 // The runs that have a picture in relief/, made by tools/shots.mjs.
-export const PICTURED=new Set(['laps','jibline','needle','foundry','academy','superpipe','freeway','payday','dreammaker','superstar','bigsnow']);
+export const PICTURED=new Set(['laps','jibline','steelyard','needle','foundry','academy','superpipe','freeway','payday','dreammaker','superstar','bigsnow']);
 const km=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km', some=(n,one,more)=>n?`${n} ${n===1?one:more}`:'';
 /* All the cards, shelf by shelf: [{id, title, cards}]. A card is {id, kind, run, name, place, say, facts, pic}: `kind` is 'hill' for a mountain with a map,
    'run' for one run, or 'link'. `runs` are the names of every run as world.js tells them, own parks included. */
