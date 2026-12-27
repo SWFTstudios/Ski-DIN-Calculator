@@ -71,7 +71,7 @@ export function drawRail(f, at, top, floor, leg, parent) {
   } else {
     const sides = f.tube ? 18 : 12; sweep(pts, Array.from({ length: sides }, (_, i) => [Math.cos(-i * Math.PI * 2 / sides) * r, Math.sin(-i * Math.PI * 2 / sides) * r - r]), color, parent);
     if (f.tube) for (const [p, q, way] of [[pts[0], pts[1], -1], [pts.at(-1), pts.at(-2), 1]]) { const hole = new THREE.Mesh(new THREE.CircleGeometry(r * .86, 18), paint('#1c2433')); hole.position.copy(p); hole.position.y -= r; hole.position.z += way * .012; if (way < 0) hole.rotation.y = Math.PI; hole.rotation.x = Math.atan2(q.y - p.y, Math.abs(q.z - p.z)); parent.add(hole); } // an open pipe, dark inside
-    else sweep(pts.map(p => p.clone().setY(p.y - .27)), [[.025, 0], [.025, -.05], [-.025, -.05], [-.025, 0]], steel(), parent); // the second bar that keeps a thin rail stiff
+    else sweep(pts.map(p => p.clone().setY(p.y - (f.street ? .4 : .27))), [[.025, 0], [.025, -.05], [-.025, -.05], [-.025, 0]], steel(), parent); // the second bar that keeps a thin rail stiff
   }
   // Boxes with solid sides, the way small parks build them: painted boards from the deck down into the snow. One without a ramp is closed at both ends too.
   if (f.solid) {
@@ -81,6 +81,11 @@ export function drawRail(f, at, top, floor, leg, parent) {
     const g = shape(p, q); g.computeVertexNormals(); solid(g, paint(f.colour, { side: THREE.DoubleSide, shininess: f.ledge ? 12 : 60 }), parent);
     if (f.ledge) for (const d of [f.on - .03, f.off + .03]) { const e = solid(new THREE.BoxGeometry(f.w + .04, .13, .02), paint(TAPE, { emissive: '#8a2c00' }), parent); e.position.copy(at(d, 0, top(d) - .12)); } // both ends in orange, so the block shows against the snow
     if (f.ledge) return;
+  }
+  // A handrail in the street stands on single posts, with a second bar half way down.
+  if (f.street) {
+    const n = Math.max(2, Math.round((f.off - f.on) / 1.5) + 1); for (let i = 0; i < n; i++) { const d = mix(f.on + .06, f.off - .06, i / (n - 1)), y = top(d) - .02; leg(at(d, 0, y), at(d, 0, Math.min(y, floor(d, 0)) - .3), .05, .05); }
+    return;
   }
   // Legs: pairs under a box, a splayed pair under a rail or tube, more of them where kinks take the hits.
   if (f.bone) vertebrae(f, at, top, parent);

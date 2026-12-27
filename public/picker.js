@@ -78,15 +78,15 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
   function drawStrip(el,run,go,say){
     let on=true;const w=W();
     w.fetchRun(run).then(()=>{
-      if(!on||!el.isConnected)return;const c=w.lookAt(run), lanes=COURSE().wayOf(run).lanes||[], row=54, list=[...c.features,...(SPOTS[run]||[]).map(([name,s])=>({name,s,x:0,kind:'spot'}))].sort((a,b)=>a.s-b.s), long=c.finish, tall=Math.max(360,(list.length+2)*row);
+      if(!on||!el.isConnected)return;const c=w.lookAt(run), lanes=COURSE().wayOf(run).lanes||[], row=54, city=c.spots.length>0, /* in the city you pick a spot, and roll in as you would have from above */ list=(city?c.spots.map(o=>({...o,kind:'spot'})):[...c.features,...(SPOTS[run]||[]).map(([name,s])=>({name,s,x:0,kind:'spot'}))]).sort((a,b)=>a.s-b.s), long=c.finish, tall=Math.max(360,(list.length+2)*row);
       // Where each thing sits on the page: as far down as on the hill, but never on top of the one before.
       let last=0;const y=list.map(f=>last=Math.max(last+row,40+(tall-80)*f.s/long)), foot=Math.max(tall,last+row+30), sway=v=>50+17*Math.sin(v/170)+7*Math.sin(v/67), side=f=>clamp(f.x/Math.max(8,c.half(f.s)),-1,1);
       const half=9, pts=k=>Array.from({length:Math.ceil(foot/16)+1},(_,i)=>`${(sway(i*16)+k).toFixed(1)},${i*16}`), kinds=new Set(['jump','rail','pipe']);
       el.innerHTML=`<div class="stripRun" style="height:${foot}px"><svg viewBox="0 0 100 ${foot}" preserveAspectRatio="none" aria-hidden="true"><polygon points="${[...pts(-half),...pts(half).reverse()].join(' ')}"/><polyline points="${pts(0).join(' ')}"/></svg>
         <button class="stop top" data-s="4" style="top:0;--x:${sway(0)}%"><b>Top</b><small>${km(long)} to ride</small></button>
-        ${list.map((f,i)=>`<button class="stop${sway(y[i])-side(f)*half*.7>58?' left':''}" data-n="${i}" data-kind="${kinds.has(f.kind)?f.kind:'other'}" style="top:${y[i].toFixed(0)}px;--x:${(sway(y[i])-side(f)*half*.7).toFixed(1)}%"><b>${esc(f.name||'Feature')}</b><small>${km(f.s)} down</small></button>`).join('')}</div>${lanes.length?`<div class="lanes"><small>Lines from the top</small>${lanes.map(([n,x])=>`<button data-lane="${x}">${esc(n)}</button>`).join('')}</div>`:''}`;
+        ${list.map((f,i)=>`<button class="stop${sway(y[i])-side(f)*half*.7>58?' left':''}" data-n="${i}" data-kind="${kinds.has(f.kind)?f.kind:'other'}" style="top:${y[i].toFixed(0)}px;--x:${(sway(y[i])-side(f)*half*.7).toFixed(1)}%"><b>${esc(f.name||'Feature')}</b><small>${f.sub?esc(f.sub):km(f.s)+' down'}</small></button>`).join('')}</div>${lanes.length?`<div class="lanes"><small>Lines from the top</small>${lanes.map(([n,x])=>`<button data-lane="${x}">${esc(n)}</button>`).join('')}</div>`:''}`;
       el.removeAttribute('aria-busy');
-      el.querySelectorAll('.stop').forEach(b=>b.onclick=()=>{const f=list[+b.dataset.n];go(b.querySelector('small'),f?{run,s:Math.max(4,f.s-(f.kind==='spot'?0:f.kind==='rail'?26:f.kind==='pipe'?12:42)),x:f.x,name:f.name}:{run,top:true});});
+      el.querySelectorAll('.stop').forEach(b=>b.onclick=()=>{const f=list[+b.dataset.n];go(b.querySelector('small'),city&&f?{run,spot:f.name}:f?{run,s:Math.max(4,f.s-(f.kind==='spot'?0:f.kind==='rail'?26:f.kind==='pipe'?12:42)),x:f.x,name:f.name}:{run,top:true});});
       el.querySelectorAll('[data-lane]').forEach(b=>b.onclick=()=>go(b,{run,top:true,lane:+b.dataset.lane}));
     }).catch(e=>{console.warn(e);el.removeAttribute('aria-busy');if(on)say('This run needs a signal the first time.');});
     return ()=>{on=false;};

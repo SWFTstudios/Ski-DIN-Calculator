@@ -7,10 +7,12 @@
 import {createRequire} from 'node:module';import http from 'node:http';import {readFile} from 'node:fs/promises';import {spawnSync} from 'node:child_process';
 const {chromium}=createRequire(import.meta.url)('playwright'), at=p=>new URL(p,import.meta.url);
 // stop: which dot on the run's own map the rider stands at. from, side, up: where the camera is, metres on from the rider, across the run and above the snow. to, across, over: what it looks at.
+// at: metres down the run to count from in place of the rider, where the rider starts out rolling.
 const SHOTS={
   laps:{stop:14,time:'evening',from:-16,side:9,up:9,to:60,over:0},
   jibline:{stop:4,time:'day',from:-13,side:-8,up:7,to:40,over:0},
   needle:{stop:0,time:'morning',from:-2,side:0,up:7,to:60,over:4},
+  foundry:{stop:3,at:242,time:'evening',from:22,side:5,up:1.7,to:0,over:1.6,across:-2.5},
   academy:{stop:1,time:'morning',from:22,side:7,up:6,to:75,over:3},
   superpipe:{stop:0,time:'night',from:8,side:0,up:15,to:110,over:0},
   freeway:{stop:3,time:'day',from:18,side:-9,up:9,to:75,over:2},
@@ -40,7 +42,7 @@ async function take(run){
   }else{
   await p.click('[data-door=mountain]');await p.click(`[data-place=${run}]`);await p.click(`.stop[data-n="${o.stop}"]`);await p.waitForFunction(()=>!document.querySelector('.pauseMenu'));
   await p.addStyleTag({content:'body *{visibility:hidden!important}#canvas{visibility:visible!important}'});
-  await p.evaluate(o=>{window.aimShot=(cam,course,P)=>{const s=P.s+o.from, x=P.x+o.side, t=P.s+o.to, put=(s,x,y)=>[course.centre(s)+x,course.height(s,x)+y,s];
+  await p.evaluate(o=>{window.aimShot=(cam,course,P)=>{const S=o.at??P.s, s=S+o.from, x=(o.at?0:P.x)+o.side, t=S+o.to, put=(s,x,y)=>[course.centre(s)+x,course.height(s,x)+y,s];
     cam.position.set(...put(s,x,o.up));cam.fov=o.fov||50;cam.updateProjectionMatrix();cam.lookAt(...put(t,o.across||0,o.over));cam.updateMatrixWorld();};},o);
   }
   if(o.run)await p.addStyleTag({content:'body *{visibility:hidden!important}#canvas{visibility:visible!important}'});
