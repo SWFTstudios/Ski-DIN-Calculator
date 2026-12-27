@@ -11,8 +11,8 @@ body[data-ride=go] #riderName:not(.onTrail){display:none}
 
 /* One button to pause, and it says so */
 #v-ride #rideHelp{display:flex;align-items:center;justify-content:center;gap:9px}
-#rideHelp i{width:14px;height:16px;border:solid #fff;border-width:0 5px;box-sizing:border-box}
-#rideHelp :is(span,kbd){display:none}
+#rideHelp i{width:18px;height:14px;border:solid #fff;border-width:2.5px 0;box-sizing:border-box;background:linear-gradient(#fff,#fff) center/100% 2.5px no-repeat}
+#v-ride header #rideHelp{width:auto;padding:0 12px;gap:7px}#rideHelp span{font:italic 800 19px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}#rideHelp kbd{display:none}
 .keys #v-ride:not(.paused) #pause{display:none}
 
 /* Waiting at the top: the one thing to do next is the biggest thing said */
