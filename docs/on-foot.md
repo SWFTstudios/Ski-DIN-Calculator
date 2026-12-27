@@ -20,6 +20,7 @@ How a rider walks, runs, takes stairs, vaults, climbs, jumps and lands, with or 
 | Press Z with empty hands | Hands in pockets, or out |
 | Put skis down | Stands them in the snow. Leans them on a wall or ledge within a metre |
 | Put a board down | Lays it bindings down, or leans it on a wall |
+| Get up from the snow | A hand behind, one leg folded under, up on that knee, a push off the other |
 | Stand still | Shifts weight, then fixes goggles, warms hands, stretches, stomps, looks about, checks the wrist, zips up. With skis, stands them on their tails |
 | Sprint for a while, then stop | Hands on knees until the breath is back |
 | Press Jump while moving | Goes over what is in front, or takes a running leap |

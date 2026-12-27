@@ -1122,6 +1122,8 @@ function walk(p,course,dt){
   for(const o of p.others||[]){const a=p.s-o.s,b=p.x-o.x,far=Math.hypot(a,b);if(far<.75&&far>.01&&o.surface!=='air'){p.s=o.s+a/far*.75;p.x=o.x+b/far*.75;}} // step round people
   for(const o of p.folk||[]){const a=p.s-o.s,b=p.x-o.x,far=Math.hypot(a,b);if(far<.46&&far>.01){p.s=o.s+a/far*.46;p.x=o.x+b/far*.46;}} // in a crowd you come closer, with a shoulder turned
   if(!city(p,course,dt,at,going(p),size))ground(p,course,dt,going(p));
+  // Up against something you stop: nobody keeps marching into a wall.
+  if(!p.act&&!(p.fly>0)){const got=Math.max(0,((p.s-at[0])*cs+(p.x-at[1])*sn)/dt);if(got<p.v*.7)p.v=Math.max(got,p.v-14*dt);}
   p.yaw=p.turn;p.grade=g;p.load=1;p.lie=0;p.pitch=0;
   handle(p,course,dt,going(p),size);
 }

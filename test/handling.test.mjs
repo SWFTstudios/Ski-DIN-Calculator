@@ -14,7 +14,7 @@ const person=(o={})=>{const p=spawn(o.course||flat,60,0);delete o.course;return 
 const go=(p,c,t,each)=>{for(let i=0;i<t/DT;i++){advance(p,c,DT,p.board,!p.board);each?.(i*DT);}};
 const at=(r,v)=>v.clone().applyMatrix4(r.body.matrixWorld);
 
-for(const m of MOVES.filter(m=>m.group==='about'||m.group==='carry'))test(`${m.id}: no joint and no gear jumps`,()=>{
+for(const m of MOVES.filter(m=>m.group==='about'||m.group==='carry'||m.id==='sit'||m.id==='crawl'))test(`${m.id}: no joint and no gear jumps`,()=>{
   const ride=rideMove(m), c=ride.course, q=spawn(c,0,0), play=makePlayer(ride.tape), r=makeRider({sport:m.sport});let was=null, on=null; // stepping in, arms and knees go from walking to riding in one go, as before
   for(let t=0;t<ride.length;t+=DT){play(q,t,c);animateRide(q,r,c);r.root.updateMatrixWorld(true);
     const j=r.joints(), now=[j.neck,j.hip,...j.knees,...j.feet,...j.hands].map(v=>at(r,v));assert.ok(now.every(v=>Number.isFinite(v.x+v.y+v.z)),'a real pose at '+t.toFixed(2));
