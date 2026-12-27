@@ -17,6 +17,7 @@ const SHOTS={
   payday:{stop:7,time:'evening',from:14,side:9,up:9,to:75,over:2},
   dreammaker:{stop:4,time:'morning',from:16,side:-8,up:8,to:70,over:3},
   superstar:{stop:2,time:'morning',from:14,side:8,up:9,to:75,over:2},
+  knuckle:{stop:2,time:'morning',from:12,side:9,up:6,to:62,over:1},
   bigsnow:{stop:3,from:2,side:4,up:5,to:55,over:0}
 };
 const TYPE={js:'text/javascript',css:'text/css',html:'text/html',webp:'image/webp',png:'image/png'}, HOOK='\n    drift(dt);\n';

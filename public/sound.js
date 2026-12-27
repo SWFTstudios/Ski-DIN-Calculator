@@ -30,7 +30,7 @@ export function mix(p,env){
   const near=env.inside?1.25:1, under=env.inside?.85:1;
   // Contact comes from how hard you press on the snow, so it fades over a roller and swells in a compression.
   const touch=snow?clamp(p.load??1,0,2.2)**.6*under:0, go=clamp(v/22,0,1.3);
-  const edge=clamp(Math.abs(p.edge||0)), sliding=clamp((p.brake||0)*1.1+Math.abs(p.slash||0)*.4+(p.skid||0)*.8+Math.abs(Math.sin(p.pivotTurn||0))*.8+(p.down||0)*.7)*clamp(v/5);
+  const edge=clamp(Math.abs(p.edge||0)), low=air?.55*clamp((p.skim||0)+.5*(p.hands||0))*clamp(v/9):0, sliding=clamp((p.brake||0)*1.1+Math.abs(p.slash||0)*.4+(p.skid||0)*.8+Math.abs(Math.sin(p.pivotTurn||0))*.8+(p.down||0)*.7)*clamp(v/5);
   const out={
     air:env.indoor?.02:.1+.13*clamp(env.storm||0,0,2), hum:env.indoor?.09:0,
     wind:near*.85*clamp(pace/26,0,1.3)**1.6*(env.indoor?.8:1), windHz:240+pace*26,
@@ -38,7 +38,7 @@ export function mix(p,env){
     glide:touch*.42*go**.8*(1-.45*soft)*(1-.35*wet), glideHz:(p.board?1050:1650)*lerp(1,.45,soft)*lerp(1,.55,wet)*(1+.35*hard)*(.75+.35*go),
     grit:touch*.5*go*(.35+.65*hard+.3*edge)*(1-.8*soft)*(1-.8*wet), gritRate:.55+v/26,
     carve:touch*.88*edge**1.3*clamp(v/14,0,1.25)*(1-.5*soft)*(1-.4*wet), carveHz:(p.board?1850:2550)*(.68+.36*edge+.24*go+.12*touch)*lerp(1,.5,Math.max(soft,wet))*(1+.4*hard),
-    scrape:touch*.95*sliding*(1-.35*soft)*(1+.35*hard), scrapeHz:(p.board?800:1150)*lerp(1,.55,Math.max(soft,wet))*(1+.7*hard),
+    scrape:(touch*.95*sliding*(1-.35*soft)+under*low)*(1+.35*hard), scrapeHz:(p.board?800:1150)*lerp(1,.55,Math.max(soft,wet))*(1+.7*hard),
     plume:touch*.6*soft*go*(.45+.55*edge+.4*sliding),
     slush:touch*.95*wet*clamp(v/12,0,1.2)**.7*(.5+.4*edge+.5*sliding), slushRate:.7+v/40,
     steel:rail&&!p.rail.box&&!p.rail.log?1.25*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0,

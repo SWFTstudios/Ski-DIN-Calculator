@@ -126,7 +126,7 @@ function frame(show,yaw,tilt,far,drop=0){
   const ground=show.ride.course.height(cam.position.z,cam.position.x)+.25;cam.position.y=Math.max(cam.position.y,ground);cam.lookAt(c.x,c.y-drop,c.z);
   key.position.set(c.x+3.5,c.y+8,c.z+4.5);key.target.position.copy(c);rim.position.set(c.x-5,c.y+4,c.z-6);rim.target.position.copy(c);
 }
-const angleOf=m=>m.view??({rails:.95,takeoffs:1.05,air:.75,grabs:.7,landings:1.05,turns:.55,foot:.85,carry:.8})[m.group], farOf=m=>({rails:4.7,takeoffs:4.8,air:5.2,grabs:4.4,landings:5,turns:4.8,foot:4.2,carry:5.2})[m.group];
+const angleOf=m=>m.view??({rails:.95,takeoffs:1.05,knuckle:1.05,air:.75,grabs:.7,landings:1.05,turns:.55,foot:.85,carry:.8})[m.group], farOf=m=>({rails:4.7,takeoffs:4.8,knuckle:5,air:5.2,grabs:4.4,landings:5,turns:4.8,foot:4.2,carry:5.2})[m.group];
 
 /* ---------- the wall ---------- */
 const CELL=200, COLS=8, MOST=48, cards=new Map(), queue=new Set();

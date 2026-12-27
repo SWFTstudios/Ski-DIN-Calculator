@@ -79,7 +79,23 @@ function banks(f){const wave=2*Math.PI/f.long;return Object.assign(f,{end:f.long
    or cross over from one side to the other. */
 function mound(f){return Object.assign(f,{end:2*f.r,width:2*f.r,shape(d,dx=0){const q=Math.hypot(d-f.r,dx)/f.r;return q>=1?0:f.h*(1+Math.cos(Math.PI*q))/2;}});}
 function spine(f){return Object.assign(f,{end:f.long,shape(d,dx=0){const q=Math.abs(dx)*2/f.width;return q>=1||d<=0||d>=f.long?0:f.h*(1+Math.cos(Math.PI*q))/2*ease(Math.min(d,f.long-d)/8);}});}
-const build={jump,roller,rail,pipe,banks,mound,spine};
+/* A knuckle: a wide smooth deck that climbs a little, rounds over and becomes a long landing. Beside a big jump it is the ground you ride past the
+   ramp on. `h` is how much higher than the hill it gets, `up` how many metres that takes, `roll` how many it takes to round over, `fall` how steep it
+   then is and `step` how much the hill itself drops away under it, in degrees. At `lip` it starts to round over: pop there and, at `pace` m/s, the snow
+   falls away almost as fast as you do, so a small pop floats a long way low over it. */
+function knuckle(f){
+  const up=f.up, a=up*.45, m=f.h/(up-a/2), n=Math.tan(f.fall*rad), top=up+f.roll*m/(m+n), peak=f.h+m*(top-up)/2;
+  const low=peak-n*(up+f.roll-top)/2, flat=Math.min(14,1.7*low/n), straight=low/n-flat/2, end=up+f.roll+straight+flat, k=(m+n)/f.roll;
+  return Object.assign(f,{lip:up,knuckle:top,end,land:end-top,top:peak,shape(d){
+    if(d<=0||d>=end)return 0;
+    if(d<a)return m*d*d/(2*a);
+    if(d<up)return m*(d-a/2);
+    if(d<up+f.roll)return f.h+m*(d-up)-k*(d-up)**2/2;
+    if(d<end-flat)return low-n*(d-up-f.roll);
+    return n*(end-d)**2/(2*flat);
+  }});
+}
+const build={jump,roller,rail,pipe,banks,mound,spine,knuckle};
 export const makeRail=rail, buildPiece=f=>build[f.kind](f);
 // Snow features taper at the sides instead of ending in a wall.
 export function snow(f,d,dx){
@@ -87,6 +103,7 @@ export function snow(f,d,dx){
   if(f.kind==='pipe'||f.kind==='banks'||f.kind==='mound'||f.kind==='spine')return f.shape(d,dx);
   if(d<=0||d>=(f.kind==='rail'?f.lip+(f.ramp?1.1:0):f.end))return 0;
   const h=f.shape(d);if(!h)return 0;
+  if(f.kind==='knuckle'){const e=(Math.abs(dx)-f.width/2)/(1.2+h*1.1);return e<=0?h:e>=1?0:h*(1-ease(e));} // pushed out soft on both sides
   const half=(f.kind==='rail'?Math.max(1.15,f.w/2+.7):f.width/2+(f.kind==='jump'?2.4*ease((d-f.knuckle+5)/9):0));
   // Takeoffs are cut with steep, clean sides. Landings are pushed out wide and soft.
   const side=(Math.abs(dx)-half)/(f.kind==='jump'?mix(.25+h*.55,.6+h*1.3,ease((d-f.knuckle+5)/9)):.35+h*(f.soft||.85));
@@ -215,7 +232,7 @@ const lerp=(t,s)=>{let i=1,j=t.length-1;while(i<j){const m=(i+j)>>1;if(s>t[m][0]
 function course({land,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],groves=[],walls=[],length=400,finish=length+1e6}){
   const STEP=.5, from=-60, n=Math.ceil((length+260)/STEP)+1, H=new Float64Array(n), G=new Float64Array(n);
   // Every jump is dug into its own step: the hill itself falls away under the landing, so you meet it at a slant, not flat.
-  const steps=features.filter(f=>f.step).map(f=>{const j=jump({...f}), a=f.s+j.knuckle-1, b=f.s+j.end-f.land*.3;return s=>f.step*(ease((s-a)/5)-ease((s-b)/(f.land*.45)));});
+  const steps=features.filter(f=>f.step).map(f=>{const j=build[f.kind]({...f}), a=f.s+j.knuckle-1, b=f.s+j.end-j.land*.3, soft=f.roll?f.roll+4:5;return s=>f.step*(ease((s-a+(f.roll||0)/2)/soft)-ease((s-b)/(j.land*.45)));});
   for(let i=0;i<n;i++){const s=from+i*STEP;G[i]=-Math.tan((lerp(grade,s)+Math.max(0,...steps.map(f=>f(s))))*rad);}
   for(let i=1;i<n;i++)H[i]=H[i-1]+(G[i]+G[i-1])/2*STEP;
   const zero=H[Math.round(-from/STEP)], rough=typeof roughness==='number'?()=>roughness:s=>lerp(roughness,s);
@@ -470,6 +487,27 @@ export const SUPERPIPE={
     guns:[30,120,220,300],nets:[[262,312,1],[262,312,-1]]}
 };
 
+/* ---------- Knuckle Hill: knuckles to ride and float over ----------
+   Built the way it is done beside a contest big air: the ground next to the ramp is smoothed, and you ride past the jump and over the edge of its
+   landing. The first two stand alone, like the rollers of a local park. How they were measured from film: docs/knuckles.md. */
+export const KNUCKLES={S:{h:.9,up:11,roll:8,fall:7,step:13,width:13,pace:10},M:{h:1.3,up:14,roll:10,fall:8,step:17,width:14,pace:11},L:{h:1.7,up:17,roll:11.5,fall:9,step:20,width:13,pace:12}};
+const huck=(name,s,x,size,more)=>({kind:'knuckle',name,s,x,size,...KNUCKLES[size],...more});
+const beside=(name,s,x)=>({kind:'jump',name,size:'M',s,x,h:1.9,angle:21,table:10,land:36,width:5.6,step:14});
+export const KNUCKLE={
+  name:'Knuckle Hill · low and floaty',
+  credit:'A made-up hill for knuckle hucks. The shapes come from watching contest and local park footage. Not a real place.',
+  length:650,finish:560,roughness:.2,ramp:7,
+  grade:[[-60,3],[4,9],[22,14],[52,12],[84,5],[120,5],[235,4.5],[300,3.4],[360,2.2],[470,1.6],[545,3],[575,1],[650,0]],
+  width:[[0,30],[50,40],[470,42],[560,52],[650,60]],powder:[[96,150,9,19,.95],[290,356,14,20,.95],[400,456,-20,-9,.95]],
+  features:[huck('First knuckle',82,0,'S'),huck('Wide knuckle',160,0,'M',{width:20}),
+    huck('The knuckle',260,6.5,'L'),beside('Big air',262,-8),
+    huck('Second knuckle',368,-6.5,'L'),beside('Second big air',370,8),
+    huck('Last knuckle',470,0,'M',{width:20})],
+  decor:{title:'KNUCKLE HILL',lodge:'BASE LODGE',
+    signs:[[22,13,'KNUCKLE HILL','Low, slow and floaty','#e07a12'],[60,16,'FIRST KNUCKLE','Pop just before it rolls over','#1b46d1'],[236,18,'THE KNUCKLE','Left past the ramp, or hit the jump','#1c2433'],[526,19,'TO THE LODGE','Slow zone ahead','#1f7a43']],
+    guns:[60,220,340,450],nets:[[236,318,1],[236,318,-1],[344,426,1],[344,426,-1]]}
+};
+
 /* Big SNOW American Dream, New Jersey. The drop, the length and the steepest and flattest parts are the venue's own figures. Where things
    are follows its park map: Northern Lights park down the wall under the quad, Switchback beside it, and half way down the hall opens out
    for the two learner slopes. The obstacles are ours, at real sizes. See docs/indoor-park.md for sources and what is estimated. */
@@ -694,7 +732,7 @@ const ROAM={copper:'coppandysencore',buttermilk:'bttrridgetrail',bigbear:'bigbsu
 const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);return [r.prefix+'roam',{name:r.name+' · Free roam',land:r.prefix+'roam',open:true,start,length:r.size[1],finish:r.size[1]+1e3,
   credit:`Real ground at true height, distance and steepness: ${GROUND[r.ground]} Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own. Not made by or with the resort.`,
   decor:{see:950,title:r.name.toUpperCase(),lodge:r.name.toUpperCase(),signs:[],guns:[],nets:[]}}];};
-export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,needle:NEEDLE,academy:ACADEMY,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
+export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,needle:NEEDLE,academy:ACADEMY,superpipe:SUPERPIPE,knuckle:KNUCKLE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
 
 /* What you ride: from the top of the trail you pick, on through every trail below it, to the one finish at the foot of the mountain. */
 const LAST=new Map([...SLOPES,...TRAILS,...RESORTS.flatMap(r=>r.trails)].map(t=>[t[0],t]));

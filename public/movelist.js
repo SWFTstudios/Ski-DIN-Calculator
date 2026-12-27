@@ -11,10 +11,10 @@
 import {spawn,advance,pop,loadPad,release,haul,bindings,sit,crawl,hop} from './freeride.js';
 import {fall} from './moves.js';
 import {track} from './replay.js';
-import {plainSlope,makeCourse} from './course.js';
+import {plainSlope,makeCourse,KNUCKLES} from './course.js';
 import {grabIds,grabInfo,dial} from './rider.js';
 
-export const GROUPS=[['rails','Rails and boxes'],['takeoffs','Takeoffs'],['air','Spins and flips'],['grabs','Grabs'],['landings','Landings and falls'],['turns','Turns, stops and presses'],['foot','On foot'],['carry','Carrying gear']];
+export const GROUPS=[['rails','Rails and boxes'],['takeoffs','Takeoffs'],['knuckle','Knuckle hucks'],['air','Spins and flips'],['grabs','Grabs'],['landings','Landings and falls'],['turns','Turns, stops and presses'],['foot','On foot'],['carry','Carrying gear']];
 const STEP=1/120, pi=Math.PI, rad=pi/180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
 /* ---------- hills ---------- */
@@ -34,6 +34,8 @@ const railHill=kind=>keep('r'+kind,()=>plainSlope(9,[{kind:'rail',name:'Rail',s:
 const softLanding=()=>keep('soft',()=>({...plainSlope(12,[{...MID}]),snow:s=>clamp((s-124)/3,0,1)}));
 const chute=()=>keep('chute',()=>makeCourse({grade:[[-60,36],[400,36]],length:400,width:[[0,40],[400,40]],powder:[[-60,400,-20,20,.8]],
   walls:[{from:58,to:92,high:1.3,line:[[58,3.4,-3.4],[66,1.7,-1.7],[74,.85,-.85],[79,.85,-.85],[86,1.8,-1.8],[92,3.4,-3.4]]}]}));
+
+const knuckleHill=()=>keep('knuckle',()=>plainSlope(3.5,[{kind:'knuckle',name:'Knuckle',s:120,x:0,size:'M',...KNUCKLES.M,width:20}]));
 
 /* ---------- riding a script ---------- */
 // The same start every time, so a move is the same each time you see it.
@@ -69,6 +71,21 @@ const ground=make;
 // On the snow for `secs` seconds. `act(p, t)` moves the stick: p.move is sideways (+ is the rider's left), p.gas is forward and back.
 const snow=(sport,name,note,{deg=9,soft=0,v=10,secs=4,lead=1,act,start,...more})=>make('turns',sport,name,note,{hill:()=>slope(deg,soft),start:()=>({v,soft,...start}),
   act:(p,c,t,mem)=>act?.(p,t-lead,c,mem),from:(p,t)=>t>lead,to:(p,t)=>t>=secs,...more});
+/* Over a knuckle. `press` loads the nose (1) or tail (-1) on the way up and `turn` pushes it round, `drag` puts a hand down once in the air, and
+   `keep` holds the stick that way to leave the end trailing on the snow. `stop` is how long before touching down the stick lets go. */
+const huck=(sport,name,note,{v=12.4,press=0,turn=0,round=.45,drag=false,keep=0,stop=.3,...more})=>make('knuckle',sport,name,note,{hill:knuckleHill,start:()=>({s:134-v*1.6,v}),
+  act(p,c,t,mem){
+    p.move=p.gas=0;
+    if(p.surface==='snow'&&!mem.flew){const left=p.lipIn??9;
+      if(left<(press?1:.6)&&!mem.let&&!p.held&&!p.windup){loadPad(p,0,0,c);mem.low=t;}
+      if(press&&mem.low!==undefined&&!mem.let){p.gas=left>round||!turn?press*.7:press*.3;if(turn&&left<=round)p.move=turn;}
+      else if(turn&&!press&&left<.6)p.move=turn;
+      if(p.held&&left<.1){release(p,c);mem.let=true;}
+    }else if(p.surface==='air'){mem.flew=true;if(turn&&p.left>stop)p.move=turn;if(keep&&p.left>.2)p.gas=keep;
+      if(drag&&p.airTime>.13&&!mem.hand){mem.hand=true;loadPad(p,0,0,c);}if(mem.hand&&p.held&&p.left<.36)release(p,c);}
+    else mem.landed??=t;
+  },
+  from:p=>p.surface==='air'||p.lipIn!==null&&p.lipIn<1,to:(p,t,mem)=>mem.landed!==undefined,tail:.9,...more});
 /* Off a jump. `wind(p, left)` has the stick on the way up, `left` seconds before the lip. `turn` is how many degrees to spin, + to the left,
    and `air(p, t)` has the stick in the air. `grab` is a place on the grab dial, and `second` its double tap. */
 const hit=(group,sport,name,note,{size='big',v=size==='mid'?12:15,lead=.9,tail=.9,wind,turn=0,air,grab,second,far=.7,load=.5,pops=true,start,...more})=>make(group,sport,name,note,{hill:()=>jumpHill(size),
@@ -122,6 +139,14 @@ const flip=way=>({wind:(p,left)=>{if(left<.45)p.gas=way;},air:p=>{p.gas=Math.abs
 const tap=way=>p=>Math.abs(p.yaw-p.startYaw)<2.2?way:0;
 
 export const MOVES=[
+  huck(SKI,'Knuckle float','A small pop just before the edge, then nothing but quiet knees while the snow falls away.',{key:'knuckle-float',says:/Low and floaty/}),
+  huck(SKI,'Nose drag','Off the noses, and the tips stay down to scrape the snow the whole way over.',{key:'nose-drag',press:1,keep:.8,says:/Nose drag/}),
+  huck(SKI,'Nose butter 360','Carve in, roll onto the noses, tails swing round, and the arms close up after the first half turn.',{key:'knuckle-nose-butter',press:1,turn:1,stop:.62,says:/Nose butter 360/}),
+  huck(SKI,'Tail butter 360','Sat back over the tails on the way up, then the same slow turn.',{key:'knuckle-tail-butter',press:-1,turn:-1,stop:.5,says:/Tail butter 360/}),
+  huck(SKI,'Hand drag','Hips up, laid back almost flat, one hand on the snow behind the shoulder. The push stands you up again.',{key:'hand-drag',drag:true,says:/Hand drag/}),
+  huck(BOARD,'Tripod','Off the toes with both hands down in front, the board floating over behind.',{key:'tripod',drag:true,says:/Tripod/}),
+  huck(BOARD,'Nose butter 360','Over the front foot, tail swinging round low over the edge.',{key:'knuckle-nose-butter',press:1,turn:1,stop:.62,says:/Nose butter 360/}),
+  huck(BOARD,'Tail drag','Over the back foot, the tail left trailing on the snow.',{key:'tail-drag',press:-1,keep:-.8,says:/Tail drag/}),
   /* rails */
   steel(SKI,'50-50 on a rail','One ski on the steel, the other beside it.',{key:'rail-straight',kind:'long',says:/Straight|50-50/i}),
   steel(SKI,'50-50 on a box','Both skis flat on top, boots almost touching.',{key:'box-straight',kind:'box',says:/Straight|50-50/i}),

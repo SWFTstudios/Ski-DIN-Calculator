@@ -435,6 +435,12 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(was==='air')spray(x,p.y,p.s,Math.round((8+30*p.impact)*(1+.4*deep)),vx,vz,(.7+p.impact)*(1+.3*deep),deep);
       if(p.down>.2)spray(x+Math.sin(way)*.3,p.y,p.s+Math.cos(way)*.3,Math.round(7*fast+Math.random()),vx*1.35,vz*1.35,.5+1.5*fast,deep,[Math.cos(way)*.45,-Math.sin(way)*.45]); // ploughing along, a wave of snow ahead of you
     }
+    // Floating low over a knuckle, the end that scrapes or the hand that drags throws up a thin line of snow.
+    if(p.surface==='air'&&p.v>2){
+      const y=course.height(p.s,p.x)+.02, tip=(p.trail<0?-1:1)*p.skiHalf*.92, by=Math.random();
+      if(p.skim>.3&&by<.35+p.v/18)spray(x+Math.sin(p.yaw+course.turned(p.s))*tip,y,p.s+Math.cos(p.yaw+course.turned(p.s))*tip,1,vx*1.1,vz*1.1,.5,p.soft);
+      if(p.hands>.7&&by<.8)spray(x+(p.board?Math.cos(way)*(p.goofy?-.6:.6):.25),y,p.s+(p.board?0:-.55),1,vx,vz,.45,p.soft);
+    }
     slams(p,r,x,vx,vz);
   }
   // Each time the body hits, snow is knocked out from under it: low and wide on a groomed run, a cloud in powder.

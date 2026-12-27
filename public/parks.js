@@ -2,7 +2,7 @@
    A park is a hill of ours, bare, with pieces from PIECES set out on it. Its whole layout is written in the name of its run ('own1' and then letters and
    digits), so anything that knows the run knows the park: a link, a saved ghost, a replay, a friend in your group. Nothing is kept on a server.
    To offer a new obstacle, add a line to PIECES with a letter nobody has used. Never change or reuse a letter: old links are written with them. */
-import {JIBS,buildPiece} from './course.js';
+import {JIBS,KNUCKLES,buildPiece} from './course.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 export const MOST=48, TOP=46, SIDE=30; // pieces in one park, metres kept clear under the start hut, and the furthest a piece can be from the middle
 const DIGITS='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', BASE=62;
@@ -49,7 +49,8 @@ export const PIECES=[
   {id:'t',group:'Snow',name:'Volcano',sizes:['S','M'],usual:1,make:(s,x,z)=>[{kind:'mound',s,x,h:z?1.1:.7,r:z?6:5}]},
   {id:'u',group:'Snow',name:'Dragon’s back',sizes:metres(28,42),usual:0,make:(s,x,z)=>[{kind:'spine',s,x,h:1.15,long:28+14*z,width:9}]},
   {id:'v',group:'Snow',name:'Banked turns',sizes:['3 turns','5 turns'],usual:0,make:(s,x,z)=>[{kind:'banks',s,x,h:1,long:27,count:1.5+z,width:12,swing:2.6}]},
-  {id:'w',group:'Snow',name:'Halfpipe',sizes:['13 ft','22 ft'],usual:0,alone:true,make:(s,x,z)=>[{kind:'pipe',s,x:0,long:z?190:140,k:z?1:.59}]}
+  {id:'w',group:'Snow',name:'Halfpipe',sizes:['13 ft','22 ft'],usual:0,alone:true,make:(s,x,z)=>[{kind:'pipe',s,x:0,long:z?190:140,k:z?1:.59}]},
+  {id:'x',group:'Snow',name:'Knuckle',sizes:['S','M','L'],usual:1,make:(s,x,z)=>[{kind:'knuckle',size:'SML'[z],...KNUCKLES['SML'[z]],s,x}]}
 ];
 export const GROUPS=[...new Set(PIECES.map(p=>p.group))];
 const BY=Object.fromEntries(PIECES.map(p=>[p.id,p]));
