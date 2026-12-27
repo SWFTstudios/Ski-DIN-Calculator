@@ -42,5 +42,7 @@ if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
     const w=decode(run);await loadRun(run);const course=makeCourse(wayOf(run)), pace=paces(course,w), out={};
     for(const [i,o] of w.items.filter(rideable).entries()){out[spot(o)]=trial(course,w,o,pace);if(i%6===5){postMessage({run,out});await new Promise(r=>setTimeout(r));if(last)break;}}
     if(!last)postMessage({run,out,done:true});}catch(e){postMessage({run,error:String(e)});}}busy=false;};
-  self.onmessage=e=>{last=e.data;if(!busy)go();};
+  // Tries changes to one piece in turn and says which is the first that rides well: its place in the list, or -1.
+  const cure=async({id,tries})=>{let cured=-1;try{for(const [i,[run,key]] of tries.entries()){const w=decode(run), o=w.items.find(o=>spot(o)===key);await loadRun(run);const course=makeCourse(wayOf(run));if(trial(course,w,o,paces(course,w)).says==='good'){cured=i;break;}}}catch{}postMessage({id,cured});};
+  self.onmessage=e=>{if(e.data.tries)return cure(e.data);last=e.data;if(!busy)go();};
 }

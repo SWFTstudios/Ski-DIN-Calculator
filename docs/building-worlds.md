@@ -19,6 +19,18 @@ A world is written in the name of its run: `own2`, then the look, the drops, the
 
 Add a line to `PIECES` with an unused letter, its sizes, the ground it takes (`box`) and how it is set out (`put`). Give it an icon in `ICON` in `realmbuilder.js`. If it is a new kind of scenery, draw it in `peaksview.js` or `worldsview.js` and give it a simple shape in `pieces()` in `realmview.js`. Then run `node --test test/realm.test.mjs`.
 
+## The crew, the three styles and the first lesson
+
+They work as in the park builder ([park-crew.md](park-crew.md)) and share its questions (`ask.js`), its lesson card (`lesson.js`) and the names of its styles.
+
+- `public/realmcrew.js`: what each style allows (`STYLES`, `allowed`, `budget`), what the crew says (`check`, from what the test rider found), what could mend it (`cures`), the mountain they lay out from a few answers (`plan`) and one more piece (`suggest`). No graphics.
+- **Like a real crew**: big snow or sundown only, plain kickers, long rails, wide slides and the land itself. Crew days run out: 30, and 24 for each drop. **Those numbers, and the days each piece takes, are made up for the game.** Nobody builds rails of 280 metres for real, so this is stricter, not true to life.
+- The style stays on the device. It is not in the link, so friends and the gallery never see it.
+- "Fix it" makes a few small changes, and the test rider (`realmfit.js`) tries them one by one until one rides well.
+- After changing `plan`, ride a few hundred of its mountains with `check` in `realmfit.js`. At the last try 1 piece in 2,780 went wrong.
+- `public/firstworld.js`: the first lesson, a mountain with one empty way down. Its steps are ridden through in `test/realmcrew.test.mjs`.
+- "Build a park" asks one trail or a whole mountain, and carries the style over (`ask` in `realmbuilder.js`).
+
 ## The gallery
 
 Elombe chose on December 27, 2026 that every world waits for the owner's yes before anyone else sees it. `src/gallery.js` has the rules and `public/gallery.js` the screens. The owner's page is `/review.html`, and new worlds send the owner an email at most every 12 hours.
