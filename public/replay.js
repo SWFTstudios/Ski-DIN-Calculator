@@ -20,7 +20,7 @@ function read(p,course,nums,extra){
   if(p.rail)words.rail=course.features.indexOf(p.rail);
   return JSON.stringify(Object.assign(words,extra));
 }
-function track(every){
+export function track(every){
   const cols=[], index={}, rows=[], times=[], words=[];
   let last=-9;
   return {
