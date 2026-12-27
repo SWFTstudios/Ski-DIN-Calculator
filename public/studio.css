@@ -109,6 +109,22 @@ button:disabled:is(#v-replay *){opacity:.4;cursor:default}
 #studyRun label{display:grid;gap:4px;font-size:14px;font-weight:600}#studyRun .two{display:flex;gap:6px}#studyRun .two button{flex:1;padding:6px}
 #studyRun p{margin:0;font-size:14px;color:var(--soft)}#studyRun p:empty{display:none}
 #stNumbers{white-space:pre-line;font:600 14px/1.5 Archivo,system-ui;font-variant-numeric:tabular-nums}
+/* The coach takes the place of the tools and the timeline */
+.stLearn{display:flex;align-items:center;gap:12px;width:100%;padding:8px 14px;text-align:left;background:var(--pale)}.stLearn b,.stLearn small{display:block}.stLearn small{color:var(--soft);font-weight:400;font-size:13px}
+#coachRun{display:none}#v-replay[data-tab=coach] #coachRun{display:grid;grid-auto-rows:max-content;gap:8px;align-content:start;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+#v-replay[data-tab=coach] :is(.stTop,.tray,.stTabs,#studyRun,#stFit,header :not(#stBack,#stBack *)){display:none!important}
+#v-replay[data-tab=coach] header::after{content:"Coach";font:italic 800 26px/1 var(--race);text-transform:uppercase}
+body[data-view=replay]:has(#v-replay[data-tab=coach]){--desk:min(58dvh,458px)}
+#coachRun p{margin:0}#coachRun .head{display:flex;gap:8px}#coachRun .head select{flex:1;min-width:0;min-height:44px;padding:0 10px;font-weight:600;text-overflow:ellipsis}#coachRun .head button{flex:none;padding:6px 16px}
+#coachRun .coSteps button{position:relative}.coSteps i{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:#ff5a3c}
+.coTip{display:grid;grid-template-columns:1fr 104px;gap:10px;align-items:start}.coTip figure{margin:0}.coTip svg{width:100%}
+.coParts{display:flex;gap:2px 14px;flex-wrap:wrap}#coachRun .coParts button{min-height:40px;padding:0 1px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--soft);font-size:14px}#coachRun .coParts [aria-pressed=true]{color:var(--ink);border-color:var(--key)}
+#coachRun .cue{margin:0 0 3px;font:600 18px/1.3 Archivo,system-ui;min-height:3.9em}
+.coTip .ski{fill:var(--pale);stroke:var(--soft);stroke-width:1.5}.coTip .tip{fill:var(--ink)}.coTip .boot{fill:none;stroke:var(--ink);stroke-width:1.5}.coTip .press{fill:var(--acc);stroke:#0b0e0f;stroke-width:.8}.coTip .chest{stroke:var(--ink);stroke-width:5;stroke-linecap:round}.coTip .head{fill:var(--ink);stroke:var(--bg);stroke-width:1.5}.coTip .gaze{fill:none;stroke:var(--ink);stroke-width:2.500;stroke-linecap:round;stroke-linejoin:round}
+.coFeel{font-size:14px;color:var(--soft)}.coFeel b{font-weight:600}.coFind{padding:8px 12px;border-left:4px solid var(--line);background:var(--card);font-size:15px;line-height:1.35}.coFind.good{border-color:var(--acc)}.coFind.fix{border-color:#ff5a3c}
+.coGo{display:grid;grid-template-columns:52px 1fr 52px;gap:8px}.coGo button{min-height:48px;padding:0;display:grid;place-items:center}
+#coachRun .coWhy{min-height:32px;padding:0;border:0;background:none;color:var(--soft);font-size:13px;font-weight:400;line-height:1.3;text-align:left;text-decoration:underline;display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.coTip>div{min-width:0}
+.coSources{margin:12px 0;padding-left:20px;line-height:1.7}.coSources a{color:var(--link)}
 /* The picture as big as it goes, with only play and the timeline */
 .stBig #v-replay :is(header,.tray,.stTabs,#studyRun){display:none!important}
 body.stBig[data-view=replay]{--desk:calc(var(--clip) + 104px + var(--foot))!important;--lib:0px!important;--ins:0px!important;--head:calc(var(--notch) + var(--lip))}
@@ -120,6 +136,7 @@ body.stBig[data-view=replay]{--desk:calc(var(--clip) + 104px + var(--foot))!impo
 @media(orientation:landscape) and (max-height:560px){
   body[data-view=replay]:not(.stBig){--ins:clamp(320px,44vw,440px)!important;--desk:0px!important;--clip:36px}
   body:not(.stBig) .desk{inset:var(--head) 0 0 auto;width:var(--ins);height:auto;gap:4px;padding-top:0}
+  .coGo{position:sticky;bottom:0;padding:4px 0;background:var(--bg)}#coachRun .cue{min-height:0}
   #v-replay .card{width:92px;height:52px}.stRow [data-do=photo]{display:none!important}.stTabs button span{display:none}.stTabs button{min-height:40px;place-items:center}
 }
 /* Tablets on their side, small windows and TVs: the film along the bottom, one tool at a time beside the picture */
@@ -131,6 +148,8 @@ body.stBig[data-view=replay]{--desk:calc(var(--clip) + 104px + var(--foot))!impo
   .stRow{gap:4px}.stRow span{display:flex;align-items:center;gap:2px}.stRow .zooms button[data-do=whole]{width:auto;padding:0 10px;font-size:14px;font-weight:600}#stTime{flex:none;min-width:150px;text-align:left;padding:0 10px}.stRow .zooms{margin-left:auto}
   #stLine{height:calc(var(--clip) + 56px);border-block:1px solid var(--line)}#stLine .rule{display:block}#stLine .marks{top:16px}#stLine :is(.film,.grip){top:36px}#stLine .hits{top:calc(29px + var(--clip))}#stLine .key{top:calc(31px + var(--clip)/2)}
   .tray,#studyRun{position:absolute;right:0;top:calc(var(--head) + 60px);bottom:var(--desk);width:var(--ins);padding:14px 16px;box-sizing:border-box;border-left:1px solid var(--line)}
+  #v-replay[data-tab=coach] #coachRun{position:absolute;right:0;top:var(--head);bottom:0;width:var(--ins);padding:16px;box-sizing:border-box;gap:14px;border-left:1px solid var(--line)}body[data-view=replay]:has(#v-replay[data-tab=coach]){--desk:0px!important;--lib:0px!important}
+  #coachRun .cue{font-size:21px}.coTip{grid-template-columns:1fr 124px}
   .stTabs{position:absolute;right:0;top:var(--head);width:var(--ins);height:60px;box-sizing:border-box;padding:4px 6px;border-left:1px solid var(--line);border-bottom:1px solid var(--line)}
   .stTabs button{min-height:0;font-size:11px}
   .tray section{gap:12px}.tray h3{display:block;font-size:24px!important;margin:0}.tray .next{margin-top:10px}
