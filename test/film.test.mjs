@@ -1,3 +1,4 @@
+import '../public/angles.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn,advance,pilot} from '../public/freeride.js';
