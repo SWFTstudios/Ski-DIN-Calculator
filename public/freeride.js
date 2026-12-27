@@ -175,7 +175,7 @@ function guide(p,course,dt){
    brushing along it only turns you, but skis driven under it, into it or against a post stop dead while the rest of you keeps going. */
 const CLIP={beginner:3.6,intermediate:3,advanced:2.5}; // m/s into the steel
 function clip(p,course,f,side,front){
-  if(!p.own||p.din>50||p.slip||p.slipOff||p.straddle||p.tumble||p.foot||p.done)return false;
+  if(!p.own||p.missed===f&&p.save>0||p.din>50||p.slip||p.slipOff||p.straddle||p.tumble||p.foot||p.done)return false;
   const off=askew(f,p), into=p.v*(front?Math.cos(off):Math.max(0,-side*Math.sin(off)));
   if(into<(CLIP[p.level]||2.5))return false;
   const came=motionOf(p,course);came.tripped=.12;

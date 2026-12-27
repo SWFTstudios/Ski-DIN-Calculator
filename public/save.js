@@ -20,7 +20,7 @@ export const roomOver=(p,f,tall)=>{const leg=LEG*(p.tall||1), out=f.w/2+.1;retur
 export function comeOff(p,f,{tall,lean=TILT,rate=0,across=0,spin=0,hit=0}){
   const yaw=wrap(across,pi), t=Math.sqrt(2*Math.max(.02,tall)/G), on=Math.min(6,Math.abs(spin)), with_=Math.sign(spin)===-Math.sign(yaw)?Math.abs(yaw):pi-Math.abs(yaw);
   // Skis pointing backward are as good as forward, so there are two ways round: on with the spin you have, or back against it.
-  const left=clamp(Math.min(with_-(TURN+on)*t,pi-with_-(TURN-Math.min(2,on))*t),0,pi/2), far=lean+rate*t+.25*Math.max(0,left-.35)+.03*Math.max(0,hit-2)+.008*Math.max(0,p.v-8), can=(HOLD[p.level]||1)-(p.board?.06:0);
+  const left=clamp(Math.min(with_-(TURN+on)*t,pi-with_-(TURN-Math.min(2,on))*t),0,pi/2), far=lean+rate*t+.25*Math.max(0,left-.35)+.03*Math.max(0,hit-2)+.5*Math.max(0,tall-.55)+.008*Math.max(0,p.v-8), can=(HOLD[p.level]||1)-(p.board?.06:0);
   if(!p.board&&f.w<.36&&Math.abs(yaw)<.6&&rate<2.4)return {how:'astride',much:.4}; // and if the steel is too tall for that, it gets to you on the way down
   return {how:far<can?'step':'fall',much:clamp((far-.6)/(can-.6)),far};
 }
