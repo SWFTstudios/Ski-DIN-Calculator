@@ -6,6 +6,7 @@ import { cover } from './powder.js';
 import { onSquare } from './prints.js';
 import { makeCity } from './cityview.js';
 import { drawStairs } from './stairset.js';
+import { drawStand, drawTower, drawWall, fuse } from './urbanview.js';
 import { WAY } from './city.js';
 import { drawRail, drawBank, drawLegs, drawFlags, gate } from './jibs.js';
 import { levelOf } from './course.js';
@@ -412,7 +413,7 @@ export function makeMountain(course, gloom) {
 
   /* park features */
   const ribbon = (pts, w, m) => { const p = [], q = []; pts.forEach(([a, b], i) => { p.push(a.x, a.y + .018, a.z, b.x, b.y + .018, b.z); if (i) { const k = i * 2; q.push(k - 2, k, k - 1, k - 1, k, k + 1); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(q); g.computeVertexNormals(); const x = new THREE.Mesh(g, m); x.receiveShadow = true; all.add(x); };
-  const fence = [], flags = [], legs = [], leg = (a, b, w, d) => legs.push([a, b, w, d]);
+  const props = new THREE.Group(), fence = [], flags = [], legs = [], leg = (a, b, w, d) => legs.push([a, b, w, d]);
   const dye = M('#3f7fe0', { side: THREE.DoubleSide, transparent: true, opacity: .62 });
   for (const f of course.features) {
     const on = (s, x) => world(s, f.x + x, course.height(s, f.x + x));
@@ -434,11 +435,12 @@ export function makeMountain(course, gloom) {
       for (let s = f.s + 16; s < f.s + f.end - 12; s += 4) fence.push([s, f.x + side * (f.half + 3)]);
     }
     if (f.kind === 'mound' || f.kind === 'spine') { const w = f.width * .34, n = 12; for (const d of f.kind === 'mound' ? [.3, .5] : [.06, .3, .55, .8]) ribbon(Array.from({ length: n + 1 }, (_, i) => { const x = -w + 2 * w * i / n, s = f.s + f.end * d + (f.kind === 'mound' ? x * x / f.end * .9 : 0); return [on(s - .09, x), on(s + .09, x)]; }), 0, dye); } // lines of dye over it, so a white bump shows on white snow
-    if (!decor.indoor && !urban && f.kind !== 'pipe' && f.kind !== 'roller' && f.kind !== 'banks' && !f.gap) flags.push(...gate(f).map(([d, x]) => on(f.s + d, x)));
-    if (f.kind === 'rail') drawRail(f, (d, x, y) => world(f.s + d, f.x + x, y), d => course.railY(f, f.s + d), (d, x) => course.height(f.s + d, f.x + x), leg, all);
+    if (!decor.indoor && !urban && f.kind !== 'pipe' && f.kind !== 'roller' && f.kind !== 'banks' && f.kind !== 'stand' && f.kind !== 'tower' && !f.gap) flags.push(...gate(f).map(([d, x]) => on(f.s + d, x)));
+    const draw = { wall: drawWall, stand: drawStand, tower: drawTower }[f.kind]; if (draw) draw(f, world, (s, x) => course.height(s, x), props, course.features.indexOf(f));
+    if (f.kind === 'rail') drawRail(f, (d, x, y) => world(f.s + d, f.x + x, y), d => course.railY(f, f.s + d), (d, x) => course.height(f.s + d, f.x + x), leg, props);
     if (f.kind === 'rail' && f.bank) drawBank(f, (d, x, y) => world(f.s + d, f.x + x, y), d => course.railY(f, f.s + d), (d, x) => course.height(f.s + d, f.x + x), (d, x) => decor.night ? glow(f.s + d, f.x + x) : [.975, .988, 1], snowMaterials()[1], all);
   }
-  drawLegs(legs, all); drawFlags(flags, all);
+  drawLegs(legs, all); drawFlags(flags, all); all.add(fuse(props));
   if (!decor.indoor && !urban) { // tall printed flags: by the start, by the finish, and across from the sign of every other jump
     const spots = [], put = (s, x) => { const p = world(s, x, ground(s, x)); spots.push({ x: p.x, y: p.y, z: p.z, way: Math.atan(course.bend(s)) + .12 * (spots.length % 3 - 1), art: [0, 2, 1, 4, 0, 5, 1, 3][spots.length % 8] }); };
     for (const k of [-1, 1]) { put(5, k * (course.half(5) - 1.2)); put(course.finish - 1.5, k * 11.4); put(course.finish - 1.5, k * 13.2); }

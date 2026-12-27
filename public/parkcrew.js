@@ -17,10 +17,10 @@ const work=new Map();
 // Cubic metres of snow over the bare hill, and the crew's hours, for one piece.
 export function cost(o){
   const key=o.id+o.size;let r=work.get(key);if(r)return r;
-  const {long,half}=reach(o), built=o.id==='N', list=pieceOf(o).make(0,0,o.size,'#fff').map(f=>buildPiece({...(f.kind==='rail'?{ramp:7}:{}),...f}));let v=0;
+  const {long,half}=reach(o), built='NY01'.includes(o.id), list=pieceOf(o).make(0,0,o.size,'#fff').map(f=>buildPiece({...(f.kind==='rail'?{ramp:7}:{}),...f}));let v=0;
   for(let d=.25;d<long;d+=.5)for(let x=-half+.25;x<half;x+=.5)v+=built?0:.25*Math.max(0,...list.map(f=>f.kind==='rail'&&f.bare&&!f.lead?0:d>f.s&&d<f.s+f.end?snow(f,d-f.s,x-f.x):0));
   const rail=['Rails','Boxes','Jibs','Street'].includes(pieceOf(o).group);
-  work.set(key,r={snow:Math.max(1,Math.round(v)),hours:built?4+4*o.size:rail?1:Math.max(1,Math.round((1+v/50)*2)/2)});return r;
+  work.set(key,r={snow:Math.max(1,Math.round(v)),hours:o.id==='N'?4+4*o.size:built?6+(o.id==='1'?2*o.size:0):rail?1:Math.max(1,Math.round((1+v/50)*2)/2)});return r;
 }
 /* What a park may use and what it uses. `left` is Infinity where the style has no limit. */
 export function budget(park,style='free',winter='mid'){

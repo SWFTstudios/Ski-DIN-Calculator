@@ -27,7 +27,7 @@ test('Two rails can stand close enough to swap across, and you land on the secon
   assert.equal(clash({hill:'b',items:[item('d',200,0)]},item('d',200,1.5)),'');assert.ok(clash({hill:'b',items:[item('d',200,0)]},item('d',206,1.5)));
 });
 test('Every street piece can be ridden, and a lip only stands where there is room',()=>{
-  for(const p of PIECES.filter(p=>p.group==='Street'))p.sizes.forEach((_,z)=>{const c=build([item(p.id,220,0,z)]);for(const f of c.rails){const r=ride(c,f,{back:22});assert.ok(r.got.includes(f),`${p.name} ${z}: ${f.name}`);assert.equal(r.falls,0,`${p.name} ${z}: ${f.name}`);}});
+  for(const p of PIECES.filter(p=>p.group==='Street'))p.sizes.forEach((_,z)=>{const c=build([item(p.id,220,0,z)]);for(const f of c.rails){const r=ride(c,f,{back:22,to:p.id==='S'?c.rails[c.rails.indexOf(f)+1]:undefined});assert.ok(r.got.includes(f),`${p.name} ${z}: ${f.name}`);assert.equal(r.falls,0,`${p.name} ${z}: ${f.name}`);}});
   const alone=build([item('K',220,0)]).rails[0], behind=build([item('K',212,0,1),item('K',220,0)]).rails[1];
   assert.ok(alone.lead);assert.ok(!behind.lead);assert.ok(Math.abs(alone.s+alone.on-behind.s-behind.on)<1e-9,'the steel stays where it was');
 });

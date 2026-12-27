@@ -3,6 +3,7 @@
    digits), so anything that knows the run knows the park: a link, a saved ghost, a replay, a friend in your group. Nothing is kept on a server.
    To offer a new obstacle, add a line to PIECES with a letter nobody has used. Never change or reuse a letter: old links are written with them. */
 import {JIBS,CURVES,KNUCKLES,buildPiece,leadOf} from './course.js';
+import {put} from './urban.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 export const MOST=140, TOP=46, SIDE=30; // pieces in one park, metres kept clear under the start hut, and the furthest a piece can be from the middle
 const DIGITS='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', BASE=62;
@@ -35,6 +36,8 @@ function stairs(s,x,flights,colour){
   return [{...f,name:'Stairs'},{kind:'rail',name:'Handrail',s:s+rail-.6,x:x-2,colour,path:over(rail,.84,.45),w:.07,bare:true,street:true,h:.84},
     {kind:'rail',name:'Stair ledge',s:s+ledge-.6,x:x+2,colour:'#9b9a96',path:over(ledge,.36,.9),w:.55,box:true,solid:true,bare:true,ledge:true,h:.36}];
 }
+const TITLES={twin:'Twin rail',stacked:'High and low,',closeout:'Kick-up rail',twist:'Twist rail',gaps:'Gap',plinko:'Plinko',battleship:'Battleship',barrier:'Barrier',table:'Picnic table',bin:'Skip',wallride:'Wall ride',container:'Container wall',tower:'Drop-in tower'};
+function city(kind,s,x,size,colour){const list=put(kind,TITLES[kind],0,0,size,colour), up=-Math.min(0,...list.map(f=>f.s));return list.map(f=>({...f,s:f.s+up+s,x:f.x+x}));}
 const metres=(...list)=>list.map(n=>n+' m'), THICK=[.22,.4,.6,.9,1.2], cm=w=>Math.round(w*100)+' cm';
 const SIDES=(a,b)=>[a,b].flatMap(m=>[m+' m left',m+' m right']), sided=(z,a,b)=>[z>1?b:a,z%2?-1:1];
 /* `make(s,x,size,colour)` gives back what course.js builds from, the first one named after the piece. `paint` is for pieces that come in colours. */
@@ -79,7 +82,21 @@ export const PIECES=[
   {id:'K',group:'Street',name:'Street rail',sizes:metres(4,6,9,12),usual:1,paint:5,make:(s,x,z,c)=>[bare(s,x,c,[['down',[4,6,9,12][z]]],{h:.4})]},
   {id:'L',group:'Street',name:'Street kink',sizes:metres(7,10,13),usual:0,paint:5,make:(s,x,z,c)=>[bare(s,x,c,JIBS.kinks(2.5+z,2+z))]},
   {id:'M',group:'Street',name:'Manual pad',sizes:metres(4,7),usual:0,make:(s,x,z)=>[{kind:'rail',s,x,colour:'#9b9a96',parts:[['down',4+3*z]],w:2.2,box:true,solid:true,bare:true,ledge:true,h:.28}]},
-  {id:'N',group:'Street',name:'Stairs',sizes:['5 steps','10 steps','8 and 8'],usual:1,paint:5,make:(s,x,z,c)=>stairs(s,x,[[5],[10],[8,8]][z],c)}
+  {id:'N',group:'Street',name:'Stairs',sizes:['5 steps','10 steps','8 and 8'],usual:1,paint:5,make:(s,x,z,c)=>stairs(s,x,[[5],[10],[8,8]][z],c)},
+  // The shapes of urban.js. They are set down so that nothing of them stands above `s`.
+  {id:'O',group:'Street',name:'Twin rails',sizes:metres(5,7,10),usual:1,paint:0,make:(s,x,z,c)=>city('twin',s,x,{long:[5,7,10][z]},c)},
+  {id:'P',group:'Street',name:'High and low',sizes:SIDES(8,11),usual:0,paint:1,make:(s,x,z,c)=>{const [long,side]=sided(z,8,11);return city('stacked',s,x,{long,side},c);}},
+  {id:'Q',group:'Street',name:'Kick-up rail',sizes:metres(5,7),usual:0,paint:4,make:(s,x,z,c)=>city('closeout',s,x,{long:5+2*z},c)},
+  {id:'R',group:'Street',name:'Twist rails',sizes:metres(11,15),usual:0,paint:2,make:(s,x,z,c)=>city('twist',s,x,{long:11+4*z,by:11-3*z},c)},
+  {id:'S',group:'Street',name:'Rail gaps',sizes:['2 rails','3 rails'],usual:0,paint:3,make:(s,x,z,c)=>city('gaps',s,x,{n:2+z},c)},
+  {id:'T',group:'Street',name:'Plinko',sizes:['3 rows','4 rows','5 rows'],usual:0,paint:2,make:(s,x,z,c)=>city('plinko',s,x,{rows:3+z,apart:2.8},c)},
+  {id:'U',group:'City',name:'Battleship',sizes:metres(9,12),usual:0,paint:3,make:(s,x,z,c)=>city('battleship',s,x,{long:9+3*z},c)},
+  {id:'V',group:'City',name:'Barrier',sizes:metres(4,7),usual:0,make:(s,x,z)=>city('barrier',s,x,{long:4+3*z})},
+  {id:'W',group:'City',name:'Picnic tables',sizes:['1 table','2 tables','3 tables'],usual:1,make:(s,x,z)=>city('table',s,x,{n:1+z})},
+  {id:'X',group:'City',name:'Skip',sizes:['One size'],usual:0,paint:3,make:(s,x,z,c)=>city('bin',s,x,{},c)},
+  {id:'Y',group:'City',name:'Wall ride',sizes:['Left','Right','Left, tall','Right, tall'],usual:0,paint:1,make:(s,x,z,c)=>city('wallride',s,x,{side:z%2?-1:1,h:z>1?3.8:2.8,long:z>1?9:7},c)},
+  {id:'0',group:'City',name:'Container',sizes:['Left','Right'],usual:0,paint:0,make:(s,x,z,c)=>city('container',s,x,{side:z?-1:1},c)},
+  {id:'1',group:'City',name:'Drop-in tower',sizes:['2 m','3 m'],usual:0,make:(s,x,z)=>city('tower',s,x,{h:2+z,width:8,run:8+3*z})}
 ];
 export const GROUPS=[...new Set(PIECES.map(p=>p.group))];
 const BY=Object.fromEntries(PIECES.map(p=>[p.id,p]));
@@ -91,40 +108,53 @@ const sizes=new Map();
 // How far it reaches: `long` metres down the hill and `half` metres to each side.
 export function reach(o){
   const key=o.id+o.size;let r=sizes.get(key);
-  if(!r){r={long:0,half:0};for(const f of featuresOf({...o,s:0,x:0})){const b=buildPiece({...(f.kind==='rail'?{ramp:RAMP}:{}),...f});r.long=Math.max(r.long,f.s+b.end);r.half=Math.max(r.half,f.kind==='pipe'?b.half+5:f.kind==='rail'?Math.abs(f.x)+Math.max(b.street?.6:1.2,b.w/2+.7)+(b.sweep||0):b.width/2+(f.kind==='jump'?1:f.kind==='stairs'?.6:0));}sizes.set(key,r);}
+  if(!r){r={long:0,half:0};for(const f of featuresOf({...o,s:0,x:0})){const b=buildPiece({...(f.kind==='rail'?{ramp:RAMP}:{}),...f});if(f.kind==='wall'||f.kind==='stand')continue;r.long=Math.max(r.long,f.s+b.end);r.half=Math.max(r.half,f.kind==='pipe'?b.half+5:f.kind==='rail'?Math.abs(f.x)+Math.max(b.street?.6:1.2,b.w/2+.7)+(b.sweep||0):b.width/2+(f.kind==='jump'?1:f.kind==='stairs'?.6:0));}if(strips(o)?.some(p=>p[0]==='solid'))for(const p of strips(o)){r.long=Math.max(r.long,p[2]);r.half=Math.max(r.half,-p[3],p[4]);}sizes.set(key,r);}
   return r;
 }
-/* Where a rail, box or jib has steel and where it has snow, [from, to, half as wide as it is], so that two of them can stand close enough to swap across.
-   Null for anything made of snow. */
-const SLIM=['Rails','Boxes','Jibs','Street'], CLOSE=.3, parts=new Map();
+/* What a rail, box, jib or city shape stands on, piece by piece, so that two of them can stand close enough to swap across: [kind, from, to, right, left],
+   metres down the hill from its top and across from its middle. Kinds are 'steel', 'ramp' (snow up to it) and 'solid'. Null for things made of snow. */
+const SLIM=['Rails','Boxes','Jibs','Street','City'], CLOSE=.3, RAMP=7, parts=new Map();
 function strips(o){
   const key=o.id+o.size;let r=parts.get(key);
   if(r===undefined){
-    const list=SLIM.includes(BY[o.id].group)?featuresOf({...o,s:0,x:0}):[];
-    r=list.length===1&&list[0].kind==='rail'?(b=>{const bend=b.sweep||0, lead=leadOf(b);return {steel:[b.on,b.off,Math.max(.35,b.w/2+.15)+bend],snow:b.bare?lead?[0,b.on,0]:null:[0,b.on,Math.max(1.2,b.w/2+.7)]};})(buildPiece({...(list[0].bare?{}:{ramp:RAMP}),...list[0]})):null;
+    r=SLIM.includes(BY[o.id].group)?[]:null;
+    if(r)for(const f of featuresOf({...o,s:0,x:0})){
+      if(f.kind==='stand')continue; // behind its wall, and counted there
+      const b=buildPiece({...(f.kind==='rail'&&!f.bare?{ramp:RAMP}:{}),...f});
+      if(f.kind==='wall'){ // from the foot to the back of its scaffolding, or of the container
+        const deep=BY[o.id].name==='Container'?5:b.deep+2, all=[[0,-.4],[b.long,-.4],[0,deep],[b.long,deep]].map(([u,v])=>b.put(u,v));
+        r.push(['solid',...[0,1].flatMap(i=>[Math.min(...all.map(p=>p[i])),Math.max(...all.map(p=>p[i]))])]);continue;
+      }
+      if(f.kind!=='rail'){r=null;break;} // stairs and towers take up their whole outline
+      const bend=b.sweep||0, w=Math.max(.35,b.w/2+.15)+bend, m=Math.max(1.2,b.w/2+.7);
+      r.push(['steel',f.s+b.on,f.s+b.off,f.x-w,f.x+w]);if(!b.bare)r.push(['ramp',f.s,f.s+b.on,f.x-m,f.x+m]);
+    }
+    if(r)r=r.map(p=>[p[0],Math.max(0,p[1]),...p.slice(2)]);
     parts.set(key,r);
   }
   return r;
 }
-// Two of these, or false when one would stand in the other's way. A lip in front of street steel gives way: it is left out where there is no room.
+// Can these two stand like this? Ramps may run into each other, but none may lie under somebody else's steel. A lip in front of street steel gives way.
 function beside(a,b){
-  const p=strips(a), q=strips(b), dx=Math.abs(a.x-b.x), meet=(m,n,room,gap)=>m&&n&&a.s+m[0]<b.s+n[1]+gap&&b.s+n[0]<a.s+m[1]+gap&&dx<m[2]+n[2]+room;
-  return !(meet(p.steel,q.steel,CLOSE,1.5)||p.snow?.[2]&&meet(p.snow,q.steel,.1,0)||q.snow?.[2]&&meet(p.steel,q.snow,.1,0));
+  const p=strips(a), q=strips(b);
+  return !p.some(m=>q.some(n=>{if(m[0]==='ramp'&&n[0]==='ramp')return false;const ramp=m[0]==='ramp'||n[0]==='ramp', gap=ramp?0:1.5, room=ramp?.1:CLOSE;
+    return a.s+m[1]<b.s+n[2]+gap&&b.s+n[1]<a.s+m[2]+gap&&a.x+m[3]<b.x+n[4]+room&&b.x+n[3]<a.x+m[4]+room;}));
 }
-const RAMP=7;
 
 /* ---------- where a piece may stand ---------- */
 const GAP=2; // metres of plain snow between one piece and the next down the hill
 export function clash(park,o,skip){
   const r=reach(o), finish=HILLS[park.hill].finish;
-  if(o.s<TOP||o.s+r.long>finish-34||Math.abs(o.x)+r.half>(BY[o.id].alone?SIDE+4:HILLS[park.hill].width/2))return 'edge';
+  // A wall ride only needs room behind it, so it can stand right at the edge.
+  const wall=strips(o)?.find(p=>p[0]==='solid'), half=BY[o.id].alone?SIDE+4:HILLS[park.hill].width/2+(wall?2.5:0);
+  if(o.s<TOP||o.s+r.long>finish-34||(wall?Math.max(-o.x-wall[3],o.x+wall[4]):Math.abs(o.x)+r.half)>half)return 'edge';
   return park.items.find(q=>{if(q===skip||q===o)return false;const t=reach(q);
     if(strips(o)&&strips(q))return !beside(o,q);
     return o.s<q.s+t.long+GAP&&q.s<o.s+r.long+GAP&&(Math.abs(o.x-q.x)<r.half+t.half+.3||BY[o.id].alone||BY[q.id].alone);})?'taken':'';
 }
 // The nearest place it fits to where you want it, looking down the hill before up it. Null when the park is full there.
 export function nearest(park,o,skip){
-  const top=HILLS[park.hill].finish, half=HILLS[park.hill].width/2-reach(o).half, xs=BY[o.id].alone?[0]:(HILLS[park.hill].street?[0,1,-1,1.5,-1.5,2.5,-2.5,4,-4,6,-6,8,-8,11,-11,14,-14,18,-18]:[0,3,-3,6,-6,9,-9,12,-12,15,-15,18,-18]).map(d=>clamp(Math.round((o.x+d)*2)/2,-Math.floor(half*2)/2,Math.floor(half*2)/2));
+  const top=HILLS[park.hill].finish, half=HILLS[park.hill].width/2-(strips(o)?.some(p=>p[0]==='solid')?1:reach(o).half), xs=BY[o.id].alone?[0]:(HILLS[park.hill].street?[0,1,-1,1.5,-1.5,2.5,-2.5,4,-4,6,-6,8,-8,11,-11,14,-14,18,-18]:[0,3,-3,6,-6,9,-9,12,-12,15,-15,18,-18]).map(d=>clamp(Math.round((o.x+d)*2)/2,-Math.floor(half*2)/2,Math.floor(half*2)/2));
   let best=null, least=1e9;
   for(let d=0;d<top&&d<least;d+=2)for(const k of d?[1,-1]:[1])for(const x of xs){
     const q={...o,s:clamp(Math.round(o.s+k*d),TOP,top),x}, far=Math.abs(q.s-o.s)*(q.s<o.s?1.3:1)+Math.abs(x-o.x)*2.2;
@@ -156,7 +186,7 @@ const lent=new Map(), heard=new Map();export function lendParks(list){lent.clear
 export function callPark(run,name){heard.set(run,tidyName(name));made.delete(run);} // what a park from the gallery is called, when you only ride it
 export const named=()=>[...new Map([...lent,...names])];
 // Is the snow in front of street steel free for a lip?
-const lipFits=(park,o)=>{const from=o.s-.5, to=o.s+strips(o).steel[0];return !park.items.some(q=>{if(q===o)return false;const p=strips(q), t=reach(q), [a,b,w]=p?[p.steel[0],p.steel[1],p.steel[2]]:[0,t.long,t.half];return q.s+a<to&&q.s+b>from&&Math.abs(q.x-o.x)<w+1.15;});};
+const lipFits=(park,o)=>{const from=o.s-.5, to=o.s+strips(o)[0][1];return !park.items.some(q=>{if(q===o)return false;const t=reach(q);return (strips(q)||[['',0,t.long,-t.half,t.half]]).some(([,a,b,l,m])=>q.s+a<to&&q.s+b>from&&q.x+l<o.x+1.15&&q.x+m>o.x-1.15);});};
 export function ownRun(run){
   if(typeof run!=='string'||!run.startsWith('own1'))return undefined;if(made.has(run))return made.get(run);
   const park=decode(run);if(!park)return undefined;
