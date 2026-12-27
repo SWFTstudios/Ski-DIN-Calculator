@@ -7,7 +7,7 @@ const CLOSE=75, ROOM=3.6; // metres: how near someone gets a full body, and how 
 export function makeCrowdView({scene,cam,build,most=20}){
   const spot=new THREE.Vector3(), people=makePeople({scene,most}), pose=newPose(), at={x:0,y:0,z:0,yaw:0,pitch:0,roll:0,on:true}, how={}, looks=new WeakMap();
   const where=(p,course)=>spot.set(course.centre(p.s)+p.x,p.y,p.s);
-  const lookOf=b=>{let l=looks.get(b);if(!l)looks.set(b,l={cm:b.cm,sport:b.sport,skin:b.skin||'#d9a98a',jacket:b.jacket,pants:b.pants,helmet:b.helmet||null,hat:b.hat||b.jacket,lens:'#2c2f36',deck:b.deck||'#33383d',poles:b.sport!=='board'});return l;};
+  const lookOf=b=>{let l=looks.get(b);if(!l)looks.set(b,l={cm:b.cm,sport:b.sport,skin:b.skin||'#d9a98a',jacket:b.jacket,pants:b.pants,helmet:b.helmet||null,hat:b.hat||b.jacket,lens:'#2c2f36',deck:b.deck||'#33383d',poles:b.sport!=='board'});l.bib=b.bib||null;return l;};
   function figure(b,course){
     const p=b.p, board=b.sport==='board', down=Math.max(p.seat||0,p.tumble>0?.9:0), side=b.goofy?-1:1;course.at?.(p);where(p,course);
     at.x=spot.x;at.y=spot.y;at.z=spot.z;at.yaw=course.turned(p.s)+p.yaw+(board?side*Math.PI/2:0);at.pitch=board?side*-p.edge*.6:(p.surface==='air'?0:-Math.atan(p.grade)*.5)+(p.pitch||0);at.roll=board?0:-p.edge*.6;

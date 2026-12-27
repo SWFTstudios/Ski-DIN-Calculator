@@ -187,6 +187,8 @@ import callsJs from '../public/calls.js';
 import callsUi from '../public/callsui.js';
 import callsCss from '../public/calls.css';
 import contestJs from '../public/contest.js';
+import arenaJs from '../public/arena.js';
+import bibJs from '../public/bib.js';
 import contestView from '../public/contestview.js';
 import contestUi from '../public/contestui.js';
 import contestCss from '../public/contest.css';
@@ -343,6 +345,7 @@ const FILES = {
   '/pausemenu.css': [pauseMenuCss, CSS], '/pausedeck.js': [pauseDeck, JS],
   '/frost.webp': [frostIce, 'image/webp'], '/rime.webp': [rimeGrain, 'image/webp'],
   '/openfront.js': [openfront, JS], '/cloth/vest.cloth': [vestCloth, CLOTH], '/cloth/vest.webp': [vestSewn, 'image/webp'], '/cloth/workvest.cloth': [workvestCloth, CLOTH], '/cloth/workvest.webp': [workvestSewn, 'image/webp'],
+  '/arena.js': [arenaJs, JS], '/bib.js': [bibJs, JS],
   '/onfoot.js': [onfoot, JS], '/city.js': [city, JS], '/cityview.js': [cityView, JS],
   '/stock.js': [stockJs, JS], '/mall.js': [mallJs, JS], '/mallview.js': [mallview, JS], '/toybox.js': [toybox, JS], '/toyview.js': [toyview, JS],
   '/split.js': [split, JS], '/phone.js': [phone, JS], '/looks.js': [looks, JS], '/timeline.js': [timeline, JS], '/padedit.js': [padEdit, JS], '/party.js': [party, JS], '/party.css': [partyCss, CSS], '/link.js': [link, JS], '/qr.js': [qr, JS], '/pad.html': [padPage, HTML], '/pad.js': [padJs, JS], '/pad.css': [padCss, CSS], '/poling.js': [poling, JS], '/film.js': [filmModel, JS], '/storyboard.js': [storyboard, JS],
