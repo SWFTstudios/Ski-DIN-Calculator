@@ -410,6 +410,9 @@ export function makeMountain(course, gloom) {
       const sign = place(f.s - 3, f.x + (f.x > 6 ? -1 : 1) * (w + 2.1)); rod(.035, 1.5, steel, 0, .75, 0, sign); const b = board(f.size, .8, .8, '#f28a1c', '#111a2c'); b.position.set(0, 1.55, 0); b.rotation.y = Math.PI; sign.add(b);
     }
     if (f.kind === 'jump') for (let d = 5; d < f.land * .55; d += 5) { const s = f.s + f.knuckle + d, w = f.width / 2 + .4; ribbon([0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => [on(s - .07, -w + w * i / 4), on(s + .07, -w + w * i / 4)]), 0, dye); } // every five metres down the landing, to judge your height by
+    if (f.kind === 'knuckle') { // a broken line where it starts to round over, and one low down where the landing runs out
+      const w = f.width / 2 - .5; for (const [d, n] of [[f.lip, 9], [f.end - 9, 5]]) for (let i = 0; i < n; i++) { const a = -w + 2 * w * i / n + .15, b = -w + 2 * w * (i + 1) / n - .35; ribbon([0, 1, 2].map(k => { const x = a + (b - a) * k / 2; return [on(f.s + d - .1, x), on(f.s + d + .1, x)]; }), 0, dye); }
+    }
     if (f.kind === 'pipe') for (const side of [-1, 1]) { // the blue line that shows a rider where the lip is, and a fence back on the deck
       const lip = Array.from({ length: Math.round(f.end / 2) - 7 }, (_, i) => f.s + 9 + i * 2);
       ribbon(lip.map(s => [on(s, side * (f.half + .04)), on(s, side * (f.half + .26))]), 0, dye);
