@@ -1,4 +1,9 @@
 // Serves public/ straight from the Worker bundle (imported as text or bytes, see wrangler.jsonc).
+import langJs from '../public/lang.js';
+import langFr from '../public/lang-fr.js';
+import langDe from '../public/lang-de.js';
+import langEs from '../public/lang-es.js';
+import langJa from '../public/lang-ja.js';
 import motion from '../public/motion.js';
 import moves from '../public/moves.js';
 import onfoot from '../public/onfoot.js';
@@ -337,6 +342,11 @@ import favicon from '../public/favicon.png';
 const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8', CLOTH = 'application/octet-stream';
 const FILES = {
   '/howto.js': [howto, JS],
+  '/lang.js': [langJs, JS],
+  '/lang-fr.js': [langFr, JS],
+  '/lang-de.js': [langDe, JS],
+  '/lang-es.js': [langEs, JS],
+  '/lang-ja.js': [langJa, JS],
   '/entry.js': [entryJs, JS], '/shared.html': [sharedPage, HTML], '/parent.html': [parentPage, HTML], '/parent.js': [parentJs, JS],
   '/library': [libraryPage, HTML], '/library.html': [libraryPage, HTML], '/library.js': [libraryJs, JS], '/libfind.js': [libFind, JS], '/library.css': [libraryCss, CSS], '/movelist.js': [moveList, JS],
   '/showroom.js': [showroomJs, JS], '/teach.js': [teachJs, JS], '/teach.css': [teachCss, CSS], '/trickmoves.js': [trickMoves, JS], '/trickcoach.js': [trickCoach, JS],
