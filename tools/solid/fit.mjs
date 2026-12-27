@@ -23,7 +23,7 @@ const lim = (v, [a, b]) => Math.max(0, a - v) ** 2 + Math.max(0, v - b) ** 2;
 // How bad one posed moment is. `room` is how much may touch, in cm.
 function bad(r, w, held, why) {
   let c = 0; const add = (n, v) => { c += v; if (why && v > .3) why[n] = +((why[n] || 0) + v).toFixed(1); };
-  for (const [k, d] of Object.entries(clashes(r, 1))) { const pole = /pole/.test(k), arm = /arm/.test(k), over = d - (pole ? 1.5 : arm ? (+process.env.ARM || 1.2) : /skis/.test(k) ? .2 : .5); if (over > 0) add(k, (pole ? .6 : /jacket|sleeve/.test(k) ? 1 : arm ? (process.env.ARM ? 2.5 : 1) : 2.2) * (over ** 2 + over)); }
+  for (const [k, d] of Object.entries(clashes(r, 1))) { const pole = /pole/.test(k), arm = /arm/.test(k), over = d - (pole ? 1.5 : arm ? (+process.env.ARM || 1.2) : /skis/.test(k) ? .2 : .5); if (over > 0) add(k, (pole ? 1.5 : /jacket|sleeve/.test(k) ? 1 : arm ? (process.env.ARM ? 2.5 : 1) : 2.2) * (over ** 2 + over)); }
   const j = r.joints(), H = r.H, body = r.touch.body;
   const head = j.neck.clone().add(j.neck.clone().sub(j.hip).normalize().multiplyScalar(.085 * H));
   for (const i of [0, 1]) { const d = (.112 * H - j.knees[i].distanceTo(head)) * 100 - 1.5; if (d > 0) add('knee head', d * d); add('ankle', .02 * Math.max(0, body.ankles[i] - (board ? 38 : 30)) ** 2 * (held ? 1 : .3)); add('knee', .02 * Math.max(0, 38 - (180 - body.knees[i])) ** 2);
@@ -44,19 +44,23 @@ function looks(bone, why) { // how far from the look wanted, on the middle rider
   return c;
 }
 // Where the pole of a grabbing hand points: a little toward the palm or away from it, and how far up off the ski.
-const lying = o => (g.hl && g.hr ? ['pole', 'poleL'] : g.hl ? ['poleL'] : g.hr ? ['pole'] : []).flatMap(k => { o[k] ||= (o === g.tw && g[k] || [-.08, .36, -.93]).slice(); return [{ ...num(o[k], 0, .12), r: [-.6, .12] }, { ...num(o[k], 1, .15), r: [.22, 1.4] }]; });
+const lying = o => (g.hl && g.hr ? ['pole', 'poleL'] : g.hl ? ['poleL'] : g.hr ? ['pole'] : []).flatMap(k => { o[k] ||= (o === g.tw && g[k] || [-.08, .36, -.93]).slice(); return [{ ...num(o[k], 0, .12), r: [-1, .2] }, { ...num(o[k], 1, .15), r: [.22, 1.4] }]; });
 // `m` is the most it may be: a foot asked for metres away is pulled back to where the leg can reach, so it looks right held but wild on the way there.
 const num = (o, k, s, m) => ({ get: () => o[k] || 0, set: v => { o[k] = v; }, s, m }), rows = (o, w) => [num(o, 'cr', .1), num(o, 'lean', .1), num(o, 'tilt', .1), num(o, 'twist', .1), num(o, 'hips', .1), num(o.open, 0, .25), num(o.open, 1, .25), ...limbs.flatMap(l => [0, 1, 2, 3, 4, 5].map(n => num(o[l], n, n < 3 ? .05 : .12, n < 3 ? .62 : 1.75))), ...(board ? [] : lying(o))];
+// Where along the edge the hand holds, a few centimetres either way, so it can keep clear of the pants beside the boot.
+const slides = ['hr', 'hl', 'front', 'back'].filter(k => g[k]).map(k => [g[k], g[k].length - 1]).filter(([a, n]) => Math.abs(a[n]) < .5).map(([a, n]) => ({ ...num(a, n, .03), r: [a[n] - .1, a[n] + .1] }));
 const LIM = [[0, 1.1], [-1.2, 1.05], [-1.1, 1.1], [-1.5, 1.8], [-.64, .64], [-.8, 2.3], [-.8, 2.3]];
 g.by ||= { ...(board ? { B: [0, 0, 0, 0, 0, 0] } : { L: [0, 0, 0, 0, 0, 0], R: [0, 0, 0, 0, 0, 0] }), open: [0, 0], hand: [.1, 0, .05] };
 const byKeys = [...limbs.flatMap(l => [0, 1, 2, 3, 4, 5].map(n => num(g.by[l], n, n < 3 ? .04 : .1, n < 3 ? .35 : .9))), num(g.by.open, 0, .2, 1.2), num(g.by.open, 1, .2, 1.2), num(g.by.hand, 0, .04, .35), num(g.by.hand, 1, .04, .35), num(g.by.hand, 2, .04, .35)];
 const WAY = [.12, .22, .32, .42, .52, .62, .71, .79, .87, .95];
 const jobs = {
-  held: { keys: rows(g), lim: 1, cost(why) { let c = 0; for (const r of riders) { show(r, 1, 0); c += bad(r, r === riders[0] ? 1.4 : .8, 1, why); if (r === riders[0]) c += looks(0, why); for (const soft of [0, .3, .6, .8, .92]) { r.pose({ holds: { [id]: 1 }, float: 1, crouch: .5, tweak: soft, bone: 0 }); c += bad(r, .16, 1, why); } } return c + reached(0, why); } },
+  held: { keys: [...rows(g), ...slides], lim: 1, cost(why) { let c = 0; for (const r of riders) { show(r, 1, 0); c += bad(r, r === riders[0] ? 1.4 : .8, 1, why); if (r === riders[0]) c += looks(0, why); for (const soft of [0, .3, .6, .8, .92]) { r.pose({ holds: { [id]: 1 }, float: 1, crouch: .5, tweak: soft, bone: 0 }); c += bad(r, .3, 1, why); } } return c + reached(0, why); } },
   way: { keys: byKeys, cost(why) { let c = byKeys.reduce((n, k, i) => n + .15 * ((k.get() - (i === byKeys.length - 3 ? .1 : i === byKeys.length - 1 ? .05 : 0)) / k.s) ** 2 * .1, 0), was = null, step = null;
     for (const r of riders) for (const w of [.5, .75]) { r.pose({ holds: { [id]: w }, float: 1, crouch: .5, tweak: .5, bone: 0 }); c += bad(r, .4, 0, why); }
     for (const w of WAY) { for (const [r, k] of [[riders[0], 0], [riders[0], 1], [riders[0], 2], [riders[1], 0], [riders[2], 1]]) { rested(r, k, w); c += bad(r, k === 2 ? .15 : .4, 0, why);
-      if (r === riders[0] && k === 0) { const p = pts(r); if (was) { const d = p.map((v, i) => v.clone().sub(was[i])); d.forEach((v, i) => { c += 60 * Math.max(0, v.length() - .13) ** 2 * 10; if (step) c += 25 * v.distanceTo(step[i]) ** 2; }); step = d; } was = p; } } } return c; } },
+      if (r === riders[0] && k === 0) { const p = pts(r); if (was) { const d = p.map((v, i) => v.clone().sub(was[i])); d.forEach((v, i) => { c += 60 * Math.max(0, v.length() - .13) ** 2 * 10; if (step) c += 25 * v.distanceTo(step[i]) ** 2; }); step = d; } was = p; } } }
+    if (process.env.JUMP) { const r = riders[0]; let had = null; for (let w = .3; w <= 1; w += .01) { r.pose({ holds: { [id]: w }, float: 1, crouch: .5 }); const now = r.hands.map(h => [h.position.clone(), h.quaternion.clone()]); if (had) now.forEach(([p, q], i) => { const d = p.distanceTo(had[i][0]) * 100, a = q.angleTo(had[i][1]) * D; c += .3 * Math.max(0, d - 4) ** 2 + .08 * Math.max(0, a - 10) ** 2; }); had = now; } }
+    return c; } },
   tw: { keys: g.tw ? rows(g.tw) : [], lim: 1, cost(why) { let c = 0; for (const r of riders) for (const b of [.2, .4, .6, .8, 1]) { show(r, 1, b); c += bad(r, (r === riders[0] ? 1 : .6) * (b === 1 ? 1.2 : .6), 1, why); if (b === 1 && r === riders[0]) c += looks(1, why); } return c + reached(1, why); } }
 };
 function solve(name, secs) {
@@ -67,7 +71,7 @@ function solve(name, secs) {
     put(y); const c = all(), temp = [14, 4, .8, 0][lap] * (1 - u); if (c < cc || temp && rnd() < Math.exp((cc - c) / temp)) { cur = y; cc = c; if (c < bc) { bc = c; best = y; } } } }
   put(best.map(v => +v.toFixed(3))); const why = {}; cost(why); return `${name} ${was.toFixed(0)} -> ${bc.toFixed(1)} (${n}) ${JSON.stringify(Object.fromEntries(Object.entries(why).sort((a, b) => b[1] - a[1]).slice(0, 7)))}`;
 }
-const start = !process.env.WAY && !process.env.WARM && shape.start && structuredClone(shape.start); if (start) { const { tw, ...rest } = start; Object.assign(g, rest); if (tw) Object.assign(g.tw, tw); jobs.held.keys = rows(g); if (g.tw) jobs.tw.keys = rows(g.tw); }
+const start = !process.env.WAY && !process.env.WARM && shape.start && structuredClone(shape.start); if (start) { const { tw, ...rest } = start; Object.assign(g, rest); if (tw) Object.assign(g.tw, tw); jobs.held.keys = [...rows(g), ...slides]; if (g.tw) jobs.tw.keys = rows(g.tw); }
 const T = +secs, only = process.env.WAY, said = [solve("held", only ? .3 : T * .25), solve("way", only ? T : T * .45), solve("tw", only ? .3 : T * .3)]; console.log(id, sd, '\n  ' + said.join('\n  '));
 fs.writeFileSync(out, JSON.stringify({ id, cost: said.map(s => +s?.match(/-> ([\d.]+)/)[1] || 0), g }));
 process.exit(0);
