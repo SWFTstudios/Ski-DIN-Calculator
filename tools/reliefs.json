@@ -1,0 +1,11 @@
+{
+  "mammoth": {"look": "morning"},
+  "copper": {"look": "day"},
+  "breckenridge": {"look": "evening"},
+  "keystone": {"look": "dusk"},
+  "parkcity": {"look": "day", "colors": {"sun": [60, 26]}},
+  "bigbear": {"look": "evening", "colors": {"sky": ["#2c6fb8", "#ffcf96"], "haze": "#f6dcc0", "light": "#fff1da", "shade": "#8c9bd6", "sun": [-60, 30], "tree": ["#61754f", "#25382f"]}},
+  "buttermilk": {"look": "morning"},
+  "tremblant": {"look": "dusk", "cut": 1.5, "tall": 2.3, "low": 18, "near": 0.72, "turn": -12, "colors": {"sky": ["#2f5fa8", "#ffd0cf"], "haze": "#e6cfe0", "light": "#ffeef0", "shade": "#8f9fd8", "tree": ["#6b6f63", "#2c3340"], "sun": [-65, 28]}},
+  "ruka": {"look": "night", "treeline": 470, "cut": 0.7, "tall": 2.2, "near": 0.72, "low": 18, "dense": 130}
+}
