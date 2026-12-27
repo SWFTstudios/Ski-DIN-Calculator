@@ -1,6 +1,7 @@
 /* What the mountain looks like: snow, firs, peaks, lift, park features, lodge. Every shape is made here in code, so there
    are no pictures or models to download. The snow surface comes from course.js, the same one the rider rides on. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
+import { feathers } from './artwork.js';
 import { cover } from './powder.js';
 import { onSquare } from './prints.js';
 import { makeCity } from './cityview.js';
@@ -437,6 +438,12 @@ export function makeMountain(course, gloom) {
     if (f.kind === 'rail' && f.bank) drawBank(f, (d, x, y) => world(f.s + d, f.x + x, y), d => course.railY(f, f.s + d), (d, x) => course.height(f.s + d, f.x + x), (d, x) => decor.night ? glow(f.s + d, f.x + x) : [.975, .988, 1], snowMaterials()[1], all);
   }
   drawLegs(legs, all); drawFlags(flags, all);
+  if (!decor.indoor && !city) { // tall printed flags: by the start, by the finish, and across from the sign of every other jump
+    const spots = [], put = (s, x) => { const p = world(s, x, ground(s, x)); spots.push({ x: p.x, y: p.y, z: p.z, way: Math.atan(course.bend(s)) + .12 * (spots.length % 3 - 1), art: [0, 2, 1, 4, 0, 5, 1, 3][spots.length % 8] }); };
+    for (const k of [-1, 1]) { put(5, k * (course.half(5) - 1.2)); put(course.finish - 1.5, k * 11.4); put(course.finish - 1.5, k * 13.2); }
+    course.features.filter(f => f.kind === 'jump' && !f.wild).forEach((f, i) => { if (i % 2) return; const s = f.s - 2, x = f.x + (f.x > 6 ? 1 : -1) * (f.width / 2 + 2); if (Math.abs(x) < course.half(s) + 3 && !course.features.some(o => o !== f && s > o.s - 14 && s < o.s + (o.end || 0) + 6 && Math.abs(x - o.x) < (o.width || o.w) / 2 + 2)) put(s, x); });
+    feathers(spots, all);
+  }
   if (course.walls) drawWalls(course, all, decor.night && glow);
   if (course.trees) makeFirs(course.trees.map(t => ({ x: course.centre(t.s) + t.x, y: course.height(t.s, t.x) - .25, z: t.s, k: t.k, a: t.a, c: decor.night && glow(t.s, t.x) })), all, true, decor.laden, RICH.leafless);
 

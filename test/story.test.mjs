@@ -85,3 +85,19 @@ test('What a rider lands on the real hill reaches the story',()=>{
     assert.ok(kinds.has('air'),[...kinds].join());assert.ok(names.size>2,[...names].join());assert.ok(c.done.jump);assert.ok(overall(c)>LOW);
   }finally{Math.random=was;}
 });
+
+test('What you land is kept when the account swaps your data, and a page that loads again puts you back in the story',async()=>{
+  const {makeStoryScreen}=await import('../public/storyui.js'), kept=new Map(), marks=new Set();
+  globalThis.document={getElementById:()=>({textContent:'',innerHTML:'',hidden:true,dataset:{},style:{setProperty(){}}}),body:{classList:{add:k=>marks.add(k),remove:k=>marks.delete(k),contains:k=>marks.has(k)}}};
+  globalThis.sessionStorage={getItem:k=>kept.get(k)??null,setItem:(k,v)=>kept.set(k,v),removeItem:k=>kept.delete(k)};
+  let saved={}, hill='laps', p={s:4,v:0,done:false,feat:null,stats:{falls:0}};
+  const screen=()=>makeStoryScreen({esc:x=>x,world:()=>({stats:()=>p,currentRun:()=>hill,resetRun(){},atlas:()=>({course:{features:[]}})}),outside:()=>({contests:{}}),scene:()=>{},saved:()=>saved,keep(){},save(){},sport:()=>'ski',no:()=>'',run:async()=>true,ride(){}});
+  let ui=screen();ui.tick(p);assert.equal(ui.on,false,'Free Ride stays Free Ride');
+  await ui.go('laps');ui.tick(p);
+  saved=JSON.parse(JSON.stringify(saved));ui.tick(p); // the account answers in the middle of the lap
+  p.feat=land({});ui.tick(p);p.done=true;ui.tick(p);assert.deepEqual(Object.keys(saved.ski.done).sort(),['jump','lap']);assert.ok(saved.ski.skills.pop>LOW);
+  saved=JSON.parse(JSON.stringify(saved));p={s:4,v:0,done:false,feat:null,stats:{falls:0}};marks.clear();
+  ui=screen();ui.tick(p);assert.equal(ui.on,true);p.feat=land({kind:'rail',name:'50-50',air:0});ui.tick(p);assert.ok(saved.ski.done.steel);
+  ui.leave();ui=screen();ui.tick(p);assert.equal(ui.on,false,'leaving the story lasts');
+  delete globalThis.document;delete globalThis.sessionStorage;
+});

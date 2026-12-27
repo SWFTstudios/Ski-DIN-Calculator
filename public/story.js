@@ -64,7 +64,7 @@ export const FILM=5;
 export const CHAPTERS=[
   {id:'local',name:'The Local',place:'Steez Mountain',about:'Earn your spot in the local crew.',steps:[
     {id:'up',name:'Show up',who:'Pip',say:'New here? Take a lap with us. Nobody cares what you wear, just ride.',lines:[['pip','New here? Take a lap with us.'],['pip','Nobody cares what you wear, just ride.'],['juno','Hit a jump, slide something, get to the bottom. Then we’ll see.']],goals:[
-      {id:'jump',title:'Land a jump',how:'Any jump. Ride off it straight and come down on your feet.',run:'laps',at:jump,met:x=>x.f?.air>.7},
+      {id:'jump',title:'Land a jump',how:'Any jump. Ride off it straight and come down on your feet.',run:'laps',at:jump,met:x=>x.f?.air>.55},
       {id:'steel',title:'Slide a rail or box',how:'The wide box after the first jumps is the friendly one.',run:'laps',at:f=>rail(f)&&(f.box||f.s>300),met:x=>x.f?.kind==='rail'},
       {id:'lap',title:'Ride to the bottom',how:'Start at the top of Steez Mountain and make it all the way down. Falling is fine.',run:'laps',met:x=>x.down&&x.run==='laps'&&x.lap.top}
     ]},

@@ -3,6 +3,7 @@
    you walked or ran into it, and come down on the far side still heading where you were heading.
    What it does is kept as plain numbers on the rider (`act`, `actT`, ...), so replays, friends and ghosts show it too.
    The shapes and timings come from footage of real people: docs/on-foot.md says which numbers were read and which were chosen. */
+import {deckAt} from './inside.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 export const VAULT=1, CLIMB=2, UP=3; // over on one hand at a run, climbing over at a walk, climbing up onto something
@@ -25,7 +26,7 @@ const local=(f,s,x)=>{const c=f.c??1, n=f.n||0, a=s-f.s, b=x-f.x;return [a*c+b*n
 const broad=f=>f.w>=.5&&(f.box||f.solid||f.ledge);
 // The top of a ledge, box or pad you could stand on at s, x, or null.
 export function topAt(course,s,x,edge=0){
-  let top=null;for(const f of steel(course,s,x)){if(!broad(f))continue;const [u,w]=local(f,s,x);if(u<f.on-edge||u>f.off+edge||Math.abs(w)>f.w/2+edge)continue;const y=course.railY(f,f.s+clamp(u,f.on,f.off));if(top===null||y>top)top=y;}
+  let top=deckAt(course,s,x);for(const f of steel(course,s,x)){if(!broad(f))continue;const [u,w]=local(f,s,x);if(u<f.on-edge||u>f.off+edge||Math.abs(w)>f.w/2+edge)continue;const y=course.railY(f,f.s+clamp(u,f.on,f.off));if(top===null||y>top)top=y;}
   return top;
 }
 // The floor under your feet: the snow, or the top of whatever low thing you can step up on from where you are (`y`).

@@ -34,7 +34,8 @@ mountain has 2.35 and 2.15.
 
 ## Real mountains
 
-Nothing to set. Every tree and every solid building of the village stands in the light (`woods`). There are no lamps, because the floodlights and the
+Nothing to set. Every tree and every solid building of the village stands in the light (`woods`). The floor of a room you can walk into
+(docs/inside.md) gets none of that shade, because its own lamps are on. There are no lamps, because the floodlights and the
 village light their own surroundings already. Halls and the city street are left as they were.
 
 ## Limits

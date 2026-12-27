@@ -9,11 +9,14 @@ import {bibId,readBib,tidyName} from '../public/bib.js';
 const people=()=>[['Pip','ski'],['Moss','board'],['Juno','ski'],['Tuck','board']].map(([name,sport])=>({name,sport,cm:172,kg:70,poles:sport==='ski'})).concat(CAST.map(b=>({...b,poles:b.sport!=='board'})));
 const courseOf=async e=>{await loadRun(e.run);return makeCourse(RUNS[e.run]);};
 const HERE=eventsIn(RUNS); // knuckle hucks are only listed where Knuckle Hill is part of the game
+// The same dice every time, so a test that passes keeps passing.
+const dice=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
 // A whole contest, with you ridden by the same legs at a level of your own. Slow riders may take four minutes at most.
 async function ride(id,level,mine='medium',o={}){
-  const event=EVENTS.find(e=>e.id===id), course=await courseOf(event), me={name:'You',sport:'ski',poles:true}, m=makeMatch({event,level,bots:people(),course,me:{},...o});
+  const event=EVENTS.find(e=>e.id===id), course=await courseOf(event), luck=Math.random;Math.random=dice(o.seed??1);
+  try{const me={name:'You',sport:'ski',poles:true}, m=makeMatch({event,level,bots:people(),course,me:{},...o});
   while(m.line()){enter(me,event,course,m.me.lane,mine,2,m.way);let n=0;while(!m.over&&n++<15000){if(m.t>=0)drive(me,event,course,1/60);m.step(1/60,me.p);}assert.ok(m.over,id+' ends');while(!m.settle(50));}
-  return m;
+  return m;}finally{Math.random=luck;}
 }
 const byId=(ids,f)=>Promise.all(ids.map(f));
 
@@ -84,7 +87,7 @@ test('Big air adds up the two best different tricks, best trick takes the best o
   await byId(HERE.filter(e=>e.jump).map(e=>e.id),async id=>{
     const m=await ride(id,'medium'), t=m.table(), air=m.event.kind==='bigair';assert.equal(t.length,RIVALS+1);
     for(const o of t){
-      assert.equal(o.runs.length,runsOf(m.event));assert.ok(o.runs.every(r=>r.time!==null&&r.score<=100),id+' '+o.name+' gets down every time');
+      assert.equal(o.runs.length,runsOf(m.event));assert.ok(o.runs.every(r=>r.time!==null&&r.score<=100),id+' '+o.name+' gets down every time: '+JSON.stringify(o.runs));
       const used=o.counts.map(n=>o.runs[n]);assert.equal(o.best,Math.round(used.reduce((n,r)=>n+r.score,0)*10)/10);assert.ok(used.length<=(air?2:1));
       if(used.length===2&&used.every(r=>r.trick))assert.notEqual(trickKey(used[0].trick),trickKey(used[1].trick));
       if(!air)assert.equal(o.best,Math.max(...o.runs.map(r=>r.score)));

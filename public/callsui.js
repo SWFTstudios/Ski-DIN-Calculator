@@ -136,7 +136,9 @@ export function makeCalls(app){
       wire(root,redraw){root.onclick=e=>{const b=e.target.closest('[data-pin]');if(!b)return;const k=b.dataset.pin, off=c.pin===k;c.pin=off?'':k;app.keep();if(off)redraw();else app.shut();};}
     }
   };
+  // The account has swapped the rider's data for a new copy: carry on in that one.
+  const swap=()=>{const m=c.model;Object.assign(c,calls(app.saved()));c.model||=m;app.put(c);};
   // Something the story has people say, as a short scene. False when one is already playing.
   const talk=(lines,last)=>scene({kind:'scene',lines,next:last});
-  return {tick,pages,talk,lift,crew(){c.n.over++;app.keep();},get state(){return c;}};
+  return {tick,pages,swap,talk,lift,crew(){c.n.over++;app.keep();},get state(){return c;}};
 }
