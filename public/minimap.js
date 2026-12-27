@@ -102,7 +102,7 @@ export function makeMinimap({button,signs,see,taken}){
     /* Once a picture. `ride` is null when there is nothing to show, `how` is 'on', 'map' or 'off'. */
     draw(ride,how,w,h,busy=[]){
       if(!ride)return hide();
-      const want=mountainOf(ride.run);if(want!==id){id=want;map=null;tiled=null;hide();if(want)loadMap(want).then(m=>{if(id===want&&m){ready(m);map=m;}}).catch(e=>{console.warn(e);setTimeout(()=>{if(id===want)id='';},15000);});}
+      const want=ride.run.startsWith('own2')?ride.run:mountainOf(ride.run);if(want!==id){id=want;map=null;tiled=null;hide();if(want)loadMap(want).then(m=>{if(id===want&&m){ready(m);map=m;}}).catch(e=>{console.warn(e);setTimeout(()=>{if(id===want)id='';},15000);});}
       if(ride.course!==course){course=ride.course;ways=[];looked=0;on=-1;trail='';turned=shown=null;}
       if(!map)return;
       const now=performance.now(), me=placeOf(ride,map,on);if(!me)return hide();on=me.n;trail=me.trail;if(how==='off')return hide();button.hidden=false;

@@ -8,7 +8,7 @@ const json = (b, status = 200) => Response.json(b, { status, headers: HEAD }), f
 const key = c => `${c.user_id}/${c.id}`, thumbKey = c => key(c) + '.jpg';
 const TYPES = { 'video/mp4': b => String.fromCharCode(...b.slice(4, 8)) === 'ftyp', 'image/jpeg': b => b[0] === 255 && b[1] === 216 && b[2] === 255, [PROJECT]: b => String.fromCharCode(...b.slice(0, 4)) === 'STZ1' };
 const abort = (env, c) => c.upload ? env.CLIPS.resumeMultipartUpload(key(c), c.upload).abort().catch(() => {}) : null;
-export const isRaw = (method, path) => method === 'PUT' && /^clips\/[0-9a-f-]{36}\/(\d{1,3}|thumb)$/.test(path);
+export const isRaw = (method, path) => method === 'POST' && path === 'gallery/time' || method === 'PUT' && /^clips\/[0-9a-f-]{36}\/(\d{1,3}|thumb)$/.test(path);
 export const publicClips = async (env, userId) => (await env.DB.prepare('SELECT id, trick, kind, type, thumb FROM clips WHERE user_id = ? AND shown = 1 AND ready = 1 AND removed = 0 ORDER BY at DESC LIMIT 60').bind(userId).all()).results;
 
 async function remove(env, c) { await abort(env, c); await env.CLIPS.delete([key(c), thumbKey(c)]); await env.DB.prepare('DELETE FROM clips WHERE id = ?').bind(c.id).run(); }

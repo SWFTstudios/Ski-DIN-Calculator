@@ -23,19 +23,22 @@ function picture(id){
 }
 /* `W()` is the world, `COURSE()` the runs, `ride({run,map,s,x,spot,name})` starts there and says whether it could, `party()` is split screen,
    `old(el,id)` draws the plain trail map for a mountain nobody has painted yet, `leave(hash)` goes to another page of the app.
-   `events(id)` lists the contests on a mountain, [{id, title, run or trail, from}], and each gets a flag on the map that opens '#contest-<id>'. */
-export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[]}){
+   `events(id)` lists the contests on a mountain, [{id, title, run or trail, from}], and each gets a flag on the map that opens '#contest-<id>'.
+   `about(run,name)` gets the page about a world or a park somebody built ready, with its races and who is there.
+   `can(page)` says whether a page of the menu is there to open, `art(card)` draws a card that has no picture, as an SVG. */
+export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>true,art=()=>'',about}){
   const cardsBy={sort:'',set:{},open:false}, linesBy={sort:'name',set:{},peak:''}; // how you sorted and narrowed them, until the page is closed
   let at='', strip='', chosen=null, live=null, focus=''; // the card that is open, the run whose strip is open, the spot you picked
-  const here=()=>W().currentRun(), hill=()=>COURSE().mountainOf(here()), all=()=>shelves(COURSE(),W().runs(),{party:party()});
-  const card=c=>{const now=c.kind==='hill'?c.id===hill():c.run===here();
-    return `<button class="place ${c.kind}${c.pic?'':' plain'}" data-place="${esc(c.id)}"${now?' aria-current="true"':''}>${c.pic?`<img src="${c.pic}" alt="" ${c.shelf==='parks'?'loading="lazy"':''} decoding="async">`:''}<span class="words">${now?'<i>You are here</i>':''}<b>${esc(c.name)}</b>${c.place?`<small>${esc(c.place)}</small>`:''}${c.say?`<em>${esc(c.say)}</em>`:''}${c.facts.length?`<small class="facts">${c.facts.map(f=>`<span>${esc(f)}</span>`).join('')}</small>`:''}</span></button>`;};
+  const here=()=>W().currentRun(), hill=()=>COURSE().mountainOf(here())||(here().startsWith('own2')?here():''), all=()=>shelves(COURSE(),W().runs(),{party:party(),can});
+  const card=c=>{const now=c.kind==='hill'?c.id===hill():!!c.run&&c.run===here(), drawn=c.pic?'':art(c);
+    return `<button class="place ${c.kind}${c.pic||drawn?'':' plain'}" ${c.page?`data-go="${c.page}"`:`data-place="${esc(c.id)}"`}${now?' aria-current="true"':''}>${c.pic?`<img src="${c.pic}" alt="" ${c.shelf==='parks'?'loading="lazy"':''} decoding="async">`:drawn}<span class="words">${now?'<i>You are here</i>':''}<b>${esc(c.name)}</b>${c.place?`<small>${esc(c.place)}</small>`:''}${c.say?`<em>${esc(c.say)}</em>`:''}${c.facts.length?`<small class="facts">${c.facts.map(f=>`<span>${esc(f)}</span>`).join('')}</small>`:''}</span></button>`;};
+  const more_=run=>run.startsWith('own')?'<button data-go="gallery" data-about>Races and times</button>':'';
   const head=(title,sub,more='')=>`<div class="placeHead"><button data-up aria-label="Back to all places">‹</button><div><h3>${esc(title)}</h3><small>${esc(sub)}</small></div>${more}</div>`;
   function html(){
-    if(strip)return `<div class="placeView stripView">${head(W().runs()[strip]||'','Pick anything to start just above it')}<div class="strip" aria-busy="true"></div><p class="msg" role="alert"></p></div>`;
+    if(strip)return `<div class="placeView stripView">${head(W().runs()[strip]||'','Pick anything to start just above it',more_(strip))}<div class="strip" aria-busy="true"></div><p class="msg" role="alert"></p></div>`;
     if(at){
       const c=all().flatMap(s=>s.cards).find(c=>c.id===at);if(!c){at='';return html();}
-      return `<div class="placeView">${head(c.name,c.place,'<button data-list aria-expanded="false">All trails</button>')}${PAINTED.includes(at)?`<div class="hill"><img class="first" src="${c.pic}" alt=""><canvas tabindex="0" role="application" aria-label="Map of ${esc(c.name)}. Drag to move, arrow keys work too. All trails has the same places as a list."></canvas>
+      return `<div class="placeView">${head(c.name,c.place,PAINTED.includes(at)?'<button data-list aria-expanded="false">All trails</button>':more_(at))}${PAINTED.includes(at)?`<div class="hill"><img class="first" src="${c.pic}" alt=""><canvas tabindex="0" role="application" aria-label="Map of ${esc(c.name)}. Drag to move, arrow keys work too. All trails has the same places as a list."></canvas>
         <div class="hillKey" role="group" aria-label="Show">${Object.entries(GROUPS).map(([k,[n]])=>`<button data-only="${k}" aria-pressed="false" style="--c:${COLOURS[k]}">${n}</button>`).join('')}<button class="more" data-filter>Sort and filter</button></div>
         <div class="hillZoom"><button data-zoom="1.8" aria-label="Closer">+</button><button data-zoom=".55" aria-label="Further away">−</button></div>
         <div class="drop" aria-live="polite"></div><div class="trailList" hidden><input type="search" placeholder="Find a trail" aria-label="Find a trail" autocomplete="off"><button class="tune" aria-expanded="false">Sort and filter</button><div class="narrow" hidden></div><div class="rows"></div></div></div>`:'<div id="trailMap"></div>'}<p class="msg" role="alert"></p></div>`;
@@ -64,6 +67,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[]}){
       const cards=all().flatMap(s=>s.cards);panel(narrow,{fields:CARDS,limits:limitsOf(cards,CARDS),sorts:CARD_SORTS,state:cardsBy,changed(){shelvesOf().innerHTML=shelvesHtml();wireCards();count();}});count();
       open_.onclick=()=>{cardsBy.open=narrow.hidden;narrow.hidden=!cardsBy.open;open_.setAttribute('aria-expanded',cardsBy.open);};
     }
+    const more=page.querySelector('[data-about]');if(more)more.onclick=()=>about(strip||at,W().runs()[strip||at]||''); // then the menu opens the page itself
     const back=page.querySelector('[data-up]');if(back)back.onclick=()=>{stepBack();redraw();[...page.querySelectorAll('[data-place]')].find(b=>b.dataset.place===focus)?.focus();};
     const say=t=>{const m=page.querySelector('.msg');if(m)m.textContent=t;};
     const go=async(b,to)=>{b.disabled=true;const was=b.textContent;b.textContent='Heading up…';say('');if(!await ride(to)&&b.isConnected){b.disabled=false;b.textContent=was;say('Couldn’t load that part of the mountain. Check your signal and try again.');}};

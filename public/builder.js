@@ -167,7 +167,7 @@ export function makeBuilder(app){
       const b=e.target.closest('[data-park]');if(!b)return;e.stopPropagation();const d=b.dataset;if(d.park!=='drop')sure='';told='';await PARK[d.park](list.find(p=>p.id===d.id),b);if(page.isConnected){page.innerHTML=inside();if(!page.contains(document.activeElement))page.querySelector(`[data-park="${d.park}"][data-id="${d.id}"]`)?.focus({preventScroll:true});}};
   }
   return {
-    get on(){return open;}, stop, mine,
+    get on(){return open;}, stop, mine, all:()=>list, keep:o=>list.length<FULL&&!!keep({...o,from:true}),
     // What the end of a run says about a park of yours.
     finish(run){const p=mine(run);return p?.first?'<p><b>That section is yours.</b> You cleared it, built it and rode it first.</p>':'';},
     // Go on building the park you are riding.

@@ -1,6 +1,6 @@
 /* Where to ride: the cards, the painted map and the strip of one run (picker.js). Always dark, like the pause menu it lives in. */
 .pauseMenu:has(.places,.placeView) .menuPage{gap:26px}.pauseMenu .menuPage.onMap{display:grid;grid-template-rows:minmax(0,1fr);padding-block:4px var(--b);overflow:hidden}.pauseMenu .menuPage.onMap:has(.stripView,#trailMap){display:block;overflow-y:auto}
-.places{display:grid;gap:26px}.places .ask{margin:0 0 -14px;font:400 30px/1 "Caveat Brush",cursive;color:var(--acct)}
+.places,.shelves{display:grid;gap:26px}.places .ask{margin:0 0 -14px;font:400 30px/1 "Caveat Brush",cursive;color:var(--acct)}
 .jump{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-bottom:-8px}.jump button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#ffffff1a;color:#fff;font-size:15px;font-weight:600}
 :root body #sheet .shelf h3{margin:0 0 10px;font-size:24px;color:#fff}
 .shelf>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(158px,45%),1fr));gap:10px}
@@ -9,6 +9,7 @@
 :root body #sheet .shelf:is(.parks,.yours,.contests) .place{aspect-ratio:4/5}
 :root body #sheet .shelf.parks .place img{object-position:50% 100%;height:122%;inset:-2% 0 auto}.shelf:is(.parks,.yours) .place::after{background:linear-gradient(0deg,#08111ae6 4%,#08111aa6 30%,#08111a00 52%)}
 .place img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;transition:scale .5s cubic-bezier(.2,.7,.2,1)}
+.place svg.art{position:absolute;inset:0;width:100%;height:78%}
 .place::after{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(0deg,#08111aeb 4%,#08111ab8 34%,#08111a00 66%)}
 .place.plain{background:repeating-linear-gradient(115deg,#ffffff0d 0 14px,#0000 14px 28px),linear-gradient(160deg,#2d4c69,#101a26)}
 .place .words{position:absolute;inset:auto 0 0;z-index:1;display:grid;justify-items:start;gap:3px;container-type:inline-size;padding:12px}
