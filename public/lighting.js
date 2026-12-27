@@ -127,7 +127,7 @@ const SIGNS = { gate: [1.1, 30], string: [1.25, 34], bigtree: [2, 60] };
 /* The Toy Store: big lamps on long cables over the whole floor, and light from every string of bulbs, sign and Christmas tree. */
 function toyLamps(course) {
   const out = [], put = (s, x, up, colour, power, reach, kind) => out.push(lamp({ s, x, up, colour, power, reach, kind }));
-  for (let s = 110, i = 0; s < course.length - 60; s += 78, i++) for (let j = -3; j <= 3; j++) { const x = j * 118 + (i % 2 ? 59 : 0) - 30; if (Math.abs(x) < 340 && !course.blocks.some(b => b[3] > 26 && Math.hypot(b[0] - s, b[1] - x) < b[2] + 7)) put(s, x, 40, ['#ffd3a1', '#ffe2ba', '#ffc78c'][(i + j + 6) % 3], 4.6, 88, 'pendant'); }
+  for (let s = 110, i = 0; s < course.length - 60; s += 78, i++) for (let j = -3; j <= 3; j++) { const x = j * 118 + (i % 2 ? 59 : 0) - 30; if (Math.abs(x) < 340 && !(course.blocks || []).some(b => b[3] > 26 && Math.hypot(b[0] - s, b[1] - x) < b[2] + 7)) put(s, x, 40, ['#ffd3a1', '#ffe2ba', '#ffc78c'][(i + j + 6) % 3], 4.6, 88, 'pendant'); }
   for (const o of course.sights) { if (o.kind === 'string' && !o.flags) put(o.s, o.x, 13, '#ffb25e', SIGNS.string[0], SIGNS.string[1], 'string'); if (o.kind === 'gate') put(o.s, o.x, o.tall, o.colour, SIGNS.gate[0], SIGNS.gate[1], 'sign'); if (o.kind === 'bigtree') put(o.s, o.x, o.tall * .6, '#ffcf70', SIGNS.bigtree[0], SIGNS.bigtree[1], 'tree'); }
   // Light under the shelves, all the way down both sides.
   for (let s = 0; s < course.length; s += 40) for (const k of [-1, 1]) put(s, k * 368, 16, '#ff9d52', 1.5, 52, 'shelf');
@@ -145,7 +145,7 @@ function woods(course, group) {
 /* Everything `makePlace` needs to know about a course, or null where this has nothing to add. `mountain` is what is drawn of it. */
 export function litBy(course, mountain) {
   const look = LOOKS[course.decor?.look], own = course.lights?.length ? course.lights : null; if (mountain.hall || course.city || course.decor?.look && !look && !own) return null;
-  const real = !look && !own, o = look ? look(course) : own ? { lamps: own.map(l => lamp({ ...l, power: l.power * 3 })), walls: course.lightWalls || [], mean: [.5, .45, .4], open: .88 } : { lamps: [], walls: [], mean: [0, 0, 0], open: .97, bounce: 0, gloss: 0 };
+  const real = !look && !own, o = look ? look(course) : own ? { lamps: own.map(l => lamp({ ...l, power: l.power * (l.up > 10 ? 3 : 1.1) })), walls: course.lightWalls || [], mean: [.5, .45, .4], open: .88 } : { lamps: [], walls: [], mean: [0, 0, 0], open: .97, bounce: 0, gloss: 0 };
   const blocks = (course.blocks || []).map(([s, x, r, tall]) => ({ s, x, r, tall })).concat(real ? woods(course, mountain.group) : []), file = new Map(), G = 60, key = (a, b) => a * 4096 + b + 2048, end = Math.min(course.length, 1e5);
   for (const b of blocks) { const k = key(Math.floor(b.s / G), Math.floor(b.x / G)); if (!file.has(k)) file.set(k, []); file.get(k).push(b); }
   return { dark: course.dark || [], ...o, slope: (course.height(end - 60, 0) - course.height(60, 0)) / (end - 120), ground: course.open ? course.ground : (s, x) => mountain.ground(s, x - course.centre(s)), floor: mountain.floor || (() => null),
@@ -155,7 +155,7 @@ export function litBy(course, mountain) {
 /* ---------- the lamps themselves ---------- */
 /* The hanging lamps, a soft glow round every lamp, and on strong devices the light you can see in the air under one. */
 export function drawLamps(course, place) {
-  const g = new T.Group(), d = new T.Object3D(), c = new T.Color(), SEEN = 640, many = (geo, m, list, put, tinted = true) => { const o = new T.InstancedMesh(geo, m, Math.max(1, list.length)); o.frustumCulled = false; g.add(o);
+  const g = new T.Group(), d = new T.Object3D(), c = new T.Color(), SEEN = 640, many = (geo, m, list, put, tinted = true) => { const o = new T.InstancedMesh(geo, m, Math.max(1, list.length)); o.frustumCulled = false; if (list.length) g.add(o); // with nothing in it there is no colour to read, and the shader would not compile
     // Only the lamps near enough to see.
     o.near = at => { let i = 0; for (const l of list) { if (Math.abs(l.s - at) > SEEN) continue; d.position.set(l.x, l.y, l.s); d.scale.set(1, 1, 1); put?.(l); d.updateMatrix(); o.setMatrixAt(i, d.matrix); if (tinted) o.setColorAt(i, c.setRGB(...l.rgb)); i++; } o.count = i; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }; return o; };
   const all = place.lamps.map(l => ({ ...l, y: course.ground(l.s, l.x) + l.up })), hung = all.filter(l => l.kind === 'pendant');
