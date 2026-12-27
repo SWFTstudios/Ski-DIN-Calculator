@@ -39,3 +39,6 @@ test('every card has a size to sort by, and peaks come from the trail map',async
   const own=(await loadMap('breckenridge')).own, p=peaksOf(own);assert.equal(p[0].name,'Peak 8');assert.equal(p.length,5);assert.equal(p.reduce((n,k)=>n+k.count,0),own.length);assert.ok(p.every(k=>k.line.top===k.top&&k.line.side===k.name));assert.deepEqual(peaksOf((await loadMap('ruka')).own),[]);
   assert.ok(own.every(l=>{const n=numbers(l);return n.steep>=0&&n.steep<60&&n.fall>=0;}));
 });
+test('made-up worlds say how many trails they have, and Leviathan Peak has three peaks',async()=>{
+  for(const p of COURSE.PEAKS){const own=(await loadMap(p.id)).own;assert.equal(own.length,SIZES[p.id][2],p.id);if(p.id==='leviathan')assert.deepEqual(peaksOf(own).map(k=>k.name),['The Skull','The Ribs','The Tail']);}
+});
