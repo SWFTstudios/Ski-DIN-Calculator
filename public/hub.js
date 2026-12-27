@@ -52,7 +52,7 @@ const GHOSTS = makeGhostBook({
 });
 
 /* Your own parks (builder.js) and your own worlds (realmbuilder.js). A link to one opens on top of the ride. */
-let BUILD = null, REALM = null;
+let BUILD = null, REALM = null, GALLERY = null;
 async function openBuilder() {
   const app = {
     esc, world: () => W, speed: v => SPEED.text(v), sheet: h => overRide(h), shut: () => { goOn = false; if (sheet.open) shut(); }, run: r => goRun(r),
@@ -61,6 +61,7 @@ async function openBuilder() {
     no: () => SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : ONLINE.code ? 'Leave your group to build. You can ride what you built together afterwards.' : ''
   };
   BUILD = (await import('./builder.js')).makeBuilder({ ...app, el: $('builder') }); REALM = (await import('./realmbuilder.js')).makeRealmBuilder({ ...app, el: $('realm') });
+  GALLERY = (await import('./gallery.js')).makeGallery({ ...app, call: (...a) => ACCOUNT.call(...a), user: () => ACCOUNT.user(), realm: REALM });
 }
 function openPark() { if (!sentPark || !BUILD || !W || SCHOOL.busy || PARTY.on) return; const h = sentPark, to = h.startsWith('#world-') ? REALM : BUILD; sentPark = ''; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => to.got(h), 60); } else to.got(h); }
 const parkLink = () => { if (!/^#(park|world)-/.test(location.hash)) return; sentPark = location.hash; history.replaceState(null, '', '/play#ride'); };
@@ -644,6 +645,7 @@ const MENU={
   ghosts:{...GHOSTS.menu,show:()=>!SCHOOL.busy&&!PARTY.on},
   parks:{title:'Build a park',note:()=>BUILD?.menu.note()||'',show:()=>!!BUILD&&!SCHOOL.busy&&!PARTY.on,html:()=>BUILD.menu.html(),wire:el=>BUILD.menu.wire(el)},
   worlds:{title:'Build a world',note:()=>REALM?.menu.note()||'',show:()=>!!REALM&&!SCHOOL.busy&&!PARTY.on,html:()=>REALM.menu.html(),wire:el=>REALM.menu.wire(el)},
+  gallery:{title:'Rider worlds',note:()=>GALLERY?.menu.note()||'',show:()=>!!GALLERY&&!SCHOOL.busy&&!PARTY.on,html:()=>GALLERY.menu.html(),wire:el=>GALLERY.menu.wire(el)},
   party:{title:'Split screen',note:()=>PARTY.menu.note(),html:()=>PARTY.menu.html(),wire:()=>PARTY.menu.wire()},
   phone:{title:'Phone controller',note:()=>PHONE.menu.note(),html:()=>PHONE.menu.html(),wire:el=>PHONE.menu.wire(el)},
   mountain:{title:'Mountain',show:()=>!SCHOOL.busy,note:()=>W?.runs()[W.currentRun()]||'',
@@ -741,7 +743,7 @@ const MENU={
 function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
 /* The pause menu: seven quiet doors over the paused mountain, and behind each a few pages of MENU. A page nobody listed lands in Settings. */
 const DOORS={
-  mountain:['Mountain','Trails, park and weather',['mountain','weather','worlds','parks','practice']],
+  mountain:['Mountain','Trails, park and weather',['mountain','weather','gallery','worlds','parks','practice']],
   friends:['Friends','Ride together or split the screen',['online','ghosts','party','match']],
   film:['Film','Your runs, replays and films',['record','film']],
   rider:['Rider','Skis or board, stance and colors',['rider','colors']],

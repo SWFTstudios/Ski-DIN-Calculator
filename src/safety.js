@@ -3,7 +3,7 @@ const HEAD = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' 
 const json = (b, status = 200) => Response.json(b, { status, headers: HEAD }), fail = (error, status = 400) => json({ error }, status);
 const id = () => crypto.randomUUID(), UUID = /^[0-9a-f-]{36}$/;
 export const REASONS = ['sexual', 'minor', 'violence', 'bullying', 'privacy', 'mine', 'spam', 'other'];
-const HIDE_AFTER = 3; // different signed-in people reporting one clip hides it until the owner looks
+export const HIDE_AFTER = 3; // different signed-in people reporting one clip or world hides it until the owner looks
 
 // Can this viewer see this person's public things? Blocks work in both directions.
 export const SEEN = (viewer, owner) => `NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker = ${viewer} AND b.blocked = ${owner}) OR (b.blocker = ${owner} AND b.blocked = ${viewer}))`;
@@ -19,10 +19,11 @@ export async function report(env, viewer, b, now, origin) {
   await notify(env, now, origin); return json({ ok: true });
 }
 
-async function notify(env, now, origin) { // at most one email an hour, with no details in it
+export async function notify(env, now, origin, world) { // at most one email an hour about reports and one every 12 hours about new worlds, with no details in it
   const { results } = await env.DB.prepare("SELECT email FROM users WHERE role = 'owner'").all(); if (!results.length) return;
-  const r = await env.DB.prepare("INSERT INTO settings VALUES ('notified', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1 WHERE CAST(value AS INTEGER) < ?2").bind(String(now), now - 36e5).run(); if (!r.meta.changes) return;
-  for (const o of results) await env.EMAIL.send({ from: { email: env.MAIL_FROM, name: 'STEEZ!' }, to: o.email, subject: 'Something was reported on STEEZ!', text: `There’s a new report to look at:\n${origin}/review.html`, html: `<p>There’s a new report to look at.</p><p><a href="${origin}/review.html">Open reports</a></p>` }).catch(e => console.error('report email failed', e?.code || e?.name));
+  const r = await env.DB.prepare('INSERT INTO settings VALUES (?3, ?1) ON CONFLICT(key) DO UPDATE SET value = ?1 WHERE CAST(value AS INTEGER) < ?2').bind(String(now), now - (world ? 12 : 1) * 36e5, world ? 'notified_world' : 'notified').run(); if (!r.meta.changes) return;
+  const [subject, line, link] = world ? ['A new world is waiting on STEEZ!', 'A player sent a world for the gallery. It shows once you say yes.', 'Look at worlds'] : ['Something was reported on STEEZ!', 'There’s a new report to look at.', 'Open reports'];
+  for (const o of results) await env.EMAIL.send({ from: { email: env.MAIL_FROM, name: 'STEEZ!' }, to: o.email, subject, text: `${line}\n${origin}/review.html`, html: `<p>${line}</p><p><a href="${origin}/review.html">${link}</a></p>` }).catch(e => console.error('report email failed', e?.code || e?.name));
 }
 
 // Someone whose clip or profile was taken down asks for another look.

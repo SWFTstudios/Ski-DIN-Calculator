@@ -18,3 +18,14 @@ A world is written in the name of its run: `own2`, then the look, the drops, the
 ## To add a piece
 
 Add a line to `PIECES` with an unused letter, its sizes, the ground it takes (`box`) and how it is set out (`put`). Give it an icon in `ICON` in `realmbuilder.js`. If it is a new kind of scenery, draw it in `peaksview.js` or `worldsview.js` and give it a simple shape in `pieces()` in `realmview.js`. Then run `node --test test/realm.test.mjs`.
+
+## The gallery
+
+Elombe chose on December 27, 2026 that every world waits for the owner's yes before anyone else sees it. `src/gallery.js` has the rules and `public/gallery.js` the screens. The owner's page is `/review.html`, and new worlds send the owner an email at most every 12 hours.
+
+- A world is waiting, shown, refused or taken down, hidden (three signed-in people reported it), or taken back by its builder while a report is still open. Changing a world makes a new one, which has to be looked at again.
+- One person can send 5 worlds a day and have 40 in all. The same world goes in once.
+- The server only checks that a world is letters and digits. `decode` in the game refuses anything the builder couldn't have made, so such a world is never drawn.
+- `goodName` stops the obvious bad names. It can't catch everything, which is why the owner looks.
+- Builders are called something like "Frosty Marmot 23", worked out from their account. No email, name or profile is sent out.
+- Before publishing: `npx wrangler d1 migrations apply laps --remote`. Migration 0006 belongs to STEEZ! Pro.

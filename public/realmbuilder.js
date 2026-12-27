@@ -16,6 +16,7 @@ export function thumb(w){
   const line=i=>{const p=[];for(let s=130;s<=lastOf(w);s+=110)p.push(at(s,routeX(w,i,s)).join());p.push(at(long-60,0).join());return p.join(' ');};
   return `<svg viewBox="0 0 120 72" aria-hidden="true"><path fill="${T.sky}" d="M0 0h120v72H0z"/><path fill="${T.rock}" d="M0 46 14 28l9 7 15-19 9 5 13-15 14 13 8-4 15 20 9-6 14 17v26H0z"/><path fill="${T.ground}" d="M0 72V60l24-22 14-20 12 3 10-13 13 11 8 1 15 20 24 22v10z"/>${w.drops.map(d=>{const [a,y]=at(d.s,-760), [b]=at(d.s,760);return `<path d="M${a} ${y}H${b}" stroke="${T.rock}" stroke-width=".9" opacity=".55"/>`;}).join('')}<g fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${w.routes.map((r,i)=>`<polyline points="${line(i)}" stroke="#fff" stroke-width="4.2"/><polyline points="${line(i)}" stroke="${COLOURS[LEVELS[r.level][0]]}"/>`).join('')}</g></svg>`;
 }
+export const count=w=>{const n=w.items.length;return `${w.routes.length===1?'1 route':w.routes.length+' routes'}, ${n===1?'1 piece':n+' pieces'}`;};
 /* app: {world(), esc, el, ride(), here(run), speed(m/s), sheet(html), shut(), run(r), hush(), no()}, as for the park builder */
 export function makeRealmBuilder(app){
   const {esc,el}=app, W=()=>app.world();
@@ -195,8 +196,7 @@ export function makeRealmBuilder(app){
     if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:'STEEZ!',text:'Ride the world I built',url:link(p)});}catch(e){if(e.name==='AbortError')return;}
     try{await navigator.clipboard.writeText(link(p));told='Link copied. Send it to a friend.';}catch{told=link(p);}
   }
-  const count=w=>{const n=w.items.length;return `${w.routes.length===1?'1 route':w.routes.length+' routes'}, ${n===1?'1 piece':n+' pieces'}`;};
-  const row=p=>{const w=decode(p.run);return `<li class="rlItem">${thumb(w)}<div><b>${esc(p.name)}</b><span>${p.from?'From a friend · ':''}${THEMES[w.theme].name} · ${count(w)}</span></div><div class="row"><button data-park="ride" data-id="${p.id}" class="main">Ride</button><button data-park="edit" data-id="${p.id}">Edit</button><button data-park="send" data-id="${p.id}">Send link</button><button data-park="drop" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">${sure===p.id?'Really remove?':'Remove'}</button></div></li>`;};
+  const row=p=>{const w=decode(p.run);return `<li class="rlItem">${thumb(w)}<div><b>${esc(p.name)}</b><span>${p.from?'Built by someone else · ':''}${THEMES[w.theme].name} · ${count(w)}</span></div><div class="row"><button data-park="ride" data-id="${p.id}" class="main">Ride</button><button data-park="edit" data-id="${p.id}">Edit</button><button data-park="send" data-id="${p.id}">Send link</button><button data-park="drop" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">${sure===p.id?'Really remove?':'Remove'}</button></div></li>`;};
   const fresh=STARTERS.map(s=>({...s,w:null})), card_=(id,pic,name,small)=>`<button data-park="new" data-id="${id}">${pic}<b>${name}</b><small>${small}</small></button>`;
   const inside=()=>`${list.length?`<ul>${list.map(row).join('')}</ul>`:''}<p class="msg" role="status">${esc(told)}</p>
     ${list.length>=FULL?'<p>You have the most worlds this device keeps. Remove one to start another.</p>':`<h4>Start a new world</h4><div class="parkNew rlNew">${fresh.map((s,i)=>card_(i,thumb(s.w??=dream(s.seed,s.theme)),s.name,THEMES[s.theme].note)).join('')}${card_('bare',thumb(bare()),'Empty mountain','Three routes and five drops. The rest is yours.')}${card_('dream','<i class="rlDice" aria-hidden="true">?</i>','Surprise me','A world nobody has ridden yet.')}</div>`}`;
@@ -210,7 +210,7 @@ export function makeRealmBuilder(app){
     page.onclick=async e=>{const b=e.target.closest('[data-park]');if(!b)return;e.stopPropagation();const d=b.dataset;if(d.park!=='drop')sure='';told='';await PAGE[d.park](list.find(p=>p.id===d.id),b);if(page.isConnected){page.innerHTML=inside();if(!page.contains(document.activeElement))page.querySelector(`[data-park="${d.park}"][data-id="${d.id}"]`)?.focus({preventScroll:true});}};
   }
   return {
-    get on(){return open;}, stop(){if(open){stop();}}, mine,
+    get on(){return open;}, stop(){if(open){stop();}}, mine, all:()=>list, keep:o=>list.length<FULL&&!!keep({...o,from:true}),
     edit(run){const p=mine(run);if(p)start(p);},
     // Someone sent you a world.
     got(hash){

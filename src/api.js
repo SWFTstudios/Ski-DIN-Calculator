@@ -1,5 +1,6 @@
 // Accounts: emailed sign-in, saved profiles and the public profile page. Only hashes of tokens and codes are stored.
 import { clips, isRaw, publicClips, removeAll, serve } from './clips.js';
+import { gallery } from './gallery.js';
 import { SEEN, appeal, blocks, claimOwner, moderate, queue, report } from './safety.js';
 const MIN = 60e3, DAY = 864e5, LINK_LIFE = 15 * MIN, SESSION_LIFE = 90 * DAY, MAX_BODY = 60000, COOKIE = '__Host-laps';
 const HEAD = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
@@ -109,6 +110,7 @@ export async function api(req, env) {
   }
   if (get && path === 'me') return json({ user: user ? mine(user) : null });
   if (get && path.startsWith('clip/')) return serve(req, env, path, user);
+  if (path === 'gallery' || path.startsWith('gallery/')) return gallery(req, env, path, user, body, now, url);
   if (!user) return fail('signed_out', 401);
   if (path === 'clips' || path === 'projects' || path.startsWith('clips/')) return clips(req, env, path, user, body, now);
   if (path === 'blocks' || path.startsWith('blocks/')) return blocks(env, req.method, path, user, body, now);
