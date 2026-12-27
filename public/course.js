@@ -3,6 +3,8 @@
    The rider and the snow you see both read height(), so what you ride is what you see. */
 import {NEEDLE} from './needle.js';
 import {pipe} from './pipe.js';
+import {wall} from './wallride.js';
+import {solids} from './urban.js';
 import {SLOPES} from './ruka.js';
 import {TRAILS} from './tremblant.js';
 import {JOINS as OLD_JOINS,SKIP as OLD_SKIP} from './joins.js';
@@ -130,7 +132,9 @@ function knuckle(f){
     return n*(end-d)**2/(2*flat);
   }});
 }
-const build={jump,roller,rail,pipe,banks,mound,spine,knuckle};
+/* A drop-in tower: a deck on scaffolding, `h` metres over the snow, and a ramp down from it. `deck` is how long the flat part is. */
+function tower(f){const run=f.run||f.h*3.4, deck=f.deck||3;return Object.assign(f,{end:deck+run,shape:d=>d<=0||d>=deck+run?0:d<deck?f.h-.05*(d-deck):f.h*(1-ease((d-deck)/run))});}
+const build={jump,roller,rail,pipe,banks,mound,spine,knuckle,wall,tower,stand:f=>Object.assign(f,{end:f.long,width:f.wide,shape:()=>0})};
 export const makeRail=rail, buildPiece=f=>build[f.kind](f);
 // Snow features taper at the sides instead of ending in a wall.
 export function snow(f,d,dx){
@@ -138,6 +142,7 @@ export function snow(f,d,dx){
   if(f.kind==='pipe'||f.kind==='banks'||f.kind==='mound'||f.kind==='spine')return f.shape(d,dx);
   if(d<=0||d>=(f.kind==='rail'?f.lip+(f.ramp?1.1:0):f.end))return 0;
   const h=f.shape(d);if(!h)return 0;
+  if(f.kind==='tower')return Math.abs(dx)<f.width/2?h:0; // planks, not snow: straight sides
   if(f.kind==='knuckle'){const e=(Math.abs(dx)-f.width/2)/(1.2+h*1.1);return e<=0?h:e>=1?0:h*(1-ease(e));} // pushed out soft on both sides
   const half=(f.kind==='rail'?Math.max(1.15,f.w/2+.7):f.width/2+(f.kind==='jump'?2.4*ease((d-f.knuckle+5)/9):0));
   // Takeoffs are cut with steep, clean sides. Landings are pushed out wide and soft.
@@ -337,8 +342,8 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
     return clamp(x,a,b);
   };
   const rails=list.filter(f=>f.kind==='rail');rails.forEach(f=>f.set(s=>bed(s,f.x)));
-  const railY=(f,s)=>f.steel(s), grove=groves.length||walls.length?plant(groves,list,boulders(walls,wallAt,half)):null;
-  return {real:!!real,city:real?.exact?real:null,spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,railY,...(walls.length?{walls,wallAt}:{}),...grove};
+  const railY=(f,s)=>f.steel(s), grove=solids(list.filter(f=>f.kind==='stand'),groves.length||walls.length?plant(groves,list,boulders(walls,wallAt,half)):null);
+  return {real:!!real,city:real?.exact?real:null,spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),wallrides:list.filter(f=>f.kind==='wall'),stands:list.filter(f=>f.kind==='stand'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,railY,...(walls.length?{walls,wallAt}:{}),...grove};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});

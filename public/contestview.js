@@ -49,7 +49,7 @@ export function makeContestView({scene}){
   const MOST=100;let folk=null, far=null, tops=null, crowd=[], near=[], picked=0, clock=0;const heat=makeHeat(), pose=newPose(), body={x:0,y:0,z:0,yaw:0,pitch:0,roll:0}, how={}, M=new THREE.Matrix4(), O=new THREE.Object3D(), none=new THREE.Matrix4().makeScale(0,0,0);let doll=null, ball=null, skin=null;
   function gather(list,course,ground){
     const R=seeded(4177), tint=new THREE.Color(), face=new THREE.Color();folk||=makePeople({scene,most:MOST});
-    crowd=list.map((p,i)=>{const X=course.centre(p.s)+p.x, to=course.centre(p.face.s)+p.face.x;return {...p,i,X,Y:ground(p.s,p.x)+p.row*.16,yaw:Math.atan2(to-X,p.face.s-p.s),look:{...dress(R),sport:null},hype:0,far:0};});
+    crowd=list.map((p,i)=>{const X=course.centre(p.s)+p.x, to=course.centre(p.face.s)+p.face.x;return {...p,i,X,Y:ground(p.on??p.s,p.on===undefined?p.x:Math.sign(p.x)*Math.min(Math.abs(p.x),12))+(p.up??p.row*.16),yaw:Math.atan2(to-X,p.face.s-p.s),look:{...dress(R),sport:null},hype:0,far:0};});
     doll||=standIn();ball||=standIn(true);skin||=new THREE.MeshLambertMaterial({vertexColors:true});
     far=new THREE.InstancedMesh(doll,skin,crowd.length);tops=new THREE.InstancedMesh(ball,skin,crowd.length);far.frustumCulled=tops.frustumCulled=false;
     crowd.forEach(p=>{stand(p,true);far.setColorAt(p.i,tint.set(p.look.jacket));tops.setColorAt(p.i,tint.set(p.look.helmet||p.look.hat).lerp(face.set(p.look.skin),.35));});group.add(far,tops);near=[];picked=0;
