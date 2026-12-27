@@ -8,6 +8,8 @@ import { WAY } from './city.js';
 import { drawRail, drawLegs, drawFlags, gate } from './jibs.js';
 import { levelOf } from './course.js';
 import { RICH, yielding, LEAFY } from './rich.js';
+import { makeAspens, leafless } from './wild.js';
+import { fetchFirs, fetchView, slot } from './scans.js';
 import { villageOf } from './village.js';
 import { makeVillages } from './villageview.js';
 import { drawWalls } from './rocks.js';
@@ -43,13 +45,16 @@ export function makeLight(scene) {
   let night = false; const way = V();
   let hall = false; // indoors, white lamps shine straight down and the white roof and walls fill in the shade
   let wide = 24, dot = 48 / 1024, power = 2.35;
+  const clear_ = new THREE.Color(HAZE); let room = 1;
   return { sun,
+    // Haze is as dark as the room it hangs in.
+    dim(v) { if (Math.abs(v - room) < .004) return; if (room === 1) clear_.copy(scene.fog.color); room = v; scene.fog.color.copy(clear_).multiplyScalar(v); scene.background.copy(scene.fog.color); },
     // `size` is how fine the shadows are and `reach` how far out they fall, in metres to each side.
     shadows(size, reach) { if (sun.shadow.mapSize.x === size && wide === reach) return; wide = reach; dot = reach * 2 / size; sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null;
       Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: 130 + (reach - 24) * 3 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -.0006 * 120 / (sun.shadow.camera.far - 10); },
     // `a` is the weather and the time of day, from weather.js. A hall has its own light.
     air(a, inside = false, see = 620) {
-      night = a.night; hall = inside; if (inside) { for (const c of [scene.background, scene.fog.color]) c.set(COLD); sky.color.set('#f1f5f8'); sky.groundColor.set('#c2c6c9'); sky.intensity = 1.2; sun.color.set('#f6faff'); sun.intensity = 2; scene.fog.near = 90; scene.fog.far = see; return; }
+      night = a.night; hall = inside; room = 1; if (inside) { for (const c of [scene.background, scene.fog.color]) c.set(COLD); sky.color.set('#f1f5f8'); sky.groundColor.set('#c2c6c9'); sky.intensity = 1.2; sun.color.set('#f6faff'); sun.intensity = 2; scene.fog.near = 90; scene.fog.far = see; return; }
       const put = (c, v) => c.setRGB(...v, THREE.SRGBColorSpace); put(scene.background, a.haze); put(scene.fog.color, a.haze); scene.fog.near = Math.min(a.clear, a.see * .5); scene.fog.far = a.see;
       put(sky.color, a.above); put(sky.groundColor, a.below); sky.intensity = a.fill; put(sun.color, a.key); sun.intensity = power = a.power; RICH.air.value.set(...a.trees); },
     follow(p, lamp, ahead) { const q = dot, on = ahead ? wide * .62 : 0; way.copy(night && lamp || (hall ? OVERHEAD : SUN)); if (night) sun.intensity = power * .894 / Math.max(.4, way.y * .97 + way.z * .22); // the hill as a whole stays as bright while the light swings
@@ -64,11 +69,26 @@ export function makeFar(gl) {
     float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}`;
   const pano = new THREE.WebGLRenderTarget(4096, 640, { depthBuffer: false, generateMipmaps: false }), flat = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   pano.texture.wrapS = THREE.RepeatWrapping;
-  const paint = new THREE.ShaderMaterial({ uniforms: { sun: { value: SUN } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `precision highp float;varying vec2 u;uniform vec3 sun;${NOISE}
+  const paint = new THREE.ShaderMaterial({ uniforms: { sun: { value: SUN }, view: { value: null }, real: { value: 0 }, way: { value: new THREE.Vector2(0, 1) } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `precision highp float;varying vec2 u;uniform vec3 sun;uniform sampler2D view;uniform float real;uniform vec2 way;${NOISE}
+    /* Real mountains: tools/ranges/make.py worked out their shape from survey heights, as seen from the resort. The light is laid on here.
+       way: the cosine and sine of the bearing the trail runs. */
+    vec4 surveyed(){float a=u.x*6.2831853;vec2 g=vec2(sin(a),cos(a)),east=vec2(-way.x,way.y),north=way.yx; // of x (left) and z (down the trail)
+      float e=dot(g,east),n_=dot(g,north),k=fract(atan(e,-n_)/6.2831853),v=(1.-u.y)*.999;
+      #define PLANE(i) textureLod(view,vec2(k,(clamp(v,.002,.998)+i)/3.),0.).rgb
+      vec3 what=PLANE(2.);float seen=smoothstep(.10,.20,what.r);if(seen<=0.)return vec4(0.);
+      float le=(PLANE(0.).r*255.-128.)/127.,ls=(PLANE(1.).r*255.-128.)/127.,near=clamp((what.r*255.-60.)/195.,0.,1.),bare=what.g,wood=what.b;
+      vec3 m=normalize(vec3(dot(vec2(le,-ls),east),sqrt(max(.02,1.-le*le-ls*ls)),dot(vec2(le,-ls),north)));
+      vec2 p=u*vec2(4096.,640.);float lit=clamp(dot(m,sun)*1.55+.10,0.,1.),grain=n(p*.9)*.6+n(p*.37)*.4;
+      vec3 c=mix(mix(vec3(.46,.58,.80),vec3(1.,.985,.95),smoothstep(0.,.9,lit)),mix(vec3(.22,.25,.33),vec3(.54,.49,.45),lit)*(.72+.56*grain),bare*.92);
+      // Forest: single crowns up close, a dark felt far away, with snow showing between the trees.
+      float crowns=mix(.5,n(p*vec2(1.1,.8)+7.),smoothstep(.15,.6,near));c=mix(c,mix(vec3(.06,.10,.14),vec3(.19,.25,.24),lit)*(.55+.9*crowns),smoothstep(.12,.55,wood-.25*(crowns-.5)));
+      float air_=1.-near;c=mix(c,vec3(.70,.81,.95),.72*air_*air_+.08*air_);
+      // Thin mist in the valleys. It also hides where the snow you ride on fades out.
+      float e_=mix(${LOW}.,${HIGH}.,u.y);c=mix(c,vec3(.77,.85,.95),.5*smoothstep(-1.,-9.,e_+2.*n(vec2(u.x*40.,3.))));return vec4(c,1.)*seen;}
     float land(vec2 p,int oct){float r=length(p),k=clamp((r-2.2)/7.,0.,1.),a=.5,s=0.,w=1.;vec2 q=p*.42+vec2(3.1,8.4);q+=.55*vec2(n(p*.5),n(p*.5+7.));
       for(int i=0;i<9;i++){if(i>=oct)break;float v=1.-abs(2.*n(q)-1.);v*=v*w;w=clamp(v*1.9,0.,1.);s+=a*v;a*=.5;q=mat2(1.6,1.2,-1.2,1.6)*q+vec2(5.,3.);}
       return -.62+.42*smoothstep(0.,.45,k)+1.95*pow(k,.95)*s*mix(.7,1.2,n(p*.23+4.));}
-    void main(){float a=u.x*6.2831853,e=radians(mix(${LOW}.,${HIGH}.,u.y));vec2 d=vec2(sin(a),cos(a));float slope=tan(e),t=1.7,last=t,y=0.;bool hit=false;
+    void main(){if(real>.5){gl_FragColor=surveyed();return;}float a=u.x*6.2831853,e=radians(mix(${LOW}.,${HIGH}.,u.y));vec2 d=vec2(sin(a),cos(a));float slope=tan(e),t=1.7,last=t,y=0.;bool hit=false;
       for(int i=0;i<210;i++){y=slope*t;float g=land(d*t,6);if(y<g){hit=true;break;}last=t;t+=max(.012,(y-g)*.42)+t*.0035;if(t>17.)break;}
       if(!hit){gl_FragColor=vec4(0.);return;}
       for(int i=0;i<7;i++){float m=.5*(last+t);if(slope*m<land(d*m,8))t=m;else last=m;}
@@ -79,16 +99,20 @@ export function makeFar(gl) {
       float line=-.02+.16*n(p*3.)+.08*n(p*17.),wood=smoothstep(line+.05,line-.05,y)*smoothstep(.62,.4,steep);
       float clear=smoothstep(.63,.72,.5*n(p*vec2(9.,5.)+2.)+.28*n(p*31.)+.22*n(p*83.));c=mix(c,mix(vec3(.07,.13,.19),vec3(.16,.23,.27),lit)*(0.7+.6*n(p*150.)),wood*(1.-.8*clear));
       c=mix(c,vec3(.72,.82,.95),clamp(1.-exp(-(t-1.)*.085),0.,.8)*(1.-.35*smoothstep(-.3,1.2,y)));gl_FragColor=vec4(c,1.);}` });
-  flat.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), paint)); pano.scissorTest = true; let painted = '';
+  flat.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), paint)); pano.scissorTest = true; let painted = '', shown = '', wanted = '';
+  /* Stands the real mountains round a run: {id, way} from vista.js, or null for the made-up range. Until the picture is here the old one stays. */
+  const places = paint.uniforms, views = {}, show = (t, v) => { places.view.value = t; places.real.value = +!!t; if (v) { const b = v.way * Math.PI / 180; places.way.value.set(Math.cos(b), Math.sin(b)); } shown = t ? v.id + v.way : ''; };
+  const look = v => { const key = v ? v.id + v.way : ''; if (key === wanted) return; wanted = key; if (!v) return show(null);
+    if (shown && !views[v.id]) show(null); (views[v.id] ||= fetchView('/ranges/' + v.id + '.webp')).then(t => { if (wanted === key) { show(t, v); far.fresh?.(); } }).catch(e => { delete views[v.id]; if (wanted === key) wanted = ''; console.warn(e); }); };
   // Drawn in strips, so no single piece of work is long enough for an older phone to give up on it.
   // The light on the peaks is in the picture, so it is painted again when the sun has moved.
-  const repaint = () => { const now = SUN.toArray().map(v => v.toFixed(2)).join(); if (now === painted) return; painted = now; const clears = gl.autoClear, to = gl.getRenderTarget(); gl.autoClear = false;
+  const repaint = () => { const now = [...SUN.toArray().map(v => v.toFixed(2)), shown].join(); if (now === painted) return; painted = now; const clears = gl.autoClear, to = gl.getRenderTarget(); gl.autoClear = false;
     for (let i = 0; i < 16; i++) { pano.scissor.set(i * 256, 0, 256, 640); gl.setRenderTarget(pano); gl.render(flat, eye); gl.getContext().flush(); }
     gl.setRenderTarget(to); gl.autoClear = clears; };
-  const tone = Object.fromEntries(['low', 'mid', 'high', 'glow', 'lit', 'shade', 'grey', 'haze'].map(k => [k, { value: new THREE.Vector3() }])); for (const k of ['cover', 'gone', 'veil']) tone[k] = { value: 0 };
-  const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, pano: { value: pano.texture }, night: { value: 0 }, time: { value: 0 }, fells: { value: 1 }, ...tone },
+  const tone = Object.fromEntries(['low', 'mid', 'high', 'glow', 'lit', 'shade', 'grey', 'haze', 'soil'].map(k => [k, { value: new THREE.Vector3() }])); for (const k of ['cover', 'gone', 'veil', 'odd']) tone[k] = { value: 0 };
+  const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, pano: { value: pano.texture }, night: { value: 0 }, time: { value: 0 }, fells: { value: 1 }, room: { value: 1 }, ...tone },
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
-    fragmentShader: `precision highp float;varying vec3 d;uniform vec3 sun;uniform sampler2D pano;uniform float night,time,fells,cover,gone,veil;uniform vec3 low,mid,high,glow,lit,shade,grey,haze;${NOISE}
+    fragmentShader: `precision highp float;varying vec3 d;uniform vec3 sun;uniform sampler2D pano;uniform float night,time,fells,cover,gone,veil,odd,room;uniform vec3 low,mid,high,glow,lit,shade,grey,haze,soil;${NOISE}
       // Cloud: soft grey folds, darker underneath, that thicken into plain haze as the weather closes in.
       vec3 closed(vec3 c,vec3 q){float y=max(q.y,0.);vec2 p=q.xz/(y+.22);float w=n(p*.9+time*.02)*.5+n(p*2.1-time*.015)*.3+n(p*4.7)*.2;
         c=mix(c,grey*mix(.86,1.1,w),clamp(cover*1.25-.25*w,0.,1.)*mix(1.,.96,y));return mix(c,haze,max(veil,gone*exp(-y*9.)));}
@@ -108,16 +132,42 @@ export function makeFar(gl) {
         c+=vec3(1.,.74,.42)*smoothstep(.26,.04,length(fract(t)-off))*(.4+.6*h(at+5.))*step(.6,h(at+.5))*town*smoothstep(-7.,-2.,e)*smoothstep(.1,-.7,e)*(1.-gone);
         return c+(h(gl_FragCoord.xy)-.5)/170.; // a little grain, or a dark sky shows its steps
       }
+      // The inside of a store: shelves full of boxes all round, and a ceiling painted like a summer sky with lamps on it.
+      vec3 store(vec3 q){float t=min(1./max(abs(q.x),1e-4),2.4/max(abs(q.z),1e-4));vec3 p=q*t;float a=abs(q.x)*t>.999?p.z:p.x+7.;
+        if(p.y<-1.02)return haze;
+        if(p.y<.46){vec2 g=vec2(a/.072,(p.y+1.02)/.074),id=floor(g),f=fract(g);float r=h(id+3.),tall=.45+.45*h(id+9.);vec3 item=.60+.40*cos(6.2832*(vec3(0.,.33,.67)+r));vec3 c=mix(vec3(.52,.32,.22),vec3(.70,.46,.32),f.y);
+          float round_=step(length(f-vec2(.5,.36)),.34),box_=step(abs(f.x-.5),.30+.14*h(id+5.))*step(f.y,tall);c=mix(c,item*(step(.42,f.y/tall)*step(f.y/tall,.6)>.5?1.18:1.),(r>.7?round_:box_)*step(.1,r));c=mix(c,vec3(.93,.72,.50),max(step(.92,f.y),step(.965,f.x)));// A strip of light under every shelf, brightest just below it, and big pools of lamplight down the wall.
+          float strip=.62+.80*pow(f.y,3.),pool_=.62+.5*pow(.5+.5*cos(a*4.2),2.)*smoothstep(-1.02,-.2,p.y);c*=strip*pool_*vec3(1.08,.96,.80);
+          return mix(c,haze,.30+.22*smoothstep(1.2,2.4,t)+.48*smoothstep(-.3,-.95,p.y));}
+        vec2 u=q.xz*.46/q.y;vec3 c=mix(mid,high,smoothstep(1.4,.1,length(u)));float w=n(u*2.1)*.6+n(u*4.7+4.)*.4;c=mix(c,vec3(1.),smoothstep(.55,.60,w));
+        vec2 k=abs(fract(u*1.6)-.5);c=mix(c,vec3(1.,.95,.84),step(.468,max(k.x,k.y)));c=mix(c,vec3(1.,.97,.80),smoothstep(.10,.075,length(k)));return mix(c,haze,smoothstep(.8,2.4,length(u))*.6);}
+      // The inside of the mall: floors of lit shop windows all round behind white balconies, and a glass roof with the evening behind it.
+      vec3 mall(vec3 q){float t=min(1./max(abs(q.x),1e-4),2.4/max(abs(q.z),1e-4));vec3 p=q*t;float a=abs(q.x)*t>.999?p.z:p.x+7.;
+        if(p.y<-1.02)return haze;
+        if(p.y<.46){vec2 g=vec2(a/.185,(p.y+1.02)/.1233),id=floor(g),f=fract(g);float r=h(id+3.),r2=h(id+7.);vec3 paint_=.55+.45*cos(6.2832*(vec3(0.,.33,.67)+r2));vec3 c=mix(vec3(.80,.72,.80),vec3(.97,.92,.94),f.y);
+          float win=step(.07,f.x)*step(f.x,.93)*step(.16,f.y)*step(f.y,.66);vec3 lit=mix(vec3(1.,.86,.60),vec3(.72,.88,1.),step(.55,r))*(.80+.35*smoothstep(.16,.66,f.y));lit*=1.-.75*step(r,.16);
+          vec2 m=vec2(fract(f.x*5.)-.5,f.y-.16);float k=h(vec2(floor(f.x*5.),id.x)+id.y*7.);lit=mix(lit,.5+.5*cos(6.2832*(vec3(0.,.33,.67)+k)),step(abs(m.x),.12+.16*k)*step(m.y,.10+.22*h(vec2(k,3.)))*step(.16,r));c=mix(c,lit,win);
+          c=mix(c,vec3(.30,.27,.38),win*step(.94,fract(f.x*2.5+.03)));c=mix(c,mix(paint_,vec3(1.),step(.5,fract(f.x*9.))),step(.05,f.x)*step(f.x,.95)*step(.63,f.y)*step(f.y,.71)*step(.4,r2));c=mix(c,paint_*.92,step(.05,f.x)*step(f.x,.95)*step(.74,f.y)*step(f.y,.91));c=mix(c,vec3(1.),step(.2,f.x)*step(f.x,.8)*step(.79,f.y)*step(f.y,.86)*step(.25,h(vec2(floor(f.x*22.),id.x+id.y*3.))));
+          c=mix(c,vec3(.62,.58,.72),step(f.y,.05)+step(.97,f.y)+step(.075,f.y)*step(f.y,.13)*step(.72,fract(f.x*16.)));
+          // The shop windows light the gallery: they shine, and the wall round them is lit from below by them.
+          float sign_=step(.74,f.y)*step(f.y,.91);c*=mix(mix(vec3(.46,.40,.54),vec3(.86,.74,.76),smoothstep(.45,.0,f.y)),vec3(1.06,1.,.94),max(win,sign_*.7));return mix(c,haze,.16+.22*smoothstep(1.2,2.4,t)+.5*smoothstep(-.35,-.95,p.y));}
+        vec2 u=q.xz*.46/q.y;vec3 c=mix(mid,high,smoothstep(1.4,.1,length(u)));float w=n(u*2.1)*.6+n(u*4.7+4.)*.4;c=mix(c,vec3(1.,.93,.96),smoothstep(.5,.66,w)*.7);
+        vec2 k=abs(fract(u*2.2)-.5);c=mix(c,vec3(.97,.97,1.),step(.462,max(k.x,k.y)));c=mix(c,vec3(.90,.91,.97),step(.985,abs(fract(u.x*2.2+u.y*2.2)-.5)*2.));vec2 j=abs(fract(u*.55)-.5);c=mix(c,vec3(1.),step(.475,max(j.x,j.y)));return mix(c,haze,smoothstep(.8,2.4,length(u))*.6);}
       void main(){vec3 q=normalize(d);float y=max(q.y,0.);
+        if(odd>3.5&&night<.5){gl_FragColor=sRGBTransferEOTF(vec4(mix(odd>4.5?mall(q):store(q),haze,veil)*room,1.));
+          #include <colorspace_fragment>
+          return;}
         if(night>.5){gl_FragColor=sRGBTransferEOTF(vec4(dark(q),1.));
           #include <colorspace_fragment>
           return;}
         vec3 c=mix(low,mid,smoothstep(0.,.3,y));c=mix(c,high,smoothstep(.2,.95,y));
         float s=max(dot(q,sun),0.);c+=glow*(pow(s,6.)*.14+pow(s,60.)*.25+smoothstep(.9992,.9996,s));
         vec2 p=q.xz/(y+.16)*vec2(1.1,2.6);float w=n(p*1.3)*.5+n(p*2.9+4.)*.3+n(p*6.1)*.2;
-        c=mix(c,mix(vec3(1.),glow,.35),smoothstep(.52,.86,w)*.42*smoothstep(.05,.3,y)*(1.-cover));c=closed(c,q);
+        c=mix(c,mix(vec3(1.),glow,.35),smoothstep(.52,.86,w)*.42*smoothstep(.05,.3,y)*(1.-cover)*step(odd,1.5));c=closed(c,q);
         vec4 m=texture2D(pano,vec2(atan(q.x,q.z)/6.2831853,clamp(((q.y>0.?fells:1.)*degrees(asin(q.y))-(${LOW}.))/${HIGH - LOW}.,.002,.998)));
-        vec3 rock=m.rgb/max(m.a,.001);rock*=mix(shade,lit,smoothstep(.55,.95,dot(rock,vec3(.33))));
+        vec3 rock=m.rgb/max(m.a,.001);float wood=odd*smoothstep(.46,.28,dot(rock,vec3(.33)));rock*=mix(shade,lit,smoothstep(.55,.95,dot(rock,vec3(.33))));
+        // Made-up worlds have no forests in the valley: bare ground in a colour of its own, with cracks of lava in it where odd is 3.
+        if(odd>.5){wood=max(min(wood,1.),.9*smoothstep(.03,-.05,q.y));rock=mix(rock,soil*(.85+.6*dot(m.rgb,vec3(.33))+.22*n(vec2(atan(q.x,q.z)*14.,q.y*46.))),wood);vec2 v=vec2(atan(q.x,q.z)*9.,q.y*34.);rock+=glow*pow(1.-abs(2.*n(v+2.*n(v*.7))-1.),16.)*smoothstep(.02,-.10,q.y)*step(2.5,odd)*.9;}
         c=mix(c,mix(rock,haze,gone),m.a);c=mix(c,haze,veil);
         // These colours are picked as they should look on screen. Hand them on as light, so the sky matches with motion blur on or off.
         gl_FragColor=sRGBTransferEOTF(vec4(c,1.));
@@ -125,7 +175,8 @@ export function makeFar(gl) {
       }` }));
   dome.renderOrder = 9; /* last, right at the back: only the sky you can see is worked out */ dome.frustumCulled = false; far.add(dome); const u = dome.material.uniforms;
   // `night` is 2 in the far north, `north` says the far hills are low ones.
-  far.air = (a, night, north, sharp) => { u.night.value = +night; u.fells.value = north ? 4.5 : 1; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted) repaint(); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
+  far.dim = v => { u.room.value = v; }; // how light the room is that you are in, in the made-up worlds that are indoors
+  far.look = look; far.air = (a, night, north, sharp) => { u.night.value = +night; u.fells.value = north && !shown ? 4.5 : 1; RICH.pano.value = pano.texture; RICH.fells.value = u.fells.value; RICH.lamps.value = a.night ? 1 : { evening: .8, morning: .3 }[a.time] ?? Math.min(.35, .08 + .3 * a.cover); for (const k in RICH.sky) if (k in a) Array.isArray(a[k]) ? RICH.sky[k].value.set(...a[k]) : RICH.sky[k].value = a[k]; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted || shown) repaint(); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
 }
 
 /* ---------- firs: painted once, then stood up as three crossed cards ---------- */
@@ -147,8 +198,8 @@ function paintFir(seed, laden = 0) { // `laden`: the narrow spruces of the north
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 let bare = null, white = null;
-export function makeFirs(list, parent, cast = true, laden = false) { // list of {x,y,z,k,a}, and `c`, the light that falls on it, at night
-  const kind = () => [3, 11, 29].map(s => yielding(new THREE.MeshBasicMaterial({ map: paintFir(s, laden), alphaTest: .42, side: THREE.DoubleSide, ...LEAFY }))), firs = laden ? white ||= kind() : bare ||= kind();
+export function makeFirs(all, parent, cast = true, laden = false, share = 0) { RICH.grown++; const list = share ? all.filter(t => !leafless(t.x, t.z, share)) : all; if (share) makeAspens(all.filter(t => leafless(t.x, t.z, share)), parent, cast); // list of {x,y,z,k,a}, and `c`, the light that falls on it, at night
+  const kind = () => [3, 11, 29].map(s => yielding(new THREE.MeshBasicMaterial({ map: paintFir(s, laden), alphaTest: .42, side: THREE.DoubleSide, ...LEAFY }))), own_ = () => { const l = kind(); fetchFirs(laden, ts => l.forEach((m, i) => { m.map.dispose(); m.map = ts[i]; })); return l; }, firs = laden ? white ||= own_() : bare ||= own_(); // painted until the scanned ones arrive
   const g = new THREE.BufferGeometry(), p = [], u = [], q = []; [0, 1, 2].forEach(i => { const a = i * Math.PI / 3, x = Math.cos(a) * 2.1, z = Math.sin(a) * 2.1, b = i * 4; p.push(-x, 0, -z, x, 0, z, x, 8.4, z, -x, 8.4, -z); u.push(0, 0, 1, 0, 1, 1, 0, 1); q.push(b, b + 1, b + 2, b, b + 2, b + 3); });
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(q);
   const d = new THREE.Object3D(), tint = new THREE.Color();
@@ -172,18 +223,22 @@ export function snowMaterials() {
   const powder = bump((x, y) => 7 * tile(x, y, 4, 2) + 4.2 * tile(x, y, 9, 7) + 1.7 * tile(x, y, 26, 4) + .6 * tile(x, y, 70, 1), 256, 1, .55);
   const lines = riddenSnow(), mat = (normalMap, k, wild) => {
     const m = new THREE.MeshPhongMaterial({ color: '#ffffff', vertexColors: true, normalMap, normalScale: new THREE.Vector2(k, k), specular: '#2a3444', shininess: 26 });
-    m.onBeforeCompile = s => { s.uniforms.lines = { value: lines }; s.uniforms.wild = { value: wild }; s.uniforms.fine = RICH.fine;
+    m.onBeforeCompile = s => { s.uniforms.lines = { value: lines }; s.uniforms.wild = { value: wild }; s.uniforms.fine = RICH.fine; s.uniforms.town = RICH.town; s.uniforms.trod = slot('trod').relief; s.uniforms.here = slot('trod').here;
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute float soft;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;${HASH}
 float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+1.),f.x),f.y);}`).replace('#include <project_vertex>', '#include <project_vertex>\nvSoft=soft;vSnow=(modelMatrix*vec4(transformed,1.)).xyz;vPatch=vec2(sn(vSnow.xz*vec2(.16,.05)),sn(vSnow.xz*vec2(.4,.16)+7.)); // slow changes, so once a corner is enough');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + SNOW)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 rode=ridden(vSnow.xz);deep_=smoothstep(.42,.85,vSoft);rode*=1.-.93*deep_; // nobody has ridden the deep snow yet
-          diffuseColor.rgb*=1.-rode.z;`)
+          diffuseColor.rgb*=1.-rode.z;
+          // Round the lodges people have walked it all to lumps: the scan of a trodden path, at two sizes, and a little grey.
+          float busy_=town.z>0.?smoothstep(town.z,town.z*.6,length(vSnow.xz-town.xy)+(vPatch.x-.5)*30.)*here*(1.-deep_):0.;vec3 step_=vec3(0.);
+          if(busy_>0.){ busy_*=.55+.45*vPatch.y;vec2 a=vSnow.xz/2.6,b=mat2(.8,.6,-.6,.8)*vSnow.xz/4.3+.37;step_=texture2D(trod,a).xyz*2.-1.004;step_.xy+=(texture2D(trod,b).xy*2.-1.004)*mat2(.8,.6,-.6,.8)*.7;
+            diffuseColor.rgb*=1.-busy_*(.035+.10*clamp(length(step_.xy),0.,1.))*vec3(1.08,1.,.9); }`)
         .replace('#include <normal_fragment_maps>', `vec3 plain_=normal;
           #include <normal_fragment_maps>
-          normal=normalize(mix(normal,plain_,max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),.72*deep_))); // riders flatten the groomer's ridges
-          { vec3 ax=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,az=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;normal=normalize(normal-ax*rode.x-az*rode.y);
+          normal=normalize(mix(normal,plain_,max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),.72*deep_))); if(busy_>0.)normal=normalize(mix(normal,plain_,.75*busy_)); // riders flatten the groomer's ridges
+          { vec3 ax=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,az=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;normal=normalize(normal-ax*rode.x-az*rode.y+(ax*step_.x+az*step_.y)*busy_*.45);
             // The wind leaves deep snow in soft pillows with faint ripples across them.
             if(deep_>0.){ vec3 w=texture2D(normalMap,vSnow.xz*vec2(.13,.21)).xyz*2.-1.;normal=normalize(normal-(ax*w.x*1.05-az*w.y*.6)*deep_); }
             // Up close, strong computers also show the crust: clumps and single grains.
@@ -229,7 +284,7 @@ function riddenSnow() {
   const t = new THREE.DataTexture(new Uint8Array(o.buffer.slice(0)), N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 const HASH = `float sh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}`;
-const SNOW = `uniform sampler2D lines;uniform float wild,fine;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;float worn_,deep_;
+const SNOW = `uniform sampler2D lines,trod;uniform vec3 town;uniform float wild,fine,here;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;float worn_,deep_;
 ${HASH}
 // xy: how the surface tilts, z: how much darker it is. Two sizes of the same picture, one mirrored, so the eye never finds the repeat.
 vec3 ridden(vec2 p){
@@ -316,9 +371,9 @@ export function makeMountain(course, gloom) {
 
   /* forest */
   const stands = []; if(!decor.indoor && !city)for (let a = -40; a < END; a += 80) { const list = []; for (let i = 0; i < 190; i++) { const s = a + R() * 80, side = R() < .5 ? -1 : 1, e = 3.6 + 64 * R() ** 1.7, x = side * (course.half(s) + e);
-      if ((x < 0 && Math.abs(e - 9.5) < 4.5) || s < 14 && s > -14 && e < 16 || s > course.finish - 26 && e < 44 || noise(s / 19, x / 19) < .27) continue; list.push({ x: course.centre(s) + x, y: ground(s, x) - .25, z: s, k: .8 + 1.15 * R() ** 1.3 * (.55 + .45 * ease(e / 14)), a: R() * 3, c: decor.night && glow(s, x) }); } makeFirs(list, all, true, decor.laden); stands.push(list); }
+      if ((x < 0 && Math.abs(e - 9.5) < 4.5) || s < 14 && s > -14 && e < 16 || s > course.finish - 26 && e < 44 || noise(s / 19, x / 19) < .27) continue; list.push({ x: course.centre(s) + x, y: ground(s, x) - .25, z: s, k: .8 + 1.15 * R() ** 1.3 * (.55 + .45 * ease(e / 14)), a: R() * 3, c: decor.night && glow(s, x) }); } makeFirs(list, all, true, decor.laden, RICH.leafless); stands.push(list); }
   if (decor.see) { const list = []; for (let i = 0; i < 900; i++) { const s = course.finish - 40 + R() * (END - course.finish + 36), x = (R() * 2 - 1) * (course.half(s) + 150), e = Math.abs(x) - course.half(s);
-      if (s < course.finish + 116 && e < 48) continue; list.push({ x: course.centre(s) + x, y: ground(s, x) - .25, z: s, k: .9 + 1.1 * R(), a: R() * 3, c: decor.night && glow(s, x) }); } makeFirs(list, all, true, decor.laden); }
+      if (s < course.finish + 116 && e < 48) continue; list.push({ x: course.centre(s) + x, y: ground(s, x) - .25, z: s, k: .9 + 1.1 * R(), a: R() * 3, c: decor.night && glow(s, x) }); } makeFirs(list, all, true, decor.laden, RICH.leafless); }
 
   const box = (w, h, d, m, x, y, z, parent = all) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; parent.add(b); return b; };
   const rod = (r, h, m, x, y, z, parent = all) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 10), m); b.position.set(x, y, z); b.castShadow = true; parent.add(b); return b; };
@@ -367,7 +422,7 @@ export function makeMountain(course, gloom) {
   }
   drawLegs(legs, all); drawFlags(flags, all);
   if (course.walls) drawWalls(course, all, decor.night && glow);
-  if (course.trees) makeFirs(course.trees.map(t => ({ x: course.centre(t.s) + t.x, y: course.height(t.s, t.x) - .25, z: t.s, k: t.k, a: t.a, c: decor.night && glow(t.s, t.x) })), all, true, decor.laden);
+  if (course.trees) makeFirs(course.trees.map(t => ({ x: course.centre(t.s) + t.x, y: course.height(t.s, t.x) - .25, z: t.s, k: t.k, a: t.a, c: decor.night && glow(t.s, t.x) })), all, true, decor.laden, RICH.leafless);
 
   /* resort: start hut, signs, snow guns, fences, finish arch, lodge */
   const house = (g, w, h, d, wall, roof = '#39424f') => { box(w, h, d, wall, 0, h / 2, 0, g); const sh = new THREE.Shape([new THREE.Vector2(-w / 2 - .7, 0), new THREE.Vector2(0, w * .3), new THREE.Vector2(w / 2 + .7, 0)]), r = (t, m, y) => { const e = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: d + 1.4, bevelEnabled: false }), m); e.scale.y = t; e.position.set(0, h + y, -d / 2 - .7); e.castShadow = true; g.add(e); }; r(1, M(roof), 0); r(1.02, snowCap, .22); };

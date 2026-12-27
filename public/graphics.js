@@ -3,14 +3,14 @@
    a TV with four times the pixels or a screen shared over the air all end up on a step that runs smoothly. */
 export const STEPS=[
   // Pixels cost the most: on an M3 MacBook, High at 1.8 million takes no longer than the plain picture did at 2.4 million. So each step has a budget.
-  // sharp: most pixels per point of the screen. most: most pixels in all. shade: shadow picture size, and how far out it reaches in metres. rich: soft contact shadows, glare and fine snow. firs: how far out the trees are solid.
-  {name:'Lightest',sharp:.75,most:9e5,shade:0,reach:24,rich:0,firs:0},
-  {name:'Light',sharp:1,most:14e5,shade:0,reach:24,rich:0,firs:0},
-  {name:'Medium',sharp:1,most:16e5,shade:1024,reach:24,rich:0,firs:0},
-  {name:'Standard',sharp:1.75,most:21e5,shade:1024,reach:24,rich:0,firs:0},
-  {name:'High',sharp:1.75,most:18e5,shade:2048,reach:44,rich:1,firs:42},
-  {name:'Very high',sharp:2,most:3e6,shade:2048,reach:44,rich:1,firs:55},
-  {name:'Full',sharp:2,most:5e6,shade:4096,reach:80,rich:2,firs:75}
+  // sharp: most pixels per point of the screen. most: most pixels in all. shade: shadow picture size, and how far out it reaches in metres. rich: soft contact shadows, glare and fine snow. firs: how far out the trees are solid. grass: how far out grass and bushes grow, and how many at most.
+  {name:'Lightest',sharp:.75,most:9e5,shade:0,reach:24,rich:0,firs:0,grass:[0,1]},
+  {name:'Light',sharp:1,most:14e5,shade:0,reach:24,rich:0,firs:0,grass:[18,80]},
+  {name:'Medium',sharp:1,most:16e5,shade:1024,reach:24,rich:0,firs:0,grass:[24,140]},
+  {name:'Standard',sharp:1.75,most:21e5,shade:1024,reach:24,rich:0,firs:0,grass:[30,220]},
+  {name:'High',sharp:1.75,most:18e5,shade:2048,reach:44,rich:1,firs:16,grass:[42,420]},
+  {name:'Very high',sharp:2,most:3e6,shade:2048,reach:44,rich:1,firs:20,grass:[52,650]},
+  {name:'Full',sharp:2,most:5e6,shade:4096,reach:80,rich:2,firs:26,grass:[64,900]}
 ];
 export const PLAIN=3, TOP=STEPS.length-1;
 // What a player can pick in the menu. Each is a floor and a ceiling for the steps.

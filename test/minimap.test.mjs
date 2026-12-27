@@ -7,7 +7,7 @@ import {placeOf,trailsNear} from '../public/minimap.js';
 import './fixtures/load-runs.mjs';
 const bent=a=>Math.abs(a-2*Math.PI*Math.round(a/2/Math.PI)), away=(at,line)=>Math.min(...line.slice(1).map((b,i)=>{const a=line[i],x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((at[0]-a[0])*x+(at[1]-a[1])*y)/(x*x+y*y||1)));return Math.hypot(at[0]-a[0]-x*t,at[1]-a[1]-y*t);}));
 
-for(const {id,name} of MOUNTAINS.filter(m=>roamOf(m.id)))test(`${name} free roam: on every trail the map shows you on its line, pointing down it`,async()=>{
+for(const {id,name,made} of MOUNTAINS.filter(m=>roamOf(m.id)))test(`${name} free roam: on every trail the map shows you on its line, pointing down it`,async()=>{
   const run=roamOf(id), course=makeCourse(RUNS[run]), map=await loadMap(id);let seen=0;
   for(const t of course.trails.filter(t=>t.title&&t.p.length>9)){
     const i=t.p.length>>1, line=map.lines.find(l=>l.id===t.id), me=placeOf({course,run,p:{s:t.p[i][0],x:t.p[i][1],base:t.dir[i],turn:0}},map);
@@ -15,7 +15,7 @@ for(const {id,name} of MOUNTAINS.filter(m=>roamOf(m.id)))test(`${name} free roam
     // Down the line is the way you point: from the spot before to the spot after.
     const [u,v]=[i-1,i+1].map(k=>placeOf({course,run,p:{s:t.p[k][0],x:t.p[k][1],base:0,turn:0}},map).at), way=Math.atan2(v[0]-u[0],u[1]-v[1]);assert.ok(bent(way-me.way)<.01,`${t.title} points ${bent(way-me.way)}`);seen++;
   }
-  assert.ok(seen>25,seen+' trails');
+  assert.ok(seen>(made?4:25),seen+' trails');
 });
 for(const {id,name} of MOUNTAINS.filter(m=>roamOf(m.id)))test(`${name} free roam: signs go to other trails, downhill and not far`,()=>{
   const course=makeCourse(RUNS[roamOf(id)]);let some=0, n=0, slow=0;

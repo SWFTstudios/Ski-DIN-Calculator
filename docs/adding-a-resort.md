@@ -61,3 +61,11 @@ trunks, stumps and park rails (`jibs` in `public/roam.js`). Nothing needs to be 
 features, and always in the same places. `JIBS` in `public/course.js` has the pieces for a hand-laid run: `ledge`, `gap`, `jam`, `log` and `stump`.
 The Jib Line uses all of them, with trees inside the run set by `groves`. `public/jibs.js` draws them, with an orange flag on each side.
 `test/jibs.test.mjs` rides them.
+
+## Barrels, kinks and bends
+`JIBS` also has `barrel` (any thickness), `kinks` (down-flat-down in metres), `sag`, `wave` and `bow`. A rail bends sideways with `curve:[[metres, degrees to the left], ...]`,
+and `CURVES` has the usual ones: `c`, `s` and `elbow`. Such a rail has `f.side(d)`, metres left of its straight line, and `f.slant(d)`, the way it points; straight rails have neither.
+The Steel Yard has every shape. In a resort's own file, 'Long tube', 'Down-flat-down' and 'Flat rail' get another thickness, length or bend by themselves (`vary` in `public/course.js`).
+Sizes that are published: tubes of 6 cm, boxes 20 and 40 cm wide, 3 m modules, rails up to 18 m
+([Vertical Technik](https://pdf.archiexpo.com/pdf/vertical-technik-ag/snowtoys/63622-67814.html)), snowmaking pipe 30 cm thick and 6 m long, tubes up to 12 m
+([SAM](https://www.saminfo.com/page/what-s-in-your-park-2016)). No maker publishes how far a C, an S or a rainbow bends, so those are ours. `test/shapes.test.mjs` rides them.
