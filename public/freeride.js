@@ -56,7 +56,7 @@ function lineUp(f,p){if(f.way===undefined)return;const by=wrap(f.way-p.base,2*Ma
 export function spawn(course,s=0,x=0){
   return {level:'advanced',board:false,goofy:false,kg:84,tall:1,flick:false,gripTimer:0,approach:null,flex:.26,reach:0,airTime:0,sway:0,arm:.35,
     s,x,y:course?course.height(s,x):0,v:0,vy:0,turn:0,rate:0,grade:0,load:1,lie:0,going:false,heading:0,yaw:0,pitch:0,spin:0,flip:0,
-    surface:'snow',rail:null,slideTime:0,centerTime:0,review:null,reviewTime:0,settleYaw:0,pressure:0,padPressure:0,pressV:0,sitBack:0,pressTime:0,loaded:0,
+    surface:'snow',rail:null,slideTime:0,centerTime:0,slid:0,review:null,reviewTime:0,settleYaw:0,pressure:0,padPressure:0,pressV:0,sitBack:0,pressTime:0,loaded:0,
     pivotTurn:0,pivotRate:0,railFlight:null,float:false,drop:0,dropV:0,pedal:0,pedalV:0,shoulders:0,...FRESH,kick:0,steeled:0,stand:0,footL:.5,footR:.5,ball:0,setting:false,swap:null,...STEEL,buzz:0,ripple:0,shock:0,
     soft:0,sink:0,sinkV:0,stopping:'',slash:0,plow:0,slashSide:1,check:0,pullTime:0,pullMost:0,
     touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
@@ -294,6 +294,7 @@ export const stopAngle=(p,board=p.board)=>p.surface==='air'||p.rail||p.foot?0:bo
 // direction of travel on release. Popping carries the angular momentum away.
 function finishButter(p,popping){
   if(p.loaded){
+    p.hold={end:p.loaded,time:p.pressTime}; // for anyone timing presses
     const turns=Math.round(p.pivotTurn/pi), name=(p.loaded>0?'Nose':'Tail')+' butter'+(turns?' '+Math.abs(turns)*180+'°':'');
     const pts=60+Math.round(Math.min(2,p.pressTime)*45)+Math.abs(turns)*150;
     if(popping){p.chain.push(name);p.bank+=pts;}
@@ -744,7 +745,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
   const st=p.stats;
   if(!rail){st.air=Math.max(st.air,p.airTime);if(p.takeoff)st.drop=Math.max(st.drop,course.open?Math.hypot(p.s-p.takeoff.s,p.x-p.takeoff.x):p.s-p.takeoff.s);}
   if(rail){
-    if(!p.fromRail){p.slideTime=0;p.centerTime=0;}
+    if(!p.fromRail)p.slideTime=p.centerTime=p.slid=0;
     p.reviewTime=0;
   }else if(p.fromRail||p.airTime>.35){
     p.review={center:p.fromRail&&p.slideTime>0?Math.round(100*p.centerTime/p.slideTime):null,
@@ -821,7 +822,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
       }
       if(p.grabbed)p.chain.push(p.grabbed);
       const score=Math.round(p.bank)+turned+airScore;
-      if(p.chain.length||p.airTime>.55)p.feat={kind:p.fromRail?'rail':'air',name:p.chain.join(' · '),score,spun,flips:Math.abs(flips),grab:p.grabbed||'',air:p.fromRail?0:p.airTime,off:Math.abs(error)*deg,centre:p.fromRail?p.review?.center??null:null,pipe:!!tube};
+      if(p.chain.length||p.airTime>.55)p.feat={kind:p.fromRail?'rail':'air',name:p.chain.join(' · '),score,spun,flips:Math.abs(flips),grab:p.grabbed||'',air:p.fromRail?0:p.airTime,off:Math.abs(error)*deg,centre:p.fromRail?p.review?.center??null:null,slid:p.fromRail?p.slid:0,pipe:!!tube};
       if(p.chain.length){
         const name=p.chain.join(' · ');
         p.points+=score;st.tricks++;if(score>st.best){st.best=score;st.bestName=name;}
@@ -976,7 +977,7 @@ const THROW={beginner:.9,intermediate:1.7,advanced:2.2}; // how hard a swap want
 function balance(p,dt){
   const f=p.rail||p.railFlight.rail, [grow,damp,shake]=WOBBLE[p.level]||WOBBLE.beginner, thin=f.w>1.4?.35:f.w>.4?.8:1.15;
   if(p.rail){
-    p.slideTime+=dt;
+    p.slideTime+=dt;p.slid+=p.v*dt;
     if(Math.abs(p.tip)<.3)p.centerTime+=dt;
   }
   p.wob+=dt;
