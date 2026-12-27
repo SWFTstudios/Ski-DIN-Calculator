@@ -8,9 +8,9 @@ try{if(JSON.parse(localStorage.getItem('laps-v1'))?.ready)document.querySelector
 
 const guide=$('guide');$('how').onclick=()=>guide.showModal();$('shut').onclick=()=>guide.close();guide.onclick=e=>{if(e.target===guide)guide.close();};
 
-/* The crew film plays only while you can see it. */
-const crew=$('crewFilm');
-if(!still)new IntersectionObserver(([e])=>{if(!e.isIntersecting)return crew.pause();if(!crew.src)crew.src='/media/crew-2.mp4';crew.play().catch(()=>{});},{threshold:.15}).observe(crew);
+/* The films play only while you can see them. A tall screen gets the upright one. */
+const upright=matchMedia('(max-width:760px),(max-aspect-ratio:1/1)').matches;
+if(!still)for(const [id,file] of [['nightsFilm',upright?'nights-tall':'nights-wide'],['crewFilm','crew-2']]){const v=$(id);new IntersectionObserver(([e])=>{if(!e.isIntersecting)return v.pause();if(!v.src)v.src=`/media/${file}.mp4`;v.play().catch(()=>{});},{threshold:.15}).observe(v);}
 
 /* The lesson. Each trick is one tall picture of 24 moments, loaded when it's first wanted. */
 const rider=$('rider'), g=rider.getContext('2d'), moment=$('moment'), steps=$('steps'), N=24, sheets={};
