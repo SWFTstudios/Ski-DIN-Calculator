@@ -65,3 +65,7 @@ These go on in Free Ride as well as in the story, but never in lessons, split sc
 - The ride records `p.hold={end,time}` for every press on snow and `p.feat.slid` in metres for every slide.
 
 Tests: `test/calls.test.mjs`.
+
+## Keeping progress
+- The account swaps the rider's data for a new copy when it answers (`apply` in `hub.js`). `load()` in `storyui.js` and `swap()` in `callsui.js` move the career and the phone into that copy. Anything new that holds on to a piece of `S` has to do the same.
+- `sessionStorage` remembers that you are in the story, so a page that loads again puts you back in it. Leaving the story clears it.
