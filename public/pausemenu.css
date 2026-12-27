@@ -100,3 +100,4 @@
 @media(prefers-reduced-motion:reduce){.pauseMenu *{animation:none!important;transition:none!important}.flakes{display:none}}
 :root body #sheet .pauseMenu .menuPage input:is(:not([type]),[type=text],[type=search],[type=number]){background:rgb(var(--shade));border-color:#ffffff4d}
 @media not ((min-width:900px) and (min-height:561px)){:root body #sheet .menuSide{border-radius:0}}
+:root body #sheet .menuPic img{border-radius:0}
