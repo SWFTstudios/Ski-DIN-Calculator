@@ -10,7 +10,13 @@ def soften(r,times=60):
     A=S.coo_matrix((np.ones(2*len(a)),(np.r_[a,b],np.r_[b,a])),(n,n)).tocsr(); A.data[:]=1; A=S.diags(1/np.maximum(A.sum(1).A1 if hasattr(A.sum(1),'A1') else np.asarray(A.sum(1)).ravel(),1))@A
     W=r['W'].copy(); arm=W[:,6:10].sum(1); near=4*arm*(1-arm); X=W.copy()
     for _ in range(times): X=.5*X+.5*(A@X); near=np.maximum(near,.5*near+.5*(A@near))
-    k=np.clip(near*1.6,0,1)[:,None]; W=W*(1-k)+X*k; o=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,o,1); w/=w.sum(1,keepdims=True); W=G.full(o,w)
+    k=np.clip(near*1.6,0,1)[:,None]; W=W*(1-k)+X*k
+    if r['P'].get('neck')=='cowl' or r['P'].get('bag'): # the two walls of an open hood lie a finger apart: both follow the same bones, or the lining comes out through the outside when an arm moves
+        from scipy.spatial import cKDTree
+        v=r['v']; d,out,*_=G.sack(*v.T,r['P']); g=G.ease(.02,.006,np.abs(d))*G.ease(.03,.0,v[:,2])*(v[:,1]>G.TOR-.16); K=cKDTree(v).sparse_distance_matrix(cKDTree(v),.05,output_type='coo_matrix').tocsr(); K.data=np.exp(-(K.data/.022)**2); K=K+S.identity(n); K=S.diags(1/np.asarray(K.sum(1)).ravel())@K
+        for _ in range(6): g=np.maximum(g,.85*(A@g))
+        W=W*(1-g[:,None])+(K@W)*g[:,None]
+    o=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,o,1); w/=w.sum(1,keepdims=True); W=G.full(o,w)
     def undo(p,m): M=np.einsum('nb,bij->nij',W,m); return np.einsum('nij,nj->ni',np.linalg.inv(M),np.c_[p,np.ones(n)])[:,:3]
     r=dict(r); r.update(W=W,o=o,w=w,rest=undo(r['stand'],r['m'][0]),bent=undo(r['deep'],r['m'][1])); return r
 def pack(r,kind,P,ao,ao2,uv,hidden=None):
@@ -89,7 +95,8 @@ def write(name,parts,kind,P):
 def picture(name,out,det,size):
     # four grey pictures in one file: the slope of the cloth sideways and upward, how shaded it is, and the ink (dark seams, bright trim)
     from PIL import Image
-    n=out['n_'+det]; t=[n[...,0],n[...,1],out['ao'],out['ink_'+det]]; t=[np.asarray(Image.fromarray(a[::-1]).resize((size,size),Image.LANCZOS)) for a in t]
+    n=out['n_'+det]; ao=out['ao']/255; ao=(255*np.where(ao<.7,ao+.5*(1-ao/.7)**2,ao)).astype(np.uint8)   # cloth that lay pressed under the hood at the cutting table is only dim, since it opens up when the rider moves
+    t=[n[...,0],n[...,1],ao,out['ink_'+det]]; t=[np.asarray(Image.fromarray(a[::-1]).resize((size,size),Image.LANCZOS)) for a in t]
     Image.fromarray(np.block([[t[0],t[1]],[t[2],t[3]]])).convert('RGB').save(f'out/{det}.webp',quality=82,method=6); print(det,os.path.getsize(f'out/{det}.webp')//1024,'KB',flush=True)
 def finish(low,top,names,size=1536):
     r=D.pickle.load(open(f'out/{low}-{top}.pkl','rb')); m=r['mats']
