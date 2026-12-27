@@ -332,7 +332,7 @@ function drawTricks(){
   $('upnext').innerHTML=any?'':`<button data-open="${focus.id}"><small>${st(focus.id)===1?'CONTINUE':'3D BREAKDOWN'}</small><strong>${focus.name}</strong><span>Watch ${chapters(focus).length} steps →</span>
   <svg viewBox="0 0 180 130" aria-hidden="true"><circle cx="120" cy="42" r="28" fill="#f2b84b"/><path fill="#8d9aa2" d="M0 130 86 22l42 48 24-28 40 39v55Z"/><path fill="#f1f3f4" d="M86 22 65 70l24-13 27 33-14-32 27 15ZM149 47l-9 31 17-8 30 28Z"/><path fill="#2c3439" d="M0 130 81 70l25 30 33-19 42 23v27Z"/><path d="M20 130 Q140 113 78 103T87 79" stroke="white" stroke-width="3" stroke-dasharray="5 4" fill="none"/><path d="M85 80V51l25 7-25 8" fill="#c62a1c" stroke="#c62a1c" stroke-width="3"/></svg></button>`;
   $('count').innerHTML=`<b>${ts.length} trick${ts.length===1?'':'s'}</b>${any?'':` <span>${landed} landed</span>`}`;
-  $('academyCard').innerHTML=any?'':SCHOOL.card();
+  $('academyCard').innerHTML=any?'':SCHOOL.card();$('tipAid').textContent=AID;
   $('sort').value=f.sort;
   $('list').innerHTML=FIND.group(ts,f.sort).map(([h,g])=>(h?`<h2>${h} <small>${g.length}</small></h2>`:'')+g.map(row).join('')).join('')||'<p>No tricks match. Try fewer words, or clear the filters.</p>';
 }
@@ -340,7 +340,7 @@ function drawTricks(){
 let COACH=null, STILLS=null, stillFrame=0, coachPhase='', coachPart='', coachMoments=[];
 // The lesson with the motion library's 3D rider (teach.js). Until it has loaded, and for the few tricks the game can't ride, the page shows the older demo.
 let TEACH=null;
-import('./teach.js').then(m=>{TEACH=m.makeTeach({world:()=>W,school:SCHOOL,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});if(view==='trick'){drawTrick();if(W)teach(location.hash.startsWith('#pov-'));}}).catch(e=>console.warn(e));
+import('./teach.js').then(m=>{TEACH=m.makeTeach({world:()=>W,school:SCHOOL,thoughts:t=>chapters(t),care:t=>HOWTO.care(t),calm:matchMedia('(prefers-reduced-motion:reduce)').matches});if(view==='trick'){drawTrick();if(W)teach(location.hash.startsWith('#pov-'));}}).catch(e=>console.warn(e));
 const taught=()=>!!TEACH?.can(byId[trickId]);
 // Shows or puts away the lesson on the stage, with the demo's own buttons the other way round.
 function teach(goggles){
@@ -488,7 +488,10 @@ function guide(on,w,h){
   const t=show?mini.trail:null, key=t?t.level+t.title:'';if(key!==trailKey){trailKey=key;drawName();}document.body.classList.toggle('mapped',!$('miniMap').hidden);
 }
 // The line over your status: the trail you are on, or who is riding what where there is no trail map.
-function drawName(){const t=trailKey&&mini?.trail, el=$('riderName');el.innerHTML=t?`${t.level?'<i></i>':''}<em>${esc(t.title)}</em>`:esc((S.name||'Free ride')+' / '+(S.sport==='board'?'Board':'Ski'));el.dataset.level=t?t.level:'';el.classList.toggle('onTrail',!!t);}
+// The line over "Press W to start" says who you ride with, also when a friend joins or the group ends.
+let modeShown='';setInterval(()=>{if(view!=='ride'||!W)return;const m=modeNow().id;if(m!==modeShown){modeShown=m;drawName();}},900);
+const modeNow=()=>PLAYMODE.modeOf({split:PARTY.on,code:ONLINE.code,lobby:ONLINE.lobby,joined:ONLINE.joined,others:ONLINE.others,lesson:SCHOOL.busy,contest:CONTEST?.on,story:STORY?.on});
+function drawName(){const t=trailKey&&mini?.trail, el=$('riderName');el.innerHTML=t?`${t.level?'<i></i>':''}<em>${esc(t.title)}</em>`:esc(modeNow().name+' · '+(S.sport==='board'?'Snowboard':'Ski'));el.dataset.level=t?t.level:'';el.classList.toggle('onTrail',!!t);}
 $('miniMap').onclick=()=>{PICK?.here();rideOptions('mountain');};
 /* Buttons for your skis or board, there whenever you stand still: off, on, pick up, put down. */
 let HANG=null; // things to do at the base: hangui.js
@@ -882,7 +885,7 @@ const DOORS={
   friends:['Friends','Ride together or split the screen',['online','ghosts','riders','party','match']],
   film:['Film','Your runs, replays and films',['record','film']],
   rider:['Rider','Skis or board, stance and colors',['rider','colors']],
-  learn:['Learn','Lessons and how to play',['academy','help']],
+  learn:['Learn','Lessons and how to play the game',['academy','help']],
   controls:['Controls','Keys, controller, phone',['keyboard','controls','controller','phone','rumble']],
   settings:['Settings','Sound, camera and picture',['sound','camera','graphics','speed','language','screen','landing']]
 };
@@ -901,16 +904,20 @@ function rideOptions(first=''){
   openSheet(`<div class="pauseMenu" style="--shade:${light()}"><canvas class="flakes" aria-hidden="true"></canvas>
     <div class="menuHome" tabindex="-1"><header><p class="held"><i aria-hidden="true"></i>Paused${place?' · '+esc(place):''}</p><h2>${esc(place&&name.startsWith(place+' · ')?name.slice(place.length+3):name)}</h2>${sofar?`<p class="sofar">${esc(sofar)}</p>`:''}</header>
       <button data-shut class="main">Keep riding</button>
+      <section class="modes" aria-label="Who you are playing with"></section>
       <div class="extras">${PARTY.on?'':'<button id="lookOn">Look around</button>'}<button id="goTop">${CONTEST?.on?'Start over':'Restart run'}</button></div>
       <nav aria-label="Menu">${doors.map((d,i)=>DECK.card(d,i-(doors.length-1)/2,{title:DOORS[d][0],line:DOORS[d][1],note:lately(d),hill:hillPic},esc)).join('')}</nav>
-      <div class="elsewhere"><a href="#tricks" data-leave>Tricks</a><a href="#gear" data-leave>Gear</a><a href="#me" data-leave>Me</a></div></div>
+      <div class="elsewhere"><a href="#tricks" data-leave class="forReal"><b>Trick tips</b><small>For real life</small></a><a href="#gear" data-leave>Gear</a><a href="#me" data-leave>Me</a></div></div>
     <section class="menuSide" aria-labelledby="menuTitle"><div class="menuPic" aria-hidden="true"></div><div class="menuHead"><button id="menuBack" aria-label="Back to the menu">‹</button><div><h2 id="menuTitle"></h2><p id="menuLine"></p></div></div><div class="menuTabs" role="group" aria-label="Pages"></div><div class="menuPage" id="menuPage" tabindex="-1"></div></section>
     <div class="lookBar"><button id="lookBack">Back</button><button id="lookShot" class="main">Take a photo</button><small></small></div></div>`);
   const root=sheet.firstElementChild, page=$('menuPage'), tabs=root.querySelector('.menuTabs');
   const dress=()=>page.querySelectorAll('.events [data-event]').forEach(b=>{const e=CONTEST?.find(b.dataset.event);b.classList.add('held-at');b.insertAdjacentHTML('afterbegin',`<img src="${DECK.placeOf(e?.run,e&&COURSE.mountainOf(e.run))}" alt="" loading="lazy" decoding="async">`);});
   const fill=()=>{root.style.setProperty('--shade',light());page.innerHTML=MENU[menuPage].html();page.onclick=null;dress();MENU[menuPage].wire?.(page,()=>{const at=page.scrollTop;fill();page.scrollTop=at;},change);};
   // Leave the rider in view, in the room the words, the cards and the page leave free. A lit card can send the camera somewhere (VIEWS in pausedeck.js).
-  let look={};
+  let look={}, leaving=false, modeWas='';
+  // Who you are playing with. It changes while the menu is open: a friend joins, or the signal goes.
+  const modes=()=>{const el=root.querySelector('.modes'), html=PLAYMODE.strip(modeNow(),{leaving,fixed:SCHOOL.busy});if(html===modeWas)return;const had=el.contains(document.activeElement)&&document.activeElement.dataset.mode;modeWas=el.innerHTML=html;if(had)(el.querySelector(`[data-mode="${had}"]`)||el.querySelector('button'))?.focus({preventScroll:true});};
+  modes();const modeTick=setInterval(()=>root.isConnected?modes():clearInterval(modeTick),700);
   const frame=()=>{
     const tall=innerHeight>innerWidth, on=root.classList, H=innerHeight, V=innerWidth, side=root.querySelector('.menuSide'), deck=root.querySelector('.menuHome nav');
     if(on.contains('looking')){W?.rest({look});return;}
@@ -927,13 +934,18 @@ function rideOptions(first=''){
     root.classList.add('inPage');fill();page.scrollTop=0;deck.light(door);see(door);
   };
   const home=()=>{
-    const door=menuPage&&doorOf(menuPage), looked=root.classList.contains('looking');PICK?.close();CONTROLS.forget();PHONE.hidden();menuPage='';page.innerHTML='';root.classList.remove('inPage','looking');look={};frame();
+    const door=menuPage&&doorOf(menuPage), looked=root.classList.contains('looking');PICK?.close();CONTROLS.forget();PHONE.hidden();menuPage='';page.innerHTML='';root.classList.remove('inPage','looking');look={};leaving=false;modes();frame();
     root.querySelectorAll('[data-door]').forEach(b=>b.removeAttribute('aria-current'));(looked?$('lookOn'):root.querySelector(`[data-door="${door}"]`))?.focus({preventScroll:true});
   };
   const change=async(key,to)=>{const wait=SET[key](to);if(wait?.then){page.setAttribute('aria-busy','true');const ok=await wait;page.removeAttribute('aria-busy');if(!page.isConnected||!menuPage)return;if(!ok){fill();if($('runMsg'))$('runMsg').textContent='Couldn’t load that run. Check your signal and try again.';return;}}const at=page.scrollTop;fill();page.scrollTop=at;page.querySelector(`select[data-set="${key}"],[data-set="${key}"][data-to="${to}"]`)?.focus({preventScroll:true});};
   root.onclick=e=>{
     const b=e.target.closest('button,a');if(!b)return;const d=b.dataset;
-    if(d.door){if(b.getAttribute('aria-current')==='true')return home();open(d.door==='controls'&&padOn?'controller':pagesOf(d.door)[0]);page.focus({preventScroll:true});}
+    if(d.mode){
+      if(d.mode==='solo'){if(PARTY.on){shut();PARTY.leave();}else if(ONLINE.code){leaving=true;modes();}}
+      else if(d.mode==='leave'||d.mode==='stay'){leaving=false;if(d.mode==='leave')ONLINE.leave();modes();drawName();}
+      else{open(d.mode==='split'?'party':'online');page.focus({preventScroll:true});}
+    }
+    else if(d.door){if(b.getAttribute('aria-current')==='true')return home();open(d.door==='controls'&&padOn?'controller':pagesOf(d.door)[0]);page.focus({preventScroll:true});}
     else if(d.page||d.go){open(d.page||d.go);tabs.querySelector('[aria-pressed=true]')?.focus();}
     else if(d.set&&b.getAttribute('aria-pressed')!=='true')change(d.set,d.to);
     else if('leave' in d){goOn=false;shut();}
@@ -992,17 +1004,18 @@ function drawMatch(){
   };
 }
 const clipGrid = cs => cs.length ? `<div class="clips">${cs.map(c => `<button data-clip="${c.id}" class="${c.type.startsWith('image') ? '' : 'vid'}" aria-label="Open ${esc(clipName(c))} clip"${c.removed || CLOUD.find(c.id)?.removed ? ' data-down' : ''}>${c.thumb ? `<img src="${c.thumb}" alt="" loading="lazy">` : ''}<span>${esc(clipName(c))}</span></button>`).join('')}</div>` : '';
+const AID='Use trick tips as an aid on the mountain, to help you land your tricks. They are assistance only and do not replace a professional.';
 function drawTrick() {
   const t = byId[trickId], s = st(t.id), b = Object.keys(TRICKS.builds(t)), after = all.filter(x => x.needs.includes(t.id)), pill = x => `<button data-open="${x.id}">${x.name}${st(x.id) === 2 ? ', landed' : ''}</button>`;
   const steps=chapters(t), refs=references(t), live=taught();
-  $('v-trick').innerHTML = `<div class="brand"><h1>${t.name}</h1><button class="back" data-back>Library</button></div>
+  $('v-trick').innerHTML = `${live?'<p class="tipTag"><b>Trick tip</b> For real life</p>':''}<div class="brand"><h1>${t.name}</h1><button class="back" data-back>All tricks</button></div>
   <small>${LEVELS[t.level]}${live?'':` · ${steps.length} steps`} · 3D simulation${t.level>=4?' · Coach required':''}</small>
   ${live?TEACH.page(t):`<div class="steps"><button data-step="-1">All</button>${steps.map((x,i)=>`<button data-step="${i}" aria-label="${i+1}. ${esc(x.title)}">${i+1}</button>`).join('')}</div>
   <div id="cue" aria-live="polite"></div>
   <div class="row actions"><button id="prev">← Back</button><button id="next" class="main">Next →</button></div>
   <div id="outline">${steps.map((x,i)=>`<button data-step="${i}"><span>0${i+1}</span>${esc(x.title)}<span>↗</span></button>`).join('')}</div>
   <section id="inGame" data-trick="${t.id}" aria-label="In the game">${SCHOOL.howto(t)}</section>`}
-  <h2>On real snow</h2><p>${esc(HOWTO.care(t))}</p>
+  <h2>On real snow</h2><p>${AID}</p><p>${esc(HOWTO.care(t))}</p>
   ${live?'':'<section id="coach" aria-label="Body position"></section>'}
   ${t.note||t.motion.kind==='rail'?`<p class="caution">${t.note|| ('Start on a low, wide park box with a coach. Inspect it first. Avoid street rails.')}</p>`:''}
   <div class="seg wide" role="group" aria-label="Your progress">${STAT.map((l, i) => `<button data-v="${i}" id="s-${i}" aria-pressed="${s === i}">${l}</button>`).join('')}</div>
@@ -1662,4 +1675,3 @@ if ('serviceWorker' in navigator) {
     .catch(()=>{ $('signal').textContent='Online only'; });
 }
 }
-

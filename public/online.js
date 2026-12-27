@@ -115,7 +115,7 @@ const makeOnline = app => {
   }
   function draw(all) {
     drawn = performance.now(); const el = $('crew'); if (!el) return; el.hidden = !code;
-    if (code) { const list = board(true), top = list.slice(0, 4), html = (state === 'in' ? '' : `<em>${state === 'joining' && !tries ? 'Joining…' : 'Reconnecting…'}</em>`) + (state === 'in' && list.length === 1 ? `<em>${lobby ? 'Nobody else yet' : 'Invite friends'}</em>` : list.length > 1 ? top.map(r => `<span style="--c:${colour(r.n || 1)}" class="${r.you ? 'you' : r.away ? 'off' : ''}"><b translate="no">${esc(r.name)}</b><i>${r.points}</i></span>`).join('') + (list.length > 4 ? `<em>+${list.length - 4} more</em>` : '') : ''); if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } }
+    if (code) { const list = board(true), top = list.slice(0, 4), html = '<u>Online</u>' + (state === 'in' ? '' : `<em>${state === 'joining' && !tries ? 'Joining…' : 'Reconnecting…'}</em>`) + (state === 'in' && list.length === 1 ? `<em>${lobby ? 'Nobody else yet' : 'Invite friends'}</em>` : list.length > 1 ? top.map(r => `<span style="--c:${colour(r.n || 1)}" class="${r.you ? 'you' : r.away ? 'off' : ''}"><b translate="no">${esc(r.name)}</b><i>${r.points}</i></span>`).join('') + (list.length > 4 ? `<em>+${list.length - 4} more</em>` : '') : ''); if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } }
     if ($('crewFinish')) $('crewFinish').innerHTML = results();
     if ($('crewPage')) { if (all) { $('crewPage').innerHTML = inside(); wire(); } else if ($('crewList')) { const h = list(); if ($('crewList').dataset.h !== h) { $('crewList').dataset.h = h; $('crewList').innerHTML = h; } } }
   }
@@ -176,7 +176,7 @@ const makeOnline = app => {
     guest(id) { if (!lobby) send({ t: 'guest', id }); },
     // Say one of the ready-made lines. Only its number is sent.
     line(i) { if (state !== 'in' || lobby || performance.now() - lined < 1600) return false; lined = performance.now(); send({ t: 'line', i }); return true; }, get company() { return state === 'in' && !lobby && riders.size; },
-    changed, finish, show, events, board: () => code ? others().map(r => ({ name: r.name, points: r.final?.points ?? r.at?.points ?? 0, colour: colour(r.n) })) : [], draw: () => draw(true), get code() { return code; }, get lobby() { return !!lobby; },
+    changed, finish, show, events, leave: () => quit(), get joined() { return state === 'in'; }, get others() { return riders.size; }, board: () => code ? others().map(r => ({ name: r.name, points: r.final?.points ?? r.at?.points ?? 0, colour: colour(r.n) })) : [], draw: () => draw(true), get code() { return code; }, get lobby() { return !!lobby; },
     menu: { title: 'Ride with friends', note: () => lobby ? 'On the shared mountain' : code ? riders.size ? `${riders.size + 1} riding` : 'Waiting for friends' : 'Off', html, wire }
   };
 };

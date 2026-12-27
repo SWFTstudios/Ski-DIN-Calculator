@@ -135,12 +135,13 @@ export function makeShow(m,skin='dressed',with_=null){
   };
 }
 let tight=null;
-export function frame(show,yaw,tilt,far,drop=0){
+// `at` turns the camera round another spot than the middle of the rider, for a close look at the feet or the hands.
+export function frame(show,yaw,tilt,far,drop=0,at=null){
   const near=close(show.move);if(tight!==near){tight=near;const c=key.shadow.camera, w=near?.55:3.2;Object.assign(c,{left:-w,right:w,top:w,bottom:near?-w:-6});c.updateProjectionMatrix();key.shadow.normalBias=near?.004:.015;} // a face needs sharper shadows than a jump
-  const c=show.centre;heart.value.copy(c);fade.value=Math.max(6.5,far*1.5);
+  const c=at||show.centre;heart.value.copy(show.centre);fade.value=Math.max(6.5,far*1.5);
   cam.position.set(c.x+Math.sin(yaw)*Math.cos(tilt)*far,c.y+Math.sin(tilt)*far,c.z+Math.cos(yaw)*Math.cos(tilt)*far);
   const ground=show.ride.course.height(cam.position.z,cam.position.x)+.25;cam.position.y=Math.max(cam.position.y,ground);cam.lookAt(c.x,c.y-drop,c.z);
-  light(c);
+  light(show.centre);
 }
 function light(c){key.position.set(c.x+3.5,c.y+8,c.z+4.5);key.target.position.copy(c);rim.position.set(c.x-5,c.y+4,c.z-6);rim.target.position.copy(c);}
 export const angleOf=m=>m.view??({rails:.95,takeoffs:1.05,knuckle:1.05,air:.75,grabs:.7,landings:1.05,turns:.55,foot:.85,about:.6,carry:.8,faces:.35})[m.group]??.5, farOf=m=>({rails:4.7,takeoffs:4.8,knuckle:5,air:5.2,grabs:4.4,landings:5,turns:4.8,foot:4.2,about:4,carry:5.2,faces:.92,together:4.8})[m.group]??4.7;
@@ -219,7 +220,7 @@ export function throughGoggles(show,mem,dt,still=false){
   return edge=heavy?0:sighted(show.p,mem,dt,still);
 }
 // Back outside, in the dark studio.
-export function fromOutside(show){if(!outside.visible&&cam.fov===32)return;outside.visible=false;show?.r.inside(false);scene.background.set(INK);bgc.value.set(INK);sky.intensity=1.25;cam.near=.1;cam.far=120;cam.fov=32;cam.updateProjectionMatrix();}
+export function fromOutside(show){cam.clearViewOffset();if(!outside.visible&&cam.fov===32)return;outside.visible=false;show?.r.inside(false);scene.background.set(INK);bgc.value.set(INK);sky.intensity=1.25;cam.near=.1;cam.far=120;cam.fov=32;cam.updateProjectionMatrix();}
 
 /* The ring over the spot to look at, in a picture through the goggles. When the spot is outside the picture, an arrow at the edge says which
    way to turn your eyes. `room` is the share of the height that buttons cover at the bottom. */
