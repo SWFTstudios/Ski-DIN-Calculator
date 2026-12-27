@@ -41,7 +41,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[]}){
         <div class="drop" aria-live="polite"></div><div class="trailList" hidden><input type="search" placeholder="Find a trail" aria-label="Find a trail" autocomplete="off"><button class="tune" aria-expanded="false">Sort and filter</button><div class="narrow" hidden></div><div class="rows"></div></div></div>`:'<div id="trailMap"></div>'}<p class="msg" role="alert"></p></div>`;
     }
     const list=all();
-    return `<div class="places"><p class="ask">Where to?</p><div class="jump">${list.length>1?list.map(s=>`<button data-shelf="${s.id}">${esc(s.title)}</button>`).join(''):''}<button data-narrow aria-expanded="${cardsBy.open}">Sort and filter</button></div><div class="narrow"${cardsBy.open?'':' hidden'}></div><div class="shelves">${shelvesHtml()}</div></div>`;
+    return `<div class="places"><p class="ask">Where to?</p><div class="jump"><button data-narrow aria-expanded="${cardsBy.open}">Sort and filter</button>${list.length>1?list.map(s=>`<button data-shelf="${s.id}">${esc(s.title)}</button>`).join(''):''}</div><div class="narrow"${cardsBy.open?'':' hidden'}></div><div class="shelves">${shelvesHtml()}</div></div>`;
   }
   // The cards that fit what you asked for. A card that opens something else has no size, so it goes when you narrow down.
   function shelvesHtml(){
