@@ -39,9 +39,9 @@ test('A street jam is packed: rows close together, three lines or more in each, 
   for(const who of ['new','all','pro'])for(const style of ['free','real'])for(const seed of [1,2,3]){
     const park=plan({style,who,feel:'street',winter:'mid'},seed), name=`${who} ${style} ${seed}`;assert.ok(decode(encode(park)),name);assert.ok(park.items.length>=80&&park.items.length<=MOST,`${name}: ${park.items.length}`);
     assert.deepEqual(check(park).filter(b=>b.must),[],name);if(style==='real'){const {left}=budget(park,style);assert.ok(left.snow>=0&&left.hours>=0,name);}
-    const end=HILLS.d.finish-60, starts=park.items.map(o=>o.s).sort((a,b)=>a-b);for(let i=1;i<starts.length;i++)if(starts[i]<end)assert.ok(starts[i]-starts[i-1]<=23,`${name}: nothing new for ${starts[i]-starts[i-1]} m`);
+    const end=HILLS.d.finish-60, starts=park.items.map(o=>o.s).sort((a,b)=>a-b);for(let i=1;i<starts.length;i++)if(starts[i]<end)assert.ok(starts[i]-starts[i-1]<=22,`${name}: nothing new for ${starts[i]-starts[i-1]} m`);
     const steel=makeCourse(ownRun(encode(park))).rails, alone=steel.filter(f=>!steel.some(g=>g!==f&&Math.abs(g.x-f.x)<=3.4&&Math.abs(g.x-f.x)>.5&&g.s+g.on<f.s+f.off+2.5&&g.s+g.off>f.s+f.on-2.5));assert.ok(alone.length<steel.length*.3,`${name}: ${alone.length} of ${steel.length} on their own`);
-    assert.equal(park.items.findLast(o=>o.id==='N').size,2,name);
+    assert.equal(park.items.findLast(o=>o.id==='N').size,who==='new'?1:2,name);
   }
   for(const row in ROWS)assert.ok(new Set(ROWS[row].map(([,x])=>x)).size>=3,row);
   assert.equal(plan({feel:'street',help:'none'}).items.length,0);

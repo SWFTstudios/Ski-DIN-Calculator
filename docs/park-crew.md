@@ -27,3 +27,13 @@ The style, the winter and whether the park is open stay on the device. They are 
 
 ## Our own numbers, not from a source
 How much snow and how many hours a hill gets, 1.6 s to get ready, 6% for slow and fast days, 2.5 m clear beside a landing, and the limits on landings: a tip from 2.6 m and a must-fix from 4 m. The game's jumps are flown faster and further than real ones, so 4 m is looser than a real crew would allow. This is a game, not advice for building a real jump.
+
+## Street jams
+The hill "City street" is a closed-off street 26 m wide with barriers. Its pieces are in the group Street, and every other piece works there too.
+
+- Rails, boxes and jibs may stand side by side on any hill, from about 1 m apart. Only a run-in ramp must stay clear of the next one's steel. Hold to a side and pop, and you hop to the neighbour if it is 1 to 3 m away.
+- Street steel has no ramp. A small lip of snow is raked in front of it only where nothing else stands (`lead` in course.js).
+- Stairs stand on the hill by themselves: a ramp up, a deck, and steps down. The handrail is 84 cm high: pop at least 2 m before it.
+- `ROWS` in parkcrew.js are the rows the computer lays out: 12 to 20 m apart, three to six lines side by side, neighbours 1.2 to 3 m apart, staggered short rails for swap after swap, the biggest stairs last. The spacing is our reading of pictures and course drawings of Red Bull and other street contests, not published numbers. No course, name or logo is copied.
+- In the street the crew asks for .25 s between pieces, not 1.6 s, because stringing them together is the point.
+- A park holds 140 pieces. Older copies of the game open at most 48.
