@@ -78,3 +78,13 @@ test('Computer riders tumble for real but keep their gear, and ride on',()=>{
   }
   assert.ok(fell>4);
 });
+
+test('A body has weight: it hits, stays down, digs in and slides to a stop',()=>{
+  for(const board of [false,true]){
+    let top=0,low=9,at=[],first=null;const c=hill(), vy=13*c.pitch(60)/Math.hypot(1,c.pitch(60));
+    const {p}=crash({v:13,hit:9,board,c,how:{vel:[1,-9+vy,13],turn:[2,1,0]},each(p,c,r,t){if(!p.sim||p.rise)return;const m=middle(p.sim.x), up=m[1]-c.height(m[2],m[0]);
+      if(up<.3)first??=t;if(first!==null)top=Math.max(top,up);if(p.v<.3)low=Math.min(low,...[0,1,2,3].map(i=>p.sim.x[i][1]-c.height(p.sim.x[i][2],p.sim.x[i][0])));at.push(p.v);}});
+    assert.ok(first!==null&&first<.6,'down after '+first);assert.ok(top<.75,'bounced to '+top);assert.ok(low<.1,'lies on top of the snow: '+low);
+    assert.ok(p.thuds>=1&&p.thud>.1&&p.thud<=1);assert.ok(at[60]<at[10]*.75,'the snow holds hard at speed');
+  }
+});
