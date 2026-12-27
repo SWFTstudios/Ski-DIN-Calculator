@@ -36,7 +36,7 @@ const SELFIE = (() => {
   const LEAD = { nose: 'crail', rocket: 'crail', melon: 'stale', method: 'stale', mute: 'indy', truck: 'indy' }, REAR = { tail: 'melon', stale: 'melon', crail: 'nose', rocket: 'nose', indy: 'mute', truck: 'mute' };
   const grab = (board, lead, id) => (board ? lead ? LEAD : REAR : TWO)[id] || id;
   // The same, from what is known about someone riding. `p` has pole, poleHand and goofy.
-  const free = (p, id) => p.pole ? grab(p.board, Math.sign(p.poleHand || p.poleTo || 1) === (p.goofy ? -1 : 1), id) : id;
+  const free = (p, id) => p.pole ? grab(p.board, Math.sign(p.poleHand || p.poleTo || 1) === (p.goofy ? -1 : 1), id) : p.boom ? grab(p.board, (p.board && p.goofy ? -1 : 1) === (p.goofy ? -1 : 1), id) : id; // a boombox takes a hand too
 
   /* ---------- framing afterwards ----------
      A key is one framing at one moment of the ride: `t` seconds, yaw (+ turns right), pitch (+ up), roll, field of view along the long side
