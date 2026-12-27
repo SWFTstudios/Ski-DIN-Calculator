@@ -78,10 +78,10 @@ def run(low,top,n=(7000,8800),keys=None):
     for f in range(F): i=min(max(np.searchsorted(ks,f,side='right')-1,0),len(ks)-2); u=(f-ks[i])/(ks[i+1]-ks[i]); mats[f]=keys[i][1]*(1-u)+keys[i+1][1]*u
     mm=mats.copy(); mm[:,:,:3,3]*=M
     for nm,f,P,cut,k in (('low',G.pants_field(PL),PL,G.keep_pants,n[0]),('top',G.top_field(PT),PT,G.keep_top,n[1])):
-        fine=nm=='top' and P['neck'] in ('hood','cowl','collar'); v,q=quad(f,int(k*(1.12 if fine and top!='puffer' else 1)),lambda a:cut(P,a),*([(.0078,.0081,.0075,.0084)] if fine and top!='puffer' else [])); v,edge=smooth_edge(v,q); v0,q0=v,q; v,q=finer(v,q,f); how=finer.how; edge=smooth_edge(v,q,0)[1]; o,w=G.weights(v,nm,P); x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]
+        fine=nm=='top' and P['neck'] in ('hood','cowl','collar'); v,q=quad(f,int(k*(1.12 if fine and top not in ('puffer','vest') else 1)),lambda a:cut(P,a),*([(.0078,.0081,.0075,.0084)] if fine and top not in ('puffer','vest') else [])); v,edge=smooth_edge(v,q); v0,q0=v,q; v,q=finer(v,q,f); how=finer.how; edge=smooth_edge(v,q,0)[1]; o,w=G.weights(v,nm,P); x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]
         if nm=='low': pin=np.where(y>.04,1.,0)
         else:
-            pin=np.where((G.fore.on(x,y)>.93)&(x>.2)&('ends' not in P),1.,0)
+            pin=np.where((G.fore.on(x,y)>.93)&(x>.2)&('ends' not in P)&('hole' not in P),1.,0)
             if P['hood']: h,e=G.hooded(x,y,z,P); pin=np.maximum(pin,np.where((e>-.03)&(y>G.HEAD[1]+.03),.5,np.where((e>-.03)&(y>G.TOR+.02),.2,np.where(y>G.TOR+.03,.03,0))))
             elif P['neck']=='cowl' or P.get('bag'): lie=np.abs(G.sack(v[:,0],y,z,P)[0])<.006; pin=np.maximum(pin,np.where(lie,.04+.5*G.ease(-.035,-.07,z)+.26*G.ease(.02,.05,z),0)*(y>G.TOR-.13)); pin=np.maximum(pin,np.where((P['neck']!='cowl')&(G.stand(x,y,z,P)[0]<.004)&(y>G.TOR-.02),np.where(y>G.TOR+.012,.55,np.where(z>0,.3,.16)),0))
             else: pin=np.maximum(pin,np.where(G.neck_field(x,y,z,P)<.004,np.where(y>G.TOR+.012,.55,np.where(z>0,.3,.16)),0)*(y>G.TOR-.02))
@@ -99,7 +99,7 @@ def run(low,top,n=(7000,8800),keys=None):
     print(low,top,N,'mesh',round(t1-t0,1),'sim',round(time.time()-t1,1),flush=True); res={}
     for p,o in zip(parts,off):
         r={k:p[k] for k in 'v q o w W edge P q0 n0 how'.split()}; qq=[tuple(a) for a in p['q']]
-        for k,nm,f in ((0,'stand',F1),(1,'deep',F2)): a=out[k,o:o+len(p['v'])]/M; r[nm]=even(a.astype(float),p['q'],p['P'].get('iron',0),keep(p['v'],p['P'])); r['n_'+nm]=G.normals(r[nm],qq); r['bad_'+nm]=int((~np.isfinite(a)).sum()); r[nm]=r[nm]+(r['n_'+nm]*puff(p['v'],p['P'])[:,None] if top=='puffer' and p['nm']=='top' else 0); r['n_'+nm]=G.normals(r[nm],qq)
+        for k,nm,f in ((0,'stand',F1),(1,'deep',F2)): a=out[k,o:o+len(p['v'])]/M; r[nm]=even(a.astype(float),p['q'],p['P'].get('iron',0),keep(p['v'],p['P'])); r['n_'+nm]=G.normals(r[nm],qq); r['bad_'+nm]=int((~np.isfinite(a)).sum()); r[nm]=r[nm]+(r['n_'+nm]*puff(p['v'],p['P'])[:,None] *p['P'].get('puff',1.) if top in ('puffer','vest') and p['nm']=='top' else 0); r['n_'+nm]=G.normals(r[nm],qq)
         r['rest']=G.unlbs(r['stand'],r['W'],mats[F1]); r['bent']=G.unlbs(r['deep'],r['W'],mats[F2]); calm(r); res[p['nm']]=r
     res['mats']=(mats[F1],mats[F2]); return res
 def keep(v,P): # a hood that is down is already smooth where it is cut, and ironing would melt its hem and folds
@@ -111,8 +111,9 @@ def even(v,q,times,much=1.):
     return v
 def puff(v,P):
     # down fills the space between stitched lines: fat in the middle of each baffle, pinched at the thread and at every seam
-    x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]; t=G.upper.on(x,y); off=np.abs((x-G.upper.x)*G.upper.dy-(y-G.upper.y)*G.upper.dx); arm=(t>.02)&(off<.09)&(x>G.SH*.9); l=np.where(t<1,t*G.UP,G.UP+G.fore.on(x,y)*G.FO); u=np.where(arm,(l-.02*G.UP)/.054,(y-P['hem']-.022)/.058); k=np.abs(u%1-.5)*2
+    x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]; t=G.upper.on(x,y); off=np.abs((x-G.upper.x)*G.upper.dy-(y-G.upper.y)*G.upper.dx); arm=(t>.02)&(off<.09)&(x>G.SH*.9)&('hole' not in P); l=np.where(t<1,t*G.UP,G.UP+G.fore.on(x,y)*G.FO); u=np.where(arm,(l-.02*G.UP)/.054,(y-P['hem']-.022)/.058); k=np.abs(u%1-.5)*2
     seam=np.where(off<.09,G.ease(.0,.02,np.abs(t-.02)*G.UP),1); front=np.where(z>0,G.ease(.006,.022,x),1); neck=G.ease(G.TOR-.03,G.TOR-.01,y)*(~arm)
+    if 'hole' in P: front=front*G.ease(.0,.03,np.where((off<.09)&(x>.07),(P['hole']-t)*G.UP,1))
     return .019*(np.sqrt(np.clip(1-k**2.2,0,1))*np.minimum(seam,np.where(arm,1,front))-.35)*(1-neck)*np.where(arm,G.ease(1.02,.88,G.fore.on(x,y)),1)
 def calm(r):
     # where bones pull hard against each other the way back is touchy: ease big jumps toward the neighbours
