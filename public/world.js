@@ -18,6 +18,8 @@ import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt,mountainOf} f
 import {spotAt} from './city.js';
 import {begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
 import {atBase,newDay,placeOf,wanted} from './population.js';
+import {vistaOf,ALSO} from './vista.js';
+import {makeWild,shareOf} from './wild.js';
 import {makeCrowdView} from './crowdview.js';
 import {isHerd,makeHerd} from './herd.js';
 import {makeBaseView} from './baseview.js';
@@ -98,7 +100,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   /* The weather and time of day you picked, or the ones a take was recorded in. Lessons are always given on a clear day. */
   let air = cleanAir(weatherNow), reelAir = null, now_ = null, building = false; const sked = () => solo || building ? CLEAR : reelAir || air, darkness = (a, c) => a.time === 'own' ? !!c.decor.night : a.time === 'night';
-  const scenery = c => { const dark = darkness(sked(), c), m = c.open ? makeRoam(c, dark) : makeMountain(c, dark); m.dark = dark; return m; }; let mountain = scenery(course); scene.add(mountain.group);
+  const scenery = c => { RICH.leafless = shareOf(mountainOf(where) || ALSO[rootOf(where)]); const dark = darkness(sked(), c), m = c.open ? makeRoam(c, dark) : makeMountain(c, dark); m.dark = dark; return m; }; let mountain = scenery(course); scene.add(mountain.group);
 
   /* snow spray and soft shadows */
   const PN = 1600, pp = new Float32Array(PN * 3).fill(-99), pv = Array.from({ length: PN }, () => [0, 0, 0, 0]), pgm = new THREE.BufferGeometry(); pgm.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const puff = new THREE.Points(pgm, new THREE.PointsMaterial({ map: flake(), color: '#ffffff', size: .3, transparent: true, opacity: .62, depthWrite: false }));
@@ -175,13 +177,14 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // The floodlit runs are the only dark place. The practice slope and the rider screens keep their daylight.
   let night = 0, aired = ''; const flakes = makeSnowfall(scene), hue = new THREE.Color();
   const wallClock = () => reel ? (reelAir?.at || 0) + reel.t : Date.now() / 1000;
+  far.fresh = () => { aired = ''; }; // the real mountains have arrived: light them
   function sky() {
     const ride = mode === 'ride', a = ride ? sked() : CLEAR, hall = ride && !!mountain.hall, on = ride && mountain.night, key = [a.time, a.sky, on, hall, ride, mountain.see, where].join();
     if (key === aired && a.sky !== 'change') return; const fresh = key !== aired; aired = key; night = on;
     // Daylight on a floodlit trail that nobody has asked to be anything else is still its own night.
     const o = now_ = airAt({ time: on ? 'night' : a.time === 'own' || a.time === 'night' ? ride && course.decor.time || 'day' : a.time, sky: hall ? 'blue' : a.sky }, wallClock(), ride ? mountain.see : 620);
     if (fresh) SUN.set(...o.sun).normalize();
-    scene.userData.night = !!on || o.cover > .5; light.air(o, hall, o.see); far.air(o, on, ride && mountain.north, ride && !on); far.visible = !hall;
+    scene.userData.night = !!on || o.cover > .5; light.air(o, hall, o.see); if (ride) far.look(hall ? null : vistaOf(rootOf(where), mountainOf(where))); far.air(o, on, ride && mountain.north, ride && !on); far.visible = !hall;
     // Powder, spray and tracks are not lit by the lamps, so they get the light of the hour here.
     const k = on ? [.874, .894, .933] : o.time === 'evening' ? [1, .86, .80] : o.time === 'morning' ? [1, .96, .92] : [1, 1, 1], put = (c, v) => c.setRGB(...v, THREE.SRGBColorSpace);
     put(puff.material.color, k); put(track.material.color, on ? [.667, .706, .792] : k); holes.material.color.set(on ? '#3c465e' : '#7688a8'); clouds.colour(on ? '#aeb8cc' : put(hue, k));
@@ -747,7 +750,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(mode==='ride'&&me&&!split.on){const b=breathe(f||running?dt:0,P,me,!firstView());if(lensWet)lensWet.breath=b;}
 
     sky(); snowing(cam, cut ? 0 : real); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead));
-    solid.follow(mountain.group, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].firs : 0); RICH.fine.value = STEPS[step].rich ? 1 : 0;
+    solid.follow(mountain.group, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].firs : 0); wild.follow(course, mountain.ground, mountain.tint, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].grass[0] : 0, STEPS[step].grass[1], clock); RICH.fine.value = STEPS[step].rich ? 1 : 0;
     { const d = me && mode === 'ride' && !firstView() ? me.root.position.distanceTo(cam.position) - .6 : 0; RICH.clear.value = d > 1 && d < 14 ? d : 0; }
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate,open:f?.open??null});
@@ -756,7 +759,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   /* How richly to draw (graphics.js). It starts from what the device looks like it can do, or where it settled last time on this screen, and then
      follows the frame rate. Another screen, or more riders on this one, is a new start. */
-  const ahead = new THREE.Vector3(), solid = makeSolid(scene, SUN), KEPT = 'steez-graphics';
+  const ahead = new THREE.Vector3(), solid = makeSolid(scene, SUN), wild = makeWild(scene), KEPT = 'steez-graphics';
   let choice = CHOICES[graphics] ? graphics : 'auto', step = PLAIN, tuner, place = '', eased = 0, drawnAt = 0, fps = 0;
   const spot = () => [device.gpu, screen.width, screen.height, devicePixelRatio, split.on ? split.count : 1].join('|');
   function tune() {

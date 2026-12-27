@@ -1,12 +1,13 @@
-"""Makes the pictures public/scans.js loads, out of the scans fetch.py brings: python make.py [surfaces] [rooms] [firs]
+"""Makes the pictures public/scans.js loads, out of the scans fetch.py brings: python make.py [surfaces] [rooms] [firs] [wild]
   scans.webp    colour of each surface as a share of its own average, so the game can paint it any colour. Middle grey is the average.
   relief.webp   the same surfaces in grey, side by side: tilt sideways, tilt up, roughness.
   rooms.webp    real rooms, all the way round, from 45 degrees below to 45 above, for what you see through a window.
-  firs.webp     six firs (firs.py), and bough.webp one bough. Those two take about a minute and need `pip install bpy`."""
+  firs.webp     six firs (firs.py), and bough.webp one bough. Those two take about a minute and need `pip install bpy`.
+  aspens.webp   three bare aspens, and grass.webp two bushes and two tufts of dry grass (wild.py, no scans in them)."""
 import json, os, subprocess, sys, tempfile, numpy as np
 from PIL import Image
 here = os.path.dirname(os.path.abspath(__file__)); o = json.load(open(os.path.join(here, 'scans.json'))); N = 512
-src = lambda f: os.path.join(here, 'scans', f); pub = lambda f: os.path.join(here, '../../public', f); want = sys.argv[1:] or ['surfaces', 'rooms', 'firs']
+src = lambda f: os.path.join(here, 'scans', f); pub = lambda f: os.path.join(here, '../../public', f); want = sys.argv[1:] or ['surfaces', 'rooms', 'firs', 'wild']
 def save(a, f, q, **k): im = a if isinstance(a, Image.Image) else Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); im.save(pub(f), quality=q, method=6, **k); print(f, im.size, os.path.getsize(pub(f)) // 1024, 'KB')
 def surfaces():
     colour, relief = [], []
@@ -31,4 +32,12 @@ def firs():
         def cut(k, size):  # behind the needles the picture stays dark green, so no bright rim shows round them from far away
             a = np.asarray(Image.open(os.path.join(t, f'{k}.png')).convert('RGBA').resize(size, Image.LANCZOS)).astype(np.float32); m = a[..., 3:] / 255; a[..., :3] = a[..., :3] * np.minimum(1, m * 2) + np.array([20, 34, 30]) * (1 - np.minimum(1, m * 2)); a[..., 3] = np.clip(a[..., 3] * 1.25, 0, 255); return a
         save(np.hstack([cut(k, (320, 640)) for k in range(6)]), 'firs.webp', 60, alpha_quality=70, exact=True); save(cut(6, (320, 320)), 'bough.webp', 66, alpha_quality=80, exact=True)
+def wild():
+    with tempfile.TemporaryDirectory() as t:
+        def cut(k, size):  # a twig is thinner than a dot, so its share of the dot counts for more; behind it lies its own colour, so no rim shows
+            f = os.path.join(t, f'{k}.png'); subprocess.run([sys.executable, os.path.join(here, 'wild.py'), str(k), f], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            a = np.asarray(Image.open(f).convert('RGBA'), np.float32); m = a[..., 3:] / 255; mean = (a[..., :3] * m).sum((0, 1)) / m.sum(); big = np.dstack([a[..., :3] * m, a[..., 3:]]); small = np.dstack([np.asarray(Image.fromarray(big[..., i]).resize(size, Image.BOX)) for i in range(4)])
+            m = small[..., 3:] / 255; small[..., :3] = (small[..., :3] + mean * .02) / (m + .02); small[..., 3] = np.clip(small[..., 3] * (1.5 if k < 3 else 1.3), 0, 255); return small
+        from concurrent.futures import ThreadPoolExecutor; all_ = list(ThreadPoolExecutor(4).map(lambda k: cut(k, (320, 640 if k < 3 else 320)), range(7)))
+        save(np.hstack(all_[:3]), 'aspens.webp', 60, alpha_quality=70, exact=True); save(np.hstack(all_[3:]), 'grass.webp', 62, alpha_quality=70, exact=True)
 for w in want: globals()[w]()
