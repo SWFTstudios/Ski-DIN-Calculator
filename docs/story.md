@@ -17,3 +17,14 @@ Six skills go from 60 to 99: pop, spin, rails, butters, landing and style. They 
 ## When the story is off
 
 The story is on from "Start the story" until the player leaves it. `leave()` in `storyui.js` takes `p.knack` off again. It runs on lessons, split screen, groups, the park builder, any hill that isn't in `HOME`, and any ride picked from the Mountain menu. A new way to start a ride, such as contests, has to call `STORY?.leave()` too, unless the ride belongs to the story.
+
+## Your phone, cash and side challenges
+
+These go on in Free Ride as well as in the story, but never in lessons, split screen, groups or the park builder.
+
+- `public/calls.js`: who texts and calls (`BEATS`), the side challenges (`DARES`) and the phones, with no graphics. A beat has a `when(c)`, and comes once. A text waits, a call rings, and a scene plays only at the bottom of the hill. Beats are at least 40 seconds apart and never come while you move.
+- `public/callsui.js`: the card, the scenes and the two pages in the pause menu.
+- `public/wallet.js`: cash, energy and what you own, kept on the device. It is play money. The lodge uses the same file. Owned ids are `phone:<model>` and `gear:<id>`.
+- The ride records `p.hold={end,time}` for every press on snow and `p.feat.slid` in metres for every slide.
+
+Tests: `test/calls.test.mjs`.
