@@ -207,6 +207,7 @@ const ICON=(()=>{
     text:line('<path d="M5 7V5h14v2M12 5v14M9 19h6"/>'), redo:line('<path d="M16 5l4 4-4 4M20 9H10a5.5 5.5 0 000 11h3"/>'),
     fx:line('<path d="M13 3L5 13.5h6L10 21l9-11.5h-6.5z"/>'), bin:line('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>'), phone:line('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.500h2"/>'), tv:line('<rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M8 20.5h8"/>'),
     inn:line('<path d="M7 4v16M20 12H11M14.5 8.5L11 12l3.5 3.5"/>'), out:line('<path d="M17 4v16M4 12h9M9.5 8.5L13 12l-3.5 3.5"/>'), more:line('<path d="M12 5v14M5 12h14"/>'), less:line('<path d="M5 12h14"/>'), help:line('<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 114 2c-1 .7-1.6 1.200-1.600 2.400M12 16.800v.1"/>'),
+    learn:line('<path d="M12 5L2.5 9.500 12 14l9.500-4.500zM6.500 11.500V16c3 2.600 8 2.600 11 0v-4.500"/>'),
     video:line('<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M8 3.5h8M8 20.5h8"/>')
   };
 })();
@@ -245,6 +246,7 @@ function makeStudio(app){
   const framed=(c,src)=>c.cam==='self'&&c.self?{...SELFIE.at(c.self,src),cam:c.self.cam,track:c.self.track,horizon:c.self.horizon,steady:c.self.steady}:null;
   const ringing=(c,src)=>c.cam==='cell'&&c.cell?{...c.cell,pace:c.rate?EDIT.pace(c,src):1}:null;
   function step(real){
+    if(coach&&!pose&&!busy)return coached(real);
     if(pose){const p=pose, first=!p.on;p.on=true;p.t=first?p.t:Math.min(p.src,p.t+real);return {exporting:true,src:p.t,dt:first?0:real,cut:first,cam:p.cam,look:p.look,size:p.size,shake:p.shake,shot:p.cam==='action'?p.shot:null,self:framed(p,p.src),cell:ringing(p,p.src),filmer:p.cam==='follow'?p.filmer:null,film:p.film||film(p.pro)};}
     const was=here(), before=t;let jumped=cut;cut=false;
     if(playing||busy){
@@ -302,11 +304,13 @@ function makeStudio(app){
   }
   function drawn(){
     if(busy||pose)return;
+    if(coach)return marked();
     const k=Math.min(2,devicePixelRatio||1), w=Math.round(over.clientWidth*k), h=Math.round(over.clientHeight*k);
     if(over.width!==w||over.height!==h){over.width=w;over.height=h;}
     const g=over.getContext('2d');g.clearRect(0,0,w,h);if(w&&h){draw(g,w,h);const c=$('canvas'), z=Math.min(1,1400/Math.max(w,h));finish.canvas.hidden=!finished(c,over,Math.round(w*z),Math.round(h*z));}
     tick();
   }
+  let coach=null, COACH=null; // the lesson on screen, in place of the edit
   const refresh=()=>{if(take&&W()&&!playing&&!busy&&!pose)W().shoot(0);};
   function go(to){endLoop();t=Math.min(total(),Math.max(0,to));cut=true;refresh();}
   function play(){if(busy)return;clearTimeout(tasting);if(t>=total()-.02&&speed>0){t=0;cut=true;}playing=true;W().run(true);buttons();}
@@ -369,13 +373,14 @@ function makeStudio(app){
         <label>Ghost run<select id="stGhost"></select></label>
         <p id="ghostHelp"></p>
       </div>
+      <div id="coachRun"></div>
       <div class="stTabs" role="tablist" aria-label="Editing tools">${TABS.map(([k,n])=>`<button role="tab" data-goto="${k}">${ICON[k]}<span>${n}</span></button>`).join('')}</div></div>
       <div id="stCam" role="dialog" aria-label="Action camera for this clip" hidden></div>`;
     panel=makeCamPanel($('stCam'),{done:'Done',slow:false,get:()=>ACTIONCAM.clean(filming?.c.shot),
       set:o=>{if(!filming)return;filming.c.shot=o;take.edit=edit;store(true);cut=true;refresh();},
       // However much you try in the panel, it is one step to undo.
       close:()=>{if(!filming)return;const {was}=filming;filming=null;if(was!==JSON.stringify(edit)){did(was);flush();}parts();root.querySelector('[data-setup]')?.focus({preventScroll:true});}});
-    $('stBack').onclick=()=>app.leave();
+    $('stBack').onclick=()=>coach?dismiss():app.leave();
     $('stTake').onchange=e=>load(takes.find(x=>x.id===e.target.value));
     $('stEvent').onchange=$('stJump').onclick=()=>{
       const w=windows[+$('stEvent').value];if(w){$('stReport').textContent=w.report||'';stop();go(w.time);}
@@ -459,7 +464,7 @@ function makeStudio(app){
     copy:()=>change(()=>EDIT.copy(edit,here().i)),
     remove:()=>change(()=>{const a=here();if(!EDIT.remove(edit,a.i))return false;t=a.start;},'This is the only clip. Split it first, then delete the part you don’t want.'),
     left:()=>shove(-1), right:()=>shove(1), unhit:()=>change(()=>{const h=under();return !!h&&EDIT.unhit(edit,h.ref);},'Move onto an effect first.'),
-    in:()=>line.zoom(1.5), out:()=>line.zoom(1/1.5), whole:()=>line.whole(), keys:shortcuts, study:()=>show('study'),
+    in:()=>line.zoom(1.5), out:()=>line.zoom(1/1.5), whole:()=>line.whole(), keys:shortcuts, study:()=>show('study'), learn:()=>teach(),
     clip(){const k=chosen();if(!k)return;if(take.parts){const part=FILM.at(take,k.off), c=here(), card=edit.clips[c.i].card;change(()=>{edit.clips.splice(c.i+1,0,...EDIT.film(k,part.base+part.length).map(x=>({...x,from:Math.max(part.base,x.from),card})));t=c.start+EDIT.span(edit.clips[c.i])+.001;});say('Added after this clip: once beside you, once in slow motion.');play();return;}direct(EDIT.film(k,take.length),'Filmed from beside you, then again in slow motion. Change any clip, or undo it.');}, shoot:()=>shootTrick(chosen())
   };
   const shove=by=>change(()=>{const i=here().i;if(!EDIT.move(edit,i,i+by))return false;t=edit.clips.slice(0,i+by).reduce((n,c)=>n+EDIT.span(c),0)+.001;},'It is at the end already.');
@@ -489,7 +494,7 @@ function makeStudio(app){
   function remote(way){
     const on=document.activeElement, side=way==='left'||way==='right';
     if(way==='ok'){if(on?.id==='stLine'||!on||on===document.body)act.play();else if(on.matches('select'))on.showPicker?.();else on.click();return;}
-    if(way==='back'){if(document.querySelector('dialog[open]'))document.querySelector('dialog[open]').close();else app.leave();return;}
+    if(way==='back'){if(document.querySelector('dialog[open]'))document.querySelector('dialog[open]').close();else if(coach)dismiss();else app.leave();return;}
     if(side&&on?.id==='stLine')return nudge(way==='left'?-.5:.5);
     if(side&&on?.matches('select')){const i=on.selectedIndex+(way==='left'?-1:1);if(on.options[i]){on.selectedIndex=i;on.dispatchEvent(new Event('change'));return;}}
     if(side&&on?.type==='range'){way==='left'?on.stepDown(on.max>50?5:4):on.stepUp(on.max>50?5:4);on.dispatchEvent(new Event('input'));on.dispatchEvent(new Event('change'));return;}
@@ -501,6 +506,7 @@ function makeStudio(app){
     let now='';for(const p of navigator.getGamepads?.()||[]){if(!p||p.mapping!=='standard')continue;const b=i=>p.buttons[i]?.pressed, [x=0,y=0]=p.axes;
       now=b(0)?'ok':b(1)?'back':b(2)?'split':b(3)?'undo':b(4)?'prev':b(5)?'next':b(9)?'play':b(14)||x<-.6?'left':b(15)||x>.6?'right':b(12)||y<-.6?'up':b(13)||y>.6?'down':'';if(now)break;}
     const t_=performance.now();if(now!==padWas){padWas=now;padAt=t_+420;}else if(!['left','right','up','down'].includes(now)||t_<padAt)return;else padAt=t_+110;
+    if(now&&coach&&!['ok','back','left','right','up','down'].includes(now)){if(now==='prev')moment(coach.i-1);else if(now==='next')moment(coach.i+1);else if(now==='play')slowly();return;}
     if(now)['ok','back','left','right','up','down'].includes(now)?remote(now):act[now]();
   }
 
@@ -512,7 +518,7 @@ function makeStudio(app){
   };
   const PHONE_MAY=['play','split','start','end','copy','remove','undo','redo','prev','next','unhit','left','right'];
   function phoned(d){
-    if(!take||busy||document.querySelector('dialog[open]')&&!$('stScan'))return;if($('stScan'))document.querySelector('dialog[open]')?.close();
+    if(!take||busy||coach||document.querySelector('dialog[open]')&&!$('stScan'))return;if($('stScan'))document.querySelector('dialog[open]')?.close();
     const v=d.v;if(PHONE_MAY.includes(d.a))act[d.a]();
     else if(d.a==='scrub'&&Number.isFinite(v))nudge(Math.max(-60,Math.min(60,v)));
     else if(d.a==='hit'&&Object.hasOwn(LOOKS.HITS,v))hit(v);
@@ -524,7 +530,7 @@ function makeStudio(app){
      Drawn by the game itself while nothing else is going on: one for each stretch of the timeline, and one for each look and edit. */
   const shots=new Map(), wantedPics=new Map(), faces={};let developing=0;
   const look_=c=>c.cam+'|'+(c.size||0)+'|'+(c.shake??'')+'|'+c.look.map(x=>x.toFixed(1))+(c.cam==='action'?JSON.stringify(c.shot):c.cam==='self'?JSON.stringify(c.self):c.cam==='follow'?JSON.stringify(c.filmer):c.cam==='cell'?JSON.stringify(c.cell):'');
-  const idle=()=>take&&!playing&&!busy&&!pose&&!drag&&!line?.busy&&!filming&&!document.hidden;
+  const idle=()=>take&&!coach&&!playing&&!busy&&!pose&&!drag&&!line?.busy&&!filming&&!document.hidden;
   function thumb(c,src){
     if(c.slate)return '';
     const at=Math.round(src*2)/2, key=take.id+edit.shape+at+look_(c), have=shots.get(key);if(have)return have;
@@ -603,7 +609,8 @@ function makeStudio(app){
     const trick=$('stTrick')?.value||0, now=LOOKS.has(edit)?edit.fx:edit.grade||'natural', crew=EDIT.CREW.includes(c.cam);
     $('stLib').innerHTML=`<section data-tab="tricks">${app.film?`<h3>${take.parts?'Your film':'Make it a film'}</h3><div class="stChips">${take.parts?`<button data-do="board">Storyboard</button>${c.slate?'<button data-do="ride" class="to360">Ride this shot</button>':''}`:'<button data-do="begin">Start a film with this run</button>'}</div>`:''}<h3 ${app.film?'class="next"':''}>One-tap edits</h3><div class="cards" data-keep="mixes">${Object.entries(EDIT.MIXES).map(([k,[n]])=>card('data-mix',k,n)).join('')}</div>
         <h3 class="next">One trick</h3><div class="stChips" data-keep="trick"><select id="stTrick" aria-label="Trick to film" ${tricks.length?'':'disabled'}>${tricks.map((k,i)=>`<option value="${i}">${app.esc(k.name)} · ${clock(k.off)}</option>`).join('')||'<option>No jumps or rails on this line</option>'}</select>
-        ${tricks.length?'<button data-do="clip">Make a clip</button><button data-do="shoot">Photos</button>':''}<button data-do="study" id="stStudy">Analyze</button></div></section>
+        ${tricks.length?'<button data-do="clip">Make a clip</button><button data-do="shoot">Photos</button>':''}<button data-do="study" id="stStudy">Analyze</button></div>
+        <button data-do="learn" class="stLearn">${ICON.learn}<span><b>Learn it with the coach</b><small>Your ride, step by step: eyes, shoulders, legs, feet</small></span></button></section>
       <section data-tab="look"><h3>Looks</h3><div class="cards" data-keep="looks">${[...EDIT.GRADES,...LOOKS.LIST.slice(1)].map(([k,n])=>card('data-face',k,n,k===now)).join('')}</div>
         ${LOOKS.has(edit)?`<label class="slide"><span>Strength</span><input type="range" id="stAmount" min="20" max="100" value="${Math.round((edit.fxAmount??1)*100)}"><output>${Math.round((edit.fxAmount??1)*100)}%</output></label>`:pick('Background',[['sharp','Sharp'],['soft','Blurred']],edit.soft?'soft':'sharp')}</section>
       <section data-tab="fx"><h3>Effects</h3><div class="stChips hitters" data-keep="hitters">${Object.entries(LOOKS.HITS).map(([k,h])=>`<button data-hit="${k}">${h.name}</button>`).join('')}</div>
@@ -791,7 +798,7 @@ function makeStudio(app){
     if(!pressing&&!line.busy&&here().i!==shown&&$('stTitle')!==document.activeElement)options();
     dials();if(role==='moves'&&!wantMap)wantMap=setTimeout(()=>{wantMap=0;if(take)drawMap();},playing?120:0);
   }
-  function fit(){const [,w,h]=EDIT.SHAPES[edit.shape];$('stage').style.setProperty('--ar',w/h);line?.films();}
+  function fit(){if(coach){const s=$('stage');s.style.setProperty('--ar',s.clientWidth/Math.max(1,s.clientHeight));return;}const [,w,h]=EDIT.SHAPES[edit.shape];$('stage').style.setProperty('--ar',w/h);line?.films();}
 
   let wanted=null;
   // The mountain a run was filmed on may still have to be fetched.
@@ -799,7 +806,7 @@ function makeStudio(app){
     if(!x)return;wanted=x;
     try{for(const run of new Set((x.parts||[x]).map(p=>p.run)))await W().fetchRun(run);}catch(e){console.warn(e);if(wanted!==x)return;if(root.firstChild)say('That mountain needs signal the first time. Try again in a moment.');else app.leave();return;}
     if(wanted!==x||document.body.dataset.view!=='replay')return;
-    panel?.hide();stop();take=x;undo=[];redo=[];wantedPics.clear();facing=[];t=0;cut=true;
+    coach=null;panel?.hide();stop();take=x;undo=[];redo=[];wantedPics.clear();facing=[];t=0;cut=true;
     edit=x.edit?EDIT.dress(x.edit,app.shot(),dressing(x)):EDIT.start(x,x.rider?.selfie?.on?'self':app.camera(),innerWidth<innerHeight?'tall':'wide',app.shot());
     if(!root.firstChild)build();
     events=EDIT.landings(x);
@@ -810,14 +817,89 @@ function makeStudio(app){
     const pole=(x.parts||[x]).some(p=>p.rider?.selfie?.on);root.classList.toggle('has360',pole);if(!pole&&tab==='selfie')tab='';
     fit();tricks=W().film(x,{step,drawn,fps:()=>playing&&!busy&&!loop?EDIT.shutter(edit).fps:0})||[];
     app.phones?.()?.edit?.({state:tellPhone,command:phoned});
-    say('');parts();show(tab&&tab!=='study'?tab:x.rider?.selfie?.on?'selfie':'tricks');refresh();portraits();
+    say('');parts();show(tab&&tab!=='study'&&tab!=='coach'?tab:x.rider?.selfie?.on?'selfie':'tricks');refresh();portraits();
   }
   async function open(id){
     await ready;if(document.body.dataset.view!=='replay'||!W())return;
     const ready_=takes.filter(x=>!x.parts||x.parts.length);if(!ready_.length){app.leave();return;}
     if(!take)await load(ready_.find(x=>x.id===id)||ready_[0]);
   }
-  function close(){wanted=null;if(!take)return;panel.hide();busy?.stop();stop();clearInterval(padTimer);app.phones?.()?.edit?.(null);clearTimeout(developing);wantedPics.clear();facing=[];take=edit=null;line=null;finish.canvas.hidden=true;enlarge(false);document.body.classList.remove('stTv');clearTimeout(noteAt);W()?.film(null);root.innerHTML='';over.width=0;}
+  function close(){wanted=null;if(!take)return;coach=null;panel.hide();busy?.stop();stop();clearInterval(padTimer);app.phones?.()?.edit?.(null);clearTimeout(developing);wantedPics.clear();facing=[];take=edit=null;line=null;finish.canvas.hidden=true;enlarge(false);document.body.classList.remove('stTv');clearTimeout(noteAt);W()?.film(null);root.innerHTML='';over.width=0;}
+
+  /* ---------- the coach ----------
+     Your own ride, slowed down and stopped at each moment that counts (coachview.js). It has a clock and a camera of its own, so the edit stays as it was. */
+  const COACHED=[['side','Beside you'],['mid','Behind'],['eye','Your eyes']];
+  async function teach(){
+    stop();endLoop();const x=take, k=chosen();
+    try{COACH||=await import('./coachview.js');}catch(e){console.warn(e);say('The coach needs signal the first time. Try again in a moment.');return;}
+    if(take!==x||busy)return;
+    const list=COACH.lessons(take,tricks);if(!list.length){say('Hit a jump, a rail or a hard turn first. Then the coach has something to show you.');return;}
+    panel.hide();enlarge(false);finish.canvas.hidden=true;say('');
+    coach={list,back:tab,cam:'',look:[0,0],src:0,playing:false,cut:true};show('coach');W().compare?.(null);if($('stGhost'))$('stGhost').value='';
+    lesson(Math.max(0,list.findIndex(l=>k&&l.steps.some(s=>s.t>=k.off&&s.t<=k.land)&&l.name===k.name)));fit();refresh();
+  }
+  function dismiss(){if(!coach)return;const {back}=coach;if(coach.playing)W().run(false);coach=null;$('coachRun').innerHTML='';cut=true;show(back&&back!=='coach'?back:'tricks');fit();buttons();refresh();develop();}
+  function lesson(n){coach.n=n;coach.now=coach.list[n];moment(0);}
+  function halt(){if(coach?.playing){coach.playing=false;W().run(false);}}
+  function moment(i){if(!coach||i<0||i>=coach.now.steps.length)return;halt();coach.i=i;coach.src=coach.now.steps[i].t;coach.part=coach.now.steps[i].first;coach.look=[0,0];coach.cut=true;speak();refresh();}
+  // A quarter of the speed, up to the next moment. From the last one it starts over.
+  function slowly(){
+    if(!coach)return;if(coach.playing){halt();speak();refresh();return;}
+    if(coach.i>=coach.now.steps.length-1)moment(0);
+    coach.playing=true;speak();W().run(true);
+  }
+  function coached(real){
+    const c=coach, jumped=c.cut, was=c.src;c.cut=false;
+    if(c.playing&&!jumped){const next=c.now.steps[c.i+1];c.src+=real*.25;if(c.src>=next.t){c.src=next.t;c.i++;c.part=next.first;halt();speak();}}
+    return {open:0,src:c.src,dt:jumped?0:c.src-was,cut:jumped,cam:c.cam||c.now.cam,look:c.look,size:1,tight:.5,shake:0,film:{grade:'natural',soft:false}};
+  }
+  function speak(){
+    const el=$('coachRun'), {now,i,part,playing}=coach, s=now.steps[i], tip=s.tips[part], from=COACH.from(tip,s.weight.board), cam=coach.cam||now.cam, esc=app.esc, had=el.contains(document.activeElement)&&document.activeElement.dataset.k;
+    const chip=(k,v,name,on,more='')=>`<button data-${k}="${v}" data-k="${k+v}" aria-pressed="${on}">${name}${more}</button>`;
+    el.innerHTML=`<div class="head"><select id="coTrick" aria-label="Trick or turn">${coach.list.map((l,n)=>`<option value="${n}" ${n===coach.n?'selected':''}>${esc(l.name)} · ${clock(l.at)}</option>`).join('')}</select><button data-co="done" data-k="done">Done</button></div>
+      <div class="stChips coSteps" role="group" aria-label="Moments">${now.steps.map((x,n)=>chip('moment',n,x.name,n===i,x.find&&!x.find.good?'<i title="Something to fix here"></i>':'')).join('')}</div>
+      <div class="coParts" role="group" aria-label="Part of your body">${COACH.PARTS.map(([k,n])=>chip('limb',k,n,k===part)).join('')}</div>
+      <div class="coTip" aria-live="polite"><div><p class="cue">${esc(tip[0])}</p><button class="coWhy" data-co="why" data-k="why" aria-label="Where these tips come from">${from.length?`From ${esc(from[0][0])}`:'Our own advice'}</button></div>
+        <figure>${COACH.dial(s.weight)}</figure></div>
+      <p class="coFeel"><b>${s.weight.air?'':'Weight, estimated: '}</b>${esc(COACH.weightWords(s.weight))}</p>
+      ${s.find?`<p class="coFind ${s.find.good?'good':'fix'}"><b>${s.find.good?'Good':s.find.main?'Work on this first':'Fix this'}</b> ${esc(s.find.text)}</p>`:''}
+      ${now.note?`<p class="coFind">${esc(now.note)}</p>`:''}
+      <div class="coGo"><button data-co="prev" data-k="prev" aria-label="Moment before" ${i?'':'disabled'}>${ICON.back}</button><button class="main" data-co="play" data-k="play">${playing?'Pause':i<now.steps.length-1?'Play slowly':'Start over'}</button><button data-co="next" data-k="next" aria-label="Next moment" ${i<now.steps.length-1?'':'disabled'}>${ICON.on}</button></div>
+      <div class="stChips coCams" role="group" aria-label="Where you watch from">${COACHED.map(([k,n])=>chip('watch',k,n,k===cam)).join('')}</div>`;
+    $('coTrick').onchange=e=>{coach.look=[0,0];lesson(+e.target.value);};
+    el.onclick=e=>{const b=e.target.closest('button');if(!b||!coach)return;const d=b.dataset;
+      if(d.moment)moment(+d.moment);else if(d.limb){coach.part=d.limb;speak();refresh();}
+      else if(d.watch){coach.cam=d.watch;coach.look=[0,0];coach.cut=true;speak();refresh();}
+      else if(d.co)({done:dismiss,prev:()=>moment(coach.i-1),next:()=>moment(coach.i+1),play:slowly,why:sources})[d.co]();};
+    if(had)(el.querySelector(`[data-k="${had}"]:not(:disabled)`)||el.querySelector('[data-k=play]')).focus({preventScroll:true});
+    const row=el.querySelector('.coSteps'), on=row.querySelector('[aria-pressed=true]');if(row.scrollWidth>row.clientWidth)row.scrollLeft=on.offsetLeft-row.offsetLeft-(row.clientWidth-on.offsetWidth)/2;
+  }
+  const sources=()=>{halt();speak();app.sheet(`<h2>Where these tips come from</h2><p>Each tip is our short version of what these coaches and guides teach. Where it says “our own advice”, we found no guide to back it.</p><p>The weight on your feet is worked out from your ride in the game. Nothing measured it.</p><ul class="coSources">${Object.values(COACH.SOURCES).map(([n,u])=>`<li><a href="${u}" target="_blank" rel="noopener">${app.esc(n)}</a></li>`).join('')}</ul><p><b>On real snow:</b> start small, wear a helmet, and learn new tricks with a coach.</p><div class="row"><button data-shut class="main">Close</button></div>`);};
+  // One thing at a time on the picture: the line of sight, your shoulders over your hips, your legs, or the weight on your feet.
+  function marked(){
+    const k=Math.min(2,devicePixelRatio||1), w=Math.round(over.clientWidth*k), h=Math.round(over.clientHeight*k);if(over.width!==w||over.height!==h){over.width=w;over.height=h;}
+    const g=over.getContext('2d');g.clearRect(0,0,w,h);finish.canvas.hidden=true;if(!w||!h||!coach)return;
+    const s=coach.now.steps[coach.i], j=W().joints(s.look), chest=$('coachRun').querySelector('.turn'), b=W().body?.();if(!j)return;
+    if(chest&&Number.isFinite(b?.shoulders))chest.setAttribute('transform',`rotate(${(chest.dataset.body-b.shoulders).toFixed(1)})`); // the turn of the shoulders as drawn, wind-up included
+    const u=Math.min(w,h)/100, key='#ceff29', cool='#7fd4ff', at=p=>[p.x*w,p.y*h];g.lineCap=g.lineJoin='round';
+    const line=(ps,color,wide=.9,dash=[])=>{if(ps.some(p=>!p.ahead))return;for(const [c,x] of [['#0b0e0fb0',wide+.7],[color,wide]]){g.beginPath();ps.forEach((p,n)=>g[n?'lineTo':'moveTo'](...at(p)));g.setLineDash(dash.map(d=>d*u));g.strokeStyle=c;g.lineWidth=x*u;g.stroke();}g.setLineDash([]);};
+    const dot=(p,r,fill)=>{if(!p.ahead)return;g.beginPath();g.arc(...at(p),r*u,0,7);g.fillStyle=fill;g.fill();g.lineWidth=.5*u;g.strokeStyle='#0b0e0f';g.stroke();};
+    const part=coach.part;
+    if(part==='eyes'){
+      const p=j.at;
+      if(!p)line([j.eyes,j.sight],key);
+      else if(p.ahead){
+        const q={ahead:true,x:Math.max(.08,Math.min(.92,p.x)),y:Math.max(.1,Math.min(.9,p.y))}, [x,y]=at(q);if(!j.inside)line([j.eyes,q],key,.5,[1.4,2.2]);
+        for(const [c,wide] of [['#0b0e0fb0',1.6],[key,.9]]){g.beginPath();g.arc(x,y,3.4*u,0,7);g.strokeStyle=c;g.lineWidth=wide*u;g.stroke();}
+        g.font=`700 ${Math.max(12*k,3.4*u)}px Archivo, system-ui, sans-serif`;const text='Look here', tw=g.measureText(text).width, tx=Math.max(tw/2+2*u,Math.min(w-tw/2-2*u,x)), ty=y+(y>h*.75?-6.4*u:8.600*u);
+        g.textAlign='center';g.textBaseline='alphabetic';g.lineWidth=.9*u;g.strokeStyle='#0b0e0fcc';g.strokeText(text,tx,ty);g.fillStyle='#fff';g.fillText(text,tx,ty);
+      }
+    }else if(!j.inside){
+      if(part==='shoulders'){line(j.hips,cool,1.1);line(j.shoulders,key,1.3);}
+      else if(part==='legs')for(const n of [0,1])line([j.hips[n],j.knees[n],j.feet[n]],key,1);
+      else{const b=coach.now.steps[coach.i].weight;const tall=Math.hypot((j.eyes.x-j.feet[0].x)*w,(j.eyes.y-j.feet[0].y)*h)/u;[b.left,b.right].forEach((v,n)=>dot(j.feet[n],tall*(b.air?.02:.02+v*.055),b.air?cool:key));}
+    }
+  }
 
   /* ---------- photos ---------- */
   /* Takes one picture. The half second before it is played first, so the snow in the air and the swing of the clothes are right.
@@ -948,6 +1030,11 @@ function makeStudio(app){
     if(!take)return;const open=document.querySelector('dialog[open]'), typing=e.target.matches?.('input:not([type=range]),textarea'), way=WAYS[e.key]||(BACK.has(e.keyCode)?'back':'');
     if(tv&&way&&!busy&&!(typing&&['left','right'].includes(way))&&!(way==='ok'&&(typing||e.target.matches?.('button,a')))){e.preventDefault();remote(way);return;}
     if(busy||filming||open||e.altKey||typing)return;
+    if(coach){
+      const does={ArrowLeft:()=>moment(coach.i-1),ArrowRight:()=>moment(coach.i+1),Escape:dismiss,Space:slowly}[e.code];
+      if(does&&!e.metaKey&&!e.ctrlKey&&!e.target.matches?.('select')&&!(e.code==='Space'&&e.target.matches?.('button'))){e.preventDefault();if(!e.repeat)does();}
+      return;
+    }
     if(e.metaKey||e.ctrlKey){if(e.code==='KeyZ'){e.preventDefault();e.shiftKey?act.redo():act.undo();}else if(e.code==='KeyY'){e.preventDefault();act.redo();}else if(e.code==='KeyK'||e.code==='KeyB'){e.preventDefault();act.split();}return;}
     if(e.target.matches?.('select,input'))return;
     const n=/^Digit([1-9])$/.exec(e.code)?.[1], kind=n&&Object.keys(LOOKS.HITS)[n-1], does={KeyJ:()=>shuttle(-1),KeyK:stop,KeyL:()=>shuttle(1),ArrowLeft:()=>nudge(e.shiftKey?-1:-.1),ArrowRight:()=>nudge(e.shiftKey?1:.1),ArrowUp:act.prev,ArrowDown:act.next,
@@ -965,14 +1052,15 @@ function makeStudio(app){
   /* On 360 footage a drag turns the view, and a wheel or a pinch zooms. The picture follows the finger, however wide the lens is. */
   const fingers=new Map();let pinch=null, spun=0;
   const zoom=k=>{const {i,src}=here(), c=edit.clips[i];SELFIE.put(c.self,src,{fov:SELFIE.at(c.self,src).fov*k});cut=!playing;refresh();dials();};
-  over.addEventListener('wheel',e=>{if(!take||busy||edit.clips[here().i].cam!=='self')return;e.preventDefault();if(!spun)did(JSON.stringify(edit));clearTimeout(spun);zoom(Math.exp(e.deltaY*.0012));spun=setTimeout(()=>{spun=0;take.edit=edit;store();options();},300);},{passive:false});
-  over.addEventListener('pointerdown',e=>{fingers.set(e.pointerId,e);if(fingers.size===2&&drag&&edit.clips[here().i].cam==='self'){const [a,b]=[...fingers.values()];pinch=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);drag.moved=true;}});
+  over.addEventListener('wheel',e=>{if(!take||busy||coach||edit.clips[here().i].cam!=='self')return;e.preventDefault();if(!spun)did(JSON.stringify(edit));clearTimeout(spun);zoom(Math.exp(e.deltaY*.0012));spun=setTimeout(()=>{spun=0;take.edit=edit;store();options();},300);},{passive:false});
+  over.addEventListener('pointerdown',e=>{fingers.set(e.pointerId,e);if(fingers.size===2&&drag&&!coach&&edit.clips[here().i].cam==='self'){const [a,b]=[...fingers.values()];pinch=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);drag.moved=true;}});
   over.addEventListener('pointermove',e=>{if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,e);if(pinch&&fingers.size===2){const [a,b]=[...fingers.values()], d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(d>8){zoom(pinch/d);pinch=d;}}});
   for(const n of ['pointerup','pointercancel'])over.addEventListener(n,e=>{fingers.delete(e.pointerId);if(fingers.size<2)setTimeout(()=>{pinch=null;});});
-  over.onpointerdown=e=>{if(!take||busy||drag)return;over.setPointerCapture(e.pointerId);const c=edit.clips[here().i];drag={id:e.pointerId,x:e.clientX,y:e.clientY,c,look:[...c.look],was:JSON.stringify(edit),moved:false};};
+  over.onpointerdown=e=>{if(!take||busy||drag)return;if(coach){over.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,look:[...coach.look],moved:false,coach:true};return;}over.setPointerCapture(e.pointerId);const c=edit.clips[here().i];drag={id:e.pointerId,x:e.clientX,y:e.clientY,c,look:[...c.look],was:JSON.stringify(edit),moved:false};};
   over.onpointermove=e=>{
     if(!drag||e.pointerId!==drag.id||pinch)return;const dx=e.clientX-drag.x, dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<6)return;
     drag.moved=true;
+    if(drag.coach){const k=coach?.cam==='eye'?.004:coach?.cam==='side'?.006:-.006;if(coach){coach.look=[Math.max(-3.1,Math.min(3.1,drag.look[0]+dx*k)),Math.max(-.32,Math.min(.8,drag.look[1]+dy*.004))];coach.cut=!coach.playing;refresh();}return;}
     if(drag.c.cam==='self'){
       const s=drag.c.self, src=here().src, v=SELFIE.at(s,src), px=Math.min(150,v.fov)/Math.max(over.clientWidth,over.clientHeight);
       SELFIE.put(s,src,{yaw:SELFIE.turn(v.yaw-(e.clientX-drag.x)*px),pitch:v.pitch+(e.clientY-drag.y)*px});drag.x=e.clientX;drag.y=e.clientY;cut=!playing;refresh();dials();return;
@@ -980,10 +1068,10 @@ function makeStudio(app){
     const eye=drag.c.cam==='eye'||drag.c.cam==='cell'||drag.c.cam==='action'&&!ACTIONCAM.MOUNTS[drag.c.shot?.mount]?.stick, k=eye?.004:EDIT.CREW.includes(drag.c.cam)?.006:-.006;
     drag.c.look=[Math.max(-3.1,Math.min(3.1,drag.look[0]+dx*k)),Math.max(eye?-1:-.32,Math.min(eye?.8:.95,drag.look[1]+dy*(eye?.004:.005)))];cut=!playing;refresh();
   };
-  over.onpointerup=over.onpointercancel=e=>{if(!drag||e.pointerId!==drag.id)return;if(drag.moved){did(drag.was);take.edit=edit;store();$('stUndo').disabled=false;options();}else if(drag&&!filming)playing?stop():play();drag=null;};
+  over.onpointerup=over.onpointercancel=e=>{if(!drag||e.pointerId!==drag.id)return;if(drag.coach){if(!drag.moved&&coach)slowly();drag=null;return;}if(drag.moved){did(drag.was);take.edit=edit;store();$('stUndo').disabled=false;options();}else if(drag&&!filming)playing?stop():play();drag=null;};
 
   return {
-    open, close, takes:()=>takes.filter(x=>!x.parts), films:()=>takes.filter(x=>x.parts), has:id=>takes.some(x=>x.id===id), ready, resized:()=>refresh(),
+    open, close, takes:()=>takes.filter(x=>!x.parts), films:()=>takes.filter(x=>x.parts), has:id=>takes.some(x=>x.id===id), ready, resized:()=>{if(coach)fit();refresh();},
     // A project from the account. It takes the place of the same run here, so ask first if there is one.
     async bring(x){await ready;if(take?.id===x.id)close();takes=[x,...takes.filter(k=>k.id!==x.id)].sort((a,b)=>b.at-a.at);await TAKES.put(x).catch(()=>{});app.changed();},
     // A film that was started or changed in the storyboard. If it is open here, it is read again.
