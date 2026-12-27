@@ -1455,7 +1455,9 @@ function tick(p,course,dt,board,poles){
     p.s+=p.v*Math.cos(going(p))*dt;p.x+=p.v*Math.sin(going(p))*dt;
     guide(p,course,dt);
     if(p.railFlight?.rail.slant)round_(p,was,side);
-    if(course.decor?.indoor||course.city||course.street)p.x=course.room(p.s,p.x,side,p.y); // the walls are there in the air too
+    if(course.decor?.indoor||course.city||course.street){p.x=course.room(p.s,p.x,side,p.y); // the walls are there in the air too
+      // So is a ceiling: your head stops there and you come down again.
+      if(course.city?.roof){const top=course.city.roof(p.s,p.x,p.y)-1.72*Math.sqrt(p.tall||1);if(p.y>top){p.y=Math.max(course.height(p.s,p.x),top);p.vy=Math.min(p.vy,-.2);}}}
     else if(course.open)hem(p,course,dt);
     if(course.rings?.length)through(p,course,was,side);
     if(course.block&&crash(p,course))return;

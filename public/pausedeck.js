@@ -10,7 +10,7 @@ const PICS={story:['door-story','56% 62%'],calls:['door-calls','22% 70%'],mounta
 const VIEWS={story:{r:5.6,e:.1,front:2.5},calls:{r:3.1,e:.16,front:-.7},mountain:{r:10,e:.3,front:2.7},contests:{r:4.8,e:.02,front:.6},friends:{r:6.4,e:.14,front:1.1},film:{r:4.6,e:.03,front:-1.5},rider:{r:3,e:.1,front:.45},learn:{r:4.6,e:.3,front:-2.4},controls:{r:3,e:.3,front:-1.1}};
 // The shade behind the words takes the color of the light on the mountain, so it reads as evening or night and not as grey.
 const SHADES={morning:'28 38 66',day:'10 36 64',evening:'44 26 62',night:'9 16 42'};
-const COURSE_PICS={laps:'laps',superpipe:'superpipe',superstar:'superstar',payday:'payday',jibline:'jibline',freeway:'freeway',dreammaker:'dreammaker',needle:'needle',foundry:'foundry',academy:'academy',bigsnow:'bigsnow'};
+const COURSE_PICS={laps:'laps',superpipe:'superpipe',superstar:'superstar',payday:'payday',jibline:'jibline',freeway:'freeway',dreammaker:'dreammaker',needle:'needle',foundry:'foundry',newyork:'newyork',academy:'academy',bigsnow:'bigsnow'};
 
 const picOf=(d,hill)=>d==='mountain'&&hill?hill:PICS[d]?.[0]||'copper';
 /* One card. `i` counts from the middle of the row, so the ends turn towards you. */

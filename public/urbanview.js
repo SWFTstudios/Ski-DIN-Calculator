@@ -48,6 +48,11 @@ export function drawLook(f, at, top, floor, parent) {
       for (const s of [-1, 1]) box(.03, .16, (b - a) * .8, paint(i % 2 ? '#e0392f' : '#ff8a1f', { emissive: '#5a1a00' }), at((a + b) / 2, s * .145, top((a + b) / 2) - .2), parent).rotation.x = Math.atan2(top(a) - top(b), b - a); }
     for (const s of [-1, 1]) pole(at(f.on, s * .115, top(f.on)), at(f.off, s * .115, top(f.off)), .02, steel(), parent); return true;
   }
+  if (f.look === 'desk') { // a long top on closed sides, snow blown up to it
+    const m = paint(f.colour), a = f.on, b = f.off, mid = (a + b) / 2, tip = Math.atan2(top(a) - top(b), b - a);
+    box(f.w, .05, b - a, m, at(mid, 0, top(mid) - .025), parent).rotation.x = tip; box(f.w - .1, .7, b - a - .1, paint('#5c6169'), at(mid, 0, top(mid) - .4), parent).rotation.x = tip;
+    for (const s of [-1, 1]) pole(at(a, s * f.w / 2, top(a)), at(b, s * f.w / 2, top(b)), .02, steel(), parent); return true;
+  }
   if (f.look === 'table') {
     const n = Math.max(1, Math.round((f.off - f.on) / 2.1)), m = paint(f.colour), tip = Math.atan2(top(f.on) - top(f.off), f.off - f.on);
     for (let i = 0; i < n; i++) { const a = mix(f.on, f.off, i / n) + .04, b = mix(f.on, f.off, (i + 1) / n) - .04, mid = (a + b) / 2, y = top(mid);

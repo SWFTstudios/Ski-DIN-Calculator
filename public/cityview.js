@@ -10,13 +10,13 @@ const canvas = (w, h, draw, wrap) => { const c = document.createElement('canvas'
 
 /* Four kinds of front. One picture is four windows wide and four floors high, 12.8 by 13.6 metres, and is laid out over a house as often as it fits.
    `light` is the same picture with only the lit windows in it. */
-const WIDE = 12.8, TALL = 13.6, KINDS = {
+export const WIDE = 12.8, TALL = 13.6, KINDS = {
   brick: { wall: '#8a4b38', trim: '#c9b8a0', pane: [.24, .2, .5, .62], glass: '#28323e', lit: .4, arch: false },
   stone: { wall: '#a39b8d', trim: '#c8c1b3', pane: [.27, .16, .46, .68], glass: '#2b3643', lit: .3, arch: true },
   plain: { wall: '#7b838b', trim: '#686f77', pane: [.06, .3, .88, .42], glass: '#263444', lit: .5, arch: false },
   glass: { wall: '#3b4b5c', trim: '#566779', pane: [.03, .05, .94, .86], glass: '#4a6680', lit: .28, arch: false }
 };
-function fronts(kind, R) {
+export function fronts(kind, R) {
   const k = KINDS[kind], on = Array.from({ length: 16 }, () => R() < k.lit), warm = Array.from({ length: 16 }, () => ['#ffcf87', '#ffdfae', '#ffc06a', '#dfe9ff'][R() * 4 | 0]), S = 512, C = S / 4;
   const draw = only => canvas(S, S, x => {
     x.fillStyle = only ? '#000' : k.wall; x.fillRect(0, 0, S, S);

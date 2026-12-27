@@ -14,6 +14,7 @@ const SHOTS={
   steelyard:{stop:1,at:118,time:'day',from:-9,side:-13,up:6,to:22,across:5,over:0},
   needle:{stop:0,time:'morning',from:-2,side:0,up:7,to:60,over:4},
   foundry:{stop:3,at:242,time:'evening',from:22,side:5,up:1.7,to:0,over:1.6,across:-2.5},
+  newyork:{stop:0,at:4,time:'morning',from:76,side:-19,up:4.2,to:190,across:-15,over:21,fov:66},
   academy:{stop:1,time:'morning',from:22,side:7,up:6,to:75,over:3},
   superpipe:{stop:0,time:'night',from:8,side:0,up:15,to:110,over:0},
   freeway:{stop:3,time:'day',from:18,side:-9,up:9,to:75,over:2},

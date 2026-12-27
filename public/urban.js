@@ -108,6 +108,9 @@ export function bodies(course,s,x){
       if(up<ea&&up<eb){q[1]+=up;return [0,1,0,up];}
       const e=ea<eb?[Math.sign(a)*c,Math.sign(a)*n,ea]:[-Math.sign(b)*n,Math.sign(b)*c,eb];q[2]+=e[0]*e[2];q[0]+=e[1]*e[2];return [e[1],0,e[0],e[2]];}});
   }
+  // Walls, columns and ceilings of the rooms you ride through (rooms.js).
+  if(course.city?.near)for(const b of course.city.near(s))out.push({hit:(q,fat)=>{const S=q[2], X=q[0]-z, Y=q[1], d=[[S-b.s0+fat,2,-1],[b.s1+fat-S,2,1],[X-b.x0+fat,0,-1],[b.x1+fat-X,0,1],[Y-b.y0+fat,1,-1],[b.y1+fat-Y,1,1]];
+    let m=d[0];for(const e of d){if(e[0]<=0)return null;if(e[0]<m[0])m=e;}const n=[0,0,0];n[m[1]]=m[2];q[m[1]]+=m[2]*m[0];return [...n,m[0]];}});
   for(const f of course.wallrides||[]){
     if(Math.abs(f.s-s)>f.long+4||Math.abs(f.x-x)>f.long+4)continue;
     out.push({hit:(q,fat)=>{const [a,b]=f.see(q[2],q[0]-z);if(a<0||a>f.long||b<-fat||b>f.deep+1)return null;
