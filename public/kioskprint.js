@@ -1,10 +1,21 @@
 /* The print on a KIOSK piece: one square of kiosk.webp for the front and one for the back, laid flat onto the chest and between the shoulder blades by body.js.
    The sheet is only fetched once somebody wears one. Until it is here, or without signal, the piece is plain. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
+import { drawBib, readBib } from './bib.js';
 const CELL = 256, COLS = 4, worn = new Map(); let sheet, here;
 const none = new THREE.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true;
 export const fetchPrints = () => sheet ||= fetch('/kiosk.webp').then(r => { if (!r.ok) throw Error('No prints'); return r.blob(); }).then(b => createImageBitmap(b)).then(i => here = i).catch(e => { sheet = null; throw e; });
+// A contest bib (bib.js) is laid on the same way, but drawn here. The last few are kept.
+const bibs = new Map();
+function bibOf(id) {
+  if (bibs.has(id)) return bibs.get(id);
+  const c = document.createElement('canvas'), b = document.createElement('canvas'); b.width = b.height = c.height = 512; c.width = 1024; const g = c.getContext('2d'), h = b.getContext('2d');
+  drawBib(h, id, 512); g.drawImage(b, 0, 0); drawBib(h, id, 512, true); g.drawImage(b, 512, 0);
+  const t = new THREE.CanvasTexture(c); Object.assign(t, { premultiplyAlpha: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 }); bibs.set(id, t);
+  if (bibs.size > 24) bibs.delete(bibs.keys().next().value); return t; // the picture itself goes when nobody wears it any more
+}
 export function printOf(cell) {
+  if (typeof document !== 'undefined' && readBib(cell)) return bibOf(cell);
   if (!Number.isInteger(cell) || typeof document === 'undefined') return none;
   if (worn.has(cell)) return worn.get(cell);
   const c = document.createElement('canvas'); c.width = CELL * 2; c.height = CELL; const t = new THREE.CanvasTexture(c);
