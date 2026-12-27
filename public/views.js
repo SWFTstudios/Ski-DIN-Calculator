@@ -238,7 +238,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   const tails=!r.board&&!air?.245*behind*T.MathUtils.smoothstep(cam.aspect,.62,1.4):0;
   mem.tails=ease(mem.tails??tails,tails,8,dt);
   mem.wall=ease(mem.wall??0,p.wall||0,12,dt);const up=Math.abs(mem.wall)>.01, tilt=p.foot?0:Math.atan(course.pitch(p.s+3))*Math.cos(mem.wall), over=Math.abs(p.pitch);
-  mem.down=ease(mem.down,(air?-.34:p.foot?-.14:-.27-GLIMPSE*(p.chop||0))+tilt*(air?.8:1),6,dt);
+  mem.down=ease(mem.down,(air?-.34:p.foot?p.act?p.act===2?p.actT<.8?-.85:-.3:p.actT<.5?-.66:-.3:p.fly>0?-.34:-.14-.12*Math.abs(p.stepping||0):-.27-GLIMPSE*(p.chop||0))+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
   if(up)eye.multiply(q.setFromAxisAngle(Z,mem.wall*.82)); // on the wall of a halfpipe the hill is beside you
   if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));

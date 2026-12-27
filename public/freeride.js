@@ -6,7 +6,8 @@ import './selfie.js';
 import './cell.js';
 import { moveBody, applyBody } from './motion.js';
 import { lounging } from './lounge.js';
-import { MOVES, fall, tumbling, placed, posture, notice, bodyOf, hopping } from './moves.js';
+import { onFoot, busy, ground, city, slowed, strides } from './onfoot.js';
+import { MOVES, blend, fall, tumbling, placed, posture, notice, bodyOf, hopping } from './moves.js';
 import { PIECES, NAMES, SKIS, guessDin, strain, letGo, throwSki, tickThrows, gather, within, count } from './yard.js';
 import { recoil, GIVE, THICK } from './ragdoll.js';
 export { sit, crawl, hop } from './moves.js';
@@ -1007,7 +1008,7 @@ function down(p,course,dt,oldX,oldS){
   if(fell)tumbling(p,course,dt);else posture(p,dt);
   const limp=p.sim&&!p.rise, now=[p.s,p.x], c=1/Math.hypot(1,p.grade), was=p.x;
   if(limp){p.s=clamp(p.s,-40,course.length);tickSale(p);}else{p.s=Math.min(course.length,p.s+p.v*c*Math.cos(going(p))*dt);p.x+=p.v*c*Math.sin(going(p))*dt;}
-  if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was);
+  if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was,p.y);
   const h=(s,x)=>course.height(s,x), n=.25;
   if(!limp){const t=p.turn;guardEdges(p,course,oldX,oldS);p.turn=t;p.y=h(p.s,p.x);}else placed(p,course,now,h(p.s,p.x));
   p.grade=(h(p.s+n*Math.cos(p.base),p.x+n*Math.sin(p.base))-h(p.s-n*Math.cos(p.base),p.x-n*Math.sin(p.base)))/n/2;
@@ -1070,8 +1071,8 @@ function sidestep(p,course,way){
 export function gait(p){
   const low=p.prone, run=p.run&&!low, wade=p.wade||0;
   const pace=mix((run?5:2.4)*(p.loose?1.1:1)*(p.haul?.92:1)*(1-.52*wade),.75,low)*clamp(1-1.3*Math.max(0,p.grade||0),.35,1);
-  const beat=mix((run?13:9.8)*(1-.42*wade),5.4,low), share=mix(run?.34:.56,.64,wade);
-  return {pace,beat,share,reach:share*pi*pace/beat};
+  const v=clamp(p.v||pace,.2,pace), g=strides(v,p), beat=mix(g.beat,5.4*v/pace,low), share=mix(g.share,.64,low);
+  return {pace,beat,share,reach:share*pi*v/beat};
 }
 /* One leg, once round. At 0 it is halfway through the air, at pi it stands under you. `z` runs from 1, just landed, to -1, about to leave.
    `up` is how high the boot is lifted, `tip` how far it is rolled (heel first, then up on the toe) and `in_` how much of your weight is on it. */
@@ -1087,21 +1088,25 @@ export function legAt(a,share,wade=0){
 const PLUNGE=.15; // on foot all your weight is on one boot, so it goes this much deeper than the firm snow skis float on
 // Walking in boots, quicker than real ones allow so a resort doesn't take all day: 2.4 m/s, or 5 running. Forward is away from the camera, uphill is slower, and nothing slides.
 function walk(p,course,dt){
+  if(busy(p,course,dt,t=>announce(p,t))){p.yaw=p.turn;p.load=1;return;}
   const sat=p.seat>0||p.seated;posture(p,dt);
   const size=p.fix||sat?0:Math.min(1,Math.hypot(p.move,p.gas)), way=p.view+(p.own&&!course.open?p.behind:0)+Math.atan2(p.move,p.gas);
-  if(size>.05)p.turn+=wrap(way+sidestep(p,course,way+p.base)-p.turn,2*pi)*(1-Math.exp(-9*dt));
+  if(size>.05)p.turn+=wrap(way+sidestep(p,course,way+p.base)-p.turn,2*pi)*(1-Math.exp(-(p.fly>0?1.5:9)*dt));
   const cs=Math.cos(going(p)), sn=Math.sin(going(p)), g=(course.height(p.s+.4*cs,p.x+.4*sn)-course.height(p.s-.4*cs,p.x-.4*sn))/.8;
   if(p.jog)p.run=true; // the Run button stays on, Shift is only while held
   // Deep snow comes up to the knee: every step has to be lifted out and pushed in again, so you wade.
   p.wade=follow(p.wade,p.hop?0:depthOf(course.snow(p.s,p.x)),5,dt);
-  p.grade=g;const {pace,beat}=gait(p);
-  p.v=follow(p.v,size>.05?pace*size:0,9,dt);
-  p.stride+=dt*beat*Math.min(1,p.v/pace);
-  const was=p.x;p.s=clamp(p.s+p.v*cs*dt,0,Math.min(course.length,course.decor?.indoor||course.open?1e9:course.finish+84));p.x+=p.v*sn*dt;
-  if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was);
+  p.grade=g;const slow=slowed(p,course,going(p));let {pace}=gait(p);pace=mix(pace,slow.pace*(p.haul?.9:1),slow.on)*slow.k*Math.max(0,1-.6*p.soak-.8*Math.max(0,p.soak-.3));
+  // Nobody is at full speed, or stopped, from one step to the next. In the air you keep the speed you left with.
+  const want=size>.05?pace*size:0;p.haste=follow(p.haste,p.fly>0||p.prone?0:clamp((want-p.v)/2.6,-1,1),7,dt);
+  if(!(p.fly>0))p.v+=clamp(follow(p.v,want,want>p.v?6:7,dt)-p.v,-9*dt,6.5*dt);
+  if(p.v>.02)p.stride+=dt*gait(p).beat*(p.fly>0?.15:Math.min(1,p.v/.2));
+  const was=p.x, at=[p.s,p.x];p.s=clamp(p.s+p.v*cs*dt,0,Math.min(course.length,course.decor?.indoor||course.open?1e9:course.finish+84));p.x+=p.v*sn*dt;
+  if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was,p.y);
   if(course.block){const t=p.turn;crash(p,course);p.turn=t;}
   for(const o of p.others||[]){const a=p.s-o.s,b=p.x-o.x,far=Math.hypot(a,b);if(far<.75&&far>.01&&o.surface!=='air'){p.s=o.s+a/far*.75;p.x=o.x+b/far*.75;}} // step round people
-  p.y=course.height(p.s,p.x);p.yaw=p.turn;p.grade=g;p.vy=0;p.load=1;p.lie=0;p.pitch=0;
+  if(!city(p,course,dt,at,going(p),size))ground(p,course,dt,going(p));
+  p.yaw=p.turn;p.grade=g;p.load=1;p.lie=0;p.pitch=0;
 }
 /* Deep snow lies COVER metres thick on the firm hill the ride runs on, and is only drawn on top of it (powder.js). `sink` is how much further
    down you press. `depthOf` turns softness into how much of all that there is: none on the trail, all of it in untouched snow. */
@@ -1203,7 +1208,7 @@ function tick(p,course,dt,board,poles){
   if(air||rail||p.foot||p.fix)endStop(p,dt);
   if(p.tumble>0||p.seat>0||p.seated){down(p,course,dt,oldX,oldS);return;}
   if(p.fix)fixing(p,dt);
-  if(p.foot||p.fix){p.move*=p.foot?1:0;p.sway+=dt*2.8;p.ttl=Math.max(0,p.ttl-dt);p.impact*=Math.exp(-5*dt);if(p.foot){walk(p,course,dt);const t=p.turn;guardEdges(p,course,oldX,oldS);p.turn=p.yaw=t;}return;}
+  if(p.foot||p.fix){p.move*=p.foot?1:0;p.sway+=dt*2.8;p.ttl=Math.max(0,p.ttl-dt);p.impact*=Math.exp(-5*dt);if(p.foot)walk(p,course,dt);return;}
   trace(p,dt);
   stance(p,dt);
   pressure(p,dt);
@@ -1235,7 +1240,7 @@ function tick(p,course,dt,board,poles){
     p.y+=p.vy*dt+G*dt*dt/2;
     p.s+=p.v*Math.cos(going(p))*dt;p.x+=p.v*Math.sin(going(p))*dt;
     guide(p,course,dt);
-    if(course.decor?.indoor)p.x=course.room(p.s,p.x,side); // the walls are there in the air too
+    if(course.decor?.indoor||course.city)p.x=course.room(p.s,p.x,side,p.y); // the walls are there in the air too
     else if(course.open)hem(p,course,dt);
     if(course.block&&crash(p,course))return;
     if(!p.slip)for(const f of steels(p,course)){
@@ -1347,7 +1352,7 @@ function tick(p,course,dt,board,poles){
     pump(p,dt,poles&&!board);
     const vh=p.v*c, cs=Math.cos(going(p)), sn=Math.sin(going(p));
     const was=p.x;p.s+=vh*cs*dt;p.x+=vh*sn*dt;
-    const room=course.open?p.x:course.room(p.s,p.x,was);
+    const room=course.open?p.x:course.room(p.s,p.x,was,p.y);
     if(room!==p.x){if((p.x-room)*p.turn>0)p.turn*=p.own?.985:.92;p.x=room;p.v*=1-dt*.8;}
     if(p.s>course.length){p.s=course.length;p.v=0;}
     if(course.open)hem(p,course,dt);
@@ -1479,9 +1484,12 @@ const AWAY=p=>Math.exp(-p.airTime*5); // the lean you leave the lip with goes on
 const ROLL=10; // how quickly a body rolls from edge to edge, rad/s
 /* While physics has the body, the joints it left are what you see. They are kept measured from where the rider is, and so are the ones a fall starts from. */
 export function animateRide(p,r,course){
-  r.afoot=p.foot;let put=bodyOf(p);const held=p.doll&&put?.limp?limp(r,p.doll,put,put.limp):null;
+  r.afoot=p.foot;let put=bodyOf(p);
+  if(p.foot&&!p.tumble&&course?.height){ // on your feet, onfoot.js has the whole body. Bent over your boots or wading, the old way shows through.
+    const own=onFoot(p,course,r.H,hopping(p)), mine=p.hangK||p.item||p.gestT?lounging(p,own):own, w=(1-p.wade)*(1-(p.fix?ease_(Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi)*1.6):0));put=put?{...blend(mine,put,put.w),w:1-(1-w)*(1-put.w),limp:put.limp}:w>.001?{...mine,w}:null;
+  }const held=p.doll&&put?.limp?limp(r,p.doll,put,put.limp):null;
   ride_(p,r,course,held?held.put:put);
-  const at=[(course?course.centre(p.s):0)+p.x,p.y,p.s];held?.settle(at);r.strip?.(p.lost||0);
+  const at=[(course?course.centre(p.s):0)+p.x,p.y,p.s];held?.settle(at);r.strip?.((p.lost||0)|(p.foot&&!p.haul&&!p.tumble?12:0)); // on foot the poles stay with the skis until you pick those up
   if(held&&p.rise&&course){ // pushing yourself up, nothing passes through the snow
     let up=0;r.bones15().forEach(([x,y,s],i)=>{if(i<5||i===7||i===8||i===11||i===12)up=Math.max(up,course.height(s,p.x+x-at[0])+THICK[i]*.8-y);});
     const was=r.heave, gone=was?p.rise-was[0]:-1;if(gone>=0&&gone<.05)up=Math.min(up,was[1]+gone*3.5); // never in one jerk, even if a leg swings through
@@ -1511,7 +1519,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
       [0,1].forEach(i=>{const k=one(i), h=Math.sin(pi*Math.min(1,k*1.5));foot.lift[i]+=.15*h;foot.pitch[i]=.38*h-.18*Math.max(0,Math.sin(pi*clamp(k*3-2,0,1)));foot.footZ[i]=-.1*(1-ease_(k*1.5))*(1-Math.max(0,Math.cos(u*pi/.24)));foot.hipX+=(i?.05:-.05)*h;});
       foot.arms+=.45*Math.sin(pi*u);foot.lean+=.2*Math.sin(pi*u);foot.look=0;foot.nod=.3*Math.sin(pi*u);
     }
-    guarded(p,foot,1-(put?.w||0));if(p.hangK||p.item||p.gestT)lounging(p,foot);
+    guarded(p,foot,1-(put?.w||0));
     r.pose(foot);
     r.spin.rotation.set(0,p.yaw+(p.board&&kitting?front(p,true)*put.w:0),0);
     r.root.rotation.set(0,course?course.turned(p.s):0,0);

@@ -2,7 +2,7 @@
    Played back, the same rider rides the same line, so a replay can be filmed from any camera at any speed.
    A minute takes about 2 MB. New fields in freeride.js are picked up by themselves as long as they are plain values, or a small object of plain values. */
 import {NAMED} from './lounge.js';
-const SKIP=new Set(['capture','runners','holds','rail','stats','approach','missed','nextRail','railFlight','takeoff','grabs','boned','chain','windup','swap','others','sim','far','knew','sale','sold']);
+const SKIP=new Set(['capture','runners','holds','rail','stats','approach','missed','nextRail','railFlight','takeoff','grabs','boned','chain','windup','swap','others','sim','far','knew','sale','sold','path','soaked','soakBy','pushing','leap']);
 const small=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const MOST=300; // seconds in one take
 
@@ -69,7 +69,7 @@ export function makeTape(info,bots=0){
 // Plays one rider's track back into a state object. `at` can jump anywhere.
 export function makePlayer(tr){
   const {cols,data,time,fixed,words}=tr, n=time.length, w=cols.length;
-  const parsed=new Map(), col=k=>cols.indexOf(k), YAW=col('yaw'), PITCH=col('pitch'), S=col('s');
+  const parsed=new Map(), col=k=>cols.indexOf(k), YAW=col('yaw'), PITCH=col('pitch'), S=col('s'), ACT=col('act');
   const wordAt=i=>{let lo=0,hi=words.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(words[m][0]<=i)lo=m;else hi=m-1;}return lo;};
   const wordsOf=i=>{if(!parsed.has(i))parsed.set(i,JSON.parse(words[i][1]));return parsed.get(i);};
   const jump=(i,c,most)=>c>=0&&Math.abs(data[(i+1)*w+c]-data[i*w+c])>most;
@@ -82,6 +82,8 @@ export function makePlayer(tr){
     let u=i<n-1?Math.min(1,Math.max(0,(t-time[i])/(time[i+1]-time[i]))):0;
     // Landing sets the angles back in one step, and robots reappear elsewhere. Never blend across those.
     const next=u?wordsOf(wordAt(i+1)):state, teleport=u>0&&jump(i,S,6), snap=u>0&&(next.surface!==state.surface||jump(i,YAW,1.2)||jump(i,PITCH,1.2));
+    // Which move over a rail or wall it is, is a name and not an amount: never show something between two of them.
+    const other=jump(i,ACT,.01);
     const holds={}, inner=[], set=(k,v)=>{
       if(k.startsWith('holds.')){if(v>.004)holds[k.slice(6)]=v;}
       else if(k.startsWith('runners.'))p.runners[+k.slice(8)].y=v;
@@ -92,7 +94,7 @@ export function makePlayer(tr){
     for(let c=0;c<w;c++){
       const k=cols[c], a=data[i*w+c], place=k==='s'||k==='x'||k==='y';
       const b=u?data[(i+1)*w+c]:a, step=NAMED.includes(k)||k==='gestT'&&b<a; // names of things have no halfway
-      set(k,!u||teleport||step||snap&&!place?a:a+(b-a)*u);
+      set(k,!u||teleport||step||snap&&!place||other&&k.startsWith('act')?a:a+(b-a)*u);
     }
     p.rail=null;
     for(const k in state)p[k]=typeof state[k]==='object'?structuredClone(state[k]):state[k]; // copies, because the ride may write in them

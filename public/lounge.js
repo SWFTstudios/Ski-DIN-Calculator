@@ -35,19 +35,23 @@ function dance(style,b){
   if(style===2)return {...base,crouch:.3+.1*k,tilt:.16*half,twist:.5*half,hip:.07*half,hands:[{x:.29,y:-.02+.1*half,z:.05},{x:.29,y:-.02-.1*half,z:.05}]};
   return {...base,hands:[low(0),{x:.05,y:.16+.13*k,z:.17}]};
 }
-/* Adds all of it to the pose of someone standing on their own feet. A pose's hands are measured from the shoulder: out, up and ahead. */
-export function lounging(p,pose){
-  const k=ease(p.hangK), n=handFor(p), g=greeting(p), hands=[{x:.04,y:-.31,z:.06,w:0},{x:.04,y:-.31,z:.06,w:0}], still=1-clamp(p.v/.8);
+/* Adds all of it to someone standing on their own feet. `b` is the body onfoot.js gives, in shares of your height, and you get a changed copy.
+   The hands below are measured from the shoulder: out, up and ahead. */
+export function lounging(p,b){
+  const k=ease(p.hangK), n=handFor(p), g=greeting(p), hands=[{x:0,y:0,z:0,w:0},{x:0,y:0,z:0,w:0}], still=1-clamp(p.v/.8), out={...b,hip:[...b.hip],feet:b.feet.map(f=>[...f])};
   const reach=(i,to,w)=>{const h=hands[i];if(w<=0)return;const all=Math.max(h.w,w), q=h.w?w:1;for(const a of ['x','y','z'])h[a]=mix(h[a],to[a],q);h.w=all;};
-  if(p.hang===WARM&&k){const rub=.015*S(p.sway*4.6)*Math.max(0,S(p.sway*.5));for(const i of [0,1])reach(i,{x:-.06,y:-.13+(i?rub:-rub),z:.23},k);pose.lean+=.09*k;pose.nod=(pose.nod||0)+.12*k;}
+  if(p.hang===WARM&&k){const rub=.015*S(p.sway*4.6)*Math.max(0,S(p.sway*.5));for(const i of [0,1])reach(i,{x:-.06,y:-.13+(i?rub:-rub),z:.23},k);out.lean+=.09*k;out.nod+=.12*k;}
   if(p.hang===DANCE&&k){
-    const at=clamp(p.hangA,0,3), i=Math.floor(at), f=at-i, a=dance(i,p.hangT), b=f>.001?dance(i+1,p.hangT):a, m=q=>mix(a[q],b[q],f)*k*still;
-    pose.crouch+=m('crouch');pose.tilt+=m('tilt');pose.twist+=m('twist');pose.look+=m('look');pose.nod=(pose.nod||0)+m('nod');pose.sway+=m('sway');pose.hipX+=m('hip');pose.lift=pose.lift.map((v,j)=>v+mix(a.lift[j],b.lift[j],f)*k*still);
-    for(const j of [0,1])if(!(p.haul&&j===1))reach(j,{x:mix(a.hands[j].x,b.hands[j].x,f),y:mix(a.hands[j].y,b.hands[j].y,f),z:mix(a.hands[j].z,b.hands[j].z,f)},k*still);
+    const at=clamp(p.hangA,0,3), i=Math.floor(at), f=at-i, a=dance(i,p.hangT), c=f>.001?dance(i+1,p.hangT):a, m=q=>mix(a[q],c[q],f)*k*still, low=m('crouch');
+    out.hip[0]+=m('hip');out.hip[1]-=.17*low;out.hip[2]-=.05*low;out.lean+=.3*low;out.tilt+=m('tilt')+.3*m('sway');out.twist+=m('twist');out.look+=m('look');out.nod+=m('nod');
+    for(const j of [0,1]){const up=mix(a.lift[j],c.lift[j],f)*k*still;out.feet[j][1]+=up;out.feet[j][3]+=2.2*up;}
+    for(const j of [0,1])if(!(p.haul&&j===1))reach(j,{x:mix(a.hands[j].x,c.hands[j].x,f),y:mix(a.hands[j].y,c.hands[j].y,f),z:mix(a.hands[j].z,c.hands[j].z,f)},k*still);
   }
-  if(p.item){const s=ease(p.sip);reach(n,p.item===TOAST?{x:-.05,y:-.16,z:.25}:{x:mix(-.02,-.085,s),y:mix(-.17,.015,s),z:mix(.2,.13,s)},ease(p.itemIn));pose.nod=(pose.nod||0)-.14*s;}
+  if(p.item){const s=ease(p.sip);reach(n,p.item===TOAST?{x:-.05,y:-.16,z:.25}:{x:mix(-.02,-.085,s),y:mix(-.17,.015,s),z:mix(.2,.13,s)},ease(p.itemIn));out.nod-=.14*s;}
   if(g){const i=p.item||p.haul?p.haul?0:1-n:n;
     if(p.gest===CHEER)for(const j of [0,1]){if(!(p.haul&&j===1)&&!(p.item&&j===n))reach(j,{x:.09,y:.28+.02*S(p.gestT*26),z:.05},g);}
     else if(p.gest===FIVE)reach(i,{x:.01,y:.2,z:.2},g);else reach(i,{x:.13+.045*S(p.gestT*30),y:.23,z:.07},g);}
-  if(hands[0].w||hands[1].w)pose.hands=hands.map(h=>h.w>0?h:null);
+  const c=Math.cos(out.twist), t=S(out.twist), up=.268*Math.cos(out.lean), fore=.268*S(out.lean);
+  out.hands=b.hands.map((was,i)=>{const h=hands[i], s=i?-1:1, x=s*(.103+h.x), z=fore+h.z, moved=was.map((v,j)=>v+out.hip[j]-b.hip[j]);return h.w>0?one(moved,[out.hip[0]+x*c+z*t,out.hip[1]+up+h.y,out.hip[2]+z*c-x*t],h.w):moved;});
+  return out;
 }

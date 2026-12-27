@@ -1,0 +1,34 @@
+# Moving on foot
+
+How a rider walks, runs, takes stairs, vaults, climbs, jumps and lands, with or without skis or a board. All of it is in `public/onfoot.js`.
+
+## What happens when
+
+| You do | The rider does |
+|---|---|
+| Walk or run | Steps grow with speed; a boot on the ground stays where it is |
+| Walk or run at stairs | One boot per tread, up or down. Running, two treads at a time |
+| Walk over something up to 50 cm | Steps up on it, or over it if it is a thin rail |
+| Run at a rail up to 1.2 m | Vaults it on one hand |
+| Walk into a rail up to 1.2 m | Climbs over it, one leg at a time |
+| Go at a wall or ledge up to 1.9 m | Climbs up it |
+| Go off an edge | Falls, and takes the landing in the legs |
+| Press Jump while moving | Goes over what is in front, or takes a running leap |
+
+Nothing here turns the player or the camera sideways. A vault only starts if you were already heading over the rail, and you come down on the same heading. In first person the eyes dip towards the rail or edge and come back up.
+
+With skis or a board on the shoulder only the left hand is free, so the right one stays on the gear and everything takes about a fifth longer.
+
+## Read from footage, and chosen
+
+Several people on video were studied as stills (walks, runs, stairs, vaults, climbs, carrying). Angles were judged by eye, to about 10 degrees.
+
+Read: walking step .73 m at 1.4 m/s with the boot down about 60% of the time; running boot down about a third of the time, elbows near 90 degrees; ball of the foot first going down stairs; order and shape of a vault (hand down after the takeoff foot, lead leg over, other leg folded through, run on); landing on both feet when it is a big one; skis with the tails up 20 to 30 degrees behind, the carrying hand still and the other arm swinging.
+
+Chosen: how high you can vault and climb, how long a climb takes, how a real boot step grows between the speeds watched, how much a hard landing slows you, and the walking and running speeds, which were in the game before.
+
+## Changing it
+
+- An act is `acting()`: each boot, the hips and the hands follow `[share of the act, value]` points, in metres. `freeride.js` turns that into a pose.
+- What shows is kept as plain numbers (`act`, `actT`, `fly`, `soak`, `stepping`, `haste`, ...) that replays, friends and ghosts also get. `net.js` lists them.
+- Run `test/onfoot.test.mjs` afterwards. It fails if a boot slides or goes through a rail, if a knee snaps, or if someone does not end up where they were heading.

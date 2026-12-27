@@ -6,11 +6,12 @@
 import {makeDoll,stepDoll,standing,still,write,read,trunk,unclip,speedOf,HL,HR,TL,FL,POINTS} from './ragdoll.js';
 import {LOUNGE,chair} from './lounge.js';
 import {strain,letGo,throwSki,yardSale,YARD} from './yard.js';
+import {FOOT,leap} from './onfoot.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 const frontOf=p=>p.board&&!p.foot?(p.goofy?1:-1)*pi/2:0;
 
-export const MOVES={...LOUNGE,tumble:0,hurt:0,fallSide:1,rise:0,seat:0,seated:false,prone:0,crawling:false,hop:0,wade:0,guard:0,guardSide:0,glance:0,seen:0,sim:null,doll:null,thuds:0,thud:0,far:1,sale:false,sold:false,lost:0,off0:null,off1:null,yard:null,din:6,dinFit:6,toGlance:0,toGuard:0,toSide:0};
+export const MOVES={...FOOT,...LOUNGE,tumble:0,hurt:0,fallSide:1,rise:0,seat:0,seated:false,prone:0,crawling:false,hop:0,wade:0,guard:0,guardSide:0,glance:0,seen:0,sim:null,doll:null,thuds:0,thud:0,far:1,sale:false,sold:false,lost:0,off0:null,off1:null,yard:null,din:6,dinFit:6,toGlance:0,toGuard:0,toSide:0};
 
 /* ---------- falling and getting up ---------- */
 const HARD=5; // m/s of trouble: below this you stumble and ride on, above it you go down
@@ -114,7 +115,7 @@ export function sit(p){
 }
 export function crawl(p){if(!p.foot||p.fix||p.hop||p.haul)return;p.seated=false;p.crawling=!p.crawling;p.jog=p.run=false;}
 const DIP=.13, LEAP=2.5, FLY=2*LEAP/9.81, SOFT=.28;
-export function hop(p){if(!p.foot||p.fix||p.hop||p.seat>.05||p.prone>.05)return;p.hop=1e-4;}
+export function hop(p){if(!p.foot||p.fix||p.hop||p.seat>.05||p.prone>.05||leap(p))return;p.hop=1e-4;}
 // How high a hop has you, and how far the knees are bent for it.
 export function hopping(p){const t=p.hop-DIP;return !p.hop?[0,0]:t<0?[0,Math.sin(pi/2*p.hop/DIP)]:t<FLY?[LEAP*t-4.905*t*t,mix(1,.35,clamp(t*9))*(1-.6*clamp(t*6))+.4*Math.sin(pi*t/FLY)]:[0,Math.sin(pi*clamp((t-FLY)/SOFT))*.8];}
 // Steering stands you up from sitting. Everything here only moves the body, never the ride.
@@ -195,9 +196,9 @@ const BOOTS={
   push:key([0,.15,-.17],.75,[[.13,.26,.16],[-.2,.02,-.3]],[foot(.09,0,.08,0,.1),foot(-.1,0,-.02,0,-.1)],{knee:.6}),
   squat:key([0,.25,-.09],.95,[[.13,.28,.2],[-.13,.28,.2]],[foot(.08,0,.04),foot(-.08,0,-.04)])
 };
-const blend=(a,b,k)=>{
+export const blend=(a,b,k)=>{
   if(k<=0)return a;if(k>=1)return b;const n=(x,y)=>mix(x,y,k), v=(x,y)=>x.map((q,i)=>mix(q,y[i],k)), out={};
-  for(const i of ['lean','twist','tilt','look','nod','lay','roll','sink','knee'])out[i]=n(a[i],b[i]);
+  for(const i of ['lean','twist','tilt','look','nod','lay','roll','sink','knee','swing'])out[i]=n(a[i]||0,b[i]||0);
   out.hip=v(a.hip,b.hip);out.hands=a.hands.map((h,i)=>v(h,b.hands[i]));out.feet=a.feet.map((f,i)=>v(f,b.feet[i]));return out;
 };
 // From standing (0) down to sitting (1), through a squat and a hand on the snow. Up is the same way back.

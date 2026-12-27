@@ -36,8 +36,8 @@ test('dancing changes moves without a jump, and letting go of the hill puts ever
   Object.assign(P,spawn(v.course,4,0));v.run(.1);assert.equal(P.hang,0);assert.ok(!v.hang.busy);
 });
 test('poses stay finite for every thing you can do',()=>{
-  for(const hang of [0,SIT,WARM,DANCE])for(const item of [0,1,2,3])for(const gest of [0,1,2,3]){const p={hang,hangK:.7,hangH:.4,hangA:1.4,hangT:3.3,item,itemIn:.8,sip:.5,gest,gestT:gest?.5:0,sway:3,v:0},pose={lean:0,crouch:0,tilt:0,twist:0,look:0,sway:0,hipX:0,lift:[0,0]};
-    lounging(p,pose);const flat=JSON.stringify([pose,chair(p)]);assert.ok(!/null,"|NaN/.test(flat));for(const h of pose.hands||[])if(h)for(const k of ['x','y','z','w'])assert.ok(Number.isFinite(h[k]));}
+  for(const hang of [0,SIT,WARM,DANCE])for(const item of [0,1,2,3])for(const gest of [0,1,2,3]){const p={hang,hangK:.7,hangH:.4,hangA:1.4,hangT:3.3,item,itemIn:.8,sip:.5,gest,gestT:gest?.5:0,sway:3,v:0},body={hip:[0,.5,0],lean:0,tilt:0,twist:0,look:0,nod:0,lay:0,roll:0,sink:0,knee:0,swing:1,w:1,hands:[[.13,.46,.02],[-.13,.46,.02]],feet:[[.05,0,0,0,.09,0],[-.05,0,0,0,-.09,0]]}, out=lounging(p,body), flat=JSON.stringify([out,chair(p)||0]);
+    assert.ok(!/null,"|NaN|null\]/.test(flat));assert.deepEqual(body.hip,[0,.5,0]);for(const [i,h] of out.hands.entries()){assert.equal(h.length,3);assert.ok(Math.hypot(h[0]-out.hip[0]-(i?-1:1)*.103,h[1]-out.hip[1]-.268,h[2]-out.hip[2])<.5,'within reach');}}
 });
 test('talking makes friends, and they are the same person next time',()=>{
   const v=visit(), {P}=v, p=v.folk.folk.find(p=>p.who&&!p.staff&&p.doing==='stand'&&p.spot);v.put({s:p.s+1,x:p.x});v.run(.1);
