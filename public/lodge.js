@@ -1,8 +1,8 @@
 /* What Second Chair, the gear shop in the lodge, has on its shelves. In-game cash only (wallet.js), never real money, and it never changes how you ride.
-   `wear` is what a piece changes on the rider. A piece without a price is not for sale: someone gives it to you. */
+   `wear` is what a piece changes on the rider. A piece without a price is not for sale: someone gives it to you, or it is hidden on a mountain (finds.js). */
 const LODGE = {
   name: 'Second Chair', keeper: 'Sal',
-  SLOTS: { gtop: 'top', geyes: 'eyes', ghat: 'hat', gdeck: 'deck' }, SECTIONS: { gtop: 'Jackets', geyes: 'Goggles', ghat: 'Hats', gdeck: 'Ski and board graphics' },
+  SLOTS: { gtop: 'top', geyes: 'eyes', ghat: 'hat', gdeck: 'deck', ghands: 'hands' }, SECTIONS: { gtop: 'Jackets', geyes: 'Goggles', ghat: 'Hats', gdeck: 'Ski and board graphics', ghands: 'Gloves' },
   items: {
     glacier: { name: 'Glacier half-zip', slot: 'top', price: 120, wear: { cut: 'anorak', print: 'ice', jacket: '#2f86b8', second: '#dff3f7' } },
     leopard: { name: 'Snow leopard fleece', slot: 'top', price: 160, wear: { cut: 'sherpa', print: 'leopard', jacket: '#ded8ca', second: '#3b3734' } },
@@ -17,7 +17,33 @@ const LODGE = {
     crew: { name: 'Crew beanie', slot: 'hat', price: null, how: 'A friend gives you this one', wear: { hat: 'beanie', helmet: '#2f6f5e' } },
     ridge: { name: 'Ridge line', slot: 'deck', price: 90, wear: { art: 'peaks', deck: '#f3a261', ink: '#24416b' } },
     swell: { name: 'Big swell', slot: 'deck', price: 110, wear: { art: 'wave', deck: '#0f4c75', ink: '#e8f3f5' } },
-    tiger: { name: 'Tiger', slot: 'deck', price: 130, wear: { art: 'tiger', deck: '#f08a24', ink: '#17120e' } }
+    tiger: { name: 'Tiger', slot: 'deck', price: 130, wear: { art: 'tiger', deck: '#f08a24', ink: '#17120e' } },
+    lostprop: { name: 'Lost property shades', slot: 'eyes', price: null, how: 'Hidden in The Mall', wear: { eyes: 'shades', lens: '#ff4fa3', frame: '#ffd84a', strap: '#29b6ff' } },
+    teddybear: { name: 'Teddy fleece', slot: 'top', price: null, how: 'Hidden in The Toy Store', wear: { cut: 'sherpa', print: 'none', jacket: '#b98046', second: '#e9c79a' } },
+    marrow: { name: 'Leviathan bone hoodie', slot: 'top', price: null, how: 'Hidden on Leviathan Peak', wear: { cut: 'hoodie', print: 'bones', jacket: '#15181c', second: '#e6dbc3' } },
+    magma: { name: 'Magma goggles', slot: 'eyes', price: null, how: 'Hidden on Cinderhead', wear: { eyes: 'goggles', lens: '#ff4d12', frame: '#1c1210', strap: '#ff8a1f' } },
+    multiball: { name: 'Multiball beanie', slot: 'hat', price: null, how: 'Hidden on Tilt', wear: { hat: 'prop', helmet: '#ff2bd6', trim: '#19e3ff' } },
+    moonsuit: { name: 'Moon suit puffer', slot: 'top', price: null, how: 'Hidden on Low Moon', wear: { cut: 'puffer', print: 'block', jacket: '#ff7a2f', second: '#eef1f4' } },
+    floss: { name: 'Candy floss pom', slot: 'hat', price: null, how: 'Hidden on Sugarfall', wear: { hat: 'pom', helmet: '#ff9ed2', trim: '#b9f3ff' } },
+    patina: { name: 'Copper trail map', slot: 'deck', price: null, how: 'Hidden at Copper', wear: { art: 'topo', deck: '#b8683a', ink: '#8fe0c4' } },
+    woolly: { name: 'Woolly mammoth mitts', slot: 'hands', price: null, how: 'Hidden at Mammoth', wear: { hands: 'puffy', mitts: '#7b4a2c', cuffs: '#e8d3ae' } },
+    bluebird: { name: 'Bluebird goggles', slot: 'eyes', price: null, how: 'Hidden at Breckenridge', wear: { eyes: 'goggles', lens: '#2f8dff', frame: '#f4f8fb', strap: '#8fd0ff' } },
+    lamplight: { name: 'Lamplight base', slot: 'deck', price: null, how: 'Hidden at Keystone', wear: { art: 'split', deck: '#10172f', ink: '#ffd23f' } },
+    silver: { name: 'Silver strike helmet', slot: 'hat', price: null, how: 'Hidden at Park City', wear: { hat: 'helmet', helmet: '#c3ccd4' } },
+    bearpaw: { name: 'Big bear paws', slot: 'hands', price: null, how: 'Hidden at Big Bear', wear: { hands: 'paws', mitts: '#5a3b26', cuffs: '#d9a86a' } },
+    butter: { name: 'Buttermilk fleece', slot: 'top', price: null, how: 'Hidden at Buttermilk', wear: { cut: 'sherpa', print: 'none', jacket: '#f6e7b8', second: '#5b87b8' } },
+    firstlap: { name: 'First lap flannel', slot: 'top', price: null, how: 'Hidden on the very first run', wear: { cut: 'flannel', print: 'none', jacket: '#d8b13a', second: '#2b2f33' } },
+    ironworks: { name: 'Ironworks gloves', slot: 'hands', price: null, how: 'Hidden in Foundry Hill', wear: { hands: 'work', mitts: '#c98a2b', cuffs: '#3a2a1c' } },
+    needle: { name: 'Needle line', slot: 'deck', price: null, how: 'Hidden in The Needle', wear: { art: 'check', deck: '#dfe8ee', ink: '#c2262b' } },
+    afterglow: { name: 'Afterglow hoodie', slot: 'top', price: null, how: 'Hidden on Knuckle Hill', wear: { cut: 'hoodie', print: 'dye', jacket: '#ff7a59', second: '#7a4fd0' } },
+    flannel: { name: 'Red trapper hat', slot: 'hat', price: null, how: 'Hidden at Tremblant', wear: { hat: 'trapper', helmet: '#b3242c', trim: '#f0e6d2' } },
+    northern: { name: 'Polar night mitts', slot: 'hands', price: null, how: 'Hidden at Ruka', wear: { hands: 'mitts', mitts: '#101a3c', cuffs: '#3fe0a0' } },
+    oddpair: { name: 'Odd pair', slot: 'hands', price: null, how: 'You find both on the hill, one at a time', wear: { hands: 'mitts', mitts: '#e23b4e', cuffs: '#2f7fd6' } },
+    grandma: { name: 'Knitted by Grandma', slot: 'hands', price: null, how: 'You find both on the hill, one at a time', wear: { hands: 'puffy', mitts: '#2f7a55', cuffs: '#f3e9d6' } },
+    traffic: { name: 'Traffic stoppers', slot: 'hands', price: null, how: 'You find both on the hill, one at a time', wear: { hands: 'trigger', mitts: '#ff6a13', cuffs: '#e8ff3a' } },
+    mint: { name: 'Mint chip mitts', slot: 'hands', price: null, how: 'You find both on the hill, one at a time', wear: { hands: 'mitts', mitts: '#9fe8cf', cuffs: '#4a2f22' } },
+    cosmic: { name: 'Cosmic claws', slot: 'hands', price: null, how: 'You find both on the hill, one at a time', wear: { hands: 'trigger', mitts: '#5a2fd0', cuffs: '#ff6bd0' } },
+    goldmitt: { name: 'Golden mittens', slot: 'hands', price: null, how: 'You find both on the hill, one at a time', wear: { hands: 'puffy', mitts: '#e0a920', cuffs: '#fff3c4' } }
   }
 };
 if (typeof module !== 'undefined') module.exports = LODGE;

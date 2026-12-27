@@ -1,4 +1,5 @@
 // Reports, blocks and takedowns.
+import { out } from './entry.js';
 const HEAD = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const json = (b, status = 200) => Response.json(b, { status, headers: HEAD }), fail = (error, status = 400) => json({ error }, status);
 const id = () => crypto.randomUUID(), UUID = /^[0-9a-f-]{36}$/;
@@ -32,9 +33,24 @@ export async function appeal(env, user, b, now, origin) {
   await notify(env, now, origin); return json({ ok: true });
 }
 
+/* ---------- the shared mountain (lobby.js) ----------
+   People there only know each other by a made-up name, so these go by account and never tell anyone whose it is. */
+export const OUT_AFTER = 3; // how many people's open reports keep someone out until the owner looks
+const RODE = 'Shared mountain, riding as ';
+export const crossed = async (env, uid) => (await env.DB.prepare('SELECT blocked AS id FROM blocks WHERE blocker = ?1 UNION SELECT blocker FROM blocks WHERE blocked = ?1').bind(uid).all()).results.map(x => x.id);
+export const ridersReports = async (env, uid) => (await env.DB.prepare('SELECT COUNT(DISTINCT reporter) AS n FROM reports WHERE open = 1 AND user_id = ? AND note LIKE ?').bind(uid, RODE + '%').first()).n;
+export const blockRider = (env, uid, them, now) => env.DB.prepare('INSERT INTO blocks SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM blocks WHERE blocker = ?2) < 1000 ON CONFLICT DO NOTHING').bind('shared-' + id(), uid, them, now).run();
+export async function reportRider(env, uid, them, name, reason, now, origin) {
+  await env.DB.prepare('INSERT INTO reports (id, user_id, clip_id, reporter, reason, note, at) SELECT ?1, ?2, NULL, ?3, ?4, ?5, ?6 WHERE (SELECT COUNT(*) FROM reports WHERE open = 1 AND user_id = ?2) < 50 ON CONFLICT DO NOTHING').bind(id(), them, uid, reason, RODE + name, now).run();
+  if (await ridersReports(env, them) >= OUT_AFTER) await out(env, them);
+  await notify(env, now, origin);
+}
+// Something the owner has to look at that no player reported.
+export async function flag(env, uid, reason, note, now, origin) { await env.DB.prepare('INSERT INTO reports (id, user_id, clip_id, reporter, reason, note, at) VALUES (?, ?, NULL, NULL, ?, ?, ?)').bind(id(), uid, reason, note, now).run(); await notify(env, now, origin); }
+
 export async function blocks(env, method, path, user, b, now) {
   const db = env.DB;
-  if (method === 'GET') return json({ blocks: (await db.prepare("SELECT b.id, u.handle, json_extract(u.data, '$.p.name') AS name FROM blocks b JOIN users u ON u.id = b.blocked WHERE b.blocker = ? ORDER BY b.at DESC").bind(user.id).all()).results.map(x => ({ id: x.id, handle: x.handle, name: String(x.name || '').slice(0, 24) })) });
+  if (method === 'GET') return json({ blocks: (await db.prepare("SELECT b.id, u.handle, json_extract(u.data, '$.p.name') AS name FROM blocks b JOIN users u ON u.id = b.blocked WHERE b.blocker = ? ORDER BY b.at DESC").bind(user.id).all()).results.map(x => x.id.startsWith('shared-') ? { id: x.id, handle: null, name: 'Someone from the shared mountain' } : { id: x.id, handle: x.handle, name: String(x.name || '').slice(0, 24) }) });
   if (method === 'POST') { const u = await db.prepare('SELECT id FROM users WHERE handle = ? AND public = 1').bind(String(b.handle || '').toLowerCase()).first(); if (!u) return fail('missing', 404); if (u.id === user.id) return fail('self');
     await db.prepare('INSERT INTO blocks SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM blocks WHERE blocker = ?2) < 1000 ON CONFLICT DO NOTHING').bind(id(), user.id, u.id, now).run(); return json({ ok: true }); }
   if (method === 'DELETE') { await db.prepare('DELETE FROM blocks WHERE id = ? AND blocker = ?').bind(path.split('/')[1] || '', user.id).run(); return json({ ok: true }); }
@@ -67,5 +83,5 @@ export async function moderate(env, owner, b, now) {
   let work = null;
   if (clip) work = { keep: [db.prepare('UPDATE clips SET removed = 0, cleared = 1 WHERE id = ?').bind(clip.id), closeClip()], take: [db.prepare('UPDATE clips SET removed = 1 WHERE id = ?').bind(clip.id), closeClip()], leave: [db.prepare('UPDATE clips SET removed = 1 WHERE id = ? AND removed = 2').bind(clip.id), closeClip()] }[b.action];
   else { if (b.action === 'hold' && u.role === 'owner') return fail('self'); work = { keep: [db.prepare('UPDATE users SET held = 0 WHERE id = ?').bind(u.id), closeUser(true)], hold: [db.prepare('UPDATE users SET held = 1 WHERE id = ?').bind(u.id), closeUser(false)], leave: [closeUser(true)] }[b.action]; }
-  if (!work) return fail('action'); await db.batch([...work, log]); return json({ ok: true });
+  if (!work) return fail('action'); await db.batch([...work, log]); if (b.action === 'hold') await out(env, u.id); return json({ ok: true });
 }

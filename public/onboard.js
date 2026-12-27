@@ -119,6 +119,10 @@ function makeOnboard(app){
     return `<h2>In the game</h2><ol class="moves">${rows.map(r=>`<li><b>${r.part}</b><span>${esc(r.text)}</span>${r.do.length?`<i>${r.do.map(([a,s])=>chip(w,a,s)).join('')}</i>`:''}</li>`).join('')}</ol>
       ${q?`<a class="btn main wide1" href="#practice-${t.id}">Practice it on ${esc(q.where)}</a>`:''}`;
   }
+  // The same rows, for whoever wants one at a time: the lesson on a trick's page lights up the control for each moment.
+  function moves(t){const w=speak(), ring=app.world()?.ring;return w&&ring?HOWTO.steps(t,w,ring(t.sport==='board')).map(r=>({part:r.part,text:r.text,html:r.do.map(([a,s])=>chip(w,a,s)).join('')})):[];}
+  // One turn, for the moments of a turn to that side.
+  function turnTo(way){const w=speak();return {part:'Do it',text:w[way][0].toUpperCase()+w[way].slice(1)+' and hold it until the turn finishes.',html:chip(w,way)};}
   let drill=null, flew=0, down=0, full=false;
   function place(){
     const {t,q}=drill, f=q.name&&app.world().features().find(f=>f.name===q.name);flew=down=0;app.clear();
@@ -180,7 +184,7 @@ function makeOnboard(app){
   for(const n of ['pointerup','pointercancel'])$('v-start').addEventListener(n,()=>{if(!drag)return;drag.b.classList.remove('pressed');drag.b.firstElementChild.style.transform='';drag=null;});
   const JOB={push:'go',brake:'go',left:'steer',right:'steer',pop:'pop'};
   return {
-    LESSONS, T, chip, drawStart, drawLearn, card, begin, leave, act, howto,
+    LESSONS, T, chip, drawStart, drawLearn, card, begin, leave, act, howto, moves, turnTo,
     get on(){return T.on;}, get watching(){return T.on&&T.phase==='show';}, get over(){return T.on&&T.phase==='end';}, get busy(){return T.on||!!wanted||!!drill;},
     get home(){return drill?'t-'+drill.t.id:'learn';},
     // Steps that teach flips, stick moves and presses need every control, whatever is set in the menu.
