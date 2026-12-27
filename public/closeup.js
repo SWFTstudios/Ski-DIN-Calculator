@@ -17,7 +17,7 @@ export function bodyFor(look,seed=0){
   const hat=look.helmet?'helmet':of(CAPS,7);
   return {sport:look.sport,cm:Math.round(look.cm),kg:Math.round((look.cm/100)**2*(21+n(5)%5)),head,skin:look.skin,hair:dark||MID.includes(look.skin)?of(['#17110f','#1d1512','#2a1c14'],11):look.hair||of(['#2a1c14','#5a3620','#a5672f','#c9a25e'],11),
     hat:hat==='cuff'?'beanie':hat,helmet:look.helmet||look.hat,cut:of(TOPS,9),jacket:look.jacket,second:look.hat,pants:look.pants,mitts:look.gloves,boots:look.boots,hands:look.mug||n(13)%3?'gloves':'bare',
-    face:head==='two'||head==='one'&&n(4)%3===0?'beard':'bare',mask:null,eyes:'none',poles:false,lite:'face',...(look.cans?{extras:['phones']}:{})};
+    face:head==='two'||head==='one'&&n(4)%3===0?'beard':'bare',mask:null,eyes:'none',poles:false,lite:'face',...(look.cans?{extras:['phones']}:{}),...look.body};
 }
 /* Everything about person `p` as the numbers of a rider. `beat` is where the music is, `me` where you stand, `snap` puts them there at once. */
 export function act(q,p,dt,{beat=0,y=0,snap=false}={}){

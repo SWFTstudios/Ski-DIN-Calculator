@@ -20,3 +20,5 @@ To add a piece of furniture: give it a size and places in `KIT`, put it somewher
 The measures of the rooms, the number of people and the names on the signs are our own choices. The bar serves cocoa only, because children play.
 
 ![The door, walking in, the fire and the big room](inside.webp)
+
+Second Chair, the shop in a building of its own, is in [shop.md](shop.md).

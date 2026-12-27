@@ -102,18 +102,19 @@ function plan(b,name,{side=36,lift=null}={}){
   // Music down the left. Smaller bases have a bar there and nothing else.
   if(b.dj){put('stage',58,side+4.4,L,{});put('bar',79,side-7.5,L);put('tall',70.5,17,0);put('tall',72.5,side-10,0);put('tall',47,18,0);}
   else if(b.big>1)put('bar',70,side-8,L);else{put('tall',66,18,0);put('tall',70,22,0);}
+  const store=(u,v,turn,i)=>put('lodge',u,v,turn,{store:true,w:14,d:10,floors:1,col:col(i),roof:top(i),name:'SECOND CHAIR',deck:2.4}); // Sal's shop, a room of its own (inside.js)
   // Lodgings and shops behind, further apart in a small place.
   if(town){
     for(const [i,u] of [46,84].entries())put('hotel',u,side+17+i*2,L,{w:20-2*i,d:12,floors:3+i,col:col(i+1),roof:top(i+1),shop:1});
     for(const [i,u] of [44,66,88].entries())put('hotel',u,-side-17-i,R,{w:18,d:12,floors:[3,4,3][i],col:col(i+3),roof:top(i+2),shop:1});
-    put('hotel',107,31,pi,{w:20,d:11,floors:4,col:col(2),roof:top(3)});put('hotel',107,-31,pi,{w:20,d:11,floors:4,col:col(4),roof:top(1)});
-  }else if(b.big>1){put('hotel',97,29,pi-.5,{w:16,d:10,floors:2,col:col(1),roof:top(1),shop:1});put('hotel',95,-31,pi+.45,{w:17,d:10,floors:2,col:col(2),roof:top(2),shop:1});}
-  else put('hotel',93,-26,pi+.5,{w:11,d:8,floors:1,col:col(1),roof:top(1)});
+    put('hotel',107,31,pi,{w:20,d:11,floors:4,col:col(2),roof:top(3)});store(104,-29,pi,4);
+  }else if(b.big>1){put('hotel',97,29,pi-.5,{w:16,d:10,floors:2,col:col(1),roof:top(1),shop:1});store(95,-30,pi+.45,2);}
+  else store(94,-28.5,pi+.5,1);
   const more={gondola:()=>put('gondola',town?103:84,town?53:side+16,pi-.25,{col:col(0),roof:top(0)}),tower:()=>put('tower',88,-22.5,pi,{col:col(0),roof:top(0)}),church:()=>put('church',88,-24,pi,{col:'#efe9da',roof:top(0)}),
     kota:()=>{put('kota',46,24,L);if(town)put('kota',87,-25,pi);}};
   for(const e of b.extra)more[e]?more[e]():put('statue',86.5,24.5,pi,{what:e});
   put('flags',40,-side+2.5,R);put('cat',29,side+7,2.6);put('pile',31,-side-9,0);if(b.big>1)put('pile',92,town?23:-20,1);
-  for(const [u,v] of [[86,-17.5],[94,19.5],[94,-19.5],[50,side+1],[67,side+1]])put('tree',u,v,0,{lit:1});
+  for(const [u,v] of [[86,-17.5],[94,19.5],b.big>1?[94,-19.5]:[80,-29],[50,side+1],[67,side+1]])put('tree',u,v,0,{lit:1});
   // Woods come in between the buildings.
   for(let i=0;i<(town?26:34);i++){const e=i%2?1:-1, u=34+82*roll(i,5), v=e*(side+(town?33:20)+22*roll(i,6));put('tree',u,v*f,0,{k:.95+.85*roll(i,7)});}
   // Strings of bulbs over the dance floor and the tables, as pairs of ends from one side to the other.

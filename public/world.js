@@ -23,13 +23,14 @@ import {makeWild,shareOf} from './wild.js';
 import {makeCrowdView} from './crowdview.js';
 import {isHerd,makeHerd} from './herd.js';
 import {makeBaseView} from './baseview.js';
+import {makeShopView} from './shopview.js';
 import { clip, deckAt, makeDoor, roomAt } from './inside.js';
 import { makeInsideView } from './insideview.js';
 import {makeCloseUp} from './closeup.js';
 import {eyeTo,join,standing} from './meet.js';
 import {makeHangout} from './hangout.js';
 import {carry} from './hangview.js';
-import {makeFriends,whoIs} from './smalltalk.js';
+import {SAL_IS,makeFriends,whoIs} from './smalltalk.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
 import {pack,open as unpack,makeInbox} from './net.js';
 import {makeGhosts,makeLine,openLine} from './ghostline.js';
@@ -236,7 +237,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   /* ---------- state ---------- */
   let focus = '', lit = '', me = null, bots = [], demo = null, clock = 0, speed = 1, orbit = { a: .5, v: 0 }, running = false, raf = 0, last = 0, still = false;
   let capture; let indoorLane=RUNS.bigsnow.lanes[0][1];const laneName=x=>RUNS.bigsnow.lanes.find(l=>l[1]===x)?.[0]||'Open slope'; const P = spawn(course,4,course.decor.indoor?indoorLane:0); P.startLine=course.decor.indoor?laneName(indoorLane):"Course"; let lastAir = 0;
-  let view = 'mid', left = null, hold = 0; /* how firmly a drag has hold of the camera: it eases in and out, so nothing jumps */ const gaze = makeLook(), follower = makeFollower(), hand = makeHand(), mem = eyes(), filmed = () => arrivals?.films(), firstView = () => mode === 'ride' && view === 'eye' && !filmed(), actionView = () => mode === 'ride' && view === 'action' && !filmed(), selfView = () => mode === 'ride' && view === 'self' && !!reel, cellView = () => mode === 'ride' && view === 'cell' && !!reel, handView = () => selfView() || cellView();
+  const browse={on:false,k:0,eye:null,at:null,me:true}; let view = 'mid', left = null, hold = 0; /* how firmly a drag has hold of the camera: it eases in and out, so nothing jumps */ const gaze = makeLook(), follower = makeFollower(), hand = makeHand(), mem = eyes(), filmed = () => arrivals?.films(), firstView = () => mode === 'ride' && view === 'eye' && !filmed() && !browse.on, actionView = () => mode === 'ride' && view === 'action' && !filmed(), selfView = () => mode === 'ride' && view === 'self' && !!reel, cellView = () => mode === 'ride' && view === 'cell' && !!reel, handView = () => selfView() || cellView();
   const snowAt = (x, z) => mountain.ground(z, x - course.centre(z)); // the height of the snow at a spot in the world
   // Arriving by helicopter, before the ride (arrival.js). While you are aboard the ride waits, and until you have landed its camera has the picture.
   let arrivals = null; const onArrive = o => arriving?.(o);
@@ -518,18 +519,19 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   /* The room inside the lodge you are at (inside.js, insideview.js): its door, and a crowd of its own. People walk in and out between that one and the
      one outside. `den` is the room you stand in, or null. */
   const lodge=makeInsideView({scene}), indoors=makeBaseView({scene,cam,most:44,close:bodies()}), door=makeDoor({P,haul,course:()=>course});let den=null, seen=null, kept=null;indoors.shade(false);
+  const goods=makeShopView({cam,make:o=>{const r=addRider(o);r.shadow.visible=false;if(mode!=='ride')scene.add(r.root);return r;}});
   const live=()=>!(split.on||solo||reel)&&P.foot&&!P.tumble&&!P.seated&&!(P.seat>0)&&!P.crawling&&!hang.busy;
   function atLodge(dt){
     door.step(dt,{me:live(),others:[...[...friends.values()].filter(f=>f.here&&f.p.foot).map(f=>f.p),...(town.folk?.folk||[]).filter(p=>p.shut),...(indoors.folk?.folk||[]).filter(p=>p.shut)].map(p=>[p.s,p.x])});
     const r=lodge.update(course,cam.position,dt,running?3:12,door.angle);den=r&&P.foot?roomAt(course,P.s,P.x):null;
-    if(!r){if(seen){seen=null;kept=null;indoors.hide();}return;}
-    const many=crowded==='off'?0:Math.round([5,14,22,30][r.b.big]*(device.phone?.55:step<2?.6:1)), key=r.name+many;
-    if(seen!==r||kept!==key){seen=r;kept=key;const staff=r.spots.filter(o=>o.do==='serve'), who=castOf(r.name+' INSIDE');
-      indoors.fill(course,r.base,many,()=>r.y+r.S.floor,(i,own)=>own&&/ shop /.test(staff[i]?.group)?{...who(i,own),name:'Sal'}:who(i,own));}
+    const [ga,gb]=r?r.into(P.s,P.x):[99,99];goods.update(P.foot&&Math.hypot(ga,gb-(r?.S.door||0))<(goods.room===r?26:17)?r:null,course,dt,{held:hang.goods.ware,board:!!me?.board,phone:device.phone});if(!r){if(seen){seen=null;kept=null;indoors.hide();}return;}
+    const many=crowded==='off'?0:Math.round((r.store?[5,7,8,9]:[5,14,22,30])[r.b.big]*(device.phone?.55:step<2?.6:1)), key=r.name+many;
+    if(seen!==r||kept!==key){seen=r;kept=key;const staff=r.spots.filter(o=>o.do==='serve'), who=castOf(r.name+' INSIDE'), sells=i=>/ (shop|till) /.test(staff[i]?.group||'');
+      indoors.fill(course,r.base,many,()=>r.y+r.S.floor,(i,own)=>own&&sells(i)?SAL_IS:who(i,own));}
     const [a,b,c]=[1.25,0,-1.3].map(z=>r.outof(0,r.S.door+z)), shut=()=>r.open<.7;
-    if(town.folk)town.folk.gate=p=>p.spot?.group.startsWith(r.name+' lodge')&&town.base===r.b?{out:a,mid:b,in:c,shut,to:()=>seen===r&&indoors.folk}:null;
+    if(town.folk)town.folk.gate=p=>p.spot?.group===r.b.name+' lodge '+r.i&&town.base===r.b?{out:a,mid:b,in:c,shut,to:()=>seen===r&&indoors.folk}:null;
     if(indoors.folk)indoors.folk.gate=()=>({out:c,mid:b,in:a,shut,to:()=>town.base===r.b&&town.folk});
-    indoors.draw(dt,{me:P,hidden:()=>false,eye:cam.position,tall:me?.H,alone:!den||split.on||!!reel});
+    indoors.draw(dt,{me:P,hidden:()=>false,eye:cam.position,tall:me?.H,alone:!den||split.on||!!reel,clear:browse.k>.3&&browse.eye?inShot:null});
   }
   // The camera comes in with you and stays on this side of the walls.
   const keepIn=(eye,at)=>{if(den&&lodge.now?.seen){const head=[course.centre(P.s)+P.x,P.y+1.5*Math.sqrt(P.tall||1),P.s], k=clip(den,head,eye);
@@ -537,7 +539,18 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // The same people are there every time (smalltalk.js), your friends among them first.
   const pals=makeFriends(), castOf=name=>{const own=pals.list(name).map(f=>f.id.split('#')[1]).filter(k=>/^\d+$/.test(k)).map(Number).slice(0,24), left=[];for(let i=0;left.length<160;i++)if(!own.includes(i))left.push(i);const order=[...own,...left];return (i,staff)=>whoIs(name,staff?i:order[i],staff);};
   // Things to do at the base while you are off your skis (hangout.js).
-  const hang=makeHangout({P,friends:pals,haul,height:(s,x)=>deckAt(course,s,x)??course.height(s,x),size:()=>me?.H||1.75,door,place:()=>split.on||solo||reel||!town.base||!town.folk||townOf?.c!==course?null:den&&den===seen&&indoors.folk?{base:den.base,folk:indoors.folk}:{base:town.base,folk:town.folk},
+  /* While you shop the camera goes to the thing you look at, or round to your front when you have it on (shopping.js). It eases there and back. */
+  const inShot=(x,z)=>{const {eye:e,at:a}=browse, u=a.x-e.x, v=a.z-e.z;if(hang.teller&&Math.hypot(x-a.x,z-a.z)<.6)return false;const k=Math.max(0,Math.min(1,((x-e.x)*u+(z-e.z)*v)/(u*u+v*v||1)));return Math.hypot(x-e.x-u*k,z-e.z-v*k)<.8;}; // who stands between the camera and what you look at
+  // Someone with a part of the story to tell gets the picture to themselves.
+  const keeper=()=>{const p=hang.teller;if(!p)return null;const [a,z]=den.into(p.s,p.x), [b,c]=den.into(P.s,P.x), d=Math.hypot(b-a,c-z)||1, u=(b-a)/d, v=(c-z)/d, f=den.S.floor;return {at:[a,f+1.3,z],eye:[a+u*1.75+v*.4,f+1.6,z+v*1.75-u*.4],me:false};};
+  function shopShot(real,fov){
+    const s=den&&!reel?hang.goods.shot(me.H,cam.aspect<.8)||keeper():null;if(!!s!==browse.on){browse.on=!!s;lens();}
+    if(s){const out=([x,y,z])=>{const [a,b]=den.outof(x,z);return new THREE.Vector3(course.centre(a)+b,den.y+y,a);}, at=out(s.at), eye=out(s.eye), k=browse.k>.02?1-Math.exp(-real*5):1;if(!browse.eye){browse.eye=eye.clone();browse.at=at.clone();}browse.eye.lerp(eye,k);browse.at.lerp(at,k);browse.me=s.me;}
+    browse.k=Math.max(0,Math.min(1,browse.k+(s?real*1.7:-real*2.2)));if(!browse.k){if(browse.eye){browse.eye=browse.at=null;me.root.visible=true;}return fov;}
+    const k=browse.k*browse.k*(3-2*browse.k), was=cam.quaternion.clone();cam.position.lerp(browse.eye,k);cam.up.set(0,1,0);cam.lookAt(browse.at);cam.quaternion.copy(was.slerp(cam.quaternion.clone(),k));cam.updateMatrixWorld();
+    me.root.visible=browse.me||browse.k<.3;return fov+(46-fov)*k;
+  }
+  const hang=makeHangout({P,friends:pals,haul,height:(s,x)=>deckAt(course,s,x)??course.height(s,x),size:()=>me?.H||1.75,door,room:()=>den&&den===seen?den:null,place:()=>split.on||solo||reel||!town.base||!town.folk||townOf?.c!==course?null:den&&den===seen&&indoors.folk?{base:den.base,folk:indoors.folk}:{base:town.base,folk:town.folk},
     mates:()=>[...friends.values()].filter(f=>f.here).map(f=>({s:f.p.s,x:f.p.x,gest:f.p.gestT>0?f.p.gest:0,name:f.name})),about:()=>hang.about?.()||{},lift:()=>hang.lift?.(),shop:()=>hang.shop?.()});
   // Well behind you and not catching up: you won't see them again, so someone else can turn up instead.
   const passed=b=>{const w=(P.base||0)+P.turn;return (b.p.s-P.s)*Math.cos(w)+(b.p.x-P.x)*Math.sin(w)<-45&&b.p.v<P.v+1;};
@@ -642,7 +655,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // The stage and the fires of the nearest village, on the side you really have them.
     const town=nearest(villageOf(course),p.s,p.x), way=p.turn+(course.open?p.base||0:0), from=(o,reach)=>{const a=o.s-p.s,b=o.x-p.x,d=Math.hypot(a,b),r=b*Math.cos(way)-a*Math.sin(way);return {near:Math.max(0,1-d/reach)**2,pan:-r/(d+3)};}, sounds=(kind,reach)=>town?.far<300?loudest(town.base.pieces.filter(o=>o.kind===kind).map(o=>from(o,reach))):null;
     const quiet=o=>o&&den?{...o,near:o.near*.3}:o;
-    hear(p,{rate:slowed,party:partyOn?quiet(sounds('stage',150)):null,fire:den?from((([s,x])=>({s,x}))(den.outof(den.S.fire.x,den.S.fire.z)),14):sounds('fire',13),cut:!!f?.cut||turned,indoor,inside,storm:indoor||den||!now_?0:now_.wind-1,down:p.s/course.finish,off:Math.abs(p.x)-half,soft:course.snow(p.s,p.x),
+    hear(p,{rate:slowed,party:partyOn?quiet(sounds('stage',150)):null,fire:den?.S.fire?from((([s,x])=>({s,x}))(den.outof(den.S.fire.x,den.S.fire.z)),14):sounds('fire',13),cut:!!f?.cut||turned,indoor,inside,storm:indoor||den||!now_?0:now_.wind-1,down:p.s/course.finish,off:Math.abs(p.x)-half,soft:course.snow(p.s,p.x),
       heli:arrivals.on?arrivals.loud(cam.position,hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,lifts:course.open&&course.view?.lines?liftEar.step(course.view.lines,course.view.phase,cam.position.toArray(),hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,seat:arrivals.seat(),lift:indoor||course.open||course.city||p.s>course.finish+14?null:pass(6+Math.round((p.s-6)/56)*56,-half-9.5,48),
       gun:loudest(course.decor.guns.map(s=>pass(s,course.half(s)+3.2,34))),
       other:loudest([...bots,...friends.values()].filter(b=>b.r?.root.visible&&b.p.surface==='snow'&&b.p.v>1).map(b=>{const o=pass(b.p.s,b.p.x,22);o.near*=Math.min(1,b.p.v/12)*(.5+Math.abs(b.p.edge)+b.p.brake);return o;}))});
@@ -651,7 +664,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   /* The rider's breath: a few soft puffs from the mouth that roll forward, rise and fade. Inside your own goggles the lens draws it instead (goggles.js). */
   const mouth = new THREE.Vector3(), facing = new THREE.Vector3();
   function breathe(dt, p = P, r = me, seen = true) {
-    const b = (r.breath ||= makeBreath()).step(dt, p); if (!seen || !dt || p.down > 0) return b;
+    const b = (r.breath ||= makeBreath()).step(dt, p); if (!seen || !dt || p.down > 0 || den) return b; // it is warm inside
     r.owed = Math.min(3, (r.owed || 0) + b.blow * dt * 34); if (r.owed < 1) return b;
     r.head.updateWorldMatrix(true, false); r.head.localToWorld(mouth.set(0, -.04 * r.H, .1 * r.H)); facing.set(0, -.15, 1).transformDirection(r.head.matrixWorld);
     const way = p.turn + course.turned(p.s), go = p.v * .85, past = Math.min(1, p.v / 8) * .2, // at speed the wind takes it round either side of the head
@@ -739,6 +752,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         if(!steady)cam.rotateZ(roll+P.ripple*.12*held.hand);
         hand.step(cam,real,P,f?f.src:handT,{much:held.hand,loose:steady?0:held.loose*(1-hold)});
       }
+      if(browse.k||browse.on||den)fov=shopShot(real,fov);
       if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*(snap?1:1-Math.exp(-real*(view==='eye'?9:3)));cam.updateProjectionMatrix();}
       if(running&&span>0)listen(f,span,dt);
       cut=snap;snap=false;if(left)left.visible=true;

@@ -20,8 +20,9 @@ test('every lodge has one room, with a fire, something to eat, the gear shop and
   assert.ok(rooms.length>=40);
   for(const [id,c] of seen)assert.equal(roomsOf(c).length,villageOf(c).bases.flatMap(b=>b.pieces.filter(p=>p.kind==='lodge')).length,id);
   for(const {id,r} of rooms){const has=k=>r.pieces.some(p=>p.kind===k), does=k=>r.spots.filter(o=>o.do===k).length;
-    for(const k of ['hearth','kitchen','shop','table'])assert.ok(has(k),`${id} ${r.name} ${k}`);
-    assert.ok(does('sit')+does('eat')>=5&&does('queue')&&does('serve')>=2&&does('door')===1,`${id} ${r.name}`);}
+    if(r.store){assert.ok(has('till')&&does('serve')===1&&does('door')===1,`${id} ${r.name}`);continue;}
+    for(const k of ['hearth','kitchen','table',r.b.pieces.some(p=>p.store)?'shelf':'shop'])assert.ok(has(k),`${id} ${r.name} ${k}`);
+    assert.ok(does('sit')+does('eat')>=5&&does('queue')&&does('serve')>=(has('shop')?2:1)&&does('door')===1,`${id} ${r.name}`);}
 });
 test('every place in a room is inside it, and what you stand at is not inside the furniture',()=>{
   for(const {id,r} of rooms)for(const o of r.spots){const [x,z]=r.into(o.s,o.x), at=`${id} ${r.name} ${o.do}${o.group}`;
@@ -29,7 +30,7 @@ test('every place in a room is inside it, and what you stand at is not inside th
     if(['queue','door','stand','warm'].includes(o.do))for(const w of r.walls)assert.ok(!inWall(w,x,z,.05),`${at} stands in something`);}
 });
 test('people inside can walk to every place, and to the door',()=>{
-  const sizes=new Map(rooms.map(o=>[`${o.r.S.w}x${o.r.S.d}`,o]));assert.equal(sizes.size,4);
+  const sizes=new Map(rooms.map(o=>[`${o.r.S.w}x${o.r.S.d}`,o]));assert.equal(sizes.size,5);
   for(const {r} of sizes.values()){const f=makeFolk(r.base,{count:r.spots.length>>1,rand:dice(5)}), from=r.outof(-.1,r.S.door-1.6);
     for(const o of r.spots.filter(o=>['queue','stand','eat','sit'].includes(o.do))){assert.ok(f.way.path(from,[o.s,o.x])?.length,`${r.name} ${o.do}${o.group}`);}
     for(let i=0;i<60*40;i++)f.step(1/60,{me:null});
@@ -60,8 +61,8 @@ test('a shut door stops you, an open one lets you through and nothing else does'
   assert.ok(z(door.hold(...r.outof(0,r.S.door+.2)))>r.S.door+.4);r.open=1;assert.ok(Math.abs(z(door.hold(...r.outof(0,r.S.door+.1)))-r.S.door-.1)<1e-6);
   assert.ok(Math.abs(r.into(...door.hold(...r.outof(.8,r.S.door)))[0])<=.28);
 });
-test('Sal sells gear at a counter in the room, and the cook inside gives you hot chocolate',()=>{
-  for(const id of ['laps','mammarriba']){const {course,r,P,door,stand}=visit(id);const folk=makeFolk(r.base,{count:8,rand:dice(7)});let went=0;
+test('where there is no shop building Sal sells gear at a counter in the room, and the cook inside gives you hot chocolate',()=>{
+  for(const id of ['mammarriba']){const {course,r,P,door,stand}=visit(id);const folk=makeFolk(r.base,{count:8,rand:dice(7)});let went=0;
     const hang=makeHangout({P,friends:makeFriends({getItem:()=>null,setItem(){}}),haul,door,shop:()=>{went++;},place:()=>({base:r.base,folk}),rand:dice(3),height:(s,x)=>deckAt(course,s,x)??course.height(s,x)});
     const at=(o)=>{stand(...o.at);door.step(1/60);return hang.offers().map(o=>o.label);};
     at(r.spots.find(o=>o.do==='stand'&&/ shop /.test(o.group)));const o=hang.offers().find(o=>/gear shop/.test(o.label));assert.ok(o,id);o.run();assert.equal(went,1);

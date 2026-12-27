@@ -11,13 +11,14 @@ export function makeBaseView({scene,cam,most=130,close=null}){
       if(base){const n=base.spots.length;mid=[base.spots.reduce((a,o)=>a+o.s,0)/n,base.spots.reduce((a,o)=>a+o.x,0)/n];}},
     get room(){return base?base.spots.length:0;}, get out(){return folk?folk.folk.filter(p=>p.doing!=='in').length:0;}, get folk(){return folk;},
     /* `me` is the player, or null when there is nobody to look at. `beat` is the music, in beats, if there is any. */
-    draw(dt,{me=null,hidden,eye=cam.position,tall=1.75,alone=false}={}){
+    draw(dt,{me=null,hidden,eye=cam.position,tall=1.75,alone=false,clear=null}={}){
       if(!folk)return;const x=course.centre(mid[0])+mid[1], away=Math.hypot(eye.x-x,eye.z-mid[0]);
       if(away>SEEN){people.hide();close?.hide();return;}
       clock+=dt;turn++;folk.step(dt,{me,hidden});if(away>FINE&&turn%3)return; // far off, every third frame will do
       const b=clock/(base.beat||.5);people.start();
-      const real=close?.draw(folk.folk,dt,{c:course,me,tall,beat:b,on:!!me?.foot&&!alone}); // the ones near you have a real body (closeup.js)
-      for(const p of folk.folk){
+      const all=clear?folk.folk.filter(p=>!clear(course.centre(p.s)+p.x,p.s)):folk.folk; // `clear` keeps people out of the picture while you look at something
+      const real=close?.draw(all,dt,{c:course,me,tall,beat:b,on:!!me?.foot&&!alone}); // the ones near you have a real body (closeup.js)
+      for(const p of all){
         if(p.doing==='in'||real?.has(p))continue;const X=course.centre(p.s)+p.x, y=Math.max(ground(p.s,p.x)+(p.up||0),deckAt(course,p.s,p.x)??-1e9);
         if(Math.hypot(X-cam.position.x,y+1-cam.position.y,p.s-cam.position.z)<1.1)continue; // nobody blocks the view
         if(!p.pose){p.pose=newPose();p.from=newPose();p.mix=1;p.was=p.doing;}

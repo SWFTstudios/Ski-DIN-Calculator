@@ -62,7 +62,7 @@ export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
     if(rand()<.14&&doors.length){const d=doors[rand()*doors.length|0];if(!d.who&&go(p,d))return;}
     if(!go(p,choose(p)))p.left=any(rand,8,20);
   }
-  const person=who=>{const look=dress(who?dice(who.seed):rand);return {look,who,with:false,hi:0,saying:0,s:0,x:0,way:0,turn:0,v:0,pace:any(rand,1.05,1.55),stride:rand()*9,one:rand(),cup:['#f2f0ea','#c8372d','#2d5fa8','#39424f'][rand()*4|0],doing:'stand',left:0,h:0,mixed:1,late:rand()};};
+  const person=who=>{const look={...dress(who?dice(who.seed):rand),...who?.look};return {look,who,with:false,hi:0,saying:0,s:0,x:0,way:0,turn:0,v:0,pace:any(rand,1.05,1.55),stride:rand()*9,one:rand(),cup:['#f2f0ea','#c8372d','#2d5fa8','#39424f'][rand()*4|0],doing:'stand',left:0,h:0,mixed:1,late:rand()};};
   for(const [i,o] of staff.entries()){const p=person(cast?.(i,true));if(p.who&&o.do==='dj')p.who={...p.who,dj:true};p.staff=true;p.spot=o;o.who=p;settle(p);p.way=p.turn;p.left=Infinity;if(o.do==='dj'){p.look.cans=true;p.look.helmet=null;}folk.push(p);}
   // Start with a base that has been open for hours: groups already together, some people on their way.
   for(let i=staff.length;i<count&&!nobody;i++){const p=person(cast?.(i-staff.length,false)), o=choose(p,rand()<.2&&kinds.has('eat')?'eat':undefined);if(!o)break;p.spot=o;o.who=p;p.fed=o.do==='eat';settle(p);p.way=p.turn;p.left*=rand();folk.push(p);
