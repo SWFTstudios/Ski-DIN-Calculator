@@ -44,7 +44,7 @@ import {makePrints} from './prints.js';
 import { breeze } from './flow.js';
 import {makeRoam} from './roamview.js';
 import {makeArrivals,ARRIVALS} from './arrival.js';import {makeLiftEar} from './liftsound.js';
-import {nearest,villageOf} from './village.js';
+import {keepOut,nearest,villageOf} from './village.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeRider, restAs, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo, pace as speedOf, PIPE, pipeAt } from './rider.js';
 const CLEAR = { time: 'own', sky: 'blue' }, SLOPE = .2, LOOP = 144, mod = (a, n) => ((a % n) + n) % n;
@@ -427,11 +427,12 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     p.level=p.taught||r.o.assist||'beginner';p.goofy=!!r.o.goofy;p.board=r.board;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;p.dinFit=r.o.dinFit||guessDin(r.o.kg||74,p.level);p.din=r.o.din||p.dinFit;p.quickKit=!!r.o.quick;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
   }
   function player(dt){
-    P.own=true;if(dt)input?.(dt,P); // nothing steers this rider but whoever holds the controls
+    P.own=true;P.onward=!match&&!solo&&!split.on&&!course.decor?.indoor&&!course.city;if(dt)input?.(dt,P); // nothing steers this rider but whoever holds the controls
     gaze.step(dt,P,view==='eye'||view==='action'&&fromInside(action));P.view=gaze.a;
     fit(P,me);
     const was=P.surface;P.others=[...bots.filter(b=>b.shown).map(b=>b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)];
     advance(P,course,dt,me.board,me.o.poles);
+    if(P.done&&P.onward&&!P.foot&&!course.open)keepOut(villageOf(course)?.walls,P); // on skis you glide along a lodge, not through it
     P.twoTap=P.surface==='air'&&P.held?doubleTap(P):'';
     if(dt&&!solo&&!split.on)marker.watch(P,where,course);
     if(dt)hang.step(dt);kit();together();animateRide(P,me,course);carry(P,me);me.shadow.visible=false;
