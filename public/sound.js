@@ -326,7 +326,7 @@ export function makeFilmSound(snow='auto'){
     hear(p,env,t){
       const e={...env,snow};
       if(env.cut)was=null;
-      for(const [name,k] of events(was,p))hits.push([t,name,k,snowUnder(p,e)]);
+      for(const [name,k,under] of events(was,p))hits.push([t,name,k,{...snowUnder(p,e),...under}]);
       was=keep(p);
       if(t-last>.03||t<last||env.cut){steps.push([t,mix(p,e),env.rate]);last=t;}
     },
