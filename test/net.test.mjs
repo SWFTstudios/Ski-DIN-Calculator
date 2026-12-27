@@ -59,3 +59,5 @@ test('numbers that make no sense never reach the mountain',()=>{
   for(const [i,v] of [[3,NaN],[3,1e6],[3,-900],[4,Infinity],[5,9e5],[6,500]]){const a=good();a[i]=v;assert.equal(open(a.buffer,course),null,`${i}=${v}`);}
   assert.equal(open(new ArrayBuffer(BYTES-4),course),null);assert.equal(open('hi',course),null);
 });
+import {MOVE} from '../src/room.js';
+test('a move fits through the room, which drops anything bigger without a word',()=>assert.ok(BYTES<=MOVE,BYTES+' bytes'));
