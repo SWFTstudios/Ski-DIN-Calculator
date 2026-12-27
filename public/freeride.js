@@ -176,10 +176,11 @@ function guide(p,course,dt){
 }
 /* Steel is solid. Come at the side or the end of it with your feet below the top and what counts is how fast you go into it, not how fast you go:
    brushing along it only turns you, but skis driven under it, into it or against a post stop dead while the rest of you keeps going. */
+const HEAD=2; // metres of room it takes to ride underneath
 const CLIP={beginner:3.6,intermediate:3,advanced:2.5}; // m/s into the steel
 function clip(p,course,f,side,front){
   if(!p.own||p.missed===f&&p.save>0||p.din>50||p.slip||p.slipOff||p.straddle||p.tumble||p.foot||p.done)return false;
-  const off=askew(f,p), into=p.v*(front?Math.cos(off):Math.max(0,-side*Math.sin(off)));
+  const off=askew(f,p), into=p.v*(front?Math.cos(off):Math.max(0,-side*Math.sin(off)))/(course.cushion||1); // made-up mountains are kinder
   if(into<(CLIP[p.level]||2.5))return false;
   const came=motionOf(p,course);came.tripped=.12;
   const v=p.v, air=p.surface==='air';p.missed=f;if(!fall(p,Math.max(v,7.2),into*.8,front?Math.sign(beside(f,p))||1:side,course,came)){wobble(p,.8,side);p.v*=.6;return false;}
@@ -198,7 +199,7 @@ function guardEdges(p,course,oldX,oldS){
   const span=Math.abs(Math.sin(p.yaw))*.7+(p.board?.14:.19)*Math.abs(Math.cos(p.yaw));
   for(const f of steels(p,course)){
     const d=along(f,p);
-    if(d<f.on||d>f.off+.2||p.y>=course.railY(f,f.s+d)-.04)continue;
+    if(d<f.on||d>f.off+.2||p.y>=course.railY(f,f.s+d)-.04||!f.solid&&!f.ledge&&course.railY(f,f.s+d)-(f.box?.3:f.w)-p.y>HEAD)continue; // over it, or under it
     if(p.fromRail && p.surface==='air' && d>=f.off-.1)continue;
     const at=beside(f,p), side=Math.sign(beside(f,{s:oldS,x:oldX}))||Math.sign(at)||1, limit=f.w/2+.05+span;
     if(at*side>=limit)continue;

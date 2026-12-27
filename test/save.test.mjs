@@ -50,3 +50,6 @@ test('Every rail stands on its posts, and a wobble reaches everyone who is watch
   const c = rail(.6), f = c.rails[0], posts = postsOf(f, d => c.railY(f, f.s + d), () => 0); assert.ok(posts.length > 3); for (const o of posts) assert.ok(o.d >= f.on - .01 && o.d <= f.off + .01);
   for (const k of ['save', 'saveSide', 'saveHand', 'astride']) assert.ok(LAYOUT.includes(k), k);
 });
+test('High steel can be ridden under', () => {
+  const c = rail(2.8), p = rider(c, 104, false, { x: -1.2, turn: .5, yaw: .5, heading: .5, v: 10 }); play(c, p, 1); assert.equal(p.stats.falls, 0); assert.ok(p.x > .5, 'through to the other side: ' + p.x);
+});
