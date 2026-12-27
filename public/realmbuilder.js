@@ -28,7 +28,7 @@ export function makeRealmBuilder(app){
   const {esc,el}=app, W=()=>app.world();
   let list=[], now=null, world=null, picked=null, tab=TABS[0], past=[], step=0, note='', open=false, sure='', told='', view=null, ui=null, tests={}, tester=null, moving=null, crew=false, found=[], walked='', lesson=null, ask=null, asked=null, said=Math.floor(Math.random()*SAID.length), learnt=false, wait=0, cure=null;
   try{list=(JSON.parse(localStorage.getItem(KEPT))||[]).filter(p=>p&&decode(p.run)).map(p=>({id:String(p.id),name:tidyName(p.name)||'My world',run:p.run,at:+p.at||0,...p.from?{from:true}:{},...p.first?{first:true}:{},...p.done?{done:true}:{},...Object.hasOwn(STYLES,p.style)?{style:p.style}:{},...typeof p.open==='string'?{open:p.open}:{},...p.plan&&typeof p.plan==='object'?{plan:p.plan}:{}}));}catch{}
-  try{learnt=!!localStorage.getItem(KEPT+'-first');}catch{}
+  let rode=false;try{learnt=!!localStorage.getItem(KEPT+'-first');rode=!!localStorage.getItem(KEPT+'-rode');}catch{}
   nameRealms(list);
   const store=()=>{list.sort((a,b)=>b.at-a.at);nameRealms(list);try{localStorage.setItem(KEPT,JSON.stringify(list));return true;}catch{note='This device is out of room, so the world isn’t saved.';return false;}};
   const freeName=(base='My world')=>{let n=base, i=2;while(list.some(p=>p.name===n))n=base.slice(0,20)+' '+i++;return n;};
@@ -258,7 +258,13 @@ export function makeRealmBuilder(app){
     edit(run){const p=mine(run);if(p)start(p);},
     // The park builder asks one trail or a whole mountain. This carries on from there: open the page after it.
     ask(got){asked={style:styleOf(got.style)};},
-    finish(run){return mine(run)?.first?'<p><b>That side is yours.</b> You cleared it, built it and rode it first.</p>':'';},
+    // A mountain has no finish line, so the first lesson ends when you have ridden down to the lodge and slowed down. Said once.
+    tick(p,run){
+      if(rode||open||p.v>5||p.surface==='air'||p.down||p.fix)return;const m=mine(run);if(!m?.first||!m.done||p.s<lastOf(decode(run))+600)return;
+      rode=true;try{localStorage.setItem(KEPT+'-rode','1');}catch{}
+      app.sheet('<div class="rideSettings"><div class="brand"><h2>That side is yours</h2><button data-shut>Ride on</button></div><p>You cleared it, built it and rode it first. The rest of the mountain is yours to change too.</p><button class="main" id="rlMore">Keep building</button></div>');
+      document.getElementById('rlMore').onclick=()=>{app.shut();start(m);};
+    },
     // Someone sent you a world.
     got(hash){
       const p=fromHash(hash);if(!p)return app.sheet('<div class="rideSettings"><div class="brand"><h2>No world here</h2><button data-shut>Done</button></div><p>This link is damaged or cut short. Ask for it again.</p></div>');
