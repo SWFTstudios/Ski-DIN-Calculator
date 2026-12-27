@@ -14,7 +14,7 @@ test('the server serves every picture',()=>{const src=readFileSync(new URL('../s
 test('made-up worlds and player worlds find their shelf',()=>{
   const fake={...COURSE,MOUNTAINS:[{id:'peak',name:'Peak',place:'Nowhere',made:true}],trailsOf:()=>[],roamOf:()=>'peakroam',mountainOf:()=>'',levelOf:()=>'',wayOf:()=>({finish:900,features:[]}),RUNS:{}};
   const mine=encode(dream(3,0)), on=o=>Object.fromEntries(shelves(fake,{[mine]:'My world',own2abc:'Broken link'},o).map(s=>[s.id,s.cards.map(c=>c.id)]));
-  assert.deepEqual(on(),{worlds:['peak'],yours:['gallery','worlds',mine]});assert.deepEqual(on({party:true,can:()=>false}),{},'a whole world is free roam, so not in split screen');
+  assert.deepEqual(on(),{worlds:['peak'],contests:['contest'],yours:['gallery','worlds',mine]});assert.deepEqual(on({party:true,can:()=>false}),{},'a whole world is free roam, so not in split screen');
 });
 test('a tap finds the nearest spot on a trail',()=>{const o=onLine([[0,0],[100,0],[100,100]],[90,50]);assert.equal(o.far,10);assert.equal(o.k,.75);assert.deepEqual(o.at,[100,50]);
   const rim=[[0,0],[10,0],[10,10],[0,10]];assert.ok(inside(rim,[5,5]));assert.ok(!inside(rim,[15,5]));assert.ok(!inside(null,[5,5]));});

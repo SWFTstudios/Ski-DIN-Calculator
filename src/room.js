@@ -51,6 +51,7 @@ async function hangout(req, env, url, id, ip, room) {
 
 const text = (v, n) => typeof v === 'string' ? v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n) : '';
 const RUN = /^([a-z0-9]{1,20}|own1[a-z0-9]{1,241}|own2[a-z0-9]{20,900})$/i; // a mountain, or a park or a world someone built: its name holds the whole layout (public/parks.js, public/realm.js)
+const EVENT = /^[a-z0-9-]{1,40}$/; // a contest (public/contest.js)
 // What the others are told about a rider. Field by field, so nothing else someone's phone sends gets passed on.
 export const card = m => ({ name: text(m.name, 16) || 'Rider', sport: m.sport === 'board' ? 'board' : 'ski', goofy: m.goofy === true, poles: m.poles === true, run: typeof m.run === 'string' && RUN.test(m.run) ? m.run : 'laps', look: publicLook(m.look && typeof m.look === 'object' ? m.look : {}) });
 
@@ -113,7 +114,7 @@ export class Room {
       return this.tell(out.buffer, ws);
     }
     if (m.length > TALK) return; let d; try { d = JSON.parse(m); } catch { return; } if (!d || typeof d !== 'object') return;
-    const world = await this.shared(); if (world && ['screen', 'pad', 'drop', 'ghost'].includes(d.t)) return; // only for friends
+    const world = await this.shared(); if (world && ['screen', 'pad', 'drop', 'ghost', 'result'].includes(d.t)) return; // only for friends
     if (d.t === 'screen' || d.t === 'pad') return me ? undefined : this.pair(ws, d);
     if (me?.role) return this.pass(me, d);
     if (d.t === 'hi' && !me) {
@@ -138,7 +139,9 @@ export class Room {
     if (d.t === 'race') { if (!Number.isInteger(d.r) || d.r < 0 || d.r > 3 || !/^own/.test(me.run) || now - (this.called || 0) < CALL) return this.say(ws, { t: 'wait' }); this.called = now; return this.tell({ t: 'race', n: me.n, r: d.r, run: me.run }); }
     if (d.t === 'ready') return this.tell({ t: 'ready', n: me.n }, ws);
     if (d.t === 'time') { if (Number.isInteger(d.ms) && d.ms > 0 && d.ms < 6e5) this.tell({ t: 'time', n: me.n, ms: d.ms }, ws); return; }
-    if (d.t === 'drop') { if (now - (this.dropped || 0) < 5000) return; this.dropped = now; return this.tell({ t: 'drop', n: me.n, run: me.run }); }
+    if (d.t === 'drop') { if (now - (this.dropped || 0) < 5000) return; this.dropped = now; const event = typeof d.event === 'string' && EVENT.test(d.event) ? d.event : ''; return this.tell({ t: 'drop', n: me.n, run: event && typeof d.run === 'string' && RUN.test(d.run) ? d.run : me.run, ...event ? { event } : {} }); }
+    // A time in seconds or a score, at the end of a contest among friends.
+    if (d.t === 'result') { const v = Math.round(+d.v * 100) / 100; if (typeof d.event === 'string' && EVENT.test(d.event) && typeof d.v === 'number' && v >= 0 && v < 3600) this.tell({ t: 'result', n: me.n, event: d.event, v }, ws); return; }
   }
   /* A screen shows the code. Phones that scan it become controllers. */
   async pair(ws, d) {

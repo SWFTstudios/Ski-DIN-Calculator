@@ -147,6 +147,10 @@ import privacy from '../public/privacy.html';
 import terms from '../public/terms.html';
 import strip from '../public/strip.js';
 import account from '../public/account.js';
+import contestJs from '../public/contest.js';
+import contestView from '../public/contestview.js';
+import contestUi from '../public/contestui.js';
+import contestCss from '../public/contest.css';
 import online from '../public/online.js';
 import onlineCss from '../public/online.css';
 import net from '../public/net.js';
@@ -243,6 +247,7 @@ const FILES = {
   '/arrival.js': [arrivalJs, JS], '/helicopter.js': [helicopterJs, JS],
   '/liftsound.js': [liftsoundJs, JS],
   '/herd.js': [herdJs, JS],
+  '/contest.js': [contestJs, JS], '/contestview.js': [contestView, JS], '/contestui.js': [contestUi, JS], '/contest.css': [contestCss, CSS],
   '/onfoot.js': [onfoot, JS], '/city.js': [city, JS], '/cityview.js': [cityView, JS],
   '/split.js': [split, JS], '/phone.js': [phone, JS], '/looks.js': [looks, JS], '/timeline.js': [timeline, JS], '/padedit.js': [padEdit, JS], '/party.js': [party, JS], '/party.css': [partyCss, CSS], '/link.js': [link, JS], '/qr.js': [qr, JS], '/pad.html': [padPage, HTML], '/pad.js': [padJs, JS], '/pad.css': [padCss, CSS], '/poling.js': [poling, JS], '/film.js': [filmModel, JS], '/storyboard.js': [storyboard, JS],
   '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/neck.js': [neck, JS], '/chop.js': [chop, JS], '/needle.js': [needle, JS], '/rocks.js': [rocks, JS], '/goggles.js': [goggles, JS], '/wet.js': [wet, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/find.js': [find, JS], '/clips.js': [clips, JS],
