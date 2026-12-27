@@ -48,8 +48,10 @@ if(J.mix||J.clips){
 }
 window.reset=()=>{last=null;};window.tricks=tricks;window.len=take.length;window.ready=true;
 </script>`;
+// clean:1 takes away what is only there to help you ride: the little flags, the dye on the lips and the size signs.
+const tidied=s=>[['drawFlags(flags, all);',''],["const dye = M('#3f7fe0', { ","const dye = M('#3f7fe0', { visible: false, "],["const sign = place(f.s - 3,","const sign = place(-900,"]].reduce((s,[a,b])=>{if(!s.includes(a))throw Error('film.js: '+a+' is gone from mountain.js');return s.replace(a,b);},s);
 const TYPES={'.js':'text/javascript','.webp':'image/webp','.css':'text/css'};
-http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/'){r.setHeader('content-type','text/html');return r.end(page);}try{const b=fs.readFileSync(path.join(ROOT,path.normalize(u)));r.setHeader('content-type',TYPES[path.extname(u)]||'application/octet-stream');r.end(b);}catch{r.statusCode=404;r.end();}}).listen(0,async function(){
+http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/'){r.setHeader('content-type','text/html');return r.end(page);}try{let b=fs.readFileSync(path.join(ROOT,path.normalize(u)));if(job.clean&&u==='/mountain.js')b=tidied(b+'');r.setHeader('content-type',TYPES[path.extname(u)]||'application/octet-stream');r.end(b);}catch{r.statusCode=404;r.end();}}).listen(0,async function(){
   const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:job.w,height:job.h}});
   let up=false;p.on('pageerror',e=>{if(!e?.message)return;console.log('page:',e.message,(e.stack||'').split('\n')[1]||'');if(!up)process.exit(1);});p.on('console',m=>m.type()==='error'&&console.log(m.text().slice(0,300)));
   await p.goto('http://localhost:'+this.address().port);await p.waitForFunction('window.ready',null,{timeout:45000});up=true;
