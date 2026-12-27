@@ -21,7 +21,7 @@ export function treadAt(course,s,x){
   return null;
 }
 const steel=(course,s,x)=>course.jibsAt?course.jibsAt(s,x):course.rails||[];
-const local=(f,s,x)=>{const c=f.c??1, n=f.n||0, a=s-f.s, b=x-f.x;return [a*c+b*n,b*c-a*n];}; // along it and across it
+const local=(f,s,x)=>{const c=f.c??1, n=f.n||0, a=s-f.s, b=x-f.x;return [a*c+b*n,b*c-a*n-(f.side?.(a*c+b*n)||0)];}; // along it and across it
 const broad=f=>f.w>=.5&&(f.box||f.solid||f.ledge);
 // The top of a ledge, box or pad you could stand on at s, x, or null.
 export function topAt(course,s,x,edge=0){
@@ -288,7 +288,7 @@ function block(p,course,was,y){
   for(const f of steel(course,p.s,p.x)){
     const [u,w]=local(f,p.s,p.x), c=f.c??1, n=f.n||0, half=f.w/2+BODY;if(u<f.on-BODY||u>f.off+BODY||Math.abs(w)>=half)continue;
     const high=course.railY(f,f.s+clamp(u,f.on,f.off))-y;if(high<=(p.fly>0?.12:STEP)||high>1.9&&!broad(f))continue;
-    const [u0,w0]=local(f,...was), side=Math.sign(w0)||1, ends=u0<=f.on-BODY?f.on-BODY:u0>=f.off+BODY?f.off+BODY:null, U=ends??u, V=ends===null?side*half:w;
+    const [u0,w0]=local(f,...was), side=Math.sign(w0)||1, ends=u0<=f.on-BODY?f.on-BODY:u0>=f.off+BODY?f.off+BODY:null, U=ends??u, V=(ends===null?side*half:w)+(f.side?.(U)||0);
     p.s=f.s+U*c-V*n;p.x=f.x+U*n+V*c;
   }
   if(course.city&&course.height(p.s,p.x)-y>STEP&&(topAt(course,p.s,p.x)??-1e9)<y)[p.s,p.x]=was;
