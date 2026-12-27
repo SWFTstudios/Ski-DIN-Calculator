@@ -25,6 +25,8 @@ Without step 3 the card is plain and the old flat trail map opens, so nothing br
 2. Give it words in `NOTES`. `shelf` moves it: `foundry:{shelf:'city',name:'Foundry Hill',place:'City streets',say:'…'}`.
 3. Add it to `SHOTS` in `tools/shots.mjs`, run `node tools/shots.mjs <run>` and `node tools/relief.mjs --list`, and add its id to `PICTURED` in `places.js`.
 
+A run with places worth starting at that aren't jumps or rails, such as a chute, lists them in `SPOTS` in `places.js`.
+
 ## Contests
 
 - A card: `LINKS.push({id:'contest',shelf:'contests',name:'Contests',place:'…',say:'…',link:'#contest'})` in `places.js`. For a picture, put `<name>-card.webp` in `public/relief/`, run `node tools/relief.mjs --list` and set `pic:'relief/<name>-card.webp'`.

@@ -17,6 +17,7 @@ export const NOTES={
   ruka:{say:'Floodlights and northern lights.'},
   laps:{name:'Steez Mountain',place:'Our own hill',say:'Jumps and rails, top to bottom.'},
   jibline:{name:'The Jib Line',place:'Our own hill',say:'Ledges, logs and a line through the trees.'},
+  needle:{name:'The Needle',place:'Made-up backcountry',say:'Rock chutes, tight trees, deep snow.'},
   academy:{name:'STEEZ! Academy',place:'Our own hill',say:'Gentle and wide. Learn it here.'},
   superpipe:{name:'Superpipe',place:'22 ft walls',say:'Drop in and hold on.'},
   freeway:{name:'Freeway',place:'Breckenridge, Colorado',say:'Big jumps, one after another.'},
@@ -25,10 +26,12 @@ export const NOTES={
   superstar:{name:'Superstar',place:'Killington, Vermont',say:'Steep. Really steep.'},
   bigsnow:{name:'Big SNOW',place:'New Jersey, indoors',say:'Winter all year, under a roof.'}
 };
+/* Places worth starting at that aren't a jump or a rail: [name, metres down the run]. You start right there. */
+export const SPOTS={needle:[['First chute',100],['The drop',262],['Tight trees',334],['Narrow chute',454]]};
 /* Cards that open something other than a mountain: {id, shelf, name, place, say, link}. `link` is a place in the app, such as '#contest'. */
 export const LINKS=[];
 // The runs that have a picture in relief/, made by tools/shots.mjs.
-export const PICTURED=new Set(['laps','jibline','academy','superpipe','freeway','payday','dreammaker','superstar','bigsnow']);
+export const PICTURED=new Set(['laps','jibline','needle','academy','superpipe','freeway','payday','dreammaker','superstar','bigsnow']);
 const km=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km', some=(n,one,more)=>n?`${n} ${n===1?one:more}`:'';
 /* All the cards, shelf by shelf: [{id, title, cards}]. A card is {id, kind, run, name, place, say, facts, pic}: `kind` is 'hill' for a mountain with a map,
    'run' for one run, or 'link'. `runs` are the names of every run as world.js tells them, own parks included. */
