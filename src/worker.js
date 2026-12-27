@@ -289,10 +289,15 @@ import padPage from '../public/pad.html';
 import padJs from '../public/pad.js';
 import padCss from '../public/pad.css';
 import { api } from './api.js';
-import { rooms } from './room.js';
+import { rooms, strangers } from './room.js';
+import { lobby } from './lobby.js';
 import { ghosts } from './ghosts.js';
 export { Room } from './room.js';
 import safety from '../public/safety.js';
+import entryJs from '../public/entry.js';
+import sharedPage from '../public/shared.html';
+import parentPage from '../public/parent.html';
+import parentJs from '../public/parent.js';
 import libraryPage from '../public/library.html';
 import libFind from '../public/libfind.js';
 import libraryJs from '../public/library.js';
@@ -307,6 +312,7 @@ import favicon from '../public/favicon.png';
 const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8', CLOTH = 'application/octet-stream';
 const FILES = {
   '/howto.js': [howto, JS],
+  '/entry.js': [entryJs, JS], '/shared.html': [sharedPage, HTML], '/parent.html': [parentPage, HTML], '/parent.js': [parentJs, JS],
   '/library': [libraryPage, HTML], '/library.html': [libraryPage, HTML], '/library.js': [libraryJs, JS], '/libfind.js': [libFind, JS], '/library.css': [libraryCss, CSS], '/movelist.js': [moveList, JS],
   '/': [home, HTML], '/home.css': [homeCss, CSS], '/home.js': [homeJs, JS], '/homedata.js': [homeData, JS], '/homejump.js': [homeJump, JS], '/homecoach.js': [homeCoach, JS], '/homeflight.js': [homeFlight, JS], '/train.html': [trainPage, HTML], '/train.js': [trainJs, JS], '/play': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
   '/story.js': [storyJs, JS], '/storyui.js': [storyUi, JS], '/story.css': [storyCss, CSS],
@@ -332,6 +338,7 @@ const FILES = {
   ...RELIEFS,
   ...Object.fromEntries(Object.entries(LANDS).map(([name, land]) => [`/land/${name}.js`, [land, JS]]))
 };
+const SHARED = new Set(['/shared.html', '/parent.html', '/parent.js']); // only there while the shared mountain is open (docs/shared-mountain.md)
 /* The landing page's film and pictures are kept in the laps-clips bucket under landing/ (copied from site/media by tools/landing/upload.sh), so they don't count towards the Worker's size limit.
    iPhones only play a video if they can ask for pieces of it. */
 async function media(req, env) {
@@ -359,13 +366,13 @@ export default {
     const at = new URL(req.url).pathname;
     if (at === '/api/kiosk') return line(req);
     if (at.startsWith('/api/')) {
-      try { return await (/^\/api\/room(\/|$)/.test(at) ? rooms : /^\/api\/ghost(\/|$)/.test(at) ? (r, e) => ghosts(r, e) : api)(req, env); } catch (e) { console.error(e?.message); return Response.json({ error: 'server' }, { status: 500, headers: { 'cache-control': 'no-store' } }); }
+      try { return await (/^\/api\/room(\/|$)/.test(at) ? rooms : /^\/api\/lobby(\/|$)/.test(at) ? lobby : /^\/api\/ghost(\/|$)/.test(at) ? (r, e) => ghosts(r, e) : api)(req, env); } catch (e) { console.error(e?.message); return Response.json({ error: 'server' }, { status: 500, headers: { 'cache-control': 'no-store' } }); }
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
     if (at.startsWith('/media/')) return media(req, env);
     if (PIECES.has(at)) return ground(req, env, PIECES.get(at));
     const path = at, f = FILES[path];
-    if (!f) return new Response('Not found', { status: 404 });
+    if (!f || SHARED.has(path) && !strangers(env)) return new Response('Not found', { status: 404 });
     // The game shows the gear page inside itself; nothing else may be framed.
     const cache = path.startsWith('/vendor/') ? 'public, max-age=31536000, immutable' : 'no-cache';
     return new Response(req.method === 'HEAD' ? null : f[0], { headers: { 'content-type': f[1], 'cache-control': cache, 'x-content-type-options': 'nosniff', 'x-frame-options': path === '/gear.html' ? 'SAMEORIGIN' : 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin' } });
