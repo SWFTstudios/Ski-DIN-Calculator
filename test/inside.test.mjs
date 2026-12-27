@@ -10,6 +10,7 @@ import {makeFolk} from '../public/basefolk.js';
 import {makeHangout} from '../public/hangout.js';
 import {makeFriends,dice} from '../public/smalltalk.js';
 import {PULL,PUSH} from '../public/lounge.js';
+import {handle} from '../public/handling.js';
 
 // One course for each different base, and every mountain you can ride anywhere on.
 const seen=new Map();for(const [id,r] of Object.entries(RUNS)){if(r.decor.indoor||r.decor.city)continue;const k=r.open?id:r.decor.lodge;if(!seen.has(k))seen.set(k,makeCourse({...r,id}));}
@@ -92,4 +93,12 @@ test('windows inside are where they are outside, and none is behind the door',()
 test('nothing outside puts the people in a room in the shade',async()=>{
   const {litBy}=await import('../public/lighting.js'), {course:c,r}=visit('tremtopnansen'), place=litBy(c,{group:{traverse(){}},ground:()=>0});
   const at=(x,z)=>{const [s,q]=r.outof(x,z);return place.indoors(s,c.centre(s)+q);};assert.ok(at(0,0)&&at(r.S.X-1,0));assert.ok(!at(0,r.S.door+3));
+});
+test('walking close by a table in the room you turn a shoulder, whichever way the trail bends outside',()=>{let tried=0;
+  for(const {id,c,r} of rooms.filter(o=>!o.r.store).slice(0,12)){
+    const q=r.pieces.map(t=>r.walls.find(w=>!w.solid&&Math.abs(w.s-t.z)+Math.abs(w.x-t.x)<.01&&w.w>.5)).find(w=>w&&Math.abs(Math.sin(w.way))<.01);if(!q)continue;
+    const near=side=>{const at=r.outof(q.x+side*(q.w/2+.33),q.s-.5), to=r.outof(q.x+side*(q.w/2+.33),q.s+.5), p=spawn(c,at[0],at[1]);
+      Object.assign(p,{own:true,foot:true,rooms:true,surface:'foot',v:1.5,gas:1,bend:r.base.bend,walls:r.base.walls});p.lookAt=0;handle(p,c,1/60,Math.atan2(to[1]-at[1],to[0]-at[0]),1);return p.toPast;};
+    tried++;const a=near(1), b=near(-1);assert.ok(Math.abs(a)>.2&&Math.abs(b)>.2,`${id} ${r.name} ${a} ${b}`);}
+  assert.ok(tried>=6,`tried ${tried}`);
 });

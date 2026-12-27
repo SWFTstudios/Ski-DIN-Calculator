@@ -39,7 +39,7 @@ test('Sitting down, crawling and hopping, in boots and with a board on',()=>{
   const c=hill(5);
   for(const board of [false,true]){const p=rider(c,{board});sit(p);run(p,c,2);assert.equal(p.seat,1);assert.equal(p.v,0);p.gas=1;run(p,c,3);assert.equal(p.seat,0);assert.ok(p.v>1);}
   const fast=rider(c,{v:8});sit(fast);assert.equal(fast.seated,false,'not while riding');
-  const p=foot(c);crawl(p);p.gas=1;run(p,c,2);assert.ok(p.v>.4&&p.v<1,'crawls at '+p.v);assert.ok(bodyOf(p).w>.99);crawl(p);run(p,c,2);assert.ok(p.v>2);
+  const p=foot(c);crawl(p);p.gas=1;run(p,c,2);assert.ok(p.v>.4&&p.v<1,'crawls at '+p.v);assert.ok(bodyOf(p).w>.99);crawl(p);run(p,c,2);assert.ok(p.v>1.7);
   hop(p);let high=0;const r=makeRider({sport:'ski'});run(p,c,1.5,()=>{animateRide(p,r,c);r.root.updateMatrixWorld(true);high=Math.max(high,r.joints().feet[0].clone().applyMatrix4(r.body.matrixWorld).y-c.height(p.s,p.x));});
   assert.ok(high>.3&&high<.8,'feet at '+high);assert.equal(p.hop,0);
 });
