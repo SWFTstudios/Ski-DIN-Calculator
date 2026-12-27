@@ -497,6 +497,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const now=wall(), list=[...friends.values()];
     for(const f of list){f.here=f.run===where&&f.inbox.play(f.p,now,course,dt);f.gap=f.here?gap(f.p.s):1e9;}
     list.sort((a,b)=>a.gap-b.gap).forEach((f,i)=>{
+      if(f.up)return; // on the lift with you (rideup.js)
       f.r.root.visible=f.here&&i<5&&f.gap<160;if(!f.r.root.visible)return;
       if(f.bare!==f.p.foot){f.bare=f.p.foot;f.r.equip(!f.p.foot);}
       if(f.slack!==f.p.loose){f.slack=f.p.loose;f.r.buckles(!f.p.loose);}
@@ -539,7 +540,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   arrivals = makeArrivals({ scene, P, me: () => me, course: () => course, ground: snowAt, spray, dust: clouds.blow,
     // Riding up: who sits beside you, the ground around the lift, and letting everyone go at the top.
     rebuild() { mountain.build(); }, cut() { snap = true; }, friends(n) { scatter(); others = []; crowd.hide(bots); if (crowded === 'off' || solo || friends.size || haunts.here || !clothed) return []; const list = bots.slice(0, Math.min(n, device.phone ? 2 : 3)); list.forEach(b => { if (!b.r) crowd.ready([b]); }); return list.filter(b => b.r); },
-    loose(list, c) { list.forEach((b, i) => { b.r.root.visible = false; if (c !== course || mode !== 'ride') return; const w = P.base || 0, a = [3.2, -3.4, 5.8][i], k = [-1.5, .5, 1.5][i]; begin(b, course, { s: P.s + k * Math.cos(w) - a * Math.sin(w), x: P.x + k * Math.sin(w) + a * Math.cos(w), base: w }); b.p.v = b.p.vy = 0; b.resting = 2 + 1.7 * i; b.out = b.first = false; b.tries = 0; }); },
+    crew(ids) { return ids.map((id, seat) => ({ id, seat })).filter(a => a.id !== null && friends.has(a.id)).map(a => { friends.get(a.id).up = true; return { seat: a.seat, get r() { return friends.get(a.id)?.r; } }; }); },
+    loose(list, c) { friends.forEach(f => { f.up = false; }); list.forEach((b, i) => { b.r.root.visible = false; if (c !== course || mode !== 'ride') return; const w = P.base || 0, a = [3.2, -3.4, 5.8][i], k = [-1.5, .5, 1.5][i]; begin(b, course, { s: P.s + k * Math.cos(w) - a * Math.sin(w), x: P.x + k * Math.sin(w) + a * Math.cos(w), base: w }); b.p.v = b.p.vy = 0; b.resting = 2 + 1.7 * i; b.out = b.first = false; b.tries = 0; }); },
     mode: () => mode === 'ride' && !reel && !split.on ? 'ride' : '', steady: () => calm ?? reduced.matches,
     changed() { lens(); snap = true; follower.reset(); onArrive({ on: arrivals.films(), aboard: arrivals.holds(), lift: !!course.open }); } });
   // What there is to hear from here: the snow, the lift on one side, the snow guns on the other, and whoever rides past.
@@ -607,7 +609,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         // Slow motion, if you ask for it: time eases down once you are in the air and back up for the landing. Replays have their own speed.
         const to=view==='action'&&action.slow>1&&P.surface==='air'&&!P.float&&!P.slip&&P.airTime>.12&&P.left>.12?1/action.slow:1;rate=running?rate+(to-rate)*(1-Math.exp(-real*(to<1?9:16))):1;if(rate>.98)rate=1;dt*=rate;
         const go=still||!running||gate?0:dt;
-        if(arrivals.step(go)){fit(P,me);kit();arrivals.aboard(go);me.shadow.visible=false;}
+        const film=still||!running?0:dt;if(arrivals.step(film)){fit(P,me);kit();arrivals.aboard(film);me.shadow.visible=false;}
         else{player(go);if(running&&!still)atTurn(dt);}
         company(still || !running ? 0 : dt);if(!solo)haunts.step(still||!running||gate?0:dt,device.phone||step<PLAIN?2:4);
         if (running && !still && !arrivals.holds()) { if (solo||friends.size||haunts.here||crowded==='off') empty(); else others_(dt); if (tape) { tape.add(dt, P, bots, course); if (tape.full) endTape(); } }
@@ -891,7 +893,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       turns=turnsOf(where).filter(t=>t.s>s+100);scatter();mountain.build(s-60,s+130);snap=true;split.line();this.ride();
     },
     /* Arrive where you are standing now, if this place has a way of arriving. `drop` goes straight to the jump. */
-    async arrive(o){return mode==='ride'&&!reel&&!split.on&&!solo&&arrivals.begin(where,o);}, drop:()=>arrivals.go(), get aboard(){return arrivals.holds();}, arrives:name=>!!ARRIVALS[name]||!!RUNS[name]?.open,
+    async arrive(o){return mode==='ride'&&!reel&&!split.on&&!solo&&arrivals.begin(where,o);}, drop:()=>arrivals.go(), get aboard(){return arrivals.holds();}, lifts:name=>!!RUNS[name]?.open, arrives:name=>!!ARRIVALS[name]||!!RUNS[name]?.open,
     // What stands on a run, for its picture in the menu: {finish, half, features}. Its ground must be there already.
     lookAt(name){const c=name===where?course:makeCourse(wayOf(name));return {finish:c.finish,half:s=>c.half(s),features:c.features.filter(f=>f.kind!=='roller')};},
     // For lessons: stand or roll at one exact spot, with nobody else on the hill.
@@ -911,7 +913,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     async ghostLine(take,card){await loadRun(take.run);return makeLine(take,take.run===where?course:makeCourse(wayOf(take.run)),card);},
     rideGhost(id){const at=haunts.start(id);if(at&&course.open){put({name:'Ghost',base:at.base,s:at.s-1.6*Math.sin(at.base),x:at.x+1.6*Math.cos(at.base)});this.ride();}else{this.resetRun();if(at&&!course.decor.indoor)this.sideStep(at.x+(at.x>0?-1.6:1.6));}}, // beside them, not inside them
     // Riding together. `online.js` calls these.
-    friend(id,o){const old=friends.get(id),f=meet(id,o);if(old){f.inbox=old.run===f.run?old.inbox:f.inbox;tidy(old.r);old.r.root.removeFromParent();old.r.dispose();}friends.set(id,f);if(!running&&me)once();},
+    friend(id,o){const old=friends.get(id),f=meet(id,o);if(old){f.up=old.up;f.inbox=old.run===f.run?old.inbox:f.inbox;tidy(old.r);old.r.root.removeFromParent();old.r.dispose();}friends.set(id,f);if(!running&&me)once();},
     unfriend(id){const f=friends.get(id);if(f){tidy(f.r);f.r.root.removeFromParent();f.r.dispose();friends.delete(id);}},
     hear(id,data){const f=friends.get(id),a=f&&f.run===where&&unpack(data,course);if(a)f.inbox.add(a,wall());},
     tell(away){return pack(P,course,wall(),away||where!==rootOf(where));},

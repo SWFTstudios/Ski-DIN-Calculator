@@ -6,6 +6,7 @@
    The cable is in liftline.js, the chair and the cabin in chairs.js. More in docs/arrivals.md. */
 import {spawn,animateRide} from './freeride.js';
 import {liftLine,liftTo,HANG,HALF} from './liftline.js';
+export const SEATS=4;
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,t)=>a+(b-a)*t, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 export const SIDE=3.6, BACK=2.9, OFF=2.6, END=SIDE+BACK+OFF; // seconds of each shot
 export const CHAIR=[.84,.28,-.28,-.84], CABIN=[[.42,-.78,0],[-.34,.78,pi],[.36,.78,pi],[-.42,-.78,0]]; // where you and the others sit: across a chair, or across, along and facing in a cabin
@@ -19,7 +20,7 @@ export function makeRide({line,ground,quick=false,calm=false}){
   // How far up the cable you are.
   const far=t=>t<SIDE?Math.max(L.long*.3,L.long-150)+v*t:t<off?Math.max(L.long*.5,L.long-46-v*BACK)+v*(t-SIDE):up-SLOW*(let_-Math.min(t,END+9));
   const sway=t=>calm?0:.02*Math.sin(t*1.7), shot=t=>t<SIDE?'side':t<off?'back':'off';
-  function chair(t){const d=far(t), g=L.go(d), a=L.go(d-.8).at, b=L.go(d+.8).at;return {at:g.at,yaw:g.yaw,roll:sway(t),pitch:-.25*Math.atan2(b[1]-a[1],1.6)*(L.cabin?0:1)+.6*sway(t+1),d};}
+  function chair(t,on=0){const d=far(t)+on, g=L.go(d), a=L.go(d-.8).at, b=L.go(d+.8).at;return {at:g.at,yaw:g.yaw,roll:sway(t),pitch:-.25*Math.atan2(b[1]-a[1],1.6)*(L.cabin?0:1)+.6*sway(t+1),d};}
   const local=(c,[x,y,z])=>{const s=Math.sin(c.yaw), k=Math.cos(c.yaw);return [c.at[0]+x*k+z*s,c.at[1]+y,c.at[2]-x*s+z*k];};
   /* Rider `i` once they are off: `stood` runs from sitting to standing, 0 to 1. Null while they sit. */
   function rider(i,t){
@@ -57,24 +58,26 @@ export function seated(i,t,{board,goofy,cabin,bar}){
   const f=goofy?-1:1, yaw=-f*1.2;return {...o,feet:[foot(.045*f,.0,-.115,swing*.5,yaw),foot(.045*f,.0,-.115,swing*.5,yaw)],free:{w:1,x:-.11,y:.075,z:.02,yaw:-.1}};
 }
 
-/* Plays it. `o` is what world.js lends, as for the helicopter, and `friends(n)` lends other riders: [{r,...}], who come back to the hill through `loose`. */
+/* Plays it. `o` is what world.js lends, as for the helicopter, and `friends(n)` lends computer riders: [{r,...}], who come
+   back to the hill through `loose`. `crew(ids)` lends your friends from other phones, in the seats their number gives them, the same on every screen. */
 export function makeRideUp(o){
   const {P}=o, kept=new Map(), Q={a:null,b:null};let show=null, making=null;
   const load=()=>making||=import('./chairs.js').catch(e=>{making=null;throw e;});
   const box=cabin=>{if(!kept.has(cabin))kept.set(cabin,making.then(m=>m.makeCarrier(cabin)));return kept.get(cabin);};
   function stop(){
     if(!show)return;const s=show;show=null;s.car.root.removeFromParent();s.c.view.at=null;s.c.view.lift=null;
-    for(const {r} of s.all){r.lifted=false;r.moved=null;r.equip(true);}o.me().equip(!P.foot);if(o.course()===s.c)o.rebuild();o.loose(s.with,s.c);o.changed();
+    for(const a of s.all)if(a.r){a.r.lifted=false;a.r.moved=null;a.r.equip(true);a.r.root.visible=false;}o.me().root.visible=true;o.me().equip(!P.foot);if(o.course()===s.c)o.rebuild();o.loose(s.with,s.c);o.changed();
   }
-  async function begin({name='',quick=()=>false}={}){
+  async function begin({name='',quick=()=>false,crew=null,from=0}={}){
     const c=o.course();stop();if(!c.open||!c.view)return '';
     const l=liftTo(c,P.s,P.x,name);if(!l)return '';
     let car;try{await load();car=await box(liftLine(c,l).cabin);}catch(e){console.warn(e);return '';}
     if(o.course()!==c||P.v>.1||show)return '';
     const line=liftLine(c,l), plan=makeRide({line,ground:o.ground,quick:quick(l.name),calm:o.steady()}), me=o.me();
-    const with_=o.friends(3), all=[{r:me,p:spawn(null,0,0)},...with_.map(b=>({r:b.r,p:spawn(null,0,0),b}))];
-    for(const a of all)Object.assign(a.p,{y:0,poles:a.r.o.poles,goofy:!!a.r.o.goofy,sway:Math.random()*6});
-    show={c,line,plan,car,all,with:with_,t:plan.start,shot:''};o.scene.add(car.root);
+    const with_=crew?[]:o.friends(3), mine=Math.max(0,crew?crew.indexOf(null):0), all=[{r:me,seat:mine},...with_.map((b,i)=>({r:b.r,seat:i+1})),...crew?o.crew(crew):[]];
+    for(const a of all)a.p=Object.assign(spawn(null,0,0),{y:0,poles:a.r.o.poles,goofy:!!a.r.o.goofy,sway:Math.random()*6});
+    if(crew&&plan.start<from)plan.start=Math.min(from,plan.end-.05); // everyone sees the same moment
+    show={c,line,plan,car,all,mine,with:with_,t:plan.start,shot:''};o.scene.add(car.root);
     look(true);place();o.changed();return l.name;
   }
   // The snow and trees are built around the lift while you are on it.
@@ -91,18 +94,21 @@ export function makeRideUp(o){
       const k=show.plan.shot(show.t);look(false);place();if(k!==show.shot){show.shot=k;show.fresh=true;o.cut();}return true;
     },
     aboard(dt){
-      const {plan,all,line,car,t}=show, cabin=line.cabin, root=car.root, V=o.me().root.position.clone();Q.a||=o.me().root.quaternion.clone();Q.b||=Q.a.clone();
-      all.forEach(({r,p},i)=>{
-        const off=plan.rider(i,t), hide=cabin&&plan.shot(t)==='off'&&!off;r.root.visible=!hide;if(hide)return;
+      const {plan,all,line,car,t}=show, cabin=line.cabin, root=car.root, next=show.next||=root.clone(false), other=h=>{next.position.set(...h.at);next.rotation.set(h.pitch,h.yaw,h.roll,'YXZ');next.updateMatrixWorld(true);}, V=o.me().root.position.clone();Q.a||=o.me().root.quaternion.clone();Q.b||=Q.a.clone();
+      all.forEach(({r,p,seat})=>{
+        if(!r)return; // they left
+        // Four to a chair. Whoever doesn't fit on yours sits on the next one, ahead of you or behind.
+        const i=seat%SEATS, back=(show.mine/SEATS|0)-(seat/SEATS|0), at=back?plan.chair(t,back*line.gap):null;if(at&&at.d<line.long-1&&at.d>0)other(at);
+        const off=back?null:plan.rider(i,t), hide=back?at.d>=line.long-1||at.d<=0:cabin&&plan.shot(t)==='off'&&!off;r.root.visible=!hide;if(hide)return;
         const afoot=cabin&&!off, H=r.H, k=off?off.stood:0;if(r.lifted!==afoot){r.lifted=afoot;r.equip(!afoot);}
-        const s=seated(i,t,{board:r.board,goofy:p.goofy,cabin,bar:plan.bar(t)}), up=cabin&&off?1:k;
+        const s=seated(i,t,{board:r.board,goofy:p.goofy,cabin,bar:back?0:plan.bar(t)}), up=cabin&&off?1:k;
         Object.assign(p,{board:r.board,foot:afoot,perch:up<1?{...s,w:1-up}:null,flex:mix(.75,.45,k),arm:.18,sway:p.sway+dt*1.6,edge:off?off.edge*.25:0,v:0});
         animateRide(p,r,FLAT);
         // A board is ridden sideways, but you sit on a chair facing forward.
         const side=r.board&&!afoot?(p.goofy?-1:1)*pi/2*(1-up):0;
         if(!off){const [x,z,turn]=cabin?CABIN[i]:[CHAIR[i],-.07,0], y=cabin?car.bench:-HANG;
-          V.set(x+Math.sin(turn)*DEEP*H,y+.1-HIP*H,z+Math.cos(turn)*DEEP*H);root.localToWorld(V);r.root.position.copy(V);
-          Q.a.setFromAxisAngle(UP,turn+side);r.root.quaternion.copy(root.quaternion).multiply(Q.a);}
+          V.set(x+Math.sin(turn)*DEEP*H,y+.1-HIP*H,z+Math.cos(turn)*DEEP*H);const on=back?next:root;on.localToWorld(V);r.root.position.copy(V);
+          Q.a.setFromAxisAngle(UP,turn+side);r.root.quaternion.copy(on.quaternion).multiply(Q.a);}
         else{ // from the seat to the snow
           r.root.position.set(off.x,off.y,off.z);
           if(!cabin&&k<1){const c=plan.chair(plan.let), low=c.at[1]-HANG+.1-HIP*H;r.root.position.y=mix(Math.max(low,off.y),off.y,ease(k*2));}
