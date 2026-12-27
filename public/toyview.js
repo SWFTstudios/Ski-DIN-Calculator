@@ -27,9 +27,10 @@ export function floor(course, s, x) {
 }
 
 /* ---------- toys ---------- */
+let fine = 1; // half of it for small toys further away
 // Round things keep their smooth shading; everything else is cut with flat faces.
 const dye = (g, c) => { g = g.toNonIndexed(); const a = new Float32Array(g.attributes.position.count * 3), k = rgb(c); for (let i = 0; i < a.length; i++) a[i] = k[i % 3]; g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-const smooth = (g, c, top) => top ? tint(g, c, top) : dye(g, c), ball = (r, x, y, z, c, sx = 1, sy = 1, sz = 1, n = r > .3 ? 16 : 10) => dye(new THREE.SphereGeometry(r, n, Math.round(n * .7)).scale(sx, sy, sz).translate(x, y, z), c), box = (w, h, d, x, y, z, c, t = c) => tint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, t), can = (a, b, h, x, y, z, c, n = 12) => (n > 6 ? dye : tint)(new THREE.CylinderGeometry(a, b, h, n).translate(x, y, z), c), cone = (r, h, x, y, z, c, n = 12) => (n > 6 ? dye : tint)(new THREE.ConeGeometry(r, h, n).translate(x, y, z), c);
+const smooth = (g, c, top) => top ? tint(g, c, top) : dye(g, c), ball = (r, x, y, z, c, sx = 1, sy = 1, sz = 1, n = r > .3 ? 16 : 10) => dye(new THREE.SphereGeometry(r, Math.max(5, Math.round(n * fine)), Math.max(4, Math.round(n * .7 * fine))).scale(sx, sy, sz).translate(x, y, z), c), box = (w, h, d, x, y, z, c, t = c) => tint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, t), can = (a, b, h, x, y, z, c, n = 12) => (n > 6 ? dye : tint)(new THREE.CylinderGeometry(a, b, h, n).translate(x, y, z), c), cone = (r, h, x, y, z, c, n = 12) => (n > 6 ? dye : tint)(new THREE.ConeGeometry(r, h, n).translate(x, y, z), c);
 const eyes = (x, y, z, r = .07) => [-1, 1].map(k => ball(r, k * x, y, z, INK, 1, 1, 1, 6)), FUR = ['#c98a55', '#f2d3a6', '#8b5a3c', '#ffb3cf', '#9fd0ff'];
 // Stripes that wind up a pole.
 const stripes = (g, a, b, turns = 5) => { g = g.toNonIndexed(); g.computeVertexNormals(); g.computeBoundingBox(); const p = g.attributes.position, { min, max } = g.boundingBox, c = new Float32Array(p.count * 3), A = rgb(a), B = rgb(b); for (let i = 0; i < p.count; i += 3) { let y = 0, w = 0; for (let j = 0; j < 3; j++) { y += p.getY(i + j) / 3; w += Math.atan2(p.getZ(i + j), p.getX(i + j)) / 3; } const u = Math.floor(((y - min.y) / (max.y - min.y) * turns + w / pi / 2) * 2); for (let j = 0; j < 3; j++) c.set(u % 2 ? A : B, (i + j) * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
@@ -57,7 +58,7 @@ const TOY = {
   drum: n => [can(.95, .95, 1.3, 0, .65, 0, pick(n), 20), ...[.08, 1.26].map(y => can(1.02, 1.02, .16, 0, y, 0, GOLD, 20)), can(.9, .9, .05, 0, 1.36, 0, CREAM, 20), ...Array.from({ length: 10 }, (_, i) => tint(new THREE.BoxGeometry(.05, 1.25, .05).rotateZ(i % 2 ? .4 : -.4).translate(0, .67, .98).rotateY(i * pi / 5), CREAM)), ...[-1, 1].map(k => smooth(new THREE.CylinderGeometry(.05, .05, 1.4, 6).rotateZ(1.3 * k).translate(0, 1.5 + k * .06, k * .2), WOOD))],
   house: n => { const c = [PINK, SKY, GOLD, MINT][n % 4]; return [box(1.7, 1.2, 1.4, 0, .6, 0, c), tint(new THREE.CylinderGeometry(.02, 1.36, .9, 4).rotateY(pi / 4).translate(0, 1.64, 0), RED), box(.4, .7, .08, 0, .35, .72, CREAM), ...[-1, 1].flatMap(k => [box(.36, .36, .08, k * .55, .75, .72, '#fff7b8'), box(.08, .36, .36, k * .86, .75, .1, '#fff7b8')]), box(.24, .6, .24, .45, 1.8, -.1, CREAM)]; }
 };
-const cast = new Map(), toy = (kind, n) => { const k = kind + n % 6; if (!cast.has(k)) cast.set(k, merge(TOY[kind](n % 6))); return cast.get(k); };
+const cast = new Map(), toy = (kind, n, far = 0) => { const k = kind + n % 6 + (far ? 'far' : ''); if (!cast.has(k)) { fine = far ? .45 : 1; cast.set(k, merge(TOY[kind](n % 6))); fine = 1; } return cast.get(k); };
 // Many painted shapes in one, with their letters if they have any.
 const join = (list, lettered) => { const g = merge(list); if (lettered) { const uv = new Float32Array(g.attributes.position.count * 2); let i = 0; for (const o of list) { uv.set(o.attributes.uv.array, i); i += o.attributes.uv.array.length; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); } return g; };
 // Building blocks: a letter in a coloured frame on every side.
@@ -83,7 +84,7 @@ function drawCrowd(course, o) {
     const p = course.here(), up = (p.y ?? 0) - course.ground(here.s, here.x), dt = before ? Math.max(.001, t - before.t) : 0, vs = dt ? clamp((here.s - before.s) / dt, -40, 40) : 0, vx = dt ? clamp((here.x - before.x) / dt, -40, 40) : 0; if (!before || t !== before.t) before = { ...here, t };
     for (const m of pools.values()) m.count = 0;
     for (const q of near) {
-      const m = pool(q.kind + ' ' + q.n); if (m.count >= MOST) continue; const far = Math.hypot(q.s - here.s, q.x - here.x); let u = t - q.at, k = q.size / 2;
+      const far = Math.hypot(q.s - here.s, q.x - here.x), m = pool(q.kind + ' ' + q.n + (far > 45 ? ' 1' : '')); if (m.count >= MOST) continue; let u = t - q.at, k = q.size / 2;
       if (u > 9 && far < .8 + q.size * .22 && up < q.size && Math.hypot(vs, vx) > 1.5) { q.at = t; q.vs = vs * 1.15; q.vx = vx * 1.15 + (q.x - here.x) * 3; u = 0; }
       if (u < 9) { const f = Math.min(u, 2.2), s = q.s + q.vs * f * .7, x = q.x + q.vx * f * .7, y = Math.max(course.ground(s, x) + .3, q.y + (6 + q.size) * f - 4.9 * f * f); if (u > 8) k *= .001; d.position.set(x, y, s); d.rotation.set(q.vs * f * .5, q.turn, -q.vx * f * .5); }
       else { const hop = u < 9.5 ? 0 : ease((75 - far) / 45) * Math.abs(Math.sin(t * 5 + q.i * 1.7)); if (u < 9.4) k *= ease((u - 9) / .4); d.position.set(q.x, q.y + hop * .35 * q.size, q.s); d.rotation.set(0, q.turn + (q.kind === 'top' ? t * 9 : .25 * hop * Math.sin(t * 2.5 + q.i)), 0); }

@@ -108,4 +108,4 @@ function plan({at,of,kick,span,rail,pad,pane,pipe,edge,clear,free,stand,sights,b
 }
 const wild=(s,x)=>{const in_=ease((s-60)/300)*(1-.8*ease((s-END+150)/250));return (4+16*noise(s/120,x/90,1)**1.3+7*(noise(s/50+9,x/45,2)-.5)-6*ease((Math.abs(x)-330)/40))*in_;};
 const HILL=[[0,6],[T-20,8],[T+150,15],[T+900,16.5],[T+1000,14],[T+2600,16],[T+3150,15],[T+3400,12],[END-60,6],[END+120,3],[LONG+1200,4]];
-export const toystore=()=>level({long:LONG,wide:456,hill:HILL,ways:WAYS,lifts:[['Toy Crane','gondola',3600,-300,200,-330],['Ladder Lift','gondola',3180,80,1940,105]],wild,woods:()=>0,plan});
+export const toystore=()=>level({long:LONG,wide:456,hill:HILL,ways:WAYS,lifts:[['Toy Crane','gondola',3600,-300,200,-330],['Ladder Lift','gondola',3160,80,1950,110]],wild,woods:()=>0,plan});
