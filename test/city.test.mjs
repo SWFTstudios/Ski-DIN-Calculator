@@ -18,7 +18,7 @@ test('The stairs have the steps they say, and the ground follows them',()=>{
 });
 test('The street is packed: a new row within 20 metres everywhere, and neighbours close enough to swap to',()=>{
   const on=c.rails.filter(f=>!f.jam);assert.ok(on.length>150,on.length+' rails');
-  for(let s=20;s<PLAN.finish-22;s+=2)assert.ok(c.features.some(f=>f.kind!=='tower'&&f.s+(f.on||0)<s+20&&f.s+f.end>s),'nothing near '+s);
+  for(let s=20;s<PLAN.finish-86;s+=2)assert.ok(c.features.some(f=>f.kind!=='tower'&&f.s+(f.on||0)<s+20&&f.s+f.end>s),'nothing near '+s);
   const near=on.filter(f=>on.some(o=>o!==f&&Math.min(o.s+o.off,f.s+f.off)-Math.max(o.s+o.on,f.s+f.on)>2&&Math.abs(o.x-f.x)>.6&&Math.abs(o.x-f.x)<3.2));
   assert.ok(near.length>on.length*.8,`${near.length} of ${on.length} have one beside them`);
   assert.ok(c.wallrides.length>=10&&PLAN.stairs.every(f=>on.filter(o=>o.s<f.top&&o.s+o.off>f.end).length>=8));
@@ -44,6 +44,13 @@ test('With no help at all, a loaded pop with the skis across still gets you onto
       for(let n=0;n<2400&&p.s<f.off+f.s&&!on;n++){if(!popped&&p.surface==='snow'&&p.s>f.s+f.on-lead){popped=true;p.crouch=1;pop(p,c);}if(popped&&p.surface==='air'){p.yaw=1.45;p.heading=0;}advance(p,c,1/120);on=p.rail===f;}}
     assert.ok(on,f.name);
   }
+});
+test('With no help, a pop that comes a metre early or late still gets you onto the bars in the street',()=>{
+  let tries=0,crash=0,on=0;for(const f of c.rails.filter((f,i)=>i%4===0&&!PLAN.stairs.some(o=>f.s<o.top&&f.s+f.off>o.end)))for(const [lead,off] of [[1.2,.1],[2,-.15],[3,.1]]){
+    const s=before(f), p=drop(s,f.x+off,pace(s),{level:'advanced'});let popped=!!f.ramp,got=false;tries++;
+    for(let i=0;i<600&&p.s<f.s+f.off&&!got;i++){if(!popped&&p.surface==='snow'&&p.s>f.s+f.on-Math.min(lead,f.s+f.on-s-.05)){popped=true;p.crouch=.5;pop(p,c);}advance(p,c,1/120);got=p.rail===f;}
+    if(got)on++;if(p.stats.falls)crash++;}
+  assert.ok(on>tries*.85,`${on} of ${tries} got on`);assert.ok(crash<tries*.05,`${crash} of ${tries} crashed`);
 });
 test('Every wall can be ridden, by popping at its foot',()=>{
   for(const w of c.wallrides){

@@ -38,7 +38,7 @@ export function drawWall(f, place, ground, parent, seed = 0) {
   for (let i = 0; i <= n; i++) { const a = mix(.06, f.long - .06, i / n); pole(spot(a, B, -.4), spot(a, B, f.h + .1), .03, m, parent); pole(spot(a, .25, -.05), spot(a, B, .1), .03, m, parent); const mid = f.at(f.rim * .62); pole(spot(a, mid.b + .03, mid.y), spot(a, B, mid.y), .03, m, parent); pole(spot(a, mid.b + .03, mid.y), spot(a, B, .1), .03, m, parent); pole(spot(a, top.b, top.y - .05), spot(a, B, top.y - .05), .03, m, parent);
     if (i) { const b = mix(.06, f.long - .06, (i - 1) / n); for (const y of [.35, f.h * .55, f.h]) pole(spot(b, B, y), spot(a, B, y), .025, m, parent); pole(spot(b, B, .35), spot(a, B, f.h * .55), .022, m, parent); } }
 }
-/* Rails that are something else: a barrier, tables, a bin. Says whether it drew it. */
+/* Rails that are something else: a barrier, tables, a roof, a bin. Says whether it drew it. */
 export function drawLook(f, at, top, floor, parent) {
   if (f.look === 'barrier') {
     const prof = [[-.3, 0], [-.3, .08], [-.17, .33], [-.12, .81], [.12, .81], [.17, .33], [.3, .08], [.3, 0]], n = Math.max(1, Math.round((f.off - f.on) / 3));
@@ -55,6 +55,14 @@ export function drawLook(f, at, top, floor, parent) {
       for (const s of [-1, 1]) { for (const o of [-.07, .08]) box(.13, .04, b - a, m, at(mid, s * .72 + o, y - .29), parent).rotation.x = tip; for (const d of [a + .3, b - .3]) pole(at(d, s * .2, top(d) - .05), at(d, s * .66, top(d) - .95), .035, dark(), parent); }
       for (const d of [a + .3, b - .3]) pole(at(d, -.72, top(d) - .33), at(d, .72, top(d) - .33), .03, dark(), parent); }
     for (const s of [-1, 1]) pole(at(f.on, s * .37, top(f.on) - .005), at(f.off, s * .37, top(f.off) - .005), .018, steel(), parent); return true;
+  }
+  if (f.look === 'roof') { // planks across, a board up each side, a steel edge and a frame of beams under it
+    const n = Math.ceil((f.off - f.on) / .19), l = (f.off - f.on) / n, w = f.w / 2, tone = ['#b98a54', '#c49a63', '#a97b48'];
+    for (let i = 0; i < n; i++) { const d = f.on + l * (i + .5); box(f.w, .035, l * 1.03, paint(tone[Math.floor(rand(i + f.s) * 3)]), at(d, 0, top(d) - .02), parent).rotation.x = Math.atan2(top(d - .05) - top(d + .05), .1); }
+    for (const s of [-1, 1]) { const p = [], q = [], m = 12; for (let i = 0; i <= m; i++) { const d = mix(f.on, f.off, i / m), y = top(d) - .03; p.push(...at(d, s * (w - .02), y).toArray(), ...at(d, s * (w - .02), Math.min(y, floor(d, s * w)) - .2).toArray()); if (i) { const k = i * 2; q.push(k - 2, k, k - 1, k - 1, k, k + 1); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(q); g.computeVertexNormals(); put(g, paint('#8a6236', { side: THREE.DoubleSide }), parent);
+      for (let i = 0; i < m; i++) { const a = mix(f.on, f.off, i / m), b = mix(f.on, f.off, (i + 1) / m); pole(at(a, s * w, top(a) - .005), at(b, s * w, top(b) - .005), .022, steel(), parent); if (i % 2) pole(at(a, s * (w + .015), top(a) - .06), at(a, s * (w + .015), floor(a, s * w) - .1), .035, paint('#6f4d29'), parent); } }
+    return true;
   }
   if (f.look === 'bin') {
     const mid = (f.on + f.off) / 2, l = f.off - f.on, y = top(mid), tip = Math.atan2(top(f.on) - top(f.off), l), m = paint(f.colour, { shininess: 30 });
@@ -133,6 +141,14 @@ export function drawDressing(d, place, ground, parent, { glow = .6, title = 'STR
   // The big screen past the finish.
   { const s = d.screen.s, y = ground(s, 0), map = canvas(1024, 512, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#12161a'); g.addColorStop(1, '#24303c'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = '#ceff29'; for (let i = 0; i < 9; i++) x.fillRect(60 + i * 104, h - 40 - 90 * rand(i + 2), 60, 90 * rand(i + 2)); x.font = fontOf(230); x.textAlign = 'center'; x.fillText('STEEZ!', w / 2, h * .47); x.fillStyle = '#fff'; x.font = fontOf(84); x.fillText(title, w / 2, h * .68); });
     const m = put(new THREE.PlaneGeometry(11, 5.5), new THREE.MeshBasicMaterial({ map }), parent, false); m.position.copy(place(s, 0, y + 6.2)); m.rotation.y = Math.PI; box(11.6, 6.1, .5, dark(), place(s + .32, 0, y + 6.2), parent); for (const x of [-5, 5]) box(.5, 7, .5, dark(), place(s + .5, x, y + 2.6), parent); }
+}
+/* A blow-up arch you ride under, `half` metres to each foot. Ours, in the colours of the game. */
+export function drawArch(place, y, half, parent, word = 'STEEZ!') {
+  const N = 28, R = .62, M = 14, p = [], u = [], q = [], high = 5.2; for (let i = 0; i <= N; i++) { const t = Math.PI * i / N, c = Math.cos(t), n = Math.sin(t), X = -half * Math.sign(c) * Math.abs(c) ** .72, Y = high * n ** .72, lean = Math.atan2(n * half, c * high); for (let j = 0; j <= M; j++) { const a = 2 * Math.PI * j / M, r = R * Math.cos(a), w = place(0, X - r * Math.cos(lean), y + Math.max(-.2, Y + r * Math.sin(lean))); p.push(w.x, w.y, w.z + R * Math.sin(a)); u.push(i / N, j / M); if (i && j) { const k = i * (M + 1) + j; q.push(k - M - 2, k - 1, k - M - 1, k - M - 1, k - 1, k); } } }
+  const map = canvas(2048, 256, (x, w, h) => { x.fillStyle = '#15191b'; x.fillRect(0, 0, w, h); x.fillStyle = '#ceff29'; for (const a of [0, .3, .64, .94]) x.fillRect(a * w, 0, .06 * w, h); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(q); g.computeVertexNormals(); put(g, new THREE.MeshPhongMaterial({ map, side: THREE.DoubleSide, shininess: 40, specular: '#3a4048' }), parent);
+  const sign = canvas(1024, 220, (x, w, h) => { x.fillStyle = '#ceff29'; x.fillRect(0, 0, w, h); x.fillStyle = '#15191b'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = fontOf(200); x.fillText(word, w / 2, h * .55); });
+  for (const k of [-1, 1]) { const m = put(new THREE.PlaneGeometry(5.2, 1.1), new THREE.MeshPhongMaterial({ map: sign }), parent); m.position.copy(place(0, 0, y + high)); m.position.z += k * (R + .03); m.rotation.y = k < 0 ? Math.PI : 0; }
 }
 function weldAll(list) { const p = [], n = []; for (const g of list) { const f = g.index ? g.toNonIndexed() : g; p.push(...f.attributes.position.array); n.push(...f.attributes.normal.array); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return g; }
 

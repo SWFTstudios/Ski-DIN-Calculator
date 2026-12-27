@@ -14,7 +14,7 @@ Real street events were studied from pictures and written descriptions, not from
 
 - A new row every 12 to 20 m, five to eight lines side by side, and no two next to each other alike.
 - Neighbours 1.2 to 3.2 m apart, middle to middle, so you can hop from one to the other.
-- Things you hop onto without a ramp are 36 to 40 cm high. Higher ones have a snow lip or ramp in front.
+- Things you hop onto are 36 to 40 cm high, with snow shovelled up to their end as wide as the bar. Without that snow, a skier with Help on rails off had about half a metre to pop in and hit the end one time in three; with it, next to never. It is left out where the gap to the bar before is the trick. Higher things have a bigger snow ramp, up to 6 cm below the steel.
 - The course starts from a tower, the crowd stands right behind the barriers, and the biggest thing comes last.
 
 ## Sizes

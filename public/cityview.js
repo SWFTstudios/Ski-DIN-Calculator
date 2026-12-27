@@ -3,7 +3,7 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { HALF, WAY, RISE, TREAD, PLAN, LAMPS } from './city.js';
 import { weld } from './hall.js';
-import { drawDressing, fuse } from './urbanview.js';
+import { drawDressing, fuse, drawArch } from './urbanview.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), FRONT = HALF + 2.6; // the pavement is 2.6 m wide on each side
 const block = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), rod = (r, h, x, y, z) => new THREE.CylinderGeometry(r, r, h, 8).translate(x, y, z);
 const pill = (r, l, x, y, z, a = 0) => new THREE.CapsuleGeometry(r, l, 1, 6).rotateX(a).translate(x, y, z), ball = (r, x, y, z) => new THREE.SphereGeometry(r, 7, 5).translate(x, y, z);
@@ -116,11 +116,15 @@ export function makeCity({ course, all, M, R, board, dark, plan = PLAN }) {
   many(weld([block(1.8, .14, 1.1, 0, .95, 1.5), block(1.8, .14, .85, 0, .95, -1.68), block(1.6, .16, 2.2, 0, 1.44, -.15)]), white, cars, (o, [x, z]) => lie(o, x, z));
   many(weld([-.85, .85].flatMap(x => [-1.3, 1.3].map(z => new THREE.CylinderGeometry(.32, .32, .2, 14).rotateZ(Math.PI / 2).translate(x, .32, z)))), iron, cars, (o, [x, z]) => lie(o, x, z));
   // Barriers, scaffolding, lights and footbridges (urbanview.js). The people themselves are drawn by contestview.js.
-  if (plan.dress) { const g = new THREE.Group(); own.add(g); drawDressing(plan.dress, (s, x, y) => V(x, y, s), (s, x) => course.height(s, Math.max(-12, Math.min(12, x))), g, { glow: dark ? 1 : .55, title: 'FOUNDRY HILL' }); fuse(g); }
+  if (plan.dress) { const g = new THREE.Group(); own.add(g); drawDressing(plan.dress, (s, x, y) => V(x, y, s), (s, x) => course.height(s, Math.max(-12, Math.min(12, x))), g, { glow: dark ? 1 : .55, title: 'FOUNDRY HILL' }); for (const z of plan.arches || []) drawArch((_, x, y) => V(x, y, z), course.height(z, 0), HALF - 2.4, g); fuse(g); }
 
   /* a plate with the name of each spot, on a post where you set off for it, and paint on each snow lip */
   for (const o of plan.spots) { const x = HALF - .1, z = o.to - 9, y = course.height(z, x); add(rod(.04, 3, x, y + 1.5, z), iron); const b = board(o.name.toUpperCase(), 2.3, .72, '#17423a', '#ffffff', o.sub); b.position.set(x - 1.2, y + 2.7, z - .06); b.rotation.y = Math.PI - .25; own.add(b); const back = add(new THREE.BoxGeometry(2.34, .76, .03), iron); back.position.copy(b.position).add(V(.006, 0, .024)); back.rotation.y = b.rotation.y; }
-  const spray = M('#e2408f', { side: THREE.DoubleSide }); for (const l of plan.lips) strip(Array.from({ length: 7 }, (_, i) => { const x = l.x - l.w + i / 3 * l.w; return [[x, course.height(l.to - .22, x) + .02, l.to - .22], [x, course.height(l.to - .04, x) + .02, l.to - .04]]; }), spray, false);
+  /* Every snow ramp gets its own fine piece of snow, because the ground's columns are too far apart to show one as narrow as a rail. */
+  { const p = [], q = [], c = [], R = 9, C = 8; for (const l of plan.lips) { const w = l.w + (l.soft || .45), n = p.length / 3;
+      for (let j = 0; j <= R; j++) for (let i = 0; i <= C; i++) { const z = j === R ? l.to + .3 : l.to - l.run + l.run * j / (R - 1), x = l.x - w + 2 * w * i / C, rim = !i || i === C || !j || j === R; p.push(x, course.height(z, x) + (rim ? -.03 : .012), z); const k = rim ? 1 : .96; c.push(k * .97, k * .985, k); if (i && j) { const o = n + j * (C + 1) + i; q.push(o - C - 2, o - 1, o - C - 1, o - C - 1, o - 1, o); } } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(q); g.computeVertexNormals(); add(g, M('#ffffff', { vertexColors: true, roughness: .9 }), false); }
+  const spray = M('#e2408f', { side: THREE.DoubleSide }); for (const l of plan.lips) if (!l.soft) strip(Array.from({ length: 7 }, (_, i) => { const x = l.x - l.w + i / 3 * l.w; return [[x, course.height(l.to - .22, x) + .02, l.to - .22], [x, course.height(l.to - .04, x) + .02, l.to - .04]]; }), spray, false);
   // The fountain on the square, dry for the winter.
   { const z = plan.finish + 34, y = at(z), g = weld([new THREE.CylinderGeometry(4.4, 4.7, .7, 28).translate(0, .35, 0), new THREE.CylinderGeometry(.5, .8, 2.6, 12).translate(0, 1.6, 0), new THREE.CylinderGeometry(1.7, .5, .5, 20).translate(0, 2.9, 0), new THREE.TorusGeometry(1, .16, 8, 24).translate(0, 4.4, 0)]); g.translate(0, y, z); add(g, grit); add(new THREE.CylinderGeometry(4.1, 4.1, .1, 28).translate(0, y + .72, z), white); }
   return { dispose() { pics.forEach(t => t.dispose()); } };

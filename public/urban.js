@@ -30,6 +30,12 @@ export const SHAPES={
   // Two rails that swing towards each other and apart again.
   twist:(name,s,x,{long=11,gap=2.4,by=11}={},colour=YELLOW)=>[-1,1].map(k=>bar(name+(k<0?' right':' left'),s,x+k*gap/2,colour,[['down',long]],{h:.4,w:.09,curve:[[long*.08,0],[long*.42,-k*by],[long*.42,k*by],[long*.08,0]]})),
   rainbow:(name,s,x,{long=8,rise=.9,h=.36}={},colour=PINK)=>[bar(name,s,x,colour,Array.from({length:13},(_,i)=>[long*i/12,h+rise*Math.sin(Math.PI*i/12)]),{h,w:.16,tube:true})],
+  // A thin rail over a tall board with a round top, like a gravestone: up one side and down the other.
+  tomb:(name,s,x,{long=7,rise=1.05,h=.4}={},colour=BLUE)=>[bar(name,s,x,colour,Array.from({length:15},(_,i)=>[long*i/14,h+rise*Math.sin(Math.PI*i/14)**.8]),{h,w:.09,skirt:true})],
+  // A wooden roof: planks up to a ridge and down the other side.
+  roof:(name,s,x,{long=6.4,rise=.75,h=.42,w=1.5}={},colour=WOOD)=>[bar(name,s,x,colour,[[0,h],[long*.46,h+rise],[long*.54,h+rise],[long,h]],{h,w,box:true,solid:true,ramp:3,look:'roof'})],
+  // Up, flat, down with a printed board under all of it.
+  updown:(name,s,x,{long=8,rise=.6,h=.4}={},colour=STEEL)=>[bar(name,s,x,colour,[[0,h],[long*.3,h+rise],[long*.55,h+rise],[long,h]],{h,w:.1,skirt:true})],
   // End to end with open air between, each a little lower.
   gaps:(name,s,x,{long=5,n=2,air=2.4,h=.4}={},colour=GREEN)=>Array.from({length:n},(_,i)=>bar(name+' '+(i+1),s+i*(long+air),x,colour,[['down',long]],{h:h-.03*i})),
   jam:(name,s,x,{long=4,rise=.95}={},colour=YELLOW)=>[{...bar(name,s,x,colour,[[0,.04],[long*.35,rise*.24+.04],[long,rise]],{h:.04,w:.16}),jam:true}],

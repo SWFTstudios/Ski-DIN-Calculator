@@ -13,10 +13,10 @@ export const RUNUP=12, WAY=-8, SLANT=11; // metres before a spot where you set o
 export const ALLEY=[-10.7,-8.5];         // the lane down the side that stays open from top to bottom
 const STEEL='#59636f', PAINT='#26303a', GRANITE='#9b9a96', RED='#c4392b', BLUE='#2a5f9e', YELLOW='#d8a21b', GREEN='#2f7d5b', PINK='#d5447f';
 // How wide each shape is, for setting them out in a row.
-const WIDE={flatbar:.1,deck:.5,ledge:.6,pad:2.2,pipe:.32,twin:1.4,stacked:1.6,closeout:.1,twist:2.6,rainbow:.2,gaps:.1,jam:.2,battleship:2.3,barrier:.6,table:1.5,bin:1.3};
+const WIDE={flatbar:.1,deck:.5,ledge:.6,pad:2.2,pipe:.32,twin:1.4,stacked:1.6,closeout:.1,twist:2.6,rainbow:.2,gaps:.1,jam:.2,battleship:2.3,barrier:.6,table:1.5,bin:1.3,tomb:.1,roof:1.5,updown:.1};
 
 function lay(){
-  const line=[[-60,60*Math.tan(4*rad)],[0,0]], stairs=[], ways=[], lips=[], features=[], spots=[], crossings=[], blocks=[];let s=0, y=0;
+  const line=[[-60,60*Math.tan(4*rad)],[0,0]], stairs=[], ways=[], lips=[], features=[], spots=[], crossings=[], blocks=[], shut=[];let s=0, y=0;
   const road=(m,deg)=>{s+=m;y-=m*Math.tan(deg*rad);line.push([s,y]);};
   const rail=(name,from,x,pts,more={})=>features.push({kind:'rail',name,s:from-.6,x,bare:true,street:true,w:.07,colour:STEEL,level:pts,...more});
   const lip=(to,x,h=.5)=>lips.push({to,x,h,run:3.6,w:.62});
@@ -42,7 +42,7 @@ function lay(){
       const ledge=what==='ledge', a=top-(before??(ledge?3:2.6)), over=past??(ledge?.9:.45), end=s-a+over, low=y-high+h;
       const pts=[[0,h],...bend.map(([p,q])=>[p-a,q-high+h]),...(up?[[end-1.3,low],[end-.3,low+up*.75],[end,low+up]]:[[end,low]])];
       rail(title,a,x,pts,ledge?{w:.55,box:true,solid:true,ledge:true,h,colour:GRANITE,...more}:{colour:PAINT,h,...(what==='tube'?{w:.2,tube:true}:what==='deck'?{w:.42,box:true}:{}),...more});
-      if(!ledge)lip(a-.95,x,h>.7?.57:.34);
+      if(!ledge)lip(a-.45,x,h-.06);
     }
     spot(name,sub,top,on.find(o=>o[0]==='rail')[2]);
     line.push([s+=9,y]); // level ground to land on
@@ -57,7 +57,7 @@ function lay(){
     wall('Garden wall',a+16);road(36,4.7); }
   line.push([s+=5,y]);
   steps('Corner Five','5 stairs, 7 ways down',[5],0,[['ledge','Corner hubba',-6.9,.36],['rail','Corner handrail',-4.8,.86],['rail','Corner low bar',-3,.6,{colour:RED,past:3.5}],['ledge','Corner ledge',-.6,.36,{past:3}],['rail','Corner twin right',1.7,.62,{colour:YELLOW}],['rail','Corner twin left',3,.62,{colour:YELLOW}],['deck','Corner box',5.4,.42,{colour:BLUE,past:4}],['rail','Corner closeout',7.6,.7,{colour:PINK,past:2.5,up:.45}]]);
-  { const a=s;road(15,4.4);row(a+1,[['flatbar','Kerb bar',{long:6}],['gaps','Gap to gap',{long:4.2,n:2,air:2.1}],['table','Picnic tables',{n:2}],['stacked','Side by side',{long:7},GREEN],['ledge','Planter',{long:6,w:.9}],['pipe','Drain pipe',{long:6}]]);}
+  { const a=s;road(15,4.4);row(a+1,[['flatbar','Kerb bar',{long:6}],['gaps','Gap to gap',{long:4.2,n:2,air:2.1}],['table','Picnic tables',{n:2}],['updown','Kerb up and over',{long:7.5},GREEN],['ledge','Planter',{long:6,w:.9}],['pipe','Drain pipe',{long:6}]]);}
   cross();
   { // The square in front of the bank: short rails in rows, each row between the last one's.
     const a=s+.5;spot('Bank Plaza','Swap your way through',a,-7);
@@ -71,10 +71,10 @@ function lay(){
   steps('Library Ten','10 stairs, 8 ways down',[10],0,[['rail','Library low bar',-6.8,.6,{colour:YELLOW}],['rail','Library handrail',-5,.88],['ledge','Library hubba',-2.8,.36],['tube','Library pipe',-.6,.62,{colour:GREEN,past:3}],['rail','Library twin right',1.4,.86,{colour:RED}],['rail','Library twin left',2.7,.86,{colour:RED}],['ledge','Library ledge',5,.36,{past:4}],['rail','Library closeout',7.1,.7,{colour:PINK,past:2.6,up:.5}]]);
   { const a=s;road(26,4.3);wall('Library wall',a-4,{x:11.2,close:14});
     row(a+2,[['stacked','Up or down',{long:7},BLUE],['jam','Bent bollard',{long:4}],['battleship','Battleship',{long:10}],['flatbar','Kiosk bar',{long:7},RED],['ledge','Kiosk ledge',{long:7}]],-7.2,7);
-    row(a+16,[['ledge','Low wall',{long:6}],['twin','Bus stop twins',{long:7},YELLOW],['closeout','Bus stop closeout',{long:6}],['table','Cafe tables',{n:2}],['flatbar','Cafe bar',{long:7},GREEN],['pipe','Cafe pipe',{long:7}],['deck','Blue plank',{long:6}]]);}
+    row(a+16,[['ledge','Low wall',{long:6}],['twin','Bus stop twins',{long:7},YELLOW],['closeout','Bus stop closeout',{long:6}],['roof','Cafe roof'],['flatbar','Cafe bar',{long:7},GREEN],['pipe','Cafe pipe',{long:7}],['deck','Blue plank',{long:6}]]);}
   cross();
   { const a=s;road(21,3.4);
-    row(a+1,[['barrier','Works barrier',{long:6}],['flatbar','Works bar',{long:7}],['rainbow','Works rainbow',{long:8}],['ledge','Works ledge',{long:6}],['twist','Snake eyes',{long:10}],['bin','Green bin',{long:2.4}]],-7.2,9.6);}
+    row(a+1,[['barrier','Works barrier',{long:6}],['flatbar','Works bar',{long:7}],['tomb','Works tombstone',{long:7}],['ledge','Works ledge',{long:6}],['twist','Snake eyes',{long:10}],['bin','Green bin',{long:2.4}]],-7.2,9.6);}
   line.push([s+=5,y]);
   steps('The Sixteen','8 stairs, landing, 8 stairs',[8,8],4.5,[['ledge','Sixteen hubba',-7,.36],['rail','Down-flat-down',-4.8,.9],['rail','Low down-flat-down',-3.2,.62,{colour:RED}],['ledge','Double ledge',-1,.36,{past:3}],['rail','Sixteen twin right',1.3,.88,{colour:YELLOW}],['rail','Sixteen twin left',2.7,.88,{colour:YELLOW}],['tube','Sixteen pipe',4.8,.62,{colour:GREEN}],['deck','Sixteen box',6.9,.5,{colour:BLUE,past:3}],['rail','Sixteen closeout',9,.8,{colour:PINK,past:2.5,up:.5}]]);
   { const a=s;road(37,4);wall('Mural wall',a+2,{x:11.6,close:15,h:4});
@@ -92,7 +92,7 @@ function lay(){
     row(a,[['pipe','Garage pipe',{long:12}],['ledge','Garage ledge',{long:13}],['twist','Garage twist',{long:12}],['flatbar','Garage rail',{long:13},YELLOW],['twin','Garage twins',{long:12},GREEN],['deck','Garage box',{long:12}]],-7.2,7.2);
     wall('Garage wall',a+8,{x:11.2,close:11});road(24,5.6); }
   line.push([s+=8,y]);
-  { const a=s-6;road(12,2.6);row(a,[['table','Lunch tables',{n:2}],['flatbar','Kerb rail',{long:7},RED],['rainbow','Second rainbow',{long:8}],['ledge','Kerb ledge',{long:7}],['gaps','Hop along',{long:4.4,n:2,air:2.2}],['jam','Lamp post',{long:4}]]); }
+  { const a=s-6;road(12,2.6);row(a,[['table','Lunch tables',{n:2}],['flatbar','Kerb rail',{long:7},RED],['updown','Up and over',{long:8},PINK],['ledge','Kerb ledge',{long:7}],['gaps','Hop along',{long:4.4,n:2,air:2.2}],['jam','Lamp post',{long:4}]]); }
   cross();
   { const a=s-1.5;road(26,2.8);add('container','Green container',a+6,5.6,{side:1,close:24},GREEN);
     row(a+2,[['stacked','Metro stack',{long:8},PINK],['flatbar','Metro bar',{long:7}],['closeout','Metro closeout',{long:6}],['ledge','Metro bench',{long:7}]],-7.2,1.4);
@@ -100,24 +100,39 @@ function lay(){
   line.push([s+=5,y]);
   steps('Metro Stairs','7, 7 and 7 stairs',[7,7,7],2.6,[['ledge','Metro hubba',-7,.36],['rail','Metro kink rail',-4.8,.9],['rail','Metro low kink',-3.2,.62,{colour:RED}],['ledge','Metro ledge',-1,.36,{past:3}],['tube','Metro pipe',1.2,.62,{colour:GREEN}],['rail','Metro twin right',3.3,.88,{colour:YELLOW}],['rail','Metro twin left',4.7,.88,{colour:YELLOW}],['deck','Metro box',7,.5,{colour:BLUE,past:3}]]);
   { const a=s;road(22,3);wall('Metro wall',a-2,{x:11.4,close:14,h:4});
-    row(a+3,[['twin','Square twins',{long:7},RED],['ledge','Square ledge',{long:7}],['flatbar','Square bar',{long:7},BLUE],['pad','Square pad',{long:5}],['closeout','Square closeout',{long:6}]],-7.2,6.6); }
+    row(a+3,[['twin','Square twins',{long:7},RED],['ledge','Square ledge',{long:7}],['flatbar','Square bar',{long:7},BLUE],['roof','Shed roof'],['closeout','Square closeout',{long:6}]],-7.2,6.6); }
   { // The last square: everything at once, inside the crowd.
     const a=s+4;spot('Fountain Square','The last row',a,-7);
-    row(a,[['closeout','Fountain closeout',{long:7}],['twin','Fountain twins',{long:9},PINK],['battleship','Flagship',{long:12,w:1.7}],['rainbow','Fountain rainbow',{long:9,rise:1.1}],['stacked','Fountain stack',{long:9},YELLOW],['ledge','Fountain ledge',{long:10}]],-7.2,7.4);
+    row(a,[['closeout','Fountain closeout',{long:7}],['twin','Fountain twins',{long:9},PINK],['battleship','Flagship',{long:12,w:1.7}],['tomb','Fountain tombstone',{long:9,rise:1.3},PINK],['stacked','Fountain stack',{long:9},YELLOW],['ledge','Fountain ledge',{long:10}]],-7.2,7.4);
     wall('Fountain wall',a+3,{x:11.8,close:15,h:4.2});
     add('container','Last container',a+17,-.8,{side:-1,close:24,h:3.3},PINK);row(a+19,[['jam','Last bollard',{long:4}],['flatbar','Last bar',{long:8},RED]],-7.2,-5);
     row(a+17,[['pad','Manual pad',{long:6}],['flatbar','Last rail',{long:8},GREEN],['ledge','Last ledge',{long:9}]],3.8,8);road(38,2.8); }
+  { // The finale: down between the houses to two snow jumps side by side, over a gap, in front of everybody. The hill does the work, so nobody has to push.
+    const a=s;road(8,5);road(24,10);const at=s;spot('Rooftop Gap','Two jumps to finish on',at,-2.6);
+    const jump=(name,size,x,h,angle,table,land,width)=>features.push({kind:'jump',name,size,s:at,x,h,angle,table,land,width,kick:3,soft:1});
+    jump('Rooftop Gap small','S',-4.2,1.1,20,4.5,17,5);jump('Rooftop Gap big','M',3.6,1.7,23,7,17,6.4);
+    shut.push([a-2,at+40]);road(10,6);road(24,9);road(8,3); }
   /* What is still open gets short, low things of its own: at least 1.15 m beside whatever stands there and 3.3 m of snow before and after it in the same
      line, never on stairs, their run-in, a crossing or where a spot starts. */
-  { const taken=features.map(f=>{const rail=f.kind==='rail', from=f.s+(rail&&!f.ramp?.6:0), long=!rail?f.long||f.deck+f.run||0:f.parts?f.parts.reduce((n,[,m])=>n+m,0):(f.path||f.level).at(-1)[0];
+  { const taken=features.filter(f=>f.kind!=='jump').map(f=>{const rail=f.kind==='rail', from=f.s+(rail&&!f.ramp?.6:0), long=!rail?f.long||f.deck+f.run||0:f.parts?f.parts.reduce((n,[,m])=>n+m,0):(f.path||f.level).at(-1)[0];
       return rail?[from,f.s+(f.ramp||.6)+long,f.x,(f.look==='twist'||f.curve?.8:0)+f.w/2]:f.kind==='wall'&&f.x>8?[f.s-1,f.s+f.long+1,14,5.4]:f.kind==='tower'?[-9,22,0,20]:[f.s-8,f.s+f.long+9,f.x+1,3.6];});
-    const shut=[...stairs.map(f=>[f.top-9.5,f.end+4]),...crossings.map(c=>[c-3.4,c+3.4]),...blocks.map(b=>[b.s-8,b.s+13])], kinds=[['flatbar',RED,4.8],['ledge',undefined,4.6],['pipe',GREEN,4.8],['flatbar',YELLOW,5.4],['deck',BLUE,4.6],['closeout',PINK,5],['ledge',undefined,5.4],['flatbar',BLUE,4.8]];let n=0;
+    shut.push(...stairs.map(f=>[f.top-9.5,f.end+4]),...crossings.map(c=>[c-3.4,c+3.4]),...blocks.map(b=>[b.s-8,b.s+13]));const kinds=[['flatbar',RED,4.8],['ledge',undefined,4.6],['pipe',GREEN,4.8],['flatbar',YELLOW,5.4],['deck',BLUE,4.6],['closeout',PINK,5],['ledge',undefined,5.4],['flatbar',BLUE,4.8]];let n=0;
     for(let at=24;at<s-6;at+=.8)for(let i=0;i<19;i++){const x=Math.round(100*(-7.3+((i*7+Math.round(at/.8)*5)%19)*.9))/100, [kind,colour,long]=kinds[n%kinds.length], w=WIDE[kind]/2, to=at+long;
       if(shut.some(([a,b])=>to>a&&at<b)||spots.some(o=>o.s>at-3&&o.s<to+1&&Math.abs(o.x-x)<w+1)||taken.some(([a,b,y,v])=>{const side=Math.abs(y-x)-v-w;return side<.75?to+3.3>a&&at-3.3<b:side<1.15&&to+.3>a&&at-.3<b;}))continue;
       add(kind,'Street '+({flatbar:'bar',ledge:'ledge',pipe:'pipe',deck:'box',closeout:'kicker'})[kind]+' '+(++n),at,x,{long,h:[.36,.38,.4][n%3]},colour);taken.push([at,to,x,w]);}
   }
+  /* Snow shovelled up to the end of every low bar, as crews do, so that a pop that comes a bit early or late still puts you on. It is only as wide as the
+     bar, buries nothing beside it, and is left out where the gap to the bar before is the trick. */
+  { const rails=features.filter(f=>f.kind==='rail').map(f=>({f,x:f.x,w:f.w/2,a:f.s+(f.ramp||.6),b:f.s+(f.ramp||.6)+(f.parts?f.parts.reduce((n,[,m])=>n+m,0):(f.path||f.level).at(-1)[0]),from:f.s+(f.ramp?0:.6)}));
+    for(const o of rails){const h=o.f.h;if(o.f.ramp||o.f.jam||!(h>.2&&h<.5)||lips.some(l=>l.x===o.x&&l.to<=o.a&&l.to>o.a-2))continue;
+      const w=o.w+.12, soft=.22, wide=w+soft;let run=2.8;
+      for(const q of rails)if(q!==o){const side=Math.abs(q.x-o.x)-q.w;if(side<wide&&q.from<o.a&&q.b>o.a-run-.6)run=Math.min(run,q.b<o.a?o.a-q.b-.6:0);}
+      if(run>=1.8)lips.push({to:o.a-.36,x:o.x,h:h+.01,run:run-.36,w,soft});}
+  }
+  // Half of the thin rails wear a printed board from the steel down to the snow, as at contests, and the tall ones on the stairs are real handrails with bars.
+  features.filter(f=>f.kind==='rail'&&!f.box&&!f.tube&&!f.jam&&!f.curve).forEach((f,i)=>{if(f.level){if(f.h>.8)f.bars=true;}else if(i%2)f.skirt=true;});
   const finish=Math.round(s+8);line.push([finish+110,y-(finish+110-s)*Math.tan(.6*rad)],[finish+400,y-4]);
-  return {line,stairs,ways,lips,features,spots,crossings,blocks,finish};
+  return {line,stairs,ways,lips,features,spots,crossings,blocks,finish,arches:[19,spots.at(-1).to-26]};
 }
 export const PLAN=lay();
 let kerbs=false;
@@ -131,7 +146,7 @@ export function streets(plan=PLAN){
   const main=s=>{const q=clamp((s-from)/STEP,0,n-1.001), i=q|0, t=q-i, a=H[Math.max(0,i-1)], b=H[i], c=H[i+1], d=H[Math.min(n,i+2)];return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));};
   const slant=Math.tan(SLANT*rad);
   const side=(s,x)=>{if(x>WAY)return -1e9;let y=-1e9;for(const w of plan.ways){if(s<=w.s-1||s>w.s+60)continue;y=Math.max(y,w.y-slant*Math.max(0,s-w.s)-.02);}return y;};
-  const bump=(s,x)=>{let h=0;for(const l of plan.lips){const d=s-l.to+l.run;if(d<=0||d>l.run+.3)continue;const up=d<l.run?l.h*(d/l.run)**2:l.h*(1-(d-l.run)/.3), e=(Math.abs(x-l.x)-l.w)/.45;h=Math.max(h,up*(1-ease(e)));}return h;};
+  const bump=(s,x)=>{let h=0;for(const l of plan.lips){const d=s-l.to+l.run;if(d<=0||d>l.run+.3)continue;const up=d<l.run?l.h*(d/l.run)**2:l.h*(1-(d-l.run)/.3), e=(Math.abs(x-l.x)-l.w)/(l.soft||.45);h=Math.max(h,up*(1-ease(e)));}return h;};
   const ground=(s,x)=>Math.max(main(s),side(s,x))+bump(s,x);
   return {at:(s,_,x)=>ground(s,x),centre:()=>0,exact:true,
     flights:plan.stairs.flatMap(f=>f.flights),stairsFrom:WAY,tread:TREAD,rise:RISE, // every step for itself, for boots (onfoot.js)
