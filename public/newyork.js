@@ -19,7 +19,7 @@ function lay(){
   const hx=(WALL+cut)/2, hw=(cut-WALL)/2, g1=add('hallStairs',hallStairs({s:q,x:hx,y:h,half:hw,ceiling:roof,name:'Upper hall',rail:-3.5,ledge:6.8}));
   const m0=q+g1.long, my=h-g1.drop, M=20, m1=m0+M, my1=my-.5;
   rooms.push({kind:'mezzanine',long:M,half:hw,drop:.5,headroom:7.6,lanes:[{x0:WALL,x1:cut,s0:m0,s1:m1,line:[[m0,my],[m1,my1]]}],flights:[],
-    features:[{kind:'rail',name:'Office sofa',s:m0+5.4,x:hx-5,colour:'#7c4a5a',parts:[['down',5]],w:1,h:.4,box:true,solid:true,bare:true,ledge:true},...put('flatbar','Queue rail',m0+6,hx+7,{long:7},'#c9a227')],
+    features:[{kind:'rail',name:'Office sofa',s:m0+5.4,x:hx-5,colour:'#7c4a5a',parts:[['down',6]],w:1,h:.4,box:true,solid:true,bare:true,ledge:true},...put('flatbar','Queue rail',m0+6,hx+7,{long:7},'#c9a227')],
     solids:[{s0:m0,s1:m1,x0:WALL,x1:cut,y0:roof,y1:roof+.4,look:'ceiling',what:'Ceiling'}],lights:[6,14].map(d=>({s:m0+d,x:hx,y:roof-2.6,ball:true})),gaps:[[m0+6,m0+15,WALL]]});
   const g2=add('hallStairs',hallStairs({s:m1,x:hx,y:my1,half:hw,ceiling:roof,name:'Grand stairs',rail:3,ledge:-4.5}));
   const l0=m1+g2.long, ly=my1-g2.drop, deep=l0-q, W=4*13*TREAD+3*2.6, side=(deep-W)/2;
@@ -56,7 +56,7 @@ function lay(){
   /* Down the avenue: things the city left standing about. */
   const A=(WALL-HALF)/2, on=p=>along(line,p);
   features.push(...put('flatbar','Street works bar',T.s+14,A+2,{long:7},'#e0742a'),...put('barrier','Concrete barrier',T.s+30,A-2.5,{long:7}),...put('ledge','Subway wall',T.s+50,A+3,{long:9}),...put('twin','Queue rails',T.s+66,A-1,{long:7},'#c9a227'),
-    ...put('ledge','Stoop',P.s+12,A-3,{long:8},'#7a4a3a'),...put('stacked','Scaffold rails',P.s+34,A+.5,{long:9},'#d8a21b'),...put('gaps','Pipe gap',P.s+62,A-2,{n:2,long:5}),...put('flatbar','Bus stop bench',P.s+88,A+2.5,{long:6},'#2a5f9e'),...put('barrier','Roadworks barrier',P.s+108,A-1.5,{long:8}),...put('jam','Bent sign post',P.s+136,A+1,{},'#c4392b'));
+    ...put('ledge','Stoop',P.s+12,A-3,{long:8},'#7a4a3a'),...put('stacked','Scaffold rails',P.s+34,A+.5,{long:9,gap:2.9},'#d8a21b'),...put('gaps','Pipe gap',P.s+62,A-2,{n:2,long:6}),...put('flatbar','Bus stop bench',P.s+88,A+2.5,{long:6},'#2a5f9e'),...put('barrier','Roadworks barrier',P.s+108,A-1.5,{long:8}),...put('jam','Bent sign post',P.s+136,A+1,{},'#c4392b'));
   spot('The avenue','Down the street, past the tower',T.s-34,-14,T.s+10);
   const cars=[];for(let p=-34,i=0;p<56;p+=6.5+((i*31)%4),i++)for(const k of [-1,1]){if((i+k)%4===2)continue;const yy=on(p+2), c=k*(HALF-1.6);cars.push({s0:p,s1:p+4.4,x0:c-.95,x1:c+.95,y0:yy-.8,y1:yy+1.4,look:'car',what:'Parked car',tint:(i*5+k+1)%6,cab:(i+k)%3===0});}
   for(let p=T.s+6,i=0;p<park-14;p+=9+((i*37)%5),i++){if(crossings.some(k=>Math.abs(k-p-2)<11)||i%5===3)continue;const yy=on(p+2);cars.push({s0:p,s1:p+4.4,x0:-HALF+.6,x1:-HALF+2.5,y0:yy-.8,y1:yy+1.4,look:'car',what:'Parked car',tint:(i*3)%6,cab:i%3===1});}
