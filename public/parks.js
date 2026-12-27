@@ -18,8 +18,10 @@ export const HILLS={
   b:hill('Park hill','Fast enough for medium and large jumps.',10.5,960),
   c:hill('Big hill','Steep and long, for the big stuff.',13,1160),
   // A closed-off street in the city, with barriers down both sides. Made for packing things close together.
-  d:{...hill('City street','A closed-off street. Pack it with rails, ledges and stairs.',4.7,470),width:26,street:true}
+  d:{...hill('City street','A closed-off street. Pack it with rails, ledges and stairs.',4.7,400),width:26,street:true}
 };
+// The street is packed from closer to the start.
+export const topOf=id=>HILLS[id].street?28:TOP;
 
 /* ---------- the pieces ---------- */
 const steel=(s,x,colour,parts,more)=>({kind:'rail',s,x,colour,...(typeof parts[0][0]==='string'?{parts}:{path:parts}),...more});
@@ -36,7 +38,7 @@ function stairs(s,x,flights,colour){
   return [{...f,name:'Stairs'},{kind:'rail',name:'Handrail',s:s+rail-.6,x:x-2,colour,path:over(rail,.84,.45),w:.07,bare:true,street:true,h:.84},
     {kind:'rail',name:'Stair ledge',s:s+ledge-.6,x:x+2,colour:'#9b9a96',path:over(ledge,.36,.9),w:.55,box:true,solid:true,bare:true,ledge:true,h:.36}];
 }
-const TITLES={twin:'Twin rail',stacked:'High and low,',closeout:'Kick-up rail',twist:'Twist rail',gaps:'Gap',plinko:'Plinko',battleship:'Battleship',barrier:'Barrier',table:'Picnic table',bin:'Skip',wallride:'Wall ride',container:'Container wall',tower:'Drop-in tower'};
+const TITLES={twin:'Twin rail',stacked:'High and low,',closeout:'Kick-up rail',twist:'Twist rail',gaps:'Gap',plinko:'Plinko',battleship:'Battleship',barrier:'Barrier',table:'Picnic table',bin:'Skip',wallride:'Wall ride',container:'Container wall'};
 function city(kind,s,x,size,colour){const list=put(kind,TITLES[kind],0,0,size,colour), up=-Math.min(0,...list.map(f=>f.s));return list.map(f=>({...f,s:f.s+up+s,x:f.x+x}));}
 const metres=(...list)=>list.map(n=>n+' m'), THICK=[.22,.4,.6,.9,1.2], cm=w=>Math.round(w*100)+' cm';
 const SIDES=(a,b)=>[a,b].flatMap(m=>[m+' m left',m+' m right']), sided=(z,a,b)=>[z>1?b:a,z%2?-1:1];
@@ -95,8 +97,7 @@ export const PIECES=[
   {id:'W',group:'City',name:'Picnic tables',sizes:['1 table','2 tables','3 tables'],usual:1,make:(s,x,z)=>city('table',s,x,{n:1+z})},
   {id:'X',group:'City',name:'Skip',sizes:['One size'],usual:0,paint:3,make:(s,x,z,c)=>city('bin',s,x,{},c)},
   {id:'Y',group:'City',name:'Wall ride',sizes:['Left','Right','Left, tall','Right, tall'],usual:0,paint:1,make:(s,x,z,c)=>city('wallride',s,x,{side:z%2?-1:1,h:z>1?3.8:2.8,long:z>1?9:7},c)},
-  {id:'0',group:'City',name:'Container',sizes:['Left','Right'],usual:0,paint:0,make:(s,x,z,c)=>city('container',s,x,{side:z?-1:1},c)},
-  {id:'1',group:'City',name:'Drop-in tower',sizes:['2 m','3 m'],usual:0,make:(s,x,z)=>city('tower',s,x,{h:2+z,width:8,run:8+3*z})}
+  {id:'0',group:'City',name:'Container',sizes:['Left','Right'],usual:0,paint:0,make:(s,x,z,c)=>city('container',s,x,{side:z?-1:1},c)}
 ];
 export const GROUPS=[...new Set(PIECES.map(p=>p.group))];
 const BY=Object.fromEntries(PIECES.map(p=>[p.id,p]));
@@ -147,7 +148,7 @@ export function clash(park,o,skip){
   const r=reach(o), finish=HILLS[park.hill].finish;
   // A wall ride only needs room behind it, so it can stand right at the edge.
   const wall=strips(o)?.find(p=>p[0]==='solid'), half=BY[o.id].alone?SIDE+4:HILLS[park.hill].width/2+(wall?2.5:0);
-  if(o.s<TOP||o.s+r.long>finish-34||(wall?Math.max(-o.x-wall[3],o.x+wall[4]):Math.abs(o.x)+r.half)>half)return 'edge';
+  if(o.s<topOf(park.hill)||o.s+r.long>finish-34||(wall?Math.max(-o.x-wall[3],o.x+wall[4]):Math.abs(o.x)+r.half)>half)return 'edge';
   return park.items.find(q=>{if(q===skip||q===o)return false;const t=reach(q);
     if(strips(o)&&strips(q))return !beside(o,q);
     return o.s<q.s+t.long+GAP&&q.s<o.s+r.long+GAP&&(Math.abs(o.x-q.x)<r.half+t.half+.3||BY[o.id].alone||BY[q.id].alone);})?'taken':'';
@@ -157,7 +158,7 @@ export function nearest(park,o,skip){
   const top=HILLS[park.hill].finish, half=HILLS[park.hill].width/2-(strips(o)?.some(p=>p[0]==='solid')?1:reach(o).half), xs=BY[o.id].alone?[0]:(HILLS[park.hill].street?[0,1,-1,1.5,-1.5,2.5,-2.5,4,-4,6,-6,8,-8,11,-11,14,-14,18,-18]:[0,3,-3,6,-6,9,-9,12,-12,15,-15,18,-18]).map(d=>clamp(Math.round((o.x+d)*2)/2,-Math.floor(half*2)/2,Math.floor(half*2)/2));
   let best=null, least=1e9;
   for(let d=0;d<top&&d<least;d+=2)for(const k of d?[1,-1]:[1])for(const x of xs){
-    const q={...o,s:clamp(Math.round(o.s+k*d),TOP,top),x}, far=Math.abs(q.s-o.s)*(q.s<o.s?1.3:1)+Math.abs(x-o.x)*2.2;
+    const q={...o,s:clamp(Math.round(o.s+k*d),topOf(park.hill),top),x}, far=Math.abs(q.s-o.s)*(q.s<o.s?1.3:1)+Math.abs(x-o.x)*2.2;
     if(far<least&&!clash(park,q,skip)){least=far;best=q;}
   }
   return best;
@@ -207,6 +208,7 @@ const set=(hill,...list)=>({hill,items:list.map(a=>item(...a))});
 export const STARTERS=[
   {name:'Empty hill',note:'Just snow. Start from nothing.',park:null},
   {name:'First park',note:'Small jumps and easy boxes.',park:set('a',['j',90,0],['i',130,6],['n',130,-6,0],['a',180,0,1],['s',250,0,1],['i',310,6,2],['d',310,-6],['a',370,0,1],['t',450,8],['k',446,-6],['a',500,0,2],['l',610,0])},
+  {name:'Street jam',note:'A city street packed with rails, ledges, wall rides and stairs.',get park(){return decode('own1do0W2PM0Y2Vo100DK10eOo101jo1414L14GcK16qaK1e4Do1o0XK1stSV1w1lK1ADHV1A15W1A19K1UNAK1UaWT1WeDY22vQY22uBK2oRqK2qRUo2u0Eo2w1iK2CNWK2Gu4O2WauN34mro3e2BK3e6EL3eI5o3g3fK3iq6K3kyoP40klR40NLP40wlV423gX44DFQ46PtQ46mGo4u0DK4uNuK4EqzK4GzSO4G2NU4GFXO4MG504UuA04WPnK54DVK58ukK5oTDo5q2JK5qJQp5qEbM5u3hL5w31L5y2PK5A0FK5ARpK5CypK5Ub2o5Y0BK621lS6iwcO6kPrM6k36O6mPZS6q2QS6smwM6w2KV6w1kV6y0CK6O17K6O1bW6S0LK6SNCK6W1fK70kPM7c0DK7gE7n7k2Kx7o6Pi7ownM7o1ko7s0DL7wFHK7y58K7CRAK7EeIK7MuyK7Ub6W7Y0NW821bV860BK8g0FK8gNBK8gaJK8gEaK8guyK8skgK8skpK8saOK8sNZo8C0BK8C0FK8CDQK8CaJK8CupK8CkNK8GkRV962VW984MK98aGW984YK98TNK9cTrY9ceYY9i6uQ9y2VK9A2QK9CcLO9MNWK9M1hV9Q0BK9QO0o9U0FK9UDNNa64Soai5coam4yKamqaLaoRqKaogLLaoeSKb4ElWb80DWb80JVb81f');}} /* read when asked for: course.js and this file import each other */,
   {name:'Jump line',note:'Four jumps in a row, each bigger.',park:set('b',['a',110,0,1],['a',200,0,2],['a',310,0,3],['a',430,0,4],['b',560,0,2],['d',690,6,2],['e',690,-6],['n',750,0,2])},
   {name:'Jib garden',note:'Rails, ledges and gaps side by side.',park:set('b',['i',90,7],['d',90,-7],['o',130,7],['o',130,-7,0],['h',170,6],['p',176,-6],['e',220,6],['f',220,-7],['t',270,0],['u',310,0],['g',370,7],['m',370,-7],['n',410,0,2],['q',460,7],['r',466,0],['r',474,-7],['d',510,0,4],['k',570,7],['j',570,-7],['a',620,0,2]) }
 ];

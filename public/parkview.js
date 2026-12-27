@@ -2,7 +2,7 @@
    world.js draws the hill. This file moves the camera, finds what you touch and shows where a piece will stand. builder.js has the buttons. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import {snow,buildPiece,makeCourse} from './course.js';
-import {pieceOf,reach,clash,encode,ownRun,HILLS,TOP,SIDE} from './parks.js';
+import {pieceOf,reach,clash,encode,ownRun,HILLS,topOf,SIDE} from './parks.js';
 import {speeds,testJump} from './parkfit.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const LIME=new THREE.Color('#c8ff00'), RED=new THREE.Color('#ff3b30'), ARC={good:'#c8ff00',short:'#ffb21a',long:'#ff3b30',hard:'#ff3b30'};
@@ -18,6 +18,8 @@ export function makeParkView({scene,cam,canvas,course,again}){
     const r=reach(o), list=pieceOf(o).make(0,0,o.size,'#fff').map(f=>buildPiece({...(f.kind==='rail'?{ramp:7}:{}),...f})), step=Math.max(.5,r.long/70), n=Math.ceil(r.long/step), m=r.half>8?30:14, ups=[], idx=[], wide=r.half-.05;
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){const d=r.long*i/n, x=-wide+2*wide*j/m;ups.push([d,x,Math.max(0,...list.map(f=>f.kind==='rail'&&f.bare?0:d>f.s&&d<f.s+f.end?snow(f,d-f.s,x-f.x):0))]);if(i&&j){const k=i*(m+1)+j;idx.push(k-m-2,k-1,k-m-1,k-m-1,k-1,k);}}
     const top=ups.length;for(const f of list)if(f.kind==='rail')for(let i=0;i<=12;i++){const d=f.s+f.on+(f.off-f.on)*i/12;for(const x of [-1,1])ups.push([d,f.x+(f.side?.(d-f.s)||0)+x*Math.max(.12,f.w/2),0,f,(f.off-f.on)*i/12]);if(i){const k=ups.length-2;idx.push(k-2,k,k-1,k-1,k,k+1);}}
+    // A wall ride: the sheet you ride up, standing on the snow.
+    for(const f of list)if(f.kind==='wall')for(let i=0;i<=6;i++)for(let j=0;j<=6;j++){const u=f.rim*j/6, q=f.at(u), [s,x]=f.put(f.long*i/6,q.b);ups.push([s,x,q.y,null,0,true]);if(i&&j){const k=ups.length-1;idx.push(k-8,k-7,k-1,k-1,k-7,k);}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(ups.length*3),3));g.setIndex(idx);
     const mesh=new THREE.Group(), skin=new THREE.Mesh(g,new THREE.MeshBasicMaterial({transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false,fog:false}));
     const edge=new THREE.LineLoop(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({fog:false,depthTest:false,transparent:true}));edge.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(64*3),3));
@@ -27,9 +29,9 @@ export function makeParkView({scene,cam,canvas,course,again}){
     const c=course(), g=ghost(o), P=g.skin.geometry.attributes.position, lift=old?.05:.12, ok=!clash(park,o,held?.was);
     // Where the piece already stands its snow is in the ground: only the colour lies over it.
     const y0=(s,x)=>old?c.height(s,x):c.bare(s,x);
-    g.ups.forEach(([d,x,h,f,along],i)=>{const s=o.s+d, X=o.x+x;let y;
+    g.ups.forEach(([d,x,h,f,along,built],i)=>{const s=o.s+d, X=o.x+x;let y;
       if(f){const a=o.s+f.s+f.on, b=o.s+f.s+f.off, k=along/(f.off-f.on);y=old?c.railY(c.rails.find(r=>Math.abs(r.s+r.on-o.s-f.s-f.on)<.01&&Math.abs(r.x-o.x-f.x)<.01)||f,s):y0(a,X)+(y0(b,X)-y0(a,X))*k+f.top(f.on+along);y+=.03;}
-      else y=y0(s,X)+(old?0:h);
+      else y=y0(s,X)+(old&&!built?0:h);
       P.setXYZ(i,c.centre(s)+X,y+(f?0:lift),s);});
     P.needsUpdate=true;
     const E=g.edge.geometry.attributes.position, {long,half}=g.r;
@@ -77,7 +79,7 @@ export function makeParkView({scene,cam,canvas,course,again}){
       const p=hit(e.clientX,e.clientY);if(!p||!grab.from)return;
       if(!held)held={was:picked,o:{...picked},off:{s:grab.from.s-picked.s,x:grab.from.x-picked.x}};
       const top=HILLS[park.hill].finish-34-reach(picked).long;
-      held.o.s=clamp(Math.round(p.s-held.off.s),TOP,Math.max(TOP,top));held.o.x=pieceOf(picked).alone?0:clamp(Math.round((p.x-held.off.x)*2)/2,-SIDE,SIDE);
+      held.o.s=clamp(Math.round(p.s-held.off.s),topOf(park.hill),Math.max(topOf(park.hill),top));held.o.x=pieceOf(picked).alone?0:clamp(Math.round((p.x-held.off.x)*2)/2,-SIDE,SIDE);
       on.hold(held.o,!clash(park,held.o,held.was));stir();return;
     }
     const b=canvas.getBoundingClientRect(), k=2*now.far*Math.tan(cam.fov*Math.PI/360)/b.height, dx=(e.clientX-grab.x)*k, dy=(e.clientY-grab.y)*k/Math.sin(Math.max(.3,now.up)), c=Math.cos(at.turn), n=Math.sin(at.turn);

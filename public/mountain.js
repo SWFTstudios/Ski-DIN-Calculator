@@ -5,8 +5,9 @@ import { feathers } from './artwork.js';
 import { cover } from './powder.js';
 import { onSquare } from './prints.js';
 import { makeCity } from './cityview.js';
+import { dressing } from './urban.js';
 import { drawStairs } from './stairset.js';
-import { drawStand, drawTower, drawWall, fuse } from './urbanview.js';
+import { drawDressing, drawStand, drawTower, drawWall, fuse } from './urbanview.js';
 import { WAY } from './city.js';
 import { drawRail, drawBank, drawLegs, drawFlags, gate } from './jibs.js';
 import { levelOf } from './course.js';
@@ -395,7 +396,8 @@ export function makeMountain(course, gloom) {
   const place = (s, x, y = ground(s, x)) => { const g = new THREE.Group(); g.position.copy(world(s, x, y)); g.rotation.y = Math.atan(course.bend(s)); all.add(g); return g; };
   const board = (text, w, h, back, ink, sub) => { const [cv, x] = canvas(512, Math.round(512 * h / w)), H = cv.height; x.fillStyle = back; x.fillRect(0, 0, 512, H); x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; let z = H * (sub ? .46 : .62); do x.font = `700 ${z}px Saira, system-ui, sans-serif`; while (x.measureText(text).width > 470 && (z -= 4)); x.fillText(text, 256, H * (sub ? .38 : .53)); if (sub) { x.font = `600 ${H * .2}px system-ui, sans-serif`; x.fillText(sub, 256, H * .76); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, ...(decor.night ? { emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .3 } : {}) })); };
 
-  const hall = decor.indoor ? makeHall({ course, all, ground, board, M, R }) : null, town_ = city ? makeCity({ course, all, M, R, board, dark: decor.night }) : null;
+  const hall = decor.indoor ? makeHall({ course, all, ground, board, M, R }) : null, town_ = urban ? makeCity({ course, all, M, R, board, dark: decor.night, ...(city ? {} : { plan: { finish: course.finish, crossings: [], stairs: [], ways: [], blocks: [], spots: [], lips: [], packed: true } }) }) : null;
+  if (course.street) { const g = new THREE.Group(); drawDressing(dressing({ length: course.length, width: course.half(100) * 2, finish: course.finish }), world, (s, x) => ground(s, x), g, { glow: decor.night ? 1 : .35, title: 'STREET JAM' }); all.add(fuse(g)); }
 
   /* lift: towers and chairs up the left side */
   const liftX = s => hall ? decor.hall.lift : -(course.half(s) + 9.5), cable = [], towers = []; if (urban) towers.push(V(0, -90, 0), V(0, -90, 1)); /* no lift in town */ else if (hall) for (let s = decor.hall.quad.from; s <= decor.hall.quad.to; s += 11) towers.push(V(liftX(s), course.base(s) + CABLE, s)); else for (let s = 6; s <= course.finish + 14; s += 56) { const g = place(s, liftX(s)); rod(.2, 9.4, steel, 0, 4.5, 0, g); const pad = rod(.34, 1.9, M('#f06a1f'), 0, .95, 0, g); pad.receiveShadow = true; box(4.6, .24, .34, steel, 0, 9.2, 0, g); towers.push(world(s, liftX(s), ground(s, liftX(s)) + 9.3)); }

@@ -12,8 +12,8 @@ function ride(c,f,{back=12,lead=2.4,v,to,level='beginner'}={}){
   for(let n=0;n<1400&&p.s<Math.max(f.s+f.end,to?to.s+to.end:0)+6;n++){
     p.move=p.rail?Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46)):0;
     if(!done&&p.surface==='snow'&&p.s>f.s+f.on-lead){done=true;pop(p,c);}
-    if(to&&p.rail===f&&p.s>to.s+to.on-2.5&&held<20){p.move=Math.sign(to.x-f.x);if(++held===20)pop(p,c);}
-    advance(p,c,1/120);if(p.rail&&!got.includes(p.rail))got.push(p.rail);
+    if(to&&p.rail===f&&p.s>to.s+to.on-(to.x===f.x?4.6:2.5)&&held<20){p.move=Math.sign(to.x-f.x);if(++held===20)pop(p,c);}
+    advance(p,c,1/120);if(p.rail&&!got.includes(p.rail))got.push(p.rail);if(to&&to.x===f.x&&p.rail===to)break; // one gap at a time
   }
   return {got,falls:p.stats.falls};
 }
@@ -27,7 +27,7 @@ test('Two rails can stand close enough to swap across, and you land on the secon
   assert.equal(clash({hill:'b',items:[item('d',200,0)]},item('d',200,1.5)),'');assert.ok(clash({hill:'b',items:[item('d',200,0)]},item('d',206,1.5)));
 });
 test('Every street piece can be ridden, and a lip only stands where there is room',()=>{
-  for(const p of PIECES.filter(p=>p.group==='Street'))p.sizes.forEach((_,z)=>{const c=build([item(p.id,220,0,z)]);for(const f of c.rails){const r=ride(c,f,{back:22,to:p.id==='S'?c.rails[c.rails.indexOf(f)+1]:undefined});assert.ok(r.got.includes(f),`${p.name} ${z}: ${f.name}`);assert.equal(r.falls,0,`${p.name} ${z}: ${f.name}`);}});
+  for(const p of PIECES.filter(p=>p.group==='Street'||p.group==='City'))p.sizes.forEach((_,z)=>{const c=build([item(p.id,220,0,z)]);for(const f of c.rails){const before=p.id==='S'&&c.rails[c.rails.indexOf(f)-1], r=before?ride(c,before,{back:Math.min(22,before.on+1.6),to:f}):ride(c,f,{back:p.id==='T'?6:22,v:p.id==='T'?8:0,to:p.id==='S'?c.rails[1]:undefined});assert.ok(r.got.includes(f),`${p.name} ${z}: ${f.name}`);assert.equal(r.falls,0,`${p.name} ${z}: ${f.name}`);}});
   const alone=build([item('K',220,0)]).rails[0], behind=build([item('K',212,0,1),item('K',220,0)]).rails[1];
   assert.ok(alone.lead);assert.ok(!behind.lead);assert.ok(Math.abs(alone.s+alone.on-behind.s-behind.on)<1e-9,'the steel stays where it was');
 });
@@ -48,6 +48,7 @@ test('A street jam is packed: rows close together, three lines or more in each, 
 });
 test('Ride a whole street jam rail by rail: each can be reached from the one before it',()=>{
   const c=makeCourse(ownRun(encode(plan({feel:'street',who:'all'},3)))), v=speeds(c);let fell=[], missed=[];
-  for(const f of c.rails){const r=ride(c,f,{back:Math.min(6,f.on+3),v:8});if(!r.got.includes(f))missed.push(f.name);if(r.falls)fell.push(f.name);}
+  for(const f of c.rails){const r=ride(c,f,{back:Math.min(6,f.on+3),v:8});if(!r.got.includes(f))missed.push(f.name);if(r.falls&&!f.name.startsWith('Gap'))fell.push(f.name); // you have to pop off the end of those: tried one by one above
+  }
   assert.ok(missed.length<=c.rails.length*.1,`missed ${missed.length} of ${c.rails.length}: ${missed}`);assert.ok(fell.length<=c.rails.length*.05,`fell ${fell}`);
 });
