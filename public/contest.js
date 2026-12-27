@@ -64,7 +64,7 @@ export const RUNS_EACH=2, RIVALS=5;
 
 /* Who you are up against: riders you also meet on the hill, by their place in the list of computer riders (BOTS in hub.js, then CAST in crowd.js).
    Names are looked up there, so a list with other people in it still works. `pace` is metres a second, `skill` 0 to 1. */
-const FIELD={slopestyle:['Juno','Cade','Moss','Pip','Dez'],bigair:['Dez','Juno','Cade','Fern','Moss'],trick:['Cade','Moss','Juno','Tuck','Pip'],knuckle:['Moss','Tuck','Cade','Juno','Pip'],pipe:['Juno','Dez','Moss','Cade','Pip'],race:['Rook','Wren','Dez','Bram','Mika']};
+export const FIELD={slopestyle:['Juno','Cade','Moss','Pip','Dez'],bigair:['Dez','Juno','Cade','Fern','Moss'],trick:['Cade','Moss','Juno','Tuck','Pip'],knuckle:['Moss','Tuck','Cade','Juno','Pip'],pipe:['Juno','Dez','Moss','Cade','Pip'],race:['Rook','Wren','Dez','Bram','Mika']};
 /* Everybody has a way of riding, and you can tell who it is from the trick. `spin` and `flip` make more or less of either, `grabs` are the ones
    they love (pad directions, 0 to 7), `wild` is how often they hold on too long, and `at` is what they are best at. `bib` is their number.
    `low` is what they do over a knuckle: how much they turn, how often a hand goes down, and how often an end stays on the snow. */

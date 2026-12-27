@@ -15,7 +15,8 @@ body.contest #finish #onto{display:none}
 #finish .podium li:first-child{border-top:0}#finish .podium span{color:var(--soft)}#finish .podium small{color:var(--soft);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
 #finish .podium i{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
 #finish .podium .you{background:var(--acc);color:var(--onacc);border-color:transparent}#finish .podium .you :is(span,small){color:inherit}
-#finish .row.quiet{margin-top:8px}#finish .row{flex-wrap:wrap}
+#finish .row.quiet{margin-top:8px}#finish .row{flex-wrap:wrap}body.contest #finish .row button{flex:1 1 auto}body.contest #finish [data-c=next]{flex-basis:100%}body.contest #finish .quiet button{padding-inline:10px;font-size:14px}
+@media(min-width:900px) and (min-height:561px){body.contest #finish{translate:-50% -46%;width:420px;max-height:calc(100dvh - 160px)}}
 @media(orientation:landscape) and (max-height:560px){
   body.contest #finish{max-height:92dvh;padding:10px 14px}
   #finish .podium{grid-template-columns:1fr 1fr;column-gap:14px;font-size:14px}#finish .podium li{padding:3px 6px}#finish .podium li:nth-child(2){border-top:0}

@@ -1,7 +1,7 @@
 /* Contests on screen: picking one, the countdown, one quiet line while you ride, and the results. contest.js runs the event, world.js draws it.
    A series is several contests with points for every place; it is kept on this device, so you can stop and go on another day.
    app: {name(), outfit: {has, on(yes), save(), clear()}, world(), esc, runs(), run(id), ride(), shut(), sheet(html), no(), speedy(), group: {on, drop(event, run), field(), result(...)}, take(), watch(id), leave()} */
-import {COUNT,KINDS,LEVELS,POINTS,SERIES,STYLES,addResult,clock,eventOf,eventsIn,field,goodSeries,keepBest,newSeries,nth,pointsText,runsOf,seriesOf,seriesTable,styleOf,turnName} from './contest.js';
+import {COUNT,FIELD,KINDS,LEVELS,POINTS,RIVALS,SERIES,STYLES,addResult,clock,eventOf,eventsIn,field,goodSeries,keepBest,newSeries,nth,pointsText,runsOf,seriesOf,seriesTable,styleOf,turnName} from './contest.js';
 import {BIB_COLOURS,BIB_STYLES,bibId,drawBib,tidyName} from './bib.js';
 const KEY='steez-contests', ABOUT={easy:'Relaxed riders who keep it simple.',medium:'Good park riders and quick skiers.',hard:'They go big and don’t brake. They also crash more.'}, ORDER=['easy','medium','hard'];
 export {eventsIn};
@@ -11,7 +11,7 @@ export function makeContests(app){
   const $=id=>document.getElementById(id), esc=app.esc, W=()=>app.world();
   let kept={};try{kept=JSON.parse(localStorage.getItem(KEY))||{};}catch{}
   const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(kept));}catch{}};
-  let level=ORDER.includes(kept.level)?kept.level:'easy', match=null, tags=[], said='', saidTill=0, drawn=0, saved=null, note='', busy=false, shown='', page='', cup=null, points=null;
+  let level=ORDER.includes(kept.level)?kept.level:'easy', match=null, tags=[], said='', saidTill=0, drawn=0, saved=null, note='', busy=false, shown='', page='', cup=null, points=null, onEnd=null;
   const has=id=>!!find(id), series=()=>goodSeries(kept.series,has)?kept.series:null;
   const bests=()=>kept.best||(kept.best={}), list=()=>eventsIn(app.runs()), find=id=>eventOf(id,app.runs());
   /* ---------- bibs ----------
@@ -23,18 +23,24 @@ export function makeContests(app){
   const on=()=>!!match&&W()?.contest()===match;
   const line=t=>{const el=$('contestLine');if(el.textContent!==t)el.textContent=t;}, count=t=>{const el=$('crewCount');if(el.hidden===!t&&el.textContent===t)return;el.textContent=t;el.hidden=!t;};
 
-  function off(){if(!match)return;const alone=match.alone;match=null;cup=null;points=null;app.outfit.on(false);tags.forEach(t=>t.remove());tags=[];line('');if(!alone)count('');document.body.classList.remove('contest');saved=null;}
+  // Tells whoever asked (`onEnd`) how a contest went, once for each: {event, level, place, field, score, series}. `place` is null for one you left early.
+  // `series` is {id, at, of, points, place} in a series, with `place` only once it is over.
+  let told=true;
+  function tell(place,score=null,series=null){if(told)return;told=true;const m=match;if(m&&!m.alone)onEnd?.({event:m.event.id,level:m.level,place,field:m.rivals.length+1,score,series});}
+  function off(){if(!match)return;tell(null);const alone=match.alone;match=null;cup=null;points=null;app.outfit.on(false);tags.forEach(t=>t.remove());tags=[];line('');if(!alone)count('');document.body.classList.remove('contest');saved=null;}
   function begin(m){
-    match=m;saved=null;points=null;said='';shown='';drawn=0;document.body.classList.add('contest');tags.forEach(t=>t.remove());
+    tell(null);told=false;match=m;saved=null;points=null;said='';shown='';drawn=0;document.body.classList.add('contest');tags.forEach(t=>t.remove());
     tags=m.rivals.map(r=>{const el=document.createElement('span');el.hidden=true;el.className='rival';el.append(document.createElement('b'),document.createElement('i'));el.firstChild.textContent=r.name;$('crewTags').append(el);r.el=el;return el;});
   }
   // Up to the gate. Says why not when it can't.
-  async function start(id,at=level,o=null){
+  // `rivals` says who has to be there, by name (the usual ones fill it up), and `story` is a contest the story itself starts.
+  async function start(id,at=level,o=null,{rivals=null,story=false}={}){
     const e=find(id);if(!e)return 'That contest isn’t in the game any more.';const no=app.no();if(no)return no;if(busy)return '';busy=true;
     try{
       if(!await app.run(e.run))return 'Couldn’t load that mountain. Check your signal and try again.';
+      if(!story)app.plain?.();
       // In a series it is the same five all the way. Otherwise a friend's rider may turn up.
-      const who=field(e.kind,W().people(),o?{names:seriesOf(o.id).names}:{guests:2});app.outfit.on(true);await W().rivals(who);
+      const who=field(e.kind,W().people(),rivals?.length?{names:[...new Set([...rivals,...FIELD[e.kind]])].slice(0,RIVALS)}:o?{names:seriesOf(o.id).names}:{guests:2});app.outfit.on(true);await W().rivals(who);
       const m=W().contest({event:e,level:at,who,bibs:{me:myBib(),of:bibOf}});if(!m)return 'That contest can’t be ridden on this mountain.';
       begin(m);cup=o;app.ride();return '';
     }finally{busy=false;}
@@ -75,6 +81,7 @@ export function makeContests(app){
     saved=keepBest(bests()[id],{race:m.race,best,place:m.alone?0:at+1,level:m.level});bests()[id]={best:saved.best,won:saved.won};
     if(cup&&!points){points={place:at+1,got:POINTS[at]||0};cup=kept.series=addResult(cup,t);const end=cup.at>=seriesOf(cup.id).events.length;if(end){const s=seriesTable(cup), n=s.findIndex(o=>o.you)+1, was=(kept.cups||={})[cup.id]||={};was[cup.level]=Math.min(was[cup.level]||99,n);kept.series=null;}}
     store();
+    const all=points&&seriesTable(cup), of=points&&seriesOf(cup.id).events.length;tell(at+1,best,points?{id:cup.id,at:cup.at,of,points:all.find(o=>o.you).points,place:cup.at>=of?all.findIndex(o=>o.you)+1:null}:null);
   }
 
   /* ---------- results ---------- */
@@ -169,5 +176,5 @@ export function makeContests(app){
   };
   // The event on the run you just finished, to try next.
   const here=run=>list().find(e=>e.run===run)||null;
-  return {menu,start,nextUp,series,startSeries(id,lv=level){if(!seriesOf(id))return Promise.resolve('That series isn’t in the game any more.');kept.series=newSeries(id,LEVELS[lv]?lv:'easy');store();return nextUp();},among,tick,finish,again,here,find,get on(){return on();},get kind(){return match?KINDS[match.event.kind]:'';},get level(){return level;},get alone(){return on()&&match.alone;}};
+  return {menu,start,set onEnd(f){onEnd=f;},nextUp,series,startSeries(id,lv=level){if(!seriesOf(id))return Promise.resolve('That series isn’t in the game any more.');kept.series=newSeries(id,LEVELS[lv]?lv:'easy');store();return nextUp();},among,tick,finish,again,here,find,get on(){return on();},get kind(){return match?KINDS[match.event.kind]:'';},get level(){return level;},get alone(){return on()&&match.alone;}};
 }
