@@ -29,13 +29,14 @@ test('The legs keep you on the steel over a stair rail kink, and only too much s
 });
 const long = plainSlope(9, [{ kind: 'rail', name: 'Long', s: 100, x: 0, path: [[0, .5], [120, .5]] }]);
 const ride = (level, act) => { const p = me(long, 100, 0, 8, { level }); let t = 0; while (!p.rail) advance(p, long, DT); while (t < 4 && !p.stats.falls) { p.move = 0; act(p, t); advance(p, long, DT); t += DT; } return { p, t }; };
-test('Hands off you tip over, sooner with less help. Quick pushes the other way hold you', () => {
-  // Which way you start to tip is random, so it takes about a hundred rides for the middle one to settle.
-  const off = level => { const l = Array.from({ length: 101 }, () => ride(level, () => {}).t).sort((a, b) => a - b); return l[50]; };
+// The same rides every time, so chance can't fail this.
+const dice = f => { const was = Math.random; let n = 7; Math.random = () => { n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; try { f(); } finally { Math.random = was; } };
+test('Hands off you tip over, sooner with less help. Quick pushes the other way hold you', () => dice(() => {
+  const off = level => { const l = Array.from({ length: 121 }, () => ride(level, () => {}).t).sort((a, b) => a - b); return l[60]; };
   const a = off('beginner'), b = off('intermediate'); assert.ok(a > .9 && a < 2.6, a); assert.ok(b > .6 && b < a, b);
   // Someone who sees it a fifth of a second late and only taps.
   for (const level of ['beginner', 'intermediate']) { let up = 0; for (let i = 0; i < 11; i++) { const seen = []; up += ride(level, p => { seen.push(p.tip + p.tipV * .25); const o = seen[seen.length - 25] || 0; p.move = Math.abs(o) > .2 ? -Math.sign(o) : 0; }).t >= 4; } assert.ok(up >= 8, level + ' ' + up); }
-});
+}));
 test('Balancing is pedaling: the feet scissor with the push and the shoulders turn against them', () => {
   const { p } = ride('beginner', (p, t) => { p.tip = p.tipV = 0; p.move = 1; if (t > .3) p.stats.falls = 1; });
   assert.ok(p.pedal > .8, p.pedal); assert.ok(p.shoulders < -.15, p.shoulders); assert.ok(p.footL + p.footR < 1.02 && p.footL >= 0);
