@@ -36,6 +36,7 @@ import {SUN,makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mount
 import {makeWet,makeBreath} from './wet.js';
 import {CHOICES,PLAIN,STEPS,guess,makeTuner,pixels,roof} from './graphics.js';
 import {RICH,makeSolid} from './rich.js';
+import {drawLamps,makePlace,litBy} from './lighting.js';
 import {airAt,clean as cleanAir} from './weather.js';
 import {FLAKES,makeSnowfall} from './snowfall.js';
 import {DEEP,makeClouds,makeTrench} from './powder.js';
@@ -178,12 +179,21 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   let night = 0, aired = ''; const flakes = makeSnowfall(scene), hue = new THREE.Color();
   const wallClock = () => reel ? (reelAir?.at || 0) + reel.t : Date.now() / 1000;
   far.fresh = () => { aired = ''; }; // the real mountains have arrived: light them
+  // The light that belongs to this place: its lamps, shade and long shadows (lighting.js).
+  const ambience = makePlace(); let lampsOf = null, lit_ = null;
+  function lay(c) {
+    lit_ = c && mountain;
+    const p = c && litBy(c, mountain); if (p || ambience.on) ambience.set(p, night ? null : SUN.toArray());
+    if (p?.lamps.length && lampsOf !== mountain) { lampsOf = mountain; mountain.lamps = drawLamps(c, p); mountain.group.add(mountain.lamps); }
+  }
+  const shine = () => { if (lit_ && lit_ !== mountain) lay(course); if (!ambience.on) return; const t = light.sun.target.position; ambience.follow(P.s, course.centre(P.s) + P.x); ambience.shade(t.x, t.z, STEPS[step].shade ? STEPS[step].reach : 0, STEPS[step].rich); if (lampsOf === mountain) { mountain.lamps.follow(P.s); mountain.lamps.beam.visible = STEPS[step].rich > 0; } };
   function sky() {
     const ride = mode === 'ride', a = ride ? sked() : CLEAR, hall = ride && !!mountain.hall, on = ride && mountain.night, key = [a.time, a.sky, on, hall, ride, mountain.see, where].join();
     if (key === aired && a.sky !== 'change') return; const fresh = key !== aired; aired = key; night = on;
     // Daylight on a floodlit trail that nobody has asked to be anything else is still its own night.
     const o = now_ = airAt({ time: on ? 'night' : a.time === 'own' || a.time === 'night' ? ride && course.decor.time || 'day' : a.time, sky: hall ? 'blue' : a.sky }, wallClock(), ride ? mountain.see : 620);
     if (fresh) SUN.set(...o.sun).normalize();
+    if (fresh) lay(ride ? course : null);
     scene.userData.night = !!on || o.cover > .5; light.air(o, hall, o.see); if (ride) far.look(hall ? null : vistaOf(rootOf(where), mountainOf(where))); far.air(o, on, ride && mountain.north, ride && !on); far.visible = !hall;
     // Powder, spray and tracks are not lit by the lamps, so they get the light of the hour here.
     const k = on ? [.874, .894, .933] : o.time === 'evening' ? [1, .86, .80] : o.time === 'morning' ? [1, .96, .92] : [1, 1, 1], put = (c, v) => c.setRGB(...v, THREE.SRGBColorSpace);
@@ -749,7 +759,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(watery&&wear&&firstView()&&!split.on){if(f?.cut)wet.reset();lensWet=wet.step(f||running&&!gate?dt:0,P,{fall:outside.fall||0,near:me.wiper(cam),auto:selfWipe&&eased<2,calm:still||(calm??reduced.matches)});me.wipeLens(cam,lensWet.hand,lensWet.k,lensWet.x);}
     if(mode==='ride'&&me&&!split.on){const b=breathe(f||running?dt:0,P,me,!firstView());if(lensWet)lensWet.breath=b;}
 
-    sky(); snowing(cam, cut ? 0 : real); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead));
+    sky(); snowing(cam, cut ? 0 : real); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead)); shine();
     solid.follow(mountain.group, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].firs : 0); wild.follow(course, mountain.ground, mountain.tint, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].grass[0] : 0, STEPS[step].grass[1], clock); RICH.fine.value = STEPS[step].rich ? 1 : 0;
     { const d = me && mode === 'ride' && !firstView() ? me.root.position.distanceTo(cam.position) - .6 : 0; RICH.clear.value = d > 1 && d < 14 ? d : 0; }
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
@@ -771,7 +781,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   function keepStep() { if (choice !== 'auto') return; try { const all = JSON.parse(localStorage.getItem(KEPT)) || {}; all[place] = { step, top: tuner.ceiling, at: Date.now() }; localStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-8)))); } catch {} }
   function goStep(to) {
-    const o = STEPS[to], was = STEPS[step].shade > 0; step = to; eased = to >= PLAIN ? 0 : to === 2 ? 1 : 2;
+    const o = STEPS[to], was = STEPS[step].shade > 0; step = to; eased = to >= PLAIN ? 0 : to === 2 ? 1 : 2; RICH.keen = o.rich ? 1 : to >= PLAIN ? .7 : .55;
     if (o.shade) light.shadows(o.shade, o.reach);
     if (!o.shade === was) { gl.shadowMap.enabled = light.sun.castShadow = !!o.shade; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
     gl.setPixelRatio(sharp()); gl.setSize(forced?.[0] || canvas.clientWidth, forced?.[1] || canvas.clientHeight, false);

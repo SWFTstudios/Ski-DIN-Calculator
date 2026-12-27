@@ -69,7 +69,7 @@ export function makeWild(scene) {
       if (most !== cap) { if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.dispose(); } mesh = stand(kind('grass', 4, .72, .72, '.05', true), most = cap, true); mesh.setColorAt(0, tint.set('#fff')); mesh.frustumCulled = false; scene.add(mesh); on = null; }
       mesh.visible = true; if (on !== course) { on = course; tiles.clear(); last.x = 1e9; }
       if (Math.hypot(at.x - last.x, at.z - last.z) < 3) return; last.copy(at);
-      const s0 = at.z, x0 = at.x - course.centre(s0), found = [];
+      const s0 = at.z, x0 = at.x - course.centre(s0), found = []; if (course.decor?.look) { mesh.visible = false; return; } // nothing grows in a toy store
       for (let a = Math.floor((s0 - reach) / TILE); a <= (s0 + reach) / TILE; a++) for (let b = Math.floor((x0 - reach) / TILE); b <= (x0 + reach) / TILE; b++) {
         const id = a + ' ' + b; let t = tiles.get(id); if (!t) { t = sprouts(course, a, b); for (const o of t) { o.at = [course.centre(o.s) + o.x, ground(o.s, o.x) - .05, o.s]; o.c = glow?.(o.s, o.x); } tiles.set(id, t); }
         for (const o of t) { const l = Math.hypot(o.at[0] - at.x, o.s - s0); if (l < reach) found.push([l, o]); }

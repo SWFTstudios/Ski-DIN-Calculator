@@ -5,9 +5,9 @@ import { fetchBough } from './scans.js';
 // Shared by every shader that has something extra to show. `fine` is 0 on the plain picture, so it costs those devices nothing but the question.
 // Soft leaf edges. The picture itself must stay solid, or the page behind it shows through at every edge, as dark specks in fog.
 export const LEAFY={alphaToCoverage:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor};
-export const RICH={grown:0,leafless:0,fine:{value:0},near:{value:0},eye:{value:new T.Vector3()},clear:{value:0},air:{value:new T.Vector3(1,1,1)},
+export const RICH={grown:0,keen:1,leafless:0,fine:{value:0},near:{value:0},eye:{value:new T.Vector3()},clear:{value:0},air:{value:new T.Vector3(1,1,1)},
   // For glass: the far mountains and the colours of the sky (mountain.js, makeFar). lamps: how much the lamps count at this hour. town: x, z and reach of the village you are at.
-  pano:{value:null},fells:{value:1},lamps:{value:0},town:{value:new T.Vector3()},sky:Object.fromEntries(['low','mid','high','haze'].map(k=>[k,{value:new T.Vector3()}]).concat([['gone',{value:0}]]))}; // grown: counts the groups of trees made. leafless: the share of them without leaves on this mountain (wild.js). clear: metres of branches to look through, so none hides the rider. air: the light of the hour on the trees, which are painted
+  pano:{value:null},fells:{value:1},lamps:{value:0},town:{value:new T.Vector3()},sky:Object.fromEntries(['low','mid','high','haze'].map(k=>[k,{value:new T.Vector3()}]).concat([['gone',{value:0}]]))}; // keen: how far out the landmarks of a made-up world stand, 1 on a strong computer. grown: counts the groups of trees made. leafless: the share of them without leaves on this mountain (wild.js). clear: metres of branches to look through, so none hides the rider. air: the light of the hour on the trees, which are painted
 export const NOISE='float grain_(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}';
 
 /* ---------- shade and glare ----------
