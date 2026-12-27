@@ -7,6 +7,7 @@ import {along as alongRail,beside as besideRail} from './freeride.js';
 import {shake} from './headcam.js';
 import {GLASS,makeGoggles} from './goggles.js';
 import {LAID,makeRich} from './rich.js';
+import {landings} from './chop.js';
 export const VIEWS=['eye','near','mid','far','action'];
 const clamp=T.MathUtils.clamp, ease=(v,to,k,dt)=>v+(to-v)*(1-Math.exp(-k*dt));
 //            back  up   aim ahead, aim height, follow speed, lens
@@ -217,7 +218,7 @@ export function makeRest(){
 const V=(...a)=>new T.Vector3(...a), X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(), to=V(), spine=V(), chest=V(), q=new T.Quaternion(), eye=new T.Quaternion(), un=new T.Quaternion(), AROUND=new T.Quaternion().setFromAxisAngle(Y,Math.PI);
 const ROOM=.125; // how far the eyes stay from your own legs: the corners of a wide picture start 10 cm out
 export const eyes=()=>({glance:null,tails:null,down:0,air:false,t:0,hit:null});
-const GLIMPSE=.34; // on steep ground you watch the next two turns, not the far end, so the ski tips and the pole plants are in the picture
+const GLIMPSE=.4; // on steep ground you watch the next two turns, not the far end, so the ski tips and the pole plants are in the picture
 export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?0:1){
   dt=Math.max(0,dt);
   const air=p.surface==='air'&&!p.slip, bend=course.turned(p.s);
@@ -225,7 +226,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   if(mem.air&&!air)mem.hit={s:.001,k:clamp(p.impact,.15,1)};
   {const n=Math.round(p.thuds||0);if(p.tumble>0&&n>(mem.thuds??n))mem.hit={s:.001,k:clamp(.25+.75*(p.thud||0),0,1)};mem.thuds=n;}
   // Each chop turn comes down with a small knock.
-  {const n=p.chop>.4&&!p.rail?Math.floor((p.chopT||0)+.14):0;if(n>(mem.chops||0)&&mem.chops&&!(mem.hit?.s<.35))mem.hit={s:.001,k:.16+.12*(1-(p.soft||0))};mem.chops=n;}
+  {const n=p.chop>.4&&!p.rail?landings(p.chopT||0):0;if(n>(mem.chops||0)&&mem.chops&&!(mem.hit?.s<.35))mem.hit={s:.001,k:.16+.12*(1-(p.soft||0))};mem.chops=n;}
   mem.air=air;
   // A tall phone picture is narrow, so the eyes go on past the nose until the hill comes into it.
   const wide=Math.atan(Math.tan(cam.fov*Math.PI/360)*cam.aspect), more=clamp(Math.PI-REACH-.7*wide,0,.45), short=p.head&&!p.foot?p.head.goal-p.neck:0;

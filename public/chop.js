@@ -13,17 +13,24 @@ export const TIGHT={chop:0,chopT:0,chopUp:0,steep:0,squeeze:0,tightSide:0,gap:9,
 export const STEEP=Math.tan(28*pi/180); // from here a speed check becomes a chop turn
 const FULL=.8, FAST=13;                 // how far round the feet go, as a share of a full hockey stop, and the speed above which nobody hops, m/s
 const HALF=.95;                         // half a ski and a hand's width
-const TURN=(p,v)=>(p.board?1.08:.94)+.16*p.soft-.012*clamp(v,0,12); // seconds one turn takes
+/* The timing comes from footage of real riders, measured frame by frame (docs/backcountry-lines.md). Skis: about a second and a half a turn on
+   open steep snow and nearer one between rock, a third of a second in the air, half a second to come round. Boards: a bit over a second, and
+   they don't leave the snow. They skid, and the arm goes before the board does. */
+const TURN=(p,v)=>(p.board?1.1:1.36)+.12*p.soft-.012*clamp(v,0,12)-(p.board?.1:.28)*p.squeeze; // seconds one turn takes
 // Where in one turn everything happens, as shares of it.
-const LEAVE=.46, LAND=.86;
-export function beat(t){
-  const n=Math.floor(t), u=t-n, side=((n%2)+2)%2?-1:1, late=(u+.14)%1;
+const LEAVE=.5, LAND=.74, SKI=[.44,.8], BOARD=[.4,.84], hump=(u,a,b)=>Math.sin(pi*clamp((u-a)/(b-a)));
+export const landings=t=>Math.floor(t+1-LAND); // how many turns have come down
+export function beat(t,board=false){
+  const n=Math.floor(t), u=t-n, side=((n%2)+2)%2?-1:1, q=(u-LAND+1)%1, w=board?BOARD:SKI;
   return {side,u,
-    round:side*(1-2*ease((u-LEAVE+.04)/(LAND-LEAVE))),            // 1 the feet point left, -1 right
-    up:u>LEAVE&&u<LAND?Math.sin(pi*(u-LEAVE)/(LAND-LEAVE)):0,     // off the snow
-    set:late<.58?Math.sin(pi*late/.58)**.8:0,                     // edges in, legs folded
-    push:Math.sin(pi*clamp((u-.3)/.3)),                           // springing up out of it
-    plant:Math.sin(pi*clamp((u-.12)/.56))};                       // the pole below you, in the snow as you leave it
+    round:side*(1-2*ease((u-w[0])/(w[1]-w[0]))),                  // 1 the feet point left, -1 right
+    up:!board&&u>LEAVE&&u<LAND?hump(u,LEAVE,LAND):0,              // off the snow
+    set:ease(q/.2)*(1-ease((q-.6)/.2)),                           // knees and hips fold as it lands, and stay down until the next push
+    push:hump(u,.34,.64),                                         // springing up out of it
+    plant:hump(u,.14,.62),                                        // the pole below you is in the snow a quarter second before the skis move
+    fan:hump(u,.42,.62),                                          // the tails come apart first, one ski a moment before the other
+    open:hump(u<.3?u+1:u,.5,1.12),                                // arms go out wide in the air and stay out through the landing
+    whip:hump(u,.02,.46)};                                        // a boarder's back arm, up and over before the board comes round
 }
 // Is there room to swing them round? The feet only turn as far as the walls let a ski's ends go.
 const fits=p=>Math.asin(clamp((p.gap/2-.12)/HALF))/1.4;
@@ -33,14 +40,14 @@ export function chopping(p,on,pull,dt){
   if(on&&p.chop<.02){p.chopT=(p.move||p.turn||-p.slashSide)>0?0:1;}
   p.chop=follow(p.chop,on?1:0,on?9:6,dt);
   if(!on&&p.chop<.01){p.chop=p.chopUp=0;return null;}
-  const was=beat(p.chopT);
+  const was=landings(p.chopT);
   // Let go and the turn you are in still finishes, with the feet coming back under you.
   p.chopT+=dt/TURN(p,p.v);
-  const b=beat(p.chopT), big=(.72+.5*(pull-.2))*FULL, k=Math.min(big,fits(p));
+  const b=beat(p.chopT,p.board), big=(.72+.5*(pull-.2))*FULL, k=Math.min(big,fits(p));
   p.chopUp=b.up*p.chop*(.13+.05*clamp(p.steep-STEEP,0,.5))*(1-.35*p.soft);
-  if(was.u<LAND&&b.u>=LAND)p.touchForce=Math.max(.2,p.touchForce*Math.exp(-p.touchAge*4)),p.touchAge=0;
+  if(landings(p.chopT)>was)p.touchForce=Math.max(.2,p.touchForce*Math.exp(-p.touchAge*4)),p.touchAge=0;
   p.slashSide=b.side;
-  return {slash:b.round*k*p.chop,brake:p.chop*(.3+.7*k/big)*clamp(.3+.35*pull+.75*b.set-b.up)};
+  return {slash:b.round*k*p.chop,brake:p.chop*(.3+.7*k/big)*clamp((p.board?.27:.22)+.35*pull+.4*b.set-b.up-(p.board?.5*b.push:0))};
 }
 /* How close the rock and the trees are on each side of the line you are on, a little behind you to a moment ahead. */
 export function tighten(p,course,way,dt){
@@ -68,23 +75,25 @@ export function tightBody(p,pose,board,side,sticks){
   const k=p.chop, q=p.squeeze, d=p.plunge;
   if(k>.001){
     pose.nod=(pose.nod||0)+.3*k;
-    const b=beat(p.chopT), down=-b.side; // the hand below you is the one the feet point away from
-    pose.crouch+=k*(.12*b.set-.24*b.push+.16*b.up);
-    pose.arms+=k*(.08+.16*b.up);
-    pose.lean+=k*(.02+.05*b.set-.1*b.push);
+    const b=beat(p.chopT,board), down=-b.side; // the hand below you is the one the feet point away from
+    pose.crouch+=k*(.2*b.set-(board?.16:.26)*b.push+.12*b.up);
+    pose.arms+=k*(.08+(board?.1:.34)*b.open);
+    pose.lean+=k*(board?.05+.05*b.set:-.02+.1*b.set-.1*b.push);
     if(board){
       // The front foot is the hinge and the back one kicks round. On the toes the knees press into the hill, on the heels you sit.
       const heel=b.round*side; // + sitting on the heels, - on the toes
       pose.drive=(pose.drive||0)+k*b.set*Math.max(0,-heel)*.8;pose.sit=(pose.sit||0)+k*b.set*Math.max(0,heel)*.8;
-      if(heel<0)pose.twist-=.75*k*chopAngle(p); // backside to the valley, the front shoulder opens so you can still see down it
-      pose.throw=(pose.throw||0)-k*.5*b.push*b.side;
-      pose.pitch[0]-=k*.16*b.up;
+      if(heel<0){pose.twist-=.5*k*chopAngle(p);pose.arms+=.3*k*-heel;} // backside to the valley, the front shoulder opens so you can still see down it
+      // The back arm goes up over the shoulder and comes down across you, and the chest and then the board follow it. Steeper, higher.
+      const back=side>0?1:0, high=k*(.4+.55*clamp((p.steep-.54)*4))*(1-.6*q);
+      pose.whip=[0,0];pose.whip[back]=high*b.whip;pose.twist-=.22*high*hump(b.u,.22,.62)*b.side;
     }else{
       const i=down>0?0:1;
       if(sticks)pose.plant[i]=Math.max(pose.plant[i],k*b.plant);
       // Heels come up under you as the feet go round, and the uphill boot stays ahead of the other.
-      for(const j of [0,1]){pose.lift[j]+=k*.05*b.up*(j===i?.7:1.3);pose.pitch[j]+=k*.2*b.up;}
-      pose.ready=Math.max(pose.ready||0,k*(sticks?.85:.3));pose.wide+=k*.12;pose.flare=(pose.flare||0)*(1-.7*k);
+      for(const j of [0,1]){pose.lift[j]+=k*.08*(j===i?b.up:hump(b.u,LEAVE-.07,LAND));pose.pitch[j]+=k*(.3*b.fan+.12*b.up-.17*p.soft*(1-b.fan)*(1-b.up));pose.footZ[j]+=(j?-1:1)*.035*b.round*k;}
+      pose.wedge=(pose.wedge||0)+.13*k*b.fan;
+      pose.ready=Math.max(pose.ready||0,k*(sticks?.85:.3)*(1-.9*b.open));pose.wide+=k*.42*(1-.7*q);pose.flare=(pose.flare||0)*(1-.7*k);
     }
   }
   if(q>.001){
@@ -94,10 +103,11 @@ export function tightBody(p,pose,board,side,sticks){
     pose.tilt+=.12*q*p.tightSide*(board?0:1);pose.spread=(pose.spread||0)*(1-.6*q);
   }
   if(d>.001){
-    // In to the hips: sat back with the tips coming up, the chest tall and the hands high and out of it, then the legs push you back out.
-    const age=p.touchAge, in_=d*ease(age/.16)*Math.exp(-age*1.1), rise=d*ease((age-.25)/.35)*(1-ease((age-.7)/.6));
-    pose.crouch+=.1*in_-.3*rise;pose.lean-=.2*in_+.16*rise;pose.arms+=.75*in_+.25*rise;pose.hang*=1-in_;pose.wide-=.2*d;pose.spread=Math.max(pose.spread||0,.8*in_);
-    if(!board){pose.footZ[0]+=.05*d;pose.footZ[1]-=.05*d;for(const j of [0,1])pose.pitch[j]-=.16*in_;}else pose.pitch[0]-=.1*in_;
+    // In to the hips on long legs, which give; the chest folds down over them with the arms out ahead and a hand near the snow, and it is a
+    // good half second before you push back up out of the hole. Nobody lands these leaning back.
+    const age=p.touchAge, in_=d*ease(age/.2)*(1-ease((age-.55)/.6)), rise=d*ease((age-.7)/.35)*(1-ease((age-1.15)/.6));
+    pose.crouch-=.06*in_+.2*rise;pose.lean+=.08*in_-.08*rise;pose.nod=(pose.nod||0)-.25*in_;pose.arms+=.5*in_+.2*rise;pose.hang*=1-in_;pose.wide-=.1*d;pose.spread=Math.max(pose.spread||0,.8*in_);
+    if(!board){pose.footZ[0]+=.05*d;pose.footZ[1]-=.05*d;}
   }
 }
 /* Which way round a board goes in a chop turn: heels, then toes, always with the nose coming through the bottom of the hill. */

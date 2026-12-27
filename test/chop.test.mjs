@@ -11,7 +11,7 @@ test('Stick a little back on steep ground: short turns from side to side, straig
   for(const board of [false,true]){
     const c=slope(36), p=on(c,{board}), sides=[];let up=0, fastest=0;
     ride(p,c,12,{gas:-.45},(p,t)=>{if(t<3)return;const s=Math.sign(p.slash);if(Math.abs(p.slash)>.4&&sides.at(-1)!==s)sides.push(s);up=Math.max(up,p.chopUp);fastest=Math.max(fastest,p.v);});
-    assert.ok(sides.length>=6&&sides.length<=14,sides.length+' turns in 9 s');assert.ok(up>.05&&up<.3,'a small hop, '+up);
+    assert.ok(sides.length>=6&&sides.length<=14,sides.length+' turns in 9 s');assert.ok(board?up===0:up>.05&&up<.3,'skis hop a little, a board stays on the snow, '+up);
     assert.ok(fastest<9&&p.v>1.5,'speed '+fastest+' '+p.v);assert.ok(Math.abs(p.x)<.05&&Math.abs(p.turn)<.01,'nothing steers you');assert.equal(p.surface,'snow');assert.equal(p.tumble,0);
   }
 });
@@ -20,7 +20,7 @@ test('The same stick on a gentle hill is still a speed check, and letting go put
   const d=slope(36), q=ride(on(d,{}),d,4,{gas:-.45});assert.ok(q.chop>.9);ride(q,d,1.5,{gas:0});assert.equal(q.chop,0);assert.ok(Math.abs(q.slash)<.03);
 });
 test('One turn goes over into the next without a jump',()=>{
-  for(let t=0;t<4;t+=.01)assert.ok(Math.abs(beat(t).round-beat(t+.01).round)<.12&&Math.abs(beat(t).set-beat(t+.01).set)<.12&&Math.abs(beat(t).up-beat(t+.01).up)<.12,'at '+t);
+  for(const board of [false,true])for(let t=0;t<4;t+=.01){const a=beat(t,board), b=beat(t+.01,board);for(const k of Object.keys(a))if(k!=='side'&&k!=='u')assert.ok(Math.abs(a[k]-b[k])<.2,k+' at '+t);}
 });
 test('Between rock you get narrow, the feet only swing as far as they fit, and the rock holds',()=>{
   const c=needle, p=on(c,{s:476,v:4,soft:1,steep:.8});let tight=0, wide=0, most=0, open=0;

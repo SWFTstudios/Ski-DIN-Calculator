@@ -1104,7 +1104,7 @@ export const COVER=.24, depthOf=soft=>{const t=clamp((soft-.3)/.6,0,1);return t*
 /* You ride deep snow like a slow spring. Speed lifts you towards the top. Leaning into a turn or landing presses you down, and letting go
    at the end of the turn floats you back up, a little higher than you started. */
 function floating(p,dt){
-  const d=depthOf(p.soft)*float(p), to=d*(.24-.2*clamp(p.v/15,0,1)+.17*p.edge*p.edge+.07*clamp(p.load-1,-1,2)+.12*Math.abs(p.slash)*(1-.8*p.chop)+.05*p.chop+.34*p.plunge);
+  const d=depthOf(p.soft)*float(p), to=d*(.24-.2*clamp(p.v/15,0,1)+.17*p.edge*p.edge+.07*clamp(p.load-1,-1,2)+.12*Math.abs(p.slash)*(1-.8*p.chop)-.05*p.chop+.34*p.plunge);
   p.sinkV+=((to-p.sink)*62-p.sinkV*6.4)*dt;p.sink=clamp(p.sink+p.sinkV*dt,-.09*d,(.44+.3*p.plunge)*d);
   if(d<.01)p.sink=p.sinkV=0;else if(p.sink<=-.09*d||p.sink>=(.44+.3*p.plunge)*d)p.sinkV=0;
 }

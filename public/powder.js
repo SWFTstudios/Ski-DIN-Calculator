@@ -22,6 +22,7 @@ export function makeTrench(scene,material,ground,sun){
   const at={position:new THREE.BufferAttribute(pos,3),normal:new THREE.BufferAttribute(nor,3),color:new THREE.BufferAttribute(col,3),uv:new THREE.BufferAttribute(uv,2),soft:new THREE.BufferAttribute(soft,1)};
   const shape=(index,m,order)=>{const g=new THREE.BufferGeometry();for(const k in at)g.setAttribute(k,at[k]);g.setIndex(index);const o=new THREE.Mesh(g,m);o.frustumCulled=false;o.renderOrder=order;scene.add(o);return o;};
   const cut=shape(walls,material,0), top=shape(lid,new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),1);cut.receiveShadow=true;
+  top.material.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.y+=.13;');}; // the hill can bulge a little between the two rims, and would show through as shards of snow in the hole
   let i=0, count=0, trail=[], last=null, dirty=false, whole=true, tint=null;
   const point=(i,x,y,z)=>{for(let j=0;j<W;j++){const k=(i*W+j)*3;pos[k]=x;pos[k+1]=y;pos[k+2]=z;nor[k]=nor[k+2]=0;nor[k+1]=1;}};
   // One slice across. `c` and `e` point to the left of the way you are going, `w` is half as wide as the trench, `d` how deep.
@@ -56,6 +57,7 @@ export function makeTrench(scene,material,ground,sun){
       if(last){fx=o.x-last.x;fz=o.z-last.z;const l=Math.hypot(fx,fz);if(l<.02)return;if(l<.12){fx=last.fx;fz=last.fz;}else{fx/=l;fz/=l;}}
       else{const l=Math.hypot(o.vx,o.vz)||1;fx=o.vx/l;fz=o.vz/l;}
       Object.assign(o,{fx,fz,c:fz,e:-fx});
+      if(last){const far=.02+.45*Math.hypot(o.x-last.x,o.z-last.z);o.w=clamp(o.w,last.w-far,last.w+far);} // it widens and closes over a stride, or the edges fold into shards
       if(!last){ // start with a slope down into it
         i=(i+1)%N;point(i,pos[i*W*3],pos[i*W*3+1],pos[i*W*3+2]);i=(i+1)%N;cap(i,o,-.5);i=(i+1)%N;last=o;trail=[];count++;
       }else if(Math.hypot(o.x-last.x,o.z-last.z)>=STEP){i=(i+1)%N;last=o;
