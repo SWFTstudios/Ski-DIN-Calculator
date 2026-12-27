@@ -91,7 +91,8 @@ if __name__ == '__main__' and len(sys.argv) > 4 and sys.argv[4] == 'look':
 # ---- the three things a hand does: hang loose, hook round the edge of a ski or board, and close on a pole
 R_POLE, ROUND = .0082, .0062  # the grip, and from the middle of a finger to its skin plus a little glove
 LOOSE = {'fingers': [[.02, .24, .14, .13], [.12, .32, .18, .02], [.2, .38, .2, -.1], [.26, .42, .22, -.2]], 'thumb': [-.12, .3, -.05, .1]}
-HOOK = {'fingers': [[.2, .95, .42, .1], [.22, .98, .44, .02], [.25, .98, .44, -.1], [.28, .95, .42, -.2]], 'thumb': [-.35, .1, .05, .3]}
+HOOK = {'fingers': [[-.25, .97, .45, .1], [-.03, 1.18, 0, .02], [-.2, 1.08, .29, -.1], [-.25, .15, 1.15, -.2]], 'thumb': [-.12, -.14, .46, .34]}  # see hook.py, which can change just this
+MITT = {'fingers': [HOOK['fingers'][1]] * 4, 'thumb': HOOK['thumb']}
 HOLD = np.array([-.0198, -.0575])  # where the middle of the pole runs, across and down
 def close():
     pose = {'fingers': [], 'thumb': [0, 0, 0, 0]}
@@ -202,8 +203,8 @@ def mitten(name, bind, poses, groups, thick, faces):
     return add(name, X, t, SK, [.5 + np.min([(-.42 - NS[:, 0]) * .9, (-.012 - X[:, 1]) * 40], 0), field, np.clip(seam + .6 * folds, 0, 1), index if name == 'trigger' else thumb, cap], bind, poses, (0, 1, 3) if name == 'trigger' else (0, 1))
 REST = same(LOOSE, .7); REST['thumb'] = LOOSE['thumb']; TR = block(LOOSE, .8)
 JOBS = [bare, glove,
-    lambda: mitten('mitt', REST, [REST, same(HOOK, .92), same(FIST, .95)], [([0, 1] + list(range(4, 16)), .034), ([1, 2, 3], .004)], .0030, 5200),
-    lambda: mitten('trigger', TR, [TR, block(HOOK, .95), block(FIST, .97)], [([0, 1] + list(range(7, 16)), .034), ([0, 4, 5, 6], .003), ([1, 2, 3], .003)], .0026, 6000)]
+    lambda: mitten('mitt', REST, [REST, same(MITT), same(FIST, .95)], [([0, 1] + list(range(4, 16)), .034), ([1, 2, 3], .004)], .0030, 5200),
+    lambda: mitten('trigger', TR, [TR, block({**MITT, 'fingers': [HOOK['fingers'][0]] + MITT['fingers'][1:]}), block(FIST, .97)], [([0, 1] + list(range(7, 16)), .034), ([0, 4, 5, 6], .003), ([1, 2, 3], .003)], .0026, 6000)]
 def work(i): return JOBS[i]()
 from multiprocessing import get_context
 OUT = dict(get_context('fork').Pool(4).map(work, range(4), 1))
