@@ -241,7 +241,10 @@ export function doubleTap(p){
 // Which way you are going on the map. In free roam `base` is the way down from where you are, and `turn` is measured from it.
 const going=p=>p.turn+p.base;
 function announce(p,msg){p.msg=msg;p.ttl=1.65;}
-const power=p=>(2.25+.95*clamp(p.spring+.85*p.crouch,0,1.2)+.42*Math.abs(p.press)+(p.board?0:.25*p.sitBack))*(p.loose?.65:1);
+/* The story (story.js) can hold its rider back a little: `p.knack` has a share of 1 for each skill, where 1 is the ride as it always is.
+   Nobody else has one. `p.feat` is the last thing landed, a new object each time, for whoever keeps count. */
+const knack=(p,k)=>p.knack?.[k]??1;
+const power=p=>knack(p,'pop')*(2.25+.95*clamp(p.spring+.85*p.crouch,0,1.2)+.42*Math.abs(p.press)+(p.board?0:.25*p.sitBack))*(p.loose?.65:1);
 // How long until the skis touch down, and how steep it is there.
 export function landing(p,course){
   const vs=p.v*Math.cos(going(p)), vx=p.v*Math.sin(going(p)), cb=Math.cos(p.base)*.4, sb=Math.sin(p.base)*.4;
@@ -297,6 +300,7 @@ function finishButter(p,popping){
     const pts=60+Math.round(Math.min(2,p.pressTime)*45)+Math.abs(turns)*150;
     if(popping){p.chain.push(name);p.bank+=pts;}
     else {
+      p.feat={kind:'butter',name,score:pts,spun:Math.abs(turns)*180,flips:0,grab:'',air:0,off:0,centre:null,pipe:false};
       p.points+=pts;p.stats.tricks++;announce(p,name+'  +'+pts);
       if(pts>p.stats.best){p.stats.best=pts;p.stats.bestName=name;}
     }
@@ -400,7 +404,7 @@ function pivot(p,dt,active,unit){
     const lively=clamp(.45+p.v/14,.45,1.1)*(1-.3*clamp((p.v-15)/15,0,1));
     const reach=Math.min(2*pi,pi*(.95+.05*p.v+1.4*steep));
     const left=clamp((reach-p.pivotTurn*Math.sign(p.move))/.7,0,1);
-    const want=p.move*(p.board?5.4:4.9)*Math.abs(p.press)*lively*left;
+    const want=p.move*knack(p,'butters')*(p.board?5.4:4.9)*Math.abs(p.press)*lively*left;
     const pull=snow?Math.sign(p.press)*Math.sin(p.heading+p.pivotTurn)*(2+14*steep)*clamp(p.v/9,0,1.3):0;
     p.pivotRate+=((want-p.pivotRate)*8+pull)*dt;
   }else p.pivotRate=follow(p.pivotRate,clamp((goal-p.pivotTurn)*10,-6,6),21,dt);
@@ -731,7 +735,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
   const along=Math.max(0,(tube?tube.along:level*c+p.vy*slope*c)-(rail?SLICK[rail.box?'box':'rail']:SCRUB)*hit); // and speed along it
   const way=rail?0:p.turn, turn=p.yaw-p.startYaw;
   const snap=Math.round((p.yaw-way)/(rail?pi/2:pi))*(rail?pi/2:pi)+way;
-  const allowed=(p.level==='beginner'?(rail?1.17:1.59):p.level==='intermediate'?(rail?.77:1.04):(rail?.58:.82))*(p.loose&&p.level!=='beginner'?.75:1);
+  const allowed=(p.level==='beginner'?(rail?1.17:1.59):p.level==='intermediate'?(rail?.77:1.04):(rail?.58:.82))*(p.loose&&p.level!=='beginner'?.75:1)*(rail?1:knack(p,'landing'));
   // Measure before the simulation aligns the bases to the landing.
   const error=p.yaw-snap;
   const flat=!rail && hit>(p.level==='advanced'?9.5:13);
@@ -801,12 +805,12 @@ function contact(p,course,rail,rideOn=false,tube=null){
       announce(p,p.chain.join(' · '));
     }else if(!p.slip){
       if(p.fromRail && flips)p.chain.push(trickName(0,flips,0,sw));
-      let turned=Math.abs(rotation);
+      let turned=Math.abs(rotation), spun=turned;
       if(tube&&!p.fromRail){
         if(p.airTime>.4){
           const a=airName(rotation,tube.side,flips,p.board,p.goofy,sw);
           p.chain.push(a.name||(a.alley?'Alley-oop ':'')+trickName(a.total,flips,p.lean,sw,p.shoulder));
-          turned=Math.round(p.airTime*120)+(a.name?0:Math.abs(a.total));
+          spun=Math.abs(a.total||0);turned=Math.round(p.airTime*120)+(a.name?0:Math.abs(a.total));
         }
       }
       else if(!p.fromRail&&!rotation&&!flips&&sw&&!p.board&&p.popped&&p.airTime>.55)p.chain.push('Zero spin');
@@ -819,6 +823,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
       }
       if(p.grabbed)p.chain.push(p.grabbed);
       const score=Math.round(p.bank)+turned+airScore;
+      if(p.chain.length||p.airTime>.55)p.feat={kind:p.fromRail?'rail':'air',name:p.chain.join(' · '),score,spun,flips:Math.abs(flips),grab:p.grabbed||'',air:p.fromRail?0:p.airTime,off:Math.abs(error)*deg,centre:p.fromRail?p.review?.center??null:null,pipe:!!tube};
       if(p.chain.length){
         const name=p.chain.join(' · ');
         p.points+=score;st.tricks++;if(score>st.best){st.best=score;st.bestName=name;}
@@ -877,7 +882,7 @@ function styled(p,st,out,dt){
   const wait=(st.kind==='flat'||st.kind==='under')&&Math.abs(p.yaw-p.startYaw)<.9&&p.airTime<.25;
   p.flip=follow(p.flip,wait?st.dir*2:clamp(left*8,-9.8,9.8)*quick,wait?6:8,dt);
   const over=Math.abs(left)>.9;
-  let want=out?st.turn*(over?wait?9:5.6:8)*quick:0;
+  let want=out?st.turn*(over?wait?9:5.6:8)*quick*knack(p,'spin'):0;
   if(!out&&p.level!=='advanced'||p.left<.24){const at=p.yaw-p.turn+p.spin*.1;want=st.turn||Math.abs(p.spin)>.5?clamp((Math.round(at/pi)*pi-(p.yaw-p.turn))*11,-12,12):0;if(p.level==='advanced')want=0;}
   p.spin=follow(p.spin,want,9,dt);
   p.yaw+=p.spin*dt;p.pitch+=p.flip*dt;
@@ -915,7 +920,7 @@ function rotate(p,dt){
   const spinning=free && Math.abs(x)>.06 && tilt<1.36, inverted=free && size>.3 && tilt>.87, corked=free && spinning && tilt>.42 && !inverted;
   // With nothing to push against, a body can only build on the turn it left the ground with: quickly at first, then less and less.
   const throwing=4+4*Math.exp(-p.airTime*2.5);
-  if(spinning)p.spin=follow(p.spin,x*(inverted?6.2:9)*quick,throwing,dt);
+  if(spinning)p.spin=follow(p.spin,x*(inverted?6.2:9)*quick*knack(p,'spin'),throwing,dt);
   else if(helped && !p.approach && !p.fromRail){
     // Coming off a sideways slide with no input, turn back the way you were facing.
     const home=p.fromRail&&Math.abs(p.spin)<1?p.before||0:0, away=p.yaw-p.turn-home+p.spin*.13;
@@ -979,7 +984,7 @@ function balance(p,dt){
   p.wob+=dt;
   // Loading an end with pop held, the stick is busy turning you, so your hips do the balancing. The faster you spin, the harder that gets.
   const busy=!!p.combo, easy=busy?.3:1;
-  const nudge=easy*(1+.22*Math.abs(p.pivotRate))*shake*clamp(.7+.025*p.v,.75,1.3)*(1+.24*Math.abs(p.press))*(Math.sin(p.wob*2.3)+.6*Math.sin(p.wob*5.1+1));
+  const nudge=easy/knack(p,'rails')**2*(1+.22*Math.abs(p.pivotRate))*shake*clamp(.7+.025*p.v,.75,1.3)*(1+.24*Math.abs(p.press))*(Math.sin(p.wob*2.3)+.6*Math.sin(p.wob*5.1+1));
   // Pop held with the stick right over to one side is getting ready to hop off, so it hardly tips you.
   const ready=p.low&&!busy&&Math.abs(p.move)>.72?.25:1;
   // A push that is only saving your balance is not a wish to hop off.
