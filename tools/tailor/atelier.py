@@ -15,8 +15,9 @@ def noise(p):
 def box(x,y,cx,cy,w,h,r=.006): a,b=np.abs(x-cx)-w/2+r,np.abs(y-cy)-h/2+r; return np.hypot(np.maximum(a,0),np.maximum(b,0))+np.minimum(np.maximum(a,b),0)-r
 line=lambda d,w: np.clip(1.5-np.abs(d)/w,0,1)
 
-HEM={'shell':-.112,'anorak':-.1,'zipup':-.1,'fleece':-.1,'hoodie':-.085,'hoodup':-.085,'puffer':-.07,'flannel':-.1,'tee':-.095} # as in garment.py
+HEM={'shell':-.112,'anorak':-.1,'zipup':-.1,'fleece':-.1,'hoodie':-.085,'hoodup':-.085,'puffer':-.07,'flannel':-.1,'tee':-.095,'vest':-.075,'workvest':-.095} # as in garment.py
 UP_=('shell','hoodup'); HOODS={'hoodie':{},'anorak':dict(bag=True),'zipup':dict(bag=True),'fleece':dict(bag=True)}
+VESTS={'vest':-.03,'workvest':-.04} # how far down the arm the armhole is cut
 class Sheet:
     """Height in metres and ink: under 0 is a darker line, over 0 is trim (zip teeth, snaps)."""
     def __init__(s,cut): s.P=cut*M; s.h=np.zeros(cut.shape[:-1],np.float32); s.ink=np.zeros_like(s.h); s.n1=noise(s.P*70); s.n2=noise(s.P*170+9)
@@ -59,12 +60,12 @@ def tailor(kind,detail,cut):
         S.seam(l-(end-.024),a,leg,-1,(.004,.010)); S.h+=(l>end-.02)*leg*.0012
         return S
     q,o1=limb(ax,y,z,SH,TOR*.88,ARM,UP); w,o2=limb(ax,y,z,*elb,ARM,FO); l=np.where(q<1,q*UP,UP+w*FO)*M; phi=np.arctan2(z,o1); a=phi*.087; under=(np.pi-np.abs(phi))*.087
-    slv=ease(.115,.075,np.abs(o1))*ease(-.12,-.02,q)*(ax>SH*.8); cuffl=(UP+FO*.99)*M; body=1-slv; hem=HEM[detail]*M; hood=ease(TOR+.028,TOR+.04,y)*(ax<.13) if detail in UP_ else np.zeros_like(x)
+    slv=ease(.115,.075,np.abs(o1))*ease(-.12,-.02,q)*(ax>SH*.8); slv=slv*(detail not in VESTS); cuffl=(UP+FO*.99)*M; body=1-slv; hem=HEM[detail]*M; hood=ease(TOR+.028,TOR+.04,y)*(ax<.13) if detail in UP_ else np.zeros_like(x)
     tor=body*(1-hood)*(1-ease(TOR-.02,TOR,y) if detail not in UP_ else 1); arm=slv; down=HOODS.get(detail); lie=0*x
     if down is not None: # the sack of a hood that is down has none of the seams of the back behind it
         d,out,rim,wide=hoods.sack(x,y,z,down); lie=ease(.008,.004,np.abs(d))*(y>TOR-.13)*(z<(-.0 if down else .06)); tor=tor*(1-lie); turn=np.arctan2(x,-z)*.1*M; outer=lie*ease(-.011,-.007,out-wide); S.seam((rim-y)*M-.03,turn,outer,-1,(.003,.007)); S.seam(X,Y,lie*(z<-.03),1,(.004,.008))
     # drop shoulder seam, side seams, under-sleeve seam
-    S.seam((q-.02)*UP*M,a,(ax>SH*.7)*(np.abs(o1)<.11),1,(.006,.012) if detail in ('shell','zipup','anorak') else (.004,.008)); S.seam(under*np.sign(phi),l,arm,1,(.006,)); S.seam(Z+.004,Y,tor*(ax>.07)*(y<TOR*.62),1,(.006,))
+    detail in VESTS or S.seam((q-.02)*UP*M,a,(ax>SH*.7)*(np.abs(o1)<.11),1,(.006,.012) if detail in ('shell','zipup','anorak') else (.004,.008)); S.seam(under*np.sign(phi),l,arm,1,(.006,)); S.seam(Z+.004,Y,tor*(ax>.07)*(y<TOR*.62),1,(.006,))
     if detail in UP_: h,e=hoods.hooded(x,y,z,dict(zip=1) if detail=='shell' else {}); S.seam(-e*M-.03,Y+X,hood*1.,-1,(.003,.007))
     if detail in ('hoodie','hoodup'):
         rh=ease(hem+.056,hem+.053,Y)*tor; rc=ease(cuffl-.075,cuffl-.072,l)*arm; S.rib(np.arctan2(x,z)*.18,rh); S.rib(a,rc); S.seam(Y-hem-.057,X+Z,tor,1,(.004,.008)); S.seam(l-cuffl+.077,a,arm,-1,(.004,.008))
@@ -76,7 +77,9 @@ def tailor(kind,detail,cut):
         S.seam(AX-.058-.02*(z<0),Z+Y,hood,-1,(.004,.008)); S.seam(Y-(TOR+.034)*M,X+Z,(ax<.13)*((z<.03)|(ax>.05))*(detail=='hoodup'),1,(.004,.008))
         S.h+=(S.n2-.5)*.0009
         return S
-    if detail=='puffer':
+    if detail in VESTS: # the armhole is bound with a stitched edge
+        off=np.abs(o1); rim_=np.minimum((.074-off)*-1.,9.); ed=np.maximum(VESTS[detail]-q,0)*UP; ed=np.where((off<.074)&(ax>.075),ed,np.hypot(ed*0,np.maximum(off-.074,0))+np.where(ax>.075,0,.05)); on=(ed<.03)*(y>.12); S.seam(ed*M-.012,Y+Z,on,-1,(.003,)); S.h+=(ed*M<.012)*on*.0012
+    if detail in ('puffer','vest'):
         ul=(l/M-.02*UP)/.054; ub=(y-HEM[detail]-.022)/.058; u=np.where(arm>.5,ul,ub); dist=np.minimum(u%1,1-u%1)*np.where(arm>.5,.054,.058)*M; al=np.where(arm>.5,a,np.arctan2(x,z)*.2); on=np.where(y>TOR-.02,0,1.)*(l<cuffl-.05)*(Y>hem+.02)
         # the thread gathers the shell: short fine puckers that run straight out from every stitched line and die away
         S.h+=np.exp(-dist/.009)*on*.0017*np.abs(np.sin(al*170+S.n1*2.2))**1.5*(.3+S.n2); S.h-=np.exp(-(dist/.0032)**2)*on*.002; S.dash(dist,al,on); S.ink-=np.exp(-(dist/.003)**2)*on*.3
@@ -84,6 +87,12 @@ def tailor(kind,detail,cut):
         for q_ in (-1,1): S.zip(q_*X-.13-(Y-.0)*-.3,Y,tor*fr*(np.abs(Y-.01)<.08),.0056)
         S.seam(Y-(TOR-.012)*M,X+Z,body*1.,1,(.006,)); return S
     rad=np.hypot(x/.062,(z-.004)/.058)*.06*M
+    if detail=='workvest': # canvas: a yoke, a zip under a snapped flap, two chest pockets, two big ones at the hips
+        S.seam(Y-.205*M-AX*.1,X,tor*fr*(AX>.03),-1,(.004,.010)); S.seam(Y-.215*M+AX*.12,X,tor*(1-fr),-1,(.004,.010)); S.patch(np.abs(X-.004)-.024,Y,fr*1.,.0026,(.003,.0085)); [S.snap(X,Y,.017,(TOR+.018)*M-k*.105,.0062,fr*1.) for k in range(7)]
+        for s in (-1,1):
+            S.patch(box(X,Y,s*.108,.245,.1,.115,.008),X+Y,tor*fr,.0032,(.003,.009)); S.patch(box(X,Y,s*.108,.288,.108,.044,.006),X+Y,tor*fr,.0026,(.003,.009)); S.snap(X,Y,s*.108,.274,.006,tor*fr)
+            S.patch(box(X,Y,s*.125,-.02,.15,.17,.01),X+Y,tor*fr,.004,(.003,.0095)); S.seam(np.abs(X-s*.125)*.3+Y-.045-.02,X,tor*fr*(box(X,Y,s*.125,-.02,.15,.17)<-.006),-1,(.003,.009))
+        S.seam(Y-hem-.028,X+Z,tor,1,(.004,.010)); S.seam(Y-(TOR-.004)*M,X+Z,(ax<.09)*1.,1,(.005,)); S.h+=(S.n2-.5)*.0005; return S
     if detail=='tee':
         turn=np.arctan2(x,z); near=rad<.074*M; k=np.clip(((turn+np.pi)/(2*np.pi)*48).astype(int),0,47); top=np.array([y[near&(k==i)].max(initial=TOR-.06) for i in range(48)]); top=np.convolve(np.r_[top[-2:],top,top[:2]],np.ones(5)/5,'valid'); edge=np.maximum(rad-.069*M,(np.interp(turn,(np.arange(48)+.5)/48*2*np.pi-np.pi,top,period=2*np.pi)-.011-y)*M); rib=1-ease(-.002,.002,edge); S.rib(np.arctan2(x,z)*.11,rib,.0032); S.seam(edge-.002,X+Z,(y>TOR-.09)*1.,1,(.004,),.7); S.seam(Z+.006,X,(ax<SH)*(y>TOR-.05)*(1-rib),1,(.004,),.5)
         end=.62*UP*M; [S.dash(l,a,arm,end-t) for t in (.018,.022)]; [S.dash(Y,X+Z,tor,hem+t) for t in (.02,.024)]; S.h+=((l>end-.02)*arm+(Y<hem+.022)*tor)*.0008; return S

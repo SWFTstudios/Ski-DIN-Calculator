@@ -12,6 +12,11 @@ import shape from '../public/shape.js';
 import anatomy from '../public/anatomy.js';
 import drape from '../public/drape.js';
 import dangle from '../public/dangle.js';
+import openfront from '../public/openfront.js';
+import vestCloth from '../public/cloth/vest.cloth';
+import vestSewn from '../public/cloth/vest.webp';
+import workvestCloth from '../public/cloth/workvest.cloth';
+import workvestSewn from '../public/cloth/workvest.webp';
 import decals from '../public/decals.js';
 import stuff from '../public/stuff.js';
 import face from '../public/face.js';
@@ -326,6 +331,7 @@ const FILES = {
   '/decals.js': [decals, JS], '/scans.js': [scansJs, JS], '/wild.js': [wildJs, JS], '/lighting.js': [lightingJs, JS],
   '/pausemenu.css': [pauseMenuCss, CSS], '/pausedeck.js': [pauseDeck, JS],
   '/frost.webp': [frostIce, 'image/webp'], '/rime.webp': [rimeGrain, 'image/webp'],
+  '/openfront.js': [openfront, JS], '/cloth/vest.cloth': [vestCloth, CLOTH], '/cloth/vest.webp': [vestSewn, 'image/webp'], '/cloth/workvest.cloth': [workvestCloth, CLOTH], '/cloth/workvest.webp': [workvestSewn, 'image/webp'],
   '/onfoot.js': [onfoot, JS], '/city.js': [city, JS], '/cityview.js': [cityView, JS],
   '/stock.js': [stockJs, JS], '/mall.js': [mallJs, JS], '/mallview.js': [mallview, JS], '/toybox.js': [toybox, JS], '/toyview.js': [toyview, JS],
   '/split.js': [split, JS], '/phone.js': [phone, JS], '/looks.js': [looks, JS], '/timeline.js': [timeline, JS], '/padedit.js': [padEdit, JS], '/party.js': [party, JS], '/party.css': [partyCss, CSS], '/link.js': [link, JS], '/qr.js': [qr, JS], '/pad.html': [padPage, HTML], '/pad.js': [padJs, JS], '/pad.css': [padCss, CSS], '/poling.js': [poling, JS], '/film.js': [filmModel, JS], '/storyboard.js': [storyboard, JS],

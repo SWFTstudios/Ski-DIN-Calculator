@@ -35,7 +35,7 @@ export function cutBody(H, g, worn = {}, lite) {
 /* Skin and base layer in one go. `turn` is how far each hand is turned round against its elbow: real forearms twist along their whole length, so the skin does too.
    `elbow` is where the left elbow sits in the resting pose. */
 export function bodyOf(look, { turn, elbow, within }) {
-  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 }), u = { turn, elbow, within, bare: { value: new THREE.Color(look.skin) }, layer: { value: new THREE.Color(look.layer || '#33383f') }, tall: { value: look.H }, gaiter: { value: new THREE.Vector4(...new THREE.Color(look.mask || '#1b1e1d').toArray(), !look.base && ['tube', 'skull', 'bandana'].includes(look.face) ? 1 : 0) } }, [sl, ss] = STUFF.skin, [kl, ks] = STUFF.nylon;
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 }), u = { turn, elbow, within, bare: { value: new THREE.Color(look.skin) }, layer: { value: new THREE.Color(look.layer || '#33383f') }, tall: { value: look.H }, deeper: { value: look.layered ? .055 : 0 },  gaiter: { value: new THREE.Vector4(...new THREE.Color(look.mask || '#1b1e1d').toArray(), !look.base && ['tube', 'skull', 'bandana'].includes(look.face) ? 1 : 0) } }, [sl, ss] = STUFF.skin, [kl, ks] = STUFF.nylon;
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u, { patches: { value: patches() } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec3 wear;uniform vec2 turn;uniform vec2 elbow;varying vec2 vWear;varying vec3 vRest,vFlat;
@@ -46,7 +46,7 @@ vWear=wear.xy;vRest=position;vFlat=normal;float s_=position.x<0.?-1.:1.,roll_=(s
     // Under cloth the body counts as a little further away than it is, so a fold that sinks into it still hides it.
     s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
 // So does a neck with a neck tube or bandana over it: when the head turns, the cloth stays on top of the throat.
-float deep_=max(wear.z*.055,gaiter.w*.05*step(wear.x,-.5)*smoothstep(.27,.295,position.y/tall));if(deep_>0.){ vec4 far_=projectionMatrix*vec4(mvPosition.xyz*(1.+deep_*tall/length(mvPosition.xyz)),1.);gl_Position.z=far_.z/far_.w*gl_Position.w; }`).replace('#include <common>', '#include <common>\nuniform float tall;uniform vec4 gaiter;');
+float deep_=max(wear.z*(.055+deeper*smoothstep(.06,.0,position.y/tall)),gaiter.w*.05*step(wear.x,-.5)*smoothstep(.27,.295,position.y/tall));if(deep_>0.){ vec4 far_=projectionMatrix*vec4(mvPosition.xyz*(1.+deep_*tall/length(mvPosition.xyz)),1.);gl_Position.z=far_.z/far_.w*gl_Position.w; }`).replace('#include <common>', '#include <common>\nuniform float tall,deeper;uniform vec4 gaiter;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWear;varying vec3 vRest,vFlat;uniform vec3 bare,layer;uniform vec4 gaiter;uniform float tall,within;')
       .replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\n' + LAY)
       .replace('#include <color_fragment>', `#include <color_fragment>
