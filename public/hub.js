@@ -158,7 +158,7 @@ async function start3d() {
     const first = new URLSearchParams(location.search).get('park') === 'bigsnow' ? 'bigsnow' : S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await SCAN.load().catch(e => console.warn(e)); await cloth.fetchCloth(cloth.piecesOf(rider(), rider().sport === 'board')).catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     COURSE = await import('./course.js'); await openBuilder();
-    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, weather: { time: S.time, sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', arriving: o => ARRIVE.show(o), turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, weather: { time: S.time, sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))]); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
     import('./picker.js').then(m => { PICK = m.makePicker({ W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, old: plainMap, leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
@@ -587,6 +587,7 @@ const SET={
   pads:v=>{S.pads=v==='1';keep();setKeys(!S.pads);},
   keyLayout:v=>CONTROLS.pick('keyLayout',v),padLayout:v=>CONTROLS.pick('padLayout',v),padDead:v=>CONTROLS.pick('padDead',v),
   cam:v=>setCamera(v),
+  arrive:v=>{S.arrive=v==='full'?undefined:v;save();},
   speed:v=>{S.speed=v;save();SPEED.use(v);HUD.unit();$('speedUnit').textContent=SPEED.name;if(W)$('velocity').textContent=String(Math.round(SPEED.of(W.stats().v)));},
   signs:v=>{S.signs=v;save();HUD.signs(v);},
   mini:v=>{S.mini=v;keep();},crowd:v=>{S.crowd=v;keep();W?.crowd(v);},marks:v=>{S.marks=v==='1';keep();},
@@ -629,8 +630,24 @@ const pickRide=async({run,s,x,map,spot,name,top,lane})=>{
   if(!await goRun(run)||!sheet.open)return false;
   goOn=true;clearPads();
   if(spot)W.resetRun(spot);else if(top)W.resetRun(COURSE.RUNS[run]?.open?COURSE.RUNS[run].start:'',S.line??0,!!S.startSwitch,lane);else W.startAt({s,x,map,name});
+  if(S.arrive!=='off'&&W.arrives(run)&&!PARTY.on&&!SCHOOL.busy)await ARRIVE.go(run);
   shut();return true;
 };
+/* Arriving (arrival.js). While you are still aboard, any key, tap or button goes straight to the jump, and nothing else hears it. The whole flight plays
+   the first time you go somewhere in a visit, and after that only the hop. */
+const ARRIVE=(()=>{
+  const been=new Set(), tip=$('arriveTip');let aboard=false, loop=0, held=true;
+  const mine=e=>aboard&&!paused&&!sheet.open&&view==='ride';
+  const press=e=>{if(!mine()||e.metaKey||e.ctrlKey||e.altKey)return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat){clearPads();W.drop();}};
+  addEventListener('keydown',e=>{if(['Escape','KeyP'].includes(e.code)||['Shift','Tab'].includes(e.key))return;press(e);},true);
+  $('stage').parentElement.addEventListener('pointerdown',e=>{if(e.target.closest?.('#pause,#rideHelp,.bar'))return;press(e);},true);
+  // A button already down when the menu closed is not a press.
+  const pads=()=>{loop=0;if(!aboard)return;const down=mine()&&allPads().some(p=>p.buttons.some(b=>b.pressed));if(down&&!held)W.drop();held=down||!mine();loop=requestAnimationFrame(pads);};
+  return {
+    async go(run){const quick=S.arrive==='short'||been.has(run);if(await W.arrive({quick}))been.add(run);},
+    show(o){aboard=o.aboard;document.body.classList.toggle('arriving',o.on);tip.hidden=!aboard;tip.textContent=S.pads||matchMedia('(pointer:coarse)').matches?'Tap to drop in':'Press any key to drop in';if(aboard&&!loop){held=true;loop=requestAnimationFrame(pads);}}
+  };
+})();
 // The plain trail map, for a mountain that has not been painted yet.
 const plainMap=(el,id)=>import('./trailmap.js').then(m=>{const r=COURSE.mountainOf(W.currentRun())===id&&W.roam(), roam=COURSE.roamOf(id);return m.drawMap(el,W.currentRun(),t=>r?dropIn(t):COURSE.RUNS[t]?pickRide({run:t,top:true}):pickRide({run:roam,spot:t}),id,r);})
   .catch(e=>{console.warn(e);if(el.isConnected)el.textContent='The trail map needs a signal the first time.';});
@@ -648,6 +665,7 @@ const MENU={
     html:()=>`${W&&COURSE.mountainOf(W.currentRun())&&!PARTY.on?choice('mini','Small map while you ride',{on:'Map and trail signs',map:'Map only',off:'Off'},S.mini||'on'):''}
       ${PARTY.on?'':choice('crowd','Other riders on the hill',{real:'Like real life',busy:'Busy',few:'A few',off:'Nobody'},S.crowd||'real')+'<small>Like real life follows how many people each resort really sees: more on easy trails and near the base, hardly anyone far from the lifts. They stay away while you ride with friends or a ghost.</small>'}
       ${PARTY.on?'':choice('marks','Markers on jumps, rails and trees',{1:'On',0:'Off'},+(S.marks!==false))}
+      ${PARTY.on?'':choice('arrive','Arrive by helicopter',{full:'The whole flight',short:'Just the jump',off:'Off'},S.arrive||'full')+'<small>In the backcountry. Any press goes straight to the jump, and starting over never plays it again.</small>'}
       ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small><small>${esc(W?.credit())}</small>`},
   weather:{title:'Weather and light',show:()=>!SCHOOL.busy&&!!W&&!W.hall(),note:()=>[S.time&&TIMES[S.time],SKIES[S.sky||'blue']].filter(Boolean).join(', '),
     html:()=>`${choice('time','Time of day',TIMES,S.time||'own')}<small>${{own:'Midday on most mountains. Ruka is floodlit at night.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'own']}</small>
