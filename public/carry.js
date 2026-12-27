@@ -20,7 +20,7 @@ export function makeProd() {
       const met = was.lengthSq() > 0 && was.distanceTo(fist) < 2.5 && dt > 0; if (met) feet.subVectors(fist, was).divideScalar(dt); else feet.set(0, 0, 0); was.copy(fist); prod.speed = Math.hypot(feet.x, feet.z); prod.hit = 0; clock += dt;
       if (plant < .1) spent = false;
       if (plant > .3 && !pinned && !spent && ahead) { // it goes in ahead of the boot and outside it
-        const h = fist.y - snow(fist.x, fist.z); if (h < len * .985 && h > .2) { const d = Math.sqrt(len * len - h * h); pin.copy(fist).addScaledVector(ahead, d * .8).addScaledVector(out, d * .6); pinned = 1e-4; prod.hit = 1; } }
+        const h = fist.y - snow(fist.x, fist.z); if (h < len * .985 && h > .2) { const d = Math.sqrt(len * len - h * h); pin.copy(fist).addScaledVector(ahead, d * .53).addScaledVector(out, d * .85); pinned = 1e-4; prod.hit = 1; } }
       if (pinned) { pinned += dt; way.subVectors(pin, fist); const back = ahead ? way.dot(ahead) : 0; if (back < -.42 || pinned > .5 || way.lengthSq() > 9) { pinned = 0; spent = true; } }
       let g = snow(tip.x, tip.z) - BITE; const low = g - tip.y, on = pinned > 0 || low > -.004;
       if (!on) { prod.on = 0; prod.at.copy(tip); return tip; }
@@ -99,7 +99,7 @@ export function makeSwing() {
     step(dt, fist, bar, face, legs, snow, wind) {
       knock *= Math.exp(-dt * 6); scrape = 0;
       if (!on || was.distanceTo(fist) > 2.5) { on = true; this.hang(bar, face); was.copy(fist); hv0.set(NaN, 0, 0); return q; }
-      hv.subVectors(fist, was).divideScalar(dt); if (Number.isNaN(hv0.x)) hv0.copy(hv); acc.subVectors(hv, hv0).divideScalar(dt).clampLength(0, 16); hv0.copy(hv);
+      hv.subVectors(fist, was).divideScalar(dt); if (Number.isNaN(hv0.x)) hv0.copy(hv); acc.subVectors(hv, hv0).divideScalar(dt).clampLength(0, 13); hv0.copy(hv);
       const N = Math.max(1, Math.ceil(dt * 180)), h = dt / N, I = 1 / (DROP * DROP + .012);
       for (let i = 1; i <= N; i++) {
         const k = i / N; at.lerpVectors(was, fist, k); m4.makeRotationFromQuaternion(q).extractBasis(bx, by, bz);
@@ -108,6 +108,7 @@ export function makeSwing() {
         t.set(0, -G, 0).sub(acc).addScaledVector(u, s ? .66 * area / BOX.kg : 0); w.addScaledVector(ax.crossVectors(r, t), I * h);
         // the wrist: `bar` is where the glove wants the handle to point
         hz.copy(bar); if (hz.dot(bz) < 0) hz.negate(); ax.crossVectors(bz, hz); const yaw = ax.dot(by), tip = ax.dot(bx); w.addScaledVector(by, yaw * 95 * h).addScaledVector(bx, tip * 26 * h);
+        if (by.y < .72) w.addScaledVector(ax.set(-by.z, 0, by.x).normalize(), (.72 - by.y) * 150 * h).multiplyScalar(Math.exp(-8 * h)); // the arm only lets it out so far
         const wy = w.dot(by), wx = w.dot(bx); w.addScaledVector(by, -wy * (1 - Math.exp(-9 * h))).addScaledVector(bx, -wx * (1 - Math.exp(-3.4 * h))).multiplyScalar(Math.exp(-1.4 * h)).clampLength(0, 9);
         const a = w.length(); if (a > 1e-6) spin(ax.copy(w).divideScalar(a), a * h);
         for (let j = 0; j < 2; j++) {

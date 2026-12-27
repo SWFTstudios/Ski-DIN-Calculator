@@ -130,10 +130,23 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   /* Where poles bit the snow: a small dent, pulled long in the direction you pushed yourself. The oldest ones are used again. */
   const HOLES = 120, holes = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7688a8', transparent: true, opacity: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), HOLES), holeAt = new THREE.Object3D(); holes.frustumCulled = false; let hole = 0;
   const fill = () => { holeAt.scale.setScalar(0); holeAt.updateMatrix(); for (let i = 0; i < HOLES; i++) holes.setMatrixAt(i, holeAt.matrix); holes.instanceMatrix.needsUpdate = true; }; fill(); scene.add(holes);
+  // A pole that is dragged scratches a thin line, laid down in short pieces.
+  const LINES = 480, lines = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7688a8', transparent: true, opacity: .42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), LINES), lineTo = new THREE.Vector3(); lines.frustumCulled = false; let line = 0;
+  const smooth = () => { holeAt.scale.setScalar(0); holeAt.updateMatrix(); for (let i = 0; i < LINES; i++) lines.setMatrixAt(i, holeAt.matrix); lines.instanceMatrix.needsUpdate = true; }; smooth(); scene.add(lines);
+  function scratch(p, r, on) {
+    const from = r.scored ||= [null, null];
+    for (const i of [0, 1]) {
+      const t = r.prods?.[i], down = on && t?.on > 0 && r.driven[i] < .5; if (!down) { from[i] = null; continue; }
+      const { x, z } = t.at, y = mountain.ground(z, x - course.centre(z)); if (t.hit > .3) spray(x, y, z, 1.2 + p.soft, 0, 0, .3 + .2 * p.soft, p.soft);
+      const was = from[i], far = was ? Math.hypot(x - was.x, z - was.z) : 9; if (far > 3) { from[i] = new THREE.Vector3(x, y, z); continue; } if (far < .3) continue;
+      holeAt.position.set((x + was.x) / 2, (y + was.y) / 2 + .01, (z + was.z) / 2); holeAt.lookAt(lineTo.set(x, y + .01, z)); holeAt.scale.set(.011 + .02 * p.soft, 1, far * 1.04); holeAt.updateMatrix(); line = (line + 1) % LINES; lines.setMatrixAt(line, holeAt.matrix); lines.instanceMatrix.needsUpdate = true; was.set(x, y, z);
+      if (Math.random() < .1 * Math.min(1, p.v / 8)) spray(x, y, z, .4, 0, 0, .22, p.soft);
+    }
+  }
   // Poles at work: a crunch of grains as each tip bites, a little more while you lean on it, and a flick behind you as it comes out.
   const biteAt = new THREE.Vector3(), biteBy = new THREE.Vector3();
   function bite(p, r, way) {
-    if (!r.poles.length) return; const on = p.surface === 'snow' && !p.foot, had = r.bit ||= [0, 0];
+    if (!r.poles.length) return; const on = p.surface === 'snow' && !p.foot, had = r.bit ||= [0, 0]; scratch(p, r, on);
     for (const i of [0, 1]) {
       const now = on ? r.driven[i] : 0, was = had[i]; had[i] = now; if (now < .5 && was < .5) continue;
       r.body.localToWorld(biteAt.copy(r.tips[i])); const x = biteAt.x, z = biteAt.z, y = mountain.ground(z, x - course.centre(z)), soft = p.soft, sx = Math.sin(way), sz = Math.cos(way);
@@ -147,7 +160,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   // In deep snow you leave a trench instead, and throw up clouds (powder.js). Everyone on this screen has their own.
   const clouds = makeClouds(scene), trenches = new Set(), prints = makePrints(scene, trodden, (x, z) => mountain.drawn(z, x - course.centre(z)), SUN);
-  const wipe = () => { tp.fill(0); tg.attributes.position.needsUpdate = true; lastMark = null; fill(); clouds.clear(); prints.clear(); mine.lay = null; trenches.forEach(t => t.clear()); };
+  const wipe = () => { tp.fill(0); tg.attributes.position.needsUpdate = true; lastMark = null; fill(); smooth(); clouds.clear(); prints.clear(); mine.lay = null; trenches.forEach(t => t.clear()); };
   const lying = (p, own, far) => { if (own.lay && Math.hypot(p.s - own.lay.s, p.x - own.lay.x) > far) own.lay = null; return !!own.lay; };
   function trench(p, r, own) {
     // Crawling, or sliding along on your side, you plough one wide furrow.

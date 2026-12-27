@@ -467,7 +467,7 @@ export function makeRider(o) {
     const keep = 1 - main, len = H * .66, f = fist(keep), a = pairAt.copy(f), dir = pairDir.set(0, 1, 0).applyQuaternion(poles[keep].quaternion); // the shape points at its tip
     pairX.set(1, 0, 0).applyQuaternion(hands[keep].quaternion); pairX.addScaledVector(dir, -pairX.dot(dir)).normalize(); if (pairX.x * (keep ? -1 : 1) < 0) pairX.negate(); // the second one is the outer one
     partner.follow(dir, pairX, dt, pairTip); const second = pairTip.multiplyScalar(len).addScaledVector(pairX, BESIDE).add(a).clone(), first = dir.clone().multiplyScalar(len).addScaledVector(pairX, -BESIDE).add(a);
-    if (snow) { const p1 = a.clone().addScaledVector(pairX, BESIDE).applyMatrix4(body.matrixWorld), t = second.applyMatrix4(body.matrixWorld); prods[main].settle(p1, t, len, dt, snow); second.applyMatrix4(un); }
+    if (snow) { const p1 = a.clone().addScaledVector(pairX, BESIDE).applyMatrix4(body.matrixWorld), t = second.applyMatrix4(body.matrixWorld); clearOfSnow(p1, t, len, snow); prods[main].at.copy(t); prods[main].hit = 0; prods[main].on = t.y - snow(t.x, t.z) < .01 ? 1 : 0; second.applyMatrix4(un); }
     place(poles[keep], swingD.copy(a).addScaledVector(pairX, -BESIDE), first); place(poles[main], swingD.copy(a).addScaledVector(pairX, BESIDE), second);
   }
   /* ---------- the boombox ---------- */
@@ -486,7 +486,7 @@ export function makeRider(o) {
     perchC.add(swingD.copy(boom.perch.off)); perchQ.premultiply(boom.perch.q);
   }
   // The hand holds it by its front corner, so the elbow stays down and the arm never crosses the face.
-  const perchHand = out => { const front = boom.by > 0 ? 1 : -1; return out.set(BOX.x + .012, -.045, front * (BOX.z + .004)).applyQuaternion(perchQ).add(perchC); };
+  const perchHand = out => { const front = boom.by > 0 ? 1 : -1; return out.set(BOX.x + .012, -.045, front * (BOX.z + .004)).applyQuaternion(perchQ).add(perchC).add(swingD.set(0, -.05 * H, -.012 * H)); }; // that is the fist, and the wrist is a little below it
   function layBoom(at, q_) { const g = boom.group; if (boom.fade < 1) { const k = ease(boom.fade); g.position.copy(boom.from).lerp(at, k); g.quaternion.copy(boom.fromQ).slerp(q_, k); } else { g.position.copy(at); g.quaternion.copy(q_); } }
   const barFor = () => { barDir.set(isBoard && !p_.foot ? 1 : .0, 0, isBoard && !p_.foot ? .25 : 1); return barDir; }, faceFor = () => faceDir.set(isBoard && !p_.foot ? 0 : boom.by, 0, isBoard && !p_.foot ? 1 : 0);
   // The forearm rolls and the wrist gives until the thing in the fist lies along `dir`.
@@ -496,7 +496,7 @@ export function makeRider(o) {
     z.set(0, 0, 1).applyQuaternion(hand.quaternion); const off = z.angleTo(want); if (off > .01) hand.quaternion.premultiply(gripQ.setFromAxisAngle(gripD.crossVectors(z, want).normalize(), Math.min(off, .6) * k));
   }
   function boomStill() { // no time passing: it hangs straight, or sits where it sits
-    const i = boom.by > 0 ? 0 : 1; boom.bail.rotation.z = boom.way === 'low' ? 0 : boom.way === 'back' ? 2.7 : 1.75; if (boom.way !== 'low') { if (boom.way === 'back') perchAt(boneAt, 1); else turnTo(i, barDir.set(0, 1, 0).applyQuaternion(perchQ), boom.k[i]); layBoom(perchC, perchQ); return; }
+    const i = boom.by > 0 ? 0 : 1; boom.bail.rotation.z = boom.way === 'low' ? 0 : 2.9; if (boom.way !== 'low') { if (boom.way === 'back') perchAt(boneAt, 1); else turnTo(i, barDir.set(0, 1, 0).applyQuaternion(perchQ), boom.k[i]); layBoom(perchC, perchQ); return; }
     if (boom.live) return; turnTo(i, barFor(), 1); boom.swing.hang(barFor(), faceFor()); layBoom(boom.swing.middle(fist(i), boomAt), boom.swing.q);
   }
   const boneAt = (x, y, z) => V(x, y, z).applyMatrix4(trunk);
@@ -810,7 +810,7 @@ export function makeRider(o) {
         to.lerp(swingC.copy(swingD).multiplyScalar(arm * far).add(shoulder(s)), busy[i]); held[i] = false; touch.gap[i] *= 1 - busy[i];
       }
       if (boom && boom.k[i]) { const low = boom.way !== 'high', k = boom.k[i]; // the weight pulls the arm down straight beside the leg, or the hand steadies it on the shoulder
-        if (low) { const hang_ = at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * (board ? .1 : .085) * H, -.3 * H, (board ? .05 : .015) * H)); if (put) hang_.lerp(to, .25); hang_.y = Math.max(hang_.y, DROP + BOX.y + .06 + Math.abs(Math.sin(p.slope || 0)) * .2); to.lerp(hang_, k); }
+        if (low) { const hang_ = at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * (board ? .1 : .085) * H, -.3 * H, (board ? .05 : .015) * H)); if (put) hang_.lerp(to, .15); if (!board) { hang_.z = Math.min(hang_.z, hipAt.z + .1 * H); hang_.x = s * Math.max(s * hang_.x, s * knees[i].x + .1 * H, s * hipAt.x + .17 * H); } hang_.y = Math.max(hang_.y, DROP + BOX.y + .06 + Math.abs(Math.sin(p.slope || 0)) * .2); to.lerp(hang_, k); }
         else { perchAt(at, s); to.lerp(perchHand(to_), k); } held[i] = false; touch.gap[i] *= 1 - k; }
       if (bearer >= 0 && gripK[i]) to.lerp(grips[i], gripK[i] * (1 - busy[i]));
       // An elbow only folds one way: back when the arm hangs, down when it reaches out. Without that it can flip as the hand swings past the hip. The loose swing (`o.elbow`) stays smaller than that pull, or in a fast spin it wins and the elbow jumps across.
