@@ -14,7 +14,7 @@ The buildings, windows and firs use scans and photographs of real things. All of
 | `rock` | [rock_face_03](https://polyhaven.com/a/rock_face_03) | 4.0 m |
 
 Rooms behind the windows: [warm_bar](https://polyhaven.com/a/warm_bar), [wooden_lounge](https://polyhaven.com/a/wooden_lounge), [lythwood_room](https://polyhaven.com/a/lythwood_room), [hotel_room](https://polyhaven.com/a/hotel_room).
-The firs are grown in Blender from Poly Haven's scanned fir twigs (`tools/scans/firs.py`).
+The firs are grown in Blender from Poly Haven's scanned fir twigs (`tools/scans/firs.py`). Kinds 3 to 5 are the narrow spruces of the north, buried in clumped snow: Ruka and The Needle have them (`decor.laden`). `spruces.bin` holds the same three trees as solid shapes with their shade baked in, for strong computers to stand beside the rider (`python3 tools/scans/make.py spruces`, 20 seconds).
 
 ## Change or add one
 

@@ -7,7 +7,7 @@
 import json, os, subprocess, sys, tempfile, numpy as np
 from PIL import Image
 here = os.path.dirname(os.path.abspath(__file__)); o = json.load(open(os.path.join(here, 'scans.json'))); N = 512
-src = lambda f: os.path.join(here, 'scans', f); pub = lambda f: os.path.join(here, '../../public', f); want = sys.argv[1:] or ['surfaces', 'rooms', 'firs', 'wild']
+src = lambda f: os.path.join(here, 'scans', f); pub = lambda f: os.path.join(here, '../../public', f); want = sys.argv[1:] or ['surfaces', 'rooms', 'firs', 'spruces', 'wild']
 def save(a, f, q, **k): im = a if isinstance(a, Image.Image) else Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); im.save(pub(f), quality=q, method=6, **k); print(f, im.size, os.path.getsize(pub(f)) // 1024, 'KB')
 def surfaces():
     colour, relief = [], []
@@ -28,10 +28,15 @@ def rooms():
 def firs():
     with tempfile.TemporaryDirectory() as t:
         run = lambda k: subprocess.run([sys.executable, os.path.join(here, 'firs.py'), str(k), os.path.join(t, f'{k}.png')], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for k in range(7): run(k)
+        from concurrent.futures import ThreadPoolExecutor; list(ThreadPoolExecutor(3).map(run, range(7)))
         def cut(k, size):  # behind the needles the picture stays dark green, so no bright rim shows round them from far away
             a = np.asarray(Image.open(os.path.join(t, f'{k}.png')).convert('RGBA').resize(size, Image.LANCZOS)).astype(np.float32); m = a[..., 3:] / 255; a[..., :3] = a[..., :3] * np.minimum(1, m * 2) + np.array([20, 34, 30]) * (1 - np.minimum(1, m * 2)); a[..., 3] = np.clip(a[..., 3] * 1.25, 0, 255); return a
         save(np.hstack([cut(k, (320, 640)) for k in range(6)]), 'firs.webp', 60, alpha_quality=70, exact=True); save(cut(6, (320, 320)), 'bough.webp', 66, alpha_quality=80, exact=True)
+def spruces():  # the solid ones: the snow of kinds 3 to 5 with few faces, one after the other in a file
+    with tempfile.TemporaryDirectory() as t:
+        from concurrent.futures import ThreadPoolExecutor; f = lambda k: os.path.join(t, f'{k}.bin')
+        list(ThreadPoolExecutor(3).map(lambda k: subprocess.run([sys.executable, os.path.join(here, 'firs.py'), str(k), f(k)], check=True, env={**os.environ, 'SOLID': '1'}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL), (3, 4, 5)))
+        open(pub('spruces.bin'), 'wb').write(b''.join(open(f(k), 'rb').read() for k in (3, 4, 5)))
 def wild():
     with tempfile.TemporaryDirectory() as t:
         def cut(k, size):  # a twig is thinner than a dot, so its share of the dot counts for more; behind it lies its own colour, so no rim shows

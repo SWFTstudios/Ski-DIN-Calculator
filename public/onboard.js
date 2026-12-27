@@ -15,7 +15,7 @@ function makeOnboard(app){
   const big=(id,title,text,extra='')=>`<button class="pick1" data-go="${id}" ${extra}><b>${title}</b><span>${text}</span></button>`;
   const PAGES={
     hello:()=>`<h1 class="steez">STEEZ!</h1><p class="lead">Ride your way.</p><p>Learn tricks. Find your style. Own the mountain.</p>
-      <button class="main wide1" data-go="sport">Let’s get riding</button><button class="plain" data-go="skip">Already know how to play? Skip tutorial</button><button class="plain" data-signin>I have an account</button>`,
+      <button class="main wide1" data-go="sport">Let’s get riding</button><button class="plain" data-go="skip">Already know how to play? Skip tutorial</button><button class="plain" data-signin>I have an account</button><button class="plain" data-langs>Language · ${LANG.LIST[LANG.id]}</button>`,
     sport:()=>`<h2>Choose your sport</h2>${big('ski','Skiing','Two skis, and poles if you like')}${big('board','Snowboarding','One board, sideways')}<small>You can swap any time.</small>`,
     level:()=>`<h2>How experienced are you?</h2>${big('beginner','Beginner','Teach me everything from scratch.')}${big('some','Intermediate','I know the basics. Teach me some tricks.')}${big('advanced','Advanced','Take me straight to the mountain.')}`,
     how:()=>{
