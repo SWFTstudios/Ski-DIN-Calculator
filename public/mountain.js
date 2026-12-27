@@ -8,6 +8,7 @@ import { levelOf } from './course.js';
 import { RICH, yielding, LEAFY } from './rich.js';
 import { villageOf } from './village.js';
 import { makeVillages } from './villageview.js';
+import { drawWalls } from './rocks.js';
 import { makeHall, quadParts, CABLE } from './hall.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -342,6 +343,7 @@ export function makeMountain(course, gloom) {
   const dye = M('#3f7fe0', { side: THREE.DoubleSide, transparent: true, opacity: .62 });
   for (const f of course.features) {
     const on = (s, x) => world(s, f.x + x, course.height(s, f.x + x));
+    if (f.wild) continue;
     if (f.kind === 'jump') { // blue dye marks the lip and the landing, the way park crews do it
       const w = f.width / 2 - .1, L = f.s + f.lip - .02; ribbon([0, 1, 2, 3, 4, 5, 6].map(i => [on(L - .16, -w + w * i / 3), on(L, -w + w * i / 3)]), 0, dye);
       for (const side of [-w, w]) ribbon(Array.from({ length: 12 }, (_, i) => { const s = f.s + f.lip * (.3 + .69 * i / 11); return [on(s, side - .06), on(s, side + .06)]; }), 0, dye);
@@ -360,6 +362,7 @@ export function makeMountain(course, gloom) {
     if (f.kind === 'rail') drawRail(f, (d, x, y) => world(f.s + d, f.x + x, y), d => course.railY(f, f.s + d), (d, x) => course.height(f.s + d, f.x + x), leg, all);
   }
   drawLegs(legs, all); drawFlags(flags, all);
+  if (course.walls) drawWalls(course, all, decor.night && glow);
   if (course.trees) makeFirs(course.trees.map(t => ({ x: course.centre(t.s) + t.x, y: course.height(t.s, t.x) - .25, z: t.s, k: t.k, a: t.a, c: decor.night && glow(t.s, t.x) })), all, true, decor.laden);
 
   /* resort: start hut, signs, snow guns, fences, finish arch, lodge */
