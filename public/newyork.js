@@ -13,7 +13,7 @@ function lay(){
   const spot=(name,sub,from,x,to)=>spots.push({name,sub,s:Math.max(4,from),x,to});
   road(40,8);road(32,6);
   /* The tower: in through the broken window on the third floor, down through the middle of it or down its fire stairs, out of the front door. */
-  const T={s,y};spot('The Tower','Through the window, out of the lobby',s-34,6,s);
+  const T={s,y};spot('The Tower','In at the broken window',s-34,6,s);
   const a=add('office',office({s,x:MID,y,half:WIDE,door:18,at:-2}));let q=s+a.long, h=y-a.drop;const roof=y+3.7;
   const cut=15; // the hall is on this side of it, the fire stairs beyond
   const hx=(WALL+cut)/2, hw=(cut-WALL)/2, g1=add('hallStairs',hallStairs({s:q,x:hx,y:h,half:hw,ceiling:roof,name:'Upper hall',rail:-3.5,ledge:6.8}));
@@ -30,7 +30,7 @@ function lay(){
   wall(q,l0,cut,ly-1,roof);inner.push({s0:q-.2,s1:q+.15,x0:cut+6.6,x1:HALF,y0:h-1,y1:roof,look:'wall',what:'Wall'},{s0:q-.2,s1:q+.15,x0:cut,x1:cut+1.4,y0:h-1,y1:roof,look:'wall',what:'Wall'},{s0:q-.2,s1:q+.15,x0:cut,x1:HALF,y0:h+2.75,y1:roof,look:'wall',what:'Wall'});
   const E=l0+L.long, ye=ly-L.drop;wall(T.s,m0+6,WALL,ye-2,roof,'glazed');wall(m0+15,E,WALL,ye-2,roof,'glazed');inner.push({s0:m0+6,s1:m0+15,x0:WALL-.18,x1:WALL+.18,y0:my+3.3,y1:roof,look:'glazed',what:'Wall'});
   rooms.push({kind:'walls',lanes:[],flights:[],features:[],lights:[],gaps:[],solids:inner});
-  spot('Fire stairs','52 stairs behind the locked door',q-26,19,q);spot('Grand stairs','Two flights into the lobby',m0+1,hx+3,m1);
+  spot('Fire stairs','52 steps, no more lock',q-26,19,q);spot('Grand stairs','Two flights into the lobby',m0+1,hx+3,m1);
   towers.push({s0:T.s,s1:E,x0:WALL,x1:HALF,base:ye,floor:T.y,roof,storeys:16,kind:'glass',open:'hall'});
   inner.push({s0:T.s,s1:E,x0:HALF,x1:HALF+.4,y0:ye-2,y1:roof+.4,look:'wall',what:'Wall'});
   s=E;y=ye;line.push([s,y]);
@@ -42,7 +42,7 @@ function lay(){
   towers.push({s0:P.s,s1:s,x0:WALL,x1:HALF,base:y,floor:P.y,kind:'carPark'});
   road(8,2);crossings.push(s+7);road(14,3);road(8,1);
   /* The park: terrace stairs with a slope of snow on each side, a lawn with trees, a stone bridge, and the frozen pond. */
-  const park=s;spot('Park terrace','20 stairs, or the snow beside them',s-26,-3,s+8);
+  const park=s;spot('Park terrace','20 stairs or the snow',s-26,-3,s+8);
   road(8,1.5);const top=s, ty=y, bend=[[s,y]], stairs=[];for(const n of [10,10]){if(stairs.length){s+=3.4;bend.push([s,y]);}stairs.push({s,y,n,x0:-9,x1:9});s+=n*TREAD;y-=n*RISE;bend.push([s,y]);}
   rooms.push({kind:'terrace',lanes:[{x0:-9,x1:9,s0:top,s1:s,line:bend}],flights:stairs,features:[overStairs('Terrace handrail',bend,-3),overStairs('Terrace ledge',bend,4,{ledge:true})],lights:[],gaps:[],
     solids:[-1,1].flatMap(k=>[0,1,2,3].map(i=>{const p=top+(s-top)*i/4, e=top+(s-top)*(i+1)/4;return {s0:p,s1:e,x0:k*9.3-.3,x1:k*9.3+.3,y0:y-2,y1:along([[top,ty],[s,y]],p)+.75,look:'stone',what:'Stone wall',cap:true};}))});
