@@ -90,7 +90,7 @@ export function makeSwing() {
   // Something solid at `c`, pushing the box along `n_` by `deep`. The box can only turn round the fist to get out of the way.
   function push(c, n_, deep, vx, e, grip) {
     arm.subVectors(c, at); ax.crossVectors(arm, n_); const l = ax.length(); if (l < .04) return; ax.divideScalar(l); spin(ax, Math.min(.12, deep / l));
-    const v = w.dot(ax) * l - vx; if (v < 0) { knock = Math.max(knock, -v); w.addScaledVector(ax, -(1 + e) * v / l); } if (grip) w.multiplyScalar(1 - grip);
+    const v = clamp(w.dot(ax) * l - vx, -3, 3); if (v < 0) { knock = Math.max(knock, -v); w.addScaledVector(ax, -(1 + e) * v / l); } if (grip) w.multiplyScalar(1 - grip);
   }
   return { q, get knock() { return knock; }, get scrape() { return scrape; }, reset() { on = false; knock = 0; },
     // Hanging still from `fist`, with its length along `bar`.
@@ -99,7 +99,7 @@ export function makeSwing() {
     step(dt, fist, bar, face, legs, snow, wind) {
       knock *= Math.exp(-dt * 6); scrape = 0;
       if (!on || was.distanceTo(fist) > 2.5) { on = true; this.hang(bar, face); was.copy(fist); hv0.set(NaN, 0, 0); return q; }
-      hv.subVectors(fist, was).divideScalar(dt); if (Number.isNaN(hv0.x)) hv0.copy(hv); acc.subVectors(hv, hv0).divideScalar(dt).clampLength(0, 45); hv0.copy(hv);
+      hv.subVectors(fist, was).divideScalar(dt); if (Number.isNaN(hv0.x)) hv0.copy(hv); acc.subVectors(hv, hv0).divideScalar(dt).clampLength(0, 16); hv0.copy(hv);
       const N = Math.max(1, Math.ceil(dt * 180)), h = dt / N, I = 1 / (DROP * DROP + .012);
       for (let i = 1; i <= N; i++) {
         const k = i / N; at.lerpVectors(was, fist, k); m4.makeRotationFromQuaternion(q).extractBasis(bx, by, bz);
@@ -108,7 +108,7 @@ export function makeSwing() {
         t.set(0, -G, 0).sub(acc).addScaledVector(u, s ? .66 * area / BOX.kg : 0); w.addScaledVector(ax.crossVectors(r, t), I * h);
         // the wrist: `bar` is where the glove wants the handle to point
         hz.copy(bar); if (hz.dot(bz) < 0) hz.negate(); ax.crossVectors(bz, hz); const yaw = ax.dot(by), tip = ax.dot(bx); w.addScaledVector(by, yaw * 95 * h).addScaledVector(bx, tip * 26 * h);
-        const wy = w.dot(by), wx = w.dot(bx); w.addScaledVector(by, -wy * (1 - Math.exp(-9 * h))).addScaledVector(bx, -wx * (1 - Math.exp(-3.4 * h))).multiplyScalar(Math.exp(-.9 * h)).clampLength(0, 14);
+        const wy = w.dot(by), wx = w.dot(bx); w.addScaledVector(by, -wy * (1 - Math.exp(-9 * h))).addScaledVector(bx, -wx * (1 - Math.exp(-3.4 * h))).multiplyScalar(Math.exp(-1.4 * h)).clampLength(0, 9);
         const a = w.length(); if (a > 1e-6) spin(ax.copy(w).divideScalar(a), a * h);
         for (let j = 0; j < 2; j++) {
           for (const c of legs || []) for (let m = 0; m <= 5; m++) { // the nearest spot of the box to each point down the leg
