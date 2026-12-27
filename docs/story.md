@@ -59,7 +59,12 @@ The story is on from "Start the story" until the player leaves it. `leave()` in 
 
 These go on in Free Ride as well as in the story, but never in lessons, split screen, groups or the park builder.
 
-- `public/calls.js`: who texts and calls (`BEATS`), the side challenges (`DARES`) and the phones, with no graphics. A beat has a `when(c)`, and comes once. A text waits, a call rings, and a scene plays only at the bottom of the hill. Beats are at least 40 seconds apart and only come while you stand or roll out at the bottom.
+- `public/calls.js`: who texts and calls (`BEATS`), the side challenges (`DARES`) and the phones, with no graphics. A beat has a `when(c,t)`, and comes once. A text waits, a call rings, and a scene plays only at the bottom of the hill (or wherever you stand, with `any`). Beats are at least 40 seconds apart.
+- **Who has your number:** nobody, until your phone broke, the crew paid for a new one, and Pip put a number in it (`crack`, then `number`). `reach(c)` says whether texts can come.
+- **Chats:** every person has one of their own. `in:'crew'` puts a text in the group chat First Chair, where each line is `[who, text]`. It opens with `added`, once Pip, Moss, Juno and Tuck have each written to you (`met`).
+- **While you ride,** a text is a small card at the top for five seconds, only over open snow and never less than three seconds before a jump or rail. If you leave it, the phone comes out at the next stop. Calls and scenes always wait for a stop.
+- **Meet-ups:** a text with `meet` asks you to ride somewhere and do things: `run`, `place` and `steps`. Saying yes puts it in `c.plan`. The last step counts once the others are done. They come again, the one you had longest ago first. On time pays `ON_TIME`, late pays `TOO_LATE`.
+- **Time:** `clock()` gives the game's `{day, hour, now}` or null (`gameTime()` in `hub.js`). `hours:[from, to]` keeps a text to part of the day, and `clock:true` makes it wait until there is a clock at all. Without one, everything else goes by what you did.
 - `public/callsui.js`: the phone that slides in, `lift(who)` to look at one conversation, the scenes and the two pages in the pause menu. The phone is drawn in `public/calls.css` for each model. `world.hang.phones()` and `world.hang.buyPhone(id)` are for the shop at the base.
 - `public/wallet.js`: cash, energy and what you own, kept on the device. It is play money. The lodge uses the same file. Owned ids are `phone:<model>` and `gear:<id>`.
 - The ride records `p.hold={end,time}` for every press on snow and `p.feat.slid` in metres for every slide.

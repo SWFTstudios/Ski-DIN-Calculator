@@ -82,3 +82,18 @@ dialog:has(>:is(.scene,.lifted)){width:100vw;max-width:none;height:100dvh;max-he
 .menuPage .dares>li{display:grid;gap:10px;padding:16px 0;margin:0;border-top:1px solid var(--line)}.dares>li>div>b{display:block;font-size:18px}.dares small{font-size:14px;color:var(--soft)}
 .menuPage .dares ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.menuPage .dares ol li{display:grid;gap:1px;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:14px}.dares ol b{font:italic 800 24px/1 var(--race)}.dares .ok{background:var(--acc);color:var(--onacc)}.dares .ok small{color:inherit}
 .dares footer{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px}.dares footer button{min-width:110px;min-height:44px}
+/* A text on the way down: small, at the top, and gone by itself. */
+#buzz.slim{top:calc(64px + env(safe-area-inset-top,0px));right:auto;left:50%;translate:-50% 0;animation:drop .35s cubic-bezier(.2,1.2,.4,1)}@keyframes drop{from{translate:-50% -90px;opacity:0}}
+#buzz.slim [data-open]{width:min(84vw,360px);min-height:56px;padding:8px 16px 8px 10px;border-radius:16px;background:#0d1112f2;box-shadow:0 8px 26px #03153560}
+#buzz.slim span{min-width:0;flex:1}#buzz.slim b{display:block;font-size:15px}#buzz.slim small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+@media(orientation:landscape) and (max-height:560px){#buzz.slim{top:calc(60px + env(safe-area-inset-top,0px))}}@media(min-width:900px) and (min-height:561px){#buzz.slim{right:auto;top:76px;bottom:auto}}
+/* The crew's chat: everybody has a name and a color. */
+.mug.duo{position:relative;background:none}.mug.duo i{position:absolute;width:66%;height:66%;border-radius:50%;display:grid;place-items:center;font-size:.72em;background:var(--who);box-shadow:0 0 0 2px #11181c}.mug.duo i:first-child{left:0;top:0}.mug.duo i:last-child{right:0;bottom:0}
+.screen header b{min-width:0}.screen header b small{display:block;font-weight:400;font-size:13px;color:inherit!important;opacity:.85}
+.group>p b{display:block;font-size:14px;color:color-mix(in srgb,var(--who,#fff) 40%,#fff)}.is-flip .group>p b{color:inherit}.group>p+p:not(:has(b),.me,.note,.sent){margin-top:-4px}
+.screen .bar{flex:none;display:flex;justify-content:space-between;align-items:center;padding:7px 16px 0;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}.screen .bar i{width:22px;height:10px;border:1.5px solid;border-radius:3px;box-sizing:border-box;background:linear-gradient(currentColor 0 0) 1px 50%/70% 60% no-repeat}
+.contacts .when{flex:none;display:grid;justify-items:end;gap:4px;font-size:13px}.contacts .fresh small{opacity:1;font-weight:700}.contacts em{width:auto;min-width:21px;height:21px;box-sizing:border-box;padding:0 6px;border-radius:11px;display:grid;place-items:center;font:700 13px/1 Archivo,system-ui;color:var(--onacc)}
+.talk>.time{font-size:13px;opacity:.8;padding:2px}
+/* Somewhere to be, and what to do there. */
+.talk>.plan{align-self:stretch;max-width:none;text-align:left;border:1.5px solid;border-radius:14px;padding:12px 14px}.plan>*,.planned>:not(footer){display:block}.plan b,.planned b{font-size:16px}.plan span,.planned span{margin-top:4px}.plan .ok,.planned .ok{opacity:.65}.plan small,.planned small{margin-top:6px;font-size:14px;color:inherit!important;opacity:.85}
+.planned{margin:0 0 16px;padding:14px 16px;border:1.5px solid var(--acc);border-radius:14px}.planned footer{display:flex;gap:10px;margin-top:12px}.planned button{min-height:44px;padding-inline:16px}
