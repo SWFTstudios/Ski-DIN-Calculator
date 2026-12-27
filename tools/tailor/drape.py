@@ -5,8 +5,8 @@ import fit, garment as G, numpy as np, ctypes, bpy, bmesh, sys, time, pickle
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import eigsh
 M=G.M; lib=ctypes.CDLL('./sim.so')
-def quad(f,n,cut):
-  for step in (.010,.0104,.0097,.0108): # the remesher now and then refuses a surface: a slightly different grid gets it through
+def quad(f,n,cut,steps=(.010,.0104,.0097,.0108)):
+  for step in steps: # the remesher now and then refuses a surface: a slightly different grid gets it through
     v,t=G.surface(f,step); o=G.obj('a',v,t[:,::-1]); bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=.0015); bmesh.ops.dissolve_degenerate(bm,edges=bm.edges,dist=.0005); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(o.data); was=len(o.data.polygons)
     bpy.context.view_layer.objects.active=o; [x.select_set(False) for x in bpy.data.objects]; o.select_set(True); bpy.ops.object.quadriflow_remesh(mode='FACES',target_faces=n,use_mesh_symmetry=False,seed=1)
     if len(o.data.polygons)<was*.6: break
@@ -78,12 +78,13 @@ def run(low,top,n=(7000,8800),keys=None):
     for f in range(F): i=min(max(np.searchsorted(ks,f,side='right')-1,0),len(ks)-2); u=(f-ks[i])/(ks[i+1]-ks[i]); mats[f]=keys[i][1]*(1-u)+keys[i+1][1]*u
     mm=mats.copy(); mm[:,:,:3,3]*=M
     for nm,f,P,cut,k in (('low',G.pants_field(PL),PL,G.keep_pants,n[0]),('top',G.top_field(PT),PT,G.keep_top,n[1])):
-        v,q=quad(f,k,lambda a:cut(P,a)); v,edge=smooth_edge(v,q); v0,q0=v,q; v,q=finer(v,q,f); how=finer.how; edge=smooth_edge(v,q,0)[1]; o,w=G.weights(v,nm,P); x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]
+        fine=nm=='top' and P['neck'] in ('hood','cowl','collar'); v,q=quad(f,int(k*(1.12 if fine and top!='puffer' else 1)),lambda a:cut(P,a),*([(.0078,.0081,.0075,.0084)] if fine and top!='puffer' else [])); v,edge=smooth_edge(v,q); v0,q0=v,q; v,q=finer(v,q,f); how=finer.how; edge=smooth_edge(v,q,0)[1]; o,w=G.weights(v,nm,P); x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]
         if nm=='low': pin=np.where(y>.04,1.,0)
         else:
             pin=np.where((G.fore.on(x,y)>.93)&(x>.2)&('ends' not in P),1.,0)
-            if P['hood']: pin=np.maximum(pin,np.where((z>.03)&(y>G.HEAD[1]+.05),.6,0))
-            else: pin=np.maximum(pin,np.where(G.neck_field(x,y,z,P)<.004,np.where((y>G.TOR+.012)&(P['neck']!='cowl'),.55,np.where(z>0,.3,.16)),0)*(y>G.TOR-.02))
+            if P['hood']: h,e=G.hooded(x,y,z,P); pin=np.maximum(pin,np.where((e>-.03)&(y>G.HEAD[1]+.03),.5,np.where((e>-.03)&(y>G.TOR+.02),.2,np.where(y>G.TOR+.03,.03,0))))
+            elif P['neck']=='cowl' or P.get('bag'): lie=np.abs(G.sack(v[:,0],y,z,P)[0])<.006; pin=np.maximum(pin,np.where(lie,.04+.5*G.ease(-.035,-.07,z)+.26*G.ease(.02,.05,z),0)*(y>G.TOR-.13)); pin=np.maximum(pin,np.where((P['neck']!='cowl')&(G.stand(x,y,z,P)[0]<.004)&(y>G.TOR-.02),np.where(y>G.TOR+.012,.55,np.where(z>0,.3,.16)),0))
+            else: pin=np.maximum(pin,np.where(G.neck_field(x,y,z,P)<.004,np.where(y>G.TOR+.012,.55,np.where(z>0,.3,.16)),0)*(y>G.TOR-.02))
             if P.get('zip'): pin=np.maximum(pin,.03*G.ease(.024,.012,x)*(z>0)*(y<G.TOR+.02))   # the zip and its facing hold the front straight
             pin=np.maximum(pin,.05*(y<P['hem']+.02)*(x<.2))
         # the filling: a gentle pull back to the cut shape, let go where a joint has to fold
@@ -98,13 +99,15 @@ def run(low,top,n=(7000,8800),keys=None):
     print(low,top,N,'mesh',round(t1-t0,1),'sim',round(time.time()-t1,1),flush=True); res={}
     for p,o in zip(parts,off):
         r={k:p[k] for k in 'v q o w W edge P q0 n0 how'.split()}; qq=[tuple(a) for a in p['q']]
-        for k,nm,f in ((0,'stand',F1),(1,'deep',F2)): a=out[k,o:o+len(p['v'])]/M; r[nm]=even(a.astype(float),p['q'],p['P'].get('iron',0)); r['n_'+nm]=G.normals(r[nm],qq); r['bad_'+nm]=int((~np.isfinite(a)).sum()); r[nm]=r[nm]+(r['n_'+nm]*puff(p['v'],p['P'])[:,None] if top=='puffer' and p['nm']=='top' else 0); r['n_'+nm]=G.normals(r[nm],qq)
+        for k,nm,f in ((0,'stand',F1),(1,'deep',F2)): a=out[k,o:o+len(p['v'])]/M; r[nm]=even(a.astype(float),p['q'],p['P'].get('iron',0),keep(p['v'],p['P'])); r['n_'+nm]=G.normals(r[nm],qq); r['bad_'+nm]=int((~np.isfinite(a)).sum()); r[nm]=r[nm]+(r['n_'+nm]*puff(p['v'],p['P'])[:,None] if top=='puffer' and p['nm']=='top' else 0); r['n_'+nm]=G.normals(r[nm],qq)
         r['rest']=G.unlbs(r['stand'],r['W'],mats[F1]); r['bent']=G.unlbs(r['deep'],r['W'],mats[F2]); calm(r); res[p['nm']]=r
     res['mats']=(mats[F1],mats[F2]); return res
-def even(v,q,times):
+def keep(v,P): # a hood that is down is already smooth where it is cut, and ironing would melt its hem and folds
+    return np.where((np.abs(G.sack(*v.T,P)[0])<.01)&(v[:,1]>G.TOR-.14),.12,1.)[:,None] if P.get('neck')=='cowl' or P.get('bag') else 1.
+def even(v,q,times,much=1.):
     # padding is too stiff for small creases: iron them out, keep the big shape
     e=np.concatenate([q[:,[0,1]],q[:,[1,2]],q[:,[2,3]],q[:,[3,0]]]); e=e[e[:,0]!=e[:,1]]; A=coo_matrix((np.ones(len(e)*2),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),shape=(len(v),)*2).tocsr(); d=np.asarray(A.sum(1)).ravel()[:,None]
-    for i in range(times): v=v+(.62 if i%2==0 else -.6)*0+(.62 if i%2==0 else -.55)*((A@v)/d-v)
+    for i in range(times): v=v+much*(.62 if i%2==0 else -.55)*((A@v)/d-v)
     return v
 def puff(v,P):
     # down fills the space between stitched lines: fat in the middle of each baffle, pinched at the thread and at every seam
