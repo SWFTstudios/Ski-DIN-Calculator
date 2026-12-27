@@ -12,7 +12,7 @@ const WARDROBE = (() => {
     head: { name: 'Your face', tint: 'skin', items: { one: 'Face 1', two: 'Face 2', three: 'Face 3', four: 'Face 4', five: 'Face 5', six: 'Face 6' } },
     face: { name: 'Face cover', tint: 'mask', items: { tube: 'Neck tube', bare: 'Bare face', bandana: 'Bandana', skull: 'Skull tube', beard: 'Beard' } }
   };
-  const EXTRAS = { pack: 'Backpack', sling: 'Sling bag', chain: 'Chain', phones: 'Headphones', camera: 'Helmet camera', pass: 'Lift pass', radio: 'Radio', scarf: 'Long scarf', tail: 'Fox tail', bumbag: 'Bum bag', beads: 'Party beads', cape: 'Cape', wings: 'Cardboard wings', teddy: 'Teddy bear', bib: 'Race bib' };
+  const EXTRAS = { pack: 'Backpack', sling: 'Sling bag', chain: 'Chain', phones: 'Headphones', camera: 'Helmet camera', pass: 'Lift pass', radio: 'Radio', scarf: 'Long scarf', tail: 'Fox tail', bumbag: 'Bum bag', beads: 'Party beads', cape: 'Cape', wings: 'Cardboard wings', teddy: 'Teddy bear', bib: 'Race bib', boombox: 'Boombox' };
   /* Body shape: each slider runs from -10 to 10. Its name, and what the two ends do. shape.js bends the rider to it. */
   const BODY = { Overall: { tall: ['Height', 'Shorter', 'Taller'], build: ['Build', 'Lighter', 'Sturdier'] },
     'Upper body': { shoulders: ['Shoulders', 'Narrower', 'Broader'], chest: ['Torso', 'Slimmer', 'Deeper'], waist: ['Waist', 'Narrower', 'Wider'], arms: ['Arms', 'Slimmer', 'Thicker'], reach: ['Arm length', 'Shorter', 'Longer'] },
@@ -63,6 +63,7 @@ const WARDROBE = (() => {
     for (const k of ['deck', 'ink', 'lens', 'frame', 'strap', 'mitts', 'second', 'trim', 'mask']) if (HEX.test(w[k])) o[k] = w[k];
     for (const k of Object.keys(LINE.SLOTS)) if (piece(k, w[k])) o[k] = w[k];
     if (Array.isArray(w.extras)) o.extras = Object.keys(EXTRAS).filter(k => w.extras.includes(k));
+    if (w.boom === 'high') o.boom = 'high'; // the boombox on the shoulder; else it hangs from the hand
     const b = w.body && typeof w.body === 'object' ? Object.fromEntries(PARTS.filter(k => Number.isInteger(w.body[k]) && Math.abs(w.body[k]) <= 10).map(k => [k, w.body[k]])) : {}; if (Object.keys(b).length) o.body = b;
     return o; };
   const kit = id => ({ ...BASE, ...(Object.hasOwn(KITS, id) ? KITS[id] : KITS.plain) });

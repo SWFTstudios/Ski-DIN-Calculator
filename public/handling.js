@@ -71,7 +71,7 @@ function boxed(w,s,x){
 /* Called by walk() every step, after you have moved. `near` are the people about, as {s, x}. */
 export function handle(p,course,dt,way,size,H=1.75){
   carrying(p,dt);
-  const c=Math.cos(way), n=Math.sin(way), still=p.v<.12&&size<.05&&!p.fix&&!p.seated&&!p.seat&&!p.prone&&!p.act&&!p.hop, talk=(p.hangK||0)>.01||(p.item||0)>0||(p.gest||0)>0;
+  const c=Math.cos(way), n=Math.sin(way), still=p.v<.12&&size<.05&&!p.fix&&!p.seated&&!p.seat&&!p.prone&&!p.act&&!p.hop, talk=!!p.boom&&!p.pole||(p.hangK||0)>.01||(p.item||0)>0||(p.gest||0)>0;
   /* Getting under */
   p.duck=follow(p.duck,p.act||p.prone?0:lowBar(p,course,way,H),9,dt);if(p.duck<.002)p.duck=0;
   /* Slipping past: the shoulder nearest to a person, chair or post goes back, and you look narrower. */

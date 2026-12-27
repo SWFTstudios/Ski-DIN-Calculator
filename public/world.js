@@ -398,13 +398,13 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     crowd.draw(others,course,bodies({phone:device.phone,step}));
   }
   // The grab you get when one hand is busy with the camera pole.
-  const freed=(board,id)=>{const s=me?.o.selfie?.on?me.o.selfie:me?.o.cell;return s?.on?SELFIE.free({pole:1,poleHand:s.hand,board,goofy:!!me.o.goofy},id):id;};
+  const freed=(board,id)=>{const s=me?.o.selfie?.on?me.o.selfie:me?.o.cell;return s?.on?SELFIE.free({pole:1,poleHand:s.hand,board,goofy:!!me.o.goofy},id):me?.boom?SELFIE.free({boom:1,board,goofy:!!me.o.goofy},id):id;};
   // What the ride needs to know about whoever is on the skis.
   function fit(p,r){
     p.capture=capture;
     p.skiHalf=r.half;
     p.skiWidth=(r.o.waist||88)/1000;
-    p.level=p.taught||r.o.assist||'beginner';p.goofy=!!r.o.goofy;p.board=r.board;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;p.dinFit=r.o.dinFit||guessDin(r.o.kg||74,p.level);p.din=r.o.din||p.dinFit;p.quickKit=!!r.o.quick;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
+    p.level=p.taught||r.o.assist||'beginner';p.goofy=!!r.o.goofy;p.board=r.board;p.boom=!!r.boom;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;p.dinFit=r.o.dinFit||guessDin(r.o.kg||74,p.level);p.din=r.o.din||p.dinFit;p.quickKit=!!r.o.quick;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
   }
   function player(dt){
     P.own=true;if(dt)input?.(dt,P); // nothing steers this rider but whoever holds the controls

@@ -105,7 +105,7 @@ function makeShow(m,skin='dressed'){
     for(let i=0;i<8;i++){const o=p.lost>>i&1?throwFor(p,i):null;if(!o){if(left[i])left[i].visible=false;continue;}
       const g=left[i]||=r.piece(i), f=pieceAt(o,i,c.height);if(!g.parent)scene.add(g);g.visible=true;g.position.set(c.centre(f.s)+f.x,f.y,f.s);if(f.down)flat(g,f.s,f.x);else g.quaternion.identity();g.quaternion.multiply(q.setFromEuler(e.set(f.pitch,f.yaw+c.turned(f.s),f.roll)));}
   }
-  function draw(at,dt){play(p,at,c);gear();animateRide(p,r,c);r.root.updateMatrixWorld(true);if(dt>0)r.cloth(dt);}
+  function draw(at,dt){play(p,at,c);gear();animateRide(p,r,c);r.root.updateMatrixWorld(true);if(dt>0)r.cloth(dt,{snow:(x,z)=>c.height(z,x-c.centre(z))});}
   return {ride,p,r,move:m,length:ride.length,get t(){return t;},hip,centre,
     on(){scene.add(ride.set);for(const o of riders.values()){o.root.visible=o===r;if(o.bonesDrawn)o.bonesDrawn.group.visible=o===r;}},
     off(){ride.set.removeFromParent();laidDown?.removeFromParent();left.forEach(o=>o?.removeFromParent());r.root.visible=false;if(r.bonesDrawn)r.bonesDrawn.group.visible=false;},
