@@ -5,11 +5,18 @@ export function makeStoryScreen(app){
   const $=id=>document.getElementById(id), {esc}=app;
   let on=false, sport='', c=null, S=null, said='', till=0, drawn=0, fresh=[], before=null, busy=false, ended=false, note='';
   // One career for skis and one for the board, both kept with the rider.
-  function load(){const k=app.sport();if(k===sport&&c)return;sport=k;const all=app.saved();c=all[k]=career(all[k]);S=makeStory(c);fresh=[];before=null;}
+  // Signing in and saving to the account swap the rider's data for a new copy. The career moves into that copy, or everything from then on is lost.
+  function load(){
+    const k=app.sport(), all=app.saved();if(k===sport&&c){if(all[k]!==c)all[k]=Object.assign(c,career(all[k]));return;}
+    sport=k;c=all[k]=career(all[k]);S=makeStory(c);fresh=[];before=null;
+  }
+  // Whether you were in the story, for as long as this tab lives: a phone loads the page again whenever it likes, and so does a new version.
+  const TAB='steez-in-story', stay=v=>{try{v?sessionStorage.setItem(TAB,'1'):sessionStorage.removeItem(TAB);}catch{}};
+  let back=false;try{back=sessionStorage.getItem(TAB)==='1';}catch{}
   const line=t=>{const el=$('storyLine');if(el.textContent!==t)el.textContent=t;};
   const say=t=>{said=t;till=performance.now()+4200;};
   const playing=()=>on&&!!app.world()&&!app.no()&&app.world().currentRun() in HOME;
-  function leave(){if(!on&&!document.body.classList.contains('story'))return;on=false;line('');document.body.classList.remove('story');const p=app.world()?.stats();if(p)delete p.knack;}
+  function leave(){back=false;stay(false);if(!on&&!document.body.classList.contains('story'))return;on=false;line('');document.body.classList.remove('story');const p=app.world()?.stats();if(p)delete p.knack;}
 
   function status(){
     const at=stepOf(c);if(!at)return 'The Local, done';
@@ -18,6 +25,7 @@ export function makeStoryScreen(app){
   }
   // Once a picture while you ride. Leaving the home hill, or starting a lesson, ends the story until you come back to it.
   function tick(p){
+    if(back&&!app.no()){back=false;if(app.world().currentRun() in HOME){on=true;document.body.classList.add('story');}else stay(false);}
     if(!on)return;if(!playing()){leave();return;}load();
     p.knack=knack(c);if(ended&&!p.done){ended=false;fresh=[];}const now=performance.now(), news=S.tick(p,app.world().currentRun());
     for(const n of news){
@@ -49,7 +57,7 @@ export function makeStoryScreen(app){
     const no=app.no();if(no)return no;if(busy)return '';busy=true;if(b)b.textContent='Riding up…';
     try{
       if(!await app.run(run))return 'Couldn’t load that hill. Check your signal and try again.';
-      load();on=true;before=Object.fromEntries(Object.keys(SKILLS).map(k=>[k,rating(c,k)]));fresh=[];till=0;document.body.classList.add('story');
+      load();on=true;back=false;stay(true);before=Object.fromEntries(Object.keys(SKILLS).map(k=>[k,rating(c,k)]));fresh=[];till=0;document.body.classList.add('story');
       app.world().stats().knack=knack(c);app.world().resetRun();app.ride();return '';
     }finally{busy=false;}
   }
