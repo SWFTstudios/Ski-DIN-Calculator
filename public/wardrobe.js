@@ -2,6 +2,7 @@
    The ids are what kit.js and body.js draw, so each one below exists in the 3D rider. */
 const WARDROBE = (() => {
   const LINE = typeof KIOSK !== 'undefined' ? KIOSK : require('./kiosk.js');
+  const SHOP = typeof LODGE !== 'undefined' ? LODGE : require('./lodge.js');
   const SLOTS = {
     hat: { name: 'Hats', tint: 'helmet', items: { helmet: 'Park helmet', brim: 'Brim helmet', ears: 'Fleece ears', beanie: 'Cuffed beanie', pom: 'Pom beanie', cap: 'Backwards cap', bucket: 'Bucket hat', trapper: 'Trapper hat', hood: 'Hood up', mohawk: 'Mohawk lid', dino: 'Dino spikes', bunny: 'Bunny ears', prop: 'Propeller beanie' } },
     cut: { name: 'Tops', tint: 'jacket', items: { hoodie: 'Heavy hoodie', shell: 'Long shell', anorak: 'Half-zip anorak', puffer: 'Puffer', flannel: 'Flannel', sherpa: 'Sherpa fleece', knit: 'Rail knit' } },
@@ -21,7 +22,7 @@ const WARDROBE = (() => {
   const SHAPES = { lanky: { name: 'Lanky', tall: 6, build: -6, shoulders: -2, waist: -3, arms: -4, reach: 6, legs: -4, stride: 7 }, compact: { name: 'Compact', tall: -6, build: 2, shoulders: 3, arms: 3, legs: 4, stride: -4 },
     quick: { name: 'Quick', tall: -2, build: -5, waist: -4, legs: 2, arms: -2, stride: 3 }, power: { name: 'Powerhouse', tall: 2, build: 4, shoulders: 7, chest: 5, waist: -2, arms: 6, legs: 7, hips: 2 }, solid: { name: 'Solid', tall: 0, build: 7, chest: 4, waist: 5, hips: 4, arms: 3, legs: 4 }, giant: { name: 'Giant', tall: 10, build: 4, shoulders: 6, chest: 4, arms: 3, reach: 4, legs: 2, head: -3 } };
   // Prints cover a whole skin and only come with it.
-  const PRINTS = ['none', 'dye', 'bones', 'cow', 'block', 'crew'];
+  const PRINTS = ['none', 'dye', 'bones', 'cow', 'block', 'crew', 'peaks', 'aurora', 'leopard', 'ice'];
   const KITS = {
     redhood: { name: 'Red hood', jacket: '#ded7c6', second: '#a81e27', pants: '#26272b', helmet: '#141618', cut: 'anorak', legs: 'plain', hat: 'hood', lens: '#ff7a1f', frame: '#1a1b1d', mask: '#17181a', mitts: '#1c1d20', deck: '#a8262b', ink: '#e9e4d8', boots: '#24262a', hands: 'gloves' },
     cream: { name: 'All cream', jacket: '#d9d2c1', pants: '#cfc7b4', helmet: '#17191c', cut: 'hoodie', legs: 'plain', lens: '#3d8dff', frame: '#17191c', mask: '#17191c', mitts: '#1b1c1f', deck: '#22262b', ink: '#d9d2c1', boots: '#d8d3c6', hands: 'puffy' },
@@ -50,22 +51,26 @@ const WARDROBE = (() => {
   const HEX = /^#[0-9a-f]{6}$/i;
   /* KIOSK pieces. A saved one reads 'ess-tee.1': the piece, then which of its colours. */
   const piece = (slot, v) => { const m = typeof v === 'string' && /^([a-z0-9-]{2,24})\.(\d)$/.exec(v), o = m && Object.hasOwn(LINE.items, m[1]) && LINE.items[m[1]]; return o && Object.hasOwn(LINE.SLOTS, slot) && LINE.SLOTS[slot] === o.slot && o.ways[m[2]] ? { id: m[1], at: +m[2], ...o, way: o.ways[m[2]] } : null; };
+  // A piece from the lodge shop, saved as its id.
+  const shelf = (slot, v) => typeof v === 'string' && Object.hasOwn(SHOP.SLOTS, slot) && Object.hasOwn(SHOP.items, v) && SHOP.items[v].slot === SHOP.SLOTS[slot] ? { id: v, ...SHOP.items[v] } : null;
   const dark = c => { const n = parseInt(c.slice(1), 16); return .2126 * (n >> 16) + .7152 * (n >> 8 & 255) + .0722 * (n & 255) < 90; };
   // What they change on the rider. Everything else about the outfit stays.
   const dress = look => { const top = piece('ktop', look.ktop), hat = piece('khat', look.khat), neck = piece('kneck', look.kneck), o = { ...look };
     if (top) Object.assign(o, { cut: top.type === 'hoodie' ? 'hoodie' : 'knit', print: 'none', jacket: top.way.color, second: top.way.rib || top.way.color, mark: top.way.cell }, top.type === 'tee' ? { under: dark(top.way.color) ? '#cfcac0' : '#1d1f22' } : {});
     if (hat) Object.assign(o, { hat: hat.type, helmet: hat.way.color, hatInk: hat.way.ink });
     if (neck) Object.assign(o, { extras: [...new Set([...look.extras || [], 'chain'])], curb: neck.way.color });
+    for (const k of Object.keys(SHOP.SLOTS)) { const g = shelf(k, look[k]); if (g) Object.assign(o, g.wear, k === 'gtop' ? { mark: undefined, under: undefined } : {}); }
     return o; };
   // Only things that exist. Anything else in a saved or shared rider is dropped.
   const clean = w => { const o = {}; if (!w || typeof w !== 'object') return o;
     for (const [k, s] of Object.entries(SLOTS)) if (typeof w[k] === 'string' && Object.hasOwn(s.items, w[k])) o[k] = w[k];
     for (const k of ['deck', 'ink', 'lens', 'frame', 'strap', 'mitts', 'second', 'trim', 'mask']) if (HEX.test(w[k])) o[k] = w[k];
     for (const k of Object.keys(LINE.SLOTS)) if (piece(k, w[k])) o[k] = w[k];
+    for (const k of Object.keys(SHOP.SLOTS)) if (shelf(k, w[k])) o[k] = w[k];
     if (Array.isArray(w.extras)) o.extras = Object.keys(EXTRAS).filter(k => w.extras.includes(k));
     const b = w.body && typeof w.body === 'object' ? Object.fromEntries(PARTS.filter(k => Number.isInteger(w.body[k]) && Math.abs(w.body[k]) <= 10).map(k => [k, w.body[k]])) : {}; if (Object.keys(b).length) o.body = b;
     return o; };
   const kit = id => ({ ...BASE, ...(Object.hasOwn(KITS, id) ? KITS[id] : KITS.plain) });
-  return { SLOTS, EXTRAS, PRINTS, KITS, BASE, PICTURES, BODY, PARTS, SHAPES, clean, kit, piece, dress };
+  return { SLOTS, EXTRAS, PRINTS, KITS, BASE, PICTURES, BODY, PARTS, SHAPES, clean, kit, piece, shelf, dress };
 })();
 if (typeof module !== 'undefined') module.exports = WARDROBE;
