@@ -2,7 +2,7 @@
    A park is a hill of ours, bare, with pieces from PIECES set out on it. Its whole layout is written in the name of its run ('own1' and then letters and
    digits), so anything that knows the run knows the park: a link, a saved ghost, a replay, a friend in your group. Nothing is kept on a server.
    To offer a new obstacle, add a line to PIECES with a letter nobody has used. Never change or reuse a letter: old links are written with them. */
-import {JIBS,buildPiece} from './course.js';
+import {JIBS,CURVES,buildPiece} from './course.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 export const MOST=48, TOP=46, SIDE=30; // pieces in one park, metres kept clear under the start hut, and the furthest a piece can be from the middle
 const DIGITS='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', BASE=62;
@@ -24,7 +24,8 @@ const bow=(long,rise,h=.45)=>Array.from({length:11},(_,i)=>[long*i/10,h+rise*Mat
 const jump=(size,h,angle,table,land,width,step)=>({kind:'jump',size,h,angle,table,land,width,step});
 const TABLES=[jump('XS',.6,11,3,18,6,3),jump('S',1.05,15.5,7,24,5,5),jump('M',2,22,12,34,5.4,12),jump('L',3.3,27.5,18,38,6.4,12),jump('XL',4.1,29,23,44,7.4,12)];
 const DROPS=[{h:.8,angle:12,table:6,land:24,deck:.3,width:6,step:6},{h:1.6,angle:17,table:11,land:34,deck:.5,width:7,step:12},{h:2.4,angle:21,table:16,land:40,deck:.8,width:7.4,step:14}];
-const metres=(...list)=>list.map(n=>n+' m');
+const metres=(...list)=>list.map(n=>n+' m'), THICK=[.22,.4,.6,.9,1.2], cm=w=>Math.round(w*100)+' cm';
+const SIDES=(a,b)=>[a,b].flatMap(m=>[m+' m left',m+' m right']), sided=(z,a,b)=>[z>1?b:a,z%2?-1:1];
 /* `make(s,x,size,colour)` gives back what course.js builds from, the first one named after the piece. `paint` is for pieces that come in colours. */
 export const PIECES=[
   {id:'a',group:'Jumps',name:'Table',sizes:['XS','S','M','L','XL'],usual:2,make:(s,x,z)=>[{...TABLES[z],s,x}]},
@@ -49,7 +50,20 @@ export const PIECES=[
   {id:'t',group:'Snow',name:'Volcano',sizes:['S','M'],usual:1,make:(s,x,z)=>[{kind:'mound',s,x,h:z?1.1:.7,r:z?6:5}]},
   {id:'u',group:'Snow',name:'Dragon’s back',sizes:metres(28,42),usual:0,make:(s,x,z)=>[{kind:'spine',s,x,h:1.15,long:28+14*z,width:9}]},
   {id:'v',group:'Snow',name:'Banked turns',sizes:['3 turns','5 turns'],usual:0,make:(s,x,z)=>[{kind:'banks',s,x,h:1,long:27,count:1.5+z,width:12,swing:2.6}]},
-  {id:'w',group:'Snow',name:'Halfpipe',sizes:['13 ft','22 ft'],usual:0,alone:true,make:(s,x,z)=>[{kind:'pipe',s,x:0,long:z?190:140,k:z?1:.59}]}
+  {id:'w',group:'Snow',name:'Halfpipe',sizes:['13 ft','22 ft'],usual:0,alone:true,make:(s,x,z)=>[{kind:'pipe',s,x:0,long:z?190:140,k:z?1:.59}]},
+  // Barrels are sized by how thick they are.
+  {id:'x',group:'Jibs',name:'Barrel',sizes:THICK.map(cm),usual:2,paint:5,make:(s,x,z,c)=>[JIBS.barrel('Barrel',s,x,8,THICK[z],{colour:c})]},
+  {id:'y',group:'Jibs',name:'Long barrel',sizes:THICK.map(cm),usual:2,paint:1,make:(s,x,z,c)=>[JIBS.barrel('Long barrel',s,x,14,THICK[z],{colour:c})]},
+  {id:'z',group:'Rails',name:'Short down-flat-down',sizes:metres(5,7),usual:1,paint:4,make:(s,x,z,c)=>[steel(s,x,c,JIBS.kinks(...[[1.75,1.5],[2.5,2]][z]))]},
+  {id:'A',group:'Rails',name:'Big down-flat-down',sizes:metres(18,21,24),usual:0,paint:4,make:(s,x,z,c)=>[steel(s,x,c,JIBS.kinks(...[[6.5,5],[7.5,6],[8.5,7]][z]))]},
+  {id:'B',group:'Rails',name:'Down-long flat-down',sizes:metres(10,14,18),usual:1,paint:2,make:(s,x,z,c)=>[steel(s,x,c,JIBS.kinks(...[[2.5,5],[3.5,7],[4.5,9]][z]))]},
+  {id:'C',group:'Rails',name:'Flat-down rail',sizes:metres(8,11),usual:0,paint:0,make:(s,x,z,c)=>[steel(s,x,c,[['flat',3+z],['down',5+2*z]],{h:.4})]},
+  {id:'D',group:'Rails',name:'C-rail',sizes:SIDES(9,13),usual:0,paint:1,make:(s,x,z,c)=>{const [m,k]=sided(z,9,13);return [steel(s,x,c,[['down',m]],{curve:CURVES.c(m,k)})];}},
+  {id:'E',group:'Rails',name:'S-rail',sizes:metres(10,14,18),usual:1,paint:3,make:(s,x,z,c)=>{const m=10+4*z;return [steel(s,x,c,[['down',m]],{curve:CURVES.s(m,z%2?-1:1)})];}},
+  {id:'F',group:'Rails',name:'Elbow rail',sizes:SIDES(8,12),usual:0,paint:2,make:(s,x,z,c)=>{const [m,k]=sided(z,8,12);return [steel(s,x,c,[['down',m]],{curve:CURVES.elbow(m,k,m>8?25:15)})];}},
+  {id:'G',group:'Rails',name:'Rainbow rail',sizes:metres(8,11,14),usual:0,paint:4,make:(s,x,z,c)=>[steel(s,x,c,bow(8+3*z,.7+.2*z))]},
+  {id:'H',group:'Rails',name:'Banana rail',sizes:metres(8,11),usual:0,paint:2,make:(s,x,z,c)=>[steel(s,x,c,JIBS.sag(8+3*z,.4+.1*z))]},
+  {id:'I',group:'Rails',name:'Wave rail',sizes:metres(14,21),usual:0,paint:1,make:(s,x,z,c)=>[steel(s,x,c,JIBS.wave(14+7*z,2+z))]}
 ];
 export const GROUPS=[...new Set(PIECES.map(p=>p.group))];
 const BY=Object.fromEntries(PIECES.map(p=>[p.id,p]));
@@ -61,7 +75,7 @@ const sizes=new Map();
 // How far it reaches: `long` metres down the hill and `half` metres to each side.
 export function reach(o){
   const key=o.id+o.size;let r=sizes.get(key);
-  if(!r){r={long:0,half:0};for(const f of featuresOf({...o,s:0,x:0})){const b=buildPiece({...(f.kind==='rail'?{ramp:RAMP}:{}),...f});r.long=Math.max(r.long,f.s+b.end);r.half=Math.max(r.half,f.kind==='pipe'?b.half+5:f.kind==='rail'?Math.max(1.2,b.w/2+.7):b.width/2+(f.kind==='jump'?1:0));}sizes.set(key,r);}
+  if(!r){r={long:0,half:0};for(const f of featuresOf({...o,s:0,x:0})){const b=buildPiece({...(f.kind==='rail'?{ramp:RAMP}:{}),...f});r.long=Math.max(r.long,f.s+b.end);r.half=Math.max(r.half,f.kind==='pipe'?b.half+5:f.kind==='rail'?Math.max(1.2,b.w/2+.7)+(b.sweep||0):b.width/2+(f.kind==='jump'?1:0));}sizes.set(key,r);}
   return r;
 }
 const RAMP=7;

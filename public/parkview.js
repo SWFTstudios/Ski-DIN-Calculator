@@ -17,7 +17,7 @@ export function makeParkView({scene,cam,canvas,course,again}){
     const key=o.id+o.size;if(body?.key===key)return body;if(body)clear(body.mesh);
     const r=reach(o), list=pieceOf(o).make(0,0,o.size,'#fff').map(f=>buildPiece({...(f.kind==='rail'?{ramp:7}:{}),...f})), step=Math.max(.5,r.long/70), n=Math.ceil(r.long/step), m=r.half>8?30:14, ups=[], idx=[], wide=r.half-.05;
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){const d=r.long*i/n, x=-wide+2*wide*j/m;ups.push([d,x,Math.max(0,...list.map(f=>f.kind==='rail'&&f.bare?0:d>f.s&&d<f.s+f.end?snow(f,d-f.s,x-f.x):0))]);if(i&&j){const k=i*(m+1)+j;idx.push(k-m-2,k-1,k-m-1,k-m-1,k-1,k);}}
-    const top=ups.length;for(const f of list)if(f.kind==='rail')for(let i=0;i<=12;i++){const d=f.s+f.on+(f.off-f.on)*i/12;for(const x of [-1,1])ups.push([d,x*Math.max(.12,f.w/2),0,f,(f.off-f.on)*i/12]);if(i){const k=ups.length-2;idx.push(k-2,k,k-1,k-1,k,k+1);}}
+    const top=ups.length;for(const f of list)if(f.kind==='rail')for(let i=0;i<=12;i++){const d=f.s+f.on+(f.off-f.on)*i/12;for(const x of [-1,1])ups.push([d,f.x+(f.side?.(d-f.s)||0)+x*Math.max(.12,f.w/2),0,f,(f.off-f.on)*i/12]);if(i){const k=ups.length-2;idx.push(k-2,k,k-1,k-1,k,k+1);}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(ups.length*3),3));g.setIndex(idx);
     const mesh=new THREE.Group(), skin=new THREE.Mesh(g,new THREE.MeshBasicMaterial({transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false,fog:false}));
     const edge=new THREE.LineLoop(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({fog:false,depthTest:false,transparent:true}));edge.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(64*3),3));
