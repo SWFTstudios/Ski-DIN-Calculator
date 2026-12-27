@@ -31,14 +31,14 @@
 .hill canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .35s;touch-action:none!important;cursor:crosshair}.hill.ready canvas{opacity:1}.hill canvas:focus-visible{outline:3px solid var(--acct);outline-offset:-3px}
 .hillKey{position:absolute;left:8px;top:8px;right:60px;display:flex;flex-wrap:wrap;gap:6px}
 :root body #sheet .hill :is(.hillKey,.hillZoom) button{min-height:44px;padding:0 12px;border:0;border-radius:22px;background:#0b1218d9;color:#fff;font-size:14px;font-weight:600}
-.hillKey button::before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px #fff}
+.hillKey button:not(.more)::before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px #fff}
 :root body #sheet .hill .hillKey [aria-pressed=true]{background:#fff;color:#0b0e0f}
 .hillZoom{position:absolute;right:8px;top:8px;display:grid;gap:6px}:root body #sheet .hill .hillZoom button{width:44px;padding:0;font-size:23px;line-height:1}
 .drop{position:absolute;inset:auto 8px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 14px;border-radius:10px;background:#0b1218ed;color:#fff}
 .drop p{flex:1 1 180px;min-width:0;max-width:none;margin:0}.drop strong{display:block;font-size:18px;line-height:1.2}.drop small{font-size:14px;line-height:1.35;color:#dfe4e4}.drop strong i,.trailList i{display:inline-block;flex:none;width:12px;height:12px;margin-right:8px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px #fff}
 .drop>div{display:flex;flex-wrap:wrap;gap:8px;flex:0 1 auto}:root body #sheet .drop button{min-height:46px;padding:0 18px;font-size:15px;font-weight:600}:root body #sheet .drop button:not(.main){border:0;border-radius:6px;background:#ffffff24;color:#fff}:root body #sheet .drop button.main{font-size:22px}
-.trailList{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;padding:10px;background:#0b1218f7}.trailList[hidden]{display:none}.trailList input{min-height:46px;padding:0 14px;border:1px solid #ffffff40;border-radius:8px;background:#172127;color:#fff}
-.trailList>div{overflow-y:auto;overscroll-behavior:contain}:root body #sheet .trailList button{display:flex;align-items:center;width:100%;min-height:46px;padding:4px 8px;border:0;border-bottom:1px solid #ffffff1a;border-radius:0;background:none;color:#fff;text-align:left}.trailList b{flex:1;font-size:16px;font-weight:600}.trailList small{font-size:14px;color:#cdd4d5}
+.trailList{position:absolute;inset:0;display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:8px;padding:10px;background:#0b1218f7}.trailList[hidden]{display:none}.trailList input[type=search]{min-height:46px;padding:0 14px;border:1px solid #ffffff40;border-radius:8px;background:#172127;color:#fff}
+.trailList>.rows{overflow-y:auto;overscroll-behavior:contain}:root body #sheet .trailList .rows button{display:flex;align-items:center;width:100%;min-height:46px;padding:4px 8px;border:0;border-bottom:1px solid #ffffff1a;border-radius:0;background:none;color:#fff;text-align:left}.trailList b{flex:1;font-size:16px;font-weight:600}.trailList small{font-size:14px;color:#cdd4d5}
 /* One run, seen as a strip of snow with everything on it */
 .strip[aria-busy=true]{min-height:300px}.stripRun{position:relative;border-radius:12px;overflow:hidden;background:linear-gradient(#24465f,#17303f)}.stripRun svg{position:absolute;inset:0;width:100%;height:100%}.stripRun polygon{fill:#eef4fa}.stripRun polyline{fill:none;stroke:#c3d2e2;stroke-width:2;stroke-dasharray:5 9;vector-effect:non-scaling-stroke}
 :root body #sheet .stop{--c:#1f63e0;position:absolute;left:0;width:100%;height:50px;min-height:0;padding:0;border:0;border-radius:0;background:none;color:#0b0e0f;text-align:left}
@@ -51,3 +51,16 @@
 /* A phone on its side: the map needs the height, so the words step aside */
 @media(orientation:landscape) and (max-height:560px){.inPage:has(.placeView) .menuHome{display:none}.inPage:has(.placeView) .menuSide{inset:0;padding-inline:var(--l) var(--r)}.placeView{gap:6px}.hill{min-height:0}.shelf>div{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.drop{left:auto;max-width:330px}}
 @media(prefers-reduced-motion:reduce){.place img,.hill *{transition:none!important}}
+/* Sorting, and ranges you set yourself */
+.narrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px 26px;align-items:start;padding:14px;border-radius:10px;background:#ffffff14;color:#fff}.narrow[hidden]{display:none}.places .narrow{margin-top:-14px}
+.trailList .rows{grid-row:4}.trailList .narrow{max-height:46vh;overflow-y:auto}
+.sortBy{display:grid;gap:5px;font-size:15px;font-weight:600}.sortBy select{min-height:46px;padding:0 12px;border:1px solid #ffffff40;border-radius:8px;background:#172127;color:#fff;font-size:16px}
+.range{position:relative;min-width:0;margin:0;padding:0;border:0}.range legend{float:left;padding:0;font-size:15px;font-weight:600}.range output{float:right;font-size:15px;color:#dfe4e4}
+.range>div{position:relative;clear:both;height:44px}.range>div::before,.range>div span{content:"";position:absolute;top:20px;left:13px;right:13px;height:4px;border-radius:2px;background:#ffffff3d}
+.range>div span{left:calc(13px + (100% - 26px)*var(--a));right:auto;width:calc((100% - 26px)*(var(--b) - var(--a)));background:var(--acct)}
+:root body #sheet .range input{border:0;box-shadow:none;outline:0;padding:0;min-height:0}.range input{position:absolute;inset:0;width:100%;height:44px;margin:0;appearance:none;-webkit-appearance:none;background:none;pointer-events:none}
+.range input::-webkit-slider-runnable-track{height:44px;background:none}.range input::-moz-range-track{background:none}
+.range input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:9px;border:3px solid #0b0e0f;border-radius:50%;background:var(--acct);box-shadow:0 0 0 1.5px #fff;pointer-events:auto;cursor:grab;touch-action:none}
+.range input::-moz-range-thumb{width:20px;height:20px;border:3px solid #0b0e0f;border-radius:50%;background:var(--acct);box-shadow:0 0 0 1.5px #fff;pointer-events:auto;cursor:grab}
+.range input:focus-visible{outline:none}.range input:focus-visible::-webkit-slider-thumb{outline:3px solid #fff;outline-offset:3px}
+:root body #sheet :is(.narrow [data-clear],.trailList .tune){min-height:46px;padding:0 16px;border:0;border-radius:6px;background:#ffffff24;color:#fff;font-size:15px;font-weight:600}:root body #sheet .narrow [data-clear]:disabled{opacity:.45}.narrow [data-clear]{align-self:end}

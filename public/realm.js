@@ -228,6 +228,8 @@ export function planOf(w){
     }};
   W.lifts=liftsOf(w);return W;
 }
+// How big it is, for sorting and filtering in the menu: metres of drop, and metres down its routes. Worked out from its slopes, without raising the ground.
+export function sizeOf(w){const t=d=>Math.tan(d*Math.PI/180), g=SHELF[w.steep], long=lastOf(w);return [Math.round(long*t(g)+w.drops.reduce((n,d)=>{const [,more,far]=FACES[d.face];return n+far*(t(g+more)-t(g));},0)),long];}
 /* One gondola from the village to the top. Its towers must stand clear of the routes and the pieces, so the line that does that best is picked. */
 function liftsOf(w){
   const foot=lastOf(w)+690, top=300, long=foot-top, things=w.items.filter(o=>!BY[o.id].land).flatMap(o=>shadow(w,o));let best=null, least=1e9;
