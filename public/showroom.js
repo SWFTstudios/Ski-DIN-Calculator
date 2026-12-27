@@ -72,7 +72,7 @@ function buildSet(show){
 const riders=new Map();
 function riderOf(sport,skin,who){
   const folk=FOLK[who], k=sport+skin+(who??'');if(riders.has(k))return riders.get(k);
-  const r=makeRider({...(folk||LOOKS[sport]),...(skin==='dressed'?{}:{base:true,eyes:'none',...(folk?{}:{hat:'none',face:'none'})})});
+  const r=makeRider({...(folk||LOOKS[sport]),...(skin==='dressed'?{}:skin==='open'?{open:true}:{base:true,eyes:'none',...(folk?{}:{hat:'none',face:'none'})})});
   r.root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});r.root.visible=false;scene.add(r.root);
   if(skin==='joints'){const gear=new Set([...r.kit,...r.poles]);r.root.traverse(o=>{if(!o.isMesh||gear.has(o))return;o.castShadow=false;for(const m of [].concat(o.material)){m.transparent=true;m.opacity=.4;m.depthWrite=false;m.emissive?.set('#55656e');}});r.bonesDrawn=drawBones();}
   riders.set(k,r);return r;
