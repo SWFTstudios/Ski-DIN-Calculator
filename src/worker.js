@@ -197,6 +197,8 @@ import account from '../public/account.js';
 import storyJs from '../public/story.js';
 import storyUi from '../public/storyui.js';
 import storyCss from '../public/story.css';
+import inkJs from '../public/ink.js';
+import inkCss from '../public/ink.css';
 import callsJs from '../public/calls.js';
 import callsUi from '../public/callsui.js';
 import callsCss from '../public/calls.css';
@@ -355,7 +357,7 @@ const FILES = {
   '/library': [libraryPage, HTML], '/library.html': [libraryPage, HTML], '/library.js': [libraryJs, JS], '/libfind.js': [libFind, JS], '/library.css': [libraryCss, CSS], '/movelist.js': [moveList, JS],
   '/showroom.js': [showroomJs, JS], '/teach.js': [teachJs, JS], '/teach.css': [teachCss, CSS], '/trickmoves.js': [trickMoves, JS], '/trickcoach.js': [trickCoach, JS],
   '/': [home, HTML], '/home.css': [homeCss, CSS], '/home.js': [homeJs, JS], '/homedata.js': [homeData, JS], '/homejump.js': [homeJump, JS], '/homecoach.js': [homeCoach, JS], '/homeflight.js': [homeFlight, JS], '/train.html': [trainPage, HTML], '/train.js': [trainJs, JS], '/play': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
-  '/story.js': [storyJs, JS], '/storyui.js': [storyUi, JS], '/story.css': [storyCss, CSS],
+  '/story.js': [storyJs, JS], '/storyui.js': [storyUi, JS], '/story.css': [storyCss, CSS], '/ink.js': [inkJs, JS], '/ink.css': [inkCss, CSS],
   '/calls.js': [callsJs, JS], '/callsui.js': [callsUi, JS], '/calls.css': [callsCss, CSS], '/wallet.js': [walletJs, JS], '/finds.js': [findsJs, JS], '/findsview.js': [findsView, JS], '/findsui.js': [findsUi, JS], '/finds.css': [findsCss, CSS], '/chimes.js': [chimesJs, JS],
   '/academy.js': [academy, JS], '/onboard.js': [onboard, JS], '/onboard.css': [onboardCss, CSS], '/look.css': [lookCss, CSS], '/bar.css': [barCss, CSS], '/bar.js': [bar, JS],
   '/arena.js': [arenaJs, JS], '/bib.js': [bibJs, JS],

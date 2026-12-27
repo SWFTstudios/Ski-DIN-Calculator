@@ -1,9 +1,10 @@
 // The story: goals, how skills grow, and that nobody outside it rides any differently.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BIG,CHAPTERS,EASIER,HOME,OPENER,fallen,opening,replay,aimOf,nextGoal,LOW,SKILLS,TOP,blank,career,goalsOf,knack,known,lesson,makeStory,overall,stepOf} from '../public/story.js';
+import {BIG,CHAPTERS,EASIER,HOME,OPENER,fallen,outroOf,opening,replay,aimOf,nextGoal,LOW,SKILLS,TOP,blank,career,goalsOf,knack,known,lesson,makeStory,overall,stepOf} from '../public/story.js';
 import {makeCourse,RUNS} from '../public/course.js';
-import {PEOPLE} from '../public/calls.js';
+import {BEATS,PEOPLE} from '../public/calls.js';
+import {PANELS,ink} from '../public/ink.js';
 import {eventOf} from '../public/contest.js';
 import {spawn,advance,catchEdge,pop} from '../public/freeride.js';
 import {begin,place,step} from '../public/crowd.js';
@@ -22,7 +23,7 @@ const TRICKS=['Left 180','Right 180 · Mute','Left 360 · Safety','Backflip','Ri
 test('Every goal is on the home hill, says how, and has its own name',()=>{
   const all=CHAPTERS.flatMap(c=>c.steps?goalsOf(c):[]);assert.equal(new Set(all.map(g=>g.id)).size,all.length);
   for(const g of all){assert.ok(g.met?g.run in HOME&&RUNS[g.run]:g.has,g.id);assert.ok(g.title&&g.how);}
-  for(const x of CHAPTERS)for(const s of x.steps||[])for(const [who,line,look] of [...s.lines||[],...s.again||[],...x.fall||[]]){assert.ok(who===''||who==='card'||PEOPLE[who],s.id);assert.ok(line.length&&(!Array.isArray(line)||who==='you'),s.id);assert.ok(!look||['hill','dark','gate','home','dead','dead off'].includes(look),look);}
+  for(const x of CHAPTERS)for(const s of x.steps||[])for(const [who,line,look] of [...s.lines||[],...s.again||[],...x.fall||[],...x.outro?.lines||[]]){assert.ok(who===''||who==='card'||PEOPLE[who],s.id);assert.ok(line.length&&(!Array.isArray(line)||who==='you'),s.id);assert.ok(!look||PANELS[look],look);}
   for(const g of all)if(g.at)assert.ok(aimOf(g,makeCourse(RUNS[g.run]).features,0),g.id+' has somewhere to do it');
   assert.doesNotMatch(JSON.stringify(CHAPTERS),/x games|olympic/i);
 });
@@ -133,5 +134,35 @@ test('The tour goes stop by stop, every contest on it is real, and a podium is a
     assert.equal(stepOf(r.c).step.id,s.id);for(const g of s.goals)o.contests[g.event]=5;r.S.look(o);assert.equal(stepOf(r.c).step.id,s.id,'fifth is a ride, not a part');
     for(const g of s.goals)o.contests[g.event]=3;r.S.look(o);
   }
-  assert.equal(stepOf(r.c),null);assert.ok(CHAPTERS.slice(CHAPTERS.indexOf(tour)+1).every(x=>!x.steps),'the last acts are not written into the game yet');
+  assert.equal(stepOf(r.c).step.id,'coach');
+});
+
+// Rides the last three acts with one answer to every week, and says what was heard on the way.
+function toTheEnd(answer){
+  const r=rig(), o={sponsor:'x',job:null,lands:99,marks:1,met:1,contests:{}}, seen=[];
+  for(const x of CHAPTERS.slice(0,CHAPTERS.findIndex(x=>x.id==='offer')))if(!x.opener)for(const g of goalsOf(x))r.c.done[g.id]=1;
+  for(let n=0;n<90&&stepOf(r.c);n++){
+    const {step,left}=stepOf(r.c), g=left[0];if(step.ask&&!(step.id in r.c.picks))r.c.picks[step.id]=answer;
+    const now=stepOf(r.c).left[0];seen.push(now.id);
+    if(now.event){o.contests[now.event]=2;r.S.look(o);continue;}
+    r.drop(now.run);for(let i=0;i<8;i++)r.land({name:`${now.id} ${i} ${n}`,spun:540,pipe:now.run==='superpipe'});if(now.live)r.at({s:BIG.lip+1,surface:'air'});r.down();
+  }
+  return {r,seen};
+}
+test('The last three acts can be ridden to the end, whichever you choose, and the choice decides what you do and hear',()=>{
+  const train=toTheEnd(0), film=toTheEnd(1);
+  for(const x of [train,film]){assert.equal(stepOf(x.r.c),null);assert.equal(outroOf(x.r.c)?.id,'ender');x.r.c.told['ender-end']=1;assert.equal(outroOf(x.r.c),null);assert.ok(x.seen.includes('rook540')&&x.seen.includes('finaldrop'));assert.deepEqual(career(JSON.parse(JSON.stringify(x.r.c))),x.r.c);}
+  assert.ok(train.seen.includes('w3train')&&!train.seen.includes('w3film'));assert.ok(film.seen.includes('w3film')&&!film.seen.includes('w3train'));
+  const tape=CHAPTERS.find(x=>x.id==='rock').steps.find(s=>s.id==='tape').lines, hears=c=>tape.filter(l=>!l[3]?.when||l[3].when(c)).map(l=>l[2]);
+  assert.ok(hears(train.r.c).includes('photo')&&!hears(film.r.c).includes('photo'));assert.ok(hears(film.r.c).includes('gym'));
+  for(const g of CHAPTERS.flatMap(x=>x.steps||[]).flatMap(s=>s.goals))if(g.event)assert.ok(eventOf(g.event)&&RUNS[eventOf(g.event).run],g.event);
+});
+test('Rolling out at the bottom does not ride the world final for you',()=>{
+  const {r}=toTheEnd(1);delete r.c.done.finaldrop;delete r.c.done.ender;delete r.c.done.clean;r.drop('laps');for(let i=0;i<5;i++)r.land({name:'z'+i});r.at({s:1000,v:9});r.down();assert.equal(stepOf(r.c).step.id,'final');r.at({s:1010});assert.equal(stepOf(r.c).step.id,'final');
+  r.drop('laps');r.at({s:BIG.lip+1,surface:'air'});assert.equal(stepOf(r.c).step.id,'lastshot');
+});
+test('Every drawing draws, the same each time, and every scene starts with one',()=>{
+  for(const k in PANELS){const s=ink(k);assert.equal(s,ink(k),k);assert.doesNotMatch(s,/NaN|undefined|Infinity/,k);assert.equal((s.match(/<g\b/g)||[]).length,(s.match(/<\/g>/g)||[]).length,k);assert.ok(s.length<300e3,k+' '+s.length);}
+  for(const x of CHAPTERS){for(const s of x.steps)for(const l of [s.lines,s.again])if(l)assert.ok(l[0][2],s.id);for(const l of [x.fall,x.outro?.lines])if(l)assert.ok(l[0][2],x.id);}
+  const used=new Set([...JSON.stringify([CHAPTERS,BEATS]).matchAll(/"(\w+)"(?=\]|,\{)/g)].map(m=>m[1]));assert.deepEqual(Object.keys(PANELS).filter(k=>!used.has(k)),[]);
 });

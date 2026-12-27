@@ -1,6 +1,6 @@
 /* The story on screen: its page in the pause menu, one quiet line while you ride, and what the crew says at the bottom. story.js has the story itself.
-   app: {esc, world(), saved(), keep(), save(), sport(), no(), run(id), ride(), outside(), scene(lines, button, then), hat(), trip(), shut(), page(name), enter(event), over()} */
-import {CHAPTERS,HOME,SKILLS,career,knack,makeStory,aimOf,nextGoal,overall,rating,stepOf,goalsOf,OPENER,fallen,opening,replay} from './story.js';
+   app: {esc, world(), saved(), keep(), save(), sport(), no(), run(id), ride(), outside(), scene(lines, button, then, more), hat(), trip(), shut(), page(name), enter(event), over()} */
+import {CHAPTERS,HOME,SKILLS,career,knack,makeStory,aimOf,nextGoal,overall,rating,stepOf,OPENER,fallen,goalsIn,opening,outroOf,replay} from './story.js';
 export function makeStoryScreen(app){
   const $=id=>document.getElementById(id), {esc}=app;
   let on=false, sport='', c=null, S=null, said='', till=0, drawn=0, fresh=[], before=null, busy=false, ended=false, note='', looked=0, still=0, was=0, shownTill=0, landed=0, tripped=0, flashed=null, redo=null;
@@ -15,7 +15,7 @@ export function makeStoryScreen(app){
 
   // The one thing to do now, in full while you stand still and short while you ride.
   function status(){
-    const at=nextGoal(c,app.world().currentRun());if(!at)return ['Ride how you like. The next chapter is on its way.'];
+    const at=nextGoal(c,app.world().currentRun());if(!at)return ['That’s the story. Now ride with your crew.'];
     const g=at.goal, far=S.far(g), away=g.run&&g.run!==app.world().currentRun();
     return [`${g.title}${far?' · '+far:''}${away?' · '+HOME[g.run]:''}`,away?`Ride up to ${HOME[g.run]}: pause, then Story.`:g.how];
   }
@@ -35,6 +35,8 @@ export function makeStoryScreen(app){
   }
   /* Act one tells itself: each part cuts straight to its scene, wherever you are, and then you are back at the top. True while it has the word.
      After the trick there is one second in which you have won. Then an edge catches, and the rest is a scene. */
+  // Who hears which line, and keeping what you picked.
+  const more={show:l=>l[3].when(c),keep:(k,v)=>{c.picks[k]=v;app.save();}};
   const top=()=>{app.world().resetRun();redo=null;};
   function direct(p,now){
     if($('sheet').open)return false; // never on top of a menu
@@ -47,9 +49,10 @@ export function makeStoryScreen(app){
       if(app.scene?.(OPENER.fall,'Go in',()=>{landed=tripped=0;c.told.fall=1;app.save();top();app.hat?.();})){line('');$('aim').hidden=true;}
       return true;
     }
+    const over=outroOf(c);if(over&&p.done){if(app.scene?.(over.outro.lines,over.outro.button,()=>{c.told[over.id+'-end']=1;app.save();app.page('online');}))line('');return true;}
     const at=stepOf(c), step=at?.step;if(!step?.cut)return false;
     if(redo===step){app.scene?.(step.again,'Drop in',top);return true;}
-    if(!c.told[step.id]){app.scene?.(step.lines,'Drop in',()=>{c.told[step.id]=1;app.save();top();});return true;}
+    if(!c.told[step.id]){app.scene?.(step.lines,'Drop in',()=>{c.told[step.id]=1;app.save();top();},more);return true;}
     if(step.moment&&p.s>step.moment.s&&p.s<step.moment.s+60&&flashed!==p.stats){flashed=p.stats;say(step.moment.text);}
     return false;
   }
@@ -57,7 +60,7 @@ export function makeStoryScreen(app){
   function open(p,now){
     const at=stepOf(c), dt=Math.min(.3,(now-was)/1000);was=now;still=(p.done?p.v<5:p.v<.4&&!p.going)&&!p.tumble&&!p.fix&&!app.world().hang?.talk?still+dt:0;
     if(!at?.step.lines||c.told[at.step.id]||still<.9||now<shownTill-2600)return;
-    if(app.scene?.(at.step.lines,'Let’s go')){c.told[at.step.id]=1;app.save();still=0;}
+    if(app.scene?.(at.step.lines,'Let’s go',null,more)){c.told[at.step.id]=1;app.save();still=0;}
   }
   // Once a picture while you ride. Leaving the home hill, or starting a lesson, ends the story until you come back to it.
   function tick(p){
@@ -84,7 +87,7 @@ export function makeStoryScreen(app){
   async function act(g,b=null){
     // Before the first contest somewhere new, the crew has something to say.
     const step=stepOf(c)?.step;
-    if(g?.event&&step.lines&&!c.told[step.id]){app.shut();setTimeout(()=>app.scene?.(step.lines,'Let’s go',()=>{c.told[step.id]=1;app.save();setTimeout(async()=>{note=await app.enter(g.event)||'';if(note)app.page('story');});}));return '';}
+    if((g?.event||step?.ask)&&step.lines&&!c.told[step.id]){app.shut();setTimeout(()=>app.scene?.(step.lines,'Let’s go',()=>{c.told[step.id]=1;app.save();setTimeout(async()=>{note=await act(nextGoal(c)?.goal)||'';if(note)app.page('story');});},more));return '';}
     if(!g||g.run)return go(g?.run||'laps',b);
     if(g.event){if(b)b.textContent='Riding up…';return await app.enter(g.event)||'';}
     if(g.page){app.page(g.page);return '';}
@@ -98,8 +101,8 @@ export function makeStoryScreen(app){
   // The whole card at the bottom, for whoever opens it: what you got done, what the crew says, and what is left. Drawn again when the recording is ready, so `fresh` stays until you ride off.
   function finish(){
     if(!playing()||!c)return '';ended=true;
-    const at=nextGoal(c,app.world().currentRun()), last=CHAPTERS.filter(x=>x.steps&&goalsOf(x).every(g=>c.done[g.id])).pop()||CHAPTERS[0], to=at&&label(at.goal,app.world().currentRun());
-    const todo=at?`${quote(at.step)}<ul class="goals">${at.left.map(g=>goal(g,at.goal)).join('')}</ul>${to?`<button data-next>${esc(to)}</button>`:''}`:`${quote(last.end)}<p>${esc(last.name)} is done. The next chapter is on its way.</p>`;
+    const at=nextGoal(c,app.world().currentRun()), last=CHAPTERS.filter(x=>x.steps&&x.steps.every(s=>goalsIn(s,c).every(g=>c.done[g.id]))).pop()||CHAPTERS[0], to=at&&label(at.goal,app.world().currentRun());
+    const todo=at?`${quote(at.step)}<ul class="goals">${at.left.map(g=>goal(g,at.goal)).join('')}</ul>${to?`<button data-next>${esc(to)}</button>`:''}`:`${quote(last.end)}<p>That’s the whole story. The rest is up to you and your crew.</p>`;
     return `<div class="storyEnd"><p class="evName">${esc(at?at.step.name:last.name)} · Rating ${overall(c)}</p>${fresh.length?`<p class="got"><b>Done</b> ${fresh.map(g=>esc(g.title)).join(', ')}</p>`:''}${todo}</div>`;
   }
   function wire(el){el.querySelector('.storyEnd')?.addEventListener('click',e=>{const b=e.target.closest('[data-next]');if(b){e.stopPropagation();next()?.go(b);}});}
@@ -120,15 +123,16 @@ export function makeStoryScreen(app){
       const parts=at?.chapter.steps||[], i=parts.indexOf(at?.step);
       return `${started?`<div class="rated"><b>${overall(c)}</b><span>${sport==='board'?'Snowboarder':'Skier'}<small>${c.over?'One of the crew':opening(c)?'Nobody knows you here':'The one with the busted phone'}</small></span></div>`:'<p>You come to the mountain for one shot in front of one person.</p>'}
         ${at?`<section class="upNext"><p>${started?'Do this next':'First'}<span>${at.n} of ${at.of}</span></p><i aria-hidden="true" style="--at:${((at.n-1)/at.of).toFixed(3)}"></i><h3>${esc(at.goal.title)}</h3><p>${esc(at.goal.how)}</p>${S.far(at.goal)?`<em>${esc(S.far(at.goal))}</em>`:''}
-        <button class="main" data-act>${!started?'Start the story':label(at.goal,on?here:'')||'Ride'}</button></section>`:`<section class="upNext"><h3>You’re all caught up</h3><p>The next chapter is on its way. Keep riding, your skills keep growing.</p><button class="main" data-act>Ride</button></section>`}
+        <button class="main" data-act>${!started?'Start the story':label(at.goal,on?here:'')||'Ride'}</button></section>`:`<section class="upNext"><h3>That’s the story</h3><p>Now make your own crew: ride together, film together, battle each other. The story is there to ride again on ${sport==='board'?'skis':'a snowboard'}, with skills of its own.</p><button class="main" data-crew>Make your crew</button><button data-act>Ride</button></section>`}
         <p class="msg" role="alert">${esc(note)}</p>${on?'<button data-quit>Leave the story</button>':''}${opening(c)?'':'<button data-replay>Play act one</button>'}
-        ${at?`<h3>${esc(at.chapter.name)}</h3><p class="soft">${esc(at.step.name)}, part ${i+1} of ${parts.length}</p>${quote(at.step)}<ul class="goals">${at.step.goals.map(g=>goal(g,at.goal)).join('')}</ul>`:''}
+        ${at?`<h3>${esc(at.chapter.name)}</h3><p class="soft">${esc(at.step.name)}, part ${i+1} of ${parts.length}</p>${quote(at.step)}<ul class="goals">${goalsIn(at.step,c).map(g=>goal(g,at.goal)).join('')}</ul>`:''}
         <h3>Your way up</h3><ol class="chapters">${CHAPTERS.map((x,k)=>`<li class="${k<now?'ok':k===now&&at?'now':''}"><b>${esc(x.name)}</b><small>${k<now?'Done':esc(x.about)}</small></li>`).join('')}</ol>
         <h3>Your skills</h3>${skills()}<small>They grow with what you land. New tricks teach you most. At 99 you ride just like in Free Ride, and until then a little below it. Free Ride itself never changes.</small>`;
     },
     wire(el,redraw){
       note='';el.onclick=async e=>{
         const b=e.target.closest('button');if(!b)return;if('quit' in b.dataset){leave();redraw();return;}
+        if('crew' in b.dataset){app.page('online');return;}
         if('replay' in b.dataset){replay(c);app.save();landed=0;redo=null;note=await go('laps',b);if(note&&el.isConnected)redraw();return;}
         if(!('act' in b.dataset))return;el.setAttribute('aria-busy','true');const why=await act(nextGoal(c,on?app.world().currentRun():'')?.goal,b);el.removeAttribute('aria-busy');if(why&&el.isConnected){note=why;redraw();}
       };

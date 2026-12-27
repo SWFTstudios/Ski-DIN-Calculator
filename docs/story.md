@@ -20,15 +20,28 @@ A goal on the snow has `run` and `met(x)`, and can have `at(feature)`, which put
 
 `shot` is the opener. Its steps have `cut`: the scene starts by itself, even in the middle of a jump, and then you are back at the top. `direct()` in `storyui.js` runs it.
 
-- A line is `[who, what, look]`. No `who` is the story telling, `card` is big words, and a list in place of words is something the player picks. Looks are in `callsui.js` (`LOOKS`).
 - The last trick is a 360 or a flip off the Large table. After three runs without it a 180 is enough (`EASIER`). One second after you land, `catchEdge` in `freeride.js` takes you down. Nothing else calls it.
 - `CALLS.gift()` then hands over the hat and the cracked phone. It is the same `crack` beat that Free Ride has, so a player gets it once. Sal covers up to `CREDIT` on a phone and takes it back from the first job.
 - While act one is on, nobody texts or calls.
 - A player who had started before act one was added has `past` set and carries on where they were. "Play act one" on the Story page starts it for anybody.
 
-## The tour, and how long the story is
+## Cutscenes
 
-`tour` is the middle of the story. `stop()` makes one stop out of a place, its contests and a scene, and its scene plays before the first contest there. Today a stop is one or two contests. The aim is about four hours each: the local crew, two film spots, a mark to beat, a battle and one night with your own crew. The aim for the main story is about 61 hours per sport and 50 beside it. The last three acts are named but not written into the game.
+Every scene is a comic strip of black and white drawings. `public/ink.js` draws them from lines in code and `public/ink.css` moves them, so there is no picture to load. All 83 panels together are one 40 KB script.
+
+- A line is `[who, what, panel, more]`. No `who` is the story telling, `card` is big words, and a list in place of words is something the player picks. The panel stays until another line changes it. `more` is `{when(c)}` for a line only some players hear, or `{save:'week1'}` for a pick that counts. Skip still stops at one of those.
+- **A new panel:** add a line to `PANELS`. `person('pip',x,y,size,{pose,on:'ski',mouth})` draws anybody, `POSE` has the poses and `LOOK` what they wear. `group('shake',()=>{…})` moves what is inside. `node tools/inksheet.mjs out.png` prints them all on one page.
+- `you` wears the headphones and is only for act one. After the crate it is `me`.
+- **Colour later:** the drawings use `BLACK`, `PAPER` and the patterns in `LOOK`. Give somebody a colour there and every panel they are in has it.
+- **3D or film later:** `draw()` in `callsui.js` is the only place that puts a panel on the screen. Look a panel's name up in a list of films or 3D scenes there first, and use the drawing for the rest and while it loads.
+
+## The tour and the last acts
+
+`tour` is the middle of the story. `stop()` makes one stop out of a place, its contests and a scene, and its scene plays before the first contest there.
+
+`rock` (Two Dreams) is three weeks made with `week()`. Each asks: train or film. The answer is kept in `c.picks` (0 trains, 1 films) and decides the goal, through `if` on a goal, and which lines play in `tape`. `ender` ends with an `outro`, a last scene that opens the page for riding with friends. The game never says whether you won the world final.
+
+All seven acts can be played to the end, but they are short. The aim is about 61 hours of main story per sport and 50 beside it. What is missing is mostly at each stop: a local crew to battle, film spots, marks to beat and a night with your own crew.
 
 ## What to do next
 
