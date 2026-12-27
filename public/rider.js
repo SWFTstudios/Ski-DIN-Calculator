@@ -12,7 +12,7 @@ import { figure, cutBones, bonesOf, reshape, SKULL } from './shape.js';
 import { dangle } from './dangle.js';
 import { cutBody, bodyOf, limbsOf, SLEEVE } from './anatomy.js';
 import { restOn } from './drape.js';
-import { skinOf, furOf, eyesOf } from './face.js';
+import { skinOf, furOf, eyesOf, bristleOf } from './face.js';
 import { feel as feeling } from './feelings.js';
 import { print, side as sideways, sideOn } from './scanned.js';
 import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, graphic, pole } from './kit.js';
@@ -313,7 +313,7 @@ export function makeRider(o) {
   const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + SKULL * H * own_.head; head.scale.setScalar(.82 * own_.head);
   const made = makeHead(H, { ...C, draped }, soft(C), o.lite), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
   const face = solid(made.face, head), photo = print(C.scan?.hat), lid = solid(made.lid, head, photo ? (sideways(made.lid, C.helmet), mats.lid = gear({ key: 'shot', more: sideOn(photo) })) : painted), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
-  const bare = made.who.skin ? [solid(made.who.skin, head, mats.skin = skinOf(C))] : []; if (made.who.hair) solid(made.who.hair, head, mats.hair = furOf(C.hair || '#2a1d16', .12)); if (made.who.beard) solid(made.who.beard, head, mats.beard = furOf(C.hair || '#3a261a', .55));
+  const bare = made.who.skin ? [solid(made.who.skin, head, mats.skin = skinOf(C))] : [], fine = made.who.hairs ? solid(made.who.hairs, head, mats.fine = bristleOf()) : null; if (fine) { fine.castShadow = false; fine.position.copy(bare[0].position); } if (made.who.hair) solid(made.who.hair, head, mats.hair = furOf(C.hair || '#2a1d16', .12)); if (made.who.beard) solid(made.who.beard, head, mats.beard = furOf(C.hair || '#3a261a', .55));
   const eyes = made.who.eyes ? solid(made.who.eyes, head, mats.eyes = eyesOf(C, H)) : null; if (eyes) { eyes.castShadow = false; eyes.position.copy(face.position); }
   if (C.eyes === 'none') gog.visible = lens.visible = false;
   if (over && cowled && !hooded) solid(over, head, mats.cowl = gear({ side: THREE.DoubleSide }));
@@ -862,7 +862,7 @@ export function makeRider(o) {
   function strip(lost) {
     if (lost === gone) return; gone = lost; if (!isBoard) [0, 1].forEach(i => packs[i].children.length && kit.forEach(m => { if (m.parent === gearG[i]) m.layers.mask = lost >> i & 1 ? 0 : 1; }));
     poles.forEach((m, i) => { m.layers.mask = lost >> 2 + i & 1 ? 0 : 1; }); gog.layers.mask = lens.layers.mask = lost & 16 ? 0 : 1;
-    if (bare[0]) { if (lost & 16 && !plainFace) { const h = makeHead(H, { ...C, eyes: true }, soft(C), o.lite); plainFace = solid(h.who.skin, head, bare[0].material); plainFace.userData.who = h.who; h.who.eyes?.dispose(); for (const k of ['lid', 'pads', 'frame', 'lens', 'face', 'tube']) h[k]?.dispose?.(); } if (plainFace) { plainFace.layers.mask = lost & 16 ? 1 : 0; bare[0].layers.mask = lost & 16 ? 0 : 1; } }
+    if (bare[0]) { if (lost & 16 && !plainFace) { const h = makeHead(H, { ...C, eyes: true }, soft(C), o.lite); plainFace = solid(h.who.skin, head, bare[0].material); plainFace.userData.who = h.who; if (h.who.hairs) { const f = new THREE.Mesh(h.who.hairs, mats.fine ||= bristleOf()); plainFace.add(f); } h.who.eyes?.dispose(); for (const k of ['lid', 'pads', 'frame', 'lens', 'face', 'tube']) h[k]?.dispose?.(); } if (plainFace) { plainFace.layers.mask = lost & 16 ? 1 : 0; bare[0].layers.mask = lost & 16 ? 0 : 1; if (fine) fine.layers.mask = bare[0].layers.mask; } }
     if (over && C.hat !== 'hood') { lid.layers.mask = lost & 128 ? 0 : 1; if (hatBits) hatBits.layers.mask = lid.layers.mask; }
     [0, 1].forEach(i => { const off = lost >> 5 + i & 1; if (off && !naked[i]) { const m = naked[i] = solid(mitt(H, i ? -1 : 1, { ...C, hands: 'bare' }), hands[i]), was = hands[i].userData.fold, k = m.morphTargetInfluences; m.castShadow = true; if (k) { const on = hands[i].children[0].morphTargetInfluences; if (on) { k[0] = on[0]; k[1] = on[1]; } hands[i].userData.fold = (hook, shut) => { was(hook, shut); k[1] = shut; k[0] = hook * (1 - shut); }; } } if (hands[i].userData.cuff) hands[i].userData.cuff.layers.mask = off ? 0 : 1; hands[i].children.forEach(m => { m.layers.mask = (m === naked[i]) === !!off ? 1 : 0; }); });
   }
@@ -877,7 +877,7 @@ export function makeRider(o) {
   function emote(o) {
     const now = o || feeling(0, 0), u = mats.eyes?.userData.u; if (!o && !moved_) return; moved_ = !!o;
     if (u) { u.gaze.value.set(now.gaze[0], now.gaze[1]); u.squint_.value = now.cross; u.jaw.value = Math.max(0, now.face.open || 0) + .38 * (now.face.part || 0); }
-    for (const w of [made.who, plainFace?.userData.who]) if (w?.move) w.move(now.face);
+    for (const w of [made.who, plainFace?.userData.who]) if (w?.move) w.move(now.face, now.gaze);
   }
   // Skis or board on or off, and the cuffs done up or hanging open. `leave` gives copies to lie in the snow where you stepped out.
   function equip(on) { kit.forEach(m => { m.visible = on; }); }
