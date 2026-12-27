@@ -1,6 +1,7 @@
 /* The mountain as plain numbers: one run from the start hut to the lodge. No graphics in here.
    s is metres downhill on the map, x is metres across the trail (positive is camera left), heights are metres.
    The rider and the snow you see both read height(), so what you ride is what you see. */
+import {NEEDLE} from './needle.js';
 import {pipe} from './pipe.js';
 import {SLOPES} from './ruka.js';
 import {TRAILS} from './tremblant.js';
@@ -214,7 +215,7 @@ export function makeCourse(way){
   return Object.assign(course({features:[...land.features||[],...wild(run.land)],powder:land.powder,width:land.width,...run,land}),{id:run.land});
 }
 const lerp=(t,s)=>{let i=1,j=t.length-1;while(i<j){const m=(i+j)>>1;if(s>t[m][0])i=m+1;else j=m;}const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
-function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],groves=[],length=400,finish=length+1e6}){
+function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],groves=[],walls=[],length=400,finish=length+1e6}){
   const STEP=.5, from=-60, n=Math.ceil((length+260)/STEP)+1, H=new Float64Array(n), G=new Float64Array(n);
   // Every jump is dug into its own step: the hill itself falls away under the landing, so you meet it at a slant, not flat.
   const steps=features.filter(f=>f.step).map(f=>{const j=jump({...f}), a=f.s+j.knuckle-1, b=f.s+j.end-f.land*.3;return s=>f.step*(ease((s-a)/5)-ease((s-b)/(f.land*.45)));});
@@ -263,13 +264,15 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
     for(const [a,b,l,r,deep] of powder)if(s>a&&s<b&&x>l&&x<r)soft=Math.max(soft,deep*ease(Math.min((s-a)/10,(b-s)/10))*ease(Math.min(x-l,r-x)/2.5));
     if(s>finish)soft*=1-plaza(s)*(1-ease((Math.abs(x)-58)/12)); // groomed and walked flat between the buildings
     if(soft>0)for(const f of list){
-      if(f.s-30>s)break;
+      if(f.s-30>s)break;if(f.wild)continue; // nobody grooms around that one
       if(s<f.s+f.end+12)soft*=1-ease(Math.min((s-f.s+30)/10,(f.s+f.end+12-s)/10))*(1-ease((Math.abs(x-f.x)-(f.width||f.w)/2-.8)/2));
     }
     return soft;
   };
   /* How far sideways a rider can go. Outdoors it is a few metres past the edge. Indoors there are walls, and nets nobody rides through:
      `was` is where the rider came from, so a net keeps them on their own side. */
+  // Where the snow ends at rock on one side (1 left, -1 right), or far away where there is none.
+  const wallAt=(s,side)=>{for(const w of walls)if(s>=w.from&&s<=w.to)return lerp(w.line.map(l=>[l[0],l[side>0?1:2]]),s);return side*99;};
   const hall=decor?.hall, room=(s,x,was=x,y)=>{
     if(real?.room)return real.room(s,x,was,y);
     let b=half(s)+6, a=-b;
@@ -277,11 +280,12 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
       b=half(s)-.7;a=s<hall.step?hall.left+.7:-b;
       for(const [from,to,at] of hall.nets)if(s>from&&s<to){if(was<at)b=Math.min(b,at-.5);else a=Math.max(a,at+.5);}
     }
+    if(walls.length){const l=wallAt(s,1), r=wallAt(s,-1);if(l<99){b=Math.min(b,l-.2);a=Math.max(a,r+.2);}}
     return clamp(x,a,b);
   };
   const rails=list.filter(f=>f.kind==='rail');rails.forEach(f=>f.set(s=>bed(s,f.x)));
-  const railY=(f,s)=>f.steel(s), grove=groves.length?plant(groves,list):null;
-  return {real:!!real,city:real?.exact?real:null,spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,railY,...grove};
+  const railY=(f,s)=>f.steel(s), grove=groves.length||walls.length?plant(groves,list,boulders(walls,wallAt,half)):null;
+  return {real:!!real,city:real?.exact?real:null,spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,railY,...(walls.length?{walls,wallAt}:{}),...grove};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});
@@ -304,17 +308,25 @@ const stump=(name,s,x,h=.55)=>bar(name,s,x,BARK,[[0,h],[.5,h]],{w:.5,bare:true,b
 export const JIBS={ledge,gap,jam,log,stump};
 /* Trees that stand inside a run. `groves` lists where: [from s, to s, from x, to x, metres apart]. They stay clear of everything you can ride,
    and of the way up to it. The same ones for everyone. */
-function plant(groves,list){
+function plant(groves,list,rocks=[]){
   const BIN=8, bins=new Map(), trees=[];
   groves.forEach(([a,b,l,r,gap],n)=>{for(let i=0;i<(b-a)/gap;i++)for(let j=0;j<(r-l)/gap;j++){
     const s=a+(i+.5+(roll(i,j,n*9+1)-.5)*.6)*gap, x=l+(j+.5+(roll(i,j,n*9+2)-.5)*.6)*gap;
     if(roll(i,j,n*9+3)>.86||list.some(f=>s>f.s-16&&s<f.s+f.end+13&&Math.abs(x-f.x)<(f.width||f.w)/2+1.9))continue;
     const t={s,x,k:.8+.7*roll(i,j,n*9+4),a:3*roll(i,j,n*9+5),r:.3}, k=Math.floor(s/BIN);trees.push(t);if(bins.has(k))bins.get(k).push(t);else bins.set(k,[t]);
   }});
+  for(const t of rocks){const k=Math.floor(t.s/BIN);if(bins.has(k))bins.get(k).push(t);else bins.set(k,[t]);}
   const around=(s,x,far)=>{const out=[];for(let k=Math.floor((s-far)/BIN);k<=(s+far)/BIN;k++)for(const t of bins.get(k)||[])if(Math.abs(t.x-x)<=far)out.push(t);return out;};
   return {trees,around,woods:(s,x)=>groves.some(([a,b,l,r])=>s>a-8&&s<b&&x>l&&x<r)?.5:0,
     block:(s,x)=>{let best=null, least=1.4;for(const t of around(s,x,1.4)){const d=Math.hypot(t.s-s,t.x-x);if(d<least){least=d;best=t;}}return best;}};
 }
+// The rock along a chute, as the ride meets it: round boulders whose near side is where the snow ends, and a row across the front of the face.
+const boulders=(walls,wallAt,half)=>walls.flatMap(w=>[1,-1].flatMap(side=>{
+  const out=[], r=.9, add=(s,x)=>out.push({s,x:side*x,r,k:1.6,rock:true});
+  for(let s=w.from;s<=w.to;s+=.6)add(s,Math.abs(wallAt(s,side))+r);
+  for(let x=Math.abs(wallAt(w.from,side))+r*2;x<half(w.from)+7;x+=1.2)add(w.from+.9,x);
+  return out;
+}));
 /* Jibs nobody built: a fallen log or a stump at the edge of the trees, here and there down every trail of the big mountains. They keep away from the
    jumps and rails, stand where the ground is even, and are always the same. */
 const wilds=new Map();
@@ -686,7 +698,7 @@ const ROAM={copper:'coppandysencore',buttermilk:'bttrridgetrail',bigbear:'bigbsu
 const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);return [r.prefix+'roam',{name:r.name+' · Free roam',land:r.prefix+'roam',open:true,start,length:r.size[1],finish:r.size[1]+1e3,
   credit:`Real ground at true height, distance and steepness: ${GROUND[r.ground]} Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own. Not made by or with the resort.`,
   decor:{see:950,title:r.name.toUpperCase(),lodge:r.name.toUpperCase(),signs:[],guns:[],nets:[]}}];};
-export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,foundry:CITY,academy:ACADEMY,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
+export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,foundry:CITY,needle:NEEDLE,academy:ACADEMY,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
 
 /* What you ride: from the top of the trail you pick, on through every trail below it, to the one finish at the foot of the mountain. */
 const LAST=new Map([...SLOPES,...TRAILS,...RESORTS.flatMap(r=>r.trails)].map(t=>[t[0],t]));

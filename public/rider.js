@@ -15,6 +15,7 @@ import { skinOf, furOf } from './face.js';
 import { print, side as sideways, sideOn } from './scanned.js';
 import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, graphic, pole } from './kit.js';
 import { weight, chase, pendulum, edge, handle } from './flow.js';
+import { handOf } from './takeoff.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), rad = d => d * Math.PI / 180;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 
@@ -444,7 +445,7 @@ export function makeRider(o) {
     deflect(rigid, p.vibration, p.flexion, tilts, stood.end, p.contour);
     // feet: x y z pitch yaw roll
     const toe = board ? clamp(p.edge || 0, -1, 1) : 0, back_ = clamp(p.back || 0), ptc = p.pitch || [0, 0]; // toe is + on the toe edge, - on the heels
-    const own = [1, -1].map((s, i) => board ? [0, rise + (p.heave || 0), 0, 0, 0, -front * (angle + ptc[0])] : [s * (wide + (steps?.[i].x || 0)), flatRise + stands[i].up + (lift[i] || 0) + (steps?.[i].lift || 0), fz[i], angle + stood.end * tilts[i] + (p.tips || 0) + ptc[i] + (steps?.[i].pitch || 0), s * ((steps?.[i].yaw || 0) - (p.wedge || 0)), (p.cross || 0) * (i ? 0 : 1) + s * (steps?.[i].edge || 0) + (p.cant || 0)]);
+    const own = [1, -1].map((s, i) => board ? [0, rise + (p.heave || 0) + .12 * Math.abs(Math.sin(p.deck || 0)), 0, p.deck || 0, 0, -front * (angle + ptc[0])] : [s * (wide + (steps?.[i].x || 0)), flatRise + stands[i].up + (lift[i] || 0) + (steps?.[i].lift || 0), fz[i], angle + stood.end * tilts[i] + (p.tips || 0) + ptc[i] + (steps?.[i].pitch || 0), s * ((steps?.[i].yaw || 0) - (p.wedge || 0)), (p.cross || 0) * (i ? 0 : 1) + s * ((steps?.[i].edge || 0) + (p.dig || 0)) + (p.cant || 0)]);
     // `tweak` is how far a grab is pushed past just holding on. It scales the turning of the body and the skis, not where they are.
     const push = p.tweak ?? 1, bone = n => n > 3 ? mix(.65, 1, push) : 1;
     const planted = own.map((f, i) => f.map((v, n) => blend(v, g => { const q = board ? g.B[n] * ([0, 4, 5].includes(n) ? flipX : 1) : g[i ? 'R' : 'L'][n]; return n < 3 ? q * size : q * bone(n); })));
@@ -587,6 +588,7 @@ export function makeRider(o) {
       carving(p.loose || 0, .14 - .01 * inside, -.2 - .015 * inside, .07 - .07 * inside);
       if (board && p.glide) lead > 0 ? carving(p.glide, .19, -.14, .06) : toe > 0 ? carving(p.glide, .11, -.2, .1) : carving(p.glide, .19, -.13, -.02);
       if (p.throw) { to.y += s * p.throw * .13 * H; to.x += s * .03 * H * Math.abs(p.throw); to.z -= s * p.throw * .06 * H; }
+      if (p.wind) { const [a, b, c, d] = handOf(p.wind, s === p.wind.way, board); to.lerp(at(s * (R.sh * a + b * H), L.torso * c, d * H), p.wind.w); } // takeoff.js
       if(p.counter){
         to.y+=s*p.counter*.11;
         to.z-=p.counter*H*(.12+s*.035);
@@ -615,6 +617,7 @@ export function makeRider(o) {
       } else touch.gap[i] = 0;
       // An arm up between you and what you are about to brush past.
       if (p.guard?.[i]) to.lerp(at(s * R.sh * 1.15, L.torso * 1.02, .2 * H), p.guard[i]);
+      if (p.whip?.[i]) to.lerp(at(s * (R.sh + .1 * H), L.torso * 1.55, .05 * H), p.whip[i]);
       if (put) to.lerp(swingD.set(put.hands[i][0] * H, put.hands[i][1] * H, put.hands[i][2] * H), W);
       if (busy[i]) { // this arm carries the camera: half stretched the way the pole points, whatever the other one is doing
         const x = stick.poleX, y = stick.poleY, z = stick.poleZ; swingD.set(x, y - .42 + .2 * Math.max(0, y), Math.max(z, -.12) + .22).normalize();

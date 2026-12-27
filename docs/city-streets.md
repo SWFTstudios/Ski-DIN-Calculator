@@ -18,7 +18,7 @@ These are choices, not measurements of a real place.
 
 ## Trying again
 
-Each spot is a marker already: "Go back" (G on a keyboard) returns you to its run-in at the speed you would have had. Hold it to set your own marker, which then wins. The Mountain menu has a button for each spot.
+Each spot is a marker already: "Go back" (G on a keyboard) returns you to its run-in at the speed you would have had. Hold it to set your own marker, which then wins. In the mountain menu, tap a spot on Foundry Hill to start there.
 
 ## Changing it
 

@@ -46,13 +46,13 @@ test('Deep snow is slower, turns rounder, and makes a pizza weak',()=>{
   const p=ride(go({v:3},on(1)),1,on(1));assert.ok(p.sink>.12);assert.equal(ride(go(),1).sink,0);
   assert.ok(ride(go({board:true,soft:1}),5,on(1)).v>speed(1),'a board floats better');
 });
-test('Snow gets deeper towards the trees, stays groomed at every jump and rail, and indoors and in the city it is all groomed',()=>{
+test('Snow gets deeper towards the trees, stays groomed at every jump and rail a crew built, and indoors and in the city it is all groomed',()=>{
   for(const [name,run] of Object.entries(RUNS)){
     if(run.open)continue; // free roam has no edges to measure from: see roam.test.mjs
     const c=makeCourse(run), s=run.finish-90;
     if(run.decor.indoor||run.decor.city){assert.equal(c.snow(s,c.half(s)+5),0);continue;}
     assert.ok(c.snow(s,c.half(s)+5)>.95,name);
-    for(const f of c.features)for(let s=f.s-18;s<f.s+f.end;s+=2)for(const k of [-1,0,1])assert.ok(c.snow(s,f.x+k*(f.width||f.w)/2)<.05,`${name} ${f.name} at ${s}`);
+    for(const f of c.features)if(!f.wild)for(let s=f.s-18;s<f.s+f.end;s+=2)for(const k of [-1,0,1])assert.ok(c.snow(s,f.x+k*(f.width||f.w)/2)<.05,`${name} ${f.name} at ${s}`);
     let deep=0;for(let s=0;s<run.finish;s+=5)for(let x=-c.half(s)+2;x<c.half(s)-2;x+=2)deep+=c.snow(s,x)>.9;// Tremblant's narrow trails are groomed from side to side, as they are there.
     // The Academy is a groomed learning slope.
     if(name!=='academy'&&!name.startsWith('trem')&&!RESORTS.some(r=>name.startsWith(r.prefix)))assert.ok(deep>20,name+' has powder to ride');
