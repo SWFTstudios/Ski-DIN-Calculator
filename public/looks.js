@@ -2,7 +2,7 @@
    you drop on one moment. It takes the drawn frame and the words on it and gives back one picture, so any camera can have any look, and
    the preview is the same as the saved video. Everything depends only on the time in the video, never on what was drawn before. */
 const LOOKS={
-  LIST:[['none','Clean'],['vhs','VHS'],['fisheye','Fisheye'],['super8','Super 8'],['night','Night vision'],['pixel','8-bit']],
+  LIST:[['none','Clean'],['vhs','VHS'],['fisheye','Fisheye'],['super8','Super 8'],['night','Night vision'],['pixel','8-bit'],['sun','Bluebird'],['shade','In the shade'],['storm','Storm day'],['city','City']],
   // `secs` is how long it lasts on screen.
   HITS:{jolt:{name:'Jolt',secs:.5},punch:{name:'Zoom punch',secs:.7},flash:{name:'Flash',secs:.4},glitch:{name:'Glitch',secs:.55},whip:{name:'Whip',secs:.4},rumble:{name:'Rumble',secs:1.1}},
   has:e=>LOOKS.LIST.some(([k])=>k===e.fx&&k!=='none'),
@@ -109,6 +109,19 @@ void main(){
     c=(pic(f+o)+pic(f-o)+pic(f+vec2(o.x,-o.y))+pic(f-vec2(o.x,-o.y)))*.25;
     vec2 m=mod(floor(v*k),2.);float d=(m.x+m.y*2.==0.?-.375:m.x+m.y*2.==3.?-.125:m.x>.5?.125:.375);
     c=mix(vec3(luma(c)),c,1.4);c=floor(c*6.+.5+d*.45)/6.;
+  }else if(look>=6){
+    // The light of a day, not a camera: snow, sky and shadow each pulled their own way.
+    vec3 q=seen(u);float l=luma(q),sky=clamp((q.b-q.r)*2.2,0.,1.);vec3 f;
+    if(look==6){ // hard, low sun: deep sky, blue shadows, warm snow
+      f=mix(vec3(l),q,1.18);f=mix(f,f*f*(3.-2.*f),.42);f*=mix(vec3(.86,.95,1.12),vec3(1.,.992,.975),smoothstep(.25,.85,l));f=mix(f,f*vec3(.62,.8,.98),sky*.55);
+    }else if(look==7){ // a face the sun has not reached
+      f=mix(vec3(l),q,.55)*vec3(.84,.94,1.08);f=mix(f,f*f*(3.-2.*f),.25)*.93;f+=vec3(.05,.025,-.02)*smoothstep(.8,1.,l);
+    }else if(look==8){ // falling snow and no sun: nearly black and white, far things fading out
+      f=mix(vec3(l),q,.16);f=(f-.5)*.76+.57;f=mix(f,vec3(.8,.82,.84),.24*smoothstep(.35,1.,v.y));f+=(rnd(floor(v*vec2(aspect,1.)*420.)+tick)-.5)*.05;
+    }else{ // overcast in town: flat, cool and a little green
+      f=mix(vec3(l),q,.7);f=(f-.5)*.9+.5;f*=vec3(.95,1.,1.015);f=mix(f,f+vec3(-.012,.008,.012),1.-l);
+    }
+    c=mix(q,clamp(f,0.,1.),min(1.,a));
   }else c=seen(u);
   if(tear>0.){c.r=mix(c.r,pic(u+vec2(.018*tear,0.)).r,.9);c.b=mix(c.b,pic(u-vec2(.018*tear,0.)).b,.9);c+=tear*(rnd(vec2(floor(v.y*240.),tick)+floor(v.x*90.))-.5)*.28;}
   gl_FragColor=vec4(mix(c,vec3(1.),flash*.92),1.);
