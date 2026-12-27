@@ -366,3 +366,5 @@ function pressLanding(p,c,t,mem){
   else{mem.landed??=t;p.gas=t-mem.landed<1.2?-.62:0;}
 }
 export const moveById=id=>MOVES.find(m=>m.id===id);
+// The builders, for trickmoves.js, which makes a move out of any trick in the trick library.
+export {make,snow,steel,slope,keep,balance,weave};

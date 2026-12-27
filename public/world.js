@@ -679,10 +679,11 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     solid.follow(mountain.group, cam.position, 0); RICH.fine.value = STEPS[step].rich ? 1 : 0; RICH.clear.value = 0;
     renderLens(scene, cam, 0, [], real, true, null, null, null, STEPS[step].rich); drawLabels();
   }
+  let guest = null; // someone else's picture on this canvas: the lesson on a trick's page (teach.js)
   function draw(real) {
     if (due) { const d = due; due = null; d(); }
     let stuck = false, dressedAt = -1; const span = real; let dt = real * speed * (rest ? LINGER : 1); const f = reel?.on.step(real); if (f && reel.parts) cutTo(f); if (f) dt = real = f.dt; clock += dt;
-    if (!me) return; if (mode === 'build') { drawPark(real); return; } haunts.show(mode === 'ride' && !reel && !split.on && !solo && !match); plant();
+    if (!me) return; if (guest && mode === 'demo') { finds.hide(); guest(gl, real); return; } if (mode === 'build') { drawPark(real); return; } haunts.show(mode === 'ride' && !reel && !split.on && !solo && !match); plant();
     if (mode !== 'ride' || split.on) finds.hide(); if (split.on && mode === 'ride' && !reel) { empty(); friends.forEach(f => { if (f.el) f.el.hidden = true; }); atTown(running && !still ? dt : 0, me.root.position); split.draw(real, running && !still ? dt : 0); pace(); return; }
     const tall = cam.aspect < .8, steady=calm??reduced.matches;
     // The shake slider: a clip in the editor has its own, riding has one in the menu. Left alone, it is whatever suits the camera.
@@ -1105,6 +1106,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       demo.pause=true; snap=true; if (!running) once();
     },
     light(part) { lit = part; me?.show(part); if (!running) once(); }, body() { return me?.touch.body; }, snapshot, at() { return demo ? demo.d : 0; },
+    guest(f) { guest = f; if (!running && me) once(); },
     pauseDemo(v) { if (demo) demo.pause = v; }, paused: () => !!demo?.pause, slow(v) { speed = v ? .35 : 1; }, seek(d) { if (demo) { snap = true; demo.d = d; demo.pause = true; if (!running) once(); } },
     run(v) { if (v === running) return; running = v; last = performance.now(); if (v) raf = requestAnimationFrame(frame); else cancelAnimationFrame(raf); }, still(v) { still = v; }, isStill: () => still, fps: () => fps,
     // How richly to draw: 'auto', 'best' or 'light'. Gives back the choice and the name of the step it is on now.
