@@ -12,6 +12,7 @@ export const MOVE = 2048; // the biggest move in bytes: a rider's own (BYTES in 
 const TALK = 4096, QUIET = 45e3; // the biggest message in bytes, and how long until a silent phone loses its seat
 export const PHRASES = 12, CALL = 2e4; // how many set phrases there are (public/online.js has the words), and how long between two calls to race
 export const FULL = 4003, GONE = 4004, MOVED = 4005;
+const SAYS = 12; // how many ready-made lines there are (LINES in public/smalltalk.js)
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => LETTERS[b % LETTERS.length]).join('');
 const no = (error, status) => Response.json({ error }, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -114,7 +115,7 @@ export class Room {
       return this.tell(out.buffer, ws);
     }
     if (m.length > TALK) return; let d; try { d = JSON.parse(m); } catch { return; } if (!d || typeof d !== 'object') return;
-    const world = await this.shared(); if (world && ['screen', 'pad', 'drop', 'ghost', 'result'].includes(d.t)) return; // only for friends
+    const world = await this.shared(); if (world && ['screen', 'pad', 'drop', 'ghost', 'result', 'line'].includes(d.t)) return; // only for friends
     if (d.t === 'screen' || d.t === 'pad') return me ? undefined : this.pair(ws, d);
     if (me?.role) return this.pass(me, d);
     if (d.t === 'hi' && !me) {
@@ -139,6 +140,8 @@ export class Room {
     if (d.t === 'race') { if (!Number.isInteger(d.r) || d.r < 0 || d.r > 3 || !/^own/.test(me.run) || now - (this.called || 0) < CALL) return this.say(ws, { t: 'wait' }); this.called = now; return this.tell({ t: 'race', n: me.n, r: d.r, run: me.run }); }
     if (d.t === 'ready') return this.tell({ t: 'ready', n: me.n }, ws);
     if (d.t === 'time') { if (Number.isInteger(d.ms) && d.ms > 0 && d.ms < 6e5) this.tell({ t: 'time', n: me.n, ms: d.ms }, ws); return; }
+    // A ready-made line from the list in public/smalltalk.js, sent as its number. There are no typed messages between players.
+    if (d.t === 'line') { if (!Number.isInteger(d.i) || d.i < 0 || d.i >= SAYS || now - (me.said || 0) < 1500) return; ws.serializeAttachment({ ...me, said: now }); return this.tell({ t: 'line', n: me.n, i: d.i }, ws); }
     if (d.t === 'drop') { if (now - (this.dropped || 0) < 5000) return; this.dropped = now; const event = typeof d.event === 'string' && EVENT.test(d.event) ? d.event : ''; return this.tell({ t: 'drop', n: me.n, run: event && typeof d.run === 'string' && RUN.test(d.run) ? d.run : me.run, ...event ? { event } : {} }); }
     // A time in seconds or a score, at the end of a contest among friends.
     if (d.t === 'result') { const v = Math.round(+d.v * 100) / 100; if (typeof d.event === 'string' && EVENT.test(d.event) && typeof d.v === 'number' && v >= 0 && v < 3600) this.tell({ t: 'result', n: me.n, event: d.event, v }, ws); return; }

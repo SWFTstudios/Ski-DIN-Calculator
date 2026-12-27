@@ -120,6 +120,14 @@ import tremblantmap from '../public/tremblantmap.js';
 import trailmap from '../public/trailmap.js';
 import places from '../public/places.js';
 import painted from '../public/painted.js';
+import loungeJs from '../public/lounge.js';
+import smalltalkJs from '../public/smalltalk.js';
+import hangoutJs from '../public/hangout.js';
+import hangviewJs from '../public/hangview.js';
+import hanguiJs from '../public/hangui.js';
+import walletJs from '../public/wallet.js';
+import lodgeJs from '../public/lodge.js';
+import lodgeRack from '../public/lodge.webp';
 import pickerJs from '../public/picker.js';
 import pickerCss from '../public/picker.css';
 import reliefJs from '../public/relief.js';
@@ -156,7 +164,6 @@ import storyCss from '../public/story.css';
 import callsJs from '../public/calls.js';
 import callsUi from '../public/callsui.js';
 import callsCss from '../public/calls.css';
-import walletJs from '../public/wallet.js';
 import contestJs from '../public/contest.js';
 import contestView from '../public/contestview.js';
 import contestUi from '../public/contestui.js';
@@ -262,6 +269,7 @@ const FILES = {
   '/herd.js': [herdJs, JS],
   '/contest.js': [contestJs, JS], '/contestview.js': [contestView, JS], '/contestui.js': [contestUi, JS], '/contest.css': [contestCss, CSS],
   '/dangle.js': [dangle, JS], '/cloth/hoodup.cloth': [hoodup, CLOTH], '/cloth/hoodup.webp': [hoodupSewn, 'image/webp'],
+  '/lounge.js': [loungeJs, JS], '/smalltalk.js': [smalltalkJs, JS], '/hangout.js': [hangoutJs, JS], '/hangview.js': [hangviewJs, JS], '/hangui.js': [hanguiJs, JS], '/lodge.js': [lodgeJs, JS], '/lodge.webp': [lodgeRack, 'image/webp'],
   '/onfoot.js': [onfoot, JS], '/city.js': [city, JS], '/cityview.js': [cityView, JS],
   '/split.js': [split, JS], '/phone.js': [phone, JS], '/looks.js': [looks, JS], '/timeline.js': [timeline, JS], '/padedit.js': [padEdit, JS], '/party.js': [party, JS], '/party.css': [partyCss, CSS], '/link.js': [link, JS], '/qr.js': [qr, JS], '/pad.html': [padPage, HTML], '/pad.js': [padJs, JS], '/pad.css': [padCss, CSS], '/poling.js': [poling, JS], '/film.js': [filmModel, JS], '/storyboard.js': [storyboard, JS],
   '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/neck.js': [neck, JS], '/chop.js': [chop, JS], '/needle.js': [needle, JS], '/rocks.js': [rocks, JS], '/goggles.js': [goggles, JS], '/wet.js': [wet, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/find.js': [find, JS], '/clips.js': [clips, JS],
