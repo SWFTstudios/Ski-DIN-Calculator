@@ -34,6 +34,9 @@ const FIRS = [320, 640]; let firs = null, bough = null; const tree = t => { wrap
 export const fetchFirs = (laden, done) => { firs ||= load('/firs.webp'); firs.then(b => Promise.all([0, 1, 2].map(i => cut(b, (i + (laden ? 3 : 0)) * FIRS[0], 0, ...FIRS)))).then(ts => done(ts.map(tree))).catch(e => { firs = null; console.warn(e); }); };
 export const fetchBough = done => { (bough ||= load('/bough.webp')).then(b => cut(b, 0, 0, 320, 320)).then(t => done(tree(t))).catch(e => { bough = null; console.warn(e); }); };
 
+// The mountains round a resort, for mountain.js. Only one is kept at a time on the graphics chip by whoever asks.
+export const fetchView = async url => { const t = upright(new THREE.Texture(await createImageBitmap(await load(url), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))); t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
+
 /* ---------- shaders ----------
    Every mesh made in villageview.js carries `lamp`: the colour of the lamps and fires that shine on this spot, and its height above the ground, in tenths of a metre. */
 export const NOISE = 'float vh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(vh(i),vh(i+vec2(1,0)),f.x),mix(vh(i+vec2(0,1)),vh(i+1.),f.x),f.y);}';

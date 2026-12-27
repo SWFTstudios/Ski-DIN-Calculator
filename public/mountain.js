@@ -8,7 +8,7 @@ import { WAY } from './city.js';
 import { drawRail, drawLegs, drawFlags, gate } from './jibs.js';
 import { levelOf } from './course.js';
 import { RICH, yielding, LEAFY } from './rich.js';
-import { fetchFirs, slot } from './scans.js';
+import { fetchFirs, fetchView, slot } from './scans.js';
 import { villageOf } from './village.js';
 import { makeVillages } from './villageview.js';
 import { drawWalls } from './rocks.js';
@@ -65,11 +65,26 @@ export function makeFar(gl) {
     float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}`;
   const pano = new THREE.WebGLRenderTarget(4096, 640, { depthBuffer: false, generateMipmaps: false }), flat = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   pano.texture.wrapS = THREE.RepeatWrapping;
-  const paint = new THREE.ShaderMaterial({ uniforms: { sun: { value: SUN } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `precision highp float;varying vec2 u;uniform vec3 sun;${NOISE}
+  const paint = new THREE.ShaderMaterial({ uniforms: { sun: { value: SUN }, view: { value: null }, real: { value: 0 }, way: { value: new THREE.Vector2(0, 1) } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `precision highp float;varying vec2 u;uniform vec3 sun;uniform sampler2D view;uniform float real;uniform vec2 way;${NOISE}
+    /* Real mountains: tools/ranges/make.py worked out their shape from survey heights, as seen from the resort. The light is laid on here.
+       way: the cosine and sine of the bearing the trail runs. */
+    vec4 surveyed(){float a=u.x*6.2831853;vec2 g=vec2(sin(a),cos(a)),east=vec2(-way.x,way.y),north=way.yx; // of x (left) and z (down the trail)
+      float e=dot(g,east),n_=dot(g,north),k=fract(atan(e,-n_)/6.2831853),v=(1.-u.y)*.999;
+      #define PLANE(i) textureLod(view,vec2(k,(clamp(v,.002,.998)+i)/3.),0.).rgb
+      vec3 what=PLANE(2.);float seen=smoothstep(.10,.20,what.r);if(seen<=0.)return vec4(0.);
+      float le=(PLANE(0.).r*255.-128.)/127.,ls=(PLANE(1.).r*255.-128.)/127.,near=clamp((what.r*255.-60.)/195.,0.,1.),bare=what.g,wood=what.b;
+      vec3 m=normalize(vec3(dot(vec2(le,-ls),east),sqrt(max(.02,1.-le*le-ls*ls)),dot(vec2(le,-ls),north)));
+      vec2 p=u*vec2(4096.,640.);float lit=clamp(dot(m,sun)*1.55+.10,0.,1.),grain=n(p*.9)*.6+n(p*.37)*.4;
+      vec3 c=mix(mix(vec3(.46,.58,.80),vec3(1.,.985,.95),smoothstep(0.,.9,lit)),mix(vec3(.22,.25,.33),vec3(.54,.49,.45),lit)*(.72+.56*grain),bare*.92);
+      // Forest: single crowns up close, a dark felt far away, with snow showing between the trees.
+      float crowns=mix(.5,n(p*vec2(1.1,.8)+7.),smoothstep(.15,.6,near));c=mix(c,mix(vec3(.06,.10,.14),vec3(.19,.25,.24),lit)*(.55+.9*crowns),smoothstep(.12,.55,wood-.25*(crowns-.5)));
+      float air_=1.-near;c=mix(c,vec3(.70,.81,.95),.72*air_*air_+.08*air_);
+      // Thin mist in the valleys. It also hides where the snow you ride on fades out.
+      float e_=mix(${LOW}.,${HIGH}.,u.y);c=mix(c,vec3(.77,.85,.95),.5*smoothstep(-1.,-9.,e_+2.*n(vec2(u.x*40.,3.))));return vec4(c,1.)*seen;}
     float land(vec2 p,int oct){float r=length(p),k=clamp((r-2.2)/7.,0.,1.),a=.5,s=0.,w=1.;vec2 q=p*.42+vec2(3.1,8.4);q+=.55*vec2(n(p*.5),n(p*.5+7.));
       for(int i=0;i<9;i++){if(i>=oct)break;float v=1.-abs(2.*n(q)-1.);v*=v*w;w=clamp(v*1.9,0.,1.);s+=a*v;a*=.5;q=mat2(1.6,1.2,-1.2,1.6)*q+vec2(5.,3.);}
       return -.62+.42*smoothstep(0.,.45,k)+1.95*pow(k,.95)*s*mix(.7,1.2,n(p*.23+4.));}
-    void main(){float a=u.x*6.2831853,e=radians(mix(${LOW}.,${HIGH}.,u.y));vec2 d=vec2(sin(a),cos(a));float slope=tan(e),t=1.7,last=t,y=0.;bool hit=false;
+    void main(){if(real>.5){gl_FragColor=surveyed();return;}float a=u.x*6.2831853,e=radians(mix(${LOW}.,${HIGH}.,u.y));vec2 d=vec2(sin(a),cos(a));float slope=tan(e),t=1.7,last=t,y=0.;bool hit=false;
       for(int i=0;i<210;i++){y=slope*t;float g=land(d*t,6);if(y<g){hit=true;break;}last=t;t+=max(.012,(y-g)*.42)+t*.0035;if(t>17.)break;}
       if(!hit){gl_FragColor=vec4(0.);return;}
       for(int i=0;i<7;i++){float m=.5*(last+t);if(slope*m<land(d*m,8))t=m;else last=m;}
@@ -80,10 +95,14 @@ export function makeFar(gl) {
       float line=-.02+.16*n(p*3.)+.08*n(p*17.),wood=smoothstep(line+.05,line-.05,y)*smoothstep(.62,.4,steep);
       float clear=smoothstep(.63,.72,.5*n(p*vec2(9.,5.)+2.)+.28*n(p*31.)+.22*n(p*83.));c=mix(c,mix(vec3(.07,.13,.19),vec3(.16,.23,.27),lit)*(0.7+.6*n(p*150.)),wood*(1.-.8*clear));
       c=mix(c,vec3(.72,.82,.95),clamp(1.-exp(-(t-1.)*.085),0.,.8)*(1.-.35*smoothstep(-.3,1.2,y)));gl_FragColor=vec4(c,1.);}` });
-  flat.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), paint)); pano.scissorTest = true; let painted = '';
+  flat.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), paint)); pano.scissorTest = true; let painted = '', shown = '', wanted = '';
+  /* Stands the real mountains round a run: {id, way} from vista.js, or null for the made-up range. Until the picture is here the old one stays. */
+  const places = paint.uniforms, views = {}, show = (t, v) => { places.view.value = t; places.real.value = +!!t; if (v) { const b = v.way * Math.PI / 180; places.way.value.set(Math.cos(b), Math.sin(b)); } shown = t ? v.id + v.way : ''; };
+  const look = v => { const key = v ? v.id + v.way : ''; if (key === wanted) return; wanted = key; if (!v) return show(null);
+    if (shown && !views[v.id]) show(null); (views[v.id] ||= fetchView('/ranges/' + v.id + '.webp')).then(t => { if (wanted === key) { show(t, v); far.fresh?.(); } }).catch(e => { delete views[v.id]; if (wanted === key) wanted = ''; console.warn(e); }); };
   // Drawn in strips, so no single piece of work is long enough for an older phone to give up on it.
   // The light on the peaks is in the picture, so it is painted again when the sun has moved.
-  const repaint = () => { const now = SUN.toArray().map(v => v.toFixed(2)).join(); if (now === painted) return; painted = now; const clears = gl.autoClear, to = gl.getRenderTarget(); gl.autoClear = false;
+  const repaint = () => { const now = [...SUN.toArray().map(v => v.toFixed(2)), shown].join(); if (now === painted) return; painted = now; const clears = gl.autoClear, to = gl.getRenderTarget(); gl.autoClear = false;
     for (let i = 0; i < 16; i++) { pano.scissor.set(i * 256, 0, 256, 640); gl.setRenderTarget(pano); gl.render(flat, eye); gl.getContext().flush(); }
     gl.setRenderTarget(to); gl.autoClear = clears; };
   const tone = Object.fromEntries(['low', 'mid', 'high', 'glow', 'lit', 'shade', 'grey', 'haze'].map(k => [k, { value: new THREE.Vector3() }])); for (const k of ['cover', 'gone', 'veil']) tone[k] = { value: 0 };
@@ -126,7 +145,7 @@ export function makeFar(gl) {
       }` }));
   dome.renderOrder = 9; /* last, right at the back: only the sky you can see is worked out */ dome.frustumCulled = false; far.add(dome); const u = dome.material.uniforms;
   // `night` is 2 in the far north, `north` says the far hills are low ones.
-  far.air = (a, night, north, sharp) => { u.night.value = +night; u.fells.value = north ? 4.5 : 1; RICH.pano.value = pano.texture; RICH.fells.value = u.fells.value; RICH.lamps.value = a.night ? 1 : { evening: .8, morning: .3 }[a.time] ?? Math.min(.35, .08 + .3 * a.cover); for (const k in RICH.sky) if (k in a) Array.isArray(a[k]) ? RICH.sky[k].value.set(...a[k]) : RICH.sky[k].value = a[k]; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted) repaint(); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
+  far.look = look; far.air = (a, night, north, sharp) => { u.night.value = +night; u.fells.value = north && !shown ? 4.5 : 1; RICH.pano.value = pano.texture; RICH.fells.value = u.fells.value; RICH.lamps.value = a.night ? 1 : { evening: .8, morning: .3 }[a.time] ?? Math.min(.35, .08 + .3 * a.cover); for (const k in RICH.sky) if (k in a) Array.isArray(a[k]) ? RICH.sky[k].value.set(...a[k]) : RICH.sky[k].value = a[k]; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted || shown) repaint(); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
 }
 
 /* ---------- firs: painted once, then stood up as three crossed cards ---------- */
