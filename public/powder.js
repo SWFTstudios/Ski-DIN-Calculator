@@ -22,6 +22,7 @@ export function makeTrench(scene,material,ground,sun){
   const at={position:new THREE.BufferAttribute(pos,3),normal:new THREE.BufferAttribute(nor,3),color:new THREE.BufferAttribute(col,3),uv:new THREE.BufferAttribute(uv,2),soft:new THREE.BufferAttribute(soft,1)};
   const shape=(index,m,order)=>{const g=new THREE.BufferGeometry();for(const k in at)g.setAttribute(k,at[k]);g.setIndex(index);const o=new THREE.Mesh(g,m);o.frustumCulled=false;o.renderOrder=order;scene.add(o);return o;};
   const cut=shape(walls,material,0), top=shape(lid,new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),1);cut.receiveShadow=true;
+  top.material.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.y+=.07;');}; // the hill can bulge a little between the two rims, and would show through as shards of snow in the hole
   let i=0, count=0, trail=[], last=null, dirty=false, whole=true, tint=null;
   const point=(i,x,y,z)=>{for(let j=0;j<W;j++){const k=(i*W+j)*3;pos[k]=x;pos[k+1]=y;pos[k+2]=z;nor[k]=nor[k+2]=0;nor[k+1]=1;}};
   // One slice across. `c` and `e` point to the left of the way you are going, `w` is half as wide as the trench, `d` how deep.
@@ -56,6 +57,7 @@ export function makeTrench(scene,material,ground,sun){
       if(last){fx=o.x-last.x;fz=o.z-last.z;const l=Math.hypot(fx,fz);if(l<.02)return;if(l<.12){fx=last.fx;fz=last.fz;}else{fx/=l;fz/=l;}}
       else{const l=Math.hypot(o.vx,o.vz)||1;fx=o.vx/l;fz=o.vz/l;}
       Object.assign(o,{fx,fz,c:fz,e:-fx});
+      if(last){const far=.02+.45*Math.hypot(o.x-last.x,o.z-last.z);o.w=clamp(o.w,last.w-far,last.w+far);} // it widens and closes over a stride, or the edges fold into shards
       if(!last){ // start with a slope down into it
         i=(i+1)%N;point(i,pos[i*W*3],pos[i*W*3+1],pos[i*W*3+2]);i=(i+1)%N;cap(i,o,-.5);i=(i+1)%N;last=o;trail=[];count++;
       }else if(Math.hypot(o.x-last.x,o.z-last.z)>=STEP){i=(i+1)%N;last=o;
@@ -91,7 +93,7 @@ function lumps(){ // four little clouds in one picture, lit from above
   const t=new THREE.DataTexture(o,S*2,S*2);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;
 }
 export function makeClouds(scene){
-  const pos=new Float32Array(P*3).fill(-99), look=new Float32Array(P*4), v=Array.from({length:P},()=>[0,0,0,0,1,0,0]), g=new THREE.BufferGeometry();
+  const pos=new Float32Array(P*3).fill(-99), look=new Float32Array(P*4), v=Array.from({length:P},()=>[0,0,0,0,1,0,0,2.3]), g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('look',new THREE.BufferAttribute(look,4));
   const m=new THREE.PointsMaterial({map:lumps(),size:1,transparent:true,depthWrite:false});
   m.onBeforeCompile=s=>{
@@ -101,26 +103,29 @@ export function makeClouds(scene){
       .replace('#include <map_particle_fragment>','vec4 puff=texture2D(map,(gl_PointCoord+vec2(mod(vLook.z,2.),floor(vLook.z/2.)))*.5);diffuseColor*=vec4(mix(vec3(.80,.87,.97),vec3(1.),vLook.y)*puff.rgb,puff.a*vLook.x);');
   };
   const cloud=new THREE.Points(g,m);cloud.frustumCulled=false;cloud.renderOrder=3;scene.add(cloud);let n=0;
-  const put=(x,y,z,vx,vy,vz,size,grow,life,thick)=>{n=(n+1)%P;pos[n*3]=x;pos[n*3+1]=y;pos[n*3+2]=z;look[n*4]=size;look[n*4+1]=0;look[n*4+2]=.55+.45*Math.random();look[n*4+3]=Math.random()*4|0;v[n]=[vx,vy,vz,life,life,grow,thick];};
+  const put=(x,y,z,vx,vy,vz,size,grow,life,thick,drag=2.3)=>{n=(n+1)%P;pos[n*3]=x;pos[n*3+1]=y;pos[n*3+2]=z;look[n*4]=size;look[n*4+1]=0;look[n*4+2]=.55+.45*Math.random();look[n*4+3]=Math.random()*4|0;v[n]=[vx,vy,vz,life,life,grow,thick,drag];};
   const r=k=>(Math.random()-.5)*2*k;
   let owed=0;
   return {
     /* What a rider throws up in a 60th of a second. `side` is the outside of the turn (world x,z), `half` how far the trench reaches to each
        side, `burst` a sudden drop into the snow, 0 to 1. Everything comes off the surface at y. */
-    ride({x,y,z,vx,vz,v,deep,edge,side,half,burst,few}){
+    ride({x,y,z,vx,vz,v,deep,edge,side,half,burst,few,wall=0,vy=0}){
+      const down=Math.min(0,vy), fall=down/(v||1); // on a steep hill what you throw up is falling away down it as fast as you are
       const fast=clamp(v/11), k=deep*(few?.35:1), fx=vx/(v||1), fz=vz/(v||1);
-      owed+=k*fast*(.9+4.6*edge)+burst*k*8;
+      owed+=k*fast*(.9+4.6*edge)+burst*k*8+wall*k*10;
       for(;owed>=1;owed--){
         const turn=Math.random()<edge*1.15, u=Math.random();
-        if(burst&&Math.random()<.6){const a=r(1);put(x+fx*.35+side[0]*a*half,y+.1,z+fz*.35+side[1]*a*half,vx*.75+side[0]*a*2,1.8+3.2*u*burst,vz*.75+side[1]*a*2,.3+.3*u,1.7,.55+.5*u,.75);}
+        // Going in to the hips, a wall of it goes up in front of you and you ride through it.
+        if(wall&&Math.random()<.8){const a=r(1), f=.5+2*Math.random(), up=.3+.3*u;put(x+fx*f+side[0]*a*.8,y+up+fall*f,z+fz*f+side[1]*a*.8,vx+side[0]*a*.8,down+(1.7+2.6*u)*(.5+.6*wall),vz+side[1]*a*.8,up,1.5,.6+.7*u,.9,1.15);}
+        else if(burst&&Math.random()<.6){const a=r(1);put(x+fx*.35+side[0]*a*half,y+.1,z+fz*.35+side[1]*a*half,vx*.75+side[0]*a*2,down+1.8+3.2*u*burst,vz*.75+side[1]*a*2,.3+.3*u,1.7,.55+.5*u,.75);}
         // The wall of snow off the outside of a turn. It leaves low and fast, climbs, and hangs in the air behind you.
-        else if(turn){const out=(1.4+2.6*u)*(.5+edge)*(.45+fast), back=Math.random();put(x+side[0]*half*.9-fx*back*.7+r(.12),y+.04,z+side[1]*half*.9-fz*back*.7+r(.12),vx*(.62+.16*r(1))+side[0]*out,(1.3+3.5*u*edge)*(.4+.75*fast),vz*(.62+.16*r(1))+side[1]*out,.18+.26*u,1.2+.9*u,.8+.95*u,.82);}
+        else if(turn){const out=(1.4+2.6*u)*(.5+edge)*(.45+fast), back=Math.random();put(x+side[0]*half*.9-fx*back*.7+r(.12),y+.04,z+side[1]*half*.9-fz*back*.7+r(.12),vx*(.62+.16*r(1))+side[0]*out,down+(1.3+3.5*u*edge)*(.4+.75*fast),vz*(.62+.16*r(1))+side[1]*out,.18+.26*u,1.2+.9*u,.8+.95*u,.82);}
         // Running straight it pours past your shins on both sides and lies down again behind your tails.
-        else{const s=Math.random()<.5?-1:1;put(x+side[0]*s*half*.85+fx*.25+r(.08),y+.02,z+side[1]*s*half*.85+fz*.25+r(.08),vx*.6+side[0]*s*(.5+u),.5+.9*u*fast,vz*.6+side[1]*s*(.5+u),.16+.2*u,.85,.45+.5*u,.5);}
+        else{const s=Math.random()<.5?-1:1;put(x+side[0]*s*half*.85+fx*.25+r(.08),y+.02,z+side[1]*s*half*.85+fz*.25+r(.08),vx*.6+side[0]*s*(.5+u),down+.5+.9*u*fast,vz*.6+side[1]*s*(.5+u),.16+.2*u,.85,.45+.5*u,.5);}
       }
     },
     step(dt){
-      for(let i=0;i<P;i++){const q=v[i];if(q[3]<=0)continue;q[3]-=dt;const drag=Math.exp(-2.3*dt);q[0]*=drag;q[2]*=drag;q[1]=q[1]*Math.exp(-1.7*dt)-2.6*dt;
+      for(let i=0;i<P;i++){const q=v[i];if(q[3]<=0)continue;q[3]-=dt;const drag=Math.exp(-q[7]*dt);q[0]*=drag;q[2]*=drag;q[1]=q[1]*Math.exp(-Math.min(1.7,q[7])*dt)-2.6*dt;
         const age=1-q[3]/q[4];look[i*4]+=q[5]*dt*(1.25-age);look[i*4+1]=q[6]*Math.min(1,age*9)*(1-age)**1.25;
         pos[i*3]+=q[0]*dt;pos[i*3+1]+=q[1]*dt;pos[i*3+2]+=q[2]*dt;if(q[3]<=0)pos[i*3+1]=-99;}
       g.attributes.position.needsUpdate=g.attributes.look.needsUpdate=true;
