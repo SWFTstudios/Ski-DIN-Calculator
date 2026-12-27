@@ -14,7 +14,7 @@ import { cutBody, bodyOf, limbsOf, SLEEVE } from './anatomy.js';
 import { restOn } from './drape.js';
 import { skinOf, furOf } from './face.js';
 import { print, side as sideways, sideOn } from './scanned.js';
-import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, graphic, pole } from './kit.js';
+import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, outline, graphic, pole } from './kit.js';
 import { weight, chase, pendulum, edge, handle } from './flow.js';
 import { handOf } from './takeoff.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), rad = d => d * Math.PI / 180;
@@ -39,33 +39,33 @@ const GRABS = {
     daffy:    { name: 'Daffy', pts: 90, cr: .05, lean: .11, tilt: .01, twist: .3, hips: -.2, open: [0, 0], L: [.12, .13, .62, -1.02, 0, 0], R: [-.12, .12, -.56, 1.1, 0, 0], free: 1.15 },
     seaman:   { name: 'Screamin’ seaman', pts: 160, cr: 0, lean: .15, tilt: .01, twist: .33, hips: -.48, open: [.04, .26], L: [-.3, .04, .33, -.2, -.2, -.43], R: [.28, .01, -.27, .2, .2, .43], free: 1.32,
       by: { L: [.022, -.09, .073, -.071, -.37, -.326], R: [.056, -.054, -.052, .184, .256, .146], open: [-.036, .112], hand: [.1, 0, .062] } },
-    genie:    { name: 'Genie', pts: 230, cr: .52, lean: .348, tilt: .189, twist: 1.062, hips: -.306, open: [1.504, 1.73], L: [.054, -.099, .467, -.592, -.312, -.926], R: [.028, .119, -.008, .334, .365, .675], hr: ['L', -1, .22],
-      by: { L: [-.017, .003, .027, -.052, 0, -.175], R: [-.023, -.036, .015, .105, -.023, .018], open: [.36, .013], hand: [.071, .005, .03] },
-      tw: { cr: .715, lean: .298, tilt: .145, twist: .896, hips: -.434, open: [1.962, 1.132], L: [.043, .241, .461, -.92, -.333, -.825], R: [.117, -.154, -.076, .258, .284, .384] } },
-    safety:   { name: 'Safety', pts: 100, cr: .43, lean: -.14, tilt: .5, twist: .63, hips: .49, open: [.77, -.64], L: [-.11, .3, .02, .41, -.31, -.43], R: [-.58, -.32, -.14, .41, -.52, -.81], hr: ['R', 1, -.06],
-      by: { L: [-.007, -.01, -.005, -.011, .002, .008], R: [-.035, .037, .044, .221, -.092, -.097], open: [-.009, -.361], hand: [.077, -.005, .03] },
-      tw: { cr: .691, lean: -.391, tilt: .417, twist: .727, hips: .525, open: [.406, -.721], L: [-.324, .393, -.068, .322, -.272, -1.228], R: [-.584, .497, -.08, .397, -.409, -1.369] } },
+    genie:    { name: 'Genie', pts: 230, cr: .237, lean: .559, tilt: .157, twist: 1.021, hips: -.349, open: [1.522, 1.716], L: [.051, .418, .388, -.604, -.301, -.895], R: [.021, .229, .063, .333, .366, .662], pole: [.096, .794, -.93], hr: ['L', -1, .22],
+      by: { L: [.054, -.127, .071, -.096, .208, -.31], R: [-.027, -.037, .031, .063, .158, .067], open: [.671, .032], hand: [-.018, -.051, .039] },
+      tw: { cr: .192, lean: .675, tilt: .147, twist: .898, hips: -.43, open: [1.948, 1.133], L: [.043, .447, .597, -.919, -.328, -.824], R: [.115, .048, .062, .256, .282, .374], pole: [.111, .38, -.93] } },
+    safety:   { name: 'Safety', pts: 100, cr: .421, lean: -.133, tilt: .499, twist: .629, hips: .487, open: [.769, -.638], L: [-.109, .303, .022, .41, -.31, -.431], R: [-.581, -.324, -.138, .41, -.52, -.814], pole: [.084, .38, -.93], hr: ['R', 1, -.06],
+      by: { L: [-.003, -.024, -.041, -.021, .02, -.078], R: [-.072, .033, .038, .227, -.09, -.151], open: [.072, -.421], hand: [.097, -.006, .011] },
+      tw: { cr: 1.086, lean: -.614, tilt: .419, twist: .719, hips: .502, open: [.862, -.764], L: [-.333, .24, -.166, .292, -.291, -1.155], R: [-.585, .341, -.188, .404, -.415, -1.201], pole: [-.256, .625, -.93] } },
     liukang:  { name: 'Liu Kang', pts: 200, cr: .231, lean: -.26, tilt: .43, twist: .171, hips: .215, open: [.077, -.42], L: [.481, .13, .31, .022, .201, .162], R: [-.5, .148, -.061, .648, -.32, -.922], hr: ['R', 1, -.08],
       by: { L: [-.01, 0, -.009, -.013, 0, .009], R: [-.082, .01, .042, .235, -.158, -.078], open: [-.013, -.404], hand: [.074, -.007, .041] },
       tw: { cr: .43, lean: -.57, tilt: .41, twist: -.12, hips: .47, open: [1.14, .1], L: [.52, .29, .45, -.143, -.48, .36], R: [-.44, -.06, -.08, .52, -.77, -.63] } },
-    mute:     { name: 'Mute', pts: 110, cr: .258, lean: .505, tilt: .662, twist: 1.217, hips: .027, open: [1.254, 1.084], L: [-.169, .136, .383, -.606, -.526, -.985], R: [-.158, .146, -.036, .438, .672, -.125], hr: ['L', 1, .24], arm: [.28, 1, .1],
-      by: { L: [-.007, .017, .067, .005, -.154, -.2], R: [-.018, -.041, .021, .106, -.027, .024], open: [.157, .034], hand: [.034, .016, .013] },
-      tw: { cr: .755, lean: -.191, tilt: .807, twist: 1.786, hips: .542, open: [2.171, .52], L: [.614, -.051, .194, -.331, -.56, .324], R: [.418, .141, -.305, .528, .569, .627] } },
-    octo:     { name: 'Octograb', pts: 300, cr: .415, lean: -.172, tilt: -.132, twist: .827, hips: .333, open: [-.329, .346], L: [.501, -.231, -.29, -.203, .294, .702], R: [.346, .154, -.159, .767, -.318, .873], hr: ['L', -1, .84], hl: ['R', 1, -.8],
-      by: { L: [-.118, .082, -.267, .421, -.203, -.908], R: [.01, -.326, -.106, .564, -.721, .331], open: [1.132, -.094], hand: [.106, .053, .252] },
-      tw: { cr: .629, lean: -.126, tilt: -.186, twist: .16, hips: .557, open: [-.811, 1.627], L: [.492, -.084, -.316, -.143, .402, -.364], R: [.62, .287, -.249, 1.232, -.321, .952] } },
-    japan:    { name: 'Japan', pts: 170, cr: .273, lean: -.042, tilt: .287, twist: -.759, hips: .125, open: [-.198, 1.945], L: [-.172, .186, -.336, .838, -.392, -.424], R: [-.186, .277, .116, .103, -.939, .617], hr: ['L', -1, -.06],
-      by: { L: [.011, -.058, .129, .491, -.055, -.307], R: [-.351, .206, -.196, .589, .218, -.18], open: [.296, -.134], hand: [.26, -.041, .022] },
-      tw: { cr: 0, lean: .511, tilt: -.089, twist: -1.238, hips: -.077, open: [1.435, 1.181], L: [-.351, .513, -.215, 1.22, -.379, -1.334], R: [-.332, .278, -.044, .072, -.884, -.592] } },
-    critical: { name: 'Critical', pts: 180, cr: .047, lean: .511, tilt: .294, twist: .633, hips: -.24, open: [2.136, .442], L: [-.071, .175, .412, -.597, -.67, -.982], R: [-.034, .228, .053, .068, .744, .234], hr: ['L', -1, .42], arm: [.28, 1, .1],
-      by: { L: [-.006, -.021, .03, 0, -.132, -.266], R: [-.023, -.032, .028, .164, -.016, .024], open: [.17, .032], hand: [.104, -.051, .079] },
-      tw: { cr: .744, lean: -.101, tilt: .38, twist: 1.22, hips: .179, open: [2.045, .065], L: [.406, .279, .267, -.545, -.365, .297], R: [.308, .098, -.16, .221, .72, .401] } },
-    nose:     { name: 'Nose', pts: 150, cr: .612, lean: .238, tilt: .242, twist: .766, hips: -.001, open: [-.792, 2.3], L: [.104, .031, .352, -.696, .357, .388], R: [-.074, .165, .539, -1.027, .34, .465], hr: ['R', 1, .93],
-      by: { L: [-.001, -.002, 0, .001, .002, -.002], R: [.018, -.059, .143, -.129, .205, .468], open: [.034, .874], hand: [.071, .01, .031] },
-      tw: { cr: .387, lean: .422, tilt: .378, twist: .965, hips: -.406, open: [-.766, 2.284], L: [.02, .082, .422, -.574, -.156, .306], R: [-.179, .331, .481, -.926, .011, .396] } },
-    truck:    { name: 'Truck driver', pts: 260, cr: 1.009, lean: -.093, tilt: -.242, twist: -.42, hips: .135, open: [1.224, 1.349], L: [.068, .321, .565, -1.525, .222, -.293], R: [-.09, .304, .579, -1.563, -.046, .208], hr: ['R', 1, .93], hl: ['L', 1, .93],
-      by: { L: [.004, .054, .195, -.176, -.164, -.426], R: [-.015, .004, .252, -.126, .223, .495], open: [1.115, 1.172], hand: [.06, .012, .033] },
-      tw: { cr: .922, lean: .096, tilt: .464, twist: .614, hips: -.38, open: [1.949, 2.255], L: [-.277, .364, .527, -1.51, .202, -.885], R: [-.457, .342, .586, -1.54, -.055, -.127] } },
+    mute:     { name: 'Mute', pts: 110, cr: .258, lean: .504, tilt: .662, twist: 1.217, hips: .03, open: [1.253, 1.082], L: [-.167, .15, .379, -.61, -.526, -.985], R: [-.158, .147, -.036, .433, .672, -.122], pole: [-.043, .41, -.93], hr: ['L', 1, .24], arm: [.28, 1, .1],
+      by: { L: [-.02, .007, .045, .032, -.166, -.212], R: [-.014, -.065, .015, .094, -.006, .019], open: [.179, .001], hand: [.035, .05, .025] },
+      tw: { cr: .755, lean: -.191, tilt: .807, twist: 1.786, hips: .542, open: [2.171, .52], L: [.614, -.051, .194, -.331, -.56, .324], R: [.418, .141, -.305, .528, .569, .627], pole: [-.08, .36, -.93] } },
+    octo:     { name: 'Octograb', pts: 300, cr: .411, lean: .325, tilt: -.018, twist: .481, hips: -.619, open: [-.708, 2.029], L: [.532, .102, .028, 1.374, -.855, 1.354], R: [.039, -.473, .499, -.559, .151, .958], pole: [-.04, .369, -.93], poleL: [-.013, 1.17, -.93], hr: ['R', 1, .55], hl: ['L', 1, -.82],
+      by: { L: [.062, .001, -.064, .125, -.024, .028], R: [-.083, .01, .136, .061, .161, .032], open: [.472, .333], hand: [.17, .127, .025] },
+      tw: { cr: .001, lean: .608, tilt: -.242, twist: .11, hips: -.567, open: [-.489, 2.226], L: [.176, .532, .179, 1.434, -.695, 1.484], R: [.188, -.519, .61, -.717, .1, .858], pole: [.105, .229, -.93], poleL: [-.24, 1.33, -.93] } },
+    japan:    { name: 'Japan', pts: 170, cr: -.001, lean: .206, tilt: .378, twist: -.345, hips: .487, open: [.225, 2.079], L: [-.146, .465, -.23, .934, -.794, -.175], R: [-.28, .428, .287, -.101, -1.196, .346], pole: [-.187, .676, -.93], hr: ['L', -1, -.06],
+      by: { L: [-.107, -.091, .093, .037, .019, -.588], R: [-.291, .209, .008, .23, -.311, -.569], open: [.379, -.787], hand: [.096, -.028, -.019] },
+      tw: { cr: .809, lean: -.428, tilt: .332, twist: -1.437, hips: -.64, open: [1.983, -.8], L: [-.273, .363, -.458, 1.059, -.77, -.55], R: [-.391, .043, -.282, -.195, -.889, -1.358], pole: [-.27, 1.189, -.93] } },
+    critical: { name: 'Critical', pts: 180, cr: .24, lean: .371, tilt: .297, twist: .637, hips: -.234, open: [2.129, .445], L: [-.036, .341, .266, -.596, -.671, -.986], R: [-.034, .152, .004, .067, .744, .234], pole: [-.03, .797, -.93], hr: ['L', -1, .42], arm: [.28, 1, .1],
+      by: { L: [-.017, -.02, .06, -.014, -.131, -.277], R: [-.005, -.036, .032, .181, -.146, -.01], open: [.234, -.014], hand: [.109, -.008, .022] },
+      tw: { cr: .728, lean: -.088, tilt: .377, twist: 1.215, hips: .171, open: [2.047, .064], L: [.419, .259, .293, -.548, -.362, .294], R: [.307, .104, -.155, .221, .719, .397], pole: [.041, 1.027, -.93] } },
+    nose:     { name: 'Nose', pts: 150, cr: .615, lean: .235, tilt: .243, twist: .768, hips: .001, open: [-.8, 2.3], L: [.104, .032, .353, -.694, .357, .39], R: [-.071, .164, .552, -1.027, .34, .465], pole: [-.079, .372, -.93], hr: ['R', 1, .87],
+      by: { L: [0, -.003, 0, .029, -.012, -.005], R: [.041, -.023, .159, -.041, .016, .512], open: [.028, .853], hand: [.003, .064, -.009] },
+      tw: { cr: .414, lean: .412, tilt: .316, twist: .883, hips: -.476, open: [-.731, 2.287], L: [.024, .073, .416, -.579, -.156, .323], R: [-.214, .292, .618, -.928, .037, .28], pole: [.027, 1.381, -.93] } },
+    truck:    { name: 'Truck driver', pts: 260, cr: 1.083, lean: -.111, tilt: -.312, twist: -.52, hips: .061, open: [2.24, 1.043], L: [.099, .295, .576, -1.519, .185, -.131], R: [-.098, .282, .594, -1.565, -.045, .194], pole: [.096, .271, -.93], poleL: [.051, .463, -.93], hr: ['R', 1, .87], hl: ['L', 1, .87],
+      by: { L: [.004, .012, .142, -.125, -.145, -.434], R: [.013, -.028, .208, -.055, .2, .504], open: [.801, 1.197], hand: [.068, .028, .035] },
+      tw: { cr: .998, lean: .076, tilt: .263, twist: .286, hips: -.447, open: [1.142, 1.704], L: [-.28, .325, .609, -1.63, .159, -.773], R: [-.45, .297, .521, -1.481, -.037, -.166], pole: [-.273, 1.191, -.93], poleL: [-.545, .347, -.93] } },
     tail:     { name: 'Tail', pts: 140, cr: .37, lean: -.47, tilt: .19, twist: -.5, hips: -.02, open: [0, .01], L: [.15, .19, -.31, .73, .3, -.04], R: [-.12, .19, -.41, .94, .19, -.22], hr: ['R', 1, -.72],
       by: { L: [-.002, -.009, -.005, -.013, .002, .003], R: [.004, -.053, .026, .329, .033, -.042], open: [.003, .033], hand: [.075, -.04, .042] },
       tw: { cr: 1.06, lean: -.754, tilt: .182, twist: -.502, hips: -.108, open: [-.071, .011], L: [-.256, .32, -.556, 1.338, -.194, -.341], R: [-.476, .266, -.62, 1.255, -.362, -.482] } },
@@ -81,9 +81,9 @@ const GRABS = {
     cuban:    { name: 'Cuban', pts: 210, cr: .217, lean: -.336, tilt: .256, twist: -.488, hips: -.291, open: [.031, -.004], L: [.06, .204, -.61, 1.032, .266, -.013], R: [-.16, .3, -.216, .928, -.096, -.159], hr: ['L', -1, -.94],
       by: { L: [.015, -.116, .046, .326, .033, .032], R: [.015, -.026, .013, .14, -.066, .01], open: [.104, .017], hand: [.051, -.102, .018] },
       tw: { cr: .385, lean: -.158, tilt: .147, twist: -.471, hips: .125, open: [.298, .176], L: [-.239, .609, -.533, 1.345, -.748, -.518], R: [-.491, .53, -.372, 1.199, -.386, -.35] } },
-    stale:    { name: 'Stalefish', pts: 230, cr: .026, lean: -.079, tilt: .394, twist: -.686, hips: -.128, open: [-.458, .227], L: [.261, -.084, -.554, .918, .278, .199], R: [-.208, .288, -.214, .704, -.038, -.186], hr: ['L', 1, -.46],
-      by: { L: [-.031, .01, .008, .337, .127, -.06], R: [0, -.033, .028, .142, 0, .016], open: [.154, .026], hand: [.064, -.036, .049] },
-      tw: { cr: .882, lean: -.324, tilt: .145, twist: -.49, hips: .023, open: [-.518, .751], L: [-.364, .263, -.62, 1.204, -.097, -.627], R: [-.516, .394, -.459, 1.046, -.328, -.582] } }
+    stale:    { name: 'Stalefish', pts: 230, cr: .002, lean: -.053, tilt: .393, twist: -.677, hips: -.193, open: [-.407, .402], L: [.191, .127, -.439, .919, .294, .252], R: [-.217, .299, -.205, .707, -.032, -.258], pole: [-.332, 1.098, -.93], hr: ['L', 1, -.46],
+      by: { L: [-.025, -.006, .008, .319, .096, -.05], R: [-.004, -.036, .025, .131, -.004, .035], open: [.206, .027], hand: [.066, -.036, .05] },
+      tw: { cr: .301, lean: .092, tilt: .115, twist: -.525, hips: -.086, open: [-.496, .696], L: [-.359, .453, -.517, 1.205, -.091, -.604], R: [-.509, .612, -.315, 1.053, -.323, -.492], pole: [-.464, .643, -.93] } }
   },
   board: {
     shifty:   { name: 'Shifty', pts: 60, cr: .49, lean: 0, tilt: 0, twist: -.68, hips: .42, open: [.11, 0], B: [.11, .09, .02, .09, .94, -.04], free: 1.15 },
@@ -102,35 +102,39 @@ const GRABS = {
     truck:    { name: 'Truck driver', pts: 260, cr: .114, lean: -1.203, tilt: -1.103, twist: 1.112, hips: -.64, open: [.023, 1.439], B: [.177, .331, -.428, .398, -.508, .323], front: [-1, .1], back: [1, -.1],
       by: { B: [.035, .025, -.285, .506, -.143, .317], open: [.329, 1.087], hand: [-.098, -.013, -.061] },
       tw: { cr: .207, lean: -1.071, tilt: -.944, twist: 1.191, hips: -.498, open: [.756, 2.157], B: [.117, .472, -.597, .513, -.724, .192] } },
-    stale:    { name: 'Stalefish', pts: 170, cr: .148, lean: -.483, tilt: 1.02, twist: -.615, hips: .561, open: [-.02, -.448], B: [-.052, -.617, .14, .437, .316, -.395], back: [-1, -.1],
-      by: { B: [-.037, .081, -.074, .205, .026, -.024], open: [.03, -.525], hand: [.098, -.028, .009] },
+    stale:    { name: 'Stalefish', pts: 170, cr: .148, lean: -.483, tilt: 1.019, twist: -.614, hips: .562, open: [-.02, -.449], B: [-.052, -.618, .14, .437, .316, -.395], back: [-1, -.1],
+      by: { B: [-.047, .08, -.072, .375, -.027, -.008], open: [.098, -.503], hand: [.104, -.026, .014] },
       tw: { cr: .21, lean: -.271, tilt: .561, twist: -.886, hips: -.341, open: [.005, 1.815], B: [-.486, -.581, -.378, .497, -1.399, -.644] } },
     tail:     { name: 'Tail', pts: 130, cr: .034, lean: -.357, tilt: .794, twist: -.035, hips: -.22, open: [.07, .263], B: [-.321, -.586, .603, .203, -.297, -.319], back: [0, -.97],
-      by: { B: [.01, .053, -.038, .065, -.186, -.326], open: [0, -.26], hand: [.06, .004, .016] },
+      by: { B: [.009, .053, -.029, .068, -.207, -.311], open: [-.011, -.169], hand: [.061, .004, .018] },
       tw: { cr: .821, lean: -.682, tilt: .347, twist: -.169, hips: -.264, open: [.934, -.483], B: [-.62, -.105, -.033, -.122, -.549, -.928] } },
     method:   { name: 'Method', pts: 190, cr: .037, lean: -.796, tilt: -.67, twist: .573, hips: .252, open: [-.651, .812], B: [-.055, .445, -.521, 1.284, -.414, .147], front: [-1, .14],
       by: { B: [.005, -.032, -.051, .188, .002, .066], open: [-.106, .101], hand: [.087, -.036, .009] },
       tw: { cr: -.001, lean: -.622, tilt: -.61, twist: 1.06, hips: -.036, open: [-.653, .917], B: [-.103, .306, -.62, 1.317, -.595, .187] } },
     melon:    { name: 'Melon', pts: 110, cr: .459, lean: -.758, tilt: -.59, twist: .938, hips: -.383, open: [.096, .416], B: [.209, .348, -.511, .348, -.366, .216], front: [-1, .14],
-      by: { B: [.038, -.04, -.104, .615, .105, .329], open: [-.099, .159], hand: [.086, -.024, .046] },
-      tw: { cr: .027, lean: -.501, tilt: -.688, twist: 1.157, hips: -.244, open: [.304, .505], B: [.323, .548, -.616, .431, .303, .072] } },
+      by: { B: [.045, -.043, -.13, .667, .102, .328], open: [-.071, .21], hand: [.091, -.026, .049] },
+      tw: { cr: .163, lean: -.572, tilt: -.682, twist: 1.102, hips: -.209, open: [.458, .496], B: [.311, .535, -.619, .441, .318, .069] } },
     mute:     { name: 'Mute', pts: 110, cr: .121, lean: .611, tilt: -.535, twist: -1.454, hips: .282, open: [2.3, 2.22], B: [.331, -.473, .458, -.483, -.226, .359], front: [1, .12],
       by: { B: [.005, .021, .031, -.086, .201, .111], open: [.089, .055], hand: [.25, -.198, .123] },
       tw: { cr: .819, lean: -.161, tilt: -.656, twist: -1, hips: .073, open: [2.242, 2.3], B: [.62, -.05, .452, -.835, .794, .722] } }
   }
 };
+/* A hand that holds a ski has the grip of its pole lying on top of it, under the palm. The pole leaves past the little finger and a little up, off the ski.
+   This is that way out seen from the hand: [toward the palm (-) or the back of the hand (+), toward the wrist, toward the thumb]. `pole` in GRABS changes it, `poleL` for the left hand. */
+const LAID = [-.08, .36, -.93];
 // A grab somewhere between just held (0) and tweaked all the way (1), towards its `tw` pose.
 function boned(g, k) {
   if (!g.tw || k < .002) return g; const t = g.tw, to = (a, b) => a.map((v, i) => mix(v, b[i], k)), out = { ...g, open: to(g.open || [0, 0], t.open) };
   for (const n of ['cr', 'lean', 'tilt', 'twist', 'hips']) out[n] = mix(g[n] || 0, t[n], k);
   for (const n of ['L', 'R', 'B']) if (g[n]) out[n] = to(g[n], t[n]);
+  for (const n of ['pole', 'poleL']) if (g[n] || t[n]) out[n] = to(g[n] || LAID, t[n] || g[n]);
   return out;
 }
 /* The same ski grab done with the other hand, for when the right one is busy with a camera pole: the picture in a mirror. */
 const flipped = new Map(), other = { L: 'R', R: 'L' };
 function mirrored(g) {
   if (!g.L) return g; if (flipped.has(g)) return flipped.get(g);
-  const m = ([x, y, z, pitch, yaw, roll]) => [-x, y, z, pitch, -yaw, -roll], h = a => a && [other[a[0]], a[1], a[2]], turn = o => ({ ...o, tilt: -o.tilt, twist: -o.twist, hips: -o.hips, open: [o.open[1], o.open[0]], L: m(o.R), R: m(o.L) }), out = turn(g);
+  const m = ([x, y, z, pitch, yaw, roll]) => [-x, y, z, pitch, -yaw, -roll], h = a => a && [other[a[0]], a[1], a[2]], turn = o => ({ ...o, tilt: -o.tilt, twist: -o.twist, hips: -o.hips, open: [o.open[1], o.open[0]], L: m(o.R), R: m(o.L), pole: o.poleL || o.pole, poleL: o.pole }), out = turn(g);
   if (g.by) out.by = { ...g.by, L: m(g.by.R), R: m(g.by.L), open: [g.by.open[1], g.by.open[0]] };
   delete out.hl; delete out.hr; if (g.hr) out.hl = h(g.hr); if (g.hl) out.hr = h(g.hl); if (g.tw) out.tw = turn(g.tw); flipped.set(g, out); return out;
 }
@@ -385,7 +389,7 @@ export function makeRider(o) {
 
   const size = H / 1.75, half = board ? clamp(o.boardLen || real * 100 * .88, 90, 175) / 200 : clamp(o.skiLen || real * 100 * .95, 80, 205) / 200, mid = board ? 0 : clamp(-(o.mount ?? -2), -8, 14) / 100;
   // A smaller body on the same skis takes hold nearer the boots, where its hands can get to.
-  const holdAt = half * Math.min(1, H / real), front = o.goofy ? -1 : 1, flipX = board && o.goofy ? -1 : 1, touch = { gap: [0, 0], leg: [0, 0], off: [0, 0] };
+  const holdAt = half * Math.min(1, H / real), ofHalf = holdAt / half, shape = board ? outline(half * 2, .295, .252, .295, true, true) : outline(half * 2, (o.tip || 116) / 1000, (o.waist || 88) / 1000, (o.tail || 110) / 1000, o.twin !== false), steep = t => (shape.lift(t + .01) - shape.lift(t - .01)) / (.02 * half), front = o.goofy ? -1 : 1, flipX = board && o.goofy ? -1 : 1, touch = { gap: [0, 0], leg: [0, 0], off: [0, 0] };
   // On foot a leg swings from the hip like a pendulum: the knee points ahead of a hanging leg and up from one held out in front, and never flicks round.
   // Going over something, a leg folded up close to the hips has its knee out to the side.
   const kneeAt = V(), swungKnee = (h, an, s, fold) => { const far = kneeAt.subVectors(an, h).length() / (L.thigh + L.shin * .82), f = fold * ease((.92 - far) / .4); kneeAt.normalize(); return kneeAt.set(s * (.16 + .9 * f), kneeAt.z * (1 - f) + .1 + .25 * f, Math.max(.05, -kneeAt.y) * (1 - f) + .35 * f).normalize(); };
@@ -468,7 +472,7 @@ export function makeRider(o) {
   /* Nobody's arm goes through their own legs or ribs. Once the legs are where they are going, the forearm is moved off whatever it has sunk into:
      the hand goes round the outside, and the elbow swings out of the way. A hand can still rest on a knee. `free` is 1 for a hand that can move and
      0 for one that holds something, whose elbow does it all. Every pose goes through this. `to` is moved, and the elbow comes back. */
-  const ARM_ = { fore: .022, up: .026, thigh: [.046, .04], shin: [.038, .036], ribs: .068 }, offA = V(), offB = V(), offC = V(), offD = V(), offE = V(), offU = V(), offW = V(), offR = V(), offH = V();
+  const ARM_ = { fore: .032, up: .034, thigh: [.066, .068], shin: [.066, .058], ribs: .068 }, offA = V(), offB = V(), offC = V(), offD = V(), offE = V(), offU = V(), offW = V(), offR = V(), offH = V();
   function between(a, b, c, d) { // the nearest points of two lines: how far along each
     offU.subVectors(b, a); offW.subVectors(d, c); offR.subVectors(a, c); const A = offU.dot(offU) || 1e-9, E = offW.dot(offW) || 1e-9, F = offW.dot(offR), C = offU.dot(offR), B = offU.dot(offW), den = A * E - B * B;
     let u = den > 1e-9 ? clamp((B * F - C * E) / den) : 0, v = (B * u + F) / E; if (v < 0) { v = 0; u = clamp(-C / A); } else if (v > 1) { v = 1; u = clamp((B - C) / A); } return [u, v];
@@ -496,10 +500,17 @@ export function makeRider(o) {
     if (!tick) return p_.foot ? joint(sh, to.copy(offT), L.up, L.fore, turn.copy(offS)) : e; const m = eased[pass][i], a = nearer(offD.subVectors(to, offT), m.to, 2 * tick), b = nearer(offE.subVectors(turn, offS), m.turn, 15 * tick); if (last) { m.to.copy(a); m.turn.copy(b); }
     if (a.lengthSq() + b.lengthSq() < 1e-8) return e; to.copy(offT).add(a); const far = offR.subVectors(to, sh).length(); if (far > arm) to.copy(sh).addScaledVector(offR, arm / far); return joint(sh, to, L.up, L.fore, turn.copy(offS).add(b));
   }
+  const lays = [0, 1].map(() => ({ w: 0, dir: V() })), lain = V();
+  // Puts pole i in its hand. On a ski the knob is close behind the thumb, and the strap hangs toward the wrist, so neither goes into the ski.
+  function polesIn(m, i, tip) {
+    place(m, fist(i), tip); const w = lays[i].w; if (w < .001) return; const up = gripA.set(0, 1, 0).applyQuaternion(hands[i].quaternion), along = gripB.set(0, 1, 0).applyQuaternion(m.quaternion);
+    m.position.addScaledVector(along, .034 * w).addScaledVector(up, .004 * w); const strap = gripC.set(0, 0, -1).applyQuaternion(m.quaternion); up.addScaledVector(along, -up.dot(along));
+    m.quaternion.premultiply(gripQ.setFromAxisAngle(along, Math.atan2(gripD.crossVectors(strap, up).dot(along), strap.dot(up)) * w));
+  }
   const gripped = [0, 1].map(() => ({ dir: null, turn: new THREE.Quaternion() }));
   const swung = (had, dir, most, s) => { const far = had.angleTo(dir); if (far > most) { gripD.crossVectors(had, dir); if (gripD.lengthSq() < 1e-8) gripD.set(s, 0, 0); dir.copy(had).applyAxisAngle(gripD.normalize(), most); } return dir; };
   // Turning the hand moves the pole a little, and it may have been held back on its way round: once more off the legs, still without a jump.
-  const lastly = (i, dir, len, s, dt) => { const had = gripped[i]; if (!(p_.push && driven[i] > .5)) clearOfLegs(fist(i), dir, len, s, .62); if (letGo[i] < .5) clearOfSki(fist(i), dir); if (dt > 0) { if (had.drawn) swung(had.drawn, dir, 20 * dt, s); (had.drawn ||= V()).copy(dir); } return tipOut.copy(dir).multiplyScalar(len).add(fist(i)); };
+  const lastly = (i, dir, len, s, dt) => { const had = gripped[i]; if (!(p_.push && driven[i] > .5)) clearOfLegs(fist(i), dir, len, s, .85); if (letGo[i] < .5) clearOfSki(fist(i), dir); const lay = lays[i]; if (lay.w > .001) { lain.set(s * lay.dir.x, lay.dir.y, lay.dir.z).applyQuaternion(hands[i].quaternion); swung(dir, lain, Math.max(0, dir.angleTo(lain) * lay.w), s); dir.copy(lain); } if (dt > 0) { if (had.drawn) swung(had.drawn, dir, 20 * dt, s); (had.drawn ||= V()).copy(dir); } return tipOut.copy(dir).multiplyScalar(len).add(fist(i)); };
   function grip(i, tip, loose, dt = 0) {
     const s = i ? -1 : 1, len = H * .66, hand = hands[i], had = gripped[i], dir = swingA.subVectors(tip, fist(i)).normalize(), arm0 = gripR.copy(hand.quaternion); 
     if (!p_.push && loose) { dir.x = s * Math.max(-.12, s * dir.x); dir.z = Math.min(.3, dir.z); } if (!p_.push || !loose) { clearOfLegs(fist(i), dir.normalize(), len, s); }
@@ -616,15 +627,16 @@ export function makeRider(o) {
       G.updateMatrix(); });
     // where a hand belongs for grab g: s is +1 left, -1 right
     const spot = (g, s) => {
-      if (board) { const h = s === front ? g.front : g.back; if (!h) return null; deck.updateMatrix(); return [V(front * h[1] * holdAt, .04, h[0] * .135).applyMatrix4(deck.matrix), 0]; }
-      const h = s > 0 ? g.hl : g.hr; if (!h) return null; const i = h[0] === 'L' ? 0 : 1; return [V((i ? -1 : 1) * h[1] * .055, .04, h[2] * holdAt + mid).applyMatrix4(boots[i].matrix), i];
+      if (board) { const h = s === front ? g.front : g.back; if (!h) return null; deck.updateMatrix(); return [V(front * h[1] * holdAt, .02 + shape.lift(front * h[1] * ofHalf), h[0] * shape.wide(front * h[1] * ofHalf) / 2).applyMatrix4(deck.matrix), 0]; }
+      const h = s > 0 ? g.hl : g.hr; if (!h) return null; const i = h[0] === 'L' ? 0 : 1; return [V((i ? -1 : 1) * h[1] * shape.wide(h[2] * ofHalf) / 2, .02 + shape.lift(h[2] * ofHalf), h[2] * holdAt + mid).applyMatrix4(boots[i].matrix), i];
     };
     /* How a hand takes hold of an edge. It comes in the way the arm does, anywhere from down the outside, palm to the edge, to straight across
        the top, palm down. The fingers hook under, slanted if the arm is, and the thumb stays on top. Returns the turn of the hand, or null if this hand holds nothing. */
     const clasp = (s, from, to = claspQ) => {
       let some = 0; edgeOut.set(0, 0, 0); edgeUp.set(0, 0, 0);
       for (const [g, w] of holds) { const h = board ? s === front ? g.front : g.back : s > 0 ? g.hl : g.hr; if (!h) continue; some += w; const i = h[0] === 'L' ? 0 : 1, turned = board ? deck.quaternion : boots[i].quaternion;
-        edgeOut.add(swingC.set(...(board ? h[0] ? [0, 0, h[0]] : [front * Math.sign(h[1]), 0, 0] : [(i ? -1 : 1) * h[1], 0, 0])).applyQuaternion(turned).multiplyScalar(w)); edgeUp.add(swingC.set(0, 1, 0).applyQuaternion(turned).multiplyScalar(w)); }
+        const along = board ? front * h[1] : h[2], rise = steep(along * ofHalf), end = board && !h[0]; // the ends curve up, and the hand turns with them
+        edgeOut.add(swingC.set(...(board ? end ? [front * Math.sign(h[1]), Math.abs(rise), 0] : [0, 0, h[0]] : [(i ? -1 : 1) * h[1], 0, 0])).normalize().applyQuaternion(turned).multiplyScalar(w)); edgeUp.add(swingC.set(...(board ? [-rise, 1, 0] : [0, 1, -rise])).normalize().applyQuaternion(turned).multiplyScalar(w)); }
       if (!some || edgeOut.lengthSq() < 1e-4) return null; edgeOut.normalize(); edgeUp.addScaledVector(edgeOut, -edgeUp.dot(edgeOut)).normalize();
       const come = Math.atan2(from.dot(edgeOut), -from.dot(edgeUp)), under = ease((Math.abs(come) - 2) / 1.14), a = mix(clamp(come, -.2, 1.7), .75, under), c = Math.cos(a), d = Math.sin(a);
       bx.copy(edgeOut).multiplyScalar(c).addScaledVector(edgeUp, d).multiplyScalar(s); by.copy(edgeUp).multiplyScalar(c).addScaledVector(edgeOut, -d); bz.crossVectors(bx, by); const slant = clamp(-Math.atan2(from.dot(bz), Math.max(.15, -from.dot(by))), -.75, .75); swingC.copy(by); by.multiplyScalar(Math.cos(slant)).addScaledVector(bz, Math.sin(slant)); bz.crossVectors(bx, by); return to.setFromRotationMatrix(M4.makeBasis(bx, by, bz));
@@ -751,7 +763,7 @@ export function makeRider(o) {
       }
       { const t = q.copy(bones[8 + i].quaternion).invert().multiply(hands[i].quaternion); let a = 2 * Math.atan2(t.y, t.w); if (a > Math.PI) a -= 2 * Math.PI; else if (a < -Math.PI) a += 2 * Math.PI; rolled.value.setComponent(i, a); } // the skin of the forearm twists with the hand
        touch.off[i] = taking ? swingC.set(s * EDGE[0] * H, EDGE[1] * H, EDGE[2] * H).applyQuaternion(hands[i].quaternion).add(to).distanceTo(edge) : 0; if (taking) touch.gap[i] = mix(touch.gap[i], touch.off[i], taking); // how far the fingers are from what they hold
-       hands[i].userData.fold(Math.max(taking, i === bearer ? ease(clamp(load_)) : 0), poles.length ? 1 : 0);
+       hands[i].userData.fold(Math.max(taking, i === bearer ? ease(clamp(load_)) : 0), poles.length ? 1 - taking : 0);
       windows[i].copy(e).lerp(to,.4+.45*(g-1)).lerp(at(s*R.sh*1.8,L.torso*.09,H*(.2+.17*(g-1))),.43);
       if (poles[i]) { const len = H * .66, tilted = p.slope || 0, down = Math.min(len - .02, to.y - .02), rz = Math.sqrt(Math.max(0, len * len - down * down));
         tips[i].set(to.x + s * .05, to.y - down, to.z - rz * (1 - 1.35 * plant));
@@ -763,7 +775,8 @@ export function makeRider(o) {
         if (out) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s * .8, -.2 + .08 * s, -.5).normalize(), out).setLength(len); tips[i].copy(to).add(swingD); } 
         // The poles never leave the hands. In a grab the grabbing hand's pole sticks out to the side and the free one follows the arm.
         const wave = Math.max(K, .75 * (p.flare || 0) * (1 - plant)); if (wave) { swingD.subVectors(tips[i], to).normalize().lerp(swingC.set(s, K ? .1 : -.3, -.65).normalize().addScaledVector(swingB.subVectors(to, e).normalize(), .6 * K * (held[i] ? 0 : 1)), wave).setLength(len); tips[i].copy(to).add(swingD); }
-        letGo[i] = 1 - Math.max(held[i] ? K : 0, busy[i], i === bearer ? 1 : 0); if (!slack || !o.poles) place(poles[i], fist(i), tips[i].copy(grip(i, tips[i], letGo[i]))); }
+        const lay = lays[i]; lay.w = taking; if (taking) { lay.dir.set(0, 0, 0); for (const [g, w] of holds) if (spot(g, s)) lay.dir.addScaledVector(swingC.fromArray((s > 0 && g.poleL) || g.pole || LAID), w); lay.dir.normalize(); }
+        letGo[i] = 1 - Math.max(held[i] ? K : 0, busy[i], i === bearer ? 1 : 0); if (!slack || !o.poles) polesIn(poles[i], i, tips[i].copy(grip(i, tips[i], letGo[i]))); }
     });
     if (draped) { const f = fold.value, a = (u, v, w) => Math.PI - swingA.subVectors(u, v).angleTo(swingB.subVectors(w, v)); [0, 1].forEach(i => { f[i] = clamp((a(hipJoint(i), knees[i], feetAt[i]) - .42) / 1.3, -.2, .9); f[2 + i] = clamp((a(shoulders[i], elbows[i], hands[i].position) - .4) / .85, -.2, 1); }); f[4] = clamp((lean - .16) / .69, -.2, 1.15); }
     resting?.settle(bones);
@@ -931,7 +944,7 @@ export function makeRider(o) {
     fall.value.set(0, -1, 0).applyQuaternion(unturn).multiplyScalar(clamp(.25 + .75 * was.load, .25, 1.35));
     slack.poles = poles.length > 0; solve(slack);
     poles.forEach((m, i) => { const len = H * .66, h = world(fist(i), hold_), t = hang[i].follow(h, world(tips[i]), len, dt, aim.push > .1 ? 300 : aim.hung > .2 ? 26 : 60);
-      hold_.copy(t).applyMatrix4(un); if (driven[i]) hold_.lerp(tips[i], driven[i]); else if (aim.hung < .2 && hold_.y < .02) { hold_.y = .02; } hold_.copy(grip(i, hold_, letGo[i], dt)); place(m, fist(i), hold_); }); stowPoles(); hems(dt, sky);
+      hold_.copy(t).applyMatrix4(un); if (driven[i]) hold_.lerp(tips[i], driven[i]); else if (aim.hung < .2 && hold_.y < .02) { hold_.y = .02; } hold_.copy(grip(i, hold_, letGo[i], dt)); polesIn(m, i, hold_); }); stowPoles(); hems(dt, sky);
   }
   /* The joints physics takes over in a fall, in the world: hips, shoulders, head, elbows, hands, knees, feet and a point near the tip of each ski. */
   function bones15() {
