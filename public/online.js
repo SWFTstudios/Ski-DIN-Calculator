@@ -32,7 +32,7 @@ const makeOnline = app => {
     clearTimeout(retry); if (!code) return; state = 'joining'; draw(true);
     const s = ws = new WebSocket(`${location.protocol === 'http:' ? 'ws' : 'wss'}://${location.host}/api/room/${code}`); s.binaryType = 'arraybuffer'; heard = pinged = performance.now();
     s.onopen = () => { if (s !== ws) return; sentCard = JSON.stringify(app.me()); send({ t: 'hi', key, ...app.me() }); };
-    s.onmessage = e => { if (s !== ws) return; heard = performance.now(); if (e.data === 'pong') return; if (typeof e.data !== 'string') return W()?.hear(new DataView(e.data).getUint32(0, true), e.data.slice(4)); let m; try { m = JSON.parse(e.data); } catch { return; } on[m.t]?.(m); };
+    s.onmessage = e => { if (s !== ws) return; heard = performance.now(); if (e.data === 'pong') return; if (typeof e.data !== 'string') return W()?.hear(new DataView(e.data).getUint32(0, true), e.data.slice(4), me); let m; try { m = JSON.parse(e.data); } catch { return; } on[m.t]?.(m); };
     s.onclose = e => { if (s !== ws) return; ws = null;
       if (e.code === FULL) return quit('That group is full. Eight can ride together.'); if (e.code === GONE) return quit('That group has ended. Start a new one.'); if (e.code === MOVED) return quit('You joined this group in another window.');
       state = 'lost'; retry = setTimeout(connect, Math.min(15000, 500 * 1.7 ** tries++)); draw(true); };
@@ -72,6 +72,7 @@ const makeOnline = app => {
     changed();
     const p = w.stats(), away = !app.riding() || app.paused() || document.hidden, still = away || !p.fix && p.v < .05 && p.surface !== 'air' && !p.held;
     if (now - sent >= (still ? 900 : RATE - 8)) { sent = now; send(w.tell(away)); }
+    if (!away) { const crowd = w.herd(me); if (crowd) send(crowd); }
     tellMates(now, away);
     if (p.points > points && p.msg) send({ t: 'trick', name: p.msg.split('  +')[0], pts: p.points - points }); points = p.points;
     for (const r of riders.values()) { const at = w.whereIs(r.n); r.at = at; if (at?.done && !r.final) r.final = { points: at.points }; }
@@ -107,7 +108,7 @@ const makeOnline = app => {
     return `<li style="--c:${colour(me || 1)}"><b>${esc(app.name() || 'You')}</b><span>You</span></li>` + others().map(r => `<li style="--c:${colour(r.n)}"><b>${esc(r.name)}</b><span>${r.run !== run ? 'On ' + esc(names[r.run] || 'another mountain') : !r.at || r.at.away ? 'Paused' : Math.abs(r.at.s - here) < 15 ? 'Next to you' : Math.round(Math.abs(r.at.s - here)) + (r.at.s > here ? ' m below' : ' m above')}</span>${app.riding() && (r.run !== run || r.at && !r.at.away) ? `<button data-crew="find" data-n="${r.n}">${r.run !== run ? 'Go there' : 'Ride with'}</button>` : ''}</li>`).join(''); };
   function inside() {
     const msg = `<p class="msg" id="crewMsg" role="alert">${esc(note)}</p>`;
-    if (!code) return `<p class="soft">Ride the same mountain live with up to seven friends. Only people with your link can join.</p>
+    if (!code) return `<p class="soft">Ride the same mountain live with up to seven friends. Only people with your link can join. Computer riders share the hill with you, the same ones for everyone.</p>
       <label class="lab">Your name on the mountain<input id="crewName" maxlength="16" autocomplete="off" value="${esc(app.name())}"></label>
       ${wanted ? '<button class="main" data-crew="join">Join the group</button><button data-crew="skip">Not now</button>' : `<button class="main" data-crew="start">Start a group</button>
       <div class="row"><input id="crewCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Have a code?" aria-label="Group code"><button data-crew="code">Join</button></div>`}${msg}`;
