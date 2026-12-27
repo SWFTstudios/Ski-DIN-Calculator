@@ -339,6 +339,9 @@ export function makeRider(o) {
   const size = H / 1.75, half = board ? clamp(o.boardLen || real * 100 * .88, 90, 175) / 200 : clamp(o.skiLen || real * 100 * .95, 80, 205) / 200, mid = board ? 0 : clamp(-(o.mount ?? -2), -8, 14) / 100;
   // A smaller body on the same skis takes hold nearer the boots, where its hands can get to.
   const holdAt = half * Math.min(1, H / real), front = o.goofy ? -1 : 1, flipX = board && o.goofy ? -1 : 1, touch = { gap: [0, 0], leg: [0, 0], off: [0, 0] };
+  // On foot a leg swings from the hip like a pendulum: the knee points ahead of a hanging leg and up from one held out in front, and never flicks round.
+  // Going over something, a leg folded up close to the hips has its knee out to the side.
+  const kneeAt = V(), swungKnee = (h, an, s, fold) => { const far = kneeAt.subVectors(an, h).length() / (L.thigh + L.shin * .82), f = fold * ease((.92 - far) / .4); kneeAt.normalize(); return kneeAt.set(s * (.16 + .9 * f), kneeAt.z * (1 - f) + .1 + .25 * f, Math.max(.05, -kneeAt.y) * (1 - f) + .35 * f).normalize(); };
   // While someone pushes themselves up, a knee or elbow goes round to its new side instead of flicking across: `a` to `b` is the limb it bends.
   const bows = [0, 1, 2, 3].map(() => ({ at: V(), k: 0 })), axisL = V(), offL = V(), turning = (n, put, a, b, hint) => { const m = bows[n], k = put?.bend || 0; if (!k) { m.k = 0; return hint; }
     axisL.subVectors(b, a).normalize(); hint.addScaledVector(axisL, -hint.dot(axisL)).normalize(); m.at.addScaledVector(axisL, -m.at.dot(axisL));
@@ -374,9 +377,10 @@ export function makeRider(o) {
   function shoulderKit(k, i, at) {
     const s = i ? -1 : 1, t = ease(clamp(k));
     if (isBoard) { carryE.set(-.3, 0, 0); carryAt.copy(at(s * (R.sh + .07 * H), L.sho - .2 * H, .02 * H)); grip_.copy(at(s * (R.sh + .1 * H), L.sho - .285 * H, .03 * H)); }
-    else { carryE.set(.14, -s * .07, 0); }
-    carryQ.setFromEuler(carryE).premultiply(torso.quaternion);
-    if (!isBoard) { const on = at(s * R.sh * 1.2, L.sho + .08 * H, 0), along = swingD.set(0, 0, 1).applyQuaternion(carryQ); carryAt.copy(on).addScaledVector(along, -.13 * H); grip_.copy(on).addScaledVector(along, .2 * H); grip_.y -= .055 * H; grip_.x += s * .006 * H; }
+    else { carryE.set(.3, -s * .07, 0); }
+    // Long gear keeps its own angle: it only half follows when you bend or twist, the way it does when it lies on a shoulder with a hand on it.
+    carryQ.setFromEuler(carryE).premultiply(rollQ.identity().slerp(torso.quaternion, .45));
+    if (!isBoard) { const on = at(s * R.sh * 1.2, L.sho + .08 * H, 0), along = swingD.set(0, 0, 1).applyQuaternion(carryQ); carryAt.copy(on).addScaledVector(along, -.13 * H); grip_.copy(on).addScaledVector(along, .2 * H); grip_.addScaledVector(swingC.set(s * .012, -.064, 0).applyQuaternion(carryQ), H); }
     packs.forEach((x, n) => { const w = isBoard ? s : n ? -1 : 1; x.position.copy(lying[n]).lerp(swingD.set(isBoard ? 0 : w * .006, 0, 0).applyQuaternion(carryQ).add(carryAt), t); x.quaternion.identity().slerp(rollQ.setFromAxisAngle(swingD.set(0, 0, 1), -w * Math.PI / 2).premultiply(carryQ), t); });
   }
   // The free hand takes both ski poles. If it holds a camera, they ride along the skis.
@@ -541,7 +545,7 @@ export function makeRider(o) {
     if (K > .35 && holds.length) for (let n = 0; n < 3; n++) { const back = [0, 1].map(i => { const v = hipJoint(i).sub(V(0, base + .16, -.035).applyMatrix4(boots[i].matrix)), d = v.length(); return v.multiplyScalar(Math.max(0, 1 - (L.thigh + L.shin * .82) * 1.07 / d) * ease((K - .35) / .3)); });
       if (back[0].lengthSq() + back[1].lengthSq() < 1e-8) break; if (board) back[0].add(back[1]), back[1] = back[0]; back.forEach((v, i) => { feet[i][0] += v.x; feet[i][1] += v.y; feet[i][2] += v.z; }); setFeet(); }
     [0, 1].forEach(i => { const s = i ? -1 : 1, h = hipJoint(i), an = V(0, base + .16, -.035).applyMatrix4(boots[i].matrix); touch.leg[i] = an.distanceTo(h) / (L.thigh + L.shin * .82);
-      const k = joint(h, an, L.thigh, L.shin * .82, turning(i, put, h, an, V(s * ((board ? .5 : .16 - .1 * back_ - .7 * Math.abs(p.wedge || 0)) + holds.reduce((v, [g, w]) => v + w * (g.open ? g.open[board && flipX < 0 ? 1 - i : i] : 0), 0)), .1 + (board ? 1.1 * K : 0), 1).lerp(swingD.set(0, .3, 1).applyQuaternion(boots[i].quaternion), board ? 0 : .45 * K).lerp(swingD.set(s * .3, 1, .25), put ? put.knee * W : 0).lerp(put?.bend ? toward(put.knees[i], h, an, .035) : swingD, put?.bend || 0)).addScaledVector(o.knee[i], 5)); const foot = V(0, base + .07, -.035).applyMatrix4(boots[i].matrix), ahead = V().subVectors(k, h.clone().lerp(foot, .5)); if (ahead.z < .02) ahead.z = .02;
+      const k = joint(h, an, L.thigh, L.shin * .82, turning(i, put, h, an, V(s * ((board ? .5 : .16 - .1 * back_ - .7 * Math.abs(p.wedge || 0)) + holds.reduce((v, [g, w]) => v + w * (g.open ? g.open[board && flipX < 0 ? 1 - i : i] : 0), 0)), .1 + (board ? 1.1 * K : 0), 1).lerp(swingD.set(0, .3, 1).applyQuaternion(boots[i].quaternion), board ? 0 : .45 * K).lerp(swingD.set(s * .3, 1, .25), put ? put.knee * W : 0).lerp(put?.bend ? toward(put.knees[i], h, an, .035) : swingD, put?.bend || 0).lerp(swungKnee(h, an, s, Math.max(0, (put?.swing || 0) - 1)), Math.min(1, put?.swing || 0))).addScaledVector(o.knee[i], 5)); const foot = V(0, base + .07, -.035).applyMatrix4(boots[i].matrix), ahead = V().subVectors(k, h.clone().lerp(foot, .5)); if (ahead.z < .02) ahead.z = .02;
       const toe = V(0, 0, 1).applyQuaternion(boots[i].quaternion); ahead.normalize().lerp(toe, .35);
       if (!i) tuck.value = 0; tuck.value += .5 * ease((.3 + V().subVectors(k, h).normalize().dot(V(0, 1, 0).applyQuaternion(bones[0].quaternion))) / .7); setBone(2 + i, h, k, ahead); setBone(4 + i, k, foot, ahead); knees[i].copy(k); feetAt[i].copy(foot);
       if(overlay?.layer.visible){

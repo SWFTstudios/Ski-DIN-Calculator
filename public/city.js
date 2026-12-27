@@ -82,6 +82,7 @@ export function streets(plan=PLAN){
   const bump=(s,x)=>{let h=0;for(const l of plan.lips){const d=s-l.to+l.run;if(d<=0||d>l.run+.3)continue;const up=d<l.run?l.h*(d/l.run)**2:l.h*(1-(d-l.run)/.3), e=(Math.abs(x-l.x)-l.w)/.45;h=Math.max(h,up*(1-ease(e)));}return h;};
   const ground=(s,x)=>Math.max(main(s),side(s,x))+bump(s,x);
   return {at:(s,_,x)=>ground(s,x),centre:()=>0,exact:true,
+    flights:plan.stairs.flatMap(f=>f.flights),stairsFrom:WAY,tread:TREAD,rise:RISE, // every step for itself, for boots (onfoot.js)
     // Fronts of houses hold you in, and so does a wall that stands higher than you are. You can always ride or fall off the top of one.
     room(s,x,was=x,y=ground(s,was)){
       x=clamp(x,-HALF+.6,HALF-.6);
