@@ -49,11 +49,13 @@ export function mix(p,env){
 }
 
 /* The moments between two pictures. `was` is what `keep` saved from the last one. */
-export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor(((p.stride||0)-1.35)/Math.PI),fix:p.fix?.what||'',hop:p.hop||0,pin:p.pinL??-9});
+export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor(((p.stride||0)-1.35)/Math.PI),fix:p.fix?.what||'',hop:p.hop||0,pin:p.pinL??-9,thuds:Math.round(p.thuds||0)});
 export function events(was,p){
   if(!was)return [];
   const now=keep(p), out=[], slid=s=>s==='rail'||s==='box';
-  if((p.down||0)>was.down+.3||p.hop>0&&was.hop>0&&was.hop<.64&&p.hop>=.64)out.push(['fall',clamp(p.v/12,.4,1)]);
+  // In a real fall every part that hits the snow is heard when it hits.
+  if(now.thuds>(was.thuds||0)&&p.tumble>0)out.push(['slam',clamp(.25+.75*(p.thud||0))]);
+  if((p.down||0)>was.down+.3&&!(p.tumble>0&&p.thuds!==undefined)||p.hop>0&&was.hop>0&&was.hop<.64&&p.hop>=.64)out.push(['fall',clamp(p.v/12,.4,1)]);
   if(was.surface==='air'&&now.surface==='snow'&&p.airTime>.1)out.push(['land',clamp((p.impact||0)*clamp(p.airTime/.5,.3,1),.08,1)]);
   if(!slid(was.surface)&&slid(now.surface))out.push([now.box?'box':'rail',clamp(((p.load||1)-1)*.6+.4,.35,1)]);
   if(slid(was.surface)&&!slid(now.surface)){
@@ -168,6 +170,13 @@ export function makeDesk(ctx,out=ctx.destination){
       if(k>.45)bars(t,.05*k,[[1480,1,.05],[2230,.7,.04]]); // bindings rattle
     },
     fall(t,k,s){for(let i=0;i<5;i++){const at=t+i*(.1+.05*R()),g=k*.8**i;tone(at,{hz:80,end:45,gain:.55*g,fall:.1});puff(at,{sound:'pink',hz:900*(1-.4*s.soft),gain:1.1*g,fall:.2,end:260});}puff(t,{sound:'crackle',type:'highpass',hz:700,gain:.7*k,fall:.8});},
+    // A body on snow: a deep, short thump you feel, the crunch of the snow giving way under it, and loose snow falling back.
+    slam(t,k,s){
+      tone(t,{hz:lerp(78,58,k),end:34,gain:1.15*k,fall:.1+.09*k});
+      puff(t,{sound:'pink',hz:lerp(620,300,s.soft),gain:1.7*k,rise:.004,fall:.1+.1*k,end:130});
+      puff(t+.012,{sound:'crackle',type:'bandpass',hz:lerp(1500,800,s.soft),q:.5,gain:1.2*k*(1-.4*s.soft),fall:.16+.16*k});
+      if(k>.5)puff(t+.07,{hz:lerp(3000,1300,s.soft),gain:.2*k,rise:.05,fall:.4,end:700});
+    },
     rail(t,k){bars(t,k*.2,[[416,1,.22],[1127,.8,.3],[2183,.55,.22],[3541,.3,.14]]);puff(t,{hz:3800,gain:.5*k,fall:.05});tone(t,{hz:140,end:80,gain:.4*k,fall:.06});},
     box(t,k){tone(t,{hz:150,end:88,gain:.75*k,fall:.11});puff(t,{sound:'pink',type:'bandpass',hz:620,q:1.4,gain:1.3*k,fall:.09});},
     railOff(t,k){puff(t,{type:"bandpass",hz:3200,q:1.1,gain:.68*k,fall:.047,end:950});tone(t,{hz:210,end:95,gain:.34*k,fall:.055});bars(t,k*.13,[[416,1,.4],[1127,.7,.45],[2183,.4,.3]]);},

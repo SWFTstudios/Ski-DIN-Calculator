@@ -9,7 +9,7 @@ const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 const frontOf=p=>p.board&&!p.foot?(p.goofy?1:-1)*pi/2:0;
 
-export const MOVES={tumble:0,hurt:0,fallSide:1,rise:0,seat:0,seated:false,prone:0,crawling:false,hop:0,wade:0,guard:0,guardSide:0,glance:0,seen:0,sim:null,doll:null,far:1,sale:false,sold:false,lost:0,off0:null,off1:null,yard:null,din:6,dinFit:6,toGlance:0,toGuard:0,toSide:0};
+export const MOVES={tumble:0,hurt:0,fallSide:1,rise:0,seat:0,seated:false,prone:0,crawling:false,hop:0,wade:0,guard:0,guardSide:0,glance:0,seen:0,sim:null,doll:null,thuds:0,thud:0,far:1,sale:false,sold:false,lost:0,off0:null,off1:null,yard:null,din:6,dinFit:6,toGlance:0,toGuard:0,toSide:0};
 
 /* ---------- falling and getting up ---------- */
 const HARD=5; // m/s of trouble: below this you stumble and ride on, above it you go down
@@ -56,6 +56,9 @@ export function tumbling(p,course,dt){
   if(d&&!p.rise){
     const before=speedOf(d);if(d.jolt<2||!d.fast)d.fast=before; // the speed gear flies off with is what you had before the hit
     stepDoll(d,around(p,course),dt);
+    // Each separate knock is counted, with how hard it was (0 to 1), for the sound, the snow it throws up, the camera and your hands.
+    d.felt=(d.felt||0)*Math.exp(-dt/.25);const knock=clamp(Math.max((d.jolt-1.2)/6.5,(d.slap-1.4)/6.5));d.slap=0;
+    if(knock>.1&&knock>d.felt*1.4){p.thuds=(p.thuds||0)+1;p.thud=knock;}d.felt=Math.max(d.felt,knock);
     const h=[0,1,2].map(k=>(d.x[HL][k]+d.x[HR][k])/2), v=speedOf(d);
     p.s=h[2];p.x=h[0]-course.centre(h[2]);p.v=Math.hypot(v[0],v[2]);p.vy=v[1];p.down=.95;
     const free=letGo(p,d.wrench.map(k=>strain.wrench(k)));
