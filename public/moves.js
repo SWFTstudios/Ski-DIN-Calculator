@@ -3,7 +3,8 @@
    The state is plain numbers on the rider (`p.tumble`, `p.rise`, `p.seat`, `p.prone`, ...), so replays and friends get it by themselves.
    `bodyOf` turns those numbers into a whole pose. Its lengths are shares of the rider's height, in the body's own space: x is left, y is up
    from the snow, z is the way the chest faces. A foot is [x, y, z, pitch, yaw, roll]. */
-import {makeDoll,stepDoll,standing,still,write,read,trunk,unclip,speedOf,HL,HR,TL,FL,POINTS} from './ragdoll.js';
+import {makeDoll,stepDoll,standing,still,write,read,trunk,unclip,speedOf,HL,HR,KL,TL,FL,POINTS} from './ragdoll.js';
+import {postsOf} from './course.js';
 import {LOUNGE,chair} from './lounge.js';
 import {strain,letGo,throwSki,yardSale,YARD} from './yard.js';
 import {FOOT,leap} from './onfoot.js';
@@ -23,33 +24,48 @@ export function fall(p,v,hit=0,side=0,course=null,how=null){
   p.hurt=clamp((bad-HARD)/11);p.tumble=1e-4;p.rise=0;
   p.fallSide=Math.sign(side||p.downSide)||1;p.seated=false;p.seat=0;
   const way=p.turn+(course?.turned?.(p.s)||0), s=Math.sin(way), c=Math.cos(way), lean=p.fallSide*(1.2+2*p.hurt), trip=1+2.2*p.hurt;
-  const {vel=[p.v*s,p.vy,p.v*c],turn=[0,0,0]}=how||{};
-  // Something always gives first: you go over the way you were heading, and towards the side you were falling.
-  const spin=[turn[0]+trip*c+lean*s*.5,turn[1],turn[2]-trip*s+lean*c*.5], z=centre(p,course);
+  const {vel=[p.v*s,p.vy,p.v*c],turn=[0,0,0],tripped=1,pushed=[0,0,0]}=how||{};
+  /* Something always gives first: you go over the way you were heading, and towards the side you were falling. `tripped` is how much of that
+     there is: none when steel is in the way, for then the steel does it, and less than none when your feet shot out in front of you. */
+  const spin=[turn[0]+trip*tripped*c+lean*s*.5*Math.abs(tripped),turn[1],turn[2]-trip*tripped*s+lean*c*.5*Math.abs(tripped)], z=centre(p,course);
   const at=p.joints?.()||standing().map(([x,y,q])=>{const f=p.yaw+frontOf(p)+(course?.turned?.(p.s)||0);return [x*Math.cos(f)+q*Math.sin(f),y,q*Math.cos(f)-x*Math.sin(f)];});
   p.sim=makeDoll(at.map(q=>[q[0]+z,q[1]+p.y,q[2]+p.s]),vel,spin,{board:p.board});
+  // Legs that went down on either side of a rail.
+  if(pushed.some(Boolean))for(const [i,k] of [[KL,1],[KL+1,-1],[FL,1.4],[FL+1,-1.4]])for(let n=0;n<3;n++)p.sim.v[i][n]+=pushed[n]*k;
   for(const i of [0,1])if(p.lost>>i&1)unclip(p.sim,i);
   p.sale=false;p.pinL=p.pinR=-9;show(p,course);return true;
 }
 const centre=(p,course)=>(course?.centre?.(p.s)||0)+p.x;
 const show=(p,course)=>{p.doll=write(p.sim,{},[centre(p,course),p.y,p.s]);};
-/* What there is to hit within a few metres. Trees and towers are posts, people are thinner ones, and rails and boxes are bars you can land on,
-   hang over or bounce off the side of. */
+/* What there is to hit within a few metres. Trees and towers are posts, people are thinner ones, boxes are blocks with an edge along each side,
+   and rails, logs and everything that stands under them are round rods you can hang over, slide along or get a ski caught behind. */
 function around(p,course){
-  const s=p.s, x=p.x, posts=[], bars=[];
+  const s=p.s, x=p.x, posts=[], bars=[], rods=[];
   for(const o of course.around?.(s,x,4)||[])posts.push({z:o.s,x:course.centre(o.s)+o.x,r:o.r,top:course.height(o.s,o.x)+8.4*(o.k||1)});
   for(const o of p.others||[])if(o!==p&&Math.hypot(o.s-s,o.x-x)<4)posts.push({z:o.s,x:course.centre(o.s)+o.x,r:.2,top:o.y+1.6});
   for(const f of course.jibsAt?.(s,x)||course.rails||[]){
     const c=f.c??1, n=f.n||0, d=(s-f.s)*c+(x-f.x)*n, b=(x-f.x)*c-(s-f.s)*n;if(d<f.on-3||d>f.off+3||Math.abs(b)>f.w/2+3)continue;
-    const solid=f.box||f.w>.5, z=course.centre(s);
-    bars.push({hit:(q,fat)=>{
-      const u=(q[2]-f.s)*c+(q[0]-z-f.x)*n, w=(q[0]-z-f.x)*c-(q[2]-f.s)*n;if(u<f.on||u>f.off)return null;
-      const top=course.railY(f,f.s+u)+fat-q[1], out=f.w/2+fat-Math.abs(w);if(top<=0||out<=0||!solid&&top>.16+2*fat)return null;
-      if(top<out+.03){q[1]+=top;return [0,1,0,top];}
-      const e=Math.sign(w)||1;q[0]+=e*c*out;q[2]-=e*n*out;return [e*c,0,-e*n,out];
-    }});
+    const z=course.centre(s), top=u=>course.railY(f,f.s+u), side=u=>f.side?.(u)||0, from=clamp(d-3,f.on,f.off), to=clamp(d+3,f.on,f.off);
+    // A place `u` along, `w` left of the middle and `y` high, in the world.
+    const at=(u,w,y)=>{w+=side(u);return [z+f.x+u*n+w*c,y,f.s+u*c-w*n];};
+    const line=(w,drop,r)=>{const k=Math.max(1,Math.ceil((to-from)/.6));for(let i=0;i<k;i++){const [a,b]=[from+(to-from)*i/k,from+(to-from)*(i+1)/k];rods.push({a:at(a,w,top(a)-drop),b:at(b,w,top(b)-drop),r});}};
+    if(to-from>.05){
+      if(f.box){
+        for(const e of [-1,1])line(e*(f.w/2-.03),.03,.03);
+        bars.push({hit:(q,fat)=>{
+          const u=(q[2]-f.s)*c+(q[0]-z-f.x)*n, w=(q[0]-z-f.x)*c-(q[2]-f.s)*n-side(u);if(u<f.on||u>f.off)return null;
+          const up=top(u)+fat-q[1], out=f.w/2+fat-Math.abs(w), under=f.solid?9:q[1]-(top(u)-.3-fat);if(up<=0||out<=0||under<=0)return null;
+          if(under<up&&under<out){q[1]-=under;return [0,-1,0,under];}
+          if(up<out+.03){q[1]+=up;return [0,1,0,up];}
+          const e=Math.sign(w)||1;q[0]+=e*c*out;q[2]-=e*n*out;return [e*c,0,-e*n,out];
+        }});
+      }else{line(0,f.w/2,f.w/2);if(!f.tube&&!f.log&&!f.bonk)line(0,(f.street?.4:.27)+.025,.025);}
+    }
+    if(f.bonk){const u=(f.on+f.off)/2;rods.push({a:at(u,0,top(u)-f.w/2),b:at(u,0,course.height(s,p.x)-.5),r:f.w/2});}
+    f.stood||=postsOf(f,top,(u,w)=>{const [X,,S]=at(u,w,0);return course.height(S,X-course.centre(S));});
+    for(const o of f.stood)if(Math.abs(o.d-d)<3)rods.push({a:at(o.d,o.x,o.y),b:at(o.d,o.out,o.g),r:.035});
   }
-  return {ground:(z,X)=>course.height(z,X-course.centre(z)),soft:(z,X)=>clamp((course.snow(z,X-course.centre(z))-.3)/.6),posts,bars};
+  return {ground:(z,X)=>course.height(z,X-course.centre(z)),soft:(z,X)=>clamp((course.snow(z,X-course.centre(z))-.3)/.6),posts,bars,rods};
 }
 /* One step of a fall. The body goes where physics takes it and the ride state follows its hips, so the cameras do too. Bindings and gear let go
    when the knocks are too much for them. Once it lies still you get up. Gives true while it lasts. */

@@ -1,6 +1,7 @@
 /* What rails, boxes, ledges, logs and stumps look like, and the flags that mark them. mountain.js draws a whole run's worth at once, roamview.js one
    at a time as you come near. `at(d,x,y)` turns metres along a feature, metres to its left and a height into a place in the scene. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
+import { postsOf } from './course.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), mix = (a, b, t) => a + (b - a) * t;
 const mats = new Map(), paint = (color, o = {}) => { const k = color + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new THREE.MeshPhongMaterial({ color, shininess: 12, specular: '#222831', ...o })); return mats.get(k); };
 const steel = () => paint('#9aa4b2', { shininess: 80, specular: '#99a6b8' }), TAPE = '#ff6a13';
@@ -73,19 +74,7 @@ export function drawRail(f, at, top, floor, leg, parent) {
     if (f.ledge) for (const d of [f.on - .03, f.off + .03]) { const e = solid(new THREE.BoxGeometry(f.w + .04, .13, .02), paint(TAPE, { emissive: '#8a2c00' }), parent); e.position.copy(at(d, 0, top(d) - .12)); } // both ends in orange, so the block shows against the snow
     if (f.ledge) return;
   }
-  // A handrail in the street stands on single posts, with a second bar half way down.
-  if (f.street) {
-    const n = Math.max(2, Math.round((f.off - f.on) / 1.5) + 1); for (let i = 0; i < n; i++) { const d = mix(f.on + .06, f.off - .06, i / (n - 1)), y = top(d) - .02; leg(at(d, 0, y), at(d, 0, Math.min(y, floor(d, 0)) - .3), .05, .05); }
-    return;
-  }
-  // Legs: pairs under a box, a splayed pair under a rail or tube, more of them where kinks take the hits.
-  const count = Math.max(2, Math.round((f.off - f.on) / 2.4) + 1);
-  for (let i = 0; i < count; i++) {
-    const d = mix(f.on + .35, f.off - .35, i / (count - 1)), y = top(d) - (f.box ? .28 : f.tube ? f.w * .8 : .04), g = Math.min(floor(d, 0), y) - .3, tall = y - g;
-    if (f.jam && tall < .55) continue; // still in the snow there
-    for (const k of [-1, 1]) leg(at(d, k * (f.box ? f.w * .36 : f.tube ? f.w * .22 : .02), y), at(d, k * (f.box ? f.w * .36 : (f.tube ? f.w * .22 : .02) + .24 * tall), g), .06, .08);
-    if (!f.box && !f.tube) leg(at(d, 0, y), at(d, 0, y - .28), .04, .06);
-  }
+  for (const o of postsOf(f, top, floor)) { leg(at(o.d, o.x, o.y), at(o.d, o.out, o.g), o.w, o.l); if (!f.street && !f.box && !f.tube && o.x > 0) leg(at(o.d, 0, o.y), at(o.d, 0, o.y - .28), .04, .06); }
 }
 export function drawLegs(legs, parent) {
   if (!legs.length) return; const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steel(), legs.length), o = new THREE.Object3D(), d = V();
