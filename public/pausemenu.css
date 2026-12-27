@@ -98,3 +98,5 @@
 @keyframes tellIn{from{opacity:0;translate:0 8px}}@keyframes menuIn{from{opacity:0}}@keyframes sideIn{from{opacity:0;translate:26px 0}}@keyframes dealt{from{opacity:0;translate:0 60px}}
 @media(prefers-reduced-motion:no-preference){.pauseMenu::before,.menuHome,.menuSide{animation:menuIn .45s ease-out}.menuHome nav button{animation:dealt .55s calc((var(--i) + 5)*28ms) cubic-bezier(.2,.75,.2,1) backwards}}
 @media(prefers-reduced-motion:reduce){.pauseMenu *{animation:none!important;transition:none!important}.flakes{display:none}}
+:root body #sheet .pauseMenu .menuPage input:is(:not([type]),[type=text],[type=search],[type=number]){background:rgb(var(--shade));border-color:#ffffff4d}
+@media not ((min-width:900px) and (min-height:561px)){:root body #sheet .menuSide{border-radius:0}}
