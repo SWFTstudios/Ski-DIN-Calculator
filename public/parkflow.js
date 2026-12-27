@@ -54,7 +54,9 @@ function link(p,q){
 export function flow(course){
   const speed=speeds(course), all=stops(course,speed), empty={score:0,parts:Object.values(PARTS).map(([name])=>({name,score:0})),tips:['There is nothing to ride yet.'],where:[null],line:[],...rest([],course,speed)};
   if(!all.length)return empty;
-  const steel=all.filter(p=>p.f.kind==='rail'), blocked=(p,q)=>{const g=q.a-p.b;if(g<5)return false;return steel.some(o=>o!==p&&o!==q&&o.a<q.a-.5&&o.b>p.b+.5&&[.2,.35,.5,.65,.8].some(k=>{const s=p.b+g*k;return s>o.a&&s<o.b&&Math.abs(p.y+(q.x-p.y)*k-o.x-(o.y-o.x)*(s-o.a)/(o.b-o.a))<o.wide/2+.35;}));};
+  const steel=all.filter(p=>p.f.kind==='rail'), blocked=(p,q)=>{const g=q.a-p.b, inside=course.city?.inside; // a wall between them, in a course with rooms
+    if(inside&&g>1)for(let k=.05;k<1;k+=.05){const s=p.b+g*k, x=p.y+(q.x-p.y)*k;if(inside(s,x,course.height(s,x)+.9))return true;}
+    if(g<5)return false;return steel.some(o=>o!==p&&o!==q&&o.a<q.a-.5&&o.b>p.b+.5&&[.2,.35,.5,.65,.8].some(k=>{const s=p.b+g*k;return s>o.a&&s<o.b&&Math.abs(p.y+(q.x-p.y)*k-o.x-(o.y-o.x)*(s-o.a)/(o.b-o.a))<o.wide/2+.35;}));};
   for(const p of all)p.next=[];
   for(const p of all)for(const q of all){if(q.a<=p.a)continue;if(q.a>p.b+LOST*Math.max(p.v,q.v)+q.run)break;const l=link(p,q);if(l&&!(l.how==='snow'&&blocked(p,q)))p.next.push(l);}
   /* The best way down. Worked out from the bottom: what you get out of a feature is the time you spend on it, and out of a link how good it is. */
