@@ -1,6 +1,6 @@
 # Hanging out at the base
 
-A run doesn't have to end at the finish. Step out of your skis and the village is there to walk around in. The result panel has a button for it.
+A run doesn't have to end at the finish. Step out of your skis and the village is there to walk around in. You ride on past the finish, and a small bar (`#endBar`, `drawEnd` in hub.js) offers a new run, the clip, hanging out and the full result card. Hanging out brakes you to a stop first. Contests, lessons, split screen, indoor parks and the city still stop you and show the card.
 
 - `public/lounge.js`: the poses (sitting, warming hands, dancing, holding and sipping, waving, high five) as plain numbers on the rider, so recordings and friends show them too. `hang`, `item` and `gest` are names, not amounts: change them only while `hangK`, `itemIn` or `gestT` is 0, and never blend between two.
 - `public/hangout.js`: what is in reach and doing it. A button only appears next to something. Pushing the stick always gets you up.
