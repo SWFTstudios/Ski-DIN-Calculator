@@ -1,0 +1,14 @@
+{
+  "about": "Scanned surfaces from Poly Haven, all CC0 (free for any use, no credit needed). `kind` is the name the game uses (public/scans.js), in the order of the sheet. metres: how much wall one picture covers.",
+  "surfaces": [
+    {"kind": "wood", "scan": "weathered_planks", "metres": 2.8},
+    {"kind": "clap", "scan": "exterior_wall_cladding_03", "metres": 2.0},
+    {"kind": "log", "scan": "weathered_plank_siding", "metres": 2.4},
+    {"kind": "stone", "scan": "rustic_stone_wall_02", "metres": 2.4},
+    {"kind": "roof", "scan": "roof_slates_02", "metres": 3.0},
+    {"kind": "deck", "scan": "weathered_brown_planks", "metres": 2.0},
+    {"kind": "trod", "scan": "snow_01", "metres": 2.6},
+    {"kind": "rock", "scan": "rock_face_03", "metres": 4.0}
+  ],
+  "rooms": ["warm_bar", "wooden_lounge", "lythwood_room", "hotel_room"]
+}

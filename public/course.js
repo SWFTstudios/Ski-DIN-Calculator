@@ -49,6 +49,23 @@ function kicks(list,base){
   }
 }
 function roller(f){return Object.assign(f,{end:f.long*f.count,shape:d=>d<=0||d>=f.end?0:f.h*(1-Math.cos(2*Math.PI*d/f.long))/2});}
+/* What holds a rail or box up, for drawing it and for hitting it. Each post runs from `y` high and `x` metres left of the middle down to `g` and `out`, with
+   `d` how far along it stands. `top(d)` is the steel and `floor(d,x)` the snow. A bent rail is left to whoever asks: these are measured from its middle. */
+export function postsOf(f,top,floor){
+  if(f.bonk||f.log||f.ledge)return [];const out=[], mix=(a,b,k)=>a+(b-a)*k;
+  if(f.street){ // a handrail in the street stands on single posts
+    const n=Math.max(2,Math.round((f.off-f.on)/1.5)+1);for(let i=0;i<n;i++){const d=mix(f.on+.06,f.off-.06,i/(n-1)), y=top(d)-.02;out.push({d,x:0,out:0,y,g:Math.min(y,floor(d,0))-.3,w:.05,l:.05});}
+    return out;
+  }
+  // Pairs under a box, a splayed pair under a rail or tube, more of them where kinks take the hits.
+  const n=Math.max(2,Math.round((f.off-f.on)/(f.giant?9:2.4))+1), thick=f.giant?3:1;
+  for(let i=0;i<n;i++){
+    const d=mix(f.on+.35,f.off-.35,i/(n-1)), y=top(d)-(f.box?.28:f.tube?f.w*.8:.04), g=Math.min(floor(d,0),y)-.3, tall=y-g, x=f.box?f.w*.36:f.tube?f.w*.22:.02;
+    if(f.jam&&tall<.55)continue; // still in the snow there
+    for(const k of [-1,1])out.push({d,x:k*x,out:k*(f.box?x:x+.24*tall),y,g,w:.06*thick,l:.08*thick});
+  }
+  return out;
+}
 /* Rails and boxes. Steel is straight: it doesn't follow the bumps in the snow under it. `parts` lists its sections, [kind, metres]:
    'down' runs with the hill and 'flat' is truly level, so a down-flat-down climbs away from the snow in the middle and kinks twice.
    `path` instead lists [metres along, height above a straight line down the hill]. Corners are rounded like bent steel.
@@ -63,6 +80,13 @@ function rail(f){
     steel:s=>from+fall*(s-f.s-on)+top(s-f.s),
     set(ground){
       const y=d=>ground(f.s+d);from=y(on);fall=(y(off)-from)/long;
+      if(f.flow){
+        /* A giant rail runs with the shape of the hill, smoothed out, `rise` metres higher half way along and `out` metres higher at its end.
+           One that is a `span` goes straight across instead, whatever drops away under it. */
+        const n=Math.round(long/2), soft=d=>{const w=Math.min(14,d-on,off-d);if(w<.5)return y(d);let a=0;for(let i=-4;i<=4;i++)a+=y(d+i*w/4);return a/9;};
+        const line=d=>from+fall*(d-on), hang=u=>f.h+f.rise*Math.sin(Math.PI*u)**2+f.out*ease((u-.55)/.45);
+        P=Array.from({length:n+1},(_,i)=>{const u=i/n, d=on+u*long;return [u*long,Math.max((f.span?line(d):soft(d))+hang(u),y(d)+.3)-line(d)];});return;
+      }
       if(f.parts){P=[[0,f.h||.45]];for(const [kind,m,more=0] of f.parts){const [d,h]=P.at(-1);P.push([d+m,h+(kind==='flat'?-fall*m:-Math.tan(more*rad)*m)]);}}
       if(f.level)P=f.level.map(([d,h])=>[d,h-fall*d]);
       // Where the hill bulges up under it, the crew sets the whole thing higher so it never touches the snow.
@@ -108,9 +132,9 @@ export function snow(f,d,dx){
 // Most trails are measured `along` their own middle line. Freeway is measured on a straight map, so its bends are added back here.
 function survey(d){
   // Each character is how far a height is from what its neighbours suggest, in centimetres. See pack() in tools/terrain.py.
-  const raw=d.heights, n=d.rows*d.cols, Z=new Int32Array(n), H=new Float32Array(n);let at=0;
+  const raw=d.heights, n=d.rows*d.cols, Z=d.H?null:new Int32Array(n), H=d.H||new Float32Array(n);let at=0;
   const next=()=>{const c=raw.charCodeAt(at++);return c>92?c-36:c-35;}, C=d.cols;
-  for(let i=0;i<n;i++){
+  if(!d.H)for(let i=0;i<n;i++){
     let u=next();if(u===90)u=(next()*90+next())*90+next();
     const j=i%C, up=i>=C?Z[i-C]:0, left=j?Z[i-1]:0;
     Z[i]=(u&1?-(u+1)/2:u/2)+up+left-(i>=C&&j?Z[i-C-1]:0);H[i]=(Z[i]+(d.mid||0))/(d.unit||100);
@@ -139,6 +163,7 @@ export const hasRun=name=>landsOf(name).every(l=>LAND.has(l));
 export const forget=(land,put)=>LAND.set(land,{...LAND.get(land),...put});
 export async function loadRun(name){
   await Promise.all(landsOf(name).filter(l=>!LAND.has(l)).map(async land=>{
+    const peak=PEAKS.find(p=>p.run===land);if(peak){LAND.set(land,(await import('./peaks.js')).buildPeak(peak.id));return;} // made up on the spot
     const path=`./land/${land}.js`;
     // Some browsers remember a failed import, so the second try has a new address.
     LAND.set(land,(await import(path).catch(()=>import(path+'?again='+Date.now()))).default);
@@ -218,7 +243,7 @@ export function makeCourse(way){
   }
   if(typeof run.land!=='string')return course(run);
   const land=LAND.get(run.land);if(!land)throw new Error(run.land+' is not loaded');
-  if(run.open)return openCourse(run,land,{survey,jump,bump:snow,rail});
+  if(run.open)return openCourse(run,land,{survey,jump,bump:snow,rail,pipe});
   return Object.assign(course({features:[...vary(land.features,run.land)||[],...wild(run.land)],powder:land.powder,width:land.width,...run,land}),{id:run.land});
 }
 const lerp=(t,s)=>{let i=1,j=t.length-1;while(i<j){const m=(i+j)>>1;if(s>t[m][0])i=m+1;else j=m;}const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
@@ -762,6 +787,40 @@ const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);return [r.prefix+'r
   decor:{see:950,title:r.name.toUpperCase(),lodge:r.name.toUpperCase(),signs:[],guns:[],nets:[]}}];};
 export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,steelyard:STEELYARD,foundry:CITY,needle:NEEDLE,academy:ACADEMY,superpipe:SUPERPIPE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
 
+/* Made-up mountains, worked out in peaks.js. You ride them anywhere, like free roam. Being made up, they can be kinder than real snow: `float` is
+   how much of the real pull of gravity there is in the air, and `cushion` how many times harder you can come down. */
+export const PEAKS=[
+  {id:'mall',name:'The Mall',place:'made up: seven floors, all downhill',run:'mallroam',about:'Closing time. Ride from the rooftop car park to the way out, through the food court, round the fountain and past the arcade. One wing has been shut for years, and there is something behind the walls.'},
+  {id:'toys',name:'The Toy Store',place:'made up: you are toy size',run:'toyroam',about:'You are as small as a toy. Ride from the top shelf to the shop window, under the train, past the bears and through Santa’s workshop.'},
+  {id:'leviathan',name:'Leviathan Peak',place:'a made-up giant',run:'levroam',about:'Three peaks on one hill, on the bones of something enormous. Each has a race with hidden shortcuts, a slopestyle, a superpipe, one huge jump and a wild side.'},
+  {id:'cinder',name:'Cinderhead',place:'a made-up volcano',run:'cinroam',about:'Ride over a vent and it blows you into the sky. Jump the cracks of lava, or get hot feet.'},
+  {id:'tilt',name:'Tilt',place:'a made-up pinball mountain',run:'tiltroam',about:'A pinball table you ride down at night. Bumpers throw you, wires carry you, and the targets are there to be smashed.'},
+  {id:'moon',name:'Low Moon',place:'made up, a third of the pull',run:'moonroam',about:'Everything floats. The big jumps carry you well over a hundred metres, and jets push you higher on the way.'},
+  {id:'sugar',name:'Sugarfall',place:'a made-up mountain of sweets',run:'sugroam',about:'Land on the jelly any way up and it throws you back into the air. Then try the cannon.'}
+];
+// `events` are the races you can enter here (contest.js): `trail` is the title of the way they run down.
+TRAIL.levroam={name:'Leviathan Peak · Ride anywhere',events:[
+    {id:'crown-run',title:'Crown Run',about:'The Skull, top to bottom. Steep, narrow and full of teeth.',trail:'Crown Run'},
+    {id:'ribcage',title:'Ribcage',about:'The Ribs, flat out through a cage of bone.',trail:'Ribcage'},
+    {id:'tailspin',title:'Tailspin',about:'The Tail. Wide swings and one huge jump into the village.',trail:'Tailspin'}],
+  land:'levroam',open:true,start:'levrace3',length:10500,finish:11500,float:.85,cushion:2.6,
+  credit:'A made-up mountain: 10 km long and 2,800 m down. Jumps this big would hurt you on real snow, so here the landings are softer and you hang a little longer.',
+  decor:{see:760,far:2300,made:true,time:'evening',title:'LEVIATHAN PEAK',lodge:'TAIL END',signs:[],guns:[],nets:[]}};
+{
+  const made=(run,name,start,length,feel,credit,decor)=>{TRAIL[run]={name:name+' · Ride anywhere',land:run,open:true,start,length,finish:length+1000,...feel,credit:'A made-up mountain. '+credit,decor:{see:760,far:2300,made:true,title:name.toUpperCase(),signs:[],guns:[],nets:[],...decor}};};
+  made('cinroam','Cinderhead','cinerupt',4960,{float:.85,cushion:3},'Real lava is not for riding on.',{time:'ember',look:'ash',lodge:'THE FURNACE'});
+  made('tiltroam','Tilt','tilttable',5120,{float:.85,cushion:3},'Bumpers, wires and targets, lit up all night.',{night:true,look:'felt',lodge:'THE DRAIN'});
+  made('moonroam','Low Moon','moonorbit',5600,{float:.38,cushion:4},'Things fall at a little over a third of the speed they do at home, which is still twice as fast as on the real moon.',{time:'space',look:'dust',lodge:'SILENT SEA'});
+  made('sugroam','Sugarfall','sugrush',5224,{float:.85,cushion:3},'Please don’t lick the rails.',{time:'candy',look:'icing',lodge:'THE COOKIE JAR'});
+}
+
+TRAIL.mallroam={name:'The Mall · Ride anywhere',events:[{id:'black-friday',title:'Black Friday',about:'Rooftop to the way out. First one there gets the bargain.',trail:'Black Friday'}],
+  land:'mallroam',open:true,start:'mallrace',length:4338,finish:5338,float:.85,cushion:3,credit:'A made-up world. No refunds.',
+  decor:{see:760,far:2300,made:true,time:'mall',look:'mall',title:'THE MALL',lodge:'CUSTOMER SERVICE',signs:[],guns:[],nets:[]}};
+TRAIL.toyroam={name:'The Toy Store · Ride anywhere',events:[{id:'big-dash',title:'The Big Dash',about:'Top shelf to shop window, through every department.',trail:'The Big Dash'}],
+  land:'toyroam',open:true,start:'toyrace',length:4338,finish:5338,float:.85,cushion:3,credit:'A made-up world. No toys were harmed: they get up again.',
+  decor:{see:760,far:2300,made:true,time:'toys',look:'toys',title:'THE TOY STORE',lodge:'THE CHECKOUT',signs:[],guns:[],nets:[]}};
+
 /* What you ride: from the top of the trail you pick, on through every trail below it, to the one finish at the foot of the mountain. */
 const LAST=new Map([...SLOPES,...TRAILS,...RESORTS.flatMap(r=>r.trails)].map(t=>[t[0],t]));
 function descent(id,legs=[{id,at:0,s:0}],more){
@@ -826,14 +885,15 @@ export function wayOf(name){
   run={...run,id:name,name:RUNS[id].name};made.set(name,run);return run;
 }
 // The mountains with a trail map, in the order they are listed. Every other run stands by itself.
-export const MOUNTAINS=[...RESORTS.map(r=>({id:r.id,name:r.name,place:r.place})),{id:'tremblant',name:'Tremblant',place:'Quebec, Canada'},{id:'ruka',name:'Ruka',place:'Finland, by night'}];
+export const MOUNTAINS=[...PEAKS.map(({id,name,place})=>({id,name,place,made:true})),...RESORTS.map(r=>({id:r.id,name:r.name,place:r.place})),{id:'tremblant',name:'Tremblant',place:'Quebec, Canada'},{id:'ruka',name:'Ruka',place:'Finland, by night'}];
 // The free roam of a mountain, or ''.
-export const roamOf=id=>{const r=RESORTS.find(r=>r.id===id&&ROAM[id]);return r?r.prefix+'roam':'';};
+export const roamOf=id=>{const p=PEAKS.find(p=>p.id===id);if(p)return p.run;const r=RESORTS.find(r=>r.id===id&&ROAM[id]);return r?r.prefix+'roam':'';};
 export const mountainOf=name=>mountain(rootOf(name));
-const mountain=run=>run.startsWith('ruka')?'ruka':run.startsWith('trem')?'tremblant':RESORTS.find(r=>run.startsWith(r.prefix)&&run in TRAIL)?.id||'';
+const mountain=run=>PEAKS.find(p=>p.run===run)?.id||(run.startsWith('ruka')?'ruka':run.startsWith('trem')?'tremblant':RESORTS.find(r=>run.startsWith(r.prefix)&&run in TRAIL)?.id||'');
 // The trails of a mountain in groups, as [title, [[run, name], ...]].
 export function trailsOf(id){
   const r=RESORTS.find(r=>r.id===id), label=t=>[t[0],(t[1]?t[1]+' · ':'')+t[2]+(t[11]?' · '+SIZE[t[11]]:'')];
+  const peak=PEAKS.find(p=>p.id===id);if(peak)return [['The whole mountain',[[peak.run,'Ride anywhere']]]];
   if(id==='ruka')return [['Every slope',SLOPES.map(label)]];
   if(!r)return [['Top to bottom',TRAILS.filter(t=>t[9]==='top').map(label)],...Object.entries({South:'South Side',Soleil:'Versant Soleil',North:'North Side',Edge:'The Edge'}).map(([k,n])=>[n,TRAILS.filter(t=>t[9]!=='top'&&t[8]===k).map(label)])];
   return [...ROAM[id]?[['The whole mountain',[[roamOf(id),'Free roam · ride anywhere']]]]:[],['Terrain parks and pipes',r.trails.filter(t=>t[11]).map(label)],...Object.keys(r.sides).map(s=>[s,r.trails.filter(t=>t[8]===s&&!t[11]).map(label)])].filter(g=>g[1].length);

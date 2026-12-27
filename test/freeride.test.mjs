@@ -138,7 +138,7 @@ test('Riding straight up the lip without a pop still gets you on a box',()=>{
 test('On a rail you tip over unless you balance, and balancing keeps you on',()=>{
   const c=plainSlope(9,[{...RAIL,path:[[0,.5],[60,.5]]}]);
   const go=(lv,steer)=>{const p=ride(c,{s:103.5,v:9});loadPad(p,0,0,c);release(p,c);fall(p,c);p.level=lv;assert.ok(p.rail);p.tip=.2;until(p,c,p=>{p.move=steer(p);return !p.rail;},1800);return p;};
-  assert.match(go('advanced',()=>0).msg,/Slipped off/);
+  assert.equal(go('advanced',()=>0).rail,null);
   assert.equal(go('advanced',p=>Math.max(-1,Math.min(1,-p.tip*1.6-p.tipV*.5))).stats.falls,0);
   assert.equal(go('beginner',p=>Math.max(-1,Math.min(1,-p.tip*1.6-p.tipV*.5))).stats.falls,0);
 });

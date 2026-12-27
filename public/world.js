@@ -18,9 +18,13 @@ import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt,mountainOf} f
 import {spotAt} from './city.js';
 import {begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
 import {atBase,newDay,placeOf,wanted} from './population.js';
+import {vistaOf,ALSO} from './vista.js';
+import {makeWild,shareOf} from './wild.js';
 import {makeCrowdView} from './crowdview.js';
 import {isHerd,makeHerd} from './herd.js';
 import {makeBaseView} from './baseview.js';
+import {makeCloseUp} from './closeup.js';
+import {eyeTo,join,standing} from './meet.js';
 import {makeHangout} from './hangout.js';
 import {carry} from './hangview.js';
 import {makeFriends,whoIs} from './smalltalk.js';
@@ -32,6 +36,7 @@ import {SUN,makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mount
 import {makeWet,makeBreath} from './wet.js';
 import {CHOICES,PLAIN,STEPS,guess,makeTuner,pixels,roof} from './graphics.js';
 import {RICH,makeSolid} from './rich.js';
+import {drawLamps,makePlace,litBy} from './lighting.js';
 import {airAt,clean as cleanAir} from './weather.js';
 import {FLAKES,makeSnowfall} from './snowfall.js';
 import {DEEP,makeClouds,makeTrench} from './powder.js';
@@ -96,7 +101,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   /* The weather and time of day you picked, or the ones a take was recorded in. Lessons are always given on a clear day. */
   let air = cleanAir(weatherNow), reelAir = null, now_ = null, building = false; const sked = () => solo || building ? CLEAR : reelAir || air, darkness = (a, c) => a.time === 'own' ? !!c.decor.night : a.time === 'night';
-  const scenery = c => { const dark = darkness(sked(), c), m = c.open ? makeRoam(c, dark) : makeMountain(c, dark); m.dark = dark; return m; }; let mountain = scenery(course); scene.add(mountain.group);
+  const scenery = c => { RICH.leafless = shareOf(mountainOf(where) || ALSO[rootOf(where)]); const dark = darkness(sked(), c), m = c.open ? makeRoam(c, dark) : makeMountain(c, dark); m.dark = dark; return m; }; let mountain = scenery(course); scene.add(mountain.group); cam.far = Math.max(900, mountain.see); // a made-up giant shows from further away
 
   /* snow spray and soft shadows */
   const PN = 1600, pp = new Float32Array(PN * 3).fill(-99), pv = Array.from({ length: PN }, () => [0, 0, 0, 0]), pgm = new THREE.BufferGeometry(); pgm.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const puff = new THREE.Points(pgm, new THREE.PointsMaterial({ map: flake(), color: '#ffffff', size: .3, transparent: true, opacity: .62, depthWrite: false }));
@@ -173,13 +178,24 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // The floodlit runs are the only dark place. The practice slope and the rider screens keep their daylight.
   let night = 0, aired = ''; const flakes = makeSnowfall(scene), hue = new THREE.Color();
   const wallClock = () => reel ? (reelAir?.at || 0) + reel.t : Date.now() / 1000;
+  far.fresh = () => { aired = ''; }; // the real mountains have arrived: light them
+  // The light that belongs to this place: its lamps, shade and long shadows (lighting.js).
+  const ambience = makePlace(); let lampsOf = null, lit_ = null;
+  function lay(c) {
+    lit_ = c && mountain;
+    const p = c && litBy(c, mountain); if (p || ambience.on) ambience.set(p, night ? null : SUN.toArray());
+    if (p?.lamps.length && lampsOf !== mountain) { lampsOf = mountain; mountain.lamps = drawLamps(c, p); mountain.group.add(mountain.lamps); }
+  }
+  let room_ = 1;
+  const shine = () => { const l = ambience.level(cam.position.z, cam.position.x); room_ += (l - room_) * .1; if (Math.abs(l - room_) < .003) room_ = l; far.dim(room_); light.dim(room_); if (lit_ && lit_ !== mountain) lay(course); if (!ambience.on) return; const t = light.sun.target.position; ambience.follow(P.s, course.centre(P.s) + P.x); ambience.shade(t.x, t.z, STEPS[step].shade ? STEPS[step].reach : 0, STEPS[step].rich); if (lampsOf === mountain) { mountain.lamps.follow(P.s); mountain.lamps.beam.visible = STEPS[step].rich > 0; } };
   function sky() {
     const ride = mode === 'ride', a = ride ? sked() : CLEAR, hall = ride && !!mountain.hall, on = ride && mountain.night, key = [a.time, a.sky, on, hall, ride, mountain.see, where].join();
     if (key === aired && a.sky !== 'change') return; const fresh = key !== aired; aired = key; night = on;
     // Daylight on a floodlit trail that nobody has asked to be anything else is still its own night.
     const o = now_ = airAt({ time: on ? 'night' : a.time === 'own' || a.time === 'night' ? ride && course.decor.time || 'day' : a.time, sky: hall ? 'blue' : a.sky }, wallClock(), ride ? mountain.see : 620);
     if (fresh) SUN.set(...o.sun).normalize();
-    scene.userData.night = !!on || o.cover > .5; light.air(o, hall, o.see); far.air(o, on, ride && mountain.north, ride && !on); far.visible = !hall;
+    if (fresh) lay(ride ? course : null);
+    scene.userData.night = !!on || o.cover > .5; light.air(o, hall, o.see); if (ride) far.look(hall ? null : vistaOf(rootOf(where), mountainOf(where))); far.air(o, on, ride && mountain.north, ride && !on); far.visible = !hall;
     // Powder, spray and tracks are not lit by the lamps, so they get the light of the hour here.
     const k = on ? [.874, .894, .933] : o.time === 'evening' ? [1, .86, .80] : o.time === 'morning' ? [1, .96, .92] : [1, 1, 1], put = (c, v) => c.setRGB(...v, THREE.SRGBColorSpace);
     put(puff.material.color, k); put(track.material.color, on ? [.667, .706, .792] : k); holes.material.color.set(on ? '#3c465e' : '#7688a8'); clouds.colour(on ? '#aeb8cc' : put(hue, k));
@@ -266,7 +282,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
      name, and the hill ahead becomes that trail. Everything up to there is the same, so your speed, points and recording go on. */
   const ASK=170;
   function goMountain(name,made){
-    arrivals.stop();    where=name;turn=null;turns=turnsOf(name);const shown=mountain.group.visible;mountain.dispose();course=made||makeCourse(wayOf(name));mountain=scenery(course);mountain.group.visible=shown;scene.add(mountain.group);aired='';
+    arrivals.stop();where=name;turn=null;turns=turnsOf(name);const shown=mountain.group.visible;mountain.dispose();course=made||makeCourse(wayOf(name));mountain=scenery(course);mountain.group.visible=shown;scene.add(mountain.group);aired='';cam.far=Math.max(900,mountain.see);cam.updateProjectionMatrix();
   }
   /* In free roam the lifts run. Stop where one loads and you can ride it up: it asks the same way a turn-off does. */
   /* The marker, and the little flag that shows where it stands. It is planted beside your line, so you don't ride through it. */
@@ -372,6 +388,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     ghost.last=time;
   }
   function rerun(f){
+    P.meet=P.eyes=null;
     reel.t=f.src;
     const dt=f.dt;
     if(f.shot&&f.shot!==worn){const now=ACTIONCAM.clean(f.shot);worn=f.shot;if(JSON.stringify(now)!==JSON.stringify(action)){action=now;f.cut=true;lens();}}
@@ -417,7 +434,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     advance(P,course,dt,me.board,me.o.poles);
     P.twoTap=P.surface==='air'&&P.held?doubleTap(P):'';
     if(dt&&!solo&&!split.on)marker.watch(P,where,course);
-    if(dt)hang.step(dt);kit();animateRide(P,me,course);carry(P,me);me.shadow.visible=false;
+    if(dt)hang.step(dt);kit();together();animateRide(P,me,course);carry(P,me);me.shadow.visible=false;
     effects(was);if(dt)mark(P,me,mine,dt);
     hud(P);
   }
@@ -477,16 +494,22 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   let turnUp=[];
   // The people at the base nearest to you (basefolk.js). They stay whoever you ride with; only Nobody sends them home.
-  const town=makeBaseView({scene,cam});let townOf=null;
+  const town=makeBaseView({scene,cam,close:makeCloseUp({cam,most:()=>device.phone?step<2?1:2:step<2?2:4,keep:device.phone?5:9,cloth:(r,dt)=>r.cloth(dt,outside),make:o=>{const r=addRider(o);r.shadow.visible=false;if(mode!=='ride')scene.add(r.root);return r;}})});let townOf=null;
   function atTown(dt,eye){
     const v=nearest(villageOf(course),P.s,P.x)?.base||null, room=device.phone?step<2?32:56:step<2?60:130;
     if(townOf?.v!==v||townOf.c!==course||townOf.crowded!==crowded||townOf.room!==room){townOf={v,c:course,crowded,room};town.fill(course,v,v?atBase(placeOf(where,mountainOf(where)),day,room,crowded,v.big):0,mountain.ground,v&&castOf(v.name));}
-    town.draw(dt,{me:P,hidden:unseen,eye});
+    town.draw(dt,{me:P,hidden:unseen,eye,tall:me?.H,alone:split.on||!!reel});
+  }
+  // Hands that meet and eyes that find each other (meet.js): with whoever you talk to at the base, or a friend online who stands in front of you.
+  function together(){
+    P.meet=P.eyes=null;for(const o of friends.values())o.p.meet=o.p.eyes=null;if(!P.foot||P.tumble)return;const with_=town.close?.you(P,me.H,course);if(with_){P.meet=with_.meet;P.eyes=with_.eyes;return;}
+    let f=null;for(const o of friends.values())if(o.here&&o.p.foot&&Math.hypot(o.p.s-P.s,o.p.x-P.x)<(f?f.d:3))f={o,d:Math.hypot(o.p.s-P.s,o.p.x-P.x)};if(!f)return;
+    const {o}=f, a=standing(P,me.H,course.centre(P.s)), b=standing(o.p,o.r.H,course.centre(o.p.s)), [mine_,theirs]=join(a,b);P.meet=mine_;P.eyes=eyeTo(a,b);o.p.meet=theirs;o.p.eyes=eyeTo(b,a);
   }
   // The same people are there every time (smalltalk.js), your friends among them first.
   const pals=makeFriends(), castOf=name=>{const own=pals.list(name).map(f=>f.id.split('#')[1]).filter(k=>/^\d+$/.test(k)).map(Number).slice(0,24), left=[];for(let i=0;left.length<160;i++)if(!own.includes(i))left.push(i);const order=[...own,...left];return (i,staff)=>whoIs(name,staff?i:order[i],staff);};
   // Things to do at the base while you are off your skis (hangout.js).
-  const hang=makeHangout({P,friends:pals,haul,height:(s,x)=>course.height(s,x),place:()=>split.on||solo||reel||!town.base||!town.folk||townOf?.c!==course?null:{base:town.base,folk:town.folk},
+  const hang=makeHangout({P,friends:pals,haul,height:(s,x)=>course.height(s,x),size:()=>me?.H||1.75,place:()=>split.on||solo||reel||!town.base||!town.folk||townOf?.c!==course?null:{base:town.base,folk:town.folk},
     mates:()=>[...friends.values()].filter(f=>f.here).map(f=>({s:f.p.s,x:f.p.x,gest:f.p.gestT>0?f.p.gest:0,name:f.name})),about:()=>hang.about?.()||{},lift:()=>hang.lift?.(),shop:()=>hang.shop?.()});
   // Well behind you and not catching up: you won't see them again, so someone else can turn up instead.
   const passed=b=>{const w=(P.base||0)+P.turn;return (b.p.s-P.s)*Math.cos(w)+(b.p.x-P.x)*Math.sin(w)<-45&&b.p.v<P.v+1;};
@@ -724,8 +747,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(watery&&wear&&firstView()&&!split.on){if(f?.cut)wet.reset();lensWet=wet.step(f||running&&!gate?dt:0,P,{fall:outside.fall||0,near:me.wiper(cam),auto:selfWipe&&eased<2,calm:still||(calm??reduced.matches)});me.wipeLens(cam,lensWet.hand,lensWet.k,lensWet.x);}
     if(mode==='ride'&&me&&!split.on){const b=breathe(f||running?dt:0,P,me,!firstView());if(lensWet)lensWet.breath=b;}
 
-    sky(); snowing(cam, cut ? 0 : real); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead));
-    solid.follow(mountain.group, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].firs : 0); RICH.fine.value = STEPS[step].rich ? 1 : 0;
+    sky(); snowing(cam, cut ? 0 : real); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead)); shine();
+    solid.follow(mountain.group, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].firs : 0); wild.follow(course, mountain.ground, mountain.tint, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].grass[0] : 0, STEPS[step].grass[1], clock); RICH.fine.value = STEPS[step].rich ? 1 : 0;
     { const d = me && mode === 'ride' && !firstView() ? me.root.position.distanceTo(cam.position) - .6 : 0; RICH.clear.value = d > 1 && d < 14 ? d : 0; }
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate,open:f?.open??null});
@@ -734,7 +757,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   /* How richly to draw (graphics.js). It starts from what the device looks like it can do, or where it settled last time on this screen, and then
      follows the frame rate. Another screen, or more riders on this one, is a new start. */
-  const ahead = new THREE.Vector3(), solid = makeSolid(scene, SUN), KEPT = 'steez-graphics';
+  const ahead = new THREE.Vector3(), solid = makeSolid(scene, SUN), wild = makeWild(scene), KEPT = 'steez-graphics';
   let choice = CHOICES[graphics] ? graphics : 'auto', step = PLAIN, tuner, place = '', eased = 0, drawnAt = 0, fps = 0;
   const spot = () => [device.gpu, screen.width, screen.height, devicePixelRatio, split.on ? split.count : 1].join('|');
   function tune() {
@@ -746,7 +769,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   function keepStep() { if (choice !== 'auto') return; try { const all = JSON.parse(localStorage.getItem(KEPT)) || {}; all[place] = { step, top: tuner.ceiling, at: Date.now() }; localStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-8)))); } catch {} }
   function goStep(to) {
-    const o = STEPS[to], was = STEPS[step].shade > 0; step = to; eased = to >= PLAIN ? 0 : to === 2 ? 1 : 2;
+    const o = STEPS[to], was = STEPS[step].shade > 0; step = to; eased = to >= PLAIN ? 0 : to === 2 ? 1 : 2; RICH.keen = o.rich ? 1 : to >= PLAIN ? .7 : .55;
     if (o.shade) light.shadows(o.shade, o.reach);
     if (!o.shade === was) { gl.shadowMap.enabled = light.sun.castShadow = !!o.shade; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
     gl.setPixelRatio(sharp()); gl.setSize(forced?.[0] || canvas.clientWidth, forced?.[1] || canvas.clientHeight, false);
@@ -846,7 +869,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if (!o) { if (!rest) return; cancelAnimationFrame(resting); resting = 0; view = rest.was; rest = null; cam.clearViewOffset(); gaze.a = gaze.e = 0; lens(); snap = true; if (!running && me && mode === 'ride') once(); return; }
       if (mode !== 'ride' || reel || split.on || !me) return;
       if (!rest) { rest = makeRest(); rest.was = view; view = 'mid'; lens(); rest.begin(cam, me.root.position, P, course); }
-      rest.x = o.x || 0; rest.y = o.y || 0; if (alive()) linger(); else once();
+      rest.x = o.x || 0; rest.y = o.y || 0; rest.aim(o.look); if (alive()) linger(); else once();
     },
     orbit(dx, dy, zoom = 0) { if (!rest) return; if (zoom) rest.zoom(zoom); else rest.turn(dx, dy); if (alive()) linger(); else once(); },
     // The picture on the stage right now, as a file.
