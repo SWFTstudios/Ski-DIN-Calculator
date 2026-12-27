@@ -15,6 +15,7 @@ import dangle from '../public/dangle.js';
 import stuff from '../public/stuff.js';
 import face from '../public/face.js';
 import faceShape from '../public/cloth/face.cloth';
+import moodShapes from '../public/cloth/moods.cloth';
 import handShapes from '../public/cloth/hands.cloth';
 import fabricScans from '../public/fabrics.webp';
 import faceSkin from '../public/cloth/face.webp';
@@ -121,6 +122,8 @@ import trailmap from '../public/trailmap.js';
 import places from '../public/places.js';
 import painted from '../public/painted.js';
 import loungeJs from '../public/lounge.js';
+import feelingsJs from '../public/feelings.js';
+import gesturesJs from '../public/gestures.js';
 import smalltalkJs from '../public/smalltalk.js';
 import hangoutJs from '../public/hangout.js';
 import hangviewJs from '../public/hangview.js';
@@ -179,6 +182,8 @@ import crowdView from '../public/crowdview.js';
 import population from '../public/population.js';
 import people from '../public/people.js';
 import baseFolk from '../public/basefolk.js';
+import closeUp from '../public/closeup.js';
+import meetUp from '../public/meet.js';
 import baseView from '../public/baseview.js';
 import ghostsJs from '../public/ghosts.js';
 import parks from '../public/parks.js';
@@ -272,6 +277,7 @@ const FILES = {
   '/liftsound.js': [liftsoundJs, JS],
   '/herd.js': [herdJs, JS],
   '/contest.js': [contestJs, JS], '/contestview.js': [contestView, JS], '/contestui.js': [contestUi, JS], '/contest.css': [contestCss, CSS],
+  '/cloth/moods.cloth': [moodShapes, CLOTH], '/feelings.js': [feelingsJs, JS], '/gestures.js': [gesturesJs, JS], '/closeup.js': [closeUp, JS], '/meet.js': [meetUp, JS], '/lounge.js': [loungeJs, JS], '/smalltalk.js': [smalltalkJs, JS], '/hangout.js': [hangoutJs, JS], '/hangview.js': [hangviewJs, JS], '/hangui.js': [hanguiJs, JS],
   '/dangle.js': [dangle, JS], '/cloth/hoodup.cloth': [hoodup, CLOTH], '/cloth/hoodup.webp': [hoodupSewn, 'image/webp'],
   '/lounge.js': [loungeJs, JS], '/smalltalk.js': [smalltalkJs, JS], '/hangout.js': [hangoutJs, JS], '/hangview.js': [hangviewJs, JS], '/hangui.js': [hanguiJs, JS], '/lodge.js': [lodgeJs, JS], '/lodge.webp': [lodgeRack, 'image/webp'],
   '/angles.js': [angles, JS], '/village.js': [villageJs, JS], '/villageview.js': [villageView, JS], '/minimap.js': [minimap, JS], '/parks.js': [parks, JS], '/parkfit.js': [parkFit, JS], '/parkcrew.js': [parkCrew, JS], '/ask.js': [askJs, JS], '/lesson.js': [lessonJs, JS], '/firstpark.js': [firstPark, JS], '/parkview.js': [parkView, JS], '/builder.js': [builderJs, JS], '/builder.css': [builderCss, CSS], '/marks.js': [marks, JS], '/weather.js': [weather, JS], '/snowfall.js': [snowfall, JS], '/kiosk.js': [kiosk, JS], '/kioskprint.js': [kioskPrint, JS], '/kiosk.webp': [kioskPrints, 'image/webp'], '/kioskrack.webp': [kioskRack, 'image/webp'], '/jibs.js': [jibs, JS], '/steel.js': [steel, JS], '/online.js': [online, JS], '/online.css': [onlineCss, CSS], '/net.js': [net, JS], '/pipe.js': [pipe, JS], '/hall.js': [hall, JS], '/roam.js': [roam, JS], '/roamview.js': [roamView, JS], '/graphics.js': [graphics, JS], '/rich.js': [rich, JS], '/ridehud.css': [rideHudCss, CSS], '/ridehud.js': [rideHud, JS], '/cloth/hands.cloth': [handShapes, CLOTH], '/arrival.js': [arrivalJs, JS], '/helicopter.js': [helicopterJs, JS], '/liftline.js': [liftlineJs, JS], '/liftsound.js': [liftsoundJs, JS], '/chairs.js': [chairsJs, JS], '/rideup.js': [rideupJs, JS],

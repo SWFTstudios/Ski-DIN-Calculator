@@ -6,6 +6,7 @@ import { piece } from './tailor.js';
 import { STUFF, LAY, patches, shine } from './stuff.js';
 import { CUT } from './shape.js';
 const mix = (a, b, t) => a + (b - a) * t, ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, SPLAY = .2, ARM = .85;
+const tuck = (y, x, z) => x < .08 && z > 0 ? z * (1 - .8 * ease(.318, .336, y)) : z; // the front of the throat ends under the chin, so it never shows in an open mouth
 export const SLEEVE = .62; // where a T-shirt ends: this far down the upper arm
 
 /* The body at the size the clothes are cut to: H is the height, g the build. `worn` says what is on over it: { top, sleeve: how far down the arm it goes }.
@@ -20,7 +21,7 @@ export function cutBody(H, g, worn = {}, lite) {
     // A broader build has thicker arms and legs, but the same wrists. Every part shares the change with its neighbours by how much it follows each bone.
     const down = ((x - .112) * sa - (y - CUT.sho) * ca) / CUT.up, far = down > 1 ? 1 + (down - 1) * CUT.up / CUT.fore : down, thick = (fat - 1) * ease(.05, .35, far) * (1 - ease(1.6, 1.95, far)), out = (x - .112) * ca + (y - CUT.sho) * sa;
     const low = (x * sl - y * cl) / CUT.thigh, wide = (fat - 1) * ease(.05, .4, low), across = (x - .052) * cl + y * sl, trunk = 1 - arm - leg;
-    const X = trunk * x * mix(w, 1, ease(.27, .31, y)) + arm * (x + out * thick * ca) + leg * (x + across * wide * cl), Y = y + arm * out * thick * sa + leg * across * wide * sl, Z = z * (trunk * w + arm * (1 + thick) + leg * mix(w, fat, ease(.05, .4, low)));
+    const X = trunk * x * mix(w, 1, ease(.27, .31, y)) + arm * (x + out * thick * ca) + leg * (x + across * wide * cl), Y = y + arm * out * thick * sa + leg * across * wide * sl, Z = tuck(y, x, z) * (trunk * w + arm * (1 + thick) + leg * mix(w, fat, ease(.05, .4, low)));
     const nx = N[i * 4] / 127, ny = N[i * 4 + 1] / 127, nz = N[i * 4 + 2] / 127, tight = worn.top ? trunk * (worn.open ? .017 * (1 - ease(.12, .17, y) * ease(.0, .03, z)) : .017) * (1 - ease(.27, .3, y) * ease(.07, .045, x)) + leg * .007 + arm * mix(.013, .005, ease(.2, .6, far)) * (1 - ease(worn.sleeve - .3, worn.sleeve - .1, far)) : 0;
     if (worn.top) wear[i * 3 + 2] = Math.min(1, trunk * (1 - ease(.27, .3, y) * ease(.07, .045, x)) + leg * (1 - ease(1.75, 1.9, low > 1 ? 1 + (low - 1) * CUT.thigh / CUT.shin : low)) + arm * (1 - ease(worn.sleeve - .25, worn.sleeve - .1, far)) * (1 - ease(1.7, 1.9, far)));
     pos[i * 3] = (X * side - nx * tight) * H; pos[i * 3 + 1] = (Y - ny * tight) * H; pos[i * 3 + 2] = (Z - nz * tight) * H; nor[i * 3] = nx; nor[i * 3 + 1] = ny; nor[i * 3 + 2] = nz;
