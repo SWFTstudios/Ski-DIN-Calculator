@@ -3,6 +3,7 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { postsOf } from './course.js';
 import { dress } from './worldsview.js';
+import { wrapOf, strip } from './artwork.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), mix = (a, b, t) => a + (b - a) * t;
 const mats = new Map(), paint = (color, o = {}) => { const k = color + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new THREE.MeshPhongMaterial({ color, shininess: 12, specular: '#222831', ...o })); return mats.get(k); };
 const steel = () => paint('#9aa4b2', { shininess: 80, specular: '#99a6b8' }), TAPE = '#ff6a13';
@@ -85,6 +86,13 @@ export function drawRail(f, at, top, floor, leg, parent) {
     const g = shape(p, q); g.computeVertexNormals(); solid(g, paint(f.colour, { side: THREE.DoubleSide, shininess: f.ledge ? 12 : 60 }), parent);
     if (f.ledge) for (const d of [f.on - .03, f.off + .03]) { const e = solid(new THREE.BoxGeometry(f.w + .04, .13, .02), paint(TAPE, { emissive: '#8a2c00' }), parent); e.position.copy(at(d, 0, top(d) - .12)); } // both ends in orange, so the block shows against the snow
     if (f.ledge) return;
+  }
+  // Printed wraps, bolted on over the paint: artwork.js.
+  const print = wrapOf(f); if (print >= 0) for (const side of [-1, 1]) {
+    const n = Math.max(2, Math.ceil((f.off - f.on) / (f.solid ? 1 : .6))), len = (f.off - f.on) / n, along = shape => Array.from({ length: n + 1 }, (_, i) => { const d = f.on + len * i; return [shape(d, top(d)), i ? len : 0]; });
+    if (f.solid) { const deep = d => Math.min(.75, Math.max(.06, top(d) + .2 - Math.min(floor(d, side * r), top(d) - .05))); strip(along((d, y) => [0, 1].map(k => at(d, side * (r + .02), y - .05 - k * deep(d)))), 'tall', print, parent, side > 0, 1); }
+    else if (f.box) strip(along((d, y) => [at(d, side * (r + .004), y - .06), at(d, side * (r + .004), y - .295)]), 'thin', print, parent, side > 0);
+    else { const wide = Math.min(1.05, .4 / r), R = r + .006; strip(along((d, y) => [2, 1, 0, -1, -2].map(k => at(d, side * Math.cos(k / 2 * wide) * R, y - r + Math.sin(k / 2 * wide) * R))), 'tall', print, parent, side > 0); }
   }
   if (f.bone) vertebrae(f, at, top, parent);
   if (f.giant) dress(f, at, top, floor, parent);
