@@ -11,7 +11,7 @@ import { hat, soft, extras } from './wear.js';
 import { read, trunk, HL, HR, SL, SR, HD, EL, ER, WL, KL, KR, FL, FR, TL } from './ragdoll.js';
 import { mitt, cuff, HOLD, EDGE } from './gloves.js';
 import { gear } from './stuff.js';
-import { baggy, figure, cutBones, bonesOf, reshape, SKULL } from './shape.js';
+import { baggy, tailored, figure, cutBones, bonesOf, reshape, SKULL } from './shape.js';
 import { dangle } from './dangle.js';
 import { makeProd, makePartner, clearOfSnow, boombox, makeSwing, makePerch, BOX, DROP } from './carry.js';
 import { cutBody, bodyOf, limbsOf, SLEEVE } from './anatomy.js';
@@ -267,7 +267,7 @@ export function makeRider(o) {
   const caked = makeCaked(), painted = mats.painted = cake(gear(), caked, 'head'), soled = mats.soled = cake(gear(), caked, 'boot'), gloved = mats.gloved = cake(gear(), caked, 'hand'), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
   let L = cutBones(H), R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .092 * H * Math.sqrt(g) };
   // Draped clothes, if this outfit has them and they have loaded. Anything else wears the older sculpted ones.
-  const tee = !!C.under && C.cut === 'knit', lined = beneath(C), vest = VESTS.includes(C.cut), cowled = C.hat === 'hood' && !tee && !lined?.hood && !vest, [topCut, sewn] = onRack(topOf(C.cut, cowled, tee)) || [], lowCut = LOWS[o.leg] || (board || o.fit === 'baggy' ? 'wide' : 'baggy'), draped = o.draped !== false && topCut && ready(topCut, lowCut); if (draped) R.sh = .1 * H * Math.sqrt(g);
+  const tee = !!C.under && C.cut === 'knit', lined = beneath(C), vest = VESTS.includes(C.cut), cowled = C.hat === 'hood' && !tee && !lined?.hood && !vest, [topCut, sewn] = onRack(topOf(C.cut, cowled, tee)) || [], lowCut = LOWS[o.leg] || (o.fit === 'baggy' ? 'wide' : 'baggy'), draped = o.draped !== false && topCut && ready(topCut, lowCut); if (draped) R.sh = .1 * H * Math.sqrt(g);
   // The clothes are cut for one simple body of this height and build, then moved onto the rider's own skeleton and shape.
   const cutFor = [L, R], bind0 = bindPose(L, R); [L, R] = bonesOf(fig, R); const worn = geo => reshape(geo, fig, cutFor[0], L, bind0, bindPose(L, R)); C.neck = L.torso / H - .3; C.yoke = [(L.sho - cutFor[0].sho * L.torso / cutFor[0].torso) / H * .8, R.sh / cutFor[1].sh]; /* where a strap crosses the shoulder: how much higher and further out than on the cutting body */
   const shirt = draped && lined && ready(lined.piece[0]) ? lined : null, ajar = !!shirt && opens(C), barearms = tee || vest && shirt?.cut === 'knit';
@@ -352,7 +352,7 @@ export function makeRider(o) {
   const resting = draped ? restOn(limbsOf(fig, L), H) : null;
   if (draped) {
     skeleton = new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
-    const carried = ['cape', 'wings', 'teddy', 'pack', 'sling', 'bib', 'bumbag'].some(k => C.extras.includes(k)), sized = (geo, top) => o.fit === 'baggy' ? reshape(geo, baggy(fig, top, carried), cutFor[0], L, bind0, bindPose(L, R)) : worn(geo); // a few sizes up, if the outfit is worn that way
+    const carried = ['cape', 'wings', 'teddy', 'pack', 'sling', 'bib', 'bumbag'].some(k => C.extras.includes(k)), sized = (geo, top) => o.fit === 'baggy' ? reshape(geo, baggy(fig, top, carried), cutFor[0], L, bind0, bindPose(L, R)) : reshape(geo, tailored(fig, top), cutFor[0], L, bind0, bindPose(L, R)); // a few sizes up, if the outfit is worn that way
     const fitted = name => { const c = cutCloth(name.trim(), H, g, o.lite); c.geo = name.endsWith(' ') ? worn(c.geo) : sized(c.geo, false); return c; }, cutTop = cutCloth(topCut, H, g, o.lite), strapped = ['pack', 'sling', 'cape', 'wings'].some(k => C.extras.includes(k)); if (ajar) { if (strapped) skin = sized(cutTop.geo, true); cutTop.geo = cutOpen(cutTop.geo, cutTop.hem); } cutTop.geo = sized(cutTop.geo, true);
     if (ajar) { const net = netOf(cutTop.geo, H, { held: strapped, stiff: C.cut === 'puffer' ? 1.3 : 1 }), board_ = isBoard ? [{ bone: 13, a: [-.72, .03, 0], b: [.72, .03, 0], ra: [.05, .05], rb: [.05, .05] }] : [13, 14].map(bone => ({ bone, a: [0, .03, -.75], b: [0, .03, .8], ra: [.045, .045], rb: [.045, .045] }));
       coat = dangle([net], [...limbsOf(fig, L), HELMET(H), ...(['jacket', 'hoodie'].includes(topCut) ? [{ bone: 1, a: [-.045 * H, .265 * H, -.09 * H], b: [.045 * H, .265 * H, -.09 * H], ra: [.045 * H, .045 * H], rb: [.045 * H, .045 * H] }] : []), ...board_], H); sheet = sheetOf(net.nodes); meets_ = [...bones, ...(isBoard ? [deck] : boots)]; }
@@ -830,6 +830,7 @@ export function makeRider(o) {
       carving(p.ready || 0, .175, -.17, .1 + .03 * inside);
       carving(p.loose || 0, .14 - .01 * inside, -.2 - .015 * inside, .07 - .07 * inside);
       if (board && p.glide) lead > 0 ? carving(p.glide, .19, -.14, .06) : toe > 0 ? carving(p.glide, .11, -.2, .1) : carving(p.glide, .19, -.13, -.02);
+      const live_ = p.live?.[i]; if (live_) carving(live_.w * (1 - K), live_.x, live_.y, live_.z); // alive.js
       const low_ = p.drag?.[i]; if (low_) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * low_.x * H, low_.y * H, low_.z * H)), low_.w); // down on the snow, laid right over
       if (p.throw) { to.y += s * p.throw * .13 * H; to.x += s * .03 * H * Math.abs(p.throw); to.z -= s * p.throw * .06 * H; }
       if (p.wind) { const [a, b, c, d] = handOf(p.wind, s === p.wind.way, board); to.lerp(at(s * (R.sh * a + b * H), L.torso * c, d * H), p.wind.w); } // takeoff.js

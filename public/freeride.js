@@ -5,6 +5,7 @@
 import './selfie.js';
 import './cell.js';
 import { moveBody, applyBody } from './motion.js';
+import { alive } from './alive.js';
 import { lounging } from './lounge.js';
 import { deckAt } from './inside.js';
 import { villageOf } from './village.js';
@@ -1705,7 +1706,7 @@ function guarded(p,pose,much=1){
   else{pose.guard=[1,-1].map(s=>.92*g*clamp(1-Math.max(0,-s*side)*2.2,0,1));pose.tilt+=.2*g*side;pose.lean-=.1*g*(1-Math.abs(side));}
 }
 const AWAY=p=>Math.exp(-p.airTime*5); // the lean you leave the lip with goes on into the air and fades there
-const HAND_DOWN={toe:{x:0,y:-.24,z:.26},heel:{x:0,y:-.24,z:-.2},ski:{x:.25,y:-.26,z:.04}}; // where a hand on the snow goes, from its shoulder, in body heights: in front of you on your toes, behind you on your heels
+const HAND_DOWN={toe:{x:0,y:-.24,z:.26},heel:{x:.06,y:-.31,z:-.05},ski:{x:.25,y:-.26,z:.04}}; // where a hand on the snow goes, from its shoulder, in body heights: in front of you on your toes, straight down beside you on your heels, where the chest is folded over the board
 const ROLL=10; // how quickly a body rolls from edge to edge, rad/s
 /* While physics has the body, the joints it left are what you see. They are kept measured from where the rider is, and so are the ones a fall starts from. */
 export function animateRide(p,r,course){
@@ -1766,7 +1767,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   const drive=board||air||rail||stopped(p)||p.tumble||Math.abs(p.press)>.25?0:Math.max(0,p.gas);
   const push=clamp(effort(drive)*1.5,0,1)*clamp(reachable(p.v)*2.5,0,1), skate=push*(sticks?clamp((8-p.v)/2,0,1):1);
   const beat=Math.sin(p.phase), beatAt=POLE.stroke(p.phase), haul=sticks?push*POLE.crunch(beatAt):0, high=sticks?push*POLE.tall(beatAt):0, carried=skate*POLE.over(beatAt), breath=.018*Math.sin(p.sway);
-  const tuck=air||rail?0:Math.max(0,p.gas)*clamp((p.v-5)/4,0,1)*(1-push), lean=rail?0:m.roll*LEAN*.92*taller(p)*(air&&!p.pipe?AWAY(p):1), sit=p.down>0&&!p.tumble?Math.sin(Math.min(1,p.down*1.4)*pi/2):0;
+  const tuck=air||rail?0:Math.max(0,p.gas)*clamp((p.v-5)/4,0,1)*(1-push), lean=rail?0:m.roll*LEAN*.92*(board?1-.2*clamp(-m.roll*side*Math.cos(p.yaw),0,1)**2:1)*taller(p)*(air&&!p.pipe?AWAY(p):1), sit=p.down>0&&!p.tumble?Math.sin(Math.min(1,p.down*1.4)*pi/2):0;
   const toe=board&&!rail?air?-m.roll*side*Math.cos(p.startYaw)*AWAY(p):-m.roll*side*Math.cos(p.yaw)-p.brake*clamp(p.v/2,0,1)*(.7+.24*clamp(Math.abs(p.slash)*(p.v-6)/6,0,1))*(p.chop>.02?Math.sign(p.slash)*side:1):0, stop=stopAngle(p,board), across=air||rail?0:Math.abs(p.slash); // + on the toe edge
   const wedge=board||air||rail?0:p.plow*clamp(p.v/2,0,1)*(1-across);
   // Nobody holds still: the weight drifts from foot to foot and the eyes wander, on clocks that never quite line up.
@@ -2016,6 +2017,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     const jump=press_*stuck, h=Math.max(0,Math.sin(p.phase));pose.heave=.05*jump*h;pose.crouch+=jump*(.3*Math.max(0,-Math.sin(p.phase))-.05);pose.swing=mix(pose.swing,.9*Math.cos(p.phase),jump);pose.twist+=lead*.25*jump*Math.sin(p.phase);
     pose.up=.1*jump*h;
   }
+  alive(p,pose,{board,rail,air,side,roll:edge,carve,ride:riding*(1-clamp(Math.abs(weight)*3,0,1))*(1-clamp(p.chop*2||0,0,1)),free,toes:Math.max(0,toe)*carve,heels:Math.max(0,-toe)*carve,poles:sticks,back,seed:(r.o.cm||175)%7*.31,full:!!(p.pole||r.boom?.on||r.o.extras?.includes('boombox'))},gone>.6||!m.alive?m.alive={}:m.alive,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   tightBody(p,pose,board,side,sticks);
   poseHead(p,pose,board,stop);
   pose.slope=air||rail||board?0:lean*way;
