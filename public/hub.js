@@ -65,6 +65,19 @@ function openPark() { if (!sentPark || !BUILD || !W || SCHOOL.busy || PARTY.on) 
 const parkLink = () => { if (!/^#park-/.test(location.hash)) return; sentPark = location.hash; history.replaceState(null, '', '/play#ride'); };
 parkLink(); addEventListener('hashchange', () => { parkLink(); setTimeout(openPark); });
 
+/* The story: storyui.js. #story opens its page. It ends when you pick a place yourself, because that is Free Ride. */
+let STORY = null, toStory = false;
+const storyLink = () => { if (location.hash !== '#story') return; toStory = true; history.replaceState(null, '', '/play#ride'); };
+storyLink(); addEventListener('hashchange', () => { storyLink(); setTimeout(openStory); });
+function openStory() { if (!toStory || !STORY || !W || !S.intro) return; toStory = false; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => rideOptions('story'), 60); } else rideOptions('story'); }
+async function loadStory() {
+  STORY = (await import('./storyui.js')).makeStoryScreen({
+    esc, world: () => W, saved: () => S.story && typeof S.story === 'object' ? S.story : S.story = {}, keep, save, sport: () => S.sport === 'board' ? 'board' : 'ski', run: r => goRun(r),
+    no: () => SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : ONLINE.code ? 'Leave your group first. The story is just you.' : BUILD?.on ? 'Close the park builder first.' : '',
+    ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); }
+  });
+}
+
 /* ---------- 3D ---------- */
 let W = null, view = '', trickId = '', paused = false, clips = [], guest = null, guestH = '';
 const localClips = () => clips.filter(c => !c.owner || c.owner === ACCOUNT.owner()), patchClip = async (id, f) => { await CLIPS.patch(id, f); const c = clips.find(c => c.id === id); if (c) Object.assign(c, f); };
@@ -156,10 +169,10 @@ async function start3d() {
   try {
     const first = new URLSearchParams(location.search).get('park') === 'bigsnow' ? 'bigsnow' : S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await SCAN.load().catch(e => console.warn(e)); await cloth.fetchCloth(cloth.piecesOf(rider(), rider().sport === 'board')).catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    COURSE = await import('./course.js'); await openBuilder();
+    COURSE = await import('./course.js'); await openBuilder(); await loadStory();
     W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, weather: { time: S.time, sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))]); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
-    import('./picker.js').then(m => { PICK = m.makePicker({ W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, old: plainMap, leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
+    import('./picker.js').then(m => { PICK = m.makePicker({ W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, old: plainMap, leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openStory(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
@@ -369,9 +382,9 @@ function hud(p){
   const status=p.tumble?p.rise?'Getting up':'Down':p.seat>0&&!p.fix?p.seated?'Sitting':'Getting up':p.hop?'Hop':p.crawling?'Crawling':p.fix?(p.fix.what==='boots'?(p.loose?'Buckling up':'Loosening your boots'):p.fix.what==='lift'?'Picking up':p.fix.what==='drop'?'Putting down':p.foot?(p.board?'Strapping in':'Clicking in'):(p.board?'Unstrapping':'Stepping out')):p.foot?(p.lost&3?'Find your gear, or press Gear back on':p.v>.3?p.wade>.5?'Wading':p.run?'Running':'Walking':p.haul?(p.board?'Carrying your board':'Carrying your skis'):'On foot'):air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
     rail?(balance||on.name)+' · '+(exit?'Pop off!':Math.ceil(end)+' m left'):
     balance?balance+(Math.abs(p.pivotTurn)>.3?' · '+Math.round(Math.abs(p.pivotTurn)*180/Math.PI)+'°':''):
-    p.done?'Bottom of the mountain':p.v<.1&&!p.going?(byKeys()?`${names().keys?'Press':'Push'} ${names().push} to start`:'Push up to start'):p.low?'Crouched':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':p.soft>.75?'Deep powder':p.soft>.3?'Off piste':'Free ride';
+    p.done?'Bottom of the mountain':p.v<.1&&!p.going?(byKeys()?`${names().keys?'Press':'Push'} ${names().push} to start`:'Push up to start'):p.low?'Crouched':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':p.soft>.75?'Deep powder':p.soft>.3?'Off piste':STORY?.on?'Story':'Free ride';
   put('surface',paused?'Paused':rail?status:centered?'Ride on or pop':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
-  recording(p);
+  recording(p);STORY?.tick(p);
   // The trail you came onto is already the top line, so it isn't said twice.
   put('called',p.ttl>0&&!HUD.says(p.msg)&&!(trailKey&&W.atlas().course.trails?.some(t=>t.title===p.msg))?p.msg:'');
   const rep=p.review;
@@ -538,9 +551,9 @@ function nextRuns(p){
 const nextName=id=>{const [m,t]=COURSE.RUNS[id].name.split(' · '), f=COURSE.RUNS[id].finish;return `<b>${esc(t||m)}</b><small>${COURSE.mountainOf(W.currentRun())?'':esc(m.replace(' by night',''))+' · '}${f<1000?Math.round(f)+' m':(f/1000).toFixed(1)+' km'}</small>`;};
 function drawFinish(p){
   const s=p.stats, rows=[['Points',p.points],['Time',Math.floor(p.time/60)+':'+String(Math.floor(p.time%60)).padStart(2,'0')],['Top speed',SPEED.text(s.top)],['Longest air',s.air.toFixed(1)+' s'],['Tricks',s.tricks],['Rails',s.rails]];
-  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}">${nextName(id)}</button>`).join('')}<button id="pickNext"><b>Pick on the map</b><small>Any trail, any spot</small></button></div>`:'')(nextRuns(p))}<div class="row">${lastTake?`<button id="rewatch" class="main">Watch and edit</button>${SCHOOL.busy||PARTY.on?'':'<button id="sendLine">Send as a ghost</button>'}`:''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button>${W.marked?'<button id="toSpot">Back to marker</button>':''}${BUILD?.mine(W.currentRun())&&!SCHOOL.busy&&!PARTY.on?'<button id="editPark">Edit your park</button>':''}<button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
+  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${STORY?.finish()||''}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}">${nextName(id)}</button>`).join('')}<button id="pickNext"><b>Pick on the map</b><small>Any trail, any spot</small></button></div>`:'')(nextRuns(p))}<div class="row">${lastTake?`<button id="rewatch" class="main">Watch and edit</button>${SCHOOL.busy||PARTY.on?'':'<button id="sendLine">Send as a ghost</button>'}`:''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button>${W.marked?'<button id="toSpot">Back to marker</button>':''}${BUILD?.mine(W.currentRun())&&!SCHOOL.busy&&!PARTY.on?'<button id="editPark">Edit your park</button>':''}<button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
   if($('editPark'))$('editPark').onclick=()=>BUILD.edit(W.currentRun());
-  $('ratePark').onclick=()=>parkReview(p);if($('pickNext'))$('pickNext').onclick=()=>{PICK?.here();rideOptions('mountain');};
+  STORY?.wire($('finish'));$('ratePark').onclick=()=>parkReview(p);if($('pickNext'))$('pickNext').onclick=()=>{PICK?.here();rideOptions('mountain');};
   if(lastTake){$('rewatch').onclick=()=>watch(lastTake);if($('sendLine'))$('sendLine').onclick=()=>GHOSTS.share(lastTake);}
   $('finish').querySelectorAll('[data-onto]').forEach(b=>b.onclick=async()=>{
     b.disabled=true;b.lastChild.textContent='Riding up…';clearPads();
@@ -625,6 +638,7 @@ const installed=()=>matchMedia('(display-mode:standalone),(display-mode:fullscre
 /* Where to ride: the cards and maps of picker.js. Picking a spot fetches that ground if need be, and drops you in. */
 let PICK=null, pickWait=null;
 const pickRide=async({run,s,x,map,spot,name,top,lane})=>{
+  STORY?.leave();
   if(!await goRun(run)||!sheet.open)return false;
   goOn=true;clearPads();
   if(spot)W.resetRun(spot);else if(top)W.resetRun(COURSE.RUNS[run]?.open?COURSE.RUNS[run].start:'',S.line??0,!!S.startSwitch,lane);else W.startAt({s,x,map,name});
@@ -733,6 +747,7 @@ const MENU={
       <button id="goSpot" class="main">Drop in</button>`,
     wire:root=>$('goSpot').onclick=()=>dropIn(root.querySelector('[data-set=spot]').value)},
   match:{title:'Match a trick',note:()=>'2 players',html:()=>'<div id="matchPanel"></div>',wire:()=>drawMatch()},
+  story:{title:'Story',show:()=>!!STORY&&!SCHOOL.busy&&!PARTY.on,note:()=>STORY.menu.note(),html:()=>STORY.menu.html(),wire:(el,redraw)=>STORY.menu.wire(el,redraw)},
   help:{title:'How to play',note:()=>'',
     html:()=>HOW.map(([h,t],i)=>`<details ${i?'':'open'}><summary>${h}</summary><p>${t.replace('20 km/h',SPEED.text(5.56))}</p>${h==='Grabs'&&W?`<table class="grabs"><thead><tr><th>Push</th><th>Grab</th><th>Two taps</th></tr></thead><tbody>${W.grabTable(S.sport==='board').map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:''}</details>`).join('')},
   screen:{title:'Full screen',note:()=>document.fullscreenElement?'On':'',show:()=>!installed()||FULL.on(),
@@ -742,8 +757,9 @@ const MENU={
     wire:()=>{if(FULL.can)$('fill').onclick=async()=>{await FULL.toggle();goOn=true;shut();};}}
 };
 function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
-/* The pause menu: seven quiet doors over the paused mountain, and behind each a few pages of MENU. A page nobody listed lands in Settings. */
+/* The pause menu: eight quiet doors over the paused mountain, and behind each a few pages of MENU. A page nobody listed lands in Settings. */
 const DOORS={
+  story:['Story','From local to the best there is',['story']],
   mountain:['Mountain','Pick a place, weather and parks',['mountain','weather','parks','practice','hill']],
   friends:['Friends','Ride together or split the screen',['online','ghosts','party','match']],
   film:['Film','Your runs, replays and films',['record','film']],
