@@ -1,9 +1,10 @@
 // Riding together. Each group is one Room: up to eight riders joined by a WebSocket, passing on each other's moves.
 // A Room also pairs a big screen with the phones that steer its riders: the phones talk to the screen, the screen to each phone, never to each other.
 // Nothing about anyone is stored. A name and a look live only as long as that rider is connected, and a group is forgotten a day after it was last used.
-// The one thing it keeps until then is which ghosts were left for the group (ghosts.js), for friends who join later.
+// The one thing it keeps until then is which ghosts and riding styles were left for the group (ghosts.js, guests.js), for friends who join later.
 import { publicLook } from './api.js';
 import { GHOST } from './ghosts.js';
+import { GUEST } from './guests.js';
 import { admit, hear, inside } from './lobby.js';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE = /^[A-HJKMNP-Z2-9]{6}$/, DAY = 864e5;
 export const SEATS = 8;
@@ -99,14 +100,15 @@ export class Room {
       if (this.riders().length >= SEATS) return this.leave(ws, 'full');
       ws.serializeAttachment(a);
       const shown = seen(a);
-      const left = await this.ctx.storage.get('ghosts');
-      this.say(ws, { t: 'in', you: a.n, riders: others.map(([, o]) => seen(o)), ...left ? { ghosts: left } : {} });
+      const left = await this.ctx.storage.get('ghosts'), styles = await this.ctx.storage.get('guests');
+      this.say(ws, { t: 'in', you: a.n, riders: others.map(([, o]) => seen(o)), ...left ? { ghosts: left } : {}, ...styles ? { guests: styles } : {} });
       return this.tell({ t: 'rider', ...shown }, ws);
     }
     if (!me?.n) return;
     if (d.t === 'look') { const a = { n: me.n, key: me.key, ...card(d), ...sharing(me) }; ws.serializeAttachment(a); return this.tell({ t: 'rider', ...seen(a) }, ws); }
     if (d.t === 'trick') { const name = text(d.name, 60), pts = Math.round(+d.pts); if (name && pts > 0 && pts < 1e5) this.tell({ t: 'trick', n: me.n, name, pts }, ws); return; }
     if (d.t === 'ghost') { if (!GHOST.test(d.id)) return; const left = await this.ctx.storage.get('ghosts') || []; if (!left.includes(d.id)) await this.ctx.storage.put('ghosts', [...left, d.id].slice(-12)); return this.tell({ t: 'ghost', n: me.n, id: d.id }, ws); }
+    if (d.t === 'guest') { if (!GUEST.test(d.id)) return; const left = await this.ctx.storage.get('guests') || []; if (!left.includes(d.id)) await this.ctx.storage.put('guests', [...left, d.id].slice(-12)); return this.tell({ t: 'guest', n: me.n, id: d.id }, ws); }
     if (d.t === 'shared') { if (typeof d.run === 'string' && RUN.test(d.run)) this.tell({ t: 'shared', n: me.n, run: d.run }, ws); return; } // off to the shared mountain: the others can follow
     // A ready-made line from the list in public/smalltalk.js, sent as its number. There are no typed messages between players.
     if (d.t === 'line') { if (!Number.isInteger(d.i) || d.i < 0 || d.i >= SAYS || now - (me.said || 0) < 1500) return; ws.serializeAttachment({ ...me, said: now }); return this.tell({ t: 'line', n: me.n, i: d.i }, ws); }
