@@ -466,7 +466,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     p.level=p.taught||r.o.assist||'beginner';p.goofy=!!r.o.goofy;p.board=r.board;p.boom=!!r.boom;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;p.dinFit=r.o.dinFit||guessDin(r.o.kg||74,p.level);p.din=r.o.din||p.dinFit;p.quickKit=!!r.o.quick;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
   }
   function player(dt){
-    P.own=true;P.onward=!match&&!solo&&!split.on&&!course.decor?.indoor&&!course.city;P.rooms=!(split.on||solo||reel);if(dt)input?.(dt,P); // nothing steers this rider but whoever holds the controls
+    P.own=true;P.onward=!match&&!solo&&!split.on&&!course.decor?.indoor&&!course.city&&!course.street;P.rooms=!(split.on||solo||reel);if(dt)input?.(dt,P); // nothing steers this rider but whoever holds the controls
     gaze.step(dt,P,view==='eye'||view==='action'&&fromInside(action));P.view=gaze.a;
     fit(P,me);
     const was=P.surface;P.others=[...bots.filter(b=>b.shown).map(b=>b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)];
@@ -1023,7 +1023,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     },
     // Bring one of them along now, whatever mountain this is. Says why not if they can't come.
     meet(id) {
-      if (!roster.some(g => g.guest === id)) return 'That rider isn’t here.'; if (crowded === 'off') return 'Other riders are set to Nobody. Change that under Mountain, On the hill.'; if (match) return 'Finish the contest first.'; if (haunts.here) return 'They stay away while a ghost is showing.'; if (course.city) return 'Friends’ riders don’t ride the city. Pick a mountain first.';
+      if (!roster.some(g => g.guest === id)) return 'That rider isn’t here.'; if (crowded === 'off') return 'Other riders are set to Nobody. Change that under Mountain, On the hill.'; if (match) return 'Finish the contest first.'; if (haunts.here) return 'They stay away while a ghost is showing.'; if (course.city || course.street) return 'Friends’ riders don’t ride the city. Pick a mountain first.';
       if (tape) endTape(); met = null; muster(); seatAs([id, ...bots.slice(-SEATS).map(b => b.guest).filter(g => g && g !== id)].slice(0, device.phone ? 2 : SEATS)); this.resetRun(); beside(bots.at(-SEATS)); return '';
     },
     // How somebody rides, in words, or nothing if the card can't be read.

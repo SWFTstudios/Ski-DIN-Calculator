@@ -2,7 +2,7 @@
 import { card, stranger } from './room.js';
 const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789', LIFE = 90 * 864e5, BIG = 400e3, MOST = 5e9; // MOST caps what all of them together may take
 export const GHOST = /^[a-hjkmnp-z2-9]{20}$/;
-const RUN = /^(own1[a-z0-9]{1,241}|own2[a-z0-9]{20,900}|[a-z0-9]{1,20}(~[0-9.]{1,10}~[a-z0-9]{1,20}~[0-9.]{1,10}){0,20})$/i; // own1: a park someone built, see public/parks.js. own2: a world, see public/realm.js
+const RUN = /^(own1[a-z0-9]{1,701}|own2[a-z0-9]{20,900}|[a-z0-9]{1,20}(~[0-9.]{1,10}~[a-z0-9]{1,20}~[0-9.]{1,10}){0,20})$/i; // own1: a park someone built, see public/parks.js. own2: a world, see public/realm.js
 const HEAD = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const json = (b, status = 200) => Response.json(b, { status, headers: HEAD }), no = (error, status) => json({ error }, status);
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
