@@ -23,7 +23,7 @@ export function makeStoryScreen(app){
     for(const n of news){
       if(n.goal){fresh.push(n.goal);say('Done: '+n.goal.title);}
       else if(n.step)say('Next: '+n.step.name);
-      else if(n.over)say('You’re in the crew');
+      else if(n.over){say('You’re in the crew');app.over?.();}
       else if(n.up&&now>till)say(n.up.map(k=>`${SKILLS[k].name} ${rating(c,k)}`).join(' · '));
     }
     if(news.length)news.some(n=>n.goal)?app.save():app.keep();
