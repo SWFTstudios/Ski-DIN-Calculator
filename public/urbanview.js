@@ -26,7 +26,7 @@ const mural = () => murals ||= new THREE.MeshPhongMaterial({ vertexColors: true,
 export function drawWall(f, place, ground, parent, seed = 0) {
   const base = a => { const [s, x] = f.put(Math.max(0, Math.min(f.long, a)), -.15); return ground(s, x); }, spot = (a, b, y) => { const [s, x] = f.put(a, b); return place(s, x, base(a) + y); };
   const N = Math.ceil(f.long / .6), us = [...Array.from({ length: 8 }, (_, i) => f.curl * i / 7), ...Array.from({ length: 6 }, (_, i) => mix(f.curl, f.rim, (i + 1) / 6))], M = us.length, p = [], u = [], c = [], q = [], k = seed % 4, U = k % 2 / 2, W = 1 - (k >> 1) / 2 - .5;
-  for (let i = 0; i <= N; i++) us.forEach((v, j) => { const a = f.long * i / N, o = f.at(v), w = spot(a, o.b - .01, o.y + .015); p.push(w.x, w.y, w.z); u.push(U + .5 * (f.side > 0 ? 1 - i / N : i / N), W + .5 * v / f.rim); c.push(1, 1, 1);
+  for (let i = 0; i <= N; i++) us.forEach((v, j) => { const a = f.long * i / N, o = f.at(v), w = spot(a, o.b - .01, o.y + .015); p.push(w.x, w.y, w.z); u.push(U + .5 * (f.side > 0 ? i / N : 1 - i / N), W + .5 * v / f.rim); c.push(1, 1, 1);
     if (i && j) { const n = i * M + j; f.side > 0 ? q.push(n - M - 1, n - 1, n - M, n - M, n - 1, n) : q.push(n - M - 1, n - M, n - 1, n - M, n, n - 1); } });
   const sheet = new THREE.BufferGeometry(); for (const [n, v, s] of [['position', p, 3], ['uv', u, 2], ['color', c, 3]]) sheet.setAttribute(n, new THREE.Float32BufferAttribute(v, s)); sheet.setIndex(q); sheet.computeVertexNormals(); put(sheet, mural(), parent);
   // Snow over the first bit of the curve, ragged at the top.
@@ -88,7 +88,8 @@ export function drawTower(f, place, ground, parent) {
 }
 let cloths = null, banners = null, meshes = null;
 const cloth = () => cloths ||= new THREE.MeshPhongMaterial({ side: THREE.DoubleSide, shininess: 4, map: canvas(512, 128, (x, w, h) => { x.fillStyle = '#15191b'; x.fillRect(0, 0, w, h); x.fillStyle = '#ceff29'; x.font = fontOf(92); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('STEEZ!', w * .5, h * .54); }, true) });
-const banner = () => banners ||= new THREE.MeshPhongMaterial({ side: THREE.DoubleSide, shininess: 4, emissive: '#ffffff', emissiveIntensity: .28, map: canvas(1024, 112, (x, w, h) => { x.fillStyle = '#ceff29'; x.fillRect(0, 0, w, h); x.fillStyle = '#15191b'; x.font = fontOf(84); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('STEEZ!', w * .16, h * .55); x.fillText('STREET SESSION', w * .5, h * .55); x.fillText('STEEZ!', w * .84, h * .55); }) });
+const lit = o => new THREE.MeshPhongMaterial({ ...o, emissiveMap: o.map }); // glows in its own colours, so the letters stay dark
+const banner = () => banners ||= lit({ side: THREE.DoubleSide, shininess: 4, emissive: '#ffffff', emissiveIntensity: .28, map: canvas(1024, 112, (x, w, h) => { x.fillStyle = '#ceff29'; x.fillRect(0, 0, w, h); x.fillStyle = '#15191b'; x.font = fontOf(62); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('STEEZ!', w * .16, h * .55); x.fillText('STREET SESSION', w * .5, h * .55); x.fillText('STEEZ!', w * .84, h * .55); }) });
 // Cloth hung on the barriers, four kinds in a row.
 const hangings = () => meshes ||= new THREE.MeshPhongMaterial({ side: THREE.DoubleSide, shininess: 4, map: canvas(2048, 192, (x, W, h) => [['#15191b', '#ceff29', 'STEEZ!'], ['#1f5fb8', '#f3f2ec', 'STREET SESSION'], ['#e0392f', '#f3f2ec', 'STEEZ!'], ['#f3f2ec', '#15191b', 'STAND CLEAR OF THE LANDING']].forEach(([back, ink, text], i) => { x.fillStyle = back; x.fillRect(i * 512, 0, 512, h); x.fillStyle = ink; let z = 150; do x.font = fontOf(z); while (x.measureText(text).width > 470 && (z -= 6) > 20); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, i * 512 + 256, h * .54); })) });
 
