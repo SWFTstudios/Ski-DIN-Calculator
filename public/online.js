@@ -4,7 +4,7 @@ const makeOnline = app => {
   const $ = id => document.getElementById(id), esc = app.esc, KEY = 'laps-group', RATE = 66, FULL = 4003, GONE = 4004, MOVED = 4005;
   const COLOURS = ['#dbff71', '#ff9d5c', '#7fd0ff', '#ff8fc0', '#ffd84d', '#b79cff', '#7ff0c0', '#ffffff'];
   const keep = v => { try { v ? sessionStorage.setItem(KEY, JSON.stringify(v)) : sessionStorage.removeItem(KEY); } catch {} }, saved = () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } };
-  let code = '', key = '', ws = null, state = 'off', me = 0, riders = new Map(), tries = 0, retry = 0, timer = 0, heard = 0, pinged = 0, sent = 0, points = 0, sentCard = '', mates = [], mine = new Set(), wanted = '', note = '', round = false, count = 0, said = 0, drawn = 0, first = true;
+  let code = '', key = '', ws = null, state = 'off', me = 0, riders = new Map(), tries = 0, retry = 0, timer = 0, heard = 0, pinged = 0, sent = 0, points = 0, sentCard = '', mates = [], mine = new Set(), wanted = '', note = '', round = false, count = 0, said = 0, drawn = 0, first = true, lined = -1e4;
   const W = () => app.world(), colour = n => COLOURS[(n - 1) % COLOURS.length], link = () => `${location.origin}/play#join-${code}`;
   const tidy = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), good = c => /^[A-HJKMNP-Z2-9]{6}$/.test(c);
   const send = m => { if (ws?.readyState === 1 && ws.bufferedAmount < 20000) ws.send(m instanceof ArrayBuffer ? m : JSON.stringify(m)); }; // on a bad signal, skip moves instead of queueing old ones
@@ -52,6 +52,7 @@ const makeOnline = app => {
     rider(m) { if (ours(m)) return; const fresh = !riders.has(m.n); seat(m); if (fresh) say(m.n, 'joined'); draw(true); },
     gone(m) { const r = riders.get(m.n); if (r) { say(m.n, 'left'); drop1(m.n); } draw(true); },
     trick(m) { say(m.n, `${m.name} +${m.pts}`); },
+    line(m) { const text = app.lines?.()[m.i]; if (!text) return; say(m.n, `“${text}”`); const el = riders.get(m.n)?.el; if (el) { el.dataset.say = text; clearTimeout(el.quiet); el.quiet = setTimeout(() => { delete el.dataset.say; }, 5000); } },
     async ghost(m) { const g = await app.ghost(m.id); if (g) say(m.n, 'left you a ghost'); },
     drop(m) { if (app.riding()) lineUp(m); }
   };
@@ -136,6 +137,8 @@ const makeOnline = app => {
     mates(list) { mates.filter(m => !list.includes(m)).forEach(mateOut); mates = list; },
     // Leave a line you rode for everyone in the group, also those who join later.
     ghost(id) { send({ t: 'ghost', id }); },
+    // Say one of the ready-made lines. Only its number is sent.
+    line(i) { if (state !== 'in' || performance.now() - lined < 1600) return false; lined = performance.now(); send({ t: 'line', i }); return true; }, get company() { return state === 'in' && riders.size; },
     changed, finish, show, board: () => code ? others().map(r => ({ name: r.name, points: r.final?.points ?? r.at?.points ?? 0, colour: colour(r.n) })) : [], draw: () => draw(true), get code() { return code; },
     menu: { title: 'Ride with friends', note: () => code ? riders.size ? `${riders.size + 1} riding` : 'Waiting for friends' : 'Off', html, wire }
   };

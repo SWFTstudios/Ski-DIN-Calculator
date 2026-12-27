@@ -1,0 +1,36 @@
+/* The buttons and the talk card for hanging out at the base. hangout.js knows what is in reach, this puts it on screen and passes on your choice. */
+import {LINES} from './smalltalk.js';
+export function makeHangUI({world,online,about,lift,clear,card}){
+  const H=()=>world()?.hang;H().about=about;H().lift=lift;
+  let lines=false, at=0, drawn='', offers=[], hush=0;
+  const talk=()=>lines?{name:'To your group',level:-1,line:'',answers:LINES}:H()?.talk, many=()=>talk()?.answers.length||0;
+  function shut(){if(lines)lines=false;else H().close();draw();}
+  function pick(i){const t=talk();if(!t||i<0||i>=t.answers.length)return;at=0;if(lines){if(online.line(i))Object.assign(world().stats(),{msg:`You: “${LINES[i]}”`,ttl:2});lines=false;}else H().answer(i);draw();}
+  function draw(){
+    const p=world()?.stats();if(lines&&!online.company)lines=false;const t=talk(), key=t?JSON.stringify([t.name,t.level,t.line,t.answers,t.note,at]):'';if(key===drawn)return;const was=!!drawn;drawn=key;
+    card.hidden=!t;document.body.classList.toggle('chatting',!!t);if(!!t!==was&&p){clear();hush=performance.now();}if(!t)return;
+    const el=(tag,text,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;}, head=el('header'), name=el('b',t.name);
+    head.append(name);if(t.level>=0){const pips=el('span','','pips');pips.setAttribute('role','img');pips.setAttribute('aria-label',t.levelName);for(let i=1;i<4;i++)pips.append(el('i','',i<=t.level?'on':''));head.append(pips,el('small',t.note||t.levelName));}
+    const x=el('button','Bye','bye');x.onclick=shut;head.append(x);
+    const say=el('div','','say');say.setAttribute('aria-live','polite');for(const l of t.line.split('\n').filter(Boolean))say.append(el('p',l));
+    const list=el('div','',lines?'answers lines':'answers');t.answers.forEach((a,i)=>{const b=el('button',a,i===at?'at':'');b.onclick=()=>pick(i);list.append(b);});
+    card.replaceChildren(head,...t.line?[say]:[],...t.answers.length?[list]:[]);
+  }
+  const run={hang0:()=>offers[0]?.run(),hang1:()=>offers[1]?.run(),hang2:()=>offers[2]?.run(),hangUp:()=>H().stand(),hail:()=>H().greet(),lines:()=>{lines=true;at=0;draw();}};
+  return {draw,run,
+    /* Your kit bar has room for four buttons. What is in reach comes first, and the rest of the usual ones move to its second page. */
+    rows(p,rows,more){
+      if(!p.foot||p.fix||p.tumble||p.seated||p.crawling||!H().on){offers=[];return rows;}
+      if(talk())return [];offers=H().offers();const own=offers.map((o,i)=>['hang'+i,o.label]), say=online.company?[['lines','Say something']]:[], hail=['hail',H().five?'High five':'Wave'];
+      if(H().busy)return [...own.slice(0,H().dancing?1:2),H().dancing?['hail','Cheer']:hail,['hangUp',H().dancing?'Stop dancing':'Stand up']];
+      if(more)return [...rows.filter(r=>r[0]==='hop'),...say,hail,['more','Back']];
+      const kit=rows.filter(r=>['haul','bindings'].includes(r[0]));if(p.lost&3)return rows;
+      return !own.length?rows:[...own.slice(0,kit.length?1:2),...kit.length?kit:rows.filter(r=>r[0]==='jog'),['more','Moves']];
+    },
+    // The pop button, twice the space bar's job on foot: whatever is offered first, or the answer that is lit up.
+    press(p){if(performance.now()-hush<250)return true;if(talk()){many()?pick(at):shut();return true;}if(!p.foot||p.haul||!H().on)return false;const near=!H().busy&&Math.hypot(p.s-p.kit.s,p.x-p.kit.x)<=world().reach;if(near||!offers.length)return H().busy;offers[0].run();return true;},
+    cycle(by){if(!talk())return false;at=(at+by+Math.max(1,many()))%Math.max(1,many());draw();return true;},
+    // Keys while the card is open: 1 to 9 answer, arrows and Enter choose, Escape says goodbye.
+    key(e){if(!talk()||e.repeat)return !!talk();const n=/^(?:Digit|Numpad)([1-9])$/.exec(e.code);if(n)pick(n[1]-1);else if(e.code==='Escape')shut();else if(['ArrowDown','ArrowRight','KeyS','KeyD','Tab'].includes(e.code))this.cycle(1);else if(['ArrowUp','ArrowLeft','KeyW','KeyA'].includes(e.code))this.cycle(-1);else if(['Enter','Space'].includes(e.code))this.press(world().stats());else return false;return true;},
+    get open(){return !!talk();}};
+}

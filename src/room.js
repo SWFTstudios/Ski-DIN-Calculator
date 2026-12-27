@@ -7,8 +7,9 @@ import { GHOST } from './ghosts.js';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE = /^[A-HJKMNP-Z2-9]{6}$/, DAY = 864e5;
 export const SEATS = 8;
 export const PADS = 8; // phones on one screen
-const MOVE = 512, TALK = 4096, QUIET = 45e3; // biggest move and message in bytes, and how long until a silent phone loses its seat
+const MOVE = 1024, TALK = 4096, QUIET = 45e3; // biggest move and message in bytes, and how long until a silent phone loses its seat
 export const FULL = 4003, GONE = 4004, MOVED = 4005;
+const SAYS = 12; // how many ready-made lines there are (LINES in public/smalltalk.js)
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => LETTERS[b % LETTERS.length]).join('');
 const no = (error, status) => Response.json({ error }, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -97,6 +98,8 @@ export class Room {
     if (d.t === 'look') { const a = { n: me.n, key: me.key, ...card(d), ...sharing(me) }; ws.serializeAttachment(a); return this.tell({ t: 'rider', ...seen(a) }, ws); }
     if (d.t === 'trick') { const name = text(d.name, 60), pts = Math.round(+d.pts); if (name && pts > 0 && pts < 1e5) this.tell({ t: 'trick', n: me.n, name, pts }, ws); return; }
     if (d.t === 'ghost') { if (!GHOST.test(d.id)) return; const left = await this.ctx.storage.get('ghosts') || []; if (!left.includes(d.id)) await this.ctx.storage.put('ghosts', [...left, d.id].slice(-12)); return this.tell({ t: 'ghost', n: me.n, id: d.id }, ws); }
+    // A ready-made line from the list in public/smalltalk.js, sent as its number. There are no typed messages between players.
+    if (d.t === 'line') { if (!Number.isInteger(d.i) || d.i < 0 || d.i >= SAYS || now - (me.said || 0) < 1500) return; ws.serializeAttachment({ ...me, said: now }); return this.tell({ t: 'line', n: me.n, i: d.i }, ws); }
     if (d.t === 'drop') { if (now - (this.dropped || 0) < 5000) return; this.dropped = now; return this.tell({ t: 'drop', n: me.n, run: me.run }); }
   }
   /* A screen shows the code. Phones that scan it become controllers. */

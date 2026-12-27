@@ -5,6 +5,7 @@
 import './selfie.js';
 import './cell.js';
 import { moveBody, applyBody } from './motion.js';
+import { lounging } from './lounge.js';
 import { MOVES, fall, tumbling, placed, posture, notice, bodyOf, hopping } from './moves.js';
 import { PIECES, NAMES, SKIS, guessDin, strain, letGo, throwSki, tickThrows, gather, within, count } from './yard.js';
 import { recoil, GIVE, THICK } from './ragdoll.js';
@@ -1510,7 +1511,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
       [0,1].forEach(i=>{const k=one(i), h=Math.sin(pi*Math.min(1,k*1.5));foot.lift[i]+=.15*h;foot.pitch[i]=.38*h-.18*Math.max(0,Math.sin(pi*clamp(k*3-2,0,1)));foot.footZ[i]=-.1*(1-ease_(k*1.5))*(1-Math.max(0,Math.cos(u*pi/.24)));foot.hipX+=(i?.05:-.05)*h;});
       foot.arms+=.45*Math.sin(pi*u);foot.lean+=.2*Math.sin(pi*u);foot.look=0;foot.nod=.3*Math.sin(pi*u);
     }
-    guarded(p,foot,1-(put?.w||0));
+    guarded(p,foot,1-(put?.w||0));if(p.hangK||p.item||p.gestT)lounging(p,foot);
     r.pose(foot);
     r.spin.rotation.set(0,p.yaw+(p.board&&kitting?front(p,true)*put.w:0),0);
     r.root.rotation.set(0,course?course.turned(p.s):0,0);
