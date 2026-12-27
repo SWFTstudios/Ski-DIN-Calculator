@@ -4,13 +4,14 @@
    `bodyOf` turns those numbers into a whole pose. Its lengths are shares of the rider's height, in the body's own space: x is left, y is up
    from the snow, z is the way the chest faces. A foot is [x, y, z, pitch, yaw, roll]. */
 import {makeDoll,stepDoll,standing,still,write,read,trunk,unclip,speedOf,HL,HR,TL,FL,POINTS} from './ragdoll.js';
+import {LOUNGE,chair} from './lounge.js';
 import {strain,letGo,throwSki,yardSale,YARD} from './yard.js';
 import {FOOT,leap} from './onfoot.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 const frontOf=p=>p.board&&!p.foot?(p.goofy?1:-1)*pi/2:0;
 
-export const MOVES={...FOOT,tumble:0,hurt:0,fallSide:1,rise:0,seat:0,seated:false,prone:0,crawling:false,hop:0,wade:0,guard:0,guardSide:0,glance:0,seen:0,sim:null,doll:null,thuds:0,thud:0,far:1,sale:false,sold:false,lost:0,off0:null,off1:null,yard:null,din:6,dinFit:6,toGlance:0,toGuard:0,toSide:0};
+export const MOVES={...FOOT,...LOUNGE,tumble:0,hurt:0,fallSide:1,rise:0,seat:0,seated:false,prone:0,crawling:false,hop:0,wade:0,guard:0,guardSide:0,glance:0,seen:0,sim:null,doll:null,thuds:0,thud:0,far:1,sale:false,sold:false,lost:0,off0:null,off1:null,yard:null,din:6,dinFit:6,toGlance:0,toGuard:0,toSide:0};
 
 /* ---------- falling and getting up ---------- */
 const HARD=5; // m/s of trouble: below this you stumble and ride on, above it you go down
@@ -231,6 +232,7 @@ export function bodyOf(p){
       [foot(.075,.1+.012*Math.max(0,-up),-.26-.075*a,1.2),foot(-.075,.1+.012*Math.max(0,up),-.26+.075*a,1.2)],{twist:.1*a,tilt:.05*up,nod:-.45,look:.12*a});
     return {...(k<.5?BOOTS.squat:blend(BOOTS.squat,knees,ease(k*2-1))),w:clamp(k*2)};
   }
+  if(p.foot&&p.hangK>0){const c=chair(p);if(c)return c;} // in a chair at the base (lounge.js)
   if(p.seat>0){const s=down(board?HEEL:p.foot?BOOTS:LEFT,p.seat), b=.004*Math.sin(p.sway);return {...shift(s,b),look:s.look+.3*Math.sin(p.sway*.21)*p.seat};}
   return null;
 }

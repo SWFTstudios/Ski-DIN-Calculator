@@ -1,6 +1,7 @@
 /* Records a ride as movement, not as pixels: every number, word and yes/no on the rider's state, up to 60 times a second.
    Played back, the same rider rides the same line, so a replay can be filmed from any camera at any speed.
    A minute takes about 2 MB. New fields in freeride.js are picked up by themselves as long as they are plain values, or a small object of plain values. */
+import {NAMED} from './lounge.js';
 const SKIP=new Set(['capture','runners','holds','rail','stats','approach','missed','nextRail','railFlight','takeoff','grabs','boned','chain','windup','swap','others','sim','far','knew','sale','sold','path','soaked','soakBy','pushing','leap']);
 const small=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const MOST=300; // seconds in one take
@@ -92,7 +93,8 @@ export function makePlayer(tr){
     for(const k in fixed)set(k,fixed[k]);
     for(let c=0;c<w;c++){
       const k=cols[c], a=data[i*w+c], place=k==='s'||k==='x'||k==='y';
-      set(k,!u||teleport||snap&&!place||other&&k.startsWith('act')||k.startsWith('pin')&&jump(i,c,.3)?a:a+(data[(i+1)*w+c]-a)*u);
+      const b=u?data[(i+1)*w+c]:a, step=NAMED.includes(k)||k==='gestT'&&b<a; // names of things have no halfway
+      set(k,!u||teleport||step||snap&&!place||other&&k.startsWith('act')||k.startsWith('pin')&&jump(i,c,.3)?a:a+(b-a)*u);
     }
     p.rail=null;
     for(const k in state)p[k]=typeof state[k]==='object'?structuredClone(state[k]):state[k]; // copies, because the ride may write in them
