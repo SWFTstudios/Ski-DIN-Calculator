@@ -222,5 +222,5 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
     const watch=new ResizeObserver(()=>{size();draw();});watch.observe(cv);
     return ()=>{on=false;cancelAnimationFrame(raf);watch.disconnect();};
   }
-  return {html,wire,open,back:stepBack,close(){live?.();live=null;at='';strip='';chosen=null;},get at(){return at||strip;}, here(){const m=hill();if(m)open(m);else{open('');strip=here();}}, SHELVES};
+  return {painted:id=>PAINTED.includes(id),html,wire,open,back:stepBack,close(){live?.();live=null;at='';strip='';chosen=null;},get at(){return at||strip;}, here(){const m=hill();if(m)open(m);else{open('');strip=here();}}, SHELVES};
 }

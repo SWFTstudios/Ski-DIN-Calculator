@@ -20,8 +20,12 @@
 .place[aria-current=true]{box-shadow:0 0 0 3px var(--acct)}.place:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media(hover:hover){.place:hover img{scale:1.06}}.place:active img{scale:1.03}
 
+/* A shelf with one card shares its row with the next one */
+.shelves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 10px}.shelf{grid-column:1/-1}:root body #sheet .shelf:not(:has(.place+.place)){grid-column:auto}.shelf:not(:has(.place+.place))>div{display:block!important}:root body #sheet .shelf:not(:has(.place+.place)) .place{width:100%;aspect-ratio:4/5}.shelves>p{grid-column:1/-1}
+@media(min-width:900px) and (min-height:561px){.shelves{grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 14px}}
+
 /* A map has its own way back, so it gets the height of the menu's heading and tabs */
-.pauseMenu:has(.placeView) :is(.menuHead,.menuTabs){display:none}.pauseMenu:has(.placeView) .menuSide{grid-template-rows:minmax(0,1fr)}
+.pauseMenu:has(.placeView) :is(.menuHead,.menuTabs,.menuPic){display:none}.pauseMenu:has(.placeView) .menuSide{grid-template-rows:minmax(0,1fr)}
 .placeView{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;min-height:0;height:100%}.stripView{height:auto}
 .placeHead{display:flex;align-items:center;gap:12px}.placeHead>div{flex:1;min-width:0}:root body #sheet .placeHead h3{margin:0;font-size:28px;line-height:.95;color:#fff}.placeHead small{font-size:14px;color:#dfe4e4}
 .placeHead button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:22px;background:#ffffff1f;color:#fff;font-size:15px;font-weight:600}.placeHead [data-up]{width:44px;padding:0 0 4px;font-size:28px;line-height:1}
@@ -47,9 +51,9 @@
 .stop.left :is(b,small){left:auto;right:calc(100% - var(--x) + 22px)}.stop.left b,.stop.left small{text-align:right}
 @media(hover:hover){.stop:hover::before{scale:1.25}}.stop:focus-visible{outline:3px solid var(--acct);outline-offset:-3px}
 .lanes{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.lanes small{flex-basis:100%;font-size:14px}.lanes button{min-height:46px;padding:0 14px;border:0;border-radius:6px;background:#ffffff1f;color:#fff}
-@media(min-width:900px) and (min-height:561px){.pauseMenu:has(.places,.placeView) .menuSide{max-width:none}.shelf>div{grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:14px}.shelf:is(.parks,.yours,.contests)>div{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.place b{font-size:34px}.place em{display:block}.place .words{padding:16px}.shelf:is(.parks,.yours) .place b{font-size:27px}}
+@media(min-width:900px) and (min-height:561px){.pauseMenu:has(.places,.placeView) .menuSide{width:auto;left:calc(var(--l) + 380px)}.shelf>div{grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:14px}.shelf:is(.parks,.yours,.contests)>div{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.place b{font-size:34px}.place em{display:block}.place .words{padding:16px}.shelf:is(.parks,.yours) .place b{font-size:27px}}
 /* A phone on its side: the map needs the height, so the words step aside */
-@media(orientation:landscape) and (max-height:560px){.inPage:has(.placeView) .menuHome{display:none}.inPage:has(.placeView) .menuSide{inset:0;padding-inline:var(--l) var(--r)}.placeView{gap:6px}.hill:not(.place){min-height:0}.shelf>div{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.drop{left:auto;max-width:330px}}
+@media(orientation:landscape) and (max-height:560px){.inPage:has(.placeView) .menuHome{display:none}.inPage:has(.placeView) .menuSide{inset:0;width:auto;padding-inline:var(--l) var(--r)}.placeView{gap:6px}.hill:not(.place){min-height:0}.shelf>div{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.drop{left:auto;max-width:330px}}
 @media(prefers-reduced-motion:reduce){.place img,.hill *{transition:none!important}}
 /* Sorting, and ranges you set yourself */
 .narrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px 26px;align-items:start;padding:14px;border-radius:10px;background:#ffffff14;color:#fff}.narrow[hidden]{display:none}.places .narrow{margin-top:-14px}
