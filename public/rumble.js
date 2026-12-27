@@ -14,12 +14,13 @@ const RUMBLE=(()=>{
         const bump=(s,w,ms)=>{kick(s,w,ms);hit=Math.max(hit,Math.round(ms*(.4+.6*s)));};
         // Moments: a pop, a landing, a rail, a fall.
         if(was&&!foot){
-          if(down>was.down+.3)bump(1,1,350);
+          const thuds=Math.round(p.thuds||0);if(p.tumble>0&&thuds>was.thuds){const k=clamp(p.thud||0);bump(.35+.65*k,.25+.6*k,80+190*k);} // every knock of a fall, as hard as it was
+          else if(down>was.down+.3)p.tumble>0?bump(.5,.5,110):bump(1,1,350);
           else if(!was.air&&air&&p.popped)bump(.85,.6,110);
           else if(was.air&&snow){const f=clamp(p.touchForce||0,0,1.25);bump(clamp(.3+.6*f),.25+.4*clamp(f),90+130*f);}
           else if(!snow&&!air&&(was.air||was.snow))bump(.55,.9,70);
         }
-        was={air,snow,down};
+        was={air,snow,down,thuds:Math.round(p.thuds||0)};
         // The ground: a hum from the glide itself, chatter under the skis, the edge biting, and the push of a ramp or a dip.
         if(!foot&&!air&&v>.5){
           if(snow){
