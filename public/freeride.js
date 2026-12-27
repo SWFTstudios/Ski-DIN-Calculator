@@ -6,6 +6,8 @@ import './selfie.js';
 import './cell.js';
 import { moveBody, applyBody } from './motion.js';
 import { lounging } from './lounge.js';
+import { deckAt } from './inside.js';
+import { villageOf } from './village.js';
 import { faceOf } from './feelings.js';
 import { onFoot, busy, ground, city, slowed, strides } from './onfoot.js';
 import { MOVES, blend, fall, tumbling, placed, posture, notice, bodyOf, hopping } from './moves.js';
@@ -74,7 +76,7 @@ export function spawn(course,s=0,x=0){
     skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,laid:0,railSupport:0,
     runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
     startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,sideTime:0,oneSki:0,tapped:-1,crossing:0,leg:Math.max(0,(course?.legs||[]).findLastIndex(l=>l.s<=s)),buffer:0,cue:'',
-    own:false,behind:0, // own: a person is steering, so nothing else may. behind: which way their camera looks, measured from the trail
+    own:false,rooms:false,behind:0, // own: a person is steering, so nothing else may. rooms: the lodge doors work (inside.js). behind: which way their camera looks, measured from the trail
     base:0,swing:0,woods:0,on:-1, // free roam: which way the camera looks, how fast that turns, metres ridden through trees, and which trail you are on
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
     pipe:0,wall:0,u:0,goS:0,goX:0,goY:0,push:1,poling:false,pinL:-9,pinR:-9,bite:0,offLip:0,heldTurn:0,toLip:null,
@@ -1147,7 +1149,7 @@ function fixing(p,dt){
 }
 // Nobody walks straight into a trunk: a step before it you turn just enough to pass.
 function sidestep(p,course,way){
-  if(!course.around||p.prone>.5&&p.v<.1)return 0;const c=Math.cos(way), n=Math.sin(way);let near=1.9, by=0;
+  if(!course.around||p.prone>.5&&p.v<.1||deckAt(course,p.s,p.x)!==null)return 0;const c=Math.cos(way), n=Math.sin(way);let near=1.9, by=0;
   for(const o of course.around(p.s,p.x,2)){const a=o.s-p.s, b=o.x-p.x, u=a*c+b*n, w=b*c-a*n, room=o.r+.42;if(u>0&&u<near&&Math.abs(w)<room){near=u;by=-(Math.sign(w)||1)*Math.atan2(room-Math.abs(w),Math.max(.15,u-o.r));}}
   return by;
 }
@@ -1186,9 +1188,9 @@ function walk(p,course,dt){
   const want=size>.05?pace*size:0;p.haste=follow(p.haste,p.fly>0||p.prone?0:clamp((want-p.v)/2.6,-1,1),7,dt);
   if(!(p.fly>0))p.v+=clamp(follow(p.v,want,want>p.v?6:7,dt)-p.v,-9*dt,6.5*dt);
   if(p.v>.02)p.stride+=dt*gait(p).beat*(p.fly>0?.15:Math.min(1,p.v/.2));
-  const was=p.x, at=[p.s,p.x];p.s=clamp(p.s+p.v*cs*dt,0,Math.min(course.length,course.decor?.indoor||course.open?1e9:course.finish+84));p.x+=p.v*sn*dt;
+  const was=p.x, at=[p.s,p.x];p.s=clamp(p.s+p.v*cs*dt,0,course.open?course.length:course.decor?.indoor?course.length:course.city||!p.rooms||!villageOf(course)?Math.min(course.length,course.finish+84):course.finish+109);p.x+=p.v*sn*dt;
   if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was,p.y);
-  if(course.block){const t=p.turn;crash(p,course);p.turn=t;}
+  if(course.block&&!(p.rooms&&deckAt(course,p.s,p.x)!==null)){const t=p.turn;crash(p,course);p.turn=t;} // a building has its own doors and walls, see inside.js
   for(const o of p.others||[]){const a=p.s-o.s,b=p.x-o.x,far=Math.hypot(a,b);if(far<.75&&far>.01&&o.surface!=='air'){p.s=o.s+a/far*.75;p.x=o.x+b/far*.75;}} // step round people
   if(!city(p,course,dt,at,going(p),size))ground(p,course,dt,going(p));
   p.yaw=p.turn;p.grade=g;p.load=1;p.lie=0;p.pitch=0;
