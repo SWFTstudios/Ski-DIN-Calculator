@@ -4,7 +4,7 @@ import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {pieceAt,throwFor,throwSki,yardSale,tickThrows,guessDin} from './yard.js';
-import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,regrip,sit,crawl,hop,NEARBY,stopAngle,wield,depthOf} from './freeride.js';
+import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,regrip,sit,crawl,hop,NEARBY,stopAngle,wield,depthOf,catchEdge} from './freeride.js';
 import {sighted,bent} from './sight.js';
 import {makeRest,VIEWS,makeLook,makeFollower,makeHand,strength,carried,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,aimSelf,aimCell,memory,inside as fromInside,makeActionLens} from './actionview.js';
@@ -47,7 +47,8 @@ import {makeWet,makeBreath} from './wet.js';
 import {CHOICES,PLAIN,STEPS,guess,makeTuner,pixels,roof} from './graphics.js';
 import {RICH,makeSolid} from './rich.js';
 import {drawLamps,makePlace,litBy} from './lighting.js';
-import {airAt,skyFor,clean as cleanAir} from './weather.js';
+import {airAt,airAtHour,isDark,litHour,skyFor,clean as cleanAir} from './weather.js';
+import {RATE} from './clock.js';
 import {makeBeams} from './beams.js';
 import {FLAKES,makeSnowfall} from './snowfall.js';
 import {DEEP,makeClouds,makeTrench} from './powder.js';
@@ -63,7 +64,7 @@ import { makeRider, restAs, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, g
 const CLEAR = { time: 'own', sky: 'blue' }, SLOPE = .2, LOOP = 144, mod = (a, n) => ((a % n) + n) % n;
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned, graphics = 'auto', weather: weatherNow, helmetLamp, arriving, cheer }) {
+export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned, graphics = 'auto', weather: weatherNow, hour = () => null, helmetLamp, arriving, cheer }) {
   const device = { phone: /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, memory: navigator.deviceMemory, cores: navigator.hardwareConcurrency };
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: device.phone ? 'low-power' : 'high-performance' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .15, 900);
   const ACTIONCAM=globalThis.ACTIONCAM, actionLens=makeActionLens(gl), actionMem=memory(), selfMem={}, cellMem={};
@@ -114,7 +115,12 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   const beams = makeBeams(scene); let lampOn = helmetLamp !== false;
   /* The weather and time of day you picked, or the ones a take was recorded in. Lessons are always given on a clear day. */
-  let air = cleanAir(weatherNow), reelAir = null, now_ = null, building = false; const sked = () => solo || building ? CLEAR : reelAir || air, darkness = (a, c) => { const dark = a.time === 'own' ? !!c.decor.night : a.time === 'night'; return dark && skyFor(a.sky, true) === 'mist' && !c.city && !c.open ? 'mist' : dark; };
+  let air = cleanAir(weatherNow), reelAir = null, now_ = null, building = false; 
+  // Time goes by on real mountains. Places with a light of their own keep it: Ruka by night, the made-up mountains, the city and the halls.
+  const sked = () => { if (solo || building) return CLEAR; const a = reelAir || air; if (a.time !== 'go') return a; const d = course.decor, h = reelAir ? (reelAir.hour ?? 13) + (reel?.t || 0) * RATE / 60 : hour(); return h === null || d.night || d.time || d.indoor || course.city ? { ...a, time: 'own' } : { ...a, hour: h }; };
+  // As it looks right now, for a recording: the light can be a little behind the clock (litHour).
+  const airNow = () => { const { hour: h, ...a } = sked(); return a.time !== 'go' ? a : mountain.dark ? { ...a, time: 'night' } : { ...a, hour: Math.min(litHour(h, false), 18.99) }; };
+  const darkness = (a, c) => { const dark = a.time === 'own' ? !!c.decor.night : a.time === 'go' ? isDark(a.hour) : a.time === 'night'; return dark && skyFor(a.sky, true) === 'mist' && !c.city && !c.open ? 'mist' : dark; };
   const scenery = c => { RICH.leafless = shareOf(mountainOf(where) || ALSO[rootOf(where)]); const dark = darkness(sked(), c), m = c.open ? makeRoam(c, dark) : makeMountain(c, dark); m.dark = dark; return m; }; let mountain = scenery(course); scene.add(mountain.group); cam.far = Math.max(900, mountain.see); // a made-up giant shows from further away
 
   /* snow spray and soft shadows */
@@ -204,7 +210,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     return { way, side: [Math.cos(way) * out, -Math.sin(way) * out], half: (r.board ? .2 : .27) + .05 * Math.abs(p.edge) + across * (r.board ? .55 : .6) };
   }
   // The floodlit runs are the only dark place. The practice slope and the rider screens keep their daylight.
-  let night = 0, aired = ''; const flakes = makeSnowfall(scene), hue = new THREE.Color();
+  let night = 0, aired = '', crept = 0; const laid = new THREE.Vector3(); const flakes = makeSnowfall(scene), hue = new THREE.Color();
   const wallClock = () => reel ? (reelAir?.at || 0) + reel.t : Date.now() / 1000;
   far.fresh = () => { aired = ''; }; // the real mountains have arrived: light them
   // The light that belongs to this place: its lamps, shade and long shadows (lighting.js).
@@ -218,20 +224,27 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const shine = () => { const l = ambience.level(cam.position.z, cam.position.x); room_ += (l - room_) * .1; if (Math.abs(l - room_) < .003) room_ = l; far.dim(room_); light.dim(room_); if (lit_ && lit_ !== mountain) lay(course); if (!ambience.on) return; const t = light.sun.target.position; ambience.follow(P.s, course.centre(P.s) + P.x); ambience.shade(t.x, t.z, STEPS[step].shade ? STEPS[step].reach : 0, STEPS[step].rich); if (lampsOf === mountain) { mountain.lamps.follow(P.s); mountain.lamps.beam.visible = STEPS[step].rich > 0; } };
   function sky() {
     const ride = mode === 'ride', a = ride ? sked() : CLEAR, hall = ride && !!mountain.hall, on = ride && mountain.night, key = [a.time, a.sky, on, hall, ride, mountain.see, where].join();
-    if (key === aired && a.sky !== 'change') return; const fresh = key !== aired; aired = key; night = on;
+    const goes = a.time === 'go' && !on, h = goes ? litHour(a.hour, false) : 0, creep = Math.floor(h * 120); far.creep();
+    if (key === aired && a.sky !== 'change' && creep === crept) return; crept = creep; const fresh = key !== aired; aired = key; night = on;
     // Daylight on a floodlit trail that nobody has asked to be anything else is still its own night.
-    const o = now_ = airAt({ time: on ? 'night' : a.time === 'own' || a.time === 'night' ? ride && course.decor.time || 'day' : a.time, sky: hall ? 'blue' : skyFor(a.sky, mountain.mist) }, wallClock(), ride ? mountain.see : 620);
-    if (fresh) SUN.set(...o.sun).normalize();
-    if (fresh) lay(ride ? course : null);
+    const see = ride ? mountain.see : 620, o = now_ = goes ? airAtHour(h, skyFor(a.sky, mountain.mist), wallClock(), see) : airAt({ time: on ? 'night' : a.time === 'own' || a.time === 'night' ? ride && course.decor.time || 'day' : a.time, sky: hall ? 'blue' : skyFor(a.sky, mountain.mist) }, wallClock(), see);
+    if (fresh || goes) SUN.set(...o.sun).normalize();
+    if (fresh) { lay(ride ? course : null); laid.copy(SUN); } else if (goes && laid.distanceTo(SUN) > .06 && ambience.turn(SUN.toArray())) laid.copy(SUN);
     scene.userData.night = !!on || o.cover > .5; light.air(o, hall, o.see); if (ride) far.look(hall ? null : vistaOf(rootOf(where), mountainOf(where))); far.air(o, on, ride && mountain.north, ride && !on, ride && course.decor.newyork); far.visible = !hall;
     // Powder, spray and tracks are not lit by the lamps, so they get the light of the hour here.
-    const k = o.mist ? [.93, .95, .97] : on ? [.874, .894, .933] : o.time === 'evening' ? [1, .86, .80] : o.time === 'morning' ? [1, .96, .92] : [1, 1, 1], put = (c, v) => c.setRGB(...v, THREE.SRGBColorSpace);
+    const k = o.dust, put = (c, v) => c.setRGB(...v, THREE.SRGBColorSpace);
     put(puff.material.color, k); put(track.material.color, on ? [.667, .706, .792] : k); holes.material.color.set(on ? '#3c465e' : '#7688a8'); clouds.colour(on ? '#aeb8cc' : put(hue, k));
   }
   // The mountain is only built again when it goes from day to night or back: the floodlights and the light on the snow are part of it.
   function settle(show = !running) {
     if (!mountain.hall && darkness(sked(), course) !== mountain.dark) { goMountain(where, course); wipe(); mine.stand = {}; /* prints and tracks were painted in the old light */ if (mode === 'ride') mountain.build(P.s - 60, P.s + 130); }
     if (show && me) once();
+  }
+  // Night falls, or day breaks, while you stand still for a moment, never while you ride. Until then the light waits (litHour in weather.js).
+  let idle = 0;
+  function nightfall(dt) {
+    if (mountain.hall || darkness(sked(), course) === mountain.dark || P.v > .3 || P.surface !== 'snow' || P.rail || P.tumble || P.fix || match || race || gate || split.on || reel || hang.talk || arrivals.on) { idle = 0; return; }
+    if ((idle += dt) > 2) { idle = 0; settle(false); }
   }
   // Snow in the air, for the picture `cam` is about to take. `real` is 0 when the camera has just jumped.
   const under = () => !!course.city?.roof && course.city.roof(cam.position.z, cam.position.x, cam.position.y - 1) < 1e6; // no snow falls under a roof
@@ -790,7 +803,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         const to=view==='action'&&action.slow>1&&P.surface==='air'&&!P.float&&!P.slip&&P.airTime>.12&&P.left>.12?1/action.slow:1;rate=running?rate+(to-rate)*(1-Math.exp(-real*(to<1?9:16))):1;if(rate>.98)rate=1;dt*=rate;
         const go=still||!running||gate?0:dt;
         const film=still||!running?0:dt;if(arrivals.step(film)){fit(P,me);kit();arrivals.aboard(film);me.shadow.visible=false;}
-        else{player(go);if(running&&!still)atTurn(dt);}
+        else{player(go);if(running&&!still){atTurn(dt);nightfall(dt);}}
         company(still || !running ? 0 : dt);if(!solo)haunts.step(still||!running||gate?0:dt,device.phone||step<PLAIN?2:4);
         if (running && !still && !arrivals.holds()) { if (match) contest_(dt); else if (solo||haunts.here||crowded==='off') empty(); else others_(dt); if (tape) { tape.add(dt, P, bots, course); if (tape.full) endTape(); } }
       }
@@ -958,7 +971,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     heat:()=>!!match&&matchUp(), people:()=>bots,
     async rivals(list){for(const i of list){const b=bots[i];if(!b||b.r||!clothed)continue;b.gap=-1;crowd.ready([b]);await new Promise(ok=>setTimeout(ok));}},
     // Start or stop recording the line. What was recorded goes to `taped`, or nothing if it was too short to keep.
-    record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) muster(); if (!tape && !reel && me) tape = makeTape({ run: where, guests: bots.slice(-SEATS).map(b => b.guest || ''), rider: { ...structuredClone(me.o), ...bibs?.me && { mark: bibs.me } }, air: { ...air, at: Date.now() / 1000 }, ...P.startLine==='Marker'&&{again:true} }, bots.length); return 0; },
+    record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) muster(); if (!tape && !reel && me) tape = makeTape({ run: where, guests: bots.slice(-SEATS).map(b => b.guest || ''), rider: { ...structuredClone(me.o), ...bibs?.me && { mark: bibs.me } }, air: { ...airNow(), at: Date.now() / 1000 }, ...P.startLine==='Marker'&&{again:true} }, bots.length); return 0; },
     /* Play a take back. `on.step(seconds)` says what to show next: {src, dt, cut, cam, look, size, filmer, angle, shot, film}, where `shot` is the action camera's settings
        and `film` is {grade, soft}. Gives back the tricks in the take. `film(null)` puts the live ride back. */
     compare,
@@ -1068,7 +1081,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     openRun: k => !!RUNS[k]?.open, runs() { return Object.fromEntries([...Object.entries(RUNS).map(([k, r]) => [k, r.name]), ...named(), ...realms(), .../^own[12]/.test(where) ? [[where, wayOf(where).name]] : []]); }, credit() { return wayOf(where).credit || ''; },
     // Back to the top, or straight to one spot on the mountain to practise it.
     resetRun(name='',side=0,sw=false,lane=indoorLane,keep=false) {
-      arrivals.stop();endMatch();
+      arrivals.stop();endMatch();settle(false); // the top of a run is a good moment for night to have fallen
       if(!keep&&!name&&where!==rootOf(where))return this.setRun(rootOf(where)); // from the top, every turn is open again
       turn=null;turns=turnsOf(where);marker.fresh();
       if(course.open){gate=false;endTape();put(name&&course.spots.find(o=>o.id===name||o.name===name)||stood&&(course.spots.includes(stood)||stood.course===course)&&stood||course.start);if(sw)P.heading=P.yaw=Math.PI;split.line();this.ride();return;}
@@ -1130,6 +1143,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // {time, sky} from weather.js. Gives back what is picked and what it is like right now.
     // The lamp on your helmet, which comes on at night.
     lamp(on){lampOn=!!on;if(!running&&me)once();},
+    relight(){settle(true);}, // the clock has jumped ahead
     weather(o){if(o){air=cleanAir({...air,...o});settle();}return {...air,now:now_};},
     split, tellSeat(i,away){return pack(split.stats(i),course,wall(),away);},
     /* Ghosts. `ghosts.js` calls these. `ghosts(list)` says which lines to show, `ghostLine` makes a take into a file to share,
@@ -1165,7 +1179,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(course.open){const b=f.p.base||0, c=Math.cos(b), k=Math.sin(b);put({name:'Friend',s:at.s-3*c-2*k,x:at.x-3*k+2*c,base:b},Math.min(12,f.p.v));return true;}
       Object.assign(P,{s,x,v:Math.min(12,f.p.v),going:true});P.y=course.height(s,x);P.grade=course.pitch(s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);mountain.build(s-60,s+130);snap=true;return true;
     },
-    stats(){return P;},hunt, // The ride as the small map wants it, and where a spot on the hill is in the picture.
+    stats(){return P;},trip(){return catchEdge(P,course);},hunt, // The ride as the small map wants it, and where a spot on the hill is in the picture.
     atlas(){return {course,p:P,run:where,turns:match||solo||split.on||friends.size||P.foot?[]:turns,mates:[...[...friends.values()].filter(f=>f.run===where&&f.r.root.visible),...match?others:[]].map(f=>({s:f.p.s,x:f.p.x}))};},
     spot(s,x,up=0){
       v3.set(course.centre(s)+x,course.height(s,x)+up,s).applyMatrix4(cam.matrixWorldInverse);const front=v3.z<-1, right=v3.x>0;v3.applyMatrix4(cam.projectionMatrix);

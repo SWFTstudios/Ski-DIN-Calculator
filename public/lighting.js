@@ -88,7 +88,7 @@ T.ShaderChunk.lights_fragment_end += PLACE;
 const rgb = c => new T.Color(c).toArray();
 /* `place`: {lamps, walls, dark, near(s, x, far) blocks near a spot, ground(s, x), floor(s, x) colour or null, slope}. Colours are as light, not as on screen. */
 export function makePlace() {
-  let place = null, sun = null, tiles = [], fresh = false, gloss = 1, shown = 0; const have = new Map(), mid = { i: 1e9, j: 1e9 };
+  let place = null, sun = null, tiles = [], fresh = false, slow = false, gloss = 1, shown = 0; const have = new Map(), mid = { i: 1e9, j: 1e9 };
   function bake(i, j) { // the tile i along x and j along s
     const s0 = j * SIDE, x0 = i * SIDE, c = [s0 + SIDE / 2, x0 + SIDE / 2], lamps = place.lamps.filter(l => Math.abs(l.s - c[0]) < SIDE / 2 + l.reach && Math.abs(l.x - c[1]) < SIDE / 2 + l.reach), dark = place.dark.filter(r => r.s1 > s0 - 9 && r.s0 < s0 + SIDE + 9),
       o = { ground: place.ground, walls: place.walls, dark, lamps, sun, blocks: place.near(c[0], c[1], SIDE * .75 + 40).filter(b => Math.abs(b.s - c[0]) < SIDE / 2 + b.r + b.tall * 2.2 && Math.abs(b.x - c[1]) < SIDE / 2 + b.r + b.tall * 2.2) };
@@ -102,9 +102,11 @@ export function makePlace() {
   }
   return {
     // A new place, or null for none. `towards` is the way to the sun.
-    set(next, towards) { place = next; sun = towards; have.clear(); tiles = []; mid.i = 1e9; fresh = !!next; U.lieOf.x = next ? 1 : 0; if (!next) return; U.lieOf.y = next.slope; U.mean.set(...next.mean, next.open ?? .9); U.extra.y = next.bounce ?? 1; U.extra.w = next.soft ?? 1; gloss = next.gloss ?? 1;
+    set(next, towards) { place = next; sun = towards; have.clear(); tiles = []; mid.i = 1e9; fresh = !!next; slow = false; U.lieOf.x = next ? 1 : 0; if (!next) return; U.lieOf.y = next.slope; U.mean.set(...next.mean, next.open ?? .9); U.extra.y = next.bounce ?? 1; U.extra.w = next.soft ?? 1; gloss = next.gloss ?? 1;
       // Until a spot is worked out it is open, and too far down to matter.
       for (let i = 0; i < N * N * 4; i += 4) { for (let n = 0; n < 3; n++) { maps.lamp.image.data[i + n] = half(next.mean[n]); maps.floor.image.data[i + n] = 240; } maps.lamp.image.data[i + 3] = half(next.open ?? .9); maps.lie.image.data.set([half(-6e4), 0, 0, half(20)], i); maps.floor.image.data[i + 3] = 255; } },
+    // The sun has moved on a little. Every shadow is worked out again on the side, and the new ones show all at once.
+    turn(towards) { if (!place || fresh || slow) return false; sun = towards; have.clear(); tiles = []; mid.i = 1e9; slow = true; return true; },
     get on() { return !!place; },
     // How light the room is that you are in, for the sky behind it.
     level: (s, x) => place?.dark.length ? lightAt({ dark: place.dark, ground: () => 0 }, s, x).level : 1,
@@ -114,10 +116,10 @@ export function makePlace() {
     follow(s, x) {
       if (!place) return; const i = Math.floor(x / SIDE + .5), j = Math.floor(s / SIDE + .5), R = N / TILE / 2;
       if (i !== mid.i || j !== mid.j) { mid.i = i; mid.j = j; tiles = [];
-        for (let a = i - R; a < i + R; a++) for (let b = j - R; b < j + R; b++) { const k = wrap(a, R * 2) * 64 + wrap(b, R * 2); if (have.get(k) !== a * 4096 + b) tiles.push([Math.hypot(a + .5 - i, b + .5 - j), a, b, k]); } tiles.sort((a, b) => a[0] - b[0]); shown = tiles.length; if (tiles.length > R * 8) fresh = true; }
+        for (let a = i - R; a < i + R; a++) for (let b = j - R; b < j + R; b++) { const k = wrap(a, R * 2) * 64 + wrap(b, R * 2); if (have.get(k) !== a * 4096 + b) tiles.push([Math.hypot(a + .5 - i, b + .5 - j), a, b, k]); } tiles.sort((a, b) => a[0] - b[0]); shown = tiles.length; if (tiles.length > R * 8 && !slow) fresh = true; }
       // The ones round you come at once, the rest while you ride.
-      const some = tiles.length > 0, until = performance.now() + 3; let n = fresh ? 60 : 1; while (tiles.length && (n-- > 0 || performance.now() < until)) { const [, a, b, k] = tiles.shift(); bake(a, b); have.set(k, a * 4096 + b); }
-      if (some && (fresh || !tiles.length || shown - tiles.length > 80)) { for (const t of Object.values(maps)) t.needsUpdate = true; U.lieOf.z = i * SIDE; U.lieOf.w = j * SIDE; fresh = false; shown = tiles.length; }
+      const some = tiles.length > 0, until = performance.now() + (slow ? 1 : 3); let n = fresh ? 60 : 1; while (tiles.length && (n-- > 0 || performance.now() < until)) { const [, a, b, k] = tiles.shift(); bake(a, b); have.set(k, a * 4096 + b); }
+      if (some && (fresh || !tiles.length || !slow && shown - tiles.length > 80)) { for (const t of Object.values(maps)) t.needsUpdate = true; U.lieOf.z = i * SIDE; U.lieOf.w = j * SIDE; fresh = slow = false; shown = tiles.length; }
     }
   };
 }

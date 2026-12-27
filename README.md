@@ -75,6 +75,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | File | What it does |
 | --- | --- |
 | `public/story.js`, `public/storyui.js` | The story: chapters, goals and skills that grow, and its screens. See [docs/story.md](docs/story.md) |
+| `public/ink.js`, `public/ink.css` | The story's cutscenes: black and white drawings made in code, and how they move. See [docs/story.md](docs/story.md) |
 | `public/calls.js`, `public/callsui.js`, `public/wallet.js` | Your phone: texts, calls, scenes and side challenges, and the cash they pay. See [docs/story.md](docs/story.md) |
 | `public/academy.js` | The Academy's lessons and teacher: what each step shows, its goal and its words for each device. No DOM, so tests ride every lesson |
 | `public/howto.js` | What to press for each trick, where to practise it, and when to get a coach. No DOM, so tests ride every jump trick with the listed inputs |

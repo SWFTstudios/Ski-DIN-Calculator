@@ -95,11 +95,28 @@ let STORY = null, toStory = false;
 const storyLink = () => { if (location.hash !== '#story') return; toStory = true; history.replaceState(null, '', '/play#ride'); };
 storyLink(); addEventListener('hashchange', () => { storyLink(); setTimeout(openStory); });
 function openStory() { if (!toStory || !STORY || !W || !S.intro) return; toStory = false; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => rideOptions('story'), 60); } else rideOptions('story'); }
+// What the story needs to know about the rest of the game: your phone, contests you rode, and people you met.
+function storyFacts() {
+  const c = CALLS?.state, read = k => { try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v === 'object' ? v : {}; } catch { return {}; } }, contests = {};
+  for (const [id, b] of Object.entries(read('steez-contests'))) { const won = Object.values(b?.won || {}).filter(n => n > 0); if (won.length) contests[id] = Math.min(...won); }
+  return { sponsor: c?.sponsor || '', job: c?.job || null, lands: c?.n.lands || 0, marks: c ? Object.values(c.dares).reduce((n, d) => n + d.tier, 0) : 0, met: Object.keys(read('steez-friends')).length, contests };
+}
 async function loadStory() {
   STORY = (await import('./storyui.js')).makeStoryScreen({
     esc, world: () => W, saved: () => S.story && typeof S.story === 'object' ? S.story : S.story = {}, keep, save, sport: () => S.sport === 'board' ? 'board' : 'ski', run: r => goRun(r), over: () => CALLS?.crew(),
+    outside: storyFacts, scene: (lines, last, then, more) => CALLS?.talk(lines, last, then, more), hat: () => CALLS?.gift(), trip: () => W?.trip(), shut: () => { if (sheet.open) shut(); }, page: k => { if (sheet.open) shut(); setTimeout(() => rideOptions(k)); }, enter: id => CONTEST ? CONTEST.start(id, storyFacts().contests[id] ? undefined : 'easy') : 'Contests are still loading. Try again in a moment.',
     no: () => CONTEST?.on ? 'Leave the contest first.' : RACE?.on ? 'Finish your race first.' : REALM?.on ? 'Close the world builder first.' : SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : ONLINE.code ? 'Leave your group first. The story is just you.' : BUILD?.on ? 'Close the park builder first.' : '',
-    ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); }
+    ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); }, clock: () => gameTime()
+  });
+}
+
+/* Time goes by while you ride alone: clockui.js. gameTime() is {day, hour, now, part}, or null wherever time stands still. */
+let TIME = null;
+function gameTime() { return TIME?.time() || null; }
+async function loadTime() {
+  TIME = (await import('./clockui.js')).makeTime({
+    esc, world: () => W, saved: () => S.clock, put: n => { S.clock = n; }, keep, save, sheet: h => overRide(h), shut: () => shut(), pause: v => setPaused(v), ate: () => WALLET?.eat(100),
+    moving: () => !CONTEST?.on && !RACE?.on && !BOARD.on && S.intro, alone: () => !(REALM?.on || SCHOOL.busy || PARTY.on || ONLINE.code || BUILD?.on)
   });
 }
 
@@ -109,6 +126,8 @@ async function loadCalls() {
   CALLS = (await import('./callsui.js')).makeCalls({
     esc, world: () => W, saved: () => S.calls, put: c => { S.calls = c; }, keep, save, sheet: h => openSheet(h), shut: () => shut(), pause: v => setPaused(v), page: k => rideOptions(k),
     phone: () => cellSet().model, hold: m => { S.cell = { ...cellSet(), model: m }; save(); if (S.cell.on) redraw(); },
+    hush: () => !!STORY?.opening, clock: () => gameTime(),
+    go: async r => { if (!await goRun(r)) return false; W.resetRun(); goOn = false; clearPads(); if (sheet.open) shut(); setTimeout(() => setPaused(false)); return true; },
     no: () => CONTEST?.on || RACE?.on || REALM?.on || SCHOOL.busy || PARTY.on || !!ONLINE.code || !!BUILD?.on || BOARD.on || !S.intro
   });
 }
@@ -235,10 +254,10 @@ async function start3d() {
   try {
     const first = ({ bigsnow: 'bigsnow', city: 'foundry', newyork: 'newyork' })[new URLSearchParams(location.search).get('park')] || S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await SCAN.load().catch(e => console.warn(e)); await cloth.fetchCloth(cloth.piecesOf(rider(), rider().sport === 'board')).catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    COURSE = await import('./course.js'); await openBuilder(); await openContests(); await loadStory(); await loadCalls(); await loadFinds().catch(e => console.warn(e));
-    W = m.makeWorld($('canvas'), { hud, cheer: (list, n) => FINDS?.cheer(list, n), taped, graphics: S.graphics || 'auto', helmetLamp: S.lamp !== 'off', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, weather: { time: S.time, sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    COURSE = await import('./course.js'); await loadTime(); await openBuilder(); await openContests(); await loadStory(); await loadCalls(); await loadFinds().catch(e => console.warn(e));
+    W = m.makeWorld($('canvas'), { hud, cheer: (list, n) => FINDS?.cheer(list, n), taped, graphics: S.graphics || 'auto', helmetLamp: S.lamp !== 'off', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, hour: () => TIME.hour(), weather: { time: S.time || 'go', sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.circle(S.circle !== false); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots(Object.assign([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))], { seats: [0, 1, 2].map(() => GUESTS.tag()) })); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
-    import('./hangui.js').then(m => { HANG = m.makeHangUI({ world: () => W, online: ONLINE, card: $('chat'), clear: clearPads, purse: $('purse'), shop: () => { inShop = true; rail = 'lodge'; location.hash = 'gear'; }, shelf: () => SHELVES, lift: () => { PICK?.here(); rideOptions('mountain'); }, about: () => { const p = W.stats(), s = p.stats, run = W.currentRun(), t = r => COURSE.RUNS[r]?.name.split(' · ').pop(), m = COURSE.mountainOf(run), spots = Object.keys(COURSE.RUNS).filter(r => r !== run && m && COURSE.mountainOf(r) === m && !COURSE.RUNS[r].open); return { ...W.weatherNow(), top: WARDROBE.shelf('gtop', S.wear?.gtop)?.name || '', name: S.name, trail: t(run) || 'that run', points: p.points, trick: s.bestName, score: s.best, falls: s.falls, done: !!p.done, trails: spots.map(t).filter(Boolean) }; } }); }).catch(e => console.warn(e)); import('./picker.js').then(m => { PICK = m.makePicker({ W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, events: id => CONTEST?.events(id) || [], old: plainMap, can: p => !!MENU[p]?.show(), art: c => WORLDART?.(c) || '', about: (run, name) => GALLERY?.show(run, name), leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openMeet(); openContest(); openStory(); GHOSTS.ready(); GUESTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
+    import('./hangui.js').then(m => { HANG = m.makeHangUI({ world: () => W, online: ONLINE, card: $('chat'), clear: clearPads, purse: $('purse'), shop: () => { inShop = true; rail = 'lodge'; location.hash = 'gear'; }, shelf: () => SHELVES, rest: () => gameTime() ? () => TIME.ask() : null, lift: () => { PICK?.here(); rideOptions('mountain'); }, about: () => { const p = W.stats(), s = p.stats, run = W.currentRun(), t = r => COURSE.RUNS[r]?.name.split(' · ').pop(), m = COURSE.mountainOf(run), spots = Object.keys(COURSE.RUNS).filter(r => r !== run && m && COURSE.mountainOf(r) === m && !COURSE.RUNS[r].open); return { ...W.weatherNow(), top: WARDROBE.shelf('gtop', S.wear?.gtop)?.name || '', name: S.name, trail: t(run) || 'that run', points: p.points, trick: s.bestName, score: s.best, falls: s.falls, done: !!p.done, trails: spots.map(t).filter(Boolean) }; } }); }).catch(e => console.warn(e)); import('./picker.js').then(m => { PICK = m.makePicker({ W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, events: id => CONTEST?.events(id) || [], old: plainMap, can: p => !!MENU[p]?.show(), art: c => WORLDART?.(c) || '', about: (run, name) => GALLERY?.show(run, name), leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openMeet(); openContest(); openStory(); GHOSTS.ready(); GUESTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
@@ -459,7 +478,7 @@ function hud(p){
     balance?balance+(Math.abs(p.pivotTurn)>.3?' · '+Math.round(Math.abs(p.pivotTurn)*180/Math.PI)+'°':''):
     p.done?CONTEST?.on?'Finished':'Bottom of the mountain':p.v<.1&&!p.going?CONTEST?.on&&W.gated?'Get ready':(byKeys()?`${names().keys?'Press':'Push'} ${names().push} to start`:'Push up to start'):p.low?'Crouched':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':p.soft>.75?'Deep powder':p.soft>.3?'Off piste':CONTEST?.on?CONTEST.kind:STORY?.on?'Story':'Free ride';
   put('surface',paused?'Paused':rail?status:centered?'Ride on or pop':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
-  recording(p);STORY?.tick(p);CALLS?.tick(p);
+  recording(p);TIME?.tick();STORY?.tick(p);CALLS?.tick(p);
   // The trail you came onto is already the top line, so it isn't said twice.
   put('called',p.ttl>0&&!HUD.says(p.msg)&&!(trailKey&&W.atlas().course.trails?.some(t=>t.title===p.msg))?p.msg:'');
   const rep=p.review;
@@ -631,7 +650,7 @@ function nextRuns(p){
   onto={now,time:p.time,list};return list;
 }
 // The color of the light on the mountain, for the shade behind words.
-const shadeNow=()=>DECK.SHADES[DECK.SHADES[S.time]?S.time:W&&COURSE.RUNS[W.currentRun()]?.night?'night':'day'];
+const shadeNow=()=>{const t=S.time||W&&!COURSE.RUNS[W.currentRun()]?.night&&gameTime()?.part;return DECK.SHADES[DECK.SHADES[t]?t:W&&COURSE.RUNS[W.currentRun()]?.night?'night':'day'];};
 const nextName=id=>{const [m,t]=COURSE.RUNS[id].name.split(' · '), f=COURSE.RUNS[id].finish;return `<b>${esc(t||m)}</b><small>${COURSE.mountainOf(W.currentRun())?'':esc(m.replace(' by night',''))+' · '}${f<1000?Math.round(f)+' m':(f/1000).toFixed(1)+' km'}</small>`;};
 /* Every finished run pays a little game cash, more for more points, and makes you hungry. Once a run, however often the panel is drawn. */
 let paid={};
@@ -652,14 +671,14 @@ function drawEnd(p,air){
   END.on=p.done&&!own&&!over&&!paused&&!RACE?.on; // a race on a player's world has its own card
   const mine=BUILD?.mine(W.currentRun());
   const bar=$('endBar');if(!END.on){if(!bar.hidden)bar.hidden=true;END.key='';return;}
-  const pay=payRun(p), n=names(), key=[p.points,pay,lastTake,!!p.foot,byKeys()&&n.restart,p.stats.bestName].join('|');
+  const pay=payRun(p), n=names(), story=STORY?.next(), key=[story?.title,p.points,pay,lastTake,!!p.foot,byKeys()&&n.restart,p.stats.bestName].join('|');
   if(bar.hidden){frost();bar.hidden=false;}bar.classList.toggle('onFoot',!!p.foot);bar.classList.toggle('faded',performance.now()-END.at>9000);
   if(key===END.key)return;END.key=key;
-  const cap=a=>byKeys()&&n[a]?`<kbd>${esc(n[a])}</kbd>`:'', b=(k,text,a='')=>`<button data-end="${k}">${text}${cap(a)}</button>`, news=STORY?.finish()?'Story':'More';
-  bar.innerHTML=`<p><b>Nice run</b> ${p.points.toLocaleString('en-US')} pts${p.stats.bestName?' · '+esc(p.stats.bestName):''}${pay?` · +$${pay}`:''}</p><div>${b('restart','New run','restart')}${lastTake?b('watch','Edit clip','record'):''}${p.foot||!W.hang.there?'':b('bindings','Hang out','bindings')}${mine?b('edit','Edit park'):''}${b('card',news)}</div>`;
+  const cap=a=>byKeys()&&n[a]?`<kbd>${esc(n[a])}</kbd>`:'', b=(k,text,a='')=>`<button data-end="${k}">${text}${cap(a)}</button>`, news=story?'Story':'More';
+  bar.innerHTML=`<p><b>Nice run</b> ${p.points.toLocaleString('en-US')} pts${p.stats.bestName?' · '+esc(p.stats.bestName):''}${pay?` · +$${pay}`:''}</p>${story?`<p class="endNext"><small>Next</small>${esc(story.title)}</p>`:''}<div>${story?.label?b('next',esc(story.label)):''}${b('restart','New run','restart')}${lastTake?b('watch','Edit clip','record'):''}${p.foot||!W.hang.there?'':b('bindings','Hang out','bindings')}${mine?b('edit','Edit park'):''}${b('card',news)}</div>`;
 }
-const endDo={restart:()=>doKey.restart(),watch:()=>watch(lastTake),bindings:()=>{clearPads();const p=W.stats();if(p.foot||!p.done||p.v<.3)W.bindings();else{p.halt=true;END.out=performance.now();}},card:()=>{clearPads();END.card=true;},edit:()=>BUILD.edit(W.currentRun())};
-$('endBar').onclick=e=>{const k=e.target.closest('[data-end]')?.dataset.end;if(k&&!paused)endDo[k]();};
+const endDo={next:b=>STORY?.next()?.go(b),restart:()=>doKey.restart(),watch:()=>watch(lastTake),bindings:()=>{clearPads();const p=W.stats();if(p.foot||!p.done||p.v<.3)W.bindings();else{p.halt=true;END.out=performance.now();}},card:()=>{clearPads();END.card=true;},edit:()=>BUILD.edit(W.currentRun())};
+$('endBar').onclick=e=>{const b=e.target.closest('[data-end]'), k=b?.dataset.end;if(k&&!paused)endDo[k](b);};
 function drawFinish(p){
   if(CONTEST?.finish($('finish'),p))return;$('finish').onclick=null;const event=!SCHOOL.busy&&!PARTY.on&&CONTEST?.here(W.currentRun());
   const pay=payRun(p);
@@ -737,10 +756,10 @@ const SET={
   snowSound:v=>{S.snowSound=v;keep();SOUND?.set({snow:v});},
   rec:v=>{S.rec=v==='1'?undefined:false;keep();},
   lamp:v=>{S.lamp=v==='on'?undefined:v;save();W?.lamp(v==='on');},
-  time:v=>{S.time=v==='own'?undefined:v;save();W?.weather({time:v});},sky:v=>{S.sky=v==='own'?undefined:v;save();W?.weather({sky:v});},
+  time:v=>{S.time=v==='go'?undefined:v;save();W?.weather({time:v});},sky:v=>{S.sky=v==='own'?undefined:v;save();W?.weather({sky:v});},
   spot:v=>{S.spot=v;save();},line:v=>{S.line=+v;save();},startSwitch:v=>{S.startSwitch=v==='1';save();}
 };
-const TIMES={own:'As the trail is',morning:'Morning',day:'Midday',evening:'Evening',night:'Night'}, SKIES={own:'As the trail is',blue:'Bluebird',mist:'Mist',cloud:'Overcast',snow:'Snowing',storm:'Heavy snow',white:'Whiteout',change:'Changing'};
+const TIMES={go:'Time passes',own:'As the trail is',morning:'Morning',day:'Midday',evening:'Evening',night:'Night'}, SKIES={own:'As the trail is',blue:'Bluebird',mist:'Mist',cloud:'Overcast',snow:'Snowing',storm:'Heavy snow',white:'Whiteout',change:'Changing'};
 const tryRumble=()=>{const p=pad()?.pad, k=.8*shaking();if(k&&RUMBLE.can(p))RUMBLE.effect(p,k,k,300);};
 const LOOKS={auto:'Automatic',best:'Best looking',light:'Smoothest'};
 const afresh=()=>SCHOOL.busy?SCHOOL.restart():CONTEST?.again()||W?.resetRun();
@@ -812,8 +831,8 @@ const MENU={
       ${PARTY.on?'':choice('marks','Markers on jumps, rails and trees',{1:'On',0:'Off'},+(S.marks!==false))}
       ${PARTY.on?'':choice('arrive','Arrive by lift or helicopter',{full:'The whole way',short:'Just the end',off:'Off'},S.arrive||'full')+'<small>Lifts on the real mountains, a helicopter in the backcountry. Any press skips it, and a place you have been to plays only the end.</small>'}
       ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small><small>${esc(W?.credit())}</small>`},
-  weather:{title:'Weather and light',show:()=>!SCHOOL.busy&&!!W&&!W.hall(),note:()=>[S.time&&TIMES[S.time],S.sky&&SKIES[S.sky]].filter(Boolean).join(', '),
-    html:()=>`${choice('time','Time of day',TIMES,S.time||'own')}<small>${{own:'Midday on most mountains. Ruka is floodlit at night, and the made-up mountains have skies of their own.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'own']}</small>
+  weather:{title:'Weather and light',show:()=>!SCHOOL.busy&&!!W&&!W.hall(),note:()=>[S.time?TIMES[S.time]:gameTime()&&TIME.stamp(),S.sky&&SKIES[S.sky]].filter(Boolean).join(', '),
+    html:()=>`${gameTime()?`<p>${TIME.stamp()}</p>`:''}${choice('time','Time of day',TIMES,S.time||'go')}<small>${{go:'A day goes by in 48 minutes of riding alone, from morning to night and back. To skip ahead, rest in your bunk in the lodge at the bottom. Ruka stays floodlit, and with friends or in lessons it stays midday.',own:'Midday on most mountains. Ruka is floodlit at night, and the made-up mountains have skies of their own.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'go']}</small>
       ${choice('sky','Weather',SKIES,S.sky||'own')}<small>${{own:'Clear on most trails. Under floodlights there is thin mist, and every lamp glows in it.',mist:'Soft and quiet. At night the lamps hang in it and riders turn into silhouettes.',blue:'Clear sky and sharp shadows.',cloud:'Flat light: bumps are harder to see.',snow:'Steady snow. The far peaks are gone.',storm:'Thick snow and wind.',white:'You see about 40 metres. Follow the poles.',change:'A storm rolls in and clears again, every six minutes or so. Friends riding with this on get the same weather.'}[S.sky||'own']}</small>
       ${choice('lamp','Helmet lamp',{on:'On at night',off:'Off'},S.lamp||'on')}<small>Lights the snow and trees ahead of you after dark.</small>`},
   rider:{title:'Rider',note:()=>S.sport==='board'?'Snowboard':'Skis',
@@ -898,7 +917,7 @@ const MENU={
 function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
 /* The pause menu: eight quiet doors over the paused mountain, and behind each a few pages of MENU. A page nobody listed lands in Settings. */
 const DOORS={
-  story:['Story','From local to the best there is',['story']],
+  story:['Story','One shot, a crew and a world tour',['story']],
   calls:['Your phone','Texts, calls and side challenges',['texts','dares']],
   mountain:['Mountain','Pick a place, weather and building',['mountain','finds','weather','gallery','worlds','parks','practice','hill']],
   contests:['Contests','Slopestyle, halfpipe and races',['contests']],
@@ -922,7 +941,7 @@ function rideOptions(first=''){
   const best=p?.stats?.bestName, place=hill&&!SCHOOL.busy?hill.name:'', sofar=!SCHOOL.busy&&p?.points>0?p.points.toLocaleString('en-US')+' points so far'+(best?', best '+best:''):'';
   const hillPic=hill&&PICK?.painted(hill.id)?hill.id:'', light=shadeNow;
   openSheet(`<div class="pauseMenu" style="--shade:${light()}"><canvas class="flakes" aria-hidden="true"></canvas>
-    <div class="menuHome" tabindex="-1"><header><p class="held"><i aria-hidden="true"></i>Paused${place?' · '+esc(place):''}</p><h2>${esc(place&&name.startsWith(place+' · ')?name.slice(place.length+3):name)}</h2>${sofar?`<p class="sofar">${esc(sofar)}</p>`:''}</header>
+    <div class="menuHome" tabindex="-1"><header><p class="held"><i aria-hidden="true"></i>Paused${place?' · '+esc(place):''}${gameTime()?' · '+TIME.stamp():''}</p><h2>${esc(place&&name.startsWith(place+' · ')?name.slice(place.length+3):name)}</h2>${sofar?`<p class="sofar">${esc(sofar)}</p>`:''}</header>
       <button data-shut class="main">Keep riding</button>
       <section class="modes" aria-label="Who you are playing with"></section>
       <div class="extras">${PARTY.on?'':'<button id="lookOn">Look around</button>'}<button id="goTop">${CONTEST?.on?'Start over':'Restart run'}</button></div>
