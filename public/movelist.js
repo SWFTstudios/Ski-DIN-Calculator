@@ -11,7 +11,7 @@
 import {spawn,advance,pop,loadPad,release,haul,bindings,sit,crawl,hop} from './freeride.js';
 import {fall} from './moves.js';
 import {track} from './replay.js';
-import {plainSlope} from './course.js';
+import {plainSlope,makeCourse} from './course.js';
 import {RISE,TREAD} from './city.js';
 import {grabIds,grabInfo,dial} from './rider.js';
 
@@ -39,6 +39,10 @@ const stairHill=()=>keep('stairs',()=>{
   const c=plainSlope(0), end=STAIRS.s+STAIRS.n*TREAD, y=c.height(STAIRS.s,0), fall=RISE/TREAD, on=s=>s>STAIRS.s&&s<end;
   return {...c,height:s=>y-fall*clamp(s-STAIRS.s,0,end-STAIRS.s),pitch:s=>on(s)?-fall:0,room:(s,x)=>x,city:{sunk:s=>on(s)?.2*Math.min(1,(s-STAIRS.s)/.25,(end-s)/.25):0,flights:[{...STAIRS,y}],stairsFrom:-1e9,tread:TREAD,rise:RISE}};
 });
+// Backcountry: a jump that lands in untouched snow, and a steep strip between two low rocks, a body and a half wide in the middle.
+const softLanding=()=>keep('soft',()=>({...plainSlope(12,[{...MID}]),snow:s=>clamp((s-124)/3,0,1)}));
+const chute=()=>keep('chute',()=>makeCourse({grade:[[-60,36],[400,36]],length:400,width:[[0,40],[400,40]],powder:[[-60,400,-20,20,.8]],
+  walls:[{from:58,to:92,high:1.3,line:[[58,3.4,-3.4],[66,1.7,-1.7],[74,.85,-.85],[79,.85,-.85],[86,1.8,-1.8],[92,3.4,-3.4]]}]}));
 
 /* ---------- riding a script ---------- */
 // The same start every time, so a move is the same each time you see it.
@@ -218,6 +222,14 @@ export const MOVES=[
   snow(BOARD,'Deep powder','Back foot heavy, nose up.',{key:'powder',v:13,deg:16,soft:1,secs:4.4,act:weave(.5,2.2)}),
   snow(BOARD,'Nose butter','Over the front foot, tail swinging round.',{key:'nose-butter',v:9,deg:6,secs:3,act:butter(1)}),
   snow(BOARD,'Tail butter','Over the back foot, nose swinging round.',{key:'tail-butter',v:9,deg:6,secs:3,act:butter(-1)}),
+
+  /* steep and tight: chop.js, fitted to film of real riders (docs/backcountry-lines.md) */
+  snow(SKI,'Chop turns','The pole goes in, the tails split, and the skis hop round under a chest that stays facing down the hill.',{key:'chop',v:4,deg:38,soft:.6,lead:4,secs:4.4,act:p=>{p.gas=-.45;}}),
+  snow(BOARD,'Chop turns','The board never leaves the snow. The back arm goes over first and the board follows it round.',{key:'chop',v:4,deg:38,soft:.6,lead:4,secs:4.4,act:p=>{p.gas=-.45;}}),
+  ...both(s=>[
+    ground('turns',s,'Squeezing through a chute','Arms in and shoulders narrow. The feet only swing as far as the rock lets them.',{key:'chute',hill:chute,start:()=>({s:50,v:4,soft:.8}),act:p=>{p.gas=-.45;},from:p=>p.s>62,to:p=>p.s>88,most:20}),
+    hit('landings',s,'Landing in deep snow','Long legs reach for it, then in to the hips, chest folding down, and back up on top.',{key:'land-deep',size:'mid',hill:softLanding,from:p=>p.surface==='air'&&p.left<.7,tail:2.2})
+  ]),
 
   /* on foot */
   boots('foot',SKI,'Walking','Ski boots don’t bend: heel, roll, toe.',{key:'walk',secs:3.2,act:p=>{p.gas=1;}}),

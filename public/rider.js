@@ -621,6 +621,7 @@ export function makeRider(o) {
       } else touch.gap[i] = 0;
       // An arm up between you and what you are about to brush past.
       if (p.guard?.[i]) to.lerp(at(s * R.sh * 1.15, L.torso * 1.02, .2 * H), p.guard[i]);
+      if (p.whip?.[i]) to.lerp(at(s * (R.sh + .1 * H), L.torso * 1.55, .05 * H), p.whip[i]);
       if (put) to.lerp(swingD.set(put.hands[i][0] * H, put.hands[i][1] * H, put.hands[i][2] * H), W);
       if (busy[i]) { // this arm carries the camera: half stretched the way the pole points, whatever the other one is doing
         const x = stick.poleX, y = stick.poleY, z = stick.poleZ; swingD.set(x, y - .42 + .2 * Math.max(0, y), Math.max(z, -.12) + .22).normalize();
