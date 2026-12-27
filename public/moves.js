@@ -208,6 +208,7 @@ export const over=p=>p.tumble>0&&p.doll?Math.acos(clamp(trunk(read(p.doll)).up[1
 /* The whole pose for falling, sitting, crawling or stepping in, or null when the rider is just riding or walking.
    `w` is how much of it you see, and `limp` how much of the body physics still has: rider.js draws that part from `p.doll`. */
 export function bodyOf(p){
+  if(p.perch)return p.perch; // sitting on a lift (rideup.js)
   const board=p.board&&!p.foot;
   if(p.tumble>0){
     const k=p.rise/.32;

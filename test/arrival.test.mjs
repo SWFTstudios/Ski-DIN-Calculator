@@ -32,5 +32,5 @@ test('you land on your feet in the deep snow, on skis and on a board, at every l
   }
 });
 test('no arrival where there is none, or no room',async()=>{
-  const P=spawn(c,4,0), a=makeArrivals({P,course:()=>c,changed(){},ground});assert.equal(await a.begin('laps'),false);P.s=c.finish-10;assert.equal(await a.begin('needle'),false);assert.equal(a.on,false);assert.equal(a.go(),false);
+  const P=spawn(c,4,0), a=makeArrivals({P,course:()=>c,changed(){},ground});assert.equal(await a.begin('laps'),'');P.s=c.finish-10;assert.equal(await a.begin('needle'),'');assert.equal(a.on,false);assert.equal(a.go(),false);
 });
