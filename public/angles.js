@@ -9,9 +9,10 @@
             Between tricks there is a new place every `every` seconds: `at` says how far through that stretch, 0 is where it starts.
      ride   round you: degrees (0 behind, 90 beside, 180 ahead looking back), metres away, height. `trick` moves it during one, each line
             being [how far through the trick, seconds after that, degrees, metres, height].
+   `tilt` leans the horizon, in degrees. `lamps` stands on the dark side, so the floodlights are behind you and you are a black shape.
    `slack` is how far you may wander from the middle before the camera turns after you: 0 follows exactly, 1 hardly moves. */
 const ANGLES=(()=>{
-  const GROUPS={jump:'Jumps',rail:'Rails',steep:'Steep and deep',foot:'On foot',first:'First person'};
+  const GROUPS={jump:'Jumps',rail:'Rails',steep:'Steep and deep',foot:'On foot',first:'First person',night:'Night park'};
   const LIST={
     runin:{group:'jump',name:'Long lens',about:'A tripod far off to the side, zoomed right in. It turns with you and never shakes.',fill:.3,stand:{u:.15,down:-4,out:28,high:2.2,every:6,at:.6},slack:.12},
     chase:{group:'jump',name:'Into the jump',about:'Right on your tails, and off the jump after you.',lens:62,shake:.8,fly:true,ride:[14,3,1.1],trick:[[0,-.2,12,3,1],[.5,0,26,3.2,1.1],[1,.2,14,3.2,1.1]]},
@@ -44,7 +45,13 @@ const ANGLES=(()=>{
 
     helmet:{group:'first',name:'Helmet, level',about:'On your helmet, wide, with the horizon held level.',shot:{camera:'hero13',lens:'super',mount:'helmet',tilt:-6,stable:'lock'}},
     trees:{group:'first',name:'Looking at your tips',about:'On your helmet and tipped down, for trees, chutes and rails.',shot:{camera:'hero13',lens:'super',mount:'helmet',tilt:-24,stable:'off'}},
-    chest:{group:'first',name:'Hands and skis',about:'On your chest, with your hands and skis in the picture.',shot:{camera:'hero13',lens:'wide',mount:'chest',tilt:0,stable:'on'}}
+    chest:{group:'first',name:'Hands and skis',about:'On your chest, with your hands and skis in the picture.',shot:{camera:'hero13',lens:'wide',mount:'chest',tilt:0,stable:'on'}},
+
+    against:{group:'night',name:'Against the lamps',about:'Low on the dark side of the run, looking up into the floodlights. You are a black shape.',fill:.44,shake:.3,lamps:true,tilt:6,stand:{lead:.7,u:.5,down:2,out:4.6,high:.4,every:3,at:.55},slack:.5},
+    burst:{group:'night',name:'Right at the lens',about:'On the snow at your line, very wide. You come so close that the spray hits the glass.',lens:84,shake:.5,lamps:true,tilt:9,stand:{lead:.5,u:1,down:4.5,out:.5,high:.3,every:2.2,at:.85,slash:3},slack:.45},
+    glued:{group:'night',name:'Glued to you',about:'An arm’s length behind your shoulder, tilted, and off every jump with you.',lens:82,shake:.9,fly:true,lamps:true,tilt:11,ride:[34,2.1,.85],trick:[[0,-.2,40,2.1,.7],[.5,0,62,2.2,.6],[1,.2,40,2.1,.8]]},
+    steel:{group:'night',name:'Lens on the steel',about:'Beside the tube at its own height, so close it fills the corner of the picture.',lens:76,shake:.55,lamps:true,tilt:-10,ride:[64,2.2,.6],trick:[[0,-.3,80,2,.5],[.7,0,104,1.9,.5],[1,.2,118,2.1,.5]]},
+    ahead:{group:'night',name:'Just ahead of you',about:'Rides in front looking back, low and wide, with your lamp in the lens.',lens:74,shake:.8,lamps:true,tilt:7,ride:[152,2.5,.7]}
   };
   const LIMITS={near:[.6,2],high:[.4,2.5]}, SIDES={auto:'Best side',left:'Your left',right:'Your right'};
   const num=(v,[a,b])=>Number.isFinite(+v)&&v!=null?Math.max(a,Math.min(b,+v)):1;
