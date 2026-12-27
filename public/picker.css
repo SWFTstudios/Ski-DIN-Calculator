@@ -1,0 +1,52 @@
+/* Where to ride: the cards, the painted map and the strip of one run (picker.js). Always dark, like the pause menu it lives in. */
+.pauseMenu:has(.places,.placeView) .menuPage{gap:26px}.pauseMenu .menuPage.onMap{display:grid;grid-template-rows:minmax(0,1fr);padding-block:4px var(--b);overflow:hidden}.pauseMenu .menuPage.onMap:has(.stripView,#trailMap){display:block;overflow-y:auto}
+.places{display:grid;gap:26px}.places .ask{margin:0 0 -14px;font:400 30px/1 "Caveat Brush",cursive;color:var(--acct)}
+.jump{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-bottom:-8px}.jump button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#ffffff1a;color:#fff;font-size:15px;font-weight:600}
+:root body #sheet .shelf h3{margin:0 0 10px;font-size:24px;color:#fff}
+.shelf>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(158px,45%),1fr));gap:10px}
+.shelf:is(.parks,.yours,.contests)>div{grid-template-columns:repeat(auto-fill,minmax(min(158px,45%),1fr))}
+:root body #sheet .place{position:relative;display:block;aspect-ratio:27/36;min-width:0;padding:0;border:0;border-radius:12px;overflow:hidden;background:#1b2a38;color:#fff;text-align:left;transform:none;isolation:isolate}
+:root body #sheet .shelf:is(.parks,.yours,.contests) .place{aspect-ratio:4/5}
+:root body #sheet .shelf.parks .place img{object-position:50% 100%;height:122%;inset:-2% 0 auto}.shelf:is(.parks,.yours) .place::after{background:linear-gradient(0deg,#08111ae6 4%,#08111aa6 30%,#08111a00 52%)}
+.place img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;transition:scale .5s cubic-bezier(.2,.7,.2,1)}
+.place::after{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(0deg,#08111aeb 4%,#08111ab8 34%,#08111a00 66%)}
+.place.plain{background:repeating-linear-gradient(115deg,#ffffff0d 0 14px,#0000 14px 28px),linear-gradient(160deg,#2d4c69,#101a26)}
+.place .words{position:absolute;inset:auto 0 0;z-index:1;display:grid;justify-items:start;gap:3px;padding:12px}
+.place b{font:italic 800 27px/.88 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;text-wrap:balance;overflow-wrap:anywhere}
+.place small{font-size:13px;line-height:1.25;font-weight:500;color:#e3e9ec}.place em{display:none;font-style:normal;font-size:14px;line-height:1.3}
+.place .facts{display:flex;flex-wrap:wrap;gap:0 9px;color:#fff;font-weight:600}
+.place i{position:static;margin-bottom:3px;padding:3px 8px;border-radius:4px;background:var(--acct);color:var(--onacc,#0b0e0f);font:700 12px/1.3 Archivo,system-ui}
+.place[aria-current=true]{box-shadow:0 0 0 3px var(--acct)}.place:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media(hover:hover){.place:hover img{scale:1.06}}.place:active img{scale:1.03}
+
+/* A map has its own way back, so it gets the height of the menu's heading and tabs */
+.pauseMenu:has(.placeView) :is(.menuHead,.menuTabs){display:none}.pauseMenu:has(.placeView) .menuSide{grid-template-rows:minmax(0,1fr)}
+.placeView{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;min-height:0;height:100%}.stripView{height:auto}
+.placeHead{display:flex;align-items:center;gap:12px}.placeHead>div{flex:1;min-width:0}:root body #sheet .placeHead h3{margin:0;font-size:28px;line-height:.95;color:#fff}.placeHead small{font-size:14px;color:#dfe4e4}
+.placeHead button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:22px;background:#ffffff1f;color:#fff;font-size:15px;font-weight:600}.placeHead [data-up]{width:44px;padding:0 0 4px;font-size:28px;line-height:1}
+.placeView .msg{margin:0}.placeView .msg:empty{display:none}
+.hill{position:relative;min-height:300px;border-radius:12px;overflow:hidden;background:#1b2a38}
+.hill .first{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(14px);scale:1.1;transition:opacity .35s}.hill.ready .first{opacity:0}
+.hill canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .35s;touch-action:none!important;cursor:crosshair}.hill.ready canvas{opacity:1}.hill canvas:focus-visible{outline:3px solid var(--acct);outline-offset:-3px}
+.hillKey{position:absolute;left:8px;top:8px;right:60px;display:flex;flex-wrap:wrap;gap:6px}
+:root body #sheet .hill :is(.hillKey,.hillZoom) button{min-height:44px;padding:0 12px;border:0;border-radius:22px;background:#0b1218d9;color:#fff;font-size:14px;font-weight:600}
+.hillKey button::before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px #fff}
+:root body #sheet .hill .hillKey [aria-pressed=true]{background:#fff;color:#0b0e0f}
+.hillZoom{position:absolute;right:8px;top:8px;display:grid;gap:6px}:root body #sheet .hill .hillZoom button{width:44px;padding:0;font-size:23px;line-height:1}
+.drop{position:absolute;inset:auto 8px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 14px;border-radius:10px;background:#0b1218ed;color:#fff}
+.drop p{flex:1 1 180px;min-width:0;max-width:none;margin:0}.drop strong{display:block;font-size:18px;line-height:1.2}.drop small{font-size:14px;line-height:1.35;color:#dfe4e4}.drop strong i,.trailList i{display:inline-block;flex:none;width:12px;height:12px;margin-right:8px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px #fff}
+.drop>div{display:flex;flex-wrap:wrap;gap:8px;flex:0 1 auto}:root body #sheet .drop button{min-height:46px;padding:0 18px;font-size:15px;font-weight:600}:root body #sheet .drop button:not(.main){border:0;border-radius:6px;background:#ffffff24;color:#fff}:root body #sheet .drop button.main{font-size:22px}
+.trailList{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;padding:10px;background:#0b1218f7}.trailList[hidden]{display:none}.trailList input{min-height:46px;padding:0 14px;border:1px solid #ffffff40;border-radius:8px;background:#172127;color:#fff}
+.trailList>div{overflow-y:auto;overscroll-behavior:contain}:root body #sheet .trailList button{display:flex;align-items:center;width:100%;min-height:46px;padding:4px 8px;border:0;border-bottom:1px solid #ffffff1a;border-radius:0;background:none;color:#fff;text-align:left}.trailList b{flex:1;font-size:16px;font-weight:600}.trailList small{font-size:14px;color:#cdd4d5}
+/* One run, seen as a strip of snow with everything on it */
+.strip[aria-busy=true]{min-height:300px}.stripRun{position:relative;border-radius:12px;overflow:hidden;background:linear-gradient(#24465f,#17303f)}.stripRun svg{position:absolute;inset:0;width:100%;height:100%}.stripRun polygon{fill:#eef4fa}.stripRun polyline{fill:none;stroke:#c3d2e2;stroke-width:2;stroke-dasharray:5 9;vector-effect:non-scaling-stroke}
+:root body #sheet .stop{--c:#1f63e0;position:absolute;left:0;width:100%;height:50px;min-height:0;padding:0;border:0;border-radius:0;background:none;color:#0b0e0f;text-align:left}
+.stop::before{content:"";position:absolute;left:var(--x);top:50%;width:18px;height:18px;translate:-50% -50%;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 1px 5px #0007;box-sizing:content-box}.stop[data-kind=rail]{--c:#e07a12}.stop[data-kind=pipe]{--c:#8a3fd0}.stop[data-kind=other]{--c:#51657f}.stop.top{--c:#0b0e0f}
+.stop b,.stop small{position:absolute;left:calc(var(--x) + 22px);white-space:nowrap}.stop b{bottom:50%;font-size:15px;line-height:1.15;padding:3px 8px 0;border-radius:6px 6px 0 0;background:#fffffff0}.stop small{top:50%;font-size:13px;line-height:1.15;padding:1px 8px 4px;border-radius:0 0 6px 6px;background:#fffffff0;color:#333c44}
+.stop.left :is(b,small){left:auto;right:calc(100% - var(--x) + 22px)}.stop.left b,.stop.left small{text-align:right}
+@media(hover:hover){.stop:hover::before{scale:1.25}}.stop:focus-visible{outline:3px solid var(--acct);outline-offset:-3px}
+.lanes{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.lanes small{flex-basis:100%;font-size:14px}.lanes button{min-height:46px;padding:0 14px;border:0;border-radius:6px;background:#ffffff1f;color:#fff}
+@media(min-width:900px) and (min-height:561px){.pauseMenu:has(.places,.placeView) .menuSide{max-width:none}.shelf>div{grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:14px}.shelf:is(.parks,.yours,.contests)>div{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.place b{font-size:34px}.place em{display:block}.place .words{padding:16px}.shelf:is(.parks,.yours) .place b{font-size:27px}}
+/* A phone on its side: the map needs the height, so the words step aside */
+@media(orientation:landscape) and (max-height:560px){.inPage:has(.placeView) .menuHome{display:none}.inPage:has(.placeView) .menuSide{inset:0;padding-inline:var(--l) var(--r)}.placeView{gap:6px}.hill{min-height:0}.shelf>div{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.drop{left:auto;max-width:330px}}
+@media(prefers-reduced-motion:reduce){.place img,.hill *{transition:none!important}}
