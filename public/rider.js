@@ -16,6 +16,7 @@ import { skinOf, furOf, eyesOf, bristleOf } from './face.js';
 import { feel as feeling } from './feelings.js';
 import { print, side as sideways, sideOn } from './scanned.js';
 import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, outline, graphic, pole } from './kit.js';
+import { decal } from './decals.js';
 import { weight, chase, pendulum, edge, handle } from './flow.js';
 import { handOf } from './takeoff.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), rad = d => d * Math.PI / 180;
@@ -316,7 +317,7 @@ export function makeRider(o) {
       marker.visible = false;
       markers.push(marker);
     }
-    binds.push(kept(solid(binding(board, foot, C, draped), G, soled))); solid(boot(board, foot, base, C), G, soled);
+    binds.push(kept(solid(binding(board, foot, C, draped, o.lite), G, soled))); solid(boot(board, foot, base, C, o.lite), G, soled);
     return G;
   });
 
@@ -340,7 +341,7 @@ export function makeRider(o) {
   if (fleshed) { // the base layer takes the color of the top, so a fold that opens at the armpit shows more of the same and never a hole
     const geo = worn(cutBody(H, g, o.base ? {} : { top: 1, sleeve: tee ? SLEEVE : 2.4, open: topCut === 'shirt' }, o.lite)), own = frame = draped ? skeleton : new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
     if (o.base) body.traverse(m => { if (m.isSkinnedMesh) m.visible = false; });
-    flesh = new THREE.SkinnedMesh(geo, mats.flesh = bodyOf(o.base || topCut === 'shirt' ? C : { ...C, layer: new THREE.Color(C.jacket).multiplyScalar(.8) }, { turn: rolled, within, elbow: { value: new THREE.Vector2(R.sh * 1.12 + Math.sin(.85) * L.up, L.sho - Math.cos(.85) * L.up) } })); geos.push(geo); flesh.frustumCulled = false; body.add(flesh); flesh.bind(own, new THREE.Matrix4());
+    flesh = new THREE.SkinnedMesh(geo, mats.flesh = bodyOf(o.base ? { ...C, base: true } : topCut === 'shirt' ? C : { ...C, layer: new THREE.Color(C.jacket).multiplyScalar(.8) }, { turn: rolled, within, elbow: { value: new THREE.Vector2(R.sh * 1.12 + Math.sin(.85) * L.up, L.sho - Math.cos(.85) * L.up) } })); geos.push(geo); flesh.frustumCulled = false; body.add(flesh); flesh.bind(own, new THREE.Matrix4());
   }
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
@@ -349,7 +350,8 @@ export function makeRider(o) {
   const face = solid(made.face, head), photo = print(C.scan?.hat), lid = solid(made.lid, head, photo ? (sideways(made.lid, C.helmet), mats.lid = gear({ key: 'shot', more: sideOn(photo) })) : painted), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
   const bare = made.who.skin ? [solid(made.who.skin, head, mats.skin = skinOf(C))] : [], fine = made.who.hairs ? solid(made.who.hairs, head, mats.fine = bristleOf()) : null; if (fine) { fine.castShadow = false; fine.position.copy(bare[0].position); } if (made.who.hair) solid(made.who.hair, head, mats.hair = furOf(C.hair || '#2a1d16', .12)); if (made.who.beard) solid(made.who.beard, head, mats.beard = furOf(C.hair || '#3a261a', .55));
   const eyes = made.who.eyes ? solid(made.who.eyes, head, mats.eyes = eyesOf(C, H)) : null; if (eyes) { eyes.castShadow = false; eyes.position.copy(face.position); }
-  if (C.eyes === 'none') gog.visible = lens.visible = false;
+  const ink = made.ink ? solid(made.ink, head, mats.ink = decal()) : null; if (ink) ink.castShadow = false;
+  if (C.eyes === 'none') { gog.visible = lens.visible = false; made.ink?.userData.show(true, false); }
   if (over && cowled && !hooded) solid(over, head, mats.cowl = gear({ side: THREE.DoubleSide }));
   // The neck as you see it from your own eyes, when the head and collar around it are not drawn.
   const neck_ = new THREE.SphereGeometry(1, 20, 14); neck_.scale(.105 * H, .03 * H, .09 * H); neck_.translate(0, L.torso - .01 * H, .004 * H);
@@ -854,7 +856,7 @@ export function makeRider(o) {
     return out;
   }
   const soles = () => boots.map(b => V(0, 1, 0).transformDirection(b.matrixWorld));
-  const HEAD = [face, lid, gog, ears, tube, ...bare];
+  const HEAD = [face, lid, gog, ears, tube, ...bare, ...(ink ? [ink] : [])];
   /* Lights up one part of the body for the lessons: head, shoulders, arms, core, hips, thighs, knees, ankles, skis. */
   function show(part) {
     const on = { shoulders: ['shoulders'], arms: ['arms'], core: ['core'], hips: ['hips'], knees: ['knees'], ankles: ['shins'] }[part] || [];
@@ -970,8 +972,8 @@ export function makeRider(o) {
   let gone = 0, plainFace = null; const naked = [null, null];
   function strip(lost) {
     if (lost === gone) return; gone = lost; if (!isBoard) [0, 1].forEach(i => packs[i].children.length && kit.forEach(m => { if (m.parent === gearG[i]) m.layers.mask = lost >> i & 1 ? 0 : 1; }));
-    poles.forEach((m, i) => { m.layers.mask = lost >> 2 + i & 1 ? 0 : 1; }); gog.layers.mask = lens.layers.mask = lost & 16 ? 0 : 1;
-    if (bare[0]) { if (lost & 16 && !plainFace) { const h = makeHead(H, { ...C, eyes: true }, soft(C), o.lite); plainFace = solid(h.who.skin, head, bare[0].material); plainFace.userData.who = h.who; if (h.who.hairs) { const f = new THREE.Mesh(h.who.hairs, mats.fine ||= bristleOf()); plainFace.add(f); } h.who.eyes?.dispose(); for (const k of ['lid', 'pads', 'frame', 'lens', 'face', 'tube']) h[k]?.dispose?.(); } if (plainFace) { plainFace.layers.mask = lost & 16 ? 1 : 0; bare[0].layers.mask = lost & 16 ? 0 : 1; if (fine) fine.layers.mask = bare[0].layers.mask; } }
+    poles.forEach((m, i) => { m.layers.mask = lost >> 2 + i & 1 ? 0 : 1; }); gog.layers.mask = lens.layers.mask = lost & 16 ? 0 : 1; ink?.geometry.userData.show(!(lost & 128), !(lost & 16) && C.eyes !== 'none');
+    if (bare[0]) { if (lost & 16 && !plainFace) { const h = makeHead(H, { ...C, eyes: true }, soft(C), o.lite); plainFace = solid(h.who.skin, head, bare[0].material); plainFace.userData.who = h.who; if (h.who.hairs) { const f = new THREE.Mesh(h.who.hairs, mats.fine ||= bristleOf()); plainFace.add(f); } if (h.who.eyes) { const e = new THREE.Mesh(h.who.eyes, mats.eyes ||= eyesOf(C, H)); plainFace.add(e); } for (const k of ['lid', 'pads', 'frame', 'lens', 'face', 'tube', 'ink']) h[k]?.dispose?.(); } if (plainFace) { plainFace.layers.mask = lost & 16 ? 1 : 0; bare[0].layers.mask = lost & 16 ? 0 : 1; for (const m of [fine, eyes]) if (m) m.layers.mask = bare[0].layers.mask; } }
     if (over && C.hat !== 'hood') { lid.layers.mask = lost & 128 ? 0 : 1; if (hatBits) hatBits.layers.mask = lid.layers.mask; }
     [0, 1].forEach(i => { const off = lost >> 5 + i & 1; if (off && !naked[i]) { const m = naked[i] = solid(mitt(H, i ? -1 : 1, { ...C, hands: 'bare' }), hands[i]), was = hands[i].userData.fold, k = m.morphTargetInfluences; m.castShadow = true; if (k) { const on = hands[i].children[0].morphTargetInfluences; if (on) { k[0] = on[0]; k[1] = on[1]; } hands[i].userData.fold = (hook, shut) => { was(hook, shut); k[1] = shut; k[0] = hook * (1 - shut); }; } } if (hands[i].userData.cuff) hands[i].userData.cuff.layers.mask = off ? 0 : 1; hands[i].children.forEach(m => { m.layers.mask = (m === naked[i]) === !!off ? 1 : 0; }); });
   }

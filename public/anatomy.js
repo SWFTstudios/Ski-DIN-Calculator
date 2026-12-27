@@ -35,7 +35,7 @@ export function cutBody(H, g, worn = {}, lite) {
 /* Skin and base layer in one go. `turn` is how far each hand is turned round against its elbow: real forearms twist along their whole length, so the skin does too.
    `elbow` is where the left elbow sits in the resting pose. */
 export function bodyOf(look, { turn, elbow, within }) {
-  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 }), u = { turn, elbow, within, bare: { value: new THREE.Color(look.skin) }, layer: { value: new THREE.Color(look.layer || '#33383f') }, tall: { value: look.H } }, [sl, ss] = STUFF.skin, [kl, ks] = STUFF.nylon;
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 }), u = { turn, elbow, within, bare: { value: new THREE.Color(look.skin) }, layer: { value: new THREE.Color(look.layer || '#33383f') }, tall: { value: look.H }, gaiter: { value: new THREE.Vector4(...new THREE.Color(look.mask || '#1b1e1d').toArray(), !look.base && ['tube', 'skull', 'bandana'].includes(look.face) ? 1 : 0) } }, [sl, ss] = STUFF.skin, [kl, ks] = STUFF.nylon;
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u, { patches: { value: patches() } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec3 wear;uniform vec2 turn;uniform vec2 elbow;varying vec2 vWear;varying vec3 vRest,vFlat;
@@ -45,8 +45,9 @@ vWear=wear.xy;vRest=position;vFlat=normal;float s_=position.x<0.?-1.:1.,roll_=(s
       .replace('#include <begin_vertex>', 'vec3 o_=vec3(s_*elbow.x,elbow.y,0.),transformed=o_+rolled(position-o_,k_,roll_);');
     // Under cloth the body counts as a little further away than it is, so a fold that sinks into it still hides it.
     s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-if(wear.z>0.){ vec4 far_=projectionMatrix*vec4(mvPosition.xyz*(1.+wear.z*.055*tall/length(mvPosition.xyz)),1.);gl_Position.z=far_.z/far_.w*gl_Position.w; }`).replace('#include <common>', '#include <common>\nuniform float tall;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWear;varying vec3 vRest,vFlat;uniform vec3 bare,layer;uniform float tall,within;')
+// So does a neck with a neck tube or bandana over it: when the head turns, the cloth stays on top of the throat.
+float deep_=max(wear.z*.055,gaiter.w*.05*step(wear.x,-.5)*smoothstep(.27,.295,position.y/tall));if(deep_>0.){ vec4 far_=projectionMatrix*vec4(mvPosition.xyz*(1.+deep_*tall/length(mvPosition.xyz)),1.);gl_Position.z=far_.z/far_.w*gl_Position.w; }`).replace('#include <common>', '#include <common>\nuniform float tall;uniform vec4 gaiter;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWear;varying vec3 vRest,vFlat;uniform vec3 bare,layer;uniform vec4 gaiter;uniform float tall,within;')
       .replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\n' + LAY)
       .replace('#include <color_fragment>', `#include <color_fragment>
 if(within>.5&&vWear.x<-.5&&vRest.y>.2*tall)discard;
@@ -54,7 +55,7 @@ float e_=vWear.y,w_=fwidth(e_)+1e-5,skin_=smoothstep(-w_,w_,e_);vec2 ux_,uy_,vx_
 float joint_=smoothstep(.13,.0,abs(vWear.x-1.))*.5; // skin is a little redder over the elbow
 vec3 flesh_=bare*(.86+.18*a_.b/.784)*mix(vec3(1.),vec3(1.03,.9,.86),joint_)*(1.-.35*smoothstep(.007,0.,e_));
 float seam_=smoothstep(w_,0.,abs(e_+.006)-.0004)*.35;vec3 worn_=layer*(.7+.4*b_.b)*(1.-seam_);
-diffuseColor.rgb=mix(worn_,flesh_,skin_);`)
+diffuseColor.rgb=mix(worn_,flesh_,skin_);if(gaiter.w>.5&&vWear.x<-.5&&vRest.y>.262*tall){ skin_=0.;diffuseColor.rgb=gaiter.rgb*(.7+.4*b_.b); } // the neck tube goes on down inside the collar`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.92,.6,skin_);')
       .replace('#include <normal_fragment_maps>', 'normal=press(normal,mix((b_.rg-.502)*.55,(a_.rg-.502)*.3,skin_),mix(vx_,ux_,skin_),mix(vy_,uy_,skin_));')
       // Light goes a little way into skin and comes out red, the same as on the face
