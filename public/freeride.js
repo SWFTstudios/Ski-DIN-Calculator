@@ -337,17 +337,19 @@ function finishButter(p,popping){
   }
   p.pressTime=0;p.loaded=0;p.pivotTurn=p.pivotRate=0;
 }
+// A finished run brakes by itself, unless you may ride on into the village (`onward`, set by world.js). `halt` brakes you to a stop because you asked to step out.
+const stopped=p=>p.done&&(!p.onward||p.halt);
 // Pop held plus the stick: back loads the tail, forward the nose. Once an end is loaded the stick can swing round to the
 // side to turn, and centring it lets the end back down. Someone already tucking when they press pop stays in their tuck
 // until they let the stick go, so a crouch before a jump never turns into a nose press.
 function stance(p,dt){
-  const on=p.low&&p.held&&p.surface!=='air'&&!p.foot&&!p.fix&&!p.down&&!p.done;
+  const on=p.low&&p.held&&p.surface!=='air'&&!p.foot&&!p.fix&&!p.down&&!stopped(p);
   p.crouch=follow(p.crouch,on?1:0,on?7:9,dt);
   if(on)p.lowTime+=dt;
   if(p.gas<.25)p.noseReady=true;
   const size=Math.min(1,Math.hypot(p.move,p.gas)), was=p.way;
   // Landing with the stick a little forward or back carries on into a press, with no need to hold pop.
-  const manual=p.manual&&p.surface==='snow'&&!p.foot&&!p.fix&&!p.down&&!p.done;
+  const manual=p.manual&&p.surface==='snow'&&!p.foot&&!p.fix&&!p.down&&!stopped(p);
   if(!on&&!manual||p.windup||p.v<1.2)p.way=0;
   else if(!p.way){if(p.gas<-.35||p.gas>.35&&p.noseReady)p.way=Math.sign(p.gas);}
   else if(size<.22)p.way=0;
@@ -449,7 +451,7 @@ function railButter(p,turn){
 }
 function pressure(p,dt){
   const input=p.combo||p.padPressure||p.pressure||(p.rail&&Math.abs(p.gas)>.35?p.gas:0);
-  const target=p.foot||p.fix||p.down||p.done||p.surface==='air'?0:input*clamp((p.v-1)/2,0,1);
+  const target=p.foot||p.fix||p.down||stopped(p)||p.surface==='air'?0:input*clamp((p.v-1)/2,0,1);
   // A damped transfer from boot pressure to the loaded edge.
   p.pressV+=dt*(165*(target-p.press)-21*p.pressV);
   p.press=clamp(p.press+dt*p.pressV,-1,1);
@@ -457,7 +459,7 @@ function pressure(p,dt){
   p.sitBack=follow(p.sitBack,target<-.2&&p.press<-.3?clamp((-p.gas-.5)/.45,0,1):0,target<0?6:12,dt);
   if(p.surface==='air')return;
   // While an end is loaded the stick moves your weight and never brakes. Still back when the press is over, it gets a moment before it does.
-  if(!p.done&&(Math.abs(target)>.2||Math.abs(p.press)>.3||Math.abs(p.pivotTurn)>.05)&&p.gas<=-.25){p.gasReady=false;p.gasWait=0;}
+  if(!stopped(p)&&(Math.abs(target)>.2||Math.abs(p.press)>.3||Math.abs(p.pivotTurn)>.05)&&p.gas<=-.25){p.gasReady=false;p.gasWait=0;}
   if(p.rail){
     if(Math.abs(p.press)>.64){
       p.pressTime+=dt;
@@ -1339,7 +1341,7 @@ function tick(p,course,dt,board,poles){
   p.sway+=dt*(2.8+p.v*.15);
   if(Math.abs(p.gas)<.25){p.gasReady=p.flipReady=true;if(air&&!p.style)p.dipFree=true;if(p.airTime>.2)p.laid=0;}
   if(Math.abs(p.move)<.2)p.spinReady=true;
-  if(p.done&&!air){p.move*=.98;p.gas=Math.min(p.gas,p.v>QUICK||p.stopping==='hockey'?-1:-.55);p.gasReady=true;}
+  if(stopped(p)&&!air){p.move*=.98;p.gas=Math.min(p.gas,p.v>QUICK||p.stopping==='hockey'?-1:-.55);p.gasReady=true;}
   const gas=p.way?0:p.gas; // a stick loading an end is not a tuck or a brake
   const drive=Math.max(0,gas), tuck=Math.min(1,drive*clamp((p.v-5)/4,0,1)+.6*p.crouch);
   if(!p.done&&(p.going||drive>.05)){p.going=true;p.time+=dt;}
@@ -1483,6 +1485,8 @@ function tick(p,course,dt,board,poles){
     const room=course.open?p.x:course.room(p.s,p.x,was,p.y);
     if(room!==p.x){if((p.x-room)*p.turn>0)p.turn*=p.own?.985:.92;p.x=room;p.v*=1-dt*.8;}
     if(p.s>course.length){p.s=course.length;p.v=0;}
+    // Riding on past the finish: the snow gets heavy before the end of the village, so you glide to a stop instead of hitting an edge.
+    if(p.onward&&p.done&&!course.open&&cs>0){const left=Math.min(course.length,course.finish+84)-p.s;p.v=Math.min(p.v,Math.sqrt(Math.max(0,2*3.2*(left-1))/cs));}
     if(course.open)hem(p,course,dt);
     if(course.block&&crash(p,course))return;
     const h=course.height(p.s,p.x), g2=(h-course.height(p.s-.15*cs,p.x-.15*sn))/.15, c2=1/Math.hypot(1,g2), vy=p.v*c2*g2, a=(vy-p.vy)/dt;
@@ -1668,7 +1672,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   else for(let left=gone/(2.8+p.v*.15);left>1e-6;left-=1/120){const dt=Math.min(left,1/120);m.rolling+=(ROLL*ROLL*(p.edge+edgeOf(p)-m.roll)-2*ROLL*m.rolling)*dt;m.roll+=m.rolling*dt;}
   p.roll=m.roll;
   const air=p.surface==='air', rail=!!p.rail, board=r.board, side=r.o.goofy?-1:1;
-  const drive=board||air||rail||p.done||p.tumble||Math.abs(p.press)>.25?0:Math.max(0,p.gas);
+  const drive=board||air||rail||stopped(p)||p.tumble||Math.abs(p.press)>.25?0:Math.max(0,p.gas);
   const push=clamp(effort(drive)*1.5,0,1)*clamp(reachable(p.v)*2.5,0,1), skate=push*(sticks?clamp((8-p.v)/2,0,1):1);
   const beat=Math.sin(p.phase), beatAt=POLE.stroke(p.phase), haul=sticks?push*POLE.crunch(beatAt):0, high=sticks?push*POLE.tall(beatAt):0, carried=skate*POLE.over(beatAt), breath=.018*Math.sin(p.sway);
   const tuck=air||rail?0:Math.max(0,p.gas)*clamp((p.v-5)/4,0,1)*(1-push), lean=rail?0:m.roll*LEAN*.92*taller(p)*(air&&!p.pipe?AWAY(p):1), sit=p.down>0&&!p.tumble?Math.sin(Math.min(1,p.down*1.4)*pi/2):0;
@@ -1706,7 +1710,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   if(gone>0){const speed=clamp((m.roll-m.edge)/gone*2.8,-3,3);m.to+=(speed-m.to)*Math.min(1,gone*3);m.edge=m.roll;m.sway=p.sway;}
   const touch=sticks&&!board&&!air&&!rail&&back<.5&&!tuck?clamp(Math.abs(m.to)-.35,0,1)*Math.exp(-(((m.roll+Math.sign(m.to)*.12)/.3)**2))*clamp((p.v-3)/3,0,1):0;
   // Uphill or in deep snow there is no glide to push into, so you march: one ski lifted and set down ahead of the other, with the opposite pole.
-  const slow=clamp((2.6-p.v)/1.2,0,1), stuck=air||rail||p.done?0:slow*clamp(Math.max((p.grade-.03)*9,(p.soft-.45)*2.6),0,1), press_=push||board&&effort(Math.max(0,p.gas))*reachable(p.v)*(air||rail||p.done||Math.abs(p.press)>.25||p.low?0:1);
+  const slow=clamp((2.6-p.v)/1.2,0,1), stuck=air||rail||stopped(p)?0:slow*clamp(Math.max((p.grade-.03)*9,(p.soft-.45)*2.6),0,1), press_=push||board&&effort(Math.max(0,p.gas))*reachable(p.v)*(air||rail||stopped(p)||Math.abs(p.press)>.25||p.low?0:1);
   const march=board?0:press_*stuck*(1-back);
   const pose={
     crouch:p.flex+breath+.2*sit+.2*haul-.26*high, arms:p.arm+breath+.03*drift+(rail?.5*Math.abs(p.tip):0)+.4*sit-.4*tight,wide:rail?1:.42-.1*skate+wedge*1.5,
