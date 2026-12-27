@@ -46,6 +46,8 @@ TOPS={ # chest and hem: half width and half depth. sleeve: radius at the shoulde
  'hoodup':dict(hem=-.085,chest=(.127,.09),skirt=(.146,.112),sleeve=(.051,.048,.046,.036),slack=(.008,.022),hood=True,neck='hood',draw=.74,cuff=.82,bend=9e-7,iron=9,pad=.018),
  'puffer':dict(hem=-.07,chest=(.134,.1),skirt=(.15,.118),sleeve=(.057,.055,.052,.039),slack=(.0,.01),hood=False,neck='collar',zip=True,draw=.8,cuff=.82,bend=1e-6,iron=12,pad=.05,tall=1.12,thick=1.25),
  'shirt': dict(hem=-.1,chest=(.127,.09),skirt=(.152,.116),sleeve=(.049,.046,.044,.037),slack=(.008,.02),hood=False,neck='leaf',draw=1.,cuff=.88,bend=1.2e-6,iron=6,pad=.012),
+ 'vest':  dict(hem=-.075,chest=(.139,.105),skirt=(.154,.122),sleeve=(.058,.055,.055,.05),slack=(.0,.01),hood=False,neck='collar',zip=True,hole=-.03,draw=.86,cuff=1.,bend=1e-6,iron=12,pad=.06,tall=.8,thick=1.2,puff=.9),
+ 'workvest':dict(hem=-.095,chest=(.137,.102),skirt=(.155,.121),sleeve=(.056,.055,.055,.05),slack=(.004,.012),hood=False,neck='collar',zip=True,hole=-.04,draw=.97,cuff=1.,bend=9e-7,iron=8,pad=.03,tall=.62,thick=.8),
  'tee':   dict(hem=-.095,chest=(.122,.086),skirt=(.151,.115),sleeve=(.05,.052,.05,.05),slack=(.008,.02),hood=False,neck='crew',ends=.62,draw=1.,cuff=1.,bend=2e-6,iron=5,pad=.008)}
 # A stand-up collar, zipped to the chin: a padded tube leaning a little forward, higher at the back.
 def stand(x,y,z,P):
@@ -96,6 +98,7 @@ def top_field(P):
 def keep_pants(P,v): x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]; return (y<.062)&~((shin.on(x,y)>P['long'])&(y<-.3))
 def keep_top(P,v):
     x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]; k=(y>P['hem'])&~((upper.on(x,y)>P['ends'])&(np.abs((x-upper.x)*upper.dy-(y-upper.y)*upper.dx)<.085)&(x>.14)&(y>.02) if 'ends' in P else (fore.on(x,y)>1.0)&(x>.2))
+    if 'hole' in P: k=(y>P['hem'])&~((upper.on(x,y)>P['hole'])&(np.abs((x-upper.x)*upper.dy-(y-upper.y)*upper.dx)<.074)&(x>.075))&~(x>.2)   # the armhole of a vest
     if P['hood']:
         h,e=hooded(x,y,z,P); return k&~((e>-.006)&(h<-.0075)&(y>TOR-.03))   # the face window, with the hem turned in
     return k&~inside(v,P)
