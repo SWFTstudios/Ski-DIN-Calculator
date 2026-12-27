@@ -96,7 +96,7 @@ export function makeCalls(app){
       const [w,t,panel]=b.lines[i], end=i===b.lines.length-1, pick=Array.isArray(t);
       if(panel&&panel!==shown)draw(shown=panel);
       root.classList.toggle('card',w==='card');root.classList.toggle('told',!w);
-      name.textContent=PEOPLE[w]?who(w)+(call||w==='home'?', on the phone':''):'';words.textContent=pick?'':t;line.dataset.who=w;
+      name.textContent=PEOPLE[w]?who(w)+(w!=='you'&&(call||w==='home')?', on the phone':''):'';words.textContent=pick?'':t;line.dataset.who=w;
       speak(PEOPLE[w]&&!pick?w:'',t);
       on.hidden=pick;picks.hidden=!pick;picks.innerHTML=pick?t.map((x,k)=>`<button data-pick="${k}">${esc(x)}</button>`).join(''):'';if(pick)picks.firstChild.focus({preventScroll:true});else if(picks.contains(document.activeElement)||document.activeElement===document.body)on.focus({preventScroll:true});
       on.textContent=end?b.next||(call?'Hang up':'Ride on'):'Next';
