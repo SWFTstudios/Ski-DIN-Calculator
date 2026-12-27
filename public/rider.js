@@ -491,6 +491,12 @@ export function makeRider(o) {
     }
     return dir;
   }
+  // A hand on the edge of a ski holds its pole too: the pole leaves on that side of the ski, never through it.
+  function clearOfSki(from, dir) {
+    for (const b of boots) { gripQ.copy(b.quaternion).invert(); gripA.copy(from).sub(b.position).applyQuaternion(gripQ); const near_ = ease(clamp((.16 - Math.abs(gripA.y)) / .06)) * ease(clamp((.2 - Math.abs(gripA.x)) / .06)); if (!near_ || Math.abs(gripA.z) > half + .05) continue;
+      const away = gripA.x < 0 ? -1 : 1; gripB.copy(dir).applyQuaternion(gripQ); const need = .42 - away * gripB.x; if (need <= 0) continue; gripB.x += away * need * near_; dir.copy(gripB.normalize()).applyQuaternion(b.quaternion); }
+    return dir;
+  }
   /* Nobody's arm goes through their own legs or ribs. Once the legs are where they are going, the forearm is moved off whatever it has sunk into:
      the hand goes round the outside, and the elbow swings out of the way. A hand can still rest on a knee. `free` is 1 for a hand that can move and
      0 for one that holds something, whose elbow does it all. Every pose goes through this. `to` is moved, and the elbow comes back. */
@@ -540,7 +546,7 @@ export function makeRider(o) {
   const gripped = [0, 1].map(() => ({ dir: null, turn: new THREE.Quaternion() }));
   const swung = (had, dir, most, s) => { const far = had.angleTo(dir); if (far > most) { gripD.crossVectors(had, dir); if (gripD.lengthSq() < 1e-8) gripD.set(s, 0, 0); dir.copy(had).applyAxisAngle(gripD.normalize(), most); } return dir; };
   // Turning the hand moves the pole a little, and it may have been held back on its way round: once more off the legs, still without a jump.
-  const lastly = (i, dir, len, s, dt) => { const had = gripped[i]; if (!(p_.push && driven[i] > .5)) clearOfLegs(fist(i), dir, len, s, .62); if (dt > 0) { if (had.drawn) swung(had.drawn, dir, 20 * dt, s); (had.drawn ||= V()).copy(dir); } return tipOut.copy(dir).multiplyScalar(len).add(fist(i)); };
+  const lastly = (i, dir, len, s, dt) => { const had = gripped[i]; if (!(p_.push && driven[i] > .5)) clearOfLegs(fist(i), dir, len, s, .62); if (letGo[i] < .5) clearOfSki(fist(i), dir); if (dt > 0) { if (had.drawn) swung(had.drawn, dir, 20 * dt, s); (had.drawn ||= V()).copy(dir); } return tipOut.copy(dir).multiplyScalar(len).add(fist(i)); };
   function grip(i, tip, loose, dt = 0) {
     const s = i ? -1 : 1, len = H * .66, hand = hands[i], had = gripped[i], dir = swingA.subVectors(tip, fist(i)).normalize(), arm0 = gripR.copy(hand.quaternion); 
     if (!p_.push && loose) { dir.x = s * Math.max(-.12, s * dir.x); dir.z = Math.min(.3, dir.z); } if (!p_.push || !loose) { clearOfLegs(fist(i), dir.normalize(), len, s); }
