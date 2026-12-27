@@ -142,8 +142,10 @@ export const MOVES=[
   ...both(s=>[
     hit('takeoffs',s,'Straight pop','Bend on the way up, stand tall right at the lip.',{key:'pop',size:'mid',lead:1.3,tail:.7}),
     hit('takeoffs',s,'Rolling off','No pop at all: the legs let the lip pass under them.',{key:'roll-off',size:'mid',lead:1.3,pops:false}),
-    hit('takeoffs',s,'Winding up for a 1080','Shoulders wound up and the spin thrown off the lip.',{key:'wind-up',lead:1.6,turn:1080,load:.7,wind:(p,left)=>{p.move=left<.3?1:0;}}),
-    hit('takeoffs',s,'Carving into the jump','Set an edge one way, roll to the other and leave the lip still turning.',{key:'carved-takeoff',lead:2.1,turn:360,start:{x:.9},wind:(p,left)=>{const to=left>2.2?0:left>1.15?-.2:.24;p.move=left<.1?1:clamp((to-p.turn)*4-p.rate*.5,-.7,.7);}}),
+    hit('takeoffs',s,'Winding up for a 1080','Shoulders wound up and the spin thrown off the lip.',{key:'wind-up',lead:1.6,turn:1080,load:.7,wind:(p,left)=>{p.move=left<.75?1:0;}}),
+    ...(s==='board'?[hit('takeoffs',s,'Backside 720 off the toe edge','Knees over the toes and hands in front of the chest, the edge holding right to the lip.',{key:'toe-takeoff',lead:1.6,turn:-720,load:.8,wind:(p,left)=>{p.move=left<.75?-1:0;}}),
+    hit('takeoffs',s,'Frontside 720 off the heel edge','Sat behind the heels, back arm wound far behind, then both arms thrown open.',{key:'heel-takeoff',lead:1.6,turn:720,load:.8,wind:(p,left)=>{p.move=left<.75?1:0;}})]:[]),
+    hit('takeoffs',s,'Carving into the jump','Set an edge one way, roll to the other and leave the lip still turning.',{key:'carved-takeoff',lead:2.1,turn:360,start:{x:.9},wind:(p,left)=>{const to=left>2.2?0:left>1.15?-.2:.24;p.move=left<.7?1:clamp((to-p.turn)*4-p.rate*.5,-.7,.7);}}),
     snow(s,s==='ski'?'Pop off the flat':'Ollie','A pop with nothing but your own legs.',{group:'takeoffs',key:'ollie',deg:7,v:9,secs:2.2,act:(p,t,c,mem)=>{if(t>.2)once(mem,'low',()=>loadPad(p,0,0,c));if(t>.75)once(mem,'up',()=>release(p,c));}})
   ]),
 
