@@ -181,7 +181,7 @@ const CLIP={beginner:3.6,intermediate:3,advanced:2.5}; // m/s into the steel
 function clip(p,course,f,side,front){
   if(!p.own||p.missed===f&&p.save>0||p.din>50||p.slip||p.slipOff||p.straddle||p.tumble||p.foot||p.done)return false;
   const off=askew(f,p), into=p.v*(front?Math.cos(off):Math.max(0,-side*Math.sin(off)))/(course.cushion||1); // made-up mountains are kinder
-  if(into<(CLIP[p.level]||2.5))return false;
+  if(into<(CLIP[p.level]||2.5)||f.giant&&course.railY(f,f.s+clamp(along(f,p),f.on,f.off))-course.height(p.s,p.x)<.6)return false; // skis glance off the ends of giant rails, which lie across the trails half in the snow
   const came=motionOf(p,course);came.tripped=.12;
   const v=p.v, air=p.surface==='air';p.missed=f;if(!fall(p,Math.max(v,7.2),into*.8,front?Math.sign(beside(f,p))||1:side,course,came)){wobble(p,.8,side);p.v*=.6;return false;}
   if(!air)finishButter(p,true);
