@@ -50,7 +50,7 @@ export function makeAspens(list, parent, cast = true) {
    you come back. */
 const TILE = 12, STEP = 1.2;
 export function sprouts(course, a, b) { // everything that grows in one square: {s, x, k, pick}
-  const out = []; if (course.decor?.indoor || course.city) return out;
+  const out = []; if (course.decor?.indoor || course.city || course.street) return out;
   for (let i = 0; i < TILE / STEP; i++) for (let j = 0; j < TILE / STEP; j++) {
     const p = a * TILE / STEP + i, q = b * TILE / STEP + j, s = (p + roll(p, q)) * STEP, x = (q + roll(q + 31, p)) * STEP, r = roll(p + 11, q + 5); if (s < 4 || s > course.length) continue;
     const patch = soft(s / 7 + 40, x / 7 + 90) * .65 + soft(s / 23, x / 23 + 11) * .35; if (patch < .47) continue; // it grows in patches, bare snow between them

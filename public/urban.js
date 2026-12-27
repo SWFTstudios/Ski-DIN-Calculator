@@ -45,6 +45,18 @@ export const SHAPES={
   barrier:(name,s,x,{long=6}={},colour='#b9b7b0')=>[bar(name,s,x,colour,[['down',long]],{h:.81,w:.3,box:true,solid:true,ramp:3.4,look:'barrier'})],
   table:(name,s,x,{n=2}={},colour=WOOD)=>[bar(name,s,x,colour,[['down',n*2.1]],{h:.72,w:.76,box:true,ramp:3,look:'table'})],
   bin:(name,s,x,{long=2}={},colour=GREEN)=>[bar(name,s,x,colour,[['down',long]],{h:1.15,w:1.3,box:true,ramp:4.6,look:'bin'})],
+  /* Our own inventions, drawn in signatures.js. A subway train buried to its windows, with a ramp up to the roof. */
+  train:(name,s,x,{long=15,h=1.5,w=2.5}={},colour='#b9c1ca')=>[bar(name,s,x,colour,[['down',long]],{h,w,box:true,solid:true,ramp:7,look:'train'})],
+  // Taxis bumper to bumper: over the boot, the roof and the bonnet of each.
+  cabs:(name,s,x,{n=3,h=.66,rise=.34,w=1.7}={},colour='#f2b61d')=>[bar(name,s,x,colour,Array.from({length:n},(_,i)=>[[0,0],[.5,0],[1.35,1],[2.75,1],[3.6,0],[4.6,0]].slice(i?1:0).map(([d,k])=>[i*4.6+d,h+k*rise])).flat(),{h,w,box:true,solid:true,ramp:3.6,look:'cabs',cars:n})],
+  // A sea serpent swimming down the street: its back rises and dips and swings from side to side.
+  serpent:(name,s,x,{long=16,h=.42,rise=.42,by=9}={},colour=GREEN)=>[bar(name,s,x,colour,Array.from({length:33},(_,i)=>[long*i/32,h+rise*Math.sin(2*Math.PI*i/32)**2]),{h,w:.42,tube:true,look:'serpent',curve:[[long*.04,0],[long*.23,by],[long*.23,-by],[long*.23,-by],[long*.23,by],[long*.04,0]]})],
+  // One ski, twelve metres long, tip in the air.
+  bigski:(name,s,x,{long=12,h=.38,kick=.7,w=1}={},colour=BLUE)=>[bar(name,s,x,colour,[[0,h],[long-3,h],[long-1.8,h+kick*.16],[long-.8,h+kick*.52],[long,h+kick]],{h,w,box:true,look:'bigski'})],
+  piano:(name,s,x,{long=9.6,h=.36,w=2}={},colour='#121417')=>[bar(name,s,x,colour,[['down',long]],{...block,h,w,look:'piano'})],
+  record:(name,s,x,{long=4.6,h=.3,w=4.6}={},colour=PINK)=>[bar(name,s,x,colour,[['down',long]],{...block,h,w,look:'record'})],
+  // A steel beam that hangs on a crane, off the ground from end to end.
+  beam:(name,s,x,{long=14,h=.85,w=.4}={},colour=YELLOW)=>[bar(name,s,x,colour,[[0,h],[long*.35,h+.12],[long*.65,h+.12],[long,h]],{h,w,box:true,look:'beam'})],
   // A wall ride. `side` 1 stands on your left, -1 on your right, `close` is how far it turns in towards you, in degrees.
   wallride:(name,s,x,{long=7,h=3.2,lean=76,close=25,side=1,back=true}={},colour=BLUE)=>[{kind:'wall',name,s,x,long,h,lean,close,side,colour,back}],
   // A shipping container with a wall ride against it.

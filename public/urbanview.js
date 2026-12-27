@@ -1,6 +1,7 @@
 /* What the shapes in urban.js look like, and everything that stands along a street event. Painted plywood on scaffolding, containers, concrete barriers,
    tables, bins, lights, loudspeakers. All of it is drawn by code, and nothing on it is a real brand. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
+import { drawSignature } from './signatures.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), mix = (a, b, t) => a + (b - a) * t;
 const mats = new Map(), paint = (color, o = {}) => { const k = color + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new THREE.MeshPhongMaterial({ color, shininess: 10, specular: '#20262e', ...o })); return mats.get(k); };
 const steel = () => paint('#9aa4b2', { shininess: 70, specular: '#8a96a8' }), dark = () => paint('#1b1f25'), wood = () => paint('#b98a54'), white = () => paint('#eef3fb');
@@ -69,7 +70,7 @@ export function drawLook(f, at, top, floor, parent) {
     box(f.w, .9, l, m, at(mid, 0, y - .53), parent).rotation.x = tip; box(f.w + .08, .07, l + .06, dark(), at(mid, 0, y - .035), parent).rotation.x = tip;
     for (const s of [-1, 1]) { for (const d of [-.3, 0, .3]) box(.05, .8, .09, m, at(mid + d * l, s * (f.w / 2 + .02), y - .55), parent); for (const d of [f.on + .2, f.off - .2]) { const w = put(new THREE.CylinderGeometry(.12, .12, .08, 10).rotateZ(Math.PI / 2), dark(), parent); w.position.copy(at(d, s * (f.w / 2 - .12), top(d) - 1.04)); } pole(at(f.on, s * f.w / 2, top(f.on)), at(f.off, s * f.w / 2, top(f.off)), .02, steel(), parent); } return true;
   }
-  return false;
+  return drawSignature(f, at, top, floor, parent);
 }
 let ribs = null; const skins = {};
 const corrugated = () => ribs ||= canvas(256, 64, (x, w, h) => { for (let i = 0; i < 8; i++) { const g = x.createLinearGradient(i * 32, 0, i * 32 + 32, 0); g.addColorStop(0, '#8a8a8a'); g.addColorStop(.25, '#ffffff'); g.addColorStop(.5, '#ffffff'); g.addColorStop(.75, '#9a9a9a'); g.addColorStop(1, '#8a8a8a'); x.fillStyle = g; x.fillRect(i * 32, 0, 32, h); } });

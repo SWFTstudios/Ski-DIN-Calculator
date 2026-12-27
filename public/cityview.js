@@ -44,6 +44,8 @@ const shops = () => canvas(2048, 512, (x, w, h) => SHOPS.forEach(([name, back], 
   x.fillStyle = '#23272d'; x.fillRect(X + 180, Y + 76, 7, 150); x.fillStyle = back; x.fillRect(X, Y, 512, 60); x.fillStyle = '#fff6e4'; x.font = '700 40px Saira, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, X + 256, Y + 33);
 }));
 
+/* `plan` is what stands where: PLAN for Foundry Hill. A street somebody built themselves has only its houses, shops and lamps, and is `packed`: no parked cars,
+   because the crowd stands there. */
 export function makeCity({ course, all, M, R, board, dark, plan = PLAN }) {
   const own = new THREE.Group(), at = s => course.base(s), END = plan.finish + 84, low = (a, b) => Math.min(at(a), at(b)), pics = []; all.add(own);
   const add = (g, m, cast = true) => { const x = new THREE.Mesh(g, m); x.castShadow = cast; x.receiveShadow = true; own.add(x); return x; };
@@ -86,14 +88,14 @@ export function makeCity({ course, all, M, R, board, dark, plan = PLAN }) {
   many(new THREE.BoxGeometry(1, .06, TREAD), M('#cfd4da', { shininess: 6 }), tread, (o, [z, y, w]) => { o.position.set(mid, y, z); o.scale.x = w; }, false);
 
   /* the walls that hold up the way round each drop, with a stone cap */
-  const wall = course.city.wall, caps = [];
+  const wall = course.city?.wall, caps = [];
   for (const w of plan.ways) { const up = [], cap = []; for (let s = w.s; s < w.s + 60; s += .5) { const h = wall(s); if (h < .04 && s > w.s + 2) break; const y = at(s); up.push([[WAY + .02, y + h, s], [WAY + .02, y - .4, s]]); if (h > .15) cap.push([[WAY - .2, y + h + .06, s], [WAY + .1, y + h + .06, s]]); } if (up.length > 1) strip(up, concrete); if (cap.length > 1) { strip(cap, grit); strip(cap.map(([, b]) => [b, [b[0], b[1] - .16, b[2]]]), grit); } caps.push(cap); }
   /* the loading dock: its face, rubber bumpers and a striped edge */
   for (const b of plan.blocks) { const w = FRONT - b.from, x = (FRONT + b.from) / 2, h = b.y - b.low; add(block(w, h, .3, x, b.low + h / 2 - .03, b.s + .06), concrete);
     const map = canvas(256, 16, (c, W, H) => { c.fillStyle = '#e0aa1c'; c.fillRect(0, 0, W, H); c.fillStyle = '#1d2024'; for (let i = -1; i < 8; i++) { c.beginPath(); c.moveTo(i * 32, H); c.lineTo(i * 32 + 16, H); c.lineTo(i * 32 + 32, 0); c.lineTo(i * 32 + 16, 0); c.fill(); } }, true); map.repeat.x = w / 3; pics.push(map); add(block(w, .16, .03, x, b.y - .1, b.s + .23), new THREE.MeshPhongMaterial({ map }), false);
     add(weld([0, 4, 8, 12, 16].map(i => block(.3, .6, .16, b.from + 2.4 + i, b.y - .6, b.s + .3))), iron); }
   /* the car park: a height bar over its ramp */
-  { const g = plan.spots.find(o => o.name === 'Garage Ramp'), y = at(g.to - 1), z = g.to - 1; add(weld([block(.4, 6.4, .4, -HALF, y + 3.1, z), block(.4, 6.4, .4, HALF, y + 3.1, z), block(HALF * 2 + .4, .9, .5, 0, y + 6, z)]), M('#d8a21b')); const b = board('CAR PARK', 6, .8, '#1c2126', '#ffffff'); b.position.set(0, y + 6, z - .28); b.rotation.y = Math.PI; own.add(b); }
+  for (const g of plan.spots.filter(o => o.name === 'Garage Ramp')) { const y = at(g.to - 1), z = g.to - 1; add(weld([block(.4, 6.4, .4, -HALF, y + 3.1, z), block(.4, 6.4, .4, HALF, y + 3.1, z), block(HALF * 2 + .4, .9, .5, 0, y + 6, z)]), M('#d8a21b')); const b = board('CAR PARK', 6, .8, '#1c2126', '#ffffff'); b.position.set(0, y + 6, z - .28); b.rotation.y = Math.PI; own.add(b); }
 
   /* crossings: a wet black road through the snow, its white stripes and traffic lights */
   const road = M('#565b64', { shininess: 70, specular: '#7a8594' }), marks = [], posts = [];
