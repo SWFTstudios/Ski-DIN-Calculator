@@ -179,8 +179,7 @@ export function makeMarks(){
     if(board){const e=feet[0].edge, on=Math.abs(e)>.2, along=V().subVectors(f[0].at,f[1].at), mid=V().addVectors(f[0].at,f[1].at).multiplyScalar(.5);along.normalize();edges[1].visible=false;edges[0].visible=on;
       if(on){mid.addScaledVector(f[0].ahead,Math.sign(e)*.135).addScaledVector(f[0].up,-.02);line(edges[0],mid.clone().addScaledVector(along,-.62),mid.clone().addScaledVector(along,.62),.013);}
     }else f.forEach((o,i)=>{const e=feet[i].edge*(i?-1:1), m=edges[i], on=Math.abs(e)>.3&&feet[i].share>.12;m.visible=on;if(on){const c=o.at.clone().addScaledVector(o.right,Math.sign(e)*.05);line(m,c.clone().addScaledVector(o.ahead,-.72),c.clone().addScaledVector(o.ahead,.82),.011);}});
-    this.tags=[{key:'eyes',at:near},{key:'shoulders',at:j[3].clone().addScaledVector(V().subVectors(j[3],j[2]),.55)}];
-  },tags:[]};
+  }};
 }
 /* Where the eyes go, in the world. `o` is lookAt() from trickcoach.js: a spot on the snow, or over a shoulder until the landing comes round. */
 export function spotOf(show,o){

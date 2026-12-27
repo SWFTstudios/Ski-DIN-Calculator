@@ -11,11 +11,12 @@ body.teaching #stage{background:#131b1f}
 .tSeg button{border-radius:0;margin-left:-1px;padding-inline:9px}.tSeg button:first-child{border-radius:10px 0 0 10px}.tSeg button:last-child{border-radius:0 10px 10px 0}
 #tEnd{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 8px;background:linear-gradient(#131b1f00,#131b1fd9 34%)}
 #tDo{margin:0 0 4px;font-size:15px;line-height:1.35;display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;text-shadow:0 1px 3px #000a}
-#tDo b{font-size:12px;letter-spacing:.04em;color:#ceff29;grid-column:1}#tDo span{grid-column:1}#tDo :is(small,.stickCue,kbd){color:#f3f2ec}#tDo small{display:none}#tDo kbd{color:#14181b}#tDo i{grid-area:1/2/3/3;font-style:normal;display:flex;gap:5px;align-items:center}
+#tDo b{font-size:12px;letter-spacing:.04em;color:#ceff29;grid-column:1}#tDo span{grid-column:1}#tDo :is(small,.stickCue){color:#f3f2ec}#tDo small{display:none}#tDo kbd{color:#14181b}#tDo i{grid-area:1/2/3/3;font-style:normal;display:flex;gap:5px;align-items:center}
 #tTime{position:relative;height:30px}#tTime input{width:100%;height:30px;margin:0;accent-color:#ceff29;position:relative}
 #tTicks{position:absolute;inset:0 8px}#tTicks i{position:absolute;top:3px;width:2px;height:24px;margin-left:-1px;background:#ffffff66;border-radius:1px}
 .tRow{display:flex;gap:6px}.tRow button{flex:1;display:grid;place-items:center;padding:4px}.tRow svg{width:22px;height:22px}
-#tTags span{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:650;padding:4px 9px;border-radius:8px;background:#131b1fe0;border-left:4px solid #59d3ff}
+#tTags{position:absolute;top:calc(60px + env(safe-area-inset-top,0px));left:8px;right:8px;display:flex;flex-wrap:wrap;gap:4px 6px}
+#tTags span{white-space:nowrap;font-size:13px;font-weight:650;padding:4px 9px;border-radius:8px;background:#131b1fe0;border-left:4px solid #59d3ff}
 #tTags [data-k=shoulders]{border-color:#f3f2ec}
 #tEye,.eyeAim{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
 :is(#tEye,.eyeAim) i{position:absolute;width:46px;height:46px;left:-23px;top:-23px;border:4px solid #59d3ff;border-radius:50%;box-shadow:0 0 0 2px #0b1d2a99,inset 0 0 0 2px #0b1d2a99}
@@ -48,5 +49,5 @@ body.teaching #stage{background:#131b1f}
 #tJoints dt{display:flex;justify-content:space-between;gap:12px;font-weight:650;color:var(--ink)}#tJoints output{font-variant-numeric:tabular-nums;white-space:nowrap}
 #tJoints dd{margin:3px 0 0;text-align:left;font-weight:400;line-height:1.4;color:var(--soft)}
 @media(max-width:380px){.tSeg button{padding-inline:7px;font-size:14px}}
-@media(min-width:900px){#tTop{top:86px;left:20px;right:20px}#tTop [data-back]{display:none}.tSeg{justify-content:flex-start}#tEnd{padding:40px 8% 14px}.tSteps{margin-inline:-28px;padding-inline:28px;flex-wrap:wrap}}
+@media(min-width:900px){#tTop{top:86px;left:20px;right:20px}#tTags{top:140px;left:20px}#tTop [data-back]{display:none}.tSeg{justify-content:flex-start}#tEnd{padding:40px 8% 14px}.tSteps{margin-inline:-28px;padding-inline:28px;flex-wrap:wrap}}
 @media(orientation:landscape) and (max-height:520px) and (max-width:899px){#tEnd{padding-top:12px}#tDo b{display:none}}

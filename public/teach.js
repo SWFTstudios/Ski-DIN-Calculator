@@ -89,19 +89,17 @@ export function makeTeach({world,school,calm=false}){
     if(goggles){if(cut)seen=newEyes();throughGoggles(show,seen,cut?.5:Math.max(0,t-before),calm);(lens||=makeLens(gl))(scene,cam,0,[],dt,cut,{o:show.look,me:show.r,every:1,moving:playing,wet:null});placeEye($('tEye'),cam,aim,lookAt(c,t).target,w,h,.33);}
     else{
       fromOutside(show);$('tEye').hidden=true;const tall=cam.aspect<1;cam.updateProjectionMatrix();frame(show,yaw,tilt,farOf(L.move)*(tall?1.45:1.05)*zoom,tall?.12:.1);cam.updateMatrixWorld();
-      marks.update(show,aim,soles(weightAt(c,t),tilts(show)),cam);gl.render(scene,cam);tags(w,h,lookAt(c,t).target);
+      marks.update(show,aim,soles(weightAt(c,t),tilts(show)),cam);gl.render(scene,cam);tags(lookAt(c,t).target);
     }
     $('tTags').hidden=goggles;[gl.toneMapping,gl.toneMappingExposure,gl.shadowMap.enabled]=old;cut=false;
     if(document.activeElement!==time||playing)time.value=1000*t/c.end;
     const at=stepAt(c,t);if(step<0&&at!==was){was=at;words();}
     const now=performance.now();if(now-told>120){told=now;numbers();}
   }
-  const v3=new THREE.Vector3();
-  function tags(w,h,eyes){
-    const twist=Math.round(show.r.touch.body?.shoulders||0), text={eyes:'Eyes: '+eyes[0].toLowerCase()+eyes.slice(1),shoulders:Math.abs(twist)<5?'Shoulders square to hips':`Shoulders ${Math.abs(twist)}° ${twist>0?'left':'right'} of hips`};let first=null;
-    for(const {key,at} of marks.tags){const el=$('tTags').querySelector(`[data-k=${key}]`);v3.copy(at).project(cam);const wide=el.offsetWidth/2+6;let x=(v3.x+1)/2*w, y=(1-v3.y)/2*h;if(key==='shoulders')x+=x<w/2?-wide-14:wide+14;x=clamp(x,wide,w-wide);y=clamp(y,92,h-150);
-      if(first&&Math.abs(first[1]-y)<30&&Math.abs(first[0]-x)<first[2]+wide)y=first[1]+32;first||=[x,y,wide];
-      if(el.textContent!==text[key])el.textContent=text[key];el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-140%)`;}
+  // The words sit in a row above the rider, in the colors of the lines on the body, so they never cover it.
+  function tags(eyes){
+    const twist=Math.round(show.r.touch.body?.shoulders||0), text={eyes:'Eyes: '+eyes[0].toLowerCase()+eyes.slice(1),shoulders:Math.abs(twist)<5?'Shoulders square to hips':`Shoulders ${Math.abs(twist)}° ${twist>0?'left':'right'} of hips`};
+    for(const el of $('tTags').children)if(el.textContent!==text[el.dataset.k])el.textContent=text[el.dataset.k];
   }
   let slowOff=false;
   const poke=()=>{if(live)world().guest(draw);};
