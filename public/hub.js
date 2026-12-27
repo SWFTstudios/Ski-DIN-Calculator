@@ -38,7 +38,7 @@ const ONLINE = makeOnline({
   dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }),
   riding: () => view === 'ride', paused: () => paused, run: r => goRun(r),
   ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); PARTY.ride(); }, clear: () => clearPads(),
-  ghost: id => GHOSTS.got(id), guest: id => GUESTS.got(id), sheet: h => overRide(h)
+  ghost: id => GHOSTS.got(id), guest: id => GUESTS.got(id), sheet: h => overRide(h), up: o => ARRIVE.go(o)
 });
 // A sheet over the ride: it waits, and carries on when the sheet shuts.
 function overRide(h) { const resume = view === 'ride' && !paused; if (view === 'ride') setPaused(true); openSheet(h); sheet.addEventListener('close', () => { if (view === 'ride' && resume) setPaused(false); }, { once: true }); }
@@ -652,7 +652,7 @@ const ARRIVE=(()=>{
   // A button already down when the menu closed is not a press.
   const pads=()=>{loop=0;if(!aboard)return;const down=mine()&&allPads().some(p=>p.buttons.some(b=>b.pressed));if(down&&!held)W.drop();held=down||!mine();loop=requestAnimationFrame(pads);};
   return {
-    async go(){if(S.arrive==='off'||PARTY.on||SCHOOL.busy)return;const at=await W.arrive({quick:id=>S.arrive==='short'||been.has(id)});if(at)been.add(at);},
+    async go(more){if(S.arrive==='off'||PARTY.on||SCHOOL.busy)return;const at=await W.arrive({quick:id=>S.arrive==='short'||!more&&been.has(id),...more});if(at)been.add(at);},
     show(o){aboard=o.aboard;document.body.classList.toggle('arriving',o.on);tip.hidden=!aboard;tip.textContent=S.pads||matchMedia('(pointer:coarse)').matches?'Tap to '+(o.lift?'skip':'drop in'):'Press any key to '+(o.lift?'skip':'drop in');if(aboard&&!loop){held=true;loop=requestAnimationFrame(pads);}}
   };
 })();
