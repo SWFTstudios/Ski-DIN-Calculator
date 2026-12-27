@@ -135,7 +135,7 @@ function plan({at,of,kick,span,rail,pad,pane,pipe,edge,clear,stand,sights,blocks
 }
 const NAMES=WAYS.filter(w=>w.title).map(w=>w.id);
 
-const LIFTS=[['Tail Gondola','gondola',END+110,-30,BELLY+10,-140],['Rib Gondola','gondola',BELLY-40,120,NECK-5,120],['Skull Gondola','gondola',NECK-90,-40,TOP+10,-140]];
+const LIFTS=[['Tail Gondola','gondola',END+80,-30,BELLY+50,-130],['Rib Gondola','gondola',BELLY-100,180,NECK,110],['Skull Gondola','gondola',NECK-110,-50,TOP,-150]];
 const wild=(s,x)=>{ // shoulders and gullies between the ways, and high walls along the outside
   const a=noise(s/260,x/170,1), b=noise(s/105+9,x/85,2), in_=ease((s-60)/400)*(1-.7*ease((s-END+250)/300));
   return (-16+74*a**1.3+20*(b-.5)+140*ease((Math.abs(x)-735)/150)*(.7+.6*noise(s/230,3,4)))*in_;

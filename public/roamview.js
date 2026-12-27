@@ -8,6 +8,8 @@ import { drawJib } from './jibs.js';
 import { CELL, PAD } from './roam.js';
 import { peakProps, rocky } from './peaksview.js';
 import { makeVillages } from './villageview.js';
+import { liftLine } from './liftline.js';
+import { partsOf } from './chairs.js';
 const FINE = 48, MID = 192, NEAR = 70, PARTS = MID / FINE; // metres: the side of each kind of square, and how far fine snow reaches
 const INK = { green: '#1c9a55', blue: '#1f63e0', black: '#1b1f2a', double: '#1b1f2a' };
 const WHITE = [1, 1, 1], clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
@@ -81,28 +83,28 @@ export function makeRoam(course, dark) {
   }
 
   /* lifts: towers and cables all stand from the start, chairs only near you */
-  const steel = M('#39424f'), pads = M('#f06a1f'), d = new THREE.Object3D(), TALL = 9.3, lines = course.lifts.filter(l => !l.carpet).map(l => {
-    const top = l.posts.map(([s, x]) => new THREE.Vector3(x, course.ground(s, x) + TALL, s));
-    // Where the hill bulges up between two towers, the crew builds them taller.
-    for (let i = 1; i < top.length; i++) for (let u = .1; u < 1; u += .1) { const x = mix(top[i - 1].x, top[i].x, u), z = mix(top[i - 1].z, top[i].z, u), low = course.ground(z, x) + 5.5 - mix(top[i - 1].y, top[i].y, u); if (low > 0) { top[i - 1].y += low; top[i].y += low; } }
-    const wide = new THREE.Vector3(Math.cos(l.way), 0, -Math.sin(l.way)); return { ...l, top, wide };
-  });
-  const posts = lines.flatMap(l => l.top.map(p => ({ p, l }))), many = (g, m, put) => { const x = new THREE.InstancedMesh(g, m, posts.length); posts.forEach((o, i) => { d.position.copy(o.p); d.rotation.set(0, o.l.way, 0); d.scale.set(1, 1, 1); put(o); d.updateMatrix(); x.setMatrixAt(i, d.matrix); }); x.castShadow = true; x.computeBoundingSphere(); add(x); };
-  many(new THREE.CylinderGeometry(.2, .26, 1, 10).translate(0, -.5, 0), steel, o => { d.scale.y = o.p.y - course.ground(o.p.z, o.p.x) + .5; });
-  many(new THREE.CylinderGeometry(.36, .36, 1.9, 10).translate(0, .95, 0), pads, o => { d.position.y = course.ground(o.p.z, o.p.x) - .1; });
-  many(new THREE.BoxGeometry(4.6, .24, .34), steel, () => {});
-  { const p = []; for (const l of lines) for (const k of [-2.1, 2.1]) for (let i = 1; i < l.top.length; i++) p.push(...l.top[i - 1].clone().addScaledVector(l.wide, k).toArray(), ...l.top[i].clone().addScaledVector(l.wide, k).toArray());
+  const steel = M('#39424f'), pads = M('#f06a1f'), d = new THREE.Object3D(), lines = course.lifts.filter(l => !l.carpet).map(l => liftLine(course, l));
+  const posts = lines.flatMap(l => l.pts.map((p, i) => ({ p, l, end: i === 0 || i === l.pts.length - 1 }))), many = (g, m, put, list = posts) => { const x = new THREE.InstancedMesh(g, m, list.length); list.forEach((o, i) => { d.position.set(...o.p); d.rotation.set(0, o.l.way, 0); d.scale.set(1, 1, 1); put(o); d.updateMatrix(); x.setMatrixAt(i, d.matrix); }); x.castShadow = true; x.computeBoundingSphere(); add(x); };
+  many(new THREE.CylinderGeometry(.2, .26, 1, 10).translate(0, -.5, 0), steel, o => { d.scale.y = o.p[1] - course.ground(o.p[2], o.p[0]) + .5; });
+  many(new THREE.CylinderGeometry(.36, .36, 1.9, 10).translate(0, .95, 0), pads, o => { d.position.y = course.ground(o.p[2], o.p[0]) - .1; });
+  many(new THREE.BoxGeometry(4.6, .24, .34), steel, o => { d.position.y += .16; });
+  // The big wheel the cable goes round at each end, under its housing.
+  { const ends = posts.filter(o => o.end); if (ends.length) { many(new THREE.CylinderGeometry(2.1, 2.1, .16, 40), steel, () => {}, ends); many(new THREE.CylinderGeometry(1.5, 1.75, .5, 6).translate(0, .5, 0), M('#eef3f6'), () => {}, ends); } }
+  { const p = []; for (const l of lines) { const round = [], n = 10; for (let i = 0; i < l.pts.length; i++) round.push(l.go(l.along[i] - 1e-6 * (i === l.pts.length - 1)).at); for (let i = 1; i <= n; i++) round.push(l.go(l.long + l.turn * i / n).at); for (let i = l.pts.length - 2; i >= 0; i--) round.push(l.go(l.long * 2 + l.turn - l.along[i]).at); for (let i = 1; i <= n; i++) round.push(l.go(l.long * 2 + l.turn + l.turn * i / n - 1e-6).at);
+    for (let i = 1; i < round.length; i++) p.push(...round[i - 1], ...round[i]); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#26303f' }))); }
-  const SEATS = 260, GAP = 17, chairs = [[new THREE.BoxGeometry(.07, 2, .07).translate(0, -1, 0), steel], [new THREE.BoxGeometry(1.7, .1, .5).translate(0, -2.05, 0), M('#1c2433')], [new THREE.BoxGeometry(1.7, .55, .08).translate(0, -1.75, -.26), M('#c8372a')]].map(([g, m]) => { const x = new THREE.InstancedMesh(g, m, SEATS); x.frustumCulled = false; return add(x); });
+  // Chairs, or cabins on a gondola. The one you ride up on is drawn by rideup.js, and the rest of its line keeps step with it.
+  const kinds = [false, true].filter(cabin => lines.some(l => l.cabin === cabin)).map(cabin => ({ cabin, n: 0, most: cabin ? 90 : 200, parts: partsOf(cabin, true).map(([g, color, glass]) => { const x = new THREE.InstancedMesh(g, M(color, glass ? { transparent: true, opacity: glass, depthWrite: false } : { side: THREE.DoubleSide }), cabin ? 90 : 200); x.frustumCulled = false; return add(x); }) }));
   function ride(clock) {
-    let n = 0; const { s, x } = here;
+    const { s, x } = here, R = 420, mine = course.view?.lift; for (const k of kinds) k.n = 0;
     for (const l of lines) {
-      const c = Math.cos(l.way), e = Math.sin(l.way), u = (s - l.foot[0]) * c + (x - l.foot[1]) * e, off = Math.abs((x - l.foot[1]) * c - (s - l.foot[0]) * e), R = 420; if (off > R || u < -R || u > l.long + R) continue;
-      const m = Math.sqrt(R * R - off * off), step = l.long / (l.top.length - 1);
-      for (const up of [1, -1]) { const go = (clock * 2.4 * up % GAP + GAP) % GAP; for (let a = Math.max(0, Math.ceil((u - m) / GAP)) * GAP + go; a < Math.min(l.long, u + m) && n < SEATS; a += GAP) {
-        const i = Math.min(l.top.length - 2, a / step | 0); d.position.lerpVectors(l.top[i], l.top[i + 1], a / step - i).addScaledVector(l.wide, up * 2.1); d.rotation.set(0, l.way + (up > 0 ? 0 : Math.PI), 0); d.scale.set(1, 1, 1); d.updateMatrix(); for (const o of chairs) o.setMatrixAt(n, d.matrix); n++; } }
+      const o = l.l, c = Math.cos(o.way), e = Math.sin(o.way), u = (s - o.foot[0]) * c + (x - o.foot[1]) * e, off = Math.abs((x - o.foot[1]) * c - (s - o.foot[0]) * e); if (off > R || u < -R || u > l.long + R) continue;
+      const K = kinds.find(k => k.cabin === l.cabin), m = Math.sqrt(R * R - off * off), lo = u - m, hi = u + m, on = mine?.name === o ? mine.d : null, first = on ?? clock * l.speed, down = l.long * 2 + l.turn;
+      for (const [from, to] of [[Math.max(0, lo), hi >= l.long ? l.long + l.turn : hi], [down - Math.min(l.long, hi), lo <= 0 ? l.loop : down - lo]])
+        for (let i = Math.ceil((from - first) / l.gap); K.n < K.most; i++) { const at = first + i * l.gap; if (at >= to) break; if (on !== null && Math.abs(at - on) < 1) continue;
+          const g = l.go(at); d.position.set(...g.at); d.rotation.set(0, g.yaw, 0); d.scale.set(1, 1, 1); d.updateMatrix(); for (const q of K.parts) q.setMatrixAt(K.n, d.matrix); K.n++; }
     }
-    for (const o of chairs) { o.count = n; o.instanceMatrix.needsUpdate = true; }
+    for (const k of kinds) for (const q of k.parts) { q.count = k.n; q.instanceMatrix.needsUpdate = true; }
   }
 
   /* signs at the top of each trail, a hut at each end of a lift, and a lodge at the foot */
@@ -112,12 +114,14 @@ export function makeRoam(course, dark) {
     let z = H * (sub ? .44 : .6); do x.font = `700 ${z}px Saira, system-ui, sans-serif`; while (x.measureText(text).width > 470 && (z -= 4)); x.fillText(text, 256, H * (sub ? .38 : .53)); if (sub) { x.font = `600 ${H * .2}px system-ui, sans-serif`; x.fillText(sub, 256, H * .77); }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const b = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); b.rotation.y = Math.PI; b.sign = t; return b;
   };
+  // The hut at the top stands on the side where it is least in the way of anyone setting off.
+  const hutSide = l => { const p = l.pts.at(-1), room = k => { const s = p[2] + 2 * l.on[2] + 11 * k * l.wide[2], x = p[0] + 2 * l.on[0] + 11 * k * l.wide[0]; let least = 99; for (const o of course.spots) if (Math.hypot(o.s - s, o.x - x) < 50) for (let d = 0; d < 30; d += 3) least = Math.min(least, Math.hypot(o.s + d * Math.cos(o.base) - s, o.x + d * Math.sin(o.base) - x)); return least; }; return room(1) >= room(-1) ? 1 : -1; };
   const hut = (g, w, h, l, wall) => { box(w, h, l, wall, 0, h / 2 - .4, 0, g); box(w + 1, .5, l + 1, white, 0, h - .1, 0, g); };
   const props = [...course.trails.filter(t => t.title).map(t => ({ s: t.p[2][0], x: t.p[2][1], far: 170, make() {
     const g = new THREE.Group(), a = t.dir[2], off = t.r[2] + 1.2, s = this.s + Math.sin(a) * off, x = this.x - Math.cos(a) * off; g.position.set(x, course.ground(s, x), s); g.rotation.y = a;
     for (const k of [-.9, .9]) box(.09, 2.3, .09, wood_, k, 1.1, 0, g); box(2.3, 1.1, .08, wood_, 0, 1.9, 0, g); const b = board(t.title.toUpperCase(), t.kind === 'park' ? '#e07a12' : INK[t.level] || INK.blue, 2.2, 1, t.level === 'double' ? '◆◆ Experts only' : t.kind === 'glade' ? 'Through the trees' : t.level === 'black' ? '◆ Advanced' : ''); b.position.set(0, 1.9, -.07); g.add(b); return g; } })),
-  ...lines.flatMap(l => [0, 1].map(top => ({ s: (top ? l.top.at(-1) : l.top[0]).z, x: (top ? l.top.at(-1) : l.top[0]).x, far: 700, make() {
-    const g = new THREE.Group(), c = Math.cos(l.way), e = Math.sin(l.way), k = top ? 2 : -2, w = top ? 11 : 9, s = this.s + c * k - e * w, x = this.x + e * k + c * w;/* beside the lift, not where riders step off or ski in to the village */ g.position.set(x, course.ground(s, x), s); g.rotation.y = l.way; hut(g, 5.4, 4, 4.4, M(top ? '#8a2f22' : '#4d5b70')); const b = board(l.name.toUpperCase(), '#173a8f', 5, 1, top ? '' : 'Stop here to ride up'); b.position.set(0, 2.7, -2.25); g.add(b); const b2 = b.clone(); b2.rotation.y = 0; b2.position.z = 2.25; g.add(b2); return g; } })))];
+  ...lines.flatMap(l => [0, 1].map(top => ({ s: (top ? l.pts.at(-1) : l.pts[0])[2], x: (top ? l.pts.at(-1) : l.pts[0])[0], far: 700, make() {
+    const g = new THREE.Group(), c = Math.cos(l.way), e = Math.sin(l.way), k = top ? 2 : -2, w = top ? 11 * hutSide(l) : 9, s = this.s + c * k - e * w, x = this.x + e * k + c * w;/* beside the lift, not where riders step off or ski in to the village */ g.position.set(x, course.ground(s, x), s); g.rotation.y = l.way; hut(g, 5.4, 4, 4.4, M(top ? '#8a2f22' : '#4d5b70')); const b = board(l.name.toUpperCase(), '#173a8f', 5, 1, top ? '' : 'Stop here to ride up'); b.position.set(0, 2.7, -2.25); g.add(b); const b2 = b.clone(); b2.rotation.y = 0; b2.position.z = 2.25; g.add(b2); return g; } })))];
   const town = makeVillages(course.village, { ground: top, dark: !!dark }); all.add(town.group);
 
   /* Poles down both edges of every trail in its color, the ones near you. None where another trail crosses, so the way across stays open. */

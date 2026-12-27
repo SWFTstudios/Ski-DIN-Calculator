@@ -30,7 +30,7 @@ To change something, edit the plan in `leviathan.js` or `worlds.js` and run `nod
 - A `closed` pane is a "trail closed" barrier you break to get into a shortcut. A `board` is the sign at a fork.
 - The land comes back with `courses`: for each one its `id`, `title`, `course`, `peak`, `start`, `finish` and `checks` along it, for anything that runs an event there. `events` in `TRAIL.levroam` lists the races on offer.
 - Slopestyle, superpipe and big air follow one another down one side of each peak, so you can ride all three without a lift. The race is in the middle and the wild side opposite.
-- Keep each end of a way within about 240 m of the next station, lift towers off the ways, and rails off bends that turn more than 60 degrees. The tests catch all three.
+- Keep each end of a way within about 240 m of the next station, lift towers off the ways, and rails off bends that turn more than 60 degrees. The tests catch all three. Lifts are ridden too: end each within sight of the trail starts at the top, more than 122 m from the edge of the map, and let its seats clear the snow (`test/rideup.test.mjs`).
 
 ## Design rules: how to build a mountain that rides like an SSX 3 one
 
