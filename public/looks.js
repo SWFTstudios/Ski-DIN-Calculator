@@ -2,18 +2,21 @@
    you drop on one moment. It takes the drawn frame and the words on it and gives back one picture, so any camera can have any look, and
    the preview is the same as the saved video. Everything depends only on the time in the video, never on what was drawn before. */
 const LOOKS={
-  LIST:[['none','Clean'],['vhs','VHS'],['fisheye','Fisheye'],['super8','Super 8'],['night','Night vision'],['pixel','8-bit'],['sun','Bluebird'],['shade','In the shade'],['storm','Storm day'],['city','City']],
+  LIST:[['none','Clean'],['vhs','VHS'],['fisheye','Fisheye'],['super8','Super 8'],['night','Night vision'],['pixel','8-bit'],['sun','Bluebird'],['shade','In the shade'],['storm','Storm day'],['city','City'],['flood','Floodlit'],['red','Red light'],['deep','Deep blue'],['sodium','Street lamps'],['dusk','Last light']],
   // `secs` is how long it lasts on screen.
-  HITS:{jolt:{name:'Jolt',secs:.5},punch:{name:'Zoom punch',secs:.7},flash:{name:'Flash',secs:.4},glitch:{name:'Glitch',secs:.55},whip:{name:'Whip',secs:.4},rumble:{name:'Rumble',secs:1.1}},
+  HITS:{jolt:{name:'Jolt',secs:.5},punch:{name:'Zoom punch',secs:.7},flash:{name:'Flash',secs:.4},glitch:{name:'Glitch',secs:.55},whip:{name:'Whip',secs:.4},rumble:{name:'Rumble',secs:1.1},snow:{name:'Snow on the lens',secs:1}},
+  // The look at a moment: a clip can have one of its own, for one red shot in a grey film.
+  of:(e,c)=>c?.fx&&LOOKS.has(c)?c.fx:LOOKS.has(e)?e.fx:'none',
   has:e=>LOOKS.LIST.some(([k])=>k===e.fx&&k!=='none'),
   tidy(e){
     if(!LOOKS.has(e))delete e.fx;
+    for(const c of e.clips)if('fx' in c&&!LOOKS.has(c))delete c.fx;
     for(const c of e.clips)if(c.hits){c.hits=c.hits.filter(h=>LOOKS.HITS[h.kind]&&Number.isFinite(h.t)).sort((a,b)=>a.t-b.t);if(!c.hits.length)delete c.hits;}
     return e;
   },
   /* How the hits push the picture around, given [kind, seconds since it started]. */
   push(list){
-    const o={x:0,y:0,zoom:1,roll:0,flash:0,tear:0,whip:0};
+    const o={x:0,y:0,zoom:1,roll:0,flash:0,tear:0,whip:0,snow:0};
     for(const [kind,a] of list){
       const h=LOOKS.HITS[kind];if(!h||a<0||a>=h.secs)continue;const u=a/h.secs, end=(1-u)**2, out=1-u*u;
       if(kind==='jolt'){const k=Math.exp(-5*u)*out;o.x+=.055*k*Math.sin(a*41+.6);o.y+=.07*k*Math.cos(a*34);o.roll+=.05*k*Math.sin(a*27+1);}
@@ -21,11 +24,12 @@ const LOOKS={
       else if(kind==='punch')o.zoom*=1+.38*(u<.18?u/.18:((1-u)/.82)**1.6);
       else if(kind==='flash')o.flash=Math.max(o.flash,end);
       else if(kind==='glitch')o.tear=Math.max(o.tear,Math.min(1,(1-u)*2.2));
+      else if(kind==='snow'){o.snow=Math.max(o.snow,u<.1?u/.1:(1-u)/.9);o.age=a;o.y+=.02*Math.exp(-u*9)*Math.sin(a*50);}
       else if(kind==='whip'){o.whip=Math.max(o.whip,Math.sin(Math.PI*u));o.x+=.12*Math.sin(2*Math.PI*u);}
     }
     // Come in just far enough that a shove never shows the edge of the picture.
     o.zoom*=1+2.1*Math.max(Math.abs(o.x)*(1-o.whip*.6),Math.abs(o.y))+Math.abs(o.roll)*1.8;
-    o.on=Math.abs(o.x)+Math.abs(o.y)+Math.abs(o.roll)+o.flash+o.tear+o.whip>1e-4||o.zoom>1.0001;
+    o.on=Math.abs(o.x)+Math.abs(o.y)+Math.abs(o.roll)+o.flash+o.tear+o.whip+o.snow>1e-4||o.zoom>1.0001;
     return o;
   },
   /* What the camera itself writes on the picture. */
@@ -47,9 +51,10 @@ const LOOKS={
   }
 };
 const LOOKGLSL=`precision highp float;varying vec2 v;uniform sampler2D image,words;uniform vec2 kick;
-uniform float aspect,time,amount,zoom,roll,flash,tear,whip,lettered;uniform int look;
+uniform float aspect,time,amount,zoom,roll,flash,tear,whip,lettered,snow,age;uniform int look;
 float rnd(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*41.3);}
 float wave(float x){float i=floor(x),f=fract(x);f*=f*(3.-2.*f);return mix(rnd(vec2(i,7.)),rnd(vec2(i+1.,7.)),f)*2.-1.;}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rnd(i),rnd(i+vec2(1.,0.)),f.x),mix(rnd(i+vec2(0.,1.)),rnd(i+1.),f.x),f.y);}
 vec3 pic(vec2 u){u=1.-abs(1.-abs(u));vec3 c=texture2D(image,u).rgb;if(lettered>0.){vec4 w=texture2D(words,u);c=c*(1.-w.a)+w.rgb;}return c;}
 vec3 seen(vec2 u){
   if(whip<.01)return pic(u);
@@ -109,6 +114,15 @@ void main(){
     c=(pic(f+o)+pic(f-o)+pic(f+vec2(o.x,-o.y))+pic(f-vec2(o.x,-o.y)))*.25;
     vec2 m=mod(floor(v*k),2.);float d=(m.x+m.y*2.==0.?-.375:m.x+m.y*2.==3.?-.125:m.x>.5?.125:.375);
     c=mix(vec3(luma(c)),c,1.4);c=floor(c*6.+.5+d*.45)/6.;
+  }else if(look>=10){
+    // One light, one colour. The brightness of the picture is kept and nearly all of its own colour goes.
+    vec3 q=seen(u),f;float l=luma(q),g=(rnd(floor(v*vec2(aspect,1.)*430.)+tick*1.3)-.5)*.055*(1.-.6*l),far=length((v-.5)*vec2(1.,.8)),s=mix(l,l*l*(3.-2.*l),.55);
+    if(look==10)f=mix(mix(vec3(.010,.019,.031),vec3(.86,.92,.97),pow(s,1.22)),q*.9,.20);
+    else if(look==11)f=vec3(.93,.03,.045)*pow(s,1.02)*.95+vec3(.07,.55,.5)*smoothstep(.94,1.,l)*.5;
+    else if(look==12)f=mix(vec3(.004,.012,.05),vec3(.16,.40,.98),pow(s,1.08))+vec3(.75,.55,.05)*smoothstep(.8,1.,l);
+    else if(look==13)f=mix(vec3(.035,.015,.012),vec3(1.,.58,.19),pow(s,1.08))+vec3(0.,.28,.55)*smoothstep(.85,1.,l);
+    else f=mix(mix(vec3(.09,.05,.13),vec3(.86,.42,.36),smoothstep(.05,.6,s)),vec3(1.,.86,.66),smoothstep(.5,1.,s))*.72+q*.28*vec3(1.1,.95,.85);
+    f+=g;f*=1.-.75*far*far;c=mix(q,clamp(f,0.,1.),min(1.,a));
   }else if(look>=6){
     // The light of a day, not a camera: snow, sky and shadow each pulled their own way.
     vec3 q=seen(u);float l=luma(q),sky=clamp((q.b-q.r)*2.2,0.,1.);vec3 f;
@@ -124,6 +138,14 @@ void main(){
     c=mix(q,clamp(f,0.,1.),min(1.,a));
   }else c=seen(u);
   if(tear>0.){c.r=mix(c.r,pic(u+vec2(.018*tear,0.)).r,.9);c.b=mix(c.b,pic(u-vec2(.018*tear,0.)).b,.9);c+=tear*(rnd(vec2(floor(v.y*240.),tick)+floor(v.x*90.))-.5)*.28;}
+  if(snow>0.){ // thrown from below, it sticks to the glass in streaks and slides off again
+    vec2 q=(v-vec2(.42,-.22))*vec2(aspect,1.);float w=atan(q.x,q.y),r=length(q);
+    float n=vn(vec2(w*9.+3.,r*2.6-age*1.2))*.5+vn(vec2(w*26.,r*6.-age*2.4))*.32+vn(vec2(w*70.,r*11.-age*3.))*.18;
+    float k=snow*1.28-.30*smoothstep(.5,1.5,r)*(1.-snow*.6),on=smoothstep(1.02-k,1.16-k,n);
+    float tone=.62+.38*vn(vec2(w*17.,r*5.-age));vec3 grain=mix(vec3(.66,.72,.80),vec3(.97,.985,1.),tone*(.55+.6*n));
+    if(look==11)grain*=vec3(1.,.12,.12);else if(look==12)grain*=vec3(.42,.62,1.);else if(look==13)grain*=vec3(1.,.74,.42);
+    c=mix(c,grain,on*.96);
+  }
   gl_FragColor=vec4(mix(c,vec3(1.),flash*.92),1.);
 }`;
 /* One small WebGL canvas that finishes pictures. `draw` answers false when this device can't, and the plain picture stays. */
@@ -136,7 +158,7 @@ function makeLooks(canvas){
     gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS)&&!gl.isContextLost())throw new Error(gl.getProgramInfoLog(p));gl.useProgram(p);
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
     const a=gl.getAttribLocation(p,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
-    at=Object.fromEntries(['image','words','kick','aspect','time','amount','zoom','roll','flash','tear','whip','lettered','look'].map(k=>[k,gl.getUniformLocation(p,k)]));
+    at=Object.fromEntries(['image','words','kick','aspect','time','amount','zoom','roll','flash','tear','whip','lettered','look','snow','age'].map(k=>[k,gl.getUniformLocation(p,k)]));
     tex=[0,1].map(i=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t;});
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.uniform1i(at.image,0);gl.uniform1i(at.words,1);
   }
@@ -153,7 +175,7 @@ function makeLooks(canvas){
         if(words){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tex[1]);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,words);}
         const p=push||LOOKS.push([]), f=(k,n)=>gl.uniform1f(at[k],n);
         gl.uniform2f(at.kick,p.x,p.y);f('zoom',p.zoom);f('roll',p.roll);f('flash',p.flash);f('tear',p.tear);f('whip',p.whip);
-        f('aspect',w/h);f('time',time);f('amount',amount);f('lettered',words?1:0);gl.uniform1i(at.look,Math.max(0,LOOKS.LIST.findIndex(([k])=>k===look)));
+        f('aspect',w/h);f('time',time);f('amount',amount);f('lettered',words?1:0);f('snow',p.snow||0);f('age',p.age||0);gl.uniform1i(at.look,Math.max(0,LOOKS.LIST.findIndex(([k])=>k===look)));
         gl.drawArrays(gl.TRIANGLES,0,3);return true;
       }catch(e){console.warn(e);dead=true;return false;}
     }

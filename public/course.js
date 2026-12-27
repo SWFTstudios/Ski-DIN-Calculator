@@ -684,18 +684,19 @@ export const RUKAVUOSSELI={
     signs:[[22,14,'SLOPE 24 · VUOSSELI','950 m · 168 m down','#1b46d1'],[118,21,'WARM UP','Look before you leap','#e07a12'],[306,21,'JUMP LINE','Speed + clean lip','#1c2433'],[610,20,'JIB GARDEN','Hold your balance','#e07a12'],[895,20,'TO THE VALLEY','Slow zone ahead','#1f7a43']],
     guns:[60,220,400,560,720,880],nets:[[880,930,1]]}
 };
+// Black steel and black boxes, buried up to the shoulders in snow. One rainbow is the only colour in the park.
 export const RUKAPARK={
   name:'Ruka by night · Ruka Park',land:'rukapark',credit:RUKA,
   length:708,finish:618,roughness:.35,ramp:9,
   powder:[[180,300,-22,-15,1],[420,560,-22,-15,.6]],
   width:[[0,30],[50,38],[120,44],[560,44],[618,50],[708,62]],
   features:[
-    bar('Top box',40,5,'#1b7fd1',[['down',8]],{w:.9,box:true}),bar('Top rail',40,-5,'#e8452b',[['down',9]],{h:.4}),
+    bar('Top box',40,5,'#15171a',[['down',8]],{w:.9,box:true,bank:true}),bar('Top rail',40,-5,'#17191c',[['down',9]],{h:.4}),
     hit('Park medium','M',132,-8,2,20,8,30,6),hit('Park booter','L',132,8,1.4,18,7,30,7),
     hit('Second medium','M',252,-8,1.05,12.5,8,34,6),hit('Second booter','L',252,8,1.8,18,11,34,7),
-    bar('Long tube',338,7,'#51657f',[['down',16]],{w:.4,tube:true}),bar('Butter box',338,0,'#23a36b',[['down',9]],{w:1.8,box:true,h:.35}),bar('Down-flat-down',338,-7,'#d53b7a',[['down',4.5],['flat',3.5],['down',4.5]]),
-    bar('Kinked box',380,7,'#1b7fd1',[['down',4],['flat',3],['down',4]],{w:.6,box:true}),bar('Second rail',380,-7,'#e8452b',[['down',10]]),
-    bar('Rainbow',416,-6,'#8e44ad',bow(9,.8),{w:.5,box:true}),bar('Down rail',416,6,'#f2b21d',[['down',12]]),
+    bar('Long tube',338,7,'#101113',[['down',16]],{w:.5,tube:true,bank:true}),bar('Butter box',338,0,'#15171a',[['down',9]],{w:1.8,box:true,h:.35,bank:true}),bar('Down-flat-down',338,-7,'#17191c',[['down',4.5],['flat',3.5],['down',4.5]]),
+    bar('Kinked box',380,7,'#15171a',[['down',4],['flat',3],['down',4]],{w:.6,box:true,bank:true}),bar('Second rail',380,-7,'#17191c',[['down',10]]),
+    bar('Rainbow',416,-6,'#8e44ad',bow(9,.8),{w:.5,box:true}),bar('Down tube',416,6,'#101113',[['down',12]],{w:.6,tube:true,bank:true}),
     hit('Last medium','M',476,-8,2,20,14,30,6),hit('Last booter','L',476,8,3.2,25,18,30,7),
     hit('Money hit','M',552,0,1.1,13,7,30,8)
   ],

@@ -101,6 +101,19 @@ export function drawRail(f, at, top, floor, leg, parent) {
     if (!f.box && !f.tube) leg(at(d, 0, y), at(d, 0, y - .28), .04, .06);
   }
 }
+/* Snow packed up along both sides of a tube or box, the way a crew buries one: nearly to the top beside it, then sloping out to the hill.
+   `light(d, x)` is the colour the night gives the snow there. It wears the same snow as the hill, so it needs the same details on every corner. */
+export function drawBank(f, at, top, floor, light, snow, parent) {
+  const pos = [], uv = [], col = [], soft = [], q = [], r = f.w / 2, m = 9, n = Math.ceil((f.off - f.on) / .3), lump = (a, b) => .5 + .5 * Math.sin(a * 2.3 + b * 4.1 + f.s) * Math.sin(a * 5.1 - b * 1.7);
+  for (const s of [-1, 1]) for (let i = 0; i <= n; i++) {
+    const d = mix(f.on - .25, f.off + .25, i / n), end = Math.min(1, Math.min(d - f.on + .25, f.off + .25 - d) / .9), t = Math.max(f.on, Math.min(f.off, d)), high = top(t) - (f.box ? .16 : r * .75);
+    for (let j = 0; j <= m; j++) { const u = j / m, x = s * (r * (f.box ? .9 : .55) + u * (1.05 + .35 * lump(d, s))), g = floor(d, x), y = g - .05 + Math.max(0, high - g) * Math.sqrt(Math.max(0, end)) * (1 - u) ** 1.35 * (.86 + .2 * lump(d * 1.7, u * 3)), p = at(d, x, y), c = light(d, x);
+      pos.push(p.x, p.y, p.z); uv.push(p.x / 2.4, p.z / 2.4); col.push(...c); soft.push(.36);
+      if (i && j) { const k = pos.length / 3 - 1, a = k - m - 1; if (s > 0) q.push(a - 1, k - 1, a, a, k - 1, k); else q.push(a - 1, a, k - 1, a, k, k - 1); } }
+  }
+  const g = new THREE.BufferGeometry(); for (const [k, v, size] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3], ['soft', soft, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, size)); g.setIndex(q); g.computeVertexNormals();
+  const o = solid(g, snow, parent); o.renderOrder = 2; return o;
+}
 export function drawLegs(legs, parent) {
   if (!legs.length) return; const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steel(), legs.length), o = new THREE.Object3D(), d = V();
   legs.forEach(([a, b, w, l], i) => { o.position.addVectors(a, b).multiplyScalar(.5); d.subVectors(a, b); o.scale.set(w, d.length(), l); o.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = true; m.computeBoundingSphere(); parent.add(m);

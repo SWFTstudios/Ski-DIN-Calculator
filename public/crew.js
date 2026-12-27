@@ -36,17 +36,28 @@ export function tricksOf(path,marks=[]){
   }
   return out;
 }
+/* Every time you threw your skis or board sideways, fast enough to send snow up. `best` is when the most of it is in the air. */
+export function slashesOf({n,across}){
+  const out=[];
+  for(let i=0;i<n;i++){
+    if(!(across[i]>.5))continue;
+    const a=i;while(i+1<n&&across[i+1]>.3)i++;
+    if(i-a>=.1*HZ&&!(out.length&&a/HZ-out.at(-1).land<.8))out.push({off:a/HZ,land:i/HZ,best:Math.min(i,a+.3*HZ)/HZ});
+  }
+  return out;
+}
 function read(track,course){
   const play=makePlayer(track), p=spawn(course,4,0), end=track.time.at(-1)||0, n=Math.max(2,Math.ceil(end*HZ)+1);
-  const path={n,s:new Float64Array(n),x:new Float64Array(n),y:new Float64Array(n),way:new Float64Array(n),up:[],rail:[],hold:[]};
+  const path={n,s:new Float64Array(n),x:new Float64Array(n),y:new Float64Array(n),way:new Float64Array(n),up:[],rail:[],hold:[],across:[]};
   for(let i=0;i<n;i++){
     play(p,i/HZ,course);path.s[i]=p.s;path.x[i]=p.x;path.y[i]=p.y;path.way[i]=course.open?p.base:0;
     path.rail[i]=!!p.rail;path.up[i]=!p.foot&&!p.slip&&(p.surface==='air'||!!p.rail);path.hold[i]=Math.min(1,Math.max(0,...Object.values(p.holds)));
+    path.across[i]=p.surface==='snow'&&!p.foot&&!p.pipe&&p.v>4?Math.abs(p.slash||0):0;
   }
   return path;
 }
 export function makeCrew(take,course){
-  const path=read(take.me,course), {n}=path, tricks=tricksOf(path,take.marks), plans={};
+  const path=read(take.me,course), {n}=path, tricks=tricksOf(path,take.marks), slashes=slashesOf(path), plans={};tricks.slashes=slashes;
   const at=t=>clamp(Math.round(t*HZ),0,n-1);
   // Everything is worked out along the trail (s, x) and only turned into world metres at the end.
   const mid=Float64Array.from(path.y,y=>y+.95), S=smooth(path.s,.12), X=smooth(path.x,.3), slow=smooth(mid,.16);
@@ -231,7 +242,7 @@ export function makeCrew(take,course){
   }
   /* One angle from the library, on this ride. */
   function angled(id,{side:want,near,high}){
-    const A=ANGLES.LIST[id], wish=want==='left'?1:want==='right'?-1:0, last=(n-1)/HZ;
+    const A=ANGLES.LIST[id], wish=want==='left'?1:want==='right'?-1:A.lamps?-1:0, last=(n-1)/HZ;
     if(A.ride){
       const keys=[], home=wish||things[0]?.side||1, spot=(t,k,[a,r,h])=>keys.push([t,a*k*Math.PI/180,Math.max(1.6,r*near),h*high]);
       things.forEach((t,i)=>{
@@ -254,6 +265,11 @@ export function makeCrew(take,course){
       put({from:from-free>2.2||list.length?from:0,to,s,x,see:[t.a,Math.min(n-1,t.b+HZ)]},Math.round((t.a+t.b)/2),k);free=to;
     });
     if(last-free>2.2||!list.length)fill(free,last);else list.at(-1).to=last;
+    // Someone who wants the snow on their lens lies down just below where you slash.
+    if(P.slash)for(const q of slashes){const c=list.findIndex(c=>q.best>=c.from&&q.best<c.to);if(c<0)continue;
+      const was=list[c], a=Math.max(was.from,q.best-1.1), b=Math.min(was.to,q.best+1), j=at(q.best), k=wish||was.side||1, [s,x]=by(path.s[j],path.x[j],P.slash*near,k*.7,j), before=list.length;
+      put({from:a,to:b,s,x,see:[at(a),at(q.best)]},j,k);const mine=list.splice(before,1)[0], rest=[];
+      if(a-was.from>.05)rest.push({...was,to:a});rest.push(mine);if(was.to-b>.05)rest.push({...was,from:b});list.splice(c,1,...rest);}
     return {list,A};
   }
   const angles=new Map();
@@ -345,9 +361,9 @@ export function makeCrew(take,course){
       to[0]+=dx*k;to[2]+=dz*k;to[1]+=high*Math.tanh(dy/high);
     }
     if(!A.aim)to[1]-=half*.1;
-    let roll=0;
+    const lean=(A.tilt||0)*Math.PI/180*(.85+.25*Math.sin(t*.9));let roll=lean;
     if(much>0){
-      const w=half*much*.05;to[0]+=w*wave(t,5.1,11.3,1);to[1]+=w*wave(t,6.3,13.7,2);roll=much*.014*wave(t,2.3,5.9,.7);
+      const w=half*much*.05;to[0]+=w*wave(t,5.1,11.3,1);to[1]+=w*wave(t,6.3,13.7,2);roll=lean+much*.014*wave(t,2.3,5.9,.7);
       if(plan.moving)eye[1]+=much*.02*Math.sin(t*7.9);
       // One bob for every step of someone running.
       if(A.bob){const b=Math.abs(Math.sin(t*8.6));eye[1]+=much*.05*b;to[1]+=half*much*.045*(b-.6);to[0]+=half*much*.03*Math.sin(t*8.6);}

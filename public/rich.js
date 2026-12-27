@@ -5,6 +5,7 @@ import { fetchBough } from './scans.js';
 // Shared by every shader that has something extra to show. `fine` is 0 on the plain picture, so it costs those devices nothing but the question.
 // Soft leaf edges. The picture itself must stay solid, or the page behind it shows through at every edge, as dark specks in fog.
 export const LEAFY={alphaToCoverage:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor};
+import {BEAM,lendBeams} from './beams.js';
 export const RICH={grown:0,keen:1,leafless:0,fine:{value:0},near:{value:0},eye:{value:new T.Vector3()},clear:{value:0},air:{value:new T.Vector3(1,1,1)},
   // For glass: the far mountains and the colours of the sky (mountain.js, makeFar). lamps: how much the lamps count at this hour. town: x, z and reach of the village you are at.
   pano:{value:null},fells:{value:1},lamps:{value:0},town:{value:new T.Vector3()},sky:Object.fromEntries(['low','mid','high','haze'].map(k=>[k,{value:new T.Vector3()}]).concat([['gone',{value:0}]]))}; // keen: how far out the landmarks of a made-up world stand, 1 on a strong computer. grown: counts the groups of trees made. leafless: the share of them without leaves on this mountain (wild.js). clear: metres of branches to look through, so none hides the rider. air: the light of the hour on the trees, which are painted
@@ -111,13 +112,14 @@ function fir(seed,laden){
   for(let k=0;k<3;k++){const a=k*2.1, c=Math.cos(a)*.2, s=Math.sin(a)*.2, b=[[-c,7.3,-s,0,0],[c,7.3,s,1,0],[-c,8.55,-s,0,1],[c,8.55,s,1,1]].map(([x,y,z,u,v])=>point(x,y,z,x,.8,z,u,v,1));q.push(b[0],b[1],b[2],b[2],b[1],b[3]);}
   const g=new T.BufferGeometry();for(const [k,l,w] of [['position',pos,3],['normal',nor,3],['uv',uv,2],['deep',deep,1]])g.setAttribute(k,new T.Float32BufferAttribute(l,w));g.setIndex(q);return g;
 }
-const FADE=`uniform vec3 eye_;uniform float near_;varying float gone_;`, SWAP='gone_=near_>0.?smoothstep(near_,near_-BAND_,distance((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz,eye_.xz)):0.;'.replace('BAND_',BAND.toFixed(1));
+const FADE=`uniform vec3 eye_;uniform float near_;varying float gone_;varying vec3 at_;`, SWAP='at_=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;gone_=near_>0.?smoothstep(near_,near_-BAND_,distance((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz,eye_.xz)):0.;'.replace('BAND_',BAND.toFixed(1));
 export const THIN='if(clear_>0.&&1./gl_FragCoord.w<clear_*1.15&&grain_(gl_FragCoord.xy+7.)>=smoothstep(clear_*.7,clear_*1.15,1./gl_FragCoord.w))discard;\n';
-const lend=s=>{s.uniforms.eye_=RICH.eye;s.uniforms.near_=RICH.near;s.uniforms.clear_=RICH.clear;s.uniforms.air_=RICH.air;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+FADE).replace('#include <project_vertex>','#include <project_vertex>\n'+SWAP);};
+const LIT='vec3 raw_=diffuseColor.rgb/max(air_,vec3(.05));\n#include <color_fragment>\ndiffuseColor.rgb+=raw_*beams_(at_,vec3(0.));';
+const lend=s=>{lendBeams(s);s.uniforms.eye_=RICH.eye;s.uniforms.near_=RICH.near;s.uniforms.clear_=RICH.clear;s.uniforms.air_=RICH.air;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+FADE).replace('#include <project_vertex>','#include <project_vertex>\n'+SWAP);};
 // The card trees step back where a solid one stands.
 export function yielding(m){
   m.onBeforeCompile=s=>{lend(s);s.vertexShader=s.vertexShader.replace(SWAP,SWAP+'if(gone_>=1.)gl_Position=vec4(2.,2.,2.,1.);');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float gone_;uniform float clear_;uniform vec3 air_;'+NOISE).replace('#include <map_fragment>',THIN+'if(gone_>.5&&grain_(gl_FragCoord.xy)<gone_*2.-1.)discard;\n#include <map_fragment>\ndiffuseColor.rgb*=air_;');};
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float gone_;uniform float clear_;uniform vec3 air_;varying vec3 at_;'+BEAM+NOISE).replace('#include <map_fragment>',THIN+'if(gone_>.5&&grain_(gl_FragCoord.xy)<gone_*2.-1.)discard;\n#include <map_fragment>\ndiffuseColor.rgb*=air_;').replace('#include <color_fragment>',LIT);};
   m.customProgramCacheKey=()=>'yielding';return m;
 }
 export function makeSolid(scene,sun){
@@ -128,7 +130,7 @@ export function makeSolid(scene,sun){
       const m=new T.MeshBasicMaterial({map,alphaTest:.4,side:T.DoubleSide,...LEAFY});
       m.onBeforeCompile=s=>{lend(s);s.uniforms.sun_={value:sun};s.uniforms.laden_={value:laden};
         s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float deep;varying float deep_;varying vec3 out_;').replace(SWAP,SWAP+'deep_=deep;out_=mat3(modelMatrix)*mat3(instanceMatrix)*normal;');
-        s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 sun_;uniform float laden_;varying float gone_,deep_;varying vec3 out_;uniform float clear_;uniform vec3 air_;'+NOISE)
+        s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 sun_;uniform float laden_;varying float gone_,deep_;varying vec3 out_;uniform float clear_;uniform vec3 air_;varying vec3 at_;'+BEAM+NOISE)
           .replace('#include <map_fragment>',THIN+`if(grain_(gl_FragCoord.xy)>=gone_*2.)discard;
             float bark=step(vMapUv.x,-.5);vec4 k=texture2D(map,vMapUv);if(bark>.5)k=vec4(.022,.020,.018,1.);
             float white=smoothstep(.35,.7,k.g);
@@ -138,7 +140,7 @@ export function makeSolid(scene,sun){
             vec3 n=normalize(out_);float lit=clamp(dot(n,sun_)*.75+.35,0.,1.)*smoothstep(.25,.85,deep_);
             // Snow in the shade is blue. Needles let some light through.
             k.rgb*=mix(mix(vec3(.55,.62,.70),vec3(1.35,1.28,1.10),lit),mix(vec3(.36,.47,.68),vec3(1.04,1.01,.95),lit),white)*mix(.45,1.,deep_);
-            k.rgb*=air_;diffuseColor*=k;`);};
+            k.rgb*=air_;diffuseColor*=k;`).replace('#include <color_fragment>',LIT);};
       m.customProgramCacheKey=()=>'solid';
       const o=new T.InstancedMesh(fir(seed,laden),m,CAP);o.setColorAt(0,tint.set('#fff'));o.count=0;o.frustumCulled=false;o.visible=false;scene.add(o);all.push(o);return o;}));
   }
