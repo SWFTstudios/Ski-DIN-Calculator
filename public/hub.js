@@ -247,7 +247,7 @@ async function start3d() {
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
     COURSE = await import('./course.js'); await loadTime(); await openBuilder(); await openContests(); await loadStory(); await loadCalls(); await loadFinds().catch(e => console.warn(e));
     W = m.makeWorld($('canvas'), { hud, cheer: (list, n) => FINDS?.cheer(list, n), taped, graphics: S.graphics || 'auto', helmetLamp: S.lamp !== 'off', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, hour: () => TIME.hour(), weather: { time: S.time || 'go', sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
-    W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots(Object.assign([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))], { seats: [0, 1, 2].map(() => GUESTS.tag()) })); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
+    W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.circle(S.circle !== false); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots(Object.assign([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))], { seats: [0, 1, 2].map(() => GUESTS.tag()) })); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
     import('./hangui.js').then(m => { HANG = m.makeHangUI({ world: () => W, online: ONLINE, card: $('chat'), clear: clearPads, purse: $('purse'), shop: () => { inShop = true; rail = 'lodge'; location.hash = 'gear'; }, shelf: () => SHELVES, rest: () => gameTime() ? () => TIME.ask() : null, lift: () => { PICK?.here(); rideOptions('mountain'); }, about: () => { const p = W.stats(), s = p.stats, run = W.currentRun(), t = r => COURSE.RUNS[r]?.name.split(' · ').pop(), m = COURSE.mountainOf(run), spots = Object.keys(COURSE.RUNS).filter(r => r !== run && m && COURSE.mountainOf(r) === m && !COURSE.RUNS[r].open); return { ...W.weatherNow(), top: WARDROBE.shelf('gtop', S.wear?.gtop)?.name || '', name: S.name, trail: t(run) || 'that run', points: p.points, trick: s.bestName, score: s.best, falls: s.falls, done: !!p.done, trails: spots.map(t).filter(Boolean) }; } }); }).catch(e => console.warn(e)); import('./picker.js').then(m => { PICK = m.makePicker({ W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, events: id => CONTEST?.events(id) || [], old: plainMap, can: p => !!MENU[p]?.show(), art: c => WORLDART?.(c) || '', about: (run, name) => GALLERY?.show(run, name), leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openMeet(); openContest(); openStory(); GHOSTS.ready(); GUESTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
@@ -736,6 +736,7 @@ const SET={
   signs:v=>{S.signs=v;save();HUD.signs(v);},
   mini:v=>{S.mini=v;keep();},crowd:v=>{S.crowd=v;keep();W?.crowd(v);},marks:v=>{S.marks=v==='1';keep();},
   calm:v=>{S.calm=v==='auto'?undefined:v==='steady';keep();W?.motion(S.calm);},
+  circle:v=>{S.circle=v==='1'?undefined:false;keep();W?.circle(S.circle!==false);},
   dry:v=>{S.dry=v==='1'||undefined;keep();W?.water(!S.dry,!S.rub);},
   rub:v=>{S.rub=v==='1'||undefined;keep();W?.water(!S.dry,!S.rub);},
   clear:v=>{S.clear=v==='1'||undefined;keep();W?.goggles(!S.clear);},
@@ -851,6 +852,7 @@ const MENU={
   camera:{title:'Camera',note:()=>KEYS.views[S.cam||'mid'],
     html:()=>`${choice('cam','View',KEYS.views,S.cam||'mid')}
       ${choice('calm','Camera movement',{auto:'Automatic',steady:'Steady',full:'Full'},S.calm==null?'auto':S.calm?'steady':'full')}
+      ${choice('circle','Camera circles you in menus',{1:'On',0:'Off'},S.circle===false?0:1)}
       <label class="shaker"><span>Camera shake<output>${shaky(W?.shake()??1)}</output></span><input type="range" id="rideShake" min="0" max="200" step="5" value="${Math.round((W?.shake()??1)*100)}"></label><small>None keeps the camera perfectly still behind you. 100% is steady hands, 200% is a wild filmer.</small>
       ${choice('clear','Goggles in first person',{0:'On',1:'Off'},+!!S.clear)}
       ${choice('dry','Water and fog on the goggles',{0:'On',1:'Off'},+!!S.dry)}
@@ -937,7 +939,7 @@ function rideOptions(first=''){
       <nav aria-label="Menu">${doors.map((d,i)=>DECK.card(d,i-(doors.length-1)/2,{title:DOORS[d][0],line:DOORS[d][1],note:lately(d),hill:hillPic},esc)).join('')}</nav>
       <div class="elsewhere"><a href="#tricks" data-leave class="forReal"><b>Trick tips</b><small>For real life</small></a><a href="#gear" data-leave>Gear</a><a href="#me" data-leave>Me</a></div></div>
     <section class="menuSide" aria-labelledby="menuTitle"><div class="menuPic" aria-hidden="true"></div><div class="menuHead"><button id="menuBack" aria-label="Back to the menu">‹</button><div><h2 id="menuTitle"></h2><p id="menuLine"></p></div></div><div class="menuTabs" role="group" aria-label="Pages"></div><div class="menuPage" id="menuPage" tabindex="-1"></div></section>
-    <div class="lookBar"><button id="lookBack">Back</button><button id="lookShot" class="main">Take a photo</button><small></small></div></div>`);
+    <div class="lookBar"><button id="lookBack">Back</button><button id="lookCircle"></button><button id="lookShot" class="main">Take a photo</button><small></small></div></div>`);
   const root=sheet.firstElementChild, page=$('menuPage'), tabs=root.querySelector('.menuTabs');
   const dress=()=>page.querySelectorAll('.events [data-event]').forEach(b=>{const e=CONTEST?.find(b.dataset.event);b.classList.add('held-at');b.insertAdjacentHTML('afterbegin',`<img src="${DECK.placeOf(e?.run,e&&COURSE.mountainOf(e.run))}" alt="" loading="lazy" decoding="async">`);});
   const fill=()=>{root.style.setProperty('--shade',light());page.innerHTML=MENU[menuPage].html();page.onclick=null;dress();MENU[menuPage].wire?.(page,()=>{const at=page.scrollTop;fill();page.scrollTop=at;},change);};
@@ -985,6 +987,8 @@ function rideOptions(first=''){
   const say=t=>{root.querySelector('.lookBar small').textContent=t;};
   if($('lookOn'))$('lookOn').onclick=()=>{root.classList.add('looking');look={};say(padOn?'Turn with the stick':desk?'Drag to turn, scroll to come closer':'Drag to turn, pinch to come closer');frame();$('lookBack').focus({preventScroll:true});};
   $('lookBack').onclick=home;
+  const circling=()=>{const on=S.circle!==false;$('lookCircle').setAttribute('aria-pressed',on);$('lookCircle').textContent=on?'Circling on':'Circling off';};circling();
+  $('lookCircle').onclick=()=>{S.circle=S.circle===false?undefined:false;keep();W?.circle(S.circle!==false);circling();};
   $('lookShot').onclick=async()=>{
     const pic=await W?.photo();if(!pic){say('That didn’t work. Try again');return;}
     const file=new File([pic],'steez-'+Date.now()+'.jpg',{type:'image/jpeg'});
