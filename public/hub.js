@@ -101,6 +101,13 @@ async function loadCalls() {
   });
 }
 
+/* Pom-poms, hidden gear and lost mittens: findsui.js. */
+let FINDS = null;
+async function loadFinds() {
+  const [m, w] = await Promise.all([import('./findsui.js'), import('./wallet.js')]);
+  FINDS = m.makeFindsUI({ host: $('v-ride'), esc, LODGE, owns: w.owns, worn: slot => WARDROBE.clean(S.wear)[slot] || '', wear: (slot, id) => { putOn(slot, id); W?.setMe(rider()); } });
+}
+
 /* Contests against the computer or your group: contestui.js. #contest opens the list and #contest-<id> goes straight to a start gate. */
 let CONTEST = null, called4 = '';
 const contestLink = () => { const m = location.hash.match(/^#contests?(?:-([\w-]{1,40}))?$/); if (!m) return; called4 = m[1] || 'list'; history.replaceState(null, '', '/play#ride'); };
@@ -211,8 +218,8 @@ async function start3d() {
   try {
     const first = ({ bigsnow: 'bigsnow', city: 'foundry' })[new URLSearchParams(location.search).get('park')] || S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await SCAN.load().catch(e => console.warn(e)); await cloth.fetchCloth(cloth.piecesOf(rider(), rider().sport === 'board')).catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    COURSE = await import('./course.js'); await openBuilder(); await openContests(); await loadStory(); await loadCalls();
-    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, weather: { time: S.time, sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    COURSE = await import('./course.js'); await openBuilder(); await openContests(); await loadStory(); await loadCalls(); await loadFinds().catch(e => console.warn(e));
+    W = m.makeWorld($('canvas'), { hud, cheer: (list, n) => FINDS?.cheer(list, n), taped, graphics: S.graphics || 'auto', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, weather: { time: S.time, sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots(Object.assign([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))], { seats: [0, 1, 2].map(() => GUESTS.tag()) })); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
     import('./hangui.js').then(m => { HANG = m.makeHangUI({ world: () => W, online: ONLINE, card: $('chat'), clear: clearPads, purse: $('purse'), shop: () => { inShop = true; rail = 'lodge'; location.hash = 'gear'; }, lift: () => { PICK?.here(); rideOptions('mountain'); }, about: () => { const p = W.stats(), s = p.stats, run = W.currentRun(), t = r => COURSE.RUNS[r]?.name.split(' · ').pop(), m = COURSE.mountainOf(run), spots = Object.keys(COURSE.RUNS).filter(r => r !== run && m && COURSE.mountainOf(r) === m && !COURSE.RUNS[r].open); return { ...W.weatherNow(), top: WARDROBE.shelf('gtop', S.wear?.gtop)?.name || '', name: S.name, trail: t(run) || 'that run', points: p.points, trick: s.bestName, score: s.best, falls: s.falls, done: !!p.done, trails: spots.map(t).filter(Boolean) }; } }); }).catch(e => console.warn(e)); import('./picker.js').then(m => { PICK = m.makePicker({ W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, events: id => CONTEST?.events(id) || [], old: plainMap, leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openContest(); openStory(); GHOSTS.ready(); GUESTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
@@ -752,6 +759,7 @@ const MENU={
   contests:{title:'Contests',show:()=>!!CONTEST?.menu.show(),note:()=>CONTEST.menu.note(),html:()=>CONTEST.menu.html(),wire:(el,redraw)=>CONTEST.menu.wire(el,redraw)},
   ghosts:{...GHOSTS.menu,show:()=>!SCHOOL.busy&&!PARTY.on},
   riders:{...GUESTS.menu,show:()=>!SCHOOL.busy&&!PARTY.on},
+  finds:{title:'Hidden things',show:()=>!!FINDS&&!SCHOOL.busy&&!PARTY.on,note:()=>FINDS.menu.note(),html:()=>FINDS.menu.html(),wire:el=>FINDS.menu.wire(el)},
   parks:{title:'Build a park',note:()=>BUILD?.menu.note()||'',show:()=>!!BUILD&&!SCHOOL.busy&&!PARTY.on,html:()=>BUILD.menu.html(),wire:el=>BUILD.menu.wire(el)},
   party:{title:'Split screen',note:()=>PARTY.menu.note(),html:()=>PARTY.menu.html(),wire:()=>PARTY.menu.wire()},
   phone:{title:'Phone controller',note:()=>PHONE.menu.note(),html:()=>PHONE.menu.html(),wire:el=>PHONE.menu.wire(el)},
@@ -846,7 +854,7 @@ function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}
 const DOORS={
   story:['Story','From local to the best there is',['story']],
   calls:['Your phone','Texts, calls and side challenges',['texts','dares']],
-  mountain:['Mountain','Pick a place, weather and parks',['mountain','weather','parks','practice','hill']],
+  mountain:['Mountain','Pick a place, weather and parks',['mountain','finds','weather','parks','practice','hill']],
   contests:['Contests','Slopestyle, halfpipe and races',['contests']],
   friends:['Friends','Ride together or split the screen',['online','ghosts','riders','party','match']],
   film:['Film','Your runs, replays and films',['record','film']],
@@ -1086,7 +1094,7 @@ function lodgeRack() {
 function putOn(slot, id) { const wear = { ...S.wear }; for (const k of Object.keys(undress(slot))) delete wear[k]; if (id) wear[slot] = id; else delete wear[slot]; S.wear = wear; const photo = { gtop: { top: '', back: '' }, ghat: { hat: '' }, gdeck: { ski: '', board: '' } }[slot]; if (id && photo) S.scan = { ...S.scan, ...photo }; delete trying[slot]; save(); }
 const redoRack = sel => { $('rack').innerHTML = racks(); $('rack').querySelector(sel)?.focus({ preventScroll: true }); };
 $('v-me').addEventListener('change', e => { const m = /^g-(g\w+)$/.exec(e.target.name); if (!m) return; const slot = m[1], id = e.target.value; if (!id || WALLET?.owns('gear:' + id)) putOn(slot, id); else trying = { ...trying, [slot]: id };
-  W?.setMe(rider()); W?.focus({ gtop: '', geyes: 'head', ghat: 'head', gdeck: 'feet' }[slot]); redoRack(`[name="${e.target.name}"]:checked`); });
+  W?.setMe(rider()); W?.focus({ gtop: '', geyes: 'head', ghat: 'head', gdeck: 'feet', ghands: 'hands' }[slot]); redoRack(`[name="${e.target.name}"]:checked`); });
 $('v-me').addEventListener('click', e => { const id = e.target.closest('[data-buy]')?.dataset.buy, o = id && LODGE.items[id]; if (!o || !inShop || o.price === null || WALLET.owns('gear:' + id) || !WALLET.spend(o.price, o.name)) return;
   WALLET.own('gear:' + id); const slot = Object.keys(LODGE.SLOTS).find(k => LODGE.SLOTS[k] === o.slot); putOn(slot, id); W?.setMe(rider()); redoRack(`[name="g-${slot}"]:checked`); });
 $('v-me').addEventListener('click', e => { const b = e.target.closest('[data-peel]'); if (!b) return; peeled = !!b.dataset.peel; $('rack').querySelectorAll('[data-peel]').forEach(x => x.setAttribute('aria-pressed', x === b)); W?.setMe(rider()); });
@@ -1133,7 +1141,7 @@ $('v-me').addEventListener('change', e => { const { name, value } = e.target; if
   else S[k] = value;
   if (name === 'w-art' && S.scan?.[S.sport]) { S.scan = { ...S.scan, [S.sport]: '' }; $('rack').innerHTML = racks(); $('rack').querySelector('[name=w-art]:checked')?.focus(); } // a drawn graphic instead of the photo
   // Picking another top, hat or color takes the KIOSK one off, since its colors are the shop's own.
-  const shelf = { 'w-cut': 'gtop', 'tint-jacket': 'gtop', 'w-hat': 'ghat', 'tint-helmet': 'ghat', 'w-eyes': 'geyes', 'tint-lens': 'geyes', 'w-art': 'gdeck', 'tint-deck': 'gdeck' }[name]; if (shelf && S.wear?.[shelf]) { S.wear = { ...S.wear }; delete S.wear[shelf]; $('rack').innerHTML = racks(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); }
+  const shelf = { 'w-cut': 'gtop', 'tint-jacket': 'gtop', 'w-hat': 'ghat', 'tint-helmet': 'ghat', 'w-eyes': 'geyes', 'tint-lens': 'geyes', 'w-art': 'gdeck', 'tint-deck': 'gdeck', 'w-hands': 'ghands', 'tint-mitts': 'ghands' }[name]; if (shelf && S.wear?.[shelf]) { S.wear = { ...S.wear }; delete S.wear[shelf]; $('rack').innerHTML = racks(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); }
   const gone = { 'w-cut': 'ktop', 'tint-jacket': 'ktop', 'w-hat': 'khat', 'tint-helmet': 'khat' }[name]; if (gone && S.wear?.[gone]) { S.wear = { ...S.wear }; delete S.wear[gone]; $('rack').innerHTML = racks(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); }
   if (name === 'w-extras' && S.wear.kneck) { if (!S.wear.extras.includes('chain')) delete S.wear.kneck; else S.wear.extras = S.wear.extras.filter(x => x !== 'chain'); }
   if (name === 'w-cut') redoRack(`[name="w-cut"]:checked`); // a vest shows what is worn underneath
