@@ -3,6 +3,7 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { postsOf } from './course.js';
 import { dress } from './worldsview.js';
+import { wrapOf, strip } from './artwork.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), mix = (a, b, t) => a + (b - a) * t;
 const mats = new Map(), paint = (color, o = {}) => { const k = color + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new THREE.MeshPhongMaterial({ color, shininess: 12, specular: '#222831', ...o })); return mats.get(k); };
 const steel = () => paint('#9aa4b2', { shininess: 80, specular: '#99a6b8' }), TAPE = '#ff6a13';
@@ -86,9 +87,29 @@ export function drawRail(f, at, top, floor, leg, parent) {
     if (f.ledge) for (const d of [f.on - .03, f.off + .03]) { const e = solid(new THREE.BoxGeometry(f.w + .04, .13, .02), paint(TAPE, { emissive: '#8a2c00' }), parent); e.position.copy(at(d, 0, top(d) - .12)); } // both ends in orange, so the block shows against the snow
     if (f.ledge) return;
   }
+  // Printed wraps, bolted on over the paint: artwork.js.
+  const print = wrapOf(f); if (print >= 0) for (const side of [-1, 1]) {
+    const n = Math.max(2, Math.ceil((f.off - f.on) / (f.solid ? 1 : .6))), len = (f.off - f.on) / n, along = shape => Array.from({ length: n + 1 }, (_, i) => { const d = f.on + len * i; return [shape(d, top(d)), i ? len : 0]; });
+    if (f.solid) { const deep = d => Math.min(.75, Math.max(.06, top(d) + .2 - Math.min(floor(d, side * r), top(d) - .05))); strip(along((d, y) => [0, 1].map(k => at(d, side * (r + .02), y - .05 - k * deep(d)))), 'tall', print, parent, side > 0, 1); }
+    else if (f.box) strip(along((d, y) => [at(d, side * (r + .004), y - .06), at(d, side * (r + .004), y - .295)]), 'thin', print, parent, side > 0);
+    else { const wide = Math.min(1.05, .4 / r), R = r + .006; strip(along((d, y) => [2, 1, 0, -1, -2].map(k => at(d, side * Math.cos(k / 2 * wide) * R, y - r + Math.sin(k / 2 * wide) * R))), 'tall', print, parent, side > 0); }
+  }
   if (f.bone) vertebrae(f, at, top, parent);
   if (f.giant) dress(f, at, top, floor, parent);
   for (const o of postsOf(f, top, floor)) { leg(at(o.d, o.x, o.y), at(o.d, o.out, o.g), o.w, o.l); if (!f.street && !f.box && !f.tube && o.x > 0) leg(at(o.d, 0, o.y), at(o.d, 0, o.y - .28), .04, .06); }
+}
+/* Snow packed up along both sides of a tube or box, the way a crew buries one: nearly to the top beside it, then sloping out to the hill.
+   `light(d, x)` is the colour the night gives the snow there. It wears the same snow as the hill, so it needs the same details on every corner. */
+export function drawBank(f, at, top, floor, light, snow, parent) {
+  const pos = [], uv = [], col = [], soft = [], q = [], r = f.w / 2, m = 9, n = Math.ceil((f.off - f.on) / .3), lump = (a, b) => .5 + .5 * Math.sin(a * 2.3 + b * 4.1 + f.s) * Math.sin(a * 5.1 - b * 1.7);
+  for (const s of [-1, 1]) for (let i = 0; i <= n; i++) {
+    const d = mix(f.on - .25, f.off + .25, i / n), end = Math.min(1, Math.min(d - f.on + .25, f.off + .25 - d) / .9), t = Math.max(f.on, Math.min(f.off, d)), high = top(t) - (f.box ? .16 : r * .75);
+    for (let j = 0; j <= m; j++) { const u = j / m, x = s * (r * (f.box ? .9 : .55) + u * (1.05 + .35 * lump(d, s))), g = floor(d, x), y = g - .05 + Math.max(0, high - g) * Math.sqrt(Math.max(0, end)) * (1 - u) ** 1.35 * (.86 + .2 * lump(d * 1.7, u * 3)), p = at(d, x, y), c = light(d, x);
+      pos.push(p.x, p.y, p.z); uv.push(p.x / 2.4, p.z / 2.4); col.push(...c); soft.push(.36);
+      if (i && j) { const k = pos.length / 3 - 1, a = k - m - 1; if (s > 0) q.push(a - 1, k - 1, a, a, k - 1, k); else q.push(a - 1, a, k - 1, a, k, k - 1); } }
+  }
+  const g = new THREE.BufferGeometry(); for (const [k, v, size] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3], ['soft', soft, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, size)); g.setIndex(q); g.computeVertexNormals();
+  const o = solid(g, snow, parent); o.renderOrder = 2; return o;
 }
 export function drawLegs(legs, parent) {
   if (!legs.length) return; const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steel(), legs.length), o = new THREE.Object3D(), d = V();

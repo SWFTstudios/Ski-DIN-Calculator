@@ -11,7 +11,7 @@
 <meta property="og:title" content="STEEZ! Ride it. Film it. Make it yours."><meta property="og:description" content="A ski and snowboard simulator for riders and filmers. Opens in your browser."><meta property="og:type" content="website"><meta property="og:image" content="https://ski-din-calculator.elombe.workers.dev/media/thumb.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&family=Barlow+Condensed:ital,wght@1,800&family=Caveat+Brush&display=swap">
-<link rel="stylesheet" href="bar.css"><script src="bar.js"></script><link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="bar.css"><script src="lang.js"></script><script src="bar.js"></script><link rel="stylesheet" href="home.css">
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="0 0 461 119"><g fill="currentColor" transform="translate(29 2) skewX(-14)"><path d="M1 75H33V87Q33 93 41 93T49 86Q49 80 42 77L15 62Q1 54 1 34Q1 0 43 0Q82 0 82 32V39H50V30Q50 23 42 23T34 30Q34 35 41 39L68 54Q82 62 82 81Q82 115 40 115Q1 115 1 85Z"/><path d="M78 2H160V30H137V113H102V30H78Z"/><path d="M163 2H233V29H197V44H229V70H197V86H233V113H163Z"/><path d="M237 2H307V29H271V44H303V70H271V86H307V113H237Z"/><path d="M311 2H389V26L350 86H389V113H310V89L349 29H311Z"/><path d="M393 2H430L425 78H397ZM395 83H426V113H395Z"/></g></symbol></svg>
 <a class="skip" href="#learn">Skip to the trick lesson</a>
@@ -35,6 +35,9 @@
     <div class="line" aria-hidden="true"><div id="cuts"></div><i id="head"></i></div>
     <div class="actions"><a class="btn" href="/play#ride"><span>Make your film</span></a><p class="pen">Same jump. Tap a camera.</p><button class="plain" id="reel">Stop the film</button></div></div>
 </div></section>
+
+<section id="nights" class="crew nights"><picture><source media="(max-width:760px),(max-aspect-ratio:1/1)" srcset="/media/nights-tall.webp"><img src="/media/nights-wide.webp" alt="" loading="lazy"></picture><video id="nightsFilm" muted loop playsinline preload="none" aria-label="In the game: riders in black under the floodlights, laying back over a mound, sliding tubes and throwing snow at the camera"></video>
+  <div><h2>After dark.</h2><p>Every shot here was ridden and filmed in the game. One tap cuts your own run in the same style.</p><a class="btn" href="/play#ride"><span>Ride the night</span></a></div></section>
 
 <section id="sides" class="sides"><a href="/play#ride" class="side" style="--pic:url(/media/still-wide.webp)"><div><p class="pen">For riders</p><h2>Ride it.</h2><p>233 tricks. Real jump physics. Learn it here, then take it to the snow.</p><span class="go">Drop in</span></div></a>
   <a href="/play#ride" class="side" style="--pic:url(/media/vhs.webp);--at:50% 100%/auto 118%"><div><p class="pen">For filmers</p><h2>Film it.</h2><p>Every run records itself. Pick your angles, cut it, and make your own ski film.</p><span class="go">Start filming</span></div></a></section>

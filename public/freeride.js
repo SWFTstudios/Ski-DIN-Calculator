@@ -6,6 +6,8 @@ import './selfie.js';
 import './cell.js';
 import { moveBody, applyBody } from './motion.js';
 import { lounging } from './lounge.js';
+import { deckAt } from './inside.js';
+import { villageOf } from './village.js';
 import { faceOf } from './feelings.js';
 import { onFoot, busy, ground, city, slowed, strides } from './onfoot.js';
 import { handle, gripName, nextGrip, freeHand, sideOf, restingPlace, BESIDE, INFRONT } from './handling.js';
@@ -72,10 +74,10 @@ export function spawn(course,s=0,x=0){
     pivotTurn:0,pivotRate:0,railFlight:null,float:false,drop:0,dropV:0,pedal:0,pedalV:0,shoulders:0,...FRESH,...HUCK,...SAVE,kick:0,steeled:0,stand:0,footL:.5,footR:.5,ball:0,setting:false,swap:null,...STEEL,buzz:0,ripple:0,shock:0,
     soft:0,sink:0,sinkV:0,stopping:'',slash:0,plow:0,slashSide:1,check:0,pullTime:0,pullMost:0,
     touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
-    skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,railSupport:0,
+    skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,laid:0,railSupport:0,
     runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
     startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,sideTime:0,oneSki:0,tapped:-1,crossing:0,leg:Math.max(0,(course?.legs||[]).findLastIndex(l=>l.s<=s)),buffer:0,cue:'',
-    own:false,behind:0, // own: a person is steering, so nothing else may. behind: which way their camera looks, measured from the trail
+    own:false,rooms:false,behind:0, // own: a person is steering, so nothing else may. rooms: the lodge doors work (inside.js). behind: which way their camera looks, measured from the trail
     base:0,swing:0,woods:0,on:-1, // free roam: which way the camera looks, how fast that turns, metres ridden through trees, and which trail you are on
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
     pipe:0,wall:0,u:0,goS:0,goX:0,goY:0,push:1,poling:false,pinL:-9,pinR:-9,bite:0,offLip:0,heldTurn:0,toLip:null,
@@ -1160,7 +1162,7 @@ function fixing(p,dt){
 }
 // Nobody walks straight into a trunk: a step before it you turn just enough to pass.
 function sidestep(p,course,way){
-  if(!course.around||p.prone>.5&&p.v<.1)return 0;const c=Math.cos(way), n=Math.sin(way);let near=1.9, by=0;
+  if(!course.around||p.prone>.5&&p.v<.1||deckAt(course,p.s,p.x)!==null)return 0;const c=Math.cos(way), n=Math.sin(way);let near=1.9, by=0;
   for(const o of course.around(p.s,p.x,2)){const a=o.s-p.s, b=o.x-p.x, u=a*c+b*n, w=b*c-a*n, room=o.r+.42;if(u>0&&u<near&&Math.abs(w)<room){near=u;by=-(Math.sign(w)||1)*Math.atan2(room-Math.abs(w),Math.max(.15,u-o.r));}}
   return by;
 }
@@ -1206,9 +1208,9 @@ function walk(p,course,dt){
   const want=size>.05?cut?.6:pace*size*(1-.35*Math.min(1,Math.abs(by)))*(1-.62*clamp(p.duck/.6,0,1))*(1-.25*Math.abs(p.past)):0;effortful(p,dt,size);p.haste=follow(p.haste,p.fly>0||p.prone?0:clamp((want-p.v)/2.6,-1,1),7,dt);
   if(!(p.fly>0))p.v+=clamp(follow(p.v,want,want>p.v?5:6,dt)-p.v,-6.5*dt,(p.v<2?5.5:3.2)*dt);
   if(p.v>.02)p.stride+=dt*gait(p).beat*(p.fly>0?.15:Math.min(1,p.v/.2));
-  const was=p.x, at=[p.s,p.x];p.s=clamp(p.s+p.v*cs*dt,0,Math.min(course.length,course.decor?.indoor||course.open?1e9:course.finish+84));p.x+=p.v*sn*dt;
+  const was=p.x, at=[p.s,p.x];p.s=clamp(p.s+p.v*cs*dt,0,course.open?course.length:course.decor?.indoor?course.length:course.city||!p.rooms||!villageOf(course)?Math.min(course.length,course.finish+84):course.finish+109);p.x+=p.v*sn*dt;
   if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was,p.y);
-  if(course.block){const t=p.turn;crash(p,course);p.turn=t;}
+  if(course.block&&!(p.rooms&&deckAt(course,p.s,p.x)!==null)){const t=p.turn;crash(p,course);p.turn=t;} // a building has its own doors and walls, see inside.js
   for(const o of p.others||[]){const a=p.s-o.s,b=p.x-o.x,far=Math.hypot(a,b);if(far<.75&&far>.01&&o.surface!=='air'){p.s=o.s+a/far*.75;p.x=o.x+b/far*.75;}} // step round people
   for(const o of p.folk||[]){const a=p.s-o.s,b=p.x-o.x,far=Math.hypot(a,b);if(far<.46&&far>.01){p.s=o.s+a/far*.46;p.x=o.x+b/far*.46;}} // in a crowd you come closer, with a shoulder turned
   if(!city(p,course,dt,at,going(p),size))ground(p,course,dt,going(p));
@@ -1519,6 +1521,7 @@ function tick(p,course,dt,board,poles){
     p.rate=follow(p.rate,want,p.loose?3.5:8-4*soft,dt);p.turn+=p.rate*dt;
     const force=p.v*(p.rate+p.swing+(mine?0:course.curve(p.s)*p.v)); // sideways push of the turn, and of the bend for a robot that is carried round it
     p.edge=follow(p.edge,clamp(Math.atan(force/G)/LEAN,-1,1),11,dt);
+    p.laid=follow(p.laid,mine?clamp((Math.abs(p.move)-.88)/.1,0,1)*clamp((Math.abs(p.edge)-.86)/.12,0,1)*Math.max(0,Math.sign(p.move*p.edge)):0,4.5,dt); // the stick held all the way over: laid right out, a hand on the snow
     const g=p.grade,c=1/Math.hypot(1,g);
     if(!board){const k=strain.turn(p.load,p.edge), f=letGo(p,[k*(1+.15*p.edge),k*(1-.15*p.edge)]);if(f){const how=motionOf(p,course);shed(p,course,f,how);p.stats.falls++;p.chain=[];p.bank=0;announce(p,popped(f));fall(p,Math.max(9,p.v),0,f===1?1:-1,course,how);down_(p,course);return;}}
     // Skating and poling get you going, then gravity does the work.
@@ -1668,6 +1671,7 @@ function guarded(p,pose,much=1){
   else{pose.guard=[1,-1].map(s=>.92*g*clamp(1-Math.max(0,-s*side)*2.2,0,1));pose.tilt+=.2*g*side;pose.lean-=.1*g*(1-Math.abs(side));}
 }
 const AWAY=p=>Math.exp(-p.airTime*5); // the lean you leave the lip with goes on into the air and fades there
+const HAND_DOWN={toe:{x:0,y:-.24,z:.26},heel:{x:0,y:-.24,z:-.2},ski:{x:.25,y:-.26,z:.04}}; // where a hand on the snow goes, from its shoulder, in body heights: in front of you on your toes, behind you on your heels
 const ROLL=10; // how quickly a body rolls from edge to edge, rad/s
 /* While physics has the body, the joints it left are what you see. They are kept measured from where the rider is, and so are the ones a fall starts from. */
 export function animateRide(p,r,course){
@@ -1729,7 +1733,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   const push=clamp(effort(drive)*1.5,0,1)*clamp(reachable(p.v)*2.5,0,1), skate=push*(sticks?clamp((8-p.v)/2,0,1):1);
   const beat=Math.sin(p.phase), beatAt=POLE.stroke(p.phase), haul=sticks?push*POLE.crunch(beatAt):0, high=sticks?push*POLE.tall(beatAt):0, carried=skate*POLE.over(beatAt), breath=.018*Math.sin(p.sway);
   const tuck=air||rail?0:Math.max(0,p.gas)*clamp((p.v-5)/4,0,1)*(1-push), lean=rail?0:m.roll*LEAN*.92*taller(p)*(air&&!p.pipe?AWAY(p):1), sit=p.down>0&&!p.tumble?Math.sin(Math.min(1,p.down*1.4)*pi/2):0;
-  const toe=board&&!rail?air?-m.roll*side*Math.cos(p.startYaw)*AWAY(p):-m.roll*side*Math.cos(p.yaw)-p.brake*clamp(p.v/2,0,1)*.7*(p.chop>.02?Math.sign(p.slash)*side:1):0, stop=stopAngle(p,board), across=air||rail?0:Math.abs(p.slash); // + on the toe edge
+  const toe=board&&!rail?air?-m.roll*side*Math.cos(p.startYaw)*AWAY(p):-m.roll*side*Math.cos(p.yaw)-p.brake*clamp(p.v/2,0,1)*(.7+.24*clamp(Math.abs(p.slash)*(p.v-6)/6,0,1))*(p.chop>.02?Math.sign(p.slash)*side:1):0, stop=stopAngle(p,board), across=air||rail?0:Math.abs(p.slash); // + on the toe edge
   const wedge=board||air||rail?0:p.plow*clamp(p.v/2,0,1)*(1-across);
   // Nobody holds still: the weight drifts from foot to foot and the eyes wander, on clocks that never quite line up.
   const drift=(Math.sin(p.sway*.31)+.6*Math.sin(p.sway*.73+1.3))/1.6*(air||rail?0:1), gaze=(Math.sin(p.sway*.17+2)+.7*Math.sin(p.sway*.41))/1.7*(air||rail?0:1);
@@ -1834,6 +1838,13 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     const round=Math.sign(p.slash)*(Math.cos(p.heading)<0?-1:1);
     pose.wide+=.18*across;pose.twist-=.62*stop*way;pose.lean+=.1*across;pose.arms+=.3*across;pose.flare=Math.max(pose.flare||0,.55*across);
     pose.footZ[0]+=.07*round*across;pose.footZ[1]-=.07*round*across; // the uphill ski leads
+  }
+  // A slash on a board: folded low over the edge, arms open and trailing.
+  if(board&&across>.05&&!air){const k=across*clamp((p.v-4)/6,0,1);pose.crouch+=.16*k;pose.arms+=.25*k;pose.flare=Math.max(pose.flare||0,.5*k);}
+  /* Laid right over in a turn, you sink low and one hand trails on the snow. */
+  if(!air&&!rail&&!p.pipe&&!sticks&&!p.tumble){
+    const k=ease_(p.laid*1.05)*clamp((p.v-5)/4,0,1)*(1-across)*(1-clamp(Math.abs(p.press)*3,0,1))*(1-p.crouch)*(board?1:clamp(Math.cos(p.yaw)*2,0,1)); // on skis not in switch, where you look back over that shoulder
+    if(k>.001){const low=(p.edge>0)===board?1:0, hand=board?p.edge*side<0?HAND_DOWN.toe:HAND_DOWN.heel:HAND_DOWN.ski;pose.drag=[0,1].map(i=>i===low?{...hand,w:k}:null);pose.crouch+=(board?.2:.34)*k;}
   }
   if(!air&&course){
     const surface=(along,across)=>{

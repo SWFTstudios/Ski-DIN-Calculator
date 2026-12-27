@@ -15,7 +15,7 @@ function makeStoryboard(app){
     shoot=null;bar();film=null;const films=app.studio().films();
     app.sheet(`<div class="sb"><h2>Make a film</h2><p class="soft">Pick a plan. Ride one shot at a time. We join them up.</p>
       <div class="sbPlans">${Object.entries(FILM.BOARDS).map(([k,b])=>`<button data-plan="${k}"><b>${b.name}</b><small>${b.about}</small><i>${b.cards.length} shot${b.cards.length===1?'':'s'}</i></button>`).join('')}</div>
-      ${films.length?`<h3>Your films</h3><ul class="sbFilms">${films.map(f=>`<li><button data-film="${esc(f.id)}"><b>${esc(f.name)}</b><small>${FILM.done(f)} of ${f.cards.length} shots</small></button></li>`).join('')}</ul>`:''}
+      ${films.length?`<h3>Your films</h3><ul class="sbFilms">${films.map(f=>`<li><button data-film="${esc(f.id)}"><b translate="no">${esc(f.name)}</b><small>${FILM.done(f)} of ${f.cards.length} shots</small></button></li>`).join('')}</ul>`:''}
       <div class="row"><button data-shut>Close</button></div></div>`);
     wire(document.querySelector('.sb'),d=>{
       if(d.plan){film=FILM.make(d.plan,app.place());save();board();}

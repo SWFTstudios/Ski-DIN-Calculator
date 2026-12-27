@@ -11,6 +11,10 @@ export const dice=seed=>{let a=seed>>>0;return ()=>{a=a+0x6D2B79F5|0;let t=Math.
 /* Who the i-th person of a base is. Always the same person, with the same clothes, whenever you come back. */
 export function whoIs(base,i,staff){const id=`${base}#${staff?'s':''}${i}`, h=hash(id), first=hash(base)%NAMES.length;return {id,name:NAMES[(first+(staff?NAMES.length-1-i:i)*5)%NAMES.length],temper:KINDS[(h>>>5)%KINDS.length],seed:h,staff:!!staff};}
 
+/* Sal, who runs Second Chair at every base and turns up in the story: always the same person, whoever else is about. `look` goes over how people.js would
+   dress a stranger, and `look.body` over the detailed rider of closeup.js. */
+export const SAL_IS={id:'sal',name:'Sal',temper:KINDS[0],seed:58,staff:true,look:{cm:176,jacket:'#8a4632',pants:'#3a3f45',hat:'#2f4a5c',helmet:null,lens:null,up:false,skin:'#c98f68',hair:'#c9c5bb',gloves:'#5a3d28',sport:'ski',
+  body:{head:'two',face:'beard',hair:'#c9c5bb',hat:'beanie',helmet:'#2f4a5c',cut:'flannel',legs:'work',hands:'bare',kg:84}}};
 /* ---------- how well you know them ---------- */
 export const LEVELS=[[0,'New face'],[2,'You have met'],[8,'Friend'],[16,'Crew']], KEY='steez-friends', MOST=200;
 export const levelOf=p=>LEVELS.reduce((n,[at],i)=>p>=at?i:n,0);

@@ -3,6 +3,7 @@
    they do, and hangout.js who shakes your hand. This only turns that into the numbers a rider is made of. */
 import {animateRide,gait,spawn} from './freeride.js';
 import {gestOf,secsOf} from './gestures.js';
+import {deckAt} from './inside.js';
 import {moodAt} from './feelings.js';
 import {eyeTo,join,standing} from './meet.js';
 import {DANCE,DANCES,FOOD,LOUNGE,MUG,SIT,WARM,WAVE} from './lounge.js';
@@ -16,7 +17,7 @@ export function bodyFor(look,seed=0){
   const hat=look.helmet?'helmet':of(CAPS,7);
   return {sport:look.sport,cm:Math.round(look.cm),kg:Math.round((look.cm/100)**2*(21+n(5)%5)),head,skin:look.skin,hair:dark||MID.includes(look.skin)?of(['#17110f','#1d1512','#2a1c14'],11):look.hair||of(['#2a1c14','#5a3620','#a5672f','#c9a25e'],11),
     hat:hat==='cuff'?'beanie':hat,helmet:look.helmet||look.hat,cut:of(TOPS,9),jacket:look.jacket,second:look.hat,pants:look.pants,mitts:look.gloves,boots:look.boots,hands:look.mug||n(13)%3?'gloves':'bare',
-    face:head==='two'||head==='one'&&n(4)%3===0?'beard':'bare',mask:null,eyes:'none',poles:false,lite:'face',...(look.cans?{extras:['phones']}:{})};
+    face:head==='two'||head==='one'&&n(4)%3===0?'beard':'bare',mask:null,eyes:'none',poles:false,lite:'face',...(look.cans?{extras:['phones']}:{}),...look.body};
 }
 /* Everything about person `p` as the numbers of a rider. `beat` is where the music is, `me` where you stand, `snap` puts them there at once. */
 export function act(q,p,dt,{beat=0,y=0,snap=false}={}){
@@ -43,7 +44,7 @@ export function makeCloseUp({cam,make,most=()=>3,keep=8,cloth=(r,dt)=>r.cloth(dt
   const hide=b=>{b.r.root.visible=false;b.shown=false;};
   function build(p){
     const b={p,r:make(bodyFor(p.look,p.who?.seed??Math.floor(p.one*1e9))),q:spawn(course,p.s,p.x),shown:false};Object.assign(b.q,LOUNGE,{sway:p.one*30,board:b.r.board});b.r.equip(false);b.r.buckles?.(true);
-    b.on={__proto__:course,height:(s,x)=>course.height(s,x)+(p.up||0)};built.set(p,b); // `on` a deck the boards are the ground
+    b.on={__proto__:course,whole:course,height:(s,x)=>Math.max(course.height(s,x)+(p.up||0),deckAt(course,s,x)??-1e9)};built.set(p,b); // `on` a deck the boards are the ground
     if(built.size>keep){const old=[...built.values()].filter(o=>!o.shown&&o!==b).sort((a,b)=>b.gap-a.gap)[0];if(old){old.r.root.removeFromParent();old.r.root.traverse(o=>{o.geometry?.dispose();o.skeleton?.dispose();});built.delete(old.p);}}
     return b;
   }

@@ -30,6 +30,11 @@ test('A small mistake is a stumble, a hard one is a fall, and pushing gets you u
   const c=hill(),time=gas=>{const p=rider(c,{v:6});fall(p,13,4,1);let t=0;p.gas=gas;while(p.tumble){advance(p,c,DT,false,true);t+=DT;}return t;};
   assert.equal(fall(rider(c),4,1,1),false);assert.ok(time(1)<time(0)-.5);
 });
+test('A body that keeps twitching gets up all the same, but not while it is still sliding',()=>{
+  const c=hill(),time=(o={},each)=>{const p=rider(c,{v:6,...o});fall(p,13,4,1);let t=0;while(p.tumble&&t<30){if(p.sim)p.sim.calm=0;each?.(p);advance(p,c,DT,!!o.board,true);t+=DT;}return t;};
+  for(const board of [false,true]){const t=time({board});assert.ok(t>8&&t<12,'up after '+t);}
+  assert.equal(time({},p=>{if(!p.rise&&p.sim)for(const v of p.sim.v)v[2]=6;})>=30,true,'stays down while sliding');
+});
 test('Sitting down, crawling and hopping, in boots and with a board on',()=>{
   const c=hill(5);
   for(const board of [false,true]){const p=rider(c,{board});sit(p);run(p,c,2);assert.equal(p.seat,1);assert.equal(p.v,0);p.gas=1;run(p,c,3);assert.equal(p.seat,0);assert.ok(p.v>1);}

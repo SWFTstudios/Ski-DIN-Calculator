@@ -103,7 +103,8 @@ export function placed(p,course,by,to){
   if(Math.abs(ds)+Math.abs(dx)>1e-6)d.x.forEach((q,i)=>{q[0]+=dx;q[2]+=ds;if(dx*d.v[i][0]<0)d.v[i][0]*=-.2;if(ds*d.v[i][2]<0)d.v[i][2]*=-.2;});
   p.y=Math.max(to,(d.x[HL][1]+d.x[HR][1])/2-1);show(p,course);
   const push=p.held||Math.hypot(p.move,p.gas)>.4;
-  if(still(d)&&p.tumble>.5&&d.calm>(push?.45:.45+breath(p)))settle(p,course);
+  // A body that keeps twitching, with a leg caught under it for example, is let up after eight seconds, once it is no longer sliding.
+  if(p.tumble>.5&&(d.calm>(push?.45:.45+breath(p))||still(d)&&p.v<1))settle(p,course);
 }
 // Lying still for a breath, longer after a hard one. Any push or pop gets you up sooner.
 const breath=p=>.1+.5*p.hurt, UP=[1.55,1.75];
