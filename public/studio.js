@@ -1028,6 +1028,7 @@ function makeStudio(app){
     app.sheet(`<div class="stAsk"><h2>Save video</h2><p class="soft">${clock(total())} long, ${w} × ${h}</p>
       ${pick('Frames',EDIT.RATES,fps,'Frames a second')}${pick('Shutter',EDIT.SHUTTERS,edit.shutter||'180','Motion blur')}
       <p class="soft">Natural blur looks like film. Fast saves sooner.</p>
+      ${app.pro?.marks()?'<p class="soft">Free films carry a small STEEZ! mark and a short end card. <button class="plain" data-pro>Save without the watermark</button></p>':''}
       <div class="row"><button id="stGoSave" class="main">Save</button><button data-shut>Cancel</button></div></div>`);
     $('stGoSave').onclick=save;
     document.querySelector('.stAsk').addEventListener('click',e=>{
@@ -1038,21 +1039,22 @@ function makeStudio(app){
   }
   async function save(){
     if(busy)return;endLoop();panel.hide();stop();
-    const job=busy={off:false,stop(){this.off=true;}}, keepT=t, [,w,h]=EDIT.SHAPES[edit.shape], {fps,open,parts}=EDIT.shutter(edit);
+    const job=busy={off:false,stop(){this.off=true;}}, keepT=t, [,w,h]=EDIT.SHAPES[edit.shape], {fps,open,parts}=EDIT.shutter(edit), marked=!!app.pro?.marks(), length=total();
     app.sheet(`<canvas id="stPeek" aria-hidden="true"></canvas><h2>Saving your video</h2><p class="soft" id="stSaving" role="status">Getting ready…</p><progress id="stBar" max="1" value="0"></progress><div class="row"><button data-shut>Cancel</button></div>`,()=>job.stop());
     let file=null, problem='';
     try{
       const {film}=await import('./video.js');
-      await document.fonts?.load('800 40px Archivo').catch(()=>{});
+      await document.fonts?.load('800 40px Archivo').catch(()=>{});if(marked)await document.fonts?.load('600 40px Archivo').catch(()=>{});
       const world=W(), began=performance.now(), sheet=document.createElement('canvas');let i=0;job.slice=open/parts;
       file=await film({
-        width:w,height:h,seconds:total(),fps,off:()=>job.off,
+        width:w,height:h,seconds:length+(marked?MARK.END:0),fps,off:()=>job.off,
         size:(a,b)=>world.size(a,b),
         // The first picture is a cut, so time only starts moving with the second.
         first(){i=0;t=0;cut=true;}, next(){i++;},
         /* One frame is a few moments from while the shutter was open, laid over each other, so arms, skis and snow all smear the way they
            really moved. A cut in the middle starts the frame again: two shots never show at once. */
         draw(g,a,b){
+          if(marked&&i/fps>=length)return MARK.card(g,a,b,location.host);
           for(let k=0,n=0;k<parts;k++){
             if(world.shoot(Math.max(0,i/fps+job.slice*(k+.5)-t)))n=0;
             g.globalAlpha=1/++n;g.drawImage($('canvas'),0,0,a,b);
@@ -1060,6 +1062,7 @@ function makeStudio(app){
           g.globalAlpha=1;
           if(looking()!=='none'||EDIT.going(edit,t).length){sheet.width=a;sheet.height=b;draw(sheet.getContext('2d'),a,b);const done=finished(g.canvas,sheet,a,b);g.drawImage(done||sheet,0,0,a,b);}
           else draw(g,a,b);
+          if(marked)MARK.draw(g,a,b,{clip:here().i,t:i/fps,look:edit.fx});
           // Show the video as it is made.
           const peek=$('stPeek');if(peek&&i%4===0){if(!peek.width||peek.height!==240){peek.height=240;peek.width=Math.round(240*a/b);}peek.getContext('2d').drawImage(g.canvas,0,0,peek.width,peek.height);}
         },
@@ -1072,7 +1075,7 @@ function makeStudio(app){
     if(link)URL.revokeObjectURL(link);link=URL.createObjectURL(file);
     const share=navigator.canShare?.({files:[file]});
     app.sheet(`<video src="${link}" controls playsinline autoplay loop muted></video><h2>Your video is ready</h2><p class="soft">${w} × ${h}, ${fps} frames a second, ${(file.size/1e6).toFixed(0)} MB.</p>
-      <div class="row">${share?'<button id="stShare" class="main">Share</button>':''}<a class="btn ${share?'':'main'}" href="${link}" download="${file.name}">Download</a>${app.cloud?'<button id="stCloud">Save to my account</button>':''}<button id="stKeep">Add to my clips</button><button data-shut>Done</button></div><p class="msg" id="stMsg" role="status"></p>`);
+      <div class="row">${share?'<button id="stShare" class="main">Share</button>':''}<a class="btn ${share?'':'main'}" href="${link}" download="${file.name}">Download</a>${app.cloud?'<button id="stCloud">Save to my account</button>':''}<button id="stKeep">Add to my clips</button><button data-shut>Done</button></div>${marked?'<div class="row"><button data-pro>Save it without the watermark</button></div>':''}<p class="msg" id="stMsg" role="status"></p>`);
     given(file,share);
     if(app.cloud)$('stCloud').onclick=async e=>{
       const b=e.target, tell=m=>{if(b.isConnected)$('stMsg').textContent=m;};
