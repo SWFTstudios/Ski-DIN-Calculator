@@ -98,6 +98,8 @@ const S=Math.sin, up=x=>Math.max(0,x), smooth=x=>{x=Math.max(0,Math.min(1,x));re
 const leg=(p,i,f,o,k)=>{const n=LEG+i*3;p[n]=f;p[n+1]=o;p[n+2]=k;}, arm=(p,i,f,o,b,n=0)=>{const m=ARM+i*4;p[m]=f;p[m+1]=o;p[m+2]=b;p[m+3]=n;};
 /* `o` is the person: `way` of doing it (0 to 1, theirs alone), `talk` while they are the one speaking, `stride` how far they have walked,
    `h` how high the seat is, `beat` where the music is. `t` is seconds. */
+// An arm up in greeting, over whatever else they do. The left one, if there is a mug in the right.
+export function waveOver(p,t,k,mug){const m=ARM+(mug?0:4), to=[2.75,.35+.28*S(t*9),.35,0];for(let i=0;i<4;i++)p[m+i]+=(to[i]-p[m+i])*k;}
 export const POSES={
   stand(p,t,o){
     const w=S(t*.35+o.way*20)*.07;p[TILT]=w*.55;p[LEAN]=.03+S(t*1.7+o.way*9)*.008;p[TWIST]=S(t*.23+o.way*30)*.12;p[LOOK]=S(t*.4+o.way*50)*.3;p[NOD]=.03+(o.hear?up(S(t*4.4+o.way*7))*up(S(t*.7+o.way*5))*.12:0);

@@ -1,7 +1,7 @@
 /* Contests on screen: picking one, the countdown, one quiet line while you ride, and the results. contest.js runs the event, world.js draws it.
    A series is several contests with points for every place; it is kept on this device, so you can stop and go on another day.
    app: {name(), outfit: {has, on(yes), save(), clear()}, world(), esc, runs(), run(id), ride(), shut(), sheet(html), no(), speedy(), group: {on, drop(event, run), field(), result(...)}, take(), watch(id), leave()} */
-import {COUNT,FIELD,KINDS,LEVELS,POINTS,RIVALS,SERIES,STYLES,addResult,clock,eventOf,eventsIn,field,goodSeries,keepBest,newSeries,nth,pointsText,runsOf,seriesOf,seriesTable,styleOf,turnName} from './contest.js';
+import {COUNT,FIELD,KINDS,LEVELS,POINTS,RIVALS,SERIES,STYLES,addResult,clock,eventOf,eventsIn,field,goodSeries,keepBest,newSeries,nth,pointsText,prize,runsOf,seriesOf,seriesTable,styleOf,turnName} from './contest.js';
 import {BIB_COLOURS,BIB_STYLES,bibId,drawBib,tidyName} from './bib.js';
 const KEY='steez-contests', ABOUT={easy:'Relaxed riders who keep it simple.',medium:'Good park riders and quick skiers.',hard:'They go big and don’t brake. They also crash more.'}, ORDER=['easy','medium','hard'];
 export {eventsIn};
@@ -82,6 +82,7 @@ export function makeContests(app){
     if(cup&&!points){points={place:at+1,got:POINTS[at]||0};cup=kept.series=addResult(cup,t);const end=cup.at>=seriesOf(cup.id).events.length;if(end){const s=seriesTable(cup), n=s.findIndex(o=>o.you)+1, was=(kept.cups||={})[cup.id]||={};was[cup.level]=Math.min(was[cup.level]||99,n);kept.series=null;}}
     store();
     const all=points&&seriesTable(cup), of=points&&seriesOf(cup.id).events.length;tell(at+1,best,points?{id:cup.id,at:cup.at,of,points:all.find(o=>o.you).points,place:cup.at>=of?all.findIndex(o=>o.you)+1:null}:null);
+    saved.prize=m.alone||best===null?0:prize(m.level,at+1);if(saved.prize)app.pay?.(saved.prize,m.event.title);
   }
 
   /* ---------- results ---------- */
@@ -103,7 +104,7 @@ export function makeContests(app){
       if(!m.last)under=esc(mine.words);
       else if(ready){
         under=at?ahead.best!=null&&me.best!=null?`${gap(ahead.best,me.best)} behind ${esc(ahead.name)}.`:'':behind?.best!=null?`${gap(me.best,behind.best)} ahead of ${esc(behind.name)}.`:'';
-        if(!m.race)under+=' '+esc(mine.words);if(saved?.better)under+=' That is your best yet.';
+        if(!m.race)under+=' '+esc(mine.words);if(saved?.better)under+=' That is your best yet.';if(saved?.prize)under+=` You win $${saved.prize}.`;
       }else under='The others are still on their way down.';
       // In a series, the points are what matters now.
       if(points){
@@ -116,10 +117,10 @@ export function makeContests(app){
     const more=points&&cup.at<seriesOf(cup.id).events.length&&find(seriesOf(cup.id).events[cup.at]), up=!m.alone&&!cup&&m.last&&m.settled&&m.table()[0].you&&ORDER[ORDER.indexOf(m.level)+1], other=m.last&&!cup&&next(), take=app.take(), b=(c,text,main)=>`<button data-c="${c}" ${main?'id="again" class="main"':''}>${text}</button>`;
     el.innerHTML=`<p class="evName">${esc(m.event.title)}${m.alone?'':' · '+LEVELS[m.level]}</p><h2>${head}</h2>${under.trim()?`<p>${under.trim()}</p>`:''}<ol class="podium">${rows.join('')}</ol>
       <div class="row">${m.alone?b('again','Line up again',1):!m.last?b('heat',`Drop in for ${turnName(m.event)} ${m.run+1}`,1):more?b('series','Next: '+esc(more.title),1):points?b('list','All contests',1):cup?'':up?b('up',`Try ${LEVELS[up]}`,1)+b('again','Rematch'):b('again','Rematch',1)}${other&&!m.alone?b('next','Next: '+esc(other.title)):''}</div>
-      <div class="row quiet">${take?b('watch','Watch and edit'):''}${m.last&&(!points||more)?b('list','All contests'):''}${b('leave','Ride on')}</div>`;
+      <div class="row quiet">${take?b('watch','Watch and edit'):''}${m.last&&(!points||more)?b('list','All contests'):''}${m.last&&(m.settled||m.alone)&&W().hang?.there?b('base','Hang out'):''}${b('leave','Ride on')}</div>`;
     el.onclick=e=>{const c=e.target.closest('[data-c]')?.dataset.c;if(!c)return;e.stopPropagation();
       const go=(id,lv)=>start(id,lv).then(t=>{if(t){const p=document.createElement('p');p.className='msg';p.role='alert';p.textContent=t;el.append(p);}});
-      ({again,heat,series:()=>nextUp().then(t=>{if(t){note=t;app.menu();}}),up:()=>{level=kept.level=up;store();go(m.event.id,up);},next:()=>go(other.id,m.level),watch:()=>app.watch(take),list:()=>app.menu(),leave:()=>{W().resetRun();}})[c]();};
+      ({again,heat,series:()=>nextUp().then(t=>{if(t){note=t;app.menu();}}),up:()=>{level=kept.level=up;store();go(m.event.id,up);},next:()=>go(other.id,m.level),watch:()=>app.watch(take),list:()=>app.menu(),base:()=>{W().contest(null);off();app.base();},leave:()=>{W().resetRun();}})[c]();};
     if(had)el.querySelector(`[data-c="${had}"]`)?.focus();
     return true;
   }

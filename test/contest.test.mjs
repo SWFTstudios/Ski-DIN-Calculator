@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {chooseHuck,chooseTrick,EVENTS,KINDS,LEVELS,RIVALS,POINTS,SERIES,STYLES,addResult,goodSeries,jumpOf,newSeries,runsOf,seriesTable,trickKey,clock,drive,enter,eventsIn,field,grade,judge,keepBest,makeMatch,nth,route,talent} from '../public/contest.js';
+import {chooseHuck,chooseTrick,EVENTS,KINDS,LEVELS,RIVALS,POINTS,SERIES,STYLES,addResult,goodSeries,jumpOf,newSeries,runsOf,seriesTable,trickKey,clock,drive,enter,eventsIn,field,grade,judge,keepBest,makeMatch,nth,prize,route,talent} from '../public/contest.js';
 import {RUNS,loadRun,makeCourse} from '../public/course.js';
 import {CAST} from '../public/crowd.js';
 import {layout,makeHeat,roar} from '../public/arena.js';
@@ -133,4 +133,8 @@ test('The crowd and the fences keep off the run',async()=>{
 test('A bib is one short text, and nothing odd gets on it',()=>{
   const id=bibId({style:'wild',colour:'pink',no:7,name:'Elo'});assert.equal(id,'bib:wild:pink:7:ELO');assert.deepEqual(readBib(id),{style:'wild',colour:'pink',no:7,name:'ELO'});
   assert.equal(bibId({style:'x',colour:'constructor',no:1e9,name:'a:b\u202ec'}),'bib:bubble:lime:99:ABC');assert.equal(readBib('bib:toString:lime:1:A'),null);assert.equal(readBib(12),null);assert.equal(tidyName('  abcdefghijklmno '),'ABCDEFGHIJ');
+});
+test('The first three win game cash, more against harder riders',()=>{
+  for(const l of Object.keys(LEVELS)){assert.ok(prize(l,1)>prize(l,2)&&prize(l,2)>prize(l,3)&&prize(l,3)>0);assert.equal(prize(l,4),0);}
+  assert.ok(prize('hard',1)>prize('medium',1)&&prize('medium',1)>prize('easy',1));assert.equal(prize('',1),0);assert.equal(prize('easy',0),0);
 });
