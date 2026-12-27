@@ -30,4 +30,9 @@ for (const board of [false, true]) test(`every long rail is ridden to its end ${
     for (let t = 0; t < 30 && p.s < f.s + f.end + 40; t += 1 / 60) { if (p.rail) p.move = Math.max(-1, Math.min(1, -(p.tip * 3 + p.tipV * .9))); else steer(p, f.x); advance(p, c, 1 / 60, board); if (p.rail === f) far = along(f, p); }
     assert.ok(far > f.off - 3, `${f.name} at ${v}: left it after ${far | 0} of ${f.off | 0} m`); }
 });
+test('nothing slows you down for a giant rail', () => {
+  for (const f of c.rails.filter(f => f.giant)) { const p = drop(f.s - 60, f.x, 26, 'beginner'); let on = 0, far = 0;
+    for (let t = 0; t < 30 && p.s < f.s + f.end + 40; t += 1 / 60) { p.move = p.rail ? Math.max(-1, Math.min(1, -(p.tip * 3 + p.tipV * .9))) : 0; advance(p, c, 1 / 60, false); if (p.rail === f) { on ||= p.v; far = along(f, p); } }
+    assert.ok(on > 20, `${f.name} was met at ${on.toFixed(1)} m/s`); assert.ok(far > f.off - 3, `${f.name} ended after ${far | 0} m`); assert.equal(p.stats.falls, 0, f.name); }
+});
 test('the trail map has every way down, drawn inside the mountain', () => { const m = peakMap(); assert.equal(m.lines.length, land.trails.length); for (const l of m.lines) for (const p of l[7].split(' ')) { const [x, y] = p.split(',').map(Number); assert.ok(x > -1 && x < 2401 && y > -1 && y < 6001, l[2]); } });
