@@ -1,7 +1,7 @@
 /* Markers on what is ahead of you: a label over the next jumps and rails, and a red warning on a tree or lift tower you are about to ride into.
    The first half is plain sums, tested in test/marks.test.mjs. The rest draws. */
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const kindOf=f=>f.kind==='rail'?f.bonk?'Stump':f.log?f.jam?'Leaning trunk':'Log':f.ledge?'Ledge':f.jam?'Pole jam':f.tube?'Tube':f.box?'Box':'Rail':{jump:'Jump',roller:'Rollers',banks:'Banks',pipe:'Halfpipe',mound:'Bump',spine:'Long bump'}[f.kind]||f.name||'Feature';
+const kindOf=f=>f.kind==='rail'?f.bonk?'Stump':f.log?f.jam?'Leaning trunk':'Log':f.ledge?'Ledge':f.jam?'Pole jam':f.tube?'Tube':f.box?'Box':'Rail':{jump:'Jump',roller:'Rollers',banks:'Banks',pipe:'Halfpipe',mound:'Bump',knuckle:'Knuckle',spine:'Long bump'}[f.kind]||f.name||'Feature';
 /* The features you will reach in the next four and a half seconds, nearest first: {key,name,short,icon,s,x,far}. Only what is in front of you
    and near your line, the nearest row before the next, so a full park never fills the picture. */
 export function featuresAhead({course,p},most=3){
