@@ -56,7 +56,7 @@ let BUILD = null;
 async function openBuilder() {
   BUILD = (await import('./builder.js')).makeBuilder({
     esc, el: $('builder'), world: () => W, speed: v => SPEED.text(v), sheet: h => overRide(h), shut: () => { goOn = false; if (sheet.open) shut(); }, run: r => goRun(r),
-    here: r => { S.run = r; S.spot = ''; looking = ''; keep(); }, hush: () => { paused = true; clearPads(); drawRide(); },
+    here: r => { S.run = r; S.spot = ''; keep(); }, hush: () => { paused = true; clearPads(); drawRide(); },
     ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); },
     no: () => SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : ONLINE.code ? 'Leave your group to build. You can ride your parks together afterwards.' : ''
   });
@@ -75,12 +75,12 @@ function openContest() {
   if (view !== 'ride') { location.hash = 'ride'; setTimeout(go, 60); } else go();
 }
 async function openContests() {
-  CONTEST = (await import('./contestui.js')).makeContests({
+  const C = await import('./contestui.js'); CONTEST = C.makeContests({
     esc, world: () => W, runs: () => COURSE.RUNS, run: r => goRun(r), hide: () => SCHOOL.busy || PARTY.on, no: () => SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : BUILD?.on ? 'Close the park builder first.' : '',
     ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); },
     menu: () => rideOptions('contests'), take: () => lastTake, watch: id => watch(id), group: ONLINE.events
   });
-  openContest();
+  CONTEST.events = id => C.eventsOn(id, COURSE.RUNS, COURSE.mountainOf); openContest();
 }
 
 /* ---------- 3D ---------- */
@@ -169,7 +169,7 @@ function sync3d() { if (!W) return; document.body.dataset.view = view; const on 
     return;
   }
   if (on) { motions[view](); if(view==='trick'&&pov)applyEye();else if(view==='trick'&&!$('legend').hidden) W.guide(true); if(view==='trick' && step>=0) selectStep(step); $('play').textContent = W.paused() ? 'Play' : 'Pause'; } W.run(on && !document.hidden && !(view === 'ride' && paused && !BUILD?.on) && !W.isStill()); }
-let COURSE = null, looking = ''; // the list of mountains and trails, and the mountain whose map is open
+let COURSE = null; // the list of mountains and trails
 async function start3d() {
   try {
     const first = new URLSearchParams(location.search).get('park') === 'bigsnow' ? 'bigsnow' : S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await SCAN.load().catch(e => console.warn(e)); await cloth.fetchCloth(cloth.piecesOf(rider(), rider().sport === 'board')).catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
@@ -177,7 +177,7 @@ async function start3d() {
     COURSE = await import('./course.js'); await openBuilder(); await openContests();
     W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, weather: { time: S.time, sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))]); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
-    looking = COURSE.mountainOf(W.currentRun()); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openContest(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
+    import('./picker.js').then(m => { PICK = m.makePicker({ W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, events: id => CONTEST?.events(id) || [], old: plainMap, leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openContest(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
@@ -187,7 +187,7 @@ async function goRun(r) {
   if (r === W.currentRun()) return true;
   try { await W.fetchRun(r); } catch (e) { console.warn(e); return false; }
   if (mine !== picked) return true;
-  S.run = W.setRun(r); S.spot = ''; save(); looking = COURSE.mountainOf(r); keepLands(); return true;
+  S.run = W.setRun(r); S.spot = ''; save(); keepLands(); return true;
 }
 // A lesson borrows the Academy slope. Your own run stays the one you go back to.
 let borrowed = false;
@@ -432,7 +432,7 @@ function guide(on,w,h){
 }
 // The line over your status: the trail you are on, or who is riding what where there is no trail map.
 function drawName(){const t=trailKey&&mini?.trail, el=$('riderName');el.innerHTML=t?`${t.level?'<i></i>':''}<em>${esc(t.title)}</em>`:esc((S.name||'Free ride')+' / '+(S.sport==='board'?'Board':'Ski'));el.dataset.level=t?t.level:'';el.classList.toggle('onTrail',!!t);}
-$('miniMap').onclick=()=>{looking=COURSE.mountainOf(W.currentRun());rideOptions('mountain');$('trailMap')?.scrollIntoView();};
+$('miniMap').onclick=()=>{PICK?.here();rideOptions('mountain');};
 /* Buttons for your skis or board, there whenever you stand still: off, on, pick up, put down. */
 let kitKey='', moreMoves=false; // the bar holds four buttons: hopping, sitting and crawling share its second page
 function drawKit(p){
@@ -558,9 +558,9 @@ const nextName=id=>{const [m,t]=COURSE.RUNS[id].name.split(' · '), f=COURSE.RUN
 function drawFinish(p){
   if(CONTEST?.finish($('finish'),p))return;$('finish').onclick=null;const event=!SCHOOL.busy&&!PARTY.on&&CONTEST?.here(W.currentRun());
   const s=p.stats, rows=[['Points',p.points],['Time',Math.floor(p.time/60)+':'+String(Math.floor(p.time%60)).padStart(2,'0')],['Top speed',SPEED.text(s.top)],['Longest air',s.air.toFixed(1)+' s'],['Tricks',s.tricks],['Rails',s.rails]];
-  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}">${nextName(id)}</button>`).join('')}</div>`:'')(nextRuns(p))}<div class="row">${lastTake?`<button id="rewatch" class="main">Watch and edit</button>${SCHOOL.busy||PARTY.on?'':'<button id="sendLine">Send as a ghost</button>'}`:''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button>${W.marked?'<button id="toSpot">Back to marker</button>':''}${BUILD?.mine(W.currentRun())&&!SCHOOL.busy&&!PARTY.on?'<button id="editPark">Edit your park</button>':''}${event?`<button id="toEvent">Race the computer here</button>`:''}<button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
+  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}">${nextName(id)}</button>`).join('')}<button id="pickNext"><b>Pick on the map</b><small>Any trail, any spot</small></button></div>`:'')(nextRuns(p))}<div class="row">${lastTake?`<button id="rewatch" class="main">Watch and edit</button>${SCHOOL.busy||PARTY.on?'':'<button id="sendLine">Send as a ghost</button>'}`:''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button>${W.marked?'<button id="toSpot">Back to marker</button>':''}${BUILD?.mine(W.currentRun())&&!SCHOOL.busy&&!PARTY.on?'<button id="editPark">Edit your park</button>':''}${event?`<button id="toEvent">Race the computer here</button>`:''}<button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
   if($('editPark'))$('editPark').onclick=()=>BUILD.edit(W.currentRun());
-  $('ratePark').onclick=()=>parkReview(p);if(event){$('toEvent').textContent=event.kind==='race'?'Race here':'Enter the contest here';$('toEvent').onclick=()=>rideOptions('contests');}
+  $('ratePark').onclick=()=>parkReview(p);if($('pickNext'))$('pickNext').onclick=()=>{PICK?.here();rideOptions('mountain');};if(event){$('toEvent').textContent=event.kind==='race'?'Race here':'Enter the contest here';$('toEvent').onclick=()=>rideOptions('contests');}
   if(lastTake){$('rewatch').onclick=()=>watch(lastTake);if($('sendLine'))$('sendLine').onclick=()=>GHOSTS.share(lastTake);}
   $('finish').querySelectorAll('[data-onto]').forEach(b=>b.onclick=async()=>{
     b.disabled=true;b.lastChild.textContent='Riding up…';clearPads();
@@ -592,7 +592,6 @@ const phone=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='
 const shaky=v=>v?Math.round(v*100)+'%':'None';
 const spots=()=>Object.fromEntries([...new Set((W?.features()||[]).map(f=>f.name))].map(n=>[n,n]));
 const SET={
-  run:v=>goRun(v),mountain:v=>{looking=v;},
   assist:v=>{S.assist=v;save();redraw();},
   sport:v=>{S.sport=v;save();redraw();drawRide();afresh();},
   din:v=>{S.din=+v;save();redraw();},
@@ -642,19 +641,17 @@ const HOW=[
 ];
 // iPhone browsers can't hide their bars for a game. A game on the Home Screen opens without them.
 const installed=()=>matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches||navigator.standalone===true;
-// First the mountain, then one of its trails. Looking at another mountain changes nothing about the ride until you pick a trail.
-const runs=()=>{
-  const now=W.currentRun(), here=COURSE.mountainOf(now), alone=Object.entries(W.runs()).filter(([k])=>!COURSE.mountainOf(k)), option=([k,n])=>`<option value="${esc(k)}" ${k===now?'selected':''}>${esc(n)}</option>`;
-  return `<label>Mountain<select data-set="mountain">${COURSE.MOUNTAINS.map(m=>`<option value="${m.id}" ${m.id===looking?'selected':''}>${esc(m.name)}, ${esc(m.place)}</option>`).join('')}<option value="" ${looking?'':'selected'}>Single runs and parks</option></select></label>
-    <label>${looking?'Trail':'Run'}<select data-set="run">${here===looking?'':'<option value="" disabled selected>Pick one, or tap the map</option>'}${looking?COURSE.trailsOf(looking).map(([n,list])=>`<optgroup label="${esc(n)}">${list.map(option).join('')}</optgroup>`).join(''):alone.map(option).join('')}</select></label>`;
+/* Where to ride: the cards and maps of picker.js. Picking a spot fetches that ground if need be, and drops you in. */
+let PICK=null, pickWait=null;
+const pickRide=async({run,s,x,map,spot,name,top,lane})=>{
+  if(!await goRun(run)||!sheet.open)return false;
+  goOn=true;clearPads();
+  if(spot)W.resetRun(spot);else if(top)W.resetRun(COURSE.RUNS[run]?.open?COURSE.RUNS[run].start:'',S.line??0,!!S.startSwitch,lane);else W.startAt({s,x,map,name});
+  shut();return true;
 };
-// The whole mountain with no edges, where there is one. Once you are in it, pick any trail or lift to drop in at.
-const roaming=()=>{
-  const id=COURSE.roamOf(looking), here=W.currentRun()===id&&W.roam();if(!id||PARTY.on)return '';
-  if(!here)return `<button data-roam="${id}" class="main">Free roam all of ${esc(COURSE.MOUNTAINS.find(m=>m.id===looking).name)}</button><small>No edges. Leave a trail wherever you like, ride the trees and side hits, come out on another run and take a lift back up.</small>`;
-  const list=(t,l)=>`<optgroup label="${t}">${l.map(o=>`<option value="${esc(o.id||o.name)}">${esc(o.name)}</option>`).join('')}</optgroup>`, by=(a,b)=>a.name.localeCompare(b.name);
-  return `<label>Drop in at<select data-spot><option value="">Pick a trail or a lift, or tap the map</option>${list('Top of a lift',here.spots.filter(o=>o.lift).sort(by))}${list('Top of a trail',here.spots.filter(o=>!o.lift).sort(by))}</select></label>`;
-};
+// The plain trail map, for a mountain that has not been painted yet.
+const plainMap=(el,id)=>import('./trailmap.js').then(m=>{const r=COURSE.mountainOf(W.currentRun())===id&&W.roam(), roam=COURSE.roamOf(id);return m.drawMap(el,W.currentRun(),t=>r?dropIn(t):COURSE.RUNS[t]?pickRide({run:t,top:true}):pickRide({run:roam,spot:t}),id,r);})
+  .catch(e=>{console.warn(e);if(el.isConnected)el.textContent='The trail map needs a signal the first time.';});
 // Leave the menu for another panel, and let that panel carry on the ride.
 const handOver=next=>{const was=goOn;goOn=false;shut();setTimeout(()=>next(was));};
 const MENU={
@@ -665,22 +662,12 @@ const MENU={
   parks:{title:'Build a park',note:()=>BUILD?.menu.note()||'',show:()=>!!BUILD&&!SCHOOL.busy&&!PARTY.on,html:()=>BUILD.menu.html(),wire:el=>BUILD.menu.wire(el)},
   party:{title:'Split screen',note:()=>PARTY.menu.note(),html:()=>PARTY.menu.html(),wire:()=>PARTY.menu.wire()},
   phone:{title:'Phone controller',note:()=>PHONE.menu.note(),html:()=>PHONE.menu.html(),wire:el=>PHONE.menu.wire(el)},
-  mountain:{title:'Mountain',show:()=>!SCHOOL.busy,note:()=>W?.runs()[W.currentRun()]||'',
-    html:()=>`${W?runs()+roaming():''}<p class="msg" id="runMsg" role="alert"></p>${W&&looking?'<div id="trailMap"></div>':''}<small>${esc(W?.credit())}</small>
-      ${W?.lanes().length?`<div id="indoorLines"><div class="row">${W.lanes().map(([n,x])=>`<button data-lane="${x}">${esc(n)}</button>`).join('')}</div></div>`:''}
-      ${W&&COURSE.mountainOf(W.currentRun())&&!PARTY.on?choice('mini','Small map while you ride',{on:'Map and trail signs',map:'Map only',off:'Off'},S.mini||'on'):''}
+  mountain:{title:'Where to ride',show:()=>!SCHOOL.busy,note:()=>W?.runs()[W.currentRun()]||'',html:()=>PICK&&W?PICK.html():'<p data-wait>The mountains are still loading.</p>',wire:el=>{if(PICK&&W)PICK.wire(el);else pickWait=()=>{if(el.querySelector('[data-wait]')){el.innerHTML=PICK.html();PICK.wire(el);}};}},
+  hill:{title:'On the hill',show:()=>!SCHOOL.busy,
+    html:()=>`${W&&COURSE.mountainOf(W.currentRun())&&!PARTY.on?choice('mini','Small map while you ride',{on:'Map and trail signs',map:'Map only',off:'Off'},S.mini||'on'):''}
       ${PARTY.on?'':choice('crowd','Other riders on the hill',{real:'Like real life',busy:'Busy',few:'A few',off:'Nobody'},S.crowd||'real')+'<small>Like real life follows how many people each resort really sees: more on easy trails and near the base, hardly anyone far from the lifts. They stay away while you ride with friends or a ghost.</small>'}
       ${PARTY.on?'':choice('marks','Markers on jumps, rails and trees',{1:'On',0:'Off'},+(S.marks!==false))}
-      ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small>`,
-    wire:(root,_,change)=>{
-      root.querySelector('[data-roam]')?.addEventListener('click',e=>change('run',e.currentTarget.dataset.roam));
-      const spot=root.querySelector('[data-spot]');if(spot)spot.onchange=()=>{if(spot.value)dropIn(spot.value);};
-      root.querySelectorAll('[data-lane]').forEach(b=>b.onclick=()=>{goOn=true;W.resetRun('',0,false,+b.dataset.lane);shut();});
-      const map=$('trailMap');if(map)import('./trailmap.js').then(m=>{if(map.isConnected){
-        const r=COURSE.mountainOf(W.currentRun())===looking&&W.roam();
-        return m.drawMap(map,W.currentRun(),id=>r?dropIn(id):change('run',id),looking,r);
-      }}).catch(e=>{console.warn(e);if(map.isConnected)map.textContent='The trail map needs a signal the first time. You can still pick a trail above.';});
-    }},
+      ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small><small>${esc(W?.credit())}</small>`},
   weather:{title:'Weather and light',show:()=>!SCHOOL.busy&&!!W&&!W.hall(),note:()=>[S.time&&TIMES[S.time],SKIES[S.sky||'blue']].filter(Boolean).join(', '),
     html:()=>`${choice('time','Time of day',TIMES,S.time||'own')}<small>${{own:'Midday on most mountains. Ruka is floodlit at night.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'own']}</small>
       ${choice('sky','Weather',SKIES,S.sky||'blue')}<small>${{blue:'Clear sky and sharp shadows.',cloud:'Flat light: bumps are harder to see.',snow:'Steady snow. The far peaks are gone.',storm:'Thick snow and wind.',white:'You see about 40 metres. Follow the poles.',change:'A storm rolls in and clears again, every six minutes or so. Friends riding with this on get the same weather.'}[S.sky||'blue']}</small>`},
@@ -760,7 +747,7 @@ const MENU={
 function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
 /* The pause menu: eight quiet doors over the paused mountain, and behind each a few pages of MENU. A page nobody listed lands in Settings. */
 const DOORS={
-  mountain:['Mountain','Trails, park and weather',['mountain','weather','parks','practice']],
+  mountain:['Mountain','Pick a place, weather and parks',['mountain','weather','parks','practice','hill']],
   contests:['Contests','Slopestyle, halfpipe and races',['contests']],
   friends:['Friends','Ride together or split the screen',['online','ghosts','party','match']],
   film:['Film','Your runs, replays and films',['record','film']],
@@ -792,13 +779,13 @@ function rideOptions(first=''){
     W?.rest(on.contains('looking')?{}:tall?{y:(root.querySelector('.menuHome').offsetTop+70)/2/innerHeight-.5}:{x:innerWidth-from<220||!from?.17:(from+innerWidth)/2/innerWidth-.5});
   };
   const open=k=>{
-    CONTROLS.forget();PHONE.hidden();menuPage=k;const door=doorOf(k), list=pagesOf(door);$('menuTitle').textContent=DOORS[door][0];
+    CONTROLS.forget();PHONE.hidden();if(k!=='mountain'||menuPage==='mountain')PICK?.close();page.classList.remove('onMap');menuPage=k;const door=doorOf(k), list=pagesOf(door);$('menuTitle').textContent=DOORS[door][0];
     tabs.hidden=list.length<2;tabs.innerHTML=list.map(q=>`<button data-page="${q}" aria-pressed="${q===k}">${MENU[q].title}</button>`).join('');
     root.querySelectorAll('[data-door]').forEach(b=>b.setAttribute('aria-current',b.dataset.door===door));
     root.classList.add('inPage');fill();page.scrollTop=0;frame();
   };
   const home=()=>{
-    const door=menuPage&&doorOf(menuPage), looked=root.classList.contains('looking');CONTROLS.forget();PHONE.hidden();menuPage='';page.innerHTML='';root.classList.remove('inPage','looking');frame();
+    const door=menuPage&&doorOf(menuPage), looked=root.classList.contains('looking');PICK?.close();CONTROLS.forget();PHONE.hidden();menuPage='';page.innerHTML='';root.classList.remove('inPage','looking');frame();
     root.querySelectorAll('[data-door]').forEach(b=>b.removeAttribute('aria-current'));(looked?$('lookOn'):root.querySelector(`[data-door="${door}"]`))?.focus({preventScroll:true});
   };
   const change=async(key,to)=>{const wait=SET[key](to);if(wait?.then){page.setAttribute('aria-busy','true');const ok=await wait;page.removeAttribute('aria-busy');if(!page.isConnected||!menuPage)return;if(!ok){fill();if($('runMsg'))$('runMsg').textContent='Couldn’t load that run. Check your signal and try again.';return;}}const at=page.scrollTop;fill();page.scrollTop=at;page.querySelector(`select[data-set="${key}"],[data-set="${key}"][data-to="${to}"]`)?.focus({preventScroll:true});};
@@ -810,7 +797,8 @@ function rideOptions(first=''){
     else if('leave' in d){goOn=false;shut();}
   };
   root.onchange=e=>{if(e.target.matches('select[data-set]'))change(e.target.dataset.set,e.target.value);};
-  $('menuBack').onclick=home;$('goTop').onclick=()=>{if(CONTEST?.on){goOn=true;shut();CONTEST.again()||W.resetRun();}else dropIn('');};
+  const step=()=>{if(menuPage==='mountain'&&PICK?.at){page.querySelector('[data-up]').click();return;}home();};
+  $('menuBack').onclick=step;$('goTop').onclick=()=>{if(CONTEST?.on){goOn=true;shut();CONTEST.again()||W.resetRun();}else dropIn('');};
   // Look around: the words step aside, and dragging turns the camera round the moment you paused in.
   const say=t=>{root.querySelector('.lookBar small').textContent=t;};
   if($('lookOn'))$('lookOn').onclick=()=>{root.classList.add('looking');say(padOn?'Turn with the stick':desk?'Drag to turn, scroll to come closer':'Drag to turn, pinch to come closer');frame();$('lookBack').focus({preventScroll:true});};
@@ -827,10 +815,10 @@ function rideOptions(first=''){
   root.onpointerup=root.onpointercancel=e=>held.delete(e.pointerId);
   root.onwheel=e=>{if(root.classList.contains('looking'))W?.orbit(0,0,e.deltaY);};
   // Escape goes back one step at a time, and from the first screen back to the ride.
-  const back=e=>{if(!root.isConnected||!root.matches('.inPage,.looking'))return;e.preventDefault();home();};
+  const back=e=>{if(!root.isConnected||!root.matches('.inPage,.looking'))return;e.preventDefault();step();};
   sheet.addEventListener('cancel',back);addEventListener('resize',frame);
   if(first&&MENU[first])open(first);else frame();
-  sheet.addEventListener('close',()=>{sheet.removeEventListener('cancel',back);removeEventListener('resize',frame);menuPage='';W?.rest();CONTROLS.forget();PHONE.hidden();if(view==='ride'&&goOn)setPaused(false);},{once:true});
+  sheet.addEventListener('close',()=>{sheet.removeEventListener('cancel',back);removeEventListener('resize',frame);menuPage='';PICK?.close();W?.rest();CONTROLS.forget();PHONE.hidden();if(view==='ride'&&goOn)setPaused(false);},{once:true});
 }
 let match=null;
 function drawMatch(){

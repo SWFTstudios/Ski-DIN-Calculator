@@ -4,7 +4,7 @@ import {COUNT,EVENTS,KINDS,LEVELS,clock,eventOf,eventsIn,field,keepBest,nth,poin
 const KEY='steez-contests', ABOUT={easy:'Relaxed riders who keep it simple.',medium:'Good park riders and quick skiers.',hard:'They go big and don’t brake. They also crash more.'}, ORDER=['easy','medium','hard'];
 export {eventsIn};
 // The events of one mountain, for its card or map.
-export const eventsOn=(id,runs,mountainOf)=>eventsIn(runs).filter(e=>mountainOf(e.run)===id).map(({id,kind,title,run,from,to})=>({id,kind,title,run,from,to}));
+export const eventsOn=(id,runs,mountainOf)=>eventsIn(runs).filter(e=>mountainOf(e.run)===id).map(({id,kind,title,run,trail,from,to})=>({id,kind,title,run,trail,from,to}));
 export function makeContests(app){
   const $=id=>document.getElementById(id), esc=app.esc, W=()=>app.world();
   let kept={};try{kept=JSON.parse(localStorage.getItem(KEY))||{};}catch{}
