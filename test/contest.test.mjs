@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {EVENTS,KINDS,LEVELS,RIVALS,clock,drive,enter,eventsIn,field,grade,judge,keepBest,makeMatch,nth,route,talent} from '../public/contest.js';
+import {EVENTS,KINDS,LEVELS,RIVALS,clock,drive,enter,eventsIn,field,grade,judge,keepBest,makeMatch,nth,prize,route,talent} from '../public/contest.js';
 import {RUNS,loadRun,makeCourse} from '../public/course.js';
 import {CAST} from '../public/crowd.js';
 const people=()=>[['Pip','ski'],['Moss','board'],['Juno','ski'],['Tuck','board']].map(([name,sport])=>({name,sport,cm:172,kg:70,poles:sport==='ski'})).concat(CAST.map(b=>({...b,poles:b.sport!=='board'})));
@@ -75,4 +75,8 @@ test('Made-up mountains can bring races of their own, along one trail',async()=>
 test('Names and numbers read well',()=>{
   assert.deepEqual([1,2,3,4,11,21].map(nth),['1st','2nd','3rd','4th','11th','21st']);assert.equal(clock(62.856),'1:02.86');assert.equal(clock(9.5),'9.50 s');assert.equal(clock(null),'Did not finish');
   assert.ok(talent('hard',4).skill>talent('medium',0).skill&&talent('medium',4).pace>talent('easy',0).pace);assert.deepEqual(Object.keys(LEVELS),['easy','medium','hard']);
+});
+test('The first three win game cash, more against harder riders',()=>{
+  for(const l of Object.keys(LEVELS)){assert.ok(prize(l,1)>prize(l,2)&&prize(l,2)>prize(l,3)&&prize(l,3)>0);assert.equal(prize(l,4),0);}
+  assert.ok(prize('hard',1)>prize('medium',1)&&prize('medium',1)>prize('easy',1));assert.equal(prize('',1),0);assert.equal(prize('easy',0),0);
 });

@@ -1,6 +1,6 @@
 /* Contests on screen: picking one, the countdown, one quiet line while you ride, and the results. contest.js runs the event, world.js draws it.
    app: {world(), esc, runs(), run(id), ride(), shut(), sheet(html), no(), speedy(), group: {on, drop(event, run), field(), result(...)}, take(), watch(id), leave()} */
-import {COUNT,EVENTS,KINDS,LEVELS,clock,eventOf,eventsIn,field,keepBest,nth,pointsText} from './contest.js';
+import {COUNT,EVENTS,KINDS,LEVELS,clock,eventOf,eventsIn,field,keepBest,nth,pointsText,prize} from './contest.js';
 const KEY='steez-contests', ABOUT={easy:'Relaxed riders who keep it simple.',medium:'Good park riders and quick skiers.',hard:'They go big and don’t brake. They also crash more.'}, ORDER=['easy','medium','hard'];
 export {eventsIn};
 // The events of one mountain, for its card or map.
@@ -62,6 +62,7 @@ export function makeContests(app){
     const m=match;if(saved||!m.settled||!m.last||m.alone&&!m.me.over)return;
     const t=m.table(), at=t.findIndex(o=>o.you), best=t[at].best, id=m.event.id;
     saved=keepBest(bests()[id],{race:m.race,best,place:m.alone?0:at+1,level:m.level});bests()[id]={best:saved.best,won:saved.won};store();
+    saved.prize=m.alone||best===null?0:prize(m.level,at+1);if(saved.prize)app.pay?.(saved.prize,m.event.title);
   }
 
   /* ---------- results ---------- */
@@ -83,16 +84,16 @@ export function makeContests(app){
       if(!m.last)under=esc(mine.words);
       else if(ready){
         under=at?ahead.best!=null&&me.best!=null?`${gap(ahead.best,me.best)} behind ${esc(ahead.name)}.`:'':behind?.best!=null?`${gap(me.best,behind.best)} ahead of ${esc(behind.name)}.`:'';
-        if(!m.race)under+=' '+esc(mine.words);if(saved?.better)under+=' That is your best yet.';
+        if(!m.race)under+=' '+esc(mine.words);if(saved?.better)under+=' That is your best yet.';if(saved?.prize)under+=` You win $${saved.prize}.`;
       }else under='The others are still on their way down.';
     }
     const up=!m.alone&&m.last&&m.settled&&m.table()[0].you&&ORDER[ORDER.indexOf(m.level)+1], other=m.last&&next(), take=app.take(), b=(c,text,main)=>`<button data-c="${c}" ${main?'id="again" class="main"':''}>${text}</button>`;
     el.innerHTML=`<p class="evName">${esc(m.event.title)}${m.alone?'':' · '+LEVELS[m.level]}</p><h2>${head}</h2>${under.trim()?`<p>${under.trim()}</p>`:''}<ol class="podium">${rows.join('')}</ol>
       <div class="row">${m.alone?b('again','Line up again',1):!m.last?b('heat',`Drop in for run ${m.run+1}`,1):up?b('up',`Try ${LEVELS[up]}`,1)+b('again','Rematch'):b('again','Rematch',1)}${other&&!m.alone?b('next','Next: '+esc(other.title)):''}</div>
-      <div class="row quiet">${take?b('watch','Watch and edit'):''}${m.last?b('list','All contests'):''}${b('leave','Ride on')}</div>`;
+      <div class="row quiet">${take?b('watch','Watch and edit'):''}${m.last?b('list','All contests'):''}${m.last&&(m.settled||m.alone)&&W().hang?.there?b('base','Hang out'):''}${b('leave','Ride on')}</div>`;
     el.onclick=e=>{const c=e.target.closest('[data-c]')?.dataset.c;if(!c)return;e.stopPropagation();
       const go=(id,lv)=>start(id,lv).then(t=>{if(t){const p=document.createElement('p');p.className='msg';p.role='alert';p.textContent=t;el.append(p);}});
-      ({again,heat,up:()=>{level=kept.level=up;store();go(m.event.id,up);},next:()=>go(other.id,m.level),watch:()=>app.watch(take),list:()=>app.menu(),leave:()=>{W().resetRun();}})[c]();};
+      ({again,heat,up:()=>{level=kept.level=up;store();go(m.event.id,up);},next:()=>go(other.id,m.level),watch:()=>app.watch(take),list:()=>app.menu(),base:()=>{W().contest(null);off();app.base();},leave:()=>{W().resetRun();}})[c]();};
     if(had)el.querySelector(`[data-c="${had}"]`)?.focus();
     return true;
   }
