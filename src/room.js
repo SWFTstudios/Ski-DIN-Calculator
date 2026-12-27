@@ -8,7 +8,7 @@ import { GUEST } from './guests.js';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE = /^[A-HJKMNP-Z2-9]{6}$/, DAY = 864e5;
 export const SEATS = 8;
 export const PADS = 8; // phones on one screen
-export const MOVE = 1024; // the biggest move in bytes. Anything bigger is dropped, so it has to stay above BYTES in net.js
+export const MOVE = 2048; // the biggest move in bytes: a rider's own (BYTES in net.js), or the computer riders their phone looks after (public/herd.js). Anything bigger is dropped
 const TALK = 4096, QUIET = 45e3; // the biggest message in bytes, and how long until a silent phone loses its seat
 export const FULL = 4003, GONE = 4004, MOVED = 4005;
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => LETTERS[b % LETTERS.length]).join('');
