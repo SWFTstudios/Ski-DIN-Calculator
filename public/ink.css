@@ -1,0 +1,44 @@
+/* The story's drawings (ink.js) and how they move. Everything is lines, so nothing here loads a picture. */
+.scene.inked{background:#e9e6dc;color:#14130f}.scene.inked::before{display:none}
+.strip{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:12px;overflow:hidden;padding:calc(56px + env(safe-area-inset-top,0px)) 12px 12px}
+.strip figure{margin:0;flex:none;width:min(100%,calc((100dvh - 330px)*1.3333));aspect-ratio:4/3;border:4px solid #14130f;background:#fbfaf5;overflow:hidden;box-sizing:border-box}
+.strip figure:last-child{animation:turnPage .42s cubic-bezier(.2,1,.4,1)}.strip figure:not(:last-child){opacity:.55}.strip figure:not(:last-child) *{animation:none!important}.strip figure:not(:last-child) .take{visibility:visible}
+@keyframes turnPage{from{margin-bottom:-60%;transform:rotate(1.5deg)}}
+.ink{display:block;width:100%;height:100%}.ink .type{font-family:var(--race,Impact,sans-serif);font-style:italic;font-weight:800}.ink .hand{font-family:"Bradley Hand","Segoe Print","Chalkboard SE",cursive;font-weight:700}
+.ink .cam{transform-origin:50% 55%;animation:cam 9s ease-out both}@keyframes cam{from{transform:scale(1)}to{transform:scale(1.07)}}
+/* Three hands take turns. */
+.ink .take{visibility:hidden;animation:take .48s steps(1) infinite}.ink .t1{animation-delay:-.32s}.ink .t2{animation-delay:-.16s}@keyframes take{0%{visibility:visible}33.3%,100%{visibility:hidden}}
+.ink .d{stroke-dasharray:1;animation:draw .8s ease-out both}@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.ink .q{animation:up .3s ease-out .12s both}@keyframes up{from{opacity:0}}
+.ink g[class]{transform-box:fill-box;transform-origin:50% 50%}.ink .take,.ink .cam{transform-box:view-box}
+.ink .shake{animation:inkShake .22s linear infinite}@keyframes inkShake{25%{transform:translate(3px,-2px)}75%{transform:translate(-3px,2px)}}
+.ink .sway{transform-origin:50% 0;animation:sway 3.2s ease-in-out infinite alternate}@keyframes sway{from{transform:rotate(-2.2deg)}to{transform:rotate(2.2deg)}}
+.ink .bob,.ink .laugh{animation:bobb .9s ease-in-out infinite alternate}.ink .laugh{animation-duration:.26s}@keyframes bobb{to{transform:translateY(-5px)}}
+.ink .float{animation:float 3s ease-out both}@keyframes float{from{transform:translate(-60px,70px) rotate(-10deg)}to{transform:none}}
+.ink .dash{animation:dash 1s cubic-bezier(.1,.8,.3,1) both}@keyframes dash{from{transform:translate(-420px,-120px)}}
+.ink .flash{animation:flash 1.5s cubic-bezier(.3,0,.2,1) .7s both}@keyframes flash{from{transform:translate(-820px,-130px)}to{transform:translate(520px,140px)}}
+.ink .roll{animation:roll 1.5s cubic-bezier(.2,.6,.4,1) both}@keyframes roll{from{transform:translate(-300px,-160px) rotate(-560deg)}}
+.ink .loop{animation:loop 1.9s cubic-bezier(.4,0,.6,1) infinite}@keyframes loop{0%{transform:translate(-26px,34px)}50%{transform:translate(0,-6px) rotate(-190deg)}90%,100%{transform:translate(26px,38px) rotate(-360deg)}}
+.ink .puff{animation:puff .9s ease-out both}@keyframes puff{from{transform:scale(.2);opacity:0}}
+.ink .pulse{animation:pulse .5s ease-in-out infinite alternate}@keyframes pulse{from{opacity:.25;transform:scale(.97)}}
+.ink .blink{animation:blinkk 1s steps(1) infinite}@keyframes blinkk{50%{opacity:0}}
+.ink .glow{animation:glow 2.6s ease-in-out infinite alternate}@keyframes glow{from{opacity:.55}}
+.ink .rise{animation:risee 2.6s ease-in-out infinite}@keyframes risee{from{transform:translateY(14px);opacity:0}40%{opacity:1}to{transform:translateY(-26px);opacity:0}}
+.ink .hit{animation:hit .34s cubic-bezier(.2,2,.4,1) both}@keyframes hit{from{transform:scale(2.2);opacity:0}}
+.ink .down{animation:down .7s cubic-bezier(.3,1.3,.5,1) .35s both}@keyframes down{from{transform:translateY(-300px)}}
+.ink .slapA,.ink .slapB{transform-origin:50% 100%;animation:slap .7s cubic-bezier(.7,0,1,.6) infinite}.ink .slapB{animation-delay:-.35s}@keyframes slap{0%,100%{transform:rotate(0)}55%{transform:rotate(-34deg)}}
+.ink .go{animation:go 9s linear both}@keyframes go{to{transform:translateX(130px)}}
+.ink .hop{animation:hop .7s cubic-bezier(.3,0,.5,1) infinite alternate}@keyframes hop{to{transform:translateY(-60px)}}
+.ink .dig{transform-origin:50% 100%;animation:dig 1.1s ease-in-out infinite alternate}@keyframes dig{to{transform:rotate(-7deg)}}
+.ink .close{transform-origin:0 50%;animation:close 5s linear both}@keyframes close{to{transform:scaleX(2)}}
+.ink .wave{animation:wave 4s ease-in-out infinite alternate}@keyframes wave{to{transform:skewX(-9deg) translateY(12px)}}
+.ink :is(.pass,.pass2,.fallA,.fallB,.reel){transform-box:view-box}.ink .pass{animation:pass 3.4s linear infinite}@keyframes pass{to{transform:translateX(-546px)}}
+.ink .pass2{animation:pass2 5s linear infinite}@keyframes pass2{to{transform:translateX(-810px)}}
+.ink .reel{animation:reel 7s linear infinite}@keyframes reel{to{transform:translateX(-480px)}}
+.ink .fallA{animation:fallk 7s linear infinite}.ink .fallB{animation:fallk 11s linear infinite}@keyframes fallk{to{transform:translate(-20px,600px)}}
+/* The words under the strip are printed too. */
+.scene.inked .lines{background:#fbfaf5;border-top:4px solid #14130f;min-height:0;height:auto}.scene.inked p{min-height:86px}.scene.inked p b{color:#fbfaf5;background:#14130f;width:max-content;padding:1px 10px;margin-bottom:4px}.scene.inked p b:empty{display:none}
+.scene.inked.card .lines p span{color:#14130f}.scene.inked .cash{color:#14130f;min-height:0}.scene.inked [data-skipscene]{color:#14130f;z-index:2}:root body #sheet .scene.inked .picks button{color:#14130f!important;border-color:#14130f}
+@media(orientation:landscape) and (max-height:560px){.strip{flex-direction:row;justify-content:flex-end;align-items:stretch;padding:8px 76px 8px 12px}.strip figure{width:auto;height:100%}.strip figure:last-child{animation-name:turnSide}.scene.inked p{min-height:54px}}@keyframes turnSide{from{margin-right:-40%}}
+@media(min-width:900px) and (min-height:561px){.strip{--wide:min(46vw,calc((100dvh - 320px)*1.3333));flex-direction:row;justify-content:flex-end;align-items:flex-end;padding-right:calc(50vw - var(--wide)/2)}.strip figure{width:var(--wide)}.strip figure:last-child{animation-name:turnSide}}
+@media(prefers-reduced-motion:reduce){.strip *,.strip figure{animation:none!important}.ink .t0{visibility:visible}}
