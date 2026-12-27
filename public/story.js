@@ -1,5 +1,5 @@
 /* The story: you start as a local and land your way up. The chapters, their goals and how skills grow. No DOM and no graphics in here.
-   A career is one plain object per sport, kept with the rider: {skills, done, log, over}. storyui.js shows it, and the plan is in docs/story.md. */
+   A career is one plain object per sport, kept with the rider: {skills, done, log, told, over, tries, past}. storyui.js shows it, and the plan is in docs/story.md. */
 
 // Six skills from 60 to 99. `knack` is what the ride (freeride.js) gets: a share of the real thing, 1 at 99 and never more.
 export const LOW=60, TOP=99;
@@ -16,7 +16,7 @@ export const rating=(c,k)=>Math.floor(c.skills[k]);
 export const overall=c=>Math.round(keys.reduce((n,k)=>n+c.skills[k],0)/keys.length);
 export const knack=c=>Object.fromEntries(keys.map(k=>[k,SKILLS[k].least+(1-SKILLS[k].least)*(c.skills[k]-LOW)/(TOP-LOW)]));
 
-export const blank=()=>({skills:Object.fromEntries(keys.map(k=>[k,LOW])),done:{},log:{},told:{},over:0});
+export const blank=()=>({skills:Object.fromEntries(keys.map(k=>[k,LOW])),done:{},log:{},told:{},over:0,tries:0,past:0});
 // Whatever was saved, made safe to use.
 export function career(o){
   const c=blank(), obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
@@ -24,7 +24,9 @@ export function career(o){
   for(const [id,v] of Object.entries(obj(o?.done)))if(v)c.done[id]=v;
   for(const [id,v] of Object.entries(obj(o?.told)))if(v)c.told[id]=1;
   for(const [n,v] of Object.entries(obj(o?.log)).slice(0,MOST))if(v>0)c.log[n]=v;
-  c.over=+o?.over||0;return c;
+  c.over=+o?.over||0;c.tries=+o?.tries||0;
+  // Somebody who was already on their way when act one was added carries on where they were. They can still play it from the Story page.
+  c.past=o?.past===undefined?+(Object.keys(c.done).length>0):+!!o.past;return c;
 }
 const MOST=300; // different tricks remembered
 
@@ -56,14 +58,56 @@ export const known=c=>Object.keys(c.log).length;
    this lap so far {top, falls, tricks}, and whether you have just reached the bottom. `far(x)` says how far along it is, in words.
    A goal about something off the snow has `has(o)` instead of `met`, where o is what storyui.js looks up: {sponsor, job, lands, marks, met, contests}.
    `at(feature)` says which jumps and rails on the hill are good for it, so one can be pointed out. `event` or `page` is where its button goes.
-   A step opens with `lines`, a short scene. Every line is one whole sentence with who says it, because lines get voices and translations. */
+   `live` goals are looked at all the time, not only when you land or finish: x also has {s, v, air}. `quiet` goals get no tick, because the story answers them.
+   A step with `cut` starts with its scene right away, even in the middle of a jump, and then you are back at the top. `again` is the scene when a run
+   ends without the goal, and `moment` is one line on the way down. A step opens with `lines`, a short scene. Every line is one whole sentence with who says it, because lines get voices and translations. */
 export const HOME={laps:'Steez Mountain',jibline:'The Jib Line',superpipe:'The superpipe'};
 const butter=f=>/butter/i.test(f.name);
 const jump=f=>f.kind==='jump', rail=f=>f.kind==='rail', any=f=>jump(f)||rail(f);
 export const FILM=5;
+/* Where act one happens on Steez Mountain: the lip of the last big jump, and the snow before it. */
+// After this many runs without it, a 180 is enough.
+export const BIG={name:'Large table',from:760,lip:826,to:905}, EASIER=3;
+const big=x=>x.f?.kind==='air'&&x.s>BIG.lip&&x.s<BIG.to&&(x.f.spun>=(x.c.tries>=EASIER?180:360)||x.f.flips>0);
+const GATE=['starter','Last rider. Whenever you’re ready.','gate'];
+/* A line is [who, what, look]. No who is the story itself, 'card' is big words on black, and a list instead of words is something you say: pick one.
+   The look stays until another line changes it: 'hill' shows the mountain, 'gate' and 'dark' are black, 'home' has your phone ringing, 'dead' has it broken. */
+const stop=(id,place,events,who,say,lines)=>({id,name:place,who,say,lines,goals:events.flatMap((e,i)=>[
+  {id:'tour-'+e,title:events.length>1?['Ride the first contest','Ride the second one'][i]:'Battle the local crew',how:`One contest, against the riders who live here. Any place will do.`,event:e,has:o=>!!o.contests[e]},
+  {id:'top-'+e,title:events.length>1?['Podium in the first','Podium in the second'][i]:'Get on the podium here',how:'Top three, on any level. That’s a part for the film.',event:e,has:o=>o.contests[e]<=3}])});
 export const CHAPTERS=[
-  {id:'local',name:'The Local',place:'Steez Mountain',about:'Earn your spot in the local crew.',steps:[
-    {id:'up',name:'Show up',who:'Pip',say:'New here? Take a lap with us. Nobody cares what you wear, just ride.',lines:[['pip','New here? Take a lap with us.'],['pip','Nobody cares what you wear, just ride.'],['juno','Hit a jump, slide something, get to the bottom. Then we’ll see.']],goals:[
+  {id:'shot',opener:true,name:'One Shot',place:'Steez Mountain',about:'Six days, a hundred dollars and one trick.',steps:[
+    {id:'gate',name:'The gate',who:'Starter',say:'Last rider. Whenever you’re ready.',cut:true,lines:[
+      ['','Breathing. A beat, tinny, inside headphones.','dark'],['','Two gloves on a start gate. They’re shaking.'],['','Below, the course, the fence and a few hundred people. One gray coat with a notebook.','hill'],GATE,['','The gloves stop shaking.']
+    ],goals:[{id:'gate',title:'Drop in',how:'All the way down to the last big jump, and off it.',run:'laps',live:true,quiet:true,at:f=>f.name===BIG.name,met:x=>x.s>BIG.lip&&x.s<BIG.to&&x.air||x.s>=BIG.to}]},
+    {id:'tuesday',name:'Practice',who:'Pip',say:'That one’s new.',cut:true,lines:[
+      ['card','Six days earlier','dark'],['','The bus. Monday, dawn. Your forehead on cold glass.'],['','You watch the same six seconds on your phone, over and over. You, at night, on a small hill with bad lights, landing one trick. Once.'],['','Everybody who filmed it is screaming.'],
+      ['home','You there yet?','home'],['you',['Almost.','I can see it.','You should be asleep.']],['home','You got enough money?'],['','You look at five twenties.'],['you','Plenty.'],
+      ['','The lodge. A poster: Open Jam, Saturday. Under it somebody has written: Hollis is coming.','dark'],['','The entry is fifty-five dollars. You slide it across and don’t look at what’s left.'],['','The burger is thirty. You do the math. You order it. It’s the best thing you have ever eaten.'],['','Fifteen dollars, and five days to go.'],
+      ['','Through the window, four people in the park are laughing so hard one of them has to sit down in the snow.'],['card','Tuesday'],['','First chair to last chair. Crackers for lunch.','hill']
+    ],goals:[
+      {id:'warm',title:'Land 3 different tricks',how:'Jumps, rails, butters. Anything counts, once each.',run:'laps',at:any,met:x=>known(x.c)>=3,far:x=>`${Math.min(3,known(x.c))} of 3`},
+      {id:'pull',title:'Pull out of the big jump',how:'Ride up to the last big jump and stop before the lip. You’re not ready.',run:'laps',live:true,at:f=>f.name===BIG.name,met:x=>!x.air&&x.s>BIG.from&&x.s<BIG.lip&&x.v<1.5}
+    ]},
+    {id:'wednesday',name:'Headphones up',who:'Pip',say:'That one’s kinda good.',cut:true,lines:[
+      ['','Every run ends at the same jump, and every time you pull out.'],['','People start to look.'],['pip','That one’s new.'],['pip','That one’s kinda good.'],['card','Wednesday','dark'],['','Headphones up. You drop in.','hill']
+    ],moment:{s:330,text:'Something flashes past your shoulder.'},goals:[{id:'wed',title:'Ride to the bottom',how:'One lap, headphones up. Falling is fine.',run:'laps',quiet:true,met:x=>x.down&&x.lap.top}]},
+    {id:'saturday',name:'The jam',who:'Rook',say:'Who do you even know here?',cut:true,lines:[
+      ['','A rider pulls up next to you, breathing hard, and says something. You see the mouth move.'],['','By the time the headphones are off, it’s only this.'],['rook','Who do you even know here?'],['','You have no answer. You put the headphones back on.'],['','Up the hill, somebody lowers a camera. It was recording.'],
+      ['card','Friday night','dark'],['','You lay your money on the blanket. Four dollars.'],['','You watch the six seconds again. The phone is at nine percent.'],['','You dream you’re late. Everybody is ahead of you and the gate is closing. You wake up with your boots on.'],['card','Saturday']
+    ],goals:[{id:'jam',title:'Ride your first run',how:'From the top to the bottom, with 2 different tricks on the way.',run:'laps',quiet:true,at:any,met:x=>x.down&&x.lap.top&&x.lap.tricks.size>=2,far:x=>x.lap.top?`${Math.min(2,x.lap.tricks.size)} of 2 tricks`:'Start at the top'}]},
+    {id:'last',name:'The last run',who:'Pip',say:'Third gets paid! Just stand up on this one!',cut:true,lines:[
+      ['','You and Rook, back and forth, all afternoon. Then the board stops moving.'],['','Rook is first. You’re third.'],['pip','Yo! Third! Third gets paid!'],['pip','Just stand up on this one!'],['','It’s good advice. Third is a check. Third is a bus ticket and a burger.'],['','You look at the gray coat. Hollis isn’t watching third.'],['','The gate. The gloves. You’ve been here before.','dark'],GATE
+    ],again:[['','No. That’s not how it went.','dark'],GATE],goals:[{id:'throw',title:'Throw it',how:'Off the last big jump: a 360 or more, or a flip. Land it.',run:'laps',quiet:true,at:f=>f.name===BIG.name,met:big,far:x=>x.c.tries>=EASIER?'A 180 will do':''}]}
+  ],fall:[
+    ['','You go down at full speed, over and over, and stop against the fence.','dark'],['','Something under you goes crack.','dead'],['','Silence. The headphones lie in the snow, still playing.','hill'],['','Then one ski, slapped on the snow. Then another. Then the whole fence, for somebody whose name they don’t know.'],['','Hollis writes one line, closes the notebook and walks to a car.'],['card','Fourth','dark'],
+    ['','Behind the lodge, that night. Party noise through the wall. You’re on an upturned crate.'],['','You hold the phone up to the light. Half the screen is gone. On the other half, one message, cut off by the crack.','dead'],['','You press it. You press it again. The screen goes out.','dead off'],['','Boots on snow. A plate comes down next to you. A burger.','dark'],
+    ['pip','You had third.'],['','You eat.'],['pip','Like, you had it. In your pocket. And you threw that.'],['','You eat.'],['pip','That’s the dumbest thing I ever saw.'],['pip','I can’t stop thinking about it.'],['','Pip puts a hat on the crate between you. It’s full of money. Ones, fives, two twenties folded very small.'],['pip','Phone sounded expensive. People chipped in.'],
+    ['you',['I can’t take that.','Why?','They don’t know me.']],['pip','They saw you get up.'],['','Ninety dollars. You came here with a hundred.'],['pip','You got somewhere to be tomorrow?'],['','The bunk runs out in the morning. The bus is at seven. You don’t say any of it. Pip hears it anyway.'],
+    ['pip','Dot needs somebody on the rakes. There’s a bed with it. It’s a bad bed.'],['pip','Come on. Come meet everybody.'],['','The door opens. Warm light, noise, faces turning round.'],['','You leave the headphones on the crate.'],['card','STEEZ!']
+  ],end:{who:'Pip',say:'Come on. Come meet everybody.'}},
+  {id:'local',name:'The Busted Phone',place:'Steez Mountain',about:'A bad bed, a rake, and a try at the crew’s video.',steps:[
+    {id:'up',name:'Show up',who:'Dot',say:'Rakes go back where you found them. Then you can ride.',lines:[['dot','You’re the one with the busted phone.'],['dot','I run this park. You rake at dawn, you ride after. No holes.'],['pip','Rakes are done! Take a lap with us.'],['juno','Hit a jump, slide something, get to the bottom. Then we’ll see.']],goals:[
       {id:'jump',title:'Land a jump',how:'Any jump. Ride off it straight and come down on your feet.',run:'laps',at:jump,met:x=>x.f?.air>.7},
       {id:'steel',title:'Slide a rail or box',how:'The wide box after the first jumps is the friendly one.',run:'laps',at:f=>rail(f)&&(f.box||f.s>300),met:x=>x.f?.kind==='rail'},
       {id:'lap',title:'Ride to the bottom',how:'Start at the top of Steez Mountain and make it all the way down. Falling is fine.',run:'laps',met:x=>x.down&&x.run==='laps'&&x.lap.top}
@@ -83,8 +127,8 @@ export const CHAPTERS=[
       {id:'film',title:'Film lap',how:`Steez Mountain from the top in one go: ${FILM} different tricks, and no more than one fall.`,run:'laps',met:x=>x.down&&x.run==='laps'&&x.lap.top&&x.lap.falls<2&&x.lap.tricks.size>=FILM,
         far:x=>x.run!=='laps'||!x.lap.top?'Start at the top':x.lap.falls>1?'Two falls. Start again from the top':`${Math.min(FILM,x.lap.tricks.size)} of ${FILM} tricks${x.lap.falls?', 1 fall':''}`}
     ]}
-  ],end:{who:'Pip',say:'That’s the one. You ride with us now.'}},
-  {id:'bib',name:'First Bib',place:'Steez Mountain',about:'Your first sponsor and your first contests.',steps:[
+  ],end:{who:'Tuck',say:'That’s going in the edit. What’s your name?'}},
+  {id:'bib',name:'Own This Mountain',place:'Steez Mountain',about:'Free gear, first contests, and a crew that needs you there.',steps:[
     {id:'noticed',name:'Get noticed',who:'Sal',say:'I see the whole hill from the shop window. Keep giving me something to look at.',lines:[['moss','Sal’s been watching you from the shop.'],['juno','Sal never watches anybody.'],['pip','Keep landing stuff. And check your phone, bro.']],goals:[
       {id:'shop',title:'Get your first sponsor',how:'Keep landing tricks, on any hill. Sal texts you, gives you a job, and then calls. Answer.',page:'texts',go:'Your phone',has:o=>!!o.sponsor,far:o=>o.job==='paid'?'Sal is about to call':o.job?`${o.job.grabs.length} of 3 different grabs`:`${Math.min(30,o.lands)} of 30 landings`},
       {id:'mark',title:'Beat a mark',how:'Every local has one up: longest press, longest slide, biggest air. Pick one and ride.',page:'dares',go:'Pick one',has:o=>o.marks>0},
@@ -96,9 +140,25 @@ export const CHAPTERS=[
       {id:'pipebib',title:'Take your bib to the pipe',how:'Ride the superpipe contest. Any place will do.',event:'steezpipe',has:o=>!!o.contests.steezpipe}
     ]}
   ],end:{who:'Sal',say:'That bib goes on the wall, right by the till.'}},
-  {id:'road',name:'On the Road',place:'Breckenridge, Park City, Mammoth and Ruka',about:'A season of contests against riders who do this for a living.'},
-  {id:'invite',name:'The Invitational',place:'Buttermilk',about:'You can’t sign up for this one. You get asked.'},
-  {id:'trial',name:'The Trial',place:'Worlds nobody has seen',about:'The best riders in the universe. One of them is you.'}
+  /* The tour is the middle of the story and the longest part. A stop is one step: somewhere new, a crew that lives there, and a contest to settle it.
+     `stop(id, place, contests, who, say, lines)`. More stops and more to do at each are what makes it long: see docs/story.md. */
+  {id:'tour',name:'The World Tour',place:'Vermont, Utah, Colorado and Finland',about:'One van, one film, and a crew to battle on every mountain.',steps:[
+    stop('vermont','Killington, Vermont',['superstar'],'Moss','Everybody in. I’m not stopping till Vermont.',[
+      ['moss','The van starts if you ask nicely. Everybody in.'],['tuck','So here’s the idea. One film. Every mountain, everybody in it.'],['pip','A real one? With an ending?'],['tuck','With an ender so big nobody asks what the plot was.'],['rook','And who gets the ender?'],['tuck','We’ll see who’s earned it.'],['','Rook looks out of the window. So do you.']]),
+    stop('utah','Park City, Utah',['payday'],'Pip','They’ve got matching jackets. We’ve got Moss’s van.',[
+      ['pip','That crew over there has matching jackets.'],['juno','That crew has a bus.'],['rook','You took my line this morning.'],['you',['I didn’t see you.','There’s room for two.','It’s not your mountain.']],['rook','That’s what I mean. You never see anybody.'],['pip','Okay! Racing! Let’s go racing!']]),
+    stop('copper','Copper, Colorado',['encore'],'Juno','People know the van now. Somebody asked me for a sticker. We don’t have stickers.',[
+      ['juno','Somebody asked me for a sticker. We don’t have stickers.'],['sal','You do now. I printed five hundred. The shop’s name is on them, and so is the crew’s.'],['pip','We’re sponsored? All of us?'],['sal','All of you. That was the deal.'],['home','You sound tired. Good tired?','home'],['you',['Good tired.','I’ve never laughed this much.','I should be training.']],['home','You went all that way. Make it something you’ll remember.']]),
+    stop('breck','Breckenridge, Colorado',['imperial'],'Rook','You think I’m mad because you’re new. I’m not.',[
+      ['','Two in the morning. Everybody is asleep in the van but you and Rook.','dark'],['rook','You think I’m mad because you’re new.'],['you',['Aren’t you?','I never wanted your crew.','I like how you ride.']],['rook','I had a plan once. Go pro. Then I got comfortable being the best one here.'],['rook','Then you showed up and threw away third.'],['','Neither of you says anything for a while.'],['rook','Race you down in the morning.']]),
+    stop('finland','Ruka, Finland',['rukaslope','rukafis'],'Tuck','Night, floodlights, northern lights. This is the shot.',[
+      ['tuck','Floodlights. Northern lights. Nobody touch anything, this is the shot.'],['pip','I can’t feel my face! I love it here!'],['rook','That thing you do off the lip. Show me.'],['you',['Only if you show me yours.','You already do it better.']],['juno','Are they being nice to each other?'],['moss','Don’t look at them. You’ll scare it away.']]),
+    stop('invite','Buttermilk, Colorado',['bttrslopestyle','bttrpipe'],'Hollis','You threw away third. I wrote that down.',[
+      ['','The gray coat. The notebook. This time it walks up to you.'],['hollis','You threw away third. I wrote that down.'],['hollis','I coach one rider at a time. I think you could be the best in the world.'],['pip','That’s us! We’re the best in the world!'],['hollis','I said one.'],['','Behind you, nobody says anything. It’s the first time Pip has ever been quiet.']])
+  ],end:{who:'Hollis',say:'Think about it. But not for long.'}},
+  {id:'offer',name:'The Offer',place:'Everywhere at once',about:'A coach, a plan, and a season with your name on it. The film isn’t finished.'},
+  {id:'rock',name:'Two Dreams',place:'The van, or the plane',about:'Train alone for the biggest day of your life, or be there when the film gets made. There aren’t enough days for both.'},
+  {id:'ender',name:'The Ender',place:'The last mountain',about:'What did you want to do this for?'}
 ];
 export const goalsOf=ch=>ch.steps.flatMap(s=>s.goals);
 /* The one thing to do now: a goal on this hill if there is one, otherwise the first one left. And how far down the chapter you are. */
@@ -106,9 +166,14 @@ export function nextGoal(c,run=''){const at=stepOf(c);if(!at)return null;const a
 // The next jump or rail on the way down that is good for a goal, or null.
 export const aimOf=(g,features,s)=>g?.at?features.filter(f=>!f.gap&&f.s-s>4&&g.at(f)).sort((a,b)=>a.s-b.s)[0]||null:null;
 // Where you are: the first step with something left in it, or null once everything there is so far is done.
-export function stepOf(c){for(const chapter of CHAPTERS)for(const step of chapter.steps||[])if(step.goals.some(g=>!c.done[g.id]))return {chapter,step,left:step.goals.filter(g=>!c.done[g.id])};return null;}
+export function stepOf(c){for(const chapter of CHAPTERS)if(!(chapter.opener&&c.past))for(const step of chapter.steps||[])if(step.goals.some(g=>!c.done[g.id]))return {chapter,step,left:step.goals.filter(g=>!c.done[g.id])};return null;}
 
-/* Watches one rider. `tick(p,run)` looks at the ride once a picture and says what happened: [{up:[skills]}, {goal}, {step}, {over}]. */
+export const OPENER=CHAPTERS.find(x=>x.opener), opening=c=>!c.past&&!c.told.fall; // act one is still going on, up to its last scene
+export const fallen=c=>!c.past&&!!c.done.throw&&!c.told.fall; // the trick is landed, and what comes after it isn't told yet
+// Act one from the start again. What you learned, and the acts after it, stay as they are.
+export function replay(c){for(const s of OPENER.steps){delete c.told[s.id];for(const g of s.goals)delete c.done[g.id];}delete c.told.fall;c.tries=0;c.past=0;}
+
+/* Watches one rider. `tick(p,run)` looks at the ride once a picture and says what happened: [{up:[skills]}, {goal}, {step}, {over}, {again: step}]. */
 export function makeStory(c){
   let out={contests:{},lands:0,marks:0,met:0}, stats=null, feat=null, was=false, lap={top:false,falls:0,tricks:new Set()}, x={f:null,c,run:'',lap,down:false};
   const met=(g,x)=>g.has?g.has(out):g.met(x);
@@ -116,10 +181,10 @@ export function makeStory(c){
     // A new set of numbers means a new lap: from the top, or dropped in somewhere below it.
     if(p.stats!==stats||run!==x.run){stats=p.stats;feat=p.feat;was=p.done;lap={top:p.s<40&&!p.done,falls:0,tricks:new Set()};}
     const f=p.feat&&p.feat!==feat?p.feat:null, down=p.done&&!was;feat=p.feat;was=p.done;lap.falls=stats.falls;
-    x={f,c,run,lap,down};if(!f&&!down)return [];
+    const at=stepOf(c);x={f,c,run,lap,down,s:run==='laps'?p.s:0,v:p.v||0,air:p.surface==='air'};if(!f&&!down&&!at?.left.some(g=>g.live&&g.met(x)))return [];
     const news=[];
     if(f){const up=learn(c,f);if(f.name)lap.tricks.add(nameOf(f));if(up.length)news.push({up});}
-    return settle(news);
+    settle(news);if(down&&at?.step.again&&stepOf(c)?.step===at.step){c.tries++;news.push({again:at.step});}return news;
   }
   // Finishing a step can finish something in the next one too, such as tricks you already have. What you just landed counts only once.
   function settle(news){
@@ -127,8 +192,8 @@ export function makeStory(c){
       const now=at.left.filter(g=>met(g,same));if(!now.length)break;
       for(const g of now){c.done[g.id]=Date.now();news.push({goal:g});}
       const next=stepOf(c);if(next?.step===at.step)break;
-      if(!next||next.chapter!==at.chapter){c.over++;news.push({over:at.chapter});break;}
-      news.push({step:next.step});at=next;same={...x,f:null,down:false};
+      if(!next||next.chapter!==at.chapter){if(!at.chapter.opener)c.over++;news.push({over:at.chapter});break;}
+      news.push({step:next.step});at=next;same={...x,f:null,down:false,s:0};
     }
     return news;
   }

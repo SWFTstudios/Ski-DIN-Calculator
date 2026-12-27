@@ -1,8 +1,9 @@
 /* Your phone: who texts and calls, when, and what they want. Also the side challenges and what they pay. No DOM and no graphics in here.
    Everything is one plain object kept with the player, and it goes on in Free Ride as well as in the story. callsui.js shows it. */
-export const PEOPLE={pip:'Pip',moss:'Moss',juno:'Juno',tuck:'Tuck',sal:'Sal'}, SHOP='Second Chair';
-export const PHONES={flip:{name:'Flip phone',price:20,note:'Snaps shut. Tiny, blocky video.'},slide:{name:'Slide phone',price:40,note:'Slim metal. Soft, warm video.'},smart:{name:'Smartphone',price:60,note:'Big screen. Sharp, steady video.'}};
-export const GIFT=60, NEW_TRICK=5, OWN_BEST=5;
+export const PEOPLE={pip:'Pip',moss:'Moss',juno:'Juno',tuck:'Tuck',sal:'Sal',dot:'Dot',rook:'Rook',hollis:'Hollis',home:'Home',starter:'Starter',you:'You'}, SHOP='Second Chair';
+export const PHONES={flip:{name:'Flip phone',price:20,note:'Snaps shut. Tiny, blocky video.'},slide:{name:'Slide phone',price:55,note:'Slim metal. Soft, warm video.'},smart:{name:'Smartphone',price:120,note:'Big screen. Sharp, steady video.'}};
+export const GIFT=90, CREDIT=30, // the hat, and how much Sal lets you owe on a phone
+  NEW_TRICK=5, OWN_BEST=5;
 
 /* Side challenges. `live` reads the try going on now, `got` the one just finished. Each mark belongs to a local and pays once.
    After the last one, beating yourself by a twentieth pays a little. */
@@ -41,14 +42,21 @@ export function calls(o){
   return {got:(Array.isArray(o.got)?o.got:[]).filter(g=>g&&beat(g.id)).map(g=>({id:g.id,at:count(g.at),read:!!g.read,...Number.isInteger(g.reply)&&beat(g.id).replies?.[g.reply]?{reply:g.reply}:{}})),
     n:Object.fromEntries(['runs','lands','slams','over'].map(k=>[k,count(o.n?.[k])])),
     dares:Object.fromEntries(Object.keys(DARES).map(k=>[k,{best:count(d[k]?.best),tier:Math.min(3,Math.floor(count(d[k]?.tier)))}])),
-    names:list(o.names).slice(0,300),cracked:!!o.cracked,model:PHONES[o.model]?o.model:'',sponsor:o.sponsor===SHOP?SHOP:'',job:o.job==='paid'?'paid':o.job?{grabs:list(o.job.grabs).slice(0,3)}:null,pin:DARES[o.pin]?o.pin:''};
+    names:list(o.names).slice(0,300),cracked:!!o.cracked,owes:Math.min(CREDIT,count(o.owes)),model:PHONES[o.model]?o.model:'',sponsor:o.sponsor===SHOP?SHOP:'',job:o.job==='paid'?'paid':o.job?{grabs:list(o.job.grabs).slice(0,3)}:null,pin:DARES[o.pin]?o.pin:''};
 }
 export const unread=c=>c.got.filter(g=>!g.read).length;
 // The next thing that is due and may happen here. Scenes only play at the bottom.
 export const due=(c,bottom)=>BEATS.find(b=>(bottom||b.kind!=='scene')&&!c.got.some(g=>g.id===b.id)&&b.when(c))||null;
 export function get(c,b,pay){c.got.push({id:b.id,at:Date.now(),read:b.kind==='scene'});b.act?.(c);if(b.pays)pay(b.pays,PEOPLE[b.from||b.lines[0][0]]);}
-// Buy a phone. `spend` is the wallet's, and says no when there isn't enough.
-export function buy(c,model,spend){if(!PHONES[model]||!spend(PHONES[model].price,PHONES[model].name))return false;c.model=model;c.cracked=false;return true;}
+// How much Sal has to put in for you to get this phone with what you have. Null when that is more than Sal will.
+export function short(c,model,have){const n=Math.max(0,PHONES[model].price-have);return n>(c.owes?0:CREDIT)?null:n;}
+// Buy a phone. `spend` is the wallet's, and says no when there isn't enough. Sal can put in the last bit, and takes it back from your first job.
+export function buy(c,model,spend,have=Infinity){
+  const n=PHONES[model]?short(c,model,have):null;if(n===null||!spend(PHONES[model].price-n,PHONES[model].name))return false;
+  if(n)c.owes=n;c.model=model;c.cracked=false;return true;
+}
+// Act one of the story ends with the same cracked phone and the same hat, so it happens once, there or in Free Ride. False when you had it already.
+export function hat(c,pay){if(c.got.some(g=>g.id==='crack'))return false;get(c,beat('crack'),pay);return true;}
 
 /* Watches one rider, once a picture. Gives what just happened: [{dare, value, beat, pay}, {trick, pay}]. */
 export function makeWatch(c){

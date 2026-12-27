@@ -1,6 +1,6 @@
 # Story
 
-You start as a local at Steez Mountain and land your way up. `public/story.js` holds the story and has no graphics, `public/storyui.js` shows it, and `test/story.test.mjs` rides it.
+You come to Steez Mountain for one shot, miss it, and find a crew. The whole outline, with where it ends, is Elombe's doc "Story outline and characters". `public/story.js` holds the story and has no graphics, `public/storyui.js` shows it, and `test/story.test.mjs` rides it.
 
 ## Skills
 
@@ -15,6 +15,20 @@ Six skills go from 60 to 99: pop, spin, rails, butters, landing and style. They 
 `CHAPTERS` is a list. A chapter with `steps` can be played, one without is on its way. A step has a name, what somebody says (`say`, `who`), a short opening scene (`lines`, shown once, when you stand still) and its `goals`. A goal has an `id` that is saved with the player, so don't rename it.
 
 A goal on the snow has `run` and `met(x)`, and can have `at(feature)`, which puts a pin over the next jump or rail that is good for it. A goal off the snow has `has(o)` instead, about your sponsor, side challenges, people you met and contests (`storyFacts` in `hub.js`). It counts whether the story is on or not. Its button goes to `event` or `page`.
+
+## Act one
+
+`shot` is the opener. Its steps have `cut`: the scene starts by itself, even in the middle of a jump, and then you are back at the top. `direct()` in `storyui.js` runs it.
+
+- A line is `[who, what, look]`. No `who` is the story telling, `card` is big words, and a list in place of words is something the player picks. Looks are in `callsui.js` (`LOOKS`).
+- The last trick is a 360 or a flip off the Large table. After three runs without it a 180 is enough (`EASIER`). One second after you land, `catchEdge` in `freeride.js` takes you down. Nothing else calls it.
+- `CALLS.gift()` then hands over the hat and the cracked phone. It is the same `crack` beat that Free Ride has, so a player gets it once. Sal covers up to `CREDIT` on a phone and takes it back from the first job.
+- While act one is on, nobody texts or calls.
+- A player who had started before act one was added has `past` set and carries on where they were. "Play act one" on the Story page starts it for anybody.
+
+## The tour, and how long the story is
+
+`tour` is the middle of the story. `stop()` makes one stop out of a place, its contests and a scene, and its scene plays before the first contest there. Today a stop is one or two contests. The aim is about four hours each: the local crew, two film spots, a mark to beat, a battle and one night with your own crew. The aim for the main story is about 61 hours per sport and 50 beside it. The last three acts are named but not written into the game.
 
 ## What to do next
 

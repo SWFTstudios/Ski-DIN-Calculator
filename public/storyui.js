@@ -1,9 +1,9 @@
 /* The story on screen: its page in the pause menu, one quiet line while you ride, and what the crew says at the bottom. story.js has the story itself.
-   app: {esc, world(), saved(), keep(), save(), sport(), no(), run(id), ride(), outside(), scene(lines, button), page(name), enter(event), over()} */
-import {CHAPTERS,HOME,SKILLS,career,knack,makeStory,aimOf,nextGoal,overall,rating,stepOf} from './story.js';
+   app: {esc, world(), saved(), keep(), save(), sport(), no(), run(id), ride(), outside(), scene(lines, button, then), hat(), trip(), shut(), page(name), enter(event), over()} */
+import {CHAPTERS,HOME,SKILLS,career,knack,makeStory,aimOf,nextGoal,overall,rating,stepOf,goalsOf,OPENER,fallen,opening,replay} from './story.js';
 export function makeStoryScreen(app){
   const $=id=>document.getElementById(id), {esc}=app;
-  let on=false, sport='', c=null, S=null, said='', till=0, drawn=0, fresh=[], before=null, busy=false, ended=false, note='', looked=0, still=0, was=0, shownTill=0;
+  let on=false, sport='', c=null, S=null, said='', till=0, drawn=0, fresh=[], before=null, busy=false, ended=false, note='', looked=0, still=0, was=0, shownTill=0, landed=0, tripped=0, flashed=null, redo=null;
   // One career for skis and one for the board, both kept with the rider.
   function load(){const k=app.sport();if(k===sport&&c)return;sport=k;const all=app.saved();c=all[k]=career(all[k]);S=makeStory(c);fresh=[];before=null;}
   const line=(t,how='')=>{const el=$('storyLine'), key=t+'|'+how;if(el.dataset.key===key)return;el.dataset.key=key;el.innerHTML=t?`<b>${esc(t)}</b>${how?`<span>${esc(how)}</span>`:''}`:'';};
@@ -11,7 +11,7 @@ export function makeStoryScreen(app){
   function cheer(done,next){const el=$('storyNews');el.hidden=true;el.innerHTML=`<i aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 17l6 6L25 9"/></svg></i><p><small>Done</small><b>${esc(done)}</b>${next?`<span>${esc(next)}</span>`:''}</p>`;void el.offsetWidth;el.hidden=false;shownTill=performance.now()+5200;}
   const say=t=>{said=t;till=performance.now()+4200;};
   const playing=()=>on&&!!app.world()&&!app.no()&&app.world().currentRun() in HOME;
-  function leave(){if(!on&&!document.body.classList.contains('story'))return;on=false;line('');$('aim').hidden=true;document.body.classList.remove('story');const p=app.world()?.stats();if(p)delete p.knack;}
+  function leave(){if(!on&&!document.body.classList.contains('story'))return;on=false;line('');$('aim').hidden=true;document.body.classList.remove('story');landed=0;redo=null;const p=app.world()?.stats();if(p)delete p.knack;}
 
   // The one thing to do now, in full while you stand still and short while you ride.
   function status(){
@@ -30,8 +30,28 @@ export function makeStoryScreen(app){
       if(n.goal)fresh.push(n.goal);
       if(n.over&&n.over.id==='local')app.over?.();
     }
-    const got=news.filter(n=>n.goal).map(n=>n.goal.title), at=nextGoal(c,app.world().currentRun()), end=news.find(n=>n.over);
+    const got=news.filter(n=>n.goal&&!n.goal.quiet).map(n=>n.goal.title), at=nextGoal(c,app.world().currentRun()), end=news.find(n=>n.over);
     if(got.length)cheer(got.join(', '),end?`${end.over.name}, finished`:at?'Next: '+at.goal.title:'');
+  }
+  /* Act one tells itself: each part cuts straight to its scene, wherever you are, and then you are back at the top. True while it has the word.
+     After the trick there is one second in which you have won. Then an edge catches, and the rest is a scene. */
+  const top=()=>{app.world().resetRun();redo=null;};
+  function direct(p,now){
+    if($('sheet').open)return false; // never on top of a menu
+    if(fallen(c)){
+      if(landed){
+        if(now-landed<1000)return true;
+        if(!tripped){if(!p.tumble&&app.trip?.()===false&&now-landed<3500)return true;tripped=now;} // still off the ground: wait for the snow
+        if(now-tripped<3600&&(now-tripped<1500||p.v>1))return true;
+      }
+      if(app.scene?.(OPENER.fall,'Go in',()=>{landed=tripped=0;c.told.fall=1;app.save();top();app.hat?.();})){line('');$('aim').hidden=true;}
+      return true;
+    }
+    const at=stepOf(c), step=at?.step;if(!step?.cut)return false;
+    if(redo===step){app.scene?.(step.again,'Drop in',top);return true;}
+    if(!c.told[step.id]){app.scene?.(step.lines,'Drop in',()=>{c.told[step.id]=1;app.save();top();});return true;}
+    if(step.moment&&p.s>step.moment.s&&p.s<step.moment.s+60&&flashed!==p.stats){flashed=p.stats;say(step.moment.text);}
+    return false;
   }
   // The people in a new step say what it is about, once, while you stand still at the top or the bottom.
   function open(p,now){
@@ -50,9 +70,10 @@ export function makeStoryScreen(app){
     for(const n of news){
       if(n.up&&now>till)say(n.up.map(k=>`${SKILLS[k].name} ${rating(c,k)}`).join(' · '));
     }
-    tell(news);open(p,now);pin(p);
+    if(news.some(n=>n.goal?.id==='throw')){landed=now;tripped=0;}const back=news.find(n=>n.again);if(back)redo=back.again;
+    tell(news);const told=direct(p,now);if(told)$('aim').hidden=true;else{open(p,now);pin(p);}
     if(news.length)news.some(n=>n.goal)?app.save():app.keep();
-    if(news.length||now-drawn>250){drawn=now;const [what,how]=status();p.done&&!p.foot?line(''):now<till?line(said):line(what,p.v<2?how:'');}
+    if(news.length||now-drawn>250){drawn=now;const [what,how]=status();told||p.done&&!p.foot?line(''):now<till?line(said):line(what,p.v<2?how:'');}
   }
 
   // `here` is the hill the big button already takes you to, so only goals somewhere else get a button of their own.
@@ -61,6 +82,9 @@ export function makeStoryScreen(app){
   const goal=(g,first)=>`<li class="${c.done[g.id]?'ok':g===first?'now':''}"><i aria-hidden="true">${c.done[g.id]?'✓':''}</i><span><b>${esc(g.title)}</b>${c.done[g.id]?'<small class="hush">Done</small>':`<small>${esc(g.how)}</small>${S.far(g)?`<em>${esc(S.far(g))}</em>`:''}`}</span></li>`;
   // Does it, and says why not when it can't.
   async function act(g,b=null){
+    // Before the first contest somewhere new, the crew has something to say.
+    const step=stepOf(c)?.step;
+    if(g?.event&&step.lines&&!c.told[step.id]){app.shut();setTimeout(()=>app.scene?.(step.lines,'Let’s go',()=>{c.told[step.id]=1;app.save();setTimeout(async()=>{note=await app.enter(g.event)||'';if(note)app.page('story');});}));return '';}
     if(!g||g.run)return go(g?.run||'laps',b);
     if(g.event){if(b)b.textContent='Riding up…';return await app.enter(g.event)||'';}
     if(g.page){app.page(g.page);return '';}
@@ -70,7 +94,7 @@ export function makeStoryScreen(app){
   const skills=()=>`<dl class="skills">${Object.entries(SKILLS).map(([k,s])=>{const r=rating(c,k), up=before&&r-before[k];return `<div><dt>${s.name}<small>${s.about}</small></dt><dd>${r}${up>0?`<em>+${up}</em>`:''}</dd><i aria-hidden="true" style="--at:${((c.skills[k]-55)/44).toFixed(3)}"></i></div>`;}).join('')}</dl>`;
 
   // For the bar at the bottom of the hill: the goal to do next, and its button if the way there isn't simply another run.
-  function next(){if(!playing()||!c)return null;ended=true;const at=nextGoal(c,app.world().currentRun());return at&&{title:at.goal.title,label:label(at.goal,app.world().currentRun()),go:b=>act(at.goal,b)};}
+  function next(){if(!playing()||!c)return null;ended=true;if(fallen(c))return null;const at=nextGoal(c,app.world().currentRun());return at&&{title:at.goal.title,label:label(at.goal,app.world().currentRun()),go:b=>act(at.goal,b)};}
   // The whole card at the bottom, for whoever opens it: what you got done, what the crew says, and what is left. Drawn again when the recording is ready, so `fresh` stays until you ride off.
   function finish(){
     if(!playing()||!c)return '';ended=true;
@@ -94,10 +118,10 @@ export function makeStoryScreen(app){
     html(){
       load();const here=app.world().currentRun(), at=nextGoal(c,on?here:''), started=Object.keys(c.log).length||Object.keys(c.done).length, now=at?CHAPTERS.indexOf(at.chapter):CHAPTERS.findIndex(x=>!x.steps);
       const parts=at?.chapter.steps||[], i=parts.indexOf(at?.step);
-      return `${started?`<div class="rated"><b>${overall(c)}</b><span>${sport==='board'?'Snowboarder':'Skier'}<small>${c.over?'One of the crew':'Local at Steez Mountain'}</small></span></div>`:'<p>You’re a local at Steez Mountain, and nobody has heard of you yet. Land tricks, get better, and ride your way up to the biggest contests there are.</p>'}
+      return `${started?`<div class="rated"><b>${overall(c)}</b><span>${sport==='board'?'Snowboarder':'Skier'}<small>${c.over?'One of the crew':opening(c)?'Nobody knows you here':'The one with the busted phone'}</small></span></div>`:'<p>You come to the mountain for one shot in front of one person.</p>'}
         ${at?`<section class="upNext"><p>${started?'Do this next':'First'}<span>${at.n} of ${at.of}</span></p><i aria-hidden="true" style="--at:${((at.n-1)/at.of).toFixed(3)}"></i><h3>${esc(at.goal.title)}</h3><p>${esc(at.goal.how)}</p>${S.far(at.goal)?`<em>${esc(S.far(at.goal))}</em>`:''}
         <button class="main" data-act>${!started?'Start the story':label(at.goal,on?here:'')||'Ride'}</button></section>`:`<section class="upNext"><h3>You’re all caught up</h3><p>The next chapter is on its way. Keep riding, your skills keep growing.</p><button class="main" data-act>Ride</button></section>`}
-        <p class="msg" role="alert">${esc(note)}</p>${on?'<button data-quit>Leave the story</button>':''}
+        <p class="msg" role="alert">${esc(note)}</p>${on?'<button data-quit>Leave the story</button>':''}${opening(c)?'':'<button data-replay>Play act one</button>'}
         ${at?`<h3>${esc(at.chapter.name)}</h3><p class="soft">${esc(at.step.name)}, part ${i+1} of ${parts.length}</p>${quote(at.step)}<ul class="goals">${at.step.goals.map(g=>goal(g,at.goal)).join('')}</ul>`:''}
         <h3>Your way up</h3><ol class="chapters">${CHAPTERS.map((x,k)=>`<li class="${k<now?'ok':k===now&&at?'now':''}"><b>${esc(x.name)}</b><small>${k<now?'Done':esc(x.about)}</small></li>`).join('')}</ol>
         <h3>Your skills</h3>${skills()}<small>They grow with what you land. New tricks teach you most. At 99 you ride just like in Free Ride, and until then a little below it. Free Ride itself never changes.</small>`;
@@ -105,9 +129,10 @@ export function makeStoryScreen(app){
     wire(el,redraw){
       note='';el.onclick=async e=>{
         const b=e.target.closest('button');if(!b)return;if('quit' in b.dataset){leave();redraw();return;}
+        if('replay' in b.dataset){replay(c);app.save();landed=0;redo=null;note=await go('laps',b);if(note&&el.isConnected)redraw();return;}
         if(!('act' in b.dataset))return;el.setAttribute('aria-busy','true');const why=await act(nextGoal(c,on?app.world().currentRun():'')?.goal,b);el.removeAttribute('aria-busy');if(why&&el.isConnected){note=why;redraw();}
       };
     }
   };
-  return {menu,tick,next,finish,wire,leave,go,get on(){return on;}};
+  return {menu,tick,next,finish,wire,leave,go,get on(){return on;},get opening(){return on&&!!c&&opening(c);}};
 }

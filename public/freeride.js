@@ -1260,6 +1260,12 @@ function crash(p,course){
   p.rate=0;fall(p,v,v*square+3,side,course,came);down_(p,course);
   announce(p,o.rock?'Into the rock':o.k===1.1&&o.r>.5?'Into a lift tower':'Into a tree');return true;
 }
+// An edge catches on flat snow and you go straight over it. Only the story asks for this.
+export function catchEdge(p,course){
+  if(p.foot||p.tumble||p.surface!=='snow'||p.v<3)return false;
+  const came=motionOf(p,course), v=p.v;finishButter(p,true);p.windup=null;p.chain=[];p.bank=0;p.impact=1;p.downSide=1;p.stats.falls++;
+  announce(p,'Caught an edge');if(!fall(p,Math.max(12,v),4,1,course,came))return false;p.v*=.5;down_(p,course);return true;
+}
 // Deep snow has to be pushed out of the way, which costs more the faster you go. Wide skis and boards ride higher in it.
 const PLOUGH=.011, float=p=>p.board?.78:clamp(1-(p.skiWidth-.088)*7,.75,1.2);
 /* How hard the snow stops you, m/s². Edges set across firm snow bite hardest. In deep snow a wedge hardly works, while sideways skis
