@@ -364,7 +364,7 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
   const railY=(f,s)=>f.steel(s), grove=solids(list.filter(f=>f.kind==='stand'),groves.length||walls.length?plant(groves,list,boulders(walls,wallAt,half)):null);
   // How far below the skis the snow is drawn, so that steps show.
   const flights=list.filter(f=>f.kind==='stairs'), sunk=(s,x)=>{let h=0;for(const f of flights)if(Math.abs(x-f.x)<f.width/2+.1)for(const o of f.steps){const d=s-f.s-o.d;if(d>-.1&&d<o.n*TREAD)h=.2*ease(Math.min((d+.1)/.25,(o.n*TREAD-d)/.3));}return h;};
-  return {real:!!real,city:real?.exact?real:null,street:!!decor?.street,...(flights.length?{sunk}:{}),spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),wallrides:list.filter(f=>f.kind==='wall'),stands:list.filter(f=>f.kind==='stand'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,railY,...(walls.length?{walls,wallAt}:{}),...grove};
+  return {real:!!real,city:real?.exact?real:null,street:!!decor?.street,...(flights.length?{sunk,treads:(s,x)=>sunk(s,x)>.03?TREAD:0}:{}),spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),wallrides:list.filter(f=>f.kind==='wall'),stands:list.filter(f=>f.kind==='stand'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,railY,...(walls.length?{walls,wallAt}:{}),...grove};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});

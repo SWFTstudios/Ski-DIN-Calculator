@@ -1635,7 +1635,7 @@ export function advance(p,course,seconds,board=false,poles=false){
     p.reviewTime=Math.max(0,p.reviewTime-dt);
     p.settleYaw*=Math.exp(-dt*14);
     const from=p.s, high=p.y;if(course.pads?.length)wonders(p,course,dt);tick(p,course,dt,board,poles);if(course.panes?.length)smash(p,course,from,high);if(p.own&&!course.open){straighten(p,course,from);follows(p,dt);}
-    jamClocks(p,dt,course.city?.flights&&!p.foot&&treadAt(course,p.s,p.x)?.deep,t=>announce(p,t));
+    jamClocks(p,dt,!p.foot&&(course.city?.flights?treadAt(course,p.s,p.x)?.deep:course.treads?.(p.s,p.x)),t=>announce(p,t));
     steelBody(p,dt);
     suspension(p,course,dt);
     moveBody(p,dt);

@@ -52,3 +52,8 @@ test('Ride a whole street jam rail by rail: each can be reached from the one bef
   }
   assert.ok(missed.length<=c.rails.length*.1,`missed ${missed.length} of ${c.rails.length}: ${missed}`);assert.ok(fell.length<=c.rails.length*.05,`fell ${fell}`);
 });
+test('Skis rattle down the steps of a set you built, and nowhere else on it',()=>{
+  const c=build([item('N',200,0,1)]), f=c.features.find(f=>f.kind==='stairs'), p=Object.assign(spawn(c,f.s+f.edge-4,1.2),{going:true,own:true,level:'beginner',v:5});let before=0, on=0;
+  for(let i=0;i<600&&p.s<f.s+f.end+3;i++){advance(p,c,1/120);if(p.s<f.s+f.edge-.2)before=Math.max(before,p.treads);else on=Math.max(on,p.treads);}
+  assert.equal(before,0);assert.ok(on>.5,`${on}`);assert.equal(p.stats.falls,0);
+});
