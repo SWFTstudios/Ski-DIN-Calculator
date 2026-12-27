@@ -1,0 +1,7 @@
+// Twenty four different crashes, and the share of the time that parts of the body and gear are more than 3 cm inside each other. node tools/solid/falls.mjs [0-3]
+import { makeRider } from '../../public/rider.js'; import { spawn, advance, animateRide } from '../../public/freeride.js'; import { fall } from '../../public/moves.js'; import { plainSlope } from '../../public/course.js'; import { clashes } from './measure.mjs';
+const out = {}, DT = 1 / 60; let n = 0, all = 0, ms = 0;
+for (let i = 0; i < 24; i++) { if (process.argv[2] && i % 4 !== +process.argv[2]) continue; const board = i % 3 === 2, c = plainSlope(12), r = makeRider({ sport: board ? 'board' : 'ski', poles: !board, cm: 178 }), v = 5 + i * 7 % 13, p = Object.assign(spawn(c, 60, 0), { level: 'advanced', going: true, v, board, dinFit: 6, din: 6 });
+  const s = k => Math.sin(i * 12.99 + k * 78.2) * 4; animateRide(p, r, c); fall(p, v, 5 + i * 5 % 9, i % 2 || -1, c, i % 4 ? { vel: [s(1), -4 + s(2), v], turn: [s(3), s(4), s(5)] } : undefined);
+  for (let t = 0; t < 6 && p.tumble && !p.rise; t += DT) { const a = performance.now(); advance(p, c, DT, board, !board); ms += performance.now() - a; animateRide(p, r, c); r.root.updateMatrixWorld(true); r.cloth(DT); all++; if (p.rise) break; const now = Object.entries(clashes(r, 0, p.lost)).filter(e => e[1] > 3); if (now.length) n++; for (const [k, d] of now) { const o = out[k.replace(/\b[LR] /g, '')] ||= [0, 0]; o[0]++; o[1] = Math.max(o[1], d); } } }
+console.log(JSON.stringify({ all, n, ms: +(ms / all).toFixed(3), out }));
