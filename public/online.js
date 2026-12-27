@@ -4,7 +4,7 @@ const makeOnline = app => {
   const $ = id => document.getElementById(id), esc = app.esc, KEY = 'laps-group', RATE = 66, UP = 10200 /* how long the ride up is given (END in rideup.js, and a second to load) */, FULL = 4003, GONE = 4004, MOVED = 4005;
   const COLOURS = ['#dbff71', '#ff9d5c', '#7fd0ff', '#ff8fc0', '#ffd84d', '#b79cff', '#7ff0c0', '#ffffff'];
   const keep = v => { try { v ? sessionStorage.setItem(KEY, JSON.stringify(v)) : sessionStorage.removeItem(KEY); } catch {} }, saved = () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } };
-  let code = '', key = '', ws = null, state = 'off', me = 0, riders = new Map(), tries = 0, retry = 0, timer = 0, heard = 0, pinged = 0, sent = 0, points = 0, sentCard = '', mates = [], mine = new Set(), wanted = '', note = '', round = false, count = 0, said = 0, drawn = 0, first = true, lined = -1e4;
+  let code = '', key = '', ws = null, state = 'off', me = 0, riders = new Map(), tries = 0, retry = 0, timer = 0, heard = 0, pinged = 0, sent = 0, points = 0, sentCard = '', mates = [], mine = new Set(), wanted = '', note = '', round = false, event = '', count = 0, said = 0, drawn = 0, first = true, lined = -1e4;
   const W = () => app.world(), colour = n => COLOURS[(n - 1) % COLOURS.length], link = () => `${location.origin}/play#join-${code}`;
   const tidy = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), good = c => /^[A-HJKMNP-Z2-9]{6}$/.test(c);
   const send = m => { if (ws?.readyState === 1 && ws.bufferedAmount < 20000) ws.send(m instanceof ArrayBuffer ? m : JSON.stringify(m)); }; // on a bad signal, skip moves instead of queueing old ones
@@ -45,9 +45,15 @@ const makeOnline = app => {
   function join(c, name) { if (code) quit(); note = ''; code = c; tries = 0; app.name(name); key = saved()?.code === c && saved().key || [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); keep({ code, key }); connect(); }
   function seat(c) { // someone came in, or changed their clothes or mountain
     const old = riders.get(c.n), el = old?.el || document.createElement('span'); if (!old) { el.hidden = true; el.append(document.createElement('b'), document.createElement('i')); el.style.setProperty('--c', colour(c.n)); $('crewTags').append(el); }
-    el.firstChild.textContent = c.name; riders.set(c.n, { ...c, el, final: old?.final || null }); W()?.friend(c.n, { ...app.dress(c), name: c.name, run: c.run, el });
+    el.firstChild.textContent = c.name; riders.set(c.n, { ...c, el, final: old?.final || null, result: old?.result ?? null }); W()?.friend(c.n, { ...app.dress(c), name: c.name, run: c.run, el });
   }
+  /* Contests with the group (contestui.js): everyone lines up at the start of the same event, and each tells the others their time or score. */
+  const events = {
+    get on() { return !!code && riders.size > 0; }, drop(event, run) { send({ t: 'drop', event, run }); if (!app.riding()) app.ride(); },
+    result(event, v) { send({ t: 'result', event, v }); }, field: () => [...riders.values()].map(r => ({ name: r.name, colour: colour(r.n), v: r.result ?? null, away: !r.at || r.at.away }))
+  };
   const on = {
+    result(m) { const r = riders.get(m.n); if (r && m.event === event) { r.result = m.v; } },
     in(m) { me = m.you; mine.add(me); state = 'in'; tries = 0; clear(); m.riders = m.riders.filter(c => !ours(c)); m.riders.forEach(seat); (m.ghosts || []).forEach(id => app.ghost(id)); const spread = () => { if (m.riders.length) W()?.sideStep([0, 1.7, -1.7, 3.4, -3.4, 5.1, -5.1, 6.8][(me - 1) % 8]); changed(); draw(true); }; if (first && m.riders.length) app.run(m.riders[0].run).then(spread); else spread(); first = false; },
     rider(m) { if (ours(m)) return; const fresh = !riders.has(m.n); seat(m); if (fresh) say(m.n, 'joined'); draw(true); },
     gone(m) { const r = riders.get(m.n); if (r) { say(m.n, 'left'); drop1(m.n); } draw(true); },
@@ -76,9 +82,9 @@ const makeOnline = app => {
   function say(n, text) { const r = riders.get(n); if (!r) return; const el = $('crewSay'), b = document.createElement('b'); b.textContent = r.name; b.style.color = colour(n); el.replaceChildren(b, ' ' + text); clearTimeout(said); said = setTimeout(() => el.replaceChildren(), 3000); }
   /* Everyone lines up at the top of the same mountain, and one countdown lets you all go. */
   async function lineUp(m) {
-    const called = performance.now(), group = code; app.ride(); await app.run(m.run); if (code !== group) return; /* you left while the mountain loaded */ for (const r of riders.values()) r.final = null; round = true; points = 0;
-    const line = [me, ...riders.keys(), ...mates.map(m => m.n).filter(Boolean)].sort((a, b) => a - b), spot = n => (line.indexOf(n) - (line.length - 1) / 2) * 1.7, x = spot(me), el = $('crewCount'), lift = W().lifts(m.run) && !mates.length, end = Math.max(called + (lift ? UP + 3600 : 3600), performance.now() + 1200);
-    W().lineUp(x, mates.map(m => m.n ? spot(m.n) : undefined)); stopCount(true); el.hidden = false;
+    const called = performance.now(), group = code; app.ride(); let inEvent = m.event && !mates.length && app.contest(m.event); const there = await app.run(inEvent ? inEvent.run : m.run); if (inEvent && !there) { inEvent = null; $('crewSay').textContent = 'That mountain didn’t load, so you can’t join this contest. Check your signal.'; clearTimeout(said); said = setTimeout(() => $('crewSay').replaceChildren(), 6000); } if (code !== group) return; /* you left while the mountain loaded */ for (const r of riders.values()) r.final = r.result = null; event = inEvent ? m.event : ''; round = true; points = 0;
+    const line = [me, ...riders.keys(), ...mates.map(m => m.n).filter(Boolean)].sort((a, b) => a - b), spot = n => (line.indexOf(n) - (line.length - 1) / 2) * 1.7, x = spot(me), el = $('crewCount'), lift = !inEvent && W().lifts(m.run) && !mates.length, end = Math.max(called + (lift ? UP + 3600 : 3600), performance.now() + 1200);
+    if (!inEvent || !app.enter(m.event, x)) W().lineUp(x, mates.map(m => m.n ? spot(m.n) : undefined)); stopCount(true); el.hidden = false;
     // On a real mountain you ride up on the lift together first, everyone in the same seat on every screen. The countdown starts at the top.
     if (lift) app.up({ crew: line.map(n => n === me ? null : n), from: Math.max(0, performance.now() - called - 1000) / 1000 });
     count = setInterval(() => { const left = end - performance.now(), text = left > 600 ? String(Math.ceil((left - 600) / 1000)) : 'Go!'; if (el.textContent !== text) el.textContent = text; el.hidden = !!W().aboard; if (left < 600) W().gate(false); if (left < 0) stopCount(); }, 50);
@@ -142,7 +148,7 @@ const makeOnline = app => {
     ghost(id) { send({ t: 'ghost', id }); },
     // Say one of the ready-made lines. Only its number is sent.
     line(i) { if (state !== 'in' || performance.now() - lined < 1600) return false; lined = performance.now(); send({ t: 'line', i }); return true; }, get company() { return state === 'in' && riders.size; },
-    changed, finish, show, board: () => code ? others().map(r => ({ name: r.name, points: r.final?.points ?? r.at?.points ?? 0, colour: colour(r.n) })) : [], draw: () => draw(true), get code() { return code; },
+    changed, finish, show, events, board: () => code ? others().map(r => ({ name: r.name, points: r.final?.points ?? r.at?.points ?? 0, colour: colour(r.n) })) : [], draw: () => draw(true), get code() { return code; },
     menu: { title: 'Ride with friends', note: () => code ? riders.size ? `${riders.size + 1} riding` : 'Waiting for friends' : 'Off', html, wire }
   };
 };
