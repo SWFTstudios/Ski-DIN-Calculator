@@ -480,13 +480,13 @@ export function makeRider(o) {
   /* Nobody's arm goes through their own legs or ribs. Once the legs are where they are going, the forearm is moved off whatever it has sunk into:
      the hand goes round the outside, and the elbow swings out of the way. A hand can still rest on a knee. `free` is 1 for a hand that can move and
      0 for one that holds something, whose elbow does it all. Every pose goes through this. `to` is moved, and the elbow comes back. */
-  const ARM_ = { fore: .032, up: .034, thigh: [.066, .068], shin: [.066, .058], ribs: .068 }, offA = V(), offB = V(), offC = V(), offD = V(), offE = V(), offU = V(), offW = V(), offR = V(), offH = V();
+  const ARM_ = { fore: .022, up: .026, thigh: [.046, .04], shin: [.038, .036], ribs: .068 }, BAGGY = .038 /* sleeve on baggy pants */, offA = V(), offB = V(), offC = V(), offD = V(), offE = V(), offU = V(), offW = V(), offR = V(), offH = V();
   function between(a, b, c, d) { // the nearest points of two lines: how far along each
     offU.subVectors(b, a); offW.subVectors(d, c); offR.subVectors(a, c); const A = offU.dot(offU) || 1e-9, E = offW.dot(offW) || 1e-9, F = offW.dot(offR), C = offU.dot(offR), B = offU.dot(offW), den = A * E - B * B;
     let u = den > 1e-9 ? clamp((B * F - C * E) / den) : 0, v = (B * u + F) / E; if (v < 0) { v = 0; u = clamp(-C / A); } else if (v > 1) { v = 1; u = clamp((B - C) / A); } return [u, v];
   }
   /* Nor does it jump from one side of a knee to the other: the way round takes a few pictures. One memory for the exact pose, one for the loose one. */
-  const eased = [0, 1].map(() => [0, 1].map(() => ({ to: V(), turn: V() }))), offT = V(), offS = V(); let tick = 0;
+  const eased = [0, 1].map(() => [0, 1].map(() => ({ to: V(), turn: V() }))), offT = V(), offS = V(); let tick = 0, roomy = 1; // roomy: 1 when riding, 0 once a hand is on its way to a grab, which has its own way round
   const nearer = (want, was_, most) => { const far = want.distanceTo(was_); return far > most ? want.sub(was_).multiplyScalar(most / far).add(was_) : want; };
   function clearOfBody(i, sh, to, e, hint, free, pass, last) {
     const out = i ? -1 : 1, arm = L.up + L.fore - .004, turn = offH.copy(hint).normalize(); offT.copy(to); offS.copy(turn);
@@ -498,7 +498,7 @@ export function makeRider(o) {
       for (let k = 0; k < 9; k++) { // the forearm against each thigh, each shin and the ribs, then the upper arm against the legs
         const fore = k < 5, ribs_ = k === 4, m = fore ? k : k - 5, leg = m >> 1, low = m & 1, a = fore ? offD.copy(e) : offD.copy(sh).lerp(e, .4), b = fore ? offE.copy(e).lerp(to, 1.12) : offE.copy(e); // as far as the fist
         const c = ribs_ ? ribLow : low ? knees[leg] : offC.copy(hipAt).addScaledVector(side, leg ? -1 : 1).lerp(knees[leg], .3), d = ribs_ ? ribTop : low ? feetAt[leg] : knees[leg], [u, v] = between(a, b, c, d);
-        const need = ((ribs_ ? ARM_.ribs * g : mix(...ARM_[low ? 'shin' : 'thigh'], v) * g * own_.legs) + (fore ? ARM_.fore : ARM_.up)) * H; offA.copy(a).lerp(b, u).sub(offB.copy(c).lerp(d, v));
+        const need = ((ribs_ ? ARM_.ribs * g : (mix(...ARM_[low ? 'shin' : 'thigh'], v) + BAGGY * roomy) * g * own_.legs) + (fore ? ARM_.fore : ARM_.up)) * H; offA.copy(a).lerp(b, u).sub(offB.copy(c).lerp(d, v));
         const short = need - offA.length(); if (short < .001) continue; sunk = true;
         offA.x += out * .25 * need; offA.z += .12 * need; offA.normalize(); // right through the middle, the way out is to its own side
         if (fore) to.addScaledVector(offA, short * .7 * free * (.25 + .75 * u)); offA.x = out * Math.max(.2, out * offA.x); turn.addScaledVector(offA, short / H * 9 * (1 - .6 * u * free * fore)); // the elbow goes out, never in across the lap
@@ -543,7 +543,7 @@ export function makeRider(o) {
     markers.forEach((m,i) => { m.visible = p.outside === (i ? -1 : 1); });
     const stick = p.stick && (p.stick.cell ? cell : camera) ? p.stick : null, busy = [0, 1].map(i => stick ? ease(1 + (i ? -1 : 1) * stick.poleHand) : 0), swapped = !!stick && stick.poleHand < 0; held_.p = stick; if (camera) camera.group.visible = !!stick && !stick.cell; cell?.show(stick?.cell || '');
     const holds = Object.entries(p.holds || (p.grab ? { [p.grab]: p.grabK || 0 } : {})).filter(([k, w]) => w > .002 && grabInfo(board, k)).map(([k, w]) => [boned(swapped ? mirrored(grabInfo(board, k)) : grabInfo(board, k), clamp(p.bone || 0) * clamp(w * 2.5 - 1.5)), w]);
-    const sum = holds.reduce((n, h) => n + h[1], 0), over = Math.max(1, sum), K = sum / over; holds.forEach(h => h[1] /= over);
+    const sum = holds.reduce((n, h) => n + h[1], 0), over = Math.max(1, sum), K = sum / over; roomy = 1 - ease(clamp(K * 3)); holds.forEach(h => h[1] /= over);
     const blend = (rest, get) => holds.reduce((v, [g, w]) => v + w * (get(g) ?? rest), rest * (1 - K));
     const cr = clamp(blend(clamp(p.crouch ?? .35), g => g.cr), 0, 1.1), wide = board ? .25 * H / 1.78 : mix(.112, .17, (p.wide ?? .4) + .12 * clamp(p.back || 0)) * size, steps = p.steps, strokes = p.strokes, fz = [0, 1].map(i => (p.footZ?.[i] || 0) + (steps?.[i].z || 0)), lift = p.lift || [0, 0];
     // Pitch about a point on the running surface near the loaded end.
@@ -769,7 +769,7 @@ export function makeRider(o) {
        setBone(8 + i, e, to, away); hands[i].position.copy(to); hands[i].quaternion.copy(bones[8 + i].quaternion).multiply(q.setFromEuler(wrist.set(free * (.12 + clamp(o.bend[i].x, -.8, .8)), poles.length ? 0 : -s * (.38 * free - 1.9 * (put?.palm?.[i] || 0) * W), free * (-s * .1 + clamp(o.bend[i].z, -.6, .6))))); elbows[i].copy(e); shoulders[i].copy(sh);
        if (taking && clasp(s, swingC.subVectors(to, e).normalize().multiplyScalar(.4).addScaledVector(swingD.subVectors(edge, sh).normalize(), .6).normalize().clone())) { // the forearm rolls and the wrist bends, but no further than a real one
          const arm0 = bones[8 + i].quaternion; wristQ.copy(arm0).invert().multiply(claspQ); if (wristQ.w < 0) wristQ.set(-wristQ.x, -wristQ.y, -wristQ.z, -wristQ.w); const long = Math.hypot(wristQ.y, wristQ.w) || 1; wristT.set(0, wristQ.y / long, 0, wristQ.w / long);
-         let roll_ = s * 2 * Math.atan2(wristT.y, wristT.w); if (roll_ < (holds.some(([g]) => g.wring) ? -1 : -2.2)) roll_ += Math.PI * 2; roll_ *= s * taking; // always rolls the same way round, so it can't flip halfway into a grab (`wring`: the rocket's hands roll further)
+         let roll_ = s * 2 * Math.atan2(wristT.y, wristT.w); if (roll_ < (holds.some(([g]) => g.wring) ? -1 : -2.35)) roll_ += Math.PI * 2; roll_ *= s * taking; // always rolls the same way round, so it can't flip halfway into a grab (`wring`: the rocket's hands roll further)
          wristQ.multiply(wristT.invert()); const bent_ = 2 * Math.acos(clamp(wristQ.w, -1, 1)); wristQ.slerp(STRAIGHT, 1 - taking * Math.min(1, 1.15 / (bent_ || 1))); const rest_ = q.copy(arm0).invert().multiply(hands[i].quaternion).slerp(STRAIGHT, taking); hands[i].quaternion.copy(arm0).multiply(rest_).multiply(wristQ).multiply(wristT.set(0, Math.sin(roll_ / 2), 0, Math.cos(roll_ / 2))); }
        if (taking && tries) { claspQ.copy(hands[i].quaternion); back(to); }
        if (met) { // the forearm rolls as far as it needs to, and the wrist bends no further than a real one
