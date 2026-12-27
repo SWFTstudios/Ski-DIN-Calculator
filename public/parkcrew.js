@@ -142,8 +142,8 @@ function street({style,who,winter,help},seed){
     }return far;};
   const long=row=>Math.max(...ROWS[row].map(([id,,d,z])=>d+3+reach({id,size:z}).long)), tail=help==='half'?0:long('last')+8;
   let at=TOP+4, n=Math.floor(roll()*3), miss=0;
-  while(miss<ORDER.length){const row=ORDER[n++%ORDER.length];if(at+long(row)+tail>end){miss++;continue;}miss=0;at=Math.round(put(row,at)+5+roll()*4);}
-  if(tail)put('last',Math.round(at+2));
+  while(miss<ORDER.length){const row=ORDER[n++%ORDER.length];if(at+long(row)+tail>end){miss++;continue;}miss=0;at=Math.round(put(row,at)+4+roll()*3);}
+  if(tail)put('last',at);
   return park;
 }
 const clampTo=(p,z)=>Math.max(0,Math.min(p.sizes.length-1,z));
