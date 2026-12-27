@@ -24,7 +24,7 @@ export function makeCalls(app){
     }
     if(changed)app.save();else if(c.n.runs+c.n.lands+c.n.slams!==before)app.keep();
     if(changed||now-drawn>120){drawn=now;line(now<till?said:p.done?'':status(p));}
-    const quiet=p.v<.4&&p.surface==='snow'&&!p.rail&&!p.tumble&&!p.down&&!p.fix&&(p.done||p.going||p.foot);
+    const quiet=p.v<.4&&p.surface==='snow'&&!p.rail&&!p.tumble&&!p.down&&!p.fix&&(p.done||p.going||p.foot)&&!app.world().hang?.talk; // nor in the middle of a chat at the base
     still=quiet?still+dt:0;if(!quiet){if(!buzz.hidden)hush();return;}
     if(still<1.6||now<quietTo||playing)return;
     const b=due(c,p.done&&!p.foot);if(!b)return;
