@@ -84,6 +84,7 @@ export function makeRoam(course, dark) {
   const kinds = [false, true].filter(cabin => lines.some(l => l.cabin === cabin)).map(cabin => ({ cabin, n: 0, most: cabin ? 90 : 200, parts: partsOf(cabin, true).map(([g, color, glass]) => { const x = new THREE.InstancedMesh(g, M(color, glass ? { transparent: true, opacity: glass, depthWrite: false } : { side: THREE.DoubleSide }), cabin ? 90 : 200); x.frustumCulled = false; return add(x); }) }));
   function ride(clock) {
     const { s, x } = here, R = 420, mine = course.view?.lift; for (const k of kinds) k.n = 0;
+    if (course.view) { course.view.lines = lines; course.view.phase = l => mine?.name === l.l ? mine.d : clock * l.speed; } // for the ears (liftsound.js)
     for (const l of lines) {
       const o = l.l, c = Math.cos(o.way), e = Math.sin(o.way), u = (s - o.foot[0]) * c + (x - o.foot[1]) * e, off = Math.abs((x - o.foot[1]) * c - (s - o.foot[0]) * e); if (off > R || u < -R || u > l.long + R) continue;
       const K = kinds.find(k => k.cabin === l.cabin), m = Math.sqrt(R * R - off * off), lo = u - m, hi = u + m, on = mine?.name === o ? mine.d : null, first = on ?? clock * l.speed, down = l.long * 2 + l.turn;

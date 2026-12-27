@@ -105,6 +105,7 @@ export function makeArrivals(o){
     camera(tall){return lift()?ride.camera(tall):show.plan.camera(show.t,show.out?o.me().root.position.toArray():null,tall);},
     // How strongly the rotor blows on whoever is near it, and how loud it is from here.
     gust(x,y,z){if(!show)return 0;const h=heli.root.position;return clamp(1-Math.hypot(h.x-x,h.y-y,h.z-z)/16);},
+    seat:()=>lift()?.seat()||null,
     loud(cam,way){if(!show)return null;const h=heli.root.position, d=[h.x-cam.x,h.y+2-cam.y,h.z-cam.z], n=Math.hypot(...d);return {near:clamp(1/(1+(n/24)**1.6)),pan:clamp((d[0]*way.x+d[1]*way.y+d[2]*way.z)/(n+3),-1,1),inside:show.plan.shot(show.t)==='door'&&!show.out};}
   };
 }
