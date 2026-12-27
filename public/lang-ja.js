@@ -121,6 +121,12 @@ const JA = {
   'Default': '標準',
 
   /* how you are playing, and trick tips */
+  'Do this, then this': '順番にやること',
+  'Menu. Pauses the ride': 'メニュー（一時停止します）',
+  'Circle': '周回',
+  'Camera circles you in menus': 'メニューでカメラが周りを回る',
+  'Circling on': '周回オン',
+  'Circling off': '周回オフ',
   'Not one to teach yourself. Learn it with a qualified coach, on an air bag or a trampoline first.': '独学で覚える技ではありません。資格のあるコーチと、まずエアバッグやトランポリンで練習してください。',
   'Take a freestyle lesson before your first go. Start on the smallest feature in the park, wear a helmet, look at it on foot and check the landing is clear.': '初めて試す前にフリースタイルのレッスンを受けましょう。パークで一番小さいアイテムから始め、ヘルメットをかぶり、歩いて下見し、着地に人がいないか確かめてください。',
   'Book a beginner lesson for your first days. An instructor will spot in minutes what takes days to find alone.': '最初の数日は初心者レッスンを予約しましょう。ひとりでは何日もかかることに、インストラクターは数分で気づきます。',

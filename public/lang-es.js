@@ -122,6 +122,12 @@ const ES = {
   'Default': 'Por defecto',
 
   /* how you are playing, and trick tips */
+  'Do this, then this': 'Haz esto y luego esto',
+  'Menu. Pauses the ride': 'Menú. Pausa la bajada',
+  'Circle': 'Girar',
+  'Camera circles you in menus': 'La cámara gira a tu alrededor en los menús',
+  'Circling on': 'Giro activado',
+  'Circling off': 'Giro desactivado',
   'Not one to teach yourself. Learn it with a qualified coach, on an air bag or a trampoline first.': 'Este no se aprende por tu cuenta. Apréndelo con un entrenador cualificado, primero en un airbag o una cama elástica.',
   'Take a freestyle lesson before your first go. Start on the smallest feature in the park, wear a helmet, look at it on foot and check the landing is clear.': 'Toma una clase de freestyle antes de tu primer intento. Empieza por el módulo más pequeño del park, lleva casco, míralo a pie y comprueba que la recepción está libre.',
   'Book a beginner lesson for your first days. An instructor will spot in minutes what takes days to find alone.': 'Reserva una clase para principiantes en tus primeros días. Un instructor ve en minutos lo que a solas se tarda días en encontrar.',
