@@ -83,7 +83,7 @@ export function makePlayer(tr){
     // Landing sets the angles back in one step, and robots reappear elsewhere. Never blend across those.
     const next=u?wordsOf(wordAt(i+1)):state, teleport=u>0&&jump(i,S,6), snap=u>0&&(next.surface!==state.surface||jump(i,YAW,1.2)||jump(i,PITCH,1.2));
     // Which move over a rail or wall it is, is a name and not an amount: never show something between two of them.
-    const other=jump(i,ACT,.01);
+    const other=jump(i,ACT,.01); // the same goes for `pin`, where a pole tip stands: it is lifted and set down again, never dragged
     const holds={}, inner=[], set=(k,v)=>{
       if(k.startsWith('holds.')){if(v>.004)holds[k.slice(6)]=v;}
       else if(k.startsWith('runners.'))p.runners[+k.slice(8)].y=v;
@@ -94,7 +94,7 @@ export function makePlayer(tr){
     for(let c=0;c<w;c++){
       const k=cols[c], a=data[i*w+c], place=k==='s'||k==='x'||k==='y';
       const b=u?data[(i+1)*w+c]:a, step=NAMED.includes(k)||k==='gestT'&&b<a; // names of things have no halfway
-      set(k,!u||teleport||step||snap&&!place||other&&k.startsWith('act')?a:a+(b-a)*u);
+      set(k,!u||teleport||step||snap&&!place||other&&k.startsWith('act')||k.startsWith('pin')&&jump(i,c,.3)?a:a+(b-a)*u);
     }
     p.rail=null;
     for(const k in state)p[k]=typeof state[k]==='object'?structuredClone(state[k]):state[k]; // copies, because the ride may write in them

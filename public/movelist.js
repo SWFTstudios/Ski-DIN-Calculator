@@ -94,7 +94,7 @@ const hit=(group,sport,name,note,{size='big',v=size==='mid'?12:15,lead=.9,tail=.
       if(p.popNow&&p.held){release(p,c);mem.let=true;}
     }else if(p.surface==='air'){
       mem.flew=true;p.move=p.gas=0;
-      if(turn){const done=Math.abs(p.yaw-p.startYaw), need=Math.abs(turn)*rad;if(done+Math.abs(p.spin)*.16<need-.45)p.move=Math.sign(turn);}
+      if(turn){const done=Math.abs(p.yaw-p.startYaw), need=Math.abs(turn)*rad;if(done+Math.abs(p.spin)*.16<need-.45)p.move=Math.sign(turn)*(p.airTime<.12?1:clamp((need-done)/Math.max(.3,p.left-.55)/8.5,.45,1));} // only as fast as the flight asks for, so it comes round as the snow does
       air?.(p,p.airTime,mem);
       if(grab!==undefined){const on=p.airTime>.22&&p.left>.42;if(on)loadPad(p,far*Math.sin(grab*pi/4),far*Math.cos(grab*pi/4),c,!!second);else if(p.held)release(p,c);}
     }else{p.move=p.gas=0;if(p.held)release(p,c);mem.landed??=t;}
@@ -147,6 +147,17 @@ const aim=(p,a,k=1)=>{p.move=k*Math.sin(a*rad);p.gas=k*Math.cos(a*rad);};
 const rollStick=(from,to)=>({wind:(p,left)=>{if(left<.45)aim(p,from+(to-from)*clamp((.2-left)/.16,0,1));},air:(p,t)=>{if(p.left>.5&&t<.6)aim(p,to);}});
 const flip=way=>({wind:(p,left)=>{if(left<.45)p.gas=way;},air:p=>{p.gas=Math.abs(p.pitch)<3?way:0;}});
 const tap=way=>p=>Math.abs(p.yaw-p.startYaw)<2.2?way:0;
+
+/* Real riders doing each grab: a video, where in it the grab comes, and who made it. The poses in rider.js were checked against these. */
+const ALL=['rYpWluhUHMs','All Ski Grabs, by Pete'], TEN=['CA5bURVJ5zk','10 Snowboard Grabs, by SnowboardProCamp'], OLD=['IV4RNV8JbWw','Nelson Carmichael explains old-school tricks, by J skis'];
+const REAL={
+  'grab-eagle':[ALL,187],'grab-daffy':[OLD,31],'grab-seaman':[['yw_Uoa4ksO8','How To Screamin’ & Grab Variations, by Ski Addiction'],12],'grab-genie':[['yw_Uoa4ksO8','How To Screamin’ & Grab Variations, by Ski Addiction'],98],
+  'grab-safety':[ALL,13],'grab-liukang':[ALL,57],'grab-mute':[ALL,21],'grab-octo':[['0zoWPZ3fBlM','How To Tony & Octo, by Ski Addiction'],88],'grab-japan':[ALL,18],'grab-critical':[ALL,37],'grab-nose':[ALL,28],'grab-truck':[ALL,207],
+  'grab-tail':[ALL,97],'grab-dubtail':[ALL,236],'grab-blunt':[ALL,110],'grab-dubblunt':[ALL,241],'grab-cuban':[ALL,125],'grab-stale':[ALL,121],
+  'b-grab-shifty':[['6yVkW1v6ewg','How To Shifty On A Snowboard, by Snowboard Addiction'],5],'b-grab-nose':[TEN,76],'b-grab-rocket':[TEN,92],'b-grab-crail':[['rB9lOfv0oPQ','How to Grab Backside Crail, by Snowboarder Magazine'],7],'b-grab-indy':[TEN,32],
+  'b-grab-truck':[['3HneYxmwD4Y','Truck driver in slow motion, by RippersUK'],48],'b-grab-stale':[TEN,134],'b-grab-tail':[TEN,20],'b-grab-method':[TEN,121],'b-grab-melon':[TEN,106],'b-grab-mute':[TEN,45]
+};
+export const realOf=id=>{const r=REAL[id.replace('-tweaked','')];return r?{url:`https://www.youtube.com/watch?v=${r[0][0]}&t=${r[1]}s`,by:r[0][1]}:null;};
 
 export const MOVES=[
   /* rails */
