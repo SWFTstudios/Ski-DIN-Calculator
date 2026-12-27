@@ -44,7 +44,8 @@ export function mix(p,env){
     steel:rail&&!p.rail.box&&!p.rail.log?1.25*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0,
     plastic:rail&&(p.rail.box||p.rail.log)?.95*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0, railRate:.8+v/45
   };
-  for(const k of ['lift','gun','other','party','fire']){const o=env[k];out[k]=o?clamp(o.near):0;out[k+'Pan']=o?clamp(o.pan,-1,1):0;}
+  if(env.heli?.inside)out.wind*=.6;
+  for(const k of ['lift','gun','other','party','fire','heli']){const o=env[k];out[k]=o?clamp(o.near):0;out[k+'Pan']=o?clamp(o.pan,-1,1):0;}
   return out;
 }
 
@@ -91,6 +92,13 @@ const splats=R=>(a,rate)=>{
     const at=R()*a.length|0, size=.25+R()**2, len=rate*(.008+.03*R()), plop=R()<.35, f=(260+R()*620)/rate*6.283;let low=0;
     for(let i=0;i<len*4&&at+i<a.length;i++){const e=Math.exp(-i/len)*Math.min(1,i/40);low+=((R()*2-1)-low)*.32;a[at+i]+=size*e*(low+(plop?.22*Math.sin(f*i*(1+.5*i/len)):0));}
   }
+};
+
+// A helicopter: three blades beating the air nearly twenty times a second, each beat a low thump with a rush of air behind it, and a turbine over the top.
+const rotor=R=>(a,rate)=>{
+  const beat=rate/19.7;let low=0, mid=0;
+  for(let i=0;i<a.length;i++){const u=i%beat/beat, w=R()*2-1, hit=Math.exp(-u*7)*Math.min(1,u*30), t=i/rate;low+=(w-low)*.05;mid+=(w-mid)*.35;
+    a[i]=hit*(1.5*Math.sin(6.2832*62*u*beat/rate)+3*low+.5*mid)+.35*low+.06*mid+.022*Math.sin(6.2832*1180*t)+.012*Math.sin(6.2832*1771*t);}
 };
 
 /* The music at the stage by the lodge: sixteen seconds of house, made here like everything else, so nobody has to be paid for it. `beat` is village.js's BEAT. */
@@ -143,6 +151,8 @@ export function makeDesk(ctx,out=ctx.destination){
   // The song takes a moment to make, so it is made a few seconds in, not while the game starts.
   const tune=()=>{if(L.party)return;const rate=22050, a=song(rate);LOOPS.song=ctx.createBuffer(1,a.length,rate);LOOPS.song.getChannelData(0).set(a);layer('party','song',[filter('lowpass',300)]);};setTimeout(tune,4000);
   layer('fire','crackle',[filter('bandpass',1500,.5)],{rate:.55});layer('blaze','pink',[filter('lowpass',260)]);
+  // Made the first time a helicopter comes near.
+  const chopper=()=>{LOOPS.rotor=loop(ctx,3.046,rotor(R));layer('heli','rotor',[filter('lowpass',300)]);};
   // Old phones feel every change to the graph, so a layer that has hardly moved is left alone.
   const told=new Map(), to=(param,x,t,k=.05)=>{const old=told.get(param);if(old!==undefined&&Math.abs(old-x)<=Math.max(Math.abs(old)*.012,1e-4))return;told.set(param,x);param.setTargetAtTime(x,t,k);}, set=(n,g,t,o={})=>{const l=L[n];to(l.gain.gain,g,t,o.k);if(o.hz)to(l.f.frequency,Math.min(o.hz,ctx.sampleRate*.45),t,.06);if(o.rate)to(l.src.playbackRate,o.rate,t,.06);if(o.pan!==undefined&&l.side)to(l.side.pan,o.pan,t,.08);};
 
@@ -201,7 +211,7 @@ export function makeDesk(ctx,out=ctx.destination){
       set('lift',m.lift*.5,t,{pan:m.liftPan,k:.2});set('sheave',m.lift**3*.3,t,{pan:m.liftPan,k:.1});
       set('gun',m.gun*.3,t,{pan:m.gunPan,k:.1});set('other',m.other*.35,t,{pan:m.otherPan,k:.08});
       // From far off you only hear the bass of the music. The rest comes in as you get close.
-      if(L.party)set('party',m.party**.8*.8,t,{hz:(160+9000*m.party**1.4)*slow,pan:m.partyPan,k:.2});set('fire',m.fire*.5,t,{pan:m.firePan,k:.15});set('blaze',m.fire*.45,t,{pan:m.firePan,k:.15});
+      if(L.party)set('party',m.party**.8*.8,t,{hz:(160+9000*m.party**1.4)*slow,pan:m.partyPan,k:.2});if(m.heli>.01&&!L.heli)chopper();if(L.heli)set('heli',m.heli**.9*1.5,t,{hz:(260+5200*m.heli**1.5)*slow,pan:m.heliPan,k:.12});set('fire',m.fire*.5,t,{pan:m.firePan,k:.15});set('blaze',m.fire*.45,t,{pan:m.firePan,k:.15});
       to(dull.frequency,rate<1?Math.max(1400,18000*rate**1.6):18000,t,.08);
     },
     hit(name,k,snow,t){HIT[name]?.(t,k,snow);},
