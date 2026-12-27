@@ -21,6 +21,14 @@ const SHOTS={
   dreammaker:{stop:4,time:'morning',from:16,side:-8,up:8,to:70,over:3},
   superstar:{stop:2,time:'morning',from:14,side:8,up:9,to:75,over:2},
   knuckle:{stop:2,time:'morning',from:12,side:9,up:6,to:62,over:1},
+  // Made-up worlds: `run` is the free roam, and the rider stands at `s` and `x`. eye and look: metres right, up and on from there.
+  mall:{run:'mallroam',s:1210,x:60,eye:[4,5,-14],look:[-70,14,60],fov:62},
+  toys:{run:'toyroam',s:1985,x:44,eye:[-2,7,-24],look:[-22,13,70],fov:62},
+  leviathan:{run:'levroam',s:4400,x:0,eye:[14,17,-44],look:[4,8,60],fov:62},
+  cinder:{run:'cinroam',s:1240,x:-20,eye:[22, 16, -30],look:[-6, 0, 70],fov:62},
+  tilt:{run:'tiltroam',s:900,x:0,eye:[8, 9, -26],look:[0, 0, 40],fov:62},
+  moon:{run:'moonroam',s:2620,x:50,eye:[16, 10, -50],look:[-10, 14, 60],fov:62},
+  sugar:{run:'sugroam',s:1470,x:-50,eye:[10, 14, -50],look:[0, 10, 60],fov:62},
   bigsnow:{stop:3,from:2,side:4,up:5,to:55,over:0},
   contest:{event:'superstar',time:'morning',from:11,side:2.5,up:2.2,to:-3,over:2.2} // the riders at a contest's start gate, seen from below
 };
@@ -31,13 +39,18 @@ await new Promise(ok=>server.listen(0,ok));
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 async function take(run){
   const o=SHOTS[run], c=await browser.newContext({viewport:{width:540,height:680}});
-  await c.addInitScript(s=>localStorage.setItem('laps-v1',s),JSON.stringify({name:'Steez',intro:true,run:o.event?'laps':run,crowd:'off',time:o.time,sky:o.sky}));const p=await c.newPage();p.setDefaultTimeout(40000);
-  await p.goto(`http://localhost:${server.address().port}/play#${o.event?'contest-'+o.event:'ride'}`);await p.waitForFunction(()=>window.lapsReady);
-  if(o.event)await p.waitForFunction(()=>!document.querySelector('#crewCount').hidden);
-  else{await p.waitForTimeout(500);await p.keyboard.press('Escape');await p.click('[data-door=mountain]');await p.click(`[data-place=${run}]`);await p.click(`.stop[data-n="${o.stop}"]`);await p.waitForFunction(()=>!document.querySelector('.pauseMenu'));}
+  await c.addInitScript(s=>localStorage.setItem('laps-v1',s),JSON.stringify({name:'Steez',intro:true,run:o.event?'laps':o.run||run,crowd:'off',time:o.time,sky:o.sky}));const p=await c.newPage();p.setDefaultTimeout(40000);
+  await p.goto(`http://localhost:${server.address().port}/play#${o.event?'contest-'+o.event:'ride'}`);await p.waitForFunction(()=>window.lapsReady);if(!o.event){await p.waitForTimeout(500);await p.keyboard.press('Escape');}
+  if(o.run){
+    await p.waitForFunction(r=>document.querySelector('.pauseMenu')&&window.lapsReady,o.run);await p.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
+    await p.evaluate(o=>{window.aimShot=(cam,course,P)=>{P.s=o.s;P.x=o.x;P.v=0;P.y=course.height(o.s,o.x);const put=([x,y,s])=>[o.x+x,course.height(o.s+s,o.x+x)+y,o.s+s];cam.position.set(...put(o.eye));cam.fov=o.fov||50;cam.updateProjectionMatrix();cam.lookAt(...put(o.look));cam.updateMatrixWorld();};},o);
+  }else{
+  if(o.event)await p.waitForFunction(()=>!document.querySelector('#crewCount').hidden);else{await p.click('[data-door=mountain]');await p.click(`[data-place=${run}]`);await p.click(`.stop[data-n="${o.stop}"]`);await p.waitForFunction(()=>!document.querySelector('.pauseMenu'));}
   await p.addStyleTag({content:'body *{visibility:hidden!important}#canvas{visibility:visible!important}'});
   await p.evaluate(o=>{window.aimShot=(cam,course,P)=>{const S=o.at??P.s, s=S+o.from, x=(o.at?0:P.x)+o.side, t=S+o.to, put=(s,x,y)=>[course.centre(s)+x,course.height(s,x)+y,s];
     cam.position.set(...put(s,x,o.up));cam.fov=o.fov||50;cam.updateProjectionMatrix();cam.lookAt(...put(t,o.across||0,o.over));cam.updateMatrixWorld();};},o);
+  }
+  if(o.run)await p.addStyleTag({content:'body *{visibility:hidden!important}#canvas{visibility:visible!important}'});
   await p.waitForTimeout(o.event?700:3500);const file=at(`../public/relief/${run}-card.webp`).pathname, png=await p.screenshot();await c.close();
   const r=spawnSync('python3',['-c',"import sys;from PIL import Image;Image.open(sys.stdin.buffer).convert('RGB').save(sys.argv[1],quality=66,method=6)",file],{input:png});if(r.status)throw Error(String(r.stderr));console.log(run);
 }

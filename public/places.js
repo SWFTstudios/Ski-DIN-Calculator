@@ -6,6 +6,13 @@ import {PAINTED,SIZES} from './painted.js';
 export const SHELVES={worlds:'Made-up worlds',city:'City streets',contests:'Contests',resorts:'Real mountains',parks:'Parks and single runs',yours:'Built by riders'};
 /* Words for a card, by the id of its mountain or run: {shelf, name, place, say}. */
 export const NOTES={
+  mall:{place:'Made up: seven floors, all downhill',say:'Closing time. Find the back rooms.'},
+  toys:{place:'Made up: you are toy size',say:'Top shelf to shop window. Mind the train.'},
+  leviathan:{place:'Made up: a giant’s bones',say:'Three peaks. Race it top to bottom.'},
+  cinder:{place:'Made up: a volcano',say:'The vents blow you into the sky.'},
+  tilt:{place:'Made up: a pinball table',say:'You are the ball.'},
+  moon:{place:'Made up: low gravity',say:'You weigh almost nothing. Jump.'},
+  sugar:{place:'Made up: all sweets',say:'Bounce off the jelly, try the cannon.'},
   mammoth:{say:'Volcano up top, parks all the way down.'},
   copper:{say:'Easy on one side, wild on the other.'},
   breckenridge:{say:'Five peaks in a row, bowls above the trees.'},
@@ -42,8 +49,8 @@ export function shelves(COURSE,runs,{party=false}={}){
   const cards=[];
   for(const m of COURSE.MOUNTAINS){
     if(m.made&&party)continue; // made-up worlds are free roam only, which follows one rider at a time
-    const groups=COURSE.trailsOf(m.id), ids=[...new Set(groups.flatMap(g=>g[1].map(t=>t[0])))].filter(id=>!COURSE.RUNS[id]?.open), parks=ids.filter(id=>COURSE.levelOf(id)==='park').length;
-    cards.push({id:m.id,kind:'hill',trails:ids.length,parks,shelf:m.made?'worlds':'resorts',name:m.name,place:m.place,facts:[some(ids.length,'trail','trails'),some(parks,'park','parks'),COURSE.roamOf(m.id)&&!party?'Ride anywhere':''].filter(Boolean),pic:PAINTED.includes(m.id)?`relief/${m.id}-card.webp`:'',...NOTES[m.id]});
+    const groups=COURSE.trailsOf(m.id), ids=[...new Set(groups.flatMap(g=>g[1].map(t=>t[0])))].filter(id=>!COURSE.RUNS[id]?.open), parks=ids.filter(id=>COURSE.levelOf(id)==='park').length, trails=ids.length||SIZES[m.id]?.[2]||0; // the trails of a made-up world are only on its map
+    cards.push({id:m.id,kind:'hill',trails,parks,shelf:m.made?'worlds':'resorts',name:m.name,place:m.place,facts:[some(trails,'trail','trails'),some(parks,'park','parks'),COURSE.roamOf(m.id)&&!party?'Ride anywhere':''].filter(Boolean),pic:PAINTED.includes(m.id)?`relief/${m.id}-card.webp`:'',...NOTES[m.id]});
   }
   for(const [run,name] of Object.entries(runs)){
     if(COURSE.mountainOf(run)||COURSE.RUNS[run]?.open)continue;
