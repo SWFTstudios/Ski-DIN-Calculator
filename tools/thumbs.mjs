@@ -22,8 +22,8 @@ const shot = id => { const [t, k] = id.split('-');
 // KIOSK pieces are shown from the side their big print is on.
 const kioskShot = ([id, o]) => { const top = o.slot === 'top', look = W.dress({ ...base, hat: 'beanie', helmet: '#2a2e2c', [{ top: 'ktop', hat: 'khat', neck: 'kneck' }[o.slot]]: id + '.0' });
   return { o: look, ...(top ? { ty: 1.17, d: 2.1, up: .1, a: o.back ? 3.3 : .25 } : o.type === 'cap' ? { ...HEAD, dy: .05, d: 1.12, a: 2.7 } : o.slot === 'hat' ? { ...HEAD, dy: .05, d: .95, a: .2 } : { ty: 1.23, d: 1.5, up: .05, a: .3 }) }; };
-const lodgeShot = o => { const at = { top: { ty: 1.17, d: 2.45, up: .1, a: .4 }, eyes: { ...HEAD, a: .4 }, hat: { ...HEAD, dy: .05, d: 1.12 }, deck: { ty: .05, tz: .62, d: 1.35, up: 1.75, a: .45 } }[o.slot];
-  return { o: { ...base, ...(o.slot === 'eyes' ? { hat: 'beanie', helmet: '#2a2e2c', face: 'bare' } : {}), ...o.wear }, ...at }; };
+const lodgeShot = o => { const at = { top: { ty: 1.17, d: 2.45, up: .1, a: .4 }, eyes: { ...HEAD, a: .4 }, hat: { ...HEAD, dy: .05, d: 1.12 }, deck: { ty: .05, tz: .62, d: 1.35, up: 1.75, a: .45 }, hands: { hand: 1, d: .8, up: .1, a: -1.15 } }[o.slot];
+  return { o: { ...base, ...(o.slot === 'hands' ? { cut: 'shell', jacket: '#5f7fa8' } : {}), ...(o.slot === 'eyes' ? { hat: 'beanie', helmet: '#2a2e2c', face: 'bare' } : {}), ...o.wear }, ...at }; };
 const SHOTS = LODGE ? Object.values(LODGE.items).map(lodgeShot) : KIOSK ? Object.entries(KIOSK.items).map(kioskShot) : W.PICTURES.map(shot);
 const page = `<body style="margin:0"><canvas id=c></canvas><script type=module>
 import * as THREE from '/vendor/three-0.170.0.module.min.js';import{makeRider}from'/rider.js';import{fetchCloth}from'/tailor.js';import{fetchFabrics}from'/stuff.js';import{fetchPrints}from'/kioskprint.js';await fetchCloth();await fetchFabrics();await fetchPrints();
