@@ -283,7 +283,8 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
   const wallAt=(s,side)=>{for(const w of walls)if(s>=w.from&&s<=w.to)return lerp(w.line.map(l=>[l[0],l[side>0?1:2]]),s);return side*99;};
   const hall=decor?.hall, room=(s,x,was=x,y)=>{
     if(real?.room)return real.room(s,x,was,y);
-    let b=half(s)+6, a=-b;
+    let b=half(s)+6;if(!hall&&s>finish)b=Math.max(b,b+(44-b)*ease((s-finish-14)/22)); // the village has room to walk about in
+    let a=-b;
     if(hall){
       b=half(s)-.7;a=s<hall.step?hall.left+.7:-b;
       for(const [from,to,at] of hall.nets)if(s>from&&s<to){if(was<at)b=Math.min(b,at-.5);else a=Math.max(a,at+.5);}
