@@ -16,3 +16,10 @@ for (const face of ['tube', 'bandana', 'skull']) for (const eyes of ['none', tru
     for (const [k, r] of skin) if (mask.has(k) && +k.split(',')[1] * .004 > -.07 && +k.split(',')[1] * .004 < -.018 && r > mask.get(k) + .0015) through++;
     assert.equal(through, 0, head); }
 });
+
+test('Goggles worn up sit on the helmet, off the face, and the face under them is as bare as with none',()=>{
+  for (const hat of ['helmet', 'brim', 'beanie', 'cap']) { const soft = hat === 'beanie' || hat === 'cap', up = makeHead(H, { ...LOOK, hat, eyes: 'up', face: 'bare' }, soft), none = makeHead(H, { ...LOOK, hat, eyes: 'none', face: 'bare' }, soft), low = points(up.lens).reduce((m, [x, y, z]) => Math.abs(x) < .04 && z > .04 ? Math.min(m, y) : m, 1); // in front of the eyes, which are at .004
+    assert.ok(low > .012, hat + ' ' + low); assert.equal(!!up.who.eyes, !!none.who.eyes); assert.deepEqual(points(up.who.skin, true), points(none.who.skin, true)); }
+  const { lens, lid } = makeHead(H, { ...LOOK, eyes: 'up' }, false), shell = map(points(lid)); let under = 0; for (const [k, r] of map(points(lens))) if (shell.has(k) && r < shell.get(k)) under++; assert.equal(under, 0);
+  assert.deepEqual(points(makeHead(H, { ...LOOK, hat: 'hood', eyes: 'up' }, false).lens), points(makeHead(H, { ...LOOK, hat: 'hood', eyes: 'goggles' }, false).lens), 'under a raised hood they stay down');
+});

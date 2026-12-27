@@ -33,13 +33,15 @@ const STAT = ['Not yet', 'Learning', 'Landed'];
 const st = id => S.status[id] || 0, sportTricks = () => all.filter(t => t.sport === S.sport);
 
 /* Riding with friends. online.js does the work; this is what it may use from here. */
+const ENTRY = makeEntry({ esc, sheet: h => openSheet(h), call: (...a) => ACCOUNT.call(...a) });
 const ONLINE = makeOnline({
+  gate: go => ENTRY.ask(go),
   esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
   me: () => PARTY.on ? PARTY.me() : ({ name: S.name, sport: S.sport, goofy: S.goofy, poles: polesOn(), run: W?.currentRun() || S.run || 'laps', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
   dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }), lines: () => W?.hang.lines,
   riding: () => view === 'ride', paused: () => paused, run: r => goRun(r),
   ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); PARTY.ride(); }, clear: () => clearPads(),
-  ghost: id => GHOSTS.got(id), sheet: h => overRide(h), contest: id => CONTEST?.find(id), enter: (id, x) => CONTEST.among(id, x), up: o => ARRIVE.go(o)
+  ghost: id => GHOSTS.got(id), sheet: h => overRide(h), contest: id => CONTEST?.find(id), enter: (id, x) => CONTEST.among(id, x), up: o => ARRIVE.go(o), shared: () => ACCOUNT.shared(), signedIn: () => !!ACCOUNT.user(), signIn: n => ACCOUNT.signIn(n), call: (...a) => ACCOUNT.call(...a)
 });
 // A sheet over the ride: it waits, and carries on when the sheet shuts.
 function overRide(h) { const resume = view === 'ride' && !paused; if (view === 'ride') setPaused(true); openSheet(h); sheet.addEventListener('close', () => { if (view === 'ride' && resume) setPaused(false); }, { once: true }); }
@@ -48,7 +50,7 @@ const GHOSTS = makeGhostBook({
   esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
   card: () => ({ name: S.name || 'Rider', run: '', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
   dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }),
-  run: r => goRun(r), sheet: h => overRide(h), takes: () => STUDIO.takes(), group: { get code() { return ONLINE.code; }, ghost: id => ONLINE.ghost(id) },
+  run: r => goRun(r), sheet: h => overRide(h), takes: () => STUDIO.takes(), group: { get code() { return ONLINE.lobby ? '' : ONLINE.code; }, ghost: id => ONLINE.ghost(id) },
   ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); }
 });
 
@@ -1009,7 +1011,7 @@ $('v-me').addEventListener('click', e => { if (e.target.closest('#fullHow')) ope
 let fitting = false, tuning = false, rail = 'kit', peeled = false; // peeled: the Body section shows the rider in the base layer, to see the shape itself
 // The title and the switch are the same on both halves and never move; only what is under them changes.
 const gearTop = on => inShop ? `<div class="row gearTop"><h1>${LODGE.name}</h1><a class="btn main" href="#ride">Leave the shop</a></div>` : `<div class="row gearTop"><h1>Gear</h1><nav class="gearTabs" aria-label="Gear">${[['gear', 'Wardrobe'], ['setup', 'Ski setup']].map(([k, n]) => `<a href="#${k}"${k === on ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav></div>`;
-const RAILS = { kit: 'Skins', body: 'Body', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras', lodge: LODGE.name, kiosk: 'KIOSK', camera: 'Cameras' }, ALSO = { face: ['head', 'face', 'eyes'] };
+const RAILS = { kit: 'Skins', body: 'Body', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras', lodge: LODGE.name, kiosk: 'KIOSK', camera: 'Cameras' }, ALSO = { cut: ['cut', 'fit'], face: ['head', 'face', 'eyes'] };
 const picture = id => { const i = WARDROBE.PICTURES.indexOf(id), rows = Math.ceil(WARDROBE.PICTURES.length / 8); return `<span class="pic" aria-hidden="true" style="background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%"></span>`; };
 const swatches = (key, label, on) => `<fieldset class="tint"><legend class="lab">${label}</legend><div class="cols">${[...new Set([on, ...COL[key]])].filter(Boolean).map((c, i) => `<label style="--c:${c}"><input type="radio" name="tint-${key}" value="${c}" aria-label="${label} ${i + 1}" ${c === on ? 'checked' : ''}></label>`).join('')}</div></fieldset>`;
 // The 360 camera is gear like the rest: put it on here, and every run you ride with it can be filmed again afterwards.
@@ -1081,7 +1083,7 @@ function racks() {
   if (rail === 'kiosk') return kioskRack(); if (rail === 'lodge') return lodgeRack();
   if (rail === 'kit') return SCAN.rack('') + tiles('Skins', Object.entries(KITS).filter(([k]) => k !== 'plain' || S.kit === 'plain').map(([k, o]) => tile('radio', 'w-kit', k, S.kit === k, 'kit-' + k, o.name)).join('')) + swatches('skin', 'Skin tone', look.skin);
   if (rail === 'extras') return tiles('Extras', Object.entries(WARDROBE.EXTRAS).map(([k, n]) => tile('checkbox', 'w-extras', k, look.extras.includes(k), 'extra-' + k, n)).join('')) + swatches('trim', 'Extras color', look.trim) + '<p class="soft">Wear as many as you like.</p>';
-  return SCAN.rack(rail) + (ALSO[rail] || [rail]).map(s => { const o = WARDROBE.SLOTS[s]; return (ALSO[rail] ? `<h2>${o.name}</h2>` : '') + tiles(o.name, Object.entries(o.items).map(([k, n]) => tile('radio', 'w-' + s, k, look[s] === k, (s === 'art' && S.sport === 'board' ? 'board' : s) + '-' + k, n)).join('')) + swatches(o.tint, { helmet: 'Hat color', jacket: 'Top color', pants: 'Pants color', deck: 'Base color', lens: 'Lens color', mitts: 'Glove color', skin: 'Skin tone', mask: 'Neck tube color' }[o.tint], look[o.tint]); }).join('') + (rail === 'hat' ? '<p class="soft">On real snow, wear a helmet.</p>' : '');
+  return SCAN.rack(rail) + (ALSO[rail] || [rail]).map(s => { const o = WARDROBE.SLOTS[s]; return (ALSO[rail] ? `<h2>${o.name}</h2>` : '') + tiles(o.name, Object.entries(o.items).map(([k, n]) => tile('radio', 'w-' + s, k, look[s] === k, (s === 'art' && S.sport === 'board' ? 'board' : s) + '-' + k, n)).join('')) + (o.tint ? swatches(o.tint, { helmet: 'Hat color', jacket: 'Top color', pants: 'Pants color', deck: 'Base color', lens: 'Lens color', mitts: 'Glove color', skin: 'Skin tone', mask: 'Neck tube color' }[o.tint], look[o.tint]) : ''); }).join('') + (rail === 'hat' ? '<p class="soft">On real snow, wear a helmet.</p>' : '');
 }
 function drawWardrobe() {
   $('v-me').innerHTML = `${gearTop('gear')}<div class="chips" role="group" aria-label="Wardrobe sections"${inShop ? ' hidden' : ''}>${Object.entries(RAILS).map(([k, n]) => `<button data-rail="${k}" aria-pressed="${k === rail}">${n}</button>`).join('')}</div><div id="rack">${racks()}</div>`;

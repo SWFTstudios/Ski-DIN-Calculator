@@ -29,7 +29,7 @@ import {makeHangout} from './hangout.js';
 import {carry} from './hangview.js';
 import {makeFriends,whoIs} from './smalltalk.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
-import {pack,open as unpack,makeInbox} from './net.js';
+import {pack,open as unpack,makeInbox,plain} from './net.js';
 import {makeGhosts,makeLine,openLine} from './ghostline.js';
 import {makeMarker,rewind} from './marker.js';
 import {SUN,makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
@@ -460,6 +460,12 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(was==='air')spray(x,p.y,p.s,Math.round((8+30*p.impact)*(1+.4*deep)),vx,vz,(.7+p.impact)*(1+.3*deep),deep);
       if(p.down>.2)spray(x+Math.sin(way)*.3,p.y,p.s+Math.cos(way)*.3,Math.round(7*fast+Math.random()),vx*1.35,vz*1.35,.5+1.5*fast,deep,[Math.cos(way)*.45,-Math.sin(way)*.45]); // ploughing along, a wave of snow ahead of you
     }
+    // Floating low over a knuckle, the end that scrapes or the hand that drags throws up a thin line of snow.
+    if(p.surface==='air'&&p.v>2){
+      const y=course.height(p.s,p.x)+.02, tip=(p.trail<0?-1:1)*p.skiHalf*.92, by=Math.random();
+      if(p.skim>.3&&by<.35+p.v/18)spray(x+Math.sin(p.yaw+course.turned(p.s))*tip,y,p.s+Math.cos(p.yaw+course.turned(p.s))*tip,1,vx*1.1,vz*1.1,.5,p.soft);
+      if(p.hands>.7&&by<.8)spray(x+(p.board?Math.cos(way)*(p.goofy?-.6:.6):.25*p.handSide),y,p.s+(p.board?0:p.handFront>.5?.6:-.55),1,vx,vz,.45,p.soft);
+    }
     slams(p,r,x,vx,vz);
   }
   // Each time the body hits, snow is knocked out from under it: low and wide on a groomed run, a cloud in powder.
@@ -746,7 +752,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if (!still || f) { if (dressedAt !== clock || !handView()) me.cloth(dt, outside); if (!stuck) me.stick(dt, mode === 'ride' ? snowAt : null); stuck = false; if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r?.root.visible && b.r.cloth(dt, outside)); }
     // Water on your goggles, and the glove that wipes them.
     lensWet=null;
-    if(watery&&wear&&firstView()&&!split.on){if(f?.cut)wet.reset();lensWet=wet.step(f||running&&!gate?dt:0,P,{fall:outside.fall||0,near:me.wiper(cam),auto:selfWipe&&eased<2,calm:still||(calm??reduced.matches)});me.wipeLens(cam,lensWet.hand,lensWet.k,lensWet.x);}
+    if(watery&&wear&&me.o.eyes!=='up'&&firstView()&&!split.on){if(f?.cut)wet.reset();lensWet=wet.step(f||running&&!gate?dt:0,P,{fall:outside.fall||0,near:me.wiper(cam),auto:selfWipe&&eased<2,calm:still||(calm??reduced.matches)});me.wipeLens(cam,lensWet.hand,lensWet.k,lensWet.x);}
     if(mode==='ride'&&me&&!split.on){const b=breathe(f||running?dt:0,P,me,!firstView());if(lensWet)lensWet.breath=b;}
 
     sky(); snowing(cam, cut ? 0 : real); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead)); shine();
@@ -755,7 +761,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate,open:f?.open??null});
     else if(handView())actionLens.render(scene,cam,(selfView()?selfMem:cellMem).shot,actionMem,blur,riding(),real,{cut,quality:forced?1:[1,.8,.62][eased],dust:puff,open:f?.open??null});
-    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&!(P.lost&16)&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f,wet:lensWet}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null,STEPS[step].rich); drawLabels(); if (f) reel.on.drawn(); else pace();
+    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&!(P.lost&16)&&me.o.eyes!=='up'&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f,wet:lensWet}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null,STEPS[step].rich); drawLabels(); if (f) reel.on.drawn(); else pace();
   }
   /* How richly to draw (graphics.js). It starts from what the device looks like it can do, or where it settled last time on this screen, and then
      follows the frame rate. Another screen, or more riders on this one, is a new start. */
@@ -891,7 +897,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     /* Drops and fog on the goggles: `on`, and `auto` to have them wiped without asking. */
     water(on,auto){watery=on;selfWipe=auto;if(!on)wet.reset();if(!running&&me&&firstView())once();},
     // Rubbing does something only where there is a lens to wipe.
-    get rubs(){return watery&&wear&&firstView()&&!split.on&&!reel;}, rub(){if(this.rubs)wet.rub();},
+    get rubs(){return watery&&wear&&me?.o.eyes!=='up'&&firstView()&&!split.on&&!reel;}, rub(){if(this.rubs)wet.rub();},
     goggles(on){wear=!!on;if(!running&&me&&firstView())once();},
     setMe(o) { calm=o.calm;shaking=o.shake;const old = me; me = addRider(o); old && (tidy(old), old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
       if (mode === 'demo') me.show(lit); lens(); if (!running) once(); },
@@ -1001,7 +1007,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // Riding together. `online.js` calls these.
     friend(id,o){const old=friends.get(id),f=meet(id,o);if(old){f.up=old.up;f.inbox=old.run===f.run?old.inbox:f.inbox;tidy(old.r);old.r.root.removeFromParent();old.r.dispose();}friends.set(id,f);if(!running&&me)once();},
     unfriend(id){const f=friends.get(id);if(f){tidy(f.r);f.r.root.removeFromParent();f.r.dispose();friends.delete(id);herd.forget(id);}},
-    hear(id,data,mine){const f=friends.get(id);if(isHerd(data)){herd.me=mine;if(f&&f.run===where&&mode==='ride'&&running&&!reel&&!split.on&&!solo&&!match&&!haunts.here&&crowded!=='off')herd.hear(id,data,wall(),course);return;}
+    hear(id,data,mine,strange){if(strange)plain(data);const f=friends.get(id);if(isHerd(data)){herd.me=mine;if(f&&f.run===where&&mode==='ride'&&running&&!reel&&!split.on&&!solo&&!match&&!haunts.here&&crowded!=='off')herd.hear(id,data,wall(),course);return;}
       const a=f&&f.run===where&&unpack(data,course);if(a)f.inbox.add(a,wall());},
     tell(away){return pack(P,course,wall(),away||where!==rootOf(where));},
     // The computer riders this phone looks after, for the others in the group, or null when there is nothing to say yet.
