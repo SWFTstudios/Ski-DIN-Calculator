@@ -203,6 +203,7 @@ import padJs from '../public/pad.js';
 import padCss from '../public/pad.css';
 import { api } from './api.js';
 import { rooms } from './room.js';
+import { lobby } from './lobby.js';
 import { ghosts } from './ghosts.js';
 export { Room } from './room.js';
 import safety from '../public/safety.js';
@@ -262,7 +263,7 @@ export default {
     const at = new URL(req.url).pathname;
     if (at === '/api/kiosk') return line(req);
     if (at.startsWith('/api/')) {
-      try { return await (/^\/api\/room(\/|$)/.test(at) ? rooms : /^\/api\/ghost(\/|$)/.test(at) ? (r, e) => ghosts(r, e) : api)(req, env); } catch (e) { console.error(e?.message); return Response.json({ error: 'server' }, { status: 500, headers: { 'cache-control': 'no-store' } }); }
+      try { return await (/^\/api\/room(\/|$)/.test(at) ? rooms : /^\/api\/lobby(\/|$)/.test(at) ? lobby : /^\/api\/ghost(\/|$)/.test(at) ? (r, e) => ghosts(r, e) : api)(req, env); } catch (e) { console.error(e?.message); return Response.json({ error: 'server' }, { status: 500, headers: { 'cache-control': 'no-store' } }); }
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
     if (at.startsWith('/media/')) return media(req, env);
