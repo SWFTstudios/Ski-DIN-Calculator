@@ -1,5 +1,19 @@
 /* The story (storyui.js): its page in the menu, the line while you ride, and the block at the bottom of the hill. */
-#storyLine{margin:2px 0 0;font:600 14px/1.3 Archivo,system-ui;color:#fff;font-variant-numeric:tabular-nums}#storyLine:empty{display:none}
+#storyLine{margin:4px 0 0;font:400 14px/1.35 Archivo,system-ui;color:#fff;font-variant-numeric:tabular-nums}#storyLine:empty{display:none}
+#storyLine b{display:block;font-weight:700;font-size:16px;line-height:1.25}#storyLine b::before{content:"";display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #0006}body[data-ride=wait] #storyLine b::before{background:currentColor}#storyLine span{display:block;max-width:34ch}
+/* Where to do it: a pin over the next jump or rail that is good for your goal. */
+#aim{position:absolute;z-index:2;left:0;top:0;pointer-events:none}#aim[hidden]{display:none}#aim b{position:absolute;bottom:14px;left:0;translate:-50% 0;padding:5px 11px;border-radius:14px;background:var(--acc);color:var(--onacc);font:700 14px/1.2 Archivo,system-ui;white-space:nowrap;font-variant-numeric:tabular-nums}#aim::after{content:"";position:absolute;left:-8px;bottom:3px;border:8px solid #0000;border-bottom:0;border-top:11px solid var(--acc)}
+/* Something is done. */
+@media(orientation:portrait){#v-ride:has(#endBar:not([hidden])) #storyNews{top:47%!important}}
+#storyNews{position:absolute;z-index:7;left:50%;top:26%;translate:-50% 0;display:flex;align-items:center;gap:14px;width:max-content;max-width:min(88vw,440px);box-sizing:border-box;padding:12px 20px 12px 12px;border-radius:12px;background:#0d1112ee;color:#fff;pointer-events:none;animation:did 5.2s both}#storyNews[hidden]{display:none}
+#storyNews i{flex:none;width:52px;height:52px;border-radius:50%;background:var(--acc);display:grid;place-items:center}#storyNews svg{width:32px;fill:none;stroke:var(--onacc);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:32;animation:tick .45s .25s both}
+#storyNews p{margin:0;font:400 15px/1.35 Archivo,system-ui}#storyNews small{display:block;font-size:14px;opacity:.8}#storyNews b{display:block;font:italic 800 25px/1.05 var(--race);text-transform:uppercase}#storyNews span{display:block;margin-top:4px}
+@keyframes tick{from{stroke-dashoffset:32}}@keyframes did{0%{opacity:0;transform:scale(.8) translateY(14px)}5%{opacity:1;transform:scale(1.04)}8%,94%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
+@media(orientation:landscape) and (max-height:560px){#storyNews{top:58px}}@media(prefers-reduced-motion:reduce){#storyNews,#storyNews svg{animation:none}}
+#endBar .endNext small{margin-right:6px;padding:2px 8px;border-radius:9px;background:var(--acc);color:var(--onacc);font-size:12px;font-weight:700;text-shadow:none}#endBar.faded .endNext{opacity:1}
+.upNext{display:grid;gap:8px;padding:16px;border-radius:10px;border:2px solid var(--acc)}.menuPage .upNext>*{margin:0}.upNext>p:first-child{display:flex;justify-content:space-between;font-size:14px;color:var(--soft)}.upNext>i{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) calc(var(--at)*100%),var(--line) 0)}.upNext h3{font:italic 800 30px/1.05 var(--race);text-transform:uppercase}.upNext em,.goals em{font-style:normal;font-weight:700;font-size:14px}
+.goals .now i{border-color:var(--acc);box-shadow:inset 0 0 0 4px var(--acc)}
+.chapters .ok,.chapters .now b{color:inherit}.menuPage .chapters li:not(.ok,.now){opacity:.75}
 body[data-ride=wait] #storyLine{color:var(--onacc)}
 body.story #finish #onto{display:none}
 .menuPage h3{margin:6px 0 -10px}
@@ -15,7 +29,7 @@ body.story #finish #onto{display:none}
 .skills{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:14px 20px}.skills div{display:grid;grid-template-columns:1fr auto;align-items:end;gap:2px 8px}
 .skills dt{font-size:15px;font-weight:600}.skills dt small{display:block;font-weight:400;font-size:13px;color:var(--soft)}.skills dd{margin:0;font:italic 800 26px/1 var(--race)}.skills em{margin-left:4px;font-size:16px;color:var(--soft)}
 .skills i{grid-column:1/-1;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) calc(var(--at)*100%),var(--line) 0)}
-.menuPage .chapters{counter-reset:step 1}.chapters b{display:block;font-size:16px}.chapters small{font-size:14px;color:var(--soft)}
+.chapters b{display:block;font-size:16px}.chapters small{font-size:14px;color:var(--soft)}
 .menuPage[aria-busy=true]{pointer-events:none}.menuPage .msg:empty{display:none}
 #finish .storyEnd{margin:0 0 14px;padding-top:12px;border-top:1px solid var(--line)}#finish .storyEnd .evName{margin:0 0 6px;font-size:14px;color:var(--soft)}#finish .storyEnd .goals{margin:0}#finish .storyEnd li{padding:7px 0}#finish .storyEnd blockquote{margin:0 0 4px}#finish .storyEnd .got{margin:0 0 10px}
 @media(orientation:landscape) and (max-height:560px){body.story #finish{max-height:92dvh}#finish .storyEnd .goals{grid-auto-flow:column;grid-auto-columns:1fr;gap:12px}#finish .storyEnd li{border-top:0}body.story #v-ride #riderName{display:none!important}}
