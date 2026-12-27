@@ -29,3 +29,15 @@ Elombe chose on December 27, 2026 that every world waits for the owner's yes bef
 - `goodName` stops the obvious bad names. It can't catch everything, which is why the owner looks.
 - Builders are called something like "Frosty Marmot 23", worked out from their account. No email, name or profile is sent out.
 - Before publishing: `npx wrangler d1 migrations apply laps --remote`. Migration 0006 belongs to STEEZ! Pro.
+
+## Library, hanging out and races
+
+All of it is opt-in. Riding a world never connects you to anyone, and with no signal the library, the clock and your own best times still work.
+
+- **Courses.** The gallery takes parks (`own1...`) as well as worlds (`own2...`). `peek` in `public/gallery.js` draws either.
+- **Library** (`public/mylibrary.js`): worlds and courses you keep, on this device only, 200 at most. It shows on the mountain menu as "Your library".
+- **Hanging out** (`src/room.js`, `public/online.js`): `/api/room/world-<id>` finds the fullest room of that world with a free place, 8 riders each. Links are `/play#meet-<id>`. Only worlds shown in the gallery have rooms.
+- **Strangers never get words from each other.** The server makes up the names, nobody can type, and riders pick from `WAVES` in `online.js`. The server only passes on a number, so add phrases at the end and raise `PHRASES` in `room.js` to match. Anyone can hide a rider for themselves.
+- **Races** (`public/race.js` for the rules, `racing.js` for the screens, `raceview.js` for the gates): every route of a world and every course has a start, gates and a finish worked out from the layout. A missed gate costs 5 seconds. Nothing steers you.
+- **Best times** (`world_times`): one per rider and route, the best 20 kept, with the line so others can chase it. It needs an account and the player presses the button for each time. The server can't prove a time was really ridden, so treat the board as friendly.
+- Before publishing: `npx wrangler d1 migrations apply laps --remote` for migration 0008.

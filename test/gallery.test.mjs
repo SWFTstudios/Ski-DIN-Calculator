@@ -20,7 +20,7 @@ test('nothing shows until the owner says yes, and then anyone can see it without
   assert.deepEqual(await a.shown(''), []); assert.deepEqual(await a.shown('ana'), []); assert.equal((await a.call('ana', 'GET', 'gallery/mine')).worlds[0].state, 0);
   const q = await a.call('boss', 'GET', 'gallery/review'); assert.equal(q.waiting.length, 1);
   assert.equal((await a.call('boss', 'POST', 'gallery/review', { id: q.waiting[0].id, action: 'show' })).ok, true);
-  const [w] = await a.shown(''); assert.equal(w.run, run(1)); assert.equal(w.name, 'One'); assert.deepEqual(Object.keys(w).sort(), ['at', 'id', 'maker', 'name', 'rides', 'run'], 'no account, email or handle goes out');
+  const [w] = await a.shown(''); assert.equal(w.run, run(1)); assert.equal(w.name, 'One'); assert.deepEqual(Object.keys(w).sort(), ['at', 'here', 'id', 'maker', 'name', 'rides', 'run'], 'no account, email or handle goes out');
   assert.equal(w.maker, await maker('ana')); assert.ok(!JSON.stringify(w).includes('ana@'));
 });
 test('only the owner reaches the review, and other sites reach nothing', async () => {
@@ -55,7 +55,7 @@ test('builders take their own back, and a held or deleted account or a block tak
 test('a person sends a few a day, the same world goes in once, and nonsense is refused', async () => {
   const a = app(); for (let i = 1; i <= A_DAY; i++) assert.equal((await a.call('ana', 'POST', 'gallery', { run: run(i), name: 'W' + i })).ok, true);
   assert.equal((await a.call('ana', 'POST', 'gallery', { run: run(9), name: 'Nine' })).error, 'full'); assert.equal((await a.call('ben', 'POST', 'gallery', { run: run(1), name: 'Mine now' })).error, 'taken');
-  for (const r of [undefined, 'laps', 'own2', 'own1abc', run(8) + '"><b>', 'own2' + 'a'.repeat(2000)]) assert.equal((await a.call('ben', 'POST', 'gallery', { run: r, name: 'Hi' })).error, 'json'); assert.equal((await a.call('ben', 'POST', 'gallery', { run: run(8), name: 'shit' })).error, 'name');
+  for (const r of [undefined, 'laps', 'own2', 'own1ab', run(8) + '"><b>', 'own2' + 'a'.repeat(2000)]) assert.equal((await a.call('ben', 'POST', 'gallery', { run: r, name: 'Hi' })).error, 'json'); assert.equal((await a.call('ben', 'POST', 'gallery', { run: run(8), name: 'shit' })).error, 'name');
 });
 test('pages, most ridden first, and a builder’s own rides don’t count', async () => {
   const a = app(), ids = []; for (let i = 0; i < PAGE + 2; i++) { ids.push(await a.up(['ana', 'ben', 'cy', 'di', 'eli', 'boss'][i % 6], i + 1)); }

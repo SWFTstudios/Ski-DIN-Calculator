@@ -38,7 +38,8 @@ const ONLINE = makeOnline({
   dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }),
   riding: () => view === 'ride', paused: () => paused, run: r => goRun(r),
   ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); PARTY.ride(); }, clear: () => clearPads(),
-  ghost: id => GHOSTS.got(id), sheet: h => overRide(h)
+  ghost: id => GHOSTS.got(id), sheet: h => overRide(h), back: () => { goOn = true; if (sheet.open) shut(); if (view === 'ride') setPaused(false); },
+  race: o => RACE?.ask(o), raced: m => RACE?.heard(m), racing: () => !!RACE?.on, races: () => RACE_?.racesOn(W?.currentRun() || '') || [], clock: ms => RACE_?.clockText(ms) || ''
 });
 // A sheet over the ride: it waits, and carries on when the sheet shuts.
 function overRide(h) { const resume = view === 'ride' && !paused; if (view === 'ride') setPaused(true); openSheet(h); sheet.addEventListener('close', () => { if (view === 'ride' && resume) setPaused(false); }, { once: true }); }
@@ -47,12 +48,12 @@ const GHOSTS = makeGhostBook({
   esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
   card: () => ({ name: S.name || 'Rider', run: '', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
   dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }),
-  run: r => goRun(r), sheet: h => overRide(h), takes: () => STUDIO.takes(), group: { get code() { return ONLINE.code; }, ghost: id => ONLINE.ghost(id) },
+  run: r => goRun(r), sheet: h => overRide(h), takes: () => STUDIO.takes(), group: { get code() { return ONLINE.private; }, ghost: id => ONLINE.ghost(id) },
   ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); }
 });
 
 /* Your own parks (builder.js) and your own worlds (realmbuilder.js). A link to one opens on top of the ride. */
-let BUILD = null, REALM = null, GALLERY = null, WORLDART = null;
+let BUILD = null, REALM = null, GALLERY = null, WORLDART = null, RACE = null, RACE_ = null, meetId = '';
 async function openBuilder() {
   const app = {
     esc, world: () => W, speed: v => SPEED.text(v), sheet: h => overRide(h), shut: () => { goOn = false; if (sheet.open) shut(); }, run: r => goRun(r),
@@ -61,9 +62,18 @@ async function openBuilder() {
     no: () => SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : ONLINE.code ? 'Leave your group to build. You can ride what you built together afterwards.' : ''
   };
   BUILD = (await import('./builder.js')).makeBuilder({ ...app, el: $('builder') }); const m = await import('./realmbuilder.js'); REALM = m.makeRealmBuilder({ ...app, el: $('realm') }); WORLDART = m.art;
-  GALLERY = (await import('./gallery.js')).makeGallery({ ...app, call: (...a) => ACCOUNT.call(...a), user: () => ACCOUNT.user(), realm: REALM });
+  // Worlds other people built: your library, the gallery, races on them, and riding there with whoever is about.
+  (await import('./mylibrary.js')).loadLibrary(); RACE_ = await import('./race.js');
+  RACE = (await import('./racing.js')).makeRacing({ ...app, box: $('v-ride'), user: () => ACCOUNT.user(), card: () => ({ name: S.name || 'Rider', run: '', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }), lastTake: () => STUDIO.takes().find(t => t.id === lastTake), rivals: l => GHOSTS.rivals(l),
+    board: (...a) => GALLERY.board(...a), group: { get code() { return ONLINE.code; }, send: m => ONLINE.send(m), me: () => ONLINE.me(), names: () => ONLINE.names() } });
+  GALLERY = (await import('./gallery.js')).makeGallery({ ...app, call: (...a) => ACCOUNT.call(...a), user: () => ACCOUNT.user(), realm: REALM, park: BUILD, race: RACE, meet: w => ONLINE.meet(w), here: () => ONLINE.pub?.id });
 }
 function openPark() { if (!sentPark || !BUILD || !W || SCHOOL.busy || PARTY.on) return; const h = sentPark, to = h.startsWith('#world-') ? REALM : BUILD; sentPark = ''; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => to.got(h), 60); } else to.got(h); }
+// A link to a world in the gallery opens its page, where you can join whoever is riding there.
+async function openMeet() { if (!meetId || !GALLERY || !W || SCHOOL.busy || PARTY.on) return; const id = meetId; meetId = ''; if (view !== 'ride') { location.hash = 'ride'; await new Promise(ok => setTimeout(ok, 60)); }
+  if (await GALLERY.invited(id)) { rideOptions('gallery'); } else overRide('<div class="rideSettings"><div class="brand"><h2>Nobody’s home</h2><button data-shut>Done</button></div><p>This world isn’t in the gallery any more, or you have no signal.</p></div>'); }
+const meetLink = () => { const m = location.hash.match(/^#meet-([0-9a-f-]{36})$/); if (!m) return; meetId = m[1]; history.replaceState(null, '', '/play#ride'); };
+meetLink(); addEventListener('hashchange', () => { meetLink(); setTimeout(openMeet); });
 const parkLink = () => { if (!/^#(park|world)-/.test(location.hash)) return; sentPark = location.hash; history.replaceState(null, '', '/play#ride'); };
 parkLink(); addEventListener('hashchange', () => { parkLink(); setTimeout(openPark); });
 
@@ -161,7 +171,7 @@ async function start3d() {
     COURSE = await import('./course.js'); await openBuilder();
     W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', arriving: o => ARRIVE.show(o), turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, weather: { time: S.time, sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))]); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
-    import('./picker.js').then(m => { PICK = m.makePicker({ W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, old: plainMap, can: p => !!MENU[p]?.show(), art: c => WORLDART?.(c) || '', leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
+    import('./picker.js').then(m => { PICK = m.makePicker({ W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, old: plainMap, can: p => !!MENU[p]?.show(), art: c => WORLDART?.(c) || '', about: (run, name) => GALLERY?.show(run, name), leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openMeet(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
@@ -458,7 +468,7 @@ const BOARD=makeStoryboard({
 function taped(take){if(BOARD.on){if(shotEnds||take?.length>299)setTimeout(()=>BOARD.offer(take));return recording();}if(take){STUDIO.add(take);lastTake=take.id;}recording();if(!$('finish').hidden)drawFinish(W.stats());}
 function recording(p){
   if(!W)return;
-  if(p)GHOSTS.tick();
+  if(p){GHOSTS.tick();RACE?.tick(p);}
   let t=W.record();
   if(p){
     if(p.time<.1)recOff=false;

@@ -3,8 +3,9 @@
    How to add one, a contest or a player's world: docs/mountain-menu.md. */
 import {PAINTED,SIZES} from './painted.js';
 import {decode,sizeOf} from './realm.js';
+import {saved} from './mylibrary.js';
 // The shelves, top to bottom. One with nothing on it is not shown.
-export const SHELVES={worlds:'Made-up worlds',city:'City streets',contests:'Contests',resorts:'Real mountains',parks:'Parks and single runs',yours:'Built by riders'};
+export const SHELVES={worlds:'Made-up worlds',city:'City streets',contests:'Contests',resorts:'Real mountains',parks:'Parks and single runs',library:'Your library',yours:'Built by riders'};
 /* Words for a card, by the id of its mountain or run: {shelf, name, place, say}. */
 export const NOTES={
   leviathan:{place:'Made up: a giant’s bones',say:'Three peaks. Race it top to bottom.'},
@@ -37,12 +38,14 @@ export const SPOTS={needle:[['First chute',100],['The drop',262],['Tight trees',
 /* Cards that open something other than a mountain: {id, shelf, name, place, say, link}. `link` is a place in the app, such as '#contest'.
    With `page` in its place the card opens that page of the menu (MENU in hub.js), and is only shown while that page is. */
 export const LINKS=[
-  {id:'gallery',shelf:'yours',name:'Rider worlds',place:'Built by players',say:'See what others made and ride it.',page:'gallery'},
+  {id:'gallery',shelf:'yours',name:'Rider worlds',place:'Built by players',say:'Ride, race and hang out on what others made.',page:'gallery'},
   {id:'worlds',shelf:'yours',name:'Build a world',place:'Your own mountain',say:'Shape it, ride it, send it to friends.',page:'worlds'}
 ];
 // The runs that have a picture in relief/, made by tools/shots.mjs.
 export const PICTURED=new Set(['laps','jibline','needle','academy','superpipe','freeway','payday','dreammaker','superstar','bigsnow']);
 const km=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km', some=(n,one,more)=>n?`${n} ${n===1?one:more}`:'';
+// Something another player built that you kept (mylibrary.js) has a shelf of its own.
+const shelfOf=run=>saved(run)?'library':'yours', by=run=>saved(run)?.maker?`By ${saved(run).maker}`:'';
 /* All the cards, shelf by shelf: [{id, title, cards}]. A card is {id, kind, run, name, place, say, facts, pic}: `kind` is 'hill' for a mountain with a map,
    'run' for one run, or 'link'. `runs` are the names of every run as world.js tells them, own parks included. */
 export function shelves(COURSE,runs,{party=false,can=()=>true}={}){
@@ -55,9 +58,9 @@ export function shelves(COURSE,runs,{party=false,can=()=>true}={}){
   for(const [run,name] of Object.entries(runs)){
     if(COURSE.mountainOf(run)||COURSE.RUNS[run]?.open)continue;
     // A world a player built is a whole mountain with a map. It is free roam too, so not in split screen.
-    if(run.startsWith('own2')){const w=!party&&decode(run);if(w){const [drop,longest]=sizeOf(w);cards.push({id:run,run,kind:'hill',trails:w.routes.length,parks:0,drop,longest,shelf:'yours',name,place:'',facts:[some(w.routes.length,'route','routes'),some(w.items.length,'piece','pieces')].filter(Boolean),pic:''});}continue;}
+    if(run.startsWith('own2')){const w=!party&&decode(run);if(w){const [drop,longest]=sizeOf(w);cards.push({id:run,run,kind:'hill',trails:w.routes.length,parks:0,drop,longest,shelf:shelfOf(run),name,place:by(run),facts:[some(w.routes.length,'route','routes'),some(w.items.length,'piece','pieces')].filter(Boolean),pic:''});}continue;}
     const own=run.startsWith('own'), way=COURSE.wayOf(run), n=way?.features?.length||0;if(!way)continue;
-    cards.push({id:run,run,kind:'run',trails:1,parks:run==='superpipe'||n>1?1:0,shelf:own?'yours':'parks',name,place:own?'Built by you':'',facts:[km(way.finish),n>1?n+' features':''].filter(Boolean),pic:PICTURED.has(run)?`relief/${run}-card.webp`:'',...NOTES[run]});
+    cards.push({id:run,run,kind:'run',trails:1,parks:run==='superpipe'||n>1?1:0,shelf:own?shelfOf(run):'parks',name,place:own?by(run)||'Built by you':'',facts:[km(way.finish),n>1?n+' features':''].filter(Boolean),pic:PICTURED.has(run)?`relief/${run}-card.webp`:'',...NOTES[run]});
   }
   for(const c of cards)if(c.kind!=='link'&&!c.longest)[c.drop,c.longest]=SIZES[c.id]||[undefined,COURSE.wayOf(c.run)?.finish];
   for(const l of LINKS)if(!l.page)cards.push({kind:'link',facts:[],pic:'',...l});

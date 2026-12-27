@@ -122,7 +122,7 @@ export function makeBuilder(app){
     page.onclick=async e=>{const b=e.target.closest('[data-park]');if(!b)return;e.stopPropagation();const d=b.dataset;if(d.park!=='drop')sure='';told='';await PARK[d.park](list.find(p=>p.id===d.id),b);if(page.isConnected){page.innerHTML=inside();if(!page.contains(document.activeElement))page.querySelector(`[data-park="${d.park}"][data-id="${d.id}"]`)?.focus({preventScroll:true});}};
   }
   return {
-    get on(){return open;}, stop, mine,
+    get on(){return open;}, stop, mine, all:()=>list, keep:o=>list.length<FULL&&!!keep({...o,from:true}),
     // Go on building the park you are riding.
     edit(run){const p=mine(run);if(p)start(p);},
     // Someone sent you a park.
