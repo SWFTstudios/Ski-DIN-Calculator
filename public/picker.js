@@ -32,7 +32,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
   const here=()=>W().currentRun(), hill=()=>COURSE().mountainOf(here())||(here().startsWith('own2')?here():''), all=()=>shelves(COURSE(),W().runs(),{party:party(),can});
   const card=c=>{const now=c.kind==='hill'?c.id===hill():!!c.run&&c.run===here(), drawn=c.pic?'':art(c);
     return `<button class="place ${c.kind}${c.pic||drawn?'':' plain'}" ${c.page?`data-go="${c.page}"`:`data-place="${esc(c.id)}"`}${now?' aria-current="true"':''}>${c.pic?`<img src="${c.pic}" alt="" ${c.shelf==='parks'?'loading="lazy"':''} decoding="async">`:drawn}<span class="words">${now?'<i>You are here</i>':''}<b>${esc(c.name)}</b>${c.place?`<small>${esc(c.place)}</small>`:''}${c.say?`<em>${esc(c.say)}</em>`:''}${c.facts.length?`<small class="facts">${c.facts.map(f=>`<span>${esc(f)}</span>`).join('')}</small>`:''}</span></button>`;};
-  const more_=run=>run.startsWith('own')?'<button data-go="gallery" data-about>Races and riders</button>':'';
+  const more_=run=>run.startsWith('own')?'<button data-go="gallery" data-about>Races and times</button>':'';
   const head=(title,sub,more='')=>`<div class="placeHead"><button data-up aria-label="Back to all places">‹</button><div><h3>${esc(title)}</h3><small>${esc(sub)}</small></div>${more}</div>`;
   function html(){
     if(strip)return `<div class="placeView stripView">${head(W().runs()[strip]||'','Pick anything to start just above it',more_(strip))}<div class="strip" aria-busy="true"></div><p class="msg" role="alert"></p></div>`;

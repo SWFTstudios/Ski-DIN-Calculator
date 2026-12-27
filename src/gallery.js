@@ -1,6 +1,7 @@
 // The gallery of worlds players built (public/gallery.js). Nothing is shown before the owner says yes, and nobody's name, email or profile is sent out.
 import { HIDE_AFTER, REASONS, SEEN, notify } from './safety.js';
 import { clean } from './ghosts.js';
+import { strangers } from './room.js';
 const HEAD = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }, DAY = 864e5;
 const json = (b, status = 200) => Response.json(b, { status, headers: HEAD }), fail = (error, status = 400) => json({ error }, status);
 const WORLD = /^own(1[0-9A-Za-z]{6,241}|2[0-9A-Za-z]{20,900})$/, UUID = /^[0-9a-f-]{36}$/, note = v => typeof v === 'string' ? v.trim().slice(0, 300) : '';
@@ -39,13 +40,13 @@ export async function gallery(req, env, path, user, b, now, url) {
   if (method === 'GET' && !what) {
     const page = Math.max(0, Math.min(400, Math.floor(+url.searchParams.get('page')) || 0)), ask = url.searchParams, by = { rides: 'w.rides DESC, w.shown_at DESC', here: 'here DESC, w.shown_at DESC' }[ask.get('by')] || 'w.shown_at DESC', kind = { worlds: "AND w.run LIKE 'own2%'", courses: "AND w.run LIKE 'own1%'" }[ask.get('kind')] || '';
     const { results } = await db.prepare(`SELECT w.*, ${HERE} FROM worlds w JOIN users u ON u.id = w.user_id WHERE ${SHOW} ${kind} ORDER BY ${by}, w.id LIMIT ?2 OFFSET ?3`).bind(user?.id || '', PAGE + 1, page * PAGE, now - LIVE).all();
-    return json({ worlds: await Promise.all(results.slice(0, PAGE).map(r => open(r))), more: results.length > PAGE });
+    return json({ worlds: await Promise.all(results.slice(0, PAGE).map(r => open(r))), more: results.length > PAGE, ...strangers(env) ? { meet: true } : {} });
   }
   if (method === 'GET' && what === 'world') { // one world by its id or its layout, with who is riding there and the best times on each route
     const id = url.searchParams.get('id') || '', run = url.searchParams.get('run') || ''; if (!UUID.test(id) && !WORLD.test(run)) return fail('missing', 404);
     const w = await db.prepare(`SELECT w.*, ${HERE} FROM worlds w JOIN users u ON u.id = w.user_id WHERE (w.id = ?2 OR w.run = ?3) AND ${SHOW}`).bind(user?.id || '', id, run, now - LIVE).first(); if (!w) return fail('missing', 404);
     const { results } = await db.prepare(`SELECT * FROM (SELECT t.id, t.route, t.ms, t.user_id, ROW_NUMBER() OVER (PARTITION BY t.route ORDER BY t.ms, t.at) AS place FROM world_times t JOIN users u ON u.id = t.user_id WHERE t.world_id = ?2 AND u.held = 0 AND ${SEEN('?1', 't.user_id')}) WHERE place <= 5 OR user_id = ?1 ORDER BY route, place`).bind(user?.id || '', w.id).all();
-    return json({ world: await open(w), times: await Promise.all(results.map(async t => ({ id: t.id, route: t.route, ms: t.ms, place: t.place, name: await maker(t.user_id), ...t.user_id === user?.id ? { you: true } : {} }))) });
+    return json({ ...strangers(env) ? { meet: true } : {}, world: await open(w), times: await Promise.all(results.map(async t => ({ id: t.id, route: t.route, ms: t.ms, place: t.place, name: await maker(t.user_id), ...t.user_id === user?.id ? { you: true } : {} }))) });
   }
   if (method === 'GET' && what.startsWith('time/')) { // the run behind a time
     if (!UUID.test(what.slice(5))) return fail('missing', 404); if (!(await env.CLIP_LIMIT.limit({ key: `time:${ip}` })).success) return fail('slow', 429);

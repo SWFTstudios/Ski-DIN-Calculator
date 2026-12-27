@@ -19,7 +19,7 @@ export function peek(run){
 }
 /* app: {esc, run(r), shut(), ride(), call(method, path, body), user(), realm, park: the builders, race: racing.js, meet({id,run,name}), here(): the id of the world you share, busy()} */
 export function makeGallery(app){
-  const {esc}=app;let tab='new', kind='', list=[], page=0, more=false, sent=null, maker='', told='', ask=null, busy=false, page_=null, turn=0, one=null;
+  const {esc}=app;let tab='new', kind='', list=[], page=0, more=false, sent=null, maker='', told='', ask=null, busy=false, page_=null, turn=0, one=null, meets=false; // meets: may strangers ride together here? The server says (STRANGERS)
   const say=r=>SAYS[r.error]||'Something went wrong. Try again.', mineOf=run=>app.realm.mine(run)||app.park.mine(run);
   const open=l=>(l||[]).map(o=>({...o,look:peek(o.run)})).filter(o=>o.look);
   const call=(run,name)=>(run.startsWith('own2')?callRealm:callPark)(run,name);
@@ -29,7 +29,7 @@ export function makeGallery(app){
       const r=await app.call('GET',on==='mine'?'gallery/mine':`gallery?by=${on}&page=${next?page+1:0}${kind?'&kind='+kind:''}`);if(mine!==turn)return;
       if(!r.ok)told=on==='mine'&&r.error==='signed_out'?'':r.status>=500?'The gallery isn’t open right now.':say(r);
       else if(on==='mine'){sent=open(r.worlds);maker=r.maker;}
-      else{const had=new Set(list.map(o=>o.id));list=[...list,...open(r.worlds).filter(o=>!had.has(o.id))];page=next?page+1:0;more=r.more;}
+      else{meets=!!r.meet;const had=new Set(list.map(o=>o.id));list=[...list,...open(r.worlds).filter(o=>!had.has(o.id))];page=next?page+1:0;more=r.more;}
     }catch{if(mine!==turn)return;told=OFF;}
     busy=false;draw();
   }
@@ -44,9 +44,9 @@ export function makeGallery(app){
     return `${sent?.length?`<h4>Sent in</h4><ul>${sent.map(o=>shape(o,`${STATE[o.state]}${o.state===1?' · '+rides(o.rides):''}`,o.state<2?b('back',o.id,o.state?'Take it out':'Take it back'):b('appeal',o.id,'Ask for another look'))).join('')}</ul>`:''}
       ${rest.length?`<h4>Send one in</h4><ul>${rest.map(o=>shape(o,`${o.look.kind} · ${o.look.facts}`,b('send',o.id,'Send to the gallery','class="main"'))).join('')}</ul>`:busy?'':'<p>Build a world or a park first. Then you can send it in from here.</p>'}`;
   }
-  const kept=()=>{const l=library().map(o=>({...o,look:peek(o.run)}));return l.length?`<ul>${l.map(o=>shape(o,`${o.maker?`By ${esc(o.maker)}<br>`:''}${o.look.kind} · ${o.look.facts}`,b('ride',o.run,'Ride','class="main"')+b('see',o.run,'Races and riders')+b('forget',o.run,'Take out'))).join('')}</ul><small>Everything here is on this device, so it opens without a signal.</small>`:'<p>Nothing here yet. Open a world or a course you like and add it. It stays on this device, so you can ride it without a signal.</p>';};
-  const inside=()=>one?about():`<div class="galTabs row" role="group" aria-label="Which ones">${Object.entries(TABS).map(([k,v])=>`<button data-gal="tab" data-id="${k}" aria-pressed="${k===tab}">${v}</button>`).join('')}</div>${tab==='mine'||tab==='library'?'':`<div class="galTabs row" role="group" aria-label="What kind">${Object.entries(KINDS).map(([k,v])=>`<button data-gal="kind" data-id="${k}" aria-pressed="${k===kind}">${v}</button>`).join('')}</div>`}<p class="msg" role="status">${esc(told)}</p>
-    ${tab==='mine'?yours():tab==='library'?kept():`${list.length?`<ul>${list.map(o=>shape(o,`By ${esc(o.maker)} ${here(o.here)}<br>${o.look.kind} · ${o.look.facts} · ${rides(o.rides)}`,b('ride',o.run,'Ride','class="main"')+b('see',o.run,'Races and riders')+(mineOf(o.run)?'':saved(o.run)?b('forget',o.run,'In your library','aria-pressed="true"'):b('add',o.run,'Add to library')))).join('')}</ul>`:busy||told?'':'<p>Nothing here yet. Build one and be the first.</p>'}${more&&!busy?b('more','','Show more'):''}`}${busy?'<p>Loading…</p>':''}`;
+  const kept=()=>{const l=library().map(o=>({...o,look:peek(o.run)}));return l.length?`<ul>${l.map(o=>shape(o,`${o.maker?`By ${esc(o.maker)}<br>`:''}${o.look.kind} · ${o.look.facts}`,b('ride',o.run,'Ride','class="main"')+b('see',o.run,'Races and times')+b('forget',o.run,'Take out'))).join('')}</ul><small>Everything here is on this device, so it opens without a signal.</small>`:'<p>Nothing here yet. Open a world or a course you like and add it. It stays on this device, so you can ride it without a signal.</p>';};
+  const inside=()=>one?about():`<div class="galTabs row" role="group" aria-label="Which ones">${Object.entries(TABS).filter(([k])=>k!=='here'||meets).map(([k,v])=>`<button data-gal="tab" data-id="${k}" aria-pressed="${k===tab}">${v}</button>`).join('')}</div>${tab==='mine'||tab==='library'?'':`<div class="galTabs row" role="group" aria-label="What kind">${Object.entries(KINDS).map(([k,v])=>`<button data-gal="kind" data-id="${k}" aria-pressed="${k===kind}">${v}</button>`).join('')}</div>`}<p class="msg" role="status">${esc(told)}</p>
+    ${tab==='mine'?yours():tab==='library'?kept():`${list.length?`<ul>${list.map(o=>shape(o,`By ${esc(o.maker)} ${here(o.here)}<br>${o.look.kind} · ${o.look.facts} · ${rides(o.rides)}`,b('ride',o.run,'Ride','class="main"')+b('see',o.run,'Races and times')+(mineOf(o.run)?'':saved(o.run)?b('forget',o.run,'In your library','aria-pressed="true"'):b('add',o.run,'Add to library')))).join('')}</ul>`:busy||told?'':'<p>Nothing here yet. Build one and be the first.</p>'}${more&&!busy?b('more','','Show more'):''}`}${busy?'<p>Loading…</p>':''}`;
 
   /* ---------- one world: who is there, and its races ---------- */
   // Works for any world or park you can ride, in the gallery or not. What only the gallery knows is added when it comes.
@@ -54,7 +54,7 @@ export function makeGallery(app){
     one={run,name,id:id||saved(run)?.id||'',maker:saved(run)?.maker||'',look:peek(run),times:null,best:{},off:''};const mine=one;if(!one.look){one=null;told='That one can’t be opened.';return draw();}draw();
     for(const r of racesOn(run))app.race.best(run,r.r).then(x=>{if(x&&one===mine){mine.best[r.r]=x;draw();}});
     try{const r=await app.call('GET','gallery/world?'+(run?'run='+run:'id='+id));if(one!==mine)return;
-      if(r.ok)Object.assign(mine,{id:r.world.id,maker:r.world.maker,rides:r.world.rides,here:r.world.here,name:mineOf(run)?.name||r.world.name,times:r.times,live:true});else{mine.live=false;mine.off=r.error==='missing'?'':'The best times couldn’t be loaded.';}}
+      if(r.ok)meets=!!r.meet,Object.assign(mine,{id:r.world.id,maker:r.world.maker,rides:r.world.rides,here:r.world.here,name:mineOf(run)?.name||r.world.name,times:r.times,live:true});else{mine.live=false;mine.off=r.error==='missing'?'':'The best times couldn’t be loaded.';}}
     catch{if(one!==mine)return;mine.live=false;mine.off='Best times and other riders need a signal. You can still race your own best.';}
     draw();
   }
@@ -62,7 +62,7 @@ export function makeGallery(app){
     const o=one, own=mineOf(o.run), races=racesOn(o.run), joined=o.id&&app.here()===o.id;
     return `<div class="galOne"><button data-gal="close" data-id="">‹ Back</button><div class="rlItem">${o.look.pic}<div><b>${esc(o.name)}</b><span>${o.maker?`By ${esc(o.maker)}<br>`:''}${o.look.kind} · ${o.look.facts}${o.rides===undefined?'':' · '+rides(o.rides)}</span></div></div><p class="msg" role="status">${esc(told)}</p>
       ${ask?asking({...o,id:o.id}):`<div class="row">${b('ride',o.run,'Ride by yourself','class="main"')}${own?'':saved(o.run)?b('forget',o.run,'In your library','aria-pressed="true"'):b('add',o.run,'Add to library')}</div>
-      ${o.live?`<section class="galMeet"><div><b>${o.here?`${o.here} ${o.here===1?'rider is':'riders are'} here now`:'Nobody is here right now'}</b><small>Ride, take the lift and race together, up to eight at a time. Everyone has a made-up name and nobody can type.</small></div>${b('meet',o.run,joined?'You’re riding here':o.here?'Join them':'Go up and wait for others',joined?'disabled':'')}</section>`:''}
+      ${!meets?'<small>To ride here with friends, start a group on the Friends page. Then ride here and tap “Line up and drop in together”.</small>':o.live?`<section class="galMeet"><div><b>${o.here?`${o.here} ${o.here===1?'rider is':'riders are'} here now`:'Nobody is here right now'}</b><small>Ride, take the lift and race together, up to eight at a time. Everyone has a made-up name and nobody can type.</small></div>${b('meet',o.run,joined?'You’re riding here':o.here?'Join them':'Go up and wait for others',joined?'disabled':'')}</section>`:''}
       <h4>Races</h4>${o.off?`<p>${esc(o.off)}</p>`:''}<ul class="galRaces">${races.map(r=>race(o,r)).join('')}</ul>
       <div class="row">${b('send_',o.run,'Send link')}${own?'':b('keep',o.run,'Build on your own copy')}${o.live&&!own?b('report',o.id,'Report'):''}</div>`}</div>`;
   }

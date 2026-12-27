@@ -31,10 +31,13 @@ export async function rooms(req, env) {
   return room(code).fetch(req);
 }
 
+// Elombe chose on December 27, 2026 that strangers only meet once Elombe and a lawyer say yes. Until STRANGERS is "on" in wrangler.jsonc nobody can, and the buttons are hidden.
+export const strangers = env => env.STRANGERS === 'on';
+
 /* Riding with whoever is there, on a world from the gallery. Strangers meet here, so nobody can type anything: names are made up by the server, there are
    only set phrases, and no names or lines from anyone's phone are passed on. Each room holds eight, and the fullest with a free place is picked first. */
 async function hangout(req, env, url, id, ip, room) {
-  if (!/^[0-9a-f-]{36}$/.test(id)) return no('missing', 404);
+  if (!strangers(env) || !/^[0-9a-f-]{36}$/.test(id)) return no('missing', 404);
   if (req.headers.get('upgrade') !== 'websocket') return no('upgrade', 426);
   if (!(await env.LIMIT.limit({ key: `join:${ip}` })).success) return no('slow', 429);
   const now = Date.now(), w = await env.DB.prepare('SELECT w.run FROM worlds w JOIN users u ON u.id = w.user_id WHERE w.id = ? AND w.state = 1 AND u.held = 0').bind(id).first();
