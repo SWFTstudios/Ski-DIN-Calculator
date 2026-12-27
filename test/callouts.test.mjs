@@ -69,3 +69,8 @@ test('A video with sound keeps every picture and every packet of sound, in turns
   assert.ok(text.includes('mp4a')&&text.includes('esds')&&text.includes('soun'));
   const first=text.indexOf('stco'), at=new DataView(head.buffer).getUint32(first+12);assert.equal(at,head.length); // the first picture comes right after the index
 });
+test('Only a voice with other ways of talking uses them, and a mix yells for the big tricks',()=>{
+  assert.equal(C.tone({say:'left nine, mute'},0,'rowan','yell'),'');assert.equal(C.tone({say:'left nine, mute'},0,'elombe'),'yell');assert.equal(C.tone({say:'left three'},0,'elombe'),'');
+  assert.equal(C.tone({say:'left three'},0,'elombe','whisper'),'whisper');assert.equal(C.tone({say:'left nine'},0,'elombe','talk'),'');
+  const rails=Array.from({length:60},(_,i)=>C.tone({say:'rail slide',rail:true},i,'elombe','mix','a')).filter(x=>x==='whisper').length;assert.ok(rails>8&&rails<30);
+});

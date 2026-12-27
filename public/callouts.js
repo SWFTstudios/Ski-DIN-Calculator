@@ -8,7 +8,10 @@ const CALLOUTS=(()=>{
   // Openers that end in "a" need a trick that can follow "a".
   const OPEN=['alright','okay','watch this','here we go','next one','yo, check it','alright, dropping'], OPEN_A=['going for a','i\'m about to do a','gonna try a','let\'s get a','alright, gonna send a','about to hit a'];
   const GOOD=['yeah!','let\'s go!','woo!','stomped it!','oh, that felt good','got it!','yes!'], BAD=['oh no!','ah!','ow, okay','i\'m good, i\'m good'], EFFORT=['hup!','hah!','huh!'];
-  const VOICES=[['rowan','Rowan'],['skye','Skye'],['marlo','Marlo'],['june','June'],['cass','Cass'],['dex','Dex']];
+  const VOICES=[['rowan','Rowan'],['skye','Skye'],['marlo','Marlo'],['june','June'],['cass','Cass'],['dex','Dex'],['elombe','Elombe']];
+  // Voices that can also yell and whisper. Each way of talking is a pack of its own. "Mix" yells for the big ones, and whispers now and then before a rail.
+  const WAYS={elombe:['yell','whisper']}, TONES=[['mix','Mix'],['talk','Talking'],['yell','Yelling'],['whisper','Whispering']];
+  const tone=(c,i,id,mode='mix',seed='')=>!WAYS[id]?'':mode!=='mix'?(WAYS[id].includes(mode)?mode:''):/\b(?:seven|nine|ten|twelve|fourteen|sixteen|eighteen|double|triple|quad)\b/.test(c.say)?'yell':c.rail&&dice(seed,i+.2)<.3?'whisper':'';
   const grabWord=g=>(GRABS[g]||g).toLowerCase(), isDeg=/^(?:(Switch) )?(?:(Left|Right) )?(?:(.+?) )?(\d+)°$/;
   /* One piece of a trick's name, as [words to say, words to read]. o: {board, goofy, side}; `side` is the way you turned onto a rail. */
   function part(s,o,i,rail){
@@ -62,7 +65,7 @@ const CALLOUTS=(()=>{
       const o={board,goofy:!!take.rider?.goofy,rail:t.rail,grab}, named=!/^(Rail|Jump)$/.test(t.name);
       if(t.rail){const from=yaw(at(t.off-.05)), on=yaw(at(t.off+(t.land-t.off)*.45)), d=on-from;o.side=Math.abs(d)>.6?Math.sign(d):0;}
       let fell=false;for(let i=at(t.land-.1);i<tr.time.length&&tr.time[i]<t.land+.7;i++)if(down(i)>.3)fell=true;
-      return {off:t.off,land:t.land,fell,...words(named?t.name:t.rail?'':tried(tr,t,o),o)};
+      return {off:t.off,land:t.land,rail:!!t.rail,fell,...words(named?t.name:t.rail?'':tried(tr,t,o),o)};
     });
   }
   const dice=(seed,i)=>{let h=2166136261;for(const c of seed+':'+i)h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>13;h=Math.imul(h,1540483477);return ((h^h>>>15)>>>0)/4294967296;};
@@ -73,20 +76,20 @@ const CALLOUTS=(()=>{
   function plan(calls,{when,total,seed='',length=guess}){
     const list=calls.map((c,i)=>({c,i,T:when(c.off)})).filter(x=>x.T!=null).sort((a,b)=>a.T-b.T), out=[];let free=0,last='';
     for(const {c,i,T} of list){
-      const pool=c.a?[...OPEN_A,...OPEN]:OPEN, bare=length(c.say), k=Math.floor(dice(seed,i)*pool.length), open=pool[k]===last?pool[(k+1)%pool.length]:pool[k];
-      const lead=length(open)+(OPEN_A.includes(open)?0:.12);let at=T-.22-lead-bare, say='';
+      const pool=c.a?[...OPEN_A,...OPEN]:OPEN, how=c.how||'', bare=length(c.say,how), k=Math.floor(dice(seed,i)*pool.length), open=pool[k]===last?pool[(k+1)%pool.length]:pool[k];
+      const lead=length(open,how)+(OPEN_A.includes(open)?0:.12);let at=T-.22-lead-bare, say='';
       if(at>=free&&!c.plain)say=open+(OPEN_A.includes(open)?' ':', ')+c.say;
       else if((at=T-.22-bare)>=free)say=c.plain&&dice(seed,i+.3)<.5?'':c.say;
       else if((at=free)+bare<T+.3)say=c.say; // tight: the last word leaves with you off the lip
       if(say&&say!==c.say)last=open;
       const end=say?at+(say===c.say?bare:lead+bare):0, from=Math.max(0,say?at:Math.max(out.at(-1)?.to??0,T-1.1));
-      out.push({at:say?at:from,end:end||from,say,text:c.text,from,to:Math.min(total,Math.max(T+.25,from+.9)),i});
+      out.push({how,at:say?at:from,end:end||from,say,text:c.text,from,to:Math.min(total,Math.max(T+.25,from+.9)),i});
       if(say)free=end+.3;
     }
     // Then the noises, where nobody is talking.
-    const quiet=(at,s)=>at>=0&&at+length(s)<=total&&!out.some(o=>o.say&&at<o.end+.12&&at+length(s)>o.at-.15);
+    const quiet=(at,s,n)=>at>=0&&at+n<=total&&!out.some(o=>o.say&&at<o.end+.12&&at+n>o.at-.15);
     for(const {c,i,T} of list){
-      const put=(at,s)=>{if(quiet(at,s))out.push({at,end:at+length(s),say:s,text:'',from:0,to:0,i});};
+      const how=c.how||'', put=(at,s)=>{const n=length(s,how);if(quiet(at,s,n))out.push({how,at,end:at+n,say:s,text:'',from:0,to:0,i});};
       if(!c.plain&&dice(seed,i+.5)<.55)put(T+.02,EFFORT[Math.floor(dice(seed,i+.6)*EFFORT.length)]);
       const L=when(c.land);if(L==null||L<T)continue;
       if(c.fell)put(L+.1,BAD[Math.floor(dice(seed,i+.7)*BAD.length)]);else if(!c.plain&&dice(seed,i+.8)<.45)put(L+.35,GOOD[Math.floor(dice(seed,i+.9)*GOOD.length)]);
@@ -120,7 +123,7 @@ const CALLOUTS=(()=>{
   }
   const JOIN=.035, COMMA=.11;
   function makeVoice(){
-    const Ctx=globalThis.AudioContext||globalThis.webkitAudioContext, packs=new Map(), sounds=new Map();let ctx=null, bus=null, on=[], was=null;
+    const Ctx=globalThis.AudioContext||globalThis.webkitAudioContext, packs=new Map(), sounds=new Map();let ctx=null, bus=null, on=[], was=null, hill=null;
     const pack=id=>{if(!packs.has(id)){const p=fetch(`/media/voice-${id}-1.bin`).then(r=>{if(!r.ok)throw new Error('voice '+r.status);return r.arrayBuffer();}).then(unpack);packs.set(id,p);p.catch(()=>packs.delete(id));}return packs.get(id);};
     // Cut the silence an MP3 starts and ends with, so pieces sit against each other the way they were spoken.
     async function sound(id,k){
@@ -129,10 +132,10 @@ const CALLOUTS=(()=>{
       const s={b,from:a/b.sampleRate,len:Math.max(.05,(z-a)/b.sampleRate)};sounds.set(key,s);return s;
     }
     // Everything a list of lines needs, decoded. Gives back how long each takes.
-    async function ready(id,lines){
-      const p=await pack(id), made=new Map();
-      for(const say of new Set(lines)){let at=0;const seq=[];for(const [i,part] of say.split(', ').entries()){if(i)at+=COMMA-JOIN;for(const k of pieces(part,p.has)){const s=await sound(id,k);seq.push([at,s]);at+=s.len+JOIN;}}made.set(say,{seq,len:Math.max(.05,at-JOIN)});}
-      return {length:s=>made.get(s)?.len??guess(s),get:s=>made.get(s)};
+    async function ready(id,lines,ways=['']){
+      const made=new Map();
+      for(const how of new Set(ways)){const from=how?id+'-'+how:id, p=await pack(from);for(const say of new Set(lines)){let at=0;const seq=[];for(const [i,part] of say.split(', ').entries()){if(i)at+=COMMA-JOIN;for(const k of pieces(part,p.has)){const s=await sound(from,k);seq.push([at,s]);at+=s.len+JOIN;}}made.set(how+'/'+say,{seq,len:Math.max(.05,at-JOIN)});}}
+      return {length:(s,how='')=>made.get(how+'/'+s)?.len??guess(s),get:(s,how='')=>made.get(how+'/'+s)};
     }
     function say(c,to,line,at,skip=0){
       if(!line)return [];
@@ -146,12 +149,18 @@ const CALLOUTS=(()=>{
       // Once a picture while the preview plays. A jump in time says nothing until the next line starts.
       tick(t,list,lines){
         if(!ctx||!lines)return;if(was===null||t<was||t-was>.6){if(was!==null)hush();was=t-.05;}
-        for(const c of list)if(c.say&&c.at>was&&c.at<=t)on.push(...say(ctx,bus,lines.get(c.say),ctx.currentTime+.01));
+        for(const c of list)if(c.say&&c.at>was&&c.at<=t)on.push(...say(ctx,bus,lines.get(c.say,c.how),ctx.currentTime+.01));
         was=t;
       },
-      taste(lines,s){this.wake();hush();if(ctx)on=say(ctx,bus,lines.get(s),ctx.currentTime+.03);},
+      taste(lines,s,how){this.wake();hush();if(ctx)on=say(ctx,bus,lines.get(s,how),ctx.currentTime+.03);},
       // The same lines laid into a sound that is made all at once, for a saved video.
-      lay(c,out,list,lines){const to=mic(c,out);for(const x of list)if(x.say)say(c,to,lines.get(x.say),Math.max(0,x.at));}
+      lay(c,out,list,lines){const to=mic(c,out);for(const x of list)if(x.say)say(c,to,lines.get(x.say,x.how),Math.max(0,x.at));},
+      // The hill around you while the preview plays: call it once a picture, with whether it should be heard. `hillFor` lays it under a saved video.
+      hill(want){
+        if(!ctx||want===!!hill)return;if(!want){hill.stop?.();hill=null;return;}
+        const mine=hill={};import('./air.js').then(async A=>{const b=await A.airBuffer(ctx,'outside');if(b&&hill===mine)Object.assign(mine,A.air(ctx,ctx.destination,b,'outside'));}).catch(()=>{});
+      },
+      async hillFor(){const A=await import('./air.js'), C=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext, b=await A.airBuffer(new C(1,1,48000),'outside');return (c,out,over)=>{if(b)A.air(c,out,b,'outside',{at:0,gain:.6}).stop(Math.max(0,over-.3));};}
     };
   }
   /* Everything a voice has to be able to say. tools/voices records exactly this list. */
@@ -176,6 +185,6 @@ const CALLOUTS=(()=>{
     add('stump bonk','transfer','zero spin','one ski');
     return [...out].map(s=>s.replace(/,/g,''));
   }
-  return {VOICES,words,read,plan,every,draw,pieces,script,makeVoice,unpack,guess};
+  return {VOICES,WAYS,TONES,tone,words,read,plan,every,draw,pieces,script,makeVoice,unpack,guess};
 })();
 if(typeof module!=='undefined')module.exports=CALLOUTS;

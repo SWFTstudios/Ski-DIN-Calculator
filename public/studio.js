@@ -277,9 +277,10 @@ function makeStudio(app){
   async function callOut(){
     const mine=++callNo;lines=null;spoken=[];voice.hush();if(!edit||calling()==='off')return;
     const make=length=>CALLOUTS.plan(calls,{when:src=>EDIT.when(edit,src),total:total(),seed:String((take.parts?take.id:take.at)||''),length});
+    calls.forEach((c,i)=>{c.how=CALLOUTS.tone(c,i,whose(),edit.tone,String(take.at||''));});
     spoken=make();if(calling()!=='voice'||!calls.length)return;
     // Every way a line could be said, so the plan can choose by how long each really takes.
-    try{const got=await voice.ready(whose(),CALLOUTS.every(calls));if(mine!==callNo||!edit)return;spoken=make(got.length);lines=got;}
+    try{const got=await voice.ready(whose(),CALLOUTS.every(calls),calls.map(c=>c.how));if(mine!==callNo||!edit)return;spoken=make(got.length);lines=got;}
     catch(e){console.warn(e);if(mine===callNo&&playing)say('The voice needs signal the first time. The words still show.');}
   }
   const flush=()=>{clearTimeout(saveAt);const x=unsaved;unsaved=null;if(x)TAKES.put(x).catch(()=>say('This browser couldn’t save your edit. Save the video before you leave.'));};
@@ -351,8 +352,8 @@ function makeStudio(app){
   }
   function drawn(){
     if(busy||pose)return;
-    if(coach){voice.hush();return marked();}
-    if(playing&&speed===1&&!loop)voice.tick(t,spoken,lines);else voice.hush();
+    if(coach){voice.hush();voice.hill(false);return marked();}
+    if(playing&&speed===1&&!loop){voice.tick(t,spoken,lines);voice.hill(calling()==='voice');}else{voice.hush();voice.hill(false);}
     const k=Math.min(2,devicePixelRatio||1), w=Math.round(over.clientWidth*k), h=Math.round(over.clientHeight*k);
     if(over.width!==w||over.height!==h){over.width=w;over.height=h;}
     const g=over.getContext('2d');g.clearRect(0,0,w,h);if(w&&h){draw(g,w,h);const c=$('canvas'), z=Math.min(1,1400/Math.max(w,h));finish.canvas.hidden=!finished(c,over,Math.round(w*z),Math.round(h*z));}
@@ -364,7 +365,7 @@ function makeStudio(app){
   function play(){if(busy)return;if(calling()==='voice')voice.wake();clearTimeout(tasting);if(t>=total()-.02&&speed>0){t=0;cut=true;}playing=true;W().run(true);buttons();}
   let tasting=0, showing=0;
   const shaky=v=>+v?Math.round(v)+'%':'None';
-  function stop(){voice.hush();clearTimeout(tasting);clearTimeout(showing);playing=false;speed=1;W()?.run(false);buttons();line?.films();}
+  function stop(){voice.hush();voice.hill(false);clearTimeout(tasting);clearTimeout(showing);playing=false;speed=1;W()?.run(false);buttons();line?.films();}
   // Play a second or so around a change, so you see at once what it does.
   function taste(from,secs){stop();t=Math.max(0,from);cut=true;play();tasting=setTimeout(stop,secs*1000);}
 
@@ -487,6 +488,7 @@ function makeStudio(app){
       else if(d.shape)change(()=>{edit.shape=d.shape;fit();});
       else if(d.callouts)change(()=>{edit.callouts=d.callouts;});
       else if(d.voice){change(()=>{edit.voice=d.voice;});hearVoice();}
+      else if(d.tone){change(()=>{edit.tone=d.tone;});hearVoice();}
       else if(d.words)change(()=>{edit.stamp=d.words==='on';});
       else if(d.drop){if(b.dataset.sure){const x=take;takes=takes.filter(k=>k!==x);clearTimeout(saveAt);unsaved=null;TAKES.remove(x.id).catch(()=>{});app.changed();const on=takes.find(k=>!k.parts||k.parts.length);if(on)load(on);else app.leave();}else{b.dataset.sure=1;b.textContent='Tap again to delete it for good';}}
     });
@@ -634,7 +636,7 @@ function makeStudio(app){
   // Picking a voice says the first trick of the line in it.
   async function hearVoice(){
     voice.wake();const first=calls.find(c=>!c.plain), s=(first?.a?'going for a ':'alright, ')+(first?.say||'here we go');
-    try{const id=whose(), got=await voice.ready(id,[s]);if(edit&&whose()===id&&!playing)voice.taste(got,s);}catch{say('That voice needs signal the first time.');}
+    try{const id=whose(), how=edit.tone==='mix'||!edit.tone||!CALLOUTS.WAYS[id]?'':edit.tone.replace('talk',''), got=await voice.ready(id,[s],[how]);if(edit&&whose()===id&&!playing)voice.taste(got,s,how);}catch{say('That voice needs signal the first time.');}
   }
   function parts(){
     endLoop();callOut();
@@ -685,7 +687,7 @@ function makeStudio(app){
         <div class="stChips" data-keep="cuts"><button data-do="split">Split</button><button data-do="remove">Delete</button><button data-do="start">Trim start</button><button data-do="end">Trim end</button><button data-do="copy">Repeat</button>${edit.clips.length>1?'<button data-do="left">Move back</button><button data-do="right">Move on</button>':''}</div>
         ${pick('Speed',EDIT.SPEEDS.map(v=>[v,v+'×']),c.rate)}${pick('Ramp',EDIT.RAMPS,c.ramped||'none','Speed ramp')}</section>
       <section data-tab="text"><h3>Text</h3>${pick('Callouts',[['voice','Voice and words'],['text','Words'],['off','Off']],calling(),'Trick callouts')}
-        ${calling()==='voice'?pick('Voice',CALLOUTS.VOICES,whose(),'Rider’s voice'):''}<label class="stRowOf"><span>Title</span><input id="stTitle" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Opening title" value="${app.esc(edit.title)}"></label>
+        ${calling()==='voice'?pick('Voice',CALLOUTS.VOICES,whose(),'Rider’s voice')+(CALLOUTS.WAYS[whose()]?pick('Tone',CALLOUTS.TONES,edit.tone||'mix','How they talk'):''):''}<label class="stRowOf"><span>Title</span><input id="stTitle" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Opening title" value="${app.esc(edit.title)}"></label>
         ${pick('Words',[['on','Show'],['off','Hide']],edit.stamp?'on':'off','Speed and tricks')}</section>
       <section data-tab="video"><h3>Shape</h3>${pick('Shape',Object.entries(EDIT.SHAPES).map(([k,v])=>[k,`<i class="ratio" style="aspect-ratio:${v[1]}/${v[2]}"></i>${v[0]}`]),edit.shape)}
         <div class="stChips">${app.cloud?'<button data-do="project" id="stProject">Save project to my account</button>':''}<button data-drop="1">${take.parts?'Delete this film':'Delete this line'}</button></div></section>`;
@@ -1068,12 +1070,12 @@ function makeStudio(app){
     let file=null, problem='';
     try{
       const [{film},{makeFilmSound}]=await Promise.all([import('./video.js'),import('./sound.js')]), heard=makeFilmSound();
-      const says=spoken, said=lines;job.hear=(p,env)=>heard.hear(p,env,t);
+      const says=spoken, said=lines, hill=said&&await voice.hillFor().catch(()=>null);job.hear=(p,env)=>heard.hear(p,env,t);
       await document.fonts?.load('800 40px Archivo').catch(()=>{});if(marked)await document.fonts?.load('600 40px Archivo').catch(()=>{});
       const world=W(), began=performance.now(), sheet=document.createElement('canvas');let i=0;job.slice=open/parts;
       file=await film({
         width:w,height:h,seconds:length+(marked?MARK.END:0),fps,off:()=>job.off,
-        size:(a,b)=>world.size(a,b), sound:seconds=>heard.make(seconds,(ctx,out)=>{if(said)voice.lay(ctx,out,says,said);},said?says.filter(x=>x.say).map(x=>[x.at,x.end]):[],length),
+        size:(a,b)=>world.size(a,b), sound:seconds=>heard.make(seconds,(ctx,out)=>{if(said)voice.lay(ctx,out,says,said);hill?.(ctx,out,length);},said?says.filter(x=>x.say).map(x=>[x.at,x.end]):[],length),
         // The first picture is a cut, so time only starts moving with the second.
         first(){i=0;t=0;cut=true;}, next(){i++;},
         /* One frame is a few moments from while the shutter was open, laid over each other, so arms, skis and snow all smear the way they

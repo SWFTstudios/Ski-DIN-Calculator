@@ -10,7 +10,7 @@ todo=[n for n in range(a,min(b,len(lines))) if not os.path.exists(f'{out}/{who}/
 todo.sort(key=lambda n:len(lines[n])) # lines of a like length go together, so none waits for a long one
 m=Qwen3TTSModel.from_pretrained(model,device_map='cpu',dtype=torch.bfloat16 if os.environ.get('BF16') else torch.float32)
 prompt=m.create_voice_clone_prompt(ref_audio=f'{refs}/{who}.wav',ref_text=TEXT)
-say=lambda s:s[0].upper()+s[1:]+('' if s[-1] in '!?.' else '!' if len(s.split())>1 else '.')
+say=lambda s:s[0].upper()+s[1:]+('' if s[-1] in '!?.' else os.environ.get('END','!') if len(s.split())>1 else '.')
 B=int(os.environ.get('BATCH','12'))
 for i in range(0,len(todo),B):
     ns=todo[i:i+B];t=time.time();torch.manual_seed(100+i+int(os.environ.get('TRY','0'))*7919)
