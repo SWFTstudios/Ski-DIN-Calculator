@@ -2,7 +2,8 @@
 
 There are five: Leviathan Peak (the bones of a giant), Cinderhead (a volcano), Tilt (a pinball table at night), Low Moon (low gravity) and Sugarfall (sweets). Each is made in code when you pick it. Nothing is downloaded, and no real place or other game's layout is copied.
 
-- `public/peaks.js`: the ground, the ways down, the kickers (`KICKERS`), the long rails, the rings and where the scenery stands. Everything is placed by "lip": a flat shelf and then a steep face, eight times over.
+- `public/leviathan.js` and `public/level.js`: Leviathan Peak, the first one built by the design rules below. `leviathan.js` is the plan and `level.js` builds any plan like it. Start here for a new world.
+- `public/peaks.js`: the older way, still used by the other four. The ground, the ways down, the kickers (`KICKERS`), the long rails, the rings and where the scenery stands. Everything is placed by "lip": a flat shelf and then a steep face, eight times over.
 - `public/worlds.js`: the plans of the other four: their tracks, and where every feature and piece of scenery goes. `peaks.js` builds any of them with the same tools (`kick`, `rail`, `pad`, `pane`).
 - `public/peaksview.js`: how the scenery looks. `public/worldsview.js` draws what only the other four have, and colours their snow (`skin`).
 - `public/course.js`: `PEAKS` lists the mountains and `TRAIL.levroam`, `cinroam`, `tiltroam`, `moonroam` and `sugroam` hold the settings. `float` is how much of real gravity pulls on you in the air, and `cushion` is how much softer landings are. Real mountains leave both at 1.
@@ -18,7 +19,18 @@ A rail with `flow` follows the snow in one long smooth curve. `rise` lifts its m
 - Rails can be dressed with `glass`, `ember`, `wire`, `cane`, `choc` or `hull` (a rocket).
 - The light is `ember`, `space` or `candy` in `weather.js`. `soil` is the colour of the valley, and `odd` says there is no forest in it (1), no cloud either (2), or lava (3).
 
-To change something, edit the plan in `peaks.js` or `worlds.js` and run `node --test test/peaks.test.mjs`. It rides every giant jump, every long rail and everything that throws you, on skis and on a board, and checks that no scenery stands in the way.
+To change something, edit the plan in `leviathan.js` or `worlds.js` and run `node --test test/peaks.test.mjs`. It rides every giant jump, every long rail and everything that throws you, on skis and on a board, and checks that no scenery stands in the way.
+
+## Leviathan Peak's plan, and how to write another
+
+`level(W)` takes one plan: `long` (metres down the hill), `hill` (`[s, degrees]`, how steep it is), `ways`, `lifts`, `homes` (where the villages stand: `[name, s, x, way]`) and `plan(tools)`, which sets out the features.
+
+- A way is a list of `knots`: `[s, x, {w, l, r}]`. It is a smooth line through them, `w` wide, with walls `l` and `r` high on each side (a minus is a drop). Bends are banked for you. A way with `course` and `peak` is a course (`race`, `slope`, `pipe`, `air`, `wild`). A way without a title is a hidden shortcut.
+- The tools place things by way and by metres down the hill: `kick(way, s, size)`, `rail(way, s, length)` follows the bends, `span(a, b)` is straight steel across a gap, `pipe(way, s, length)`, `pad`, `pane`. `XXL` is the biggest kicker.
+- A `closed` pane is a "trail closed" barrier you break to get into a shortcut. A `board` is the sign at a fork.
+- The land comes back with `courses`: for each one its `id`, `title`, `course`, `peak`, `start`, `finish` and `checks` along it, for anything that runs an event there. `events` in `TRAIL.levroam` lists the races on offer.
+- Slopestyle, superpipe and big air follow one another down one side of each peak, so you can ride all three without a lift. The race is in the middle and the wild side opposite.
+- Keep each end of a way within about 240 m of the next station, lift towers off the ways, and rails off bends that turn more than 60 degrees. The tests catch all three.
 
 ## Design rules: how to build a mountain that rides like an SSX 3 one
 
@@ -35,7 +47,7 @@ What it does, and where that comes from:
 The rules for ours:
 
 1. **One mountain, not a list of tracks.** Two or three peaks stacked down one hill, with a station between them. Every way off a peak ends at the next station.
-2. **Five kinds of course on each peak**: `race`, `slope`, `pipe`, `air`, `wild`. They leave the same station, so you choose at the top.
+2. **Five kinds of course on each peak**: `race`, `slope`, `pipe`, `air`, `wild`. The race, the slopestyle and the wild side leave the same station, so you choose at the top. The superpipe and the big air come after the slopestyle.
 3. **A course is a string of rooms.** 8 to 10 sections of 250 to 500 m, each with its own shape, one landmark you could name to a friend, and one main thing to do. Change the shape every time: wide bowl, tight canyon, banked S, cliff edge, forest, tunnel of bones, village street.
 4. **Wide, then narrow, then wide.** Open sections (50 to 70 m) let you choose a line. Narrow ones (18 to 26 m) make you feel fast. Never two narrow ones in a row.
 5. **It bends all the time.** Swing up to 45 degrees across the hill, with the snow banked up on the outside of the bend. A straight is only for a jump and its landing.

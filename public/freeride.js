@@ -1234,7 +1234,7 @@ function tick(p,course,dt,board,poles){
   }
   if(p.pipe&&p.foot)p.pipe=p.wall=0;
   const tube=!rail&&!p.foot&&!p.fix?pipeAt(p,course):null;
-  if(tube&&!p.pipe)enter(p,course,tube);else if(p.pipe&&!tube&&!p.fix)leave(p,course);
+  if(tube&&!p.pipe){if(course.open){const by=wrap(p.base,2*pi);p.base=0;p.turn+=by;p.yaw+=by;p.startYaw+=by;course.at(p);}enter(p,course,tube);}else if(p.pipe&&!tube&&!p.fix)leave(p,course);
   if(!p.pipe)p.toLip=null;
   if(air||rail||p.foot||p.fix)endStop(p,dt);
   if(p.tumble>0||p.seat>0||p.seated){down(p,course,dt,oldX,oldS);return;}

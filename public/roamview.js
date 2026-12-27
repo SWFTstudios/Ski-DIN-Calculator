@@ -25,9 +25,20 @@ export function makeRoam(course, dark) {
   /* One square of snow. The slope at each corner is measured, not averaged from the triangles, so squares meet without a seam. `skirt` hangs
      a little snow off the edges to hide the step to coarser snow. */
   const top = (s, x) => course.height(s, x) + cover(course.snow(s, x), s, x); // deep snow lies on top of the firm hill (powder.js)
+  // The walls of a halfpipe are far too steep for squares, so the snow under one is drawn flat and the pipe itself is a shape of its own on top.
+  const inPipe = (s, x) => course.pipes.some(f => s > f.s + .5 && s < f.s + f.end - .5 && Math.abs(x - f.x) < f.half + 6), bed = (s, x) => inPipe(s, x) ? course.ground(s, x) - .8 : top(s, x);
+  function tube(f) {
+    const n = 110, xs = f.columns(n, 25), pos = [], uv = [], col = [], soft = [], q = [], W = xs.length; let j = 0;
+    for (let d = 0; d <= f.end + .01; d += Math.min(1.5, Math.max(.01, f.end - d)), j++) { let along = 0, was = 0; for (let i = 0; i < W; i++) {
+      const s = f.s + d, x = f.x + xs[i], y = top(s, x) + .03, wide = i ? xs[i] - xs[i - 1] : 0, rise = i ? Math.abs(y - was) / Math.max(.01, wide) : 0; along += i ? Math.hypot(wide, y - was) : 0; was = y;
+      const cut = Math.abs(xs[i]) < 20 ? 1 - .2 * Math.min(1, rise / 1.6) - .13 * noise(along * 1.9, s * .015 + 5) * Math.min(1, rise * 2) : 1, t = glow ? glow(s, x) : WHITE; pos.push(x, y, s); uv.push(along / 2.4, s / 2.4); col.push(cut * .975 * (.6 + .4 * cut) * t[0], cut * .988 * (.8 + .2 * cut) * t[1], cut * t[2]); soft.push(0);
+      if (i && j) { const k = j * W + i; q.push(k - W - 1, k - 1, k - W, k - W, k - 1, k); } } if (d >= f.end) break; }
+    const g = new THREE.BufferGeometry(); for (const [name, list, w] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3], ['soft', soft, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, w)); g.setIndex(q); g.computeVertexNormals();
+    const o = new THREE.Mesh(g, mats[0]); o.receiveShadow = true; o.renderOrder = 2; return o;
+  }
   function sheet(s0, x0, size, n, skirt = 0) {
     const d = size / n, W = n + 3, Y = new Float32Array(W * W), pos = [], nor = [], uv = [], col = [], groomed = [], wild = [];
-    for (let i = 0; i < W; i++) for (let j = 0; j < W; j++) Y[i * W + j] = top(s0 + (i - 1) * d, x0 + (j - 1) * d);
+    for (let i = 0; i < W; i++) for (let j = 0; j < W; j++) Y[i * W + j] = bed(s0 + (i - 1) * d, x0 + (j - 1) * d);
     const m = course.near(s0 + size / 2, x0 + size / 2, null, true), way = m ? m.t.dir[m.i] : 0, c = Math.cos(way), e = Math.sin(way), soft = new Float32Array((n + 1) ** 2); // the groomer's ridges run along the trail
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
       const s = s0 + i * d, x = x0 + j * d, k = (i + 1) * W + j + 1, a = (Y[k + 1] - Y[k - 1]) / 2 / d, b = (Y[k + W] - Y[k - W]) / 2 / d, l = Math.hypot(a, b, 1), f = soft[i * (n + 1) + j] = course.snow(s, x);
@@ -122,6 +133,7 @@ export function makeRoam(course, dark) {
   const lamps = lights.length ? add(floodlights(lights)) : null;
   for (const f of course.rails) props.push({ s: f.s, x: f.x, far: f.giant ? 520 + f.end : 190, make: () => drawJib(f, course.height) });
   if (course.made) props.push(...peakProps(course));
+  for (const f of course.pipes) props.push({ s: f.s + f.end / 2, x: f.x, far: see + f.end / 2, make: () => tube(f) });
 
   /* ---------- what is there now ---------- */
   const fine = new Map(), mid = new Map(), trees = new Map(), few = new Map();
@@ -154,7 +166,7 @@ export function makeRoam(course, dark) {
   const move = () => { const p = course.here(); here = { s: p.s, x: p.x }; };
   // The height of the fine snow as it is drawn at a spot, triangle by triangle (prints.js).
   function drawn(s, x) {
-    const i = Math.floor((s + PAD) / FINE), j = Math.floor((x + side + PAD) / FINE), o = fine.get(i * 4096 + j); if (!o) return top(s, x);
+    const i = Math.floor((s + PAD) / FINE), j = Math.floor((x + side + PAD) / FINE), o = fine.get(i * 4096 + j); if (!o || inPipe(s, x)) return top(s, x);
     const n = 64, d = FINE / n, u = clamp(Math.floor((s - o.s0) / d), 0, n - 1), v = clamp(Math.floor((x - o.x0) / d), 0, n - 1), a = u * (n + 1) + v; return onSquare(o.m.geometry.attributes.position.array, a, a + n + 1, a + 1, a + n + 2, x, s);
   }
   return { group: all, ground: top, drawn, see: course.decor.far || see, tint: glow, night: dark ? 1 : 0, north: false, hall: false, lamp: () => null,

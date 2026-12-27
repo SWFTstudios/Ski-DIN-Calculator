@@ -38,7 +38,7 @@ test('Every file the app loads is served and saved for offline use',()=>{
   for(const f of ['rider','freeride','world','course','mountain','body','coach','keys','views','stills'])for(const text of [worker,sw])assert.ok(text.includes(`'/${f}.js'`),f);
 });
 test('Rails are straight steel, their flat parts are level',()=>{
-  const on=(f,d)=>f.way===undefined?[f.s+d,f.x]:[f.s+d*f.c,f.x+d*f.n+(f.bend?.(d)||0)]; // in free roam a rail points down its own trail
+  const on=(f,d)=>{if(f.way===undefined)return [f.s+d,f.x];const b=f.bend?.(d)||0;return [f.s+d*f.c-b*f.n,f.x+d*f.n+b*f.c];}; // in free roam a rail points down its own trail, and a bend swings square to it
   for(const run of Object.values(RUNS)){
     const c=makeCourse(run);
     for(const f of c.rails.filter(f=>!f.bonk&&!f.jam)){ // a stump is short, and a pole jam starts in the snow
