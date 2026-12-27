@@ -20,7 +20,7 @@ const HOWTO=(()=>{
   }
   /* Where the stick goes in the air: sideways spins, up and down flips, and in between goes off axis. */
   function stick(m){
-    const s=Math.sign(m.spin||0), f=(m.flip||0)*(m.sw&&m.spin&&!m.over?-1:1), cork=(m.cork||0)*(m.sw?-1:1);
+    const s=Math.sign(m.spin||0)*(m.kind==='pipe'?m.side||1:1), f=(m.flip||0)*(m.sw&&m.spin&&!m.over?-1:1), cork=(m.cork||0)*(m.sw?-1:1);
     if(f&&!s)return {x:0,y:Math.sign(f),name:f>0?'front':'back'};
     if(f)return {x:s*.6,y:Math.sign(f)*.8,name:f>0?'misty':'rodeo'};
     if(cork)return {x:s*.86,y:cork>0?-.5:.5,name:cork>0?'cork':'bio'};
