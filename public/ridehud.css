@@ -163,3 +163,7 @@ body[data-ride=paused]:not([data-lesson]) #v-ride.paused #pause{display:block;po
   :root body.keys #v-ride .telemetry #points{color:var(--acct)!important}
   body.keys #v-ride .telemetry span{font-size:11px;font-weight:400;color:#c3ccd2}body.keys #v-ride .telemetry i{display:block}
 }
+
+/* Arriving: only the picture, and one line that says how to jump. */
+.arriving #v-ride .game,.arriving #runInfo,.arriving #miniMap,.arriving #ways,.arriving #marks,.arriving #keyBar,.arriving #camPick,.arriving #camSet,.arriving #rec,.arriving #popGauge,.arriving #kitBar,.arriving #turnOff,.arriving #crew,.arriving #v-ride .telemetry{visibility:hidden!important}
+#arriveTip{position:absolute;z-index:3;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));translate:-50% 0;margin:0;padding:9px 20px 10px;background:#ceff29;color:#14191d;font:italic 800 21px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;white-space:nowrap;clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);pointer-events:none}#arriveTip[hidden]{display:none}
