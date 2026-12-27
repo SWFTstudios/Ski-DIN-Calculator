@@ -11,6 +11,7 @@ const {chromium}=createRequire(import.meta.url)('playwright'), at=p=>new URL(p,i
 const SHOTS={
   laps:{stop:14,time:'evening',from:-16,side:9,up:9,to:60,over:0},
   jibline:{stop:4,time:'day',from:-13,side:-8,up:7,to:40,over:0},
+  steelyard:{stop:1,at:118,time:'day',from:-9,side:-13,up:6,to:22,across:5,over:0},
   needle:{stop:0,time:'morning',from:-2,side:0,up:7,to:60,over:4},
   foundry:{stop:3,at:242,time:'evening',from:22,side:5,up:1.7,to:0,over:1.6,across:-2.5},
   academy:{stop:1,time:'morning',from:22,side:7,up:6,to:75,over:3},

@@ -44,7 +44,7 @@ function around(p,course){
   for(const o of course.around?.(s,x,4)||[])posts.push({z:o.s,x:course.centre(o.s)+o.x,r:o.r,top:course.height(o.s,o.x)+8.4*(o.k||1)});
   for(const o of p.others||[])if(o!==p&&Math.hypot(o.s-s,o.x-x)<4)posts.push({z:o.s,x:course.centre(o.s)+o.x,r:.2,top:o.y+1.6});
   for(const f of course.jibsAt?.(s,x)||course.rails||[]){
-    const c=f.c??1, n=f.n||0, d=(s-f.s)*c+(x-f.x)*n, b=(x-f.x)*c-(s-f.s)*n;if(d<f.on-3||d>f.off+3||Math.abs(b)>f.w/2+3)continue;
+    const c=f.c??1, n=f.n||0, d=(s-f.s)*c+(x-f.x)*n, b=(x-f.x)*c-(s-f.s)*n-(f.side?.(d)||0);if(d<f.on-3||d>f.off+3||Math.abs(b)>f.w/2+3)continue;
     const z=course.centre(s), top=u=>course.railY(f,f.s+u), side=u=>f.side?.(u)||0, from=clamp(d-3,f.on,f.off), to=clamp(d+3,f.on,f.off);
     // A place `u` along, `w` left of the middle and `y` high, in the world.
     const at=(u,w,y)=>{w+=side(u);return [z+f.x+u*n+w*c,y,f.s+u*c-w*n];};
@@ -167,7 +167,7 @@ export function notice(p,course,dt,way){
     if(v>.8&&p.surface!=='air'&&!p.rail){
       if(course.around)for(const o of course.around(p.s,p.x,far))see(o.s,o.x,o.r);
       for(const f of course.jibsAt?.(p.s,p.x)||course.rails){ // in free roam a rail points its own way
-        const k=f.c??1, m=f.n||0, at=(p.s-f.s)*k+(p.x-f.x)*m, d=clamp(at,f.on,f.off);if(at<f.off&&f.on-at<far)see(f.s+d*k,f.x+d*m,f.w/2,true);
+        const k=f.c??1, m=f.n||0, at=(p.s-f.s)*k+(p.x-f.x)*m, d=clamp(at,f.on,f.off);if(at<f.off&&f.on-at<far){const y=f.side?.(d)||0;see(f.s+d*k-y*m,f.x+d*m+y*k,f.w/2,true);}
       }
       for(const o of p.others||[])if(o!==p)see(o.s,o.x,.3);
     }
