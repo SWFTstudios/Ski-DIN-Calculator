@@ -56,6 +56,7 @@ const clear=(course,s,x)=>!course.block?.(s,x)&&!course.features.some(f=>course.
    `first` is when you have just arrived yourself, and everyone is already on the hill. Null if there is nowhere good just now. */
 export function place(b,course,P,hidden,first=false){
   const k=SKILLS[b.skill]||SKILLS.park;
+  if(course.city)return null; // nobody else rides the stairs. People stand on the pavement and watch
   if(course.open){
     const all=[], least=first?24:55, mine=course.near(P.s,P.x)?.t, seldom=t=>Math.random()>suits(b,t.kind==='park'?'park':t.kind==='glade'||t.kind==='bowl'?t.kind:t.level);
     for(const t of course.trails){
