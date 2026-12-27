@@ -8,6 +8,10 @@
      fell(...)   going down                              ground(...) anything else: bring your own hill, start and script
    A move has an `id` for its link (library.html#id), a `name`, a `group` from GROUPS, a `sport` ('ski' or 'board') and a `note` that says what
    to look for. `says` is what the game must call it: test/library.test.mjs rides every move and fails if the game says something else. */
+import {MOODS} from './feelings.js';
+import {ACTS,FIRST,STEPS,gestOf,secsOf} from './gestures.js';
+import {CHEER,DANCE,DANCES,FIVE,WAVE} from './lounge.js';
+import {HOLDING,gapFor} from './meet.js';
 import {spawn,advance,pop,loadPad,release,haul,bindings,sit,crawl,hop} from './freeride.js';
 import {fall} from './moves.js';
 import {track} from './replay.js';
@@ -15,7 +19,8 @@ import {plainSlope,makeCourse} from './course.js';
 import {RISE,TREAD} from './city.js';
 import {grabIds,grabInfo,dial} from './rider.js';
 
-export const GROUPS=[['rails','Rails and boxes'],['takeoffs','Takeoffs'],['air','Spins and flips'],['grabs','Grabs'],['landings','Landings and falls'],['turns','Turns, stops and presses'],['foot','On foot'],['carry','Carrying gear']];
+export const GROUPS=[['rails','Rails and boxes'],['takeoffs','Takeoffs'],['air','Spins and flips'],['grabs','Grabs'],['landings','Landings and falls'],['turns','Turns, stops and presses'],['foot','On foot'],['carry','Carrying gear'],
+  ['faces','Faces and moods'],['hello','Waving and greeting'],['talk','Talking'],['shy','A crush'],['moods','Moods in the whole body'],['dance','Dancing'],['together','Two people']];
 const STEP=1/120, pi=Math.PI, rad=pi/180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
 /* ---------- hills ---------- */
@@ -126,6 +131,16 @@ const fell=(sport,name,note,{deg=10,v=10,hard=4,side=1,turn=0,yaw=turn,lead=.5,h
 
 /* ---------- the moves ---------- */
 const SKI='ski', BOARD='board', both=f=>[SKI,BOARD].flatMap(f);
+/* People: standing in boots, nothing in the way of the face. `who` is one of the six in library.js; the first three wear ski boots and the others snowboard boots. */
+const person=(group,who,id,name,note,{start,...more})=>({...boots(group,who%6<3?SKI:BOARD,name,note,{deg:0,lead:.5,start:{base:0,sway:who*1.7,...start},...more}),id,who:who%6});
+const gesture=g=>({secs:secsOf(g)+.35,act:(p,t)=>{const at=(t-.12)/secsOf(g);p.gest=at>0&&at<1?g:0;p.gestT=p.gest?at:0;}});
+const dancing=(i,secs=4)=>({secs,start:{hang:DANCE,hangK:1,hangA:i},act:(p,t)=>{p.hangT=Math.max(0,t)*2;}}); // 120 beats a minute, and eight of them come round again
+const TALL=[1.78,1.78,1.66,1.78,1.7,1.68]; // the six people in library.js, in metres
+const duo=(id,name,note,one,two,{gap,who,wait=0,dance,side})=>{
+  const num=g=>typeof g==='number'?g:gestOf(g), all=dance?4:Math.max(secsOf(num(one)),wait+secsOf(num(two)))+.35, part=(g,i)=>{const o=dance?dancing(g):gesture(num(g)), [a,b]=who.map(w=>TALL[w]), d=(i?1:-1)*(gap??(dance?HOLDING.gap*(a+b):gapFor(num(one),a,b)))/2;
+    return person('together',who[i],id+(i?'+':''),name,note,{...o,secs:all,act:(p,t)=>o.act(p,t-(i?wait:0)),start:{...o.start,s:60+(side?0:d),x:side?d:0,kit:null,...(i&&!side?{turn:pi,yaw:pi,view:pi}:{})}});};
+  return {...part(one,0),view:side?.35:pi/2,mate:part(two,1)};
+};
 const weave=(wide,every)=>(p,t)=>{p.move=wide*Math.sin(t*2*pi/every);p.gas=0;};
 const aim=(p,a,k=1)=>{p.move=k*Math.sin(a*rad);p.gas=k*Math.cos(a*rad);};
 // Rolls the stick round the edge from one side to another just before the lip. This is what picks a cork, a misty or a flatspin.
@@ -262,7 +277,29 @@ export const MOVES=[
   boots('carry',BOARD,'Running with a board','The free arm does the work.',{key:'carry-run',start:{haul:true},secs:2.4,act:p=>{p.gas=1;p.run=true;}}),
   over('carry',BOARD,'Vault with a board','Board under one arm, over on the other hand.',{key:'carry-vault',says:/Vault/,fast:true,away:4.4,start:{haul:true},secs:2.2}),
   boots('carry',BOARD,'Picking up the board','Bend, lift, and under the arm.',{key:'pick-up',secs:2,act:(p,t,c,mem)=>{if(t>.3)once(mem,'lift',()=>haul(p));}}),
-  boots('carry',BOARD,'Strapping in','Sitting down, front foot, then back foot.',{key:'strap-in',secs:3.4,act:(p,t,c,mem)=>{if(t>.3)once(mem,'in',()=>bindings(p));}})
+  boots('carry',BOARD,'Strapping in','Sitting down, front foot, then back foot.',{key:'strap-in',secs:3.4,act:(p,t,c,mem)=>{if(t>.3)once(mem,'in',()=>bindings(p));}}),
+  // People. Faces come from feelings.js, gestures and dances from gestures.js: a new one there shows up here by itself.
+  ...MOODS.map((m,i)=>person('faces',i,'mood-'+m.id,m.name,m.note,{secs:m.yawn||m.sigh?6:m.wink||m.shy?5:4,act:p=>{p.mood=i;}})),
+  person('hello',1,'wave','Wave','A hand up and side to side.',gesture(WAVE)),person('hello',4,'high-five','High five','One hand up to meet theirs.',gesture(FIVE)),person('hello',2,'cheer','Cheer','Both arms up.',gesture(CHEER)),
+  ...ACTS.map((a,i)=>person(a.group,i+2,a.id,a.name,a.note,gesture(i+FIRST))),
+  ...DANCES.map((name,i)=>person('dance',i+1,'dance-'+word(name),name,STEPS[i-4]?.note||['Side to side, easy.','Both hands in the air.','Arms out, like on a rail.','One fist on every beat.'][i],dancing(i))),
+  // Two at a time. They stand `gap` metres apart, face to face, or side by side.
+  duo('two-high-five','High five','Palms meet in the middle.',FIVE,FIVE,{who:[0,5]}),
+  duo('two-high-ten','High ten','Both hands, both of you.','both-hands','both-hands',{who:[1,4]}),
+  duo('two-fist-bump','Fist bump','Knuckles, and done.','fist-bump','fist-bump',{who:[2,3]}),
+  duo('two-handshake','Handshake','Nice to meet you.','handshake','handshake',{who:[4,0]}),
+  duo('two-chat','A chat','One talks, the other nods along.','explaining','listening',{gap:1.25,who:[5,1]}),
+  duo('two-story','The big story','And they can’t believe it.','big-story','mind-blown',{gap:1.35,who:[0,4],wait:3}),
+  duo('two-joke','A good joke','One tells it, both lose it.','so-so','laughing',{gap:1.2,who:[3,2],wait:.8}),
+  duo('two-secret','A secret','Leaning in close.','secret','listening',{gap:.95,who:[4,5]}),
+  duo('two-shy','A shy hello','A little wave, and eyes down.','big-smile','shy-look',{gap:1.35,who:[1,5]}),
+  duo('two-compliment','A compliment','You were great out there.','compliment','look-away',{gap:1.25,who:[5,0],wait:.6}),
+  duo('two-argument','An argument','One has a lot of points. The other isn’t having it.','arguing','arms-crossed',{gap:1.25,who:[2,4]}),
+  duo('two-bow','A bow and applause','Best run of the day.','bow','clapping',{gap:1.6,who:[3,1],wait:.3}),
+  duo('two-twist','Twisting together','Face to face on the snow.',4,4,{gap:1.35,who:[4,2],dance:true}),
+  duo('two-dance-off','Dance-off','Robot against running man.',5,6,{gap:1.5,who:[0,3],dance:true}),
+  duo('two-swing','Swing dance','Holding hands, rocking back and stepping in.',DANCES.length-1,DANCES.length-1,{who:[3,2],dance:true}),
+  duo('two-side','Dancing side by side','The same steps on the same beat.',13,13,{gap:1.05,who:[5,1],dance:true,side:true})
 ];
 function butter(way){return (p,t,c,mem)=>{
   if(t>.1)once(mem,'low',()=>loadPad(p,0,0,c));
