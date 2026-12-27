@@ -591,10 +591,12 @@ function payRun(p){if(paid.run!==W.currentRun()||paid.time!==p.time){const n=SCH
    and the whole card only opens when you ask for it. Contests, lessons and split screen end a run their own way and still show the card. */
 // Bent glass, except with light graphics.
 function frost(){const on=DECK.canBend(navigator)&&S.graphics!=='light';if(on&&!$('iceLens'))DECK.makeLens(document);document.body.classList.toggle('lens',on);}
+// The key hints wrap to more lines in a narrow window, and the bars above them move up.
+if(self.ResizeObserver)new ResizeObserver(()=>{const h=$('keyBar').offsetHeight;if(h)$('v-ride').style.setProperty('--hints',h+'px');}).observe($('keyBar'));
 const END={at:0,on:false,card:false,key:''};
 function drawEnd(p,air){
   if(!p.done){END.at=0;END.card=false;}else if(!END.at)END.at=performance.now();
-  if(p.halt){if(p.foot||p.fix||p.down||!p.done||paused||performance.now()-END.out>9000)p.halt=false;else if(!air&&p.v<.3){p.halt=false;W.bindings();}} // still gliding: brake first, then step out
+  if(p.halt){if(p.foot||p.fix||p.down||!p.done||paused||performance.now()-END.out>30000)p.halt=false;else if(!air&&p.v<.3){p.halt=false;W.bindings();}} // still gliding: brake first, then step out
   const own=p.done&&(CONTEST?.on||SCHOOL.busy||PARTY.on||!p.onward), over=own?p.v<1.5&&!air&&!p.foot&&!p.fix:END.card;
   if($('finish').hidden===over){$('finish').hidden=!over;if(over){drawFinish(p);$('finish').scrollTop=0;}}
   END.on=p.done&&!own&&!over&&!paused;
