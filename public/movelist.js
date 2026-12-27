@@ -82,7 +82,7 @@ const hit=(group,sport,name,note,{size='big',v=size==='mid'?12:15,lead=.9,tail=.
   },
   from:p=>p.surface==='air'||p.lipIn!==null&&p.lipIn<lead,to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
 /* Onto a rail. `side` comes at it from beside, in metres (+ is from the left). `on`, `swap` and `out` have the stick while you are in the air on
-   the way onto it, for a hop along it, and coming off the end. `slide(p, t)` rides it once you are on: leave it out and the rider just balances. */
+   the way onto it, for a hop along it, and coming off the end. `slide(p, t, c, mem, end)` rides it once you are on: leave it out and the rider just balances. */
 const balance=p=>clamp(-p.tip*1.4-p.tipV*.46,-1,1);
 const steel=(sport,name,note,{kind='rail',v=8.5,side=0,on=0,swaps=[],out,slide,ready=.3,hold=.25,tail=.8,start,...more})=>make('rails',sport,name,note,{hill:()=>railHill(kind),
   start:()=>({s:84,x:side,v,...start}),
@@ -118,14 +118,15 @@ const tap=way=>p=>Math.abs(p.yaw-p.startYaw)<2.2?way:0;
 
 export const MOVES=[
   /* rails */
-  steel(SKI,'Straight slide','Skis along the rail, soft knees, hands out in front.',{key:'rail-straight',kind:'long',says:/Straight|50-50/i}),
+  steel(SKI,'50-50 on a rail','One ski on the steel, the other beside it.',{key:'rail-straight',kind:'long',says:/Straight|50-50/i}),
+  steel(SKI,'50-50 on a box','Both skis flat on top, boots almost touching.',{key:'box-straight',kind:'box',says:/Straight|50-50/i}),
   steel(SKI,'Railslide','A quarter turn onto the rail, feet either side of it, eyes on the end.',{key:'railslide',kind:'long',on:1,says:/90°|slide/i}),
-  steel(SKI,'Pedaling','Saving your balance: the feet scissor back and forth and the shoulders turn against them.',{key:'pedaling',kind:'long',on:1,start:{level:'beginner'},slide:(p,t)=>{p.move=clamp(balance(p)+.8*Math.sin(t*9),-1,1);}}),
+  steel(SKI,'Pedaling','The front ski does it, heel down one way, tip down the other.',{key:'pedaling',kind:'long',on:1,start:{level:'beginner'},slide:(p,t)=>{p.move=clamp(balance(p)+.8*Math.sin(t*9),-1,1);}}),
   steel(SKI,'One ski','Leaning until only one ski is on the rail.',{key:'one-ski',kind:'long',start:{level:'beginner'},slide:(p,t)=>{const to=t<1.5?.55:0;p.move=clamp((to-p.tip)*2.2-p.tipV*.6-(t<1.5?.35:0),-1,1);},says:/One ski/}),
   steel(SKI,'Front swap','Sideways on the rail, then a hop half way round the way you are facing.',{key:'front-swap',kind:'long',on:1,swaps:[p=>Math.sin(p.startYaw)>0?-1:1],says:/Front swap/}),
   steel(SKI,'Blind swap','The same hop with your back leading, so you lose sight of the rail for a moment.',{key:'blind-swap',kind:'long',on:1,swaps:[p=>Math.sin(p.startYaw)>0?1:-1],says:/Blind swap/}),
   steel(SKI,'Two swaps in a row','Front swap, settle, and swap again.',{key:'double-swap',kind:'long',on:1,hold:.3,swaps:[p=>Math.sin(p.startYaw)>0?-1:1,p=>Math.sin(p.startYaw)>0?-1:1],says:/swap.*swap/i}),
-  steel(SKI,'K-Fed','Front swap, then 270 out the other way.',{key:'k-fed',kind:'long',on:1,swaps:[p=>Math.sin(p.startYaw)>0?-1:1],out:p=>p.swap?.dir>0?-1:1,says:/K-Fed/}),
+  steel(SKI,'K-Fed','Front swap, then 270 out the other way.',{key:'k-fed',kind:'long',on:1,slide:(p,t,c,mem,end)=>{if(mem.hops>0&&end<.6&&end>.3){p.low=true;p.move=p.swap?.dir>0?-1:1;}},swaps:[p=>Math.sin(p.startYaw)>0?-1:1],out:p=>p.swap?.dir>0?-1:1,says:/K-Fed/}),
   steel(SKI,'270 out','Sideways on the rail, then three quarters of a turn off the end.',{key:'270-out',kind:'long',on:1,out:p=>Math.sin(p.startYaw)>0?1:-1,says:/270|450/}),
   steel(SKI,'Nose press on a box','Weight on the tips, tails off the box.',{key:'rail-nose',kind:'box',slide:(p,t)=>{p.gas=t>.15?1:0;}}),
   steel(SKI,'Tail press on a box','Sitting back until the tips come up.',{key:'rail-tail',kind:'box',slide:(p,t)=>{p.gas=t>.15?-1:0;}}),
