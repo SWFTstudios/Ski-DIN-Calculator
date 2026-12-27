@@ -600,7 +600,7 @@ function drawEnd(p,air){
   END.on=p.done&&!own&&!over&&!paused;
   const bar=$('endBar');if(!END.on){if(!bar.hidden)bar.hidden=true;END.key='';return;}
   const pay=payRun(p), n=names(), key=[p.points,pay,lastTake,!!p.foot,byKeys()&&n.restart,p.stats.bestName].join('|');
-  if(bar.hidden){frost();bar.hidden=false;}bar.classList.toggle('onFoot',!!p.foot);bar.classList.toggle('quiet',performance.now()-END.at>9000);
+  if(bar.hidden){frost();bar.hidden=false;}bar.classList.toggle('onFoot',!!p.foot);bar.classList.toggle('faded',performance.now()-END.at>9000);
   if(key===END.key)return;END.key=key;
   const cap=a=>byKeys()&&n[a]?`<kbd>${esc(n[a])}</kbd>`:'', b=(k,text,a='')=>`<button data-end="${k}">${text}${cap(a)}</button>`, news=STORY?.finish()?'Story':'More';
   bar.innerHTML=`<p><b>Nice run</b> ${p.points.toLocaleString('en-US')} pts${p.stats.bestName?' · '+esc(p.stats.bestName):''}${pay?` · +$${pay}`:''}</p><div>${b('restart','New run','restart')}${lastTake?b('watch','Edit clip','record'):''}${p.foot||!W.hang.there?'':b('bindings','Hang out','bindings')}${b('card',news)}</div>`;

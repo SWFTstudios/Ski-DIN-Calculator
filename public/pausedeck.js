@@ -53,7 +53,8 @@ function makeLens(doc){
   const N=128, c=doc.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'), im=g.createImageData(N,N), rim=u=>Math.sign(u)*Math.max(0,(Math.abs(u)-.55)/.45)**2;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const u=x/(N-1)*2-1, v=y/(N-1)*2-1, w=.1*Math.sin(u*7+3*Math.sin(v*4)), z=.1*Math.sin(v*8+3*Math.sin(u*5));im.data.set([128-118*rim(u)+w*127,128-118*rim(v)+z*127,128,255],(y*N+x)*4);}
   g.putImageData(im,0,0);const box=doc.createElement('div');box.setAttribute('aria-hidden','true');box.style.cssText='position:absolute;width:0;height:0;overflow:hidden';
-  box.innerHTML=`<svg width="0" height="0"><filter id="iceLens" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feImage href="${c.toDataURL()}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="bend"/><feDisplacementMap in="SourceGraphic" in2="bend" scale="34" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
+  const lens=(id,much)=>`<filter id="${id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feImage href="${c.toDataURL()}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="bend"/><feDisplacementMap in="SourceGraphic" in2="bend" scale="${much}" xChannelSelector="R" yChannelSelector="G"/></filter>`;
+  box.innerHTML=`<svg width="0" height="0">${lens('iceLens',34)}${lens('icePane',110)}</svg>`; // small buttons, and whole pages
   doc.body.append(box);
 }
 root.DECK={card,wake,canBend,makeLens,picOf,placeOf,PIC,PICS,VIEWS,SHADES};if(typeof module!=='undefined')module.exports=root.DECK;
