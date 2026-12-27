@@ -10,8 +10,8 @@ export function zones(event,way,course){
     // A knot of people here and there on the way down, on the outside of a bend, where the racing is worth seeing.
     for(let d=170,n=0;d<long-150;d+=230+90*roll(n,3),n++){const turn=way.line(d+40).way-way.line(d).way+(course.open?0:course.bend(event.from+d+40)-course.bend(event.from+d));out.push({from:d,to:d+16+10*roll(n,5),side:Math.abs(turn)>.02?-Math.sign(turn):n%2?1:-1,deep:1,full:.75});}
   }else if(event.jump){
-    const f=course.features.find(f=>f.kind==='jump'&&Math.abs(f.s-event.jump)<3), a=at(f.s);
-    out.push({from:Math.max(4,a-14),to:a+f.lip+f.table*.3,side:0,deep:1,full:.5},{from:a+f.lip+f.table*.3,to:Math.min(long-8,a+f.end+14),side:0,deep:2,full:.95});end.from=Math.max(out[1].to,end.from);
+    const f=course.features.find(f=>f.kind===(event.kind==='knuckle'?'knuckle':'jump')&&Math.abs(f.s-event.jump)<1), a=at(f.s);
+    out.push({from:Math.max(4,a-14),to:a+f.lip+(f.table||0)*.3,side:0,deep:1,full:.5},{from:a+f.lip+(f.table||0)*.3,to:Math.min(long-8,a+f.end+14),side:0,deep:2,full:.95});end.from=Math.max(out[1].to,end.from);
   }else{
     out.push({from:4,to:22,side:0,deep:1,full:.4});
     for(const f of course.features)if(f.kind==='jump'&&at(f.s)>0&&at(f.s)+f.end<long-40)out.push({from:at(f.s)+f.lip,to:at(f.s)+f.end,side:f.x>4?1:f.x<-4?-1:0,deep:1,full:.7});

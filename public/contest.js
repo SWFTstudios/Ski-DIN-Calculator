@@ -3,6 +3,7 @@
    Slopestyle and halfpipe: two runs each, everyone on the course at once a few seconds apart, and your best run counts.
    Big air: one big jump, three tries, and your two best different tricks are added up, the way it is judged at the Olympics.
    Best trick: one jump, four tries, and only your single best trick counts.
+   Knuckle huck: no ramp, only the rounded edge of a landing. Four tries, and what counts is the float and the style, off that knuckle and nothing else.
    Race: side by side out of the gate, first over the line. Nobody is slowed down or sped up to keep it close, and you ride through each other. */
 import {advance,loadPad,pilot,pop,release,spawn} from './freeride.js';
 import {SKILLS,around} from './crowd.js';
@@ -20,6 +21,10 @@ export const EVENTS=[
   {id:'steezbest',kind:'trick',run:'laps',title:'Steez Mountain Best Trick',about:'The last big jump, 18 m long',jump:812,from:690,to:912,par:620},
   {id:'rukabest',kind:'trick',run:'rukapark',title:'Ruka Night Best Trick',about:'The last jump under the floodlights',jump:476,from:360,to:572,par:620},
   {id:'bttrbest',kind:'trick',run:'bttrslopestyle',title:'Buttermilk Best Trick',about:'The last jump of the slopestyle course',jump:412,from:300,to:524,par:700},
+  // Off the knuckle, past the big jump. These three need the Knuckle Hill run, and are only listed where it exists.
+  {id:'knucklewide',kind:'knuckle',run:'knuckle',title:'Wide Knuckle Huck',about:'Knuckle Hill, wide and easy',jump:160,from:40,to:232,par:420},
+  {id:'knucklebig',kind:'knuckle',run:'knuckle',title:'Knuckle Huck',about:'Knuckle Hill, the big one beside the jump',jump:260,from:168,to:338,par:420},
+  {id:'knucklelast',kind:'knuckle',run:'knuckle',title:'Last Knuckle Huck',about:'Knuckle Hill, right above the crowd at the finish',jump:470,from:378,to:545,par:420},
   {id:'bttrpipe',kind:'pipe',run:'bttrsuperpipe',title:'Buttermilk Superpipe',about:'22 ft walls, 173 m long',from:4,to:316,par:1600},
   {id:'steezpipe',kind:'pipe',run:'superpipe',title:'Steez Superpipe',about:'22 ft walls, room for one more hit',from:4,to:330,par:2200},
   {id:'superstar',kind:'race',run:'superstar',title:'Superstar Sprint',about:'Steep and fast, 361 m down',from:4,to:940},
@@ -45,11 +50,11 @@ export function route(event,course){
       return least<130?best:was;
     }};
 }
-export const KINDS={slopestyle:'Slopestyle',bigair:'Big air',trick:'Best trick',pipe:'Halfpipe',race:'Race'};
+export const KINDS={slopestyle:'Slopestyle',bigair:'Big air',trick:'Best trick',knuckle:'Knuckle huck',pipe:'Halfpipe',race:'Race'};
 // How many times you go, and what counts. One jump at a time is called a try.
-const TRIES={race:1,bigair:3,trick:4}, single=e=>e.kind==='bigair'||e.kind==='trick';
+const TRIES={race:1,bigair:3,trick:4,knuckle:4}, single=e=>['bigair','trick','knuckle'].includes(e.kind);
 export const runsOf=e=>TRIES[e.kind]||RUNS_EACH, turnName=e=>single(e)?'try':'run';
-export const jumpOf=(e,course)=>e.jump?course.features.filter(f=>f.kind==='jump'&&Math.abs(f.s-e.jump)<3).sort((a,b)=>(b.table||0)-(a.table||0))[0]||null:null;
+export const jumpOf=(e,course)=>e.jump?course.features.filter(f=>f.kind===(e.kind==='knuckle'?'knuckle':'jump')&&Math.abs(f.s-e.jump)<1).sort((a,b)=>(b.table||0)-(a.table||0))[0]||null:null;
 /* Every event there is on these mountains. A made-up mountain can bring its own races: `events` in its run is a list of {id, title, about, trail},
    where `trail` is the title of one of its trails. */
 export const eventsIn=runs=>[...EVENTS.filter(e=>runs[e.run]),...Object.entries(runs).flatMap(([run,r])=>(r.events||[]).filter(e=>(e.kind||'race')==='race'&&e.id&&e.trail).map(e=>({kind:'race',about:'',...e,run,from:0,to:0})))];
@@ -59,17 +64,18 @@ export const RUNS_EACH=2, RIVALS=5;
 
 /* Who you are up against: riders you also meet on the hill, by their place in the list of computer riders (BOTS in hub.js, then CAST in crowd.js).
    Names are looked up there, so a list with other people in it still works. `pace` is metres a second, `skill` 0 to 1. */
-const FIELD={slopestyle:['Juno','Cade','Moss','Pip','Dez'],bigair:['Dez','Juno','Cade','Fern','Moss'],trick:['Cade','Moss','Juno','Tuck','Pip'],pipe:['Juno','Dez','Moss','Cade','Pip'],race:['Rook','Wren','Dez','Bram','Mika']};
+const FIELD={slopestyle:['Juno','Cade','Moss','Pip','Dez'],bigair:['Dez','Juno','Cade','Fern','Moss'],trick:['Cade','Moss','Juno','Tuck','Pip'],knuckle:['Moss','Tuck','Cade','Juno','Pip'],pipe:['Juno','Dez','Moss','Cade','Pip'],race:['Rook','Wren','Dez','Bram','Mika']};
 /* Everybody has a way of riding, and you can tell who it is from the trick. `spin` and `flip` make more or less of either, `grabs` are the ones
-   they love (pad directions, 0 to 7), `wild` is how often they hold on too long, and `at` is what they are best at. `bib` is their number. */
+   they love (pad directions, 0 to 7), `wild` is how often they hold on too long, and `at` is what they are best at. `bib` is their number.
+   `low` is what they do over a knuckle: how much they turn, how often a hand goes down, and how often an end stays on the snow. */
 export const STYLES={
-  Juno:{bib:7,say:'Smooth spins, long grabs',spin:1.05,flip:.6,grabs:[2,7,4],wild:.5,at:{slopestyle:9,bigair:8,trick:7,pipe:9,race:5}},
-  Cade:{bib:23,say:'Grabs every single jump',spin:.95,flip:.3,grabs:[2,6],wild:.8,at:{slopestyle:8,bigair:7,trick:9,pipe:6,race:3}},
-  Moss:{bib:41,say:'Floats it, never in a hurry',spin:.6,flip:.5,grabs:[6,3],wild:.3,at:{slopestyle:7,bigair:5,trick:8,pipe:7,race:4}},
-  Pip:{bib:12,say:'Small, neat and hardly ever falls',spin:.75,flip:0,grabs:[2],wild:.1,at:{slopestyle:6,bigair:3,trick:5,pipe:5,race:2}},
-  Dez:{bib:88,say:'All or nothing',spin:1.3,flip:1.6,grabs:[1,3],wild:2.6,at:{slopestyle:5,bigair:9,trick:6,pipe:8,race:7}},
-  Tuck:{bib:5,say:'Late and lazy, on purpose',spin:.7,flip:.2,grabs:[3,6],wild:.9,at:{slopestyle:4,bigair:4,trick:6,pipe:4,race:4}},
-  Fern:{bib:64,say:'Flips first, asks later',spin:.7,flip:2.4,grabs:[6,2],wild:1.3,at:{slopestyle:5,bigair:6,trick:5,pipe:5,race:5}},
+  Juno:{bib:7,low:{turn:1.1,drag:.5,end:.4},say:'Smooth spins, long grabs',spin:1.05,flip:.6,grabs:[2,7,4],wild:.5,at:{slopestyle:9,bigair:8,trick:7,knuckle:7,pipe:9,race:5}},
+  Cade:{bib:23,low:{turn:.7,drag:.9,end:.2},say:'Grabs every single jump',spin:.95,flip:.3,grabs:[2,6],wild:.8,at:{slopestyle:8,bigair:7,trick:9,knuckle:6,pipe:6,race:3}},
+  Moss:{bib:41,low:{turn:.8,drag:.6,end:.7},say:'Floats it, never in a hurry',spin:.6,flip:.5,grabs:[6,3],wild:.3,at:{slopestyle:7,bigair:5,trick:8,knuckle:10,pipe:7,race:4}},
+  Pip:{bib:12,low:{turn:.5,drag:.2,end:.6},say:'Small, neat and hardly ever falls',spin:.75,flip:0,grabs:[2],wild:.1,at:{slopestyle:6,bigair:3,trick:5,knuckle:3,pipe:5,race:2}},
+  Dez:{bib:88,low:{turn:1.6,drag:.3,end:.2},say:'All or nothing',spin:1.3,flip:1.6,grabs:[1,3],wild:2.6,at:{slopestyle:5,bigair:9,trick:6,knuckle:2,pipe:8,race:7}},
+  Tuck:{bib:5,low:{turn:.5,drag:.9,end:.8},say:'Late and lazy, on purpose',spin:.7,flip:.2,grabs:[3,6],wild:.9,at:{slopestyle:4,bigair:4,trick:6,knuckle:9,pipe:4,race:4}},
+  Fern:{bib:64,low:{turn:1,drag:.4,end:.3},say:'Flips first, asks later',spin:.7,flip:2.4,grabs:[6,2],wild:1.3,at:{slopestyle:5,bigair:6,trick:5,knuckle:4,pipe:5,race:5}},
   Rook:{bib:1,say:'Tucks everything',at:{race:9,slopestyle:2,bigair:3,trick:2,pipe:2}}, Wren:{bib:16,say:'Long clean carves',at:{race:8}}, Bram:{bib:30,say:'Heavy and hard to stop',at:{race:6}}, Mika:{bib:52,say:'Never brakes, never hurries',at:{race:5}}
 };
 export const styleOf=b=>STYLES[b?.name]||null;
@@ -88,6 +94,7 @@ export const POINTS=[100,80,60,50,45,40];
 export const SERIES=[
   {id:'air',title:'Big Air Series',about:'Three jumps, each bigger than the last',events:['dreamair','freewayair','bttrair'],names:FIELD.bigair},
   {id:'best',title:'Best Trick Series',about:'Three jumps, one great trick on each',events:['steezbest','rukabest','bttrbest'],names:FIELD.trick},
+  {id:'knuckle',title:'Knuckle Huck Series',about:'Three knuckles, all float and style',events:['knucklewide','knucklebig','knucklelast'],names:FIELD.knuckle},
   {id:'slope',title:'Slopestyle Series',about:'Steez Mountain, Ruka and Buttermilk',events:['steezslope','rukaslope','bttrslopestyle'],names:FIELD.slopestyle},
   {id:'races',title:'Race Series',about:'Two sprints and the long way to town',events:['superstar','rukafis','payday'],names:FIELD.race},
   {id:'cup',title:'STEEZ! Cup',about:'One of everything. Who is the best all-round rider?',events:['rukaslope','steezpipe','superstar','steezbest','freewayair'],names:['Juno','Cade','Moss','Dez','Rook']}
@@ -114,15 +121,17 @@ export const talent=(level,place,of=RIVALS)=>({skill:between(ABLE[level]||ABLE.e
 const REPEAT=[1,.55,.3,.15], FALL=.68;
 // What makes a trick a different one: which way it turns and how far, whatever the grab.
 export const trickKey=name=>name.replace(/\b(Perfect pop|Good pop)\b ?/g,'').split(' · ')[0].trim();
-export function judge(){
-  let was=null, falls=0, tricks=[], seen={}, high=0;
+// `only` is the name of a knuckle: then nothing counts but what is done over that one, and it is scored on the float too.
+export function judge(only=null){
+  let was=null, huck=null, falls=0, tricks=[], seen={}, high=0;
   return {
     get tricks(){return tricks;}, get falls(){return falls;},
     watch(p){
-      if(!was||was.stats!==p.stats){was={stats:p.stats,points:p.points,falls:p.stats.falls};tricks=[];seen={};falls=high=0;return null;}
+      if(!was||was.stats!==p.stats){was={stats:p.stats,points:p.points,falls:p.stats.falls};tricks=[];seen={};falls=high=0;huck=p.lastHuck;return null;}
       if(p.surface==='air')high=Math.max(high,p.airTime);
       if(p.stats.falls>was.falls){falls+=p.stats.falls-was.falls;was.falls=p.stats.falls;high=0;}
       const got=p.points-was.points;was.points=p.points;if(got<=0)return null;
+      if(only!==null){const h=p.lastHuck;if(h===huck||!h||h.fell||h.at!==only)return null;huck=h;}
       const name=(p.msg||'').split('  ')[0].trim()||'Clean landing', key=name.replace(/\b(Left|Right|Switch|Perfect pop|Good pop)\b ?/g,'').trim(), n=seen[key]=(seen[key]||0)+1;
       const rough=p.surface==='snow'&&p.review&&p.reviewTime>3.9?clamp((p.review.error-14)/60+Math.max(0,p.review.hit-8)/20,0,.35):0;
       const t={name,pts:got,repeat:n>1,rough:rough>.12,air:high,worth:got*REPEAT[Math.min(n-1,3)]*(1-rough)*(1+clamp((high-1)*.12,0,.25))};
@@ -131,8 +140,8 @@ export function judge(){
     score:par=>grade(tricks.reduce((n,t)=>n+t.worth,0),falls,par),
     get top(){return tricks.reduce((a,t)=>!a||t.worth>a.worth?t:a,null);},
     // One jump: the trick alone. Landing on your back still gets you a little for trying.
-    single(par){const t=this.top;return falls?Math.min(24,Math.round(80*Math.max(high,1.2))/10):t?grade(t.worth,0,par):0;},
-    one(){const t=this.top;return falls?'You fell, so the judges give little more than the try.':t?`${t.name}.${t.rough?' A cleaner landing would score higher.':''}`:'Nothing for the judges there. Try a spin or a grab.';},
+    single(par){const t=this.top;return falls?only!==null?Math.round(100+80*Math.min(1,high))/10:Math.min(24,Math.round(80*Math.max(high,1.2))/10):t?grade(t.worth,0,par):0;},
+    one(){const t=this.top;return falls?'You fell, so the judges give little more than the try.':t?`${t.name}.${t.rough?' A cleaner landing would score higher.':''}`:only!==null?'Nothing for the judges there. Pop off the edge of the knuckle and float.':'Nothing for the judges there. Try a spin or a grab.';},
     // What the judges say, in one line.
     words(){
       const best=tricks.reduce((a,t)=>!a||t.worth>a.worth?t:a,null), out=[];
@@ -157,7 +166,21 @@ export function chooseTrick(b,air,rnd=Math.random){
   if(grab!==undefined)(b.used||=[]).push(grab);
   return {half:flip?Math.min(n,3):Math.min(n,5),side:rnd()<k*.35&&!b.bold?-side:side,grab,flip,late:n>1&&k>.3&&rnd()<.12*(own.wild??1)};
 }
+/* Over a knuckle there is a second or so, low down: half a turn or a whole one, a hand on the snow, or an end left trailing. */
+export function chooseHuck(b,rnd=Math.random){
+  const k=b.able, own=styleOf(b)?.low||{turn:.8,drag:.5,end:.4}, side=b.lead||=rnd()<.5?1:-1, half=clamp(Math.round((.4+1.9*k*rnd()+.5*rnd())*own.turn),0,k>.6?3:2);
+  const drag=rnd()<own.drag*(.35+.65*k), end=rnd()<own.end*(.4+.6*k)||!half&&!drag?rnd()<.6?-1:1:0;
+  return {half,side,drag,end,late:half>1&&rnd()<.1};
+}
+function huck(p,b,course){
+  if(!b.air_){b.air_=true;b.trick=chooseHuck(b);}
+  const t=b.trick, turned=Math.abs(p.yaw-p.startYaw)+Math.abs(p.spin)*.12;p.level=t.late?'advanced':'beginner';p.move=p.gas=0;
+  if(t.half&&p.airTime>.04&&p.left>(t.late?.1:.25)&&(t.late||turned<t.half*pi-.25))p.move=t.side;
+  else if(t.end&&!t.drag&&p.airTime>.12&&Math.abs(p.spin)<3)p.gas=t.end; // an end down, never a flip
+  const on=t.drag&&p.airTime>.13&&p.left>.4;if(on&&!p.held)loadPad(p,0,0,course);else if(!on&&p.held)release(p);
+}
 function fly(p,b,course,racing){
+  if(p.huck&&b.huck&&b.jump&&p.huck.name===b.jump.name)return huck(p,b,course);
   if(p.airTime<.05){p.move=p.gas=0;return;} // a moment, until it is clear how long this one lasts
   if(!b.air_){b.air_=true;b.trick=racing||p.approach||p.fromRail?null:b.enters?b.enters.trick(p.left,Math.random):chooseTrick(b,p.left);}
   const t=b.trick;p.move=p.gas=0;if(!t)return;
@@ -181,7 +204,7 @@ const ground={
   // Straight at the one jump, as fast as the run-in gives, then away down the middle.
   jump(p,b,course,dt,people){
     const f=b.jump;b.bag=[null];if(!f||p.s>f.s+f.lip){b.goal=null;p.going=true;p.move=clamp((b.lane*.5-p.x)*.06-p.turn*.5,-.5,.5);p.gas=0;if(p.held)release(p);return;}
-    b.goal=f;pilot(p,course,b,dt,people);if(f.s-p.s>4&&p.v<b.pace)p.gas=p.v<8?1:.8;
+    b.goal=f;pilot(p,course,b,dt,people);if((f.kind==='knuckle'?f.s+f.lip-p.s>p.v*.25:f.s-p.s>4)&&p.v<b.pace)p.gas=p.v<8?1:.8;
     if((b.stood=p.v<.8&&b.went>1?b.stood+dt:0)>1.5){b.stood=0;p.turn=p.heading=p.yaw=0;p.v=4;} // stuck sideways on the flat: point it downhill again
   },
   pipe(p,b,course,dt,people){
@@ -233,7 +256,7 @@ export function enter(b,event,course,x,level,place,way=route(event,course)){
   const own=b.guest&&b.contestant?.(), {skill,pace}=own?{skill:own.able,pace:own.pace}:talent(level,place), at=way.gate(x), p=spawn(course,at.s,at.x);
   Object.assign(p,{base:at.base,keeps:true,quickKit:true,level:'beginner',goofy:!!b.goofy,board:b.sport==='board',kg:(b.kg||74)+10,tall:((b.cm||175)/175)**2});course.at?.(p);p.y=course.height(p.s,p.x);p.grade=course.pitch(p.s);
   // `racing` stays set for the whole event: it also tells world.js that this rider is taken.
-  return Object.assign(b,{p,way,went:0,able:skill,enters:own||null,jump:jumpOf(event,course),bold:single(event)?1.25:0,pace:event.kind==='race'?pace:event.jump?40:13+skill*1.5,lane:x,want:0,goal:null,trick:null,bag:[null],used:[],air_:false,swing:Math.random()*6,
+  return Object.assign(b,{p,way,went:0,able:skill,enters:own||null,jump:jumpOf(event,course),huck:event.kind==='knuckle',bold:single(event)?1.25:0,pace:event.kind==='race'?pace:event.kind==='knuckle'?11+skill*2.5:event.jump?40:13+skill*1.5,lane:x,want:0,goal:null,trick:null,bag:[null],used:[],air_:false,swing:Math.random()*6,
     racing:event.kind==='race'?{...SKILLS.racer,pace,rest:[1e9,1e9],steep:9}:{...SKILLS.park,pace,rest:[1e9,1e9]},side:x<0?-1:1,resting:0,stood:0,over:0,onto:way.trail||null,plan:null,shuffle:0,restIn:1e9,into:0,line:0});
 }
 
@@ -245,7 +268,7 @@ export const COUNT=3.6;
 const HEAD=[4,8,12,-8,-4], TURN=1/60; // seconds before or after you that each place drops in: the best ones ride last, as in a final
 export function makeMatch({event,level='easy',bots=[],course,me,alone=false,x=null,who=null,rnd=Math.random}){
   const way=route(event,course);if(!way)return null;
-  const race=event.kind==='race', one=single(event), runs=alone?1:runsOf(event), room=Math.min(1,(way.half-1.2)/4.4);
+  const race=event.kind==='race', one=single(event), only=event.kind==='knuckle'?jumpOf(event,course)?.name||'':null, runs=alone?1:runsOf(event), room=Math.min(1,(way.half-1.2)/4.4);
   const order=alone?[]:(who||field(event.kind,bots)).slice(0,RIVALS).map((i,n)=>[i,n+rnd()*1.3]).sort((a,b)=>a[1]-b[1]).map(a=>a[0]); // mostly the same people in front, never quite the same order
   const rivals=order.map((i,place)=>({i,b:bots[i],name:nameOf(bots[i]),place,lead:rnd()<.5?1:-1,runs:[],over:true,wait:0,time:0,judge:null}));
   const mine={you:true,name:'You',runs:[],over:true,time:0,judge:null,went:0,lane:0};
@@ -281,9 +304,9 @@ export function makeMatch({event,level='easy',bots=[],course,me,alone=false,x=nu
       for(const r of rivals){
         r.wait=race?.05+rnd()*.3*(1-r.place/9):HEAD[r.place]+rnd()*.8;
         const lane=race?spots[slot++]:(r.place%2?-1:1)*(1.9+1.7*(r.place>>1))*Math.min(1,(way.half-1)/5);
-        enter(r.b,event,course,lane,level,r.place,way);if(one)r.b.lead=r.lead*=-1;r.over=false;r.time=0;r.judge=judge();
+        enter(r.b,event,course,lane,level,r.place,way);if(one)r.b.lead=r.lead*=-1;r.over=false;r.time=0;r.judge=judge(only);
       }
-      mine.over=false;mine.time=0;mine.went=0;mine.judge=judge();
+      mine.over=false;mine.time=0;mine.went=0;mine.judge=judge(only);
       t=alone?0:-COUNT;
       // Whoever drops in well before you is already on the way down when the countdown starts.
       const from=Math.min(t,...rivals.map(r=>r.wait));if(from<t){const to=t;for(t=from;t<to;t+=TURN)rivals.forEach(r=>ride(r,TURN));t=to;}
