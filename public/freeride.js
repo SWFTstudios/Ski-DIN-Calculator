@@ -1452,7 +1452,7 @@ export function pilot(p,course,mind,dt,avoid=[]){
   if(!mind.goal||mind.goal.s+(mind.goal.lip||0)<p.s){
     const next=course.features.filter(f=>f.s>p.s+14&&!['roller','pipe','mound','spine'].includes(f.kind)&&!f.jib);
     const row=next.filter(f=>f.s<next[0].s+16);
-    mind.goal=row.length?row[Math.floor(Math.random()*row.length)]:null;
+    mind.goal=row.length?mind.pick?mind.pick(row):row[Math.floor(Math.random()*row.length)]:null;
     mind.trick=mind.bag[Math.floor(Math.random()*mind.bag.length)];mind.swing=Math.random()*6;
   }
   const f=mind.goal, gap=f?f.s-p.s:99;

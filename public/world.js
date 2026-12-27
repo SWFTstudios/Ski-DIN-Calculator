@@ -18,6 +18,7 @@ import {atBase,newDay,placeOf,wanted} from './population.js';
 import {makeCrowdView} from './crowdview.js';
 import {makeBaseView} from './baseview.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
+import {makeStudy,guestOf,cleanStyle,inWords} from './style.js';
 import {pack,open as unpack,makeInbox} from './net.js';
 import {makeGhosts,makeLine,openLine} from './ghostline.js';
 import {makeMarker,rewind} from './marker.js';
@@ -318,6 +319,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const clean=()=>{bots.forEach(b=>{b.p=spawn(course,0,0);b.p.board=b.sport==='board';b.p.goofy=!!b.goofy;});crowd.hide(bots);};
   function thread(x){
     let s=reel.seats.get(x);
+    seatAs(x.guests||[]);
     if(!s||s.course!==course)reel.seats.set(x,s={course,me:makePlayer(x.me),bots:x.bots.map(makePlayer),crew:makeCrew(x,course)});
     Object.assign(reel,{x,me:s.me,bots:s.bots,crew:s.crew,post:-1,owed:0,was:null});
   }
@@ -409,7 +411,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const was=P.surface;P.others=[...bots.filter(b=>b.shown).map(b=>b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)];
     advance(P,course,dt,me.board,me.o.poles);
     P.twoTap=P.surface==='air'&&P.held?doubleTap(P):'';
-    if(dt&&!solo&&!split.on)marker.watch(P,where,course);
+    if(dt&&!solo&&!split.on){marker.watch(P,where,course);study?.watch(P,course,dt,/^own\d/.test(where)?'':mountainOf(where)||rootOf(where));}
     kit();animateRide(P,me,course);me.shadow.visible=false;
     effects(was);if(dt)mark(P,me,mine,dt);
     hud(P);
@@ -455,16 +457,34 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   let others=[], crowded='real', clothed=false, day=newDay(), dayAt=null, want=0, counted=0;
   const crowd=makeCrowdView({scene,cam,build:b=>{b.r=addRider({...b,lite:true});b.r.shadow.visible=false;if(mode!=='ride')scene.add(b.r.root);}});
   const sight=new THREE.Vector3(), unseen=(s,x)=>{sight.set(course.centre(s)+x,course.height(s,x)+1,s).project(cam);return sight.z>1||Math.abs(sight.x)>1.15||Math.abs(sight.y)>1.3;};
-  const empty=()=>{bots.forEach(b=>{b.shown=false;b.out=true;b.wait=0;b.first=true;});others=[];crowd.hide(bots);};
+  const empty=()=>{bots.forEach(b=>{b.shown=false;b.out=true;b.wait=0;b.first=true;b.waits=false;});others=[];crowd.hide(bots);};
   // Everyone finds a new place on the hill, because you have just arrived somewhere else.
-  const scatter=()=>{bots.forEach(b=>{b.out=true;b.shown=false;b.wait=0;b.first=true;});};
+  const scatter=()=>{bots.forEach(b=>{b.out=true;b.shown=false;b.wait=0;b.first=true;b.waits=false;});};
   // Making a rider takes a moment, so it is done one at a time while you stand still or are in the menu, before anyone needs them.
-  const warm=()=>{if(!clothed)return;const all=bots;if(!running||P.v<.5&&!reel)crowd.ready(all);if(all.some(b=>!b.r))setTimeout(warm,running?300:150);};
+  let warming=0;const warm=()=>{clearTimeout(warming);if(!clothed)return;const all=bots.filter(b=>!b.vacant);if(!running||P.v<.5&&!reel)crowd.ready(all);if(all.some(b=>!b.r))warming=setTimeout(warm,running?300:150);};
+  /* Friends' riders (style.js) have three places of their own at the end of the list, so a saved replay still finds everyone else by their place in it.
+     `roster` is every friend whose style you have. Each time you come to a mountain, some of those who have ridden it turn up. */
+  const SEATS=3, MAYBE=.65;let study=null, roster=[], met=null;
+  const seat=(i,g)=>{
+    const was=bots[i], el=was.el;if(was.r){tidy(was.r);was.r.shadow.removeFromParent();was.r.root.removeFromParent();was.r.dispose();}
+    if(el){el.hidden=true;el.firstChild.textContent=g?g.name+'’s rider':'';}
+    bots[i]={...g||{vacant:true},seat:true,el,r:null,p:was.p,out:true,first:true,wait:0,shown:false,gap:1e9};
+  };
+  const seatAs=ids=>{const from=bots.length-SEATS;let fresh=false;for(let j=0;j<SEATS;j++)if((bots[from+j].guest||'')!==(ids[j]||'')){const g=roster.find(g=>g.guest===ids[j]);if(!g&&bots[from+j].vacant)continue;seat(from+j,g);fresh=true;}if(fresh)warm();};
+  // Right beside you, waiting for you to push off.
+  const beside=b=>{
+    const w=(P.base||0)+P.turn, to=[2.6,-2.6,4.2,-4.2].map(d=>({s:P.s+1.2*Math.cos(w)-d*Math.sin(w),x:P.x+1.2*Math.sin(w)+d*Math.cos(w),base:P.base||0})).find(o=>!course.block?.(o.s,o.x)&&(course.open||Math.abs(o.x)<course.half(o.s)-1));if(!to)return;
+    begin(b,course,to);b.p.v=b.p.vy=0;b.out=b.first=false;b.waits=true;
+  };
+  function muster(){
+    if(tape||reel||!bots.length||bots.some(b=>b.racing))return;const at=mountainOf(where)||rootOf(where);if(at===met)return;met=at;
+    seatAs(roster.filter(g=>g.style.places.includes(at)&&Math.random()<MAYBE).map(g=>[Math.random(),g.guest]).sort((a,b)=>a[0]-b[0]).slice(0,device.phone?2:SEATS).map(o=>o[1]));
+  }
   // How many belong near you just now, from how busy this resort really is and what kind of trail you are on (population.js).
   function count(dt){
     const at=placeOf(where,mountainOf(where));if(at!==dayAt){dayAt=at;day=newDay();counted=0;}
     if((counted-=dt)>0)return;counted=1.5;const here=spotOf(course,P);want=wanted(at,day,here,crowded);
-    turnUp=bots.map((b,i)=>[b,Math.random()**(1/Math.max(.02,suits(b,here.level)))]).sort((a,b)=>b[1]-a[1]).map(o=>o[0]);
+    turnUp=bots.filter(b=>!b.seat).map(b=>[b,Math.random()**(1/Math.max(.02,suits(b,here.level)))]).sort((a,b)=>b[1]-a[1]).map(o=>o[0]);
   }
   let turnUp=[];
   // The people at the base nearest to you (basefolk.js). They stay whoever you ride with; only Nobody sends them home.
@@ -477,8 +497,13 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // Well behind you and not catching up: you won't see them again, so someone else can turn up instead.
   const passed=b=>{const w=(P.base||0)+P.turn;return (b.p.s-P.s)*Math.cos(w)+(b.p.x-P.x)*Math.sin(w)<-45&&b.p.v<P.v+1;};
   function others_(dt){
-    count(dt);const most=Math.min(want,howMany(crowded,{phone:device.phone,step})), people=[P,...others.map(b=>b.p)];let looked=0, n=bots.filter(b=>!b.out).length;
-    for(const b of bots)if(!b.out&&(gone(b,course,P,unseen)||passed(b)&&unseen(b.p.s,b.p.x))){b.out=true;b.shown=false;b.wait=Math.random()*5;n--;}
+    muster();count(dt);const most=Math.min(want,howMany(crowded,{phone:device.phone,step})), people=[P,...others.map(b=>b.p)];let looked=0, n=bots.filter(b=>!b.out&&!b.seat).length;
+    for(const b of bots)if(!b.out&&(gone(b,course,P,unseen)||passed(b)&&unseen(b.p.s,b.p.x))){b.out=true;b.shown=false;b.wait=b.seat?15+Math.random()*45:Math.random()*5;if(!b.seat)n--;}
+    // Friends' riders come on top of the crowd, however quiet the trail is.
+    for(const b of bots)if(b.seat&&!b.vacant&&b.out&&(b.wait-=dt)<=0&&!looked++){
+      const spot=findSpot(b,course,P,unseen,b.first);if(!spot){b.wait=.5+Math.random();if((b.tries=(b.tries||0)+1)>6)b.first=false;continue;}
+      begin(b,course,spot,b.first);b.r?.caked.clear();b.out=b.first=false;b.tries=0;
+    }
     // Whoever suits this trail best turns up first.
     for(const b of turnUp){
       if(!b.out||n>=most||(b.wait-=dt)>0||b.with&&(!b.mate||b.mate.out)||!b.first&&looked++)continue; // looking for a place takes a moment, so one at a time
@@ -486,7 +511,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(!spot){b.wait=.4+Math.random();b.tries=(b.tries||0)+1;if(b.tries>6)b.first=false;continue;}
       begin(b,course,spot,b.first);b.r?.caked.clear();b.out=b.first=false;b.tries=0;n++;
     }
-    for(const b of bots){if(b.out)continue;rideOn(b,course,dt,people);b.shown=true;if(b.gap<45&&b.r?.root.visible){plume(b.p,b.r);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);}}
+    for(const b of bots){if(b.out)continue;if(b.waits){b.resting=.5;if(P.v>1.2||P.done)b.waits=false;}rideOn(b,course,dt,people);b.shown=true;if(b.gap<45&&b.r?.root.visible){plume(b.p,b.r);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);}}
     others=bots.filter(b=>!b.out);crowd.draw(others,course,bodies({phone:device.phone,step}));
   }
   /* Friends riding with you from their own phones. Their moves arrive over the network (net.js) and go through the same rider as yours.
@@ -718,13 +743,13 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   // A friend's name over their head, and how far off they are once they are too small to make out.
   function tag(f, w, h) {
-    const el = f.el; if (!el) return; if (mode !== 'ride' || reel || !f.r.root.visible) { el.hidden = true; return; }
-    v3.copy(f.r.root.position); v3.y += f.r.H * 1.12 + .2; v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h;
+    const el = f.el; if (!el) return; if (mode !== 'ride' || reel || (f.seat ? !f.shown || f.out || f.gap > 160 : !f.r.root.visible)) { el.hidden = true; return; }
+    if (f.seat) v3.set(course.centre(f.p.s) + f.p.x, f.p.y, f.p.s); /* named even while they are only a simple figure */ else v3.copy(f.r.root.position); v3.y += (f.r?.H || 1.75) * 1.12 + .2; v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h;
     el.hidden = v3.z > 1 || x < 10 || x > w - 10 || y < 60 || y > h - 60; if (el.hidden) return;
     const far = Math.round(f.gap / 5) * 5, text = far >= 25 ? far + ' m' : ''; if (el.lastElementChild.textContent !== text) el.lastElementChild.textContent = text;
     el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
   }
-  function drawLabels() { const w = canvas.clientWidth, h = canvas.clientHeight; labels.guide?.(mode === 'ride' && !reel && !split.on, w, h); friends.forEach(f => tag(f, w, h)); haunts.list.forEach(g => { if (g.r) tag(g, w, h); }); [{ r: me, el: labels.me }, ...bots].forEach(b => { if (!b.el) return; if (mode !== 'ride' || reel || view === 'action' || !b.r || b.r===me) { b.el.hidden = true; return; } v3.set(b.r.root.position.x, b.r.root.position.y + b.r.H * 1.12 + .15, b.r.root.position.z); hill.localToWorld(v3); const dist = v3.distanceTo(cam.position); v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h; b.el.hidden = v3.z > 1 || dist > 42 || dist < 3 || x < 20 || x > w - 20 || y < 95 || y > h - 120; b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }); }
+  function drawLabels() { const w = canvas.clientWidth, h = canvas.clientHeight; labels.guide?.(mode === 'ride' && !reel && !split.on, w, h); friends.forEach(f => tag(f, w, h)); haunts.list.forEach(g => { if (g.r) tag(g, w, h); }); bots.forEach(b => { if (b.seat) tag(b, w, h); }); [{ r: me, el: labels.me }, ...bots].forEach(b => { if (!b.el || b.seat) return; if (mode !== 'ride' || reel || view === 'action' || !b.r || b.r===me) { b.el.hidden = true; return; } v3.set(b.r.root.position.x, b.r.root.position.y + b.r.H * 1.12 + .15, b.r.root.position.z); hill.localToWorld(v3); const dist = v3.distanceTo(cam.position); v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h; b.el.hidden = v3.z > 1 || dist > 42 || dist < 3 || x < 20 || x > w - 20 || y < 95 || y > h - 120; b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; }); }
 
   // A replay's picture is smaller than the ride's, so it can be sharper for the same work.
   const sharp = () => forced ? 1 : reel ? Math.min(devicePixelRatio || 1, 3, Math.max(1, Math.sqrt((eased ? 45e4 : 95e4) / (canvas.clientWidth * canvas.clientHeight || 1)))) : pixels(step, devicePixelRatio || 1, canvas.clientWidth, canvas.clientHeight);
@@ -755,7 +780,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     shot(o) { if (o) { if (o.action) this.action(o.action); if (o.view) this.view(o.view); } return { view: rest?.was || view, action: { ...action } }; },
     action(o) { if (o) { action = ACTIONCAM.clean(o); snap = true; lens(); if (!running && me && view === 'action') once(); } return { ...action }; },
     // Start or stop recording the line. What was recorded goes to `taped`, or nothing if it was too short to keep.
-    record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) tape = makeTape({ run: where, rider: structuredClone(me.o), air: { ...air, at: Date.now() / 1000 }, ...P.startLine==='Marker'&&{again:true} }, bots.length); return 0; },
+    record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) muster(); if (!tape && !reel && me) tape = makeTape({ run: where, guests: bots.slice(-SEATS).map(b => b.guest || ''), rider: structuredClone(me.o), air: { ...air, at: Date.now() / 1000 }, ...P.startLine==='Marker'&&{again:true} }, bots.length); return 0; },
     /* Play a take back. `on.step(seconds)` says what to show next: {src, dt, cut, cam, look, size, filmer, angle, shot, film}, where `shot` is the action camera's settings
        and `film` is {grade, soft}. Gives back the tricks in the take. `film(null)` puts the live ride back. */
     compare,
@@ -812,7 +837,22 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     goggles(on){wear=!!on;if(!running&&me&&firstView())once();},
     setMe(o) { calm=o.calm;shaking=o.shake;const old = me; me = addRider(o); old && (tidy(old), old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
       if (mode === 'demo') me.show(lit); lens(); if (!running) once(); },
-    setBots(list) { bots = list.map(b => ({ ...b, r: null, p: spawn(course, 0, 0), out: true, first: true, wait: 0, shown: false, gap: 1e9 })); bots.forEach((b, i) => { if (b.with) b.mate = bots[i - 1]; }); },
+    setBots(list) { bots = [...list, ...Array.from({ length: SEATS }, (_, i) => ({ seat: true, vacant: true, el: list.seats?.[i] }))].map(b => ({ ...b, r: null, p: spawn(course, 0, 0), out: true, first: true, wait: 0, shown: false, gap: 1e9 })); bots.forEach((b, i) => { if (b.with) b.mate = bots[i - 1]; }); },
+    // Learn how you ride, on from what was learned before. Gives back the study (style.js).
+    study(saved) { return study = makeStudy(saved); },
+    /* The friends whose riders may turn up: {id, name, sport, goofy, poles, style} and their look. Someone taken off the list leaves at once. */
+    guests(list) {
+      roster = list.map(c => { const { id, style, ...look } = c, g = guestOf(id, c); return g && { ...look, ...g }; }).filter(Boolean); if (!bots.length) return;
+      if (reel) return; const now = bots.slice(-SEATS).map(b => roster.some(g => g.guest === b.guest) ? b.guest : ''); for (let j = 0; j < SEATS; j++) if (bots.at(j - SEATS).guest && !now[j]) seat(bots.length - SEATS + j, null); met = null;
+    },
+    // Bring one of them along now, whatever mountain this is. Says why not if they can't come.
+    meet(id) {
+      if (!roster.some(g => g.guest === id)) return 'That rider isn’t here.'; if (crowded === 'off') return 'Other riders are set to Nobody. Change that under Mountain, On the hill.'; if (friends.size) return 'They stay away while you ride with friends live.'; if (haunts.here) return 'They stay away while a ghost is showing.';
+      if (tape) endTape(); met = null; muster(); seatAs([id, ...bots.slice(-SEATS).map(b => b.guest).filter(g => g && g !== id)].slice(0, device.phone ? 2 : SEATS)); this.resetRun(); beside(bots.at(-SEATS)); return '';
+    },
+    // How somebody rides, in words, or nothing if the card can't be read.
+    styleWords(c) { const y = cleanStyle(c?.style); return y && inWords(y, i => { const board = c.sport === 'board', [a, b] = dial(board).ring[i % 8]; return (i > 7 && a === b ? 'tweaked ' : '') + (grabInfo(board, i > 7 ? b : a)?.name || '').toLowerCase(); }); },
+    get met() { return bots.slice(-SEATS).filter(b => b.guest).map(b => ({ id: b.guest, name: b.name, out: !b.out, gap: Math.round(b.gap) })); },
     // Bodies wait until every piece of clothing has arrived, or they would be made in the plain older clothes.
     dressBots() { clothed = true; setTimeout(warm, 600); },
     // How many others are on the hill: 'busy', 'few' or 'off'.
