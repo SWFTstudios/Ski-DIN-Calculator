@@ -13,14 +13,15 @@ function drop(course,x,yaw,level='advanced'){
   return p;
 }
 test('Rail catches depend on projected ski width, spacing and yaw in Advanced',()=>{
-  assert.equal(drop(park,0,0).rail,null);
+  assert.equal(drop(park,0,0).railSupport,3,'boots together, right on top of it');
+  for(const x of [-.34,.34])assert.equal(drop(park,x,0).rail,null,'too far out to reach');
   assert.equal(drop(park,0,0,'beginner').rail,f);
   for(const x of [-.17,.17]){
     const p=drop(park,x,0);
     assert.equal(p.rail,f);
     assert.equal(p.railSupport,x<0?1:2);
     advance(p,park,.1);
-    assert.equal(railSupport(p,f),x<0?1:2);
+    assert.ok(railSupport(p,f)&&Math.abs(p.x-f.x)<.1,'you shift over it');
   }
   assert.equal(drop(park,0,Math.PI/2).railSupport,3);
 });
