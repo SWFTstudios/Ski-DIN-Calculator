@@ -11,6 +11,7 @@ Two groups of up to four ride one mountain together without knowing each other. 
   4. **The rules.** An unticked box and "I agree" for `public/shared.html`. We keep the version and the time.
 - The server makes up a name for everyone, such as "Frosty Falcon". A player's own name, tag, height and build are never sent.
 - There is no chat. Names of tricks, ghosts, parks people built and "line up together" are not passed on, because each of those can carry words or be used to bother someone. Others only see points.
+- From strangers you only see a wave, a high five or a cheer. Your own game drops the other gestures and faces (`plain()` in `public/net.js`), and the ready-made lines friends can say don't reach the shared mountain.
 - Everybody goes there by choice. A friend who goes first can't take you along; you get a button to follow.
 - Anyone can hide or report anyone in two taps. Both stop seeing each other at once, and blocks keep them apart from then on. The list of blocked people doesn't show who it was.
 - Reports come in on the owner's reports page. Three different people's open reports, or a hold by the owner, keep someone out until the owner has looked.

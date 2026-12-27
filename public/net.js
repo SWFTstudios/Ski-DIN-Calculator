@@ -34,6 +34,9 @@ export function pack(p,course,clock,away=false){
   const lies=p.doll&&read(p.doll);POINTS.forEach((_,i)=>{a[BODY+i]=lies?squeeze(lies[i]):-1;});
   return a.buffer;
 }
+// From someone you don't know, only a wave, a high five or a cheer. The rest of the body language (a wink, "come here") is for friends, whatever their phone sends.
+const PLAIN=3;
+export function plain(buffer){if(buffer.byteLength!==BYTES)return;const a=new Float32Array(buffer);if(!(a[AT.gest]<=PLAIN))a[AT.gest]=a[AT.gestT]=0;a[AT.mood]=a[AT.say]=0;}
 // Strangers' numbers: anything that isn't a finite number, or is off the mountain, is thrown away.
 export function open(buffer,course){
   if(!(buffer instanceof ArrayBuffer)||buffer.byteLength!==BYTES)return null;

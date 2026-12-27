@@ -38,7 +38,7 @@ We ask for the month and year you were born before you make an account. We use t
 - Your profile and clips are private until you turn them on, one by one.
 - A public profile shows your name, tricks, attributes and gear. It never shows your email, height or weight.
 - We only open clips that are public or were reported or taken down.
-- **New.** On the shared mountain, players you don’t know see a made-up name, your rider’s clothes, your points, and where and how you ride. They never see your name, username, email, age, height or weight.
+- **New.** On the shared mountain, players you don’t know see a made-up name, your rider’s clothes, your points, where and how you ride, and a wave, high five or cheer. They never see your name, username, email, age, height or weight.
 - When you ride with friends, the group sees your rider’s name and look. That is gone when you leave.
 - If you send a line you rode as a ghost, anyone with the link sees your rider’s name and look and that one line. You don’t need an account for it. We delete it after 90 days, or when you take it back. Friends who already opened it keep their copy.
 

@@ -35,7 +35,7 @@ const makeOnline = app => {
     clearTimeout(retry); if (!code) return; state = 'joining'; draw(true);
     const s = ws = new WebSocket(where()); s.binaryType = 'arraybuffer'; heard = pinged = performance.now();
     s.onopen = () => { if (s !== ws) return; sentCard = JSON.stringify(card()); send({ t: 'hi', key, ...card() }); };
-    s.onmessage = e => { if (s !== ws) return; heard = performance.now(); if (e.data === 'pong') return; if (typeof e.data !== 'string') return W()?.hear(new DataView(e.data).getUint32(0, true), e.data.slice(4), me); let m; try { m = JSON.parse(e.data); } catch { return; } on[m.t]?.(m); };
+    s.onmessage = e => { if (s !== ws) return; heard = performance.now(); if (e.data === 'pong') return; if (typeof e.data !== 'string') return W()?.hear(new DataView(e.data).getUint32(0, true), e.data.slice(4), me, !!lobby); let m; try { m = JSON.parse(e.data); } catch { return; } on[m.t]?.(m); };
     s.onclose = e => { if (s !== ws) return; ws = null;
       if (lobby && [FULL, GONE, MOVED].includes(e.code)) return home(e.code === MOVED ? 'You went to the shared mountain in another window.' : 'Your place on the shared mountain is gone.');
       if (e.code === FULL) return quit('That group is full. Eight can ride together.'); if (e.code === GONE) return quit('That group has ended. Start a new one.'); if (e.code === MOVED) return quit('You joined this group in another window.');
