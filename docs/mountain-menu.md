@@ -15,7 +15,7 @@ Pause, Mountain. Cards of every place, and behind each card a map. Tap a spot on
 
 1. Put it in `MOUNTAINS` in `course.js`. It has a card from then on. `made:true` puts it on the shelf "Made-up worlds".
 2. Give it words in `NOTES` in `places.js`: `{say:'One short line.'}`.
-3. Add it to `tools/reliefs.json` and run `node tools/relief.mjs <id>`. That makes its card and its map in about 20 seconds. `look` is one of day, morning, evening, dusk, storm or night, and `colors` changes single colours. `face` is the direction the camera looks, in degrees, and `tilt` how far down.
+3. Add it to `tools/reliefs.json` and run `node tools/relief.mjs <id>`. That makes its card and its map in about 20 seconds. `look` is one of day, morning, evening, dusk, storm or night, and `colors` changes single colours. `face` is the direction the camera looks, in degrees, and `tilt` how far down. `size` is the width and height of the map picture, for a long, narrow place. `photo` leaves the card to `tools/shots.mjs`, which takes it in the game: the made-up worlds do that. Run `shots.mjs` first, then `relief.mjs`.
 
 Without step 3 the card is plain and the old flat trail map opens, so nothing breaks. A mountain needs trails that `loadMap` in `trailmap.js` can read, and a free roam run for "tap anywhere". Without free roam you start on a trail.
 

@@ -209,7 +209,7 @@ async function start3d() {
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
 let picked = 0;
 async function goRun(r) {
-  if (!W || !COURSE.wayOf(r)) return false; if (PARTY.on && COURSE.RUNS[r]?.open) r = COURSE.RUNS[r].start; const mine = ++picked; // free roam follows one rider at a time
+  if (!W || !COURSE.wayOf(r)) return false; if (PARTY.on && COURSE.RUNS[r]?.open) r = COURSE.RUNS[COURSE.RUNS[r].start] ? COURSE.RUNS[r].start : 'freeway'; const mine = ++picked; // free roam follows one rider at a time
   if (r === W.currentRun()) return true;
   try { await W.fetchRun(r); } catch (e) { console.warn(e); return false; }
   if (mine !== picked) return true;
@@ -580,7 +580,7 @@ function nextRuns(p){
   const long=(m,least)=>{const all=[...new Set(COURSE.trailsOf(m).flatMap(g=>g[1].map(t=>t[0])))].filter(id=>id!==now&&!COURSE.RUNS[id].open).sort((a,b)=>COURSE.RUNS[b].finish-COURSE.RUNS[a].finish);return all.slice(0,Math.max(least,all.length>>1));};
   const list=[];
   if(here){const pool=long(here,3);while(list.length<3&&pool.length)list.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);}
-  else{const m=COURSE.MOUNTAINS.map(m=>m.id);while(list.length<3)list.push(any(long(m.splice(Math.floor(Math.random()*m.length),1)[0],3)));}
+  else{const m=COURSE.MOUNTAINS.filter(m=>!m.made).map(m=>m.id);while(list.length<3)list.push(any(long(m.splice(Math.floor(Math.random()*m.length),1)[0],3)));}
   onto={now,time:p.time,list};return list;
 }
 const nextName=id=>{const [m,t]=COURSE.RUNS[id].name.split(' · '), f=COURSE.RUNS[id].finish;return `<b>${esc(t||m)}</b><small>${COURSE.mountainOf(W.currentRun())?'':esc(m.replace(' by night',''))+' · '}${f<1000?Math.round(f)+' m':(f/1000).toFixed(1)+' km'}</small>`;};
@@ -723,7 +723,7 @@ const MENU={
       ${PARTY.on?'':choice('arrive','Arrive by lift or helicopter',{full:'The whole way',short:'Just the end',off:'Off'},S.arrive||'full')+'<small>Lifts on the real mountains, a helicopter in the backcountry. Any press skips it, and a place you have been to plays only the end.</small>'}
       ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small><small>${esc(W?.credit())}</small>`},
   weather:{title:'Weather and light',show:()=>!SCHOOL.busy&&!!W&&!W.hall(),note:()=>[S.time&&TIMES[S.time],SKIES[S.sky||'blue']].filter(Boolean).join(', '),
-    html:()=>`${choice('time','Time of day',TIMES,S.time||'own')}<small>${{own:'Midday on most mountains. Ruka is floodlit at night.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'own']}</small>
+    html:()=>`${choice('time','Time of day',TIMES,S.time||'own')}<small>${{own:'Midday on most mountains. Ruka is floodlit at night, and the made-up mountains have skies of their own.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'own']}</small>
       ${choice('sky','Weather',SKIES,S.sky||'blue')}<small>${{blue:'Clear sky and sharp shadows.',cloud:'Flat light: bumps are harder to see.',snow:'Steady snow. The far peaks are gone.',storm:'Thick snow and wind.',white:'You see about 40 metres. Follow the poles.',change:'A storm rolls in and clears again, every six minutes or so. Friends riding with this on get the same weather.'}[S.sky||'blue']}</small>`},
   rider:{title:'Rider',note:()=>S.sport==='board'?'Snowboard':'Skis',
     html:()=>{
