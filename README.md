@@ -13,6 +13,7 @@ A phone-first web app for skiers and snowboarders. Live at https://ski-din-calcu
   - **FIS slope** (slope 4): 170 m down in 640 m, up to 26 degrees. **Vuosseli** (24): 950 m and 168 m down, wide, with two jump lines. **Ruka Park** (14): 618 m of jumps and rails. **Ahonlaita** (27): the longest, 1.2 km of easy cruising.
 
   ![The four Ruka runs](docs/ruka.webp)
+- **Knuckle Hill**: rolls of snow to pop off and float low over, with nose and tail butters, tip drags, hand drags and tripods. See docs/knuckles.md.
 - **Big SNOW, New Jersey**: the indoor slope, laid out from its park map: a full-length park under the quad, Switchback, and two learner slopes with a banked slalom. See docs/indoor-park.md.
 - **All the way down**: at Ruka and Tremblant no trail ends half way. Where one runs into another you ride on down that one, and the only finish is at the foot of the mountain. The trail map draws the whole way down.
 - **Mammoth, California and Copper, Colorado**: 282 trails with their real length, drop and steepness, their terrain parks sized as the resorts rate them, and a 22 ft halfpipe at each. Pick a mountain, then a trail from the list or the map, which you can zoom and drag. More resorts take one entry and one command: see [docs/adding-a-resort.md](docs/adding-a-resort.md).
@@ -130,6 +131,8 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/party.js` | Who plays on this screen and with what: lobby, outfits, pause and results |
 | `public/phone.js` | A phone steering a ride on your own, and the code in the menu. Lends its phones to split screen and the replay editor |
 | `public/link.js`, `public/pad.js` | A phone as a controller: what it sends, and the page it opens. `public/qr.js` draws the code to scan |
+| `src/lobby.js` | The shared mountain: two groups of up to four strangers. Off until `STRANGERS` is `on`, see `docs/shared-mountain.md` |
+| `src/entry.js`, `public/entry.js`, `parent.html`, `shared.html` | The way in to the shared mountain: age, a parent's permission, the rules |
 | `src/room.js` | Riding with friends: one Durable Object per group passes moves between up to eight riders. Stores no names or scores, and forgets a group a day after it was last used. Also pairs phones with a split screen. |
 | `public/contest.js`, `contestui.js`, `contestview.js`, `contest.css` | Contests: the events, how rivals ride, the judges and the standings (no graphics, so tests ride whole events), the screens, and the start, finish and flags |
 | `public/online.js`, `online.css` | Starting, joining and sharing a group, the list on the mountain, and the shared countdown |

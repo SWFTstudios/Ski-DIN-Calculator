@@ -20,6 +20,7 @@ const SHOTS={
   payday:{stop:7,time:'evening',from:14,side:9,up:9,to:75,over:2},
   dreammaker:{stop:4,time:'morning',from:16,side:-8,up:8,to:70,over:3},
   superstar:{stop:2,time:'morning',from:14,side:8,up:9,to:75,over:2},
+  knuckle:{stop:2,time:'morning',from:12,side:9,up:6,to:62,over:1},
   // Made-up worlds: `run` is the free roam, and the rider stands at `s` and `x`. eye and look: metres right, up and on from there.
   mall:{run:'mallroam',s:1210,x:60,eye:[4,5,-14],look:[-70,14,60],fov:62},
   toys:{run:'toyroam',s:1985,x:44,eye:[-2,7,-24],look:[-22,13,70],fov:62},
