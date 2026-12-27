@@ -711,7 +711,7 @@ export const RUKAPARK={
     bar('Top box',40,5,'#15171a',[['down',8]],{w:.9,box:true,bank:true}),bar('Top rail',40,-5,'#17191c',[['down',9]],{h:.4}),
     hit('Park medium','M',132,-8,2,20,8,30,6),hit('Park booter','L',132,8,1.4,18,7,30,7),
     hit('Second medium','M',252,-8,1.05,12.5,8,34,6),hit('Second booter','L',252,8,1.8,18,11,34,7),
-    {kind:'mound',name:'Whale',s:310,x:11,h:2.3,r:8,lamp:true},{kind:'mound',name:'Second whale',s:440,x:12,h:2.1,r:7.5,lamp:true},
+    {kind:'mound',name:'Whale',s:342,x:15,h:2.1,r:6.5,lamp:true},{kind:'mound',name:'Second whale',s:440,x:15,h:1.9,r:6.5,lamp:true},
     bar('Long tube',338,7,'#101113',[['down',16]],{w:.5,tube:true,bank:true}),bar('Butter box',338,0,'#15171a',[['down',9]],{w:1.8,box:true,h:.35,bank:true}),bar('Down-flat-down',338,-7,'#17191c',[['down',4.5],['flat',3.5],['down',4.5]]),
     bar('Kinked box',380,7,'#15171a',[['down',4],['flat',3],['down',4]],{w:.6,box:true,bank:true}),bar('Second rail',380,-7,'#17191c',[['down',10]]),
     bar('Rainbow',416,-6,'#8e44ad',bow(9,.8),{w:.5,box:true}),bar('Down tube',416,6,'#101113',[['down',12]],{w:.6,tube:true,bank:true}),

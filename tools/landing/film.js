@@ -9,6 +9,7 @@
 //   mix:'flood' films a whole one-tap edit from studio.js, clips:[…] an edit of your own (clips as in studio.js, with looks and hits),
 //   and only:[from,to] just those seconds of it. fx is the look for all of it, lamp:1 the lamp on the camera, drive:[[seconds, {move, gas, hand:[right, up]}], …] rides with
 //   the player's own controls instead of the pilot: the left stick, and the pop thumb pushed to a side (null lets go, which pops).
+//   A moment of 1000 or more is a place instead: 1143 is 143 m down the trail. to:x steers to that line across the trail, the way a player would.
 //   find:true only looks for tricks: it writes one still of each, taken at its best moment, and prints when they happen.
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=path.join(__dirname,'../../public'), [,,out,raw]=process.argv, job={w:1280,h:720,fps:24,secs:3,rate:1,cam:'side',size:0,seed:7919,pace:17,start:4,ride:45,slices:3,bag:[{spin:1,grab:2}],...JSON.parse(raw)};
@@ -22,9 +23,9 @@ Math.random=roll;
 const c=makeCourse(RUNS[J.run]), friends=(J.friends||[]), fresh=(s,x,board)=>Object.assign(spawn(c,s,x),{going:true,level:'beginner',board:!!board,v:J.v||9});
 const p=fresh(J.start,J.x||0,J.board), mind={pace:J.pace,bag:J.bag}, crewP=friends.map(f=>({f,p:fresh(J.start+f.ds,f.x,f.board),mind:{pace:f.pace||J.pace,bag:f.bag||J.bag}}));
 const tape=makeTape({run:J.run,rider:look},friends.length);
-for(let t=0;t<J.ride&&!p.done;t+=1/60){if(J.walk){if(!t)Object.assign(p,{foot:true,surface:'foot',jog:J.walk>1,kit:{s:p.s,x:p.x,turn:0,heading:0}});p.gas=1;}else if(J.drive&&t>=(J.drive[0][0])){let o={};for(const [at,q] of J.drive)if(at<=t)o={...o,...q};p.own=true;p.level=J.level||'intermediate';p.going=true;p.move=o.move||0;p.gas=o.gas||0;if(o.hand)loadPad(p,o.hand[0],o.hand[1],c);else if(p.held)release(p);}else pilot(p,c,mind,1/60,crewP.map(o=>o.p));advance(p,c,1/60,!!J.board,!!J.poles);
+for(let t=0;t<J.ride&&!p.done;t+=1/60){if(J.walk){if(!t)Object.assign(p,{foot:true,surface:'foot',jog:J.walk>1,kit:{s:p.s,x:p.x,turn:0,heading:0}});p.gas=1;}else if(J.drive&&t>=(J.drive[0][0])){let o={};for(const [at,q] of J.drive)if(at<1000?at<=t:p.s>=at-1000)o={...o,...q};p.own=true;p.level=J.level||'intermediate';p.going=true;p.move=o.to!=null&&p.surface!=='air'?Math.max(-.9,Math.min(.9,(o.to-p.x)*.16-p.turn*.9)):o.move||0;p.gas=o.gas||0;if(o.hand)loadPad(p,o.hand[0],o.hand[1],c);else if(p.held)release(p,c);}else pilot(p,c,mind,1/60,crewP.map(o=>o.p));advance(p,c,1/60,!!J.board,!!J.poles);
   crewP.forEach(o=>{pilot(o.p,c,o.mind,1/60,[p,...crewP.map(q=>q.p)]);advance(o.p,c,1/60,!!o.f.board);o.shown=true;});tape.add(1/60,p,crewP,c);}
-Math.random=real;const take=tape.done();
+Math.random=real;const take=tape.done();if(J.time||J.sky)take.air={time:J.time||'own',sky:J.sky||'own'};
 const W=makeWorld(document.getElementById('c'),{hud(){},taped(){},hear(){},run:J.run,weather:{time:J.time,sky:J.sky},input(){},labels:{me:document.createElement('b')}});
 W.setMe(look);W.setBots(friends.map(f=>({sport:f.board?'board':'ski',goofy:!!f.goofy,cm:176,kg:72,skin:f.skin||'#8a5a3c',...WARDROBE.kit(f.kit),name:'',ids:[],bag:[],air:[{}],lane:0,pace:12,el:document.createElement('b')})));
 await new Promise(r=>setTimeout(r,1500));
