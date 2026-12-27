@@ -131,6 +131,8 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/party.js` | Who plays on this screen and with what: lobby, outfits, pause and results |
 | `public/phone.js` | A phone steering a ride on your own, and the code in the menu. Lends its phones to split screen and the replay editor |
 | `public/link.js`, `public/pad.js` | A phone as a controller: what it sends, and the page it opens. `public/qr.js` draws the code to scan |
+| `src/lobby.js` | The shared mountain: two groups of up to four strangers. Off until `STRANGERS` is `on`, see `docs/shared-mountain.md` |
+| `src/entry.js`, `public/entry.js`, `parent.html`, `shared.html` | The way in to the shared mountain: age, a parent's permission, the rules |
 | `src/room.js` | Riding with friends: one Durable Object per group passes moves between up to eight riders. Stores no names or scores, and forgets a group a day after it was last used. Also pairs phones with a split screen. |
 | `public/contest.js`, `contestui.js`, `contestview.js`, `contest.css` | Contests: the events, how rivals ride, the judges and the standings (no graphics, so tests ride whole events), the screens, and the start, finish and flags |
 | `public/online.js`, `online.css` | Starting, joining and sharing a group, the list on the mountain, and the shared countdown |
