@@ -3,7 +3,7 @@
    Words drawn on a canvas are the exception: draw LANG.t('Words').
    Anything inside translate="no" is left alone: names people typed, and the ski setup page, where a wrong word about bindings could hurt someone. */
 const LANG = (() => {
-  const LIST = { en: 'English', fr: 'Français' }; // a new language: its name here, public/lang-<id>.js, and its two lines in src/worker.js
+  const LIST = { en: 'English', fr: 'Français', de: 'Deutsch', es: 'Español', ja: '日本語' }; // a new language: its name here, public/lang-<id>.js, and its two lines in src/worker.js
   const NUM = /\d+(?:[.,:]\d+)*/g, WORD = /\p{L}/u, tidy = s => s.replace(/\s+/g, ' ').trim();
 
   /* From a list of translations, a function from English to the other language, or undefined.
@@ -96,12 +96,12 @@ const LANG = (() => {
     read = reader(dict); rich = Object.keys(dict).some(k => k.includes('<1>')); sited = new Set(Object.keys(dict).filter(k => k.includes('@')).map(k => k.slice(0, k.indexOf('@')))); honest(true); eye = new MutationObserver(seen);
     walk(document.documentElement); eye.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   };
-  let asked = 0;
+  let asked = 0; const fit = document.createElement('style'); // a language whose letters need other sizes or line breaks brings its own few styles
   async function use(to, keep = true) {
-    if (!LIST[to]) to = 'en'; const n = ++asked; let dict = null;
-    if (to !== 'en') try { dict = (await import(`./lang-${to}.js`)).default; } catch (e) { console.warn(e); return false; }
+    if (!LIST[to]) to = 'en'; const n = ++asked; let dict = null, css = '';
+    if (to !== 'en') try { ({ default: dict, css = '' } = await import(`./lang-${to}.js`)); } catch (e) { console.warn(e); return false; }
     if (n !== asked) return true; if (keep) try { localStorage.setItem(KEY, to); } catch {}
-    if (eye) undo(); honest(false); read = null; id = to; document.documentElement.lang = to; if (dict) begin(dict);
+    if (eye) undo(); honest(false); read = null; id = to; document.documentElement.lang = to; fit.textContent = css; if (css) document.head.append(fit); if (dict) begin(dict);
     dispatchEvent(new Event('steez-lang')); return true;
   }
   const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };

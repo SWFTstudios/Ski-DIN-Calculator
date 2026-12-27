@@ -1,6 +1,9 @@
 // Serves public/ straight from the Worker bundle (imported as text or bytes, see wrangler.jsonc).
 import langJs from '../public/lang.js';
 import langFr from '../public/lang-fr.js';
+import langDe from '../public/lang-de.js';
+import langEs from '../public/lang-es.js';
+import langJa from '../public/lang-ja.js';
 import motion from '../public/motion.js';
 import moves from '../public/moves.js';
 import onfoot from '../public/onfoot.js';
@@ -299,6 +302,9 @@ const FILES = {
   '/howto.js': [howto, JS],
   '/lang.js': [langJs, JS],
   '/lang-fr.js': [langFr, JS],
+  '/lang-de.js': [langDe, JS],
+  '/lang-es.js': [langEs, JS],
+  '/lang-ja.js': [langJa, JS],
   '/entry.js': [entryJs, JS], '/shared.html': [sharedPage, HTML], '/parent.html': [parentPage, HTML], '/parent.js': [parentJs, JS],
   '/library': [libraryPage, HTML], '/library.html': [libraryPage, HTML], '/library.js': [libraryJs, JS], '/libfind.js': [libFind, JS], '/library.css': [libraryCss, CSS], '/movelist.js': [moveList, JS],
   '/': [home, HTML], '/home.css': [homeCss, CSS], '/home.js': [homeJs, JS], '/homedata.js': [homeData, JS], '/homejump.js': [homeJump, JS], '/homecoach.js': [homeCoach, JS], '/homeflight.js': [homeFlight, JS], '/train.html': [trainPage, HTML], '/train.js': [trainJs, JS], '/play': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],

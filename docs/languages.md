@@ -1,6 +1,6 @@
 # Languages
 
-The game is written in English. `public/lang.js` swaps finished English words on the page for the player's language, with the English itself as the key. Where there is no translation, the English stays. The first other language is French, `public/lang-fr.js`.
+The game is written in English. `public/lang.js` swaps finished English words on the page for the player's language, with the English itself as the key. Where there is no translation, the English stays. The other languages are French, German, Spanish and Japanese, in `public/lang-fr.js`, `lang-de.js`, `lang-es.js` and `lang-ja.js`. Claude wrote all four, and no native-speaking rider has read them yet.
 
 Players pick a language on the welcome, under Me, or in the pause menu under Settings, Language. Until they pick, the game follows their device if it speaks that language.
 
@@ -24,7 +24,7 @@ Code that asks a label for its `textContent` gets the English back, so compariso
     node tools/words.mjs fr                 what the main screens still show in English
     node tools/words.mjs fr --shots /tmp/s  and pictures of each, phone and desktop
 
-Copy the lines it lists into `public/lang-fr.js`, English on the left.
+Copy the lines it lists into `public/lang-fr.js`, English on the left, and do the same for the other languages. The script lists what the main screens show; on foot, in a contest and other moments of a ride need a look of their own.
 
 - `#` is any number: `'# trails': '# pistes'`.
 - `{0}`, `{1}` are any words: `'Press {0} to start': 'Appuie sur {0} pour partir'`. What they stand for is translated too, if it can be.
@@ -38,6 +38,7 @@ Copy the lines it lists into `public/lang-fr.js`, English on the left.
 1. Its own name in `LIST` in `public/lang.js`.
 2. `public/lang-<id>.js`, starting from a copy of the French one.
 3. Its import and its line in `src/worker.js`.
+4. If its letters need other sizes or line breaks, `export const css` next to the words, as in `public/lang-ja.js`.
 
 A player only downloads the language they use, and it is kept for riding without a signal.
 
