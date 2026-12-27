@@ -17,7 +17,7 @@ test('Every spot has a clear run-in, and starts at the speed a standing rider co
     assert.ok(o.to-o.s>=(o.name==='Corner Five'?30:RUNUP)-.01,o.name);assert.ok(o.v>=2&&o.v<11,o.name+' '+o.v);
     for(const f of c.features)assert.ok(f.s+f.end<=o.s+8||f.s>=o.to-4,`${f.name} stands in the run-in of ${o.name}`);
     const p=drop(o,o.x);while(p.s<o.to-1.5)advance(p,c,1/120);
-    assert.equal(p.stats.falls,0);assert.ok(p.v>5.5&&p.v<10.5,`${o.name}: ${p.v}`); // 20 to 38 km/h
+    assert.equal(p.stats.falls,0);assert.ok(p.v>3&&p.v<10.5,`${o.name}: ${p.v}`); // on the easier settings riders slow themselves for a rail
   }
 });
 test('A pop at the end of the run-in puts you on every rail, and nobody falls',()=>{
@@ -36,4 +36,12 @@ test('The way round every drop is open, and the walls hold',()=>{
 test('Going back finds the spot you are at',()=>{
   assert.equal(spotAt(c.spots,0),null);assert.equal(spotAt(null,50),null);
   for(const o of c.spots){assert.equal(spotAt(c.spots,o.s).name,o.name);assert.equal(spotAt(c.spots,o.to+4).name,o.name);}
+});
+test('With no help at all, a loaded pop and skis turned across still get you on every rail',()=>{
+  for(const f of c.rails.filter(f=>!f.jam)){
+    const o=c.spots.findLast(o=>o.to<=f.s+f.on+4);let on=false;
+    for(const lead of [1.7,2.1,2.5,3]){const p=drop(o,f.x,{level:'advanced'});let popped=false;
+      for(let n=0;n<2400&&p.s<f.off+f.s&&!on;n++){if(!popped&&p.surface==='snow'&&p.s>f.s+f.on-lead){popped=true;p.crouch=1;pop(p,c);}if(popped&&p.surface==='air'){p.yaw=1.45;p.heading=0;}advance(p,c,1/120);on=p.rail===f;}}
+    assert.ok(on,f.name);
+  }
 });

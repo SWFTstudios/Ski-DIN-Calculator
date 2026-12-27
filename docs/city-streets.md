@@ -9,6 +9,7 @@ A made-up city district: one street down a hill, 544 m long, with eight spots. R
 ## Sizes
 
 - Steps are 15.2 cm high and 35.6 cm deep, a broad public stair of about 23 degrees. Steeper stairs threw the rider clean over the rail.
+- Ledges beside stairs are 36 cm high: higher ones can't be reached on Advanced, where nothing helps you on.
 - Handrails are 86 to 90 cm high. They start level on the upper landing and end just past the last step.
 - The Sixteen is 8 steps, a 4.5 m landing and 8 more, so its rail is a down-flat-down 13 m long.
 - Every spot has at least 30 m of clear street before it. A rider who just stands there arrives at about 23 to 30 km/h.
