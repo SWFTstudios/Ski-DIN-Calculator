@@ -652,7 +652,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   let ear=null;
   function crowdUp(){
     const dress=!match&&!solo&&!reel&&course.decor?.dress||null;if(match)return;
-    if(venue.of!==dress&&(dress||venue.of)){venue.clear();ear=null;if(dress){venue.street(dress,course,mountain.ground);ear=judge();}}
+    if(venue.of!==dress&&(dress||venue.of)){venue.clear();ear=null;if(dress){venue.street(dress,course,mountain.ground,device.phone||step<2?2:1);ear=judge();}}
     if(!ear)return;const fell=ear.falls, got=ear.watch(P);if(got)venue.cheer(Math.max(.4,roar(got.worth)));else if(ear.falls>fell)venue.cheer(.3);
   }
   function endMatch(){if(!match)return;match.rivals.forEach(r=>{r.b.racing=null;});match=null;venue.clear();bibUp(null);empty();}

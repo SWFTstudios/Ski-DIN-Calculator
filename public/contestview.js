@@ -8,7 +8,7 @@ const SEEN=170;
 const seeded=a=>()=>{a=a*16807%2147483647;return (a-1)/2147483646;};
 // Somebody far off, in one piece: legs, a jacket that takes the colour of whoever it is, and a head.
 function standIn(head){
-  const parts=head?[[new THREE.SphereGeometry(.128,7,5).scale(1,1.12,1).translate(0,1.58,0),[1,1,1]]]:[[new THREE.BoxGeometry(.3,.78,.2).translate(0,.4,0),[.16,.17,.2]],[new THREE.CylinderGeometry(.21,.25,.66,7).scale(1,1,.72).translate(0,1.1,0),[1,1,1]],[new THREE.BoxGeometry(.13,.5,.15).translate(.27,1.14,.03),[.9,.9,.9]],[new THREE.BoxGeometry(.13,.5,.15).translate(-.27,1.14,.03),[.9,.9,.9]]];
+  const parts=head?[[new THREE.SphereGeometry(.128,6,4).scale(1,1.12,1).translate(0,1.58,0),[1,1,1]]]:[[new THREE.BoxGeometry(.3,.78,.2).translate(0,.4,0),[.16,.17,.2]],[new THREE.CylinderGeometry(.21,.25,.66,6,1).scale(1,1,.72).translate(0,1.1,0),[1,1,1]],[new THREE.BoxGeometry(.13,.5,.15).translate(.27,1.14,.03),[.9,.9,.9]],[new THREE.BoxGeometry(.13,.5,.15).translate(-.27,1.14,.03),[.9,.9,.9]]];
   const pos=[],nor=[],col=[];for(const [g,c] of parts){const f=g.toNonIndexed(), p=f.attributes.position;pos.push(...p.array);nor.push(...f.attributes.normal.array);for(let i=0;i<p.count;i++)col.push(...c);g.dispose();}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));return g;
 }
@@ -59,8 +59,8 @@ export function makeContestView({scene}){
   function clear(){if(!group)return;group.removeFromParent();group.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&o.userData.own){o.geometry.dispose();if(o.userData.paint){o.material.map.dispose();o.material.dispose();}}});group=null;of=null;crowd=[];near=[];far=[];folk?.hide();heat.rest(0);}
   return {
     clear, get on(){return !!group;}, get size(){return crowd.length;},
-    // A street that always has people along it: `dress` is what urban.js made for it.
-    get of(){return of;},street(dress,course,ground){clear();group=new THREE.Group();gather(dress.people,course,ground);heat.rest(.22);scene.add(group);of=dress;},
+    // A street that always has people along it: `dress` is what urban.js made for it, and on a small device every second one comes.
+    get of(){return of;},street(dress,course,ground,every=1){clear();group=new THREE.Group();gather(every>1?dress.people.filter((_,i)=>i%every===0):dress.people,course,ground);heat.rest(.22);scene.add(group);of=dress;},
     // Something happened in front of them. `v` is how good it was, 0 to 1.
     cheer(v){heat.hit(v);},
     /* Once a picture. `eye` is the camera, `riders` who they are watching as {s,x}, `room` how many of them this device can draw properly. */
@@ -70,7 +70,7 @@ export function makeContestView({scene}){
         picked=.35;for(const p of crowd)p.far=Math.hypot(p.X-eye.x,p.Y+1-eye.y,p.s-eye.z);
         const list=crowd.filter(p=>p.far<SEEN).sort((a,b)=>a.far-b.far).slice(0,Math.min(room,MOST)), was=new Set(near), now=new Set(list);
         for(const p of near)if(!now.has(p))stand(p,true);for(const p of list)if(!was.has(p))stand(p,false);
-        near=list;for(const c of far)c.dolls.visible=c.tops.visible=c.from<eye.z+240&&c.from+LONG>eye.z-240;
+        near=list;for(const c of far)c.dolls.visible=c.tops.visible=c.from<eye.z+190&&c.from+LONG>eye.z-190;
       }
       folk.start();
       for(const p of near){
