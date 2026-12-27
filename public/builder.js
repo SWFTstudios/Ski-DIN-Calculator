@@ -103,7 +103,7 @@ export function makeBuilder(app){
       <p id="bdNote" role="status">${esc(note||(picked?'Drag it to move it.':park.items.length?'Tap a piece to change it. Drag the snow to move along.':'Pick a piece below to put it on the hill.'))}</p>
       <footer>${crew?crewPage():picked?`<div class="bdPicked"><div><b>${esc(nameOf(picked))}</b><span>${esc(about(picked))}</span></div>
         <div class="bdDo">${p.sizes.length>1?button('less','Smaller',picked.size?'':'disabled')+button('more','Bigger',picked.size<p.sizes.length-1?'':'disabled'):''}${p.paint===undefined?'':button('paint',`<i style="--c:${COLOURS[picked.paint][1]}"></i>Color`,`aria-label="Change the color, now ${COLOURS[picked.paint][0]}"`)}${p.alone?'':button('copy','Copy')}${button('try','Ride it')}${button('remove','Remove')}${button('back','Done')}</div></div>`
-        :`${left()}<div class="bdGroups" role="group" aria-label="Kinds of pieces">${GROUPS.map(g=>button('group',g,`data-v="${g}" aria-pressed="${g===group}"`)).join('')}</div>
+        :`${left()}<div class="bdGroups" role="group" aria-label="Kinds of pieces">${(HILLS[park.hill].street?['Street',...GROUPS.filter(g=>g!=='Street')]:GROUPS).map(g=>button('group',g,`data-v="${g}" aria-pressed="${g===group}"`)).join('')}</div>
         <div class="bdCards">${PIECES.filter(p=>p.group===group).map(p=>button('add',icon(p)+`<span>${esc(p.name)}</span>`,`data-v="${p.id}"`)).join('')}</div>`}</footer>`;
     const cards=el.querySelector('.bdCards');if(cards)cards.scrollLeft=scrolled;walk();lesson?.update();
     el.style.setProperty('--foot',el.querySelector('footer').offsetHeight+'px');
