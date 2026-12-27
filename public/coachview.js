@@ -51,7 +51,7 @@ export function weight(r,t){
     if(new_&&g('footL')+g('footR')>.05)left=clamp(g('footL')/(g('footL')+g('footR')));
     side=clamp(-g('edge')*across,-1,1);
   }
-  return {air,steel,board,left,right:1-left,fore,side,size:air?0:clamp(g('load',1),.2,3.6),turned:wrap(g('yaw')-(steel?0:g('turn'))),twist:g('shoulders'),neck:g('neck'),pedal:steel?clamp(g('pedal'),-1,1):0,goofy:!!w.goofy};
+  return {air,steel,board,left,right:1-left,fore,side,size:air?0:clamp(g('load',1),.2,3.6),turned:wrap(g('yaw')-g('turn')),twist:g('shoulders'),neck:g('neck'),pedal:steel?clamp(g('pedal'),-1,1):0,goofy:!!w.goofy};
 }
 export function weightWords(w){
   if(w.air)return 'In the air: no weight on your feet.';
