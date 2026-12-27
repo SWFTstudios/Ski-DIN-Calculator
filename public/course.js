@@ -71,6 +71,13 @@ function rail(f){
     },
     // Groom the approach flush to the steel. A short snow apron falls away underneath it.
     shape:d=>{if(f.bare)return 0;const lift=f.ramp?top(on):P[0][1]-.03;return d<=0?0:f.ramp?lift*ease(d/lip)*(1-ease((d-lip)/1.1)):d>lip?0:lift*(d/lip)**1.35;}});
+  // `curve` lists how it bends on the way down, [metres, degrees it turns to the left over them]. `side` is how far left of straight it then is, `slant` which way it points.
+  if(f.curve){
+    const STEP=.25, n=Math.ceil(long/STEP), way=u=>{let a=0;for(const [m,by] of f.curve){if(u<=m)return (a+by*Math.max(0,u)/m)*rad;u-=m;a+=by;}return a*rad;}, X=[0];
+    for(let i=1;i<=n+1;i++)X[i]=X[i-1]+Math.tan(way((i-.5)*STEP))*STEP;
+    f.slant=d=>way(clamp(d-on,0,long));f.side=d=>{const q=clamp(d-on,0,long)/STEP, i=q|0;return X[i]+(X[i+1]-X[i])*(q-i);};
+    f.sweep=Math.max(...X.map(Math.abs));
+  }
   return f;
 }
 /* A slalom of banked turns for learners: an S-shaped channel with a soft wall of snow on the outside of every bend. */
@@ -203,7 +210,7 @@ function join(run){
   const width=[], roughness=[], features=[], powder=[];
   for(const [i,leg] of run.legs.entries()){
     const own=TRAIL[leg.id], land=LAND.get(leg.id), last=i===run.legs.length-1, by=leg.s-leg.at, to=last?own.length:run.legs[i+1].s-by;
-    const from=i?leg.at:-60, first=i?leg.at+SETTLE:0, open=leg.turn?leg.at+OPEN:0, stop=last?own.length:to-MEET, {features:mine=[],powder:deep=[],width:wide}={...land,...own};
+    const from=i?leg.at:-60, first=i?leg.at+SETTLE:0, open=leg.turn?leg.at+OPEN:0, stop=last?own.length:to-MEET, {features:mine=[],powder:deep=[],width:wide}={...land,features:vary(land.features,leg.id),...own};
     width.push(...part(wide,from,to-(last?0:MEET),by));roughness.push([from+by,own.roughness],[stop+by,own.roughness]);
     const skip=run.skip||SKIP[run.id]||[];
     for(let f of [...mine,...wild(leg.id)]){
@@ -229,7 +236,7 @@ export function makeCourse(way){
   if(typeof run.land!=='string')return course(run);
   const land=LAND.get(run.land);if(!land)throw new Error(run.land+' is not loaded');
   if(run.open)return openCourse(run,land,{survey,jump,bump:snow,rail});
-  return Object.assign(course({features:[...land.features||[],...wild(run.land)],powder:land.powder,width:land.width,...run,land}),{id:run.land});
+  return Object.assign(course({features:[...vary(land.features,run.land)||[],...wild(run.land)],powder:land.powder,width:land.width,...run,land}),{id:run.land});
 }
 const lerp=(t,s)=>{let i=1,j=t.length-1;while(i<j){const m=(i+j)>>1;if(s>t[m][0])i=m+1;else j=m;}const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
 function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],groves=[],walls=[],length=400,finish=length+1e6}){
@@ -257,7 +264,7 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
     const c=centre(s), k=plaza(s), y0=real.at(s,c,x), y=k?y0+(real.at(s,c,0)-y0)*k*.94:y0;let sum=0, all=0;
     for(const f of list){
       if(f.s-24>s)break;
-      const a=ease(Math.min((s-f.s+24)/20,(f.s+f.end+20-s)/20)), b=a&&1-ease((Math.abs(x-f.x)-(f.width||f.w)/2-1)/6);
+      const a=ease(Math.min((s-f.s+24)/20,(f.s+f.end+20-s)/20)), b=a&&1-ease((Math.abs(x-f.x)-(f.width||f.w)/2-(f.sweep||0)-1)/6);
       if(b>0){sum+=a*b*(real.at(s,c,f.x)-y);all+=a*b;}
     }
     return y+sum/Math.max(1,all);
@@ -282,7 +289,7 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
     if(s>finish)soft*=1-plaza(s)*(1-ease((Math.abs(x)-58)/12)); // groomed and walked flat between the buildings
     if(soft>0)for(const f of list){
       if(f.s-30>s)break;if(f.wild)continue; // nobody grooms around that one
-      if(s<f.s+f.end+12)soft*=1-ease(Math.min((s-f.s+30)/10,(f.s+f.end+12-s)/10))*(1-ease((Math.abs(x-f.x)-(f.width||f.w)/2-.8)/2));
+      if(s<f.s+f.end+12)soft*=1-ease(Math.min((s-f.s+30)/10,(f.s+f.end+12-s)/10))*(1-ease((Math.abs(x-f.x)-(f.width||f.w)/2-(f.sweep||0)-.8)/2));
     }
     return soft;
   };
@@ -323,14 +330,41 @@ const jam=(name,s,x,long,rise,more)=>bar(name,s,x,'#e8452b',[[0,.04],[long*.35,r
 const BARK='#6f4a30', wooden={tube:true,log:true,jib:true};
 const log=(name,s,x,long,more)=>bar(name,s,x,BARK,[['down',long]],{w:.42,h:.5,...wooden,...more});
 const stump=(name,s,x,h=.55)=>bar(name,s,x,BARK,[[0,h],[.5,h]],{w:.5,bare:true,bonk:true,...wooden});
-export const JIBS={ledge,gap,jam,log,stump};
+/* Steel in more shapes. Catalogues list all of these (straight, down-flat-down, flat-down, wave, S, curved, rainbow, banana) but publish few sizes,
+   so lengths follow the ones they do give: 3 to 24 m, thin rails 6 cm across, tubes from 22 cm up, and angle pieces of 15 and 25 degrees.
+   `side` is 1 for left, -1 for right. */
+const barrel=(name,s,x,long,w,more)=>bar(name,s,x,'#51657f',[['down',long]],{w,tube:true,h:Math.round(100*Math.max(.45,w*.62+.1))/100,...more}); // a fat one sits a third of the way down in the snow
+const kinks=(a,b,c=a)=>[['down',a],['flat',b],['down',c]];
+export const CURVES={
+  c:(long,side=1,by=22)=>[[long*.15,0],[long*.85,side*by]],
+  s:(long,side=1,by=20)=>[[long*.06,0],[long*.44,side*by],[long*.44,-side*by],[long*.06,0]],
+  elbow:(long,side=1,by=15)=>[[long*.45,0],[1.4,side*by],[long*.55-1.4,0]]
+};
+const sag=(long,dip,h=.95)=>bow(long,-dip,h), wave=(long,n,rise=.24,h=.45)=>Array.from({length:n*10+1},(_,i)=>[long*i/(n*10),h+rise*(1-Math.cos(2*Math.PI*i/10))/2]);
+export const JIBS={ledge,gap,jam,log,stump,barrel,kinks,sag,wave,bow};
+/* The crews of the resorts we measured all got the same few rails from tools/features.mjs. Here each place gets its own thickness, length or bend instead,
+   the same for everyone and never longer than there is room for. Parks laid out by hand stay as they are. */
+const THICK=[[.22,'Skinny tube'],[.3,'Skinny tube'],[.4,'Long tube'],[.6,'Barrel'],[.9,'Fat barrel'],[1.2,'Giant barrel']];
+const KINKS=[[2.5,2,2.5],[3,4.5,3],[4.5,3.5,4.5],[3.5,2.5,5],[5.5,4.5,5.5]], FLATS=['','short','long','s','c','elbow','rainbow'];
+function vary(list,id){
+  if(!list||LAID[id])return list;const seed=[...id].reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0)|0,11);
+  return list.map(f=>{
+    if(f.kind!=='rail'||!['Long tube','Down-flat-down','Flat rail'].includes(f.name))return f;
+    const pick=a=>a[Math.floor(roll(seed,Math.round(f.s),Math.round(f.x)+40)*a.length)%a.length], next=Math.min(1e9,...list.filter(o=>o.s>f.s+3).map(o=>o.s)), room=next-f.s>58, inward=-Math.sign(f.x)||1;
+    if(f.name==='Long tube'){const [w,name]=pick(THICK), long=[9,12,16][Math.floor(roll(seed,Math.round(f.s),7)*3)];return {...barrel(name,f.s,f.x,long,w),colour:f.colour};}
+    if(f.name==='Down-flat-down'){const k=pick(room?KINKS:KINKS.slice(0,4));return {...f,parts:kinks(...k)};}
+    const kind=pick(FLATS), as=(name,more)=>({...f,name,...more});
+    return kind==='short'?as('Short rail',{parts:[['down',6]]}):kind==='long'&&room?as('Long rail',{parts:[['down',15]]}):kind==='s'?as('S-rail',{curve:CURVES.s(10,inward)}):kind==='c'?as('C-rail',{curve:CURVES.c(10,inward)})
+      :kind==='elbow'?as('Elbow rail',{curve:CURVES.elbow(10,inward)}):kind==='rainbow'?as('Rainbow rail',{parts:undefined,path:bow(9,.7)}):f;
+  });
+}
 /* Trees that stand inside a run. `groves` lists where: [from s, to s, from x, to x, metres apart]. They stay clear of everything you can ride,
    and of the way up to it. The same ones for everyone. */
 function plant(groves,list,rocks=[]){
   const BIN=8, bins=new Map(), trees=[];
   groves.forEach(([a,b,l,r,gap],n)=>{for(let i=0;i<(b-a)/gap;i++)for(let j=0;j<(r-l)/gap;j++){
     const s=a+(i+.5+(roll(i,j,n*9+1)-.5)*.6)*gap, x=l+(j+.5+(roll(i,j,n*9+2)-.5)*.6)*gap;
-    if(roll(i,j,n*9+3)>.86||list.some(f=>s>f.s-16&&s<f.s+f.end+13&&Math.abs(x-f.x)<(f.width||f.w)/2+1.9))continue;
+    if(roll(i,j,n*9+3)>.86||list.some(f=>s>f.s-16&&s<f.s+f.end+13&&Math.abs(x-f.x)<(f.width||f.w)/2+(f.sweep||0)+1.9))continue;
     const t={s,x,k:.8+.7*roll(i,j,n*9+4),a:3*roll(i,j,n*9+5),r:.3}, k=Math.floor(s/BIN);trees.push(t);if(bins.has(k))bins.get(k).push(t);else bins.set(k,[t]);
   }});
   for(const t of rocks){const k=Math.floor(t.s/BIN);if(bins.has(k))bins.get(k).push(t);else bins.set(k,[t]);}
@@ -426,6 +460,33 @@ export const JIBLINE={
   decor:{title:'THE JIB LINE',lodge:'BASE LODGE',
     signs:[[22,13,'THE JIB LINE','870 m · hop, slide, bonk','#e07a12'],[44,16,'LEDGES','Ride beside one. Hop on, hop off','#1b46d1'],[136,16,'GAPS','Pop off the lip, land on steel','#1c2433'],[234,17,'SNOW SHAPES','Bumps and a dragon’s back','#1f7a43'],[372,17,'GAPS AGAIN','A little further','#1c2433'],[500,17,'TREE JIBS','Orange tape marks each one','#e07a12'],[826,19,'TO THE LODGE','Slow zone ahead','#1f7a43']],
     guns:[60,230,410],nets:[]}
+};
+
+/* ---------- The Steel Yard: every shape of rail and barrel ----------
+   Rows from thin to fat, from short to long and from straight to bent, so you can feel what each one changes. All ours. */
+const IN_RED='#e8452b', IN_BLUE='#1b7fd1', IN_GOLD='#f2b21d', IN_GREEN='#23a36b', IN_PINK='#d53b7a';
+export const STEELYARD={
+  name:'The Steel Yard · rails and barrels',
+  credit:'A made-up park with rails and barrels in every length, thickness and bend.',
+  length:830,finish:740,roughness:.3,ramp:8,
+  grade:[[-60,3],[4,6],[30,9.5],[690,9.5],[720,6],[750,2],[830,0]],
+  width:[[0,32],[50,44],[700,44],[740,50],[830,64]],
+  powder:[[648,738,9,25,1],[648,738,-25,-9,1]],
+  features:[
+    barrel('Skinny tube',66,-14,8,.22),barrel('Tube',66,-7,8,.4),barrel('Barrel',66,0,8,.6,{colour:IN_BLUE}),barrel('Fat barrel',66,7,8,.9,{colour:IN_GOLD}),barrel('Giant barrel',66,14,8,1.2,{colour:IN_RED}),
+    barrel('Long skinny tube',118,-10,16,.3),barrel('Long barrel',118,0,16,.6,{colour:IN_BLUE}),barrel('Long giant barrel',118,10,16,1.2,{colour:IN_GREEN}),
+    bar('Short down-flat-down',178,-12,IN_PINK,kinks(2.5,2)),bar('Down-flat-down',178,-4,IN_PINK,kinks(4,3.5)),bar('Long flat-down',178,4,IN_GOLD,kinks(3.5,7)),bar('Big down-flat-down',178,12,IN_RED,kinks(6.5,5)),
+    bar('C-rail right',246,7,IN_BLUE,[['down',11]],{curve:CURVES.c(11,-1)}),bar('S-rail',246,0,IN_GREEN,[['down',12]],{curve:CURVES.s(12)}),bar('C-rail left',246,-7,IN_BLUE,[['down',11]],{curve:CURVES.c(11,1)}),
+    bar('Small elbow',300,-8,IN_GOLD,[['down',8]],{curve:CURVES.elbow(8,1)}),bar('Big elbow',300,8,IN_GOLD,[['down',12]],{curve:CURVES.elbow(12,-1,25)}),bar('Long S-rail',300,0,IN_PINK,[['down',18]],{curve:CURVES.s(18,-1)}),
+    bar('Rainbow rail',362,-10,IN_PINK,bow(9,.75)),bar('Banana rail',362,-3,IN_GOLD,sag(9,.4)),bar('Wave rail',362,4,IN_BLUE,wave(14,2)),bar('Flat-down rail',362,11,IN_RED,[['flat',4],['down',7]],{h:.4}),
+    bar('Four kinks',424,-9,IN_RED,[['down',3.5],['flat',3],['down',3.5],['flat',3],['down',3.5],['flat',3],['down',3.5]]),bar('Giant down-flat-down',424,0,IN_PINK,kinks(8.5,7)),bar('Long wave rail',424,9,IN_BLUE,wave(21,3)),
+    ...gap('Gap to barrel',492,-8,IN_BLUE,[['down',9]],{w:.6,tube:true}),jam('Barrel jam',496,0,7,1.05,{w:.6,tube:true,colour:IN_GOLD}),...gap('Gap to rail',492,8,IN_RED,[['down',11]]),
+    bar('Barrel rainbow',548,-8,IN_GREEN,bow(10,.7,.65),{w:.6,tube:true}),bar('Barrel down-flat-down',548,0,IN_BLUE,kinks(4,3.5),{w:.6,tube:true,h:.6}),bar('Barrel S',548,8,IN_PINK,[['down',12]],{w:.6,tube:true,h:.6,curve:CURVES.s(12,-1)}),
+    barrel('Last long barrel',610,-6,22,.4),bar('Last long rail',610,6,IN_RED,[['down',24]])
+  ],
+  decor:{title:'THE STEEL YARD',lodge:'BASE LODGE',
+    signs:[[24,16,'THE STEEL YARD','740 m · rails and barrels','#1c2433'],[50,19,'THIN TO FAT','Barrels from 22 cm to 1.2 m','#1b46d1'],[164,19,'KINKS','From 7 m to 18 m','#e07a12'],[232,19,'BENDS','Lean into the curve','#1f7a43'],[348,19,'WAVES','Rainbow, banana, wave','#1b46d1'],[410,19,'THE LONG ONES','Speed, then balance','#1c2433'],[480,19,'BARREL JIBS','Gap, jam, slide','#e07a12'],[704,20,'TO THE LODGE','Slow zone ahead','#1f7a43']],
+    guns:[60,300,540],nets:[]}
 };
 
 /* ---------- STEEZ! Academy: a wide, gentle nursery slope ----------
@@ -737,7 +798,7 @@ const ROAM={copper:'coppandysencore',buttermilk:'bttrridgetrail',bigbear:'bigbsu
 const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);return [r.prefix+'roam',{name:r.name+' · Free roam',land:r.prefix+'roam',open:true,start,length:r.size[1],finish:r.size[1]+1e3,
   credit:`Real ground at true height, distance and steepness: ${GROUND[r.ground]} Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own. Not made by or with the resort.`,
   decor:{see:950,title:r.name.toUpperCase(),lodge:r.name.toUpperCase(),signs:[],guns:[],nets:[]}}];};
-export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,foundry:CITY,needle:NEEDLE,academy:ACADEMY,superpipe:SUPERPIPE,knuckle:KNUCKLE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
+export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,steelyard:STEELYARD,foundry:CITY,needle:NEEDLE,academy:ACADEMY,superpipe:SUPERPIPE,knuckle:KNUCKLE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
 
 /* What you ride: from the top of the trail you pick, on through every trail below it, to the one finish at the foot of the mountain. */
 const LAST=new Map([...SLOPES,...TRAILS,...RESORTS.flatMap(r=>r.trails)].map(t=>[t[0],t]));
