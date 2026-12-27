@@ -64,7 +64,8 @@ export function blend(p,a,b,u,course){
 export const far=(a,b)=>Math.abs(b[AT.s]-a[AT.s])>4+45*Math.max(0,b[0]-a[0])||Math.abs(b[AT.x]-a[AT.x])>4+30*Math.max(0,b[0]-a[0]);
 /* Moves arrive unevenly, so a friend is drawn a moment in the past: just enough that the next move is nearly always here already.
    `offset` is their clock against ours on the quickest message so far, `late` how far behind that the slow ones run. */
-export function makeInbox(){
+// `gap` is how far apart the moves are sent, in seconds.
+export function makeInbox(gap=1/15){
   let q=[], offset=null, late=.03, behind=null, heard=-99;
   return {
     add(a,now){
@@ -77,7 +78,7 @@ export function makeInbox(){
     // Puts them in `p` as they were a moment ago. False when there is nobody to draw.
     play(p,now,course,dt=0){
       if(!q.length||now-heard>4)return false;
-      const want=Math.min(.45,.08+late*1.2);
+      const want=Math.min(.38+gap,gap+.013+late*1.2);
       behind=behind===null?want:behind+Math.max(-dt*.1,Math.min(dt*.25,want-behind)); // slide, so nobody visibly jumps
       const t=now-offset-behind;
       while(q.length>2&&q[1][0]<=t)q.shift();
