@@ -33,6 +33,8 @@ const CELL = (() => {
   function carry(p, c) {
     const [x, y, z] = way(c.shot, c.hand, p.board && !p.foot, p.goofy ? -1 : 1);
     Object.assign(p, { pole: 1, cell: c.model, poleHold: c.shot, poleHand: c.hand, poleTo: c.hand, poleLen: SHOTS[c.shot].reach, poleX: x, poleY: y, poleZ: z });
+    // In a selfie you look into the lens, whichever way you ride. The phone is held out from the shoulder, so from the head it is further round than the arm.
+    if (c.shot === 'selfie') p.neck = Math.atan2(c.hand * .2 + .56 * x, .56 * z);
     const holds = {}; for (const id in p.holds) { const to = POLE.free(p, id); holds[to] = Math.max(holds[to] || 0, p.holds[id]); } p.holds = holds;
   }
   return { MODELS, SHOTS, clean, way, tidy, view, carry };
