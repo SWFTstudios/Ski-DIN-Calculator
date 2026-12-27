@@ -119,7 +119,9 @@ export function makeRideUp(o){
         if(show.fresh){r.moved=null;r.rest?.();}
       });show.fresh=false;
     },
-    camera:tall=>show.plan.camera(show.t,tall),gust:()=>0,loud:()=>null
+    camera:tall=>show.plan.camera(show.t,tall),gust:()=>0,loud:()=>null,
+    // What you hear of your own ride (sound.js): the bar, the cabin's doors, and the snow under you once you glide.
+    seat(){const {plan,t,line,mine}=show, k=plan.shot(t), off=plan.rider(mine%SEATS,t);return {cabin:line.cabin,inside:line.cabin&&k==='back',bar:line.cabin?0:plan.bar(t),open:line.cabin&&k==='off',slide:off?off.stood:0};}
   };
 }
 const UP={x:0,y:1,z:0}, RIGHT={x:1,y:0,z:0};
