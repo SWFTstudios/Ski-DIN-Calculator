@@ -58,7 +58,11 @@ test('First person: a tumble never puts your own body in front of your eyes',()=
     const c=hill(8),p=rider(c,{v:11,board}),r=makeRider({sport:board?'board':'ski'}),cam=new T.PerspectiveCamera(80,1.7,.05,900),mem=eyes(),look=makeLook();fall(p,11,9,1);
     for(let i=0;i<60*8&&p.tumble>0;i++){advance(p,c,1/60,board);animateRide(p,r,c);firstPerson(cam,r,p,c,look,mem,1/60);r.root.updateWorldMatrix(true,true);
       assert.ok(cam.position.toArray().every(Number.isFinite)&&cam.position.y>c.height(p.s,p.x)+.2);
-const j=r.joints(),o=over(p);if(o&&Math.sin(o/2)**2>.35)for(const at of [j.neck,...j.knees,...j.feet,...j.hips])assert.ok(r.body.localToWorld(new T.Vector3().copy(at)).applyMatrix4(cam.matrixWorldInverse).z>0,`body in view at ${p.tumble.toFixed(2)}`);}
+const j=r.joints(),o=over(p);if(o&&Math.sin(o/2)**2>.35)for(const at of [j.neck,...j.knees,...j.feet,...j.hips])assert.ok(r.body.localToWorld(new T.Vector3().copy(at)).applyMatrix4(cam.matrixWorldInverse).z>0,`body in view at ${p.tumble.toFixed(2)}`);
+      // Getting up as well: with your hips ahead of your eyes, you would look down your own collar.
+      if(p.tumble>0){const look=new T.Vector3(0,0,-1).applyQuaternion(cam.quaternion).setY(0).normalize(),far=Math.max(...j.hips.map(at=>r.body.localToWorld(new T.Vector3().copy(at)).sub(cam.position).dot(look)));
+        assert.ok(far<0,`hips ${far.toFixed(2)} m ahead at ${p.tumble.toFixed(2)}, rise ${p.rise.toFixed(2)}`);}
+    }
     assert.equal(p.tumble,0);
   }
 });

@@ -130,6 +130,7 @@ export function makeHand(){
       if(dt>0){speed=ease(speed,p.v,4,dt);float=ease(float,air?1:0,5,dt);}
       if(was&&!air&&!p.foot)hits.push([t+far,clamp(p.impact,.2,1)]);
       else if(!was&&air&&p.v>3)hits.push([t+far*.6,-.22]); // their own pop
+      const thuds=Math.round(p.thuds||0);if(p.tumble>0&&thuds>(last?.thuds??thuds))hits.push([t+.02,.7*(p.thud||0)]); // the ground shakes a little when you slam
       was=air;hits=hits.filter(([at])=>t<at+1.1);
       cam.getWorldDirection(nose);
       const yaw=Math.atan2(nose.x,nose.z), tilt=Math.asin(clamp(nose.y,-1,1));
@@ -143,7 +144,7 @@ export function makeHand(){
           last.ve+=(-last.e*w*w+1.2*w*(last.re-last.ve))*s;last.e=clamp(last.e+(last.ve-re)*s,-.055,.055);}
         last.yaw=yaw;last.tilt=tilt;
       }
-      last.t=t;
+      last.t=t;last.thuds=thuds;
       const lag=loose*(p.foot?.4:1), go=.3+.7*clamp(speed/16,0,1), on=1-float, m=1.5*much*(p.foot?.6:1);
       let knock=0, drop=0;
       for(const [at,k] of hits){const s=t-at;if(s>0){knock+=k*Math.exp(-6.5*s)*Math.sin(19*s);drop+=k*Math.exp(-6*s)*Math.sin(10*s);}}
@@ -221,6 +222,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   const air=p.surface==='air'&&!p.slip, bend=course.turned(p.s);
   mem.t+=dt;if(mem.hit)mem.hit.s+=dt;
   if(mem.air&&!air)mem.hit={s:.001,k:clamp(p.impact,.15,1)};
+  {const n=Math.round(p.thuds||0);if(p.tumble>0&&n>(mem.thuds??n))mem.hit={s:.001,k:clamp(.25+.75*(p.thud||0),0,1)};mem.thuds=n;}
   mem.air=air;
   // A tall phone picture is narrow, so the eyes go on past the nose until the hill comes into it.
   const wide=Math.atan(Math.tan(cam.fov*Math.PI/360)*cam.aspect), more=clamp(Math.PI-REACH-.7*wide,0,.45), short=p.head&&!p.foot?p.head.goal-p.neck:0;
@@ -257,9 +259,10 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   if(p.tumble>0||p.seat>0){
     const o=rolled(p);if(!steady&&o){cam.rotateX(-.55*Math.sin(o));cam.rotateZ(.4*p.fallSide*Math.sin(o*.5)**2);}
     // Upside down, your chest and legs hang where you are looking, so the eyes go out in front of whatever part is foremost.
-    if(o){const J=r.joints();axis.set(0,0,-1).applyQuaternion(cam.quaternion).setY(0).normalize();let far=0;
-      for(const list of [J.shoulders,J.hips,J.knees,J.feet,J.elbows,J.hands])for(const at of list)far=Math.max(far,to.copy(at).applyMatrix4(r.body.matrixWorld).sub(cam.position).dot(axis));
-      cam.position.addScaledVector(axis,(far+.16*r.H)*T.MathUtils.smoothstep(Math.sin(o*.5)**2,0,.35));}
+    // The same while you get up with your back to the way you look: with your hips ahead of your eyes you would see down your own collar.
+    {const J=r.joints(), ahead=at=>to.copy(at).applyMatrix4(r.body.matrixWorld).sub(cam.position).dot(axis);axis.set(0,0,-1).applyQuaternion(cam.quaternion).setY(0).normalize();
+      const past=p.tumble>0?T.MathUtils.smoothstep(Math.max(...J.hips.map(ahead))/r.H,-.14,-.02):0, by=Math.max(past,o?T.MathUtils.smoothstep(Math.sin(o*.5)**2,0,.35):0);
+      if(by>0){let far=0;for(const list of [J.shoulders,J.hips,J.knees,J.feet,J.elbows,J.hands])for(const at of list)far=Math.max(far,ahead(at));cam.position.addScaledVector(axis,(far+.16*r.H)*by);}}
     cam.position.y=Math.max(cam.position.y,course.height(p.s,p.x)+(course.snow(p.s,p.x)>.5?.44:.22));
   }
   if(much>0){
@@ -267,6 +270,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
     cam.rotateZ(clamp(p.runners[0].y-p.runners[1].y,-.02,.02)*.19*much);
     shake(cam,{much,t:mem.t,buzz:air||p.foot?0:p.buzz,hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
   }
+  if(p.tumble>0)cam.position.y=Math.max(cam.position.y,course.height(p.s,p.x)+.22); // a slam never knocks your eyes under the snow
   cam.updateMatrixWorld();
 }
 
