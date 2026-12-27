@@ -127,10 +127,10 @@ export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false})
     show.to(t);const goggles=skin==='goggles', w=canvas.clientWidth, h=canvas.clientHeight, aim=spotOf(show,lookAt(c,t));cam.aspect=w/h;
     const old=[gl.toneMapping,gl.toneMappingExposure,gl.shadowMap.enabled];gl.toneMapping=THREE.ACESFilmicToneMapping;gl.toneMappingExposure=1.15;gl.shadowMap.enabled=true;
     marks||=makeMarks();marks.group.visible=!goggles;
-    if(goggles){if(cut)seen=newEyes();const edge=throughGoggles(show,seen,cut?.5:Math.max(0,t-before),calm);(lens||=makeLens(gl))(scene,cam,0,[],dt,cut,{o:show.look,me:show.r,every:1,moving:playing,wet:null},null,null,0,edge);placeEye($('tEye'),cam,aim,lookAt(c,t).target,w,h,.33);}
+    if(goggles){if(cut)seen=newEyes();const edge=throughGoggles(show,seen,cut?.5:Math.max(0,t-before),calm);(lens||=makeLens(gl))(scene,cam,0,[],dt,cut,{o:show.look,me:show.r,every:1,moving:playing,wet:null},null,null,0,edge);placeEye($('tEye'),cam,aim,lookAt(c,t).target,w,h,wordy?.33:(endH+70)/h-.06,Math.min(.72,1-2*((w>=700?48:112)+26)/h));}
     else{
       fromOutside(show);$('tEye').hidden=true;place(w,h,dt);
-      marks.update(show,aim,soles(weightAt(c,t),tilts(show)),cam,room);gl.render(scene,cam);tags(lookAt(c,t).target);
+      marks.update(show,aim,soles(weightAt(c,t),tilts(show)),cam,near>.3?false:room);gl.render(scene,cam);tags(lookAt(c,t).target);
     }
     $('tTags').hidden=goggles||wordy;[gl.toneMapping,gl.toneMappingExposure,gl.shadowMap.enabled]=old;cut=false;
     if(document.activeElement!==time||playing)time.value=1000*t/c.end;
