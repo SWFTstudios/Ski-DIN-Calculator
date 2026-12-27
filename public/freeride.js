@@ -70,7 +70,7 @@ export function spawn(course,s=0,x=0){
     pivotTurn:0,pivotRate:0,railFlight:null,float:false,drop:0,dropV:0,pedal:0,pedalV:0,shoulders:0,...FRESH,...SAVE,kick:0,steeled:0,stand:0,footL:.5,footR:.5,ball:0,setting:false,swap:null,...STEEL,buzz:0,ripple:0,shock:0,
     soft:0,sink:0,sinkV:0,stopping:'',slash:0,plow:0,slashSide:1,check:0,pullTime:0,pullMost:0,
     touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
-    skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,railSupport:0,
+    skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,laid:0,railSupport:0,
     runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
     startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,sideTime:0,oneSki:0,tapped:-1,crossing:0,leg:Math.max(0,(course?.legs||[]).findLastIndex(l=>l.s<=s)),buffer:0,cue:'',
     own:false,behind:0, // own: a person is steering, so nothing else may. behind: which way their camera looks, measured from the trail
@@ -1466,6 +1466,7 @@ function tick(p,course,dt,board,poles){
     p.rate=follow(p.rate,want,p.loose?3.5:8-4*soft,dt);p.turn+=p.rate*dt;
     const force=p.v*(p.rate+p.swing+(mine?0:course.curve(p.s)*p.v)); // sideways push of the turn, and of the bend for a robot that is carried round it
     p.edge=follow(p.edge,clamp(Math.atan(force/G)/LEAN,-1,1),11,dt);
+    p.laid=follow(p.laid,mine?clamp((Math.abs(p.move)-.88)/.1,0,1)*clamp((Math.abs(p.edge)-.86)/.12,0,1)*Math.max(0,Math.sign(p.move*p.edge)):0,4.5,dt); // the stick held all the way over: laid right out, a hand on the snow
     const g=p.grade,c=1/Math.hypot(1,g);
     if(!board){const k=strain.turn(p.load,p.edge), f=letGo(p,[k*(1+.15*p.edge),k*(1-.15*p.edge)]);if(f){const how=motionOf(p,course);shed(p,course,f,how);p.stats.falls++;p.chain=[];p.bank=0;announce(p,popped(f));fall(p,Math.max(9,p.v),0,f===1?1:-1,course,how);down_(p,course);return;}}
     // Skating and poling get you going, then gravity does the work.
@@ -1781,7 +1782,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   if(board&&across>.05&&!air){const k=across*clamp((p.v-4)/6,0,1);pose.crouch+=.16*k;pose.arms+=.25*k;pose.flare=Math.max(pose.flare||0,.5*k);}
   /* Laid right over in a turn, you sink low and one hand trails on the snow. */
   if(!air&&!rail&&!p.pipe&&!sticks&&!p.tumble){
-    const k=ease_((Math.abs(p.edge)-.86)/.12)*clamp((p.v-5)/4,0,1)*(1-across)*(1-clamp(Math.abs(p.press)*3,0,1))*(1-p.crouch)*(board?1:clamp(Math.cos(p.yaw)*2,0,1)); // on skis not in switch, where you look back over that shoulder
+    const k=ease_(p.laid*1.05)*clamp((p.v-5)/4,0,1)*(1-across)*(1-clamp(Math.abs(p.press)*3,0,1))*(1-p.crouch)*(board?1:clamp(Math.cos(p.yaw)*2,0,1)); // on skis not in switch, where you look back over that shoulder
     if(k>.001){const low=(p.edge>0)===board?1:0, hand=board?p.edge*side<0?HAND_DOWN.toe:HAND_DOWN.heel:HAND_DOWN.ski;pose.drag=[0,1].map(i=>i===low?{...hand,w:k}:null);pose.crouch+=(board?.2:.34)*k;}
   }
   if(!air&&course){
