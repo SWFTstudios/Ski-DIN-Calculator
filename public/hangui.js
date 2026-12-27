@@ -2,8 +2,8 @@
 import {LINES} from './smalltalk.js';
 import {GESTURES} from './hangout.js';
 import * as WALLET from './wallet.js';
-export function makeHangUI({world,online,about,lift,shop,shelf,clear,card,purse}){
-  const H=()=>world()?.hang;H().about=about;H().lift=lift;H().shop=shop;H().shelf=shelf;
+export function makeHangUI({world,online,about,lift,rest,shop,shelf,clear,card,purse}){
+  const H=()=>world()?.hang;H().about=about;H().lift=lift;H().shop=shop;H().shelf=shelf;H().bunk=rest;
   let lines=false, at=0, drawn='', offers=[], hush=0;
   const talk=()=>lines==='gestures'?{name:'Gestures',level:-1,line:'',answers:GESTURES.map(g=>g[0])}:lines?{name:'To your group',level:-1,line:'',answers:LINES}:H()?.talk, many=()=>talk()?.answers.length||0;
   function shut(){if(lines)lines=false;else H().close();draw();}

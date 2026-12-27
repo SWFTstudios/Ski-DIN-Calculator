@@ -12,7 +12,7 @@ const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), to=(v,k,by)=>v<k?Math.min(k,
 const SPEAK={joke:'laughing',chill:'shrug',geek:'explaining',send:'yes',warm:'compliment'};
 // What you can pick from the Gestures card: [what the button says, which one].
 export const GESTURES=[['High five','high-five'],['High ten','both-hands'],['Fist bump','fist-bump'],['Handshake','handshake'],['Wave','wave'],['Big wave','big-wave'],['Come over','come-here'],['Look over there','over-there'],['Clap','clapping'],['Stomped it!','celebrate'],['Laugh','laughing'],['No idea','shrug'],['Yes','yes'],['No way','no'],['Bow','bow'],['Shy look','shy-look'],['Wink','wink'],['Arms crossed','arms-crossed'],['Freezing','shivering'],['Oh no','facepalm']];
-const REACH={sit:2.1,eat:1.9,warm:1.9,dance:1.6}, NEAR=2.7, LEAVE=4.2, COUNTER=4.6, LIFT=5, DOOR=3.6;
+const REACH={sit:2.1,eat:1.9,warm:1.9,dance:1.6}, NEAR=2.7, LEAVE=4.2, COUNTER=4.6, LIFT=5, DOOR=3.6, BUNK=1.7;
 // What people do back when you do something near them, a moment later.
 const BACK={bow:'bow','big-wave':'big-wave','come-here':'nod',clapping:'big-smile',celebrate:'clapping',laughing:'laughing',wink:'big-smile','shy-look':'shy-look','no':'shrug',yes:'nod',facepalm:'laughing',shivering:'blow-hands',shrug:'so-so'};
 const SWING=DANCES.indexOf('Swing dance');
@@ -28,7 +28,8 @@ export const GIFT='gear:crew';
    riding with you as [{s,x,gest,name}], `about()` says what is going on (see makeChat) and `lift()` opens the map. `door` is the lodge door near you (makeDoor in inside.js). */
 export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),lift=null,shop=null,door=null,height=()=>P.y,size=()=>1.75,room:den=()=>null,rand=Math.random}){
   // Set from outside: `shelf` is what the shop knows (hub.js), `phones` and `buyPhone` sell phones (callsui.js), `scene(who)` is a part of the story someone tells, or null.
-  const more={shelf:null,phones:null,buyPhone:null,scene:null}, goods=makeShopping({P,room:den,rand,shelf:()=>more.shelf?.()||null,phones:()=>more.phones?.()||null,buyPhone:id=>!!more.buyPhone?.(id)});
+  // `bunk()` gives what lying down does, or null while time stands still (clockui.js).
+  const more={shelf:null,phones:null,buyPhone:null,scene:null,bunk:null}, goods=makeShopping({P,room:den,rand,shelf:()=>more.shelf?.()||null,phones:()=>more.phones?.()||null,buyPhone:id=>!!more.buyPhone?.(id)});
   const ME={doing:'me',one:0,late:0}; // holds your seat, so nobody else takes it
   let spot=null, seated=null, want=null, at=null, up=false, eased=false, still=0, crowd=null, move=0, next=null, bites=0, sipAt=-1, talk=null, came=0, clapped=-9, clock=0, facing=null, meal=null, date=null, meet=null;
   const quiet=new Map(), waved=new Map(), gave=new Map();
@@ -63,6 +64,7 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
     // The shop is a counter in the room, or the lodge door where there is no room behind it.
     if(shop&&folk.spots.some(o=>o.do==='serve'&&/ shop /.test(o.group)&&far(o)<DOOR||!door?.room&&o.do==='door'&&/ lodge /.test(o.group)&&far(o)<DOOR))list.unshift({label:'Look round the gear shop',run:shop});
     list.unshift(...goods.offers());if(door)list.unshift(...door.offers());
+    if(!P.item&&folk.spots.some(o=>o.do==='rest'&&far(o)<BUNK)){const rest=more.bunk?.();if(rest)list.unshift({label:'Rest in your bunk',run:rest});}
     if(lift&&folk.spots.some(o=>o.do==='lift'&&far(o)<LIFT))list.push({label:'Take the lift',run:lift});
     return list;
   }
