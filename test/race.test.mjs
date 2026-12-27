@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import {DatabaseSync} from 'node:sqlite'; import {readFileSync,readdirSync} from 'node:fs'; import {createHash} from 'node:crypto';
 import {racesOn,makeClock,timeOf,clockText,MISS} from '../public/race.js'; import {dream,encode,decode,HALF,STARTERS,routeX} from '../public/realm.js'; import * as PARKS from '../public/parks.js';
 import {save,forget,saved,library} from '../public/mylibrary.js'; import {shelves} from '../public/places.js'; import * as COURSE from '../public/course.js';
-import {api} from '../src/api.js'; import {BEST,maker,madeUp} from '../src/gallery.js'; import {Room,rooms,SEATS,PHRASES} from '../src/room.js'; import {LAYOUT} from '../public/net.js';
+import {api} from '../src/api.js'; import {BEST,maker,madeUp} from '../src/gallery.js'; import {Room,rooms,SEATS,PHRASES} from '../src/room.js'; import {LAYOUT} from '../public/net.js'; import {RULES,out} from '../src/entry.js';
 const kept=new Map();globalThis.localStorage??={getItem:k=>kept.get(k)??null,setItem:(k,v)=>kept.set(k,v)};
 const token=id=>createHash('sha256').update('t'+id).digest('hex'), sha=s=>createHash('sha256').update(s).digest('hex'), run=n=>encode(dream(n)), park=PARKS.encode(PARKS.STARTERS.find(s=>s.park).park);
 // Down the middle of every gate at a steady speed, or `off` metres beside one of them.
@@ -70,14 +70,14 @@ test('parks go in the gallery too, and the list can show only one kind or who is
 class Sock{got=[];a=null;closed=0;send(m){this.got.push(typeof m==='string'?JSON.parse(m):m);}close(c){this.closed=c||1000;this.ctx.socks.delete(this);}serializeAttachment(a){this.a=structuredClone(a);}deserializeAttachment(){return this.a;}}
 function hangout(a,world){
   const store=new Map(world?[['world',world],['open',1]]:[['open',1]]), ctx={socks:new Set(),getWebSockets(){return [...this.socks];},storage:{get:async k=>store.get(k),put:async(k,v)=>store.set(k,v),setAlarm:async()=>{},deleteAll:async()=>store.clear()}}, room=new Room(ctx,a?.env);
-  return {room,join:async(name,run='laps')=>{const s=new Sock();s.ctx=ctx;ctx.socks.add(s);s.say=m=>room.webSocketMessage(s,JSON.stringify(m));await s.say({t:'hi',key:'k-'+name,name,run,look:{jacket:'#112233',wear:{hat:'beanie',body:{tall:4,legs:2}}}});return s;}};
+  return {room,join:async(name,run='laps')=>{const s=new Sock();s.ctx=ctx;ctx.socks.add(s);if(world)s.a={rider:name};s.say=m=>room.webSocketMessage(s,JSON.stringify(m));await s.say({t:'hi',key:'k-'+name,name,run,look:{jacket:'#112233',wear:{hat:'beanie',body:{tall:4,legs:2}}}});return s;}};
 }
 test('strangers on a world see made-up names, and nothing anyone typed gets through',async()=>{
   const a=app(), r=run(3);a.world(ID,r);const h=hangout(a,{id:ID,room:1,run:r}), x=await h.join('Real Name','own1rude'), y=await h.join('Other Name'), seen=()=>x.got.at(-1);
   assert.equal(y.got[0].name,await madeUp('rider:k-Other Name'));assert.equal(y.got[0].room,1);assert.equal(y.got[0].riders[0].run,r,'everyone is on this world');assert.deepEqual(y.got[0].riders[0].look.wear.body,{legs:2});
   await y.say({t:'look',name:'Rude Words',run:'own1x',look:{}});assert.equal(seen().name,y.got[0].name);await y.say({t:'trick',name:'call me on 555',pts:50});assert.deepEqual(seen(),{t:'trick',n:2,name:'Trick',pts:50});
-  const n=x.got.length;for(const m of [{t:'ghost',id:'a'.repeat(20)},{t:'drop'},{t:'screen',key:'z'},{t:'wave',k:PHRASES},{t:'wave',k:'hello'},{t:'time',ms:'now'}])await y.say(m);assert.equal(x.got.length,n);
-  await y.say({t:'wave',k:1});assert.deepEqual(seen(),{t:'wave',n:2,k:1});await y.say({t:'wave',k:2});assert.equal(x.got.length,n+1,'not faster than anyone can read');assert.ok(!/Real|Other|Rude|555/.test(JSON.stringify([x.got,y.got])));
+  const n=x.got.length;for(const m of [{t:'ghost',id:'a'.repeat(20)},{t:'drop'},{t:'screen',key:'z'},{t:'wave',k:1},{t:'wave',k:PHRASES},{t:'shared',run:'alpine'},{t:'time',ms:'now'}])await y.say(m);assert.equal(x.got.length,n);
+  assert.ok(!/Real|Other|Rude|555|rider":"|cut/.test(JSON.stringify([x.got,y.got])));
   assert.equal(a.lite.prepare('SELECT riders FROM world_rooms').get().riders,2);await h.room.leave(x);await h.room.leave(y);assert.equal(a.lite.prepare('SELECT COUNT(*) AS n FROM world_rooms').get().n,0);
 });
 test('one rider calls a race, everyone hears it, and the next call has to wait',async()=>{
@@ -85,11 +85,55 @@ test('one rider calls a race, everyone hears it, and the next call has to wait',
   await y.say({t:'race',r:0});assert.deepEqual(y.got.at(-1),{t:'wait'});await y.say({t:'ready'});assert.deepEqual(x.got.at(-1),{t:'ready',n:2});await y.say({t:'time',ms:61234});assert.deepEqual(x.got.at(-1),{t:'time',n:2,ms:61234});
   const z=hangout(null), q=await z.join('Cy');await q.say({t:'race',r:0});assert.deepEqual(q.got.at(-1),{t:'wait'},'only on something a player built');
 });
+test('friends in a group of their own still have the set phrases',async()=>{
+  const h=hangout(null), x=await h.join('Ana'), y=await h.join('Ben'), n=x.got.length;await y.say({t:'wave',k:1});assert.deepEqual(x.got.at(-1),{t:'wave',n:2,k:1});await y.say({t:'wave',k:2});assert.equal(x.got.length,n+1,'not faster than anyone can read');
+});
+/* Strangers on a world: the same checks as the shared mountain. The pretend rooms keep who the Worker let in. */
+function town(){
+  const a=app(), r=run(3), all=new Map(), to=[];a.world(ID,r);a.env.STRANGERS='on';a.lite.prepare("INSERT INTO shared_entry (user_id,band,aged,rules,agreed) SELECT id,'adult',0,?,0 FROM users").run(RULES);
+  const get=n=>{if(!all.has(n)){const [,id,room]=n.split(':');all.set(n,hangout(a,{id,room:+room,run:r}));}return all.get(n);};
+  a.env.ROOMS={idFromName:n=>n,get:n=>({fetch:async(q,o)=>{q=new Request(q,o);if(new URL(q.url).pathname!=='/world')return get(n).room.fetch(q);to.push({n,run:new URL(q.url).searchParams.get('run'),rider:q.headers.get('x-rider'),cookie:q.headers.get('cookie')});return new Response('ok');}})};
+  const ask=async(who,{id=ID,q='',method='GET',body,h={upgrade:'websocket'},cf={country:'US',regionCode:'CO'}}={})=>{const res=await rooms(Object.assign(new Request(`https://x/api/room/world-${id}${q}`,{method,headers:{origin:'https://x',...who?{cookie:'__Host-laps='+token(who)}:{},...method==='GET'?h:{}},body:body&&JSON.stringify(body)}),{cf}),a.env);return {status:res.status,...await res.json().catch(()=>({}))};};
+  const ride=async who=>{assert.equal((await ask(who)).status,200);const {n,rider}=to.at(-1), h=get(n), s=await h.join(rider);return {s,h,n,room:+n.split(':')[2]};};
+  return {...a,r,to,get,ask,ride};
+}
+test('only someone signed in, of age, who agreed to the rules and is not held meets strangers on a world',async()=>{
+  const t=town(), both=async(who,o)=>{const a=await t.ask(who,o), b=await t.ask(who,{...o,method:'POST',body:{}});assert.deepEqual([a.status,a.error,a.need],[b.status,b.error,b.need],'asking first gives the same answer');return [a.status,a.error,a.need];};
+  assert.deepEqual(await both(''),[401,'signed_out',undefined]);const set=(k,v)=>t.lite.prepare(`UPDATE shared_entry SET ${k} = ? WHERE user_id = 'ben'`).run(v);
+  assert.deepEqual(await both('ben',{cf:{country:'GB'}}),[403,'entry','place']);
+  const row=t.lite.prepare("SELECT * FROM shared_entry WHERE user_id='ben'").get();t.lite.exec("DELETE FROM shared_entry WHERE user_id='ben'");assert.deepEqual(await both('ben'),[403,'entry','age']);t.lite.prepare("INSERT INTO shared_entry (user_id,band,aged,rules,agreed) VALUES ('ben','adult',0,?,0)").run(row.rules);
+  set('band','young');assert.deepEqual(await both('ben'),[403,'entry','young']);set('band','teen');assert.deepEqual(await both('ben'),[403,'entry','parent']);set('band','adult');
+  set('rules','2020-01-01');assert.deepEqual(await both('ben'),[403,'entry','rules']);set('rules',RULES);
+  t.lite.exec("UPDATE users SET held = 1 WHERE id = 'ben'");assert.deepEqual(await both('ben'),[403,'held',undefined]);t.lite.exec("UPDATE users SET held = 0 WHERE id = 'ben'");assert.equal(t.to.length,0,'nobody reached a room');
+  assert.equal((await t.ask('ben',{method:'POST',body:{}})).ok,true);assert.equal((await t.ask('ben')).status,200);assert.deepEqual(t.to,[{n:`world:${ID}:1`,run:t.r,rider:'ben',cookie:null}],'the room gets the account and not the cookie');
+  t.env.STRANGERS=undefined;assert.deepEqual(await both('ben'),[404,'missing',undefined]);
+});
+test('a room listens to nobody the server did not let in',async()=>{
+  const h=hangout(app(),{id:ID,room:1,run:run(3)}), s=await h.join('');assert.equal(s.got.length,0);
+});
+test('hiding someone on a world cuts both off at once, and they are never put together again',async()=>{
+  const t=town(), a=await t.ride('ana'), b=await t.ride('ben'), c=await t.ride('cy'), moves=s=>s.got.filter(m=>m instanceof ArrayBuffer).length, move=new Float32Array(new Array(LAYOUT?.length||20).fill(1)).buffer;assert.equal(b.n,a.n);
+  const hide=(who,body)=>t.ask(who,{q:'/report',method:'POST',body:{room:a.room,...body}});assert.equal((await hide('ana',{n:9})).status,404);assert.equal((await hide('ana',{n:1})).status,404,'not yourself');
+  assert.equal((await hide('ana',{n:2})).ok,true);assert.deepEqual(a.s.got.at(-1),{t:'gone',n:2});assert.deepEqual(b.s.got.at(-1),{t:'gone',n:1});
+  const was=[a.s.got.length,b.s.got.length], cy=c.s.got.length;await b.s.say({t:'trick',pts:50});await b.s.say({t:'look',look:{}});await b.s.say({t:'ready'});await a.s.say({t:'trick',pts:60});assert.deepEqual([a.s.got.length,b.s.got.length],was);assert.ok(c.s.got.length>=cy+4,'everyone else still sees both');
+  assert.equal(t.lite.prepare('SELECT COUNT(*) AS n FROM reports').get().n,0,'hiding alone reports nobody');
+  await a.h.room.leave(a.s);const again=await t.ride('ana');assert.notEqual(again.n,b.n);await t.ask('ana',{q:'?room='+b.room});assert.notEqual(t.to.at(-1).n,b.n,'also when asking for that room');
+});
+test('a report from a world reaches the owner with the right account, also after they left, and three keep someone out',async()=>{
+  const t=town();t.lite.exec("INSERT INTO users (id,email,created) VALUES ('dee','dee@y.co',0)");t.lite.prepare("INSERT INTO sessions VALUES (?,?,?)").run(sha(token('dee')),'dee',Date.now()+1e8);t.lite.prepare("INSERT INTO shared_entry (user_id,band,aged,rules,agreed) VALUES ('dee','adult',0,?,0)").run(RULES);
+  const bad=await t.ride('ben'), there=[];for(const id of ['ana','cy','dee'])there.push([id,await t.ride(id)]);await bad.h.room.leave(bad.s);
+  for(const [id] of there){const q={q:'/report',method:'POST'};assert.equal((await t.ask(id,{...q,body:{room:1,n:1,reason:'nonsense'}})).status,400);assert.equal((await t.ask(id,{...q,body:{room:1,n:1,reason:'bullying'}})).ok,true);}
+  const l=t.lite.prepare('SELECT * FROM reports').all();assert.equal(l.length,3);assert.ok(l.every(x=>x.user_id==='ben'&&x.reason==='bullying'&&/world a player built/.test(x.note)));assert.equal((await t.ask('ben')).error,'held');
+  t.lite.exec("UPDATE users SET held = 0");assert.equal((await t.ask('ben',{q:'/report',method:'POST',body:{room:7,n:1}})).status,404,'only someone who was there can report');
+});
+test('someone who may no longer ride there, or goes somewhere else, is taken off the world at once',async()=>{
+  const t=town(), a=await t.ride('ana'), b=await t.ride('ben');assert.equal(t.lite.prepare("SELECT lobby FROM shared_entry WHERE user_id='ana'").get().lobby,a.n);
+  await out(t.env,'ana');assert.ok(a.s.closed);assert.equal(b.s.closed,0);assert.deepEqual(b.s.got.at(-1),{t:'gone',n:1});
+});
 test('you join the fullest room with a free place, and get your own room back after losing signal',async()=>{
-  const a=app(), r=run(3), to=[];a.world(ID,r);a.world(NO,run(4),0);a.env.ROOMS={idFromName:n=>n,get:n=>({fetch:async q=>{to.push([n,new URL(q.url).searchParams.get('run')]);return new Response('ok');}})};
-  const go=async(id,q='',h={upgrade:'websocket'})=>(await rooms({url:`https://x/api/room/world-${id}${q}`,method:'GET',headers:new Headers({origin:'https://x',...h})},a.env)).status;
+  const t=town(), a=t, to=t.to, r=t.r;t.world(NO,run(4),0);const go=async(id,q='',h={upgrade:'websocket'})=>(await t.ask('ben',{id,q,h})).status, last=()=>[to.at(-1).n,to.at(-1).run];
   a.env.STRANGERS=undefined;assert.equal(await go(ID),404);assert.equal((await a.call('','GET','gallery')).meet,undefined);assert.equal(to.length,0);a.env.STRANGERS='on';assert.equal((await a.call('','GET','gallery')).meet,true); // off unless it is switched on
-  assert.equal(await go(ID),200);assert.deepEqual(to.at(-1),[`world:${ID}:1`,r]);const put=a.lite.prepare('INSERT INTO world_rooms VALUES (?, ?, ?, ?)');put.run(ID,1,SEATS,Date.now());await go(ID);assert.equal(to.at(-1)[0],`world:${ID}:2`);
-  put.run(ID,2,2,Date.now());put.run(ID,3,5,Date.now());await go(ID);assert.equal(to.at(-1)[0],`world:${ID}:3`);await go(ID,'?room=2');assert.equal(to.at(-1)[0],`world:${ID}:2`);await go(ID,'?room=900');assert.equal(to.at(-1)[0],`world:${ID}:3`);
-  await go(NO);assert.equal(to.at(-1)[1],'','one that isn’t in the gallery has no run, so the room turns you away');assert.equal(await go('nope'),404);assert.equal(await go(ID,'',{}),426);
+  assert.equal(await go(ID),200);assert.deepEqual(last(),[`world:${ID}:1`,r]);const put=a.lite.prepare('INSERT INTO world_rooms VALUES (?, ?, ?, ?)');put.run(ID,1,SEATS,Date.now());await go(ID);assert.equal(last()[0],`world:${ID}:2`);
+  put.run(ID,2,2,Date.now());put.run(ID,3,5,Date.now());await go(ID);assert.equal(last()[0],`world:${ID}:3`);await go(ID,'?room=2');assert.equal(last()[0],`world:${ID}:2`);await go(ID,'?room=900');assert.equal(last()[0],`world:${ID}:3`);
+  await go(NO);assert.equal(last()[1],'','one that isn’t in the gallery has no run, so the room turns you away');assert.equal(await go('nope'),404);assert.equal(await go(ID,'',{}),426);
 });

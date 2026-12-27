@@ -95,7 +95,7 @@ export function makeGallery(app){
       const o=at(run);if(!mineOf(run))call(run,o.name);if(!await app.run(run)){told='That one couldn’t be opened.';return;}
       if(o.id)app.call('POST','gallery/ride',{id:o.id}).catch(()=>{});app.shut();app.ride();
     },
-    async meet(){const o=one;if(!mineOf(o.run))call(o.run,o.name);told='Heading up…';draw();if(!await app.meet({id:o.id,run:o.run,name:o.name})){told='That one couldn’t be opened.';return;}app.call('POST','gallery/ride',{id:o.id}).catch(()=>{});told='';app.shut();app.ride();},
+    async meet(){const o=one;if(!mineOf(o.run))call(o.run,o.name);told='Heading up…';draw();const up=()=>{app.call('POST','gallery/ride',{id:o.id}).catch(()=>{});told='';app.shut();app.ride();}, r=await app.meet({id:o.id,run:o.run,name:o.name},up);if(r===true)up();else told=r;}, // a word on why not; none when signing in or the way in comes first
     race:r=>go(+r), chase:r=>go(+r,one.times.filter(t=>t.route===+r&&!t.you).slice(0,3)), after:id=>{const t=one.times.find(t=>t.id===id);return go(t.route,[t]);},
     async up(r){const x=one.best[r];told='Sending…';draw();told=await board(one.id,+r,x.ms,x.file);const was=told;await look(one.run,one.name,one.id);told=was;},
     async off(id){if(await tell('DELETE','gallery/time/'+id,undefined,'Your time is off the board.'))one.times=one.times.filter(t=>t.id!==id);},

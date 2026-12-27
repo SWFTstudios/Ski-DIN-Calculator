@@ -33,14 +33,16 @@ const STAT = ['Not yet', 'Learning', 'Landed'];
 const st = id => S.status[id] || 0, sportTricks = () => all.filter(t => t.sport === S.sport);
 
 /* Riding with friends. online.js does the work; this is what it may use from here. */
+const ENTRY = makeEntry({ esc, sheet: h => openSheet(h), call: (...a) => ACCOUNT.call(...a) });
 const ONLINE = makeOnline({
+  gate: go => ENTRY.ask(go),
   esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
   me: () => PARTY.on ? PARTY.me() : ({ name: S.name, sport: S.sport, goofy: S.goofy, poles: polesOn(), run: W?.currentRun() || S.run || 'laps', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
   dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }), lines: () => W?.hang.lines,
   riding: () => view === 'ride', paused: () => paused, run: r => goRun(r),
   ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); PARTY.ride(); }, clear: () => clearPads(),
   ghost: id => GHOSTS.got(id), sheet: h => overRide(h), contest: id => CONTEST?.find(id), enter: (id, x) => CONTEST.among(id, x), back: () => { goOn = true; if (sheet.open) shut(); if (view === 'ride') setPaused(false); },
-  race: o => RACE?.ask(o), raced: m => RACE?.heard(m), racing: () => !!RACE?.on, races: () => RACE_?.racesOn(W?.currentRun() || '') || [], clock: ms => RACE_?.clockText(ms) || '', up: o => ARRIVE.go(o)
+  race: o => RACE?.ask(o), raced: m => RACE?.heard(m), racing: () => !!RACE?.on, races: () => RACE_?.racesOn(W?.currentRun() || '') || [], clock: ms => RACE_?.clockText(ms) || '', up: o => ARRIVE.go(o), shared: () => ACCOUNT.shared(), signedIn: () => !!ACCOUNT.user(), signIn: n => ACCOUNT.signIn(n), call: (...a) => ACCOUNT.call(...a)
 });
 // A sheet over the ride: it waits, and carries on when the sheet shuts.
 function overRide(h) { const resume = view === 'ride' && !paused; if (view === 'ride') setPaused(true); openSheet(h); sheet.addEventListener('close', () => { if (view === 'ride' && resume) setPaused(false); }, { once: true }); }
@@ -67,7 +69,7 @@ async function openBuilder() {
   (await import('./mylibrary.js')).loadLibrary(); RACE_ = await import('./race.js');
   RACE = (await import('./racing.js')).makeRacing({ ...app, box: $('v-ride'), user: () => ACCOUNT.user(), card: () => ({ name: S.name || 'Rider', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }), lastTake: () => STUDIO.takes().find(t => t.id === lastTake), rivals: l => GHOSTS.rivals(l),
     board: (...a) => GALLERY.board(...a), group: { get code() { return ONLINE.code; }, send: m => ONLINE.send(m), me: () => ONLINE.me(), names: () => ONLINE.names() } });
-  GALLERY = (await import('./gallery.js')).makeGallery({ ...app, call: (...a) => ACCOUNT.call(...a), user: () => ACCOUNT.user(), realm: REALM, park: BUILD, race: RACE, meet: w => ONLINE.meet(w), here: () => ONLINE.pub?.id });
+  GALLERY = (await import('./gallery.js')).makeGallery({ ...app, call: (...a) => ACCOUNT.call(...a), user: () => ACCOUNT.user(), realm: REALM, park: BUILD, race: RACE, meet: (...a) => ONLINE.meet(...a), here: () => ONLINE.pub?.id });
 }
 function openPark() { if (!sentPark || !BUILD || !W || SCHOOL.busy || PARTY.on) return; const h = sentPark, to = h.startsWith('#world-') ? REALM : BUILD; sentPark = ''; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => to.got(h), 60); } else to.got(h); }
 // A link to a world in the gallery opens its page, where you can join whoever is riding there.

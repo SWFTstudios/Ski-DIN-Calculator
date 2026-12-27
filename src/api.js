@@ -1,14 +1,16 @@
 // Accounts: emailed sign-in, saved profiles and the public profile page. Only hashes of tokens and codes are stored.
 import { clips, isRaw, publicClips, removeAll, serve } from './clips.js';
 import { gallery } from './gallery.js';
+import { strangers } from './room.js';
 import { SEEN, appeal, blocks, claimOwner, moderate, queue, report } from './safety.js';
-const MIN = 60e3, DAY = 864e5, LINK_LIFE = 15 * MIN, SESSION_LIFE = 90 * DAY, MAX_BODY = 60000, COOKIE = '__Host-laps';
+const MIN = 60e3, DAY = 864e5, LINK_LIFE = 15 * MIN, MAX_BODY = 60000, COOKIE = '__Host-laps';
+const SESSION_LIFE = 90 * DAY;
 const HEAD = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { ...HEAD, ...extra } });
 const fail = (error, status = 400) => json({ error }, status);
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-const random = n => hex(crypto.getRandomValues(new Uint8Array(n)));
-const sha = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+export const random = n => hex(crypto.getRandomValues(new Uint8Array(n)));
+export const sha = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 const sixDigits = () => { const b = new Uint32Array(1); do crypto.getRandomValues(b); while (b[0] >= 4294000000); return String(b[0] % 1e6).padStart(6, '0'); };
 const cookie = (v, age) => ({ 'set-cookie': `${COOKIE}=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}` });
 const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
@@ -85,10 +87,14 @@ async function verify(env, body, now) {
   return json({ user: mine(user) }, 200, cookie(s, SESSION_LIFE / 1000));
 }
 
+// Who is signed in, or nothing.
+const session = async req => { const raw = (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-laps=([0-9a-f]{64})(?:;|$)/)?.[1]; return raw && await sha(raw); };
+const signedIn = (env, hash, now) => env.DB.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?').bind(hash, now).first();
+export const viewer = async (req, env, now) => { const hash = await session(req); return hash ? signedIn(env, hash, now) : null; };
+
 export async function api(req, env) {
   const url = new URL(req.url), path = url.pathname.slice(5), now = Date.now(), db = env.DB, get = req.method === 'GET';
-  const raw = (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-laps=([0-9a-f]{64})(?:;|$)/)?.[1], hash = raw && await sha(raw);
-  const user = hash && await db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?').bind(hash, now).first();
+  const hash = await session(req), user = hash && await signedIn(env, hash, now);
   if (get && path.startsWith('u/')) { // unknown and private look the same
     const u = await db.prepare(`SELECT id, handle, data FROM users WHERE handle = ?1 AND public = 1 AND held = 0 AND ${SEEN('?2', 'users.id')}`).bind(path.slice(2).toLowerCase(), user?.id || '').first();
     return u ? json({ ...publicProfile(u), clips: await publicClips(env, u.id) }) : fail('missing', 404);
@@ -109,7 +115,7 @@ export async function api(req, env) {
     if (path === 'login') return login(env, url, body, now); if (path === 'verify') return verify(env, body, now);
     const l = await db.prepare('SELECT email FROM logins WHERE token_hash = ? AND expires > ?').bind(await sha(String(body.token)), now).first(); return l ? json(l) : fail('expired', 401);
   }
-  if (get && path === 'me') return json({ user: user ? mine(user) : null });
+  if (get && path === 'me') return json({ user: user ? mine(user) : null, ...strangers(env) ? { shared: true } : {} }); // shared: the shared mountain is open (lobby.js)
   if (get && path.startsWith('clip/')) return serve(req, env, path, user);
   if (path === 'gallery' || path.startsWith('gallery/')) return gallery(req, env, path, user, body, now, url);
   if (!user) return fail('signed_out', 401);
