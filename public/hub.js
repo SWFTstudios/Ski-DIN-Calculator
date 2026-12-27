@@ -715,7 +715,7 @@ const choose=(key,label,items,now)=>`<label>${label}<select data-set="${key}">${
 const ASSIST={beginner:'Beginner',intermediate:'Medium',advanced:'Off'}, ASSISTS={
   beginner:'Pop right next to a rail and you are helped onto it. You also slow down for a rail you ride straight at. Hold a tuck to keep your speed.',
   intermediate:'The same help, from closer in, and much harder to balance.',
-  advanced:'All yours: your speed, your line and your rotation. The hardest balance.'
+  advanced:'All yours: your speed, your line and your rotation. Harder to balance, but a pop a little early or late still gets you on.'
 };
 const VOLUMES={off:'Off',low:'Low',mid:'Medium',high:'High'}, SNOWS={auto:'Automatic',packed:'Groomed',powder:'Powder',ice:'Icy',slush:'Slush'};
 const SNOWNOTE={auto:'Groomed on the piste, soft past its edge, wetter near the bottom.',packed:'A steady hiss with a light crunch.',powder:'Deep and quiet.',ice:'Hard, bright and scratchy.',slush:'Wet and heavy, like a warm spring afternoon.'};

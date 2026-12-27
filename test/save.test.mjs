@@ -22,7 +22,7 @@ test('A board has both feet on it, so there is no straddling: low is a step off,
 both('Turning already, you can bring your feet round in time', board => {
   const p = { level: 'advanced', board, v: 8 }, f = { w: .1 }, at = spin => comeOff(p, f, { tall: .2, rate: 1, across: 1.4, spin });
   assert.ok(at(5).far < at(0).far - .05); assert.equal(comeOff(p, f, { tall: 1.4, rate: 1.2, across: 1.4, spin: 5 }).how, 'fall');
-  if (board) { assert.equal(slip(.5, Math.PI / 2, true).p.stats.falls, 1); assert.equal(slip(.5, Math.PI / 2, true, { twirl: 5 }).p.stats.falls, 0); }
+  if (board) { assert.equal(slip(.65, Math.PI / 2, true).p.stats.falls, 1); assert.equal(slip(.65, Math.PI / 2, true, { twirl: 5 }).p.stats.falls, 0); }
 });
 // Riding at the side of a rail: the first knock, and where the body went.
 const clip = (h, board, turn, more) => { const c = rail(h), p = rider(c, 104, board, { x: -1.2, turn, yaw: turn, heading: turn, v: 10, ...more }); let over = -9, high = 0; play(c, p, 2.5, () => { if (p.doll) { over = Math.max(over, p.x); } }); return { p, over }; };
