@@ -226,6 +226,7 @@ import sharedPage from '../public/shared.html';
 import parentPage from '../public/parent.html';
 import parentJs from '../public/parent.js';
 import libraryPage from '../public/library.html';
+import libFind from '../public/libfind.js';
 import libraryJs from '../public/library.js';
 import libraryCss from '../public/library.css';
 import moveList from '../public/movelist.js';
@@ -239,7 +240,7 @@ const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = '
 const FILES = {
   '/howto.js': [howto, JS],
   '/entry.js': [entryJs, JS], '/shared.html': [sharedPage, HTML], '/parent.html': [parentPage, HTML], '/parent.js': [parentJs, JS],
-  '/library': [libraryPage, HTML], '/library.html': [libraryPage, HTML], '/library.js': [libraryJs, JS], '/library.css': [libraryCss, CSS], '/movelist.js': [moveList, JS],
+  '/library': [libraryPage, HTML], '/library.html': [libraryPage, HTML], '/library.js': [libraryJs, JS], '/libfind.js': [libFind, JS], '/library.css': [libraryCss, CSS], '/movelist.js': [moveList, JS],
   '/': [home, HTML], '/home.css': [homeCss, CSS], '/home.js': [homeJs, JS], '/homedata.js': [homeData, JS], '/homejump.js': [homeJump, JS], '/homecoach.js': [homeCoach, JS], '/homeflight.js': [homeFlight, JS], '/train.html': [trainPage, HTML], '/train.js': [trainJs, JS], '/play': [index, HTML], '/index.html': [index, HTML], '/gear.html': [gearPage, HTML], '/hub.css': [hubCss, CSS], '/styles.css': [css, CSS],
   '/story.js': [storyJs, JS], '/storyui.js': [storyUi, JS], '/story.css': [storyCss, CSS],
   '/calls.js': [callsJs, JS], '/callsui.js': [callsUi, JS], '/calls.css': [callsCss, CSS], '/wallet.js': [walletJs, JS],
