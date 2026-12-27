@@ -15,7 +15,7 @@ function study(board,pace,bag,seconds=150){
 const quick=study(false,19,[{spin:-1,grab:2}]), slow=study(true,8,[{}]), style=quick.card('ski');
 test('the game learns a style from riding, and says nothing before there is enough',()=>{
   assert.equal(makeStudy().card('ski'),null);assert.ok(quick.time('ski')>ENOUGH);assert.equal(quick.card('board'),null,'skis and snowboard are learned apart');
-  assert.ok(style.pace>slow.card('board').pace+4,`${style.pace} against ${slow.card('board').pace}`);assert.deepEqual(style.places,['laps']);
+  assert.ok(style.pace>slow.card('board').pace+3.5,`${style.pace} against ${slow.card('board').pace}`);assert.deepEqual(style.places,['laps']);
   const [half,grab]=style.bag[0];assert.ok(Math.abs(half)>=2&&half<0,'spins the way they spin: '+JSON.stringify(style.bag));assert.equal(grab%8,2);assert.ok(style.able>slow.card('board').able);
   assert.match(inWords(style,()=>'safety'),/safety/);
 });

@@ -6,6 +6,7 @@ import './selfie.js';
 import './cell.js';
 import { moveBody, applyBody } from './motion.js';
 import { alive } from './alive.js';
+import {fluid,follow as follow_} from './fluid.js';
 import { lounging } from './lounge.js';
 import { deckAt } from './inside.js';
 import { villageOf } from './village.js';
@@ -1064,24 +1065,25 @@ function rotate(p,dt){
   if(corked){const l=p.pitch-upright;if(Math.abs(l)>Math.abs(p.lean))p.lean=l;}
 }
 const named=p=>{p.grabbed=p.grabs.map(g=>(p.boned.includes(g)?'Tweaked ':'')+g.name).join(' to ');};
-const HAND_ON=.24, HAND_OFF=.3, BONE_ON=.42, BONE_OFF=.26; // seconds
+const HAND_ON=.36, HAND_OFF=.36, BONE_ON=.42, BONE_OFF=.26; // seconds
 // Right thumb in the air. Grabs melt into each other, and each new one that
 // really connects joins the trick.
 function grab(p,dt){
   p.gripTimer=Math.max(0,p.gripTimer-dt);
   if(p.held && p.sector===null && !p.carry && !(p.hands>0||p.huck?.drag||reaching(p)&&p.clear<LOW)){p.restFor+=dt;if(p.restFor>.16)aimGrab(p,'rest',p.tweak);}
   if(!p.held && !p.gripTimer)p.grip=null;
-  const on=p.left>.17?p.grip:null; // let go in time to land
+  const on=p.left>.22?p.grip:null; // let go in time to land
   if(on && !(on in p.holds))p.holds[on]=0;
   for(const id in p.holds){
     // A hand starts slowly, flies, and settles on the edge, and comes off the same way.
     const n=.5-Math.sin(Math.asin(1-2*clamp(p.holds[id],0,1))/3)+(id===on?dt/HAND_ON:-dt/HAND_OFF);
     if(id!==on && n<.03)delete p.holds[id];else p.holds[id]=n>=1?1:Math.max(0,n*n*(3-2*n));
   }
-  const got=on && p.holds[on]>.72 && grabInfo(p.board,on);
+  // Counts from when the hand is surely on its way, so a slower, softer reach does not make a grab any harder to land.
+  const got=on && p.holds[on]>.4 && grabInfo(p.board,on);
   if(got && !p.grabs.includes(got)){p.grabs.push(got);named(p);}
   // Once the hand has settled, keep pushing and the grab is poked out as far as the body goes. Ease off, or run out of air, and it comes back.
-  const info=got && p.holds[on]>.9 && got, poke=info && info.tw && p.held && p.sector!=='rest' && p.left>.36 && Math.hypot(p.hand,p.weight)>.8;
+  const info=got && p.holds[on]>.75 && got, poke=info && info.tw && p.held && p.sector!=='rest' && p.left>.36 && Math.hypot(p.hand,p.weight)>.8;
   p.bone=clamp(p.bone+(poke?dt/BONE_ON:-dt/BONE_OFF),0,1);
   if(poke && p.bone>.7 && !p.boned.includes(info)){p.boned.push(info);named(p);}
   p.tucked=p.stretch=0;
@@ -1801,6 +1803,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     const hang=air||rail?0:clamp(1-Math.abs(p.press)*2-sit-over,0,1)*clamp(1-p.prepare,0,1)*(board?1:(1-m.back)*(1-tuck)*(1-push)*(1-wedge)*(1-across)*(1-.6*clamp(Math.abs(m.roll)*1.6-.3,0,1)));
     m.hang+=(hang-m.hang)*(1-Math.exp(-(hang>m.hang?6:8)*dt));
     m.loose+=((rail||!air&&hang<=0?0:air?.7:m.hang)-m.loose)*(1-Math.exp(-6*dt));}
+  const dt_=gone>.6||gone<=0?0:Math.min(.1,gone/(2.8+p.v*.15));if(gone>.6||!dt_&&m.press_&&p.press!==m.press_.m)m.press_=null;
   const back=m.back, way=1-2*back; // riding backwards, and which way the body leans for it
   const snap=clamp(p.flex-m.flex,-.4,.4), tight=air?clamp(Math.abs(p.spin)/10,0,1)*clamp(p.left*4-.6,0,1):0;
   if(gone>0){const speed=clamp((m.roll-m.edge)/gone*2.8,-3,3);m.to+=(speed-m.to)*Math.min(1,gone*3);m.edge=m.roll;m.sway=p.sway;}
@@ -1822,7 +1825,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   if(!board)pose.wide+=WIDE*p.brace*(1-wedge);const stance_=pose.wide;
   // Follow the slope at each boot, leaving the torso free to absorb the
   // difference. On a board the feet share a deck, never two separate lifts.
-  const weight=p.press, point=p.yaw+(board?0:stop), lateral=Math.sin(point), forward=Math.cos(point);
+  const weight=m.press=follow_(m.press_||={on:0},p.press,40,dt_), point=p.yaw+(board?0:stop), lateral=Math.sin(point), forward=Math.cos(point);
   const counter=clamp(p.pivotRate*.09,-.48,.48);
   pose.press=weight;pose.crouch-=1.1*p.drop;pose.arms+=.3*Math.min(1,p.drop*2)+.1*Math.abs(p.pedal)*p.steeled; // legs long over a kink, arms out
   // A sideways press contacts the narrow steel directly under the loaded
@@ -2032,9 +2035,13 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   // Low over a knuckle the loaded end hangs to the snow and the chest stays up over it. A hand drag takes over the whole body.
   const nosed=air?Math.min(1,Math.abs(p.trail)*3):0, drag=air&&p.hands>.001?dragging(p,course?Math.max(0,p.y-course.height(p.s,p.x)):.4,r.H,r.pivot):air&&p.furl+p.pike>.001?balled(p):null;
   if(nosed){pose.lean-=p.pitch*.55*nosed;pose.arms+=.25*nosed;pose.float*=1-.45*nosed;}
+  fluid(pose,gone>.6||!m.fluid?m.fluid={}:m.fluid,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15)))); // no part of the body starts or stops at full speed
   shaken(p,pose);if(p.saveHand&&!put&&!air&&!rail)put=handDown(p);
+  if(drag&&!(p.hands>.001))drag.w*=ease_(p.left*5); // unrolled again by the time the snow comes
   if(drag)pose.float*=1-drag.w;
-  pose.put=put||drag;if(put?.free)pose.free=put.free;
+  // Coming down out of one of those, the body unfolds; only the boots are on the snow at once.
+  if(drag)m.drag={put:drag,w:drag.w};else if(m.drag){m.drag.w*=Math.exp(-(m.drag.k=Math.min(16,(m.drag.k||0)+300*dt_))*dt_);if(!dt_||put||m.drag.w<.004)m.drag=null;}
+  pose.aloft=air?1:0;pose.put=put||drag||(m.drag?{...m.drag.put,w:m.drag.w,stood:!air}:null);if(put?.free)pose.free=put.free;
   r.pose(pose);
   if(air){orient(r,p.yaw,p.pitch,p.axis);if(drag)tipped(r,front(p,board),drag.lay*drag.w);if(p.cork)corked(r,p.turn,-.42*p.cork);}else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);
   lay(r,bend,p.lie,p.turn,(rail?-p.tip*.34:-lean)-1.15*sit*p.downSide,dig,p.wall||0);

@@ -67,6 +67,7 @@ export function makeTape(info,bots=0){
   };
 }
 // Plays one rider's track back into a state object. `at` can jump anywhere.
+const MUSCLE=new Set(['sway','flex','arm','reach','absorb','prepare','fold','balanceArm','shoulders','stand','phase']);
 export function makePlayer(tr){
   const {cols,data,time,fixed,words}=tr, n=time.length, w=cols.length;
   const parsed=new Map(), col=k=>cols.indexOf(k), YAW=col('yaw'), PITCH=col('pitch'), S=col('s'), NAMES=[...new Set(Object.values(NAMED))].map(k=>[k,col(k)]);
@@ -82,6 +83,7 @@ export function makePlayer(tr){
     let u=i<n-1?Math.min(1,Math.max(0,(t-time[i])/(time[i+1]-time[i]))):0;
     // Landing sets the angles back in one step, and robots reappear elsewhere. Never blend across those.
     const next=u?wordsOf(wordAt(i+1)):state, teleport=u>0&&jump(i,S,6), snap=u>0&&(next.surface!==state.surface||jump(i,YAW,1.2)||jump(i,PITCH,1.2));
+    const on=snap&&!jump(i,YAW,1.2)&&!jump(i,PITCH,1.2); // only leaving or touching the snow: the clock and the body carry on through it, or they would stand still for a picture and then leap
     // Which move over a rail or wall it is, is a name and not an amount: never show something between two of them.
     const other=u>0?new Set(NAMES.filter(([,c])=>jump(i,c,.01)).map(([k])=>k)):null; // the same goes for `pin`, where a pole tip stands: it is lifted and set down again, never dragged
     const holds={}, inner=[], set=(k,v)=>{
@@ -93,7 +95,7 @@ export function makePlayer(tr){
     for(const k in fixed)set(k,fixed[k]);
     for(let c=0;c<w;c++){
       const k=cols[c], a=data[i*w+c], place=k==='s'||k==='x'||k==='y';
-      set(k,!u||teleport||k==='gestT'&&data[(i+1)*w+c]<a||snap&&!place||other?.has(NAMED[k])||k.startsWith('pin')&&jump(i,c,.3)?a:a+(data[(i+1)*w+c]-a)*u);
+      set(k,!u||teleport||k==='gestT'&&data[(i+1)*w+c]<a||snap&&!place&&!(on&&MUSCLE.has(k))||other?.has(NAMED[k])||k.startsWith('pin')&&jump(i,c,.3)?a:a+(data[(i+1)*w+c]-a)*u);
     }
     p.rail=null;
     for(const k in state)p[k]=typeof state[k]==='object'?structuredClone(state[k]):state[k]; // copies, because the ride may write in them

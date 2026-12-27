@@ -11,6 +11,8 @@
 //   the player's own controls instead of the pilot: the left stick, and the pop thumb pushed to a side (null lets go, which pops).
 //   A moment of 1000 or more is a place instead: 1143 is 143 m down the trail. to:x steers to that line across the trail, the way a player would.
 //   friends:[{ds, x, board, kit, wear, late, drive}] ride along, ds metres ahead or behind. drive:1 has them ride the same moves, `late` seconds after.
+//   sound:1 also writes sound.wav: what the ride sounds like (sound.js), in time with the pictures of an edit, slow motion included.
+//   EARS=<folder> takes the sound from the public/ of another version of the game.
 //   find:true only looks for tricks: it writes one still of each, taken at its best moment, and prints when they happen.
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=path.join(__dirname,'../../public'), [,,out,raw]=process.argv, job={w:1280,h:720,fps:24,secs:3,rate:1,cam:'side',size:0,seed:7919,pace:17,start:4,ride:45,slices:3,bag:[{spin:1,grab:2}],...JSON.parse(raw)};
@@ -49,14 +51,25 @@ if(J.mix||J.clips){
     for(let k=1;k<=n;k++){want={open:cut?0:dt/2/n,exporting:true,src:cut?src:src-dt/2+dt/2*k/n,dt:cut?0:k===1?dt/2+dt/2/n:dt/2/n,cut,cam:c.cam,angle:c.angle,filmer:c.filmer,look:c.look,size:c.size||0,shake:c.shake,film,shot:c.shot||null};W.shoot(want.dt);g.globalAlpha=1/k;g.drawImage(canvas,0,0,J.w,J.h);}
     g.globalAlpha=1;was=i;at=t;done.canvas.width=J.w;done.canvas.height=J.h;const ok=done.draw(flat,null,J.w,J.h,{look:LOOKS.of(e,c),amount:1,time:t,push:LOOKS.push(EDIT.going(e,t))});return (ok?done.canvas:flat).toDataURL('image/jpeg',.94);};
 }
+/* The sound of the edit, made without playing it. Every moment is read from the same recording as the pictures. */
+window.sound=async(from,to)=>{
+  const {makeDesk,mix,events,keep,snowUnder}=await import('/ears/sound.js'),foley=await import('/ears/foley.js').catch(()=>null),{makePlayer}=await import('/replay.js');
+  const rate=48000,e=window.edit,ctx=new OfflineAudioContext(2,Math.ceil((to-from)*rate),rate);if(foley)await foley.load(ctx,'/ears/foley.mp3');const desk=makeDesk(ctx),play=makePlayer(take.me),q=spawn(c,0,0),step=1/60;let was=null,i=-1,at=-1;
+  const near=friends.length?.16:0;q.board=!!J.board;desk.level(1.1,0,.03);
+  for(let t=from;t<to;t+=step){const o=EDIT.at(e,t),k=e.clips[o.i],pace=EDIT.pace(k,o.src),cut=o.i!==i||Math.abs(o.src-at)>.4;i=o.i;at=o.src;play(q,o.src,c);
+    const env={rate:Math.min(1,pace),down:q.s/c.finish,off:Math.abs(q.x)-c.half(q.s),soft:c.snow?.(q.s,q.x),indoor:false,inside:false,cut,snow:'packed',woods:.5,other:near?{near:near*Math.min(1,q.v/12),pan:Math.sin(t*.7)*.6}:null};
+    desk.set(mix(q,env),t-from,step,env.rate);if(cut)was=null;for(const [n,g,more] of events(was,q))desk.hit(n,g,{...snowUnder(q,env),...more},t-from+.005);was=keep(q);}
+  desk.level(0,to-from-.06,.02);const b=await ctx.startRendering(),L=b.getChannelData(0),R=b.getChannelData(1),pcm=new Int16Array(L.length*2);for(let n=0;n<L.length;n++){pcm[2*n]=Math.max(-1,Math.min(1,L[n]))*32767;pcm[2*n+1]=Math.max(-1,Math.min(1,R[n]))*32767;}
+  const u=new Uint8Array(pcm.buffer);let x='';for(let n=0;n<u.length;n+=32768)x+=String.fromCharCode(...u.subarray(n,n+32768));return btoa(x);
+};
 window.reset=()=>{last=null;};window.tricks=tricks;window.len=take.length;window.ready=true;
 </script>`;
 // clean:1 takes away what is only there to help you ride: the little flags, the dye on the lips and the size signs.
 const tidied=s=>[['drawFlags(flags, all);',''],["const dye = M('#3f7fe0', { ","const dye = M('#3f7fe0', { visible: false, "],["const sign = place(f.s - 3,","const sign = place(-900,"],['for (const o of decor.signs) sign(...o);','']].reduce((s,[a,b])=>{if(!s.includes(a))throw Error('film.js: '+a+' is gone from mountain.js');return s.replace(a,b);},s);
 // No names on a film that goes out: the prints with lettering give way to the painted ones.
 const unnamed=s=>[['/ .7 * 4))(','/ .7 * 3))('],['FLAG(o.art % FLAGS)','FLAG(2 + o.art % 4)']].reduce((s,[a,b])=>{if(!s.includes(a))throw Error('film.js: '+a+' is gone from artwork.js');return s.replace(a,b);},s);
-const TYPES={'.js':'text/javascript','.webp':'image/webp','.css':'text/css'};
-http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/'){r.setHeader('content-type','text/html');return r.end(page);}try{let b=fs.readFileSync(path.join(ROOT,path.normalize(u)));if(job.clean&&u==='/mountain.js')b=tidied(b+'');if(job.clean&&u==='/artwork.js')b=unnamed(b+'');r.setHeader('content-type',TYPES[path.extname(u)]||'application/octet-stream');r.end(b);}catch{r.statusCode=404;r.end();}}).listen(0,async function(){
+const TYPES={'.js':'text/javascript','.webp':'image/webp','.css':'text/css','.mp3':'audio/mpeg'};
+http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/'){r.setHeader('content-type','text/html');return r.end(page);}try{let b=u.startsWith('/ears/')?fs.readFileSync(path.join(process.env.EARS||ROOT,path.normalize(u.slice(5)))):fs.readFileSync(path.join(ROOT,path.normalize(u)));if(job.clean&&u==='/mountain.js')b=tidied(b+'');if(job.clean&&u==='/artwork.js')b=unnamed(b+'');r.setHeader('content-type',TYPES[path.extname(u)]||'application/octet-stream');r.end(b);}catch{r.statusCode=404;r.end();}}).listen(0,async function(){
   const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:job.w,height:job.h}});
   let up=false;p.on('pageerror',e=>{if(!e?.message)return;console.log('page:',e.message,(e.stack||'').split('\n')[1]||'');if(!up)process.exit(1);});p.on('console',m=>m.type()==='error'&&console.log(m.text().slice(0,300)));
   await p.goto('http://localhost:'+this.address().port);await p.waitForFunction('window.ready',null,{timeout:45000});up=true;
@@ -65,7 +78,8 @@ http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/'){r.setHeader('c
   else if(job.find){const T=job.times?job.times.map(t=>({off:t,best:t,land:t,name:'at'})):await p.evaluate('window.tricks.map(t=>({off:t.off,best:t.best,land:t.land,rail:t.rail,name:t.name}))');console.log('length',await p.evaluate('window.len'));
     for(const [i,t] of T.entries()){console.log(i,t.name,t.rail?'rail':'',t.off.toFixed(1),t.best.toFixed(2),t.land.toFixed(1));for(const cam of job.cams||[job.cam]){await p.evaluate(()=>window.reset());save(`${String(i).padStart(2,'0')}-${cam.replace(':','-')}.jpg`,await p.evaluate(([t,c])=>window.shoot(t,c),[t.best,cam]));}}}
   else if(job.mix||job.clips){const total=await p.evaluate('window.total'),[a,z]=job.only||[0,total];console.log('film',total.toFixed(1),JSON.stringify(await p.evaluate('window.edit.clips.map(c=>[+c.from.toFixed(1),+c.to.toFixed(1),c.angle?.id||c.cam,c.fx||"",(c.hits||[]).map(h=>h.kind).join()])')));
-    const n=Math.round((Math.min(z,total)-a)*job.fps),t0=Date.now(),step=job.step||1;for(let i=0;i<n;i+=step)save(String(i).padStart(4,'0')+'.jpg',await p.evaluate(([t,d])=>window.frame(t,d),[a+i/job.fps,1/job.fps]));console.log('sec/frame',((Date.now()-t0)/1000/Math.ceil(n/step)).toFixed(2));}
+    const n=Math.round((Math.min(z,total)-a)*job.fps),t0=Date.now(),step=job.step||1;for(let i=0;i<n;i+=step)save(String(i).padStart(4,'0')+'.jpg',await p.evaluate(([t,d])=>window.frame(t,d),[a+i/job.fps,1/job.fps]));console.log('sec/frame',((Date.now()-t0)/1000/Math.ceil(n/step)).toFixed(2));
+    if(job.sound){const pcm=Buffer.from(await p.evaluate(([a,z])=>window.sound(a,z),[a,Math.min(z,total)]),'base64'),h=Buffer.alloc(44);h.write('RIFF',0);h.writeUInt32LE(36+pcm.length,4);h.write('WAVEfmt ',8);h.writeUInt32LE(16,16);h.writeUInt16LE(1,20);h.writeUInt16LE(2,22);h.writeUInt32LE(48000,24);h.writeUInt32LE(192000,28);h.writeUInt16LE(4,32);h.writeUInt16LE(16,34);h.write('data',36);h.writeUInt32LE(pcm.length,40);fs.writeFileSync(path.join(out,'sound.wav'),Buffer.concat([h,pcm]));}}
   else{const n=Math.round(job.secs*job.fps);const t0=Date.now();for(let i=0;i<n;i++){save(String(i).padStart(4,'0')+'.jpg',await p.evaluate(t=>window.shoot(t),job.from+i/job.fps*job.rate));if(i===5)console.log('sec/frame',((Date.now()-t0)/6000).toFixed(2));}}
   await b.close();process.exit(0);
 });
