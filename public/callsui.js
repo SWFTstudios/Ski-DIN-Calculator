@@ -27,7 +27,7 @@ export function makeCalls(app){
     }
     if(changed)app.save();else if(c.n.runs+c.n.lands+c.n.slams!==before)app.keep();
     if(changed||now-drawn>120){drawn=now;line(now<till?said:p.done?'':status(p));}
-    const quiet=p.v<(p.done?5:.4)&&p.surface==='snow'&&!p.rail&&!p.tumble&&!p.down&&!p.fix&&$('storyNews').hidden&&(p.done||p.going||p.foot)&&!app.world().hang?.talk; // nor in the middle of a chat at the base
+    const quiet=p.v<(p.done?5:.4)&&p.surface==='snow'&&!p.rail&&!p.tumble&&!p.down&&!p.fix&&$('storyNews').hidden&&(p.done||p.going||p.foot)&&!app.world().hang?.talk&&!$('sheet').open; // nor over a menu, or in the middle of a chat at the base
     still=quiet?still+dt:0;if(!quiet){if(!buzz.hidden)hush();return;}
     if(still<1.6||now<quietTo||playing)return;
     if(app.hush?.())return; // nobody knows you in act one
@@ -74,6 +74,7 @@ export function makeCalls(app){
     on.onclick=next;picks.onclick=e=>{const k=e.target.closest('[data-pick]'), save=b.lines[i][3]?.save;if(!k)return;if(save)b.keep?.(save,+k.dataset.pick);next();};
     // Skip still stops at a choice that counts.
     root.querySelector('[data-skipscene]').onclick=()=>{const k=b.lines.findIndex((l,n)=>n>i&&l[3]?.save);if(b.lines[i][3]?.save)return;if(k>0){i=k-1;next();return;}after=b.go||'';app.shut();};
+    const esc_=e=>{e.preventDefault();root.querySelector('[data-skipscene]').click();};sheet.addEventListener('cancel',esc_);sheet.addEventListener('close',()=>sheet.removeEventListener('cancel',esc_),{once:true}); // Back and Escape do what Skip does
     next();on.focus({preventScroll:true});return true;
   }
 

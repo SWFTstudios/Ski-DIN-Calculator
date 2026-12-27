@@ -65,7 +65,7 @@ export function makeStoryScreen(app){
   }
   // The people in a new step say what it is about, once, while you stand still at the top or the bottom.
   function open(p,now){
-    const at=stepOf(c), dt=Math.min(.3,(now-was)/1000);was=now;still=(p.done?p.v<5:p.v<.4&&!p.going)&&!p.tumble&&!p.fix&&!app.world().hang?.talk?still+dt:0;
+    const at=stepOf(c), dt=Math.min(.3,(now-was)/1000);was=now;still=(p.done?p.v<5:p.v<.4&&!p.going)&&!p.tumble&&!p.fix&&!app.world().hang?.talk&&!$('sheet').open?still+dt:0;
     if(!at?.step.lines||c.told[at.step.id]||still<.9||now<shownTill-2600)return;
     if(app.scene?.(at.step.lines,'Let’s go',null,more)){c.told[at.step.id]=1;app.save();still=0;}
   }
@@ -81,7 +81,7 @@ export function makeStoryScreen(app){
     for(const n of news){
       if(n.up&&now>till)say(n.up.map(k=>`${SKILLS[k].name} ${rating(c,k)}`).join(' · '));
     }
-    if(news.some(n=>n.goal?.id==='throw')){landed=now;tripped=0;}const back=news.find(n=>n.again);if(back)redo=back.again;
+    if(news.some(n=>n.goal?.id==='throw')){landed=now;tripped=0;}const retry=news.find(n=>n.again);if(retry)redo=retry.again;
     tell(news);const told=direct(p,now);if(told)$('aim').hidden=true;else{open(p,now);pin(p);}
     if(news.length)news.some(n=>n.goal)?app.save():app.keep();
     if(news.length||now-drawn>250){drawn=now;const [what,how]=status();told||p.done&&!p.foot?line(''):now<till?line(said):line(what,p.v<2?how:'');}
