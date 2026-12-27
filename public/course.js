@@ -62,10 +62,11 @@ function rail(f){
     set(ground){
       const y=d=>ground(f.s+d);from=y(on);fall=(y(off)-from)/long;
       if(f.flow){
-        /* A giant rail runs with the shape of the hill, smoothed out, `rise` metres higher half way along and `out` metres higher at its end. */
+        /* A giant rail runs with the shape of the hill, smoothed out, `rise` metres higher half way along and `out` metres higher at its end.
+           One that is a `span` goes straight across instead, whatever drops away under it. */
         const n=Math.round(long/2), soft=d=>{const w=Math.min(14,d-on,off-d);if(w<.5)return y(d);let a=0;for(let i=-4;i<=4;i++)a+=y(d+i*w/4);return a/9;};
         const line=d=>from+fall*(d-on), hang=u=>f.h+f.rise*Math.sin(Math.PI*u)**2+f.out*ease((u-.55)/.45);
-        P=Array.from({length:n+1},(_,i)=>{const u=i/n, d=on+u*long;return [u*long,Math.max(soft(d)+hang(u),y(d)+.3)-line(d)];});return;
+        P=Array.from({length:n+1},(_,i)=>{const u=i/n, d=on+u*long;return [u*long,Math.max((f.span?line(d):soft(d))+hang(u),y(d)+.3)-line(d)];});return;
       }
       if(f.parts){P=[[0,f.h||.45]];for(const [kind,m,more=0] of f.parts){const [d,h]=P.at(-1);P.push([d+m,h+(kind==='flat'?-fall*m:-Math.tan(more*rad)*m)]);}}
       // Where the hill bulges up under it, the crew sets the whole thing higher so it never touches the snow.
@@ -217,7 +218,7 @@ export function makeCourse(way){
   }
   if(typeof run.land!=='string')return course(run);
   const land=LAND.get(run.land);if(!land)throw new Error(run.land+' is not loaded');
-  if(run.open)return openCourse(run,land,{survey,jump,bump:snow,rail});
+  if(run.open)return openCourse(run,land,{survey,jump,bump:snow,rail,pipe});
   return Object.assign(course({features:[...land.features||[],...wild(run.land)],powder:land.powder,width:land.width,...run,land}),{id:run.land});
 }
 const lerp=(t,s)=>{let i=1,j=t.length-1;while(i<j){const m=(i+j)>>1;if(s>t[m][0])i=m+1;else j=m;}const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
@@ -697,15 +698,20 @@ export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,academy:ACADEMY,superpipe:SUPE
 /* Made-up mountains, worked out in peaks.js. You ride them anywhere, like free roam. Being made up, they can be kinder than real snow: `float` is
    how much of the real pull of gravity there is in the air, and `cushion` how many times harder you can come down. */
 export const PEAKS=[
-  {id:'leviathan',name:'Leviathan Peak',place:'a made-up giant',run:'levroam',about:'Six kilometres of giant jumps, and long rails along the bones of something enormous.'},
+  {id:'leviathan',name:'Leviathan Peak',place:'a made-up giant',run:'levroam',about:'Three peaks on one hill, on the bones of something enormous. Each has a race with hidden shortcuts, a slopestyle, a superpipe, one huge jump and a wild side.'},
   {id:'cinder',name:'Cinderhead',place:'a made-up volcano',run:'cinroam',about:'Ride over a vent and it blows you into the sky. Jump the cracks of lava, or get hot feet.'},
   {id:'tilt',name:'Tilt',place:'a made-up pinball mountain',run:'tiltroam',about:'A pinball table you ride down at night. Bumpers throw you, wires carry you, and the targets are there to be smashed.'},
   {id:'moon',name:'Low Moon',place:'made up, a third of the pull',run:'moonroam',about:'Everything floats. The big jumps carry you well over a hundred metres, and jets push you higher on the way.'},
   {id:'sugar',name:'Sugarfall',place:'a made-up mountain of sweets',run:'sugroam',about:'Land on the jelly any way up and it throws you back into the air. Then try the cannon.'}
 ];
-TRAIL.levroam={name:'Leviathan Peak · Ride anywhere',land:'levroam',open:true,start:'levsky',length:6000,finish:7000,float:.85,cushion:2.6,
-  credit:'A made-up mountain: 6 km long and 1,700 m down. Jumps this big would hurt you on real snow, so here the landings are softer and you hang a little longer.',
-  decor:{see:760,far:2300,made:true,time:'evening',title:'LEVIATHAN PEAK',lodge:'THE BELLY',signs:[],guns:[],nets:[]}};
+// `events` are the races you can enter here (contest.js): `trail` is the title of the way they run down.
+TRAIL.levroam={name:'Leviathan Peak · Ride anywhere',events:[
+    {id:'crown-run',title:'Crown Run',about:'The Skull, top to bottom. Steep, narrow and full of teeth.',trail:'Crown Run'},
+    {id:'ribcage',title:'Ribcage',about:'The Ribs, flat out through a cage of bone.',trail:'Ribcage'},
+    {id:'tailspin',title:'Tailspin',about:'The Tail. Wide swings and one huge jump into the village.',trail:'Tailspin'}],
+  land:'levroam',open:true,start:'levrace3',length:10500,finish:11500,float:.85,cushion:2.6,
+  credit:'A made-up mountain: 10 km long and 2,800 m down. Jumps this big would hurt you on real snow, so here the landings are softer and you hang a little longer.',
+  decor:{see:760,far:2300,made:true,time:'evening',title:'LEVIATHAN PEAK',lodge:'TAIL END',signs:[],guns:[],nets:[]}};
 {
   const made=(run,name,start,length,feel,credit,decor)=>{TRAIL[run]={name:name+' · Ride anywhere',land:run,open:true,start,length,finish:length+1000,...feel,credit:'A made-up mountain. '+credit,decor:{see:760,far:2300,made:true,title:name.toUpperCase(),signs:[],guns:[],nets:[],...decor}};};
   made('cinroam','Cinderhead','cinerupt',4960,{float:.85,cushion:3},'Real lava is not for riding on.',{time:'ember',look:'ash',lodge:'THE FURNACE'});

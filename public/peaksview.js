@@ -60,6 +60,9 @@ function drawRing(o, look) {
 /* ---------- the Leviathan ---------- */
 function drawRibs(course, o) {
   const list = [];
+  // Over a way that bends, each pair stands square to it: [s, x, way, how far out, how tall].
+  if (o.frames) { for (const [i, [s, x, way, w, t]] of o.frames.entries()) { const c = Math.cos(way), e = Math.sin(way), y = course.ground(s, x); for (const k of [-1, 1]) { const foot = course.ground(s - k * w * e, x + k * w * c) - 3 - y; if (i % 9 === 4 && k > 0) { list.push(horn([V(k * w, foot, 0), V(k * w * 1.04, t * .3, 0), V(k * w, t * .5, -1)], v => 1.15 - .7 * v, 7, 6).rotateY(way).translate(x - o.x, y, s)); continue; }
+    list.push(horn([V(k * w, foot, 0), V(k * w * 1.1, t * .42, -1), V(k * w * .82, t * .84, -3), V(k * w * .4, t * 1.02, -5), V(k * w * .07, t * .98, -6)], v => 1.25 - .85 * v).rotateY(way).translate(x - o.x, y, s)); } } const g = new THREE.Group(); mesh(merge(list), BONE(), g); g.position.x = o.x; return g; }
   for (let i = 0; i <= o.n; i++) { const u = i / o.n, big = .55 + .45 * Math.sin(Math.PI * u) ** .7, s = o.s0 + o.long * u, w = o.wide * big, t = o.tall * big, mid = course.ground(s, o.x);
     for (const k of [-1, 1]) { if (i === 3 && k > 0 && o.n > 11 || i === o.n - 2 && k < 0) { list.push(horn([V(k * w, course.ground(s, o.x + k * w) - 3, s), V(k * w * 1.04, mid + t * .3, s), V(k * w, mid + t * .5, s - 1)], v => 1.15 - .7 * v, 7, 6).translate(o.x, 0, 0)); continue; } // two of them broke off long ago
       list.push(horn([V(k * w, course.ground(s, o.x + k * w) - 3, s), V(k * w * 1.1, mid + t * .42, s - 1), V(k * w * .82, mid + t * .84, s - 3), V(k * w * .4, mid + t * 1.02, s - 5), V(k * w * .07, mid + t * .98, s - 6)], v => 1.2 - .85 * v).translate(o.x, 0, 0)); } }
@@ -119,8 +122,8 @@ function drawArch(course, o) {
 
 /* ---------- gates and the stadium ---------- */
 function drawGate(course, o) {
-  const g = new THREE.Group(), y = course.ground(o.s, o.x); g.position.set(o.x, y, o.s);
-  for (const k of [-1, 1]) { const f = course.ground(o.s, o.x + k * o.wide / 2) - y; mesh(new THREE.BoxGeometry(1.6, o.tall + 3, 1.6).translate(k * o.wide / 2, f + o.tall / 2 - 1.5, 0), paint('#1a1d29'), g); mesh(new THREE.BoxGeometry(.3, o.tall, .3).translate(k * (o.wide / 2 - 1), f + o.tall / 2, -.9), glow(o.colour), g, false); }
+  const g = new THREE.Group(), y = course.ground(o.s, o.x), c = Math.cos(o.way || 0), e = Math.sin(o.way || 0); g.position.set(o.x, y, o.s); g.rotation.y = o.way || 0;
+  for (const k of [-1, 1]) { const f = course.ground(o.s - k * e * o.wide / 2, o.x + k * c * o.wide / 2) - y; mesh(new THREE.BoxGeometry(1.6, o.tall + 3, 1.6).translate(k * o.wide / 2, f + o.tall / 2 - 1.5, 0), paint('#1a1d29'), g); mesh(new THREE.BoxGeometry(.3, o.tall, .3).translate(k * (o.wide / 2 - 1), f + o.tall / 2, -.9), glow(o.colour), g, false); }
   const b = words(o.text, o.colour, o.wide, o.wide / 8.5); b.position.set(0, o.tall, -.95); g.add(b); mesh(new THREE.BoxGeometry(o.wide + 2, o.wide / 8, 1.4).translate(0, o.tall, 0), paint('#1a1d29'), g); return g;
 }
 function drawStadium(course, o) {
@@ -135,9 +138,16 @@ function drawStadium(course, o) {
   return g;
 }
 
+// A board beside a way: where a fork goes, or which peak this is.
+function drawBoard(course, o) {
+  const g = new THREE.Group(), w = 9; g.position.set(o.x, course.ground(o.s, o.x), o.s); g.rotation.y = o.way;
+  for (const k of [-1, 1]) mesh(new THREE.CylinderGeometry(.14, .17, 5.6, 8).translate(k * 3.4, 2.2, .2), paint('#1a1d29'), g);
+  const b = words(o.text, o.colour, w, 1.9); b.position.set(0, 4.3, -.06); g.add(b); if (o.sub) { const q = words(o.sub, '#11131c', w, 1.1); q.position.set(0, 2.7, -.06); g.add(q); } mesh(new THREE.BoxGeometry(w + .3, o.sub ? 3.3 : 2.2, .16).translate(0, o.sub ? 3.75 : 4.3, .1), paint('#1a1d29'), g); return g;
+}
+
 /* The props of a made-up mountain: where each stands, from how far it shows, and how to build it. */
 export function peakProps(course) {
-  const draw = { ...ODD, ribs: [drawRibs, 1500], skull: [drawSkull, 1500], spire: [drawSpire, 1900], crystal: [drawCrystal, 620], arch: [drawArch, 1300], gate: [drawGate, 900], stadium: [drawStadium, 1500] };
+  const draw = { ...ODD, ribs: [drawRibs, 1500], skull: [drawSkull, 1500], spire: [drawSpire, 1900], crystal: [drawCrystal, 620], arch: [drawArch, 1300], gate: [drawGate, 900], board: [drawBoard, 420], stadium: [drawStadium, 1500] };
   return [...course.sights.map(o => ({ s: o.s, x: o.x, far: draw[o.kind][1], make: () => draw[o.kind][0](course, o), tick(clock, here) { this.g.tick?.(clock); if (o.kind === 'planet') { const y = course.ground(here.s, here.x); this.y = this.y === undefined || Math.abs(y - this.y) > 90 ? y : this.y + (y - this.y) * .02; this.g.position.set(here.x, this.y, here.s); this.g.ball.rotation.y = 1 + clock * .01; } } })), ...course.hits.filter(h => h.giant).map(h => ({ s: h.s, x: h.x, far: 600, make: () => drawKicker(course, h) })),
     ...course.rings.map(o => ({ s: o.s, x: o.x, far: 650, make: () => drawRing(o, course.decor.look), tick(clock) { this.g.scale.setScalar(1 + .025 * Math.sin(clock * 3 + o.s)); } })),
     ...(course.pads || []).flatMap(o => drawPad(course, o)), ...(course.panes || []).map(o => drawPane(course, o))];
