@@ -46,6 +46,8 @@ import onboard from '../public/onboard.js';
 import onboardCss from '../public/onboard.css';
 import lookCss from '../public/look.css';
 import barCss from '../public/bar.css';
+import pauseMenuCss from '../public/pausemenu.css';
+import pauseDeck from '../public/pausedeck.js';
 import rideHudCss from '../public/ridehud.css';
 import rideHud from '../public/ridehud.js';
 import bar from '../public/bar.js';
@@ -293,6 +295,7 @@ const FILES = {
   '/places.js': [places, JS], '/painted.js': [painted, JS], '/picker.js': [pickerJs, JS], '/lounge.js': [loungeJs, JS], '/smalltalk.js': [smalltalkJs, JS], '/hangout.js': [hangoutJs, JS], '/hangview.js': [hangviewJs, JS], '/hangui.js': [hanguiJs, JS], '/picker.css': [pickerCss, CSS], '/relief.js': [reliefJs, JS], '/ranges.js': [rangesJs, JS],
   '/dangle.js': [dangle, JS], '/decals.js': [decals, JS], '/cloth/hoodup.cloth': [hoodup, CLOTH], '/cloth/hoodup.webp': [hoodupSewn, 'image/webp'],
   '/angles.js': [angles, JS],
+  '/pausemenu.css': [pauseMenuCss, CSS], '/pausedeck.js': [pauseDeck, JS],
   '/village.js': [villageJs, JS], '/villageview.js': [villageView, JS], '/minimap.js': [minimap, JS], '/parks.js': [parks, JS], '/parkfit.js': [parkFit, JS], '/parkcrew.js': [parkCrew, JS], '/ask.js': [askJs, JS], '/lesson.js': [lessonJs, JS], '/firstpark.js': [firstPark, JS], '/parkview.js': [parkView, JS], '/builder.js': [builderJs, JS], '/builder.css': [builderCss, CSS], '/marks.js': [marks, JS], '/weather.js': [weather, JS], '/snowfall.js': [snowfall, JS], '/lodge.js': [lodgeJs, JS], '/lodge.webp': [lodgeRack, 'image/webp'], '/kiosk.js': [kiosk, JS], '/kioskprint.js': [kioskPrint, JS], '/kiosk.webp': [kioskPrints, 'image/webp'], '/kioskrack.webp': [kioskRack, 'image/webp'], '/jibs.js': [jibs, JS], '/steel.js': [steel, JS], '/online.js': [online, JS], '/online.css': [onlineCss, CSS], '/net.js': [net, JS], '/pipe.js': [pipe, JS], '/hall.js': [hall, JS], '/roam.js': [roam, JS], '/roamview.js': [roamView, JS], '/graphics.js': [graphics, JS], '/rich.js': [rich, JS], '/ridehud.css': [rideHudCss, CSS], '/ridehud.js': [rideHud, JS], '/cloth/hands.cloth': [handShapes, CLOTH],
   '/scans.js': [scansJs, JS], '/wild.js': [wildJs, JS], '/lighting.js': [lightingJs, JS],
   '/arrival.js': [arrivalJs, JS], '/helicopter.js': [helicopterJs, JS], '/liftline.js': [liftlineJs, JS], '/liftsound.js': [liftsoundJs, JS], '/chairs.js': [chairsJs, JS], '/rideup.js': [rideupJs, JS],
