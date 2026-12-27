@@ -32,6 +32,13 @@ export const fetchScans = (light = small) => ready ||= (async () => {
 const FIRS = [320, 640]; let firs = null, bough = null; const tree = t => { wrapped(upright(t), true, 4); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.y = -1; t.offset.y = 1; return t; };
 // Gives `done` the pictures of the three light firs, or of the three under heavy snow.
 export const fetchFirs = (laden, done) => { firs ||= load('/firs.webp'); firs.then(b => Promise.all([0, 1, 2].map(i => cut(b, (i + (laden ? 3 : 0)) * FIRS[0], 0, ...FIRS)))).then(ts => done(ts.map(tree))).catch(e => { firs = null; console.warn(e); }); };
+// The snowy spruces as solid shapes, for the ones right beside you, made from the very trees in the pictures (`python tools/scans/make.py spruces`).
+// Each: how many points and corners, then 12 bytes a point (place in millimetres, which way it faces, how much sky it sees, its spot in bough.webp or 255 for snow), then the corners.
+let spruces = null; const SNOW = [.602, .558]; // a white spot in bough.webp
+export const readSpruces = b => { const v = new DataView(b), out = []; for (let o = 0; o < b.byteLength;) { const n = v.getUint32(o, true), m = v.getUint32(o + 4, true), g = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), uv: new Float32Array(n * 2), deep: new Float32Array(n), index: new Uint16Array(m) }; o += 8;
+  for (let i = 0; i < n; i++, o += 12) { for (let k = 0; k < 3; k++) { g.position[i * 3 + k] = v.getInt16(o + k * 2, true) / 1000; g.normal[i * 3 + k] = v.getInt8(o + 6 + k) / 127; } g.deep[i] = v.getUint8(o + 9) / 255; for (let k = 0; k < 2; k++) { const t = v.getUint8(o + 10 + k); g.uv[i * 2 + k] = t === 255 ? SNOW[k] : t / 254; } }
+  for (let i = 0; i < m; i++, o += 2) g.index[i] = v.getUint16(o, true); out.push(g); } return out; };
+export const fetchSpruce = (i, done) => { (spruces ||= load('/spruces.bin').then(b => b.arrayBuffer()).then(readSpruces)).then(l => done(l[i])).catch(e => { spruces = null; console.warn(e); }); };
 export const fetchBough = done => { (bough ||= load('/bough.webp')).then(b => cut(b, 0, 0, 320, 320)).then(t => done(tree(t))).catch(e => { bough = null; console.warn(e); }); };
 
 // Three bare aspens side by side, and two bushes and two tufts of dry grass. Each file stays one picture (wild.js).
