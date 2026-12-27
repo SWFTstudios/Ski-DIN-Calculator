@@ -57,7 +57,7 @@ export function steelPose(p,pose,lateral,forward,gap,H,free=1){
     pitch-=.16*late/.055*lead;
     // Straight along: one boot a little ahead, the skis a few degrees apart. Beside a thin rail the free ski hangs lower and tips by itself.
     const loose=p.slim*clamp(-s*p.stood)*flat*(1-hop);z+=.035*s*p.stood*flat;yaw+=s*(.02+.025*Math.sin(p.sway*1.3))*flat*(1-hop);
-    pitch+=loose*(-.09+.13*Math.sin(p.sway*1.7)-.12*p.tipV);const low=-.045*loose;
+    pitch+=loose*(-.15+.15*Math.sin(p.sway*1.7)-.12*p.tipV);const low=-(.095+.02*Math.sin(p.sway*1.2))*loose;
     if(hop){yaw+=dir*hop*(off?.26:.2)*(off?s*dir*.6:front*Math.cos(pi*k));if(off){z+=s*dir*.13*hop;pitch-=s*dir*.2*hop;}else pitch-=.1*hop*lead;}
     return {x:gap[i]*size*free,z:z*size,lift:(early+late+low)*size,yaw:s*yaw,edge:0,pitch,load:0};
   });
