@@ -1,15 +1,21 @@
 /* Where to ride: cards of every place, and behind each card its map. On a painted mountain you tap any spot to start there. A single run is shown as a
    strip with everything built on it. What the cards say is in places.js, how the pictures line up with the ground is in relief.js. */
-import {shelves,onLine,inside,SHELVES,SPOTS} from './places.js';
+import {shelves,onLine,inside,peaksOf,SHELVES,SPOTS} from './places.js';
 import {loadMap,along,COLOURS} from './trailmap.js';
 import {relief} from './relief.js';
 import {PAINTED} from './painted.js';
+import {numbers,limitsOf,fits,sorted,panel} from './ranges.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`), km=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';
 const LEVEL={green:'Easy',blue:'Medium',red:'Medium',black:'Hard',double:'Experts',free:'Never groomed',park:'Park'}, SIZE={S:'Small park',M:'Medium park',L:'Large park',XL:'Expert park',pipe:'22 ft halfpipe'}, KIND={glade:'Trees',mogul:'Moguls',bowl:'Open bowl'};
 const levelOf=l=>l.kind==='park'||l.kind==='pipe'?'park':l.level, ink=l=>COLOURS[levelOf(l)]||COLOURS.blue;
 // What a colour stands for when you pick it out on the map. Red is Europe's blue-to-black step, double is a harder black.
 const GROUPS={green:['Easy',['green']],blue:['Medium',['blue','red']],black:['Hard',['black','double','free']],park:['Parks',['park']]};
+// What you can sort and narrow down: the trails on a map, then the cards.
+const deg=n=>n+'°', LINES=[{key:'length',title:'Length',step:50,say:km,curve:2},{key:'fall',title:'Drop',step:10,say:m=>m+' m',curve:1.6},{key:'steep',title:'Steepness',step:1,say:deg}];
+const LINE_SORTS=[['name','Name','title'],['long','Longest first','length',-1],['short','Shortest first','length'],['steep','Steepest first','steep',-1],['mellow','Mellowest first','steep'],['drop','Biggest drop first','fall',-1],['high','Highest first','top',-1]];
+const CARDS=[{key:'longest',title:'Longest trail',step:100,say:km,curve:1.5},{key:'drop',title:'Drop, top to bottom',step:50,say:m=>m+' m',curve:1.3},{key:'trails',title:'Trails',step:1,say:String,curve:2}];
+const CARD_SORTS=[['','Our order'],['drop','Biggest drop first','drop',-1],['long','Longest trail first','longest',-1],['trails','Most trails first','trails',-1],['parks','Most parks first','parks',-1],['name','Name','name']];
 const pics=new Map(); // loaded once: {img, r} by mountain
 function picture(id){
   if(!pics.has(id)){const img=new Image();img.src=`relief/${id}.webp`;const p=Promise.all([img.decode().then(()=>img),import(`./relief/${id}.js`).then(m=>relief(m.default)),loadMap(id)]).then(([img,r,map])=>({img,r,map}));p.catch(()=>pics.delete(id));pics.set(id,p);}
@@ -19,6 +25,7 @@ function picture(id){
    `old(el,id)` draws the plain trail map for a mountain nobody has painted yet, `leave(hash)` goes to another page of the app.
    `events(id)` lists the contests on a mountain, [{id, title, run or trail, from}], and each gets a flag on the map that opens '#contest-<id>'. */
 export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[]}){
+  const cardsBy={sort:'',set:{},open:false}, linesBy={sort:'name',set:{},peak:''}; // how you sorted and narrowed them, until the page is closed
   let at='', strip='', chosen=null, live=null, focus=''; // the card that is open, the run whose strip is open, the spot you picked
   const here=()=>W().currentRun(), hill=()=>COURSE().mountainOf(here()), all=()=>shelves(COURSE(),W().runs(),{party:party()});
   const card=c=>{const now=c.kind==='hill'?c.id===hill():c.run===here();
@@ -29,22 +36,34 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[]}){
     if(at){
       const c=all().flatMap(s=>s.cards).find(c=>c.id===at);if(!c){at='';return html();}
       return `<div class="placeView">${head(c.name,c.place,'<button data-list aria-expanded="false">All trails</button>')}${PAINTED.includes(at)?`<div class="hill"><img class="first" src="${c.pic}" alt=""><canvas tabindex="0" role="application" aria-label="Map of ${esc(c.name)}. Drag to move, arrow keys work too. All trails has the same places as a list."></canvas>
-        <div class="hillKey" role="group" aria-label="Show">${Object.entries(GROUPS).map(([k,[n]])=>`<button data-only="${k}" aria-pressed="false" style="--c:${COLOURS[k]}">${n}</button>`).join('')}</div>
+        <div class="hillKey" role="group" aria-label="Show">${Object.entries(GROUPS).map(([k,[n]])=>`<button data-only="${k}" aria-pressed="false" style="--c:${COLOURS[k]}">${n}</button>`).join('')}<button class="more" data-filter>Sort and filter</button></div>
         <div class="hillZoom"><button data-zoom="1.8" aria-label="Closer">+</button><button data-zoom=".55" aria-label="Further away">−</button></div>
-        <div class="drop" aria-live="polite"></div><div class="trailList" hidden><input type="search" placeholder="Find a trail" aria-label="Find a trail" autocomplete="off"><div></div></div></div>`:'<div id="trailMap"></div>'}<p class="msg" role="alert"></p></div>`;
+        <div class="drop" aria-live="polite"></div><div class="trailList" hidden><input type="search" placeholder="Find a trail" aria-label="Find a trail" autocomplete="off"><button class="tune" aria-expanded="false">Sort and filter</button><div class="narrow" hidden></div><div class="rows"></div></div></div>`:'<div id="trailMap"></div>'}<p class="msg" role="alert"></p></div>`;
     }
     const list=all();
-    return `<div class="places"><p class="ask">Where to?</p>${list.length>1?`<div class="jump">${list.map(s=>`<button data-shelf="${s.id}">${esc(s.title)}</button>`).join('')}</div>`:''}${list.map(s=>`<section id="shelf-${s.id}" class="shelf ${s.id}"><h3>${esc(s.title)}</h3><div>${s.cards.map(card).join('')}</div></section>`).join('')}</div>`;
+    return `<div class="places"><p class="ask">Where to?</p><div class="jump"><button data-narrow aria-expanded="${cardsBy.open}">Sort and filter</button>${list.length>1?list.map(s=>`<button data-shelf="${s.id}">${esc(s.title)}</button>`).join(''):''}</div><div class="narrow"${cardsBy.open?'':' hidden'}></div><div class="shelves">${shelvesHtml()}</div></div>`;
   }
-  function open(id){live?.();live=null;at=id;strip='';chosen=null;}
+  // The cards that fit what you asked for. A card that opens something else has no size, so it goes when you narrow down.
+  function shelvesHtml(){
+    const list=all().map(s=>({...s,cards:sorted(s.cards.filter(c=>fits(c,cardsBy.set)),CARD_SORTS,cardsBy.sort)})).filter(s=>s.cards.length);
+    return list.map(s=>`<section id="shelf-${s.id}" class="shelf ${s.id}"><h3>${esc(s.title)}</h3><div>${s.cards.map(card).join('')}</div></section>`).join('')||'<p>No place fits all of that. Widen a range.</p>';
+  }
+  function open(id){live?.();live=null;if(id!==at){linesBy.set={};linesBy.peak='';}at=id;strip='';chosen=null;}
   function wire(page){
     const redraw=()=>{live?.();live=null;page.innerHTML=html();wire(page);page.scrollTop=0;};
     page.classList.toggle('onMap',!!at||!!strip);
     page.querySelectorAll('[data-shelf]').forEach(b=>b.onclick=()=>page.querySelector('#shelf-'+b.dataset.shelf).scrollIntoView({behavior:calm()?'auto':'smooth'}));
-    page.querySelectorAll('[data-place]').forEach(b=>{
+    const wireCards=()=>page.querySelectorAll('[data-place]').forEach(b=>{
       b.onclick=()=>{const c=all().flatMap(s=>s.cards).find(c=>c.id===b.dataset.place);focus=c.id;if(c.kind==='link')return leave(c.link);if(c.kind==='hill')open(c.id);else{live?.();at='';strip=c.run;}redraw();page.querySelector('[data-up]')?.focus({preventScroll:true});};
       if(PAINTED.includes(b.dataset.place))b.onpointerenter=()=>picture(b.dataset.place).catch(()=>{}); // a head start on the map
     });
+    wireCards();
+    const narrow=page.querySelector('.places .narrow'), open_=page.querySelector('[data-narrow]');
+    if(narrow){
+      const shelvesOf=()=>page.querySelector('.shelves'), count=()=>{const n=Object.keys(cardsBy.set).length;open_.textContent=n?`Sort and filter · ${n}`:'Sort and filter';page.querySelectorAll('[data-shelf]').forEach(b=>b.disabled=!page.querySelector('#shelf-'+b.dataset.shelf));};
+      const cards=all().flatMap(s=>s.cards);panel(narrow,{fields:CARDS,limits:limitsOf(cards,CARDS),sorts:CARD_SORTS,state:cardsBy,changed(){shelvesOf().innerHTML=shelvesHtml();wireCards();count();}});count();
+      open_.onclick=()=>{cardsBy.open=narrow.hidden;narrow.hidden=!cardsBy.open;open_.setAttribute('aria-expanded',cardsBy.open);};
+    }
     const back=page.querySelector('[data-up]');if(back)back.onclick=()=>{stepBack();redraw();[...page.querySelectorAll('[data-place]')].find(b=>b.dataset.place===focus)?.focus();};
     const say=t=>{const m=page.querySelector('.msg');if(m)m.textContent=t;};
     const go=async(b,to)=>{b.disabled=true;const was=b.textContent;b.textContent='Heading up…';say('');if(!await ride(to)&&b.isConnected){b.disabled=false;b.textContent=was;say('Couldn’t load that part of the mountain. Check your signal and try again.');}};
@@ -84,9 +103,13 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[]}){
       const hidden=q=>{const s=spot(q), b=r.place(s[0],s[1]);return b&&Math.hypot(b[0]-q[0],b[1]-q[1])>150;};
       lines=map.own.filter(l=>COURSE().RUNS[l.id]||roam).map(l=>{
         const at=points(l), pic=at.map(spot), path=new Path2D();pic.forEach((q,i)=>i?path.lineTo(q[0],q[1]):path.moveTo(q[0],q[1]));
-        const back=[0.15,.5,.85].filter(k=>hidden(along(l.at,k))).length>1;return {l,points:at,pic,path,back,level:levelOf(l),mid:spot(along(l.at,.5)),top:spot(l.at[0])};
+        const back=[0.15,.5,.85].filter(k=>hidden(along(l.at,k))).length>1;return {l,points:at,pic,path,back,level:levelOf(l),size:numbers(l),mid:spot(along(l.at,.5)),top:spot(l.at[0])};
       });
       const lift=new Path2D();d.lifts=map.lifts.map(([name,,a,b,x,y])=>{const p=spot([a,b]), q=spot([x,y]);lift.moveTo(p[0],p[1]);lift.lineTo(q[0],q[1]);const up=r.high(a,b)>r.high(x,y);return {name,top:up?p:q};});d.lift=lift;
+      d.peaks=peaksOf(lines.map(q=>q.l)).map(p=>{const q=lines.find(q=>q.l===p.line);return {...p,q,pic:q.top};});
+      const limits=limitsOf(lines.map(q=>q.size),LINES);panel(tune,{fields:LINES,limits,sorts:LINE_SORTS,state:linesBy,changed(){fill();draw();}});
+      if(d.peaks.length){tune.insertAdjacentHTML('afterbegin',`<label class="sortBy"><span>Peak or area</span><select data-peak><option value="">All of them</option>${d.peaks.map(p=>`<option>${esc(p.name)}</option>`).join('')}</select></label>`);tune.querySelector('[data-peak]').onchange=e=>toPeak(d.peaks.find(p=>p.name===e.target.value));}
+      fill();
       d.flags=events(id).flatMap(e=>{const q=lines.find(q=>e.run&&q.l.id===e.run||e.trail&&q.l.title===e.trail);return q?[{e,at:spot(along(q.l.at,clamp((e.from||0)/q.l.length,0,1)))}]:[];});
       // What is under the picture's lower edge: its own last colour.
       const dab=document.createElement('canvas').getContext('2d');dab.drawImage(d.img,0,d.r.h-40,d.r.w,40,0,0,1,1);d.foot=`rgb(${[...dab.getImageData(0,0,1,1).data].slice(0,3)})`;
@@ -99,7 +122,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[]}){
     const look=(p,z)=>{view={x:p[0],y:p[1],z:clamp(z,least,least*7)};hold();};
     const fly=(p,z)=>{if(calm()){look(p,z);return draw();}const a={...view}, was=view;look(p,z);const b=view;view=was;glide={a,b,t:performance.now()};draw();};
     const toPic=(x,y)=>[view.x+(x-w/2)/view.z,view.y+(y-h/2)/view.z], toBox=p=>[(p[0]-view.x)*view.z+w/2,(p[1]-view.y)*view.z+h/2];
-    const shows=q=>!only||GROUPS[only][1].includes(q.level);
+    const shows=q=>(!only||GROUPS[only][1].includes(q.level))&&(!linesBy.peak||q.l.side===linesBy.peak)&&fits(q.size,linesBy.set);
     function draw(){if(!raf&&on)raf=requestAnimationFrame(paint);}
     function paint(now){
       raf=0;if(!on||!d||!cv.isConnected)return;
@@ -117,8 +140,13 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[]}){
       const clear=(x,y,a,b)=>!taken.some(t=>x-a<t[2]&&x+a>t[0]&&y-b<t[3]&&y+b>t[1]);
       const dot=(p,r,fill,ring='#fff',wide=2)=>{g.beginPath();g.arc(p[0],p[1],r,0,7);g.fillStyle=fill;g.fill();g.lineWidth=wide;g.strokeStyle=ring;g.stroke();};
       if(near>1.7)for(const l of d.lifts){const p=toBox(l.top);if(p[0]<0||p[0]>w||p[1]<0||p[1]>h)continue;g.fillStyle='#26323f';g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();g.rect(p[0]-5,p[1]-5,10,10);g.fill();g.stroke();}
+      // The peaks, always in sight. One you can't reach on this picture is on the far side, and still leads there.
+      d.peakAt=[];g.textAlign='center';g.textBaseline='middle';for(const k of d.peaks){const p=toBox(k.pic), off=p[0]<0||p[0]>w;if(p[1]<0||p[1]>h)continue; // one off to the side has its sign at the edge
+        const text=k.name, on_=linesBy.peak===k.name;g.font='italic 800 17px "Barlow Condensed",system-ui';const a=(g.measureText(text.toUpperCase()).width+34)/2;let y=p[1]-22;const x=clamp(p[0],a+4,w-a-4);while(!clear(x,y,a+2,16)&&y>p[1]-140)y-=6;if(!clear(x,y,a+2,16)||y<14)continue;
+        if(!off){g.strokeStyle='#0b0e0f';g.lineWidth=2;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(p[0],y+14);g.stroke();}g.beginPath();g.roundRect(x-a,y-14,a*2,28,6);g.fillStyle=on_?'#c8ff2e':'#0b0e0f';g.fill();g.lineWidth=1.5;g.strokeStyle='#fff';g.stroke();
+        g.fillStyle=on_?'#0b0e0f':'#c8ff2e';g.beginPath();g.moveTo(x-a+8,y+6);g.lineTo(x-a+15,y-7);g.lineTo(x-a+22,y+6);g.closePath();g.fill();g.fillStyle=on_?'#0b0e0f':'#fff';g.fillText(text.toUpperCase(),x+12,y+1);taken.push([x-a,y-14,x+a,y+14]);d.peakAt.push([x-a,y-16,x+a,y+16,k]);}
       // The top of each trail is a dot, once there is room for them.
-      if(near>1.35||only)for(const q of lines)if(shows(q)&&q!==mine&&!q.back){const p=toBox(q.top);if(p[0]>-9&&p[0]<w+9&&p[1]>-9&&p[1]<h+9)dot(p,3.6,ink(q.l),'#fff',1.6);}
+      if(near>1.35||only||linesBy.peak||Object.keys(linesBy.set).length)for(const q of lines)if(shows(q)&&q!==mine&&!q.back){const p=toBox(q.top);if(p[0]>-9&&p[0]<w+9&&p[1]>-9&&p[1]<h+9)dot(p,3.6,ink(q.l),'#fff',1.6);}
       // Names: what you picked, then parks, then the long trails, as many as fit.
       g.textAlign='center';g.textBaseline='middle';const score=q=>(q===mine?1e6:0)+(q.level==='park'?3000:0)+q.l.length-(q.back?4000:0);let names=0;
       for(const q of [...lines].sort((a,b)=>score(b)-score(a))){
@@ -137,6 +165,8 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[]}){
       if(c?.event){drop.innerHTML=`<p><strong>${esc(c.event.title)}</strong><small>Contest</small></p><div><button class="main" data-go>Enter</button></div>`;drop.querySelector('[data-go]').onclick=()=>leave('#contest-'+c.event.id);return;}
       if(!c){drop.innerHTML=`<p><strong>Tap anywhere on the ${roam?'mountain':'trails'}</strong><small>You start right there.${you?' The red arrow is you.':''}</small></p><button data-any>${roam?'Start at the top':'Pick one for me'}</button>`;
         drop.querySelector('[data-any]').onclick=e=>{if(roam)go(e.currentTarget,{run:roam,top:true});else{const list=lines.filter(q=>!q.back&&shows(q)), q=list[Math.random()*list.length|0];if(q)pick(q,0,true);}};return;}
+      if(c?.peak){const k=c.peak, q=k.q;drop.innerHTML=`<p><strong>${esc(k.name)}</strong><small>${k.top.toLocaleString('en')} m up · ${k.count} ${k.count===1?'trail':'trails'}</small></p><div><button class="main" data-go>Start at the top</button><button data-see>Its trails</button></div>`;
+        drop.querySelector('[data-go]').onclick=e=>go(e.currentTarget,roam?{run:roam,map:k.line.at[0],name:k.name}:{run:k.line.id,s:0,top:true,name:k.name});drop.querySelector('[data-see]').onclick=()=>showList();return;}
       const park=l&&levelOf(l)==='park', run=l&&COURSE().RUNS[l.id], left=run?Math.max(0,run.finish-c.k*l.length):0;
       const facts=l?[park?SIZE[l.size]||'Park':[LEVEL[l.level],KIND[l.kind]].filter(Boolean).join(', '),c.k<.03?'from the top':Math.round(c.k*100)+'% of the way down',run?km(left)+' to the bottom':km(l.length)]:c.lift?['The top of the lift']:['Off the trails, wherever you like'];
       drop.innerHTML=`<p><strong>${l?`<i style="--c:${ink(l)}"></i>`:''}${esc(l?(l.no?l.no+' · ':'')+l.title:c.lift||'Your own spot')}</strong><small>${facts.map(esc).join(' · ')}</small></p>
@@ -150,6 +180,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[]}){
     function tap(x,y,reach){
       const p=toPic(x,y), lift=view.z/least>1.7&&d.lifts.map(l=>[Math.hypot(l.top[0]-p[0],l.top[1]-p[1])*view.z,l]).sort((a,b)=>a[0]-b[0])[0];
       if(roam&&lift&&lift[0]<14){const q=d.map.lifts.find(l=>l[0]===lift[1].name), up=d.r.high(q[2],q[3])>d.r.high(q[4],q[5]);chosen={lift:lift[1].name,at:up?[q[2],q[3]]:[q[4],q[5]],pic:lift[1].top};tell();return draw();}
+      const peak=d.peakAt?.find(b=>x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3])?.[4];if(peak)return toPeak(linesBy.peak===peak.name?null:peak);
       const flag=d.flags.find(f=>{const b=toBox(f.at);return Math.hypot(b[0]+6-x,b[1]-14-y)<reach;});if(flag){chosen={event:flag.e,pic:flag.at};tell();return draw();}
       let best=null;for(const q of lines){if(!shows(q))continue;const o=onLine(q.pic,p), far=o.far*view.z+(q.back?reach*.5:0);if(far<reach&&(!best||far<best.far))best={far,q,at:o.at};}
       if(best){ // back from the picture to the trail
@@ -159,6 +190,8 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[]}){
       const place=d.r.place(...p);if(roam&&place&&inside(d.r.rim,place)){chosen={at:place,pic:p};tell();draw();}
       else{chosen=null;tell();drop.querySelector('small').textContent=roam?'Nobody has measured the ground there. Tap closer to the trails.':'You start on a trail here, so tap one of the lines.';draw();}
     }
+    // Look at one peak and its trails only, or at all of them again.
+    function toPeak(peak){linesBy.peak=peak?.name||'';chosen=peak?{peak,pic:peak.pic}:null;fill();tell();if(peak)fly([peak.pic[0],peak.pic[1]+h*.22/view.z],Math.max(view.z,least*1.5));else draw();}
     // The same points along a trail as its line in the picture has.
     const points=l=>{const at=[];for(let i=1;i<l.at.length;i++){const [a,b]=[l.at[i-1],l.at[i]], k=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/60));for(let t=0;t<k;t++)at.push([a[0]+(b[0]-a[0])*t/k,a[1]+(b[1]-a[1])*t/k]);}at.push(l.at.at(-1));return at;};
     const held=new Map();let moved=0, gap=0;
@@ -172,10 +205,14 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[]}){
     cv.addEventListener('wheel',e=>{if(!d)return;e.preventDefault();e.stopPropagation();zoomAt(...box(e),Math.exp(-e.deltaY*(e.ctrlKey?.01:.0018)));},{passive:false});
     cv.onkeydown=e=>{if(!d)return;const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key], k={'+':1.5,'=':1.5,'-':1/1.5}[e.key];if(e.key==='Enter'||e.key===' ')tap(w/2,h/2,30);else if(m){view.x+=m[0]*60/view.z;view.y+=m[1]*60/view.z;hold();draw();}else if(k)zoomAt(w/2,h/2,k);else return;e.preventDefault();e.stopPropagation();};
     el.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=()=>d&&fly(chosen?.pic||[view.x,view.y],view.z*+b.dataset.zoom));
-    el.querySelectorAll('[data-only]').forEach(b=>b.onclick=()=>{only=only===b.dataset.only?'':b.dataset.only;el.querySelectorAll('[data-only]').forEach(o=>o.setAttribute('aria-pressed',o.dataset.only===only));draw();});
+    el.querySelectorAll('[data-only]').forEach(b=>b.onclick=()=>{only=only===b.dataset.only?'':b.dataset.only;el.querySelectorAll('[data-only]').forEach(o=>o.setAttribute('aria-pressed',o.dataset.only===only));fill();draw();});
     // The same trails as a list.
-    const list=el.querySelector('.trailList'), find=list.firstElementChild, rows=list.lastElementChild, more=page.querySelector('[data-list]');
-    const fill=()=>{const q=find.value.trim().toLowerCase();rows.innerHTML=[...lines].filter(o=>shows(o)&&(o.l.no+' '+o.l.title).toLowerCase().includes(q)).sort((a,b)=>a.l.title.localeCompare(b.l.title)).map(o=>`<button data-line="${lines.indexOf(o)}"><i style="--c:${ink(o.l)}"></i><b>${esc((o.l.no?o.l.no+' · ':'')+o.l.title)}</b><small>${esc(o.level==='park'?SIZE[o.l.size]||'Park':LEVEL[o.l.level])} · ${km(o.l.length)}</small></button>`).join('')||'<p>No trail by that name.</p>';};
+    const list=el.querySelector('.trailList'), find=list.firstElementChild, rows=list.querySelector('.rows'), tune=list.querySelector('.narrow'), tuner=list.querySelector('.tune'), more=page.querySelector('[data-list]');
+    const fill=()=>{const q=find.value.trim().toLowerCase();const n=Object.keys(linesBy.set).length+(linesBy.peak?1:0), fit=lines.filter(shows).length, pick_=tune.querySelector('[data-peak]');if(pick_)pick_.value=linesBy.peak;
+      tuner.textContent=n||only?`Sort and filter · ${fit} of ${lines.length} trails`:'Sort and filter';el.querySelector('[data-filter]').textContent=n?`${fit} of ${lines.length}`:'Sort and filter';el.querySelector('[data-filter]').setAttribute('aria-pressed',!!n);
+      rows.innerHTML=sorted(lines.filter(o=>shows(o)&&(o.l.no+' '+o.l.title).toLowerCase().includes(q)),LINE_SORTS,linesBy.sort,o=>({...o.size,title:o.l.title})).map(o=>`<button data-line="${lines.indexOf(o)}"><i style="--c:${ink(o.l)}"></i><b>${esc((o.l.no?o.l.no+' · ':'')+o.l.title)}</b><small>${esc(o.level==='park'?SIZE[o.l.size]||'Park':LEVEL[o.l.level])} · ${km(o.l.length)} · ${o.size.steep}°</small></button>`).join('')||'<p>No trail fits that.</p>';};
+    const showList=()=>{if(list.hidden)more.onclick();}, showTune=yes=>{tune.hidden=!yes;tuner.setAttribute('aria-expanded',yes);};
+    tuner.onclick=()=>showTune(tune.hidden);el.querySelector('[data-filter]').onclick=()=>{if(!d)return;showList();showTune(true);};
     more.onclick=()=>{if(!d)return;list.hidden=!list.hidden;more.setAttribute('aria-expanded',!list.hidden);more.textContent=list.hidden?'All trails':'Back to the map';if(!list.hidden){find.value='';fill();if(matchMedia('(hover:hover)').matches)find.focus();}};
     find.oninput=fill;rows.onclick=e=>{const b=e.target.closest('[data-line]');if(!b)return;more.onclick();pick(lines[+b.dataset.line],0,true);cv.focus({preventScroll:true});};
     const watch=new ResizeObserver(()=>{size();draw();});watch.observe(cv);
