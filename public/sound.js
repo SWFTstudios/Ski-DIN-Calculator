@@ -5,6 +5,7 @@
    Music from another app has to keep playing. Phones decide that from the page's audio session: "ambient" is the kind that
    mixes. An <audio> or <video> element can still take over, so everything here goes through Web Audio. */
 import {STRAND} from './liftsound.js';
+import {makeChimes} from './chimes.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t;
 const KINDS=['auto','packed','powder','ice','slush']; // named in the Sound page of the menu, in hub.js
 const LOUD={off:0,low:.32,mid:.7,high:1.25};
@@ -46,12 +47,13 @@ export function mix(p,env){
     plastic:rail&&(p.rail.box||p.rail.log)?.95*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0, railRate:.8+v/45
   };
   if(env.heli?.inside)out.wind*=.6;
+  out.heat=clamp(env.crowd?.heat||0);
   // Lifts near you (liftsound.js), and the ride up on one: the wind on the chair, the quiet inside a cabin, the snow under you as you glide off.
   const l=env.lifts, up=env.seat, in_=up?.inside?1:0;
   out.cable=l?clamp(l.cable)*(in_?.5:1):0;out.cablePan=l?.pan||0;out.cableRate=(l?.speed||5)/5;out.cableHz=in_?520:2600;
   out.wheels=l?clamp(l.wheels)*(in_?.6:1):0;out.wheelsPan=l?.wheelsPan||0;out.motor=l?clamp(l.motor)*(in_?.6:1):0;
   if(up){out.wind+=in_?.05:.2;out.windHz=in_?230:360;out.air*=in_?.4:1;out.glide+=.2*up.slide;}
-  for(const k of ['lift','gun','other','party','fire','heli']){const o=env[k];out[k]=o?clamp(o.near):0;out[k+'Pan']=o?clamp(o.pan,-1,1):0;}
+  for(const k of ['lift','gun','other','party','fire','heli','crowd']){const o=env[k];out[k]=o?clamp(o.near):0;out[k+'Pan']=o?clamp(o.pan,-1,1):0;}
   return out;
 }
 
@@ -117,6 +119,21 @@ const rotor=R=>(a,rate)=>{
     a[i]=hit*(1.5*Math.sin(6.2832*62*u*beat/rate)+3*low+.5*mid)+.35*low+.06*mid+.022*Math.sin(6.2832*1180*t)+.012*Math.sin(6.2832*1771*t);}
 };
 
+/* People at a contest, in two loops: talk and clapping all the time, then shouts and cowbells on top when somebody lands something. The ends run on
+   into the start, so the join can't be heard. */
+const ring=(rate,secs)=>{const out=new Float32Array(Math.round(rate*secs));return [out,(at,len,f)=>{const a=Math.round(at*rate), m=Math.round(len*rate);for(let i=0;i<m;i++)out[(a+i)%out.length]+=f(i/rate,i/m);}];};
+export function murmur(rate,secs){
+  const R=seeded(2024), [out,put]=ring(rate,secs);
+  for(let n=0;n<secs*16;n++){const hz=110+R()*150, form=450+R()*900, up=.8+R()*.5;let x=0,y=0,ph=0;const v=.05+R()*.05;put(R()*secs,.12+R()*.3,(t,u)=>{ph+=hz*(1+(up-1)*u)/rate;const s=2*(ph%1)-1, w=6.2832*form/rate;x+=w*(s-x-y*.35);y+=w*x;return v*y*Math.sin(Math.PI*u);});}
+  for(let n=0;n<secs*46;n++){const v=.05+R()**3*.24, f=700+R()*1500;let l=0;put(R()*secs,.035,t=>{const w=R()*2-1;l+=(w-l)*f/rate*3;return v*(w-l*.5)*Math.exp(-t*(120+f*.05));});}
+  return out;
+}
+export function whoops(rate,secs){
+  const R=seeded(88), [out,put]=ring(rate,secs);
+  for(let n=0;n<secs*7;n++){const lo=280+R()*320, hi=lo*(1.35+R()*.5), v=.05+R()*.07, rasp=R()*.5;let ph=0;put(R()*secs,.35+R()*.7,(t,u)=>{ph+=(lo+(hi-lo)*Math.sin(Math.PI*Math.min(1,u*1.15))**.7+6*Math.sin(t*34))/rate;const a=6.2832*ph;return v*Math.min(1,u*9)*(1-u)**.6*(Math.sin(a)+.45*Math.sin(2*a)+.2*Math.sin(3*a)+rasp*.3*(R()*2-1));});}
+  for(let n=0;n<3;n++){const from=R()*secs, k=1+R()*.25, v=.05+R()*.04;for(let i=0;i<9;i++)put((from+i*.19+R()*.02)%secs,.22,t=>v*Math.exp(-t*19)*(Math.sign(Math.sin(6.2832*562*k*t))*.5+Math.sin(6.2832*845*k*t)+.4*Math.sin(6.2832*2240*k*t)*Math.exp(-t*40)));}
+  return out;
+}
 // A lift cable: a low, buzzing note from the strands going over the wheels, never quite steady. 106 a second at 5 metres a second. Slower lifts play it slower.
 const strands=R=>(a,rate)=>{
   const f=5/STRAND, part=Array.from({length:9},(_,i)=>({h:i+1,k:1/(i+1)**.9*(.6+.7*R()),w:.13+.5*R(),o:R()*6.28}));let low=0;
@@ -176,6 +193,8 @@ export function makeDesk(ctx,out=ctx.destination){
   // The song takes a moment to make, so it is made a few seconds in, not while the game starts.
   const tune=()=>{if(L.party)return;const rate=22050, a=song(rate);LOOPS.song=ctx.createBuffer(1,a.length,rate);LOOPS.song.getChannelData(0).set(a);layer('party','song',[filter('lowpass',300)]);};setTimeout(tune,4000);
   layer('fire','crackle',[filter('bandpass',1500,.5)],{rate:.55});layer('blaze','pink',[filter('lowpass',260)]);
+  // Made for the first contest you are in.
+  const fans=()=>{const rate=22050;for(const [k,f,s] of [['crowd',murmur,6.1],['whoops',whoops,5.3]]){const a=f(rate,s);LOOPS[k]=ctx.createBuffer(1,a.length,rate);LOOPS[k].getChannelData(0).set(a);}layer('crowd','crowd',[filter('lowpass',2400)]);layer('whoops','whoops',[filter('lowpass',3000)]);};
   // Made the first time a helicopter comes near.
   const chopper=()=>{LOOPS.rotor=loop(ctx,3.046,rotor(R));layer('heli','rotor',[filter('lowpass',300)]);};
   // Made the first time a real lift comes near.
@@ -190,8 +209,8 @@ export function makeDesk(ctx,out=ctx.destination){
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+rise);g.gain.setTargetAtTime(0,t+rise,fall/2.5);
     s.start(t,R()*LOOPS[sound].duration);s.stop(t+rise+fall*3);
   }
-  function tone(t,{hz=90,end=hz,gain=.5,fall=.12,type='sine'}){
-    const s=node('Oscillator',{type}), g=node('Gain',{gain:0});chain(s,g,bus);
+  function tone(t,{hz=90,end=hz,gain=.5,fall=.12,type='sine',pan=0}){
+    const s=node('Oscillator',{type}), g=node('Gain',{gain:0});chain(s,g,...(pan&&ctx.createStereoPanner?[node('StereoPanner',{pan:clamp(pan,-1,1)})]:[]),bus);
     s.frequency.setValueAtTime(hz,t);s.frequency.exponentialRampToValueAtTime(end,t+fall*2);
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.002);g.gain.setTargetAtTime(0,t+.002,fall/2.5);
     s.start(t);s.stop(t+fall*3);
@@ -228,7 +247,8 @@ export function makeDesk(ctx,out=ctx.destination){
     bar(t,k){puff(t-0,{type:'bandpass',hz:1900,q:2,gain:.12*k,rise:.12,fall:.05});for(const [d,g] of [[.16,1],[.25,.35]]){tone(t+d,{hz:150,end:85,gain:.5*k*g,fall:.06});bars(t+d,.13*k*g,[[372,1,.2],[905,.8,.16],[1730,.45,.1]]);}},
     // Cabin doors slide open: air, a rumble along the rail, a soft stop.
     door(t,k){puff(t,{type:'highpass',hz:2400,gain:.16*k,rise:.05,fall:.3});puff(t+.05,{sound:'pink',type:'bandpass',hz:380,gain:.8*k,rise:.2,fall:.4});tone(t+.75,{hz:115,end:62,gain:.6*k,fall:.08});puff(t+.75,{sound:'pink',hz:700,gain:.7*k,fall:.08});},
-    click(t,k){for(const [d,g] of [[0,.7],[.07,1]]){bars(t+d,.16*k*g,[[1720,1,.03],[2960,.8,.025]]);puff(t+d,{type:'highpass',hz:1800,gain:.35*k*g,fall:.025});}}
+    click(t,k){for(const [d,g] of [[0,.7],[.07,1]]){bars(t+d,.16*k*g,[[1720,1,.03],[2960,.8,.025]]);puff(t+d,{type:'highpass',hz:1800,gain:.35*k*g,fall:.025});}},
+    ...makeChimes({tone,puff,R})
   };
   let gust=0, aim=0, shift=0, due=0;
   return {
@@ -249,7 +269,7 @@ export function makeDesk(ctx,out=ctx.destination){
       if(L.cable){set('cable',m.cable*.22,t,{hz:m.cableHz*slow,rate:m.cableRate*slow,pan:m.cablePan,k:.12});set('wheels',m.wheels*.55,t,{hz:(230+20*m.cableRate*5)*slow,pan:m.wheelsPan,k:.12});set('motor',m.motor*.42,t,{pan:m.cablePan,k:.2});}
       set('gun',m.gun*.3,t,{pan:m.gunPan,k:.1});set('other',m.other*.35,t,{pan:m.otherPan,k:.08});
       // From far off you only hear the bass of the music. The rest comes in as you get close.
-      if(L.party)set('party',m.party**.8*.8,t,{hz:(160+9000*m.party**1.4)*slow,pan:m.partyPan,k:.2});if(m.heli>.01&&!L.heli)chopper();if(L.heli)set('heli',m.heli**.9*1.5,t,{hz:(260+5200*m.heli**1.5)*slow,pan:m.heliPan,k:.12});set('fire',m.fire*.5,t,{pan:m.firePan,k:.15});set('blaze',m.fire*.45,t,{pan:m.firePan,k:.15});
+      if(L.party)set('party',m.party**.8*.8,t,{hz:(160+9000*m.party**1.4)*slow,pan:m.partyPan,k:.2});if(m.crowd>.01&&!L.crowd)fans();if(L.crowd){set('crowd',m.crowd*(.16+.5*m.heat),t,{hz:(900+3600*m.crowd)*slow,pan:m.crowdPan,k:.15});set('whoops',m.crowd*Math.max(0,m.heat-.2)*.85,t,{hz:(1100+4200*m.crowd)*slow,pan:m.crowdPan,k:.12});}if(m.heli>.01&&!L.heli)chopper();if(L.heli)set('heli',m.heli**.9*1.5,t,{hz:(260+5200*m.heli**1.5)*slow,pan:m.heliPan,k:.12});set('fire',m.fire*.5,t,{pan:m.firePan,k:.15});set('blaze',m.fire*.45,t,{pan:m.firePan,k:.15});
       to(dull.frequency,rate<1?Math.max(1400,18000*rate**1.6):18000,t,.08);
     },
     hit(name,k,snow,t){HIT[name]?.(t,k,snow);},
@@ -292,6 +312,7 @@ export function makeSound({volume='mid',snow='auto'}={}){
       for(const [name,k] of liftEvents(sat,e.seat))desk.hit(name,k,null,t+.005);
       sat=e.seat?{...e.seat}:null;
       for(const [name,k] of events(was,p))desk.hit(name,k,snowUnder(p,e),t+.005);
+      if(e.cheers)for(const [name,k,x] of e.cheers)desk.hit(name,k,x,t+.005); // finds.js
       was=keep(p);
     }
   };
