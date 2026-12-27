@@ -107,6 +107,8 @@ export function makeClouds(scene){
   const r=k=>(Math.random()-.5)*2*k;
   let owed=0;
   return {
+    /* The wind under a rotor: loose snow rolls out along the ground in a ring, curls up at the edge and hangs there. `w` is how strong, 0 to 1. */
+    blow(x,y,z,a,w){const u=Math.random(), c=Math.cos(a), s=Math.sin(a), out=(5+7*u)*(.4+.6*w);put(x,y+.2,z,c*out-s*2*u,1+5*(1-u)*w,s*out+c*2*u,.5+.6*u,1.7,.9+.9*u,.4+.25*w,1.4);},
     /* What a rider throws up in a 60th of a second. `side` is the outside of the turn (world x,z), `half` how far the trench reaches to each
        side, `burst` a sudden drop into the snow, 0 to 1. Everything comes off the surface at y. */
     ride({x,y,z,vx,vz,v,deep,edge,side,half,burst,few,wall=0,vy=0}){
