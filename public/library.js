@@ -7,7 +7,7 @@ import {MOVES,GROUPS,moveById,rideMove} from './movelist.js';
 import {makePlayer} from './replay.js';
 import {spawn,animateRide,depthOf,COVER} from './freeride.js';
 import {throwFor,pieceAt} from './yard.js';
-import {makeRider} from './rider.js';
+import {makeRider,restAs} from './rider.js';
 import {fetchCloth} from './tailor.js';
 import {drawRail,drawLegs} from './jibs.js';
 import {drawWalls} from './rocks.js';
@@ -99,7 +99,7 @@ function makeShow(m,skin='dressed'){
   // What isn't on the rider: skis left in the snow while you walk, and gear that flew off in a fall.
   function gear(){
     r.equip(!p.foot);const lies=p.foot&&!p.haul&&p.kit&&!(p.lost&3);
-    if(lies){if(!laidDown)scene.add(laidDown=r.leave());const {s,x}=p.kit;laidDown.position.set(c.centre(s)+x,c.height(s,x)-.02,s);flat(laidDown,s,x);laidDown.quaternion.multiply(q.setFromAxisAngle(UP,p.kit.heading+p.kit.turn+c.turned(s)));}
+    if(lies){if(!laidDown)scene.add(laidDown=r.leave());const {s,x}=p.kit;laidDown.position.set(c.centre(s)+x,c.height(s,x)-.02,s);flat(laidDown,s,x);restAs(laidDown,p.kit,q.copy(laidDown.quaternion),p.kit.heading+p.kit.turn+c.turned(s),1/60);}
     if(laidDown)laidDown.visible=!!lies;
     for(let i=0;i<8;i++){const o=p.lost>>i&1?throwFor(p,i):null;if(!o){if(left[i])left[i].visible=false;continue;}
       const g=left[i]||=r.piece(i), f=pieceAt(o,i,c.height);if(!g.parent)scene.add(g);g.visible=true;g.position.set(c.centre(f.s)+f.x,f.y,f.s);if(f.down)flat(g,f.s,f.x);else g.quaternion.identity();g.quaternion.multiply(q.setFromEuler(e.set(f.pitch,f.yaw+c.turned(f.s),f.roll)));}
@@ -128,7 +128,7 @@ function frame(show,yaw,tilt,far,drop=0){
   const ground=show.ride.course.height(cam.position.z,cam.position.x)+.25;cam.position.y=Math.max(cam.position.y,ground);cam.lookAt(c.x,c.y-drop,c.z);
   key.position.set(c.x+3.5,c.y+8,c.z+4.5);key.target.position.copy(c);rim.position.set(c.x-5,c.y+4,c.z-6);rim.target.position.copy(c);
 }
-const angleOf=m=>m.view??({rails:.95,takeoffs:1.05,air:.75,grabs:.7,landings:1.05,turns:.55,foot:.85,carry:.8})[m.group], farOf=m=>({rails:4.7,takeoffs:4.8,air:5.2,grabs:4.4,landings:5,turns:4.8,foot:4.2,carry:5.2})[m.group];
+const angleOf=m=>m.view??({rails:.95,takeoffs:1.05,air:.75,grabs:.7,landings:1.05,turns:.55,foot:.85,about:.6,carry:.8})[m.group], farOf=m=>({rails:4.7,takeoffs:4.8,air:5.2,grabs:4.4,landings:5,turns:4.8,foot:4.2,about:4,carry:5.2})[m.group];
 
 /* ---------- the wall ---------- */
 const CELL=200, COLS=8, MOST=48, cards=new Map(), queue=new Set();

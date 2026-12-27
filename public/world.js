@@ -4,7 +4,7 @@ import {helmet,headRun,lookingAt} from './pov.js';
 import * as STILL from './stills.js';
 import {along} from './headcam.js';
 import {pieceAt,throwFor,throwSki,yardSale,tickThrows,guessDin} from './yard.js';
-import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,sit,crawl,hop,NEARBY,stopAngle,wield,depthOf} from './freeride.js';
+import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,pilot,buckle,bindings,haul,regrip,sit,crawl,hop,NEARBY,stopAngle,wield,depthOf} from './freeride.js';
 import {makeRest,VIEWS,makeLook,makeFollower,makeHand,strength,carried,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,aimSelf,aimCell,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCrew,CREW as POSTED} from './crew.js';
@@ -35,7 +35,7 @@ import {makeRoam} from './roamview.js';
 import {makeArrivals,ARRIVALS} from './arrival.js';
 import {nearest,villageOf} from './village.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo, pace as speedOf, PIPE, pipeAt } from './rider.js';
+import { makeRider, restAs, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo, pace as speedOf, PIPE, pipeAt } from './rider.js';
 const CLEAR = { time: 'own', sky: 'blue' }, SLOPE = .2, LOOP = 144, mod = (a, n) => ((a % n) + n) % n;
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -227,7 +227,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if (!left) { scene.add(left = me.leave()); left.of = me; }
       const { s, x } = lies, h = (a, b) => mountain.ground(s + a, x + b);
       left.position.set(course.centre(s) + x, h(0, 0) - .02, s);
-      left.quaternion.setFromUnitVectors(UP, slopeUp.set(h(0, -.4) - h(0, .4), .8, h(-.4, 0) - h(.4, 0)).normalize()).multiply(faceQ.setFromAxisAngle(UP, lies.heading + lies.turn + course.turned(s)));
+      restAs(left, lies, faceQ.setFromUnitVectors(UP, slopeUp.set(h(0, -.4) - h(0, .4), .8, h(-.4, 0) - h(.4, 0)).normalize()), lies.heading + lies.turn + course.turned(s), 1 / 60);
     }
     if (me.slack !== P.loose) { me.slack = P.loose; me.buckles(!P.loose); }
   }
@@ -469,11 +469,12 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   let turnUp=[];
   // The people at the base nearest to you (basefolk.js). They stay whoever you ride with; only Nobody sends them home.
-  const town=makeBaseView({scene,cam});let townOf=null;
+  const NOBODY=[], town=makeBaseView({scene,cam});let townOf=null;
   function atTown(dt,eye){
     const v=nearest(villageOf(course),P.s,P.x)?.base||null, room=device.phone?step<2?32:56:step<2?60:130;
     if(townOf?.v!==v||townOf.c!==course||townOf.crowded!==crowded||townOf.room!==room){townOf={v,c:course,crowded,room};town.fill(course,v,v?atBase(placeOf(where,mountainOf(where)),day,room,crowded,v.big):0,mountain.ground);}
     town.draw(dt,{me:P,hidden:unseen,eye});
+    P.folk=P.foot&&town.folk?town.folk.folk.filter(o=>o.doing!=='in'&&!o.up&&Math.abs(o.s-P.s)<3&&Math.abs(o.x-P.x)<3):NOBODY;P.walls=P.foot?villageOf(course)?.walls||NOBODY:NOBODY; // handling.js: you turn a shoulder to get by
   }
   // Well behind you and not catching up: you won't see them again, so someone else can turn up instead.
   const passed=b=>{const w=(P.base||0)+P.turn;return (b.p.s-P.s)*Math.cos(w)+(b.p.x-P.x)*Math.sin(w)<-45&&b.p.v<P.v+1;};
@@ -803,7 +804,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // The camera pad on a phone: a small pad for a big picture, so a slide goes further than on the picture itself.
     turn(dx, dy, held) { if (mode !== 'ride') return; gaze.drag = !!held || finger !== null && gaze.drag; if (dx || dy) gaze.swipe(dx, dy, eyeish(), P.foot, 2.2); },
     centre() { gaze.home = true; },
-    boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); }, haul() { if (mode === 'ride') haul(P); }, sit() { if (mode === 'ride') sit(P); }, crawl() { if (mode === 'ride') crawl(P); }, hop() { if (mode === 'ride') hop(P); }, reach: NEARBY,
+    boots() { if (mode === 'ride') buckle(P); }, bindings() { if (mode === 'ride') bindings(P); }, haul() { if (mode === 'ride') haul(P, course); }, regrip() { if (mode === 'ride') regrip(P); }, sit() { if (mode === 'ride') sit(P); }, crawl() { if (mode === 'ride') crawl(P); }, hop() { if (mode === 'ride') hop(P); }, reach: NEARBY,
     capture(value){capture=value;},
     motion(value){calm=value;},
     shake(...v){if(v.length)shaking=v[0];return shaking??((calm??reduced.matches)?0:1);},

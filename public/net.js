@@ -1,13 +1,14 @@
 /* A rider sent over the network, small enough to send 15 times a second, and put back together smoothly on the other side.
    Only what animateRide() reads is sent. If you make it read a new field, add the field to NUMS or FLAGS on the end:
    test/net.test.mjs fails until you do. Riders on different versions of the game ignore each other's moves, because the length differs. */
+import {NAMED} from './handling.js';
 import {grabIds} from './rider.js';
 import {along} from './freeride.js';
 import {POINTS,read,write,squeeze,unsqueeze} from './ragdoll.js';
 const NUMS=['s','x','y','v','turn','rate','yaw','pitch','axis','heading','spin','left','lie','grade','flex','reach','arm','edge','brake','down','downSide',
   'press','pivotRate','gas','phase','stride','sway','tip','tipV','ripple','neck','settleYaw','points','time',
   'edgeBias','absorb','fold','prepare','balanceArm','slash','plow','sink','airTime','touchAge','touchForce','bone','wall','sitBack','base',
-  'tumble','hurt','fallSide','rise','seat','prone','hop','wade','guard','guardSide','glance','soft','giveF','giveS','giveT','giveA','pinL','pinR','lost','pedal','shoulders','steeled','drop','stand','planted','swung','turnK','turnDir','footfall','unweigh','coil','rock','slim','stood','set','unwound','brace','arc','act','actT','actS','actX','actY','actHand','actH','actEnd','actW','fly','soak','stepping','haste','chop','chopT','chopUp','squeeze','tightSide','plunge'];
+  'tumble','hurt','fallSide','rise','seat','prone','hop','wade','guard','guardSide','glance','soft','giveF','giveS','giveT','giveA','pinL','pinR','lost','pedal','shoulders','steeled','drop','stand','planted','swung','turnK','turnDir','footfall','unweigh','coil','rock','slim','stood','set','unwound','brace','arc','act','actT','actS','actX','actY','actHand','actH','actEnd','actW','fly','soak','stepping','haste','chop','chopT','chopUp','squeeze','tightSide','plunge','bank','puff','duck','past','palm','palmX','palmY','palmZ','pocket','idle','idleT','gripA','gripB','gripT'];
 const FLAGS=['foot','loose','run','done','slip','held','going'];
 const STEEL=7;                               // which ski the rail is under: two more bits after the flags
 const HEAD=3, HOLDS=4;                       // clock, bits, rail
@@ -46,8 +47,8 @@ export function blend(p,a,b,u,course){
   // Landing sets the angles back in one step. Never turn someone round through that.
   const gap=Math.max(.01,b[0]-a[0]), snap=surface(a)!==surface(b)||a[2]!==b[2]||Math.abs(b[AT.yaw]-a[AT.yaw])>1+14*gap||Math.abs(b[AT.pitch]-a[AT.pitch])>1+14*gap;
   const near=u<.5?a:b;
-  const ACT=HEAD+NUMS.indexOf('act'), other=a[ACT]!==b[ACT]; // which move over a rail it is, is a name: nothing lies between two of them
-  NUMS.forEach((k,i)=>{const c=HEAD+i, place=c<HEAD+3;p[k]=snap&&!place||other&&k.startsWith('act')?near[c]:a[c]+(b[c]-a[c])*u;});
+  const other=k=>NAMED[k]&&a[AT[NAMED[k]]]!==b[AT[NAMED[k]]]; // which move over a rail it is, is a name: nothing lies between two of them
+  NUMS.forEach((k,i)=>{const c=HEAD+i, place=c<HEAD+3;p[k]=snap&&!place||other(k)?near[c]:a[c]+(b[c]-a[c])*u;});
   FLAGS.forEach((k,i)=>{p[k]=!!(near[1]&1<<i);});
   p.railSupport=near[1]>>STEEL&3;p.lost=near[AT.lost]&255;p.haul=!!(near[1]&HAUL);p.surface=surface(near)?'snow':'air';p.windup=near[1]&WINDUP?{}:null;
   const f=course.features[near[2]];p.rail=f?.kind==='rail'?f:null;if(p.rail)p.surface='rail';
