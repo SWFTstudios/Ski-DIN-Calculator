@@ -9,12 +9,27 @@
 </head><body><app-bar></app-bar>
 <main>
   <header><h1>Motion library</h1><p>Every clip is the game’s own rider doing the move live, so what you see here is what the game does. Open one to walk all the way round it.</p></header>
-  <nav class="pick_" aria-label="Which moves">
-    <div class="sports" role="group" aria-label="Skis or snowboard"><button data-sport="" aria-pressed="true">All</button><button data-sport="ski" aria-pressed="false">Skis</button><button data-sport="board" aria-pressed="false">Snowboard</button></div>
-    <div class="groups" id="groups"></div>
-  </nav>
-  <p id="trouble" role="alert" hidden></p>
-  <div id="shelves"></div>
+  <div class="finder" role="search">
+    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 16l5 5M18 10.5a7.500 7.500 0 1 1-15 0 7.500 7.500 0 0 1 15 0z"/></svg><input id="q" type="search" placeholder="Search moves" aria-label="Search moves" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="60"></label>
+    <button id="openFilters" aria-haspopup="dialog">Filter<b id="howMany" hidden></b></button>
+  </div>
+  <div class="cols">
+    <dialog id="filters" aria-label="Filter and sort">
+      <div class="fhead"><h2>Filter</h2><button id="shutFilters" class="x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+      <div class="fbody">
+        <fieldset><legend>Sort by</legend><div class="opts" id="sorts"></div></fieldset>
+        <fieldset><legend>Show</legend><div class="opts" id="kinds"></div></fieldset>
+        <fieldset><legend>Section</legend><div class="opts" id="types"></div></fieldset>
+      </div>
+      <div class="ffoot"><button id="clearAll">Clear</button><button id="showThem"></button></div>
+    </dialog>
+    <div class="found">
+      <div class="told"><p id="count" role="status"></p><div id="picked"></div></div>
+      <p id="trouble" role="alert" hidden></p>
+      <p id="none" hidden></p>
+      <div id="shelves"></div>
+    </div>
+  </div>
 </main>
 <dialog id="viewer" aria-labelledby="moveName">
   <canvas id="stage" tabindex="0" aria-label="The rider in 3D. Drag to walk round, pinch or scroll to come closer."></canvas>
