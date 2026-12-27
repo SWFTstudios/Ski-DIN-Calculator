@@ -1021,7 +1021,7 @@ function drawMatch(){
   };
 }
 const clipGrid = cs => cs.length ? `<div class="clips">${cs.map(c => `<button data-clip="${c.id}" class="${c.type.startsWith('image') ? '' : 'vid'}" aria-label="Open ${esc(clipName(c))} clip"${c.removed || CLOUD.find(c.id)?.removed ? ' data-down' : ''}>${c.thumb ? `<img src="${c.thumb}" alt="" loading="lazy">` : ''}<span>${esc(clipName(c))}</span></button>`).join('')}</div>` : '';
-const AID='Use trick tips as an aid on the mountain, to help you land your tricks. They are assistance only and do not replace a professional.';
+const AID='Use trick tips as an aid on the mountain, to help you land your tricks. They are only assistance. Always get help from a professional.';
 function drawTrick() {
   const t = byId[trickId], s = st(t.id), b = Object.keys(TRICKS.builds(t)), after = all.filter(x => x.needs.includes(t.id)), pill = x => `<button data-open="${x.id}">${x.name}${st(x.id) === 2 ? ', landed' : ''}</button>`;
   const steps=chapters(t), refs=references(t), live=taught();

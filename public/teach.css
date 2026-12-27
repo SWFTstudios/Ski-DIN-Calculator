@@ -98,4 +98,4 @@ body.teaching:not(.reading) #v-trick{display:none}
 }
 .tipTag{margin:0 0 6px;font-size:15px}.tipTag b{padding:2px 7px;margin-right:4px;border-radius:4px;background:var(--key);color:var(--onkey)}
 .tipLead{margin:10px 0 14px}.tipLead p{margin:0 0 4px;font-size:18px;font-weight:650;line-height:1.3}.tipLead small{display:block;color:var(--soft);font-size:14px;line-height:1.4}
-#v-trick .back{white-space:nowrap}
+#v-trick .brand h1{min-width:0;flex:1 1 0}#v-trick .back{flex:none;white-space:nowrap}

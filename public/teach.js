@@ -74,7 +74,7 @@ export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false})
   }
   const max1=v=>Math.max(.1,v).toFixed(1);
   const CARD={
-    care:()=>['For real life too',`<p>Use this tip as an aid on the mountain, to help you land your trick. It is assistance only. It does not replace a professional.</p><p>${esc(care(L.tr))}</p>`],
+    care:()=>['For real life too',`<p>Use this tip as an aid on the mountain, to help you land your trick. It is only assistance. Always get help from a professional.</p><p>${esc(care(L.tr))}</p>`],
     feet:s=>['Your feet',`<p>${esc(s.tips.feet[0])}</p><div data-soles></div>`],
     grab:()=>{const s=L.coach.steps.find(s=>s.id==='grab');return s?['When to grab',`<p><b>${esc(reach())}</b></p><p>${esc(s.tips.legs[0])}</p><p>${esc(s.tips.shoulders[0])}</p>`]:null;},
     think:()=>['What to think',`<ol>${thoughts(L.tr).map(x=>`<li><b>${esc(x.title)}</b><span>${esc(x.thought)}</span></li>`).join('')}</ol>`],
