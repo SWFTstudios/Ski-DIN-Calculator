@@ -50,6 +50,23 @@ function kicks(list,base){
   }
 }
 function roller(f){return Object.assign(f,{end:f.long*f.count,shape:d=>d<=0||d>=f.end?0:f.h*(1-Math.cos(2*Math.PI*d/f.long))/2});}
+/* What holds a rail or box up, for drawing it and for hitting it. Each post runs from `y` high and `x` metres left of the middle down to `g` and `out`, with
+   `d` how far along it stands. `top(d)` is the steel and `floor(d,x)` the snow. A bent rail is left to whoever asks: these are measured from its middle. */
+export function postsOf(f,top,floor){
+  if(f.bonk||f.log||f.ledge)return [];const out=[], mix=(a,b,k)=>a+(b-a)*k;
+  if(f.street){ // a handrail in the street stands on single posts
+    const n=Math.max(2,Math.round((f.off-f.on)/1.5)+1);for(let i=0;i<n;i++){const d=mix(f.on+.06,f.off-.06,i/(n-1)), y=top(d)-.02;out.push({d,x:0,out:0,y,g:Math.min(y,floor(d,0))-.3,w:.05,l:.05});}
+    return out;
+  }
+  // Pairs under a box, a splayed pair under a rail or tube, more of them where kinks take the hits.
+  const n=Math.max(2,Math.round((f.off-f.on)/(f.giant?9:2.4))+1), thick=f.giant?3:1;
+  for(let i=0;i<n;i++){
+    const d=mix(f.on+.35,f.off-.35,i/(n-1)), y=top(d)-(f.box?.28:f.tube?f.w*.8:.04), g=Math.min(floor(d,0),y)-.3, tall=y-g, x=f.box?f.w*.36:f.tube?f.w*.22:.02;
+    if(f.jam&&tall<.55)continue; // still in the snow there
+    for(const k of [-1,1])out.push({d,x:k*x,out:k*(f.box?x:x+.24*tall),y,g,w:.06*thick,l:.08*thick});
+  }
+  return out;
+}
 /* Rails and boxes. Steel is straight: it doesn't follow the bumps in the snow under it. `parts` lists its sections, [kind, metres]:
    'down' runs with the hill and 'flat' is truly level, so a down-flat-down climbs away from the snow in the middle and kinks twice.
    `path` instead lists [metres along, height above a straight line down the hill]. Corners are rounded like bent steel.
