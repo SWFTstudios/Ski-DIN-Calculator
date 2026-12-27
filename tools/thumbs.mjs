@@ -14,7 +14,7 @@ const shot = id => { const [t, k] = id.split('-');
   if (t === 'beneath') return { o: W.dress({ ...base, cut: 'vest', beneath: k, jacket: '#3a3f44', second: undefined, inner: k === 'tee' ? '#ece8dc' : '#b9452f' }), ty: 1.17, d: 2.45, up: .1, a: .4 };
   if (t === 'cut') return { o: W.dress({ ...base, cut: k, jacket: { flannel: '#a8322a', workvest: '#a87843' }[k] || '#5f7fa8', ...(/vest/.test(k) ? { second: undefined } : {}) }), ty: 1.17, d: 2.45, up: .1, a: .4 };
   if (t === 'legs') return { o: { ...base, legs: k, pants: { denim: '#5d7489', stripe: '#1d2f6b' }[k] || '#8b8673' }, ty: k === 'bibs' ? .82 : .62, d: k === 'bibs' ? 3 : 2.6, up: .15, a: .75 };
-  if (t === 'art' || t === 'board') return { o: { ...base, art: k, sport: t === 'board' ? 'board' : 'ski' }, ty: .05, tz: t === 'board' ? .3 : .62, d: 1.35, up: 1.75, a: .45 };
+  if (t === 'art' || t === 'board') return { o: { ...base, art: k, ...(W.GROUND[k] ? { deck: W.GROUND[k] } : {}), sport: t === 'board' ? 'board' : 'ski' }, ty: .05, tz: t === 'board' ? .3 : .62, d: 1.35, up: 1.75, a: .45 };
   if (t === 'hands') return { o: { ...base, hands: k, mitts: { work: '#b98a4a', paws: '#7a4a2a', puffy: '#c8432b', bones: '#17181a' }[k] || '#2c3036', cut: 'shell', jacket: '#5f7fa8' }, hand: 1, d: .8, up: .1, a: -1.15 };
   const back = { ty: 1.15, d: 2.6, a: 3.7 };
   const near = { cape: back, wings: back, teddy: back, bumbag: { ty: .95, d: 1.7, a: .4 }, bib: { ty: 1.15, d: 1.9, up: .05, a: .3 }, pack: { ty: 1.2, d: 2.3, a: 3.7 }, scarf: { ty: 1.2, d: 2.5, a: 3.7 }, tail: { ty: .82, d: 2.5, a: 3.8 }, phones: { ...HEAD, dy: .05, d: 1.15 }, camera: { ...HEAD, dy: .09, d: 1.15 } }[k] || { ty: 1.23, d: 1.5, up: .05, a: .3 };
@@ -26,7 +26,8 @@ const lodgeShot = o => { const at = { top: { ty: 1.17, d: 2.45, up: .1, a: .4 },
   return { o: { ...base, ...(o.slot === 'hands' ? { cut: 'shell', jacket: '#5f7fa8' } : {}), ...(o.slot === 'eyes' ? { hat: 'beanie', helmet: '#2a2e2c', face: 'bare' } : {}), ...o.wear }, ...at }; };
 const SHOTS = LODGE ? Object.values(LODGE.items).map(lodgeShot) : KIOSK ? Object.entries(KIOSK.items).map(kioskShot) : W.PICTURES.map(shot);
 const page = `<body style="margin:0"><canvas id=c></canvas><script type=module>
-import * as THREE from '/vendor/three-0.170.0.module.min.js';import{makeRider}from'/rider.js';import{fetchCloth}from'/tailor.js';import{fetchFabrics}from'/stuff.js';import{fetchPrints}from'/kioskprint.js';await fetchCloth();await fetchFabrics();await fetchPrints();
+import * as THREE from '/vendor/three-0.170.0.module.min.js';import{makeRider}from'/rider.js';import{fetchCloth}from'/tailor.js';import{fetchFabrics}from'/stuff.js';import{fetchPrints}from'/kioskprint.js';import{artOf,PAINTED}from'/artwork.js';await fetchCloth();await fetchFabrics();await fetchPrints();
+for(const a in PAINTED)for(const k of ['-ski','-board']){artOf(a+k);while(!artOf(a+k).here.value)await new Promise(r=>setTimeout(r,50));} // the painted graphics have to be here before their picture is taken
 const S=${SIZE},X=2,shots=${JSON.stringify(SHOTS)},rows=Math.ceil(shots.length/8),gl=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});gl.setSize(S*X,S*X);gl.shadowMap.enabled=true;
 const sheet=k=>{const e=document.createElement('canvas');e.width=S*8*k;e.height=S*rows*k;const g=e.getContext('2d');g.imageSmoothingQuality='high';return[e,g]},[small,sg]=sheet(1),[large,lg]=sheet(X);
 const s=new THREE.Scene();s.background=new THREE.Color('#b9cbe0');s.add(new THREE.HemisphereLight('#c3dbff','#aebfe0',2.15));
