@@ -27,7 +27,7 @@ export function makeHangUI({world,online,about,lift,shop,clear,card,purse}){
     rows(p,rows,more){
       if(!p.foot||p.fix||p.tumble||p.seated||p.crawling||!H().on){offers=[];return rows;}
       if(talk())return [];offers=H().offers();const own=offers.map((o,i)=>['hang'+i,o.label]), say=online.company?[['lines','Say something']]:[], hail=['hail',H().five?'High five':'Wave'];
-      if(H().busy)return [...own.slice(0,H().dancing?1:2),H().dancing?['hail','Cheer']:hail,['hangUp',H().dancing?'Stop dancing':'Stand up']];
+      if(H().busy)return [...own.slice(0,2),H().dancing?['hail','Cheer']:hail,['hangUp',H().dancing?'Stop dancing':'Stand up']];
       if(more)return [...rows.filter(r=>r[0]==='hop'),...say,H().five?hail:['gestures','Gestures'],['more','Back']];
       const kit=rows.filter(r=>['haul','bindings'].includes(r[0]));if(p.lost&3)return rows;
       return !own.length?rows:[...own.slice(0,kit.length?1:2),...kit.length?kit:rows.filter(r=>r[0]==='jog'),['more','Moves']];

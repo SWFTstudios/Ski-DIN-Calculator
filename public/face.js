@@ -46,7 +46,7 @@ export function makeFace(H, look, inside, { hair, beard, lite, hidden } = {}) {
   for (let i = 0; i < n; i++) { const x = pos[i * 3] / H, y = pos[i * 3 + 1] / H, z = pos[i * 3 + 2] / H; if (Math.abs(x) < .027 && Math.abs(y - seam[1]) < .013 && z > .02) deep[i] = Math.max(0, front.get(cell(x, y)) - z) * 1000; }
   g.setAttribute('deep', new THREE.BufferAttribute(deep, 1)); seam[3] = seam[1] - chin;
   const move = mover(H, g, [made.hair, made.beard].filter(Boolean), pos.slice(), S, LIDS[who]); move({});
-  const hairs = lite ? null : bristles(H, g, who, pos0 => { const d = mesh.scale; return under[pos0] || Math.abs(S[pos0 * 3 + 2] * d - rest0[pos0 * 3 + 2]) > .006; }, look);
+  const hairs = lite && lite !== 'face' ? null : bristles(H, g, who, pos0 => { const d = mesh.scale; return under[pos0] || Math.abs(S[pos0 * 3 + 2] * d - rest0[pos0 * 3 + 2]) > .006; }, look);
   return { ...made, seam, hairs: hairs?.g, move: (face, gaze) => { const news = move(face, gaze); if (news) hairs?.follow(); return news; } };
 }
 /* Each head's eyelids, in thousandths of its height from the middle of the eye: the lower lid, the upper lid as the head was made, and where the upper lid rests when somebody is awake.
