@@ -5,7 +5,7 @@ import {SLOPES,LIFTS} from './ruka.js';
 import CONTOURS from './contours.js';
 import {TRAILS} from './tremblant.js';
 import * as T from './tremblantmap.js';
-import {RUNS,mountainOf} from './course.js';
+import {RUNS,PEAKS,mountainOf} from './course.js';
 import {RESORTS} from './resorts.js';
 export const COLOURS={green:'#1c9a55',blue:'#1f63e0',red:'#dd2c1c',black:'#1b1f2a',free:'#c98a00',park:'#8a3fd0',double:'#1b1f2a'};
 const esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
@@ -33,7 +33,9 @@ function ready(m){
 Object.values(MAPS).forEach(ready);
 // The map of a resort, fetched the first time.
 export async function loadMap(id){
-  const r=RESORTS.find(r=>r.id===id);if(MAPS[id]||!r)return MAPS[id];
+  const r=RESORTS.find(r=>r.id===id), peak=PEAKS.find(p=>p.id===id);
+  if(!MAPS[id]&&peak){const m=(await import('./peaks.js')).peakMap(id);return MAPS[id]=ready({name:peak.name,named:true,...m,lines:read(m.lines),major:200,levels:{green:'Easy',black:'Hard',double:'Biggest jumps'}});}
+  if(MAPS[id]||!r)return MAPS[id];
   const M=await import(`./maps/${id}.js`), sides=Object.keys(r.sides);
   return MAPS[id]=ready({name:r.name,named:true,lines:read(r.trails.map(t=>[...t.slice(0,7),M.LINES[t[0]],...t.slice(8)])),contours:M.CONTOURS,major:200,lifts:M.LIFTS,links:M.LINKS,
     sides:sides.length>1?{'':'All',...Object.fromEntries(sides.map(s=>[s,s]))}:undefined,levels:{green:'Easy',blue:'Intermediate',black:'Advanced',double:'Experts only ◆◆',park:'Terrain park'}});
@@ -47,7 +49,7 @@ export function along(at,k){
 function curve(at){let d=`M${at[0]}`;for(let i=1;i<at.length-1;i++)d+=`Q${at[i]} ${at[i].map((v,j)=>(v+at[i+1][j])/2)}`;return d+`L${at.at(-1)}`;}
 // The trails you ride on down after this one, each from where you come onto it.
 export function onward(id){
-  return (RUNS[id].legs||[]).slice(1).map(({id,at})=>{
+  return (RUNS[id]?.legs||[]).slice(1).map(({id,at})=>{
     const l=MAPS[mountainOf(id)].lines.find(l=>l.id===id), k=Math.min(.98,at/l.length), from=along(l.at,k), whole=l.at.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-l.at[i][0],p[1]-l.at[i][1]),0);let gone=0;
     return {...l,at:[from,...l.at.filter((p,i)=>i&&(gone+=Math.hypot(p[0]-l.at[i-1][0],p[1]-l.at[i-1][1]))>whole*k)]};
   });
