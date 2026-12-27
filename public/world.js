@@ -29,7 +29,7 @@ import {makeHangout} from './hangout.js';
 import {carry} from './hangview.js';
 import {makeFriends,whoIs} from './smalltalk.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
-import {pack,open as unpack,makeInbox} from './net.js';
+import {pack,open as unpack,makeInbox,plain} from './net.js';
 import {makeGhosts,makeLine,openLine} from './ghostline.js';
 import {makeMarker,rewind} from './marker.js';
 import {SUN,makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
@@ -1019,7 +1019,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // Riding together. `online.js` calls these.
     friend(id,o){const old=friends.get(id),f=meet(id,o);if(old){f.up=old.up;f.inbox=old.run===f.run?old.inbox:f.inbox;tidy(old.r);old.r.root.removeFromParent();old.r.dispose();}friends.set(id,f);if(!running&&me)once();},
     unfriend(id){const f=friends.get(id);if(f){tidy(f.r);f.r.root.removeFromParent();f.r.dispose();friends.delete(id);herd.forget(id);}},
-    hear(id,data,mine){const f=friends.get(id);if(isHerd(data)){herd.me=mine;if(f&&f.run===where&&mode==='ride'&&running&&!reel&&!split.on&&!solo&&!match&&!haunts.here&&crowded!=='off')herd.hear(id,data,wall(),course);return;}
+    hear(id,data,mine,strange){if(strange)plain(data);const f=friends.get(id);if(isHerd(data)){herd.me=mine;if(f&&f.run===where&&mode==='ride'&&running&&!reel&&!split.on&&!solo&&!match&&!haunts.here&&crowded!=='off')herd.hear(id,data,wall(),course);return;}
       const a=f&&f.run===where&&unpack(data,course);if(a)f.inbox.add(a,wall());},
     tell(away){return pack(P,course,wall(),away||where!==rootOf(where));},
     // The computer riders this phone looks after, for the others in the group, or null when there is nothing to say yet.
