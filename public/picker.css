@@ -11,8 +11,8 @@
 .place img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;transition:scale .5s cubic-bezier(.2,.7,.2,1)}
 .place::after{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(0deg,#08111aeb 4%,#08111ab8 34%,#08111a00 66%)}
 .place.plain{background:repeating-linear-gradient(115deg,#ffffff0d 0 14px,#0000 14px 28px),linear-gradient(160deg,#2d4c69,#101a26)}
-.place .words{position:absolute;inset:auto 0 0;z-index:1;display:grid;justify-items:start;gap:3px;padding:12px}
-.place b{font:italic 800 27px/.88 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;text-wrap:balance;overflow-wrap:anywhere}
+.place .words{position:absolute;inset:auto 0 0;z-index:1;display:grid;justify-items:start;gap:3px;container-type:inline-size;padding:12px}
+.place b{font:italic 800 27px/.88 "Barlow Condensed","Arial Narrow",sans-serif;font-size:clamp(18px,18cqi,27px);text-transform:uppercase;text-wrap:balance;overflow-wrap:anywhere}
 .place small{font-size:13px;line-height:1.25;font-weight:500;color:#e3e9ec}.place em{display:none;font-style:normal;font-size:14px;line-height:1.3}
 .place .facts{display:flex;flex-wrap:wrap;gap:0 9px;color:#fff;font-weight:600}
 .place i{position:static;margin-bottom:3px;padding:3px 8px;border-radius:4px;background:var(--acct);color:var(--onacc,#0b0e0f);font:700 12px/1.3 Archivo,system-ui}
@@ -25,7 +25,7 @@
 .placeHead{display:flex;align-items:center;gap:12px}.placeHead>div{flex:1;min-width:0}:root body #sheet .placeHead h3{margin:0;font-size:28px;line-height:.95;color:#fff}.placeHead small{font-size:14px;color:#dfe4e4}
 .placeHead button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:22px;background:#ffffff1f;color:#fff;font-size:15px;font-weight:600}.placeHead [data-up]{width:44px;padding:0 0 4px;font-size:28px;line-height:1}
 .placeView .msg{margin:0}.placeView .msg:empty{display:none}
-.hill{position:relative;min-height:300px;border-radius:12px;overflow:hidden;background:#1b2a38}
+.hill:not(.place){position:relative;min-height:300px;border-radius:12px;overflow:hidden;background:#1b2a38}
 .hill .first{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(14px);scale:1.1;transition:opacity .35s}.hill.ready .first{opacity:0}
 .hill canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .35s;touch-action:none!important;cursor:crosshair}.hill.ready canvas{opacity:1}.hill canvas:focus-visible{outline:3px solid var(--acct);outline-offset:-3px}
 .hillKey{position:absolute;left:8px;top:8px;right:60px;display:flex;flex-wrap:wrap;gap:6px}
@@ -48,7 +48,7 @@
 .lanes{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.lanes small{flex-basis:100%;font-size:14px}.lanes button{min-height:46px;padding:0 14px;border:0;border-radius:6px;background:#ffffff1f;color:#fff}
 @media(min-width:900px) and (min-height:561px){.pauseMenu:has(.places,.placeView) .menuSide{max-width:none}.shelf>div{grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:14px}.shelf:is(.parks,.yours,.contests)>div{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.place b{font-size:34px}.place em{display:block}.place .words{padding:16px}.shelf:is(.parks,.yours) .place b{font-size:27px}}
 /* A phone on its side: the map needs the height, so the words step aside */
-@media(orientation:landscape) and (max-height:560px){.inPage:has(.placeView) .menuHome{display:none}.inPage:has(.placeView) .menuSide{inset:0;padding-inline:var(--l) var(--r)}.placeView{gap:6px}.hill{min-height:0}.shelf>div{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.drop{left:auto;max-width:330px}}
+@media(orientation:landscape) and (max-height:560px){.inPage:has(.placeView) .menuHome{display:none}.inPage:has(.placeView) .menuSide{inset:0;padding-inline:var(--l) var(--r)}.placeView{gap:6px}.hill:not(.place){min-height:0}.shelf>div{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.drop{left:auto;max-width:330px}}
 @media(prefers-reduced-motion:reduce){.place img,.hill *{transition:none!important}}
 /* Sorting, and ranges you set yourself */
 .narrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px 26px;align-items:start;padding:14px;border-radius:10px;background:#ffffff14;color:#fff}.narrow[hidden]{display:none}.places .narrow{margin-top:-14px}
