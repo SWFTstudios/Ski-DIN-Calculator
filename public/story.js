@@ -60,7 +60,7 @@ export const CHAPTERS=[
   {id:'local',name:'The Local',place:'Steez Mountain',about:'Earn your spot in the local crew.',steps:[
     {id:'up',name:'Show up',who:'Pip',say:'New here? Take a lap with us. Nobody cares what you wear, just ride.',goals:[
       {id:'lap',title:'Ride to the bottom',how:'Start at the top of Steez Mountain and make it all the way down. Falling is fine.',run:'laps',met:x=>x.down&&x.run==='laps'&&x.lap.top},
-      {id:'jump',title:'Land a jump',how:'Any jump. Ride off it straight and come down on your feet.',run:'laps',met:x=>x.f?.air>.7},
+      {id:'jump',title:'Land a jump',how:'Any jump. Ride off it straight and come down on your feet.',run:'laps',met:x=>x.f?.air>.55},
       {id:'steel',title:'Slide a rail or box',how:'The wide box after the first jumps is the friendly one.',run:'laps',met:x=>x.f?.kind==='rail'}
     ]},
     {id:'style',name:'Find your style',who:'Juno',say:'You can ride. Now show us something that’s yours.',goals:[
