@@ -36,7 +36,7 @@ export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
   const spots=base.spots.map((o,i)=>({...o,i,who:null,do:o.do==='queue'&&/ lift /.test(o.group)?'lift':o.do})), way=ways(base.walls||[],base.bend), groups=new Map(), folk=[], staff=nobody?[]:spots.filter(o=>STAFF.includes(o.do));
   for(const o of spots){const g=(o.group??'one'+o.i)+' '+o.do;o.g=g;if(!groups.has(g))groups.set(g,[]);groups.get(g).push(o);}
   for(const g of groups.values())if(line(g[0]))g.sort((a,b)=>a.n-b.n);
-  const public_=spots.filter(o=>!STAFF.includes(o.do)&&o.do!=='rack'&&o.do!=='door'), doors=spots.filter(o=>o.do==='door'), racks=spots.filter(o=>o.do==='rack');
+  const public_=spots.filter(o=>!STAFF.includes(o.do)&&o.do!=='rack'&&o.do!=='door'&&o.do!=='rest'), doors=spots.filter(o=>o.do==='door'), racks=spots.filter(o=>o.do==='rack');
   const kinds=new Set(public_.map(o=>o.do)), stay=o=>any(rand,...(STAY[o.do]||[30,60]));
   // One place to go: the kind first, then a group of that kind, sooner one with people in it already.
   function choose(p,kind){
