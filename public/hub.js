@@ -104,7 +104,7 @@ function storyFacts() {
 async function loadStory() {
   STORY = (await import('./storyui.js')).makeStoryScreen({
     esc, world: () => W, saved: () => S.story && typeof S.story === 'object' ? S.story : S.story = {}, keep, save, sport: () => S.sport === 'board' ? 'board' : 'ski', run: r => goRun(r), over: () => CALLS?.crew(),
-    outside: storyFacts, scene: (lines, last) => CALLS?.talk(lines, last), page: k => { if (sheet.open) shut(); setTimeout(() => rideOptions(k)); }, enter: id => CONTEST ? CONTEST.start(id, storyFacts().contests[id] ? undefined : 'easy') : 'Contests are still loading. Try again in a moment.',
+    outside: storyFacts, scene: (lines, last, then, more) => CALLS?.talk(lines, last, then, more), hat: () => CALLS?.gift(), trip: () => W?.trip(), shut: () => { if (sheet.open) shut(); }, page: k => { if (sheet.open) shut(); setTimeout(() => rideOptions(k)); }, enter: id => CONTEST ? CONTEST.start(id, storyFacts().contests[id] ? undefined : 'easy') : 'Contests are still loading. Try again in a moment.',
     no: () => CONTEST?.on ? 'Leave the contest first.' : RACE?.on ? 'Finish your race first.' : REALM?.on ? 'Close the world builder first.' : SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : ONLINE.code ? 'Leave your group first. The story is just you.' : BUILD?.on ? 'Close the park builder first.' : '',
     ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); }
   });
@@ -116,6 +116,7 @@ async function loadCalls() {
   CALLS = (await import('./callsui.js')).makeCalls({
     esc, world: () => W, saved: () => S.calls, put: c => { S.calls = c; }, keep, save, sheet: h => openSheet(h), shut: () => shut(), pause: v => setPaused(v), page: k => rideOptions(k),
     phone: () => cellSet().model, hold: m => { S.cell = { ...cellSet(), model: m }; save(); if (S.cell.on) redraw(); },
+    hush: () => !!STORY?.opening,
     no: () => CONTEST?.on || RACE?.on || REALM?.on || SCHOOL.busy || PARTY.on || !!ONLINE.code || !!BUILD?.on || BOARD.on || !S.intro
   });
 }
@@ -899,7 +900,7 @@ const MENU={
 function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
 /* The pause menu: eight quiet doors over the paused mountain, and behind each a few pages of MENU. A page nobody listed lands in Settings. */
 const DOORS={
-  story:['Story','From local to the best there is',['story']],
+  story:['Story','One shot, a crew and a world tour',['story']],
   calls:['Your phone','Texts, calls and side challenges',['texts','dares']],
   mountain:['Mountain','Pick a place, weather and building',['mountain','finds','weather','gallery','worlds','parks','practice','hill']],
   contests:['Contests','Slopestyle, halfpipe and races',['contests']],

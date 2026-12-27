@@ -61,9 +61,13 @@ dialog:has(>:is(.scene,.lifted)){width:100vw;max-width:none;height:100dvh;max-he
 .scene p{margin:0;font-size:20px;line-height:1.4;min-height:84px}.scene p b{display:block;font:italic 800 22px/1.2 var(--race);text-transform:uppercase;color:var(--acc)}
 .scene .prop{flex:1;min-height:0;display:grid;justify-items:end;align-content:end;padding:0 max(20px,calc(50vw - 340px)) 18px}.scene .prop .cell{--w:104px;animation:rise .6s cubic-bezier(.2,1.1,.4,1) both}
 .scene .cash{min-height:0;font:italic 800 34px/1 var(--race);color:var(--acc)}:root body #sheet .scene .lines button{justify-self:start;min-width:160px;background:none;color:var(--onacc)!important;border:0;outline-offset:3px}
-.scene [data-skip]{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(4px + env(safe-area-inset-top,0px));min-height:44px;background:none;border:0;color:#fff;font-size:15px}
-@media(orientation:landscape) and (max-height:560px){.scene::before{height:44px}.scene .lines{padding-block:10px 12px;min-height:0;grid-template-columns:1fr auto;align-items:center}.scene p{min-height:56px;font-size:17px}.scene .cash{grid-column:1}.scene [data-skip]{top:0}}
+.scene [data-skipscene]{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(4px + env(safe-area-inset-top,0px));min-height:44px;background:none;border:0;color:#fff;font-size:15px}
+@media(orientation:landscape) and (max-height:560px){.scene::before{height:44px}.scene .lines{padding-block:10px 12px;min-height:0;grid-template-columns:1fr auto;align-items:center}.scene p{min-height:56px;font-size:17px}.scene .cash{grid-column:1}.scene [data-skipscene]{top:0}}
 :root body #sheet .scene .lines button::before{background:var(--acc)!important}
+/* The story telling, big words, and what you can say. The drawings are in ink.css. */
+.scene.told p span{font-style:italic}.scene.card .lines p span{font:italic 800 clamp(38px,11vw,72px)/1 var(--race);text-transform:uppercase;color:var(--acc)}
+.scene .picks{display:grid;gap:8px}.scene .picks[hidden],.scene [data-on][hidden]{display:none}:root body #sheet .scene .picks button{justify-self:stretch;min-height:48px;padding:8px 16px;border:1.5px solid var(--acc);border-radius:6px;color:#fff!important;text-align:left;font-size:17px}:root body #sheet .scene .picks button::before{content:none}
+@media(orientation:landscape) and (max-height:560px){.scene .picks{grid-column:1/-1;grid-auto-flow:column;grid-auto-columns:1fr}.scene:has(.picks:not([hidden])) .lines>p{min-height:0}}
 @media(min-width:900px){.lifted{justify-items:end;padding-right:13vw}}
 /* Messages, on the phone you have. */
 .myPhone{border-radius:18px;padding:12px;background:#11181c;color:#fff;border:3px solid #39444a}.myPhone header{display:flex;justify-content:space-between;padding:2px 6px 10px;font-size:15px}
