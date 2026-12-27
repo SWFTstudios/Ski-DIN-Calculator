@@ -74,14 +74,14 @@ export function solids(list,grove){
    terraces and a screen. Only numbers, [s along, x across, ...], and always the same ones. `gaps` lists stretches [from, to] that stay open, such as
    crossings, `edge(s, side)` how far out the fence stands and `packed` how full it is, 0 to 1. Everything keeps `keep` clear, [s, x, metres]. */
 const roll=(a,b=0)=>{const v=Math.sin(a*91.7+b*269.3+4.1)*43758.5453;return v-Math.floor(v);};
-export function dressing({length,width,finish=length,from=8,gaps=[],edge=()=>width/2,packed=.85,rows=3,deep=.72,keep=[],bridges=[],lofts=true}){
+export function dressing({length,width,finish=length,from=8,gaps=[],edge=()=>width/2,packed=.85,rows=3,deep=.72,keep=[],bridges=[],lofts=true,stepped=false}){
   const barriers=[], people=[], towers=[], banners=[], speakers=[], strings=[], terraces=[], decks=[], open=s=>!gaps.some(([a,b])=>s>a&&s<b), clear=(s,x)=>!keep.some(([a,b,r])=>Math.hypot(s-a,x-b)<r);
   for(const side of [1,-1]){
     for(let s=from;s<finish+14;s+=2.3)if(open(s)&&open(s+2.3)){const a=edge(s,side), b=edge(s+2.3,side);if(a!==null&&b!==null)barriers.push({s,x:side*a,to:side*b,side,art:Math.floor(roll(s,side)*4),cloth:roll(s,side+7)<.55});}
     for(let row=0;row<rows;row++)for(let s=from+row*.3,i=0;s<finish+13;s+=.68,i++){
       const k=i+row*1009+(side>0?0:5003), e=edge(s,side), near=Math.min(1,Math.max(0,(s-finish+46)/30)), full=packed*(.72+.28*near)*(row?1-.16*row:1);if(e===null||!open(s)||roll(k,1)>full)continue;
       const at=s+(roll(k,2)-.5)*.3, x=side*(e+.5+row*deep+(roll(k,3)-.5)*.2);if(!clear(at,x))continue;
-      people.push({s:at,x,up:s>finish-34?row*.42:0,face:{s:at-6+roll(k,4)*4,x:0},row,way:roll(k,6),kind:Math.floor(roll(k,7)*5)});
+      people.push({s:at,x,up:stepped||s>finish-34?row*.42:0,face:{s:at-6+roll(k,4)*4,x:0},row,way:roll(k,6),kind:Math.floor(roll(k,7)*5)});
     }
     // Scaffolding against the houses with a deck at the height of a first floor, and a row of people leaning over its rail.
     if(lofts)for(let s=from+(side>0?22:44),i=0;s<finish-44;s+=46,i++){
@@ -95,7 +95,7 @@ export function dressing({length,width,finish=length,from=8,gaps=[],edge=()=>wid
   // Footbridges over the street, `up` metres high, with people along the rail who see you coming.
   for(const [s,up=5.6] of bridges)for(let x=-width/2-1.6,j=0;x<width/2+1.6;x+=.6,j++)if(roll(j,s)<.9)people.push({s:s-.75,x,up,on:s,face:{s:s-20,x:x*.6},row:0,way:roll(j,s+1),kind:j%5});
   // At the end everybody stands in steps round the last features.
-  for(const side of [1,-1])terraces.push({from:finish-34,to:finish+12,side,steps:4});
+  for(const side of [1,-1])terraces.push({from:stepped?from:finish-34,to:finish+12,side,steps:stepped?rows:4});
   return {barriers,people,decks,bridges:bridges.map(([s,up=5.6])=>({s,up,half:width/2+2.4})),towers,banners,speakers,strings,terraces,screen:{s:finish+22,x:0}};
 }
 /* The same things for a body that falls against them (moves.js): blocks and walls that push a joint at q=[across, up, along] back out, `fat` metres thick. */

@@ -6,11 +6,11 @@
    building rule allows up to 17.8 cm (7 in) high and asks for at least 27.9 cm (11 in) deep, but on those a rider at street speed only flies past the rail.
    Handrails stand 86 to 92 cm (34 to 36 in) over the edge of the steps and start level, on the ground above. The streets between fall 3 to 5 degrees,
    which brings a rider who just stands there to each spot at 6 to 8.5 m/s, 13 to 19 mph. Nothing in here changes how fast you go. */
-import {put} from './urban.js';
+import {put,dressing} from './urban.js';
 export const RISE=.152, TREAD=.356, HALF=13, STEEP=Math.atan(RISE/TREAD)*180/Math.PI;
 const rad=Math.PI/180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 export const RUNUP=12, WAY=-8, SLANT=11; // metres before a spot where you set off for it, where the way round the stairs begins, and how steep that is
-export const ALLEY=[-12.3,-8.5];         // the lane down the side that stays open from top to bottom
+export const ALLEY=[-10.7,-8.5];         // the lane down the side that stays open from top to bottom
 const STEEL='#59636f', PAINT='#26303a', GRANITE='#9b9a96', RED='#c4392b', BLUE='#2a5f9e', YELLOW='#d8a21b', GREEN='#2f7d5b', PINK='#d5447f';
 // How wide each shape is, for setting them out in a row.
 const WIDE={flatbar:.1,deck:.5,ledge:.6,pad:2.2,pipe:.32,twin:1.4,stacked:1.6,closeout:.1,twist:2.6,rainbow:.2,gaps:.1,jam:.2,battleship:2.3,barrier:.6,table:1.5,bin:1.3};
@@ -24,7 +24,7 @@ function lay(){
   const add=(kind,name,at,x,size,colour)=>features.push(...put(kind,name,at,x,size,colour));
   /* One row across the street: [shape, name, size, colour] from the right side to the left, spread evenly between `from` and `to`. Every second one starts
      a little later, so what you see from above is a zigzag and not a grid. */
-  function row(at,list,from=-7.2,to=8.6,shift=1.6){
+  function row(at,list,from=-7.2,to=8.6,shift=3.6){
     const room=(to-from-list.reduce((n,[k])=>n+WIDE[k],0))/(list.length-1);let x=from;
     list.forEach(([kind,name,size,colour],i)=>{add(kind,name,at+(i%2?shift:0),Math.round(100*(x+WIDE[kind]/2))/100,size,colour);x+=WIDE[kind]+room;});
   }
@@ -107,11 +107,20 @@ function lay(){
     wall('Fountain wall',a+3,{x:11.8,close:15,h:4.2});
     add('container','Last container',a+17,-.8,{side:-1,close:24,h:3.3},PINK);row(a+19,[['jam','Last bollard',{long:4}],['flatbar','Last bar',{long:8},RED]],-7.2,-5);
     row(a+17,[['pad','Manual pad',{long:6}],['flatbar','Last rail',{long:8},GREEN],['ledge','Last ledge',{long:9}]],3.8,8);road(38,2.8); }
+  /* What is still open gets short, low things of its own: at least 1.15 m beside whatever stands there and 3.3 m of snow before and after it in the same
+     line, never on stairs, their run-in, a crossing or where a spot starts. */
+  { const taken=features.map(f=>{const rail=f.kind==='rail', from=f.s+(rail&&!f.ramp?.6:0), long=!rail?f.long||f.deck+f.run||0:f.parts?f.parts.reduce((n,[,m])=>n+m,0):(f.path||f.level).at(-1)[0];
+      return rail?[from,f.s+(f.ramp||.6)+long,f.x,(f.look==='twist'||f.curve?.8:0)+f.w/2]:f.kind==='wall'&&f.x>8?[f.s-1,f.s+f.long+1,14,5.4]:f.kind==='tower'?[-9,22,0,20]:[f.s-8,f.s+f.long+3,f.x,3.6];});
+    const shut=[...stairs.map(f=>[f.top-9.5,f.end+4]),...crossings.map(c=>[c-3.4,c+3.4]),...blocks.map(b=>[b.s-8,b.s+13])], kinds=[['flatbar',RED,4.8],['ledge',undefined,4.6],['pipe',GREEN,4.8],['flatbar',YELLOW,5.4],['deck',BLUE,4.6],['closeout',PINK,5],['ledge',undefined,5.4],['flatbar',BLUE,4.8]];let n=0;
+    for(let at=24;at<s-6;at+=.8)for(let i=0;i<19;i++){const x=Math.round(100*(-7.3+((i*7+Math.round(at/.8)*5)%19)*.9))/100, [kind,colour,long]=kinds[n%kinds.length], w=WIDE[kind]/2, to=at+long;
+      if(shut.some(([a,b])=>to>a&&at<b)||spots.some(o=>o.s>at-3&&o.s<to+1&&Math.abs(o.x-x)<w+1)||taken.some(([a,b,y,v])=>{const side=Math.abs(y-x)-v-w;return side<.75?to+3.3>a&&at-3.3<b:side<1.15&&to+.3>a&&at-.3<b;}))continue;
+      add(kind,'Street '+({flatbar:'bar',ledge:'ledge',pipe:'pipe',deck:'box',closeout:'kicker'})[kind]+' '+(++n),at,x,{long,h:[.36,.38,.4][n%3]},colour);taken.push([at,to,x,w]);}
+  }
   const finish=Math.round(s+8);line.push([finish+110,y-(finish+110-s)*Math.tan(.6*rad)],[finish+400,y-4]);
   return {line,stairs,ways,lips,features,spots,crossings,blocks,finish};
 }
 export const PLAN=lay();
-
+let kerbs=false;
 /* The ground. `line` is the middle of the street with its stairs. Beside every drop a snowed-in ramp goes round it, held up by a wall.
    What you ride on the stairs is the line over the edges of the steps, because skis and boards span two or three of them. */
 export function streets(plan=PLAN){
@@ -128,7 +137,7 @@ export function streets(plan=PLAN){
     flights:plan.stairs.flatMap(f=>f.flights),stairsFrom:WAY,tread:TREAD,rise:RISE, // every step for itself, for boots (onfoot.js)
     // Fronts of houses hold you in, and so does a wall that stands higher than you are. You can always ride or fall off the top of one.
     room(s,x,was=x,y=ground(s,was)){
-      x=clamp(x,-HALF+.6,HALF-.6);
+      x=plan===PLAN&&kerbs?clamp(x,-kerb(s,-1)+.4,kerb(s,1)-.4):clamp(x,-HALF+.6,HALF-.6);
       if(x<=WAY+.25&&was>x-1&&side(s,WAY-.01)>Math.max(y,main(s))+.35)return Math.max(x,WAY+.25);
       return x;
     },
@@ -138,6 +147,24 @@ export function streets(plan=PLAN){
     sunk:(s,x)=>{if(x<WAY)return 0;for(const f of plan.stairs)if(s>f.top-.1&&s<f.end)return .2*ease(Math.min((s-f.top+.1)/.25,(f.end-s)/.3));return 0;}
   };
 }
+/* The event round the course: barriers along both kerbs and across the side streets, people behind them, scaffolding, lights. A wall ride takes the place
+   of the barrier. */
+export const LAMPS=[];for(let s=-14,i=0;s<PLAN.finish+84;s+=28,i++)for(const k of [-1,1])if(!PLAN.crossings.some(c=>Math.abs(c-s)<9))LAMPS.push([k*(HALF+.7),s+(k>0?0:7),k]);
+/* Where the barrier on the left stands: as close to what you ride as it can, further out beside a wall ride. The one on the
+   right leaves the lane open, and goes right out to the houses where a ramp leads round some stairs. */
+const smooth=out=>out.map((_,i)=>{let n=0,m=0;for(let j=-2;j<=2;j++){const v=out[i+j];if(v!==undefined){n+=v;m++;}}return n/m;});
+const NEAR=(()=>{const out=[], wide=f=>f.kind==='rail'?f.w/2:f.wide/2||0;for(let s=-60;s<PLAN.finish+140;s+=2){let x=10;for(const f of PLAN.features){const long=f.kind==='rail'?f.level?.at(-1)[0]??9:f.long||0;if(f.kind==='tower'||s<f.s-7||s>f.s+long+7)continue;x=Math.max(x,f.kind==='wall'&&f.x>8?HALF-.12:f.x+wide(f)+1.5);}out.push(Math.min(HALF-.12,s>PLAN.finish-2?HALF-.12:x));}return smooth(out);})();
+const FAR=(()=>{const real=streets(PLAN), out=[];for(let s=-60;s<PLAN.finish+140;s+=2){let open=s<24||s>PLAN.finish-2;for(let d=-6;d<=6;d+=2)if(real.wall(s+d)>.02)open=true;out.push(open?HALF-.12:11.3);}return smooth(out);})();
+export const kerb=(s,side)=>{const list=side<0?FAR:NEAR, q=clamp((s+60)/2,0,list.length-1.001), i=q|0;return list[i]+(list[i+1]-list[i])*(q-i);};
+kerbs=true;
+{ const walls=PLAN.features.filter(f=>f.kind==='wall'&&f.x>8), mid=n=>(PLAN.crossings[n]+PLAN.spots.find(o=>o.s>PLAN.crossings[n]).to)/2;
+  const d=PLAN.dress=dressing({length:PLAN.finish+80,width:HALF*2,finish:PLAN.finish,from:12,rows:7,packed:.8,stepped:true,edge:(s,side)=>side>0&&walls.some(f=>s>f.s-1.6&&s<f.s+f.long+1)?null:kerb(s,side),keep:LAMPS.map(([x,s])=>[s,x,.45]),bridges:[[PLAN.crossings[0]-9,5.4],[mid(2),5.8]]});
+  for(const t of [...d.towers,...d.speakers])t.x+=t.side*.95;
+  d.people=d.people.filter(p=>p.on!==undefined||!(p.row>2&&d.decks.some(o=>o.side===Math.sign(p.x)&&p.s>o.from-.6&&p.s<o.to+.6))&&(Math.abs(p.x)<HALF+2.2||PLAN.crossings.some(c=>Math.abs(c-p.s)<5))&&!d.towers.some(t=>Math.hypot(t.s-p.s,t.x-p.x)<.75)&&!d.speakers.some(t=>Math.hypot(t.s-p.s,t.x-p.x)<.9));
+  // People fill the closed side streets too.
+  for(const c of PLAN.crossings)for(const side of [-1,1])for(let r=0;r<5;r++)for(let i=0;i<14;i++){const k=Math.sin(c+side*31+r*17+i*7.3)*1e4, u=k-Math.floor(k);if(u<.72)d.people.push({s:c-5+i*.75+u*.3,x:side*(HALF+2.7+r*.8),up:0,face:{s:c-3+4*u,x:0},row:1,way:u,kind:Math.floor(u*97)%5});}
+  d.people.sort((a,b)=>a.s-b.s);d.screen.s=PLAN.finish+48;d.deep=HALF+2.4; }
+
 // The spot whose run-in, or whose rails, you are at, so you can try it again.
 export const spotAt=(spots,s)=>spots&&spots.findLast(o=>s>=o.s-1)||null;
 
@@ -151,5 +178,5 @@ export const CITY={
   credit:'A made-up city district. Stairs and handrails are the size of everyday ones. No real city, building or logo.',
   land:{along:true},real:streets(),length:PLAN.finish+90,finish:PLAN.finish,roughness:.12,ramp:0,
   width:[[0,HALF*2],[PLAN.finish+90,HALF*2]],features:PLAN.features,spots:PLAN.spots,
-  decor:{city:true,time:'evening',title:'FOUNDRY HILL',lodge:'',signs:[],guns:[],nets:[]}
+  decor:{city:true,time:'evening',title:'FOUNDRY HILL',lodge:'',signs:[],guns:[],nets:[],dress:PLAN.dress}
 };

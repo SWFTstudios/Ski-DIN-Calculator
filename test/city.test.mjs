@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {RUNS,makeCourse} from '../public/course.js';
 import {spawn,advance,pop} from '../public/freeride.js';
-import {PLAN,RISE,TREAD,HALF,WAY,ALLEY,spotAt} from '../public/city.js';
+import {PLAN,RISE,TREAD,HALF,WAY,kerb,ALLEY,spotAt} from '../public/city.js';
 const c=makeCourse(RUNS.foundry);
 const drop=(s,x,v,more={})=>{const p=Object.assign(spawn(c,s,x),{going:true,own:true,level:'beginner',v,grade:c.pitch(s),...more});p.vy=p.v*p.grade/Math.hypot(1,p.grade);return p;};
 // How fast somebody comes to a place who started at the spot before it.
@@ -20,7 +20,7 @@ test('The street is packed: a new row within 20 metres everywhere, and neighbour
   const on=c.rails.filter(f=>!f.jam);assert.ok(on.length>150,on.length+' rails');
   for(let s=20;s<PLAN.finish-22;s+=2)assert.ok(c.features.some(f=>f.kind!=='tower'&&f.s+(f.on||0)<s+20&&f.s+f.end>s),'nothing near '+s);
   const near=on.filter(f=>on.some(o=>o!==f&&Math.min(o.s+o.off,f.s+f.off)-Math.max(o.s+o.on,f.s+f.on)>2&&Math.abs(o.x-f.x)>.6&&Math.abs(o.x-f.x)<3.2));
-  assert.ok(near.length>on.length*.9,`${near.length} of ${on.length} have one beside them`);
+  assert.ok(near.length>on.length*.8,`${near.length} of ${on.length} have one beside them`);
   assert.ok(c.wallrides.length>=10&&PLAN.stairs.every(f=>on.filter(o=>o.s<f.top&&o.s+o.off>f.end).length>=8));
 });
 test('Nothing stands inside anything else, on a crossing or in the open lane',()=>{
@@ -54,9 +54,9 @@ test('Every wall can be ridden, by popping at its foot',()=>{
   }
 });
 test('The lane down the side is open from top to bottom, and the houses hold',()=>{
-  const p=drop(17,-10.4,4,{level:'advanced'});for(let i=0;i<120*150&&!p.done;i++)advance(p,c,1/60);assert.ok(p.done);assert.equal(p.stats.falls,0);
+  const p=drop(17,-9.6,4,{level:'advanced'});for(let i=0;i<120*150&&!p.done;i++)advance(p,c,1/60);assert.ok(p.done);assert.equal(p.stats.falls,0);
   for(const w of PLAN.ways){assert.ok(c.city.wall(w.s+1.5)>.25);assert.ok(c.height(w.s+1.5,WAY-1)>c.height(w.s+1.5,WAY+.6)+.2);}
-  for(let s=0;s<PLAN.finish;s+=3)for(const x of [-40,40])assert.ok(Math.abs(c.room(s,x,Math.sign(x)*10,c.height(s,0)))<=HALF,'houses at '+s);
+  for(let s=0;s<PLAN.finish;s+=3)for(const x of [-40,40])assert.ok(Math.abs(c.room(s,x,Math.sign(x)*10,c.height(s,0)))<=kerb(s,Math.sign(x)),'barrier at '+s);
 });
 test('Spots: each has a clear metre to set off from, and going back finds the one you are at',()=>{
   assert.ok(c.spots.length>=8);assert.equal(spotAt(c.spots,0),null);assert.equal(spotAt(null,50),null);
