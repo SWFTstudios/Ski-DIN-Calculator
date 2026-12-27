@@ -21,7 +21,7 @@ test('The ground of every run is served, and none of it is loaded before that ru
   const lands=readFileSync('src/lands.js','utf8'), sw=readFileSync('public/sw.js','utf8');
   const away=Object.assign({},...Object.values(PACKS).map(p=>p.land)); // the resorts' ground comes from the bucket
   assert.ok(readFileSync('src/worker.js','utf8').includes('...Object.fromEntries(Object.entries(LANDS).map(([name, land]) => [`/land/${name}.js`, [land, JS]]))'));
-  for(const {land} of Object.values(RUNS))if(land)assert.ok(land in away||lands.includes(`import ${land} from '../public/land/${land}.js';`)&&lands.match(/LANDS = .*/)[0].includes(land),land);
+  for(const {land,decor} of Object.values(RUNS))if(land&&!decor?.made)assert.ok(land in away||lands.includes(`import ${land} from '../public/land/${land}.js';`)&&lands.match(/LANDS = .*/)[0].includes(land),land);
   // Each is fetched when picked, so none may slow a first visit.
   assert.ok(!sw.includes("'/land/"));for(const f of ['course.js','ruka.js','world.js','hub.js'])assert.ok(!/(from|import\()\s*'\.\/land/.test(readFileSync('public/'+f,'utf8')),f);
 });
@@ -32,9 +32,9 @@ test('Popped at the speed the hill gives, the Star booter holds you up for about
   let t=0;while(p.surface==='air'){advance(p,c,1/120);t+=1/120;}
   assert.ok(t>2&&t<2.5,t);assert.equal(p.stats.falls,0);assert.ok(p.s<f.s+f.end);
 });
-test('Only Ruka and two contest courses are ridden at night, and each Ruka run credits the survey and the map',()=>{
+test('Only Ruka, two contest courses and the pinball mountain are ridden at night, and each Ruka run credits the survey and the map',()=>{
   for(const [name,run] of Object.entries(RUNS)){
-    assert.equal(!!run.decor.night,name.startsWith('ruka')||['bttrbigair','bttrsuperpipe'].includes(name),name);
+    assert.equal(!!run.decor.night,name.startsWith('ruka')||['bttrbigair','bttrsuperpipe','tiltroam'].includes(name),name);
     if(name.startsWith('ruka'))for(const who of ['ArcticDEM','Polar Geospatial Center','OpenStreetMap'])assert.ok(run.credit.includes(who),name+' '+who);
   }
 });

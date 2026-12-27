@@ -6,6 +6,7 @@ import { cover } from './powder.js';
 import { onSquare } from './prints.js';
 import { drawJib } from './jibs.js';
 import { CELL, PAD } from './roam.js';
+import { peakProps, rocky } from './peaksview.js';
 import { makeVillages } from './villageview.js';
 const FINE = 48, MID = 192, NEAR = 70, PARTS = MID / FINE; // metres: the side of each kind of square, and how far fine snow reaches
 const INK = { green: '#1c9a55', blue: '#1f63e0', black: '#1b1f2a', double: '#1b1f2a' };
@@ -31,7 +32,7 @@ export function makeRoam(course, dark) {
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
       const s = s0 + i * d, x = x0 + j * d, k = (i + 1) * W + j + 1, a = (Y[k + 1] - Y[k - 1]) / 2 / d, b = (Y[k + W] - Y[k - W]) / 2 / d, l = Math.hypot(a, b, 1), f = soft[i * (n + 1) + j] = course.snow(s, x);
       pos.push(x, Y[k], s); nor.push(-a / l, 1 / l, -b / l); uv.push((x * c - s * e) / 2.4, (s * c + x * e) / 2.4);
-      const shade = 1 - (size > FINE ? .3 : .08) * course.woods(s, x) * Math.min(1, f * 2), v = (f > .3 ? .985 : 1 - .05 * noise(s * .33, x * .5)) * shade, lip = size > FINE ? 0 : Math.min(1, course.lump(s, x)); const t = glow ? glow(s, x) : WHITE; col.push(v * (.975 - .2 * lip) * t[0], v * (.988 - .11 * lip) * t[1], v * t[2]);
+      const shade = 1 - (size > FINE ? .3 : .08) * course.woods(s, x) * Math.min(1, f * 2), v = (f > .3 ? .985 : 1 - .05 * noise(s * .33, x * .5)) * shade, lip = size > FINE ? 0 : Math.min(1, course.lump(s, x)), rock = course.made ? rocky(course, s, x) : null; const t = glow ? glow(s, x) : WHITE; if (rock) col.push(...rock.map((r, i) => mix(v * [.975, .988, 1][i], r, rock.k) * t[i])); else col.push(v * (.975 - .2 * lip) * t[0], v * (.988 - .11 * lip) * t[1], v * t[2]);
     }
     // The skirt goes straight down from the edge, all the way round. The edge itself stays where the snow is, or there would be a dip to step in.
     const rim = []; if (skirt) { for (let j = n; j > 0; j--) rim.push(j); for (let i = 0; i < n; i++) rim.push(i * (n + 1)); for (let j = 0; j < n; j++) rim.push(n * (n + 1) + j); for (let i = n; i > 0; i--) rim.push(i * (n + 1) + n); }
@@ -49,10 +50,12 @@ export function makeRoam(course, dark) {
   }
   // The whole mountain in 48 metre steps, a little lower than it is so it never shows through, with its forests painted on.
   {
-    const D = 48, a = Math.ceil((course.length + PAD * 2) / D), b = Math.ceil((side + PAD) * 2 / D), pos = [], nor = [], col = [], q = [];
+    // Made-up ground has craters and cracks narrower than these steps, so the lowest snow nearby counts.
+    const low = course.made ? (s, x) => { let y = 1e9; for (const a of [-20, -10, 0, 10, 20]) for (const b of [-20, -10, 0, 10, 20]) y = Math.min(y, course.ground(s + a, x + b)); return y; } : course.ground;
+    const D = course.made ? 32 : 48, a = Math.ceil((course.length + PAD * 2) / D), b = Math.ceil((side + PAD) * 2 / D), pos = [], nor = [], col = [], q = [];
     for (let i = 0; i <= a; i++) for (let j = 0; j <= b; j++) {
       const s = i * D - PAD, x = j * D - side - PAD, k = [(course.ground(s, x + D) - course.ground(s, x - D)) / 2 / D, (course.ground(s + D, x) - course.ground(s - D, x)) / 2 / D], l = Math.hypot(...k, 1), w = clamp(course.woods(s, x) * 1.15) * .86, edge = Math.min(s, course.length - s, side - Math.abs(x)) + PAD;
-      pos.push(x, course.ground(s, x) - 5 - Math.max(0, 90 - edge) * 2, s); nor.push(-k[0] / l, 1 / l, -k[1] / l); const t = glow ? glow(s, x) : WHITE; col.push(mix(.97, .12, w) * t[0], mix(.98, .19, w) * t[1], mix(1, .24, w) * t[2]);
+      pos.push(x, low(s, x) - 5 - Math.max(0, 90 - edge) * 2, s); nor.push(-k[0] / l, 1 / l, -k[1] / l); const t = glow ? glow(s, x) : WHITE, rock = course.made ? rocky(course, s, x) : null; col.push(...[[.97, .12], [.98, .19], [1, .24]].map(([a, b], i) => mix(rock ? mix(a, rock[i], rock.k) : a, b, w) * t[i]));
       if (i && j) { const u = i * (b + 1) + j; q.push(u - b - 2, u - 1, u - b - 1, u - b - 1, u - 1, u); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(q);
@@ -117,7 +120,8 @@ export function makeRoam(course, dark) {
   // The lamps stand on the left, clear of the open snow. Every one of them glows from afar; the poles are only the ones near you.
   const lights = !dark ? [] : course.trails.filter(t => t.title).flatMap(t => { const out = []; for (let i = 0; i < t.p.length; i += EVERY) { const off = t.l[i] + 3.4, s = t.p[i][0] - Math.sin(t.dir[i]) * off, x = t.p[i][1] + Math.cos(t.dir[i]) * off, n = course.near(s, x); if (n && n.t !== t && n.edge < 1.5) continue; out.push({ s, x, way: t.dir[i], p: new THREE.Vector3(x, course.ground(s, x), s) }); } return out; });
   const lamps = lights.length ? add(floodlights(lights)) : null;
-  for (const f of course.rails) props.push({ s: f.s, x: f.x, far: 190, make: () => drawJib(f, course.height) });
+  for (const f of course.rails) props.push({ s: f.s, x: f.x, far: f.giant ? 520 + f.end : 190, make: () => drawJib(f, course.height) });
+  if (course.made) props.push(...peakProps(course));
 
   /* ---------- what is there now ---------- */
   const fine = new Map(), mid = new Map(), trees = new Map(), few = new Map();
@@ -141,7 +145,10 @@ export function makeRoam(course, dark) {
       for (const [k, o] of mid) { const h = holes.get(k), was = o.holes || '', next = h ? [...h].sort().join() : ''; if (was !== next) { o.holes = next; o.m.geometry.fill(h); } } }
     // The one tree in nine is only for squares where the real ones are not standing.
     for (const [k, o] of few) o.m.visible = !trees.has(k);
-    for (const p of props) { const a = Math.hypot(p.s - here.s, p.x - here.x); if (a < p.far && !p.g) { p.g = add(p.make()); break; } if (a > p.far + 60 && p.g) { p.g.traverse(o => { o.geometry?.dispose(); if (o.sign) { o.sign.dispose(); o.material.dispose(); } }); p.g.removeFromParent(); p.g = null; } }
+    // What stands on the mountain comes nearest first: one at a time while you ride, more when you have just dropped in.
+    const wait = [];
+    for (const p of props) { const a = Math.hypot(p.s - here.s, p.x - here.x); if (a < p.far && !p.g) wait.push([a, p]); if (a > p.far + 60 && p.g) { p.g.traverse(o => { o.geometry?.dispose(); if (o.sign) { o.sign.dispose(); o.material.dispose(); } }); p.g.removeFromParent(); p.g = null; } }
+    for (const [, p] of wait.sort((a, b) => a[0] - b[0]).slice(0, budget > 1 ? 50 : 1)) p.g = add(p.make());
     return made;
   }
   const move = () => { const p = course.here(); here = { s: p.s, x: p.x }; };
@@ -150,8 +157,8 @@ export function makeRoam(course, dark) {
     const i = Math.floor((s + PAD) / FINE), j = Math.floor((x + side + PAD) / FINE), o = fine.get(i * 4096 + j); if (!o) return top(s, x);
     const n = 64, d = FINE / n, u = clamp(Math.floor((s - o.s0) / d), 0, n - 1), v = clamp(Math.floor((x - o.x0) / d), 0, n - 1), a = u * (n + 1) + v; return onSquare(o.m.geometry.attributes.position.array, a, a + n + 1, a + 1, a + n + 2, x, s);
   }
-  return { group: all, ground: top, drawn, see, tint: glow, night: dark ? 1 : 0, north: false, hall: false, lamp: () => null,
+  return { group: all, ground: top, drawn, see: course.decor.far || see, tint: glow, night: dark ? 1 : 0, north: false, hall: false, lamp: () => null,
     build() { move(); town.update(here.s, here.x); refresh(200); stake(); },
-    update(s, dt) { move(); stake(); clock += dt; town.update(here.s, here.x, dt, 2); if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
+    update(s, dt) { move(); stake(); clock += dt; for (const p of props) if (p.g && p.tick) p.tick(clock, here); town.update(here.s, here.x, dt, 2); if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
     dispose() { town.dispose(); all.removeFromParent(); all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.sign?.dispose(); }); } };
 }

@@ -165,7 +165,7 @@ async function start3d() {
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
 let picked = 0;
 async function goRun(r) {
-  if (!W || !COURSE.wayOf(r)) return false; if (PARTY.on && COURSE.RUNS[r]?.open) r = COURSE.RUNS[r].start; const mine = ++picked; // free roam follows one rider at a time
+  if (!W || !COURSE.wayOf(r)) return false; if (PARTY.on && COURSE.RUNS[r]?.open) r = COURSE.RUNS[COURSE.RUNS[r].start] ? COURSE.RUNS[r].start : 'freeway'; const mine = ++picked; // free roam follows one rider at a time
   if (r === W.currentRun()) return true;
   try { await W.fetchRun(r); } catch (e) { console.warn(e); return false; }
   if (mine !== picked) return true;
@@ -532,7 +532,7 @@ function nextRuns(p){
   const long=(m,least)=>{const all=[...new Set(COURSE.trailsOf(m).flatMap(g=>g[1].map(t=>t[0])))].filter(id=>id!==now&&!COURSE.RUNS[id].open).sort((a,b)=>COURSE.RUNS[b].finish-COURSE.RUNS[a].finish);return all.slice(0,Math.max(least,all.length>>1));};
   const list=[];
   if(here){const pool=long(here,3);while(list.length<3&&pool.length)list.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);}
-  else{const m=COURSE.MOUNTAINS.map(m=>m.id);while(list.length<3)list.push(any(long(m.splice(Math.floor(Math.random()*m.length),1)[0],3)));}
+  else{const m=COURSE.MOUNTAINS.filter(m=>!m.made).map(m=>m.id);while(list.length<3)list.push(any(long(m.splice(Math.floor(Math.random()*m.length),1)[0],3)));}
   onto={now,time:p.time,list};return list;
 }
 const nextName=id=>{const [m,t]=COURSE.RUNS[id].name.split(' · '), f=COURSE.RUNS[id].finish;return `<b>${esc(t||m)}</b><small>${COURSE.mountainOf(W.currentRun())?'':esc(m.replace(' by night',''))+' · '}${f<1000?Math.round(f)+' m':(f/1000).toFixed(1)+' km'}</small>`;};
@@ -625,13 +625,13 @@ const installed=()=>matchMedia('(display-mode:standalone),(display-mode:fullscre
 // First the mountain, then one of its trails. Looking at another mountain changes nothing about the ride until you pick a trail.
 const runs=()=>{
   const now=W.currentRun(), here=COURSE.mountainOf(now), alone=Object.entries(W.runs()).filter(([k])=>!COURSE.mountainOf(k)), option=([k,n])=>`<option value="${esc(k)}" ${k===now?'selected':''}>${esc(n)}</option>`;
-  return `<label>Mountain<select data-set="mountain">${COURSE.MOUNTAINS.map(m=>`<option value="${m.id}" ${m.id===looking?'selected':''}>${esc(m.name)}, ${esc(m.place)}</option>`).join('')}<option value="" ${looking?'':'selected'}>Single runs and parks</option></select></label>
+  return `<label>Mountain<select data-set="mountain">${COURSE.MOUNTAINS.filter(m=>!m.made||!PARTY.on).map(m=>`<option value="${m.id}" ${m.id===looking?'selected':''}>${esc(m.name)}, ${esc(m.place)}</option>`).join('')}<option value="" ${looking?'':'selected'}>Single runs and parks</option></select></label>
     <label>${looking?'Trail':'Run'}<select data-set="run">${here===looking?'':'<option value="" disabled selected>Pick one, or tap the map</option>'}${looking?COURSE.trailsOf(looking).map(([n,list])=>`<optgroup label="${esc(n)}">${list.map(option).join('')}</optgroup>`).join(''):alone.map(option).join('')}</select></label>`;
 };
 // The whole mountain with no edges, where there is one. Once you are in it, pick any trail or lift to drop in at.
 const roaming=()=>{
   const id=COURSE.roamOf(looking), here=W.currentRun()===id&&W.roam();if(!id||PARTY.on)return '';
-  if(!here)return `<button data-roam="${id}" class="main">Free roam all of ${esc(COURSE.MOUNTAINS.find(m=>m.id===looking).name)}</button><small>No edges. Leave a trail wherever you like, ride the trees and side hits, come out on another run and take a lift back up.</small>`;
+  if(!here)return `<button data-roam="${id}" class="main">Free roam all of ${esc(COURSE.MOUNTAINS.find(m=>m.id===looking).name)}</button><small>${COURSE.MOUNTAINS.find(m=>m.id===looking).made?'Not a real place. '+esc(COURSE.PEAKS.find(p=>p.id===looking).about)+' You float further and land softer than on the real mountains.':'No edges. Leave a trail wherever you like, ride the trees and side hits, come out on another run and take a lift back up.'}</small>`;
   const list=(t,l)=>`<optgroup label="${t}">${l.map(o=>`<option value="${esc(o.id||o.name)}">${esc(o.name)}</option>`).join('')}</optgroup>`, by=(a,b)=>a.name.localeCompare(b.name);
   return `<label>Drop in at<select data-spot><option value="">Pick a trail or a lift, or tap the map</option>${list('Top of a lift',here.spots.filter(o=>o.lift).sort(by))}${list('Top of a trail',here.spots.filter(o=>!o.lift).sort(by))}</select></label>`;
 };
@@ -657,11 +657,11 @@ const MENU={
       root.querySelectorAll('[data-lane]').forEach(b=>b.onclick=()=>{goOn=true;W.resetRun('',0,false,+b.dataset.lane);shut();});
       const map=$('trailMap');if(map)import('./trailmap.js').then(m=>{if(map.isConnected){
         const r=COURSE.mountainOf(W.currentRun())===looking&&W.roam();
-        return m.drawMap(map,W.currentRun(),id=>r?dropIn(id):change('run',id),looking,r);
+        return m.drawMap(map,W.currentRun(),id=>r?dropIn(id):COURSE.RUNS[id]?change('run',id):goRun(COURSE.roamOf(looking)).then(ok=>ok&&dropIn(id)),looking,r);
       }}).catch(e=>{console.warn(e);if(map.isConnected)map.textContent='The trail map needs a signal the first time. You can still pick a trail above.';});
     }},
   weather:{title:'Weather and light',show:()=>!SCHOOL.busy&&!!W&&!W.hall(),note:()=>[S.time&&TIMES[S.time],SKIES[S.sky||'blue']].filter(Boolean).join(', '),
-    html:()=>`${choice('time','Time of day',TIMES,S.time||'own')}<small>${{own:'Midday on most mountains. Ruka is floodlit at night.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'own']}</small>
+    html:()=>`${choice('time','Time of day',TIMES,S.time||'own')}<small>${{own:'Midday on most mountains. Ruka is floodlit at night, and the made-up mountains have skies of their own.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'own']}</small>
       ${choice('sky','Weather',SKIES,S.sky||'blue')}<small>${{blue:'Clear sky and sharp shadows.',cloud:'Flat light: bumps are harder to see.',snow:'Steady snow. The far peaks are gone.',storm:'Thick snow and wind.',white:'You see about 40 metres. Follow the poles.',change:'A storm rolls in and clears again, every six minutes or so. Friends riding with this on get the same weather.'}[S.sky||'blue']}</small>`},
   rider:{title:'Rider',note:()=>S.sport==='board'?'Snowboard':'Skis',
     html:()=>{

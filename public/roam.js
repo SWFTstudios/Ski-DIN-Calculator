@@ -9,6 +9,11 @@ const round=a=>a-2*Math.PI*Math.round(a/(2*Math.PI));
 export const roll=(i,j,k=0)=>{let h=Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(k,1274126177)|0;h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296;};
 export const CELL=6;              // metres: at most one tree stands in each square this size
 export const PAD=960, RIM=90;    // metres of made-up mountain drawn past the survey so its end is never seen, and how far inside it riders are turned back
+const lean=(h,u)=>h.bend?h.bend(u):0; // how far a curved rail has swung to the left, that far along it
+// Is this spot on something that throws you? Most are round or square; lava runs along a line, `mid`, down the hill or across it.
+export const touching=(o,s,x,more=0)=>{
+  if(o.mid){const [u,v]=o.across?[x,s]:[s,x];return u>o.from-more&&u<o.to-(-more)&&Math.abs(v-o.mid(u))<o.w/2+more;}
+  return o.r?Math.hypot(s-o.s,x-o.x)<o.r+more:Math.abs(s-o.s)<o.l/2+more&&Math.abs(x-o.x)<o.w/2+more;};
 const BIN=48, WILD=new Set(['glade','bowl','mogul']);
 const TRUNK=.34, REACH=16;        // how thick a tree is to run into, and how far from a trail its direction still counts
 
@@ -20,7 +25,7 @@ export function openCourse(run,d,{survey,jump,bump,rail}){
   let town=null;const ground=(s,x)=>{const y=wildGround(s,x), l=town&&level(town.bases,s,x);return l?mix(y,l[0],l[1]):y;};
   /* ---------- trees ---------- */
   const wide=Math.ceil(d.cols/2)*2, cover=new Uint8Array(d.rows*wide);
-  for(let i=0;i<d.trees.length;i++){const c=d.trees.charCodeAt(i), v=c>92?c-36:c-35;cover[i*2]=v/9|0;cover[i*2+1]=v%9;}
+  if(d.cover)cover.set(d.cover);else for(let i=0;i<d.trees.length;i++){const c=d.trees.charCodeAt(i), v=c>92?c-36:c-35;cover[i*2]=v/9|0;cover[i*2+1]=v%9;}
   // How much of the ground here is under trees, 0 to 1.
   const woods=(s,x)=>{s=2*clamp(s,0,length)-s;x=2*clamp(x,-side,side)-x;const a=clamp(s/d.step,0,d.rows-1.001), b=clamp((x-d.x0)/d.step,0,d.cols-1.001), i=a|0, j=b|0, u=a-i, v=b-j, at=(i,j)=>cover[i*wide+j];
     return ((at(i,j)*(1-v)+at(i,j+1)*v)*(1-u)+(at(i+1,j)*(1-v)+at(i+1,j+1)*v)*u)/8;};
@@ -72,12 +77,24 @@ export function openCourse(run,d,{survey,jump,bump,rail}){
   /* ---------- side hits ----------
      Banks at the edge of a trail that people ride up and pop off, back towards the middle. Made of the same snow, so there is no paint on them. */
   const hits=[], lumps=new Map();
+  // On a made-up mountain the giant kickers and rails have places of their own, and everything else keeps clear of them.
+  const giants=[...d.kicks||[]].map(f=>({...jump({...f}),c:Math.cos(f.way),n:Math.sin(f.way),t:null})), rings=[], panes=[], G=9.81*(run.float||1);
+  for(const h of giants){
+    hits.push(h);const m=h.end+26;file(lumps,[h.s-m,h.s+m,h.x-m,h.x+m],h);
+    // Rings hang where a rider doing about 80 km/h passes on the way.
+    const v=22.5, s=h.s+h.lip*h.c, x=h.x+h.lip*h.n, y=ground(s,x)+h.h, up=Math.tan(h.angle*Math.PI/180)-(ground(s-3*h.c,x-3*h.n)-ground(s,x))/3, k=1/Math.hypot(1,up);
+    if(h.pane){const t=h.pane, a=v*k*t;panes.push({s:s+a*h.c,x:x+a*h.n,y:y+v*k*up*t-G*t*t/2-5,w:13,h:13,colour:h.colour,...h.glass});}
+    for(let i=0;i<h.ring;i++){const t=.75+i*.85, a=v*k*t;rings.push({s:s+a*h.c,x:x+a*h.n,y:y+v*k*up*t-G*t*t/2+1.1,way:h.way,c:h.c,n:h.n,r:5.2,colour:h.colour});}
+  }
+  // What throws you and what you can smash (`wonders` in freeride.js). Each lies on the ground here.
+  const pads=(d.pads||[]).map(o=>({...o,hits:0}));for(const o of d.panes||[])panes.push({...o,y:ground(o.s,o.x)+o.up});for(const o of panes)o.hits=0;
+  const claimed=(s,x)=>pads.some(o=>touching(o,s,x,12))||panes.some(o=>Math.abs(o.s-s)<30&&Math.abs(o.x-x)<o.w)||giants.some(h=>Math.abs(x-h.x)<h.width/2+14&&s>h.s-60&&s<h.s+h.end+150)||(d.steel||[]).some(f=>Math.abs(x-f.x)<18&&s>f.s-40&&s<f.s+f.parts[0][1]+60)||(d.blocks||[]).some(b=>Math.hypot(b[0]-s,b[1]-x)<11+b[2]);
   for(const t of trails){
     if(!t.title||t.kind==='glade'||t.kind==='pipe'||t.p.length<12)continue;
     for(let i=4+(roll(t.n,1)*4|0);i<t.p.length-5;i+=5+(roll(t.n,i)*6|0)){
       const k=roll(t.n,i,2)<.5?1:-1, half=k>0?t.l[i]:t.r[i], way=t.dir[i]-k*.14, off=k*(half-.6), s=t.p[i][0]-Math.sin(t.dir[i])*off, x=t.p[i][1]+Math.cos(t.dir[i])*off;
       const drop=(ground(s,x)-ground(s+Math.cos(way)*18,x+Math.sin(way)*18))/18, bent=Math.abs(round(t.dir[Math.min(t.p.length-1,i+2)]-t.dir[i-1]));
-      if(drop<.13||drop>.55||bent>.5||half<6||near(s,x,null).t!==t||inLine(s,x)||built(bases,s,x,30)||hits.some(h=>Math.hypot(h.s-s,h.x-x)<34))continue;
+      if(drop<.13||drop>.55||bent>.5||half<6||near(s,x,null).t!==t||inLine(s,x)||d.kicks&&claimed(s,x)||built(bases,s,x,30)||hits.some(h=>Math.hypot(h.s-s,h.x-x)<34))continue;
       const size=roll(t.n,i,3), f=jump({kind:'jump',s:0,x:0,h:.65+.6*size,angle:16+8*size,table:1.2,land:9+5*size,width:3.6+1.2*size}), h={...f,s,x,way,c:Math.cos(way),n:Math.sin(way),t};
       hits.push(h);const m=f.end+4;file(lumps,[s-m,s+m,x-m,x+m],h);
     }
@@ -93,7 +110,7 @@ export function openCourse(run,d,{survey,jump,bump,rail}){
     const fall=(y(0)-y(end))/end, tip=Math.abs(ground(s-n*2,x+c*2)-ground(s+n*2,x-c*2))/4;
     if(fall<.1||fall>.45||tip>.3||rough>.75||Math.abs(round(t.dir[Math.min(t.p.length-1,i+3)]-way))>.3||s<RIM+60||s>length-RIM-60||Math.abs(x)>side-RIM-60)return false;
     const w=woods(s+c*end/2,x+n*end/2);if(need&&(w<.3||near(s+c*end/2,x+n*end/2).edge<.5))return false;
-    for(let d=-14;d<end+20;d+=5)if(inLine(s+c*d,x+n*d))return false;
+    for(let u=-14;u<end+20;u+=5)if(inLine(s+c*u,x+n*u)||d.kicks&&claimed(s+c*u,x+n*u))return false;
     if(hits.some(h=>Math.hypot(h.s-s,h.x-x)<26+end)||jibs.some(h=>Math.hypot(h.s-s,h.x-x)<(need?46:0)+end+h.end&&!(h.t===t&&!need&&(h.i===i||Math.hypot(h.s-s,h.x-x)>end+16))))return false;
     const h=rail({kind:'rail',...f,s,x});Object.assign(h,{way,c,n,t,i,width:h.w});h.set(q=>y(q-s));jibs.push(h);
     const m=h.end+22, box=[s-m,s+m,x-m,x+m];file(steel,box,h);return true;
@@ -114,9 +131,15 @@ export function openCourse(run,d,{survey,jump,bump,rail}){
       if(glade)stand(t,i,k*2,f,false);else for(const out of [3.5,6])if(stand(t,i,k*((k>0?t.l[i]:t.r[i])+out),f,true))break;
     }
   }
+  for(const f of d.steel||[]){
+    const c=Math.cos(f.way), n=Math.sin(f.way), h=rail({...f}), long=h.off-h.on;Object.assign(h,{way:f.way,c,n,width:h.w});
+    if(f.sway){const g=2*Math.PI*f.waves/long;h.bend=u=>{const v=clamp(u-h.on,0,long);return f.sway*Math.sin(v*g)*ease(v/22)*ease((long-v)/22);};}
+    h.set(q=>{const u=q-h.s, b=h.bend?.(u)||0;return ground(h.s+c*u-n*b,h.x+n*u+c*b);});jibs.push(h);
+    const m=h.end+24;file(steel,[h.s-m*Math.abs(n)-26,h.s+m*Math.abs(c)+26,h.x-m*Math.abs(n)-26,h.x+m*Math.abs(n)+26],h);
+  }
   const jibsAt=(s,x)=>steel.get(key(s,x))||NONE;
   // Riders have packed the snow on the way up to a jib and past it. 0 is packed, 1 is as deep as around it.
-  const packed=(s,x)=>{let k=1;for(const h of jibsAt(s,x)){const a=s-h.s, b=x-h.x, u=a*h.c+b*h.n, w=Math.abs(b*h.c-a*h.n)-h.w/2;if(u>-18&&u<h.end+12&&w<2.4)k=Math.min(k,Math.max(ease((w-1.1)/1.3),1-ease(Math.min((u+18)/8,(h.end+12-u)/8))));}return k;};
+  const packed=(s,x)=>{let k=1;for(const h of jibsAt(s,x)){const a=s-h.s, b=x-h.x, u=a*h.c+b*h.n, w=Math.abs(b*h.c-a*h.n-lean(h,u))-h.w/2;if(u>-18&&u<h.end+12&&w<2.4)k=Math.min(k,Math.max(ease((w-1.1)/1.3),1-ease(Math.min((u+18)/8,(h.end+12-u)/8))));}return k;};
   const lump=(s,x)=>{let y=0;for(const h of jibsAt(s,x)){const a=s-h.s, b=x-h.x;y=Math.max(y,bump(h,a*h.c+b*h.n,b*h.c-a*h.n));}const list=lumps.get(key(s,x));if(list)for(const h of list){const a=s-h.s, b=x-h.x;y=Math.max(y,bump(h,a*h.c+b*h.n,b*h.c-a*h.n));}return y;};
   const height=(s,x)=>ground(s,x)+lump(s,x);
   // The side hit you are riding up: metres left to its lip.
@@ -130,13 +153,14 @@ export function openCourse(run,d,{survey,jump,bump,rail}){
     const s=(i+.5+(roll(i,j,1)-.5)*.62)*CELL, x=(j+.5+(roll(i,j,2)-.5)*.62)*CELL-side;
     if(!known[at]){
       const c=woods(s,x);let yes=c>.1&&roll(i,j,3)<Math.min(.93,c*1.2);
-      if(yes){const n=near(s,x,null);yes=!(n&&n.edge<(n.t.kind==='glade'?-1:1.6))&&!inLine(s,x)&&!built(bases,s,x)&&!(lumps.get(key(s,x))||NONE).some(h=>{const a=s-h.s,b=x-h.x,u=a*h.c+b*h.n;return u>-16&&u<h.end+12&&Math.abs(b*h.c-a*h.n)<4.5;})&&!jibsAt(s,x).some(h=>{const a=s-h.s,b=x-h.x,u=a*h.c+b*h.n;return u>-20&&u<h.end+15&&Math.abs(b*h.c-a*h.n)<h.w/2+2;});}
+      if(yes){const n=near(s,x,null);yes=!(n&&n.edge<(n.t.kind==='glade'?-1:1.6))&&!inLine(s,x)&&!built(bases,s,x)&&!(lumps.get(key(s,x))||NONE).some(h=>{const a=s-h.s,b=x-h.x,u=a*h.c+b*h.n;return u>-16&&u<h.end+12&&Math.abs(b*h.c-a*h.n)<(h.giant?h.width/2+3:4.5);})&&!jibsAt(s,x).some(h=>{const a=s-h.s,b=x-h.x,u=a*h.c+b*h.n;return u>-20&&u<h.end+15&&Math.abs(b*h.c-a*h.n-lean(h,u))<h.w/2+2;});}
       known[at]=yes?2:1;if(!yes)return null;
     }
     const size=roll(i,j,4);return {s,x,k:.85+1.05*size**1.3,a:size*3,r:TRUNK};
   };
   // What you would ride into here: a tree or a lift tower, the nearest one.
   const posts=new Map();for(const [s,x] of towers)file(posts,[s-2,s+2,x-2,x+2],{s,x,k:1.1,r:.55});
+  for(const [s,x,r,k,what] of d.blocks||[])file(posts,[s-r-1,s+r+1,x-r-1,x+r+1],{s,x,k:k/8.4,r,what:what||(r>5?'Rock tower':'Pillar')});
   // The outside of every building, a post at each step of its walls.
   for(const w of town?.walls||[])if(w.solid){const c=Math.cos(w.way), n=Math.sin(w.way), a=w.d/2-.5, b=w.w/2-.5, put=(z,y)=>{const s=w.s+z*c-y*n, x=w.x+z*n+y*c;file(posts,[s-2,s+2,x-2,x+2],{s,x,k:1.1,r:.7});};
     for(let y=-b;y<=b+.01;y+=2*b/Math.ceil(b))for(const z of [-a,a])put(z,y);for(let z=-a;z<=a+.01;z+=2*a/Math.ceil(a))for(const y of [-b,b])put(z,y);}
@@ -174,7 +198,7 @@ export function openCourse(run,d,{survey,jump,bump,rail}){
   const start=spots.find(o=>o.id===run.start)||spots[0];
   // From here to the picture on the trail map, in its metres right and down, and back.
   const m=d.map, onMap=(s,x)=>{const [a,b]=m.down;return [m.origin[0]+s*a-x*b,m.tall-(m.origin[1]+s*b+x*a)];};
-  return {open:true,real:true,village:town,decor:run.decor,length,finish:length+1e3,wide:side,legs:[],features:jibs,rails:jibs,jibsAt,pipes:[],roughness:()=>.55,
+  return {open:true,real:true,village:town,float:run.float||1,cushion:run.cushion||1,rings,pads,panes,sights:d.sights||[],made:!!run.decor.made,decor:run.decor,length,finish:length+1e3,wide:side,legs:[],features:jibs,rails:jibs,jibsAt,pipes:[],roughness:()=>.55,
     at,here:()=>me,base,pitch:s=>(base(s+.4)-base(s-.4))/.8,centre:()=>0,bend:()=>Math.tan(me.base),turned:()=>me.base,curve:()=>0,half:()=>side,
     span:[RIM,length-RIM],room:(s,x)=>clamp(x,RIM-side,side-RIM),height,ground,snow:soft,railY:(f,s)=>f.steel(s),woods,near,down,fall,tree,block,kicker,lump,trails,lifts,hits,spots,start,onMap,
     // `on` is the trail you were on: where two meet you stay on it until you really leave it.
