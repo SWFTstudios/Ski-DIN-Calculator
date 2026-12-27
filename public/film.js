@@ -34,7 +34,7 @@ const FILM=(()=>{
   }
   function crop(take,from,to){
     from=Math.max(0,from);to=Math.min(take.length,to);const me=cropTrack(take.me,from,to);
-    return {run:take.run,rider:take.rider,top:take.top,...(take.air?{air:{...take.air,at:(take.air.at||0)+from}}:{}),length:me.time.at(-1),me,bots:(take.bots||[]).map(b=>b.time.length?cropTrack(b,from,to):b),marks:(take.marks||[]).filter(m=>m.t>=from&&m.t<=to).map(m=>({...m,t:m.t-from}))};
+    return {run:take.run,rider:take.rider,top:take.top,...(take.guests?{guests:take.guests}:{}),...(take.air?{air:{...take.air,at:(take.air.at||0)+from}}:{}),length:me.time.at(-1),me,bots:(take.bots||[]).map(b=>b.time.length?cropTrack(b,from,to):b),marks:(take.marks||[]).filter(m=>m.t>=from&&m.t<=to).map(m=>({...m,t:m.t-from}))};
   }
   // Which piece of a run a card would keep by itself.
   function piece(c,take,tricks){

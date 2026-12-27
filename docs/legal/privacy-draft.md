@@ -42,6 +42,7 @@ We ask for the month and year you were born before you make an account. We use t
 - **New.** If you send a world to the gallery and we let it in, everyone can see it, its name and a made-up name for its builder. If you put a race time on a world’s board, everyone can see the time, a made-up name and the line you rode. You can take either back at any time.
 - When you ride with friends, the group sees your rider’s name and look. That is gone when you leave.
 - If you send a line you rode as a ghost, anyone with the link sees your rider’s name and look and that one line. You don’t need an account for it. We delete it after 90 days, or when you take it back. Friends who already opened it keep their copy.
+- The game learns how you ride, on your device only. If you send that to friends as your rider, anyone with the link sees the name you gave it, your rider’s look, how you ride and which mountains in the game you ride on. You don’t need an account for it. We delete it when you take it back, or after 90 days without playing, and it leaves your friends’ games the next time they play online. Your rider is never sent to players on the shared mountain.
 
 ## Who helps us run it
 

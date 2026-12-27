@@ -223,6 +223,8 @@ import closeUp from '../public/closeup.js';
 import meetUp from '../public/meet.js';
 import baseView from '../public/baseview.js';
 import ghostsJs from '../public/ghosts.js';
+import guestsJs from '../public/guests.js';
+import styleJs from '../public/style.js';
 import parks from '../public/parks.js';
 import realm from '../public/realm.js';
 import realmFit from '../public/realmfit.js';
@@ -334,6 +336,7 @@ import { api } from './api.js';
 import { rooms, strangers } from './room.js';
 import { lobby } from './lobby.js';
 import { ghosts } from './ghosts.js';
+import { guests } from './guests.js';
 export { Room } from './room.js';
 import safety from '../public/safety.js';
 import entryJs from '../public/entry.js';
@@ -392,6 +395,7 @@ const FILES = {
   '/onfoot.js': [onfoot, JS], '/city.js': [city, JS], '/cityview.js': [cityView, JS],
   '/stock.js': [stockJs, JS], '/mall.js': [mallJs, JS], '/mallview.js': [mallview, JS], '/toybox.js': [toybox, JS], '/toyview.js': [toyview, JS],
   '/handling.js': [handling, JS], '/carry.js': [carry, JS], '/peaks.js': [peaks, JS], '/peaksview.js': [peaksView, JS], '/worlds.js': [worlds, JS], '/level.js': [levelJs, JS], '/leviathan.js': [leviathan, JS], '/worldsview.js': [worldsView, JS],
+  '/guests.js': [guestsJs, JS], '/style.js': [styleJs, JS],
   '/split.js': [split, JS], '/phone.js': [phone, JS], '/looks.js': [looks, JS], '/timeline.js': [timeline, JS], '/padedit.js': [padEdit, JS], '/party.js': [party, JS], '/party.css': [partyCss, CSS], '/link.js': [link, JS], '/qr.js': [qr, JS], '/pad.html': [padPage, HTML], '/pad.js': [padJs, JS], '/pad.css': [padCss, CSS], '/poling.js': [poling, JS], '/film.js': [filmModel, JS], '/storyboard.js': [storyboard, JS],
   '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/neck.js': [neck, JS], '/sight.js': [sight, JS], '/chop.js': [chop, JS], '/needle.js': [needle, JS], '/rocks.js': [rocks, JS], '/goggles.js': [goggles, JS], '/wet.js': [wet, JS], '/save.js': [save, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/find.js': [find, JS], '/clips.js': [clips, JS],
   '/sync.js': [sync, JS], '/safety.js': [safety, JS], '/review.html': [review, HTML], '/review.js': [reviewJs, JS], '/cloud.js': [cloud, JS], '/project.js': [project, JS], '/mark.js': [mark, JS], '/offer.js': [offer, JS], '/pro.html': [proPage, HTML], '/pro.js': [proJs, JS], '/privacy.html': [privacy, HTML], '/terms.html': [terms, HTML], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/takeoff.js': [takeoff, JS], '/form.js': [airForm, JS], '/huck.js': [huck, JS], '/world.js': [world, JS], '/sound.js': [sound, JS], '/course.js': [course, JS], '/ruka.js': [ruka, JS], '/tremblant.js': [tremblant, JS], '/resorts.js': [resorts, JS], '/joins.js': [joins, JS], '/forks.js': [forks, JS], '/tremblantmap.js': [tremblantmap, JS], '/trailmap.js': [trailmap, JS], '/contours.js': [contours, JS], '/mountain.js': [mountain, JS], '/powder.js': [powder, JS], '/prints.js': [prints, JS], '/caked.js': [caked, JS], '/body.js': [body, JS], '/kit.js': [kit, JS], '/gloves.js': [gloves, JS], '/wear.js': [wear, JS], '/flow.js': [flow, JS], '/wardrobe.js': [wardrobe, JS], '/coach.js': [coach, JS], '/coachview.js': [coachView, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
@@ -429,7 +433,7 @@ export default {
     const at = new URL(req.url).pathname;
     if (at === '/api/kiosk') return line(req);
     if (at.startsWith('/api/')) {
-      try { return await (/^\/api\/room(\/|$)/.test(at) ? rooms : /^\/api\/lobby(\/|$)/.test(at) ? lobby : /^\/api\/ghost(\/|$)/.test(at) ? (r, e) => ghosts(r, e) : api)(req, env); } catch (e) { console.error(e?.message); return Response.json({ error: 'server' }, { status: 500, headers: { 'cache-control': 'no-store' } }); }
+      try { return await (/^\/api\/room(\/|$)/.test(at) ? rooms : /^\/api\/lobby(\/|$)/.test(at) ? lobby : /^\/api\/ghost(\/|$)/.test(at) ? (r, e) => ghosts(r, e) : /^\/api\/guest(\/|$)/.test(at) ? (r, e) => guests(r, e) : api)(req, env); } catch (e) { console.error(e?.message); return Response.json({ error: 'server' }, { status: 500, headers: { 'cache-control': 'no-store' } }); }
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
     if (at.startsWith('/media/')) return media(req, env);

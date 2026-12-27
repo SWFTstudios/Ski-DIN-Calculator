@@ -82,7 +82,7 @@ const makeOnline = app => {
   };
   const on = {
     result(m) { const r = riders.get(m.n); if (r && m.event === event) { r.result = m.v; } },
-    in(m) { me = m.you; if (pub) { pub.me = m.name; pub.room = m.room; full = 0; keep({ code, key, pub }); } mine.add(me); state = 'in'; tries = 0; clear(); m.riders = m.riders.filter(c => !ours(c)); m.riders.forEach(seat); (m.ghosts || []).forEach(id => app.ghost(id)); const spread = () => { if (m.riders.length) W()?.sideStep([0, 1.7, -1.7, 3.4, -3.4, 5.1, -5.1, 6.8][(me - 1) % 8]); changed(); draw(true); }; const to = lobby ? first && app.me().run !== lobby.run && lobby.run : first && !pub && m.riders[0]?.run; if (to) app.run(to).then(spread); else spread(); first = false; },
+    in(m) { me = m.you; if (pub) { pub.me = m.name; pub.room = m.room; full = 0; keep({ code, key, pub }); } mine.add(me); state = 'in'; tries = 0; clear(); m.riders = m.riders.filter(c => !ours(c)); m.riders.forEach(seat); (m.ghosts || []).forEach(id => app.ghost(id)); (m.guests || []).forEach(id => app.guest(id)); const spread = () => { if (m.riders.length) W()?.sideStep([0, 1.7, -1.7, 3.4, -3.4, 5.1, -5.1, 6.8][(me - 1) % 8]); changed(); draw(true); }; const to = lobby ? first && app.me().run !== lobby.run && lobby.run : first && !pub && m.riders[0]?.run; if (to) app.run(to).then(spread); else spread(); first = false; },
     rider(m) { if (ours(m)) return; const fresh = !riders.has(m.n); seat(m); if (fresh) say(m.n, 'joined'); draw(true); },
     gone(m) { const r = riders.get(m.n); if (r) { say(m.n, 'left'); drop1(m.n); } draw(true); },
     trick(m) { say(m.n, `${m.name || 'landed'} +${m.pts}`); },
@@ -93,6 +93,7 @@ const makeOnline = app => {
     shared(m) { const r = riders.get(m.n); if (!r) return; went = { name: r.name, run: m.run }; say(m.n, 'went to the shared mountain'); draw(true); },
     line(m) { const text = app.lines?.()[m.i]; if (!text) return; say(m.n, `“${text}”`); const el = riders.get(m.n)?.el; if (el) { el.dataset.say = text; clearTimeout(el.quiet); el.quiet = setTimeout(() => { delete el.dataset.say; }, 5000); } },
     async ghost(m) { const g = await app.ghost(m.id); if (g) say(m.n, 'left you a ghost'); },
+    async guest(m) { const g = await app.guest(m.id); if (g) say(m.n, 'left you their rider'); },
     drop(m) { if (app.riding()) lineUp(m); }
   };
   function changed() { if (state !== 'in') return; const c = JSON.stringify(card()); if (c !== sentCard) { sentCard = c; send({ t: 'look', ...card() }); } }
@@ -195,6 +196,8 @@ const makeOnline = app => {
     mates(list) { mates.filter(m => !list.includes(m)).forEach(mateOut); mates = list; },
     // Leave a line you rode for everyone in the group, also those who join later.
     ghost(id) { send({ t: 'ghost', id }); },
+    // The same for how you ride.
+    guest(id) { if (!lobby) send({ t: 'guest', id }); },
     // Say one of the ready-made lines. Only its number is sent.
     line(i) { if (state !== 'in' || strange() || performance.now() - lined < 1600) return false; lined = performance.now(); send({ t: 'line', i }); return true; }, get company() { return state === 'in' && !strange() && riders.size; },
     meet, send, say, get pub() { return pub; }, me: () => me, names: () => new Map([...riders.values()].map(r => [r.n, r.name])),

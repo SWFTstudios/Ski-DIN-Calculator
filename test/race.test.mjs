@@ -76,7 +76,8 @@ test('strangers on a world see made-up names, and nothing anyone typed gets thro
   const a=app(), r=run(3);a.world(ID,r);const h=hangout(a,{id:ID,room:1,run:r}), x=await h.join('Real Name','own1rude'), y=await h.join('Other Name'), seen=()=>x.got.at(-1);
   assert.equal(y.got[0].name,await madeUp('rider:k-Other Name'));assert.equal(y.got[0].room,1);assert.equal(y.got[0].riders[0].run,r,'everyone is on this world');assert.deepEqual(y.got[0].riders[0].look.wear.body,{legs:2});
   await y.say({t:'look',name:'Rude Words',run:'own1x',look:{}});assert.equal(seen().name,y.got[0].name);await y.say({t:'trick',name:'call me on 555',pts:50});assert.deepEqual(seen(),{t:'trick',n:2,name:'Trick',pts:50});
-  const n=x.got.length;for(const m of [{t:'ghost',id:'a'.repeat(20)},{t:'drop'},{t:'screen',key:'z'},{t:'wave',k:1},{t:'wave',k:PHRASES},{t:'shared',run:'alpine'},{t:'time',ms:'now'}])await y.say(m);assert.equal(x.got.length,n);
+  assert.deepEqual(Object.keys(y.got[0]).sort(),['name','riders','room','t','you'],'nothing else leaves the room, least of all who is behind a name');assert.ok(!/"(uid|rider|cut|key)":/.test(JSON.stringify([x.got,y.got])));
+  const n=x.got.length;for(const m of [{t:'ghost',id:'a'.repeat(20)},{t:'guest',id:'a'.repeat(20)},{t:'drop'},{t:'screen',key:'z'},{t:'wave',k:1},{t:'wave',k:PHRASES},{t:'shared',run:'alpine'},{t:'time',ms:'now'}])await y.say(m);assert.equal(x.got.length,n);
   assert.ok(!/Real|Other|Rude|555|rider":"|cut/.test(JSON.stringify([x.got,y.got])));
   assert.equal(a.lite.prepare('SELECT riders FROM world_rooms').get().riders,2);await h.room.leave(x);await h.room.leave(y);assert.equal(a.lite.prepare('SELECT COUNT(*) AS n FROM world_rooms').get().n,0);
 });

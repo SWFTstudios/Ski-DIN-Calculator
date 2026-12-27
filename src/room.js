@@ -1,9 +1,10 @@
 // Riding together. Each group is one Room: up to eight riders joined by a WebSocket, passing on each other's moves.
 // A Room also pairs a big screen with the phones that steer its riders: the phones talk to the screen, the screen to each phone, never to each other.
 // Nothing about anyone is stored. A name and a look live only as long as that rider is connected, and a group is forgotten a day after it was last used.
-// The one thing it keeps until then is which ghosts were left for the group (ghosts.js), for friends who join later.
+// The one thing it keeps until then is which ghosts and riding styles were left for the group (ghosts.js, guests.js), for friends who join later.
 import { publicLook, viewer } from './api.js';
 import { GHOST } from './ghosts.js';
+import { GUEST } from './guests.js';
 import { LIVE, madeUp } from './gallery.js';
 import { admit, hear, inside } from './lobby.js';
 import { missing, went } from './entry.js';
@@ -115,7 +116,7 @@ export class Room {
   }
   // Two people on a world stop seeing each other.
   async cut({ uid, n }) {
-    const guests = await this.ctx.storage.get('guests') || [], them = guests.find(g => g.n === n); if (!them || them.uid === uid || !guests.some(g => g.uid === uid)) return { error: 'missing' };
+    const people = await this.ctx.storage.get('people') || [], them = people.find(g => g.n === n); if (!them || them.uid === uid || !people.some(g => g.uid === uid)) return { error: 'missing' };
     const here = u => this.riders().find(([, a]) => a.rider === u), a = here(uid), b = here(them.uid);
     if (a && b) for (const [[ws, x], o] of [[a, b[1]], [b, a[1]]]) { ws.serializeAttachment({ ...x, cut: [...x.cut || [], o.n] }); this.say(ws, { t: 'gone', n: o.n }); }
     return { uid: them.uid, name: them.name };
@@ -147,7 +148,7 @@ export class Room {
       return this.tell(out.buffer, ws);
     }
     if (m.length > TALK) return; let d; try { d = JSON.parse(m); } catch { return; } if (!d || typeof d !== 'object') return;
-    const world = await this.shared(); if (world && ['screen', 'pad', 'drop', 'ghost', 'result', 'line', 'wave', 'shared'].includes(d.t)) return; // only for friends
+    const world = await this.shared(); if (world && ['screen', 'pad', 'drop', 'ghost', 'guest', 'result', 'line', 'wave', 'shared'].includes(d.t)) return; // only for friends
     if (d.t === 'screen' || d.t === 'pad') return me ? undefined : this.pair(ws, d);
     if (me?.role) return this.pass(me, d);
     if (d.t === 'hi' && !me?.n && (!world || me?.rider)) { // on a world, only who the Worker let in
@@ -155,19 +156,20 @@ export class Room {
       if (old) this.leave(old[0], 'moved'); // the same phone coming back after losing signal
       const others = this.riders(); if (others.length >= SEATS) return this.leave(ws, 'full');
       const a = { n: Math.max(await this.ctx.storage.get('last') || 0, ...others.map(([, o]) => o.n)) + 1, key, ...await this.face(d, key), ...world ? { rider: me.rider, cut: [] } : sharing(d) };
-      if (world) await this.ctx.storage.put('guests', [...await this.ctx.storage.get('guests') || [], { n: a.n, uid: me.rider, name: a.name }].slice(-60)); // for a report made after someone left
+      if (world) await this.ctx.storage.put('people', [...await this.ctx.storage.get('people') || [], { n: a.n, uid: me.rider, name: a.name }].slice(-60)); // for a report made after someone left
       await this.ctx.storage.put('last', a.n);
       if (this.riders().length >= SEATS) return this.leave(ws, 'full');
       ws.serializeAttachment(a);
       const shown = seen(a);
-      const left = await this.ctx.storage.get('ghosts');
-      this.say(ws, { t: 'in', you: a.n, riders: others.map(([, o]) => seen(o)), ...left ? { ghosts: left } : {}, ...world ? { name: a.name, room: world.room } : {} });
+      const left = await this.ctx.storage.get('ghosts'), styles = !world && await this.ctx.storage.get('guests');
+      this.say(ws, { t: 'in', you: a.n, riders: others.map(([, o]) => seen(o)), ...left ? { ghosts: left } : {}, ...styles ? { guests: styles } : {}, ...world ? { name: a.name, room: world.room } : {} });
       this.tell({ t: 'rider', ...shown }, ws); return this.count();
     }
     if (!me?.n) return;
     if (d.t === 'look') { const a = { n: me.n, key: me.key, ...await this.face(d, me.key), ...world ? { rider: me.rider, cut: me.cut } : sharing(me) }; ws.serializeAttachment(a); return this.tell({ t: 'rider', ...seen(a) }, ws); }
     if (d.t === 'trick') { const name = world ? 'Trick' : text(d.name, 60), pts = Math.round(+d.pts); if (name && pts > 0 && pts < 1e5) this.tell({ t: 'trick', n: me.n, name, pts }, ws); return; }
     if (d.t === 'ghost') { if (!GHOST.test(d.id)) return; const left = await this.ctx.storage.get('ghosts') || []; if (!left.includes(d.id)) await this.ctx.storage.put('ghosts', [...left, d.id].slice(-12)); return this.tell({ t: 'ghost', n: me.n, id: d.id }, ws); }
+    if (d.t === 'guest') { if (!GUEST.test(d.id)) return; const left = await this.ctx.storage.get('guests') || []; if (!left.includes(d.id)) await this.ctx.storage.put('guests', [...left, d.id].slice(-12)); return this.tell({ t: 'guest', n: me.n, id: d.id }, ws); }
     if (d.t === 'wave') { if (Number.isInteger(d.k) && d.k >= 0 && d.k < PHRASES && now - (this.waved?.get(me.n) || 0) > 1200) { (this.waved ||= new Map()).set(me.n, now); this.tell({ t: 'wave', n: me.n, k: d.k }, ws); } return; }
     /* Racing down a route of the world they are all on. One rider calls it, whoever wants to says so, and every phone counts down by itself. */
     if (d.t === 'race') { if (!Number.isInteger(d.r) || d.r < 0 || d.r > 3 || !/^own/.test(me.run) || now - (this.called || 0) < CALL) return this.say(ws, { t: 'wait' }); this.called = now; return this.tell({ t: 'race', n: me.n, r: d.r, run: me.run }); }
