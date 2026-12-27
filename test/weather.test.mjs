@@ -30,7 +30,7 @@ test('weaker graphics get fewer flakes', () => {
   assert.equal(FLAKES.length, STEPS.length); FLAKES.reduce((a, b) => (assert.ok(b > a), b));
 });
 test('a saved choice that makes no sense becomes the ordinary day', () => {
-  for (const o of [null, undefined, {}, { time: 'noon', sky: 'toString' }]) assert.deepEqual(clean(o), { time: 'own', sky: 'blue' });
+  for (const o of [null, undefined, {}, { time: 'noon', sky: 'toString' }]) assert.deepEqual(clean(o), { time: 'own', sky: 'own' });
   assert.deepEqual(clean({ time: 'evening', sky: 'storm', x: 1 }), { time: 'evening', sky: 'storm' });
 });
 test('a storm lands on the goggles and gets wiped off, and light snow only leaves specks', async () => {

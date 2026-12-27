@@ -35,7 +35,7 @@ export const GLASS=`
         float far=length(d)/r;
         if(far>1.)return c;
         // Water bends the hill into a tiny upside down picture, dark at the rim with a glint on one side. The eye can't focus this close, so it is soft.
-        vec3 in_=texture2D(image,clamp(v-d/r*vec2(.2/aspect,.26)*(.5+far*far),0.,1.)).rgb;
+        vec3 in_=picture(clamp(v-d/r*vec2(.2/aspect,.26)*(.5+far*far),0.,1.)).rgb;
         in_*=mix(1.06,.52,smoothstep(.3,1.,far));
         in_+=light(in_)*.35*smoothstep(.45,0.,length(d/r-vec2(-.35,.4)));
         return mix(c,in_,.92*(1.-smoothstep(.72,1.,far)));
@@ -50,7 +50,7 @@ export const GLASS=`
         float far=length(d)/r+(noise(g*9.+h.xy*40.)-.5)*.9+(noise(g*23.)-.5)*.45;
         float on=1.-smoothstep(.55,.95,far);
         if(on<=0.)return c;
-        float bright=light(texture2D(image,clamp(v+d*.5,0.,1.)).rgb)*.35+light(texture2D(image,vec2(.5,.35)).rgb)*.65;
+        float bright=light(picture(clamp(v+d*.5,0.,1.)).rgb)*.35+light(picture(vec2(.5,.35)).rgb)*.65;
         float lit=.8+.3*smoothstep(-r,r,d.y)+.22*(noise(g*31.+7.)-.5); // from above, with a grainy face and a blue shaded foot
         return mix(c,bright*lit*mix(vec3(.74,.85,1.),vec3(1.05,1.06,1.08),smoothstep(-.8*r,.5*r,d.y)),on*.94);
       }
@@ -65,7 +65,7 @@ export const GLASS=`
         float wisps=noise(g)*.55+noise(g*2.3+4.)*.3+noise(g*5.1-age*2.)*.15;
         float thick=steam.y*smoothstep(0.,.12,age)*(1.-age)*body*(.3+.7*smoothstep(.36-.2*body,.76,wisps))*(1.-.35*steam.w);
         vec2 w=vec2(.02/aspect,.02);
-        float bright=light(texture2D(image,clamp(v+w,0.,1.)).rgb+texture2D(image,clamp(v-w,0.,1.)).rgb)*.1+max(light(texture2D(image,vec2(.4,.2)).rgb),light(texture2D(image,vec2(.62,.3)).rgb))*.8; // as white as the snow in front of you
+        float bright=light(picture(clamp(v+w,0.,1.)).rgb+picture(clamp(v-w,0.,1.)).rgb)*.1+max(light(picture(vec2(.4,.2)).rgb),light(picture(vec2(.62,.3)).rgb))*.8; // as white as the snow in front of you
         return mix(c,bright*mix(vec3(.86,.93,1.02),vec3(1.12,1.14,1.18),smoothstep(.35,.7,wisps)),min(.8,thick*3.));
       }
       vec3 wetted(vec3 c,vec2 p){
@@ -76,7 +76,7 @@ export const GLASS=`
           float line=noise(vec2(p.x*1.3+water.z,p.y*17.+sin(p.x*2.)*1.5)), on=water.w*(abs(wiped.x)>1.5?1.:smoothstep(.75,1.3,(p.x-wiped.x)*wiped.y))*smoothstep(.35,.8,line);
           if(on>.01){
             vec2 w=vec2(.022,.003)*(.6+.8*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
-            c=mix(c,(texture2D(image,clamp(v+w,0.,1.)).rgb+texture2D(image,clamp(v-w,0.,1.)).rgb+texture2D(image,clamp(v+w*2.2,0.,1.)).rgb+texture2D(image,clamp(v-w*2.2,0.,1.)).rgb)*.255,on*.75);
+            c=mix(c,(picture(clamp(v+w,0.,1.)).rgb+picture(clamp(v-w,0.,1.)).rgb+picture(clamp(v+w*2.2,0.,1.)).rgb+picture(clamp(v-w*2.2,0.,1.)).rgb)*.255,on*.75);
           }
         }
         if(water.y>.01){
@@ -84,7 +84,7 @@ export const GLASS=`
           float mist=water.y*low*(.2+.8*left);
           if(mist>.004){
             vec2 w=vec2(.03/aspect,.03);
-            vec3 soft=(texture2D(image,clamp(v+w,0.,1.)).rgb+texture2D(image,clamp(v-w,0.,1.)).rgb+texture2D(image,clamp(v+w*vec2(1.,-1.),0.,1.)).rgb+texture2D(image,clamp(v-w*vec2(1.,-1.),0.,1.)).rgb)*.25;
+            vec3 soft=(picture(clamp(v+w,0.,1.)).rgb+picture(clamp(v-w,0.,1.)).rgb+picture(clamp(v+w*vec2(1.,-1.),0.,1.)).rgb+picture(clamp(v-w*vec2(1.,-1.),0.,1.)).rgb)*.25;
             c=mix(c,mix(soft,light(soft)*vec3(.76,.84,.92)+.03,.85),min(.8,mist*2.));
           }
         }
@@ -107,11 +107,14 @@ export const GLASS=`
         // How close to the rim: 1 is where the foam starts.
         vec2 q=abs(vec2(p.x,p.y+(p.y>0.?.045:0.)));
         if(p.y<0.)q.y/=1.-mix(.1,.05,open)*nose;
+        #ifdef SIGHT
+        q/=1.+.13*bends.z*smoothstep(0.,.7,-p.y); // goggles hide almost nothing low down, where your own body is
+        #endif
         float rim=pow(pow(q.x/1.06,4.)+pow(q.y/1.04,4.),.25);
         float edge=smoothstep(.45,1.05,rim), foam=smoothstep(.93,1.12,rim);
         if(open>.5)foam=smoothstep(.95,1.06,p.y+.03*(1.-p.x*p.x))+.7*smoothstep(.9,1.1,rim)*nose*step(p.y,0.);
         // Two panes: the bright parts of the hill come through again, a touch larger and to one side.
-        vec3 again=texture2D(image,clamp(.5+(v-.5)*1.035+vec2(.006/aspect,-.009),0.,1.)).rgb;
+        vec3 again=picture(clamp(.5+(v-.5)*1.035+vec2(.006/aspect,-.009),0.,1.)).rgb;
         c=mix(c,again,.05);
         // The lens itself. Shades leave a gap under the lens, where plain daylight gets in.
         float cover=1.-open*smoothstep(.8,1.02,-p.y)*(1.-nose);
@@ -126,9 +129,9 @@ export const GLASS=`
           float clear=1.;
           if(all(lessThan(abs(s-.5),vec2(.5)))){ // a tree or a ridge in front of it puts it out
             clear=0.;
-            clear+=smoothstep(.72,.95,light(texture2D(image,s).rgb))*.4;
-            clear+=smoothstep(.72,.95,light(texture2D(image,s+n*vec2(1.,0.)).rgb))*.15+smoothstep(.72,.95,light(texture2D(image,s-n*vec2(1.,0.)).rgb))*.15;
-            clear+=smoothstep(.72,.95,light(texture2D(image,s+n*vec2(0.,1.)).rgb))*.15+smoothstep(.72,.95,light(texture2D(image,s-n*vec2(0.,1.)).rgb))*.15;
+            clear+=smoothstep(.72,.95,light(picture(s).rgb))*.4;
+            clear+=smoothstep(.72,.95,light(picture(s+n*vec2(1.,0.)).rgb))*.15+smoothstep(.72,.95,light(picture(s-n*vec2(1.,0.)).rgb))*.15;
+            clear+=smoothstep(.72,.95,light(picture(s+n*vec2(0.,1.)).rgb))*.15+smoothstep(.72,.95,light(picture(s-n*vec2(0.,1.)).rgb))*.15;
           }
           float far=length((v-s)*k), a=length((v-(1.-s))*k), b=length((v-mix(s,vec2(.5),1.45))*k);
           vec3 warm=mix(vec3(1.,.93,.8),lens,.35);

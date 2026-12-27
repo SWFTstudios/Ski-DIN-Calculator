@@ -5,15 +5,18 @@ const WARDROBE = (() => {
   const SHOP = typeof LODGE !== 'undefined' ? LODGE : require('./lodge.js');
   const SLOTS = {
     hat: { name: 'Hats', tint: 'helmet', items: { helmet: 'Park helmet', brim: 'Brim helmet', ears: 'Fleece ears', beanie: 'Cuffed beanie', pom: 'Pom beanie', cap: 'Backwards cap', bucket: 'Bucket hat', trapper: 'Trapper hat', hood: 'Hood up', mohawk: 'Mohawk lid', dino: 'Dino spikes', bunny: 'Bunny ears', prop: 'Propeller beanie' } },
-    cut: { name: 'Tops', tint: 'jacket', items: { hoodie: 'Heavy hoodie', shell: 'Long shell', anorak: 'Half-zip anorak', puffer: 'Puffer', flannel: 'Flannel', sherpa: 'Sherpa fleece', knit: 'Rail knit' } },
+    cut: { name: 'Tops', tint: 'jacket', items: { hoodie: 'Heavy hoodie', shell: 'Long shell', anorak: 'Half-zip anorak', puffer: 'Puffer', flannel: 'Flannel', sherpa: 'Sherpa fleece', knit: 'Rail knit', tee: 'T-shirt', vest: 'Puffer vest', workvest: 'Work vest' } },
+    beneath: { name: 'Worn underneath', tint: 'inner', items: { tee: 'T-shirt', hoodie: 'Hoodie' } }, // shows under a vest and under a jacket worn open
     fit: { name: 'Fit', items: { usual: 'Usual fit', baggy: 'Extra baggy' } },
     legs: { name: 'Pants', tint: 'pants', items: { cargo: 'Baggy cargos', camo: 'Camo cargos', stripe: 'Track stripe', denim: 'Washed denim', work: 'Double knee', bibs: 'Bibs', sherpa: 'Sherpa pants', plain: 'Clean shell' } },
     hands: { name: 'Gloves', tint: 'mitts', items: { mitts: 'Padded mitts', puffy: 'Puffy mittens', trigger: 'Trigger mitts', gloves: 'Snow gloves', pipe: 'Pipe gloves', work: 'Leather work gloves', gauntlet: 'Long cuff gloves', bones: 'Bone gloves', paws: 'Bear paws', bare: 'Bare hands' } },
-    art: { name: 'Graphics', tint: 'deck', items: { brush: 'Brush stroke', flame: 'Flames', check: 'Checker', topo: 'Contour lines', split: 'Half and half', daisy: 'Daisies' } },
+    art: { name: 'Graphics', tint: 'deck', items: { brush: 'Brush stroke', flame: 'Flames', check: 'Checker', topo: 'Contour lines', split: 'Half and half', daisy: 'Daisies', koi: 'Two koi', serpent: 'Serpent', moth: 'Night moth', ridge: 'Alpenglow', bloom: 'Hothouse', xray: 'X-ray', chrome: 'Melt', kiosk: 'KIOSK' } },
     eyes: { name: 'Eyewear', tint: 'lens', items: { goggles: 'Mirror goggles', up: 'Goggles up', shades: 'Speed shades' } },
     head: { name: 'Your face', tint: 'skin', items: { one: 'Face 1', two: 'Face 2', three: 'Face 3', four: 'Face 4', five: 'Face 5', six: 'Face 6' } },
     face: { name: 'Face cover', tint: 'mask', items: { tube: 'Neck tube', bare: 'Bare face', bandana: 'Bandana', skull: 'Skull tube', beard: 'Beard' } }
   };
+  // The painted graphics' own ground colors, as in artwork.js. The base color starts there when you pick one.
+  const GROUND = { koi: '#0d4450', serpent: '#e6d9bd', moth: '#1c1630', ridge: '#f0a058', bloom: '#121513', xray: '#071a2b', chrome: '#c9b8ff', kiosk: '#121214' };
   const EXTRAS = { pack: 'Backpack', sling: 'Sling bag', chain: 'Chain', phones: 'Headphones', camera: 'Helmet camera', pass: 'Lift pass', radio: 'Radio', scarf: 'Long scarf', tail: 'Fox tail', bumbag: 'Bum bag', beads: 'Party beads', cape: 'Cape', wings: 'Cardboard wings', teddy: 'Teddy bear', bib: 'Race bib' };
   /* Body shape: each slider runs from -10 to 10. Its name, and what the two ends do. shape.js bends the rider to it. */
   const BODY = { Overall: { tall: ['Height', 'Shorter', 'Taller'], build: ['Build', 'Lighter', 'Sturdier'] },
@@ -44,10 +47,14 @@ const WARDROBE = (() => {
     staten: { name: 'Staten Island', jacket: '#e2a81d', second: '#17181a', pants: '#2b3b55', helmet: '#17181a', cut: 'puffer', legs: 'denim', hat: 'beanie', lens: '#e8b23a', frame: '#17181a', mask: '#17181a', mitts: '#17181a', deck: '#17181a', ink: '#e2a81d', boots: '#b98146', art: 'split', extras: ['chain'], hands: 'gloves' },
     buffalo: { name: 'Buffalo', jacket: '#25282a', pants: '#5d6148', helmet: '#141517', cut: 'hoodie', legs: 'camo', hat: 'hood', lens: '#d0342c', frame: '#141517', mask: '#141517', mitts: '#141517', deck: '#5d6148', ink: '#d0342c', boots: '#26282b', art: 'flame', hands: 'trigger' },
     blackout: { name: 'Blackout', jacket: '#1b1c1f', pants: '#1b1c1f', helmet: '#141517', cut: 'puffer', legs: 'cargo', hat: 'beanie', eyes: 'shades', lens: '#59616b', frame: '#0f1011', mask: '#141517', mitts: '#141517', deck: '#141517', ink: '#8c9198', boots: '#1d1f22', art: 'topo', hands: 'gloves' },
+    vest: { name: 'Vest and tee', jacket: '#3d5a3c', second: '#d8a13a', inner: '#ece8dc', pants: '#8b8673', helmet: '#d8a13a', cut: 'vest', beneath: 'tee', legs: 'cargo', hat: 'cap', eyes: 'shades', face: 'bare', lens: '#e8b23a', frame: '#17181a', mask: '#3d5a3c', mitts: '#b98a4a', deck: '#d8a13a', ink: '#3d5a3c', boots: '#d9d6cc', art: 'topo', hands: 'work' },
+    layers: { name: 'Vest and hoodie', jacket: '#26282c', inner: '#b9452f', pants: '#5d7489', helmet: '#17181a', cut: 'vest', beneath: 'hoodie', legs: 'denim', hat: 'beanie', lens: '#ff8a3a', frame: '#17181a', mask: '#17181a', mitts: '#17181a', deck: '#b9452f', ink: '#ece8dc', boots: '#26282b', art: 'brush', hands: 'gloves' },
+    foreman: { name: 'Foreman', jacket: '#a87843', inner: '#33424f', pants: '#33383f', helmet: '#c98a2b', cut: 'workvest', beneath: 'hoodie', legs: 'work', hat: 'hood', lens: '#58b04a', frame: '#17181a', mask: '#33383f', mitts: '#b98a4a', deck: '#a87843', ink: '#1b1817', boots: '#6b4a30', art: 'split', hands: 'work' },
+    spring: { name: 'Spring laps', jacket: '#35a7c9', pants: '#e9e6dc', helmet: '#f1f1ee', cut: 'tee', legs: 'plain', hat: 'bucket', eyes: 'shades', face: 'bare', lens: '#e8447a', frame: '#f1f1ee', mask: '#35a7c9', mitts: '#f1f1ee', deck: '#e8447a', ink: '#f7e06a', boots: '#f2f1ec', art: 'daisy', hands: 'bare' },
     loose: { name: 'Afterbang', jacket: '#efece2', second: '#1b1c1f', pants: '#c4ab7e', helmet: '#1b1c1f', cut: 'anorak', fit: 'baggy', legs: 'cargo', eyes: 'up', face: 'bare', head: 'three', lens: '#f2c230', frame: '#17181a', strap: '#f2c230', mask: '#17181a', mitts: '#efece2', deck: '#f2c230', ink: '#17181a', boots: '#efece2', art: 'split', hands: 'gloves' },
     plain: { name: 'Plain shell', cut: 'shell', legs: 'cargo', lens: '#ff9a5c', frame: '#17181a', mask: '#1b1e1d', deck: '#ffffff', boots: '#e9edfb' }
   };
-  const BASE = { hat: 'helmet', cut: 'hoodie', fit: 'usual', legs: 'cargo', hands: 'mitts', art: 'brush', eyes: 'goggles', head: 'one', face: 'tube', print: 'none', extras: [] };
+  const BASE = { hat: 'helmet', cut: 'hoodie', beneath: 'tee', fit: 'usual', legs: 'cargo', hands: 'mitts', art: 'brush', eyes: 'goggles', head: 'one', face: 'tube', print: 'none', extras: [] };
   // The pictures in wardrobe.webp, eight to a row, in this order. tools/thumbs.mjs draws them from the real rider.
   const PICTURES = [...Object.keys(KITS).map(k => 'kit-' + k), ...Object.entries(SLOTS).flatMap(([s, o]) => Object.keys(o.items).map(k => s + '-' + k)), ...Object.keys(SLOTS.art.items).map(k => 'board-' + k), ...Object.keys(EXTRAS).map(k => 'extra-' + k)];
   const HEX = /^#[0-9a-f]{6}$/i;
@@ -58,6 +65,7 @@ const WARDROBE = (() => {
   const dark = c => { const n = parseInt(c.slice(1), 16); return .2126 * (n >> 16) + .7152 * (n >> 8 & 255) + .0722 * (n & 255) < 90; };
   // What they change on the rider. Everything else about the outfit stays.
   const dress = look => { const top = piece('ktop', look.ktop), hat = piece('khat', look.khat), neck = piece('kneck', look.kneck), o = { ...look };
+    if (o.cut === 'tee') Object.assign(o, { cut: 'knit', under: dark(o.jacket || '#5f7fa8') ? '#cfcac0' : '#1d1f22', second: o.second || o.jacket }); // a T-shirt is a knit with bare arms
     if (top) Object.assign(o, { cut: top.type === 'hoodie' ? 'hoodie' : 'knit', print: 'none', jacket: top.way.color, second: top.way.rib || top.way.color, mark: top.way.cell }, top.type === 'tee' ? { under: dark(top.way.color) ? '#cfcac0' : '#1d1f22' } : {});
     if (hat) Object.assign(o, { hat: hat.type, helmet: hat.way.color, hatInk: hat.way.ink });
     if (neck) Object.assign(o, { extras: [...new Set([...look.extras || [], 'chain'])], curb: neck.way.color });
@@ -66,13 +74,14 @@ const WARDROBE = (() => {
   // Only things that exist. Anything else in a saved or shared rider is dropped.
   const clean = w => { const o = {}; if (!w || typeof w !== 'object') return o;
     for (const [k, s] of Object.entries(SLOTS)) if (typeof w[k] === 'string' && Object.hasOwn(s.items, w[k])) o[k] = w[k];
-    for (const k of ['deck', 'ink', 'lens', 'frame', 'strap', 'mitts', 'second', 'trim', 'mask']) if (HEX.test(w[k])) o[k] = w[k];
+    for (const k of ['deck', 'ink', 'lens', 'frame', 'strap', 'mitts', 'second', 'trim', 'mask', 'inner']) if (HEX.test(w[k])) o[k] = w[k];
     for (const k of Object.keys(LINE.SLOTS)) if (piece(k, w[k])) o[k] = w[k];
     for (const k of Object.keys(SHOP.SLOTS)) if (shelf(k, w[k])) o[k] = w[k];
     if (Array.isArray(w.extras)) o.extras = Object.keys(EXTRAS).filter(k => w.extras.includes(k));
+    if (w.open === true) o.open = true; // every jacket is worn open, whatever the outfit
     const b = w.body && typeof w.body === 'object' ? Object.fromEntries(PARTS.filter(k => Number.isInteger(w.body[k]) && Math.abs(w.body[k]) <= 10).map(k => [k, w.body[k]])) : {}; if (Object.keys(b).length) o.body = b;
     return o; };
   const kit = id => ({ ...BASE, ...(Object.hasOwn(KITS, id) ? KITS[id] : KITS.plain) });
-  return { SLOTS, EXTRAS, PRINTS, KITS, BASE, PICTURES, BODY, PARTS, SHAPES, clean, kit, piece, shelf, dress };
+  return { SLOTS, GROUND, EXTRAS, PRINTS, KITS, BASE, PICTURES, BODY, PARTS, SHAPES, clean, kit, piece, shelf, dress };
 })();
 if (typeof module !== 'undefined') module.exports = WARDROBE;

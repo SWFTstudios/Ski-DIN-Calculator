@@ -25,7 +25,7 @@ const mine = (g, ...k) => k.some(x => g.mine?.[x]);
 const LOCAL = ['tab', 'tricks', 'goal', 'age']; // stays out of the account. Age is only for the binding setting
 const ACCOUNT = makeAccount({
   esc, data: () => ({ p: JSON.parse(JSON.stringify(S)), g: Object.fromEntries(Object.entries(gear()).filter(([k]) => !LOCAL.includes(k))) }), blank: () => ({ p: structuredClone(BLANK), g: {} }),
-  apply(d) { const g = gear(); S = loadProfile(d.p); SPEED.use(S.speed); HUD.signs(S.signs); keep(); try { localStorage.setItem(GEARKEY, JSON.stringify({ ...Object.fromEntries(LOCAL.filter(k => k in g).map(k => [k, g[k]])), ...d.g })); } catch {} redrawAll(); },
+  apply(d) { const g = gear(); S = loadProfile(d.p); CALLS?.swap(); SPEED.use(S.speed); HUD.signs(S.signs); keep(); try { localStorage.setItem(GEARKEY, JSON.stringify({ ...Object.fromEntries(LOCAL.filter(k => k in g).map(k => [k, g[k]])), ...d.g })); } catch {} redrawAll(); },
   redraw: () => redrawAll(), sheet: h => openSheet(h), close: () => shut(), home: () => { if (!S.ready && S.intro) editSheet(); }, signedIn: () => { if (!S.intro) { S.intro = true; save(); } if (location.hash === '#me') route(); else location.hash = 'me'; if (!S.ready) editSheet(); },
   claim: async (from, to) => { SCAN.claim(from, to); await CLIPS.claim(from, to); clips.forEach(c => { if ((c.owner || '') === from) c.owner = to; }); }, cloud: () => CLOUD.refresh(), safety: () => SAFETY.banner(), wipe: () => [KEY, GEARKEY].forEach(k => localStorage.removeItem(k))
 });
@@ -33,13 +33,15 @@ const STAT = ['Not yet', 'Learning', 'Landed'];
 const st = id => S.status[id] || 0, sportTricks = () => all.filter(t => t.sport === S.sport);
 
 /* Riding with friends. online.js does the work; this is what it may use from here. */
+const ENTRY = makeEntry({ esc, sheet: h => openSheet(h), call: (...a) => ACCOUNT.call(...a) });
 const ONLINE = makeOnline({
+  gate: go => ENTRY.ask(go),
   esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
   me: () => PARTY.on ? PARTY.me() : ({ name: S.name, sport: S.sport, goofy: S.goofy, poles: polesOn(), run: W?.currentRun() || S.run || 'laps', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
   dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }), lines: () => W?.hang.lines,
   riding: () => view === 'ride', paused: () => paused, run: r => goRun(r),
   ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); PARTY.ride(); }, clear: () => clearPads(),
-  ghost: id => GHOSTS.got(id), sheet: h => overRide(h), contest: id => CONTEST?.find(id), enter: (id, x) => CONTEST.among(id, x), up: o => ARRIVE.go(o)
+  ghost: id => GHOSTS.got(id), sheet: h => overRide(h), contest: id => CONTEST?.find(id), enter: (id, x) => CONTEST.among(id, x), up: o => ARRIVE.go(o), shared: () => ACCOUNT.shared(), signedIn: () => !!ACCOUNT.user(), signIn: n => ACCOUNT.signIn(n), call: (...a) => ACCOUNT.call(...a)
 });
 // A sheet over the ride: it waits, and carries on when the sheet shuts.
 function overRide(h) { const resume = view === 'ride' && !paused; if (view === 'ride') setPaused(true); openSheet(h); sheet.addEventListener('close', () => { if (view === 'ride' && resume) setPaused(false); }, { once: true }); }
@@ -48,7 +50,7 @@ const GHOSTS = makeGhostBook({
   esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
   card: () => ({ name: S.name || 'Rider', run: '', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
   dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }),
-  run: r => goRun(r), sheet: h => overRide(h), takes: () => STUDIO.takes(), group: { get code() { return ONLINE.code; }, ghost: id => ONLINE.ghost(id) },
+  run: r => goRun(r), sheet: h => overRide(h), takes: () => STUDIO.takes(), group: { get code() { return ONLINE.lobby ? '' : ONLINE.code; }, ghost: id => ONLINE.ghost(id) },
   ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); }
 });
 
@@ -92,8 +94,17 @@ async function loadCalls() {
   });
 }
 
+/* Pom-poms, hidden gear and lost mittens: findsui.js. */
+let FINDS = null;
+async function loadFinds() {
+  const [m, w] = await Promise.all([import('./findsui.js'), import('./wallet.js')]);
+  FINDS = m.makeFindsUI({ host: $('v-ride'), esc, LODGE, owns: w.owns, worn: slot => WARDROBE.clean(S.wear)[slot] || '', wear: (slot, id) => { putOn(slot, id); W?.setMe(rider()); } });
+}
+
 /* Contests against the computer or your group: contestui.js. #contest opens the list and #contest-<id> goes straight to a start gate. */
 let CONTEST = null, called4 = '';
+// In a contest you can wear something else (contestui.js), on the body you always have.
+let competing = false; const outfitNow = () => competing && S.compete ? { ...S, ...S.compete, skin: S.skin, wear: { ...S.compete.wear, ...S.wear?.body && { body: S.wear.body } } } : S;
 const contestLink = () => { const m = location.hash.match(/^#contests?(?:-([\w-]{1,40}))?$/); if (!m) return; called4 = m[1] || 'list'; history.replaceState(null, '', '/play#ride'); };
 contestLink(); addEventListener('hashchange', () => { contestLink(); setTimeout(openContest); });
 function openContest() {
@@ -103,9 +114,11 @@ function openContest() {
 }
 async function openContests() {
   const C = await import('./contestui.js'); CONTEST = C.makeContests({
+    name: () => S.name || '', outfit: { get has() { return !!S.compete; }, save() { S.compete = { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) }; save(); }, clear() { S.compete = null; save(); },
+      on(yes) { const was = competing; competing = !!yes && !!S.compete; if (was !== competing) W?.setMe(rider()); } },
     esc, world: () => W, runs: () => COURSE.RUNS, run: r => goRun(r), hide: () => SCHOOL.busy || PARTY.on, no: () => SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : BUILD?.on ? 'Close the park builder first.' : '',
     ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); },
-    menu: () => rideOptions('contests'), take: () => lastTake, watch: id => watch(id), group: ONLINE.events,
+    plain: () => STORY?.leave(), menu: () => rideOptions('contests'), take: () => lastTake, watch: id => watch(id), group: ONLINE.events,
     pay: (n, what) => WALLET?.earn(n, what), base: () => { clearPads(); $('finish').hidden = true; W.bindings(); }
   });
   CONTEST.events = id => C.eventsOn(id, COURSE.RUNS, COURSE.mountainOf); openContest();
@@ -117,6 +130,7 @@ const localClips = () => clips.filter(c => !c.owner || c.owner === ACCOUNT.owner
 // redraw without closing the clips drawer the person has open
 const redrawClips = () => { if (view === 'me') { if (!document.activeElement?.closest?.('[data-acct=profile]')) drawMe(); } else if (view === 'trick') { const open = $('clipMsg')?.closest('details').open; drawTrick(); $('clipMsg').closest('details').open = open; } };
 const CLOUD = makeCloud({ user: () => ACCOUNT.user(), call: (...a) => ACCOUNT.call(...a), clips: localClips, bytes: id => CLIPS.bytes(id), photo: CLIPS.photo, thumb: CLIPS.thumb, patch: patchClip, backup: () => !!S.backup, name: c => clipName(c) || 'clip', redraw: redrawClips });
+const OFFER = makeOffer({ user: () => ACCOUNT.user(), call: (...a) => ACCOUNT.call(...a), sheet: h => openSheet(h), signIn: n => ACCOUNT.signIn(n), marks: () => ACCOUNT.marks(), fresh: () => ACCOUNT.fresh() });
 const SAFETY = makeSafety({ esc, user: () => ACCOUNT.user(), call: (...a) => ACCOUNT.call(...a), guest: () => guest, sheet: h => openSheet(h), signIn: n => ACCOUNT.signIn(n), leave: () => { shut(); guest = false; drawGuest(); redraw(); } });
 const online = c => ({ ...c, away: true, thumb: c.thumb ? `/api/clip/${c.id}/thumb` : '' });
 const myClips = () => [...localClips(), ...CLOUD.all().filter(c => !clips.some(l => l.id === c.id)).map(online)].sort((a, b) => b.at - a.at);
@@ -126,7 +140,7 @@ let studyFit=null;
 // What the release chart gives for your own gear. In the game it only decides when a ski pops off.
 const dinFit = () => { const g = gear(), d = S.sport === 'ski' && mine(g, 'bsl') && mine(g, 'lb', 'kg') ? DIN.calc(g) : null; return d?.ok ? d.z : 0; };
 const dinUsual = () => dinFit() || W?.stats()?.dinFit || 6, dinSays = () => S.din || dinUsual() + ' (suggested)';
-const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(S), scan: S.scan, base: peeled && fitting && rail === 'body', poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : S.cell?.on ? { cell: cellSet() } : {}), assist:SCHOOL.busy?'beginner':S.assist, din:SCHOOL.busy?99:S.din||0, dinFit:dinFit()||0, calm:S.calm, shake:S.shake, ...(view==='trick'?studyFit:null) }; };
+const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(outfitNow()), scan: S.scan, base: peeled && fitting && rail === 'body', poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : S.cell?.on ? { cell: cellSet() } : {}), assist:SCHOOL.busy?'beginner':S.assist, din:SCHOOL.busy?99:S.din||0, dinFit:dinFit()||0, calm:S.calm, shake:S.shake, ...(view==='trick'?studyFit:null) }; };
 const B = (name, sport, look, ids) => ({ ...WARDROBE.BASE, ...look, name, sport, ids, bag: ids.map(i => byId[i].motion), poles: false });
 const BOTS = [
   { skill: 'park', ...B('Pip', 'ski', { cm: 168, kg: 62, ...KITS.knit, jacket: '#5f7fa8', pants: '#e9e6dc', skin: '#8a5a3c', head: 'four' }, ['pop', 'safety', '180', 'box', 'slide']), lane: 5, pace: 12, air: [{}, { grab: 2 }, { spin: 1 }] },
@@ -196,16 +210,16 @@ function sync3d() { if (!W) return; document.body.dataset.view = view; const on 
     W.show();
     return;
   }
-  if (on) { motions[view](); if(view==='trick'&&pov)applyEye();else if(view==='trick'&&!$('legend').hidden) W.guide(true); if(view==='trick' && step>=0) selectStep(step); $('play').textContent = W.paused() ? 'Play' : 'Pause'; } W.run(on && !document.hidden && !(view === 'ride' && paused && !BUILD?.on) && !W.isStill()); }
+  if (on) { motions[view](); if(view==='trick'&&TEACH?.on)teach();else if(view==='trick'&&pov)applyEye();else if(view==='trick'&&!$('legend').hidden) W.guide(true); if(view==='trick' && step>=0) selectStep(step); $('play').textContent = W.paused() ? 'Play' : 'Pause'; } W.run(on && !document.hidden && !(view === 'ride' && paused && !BUILD?.on) && !W.isStill()); }
 let COURSE = null; // the list of mountains and trails
 async function start3d() {
   try {
     const first = ({ bigsnow: 'bigsnow', city: 'foundry' })[new URLSearchParams(location.search).get('park')] || S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await SCAN.load().catch(e => console.warn(e)); await cloth.fetchCloth(cloth.piecesOf(rider(), rider().sport === 'board')).catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    COURSE = await import('./course.js'); await openBuilder(); await openContests(); await loadStory(); await loadCalls();
-    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, weather: { time: S.time, sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    COURSE = await import('./course.js'); await openBuilder(); await openContests(); await loadStory(); await loadCalls(); await loadFinds().catch(e => console.warn(e));
+    W = m.makeWorld($('canvas'), { hud, cheer: (list, n) => FINDS?.cheer(list, n), taped, graphics: S.graphics || 'auto', helmetLamp: S.lamp !== 'off', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, weather: { time: S.time, sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))]); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
-    import('./hangui.js').then(m => { HANG = m.makeHangUI({ world: () => W, online: ONLINE, card: $('chat'), clear: clearPads, purse: $('purse'), shop: () => { inShop = true; rail = 'lodge'; location.hash = 'gear'; }, lift: () => { PICK?.here(); rideOptions('mountain'); }, about: () => { const p = W.stats(), s = p.stats, run = W.currentRun(), t = r => COURSE.RUNS[r]?.name.split(' · ').pop(), m = COURSE.mountainOf(run), spots = Object.keys(COURSE.RUNS).filter(r => r !== run && m && COURSE.mountainOf(r) === m && !COURSE.RUNS[r].open); return { ...W.weatherNow(), top: WARDROBE.shelf('gtop', S.wear?.gtop)?.name || '', name: S.name, trail: t(run) || 'that run', points: p.points, trick: s.bestName, score: s.best, falls: s.falls, done: !!p.done, trails: spots.map(t).filter(Boolean) }; } }); }).catch(e => console.warn(e)); import('./picker.js').then(m => { PICK = m.makePicker({ W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, events: id => CONTEST?.events(id) || [], old: plainMap, leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openContest(); openStory(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
+    import('./hangui.js').then(m => { HANG = m.makeHangUI({ world: () => W, online: ONLINE, card: $('chat'), clear: clearPads, purse: $('purse'), shop: () => { inShop = true; rail = 'lodge'; location.hash = 'gear'; }, shelf: () => SHELVES, lift: () => { PICK?.here(); rideOptions('mountain'); }, about: () => { const p = W.stats(), s = p.stats, run = W.currentRun(), t = r => COURSE.RUNS[r]?.name.split(' · ').pop(), m = COURSE.mountainOf(run), spots = Object.keys(COURSE.RUNS).filter(r => r !== run && m && COURSE.mountainOf(r) === m && !COURSE.RUNS[r].open); return { ...W.weatherNow(), top: WARDROBE.shelf('gtop', S.wear?.gtop)?.name || '', name: S.name, trail: t(run) || 'that run', points: p.points, trick: s.bestName, score: s.best, falls: s.falls, done: !!p.done, trails: spots.map(t).filter(Boolean) }; } }); }).catch(e => console.warn(e)); import('./picker.js').then(m => { PICK = m.makePicker({ W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, events: id => CONTEST?.events(id) || [], old: plainMap, leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openContest(); openStory(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
@@ -317,6 +331,15 @@ function drawTricks(){
 }
 /* Body position: what every joint should be doing at each moment, next to the rider doing it. */
 let COACH=null, STILLS=null, stillFrame=0, coachPhase='', coachPart='', coachMoments=[];
+// The lesson with the motion library's 3D rider (teach.js). Until it has loaded, and for the few tricks the game can't ride, the page shows the older demo.
+let TEACH=null;
+import('./teach.js').then(m=>{TEACH=m.makeTeach({world:()=>W,school:SCHOOL,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});if(view==='trick'){drawTrick();if(W)teach(location.hash.startsWith('#pov-'));}}).catch(e=>console.warn(e));
+const taught=()=>!!TEACH?.can(byId[trickId]);
+// Shows or puts away the lesson on the stage, with the demo's own buttons the other way round.
+function teach(goggles){
+  const on=view==='trick'&&taught();if(on)TEACH.open(byId[trickId],goggles);else TEACH?.close();
+  $('demoBar').hidden=view!=='trick'||!W||on;if(on&&pov){pov=false;$('eyeHud').hidden=true;document.body.classList.remove('helmet');W?.eye(null,traceEye);}
+}
 import('./coach.js').then(m=>{COACH=m;if(view==='trick')drawCoach();}).catch(()=>{});
 import('./stills.js').then(m=>{STILLS=m;drawStill();}).catch(()=>{});
 const motionEnd=m=>({rail:27,drop:28}[m.kind]||30);
@@ -481,6 +504,7 @@ const STUDIO=makeStudio({
   leave:()=>location.hash='ride', changed:()=>recording(), phones:()=>PHONE,
   keepClip:async file=>{clips.unshift(await CLIPS.add(file,'line','landed',ACCOUNT.owner()));CLOUD.run();},
   // saving to the account: save(file,{poster},tell), room() -> {used,total} or null, projects.all/save/open/remove
+  pro:OFFER,
   cloud:{save:CLOUD.save,room:CLOUD.room,projects:CLOUD.projects},
   // the storyboard: open(id), ride(id,card), begin(take,tricks)
   film:{open:id=>BOARD.open(id),ride:(id,c)=>BOARD.ride(id,c),begin:(take,tricks)=>BOARD.begin(take,tricks)}
@@ -594,10 +618,12 @@ function payRun(p){if(paid.run!==W.currentRun()||paid.time!==p.time){const n=SCH
    and the whole card only opens when you ask for it. Contests, lessons and split screen end a run their own way and still show the card. */
 // Bent glass, except with light graphics.
 function frost(){const on=DECK.canBend(navigator)&&S.graphics!=='light';if(on&&!$('iceLens'))DECK.makeLens(document);document.body.classList.toggle('lens',on);}
+// The key hints wrap to more lines in a narrow window, and the bars above them move up.
+if(self.ResizeObserver)new ResizeObserver(()=>{const h=$('keyBar').offsetHeight;if(h)$('v-ride').style.setProperty('--hints',h+'px');}).observe($('keyBar'));
 const END={at:0,on:false,card:false,key:''};
 function drawEnd(p,air){
   if(!p.done){END.at=0;END.card=false;}else if(!END.at)END.at=performance.now();
-  if(p.halt){if(p.foot||p.fix||p.down||!p.done||paused||performance.now()-END.out>9000)p.halt=false;else if(!air&&p.v<.3){p.halt=false;W.bindings();}} // still gliding: brake first, then step out
+  if(p.halt){if(p.foot||p.fix||p.down||!p.done||paused||performance.now()-END.out>30000)p.halt=false;else if(!air&&p.v<.3){p.halt=false;W.bindings();}} // still gliding: brake first, then step out
   const own=p.done&&(CONTEST?.on||SCHOOL.busy||PARTY.on||!p.onward), over=own?p.v<1.5&&!air&&!p.foot&&!p.fix:END.card;
   if($('finish').hidden===over){$('finish').hidden=!over;if(over){drawFinish(p);$('finish').scrollTop=0;}}
   END.on=p.done&&!own&&!over&&!paused;
@@ -653,6 +679,10 @@ const SNOWNOTE={auto:'Groomed on the piste, soft past its edge, wetter near the 
 const phone=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 const shaky=v=>v?Math.round(v*100)+'%':'None';
 const spots=()=>Object.fromEntries([...new Set((W?.features()||[]).map(f=>f.name))].map(n=>[n,n]));
+// The languages, each by its own name. lang.js does the rest.
+const languages=()=>`<fieldset class="choice" id="language"><legend>Language</legend><div translate="no">${Object.entries(LANG.LIST).map(([v,n])=>`<button data-lang="${v}" lang="${v}" aria-pressed="${LANG.id===v}">${n}</button>`).join('')}</div></fieldset><p id="langMsg" role="status"></p>`;
+const pickLanguage=(el,fill)=>el.querySelectorAll('[data-lang]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const to=b.dataset.lang, ok=await LANG.use(to);if(!el.isConnected)return;if(!ok){el.querySelector('#langMsg').textContent='Couldn’t load that language. Check your signal and try again.';return;}fill();el.querySelector(`[data-lang="${to}"]`)?.focus({preventScroll:true});});
+const langSheet=()=>{openSheet(`<h2>Language</h2>${languages()}<p><button data-shut class="main">Got it</button></p>`);const fill=()=>sheet.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===LANG.id));pickLanguage(sheet,fill);};
 const SET={
   assist:v=>{S.assist=v;save();redraw();},
   sport:v=>{S.sport=v;save();redraw();drawRide();afresh();},
@@ -681,10 +711,11 @@ const SET={
   baseMusic:v=>{S.baseMusic=v;keep();W?.party(v!=='off');},
   snowSound:v=>{S.snowSound=v;keep();SOUND?.set({snow:v});},
   rec:v=>{S.rec=v==='1'?undefined:false;keep();},
-  time:v=>{S.time=v==='own'?undefined:v;save();W?.weather({time:v});},sky:v=>{S.sky=v==='blue'?undefined:v;save();W?.weather({sky:v});},
+  lamp:v=>{S.lamp=v==='on'?undefined:v;save();W?.lamp(v==='on');},
+  time:v=>{S.time=v==='own'?undefined:v;save();W?.weather({time:v});},sky:v=>{S.sky=v==='own'?undefined:v;save();W?.weather({sky:v});},
   spot:v=>{S.spot=v;save();},line:v=>{S.line=+v;save();},startSwitch:v=>{S.startSwitch=v==='1';save();}
 };
-const TIMES={own:'As the trail is',morning:'Morning',day:'Midday',evening:'Evening',night:'Night'}, SKIES={blue:'Bluebird',cloud:'Overcast',snow:'Snowing',storm:'Heavy snow',white:'Whiteout',change:'Changing'};
+const TIMES={own:'As the trail is',morning:'Morning',day:'Midday',evening:'Evening',night:'Night'}, SKIES={own:'As the trail is',blue:'Bluebird',mist:'Mist',cloud:'Overcast',snow:'Snowing',storm:'Heavy snow',white:'Whiteout',change:'Changing'};
 const tryRumble=()=>{const p=pad()?.pad, k=.8*shaking();if(k&&RUMBLE.can(p))RUMBLE.effect(p,k,k,300);};
 const LOOKS={auto:'Automatic',best:'Best looking',light:'Smoothest'};
 const afresh=()=>SCHOOL.busy?SCHOOL.restart():CONTEST?.again()||W?.resetRun();
@@ -740,6 +771,7 @@ const MENU={
   online:ONLINE.menu,
   contests:{title:'Contests',show:()=>!!CONTEST?.menu.show(),note:()=>CONTEST.menu.note(),html:()=>CONTEST.menu.html(),wire:(el,redraw)=>CONTEST.menu.wire(el,redraw)},
   ghosts:{...GHOSTS.menu,show:()=>!SCHOOL.busy&&!PARTY.on},
+  finds:{title:'Hidden things',show:()=>!!FINDS&&!SCHOOL.busy&&!PARTY.on,note:()=>FINDS.menu.note(),html:()=>FINDS.menu.html(),wire:el=>FINDS.menu.wire(el)},
   parks:{title:'Build a park',note:()=>BUILD?.menu.note()||'',show:()=>!!BUILD&&!SCHOOL.busy&&!PARTY.on,html:()=>BUILD.menu.html(),wire:el=>BUILD.menu.wire(el)},
   party:{title:'Split screen',note:()=>PARTY.menu.note(),html:()=>PARTY.menu.html(),wire:()=>PARTY.menu.wire()},
   phone:{title:'Phone controller',note:()=>PHONE.menu.note(),html:()=>PHONE.menu.html(),wire:el=>PHONE.menu.wire(el)},
@@ -750,9 +782,10 @@ const MENU={
       ${PARTY.on?'':choice('marks','Markers on jumps, rails and trees',{1:'On',0:'Off'},+(S.marks!==false))}
       ${PARTY.on?'':choice('arrive','Arrive by lift or helicopter',{full:'The whole way',short:'Just the end',off:'Off'},S.arrive||'full')+'<small>Lifts on the real mountains, a helicopter in the backcountry. Any press skips it, and a place you have been to plays only the end.</small>'}
       ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small><small>${esc(W?.credit())}</small>`},
-  weather:{title:'Weather and light',show:()=>!SCHOOL.busy&&!!W&&!W.hall(),note:()=>[S.time&&TIMES[S.time],SKIES[S.sky||'blue']].filter(Boolean).join(', '),
+  weather:{title:'Weather and light',show:()=>!SCHOOL.busy&&!!W&&!W.hall(),note:()=>[S.time&&TIMES[S.time],S.sky&&SKIES[S.sky]].filter(Boolean).join(', '),
     html:()=>`${choice('time','Time of day',TIMES,S.time||'own')}<small>${{own:'Midday on most mountains. Ruka is floodlit at night, and the made-up mountains have skies of their own.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'own']}</small>
-      ${choice('sky','Weather',SKIES,S.sky||'blue')}<small>${{blue:'Clear sky and sharp shadows.',cloud:'Flat light: bumps are harder to see.',snow:'Steady snow. The far peaks are gone.',storm:'Thick snow and wind.',white:'You see about 40 metres. Follow the poles.',change:'A storm rolls in and clears again, every six minutes or so. Friends riding with this on get the same weather.'}[S.sky||'blue']}</small>`},
+      ${choice('sky','Weather',SKIES,S.sky||'own')}<small>${{own:'Clear on most trails. Under floodlights there is thin mist, and every lamp glows in it.',mist:'Soft and quiet. At night the lamps hang in it and riders turn into silhouettes.',blue:'Clear sky and sharp shadows.',cloud:'Flat light: bumps are harder to see.',snow:'Steady snow. The far peaks are gone.',storm:'Thick snow and wind.',white:'You see about 40 metres. Follow the poles.',change:'A storm rolls in and clears again, every six minutes or so. Friends riding with this on get the same weather.'}[S.sky||'own']}</small>
+      ${choice('lamp','Helmet lamp',{on:'On at night',off:'Off'},S.lamp||'on')}<small>Lights the snow and trees ahead of you after dark.</small>`},
   rider:{title:'Rider',note:()=>S.sport==='board'?'Snowboard':'Skis',
     html:()=>{
       const p=W?.stats(), board=S.sport==='board', free=!!p&&!p.fix&&(p.foot||p.surface==='snow'&&p.v<1.2), off=free?'':'disabled';
@@ -823,6 +856,8 @@ const MENU={
   dares:{title:'Side challenges',show:()=>!!CALLS&&!SCHOOL.busy&&!PARTY.on,...page('dares')},
   help:{title:'How to play',note:()=>'',
     html:()=>HOW.map(([h,t],i)=>`<details ${i?'':'open'}><summary>${h}</summary><p>${t.replace('20 km/h',SPEED.text(5.56))}</p>${h==='Grabs'&&W?`<table class="grabs"><thead><tr><th>Push</th><th>Grab</th><th>Two taps</th></tr></thead><tbody>${W.grabTable(S.sport==='board').map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:''}</details>`).join('')},
+  language:{title:'Language',note:()=>LANG.id==='en'?'':LANG.LIST[LANG.id],
+    html:()=>`${languages()}<small>Trick names stay in English, the way riders say them everywhere. So does anything that isn’t translated yet.</small>`,wire:(el,fill)=>pickLanguage(el,fill)},
   screen:{title:'Full screen',note:()=>document.fullscreenElement?'On':'',show:()=>!installed()||FULL.on(),
     html:()=>FULL.can?`<button id="fill" class="main">${FULL.on()?'Leave full screen':'Go full screen'}</button>${desk?'<small>Press Escape to leave it at any time. Your ride carries on.</small>':''}`:`<p>Put the game on your Home Screen and it opens without the browser bars.</p>
       <ol><li>Tap the Share button, the square with an arrow, next to the web address or at the bottom.</li><li>Choose <b>Add to Home Screen</b>. You may need to scroll, or tap <b>More</b>.</li><li>Leave <b>Open as Web App</b> on if you see it, then tap <b>Add</b>.</li></ol>
@@ -834,14 +869,14 @@ function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}
 const DOORS={
   story:['Story','From local to the best there is',['story']],
   calls:['Your phone','Texts, calls and side challenges',['texts','dares']],
-  mountain:['Mountain','Pick a place, weather and parks',['mountain','weather','parks','practice','hill']],
+  mountain:['Mountain','Pick a place, weather and parks',['mountain','finds','weather','parks','practice','hill']],
   contests:['Contests','Slopestyle, halfpipe and races',['contests']],
   friends:['Friends','Ride together or split the screen',['online','ghosts','party','match']],
   film:['Film','Your runs, replays and films',['record','film']],
   rider:['Rider','Skis or board, stance and colors',['rider','colors']],
   learn:['Learn','Lessons and how to play',['academy','help']],
   controls:['Controls','Keys, controller, phone',['keyboard','controls','controller','phone','rumble']],
-  settings:['Settings','Sound, camera and picture',['sound','camera','graphics','speed','screen','landing']]
+  settings:['Settings','Sound, camera and picture',['sound','camera','graphics','speed','language','screen','landing']]
 };
 const doorOf=k=>Object.keys(DOORS).find(d=>DOORS[d][2].includes(k))||'settings';
 const pagesOf=d=>[...DOORS[d][2],...d==='settings'?Object.keys(MENU).filter(k=>!Object.values(DOORS).some(x=>x[2].includes(k))):[]].filter(k=>MENU[k]&&(!MENU[k].show||MENU[k].show()));
@@ -951,25 +986,26 @@ function drawMatch(){
 const clipGrid = cs => cs.length ? `<div class="clips">${cs.map(c => `<button data-clip="${c.id}" class="${c.type.startsWith('image') ? '' : 'vid'}" aria-label="Open ${esc(clipName(c))} clip"${c.removed || CLOUD.find(c.id)?.removed ? ' data-down' : ''}>${c.thumb ? `<img src="${c.thumb}" alt="" loading="lazy">` : ''}<span>${esc(clipName(c))}</span></button>`).join('')}</div>` : '';
 function drawTrick() {
   const t = byId[trickId], s = st(t.id), b = Object.keys(TRICKS.builds(t)), after = all.filter(x => x.needs.includes(t.id)), pill = x => `<button data-open="${x.id}">${x.name}${st(x.id) === 2 ? ', landed' : ''}</button>`;
-  const steps=chapters(t), refs=references(t);
+  const steps=chapters(t), refs=references(t), live=taught();
   $('v-trick').innerHTML = `<div class="brand"><h1>${t.name}</h1><button class="back" data-back>Library</button></div>
-  <small>${LEVELS[t.level]} · ${steps.length} steps · 3D simulation${t.level>=4?' · Coach required':''}</small>
-  <div class="steps"><button data-step="-1">All</button>${steps.map((x,i)=>`<button data-step="${i}" aria-label="${i+1}. ${esc(x.title)}">${i+1}</button>`).join('')}</div>
+  <small>${LEVELS[t.level]}${live?'':` · ${steps.length} steps`} · 3D simulation${t.level>=4?' · Coach required':''}</small>
+  ${live?TEACH.page(t):`<div class="steps"><button data-step="-1">All</button>${steps.map((x,i)=>`<button data-step="${i}" aria-label="${i+1}. ${esc(x.title)}">${i+1}</button>`).join('')}</div>
   <div id="cue" aria-live="polite"></div>
   <div class="row actions"><button id="prev">← Back</button><button id="next" class="main">Next →</button></div>
   <div id="outline">${steps.map((x,i)=>`<button data-step="${i}"><span>0${i+1}</span>${esc(x.title)}<span>↗</span></button>`).join('')}</div>
-  <section id="inGame" data-trick="${t.id}" aria-label="In the game">${SCHOOL.howto(t)}</section>
+  <section id="inGame" data-trick="${t.id}" aria-label="In the game">${SCHOOL.howto(t)}</section>`}
   <h2>On real snow</h2><p>${esc(HOWTO.care(t))}</p>
-  <section id="coach" aria-label="Body position"></section>
+  ${live?'':'<section id="coach" aria-label="Body position"></section>'}
   ${t.note||t.motion.kind==='rail'?`<p class="caution">${t.note|| ('Start on a low, wide park box with a coach. Inspect it first. Avoid street rails.')}</p>`:''}
   <div class="seg wide" role="group" aria-label="Your progress">${STAT.map((l, i) => `<button data-v="${i}" id="s-${i}" aria-pressed="${s === i}">${l}</button>`).join('')}</div>
-  <details><summary>Helmet camera fit</summary><p>${Math.round(rider().cm)} cm · ${Math.round(rider().kg)} kg · ${t.sport==='board'?(rider().goofy?'Goofy':'Regular'):'Skis'}${t.motion.sw?' · Switch':''}</p><p>${!studyFit&&(!gear().inches||!gear().lb)?'Missing measurements use defaults. ':''}Height sets the camera position with your pose. Weight affects estimated body proportions. Set measurements in <a href="#setup">Gear</a> and board stance in <a href="#me">Me</a>.</p><p>Line tracks a visual reference. Horizon provides a level guide. L gap and R gap inspect the space under each arm. These are simulated views, not measured eye movements.</p></details>
+  ${live?'':`<details><summary>Helmet camera fit</summary><p>${Math.round(rider().cm)} cm · ${Math.round(rider().kg)} kg · ${t.sport==='board'?(rider().goofy?'Goofy':'Regular'):'Skis'}${t.motion.sw?' · Switch':''}</p><p>${!studyFit&&(!gear().inches||!gear().lb)?'Missing measurements use defaults. ':''}Height sets the camera position with your pose. Weight affects estimated body proportions. Set measurements in <a href="#setup">Gear</a> and board stance in <a href="#me">Me</a>.</p><p>Line tracks a visual reference. Horizon provides a level guide. L gap and R gap inspect the space under each arm. These are simulated views, not measured eye movements.</p></details>`}
   <details><summary>Troubleshooting & sources</summary><p>${esc(t.fix)}</p>
   ${t.motion.kind==='rail'&&t.motion.in?`<div class="forum"><b>Rider discussion</b><p>${t.sport==='ski'?'Sliding off early? Compare your direction of travel before and after takeoff. The skis turn across the rail while your body keeps moving along it.':'Unwinding early? Pause at contact and compare the shoulders with the board. Check whether the upper body has already turned past the exit.'}</p><a target="_blank" rel="noopener" href="https://www.reddit.com/r/${t.sport==='ski'?'Freeskiing/comments/1iqjbnl':'snowboardingnoobs/comments/1wwhv2w/tips_on_backside_boardslides/'}">Read the discussion ↗</a></div>`:''}
   <p class="soft">These are study cues. The model illustrates joint motion, without measured forces or motion capture. Links cover the technique family and may show a different variation.</p>${refs}</details>
   <details><summary>Progression · ${b.join(' + ')}</summary>
   ${t.needs.length ? `<h2>Learn first</h2><div class="pills">${t.needs.map(k => pill(byId[k])).join('')}</div>` : ''}${after.length ? `<h2>Opens up</h2><div class="pills">${after.map(pill).join('')}</div>` : ''}
   </details><details><summary>Your clips · ${myClips().filter(x=>x.trick===t.id).length}</summary><div class="row" style="flex-wrap:wrap"><span class="pick">Add a landed clip<input type="file" accept="video/*,image/*" data-kind="landed" aria-label="Add a landed clip"></span><span class="pick alt">Add progress<input type="file" accept="video/*,image/*" data-kind="progress" aria-label="Add a progress clip"></span></div><p class="soft" id="clipMsg" role="status">${ACCOUNT.user() && S.backup ? 'New clips back up to your account.' : 'Clips stay on this device unless you back them up or show them on your profile.'} Keep the originals in your camera roll.</p>${clipGrid(myClips().filter(c => c.trick === t.id))}</details>`;
+  if(live){TEACH.words();return;}
   selectStep(step,false);
   $('prev').onclick=()=>selectStep(step-1);
   $('next').onclick=()=>selectStep(step===steps.length-1?-1:step+1);
@@ -980,12 +1016,12 @@ function drawMe() {
   if (coloring) return drawColors();
   const g = gear(), kit = (a, b, c) => [g[a], g[b], g[c]].filter(Boolean).join(' '), landed = sportTricks().filter(t => st(t.id) === 2).sort((a, b) => b.level - a.level), din = S.sport === 'ski' && mine(g, 'bsl') && mine(g, 'lb', 'kg') ? DIN.calc(g) : null;
   const facts = S.sport === 'ski' ? [['Skis', kit('skiBrand', 'skiModel', 'skiYear') || 'Not added'], ['Boots', kit('bootBrand', 'bootModel', 'bootYear') || 'Not added'], ['DIN', din?.ok ? din.z : 'Finish your gear to see it']] : [['Board', S.boardLen ? S.boardLen + ' cm' : 'Not added'], ['Stance', S.goofy ? 'Goofy, right foot forward' : 'Regular, left foot forward']];
-  $('v-me').innerHTML = `<div class="row" style="justify-content:space-between"><h1>${esc(S.name || 'Your rider')}</h1><button data-edit>Edit</button></div><p class="soft">${S.sport === 'ski' ? 'Skier' : 'Snowboarder'}, ${DISCS[S.disc].toLowerCase()}, ${levelName().toLowerCase()}</p>
-  <div class="appRow"><a class="btn" href="#colors">Colors</a>${installed() ? '' : FULL.can ? '<button data-full>Full screen</button>' : '<button id="fullHow">Full screen</button>'}</div>
+  $('v-me').innerHTML = `<div class="row" style="justify-content:space-between"><h1${S.name ? ' translate="no"' : ''}>${esc(S.name || 'Your rider')}</h1><button data-edit>Edit</button></div><p class="soft">${S.sport === 'ski' ? 'Skier' : 'Snowboarder'}, ${DISCS[S.disc].toLowerCase()}, ${levelName().toLowerCase()}</p>
+  <div class="appRow"><a class="btn" href="#colors">Colors</a>${installed() ? '' : FULL.can ? '<button data-full>Full screen</button>' : '<button id="fullHow">Full screen</button>'}<button data-langs>Language</button></div>
   ${stats(S.sport, S.status)}
   <h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Mark a trick as landed and it goes in here. Practise the timing in Free Ride.</p><button data-quick class="main">Add what I can already do</button>'}${landed.length ? '<p><button data-quick>Add more</button></p>' : ''}
   <h2>Gear</h2><dl class="facts">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl><div class="appRow"><a class="btn" href="#gear">Wardrobe</a>${S.sport === 'ski' ? '<a class="btn" href="#setup">Ski setup</a>' : ''}</div>
-  <h2>Clips</h2>${clipGrid(myClips()) || '<p class="soft">Open any trick to add a video or photo.</p>'}${CLOUD.projects.all().length ? `<h2>Projects</h2><ul class="projects">${CLOUD.projects.all().map(p => `<li><span><b>${esc(p.name || 'My line')}</b><small>${new Date(p.at).toLocaleDateString()}, ${(p.size / 1e6).toFixed(1)} MB</small></span><button data-project="${p.id}">Open</button><button data-unproject="${p.id}">Delete</button></li>`).join('')}</ul>` : ''}${ACCOUNT.user() ? `<label class="tick" style="margin-top:12px"><input type="checkbox" id="backup" ${S.backup ? 'checked' : ''}>Back up my clips</label><p class="soft">Backups are private and use your data plan. We remove hidden location details first. <span id="cloudState" role="status">${esc(CLOUD.status())}</span></p>${CLOUD.room() ? `<meter class="room" min="0" max="${CLOUD.room().total}" high="${CLOUD.room().total * .9}" value="${CLOUD.room().used}" aria-label="Space used in your account"></meter>` : ''}` : ''}${ACCOUNT.section()}`;
+  <h2>Clips</h2>${clipGrid(myClips()) || '<p class="soft">Open any trick to add a video or photo.</p>'}${CLOUD.projects.all().length ? `<h2>Projects</h2><ul class="projects">${CLOUD.projects.all().map(p => `<li><span><b translate="no">${esc(p.name || 'My line')}</b><small>${new Date(p.at).toLocaleDateString()}, ${(p.size / 1e6).toFixed(1)} MB</small></span><button data-project="${p.id}">Open</button><button data-unproject="${p.id}">Delete</button></li>`).join('')}</ul>` : ''}${ACCOUNT.user() ? `<label class="tick" style="margin-top:12px"><input type="checkbox" id="backup" ${S.backup ? 'checked' : ''}>Back up my clips</label><p class="soft">Backups are private and use your data plan. We remove hidden location details first. <span id="cloudState" role="status">${esc(CLOUD.status())}</span></p>${CLOUD.room() ? `<meter class="room" min="0" max="${CLOUD.room().total}" high="${CLOUD.room().total * .9}" value="${CLOUD.room().used}" aria-label="Space used in your account"></meter>` : ''}` : ''}${ACCOUNT.section()}`;
 }
 /* ---------- colors ---------- the bar, keys and highlights everywhere. Saved with the rider, so they follow the account */
 let coloring = false;
@@ -1006,6 +1042,8 @@ function drawColors() {
   $('v-me').innerHTML = `<div class="row" style="justify-content:space-between"><h1>Colors</h1><a class="btn main" href="#me">Done</a></div><div id="colorPage"></div>`;
   const page = $('colorPage'), fill = () => { page.innerHTML = colorsHtml(); wireColors(page, fill); }; fill();
 }
+document.addEventListener('click', e => { if (e.target.closest('[data-langs]')) langSheet(); });
+addEventListener('steez-lang', () => { if (view === 'start') draw.start(); });
 $('v-me').addEventListener('click', e => { if (e.target.closest('#fullHow')) openSheet(`<h2>Full screen</h2>${MENU.screen.html()}<p><button data-shut class="main">Got it</button></p>`); });
 /* ---------- gear ---------- the wardrobe (#gear, and #wardrobe from older links) and the ski setup (#setup) are one section.
    Everything in the wardrobe is tried on straight away, and saved as you go */
@@ -1070,21 +1108,34 @@ function lodgeRack() {
     const card = o && !mine ? `<div class="kioskCard" role="group" aria-label="${esc(o.name)}"><b>${esc(o.name)}</b><span class="soft">${o.price === null ? esc(o.how) + '.' : inShop ? cash < o.price ? `You need $${o.price - cash} more.` : 'You are trying it on.' : 'You are trying it on. It is sold at the lodge.'}</span>${inShop && o.price !== null ? `<button class="main" data-buy="${on}" ${cash < o.price ? 'disabled' : ''}>Buy for $${o.price}</button>` : ''}</div>` : '';
     return `<h2>${title}</h2><div class="kits rack" role="group" aria-label="${title}"><label><input type="radio" name="g-${slot}" value="" ${on ? '' : 'checked'}><span class="pic none" aria-hidden="true"></span>None</label>${SHELF.filter(id => LODGE.items[id].slot === LODGE.SLOTS[slot]).map(id => { const i = SHELF.indexOf(id), g = LODGE.items[id]; return `<label><input type="radio" name="g-${slot}" value="${id}" ${on === id ? 'checked' : ''}><span class="pic" aria-hidden="true" style="background-image:url(lodge.webp);background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%"></span>${esc(g.name)}<small>${WALLET?.owns('gear:' + id) ? 'Yours' : g.price === null ? 'A gift' : '$' + g.price}</small></label>`; }).join('')}</div>${card}`; }).join('');
 }
+/* The shop you walk round in (shopping.js): what it knows about a piece, and putting it on, back or in your bag. Free KIOSK pieces go straight on. */
+const RAIL = Object.entries(KIOSK.items).filter(([, o]) => o.slot === 'top').flatMap(([id, o]) => o.ways.map((w, at) => ({ id, at, v: id + '.' + at, name: o.name, way: w.name })));
+const SHELVES = {
+  get cash() { return WALLET?.cash() || 0; }, colors: id => KIOSK.items[id].ways.length,
+  get rack() { const all = Object.keys(KIOSK.items), rows = Math.ceil(all.length / 8); return RAIL.map(o => { const i = all.indexOf(o.id); return { ...o, pic: `background-image:url(kioskrack.webp);background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%` }; }); },
+  look(slot, id) { const o = LODGE.items[id], cash = this.cash; return { name: o.name, price: o.price, mine: !!WALLET?.owns('gear:' + id), worn: (trying[slot] ?? S.wear?.[slot]) === id, short: Math.max(0, o.price - cash) }; },
+  wear(slot, id) { if (slot === 'ktop') { const wear = { ...S.wear }; delete wear.gtop; delete trying.gtop; if (id) wear.ktop = id; else delete wear.ktop; S.wear = wear; if (id && S.scan) S.scan = { ...S.scan, top: '', back: '' }; save(); } else if (!id || WALLET?.owns('gear:' + id)) putOn(slot, id); else trying = { ...trying, [slot]: id }; W?.setMe(rider()); },
+  back(slot) { const had = slot ? [slot] : Object.keys(trying), n = had.filter(k => trying[k]).length; for (const k of had) delete trying[k]; if (n) W?.setMe(rider()); return n; },
+  buy(slot, id) { const o = LODGE.items[id]; if (!o || o.price === null || !WALLET || WALLET.owns('gear:' + id) || !WALLET.spend(o.price, o.name)) return false; WALLET.own('gear:' + id); putOn(slot, id); W?.setMe(rider()); return true; }
+};
 // Put on a piece that is yours. What it covers comes off.
 function putOn(slot, id) { const wear = { ...S.wear }; for (const k of Object.keys(undress(slot))) delete wear[k]; if (id) wear[slot] = id; else delete wear[slot]; S.wear = wear; const photo = { gtop: { top: '', back: '' }, ghat: { hat: '' }, gdeck: { ski: '', board: '' } }[slot]; if (id && photo) S.scan = { ...S.scan, ...photo }; delete trying[slot]; save(); }
 const redoRack = sel => { $('rack').innerHTML = racks(); $('rack').querySelector(sel)?.focus({ preventScroll: true }); };
 $('v-me').addEventListener('change', e => { const m = /^g-(g\w+)$/.exec(e.target.name); if (!m) return; const slot = m[1], id = e.target.value; if (!id || WALLET?.owns('gear:' + id)) putOn(slot, id); else trying = { ...trying, [slot]: id };
-  W?.setMe(rider()); W?.focus({ gtop: '', geyes: 'head', ghat: 'head', gdeck: 'feet' }[slot]); redoRack(`[name="${e.target.name}"]:checked`); });
+  W?.setMe(rider()); W?.focus({ gtop: '', geyes: 'head', ghat: 'head', gdeck: 'feet', ghands: 'hands' }[slot]); redoRack(`[name="${e.target.name}"]:checked`); });
 $('v-me').addEventListener('click', e => { const id = e.target.closest('[data-buy]')?.dataset.buy, o = id && LODGE.items[id]; if (!o || !inShop || o.price === null || WALLET.owns('gear:' + id) || !WALLET.spend(o.price, o.name)) return;
   WALLET.own('gear:' + id); const slot = Object.keys(LODGE.SLOTS).find(k => LODGE.SLOTS[k] === o.slot); putOn(slot, id); W?.setMe(rider()); redoRack(`[name="g-${slot}"]:checked`); });
 $('v-me').addEventListener('click', e => { const b = e.target.closest('[data-peel]'); if (!b) return; peeled = !!b.dataset.peel; $('rack').querySelectorAll('[data-peel]').forEach(x => x.setAttribute('aria-pressed', x === b)); W?.setMe(rider()); });
+// One switch for the whole wardrobe: it stays on when the outfit changes.
+const zipRow = look => `<h2>Jacket</h2><div class="shapes two" role="group" aria-label="Jacket"><button data-zip="" aria-pressed="${!look.open}">Zipped up</button><button data-zip="1" aria-pressed="${!!look.open}">Open jacket</button></div><p class="soft">Open, it flaps behind you like a cape and drops over your head upside down. It works on every jacket, hoodie and vest.</p>`;
+$('v-me').addEventListener('click', e => { const b = e.target.closest('[data-zip]'); if (!b) return; const { open, ...wear } = S.wear || {}; S.wear = b.dataset.zip ? { ...wear, open: true } : wear; save(); W?.setMe(rider()); redoRack(`[data-zip="${b.dataset.zip}"]`); });
 function racks() {
   const look = lookOf(S), tile = (type, name, v, on, pic, text) => `<label><input type="${type}" name="${name}" value="${v}" ${on ? 'checked' : ''}>${picture(pic)}${text}</label>`, tiles = (l, h) => `<div class="kits rack" role="group" aria-label="${l}">${h}</div>`;
   if (rail === 'camera') return poleRack(); if (rail === 'body') return bodyRack();
   if (rail === 'kiosk') return kioskRack(); if (rail === 'lodge') return lodgeRack();
-  if (rail === 'kit') return SCAN.rack('') + tiles('Skins', Object.entries(KITS).filter(([k]) => k !== 'plain' || S.kit === 'plain').map(([k, o]) => tile('radio', 'w-kit', k, S.kit === k, 'kit-' + k, o.name)).join('')) + swatches('skin', 'Skin tone', look.skin);
+  if (rail === 'kit') return SCAN.rack('') + zipRow(look) + tiles('Skins', Object.entries(KITS).filter(([k]) => k !== 'plain' || S.kit === 'plain').map(([k, o]) => tile('radio', 'w-kit', k, S.kit === k, 'kit-' + k, o.name)).join('')) + swatches('skin', 'Skin tone', look.skin);
   if (rail === 'extras') return tiles('Extras', Object.entries(WARDROBE.EXTRAS).map(([k, n]) => tile('checkbox', 'w-extras', k, look.extras.includes(k), 'extra-' + k, n)).join('')) + swatches('trim', 'Extras color', look.trim) + '<p class="soft">Wear as many as you like.</p>';
-  return SCAN.rack(rail) + (ALSO[rail] || [rail]).map(s => { const o = WARDROBE.SLOTS[s]; return (ALSO[rail] ? `<h2>${o.name}</h2>` : '') + tiles(o.name, Object.entries(o.items).map(([k, n]) => tile('radio', 'w-' + s, k, look[s] === k, (s === 'art' && S.sport === 'board' ? 'board' : s) + '-' + k, n)).join('')) + (o.tint ? swatches(o.tint, { helmet: 'Hat color', jacket: 'Top color', pants: 'Pants color', deck: 'Base color', lens: 'Lens color', mitts: 'Glove color', skin: 'Skin tone', mask: 'Neck tube color' }[o.tint], look[o.tint]) : ''); }).join('') + (rail === 'hat' ? '<p class="soft">On real snow, wear a helmet.</p>' : '');
+  return SCAN.rack(rail) + (rail === 'cut' ? zipRow(look) : '') + (rail === 'cut' && (look.open || /vest$/.test(look.cut)) ? ['cut', 'fit', 'beneath'] : ALSO[rail] || [rail]).map(s => { const o = WARDROBE.SLOTS[s]; return (ALSO[rail] || s === 'beneath' ? `<h2>${o.name}</h2>` : '') + tiles(o.name, Object.entries(o.items).map(([k, n]) => tile('radio', 'w-' + s, k, (s === 'cut' && look.under && look[s] === 'knit' ? 'tee' : look[s]) === k, (s === 'art' && S.sport === 'board' ? 'board' : s) + '-' + k, n)).join('')) + swatches(o.tint, { helmet: 'Hat color', jacket: 'Top color', inner: 'Color underneath', pants: 'Pants color', deck: 'Base color', lens: 'Lens color', mitts: 'Glove color', skin: 'Skin tone', mask: 'Neck tube color' }[o.tint], look[o.tint]); }).join('') + (rail === 'hat' ? '<p class="soft">On real snow, wear a helmet.</p>' : '');
 }
 function drawWardrobe() {
   $('v-me').innerHTML = `${gearTop('gear')}<div class="chips" role="group" aria-label="Wardrobe sections"${inShop ? ' hidden' : ''}>${Object.entries(RAILS).map(([k, n]) => `<button data-rail="${k}" aria-pressed="${k === rail}">${n}</button>`).join('')}</div><div id="rack">${racks()}</div>`;
@@ -1112,21 +1163,23 @@ $('v-me').addEventListener('input', e => { if (e.target.name === 'pole-len') $('
 $('v-me').addEventListener('change', e => { const { name, value } = e.target; if (name.startsWith('pole-') || name === 'cell-shot') { SET[{ 'cell-shot': 'cellShot', 'pole-cam': 'selfie', 'pole-hold': 'poleHold', 'pole-hand': 'poleHand', 'pole-len': 'poleLen' }[name]](value); if (name === 'pole-cam') $('rack').innerHTML = racks(); return; } if (/^k(way)?-/.test(name)) { // put on, or taken off, on its own: the rest of the outfit stays
     const slot = name.split('-')[1], wear = { ...S.wear }; if (value) { wear[slot] = value; delete wear[{ ktop: 'gtop', khat: 'ghat' }[slot]]; } else delete wear[slot]; S.wear = wear; if (value) S.scan = { ...S.scan, ...{ ktop: { top: '', back: '' }, khat: { hat: '' } }[slot] }; /* the shop's print, not a photo */ save(); W?.setMe(rider()); $('rack').innerHTML = kioskRack(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); return; }
   if (!/^(w|tint)-/.test(name)) return; const [kind, k] = name.split('-');
-  if (name === 'w-kit') Object.assign(S, pickWear(KITS[value]), { kit: value, scan: {}, wear: Object.fromEntries(['head', 'body'].filter(k => S.wear?.[k]).map(k => [k, S.wear[k]])) } /* a new outfit, the same face and body */);
+  if (name === 'w-kit') Object.assign(S, pickWear(KITS[value]), { kit: value, scan: {}, wear: Object.fromEntries(['head', 'body', 'open'].filter(k => S.wear?.[k]).map(k => [k, S.wear[k]])) } /* a new outfit, the same face and body, and a jacket worn open stays open */);
   else if (name === 'w-extras') S.wear = { ...S.wear, extras: [...$('rack').querySelectorAll('[name=w-extras]:checked')].map(x => x.value) };
-  else if (kind === 'w' || ['deck', 'lens', 'mitts', 'trim', 'mask'].includes(k)) S.wear = { ...S.wear, [k]: value };
+  else if (kind === 'w' || ['deck', 'lens', 'mitts', 'trim', 'mask', 'inner'].includes(k)) S.wear = { ...S.wear, [k]: value };
   else S[k] = value;
+  if (name === 'w-art' && WARDROBE.GROUND[value]) { S.wear.deck = WARDROBE.GROUND[value]; $('rack').innerHTML = racks(); $('rack').querySelector('[name=w-art]:checked')?.focus({ preventScroll: true }); } // a painted graphic starts in its own colors
   if (name === 'w-art' && S.scan?.[S.sport]) { S.scan = { ...S.scan, [S.sport]: '' }; $('rack').innerHTML = racks(); $('rack').querySelector('[name=w-art]:checked')?.focus(); } // a drawn graphic instead of the photo
   // Picking another top, hat or color takes the KIOSK one off, since its colors are the shop's own.
-  const shelf = { 'w-cut': 'gtop', 'tint-jacket': 'gtop', 'w-hat': 'ghat', 'tint-helmet': 'ghat', 'w-eyes': 'geyes', 'tint-lens': 'geyes', 'w-art': 'gdeck', 'tint-deck': 'gdeck' }[name]; if (shelf && S.wear?.[shelf]) { S.wear = { ...S.wear }; delete S.wear[shelf]; $('rack').innerHTML = racks(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); }
+  const shelf = { 'w-cut': 'gtop', 'tint-jacket': 'gtop', 'w-hat': 'ghat', 'tint-helmet': 'ghat', 'w-eyes': 'geyes', 'tint-lens': 'geyes', 'w-art': 'gdeck', 'tint-deck': 'gdeck', 'w-hands': 'ghands', 'tint-mitts': 'ghands' }[name]; if (shelf && S.wear?.[shelf]) { S.wear = { ...S.wear }; delete S.wear[shelf]; $('rack').innerHTML = racks(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); }
   const gone = { 'w-cut': 'ktop', 'tint-jacket': 'ktop', 'w-hat': 'khat', 'tint-helmet': 'khat' }[name]; if (gone && S.wear?.[gone]) { S.wear = { ...S.wear }; delete S.wear[gone]; $('rack').innerHTML = racks(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); }
   if (name === 'w-extras' && S.wear.kneck) { if (!S.wear.extras.includes('chain')) delete S.wear.kneck; else S.wear.extras = S.wear.extras.filter(x => x !== 'chain'); }
+  if (name === 'w-cut') redoRack(`[name="w-cut"]:checked`); // a vest shows what is worn underneath
   save(); W?.setMe(rider()); });
 const stats = (sport, status) => `<div class="stats">${TRICKS.attributes(sport, status).map(([a, v]) => `<div><span>${a}</span><span class="num">${v}</span><i style="--v:${v}%"></i></div>`).join('')}</div>`;
 function drawGuest() { // someone's public profile
   const u = guest, h = guestH; if (!u) { $('v-u').innerHTML = `<p class="soft" role="status">${u === null ? 'Loading…' : u === false ? 'This profile is private or doesn’t exist.' : 'No connection. Try again when you have signal.'}</p>`; return; }
   const landed = all.filter(t => t.sport === u.sport && u.status[t.id] === 2).sort((a, b) => b.level - a.level), l = TRICKS.levelOf(u.sport, DISCS[u.disc] ? u.disc : 'all', u.status), kit = (...k) => k.map(x => u.gear[x]).filter(Boolean).join(' '), rows = u.sport === 'ski' ? [['Skis', kit('skiBrand', 'skiModel', 'skiYear')], ['Boots', kit('bootBrand', 'bootModel', 'bootYear')]].filter(r => r[1]) : [];
-  $('v-u').innerHTML = `<h1>${esc(u.name || h)}</h1><p class="soft">@${esc(u.handle)}. ${u.sport === 'ski' ? 'Skier' : 'Snowboarder'}${l ? ', ' + LEVELS[l].toLowerCase() : ''}</p>${stats(u.sport, u.status)}<h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Nothing landed yet.</p>'}${u.clips?.length ? `<h2>Clips</h2>${clipGrid(u.clips.map(online))}` : ''}${rows.length ? `<h2>Setup</h2><dl class="facts">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : ''}${SAFETY.profile()}`; }
+  $('v-u').innerHTML = `<h1 translate="no">${esc(u.name || h)}</h1><p class="soft">@${esc(u.handle)}. ${u.sport === 'ski' ? 'Skier' : 'Snowboarder'}${l ? ', ' + LEVELS[l].toLowerCase() : ''}</p>${stats(u.sport, u.status)}<h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Nothing landed yet.</p>'}${u.clips?.length ? `<h2>Clips</h2>${clipGrid(u.clips.map(online))}` : ''}${rows.length ? `<h2>Setup</h2><dl class="facts">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : ''}${SAFETY.profile()}`; }
 function openGuest(h) { guest = null; guestH = h; ACCOUNT.profile(h).then(r => r.ok ? r : r.status === 404 ? false : undefined, () => undefined).then(r => { if (guestH !== h) return; guest = r; if (view === 'u') { drawGuest(); redraw(); } }); }
 const draw = { start: () => SCHOOL.drawStart(), learn: () => SCHOOL.drawLearn(), ride: drawRide, replay: () => {}, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest };
 function route() { if(BUILD?.on&&location.hash!=='#ride')BUILD.stop();if(view==='ride')clearPads(); if(PARTY.on&&location.hash!=='#ride')PARTY.leave();if(camPanel.open){camResume=false;camPanel.hide();} if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
@@ -1142,7 +1195,7 @@ function route() { if(BUILD?.on&&location.hash!=='#ride')BUILD.stop();if(view===
   holdStill();
   showEye(!!t&&direct);
   if(W&&studyFit&&(was==='trick')!==(v==='trick'))W.setMe(rider());
-  if (t && t.sport !== S.sport) { S.sport = t.sport; save(); if (W) W.setMe(rider()); } draw[v](); $('demoBar').hidden = v !== 'trick' || !W;
+  if (t && t.sport !== S.sport) { S.sport = t.sport; save(); if (W) W.setMe(rider()); } draw[v](); teach(direct);
   document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + (coloring ? 'colors' : fitting || tuning ? 'gear' : v === 'trick' || v === 'learn' ? 'tricks' : v === 'u' ? '' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (!same || t || fitting + tuning * 2 !== wasGear) scrollTo(0, v === 'tricks' ? route.y || 0 : 0); $('slow').setAttribute('aria-pressed', false); if (v === 'ride' && !lesson && W && (borrowed || W.currentRun() === 'academy') && W.currentRun() !== (S.run || 'laps')) { borrowed = false; paused = false; goRun(S.run || 'laps'); } sync3d(); if (lesson) SCHOOL.begin(lesson); }
 addEventListener('scroll', () => { if (view === 'tricks') route.y = scrollY; }, { passive: true });
 
@@ -1159,7 +1212,7 @@ function redrawAll() {
 const sheet = $('sheet'), openSheet = h => { sheet.innerHTML = h; if (sheet.open) return; sheet.showModal(); if (!tabbed && document.activeElement?.tagName === 'BUTTON') sheet.focus({ preventScroll: true }); }, shut = () => sheet.close();
 sheet.addEventListener('close', () => sheet.innerHTML = ''); sheet.addEventListener('click', e => { if (e.target === sheet || e.target.closest('[data-shut]')) shut(); });
 function botSheet(i) { const b = BOTS[i]; openSheet(`<h2>${b.name}</h2><p class="soft">Robot ${b.sport === 'ski' ? 'skier' : 'snowboarder'}. Not a real person.</p><h3 style="margin:16px 0 8px">Bag of tricks</h3><div class="pills">${b.ids.map(k => `<button data-open="${k}">${byId[k].name}</button>`).join('')}</div><p><button data-shut class="main">Close</button></p>`); }
-const COL = { jacket: ['#3a463f', '#b9a078', '#4a2436', '#d3372f', '#d99a1c', '#5f7fa8', '#f1f1ee', '#1c1c20'], pants: ['#8b8673', '#1c1c20', '#1d2138', '#6d5a45', '#d8632b', '#8d7bb0', '#e9e6dc', '#59605c'], helmet: ['#2a2e2c', '#edeae3', '#17181a', '#c8432b', '#6f7f57', '#7fa9c9'], deck: ['#c8432b', '#f4f4f2', '#141517', '#f3c62f', '#35a7c9', '#7cc043', '#e8447a', '#3b2f78'], lens: ['#ff7a1f', '#e33b2f', '#a0389a', '#4aa3d8', '#58b04a', '#e8b23a', '#c9ced2', '#24282c'], mitts: ['#17191a', '#f1f1ee', '#b98a4a', '#7a4a2a', '#c8432b', '#35a7c9', '#7cc043', '#e8447a'], mask: ['#17191a', '#f1f1ee', '#c8432b', '#3a463f', '#35a7c9', '#e8b23a', '#2b2433', '#8a8f94'], trim: ['#c8432b', '#17191a', '#f1f1ee', '#f3c62f', '#35a7c9', '#7cc043', '#e8447a', '#3b2f78'], skin: ['#f0cbb0', '#e0ac86', '#c98d62', '#a06a45', '#7b4d32', '#54331f'] };
+const COL = { inner: ['#ece8dc', '#1c1c20', '#8d8f92', '#b9452f', '#33424f', '#4b523c', '#d99a1c', '#5f7fa8'], jacket: ['#3a463f', '#b9a078', '#4a2436', '#d3372f', '#d99a1c', '#5f7fa8', '#f1f1ee', '#1c1c20'], pants: ['#8b8673', '#1c1c20', '#1d2138', '#6d5a45', '#d8632b', '#8d7bb0', '#e9e6dc', '#59605c'], helmet: ['#2a2e2c', '#edeae3', '#17181a', '#c8432b', '#6f7f57', '#7fa9c9'], deck: ['#c8432b', '#f4f4f2', '#141517', '#f3c62f', '#35a7c9', '#7cc043', '#e8447a', '#3b2f78'], lens: ['#ff7a1f', '#e33b2f', '#a0389a', '#4aa3d8', '#58b04a', '#e8b23a', '#c9ced2', '#24282c'], mitts: ['#17191a', '#f1f1ee', '#b98a4a', '#7a4a2a', '#c8432b', '#35a7c9', '#7cc043', '#e8447a'], mask: ['#17191a', '#f1f1ee', '#c8432b', '#3a463f', '#35a7c9', '#e8b23a', '#2b2433', '#8a8f94'], trim: ['#c8432b', '#17191a', '#f1f1ee', '#f3c62f', '#35a7c9', '#7cc043', '#e8447a', '#3b2f78'], skin: ['#f0cbb0', '#e0ac86', '#c98d62', '#a06a45', '#7b4d32', '#54331f'] };
 function editSheet() {
   const g = gear(), first = !S.ready, seen = mine(g, 'lb', 'kg', 'ft', 'inch', 'cm'), lb = seen && g.lb ? Math.round(g.lb) : '', inch = seen && g.inches ? g.inches : null, sel = (id, v, o) => `<select id="${id}">${Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
   openSheet(`<form id="edit"><h2>${first ? 'Make your rider' : 'Edit your rider'}</h2>${first ? '<p class="soft">You can change all of this later. <button type="button" class="back" data-signin>I have an account</button></p>' : ''}<div class="form">
@@ -1561,7 +1614,7 @@ $('v-trick').addEventListener('touchstart',e=>{touch=e.target.closest('#cue')?e.
 $('v-trick').addEventListener('touchend',e=>{
   if(!touch) return;
   const p=e.changedTouches[0], x=touch.clientX-p.clientX;
-  if(Math.abs(x)>45&&Math.abs(x)>Math.abs(touch.clientY-p.clientY)*2) selectStep(step+Math.sign(x));
+  if(Math.abs(x)>45&&Math.abs(x)>Math.abs(touch.clientY-p.clientY)*2) TEACH?.on?e.target.closest('.tSteps')||TEACH.move(Math.sign(x)):selectStep(step+Math.sign(x));
   touch=null;
 });
 $('find').addEventListener('input', drawTricks);
@@ -1582,7 +1635,7 @@ CLIPS.all().then(async c => { clips = c; if (c.length) redrawClips(); CLOUD.run(
   for (const x of c) if (x.thumb === undefined) { const d = await CLIPS.bytes(x.id); if (d) await patchClip(x.id, { thumb: await CLIPS.thumb(d, x.type) }); redrawClips(); } // clips saved before thumbnails
 }).catch(() => {});
 addEventListener('online', () => CLOUD.refresh());
-start3d().then(() => { $('demoBar').hidden = view !== 'trick' || !W; drawStill(); });
+start3d().then(() => { teach(location.hash.startsWith('#pov-')); drawStill(); });
 /* A phone keeps the game open for days, and an open page keeps running the version it started with. So look for a new one whenever
    you come back to it. If you are in the middle of something you get a button; otherwise it just starts the new one. */
 if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
