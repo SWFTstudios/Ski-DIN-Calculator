@@ -47,8 +47,8 @@ export function spotOf(course,P){
 // And how many of them get a full body. The rest are simple figures, so far off that you can't tell.
 export const bodies=({phone=false,step=3}={})=>Math.min([2,3,3,4,6,8,8][step],phone?4:8);
 
-/* `racing` is set on a rider in a race (contest.js): they ride like a racer at their own pace, and never stop for a rest.
-   `own` is set on a friend's rider, who goes down the hill the way that friend does (style.js). */
+// `racing` is set on a rider in a contest (contest.js): in a race they ride like a racer at their own pace, and never stop for a rest.
+// `own` is set on a friend's rider, who goes down the hill the way that friend does (style.js).
 const skillOf=b=>b.racing||b.own||SKILLS[b.skill]||SKILLS.park;
 const heading=p=>p.base+p.turn, LEVELS=new WeakMap(), PLAIN=['roller','pipe','mound','spine','banks','knuckle'];
 const steepness=(course,s,x,way=0)=>{const f=course.open?(a)=>course.ground(s+a*Math.cos(way),x+a*Math.sin(way)):a=>course.base(s+a);return (f(0)-f(60))/60;};

@@ -15,6 +15,8 @@ import {makeParkView} from './parkview.js';
 import {named} from './parks.js';
 import {makeMatch} from './contest.js';
 import {makeContestView} from './contestview.js';
+import {roar} from './arena.js';
+import {bibColour} from './bib.js';
 import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt,mountainOf} from './course.js';
 import {spotAt} from './city.js';
 import {begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
@@ -499,7 +501,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   /* The other riders on the hill (crowd.js), each with their own skill and line. Once you leave one behind they drop in again somewhere else. */
   let others=[], crowded='real', clothed=false, day=newDay(), dayAt=null, want=0, counted=0;
-  const crowd=makeCrowdView({scene,cam,build:b=>{b.r=addRider({...b,lite:true});b.r.shadow.visible=false;if(mode!=='ride')scene.add(b.r.root);}});
+  const crowd=makeCrowdView({scene,cam,build:b=>{b.r=addRider({...b,lite:true});b.r.shadow.visible=false;if(b.bibId)b.r.bib(b.bibId);if(mode!=='ride')scene.add(b.r.root);}});
   // With friends, everyone sees the same computer riders, and each phone moves its share of them (herd.js).
   const herd=makeHerd(()=>bots);
   const sight=new THREE.Vector3(), unseen=(s,x)=>{sight.set(course.centre(s)+x,course.height(s,x)+1,s).project(cam);return sight.z>1||Math.abs(sight.x)>1.15||Math.abs(sight.y)>1.3;};
@@ -539,7 +541,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function atTown(dt,eye){
     const v=nearest(villageOf(course),P.s,P.x)?.base||null, room=device.phone?step<2?32:56:step<2?60:130;
     if(townOf?.v!==v||townOf.c!==course||townOf.crowded!==crowded||townOf.room!==room){townOf={v,c:course,crowded,room};town.fill(course,v,v?atBase(placeOf(where,mountainOf(where)),day,room,crowded,v.big):0,mountain.ground,v&&castOf(v.name));}
-    town.draw(dt,{me:P,hidden:unseen,eye,tall:me?.H,alone:split.on||!!reel});
+    town.draw(dt,{me:P,hidden:unseen,eye,tall:me?.H,alone:split.on||!!reel});if(venue.on)venue.draw(dt,{eye:cam.position,riders:match?[P,...match.rivals.map(r=>r.b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)]:[P],room:fans()});
   }
   // Hands that meet and eyes that find each other (meet.js): with whoever you talk to at the base, or a friend online who stands in front of you.
   function together(){
@@ -584,9 +586,20 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   let gate=false;
   /* A contest (contest.js): the rivals are computer riders who take the place of everyone else on the hill. Going anywhere else ends it. */
   let match=null, late=0;const venue=makeContestView({scene});
-  function endMatch(){if(!match)return;match=null;venue.clear();empty();}
+  // Bibs for you, the rivals, and friends you are lined up with (bib.js). A body made later puts its own on.
+  let bibs=null;
+  function bibUp(o){
+    bibs=o||null;me?.bib(o?.me);
+    for(const b of bots){const id=o&&match?.rivals.some(r=>r.b===b)?o.of(b):null;if(!id&&!b.bibId)continue;b.bibId=id;b.bib=id?bibColour(id):null;b.r?.bib(id);}
+    friends.forEach(f=>f.r.bib(o&&match?.alone?o.of(f):null));
+  }
+  const fans=()=>device.phone?step<2?18:36:step<2?30:90;
+  function endMatch(){if(!match)return;match.rivals.forEach(r=>{r.b.racing=null;});match=null;venue.clear();bibUp(null);empty();}
   function contest_(dt){
-    match.step(match.alone&&gate?0:dt,P);if(!match.alone&&gate&&match.t>=0)gate=false;
+    const over=match.over;match.step(match.alone&&gate?0:dt,P);if(!match.alone&&gate&&match.t>=0)gate=false;
+    // The crowd hears of everything, but mostly of what happens near you.
+    for(const o of match.roars()){const k=o.p===P?1:Math.max(0,1-Math.hypot(o.p.s-P.s,o.p.x-P.x)/160);if(k>.1)venue.cheer((o.fell?.35:roar(o.worth))*k);}
+    if(match.over&&!over)venue.cheer(1);
     // Once you are down and have had a moment to watch, the rest of the field is ridden to the end quickly, out of sight.
     if(match.over&&match.since>(match.race?3:1.6)&&!match.settled){late=1;match.settle(5);}
     others=late?[]:match.rivals.filter(r=>r.b.went<match.way.long+70).map(r=>r.b);
@@ -661,7 +674,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // The stage and the fires of the nearest village, on the side you really have them.
     const town=nearest(villageOf(course),p.s,p.x), way=p.turn+(course.open?p.base||0:0), from=(o,reach)=>{const a=o.s-p.s,b=o.x-p.x,d=Math.hypot(a,b),r=b*Math.cos(way)-a*Math.sin(way);return {near:Math.max(0,1-d/reach)**2,pan:-r/(d+3)};}, sounds=(kind,reach)=>town?.far<300?loudest(town.base.pieces.filter(o=>o.kind===kind).map(o=>from(o,reach))):null;
     hear(p,{cheers:p===P?cheers:null,rate:slowed,party:partyOn?sounds('stage',150):null,fire:sounds('fire',13),cut:!!f?.cut||turned,indoor,inside,storm:indoor||!now_?0:now_.wind-1,down:p.s/course.finish,off:Math.abs(p.x)-half,soft:course.snow(p.s,p.x),
-      heli:arrivals.on?arrivals.loud(cam.position,hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,lifts:course.open&&course.view?.lines?liftEar.step(course.view.lines,course.view.phase,cam.position.toArray(),hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,seat:arrivals.seat(),lift:indoor||course.open||course.city||p.s>course.finish+14?null:pass(6+Math.round((p.s-6)/56)*56,-half-9.5,48),
+      heli:arrivals.on?arrivals.loud(cam.position,hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,crowd:venue.on?venue.noise(cam.position,hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,lifts:course.open&&course.view?.lines?liftEar.step(course.view.lines,course.view.phase,cam.position.toArray(),hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,seat:arrivals.seat(),lift:indoor||course.open||course.city||p.s>course.finish+14?null:pass(6+Math.round((p.s-6)/56)*56,-half-9.5,48),
       gun:loudest(course.decor.guns.map(s=>pass(s,course.half(s)+3.2,34))),
       other:loudest([...bots,...friends.values()].filter(b=>b.r?.root.visible&&b.p.surface==='snow'&&b.p.v>1).map(b=>{const o=pass(b.p.s,b.p.x,22);o.near*=Math.min(1,b.p.v/12)*(.5+Math.abs(b.p.edge)+b.p.brake);return o;}))});
   }
@@ -880,12 +893,12 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     contest(o){
       if(o===undefined)return match;endMatch();if(!o){gate=false;return null;}
       this.resetRun('',0,false,undefined,true);const m=makeMatch({...o,bots,course,me:P});if(!m)return null;
-      match=m;venue.set(m.way,course,mountain.ground,o.event.kind==='pipe'?9:0,!course.open&&Math.abs(course.finish-o.event.to)<4);matchUp();this.ride();return m;
+      match=m;venue.set(m.way,course,mountain.ground,o.event.kind==='pipe'?9:0,!course.open&&Math.abs(course.finish-o.event.to)<4,o.event);matchUp();bibUp(o.bibs);this.ride();return m;
     },
     heat:()=>!!match&&matchUp(), people:()=>bots,
     async rivals(list){for(const i of list){const b=bots[i];if(!b||b.r||!clothed)continue;b.gap=-1;crowd.ready([b]);await new Promise(ok=>setTimeout(ok));}},
     // Start or stop recording the line. What was recorded goes to `taped`, or nothing if it was too short to keep.
-    record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) muster(); if (!tape && !reel && me) tape = makeTape({ run: where, guests: bots.slice(-SEATS).map(b => b.guest || ''), rider: structuredClone(me.o), air: { ...air, at: Date.now() / 1000 }, ...P.startLine==='Marker'&&{again:true} }, bots.length); return 0; },
+    record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) muster(); if (!tape && !reel && me) tape = makeTape({ run: where, guests: bots.slice(-SEATS).map(b => b.guest || ''), rider: { ...structuredClone(me.o), ...bibs?.me && { mark: bibs.me } }, air: { ...air, at: Date.now() / 1000 }, ...P.startLine==='Marker'&&{again:true} }, bots.length); return 0; },
     /* Play a take back. `on.step(seconds)` says what to show next: {src, dt, cut, cam, look, size, filmer, angle, shot, film}, where `shot` is the action camera's settings
        and `film` is {grade, soft}. Gives back the tricks in the take. `film(null)` puts the live ride back. */
     compare,
@@ -940,7 +953,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // Rubbing does something only where there is a lens to wipe.
     get rubs(){return watery&&wear&&me?.o.eyes!=='up'&&firstView()&&!split.on&&!reel;}, rub(){if(this.rubs)wet.rub();},
     goggles(on){wear=!!on;if(!running&&me&&firstView())once();},
-    setMe(o) { calm=o.calm;shaking=o.shake;const old = me; me = addRider(o); old && (tidy(old), old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
+    setMe(o) { calm=o.calm;shaking=o.shake;const old = me; me = addRider(o); old && (tidy(old), old.shadow.removeFromParent(), old.dispose()); if (bibs) me.bib(bibs.me); // the new one first, so shared shaders stay built
       if (mode === 'demo') me.show(lit); lens(); if (!running) once(); },
     setBots(list) { bots = [...list, ...Array.from({ length: SEATS }, (_, i) => ({ seat: true, vacant: true, el: list.seats?.[i] }))].map(b => ({ ...b, r: null, p: spawn(course, 0, 0), out: true, first: true, wait: 0, shown: false, gap: 1e9 })); bots.forEach((b, i) => { if (b.with) b.mate = bots[i - 1]; }); },
     // Learn how you ride, on from what was learned before. Gives back the study (style.js).
@@ -1171,7 +1184,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   // Everywhere but the mountain you are shown with your gear on.
   function dressed() { if (me) { me.caked.clear(); me.equip(true); me.buckles(true); me.bare = me.slack = undefined; } lens(); if (left) left.visible = false; }
-  function hideBots() { crowd.hide(bots); town.hide(); friends.forEach(f => { f.r.root.visible = false; }); }
+  function hideBots() { crowd.hide(bots); town.hide(); venue.hide(); friends.forEach(f => { f.r.root.visible = false; }); }
   function clearDemo() { const eye=demo?.eye; me?.inside(false);me?.diagram(false); if (demo?.g) { demo.g.traverse(o => o.geometry?.dispose()); demo.g.removeFromParent(); } demo = null; if(eye){cam.up.set(0,1,0);cam.near=.15;cam.fov=cam.aspect<.7?58:48;cam.updateProjectionMatrix();} }
 }
 

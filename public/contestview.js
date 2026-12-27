@@ -1,5 +1,17 @@
-/* What an event adds to the mountain: a start gate, a finish line you can see from far off, and flags along the trail where a course has no edges of its own. */
+/* What an event adds to the mountain: a start gate, a finish line you can see from far off, flags along the trail where a course has no edges of
+   its own, fences with banners on them, and the people behind them, who cheer. arena.js says where it all stands. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
+import {layout,makeHeat} from './arena.js';
+import {LOOK,POSES,TWIST,dress,makePeople,newPose} from './people.js';
+import {spray,BIB_COLOURS} from './bib.js';
+const SEEN=170;
+const seeded=a=>()=>{a=a*16807%2147483647;return (a-1)/2147483646;};
+// Somebody far off, in one piece: legs, a jacket that takes the colour of whoever it is, and a head.
+function standIn(head){
+  const parts=head?[[new THREE.SphereGeometry(.128,8,6).scale(1,1.12,1).translate(0,1.58,0),[1,1,1]]]:[[new THREE.BoxGeometry(.3,.78,.2).translate(0,.4,0),[.16,.17,.2]],[new THREE.CylinderGeometry(.21,.25,.66,7).scale(1,1,.72).translate(0,1.1,0),[1,1,1]],[new THREE.BoxGeometry(.13,.5,.15).translate(.27,1.14,.03),[.9,.9,.9]],[new THREE.BoxGeometry(.13,.5,.15).translate(-.27,1.14,.03),[.9,.9,.9]]];
+  const pos=[],nor=[],col=[];for(const [g,c] of parts){const f=g.toNonIndexed(), p=f.attributes.position;pos.push(...p.array);nor.push(...f.attributes.normal.array);for(let i=0;i<p.count;i++)col.push(...c);g.dispose();}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));return g;
+}
 export function makeContestView({scene}){
   const post=new THREE.CylinderGeometry(.16,.2,1,10), dark=new THREE.MeshStandardMaterial({color:0x15191b,roughness:.7}), red=new THREE.MeshStandardMaterial({color:0xe0392f,roughness:.7}), blue=new THREE.MeshStandardMaterial({color:0x2f6fe0,roughness:.7});
   const pole=new THREE.CylinderGeometry(.022,.022,1.7,6), cloth=new THREE.PlaneGeometry(.75,.5);[red,blue].forEach(m=>m.side=THREE.DoubleSide);
@@ -10,10 +22,71 @@ export function makeContestView({scene}){
     for(const x of [170,512,854])g.fillText(text,x,52);
     const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;const m=new THREE.MeshStandardMaterial({map,roughness:.8,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.35});signs.set(text,m);return m;
   }
-  function clear(){if(!group)return;group.removeFromParent();group.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&o.userData.own)o.geometry.dispose();});group=null;}
+  /* ---------- fences ---------- */
+  let net=null;const PANELS=4;
+  const netting=()=>net||=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.strokeStyle='#e8501f';g.lineWidth=6;for(let i=-64;i<128;i+=16){g.beginPath();g.moveTo(i,0);g.lineTo(i+64,64);g.moveTo(i+64,0);g.lineTo(i,64);g.stroke();}
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;return new THREE.MeshLambertMaterial({map:t,alphaTest:.4,side:THREE.DoubleSide});})();
+  // Four banners in a row on one picture: the game, the event, a sprayed one and stripes.
+  function banners(title){
+    const c=document.createElement('canvas'), W=384, H=128;c.width=W*PANELS;c.height=H;const g=c.getContext('2d');g.textAlign='center';g.textBaseline='middle';
+    const face=(i,back,ink,text)=>{g.fillStyle=back;g.fillRect(i*W,0,W,H);g.fillStyle=ink;let z=84;do g.font=`italic 800 ${z}px "Barlow Condensed","Arial Narrow",sans-serif`;while(g.measureText(text).width>W-40&&(z-=4)>20);g.fillText(text,(i+.5)*W,H*.54);};
+    face(0,'#15191b','#ceff29','STEEZ!');face(1,'#f3f2ec','#15191b',title.toUpperCase());face(2,'#2b3138','#fff','');spray(g,'STEEZ','bubble',BIB_COLOURS.pink,2*W+14,10,W-28,H-26);face(3,'#ceff29','#15191b','STEEZ!');
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return new THREE.MeshLambertMaterial({map:t,side:THREE.DoubleSide});
+  }
+  function fence(list,course,ground,title){
+    const nets={p:[],u:[],q:[]}, signs_={p:[],u:[],q:[]}, posts=[];
+    const at=(o,up)=>[course.centre(o.s)+o.x,ground(o.s,o.x)+up,o.s];
+    const quad=(k,a,b,lo,hi,u0,u1,v1)=>{const n=k.p.length/3;k.p.push(...at(a,lo),...at(b,lo),...at(b,hi),...at(a,hi));k.u.push(u0,0,u1,0,u1,v1,u0,v1);k.q.push(n,n+1,n+2,n,n+2,n+3);};
+    for(const f of list)f.line.forEach((a,i)=>{posts.push(at(a,.55));const b=f.line[i+1];if(!b)return;
+      if(f.banner){const k=(i+(f.side>0?0:2))%PANELS, l=k/PANELS+.002, r=(k+1)/PANELS-.002;quad(signs_,a,b,.1,1.02,f.side>0?l:r,f.side>0?r:l,1);} // reads the right way round from the snow
+      else quad(nets,a,b,.12,1.12,0,9,3);});
+    const mesh=(k,m)=>{if(!k.p.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(k.p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(k.u,2));g.setIndex(k.q);g.computeVertexNormals();const o=new THREE.Mesh(g,m);o.userData.own=true;o.castShadow=o.receiveShadow=true;group.add(o);return o;};
+    mesh(nets,netting());const b=mesh(signs_,banners(title));if(b)b.userData.paint=true;
+    const stick=new THREE.InstancedMesh(pole,dark,posts.length), o=new THREE.Object3D();posts.forEach((p,i)=>{o.position.set(...p);o.scale.y=.8;o.updateMatrix();stick.setMatrixAt(i,o.matrix);});stick.frustumCulled=false;group.add(stick);
+  }
+  /* ---------- people ----------
+     The nearest are real figures that clap, jump and wave (people.js). Everyone else is a stand-in, all of them drawn in one go. */
+  const MOST=100;let folk=null, far=null, tops=null, crowd=[], near=[], picked=0, clock=0;const heat=makeHeat(), pose=newPose(), body={x:0,y:0,z:0,yaw:0,pitch:0,roll:0}, how={}, M=new THREE.Matrix4(), O=new THREE.Object3D(), none=new THREE.Matrix4().makeScale(0,0,0);let doll=null, ball=null, skin=null;
+  function gather(list,course,ground){
+    const R=seeded(4177), tint=new THREE.Color(), face=new THREE.Color();folk||=makePeople({scene,most:MOST});
+    crowd=list.map((p,i)=>{const X=course.centre(p.s)+p.x, to=course.centre(p.face.s)+p.face.x;return {...p,i,X,Y:ground(p.s,p.x)+p.row*.16,yaw:Math.atan2(to-X,p.face.s-p.s),look:{...dress(R),sport:null},hype:0,far:0};});
+    doll||=standIn();ball||=standIn(true);skin||=new THREE.MeshLambertMaterial({vertexColors:true});
+    far=new THREE.InstancedMesh(doll,skin,crowd.length);tops=new THREE.InstancedMesh(ball,skin,crowd.length);far.frustumCulled=tops.frustumCulled=false;
+    crowd.forEach(p=>{stand(p,true);far.setColorAt(p.i,tint.set(p.look.jacket));tops.setColorAt(p.i,tint.set(p.look.helmet||p.look.hat).lerp(face.set(p.look.skin),.35));});group.add(far,tops);near=[];picked=0;
+  }
+  function stand(p,on){if(!on){far.setMatrixAt(p.i,none);tops.setMatrixAt(p.i,none);return;}O.position.set(p.X,p.Y,p.s);O.rotation.set(0,p.yaw,0);O.scale.setScalar(p.look.cm/175);O.updateMatrix();far.setMatrixAt(p.i,O.matrix);tops.setMatrixAt(p.i,O.matrix);}
+  function clear(){if(!group)return;group.removeFromParent();group.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&o.userData.own){o.geometry.dispose();if(o.userData.paint){o.material.map.dispose();o.material.dispose();}}});group=null;crowd=[];near=[];far=null;folk?.hide();heat.rest(0);}
   return {
-    clear, get on(){return !!group;},
-    set(way,course,ground,wide,own){
+    clear, get on(){return !!group;}, get size(){return crowd.length;},
+    // Something happened in front of them. `v` is how good it was, 0 to 1.
+    cheer(v){heat.hit(v);},
+    /* Once a picture. `eye` is the camera, `riders` who they are watching as {s,x}, `room` how many of them this device can draw properly. */
+    draw(dt,{eye,riders=[],room=60}){
+      if(!group||!crowd.length)return;clock+=dt;const h=heat.step(dt);
+      if((picked-=dt)<=0||!near.length){
+        picked=.35;for(const p of crowd)p.far=Math.hypot(p.X-eye.x,p.Y+1-eye.y,p.s-eye.z);
+        const list=crowd.filter(p=>p.far<SEEN).sort((a,b)=>a.far-b.far).slice(0,Math.min(room,MOST)), was=new Set(near), now=new Set(list);let moved=false;
+        for(const p of near)if(!now.has(p)){stand(p,true);moved=true;}for(const p of list)if(!was.has(p)){stand(p,false);moved=true;}
+        near=list;if(moved)far.instanceMatrix.needsUpdate=tops.instanceMatrix.needsUpdate=true;
+      }
+      folk.start();
+      for(const p of near){
+        if(Math.hypot(p.X-eye.x,p.Y+1-eye.y,p.s-eye.z)<1.3)continue; // nobody blocks the view
+        let who=null,best=60;for(const r of riders){const d=Math.hypot(r.s-p.s,r.x-p.x);if(d<best){best=d;who=r;}}
+        const want=Math.max(h,who&&best<26?.35+.5*(1-best/26):0);p.hype+=(want-p.hype)*(1-Math.exp(-dt*(want>p.hype?5:1.4)));
+        how.hype=p.hype;how.way=p.way;how.kind=p.kind;pose.fill(0);POSES.cheer(pose,clock+p.way*40,how);
+        if(who){let a=Math.atan2(who.x-p.x,who.s-p.s)-p.yaw;a=Math.atan2(Math.sin(a),Math.cos(a));p.see=(p.see||0)+(Math.max(-1.15,Math.min(1.15,a))-(p.see||0))*(1-Math.exp(-dt*6));}else p.see=(p.see||0)*Math.exp(-dt*2);
+        pose[LOOK]+=p.see;pose[TWIST]+=p.see*.3;body.x=p.X;body.y=p.Y;body.z=p.s;body.yaw=p.yaw;folk.put(p.look,body,pose);
+      }
+      folk.done();
+    },
+    hide(){folk?.hide();},
+    // How loud they are from here, and on which side: for sound.js.
+    noise(eye,right){
+      if(!crowd.length)return null;let n=0,side=0;for(let i=0;i<crowd.length;i+=3){const p=crowd[i], a=p.X-eye.x, b=p.s-eye.z, d=Math.hypot(a,b);if(d>80)continue;const w=(1-d/80)**2;n+=w;side+=w*(a*right.x+b*right.z)/(d+4);}
+      return {near:Math.min(1,Math.sqrt(n/14)),pan:n?side/n*.8:0,heat:heat.now};
+    },
+    set(way,course,ground,wide,own,event){
       clear();group=new THREE.Group();
       const put=(at,off)=>{const s=at.s-Math.sin(at.way)*off, x=at.x+Math.cos(at.way)*off;return new THREE.Vector3(course.centre(s)+x,ground(s,x),s);};
       const arch=(d,text)=>{
@@ -31,6 +104,7 @@ export function makeContestView({scene}){
           stick.frustumCulled=flag.frustumCulled=false;group.add(stick,flag);
         }
       }
+      if(event){const l=layout(event,way,course);fence(l.fences,course,ground,event.title);gather(l.people,course,ground);heat.rest(.12);}
       scene.add(group);
     }
   };
