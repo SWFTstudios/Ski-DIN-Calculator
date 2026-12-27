@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0b0e0f"><link rel="icon" type="image/png" sizes="96x96" href="favicon.png"><link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Barlow+Condensed:ital,wght@1,800&family=Caveat+Brush&display=swap">
-<link rel="stylesheet" href="bar.css"><script src="bar.js"></script><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="look.css"><link rel="stylesheet" href="library.css">
+<link rel="stylesheet" href="bar.css"><script src="bar.js"></script><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="look.css"><link rel="stylesheet" href="teach.css"><link rel="stylesheet" href="library.css">
 </head><body><app-bar></app-bar>
 <main>
   <header><h1>Motion library</h1><p>Every clip is the game’s own rider doing the move live, so what you see here is what the game does. Open one to walk all the way round it.</p></header>
@@ -33,7 +33,8 @@
 </main>
 <dialog id="viewer" aria-labelledby="moveName">
   <canvas id="stage" tabindex="0" aria-label="The rider in 3D. Drag to walk round, pinch or scroll to come closer."></canvas>
-  <header><div><h2 id="moveName"></h2><p id="moveNote"></p><a id="moveReal" target="_blank" rel="noopener" hidden>Watch a real rider<span id="moveBy"></span></a></div><button id="close" class="round" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></header>
+  <header><div><h2 id="moveName"></h2><p id="moveNote"></p><a id="moveLearn" hidden>Learn this trick</a><a id="moveReal" target="_blank" rel="noopener" hidden>Watch a real rider<span id="moveBy"></span></a></div><button id="close" class="round" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></header>
+  <div id="eye" class="eyeAim" aria-hidden="true" hidden><i></i><b></b></div>
   <dl id="readout"></dl>
   <div class="deck">
     <div class="line">
@@ -44,11 +45,11 @@
     </div>
     <div class="line sets">
       <div class="set" role="group" aria-label="Speed" id="speeds"><button data-speed="1" aria-pressed="true">1×</button><button data-speed="0.5" aria-pressed="false">½</button><button data-speed="0.25" aria-pressed="false">¼</button><button data-speed="0.1" aria-pressed="false">⅒</button></div>
-      <div class="set" role="group" aria-label="What to show" id="skins"><button data-skin="dressed" aria-pressed="true">Dressed</button><button data-skin="body" aria-pressed="false">Body</button><button data-skin="joints" aria-pressed="false">Joints</button></div>
+      <div class="set" role="group" aria-label="What to show" id="skins"><button data-skin="dressed" aria-pressed="true">Dressed</button><button data-skin="body" aria-pressed="false">Body</button><button data-skin="joints" aria-pressed="false">Joints</button><button data-skin="goggles" aria-pressed="false">Goggles</button></div>
       <button id="spin" class="solo" aria-pressed="true">Spin</button>
       <div class="set hop"><button id="before">Previous</button><button id="after">Next move</button></div>
     </div>
   </div>
 </dialog>
-<script type="module" src="library.js"></script>
+<script src="tricks.js"></script><script type="module" src="library.js"></script>
 </body></html>
