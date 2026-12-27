@@ -10,7 +10,6 @@ const noise=(x,y,k)=>{const i=Math.floor(x), j=Math.floor(y), u=ease(x-i), v=eas
 const steps=(first,every,n)=>Array.from({length:n},(_,k)=>first+k*every);
 const track=(id,title,level,from,x)=>({id,title,level,kind:'piste',from,x});
 const edge=x=>150*ease((Math.abs(x)-860)/300); // the walls at the two sides of every made-up mountain
-const lifts=(last,up,down)=>[[up,'gondola',last+690,-330,300,-330],[down,'chair_lift',last-770,-900,1700,-860]];
 const curl=(sway,waves)=>({sway,waves});
 
 /* ---------- the volcano ---------- */
@@ -19,7 +18,7 @@ const cinder={lips:steps(560,700,6),long:4960,cone:.33,woods:.25,grade:[14,16,22
   finale:{id:'cinfurnace',title:'The Furnace',level:'black',kind:'piste'},
   wall:(s,x)=>-30+120*Math.abs(2*noise(s/420,x/150,11)-1)**.8+22*(noise(s/90,x/80,12)-.5)+edge(x), // sharp ridges of old lava
   dish:(t,s,d)=>t===2?9*Math.min(1.6,(d/30)**2)*ease((s-330)/120)*(1-ease((s-3800)/120)):0, // the throat is a gully with walls to ride up
-  lifts:lifts(4060,'Cinder Gondola','Ember Chair'),
+  lifts:[['Cinder Gondola','gondola',4710,-180,125,-120],['Ember Chair','chair_lift',3290,-940,1660,-960]],
   plan({lips,tracks,across,place,kick,rail,pad,pane,scatter,sights,blocks,pads}){
     const vent=(t,k,d,off,up=15)=>pad(t,k,d,off,{kind:'vent',r:3.4,up,tall:11}), rock={colour:'#2a2733',glass:true,w:.62};
     // Eruption: every flat between two jumps has holes that blow.
@@ -49,7 +48,7 @@ const tilt={lips:steps(620,600,7),long:5120,cone:.1,woods:0,grade:[14.5,14,205,6
   finale:{id:'tiltdrain',title:'The Drain',level:'black',kind:'piste'},
   wall:(s,x)=>-6+16*noise(s/300,x/200,21)+edge(x)*1.4, // a table: nearly flat from side to side, with a high rim
   dish:(t,s,d)=>t===1||t===2?7*Math.min(1.5,(d/30)**2)*ease((s-300)/100)*(1-ease((s-4000)/140)):0, // the orbits are banked lanes
-  lifts:lifts(4220,'Coin Slot Gondola','Extra Ball Chair'),
+  lifts:[['Coin Slot Gondola','gondola',4840,200,155,50],['Extra Ball Chair','chair_lift',3410,-840,1700,-840]],
   plan({lips,place,kick,rail,pad,pane,scatter,sights,blocks}){
     const bump=(t,k,d,off,i=0)=>pad(t,k,d,off,{kind:'bumper',r:3.3,up:9.5,high:2.6,colour:['#ff2bd6','#19e3ff','#ffe14d'][i%3]}), wire={wire:true,w:.7}, down=(t,k,d,n,name='Drop target')=>{for(let i=0;i<n;i++)pane(t,k,d,(i-(n-1)/2)*5.4,{kind:'target',w:4.6,h:3.4,name,pay:100,colour:['#ff2bd6','#ffe14d','#19e3ff','#4dff88','#ff5a3c'][i%5]});};
     const nest=(t,k,d,wide=10)=>{for(const [i,[a,b]] of [[0,0],[26,-wide],[26,wide],[54,0]].entries())bump(t,k,d+a,b,i);};
@@ -78,7 +77,7 @@ const moon={lips:steps(700,1000,5),long:5600,cone:.14,woods:0,hold:430,grade:[12
   finale:{id:'moonsea',title:'Silent Sea',level:'black',kind:'piste'},
   wall:(s,x)=>-14+50*noise(s/380,x/260,35)+9*(noise(s/90,x/90,36)-.5)+edge(x),
   dents:(s,x)=>s<240||s>4950?0:crater(s,x),
-  lifts:lifts(4700,'Shuttle Gondola','Crater Chair'),
+  lifts:[['Shuttle Gondola','gondola',5350,-280,132,-150],['Crater Chair','chair_lift',3970,-840,1760,-840]],
   plan({lips,across,tracks,place,kick,rail,pad,pane,scatter,sights,blocks}){
     const jet=(t,k,d,off,up=9)=>pad(t,k,d,off,{kind:'jet',r:3.2,up,tall:16,name:'Air jet'}), white={colour:'#eef2f8',w:.8};
     // Orbit: medium kickers that go for a quarter of a kilometre.
@@ -101,7 +100,7 @@ const sugar={lips:steps(600,620,7),long:5224,cone:.2,woods:0,grade:[14.5,14.5,21
   tracks:[track('sugrush','Jelly Drop','double',0,[0,-50,30,-60,30,-30,0]),track('sugcane','Candy Cane Lane','black',80,[220,380,460,420,330,210,50]),track('sugpop','Popping Candy','black',-80,[-220,-400,-520,-470,-350,-200,-50]),track('sugmilk','Milk Run','green',150,[430,620,720,690,590,480,310])],
   finale:{id:'sugjar',title:'The Cookie Jar',level:'black',kind:'piste'},
   wall:(s,x)=>-26+92*Math.sin(Math.PI*noise(s/330,x/210,41))**1.4*noise(s/520,x/420,42)*1.5+edge(x), // round scoops
-  lifts:lifts(4320,'Gumball Gondola','Lollipop Chair'),
+  lifts:[['Gumball Gondola','gondola',4990,-160,125,-150],['Lollipop Chair','chair_lift',3550,-840,1700,-860]],
   plan({lips,place,kick,rail,pad,pane,scatter,sights,blocks}){
     const jelly=(t,k,d,off,l,w=15,up=11,i=0)=>pad(t,k,d,off,{kind:'jelly',l,w,up,high:.7,colour:['#ff3d7f','#ffa31a','#5fd14b','#9a5cff','#ff5a3c'][i%5]}), wafer=(t,k,d,off,n=3)=>{for(let i=0;i<n;i++)pane(t,k,d+i*9,off,{kind:'wafer',w:9,h:6,name:'Wafer wall',colour:'#e8b877'});};
     const cane={cane:'#e02235',colour:'#fffaf5',w:.62}, mint={cane:'#25a06a',colour:'#fffaf5',w:.62}, lace={colour:'#d41f3f',w:.5};
