@@ -5,7 +5,7 @@ the rock in `public/rocks.js`. Checks: `test/chop.test.mjs`.
 
 Hold the stick a little back on ground steeper than about 28° and the feet chop from side to side straight down the line. Nothing steers you.
 
-The numbers are from 18 clips of real riders, read by eye from time-stamped stills. Angles are good to about 20°.
+The numbers are from 19 clips of real riders, read by eye from time-stamped stills. Angles are good to about 20°.
 
 | | Skis | Snowboard |
 |---|---|---|
