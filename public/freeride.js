@@ -1780,7 +1780,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   if(board&&across>.05&&!air){const k=across*clamp((p.v-4)/6,0,1);pose.crouch+=.16*k;pose.arms+=.25*k;pose.flare=Math.max(pose.flare||0,.5*k);}
   /* Laid right over in a turn, you sink low and one hand trails on the snow. */
   if(!air&&!rail&&!p.pipe&&!sticks&&!p.tumble){
-    const k=ease_((Math.abs(p.edge)-.86)/.12)*clamp((p.v-5)/4,0,1)*(1-across)*(1-clamp(Math.abs(p.press)*3,0,1))*(1-p.crouch);
+    const k=ease_((Math.abs(p.edge)-.86)/.12)*clamp((p.v-5)/4,0,1)*(1-across)*(1-clamp(Math.abs(p.press)*3,0,1))*(1-p.crouch)*(board?1:clamp(Math.cos(p.yaw)*2,0,1)); // on skis not in switch, where you look back over that shoulder
     if(k>.001){const low=(p.edge>0)===board?1:0, hand=board?p.edge*side<0?HAND_DOWN.toe:HAND_DOWN.heel:HAND_DOWN.ski;pose.drag=[0,1].map(i=>i===low?{...hand,w:k}:null);pose.crouch+=(board?.2:.34)*k;}
   }
   if(!air&&course){
