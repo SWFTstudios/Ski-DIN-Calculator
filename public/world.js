@@ -40,7 +40,8 @@ import {makeWet,makeBreath} from './wet.js';
 import {CHOICES,PLAIN,STEPS,guess,makeTuner,pixels,roof} from './graphics.js';
 import {RICH,makeSolid} from './rich.js';
 import {drawLamps,makePlace,litBy} from './lighting.js';
-import {airAt,clean as cleanAir} from './weather.js';
+import {airAt,skyFor,clean as cleanAir} from './weather.js';
+import {makeBeams} from './beams.js';
 import {FLAKES,makeSnowfall} from './snowfall.js';
 import {DEEP,makeClouds,makeTrench} from './powder.js';
 import {makePrints} from './prints.js';
@@ -55,7 +56,7 @@ import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo,
 const CLEAR = { time: 'own', sky: 'blue' }, SLOPE = .2, LOOP = 144, mod = (a, n) => ((a % n) + n) % n;
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned, graphics = 'auto', weather: weatherNow, arriving, cheer }) {
+export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned, graphics = 'auto', weather: weatherNow, helmetLamp, arriving, cheer }) {
   const device = { phone: /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, memory: navigator.deviceMemory, cores: navigator.hardwareConcurrency };
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: device.phone ? 'low-power' : 'high-performance' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .15, 900);
   const ACTIONCAM=globalThis.ACTIONCAM, actionLens=makeActionLens(gl), actionMem=memory(), selfMem={}, cellMem={};
@@ -104,16 +105,18 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         const lip = new THREE.Mesh(new THREE.BoxGeometry(.07, .05, len), blue), [x, y] = pipeAt(top); lip.position.set(s * x, y, 14); g.add(new THREE.Mesh(tinted(p, .8), powder), lip); } }
     if (m.k) g.scale.set(Math.sqrt(m.k), m.k, m.k); hill.add(g); return g;
   }
+  const beams = makeBeams(scene); let lampOn = helmetLamp !== false;
   /* The weather and time of day you picked, or the ones a take was recorded in. Lessons are always given on a clear day. */
-  let air = cleanAir(weatherNow), reelAir = null, now_ = null, building = false; const sked = () => solo || building ? CLEAR : reelAir || air, darkness = (a, c) => a.time === 'own' ? !!c.decor.night : a.time === 'night';
+  let air = cleanAir(weatherNow), reelAir = null, now_ = null, building = false; const sked = () => solo || building ? CLEAR : reelAir || air, darkness = (a, c) => { const dark = a.time === 'own' ? !!c.decor.night : a.time === 'night'; return dark && skyFor(a.sky, true) === 'mist' && !c.city && !c.open ? 'mist' : dark; };
   const scenery = c => { RICH.leafless = shareOf(mountainOf(where) || ALSO[rootOf(where)]); const dark = darkness(sked(), c), m = c.open ? makeRoam(c, dark) : makeMountain(c, dark); m.dark = dark; return m; }; let mountain = scenery(course); scene.add(mountain.group); cam.far = Math.max(900, mountain.see); // a made-up giant shows from further away
 
   /* snow spray and soft shadows */
   const PN = 1600, pp = new Float32Array(PN * 3).fill(-99), pv = Array.from({ length: PN }, () => [0, 0, 0, 0]), pgm = new THREE.BufferGeometry(); pgm.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const puff = new THREE.Points(pgm, new THREE.PointsMaterial({ map: flake(), color: '#ffffff', size: .3, transparent: true, opacity: .62, depthWrite: false }));
+  const snowClose = { value: 0 }; // 1 in a film: there, snow thrown at the lens is allowed to cover it
   // Snow in the air is a few soft puffs among a lot of fine grains. Each one has its own size and thins out as it falls, and near the camera, so it never hides you.
   const pk = new Float32Array(PN * 3); pgm.setAttribute('grain', new THREE.BufferAttribute(pk, 3));
-  puff.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 grain;varying float vThin;varying float vShade;').replace('gl_PointSize = size;', 'gl_PointSize = size*grain.x;vThin=grain.y*smoothstep(.6,2.8,-mvPosition.z);vShade=grain.z;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;varying float vShade;').replace('#include <map_particle_fragment>', '#include <map_particle_fragment>\ndiffuseColor.a*=vThin;diffuseColor.rgb*=mix(vec3(.72,.8,.93),vec3(1.),vShade);'); };
+  puff.material.onBeforeCompile = s => { s.uniforms.close = snowClose; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 grain;uniform float close;varying float vBig;varying float vSeed;varying float vThin;varying float vShade;').replace('gl_PointSize = size;', 'gl_PointSize = size*grain.x;vThin=grain.y*smoothstep(mix(.6,.08,close),mix(2.8,.5,close),-mvPosition.z);vShade=grain.z;').replace('#include <logdepthbuf_vertex>', 'vBig=close*smoothstep(9.,50.,gl_PointSize);vSeed=fract(grain.z*91.7+grain.x*37.3);\n#include <logdepthbuf_vertex>');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;varying float vShade;varying float vBig;varying float vSeed;\nfloat hash_(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}\nfloat lump_(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash_(i),hash_(i+vec2(1.,0.)),f.x),mix(hash_(i+vec2(0.,1.)),hash_(i+1.),f.x),f.y);}').replace('#include <map_particle_fragment>', '#include <map_particle_fragment>\ndiffuseColor.a*=vThin;if(vBig>.01){vec2 q_=gl_PointCoord+vSeed*50.;float c_=lump_(q_*5.)*.55+lump_(q_*13.)*.3+lump_(q_*31.)*.15;diffuseColor.a*=mix(1.,.8*smoothstep(.36,.66,c_)+.5*step(.93,hash_(floor(q_*46.))),vBig);}diffuseColor.rgb*=mix(vec3(.72,.8,.93),vec3(1.),vShade);'); };
   puff.frustumCulled = false; scene.add(puff); let pi = 0;
   // The soft dot is worked out here, not painted on a canvas: iPhone browsers add faint colour noise to canvases, which showed up as rainbow speckles.
   function flake() { const n = 32, d = new Uint8Array(n * n * 4).fill(255); for (let i = 0; i < n * n; i++) { const r = Math.hypot(i % n - 15.5, Math.floor(i / n) - 15.5) / 16; d[i * 4 + 3] = 255 * Math.max(0, r < .35 ? 1 - r / .35 * .31 : .69 * (1 - (r - .35) / .65)); }
@@ -197,12 +200,12 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const ride = mode === 'ride', a = ride ? sked() : CLEAR, hall = ride && !!mountain.hall, on = ride && mountain.night, key = [a.time, a.sky, on, hall, ride, mountain.see, where].join();
     if (key === aired && a.sky !== 'change') return; const fresh = key !== aired; aired = key; night = on;
     // Daylight on a floodlit trail that nobody has asked to be anything else is still its own night.
-    const o = now_ = airAt({ time: on ? 'night' : a.time === 'own' || a.time === 'night' ? ride && course.decor.time || 'day' : a.time, sky: hall ? 'blue' : a.sky }, wallClock(), ride ? mountain.see : 620);
+    const o = now_ = airAt({ time: on ? 'night' : a.time === 'own' || a.time === 'night' ? ride && course.decor.time || 'day' : a.time, sky: hall ? 'blue' : skyFor(a.sky, mountain.mist) }, wallClock(), ride ? mountain.see : 620);
     if (fresh) SUN.set(...o.sun).normalize();
     if (fresh) lay(ride ? course : null);
     scene.userData.night = !!on || o.cover > .5; light.air(o, hall, o.see); if (ride) far.look(hall ? null : vistaOf(rootOf(where), mountainOf(where))); far.air(o, on, ride && mountain.north, ride && !on); far.visible = !hall;
     // Powder, spray and tracks are not lit by the lamps, so they get the light of the hour here.
-    const k = on ? [.874, .894, .933] : o.time === 'evening' ? [1, .86, .80] : o.time === 'morning' ? [1, .96, .92] : [1, 1, 1], put = (c, v) => c.setRGB(...v, THREE.SRGBColorSpace);
+    const k = o.mist ? [.93, .95, .97] : on ? [.874, .894, .933] : o.time === 'evening' ? [1, .86, .80] : o.time === 'morning' ? [1, .96, .92] : [1, 1, 1], put = (c, v) => c.setRGB(...v, THREE.SRGBColorSpace);
     put(puff.material.color, k); put(track.material.color, on ? [.667, .706, .792] : k); holes.material.color.set(on ? '#3c465e' : '#7688a8'); clouds.colour(on ? '#aeb8cc' : put(hue, k));
   }
   // The mountain is only built again when it goes from day to night or back: the floodlights and the light on the snow are part of it.
@@ -783,6 +786,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(mode==='ride'&&me&&!split.on){const b=breathe(f||running?dt:0,P,me,!firstView());if(lensWet)lensWet.breath=b;}
 
     sky(); snowing(cam, cut ? 0 : real); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead)); shine();
+    snowClose.value = mode === 'ride' && f && !firstView() ? 1 : 0; beams.follow(me, cam, night && lampOn && mode === 'ride' && !(P.lost & 16) ? 1 : 0, mode === 'ride' && f ? f.film?.lamp ?? 0 : 0, firstView());
     solid.follow(mountain.group, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].firs : 0); wild.follow(course, mountain.ground, mountain.tint, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].grass[0] : 0, STEPS[step].grass[1], clock); RICH.fine.value = STEPS[step].rich ? 1 : 0;
     { const d = me && mode === 'ride' && !firstView() ? me.root.position.distanceTo(cam.position) - .6 : 0; RICH.clear.value = d > 1 && d < 14 ? d : 0; }
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
@@ -1024,6 +1028,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     hall:()=>!!mountain.hall,
     alone(on){if(!on)P.taught=undefined;if(solo!==!!on){solo=!!on;settle();}},
     // {time, sky} from weather.js. Gives back what is picked and what it is like right now.
+    // The lamp on your helmet, which comes on at night.
+    lamp(on){lampOn=!!on;if(!running&&me)once();},
     weather(o){if(o){air=cleanAir({...air,...o});settle();}return {...air,now:now_};},
     split, tellSeat(i,away){return pack(split.stats(i),course,wall(),away);},
     /* Ghosts. `ghosts.js` calls these. `ghosts(list)` says which lines to show, `ghostLine` makes a take into a file to share,
