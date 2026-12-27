@@ -23,7 +23,7 @@ test('The camera on the snow waits just below your slash',()=>{
     const {c,take,crew}=ride('rukavuosseli',170,[[0,{gas:0}],[4,{gas:-1}],[5,{gas:.4}]],8,{board}), all=crew.tricks.slashes;
     const q=all.find(q=>q.off>3.5);assert.ok(q.off>3.9&&q.off<4.6&&q.best>=q.off&&q.best<=q.land);
     const s=crew.shot('angle',q.best,{angle:{id:'burst'}}), at=crew.shot('angle',q.best-.5,{angle:{id:'burst'}});
-    assert.deepEqual(s.post,at.post);assert.ok(Math.hypot(...s.eye.map((v,i)=>v-s.at[i]))<7,'too far away for the snow to reach');
+    const later=crew.shot('angle',q.best+.5,{angle:{id:'burst'}});assert.deepEqual(s.post,at.post);assert.deepEqual(s.post,later.post,'gone before the snow lands');assert.ok(Math.hypot(...s.eye.map((v,i)=>v-s.at[i]))<7,'too far away for the snow to reach');
   }
 });
 test('Floodlit is a whole edit: short shots, one in red, and the slash seen from the snow',()=>{
