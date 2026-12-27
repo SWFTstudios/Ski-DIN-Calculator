@@ -162,11 +162,11 @@ const EDIT={
     buddy:['Follow cam','A real filmer rides down with you'], tape:['VHS session','Old tape, old TV, every trick'], skate:['Fisheye','Close and low, like a skate video'],
     hype:['Hype edit','Fast, slow, flash'], movie:['Ski movie','Every trick on real film'], shift:['Night shift','Night vision, all sneaky'],
     park:['Park session','Each trick once, then slow with a freeze'], powder:['Backcountry','Big views, deep snow'], street:['Street part','City colors, low and close'],
-    moment:['Best trick','One trick, three angles'], raw:['Raw run','The whole line, no cuts']
+    flood:['Floodlit','Dark, close and fast, with snow on the lens'], moment:['Best trick','One trick, three angles'], raw:['Raw run','The whole line, no cuts']
   },
   mix(e,name,tricks,length,real){
     const all=()=>tricks.length?EDIT.montage(tricks,length):[{from:0,to:length,rate:1,cam:'side',look:[0,0]}], put=o=>Object.assign(e,{grade:'natural',soft:false,stamp:false},o);
-    delete e.fx;delete e.fxAmount;
+    delete e.fx;delete e.fxAmount;delete e.lamp;
     if(name==='buddy'){e.clips=[{from:Math.max(0,(tricks[0]?.off??3)-3),to:Math.min(length,(tricks.at(-1)?.land??length)+2.5),rate:1,cam:real?'follow':'side',look:[0,0],...(real?{filmer:{who:'buddy'}}:{})}];put({grade:'film',stamp:true});}
     else if(name==='tape'){e.clips=all();put({fx:'vhs',shape:'tape'});for(const c of e.clips)(c.hits||=[]).push({t:c.from+.001,kind:'glitch'});EDIT.strike(e,'jolt',tricks,'land');}
     else if(name==='skate'){e.clips=all().map(c=>({...c,cam:'side',size:1}));put({fx:'fisheye'});EDIT.strike(e,'rumble',tricks,'land');}
@@ -189,6 +189,22 @@ const EDIT={
         return [{from,to:Math.min(length,t.land+.9),rate:1,cam:'angle',look:[0,0],size:0,angle:{id:first}},again];
       });
       put({fx:name==='park'?'sun':'city',shape:name==='park'?'wide':'tall'});
+    }
+    else if(name==='flood'){
+      /* Short shots, low and close, never two alike in a row. Every trick gets one, now and then slowly. Between them the riding itself: turns,
+         slashes, the way in. Snow on the glass or a whip hides most of the cuts, and one shot is all in red. */
+      const cuts=[], add=(a,b,id,more)=>{a=Math.max(0,a);b=Math.min(length,b);if(b-a>=.3)cuts.push({from:a,to:b,rate:1,cam:'angle',look:[0,0],size:0,angle:{id},...more});};
+      const list=[...tricks].sort((a,b)=>b.land-b.off-a.land+a.off).slice(0,11).sort((a,b)=>a.off-b.off), ways=['against','glued','burst','ahead'];let at=0, n=0;
+      const plain=(from,to)=>{const room=to-from;if(room<.7)return;const m=Math.min(3,Math.max(1,Math.round(room/2.6)));for(let i=0;i<m;i++){const mid=from+room*(i+.5)/m, long=Math.min(1.5,room/m)/2;add(mid-long,mid+long,ways[n++%4]);}};
+      const ride=(from,to)=>{for(const q of tricks.slashes||[])if(q.best>from+.5&&q.best<to-.3){plain(from,q.best-.9);add(Math.max(from,q.best-.9),Math.min(to,q.best+.6),'burst');from=Math.min(to,q.best+.6);}plain(from,to);};
+      list.forEach((t,i)=>{
+        const a=Math.max(at,t.off-(t.rail?.35:.55)), b=Math.min(t.land+.75,(list[i+1]?.off??1e9)-.1);ride(at,a);
+        const slow=i%4===2;add(a,b,t.rail?(i%2?'against':'steel'):['against','glued','ahead'][i%3],slow?{ramp:[[t.off+.05,1],[t.off+.2,.42],[t.land-.2,.42],[t.land,1]]}:{});at=b;
+      });
+      ride(at,length);if(!cuts.length)add(0,length,'glued');
+      e.clips=cuts.slice(0,30);put({fx:'flood',shape:'tall'});e.lamp=true;
+      e.clips.forEach((c,i)=>{if(i===e.clips.length-1)return;const kind=c.angle.id==='burst'||i%3===1?'snow':i%3===2?'whip':null;if(kind)(c.hits||=[]).push({t:c.to-Math.min(.16,(c.to-c.from)/3),kind});});
+      const red=e.clips[Math.min(e.clips.length-1,Math.floor(e.clips.length*.4))];if(e.clips.length>3)red.fx='red';
     }
     else if(name==='powder'){
       // The biggest three, and in between the mountain: long views and turns, no shot much longer than four seconds.
@@ -259,7 +275,8 @@ function makeStudio(app){
 
   /* The world asks for one picture: which moment of the ride, from where, and how much time has passed since the last. */
   // Clips and photos the studio makes for you start with film color and a blurred background, unless you picked something else.
-  const film=pro=>({grade:edit.grade||(pro?'film':'natural'),soft:edit.soft??!!pro});
+  const film=pro=>({grade:edit.grade||(pro?'film':'natural'),soft:edit.soft??!!pro,lamp:edit.lamp?1:0}), looking=()=>LOOKS.of(edit,edit.clips[here().i]);
+  let oneClip=false; // looks go on every clip, or only on the one you are at
   const framed=(c,src)=>c.cam==='self'&&c.self?{...SELFIE.at(c.self,src),cam:c.self.cam,track:c.self.track,horizon:c.self.horizon,steady:c.self.steady}:null;
   const ringing=(c,src)=>c.cam==='cell'&&c.cell?{...c.cell,pace:c.rate?EDIT.pace(c,src):1}:null;
   function step(real){
@@ -310,14 +327,14 @@ function makeStudio(app){
       g.fillText(edit.title,w/2,h*.3);g.globalAlpha=1;
     }
     g.shadowColor='transparent';
-    LOOKS.words(g,w,h,edit.fx,t,new Date(take.at||Date.now()));
+    LOOKS.words(g,w,h,looking(),t,new Date(take.at||Date.now()));
   }
   /* The look and the hits go on last, over the picture and the words together. Gives back the finished picture, or nothing if there is
      nothing to do (or this device can't), and then the plain picture stays. */
   const finish=makeLooks($('stFinal'));
   function finished(image,words,w,h,still){
-    const push=still?null:LOOKS.push(EDIT.going(edit,t));if(!LOOKS.has(edit)&&!push?.on)return null;
-    return finish.draw(image,words,w,h,{look:edit.fx,amount:edit.fxAmount??1,time:still?1.3:t,push})?finish.canvas:null;
+    const push=still?null:LOOKS.push(EDIT.going(edit,t));if(looking()==='none'&&!push?.on)return null;
+    return finish.draw(image,words,w,h,{look:looking(),amount:edit.fxAmount??1,time:still?1.3:t,push})?finish.canvas:null;
   }
   function drawn(){
     if(busy||pose)return;
@@ -443,6 +460,8 @@ function makeStudio(app){
       else if(d.aim)change(()=>{c.look=[0,0];});
       else if(d.all)change(()=>EDIT.match(edit,i));
       else if(d.framing)change(()=>{c.size=+d.framing;});
+      else if(d.puton){oneClip=d.puton==='one';options();}
+      else if(d.cameralamp)change(()=>{edit.lamp=d.cameralamp==='on'||undefined;});
       else if(d.background)change(()=>{edit.soft=d.background==='soft';});
       else if(d.setup)setup(c);
       else if(d.speed)change(()=>{const a=here();c.rate=+d.speed;t=a.start+EDIT.time(c,a.src);});
@@ -467,7 +486,7 @@ function makeStudio(app){
     t=0;cut=true;play();
   }
   // One look at a time: a colour, or a whole camera.
-  const face=k=>change(()=>{if(k!=='none'&&LOOKS.LIST.some(([n])=>n===k)){edit.fx=k;edit.grade='natural';}else{delete edit.fx;edit.grade=k==='none'?'natural':k;}});
+  const face=k=>change(()=>{const c=edit.clips[here().i];if(oneClip){if(k!=='none'&&LOOKS.LIST.some(([n])=>n===k))c.fx=k;else delete c.fx;return;}for(const c of edit.clips)delete c.fx;if(k!=='none'&&LOOKS.LIST.some(([n])=>n===k)){edit.fx=k;edit.grade='natural';}else{delete edit.fx;edit.grade=k==='none'?'natural':k;}});
   // Drop a hit where the playhead is, and show what it does.
   function hit(kind){const at=t;stop();lastHit=kind;let ok=false;change(()=>ok=EDIT.hit(edit,at,kind),`There is a ${LOOKS.HITS[kind].name.toLowerCase()} here already.`);if(!ok)return;taste(at-.4,LOOKS.HITS[kind].secs+.7);setTimeout(()=>{if(take&&!playing&&!busy)go(at+.001);},LOOKS.HITS[kind].secs*1000+800);}
   const under=()=>EDIT.hits(edit).findLast(h=>t>=h.at-.03&&t<h.at+LOOKS.HITS[h.kind].secs);
@@ -533,7 +552,7 @@ function makeStudio(app){
   function pair(){const p=app.phones?.();if(!p?.scan)return;stop();app.sheet('<h2>Edit with your phone</h2><p class="soft">Swipe through the film, cut it and drop effects from the couch.</p><div id="stScan"></div><div class="row"><button data-shut class="main">Close</button></div>',()=>p.hidden());p.scan($('stScan'));}
   const tellPhone=()=>{
     if(!edit)return {};let at=0;const cuts=edit.clips.slice(0,80).map(c=>{const x=at;at+=EDIT.span(c);return +x.toFixed(2);}), d=x=>+x.toFixed(1);
-    return {t:playing?Math.round(t):d(t),total:d(total()),playing,cuts,hits:EDIT.hits(edit).slice(0,80).map(h=>d(h.at)),look:LOOKS.has(edit)?edit.fx:edit.grade||'natural',undo:!!undo.length,redo:!!redo.length,wait:!!busy,lit:under()?.kind||''};
+    return {t:playing?Math.round(t):d(t),total:d(total()),playing,cuts,hits:EDIT.hits(edit).slice(0,80).map(h=>d(h.at)),look:looking()!=='none'?looking():edit.grade||'natural',undo:!!undo.length,redo:!!redo.length,wait:!!busy,lit:under()?.kind||''};
   };
   const PHONE_MAY=['play','split','start','end','copy','remove','undo','redo','prev','next','unhit','left','right'];
   function phoned(d){
@@ -584,7 +603,7 @@ function makeStudio(app){
     const finishIn=(c,look,hits=[])=>finish.draw(c,null,w,h,{look,time:1.3,push:LOOKS.push(hits)})?finish.canvas:c;
     let base=null;
     facing=[()=>{base=snap({});put(['natural'],base);},...['vhs','fisheye','super8','night','pixel'].map(k=>()=>put([k,{vhs:'tape',fisheye:'skate',super8:'movie',night:'shift'}[k]],finishIn(base,k))),
-      ()=>{const c=snap({},'film');put(['film'],c);put(['hype'],finishIn(c,'none',[['whip',.1]]));},()=>put(['dusk'],snap({},'dusk')),()=>put(['mono'],snap({},'mono')),...[['sun','park'],['shade','powder'],['storm'],['city','street']].map(p=>()=>put(p,finishIn(base,p[0]))),
+      ()=>{const c=snap({},'film');put(['film'],c);put(['hype'],finishIn(c,'none',[['whip',.1]]));},()=>put(['dusk'],snap({},'dusk')),()=>put(['mono'],snap({},'mono')),...[['sun','park'],['shade','powder'],['storm'],['city','street'],['flood'],['red'],['deep'],['sodium'],['sunset']].map(p=>()=>put(p,finishIn(base,p[0]))),
       ()=>put(['moment'],snap({cam:'knuckle',size:0},'film')),()=>put(['raw'],snap({cam:'mid',size:0,src:Math.max(0,(best?.off??src)-.5)})),
       ()=>put(['buddy'],snap(W().filming?{cam:'follow',size:0,filmer:FILMER.tidy({who:'buddy'}),src:Math.max(0,(best?.off??src)-.6)}:{size:0},'film'))];
     // And a picture of every shot, for its card on the storyboard.
@@ -625,13 +644,14 @@ function makeStudio(app){
     const i=here().i, c=edit.clips[i], fresh=shown!==i, kept={};shown=i;
     const aimed=c.look[0]||c.look[1], more=`${aimed?'<button data-aim="1">Reset aim</button>':''}${edit.clips.length>1?'<button data-all="1">Use on all clips</button>':''}`;
     root.querySelectorAll('.tray [data-keep]').forEach(r=>{kept[r.dataset.keep]=r.scrollLeft;});
-    const trick=$('stTrick')?.value||0, now=LOOKS.has(edit)?edit.fx:edit.grade||'natural', crew=EDIT.CREW.includes(c.cam)||c.cam==='angle';
+    const trick=$('stTrick')?.value||0, now=looking()!=='none'?looking():edit.grade||'natural', crew=EDIT.CREW.includes(c.cam)||c.cam==='angle';
     $('stLib').innerHTML=`<section data-tab="tricks">${app.film?`<h3>${take.parts?'Your film':'Make it a film'}</h3><div class="stChips">${take.parts?`<button data-do="board">Storyboard</button>${c.slate?'<button data-do="ride" class="to360">Ride this shot</button>':''}`:'<button data-do="begin">Start a film with this run</button>'}</div>`:''}<h3 ${app.film?'class="next"':''}>One-tap edits</h3><div class="cards" data-keep="mixes">${Object.entries(EDIT.MIXES).map(([k,[n]])=>card('data-mix',k,n)).join('')}</div>
         <h3 class="next">One trick</h3><div class="stChips" data-keep="trick"><select id="stTrick" aria-label="Trick to film" ${tricks.length?'':'disabled'}>${tricks.map((k,i)=>`<option value="${i}">${app.esc(k.name)} · ${clock(k.off)}</option>`).join('')||'<option>No jumps or rails on this line</option>'}</select>
         ${tricks.length?'<button data-do="clip">Make a clip</button><button data-do="shoot">Photos</button>':''}<button data-do="study" id="stStudy">Analyze</button></div>
         <button data-do="learn" class="stLearn">${ICON.learn}<span><b>Learn it with the coach</b><small>Your ride, step by step: eyes, shoulders, legs, feet</small></span></button></section>
       <section data-tab="look"><h3>Looks</h3><div class="cards" data-keep="looks">${[...EDIT.GRADES,...LOOKS.LIST.slice(1)].map(([k,n])=>card('data-face',k,n,k===now)).join('')}</div>
-        ${LOOKS.has(edit)?`<label class="slide"><span>Strength</span><input type="range" id="stAmount" min="20" max="100" value="${Math.round((edit.fxAmount??1)*100)}"><output>${Math.round((edit.fxAmount??1)*100)}%</output></label>`:pick('Background',[['sharp','Sharp'],['soft','Blurred']],edit.soft?'soft':'sharp')}</section>
+        ${pick('puton',[['all','The whole film'],['one','Only this clip']],oneClip?'one':'all','Goes on')}${pick('cameralamp',[['off','Off'],['on','On']],edit.lamp?'on':'off','Lamp on the camera')}
+        ${looking()!=='none'?`<label class="slide"><span>Strength</span><input type="range" id="stAmount" min="20" max="100" value="${Math.round((edit.fxAmount??1)*100)}"><output>${Math.round((edit.fxAmount??1)*100)}%</output></label>`:pick('Background',[['sharp','Sharp'],['soft','Blurred']],edit.soft?'soft':'sharp')}</section>
       <section data-tab="fx"><h3>Effects</h3><div class="stChips hitters" data-keep="hitters">${Object.entries(LOOKS.HITS).map(([k,h])=>`<button data-hit="${k}">${h.name}</button>`).join('')}</div>
         <div class="stChips" data-keep="strikes"><button data-do="unhit" id="stUnhit" hidden></button><span class="says"><b id="stLast">${LOOKS.HITS[lastHit].name}</b> on every</span><button data-strike="off">take-off</button><button data-strike="land">landing</button><button data-strike="best">grab</button></div>
         <p class="hint">Tap one to drop it where the playhead is. Drag it on the timeline to move it.</p></section>`;
@@ -1040,7 +1060,7 @@ function makeStudio(app){
             g.globalAlpha=1/++n;g.drawImage($('canvas'),0,0,a,b);
           }
           g.globalAlpha=1;
-          if(LOOKS.has(edit)||EDIT.going(edit,t).length){sheet.width=a;sheet.height=b;draw(sheet.getContext('2d'),a,b);const done=finished(g.canvas,sheet,a,b);g.drawImage(done||sheet,0,0,a,b);}
+          if(looking()!=='none'||EDIT.going(edit,t).length){sheet.width=a;sheet.height=b;draw(sheet.getContext('2d'),a,b);const done=finished(g.canvas,sheet,a,b);g.drawImage(done||sheet,0,0,a,b);}
           else draw(g,a,b);
           if(marked)MARK.draw(g,a,b,{clip:here().i,t:i/fps,look:edit.fx});
           // Show the video as it is made.
