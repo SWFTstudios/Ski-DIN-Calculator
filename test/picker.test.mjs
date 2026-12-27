@@ -14,7 +14,7 @@ test('the server serves every picture',()=>{const src=readFileSync(new URL('../s
 test('made-up worlds and player worlds find their shelf',()=>{
   const fake={...COURSE,MOUNTAINS:[{id:'peak',name:'Peak',place:'Nowhere',made:true}],trailsOf:()=>[],roamOf:()=>'peakroam',mountainOf:()=>'',levelOf:()=>'',wayOf:()=>({finish:900,features:[]}),RUNS:{}};
   const on=o=>Object.fromEntries(shelves(fake,{own2abc:'My world'},o).map(s=>[s.id,s.cards.map(c=>c.id)]));
-  assert.deepEqual(on(),{worlds:['peak'],yours:['own2abc']});assert.deepEqual(on({party:true}),{yours:['own2abc']});
+  assert.deepEqual(on(),{worlds:['peak'],contests:['contest'],yours:['own2abc']});assert.deepEqual(on({party:true}),{yours:['own2abc']});
 });
 test('a tap finds the nearest spot on a trail',()=>{const o=onLine([[0,0],[100,0],[100,100]],[90,50]);assert.equal(o.far,10);assert.equal(o.k,.75);assert.deepEqual(o.at,[100,50]);
   const rim=[[0,0],[10,0],[10,10],[0,10]];assert.ok(inside(rim,[5,5]));assert.ok(!inside(rim,[15,5]));assert.ok(!inside(null,[5,5]));});
@@ -39,7 +39,7 @@ test('ranges keep to the ends you set, and both ends reach everything',()=>{
 });
 test('sorting puts what has no number last, both ways',()=>{const list=[{n:2},{},{n:5}], s=[['up','','n'],['down','','n',-1],['','']];assert.deepEqual(sorted(list,s,'up').map(o=>o.n),[2,5,undefined]);assert.deepEqual(sorted(list,s,'down').map(o=>o.n),[5,2,undefined]);assert.deepEqual(sorted(list,s,''),list);});
 test('every card has a size to sort by, and peaks come from the trail map',async()=>{
-  for(const c of shelves(COURSE,runs).flatMap(s=>s.cards)){assert.ok(SIZES[c.id],c.id+' was not measured');assert.ok(c.drop>0&&c.longest>0&&c.trails>0,c.id);}
+  for(const c of shelves(COURSE,runs).flatMap(s=>s.cards).filter(c=>c.kind!=='link')){assert.ok(SIZES[c.id],c.id+' was not measured');assert.ok(c.drop>0&&c.longest>0&&c.trails>0,c.id);}
   const own=(await loadMap('breckenridge')).own, p=peaksOf(own);assert.equal(p[0].name,'Peak 8');assert.equal(p.length,5);assert.equal(p.reduce((n,k)=>n+k.count,0),own.length);assert.ok(p.every(k=>k.line.top===k.top&&k.line.side===k.name));assert.deepEqual(peaksOf((await loadMap('ruka')).own),[]);
   assert.ok(own.every(l=>{const n=numbers(l);return n.steep>=0&&n.steep<60&&n.fall>=0;}));
 });
