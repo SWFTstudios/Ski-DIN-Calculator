@@ -165,3 +165,12 @@ export function level(bases,s,x){
 // Open plaza or a building: no tree, side hit or rail belongs here.
 export const built=(bases,s,x,room=4)=>bases.some(b=>Math.hypot(b.at.mid[0]-s,b.at.mid[1]-x)<(b.big?36:16)+room||b.walls.some(w=>{const a=s-w.s, e=x-w.x, c=Math.cos(w.way), n=Math.sin(w.way);return Math.abs(a*c+e*n)<w.d/2+room&&Math.abs(e*c-a*n)<w.w/2+room;}));
 export const nearest=(village,s,x)=>(village?.bases||[]).reduce((a,b)=>{const far=Math.hypot(b.s-s,b.x-x);return !a||far<a.far?{base:b,far}:a;},null);
+/* On skis nobody goes through a building: you are put back beside the nearest wall, and riding straight at it slows you down. */
+export function keepOut(walls,p,room=.45){
+  for(const w of walls||[]){
+    const a=p.s-w.s, e=p.x-w.x;if(Math.abs(a)+Math.abs(e)>w.w+w.d+2)continue;
+    const c=Math.cos(w.way), n=Math.sin(w.way), u=a*c+e*n, v=e*c-a*n, pu=w.d/2+room-Math.abs(u), pv=w.w/2+room-Math.abs(v);if(pu<=0||pv<=0)continue;
+    const [du,dv]=pu<pv?[Math.sign(u)||1,0]:[0,Math.sign(v)||1], out=pu<pv?pu:pv, s=du*c-dv*n, x=du*n+dv*c;
+    p.s+=s*out;p.x+=x*out;const into=-(Math.cos(p.turn)*s+Math.sin(p.turn)*x);if(into>0)p.v*=Math.max(0,1-.25*into);
+  }
+}

@@ -46,5 +46,15 @@ function wake(menu,{calm=()=>false,seen=()=>{}}={}){
   loop=requestAnimationFrame(step);
   return {light,stop(){cancelAnimationFrame(loop);clearTimeout(wait);removeEventListener('pointermove',lean);removeEventListener('resize',size);}};
 }
-root.DECK={card,wake,picOf,placeOf,PIC,PICS,VIEWS,SHADES};if(typeof module!=='undefined')module.exports=root.DECK;
+/* Bent glass: a picture that tells the browser how far to move what is behind a pane, nothing in the middle and more towards the rim, with a slight ripple
+   like old window ice. Only Chromium on a computer can do this behind an element. Everyone else gets plain frosted glass. */
+const canBend=n=>!!n.userAgentData?.brands?.some(b=>b.brand==='Chromium')&&!n.userAgentData.mobile;
+function makeLens(doc){
+  const N=128, c=doc.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'), im=g.createImageData(N,N), rim=u=>Math.sign(u)*Math.max(0,(Math.abs(u)-.55)/.45)**2;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const u=x/(N-1)*2-1, v=y/(N-1)*2-1, w=.1*Math.sin(u*7+3*Math.sin(v*4)), z=.1*Math.sin(v*8+3*Math.sin(u*5));im.data.set([128-118*rim(u)+w*127,128-118*rim(v)+z*127,128,255],(y*N+x)*4);}
+  g.putImageData(im,0,0);const box=doc.createElement('div');box.setAttribute('aria-hidden','true');box.style.cssText='position:absolute;width:0;height:0;overflow:hidden';
+  box.innerHTML=`<svg width="0" height="0"><filter id="iceLens" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feImage href="${c.toDataURL()}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="bend"/><feDisplacementMap in="SourceGraphic" in2="bend" scale="34" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
+  doc.body.append(box);
+}
+root.DECK={card,wake,canBend,makeLens,picOf,placeOf,PIC,PICS,VIEWS,SHADES};if(typeof module!=='undefined')module.exports=root.DECK;
 })(globalThis);
