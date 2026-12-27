@@ -93,5 +93,7 @@ export function makeCalls(app){
       wire(root,redraw){root.onclick=e=>{const b=e.target.closest('[data-pin]');if(!b)return;const k=b.dataset.pin, off=c.pin===k;c.pin=off?'':k;app.keep();if(off)redraw();else app.shut();};}
     }
   };
-  return {tick,pages,crew(){c.n.over++;app.keep();},get state(){return c;}};
+  // The account has swapped the rider's data for a new copy: carry on in that one.
+  const swap=()=>{const m=c.model;Object.assign(c,calls(app.saved()));c.model||=m;app.put(c);};
+  return {tick,pages,swap,crew(){c.n.over++;app.keep();},get state(){return c;}};
 }
