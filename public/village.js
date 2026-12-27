@@ -58,11 +58,14 @@ const BASES={
   'MAIN BUTTERMILK':base('modern',2,{food:[3,2]}), 'TIEHACK':base('timber',1), 'WEST BUTTERMILK':base('timber',1),
   'TREMBLANT VILLAGE':base('quebec',3,{extra:['gondola','church'],food:[1,2,5]}), 'VERSANT SOLEIL':base('quebec',2,{food:[1,2],flip:true}), 'NORTH SIDE':base('log',1),
   'RUKA VILLAGE':base('log',3,{extra:['gondola','kota','reindeer'],food:[1,2,3]}), 'RUKA VALLEY':base('log',2,{extra:['kota'],food:[1,2],flip:true}), 'RUKA MASTO':base('log',1,{extra:['kota']}),
+  // The made-up mountains (peaks.js, worlds.js).
+  'CUSTOMER SERVICE':base('modern',2,{extra:['gondola'],food:[0,1,3]}), 'THE CHECKOUT':base('quebec',2,{extra:['gondola'],food:[1,2,5]}), 'TAIL END':base('log',3,{extra:['gondola'],food:[4,0,2]}), 'THE BELLY':base('log',2,{food:[4,0,2]}), 'THE NECK':base('log',1,{food:[2,3]}), 'THE FURNACE':base('timber',2,{extra:['gondola'],food:[0,3,4]}), 'THE DRAIN':base('modern',2,{extra:['gondola'],food:[5,3,0],flip:true}), 'SILENT SEA':base('modern',2,{extra:['gondola'],food:[4,2]}), 'THE COOKIE JAR':base('quebec',2,{extra:['gondola'],food:[1,2,5]}),
   'EAGLE LODGE':base('chalet',2,{food:[5,2]}), 'CANYON LODGE':base('chalet',2,{food:[0,3],flip:true}), 'RIVER RUN':base('timber',3,{extra:['gondola','tower'],food:[1,0,2],flip:true}), 'MOUNTAIN HOUSE':base('timber',2,{food:[5,2]})
 };
 const REMOTE=base('timber',0,{food:[2]}); // every other place is up on the mountain, far from the village
 // In free roam a resort has all its bases at once, each at the foot of the lift that really leaves from there.
 const ROAM={
+  'CUSTOMER SERVICE':[['Glass Lift','CUSTOMER SERVICE']], 'THE CHECKOUT':[['Toy Crane','THE CHECKOUT']], 'TAIL END':[['Tail Gondola','TAIL END'],['Rib Gondola','THE BELLY'],['Skull Gondola','THE NECK']], 'THE FURNACE':[['Cinder Gondola','THE FURNACE']], 'THE DRAIN':[['Coin Slot Gondola','THE DRAIN']], 'SILENT SEA':[['Shuttle Gondola','SILENT SEA']], 'THE COOKIE JAR':[['Gumball Gondola','THE COOKIE JAR']],
   COPPER:[['American Eagle','CENTER VILLAGE'],['Super Bee','EAST VILLAGE'],['Kokomo Express','WEST VILLAGE'],['Timberline Express','TIMBERLINE']],
   BRECKENRIDGE:[['QuickSilver SuperChair','PEAK 9'],['Colorado SuperChair','PEAK 8'],['Independence SuperChair','PEAK 7']],
   KEYSTONE:[['River Run Gondola','RIVER RUN'],['Peru Express','MOUNTAIN HOUSE'],['Santiago Express','NORTH PEAK'],['Outback Express','THE OUTBACK']],
@@ -156,6 +159,12 @@ function wayIn(b,course){
     }
   }
 }
+// A made-up mountain can say where a village goes: [name, s, x, way], where you ride in and which way that is.
+function home(course,name){
+  const h=course.homes?.find(h=>h[0]===name);if(!h)return null;const [,s,x,way]=h, c=Math.cos(way), n=Math.sin(way);
+  return {s,x,way,mid:[s+70*c,x+70*n],high:course.ground(s,x),rise:0};
+}
+
 const known=new WeakMap();
 /* Everything at the foot of this mountain, or null where there is no base. `bases` has one entry for each village, `spots` and `walls` are of all of them.
    A spot is {s, x, way, do, group, h, y, n}: `way` is where a person there looks, 0 along s and growing towards +x. `y` is only there above the snow. */
@@ -164,7 +173,7 @@ export function villageOf(course){
   if(known.has(course))return known.get(course);
   let bases=[];const d=course.decor;
   if(d&&!d.indoor&&d.lodge&&course.finish<1e6){
-    if(course.open)bases=(ROAM[d.lodge]||[]).flatMap(([lift,name])=>{const l=course.lifts.find(l=>l.name===lift), at=l&&fit(course,l), b=styleOf(name);return at?[lay(b,name,{...at,flip:b.flip?-1:1},{})]:[];});
+    if(course.open)bases=(ROAM[d.lodge]||[]).flatMap(([lift,name])=>{const l=course.lifts.find(l=>l.name===lift), at=l&&(home(course,name)||fit(course,l)), b=styleOf(name);return at?[lay(b,name,{...at,flip:b.flip?-1:1},{})]:[];});
     else{const b=styleOf(d.lodge), half=course.half(course.finish+60);bases=[lay(b,d.lodge,{s:course.finish,x:0,way:0,flip:b.flip?-1:1},{side:clamp(half+6,30,40),lift:[24,-(course.half(course.finish+22)+9.5)]},s=>course.centre?.(s)??0)];}
   }
   for(const b of bases)wayIn(b,course);
