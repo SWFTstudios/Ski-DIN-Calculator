@@ -843,7 +843,7 @@ export function makeRider(o) {
       slack.bend[i].copy(soft_.hand[i].at).applyQuaternion(unturn).applyQuaternion(q.copy(hands[i].quaternion).invert()).multiplyScalar(-6 / H);  slack.bend[i].set(-slack.bend[i].z, 0, slack.bend[i].x);
     }
     // the hood on your back bounces, and fills with air when you go fast
-    { const a = air.value, b = local(lag[18].copy(soft_.bag.follow(world(spot_.set(0, .26 * H, -.11 * H).applyQuaternion(bones[1].quaternion).add(bones[1].position)), dt))); b.y += H * a.x * (.007 + .005 * Math.sin(a.w * 13) + .003 * Math.sin(a.w * 21)); b.x += H * a.x * .004 * Math.sin(a.w * 8.3); }
+    { const a = air.value, puff = H * a.x * clamp(blowing.length() / 2), b = local(lag[18].copy(soft_.bag.follow(world(spot_.set(0, .26 * H, -.11 * H).applyQuaternion(bones[1].quaternion).add(bones[1].position)), dt))); b.y += puff * (.007 + .005 * Math.sin(a.w * 13) + .003 * Math.sin(a.w * 21)); b.x += puff * .004 * Math.sin(a.w * 8.3); }
     fall.value.set(0, -1, 0).applyQuaternion(unturn).multiplyScalar(clamp(.25 + .75 * was.load, .25, 1.35));
     slack.poles = poles.length > 0; solve(slack);
     poles.forEach((m, i) => { const len = H * .66, h = world(fist(i), hold_), t = hang[i].follow(h, world(tips[i]), len, dt, aim.push > .1 ? 300 : aim.hung > .2 ? 26 : 60);
