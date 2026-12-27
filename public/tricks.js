@@ -128,7 +128,7 @@ dubblunt|Double blunt|dubblunt|5|blunt,dubtail|Both skis point almost straight d
 cuban|Cuban|cuban|5|blunt|The far ski swings its tail across behind you.|Opposite hand takes the end of that tail, skis uncrossed.|opposite blunt opp
 stale|Stalefish|stale|5|mute|Turn the legs sideways, tails to one side.|Opposite hand reaches behind you to the outside edge, behind the boot.|stale
 liukang|Liu Kang|liukang|5|safety|One leg kicks out long while the other folds under you.|Same-side hand holds the folded ski under the boot.|lui kang bicycle kick
-octo|Octograb|octo|5|genie|Skis cross in the air.|One hand takes a tip and the other takes the opposite ski’s tail.|octopus`.trim().split('\n').map(l=>l.split('|')))
+octo|Octograb|octo|5|genie|Skis cross in the air.|Each hand holds its own ski: one in front of the boot, the other up at the tail.|octopus`.trim().split('\n').map(l=>l.split('|')))
     add(id,name,'ski',+level,needs.split(','),{kind:'jump',grab},['Pop evenly and get your height first.',legs,hand],'Bring the skis to your hands. Folding down to reach them tips you off balance.',aliases);
   for(const [id,name,grab,level,needs,body,hand] of `
 b-nose|Nose grab|nose|3|b-indy|Suck the front knee up and let the back leg extend.|Front hand takes the tip of the nose.

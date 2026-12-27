@@ -237,10 +237,14 @@ export function binding(board, foot, look, under, lite) {
 
 /* ---------- skis and board ----------
    A flat strip bent to the real length and widths. Twin tips turn up at both ends. */
+// How wide it is, from the middle to the edge, and how far it curves up, at `t` from the tail (-1) to the tip (1).
+export function outline(len, tip, waist, tail, twin, board) {
+  const scale = Math.min(1, len / 1.5), from = board ? .74 : .86;
+  return { wide: t => { const a = Math.abs(t); return mix(waist, t > 0 ? tip : tail, ease(a / (board ? .72 : .84))) * (a > from ? Math.sqrt(clamp(1 - ((a - from) / (1 - from)) ** 2, .004)) : 1); },
+    lift: t => { const a = Math.abs(t), h = t > 0 ? (board ? .075 : .115) : twin ? (board ? .075 : .1) : .012, k = clamp((a - (board ? .76 : .8)) / (board ? .24 : .2)); return h * k * k * (1.6 - .6 * k) * scale; } };
+}
 export function plank(len, tip, waist, tail, twin, board) {
-  const across = 6, along = 64, half = len / 2, scale = Math.min(1, len / 1.5), T = board ? .012 : .014;
-  const wide = t => { const a = Math.abs(t), end = t > 0 ? tip : tail, from = board ? .74 : .86; return mix(waist, end, ease(a / (board ? .72 : .84))) * (a > from ? Math.sqrt(clamp(1 - ((a - from) / (1 - from)) ** 2, .004)) : 1); };
-  const lift = t => { const a = Math.abs(t), h = t > 0 ? (board ? .075 : .115) : twin ? (board ? .075 : .1) : .012, k = clamp((a - (board ? .76 : .8)) / (board ? .24 : .2)); return h * k * k * (1.6 - .6 * k) * scale; };
+  const across = 6, along = 64, half = len / 2, T = board ? .012 : .014, { wide, lift } = outline(len, tip, waist, tail, twin, board);
   const g = new THREE.BoxGeometry(1, T, len, across, 1, along), p = g.attributes.position, uv = [];
   for (let i = 0; i < p.count; i++) { const z = p.getZ(i), t = z / half, x = p.getX(i); uv.push(x * 2, t); p.setX(i, x * wide(t)); p.setY(i, p.getY(i) + lift(t)); }
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;

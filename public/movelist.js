@@ -167,6 +167,17 @@ const rollStick=(from,to)=>({wind:(p,left)=>{if(left<.45)aim(p,from+(to-from)*cl
 const flip=way=>({wind:(p,left)=>{if(left<.45)p.gas=way;},air:p=>{p.gas=Math.abs(p.pitch)<3?way:0;}});
 const tap=way=>p=>Math.abs(p.yaw-p.startYaw)<2.2?way:0;
 
+/* Real riders doing each grab: a video, where in it the grab comes, and who made it. The poses in rider.js were checked against these. */
+const ALL=['rYpWluhUHMs','All Ski Grabs, by Pete'], TEN=['CA5bURVJ5zk','10 Snowboard Grabs, by SnowboardProCamp'], OLD=['IV4RNV8JbWw','Nelson Carmichael explains old-school tricks, by J skis'];
+const REAL={
+  'grab-eagle':[ALL,187],'grab-daffy':[OLD,31],'grab-seaman':[['yw_Uoa4ksO8','How To Screamin’ & Grab Variations, by Ski Addiction'],12],'grab-genie':[['yw_Uoa4ksO8','How To Screamin’ & Grab Variations, by Ski Addiction'],98],
+  'grab-safety':[ALL,13],'grab-liukang':[ALL,57],'grab-mute':[ALL,21],'grab-octo':[['0zoWPZ3fBlM','How To Tony & Octo, by Ski Addiction'],88],'grab-japan':[ALL,18],'grab-critical':[ALL,37],'grab-nose':[ALL,28],'grab-truck':[ALL,207],
+  'grab-tail':[ALL,97],'grab-dubtail':[ALL,236],'grab-blunt':[ALL,110],'grab-dubblunt':[ALL,241],'grab-cuban':[ALL,125],'grab-stale':[ALL,121],
+  'b-grab-shifty':[['6yVkW1v6ewg','How To Shifty On A Snowboard, by Snowboard Addiction'],5],'b-grab-nose':[TEN,76],'b-grab-rocket':[TEN,92],'b-grab-crail':[['rB9lOfv0oPQ','How to Grab Backside Crail, by Snowboarder Magazine'],7],'b-grab-indy':[TEN,32],
+  'b-grab-truck':[['3HneYxmwD4Y','Truck driver in slow motion, by RippersUK'],48],'b-grab-stale':[TEN,134],'b-grab-tail':[TEN,20],'b-grab-method':[TEN,121],'b-grab-melon':[TEN,106],'b-grab-mute':[TEN,45]
+};
+export const realOf=id=>{const r=REAL[id.replace('-tweaked','')];return r?{url:`https://www.youtube.com/watch?v=${r[0][0]}&t=${r[1]}s`,by:r[0][1]}:null;};
+
 export const MOVES=[
   huck(SKI,'Knuckle float','A small pop just before the edge, then nothing but quiet knees while the snow falls away.',{key:'knuckle-float',says:/Low and floaty/}),
   huck(SKI,'Nose drag','Off the noses, and the tips stay down to scrape the snow the whole way over.',{key:'nose-drag',press:1,keep:.8,says:/Nose drag/}),
