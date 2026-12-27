@@ -1,15 +1,15 @@
 // The shared mountain: two groups of up to four strangers on one mountain. Off unless the Worker has STRANGERS=on (docs/shared-mountain.md says what has to happen first).
 // It is a Room like a private group's (room.js), with stricter rules, because these people don't know each other:
-// - Only signed-in accounts, which are for 13 and up, and only from a sign-in that asked for a birthday.
+// - Only signed-in accounts that went through the way in (entry.js): 13 and up, a parent's permission under 18, and a yes to the rules.
 // - Names are made up here. Nothing a player typed reaches anyone: no name, no chat, no trick names, no parks they built, no ghosts.
 // - Anyone can hide or report anyone. Hidden people stop seeing each other at once and are never put together again.
 // Until an unused mountain is forgotten, a day later, it remembers which account rode under which made-up name, so a report reaches the right person.
-import { viewer, SESSION_LIFE } from './api.js';
+import { viewer } from './api.js';
+import { enter, missing, parent, status, went } from './entry.js';
 import { strangers } from './room.js';
-import { REASONS, blockRider, crossed, ridersReports, reportRider } from './safety.js';
+import { OUT_AFTER, REASONS, blockRider, crossed, ridersReports, reportRider } from './safety.js';
 export const GROUPS = 2, GROUP = 4, SEATS = GROUPS * GROUP;
-export const AGE_ASKED = Date.UTC(2026, 11, 26, 17, 30); // sign-in asks for a birthday since then
-const HOLD = 60e3, TRIES = 20, KEPT = 40, OUT_AFTER = 3; // a seat kept for someone on their way, mountains to try, and how many people's reports keep someone out until the owner looks
+const HOLD = 60e3, TRIES = 20, KEPT = 40; // a seat kept for someone on their way, and mountains to try
 const ID = /^[0-9a-f]{24}$/, RUN = /^(?!own)[a-z0-9]{1,20}$/i, PARTY = /^[A-HJKMNP-Z2-9]{6}$/;
 const FIRST = 'Frosty Sunny Swift Mellow Cosmic Lucky Rapid Golden Silver Misty Breezy Bouncy Dusty Electric Chilly Bold Gentle Jolly Mighty Quiet Snowy Sleepy Zippy Early'.split(' ');
 const LAST = 'Falcon Otter Lynx Marmot Badger Husky Raven Puffin Moose Fox Heron Hare Owl Bison Beaver Panda Penguin Wolf Pika Ibex Seal Robin Gecko Koala'.split(' ');
@@ -24,11 +24,14 @@ const ask = async (env, name, path, body) => (await env.ROOMS.get(env.ROOMS.idFr
 export async function lobby(req, env) {
   const url = new URL(req.url), [, , , id, what] = url.pathname.split('/'), now = Date.now();
   if (!strangers(env)) return no('missing', 404);
-  if (req.headers.get('origin') !== url.origin) return no('origin', 403);
-  const user = await viewer(req, env, now); if (!user) return no('signed_out', 401);
-  if (!(await env.CLIP_LIMIT.limit({ key: `lobby:${user.id}` })).success) return no('slow', 429);
+  if ((req.method !== 'GET' || req.headers.get('upgrade')) && req.headers.get('origin') !== url.origin) return no('origin', 403);
   let body = {};
   if (req.method === 'POST') { const t = await req.text(); if (t.length > 1000) return no('big', 413); try { body = JSON.parse(t || '{}'); } catch { return no('json', 400); } if (!body || typeof body !== 'object') return no('json', 400); }
+  if (id === 'parent' && req.method === 'POST') return (await env.LIMIT.limit({ key: `parent:${req.headers.get('cf-connecting-ip')}` })).success ? parent(env, body, now, url.origin) : no('slow', 429);
+  const user = await viewer(req, env, now); if (!user) return no('signed_out', 401);
+  if (!(await env.CLIP_LIMIT.limit({ key: `lobby:${user.id}` })).success) return no('slow', 429);
+  if (!id && req.method === 'GET') return status(env, req, user);
+  if (id === 'enter' && req.method === 'POST') return enter(env, req, user, body, now, url.origin);
   if (id && !ID.test(id)) return no('missing', 404);
   if (id && what === 'report' && req.method === 'POST') {
     if (body.reason !== undefined && !REASONS.includes(body.reason)) return no('reason', 400);
@@ -38,7 +41,7 @@ export async function lobby(req, env) {
   }
   // Coming in, and coming back after losing signal
   if (user.held || await ridersReports(env, user.id) >= OUT_AFTER) return no('held', 403);
-  if (user.until < AGE_ASKED + SESSION_LIFE) return no('again', 403);
+  const need = await missing(env, req, user); if (need) return Response.json({ error: 'entry', need }, { status: 403, headers: { 'cache-control': 'no-store' } });
   if (id) {
     if (what || req.headers.get('upgrade') !== 'websocket') return no('missing', 404);
     const h = new Headers(req.headers); h.set('x-rider', user.id); h.delete('cookie');
@@ -49,7 +52,7 @@ export async function lobby(req, env) {
   // Friends come from one private group. Only a scrambled form of its code is kept, so nobody on the mountain can get at the group.
   const party = PARTY.test(body.group) ? hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('group ' + body.group))).slice(0, 32) : 'alone ' + user.id;
   const r = await ask(env, 'board:' + body.run.toLowerCase(), '/find', { run: body.run, uid: user.id, party, avoid: await crossed(env, user.id) });
-  return r.error ? no(r.error, 409) : yes(r);
+  if (r.error) return no(r.error, 409); await went(env, user.id, r.id); return yes(r);
 }
 
 /* ---------- inside a Room ---------- */
@@ -57,6 +60,7 @@ export async function inside(room, path, b) {
   if (path === '/find') { const turn = (room.turn || Promise.resolve()).then(() => find(room, b)); room.turn = turn.catch(() => {}); return Response.json(await turn); } // one at a time, so two groups who arrive together meet
   if (path === '/place') return Response.json(await place(room, b));
   if (path === '/hide') return Response.json(await hide(room, b));
+  if (path === '/out') { const { uid } = b; for (const [ws, a] of room.all()) if (a.uid === uid) room.leave(ws, 'out'); return Response.json({ ok: true }); }
   return no('missing', 404);
 }
 // The board of one mountain: which shared mountains are open, newest first.

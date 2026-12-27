@@ -53,7 +53,7 @@ export class Room {
   tell(m, but) { for (const [ws, a] of this.riders()) if (ws !== but && !a.mute) this.say(ws, m); } // the second rider on one screen needs no copy of what the first one hears
   async fetch(req) {
     const s = this.ctx.storage, path = new URL(req.url).pathname;
-    if (req.method === 'POST' && ['/find', '/place', '/hide'].includes(path)) return inside(this, path, await req.json()); // the shared mountain, lobby.js
+    if (req.method === 'POST' && ['/find', '/place', '/hide', '/out'].includes(path)) return inside(this, path, await req.json()); // the shared mountain, lobby.js
     if (req.method === 'POST') { await s.put('open', Date.now()); await s.setAlarm(Date.now() + DAY); return new Response('ok'); }
     const pair = new WebSocketPair(), [mine, ws] = Object.values(pair), stranger = path.startsWith('/api/lobby/'), open = stranger ? await s.get('lobby') : await s.get('open');
     // A browser can't read why a join was refused, only why a connection was closed. So say it that way.
@@ -74,7 +74,7 @@ export class Room {
     if (a?.n) this.tell({ t: 'gone', n: a.n }, ws);
     if (a?.role === 'pad' && why !== 'moved') { const s = this.screen(); if (s) this.say(s[0], { t: 'gone', id: a.id }); }
     if (a?.role === 'screen' && why !== 'moved') for (const [p] of this.pads()) this.say(p, { t: 'dark' });
-    try { ws.close(why === 'full' ? FULL : why === 'moved' ? MOVED : 1000, why); } catch {}
+    try { ws.close(why === 'full' ? FULL : why === 'moved' ? MOVED : why === 'out' ? GONE : 1000, why); } catch {}
   }
   async webSocketMessage(ws, m) {
     const now = Date.now(), me = ws.deserializeAttachment(); if (this.busy(ws, now)) return; this.sweep(now);

@@ -1,0 +1,17 @@
+{ // A parent opens this from our email. The link itself is the key, so it stays in the part of the address that is never sent to a server on its own.
+  const token = location.hash.slice(1), out = document.getElementById('out'), MAIL = '<a href="mailto:hello@swftstudios.com">hello@swftstudios.com</a>', esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); let rules = '';
+  const call = async b => { const r = await fetch('/api/lobby/parent', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, ...b }) }); return { ok: r.ok, ...await r.json().catch(() => ({})) }; };
+  const oops = r => r.error === 'expired' ? out.innerHTML = `<p>This link has stopped working. It lasts 7 days, and stops when you say no. Your teen can ask again from the game. Questions? Write to ${MAIL}.</p>` : tell(r.error === 'slow' ? 'Too many tries. Wait a minute.' : r.error === 'tick' ? 'The rules have changed. Reload the page and read them again.' : 'Something went wrong. Try again.');
+  const tell = t => { const m = document.getElementById('msg'); if (m) m.textContent = t; else out.innerHTML = `<p>${t}</p>`; };
+  function show(r) { rules = r.rules || rules;
+    out.innerHTML = r.stopped ? `<h2>Done</h2><p>The account ${esc(r.who)} can’t ride on the shared mountain, and we deleted your email address from it.</p>`
+      : r.allowed ? `<h2>You said yes</h2><p>The account <b>${esc(r.who)}</b> can ride on the shared mountain. We sent you an email with a link to this page, so you can change your mind later.</p><p class="msg" id="msg" role="alert"></p><p><button data-a="no">Take back my permission</button></p>`
+      : `<p>The STEEZ! account <b>${esc(r.who)}</b> says you are their parent or guardian. STEEZ! is a free ski and snowboard game.</p>
+      <h2>What you would allow</h2><ul><li>Your teen rides on one mountain with up to seven others. Some or all of them are strangers, and may be adults.</li><li>There is no chat. Others see a made-up name, the rider’s clothes, points and how they ride.</li><li>Your teen can hide or report anyone. We don’t check who players are, and nobody watches every ride.</li></ul>
+      <h2>What we keep</h2><p>Your email address and when you gave permission, so you can take it back. The <a href="/shared.html" target="_blank">full rules and privacy</a> say the rest.</p>
+      <form id="yes"><p><label class="tick"><input type="checkbox" id="adult" required>I am 18 or older and the parent or guardian of the person who uses this account</label></p><p><label class="tick"><input type="checkbox" id="read" required>I have read the rules, agree to them for my teen, and allow this</label></p><p class="msg" id="msg" role="alert"></p><p class="row"><button class="main">Allow it</button><button type="button" data-a="no">Don’t allow it</button></p></form>`; }
+  const send = async b => { let r; try { r = await call(b); } catch { return tell('No connection. Try again when you have signal.'); } r.ok ? show(r) : oops(r); };
+  out.addEventListener('submit', async e => { e.preventDefault(); const b = e.target.querySelector('.main'); b.disabled = true; await send({ answer: 'yes', adult: document.getElementById('adult').checked && document.getElementById('read').checked, rules }); b.disabled = false; });
+  out.addEventListener('click', e => { if (e.target.dataset?.a === 'no') { e.target.disabled = true; send({ answer: 'no' }).finally(() => e.target.disabled = false); } });
+  send({});
+}

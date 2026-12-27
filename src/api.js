@@ -3,13 +3,13 @@ import { clips, isRaw, publicClips, removeAll, serve } from './clips.js';
 import { strangers } from './room.js';
 import { SEEN, appeal, blocks, claimOwner, moderate, queue, report } from './safety.js';
 const MIN = 60e3, DAY = 864e5, LINK_LIFE = 15 * MIN, MAX_BODY = 60000, COOKIE = '__Host-laps';
-export const SESSION_LIFE = 90 * DAY;
+const SESSION_LIFE = 90 * DAY;
 const HEAD = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { ...HEAD, ...extra } });
 const fail = (error, status = 400) => json({ error }, status);
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-const random = n => hex(crypto.getRandomValues(new Uint8Array(n)));
-const sha = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+export const random = n => hex(crypto.getRandomValues(new Uint8Array(n)));
+export const sha = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 const sixDigits = () => { const b = new Uint32Array(1); do crypto.getRandomValues(b); while (b[0] >= 4294000000); return String(b[0] % 1e6).padStart(6, '0'); };
 const cookie = (v, age) => ({ 'set-cookie': `${COOKIE}=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}` });
 const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
@@ -85,9 +85,9 @@ async function verify(env, body, now) {
   return json({ user: mine(user) }, 200, cookie(s, SESSION_LIFE / 1000));
 }
 
-// Who is signed in, or nothing. `until` is when their sign-in runs out.
+// Who is signed in, or nothing.
 const session = async req => { const raw = (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-laps=([0-9a-f]{64})(?:;|$)/)?.[1]; return raw && await sha(raw); };
-const signedIn = (env, hash, now) => env.DB.prepare('SELECT u.*, s.expires AS until FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?').bind(hash, now).first();
+const signedIn = (env, hash, now) => env.DB.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?').bind(hash, now).first();
 export const viewer = async (req, env, now) => { const hash = await session(req); return hash ? signedIn(env, hash, now) : null; };
 
 export async function api(req, env) {
