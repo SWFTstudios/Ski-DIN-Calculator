@@ -113,7 +113,7 @@ export function sculpt(H, g, L, R, cutOf, legsOf) {
 
 /* What the clothes are made of. Everything is worked out per pixel from the sculpting pose, so folds, seams and prints stay put when the rider moves.
    The numbers behind each cut, pair of pants and print are below. `air` is the wind in the cloth: how hard it flaps, which way it trails, and the time. */
-const CUTS = { shell: 0, hoodie: 1, puffer: 2, knit: 3, anorak: 4, flannel: 5, sherpa: 6 }, LEGS = { cargo: 0, camo: 1, stripe: 2, denim: 3, work: 4, bibs: 5, sherpa: 6, plain: 7 }, PRINTS = { none: 0, dye: 1, bones: 2, cow: 3, block: 4, crew: 5 };
+const CUTS = { shell: 0, hoodie: 1, puffer: 2, knit: 3, anorak: 4, flannel: 5, sherpa: 6 }, LEGS = { cargo: 0, camo: 1, stripe: 2, denim: 3, work: 4, bibs: 5, sherpa: 6, plain: 7 }, PRINTS = { none: 0, dye: 1, bones: 2, cow: 3, block: 4, crew: 5, peaks: 6, aurora: 7, leopard: 8, ice: 9 };
 const CLOTH = `#define HOODED (.29+max(0.,abs(vRest.x)-.09)*.3)
 uniform vec3 jacket,pants,second;uniform float cut,legs,print,tall,within,hem;uniform sampler2D mark;uniform vec4 under;varying float vCloth;varying vec3 vWear,vRest;
 #define CUT(n) (abs(cut-n)<.5)
@@ -204,13 +204,27 @@ vec3 block(vec3 a,vec3 b){ vec3 p=vRest;float y=p.y+p.x*.35,w=sleeve()>.4?vWear.
   float z=abs(fract(p.x*9.)-.5)*.05+p.y;return mix(o,vec3(.1,.09,.16),step(abs(z-.045),.006)*step(w,9.)*step(8.,w)); }
 vec3 crew(vec3 c){ vec3 p=vRest;float m=abs(p.x),b=sleeve()>.4?band(vWear.x-1.35,.12):max(band(p.y-.055,.02),band(m-.055,.016)*step(.055,p.y));float t=sleeve()>.4?band(vWear.x-1.35,.24):max(band(p.y-.055,.036),band(m-.055,.032)*step(.055,p.y));
   return mix(mix(c,vec3(.86,.92,.2),t),vec3(1.15,1.18,1.2),b); }
+/* The four prints of the lodge shop: ridges at first light, northern lights, a snow leopard and cracked ice. */
+vec2 round_(){ return sleeve()>.4?vec2(atan(vRest.z,.03)*.05+3.,.24-vWear.x*.13):vec2(atan(vRest.x,vRest.z)*.085,vRest.y); } // round the body, and up it
+float ridge(float u,float n){ float a=abs(fract(u*n)-.5)*2.,b=abs(fract(u*n*2.7+.3)-.5)*2.;return a*.7+b*.3; }
+vec3 peaks(vec3 a,vec3 b){ vec2 q=round_();float y=q.y,r1=.105+.05*ridge(q.x,7.),r2=.045+.05*ridge(q.x+.4,9.),r3=-.015+.045*ridge(q.x+.9,11.);
+  vec3 o=mix(b,vec3(1.,.8,.5),smoothstep(.11,.17,y));o=mix(o,a*1.5+.1,smoothstep(.2,.29,y));vec3 far=mix(a,b,.45);
+  o=mix(o,far,smoothstep(.002,-.002,y-r1));o=mix(o,vec3(.95,.93,.95),smoothstep(.002,-.002,y-r1)*smoothstep(-.016,-.012,y-r1-.006*sin(q.x*260.)));
+  o=mix(o,mix(a,b,.18),smoothstep(.002,-.002,y-r2));return mix(o,a*.72,smoothstep(.002,-.002,y-r3)); }
+vec3 aurora(vec3 a){ vec2 q=round_();float n=n3(vec3(q.x*18.,q.y*5.,1.)),m=n3(vec3(q.x*34.+4.,q.y*3.,9.)),y=q.y+.03*sin(q.x*30.+n*4.);
+  float g=smoothstep(.02,.1,y)*smoothstep(.2,.1,y)*(.35+.9*m),v=smoothstep(.09,.17,y)*smoothstep(.27,.16,y)*(.3+.9*n);
+  vec3 o=a+vec3(.05,.85,.5)*g+vec3(.55,.16,.75)*v;float s=h3(floor(vec3(q*230.,2.)));return mix(o,vec3(.95),step(.988,s)*(1.-g)); }
+vec3 leopard(vec3 a,vec3 b){ vec2 q=round_()*vec2(27.,24.),i=floor(q);float o=0.,in_=0.;for(int k=0;k<9;k++){ vec2 c=i+vec2(float(k%3)-1.,float(k/3)-1.);float s=h3(vec3(c,3.)),t=h3(vec3(c,8.));vec2 d=q-c-.5-(vec2(s,t)-.5)*.5;float r=length(d*vec2(1.,1.15+.3*t)),w=atan(d.y,d.x);
+    o=max(o,smoothstep(.13,.09,abs(r-.3))*smoothstep(-.75,-.45,sin(w*2.+s*6.)));in_=max(in_,smoothstep(.3,.24,r)); }return mix(mix(a,a*vec3(.8,.76,.7),in_),b,o); }
+vec3 ice(vec3 a,vec3 b){ vec2 q=round_()*vec2(15.,13.);float d1=9.,d2=9.,id=0.;vec2 i=floor(q);for(int k=0;k<9;k++){ vec2 c=i+vec2(float(k%3)-1.,float(k/3)-1.);float s=h3(vec3(c,5.)),t=h3(vec3(c,11.));float d=length(q-c-vec2(s,t));if(d<d1){d2=d1;d1=d;id=s;}else d2=min(d2,d); }
+  return mix(mix(a*.75,b,id*id*.9),vec3(.97),smoothstep(.07,.02,d2-d1)); }
 /* A KIOSK print. The square on the back is .25 of a body height wide and the one in front .205, to fit between the sleeves, and the picture has its colour already multiplied by how solid it is. */
 vec3 marked(vec3 c){ float f=step(0.,vRest.z);float w=mix(.25,.205,f);vec2 q=vec2(vRest.x*(f*2.-1.)/w+.5,(vRest.y-mix(.02,.07,f))/w);
   vec4 m=texture2D(mark,vec2((clamp(q.x,.004,.996)+1.-f)*.5,q.y));if(sleeve()>.4||vCloth<0.||!gl_FrontFacing||q.x<0.||q.x>1.||q.y<0.||q.y>1.)return c;
   return mix(c,pow(m.rgb/max(m.a,.01),vec3(2.2)),m.a); }
-vec3 topOf(){ vec3 c=jacket;float y=vRest.y;if(CUT(2.)&&y>.2)c=second;if(CUT(4.)&&!PRINT(4.)){ if(DRAPED_?(sleeve()>.5?vWear.x<.92:y>(vRest.z>0.?.192+abs(vRest.x)*.12:.215-abs(vRest.x)*.1)):y>.178)c=second; }
+vec3 topOf(){ vec3 c=jacket;float y=vRest.y;if(CUT(2.)&&y>.2)c=second;if(CUT(4.)&&!PRINT(4.)&&!PRINT(9.)){ if(DRAPED_?(sleeve()>.5?vWear.x<.92:y>(vRest.z>0.?.192+abs(vRest.x)*.12:.215-abs(vRest.x)*.1)):y>.178)c=second; }
   if(CUT(5.))c=plaid(c);if(CUT(6.)&&!DRAPED_&&sleeve()<.4&&vRest.z>0.&&box(vec2(vRest.x-.052,y-.15),vec2(.03,.034),.004)<0.)c=mix(c*.42,second,.25);
-  if(PRINT(1.))c=dye(jacket,second);if(PRINT(2.))c=bones(c);if(PRINT(3.))c=cow(c);if(PRINT(4.))c=block(jacket,second);if(PRINT(5.))c=crew(c);
+  if(PRINT(1.))c=dye(jacket,second);if(PRINT(2.))c=bones(c);if(PRINT(3.))c=cow(c);if(PRINT(4.))c=block(jacket,second);if(PRINT(5.))c=crew(c);if(PRINT(6.))c=peaks(jacket,second);if(PRINT(7.))c=aurora(jacket);if(PRINT(8.))c=leopard(jacket,second);if(PRINT(9.))c=ice(jacket,second);
   c=marked(c);
   if(under.a>.5){ if(sleeve()>.4){ if(vWear.x>.62)c=second;if(vWear.x>.68){ if(under.a>1.5)discard;c=under.rgb; } }else if(y>HOODED){ if(under.a>1.5)discard;c=under.rgb; } } // a tee: the sleeves and hood it was cut with are left off, and the arms and neck under it are real (or, before the body has loaded, a hoodie's)
   return mix(c,pants,smoothstep(.4,.6,bib())); }

@@ -8,7 +8,8 @@ import {pack,open,blend} from '../public/net.js';
 import {villageOf} from '../public/village.js';
 import {makeFolk} from '../public/basefolk.js';
 import {makeHangout,toastName} from '../public/hangout.js';
-import {LINES,TEMPERS,TOPICS,dice,levelOf,makeChat,makeFriends,whoIs} from '../public/smalltalk.js';
+import * as WALLET from '../public/wallet.js';
+import {LINES,TEMPERS,TOPICS,asksFor,askThem,dice,fond,levelOf,makeChat,makeFriends,whoIs} from '../public/smalltalk.js';
 import {chair,lounging,SIT,DANCE,WARM} from '../public/lounge.js';
 
 const store=()=>{const m={};return {getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=v;}};};
@@ -41,7 +42,7 @@ test('poses stay finite for every thing you can do',()=>{
 test('talking makes friends, and they are the same person next time',()=>{
   const v=visit(), {P}=v, p=v.folk.folk.find(p=>p.who&&!p.staff&&p.doing==='stand'&&p.spot);v.put({s:p.s+1,x:p.x});v.run(.1);
   const o=v.hang.offers().find(o=>o.label.startsWith('Talk to'));o.run();const t=v.hang.talk;assert.ok(t.line.length>10);assert.equal(t.answers.length,3);v.run(.5);
-  for(let i=0;i<3;i++)assert.ok(v.hang.answer(0));assert.equal(v.hang.talk.answers.length,0);v.run(6);assert.equal(v.hang.talk,null);
+  for(let i=0;i<3;i++)assert.ok(v.hang.answer(0));assert.ok(v.hang.talk.answers.every(a=>/fire|dance/.test(a)),'then it is your turn to ask');v.run(26);assert.equal(v.hang.talk,null);
   const id=Object.values(v.folk.folk).map(p=>p.who?.id).find(id=>v.friends.get(id));assert.ok(v.friends.get(id).p>=3);assert.equal(v.friends.level(id),1);
   const [base,n]=id.split('#');assert.deepEqual(whoIs(base,+n).name,v.friends.get(id).n);
   assert.deepEqual([0,2,8,16].map(levelOf),[0,1,2,3]);
@@ -65,4 +66,26 @@ test('friends come over and sit down with you',()=>{
 test('the ready-made lines and the server agree, and typed words are never sent',()=>{
   const room=readFileSync(new URL('../src/room.js',import.meta.url),'utf8');assert.equal(+/const SAYS = (\d+)/.exec(room)[1],LINES.length);
   assert.match(room,/tell\(\{ t: 'line', n: me\.n, i: d\.i \}, ws\)/);
+});
+
+test('food costs game cash and gives energy, and hot chocolate is always free',()=>{
+  const v=visit(), {P}=v, food=v.folk.spots.find(o=>o.do==='serve'&&v.base.pieces[+/(\d+)( \w)?$/.exec(o.group)[1]].food);WALLET.spend(WALLET.cash());WALLET.tire(100);
+  v.put({s:food.s+2,x:food.x});v.run(.1);const get=()=>v.hang.offers().find(o=>o.label.startsWith('Get '));assert.ok(v.hang.offers()[0].label.startsWith('Hot chocolate'),'the free one comes first when you are broke');
+  get().run();v.run(.5);assert.equal(P.item,0,'no money, no food');v.tap('Hot chocolate');v.run(1.2);assert.equal(P.item,1);for(let i=0;i<5;i++){v.hang.offers().find(o=>o.label==='Take a sip').run();v.run(2);}v.run(1);assert.equal(P.item,0);assert.equal(WALLET.energy(),8);
+  WALLET.earn(20);v.put({s:food.s+2,x:food.x});v.run(.1);get().run();v.run(1.2);assert.equal(P.item,2);assert.ok(WALLET.cash()<20);const was=WALLET.energy();for(let i=0;i<4;i++){v.hang.offers().find(o=>o.label==='Take a bite').run();v.run(2);}assert.ok(WALLET.energy()>=was+25);
+});
+test('every village has a lodge with a shop door you can walk up to',()=>{
+  for(const id of Object.keys(RUNS)){let c;try{c=makeCourse({...RUNS[id],id});}catch{continue;}for(const b of villageOf(c)?.bases||[])assert.ok(b.spots.some(o=>o.do==='door'&&/ lodge /.test(o.group)),`${id} ${b.name}`);}
+  const v=visit(), d=v.folk.spots.find(o=>o.do==='door'&&/ lodge /.test(o.group));v.put({s:d.s,x:d.x});v.run(.1);assert.ok(!v.hang.offers().some(o=>/shop/.test(o.label)),'only where there is a shop to open');
+});
+test('a friend you ask along comes to the fire, waits, and remembers it',()=>{
+  const v=visit(), {P}=v, p=v.folk.folk.find(p=>p.who&&!p.staff&&p.doing==='stand'&&p.spot);v.friends.add(p.who,8);v.put(p);v.run(.1);v.tap('Talk to '+p.who.name);for(let i=0;i<3;i++)v.hang.answer(0);
+  const at=v.hang.talk.answers.indexOf('Come and sit by the fire');assert.ok(at>=0,v.hang.talk.answers.join());const was=v.friends.get(p.who.id).p;v.hang.answer(at);v.run(60);assert.equal(p.doing,'sit');
+  const seat=v.folk.spots.find(o=>o.g===p.spot.g&&o.who?.doing==='me');assert.ok(seat,'the place next to them is kept for you');v.put({s:seat.s,x:seat.x});v.run(.1);v.tap('Sit by the fire');v.run(5);assert.equal(v.friends.get(p.who.id).did,'sit');assert.equal(v.friends.get(p.who.id).p,was+2);
+});
+test('a sweetheart is one person, who may also kindly say no, and it can end well',()=>{
+  const f=makeFriends(store()), all=Array.from({length:40},(_,i)=>whoIs('A LODGE',i,false)), yes=all.filter(fond), no=all.find(w=>!fond(w)), has=w=>asksFor(w,f).map(a=>a[0]);
+  f.add(yes[0],15);assert.ok(!has(yes[0]).includes('heart'),'crew first');f.add(yes[0],1);f.add(yes[1],20);f.add(no,20);
+  askThem(no,f,'heart');assert.equal(f.heart(),null);assert.ok(!has(no).includes('heart'),'asked once, never pushed');assert.equal(f.level(no.id),3);
+  askThem(yes[0],f,'heart');assert.equal(f.heart(),yes[0].id);assert.ok(!has(yes[1]).includes('heart'));askThem(yes[0],f,'part');assert.equal(f.heart(),null);assert.equal(f.level(yes[0].id),3);
 });
