@@ -105,9 +105,11 @@ export function openCourse(run,d,{survey,jump,bump,rail}){
     if(!t.title||t.kind==='pipe'||t.p.length<14)continue;
     if(t.kind==='park')for(let i=5,k=0;i<t.p.length-6;i+=4,k++){
       const half=Math.min(t.l[i],t.r[i]), out=Math.min(half-3,6);if(out<2)continue;
-      const set=[[{name:'Ledge',colour:'#8d99a8',parts:[['down',12]],w:1,h:.38,box:true,solid:true,bare:true,ledge:true},{name:'Down rail',colour:'#e8452b',parts:[['down',10]],h:.45,ramp:8}],
-        [{name:'Flat box',colour:'#1b7fd1',parts:[['down',8]],w:.6,box:true,h:.45,ramp:8},{name:'Down-flat-down',colour:'#d53b7a',parts:[['down',4],['flat',3],['down',4]],h:.45,ramp:8}],
-        [{name:'Tube',colour:'#51657f',parts:[['down',11]],w:.4,tube:true,h:.45,ramp:8},{name:'Butter box',colour:'#23a36b',parts:[['down',9]],w:1.8,box:true,h:.35,ramp:8}]][k%3];
+      // Every row has its own lengths and its own thickness of barrel.
+      const [wide,tube]=[[.22,'Skinny tube'],[.4,'Tube'],[.6,'Barrel'],[.9,'Fat barrel'],[1.2,'Giant barrel']][Math.floor(roll(t.n,i,9)*5)], one=roll(t.n,i,10), [down,flat]=[[2.5,2],[3,2.5],[4,3],[5,4]][Math.floor(one*4)];
+      const set=[[{name:'Ledge',colour:'#8d99a8',parts:[['down',12]],w:1,h:.38,box:true,solid:true,bare:true,ledge:true},{name:'Down rail',colour:'#e8452b',parts:[['down',7+Math.round(one*6)]],h:.45,ramp:8}],
+        [{name:'Flat box',colour:'#1b7fd1',parts:[['down',8]],w:.6,box:true,h:.45,ramp:8},{name:'Down-flat-down',colour:'#d53b7a',parts:[['down',down],['flat',flat],['down',down]],h:.45,ramp:8}],
+        [{name:tube,colour:'#51657f',parts:[['down',7+Math.round(one*5)]],w:wide,tube:true,h:Math.max(.45,wide*.62),ramp:8},{name:'Butter box',colour:'#23a36b',parts:[['down',9]],w:1.8,box:true,h:.35,ramp:8}]][k%3];
       stand(t,i,out,set[0],false);stand(t,i,-out,set[1],false);
     }
     else for(let i=4+(roll(t.n,2)*5|0);i<t.p.length-6;i+=5+(roll(t.n,i,5)*6|0)){
