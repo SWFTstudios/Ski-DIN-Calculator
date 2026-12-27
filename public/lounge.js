@@ -6,7 +6,7 @@
 export const LOUNGE={hang:0,hangK:0,hangH:0,hangA:0,hangT:0,item:0,itemK:0,itemIn:0,sip:0,gest:0,gestT:0}; export const NAMED=['hang','item','gest'];
 export const SIT=1, WARM=2, DANCE=3;                 // hang
 export const MUG=1, FOOD=2, TOAST=3;                 // item
-export const WAVE=1, FIVE=2, CHEER=3;                // gest
+export const WAVE=1, FIVE=2, CHEER=3, PULL=4, PUSH=5; // gest: a greeting, or a hand on a door (inside.js)
 export const DANCES=['Two step','Hands up','Rail slide','Fist pump'];
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), ease=x=>{x=clamp(x);return x*x*(3-2*x);}, mix=(a,b,k)=>a+(b-a)*k, S=Math.sin, pi=Math.PI;
 const TALL=1.75, one=(a,b,k)=>a.map((v,i)=>mix(v,b[i],k));
@@ -50,6 +50,8 @@ export function lounging(p,b){
   if(p.item){const s=ease(p.sip);reach(n,p.item===TOAST?{x:-.05,y:-.16,z:.25}:{x:mix(-.02,-.085,s),y:mix(-.17,.015,s),z:mix(.2,.13,s)},ease(p.itemIn));out.nod-=.14*s;}
   if(g){const i=p.item||p.haul?p.haul?0:1-n:n;
     if(p.gest===CHEER)for(const j of [0,1]){if(!(p.haul&&j===1)&&!(p.item&&j===n))reach(j,{x:.09,y:.28+.02*S(p.gestT*26),z:.05},g);}
+    // Leaning on a door, or back and away with its handle in your hand.
+    else if(p.gest>=PULL){const u=ease((p.gestT-.22)/.45), pull=p.gest===PULL;out.lean+=g*(pull?-.1*u:.05+.12*u);out.nod+=.1*g;reach(i,pull?{x:-.02+.05*u,y:-.17,z:mix(.29,.13,u)}:{x:-.02,y:-.13,z:mix(.22,.31,u)},g);}
     else if(p.gest===FIVE)reach(i,{x:.01,y:.2,z:.2},g);else reach(i,{x:.13+.045*S(p.gestT*30),y:.23,z:.07},g);}
   const c=Math.cos(out.twist), t=S(out.twist), up=.268*Math.cos(out.lean), fore=.268*S(out.lean);
   out.hands=b.hands.map((was,i)=>{const h=hands[i], s=i?-1:1, x=s*(.103+h.x), z=fore+h.z, moved=was.map((v,j)=>v+out.hip[j]-b.hip[j]);return h.w>0?one(moved,[out.hip[0]+x*c+z*t,out.hip[1]+up+h.y,out.hip[2]+z*c-x*t],h.w):moved;});

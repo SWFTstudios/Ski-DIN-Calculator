@@ -74,9 +74,11 @@ test('food costs game cash and gives energy, and hot chocolate is always free',(
   get().run();v.run(.5);assert.equal(P.item,0,'no money, no food');v.tap('Hot chocolate');v.run(1.2);assert.equal(P.item,1);for(let i=0;i<5;i++){v.hang.offers().find(o=>o.label==='Take a sip').run();v.run(2);}v.run(1);assert.equal(P.item,0);assert.equal(WALLET.energy(),8);
   WALLET.earn(20);v.put({s:food.s+2,x:food.x});v.run(.1);get().run();v.run(1.2);assert.equal(P.item,2);assert.ok(WALLET.cash()<20);const was=WALLET.energy();for(let i=0;i<4;i++){v.hang.offers().find(o=>o.label==='Take a bite').run();v.run(2);}assert.ok(WALLET.energy()>=was+25);
 });
-test('every village has a lodge with a shop door you can walk up to',()=>{
+test('every village has a lodge with a door you can walk up to',()=>{
   for(const id of Object.keys(RUNS)){let c;try{c=makeCourse({...RUNS[id],id});}catch{continue;}for(const b of villageOf(c)?.bases||[])assert.ok(b.spots.some(o=>o.do==='door'&&/ lodge /.test(o.group)),`${id} ${b.name}`);}
   const v=visit(), d=v.folk.spots.find(o=>o.do==='door'&&/ lodge /.test(o.group));v.put({s:d.s,x:d.x});v.run(.1);assert.ok(!v.hang.offers().some(o=>/shop/.test(o.label)),'only where there is a shop to open');
+  // With no room behind the door the shop is at the door itself. The counter inside is tested in inside.test.mjs.
+  let went=0;const h=makeHangout({P:v.P,friends:v.friends,haul,shop:()=>{went++;},place:()=>({base:v.base,folk:v.folk}),rand:dice(3)});h.offers().find(o=>/shop/.test(o.label)).run();assert.equal(went,1);
 });
 test('a friend you ask along comes to the fire, waits, and remembers it',()=>{
   const v=visit(), {P}=v, p=v.folk.folk.find(p=>p.who&&!p.staff&&p.doing==='stand'&&p.spot);v.friends.add(p.who,8);v.put(p);v.run(.1);v.tap('Talk to '+p.who.name);for(let i=0;i<3;i++)v.hang.answer(0);

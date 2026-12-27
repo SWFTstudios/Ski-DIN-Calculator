@@ -15,8 +15,8 @@ export const FOODS={TACOS:['tacos',4,30],WAFFLES:['waffle',3,25],BURGERS:['burge
 export const GIFT='gear:crew';
 
 /* `P` is the rider, `place()` gives {base,folk} (baseview.js) or null where there is nothing to do, `haul` puts the skis down, `mates()` lists friends
-   riding with you as [{s,x,gest,name}], `about()` says what is going on (see makeChat) and `lift()` opens the map. */
-export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),lift=null,shop=null,height=()=>P.y,rand=Math.random}){
+   riding with you as [{s,x,gest,name}], `about()` says what is going on (see makeChat) and `lift()` opens the map. `door` is the lodge door near you (makeDoor in inside.js). */
+export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),lift=null,shop=null,door=null,height=()=>P.y,rand=Math.random}){
   const ME={doing:'me',one:0,late:0}; // holds your seat, so nobody else takes it
   let spot=null, seated=null, want=null, at=null, up=false, eased=false, still=0, crowd=null, move=0, next=null, bites=0, sipAt=-1, talk=null, came=0, clapped=-9, clock=0, facing=null, meal=null, date=null;
   const quiet=new Map(), waved=new Map(), gave=new Map();
@@ -39,15 +39,17 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
     if(P.hang===DANCE&&!up){list.push({label:'Next move',run:()=>{move=(move+1)%DANCES.length;say(DANCES[move],1.3);}});}
     if(who)list.push({label:'Talk to '+who.who.name,run:()=>open(who)});
     if(P.hang){if(fire()&&!P.item)list.unshift({label:'Toast a marshmallow',run:()=>hold(TOAST)});return list;}
-    if(want)return list;
-    const seats=folk.spots.filter(o=>REACH[o.do]&&!o.y&&!(o.do==='eat'&&!o.h)&&(!o.who||o.who===ME)&&far(o)<REACH[o.do]).sort((a,b)=>far(a)-far(b)), kinds=new Set();
+    if(want||door?.busy)return list;
+    const seats=folk.spots.filter(o=>REACH[o.do]&&!(o.y>.6)&&!(o.do==='eat'&&!o.h)&&(!o.who||o.who===ME)&&far(o)<REACH[o.do]).sort((a,b)=>far(a)-far(b)), kinds=new Set();
     for(const o of seats){const kind=o.do==='eat'?'sit':o.do;if(kinds.has(kind))continue;kinds.add(kind);
       list.push({label:kind==='dance'?'Dance':kind==='warm'?'Warm your hands':/ fire /.test(o.group)?'Sit by the fire':'Sit down',run:()=>{want={hang:kind==='dance'?DANCE:kind==='warm'?WARM:SIT,o};}});}
-    if(!P.item){const c=folk.spots.filter(o=>o.do==='serve'&&far(o)<COUNTER).sort((a,b)=>far(a)-far(b))[0];
+    if(!P.item){const c=folk.spots.filter(o=>o.do==='serve'&&!/ shop /.test(o.group)&&far(o)<COUNTER).sort((a,b)=>far(a)-far(b))[0];
       if(c){const food=FOODS[base.pieces?.[+/(\d+)( \w)?$/.exec(c.group)?.[1]]?.food], hi=()=>{if(c.who)c.who.hi=.9;}, order=[{label:'Hot chocolate, free',run:()=>{meal=COCOA;hold(MUG);hi();say('Hot chocolate, on the house',1.8);}}];
         if(food){const buy={label:`Get ${food[0]}, $${food[1]}`,run:()=>{if(!WALLET.spend(food[1],food[0]))return say(`That is $${food[1]}, and you have $${WALLET.cash()}. The hot chocolate is free`,2.6);meal=food;hold(FOOD);hi();say('Careful, it is hot',1.8);}};WALLET.cash()<food[1]?order.push(buy):order.unshift(buy);}
         list.unshift(...order);}}
-    if(shop&&folk.spots.some(o=>o.do==='door'&&/ lodge /.test(o.group)&&far(o)<DOOR))list.unshift({label:'Go into the gear shop',run:shop});
+    // The shop is a counter in the room, or the lodge door where there is no room behind it.
+    if(shop&&folk.spots.some(o=>o.do==='serve'&&/ shop /.test(o.group)&&far(o)<DOOR||!door?.room&&o.do==='door'&&/ lodge /.test(o.group)&&far(o)<DOOR))list.unshift({label:'Look round the gear shop',run:shop});
+    if(door)list.unshift(...door.offers());
     if(lift&&folk.spots.some(o=>o.do==='lift'&&far(o)<LIFT))list.push({label:'Take the lift',run:lift});
     return list;
   }
@@ -97,7 +99,7 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
     return true;
   }
   function greet(){
-    if(P.gestT>0||!P.foot)return;const m=mates().find(m=>far(m)<2.2), p=room()?.folk.filter(p=>awake(p)&&far(p)<9).sort((a,b)=>far(a)-far(b))[0], five=m||p&&far(p)<1.9&&friends.level(p.who.id)>1;
+    if(P.gestT>0||!P.foot||door?.busy)return;const m=mates().find(m=>far(m)<2.2), p=room()?.folk.filter(p=>awake(p)&&far(p)<9).sort((a,b)=>far(a)-far(b))[0], five=m||p&&far(p)<1.9&&friends.level(p.who.id)>1;
     P.gest=five?FIVE:P.hang===DANCE?CHEER:WAVE;P.gestT=1e-3;facing=five?m||p:null;if(p&&!m)setTimeout_(.35,()=>{p.hi=1.3;});
   }
   const later=[], setTimeout_=(t,run)=>later.push({t:clock+t,run});
@@ -128,7 +130,7 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
       if(up&&!P.hangK){P.hang=0;up=false;at=null;free();}
     }
     if(at){P.s=at.s;P.x=at.x;P.y=height(at.s,at.x);P.yaw=P.turn;}
-    else if(!P.hang){const [s,x]=folk.way.free(P.s,P.x);if(s!==P.s||x!==P.x){P.s=s;P.x=x;P.y=height(s,x);}} // round the houses, tables and fires
+    else if(!P.hang&&!door?.busy){const [s,x]=door?.hold(P.s,P.x)||folk.way.free(P.s,P.x);if(s!==P.s||x!==P.x){P.s=s;P.x=x;P.y=height(s,x);}} // round the houses, tables and fires
     // What you hold. It changes only while the hand is empty.
     if(next!==null){P.itemIn=to(P.itemIn,0,dt*4);if(!P.itemIn){P.item=next;P.itemK=0;next=null;}}else if(P.item)P.itemIn=to(P.itemIn,1,dt*3);
     if(sipAt>=0){sipAt+=dt;P.sip=clamp(Math.min(sipAt/.5,(1.7-sipAt)/.5));if(sipAt>1.7){P.sip=0;sipAt=-1;if(++bites>=(P.item===MUG?5:4)){const m=P.item===TOAST?MALLOW:(meal||COCOA)[2], had=WALLET.energy();meal=null;WALLET.eat(m);if(P.item!==TOAST||had<FULL)say(had>=FULL?P.item===MUG?'All gone. That was good':'That hit the spot':`Energy ${Math.round(WALLET.energy())} of ${FULL}`,1.8);next=0;}}}

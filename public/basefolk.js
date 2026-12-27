@@ -5,11 +5,12 @@ import {dress} from './people.js';
 import {dice} from './smalltalk.js';
 const line=o=>o?.do==='queue'||o?.do==='lift'; // people here stand one behind the other
 const any=(r,a,b)=>a+(b-a)*r(), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-const STAY={stand:[25,80],eat:[35,90],sit:[40,110],warm:[30,100],dance:[40,150],queue:[5,11],lift:[3,6],rack:[4,8],door:[12,70]}, WISH={stand:3,eat:2.4,sit:2,warm:2.6,dance:4.5,queue:2.4,lift:1.8};
+const STAY={stand:[25,80],eat:[35,90],sit:[40,110],warm:[30,100],dance:[40,150],queue:[5,11],lift:[3,6],rack:[4,8],door:[.3,1.2]}, WISH={stand:3,eat:2.4,sit:2,warm:2.6,dance:4.5,queue:2.4,lift:1.8};
 export const STAFF=['dj','serve'];
 /* ---------- ways round the walls ---------- */
 const LOOSE=.45;
-export function ways(walls){
+// `bend` turns a place on the hill into one where the walls are straight, and back, for a room in a lodge where the trail curves (inside.js).
+export function ways(walls,bend=null){
   const W=walls.map(w=>({...w,c:Math.cos(w.way),n:Math.sin(w.way),a:w.d/2,b:w.w/2})), into=(w,s,x)=>{s-=w.s;x-=w.x;return [s*w.c+x*w.n,-s*w.n+x*w.c];}, outof=(w,u,v)=>[w.s+u*w.c-v*w.n,w.x+u*w.n+v*w.c];
   const inside=(s,x,m=LOOSE)=>W.some(w=>{const [u,v]=into(w,s,x);return Math.abs(u)<w.a+m&&Math.abs(v)<w.b+m;});
   const clear=(p,q)=>!W.some(w=>{const a=into(w,...p), b=into(w,...q);let lo=0, hi=1;for(const [i,h] of [[0,w.a+LOOSE],[1,w.b+LOOSE]]){const d=b[i]-a[i];if(Math.abs(d)<1e-6){if(Math.abs(a[i])>=h)return false;continue;}let t=(-h-a[i])/d, u=(h-a[i])/d;if(t>u)[t,u]=[u,t];lo=Math.max(lo,t);hi=Math.min(hi,u);if(lo>=hi)return false;}return true;});
@@ -25,12 +26,13 @@ export function ways(walls){
       const row=links(i);for(let j=0;j<corners.length;j++)if(cost[i]+row[j]<cost[j]){cost[j]=cost[i]+row[j];via[j]=i;}}
     if(last<0)return null;const out=[...end];for(let i=last;i>=0;i=via[i])out.unshift(corners[i]);return out;
   }
+  if(bend){const {in:i,out:o}=bend, back=p=>o(p);return {path:(a,b)=>path(i(...a),i(...b))?.map(back)??null,inside:(s,x,m)=>inside(...i(s,x),m),free:(s,x)=>{const a=i(s,x), b=free(...a);return a[0]===b[0]&&a[1]===b[1]?[s,x]:o(b);},clear:(a,b)=>clear(i(...a),i(...b))};}
   return {path,inside,free,clear};
 }
 /* ---------- everyone ---------- */
 /* `cast(i,staff)` says who the i-th person is (whoIs in smalltalk.js), so that you meet the same people again. Without it they are strangers. */
 export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
-  const spots=base.spots.map((o,i)=>({...o,i,who:null,do:o.do==='queue'&&/ lift /.test(o.group)?'lift':o.do})), way=ways(base.walls||[]), groups=new Map(), folk=[], staff=nobody?[]:spots.filter(o=>STAFF.includes(o.do));
+  const spots=base.spots.map((o,i)=>({...o,i,who:null,do:o.do==='queue'&&/ lift /.test(o.group)?'lift':o.do})), way=ways(base.walls||[],base.bend), groups=new Map(), folk=[], staff=nobody?[]:spots.filter(o=>STAFF.includes(o.do));
   for(const o of spots){const g=(o.group??'one'+o.i)+' '+o.do;o.g=g;if(!groups.has(g))groups.set(g,[]);groups.get(g).push(o);}
   for(const g of groups.values())if(line(g[0]))g.sort((a,b)=>a.n-b.n);
   const public_=spots.filter(o=>!STAFF.includes(o.do)&&o.do!=='rack'&&o.do!=='door'), doors=spots.filter(o=>o.do==='door'), racks=spots.filter(o=>o.do==='rack');
@@ -72,8 +74,8 @@ export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
     for(const p of folk){
       if(p.doing==='in'){ // inside the lodge, or gone up for another lap
         if((p.left-=dt)>0)continue;const rack=racks.filter(o=>!o.who);
-        if(rand()<.6&&rack.length){const r=rack[rand()*rack.length|0], s=r.s-any(rand,60,90), x=r.x*.4+any(rand,-6,6);if(hidden(s,x)&&!way.inside(s,x,2)&&(!me||Math.hypot(me.s-s,me.x-x)>25)){leave(p);p.s=s;p.x=x;p.up=0;p.spot=r;r.who=p;p.path=way.path([s,x],[r.s,r.x])||[[r.s,r.x]];p.doing='glide';p.v=7;p.on=true;p.look.mug=null;p.look.up=false;continue;}}
-        p.doing='stand';if(!go(p,choose(p))){p.doing='in';p.left=4;}continue;
+        if(rand()<.6&&rack.length){const r=rack[rand()*rack.length|0], s=r.s-any(rand,60,90), x=r.x*.4+any(rand,-6,6);if(hidden(s,x)&&!way.inside(s,x,2)&&(!me||Math.hypot(me.s-s,me.x-x)>25)){leave(p);p.s=s;p.x=x;p.up=0;p.spot=r;r.who=p;p.path=way.path([s,x],[r.s,r.x])||[[r.s,r.x]];p.doing='glide';p.v=7;p.on=true;p.look.mug=null;p.look.up=false;p.behind=null;continue;}}
+        p.doing='stand';if(p.behind){through(p,p.behind,true);continue;}if(!go(p,choose(p))){p.doing='in';p.left=4;}continue;
       }
       if(p.hi>0)p.hi=Math.max(0,p.hi-dt);
       // Talking with you: they stop what they were about to do and turn to you, or just look over from their seat.
@@ -87,21 +89,30 @@ export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
         let aim=Math.atan2(dx,ds), fast=glide?Math.min(7,.9+rest*.22):p.pace*Math.min(1,.35+rest*.6);
         // Going round whoever is in the way.
         if(!glide&&far>1.2)for(const o of folk){if(o===p||o.doing==='in')continue;const a=o.s-p.s, b=o.x-p.x, d=a*a+b*b;if(d>2.2||d<1e-4)continue;const turn=wrap(Math.atan2(b,a)-aim);if(Math.abs(turn)<1){aim+=(turn>0?-1:1)*.7*(1-Math.sqrt(d)/1.5);if(d<.4)fast*=.6;break;}}
+        if(p.shut&&p.path.length>1&&far<1.05&&p.shut())fast=0; // the door is still swinging
         const off=wrap(aim-p.way);p.way+=off*(1-Math.exp(-(glide?2.6:6)*dt));p.edge=glide?off:0;if(!glide&&Math.abs(off)>1.1)fast*=.25;
         p.v+=(fast-p.v)*(1-Math.exp(-(glide?1.2:5)*dt));const go_=Math.min(p.v*dt,far), dir=far<1?Math.atan2(dx,ds):p.way;p.s+=Math.cos(dir)*go_;p.x+=Math.sin(dir)*go_;p.stride+=go_;
-        if(far-go_<(p.path.length>1?.5:.06)){p.path.shift();if(!p.path.length){const was=p.doing;settle(p);p.v=0;if(was==='glide'){p.on=false;p.left=any(rand,3,6);}}}
-        if(p.path&&p.spot.y&&rest<2.4)p.up=p.spot.y; // up onto the deck
+        if(far-go_<(p.path.length>1?.5:.06)){p.path.shift();if(!p.path.length&&p.then){const f=p.then;p.then=null;p.path=null;p.doing='stand';p.left=2;f(p);continue;}if(!p.path.length){const was=p.doing;settle(p);p.v=0;if(was==='glide'){p.on=false;p.left=any(rand,3,6);}}}
+        if(p.path&&p.spot?.y&&rest<2.4)p.up=p.spot.y; // up onto the deck
       }else{
         if(p.on&&p.spot&&p.doing==='lift'){const k=1-Math.exp(-2.2*dt);p.s+=(p.spot.s-p.s)*k;p.x+=(p.spot.x-p.x)*k;} // shuffle up on their skis
         p.way+=wrap(p.turn-p.way)*(1-Math.exp(-5*dt));
         if(line(p.spot)&&p.spot.n>0){const ahead=groups.get(p.spot.g)[groups.get(p.spot.g).indexOf(p.spot)-1];if(ahead&&!ahead.who&&(p.late-=dt)<0){p.late=any(rand,.3,1.1);const o=p.spot;o.who=null;p.spot=ahead;ahead.who=p;if(p.on)continue;{p.path=[[ahead.s,ahead.x]];p.doing='walk';}continue;}}
-        else if((p.left-=dt)<0){if(p.doing==='door'){leave(p);p.spot=null;p.doing='in';p.left=stay({do:'door'});continue;}next(p);}
+        else if((p.left-=dt)<0){if(p.doing==='door'){const d=gate?.(p);if(d){through(p,d);continue;}leave(p);p.spot=null;p.doing='in';p.left=any(rand,12,70);continue;}next(p);}
       }
       // People look up when you ride or walk by.
       const near=me&&Math.hypot(me.s-p.s,me.x-p.x)<9?wrap(Math.atan2(me.x-p.x,me.s-p.s)-p.way):null;p.see=near!==null&&Math.abs(near)<1.7&&(p.one<.75||p.hi>0)?near:null;
     }
   }
+  /* Through a door that opens. `gate(p)` says where it leads: {out, mid, in, shut, to}, the places on this side and beyond it, and the crowd in there, if anyone can see it.
+     They walk on and are part of that crowd from then on. Otherwise they wait behind the door and come back out after a while. */
+  function through(p,d,back=false){
+    leave(p);p.spot=null;p.doing='walk';p.up=0;p.look.mug=p.look.plate=null;p.behind=null;p.shut=d.shut;p.path=back?[d.mid,d.out]:[d.mid,d.in];if(back)[p.s,p.x]=d.in;
+    p.then=()=>{p.shut=null;if(back){if(!go(p,choose(p)))p.left=any(rand,2,5);return;}const to=d.to?.();if(to&&!p.staff){folk.splice(folk.indexOf(p),1);p.with=false;to.join(p);}else{p.doing='in';p.behind=d;p.left=any(rand,12,70);}};
+  }
+  function join(p){folk.push(p);p.spot=null;p.fed=false;p.doing='stand';if(!go(p,choose(p)))p.left=any(rand,1,4);}
+  let gate=null;
   // Someone gives up their place to you.
   const away=p=>{leave(p);if(!go(p,choose(p))){p.spot=null;p.path=null;p.doing='in';p.left=5;}};
-  return {folk,step,spots,way,groups,go,away};
+  return {folk,step,spots,way,groups,go,away,join,set gate(f){gate=f;}};
 }

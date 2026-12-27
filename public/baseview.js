@@ -1,5 +1,6 @@
 /* Puts the people at the base (basefolk.js) in the picture: how many there are today, what each one is doing, and how they move. */
 import {makeFolk} from './basefolk.js';
+import {deckAt} from './inside.js';
 import {HOP,LOOK,POSES,TWIST,makePeople,mixPose,newPose,waveOver} from './people.js';
 const SEEN=420, FINE=130; // metres: how near the base has to be to draw anyone, and to move them on every frame
 export function makeBaseView({scene,cam,most=130}){
@@ -16,7 +17,7 @@ export function makeBaseView({scene,cam,most=130}){
       clock+=dt;turn++;folk.step(dt,{me,hidden});if(away>FINE&&turn%3)return; // far off, every third frame will do
       const b=clock/(base.beat||.5);people.start();
       for(const p of folk.folk){
-        if(p.doing==='in')continue;const X=course.centre(p.s)+p.x, y=ground(p.s,p.x)+(p.up||0);
+        if(p.doing==='in')continue;const X=course.centre(p.s)+p.x, y=Math.max(ground(p.s,p.x)+(p.up||0),deckAt(course,p.s,p.x)??-1e9);
         if(Math.hypot(X-cam.position.x,y+1-cam.position.y,p.s-cam.position.z)<1.1)continue; // nobody blocks the view
         if(!p.pose){p.pose=newPose();p.from=newPose();p.mix=1;p.was=p.doing;}
         const doing=p.with&&p.doing==='walk'?'stand':p.doing;if(p.was!==doing){p.from.set(p.pose);p.was=doing;p.mix=0;}
@@ -26,7 +27,7 @@ export function makeBaseView({scene,cam,most=130}){
         p.wave=(p.wave||0)+((p.hi>0?1:0)-(p.wave||0))*Math.min(1,dt*9);if(p.wave>.01)waveOver(pose,clock,p.wave,!!l.mug);
         mixPose(p.pose,p.from,pose,k);if(p.path)p.pose[HOP]=pose[HOP];
         p.high=p.high===undefined?y:p.high+(y-p.high)*Math.min(1,dt*9);
-        const board=l.sport==='board'&&p.on;at.x=X;at.y=p.high;at.z=p.s;at.yaw=course.turned(p.s)+p.way+(board?Math.PI/2:0);at.roll=p.on&&!board?-(p.edge||0)*.5:0;at.pitch=board?-(p.edge||0)*.5:0;at.on=!!p.on;at.carry=!!p.carry;
+        const board=l.sport==='board'&&p.on;at.x=X;at.y=p.high;at.z=p.s;at.yaw=(course.open?0:course.turned(p.s))+p.way+(board?Math.PI/2:0);at.roll=p.on&&!board?-(p.edge||0)*.5:0;at.pitch=board?-(p.edge||0)*.5:0;at.on=!!p.on;at.carry=!!p.carry;
         people.put(l,at,p.pose);
       }
       people.done();
