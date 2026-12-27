@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';
+import test from 'node:test';import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';
 import {MOUNTAINS,RUNS,roamOf,makeCourse} from '../public/course.js';import {liftLine,liftTo,HANG} from '../public/liftline.js';
 import {makeRide,seated,SIDE,BACK,OFF,END} from '../public/rideup.js';import './fixtures/load-runs.mjs';
 const far=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i])), rides=l=>!l.carpet&&!/bar|platter|rope|tow|drag/.test(l.kind)&&l.long>160;
@@ -32,4 +32,9 @@ test('the second time only the end plays, and with reduced motion one still pict
 });
 test('everyone sits with their boots below the seat, on skis, on a board and in a cabin',()=>{
   for(const board of [false,true])for(const cabin of [false,true])for(let i=0;i<4;i++){const s=seated(i,3,{board,cabin,goofy:i>1,bar:0});assert.ok(s.hip[1]>.25&&s.feet[0][1]<.05&&s.w===1);assert.equal(!!s.free,board&&!cabin);}
+});
+test('friends ride up together: the next chair is one gap behind, and the countdown leaves time for the ride',()=>{
+  const c=makeCourse(RUNS[roamOf('mammoth')]), line=liftLine(c,c.lifts.find(rides)), p=makeRide({line,ground:(x,z)=>c.ground(z,x)});
+  for(const t of [0,3,6])assert.ok(Math.abs(p.chair(t).d-p.chair(t,-line.gap).d-line.gap)<1e-6);
+  const up=+readFileSync(new URL('../public/online.js',import.meta.url),'utf8').match(/UP = (\d+)/)[1];assert.ok(up>=END*1000+1000);
 });
