@@ -1,11 +1,14 @@
 // Every clip in the motion library is ridden by the game's own code, so a change to the ride that breaks a move shows up here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MOVES,GROUPS,moveById,rideMove} from '../public/movelist.js';
+import {MOVES,GROUPS,moveById,rideMove,realOf} from '../public/movelist.js';
 test('every move has its own id, a name, a group and a note',()=>{
   assert.equal(new Set(MOVES.map(m=>m.id)).size,MOVES.length);
   const groups=new Set(GROUPS.map(g=>g[0]));
   for(const m of MOVES){assert.ok(m.name&&m.note&&groups.has(m.group)&&/^(ski|board)$/.test(m.sport),m.id);assert.equal(moveById(m.id),m);}
+});
+test('every grab links to a film of a real rider doing it',()=>{
+  for(const m of MOVES.filter(m=>/^(b-)?grab-/.test(m.id))){const real=realOf(m.id);assert.ok(real,m.id+' has no film');assert.match(real.url,/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}&t=\d+s?$/,m.id);assert.ok(real.by,m.id);}
 });
 test('the rider does every move, says the trick it is named for, and only falls when the move is a fall',()=>{
   const wrong=[];

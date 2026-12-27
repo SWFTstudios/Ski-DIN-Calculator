@@ -6,7 +6,7 @@ const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 
 /* Some numbers are names: which move it is, or which grip. Nothing lies between two of them, so while the name changes these are never blended (net.js, replay.js). */
-export const NAMED={hang:'hang',item:'item',gest:'gest',gestT:'gest',idle:'idle',idleT:'idle',gripA:'gripB',gripB:'gripB',gripT:'gripB',...Object.fromEntries(['act','actT','actS','actX','actY','actHand','actH','actEnd','actW'].map(k=>[k,'act']))};
+export const NAMED={hang:'hang',item:'item',gest:'gest',gestT:'gest',mood:'mood',idle:'idle',idleT:'idle',gripA:'gripB',gripB:'gripB',gripT:'gripB',...Object.fromEntries(['act','actT','actS','actX','actY','actHand','actH','actEnd','actW'].map(k=>[k,'act']))};
 
 /* ---------- carrying ---------- */
 /* Ways to hold your gear. A grip is a number: twice the way, plus 1 when it is on your left. `sh` and `at` say where the bindings are, from the
