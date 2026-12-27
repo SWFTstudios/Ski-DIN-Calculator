@@ -55,7 +55,7 @@ export function makeRacing(app){
     const mine=now, go=mine.go, live=mine.clock.ms, missed=mine.clock.missed;mine.done={ms:live,missed};mine.said='';show();
     await new Promise(ok=>setTimeout(ok,900));if(now!==mine||mine.go!==go)return;
     // The line you just rode is timed once more, so the time you keep is the one everybody else will get from it.
-    let ms=live, file=null;try{const w=W(), take=w.record()!==null?w.record(false):app.lastTake();if(take?.run===mine.run){file=await w.ghostLine(take,app.card());const l=w.openGhost(file), t=timeOf(l.frames,S,X,l.hz,mine.race.gates);if(t&&Math.abs(t.ms-live)<1500)ms=t.ms;else file=null;}}catch(e){console.warn(e);file=null;}
+    let ms=live, file=null;try{const w=W(), take=w.record()!==null?w.record(false):app.lastTake();if(take?.run===mine.run){file=await w.ghostLine(take,app.card());const l=w.openGhost(file), t=l.run===mine.run&&timeOf(l.frames,S,X,l.hz,mine.race.gates);if(t&&Math.abs(t.ms-live)<1500)ms=t.ms;else file=null;}}catch(e){console.warn(e);file=null;}
     if(now!==mine||mine.go!==go)return;
     const first=!mine.best||ms<mine.best;mine.done={ms,missed,file,first,was:mine.best};
     if(first&&file){mine.best=ms;await BESTS.put({id:mine.run+'|'+mine.r,run:mine.run,r:mine.r,ms,file,at:Date.now()}).catch(()=>{});}

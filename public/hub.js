@@ -64,7 +64,7 @@ async function openBuilder() {
   BUILD = (await import('./builder.js')).makeBuilder({ ...app, el: $('builder') }); const m = await import('./realmbuilder.js'); REALM = m.makeRealmBuilder({ ...app, el: $('realm') }); WORLDART = m.art;
   // Worlds other people built: your library, the gallery, races on them, and riding there with whoever is about.
   (await import('./mylibrary.js')).loadLibrary(); RACE_ = await import('./race.js');
-  RACE = (await import('./racing.js')).makeRacing({ ...app, box: $('v-ride'), user: () => ACCOUNT.user(), card: () => ({ name: S.name || 'Rider', run: '', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }), lastTake: () => STUDIO.takes().find(t => t.id === lastTake), rivals: l => GHOSTS.rivals(l),
+  RACE = (await import('./racing.js')).makeRacing({ ...app, box: $('v-ride'), user: () => ACCOUNT.user(), card: () => ({ name: S.name || 'Rider', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }), lastTake: () => STUDIO.takes().find(t => t.id === lastTake), rivals: l => GHOSTS.rivals(l),
     board: (...a) => GALLERY.board(...a), group: { get code() { return ONLINE.code; }, send: m => ONLINE.send(m), me: () => ONLINE.me(), names: () => ONLINE.names() } });
   GALLERY = (await import('./gallery.js')).makeGallery({ ...app, call: (...a) => ACCOUNT.call(...a), user: () => ACCOUNT.user(), realm: REALM, park: BUILD, race: RACE, meet: w => ONLINE.meet(w), here: () => ONLINE.pub?.id });
 }
