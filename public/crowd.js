@@ -163,6 +163,11 @@ function drive(b,course,dt,people){
     const h=(x)=>course.height(p.s+.3,x)-course.height(p.s,x);let to=1;for(let d=.5;d<9;d+=.5){const k=[1,-1].find(k=>Math.abs(p.x+k*d)<at.half-1&&h(p.x+k*d)<0);if(k){to=k;break;}}
     p.x+=to*1.3*dt;p.s-=.5*dt;b.shuffle=1.2;b.side=to;
   }
+  // Bogged down in deep snow on the open mountain, they wade back to the trail, round whatever tree is in the way.
+  if(b.stood>6&&course.open){
+    const to=at.dir+clamp(-at.off*.08,-1.2,1.2), way=[0,.7,-.7,1.4,-1.4].map(a=>to+a).find(a=>!course.around(p.s+Math.cos(a)*1.4,p.x+Math.sin(a)*1.4,.9).length)??to;
+    p.s+=Math.cos(way)*1.1*dt;p.x+=Math.sin(way)*1.1*dt;p.turn=way;p.yaw=way;p.y=course.height(p.s,p.x);return;
+  }
   if((b.shuffle=(b.shuffle||0)-dt)>0){p.x+=b.side*1.3*dt;p.y=course.height(p.s,p.x);return;}
   // Two who ride together: the second keeps a few metres behind the first, and stops when they stop.
   const mate=b.mate&&!b.mate.out&&b.mate.p, by=mate?Math.hypot(mate.s-p.s,mate.x-p.x):99, pair=by<45&&mate, pace=pair?clamp(mate.v+(by-7)*.45,1,k.pace+5):k.pace;
