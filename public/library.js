@@ -27,7 +27,9 @@ const BARE={mask:null,eyes:'none',face:'bare',poles:false}, FOLK=[
   {...LOOKS.ski,...BARE,head:'six',skin:'#dba982',hair:'#1d1512',hat:'ears',helmet:'#e4ddcb',cm:166,kg:58,cut:'hoodie',jacket:'#5fa39a',second:'#e4ddcb',pants:'#e4ddcb',hands:'bare'},
   {...LOOKS.board,...BARE,head:'three',skin:'#e0b48f',hair:'#17110f',hat:'cap',helmet:'#23282b',second:'#23282b',cut:'hoodie',jacket:'#6a5acd',pants:'#23282b',hands:'bare'},
   {...LOOKS.board,...BARE,head:'four',skin:'#57341f',hair:'#120c0a',hat:'beanie',helmet:'#ff7a1f',cm:170,kg:62,cut:'flannel',jacket:'#e4ddcb',second:'#7b3f61',pants:'#7b3f61',hands:'bare'},
-  {...LOOKS.board,...BARE,head:'five',skin:'#f0cdb0',hair:'#a5672f',hat:'beanie',helmet:'#e9b23a',cm:168,kg:60,cut:'hoodie',jacket:'#c43a2c',pants:'#5b6775',hands:'bare'}
+  {...LOOKS.board,...BARE,head:'five',skin:'#f0cdb0',hair:'#a5672f',hat:'beanie',helmet:'#e9b23a',cm:168,kg:60,cut:'hoodie',jacket:'#c43a2c',pants:'#5b6775',hands:'bare'},
+  // and one in the Afterbang outfit from Gear, for the tricks that belong to it
+  {...LOOKS.ski,head:'three',face:'bare',eyes:'up',fit:'baggy',legs:'cargo',jacket:'#efece2',second:'#1b1c1f',pants:'#c4ab7e',helmet:'#1b1c1f',lens:'#f2c230',frame:'#17181a',strap:'#f2c230',mask:'#17181a',mitts:'#efece2',deck:'#f2c230',boots:'#efece2'}
 ];
 const PEOPLE=new Set(['faces','hello','talk','shy','moods','dance','together']), close=m=>m.group==='faces';
 
@@ -76,7 +78,7 @@ function buildSet(show){
 const riders=new Map();
 function riderOf(sport,skin,who){
   const folk=FOLK[who], k=sport+skin+(who??'');if(riders.has(k))return riders.get(k);
-  const r=makeRider({...(folk||LOOKS[sport]),...(skin==='dressed'?{}:{base:true,eyes:'none',...(folk?{}:{hat:'none',face:'none'})})});
+  const r=makeRider({...(folk||LOOKS[sport]),...(skin==='dressed'?{}:skin==='open'?{open:true}:{base:true,eyes:'none',...(folk?{}:{hat:'none',face:'none'})})});
   r.root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});r.root.visible=false;scene.add(r.root);
   if(skin==='joints'){const gear=new Set([...r.kit,...r.poles]);r.root.traverse(o=>{if(!o.isMesh||gear.has(o))return;o.castShadow=false;for(const m of [].concat(o.material)){m.transparent=true;m.opacity=.4;m.depthWrite=false;m.emissive?.set('#55656e');}});r.bonesDrawn=drawBones();}
   riders.set(k,r);return r;
@@ -146,7 +148,7 @@ function frame(show,yaw,tilt,far,drop=0){
   const ground=show.ride.course.height(cam.position.z,cam.position.x)+.25;cam.position.y=Math.max(cam.position.y,ground);cam.lookAt(c.x,c.y-drop,c.z);
   key.position.set(c.x+3.5,c.y+8,c.z+4.5);key.target.position.copy(c);rim.position.set(c.x-5,c.y+4,c.z-6);rim.target.position.copy(c);
 }
-const angleOf=m=>m.view??({rails:.95,takeoffs:1.05,air:.75,grabs:.7,landings:1.05,turns:.55,foot:.85,carry:.8,faces:.35})[m.group]??.5, farOf=m=>({rails:4.7,takeoffs:4.8,air:5.2,grabs:4.4,landings:5,turns:4.8,foot:4.2,carry:5.2,faces:.92,together:4.8})[m.group]??4.7;
+const angleOf=m=>m.view??({rails:.95,takeoffs:1.05,knuckle:1.05,air:.75,grabs:.7,landings:1.05,turns:.55,foot:.85,carry:.8,faces:.35})[m.group]??.5, farOf=m=>({rails:4.7,takeoffs:4.8,knuckle:5,air:5.2,grabs:4.4,landings:5,turns:4.8,foot:4.2,carry:5.2,faces:.92,together:4.8})[m.group]??4.7;
 
 /* ---------- the wall ---------- */
 const CELL=200, COLS=8, MOST=64, cards=new Map(), queue=new Set();

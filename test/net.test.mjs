@@ -3,7 +3,7 @@ import {spawn,advance,animateRide,pilot} from '../public/freeride.js';
 import {makeRider} from '../public/rider.js';
 import {makeCourse,RUNS} from '../public/course.js';
 import './fixtures/load-runs.mjs';
-import {pack,open,makeInbox,BYTES} from '../public/net.js';
+import {pack,open,makeInbox,plain,BYTES,LAYOUT} from '../public/net.js';
 const course=makeCourse(RUNS.laps);
 // The robot picks its lines and tricks by chance. The same dice every time, so the ride always has something of everything in it.
 let dice=7919;Math.random=()=>(dice=dice*16807%2147483647)/2147483647;
@@ -19,7 +19,7 @@ function ride(board,seconds,each,roll){
 const spots=r=>{r.root.updateMatrixWorld(true);const out=[];r.root.traverse(o=>out.push(...o.matrixWorld.elements));return out;};
 for(const board of [false,true])test(`a friend's ${board?'snowboarder':'skier'} strikes the same pose on your screen as on theirs`,()=>{
   const o={sport:board?'board':'ski',poles:!board}, mine=makeRider(o), theirs=makeRider(o), q=spawn(course,0,0), box=makeInbox();q.board=board;
-  let worst=0,air=0,rail=0,held=0;
+  let worst=0,air=0,rail=0,held=0;if(board)dice=4*7919; // these dice take a board off a rail and into a landing that turns the ankles
   ride(board,45,(p,t)=>{
     // Sent numbers are rounded to 32 bits, and reaching for a grab can settle differently on the last digit. Round both sides.
     const same={...p,holds:{...p.holds}};for(const o of [same,same.holds])for(const k in o)if(typeof o[k]==='number')o[k]=Math.fround(o[k]);
@@ -64,3 +64,8 @@ test('numbers that make no sense never reach the mountain',()=>{
 });
 import {MOVE} from '../src/room.js';
 test('a move fits through the room, which drops anything bigger without a word',()=>assert.ok(BYTES<=MOVE,BYTES+' bytes'));
+test('on the shared mountain a stranger can wave, but not wink or call you over',()=>{
+  const p=spawn(course,50,0),at=k=>LAYOUT.indexOf(k),sent=gest=>{Object.assign(p,{gest,gestT:.5,mood:3,say:1});const b=pack(p,course,1);plain(b);return new Float32Array(b);};
+  for(const g of [0,1,2,3])assert.equal(sent(g)[at('gest')],g);
+  for(const g of [3.5,4,17,1e6]){const a=sent(g);for(const k of ['gest','gestT','mood','say'])assert.equal(a[at(k)],0,k);assert.equal(a[at('s')],50);}
+});

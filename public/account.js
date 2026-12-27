@@ -5,7 +5,7 @@ const makeAccount = app => {
   // Whether Pro is on sale and whether this player has it, remembered so films come out right with no signal too.
   const PAID = 'steez-pay', pays = () => { try { return JSON.parse(localStorage.getItem(PAID)) || {}; } catch { return {}; } }, note = r => { try { localStorage.setItem(PAID, JSON.stringify({ on: !!r.pay, pro: !!r.user?.pro })); } catch {} };
   const marks = () => { const p = pays(); return !!p.on && !(me ? me.pro : !known && p.pro); };
-  let me = null, known = false, state = '', timer = 0, busy = null, again = false, token = '', rid = '', email = '';
+  let me = null, known = false, shared = false, state = '', timer = 0, busy = null, again = false, token = '', rid = '', email = '';
   const call = async (method, path, body, more) => { const r = await fetch('/api/' + path, { method, credentials: 'same-origin', cache: 'no-store', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, ...more }); const j = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, ...j }; };
   const SAY = { email: 'Check the email address.', age: 'We can’t make you an account yet.', slow: 'Too many tries. Wait 15 minutes and try again.', mail_off: 'Sign-in emails aren’t switched on yet. Your progress is still safe on this phone.', mail_to: 'We can’t email that address yet.', expired: 'That code or link has run out or was already used. Ask for a new one.', handle: 'Use 3 to 20 letters, numbers or underscores.', taken: 'That username is taken.', held: 'Your profile is on hold, so it can’t be public right now.', signed_out: 'You’ve been signed out. Sign in again.' };
   const say = r => SAY[r.error] || 'Something went wrong. Try again.', OFF = 'No connection. Try again when you have signal.';
@@ -34,7 +34,7 @@ const makeAccount = app => {
   }
   async function boot() {
     const m = location.hash.match(/^#signin=([0-9a-f]{64})$/); if (m) { token = m[1]; history.replaceState(null, '', '/play#me'); }
-    let r = null; try { r = await call('GET', 'me'); } catch {} if (r?.ok) note(r);
+    let r = null; try { r = await call('GET', 'me'); } catch {} shared = !!r?.shared; if (r?.ok) note(r);
     if (r?.user) await start(r.user); else if (r?.ok) known = true; app.redraw(); if (token) linkSheet();
   }
 
@@ -85,5 +85,5 @@ const makeAccount = app => {
   });
   addEventListener('online', () => me ? flush() : boot()); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (me) flush(true); } else if (me) call('GET', 'me').then(r => { if (r.ok) note(r); if (r.user) return start(r.user); if (r.ok) { me = null; app.redraw(); } }).catch(() => {}); });
   const fresh = () => call('GET', 'me').then(r => { if (r.ok) note(r); if (r.user && me?.id === r.user.id) { me.pro = r.user.pro; app.redraw(); } }).catch(() => {});
-  return { call, user: () => me, marks, fresh, boot, changed, section, signIn, owner: () => me?.id || read()?.uid || '', linking: () => !!token || /^#signin=/.test(location.hash), profile: h => call('GET', 'u/' + encodeURIComponent(h)) };
+  return { call, user: () => me, marks, fresh, shared: () => shared /* the shared mountain is open (online.js) */, boot, changed, section, signIn, owner: () => me?.id || read()?.uid || '', linking: () => !!token || /^#signin=/.test(location.hash), profile: h => call('GET', 'u/' + encodeURIComponent(h)) };
 };
