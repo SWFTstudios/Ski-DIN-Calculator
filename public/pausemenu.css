@@ -136,3 +136,41 @@
 /* A contest's own buttons, in even pairs */
 @media not ((orientation:landscape) and (max-height:560px)){:root body.contest #finish .row button{flex:1 1 40%;min-height:46px;padding:6px 10px;font-size:15px;line-height:1.2}}
 :root body.contest #finish{padding-bottom:14px}
+
+/* ---------- frosted glass ----------
+   frost.webp is a frame of ice feathers cut in nine, rime.webp a tile of snow grain (tools/frost.mjs draws both). --glass is the lit face of the ice. `body.lens`
+   is set where the browser can bend what is behind the glass (makeLens in pausedeck.js); everywhere else it is only blurred. */
+:root{--glassy:linear-gradient(158deg,#ffffff2e,#ffffff0a 34%,#bfe2ff08 62%,#cfe8ff24);--rimmed:inset 0 1px 0 #ffffff73,inset 1px 0 0 #ffffff2b,inset 0 -1px 0 #ffffff1c,inset 0 0 34px #d8eeff1f;--grain:url(rime.webp) 0 0/192px}
+/* Ice creeps in from the corners of the screen while you stand still */
+.pauseMenu::after{content:"";position:absolute;inset:0;pointer-events:none;border:clamp(70px,13vw,190px) solid #0000;border-image:url(frost.webp) 200 round;opacity:.62;-webkit-mask:linear-gradient(#000 45%,#0006 75%);mask:linear-gradient(#000 45%,#0006 75%);transition:opacity .6s}
+.pauseMenu.looking::after{opacity:.35}.menuHome,.menuSide,.lookBar{z-index:1}
+/* Pages */
+.menuSide::before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:var(--grain),var(--glassy);box-shadow:var(--rimmed);border-radius:inherit}
+.menuSide::after{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;border:110px solid #0000;border-image:url(frost.webp) 200 round;opacity:.5}
+@media(min-width:900px) and (min-height:561px){.menuSide{background:rgb(var(--shade)/.68);backdrop-filter:blur(18px) saturate(1.5)}.lens .menuSide{background:linear-gradient(96deg,rgb(var(--shade)/.22),rgb(var(--shade)/.64) 7% 90%,rgb(var(--shade)/.22));backdrop-filter:blur(3px) url(#icePane) saturate(1.5)}}
+/* The cards wait behind frost, and the one that lights up thaws */
+.face::before{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;border-radius:inherit;background:url(frost.webp) 0 0/300px,url(frost.webp) 100% 100%/300px,var(--glassy);box-shadow:inset 0 1px 0 #ffffff80,inset 1px 0 0 #ffffff30,inset 0 0 18px #d8eeff26;opacity:.85;transition:opacity .9s}
+.menuHome nav .words{z-index:2}.pauseMenu:not(.inPage) .lit .face::before{opacity:.22}
+/* Small panes */
+@media not ((min-width:900px) and (min-height:561px)){:root body #sheet .menuHome .elsewhere a{padding-inline:14px;border-radius:9px;text-decoration:none}}
+:root body #sheet .menuHome .extras button,.menuHome .elsewhere a,:root body #sheet .lookBar #lookBack,#endBar button,.lookBar small{background:var(--grain),var(--glassy),rgb(var(--shade)/.56);box-shadow:var(--rimmed),0 6px 20px rgb(var(--shade)/.28)}
+@media(min-width:900px){:root body #sheet .menuHome .extras button,.menuHome .elsewhere a,#endBar button{backdrop-filter:blur(7px) saturate(1.5)}.lens .menuHome .extras button,.lens .menuHome .elsewhere a,.lens #endBar button{backdrop-filter:blur(2.5px) url(#iceLens) saturate(1.5)!important}}
+@media(hover:hover){:root body #sheet .menuHome .extras button:hover,.menuHome .elsewhere a:hover,:root body #ride #endBar button:hover, :root body #endBar button:hover:hover{background:var(--grain),linear-gradient(158deg,#ffffff5c,#ffffff24),rgb(var(--shade)/.5)}}
+:root body #finish{background:url(frost.webp) 50% 50%/100% 100%,var(--grain),var(--glassy),rgb(var(--shade)/.8);box-shadow:var(--rimmed),0 24px 70px rgb(var(--shade)/.45)}
+#onto button{box-shadow:inset 0 1px 0 #ffffff66,inset 0 0 14px #d8eeff26}
+
+/* ---------- the end of a run while you keep going ---------- */
+#endBar{--shade:10 36 64;position:absolute;z-index:3;left:50%;bottom:calc(clamp(112px,40vw,190px) + 62px + env(safe-area-inset-bottom));translate:-50% 0;display:grid;justify-items:center;gap:8px;width:max-content;max-width:calc(100vw - 20px);color:#fff;pointer-events:none;animation:endIn .6s cubic-bezier(.2,.75,.2,1)}
+#endBar[hidden]{display:none}#endBar p{margin:0;font:600 15px/1.3 Archivo,system-ui;text-align:center;text-shadow:0 1px 3px rgb(var(--shade)),0 0 14px rgb(var(--shade)/.9);transition:opacity 1s}
+#endBar p b{margin-right:5px;font:italic 800 22px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}
+:root body #endBar div{display:flex;gap:7px;margin:0;padding:0;border:0}:root body #endBar button{background:var(--grain),var(--glassy),rgb(var(--shade)/.68)}#endBar button{pointer-events:auto;min-height:44px;padding:0 13px;border:0;border-radius:9px;color:#fff;font:700 14px Archivo,system-ui;white-space:nowrap;touch-action:manipulation;transition:opacity .6s}
+#endBar kbd{margin-left:8px;padding:2px 6px;border-radius:5px;background:#ffffffe6;color:#14181b;font:700 11px system-ui}
+#endBar.faded p{opacity:0}#endBar.faded button:not(:hover,:focus-visible){opacity:.9}
+@media(min-width:700px){.keys #endBar{bottom:92px}.keys #endBar.onFoot{bottom:146px}}#endBar.onFoot{translate:-50% -54px}@media(min-width:700px){.keys #endBar.onFoot{translate:-50% 0}}
+@media(orientation:landscape) and (max-height:610px){body:not(.keys) #endBar{bottom:calc(14px + env(safe-area-inset-bottom))}}
+:is(.chatting,.filming,.arriving,.inScene) #endBar,body[data-ride=paused] #endBar,body[data-lesson] #endBar{visibility:hidden}
+/* Upright phones: a short stack in the sky on the left, clear of the rider and the sticks */
+@media(max-width:699px) and (orientation:portrait){:root body #endBar{left:max(12px,env(safe-area-inset-left));top:calc(122px + env(safe-area-inset-top));bottom:auto;translate:none;justify-items:start;max-width:60vw}#endBar p{text-align:left}#endBar div{flex-direction:column;align-items:stretch}#endBar button{text-align:left}#endBar{animation-name:endFade}}@keyframes endFade{from{opacity:0}}
+@keyframes endIn{from{opacity:0;translate:-50% 24px}}
+:root body #finish #rideOn{position:sticky;float:right;top:0;z-index:2;min-height:44px;padding:0 16px;border:0;border-radius:9px;background:rgb(var(--shade));box-shadow:var(--rimmed);color:#fff;font-size:15px;font-weight:600}
+@media(prefers-reduced-motion:reduce){#endBar{animation:none}}
