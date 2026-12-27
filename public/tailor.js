@@ -15,8 +15,10 @@ export const onRack = top => !top || rack.has(top[0]) ? top : Object.values(CUT)
 /* What shows under the top: a tee or a hoodie, under an open jacket or a vest. A hood that is up belongs to the hoodie if the top has none of its own.
    `hide` is how much of it the jacket covers: 0 nothing (a vest), 1 the sleeves, 2 the sleeves and a hood that lies down. */
 export const VESTS = ['vest', 'workvest'], opens = o => !!o.open && !['bib', 'teddy'].some(k => (o.extras || []).includes(k)) && !(o.under && o.cut === 'knit') && !!CUT[o.cut] && !(o.cut === 'puffer' && o.hat === 'hood');
+// A shirt nobody picked a color for is dark under a pale jacket and pale under a dark one, so the two never blend into one.
+const pale = c => /^#[0-9a-f]{6}$/i.test(c || '') && [1, 3, 5].reduce((n, i) => n + parseInt(c.slice(i, i + 2), 16), 0) > 540;
 export function beneath(o) { const vest = VESTS.includes(o.cut); if (!vest && !opens(o)) return null; const warm = o.beneath === 'hoodie', up = warm && o.hat === 'hood' && (vest || o.cut === 'flannel');
-  return { cut: warm ? 'hoodie' : 'knit', hood: up, piece: warm ? up ? UP.hoodie : CUT.hoodie : ['tee', 'tee'], hide: vest ? '0.' : o.cut === 'flannel' ? '1.' : '2.', color: o.inner || (warm ? '#8d8f92' : '#e8e6e0') }; }
+  return { cut: warm ? 'hoodie' : 'knit', hood: up, piece: warm ? up ? UP.hoodie : CUT.hoodie : ['tee', 'tee'], hide: vest ? '0.' : o.cut === 'flannel' ? '1.' : '2.', color: o.inner || (warm ? '#8d8f92' : pale(o.jacket) ? '#2b2e33' : '#e8e6e0') }; }
 export const piecesOf = (o, board) => { const low = LOWS[o.leg] || (board || o.fit === 'baggy' ? 'wide' : 'baggy'), tee = !!o.under && o.cut === 'knit'; return [low, ...(topOf(o.cut, o.hat === 'hood' && !tee && !VESTS.includes(o.cut) && !beneath(o)?.hood, tee) || ['shell', 'shell']), ...(beneath(o)?.piece || [])]; };
 
 export function unpack(name, buffer) {
