@@ -2,54 +2,80 @@
    Everything still is poured into one mesh for each material, so a whole village costs about as much to draw as a handful of boxes did.
    It is built a little at a time while you ride down to it, so nothing stutters. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import { makeFirs } from './mountain.js';
+import { makeFirs, SUN } from './mountain.js';
+import { aged, fetchScans, glassy } from './scans.js';
+import { RICH } from './rich.js';
 import { STYLES, BEAT } from './village.js';
 const pi = Math.PI, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), FAR = 760, WARM = '#ffd08a', IRON = '#2b3037', STEEL = '#8d96a1';
+const smoothstep = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const roll = (i, k = 0) => { const n = Math.sin(i * 127.1 + k * 311.7 + 4.2) * 43758.5453; return n - Math.floor(n); };
+const soft = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = smoothstep(0, 1, x - i), v = smoothstep(0, 1, y - j), h = (a, b) => roll(a, b); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; };
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 const picture = (cv, wrap) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 
 /* ---------- materials ----------
-   Two metres of cladding each, in greys, so one picture serves every colour of house. */
+   The boards, stone, slate and windows are scans and photographs, see scans.js. Every colour of house uses the same ones. */
 let skins = null;
-function materials() {
-  if (skins) return skins;
-  const N = 256, paint = f => { const [cv, x] = canvas(N, N); x.fillStyle = '#e4e4e4'; x.fillRect(0, 0, N, N); f(x); return picture(cv, true); }, grey = v => { v = clamp(v, 0, 255) | 0; return `rgb(${v},${v},${v})`; };
-  const grain = (x, a, b, w, h, seed, along) => { for (let k = 0; k < 14; k++) { x.fillStyle = `rgba(0,0,0,${.05 + .1 * roll(seed, k)})`; const u = roll(seed, k + 20); if (along) x.fillRect(a, b + u * h, w, 1); else x.fillRect(a + u * w, b, 1, h); } };
-  const wood = paint(x => { for (let i = 0; i < 10; i++) { const a = i * 25.6; x.fillStyle = grey(196 + 52 * roll(i, 1)); x.fillRect(a, 0, 26, N); grain(x, a, 0, 25, N, i, false); x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(a, 0, 2, N); } });
-  const clap = paint(x => { for (let i = 0; i < 11; i++) { const b = i * N / 11; x.fillStyle = grey(226 + 20 * roll(i, 2)); x.fillRect(0, b, N, 24); x.fillStyle = 'rgba(0,0,0,.34)'; x.fillRect(0, b, N, 3); x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(0, b + 3, N, 2); } });
-  const log = paint(x => { for (let i = 0; i < 6; i++) { const h = N / 6, b = i * h, g = x.createLinearGradient(0, b, 0, b + h); g.addColorStop(0, grey(80)); g.addColorStop(.25, grey(235)); g.addColorStop(.6, grey(205)); g.addColorStop(1, grey(70)); x.fillStyle = g; x.fillRect(0, b, N, h); grain(x, 0, b + 6, N, h - 10, i + 40, true); } });
-  const stone = paint(x => { x.fillStyle = grey(96); x.fillRect(0, 0, N, N); for (let r = 0; r < 7; r++) { const h = N / 7; let a = -20 * roll(r, 3); for (let k = 0; a < N; k++) { const w = 26 + 34 * roll(r, k + 9); x.fillStyle = grey(165 + 85 * roll(r, k + 50)); x.beginPath(); x.roundRect(a + 1.5, r * h + 1.5, Math.min(w, N - a) - 3, h - 3, 7); x.fill(); a += w; } } });
-  const phong = (o = {}) => new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#1c2027', shininess: 18, ...o });
-  return skins = { plain: phong({ shininess: 40, specular: '#2a2f38' }), wood: phong({ map: wood }), clap: phong({ map: clap }), log: phong({ map: log }), stone: phong({ map: stone }),
-    snow: phong({ specular: '#2a3444', shininess: 26 }), pane: phong({ specular: '#aebfd6', shininess: 110 }), lit: new THREE.MeshBasicMaterial({ vertexColors: true }) };
+function materials(phone) {
+  if (skins) return skins; fetchScans(phone);
+  const phong = (kind, o = {}) => aged(new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#2a2f38', shininess: 18, ...o }), kind, SUN, phone);
+  return skins = { ...Object.fromEntries(['wood', 'clap', 'log', 'stone', 'roof', 'deck'].map(k => [k, phong(k)])), beam: phong('wood'), plain: phong('plain', { shininess: 40 }), snow: phong('snow', { specular: '#2a3444', shininess: 26 }),
+    ice: phong('ice', { specular: '#c8d8ea', shininess: 90 }), pane: phong('pane', { specular: '#aebfd6', shininess: 110 }), glass: glassy(new THREE.MeshBasicMaterial(), SUN), lit: new THREE.MeshBasicMaterial({ vertexColors: true }) };
 }
 
 /* ---------- one mesh for each material ---------- */
 const SHAPES = {}; const shape = (name, make) => SHAPES[name] ||= (() => { const g = make(), f = g.index ? g.toNonIndexed() : g; return { p: f.attributes.position.array, n: f.attributes.normal.array }; })();
-const BOX = () => shape('box', () => new THREE.BoxGeometry(1, 1, 1)), ROD = () => shape('rod', () => new THREE.CylinderGeometry(1, 1, 1, 9)), BALL = () => shape('ball', () => new THREE.SphereGeometry(1, 14, 9)),
-  CONE = n => shape('cone' + n, () => { const g = new THREE.ConeGeometry(1, 1, n, 1, true).toNonIndexed(); g.computeVertexNormals(); return g; }), DOT = () => shape('dot', () => new THREE.OctahedronGeometry(1, 0)),
+const cells = l => l > 2.6 ? Math.min(24, Math.ceil(l / 1.7)) : 1; // big walls are cut up, so lamps can light a part of one
+const CLAD = { wood: 1, clap: 1, log: 1, stone: 1, roof: 1, deck: 1 };
+const BOX = (a = 1, b = 1, c = 1) => shape('box' + a + '.' + b + '.' + c, () => new THREE.BoxGeometry(1, 1, 1, a, b, c)), ROD = () => shape('rod', () => new THREE.CylinderGeometry(1, 1, 1, 9)), BALL = () => shape('ball', () => new THREE.SphereGeometry(1, 14, 9)),
+  CONE = n => shape('cone' + n, () => { const g = new THREE.ConeGeometry(1, 1, n, 1, true).toNonIndexed(); g.computeVertexNormals(); return g; }), DOT = big => shape('dot' + big, () => new THREE.IcosahedronGeometry(1, big)), PANE = () => shape('pane', () => new THREE.PlaneGeometry(1, 1)),
+  LUMP = (k, big) => shape('lump' + k + big, () => { const g = big ? new THREE.SphereGeometry(1, 26, 14) : new THREE.SphereGeometry(1, 9, 5), p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const q = 1 + .16 * Math.sin(v.x * 3.1 + k * 2) * Math.cos(v.z * 2.7 + k) + .07 * Math.sin(v.x * 7 + v.y * 5 + k * 3) * Math.sin(v.z * 8 + k); p.setXYZ(i, v.x * q, v.y * q, v.z * q); } g.computeVertexNormals(); return g; }),
   // The three-cornered wall under a roof: 1 long, 1 deep at the foot, 1 high.
   PRISM = () => shape('prism', () => { const a = [-.5, 0, -.5], b = [-.5, 0, .5], c = [-.5, 1, 0], d = [.5, 0, -.5], e = [.5, 0, .5], f = [.5, 1, 0], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([a, b, c, d, f, e, b, e, f, b, f, c, d, a, c, d, c, f].flat(), 3)); g.computeVertexNormals(); return g; });
 function pour() {
-  const pots = {}, stack = [new THREE.Matrix4()], M = new THREE.Matrix4(), T = new THREE.Matrix4(), O = new THREE.Object3D(), C = new THREE.Color();
-  const put = (kind, g, col, sx, sy, sz, x, y, z, ry = 0, rx = 0, rz = 0) => {
-    O.position.set(x, y, z); O.rotation.set(rx, ry, rz, 'YXZ'); O.updateMatrix(); const m = M.multiplyMatrices(stack.at(-1), O.matrix).elements, pot = pots[kind] ||= { p: [], n: [], u: [], c: [] }; C.set(col); const { r, g: gg, b } = C;
+  const pots = {}, lamps = [], jobs = [], stack = [new THREE.Matrix4()], M = new THREE.Matrix4(), T = new THREE.Matrix4(), O = new THREE.Object3D(), C = new THREE.Color();
+  // `along` says which way the grain of a beam runs: 0 along x, 1 upright, 2 along z. `extra` is for windows only.
+  let foot = 0, count = 0;
+  const put = (kind, g, col, sx, sy, sz, x, y, z, ry = 0, rx = 0, rz = 0, along = 1, extra = null) => {
+    O.position.set(x, y, z); O.rotation.set(rx, ry, rz, 'YXZ'); O.updateMatrix(); C.set(col);
+    jobs.push([kind, g, M.multiplyMatrices(stack.at(-1), O.matrix).elements.slice(), sx, sy, sz, along, extra, foot, roll(++count, 77) * 9 * (kind === 'beam' || kind === 'wood'), C.r, C.g, C.b]);
+  };
+  // What the pieces ask for is only noted down. This works it out, a little at a time.
+  const work = ([kind, g, m, sx, sy, sz, along, extra, foot, own, r, gg, b]) => {
+    const pot = pots[kind] ||= { p: [], n: [], u: [], c: [], h: [], e: [], l: [] };
     for (let i = 0; i < g.p.length; i += 3) {
       const a = g.p[i] * sx, h = g.p[i + 1] * sy, d = g.p[i + 2] * sz; let u = g.n[i] / sx, v = g.n[i + 1] / sy, w = g.n[i + 2] / sz; const l = Math.hypot(u, v, w) || 1; u /= l; v /= l; w /= l;
       pot.p.push(m[0] * a + m[4] * h + m[8] * d + m[12], m[1] * a + m[5] * h + m[9] * d + m[13], m[2] * a + m[6] * h + m[10] * d + m[14]); pot.n.push(m[0] * u + m[4] * v + m[8] * w, m[1] * u + m[5] * v + m[9] * w, m[2] * u + m[6] * v + m[10] * w);
-      Math.abs(v) > .7 ? pot.u.push(a / 2, d / 2) : Math.abs(u) > .7 ? pot.u.push(d / 2, h / 2) : pot.u.push(a / 2, h / 2); pot.c.push(r, gg, b);
+      pot.h.push(m[1] * a + m[5] * h + m[9] * d + m[13] - foot); // how high above the ground of its own piece
+      if (extra) { pot.u.push(extra.x + a, extra.y + h); pot.e.push(g.p[i] + .5, g.p[i + 1] + .5); pot.c.push(...extra.room); pot.l.push(...extra.look); continue; }
+      const f = Math.abs(v) > .7 ? 1 : Math.abs(u) > .7 ? 0 : 2, [U, W] = along === 0 ? f === 1 ? [d, a] : f === 2 ? [h, a] : [d, h] : along === 2 ? f === 1 ? [a, d] : f === 0 ? [h, d] : [a, h] : f === 1 ? [a, d] : f === 0 ? [d, h] : [a, h];
+      pot.u.push(U + own, W + own * 1.7); pot.c.push(r, gg, b);
     }
   };
   return {
-    box: (kind, col, w, h, d, x, y, z, ...turn) => put(kind, BOX(), col, w, h, d, x, y, z, ...turn), rod: (kind, col, r, h, x, y, z, ...turn) => put(kind, ROD(), col, r, h, r, x, y, z, ...turn),
+    box: (kind, col, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) => { const l = [w, h, d], top = Math.max(w, h, d), i = l.indexOf(top), next = Math.max(...l.filter((_, k) => k !== i)); put(kind, CLAD[kind] ? BOX(...l.map(cells)) : BOX(), col, w, h, d, x, y, z, ry, rx, rz, kind === 'beam' || (kind === 'wood' && top > next * 2.4) ? i : 1); },
+    // One pane of a window, looking out along z. room: how wide, high and deep the room behind it is. ox, oy: where the pane sits in the front of that room. kind: which photograph. on: how brightly it is lit.
+    glass(w, h, x, y, z, { room = [4, 2.7, 4.2], ox = 0, oy = 1.4, kind = 2, on = 0, turn = 0 }) { put('glass', PANE(), '#fff', w, h, 1, x, y, z, 0, 0, 0, 1, { x: ox, y: oy, room, look: [kind / 255, on, turn, roll(count, 31)] }); },
+    lump: (k, col, a, b, c, x, y, z) => put('snow', LUMP(k, a + b + c > 2), col, a, b, c, x, y, z), sheet: (kind, g, col) => put(kind, g, col, 1, 1, 1, 0, 0, 0),
+    // A lamp or a fire that shines on what stands near it, `r` metres out.
+    lamp(x, y, z, r, col, k = 1) { const p = new THREE.Vector3(x, y, z).applyMatrix4(stack.at(-1)), c = new THREE.Color(col); lamps.push([p.x, p.y, p.z, r, c.r * k, c.g * k, c.b * k]); }, get foot() { return foot; }, set foot(y) { foot = y; }, rod: (kind, col, r, h, x, y, z, ...turn) => put(kind, ROD(), col, r, h, r, x, y, z, ...turn),
     ball: (kind, col, a, b, c, x, y, z, ...turn) => put(kind, BALL(), col, a, b, c, x, y, z, ...turn), cone: (kind, col, r, h, x, y, z, n = 8, ...turn) => put(kind, CONE(n), col, r, h, r, x, y, z, ...turn),
-    prism: (kind, col, w, h, d, x, y, z, ...turn) => put(kind, PRISM(), col, w, h, d, x, y, z, ...turn), dot: (col, r, x, y, z) => put('lit', DOT(), col, r, r, r, x, y, z),
+    prism: (kind, col, w, h, d, x, y, z, ...turn) => put(kind, PRISM(), col, w, h, d, x, y, z, ...turn), dot: (col, r, x, y, z) => put('lit', DOT(+(r > .08)), col, r, r, r, x, y, z),
     // Everything `f` pours is moved and turned along.
     at(x, y, z, turn, f) { O.position.set(x, y, z); O.rotation.set(0, turn, 0); O.updateMatrix(); stack.push(T.multiplyMatrices(stack.at(-1), O.matrix).clone()); f(); stack.pop(); },
     spot(x, y, z) { return new THREE.Vector3(x, y, z).applyMatrix4(stack.at(-1)); },
-    *meshes() { for (const kind in pots) { const q = pots[kind], g = new THREE.BufferGeometry(); for (const [name, list, n] of [['position', q.p, 3], ['normal', q.n, 3], ['color', q.c, 3], ['uv', q.u, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, n));
-      g.computeBoundingSphere(); const m = new THREE.Mesh(g, materials()[kind]); m.castShadow = kind !== 'lit'; m.receiveShadow = kind !== 'lit'; yield m; } }
+    /* How much of every lamp falls on every corner. The lamps are sorted into squares eight metres wide first, so each corner asks only the few near it. */
+    *shine() {
+      let n = 0; for (const j of jobs) { work(j); if ((n += j[1].p.length) > 9000) { n = 0; yield; } } jobs.length = 0;
+      const C = 8, map = new Map(); for (const l of lamps) for (let i = Math.floor((l[0] - l[3]) / C); i <= Math.floor((l[0] + l[3]) / C); i++) for (let j = Math.floor((l[2] - l[3]) / C); j <= Math.floor((l[2] + l[3]) / C); j++) { const k = i * 4096 + j; map.has(k) ? map.get(k).push(l) : map.set(k, [l]); }
+      for (const kind in pots) { if (kind === 'lit' || kind === 'glass') continue; const { p, n, h, l } = pots[kind];
+        for (let i = 0; i < p.length; i += 3) { let r = 0, g = 0, b = 0; for (const [x, y, z, R, cr, cg, cb] of map.get(Math.floor(p[i] / C) * 4096 + Math.floor(p[i + 2] / C)) || []) { const dx = x - p[i], dy = y - p[i + 1], dz = z - p[i + 2], d = Math.hypot(dx, dy, dz); if (d >= R) continue; const w = (1 - (d / R) ** 2) ** 2 * (.3 + .7 * Math.max(0, (dx * n[i] + dy * n[i + 1] + dz * n[i + 2]) / (d || 1))); r += cr * w; g += cg * w; b += cb * w; }
+          l.push(r / 2, g / 2, b / 2, clamp(h[i / 3] / 25.5)); if (i % 9000 === 0) yield; } }
+    },
+    *meshes(phone) { const tiny = list => { const o = new Int8Array(list.length); for (let i = 0; i < o.length; i++) o[i] = Math.round(list[i] * 127); return o; }, small = (list, n) => { const o = new Uint8Array(list.length); for (let i = 0; i < o.length; i++) o[i] = clamp(list[i]) * 255 + .5; return new THREE.BufferAttribute(o, n, true); };
+      for (const kind in pots) { const q = pots[kind], g = new THREE.BufferGeometry(), glass = kind === 'glass'; g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(tiny(q.n), 3, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.u, 2));
+        g.setAttribute(glass ? 'room' : 'color', glass ? new THREE.Float32BufferAttribute(q.c, 3) : new THREE.Float32BufferAttribute(q.c, 3)); if (glass) g.setAttribute('pane', small(q.e, 2)); if (kind !== 'lit') g.setAttribute('lamp', small(q.l, 4));
+        g.computeBoundingSphere(); const m = new THREE.Mesh(g, materials(phone)[kind]), solid = kind !== 'lit' && !glass; m.castShadow = solid && kind !== 'ice'; m.receiveShadow = solid; pots[kind] = null; delete pots[kind]; yield m; } }
   };
 }
 
@@ -75,79 +101,89 @@ const poster = (text, w, h, back, ink = '#ffffff', glow = 0, sub = '') => {
 };
 
 /* ---------- one village ---------- */
-function* build(b, { ground, dark }, all, live) {
-  const P = pour(), S = STYLES[b.style], { box, rod, ball, cone, prism, dot, at } = P, home = all.position, glows = [], flames = [], firs = [], wires = [], trims = S.trim, shine = dark ? 1 : .8;
+function* build(b, { ground, dark, phone }, all, live) {
+  const P = pour(), S = STYLES[b.style], { box, rod, ball, cone, prism, dot, at, glass } = P, home = all.position, glows = [], flames = [], firs = [], wires = [], trims = S.trim, post = parseInt(S.trim.slice(1, 3), 16) < 128 ? 'beam' : 'plain', shine = dark ? 1 : .8;
   const bulb = c => new THREE.Color(c).multiplyScalar(dark ? 1.25 : .82), amber = bulb(WARM), COLS = ['#ff5a4a', '#ffd34d', '#5ad1ff', '#7dea7a', '#ff8ae0'].map(bulb);
   const sign = (text, w, h, back, x, y, z, turn = 0, ink, sub) => { const m = poster(text, w, h, back, ink, dark ? .55 : .06, sub); m.position.copy(P.spot(x, y, z)); m.rotation.y = now.way + turn; all.add(m); };
-  const glow = (x, z, r, col) => { if (dark) { const p = P.spot(x, 0, z); glows.push([p.x, p.z, r, new THREE.Color(col)]); } }; let now = null, seed = 1;
+  const glow = (x, z, r, col) => { P.lamp(x, 1.9, z, r * 1.25, col, .55); if (dark) { const p = P.spot(x, 0, z); glows.push([p.x, p.z, r, new THREE.Color(col)]); } }; let now = null, seed = 1, drift = 0;
   /* A pitched roof, ridge along x, with the wall under it and snow on top. `y` is the top of the walls. */
   const roof = (w, d, y, pitch, over, wall, col, tiles, snow = .34) => {
-    const half = d / 2 + over, rise = d / 2 * pitch, a = Math.atan(pitch), long = half * Math.hypot(1, pitch), W = w + over * 1.6; prism(wall, col, w, rise, d, 0, y, 0);
-    for (const k of [1, -1]) { const lay = (kind, c, t, off, cut, ends) => box(kind, c, W - ends, t, long - cut, 0, y + rise - half / 2 * pitch + off * Math.cos(a) + cut / 2 * Math.sin(a), k * (half / 2 - cut / 2 * Math.cos(a) + off * Math.sin(a)), 0, k * a, 0);
-      lay('plain', tiles, .24, .12, 0, 0); if (snow) lay('snow', '#f5f8fd', snow, .24 + snow / 2, .32, .36); for (const e of [-1, 1]) box('plain', trims, .14, .34, long, e * (W / 2 + .02), y + rise - half / 2 * pitch + .04, k * half / 2, 0, k * a, 0); }
-    if (snow) box('snow', '#f5f8fd', W - .4, .3, .7, 0, y + rise + .34 / Math.cos(a) + .16, 0); return y + rise;
+    const half = d / 2 + over, rise = d / 2 * pitch, a = Math.atan(pitch), long = half * Math.hypot(1, pitch), W = w + over * 1.6, top = y + rise; prism(wall, col, w, rise, d, 0, y, 0);
+    for (const k of [1, -1]) { const lay = (kind, c, t, off) => box(kind, c, W, t, long, 0, top - half / 2 * pitch + off * Math.cos(a), k * (half / 2 + off * Math.sin(a)), 0, k * a, 0);
+      lay('roof', tiles, .2, .1); for (const e of [-1, 1]) box(post, trims, .14, .34, long, e * (W / 2 + .02), top - half / 2 * pitch + .04, k * half / 2, 0, k * a, 0); box(post, trims, W, .26, .1, 0, top - half * pitch + .02, k * (half - .02)); }
+    if (!snow) return top;
+    /* The snow lies over both sides in one piece: it follows the ridge in a soft curve, bulges at the eaves and is never the same depth twice. */
+    const seed = ++drift * 7.3, L = half + .1, A = W / 2 + .06, lift = .22 / Math.cos(a), deep = snow * 1.25 / Math.cos(a), step = l => { const n = Math.max(2, Math.round(l / (phone ? 2 : 1.4))), o = []; for (const e of [0, .025, .09, .2, .38]) o.push(-l / 2 + e); for (let i = 1; i < n; i++) { const v = -l / 2 + .38 + (l - .76) * i / n; o.push(v); } for (const e of [.38, .2, .09, .025, 0]) o.push(l / 2 - e); return o; };
+    const X = step(A * 2), Z = step(L * 2), p = [], q = [], nx = X.length, N2 = (x, z) => soft(x * .42 + seed, z * .5 + seed * 2) * .7 + soft(x * 1.3 + seed, z * 1.5) * .3, curl = e => Math.pow(1 - Math.pow(1 - Math.min(1, e / .4), 2.6), 1 / 2.6);
+    for (const z of Z) for (const x of X) { const n = N2(x, z), e = curl(A - Math.abs(x)) * curl(L - Math.abs(z)), wave = (soft(x * .9 + seed * 3, z > 0 ? 3 : 8) - .35) * .22 * smoothstep(L - 1, L, Math.abs(z)); // the edge creeps over the eaves here and there
+      p.push(x, top + lift - pitch * (Math.sqrt(z * z + .3) - .4) + deep * e * (.62 + .75 * n) - (e ? 0 : .16), z + Math.sign(z) * wave); }
+    for (let j = 0; j < Z.length - 1; j++) for (let i = 0; i < nx - 1; i++) { const c = j * nx + i; q.push(c, c + nx, c + 1, c + 1, c + nx, c + nx + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(q); g.computeVertexNormals(); const f = g.toNonIndexed(); P.sheet('snow', { p: f.attributes.position.array, n: f.attributes.normal.array }, '#f5f8fd');
+    // Icicles, in clusters, longest where the sun gets at them.
+    if (w > 3) for (const k of [1, -1]) for (let x = -A + .2; x < A; x += .13 + .2 * roll(x * 9, seed)) { const n = soft(x * .7 + seed, k * 5 + 2); if (n < .5) continue; const l = (.1 + .75 * roll(x * 31, seed) ** 2) * (n - .3) * 1.7; cone('ice', '#dfeaf4', .022 + l * .028, l, x, top - half * pitch - .1 - l / 2, k * (half + .06), 5, 0, pi); }
+    return top;
   };
   // Rows of windows on a wall that looks along z. `gap(x, floor)` leaves room for doors.
-  const windows = (w, floors, y, z, { high = 3.1, big = false, gap = () => false } = {}) => { const n = Math.max(1, Math.floor((w - 1.2) / 2.7)); for (let f = 0; f < floors; f++) for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * (w - 1) / n; if (gap(x, f)) continue; const on = roll(++seed, 3) < (dark ? .72 : .2), W = big && !f ? 1.9 : 1.25, H = big && !f ? 2 : 1.5, Y = y + f * high + 1.75;
-    box('plain', trims, W + .26, H + .26, .12, x, Y, z + .04); box(on ? 'lit' : 'pane', on ? amber.clone().multiplyScalar(.7 + .3 * roll(seed, 5)) : '#33475c', W, H, .06, x, Y, z + .1); box('plain', trims, .07, H, .05, x, Y, z + .14); box('plain', trims, W, .07, .05, x, Y + .12, z + .14); box('snow', '#f5f8fd', W + .2, .1, .2, x, Y - H / 2 - .06, z + .16); } };
+  const windows = (w, floors, y, face, { high = 3.1, base = 0, big = false, gap = () => false } = {}) => { const n = Math.max(1, Math.floor((w - 1.2) / 2.7)); for (let f = 0; f < floors; f++) for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * (w - 1) / n; if (gap(x, f)) continue; const on = roll(++seed, 3) < (dark ? .72 : .2), W = big && !f ? 1.9 : 1.25, H = big && !f ? 2 : 1.5, Y = y + f * high + 1.75, z = face + (f ? 0 : base);
+    for (const k of [-1, 1]) { box(post, trims, .15, H + .3, .14, x + k * (W / 2 + .07), Y, z + .06); box(post, trims, W + .02, .15, .14, x, Y + k * (H / 2 + .07), z + .06); } glass(W, H, x, Y, z + .03, { room: [3.6 + roll(seed, 6), 2.75, 4 + roll(seed, 7)], ox: (roll(seed, 8) - .5) * 1.2, oy: 1.62, kind: big && !f ? 1 : 2 + (roll(seed, 9) * 2 | 0), on: on ? .55 + .4 * roll(seed, 5) : .05, turn: roll(seed, 11) }); box(post, trims, .06, H, .05, x, Y, z + .06); box(post, trims, W, .06, .05, x, Y + .12, z + .06); box(post, trims, W + .4, .07, .22, x, Y - H / 2 - .17, z + .1); P.lump(seed % 5, '#f5f8fd', W * .56, .1 + .06 * roll(seed, 12), .12, x, Y - H / 2 - .12, z + .12); if (on && !(i % 2)) P.lamp(x, Y, z + .7, 2.6, WARM, .34); } };
   const round = (w, d, f) => { f(w, d / 2, 0); for (const [turn, W, D] of [[pi / 2, d, w / 2], [pi, w, d / 2], [-pi / 2, d, w / 2]]) at(0, 0, 0, turn, () => f(W, D, turn)); };
-  const bulbs = (w, y, z, every = .8) => { for (let x = -w / 2; x <= w / 2; x += every) dot(amber, .07, x, y, z); };
-  const door = (x, z, y = 0) => { box('plain', trims, 2.5, 2.7, .16, x, y + 1.3, z + .05); box('lit', amber.clone().multiplyScalar(.85), 2.1, 2.25, .08, x, y + 1.2, z + .12); for (const k of [-1.05, 0, 1.05]) box('plain', trims, .1, 2.3, .08, x + k, y + 1.2, z + .17); };
+  const bulbs = (w, y, z, every = .8) => { for (let x = -w / 2; x <= w / 2; x += every) dot(amber, .055, x, y, z); for (let x = -w / 2 + 1; x < w / 2; x += 2.4) P.lamp(x, y - .15, z - .1, 3.6, WARM, .42); };
+  const door = (x, z, y = 0) => { for (const k of [-1, 1]) box(post, trims, .2, 2.7, .2, x + k * 1.15, y + 1.3, z + .07); box(post, trims, 2.5, .3, .2, x, y + 2.5, z + .07); glass(2.1, 2.3, x, y + 1.2, z + .06, { room: [7, 3, 8], oy: 1.2, kind: 1, on: .85, turn: .1 }); P.lamp(x, y + 2.2, z + 1.2, 4.5, WARM, .6); for (const k of [-1.05, 0, 1.05]) box(post, trims, .1, 2.3, .08, x + k, y + 1.2, z + .17); };
   const skis = (x, y, z, i, lean) => { const c = ['#d8462f', '#1d5fb8', '#efb52b', '#23a36b', '#e8ebee', '#20252c', '#8e44ad', '#f07aa8'][roll(i, 8) * 8 | 0]; if (roll(i, 9) < .3) { box('plain', c, .27, 1.5, .03, x, y + .78, z, 0, lean); box('plain', '#15181c', .2, .12, .1, x, y + .55, z + .05, 0, lean); box('plain', '#15181c', .2, .12, .1, x, y + 1.02, z - .02, 0, lean); } else for (const k of [-.06, .06]) { box('plain', c, .1, 1.72, .03, x + k, y + .88, z, 0, lean); box('plain', '#15181c', .07, .3, .08, x + k, y + .85, z + .03, 0, lean); } };
   const chair = (x, z, face, c) => at(x, 0, z, face, () => { box('plain', c, .58, .06, .55, 0, .36, .02, 0, -.12); for (let i = -2; i < 3; i++) box('plain', c, .1, .8, .04, i * .115, .72, -.32, 0, -.32); for (const k of [-1, 1]) { box('plain', c, .13, .05, .72, k * .37, .56, -.02); box('plain', c, .06, .56, .1, k * .36, .28, .26); box('plain', c, .06, .42, .1, k * .3, .2, -.3); } });
 
   const MAKE = {
     lodge(p) {
       const { w, d, floors: f } = p, H = .3 + f * 3.1, wall = S.wall, pitch = S.pitch; box('stone', S.stone, w + .3, 4, d + .3, 0, -.75, 0); box(wall, p.col, w, H, d, 0, H / 2, 0); const top = roof(w, d, H, pitch, 1.3, wall, p.col, p.roof);
-      round(w, d, (W, z, turn) => { windows(W, f, .1, z, { big: !turn, gap: turn ? undefined : x => Math.abs(x) < (f > 1 ? w * .19 + .5 : 1.7) }); for (const k of [-1, 1]) box('plain', trims, .34, H, .34, k * (W / 2 - .1), H / 2, z - .1); });
+      round(w, d, (W, z, turn) => { windows(W, f, .1, z, { base: .15, big: !turn, gap: turn ? undefined : x => Math.abs(x) < (f > 1 ? w * .19 + .5 : 1.7) }); for (const k of [-1, 1]) box(post, trims, .34, H, .34, k * (W / 2 - .1), H / 2, z - .1); });
       if (f > 1) { // a tall glazed front over the way in, where you can see the bar and the fire inside
-        const g = w * .36, out = 1.5, rise = g / 2 * Math.max(pitch, .4), z = d / 2 + out, Y = H - .2; at(0, 0, 0, 0, () => box(wall, p.col, g, Y, out + .2, 0, Y / 2, d / 2 + out / 2));
+        const g = w * .36, out = 1.5, rise = g / 2 * Math.max(pitch, .4), z = d / 2 + out, Y = H - .2; at(0, 0, 0, 0, () => box(wall, p.col, g, Y, out + .2, 0, Y / 2, d / 2 + out / 2 - .14));
         at(0, 0, d / 2 - 2, -pi / 2, () => roof(out * 2 + 4, g, Y, Math.max(pitch, .4), .8, wall, p.col, p.roof)); const n = Math.max(3, Math.round(g / 2)), P2 = g - 1;
-        for (let i = 0; i < n; i++) for (let k = 0; k < f; k++) { const x = (i - (n - 1) / 2) * P2 / n; if (!k && Math.abs(x) < 1.4) continue; box('lit', amber.clone().multiplyScalar(.55 + .4 * roll(i + 9, k)), P2 / n - .16, k ? 2.7 : 2.4, .08, x, k * 3.1 + 1.55, z + .1); }
-        for (let i = 0; i <= n; i++) box('plain', trims, .2, Y - .2, .26, (i - n / 2) * P2 / n, Y / 2, z + .1); for (let k = 1; k <= f; k++) box('plain', trims, g - .7, .24, .3, 0, k * 3.1 - .06, z + .1); door(0, z + .02);
-        for (const k of [-1, 1]) { box('stone', S.stone, 1, 1.7, 1, k * (g / 2 - .1), .8, z + .5); box('plain', trims, .42, Y - 1, .42, k * (g / 2 - .1), Y / 2 + .6, z + .5); }
-        sign(p.name, Math.min(g + 1.2, 11), 1.15, '#1c2433', 0, Y + rise * .3, z + 1.05); bulbs(w, H - .1, d / 2 + 1.28, .9);
+        for (let i = 0; i < n; i++) for (let k = 0; k < f; k++) { const x = (i - (n - 1) / 2) * P2 / n; if (!k && Math.abs(x) < 1.4) continue; { const h = k ? 2.72 : 2.5; glass(P2 / n - .16, h, x, k * 3.1 + 1.55, z + .13, { room: [w * .6, 3.1, 9], ox: x, oy: 1.5, kind: k % 2, on: k ? .8 : .95, turn: .28 + k * .37 }); if (k && !(i % 2)) P.lamp(x, k * 3.1 + 1.5, z + 1.4, 5, WARM, .4); } }
+        for (let i = 0; i <= n; i++) box(post, trims, .2, Y - .2, .26, (i - n / 2) * P2 / n, Y / 2, z + .1); for (let k = 1; k <= f; k++) box(post, trims, g - .7, .24, .3, 0, k * 3.1 - .06, z + .1); door(0, z + .02);
+        for (const k of [-1, 1]) { box('stone', S.stone, 1, 1.7, 1, k * (g / 2 - .1), .8, z + .5); box(post, trims, .42, Y - 1, .42, k * (g / 2 - .1), Y / 2 + .6, z + .5); }
+        sign(p.name, Math.min(g + 1.2, 11), 1.15, '#1c2433', 0, Y + rise * .3, z + 1.05); bulbs(w, H - 1.3 * pitch - .16, d / 2 + 1.42, .9);
         for (const x of [-w * .36, w * .36]) at(x, H + 1, d * .24, -pi / 2, () => { box(wall, p.col, d * .3, 2, 2.4, 0, .4, 0); at(d * .15, -.4, 0, pi / 2, () => windows(2.6, 1, -.8, 0)); roof(d * .3, 2.4, 1.4, .8, .4, wall, p.col, p.roof, .22); });
         box('stone', S.stone, 1.9, top + 1.4, 1.6, -w * .3, (top + 1.4) / 2, -d * .16); box('snow', '#f5f8fd', 1.8, .22, 1.5, -w * .3, top + 1.5, -d * .16);
-      } else { door(0, d / 2); sign(p.name, w * .5, .8, '#1c2433', 0, H - 1.3 * pitch + .5, d / 2 + 1.5); bulbs(w, H - .1, d / 2 + 1.28); box('stone', S.stone, 1.2, top + 1, 1.2, w * .32, (top + 1) / 2, 0); }
-      if (p.deck) { const y = f > 1 ? .5 : .22, D = p.deck, z = d / 2 + D / 2; box('wood', '#9a7450', w - 1, .16, D, 0, y - .08, z); box('plain', trims, w - 1, y + 1, .14, 0, y / 2 - .6, z + D / 2 - .06); for (let k = 0; k < 3; k++) box('wood', '#8a6646', 5, .14, .4, 0, y - .1 - k * .16, z + D / 2 + .2 + k * .36);
-        if (f > 1) for (const k of [-1, 1]) { const from = 2.8, to = w / 2 - .6, n = Math.ceil((to - from) / 2); for (let i = 0; i <= n; i++) { const x = k * (from + (to - from) * i / n); box('plain', trims, .12, 1.05, .12, x, y + .5, z + D / 2 - .1); if (i % 2) dot(amber, .09, x, y + 1.12, z + D / 2 - .1); } for (const h of [.4, .7, 1.02]) box('plain', trims, to - from, .06, .07, k * (from + to) / 2, y + h, z + D / 2 - .1); } }
+      } else { door(0, d / 2); sign(p.name, w * .5, .8, '#1c2433', 0, H - 1.3 * pitch + .5, d / 2 + 1.5); bulbs(w, H - 1.3 * pitch - .16, d / 2 + 1.42); box('stone', S.stone, 1.2, top + 1, 1.2, w * .32, (top + 1) / 2, 0); }
+      if (p.deck) { const y = f > 1 ? .5 : .22, D = p.deck, z = d / 2 + D / 2; box('deck', '#a3825f', w - 1, .16, D, 0, y - .08, z); box(post, trims, w - 1, y + 1, .14, 0, y / 2 - .6, z + D / 2 - .06); for (let k = 0; k < 3; k++) box('deck', '#8a6646', 5, .14, .4, 0, y - .1 - k * .16, z + D / 2 + .2 + k * .36);
+        if (f > 1) for (const k of [-1, 1]) { const from = 2.8, to = w / 2 - .6, n = Math.ceil((to - from) / 2); for (let i = 0; i <= n; i++) { const x = k * (from + (to - from) * i / n); box(post, trims, .12, 1.05, .12, x, y + .5, z + D / 2 - .1); if (i % 2) dot(amber, .09, x, y + 1.12, z + D / 2 - .1); } for (const h of [.4, .7, 1.02]) box(post, trims, to - from, .06, .07, k * (from + to) / 2, y + h, z + D / 2 - .1); } }
       glow(0, d / 2 + 7, w * .5, '#c98a45'); glow(0, d / 2 + 2, w * .32, '#d99a50');
     },
     hotel(p) {
       const { w, d, floors: f } = p, base = 3.7, H = base + (f - 1) * 3.1; box('stone', S.stone, w + .24, base + 3, d + .24, 0, base / 2 - 1.5, 0); if (f > 1) box(S.wall, p.col, w, H - base, d, 0, (H + base) / 2, 0); const top = roof(w, d, H, S.pitch, 1, S.wall, p.col, p.roof);
-      round(w, d, (W, z, turn) => { if (f > 1) windows(W, f - 1, base, z); if (turn || !p.shop) windows(W, 1, .5, z, { gap: x => !turn && Math.abs(x) < 1.6 }); for (const k of [-1, 1]) box('plain', trims, .28, H, .28, k * (W / 2 - .06), H / 2, z - .06); });
+      round(w, d, (W, z, turn) => { if (f > 1) windows(W, f - 1, base, z); if (turn || !p.shop) windows(W, 1, .5, z, { base: .13, gap: x => !turn && Math.abs(x) < 1.6 }); for (const k of [-1, 1]) box(post, trims, .28, H, .28, k * (W / 2 - .06), H / 2, z - .06); });
       const names = ['RENTALS', 'COFFEE', 'SKI SCHOOL', 'BAKERY', 'TICKETS', 'NOODLE BAR', 'SHOP', 'PIZZERIA'], n = Math.max(2, Math.round(w / 6)), z = d / 2, awn = ['#b8392c', '#1f6f5f', '#c98b1d', '#2b4f86'];
-      for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * w / n, W = w / n - 1, k = Math.floor(roll(p.u + i, p.v) * 8); if (!p.shop && f > 1) continue; if (p.shop) { box('plain', trims, W + .2, 2.5, .14, x, 1.5, z + .16); box('lit', amber.clone().multiplyScalar(.6 + .3 * roll(k, 2)), W, 2.2, .08, x, 1.5, z + .22); for (let j = 1; j < 3; j++) box('plain', trims, .09, 2.2, .06, x - W / 2 + j * W / 3, 1.5, z + .27);
+      for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * w / n, W = w / n - 1, k = Math.floor(roll(p.u + i, p.v) * 8); if (!p.shop && f > 1) continue; if (p.shop) { for (const e of [-1, 1]) box(post, trims, .16, 2.5, .2, x + e * (W / 2 + .04), 1.5, z + .18); box(post, trims, W + .2, .16, .2, x, 2.7, z + .18); box(post, trims, W + .2, .3, .24, x, .34, z + .18); glass(W, 2.2, x, 1.5, z + .13, { room: [W + .8, 3.1, 6], oy: 1.5, kind: k % 2, on: .7 + .25 * roll(k, 2), turn: roll(k, 4) }); P.lamp(x, 2.2, z + 1.6, 4, WARM, .5); for (let j = 1; j < 3; j++) box(post, trims, .09, 2.2, .06, x - W / 2 + j * W / 3, 1.5, z + .27);
         for (let j = 0; j < 8; j++) box('plain', j % 2 ? '#f3efe6' : awn[k % 4], W / 8, .06, 1.3, x - W / 2 + (j + .5) * W / 8, 2.85, z + .75, 0, .38); sign(names[k], W * .82, .52, '#20262f', x, 3.34, z + .2); } }
       door(0, z + .12);
-      if (S.wall !== 'log') for (let k = 1; k < f; k++) for (const e of [-1, 1]) { const x = e * w * .27, W = w * .36, y = base + (k - 1) * 3.1 + .12; box('plain', trims, W, .14, 1.1, x, y, z + .55); for (const h of [.5, .95]) box('plain', trims, W, .07, .07, x, y + h, z + 1.05); for (let j = 0; j <= 6; j++) box('plain', trims, .05, .95, .05, x - W / 2 + j * W / 6, y + .5, z + 1.05); box('snow', '#f5f8fd', W, .09, .12, x, y + 1.03, z + 1.05); }
+      if (S.wall !== 'log') for (let k = 1; k < f; k++) for (const e of [-1, 1]) { const x = e * w * .27, W = w * .36, y = base + (k - 1) * 3.1 + .12; box(post, trims, W, .14, 1.1, x, y, z + .55); for (const h of [.5, .95]) box(post, trims, W, .07, .07, x, y + h, z + 1.05); for (let j = 0; j <= 6; j++) box(post, trims, .05, .95, .05, x - W / 2 + j * W / 6, y + .5, z + 1.05); box('snow', '#f5f8fd', W, .09, .12, x, y + 1.03, z + 1.05); }
       if (S.pitch > .4) for (let i = 0; i < 2 + (w > 17); i++) at((i - (w > 17 ? 1 : .5)) * w * .3, H + (S.pitch > .8 ? 1.7 : 1), d * .22, -pi / 2, () => { box(S.wall, p.col, d * .3, 2, 1.9, 0, .5, 0); at(d * .15, -.3, 0, pi / 2, () => windows(2.3, 1, -.8, 0)); roof(d * .3, 1.9, 1.5, 1, .3, S.wall, p.col, p.roof, .2); });
-      box('stone', S.stone, 1.1, 3, 1.1, w * .3, top - .4, -d * .15); bulbs(w, H - .1, z + .98, 1.1); glow(0, z + 4, w * .4, '#b87a38');
+      box('stone', S.stone, 1.1, 3, 1.1, w * .3, top - .4, -d * .15); bulbs(w, H - S.pitch - .16, z + 1.12, 1.1); glow(0, z + 4, w * .4, '#b87a38');
     },
     gondola(p) { // the station: open at the front, with cabins going round inside
       for (const x of [-4.9, 4.9]) { box('stone', S.stone, 1.1, 4.6, 14, x, .8, 0); box(S.wall, p.col, .5, 3, 14, x, 4.4, 0); } box('stone', S.stone, 10, 7, .8, 0, 2.4, -6.6); box('plain', '#5d646d', 10, .2, 14, 0, .1, 0); roof(11, 14.4, 5.7, .22, 1.2, S.wall, p.col, p.roof);
       box('plain', IRON, 5.6, .5, 11, 0, 5.1, .6); for (const [x, z, c] of [[-2.2, 5, '#c8372a'], [2.2, 3, '#f0f2f4'], [-2.2, .4, '#1d5fb8'], [2.2, -1.8, '#c8372a']]) { rod('plain', IRON, .06, 2, x, 4, z); box('plain', c, 1.7, .8, 1.9, x, 1.05, z); box('pane', '#33475c', 1.62, 1.15, 1.82, x, 2, z); box('plain', c, 1.7, .3, 1.9, x, 2.7, z); for (const k of [-.8, .8]) box('plain', c, .08, 1.2, 1.9, x + k, 2, z); skis(x + .5, .6, z + 1.05, x * 3 + z, 0); }
-      for (const x of [-5.17, 5.17]) for (let z = -5; z <= 5; z += 2.5) { box('plain', trims, .06, 1.75, 1.7, x, 4.4, z); box('lit', amber.clone().multiplyScalar(.7), .1, 1.45, 1.4, x, 4.4, z); }
+      for (const x of [-5.17, 5.17]) for (let z = -5; z <= 5; z += 2.5) { box(post, trims, .06, 1.75, 1.7, x, 4.4, z); box('lit', amber.clone().multiplyScalar(.7), .1, 1.45, 1.4, x, 4.4, z); }
       sign('GONDOLA', 6.4, 1, '#1c2433', 0, 6.3, 8.1 - .7); for (let x = -4; x <= 4; x += 2) box('lit', amber, 1.2, .1, .3, x, 5.6, 6); glow(0, 9, 7, '#b88a50');
     },
     tower(p) {
-      box('stone', S.stone, 3.7, 6, 3.7, 0, 1.6, 0); box(S.wall, p.col, 3.2, 7.4, 3.2, 0, 8.2, 0); for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) box('plain', trims, .3, 7.4, .3, x * 1.55, 8.2, z * 1.55); box('plain', trims, 3.9, .3, 3.9, 0, 11.9, 0); cone('plain', p.roof, 3.1, 3.4, 0, 13.7, 0, 4, pi / 4); cone('snow', '#f5f8fd', 2.6, 2.8, 0, 14.25, 0, 4, pi / 4); rod('plain', '#c9a24a', .06, 1.4, 0, 16, 0);
+      box('stone', S.stone, 3.7, 6, 3.7, 0, 1.6, 0); box(S.wall, p.col, 3.2, 7.4, 3.2, 0, 8.2, 0); for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) box(post, trims, .3, 7.4, .3, x * 1.55, 8.2, z * 1.55); box(post, trims, 3.9, .3, 3.9, 0, 11.9, 0); cone('plain', p.roof, 3.1, 3.4, 0, 13.7, 0, 4, pi / 4); cone('snow', '#f5f8fd', 2.6, 2.8, 0, 14.25, 0, 4, pi / 4); rod('plain', '#c9a24a', .06, 1.4, 0, 16, 0);
       const [cv, x] = canvas(128, 128); x.fillStyle = '#f6efdc'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#1d2229'; x.lineWidth = 5; x.beginPath(); x.arc(64, 64, 56, 0, 7); x.stroke(); for (let i = 0; i < 12; i++) { const a = i * pi / 6; x.beginPath(); x.moveTo(64 + 46 * Math.cos(a), 64 + 46 * Math.sin(a)); x.lineTo(64 + 53 * Math.cos(a), 64 + 53 * Math.sin(a)); x.stroke(); } x.lineWidth = 7; x.beginPath(); x.moveTo(64, 64); x.lineTo(92, 82); x.stroke(); x.lineWidth = 5; x.beginPath(); x.moveTo(64, 64); x.lineTo(64, 24); x.stroke(); // ten past four, when the lifts close
       const t = picture(cv); for (let i = 0; i < 4; i++) { const a = i * pi / 2, m = new THREE.Mesh(new THREE.CircleGeometry(1.15, 28), new THREE.MeshLambertMaterial({ map: t, emissive: '#ffe9c0', emissiveMap: t, emissiveIntensity: dark ? .8 : 0 })); m.position.copy(P.spot(Math.sin(a) * 1.72, 9.9, Math.cos(a) * 1.72)); m.rotation.y = p.way + a; if (!i) m.sign = t; all.add(m); }
     },
     church(p) { at(0, 0, -1, pi / 2, () => { box('stone', S.stone, 8.2, 3, 5.4, 0, -.5, 0); box('clap', p.col, 8, 4, 5.2, 0, 2, 0); roof(8, 5.2, 4, 1.1, .5, 'clap', p.col, p.roof, .24); }); box('clap', p.col, 2.6, 9.4, 2.6, 0, 4.5, 3.2); box('plain', '#f1ece0', 3, .3, 3, 0, 9.2, 3.2); cone('plain', p.roof, 2, 6.4, 0, 12.5, 3.2, 4, pi / 4); rod('plain', '#c9a24a', .05, 1.2, 0, 16, 3.2); box('plain', '#c9a24a', .5, .07, .07, 0, 16.1, 3.2); door(0, 4.42); for (const a of [0, pi / 2, -pi / 2]) at(0, 7.4, 3.2, a, () => box('lit', amber, .9, 1.4, .06, 0, 0, 1.32)); for (const x of [-2.62, 2.62]) for (const z of [-3.4, -1.4, .6]) box('lit', amber, .06, 1.7, .8, x, 2.2, z); },
-    kota() { for (let i = 0; i < 8; i++) { const a = (i + .5) * pi / 4; if (i !== 7 && i !== 0 || true) box('log', '#5f432d', 2.18, 1.9, .24, Math.sin(a) * 2.6, .55, Math.cos(a) * 2.6, a); } cone('plain', '#2c2622', 3.5, 3.5, 0, 3.2, 0, 8, pi / 8); cone('snow', '#f5f8fd', 3.05, 2.55, 0, 3.02, 0, 8, pi / 8); cone('plain', '#1d1a18', 1.05, 1.15, 0, 4.75, 0, 8, pi / 8); for (let i = 0; i < 5; i++) rod('wood', '#5f432d', .05, 2, Math.sin(i * 1.26) * .25, 5.4, Math.cos(i * 1.26) * .25, i * 1.26, .24); at(0, 0, 0, pi / 8, () => 0); box('plain', trims, 1.3, 1.95, .3, 0, .95, 2.62); box('lit', amber, .95, 1.6, .1, 0, .85, 2.76); glow(0, 4, 3.4, '#c98a45'); },
+    kota() { for (let i = 0; i < 8; i++) { const a = (i + .5) * pi / 4; if (i !== 7 && i !== 0 || true) box('log', '#5f432d', 2.18, 1.9, .24, Math.sin(a) * 2.6, .55, Math.cos(a) * 2.6, a); } cone('plain', '#2c2622', 3.5, 3.5, 0, 3.2, 0, 8, pi / 8); cone('snow', '#f5f8fd', 3.05, 2.55, 0, 3.02, 0, 8, pi / 8); cone('plain', '#1d1a18', 1.05, 1.15, 0, 4.75, 0, 8, pi / 8); for (let i = 0; i < 5; i++) rod('wood', '#5f432d', .05, 2, Math.sin(i * 1.26) * .25, 5.4, Math.cos(i * 1.26) * .25, i * 1.26, .24); at(0, 0, 0, pi / 8, () => 0); box(post, trims, 1.3, 1.95, .3, 0, .95, 2.62); box('lit', amber, .95, 1.6, .1, 0, .85, 2.76); glow(0, 4, 3.4, '#c98a45'); },
     hut(p) {
       const c = p.col; box('wood', '#8a6646', 3.6, 1.4, 2.6, 0, -.55, 0); box('wood', c, 3.6, 2.4, .12, 0, 1.35, -1.24); for (const x of [-1.74, 1.74]) box('wood', c, .12, 2.4, 2.6, x, 1.35, 0); box('wood', c, 3.6, 1.05, .12, 0, .62, 1.24); box('wood', c, 3.6, .4, .12, 0, 2.4, 1.24); box('wood', '#d9b98c', 3.7, .08, .6, 0, 1.17, 1.4);
-      box('lit', amber.clone().multiplyScalar(.62), 3.3, 1.5, .04, 0, 1.7, -1.15); for (let i = 0; i < 3; i++) { box('plain', trims, 3, .05, .22, 0, 1.3 + i * .42, -1.02); for (let j = 0; j < 7; j++) box('plain', ['#c8452f', '#f2e2b8', '#3f7a5c', '#d99a1e'][(i + j) % 4], .16, .2, .14, -1.3 + j * .42, 1.43 + i * .42, -1.02); }
+      box('lit', amber.clone().multiplyScalar(.62), 3.3, 1.5, .04, 0, 1.7, -1.15); for (let i = 0; i < 3; i++) { box(post, trims, 3, .05, .22, 0, 1.3 + i * .42, -1.02); for (let j = 0; j < 7; j++) box('plain', ['#c8452f', '#f2e2b8', '#3f7a5c', '#d99a1e'][(i + j) % 4], .16, .2, .14, -1.3 + j * .42, 1.43 + i * .42, -1.02); }
       at(0, 0, 0, 0, () => roof(3.7, 2.7, 2.6, .5, .45, 'wood', c, '#3b4148', .22)); for (let j = 0; j < 9; j++) box('plain', j % 2 ? '#f3efe6' : c, .42, .05, 1.1, -1.68 + j * .42, 2.32, 1.86, 0, .42); sign(p.food, 2.9, .62, '#20262f', 0, 3.02, 1.92); at(0, 0, 0, 0, () => bulbs(3.6, 2.06, 2.38, .45));
       at(2.5, 0, 1.6, -.3, () => { box('wood', '#5a4030', .7, 1, .06, 0, .55, 0, 0, -.18); box('plain', '#20262f', .58, .8, .03, 0, .58, .05, 0, -.18); }); rod('plain', '#3b4a3f', .28, .8, -2.4, .4, 1.3); glow(.3, 3, 4.4, '#c98a45');
     },
     fire(p) {
       for (let i = 0; i < 11; i++) { const a = i * 2 * pi / 11; box('stone', S.stone, .52, .5, .34, Math.sin(a) * .86, .18, Math.cos(a) * .86, a); } rod('plain', '#1b1816', .75, .2, 0, .2, 0); for (let i = 0; i < 4; i++) rod('wood', '#4a3322', .075, .95, 0, .42, 0, i * .8, 1.15); rod('lit', '#ff7a2a', .42, .04, 0, .32, 0);
       const cols = { quebec: '#b23a2c', victorian: '#2f6f86', modern: '#e0a326', log: '#6b4a30' }; for (const [x, z, face, what] of p.own) if (what === 'sit') chair(x, z, face, cols[b.style] || '#8a5c38');
-      const f = P.spot(0, .3, 0); flames.push(f); if (dark) { glow(0, 0, 6.5, '#ff8a35'); glow(0, 0, 3, '#ffa04a'); } rod('wood', '#6b4a30', .16, 1, 1.7, .1, -2.9, .4, pi / 2); rod('wood', '#5b3f2a', .16, 1, 1.7, .1, -3.25, .4, pi / 2); rod('wood', '#7b5638', .16, 1, 1.7, .36, -3.07, .4, pi / 2);
+      const f = P.spot(0, .3, 0); flames.push(f); P.lamp(0, .7, 0, 6, '#ff8a35', 1.5); if (dark) { glow(0, 0, 6.5, '#ff8a35'); glow(0, 0, 3, '#ffa04a'); } rod('wood', '#8a6040', .16, 1, 1.7, .1, -2.9, .4, pi / 2); rod('wood', '#5b3f2a', .16, 1, 1.7, .1, -3.25, .4, pi / 2); rod('wood', '#7b5638', .16, 1, 1.7, .36, -3.07, .4, pi / 2);
     },
     table(p) {
       const c = '#a67c52'; for (let i = -2; i < 3; i++) box('wood', c, 1.8, .05, .15, 0, .76, i * .16); for (const z of [-.72, .72]) box('wood', c, 1.8, .05, .28, 0, .44, z); for (const x of [-.7, .7]) { box('wood', '#7d5b3b', .08, .06, 1.6, x, .4, 0); for (const k of [-1, 1]) box('wood', '#7d5b3b', .08, .9, .09, x, .38, k * .42, 0, -k * .5); }
@@ -162,7 +198,7 @@ function* build(b, { ground, dark }, all, live) {
       cone('plain', '#b8392c', 3.9, 1.1, 0, 3.4, 0, 12); cone('plain', '#f3efe6', 2.6, .73, 0, 3.64, 0, 12); cone('snow', '#f5f8fd', 1.5, .42, 0, 3.86, 0, 12); for (let i = 0; i < 22; i++) dot(amber, .06, Math.sin(i * pi / 11) * 3.8, 2.86, Math.cos(i * pi / 11) * 3.8); box('lit', amber, .3, .2, .3, 0, 2.7, 0); glow(0, 0, 6, '#d0924a');
     },
     stage() {
-      box('plain', '#23272e', 9.4, 1.9, 5.4, 0, .05, 0); box('wood', '#5a4a3c', 9.4, .06, 5.4, 0, 1.0, 0); for (const x of [-4.5, 4.5]) for (const z of [-2.5, 2.5]) { for (const [a, c] of [[-.14, -.14], [.14, -.14], [-.14, .14], [.14, .14]]) rod('plain', STEEL, .03, 6, x + a, 3, z + c); for (let y = .4; y < 6; y += .5) { box('plain', STEEL, .3, .03, .03, x, y, z + .14); box('plain', STEEL, .03, .03, .3, x + .14, y + .25, z); } }
+      box('plain', '#23272e', 9.4, 1.9, 5.4, 0, .05, 0); box('deck', '#5a4a3c', 9.4, .06, 5.4, 0, 1.0, 0); for (const x of [-4.5, 4.5]) for (const z of [-2.5, 2.5]) { for (const [a, c] of [[-.14, -.14], [.14, -.14], [-.14, .14], [.14, .14]]) rod('plain', STEEL, .03, 6, x + a, 3, z + c); for (let y = .4; y < 6; y += .5) { box('plain', STEEL, .3, .03, .03, x, y, z + .14); box('plain', STEEL, .03, .03, .3, x + .14, y + .25, z); } }
       for (const y of [5.7, 6]) for (const z of [-2.5, 2.5]) box('plain', STEEL, 9.3, .06, .06, 0, y, z); for (let x = -4; x <= 4; x += .5) box('plain', STEEL, .03, .3, .03, x, 5.85, 2.5); box('plain', '#1a1d22', 10, .16, 6, 0, 6.15, 0, 0, .05); box('snow', '#f5f8fd', 9.7, .22, 5.7, 0, 6.33, 0, 0, .05); box('plain', '#15181c', 8, 3.5, .14, 0, 3.4, -2.35);
       const wall = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 3.1), live.wall); wall.position.copy(P.spot(0, 3.45, -2.27)); wall.rotation.y = now.way; all.add(wall);
       box('plain', '#15181c', 3, 1.02, .7, 0, 1.5, .22); sign('STEEZ!', 2.8, .85, '#e0a326', 0, 1.52, .58, 0, '#14181f'); for (const x of [-.75, .75]) { box('plain', '#2b3037', .5, .07, .5, x, 2.05, .2); rod('plain', '#0d0f12', .19, .04, x, 2.1, .2); } box('plain', '#2b3037', .5, .09, .46, 0, 2.06, .2); for (let i = 0; i < 6; i++) dot(COLS[i % 5], .025, -.2 + i * .08, 2.13, .3);
@@ -175,7 +211,7 @@ function* build(b, { ground, dark }, all, live) {
       for (const z of [-3.2, 1]) { box('plain', IRON, .5, 5, .6, 0, 1.9, z); box('plain', IRON, 3, .3, .5, 0, 4, z); } box('plain', '#c8372a', 3.4, 1.25, 8.4, 0, 4.7, -1.2); box('plain', '#e9ecef', 3.5, .28, 8.5, 0, 4.7, -1.2); box('snow', '#f5f8fd', 3.2, .24, 8.2, 0, 5.44, -1.2); rod('plain', STEEL, 2.1, .16, 0, 3.75, 1.6); rod('plain', IRON, .3, .5, 0, 3.8, 1.6);
       at(-4.6, 0, 0, .3, () => { box('wood', S.cols[0], 2.2, 3.2, 2.2, 0, .9, 0); box('pane', '#33475c', 2.24, .9, 1.9, 0, 1.7, 0); box('pane', '#33475c', 1.8, .9, 2.24, 0, 1.7, 0); box('plain', p.col || trims, 2.7, .16, 2.7, 0, 2.58, 0); box('snow', '#f5f8fd', 2.6, .22, 2.6, 0, 2.76, 0); });
       for (const x of [-2, 0, 2]) for (let i = 0; i < 6; i++) { const z = 4 + i * 1.9; rod('plain', '#e8842a', .035, 1.15, x, .5, z); if (i) wires.push([P.spot(x, .95, z - 1.9), P.spot(x, .95, z), .12]); }
-      at(0, 0, 14.6, 0, () => { for (const x of [-1.5, 1.5]) rod('plain', trims, .06, 3.2, x, 1.5, 0); sign('LIFT', 3, .8, '#173a8f', 0, 2.8, .06, 0, '#ffffff'); box('plain', trims, 3.1, .9, .08, 0, 2.8, 0); });
+      at(0, 0, 14.6, 0, () => { for (const x of [-1.5, 1.5]) rod(post, trims, .06, 3.2, x, 1.5, 0); sign('LIFT', 3, .8, '#173a8f', 0, 2.8, .06, 0, '#ffffff'); box(post, trims, 3.1, .9, .08, 0, 2.8, 0); });
     },
     flags() { const c = ['#c8372a', '#e0a326', '#1f5f8a', '#2f7a5a', '#7a3f8e']; for (let i = 0; i < 5; i++) { const x = (i - 2) * 3; rod('plain', '#dfe3e8', .05, 7.4, x, 3.5, 0); for (let k = 0; k < 4; k++) box('plain', c[i], .32, 2.1, .03, x + .2 + k * .3, 5.95, Math.sin(k * 1.4) * .06, Math.cos(k * 1.4) * -.35); } },
     statue(p) {
@@ -187,19 +223,19 @@ function* build(b, { ground, dark }, all, live) {
       if (p.what === 'mammoth') { for (let i = 0; i < 4; i++) rod('plain', c, .14 - i * .025, .45, 0, hy - .45 - i * .32, hz + .55 + (i === 3 ? .12 : 0), 0, i === 3 ? -.6 : 0); }
     },
     cat() { for (const x of [-1.5, 1.5]) { box('plain', '#16191d', .95, .8, 5, x, .45, 0); for (let i = 0; i < 5; i++) rod('plain', '#3a4048', .3, 1, x, .42, -1.9 + i * .95, 0, 0, pi / 2); } box('plain', '#c8372a', 2.6, .9, 4.4, 0, 1.2, -.1); box('pane', '#2b3b4c', 2.2, 1.15, 1.7, 0, 2.15, .9); box('plain', '#c8372a', 2.3, .16, 1.9, 0, 2.8, .9); for (const x of [-.85, 0, .85]) box('lit', '#fff3d6', .28, .14, .1, x, 2.95, 1.75); dot('#ffab2e', .12, 0, 3, .4); box('plain', '#dfa21e', 4.4, 1.05, .2, 0, .6, 3.2, 0, -.2); box('plain', '#dfa21e', .3, .3, 1.2, 0, .8, 2.6); box('plain', '#2b3037', 4.2, .5, .9, 0, .35, -3); box('plain', '#2b3037', .4, .8, 1.4, 0, 1, -2.4); },
-    pile(p) { ball('snow', '#f5f8fd', 2.6, 1.5, 2.1, 0, .1, 0); ball('snow', '#eef3fb', 1.8, 1.05, 1.6, 1.7, .05, .7); ball('snow', '#f5f8fd', 1.4, .8, 1.5, -1.8, .05, -.5); },
-    tree(p) { firs.push({ x: P.spot(0, 0, 0).x, y: P.spot(0, -.2, 0).y, z: P.spot(0, 0, 0).z, k: p.k || .82, a: p.u, c: dark ? [.42, .46, .56] : undefined }); if (p.lit) { for (let i = 0; i < 70; i++) { const u = i / 70, y = .9 + 5.5 * u, r = .95 * (1 - u) + .1, a = i * 1.3; dot(COLS[i % 5], .065, Math.sin(a) * r, y, Math.cos(a) * r); } dot(amber, .22, 0, 6.75, 0); glow(0, 0, 3.4, '#b87a50'); } },
+    pile(p) { P.lump(0, '#f5f8fd', 2.6, 1.5, 2.1, 0, .05, 0); P.lump(1, '#f2f6fc', 1.8, 1.05, 1.6, 1.7, 0, .7); P.lump(2, '#f5f8fd', 1.4, .8, 1.5, -1.8, 0, -.5); },
+    tree(p) { firs.push({ x: P.spot(0, 0, 0).x, y: P.spot(0, -.2, 0).y, z: P.spot(0, 0, 0).z, k: p.k || .82, a: p.u, c: dark ? [.42, .46, .56] : undefined }); if (p.lit) { for (let i = 0; i < 70; i++) { const u = i / 70, y = .9 + 5.5 * u, r = 1.35 * (1 - u) + .16, a = i * 1.3; dot(COLS[i % 5], .065, Math.sin(a) * r, y, Math.cos(a) * r); } dot(amber, .22, 0, 6.75, 0); glow(0, 0, 3.4, '#b87a50'); } },
     chat() {}, lights(p) {
       const posts = new Set(), Y = v => ground(v.s, v.x) - home.y; for (const [a, c] of p.lines) { const from = new THREE.Vector3(live.X(a) - home.x, Y(a) + 4.7, a.s - home.z), to = new THREE.Vector3(live.X(c) - home.x, Y(c) + 4.7, c.s - home.z), n = Math.round(from.distanceTo(to) / .75);
-        for (const v of [from, to]) { const k = v.x.toFixed(1) + v.z.toFixed(1); if (!posts.has(k)) { posts.add(k); rod('wood', '#5f432d', .08, 5.4, v.x, v.y - 2.4, v.z); } } wires.push([from, to, n * .045]); for (let i = 1; i < n; i++) { const u = i / n; dot(amber, .065, from.x + (to.x - from.x) * u, from.y + (to.y - from.y) * u - 4 * u * (1 - u) * n * .045 - .07, from.z + (to.z - from.z) * u); } if (dark) glows.push([(from.x + to.x) / 2, (from.z + to.z) / 2, 7, new THREE.Color('#7a5630')]); }
+        for (const v of [from, to]) { const k = v.x.toFixed(1) + v.z.toFixed(1); if (!posts.has(k)) { posts.add(k); rod('wood', '#5f432d', .08, 5.4, v.x, v.y - 2.4, v.z); } } wires.push([from, to, n * .045]); for (let i = 1; i < n; i++) { const u = i / n; if (!(i % 5)) P.lamp(from.x + (to.x - from.x) * u, from.y + (to.y - from.y) * u - 4 * u * (1 - u) * n * .045, from.z + (to.z - from.z) * u, 6, WARM, .3); dot(amber, .055, from.x + (to.x - from.x) * u, from.y + (to.y - from.y) * u - 4 * u * (1 - u) * n * .045 - .07, from.z + (to.z - from.z) * u); } if (dark) glows.push([(from.x + to.x) / 2, (from.z + to.z) / 2, 7, new THREE.Color('#7a5630')]); }
     }
   };
   for (const p of b.pieces) {
     now = p; if (p.kind === 'lights') { MAKE.lights(p); yield; continue; }
     // A lodge stands as high as its deck, so what is on the deck fits.
-    const f = p.deck ? p.d / 2 + p.deck / 2 : 0, y = ground(p.s + f * Math.cos(p.way), p.x + f * Math.sin(p.way)) + (p.y || 0) - home.y; at(live.X(p) - home.x, y, p.s - home.z, p.way, () => MAKE[p.kind](p)); yield;
+    const f = p.deck ? p.d / 2 + p.deck / 2 : 0, y = ground(p.s + f * Math.cos(p.way), p.x + f * Math.sin(p.way)) + (p.y || 0) - home.y; P.foot = y; at(live.X(p) - home.x, y, p.s - home.z, p.way, () => MAKE[p.kind](p)); yield;
   }
-  for (const m of P.meshes()) { all.add(m); yield; }
+  yield* P.shine(); for (const m of P.meshes(phone)) { all.add(m); yield; }
   if (firs.length) makeFirs(firs, all);
   if (flames.length) { const p = [], u = [], s = []; flames.forEach((f, i) => { for (let k = 0; k < 3; k++) { const a = k * pi / 3 + i, x = Math.cos(a) * .62, z = Math.sin(a) * .62, c = [[-x, 0, -z, 0, 0], [x, 0, z, 1, 0], [x, 1.55, z, 1, 1], [-x, 1.55, -z, 0, 1]]; for (const j of [0, 1, 2, 0, 2, 3]) { p.push(f.x + c[j][0], f.y + c[j][1], f.z + c[j][2]); u.push(c[j][3], c[j][4]); s.push(i + k * .37); } } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('seed', new THREE.Float32BufferAttribute(s, 1)); const m = new THREE.Mesh(g, live.flame); m.renderOrder = 4; all.add(m); }
@@ -211,14 +247,18 @@ function* build(b, { ground, dark }, all, live) {
 }
 
 /* `ground(s, x)` is the top of the snow, `centre(s)` how far the course has swung sideways there, and `dark` whether it is night. */
-export function makeVillages(village, { ground, centre = () => 0, dark = false }) {
+export function makeVillages(village, { ground, centre = () => 0, dark = false, phone = !!globalThis.matchMedia?.('(pointer: coarse)').matches }) {
   const group = new THREE.Group(), live = { flame: flameMat(), wall: wallMat(), beams: ['#ff4a6a', '#4aa0ff', '#ffc24a', '#9a5aff'].map(beamMat), cones: [], X: p => centre(p.s) + p.x, at: (x, z) => ground(z, x - centre(z)), wire: new THREE.LineBasicMaterial({ color: '#20242b' }), pool: new THREE.MeshBasicMaterial({ map: halo(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }) };
-  const list = (village?.bases || []).map(b => { const all = new THREE.Group(); all.position.set(centre(b.s) + b.x, ground(b.s, b.x), b.s); all.visible = false; group.add(all); return { b, all, work: null, done: false }; }); let clock = 0;
+  const list = (village?.bases || []).map(b => { const all = new THREE.Group(); all.position.set(centre(b.s) + b.x, ground(b.s, b.x), b.s); all.visible = false; group.add(all);
+    // Where people walk: round the middle of everything that stands here.
+    const on = b.pieces.filter(p => Number.isFinite(p.s) && p.kind !== 'lights'), n = on.length || 1, cs = on.reduce((a, p) => a + p.s, 0) / n, cx = on.reduce((a, p) => a + p.x, 0) / n, busy = new THREE.Vector3(centre(cs) + cx, cs, on.length ? 22 + 1.35 * on.reduce((a, p) => a + Math.hypot(p.s - cs, p.x - cx), 0) / n : 0);
+    return { b, all, busy, work: null, done: false }; }); let clock = 0;
   return { group,
     // `ms` is how long it may work on this now. All of what is near is built at once when it is left out.
     update(s, x, dt = 0, ms = 1e9) {
       clock += dt; live.flame.uniforms.time.value = live.wall.uniforms.time.value = clock % 3600; for (const m of live.cones) { const [way, i] = m.spin, b = clock / BEAT * pi / 4; m.rotation.set(-.85 + .3 * Math.sin(b + i * 1.7), way, .5 * Math.sin(b * .5 + i * 2.1), 'YXZ'); }
-      const end = performance.now() + ms; for (const v of list) { const far = Math.hypot(v.b.s - s, v.b.x - x); v.all.visible = far < FAR + 60; if (v.done || far > FAR) continue; v.work ||= build(v.b, { ground, dark }, v.all, live); while (performance.now() < end) if (v.work.next().done) { v.done = true; break; } }
+      const near = list.reduce((a, v) => !a || Math.hypot(v.b.s - s, v.b.x - x) < Math.hypot(a.b.s - s, a.b.x - x) ? v : a, null); if (near) RICH.town.value.copy(near.busy); else RICH.town.value.z = 0;
+      const end = performance.now() + ms; for (const v of list) { const far = Math.hypot(v.b.s - s, v.b.x - x); v.all.visible = far < FAR + 60; if (v.done || far > FAR) continue; v.work ||= build(v.b, { ground, dark, phone }, v.all, live); while (performance.now() < end) if (v.work.next().done) { v.done = true; break; } }
     },
-    dispose() { group.removeFromParent(); group.traverse(o => { o.geometry?.dispose(); o.sign?.dispose(); if (o.sign) o.material.dispose(); if (o.isInstancedMesh) o.dispose(); }); for (const m of [live.flame, live.wall, ...live.beams, live.wire, live.pool]) m.dispose(); } };
+    dispose() { RICH.town.value.z = 0; group.removeFromParent(); group.traverse(o => { o.geometry?.dispose(); o.sign?.dispose(); if (o.sign) o.material.dispose(); if (o.isInstancedMesh) o.dispose(); }); for (const m of [live.flame, live.wall, ...live.beams, live.wire, live.pool]) m.dispose(); } };
 }

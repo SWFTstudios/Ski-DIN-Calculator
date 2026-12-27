@@ -2,6 +2,7 @@
    the haze, and a rough shape of the whole mountain under that. Trees, lifts and signs come and go the same way. The shapes are in roam.js. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { floodlights, makeFirs, noise, snowMaterials, trailPoles } from './mountain.js';
+import { RICH } from './rich.js';
 import { cover } from './powder.js';
 import { onSquare } from './prints.js';
 import { drawJib } from './jibs.js';
@@ -65,7 +66,7 @@ export function makeRoam(course, dark) {
   function wood(s0, x0, size, every) {
     const list = [], a = Math.round(s0 / CELL), b = Math.round((x0 + side) / CELL), n = size / CELL;
     for (let i = 0; i < n; i += every) for (let j = 0; j < n; j += every) { const t = course.tree(a + i, b + j); if (t) list.push({ x: t.x, z: t.s, y: course.ground(t.s, t.x) - .3, k: t.k * (every > 1 ? 1.35 : 1), w: every > 1 ? 2.2 : 1, a: t.a, c: glow?.(t.s, t.x) }); }
-    const g = new THREE.Group(); makeFirs(list, g, every === 1); return add(g);
+    const g = new THREE.Group(); makeFirs(list, g, every === 1, false, RICH.leafless); return add(g);
   }
 
   /* lifts: towers and cables all stand from the start, chairs only near you */
