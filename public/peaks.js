@@ -107,7 +107,9 @@ export function peakMap(id='leviathan'){
     for(let l=low;l<=high;l++){const y=l*50, cut=[];for(let i=0;i<4;i++){const a=h[i], b=h[(i+1)%4];if(a<y!==b<y){const u=(y-a)/(b-a), p=c[i], o=c[(i+1)%4];cut.push(spot(mix(p[0],o[0],u)*STEP,mix(p[1],o[1],u)*STEP-SIDE));}}
       for(let i=1;i<cut.length;i+=2)seen.set(l,(seen.get(l)||'')+`M${cut[i-1]}L${cut[i]}`);}
   }
-  return {lines:L.trails.map(([id,title,level,kind,,line])=>[id,'',title,level,Math.round(line.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-line[i][0],p[1]-line[i][1]),0)),Math.round(height(L,line[0])-height(L,line.at(-1))),0,path(line.filter((p,i)=>i%4===0||i===line.length-1)),'',kind]),
+  // How high a trail starts is counted from the lowest place any of them ends. The peak it is on is what the menu calls its side.
+  const foot=Math.min(...L.trails.map(t=>height(L,t[5].at(-1))));
+  return {lines:L.trails.map(([id,title,level,kind,,line])=>[id,'',title,level,Math.round(line.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-line[i][0],p[1]-line[i][1]),0)),Math.round(height(L,line[0])-height(L,line.at(-1))),Math.round(height(L,line[0])-foot),path(line.filter((p,i)=>i%4===0||i===line.length-1)),L.courses?.find(c=>c.id===id)?.peak||'',kind]),
     contours:[...seen].map(([l,d])=>[l*50,d]),lifts:L.lifts.map(([n,k,a,b,c,d])=>[n,k,...spot(a,b),...spot(c,d)]),links:[]};
 }
 const height=(L,[s,x])=>L.H[Math.round(s/L.step)*L.cols+Math.round((x-L.x0)/L.step)];

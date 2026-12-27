@@ -9,7 +9,7 @@
 import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {loadMap} from '../public/trailmap.js';
-import {RUNS,loadRun,makeCourse,roamOf} from '../public/course.js';
+import {RUNS,MOUNTAINS,loadRun,makeCourse,roamOf,mountainOf} from '../public/course.js';
 import {lens} from '../public/relief.js';
 const at=p=>new URL(p,import.meta.url), PLACES=JSON.parse(readFileSync(at('./reliefs.json'))), out=at('../public/relief/');mkdirSync(out,{recursive:true});
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);}, mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t), rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), rad=Math.PI/180;
@@ -133,5 +133,8 @@ for(const id of process.argv[2]==='--list'?[]:process.argv.length>2?process.argv
 // The Worker serves what is in the folder.
 const ids=readdirSync(out).filter(f=>f.endsWith('-card.webp')).map(f=>f.slice(0,-10)).sort(), v=id=>id.replace(/\W/g,'_');
 const maps=ids.filter(id=>existsSync(new URL(id+'.webp',out)));
-writeFileSync(at('../public/painted.js'),`// Made by tools/relief.mjs: the mountains that have a painted map in relief/.\nexport const PAINTED=${JSON.stringify(maps)};\n`);
+// What the cards can be sorted by: metres from the highest trail to the foot of the lowest, and the longest trail.
+const SIZES={};for(const m of MOUNTAINS){const own=(await loadMap(m.id)).own;SIZES[m.id]=[Math.round(Math.max(...own.map(l=>l.top))-Math.min(...own.map(l=>l.top-l.fall))),Math.max(...own.map(l=>l.length)),...m.made?[own.length]:[]];}
+for(const id of Object.keys(RUNS).filter(id=>!RUNS[id].open&&!mountainOf(id))){await loadRun(id);const c=makeCourse(RUNS[id]);SIZES[id]=[Math.round(c.height(0,0)-c.height(c.finish,0)),c.finish];}
+writeFileSync(at('../public/painted.js'),`// Made by tools/relief.mjs: the mountains that have a painted map in relief/, and how big each place is: [metres of drop, longest trail]. A made-up world adds how many trails it has.\nexport const PAINTED=${JSON.stringify(maps)};\nexport const SIZES=${JSON.stringify(SIZES)};\n`);
 writeFileSync(at('../src/reliefs.js'),`// Made by tools/relief.mjs: the painted mountains of the mountain menu.\n${ids.map(id=>`import ${v(id)}_card from '../public/relief/${id}-card.webp';`+(maps.includes(id)?`\nimport ${v(id)}_map from '../public/relief/${id}.webp';\nimport ${v(id)}_js from '../public/relief/${id}.js';`:'')).join('\n')}\nexport const RELIEFS = { ${ids.map(id=>`'/relief/${id}-card.webp': [${v(id)}_card, 'image/webp']`+(maps.includes(id)?`, '/relief/${id}.webp': [${v(id)}_map, 'image/webp'], '/relief/${id}.js': [${v(id)}_js, 'text/javascript; charset=utf-8']`:'')).join(', ')} };\n`);

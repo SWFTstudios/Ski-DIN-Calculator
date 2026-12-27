@@ -27,6 +27,10 @@ Without step 3 the card is plain and the old flat trail map opens, so nothing br
 
 A run with places worth starting at that aren't jumps or rails, such as a chute, lists them in `SPOTS` in `places.js`.
 
+## Sorting, ranges and peaks
+
+`public/ranges.js` has the sliders and the sorting. What can be sorted by is listed at the top of `picker.js`: `CARDS` for places, `LINES` for trails. The size of each place is measured by `node tools/relief.mjs --list`, so run that after adding one. Peaks are the sides on a mountain's trail map (`side` on each trail); each gets a sign at its highest trail. One side means no signs.
+
 ## Contests
 
 - A card: `LINKS.push({id:'contest',shelf:'contests',name:'Contests',place:'…',say:'…',link:'#contest'})` in `places.js`. For a picture, put `<name>-card.webp` in `public/relief/`, run `node tools/relief.mjs --list` and set `pic:'relief/<name>-card.webp'`.
