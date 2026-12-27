@@ -6,7 +6,7 @@ import './selfie.js';
 import './cell.js';
 import { moveBody, applyBody } from './motion.js';
 import { onFoot, busy, ground, city, slowed, strides } from './onfoot.js';
-import { handle, gripName, nextGrip, freeHand, restingPlace, INFRONT } from './handling.js';
+import { handle, gripName, nextGrip, freeHand, sideOf, restingPlace, BESIDE, INFRONT } from './handling.js';
 import { MOVES, blend, fall, tumbling, placed, posture, notice, bodyOf, hopping } from './moves.js';
 import { PIECES, NAMES, SKIS, guessDin, strain, letGo, throwSki, tickThrows, gather, within, count } from './yard.js';
 import { recoil, GIVE, THICK } from './ragdoll.js';
@@ -1063,7 +1063,11 @@ function fixing(p,dt){
     const k=1-Math.exp(-9*dt);if(p.kit.up){ // you face them, and they turn with you as you twist them in or out of the snow
       const a=p.kit.s-p.s, b=p.kit.x-p.x, far=Math.hypot(a,b)||1, way=far>.1?Math.atan2(b,a):p.turn+p.base;p.turn+=wrap(way-p.base-p.turn,2*pi)*k;if(!p.kit.wall)p.kit.turn+=wrap(p.turn-p.kit.turn,2*pi)*k;
       p.s+=(p.kit.s-Math.cos(way)*INFRONT-p.s)*k;p.x+=(p.kit.x-Math.sin(way)*INFRONT-p.x)*k;p.yaw=p.turn;
-    }else{p.s+=(p.kit.s-p.s)*k;p.x+=(p.kit.x-p.x)*k;} // step up to them, and turn the way they point
+    }else if(f.what==='bindings'){p.s+=(p.kit.s-p.s)*k;p.x+=(p.kit.x-p.x)*k;} // step up to them, and turn the way they point
+    else{ // lying down: you stand beside them, on the side that leaves them by the hand you carry them with
+      const lies=p.kit.heading+p.kit.turn, way=lies+(Math.abs(wrap(lies-p.turn,2*pi))>pi/2?pi:0), b=BESIDE*sideOf(p.grip||0), a=way+(p.base||0), ds=p.kit.s+b*Math.sin(a)-p.s, dx=p.kit.x-b*Math.cos(a)-p.x, far=Math.hypot(ds,dx), go=Math.min(far,1.3*dt,far*9*dt);
+      p.turn+=wrap(way-p.turn,2*pi)*k;p.yaw=p.turn;if(far>.002){p.s+=ds/far*go;p.x+=dx/far*go;p.stride+=go*4;}
+    }
     if(f.what==='bindings')p.turn+=wrap(p.kit.heading+p.kit.turn-p.turn,2*pi)*k;
   }
   if(f.t<f.time)return;

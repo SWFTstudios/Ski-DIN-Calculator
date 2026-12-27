@@ -151,7 +151,7 @@ function stride(p,course,H){
   /* Arms hang from the shoulders and swing against the legs, a moment late. Walking, the one behind is nearly straight and the one in front bent. Running,
      the elbows keep their right angle and the shoulders do the work: hands from the hip to the chest. */
   const late=Math.sin(p.stride-.22), fast=clamp((p.v-3)/2.4);
-  const arms=[0,1].map(i=>{const side=i?-1:1, s=-side*late*go, big=mix(.27,.4,clamp((p.v-.8)/1.2));return {up:mix(mix(.02+.02*side*idle,-.03+big*s+.02*wob,go),-.42+(.5+.2*fast)*s,jog*(1-spread*.6)),out:mix(.11,.2,jog)+spread*.75+breath+Math.max(0,side*bank)*.3,bend:mix(.2+.1*go+.3*Math.max(0,s)*go+.03*side,1.62+.16*s-.25*Math.max(0,-s),Math.max(jog,spread*.8)),in_:mix(.14,.42,Math.max(jog,.55*Math.max(0,s)*go))*(1-spread)};});
+  const arms=[0,1].map(i=>{const side=i?-1:1, s=-side*late*go, big=mix(.27,.4,clamp((p.v-.8)/1.2));return {up:mix(mix(.02+.02*side*idle,-.03+big*s+.02*wob,go),-.42+(.5+.2*fast)*s,jog*(1-spread*.6)),out:mix(.11,.2,jog)+(p.haul&&!p.board&&freeHand(p)===side?.1:0)+spread*.75+breath+Math.max(0,side*bank)*.3,bend:mix(.2+.1*go+.3*Math.max(0,s)*go+.03*side,1.62+.16*s-.25*Math.max(0,-s),Math.max(jog,spread*.8)),in_:mix(.14,.42,Math.max(jog,.55*Math.max(0,s)*go))*(1-spread)};});
   // Your eyes stay on where you are going: the head gives back what the shoulders do, and looks into a bend before the rest of you gets there.
   return {hip,lean:lean+breath*.5,twist,tilt,hips,drop,look:-.85*twist*go+idle*.3*Math.sin(p.sway*.31)*(1-puff)+p.glance*(.5+.5*go)+clamp(bank*1.3,-.45,.45),nod:on*.22+(p.run?0:.02)+idle*(.05+.05*Math.sin(p.sway*.17))+puff*idle*.15,arms,feet};
 }
@@ -175,7 +175,7 @@ function posed(b,H,w=1){
   const long=legLong(H)+.004, sway=b.hip, hc=Math.cos(b.hips||0), hs=Math.sin(b.hips||0), hd=Math.sin(b.drop||0);
   const feet=b.feet.map((f,i)=>{const [oy,oz]=rolled(f), a=ankle(f), m=(i?-1:1)*.052*H, d=[a[0]-sway[0]-m*hc,a[1]-sway[1]+m*hd,a[2]-sway[2]+m*hs], far=Math.hypot(...d), k=far>long?long/far-1:0;return [(f.x+d[0]*k)/H,(f.y+oy+d[1]*k)/H,(f.z+oz+d[2]*k)/H,f.tip,(i?-1:1)*(f.out??.09),0];});
   const hands=b.hands||b.arms.map((a,i)=>handOf(b,i,a,H));
-  return {hip:b.hip.map(v=>v/H),lean:b.lean,twist:b.twist,tilt:b.tilt,look:b.look||0,nod:b.nod||0,lay:0,roll:0,sink:0,knee:0,swing:1+(b.fold||0),hips:b.hips||0,drop:b.drop||0,hands:hands.map(h=>h.map(v=>v/H)),feet,w};
+  return {hip:b.hip.map(v=>v/H),lean:b.lean,twist:b.twist,tilt:b.tilt,look:b.look||0,nod:b.nod||0,lay:0,roll:0,sink:0,knee:0,swing:1+(b.fold||0),over:b.over||0,hips:b.hips||0,drop:b.drop||0,hands:hands.map(h=>h.map(v=>v/H)),feet,w};
 }
 const blended=(a,b,k)=>{if(k<=0)return a;if(k>=1)return b;const out={fold:a.fold||0};for(const n of ['lean','twist','tilt','look','nod','hips','drop'])out[n]=mix(a[n]||0,b[n]||0,k);
   out.hip=a.hip.map((v,i)=>mix(v,b.hip[i],k));out.hands=a.hands.map((h,i)=>h.map((v,j)=>mix(v,b.hands[i][j],k)));out.feet=a.feet.map((f,i)=>{const g=b.feet[i];return {x:mix(f.x,g.x,k),y:mix(f.y,g.y,k),z:mix(f.z,g.z,k),tip:mix(f.tip,g.tip,k),out:mix(f.out??.09,g.out??.09,k)};});return out;};
@@ -190,12 +190,12 @@ function acting(p,H,walk){
   const b={hip:[0,0,0],lean:0,twist:0,tilt:0,look:0,nod:.1,feet:[],hands:[]}, F=(i,at,tip,out)=>{b.feet[i]={x:at[0],y:at[1],z:at[2],tip,out};}, rest=i=>walk.hands[i];
   const hold=(i,on,off,x,z)=>{const g=ease(on)*(1-ease(off)), w=rest(i);return [mix(w[0],x,g),mix(w[1],top+.025,g),mix(w[2],z,g)];};
   if(p.act===VAULT){ // hand, lead leg over the outside, the other leg folded through behind it, and run on
-    const peak=Math.max(top+.24*k,from+S+.05), far=e+W;
+    const peak=Math.max(top+.42*k,from+S+.05), far=e+W;
     b.hip=[-h*.13*k*track(u,[[0,0],[.45,1],[.8,.2],[1,0]]),track(u,[[0,from+S-.05],[.14,from+S],[.46,peak],[.6,peak-.03],[.86,to+S-.06],[1,to+S-.08]]),0];
-    b.lean=track(u,[[0,.22],[.25,.5],[.5,.42],[.8,.22],[1,.2]]);b.tilt=-h*track(u,[[0,0],[.2,.15],[.47,.72],[.66,.45],[.86,0],[1,0]]);b.twist=-h*track(u,[[0,0],[.3,.25],[.6,-.1],[.85,-.15],[1,0]]);
+    b.lean=track(u,[[0,.22],[.25,.36],[.5,.1],[.66,.06],[.82,.18],[1,.2]]);b.tilt=-h*track(u,[[0,0],[.2,.15],[.47,.95],[.66,.5],[.86,0],[1,0]]);b.twist=-h*track(u,[[0,0],[.3,.25],[.6,-.1],[.85,-.15],[1,0]]);
     const out=-h*track(u,[[0,.06],[.3,.3],[.5,.42],[.7,.26],[.88,.06],[1,.06]])*k;
-    F(lo,[out,track(u,[[0,from+.22],[.16,from+.5],[.32,top+.13],[.5,top+.2],[.66,Math.max(top-.05,to+.3)],[.86,to],[1,to]]),track(u,[[0,-.25],[.16,.22],[.34,.42],[.55,.42],[.72,.42],[.86,.2],[1,-.16]])],track(u,[[0,.5],[.2,.1],[.5,-.1],[.86,-.1],[.92,0],[1,.05]]),.12);
-    F(hi,[-h*track(u,[[0,-.05],[.35,.02],[.55,.24],[.75,.04],[1,-.05]])*k,track(u,[[0,from],[.08,from],[.3,from+.62],[.45,top+.1],[.58,top+.17],[.72,top+.1],[.88,to+.32],[1,to+.12]]),track(u,[[0,.02],[.08,-.12],[.3,-.52],[.48,-.34],[.62,-.02],[.8,.18],[1,.42]])],track(u,[[0,0],[.12,.7],[.35,.9],[.55,.35],[.8,.2],[1,-.1]]),.1);
+    F(lo,[out,track(u,[[0,from+.22],[.16,from+.5],[.32,top+.1],[.5,top+.13],[.66,Math.max(top-.05,to+.3)],[.86,to],[1,to]]),track(u,[[0,-.25],[.16,.22],[.34,.42],[.55,.42],[.72,.42],[.86,.2],[1,-.16]])],track(u,[[0,.5],[.2,.1],[.5,-.1],[.86,-.1],[.92,0],[1,.05]]),.12);
+    F(hi,[-h*track(u,[[0,-.05],[.35,.02],[.55,.2],[.75,.05],[1,-.05]])*k,track(u,[[0,from],[.08,from],[.3,from+.62],[.45,top+.06],[.58,top+.1],[.72,top+.06],[.88,to+.32],[1,to+.12]]),track(u,[[0,.02],[.08,-.12],[.3,-.52],[.48,-.34],[.62,.05],[.8,.2],[1,.42]])],track(u,[[0,0],[.12,.7],[.35,.9],[.55,.35],[.8,.2],[1,-.1]]),.1);
     // Starting close to it, the leading boot comes up on this side and only then goes across.
     {const f=b.feet[lo], on=e-.13;if(e>0&&f.z>on)f.z=mix(on,f.z,ease((f.y-top+.12)/.26));}
     b.hands[hi]=hold(hi,(u-.06)/.16,(u-.6)/.14,h*.33*k,e+W/2);
@@ -206,16 +206,17 @@ function acting(p,H,walk){
     b.hip=[h*track(u,[[0,0],[.3,.07],[.5,0],[.72,-.09],[1,0]])*k,track(u,[[0,from+S],[.2,from+S],[.36,from+S+.045],[.5,over_],[.76,to+S+.045],[.92,to+S],[1,to+S-.01]]),0];
     b.lean=track(u,[[0,.05],[.14,.32],[.34,.2],[.5,.24],[.72,.3],[.9,.1],[1,.05]]);b.tilt=h*track(u,[[0,0],[.32,-.2],[.5,0],[.74,.2],[1,0]]);b.twist=h*track(u,[[0,0],[.32,-.25],[.5,.1],[.74,.3],[1,0]]);b.nod=track(u,[[0,.1],[.15,.4],[.8,.35],[1,.05]]);
     F(lo,[-h*track(u,[[0,.1],[.18,.12],[.36,.26],[.55,.13],[1,.1]])*k,track(u,[[0,from],[.12,from],[.26,Math.min(from+.55,top)],[.36,top+.05],[.44,top+.03],[.58,to],[1,to]]),track(u,[[0,.05],[.12,e-.3],[.26,e-.22],[.36,e+W/2],[.45,e+W+.24],[.58,e+W+.3],[1,e+W+.3]])],track(u,[[0,0],[.12,0],[.24,.5],[.38,.1],[.52,.3],[.6,0],[.68,0],[.76,.3],[.88,0],[1,.1]]),.2);
-    F(hi,[h*track(u,[[0,.1],[.6,.1],[.76,.24],[.92,.1],[1,.1]])*k,track(u,[[0,from],[.52,from],[.66,Math.min(from+.55,top)],[.76,top+.05],[.84,top+.02],[.98,to],[1,to]]),track(u,[[0,-.05],[.1,e-.32],[.52,e-.32],[.66,e-.24],[.76,e+W/2],[.85,e+W+.3],[.98,e+W+.5],[1,e+W+.5]])],track(u,[[0,0],[.24,0],[.36,.3],[.54,.6],[.7,.6],[.8,.2],[.98,0],[1,0]]),.2);
-    b.hands[hi]=hold(hi,u/.12,(u-.74)/.14,h*.32*k,e+W/2);b.hands[lo]=hold(lo,(u-.08)/.12,(u-.26)/.12,-h*.2*k,e+W/2);
-    const again=ease((u-.44)/.1)*(1-ease((u-.82)/.12)), sh=shoulder(b,lo,H);b.hands[lo]=b.hands[lo].map((v,i)=>mix(v,[sh[0]-h*.2,sh[1]-.36*k,sh[2]+.2][i],again*.8));
+    F(hi,[h*track(u,[[0,.1],[.6,.1],[.76,.17],[.92,.1],[1,.1]])*k,track(u,[[0,from],[.52,from],[.66,Math.min(from+.55,top)],[.76,top+.05],[.84,top+.02],[.98,to],[1,to]]),track(u,[[0,-.05],[.1,e-.32],[.52,e-.32],[.66,e-.24],[.76,e+W/2],[.85,e+W+.3],[.98,e+W+.5],[1,e+W+.5]])],track(u,[[0,0],[.24,0],[.36,.3],[.54,.6],[.7,.6],[.8,.2],[.98,0],[1,0]]),.2);
+    b.hands[hi]=hold(hi,u/.12,(u-.74)/.14,h*mix(.32,.46,ease((u-.45)/.15))*k,e+W/2);b.hands[lo]=hold(lo,(u-.05)/.1,(u-.15)/.1,-h*.2*k,e+W/2);
+    const again=ease((u-.44)/.1)*(1-ease((u-.82)/.12)), sh=shoulder(b,lo,H), wing=ease((u-.13)/.09)*(1-ease((u-.38)/.1));b.hands[lo]=b.hands[lo].map((v,i)=>mix(v,[sh[0]-h*.42*k,sh[1]-.1*k,sh[2]-.12*k][i],wing)); // out of the way of the leg that swings over
+    b.hands[lo]=b.hands[lo].map((v,i)=>mix(v,[sh[0]-h*.2,sh[1]-.36*k,sh[2]+.2][i],again*.8));
   }else{ // up a wall: jump, press until the hips are over the edge, a foot up, and stand
     const g=ease((p.actH-.65)/.45);
     b.hip=[-h*.05*k*Math.sin(pi*u),track(u,[[0,from+S-.03],[.1,from+S-.03-.14*g],[.28,mix(from+S+.03,Math.min(top-.02,from+S+.32),g)],[.46,mix(top+.5,top+.235,g)],[.62,mix(top+.62,top+.44,g)],[.8,top+S-.2],[1,top+S-.02]]),track(u,[[0,0],[.3,.0],[.5,-.06],[.7,-.1],[1,0]])];
     b.lean=track(u,[[0,.1],[.12,.4],[.28,.25],[.48,mix(.7,1.15,g)],[.66,mix(.65,1.05,g)],[.84,.45],[1,.06]]);b.tilt=h*.1*Math.sin(pi*u);b.twist=-h*track(u,[[0,0],[.5,.2],[.8,-.1],[1,0]]);b.nod=track(u,[[0,.05],[.5,-.2],[.8,.2],[1,.05]]);
-    F(lo,[-h*track(u,[[0,.1],[.5,.2],[.7,.13],[1,.1]])*k,track(u,[[0,from],[.14,from],[.3,mix(from+.4,from+.34,g)],[.48,top+.03],[.55,top+.1],[.62,top],[1,top]]),track(u,[[0,.03],[.14,.0],[.3,e-.2],[.48,e-.05],[.56,e+.1],[.62,e+.2],[1,e+.2]])],track(u,[[0,0],[.14,.35],[.24,.5],[.5,.35],[.62,0],[1,0]]),.2);
+    F(lo,[-h*track(u,[[0,.1],[.3,.14],[.5,.34],[.62,.26],[.8,.13],[1,.1]])*k,track(u,[[0,from],[.14,from],[.3,mix(from+.4,from+.34,g)],[.48,top+.03],[.55,top+.1],[.62,top],[1,top]]),track(u,[[0,.03],[.14,.0],[.3,e-.2],[.48,e-.05],[.56,e+.1],[.62,e+.2],[1,e+.2]])],track(u,[[0,0],[.14,.35],[.24,.5],[.5,.35],[.62,0],[1,0]]),.2);
     F(hi,[h*track(u,[[0,.1],[1,.1]])*k,track(u,[[0,from],[.16,from],[.34,mix(from+.1,from+.22,g)],[.55,Math.max(from+.1,top-.72)],[.7,top-.3],[.8,top+.09],[.92,top],[1,top]]),track(u,[[0,-.05],[.16,-.05],[.34,e-.22],[.55,e-.24],[.7,e-.26],[.8,e+.05],[.92,e+.38],[1,e+.4]])],track(u,[[0,0],[.12,.2],[.2,.6],[.5,.7],[.74,.6],[.9,0],[1,0]]),.12);
-    b.hands=[0,1].map(i=>hold(i,(u-.02)/.16,(u-(i===hi?.74:.62))/.12,(i?-1:1)*.25*k,e+.07));
+    b.hands=[0,1].map(i=>hold(i,(u-.02)/.16,(u-(i===hi?.74:.62))/.12,(i?-1:1)*mix(.25,i===lo?.24:.36,ease((u-.2)/.2))*k,e+.07));
   }
   return b;
 }
@@ -223,7 +224,7 @@ const SWITCH={[VAULT]:.24,[CLIMB]:.09,[UP]:.13}; // share of an act that melts o
 /* The whole pose of someone on their feet. `w` is how much of it you see: bent over the bindings or wading, freeride.js draws the rest. */
 export function onFoot(p,course,H,hopped=[0,0]){
   let walk=stride(p,course,H);const k=H/1.75;walk.hands=walk.arms.map((a,i)=>handOf(walk,i,a,H));walk=handled(walk,p,H,b=>[0,1].map(i=>shoulder(b,i,H)));let b=walk;
-  if(p.act){const u=p.actT, edge=ease(Math.min(u,1-u)/SWITCH[p.act]);b=blended(walk,acting(p,H,walk),edge);b.fold=edge;}
+  if(p.act){const u=p.actT, edge=ease(Math.min(u,1-u)/SWITCH[p.act]);b=blended(walk,acting(p,H,walk),edge);b.fold=edge;b.over=p.act===VAULT?1:0;}
   if(p.fly){ // in the air the legs stay apart, then both reach for the ground, with the arms out for balance
     const over=p.y-floorAt(course,p.s,p.x,p.y+.2), late=p.fly<0?1:ease(1-(over-.15)/.6)*ease((p.fly-.12)/.2), on=p.fly>0?ease(p.fly/.14):ease(-p.fly/.14), lead=Math.sin(p.stride)>0?0:1, S=.2+legLong(H), quick=ease(p.v/3);
     const a={hip:[0,S-.1,-.06*late],lean:mix(.2*mix(.7,1,quick),.28,late),twist:0,tilt:0,look:0,nod:.3,feet:[]};
@@ -232,10 +233,10 @@ export function onFoot(p,course,H,hopped=[0,0]){
   }
   const dip=Math.max(p.soak,.42*hopped[1]*(hopped[0]?0:1));
   if(dip>0){ // legs first, then the back folds and the arms come down to help
-    const low=b.feet.reduce((n,f)=>Math.min(n,f.y),9), deep=dip*.5*k, q=ease(dip*1.15);b={...b,hip:[b.hip[0],Math.max(low+.36*k,b.hip[1]-deep),b.hip[2]-.16*dip],lean:b.lean+.85*dip,nod:(b.nod||0)-.25*dip};
+    const low=b.feet.reduce((n,f)=>Math.min(n,f.y),9), deep=dip*.5*k, q=ease(dip*1.15);b={...b,hip:[b.hip[0],Math.max(low+.36*k,b.hip[1]-deep),b.hip[2]-.16*dip],lean:b.lean+.7*dip,nod:(b.nod||0)-.25*dip};
     // A hard one is taken on both feet.
     const both=ease((dip-.25)/.25);b.feet=b.feet.map((f,i)=>({...f,x:mix(f.x,(i?-1:1)*.13*k,both),y:mix(f.y,low,both),z:mix(f.z,i?-.08:.08,both),tip:mix(f.tip,.1*dip,both),out:mix(f.out??.09,.2,both)}));
-    const hands=ease((dip-.62)/.3);b.hands=b.hands.map((h,i)=>{const s=i?-1:1, sh=shoulder(b,i,H), out=[sh[0]+s*.2*k,sh[1]-.32*k,sh[2]+.22*k], g=[s*.24*k,low+.06,b.hip[2]+.5*k];return h.map((v,j)=>mix(mix(v,out[j],q*.8),g[j],hands));});
+    const hands=ease((dip-.62)/.3);b.hands=b.hands.map((h,i)=>{const s=i?-1:1, sh=shoulder(b,i,H), out=[sh[0]+s*.27*k,sh[1]-.3*k,sh[2]+.2*k], g=[s*.36*k,low+.06,b.hip[2]+.5*k];return h.map((v,j)=>mix(mix(v,out[j],q*.8),g[j],hands));});
   }
   if(hopped[0]){const u=ease(hopped[0]/.2);b={...b,hip:[b.hip[0],b.hip[1]-.03*u,b.hip[2]],hands:b.hands.map((h,i)=>[h[0]+(i?-1:1)*.12*u,h[1]+.22*u,h[2]+.1*u]),feet:b.feet.map(f=>({...f,tip:mix(f.tip,.45,u)}))};}
   return posed(b,H);
