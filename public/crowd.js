@@ -46,6 +46,8 @@ export function spotOf(course,P){
 // And how many of them get a full body. The rest are simple figures, so far off that you can't tell.
 export const bodies=({phone=false,step=3}={})=>Math.min([2,3,3,4,6,8,8][step],phone?4:8);
 
+// `racing` is set on a rider in a race (contest.js): they ride like a racer at their own pace, and never stop for a rest.
+const skillOf=b=>b.racing||SKILLS[b.skill]||SKILLS.park;
 const heading=p=>p.base+p.turn, LEVELS=new WeakMap(), PLAIN=['roller','pipe','mound','spine','banks'];
 const steepness=(course,s,x,way=0)=>{const f=course.open?(a)=>course.ground(s+a*Math.cos(way),x+a*Math.sin(way)):a=>course.base(s+a);return (f(0)-f(60))/60;};
 const clear=(course,s,x)=>!course.block?.(s,x)&&!course.features.some(f=>course.open?Math.hypot(f.s-s,f.x-x)<f.end+8:!['roller','pipe'].includes(f.kind)&&s>f.s-16&&s<f.s+f.end+3&&Math.abs(x-f.x)<(f.width||f.w)/2+2.2);
@@ -54,6 +56,7 @@ const clear=(course,s,x)=>!course.block?.(s,x)&&!course.features.some(f=>course.
    `first` is when you have just arrived yourself, and everyone is already on the hill. Null if there is nowhere good just now. */
 export function place(b,course,P,hidden,first=false){
   const k=SKILLS[b.skill]||SKILLS.park;
+  if(course.city)return null; // nobody else rides the stairs. People stand on the pavement and watch
   if(course.open){
     const all=[], least=first?24:55, mine=course.near(P.s,P.x)?.t, seldom=t=>Math.random()>suits(b,t.kind==='park'?'park':t.kind==='glade'||t.kind==='bowl'?t.kind:t.level);
     for(const t of course.trails){
@@ -104,7 +107,7 @@ function lie(b,course){
 // Side hits by trail, so a park rider can look along the one they are on.
 const hitsOn=(course,t)=>{let m=LEVELS.get(course);if(!m){m=new Map();for(const h of course.hits)m.has(h.t)?m.get(h.t).push(h):m.set(h.t,[h]);LEVELS.set(course,m);}return m.get(t)||[];};
 // The clearest way past whatever stands on this trail: jumps and rails are left to those who want them.
-function around(b,course,at){
+export function around(b,course,at){
   const p=b.p, reach=12+p.v*2.2, row=course.features.filter(f=>!['roller','pipe','mound','spine','banks'].includes(f.kind)&&f.s+(f.end||0)>p.s-1&&f.s-p.s<reach);if(!row.length)return null;
   const need=1.6, hits=x=>row.some(f=>Math.abs(x-f.x)<(f.width||f.w)/2+need), edge=at.half-1.2, ahead=p.x+Math.sin(at.rel)*8;
   if(!hits(p.x)&&!hits(ahead))return null;
@@ -127,7 +130,7 @@ const LINES={
 function plan(b,course,at,dt){
   const p=b.p;let l=b.plan;
   if(!l||(l.left-=p.v*dt)<0){
-    const list=(LINES[b.skill]||LINES.park).filter(o=>o!==l?.of), all=list.reduce((n,o)=>n+o.of,0);let n=Math.random()*all, of=list[0];for(const o of list)if((n-=o.of)<0){of=o;break;}
+    const list=(b.racing?LINES.racer:LINES[b.skill]||LINES.park).filter(o=>o!==l?.of), all=list.reduce((n,o)=>n+o.of,0);let n=Math.random()*all, of=list[0];for(const o of list)if((n-=o.of)<0){of=o;break;}
     l=b.plan={of,left:any(60,200),lane_:(Math.random()<.5?-1:1)*of.at*any(.75,1.05)+any(-.12,.12),k:any(.85,1.15),sweep:of.sweep&&of.sweep*any(.9,1.1),pop:of.pop,over:of.over||0,to:0,bend:0,
       wide(room){return Math.max(3.5,of.wide*room*this.k);},lane(room){return clamp(this.lane_+this.bend,-1.1,1.1)*room+this.to;}};
   }
@@ -141,7 +144,7 @@ function plan(b,course,at,dt){
   return l;
 }
 function drive(b,course,dt,people){
-  const p=b.p, k=SKILLS[b.skill]||SKILLS.park;p.move=p.gas=0;
+  const p=b.p, k=skillOf(b);p.move=p.gas=0;
   if(p.tumble>0)return;
   // A rest at the side: skiers stand, snowboarders sit down in the snow.
   if(b.resting>0){
@@ -159,6 +162,11 @@ function drive(b,course,dt,people){
   if(b.stood>2.5&&!course.open&&p.grade>.05){
     const h=(x)=>course.height(p.s+.3,x)-course.height(p.s,x);let to=1;for(let d=.5;d<9;d+=.5){const k=[1,-1].find(k=>Math.abs(p.x+k*d)<at.half-1&&h(p.x+k*d)<0);if(k){to=k;break;}}
     p.x+=to*1.3*dt;p.s-=.5*dt;b.shuffle=1.2;b.side=to;
+  }
+  // Bogged down in deep snow on the open mountain, they wade back to the trail, round whatever tree is in the way.
+  if(b.stood>6&&course.open){
+    const to=at.dir+clamp(-at.off*.08,-1.2,1.2), way=[0,.7,-.7,1.4,-1.4].map(a=>to+a).find(a=>!course.around(p.s+Math.cos(a)*1.4,p.x+Math.sin(a)*1.4,.9).length)??to;
+    p.s+=Math.cos(way)*1.1*dt;p.x+=Math.sin(way)*1.1*dt;p.turn=way;p.yaw=way;p.y=course.height(p.s,p.x);return;
   }
   if((b.shuffle=(b.shuffle||0)-dt)>0){p.x+=b.side*1.3*dt;p.y=course.height(p.s,p.x);return;}
   // Two who ride together: the second keeps a few metres behind the first, and stops when they stop.
@@ -198,11 +206,11 @@ function drive(b,course,dt,people){
   }
   b.want+=(want-b.want)*(1-Math.exp(-(tight?9:quick)*dt));
   const off=b.want-at.rel;p.move=course.open?clamp(off*2.1,-1,1):clamp(b.want/1.05,-1,1);
-  p.gas=slow&&p.v>4?-slow:b.skill==='first'?p.v>pace+.4?-.6:p.v>pace*.6?-.25:p.v<2?.4:0:p.v>pace+4?-.4:p.v<Math.min(4,pace*.6)?.45:b.skill==='racer'&&p.v<pace?.7:0;
+  p.gas=slow&&p.v>4?-slow:b.skill==='first'?p.v>pace+.4?-.6:p.v>pace*.6?-.25:p.v<2?.4:0:p.v>pace+4?-.4:p.v<Math.min(4,pace*.6)?.45:b.racing&&p.v<pace?1:b.skill==='racer'&&p.v<pace?.7:0;
 }
 /* One rider, one moment. `people` is everyone they should keep clear of. */
 export function step(b,course,dt,people){
-  const p=b.p, k=SKILLS[b.skill]||SKILLS.park, onSnow=p.surface==='snow'&&!p.rail&&!p.pipe;
+  const p=b.p, k=skillOf(b), onSnow=p.surface==='snow'&&!p.rail&&!p.pipe;
   // On a run with a park, those who came for it pick their own jumps and rails (freeride.js), until it is time for a rest.
   const park=onSnow&&!course.open&&k.park&&course.features.some(f=>f.s>p.s-4&&f.s<p.s+95&&!PLAIN.includes(f.kind)&&!f.jib)&&!(b.resting>0)&&b.restIn>0&&!(p.tumble>0||p.seated||p.seat>0)&&p.s<course.finish-8;
   if(!onSnow||park){

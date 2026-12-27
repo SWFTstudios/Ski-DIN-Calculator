@@ -4,6 +4,7 @@
        node tools/relief.mjs                  paints every place in tools/reliefs.json
        node tools/relief.mjs --list           paints nothing, only tells the server which pictures there are
 
+   `size` is the map picture's width and height, for a place that is long and narrow. `photo` in reliefs.json means its card is a photo from the game, taken by tools/shots.mjs.
    How to add one: docs/mountain-menu.md. Needs Python with Pillow and numpy, for saving the pictures. */
 import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
@@ -25,12 +26,16 @@ const LOOKS={
 };
 // Every height in the place, `step` metres apart, and which squares are trail (1 to 255) and which are under trees (0 to 1).
 async function survey(id,place){
-  let out=()=>0, rim;const map=await loadMap(id), run=roamOf(id), xs=map.own.flatMap(l=>l.at.map(p=>p[0])), ys=map.own.flatMap(l=>l.at.map(p=>p[1]));
+  let out=()=>0, rim, dye, toys;const map=await loadMap(id), run=roamOf(id), xs=map.own.flatMap(l=>l.at.map(p=>p[0])), ys=map.own.flatMap(l=>l.at.map(p=>p[1]));
   const box=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)], wide=Math.max(box[2]-box[0],box[3]-box[1]), room=wide*.55, step=Math.max(3,wide/900);
   const x0=box[0]-room, y0=box[1]-room, cols=Math.ceil((box[2]-box[0]+2*room)/step), rows=Math.ceil((box[3]-box[1]+2*room)/step), H=new Float32Array(cols*rows), wood=new Float32Array(cols*rows), way=new Uint8Array(cols*rows);
   if(run){
     await loadRun(run);const c=makeCourse(RUNS[run]), o=c.onMap(0,0), a=c.onMap(1,0), b=c.onMap(0,1), A=[a[0]-o[0],a[1]-o[1]], B=[b[0]-o[0],b[1]-o[1]];
     for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const p=x0+i*step-o[0], q=y0+j*step-o[1], s=p*A[0]+q*A[1], x=p*B[0]+q*B[1], k=j*cols+i;H[k]=c.ground(s,x);wood[k]=c.woods(s,x);}
+    // The toy store and the mall have coloured floors, and their big things show from up here.
+    if(c.decor.look==='toys'||c.decor.look==='mall'){const shop=c.decor.look==='mall', {floor}=await import(shop?'../public/mallview.js':'../public/toyview.js'), GAY=['#ff3b4e','#ffc21a','#29b6ff','#28d17c','#ff6fb5','#9b5cff','#ff7a1a'], ONE={tree:'#1fae62',teddy:'#c98a55',bunny:'#ffc4dc',bear:'#d49a62',bigtree:'#1fae62',fountain:'#8fdcf5',burger:'#e2964a',crate:'#c89a6a',plant:'#2aa35c',deadplant:'#94805a',donut:'#ff7fbf',washer:'#eef3ff'};
+      dye=(p,q)=>{p-=o[0];q-=o[1];const v=floor(c,p*A[0]+q*A[1],p*B[0]+q*B[1]);return v&&[v.map(n=>255*n**.4545),v.k];};
+      toys=c.sights.flatMap(t=>t.kind==='heap'?t.list:t.r&&t.tall?[t]:[]).map((t,i)=>[...c.onMap(t.s,t.x),t.r,t.tall,ONE[t.kind]||GAY[(t.seed||i)%7],/tree|cone|house|rocket/.test(t.kind)]);}
     // Where you can ride: 90 metres inside the survey.
     rim=[[c.span[0],-c.wide+90],[c.span[0],c.wide-90],[c.span[1],c.wide-90],[c.span[1],-c.wide+90]].map(q=>c.onMap(...q).map(Math.round));
     out=(p,q)=>{p-=o[0];q-=o[1];const s=p*A[0]+q*A[1], x=p*B[0]+q*B[1];return Math.max(-s,s-c.length,Math.abs(x)-c.wide);};
@@ -53,7 +58,7 @@ async function survey(id,place){
     for(let i=1;i<l.at.length;i++){const [a,b]=[l.at[i-1],l.at[i]], n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/step));for(let t=0;t<=n;t++){const x=(a[0]+(b[0]-a[0])*t/n-x0)/step, y=(a[1]+(b[1]-a[1])*t/n-y0)/step;
       for(let q=-Math.ceil(r);q<=r;q++)for(let p=-Math.ceil(r);p<=r;p++){const d=Math.hypot(p,q), i=Math.round(x+p), j=Math.round(y+q);if(d<=r&&i>=0&&j>=0&&i<cols&&j<rows)way[j*cols+i]=Math.max(way[j*cols+i],Math.round(255*ease((r-d)/1.6+.3)));}}}}
   const read=(A,x,y)=>{const u=clamp((x-x0)/step,0,cols-1.001), v=clamp((y-y0)/step,0,rows-1.001), i=u|0, j=v|0, p=u-i, q=v-j, k=j*cols+i;return (A[k]*(1-p)+A[k+1]*p)*(1-q)+(A[k+cols]*(1-p)+A[k+cols+1]*p)*q;};
-  return {id,map,box,wide,out,rim,x0,y0,step,cols,rows,H,high:(x,y)=>read(H,x,y),wood:(x,y)=>read(wood,x,y),way:(x,y)=>read(way,x,y)/255};
+  return {id,map,dye,toys,box,wide,out,rim,x0,y0,step,cols,rows,H,high:(x,y)=>read(H,x,y),wood:(x,y)=>read(wood,x,y),way:(x,y)=>read(way,x,y)/255};
 }
 // Which way to look: straight up the way most trails come down, unless the place says otherwise.
 function facing(g,o){if(o.face!==undefined)return o.face*rad;let a=0, b=0;for(const l of g.map.own){a+=l.at.at(-1)[0]-l.at[0][0];b+=l.at.at(-1)[1]-l.at[0][1];}return Math.atan2(-a,b);}
@@ -91,7 +96,7 @@ function paint(g,cam,o,SS=2){
   // Sky, with ranges far off.
   const skyline=Array.from({length:32},(_,i)=>{const x=Math.floor((i+.5)*W/32);let y=0;while(y<Hh&&(Z[y*W+x]>1e11||g.out(GX[y*W+x],GY[y*W+x])>g.wide*.02))y++;return y;}).sort((a,b)=>a-b), horizon=skyline[20];
   const beyond=(x,y)=>{const deep=ease((y-horizon-Hh*.01)/(Hh*.05));if(deep===1)return sea(x,y);const t=clamp(y/Math.max(horizon,1),0,1);let c=mix(hi,lo,t**1.5);
-    if(L.stars){const q=roll(x/SS|0,y/SS|0,5);if(q>.9975)c=mix(c,[255,255,255],(q-.9975)*320*(1-t));const band=Math.exp(-(((y/Hh-.16-.05*Math.sin(x/W*5+1))/.07)**2))*(.35+.65*noise(x/W*22,1,8));c=mix(c,[70,235,170],.55*band);}
+    if(L.stars){const q=roll(x/SS|0,y/SS|0,5);if(q>.9975)c=mix(c,[255,255,255],(q-.9975)*320*(1-t));if(L.aurora===false)return deep?mix(c,sea(x,y),deep):c;const band=Math.exp(-(((y/Hh-.16-.05*Math.sin(x/W*5+1))/.07)**2))*(.35+.65*noise(x/W*22,1,8));c=mix(c,[70,235,170],.55*band);}
     else{const w=ease((cloud(x/W*5,y/W*14,40)-.52)/.3)*.5*t;c=mix(c,mix(haze,[255,255,255],.5),w);}
     for(const [n,up,v] of [[60,.09,.3],[70,.045,.6]]){const top=horizon-Hh*up*(cloud(x/W*(n===60?5:8),0,n)*2.4-.5);if(y>top)c=mix(mix(c,shade,.45),haze,v*ease((y-top)/(Hh*.16)+.2));}
     return deep?mix(c,sea(x,y),deep):c;};
@@ -103,12 +108,13 @@ function paint(g,cam,o,SS=2){
     let c=mix(shade,light,clamp(lam*1.22*sh*(1-.25*Math.max(0,hollow))+.12-hollow*.55+grain*.1,0,1));
     const bare=ease((steep-44+grain*26)/9)*(1-way);if(bare>0)c=mix(c,rock.map(v=>v*(.55+.6*lam*sh)),bare*.85);
     c=mix(c,leaf[1],.42*wood*(1-way));if(way)c=mix(c,mix(shade,light,.55+.5*lam*(.35+.65*sh)),.5*way);
+    const paper=g.dye?.(x,y);if(paper)c=mix(c,paper[0].map(v=>v*(.62+.5*lam*sh)),paper[1]);
     if(lamp&&way)c=mix(c,lamp,.86*way*(.72+.28*noise(x/70,y/70,31)));
     const m=mist(x,y,z);img.set(mix(c,m>.3?mix(haze,beyond(k%W,k/W|0),ease((m-.3)/.5)):haze,m),k*3);
   }
   // Trees, far ones first. Each is a little cone with snow on the side of the sun.
   const gap=clamp(g.wide/(o.dense||215),13,34), trees=[];
-  for(let j=0;j<rows*step/gap;j++)for(let i=0;i<cols*step/gap;i++){const x=x0+(i+roll(i,j,1))*gap, y=y0+(j+roll(i,j,2))*gap, w=g.wood(x,y);if(w<.1||roll(i,j,3)>w*1.5||g.way(x,y)>.12)continue;const p=C.to(x,y,g.high(x,y));if(p[2]<60||p[0]<-20||p[0]>W+20||p[1]<-20||p[1]>Hh+60)continue;
+  for(let j=0;j<rows*step/gap;j++)for(let i=0;i<cols*step/gap;i++){const x=x0+(i+roll(i,j,1))*gap, y=y0+(j+roll(i,j,2))*gap, w=g.wood(x,y);if(w<.1||g.out(x,y)>g.wide*.01||roll(i,j,3)>w*1.5||g.way(x,y)>.12)continue;const p=C.to(x,y,g.high(x,y));if(p[2]<60||p[0]<-20||p[0]>W+20||p[1]<-20||p[1]>Hh+60)continue;
     const px=clamp(Math.round(p[0]),0,W-1), py=clamp(Math.round(p[1]),0,Hh-1);if(Z[py*W+px]<p[2]*.985)continue;trees.push([p,x,y,roll(i,j,4)]);}
   trees.sort((a,b)=>b[0][2]-a[0][2]);const left=Math.sin(L.sun[0]*rad)<0?1:-1;
   for(const [p,x,y,q] of trees){
@@ -116,14 +122,16 @@ function paint(g,cam,o,SS=2){
     for(let r=Math.max(0,Math.ceil(p[1]-tall));r<=Math.min(Hh-1,p[1]);r++){const u=(r-p[1]+tall)/tall, w=half*u*(.75+.35*((u*3.2)%1));
       for(let s=Math.max(0,Math.ceil(p[0]-w));s<=Math.min(W-1,p[0]+w);s++){const k=r*W+s;if(Z[k]<p[2]*.97)continue;const a=(p[0]-s)/half*left;let c=mix(leaf[1],leaf[0],clamp(.5+a*.75,0,1)*sh);if(a>.02&&((u*3.2)%1)<.34+.2*q)c=mix(c,light,.62*sh);if(warm)c=mix(c,lamp,.3*u);img.set(mix(c,haze,m),k*3);}}
   }
+  for(const [x,y,r,tall,colour,point] of (g.toys||[]).map(t=>[...t,C.to(t[0],t[1],g.high(t[0],t[1]))]).sort((a,b)=>b[6][2]-a[6][2]).map(t=>[t[6][0],t[6][1],t[2]*C.F/t[6][2]*1.25,t[3]*C.F/t[6][2]*1.2,rgb(t[4]),t[5]]))
+    for(let j=Math.max(0,Math.ceil(y-tall));j<=Math.min(Hh-1,y);j++)for(let i=Math.max(0,Math.ceil(x-r));i<=Math.min(W-1,x+r);i++){const u=(j-y+tall)/tall, v=(i-x)/r;if(point&&Math.abs(v)>u)continue;img.set(u<.22&&!point?mix(colour,[255,255,255],.45):colour.map(n=>n*(v*left>-.1?1:.74)),(j*W+i)*3);}
   const px=Buffer.alloc(cam.w*cam.h*3);for(let y=0;y<cam.h;y++)for(let x=0;x<cam.w;x++)for(let c=0;c<3;c++){let v=0;for(let b=0;b<SS;b++)for(let a=0;a<SS;a++)v+=img[((y*SS+b)*W+x*SS+a)*3+c];px[(y*cam.w+x)*3+c]=clamp(Math.round(v/SS/SS),0,255);}
   return px;
 }
 const save=(px,w,h,file,q)=>{const r=spawnSync('python3',['-c',`import sys;from PIL import Image,ImageFilter;Image.frombytes('RGB',(${w},${h}),sys.stdin.buffer.read()).filter(ImageFilter.UnsharpMask(1.2,60,2)).save(sys.argv[1],quality=${q},method=6)`,file],{input:px,maxBuffer:1e9});if(r.status)throw new Error(String(r.stderr));};
 for(const id of process.argv[2]==='--list'?[]:process.argv.length>2?process.argv.slice(2):Object.keys(PLACES)){
   const o=PLACES[id]||{}, g=await survey(id,o), face=facing(g,o), pts=g.map.own.flatMap(l=>l.at), name=f=>new URL(f,out).pathname;
-  const cam=aim(g,pts,{face,tilt:(o.tilt||44)*rad,w:1600,h:1400,edge:.08});save(paint(g,cam,o),cam.w,cam.h,name(id+'.webp'),52);
-  const card={...aim(g,pts,{face:face+(o.turn||0)*rad,tilt:(o.low||15)*rad,w:540,h:680,f:1.5,edge:.02,tall:o.tall||1.6}),mid:o.mid||.47};card.far*=o.near||.8;save(paint(g,card,{...o,colors:{fog:.3,...o.colors}}),card.w,card.h,name(id+'-card.webp'),62);
+  const cam=aim(g,pts,{face,tilt:(o.tilt||44)*rad,w:o.size?.[0]||1600,h:o.size?.[1]||1400,edge:.08});save(paint(g,cam,o),cam.w,cam.h,name(id+'.webp'),52);
+  const card={...aim(g,pts,{face:face+(o.turn||0)*rad,tilt:(o.low||15)*rad,w:540,h:680,f:1.5,edge:.02,tall:o.tall||1.6}),mid:o.mid||.47};card.far*=o.near||.8;if(!o.photo)save(paint(g,card,{...o,colors:{fog:.3,...o.colors}}),card.w,card.h,name(id+'-card.webp'),62);
   // The rough ground, so a tap finds its place.
   const N=120, s=Math.max(g.cols,g.rows)*g.step/N, cols=Math.ceil(g.cols*g.step/s), rows=Math.ceil(g.rows*g.step/s), hs=Array.from({length:cols*rows},(_,k)=>g.high(g.x0+k%cols*s,g.y0+(k/cols|0)*s)), low=Math.min(...hs), unit=(Math.max(...hs)-low)/65535, data=Buffer.alloc(hs.length*2);hs.forEach((h,k)=>data.writeUInt16LE(Math.round((h-low)/unit),k*2));
   const f=v=>+v.toFixed(5);writeFileSync(new URL(id+'.js',out),`// Made by tools/relief.mjs: the camera and rough ground behind ${id}.webp.\nexport default ${JSON.stringify({cam,rim:g.rim,ground:{x:f(g.x0),y:f(g.y0),step:f(s),cols,rows,low:f(low),unit:+unit.toPrecision(8),data:data.toString('base64')}})};\n`);
@@ -133,7 +141,7 @@ for(const id of process.argv[2]==='--list'?[]:process.argv.length>2?process.argv
 const ids=readdirSync(out).filter(f=>f.endsWith('-card.webp')).map(f=>f.slice(0,-10)).sort(), v=id=>id.replace(/\W/g,'_');
 const maps=ids.filter(id=>existsSync(new URL(id+'.webp',out)));
 // What the cards can be sorted by: metres from the highest trail to the foot of the lowest, and the longest trail.
-const SIZES={};for(const m of MOUNTAINS){const own=(await loadMap(m.id)).own;SIZES[m.id]=[Math.round(Math.max(...own.map(l=>l.top))-Math.min(...own.map(l=>l.top-l.fall))),Math.max(...own.map(l=>l.length))];}
+const SIZES={};for(const m of MOUNTAINS){const own=(await loadMap(m.id)).own;SIZES[m.id]=[Math.round(Math.max(...own.map(l=>l.top))-Math.min(...own.map(l=>l.top-l.fall))),Math.max(...own.map(l=>l.length)),...m.made?[own.length]:[]];}
 for(const id of Object.keys(RUNS).filter(id=>!RUNS[id].open&&!mountainOf(id))){await loadRun(id);const c=makeCourse(RUNS[id]);SIZES[id]=[Math.round(c.height(0,0)-c.height(c.finish,0)),c.finish];}
-writeFileSync(at('../public/painted.js'),`// Made by tools/relief.mjs: the mountains that have a painted map in relief/, and how big each place is: [metres of drop, longest trail].\nexport const PAINTED=${JSON.stringify(maps)};\nexport const SIZES=${JSON.stringify(SIZES)};\n`);
+writeFileSync(at('../public/painted.js'),`// Made by tools/relief.mjs: the mountains that have a painted map in relief/, and how big each place is: [metres of drop, longest trail]. A made-up world adds how many trails it has.\nexport const PAINTED=${JSON.stringify(maps)};\nexport const SIZES=${JSON.stringify(SIZES)};\n`);
 writeFileSync(at('../src/reliefs.js'),`// Made by tools/relief.mjs: the painted mountains of the mountain menu.\n${ids.map(id=>`import ${v(id)}_card from '../public/relief/${id}-card.webp';`+(maps.includes(id)?`\nimport ${v(id)}_map from '../public/relief/${id}.webp';\nimport ${v(id)}_js from '../public/relief/${id}.js';`:'')).join('\n')}\nexport const RELIEFS = { ${ids.map(id=>`'/relief/${id}-card.webp': [${v(id)}_card, 'image/webp']`+(maps.includes(id)?`, '/relief/${id}.webp': [${v(id)}_map, 'image/webp'], '/relief/${id}.js': [${v(id)}_js, 'text/javascript; charset=utf-8']`:'')).join(', ')} };\n`);

@@ -1,0 +1,37 @@
+/* Your phone (callsui.js): the card when somebody texts or calls, the short scenes, and the pages for messages and side challenges. */
+#dareLine{margin:2px 0 0;font:700 14px/1.3 Archivo,system-ui;color:var(--acc);font-variant-numeric:tabular-nums}#dareLine:empty{display:none}
+body[data-ride=wait] #dareLine{color:var(--onacc)}
+#buzz{position:absolute;z-index:6;top:calc(74px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(88vw,360px);min-height:64px;display:flex;align-items:center;gap:12px;padding:10px 14px;text-align:left;border:0;border-left:6px solid var(--acc);border-radius:6px;background:#0d1112;color:#fff;box-shadow:0 10px 34px #03153580;animation:buzz .35s ease-out}
+#buzz[hidden]{display:none}#buzz i{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:var(--onacc);font:italic 800 22px/1 var(--race)}
+#buzz span{min-width:0;font-size:15px;line-height:1.3;font-weight:400}#buzz b{display:block;font-size:16px}#buzz.call i{animation:ringing .5s ease-in-out infinite alternate}
+@keyframes buzz{from{translate:0 -30px;opacity:0}}
+@media(orientation:landscape) and (max-height:560px){#buzz{top:calc(6px + env(safe-area-inset-top,0px))}}@media(min-width:900px) and (min-height:561px){#buzz{left:auto;right:20px;top:150px;transform:none}}@keyframes ringing{from{rotate:-12deg}to{rotate:12deg}}
+/* A scene: black bars, the mountain between them, and somebody talking. */
+.inScene #v-ride :is(.game,header,.telemetry),.inScene :is(#runInfo,#finish,#miniMap,#ways,#marks,#keyBar,#camPick,#camSet,#rec,#popGauge,#kitBar,#turnOff,#crew,#buzz,.dock){visibility:hidden!important}
+dialog:has(>.scene){width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:none;color:#fff;overflow:hidden}dialog:has(>.scene)::backdrop{background:none}
+.scene{height:100%;display:flex;flex-direction:column;justify-content:space-between}
+.scene::before{content:"";flex:none;height:max(9dvh,calc(52px + env(safe-area-inset-top,0px)));background:#000}
+.scene .lines{background:#000;padding:18px max(20px,calc(50vw - 340px)) calc(22px + env(safe-area-inset-bottom,0px));min-height:26dvh;display:grid;gap:14px;align-content:start}
+.scene p{margin:0;font-size:20px;line-height:1.4;min-height:84px}.scene p b{display:block;font:italic 800 22px/1.2 var(--race);text-transform:uppercase;color:var(--acc)}
+.scene .cash{min-height:0;font:italic 800 34px/1 var(--race);color:var(--acc)}.scene .lines button{justify-self:start;min-width:160px;background:var(--acc);color:var(--onacc);border:0;outline-offset:3px}
+.scene [data-skip]{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(4px + env(safe-area-inset-top,0px));min-height:44px;background:none;border:0;color:#fff;font-size:15px}
+@media(orientation:landscape) and (max-height:560px){.scene::before{height:44px}.scene .lines{padding-block:10px 12px;min-height:0;grid-template-columns:1fr auto;align-items:center}.scene p{min-height:56px;font-size:17px}.scene .cash{grid-column:1}.scene [data-skip]{top:0}}
+/* Messages, on the phone you have. */
+.myPhone{border-radius:18px;padding:12px;background:#11181c;color:#fff;border:3px solid #39444a}.myPhone header{display:flex;justify-content:space-between;padding:2px 6px 10px;font-size:15px}
+.menuPage .myPhone ol{list-style:none;margin:0;padding:0;display:grid;gap:18px}.menuPage .myPhone li{display:grid;gap:6px;justify-items:start;margin:0;padding:0;border:0}.menuPage .myPhone li::before{content:none}
+.myPhone li>b{font-size:14px}.myPhone li>b small{margin-left:8px;font-weight:400;color:inherit;opacity:.75}.myPhone li.new>b::after{content:"New";margin-left:8px;padding:1px 7px;border-radius:9px;background:var(--acc);color:var(--onacc);font-size:12px}
+.menuPage .myPhone li p{margin:0;max-width:88%;padding:8px 12px;border-radius:16px;background:#2b363c;color:#fff;font-size:16px;line-height:1.35}.menuPage .myPhone li .me{justify-self:end;background:var(--acc);color:var(--onacc)}
+.menuPage .myPhone li .sent{background:none;padding:0 4px;font-weight:700;color:var(--acc)}.menuPage .myPhone .none{color:inherit;margin:0;padding:14px 6px}
+.replies{display:flex;flex-wrap:wrap;gap:8px;justify-self:end;justify-content:flex-end}.replies button{min-height:44px;padding:6px 14px;font-size:15px}
+.myPhone.is-flip{border-radius:10px;border-color:#8b949b;background:#b9c9a4;color:#1a2414;font-family:ui-monospace,Menlo,Consolas,monospace}.menuPage .myPhone.is-flip li p{background:none;border:2px solid #1a2414;border-radius:2px;color:#1a2414}.menuPage .myPhone.is-flip li .me{background:#1a2414;color:#dbe8c8}.menuPage .myPhone.is-flip li .sent{border:0;color:#1a2414}
+.myPhone.is-slide{border-radius:14px;border-color:#aeb6bd;background:#1d2740}.menuPage .myPhone.is-slide li p{border-radius:6px;background:#33436b}
+.menuPage .myPhone.is-slide li .me{background:var(--acc)}.menuPage .myPhone.is-slide li .sent{background:none}
+.myPhone.cracked{position:relative}.myPhone.cracked::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:.75;background:
+  linear-gradient(118deg,#0000 49.7%,#fff 49.8% 50%,#0000 50.1%),linear-gradient(64deg,#0000 39.7%,#fff 39.8% 40%,#0000 40.1%),linear-gradient(152deg,#0000 61.7%,#fff 61.8% 62%,#0000 62.1%)}
+.menuPage .phones,.menuPage .dares{list-style:none;margin:0;padding:0;display:grid}.menuPage .phones li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;margin:0;border-top:1px solid var(--line)}.menuPage :is(.phones,.dares) li::before{content:none}
+.phones b{display:block;font-size:17px}.phones small{font-size:14px;color:var(--soft)}.phones em{font-style:normal;font-weight:700}.phones button{min-height:44px;min-width:72px}
+.shape{width:28px;height:46px;border-radius:6px;border:2px solid currentColor;position:relative}.shape::before{content:"";position:absolute;inset:3px;background:var(--acc);border-radius:2px}.shape.is-flip::before{bottom:24px}.shape.is-flip::after{content:"";position:absolute;left:0;right:0;top:20px;border-top:2px solid}.shape.is-slide{height:38px;margin-bottom:8px}.shape.is-slide::after{content:"";position:absolute;left:0;right:0;bottom:-11px;height:9px;border:2px solid;border-top:0;border-radius:0 0 6px 6px}
+.wallet{font:italic 800 44px/1 var(--race)!important;margin:0}
+.menuPage .dares>li{display:grid;gap:10px;padding:16px 0;margin:0;border-top:1px solid var(--line)}.dares>li>div>b{display:block;font-size:18px}.dares small{font-size:14px;color:var(--soft)}
+.menuPage .dares ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.menuPage .dares ol li{display:grid;gap:1px;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:14px}.dares ol b{font:italic 800 24px/1 var(--race)}.dares .ok{background:var(--acc);color:var(--onacc)}.dares .ok small{color:inherit}
+.dares footer{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px}.dares footer button{min-width:110px;min-height:44px}

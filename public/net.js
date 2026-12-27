@@ -3,11 +3,13 @@
    test/net.test.mjs fails until you do. Riders on different versions of the game ignore each other's moves, because the length differs. */
 import {grabIds} from './rider.js';
 import {along} from './freeride.js';
+import {NAMED} from './lounge.js';
 import {POINTS,read,write,squeeze,unsqueeze} from './ragdoll.js';
 const NUMS=['s','x','y','v','turn','rate','yaw','pitch','axis','heading','spin','left','lie','grade','flex','reach','arm','edge','brake','down','downSide',
   'press','pivotRate','gas','phase','stride','sway','tip','tipV','ripple','neck','settleYaw','points','time',
   'edgeBias','absorb','fold','prepare','balanceArm','slash','plow','sink','airTime','touchAge','touchForce','bone','wall','sitBack','base',
-  'tumble','hurt','fallSide','rise','seat','prone','hop','wade','guard','guardSide','glance','soft','giveF','giveS','giveT','giveA','pinL','pinR','lost','pedal','shoulders','steeled','drop','stand','planted','swung','turnK','turnDir','footfall','unweigh','coil','rock','slim','stood','set','unwound','brace','arc','chop','chopT','chopUp','squeeze','tightSide','plunge'];
+  'tumble','hurt','fallSide','rise','seat','prone','hop','wade','guard','guardSide','glance','soft','giveF','giveS','giveT','giveA','pinL','pinR','lost','pedal','shoulders','steeled','drop','stand','planted','swung','turnK','turnDir','footfall','unweigh','coil','rock','slim','stood','set','unwound','brace','arc','act','actT','actS','actX','actY','actHand','actH','actEnd','actW','fly','soak','stepping','haste','chop','chopT','chopUp','squeeze','tightSide','plunge',
+  'hang','hangK','hangH','hangA','hangT','item','itemK','itemIn','sip','gest','gestT','mood','say','save','saveSide','saveHand','astride'];
 const FLAGS=['foot','loose','run','done','slip','held','going'];
 const STEEL=7;                               // which ski the rail is under: two more bits after the flags
 const HEAD=3, HOLDS=4;                       // clock, bits, rail
@@ -46,7 +48,9 @@ export function blend(p,a,b,u,course){
   // Landing sets the angles back in one step. Never turn someone round through that.
   const gap=Math.max(.01,b[0]-a[0]), snap=surface(a)!==surface(b)||a[2]!==b[2]||Math.abs(b[AT.yaw]-a[AT.yaw])>1+14*gap||Math.abs(b[AT.pitch]-a[AT.pitch])>1+14*gap;
   const near=u<.5?a:b;
-  NUMS.forEach((k,i)=>{const c=HEAD+i, place=c<HEAD+3;p[k]=snap&&!place?near[c]:a[c]+(b[c]-a[c])*u;});
+  const ACT=HEAD+NUMS.indexOf('act'), other=a[ACT]!==b[ACT]; // which move over a rail it is, is a name: nothing lies between two of them
+  NUMS.forEach((k,i)=>{const c=HEAD+i, place=c<HEAD+3;p[k]=snap&&!place||other&&k.startsWith('act')?near[c]:a[c]+(b[c]-a[c])*u;});
+  for(const k of NAMED)p[k]=near[AT[k]];if(b[AT.gestT]<a[AT.gestT])p.gestT=near[AT.gestT]; // these name a thing, so there is no halfway
   FLAGS.forEach((k,i)=>{p[k]=!!(near[1]&1<<i);});
   p.railSupport=near[1]>>STEEL&3;p.lost=near[AT.lost]&255;p.haul=!!(near[1]&HAUL);p.surface=surface(near)?'snow':'air';p.windup=near[1]&WINDUP?{}:null;
   const f=course.features[near[2]];p.rail=f?.kind==='rail'?f:null;if(p.rail)p.surface='rail';
@@ -64,7 +68,8 @@ export function blend(p,a,b,u,course){
 export const far=(a,b)=>Math.abs(b[AT.s]-a[AT.s])>4+45*Math.max(0,b[0]-a[0])||Math.abs(b[AT.x]-a[AT.x])>4+30*Math.max(0,b[0]-a[0]);
 /* Moves arrive unevenly, so a friend is drawn a moment in the past: just enough that the next move is nearly always here already.
    `offset` is their clock against ours on the quickest message so far, `late` how far behind that the slow ones run. */
-export function makeInbox(){
+// `gap` is how far apart the moves are sent, in seconds.
+export function makeInbox(gap=1/15){
   let q=[], offset=null, late=.03, behind=null, heard=-99;
   return {
     add(a,now){
@@ -77,7 +82,7 @@ export function makeInbox(){
     // Puts them in `p` as they were a moment ago. False when there is nobody to draw.
     play(p,now,course,dt=0){
       if(!q.length||now-heard>4)return false;
-      const want=Math.min(.45,.08+late*1.2);
+      const want=Math.min(.38+gap,gap+.013+late*1.2);
       behind=behind===null?want:behind+Math.max(-dt*.1,Math.min(dt*.25,want-behind)); // slide, so nobody visibly jumps
       const t=now-offset-behind;
       while(q.length>2&&q[1][0]<=t)q.shift();

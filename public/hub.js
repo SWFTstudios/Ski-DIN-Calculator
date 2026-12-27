@@ -7,7 +7,8 @@ const WEAR = ['jacket', 'pants', 'helmet', 'skin'], pickWear = o => Object.fromE
 // Riders saved before outfits: the old starting colours move to the new starting outfit, colours someone chose are kept.
 const dressed = p => !p || p.kit || !p.jacket ? p : p.jacket === '#ff5a2b' && p.pants === '#101a3c' && p.helmet === '#f4f6ff' ? { ...p, ...pickWear(KITS.night), kit: 'night' } : { ...p, kit: 'plain' };
 // A rider is a skin, the colours changed on it, and the pieces swapped in from the wardrobe.
-const lookOf = p => { const w = pickWear(p); return WARDROBE.dress({ ink: w.jacket, ...WARDROBE.kit(p.kit), ...w, ...WARDROBE.clean(p.wear) }); };
+let trying = {}; // what you are holding up in the lodge shop, not yours yet
+const lookOf = p => { const w = pickWear(p), on = p === S ? { ...p.wear, ...trying } : p.wear; return WARDROBE.dress({ ink: w.jacket, ...WARDROBE.kit(p.kit), ...w, ...WARDROBE.clean(on) }); };
 const BLANK = { name: '', sport: 'ski', disc: 'park', goofy: false, voice: '', kit: 'night', wear: {}, scan: {}, ...pickWear(KITS.night), skin: '#c98d62', boardLen: null, level: '', simple: false, intro: false, status: {}, dates: {}, pick: '', ready: false };
 function loadProfile(data){
   const profile={ ...structuredClone(BLANK), ...dressed(data) };
@@ -35,10 +36,10 @@ const st = id => S.status[id] || 0, sportTricks = () => all.filter(t => t.sport 
 const ONLINE = makeOnline({
   esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
   me: () => PARTY.on ? PARTY.me() : ({ name: S.name, sport: S.sport, goofy: S.goofy, poles: polesOn(), run: W?.currentRun() || S.run || 'laps', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }),
-  dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }),
+  dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }), lines: () => W?.hang.lines,
   riding: () => view === 'ride', paused: () => paused, run: r => goRun(r),
   ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); PARTY.ride(); }, clear: () => clearPads(),
-  ghost: id => GHOSTS.got(id), sheet: h => overRide(h)
+  ghost: id => GHOSTS.got(id), sheet: h => overRide(h), contest: id => CONTEST?.find(id), enter: (id, x) => CONTEST.among(id, x), up: o => ARRIVE.go(o)
 });
 // A sheet over the ride: it waits, and carries on when the sheet shuts.
 function overRide(h) { const resume = view === 'ride' && !paused; if (view === 'ride') setPaused(true); openSheet(h); sheet.addEventListener('close', () => { if (view === 'ride' && resume) setPaused(false); }, { once: true }); }
@@ -65,6 +66,48 @@ function openPark() { if (!sentPark || !BUILD || !W || SCHOOL.busy || PARTY.on) 
 const parkLink = () => { if (!/^#park-/.test(location.hash)) return; sentPark = location.hash; history.replaceState(null, '', '/play#ride'); };
 parkLink(); addEventListener('hashchange', () => { parkLink(); setTimeout(openPark); });
 
+/* The story: storyui.js. #story opens its page. It ends when you pick a place yourself, because that is Free Ride. */
+let STORY = null, toStory = false;
+const storyLink = () => { if (location.hash !== '#story') return; toStory = true; history.replaceState(null, '', '/play#ride'); };
+storyLink(); addEventListener('hashchange', () => { storyLink(); setTimeout(openStory); });
+function openStory() { if (!toStory || !STORY || !W || !S.intro) return; toStory = false; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => rideOptions('story'), 60); } else rideOptions('story'); }
+async function loadStory() {
+  STORY = (await import('./storyui.js')).makeStoryScreen({
+    esc, world: () => W, saved: () => S.story && typeof S.story === 'object' ? S.story : S.story = {}, keep, save, sport: () => S.sport === 'board' ? 'board' : 'ski', run: r => goRun(r), over: () => CALLS?.crew(),
+    no: () => CONTEST?.on ? 'Leave the contest first.' : SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : ONLINE.code ? 'Leave your group first. The story is just you.' : BUILD?.on ? 'Close the park builder first.' : '',
+    ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); }
+  });
+}
+
+/* Your phone: callsui.js. Texts, calls, short scenes, side challenges and cash, in Free Ride and in the story. */
+let CALLS = null;
+async function loadCalls() {
+  CALLS = (await import('./callsui.js')).makeCalls({
+    esc, world: () => W, saved: () => S.calls, put: c => { S.calls = c; }, keep, save, sheet: h => openSheet(h), shut: () => shut(), pause: v => setPaused(v), page: k => rideOptions(k),
+    phone: () => cellSet().model, hold: m => { S.cell = { ...cellSet(), model: m }; save(); if (S.cell.on) redraw(); },
+    no: () => CONTEST?.on || SCHOOL.busy || PARTY.on || !!ONLINE.code || !!BUILD?.on || BOARD.on || !S.intro
+  });
+}
+
+/* Contests against the computer or your group: contestui.js. #contest opens the list and #contest-<id> goes straight to a start gate. */
+let CONTEST = null, called4 = '';
+const contestLink = () => { const m = location.hash.match(/^#contests?(?:-([\w-]{1,40}))?$/); if (!m) return; called4 = m[1] || 'list'; history.replaceState(null, '', '/play#ride'); };
+contestLink(); addEventListener('hashchange', () => { contestLink(); setTimeout(openContest); });
+function openContest() {
+  if (!called4 || !CONTEST || !W || !S.intro) return; const id = called4; called4 = '';
+  const go = async () => { const why = id === 'list' ? 'list' : await CONTEST.start(id); if (why) { rideOptions('contests'); if (why !== 'list' && $('contestMsg')) $('contestMsg').textContent = why; } };
+  if (view !== 'ride') { location.hash = 'ride'; setTimeout(go, 60); } else go();
+}
+async function openContests() {
+  const C = await import('./contestui.js'); CONTEST = C.makeContests({
+    esc, world: () => W, runs: () => COURSE.RUNS, run: r => goRun(r), hide: () => SCHOOL.busy || PARTY.on, no: () => SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : BUILD?.on ? 'Close the park builder first.' : '',
+    ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); },
+    menu: () => rideOptions('contests'), take: () => lastTake, watch: id => watch(id), group: ONLINE.events,
+    pay: (n, what) => WALLET?.earn(n, what), base: () => { clearPads(); $('finish').hidden = true; W.bindings(); }
+  });
+  CONTEST.events = id => C.eventsOn(id, COURSE.RUNS, COURSE.mountainOf); openContest();
+}
+
 /* ---------- 3D ---------- */
 let W = null, view = '', trickId = '', paused = false, clips = [], guest = null, guestH = '';
 const localClips = () => clips.filter(c => !c.owner || c.owner === ACCOUNT.owner()), patchClip = async (id, f) => { await CLIPS.patch(id, f); const c = clips.find(c => c.id === id); if (c) Object.assign(c, f); };
@@ -81,7 +124,7 @@ let studyFit=null;
 const dinFit = () => { const g = gear(), d = S.sport === 'ski' && mine(g, 'bsl') && mine(g, 'lb', 'kg') ? DIN.calc(g) : null; return d?.ok ? d.z : 0; };
 const dinUsual = () => dinFit() || W?.stats()?.dinFit || 6, dinSays = () => S.din || dinUsual() + ' (suggested)';
 const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(S), scan: S.scan, base: peeled && fitting && rail === 'body', poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : S.cell?.on ? { cell: cellSet() } : {}), assist:SCHOOL.busy?'beginner':S.assist, din:SCHOOL.busy?99:S.din||0, dinFit:dinFit()||0, calm:S.calm, shake:S.shake, ...(view==='trick'?studyFit:null) }; };
-const B = (name, sport, look, ids) => ({ name, sport, ...WARDROBE.BASE, ...look, ids, bag: ids.map(i => byId[i].motion), poles: false });
+const B = (name, sport, look, ids) => ({ ...WARDROBE.BASE, ...look, name, sport, ids, bag: ids.map(i => byId[i].motion), poles: false });
 const BOTS = [
   { skill: 'park', ...B('Pip', 'ski', { cm: 168, kg: 62, ...KITS.knit, jacket: '#5f7fa8', pants: '#e9e6dc', skin: '#8a5a3c', head: 'four' }, ['pop', 'safety', '180', 'box', 'slide']), lane: 5, pace: 12, air: [{}, { grab: 2 }, { spin: 1 }] },
   { skill: 'park', ...B('Moss', 'board', { cm: 181, kg: 80, ...KITS.puffer, jacket: '#d99a1c', second: '#d99a1c', hat: 'pom', deck: '#5f7fa8', skin: '#e0ac86', head: 'two' }, ['b-air', 'b-indy', 'b-fs180', 'b-fs360', 'b-5050', 'b-board']), lane: -4.5, pace: 14, air: [{ grab: 2 }, { grab: 6 }, { spin: -1, grab: 2 }] },
@@ -154,18 +197,18 @@ function sync3d() { if (!W) return; document.body.dataset.view = view; const on 
 let COURSE = null; // the list of mountains and trails
 async function start3d() {
   try {
-    const first = new URLSearchParams(location.search).get('park') === 'bigsnow' ? 'bigsnow' : S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await SCAN.load().catch(e => console.warn(e)); await cloth.fetchCloth(cloth.piecesOf(rider(), rider().sport === 'board')).catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
+    const first = ({ bigsnow: 'bigsnow', city: 'foundry' })[new URLSearchParams(location.search).get('park')] || S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await SCAN.load().catch(e => console.warn(e)); await cloth.fetchCloth(cloth.piecesOf(rider(), rider().sport === 'board')).catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
-    COURSE = await import('./course.js'); await openBuilder();
-    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', turned: () => { turnKey = 'turned'; navigator.vibrate?.(12); }, hear: (p, env) => SOUND?.hear(p, env), run: first, weather: { time: S.time, sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    COURSE = await import('./course.js'); await openBuilder(); await openContests(); await loadStory(); await loadCalls();
+    W = m.makeWorld($('canvas'), { hud, taped, graphics: S.graphics || 'auto', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, weather: { time: S.time, sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))]); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
-    import('./picker.js').then(m => { PICK = m.makePicker({ W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, old: plainMap, leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
+    import('./hangui.js').then(m => { HANG = m.makeHangUI({ world: () => W, online: ONLINE, card: $('chat'), clear: clearPads, purse: $('purse'), shop: () => { inShop = true; rail = 'lodge'; location.hash = 'gear'; }, lift: () => { PICK?.here(); rideOptions('mountain'); }, about: () => { const p = W.stats(), s = p.stats, run = W.currentRun(), t = r => COURSE.RUNS[r]?.name.split(' · ').pop(), m = COURSE.mountainOf(run), spots = Object.keys(COURSE.RUNS).filter(r => r !== run && m && COURSE.mountainOf(r) === m && !COURSE.RUNS[r].open); return { ...W.weatherNow(), top: WARDROBE.shelf('gtop', S.wear?.gtop)?.name || '', name: S.name, trail: t(run) || 'that run', points: p.points, trick: s.bestName, score: s.best, falls: s.falls, done: !!p.done, trails: spots.map(t).filter(Boolean) }; } }); }).catch(e => console.warn(e)); import('./picker.js').then(m => { PICK = m.makePicker({ W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, events: id => CONTEST?.events(id) || [], old: plainMap, leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openContest(); openStory(); GHOSTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
 let picked = 0;
 async function goRun(r) {
-  if (!W || !COURSE.wayOf(r)) return false; if (PARTY.on && COURSE.RUNS[r]?.open) r = COURSE.RUNS[r].start; const mine = ++picked; // free roam follows one rider at a time
+  if (!W || !COURSE.wayOf(r)) return false; if (PARTY.on && COURSE.RUNS[r]?.open) r = COURSE.RUNS[COURSE.RUNS[r].start] ? COURSE.RUNS[r].start : 'freeway'; const mine = ++picked; // free roam follows one rider at a time
   if (r === W.currentRun()) return true;
   try { await W.fetchRun(r); } catch (e) { console.warn(e); return false; }
   if (mine !== picked) return true;
@@ -366,12 +409,12 @@ function hud(p){
   const now=exit||!!ready||lip!==null&&lip<.24;
   const loaded=Math.abs(p.press)>.4?(p.press>0?'Nose':'Tail'):'';
   const balance=loaded?loaded+(rail?' press':' butter'):'';
-  const status=p.tumble?p.rise?'Getting up':'Down':p.seat>0&&!p.fix?p.seated?'Sitting':'Getting up':p.hop?'Hop':p.crawling?'Crawling':p.fix?(p.fix.what==='boots'?(p.loose?'Buckling up':'Loosening your boots'):p.fix.what==='lift'?'Picking up':p.fix.what==='drop'?'Putting down':p.foot?(p.board?'Strapping in':'Clicking in'):(p.board?'Unstrapping':'Stepping out')):p.foot?(p.lost&3?'Find your gear, or press Gear back on':p.v>.3?p.wade>.5?'Wading':p.run?'Running':'Walking':p.haul?(p.board?'Carrying your board':'Carrying your skis'):'On foot'):air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
+  const status=p.tumble?p.rise?'Getting up':'Down':p.seat>0&&!p.fix?p.seated?'Sitting':'Getting up':p.act?['','Vault','Over the rail','Climbing up'][p.act]:p.fly>.1?'Jump':p.hop?'Hop':p.crawling?'Crawling':p.fix?(p.fix.what==='boots'?(p.loose?'Buckling up':'Loosening your boots'):p.fix.what==='lift'?'Picking up':p.fix.what==='drop'?'Putting down':p.foot?(p.board?'Strapping in':'Clicking in'):(p.board?'Unstrapping':'Stepping out')):p.foot?(p.lost&3?'Find your gear, or press Gear back on':p.v>.3?p.wade>.5?'Wading':p.stepping>.5?p.run?'Running up the stairs':'Up the stairs':p.stepping<-.5?p.run?'Running down the stairs':'Down the stairs':p.run?'Running':'Walking':p.haul?(p.board?'Carrying your board':'Carrying your skis'):'On foot'):air?((Math.abs(angle)>30||lean?lean+(Math.abs(angle)>30?(angle>0?'L ':'R ')+Math.abs(angle)+'°':''):'')+(p.grabbed?'  '+p.grabbed:'')).trim()||'Air '+p.airTime.toFixed(1)+' s':
     rail?(balance||on.name)+' · '+(exit?'Pop off!':Math.ceil(end)+' m left'):
     balance?balance+(Math.abs(p.pivotTurn)>.3?' · '+Math.round(Math.abs(p.pivotTurn)*180/Math.PI)+'°':''):
-    p.done?'Bottom of the mountain':p.v<.1&&!p.going?(byKeys()?`${names().keys?'Press':'Push'} ${names().push} to start`:'Push up to start'):p.low?'Crouched':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':p.soft>.75?'Deep powder':p.soft>.3?'Off piste':'Free ride';
+    p.done?CONTEST?.on?'Finished':'Bottom of the mountain':p.v<.1&&!p.going?CONTEST?.on&&W.gated?'Get ready':(byKeys()?`${names().keys?'Press':'Push'} ${names().push} to start`:'Push up to start'):p.low?'Crouched':STOPS[p.stopping]?STOPS[p.stopping][+p.board]:p.v>7&&p.gas>.35?'Tuck':p.gas>.3?(S.sport==='ski'?(p.v<4||!polesOn()?'Skate':'Pole push'):'Push'):Math.cos(p.heading)<0?'Switch':p.soft>.75?'Deep powder':p.soft>.3?'Off piste':CONTEST?.on?CONTEST.kind:STORY?.on?'Story':'Free ride';
   put('surface',paused?'Paused':rail?status:centered?'Ride on or pop':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
-  recording(p);
+  recording(p);STORY?.tick(p);CALLS?.tick(p);
   // The trail you came onto is already the top line, so it isn't said twice.
   put('called',p.ttl>0&&!HUD.says(p.msg)&&!(trailKey&&W.atlas().course.trails?.some(t=>t.title===p.msg))?p.msg:'');
   const rep=p.review;
@@ -394,6 +437,7 @@ function hud(p){
   if($('dial').lit!==lit){$('dial').lit=lit;[...$('dial').children].forEach((b,i)=>b.classList.toggle('on',i===lit));}
   const over=p.done&&p.v<1.5&&!air&&!p.foot&&!p.fix;
   if($('finish').hidden===over){$('finish').hidden=!over;if(over)drawFinish(p);}
+  CONTEST?.tick(p);
 }
 // The next trail you can turn off onto. Its button sits on the side it goes off to and lights up once you are taking it.
 let turnKey='';
@@ -415,15 +459,17 @@ function guide(on,w,h){
 function drawName(){const t=trailKey&&mini?.trail, el=$('riderName');el.innerHTML=t?`${t.level?'<i></i>':''}<em>${esc(t.title)}</em>`:esc((S.name||'Free ride')+' / '+(S.sport==='board'?'Board':'Ski'));el.dataset.level=t?t.level:'';el.classList.toggle('onTrail',!!t);}
 $('miniMap').onclick=()=>{PICK?.here();rideOptions('mountain');};
 /* Buttons for your skis or board, there whenever you stand still: off, on, pick up, put down. */
+let HANG=null; // things to do at the base: hangui.js
 let kitKey='', moreMoves=false; // the bar holds four buttons: hopping, sitting and crawling share its second page
 function drawKit(p){
   if(!p.foot)moreMoves=false;
   const near=p.foot&&!p.haul&&Math.hypot(p.s-p.kit.s,p.x-p.kit.x)<=W.reach, b=p.board, gear=b?'board':'skis';
-  const rows=paused||SCHOOL.busy||p.fix||p.down||p.done&&!p.foot||PARTY.on?[]:p.tumble?[]:p.seated?[['sit','Stand up']]:p.crawling?[['crawl','Stand up']]:p.foot&&p.lost&3?[['jog',p.jog?'Walk':'Run'],['bindings','Gear back on'],...moreMoves?[['hop','Hop'],['sit','Sit']]:[['more','Moves']]]:p.foot&&moreMoves?[['hop','Hop'],['sit','Sit'],...p.haul?[]:[['crawl','Crawl']],['more','Back']]:p.foot?[['jog',p.jog?'Walk':'Run'],...p.haul?[['haul','Put down '+gear],['bindings',b?'Strap in':'Click in']]:near?[['haul','Carry '+gear],['bindings',b?'Strap in':'Click in']]:[],['more','Moves']]:p.surface==='snow'&&p.v<.6&&!(byKeys()&&names().bindings&&names().rodeoL)/* the key bar says both */?[['bindings',b?'Unstrap':'Unclip skis'],['sit','Sit']]:[];
+  let rows=paused||SCHOOL.busy||p.fix||p.down||p.done&&!p.foot||PARTY.on?[]:p.tumble?[]:p.seated?[['sit','Stand up']]:p.crawling?[['crawl','Stand up']]:p.foot&&p.lost&3?[['jog',p.jog?'Walk':'Run'],['bindings','Gear back on'],...moreMoves?[['hop','Jump'],['sit','Sit']]:[['more','Moves']]]:p.foot&&moreMoves?[['hop','Jump'],['sit','Sit'],...p.haul?[]:[['crawl','Crawl']],['more','Back']]:p.foot?[['jog',p.jog?'Walk':'Run'],...p.haul?[['haul','Put down '+gear],['bindings',b?'Strap in':'Click in']]:near?[['haul','Carry '+gear],['bindings',b?'Strap in':'Click in']]:[],['more','Moves']]:p.surface==='snow'&&p.v<.6&&!(byKeys()&&names().bindings&&names().rodeoL)/* the key bar says both */?[['bindings',b?'Unstrap':'Unclip skis'],['sit','Sit']]:[];
+  if(HANG&&!paused&&!SCHOOL.busy&&!PARTY.on)rows=HANG.rows(p,rows,moreMoves);HANG?.draw();
   const key=JSON.stringify(rows);if(key===kitKey)return;kitKey=key;
   $('kitBar').innerHTML=rows.map(([k,n])=>`<button data-do="${k}">${n}</button>`).join('');
 }
-$('kitBar').onclick=e=>{const k=e.target.closest('button')?.dataset.do;if(k)doKey[k]();};
+$('kitBar').onclick=e=>{const k=e.target.closest('button')?.dataset.do;if(k)(HANG?.run[k]||doKey[k])?.();};
 /* Every run records itself from the first push, unless that is turned off. The red dot says so, and tapping it stops or starts. */
 let recOff=false, wanted='', lastTake='';
 const clipName=c=>c.trick==='line'?'My line':byId[c.trick]?.name;
@@ -532,20 +578,32 @@ function nextRuns(p){
   const long=(m,least)=>{const all=[...new Set(COURSE.trailsOf(m).flatMap(g=>g[1].map(t=>t[0])))].filter(id=>id!==now&&!COURSE.RUNS[id].open).sort((a,b)=>COURSE.RUNS[b].finish-COURSE.RUNS[a].finish);return all.slice(0,Math.max(least,all.length>>1));};
   const list=[];
   if(here){const pool=long(here,3);while(list.length<3&&pool.length)list.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);}
-  else{const m=COURSE.MOUNTAINS.map(m=>m.id);while(list.length<3)list.push(any(long(m.splice(Math.floor(Math.random()*m.length),1)[0],3)));}
+  else{const m=COURSE.MOUNTAINS.filter(m=>!m.made).map(m=>m.id);while(list.length<3)list.push(any(long(m.splice(Math.floor(Math.random()*m.length),1)[0],3)));}
   onto={now,time:p.time,list};return list;
 }
+// The color of the light on the mountain, for the shade behind words.
+const shadeNow=()=>DECK.SHADES[DECK.SHADES[S.time]?S.time:W&&COURSE.RUNS[W.currentRun()]?.night?'night':'day'];
 const nextName=id=>{const [m,t]=COURSE.RUNS[id].name.split(' · '), f=COURSE.RUNS[id].finish;return `<b>${esc(t||m)}</b><small>${COURSE.mountainOf(W.currentRun())?'':esc(m.replace(' by night',''))+' · '}${f<1000?Math.round(f)+' m':(f/1000).toFixed(1)+' km'}</small>`;};
+/* Every finished run pays a little game cash, more for more points, and makes you hungry. Once a run, however often the panel is drawn. */
+let paid={};
+function payRun(p){if(paid.run!==W.currentRun()||paid.time!==p.time){const n=SCHOOL.busy||PARTY.on||CONTEST?.on||!WALLET?0:Math.round(Math.min(20,5+p.points/250));paid={run:W.currentRun(),time:p.time,n};if(n){WALLET.earn(n,'Finished a run');WALLET.tire(12);}}return paid.n;}
 function drawFinish(p){
-  const s=p.stats, rows=[['Points',p.points],['Time',Math.floor(p.time/60)+':'+String(Math.floor(p.time%60)).padStart(2,'0')],['Top speed',SPEED.text(s.top)],['Longest air',s.air.toFixed(1)+' s'],['Tricks',s.tricks],['Rails',s.rails]];
-  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}">${nextName(id)}</button>`).join('')}<button id="pickNext"><b>Pick on the map</b><small>Any trail, any spot</small></button></div>`:'')(nextRuns(p))}<div class="row">${lastTake?`<button id="rewatch" class="main">Watch and edit</button>${SCHOOL.busy||PARTY.on?'':'<button id="sendLine">Send as a ghost</button>'}`:''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button>${W.marked?'<button id="toSpot">Back to marker</button>':''}${BUILD?.mine(W.currentRun())&&!SCHOOL.busy&&!PARTY.on?'<button id="editPark">Edit your park</button>':''}<button id="toTricks">Learn a trick</button></div><button id="ratePark">Review this run</button>`;
+  if(CONTEST?.finish($('finish'),p))return;$('finish').onclick=null;const event=!SCHOOL.busy&&!PARTY.on&&CONTEST?.here(W.currentRun());
+  const pay=payRun(p);
+  const s=p.stats, rows=[['Points',p.points],['Time',Math.floor(p.time/60)+':'+String(Math.floor(p.time%60)).padStart(2,'0')],['Top speed',SPEED.text(s.top)],['Longest air',s.air.toFixed(1)+' s'],['Tricks',s.tricks],['Rails',s.rails],...pay?[['Earned','$'+pay]]:[]];
+  // One main button, the rest in even rows under it.
+  const actions=`<div class="acts">${lastTake?'<button id="rewatch" class="main">Watch and edit</button>':''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button>${W.marked?'<button id="toSpot">Back to marker</button>':''}${W.hang.there&&!SCHOOL.busy&&!PARTY.on?'<button id="hangOut">Hang out at the base</button>':''}${event?'<button id="toEvent">Race the computer here</button>':''}${lastTake&&!SCHOOL.busy&&!PARTY.on?'<button id="sendLine">Send as a ghost</button>':''}${BUILD?.mine(W.currentRun())&&!SCHOOL.busy&&!PARTY.on?'<button id="editPark">Edit your park</button>':''}<button id="toTricks">Learn a trick</button></div>`;
+  $('finish').style.setProperty('--shade',shadeNow());
+  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${STORY?.finish()||''}${BUILD?.finish(W.currentRun())||''}${actions}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}"><img src="${DECK.placeOf(id,COURSE.mountainOf(id))}" alt="">${nextName(id)}</button>`).join('')}<button id="pickNext"><img src="${DECK.PIC('copper')}" alt=""><b>Pick on the map</b><small>Any trail, any spot</small></button></div>`:'')(nextRuns(p))}<button id="ratePark">Review this run</button>`;
+  $('finish').querySelectorAll('#onto img').forEach(i=>i.onerror=()=>{i.onerror=null;i.src=DECK.PIC('copper');}); // a mountain with no picture yet
   if($('editPark'))$('editPark').onclick=()=>BUILD.edit(W.currentRun());
-  $('ratePark').onclick=()=>parkReview(p);if($('pickNext'))$('pickNext').onclick=()=>{PICK?.here();rideOptions('mountain');};
+  STORY?.wire($('finish'));$('ratePark').onclick=()=>parkReview(p);if($('pickNext'))$('pickNext').onclick=()=>{PICK?.here();rideOptions('mountain');};if(event){$('toEvent').textContent=event.kind==='race'?'Race here':'Enter the contest here';$('toEvent').onclick=()=>rideOptions('contests');}
   if(lastTake){$('rewatch').onclick=()=>watch(lastTake);if($('sendLine'))$('sendLine').onclick=()=>GHOSTS.share(lastTake);}
   $('finish').querySelectorAll('[data-onto]').forEach(b=>b.onclick=async()=>{
     b.disabled=true;b.lastChild.textContent='Riding up…';clearPads();
     if(!await goRun(b.dataset.onto)){b.disabled=false;b.lastChild.textContent='Needs signal the first time';}
   });
+  if($('hangOut'))$('hangOut').onclick=()=>{clearPads();$('finish').hidden=true;W.bindings();};
   $('again').onclick=()=>{clearPads();W.resetRun();};if($('toSpot'))$('toSpot').onclick=()=>SPOT.back();
   $('toTricks').onclick=()=>location.hash='tricks';
 }
@@ -585,6 +643,7 @@ const SET={
   pads:v=>{S.pads=v==='1';keep();setKeys(!S.pads);},
   keyLayout:v=>CONTROLS.pick('keyLayout',v),padLayout:v=>CONTROLS.pick('padLayout',v),padDead:v=>CONTROLS.pick('padDead',v),
   cam:v=>setCamera(v),
+  arrive:v=>{S.arrive=v==='full'?undefined:v;save();},
   speed:v=>{S.speed=v;save();SPEED.use(v);HUD.unit();$('speedUnit').textContent=SPEED.name;if(W)$('velocity').textContent=String(Math.round(SPEED.of(W.stats().v)));},
   signs:v=>{S.signs=v;save();HUD.signs(v);},
   mini:v=>{S.mini=v;keep();},crowd:v=>{S.crowd=v;keep();W?.crowd(v);},marks:v=>{S.marks=v==='1';keep();},
@@ -604,7 +663,7 @@ const SET={
 const TIMES={own:'As the trail is',morning:'Morning',day:'Midday',evening:'Evening',night:'Night'}, SKIES={blue:'Bluebird',cloud:'Overcast',snow:'Snowing',storm:'Heavy snow',white:'Whiteout',change:'Changing'};
 const tryRumble=()=>{const p=pad()?.pad, k=.8*shaking();if(k&&RUMBLE.can(p))RUMBLE.effect(p,k,k,300);};
 const LOOKS={auto:'Automatic',best:'Best looking',light:'Smoothest'};
-const afresh=()=>SCHOOL.busy?SCHOOL.restart():W?.resetRun();
+const afresh=()=>SCHOOL.busy?SCHOOL.restart():CONTEST?.again()||W?.resetRun();
 const HOW=[
   ['Getting going','Push up to get going, then the hill does the work. Up tucks and bends your legs. Down slows you. Sideways carves.'],
   ['Looking around','Drag anywhere on the picture, off the two pads, to swing the camera around you. In first person it turns your head. Let go while you’re moving and it comes back behind you. Standing still, it stays where you left it. The round camera button switches between POV, near, mid, far and action.'],
@@ -624,19 +683,38 @@ const installed=()=>matchMedia('(display-mode:standalone),(display-mode:fullscre
 /* Where to ride: the cards and maps of picker.js. Picking a spot fetches that ground if need be, and drops you in. */
 let PICK=null, pickWait=null;
 const pickRide=async({run,s,x,map,spot,name,top,lane})=>{
+  STORY?.leave();
   if(!await goRun(run)||!sheet.open)return false;
   goOn=true;clearPads();
   if(spot)W.resetRun(spot);else if(top)W.resetRun(COURSE.RUNS[run]?.open?COURSE.RUNS[run].start:'',S.line??0,!!S.startSwitch,lane);else W.startAt({s,x,map,name});
+  if(W.arrives(run))await ARRIVE.go();
   shut();return true;
 };
+/* Arriving (arrival.js). While you are still aboard, any key, tap or button goes straight to the jump, and nothing else hears it. The whole flight plays
+   the first time you go somewhere in a visit, and after that only the hop. */
+const ARRIVE=(()=>{
+  const been=new Set(), tip=$('arriveTip');let aboard=false, loop=0, held=true;
+  const mine=e=>aboard&&!paused&&!sheet.open&&view==='ride';
+  const press=e=>{if(!mine()||e.metaKey||e.ctrlKey||e.altKey)return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat){clearPads();W.drop();}};
+  addEventListener('keydown',e=>{if(['Escape','KeyP'].includes(e.code)||['Shift','Tab'].includes(e.key))return;press(e);},true);
+  $('stage').parentElement.addEventListener('pointerdown',e=>{if(e.target.closest?.('#pause,#rideHelp,.bar'))return;press(e);},true);
+  // A button already down when the menu closed is not a press.
+  const pads=()=>{loop=0;if(!aboard)return;const down=mine()&&allPads().some(p=>p.buttons.some(b=>b.pressed));if(down&&!held)W.drop();held=down||!mine();loop=requestAnimationFrame(pads);};
+  return {
+    async go(more){if(S.arrive==='off'||PARTY.on||SCHOOL.busy)return;const at=await W.arrive({quick:id=>S.arrive==='short'||!more&&been.has(id),...more});if(at)been.add(at);},
+    show(o){aboard=o.aboard;document.body.classList.toggle('arriving',o.on);tip.hidden=!aboard;tip.textContent=S.pads||matchMedia('(pointer:coarse)').matches?'Tap to '+(o.lift?'skip':'drop in'):'Press any key to '+(o.lift?'skip':'drop in');if(aboard&&!loop){held=true;loop=requestAnimationFrame(pads);}}
+  };
+})();
 // The plain trail map, for a mountain that has not been painted yet.
 const plainMap=(el,id)=>import('./trailmap.js').then(m=>{const r=COURSE.mountainOf(W.currentRun())===id&&W.roam(), roam=COURSE.roamOf(id);return m.drawMap(el,W.currentRun(),t=>r?dropIn(t):COURSE.RUNS[t]?pickRide({run:t,top:true}):pickRide({run:roam,spot:t}),id,r);})
   .catch(e=>{console.warn(e);if(el.isConnected)el.textContent='The trail map needs a signal the first time.';});
 // Leave the menu for another panel, and let that panel carry on the ride.
 const handOver=next=>{const was=goOn;goOn=false;shut();setTimeout(()=>next(was));};
+const page=k=>({note:()=>CALLS.pages[k].note(),html:()=>CALLS.pages[k].html(),wire:(el,redraw)=>CALLS.pages[k].wire(el,redraw)}); // a page that lives in callsui.js
 const MENU={
   academy:{title:'Lessons',note:()=>SCHOOL.on?'Leave or change lesson':'STEEZ! Academy',html:()=>`<p>Short lessons you ride yourself, from pushing off to your first rail.</p><a class="btn main" href="#learn" data-leave>All lessons</a>${SCHOOL.busy?'<a class="btn" href="#ride" data-leave>Leave the lesson and ride</a>':''}`},
   online:ONLINE.menu,
+  contests:{title:'Contests',show:()=>!!CONTEST?.menu.show(),note:()=>CONTEST.menu.note(),html:()=>CONTEST.menu.html(),wire:(el,redraw)=>CONTEST.menu.wire(el,redraw)},
   ghosts:{...GHOSTS.menu,show:()=>!SCHOOL.busy&&!PARTY.on},
   parks:{title:'Build a park',note:()=>BUILD?.menu.note()||'',show:()=>!!BUILD&&!SCHOOL.busy&&!PARTY.on,html:()=>BUILD.menu.html(),wire:el=>BUILD.menu.wire(el)},
   party:{title:'Split screen',note:()=>PARTY.menu.note(),html:()=>PARTY.menu.html(),wire:()=>PARTY.menu.wire()},
@@ -644,11 +722,12 @@ const MENU={
   mountain:{title:'Where to ride',show:()=>!SCHOOL.busy,note:()=>W?.runs()[W.currentRun()]||'',html:()=>PICK&&W?PICK.html():'<p data-wait>The mountains are still loading.</p>',wire:el=>{if(PICK&&W)PICK.wire(el);else pickWait=()=>{if(el.querySelector('[data-wait]')){el.innerHTML=PICK.html();PICK.wire(el);}};}},
   hill:{title:'On the hill',show:()=>!SCHOOL.busy,
     html:()=>`${W&&COURSE.mountainOf(W.currentRun())&&!PARTY.on?choice('mini','Small map while you ride',{on:'Map and trail signs',map:'Map only',off:'Off'},S.mini||'on'):''}
-      ${PARTY.on?'':choice('crowd','Other riders on the hill',{real:'Like real life',busy:'Busy',few:'A few',off:'Nobody'},S.crowd||'real')+'<small>Like real life follows how many people each resort really sees: more on easy trails and near the base, hardly anyone far from the lifts. They stay away while you ride with friends or a ghost.</small>'}
+      ${PARTY.on?'':choice('crowd','Other riders on the hill',{real:'Like real life',busy:'Busy',few:'A few',off:'Nobody'},S.crowd||'real')+'<small>Like real life follows how many people each resort really sees: more on easy trails and near the base, hardly anyone far from the lifts. In a group, friends see the same ones. They stay away while a ghost is showing.</small>'}
       ${PARTY.on?'':choice('marks','Markers on jumps, rails and trees',{1:'On',0:'Off'},+(S.marks!==false))}
+      ${PARTY.on?'':choice('arrive','Arrive by lift or helicopter',{full:'The whole way',short:'Just the end',off:'Off'},S.arrive||'full')+'<small>Lifts on the real mountains, a helicopter in the backcountry. Any press skips it, and a place you have been to plays only the end.</small>'}
       ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small><small>${esc(W?.credit())}</small>`},
   weather:{title:'Weather and light',show:()=>!SCHOOL.busy&&!!W&&!W.hall(),note:()=>[S.time&&TIMES[S.time],SKIES[S.sky||'blue']].filter(Boolean).join(', '),
-    html:()=>`${choice('time','Time of day',TIMES,S.time||'own')}<small>${{own:'Midday on most mountains. Ruka is floodlit at night.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'own']}</small>
+    html:()=>`${choice('time','Time of day',TIMES,S.time||'own')}<small>${{own:'Midday on most mountains. Ruka is floodlit at night, and the made-up mountains have skies of their own.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'own']}</small>
       ${choice('sky','Weather',SKIES,S.sky||'blue')}<small>${{blue:'Clear sky and sharp shadows.',cloud:'Flat light: bumps are harder to see.',snow:'Steady snow. The far peaks are gone.',storm:'Thick snow and wind.',white:'You see about 40 metres. Follow the poles.',change:'A storm rolls in and clears again, every six minutes or so. Friends riding with this on get the same weather.'}[S.sky||'blue']}</small>`},
   rider:{title:'Rider',note:()=>S.sport==='board'?'Snowboard':'Skis',
     html:()=>{
@@ -715,6 +794,9 @@ const MENU={
       <button id="goSpot" class="main">Drop in</button>`,
     wire:root=>$('goSpot').onclick=()=>dropIn(root.querySelector('[data-set=spot]').value)},
   match:{title:'Match a trick',note:()=>'2 players',html:()=>'<div id="matchPanel"></div>',wire:()=>drawMatch()},
+  story:{title:'Story',show:()=>!!STORY&&!SCHOOL.busy&&!PARTY.on,note:()=>STORY.menu.note(),html:()=>STORY.menu.html(),wire:(el,redraw)=>STORY.menu.wire(el,redraw)},
+  texts:{title:'Messages',show:()=>!!CALLS&&!SCHOOL.busy&&!PARTY.on,...page('texts')},
+  dares:{title:'Side challenges',show:()=>!!CALLS&&!SCHOOL.busy&&!PARTY.on,...page('dares')},
   help:{title:'How to play',note:()=>'',
     html:()=>HOW.map(([h,t],i)=>`<details ${i?'':'open'}><summary>${h}</summary><p>${t.replace('20 km/h',SPEED.text(5.56))}</p>${h==='Grabs'&&W?`<table class="grabs"><thead><tr><th>Push</th><th>Grab</th><th>Two taps</th></tr></thead><tbody>${W.grabTable(S.sport==='board').map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:''}</details>`).join('')},
   screen:{title:'Full screen',note:()=>document.fullscreenElement?'On':'',show:()=>!installed()||FULL.on(),
@@ -724,9 +806,12 @@ const MENU={
     wire:()=>{if(FULL.can)$('fill').onclick=async()=>{await FULL.toggle();goOn=true;shut();};}}
 };
 function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
-/* The pause menu: seven quiet doors over the paused mountain, and behind each a few pages of MENU. A page nobody listed lands in Settings. */
+/* The pause menu: eight quiet doors over the paused mountain, and behind each a few pages of MENU. A page nobody listed lands in Settings. */
 const DOORS={
+  story:['Story','From local to the best there is',['story']],
+  calls:['Your phone','Texts, calls and side challenges',['texts','dares']],
   mountain:['Mountain','Pick a place, weather and parks',['mountain','weather','parks','practice','hill']],
+  contests:['Contests','Slopestyle, halfpipe and races',['contests']],
   friends:['Friends','Ride together or split the screen',['online','ghosts','party','match']],
   film:['Film','Your runs, replays and films',['record','film']],
   rider:['Rider','Skis or board, stance and colors',['rider','colors']],
@@ -737,33 +822,45 @@ const DOORS={
 const doorOf=k=>Object.keys(DOORS).find(d=>DOORS[d][2].includes(k))||'settings';
 const pagesOf=d=>[...DOORS[d][2],...d==='settings'?Object.keys(MENU).filter(k=>!Object.values(DOORS).some(x=>x[2].includes(k))):[]].filter(k=>MENU[k]&&(!MENU[k].show||MENU[k].show()));
 let menuPage='';
+// What is new in a section, for its card.
+const MOTION=matchMedia('(prefers-reduced-motion: reduce)');
+const LATELY={story:'story',calls:'texts',mountain:'weather',contests:'contests',friends:'online',film:'film',rider:'rider'};
+const lately=d=>{try{const m=MENU[LATELY[d]], t=m&&(!m.show||m.show())?m.note():'';return t==='Off'?'':t||'';}catch{return '';}}; // a part of the game that is still loading has nothing to say yet
 function rideOptions(first=''){
   goOn=true;setPaused(true);menuPage='';
   const doors=Object.keys(DOORS).filter(d=>pagesOf(d).length), run=W?.currentRun(), hill=W&&COURSE.MOUNTAINS.find(m=>m.id===COURSE.mountainOf(run)), name=SCHOOL.busy?'Your lesson':W?.runs()[run]||'The mountain', p=W?.stats();
   const best=p?.stats?.bestName, place=hill&&!SCHOOL.busy?hill.name:'', sofar=!SCHOOL.busy&&p?.points>0?p.points.toLocaleString('en-US')+' points so far'+(best?', best '+best:''):'';
-  openSheet(`<div class="pauseMenu">
+  const hillPic=hill&&PICK?.painted(hill.id)?hill.id:'', light=shadeNow;
+  openSheet(`<div class="pauseMenu" style="--shade:${light()}"><canvas class="flakes" aria-hidden="true"></canvas>
     <div class="menuHome" tabindex="-1"><header><p class="held"><i aria-hidden="true"></i>Paused${place?' · '+esc(place):''}</p><h2>${esc(place&&name.startsWith(place+' · ')?name.slice(place.length+3):name)}</h2>${sofar?`<p class="sofar">${esc(sofar)}</p>`:''}</header>
       <button data-shut class="main">Keep riding</button>
-      <div class="extras">${PARTY.on?'':'<button id="lookOn">Look around</button>'}<button id="goTop">Restart run</button></div>
-      <nav aria-label="Menu">${doors.map(d=>`<button data-door="${d}"><b>${DOORS[d][0]}</b><small>${DOORS[d][1]}</small></button>`).join('')}</nav>
+      <div class="extras">${PARTY.on?'':'<button id="lookOn">Look around</button>'}<button id="goTop">${CONTEST?.on?'Start over':'Restart run'}</button></div>
+      <nav aria-label="Menu">${doors.map((d,i)=>DECK.card(d,i-(doors.length-1)/2,{title:DOORS[d][0],line:DOORS[d][1],note:lately(d),hill:hillPic},esc)).join('')}</nav>
       <div class="elsewhere"><a href="#tricks" data-leave>Tricks</a><a href="#gear" data-leave>Gear</a><a href="#me" data-leave>Me</a></div></div>
-    <section class="menuSide" aria-labelledby="menuTitle"><div class="menuHead"><button id="menuBack" aria-label="Back to the menu">‹</button><h2 id="menuTitle"></h2></div><div class="menuTabs" role="group" aria-label="Pages"></div><div class="menuPage" id="menuPage" tabindex="-1"></div></section>
+    <section class="menuSide" aria-labelledby="menuTitle"><div class="menuPic" aria-hidden="true"></div><div class="menuHead"><button id="menuBack" aria-label="Back to the menu">‹</button><div><h2 id="menuTitle"></h2><p id="menuLine"></p></div></div><div class="menuTabs" role="group" aria-label="Pages"></div><div class="menuPage" id="menuPage" tabindex="-1"></div></section>
     <div class="lookBar"><button id="lookBack">Back</button><button id="lookShot" class="main">Take a photo</button><small></small></div></div>`);
   const root=sheet.firstElementChild, page=$('menuPage'), tabs=root.querySelector('.menuTabs');
-  const fill=()=>{page.innerHTML=MENU[menuPage].html();page.onclick=null;MENU[menuPage].wire?.(page,()=>{const at=page.scrollTop;fill();page.scrollTop=at;},change);};
-  // Leave the rider in view: right of the words on a wide screen, above them on a phone.
+  const dress=()=>page.querySelectorAll('.events [data-event]').forEach(b=>{const e=CONTEST?.find(b.dataset.event);b.classList.add('held-at');b.insertAdjacentHTML('afterbegin',`<img src="${DECK.placeOf(e?.run,e&&COURSE.mountainOf(e.run))}" alt="" loading="lazy" decoding="async">`);});
+  const fill=()=>{root.style.setProperty('--shade',light());page.innerHTML=MENU[menuPage].html();page.onclick=null;dress();MENU[menuPage].wire?.(page,()=>{const at=page.scrollTop;fill();page.scrollTop=at;},change);};
+  // Leave the rider in view, in the room the words, the cards and the page leave free. A lit card can send the camera somewhere (VIEWS in pausedeck.js).
+  let look={};
   const frame=()=>{
-    const tall=innerHeight>innerWidth, on=root.classList, from=on.contains('inPage')?root.querySelector('.menuSide').offsetLeft+root.querySelector('.menuSide').offsetWidth:0;
-    W?.rest(on.contains('looking')?{}:tall?{y:(root.querySelector('.menuHome').offsetTop+70)/2/innerHeight-.5}:{x:innerWidth-from<220||!from?.17:(from+innerWidth)/2/innerWidth-.5});
+    const tall=innerHeight>innerWidth, on=root.classList, H=innerHeight, V=innerWidth, side=root.querySelector('.menuSide'), deck=root.querySelector('.menuHome nav');
+    if(on.contains('looking')){W?.rest({look});return;}
+    if(tall&&V<900){W?.rest({y:(root.querySelector('.menuHome').offsetTop+70)/2/H-.5,look});return;}
+    const words=root.querySelector('.extras').getBoundingClientRect(), end=on.contains('inPage')?side.offsetLeft:V, low=(deck.offsetTop||H)-10, room=end-words.right;
+    // Beside the words if there is room, otherwise under them.
+    W?.rest(room>250?{x:(words.right+end)/2/V-.5-(end===V?.06:0),y:(low+20)/2/H-.5,look}:{x:end/2/V-.5,y:Math.min(.2,(words.bottom+low)/2/H-.5),look});
   };
+  const see=d=>{if(!MOTION.matches)look=DECK.VIEWS[d]||{};frame();};
   const open=k=>{
-    CONTROLS.forget();PHONE.hidden();if(k!=='mountain'||menuPage==='mountain')PICK?.close();page.classList.remove('onMap');menuPage=k;const door=doorOf(k), list=pagesOf(door);$('menuTitle').textContent=DOORS[door][0];
+    CONTROLS.forget();PHONE.hidden();if(k!=='mountain'||menuPage==='mountain')PICK?.close();page.classList.remove('onMap');menuPage=k;const door=doorOf(k), list=pagesOf(door);$('menuTitle').textContent=DOORS[door][0];$('menuLine').textContent=DOORS[door][1];{const face=root.querySelector(`[data-door="${door}"] img`);root.querySelector('.menuPic').innerHTML=face?`<img src="${face.getAttribute('src')}" alt="" style="${face.getAttribute('style')}">`:'';}
     tabs.hidden=list.length<2;tabs.innerHTML=list.map(q=>`<button data-page="${q}" aria-pressed="${q===k}">${MENU[q].title}</button>`).join('');
     root.querySelectorAll('[data-door]').forEach(b=>b.setAttribute('aria-current',b.dataset.door===door));
-    root.classList.add('inPage');fill();page.scrollTop=0;frame();
+    root.classList.add('inPage');fill();page.scrollTop=0;deck.light(door);see(door);
   };
   const home=()=>{
-    const door=menuPage&&doorOf(menuPage), looked=root.classList.contains('looking');PICK?.close();CONTROLS.forget();PHONE.hidden();menuPage='';page.innerHTML='';root.classList.remove('inPage','looking');frame();
+    const door=menuPage&&doorOf(menuPage), looked=root.classList.contains('looking');PICK?.close();CONTROLS.forget();PHONE.hidden();menuPage='';page.innerHTML='';root.classList.remove('inPage','looking');look={};frame();
     root.querySelectorAll('[data-door]').forEach(b=>b.removeAttribute('aria-current'));(looked?$('lookOn'):root.querySelector(`[data-door="${door}"]`))?.focus({preventScroll:true});
   };
   const change=async(key,to)=>{const wait=SET[key](to);if(wait?.then){page.setAttribute('aria-busy','true');const ok=await wait;page.removeAttribute('aria-busy');if(!page.isConnected||!menuPage)return;if(!ok){fill();if($('runMsg'))$('runMsg').textContent='Couldn’t load that run. Check your signal and try again.';return;}}const at=page.scrollTop;fill();page.scrollTop=at;page.querySelector(`select[data-set="${key}"],[data-set="${key}"][data-to="${to}"]`)?.focus({preventScroll:true});};
@@ -776,10 +873,10 @@ function rideOptions(first=''){
   };
   root.onchange=e=>{if(e.target.matches('select[data-set]'))change(e.target.dataset.set,e.target.value);};
   const step=()=>{if(menuPage==='mountain'&&PICK?.at){page.querySelector('[data-up]').click();return;}home();};
-  $('menuBack').onclick=step;$('goTop').onclick=()=>dropIn('');
+  $('menuBack').onclick=step;$('goTop').onclick=()=>{if(CONTEST?.on){goOn=true;shut();CONTEST.again()||W.resetRun();}else dropIn('');};
   // Look around: the words step aside, and dragging turns the camera round the moment you paused in.
   const say=t=>{root.querySelector('.lookBar small').textContent=t;};
-  if($('lookOn'))$('lookOn').onclick=()=>{root.classList.add('looking');say(padOn?'Turn with the stick':desk?'Drag to turn, scroll to come closer':'Drag to turn, pinch to come closer');frame();$('lookBack').focus({preventScroll:true});};
+  if($('lookOn'))$('lookOn').onclick=()=>{root.classList.add('looking');look={};say(padOn?'Turn with the stick':desk?'Drag to turn, scroll to come closer':'Drag to turn, pinch to come closer');frame();$('lookBack').focus({preventScroll:true});};
   $('lookBack').onclick=home;
   $('lookShot').onclick=async()=>{
     const pic=await W?.photo();if(!pic){say('That didn’t work. Try again');return;}
@@ -794,9 +891,10 @@ function rideOptions(first=''){
   root.onwheel=e=>{if(root.classList.contains('looking'))W?.orbit(0,0,e.deltaY);};
   // Escape goes back one step at a time, and from the first screen back to the ride.
   const back=e=>{if(!root.isConnected||!root.matches('.inPage,.looking'))return;e.preventDefault();step();};
+  const deck=DECK.wake(root,{calm:()=>MOTION.matches,seen:see});
   sheet.addEventListener('cancel',back);addEventListener('resize',frame);
   if(first&&MENU[first])open(first);else frame();
-  sheet.addEventListener('close',()=>{sheet.removeEventListener('cancel',back);removeEventListener('resize',frame);menuPage='';PICK?.close();W?.rest();CONTROLS.forget();PHONE.hidden();if(view==='ride'&&goOn)setPaused(false);},{once:true});
+  sheet.addEventListener('close',()=>{sheet.removeEventListener('cancel',back);removeEventListener('resize',frame);deck.stop();menuPage='';PICK?.close();W?.rest();CONTROLS.forget();PHONE.hidden();if(view==='ride'&&goOn)setPaused(false);},{once:true});
 }
 let match=null;
 function drawMatch(){
@@ -889,8 +987,8 @@ $('v-me').addEventListener('click', e => { if (e.target.closest('#fullHow')) ope
    Everything in the wardrobe is tried on straight away, and saved as you go */
 let fitting = false, tuning = false, rail = 'kit', peeled = false; // peeled: the Body section shows the rider in the base layer, to see the shape itself
 // The title and the switch are the same on both halves and never move; only what is under them changes.
-const gearTop = on => `<div class="row gearTop"><h1>Gear</h1><nav class="gearTabs" aria-label="Gear">${[['gear', 'Wardrobe'], ['setup', 'Ski setup']].map(([k, n]) => `<a href="#${k}"${k === on ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav></div>`;
-const RAILS = { kit: 'Skins', body: 'Body', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras', kiosk: 'KIOSK', camera: 'Cameras' }, ALSO = { face: ['head', 'face', 'eyes'] };
+const gearTop = on => inShop ? `<div class="row gearTop"><h1>${LODGE.name}</h1><a class="btn main" href="#ride">Leave the shop</a></div>` : `<div class="row gearTop"><h1>Gear</h1><nav class="gearTabs" aria-label="Gear">${[['gear', 'Wardrobe'], ['setup', 'Ski setup']].map(([k, n]) => `<a href="#${k}"${k === on ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav></div>`;
+const RAILS = { kit: 'Skins', body: 'Body', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras', lodge: LODGE.name, kiosk: 'KIOSK', camera: 'Cameras' }, ALSO = { face: ['head', 'face', 'eyes'] };
 const picture = id => { const i = WARDROBE.PICTURES.indexOf(id), rows = Math.ceil(WARDROBE.PICTURES.length / 8); return `<span class="pic" aria-hidden="true" style="background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%"></span>`; };
 const swatches = (key, label, on) => `<fieldset class="tint"><legend class="lab">${label}</legend><div class="cols">${[...new Set([on, ...COL[key]])].filter(Boolean).map((c, i) => `<label style="--c:${c}"><input type="radio" name="tint-${key}" value="${c}" aria-label="${label} ${i + 1}" ${c === on ? 'checked' : ''}></label>`).join('')}</div></fieldset>`;
 // The 360 camera is gear like the rest: put it on here, and every run you ride with it can be filmed again afterwards.
@@ -936,17 +1034,36 @@ function kioskRack() {
       <a class="btn" target="_blank" rel="noopener" href="${KIOSK.shop}/vault?p=${on.id}&cw=${on.at}&utm_source=steez&utm_medium=game">See it in the KIOSK shop <span aria-hidden="true">↗</span><span class="sr">, opens a store in a new tab</span></a></div>` : '';
     return `<h2>${title}</h2><div class="kits rack" role="group" aria-label="KIOSK ${title.toLowerCase()}"><label><input type="radio" name="k-${slot}" value="" ${on ? '' : 'checked'}><span class="pic none" aria-hidden="true"></span>No KIOSK</label>${list.map(id => { const i = RACK.indexOf(id), o = KIOSK.items[id]; return `<label><input type="radio" name="k-${slot}" value="${id}.0" ${on?.id === id ? 'checked' : ''}><span class="pic" aria-hidden="true" style="background-image:url(kioskrack.webp);background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%"></span>${esc(o.name)}${soon(id) ? '<small>Coming soon</small>' : ''}</label>`; }).join('')}</div>${card}`; }).join('');
 }
+/* Second Chair, the shop in the lodge. You try things on here or in your wardrobe at home, but you buy them in the shop: walk up to the lodge door at any base.
+   It takes the game's own cash (wallet.js), never real money. */
+let WALLET = null, inShop = false; const SHELF = Object.keys(LODGE.items);
+import('./wallet.js').then(m => { WALLET = m; }).catch(e => console.warn(e));
+const undress = slot => ({ gtop: { ktop: 1 }, ghat: { khat: 1 } }[slot] || {});
+function lodgeRack() {
+  const cash = WALLET?.cash() || 0, worn = WARDROBE.clean(S.wear), rows = Math.ceil(SHELF.length / 8);
+  return `<div class="kioskNote"><b>${inShop ? `${LODGE.keeper}: “Try on whatever you like.”` : 'The gear shop in the lodge'}</b><p>You have <b>$${cash}</b>. ${inShop ? 'You earn more by finishing runs.' : 'Try anything on here. To buy it, take off your skis at the bottom of any mountain and walk to the lodge door.'} This is game cash, never real money.</p></div>` + Object.entries(LODGE.SECTIONS).map(([slot, title]) => {
+    const on = trying[slot] ?? worn[slot] ?? '', o = on && LODGE.items[on], mine = o && WALLET?.owns('gear:' + on);
+    const card = o && !mine ? `<div class="kioskCard" role="group" aria-label="${esc(o.name)}"><b>${esc(o.name)}</b><span class="soft">${o.price === null ? esc(o.how) + '.' : inShop ? cash < o.price ? `You need $${o.price - cash} more.` : 'You are trying it on.' : 'You are trying it on. It is sold at the lodge.'}</span>${inShop && o.price !== null ? `<button class="main" data-buy="${on}" ${cash < o.price ? 'disabled' : ''}>Buy for $${o.price}</button>` : ''}</div>` : '';
+    return `<h2>${title}</h2><div class="kits rack" role="group" aria-label="${title}"><label><input type="radio" name="g-${slot}" value="" ${on ? '' : 'checked'}><span class="pic none" aria-hidden="true"></span>None</label>${SHELF.filter(id => LODGE.items[id].slot === LODGE.SLOTS[slot]).map(id => { const i = SHELF.indexOf(id), g = LODGE.items[id]; return `<label><input type="radio" name="g-${slot}" value="${id}" ${on === id ? 'checked' : ''}><span class="pic" aria-hidden="true" style="background-image:url(lodge.webp);background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%"></span>${esc(g.name)}<small>${WALLET?.owns('gear:' + id) ? 'Yours' : g.price === null ? 'A gift' : '$' + g.price}</small></label>`; }).join('')}</div>${card}`; }).join('');
+}
+// Put on a piece that is yours. What it covers comes off.
+function putOn(slot, id) { const wear = { ...S.wear }; for (const k of Object.keys(undress(slot))) delete wear[k]; if (id) wear[slot] = id; else delete wear[slot]; S.wear = wear; const photo = { gtop: { top: '', back: '' }, ghat: { hat: '' }, gdeck: { ski: '', board: '' } }[slot]; if (id && photo) S.scan = { ...S.scan, ...photo }; delete trying[slot]; save(); }
+const redoRack = sel => { $('rack').innerHTML = racks(); $('rack').querySelector(sel)?.focus({ preventScroll: true }); };
+$('v-me').addEventListener('change', e => { const m = /^g-(g\w+)$/.exec(e.target.name); if (!m) return; const slot = m[1], id = e.target.value; if (!id || WALLET?.owns('gear:' + id)) putOn(slot, id); else trying = { ...trying, [slot]: id };
+  W?.setMe(rider()); W?.focus({ gtop: '', geyes: 'head', ghat: 'head', gdeck: 'feet' }[slot]); redoRack(`[name="${e.target.name}"]:checked`); });
+$('v-me').addEventListener('click', e => { const id = e.target.closest('[data-buy]')?.dataset.buy, o = id && LODGE.items[id]; if (!o || !inShop || o.price === null || WALLET.owns('gear:' + id) || !WALLET.spend(o.price, o.name)) return;
+  WALLET.own('gear:' + id); const slot = Object.keys(LODGE.SLOTS).find(k => LODGE.SLOTS[k] === o.slot); putOn(slot, id); W?.setMe(rider()); redoRack(`[name="g-${slot}"]:checked`); });
 $('v-me').addEventListener('click', e => { const b = e.target.closest('[data-peel]'); if (!b) return; peeled = !!b.dataset.peel; $('rack').querySelectorAll('[data-peel]').forEach(x => x.setAttribute('aria-pressed', x === b)); W?.setMe(rider()); });
 function racks() {
   const look = lookOf(S), tile = (type, name, v, on, pic, text) => `<label><input type="${type}" name="${name}" value="${v}" ${on ? 'checked' : ''}>${picture(pic)}${text}</label>`, tiles = (l, h) => `<div class="kits rack" role="group" aria-label="${l}">${h}</div>`;
   if (rail === 'camera') return poleRack(); if (rail === 'body') return bodyRack();
-  if (rail === 'kiosk') return kioskRack();
+  if (rail === 'kiosk') return kioskRack(); if (rail === 'lodge') return lodgeRack();
   if (rail === 'kit') return SCAN.rack('') + tiles('Skins', Object.entries(KITS).filter(([k]) => k !== 'plain' || S.kit === 'plain').map(([k, o]) => tile('radio', 'w-kit', k, S.kit === k, 'kit-' + k, o.name)).join('')) + swatches('skin', 'Skin tone', look.skin);
   if (rail === 'extras') return tiles('Extras', Object.entries(WARDROBE.EXTRAS).map(([k, n]) => tile('checkbox', 'w-extras', k, look.extras.includes(k), 'extra-' + k, n)).join('')) + swatches('trim', 'Extras color', look.trim) + '<p class="soft">Wear as many as you like.</p>';
   return SCAN.rack(rail) + (ALSO[rail] || [rail]).map(s => { const o = WARDROBE.SLOTS[s]; return (ALSO[rail] ? `<h2>${o.name}</h2>` : '') + tiles(o.name, Object.entries(o.items).map(([k, n]) => tile('radio', 'w-' + s, k, look[s] === k, (s === 'art' && S.sport === 'board' ? 'board' : s) + '-' + k, n)).join('')) + swatches(o.tint, { helmet: 'Hat color', jacket: 'Top color', pants: 'Pants color', deck: 'Base color', lens: 'Lens color', mitts: 'Glove color', skin: 'Skin tone', mask: 'Neck tube color' }[o.tint], look[o.tint]); }).join('') + (rail === 'hat' ? '<p class="soft">On real snow, wear a helmet.</p>' : '');
 }
 function drawWardrobe() {
-  $('v-me').innerHTML = `${gearTop('gear')}<div class="chips" role="group" aria-label="Wardrobe sections">${Object.entries(RAILS).map(([k, n]) => `<button data-rail="${k}" aria-pressed="${k === rail}">${n}</button>`).join('')}</div><div id="rack">${racks()}</div>`;
+  $('v-me').innerHTML = `${gearTop('gear')}<div class="chips" role="group" aria-label="Wardrobe sections"${inShop ? ' hidden' : ''}>${Object.entries(RAILS).map(([k, n]) => `<button data-rail="${k}" aria-pressed="${k === rail}">${n}</button>`).join('')}</div><div id="rack">${racks()}</div>`;
   aimFit();
 }
 const SCAN = makeScan({ esc, S: () => S, look: () => lookOf(S), slots: WARDROBE.SLOTS, owner: () => ACCOUNT.owner() || '', sheet: h => openSheet(h), close: () => shut(),
@@ -966,10 +1083,10 @@ const setupPart = k => $('setupFrame')?.contentDocument?.getElementById(k), setu
 $('v-me').addEventListener('click', e => { const b = e.target.closest('[data-part]'); if (b && setupPart(b.dataset.part)) scrollTo({ top: b.dataset.part === 'top' ? 0 : scrollY + setupTop(b.dataset.part), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
 addEventListener('scroll', () => { if (!tuning || !setupPart('set')) return; const all = [...$('v-me').querySelectorAll('[data-part]')], end = scrollY + innerHeight >= document.documentElement.scrollHeight - 4, on = end ? all.at(-1) : all.filter((b, i) => !i || setupTop(b.dataset.part) < 90).at(-1); all.forEach(b => b.setAttribute('aria-pressed', b === on)); }, { passive: true });
 const aimFit = () => W?.focus(!fitting ? '' : ['hat', 'face'].includes(rail) ? 'head' : rail === 'art' ? 'feet' : rail === 'hands' ? 'hands' : '');
-$('v-me').addEventListener('click', e => { const b = e.target.closest('[data-rail]'); if (!b) return; const was = rail; rail = b.dataset.rail; if (peeled && was !== rail && (was === 'body' || rail === 'body')) W?.setMe(rider()); $('v-me').querySelectorAll('[data-rail]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('rack').innerHTML = racks(); aimFit(); });
+$('v-me').addEventListener('click', e => { const b = e.target.closest('[data-rail]'); if (!b) return; const was = rail; rail = b.dataset.rail; if (was === 'lodge' && Object.keys(trying).length) { trying = {}; W?.setMe(rider()); } if (peeled && was !== rail && (was === 'body' || rail === 'body')) W?.setMe(rider()); $('v-me').querySelectorAll('[data-rail]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('rack').innerHTML = racks(); aimFit(); });
 $('v-me').addEventListener('input', e => { if (e.target.name === 'pole-len') $('poleLong').textContent = Math.round(e.target.value * 100) + ' cm'; });
 $('v-me').addEventListener('change', e => { const { name, value } = e.target; if (name.startsWith('pole-') || name === 'cell-shot') { SET[{ 'cell-shot': 'cellShot', 'pole-cam': 'selfie', 'pole-hold': 'poleHold', 'pole-hand': 'poleHand', 'pole-len': 'poleLen' }[name]](value); if (name === 'pole-cam') $('rack').innerHTML = racks(); return; } if (/^k(way)?-/.test(name)) { // put on, or taken off, on its own: the rest of the outfit stays
-    const slot = name.split('-')[1], wear = { ...S.wear }; if (value) wear[slot] = value; else delete wear[slot]; S.wear = wear; if (value) S.scan = { ...S.scan, ...{ ktop: { top: '', back: '' }, khat: { hat: '' } }[slot] }; /* the shop's print, not a photo */ save(); W?.setMe(rider()); $('rack').innerHTML = kioskRack(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); return; }
+    const slot = name.split('-')[1], wear = { ...S.wear }; if (value) { wear[slot] = value; delete wear[{ ktop: 'gtop', khat: 'ghat' }[slot]]; } else delete wear[slot]; S.wear = wear; if (value) S.scan = { ...S.scan, ...{ ktop: { top: '', back: '' }, khat: { hat: '' } }[slot] }; /* the shop's print, not a photo */ save(); W?.setMe(rider()); $('rack').innerHTML = kioskRack(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); return; }
   if (!/^(w|tint)-/.test(name)) return; const [kind, k] = name.split('-');
   if (name === 'w-kit') Object.assign(S, pickWear(KITS[value]), { kit: value, scan: {}, wear: Object.fromEntries(['head', 'body'].filter(k => S.wear?.[k]).map(k => [k, S.wear[k]])) } /* a new outfit, the same face and body */);
   else if (name === 'w-extras') S.wear = { ...S.wear, extras: [...$('rack').querySelectorAll('[name=w-extras]:checked')].map(x => x.value) };
@@ -977,6 +1094,7 @@ $('v-me').addEventListener('change', e => { const { name, value } = e.target; if
   else S[k] = value;
   if (name === 'w-art' && S.scan?.[S.sport]) { S.scan = { ...S.scan, [S.sport]: '' }; $('rack').innerHTML = racks(); $('rack').querySelector('[name=w-art]:checked')?.focus(); } // a drawn graphic instead of the photo
   // Picking another top, hat or color takes the KIOSK one off, since its colors are the shop's own.
+  const shelf = { 'w-cut': 'gtop', 'tint-jacket': 'gtop', 'w-hat': 'ghat', 'tint-helmet': 'ghat', 'w-eyes': 'geyes', 'tint-lens': 'geyes', 'w-art': 'gdeck', 'tint-deck': 'gdeck' }[name]; if (shelf && S.wear?.[shelf]) { S.wear = { ...S.wear }; delete S.wear[shelf]; $('rack').innerHTML = racks(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); }
   const gone = { 'w-cut': 'ktop', 'tint-jacket': 'ktop', 'w-hat': 'khat', 'tint-helmet': 'khat' }[name]; if (gone && S.wear?.[gone]) { S.wear = { ...S.wear }; delete S.wear[gone]; $('rack').innerHTML = racks(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); }
   if (name === 'w-extras' && S.wear.kneck) { if (!S.wear.extras.includes('chain')) delete S.wear.kneck; else S.wear.extras = S.wear.extras.filter(x => x !== 'chain'); }
   save(); W?.setMe(rider()); });
@@ -995,7 +1113,7 @@ function route() { if(BUILD?.on&&location.hash!=='#ride')BUILD.stop();if(view===
   document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed','false'));
   $('legend').hidden=true;document.body.classList.remove('tallStudy');document.querySelector('[data-cam=tall]').textContent='Tall';
   const direct=location.hash.startsWith('#pov-');
-  const wasGear = fitting + tuning * 2; tuning = location.hash === '#setup'; fitting = /^#(gear|wardrobe)$/.test(location.hash); coloring = location.hash === '#colors'; document.body.classList.toggle('fitting', fitting); if (peeled && !fitting) { peeled = false; W?.setMe(rider()); }
+  const wasGear = fitting + tuning * 2; tuning = location.hash === '#setup'; fitting = /^#(gear|wardrobe)$/.test(location.hash); coloring = location.hash === '#colors'; document.body.classList.toggle('fitting', fitting); if (!fitting) { if (inShop) { inShop = false; rail = 'kit'; } if (Object.keys(trying).length) { trying = {}; W?.setMe(rider()); } } if (peeled && !fitting) { peeled = false; W?.setMe(rider()); }
   const was = view, h = location.hash.slice(1).replace(/^pov-/,'t-'), t = h.startsWith('t-') && byId[h.slice(2)]; trickId = t ? t.id : trickId; const v = t ? 'trick' : lesson ? 'ride' : fitting || tuning || coloring ? 'me' : /^u-[a-z0-9_]+$/i.test(h) ? 'u' : ['start', 'learn', 'ride', 'tricks', 'me', 'replay'].includes(h) ? h : 'tricks', same = v === view; view = v; document.body.dataset.view = v; $('over').hidden = v !== 'replay'; if (was === 'ride' && !same) W?.record(false); if (v === 'replay' && was === 'ride') setPaused(true); if (was === 'replay' && !same) { STUDIO.close(); W?.setMe(rider()); } if (v === 'u' && (was !== 'u' || guestH !== h.slice(2))) openGuest(h.slice(2)); if (W && (was === 'u') !== (v === 'u')) W.setMe(rider());
   holdStill();
   showEye(!!t&&direct);
@@ -1170,7 +1288,7 @@ const doKey={
 };
 /* Simple controls: in the air the steering only spins, holding pop only crouches, and any firm pull down is a proper stop. */
 const drive=(x,y)=>{const plain=!!S.simple&&!PARTY.on&&!SCHOOL.full;W.stats().plain=plain;if(plain){const p=W.stats();if(p.foot){}else if(p.surface==='air'||p.rail||p.low&&y<0)y=0;else if(y<-.72)y=-1;}W.drive(x,y);};
-const hands={drive,load:(x,y,t)=>W.load(x,y,t),release:()=>W.release(),look:(x,y)=>W.look(x,y),haul:()=>SCHOOL.busy||W.haul(),sit:()=>SCHOOL.busy||W.sit(),crawl:()=>SCHOOL.busy||W.crawl(),hop:()=>SCHOOL.busy||W.hop()}, keys=makeKeys(hands), padKeys=makeKeys(hands);
+const hands={drive,load:(x,y,t)=>W.load(x,y,t),release:()=>W.release(),look:(x,y)=>W.look(x,y),haul:()=>SCHOOL.busy||HANG?.press(W.stats())||W.haul(),sit:()=>SCHOOL.busy||W.sit(),crawl:()=>SCHOOL.busy||W.crawl(),hop:()=>SCHOOL.busy||W.hop()}, keys=makeKeys(hands), padKeys=makeKeys(hands);
 /* Which key does what. Real keys go in here and come out as the ones makeKeys knows, see setups.js. */
 const CONTROLS=makeControlsUI({esc,choice,state:()=>S,keep,pad:()=>pad(),hold:()=>{padKeys.clear();reader.hush();},changed:()=>{readSetups();SCHOOL.reload();},
   help:kind=>handOver(resume=>keyHelp(resume,kind==='pad'?SETUPS.names(CONTROLS.padSetup(pad().who)):keyNames))});
@@ -1208,6 +1326,7 @@ function padTick(){
   if(padSpot&&!read.down.includes('spot'))SPOT.up();padSpot=read.down.includes('spot');
   for(const a of read.pressed){
     if(a==='pop'&&SCHOOL.press())return;
+    if(HANG?.open){if(a==='pop')HANG.press(W.stats());else if(a!=='pause')HANG.cycle(a==='rodeoL'?-1:1);else HANG.key({code:'Escape'});return;}
     if(a==='pop'&&!$('finish').hidden){$('again')?.click();return;}
     if(!SETUPS.DO[a][1]){if(a==='pause')rideOptions();else doKey[a]();if(sheet.open||paused)return;}
   }
@@ -1280,7 +1399,7 @@ const PHONE=makePhone({
   split:()=>sheet.open?handOver(PARTY.open):PARTY.open(),
   press1:a=>{
     if(a==='pause'){if(!paused&&!sheet.open)rideOptions();}
-    else if(a!=='go')doKey[a]();
+    else if(a!=='go')(HANG?.run[a]||doKey[a])?.();
     else if(camPanel.open)camPanel.hide();
     else if(sheet.open){goOn=true;shut();}
     else if(paused)setPaused(false);
@@ -1303,6 +1422,7 @@ addEventListener('keydown',e=>{
   if(view!=='ride'||!W||sheet.open||camPanel.open||BUILD?.on)return;
   if(PARTY.on){if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&PARTY.press(e,true))e.preventDefault();return;}
   if(e.metaKey||e.ctrlKey||e.altKey){clearPads();return;} // the browser keeps its own shortcuts, and may never send the key-up
+  if(!paused&&(HANG?.key(e)||e.code==='Enter'&&!keyFor.Enter&&!tabbed&&!e.repeat&&W.stats().foot&&HANG?.press(W.stats()))){e.preventDefault();return;}
   const does=Object.hasOwn(keyFor,e.code)?keyFor[e.code]:'', play=does&&SETUPS.DO[does][1], act=does&&!play?does:'', on=e.target.closest?.('button,a,input,select');
   if(!play&&!act||tabbed&&['Space','Enter'].includes(e.code)&&on&&!pads.includes(on))return;
   e.preventDefault();if(e.repeat)return;

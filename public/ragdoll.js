@@ -36,7 +36,7 @@ export function makeDoll(at,vel,turn,{board=false,skis=true}={}){
   else ties.push([FL,TL,tip,tip,1],[FR,TR,tip,tip,1],[FL,FR,.15,1.15,.8]);
   // Nobody goes quite limp: arms and legs keep pulling back towards half bent, weakly, and less as the fall goes on.
   const tone=[[HL,FL,(thigh+shin)*.74],[HR,FR,(thigh+shin)*.74],[SL,WL,(up+fore)*.7],[SR,WR,(up+fore)*.7]];
-  const d_={x,v,ties,tone,board,shin,off:[!skis,!skis],t:0,calm:0,hit:0,jolt:0,dent:x.map(()=>0),clear:x.map(()=>1),slap:0,wrench:[0,0],twist:[0,0],left:0};if(!skis){unclip(d_,0);unclip(d_,1);}return d_;
+  const d_={x,v,ties,tone,board,shin,hung:0,off:[!skis,!skis],t:0,calm:0,hit:0,jolt:0,dent:x.map(()=>0),clear:x.map(()=>1),slap:0,wrench:[0,0],twist:[0,0],left:0};if(!skis){unclip(d_,0);unclip(d_,1);}return d_;
 }
 // A binding lets go: that leg is only a boot from here on.
 const TOE=.2;
@@ -58,7 +58,24 @@ export function trunk(x){
 
 const STEP=1/240, ROUNDS=6;
 /* Moves the body on by `dt`. `world` says what there is to hit:
-   ground(z,x) height of the snow; soft(z,x) 0 firm to 1 deep powder; posts [{x,z,r,top}] trees, towers and people; bars [{hit(q,fat)}] rails and boxes. */
+   ground(z,x) height of the snow; soft(z,x) 0 firm to 1 deep powder; posts [{x,z,r,top}] trees, towers and people; bars [{hit(q,fat)}] the flat tops
+   and sides of boxes; rods [{a,b,r}] rails and the posts under them, as round bars from a to b. Whole limbs and skis meet a rod, not only the
+   joints, so you can fold over a rail, hang on it, or have a ski jam behind a post. */
+// [joint, joint, from, to, how thick]: a ski sticks out both ways past its boot and its tip.
+const LIMBS=[[HL,KL,0,1,.075],[HR,KR,0,1,.075],[KL,FL,0,1,.06],[KR,FR,0,1,.06],[HL,SL,0,1,.1],[HR,SR,0,1,.1],[HL,HR,0,1,.11],[SL,SR,0,1,.09],[HD,HD,0,0,.12],[SL,EL,0,1,.05],[SR,ER,0,1,.05],[EL,WL,0,1.1,.045],[ER,WR,0,1.1,.045]], BLADE=[[FL,TL],[FR,TR]];
+function against(d,o,push){
+  const x=d.x,{a:A,b:B,r}=o,vx=B[0]-A[0],vy=B[1]-A[1],vz=B[2]-A[2],e=vx*vx+vy*vy+vz*vz||1e-9;
+  const one=(i,j,from,to,fat)=>{
+    const P=x[i],Q=x[j],ux=Q[0]-P[0],uy=Q[1]-P[1],uz=Q[2]-P[2],rx=P[0]-A[0],ry=P[1]-A[1],rz=P[2]-A[2],a=ux*ux+uy*uy+uz*uz||1e-9,f=vx*rx+vy*ry+vz*rz,c=ux*rx+uy*ry+uz*rz,b=ux*vx+uy*vy+uz*vz,den=a*e-b*b;
+    let s=clamp(den>1e-7?(b*f-c*e)/den:0,from,to);const t=clamp((b*s+f)/e);s=clamp((b*t-c)/a,from,to);
+    const X=rx+ux*s-vx*t,Y=ry+uy*s-vy*t,Z=rz+uz*s-vz*t,l=Math.sqrt(X*X+Y*Y+Z*Z)||1e-6,deep=fat+r-l;if(deep<=0)return;
+    const n=[X/l,Y/l,Z/l], p=i===j?1:1-s, q=i===j?0:s, go=.8*deep/Math.max(.02,p*p*INV[i]+q*q*INV[j]);
+    for(const [k,w] of [[i,p],[j,q]]){if(!w)continue;const g=go*w*INV[k];for(let m=0;m<3;m++)x[k][m]+=n[m]*g;const had=push[k], by=Math.abs(g);if(!had||by>had[3])push[k]=[...n,Math.max(by,had?.[3]||0)];}
+    if(i<KL&&i!==WL&&i!==WR)push.body=o;
+  };
+  for(const [i,j,from,to,fat] of LIMBS)one(i,j,from,to,fat);
+  if(d.board)one(FL,FR,-1,2,.045);else for(const k of [0,1])one(BLADE[k][0],BLADE[k][1],d.off[k]?-.4:-1.15,d.off[k]?1:1.35,.035);
+}
 export function stepDoll(d,world,dt){
   d.left=Math.min(d.left+dt,.05);
   while(d.left>=STEP-1e-9){d.left-=STEP;step(d,world,STEP);}
@@ -69,12 +86,13 @@ function step(d,world,h){
   // The hill under the body, as a flat piece with its slope, and the true height under each part of it.
   const gz=(world.ground(M[2]+n,M[0])-world.ground(M[2]-n,M[0]))/(2*n), gx=(world.ground(M[2],M[0]+n)-world.ground(M[2],M[0]-n))/(2*n), nl=1/Math.hypot(gz,1,gx), up=[-gx*nl,nl,-gz*nl];
   const soft=world.soft?.(M[2],M[0])||0, floor=x.map(q=>world.ground(q[2],q[0])), at=x.map(q=>[q[0],q[2]]);
+  const near=(world.rods||[]).filter(o=>apart(M,o)<1.9), steel=[];
   const slack=Math.exp(-1.1*d.t-.22*d.hit), carry=soft*.13, wet=[];
   for(const [a,b,l] of d.tone){const q=sub(x[b],x[a]), g=Math.hypot(...q)||1, f=(g-l)*(10+60*slack)*h;for(let k=0;k<3;k++){const w=q[k]/g*f;v[a][k]+=w*INV[a]*2;v[b][k]-=w*INV[b]*2;}}
   for(let i=0;i<N;i++){v[i][1]-=G*h;for(let k=0;k<3;k++)x[i][k]+=v[i][k]*h;}
   for(let r=0;r<ROUNDS;r++){
     for(const [a,b,lo,hi,k] of d.ties)tie(x,a,b,lo,hi,k);
-    bends(d);
+    bends(d);solid(d);
     for(let i=0;i<N;i++){
       const q=x[i], g=floor[i]+gz*(q[2]-at[i][1])+gx*(q[0]-at[i][0]), rest=THICK[i]-carry*(i<5?1:.7), over=(g+rest-q[1])*nl, deep=over-d.dent[i];wet[i]=over;
       if(deep>0){for(let k=0;k<3;k++)q[k]+=up[k]*deep;push[i]+=deep;if(!grip[i])grip[i]=up;}
@@ -85,11 +103,12 @@ function step(d,world,h){
       }
       for(const o of world.bars||[]){const e=o.hit(q,THICK[i]);if(e){push[i]+=e[3];grip[i]=e;}}
     }
+    for(const o of near)against(d,o,steel);
   }
   // Squeezed between two things a joint may be asked to jump. It gets there over a few steps instead.
   {const m=middle(x), o=middle(was);for(let i=0;i<N;i++){const a=[0,1,2].map(k=>x[i][k]-was[i][k]-m[k]+o[k]), l=Math.hypot(...a), most=15*h;if(l>most)for(let k=0;k<3;k++)x[i][k]-=a[k]*(1-most/l);}}
   // Speeds follow from where everything ended up. What touched something also drags on it: cloth on snow slows you, bark holds harder, edges dig in.
-  const tired=.46+.16*Math.max(0,d.t-1.6), damp=Math.exp(-(.25+2.2*soft*+(grip.some(Boolean)))*h);
+  const tired=.46+.16*Math.max(0,d.t-1.6), touched=steel.some(Boolean), damp=Math.exp(-(.25+2.2*soft*+(grip.some(Boolean)))*h);
   for(let i=0;i<N;i++){
     for(let k=0;k<3;k++)v[i][k]=(x[i][k]-was[i][k])/h;
     /* Snow gives. The harder a part comes down the deeper it goes in, and it is slowed all the way through that depth, not at the surface.
@@ -106,14 +125,19 @@ function step(d,world,h){
     const e=grip[i];
     if(e){const vn=dot(v[i],e), t=[v[i][0]-e[0]*vn,v[i][1]-e[1]*vn,v[i][2]-e[2]*vn], l=Math.hypot(...t)||1, mu=e===up?i>=FL&&!d.off[(i-FL)%2]?tired*1.15:tired:.55, less=Math.min(l,mu*Math.min(push[i]/h,3)+(e===up?.6*h:0))/l, out=Math.min(vn,.35);
       for(let k=0;k<3;k++)v[i][k]=e[k]*Math.min(vn,Math.max(0,out))+t[k]*(1-less);}
+    // Steel is slippery: cloth and skis slide along it.
+    const o=steel[i];if(o){const vn=dot(v[i],o), t=v[i].map((q,k)=>q-o[k]*vn), l=Math.hypot(...t)||1, less=Math.min(l,.22*Math.min(o[3]/h,3))/l;for(let k=0;k<3;k++)v[i][k]-=t[k]*less;}
     for(let k=0;k<3;k++)v[i][k]*=damp;
   }
+  /* Hung over a rail with nothing under you, you don't stay there. After a moment you slide off on the side most of you is on. */
+  const hips=(x[HL][1]+x[HR][1])/2-(floor[HL]+floor[HR])/2;d.hung=steel.body&&hips>.3&&Math.hypot(...middle(v))<1.2?d.hung+h:steel.body?d.hung:Math.max(0,d.hung-h);
+  if(d.hung>.4&&steel.body){const o=steel.body, c=middle(x), dx=o.b[0]-o.a[0], dz=o.b[2]-o.a[2], l=Math.hypot(dx,dz)||1, n=[dz/l,0,-dx/l], way=Math.sign((c[0]-o.a[0])*n[0]+(c[2]-o.a[2])*n[2])||1, g=Math.min(5,(d.hung-.4)*6)*h*way;for(const q of v){q[0]+=n[0]*g;q[2]+=n[2]*g;}}
   // Nothing in a body whips about faster than this, whatever two joints were squeezed between.
   {const m=middle(v);for(let i=0;i<N;i++){const a=sub(v[i],m), l=Math.hypot(...a);if(l>14)for(let k=0;k<3;k++)v[i][k]=m[k]+a[k]*14/l;}}
   /* A body is heavy and has no spring in it: hitting the ground it stays down.
      Snow, trees and joints can only take energy away, never give it: a body that is let go in the air follows its arc, one that hits can be
      thrown up only a little, and nobody comes out of a crash faster than they went in. */
-  {const m=middle(v), hit=grip.some(Boolean), put=to=>{for(let i=0;i<N;i++)for(let k=0;k<3;k++)v[i][k]+=to[k]-m[k];};
+  {const m=middle(v), hit=touched||grip.some(Boolean), put=to=>{for(let i=0;i<N;i++)for(let k=0;k<3;k++)v[i][k]+=to[k]-m[k];};
     if(!hit)put([m0[0],m0[1]-G*h,m0[2]].map(q=>q*damp));
     else{const out=dot(m,up), most=Math.max(dot(m0,up),.05*Math.hypot(...m0));if(out>most)put(m.map((q,k)=>q-up[k]*(out-most)));}
     const energy=(q,y)=>q.reduce((e,a,i)=>e+MASS[i]*(.5*dot(a,a)+G*y[i][1]),0), had=energy(before,was), high=x.reduce((e,q,i)=>e+MASS[i]*G*q[1],0), now=energy(v,x);
@@ -126,8 +150,10 @@ function step(d,world,h){
   for(let i=0;i<N;i++){const a=sub(x[i],c), w=cross(spin,a);for(let k=0;k<3;k++)v[i][k]+=(m[k]+w[k]*(quiet?.9:1)-v[i][k])*ease;}
   const got=Math.hypot(m[0]-m0[0],m[1]-m0[1]+G*h,m[2]-m0[2]);
   d.jolt=d.jolt*Math.exp(-h/.06)+got;d.hit=Math.max(d.hit,d.jolt); // how much speed the last tenth of a second took off you, m/s
-  const core=[0,1,2].map(k=>(v[HL][k]+v[HR][k]+v[SL][k]+v[SR][k])/4);d.calm=Math.hypot(...core)<.4&&Math.hypot(...m)<.8&&grip.some(Boolean)?d.calm+h:0;
+  const core=[0,1,2].map(k=>(v[HL][k]+v[HR][k]+v[SL][k]+v[SR][k])/4);d.calm=Math.hypot(...core)<.4&&Math.hypot(...m)<.8&&grip.some(Boolean)&&!(steel.body&&hips>.3)?d.calm+h:0;
 }
+// How far a point is from a rod.
+function apart(m,o){const u=sub(o.b,o.a), w=sub(m,o.a), t=clamp(dot(u,w)/(dot(u,u)||1));return Math.hypot(w[0]-u[0]*t,w[1]-u[1]*t,w[2]-u[2]*t)-o.r;}
 function tie(x,a,b,lo,hi,k){
   const p=x[a],q=x[b],X=q[0]-p[0],Y=q[1]-p[1],Z=q[2]-p[2],l=Math.sqrt(X*X+Y*Y+Z*Z)||1e-6, off=l<lo?l-lo:l>hi?l-hi:0;if(!off)return;
   const w=off/l*k/(INV[a]+INV[b]), i=w*INV[a], j=w*INV[b];p[0]+=X*i;p[1]+=Y*i;p[2]+=Z*i;q[0]-=X*j;q[1]-=Y*j;q[2]-=Z*j;
@@ -156,6 +182,31 @@ function bends(d){
   // The neck: the head stays above the shoulders and not far off to any side.
   const n=sub(x[HD],hi), tall=dot(n,up), f=dot(n,front), l=dot(n,left);
   if(tall<.12)nudge(HD,up,(.12-tall)*.6,SL);if(Math.abs(f-.03)>.16)nudge(HD,front,(Math.sign(f-.03)*.16-(f-.03))*.6,SR);if(Math.abs(l)>.13)nudge(HD,left,(Math.sign(l)*.13-l)*.6,SL);
+}
+/* Nothing goes through anything else: legs, arms and skis are bars with a thickness, and two bars that sink into each other are pushed apart
+   where they meet. A bar runs between two joints from `from` to `to`, where 0 is the first joint and 1 the second: a ski sticks out both ways. */
+const bar=(a,b,from,to,r)=>({a,b,from,to,r}), LEGS=[[HL,KL,FL],[HR,KR,FR]].map(([h,k,f])=>[bar(h,k,.35,1,.07),bar(k,f,.05,1,.066)]), ARMS=[bar(EL,WL,0,1.1,.06),bar(ER,WR,0,1.1,.06)], UPPER=[bar(SL,EL,.4,1,.065),bar(SR,ER,.4,1,.065)], HEAD=bar(HD,HD,0,0,.16), RIBS=[bar(HL,SL,0,1,.09),bar(HR,SR,0,1,.09)], SKIS=[bar(FL,TL,-1.2,1.35,.042),bar(FR,TR,-1.2,1.35,.042)], BLADES=SKIS.map(o=>({...o,r:.065})), BOOTS=[bar(FL,TL,-.1,.24,.055),bar(FR,TR,-.1,.24,.055)], SHORT=[bar(FL,TL,-.5,1,.055),bar(FR,TR,-.5,1,.055)];
+const DROP=.095, sole=[[0,0,0],[0,0,0]], NONE=[0,0,0]; // skis are under the boots, that far below the ankles
+function part(x,o,q,s0=NONE,s1=NONE){
+  const A=x[o.a],B=x[o.b],C=x[q.a],D=x[q.b],ux=B[0]-A[0],uy=B[1]-A[1],uz=B[2]-A[2],vx=D[0]-C[0],vy=D[1]-C[1],vz=D[2]-C[2],rx=A[0]+s0[0]-C[0]-s1[0],ry=A[1]+s0[1]-C[1]-s1[1],rz=A[2]+s0[2]-C[2]-s1[2];
+  const a=ux*ux+uy*uy+uz*uz||1e-9,e=vx*vx+vy*vy+vz*vz||1e-9,f=vx*rx+vy*ry+vz*rz,c=ux*rx+uy*ry+uz*rz,b=ux*vx+uy*vy+uz*vz,den=a*e-b*b;
+  let s=clamp(den>1e-7?(b*f-c*e)/den:.5,o.from,o.to), t=clamp((b*s+f)/e,q.from,q.to);s=clamp((b*t-c)/a,o.from,o.to);
+  const X=rx+ux*s-vx*t,Y=ry+uy*s-vy*t,Z=rz+uz*s-vz*t,l=Math.sqrt(X*X+Y*Y+Z*Z)||1e-6,deep=o.r+q.r-l;if(deep<=0)return;
+  const w=[1-s,s,t-1,-t], on=[o.a,o.b,q.a,q.b];let sum=0;for(let i=0;i<4;i++)sum+=w[i]*w[i]*INV[on[i]];
+  const go=.6*deep/(l*Math.max(sum,.02));for(let i=0;i<4;i++){const g=go*w[i]*INV[on[i]], p=x[on[i]];p[0]+=X*g;p[1]+=Y*g;p[2]+=Z*g;}
+}
+function solid(d){
+  const x=d.x;
+  for(const a of LEGS[0])for(const b of LEGS[1])part(x,a,b);
+  if(!d.board){
+    const on=[0,1].map(i=>!d.off[i]), shoe=i=>on[i]?BOOTS[i]:SHORT[i];
+    for(const i of [0,1]){const f=x[FL+i],k=x[KL+i],l=gap(f,k)||1;for(let n=0;n<3;n++)sole[i][n]=on[i]?(f[n]-k[n])/l*DROP:0;}
+    part(x,shoe(0),shoe(1));if(on[0]&&on[1])part(x,SKIS[0],SKIS[1],sole[0],sole[1]);
+    for(const i of [0,1]){for(const b of LEGS[1-i])part(x,shoe(i),b);if(on[i]){part(x,BLADES[i],shoe(1-i),sole[i]);for(const b of [...LEGS[1-i],...RIBS,...ARMS,...UPPER,HEAD])part(x,BLADES[i],b,sole[i]);}}
+  }
+  for(let i=0;i<2;i++){for(const b of [...RIBS,HEAD]){part(x,LEGS[i][1],b);if(!d.board)part(x,BOOTS[i],b);}for(const b of LEGS[i])part(x,UPPER[1-i],b);if(!d.board)for(const b of UPPER)part(x,BOOTS[i],b);}
+  for(const a of ARMS){part(x,a,HEAD);for(const b of RIBS)part(x,a,b);for(const l of LEGS)for(const b of l)part(x,a,b);}
+  for(let i=0;i<2;i++){part(x,ARMS[i],UPPER[1-i]);for(const b of LEGS[i])part(x,UPPER[i],b);}part(x,ARMS[0],ARMS[1]);
 }
 // How the whole body is turning, as one spin.
 function whirl(d,m,c){

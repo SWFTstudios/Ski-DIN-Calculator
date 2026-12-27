@@ -19,6 +19,11 @@ test('moves go to everyone else with the rider’s number in front',async()=>{
   const m=last(b);assert.equal(new DataView(m).getUint32(0,true),1);assert.deepEqual([...new Float32Array(m.slice(4))],[1.5,-2]);assert.equal(a.got.length,n);
   const before=b.got.length;await r.room.webSocketMessage(a,new ArrayBuffer(4096));await r.room.webSocketMessage(a,new ArrayBuffer(5));assert.equal(b.got.length,before,'too big or odd is dropped');
 });
+test('a ready-made line goes to the others as its number, and nothing typed gets through',async()=>{
+  const r=make(),a=await r.join('Ana'),b=await r.join('Ben'),say=i=>r.room.webSocketMessage(a,JSON.stringify({t:'line',i,text:'hello'}));
+  const n=b.got.length;for(const i of ['hello',-1,1.5,99,null])await say(i);assert.equal(b.got.length,n);
+  await say(3);assert.deepEqual(last(b),{t:'line',n:1,i:3});await say(4);assert.equal(b.got.length,n+1,'not too many at once');
+});
 test('eight can ride, the ninth is told it is full, and a phone coming back takes its own place',async()=>{
   const r=make(),all=[];for(let i=0;i<SEATS;i++)all.push(await r.join('R'+i));
   const extra=await r.join('late');assert.equal(extra.closed,FULL);
@@ -39,4 +44,12 @@ test('groups start only from the game itself, with a code that is easy to read o
   assert.equal((await ask('/api/room',{method:'POST',headers:{origin:'https://evil.com'}})).status,403);
   assert.match((await (await ask('/api/room',{method:'POST',headers:origin})).json()).code,/^[A-HJKMNP-Z2-9]{6}$/);
   assert.equal((await ask('/api/room/nope',{headers:origin})).status,404);assert.equal((await ask('/api/room/ABCDEF',{headers:origin})).status,426);
+});
+test('a group can line up for a contest and hear each other’s times',async()=>{
+  const r=make(),a=await r.join('Ana'),b=await r.join('Ben'),say=(s,m)=>r.room.webSocketMessage(s,JSON.stringify(m));
+  await say(a,{t:'drop',event:'superstar',run:'superstar'});assert.deepEqual(last(b),{t:'drop',n:1,run:'superstar',event:'superstar'});assert.deepEqual(last(a),last(b));
+  await say(a,{t:'result',event:'superstar',v:48.1234});assert.deepEqual(last(b),{t:'result',n:1,event:'superstar',v:48.12});
+  const n=b.got.length;for(const bad of [{v:-1},{v:'9'},{v:1e9},{event:'<b>',v:3},{event:7,v:3},{}])await say(a,{t:'result',event:'superstar',...bad});assert.equal(b.got.length,n);
+  r.room.dropped=0;await say(a,{t:'drop',event:'<script>',run:'superstar'});assert.deepEqual(last(b),{t:'drop',n:1,run:'laps'});
+  r.room.dropped=0;await say(a,{t:'drop',event:'superstar',run:'<b>'});assert.equal(last(b).run,'laps');
 });

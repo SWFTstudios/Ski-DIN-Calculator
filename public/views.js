@@ -189,21 +189,24 @@ function stand(view,p,course,ground,x,lastAir,look,tall,steady=false,trail=null)
 /* Paused. The moment holds still and the camera drifts round it, a little closer than you ride, until you drag it yourself.
    `x` and `y` move the rider off the middle, as a share of the picture, so the menu never covers them. */
 export function makeRest(){
-  const sway=.045, at=new T.Vector3();let a=0,e=0,r=0,sweep=0,free=false,ox=0,oy=0;
+  const sway=.045, at=new T.Vector3();let a=0,e=0,r=0,sweep=0,free=false,ox=0,oy=0,look={},way=null;
   return {
     x:0,y:0,idle:0,
     begin(cam,root,p,course){
       const dx=cam.position.x-root.x, dy=cam.position.y-root.y-1, dz=cam.position.z-root.z, far=Math.hypot(dx,dy,dz);
       if(far>1.6&&far<14){a=Math.atan2(dx,dz);e=clamp(Math.asin(clamp(dy/far,-1,1)),.02,.6);r=far;}
       else{a=course.turned(p.s)+(p.behind||0)+Math.PI;e=.25;r=3;} // from inside your own goggles
-      sweep=2.1;free=false;this.idle=0;
+      sweep=2.1;free=false;look={};way=null;this.idle=0;
     },
+    /* Somewhere to go for a while: {r metres away, e how high, front how far round from the rider's face}. Eased, and never after you have turned the camera yourself. */
+    aim(o={}){if(o===look)return;look=o;way=o.front??null;},
     turn(dx,dy){a-=dx*.006;e=clamp(e+dy*.005,-.15,1.25);sweep=0;free=true;this.idle=0;},
     zoom(d){r=clamp(r*Math.exp(d*.0012),1.7,11);free=true;this.idle=0;},
     // `still`: someone who asked for less motion gets the finished picture at once, and nothing drifts.
     step(cam,root,H,p,course,ground,dt,tall,still){
-      this.idle+=dt;const k=still?1:1-Math.exp(-dt*1.3), want=tall?8:4.6;
-      if(!free){r+=(want-r)*k;e+=(.17-e)*k;const s=sweep*k;a+=s;sweep-=s;if(!still)a+=sway*dt;}
+      this.idle+=dt;const k=still?1:1-Math.exp(-dt*1.3), want=look.r?look.r*(tall?1.6:1):tall?8:4.6;
+      if(way!==null){if(!free){const to=course.turned(p.s)+(p.behind||0)+way-a;sweep=Math.atan2(Math.sin(to),Math.cos(to));}way=null;}
+      if(!free){r+=(want-r)*k;e+=((look.e??.17)-e)*k;const s=sweep*k;a+=s;sweep-=s;if(!still)a+=sway*dt;}
       const o=still?1:1-Math.exp(-dt*2.6);ox+=(this.x-ox)*o;oy+=(this.y-oy)*o;
       at.set(root.x,root.y+H*.5,root.z);
       const ex=at.x+Math.sin(a)*Math.cos(e)*r, ez=at.z+Math.cos(a)*Math.cos(e)*r;
@@ -238,7 +241,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   const tails=!r.board&&!air?.245*behind*T.MathUtils.smoothstep(cam.aspect,.62,1.4):0;
   mem.tails=ease(mem.tails??tails,tails,8,dt);
   mem.wall=ease(mem.wall??0,p.wall||0,12,dt);const up=Math.abs(mem.wall)>.01, tilt=p.foot?0:Math.atan(course.pitch(p.s+3))*Math.cos(mem.wall), over=Math.abs(p.pitch);
-  mem.down=ease(mem.down,(air?-.34:p.foot?-.14:-.27-GLIMPSE*(p.chop||0))+tilt*(air?.8:1),6,dt);
+  mem.down=ease(mem.down,(air?-.34:p.foot?p.act?p.act===2?p.actT<.8?-.85:-.3:p.actT<.5?-.66:-.3:p.fly>0?-.34:-.14-.12*Math.abs(p.stepping||0):-.27-GLIMPSE*(p.chop||0))+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
   if(up)eye.multiply(q.setFromAxisAngle(Z,mem.wall*.82)); // on the wall of a halfpipe the hill is beside you
   if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));

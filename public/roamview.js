@@ -2,11 +2,15 @@
    the haze, and a rough shape of the whole mountain under that. Trees, lifts and signs come and go the same way. The shapes are in roam.js. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { floodlights, makeFirs, noise, snowMaterials, trailPoles } from './mountain.js';
+import { RICH } from './rich.js';
 import { cover } from './powder.js';
 import { onSquare } from './prints.js';
 import { drawJib } from './jibs.js';
 import { CELL, PAD } from './roam.js';
+import { peakProps, rocky } from './peaksview.js';
 import { makeVillages } from './villageview.js';
+import { liftLine } from './liftline.js';
+import { partsOf } from './chairs.js';
 const FINE = 48, MID = 192, NEAR = 70, PARTS = MID / FINE; // metres: the side of each kind of square, and how far fine snow reaches
 const INK = { green: '#1c9a55', blue: '#1f63e0', black: '#1b1f2a', double: '#1b1f2a' };
 const WHITE = [1, 1, 1], clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
@@ -24,14 +28,25 @@ export function makeRoam(course, dark) {
   /* One square of snow. The slope at each corner is measured, not averaged from the triangles, so squares meet without a seam. `skirt` hangs
      a little snow off the edges to hide the step to coarser snow. */
   const top = (s, x) => course.height(s, x) + cover(course.snow(s, x), s, x); // deep snow lies on top of the firm hill (powder.js)
+  // The walls of a halfpipe are far too steep for squares, so the snow under one is drawn flat and the pipe itself is a shape of its own on top.
+  const inPipe = (s, x) => course.pipes.some(f => s > f.s + .5 && s < f.s + f.end - .5 && Math.abs(x - f.x) < f.half + 6), bed = (s, x) => inPipe(s, x) ? course.ground(s, x) - .8 : top(s, x);
+  function tube(f) {
+    const n = 110, xs = f.columns(n, 25), pos = [], uv = [], col = [], soft = [], q = [], W = xs.length; let j = 0;
+    for (let d = 0; d <= f.end + .01; d += Math.min(1.5, Math.max(.01, f.end - d)), j++) { let along = 0, was = 0; for (let i = 0; i < W; i++) {
+      const s = f.s + d, x = f.x + xs[i], y = top(s, x) + .03, wide = i ? xs[i] - xs[i - 1] : 0, rise = i ? Math.abs(y - was) / Math.max(.01, wide) : 0; along += i ? Math.hypot(wide, y - was) : 0; was = y;
+      const cut = Math.abs(xs[i]) < 20 ? 1 - .2 * Math.min(1, rise / 1.6) - .13 * noise(along * 1.9, s * .015 + 5) * Math.min(1, rise * 2) : 1, t = glow ? glow(s, x) : WHITE; pos.push(x, y, s); uv.push(along / 2.4, s / 2.4); col.push(cut * .975 * (.6 + .4 * cut) * t[0], cut * .988 * (.8 + .2 * cut) * t[1], cut * t[2]); soft.push(0);
+      if (i && j) { const k = j * W + i; q.push(k - W - 1, k - 1, k - W, k - W, k - 1, k); } } if (d >= f.end) break; }
+    const g = new THREE.BufferGeometry(); for (const [name, list, w] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3], ['soft', soft, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, w)); g.setIndex(q); g.computeVertexNormals();
+    const o = new THREE.Mesh(g, mats[0]); o.receiveShadow = true; o.renderOrder = 2; return o;
+  }
   function sheet(s0, x0, size, n, skirt = 0) {
     const d = size / n, W = n + 3, Y = new Float32Array(W * W), pos = [], nor = [], uv = [], col = [], groomed = [], wild = [];
-    for (let i = 0; i < W; i++) for (let j = 0; j < W; j++) Y[i * W + j] = top(s0 + (i - 1) * d, x0 + (j - 1) * d);
+    for (let i = 0; i < W; i++) for (let j = 0; j < W; j++) Y[i * W + j] = bed(s0 + (i - 1) * d, x0 + (j - 1) * d);
     const m = course.near(s0 + size / 2, x0 + size / 2, null, true), way = m ? m.t.dir[m.i] : 0, c = Math.cos(way), e = Math.sin(way), soft = new Float32Array((n + 1) ** 2); // the groomer's ridges run along the trail
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
       const s = s0 + i * d, x = x0 + j * d, k = (i + 1) * W + j + 1, a = (Y[k + 1] - Y[k - 1]) / 2 / d, b = (Y[k + W] - Y[k - W]) / 2 / d, l = Math.hypot(a, b, 1), f = soft[i * (n + 1) + j] = course.snow(s, x);
       pos.push(x, Y[k], s); nor.push(-a / l, 1 / l, -b / l); uv.push((x * c - s * e) / 2.4, (s * c + x * e) / 2.4);
-      const shade = 1 - (size > FINE ? .3 : .08) * course.woods(s, x) * Math.min(1, f * 2), v = (f > .3 ? .985 : 1 - .05 * noise(s * .33, x * .5)) * shade, lip = size > FINE ? 0 : Math.min(1, course.lump(s, x)); const t = glow ? glow(s, x) : WHITE; col.push(v * (.975 - .2 * lip) * t[0], v * (.988 - .11 * lip) * t[1], v * t[2]);
+      const shade = 1 - (size > FINE ? .3 : .08) * course.woods(s, x) * Math.min(1, f * 2), v = (f > .3 ? .985 : 1 - .05 * noise(s * .33, x * .5)) * shade, lip = size > FINE ? 0 : Math.min(1, course.lump(s, x)), rock = course.made ? rocky(course, s, x) : null; const t = glow ? glow(s, x) : WHITE; if (rock) col.push(...rock.map((r, i) => mix(v * [.975, .988, 1][i], r, rock.k) * t[i])); else col.push(v * (.975 - .2 * lip) * t[0], v * (.988 - .11 * lip) * t[1], v * t[2]);
     }
     // The skirt goes straight down from the edge, all the way round. The edge itself stays where the snow is, or there would be a dip to step in.
     const rim = []; if (skirt) { for (let j = n; j > 0; j--) rim.push(j); for (let i = 0; i < n; i++) rim.push(i * (n + 1)); for (let j = 0; j < n; j++) rim.push(n * (n + 1) + j); for (let i = n; i > 0; i--) rim.push(i * (n + 1) + n); }
@@ -49,10 +64,12 @@ export function makeRoam(course, dark) {
   }
   // The whole mountain in 48 metre steps, a little lower than it is so it never shows through, with its forests painted on.
   {
-    const D = 48, a = Math.ceil((course.length + PAD * 2) / D), b = Math.ceil((side + PAD) * 2 / D), pos = [], nor = [], col = [], q = [];
+    // Made-up ground has craters and cracks narrower than these steps, so the lowest snow nearby counts.
+    const low = course.made ? (s, x) => { let y = 1e9; for (const a of [-20, -10, 0, 10, 20]) for (const b of [-20, -10, 0, 10, 20]) y = Math.min(y, course.ground(s + a, x + b)); return y; } : course.ground;
+    const D = course.made ? 32 : 48, a = Math.ceil((course.length + PAD * 2) / D), b = Math.ceil((side + PAD) * 2 / D), pos = [], nor = [], col = [], q = [];
     for (let i = 0; i <= a; i++) for (let j = 0; j <= b; j++) {
       const s = i * D - PAD, x = j * D - side - PAD, k = [(course.ground(s, x + D) - course.ground(s, x - D)) / 2 / D, (course.ground(s + D, x) - course.ground(s - D, x)) / 2 / D], l = Math.hypot(...k, 1), w = clamp(course.woods(s, x) * 1.15) * .86, edge = Math.min(s, course.length - s, side - Math.abs(x)) + PAD;
-      pos.push(x, course.ground(s, x) - 5 - Math.max(0, 90 - edge) * 2, s); nor.push(-k[0] / l, 1 / l, -k[1] / l); const t = glow ? glow(s, x) : WHITE; col.push(mix(.97, .12, w) * t[0], mix(.98, .19, w) * t[1], mix(1, .24, w) * t[2]);
+      pos.push(x, low(s, x) - 5 - Math.max(0, 90 - edge) * 2, s); nor.push(-k[0] / l, 1 / l, -k[1] / l); const t = glow ? glow(s, x) : WHITE, rock = course.made ? rocky(course, s, x) : null; col.push(...[[.97, .12], [.98, .19], [1, .24]].map(([a, b], i) => mix(rock ? mix(a, rock[i], rock.k) : a, b, w) * t[i]));
       if (i && j) { const u = i * (b + 1) + j; q.push(u - b - 2, u - 1, u - b - 1, u - b - 1, u - 1, u); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(q);
@@ -63,32 +80,33 @@ export function makeRoam(course, dark) {
   function wood(s0, x0, size, every) {
     const list = [], a = Math.round(s0 / CELL), b = Math.round((x0 + side) / CELL), n = size / CELL;
     for (let i = 0; i < n; i += every) for (let j = 0; j < n; j += every) { const t = course.tree(a + i, b + j); if (t) list.push({ x: t.x, z: t.s, y: course.ground(t.s, t.x) - .3, k: t.k * (every > 1 ? 1.35 : 1), w: every > 1 ? 2.2 : 1, a: t.a, c: glow?.(t.s, t.x) }); }
-    const g = new THREE.Group(); makeFirs(list, g, every === 1); return add(g);
+    const g = new THREE.Group(); makeFirs(list, g, every === 1, false, RICH.leafless); return add(g);
   }
 
   /* lifts: towers and cables all stand from the start, chairs only near you */
-  const steel = M('#39424f'), pads = M('#f06a1f'), d = new THREE.Object3D(), TALL = 9.3, lines = course.lifts.filter(l => !l.carpet).map(l => {
-    const top = l.posts.map(([s, x]) => new THREE.Vector3(x, course.ground(s, x) + TALL, s));
-    // Where the hill bulges up between two towers, the crew builds them taller.
-    for (let i = 1; i < top.length; i++) for (let u = .1; u < 1; u += .1) { const x = mix(top[i - 1].x, top[i].x, u), z = mix(top[i - 1].z, top[i].z, u), low = course.ground(z, x) + 5.5 - mix(top[i - 1].y, top[i].y, u); if (low > 0) { top[i - 1].y += low; top[i].y += low; } }
-    const wide = new THREE.Vector3(Math.cos(l.way), 0, -Math.sin(l.way)); return { ...l, top, wide };
-  });
-  const posts = lines.flatMap(l => l.top.map(p => ({ p, l }))), many = (g, m, put) => { const x = new THREE.InstancedMesh(g, m, posts.length); posts.forEach((o, i) => { d.position.copy(o.p); d.rotation.set(0, o.l.way, 0); d.scale.set(1, 1, 1); put(o); d.updateMatrix(); x.setMatrixAt(i, d.matrix); }); x.castShadow = true; x.computeBoundingSphere(); add(x); };
-  many(new THREE.CylinderGeometry(.2, .26, 1, 10).translate(0, -.5, 0), steel, o => { d.scale.y = o.p.y - course.ground(o.p.z, o.p.x) + .5; });
-  many(new THREE.CylinderGeometry(.36, .36, 1.9, 10).translate(0, .95, 0), pads, o => { d.position.y = course.ground(o.p.z, o.p.x) - .1; });
-  many(new THREE.BoxGeometry(4.6, .24, .34), steel, () => {});
-  { const p = []; for (const l of lines) for (const k of [-2.1, 2.1]) for (let i = 1; i < l.top.length; i++) p.push(...l.top[i - 1].clone().addScaledVector(l.wide, k).toArray(), ...l.top[i].clone().addScaledVector(l.wide, k).toArray());
+  const steel = M('#39424f'), pads = M('#f06a1f'), d = new THREE.Object3D(), lines = course.lifts.filter(l => !l.carpet).map(l => liftLine(course, l));
+  const posts = lines.flatMap(l => l.pts.map((p, i) => ({ p, l, end: i === 0 || i === l.pts.length - 1 }))), many = (g, m, put, list = posts) => { const x = new THREE.InstancedMesh(g, m, list.length); list.forEach((o, i) => { d.position.set(...o.p); d.rotation.set(0, o.l.way, 0); d.scale.set(1, 1, 1); put(o); d.updateMatrix(); x.setMatrixAt(i, d.matrix); }); x.castShadow = true; x.computeBoundingSphere(); add(x); };
+  many(new THREE.CylinderGeometry(.2, .26, 1, 10).translate(0, -.5, 0), steel, o => { d.scale.y = o.p[1] - course.ground(o.p[2], o.p[0]) + .5; });
+  many(new THREE.CylinderGeometry(.36, .36, 1.9, 10).translate(0, .95, 0), pads, o => { d.position.y = course.ground(o.p[2], o.p[0]) - .1; });
+  many(new THREE.BoxGeometry(4.6, .24, .34), steel, o => { d.position.y += .16; });
+  // The big wheel the cable goes round at each end, under its housing.
+  { const ends = posts.filter(o => o.end); if (ends.length) { many(new THREE.CylinderGeometry(2.1, 2.1, .16, 40), steel, () => {}, ends); many(new THREE.CylinderGeometry(1.5, 1.75, .5, 6).translate(0, .5, 0), M('#eef3f6'), () => {}, ends); } }
+  { const p = []; for (const l of lines) { const round = [], n = 10; for (let i = 0; i < l.pts.length; i++) round.push(l.go(l.along[i] - 1e-6 * (i === l.pts.length - 1)).at); for (let i = 1; i <= n; i++) round.push(l.go(l.long + l.turn * i / n).at); for (let i = l.pts.length - 2; i >= 0; i--) round.push(l.go(l.long * 2 + l.turn - l.along[i]).at); for (let i = 1; i <= n; i++) round.push(l.go(l.long * 2 + l.turn + l.turn * i / n - 1e-6).at);
+    for (let i = 1; i < round.length; i++) p.push(...round[i - 1], ...round[i]); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#26303f' }))); }
-  const SEATS = 260, GAP = 17, chairs = [[new THREE.BoxGeometry(.07, 2, .07).translate(0, -1, 0), steel], [new THREE.BoxGeometry(1.7, .1, .5).translate(0, -2.05, 0), M('#1c2433')], [new THREE.BoxGeometry(1.7, .55, .08).translate(0, -1.75, -.26), M('#c8372a')]].map(([g, m]) => { const x = new THREE.InstancedMesh(g, m, SEATS); x.frustumCulled = false; return add(x); });
+  // Chairs, or cabins on a gondola. The one you ride up on is drawn by rideup.js, and the rest of its line keeps step with it.
+  const kinds = [false, true].filter(cabin => lines.some(l => l.cabin === cabin)).map(cabin => ({ cabin, n: 0, most: cabin ? 90 : 200, parts: partsOf(cabin, true).map(([g, color, glass]) => { const x = new THREE.InstancedMesh(g, M(color, glass ? { transparent: true, opacity: glass, depthWrite: false } : { side: THREE.DoubleSide }), cabin ? 90 : 200); x.frustumCulled = false; return add(x); }) }));
   function ride(clock) {
-    let n = 0; const { s, x } = here;
+    const { s, x } = here, R = 420, mine = course.view?.lift; for (const k of kinds) k.n = 0;
+    if (course.view) { course.view.lines = lines; course.view.phase = l => mine?.name === l.l ? mine.d : clock * l.speed; } // for the ears (liftsound.js)
     for (const l of lines) {
-      const c = Math.cos(l.way), e = Math.sin(l.way), u = (s - l.foot[0]) * c + (x - l.foot[1]) * e, off = Math.abs((x - l.foot[1]) * c - (s - l.foot[0]) * e), R = 420; if (off > R || u < -R || u > l.long + R) continue;
-      const m = Math.sqrt(R * R - off * off), step = l.long / (l.top.length - 1);
-      for (const up of [1, -1]) { const go = (clock * 2.4 * up % GAP + GAP) % GAP; for (let a = Math.max(0, Math.ceil((u - m) / GAP)) * GAP + go; a < Math.min(l.long, u + m) && n < SEATS; a += GAP) {
-        const i = Math.min(l.top.length - 2, a / step | 0); d.position.lerpVectors(l.top[i], l.top[i + 1], a / step - i).addScaledVector(l.wide, up * 2.1); d.rotation.set(0, l.way + (up > 0 ? 0 : Math.PI), 0); d.scale.set(1, 1, 1); d.updateMatrix(); for (const o of chairs) o.setMatrixAt(n, d.matrix); n++; } }
+      const o = l.l, c = Math.cos(o.way), e = Math.sin(o.way), u = (s - o.foot[0]) * c + (x - o.foot[1]) * e, off = Math.abs((x - o.foot[1]) * c - (s - o.foot[0]) * e); if (off > R || u < -R || u > l.long + R) continue;
+      const K = kinds.find(k => k.cabin === l.cabin), m = Math.sqrt(R * R - off * off), lo = u - m, hi = u + m, on = mine?.name === o ? mine.d : null, first = on ?? clock * l.speed, down = l.long * 2 + l.turn;
+      for (const [from, to] of [[Math.max(0, lo), hi >= l.long ? l.long + l.turn : hi], [down - Math.min(l.long, hi), lo <= 0 ? l.loop : down - lo]])
+        for (let i = Math.ceil((from - first) / l.gap); K.n < K.most; i++) { const at = first + i * l.gap; if (at >= to) break; if (on !== null && Math.abs(at - on) < 1) continue;
+          const g = l.go(at); d.position.set(...g.at); d.rotation.set(0, g.yaw, 0); d.scale.set(1, 1, 1); d.updateMatrix(); for (const q of K.parts) q.setMatrixAt(K.n, d.matrix); K.n++; }
     }
-    for (const o of chairs) { o.count = n; o.instanceMatrix.needsUpdate = true; }
+    for (const k of kinds) for (const q of k.parts) { q.count = k.n; q.instanceMatrix.needsUpdate = true; }
   }
 
   /* signs at the top of each trail, a hut at each end of a lift, and a lodge at the foot */
@@ -98,12 +116,14 @@ export function makeRoam(course, dark) {
     let z = H * (sub ? .44 : .6); do x.font = `700 ${z}px Saira, system-ui, sans-serif`; while (x.measureText(text).width > 470 && (z -= 4)); x.fillText(text, 256, H * (sub ? .38 : .53)); if (sub) { x.font = `600 ${H * .2}px system-ui, sans-serif`; x.fillText(sub, 256, H * .77); }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const b = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); b.rotation.y = Math.PI; b.sign = t; return b;
   };
+  // The hut at the top stands on the side where it is least in the way of anyone setting off.
+  const hutSide = l => { const p = l.pts.at(-1), room = k => { const s = p[2] + 2 * l.on[2] + 11 * k * l.wide[2], x = p[0] + 2 * l.on[0] + 11 * k * l.wide[0]; let least = 99; for (const o of course.spots) if (Math.hypot(o.s - s, o.x - x) < 50) for (let d = 0; d < 30; d += 3) least = Math.min(least, Math.hypot(o.s + d * Math.cos(o.base) - s, o.x + d * Math.sin(o.base) - x)); return least; }; return room(1) >= room(-1) ? 1 : -1; };
   const hut = (g, w, h, l, wall) => { box(w, h, l, wall, 0, h / 2 - .4, 0, g); box(w + 1, .5, l + 1, white, 0, h - .1, 0, g); };
   const props = [...course.trails.filter(t => t.title).map(t => ({ s: t.p[2][0], x: t.p[2][1], far: 170, make() {
     const g = new THREE.Group(), a = t.dir[2], off = t.r[2] + 1.2, s = this.s + Math.sin(a) * off, x = this.x - Math.cos(a) * off; g.position.set(x, course.ground(s, x), s); g.rotation.y = a;
     for (const k of [-.9, .9]) box(.09, 2.3, .09, wood_, k, 1.1, 0, g); box(2.3, 1.1, .08, wood_, 0, 1.9, 0, g); const b = board(t.title.toUpperCase(), t.kind === 'park' ? '#e07a12' : INK[t.level] || INK.blue, 2.2, 1, t.level === 'double' ? '◆◆ Experts only' : t.kind === 'glade' ? 'Through the trees' : t.level === 'black' ? '◆ Advanced' : ''); b.position.set(0, 1.9, -.07); g.add(b); return g; } })),
-  ...lines.flatMap(l => [0, 1].map(top => ({ s: (top ? l.top.at(-1) : l.top[0]).z, x: (top ? l.top.at(-1) : l.top[0]).x, far: 700, make() {
-    const g = new THREE.Group(), c = Math.cos(l.way), e = Math.sin(l.way), k = top ? 2 : -2, w = top ? 11 : 9, s = this.s + c * k - e * w, x = this.x + e * k + c * w;/* beside the lift, not where riders step off or ski in to the village */ g.position.set(x, course.ground(s, x), s); g.rotation.y = l.way; hut(g, 5.4, 4, 4.4, M(top ? '#8a2f22' : '#4d5b70')); const b = board(l.name.toUpperCase(), '#173a8f', 5, 1, top ? '' : 'Stop here to ride up'); b.position.set(0, 2.7, -2.25); g.add(b); const b2 = b.clone(); b2.rotation.y = 0; b2.position.z = 2.25; g.add(b2); return g; } })))];
+  ...lines.flatMap(l => [0, 1].map(top => ({ s: (top ? l.pts.at(-1) : l.pts[0])[2], x: (top ? l.pts.at(-1) : l.pts[0])[0], far: 700, make() {
+    const g = new THREE.Group(), c = Math.cos(l.way), e = Math.sin(l.way), k = top ? 2 : -2, w = top ? 11 * hutSide(l) : 9, s = this.s + c * k - e * w, x = this.x + e * k + c * w;/* beside the lift, not where riders step off or ski in to the village */ g.position.set(x, course.ground(s, x), s); g.rotation.y = l.way; hut(g, 5.4, 4, 4.4, M(top ? '#8a2f22' : '#4d5b70')); const b = board(l.name.toUpperCase(), '#173a8f', 5, 1, top ? '' : 'Stop here to ride up'); b.position.set(0, 2.7, -2.25); g.add(b); const b2 = b.clone(); b2.rotation.y = 0; b2.position.z = 2.25; g.add(b2); return g; } })))];
   const town = makeVillages(course.village, { ground: top, dark: !!dark }); all.add(town.group);
 
   /* Poles down both edges of every trail in its color, the ones near you. None where another trail crosses, so the way across stays open. */
@@ -117,7 +137,9 @@ export function makeRoam(course, dark) {
   // The lamps stand on the left, clear of the open snow. Every one of them glows from afar; the poles are only the ones near you.
   const lights = !dark ? [] : course.trails.filter(t => t.title).flatMap(t => { const out = []; for (let i = 0; i < t.p.length; i += EVERY) { const off = t.l[i] + 3.4, s = t.p[i][0] - Math.sin(t.dir[i]) * off, x = t.p[i][1] + Math.cos(t.dir[i]) * off, n = course.near(s, x); if (n && n.t !== t && n.edge < 1.5) continue; out.push({ s, x, way: t.dir[i], p: new THREE.Vector3(x, course.ground(s, x), s) }); } return out; });
   const lamps = lights.length ? add(floodlights(lights)) : null;
-  for (const f of course.rails) props.push({ s: f.s, x: f.x, far: 190, make: () => drawJib(f, course.height) });
+  for (const f of course.rails) props.push({ s: f.s, x: f.x, far: f.giant ? 520 + f.end : 190, make: () => drawJib(f, course.height) });
+  if (course.made) props.push(...peakProps(course));
+  for (const f of course.pipes) props.push({ s: f.s + f.end / 2, x: f.x, far: see + f.end / 2, make: () => tube(f) });
 
   /* ---------- what is there now ---------- */
   const fine = new Map(), mid = new Map(), trees = new Map(), few = new Map();
@@ -141,17 +163,20 @@ export function makeRoam(course, dark) {
       for (const [k, o] of mid) { const h = holes.get(k), was = o.holes || '', next = h ? [...h].sort().join() : ''; if (was !== next) { o.holes = next; o.m.geometry.fill(h); } } }
     // The one tree in nine is only for squares where the real ones are not standing.
     for (const [k, o] of few) o.m.visible = !trees.has(k);
-    for (const p of props) { const a = Math.hypot(p.s - here.s, p.x - here.x); if (a < p.far && !p.g) { p.g = add(p.make()); break; } if (a > p.far + 60 && p.g) { p.g.traverse(o => { o.geometry?.dispose(); if (o.sign) { o.sign.dispose(); o.material.dispose(); } }); p.g.removeFromParent(); p.g = null; } }
+    // What stands on the mountain comes nearest first: one at a time while you ride, more when you have just dropped in.
+    const wait = [];
+    for (const p of props) { const a = Math.hypot(p.s - here.s, p.x - here.x), far = course.made && p.far < 1e3 ? p.far * RICH.keen : p.far; if (a < far && !p.g) wait.push([p.far > 9e3 ? 0 : a, p]); if (a > far + 60 && p.g) { p.g.traverse(o => { o.geometry?.dispose(); if (o.sign) { o.sign.dispose(); o.material.dispose(); } }); p.g.removeFromParent(); p.g = null; } }
+    for (const [, p] of wait.sort((a, b) => a[0] - b[0]).slice(0, budget > 1 ? 50 : 1)) p.g = add(p.make());
     return made;
   }
   const move = () => { const p = course.here(); here = { s: p.s, x: p.x }; };
   // The height of the fine snow as it is drawn at a spot, triangle by triangle (prints.js).
   function drawn(s, x) {
-    const i = Math.floor((s + PAD) / FINE), j = Math.floor((x + side + PAD) / FINE), o = fine.get(i * 4096 + j); if (!o) return top(s, x);
+    const i = Math.floor((s + PAD) / FINE), j = Math.floor((x + side + PAD) / FINE), o = fine.get(i * 4096 + j); if (!o || inPipe(s, x)) return top(s, x);
     const n = 64, d = FINE / n, u = clamp(Math.floor((s - o.s0) / d), 0, n - 1), v = clamp(Math.floor((x - o.x0) / d), 0, n - 1), a = u * (n + 1) + v; return onSquare(o.m.geometry.attributes.position.array, a, a + n + 1, a + 1, a + n + 2, x, s);
   }
-  return { group: all, ground: top, drawn, see, tint: glow, night: dark ? 1 : 0, north: false, hall: false, lamp: () => null,
+  return { group: all, ground: top, drawn, floor: course.made ? (s, x) => rocky(course, s, x) : null, see: course.decor.far || see, tint: glow, night: dark ? 1 : 0, north: false, hall: false, lamp: () => null,
     build() { move(); town.update(here.s, here.x); refresh(200); stake(); },
-    update(s, dt) { move(); stake(); clock += dt; town.update(here.s, here.x, dt, 2); if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
+    update(s, dt) { move(); stake(); clock += dt; for (const p of props) if (p.g && p.tick) p.tick(clock, here); town.update(here.s, here.x, dt, 2); if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
     dispose() { town.dispose(); all.removeFromParent(); all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.sign?.dispose(); }); } };
 }

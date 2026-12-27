@@ -1,0 +1,187 @@
+/* Hanging out at the base: what you can do where you stand, doing it, and talking with the people there. No graphics in here. lounge.js has the
+   poses, smalltalk.js the people and what they say, basefolk.js where everyone is. You choose everything yourself: a button only shows up when there
+   is something in reach, and pushing the stick always gets you up again. */
+import {CHEER,DANCE,DANCES,FIVE,FOOD,LOUNGE,MUG,SIT,TOAST,WARM,WAVE} from './lounge.js';
+import {gestOf,secsOf} from './gestures.js';
+import {HOLDING,gapFor,meets} from './meet.js';
+import {LEVELS,LINES,REST,askThem,asksFor,makeChat} from './smalltalk.js';
+import * as WALLET from './wallet.js';
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), to=(v,k,by)=>v<k?Math.min(k,v+by):Math.max(k,v-by), wrap=a=>a-Math.round(a/(2*Math.PI))*2*Math.PI;
+// What your hands say with each kind of answer.
+const SPEAK={joke:'laughing',chill:'shrug',geek:'explaining',send:'yes',warm:'compliment'};
+// What you can pick from the Gestures card: [what the button says, which one].
+export const GESTURES=[['High five','high-five'],['High ten','both-hands'],['Fist bump','fist-bump'],['Handshake','handshake'],['Wave','wave'],['Big wave','big-wave'],['Come over','come-here'],['Look over there','over-there'],['Clap','clapping'],['Stomped it!','celebrate'],['Laugh','laughing'],['No idea','shrug'],['Yes','yes'],['No way','no'],['Bow','bow'],['Shy look','shy-look'],['Wink','wink'],['Arms crossed','arms-crossed'],['Freezing','shivering'],['Oh no','facepalm']];
+const REACH={sit:2.1,eat:1.9,warm:1.9,dance:1.6}, NEAR=2.7, LEAVE=4.2, COUNTER=4.6, LIFT=5, DOOR=3.6;
+// What people do back when you do something near them, a moment later.
+const BACK={bow:'bow','big-wave':'big-wave','come-here':'nod',clapping:'big-smile',celebrate:'clapping',laughing:'laughing',wink:'big-smile','shy-look':'shy-look','no':'shrug',yes:'nod',facepalm:'laughing',shivering:'blow-hands',shrug:'so-so'};
+const SWING=DANCES.indexOf('Swing dance');
+const FULL=100;
+export const DONE=[.42,.8,1.05]; // how brown a marshmallow is once it is warm, golden and burnt
+export const toastName=k=>k<DONE[0]?'pale':k<DONE[1]?'golden':k<DONE[2]?'very dark':'burnt';
+// What the stalls sell: [name, dollars, energy it gives back]. Hot chocolate is free, so nobody is ever stuck.
+export const FOODS={TACOS:['tacos',4,30],WAFFLES:['waffle',3,25],BURGERS:['burger',5,40],RAMEN:['ramen',5,35],PIZZA:['pizza',4,35]}, COCOA=['hot chocolate',0,8], MALLOW=4;
+// The friend who becomes your crew gives you this. It is not for sale.
+export const GIFT='gear:crew';
+
+/* `P` is the rider, `place()` gives {base,folk} (baseview.js) or null where there is nothing to do, `haul` puts the skis down, `mates()` lists friends
+   riding with you as [{s,x,gest,name}], `about()` says what is going on (see makeChat) and `lift()` opens the map. */
+export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),lift=null,shop=null,height=()=>P.y,size=()=>1.75,rand=Math.random}){
+  const ME={doing:'me',one:0,late:0}; // holds your seat, so nobody else takes it
+  let spot=null, seated=null, want=null, at=null, up=false, eased=false, still=0, crowd=null, move=0, next=null, bites=0, sipAt=-1, talk=null, came=0, clapped=-9, clock=0, facing=null, meal=null, date=null, meet=null;
+  const quiet=new Map(), waved=new Map(), gave=new Map();
+  const say=(msg,ttl=2)=>Object.assign(P,{msg,ttl}), here=()=>P.foot&&!P.tumble&&!P.seated&&!P.crawling&&!(P.seat>0)&&!P.hop?place():null;
+  const far=o=>Math.hypot(o.s-P.s,o.x-P.x), room=()=>place()?.folk;
+  const fire=()=>!!(spot&&P.hangK>.9&&/ fire /.test(spot.group||''));
+  const awake=p=>p.who&&!['in','glide','lift','door'].includes(p.doing);
+  const free=()=>{if(spot?.who===ME)spot.who=null;spot=null;seated=null;};
+  function take(o){free();spot=o;o.who=ME;seated=o.i;}
+  function stop(){part();want=null;at=null;up=false;free();Object.assign(P,LOUNGE);bites=0;sipAt=-1;next=null;meal=null;drop();close();}
+  function close(){if(talk)talk.p.with=false;talk=null;}
+  function stand(){if(P.hang&&!up){up=true;close();part();}else if(want){want=null;at=null;free();}}
+
+  /* ---------- what is in reach ---------- */
+  function near(){
+    const v=here(), list=[];if(!v||P.fix)return list;const {base,folk}=v;
+    if(P.item===TOAST&&P.itemIn>.9)list.push({label:P.itemK<.12?'Put it back':`Eat it, ${toastName(P.itemK)}`,run:eat});
+    else if(P.item&&P.itemIn>.9&&sipAt<0)list.push({label:P.item===MUG?'Take a sip':'Take a bite',run:()=>{sipAt=0;}});
+    const who=nearest(folk);
+    if(P.hang===DANCE&&!up&&!meet){const o=partner(folk,p=>!p.h&&far(p)<4);if(o)list.push({label:`Swing dance with ${o.who.name}`,run:()=>{move=SWING;join_(o,'swing');}});}
+    if(P.hang===DANCE&&!up){list.push({label:'Next move',run:()=>{part();move=(move+1)%DANCES.length;say(DANCES[move],1.3);}});}
+    if(who)list.push({label:'Talk to '+who.who.name,run:()=>open(who)});
+    if(P.hang){if(fire()&&!P.item)list.unshift({label:'Toast a marshmallow',run:()=>hold(TOAST)});return list;}
+    if(want)return list;
+    const seats=folk.spots.filter(o=>REACH[o.do]&&!o.y&&!(o.do==='eat'&&!o.h)&&(!o.who||o.who===ME)&&far(o)<REACH[o.do]).sort((a,b)=>far(a)-far(b)), kinds=new Set();
+    for(const o of seats){const kind=o.do==='eat'?'sit':o.do;if(kinds.has(kind))continue;kinds.add(kind);
+      list.push({label:kind==='dance'?'Dance':kind==='warm'?'Warm your hands':/ fire /.test(o.group)?'Sit by the fire':'Sit down',run:()=>{want={hang:kind==='dance'?DANCE:kind==='warm'?WARM:SIT,o};}});}
+    if(!P.item){const c=folk.spots.filter(o=>o.do==='serve'&&far(o)<COUNTER).sort((a,b)=>far(a)-far(b))[0];
+      if(c){const food=FOODS[base.pieces?.[+/(\d+)( \w)?$/.exec(c.group)?.[1]]?.food], hi=()=>{if(c.who)c.who.hi=.9;}, order=[{label:'Hot chocolate, free',run:()=>{meal=COCOA;hold(MUG);hi();say('Hot chocolate, on the house',1.8);}}];
+        if(food){const buy={label:`Get ${food[0]}, $${food[1]}`,run:()=>{if(!WALLET.spend(food[1],food[0]))return say(`That is $${food[1]}, and you have $${WALLET.cash()}. The hot chocolate is free`,2.6);meal=food;hold(FOOD);hi();say('Careful, it is hot',1.8);}};WALLET.cash()<food[1]?order.push(buy):order.unshift(buy);}
+        list.unshift(...order);}}
+    if(shop&&folk.spots.some(o=>o.do==='door'&&/ lodge /.test(o.group)&&far(o)<DOOR))list.unshift({label:'Go into the gear shop',run:shop});
+    if(lift&&folk.spots.some(o=>o.do==='lift'&&far(o)<LIFT))list.push({label:'Take the lift',run:lift});
+    return list;
+  }
+  function nearest(folk){let best=null, d=NEAR;for(const p of folk.folk){if(!awake(p)||(quiet.get(p.who.id)||0)>clock&&!asks(p).length)continue;const f=far(p)-(friends.level(p.who.id)>1?.5:0);if(f<d){d=f;best=p;}}return best;}
+
+  /* ---------- in your hand ---------- */
+  function hold(n){next=n;if(!P.item)P.itemK=0;bites=0;sipAt=-1;}
+  function eat(){
+    if(P.itemK<.12){next=0;return;}
+    const k=P.itemK, name=toastName(k), good=name==='golden';sipAt=0;bites=9;say(good?'Golden all the way round. Perfect.':name==='pale'?'Warm, but still pale':name==='burnt'?'Burnt! Crunchy, though':'A bit dark. Still good',2);
+    // People around the fire notice a good one.
+    const g=good&&spot&&room()?.folk.filter(p=>awake(p)&&p.spot?.group===spot.group&&p.doing!=='walk')||[];
+    if(g.length){const p=g.find(p=>friends.get(p.who.id))||g[0];p.hi=1;p.laugh=true;if(friends.get(p.who.id))friends.add(p.who,1);}
+  }
+
+  /* ---------- talking ---------- */
+  const mine=()=>P.item&&next===null&&P.itemIn>.5?P.item===TOAST?toastName(P.itemK)==='golden'?'marshmallow':'':(meal||COCOA)[0]:'';
+  // A place for two: round a fire, or on the dance floor.
+  const pair=(folk,what)=>{const by=new Map();for(const o of folk.spots)if(!o.y&&!o.who&&(what==='dance'?o.do==='dance':o.do==='sit'&&/ fire /.test(o.group||''))&&far(o)<90){if(!by.has(o.g))by.set(o.g,[]);by.get(o.g).push(o);}return [...by.values()].filter(g=>g.length>1).map(g=>g.sort((a,b)=>far(a)-far(b))).sort((a,b)=>far(a[0])-far(b[0]))[0];};
+  function asks(p){const folk=room();if(!folk)return [];const fresh=!((gave.get(p.who.id)??-99)>clock-REST);return asksFor(p.who,friends,{gift:fresh&&mine(),fire:!P.hang&&!!pair(folk,'sit'),floor:!P.hang&&!!pair(folk,'dance')});}
+  // The first time someone becomes your crew they have something for you.
+  function welcome(who,before){if(before<3&&friends.level(who.id)===3&&!WALLET.owns(GIFT)){WALLET.own(GIFT);return 'Hey, and this is for you. We all wear one. It is the crew beanie, and you are crew now.';}return '';}
+  const BEANIE='New in your wardrobe: Crew beanie';
+  function ask(what){
+    const p=talk.p, who=p.who, was=mine(), before=friends.level(who.id);talk.line=askThem(who,friends,what,was);talk.answers=[];talk.asks=null;talk.left=5;talk.heart=!!friends.get(who.id)?.heart;p.hi=1.2;talk.note='';
+    if(what==='gift'){gave.set(who.id,clock);meal=null;sipAt=-1;P.sip=0;next=0;p.look.mug=p.cup;}
+    const more=welcome(who,before);if(more){talk.line+='\n'+more;talk.note=BEANIE;}talk.level=friends.level(who.id);
+    if(what==='heart'&&talk.heart)talk.note=`${who.name} is your sweetheart now`;
+    if(what==='sit'||what==='dance'){const two=pair(room(),what)||[], [yours,seat]=two;drop();p.with=false;if(seat&&room().go(p,seat)){yours.who=ME;date={p,yours,g:seat.g,what,till:clock+90};p.left=Infinity;quiet.set(who.id,clock+REST);talk.left=2.5;}else{p.with=true;talk.line='They are all taken right now. Later?';}}
+  }
+  function open(p){
+    close();const rest=(quiet.get(p.who.id)||0)>clock, chat=makeChat(p.who,friends,{board:P.board,energy:WALLET.energy(),...about()},rand), o=rest?{line:'What do you feel like doing?',answers:[]}:chat.say();p.with=true;p.hi=friends.level(p.who.id)>1?1.2:0;
+    if(P.hang!==DANCE&&!P.hang)P.v=0;talk={p,chat,line:o.line,answers:o.answers,level:chat.level,left:Infinity,note:'',heart:!!friends.get(p.who.id)?.heart};
+    if(rest)turn_();
+  }
+  // Nobody takes the place next to them while they wait for you.
+  const drop=()=>{if(date?.yours.who===ME&&date.yours!==spot)date.yours.who=null;date=null;};
+  // They are done, so it is your turn to ask something.
+  function turn_(){talk.asks=asks(talk.p);talk.answers=talk.asks.map(a=>a[1]);talk.left=talk.answers.length?25:5;}
+  function answer(i){
+    if(!talk||!talk.answers[i])return false;if(talk.asks){ask(talk.asks[i][0]);return true;}const before=friends.level(talk.p.who.id), r=talk.chat.pick(i), o=talk.chat.say();if(!r)return false;gesture(SPEAK[r.kind]);
+    talk.level=friends.level(talk.p.who.id);talk.note=r.up?r.up===1?`You have met ${talk.p.who.name}`:r.up===2?`${talk.p.who.name} is your friend now`:`${talk.p.who.name} is part of your crew now`:r.plus>1?'They liked that':'';
+    if(r.plus>1)talk.p.laugh=r.kind==='joke';if(r.up>1)talk.p.hi=1.4;
+    talk.line=o?`${r.line}\n${o.line}`:`${r.line}\n${talk.chat.bye()}`;talk.answers=o?.answers||[];
+    if(!o){quiet.set(talk.p.who.id,clock+REST);turn_();if(talk.answers.length)talk.line=`${r.line}\nSo, what do you feel like doing now?`;}
+    const more=welcome(talk.p.who,before);if(more){talk.line=`${r.line}\n${more}`;talk.note=BEANIE;}
+    return true;
+  }
+  // One gesture from start to end. Nothing starts while another is going.
+  function gesture(id){if(P.gestT>0||!P.foot||meet&&meet.g!=='swing')return false;const g=id==='high-five'?FIVE:gestOf(id), folk=room();
+    if(meets(g)&&!mates().some(m=>far(m)<2.2)){const p=folk&&!P.hang&&!P.item&&!P.fix&&partner(folk,p=>!p.h&&far(p)<3.2);if(p)return join_(p,g);}
+    else if(folk&&BACK[id]){const p=partner(folk,p=>far(p)<4.5);if(p)setTimeout_(.7+rand()*.4,()=>{if(!(p.gestT>0)&&!p.meeting){p.gest=gestOf(BACK[id]);p.gestT=1e-3;}});}
+    if(g===FIVE){P.gest=FIVE;P.gestT=1e-3;return true;}P.gest=id==='wave'?WAVE:gestOf(id);P.gestT=P.gest?1e-3:0;return !!P.gest;}
+  /* Hands that meet. The other person comes up to the right distance and turns to you, you turn to them, and only then both of you start, so the hands
+     arrive together (meet.js, closeup.js). `g` is the gesture, or 'swing' to dance hand in hand for as long as you like. */
+  const partner=(folk,ok)=>folk.folk.filter(p=>awake(p)&&!p.staff&&!p.on&&!p.carry&&!p.swing&&ok(p)&&Math.abs((p.up||0))<.1).sort((a,b)=>(b===talk?.p)-(a===talk?.p)||far(a)-far(b))[0];
+  function join_(p,g){part();meet={p,g,left:4,on:false,home:[p.s,p.x]};p.meeting=true;p.gest=p.gestT=0;return true;}
+  function part(){if(!meet)return;const {p}=meet;p.meeting=p.swing=false;p.gest=p.gestT=0;p.v=0;meet=null;}
+  function meeting(dt,push){
+    const {p,g}=meet, swing=g==='swing', gap=(swing?HOLDING.gap*(size()+p.look.cm/100):gapFor(g,size(),p.look.cm/100)), face=(P.base||0)+P.turn, ds=p.s-P.s, dx=p.x-P.x, d=Math.hypot(ds,dx);
+    if(push>.5||P.tumble||P.fix||!P.foot||swing&&(P.hang!==DANCE||up)||!awake(p)||d>6)return part();
+    // In front of you, by the shorter way, or a bit to the side if a table or a wall is there.
+    if(meet.way===undefined){const w=d<.05?face:Math.atan2(dx,ds);meet.way=[0,.5,-.5,1,-1,1.6,-1.6].map(o=>w+o).find(w=>!room()?.way.inside(P.s+Math.cos(w)*gap,P.x+Math.sin(w)*gap,-.2))??w;}
+    const way=swing?face:meet.way, s=P.s+Math.cos(way)*gap, x=P.x+Math.sin(way)*gap, a=s-p.s, b=x-p.x, off=Math.hypot(a,b), home=Math.atan2(P.x-p.x,P.s-p.s);
+    if(!meet.on){if((meet.left-=dt)<0||room()?.way.inside(s,x,-.2)){const near=p;part();near.hi=1.2;return;}}
+    const go=Math.min(off,(off>.5?1.35:.25+2.2*off)*dt);if(off>1e-5){p.s+=a/off*go;p.x+=b/off*go;}p.v=dt?go/dt:0;if(p.v<.05)p.v=0;p.stride+=go;
+    p.way+=wrap((off>.7&&d>1.2?Math.atan2(b,a):home)-p.way)*(1-Math.exp(-9*dt));
+    const mine=wrap(Math.atan2(p.x-P.x,p.s-P.s)-face);
+    if(!meet.on&&off<.03&&Math.abs(wrap(home-p.way))<.12&&Math.abs(mine)<.15){meet.on=true;p.v=0;if(swing){p.swing=true;p.meeting=false;}else{P.gest=p.gest=g;P.gestT=p.gestT=1e-3;}}
+    else if(meet.on&&!swing){p.gestT=P.gestT;if(!(P.gestT>0)){const who=p.who, first=!((gave.get('hi'+who.id)??-99)>clock-REST);part();if(first){gave.set('hi'+who.id,clock);friends.add(who,1);}}}
+  }
+  function greet(){
+    if(meet||P.gestT>0||!P.foot)return;const m=mates().find(m=>far(m)<2.2), p=room()?.folk.filter(p=>awake(p)&&far(p)<9).sort((a,b)=>far(a)-far(b))[0], five=m||p&&far(p)<1.9&&friends.level(p.who.id)>1;
+    if(five&&!m&&!P.hang&&!P.item&&!P.fix&&!p.h&&!p.staff&&!p.on&&!(p.up>.1)){join_(p,FIVE);return;}P.gest=five?FIVE:P.hang===DANCE?CHEER:WAVE;P.gestT=1e-3;facing=five?m||p:null;if(p&&!m)setTimeout_(.35,()=>{p.hi=1.3;});
+  }
+  const later=[], setTimeout_=(t,run)=>later.push({t:clock+t,run});
+
+  /* ---------- every frame, right after the walk ---------- */
+  function step(dt){
+    if(!(dt>0))return;clock+=dt;for(let i=later.length;i--;)if(later[i].t<clock)later.splice(i,1)[0].run();
+    const v=here(), folk=v?.folk;
+    if(!v||at&&!P.hang&&!want){if(P.hang||P.item||want||talk||spot)stop();at=null;if(!v)return;}
+    if(P.hang&&!spot||spot&&!P.hang&&!want&&P.hangK)stop(); // put somewhere else meanwhile
+    if(up===false&&spot&&!P.hang&&!want)free();
+    // The crowd was set out again (another device step, or another hour): keep your seat.
+    if(crowd!==folk){crowd=folk;date=null;meet=null;close();if(spot){const o=folk.spots[seated];if(o&&Math.hypot(o.s-spot.s,o.x-spot.x)<.01){if(o.who&&o.who!==ME)folk.away(o.who);spot=o;o.who=ME;}}}
+    const push=Math.hypot(P.move||0,P.gas||0);if(push<.3)still+=dt;else if(push>.5&&still>.12&&(P.hang||want)){stand();still=0;}
+    if(want){
+      if(P.haul||P.fix){if(P.haul&&!P.fix)haul(P);at=null;}
+      else if(want.o.who&&want.o.who!==ME)want=null;
+      else{ // the last two steps to the seat
+        if(!at){take(want.o);at={s:P.s,x:P.x};}
+        const ds=spot.s-at.s, dx=spot.x-at.x, d=Math.hypot(ds,dx), go=Math.min(d,1.5*dt);if(d>1e-6){at.s+=ds/d*go;at.x+=dx/d*go;}
+        const way=d>.35?Math.atan2(dx,ds):spot.way, off=wrap(way-(P.base||0)-P.turn);P.turn+=off*(1-Math.exp(-7*dt));P.v=d>.05?1.2:0;P.stride+=d>.05?dt*5:0;
+        if(d<.03&&Math.abs(off)<.12){P.hang=want.hang;P.hangH=spot.h||0;P.hangT=Math.floor(P.hangT||0);P.hangA=move;want=null;up=false;came=clock+4+rand()*4;}
+      }
+    }
+    if(P.hang&&!want){
+      P.hangK=to(P.hangK,up?0:1,dt/(P.hang===SIT?.75:.5));P.v=0;P.turn+=wrap(spot.way-(P.base||0)-P.turn)*(1-Math.exp(-6*dt));
+      if(P.hang===DANCE){P.hangT+=dt/(v.base.beat||.5);P.hangA=to(P.hangA,move,dt*Math.max(3,Math.abs(move-P.hangA)>1.01?20:0));}
+      if(up&&!P.hangK){P.hang=0;up=false;at=null;free();}
+    }
+    if(at){P.s=at.s;P.x=at.x;P.y=height(at.s,at.x);P.yaw=P.turn;}
+    else if(!P.hang){const [s,x]=folk.way.free(P.s,P.x);if(s!==P.s||x!==P.x){P.s=s;P.x=x;P.y=height(s,x);}} // round the houses, tables and fires
+    // What you hold. It changes only while the hand is empty.
+    if(next!==null){P.itemIn=to(P.itemIn,0,dt*4);if(!P.itemIn){P.item=next;P.itemK=0;next=null;}}else if(P.item)P.itemIn=to(P.itemIn,1,dt*3);
+    if(sipAt>=0){sipAt+=dt;P.sip=clamp(Math.min(sipAt/.5,(1.7-sipAt)/.5));if(sipAt>1.7){P.sip=0;sipAt=-1;if(++bites>=(P.item===MUG?5:4)){const m=P.item===TOAST?MALLOW:(meal||COCOA)[2], had=WALLET.energy();meal=null;WALLET.eat(m);if(P.item!==TOAST||had<FULL)say(had>=FULL?P.item===MUG?'All gone. That was good':'That hit the spot':`Energy ${Math.round(WALLET.energy())} of ${FULL}`,1.8);next=0;}}}
+    if(P.item===TOAST&&next===null&&sipAt<0){if(fire()){const was=toastName(P.itemK);P.itemK=Math.min(1.3,P.itemK+dt/17);const now=toastName(P.itemK);if(now!==was)say(now==='golden'?'Turning golden':now==='burnt'?'It is on fire!':'Getting dark',1.4);}else if(!P.hang)next=0;}
+    if(P.gestT>0){P.gestT+=dt/secsOf(P.gest);if(P.gestT>=1){P.gestT=0;P.gest=0;}
+      if(P.gest===FIVE&&clock-clapped>2&&P.gestT>.3)for(const m of mates())if(m.gest===FIVE&&far(m)<2.4){clapped=clock;say(`High five, ${m.name}!`,1.6);break;}}
+    if(meet)meeting(dt,push);
+    // Friends wave when they see you, and come over when you sit down.
+    for(const p of folk.folk){if(!awake(p)||friends.level(p.who.id)<2)continue;const d=far(p);if(d<11&&!((waved.get(p.who.id)||-99)>clock-90)){waved.set(p.who.id,clock);p.hi=1.6;}}
+    if(came&&clock>came&&P.hang&&P.hang!==DANCE){came=0;
+      const seat=folk.spots.filter(o=>o.group===spot.group&&!o.who&&(o.do==='sit'||o.do==='warm'||o.do==='eat')).sort((a,b)=>far(a)-far(b))[0], p=seat&&folk.folk.filter(p=>awake(p)&&!p.staff&&!p.with&&p.spot?.group!==spot.group&&friends.level(p.who.id)>=2&&far(p)<60).sort((a,b)=>(friends.get(b.who.id).heart?1e6:0)+friends.get(b.who.id).p-(friends.get(a.who.id).heart?1e6:0)-friends.get(a.who.id).p)[0];
+      if(p&&folk.go(p,seat)){say(`${p.who.name} comes over to join you`,2);came=clock+25;}}
+    if(!P.hang)came=0;
+    // Someone you asked along waits for you there, and likes that you came.
+    if(date){const d=date;if(clock>d.till||!awake(d.p)){d.p.left=Math.min(d.p.left,3);drop();}else if(d.p.doing!=='walk'){d.p.left=Math.max(d.p.left,6);if(P.hang&&P.hangK>.9&&spot?.g===d.g){const was=friends.level(d.p.who.id);friends.add(d.p.who,2,{did:d.what});d.p.hi=1.4;d.p.laugh=true;d.p.left=60;drop();came=0;say(d.what==='dance'?`${d.p.who.name} is dancing with you`:`${d.p.who.name} is happy you came`,2);if(welcome(d.p.who,was))say(`${d.p.who.name} gives you a crew beanie. It is in your wardrobe`,3);}}}
+    if(!P.gestT)facing=null;const o=meet?.p||talk?.p||facing;if(o&&!P.hang&&!want&&push<.3){P.turn+=wrap(Math.atan2(o.x-P.x,o.s-P.s)-(P.base||0)-P.turn)*(1-Math.exp(-5*dt));P.yaw=P.turn;} // face whoever you talk to, or high five
+    if(talk){talk.left-=dt;if(far(talk.p)>LEAVE||talk.left<0||P.v>1.4)close();else talk.p.saying=talk.answers.length?1:0;}
+  }
+  return {step,stand,greet,gesture,place,answer,close,stop,offers:()=>talk?[]:near(),
+    get busy(){return !!(P.hang||want);}, lines:LINES, get on(){return !!here();}, get there(){return !!place();}, get dancing(){return P.hang===DANCE;}, get meeting(){return meet?.p||null;}, get five(){return mates().some(m=>far(m)<2.2);},
+    // What is on the card: who is talking, how well you know them, what they say and what you can answer.
+    get talk(){return talk&&{name:talk.p.who.name,level:talk.level,levelName:talk.heart?'Sweetheart':LEVELS[talk.level][1],heart:talk.heart,line:talk.line,answers:talk.answers,note:talk.note,cup:talk.p.cup};}};
+}

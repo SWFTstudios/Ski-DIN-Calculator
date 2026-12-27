@@ -2,6 +2,8 @@
    by the fire, dance, or stand around talking, and after a while they go and do something else. No graphics in here; people.js draws them.
    Where there is to go comes from village.js: its `spots` and `walls`, in metres along and across the hill. */
 import {dress} from './people.js';
+import {dice} from './smalltalk.js';
+import {secsOf} from './gestures.js';
 const line=o=>o?.do==='queue'||o?.do==='lift'; // people here stand one behind the other
 const any=(r,a,b)=>a+(b-a)*r(), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const STAY={stand:[25,80],eat:[35,90],sit:[40,110],warm:[30,100],dance:[40,150],queue:[5,11],lift:[3,6],rack:[4,8],door:[12,70]}, WISH={stand:3,eat:2.4,sit:2,warm:2.6,dance:4.5,queue:2.4,lift:1.8};
@@ -27,8 +29,9 @@ export function ways(walls){
   return {path,inside,free,clear};
 }
 /* ---------- everyone ---------- */
-export function makeFolk(base,{count,rand=Math.random}){
-  const spots=base.spots.map((o,i)=>({...o,i,who:null,do:o.do==='queue'&&/ lift /.test(o.group)?'lift':o.do})), way=ways(base.walls||[]), groups=new Map(), folk=[], staff=spots.filter(o=>STAFF.includes(o.do));
+/* `cast(i,staff)` says who the i-th person is (whoIs in smalltalk.js), so that you meet the same people again. Without it they are strangers. */
+export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
+  const spots=base.spots.map((o,i)=>({...o,i,who:null,do:o.do==='queue'&&/ lift /.test(o.group)?'lift':o.do})), way=ways(base.walls||[]), groups=new Map(), folk=[], staff=nobody?[]:spots.filter(o=>STAFF.includes(o.do));
   for(const o of spots){const g=(o.group??'one'+o.i)+' '+o.do;o.g=g;if(!groups.has(g))groups.set(g,[]);groups.get(g).push(o);}
   for(const g of groups.values())if(line(g[0]))g.sort((a,b)=>a.n-b.n);
   const public_=spots.filter(o=>!STAFF.includes(o.do)&&o.do!=='rack'&&o.do!=='door'), doors=spots.filter(o=>o.do==='door'), racks=spots.filter(o=>o.do==='rack');
@@ -57,10 +60,10 @@ export function makeFolk(base,{count,rand=Math.random}){
     if(rand()<.14&&doors.length){const d=doors[rand()*doors.length|0];if(!d.who&&go(p,d))return;}
     if(!go(p,choose(p)))p.left=any(rand,8,20);
   }
-  const person=()=>{const look=dress(rand);return {look,s:0,x:0,way:0,turn:0,v:0,pace:any(rand,1.05,1.55),stride:rand()*9,one:rand(),cup:['#f2f0ea','#c8372d','#2d5fa8','#39424f'][rand()*4|0],doing:'stand',left:0,h:0,mixed:1,late:rand()};};
-  for(const o of staff){const p=person();p.staff=true;p.spot=o;o.who=p;settle(p);p.way=p.turn;p.left=Infinity;if(o.do==='dj'){p.look.cans=true;p.look.helmet=null;}folk.push(p);}
+  const person=who=>{const look=dress(who?dice(who.seed):rand);return {look,who,with:false,hi:0,saying:0,s:0,x:0,way:0,turn:0,v:0,pace:any(rand,1.05,1.55),stride:rand()*9,one:rand(),cup:['#f2f0ea','#c8372d','#2d5fa8','#39424f'][rand()*4|0],doing:'stand',left:0,h:0,mixed:1,late:rand()};};
+  for(const [i,o] of staff.entries()){const p=person(cast?.(i,true));if(p.who&&o.do==='dj')p.who={...p.who,dj:true};p.staff=true;p.spot=o;o.who=p;settle(p);p.way=p.turn;p.left=Infinity;if(o.do==='dj'){p.look.cans=true;p.look.helmet=null;}folk.push(p);}
   // Start with a base that has been open for hours: groups already together, some people on their way.
-  for(let i=staff.length;i<count;i++){const p=person(), o=choose(p,rand()<.2&&kinds.has('eat')?'eat':undefined);if(!o)break;p.spot=o;o.who=p;p.fed=o.do==='eat';settle(p);p.way=p.turn;p.left*=rand();folk.push(p);
+  for(let i=staff.length;i<count&&!nobody;i++){const p=person(cast?.(i-staff.length,false)), o=choose(p,rand()<.2&&kinds.has('eat')?'eat':undefined);if(!o)break;p.spot=o;o.who=p;p.fed=o.do==='eat';settle(p);p.way=p.turn;p.left*=rand();folk.push(p);
     if(rand()<.1){const from=public_[rand()*public_.length|0], [s,x]=way.free(from.s+any(rand,-4,4),from.x+any(rand,-4,4));p.s=s;p.x=x;if(!go(p,o))settle(p);}}
   let talkAt=0;
   /* `me` is where the player is, or null. `hidden(s,x)` says if a place is out of the picture. */
@@ -72,6 +75,15 @@ export function makeFolk(base,{count,rand=Math.random}){
         if((p.left-=dt)>0)continue;const rack=racks.filter(o=>!o.who);
         if(rand()<.6&&rack.length){const r=rack[rand()*rack.length|0], s=r.s-any(rand,60,90), x=r.x*.4+any(rand,-6,6);if(hidden(s,x)&&!way.inside(s,x,2)&&(!me||Math.hypot(me.s-s,me.x-x)>25)){leave(p);p.s=s;p.x=x;p.up=0;p.spot=r;r.who=p;p.path=way.path([s,x],[r.s,r.x])||[[r.s,r.x]];p.doing='glide';p.v=7;p.on=true;p.look.mug=null;p.look.up=false;continue;}}
         p.doing='stand';if(!go(p,choose(p))){p.doing='in';p.left=4;}continue;
+      }
+      if(p.hi>0)p.hi=Math.max(0,p.hi-dt);
+      // Something they do with their hands (closeup.js draws it). While they shake yours, hangout.js moves them.
+      if(p.gestT>0&&!p.meeting){p.gestT+=dt/secsOf(p.gest);if(p.gestT>=1)p.gest=p.gestT=0;}
+      if(p.meeting||p.swing){p.see=me?Math.max(-1.1,Math.min(1.1,wrap(Math.atan2(me.x-p.x,me.s-p.s)-p.way))):null;p.talk=p.hear=p.laugh=false;continue;}
+      // Talking with you: they stop what they were about to do and turn to you, or just look over from their seat.
+      if(p.with&&me){
+        const to=Math.atan2(me.x-p.x,me.s-p.s), seat=p.h&&p.doing!=='walk'||p.doing==='serve'||p.doing==='dj';p.v=0;if(!seat)p.way+=wrap(to-p.way)*(1-Math.exp(-6*dt));
+        p.see=Math.max(-1.1,Math.min(1.1,wrap(to-p.way)));p.talk=!!p.saying;p.hear=!p.saying;continue;
       }
       const moving=p.doing==='walk'||p.doing==='glide';
       if(moving){
@@ -90,8 +102,10 @@ export function makeFolk(base,{count,rand=Math.random}){
         else if((p.left-=dt)<0){if(p.doing==='door'){leave(p);p.spot=null;p.doing='in';p.left=stay({do:'door'});continue;}next(p);}
       }
       // People look up when you ride or walk by.
-      const near=me&&Math.hypot(me.s-p.s,me.x-p.x)<9?wrap(Math.atan2(me.x-p.x,me.s-p.s)-p.way):null;p.see=near!==null&&Math.abs(near)<1.7&&p.one<.75?near:null;
+      const near=me&&Math.hypot(me.s-p.s,me.x-p.x)<9?wrap(Math.atan2(me.x-p.x,me.s-p.s)-p.way):null;p.see=near!==null&&Math.abs(near)<1.7&&(p.one<.75||p.hi>0)?near:null;
     }
   }
-  return {folk,step,spots,way,groups};
+  // Someone gives up their place to you.
+  const away=p=>{leave(p);if(!go(p,choose(p))){p.spot=null;p.path=null;p.doing='in';p.left=5;}};
+  return {folk,step,spots,way,groups,go,away};
 }

@@ -8,13 +8,19 @@
      fell(...)   going down                              ground(...) anything else: bring your own hill, start and script
    A move has an `id` for its link (library.html#id), a `name`, a `group` from GROUPS, a `sport` ('ski' or 'board') and a `note` that says what
    to look for. `says` is what the game must call it: test/library.test.mjs rides every move and fails if the game says something else. */
+import {MOODS} from './feelings.js';
+import {ACTS,FIRST,STEPS,gestOf,secsOf} from './gestures.js';
+import {CHEER,DANCE,DANCES,FIVE,WAVE} from './lounge.js';
+import {HOLDING,gapFor} from './meet.js';
 import {spawn,advance,pop,loadPad,release,haul,bindings,sit,crawl,hop} from './freeride.js';
 import {fall} from './moves.js';
 import {track} from './replay.js';
 import {plainSlope,makeCourse} from './course.js';
+import {RISE,TREAD} from './city.js';
 import {grabIds,grabInfo,dial} from './rider.js';
 
-export const GROUPS=[['rails','Rails and boxes'],['takeoffs','Takeoffs'],['air','Spins and flips'],['grabs','Grabs'],['landings','Landings and falls'],['turns','Turns, stops and presses'],['foot','On foot'],['carry','Carrying gear']];
+export const GROUPS=[['rails','Rails and boxes'],['takeoffs','Takeoffs'],['air','Spins and flips'],['grabs','Grabs'],['landings','Landings and falls'],['turns','Turns, stops and presses'],['foot','On foot'],['carry','Carrying gear'],
+  ['faces','Faces and moods'],['hello','Waving and greeting'],['talk','Talking'],['shy','A crush'],['moods','Moods in the whole body'],['dance','Dancing'],['together','Two people']];
 const STEP=1/120, pi=Math.PI, rad=pi/180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
 /* ---------- hills ---------- */
@@ -30,6 +36,14 @@ const RAILS={
 };
 const railHill=kind=>keep('r'+kind,()=>plainSlope(9,[{kind:'rail',name:'Rail',s:100,x:0,...RAILS[kind]}]));
 
+// Something to get over on foot: a handrail along the hill, or a wall wide enough to stand on. You come at it from the side.
+const barHill=(h,w)=>keep(`b${h},${w}`,()=>plainSlope(0,[{kind:'rail',name:w>1?'Wall':'Handrail',s:59.4,x:0,w,h,bare:true,street:true,colour:w>1?'#7d868f':'#e2492f',parts:[['down',9]],...(w>1?{box:true,solid:true,ledge:true}:{})}]));
+// A flight of twelve steps, the size of the ones in the city, with level ground above and below.
+const STAIRS={s:62,n:12};
+const stairHill=()=>keep('stairs',()=>{
+  const c=plainSlope(0), end=STAIRS.s+STAIRS.n*TREAD, y=c.height(STAIRS.s,0), fall=RISE/TREAD, on=s=>s>STAIRS.s&&s<end;
+  return {...c,height:s=>y-fall*clamp(s-STAIRS.s,0,end-STAIRS.s),pitch:s=>on(s)?-fall:0,room:(s,x)=>x,city:{sunk:s=>on(s)?.2*Math.min(1,(s-STAIRS.s)/.25,(end-s)/.25):0,flights:[{...STAIRS,y}],stairsFrom:-1e9,tread:TREAD,rise:RISE}};
+});
 // Backcountry: a jump that lands in untouched snow, and a steep strip between two low rocks, a body and a half wide in the middle.
 const softLanding=()=>keep('soft',()=>({...plainSlope(12,[{...MID}]),snow:s=>clamp((s-124)/3,0,1)}));
 const chute=()=>keep('chute',()=>makeCourse({grade:[[-60,36],[400,36]],length:400,width:[[0,40],[400,40]],powder:[[-60,400,-20,20,.8]],
@@ -80,7 +94,7 @@ const hit=(group,sport,name,note,{size='big',v=size==='mid'?12:15,lead=.9,tail=.
       if(p.popNow&&p.held){release(p,c);mem.let=true;}
     }else if(p.surface==='air'){
       mem.flew=true;p.move=p.gas=0;
-      if(turn){const done=Math.abs(p.yaw-p.startYaw), need=Math.abs(turn)*rad;if(done+Math.abs(p.spin)*.16<need-.45)p.move=Math.sign(turn);}
+      if(turn){const done=Math.abs(p.yaw-p.startYaw), need=Math.abs(turn)*rad;if(done+Math.abs(p.spin)*.16<need-.45)p.move=Math.sign(turn)*(p.airTime<.12?1:clamp((need-done)/Math.max(.3,p.left-.55)/8.5,.45,1));} // only as fast as the flight asks for, so it comes round as the snow does
       air?.(p,p.airTime,mem);
       if(grab!==undefined){const on=p.airTime>.22&&p.left>.42;if(on)loadPad(p,far*Math.sin(grab*pi/4),far*Math.cos(grab*pi/4),c,!!second);else if(p.held)release(p,c);}
     }else{p.move=p.gas=0;if(p.held)release(p,c);mem.landed??=t;}
@@ -106,6 +120,9 @@ const steel=(sport,name,note,{kind='rail',v=8.5,side=0,on=0,swaps=[],out,slide,r
   from:(p,t,mem,c)=>p.s>100+c.rails[0].on-p.v*.75,to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
 const boots=(group,sport,name,note,{deg=4,soft=0,secs=3,lead=1,act,start,...more})=>make(group,sport,name,note,{hill:()=>slope(deg,soft),
   start:()=>({foot:true,surface:'foot',v:0,kit:{s:60,x:0,turn:0,heading:0},...start}),act:(p,c,t,mem)=>act?.(p,t-lead,c,mem),from:(p,t)=>t>lead,to:(p,t)=>t>=secs,...more});
+// On the stairs, down or up. At a handrail or a wall, `away` metres from it.
+const SIDE=pi/2, stairs=(group,sport,name,note,up,{start,...more})=>boots(group,sport,name,note,{hill:stairHill,view:up?2.2:.95,lead:.9,start:{s:up?STAIRS.s+STAIRS.n*TREAD+(more.fast?4:2):STAIRS.s-(more.fast?4:2),...(up?{turn:pi,yaw:pi,view:pi}:{}),...start},act:p=>{p.gas=1;p.run=!!more.fast;},...more});
+const over=(group,sport,name,note,{h=.9,w=.07,away=2.2,fast,start,...more})=>boots(group,sport,name,note,{hill:()=>barHill(h,w),view:2.3,lead:.3,start:{s:64,x:-away-w/2,turn:SIDE,yaw:SIDE,view:SIDE,...start},act:p=>{p.gas=1;p.run=!!fast;},...more});
 const once=(mem,k,go)=>{if(!mem[k]){mem[k]=true;go();}};
 // Down in the snow. `hard` is how hard the ground was met, m/s, and `side` which way over. Lasts until the rider is up again.
 const fell=(sport,name,note,{deg=10,v=10,hard=4,side=1,turn=0,yaw=turn,lead=.5,how,most=14,...more})=>make('landings',sport,name,note,{hill:()=>slope(deg),start:()=>({v,turn,yaw}),
@@ -114,12 +131,33 @@ const fell=(sport,name,note,{deg=10,v=10,hard=4,side=1,turn=0,yaw=turn,lead=.5,h
 
 /* ---------- the moves ---------- */
 const SKI='ski', BOARD='board', both=f=>[SKI,BOARD].flatMap(f);
+/* People: standing in boots, nothing in the way of the face. `who` is one of the six in library.js; the first three wear ski boots and the others snowboard boots. */
+const person=(group,who,id,name,note,{start,...more})=>({...boots(group,who%6<3?SKI:BOARD,name,note,{deg:0,lead:.5,start:{base:0,sway:who*1.7,...start},...more}),id,who:who%6});
+const gesture=g=>({secs:secsOf(g)+.35,act:(p,t)=>{const at=(t-.12)/secsOf(g);p.gest=at>0&&at<1?g:0;p.gestT=p.gest?at:0;}});
+const dancing=(i,secs=4)=>({secs,start:{hang:DANCE,hangK:1,hangA:i},act:(p,t)=>{p.hangT=Math.max(0,t)*2;}}); // 120 beats a minute, and eight of them come round again
+const TALL=[1.78,1.78,1.66,1.78,1.7,1.68]; // the six people in library.js, in metres
+const duo=(id,name,note,one,two,{gap,who,wait=0,dance,side})=>{
+  const num=g=>typeof g==='number'?g:gestOf(g), all=dance?4:Math.max(secsOf(num(one)),wait+secsOf(num(two)))+.35, part=(g,i)=>{const o=dance?dancing(g):gesture(num(g)), [a,b]=who.map(w=>TALL[w]), d=(i?1:-1)*(gap??(dance?HOLDING.gap*(a+b):gapFor(num(one),a,b)))/2;
+    return person('together',who[i],id+(i?'+':''),name,note,{...o,secs:all,act:(p,t)=>o.act(p,t-(i?wait:0)),start:{...o.start,s:60+(side?0:d),x:side?d:0,kit:null,...(i&&!side?{turn:pi,yaw:pi,view:pi}:{})}});};
+  return {...part(one,0),view:side?.35:pi/2,mate:part(two,1)};
+};
 const weave=(wide,every)=>(p,t)=>{p.move=wide*Math.sin(t*2*pi/every);p.gas=0;};
 const aim=(p,a,k=1)=>{p.move=k*Math.sin(a*rad);p.gas=k*Math.cos(a*rad);};
 // Rolls the stick round the edge from one side to another just before the lip. This is what picks a cork, a misty or a flatspin.
 const rollStick=(from,to)=>({wind:(p,left)=>{if(left<.45)aim(p,from+(to-from)*clamp((.2-left)/.16,0,1));},air:(p,t)=>{if(p.left>.5&&t<.6)aim(p,to);}});
 const flip=way=>({wind:(p,left)=>{if(left<.45)p.gas=way;},air:p=>{p.gas=Math.abs(p.pitch)<3?way:0;}});
 const tap=way=>p=>Math.abs(p.yaw-p.startYaw)<2.2?way:0;
+
+/* Real riders doing each grab: a video, where in it the grab comes, and who made it. The poses in rider.js were checked against these. */
+const ALL=['rYpWluhUHMs','All Ski Grabs, by Pete'], TEN=['CA5bURVJ5zk','10 Snowboard Grabs, by SnowboardProCamp'], OLD=['IV4RNV8JbWw','Nelson Carmichael explains old-school tricks, by J skis'];
+const REAL={
+  'grab-eagle':[ALL,187],'grab-daffy':[OLD,31],'grab-seaman':[['yw_Uoa4ksO8','How To Screamin’ & Grab Variations, by Ski Addiction'],12],'grab-genie':[['yw_Uoa4ksO8','How To Screamin’ & Grab Variations, by Ski Addiction'],98],
+  'grab-safety':[ALL,13],'grab-liukang':[ALL,57],'grab-mute':[ALL,21],'grab-octo':[['0zoWPZ3fBlM','How To Tony & Octo, by Ski Addiction'],88],'grab-japan':[ALL,18],'grab-critical':[ALL,37],'grab-nose':[ALL,28],'grab-truck':[ALL,207],
+  'grab-tail':[ALL,97],'grab-dubtail':[ALL,236],'grab-blunt':[ALL,110],'grab-dubblunt':[ALL,241],'grab-cuban':[ALL,125],'grab-stale':[ALL,121],
+  'b-grab-shifty':[['6yVkW1v6ewg','How To Shifty On A Snowboard, by Snowboard Addiction'],5],'b-grab-nose':[TEN,76],'b-grab-rocket':[TEN,92],'b-grab-crail':[['rB9lOfv0oPQ','How to Grab Backside Crail, by Snowboarder Magazine'],7],'b-grab-indy':[TEN,32],
+  'b-grab-truck':[['3HneYxmwD4Y','Truck driver in slow motion, by RippersUK'],48],'b-grab-stale':[TEN,134],'b-grab-tail':[TEN,20],'b-grab-method':[TEN,121],'b-grab-melon':[TEN,106],'b-grab-mute':[TEN,45]
+};
+export const realOf=id=>{const r=REAL[id.replace('-tweaked','')];return r?{url:`https://www.youtube.com/watch?v=${r[0][0]}&t=${r[1]}s`,by:r[0][1]}:null;};
 
 export const MOVES=[
   /* rails */
@@ -227,18 +265,52 @@ export const MOVES=[
   boots('foot',SKI,'Wading through deep snow','Each boot comes right out of its hole before it goes forward.',{key:'wade',soft:1,secs:3.6,act:p=>{p.gas=1;}}),
   boots('foot',SKI,'Crawling','Hands and knees.',{key:'crawl',secs:4.6,act:(p,t,c,mem)=>{if(t>.2)once(mem,'down',()=>crawl(p));p.gas=t>.9?1:0;}}),
   boots('foot',SKI,'Sitting down and getting up','A squat, a hand on the snow, and down.',{key:'sit',secs:4.4,act:(p,t,c,mem)=>{if(t>.2)once(mem,'down',()=>sit(p));if(t>2.6)once(mem,'up',()=>sit(p));}}),
+  stairs('foot',SKI,'Down the stairs','The ball of the boot finds the middle of every step.',false,{key:'stairs-down',secs:4}),
+  stairs('foot',SKI,'Up the stairs','The whole boot goes on the step, and you lean into it.',true,{key:'stairs-up',secs:4}),
+  stairs('foot',SKI,'Running down the stairs','Two steps at a time, arms out for balance.',false,{key:'stairs-down-run',fast:true,secs:2.4}),
+  stairs('foot',SKI,'Running up the stairs','Two steps at a time, knees high.',true,{key:'stairs-up-run',fast:true,secs:2.6}),
+  over('foot',SKI,'Vault','One hand on the rail, the first leg over, the other folded through behind it.',{key:'vault',says:/Vault/,fast:true,away:4.4,secs:2}),
+  over('foot',SKI,'Climbing over a rail','Hands on it, one leg over, then the other.',{key:'climb-over',says:/Over the rail/,away:1.4,secs:3.4}),
+  over('foot',SKI,'Climbing up a wall','Jump, press until the hips are over the edge, a foot up, and stand.',{key:'climb-up',says:/Climb up/,view:3.1,h:1.2,w:5,away:1.6,secs:3.2}),
+  over('foot',SKI,'Dropping off a wall','Both boots reach for the ground and the legs fold to take it.',{key:'wall-drop',h:1.2,w:5,away:-4,secs:2.2,act:(p,t,c,mem)=>{once(mem,'up',()=>{p.y=1.2;});p.gas=1;}}),
+  boots('foot',SKI,'Running leap','Off one foot, legs apart, and back into the run.',{key:'leap',deg:0,lead:.9,secs:1.8,act:(p,t,c,mem)=>{p.gas=1;p.run=true;if(t>.35)once(mem,'up',()=>hop(p));}}),
   boots('foot',BOARD,'Walking','Soft boots.',{key:'walk',secs:3.2,act:p=>{p.gas=1;}}),
   boots('foot',BOARD,'Running','Longer steps, arms working.',{key:'run',secs:2.4,act:p=>{p.gas=1;p.run=true;}}),
 
   /* carrying */
   boots('carry',SKI,'Skis on the shoulder','One hand on the front of the skis, poles in the other.',{key:'carry-walk',start:{haul:true},secs:3.2,act:p=>{p.gas=1;}}),
   boots('carry',SKI,'Running with skis','Skis held down on the shoulder.',{key:'carry-run',start:{haul:true},secs:2.4,act:p=>{p.gas=1;p.run=true;}}),
+  stairs('carry',SKI,'Down the stairs with skis','The hand holds the skis still while the legs work.',false,{key:'carry-stairs',start:{haul:true},secs:4}),
+  over('carry',SKI,'Vault with skis','The free hand does it all.',{key:'carry-vault',says:/Vault/,fast:true,away:4.4,start:{haul:true},secs:2.2}),
   boots('carry',SKI,'Picking up the skis','Bend, lift, and up on the shoulder.',{key:'pick-up',secs:2,act:(p,t,c,mem)=>{if(t>.3)once(mem,'lift',()=>haul(p));}}),
   boots('carry',SKI,'Clicking in','Toe down into the binding, then the heel stamped home.',{key:'click-in',secs:2.6,act:(p,t,c,mem)=>{if(t>.3)once(mem,'in',()=>bindings(p));}}),
   boots('carry',BOARD,'Board under the arm','Base to the ribs, hand under the edge.',{key:'carry-walk',start:{haul:true},secs:3.2,act:p=>{p.gas=1;}}),
   boots('carry',BOARD,'Running with a board','The free arm does the work.',{key:'carry-run',start:{haul:true},secs:2.4,act:p=>{p.gas=1;p.run=true;}}),
+  over('carry',BOARD,'Vault with a board','Board under one arm, over on the other hand.',{key:'carry-vault',says:/Vault/,fast:true,away:4.4,start:{haul:true},secs:2.2}),
   boots('carry',BOARD,'Picking up the board','Bend, lift, and under the arm.',{key:'pick-up',secs:2,act:(p,t,c,mem)=>{if(t>.3)once(mem,'lift',()=>haul(p));}}),
-  boots('carry',BOARD,'Strapping in','Sitting down, front foot, then back foot.',{key:'strap-in',secs:3.4,act:(p,t,c,mem)=>{if(t>.3)once(mem,'in',()=>bindings(p));}})
+  boots('carry',BOARD,'Strapping in','Sitting down, front foot, then back foot.',{key:'strap-in',secs:3.4,act:(p,t,c,mem)=>{if(t>.3)once(mem,'in',()=>bindings(p));}}),
+  // People. Faces come from feelings.js, gestures and dances from gestures.js: a new one there shows up here by itself.
+  ...MOODS.map((m,i)=>person('faces',i,'mood-'+m.id,m.name,m.note,{secs:m.yawn||m.sigh?6:m.wink||m.shy?5:4,act:p=>{p.mood=i;}})),
+  person('hello',1,'wave','Wave','A hand up and side to side.',gesture(WAVE)),person('hello',4,'high-five','High five','One hand up to meet theirs.',gesture(FIVE)),person('hello',2,'cheer','Cheer','Both arms up.',gesture(CHEER)),
+  ...ACTS.map((a,i)=>person(a.group,i+2,a.id,a.name,a.note,gesture(i+FIRST))),
+  ...DANCES.map((name,i)=>person('dance',i+1,'dance-'+word(name),name,STEPS[i-4]?.note||['Side to side, easy.','Both hands in the air.','Arms out, like on a rail.','One fist on every beat.'][i],dancing(i))),
+  // Two at a time. They stand `gap` metres apart, face to face, or side by side.
+  duo('two-high-five','High five','Palms meet in the middle.',FIVE,FIVE,{who:[0,5]}),
+  duo('two-high-ten','High ten','Both hands, both of you.','both-hands','both-hands',{who:[1,4]}),
+  duo('two-fist-bump','Fist bump','Knuckles, and done.','fist-bump','fist-bump',{who:[2,3]}),
+  duo('two-handshake','Handshake','Nice to meet you.','handshake','handshake',{who:[4,0]}),
+  duo('two-chat','A chat','One talks, the other nods along.','explaining','listening',{gap:1.25,who:[5,1]}),
+  duo('two-story','The big story','And they can’t believe it.','big-story','mind-blown',{gap:1.35,who:[0,4],wait:3}),
+  duo('two-joke','A good joke','One tells it, both lose it.','so-so','laughing',{gap:1.2,who:[3,2],wait:.8}),
+  duo('two-secret','A secret','Leaning in close.','secret','listening',{gap:.95,who:[4,5]}),
+  duo('two-shy','A shy hello','A little wave, and eyes down.','big-smile','shy-look',{gap:1.35,who:[1,5]}),
+  duo('two-compliment','A compliment','You were great out there.','compliment','look-away',{gap:1.25,who:[5,0],wait:.6}),
+  duo('two-argument','An argument','One has a lot of points. The other isn’t having it.','arguing','arms-crossed',{gap:1.25,who:[2,4]}),
+  duo('two-bow','A bow and applause','Best run of the day.','bow','clapping',{gap:1.6,who:[3,1],wait:.3}),
+  duo('two-twist','Twisting together','Face to face on the snow.',4,4,{gap:1.35,who:[4,2],dance:true}),
+  duo('two-dance-off','Dance-off','Robot against running man.',5,6,{gap:1.5,who:[0,3],dance:true}),
+  duo('two-swing','Swing dance','Holding hands, rocking back and stepping in.',DANCES.length-1,DANCES.length-1,{who:[3,2],dance:true}),
+  duo('two-side','Dancing side by side','The same steps on the same beat.',13,13,{gap:1.05,who:[5,1],dance:true,side:true})
 ];
 function butter(way){return (p,t,c,mem)=>{
   if(t>.1)once(mem,'low',()=>loadPad(p,0,0,c));

@@ -7,5 +7,12 @@
   "bigbear": {"look": "evening", "colors": {"sky": ["#2c6fb8", "#ffcf96"], "haze": "#f6dcc0", "light": "#fff1da", "shade": "#8c9bd6", "sun": [-60, 30], "tree": ["#61754f", "#25382f"]}},
   "buttermilk": {"look": "morning"},
   "tremblant": {"look": "dusk", "cut": 1.5, "tall": 2.3, "low": 18, "near": 0.72, "turn": -12, "colors": {"sky": ["#2f5fa8", "#ffd0cf"], "haze": "#e6cfe0", "light": "#ffeef0", "shade": "#8f9fd8", "tree": ["#6b6f63", "#2c3340"], "sun": [-65, 28]}},
-  "ruka": {"look": "night", "treeline": 470, "cut": 0.7, "tall": 2.2, "near": 0.72, "low": 18, "dense": 130}
+  "ruka": {"look": "night", "treeline": 470, "cut": 0.7, "tall": 2.2, "near": 0.72, "low": 18, "dense": 130},
+  "mall": {"look": "morning", "cut": 1.5, "colors": {"sky": ["#7fa6f5", "#ffd9e8"], "haze": "#ffd9e8", "light": "#fffdf8", "shade": "#c4b8ea", "rock": "#b7bdd0", "tree": ["#35c977", "#0f8a4c"]}, "tilt": 40, "face": 0, "photo": true, "size": [760, 1640]},
+  "toys": {"look": "morning", "cut": 1.5, "colors": {"sky": ["#59b4f5", "#ffe3c6"], "haze": "#ffe3c6", "light": "#fffdf8", "shade": "#c9b8ea", "rock": "#ff9d6b", "tree": ["#35c977", "#0f8a4c"]}, "tilt": 40, "face": 0, "photo": true, "size": [760, 1640]},
+  "leviathan": {"look": "evening", "cut": 1.5, "face": 0, "tilt": 36, "photo": true, "size": [760, 1640]},
+  "cinder": {"look": "evening", "cut": 1.5, "colors": {"sky": ["#2a1430", "#ff6a2a"], "haze": "#d98a6a", "light": "#ffd9bd", "shade": "#7a5a78", "rock": "#2e2126"}, "tilt": 33, "face": 0, "photo": true},
+  "tilt": {"look": "night", "cut": 1.6, "colors": {"sky": ["#0b0626", "#6a1f8a"], "haze": "#4a2a78", "lit": "#ff9ae6", "aurora": false}, "tilt": 33, "face": 0, "photo": true},
+  "moon": {"look": "night", "cut": 1.5, "colors": {"sky": ["#020308", "#0d1430"], "haze": "#2a3350", "light": "#eef2ff", "shade": "#4a5270", "rock": "#3a3d4c", "lit": "#cfe6ff", "aurora": false}, "tilt": 33, "face": 0, "photo": true},
+  "sugar": {"look": "morning", "cut": 1.5, "colors": {"sky": ["#7fc9ee", "#ffd3e6"], "haze": "#ffe0ee", "light": "#fffaf4", "shade": "#f0a9cf", "rock": "#b0705a", "tree": ["#7fd0b0", "#3a9a8a"]}, "tilt": 33, "face": 0, "photo": true}
 }

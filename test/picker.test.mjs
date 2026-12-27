@@ -14,7 +14,7 @@ test('the server serves every picture',()=>{const src=readFileSync(new URL('../s
 test('made-up worlds and player worlds find their shelf',()=>{
   const fake={...COURSE,MOUNTAINS:[{id:'peak',name:'Peak',place:'Nowhere',made:true}],trailsOf:()=>[],roamOf:()=>'peakroam',mountainOf:()=>'',levelOf:()=>'',wayOf:()=>({finish:900,features:[]}),RUNS:{}};
   const on=o=>Object.fromEntries(shelves(fake,{own2abc:'My world'},o).map(s=>[s.id,s.cards.map(c=>c.id)]));
-  assert.deepEqual(on(),{worlds:['peak'],yours:['own2abc']});assert.deepEqual(on({party:true}),{yours:['own2abc']});
+  assert.deepEqual(on(),{worlds:['peak'],contests:['contest'],yours:['own2abc']});assert.deepEqual(on({party:true}),{yours:['own2abc']});
 });
 test('a tap finds the nearest spot on a trail',()=>{const o=onLine([[0,0],[100,0],[100,100]],[90,50]);assert.equal(o.far,10);assert.equal(o.k,.75);assert.deepEqual(o.at,[100,50]);
   const rim=[[0,0],[10,0],[10,10],[0,10]];assert.ok(inside(rim,[5,5]));assert.ok(!inside(rim,[15,5]));assert.ok(!inside(null,[5,5]));});
@@ -27,6 +27,10 @@ for(const m of COURSE.MOUNTAINS.filter(m=>COURSE.roamOf(m.id)).slice(0,3))test(`
   const run=COURSE.roamOf(m.id);await COURSE.loadRun(run);const c=COURSE.makeCourse(COURSE.wayOf(run)), map=await loadMap(m.id);
   for(const l of map.own.slice(0,20)){const p=along(l.at,.5), g=c.fromMap(...p), b=c.onMap(...g);assert.ok(Math.hypot(b[0]-p[0],b[1]-p[1])<1,l.title+JSON.stringify([p,g,b]));}
 });
+test('the city stands on its own shelf, and its strip lists the street spots',async()=>{
+  const city=shelves(COURSE,runs).find(s=>s.id==='city');assert.deepEqual(city.cards.map(c=>c.id),['foundry']);
+  const c=COURSE.makeCourse(COURSE.RUNS.foundry);assert.ok(c.spots.length>5&&c.spots.every(o=>o.name&&o.sub&&o.s>=4));assert.ok(!c.spots.some(o=>c.features.some(f=>f.name===o.name)));
+});
 test('ranges keep to the ends you set, and both ends reach everything',()=>{
   const f={key:'length',step:50,curve:2}, list=[{length:112},{length:640},{length:3268},{}], lim=limitsOf(list,[f]).length;assert.deepEqual(lim,[100,3300]);
   assert.equal(valueAt(f,lim,0),100);assert.equal(valueAt(f,lim,FULL),3300);let was=0;for(let t=0;t<=FULL;t+=10){const v=valueAt(f,lim,t);assert.ok(v>=was);was=v;}
@@ -35,7 +39,10 @@ test('ranges keep to the ends you set, and both ends reach everything',()=>{
 });
 test('sorting puts what has no number last, both ways',()=>{const list=[{n:2},{},{n:5}], s=[['up','','n'],['down','','n',-1],['','']];assert.deepEqual(sorted(list,s,'up').map(o=>o.n),[2,5,undefined]);assert.deepEqual(sorted(list,s,'down').map(o=>o.n),[5,2,undefined]);assert.deepEqual(sorted(list,s,''),list);});
 test('every card has a size to sort by, and peaks come from the trail map',async()=>{
-  for(const c of shelves(COURSE,runs).flatMap(s=>s.cards)){assert.ok(SIZES[c.id],c.id+' was not measured');assert.ok(c.drop>0&&c.longest>0&&c.trails>0,c.id);}
+  for(const c of shelves(COURSE,runs).flatMap(s=>s.cards).filter(c=>c.kind!=='link')){assert.ok(SIZES[c.id],c.id+' was not measured');assert.ok(c.drop>0&&c.longest>0&&c.trails>0,c.id);}
   const own=(await loadMap('breckenridge')).own, p=peaksOf(own);assert.equal(p[0].name,'Peak 8');assert.equal(p.length,5);assert.equal(p.reduce((n,k)=>n+k.count,0),own.length);assert.ok(p.every(k=>k.line.top===k.top&&k.line.side===k.name));assert.deepEqual(peaksOf((await loadMap('ruka')).own),[]);
   assert.ok(own.every(l=>{const n=numbers(l);return n.steep>=0&&n.steep<60&&n.fall>=0;}));
+});
+test('made-up worlds say how many trails they have, and Leviathan Peak has three peaks',async()=>{
+  for(const p of COURSE.PEAKS){const own=(await loadMap(p.id)).own;assert.equal(own.length,SIZES[p.id][2],p.id);if(p.id==='leviathan')assert.deepEqual(peaksOf(own).map(k=>k.name),['The Skull','The Ribs','The Tail']);}
 });
