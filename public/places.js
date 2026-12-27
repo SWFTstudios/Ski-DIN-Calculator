@@ -25,6 +25,7 @@ export const NOTES={
   laps:{name:'Steez Mountain',place:'Our own hill',say:'Jumps and rails, top to bottom.'},
   jibline:{name:'The Jib Line',place:'Our own hill',say:'Ledges, logs and a line through the trees.'},
   needle:{name:'The Needle',place:'Made-up backcountry',say:'Rock chutes, tight trees, deep snow.'},
+  foundry:{shelf:'city',name:'Foundry Hill',place:'Made-up city streets',say:'Stairs, handrails and ledges, on skis or on foot.'},
   academy:{name:'STEEZ! Academy',place:'Our own hill',say:'Gentle and wide. Learn it here.'},
   superpipe:{name:'Superpipe',place:'22 ft walls',say:'Drop in and hold on.'},
   freeway:{name:'Freeway',place:'Breckenridge, Colorado',say:'Big jumps, one after another.'},
@@ -42,7 +43,7 @@ export const LINKS=[
   {id:'worlds',shelf:'yours',name:'Build a world',place:'Your own mountain',say:'Shape it, ride it, send it to friends.',page:'worlds'}
 ];
 // The runs that have a picture in relief/, made by tools/shots.mjs.
-export const PICTURED=new Set(['laps','jibline','needle','academy','superpipe','freeway','payday','dreammaker','superstar','bigsnow']);
+export const PICTURED=new Set(['laps','jibline','needle','foundry','academy','superpipe','freeway','payday','dreammaker','superstar','bigsnow']);
 const km=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km', some=(n,one,more)=>n?`${n} ${n===1?one:more}`:'';
 // Something another player built that you kept (mylibrary.js) has a shelf of its own.
 const shelfOf=run=>saved(run)?'library':'yours', by=run=>saved(run)?.maker?`By ${saved(run).maker}`:'';
