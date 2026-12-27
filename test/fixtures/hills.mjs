@@ -32,7 +32,7 @@ export function checkHill(name,fall,low,high,fast=34,long=200,off=6){
       assert.ok(Math.abs(f.x)+(f.width||f.w)/2<c.half(f.s),f.name+' is off the trail');
       for(let i=0;i<1500&&p.s<f.s+f.end+25;i++){
         p.move=p.rail?Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46)):0;advance(p,c,1/120);
-        if(f.kind==='rail')used||=p.rail===f;else if(p.surface==='air'&&p.s>f.s+f.lip)used=true;else if(used)break;
+        if(f.kind==='rail')used||=p.rail===f;else if(f.kind==='mound')used||=p.s>f.s+f.r;else if(p.surface==='air'&&p.s>f.s+f.lip)used=true;else if(used)break;
       }
       assert.ok(used,f.name);assert.equal(p.stats.falls,0,f.name);
       if(f.kind==='jump'){const into=(p.s-f.s-f.knuckle)/f.land;assert.ok(into>.05&&into<.55,`${f.name} at ${v.toFixed(1)} m/s: ${into}`);}

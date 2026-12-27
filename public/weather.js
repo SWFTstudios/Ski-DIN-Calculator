@@ -6,7 +6,7 @@ const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 
 // What a player can pick. 'own' is each trail as it was made: floodlit at Ruka, midday nearly everywhere else.
 export const TIMES={own:'As the trail is',morning:'Morning',day:'Midday',evening:'Evening',night:'Night'};
-export const SKIES={blue:'Bluebird',cloud:'Overcast',snow:'Snowing',storm:'Heavy snow',white:'Whiteout',change:'Changing'};
+export const SKIES={own:'As the trail is',blue:'Bluebird',mist:'Mist',cloud:'Overcast',snow:'Snowing',storm:'Heavy snow',white:'Whiteout',change:'Changing'};
 
 /* cover: how much of the sky is cloud. fall: how hard it snows. wind: how much stronger than a calm day. see: metres you can see, clear: metres
    before the haze begins. see 0 is as far as the mountain is drawn. gone: how much the haze has swallowed of the far peaks, veil: of the sky itself. */
@@ -14,6 +14,8 @@ const KIND={
   blue: {cover:0,  fall:0,  wind:1,  see:0,  clear:90,gone:0,  veil:0},
   cloud:{cover:.9, fall:0,  wind:1.2,see:560,clear:60,gone:.5, veil:0},
   snow: {cover:1,  fall:.45, wind:1.3,see:270,clear:22,gone:.95,veil:.35},
+  // Thin mist: the light hangs in it. By night every lamp gets a halo, and between them it is nearly black.
+  mist: {cover:.8, fall:.06,wind:.7, see:250,clear:6, gone:.9, veil:.35},
   storm:{cover:1,  fall:1,  wind:2.1,see:120,clear:8, gone:1,  veil:.8},
   white:{cover:1,  fall:.8, wind:2.5,see:42, clear:2, gone:1,  veil:1}
 };
@@ -27,6 +29,7 @@ function blend(a,b,t,far){
   o.see=Math.exp(lerp(Math.log(a.see||far),Math.log(b.see||far),t));return o;
 }
 export function skyAt(sky,t,far=620){
+  if(sky==='own')sky='blue';
   if(sky!=='change')return blend(KIND[sky]||KIND.blue,KIND[sky]||KIND.blue,0,far);
   let u=(t%ROUND+ROUND)%ROUND, i=0;while(u>=FRONT[i][1])u-=FRONT[i++][1];
   const next=FRONT[(i+1)%FRONT.length][0];
@@ -53,15 +56,19 @@ const LIGHT={
 for(const o of Object.values(LIGHT))for(const k in o)if(typeof o[k]==='string')o[k]=hex(o[k]);
 const both=(a,b,t)=>a.map((x,i)=>lerp(x,b[i],t));
 const HUE=hex('#e4e9ef');
+// A trail with floodlights has mist in the air unless you pick another sky. Everywhere else 'own' is a clear day or night.
+export const skyFor=(sky,lamps)=>sky==='own'?lamps?'mist':'blue':sky;
+// The same night in thin mist: white lamps, hardly any light from the sky, and so black shapes in front of bright haze.
+const MIST={...LIGHT.night,key:hex('#f6f8ff'),power:2.7,above:hex('#7f94b4'),below:hex('#8b98ad'),fill:.5,haze:hex('#141a21'),grey:hex('#171e26')};
 /* Everything the picture needs for `time` and `sky` at `t` seconds, on a mountain drawn out to `far` metres. */
 export function airAt({time='day',sky='blue'}={},t=0,far=620){
-  const l=LIGHT[time]||LIGHT.day, s=skyAt(sky,t,far), night=time==='night', c=s.cover;
+  const l=time==='night'&&sky==='mist'?MIST:LIGHT[time]||LIGHT.day, s=skyAt(sky,t,far), night=time==='night', c=l===MIST?0:s.cover;
   // Cloud takes the sun away and lights the snow evenly from every side, so shadows go and the ground loses its shape.
   const thin=night?.45:.95, dim=night?1:time==='day'?1:.86;
-  return {...s,time,night,sun:l.sun,key:both(l.key,HUE,night?0:c*.8),power:l.power*(1-thin*c),
+  return {...s,time,night,mist:l===MIST,sun:l.sun,key:both(l.key,HUE,night?0:c*.8),power:l.power*(1-thin*c),
     above:both(l.above,HUE,night?0:c*.85),below:both(l.below,HUE,night?0:c*.7),fill:l.fill*(1+(night?.5:time==='day'?.44:.62)*c*dim),
-    haze:both(l.haze,l.grey,ease(c)),low:l.low,mid:l.mid,high:l.high,grey:l.grey,glow:l.glow.map(x=>x*(1-c)),lit:both(l.lit,[.9,.92,.95],c),shade:both(l.shade,[.9,.92,.95],c),
+    ...(l===MIST?{gone:1,veil:.86}:{}),haze:both(l.haze,l.grey,ease(c)),low:l.low,mid:l.mid,high:l.high,grey:l.grey,glow:l.glow.map(x=>x*(1-c)),lit:both(l.lit,[.9,.92,.95],c),shade:both(l.shade,[.9,.92,.95],c),
     soil:l.soil||[0,0,0],odd:l.odd||0,trees:both(l.trees,night?[1.1,1.1,1.1]:l.trees.map(x=>x*.86),c),
     flakes:night?[.80,.84,.92]:both([1,1,1],l.grey,time==='day'?0:.35)};
 }
-export const clean=o=>({time:Object.hasOwn(TIMES,o?.time)?o.time:'own',sky:Object.hasOwn(SKIES,o?.sky)?o.sky:'blue'});
+export const clean=o=>({time:Object.hasOwn(TIMES,o?.time)?o.time:'own',sky:Object.hasOwn(SKIES,o?.sky)?o.sky:'own'});
