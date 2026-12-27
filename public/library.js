@@ -132,8 +132,8 @@ function tell(now){
 }
 // Through the rider's goggles, with a ring on the spot to look at.
 function look(s,on,dt){
-  view.coach||=lessonOf(s.ride);if(jumped)sees=newEyes();throughGoggles(s,sees,jumped?.5:Math.max(0,on),calm);
-  (lens||=makeLens(gl))(scene,cam,0,[],dt,jumped,{o:s.look,me:s.r,every:1,moving:view.playing,wet:null});jumped=false;
+  view.coach||=lessonOf(s.ride);if(jumped)sees=newEyes();const edge=throughGoggles(s,sees,jumped?.5:Math.max(0,on),calm);
+  (lens||=makeLens(gl))(scene,cam,0,[],dt,jumped,{o:s.look,me:s.r,every:1,moving:view.playing,wet:null},null,null,0,edge);jumped=false;
   const o=lookAt(view.coach,view.t);placeEye($('eye'),cam,spotOf(s,o),o.target,innerWidth,$('viewer').clientHeight||innerHeight,.3);
 }
 let last=0;

@@ -86,7 +86,7 @@ export function makeTeach({world,school,calm=false}){
     show.to(t);const goggles=skin==='goggles', w=canvas.clientWidth, h=canvas.clientHeight, aim=spotOf(show,lookAt(c,t));cam.aspect=w/h;
     const old=[gl.toneMapping,gl.toneMappingExposure,gl.shadowMap.enabled];gl.toneMapping=THREE.ACESFilmicToneMapping;gl.toneMappingExposure=1.15;gl.shadowMap.enabled=true;
     marks||=makeMarks();marks.group.visible=!goggles;
-    if(goggles){if(cut)seen=newEyes();throughGoggles(show,seen,cut?.5:Math.max(0,t-before),calm);(lens||=makeLens(gl))(scene,cam,0,[],dt,cut,{o:show.look,me:show.r,every:1,moving:playing,wet:null});placeEye($('tEye'),cam,aim,lookAt(c,t).target,w,h,.33);}
+    if(goggles){if(cut)seen=newEyes();const edge=throughGoggles(show,seen,cut?.5:Math.max(0,t-before),calm);(lens||=makeLens(gl))(scene,cam,0,[],dt,cut,{o:show.look,me:show.r,every:1,moving:playing,wet:null},null,null,0,edge);placeEye($('tEye'),cam,aim,lookAt(c,t).target,w,h,.33);}
     else{
       fromOutside(show);$('tEye').hidden=true;const tall=cam.aspect<1;cam.updateProjectionMatrix();frame(show,yaw,tilt,farOf(L.move)*(tall?1.45:1.05)*zoom,tall?.12:.1);cam.updateMatrixWorld();
       marks.update(show,aim,soles(weightAt(c,t),tilts(show)),cam);gl.render(scene,cam);tags(lookAt(c,t).target);

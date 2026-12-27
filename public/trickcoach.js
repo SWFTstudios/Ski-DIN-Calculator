@@ -78,7 +78,8 @@ export function lessonOf(ride,m=null,name=''){
 export const stepAt=(l,t)=>{let k=0;l.steps.forEach((s,i)=>{if(t>=(l.steps[i-1]?(l.steps[i-1].t+s.t)/2:0))k=i;});return k;};
 /* Where to look at a moment: a spot on the snow, or over a shoulder until the landing comes round. */
 export function lookAt(l,t){
-  const s=l.steps[stepAt(l,t)];if(s.look)return {...s.look,target:s.target};if(s.id==='spin')return {over:l.dir,target:s.target};
+  const s=l.steps[stepAt(l,t)];if(s.id==='land'){const i=l.r.at(min(l.end,t));return {s:l.r.num(i,'s')+20,x:l.r.num(i,'x')*.5,y:null,target:s.target};} // it stays ahead of you as you ride away
+  if(s.look)return {...s.look,target:s.target};if(s.id==='spin')return {over:l.dir,target:s.target};
   const i=l.r.at(min(l.end,t));return {s:l.r.num(i,'s')+9,x:l.r.num(i,'x')*.4,y:null,target:s.target};
 }
 /* The line of "In the game" that goes with a moment. `rows` come from howto.js. */

@@ -7,6 +7,7 @@ import {spawn,animateRide,depthOf,COVER} from './freeride.js';
 import {eyeTo,join,standing} from './meet.js';
 import {throwFor,pieceAt} from './yard.js';
 import {makeRider} from './rider.js';
+import {sighted,bent} from './sight.js';
 import {drawRail,drawLegs} from './jibs.js';
 import {drawWalls} from './rocks.js';
 import {firstPerson,eyes} from './views.js';
@@ -207,11 +208,15 @@ function hillside(show){ // the rest of the hill: coarse, and only made for move
 export const canSee=m=>!PEOPLE.has(m.group);
 /* Points the camera out of the goggles. `mem` keeps the small movements of the head; make a new one with newEyes() after a jump in time. */
 export const newEyes=()=>({...eyes(),look:{a:0,e:0}});
+// Gives back how much of your own body to take in at the edges (sight.js). It draws the scene twice, so a device that can't keep up goes without.
+let edge=0, pace=0, frames=0, count=0, heavy=false;
 export function throughGoggles(show,mem,dt,still=false){
   const ride=show.ride, hill=ride.hillside||=hillside(show);if(hill.parent!==outside){outside.clear();outside.add(hill);}
   if(!outside.parent)scene.add(outside);outside.visible=true;scene.background.set(DAY);bgc.value.set(DAY);fade.value=150;heart.value.copy(show.centre);sky.intensity=1.9;
   cam.near=.03;cam.far=400;cam.fov=(cam.aspect<.8?92:cam.aspect<1.25?84:76);cam.updateProjectionMatrix();
   firstPerson(cam,show.r,show.p,ride.course,mem.look,mem,dt,still);light(show.centre);
+  const now=performance.now();if(pace&&now-pace<400){frames=frames*.95+(now-pace)*.05;if(++count>90&&frames>32)heavy=true;}pace=now;
+  return edge=heavy?0:sighted(show.p,mem,dt,still);
 }
 // Back outside, in the dark studio.
 export function fromOutside(show){if(!outside.visible&&cam.fov===32)return;outside.visible=false;show?.r.inside(false);scene.background.set(INK);bgc.value.set(INK);sky.intensity=1.25;cam.near=.1;cam.far=120;cam.fov=32;cam.updateProjectionMatrix();}
@@ -221,7 +226,7 @@ export function fromOutside(show){if(!outside.visible&&cam.fov===32)return;outsi
 const aimed=V();
 export function placeEye(el,cam,at,words,w,h,room=.12){
   aimed.copy(at).applyMatrix4(cam.matrixWorldInverse);const behind=aimed.z>-.05, side=aimed.x, rise=aimed.y;aimed.applyMatrix4(cam.projectionMatrix);
-  let x=aimed.x, y=aimed.y;const top=.72, low=-1+2*room+.12, out=behind||Math.abs(x)>.86||y>top||y<low;
+  let [x,y]=behind?[aimed.x,aimed.y]:bent(aimed.x,aimed.y,edge,cam);const top=.72, low=-1+2*room+.12, out=behind||Math.abs(x)>.86||y>top||y<low;
   if(out){if(behind){x=side<0?-.86:.86;y=clamp(rise*.2,low,top);}else{x=clamp(x,-.86,.86);y=clamp(y,low,top);}}
   el.hidden=false;el.classList.toggle('away',out);el.style.setProperty('--turn',(behind?side<0?180:0:Math.atan2(-(aimed.y-y),(aimed.x-x)*w/h)*deg).toFixed(0)+'deg');
   el.style.transform=`translate(${((x+1)/2*w).toFixed(1)}px,${((1-y)/2*h).toFixed(1)}px)`;const b=el.lastElementChild, text=(out?'Look here: ':'')+(out?words[0].toLowerCase()+words.slice(1):words);if(b.textContent!==text)b.textContent=text;

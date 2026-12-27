@@ -52,3 +52,7 @@ test('Clips in the motion library get a lesson too, and their link goes to a rea
   for(const m of MOVES){const k=LEARN(m.id);if(ids.has(k))assert.equal(TRICKS.all.find(t=>t.id===k).sport,m.sport,m.id);}
   for(const id of ['pizza','spin-360','railslide','carves','walk'])assert.ok(lessonOf(rideMove(moveById(id))).steps.length>1,id);
 });
+test('The spot to look at after landing stays ahead of the rider', () => {
+  const l=lessonOf(rideMove(moveById('grab-mute')));
+  for(const t of [l.steps.at(-1).t,l.end])assert.ok(lookAt(l,t).s-l.r.num(l.r.at(t),'s')>10);
+});
