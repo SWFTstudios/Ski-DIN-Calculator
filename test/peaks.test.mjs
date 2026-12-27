@@ -21,7 +21,7 @@ everywhere('every way down goes down all the way, and there is nowhere to get st
 const seen = (f, s, x) => [(s - f.s) * f.c + (x - f.x) * f.n, (x - f.x) * f.c - (s - f.s) * f.n];
 everywhere('scenery keeps off the lines you ride', () => {
   for (const h of c.hits.filter(h => h.giant)) for (const [s, x, r] of land.blocks) { const [u, v] = seen(h, s, x); assert.ok(u < -20 || u > h.end + 60 || Math.abs(v) > h.width / 2 + r + 1, `${h.name} has a pillar at ${s | 0}, ${x | 0}`); }
-  for (const f of c.rails) if (f.giant) for (const [s, x, r] of land.blocks) { const [d, v] = seen(f, s, x); if (d > 0 && d < f.end) assert.ok(Math.abs(v - (f.bend?.(d) || 0)) > r + 1.2, `${f.name} has a pillar at ${s | 0}`); }
+  for (const f of c.rails) if (f.giant) for (const [s, x, r] of land.blocks) { const [d, v] = seen(f, s, x); if (d > 0 && d < f.end) assert.ok(Math.abs(v - (f.side?.(d) || 0)) > r + 1.2, `${f.name} has a pillar at ${s | 0}`); }
   for (const o of c.pads) if (!o.mid) for (const [s, x, r] of land.blocks) assert.ok(!touching(o, s, x, r + 1), `${o.kind} at ${o.s | 0} has a pillar`);
   assert.ok(land.sights.length > 60);
 });

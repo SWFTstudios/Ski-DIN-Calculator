@@ -10,7 +10,7 @@ const round=a=>a-2*Math.PI*Math.round(a/(2*Math.PI));
 export const roll=(i,j,k=0)=>{let h=Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(k,1274126177)|0;h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296;};
 export const CELL=6;              // metres: at most one tree stands in each square this size
 export const PAD=960, RIM=90;    // metres of made-up mountain drawn past the survey so its end is never seen, and how far inside it riders are turned back
-const lean=(h,u)=>h.bend?h.bend(u):0; // how far a curved rail has swung to the left, that far along it
+const lean=(h,u)=>h.side?h.side(u):0; // how far a curved rail has swung to the left, that far along it
 // Is this spot on something that throws you? Most are round or square; lava runs along a line, `mid`, down the hill or across it.
 export const touching=(o,s,x,more=0)=>{
   if(o.mid){const [u,v]=o.across?[x,s]:[s,x];return u>o.from-more&&u<o.to-(-more)&&Math.abs(v-o.mid(u))<o.w/2+more;}
@@ -127,9 +127,11 @@ export function openCourse(run,d,{survey,jump,bump,rail,pipe}){
     if(!t.title||t.kind==='pipe'||t.p.length<14)continue;
     if(t.kind==='park')for(let i=5,k=0;i<t.p.length-6;i+=4,k++){
       const half=Math.min(t.l[i],t.r[i]), out=Math.min(half-3,6);if(out<2)continue;
-      const set=[[{name:'Ledge',colour:'#8d99a8',parts:[['down',12]],w:1,h:.38,box:true,solid:true,bare:true,ledge:true},{name:'Down rail',colour:'#e8452b',parts:[['down',10]],h:.45,ramp:8}],
-        [{name:'Flat box',colour:'#1b7fd1',parts:[['down',8]],w:.6,box:true,h:.45,ramp:8},{name:'Down-flat-down',colour:'#d53b7a',parts:[['down',4],['flat',3],['down',4]],h:.45,ramp:8}],
-        [{name:'Tube',colour:'#51657f',parts:[['down',11]],w:.4,tube:true,h:.45,ramp:8},{name:'Butter box',colour:'#23a36b',parts:[['down',9]],w:1.8,box:true,h:.35,ramp:8}]][k%3];
+      // Every row has its own lengths and its own thickness of barrel.
+      const [wide,tube]=[[.22,'Skinny tube'],[.4,'Tube'],[.6,'Barrel'],[.9,'Fat barrel'],[1.2,'Giant barrel']][Math.floor(roll(t.n,i,9)*5)], one=roll(t.n,i,10), [down,flat]=[[2.5,2],[3,2.5],[4,3],[5,4]][Math.floor(one*4)];
+      const set=[[{name:'Ledge',colour:'#8d99a8',parts:[['down',12]],w:1,h:.38,box:true,solid:true,bare:true,ledge:true},{name:'Down rail',colour:'#e8452b',parts:[['down',7+Math.round(one*6)]],h:.45,ramp:8}],
+        [{name:'Flat box',colour:'#1b7fd1',parts:[['down',8]],w:.6,box:true,h:.45,ramp:8},{name:'Down-flat-down',colour:'#d53b7a',parts:[['down',down],['flat',flat],['down',down]],h:.45,ramp:8}],
+        [{name:tube,colour:'#51657f',parts:[['down',7+Math.round(one*5)]],w:wide,tube:true,h:Math.max(.45,wide*.62),ramp:8},{name:'Butter box',colour:'#23a36b',parts:[['down',9]],w:1.8,box:true,h:.35,ramp:8}]][k%3];
       stand(t,i,out,set[0],false);stand(t,i,-out,set[1],false);
     }
     else for(let i=4+(roll(t.n,2)*5|0);i<t.p.length-6;i+=5+(roll(t.n,i,5)*6|0)){
@@ -140,13 +142,14 @@ export function openCourse(run,d,{survey,jump,bump,rail,pipe}){
     }
   }
   for(const f of d.steel||[]){
-    const c=Math.cos(f.way), n=Math.sin(f.way), h=rail({...f}), long=h.off-h.on;Object.assign(h,{way:f.way,c,n,width:h.w});
-    if(f.sway){const g=2*Math.PI*f.waves/long;h.bend=u=>{const v=clamp(u-h.on,0,long);return f.sway*Math.sin(v*g)*ease(v/22)*ease((long-v)/22);};}
+    const c=Math.cos(f.way), n=Math.sin(f.way), h=rail({...f,curve:null}), long=h.off-h.on;Object.assign(h,{way:f.way,c,n,width:h.w});
+    if(f.sway){const g=2*Math.PI*f.waves/long;h.side=u=>{const v=clamp(u-h.on,0,long);return f.sway*Math.sin(v*g)*ease(v/22)*ease((long-v)/22);};}
     // Steel round a bend: how far left of a straight line it is, every 4 metres, in one smooth curve.
-    if(f.curve){const C=f.curve, g=i=>i<0?0:i<C.length?C[i]:C.at(-1)+(C.at(-1)-C.at(-2))*(i-C.length+1);h.bend=u=>{const a=(u-h.on)/4;if(a<=-1)return 0;const i=Math.floor(a), t=a-i, v=1-t;return (v*v*v*g(i-1)+(3*t*t*t-6*t*t+4)*g(i)+(3*v*v*v-6*v*v+4)*g(i+1)+t*t*t*g(i+2))/6;};}
-    h.set(q=>{const u=q-h.s, b=h.bend?.(u)||0;return ground(h.s+c*u-n*b,h.x+n*u+c*b);});jibs.push(h);
+    if(f.curve){const C=f.curve, g=i=>i<0?0:i<C.length?C[i]:C.at(-1)+(C.at(-1)-C.at(-2))*(i-C.length+1);h.side=u=>{const a=(u-h.on)/4;if(a<=-1)return 0;const i=Math.floor(a), t=a-i, v=1-t;return (v*v*v*g(i-1)+(3*t*t*t-6*t*t+4)*g(i)+(3*v*v*v-6*v*v+4)*g(i+1)+t*t*t*g(i+2))/6;};}
+    if(h.side)h.slant=u=>Math.atan((h.side(u+.3)-h.side(u-.3))/.6); // which way it points there
+    h.set(q=>{const u=q-h.s, b=h.side?.(u)||0;return ground(h.s+c*u-n*b,h.x+n*u+c*b);});jibs.push(h);
     const m=h.end+24, box=f.curve?[1e9,-1e9,1e9,-1e9]:[h.s-m*Math.abs(n)-26,h.s+m*Math.abs(c)+26,h.x-m*Math.abs(n)-26,h.x+m*Math.abs(n)+26];
-    if(f.curve)for(let u=-24;u<=m;u+=6){const b=h.bend(u), s=h.s+c*u-n*b, x=h.x+n*u+c*b;box[0]=Math.min(box[0],s-26);box[1]=Math.max(box[1],s+26);box[2]=Math.min(box[2],x-26);box[3]=Math.max(box[3],x+26);}
+    if(f.curve)for(let u=-24;u<=m;u+=6){const b=h.side(u), s=h.s+c*u-n*b, x=h.x+n*u+c*b;box[0]=Math.min(box[0],s-26);box[1]=Math.max(box[1],s+26);box[2]=Math.min(box[2],x-26);box[3]=Math.max(box[3],x+26);}
     file(steel,box,h);
   }
   const jibsAt=(s,x)=>steel.get(key(s,x))||NONE;
