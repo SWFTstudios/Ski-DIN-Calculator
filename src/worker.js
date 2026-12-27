@@ -153,6 +153,7 @@ import net from '../public/net.js';
 import ghostLine from '../public/ghostline.js';
 import marker from '../public/marker.js';
 import crowdJs from '../public/crowd.js';
+import herdJs from '../public/herd.js';
 import crowdView from '../public/crowdview.js';
 import population from '../public/population.js';
 import people from '../public/people.js';
@@ -241,6 +242,7 @@ const FILES = {
   '/angles.js': [angles, JS], '/ranges.js': [rangesJs, JS], '/places.js': [places, JS], '/painted.js': [painted, JS], '/picker.js': [pickerJs, JS], '/picker.css': [pickerCss, CSS], '/relief.js': [reliefJs, JS],
   '/arrival.js': [arrivalJs, JS], '/helicopter.js': [helicopterJs, JS],
   '/liftsound.js': [liftsoundJs, JS],
+  '/herd.js': [herdJs, JS],
   '/onfoot.js': [onfoot, JS], '/city.js': [city, JS], '/cityview.js': [cityView, JS],
   '/split.js': [split, JS], '/phone.js': [phone, JS], '/looks.js': [looks, JS], '/timeline.js': [timeline, JS], '/padedit.js': [padEdit, JS], '/party.js': [party, JS], '/party.css': [partyCss, CSS], '/link.js': [link, JS], '/qr.js': [qr, JS], '/pad.html': [padPage, HTML], '/pad.js': [padJs, JS], '/pad.css': [padCss, CSS], '/poling.js': [poling, JS], '/film.js': [filmModel, JS], '/storyboard.js': [storyboard, JS],
   '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/neck.js': [neck, JS], '/chop.js': [chop, JS], '/needle.js': [needle, JS], '/rocks.js': [rocks, JS], '/goggles.js': [goggles, JS], '/wet.js': [wet, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/find.js': [find, JS], '/clips.js': [clips, JS],
