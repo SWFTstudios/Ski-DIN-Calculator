@@ -7,9 +7,11 @@
      handSide -1 to 1   which hand, + the left (0 on a board is both)
      handFront -1 to 1  reaching in front or thrown back, on both hands on skis
      cork    -1 to 1    tipped off to the inside of a butter that is turning
+     pike     0 to 1    folded over the end you just drove into the snow, legs still long
+     furl     0 to 1    rolled up in a ball
    These are plain numbers, so replays, ghosts and friends' screens draw the same thing. `huck` keeps the tally until you land. */
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), follow=(x,to,rate,dt)=>x+(to-x)*(1-Math.exp(-rate*dt));
-export const HUCK={over:false,crest:null,trail:0,skim:0,hands:0,handSide:0,handFront:0,cork:0,huck:null,lastHuck:null};
+export const HUCK={over:false,crest:null,trail:0,skim:0,hands:0,handSide:0,handFront:0,cork:0,thrown:null,face:1,furl:0,pike:0,huck:null,lastHuck:null};
 export const SOFT=.72;     // share of a full pop used here: legs only, no ramp to push against
 export const LOW=1.15;     // metres over the snow a hand can still get down from
 const STEEP=.6, GRAZE=.07; // most an end tips down, in radians, and how near the snow counts as touching
@@ -18,13 +20,17 @@ export const crestAt=(p,course)=>course.open?null:course.features.find(f=>(f.kin
 // Called as you leave the snow, while the press is still there to read.
 export function leave(p,popped){
   p.over=!!p.crest;p.trail=p.over&&p.loaded?p.loaded:0;p.skim=0;
-  p.huck=p.over?{name:p.crest.name||'',from:p.yaw-(p.loaded?p.pivotTurn:0),butter:p.loaded,popped,skim:0,end:0,drag:0,high:0,pushed:false}:null;
+  p.thrown=null;p.face=1;p.furl=p.pike=0;
+  p.huck=p.over?{name:p.crest.name||'',from:p.yaw-(p.loaded?p.pivotTurn:0),butter:p.loaded,first:Math.round(p.pivotTurn/Math.PI)*180,popped,skim:0,end:0,drag:0,high:0,pushed:false}:null;
 }
-export const reaching=p=>p.over&&p.held&&!p.carry&&(p.sector===null||p.sector==='rest')&&!p.slip&&p.airTime>.1&&p.left>.3&&Math.abs(p.flip)<4&&Math.abs(p.pitch)<1;
+export const reaching=p=>p.over&&!p.thrown&&p.held&&!p.carry&&(p.sector===null||p.sector==='rest')&&!p.slip&&p.airTime>.1&&p.left>.3&&Math.abs(p.flip)<4&&Math.abs(p.pitch)<1;
 // One step in the air. `clear` is how far the feet are over the snow.
 export function floatOver(p,clear,dt){
   const h=p.huck;if(!h||p.slip){p.trail=p.skim=0;p.hands=follow(p.hands,0,12,dt);p.cork=follow(p.cork,0,12,dt);return;}
   h.high=Math.max(h.high,clear);
+  if(p.thrown){ // the tips are the last thing to leave the snow
+    const on=p.airTime<.4&&clear-p.skiHalf*Math.abs(Math.sin(p.pitch))<GRAZE;p.skim=follow(p.skim,on?1:0,on?30:14,dt);p.trail=follow(p.trail,0,12,dt);p.hands=p.cork=0;return;
+  }
   const down=reaching(p)&&clear<LOW&&(h.drag<.75||p.hands<.1); // arms only hold you up for so long
   p.hands=clamp(p.hands+(down?dt/.2:-dt/.24),0,1);
   // The left stick says which hand, and whether it goes down in front of you or behind. Where the stick was as you reached is what counts.
@@ -45,6 +51,48 @@ export function floatOver(p,clear,dt){
   p.skim=follow(p.skim,on?1:0,on?30:14,dt);
   if(on){h.skim+=dt;h.end=Math.sign(p.trail);p.v=Math.max(0,p.v-.5*dt);}
 }
+/* ---------- going over ----------
+   A press is a lever. Drive into the loaded end as you pop and your body carries on over it, so you leave the snow already turning.
+   What you left with is all you get: you spend it by rolling up small to turn quickly or opening out to turn slowly.
+     stick still pushed into the end you loaded   over that end: a front flip off the nose, a back flip off the tail
+     ... and out to a side as well                the same, off axis: a misty off the nose, a rodeo off the tail
+     stick pulled the other way                   away from that end: corks and back flips off the nose, bios off the tail
+     stick eased off, or no pop                   you stay low, with that end hanging to the snow
+   All of it counts from which way you face, so after half a turn on the noses "forward" is still over your toes, up the hill. */
+const FULL=2*Math.PI, QUICK=10.6, wrapPi=a=>a-Math.PI*Math.round(a/Math.PI);
+export const ROOM=.74;      // seconds of air it takes to go over once
+const HOLD=.3;              // keep driving this long and you go round twice, if there is air for it
+const fits=(p,n)=>(n*FULL-Math.abs(p.pitch))/Math.max(.05,p.left-.16)<QUICK;
+export function heave(p,room){
+  const h=p.huck, end=p.loadedAs||0, out=Math.hypot(p.move,p.gas), into=p.gas*end;
+  if(!h||!p.popped||!end||out<.8||Math.abs(p.gas)<.45)return;
+  p.face=Math.cos(p.yaw-p.turn)<0?-1:1;
+  if(into<0){if(room<.8)return;p.trail=0;p.flipReady=p.spinReady=true;p.flip=p.gas*p.face*3;h.away=true;return;}
+  if(room<ROOM)return;
+  const dir=end*p.face, side=Math.abs(p.move)>.42?Math.sign(p.move):0;
+  p.thrown={dir,side,n:1,held:0,from:-wrapPi(p.yaw-p.turn),face:Math.round((p.yaw-p.turn)/Math.PI)};p.trail=0;p.flip=dir*4.5;p.axis=p.thrown.from;p.axisGoal=0;p.shoulder=false;
+}
+// Snowboarders have their own words for going straight over the end you pressed.
+export const overName=(board,low,flips,sw)=>board&&!low.first&&!low.turned&&Math.abs(flips)===1&&flips*(sw?-1:1)===low.butter?(low.butter>0?'Tamedog':'Wildcat'):'';
+// One step of it. The turn is spread over the air you have, so you open out just before the snow comes up.
+export function goOver(p,dt,able=1){
+  const T=p.thrown, out=Math.hypot(p.move,p.gas)>.45, free=p.level==='advanced';
+  if(T.held>=0)T.held=out&&p.gas*p.face*T.dir>.3?T.held+dt:-1;
+  if(!free&&T.n===1&&T.held>HOLD&&p.pitch*T.dir<4.4&&fits(p,2))T.n=2;
+  if(T.side===0&&Math.abs(p.move)>.42&&Math.abs(p.pitch)<1.4)T.side=Math.sign(p.move);
+  const rem=T.n*FULL-p.pitch*T.dir, time=Math.max(.05,p.left-.16);
+  const rate=free?(out&&p.airTime<p.left+p.airTime-.1?9.8:5.4):rem<.3?rem*9:clamp(rem/time,3,QUICK);
+  p.flip=follow(p.flip,T.dir*rate,p.airTime<.25?16:9,dt);p.pitch+=p.flip*dt;
+  // Twist comes from the shoulders and the arms, and only while there is still air under you.
+  // A shoulder dropped to one side carries you round half a turn at least.
+  const at=Math.round((p.yaw-p.turn+p.spin*.12)/Math.PI), to=T.side&&(at-T.face)*T.side<1?T.face+T.side:at, home=clamp((to*Math.PI-(p.yaw-p.turn))*(to===at?11:4),-12,12);
+  p.spin=follow(p.spin,Math.abs(p.move)>.2&&p.left>.32?p.move*6.4*able:free&&p.left>.2?p.spin:home,Math.abs(p.move)>.2?6:p.left<.35?14:9,dt);p.yaw+=p.spin*dt;
+  const over=rem>.9;p.axis=follow(p.axis,over?.55*T.side*-T.dir:0,over?5:9,dt);
+  // Folded over the end first, then small, then long again to land.
+  const done=clamp(1-rem/(T.n*FULL),0,1);
+  p.pike=follow(p.pike,done<.34&&p.airTime<.45?1:0,p.airTime<.2?16:9,dt);
+  p.furl=follow(p.furl,done<.2||p.left<.1?0:p.left>.3&&rem>1.1?(rate>7?1:.8):.42,done>.6?8:11,dt);
+}
 const handName=p=>p.board?p.handFront<-.5?'Layback':Math.abs(p.handSide)>.5?'One-hand drag':'Tripod':p.handFront>.5?'Front hand drag':p.handFront<-.5?'Two-hand drag':'Hand drag';
 /* How far off straight you can come down and still ride it out, in radians. Low and gentle, the edges just slide round under you. */
 export const FORGIVE=1.5;
@@ -60,9 +108,9 @@ export function tally(p,yaw){
   if(end)parts.push((sw?'Switch ':'')+say);
   if(h.drag>.12){parts.push(h.hand);points+=140+Math.round(Math.min(.7,h.drag)*300);}
   if(h.skim>.12)points+=Math.round(Math.min(1.2,h.skim)*150);
-  const low=h.popped&&p.airTime>.6&&h.high<1.1;if(low)points+=Math.round(p.airTime*80);
+  const low=h.popped&&!p.thrown&&p.airTime>.6&&h.high<1.1;if(low)points+=Math.round(p.airTime*80);
   if(parts.length)parts[0]=parts[0][0].toUpperCase()+parts[0].slice(1);
-  return {name:h.name,parts,points,butter:h.butter,turned,float:p.airTime,high:h.high,drag:h.drag,hand:h.hand||'',skim:h.skim,low};
+  return {name:h.name,parts,points,butter:h.butter,first:h.first,turned,float:p.airTime,high:h.high,drag:h.drag,hand:h.hand||'',skim:h.skim,low};
 }
 
 /* ---------- the poses ----------
@@ -94,4 +142,12 @@ export function dragging(p,clear,H,pivot){
   if(!(p.hands>.001))return null;
   const k=handsDown(p), w=p.hands*p.hands*(3-2*p.hands);
   return {...k,w,sink:-Math.min(k.most,Math.max(0,(clear+pivot)/H-k.reach))};
+}
+/* Going over, seen from the side in film: chest flat along the thighs with the legs still long and the hands down by the snow, then knees to
+   the chest and the hands low outside the shins, then long again. The hands never go up. */
+const PIKE={...base,hip:[0,.5,-.13],lean:1.35,nod:.15,hands:[[.21,.2,.3],[-.2,.24,.27]],feet:[[.055,.03,.03,-.1,.03,0],[-.055,.03,-.03,-.1,-.03,0]]};
+const BALL={...base,hip:[0,.47,-.12],lean:1.0,twist:.08,nod:.35,hands:[[.24,.33,.2],[-.25,.38,.16]],feet:[[.075,.2,.1,-.05,.1,.05],[-.075,.16,.02,.12,-.1,-.05]]};
+export function balled(p){
+  const a=clamp(p.pike,0,1), b=clamp(p.furl,0,1), w=Math.min(1,a+b);if(w<.001)return null;
+  const s=w*w*(3-2*w);return {...mix(PIKE,BALL,b/(a+b)),lay:0,sink:0,w:s};
 }

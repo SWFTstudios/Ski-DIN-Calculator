@@ -15,7 +15,7 @@ import { dial, grabInfo, orient, lay, laid, limp, tipped, corked } from './rider
 import { turnHead, poseHead, front } from './neck.js';
 import { moment, carry } from './steez.js';
 import { FRESH, WIDE, legs, prepare, winding, twistOf, edgeOf, taller, windUp } from './takeoff.js';
-import { HUCK, SOFT, LOW, crestAt, leave as leaveCrest, reaching, kindly, FORGIVE, floatOver, dragging, tipTo, tally } from './huck.js';
+import { HUCK, SOFT, LOW, crestAt, leave as leaveCrest, reaching, kindly, FORGIVE, floatOver, dragging, tipTo, tally, heave, goOver, balled, overName } from './huck.js';
 import { HOP as HOP_ROUND, OFF, STAND, STEEL, skiGap, steelFeet, steelGap, steelPose } from './steel.js';
 import * as POLE from './poling.js';
 import { TIGHT, STEEP, choppy, chopping, tighten, plunged, surfacing, calm, tightBody, chopAngle } from './chop.js';
@@ -394,7 +394,8 @@ function setStyle(p,g){
 function carryOver(p){
   const room=p.pipe?2*p.vy/G:p.left, press=p.wayWas?0:p.pressure||p.padPressure, g=p.approach||p.plain?null:gesture(p.trace);
   p.fresh=false;
-  if(p.approach||p.plain||p.huck?.butter)return; // out of a press over a knuckle the stick keeps that end down, it doesn't start a flip
+  if(p.approach||p.plain)return;
+  if(p.huck?.butter){heave(p,room);return;} // out of a press over a knuckle, how hard you are still driving the stick says whether you stay low or go over
   if(g&&room>(g.n?AIRY*(g.n>1?1.7:1):.6)){p.flipReady=p.spinReady=true;setStyle(p,g);return;}
   if(room<AIRY)return;
   // Back always means a backflip. Forward does too, unless you were already tucked when you pressed pop.
@@ -530,7 +531,7 @@ function suspension(p,course,dt){
   p.shock=follow(p.shock,clamp(p.load-1,-.65,1.9),12,dt);
 }
 function launch(p,impulse,approach=null){
-  const spin=p.pivotRate, turning=Math.abs(spin)>1;
+  const spin=p.pivotRate, turning=Math.abs(spin)>1;p.loadedAs=p.loaded;
   if(p.rail||p.pipe)p.crest=null;leaveCrest(p,impulse>1);
   if(!p.rail)finishButter(p,true);
   else{railButter(p,p.pivotTurn);p.pressTime=0;p.loaded=0;p.pivotTurn=p.pivotRate=0;}
@@ -829,7 +830,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
       const low=tally(p,snap), pressed=low?.butter&&!flips; // over a knuckle the butter and the spin after it are one trick
       if(pressed&&/butter/.test(p.chain.at(-1)||''))p.chain.pop();
       let turned=Math.abs(rotation), spun=pressed?Math.abs(low.turned):turned;
-      if(low){if(!pressed&&(rotation||flips))p.chain.push(trickName(rotation,flips,p.lean,sw,p.shoulder));p.chain.push(...low.parts.slice(low.butter&&flips?1:0));p.bank+=low.points;}
+      if(low){if(low.butter&&flips)p.chain.push(overName(p.board,low,flips,sw)||trickName(low.turned-low.first,flips,p.lean,sw,p.shoulder));else if(!pressed&&(rotation||flips))p.chain.push(trickName(rotation,flips,p.lean,sw,p.shoulder));p.chain.push(...low.parts.slice(low.butter&&flips?1:0));p.bank+=low.points;}
       else if(tube&&!p.fromRail){
         if(p.airTime>.4){
           const a=airName(rotation,tube.side,flips,p.board,p.goofy,sw);
@@ -861,7 +862,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
   }
   if(!rail)p.swap=null;
   if((miss||p.slip)&&p.huck)p.lastHuck={at:p.huck.name,fell:true,score:0,parts:[]};
-  p.over=false;p.huck=null;p.trail=p.skim=p.cork=0;
+  p.over=false;p.huck=null;p.trail=p.skim=p.cork=p.furl=p.pike=0;p.thrown=null;p.face=1;
   p.approach=null;p.gripTimer=0;p.grip=null;p.sector=null;p.settling=false;p.crossing=0;
   // A thumb still resting on the grab must not pop on landing, and a flip must not brake. A brake held since before the bump was never a flip.
   const again=p.buffer>(rail?SOON-.17:0) && !miss && !p.slip;p.buffer=0;
@@ -925,6 +926,7 @@ function rotate(p,dt){
     const goal=tipTo(p,p.clear)*(1-p.hands), was=p.pitch;p.pitch=follow(p.pitch,goal,16,dt);p.flip=(p.pitch-was)/dt;p.axis=-(p.yaw);
     return;
   }
+  if(p.thrown&&!p.slip){goOver(p,dt,knack(p,'spin'));return;}
   if(p.slip){p.yaw=follow(p.yaw,Math.round(p.yaw/pi)*pi,9,dt);p.pitch=follow(p.pitch,0,9,dt);return;}
   // Close to the snow and the right way up there is no time for a flip: the stick tips your ends instead, ready to land in a press.
   const level=wrap(p.pitch,2*pi), low=!p.pipe&&!p.plain&&!p.approach&&p.left<.5&&p.airTime>.15&&Math.abs(level)<.5&&Math.abs(p.flip)<3;
@@ -934,11 +936,11 @@ function rotate(p,dt){
     p.flip=clamp((clamp(p.gas,-.8,.8)*.5-level)*9,-3,3);p.pitch+=p.flip*dt;p.axis=follow(p.axis,0,9,dt);
     return;
   }
-  if(!p.settling&&p.airTime<.7&&Math.abs(p.pitch)<1.2&&!p.approach&&!p.fromRail){const g=gesture(p.trace);if(g&&p.left>(g.n?AIRY*.8*(g.n>1?1.6:1):.45))setStyle(p,g);}
+  if(!p.settling&&p.airTime<.7&&Math.abs(p.pitch)<1.2&&!p.approach&&!p.fromRail){const g=gesture(p.trace);if(g&&p.left>(g.n?AIRY*.8*(g.n>1?1.6:1):.45))setStyle(p,{...g,dir:g.dir*p.face});}
   const st=p.settling&&!p.style?.n?null:p.style, out=Math.hypot(p.move,p.gas)>.3;
   if(st?.n){styled(p,st,out,dt);return;}
   // A cork picked with a stick move keeps its tilt for as long as the stick is out, whichever way that is.
-  const x=st?out?st.turn:0:p.spinReady?p.move:0, y=st?out?-.55:0:p.flipReady?p.gas:0, size=Math.hypot(x,y);
+  const x=st?out?st.turn:0:p.spinReady?p.move:0, y=st?out?-.55:0:p.flipReady?p.gas*p.face:0, size=Math.hypot(x,y);
   const tilt=size>.3?Math.atan2(Math.abs(y),Math.abs(x)):0; // 0 flat, 90° straight over
   const full=2*pi, half=pi, dir=Math.sign(y), turn=Math.sign(x);
   // Upright is either back the way you came or on round to the next one. Assisted
@@ -1833,7 +1835,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   {const g=1-(put?.w||0);pose.lean+=p.giveF*g;pose.tilt-=p.giveS*g;pose.twist+=p.giveT*g;pose.arms=Math.max(0,pose.arms+(Math.abs(p.giveF)*.5+Math.abs(p.giveS)*.8+p.giveA)*g);pose.nod=(pose.nod||0)+p.giveF*.35*g;}
   guarded(p,pose,1-(put?.w||0));
   // Low over a knuckle the loaded end hangs to the snow and the chest stays up over it. A hand drag takes over the whole body.
-  const nosed=air?Math.min(1,Math.abs(p.trail)*3):0, drag=air&&p.hands>.001?dragging(p,course?Math.max(0,p.y-course.height(p.s,p.x)):.4,r.H,r.pivot):null;
+  const nosed=air?Math.min(1,Math.abs(p.trail)*3):0, drag=air&&p.hands>.001?dragging(p,course?Math.max(0,p.y-course.height(p.s,p.x)):.4,r.H,r.pivot):air&&p.furl+p.pike>.001?balled(p):null;
   if(nosed){pose.lean-=p.pitch*.55*nosed;pose.arms+=.25*nosed;pose.float*=1-.45*nosed;}
   if(drag)pose.float*=1-drag.w;
   pose.put=put||drag;if(put?.free)pose.free=put.free;
