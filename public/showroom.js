@@ -135,12 +135,13 @@ export function makeShow(m,skin='dressed',with_=null){
   };
 }
 let tight=null;
-export function frame(show,yaw,tilt,far,drop=0){
+// `at` turns the camera round another spot than the middle of the rider, for a close look at the feet or the hands.
+export function frame(show,yaw,tilt,far,drop=0,at=null){
   const near=close(show.move);if(tight!==near){tight=near;const c=key.shadow.camera, w=near?.55:3.2;Object.assign(c,{left:-w,right:w,top:w,bottom:near?-w:-6});c.updateProjectionMatrix();key.shadow.normalBias=near?.004:.015;} // a face needs sharper shadows than a jump
-  const c=show.centre;heart.value.copy(c);fade.value=Math.max(6.5,far*1.5);
+  const c=at||show.centre;heart.value.copy(show.centre);fade.value=Math.max(6.5,far*1.5);
   cam.position.set(c.x+Math.sin(yaw)*Math.cos(tilt)*far,c.y+Math.sin(tilt)*far,c.z+Math.cos(yaw)*Math.cos(tilt)*far);
   const ground=show.ride.course.height(cam.position.z,cam.position.x)+.25;cam.position.y=Math.max(cam.position.y,ground);cam.lookAt(c.x,c.y-drop,c.z);
-  light(c);
+  light(show.centre);
 }
 function light(c){key.position.set(c.x+3.5,c.y+8,c.z+4.5);key.target.position.copy(c);rim.position.set(c.x-5,c.y+4,c.z-6);rim.target.position.copy(c);}
 export const angleOf=m=>m.view??({rails:.95,takeoffs:1.05,knuckle:1.05,air:.75,grabs:.7,landings:1.05,turns:.55,foot:.85,about:.6,carry:.8,faces:.35})[m.group]??.5, farOf=m=>({rails:4.7,takeoffs:4.8,knuckle:5,air:5.2,grabs:4.4,landings:5,turns:4.8,foot:4.2,about:4,carry:5.2,faces:.92,together:4.8})[m.group]??4.7;
@@ -154,7 +155,7 @@ export function tilts(show){
   return [0,1].map(i=>{const f=footOf(r,i);return Math.asin(clamp(-f.right.dot(n),-1,1))*deg;});
 }
 // One foot in the world: its middle under the sole, and which way toes, right and up are.
-function footOf(r,i){
+export function footOf(r,i){
   const j=r.bones15(), up=V(0,1,0).transformDirection(r.boots[i].matrixWorld), ahead=V(...j[13+i]).sub(V(...j[11+i]));ahead.addScaledVector(up,-ahead.dot(up)).normalize();
   return {up,ahead,right:V().crossVectors(ahead,up).normalize(),at:V(...j[11+i]).addScaledVector(up,-.1).addScaledVector(ahead,.045)};
 }
@@ -168,13 +169,15 @@ export function makeMarks(){
   // A bar through two joints that sticks out past both, so a twist between shoulders and hips shows from any side.
   const bar=(set,a,b,out)=>{const v=V().subVectors(b,a), A=a.clone().addScaledVector(v,-out), B=b.clone().addScaledVector(v,out);line(set[0],a,b,.011);line(set[1],A,a,.015);line(set[2],b,B,.015);};
   scene.add(g);g.visible=false;
+  // `room`: the free part of the picture, [left,right,bottom,top] from -1 to 1. The ring comes nearer along the same line until it is inside. `false` leaves the ring and its line out.
+  const spot=V(), inside=(p,eye,[l,r,b,t])=>{spot.copy(p).project(eye);return spot.x>l&&spot.x<r&&spot.y>b&&spot.y<t;};
   /* `look`: where the eyes go, a place in the world. `feet`: soles() from trickcoach.js. */
-  return {group:g,update(show,look,feet,eye){
+  return {group:g,update(show,look,feet,eye,room){
     const j=show.joints().map(a=>V(...a)), {r}=show, board=r.board;bar(chest,j[2],j[3],.55);bar(hips,j[0],j[1],.6);
-    const head=j[4].clone(), to=V().subVectors(look,head), far=to.length();to.normalize();const long=Math.min(far-.12,1.5);
-    dash.forEach((m,i)=>{const a=.24+i*.15;m.visible=a+.08<long;if(m.visible)line(m,head.clone().addScaledVector(to,a),head.clone().addScaledVector(to,a+.08),.009);});
-    const near=far>2.4?head.clone().addScaledVector(to,1.75):look.clone(), size=.028*near.distanceTo(eye.position);
-    for(const m of [ring,heart_]){m.position.copy(near);m.quaternion.copy(eye.quaternion);m.scale.setScalar(size);}
+    const head=j[4].clone(), to=V().subVectors(look,head), far=to.length();to.normalize();let away=far>2.4?1.75:far;const place=()=>head.clone().addScaledVector(to,away);if(room)while(away>.45&&!inside(place(),eye,room))away-=.05;const long=Math.min(far-.12,away-.25);
+    dash.forEach((m,i)=>{const a=.24+i*.15;m.visible=room!==false&&a+.08<long;if(m.visible)line(m,head.clone().addScaledVector(to,a),head.clone().addScaledVector(to,a+.08),.009);});
+    const near=place(), size=.028*near.distanceTo(eye.position);
+    for(const m of [ring,heart_]){m.visible=room!==false;m.position.copy(near);m.quaternion.copy(eye.quaternion);m.scale.setScalar(size);}
     const f=[footOf(r,0),footOf(r,1)];
     f.forEach((o,i)=>{const z=feet[i].zones, basis=new THREE.Matrix4().makeBasis(o.right,o.ahead,o.up), side=i?-1:1;
       [[z.heelIn+z.heelOut,-.1,z.heelIn],[z.ballIn+z.ballOut+z.toeIn+z.toeOut,.085,z.ballIn+z.toeIn]].forEach(([v,along,inner],k)=>{const m=pads[i][k];m.visible=v>.06;m.position.copy(o.at).addScaledVector(o.ahead,along).addScaledVector(o.right,side*.03*(v?inner/v*2-1:0));m.quaternion.setFromRotationMatrix(basis);const s=.02+.042*Math.sqrt(Math.min(2,v));m.scale.set(s,s*1.15,1);});});
@@ -219,14 +222,14 @@ export function throughGoggles(show,mem,dt,still=false){
   return edge=heavy?0:sighted(show.p,mem,dt,still);
 }
 // Back outside, in the dark studio.
-export function fromOutside(show){if(!outside.visible&&cam.fov===32)return;outside.visible=false;show?.r.inside(false);scene.background.set(INK);bgc.value.set(INK);sky.intensity=1.25;cam.near=.1;cam.far=120;cam.fov=32;cam.updateProjectionMatrix();}
+export function fromOutside(show){cam.clearViewOffset();if(!outside.visible&&cam.fov===32)return;outside.visible=false;show?.r.inside(false);scene.background.set(INK);bgc.value.set(INK);sky.intensity=1.25;cam.near=.1;cam.far=120;cam.fov=32;cam.updateProjectionMatrix();}
 
 /* The ring over the spot to look at, in a picture through the goggles. When the spot is outside the picture, an arrow at the edge says which
    way to turn your eyes. `room` is the share of the height that buttons cover at the bottom. */
 const aimed=V();
-export function placeEye(el,cam,at,words,w,h,room=.12){
+export function placeEye(el,cam,at,words,w,h,room=.12,top=.72){
   aimed.copy(at).applyMatrix4(cam.matrixWorldInverse);const behind=aimed.z>-.05, side=aimed.x, rise=aimed.y;aimed.applyMatrix4(cam.projectionMatrix);
-  let [x,y]=behind?[aimed.x,aimed.y]:bent(aimed.x,aimed.y,edge,cam);const top=.72, low=-1+2*room+.12, out=behind||Math.abs(x)>.86||y>top||y<low;
+  let [x,y]=behind?[aimed.x,aimed.y]:bent(aimed.x,aimed.y,edge,cam);const low=-1+2*room+.12, out=behind||Math.abs(x)>.86||y>top||y<low;
   if(out){if(behind){x=side<0?-.86:.86;y=clamp(rise*.2,low,top);}else{x=clamp(x,-.86,.86);y=clamp(y,low,top);}}
   el.hidden=false;el.classList.toggle('away',out);el.style.setProperty('--turn',(behind?side<0?180:0:Math.atan2(-(aimed.y-y),(aimed.x-x)*w/h)*deg).toFixed(0)+'deg');
   el.style.transform=`translate(${((x+1)/2*w).toFixed(1)}px,${((1-y)/2*h).toFixed(1)}px)`;const b=el.lastElementChild, text=(out?'Look here: ':'')+(out?words[0].toLowerCase()+words.slice(1):words);if(b.textContent!==text)b.textContent=text;
