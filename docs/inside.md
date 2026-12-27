@@ -18,3 +18,5 @@ How it behaves:
 To add a piece of furniture: give it a size and places in `KIT`, put it somewhere in `furnish`, and draw it in the same name in insideview.js. `test/inside.test.mjs` fails if a place is inside something or cannot be walked to.
 
 The measures of the rooms, the number of people and the names on the signs are our own choices. The bar serves cocoa only, because children play.
+
+![The door, walking in, the fire and the big room](inside.webp)

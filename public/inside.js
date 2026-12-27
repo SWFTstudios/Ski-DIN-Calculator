@@ -111,7 +111,7 @@ export function nearRoom(course,s,x,far=1e9){let best=null;for(const r of roomsO
 /* ---------- the door ----------
    You open it by hand: a button at the door, or by walking up against it. From outside you pull it, from inside you push it, and it falls shut by itself.
    The leaf hangs on the side of +x and opens outwards. */
-const HANDLE=-.5, OUT=[-.72,.62], IN=[-.3,-.52], REACH=1.75;
+const HANDLE=-.5, OUT=[-.72,.62], IN=[-.3,-.52], REACH=2.2;
 export function makeDoor({P,haul,course}){
   let act=null, side=1, lean=0, clock=0, room=null, was=null;
   const spotOf=(r,out)=>[out?OUT[0]:IN[0],r.S.door+(out?OUT[1]:IN[1])];
