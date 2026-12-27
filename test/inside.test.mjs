@@ -88,3 +88,7 @@ test('the camera stays in the room with you, and never closer than it has to be'
 test('windows inside are where they are outside, and none is behind the door',()=>{
   for(const {id,r} of rooms){const p=r.p, S=shell(p), list=S.big?bay(p).filter(q=>q.k<2):panes(p.w,p.floors);assert.ok(list.length>=3,id);for(const q of list)assert.ok(q.w>.3&&q.h>.3&&q.y-q.h/2>S.floor-.25&&q.y+q.h/2<S.high,`${id} ${JSON.stringify(q)}`);if(S.big)assert.ok(list.every(q=>q.k||Math.abs(q.x)-q.w/2>DOOR.half),id);}
 });
+test('nothing outside puts the people in a room in the shade',async()=>{
+  const {litBy}=await import('../public/lighting.js'), {course:c,r}=visit('tremtopnansen'), place=litBy(c,{group:{traverse(){}},ground:()=>0});
+  const at=(x,z)=>{const [s,q]=r.outof(x,z);return place.indoors(s,c.centre(s)+q);};assert.ok(at(0,0)&&at(r.S.X-1,0));assert.ok(!at(0,r.S.door+3));
+});
