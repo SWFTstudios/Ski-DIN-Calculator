@@ -7,7 +7,7 @@ import {POINTS,read,write,squeeze,unsqueeze} from './ragdoll.js';
 const NUMS=['s','x','y','v','turn','rate','yaw','pitch','axis','heading','spin','left','lie','grade','flex','reach','arm','edge','brake','down','downSide',
   'press','pivotRate','gas','phase','stride','sway','tip','tipV','ripple','neck','settleYaw','points','time',
   'edgeBias','absorb','fold','prepare','balanceArm','slash','plow','sink','airTime','touchAge','touchForce','bone','wall','sitBack','base',
-  'tumble','hurt','fallSide','rise','seat','prone','hop','wade','guard','guardSide','glance','soft','giveF','giveS','giveT','giveA','pinL','pinR','lost','pedal','shoulders','steeled','drop','stand'];
+  'tumble','hurt','fallSide','rise','seat','prone','hop','wade','guard','guardSide','glance','soft','giveF','giveS','giveT','giveA','pinL','pinR','lost','pedal','shoulders','steeled','drop','stand','chop','chopT','chopUp','squeeze','tightSide','plunge'];
 const FLAGS=['foot','loose','run','done','slip','held','going'];
 const STEEL=7;                               // which ski the rail is under: two more bits after the flags
 const HEAD=3, HOLDS=4;                       // clock, bits, rail

@@ -107,16 +107,19 @@ export function makeClouds(scene){
   return {
     /* What a rider throws up in a 60th of a second. `side` is the outside of the turn (world x,z), `half` how far the trench reaches to each
        side, `burst` a sudden drop into the snow, 0 to 1. Everything comes off the surface at y. */
-    ride({x,y,z,vx,vz,v,deep,edge,side,half,burst,few}){
+    ride({x,y,z,vx,vz,v,deep,edge,side,half,burst,few,wall=0,vy=0}){
+      const down=Math.min(0,vy+2)*.92; // on a steep hill what you throw up is falling away down it as fast as you are
       const fast=clamp(v/11), k=deep*(few?.35:1), fx=vx/(v||1), fz=vz/(v||1);
-      owed+=k*fast*(.9+4.6*edge)+burst*k*8;
+      owed+=k*fast*(.9+4.6*edge)+burst*k*8+wall*k*10;
       for(;owed>=1;owed--){
         const turn=Math.random()<edge*1.15, u=Math.random();
-        if(burst&&Math.random()<.6){const a=r(1);put(x+fx*.35+side[0]*a*half,y+.1,z+fz*.35+side[1]*a*half,vx*.75+side[0]*a*2,1.8+3.2*u*burst,vz*.75+side[1]*a*2,.3+.3*u,1.7,.55+.5*u,.75);}
+        // Going in to the hips, a wall of it goes up in front of you and you ride through it.
+        if(wall&&Math.random()<.75){const a=r(1), f=.9+2.8*Math.random();put(x+fx*f+side[0]*a*.9,y+.05,z+fz*f+side[1]*a*.9,vx*(1+.15*u)+side[0]*a*1.6,down+(1.2+2.6*u)*(.6+wall),vz*(1+.15*u)+side[1]*a*1.6,.35+.4*u,1.8,.6+.6*u,.8);}
+        else if(burst&&Math.random()<.6){const a=r(1);put(x+fx*.35+side[0]*a*half,y+.1,z+fz*.35+side[1]*a*half,vx*.75+side[0]*a*2,down+1.8+3.2*u*burst,vz*.75+side[1]*a*2,.3+.3*u,1.7,.55+.5*u,.75);}
         // The wall of snow off the outside of a turn. It leaves low and fast, climbs, and hangs in the air behind you.
-        else if(turn){const out=(1.4+2.6*u)*(.5+edge)*(.45+fast), back=Math.random();put(x+side[0]*half*.9-fx*back*.7+r(.12),y+.04,z+side[1]*half*.9-fz*back*.7+r(.12),vx*(.62+.16*r(1))+side[0]*out,(1.3+3.5*u*edge)*(.4+.75*fast),vz*(.62+.16*r(1))+side[1]*out,.18+.26*u,1.2+.9*u,.8+.95*u,.82);}
+        else if(turn){const out=(1.4+2.6*u)*(.5+edge)*(.45+fast), back=Math.random();put(x+side[0]*half*.9-fx*back*.7+r(.12),y+.04,z+side[1]*half*.9-fz*back*.7+r(.12),vx*(.62+.16*r(1))+side[0]*out,down+(1.3+3.5*u*edge)*(.4+.75*fast),vz*(.62+.16*r(1))+side[1]*out,.18+.26*u,1.2+.9*u,.8+.95*u,.82);}
         // Running straight it pours past your shins on both sides and lies down again behind your tails.
-        else{const s=Math.random()<.5?-1:1;put(x+side[0]*s*half*.85+fx*.25+r(.08),y+.02,z+side[1]*s*half*.85+fz*.25+r(.08),vx*.6+side[0]*s*(.5+u),.5+.9*u*fast,vz*.6+side[1]*s*(.5+u),.16+.2*u,.85,.45+.5*u,.5);}
+        else{const s=Math.random()<.5?-1:1;put(x+side[0]*s*half*.85+fx*.25+r(.08),y+.02,z+side[1]*s*half*.85+fz*.25+r(.08),vx*.6+side[0]*s*(.5+u),down+.5+.9*u*fast,vz*.6+side[1]*s*(.5+u),.16+.2*u,.85,.45+.5*u,.5);}
       }
     },
     step(dt){
