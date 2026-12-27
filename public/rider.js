@@ -11,7 +11,8 @@ import { gear } from './stuff.js';
 import { figure, cutBones, bonesOf, reshape, SKULL } from './shape.js';
 import { cutBody, bodyOf, limbsOf, SLEEVE } from './anatomy.js';
 import { restOn } from './drape.js';
-import { skinOf, furOf } from './face.js';
+import { skinOf, furOf, eyesOf } from './face.js';
+import { feel as feeling } from './feelings.js';
 import { print, side as sideways, sideOn } from './scanned.js';
 import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, graphic, pole } from './kit.js';
 import { weight, chase, pendulum, edge, handle } from './flow.js';
@@ -311,6 +312,8 @@ export function makeRider(o) {
   const made = makeHead(H, { ...C, draped }, soft(C), o.lite), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
   const face = solid(made.face, head), photo = print(C.scan?.hat), lid = solid(made.lid, head, photo ? (sideways(made.lid, C.helmet), mats.lid = gear({ key: 'shot', more: sideOn(photo) })) : painted), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
   const bare = made.who.skin ? [solid(made.who.skin, head, mats.skin = skinOf(C))] : []; if (made.who.hair) solid(made.who.hair, head, mats.hair = furOf(C.hair || '#2a1d16', .12)); if (made.who.beard) solid(made.who.beard, head, mats.beard = furOf(C.hair || '#3a261a', .55));
+  const eyes = made.who.eyes ? solid(made.who.eyes, head, mats.eyes = eyesOf(C, H)) : null; if (eyes) { eyes.castShadow = false; eyes.position.copy(face.position); }
+  if (C.eyes === 'none') gog.visible = lens.visible = false;
   if (over && cowled && !hooded) solid(over, head, mats.cowl = gear({ side: THREE.DoubleSide }));
   // The neck as you see it from your own eyes, when the head and collar around it are not drawn.
   const neck_ = new THREE.SphereGeometry(1, 20, 14); neck_.scale(.105 * H, .03 * H, .09 * H); neck_.translate(0, L.torso - .01 * H, .004 * H);
@@ -500,7 +503,7 @@ export function makeRider(o) {
       last = n; bones[n].position.copy(stem); bones[n].quaternion.setFromEuler(bent);
     });
     torso.rotation.copy(bent); torso.position.copy(stem).sub(swingD.set(0, SPINE[3] * L.torso, 0).applyQuaternion(torso.quaternion)); bones[1].position.copy(torso.position);
-    head.rotation.set(clamp(-lean * .96, -1.05, .8) + mix(p.nod || 0, put ? put.nod : 0, W) - o.nod, look + o.look, -tip * .8);
+    head.rotation.set(clamp(-lean * .96, -1.05, .8) + mix(p.nod || 0, put ? put.nod : 0, W) - o.nod, look + o.look, -tip * .8 + (put ? (put.cock || 0) * W : 0));
     { const b = bones[12]; b.quaternion.copy(torso.quaternion).multiply(head.quaternion); b.position.copy(head.position).applyQuaternion(torso.quaternion).add(torso.position).sub(swingD.set(0, head.position.y - L.torso, 0).applyQuaternion(b.quaternion)); }
     torso.updateMatrix(); chestTurn.copy(torso.quaternion).invert();
     const at = (x, y, z) => V(x, y, z).applyMatrix4(trunk), arm = L.up + L.fore - .004;
@@ -642,7 +645,7 @@ export function makeRider(o) {
         const rest = swingC.set(0, 0, 1).applyQuaternion(q.setFromUnitVectors(from, local)).applyQuaternion(torso.quaternion); rest.addScaledVector(u, -rest.dot(u)).normalize();
         away.addScaledVector(u, -away.dot(u)); const a = Math.atan2(swingD.crossVectors(rest, away).dot(u), rest.dot(away)), turn = Math.sign(a) * Math.min(Math.abs(a), .8 * (Math.PI - Math.abs(a)));
         away.copy(rest).applyAxisAngle(u, turn).applyQuaternion(q.setFromUnitVectors(u, swingD.subVectors(to, e).normalize())); setBone(6 + i, sh, e, rest.applyAxisAngle(u, turn * .4)); }
-       setBone(8 + i, e, to, away); hands[i].position.copy(to); hands[i].quaternion.copy(bones[8 + i].quaternion).multiply(q.setFromEuler(wrist.set(free * (.12 + clamp(o.bend[i].x, -.8, .8)), poles.length ? 0 : -s * .38 * free, free * (-s * .1 + clamp(o.bend[i].z, -.6, .6))))); elbows[i].copy(e); shoulders[i].copy(sh);
+       setBone(8 + i, e, to, away); hands[i].position.copy(to); hands[i].quaternion.copy(bones[8 + i].quaternion).multiply(q.setFromEuler(wrist.set(free * (.12 + clamp(o.bend[i].x, -.8, .8)), poles.length ? 0 : -s * (.38 * free - 1.9 * (put?.palm?.[i] || 0) * W), free * (-s * .1 + clamp(o.bend[i].z, -.6, .6))))); elbows[i].copy(e); shoulders[i].copy(sh);
        if (taking && clasp(s, swingC.subVectors(to, e).normalize().multiplyScalar(.4).addScaledVector(swingD.subVectors(edge, sh).normalize(), .6).normalize().clone())) { // the forearm rolls and the wrist bends, but no further than a real one
          const arm0 = bones[8 + i].quaternion; wristQ.copy(arm0).invert().multiply(claspQ); if (wristQ.w < 0) wristQ.set(-wristQ.x, -wristQ.y, -wristQ.z, -wristQ.w); const long = Math.hypot(wristQ.y, wristQ.w) || 1; wristT.set(0, wristQ.y / long, 0, wristQ.w / long);
          let roll_ = s * 2 * Math.atan2(wristT.y, wristT.w); if (roll_ < (holds.some(([g]) => g.wring) ? -1 : -2.2)) roll_ += Math.PI * 2; roll_ *= s * taking; // always rolls the same way round, so it can't flip halfway into a grab (`wring`: the rocket's hands roll further)
@@ -651,7 +654,7 @@ export function makeRider(o) {
       }
       { const t = q.copy(bones[8 + i].quaternion).invert().multiply(hands[i].quaternion); let a = 2 * Math.atan2(t.y, t.w); if (a > Math.PI) a -= 2 * Math.PI; else if (a < -Math.PI) a += 2 * Math.PI; rolled.value.setComponent(i, a); } // the skin of the forearm twists with the hand
        touch.off[i] = taking ? swingC.set(s * EDGE[0] * H, EDGE[1] * H, EDGE[2] * H).applyQuaternion(hands[i].quaternion).add(to).distanceTo(edge) : 0; if (taking) touch.gap[i] = mix(touch.gap[i], touch.off[i], taking); // how far the fingers are from what they hold
-       hands[i].userData.fold(Math.max(taking, i === bearer ? ease(clamp(load_)) : 0), poles.length ? 1 : 0);
+       hands[i].userData.fold(Math.max(taking, i === bearer ? ease(clamp(load_)) : 0), Math.max(poles.length ? 1 : 0, (put?.fold?.[i] || 0) * W));
       windows[i].copy(e).lerp(to,.4+.45*(g-1)).lerp(at(s*R.sh*1.8,L.torso*.09,H*(.2+.17*(g-1))),.43);
       if (poles[i]) { const len = H * .66, tilted = p.slope || 0, down = Math.min(len - .02, to.y - .02), rz = Math.sqrt(Math.max(0, len * len - down * down));
         tips[i].set(to.x + s * .05, to.y - down, to.z - rz * (1 - 1.35 * plant));
@@ -842,7 +845,7 @@ export function makeRider(o) {
   function strip(lost) {
     if (lost === gone) return; gone = lost; if (!isBoard) [0, 1].forEach(i => packs[i].children.length && kit.forEach(m => { if (m.parent === gearG[i]) m.layers.mask = lost >> i & 1 ? 0 : 1; }));
     poles.forEach((m, i) => { m.layers.mask = lost >> 2 + i & 1 ? 0 : 1; }); gog.layers.mask = lens.layers.mask = lost & 16 ? 0 : 1;
-    if (bare[0]) { if (lost & 16 && !plainFace) { const h = makeHead(H, { ...C, eyes: true }, soft(C), o.lite); plainFace = solid(h.who.skin, head, bare[0].material); for (const k of ['lid', 'pads', 'frame', 'lens', 'face', 'tube']) h[k]?.dispose?.(); } if (plainFace) { plainFace.layers.mask = lost & 16 ? 1 : 0; bare[0].layers.mask = lost & 16 ? 0 : 1; } }
+    if (bare[0]) { if (lost & 16 && !plainFace) { const h = makeHead(H, { ...C, eyes: true }, soft(C), o.lite); plainFace = solid(h.who.skin, head, bare[0].material); plainFace.userData.who = h.who; h.who.eyes?.dispose(); for (const k of ['lid', 'pads', 'frame', 'lens', 'face', 'tube']) h[k]?.dispose?.(); } if (plainFace) { plainFace.layers.mask = lost & 16 ? 1 : 0; bare[0].layers.mask = lost & 16 ? 0 : 1; } }
     if (over && C.hat !== 'hood') lid.layers.mask = lost & 128 ? 0 : 1;
     [0, 1].forEach(i => { const off = lost >> 5 + i & 1; if (off && !naked[i]) { const m = naked[i] = solid(mitt(H, i ? -1 : 1, { ...C, hands: 'bare' }), hands[i]), was = hands[i].userData.fold, k = m.morphTargetInfluences; m.castShadow = true; if (k) { const on = hands[i].children[0].morphTargetInfluences; if (on) { k[0] = on[0]; k[1] = on[1]; } hands[i].userData.fold = (hook, shut) => { was(hook, shut); k[1] = shut; k[0] = hook * (1 - shut); }; } } if (hands[i].userData.cuff) hands[i].userData.cuff.layers.mask = off ? 0 : 1; hands[i].children.forEach(m => { m.layers.mask = (m === naked[i]) === !!off ? 1 : 0; }); });
   }
@@ -851,6 +854,13 @@ export function makeRider(o) {
     const c = i === 4 ? new THREE.Group().add(gog.clone(), lens.clone()) : m.clone(); c.position.set(0, 0, 0); c.quaternion.identity(); c.traverse(x => { x.layers.mask = 1; x.visible = true; if (x.isMesh) x.castShadow = true; });
     if (i > 1) { const box = new THREE.Box3().setFromObject(c); box.getCenter(c.position).negate(); if (i < 4) { const p = new THREE.Group(); p.add(c); p.rotation.x = Math.PI / 2; g.add(p); return g; } }
     g.add(c); return g;
+  }
+  /* A face for this moment, from feelings.js. Hidden behind a neck tube it costs nothing. */
+  let moved_ = false;
+  function emote(o) {
+    const now = o || feeling(0, 0), u = mats.eyes?.userData.u; if (!o && !moved_) return; moved_ = !!o;
+    if (u) { u.gaze.value.set(now.gaze[0], now.gaze[1]); u.squint_.value = now.cross; u.jaw.value = Math.max(0, now.face.open || 0) + .38 * (now.face.part || 0); }
+    for (const w of [made.who, plainFace?.userData.who]) if (w?.move) w.move(now.face);
   }
   // Skis or board on or off, and the cuffs done up or hanging open. `leave` gives copies to lie in the snow where you stepped out.
   function equip(on) { kit.forEach(m => { m.visible = on; }); }
@@ -863,7 +873,7 @@ export function makeRider(o) {
   if (load.sway || load.tail) trail();
   // How far ahead of the boots the skis meet the snow in a press, or behind them on the tail. The rest of the ski and the rider turn about that spot.
   const bite = p => { const n = pressOf(p); return n.fold ? n.end * standAt(n.angle, n.end).out * n.fold : 0; }; // the weight moves there as the chest does
-  return { driven, tips, stick: aimStick, camera, cell, bite, root, spin, inner, body, head, windows, joints, bones15, strip, piece, sole: base + .07, soles, parts, caked, poles, pose, diagram, inside, clear, wipeLens, wiper, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, get limbs() { return limbsOf(fig, L); }, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); frame?.dispose(); root.removeFromParent(); } };
+  return { driven, tips, stick: aimStick, camera, cell, bite, root, spin, inner, body, head, windows, joints, bones15, strip, piece, feel: emote, sole: base + .07, soles, parts, caked, poles, pose, diagram, inside, clear, wipeLens, wiper, equip, buckles, leave, touch, show, cloth, rest, hands, kit, half, board, H, pivot, o, get limbs() { return limbsOf(fig, L); }, dispose() { geos.forEach(x => x.dispose()); Object.values(mats).forEach(x => x.dispose()); skeleton.dispose(); frame?.dispose(); root.removeFromParent(); } };
 }
 
 /* ---------- features: height of the ground or rail at distance d along the run-up ---------- */

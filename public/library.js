@@ -18,6 +18,17 @@ const LOOKS={
   board:{sport:'board',cm:178,kg:76,hat:'beanie',cut:'hoodie',legs:'plain',leg:'wide',jacket:'#7f9bb8',pants:'#c9b48a',helmet:'#c43a2c',mask:'#23282b',hands:'gloves',mitts:'#c43a2c',lens:'#ff8a3a',frame:'#17181a',strap:'#d8d2c3',deck:'#ceff29',ink:'#17191c',boots:'#8a6f4d'}
 };
 
+// Six people with nothing over their faces, for everything that is about people and not about riding.
+const BARE={mask:null,eyes:'none',face:'bare',poles:false}, FOLK=[
+  {...LOOKS.ski,...BARE,head:'one',skin:'#7a4c30',hair:'#1b1310',hat:'pom',helmet:'#23282b',second:'#23282b',cut:'hoodie',jacket:'#d9a12b',pants:'#2f3a44',hands:'bare'},
+  {...LOOKS.ski,...BARE,head:'two',skin:'#e2b08d',hair:'#5a3620',face:'beard',hat:'beanie',helmet:'#2e5d4b',cut:'flannel',jacket:'#a5372c',second:'#23282b',pants:'#4a4f55',hands:'bare'},
+  {...LOOKS.ski,...BARE,head:'six',skin:'#dba982',hair:'#1d1512',hat:'ears',helmet:'#e4ddcb',cm:166,kg:58,cut:'hoodie',jacket:'#5fa39a',second:'#e4ddcb',pants:'#e4ddcb',hands:'bare'},
+  {...LOOKS.board,...BARE,head:'three',skin:'#e0b48f',hair:'#17110f',hat:'cap',helmet:'#23282b',second:'#23282b',cut:'hoodie',jacket:'#6a5acd',pants:'#23282b',hands:'bare'},
+  {...LOOKS.board,...BARE,head:'four',skin:'#57341f',hair:'#120c0a',hat:'beanie',helmet:'#ff7a1f',cm:170,kg:62,cut:'flannel',jacket:'#e4ddcb',second:'#7b3f61',pants:'#7b3f61',hands:'bare'},
+  {...LOOKS.board,...BARE,head:'five',skin:'#f0cdb0',hair:'#a5672f',hat:'beanie',helmet:'#e9b23a',cm:168,kg:60,cut:'hoodie',jacket:'#c43a2c',pants:'#5b6775',hands:'bare'}
+];
+const PEOPLE=new Set(['faces','hello','talk','shy','moods','dance','together']), close=m=>m.group==='faces';
+
 /* ---------- the studio ---------- */
 let gl;
 try{gl=new THREE.WebGLRenderer({canvas:$('stage'),antialias:true,powerPreference:'high-performance'});}
@@ -61,9 +72,9 @@ function buildSet(show){
 
 /* ---------- the riders ---------- */
 const riders=new Map();
-function riderOf(sport,skin){
-  const k=sport+skin;if(riders.has(k))return riders.get(k);
-  const r=makeRider({...LOOKS[sport],...(skin==='dressed'?{}:{base:true,hat:'none',eyes:'none',face:'none'})});
+function riderOf(sport,skin,who){
+  const folk=FOLK[who], k=sport+skin+(who??'');if(riders.has(k))return riders.get(k);
+  const r=makeRider({...(folk||LOOKS[sport]),...(skin==='dressed'?{}:{base:true,eyes:'none',...(folk?{}:{hat:'none',face:'none'})})});
   r.root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});r.root.visible=false;scene.add(r.root);
   if(skin==='joints'){const gear=new Set([...r.kit,...r.poles]);r.root.traverse(o=>{if(!o.isMesh||gear.has(o))return;o.castShadow=false;for(const m of [].concat(o.material)){m.transparent=true;m.opacity=.4;m.depthWrite=false;m.emissive?.set('#55656e');}});r.bonesDrawn=drawBones();}
   riders.set(k,r);return r;
@@ -92,54 +103,57 @@ function rideOf(m){
   return rides.get(m.id);
 }
 function makeShow(m,skin='dressed'){
-  const ride=rideOf(m), {course:c}=ride, p=spawn(c,0,0), play=makePlayer(ride.tape), r=riderOf(m.sport,skin), left=[], hip=V(), centre=V();let t=null, laidDown=null, still=null;
+  const ride=rideOf(m), {course:c}=ride, p=spawn(c,0,0), play=makePlayer(ride.tape), r=riderOf(m.sport,skin,m.who), mate=m.mate&&makeShow(m.mate,skin), left=[], hip=V(), centre=V();let t=null, laidDown=null, still=null;
   p.board=m.sport==='board';
   const UP=V(0,1,0), n=V(), q=new THREE.Quaternion(), e=new THREE.Euler();
   const flat=(o,s,x)=>{const h=(a,b)=>c.height(s+a,x+b);o.quaternion.setFromUnitVectors(UP,n.set(h(0,-.4)-h(0,.4),.8,h(-.4,0)-h(.4,0)).normalize());};
   // What isn't on the rider: skis left in the snow while you walk, and gear that flew off in a fall.
   function gear(){
-    r.equip(!p.foot);const lies=p.foot&&!p.haul&&p.kit&&!(p.lost&3);
+    r.equip(!p.foot);const lies=p.foot&&!p.haul&&p.kit&&!(p.lost&3)&&m.who===undefined;
     if(lies){if(!laidDown)scene.add(laidDown=r.leave());const {s,x}=p.kit;laidDown.position.set(c.centre(s)+x,c.height(s,x)-.02,s);flat(laidDown,s,x);laidDown.quaternion.multiply(q.setFromAxisAngle(UP,p.kit.heading+p.kit.turn+c.turned(s)));}
     if(laidDown)laidDown.visible=!!lies;
     for(let i=0;i<8;i++){const o=p.lost>>i&1?throwFor(p,i):null;if(!o){if(left[i])left[i].visible=false;continue;}
       const g=left[i]||=r.piece(i), f=pieceAt(o,i,c.height);if(!g.parent)scene.add(g);g.visible=true;g.position.set(c.centre(f.s)+f.x,f.y,f.s);if(f.down)flat(g,f.s,f.x);else g.quaternion.identity();g.quaternion.multiply(q.setFromEuler(e.set(f.pitch,f.yaw+c.turned(f.s),f.roll)));}
   }
   function draw(at,dt){play(p,at,c);gear();animateRide(p,r,c);r.root.updateMatrixWorld(true);if(dt>0)r.cloth(dt);}
-  return {ride,p,r,move:m,length:ride.length,get t(){return t;},hip,centre,
-    on(){scene.add(ride.set);for(const o of riders.values()){o.root.visible=o===r;if(o.bonesDrawn)o.bonesDrawn.group.visible=o===r;}},
-    off(){ride.set.removeFromParent();laidDown?.removeFromParent();left.forEach(o=>o?.removeFromParent());r.root.visible=false;if(r.bonesDrawn)r.bonesDrawn.group.visible=false;},
+  return {ride,p,r,mate,move:m,length:ride.length,get t(){return t;},hip,centre,
+    on(){scene.add(ride.set);for(const o of riders.values()){o.root.visible=o===r;if(o.bonesDrawn)o.bonesDrawn.group.visible=o===r;}
+      if(mate){mate.r.root.visible=true;if(mate.r.bonesDrawn)mate.r.bonesDrawn.group.visible=true;}},
+    off(){mate?.off();ride.set.removeFromParent();laidDown?.removeFromParent();left.forEach(o=>o?.removeFromParent());r.root.visible=false;if(r.bonesDrawn)r.bonesDrawn.group.visible=false;},
     /* Arms, cloth and hands trail behind the body, so a jump to another moment first plays the second before it. */
     to(at){
-      at=clamp(at,0,ride.length);const gone=t===null?-1:at-t;
+      at=clamp(at,0,ride.length);mate?.to(at);const gone=t===null?-1:at-t;
       if(gone<0||gone>.25){r.moved=null;r.rest();let u=Math.max(0,at-.8);draw(u,0);still=null;for(;u<at-1e-6;){const d=Math.min(1/60,at-u);u+=d;draw(u,d);}}
       else if(gone>0){for(let u=t;u<at-1e-6;){const d=Math.min(1/40,at-u);u+=d;draw(u,d);}}
       const j=r.bones15();hip.set((j[0][0]+j[1][0])/2,(j[0][1]+j[1][1])/2,(j[0][2]+j[1][2])/2);
       // The camera keeps the middle of the body in the frame, gently, so a flip turns round it and not with it.
-      centre.set(0,0,0);for(const k of [0,1,4,11,12])centre.add(n.set(...j[k]));centre.multiplyScalar(.2);
+      centre.set(0,0,0);for(const k of [0,1,4,11,12])centre.add(n.set(...j[k]));centre.multiplyScalar(.2);if(close(m))centre.set(j[4][0],j[4][1]-.03,j[4][2]);if(mate)centre.lerp(mate.centre,.5);
       if(!still||gone<0||gone>.25)still=centre.clone();else{const k=1-Math.exp(-gone*16);still.x+=(centre.x-still.x)*k;still.y+=(centre.y-still.y)*k;still.z=centre.z;}
       centre.copy(still);r.bonesDrawn?.update(r);t=at;
     },
     joints(){return r.bones15();}
   };
 }
+let tight=null;
 function frame(show,yaw,tilt,far,drop=0){
+  const near=close(show.move);if(tight!==near){tight=near;const c=key.shadow.camera, w=near?.55:3.2;Object.assign(c,{left:-w,right:w,top:w,bottom:near?-w:-6});c.updateProjectionMatrix();key.shadow.normalBias=near?.004:.015;} // a face needs sharper shadows than a jump
   const c=show.centre;heart.value.copy(c);fade.value=Math.max(6.5,far*1.5);
   cam.position.set(c.x+Math.sin(yaw)*Math.cos(tilt)*far,c.y+Math.sin(tilt)*far,c.z+Math.cos(yaw)*Math.cos(tilt)*far);
   const ground=show.ride.course.height(cam.position.z,cam.position.x)+.25;cam.position.y=Math.max(cam.position.y,ground);cam.lookAt(c.x,c.y-drop,c.z);
   key.position.set(c.x+3.5,c.y+8,c.z+4.5);key.target.position.copy(c);rim.position.set(c.x-5,c.y+4,c.z-6);rim.target.position.copy(c);
 }
-const angleOf=m=>m.view??({rails:.95,takeoffs:1.05,air:.75,grabs:.7,landings:1.05,turns:.55,foot:.85,carry:.8})[m.group], farOf=m=>({rails:4.7,takeoffs:4.8,air:5.2,grabs:4.4,landings:5,turns:4.8,foot:4.2,carry:5.2})[m.group];
+const angleOf=m=>m.view??({rails:.95,takeoffs:1.05,air:.75,grabs:.7,landings:1.05,turns:.55,foot:.85,carry:.8,faces:.35})[m.group]??.5, farOf=m=>({rails:4.7,takeoffs:4.8,air:5.2,grabs:4.4,landings:5,turns:4.8,foot:4.2,carry:5.2,faces:.92,together:4.8})[m.group]??4.7;
 
 /* ---------- the wall ---------- */
-const CELL=200, COLS=8, MOST=48, cards=new Map(), queue=new Set();
-const label=m=>m.sport==='board'?'Snowboard':'Skis';
+const CELL=200, COLS=8, MOST=64, cards=new Map(), queue=new Set();
+const label=m=>PEOPLE.has(m.group)?{faces:'Face',dance:'Dance',together:'Two people'}[m.group]||'Gesture':m.sport==='board'?'Snowboard':'Skis';
 for(const [g,title] of GROUPS){
   const list=MOVES.filter(m=>m.group===g), sec=document.createElement('section');sec.id='g-'+g;
   const h=document.createElement('h2');h.textContent=title;const ul=document.createElement('ul');ul.className='grid';sec.append(h,ul);
   for(const m of list){const li=document.createElement('li'), b=document.createElement('button'), c=document.createElement('canvas'), s=document.createElement('small');c.width=c.height=CELL;c.setAttribute('aria-hidden','true');s.textContent=label(m);b.append(c,m.name,s);b.addEventListener('click',()=>open(m));li.append(b);ul.append(li);
     cards.set(m.id,{m,li,canvas:c,ctx:c.getContext('2d'),seen:false,blob:null,sheet:null,frames:0,time:1});}
   $('shelves').append(sec);
-  const a=document.createElement('a');a.href='#g-'+g;a.textContent=title.replace(/ and .*|,.*/,'');a.addEventListener('click',e=>{e.preventDefault();sec.scrollIntoView({behavior:calm?'auto':'smooth'});});$('groups').append(a);
+  const a=document.createElement('a');a.href='#g-'+g;a.textContent=title.replace(/ and .*|,.*| in the .*/,'');a.addEventListener('click',e=>{e.preventDefault();sec.scrollIntoView({behavior:calm?'auto':'smooth'});});$('groups').append(a);
 }
 const byEl=new Map([...cards.values()].map(c=>[c.li,c]));
 const eye=new IntersectionObserver(es=>{for(const e of es){const c=byEl.get(e.target);c.seen=e.isIntersecting;
@@ -156,11 +170,11 @@ function work(){
     if(!job){
       const c=queue.values().next().value;if(!c)return;queue.delete(c);
       try{
-        const show=makeShow(c.m), long=Math.min(show.length,c.m.id.includes('fall')?9:4), n=Math.min(MOST,Math.max(12,Math.round(long*12.5)));
+        const show=makeShow(c.m), long=Math.min(show.length,c.m.id.includes('fall')?9:PEOPLE.has(c.m.group)?8:4), n=Math.min(MOST,Math.max(12,Math.round(long*(long>5?10:12.5))));
         c.frames=n;c.time=long;paper.width=COLS*CELL;paper.height=Math.ceil(n/COLS)*CELL;gl.setSize(CELL,CELL,false);cam.aspect=1;cam.updateProjectionMatrix();show.on();job={c,show,i:0,n,from:show.length-long};
       }catch(e){console.error(c.m.id,e);continue;}
     }
-    const {c,show,i,n,from}=job;show.to(from+c.time*i/n);frame(show,angleOf(c.m),.2,farOf(c.m));gl.render(scene,cam);
+    const {c,show,i,n,from}=job;show.to(from+c.time*i/n);frame(show,angleOf(c.m),close(c.m)?.03:.2,farOf(c.m));gl.render(scene,cam);
     pen.drawImage(gl.domElement,(i%COLS)*CELL,(i/COLS|0)*CELL);if(!i||i===n>>1)c.ctx.drawImage(gl.domElement,0,0);
     if(++job.i===n){show.off();job=null;paper.toBlob(b=>{c.blob=b;if(c.seen)unpack(c);},'image/jpeg',.82);return;} // the paper is needed for the next one, so wait a frame
   }while(performance.now()<until);
@@ -169,18 +183,18 @@ function wall(now){
   for(const c of cards.values())if(c.sheet&&!calm){const i=Math.floor(now/1000/c.time*c.frames)%c.frames;if(i!==c.shown){c.shown=i;c.ctx.drawImage(c.sheet,(i%COLS)*CELL,(i/COLS|0)*CELL,CELL,CELL,0,0,CELL,CELL);}}
 }
 let sport='';
-document.querySelectorAll('[data-sport]').forEach(b=>b.addEventListener('click',()=>{sport=b.dataset.sport;document.querySelectorAll('[data-sport]').forEach(o=>o.setAttribute('aria-pressed',o===b));for(const c of cards.values())c.li.hidden=!!sport&&c.m.sport!==sport;}));
+document.querySelectorAll('[data-sport]').forEach(b=>b.addEventListener('click',()=>{sport=b.dataset.sport;document.querySelectorAll('[data-sport]').forEach(o=>o.setAttribute('aria-pressed',o===b));for(const c of cards.values())c.li.hidden=!!sport&&c.m.sport!==sport&&!PEOPLE.has(c.m.group);}));
 
 /* ---------- the big view ---------- */
 const view={show:null,playing:true,speed:1,skin:'dressed',spin:!calm,yaw:.8,tilt:.2,zoom:1,t:0};
 const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>', PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>';
 const playing=on=>{view.playing=on;$('play').innerHTML=on?PAUSE:PLAY;$('play').setAttribute('aria-label',on?'Pause':'Play');};
 const spinning=on=>{view.spin=on;$('spin').setAttribute('aria-pressed',on);};
-const listed=()=>MOVES.filter(m=>!sport||m.sport===sport);
+const listed=()=>MOVES.filter(m=>!sport||m.sport===sport||PEOPLE.has(m.group));
 function dropJob(){if(job){job.show.off();queue.add(job.c);job=null;}}
 function wear(t){view.show?.off();view.show=makeShow(view.move,view.skin);view.show.on();view.t=t;$('readout').textContent='';}
 function open(m,push=true){
-  dropJob();const fresh=!$('viewer').open;view.move=m;$('moveName').textContent=m.name;$('moveNote').textContent=m.note;view.yaw=angleOf(m);view.zoom=1;if(fresh)view.tilt=.2;
+  dropJob();const fresh=!$('viewer').open;view.move=m;$('moveName').textContent=m.name;$('moveNote').textContent=m.note;view.yaw=angleOf(m);view.zoom=1;if(fresh||close(m))view.tilt=close(m)?.03:.2;
   if(fresh)$('viewer').showModal();if(push)history.replaceState(null,'','#'+m.id);document.title=m.name+' · STEEZ!';size();wear(0);playing(true);if(fresh)$('stage').focus({preventScroll:true});
 }
 function shut(){view.show?.off();view.show=null;history.replaceState(null,'',location.pathname);document.title='Motion library · STEEZ!';gl.setPixelRatio(1);cards.get(view.move?.id)?.li.querySelector('button').focus({preventScroll:true});}
@@ -221,7 +235,7 @@ function tick(now){
 await fetchCloth().catch(e=>console.warn(e));
 const asked=()=>moveById(decodeURIComponent(location.hash.slice(1)));
 addEventListener('hashchange',()=>{const m=asked();if(m)open(m,false);});
-if(asked())open(asked(),false);
+if(asked())open(asked(),false);else $(location.hash.slice(1))?.scrollIntoView(); // #g-faces goes to a shelf
 requestAnimationFrame(tick);
 // For tests and for taking pictures: one move at one moment, from any side.
 window.library={open:id=>open(moveById(id)),at(t,yaw,tilt,zoom){playing(false);spinning(false);view.t=t;if(yaw!==undefined)view.yaw=yaw;if(tilt!==undefined)view.tilt=tilt;if(zoom)view.zoom=zoom;},view,cards,get busy(){return queue.size+!!job;}};

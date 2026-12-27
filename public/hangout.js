@@ -2,9 +2,14 @@
    poses, smalltalk.js the people and what they say, basefolk.js where everyone is. You choose everything yourself: a button only shows up when there
    is something in reach, and pushing the stick always gets you up again. */
 import {CHEER,DANCE,DANCES,FIVE,FOOD,LOUNGE,MUG,SIT,TOAST,WARM,WAVE} from './lounge.js';
+import {gestOf,secsOf} from './gestures.js';
 import {LEVELS,LINES,REST,askThem,asksFor,makeChat} from './smalltalk.js';
 import * as WALLET from './wallet.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), to=(v,k,by)=>v<k?Math.min(k,v+by):Math.max(k,v-by), wrap=a=>a-Math.round(a/(2*Math.PI))*2*Math.PI;
+// What your hands say with each kind of answer.
+const SPEAK={joke:'laughing',chill:'shrug',geek:'explaining',send:'yes',warm:'compliment'};
+// What you can pick from the Gestures card: [what the button says, which one].
+export const GESTURES=[['Wave','wave'],['Big wave','big-wave'],['Come over','come-here'],['Look over there','over-there'],['Clap','clapping'],['Stomped it!','celebrate'],['Laugh','laughing'],['No idea','shrug'],['Yes','yes'],['No way','no'],['Bow','bow'],['Shy look','shy-look'],['Wink','wink'],['Arms crossed','arms-crossed'],['Freezing','shivering'],['Oh no','facepalm']];
 const REACH={sit:2.1,eat:1.9,warm:1.9,dance:1.6}, NEAR=2.7, LEAVE=4.2, COUNTER=4.6, LIFT=5, DOOR=3.6;
 const FULL=100;
 export const DONE=[.42,.8,1.05]; // how brown a marshmallow is once it is warm, golden and burnt
@@ -88,7 +93,7 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
   // They are done, so it is your turn to ask something.
   function turn_(){talk.asks=asks(talk.p);talk.answers=talk.asks.map(a=>a[1]);talk.left=talk.answers.length?25:5;}
   function answer(i){
-    if(!talk||!talk.answers[i])return false;if(talk.asks){ask(talk.asks[i][0]);return true;}const before=friends.level(talk.p.who.id), r=talk.chat.pick(i), o=talk.chat.say();if(!r)return false;
+    if(!talk||!talk.answers[i])return false;if(talk.asks){ask(talk.asks[i][0]);return true;}const before=friends.level(talk.p.who.id), r=talk.chat.pick(i), o=talk.chat.say();if(!r)return false;gesture(SPEAK[r.kind]);
     talk.level=friends.level(talk.p.who.id);talk.note=r.up?r.up===1?`You have met ${talk.p.who.name}`:r.up===2?`${talk.p.who.name} is your friend now`:`${talk.p.who.name} is part of your crew now`:r.plus>1?'They liked that':'';
     if(r.plus>1)talk.p.laugh=r.kind==='joke';if(r.up>1)talk.p.hi=1.4;
     talk.line=o?`${r.line}\n${o.line}`:`${r.line}\n${talk.chat.bye()}`;talk.answers=o?.answers||[];
@@ -96,6 +101,8 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
     const more=welcome(talk.p.who,before);if(more){talk.line=`${r.line}\n${more}`;talk.note=BEANIE;}
     return true;
   }
+  // One gesture from start to end. Nothing starts while another is going.
+  function gesture(id){if(P.gestT>0||!P.foot)return false;P.gest=id==='wave'?WAVE:gestOf(id);P.gestT=P.gest?1e-3:0;return !!P.gest;}
   function greet(){
     if(P.gestT>0||!P.foot)return;const m=mates().find(m=>far(m)<2.2), p=room()?.folk.filter(p=>awake(p)&&far(p)<9).sort((a,b)=>far(a)-far(b))[0], five=m||p&&far(p)<1.9&&friends.level(p.who.id)>1;
     P.gest=five?FIVE:P.hang===DANCE?CHEER:WAVE;P.gestT=1e-3;facing=five?m||p:null;if(p&&!m)setTimeout_(.35,()=>{p.hi=1.3;});
@@ -124,7 +131,7 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
     }
     if(P.hang&&!want){
       P.hangK=to(P.hangK,up?0:1,dt/(P.hang===SIT?.75:.5));P.v=0;P.turn+=wrap(spot.way-(P.base||0)-P.turn)*(1-Math.exp(-6*dt));
-      if(P.hang===DANCE){P.hangT+=dt/(v.base.beat||.5);P.hangA=to(P.hangA,move,dt*3);}
+      if(P.hang===DANCE){P.hangT+=dt/(v.base.beat||.5);P.hangA=to(P.hangA,move,dt*Math.max(3,Math.abs(move-P.hangA)>1.01?20:0));}
       if(up&&!P.hangK){P.hang=0;up=false;at=null;free();}
     }
     if(at){P.s=at.s;P.x=at.x;P.y=height(at.s,at.x);P.yaw=P.turn;}
@@ -133,7 +140,7 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
     if(next!==null){P.itemIn=to(P.itemIn,0,dt*4);if(!P.itemIn){P.item=next;P.itemK=0;next=null;}}else if(P.item)P.itemIn=to(P.itemIn,1,dt*3);
     if(sipAt>=0){sipAt+=dt;P.sip=clamp(Math.min(sipAt/.5,(1.7-sipAt)/.5));if(sipAt>1.7){P.sip=0;sipAt=-1;if(++bites>=(P.item===MUG?5:4)){const m=P.item===TOAST?MALLOW:(meal||COCOA)[2], had=WALLET.energy();meal=null;WALLET.eat(m);if(P.item!==TOAST||had<FULL)say(had>=FULL?P.item===MUG?'All gone. That was good':'That hit the spot':`Energy ${Math.round(WALLET.energy())} of ${FULL}`,1.8);next=0;}}}
     if(P.item===TOAST&&next===null&&sipAt<0){if(fire()){const was=toastName(P.itemK);P.itemK=Math.min(1.3,P.itemK+dt/17);const now=toastName(P.itemK);if(now!==was)say(now==='golden'?'Turning golden':now==='burnt'?'It is on fire!':'Getting dark',1.4);}else if(!P.hang)next=0;}
-    if(P.gestT>0){P.gestT+=dt/1.15;if(P.gestT>=1){P.gestT=0;P.gest=0;}
+    if(P.gestT>0){P.gestT+=dt/secsOf(P.gest);if(P.gestT>=1){P.gestT=0;P.gest=0;}
       if(P.gest===FIVE&&clock-clapped>2&&P.gestT>.3)for(const m of mates())if(m.gest===FIVE&&far(m)<2.4){clapped=clock;say(`High five, ${m.name}!`,1.6);break;}}
     // Friends wave when they see you, and come over when you sit down.
     for(const p of folk.folk){if(!awake(p)||friends.level(p.who.id)<2)continue;const d=far(p);if(d<11&&!((waved.get(p.who.id)||-99)>clock-90)){waved.set(p.who.id,clock);p.hi=1.6;}}
@@ -146,7 +153,7 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
     if(!P.gestT)facing=null;const o=talk?.p||facing;if(o&&!P.hang&&!want&&push<.3){P.turn+=wrap(Math.atan2(o.x-P.x,o.s-P.s)-(P.base||0)-P.turn)*(1-Math.exp(-5*dt));P.yaw=P.turn;} // face whoever you talk to, or high five
     if(talk){talk.left-=dt;if(far(talk.p)>LEAVE||talk.left<0||P.v>1.4)close();else talk.p.saying=talk.answers.length?1:0;}
   }
-  return {step,stand,greet,place,answer,close,stop,offers:()=>talk?[]:near(),
+  return {step,stand,greet,gesture,place,answer,close,stop,offers:()=>talk?[]:near(),
     get busy(){return !!(P.hang||want);}, lines:LINES, get on(){return !!here();}, get there(){return !!place();}, get dancing(){return P.hang===DANCE;}, get five(){return mates().some(m=>far(m)<2.2);},
     // What is on the card: who is talking, how well you know them, what they say and what you can answer.
     get talk(){return talk&&{name:talk.p.who.name,level:talk.level,levelName:talk.heart?'Sweetheart':LEVELS[talk.level][1],heart:talk.heart,line:talk.line,answers:talk.answers,note:talk.note,cup:talk.p.cup};}};
