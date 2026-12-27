@@ -5,11 +5,11 @@
    A takeoff you arrive at already carving keeps its lean, with the feet closer together.
    Everything is kept in a few plain numbers on the rider, so replays, ghosts and friends' screens draw the same thing:
      set    -1 to 1   how much spin is being set up, + to the left
-     coil   -1 to 1   -1 fully wound away from the spin, 0 square, 1 thrown open into it
+     unwound -1 to 1  -1 fully wound away from the spin, 0 square, 1 thrown open into it
      brace   0 to 1   feet apart, on their inside edges
      arc     0 to 1   arriving on a carve                                                                                                     */
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), mix=(a,b,t)=>a+(b-a)*t, follow=(x,to,rate,dt)=>x+(to-x)*(1-Math.exp(-rate*dt)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
-export const FRESH={set:0,coil:0,brace:0,arc:0};
+export const FRESH={set:0,unwound:0,brace:0,arc:0};
 export const EARLY=1.1, HELD=.95; // seconds before the lip: when the feet start to go apart, and from when a wind-up rides straight
 const ready=p=>p.surface==='snow'&&!p.pipe&&!p.foot&&!p.fix&&!p.done&&!p.rail&&p.v>4&&p.lipIn!==null&&p.lipIn!==undefined;
 /* With pop held on the way up a jump, a stick pushed all the way over winds you up. It no longer turns the skis too, or the harder you wound up the
@@ -19,7 +19,7 @@ export function prepare(p,dt){
   if(p.surface==='air'){
     // Off the lip: arms fly open into the turn, then everything comes back in. The feet stay apart for a moment longer.
     const t=p.airTime, going=Math.abs(p.set)>.05&&p.spin*p.set>0;
-    p.coil=follow(p.coil,going&&t<.32?1:0,going&&t<.32?16:7,dt);
+    p.unwound=follow(p.unwound,going&&t<.32?1:0,going&&t<.32?16:7,dt);
     p.set=follow(p.set,0,!going||p.slip?12:t<.22?.6:6,dt);p.brace=follow(p.brace,0,t<.1?1.5:6,dt);p.arc=follow(p.arc,0,6,dt);
     return;
   }
@@ -35,14 +35,14 @@ export function prepare(p,dt){
   // Faster means a bigger jump and a bigger spin, so more of everything. A small push of the stick is a small spin.
   const much=way?(.45+.55*clamp((push>.3?push-.3:.7)/.45,0,1))*mix(.55,1,clamp((p.v-7)/7,0,1)):0;
   p.set=follow(p.set,way*much,way?15:7,dt);
-  p.coil=follow(p.coil,way?p.windup?.75:-1:0,way?p.windup?17:13:7,dt);
+  p.unwound=follow(p.unwound,way?p.windup?.75:-1:0,way?p.windup?17:13:7,dt);
   p.brace=follow(p.brace,on&&loaded?mix(.28,.95,Math.abs(p.set))*(1-.55*p.arc):0,loaded?9:7,dt);
 }
 /* How fast the legs straighten, `t` seconds into the push. They gather speed and finish just past the lip. Starting at full speed threw the body
    a third of a metre up in one frame. */
 export const legs=t=>20*clamp(t/.14,.08,1);
 // How far the shoulders are turned against the hips by it, + to the left.
-export const twistOf=p=>p.set*p.coil*(p.coil<0?.95:.45);
+export const twistOf=p=>p.set*p.unwound*(p.unwound<0?.95:.45);
 // The edge a board is tipped onto when nothing else tips it, as a share of a full lean, + the way a left turn leans.
 export const edgeOf=p=>p.board?p.set*.3*(1-Math.min(1,Math.abs(p.edge)*1.3)):0;
 // Up a ramp the snow pushes back harder than on the hill, so a carve there is ridden with less lean than the same turn on the flat. Film shows 15 to 25 degrees.
@@ -50,7 +50,7 @@ export const taller=p=>1-.48*p.arc;
 export const WIDE=4; // how much further apart the boots go, in pose.wide
 /* Lays it over a finished pose. `wide` is the stance as it was before the style of the rider was put over it, and `toe` is + on the toe edge. */
 export function windUp(p,pose,board,wide,toe,free){
-  const k=Math.abs(p.set)*free, wound=k*clamp(-p.coil*1.2,0,1), open=k*clamp(p.coil,0,1), snow=p.surface==='snow';
+  const k=Math.abs(p.set)*free, wound=k*clamp(-p.unwound*1.2,0,1), open=k*clamp(p.unwound,0,1), snow=p.surface==='snow';
   if(!board&&p.brace>.002){
     pose.wide=mix(pose.wide,wide,Math.min(1,p.brace*1.6));
     pose.dig=.34*p.brace*(1-p.arc)*(snow?1:.5);
@@ -60,7 +60,7 @@ export function windUp(p,pose,board,wide,toe,free){
   // Chest up over soft knees. Nobody winds up folded in half.
   pose.crouch=mix(pose.crouch,Math.min(pose.crouch,board?.88:.58),wound);
   pose.lean-=(board?toe>0?-.2:.08:.16)*wound; // over the toes the chest comes down with the knees
-  pose.wind={w:ease(k*1.5),way:Math.sign(p.set),open:(clamp(p.coil,-1,1)+1)/2,toe:board?clamp(toe*3,-1,1):0};
+  pose.wind={w:ease(k*1.5),way:Math.sign(p.set),open:(clamp(p.unwound,-1,1)+1)/2,toe:board?clamp(toe*3,-1,1):0};
   pose.throw=(pose.throw||0)*(1-k);pose.swing*=1-k;pose.hang*=1-k;pose.ready=(pose.ready||0)*(1-k);pose.loose=(pose.loose||0)*(1-k);pose.glide=(pose.glide||0)*(1-k);
   if(board)pose.deck=(snow?1:Math.exp(-p.airTime*5))*k*.3*clamp(toe*4,-1,1);
 }

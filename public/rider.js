@@ -574,6 +574,8 @@ export function makeRider(o) {
       }
       // A hanging arm points at the ground, not along the back, however far the rider is folded over.
       if (p.hang) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * ((board && s === front ? .05 : .09) + .25 * (p.spread || 0)) * H, (-.28 + .16 * (p.spread || 0)) * H, (!board ? .07 + s * .02 : s === front ? .06 : .015) * H)), p.hang);
+      // Arms out on steel, measured from the shoulder in body heights.
+      const out_ = p.hands?.[i]; if (out_) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * out_.x * H, out_.y * H, out_.z * H)), out_.w * (1 - K));
       if (p.drape || p.sweep) {
         const bias = s * (p.drape || 0), sweep = s * (p.sweep || 0);
         to.y += H * (.075 * bias - .034 * sweep);

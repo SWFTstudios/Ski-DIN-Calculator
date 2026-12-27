@@ -11,7 +11,7 @@ function jump({ way = 1, from = .75, board = false, goofy = false, own = true, s
     const left = p.surface === 'snow' ? p.lipIn ?? 9 : 0; p.move = left < from ? way * stick : 0; if (p.surface === 'snow' && left < .8 && !p.held && !p.windup) loadPad(p, 0, 0, hill); if (p.popNow && p.held) release(p, hill);
     if (p.surface === 'air') { gone += 1 / 60; if (gone > .25) p.move = way; }
     advance(p, hill, 1 / 60, board, !board); animateRide(p, r, hill); r.root.updateMatrixWorld(true); const j = r.joints(), w = v => r.body.localToWorld(v.clone()), up = p.surface === 'air';
-    out.push({ at: up ? p.airTime : -(p.lipIn ?? 9), x: p.x, turn: p.turn, edge: p.edge, set: p.set, coil: p.coil, spin: p.spin, twist: p.shoulders * D, apart: j.feet[0].distanceTo(j.feet[1]), knee: [0, 1].map(k => bend(j.hips[k], j.knees[k], j.feet[k])), hip: w(j.hip), neck: w(j.neck), feet: j.feet.map(w), hands: j.hands.map(w), rel: j.hands.map(h => w(h).sub(w(j.neck))), face: Math.min(...j.hands.map(h => w(h).distanceTo(r.head.getWorldPosition(r.head.position.clone())))) });
+    out.push({ at: up ? p.airTime : -(p.lipIn ?? 9), x: p.x, turn: p.turn, edge: p.edge, set: p.set, spin: p.spin, twist: p.shoulders * D, apart: j.feet[0].distanceTo(j.feet[1]), knee: [0, 1].map(k => bend(j.hips[k], j.knees[k], j.feet[k])), hip: w(j.hip), neck: w(j.neck), feet: j.feet.map(w), hands: j.hands.map(w), rel: j.hands.map(h => w(h).sub(w(j.neck))), face: Math.min(...j.hands.map(h => w(h).distanceTo(r.head.getWorldPosition(r.head.position.clone())))) });
   }
   r.dispose(); return out;
 }
