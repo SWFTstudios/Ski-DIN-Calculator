@@ -5,6 +5,7 @@
    The shapes and timings come from footage of real people: docs/on-foot.md says which numbers were read and which were chosen. */
 import {handled,freeHand,UNDER} from './handling.js';
 import {deckAt} from './inside.js';
+import {madeOf} from './foley.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 export const VAULT=1, CLIMB=2, UP=3; // over on one hand at a run, climbing over at a walk, climbing up onto something
@@ -32,6 +33,12 @@ const broad=f=>f.w>=.5&&(f.box||f.solid||f.ledge);
 export function topAt(course,s,x,edge=0){
   let top=deckAt(course,s,x);for(const f of steel(course,s,x)){if(!broad(f))continue;const [u,w]=local(f,s,x);if(u<f.on-edge||u>f.off+edge||Math.abs(w)>f.w/2+edge)continue;const y=course.railY(f,f.s+clamp(u,f.on,f.off));if(top===null||y>top)top=y;}
   return top;
+}
+// What that is made of, for the sound of your steps: 'wood', 'stone', 'box', 'metal', or nothing on snow. `y` is where your feet are.
+export function floorKind(course,s,x,y){
+  const d=deckAt(course,s,x);if(d!==null&&y>d-.25)return 'wood';
+  for(const f of steel(course,s,x)){if(!broad(f))continue;const [u,w]=local(f,s,x);if(u<f.on||u>f.off||Math.abs(w)>f.w/2+.1||y<course.railY(f,f.s+clamp(u,f.on,f.off))-.12)continue;const m=madeOf(f);return m==='bin'?'metal':m==='wood'||m==='edge'?'wood':m==='stone'?'stone':'box';}
+  return treadAt(course,s,x)?'stone':'';
 }
 // The floor under your feet: the snow, or the top of whatever low thing you can step up on from where you are (`y`).
 export function floorAt(course,s,x,y){const g=course.height(s,x), t=topAt(course,s,x);return t!==null&&t>g&&t<=y+STEP?t:g;}

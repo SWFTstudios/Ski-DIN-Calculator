@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import './fixtures/load-runs.mjs';
 import {mix,events,keep,snowUnder,song} from '../public/sound.js';
 import {spawn,advance,pop,loadPad,release} from '../public/freeride.js';
 import {BEAT} from '../public/village.js';
-import {plainSlope} from '../public/course.js';
+import {RUNS,makeCourse,plainSlope} from '../public/course.js';
+import {KINDS,FLOORS,madeOf,railSound,stepOn} from '../public/foley.js';
+import {MAP} from '../public/foleymap.js';
+import {floorKind,treadAt,topAt} from '../public/onfoot.js';
+import {deckAt,roomsOf} from '../public/inside.js';
 const env={down:.3,off:-9,snow:'auto',indoor:false}, hill=plainSlope(10);
 const at=(o,e={})=>mix({...spawn(hill,50,0),...o},{...env,...e});
 const snowy=['glide','grit','carve','scrape','plume','slush'];
@@ -53,4 +58,27 @@ test('Edge pitch follows load and a pop off steel rings just once',()=>{
 test('The music at the lodge is only there near it, keeps to the beat of the lights, and never clips',()=>{
   assert.equal(at({v:3}).party,0);assert.equal(at({v:3},{party:{near:.4,pan:-.5}}).party,.4);assert.equal(at({v:3},{fire:{near:.2,pan:0}}).fire,.2);
   const a=song(8000);assert.equal(a.length,Math.round(BEAT*32*8000));let top=0;for(const v of a){assert.ok(Number.isFinite(v));top=Math.max(top,Math.abs(v));}assert.ok(top>.3&&top<1);
+});
+test('Every rail is made of something, and different ones do not sound alike',()=>{
+  const f=o=>({on:0,off:9,w:.1,...o}), rails={rail:f({}),handrail:f({street:true}),tube:f({tube:true,w:.4}),barrel:f({tube:true,w:.9}),box:f({box:true,w:.6}),edge:f({box:true,ledge:true,colour:'#8d99a8'}),stone:f({box:true,ledge:true,colour:'#9b9a96'}),wood:f({tube:true,log:true,w:.42}),bin:f({box:true,look:'bin'})};
+  for(const [kind,r] of Object.entries(rails)){assert.equal(madeOf(r),kind);const m=at({v:12,surface:r.box?'box':'rail',rail:r});assert.equal(KINDS[m.rubKind-1],kind);assert.ok(m.rub>.4);assert.ok(MAP['hit_'+kind]&&MAP['rub_'+kind]);}
+  assert.ok(railSound(f({tube:true,w:1.2,off:18})).rate<railSound(f({tube:true,w:.6,off:6})).rate);
+  const hop=events(keep({surface:'rail',rail:rails.rail}),{surface:'rail',rail:rails.tube,v:9});assert.equal(hop[0][0],'rail');assert.equal(hop[0][2].rail.kind,railSound(rails.tube).kind); // from one straight onto the next
+});
+test('Steps change with what is underfoot',()=>{
+  const on=(e,p={})=>stepOn(snowUnder({...spawn(hill,50,0),...p},{...env,...e}));
+  assert.equal(on({}),'packed');assert.equal(on({soft:.9}),'powder');assert.equal(on({snow:'ice'}),'crisp');assert.equal(on({snow:'slush'}),'slush');assert.equal(on({floor:'wood',snow:'ice'}),'wood');
+  for(const k of ['packed','powder','crisp','slush',...FLOORS])assert.ok(MAP['step_'+k].length>2,k);
+});
+test('The feet know wood, stone and snow apart',()=>{
+  const [id,run]=Object.entries(RUNS).find(([,r])=>r.decor.city), city=makeCourse({...run,id}), f=city.city.flights[0], x=city.city.stairsFrom+1, tread=treadAt(city,f.s+.1,x);
+  assert.equal(floorKind(city,f.s+.1,x,tread.y),'stone');
+  const block=city.rails.find(r=>r.ledge&&r.bare), s=block.s+(block.on+block.off)/2;assert.equal(floorKind(city,s,block.x,topAt(city,s,block.x)),'stone');
+  const [wid,wood]=Object.entries(RUNS).find(([,r])=>r.open), hillside=makeCourse({...wood,id:wid}), room=roomsOf(hillside)[0];
+  if(room){const [a,b]=room.outof(0,0);assert.equal(floorKind(hillside,a,b,deckAt(hillside,a,b)),'wood');assert.equal(floorKind(hillside,a+80,b,hillside.height(a+80,b)),'');}
+});
+test('Ordinary snow hardly crackles while you ride',()=>{assert.ok(at({v:15}).grit<at({v:15},{snow:'ice'}).grit*.25);});
+test('The sound file is served to players and kept for riding without signal',()=>{
+  const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');assert.ok(read('public/sw.js').includes("'/foley.mp3'"));assert.ok(read('src/worker.js').includes("'/foley.mp3': ["));assert.ok(read('wrangler.jsonc').includes('public/*.mp3'));
+  assert.ok(readFileSync(new URL('../public/foley.mp3',import.meta.url)).length<700e3);
 });
