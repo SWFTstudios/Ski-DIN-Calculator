@@ -99,24 +99,23 @@ ratio *= 1 - flush[..., None] * np.array([-.03, .13, .1]); ratio *= 1 - .09 * (n
 ratio *= (1 + .035 * noise(3) * .6 + .02 * noise(9))[..., None]
 # seam between the lips
 seam = np.exp(-((Y - (E - .665 + .02 * (AX / .3) ** 2)) / .011) ** 2) * st(.31, .26, AX) * front; ratio *= 1 - .55 * seam[..., None]
-hgt = np.full((S, S), .5); pores = noise(1.0); hgt += pores * .035 * (.6 + .8 * flush) * (1 - lips); hgt += .05 * noise(1.6) * (1 - lips) * .6
+hgt = np.full((S, S), .5); pores = noise(1.0); hgt += pores * .035 * (.6 + .8 * flush) * (1 - lips); hgt += .022 * noise(1.6) * (1 - lips) * .6
 crease = np.asarray(Image.fromarray(rnd.standard_normal((S // 8, S)).astype(np.float32)).resize((S, S), Image.BICUBIC)); hgt += lips * .075 * blur(crease, .7); gloss = np.clip(.5 + .28 * lips + .13 * np.exp(-((AX / .3) ** 2)) * front * st(E - .75, E - .2, Y) + .03 * noise(2), 0, 1)
 freckle = noise(1.1) + .5 * noise(.8); ratio *= 1 - (.1 * st(1.7, 2.6, freckle) * np.clip(flush * 1.2, 0, 1))[..., None]
-# eyebrows and stubble, hair by hair
-big = 4; brow, stub = Image.new('L', (S * big, S * big), 0), Image.new('L', (S * big, S * big), 0); bd, sd = ImageDraw.Draw(brow), ImageDraw.Draw(stub)
+# stubble, hair by hair
+big = 4; stub = Image.new('L', (S * big, S * big), 0); sd = ImageDraw.Draw(stub)
 px = lambda a, y: ((a / (2 * np.pi) + .5) * S * big, (y - LO) / (HI - LO) * S * big)
-for side in (1, -1):
-    for _ in range(420):
-        t = rnd.random() ** .9; x = .1 + .47 * t; mid = E + .175 + .075 * np.sin(min(1, t * 1.25) * np.pi * .62) - .1 * max(0, t - .6) ** 1.3; wide = .05 * (1 - t) ** .55 + .008; y = mid + rnd.uniform(-1, 1) * wide * .8; a = np.arctan2(x, .97 - .28 * t * t); lean = .35 + 1.0 * min(1, t * 2.2) - (y - mid) * 6; l = .05 + .03 * rnd.random()
-        p0, p1 = px(side * a, y), px(side * (a + l * np.sin(lean) / 1.0), y + l * np.cos(lean) * .75); bd.line([p0, p1], fill=int(150 + 90 * rnd.random()), width=int(rnd.integers(3, 6)))
+# the eyebrows are hair in face.js; the picture only holds the soft shade under them, in the same place as the stubble
+tb = np.clip((AX - .125) / .4, 0, 1); mid = E + .138 + .05 * np.sin(np.minimum(1, tb * 1.45) * np.pi / 2) - .13 * np.clip(tb - .62, 0, 1) ** 1.2
+shade = np.exp(-((Y - mid) / (.034 * (1 - .55 * tb * tb))) ** 2) * st(.1, .2, AX) * st(.55, .44, AX) * front * (.8 + .2 * noise(.8).clip(-1, 1))
 def beardAt(x, y, zz):
     x = np.abs(x); jaw = st(.62, .3, zz) * 0; line = np.interp(x, [0, .2, .33, .45, .6, .72, .9], [E - .47, E - .47, E - .56, E - .6, E - .42, E + .05, E + .1]) # the cheek line rises to the sideburns
     w = st(line + .03, line - .05, y) * st(E - 1.33, E - 1.16, y) * st(.02, .22, zz); mouth = ((x / .33) ** 2 + ((y - (E - .66)) / .125) ** 2); return w * st(.85, 1.25, mouth)
 for _ in range(26000):
     a, y = rnd.uniform(-1.75, 1.75), rnd.uniform(E - 1.35, E + .1); i, j = int((a / (2 * np.pi) + .5) * S), int((y - LO) / (HI - LO) * S)
     if rnd.random() < beardAt(X[j, i], Y[j, i], Z[j, i]): p = px(a, y); sd.line([p, (p[0] + rnd.uniform(-2, 2), p[1] - rnd.uniform(3, 8))], fill=int(110 + 130 * rnd.random()), width=2)
-brow, stub = [np.asarray(b.resize((S, S), Image.LANCZOS)).astype(float) / 255 for b in (brow, stub)]
-brow = np.clip(brow * 1.15 + .25 * blur(brow, 2), 0, 1); ratio *= 1 - brow[..., None] * np.array([.74, .8, .82]); hgt += brow * .16; stub = np.clip(stub + .35 * blur(stub, 2.5), 0, 1)
+stub = np.asarray(stub.resize((S, S), Image.LANCZOS)).astype(float) / 255
+stub = np.clip(stub + .35 * blur(stub, 2.5), 0, 1); stub = np.where(Y > E + .07, np.clip(shade, 0, 1), stub)
 left = np.clip(ratio * .5, 0, 1); right = np.stack([np.clip(hgt, 0, 1), gloss, stub], -1)
 Image.fromarray((np.concatenate([left, right], 1)[::-1] * 255).round().astype(np.uint8)).save(out + '/face.webp', quality=88, method=6)
 
@@ -142,4 +141,4 @@ add('shapes', np.concatenate([np.round(s / Q).astype(np.int16).ravel() for s in 
 add('index', index, 'uint16', 1); add('wear', np.round(np.clip(np.c_[ao[vid], bx, hair], 0, 1) * 255).astype(np.uint8).ravel(), 'uint8', 3)
 head = json.dumps({'scale': Q, 'count': len(vid), 'people': len(PEOPLE), 'parts': parts}).encode(); head += b' ' * (-len(head) % 4)
 open(out + '/face.cloth', 'wb').write(struct.pack('<I', len(head)) + head + blob)
-print(len(vid), 'points', len(index) // 3, 'triangles', len(blob), 'bytes', 'y', shapes[0][:, 1].min(), shapes[0][:, 1].max(), 'z', shapes[0][:, 2].max(), 'x', shapes[0][:, 0].max())
+print('brows above', (E + .07 - LO) / (HI - LO)); print(len(vid), 'points', len(index) // 3, 'triangles', len(blob), 'bytes', 'y', shapes[0][:, 1].min(), shapes[0][:, 1].max(), 'z', shapes[0][:, 2].max(), 'x', shapes[0][:, 0].max())

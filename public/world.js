@@ -25,6 +25,8 @@ import {isHerd,makeHerd} from './herd.js';
 import {makeBaseView} from './baseview.js';
 import { clip, deckAt, makeDoor, roomAt } from './inside.js';
 import { makeInsideView } from './insideview.js';
+import {makeCloseUp} from './closeup.js';
+import {eyeTo,join,standing} from './meet.js';
 import {makeHangout} from './hangout.js';
 import {carry} from './hangview.js';
 import {makeFriends,whoIs} from './smalltalk.js';
@@ -387,6 +389,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     ghost.last=time;
   }
   function rerun(f){
+    P.meet=P.eyes=null;
     reel.t=f.src;
     const dt=f.dt;
     if(f.shot&&f.shot!==worn){const now=ACTIONCAM.clean(f.shot);worn=f.shot;if(JSON.stringify(now)!==JSON.stringify(action)){action=now;f.cut=true;lens();}}
@@ -432,7 +435,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     advance(P,course,dt,me.board,me.o.poles);
     P.twoTap=P.surface==='air'&&P.held?doubleTap(P):'';
     if(dt&&!solo&&!split.on)marker.watch(P,where,course);
-    if(dt)hang.step(dt);kit();animateRide(P,me,course);carry(P,me);me.shadow.visible=false;
+    if(dt)hang.step(dt);kit();together();animateRide(P,me,course);carry(P,me);me.shadow.visible=false;
     effects(was);if(dt)mark(P,me,mine,dt);
     hud(P);
   }
@@ -492,15 +495,21 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   let turnUp=[];
   // The people at the base nearest to you (basefolk.js). They stay whoever you ride with; only Nobody sends them home.
-  const town=makeBaseView({scene,cam});let townOf=null;
+  const bodies=()=>makeCloseUp({cam,most:()=>device.phone?step<2?1:2:step<2?2:4,keep:device.phone?5:9,cloth:(r,dt)=>r.cloth(dt,outside),make:o=>{const r=addRider(o);r.shadow.visible=false;if(mode!=='ride')scene.add(r.root);return r;}}), town=makeBaseView({scene,cam,close:bodies()});let townOf=null;
   function atTown(dt,eye){
     const v=nearest(villageOf(course),P.s,P.x)?.base||null, room=device.phone?step<2?32:56:step<2?60:130;
     if(townOf?.v!==v||townOf.c!==course||townOf.crowded!==crowded||townOf.room!==room){townOf={v,c:course,crowded,room};town.fill(course,v,v?atBase(placeOf(where,mountainOf(where)),day,room,crowded,v.big):0,mountain.ground,v&&castOf(v.name));}
-    town.draw(dt,{me:P,hidden:unseen,eye});atLodge(dt);
+    town.draw(dt,{me:P,hidden:unseen,eye,tall:me?.H,alone:!!den||split.on||!!reel});atLodge(dt);
+  }
+  // Hands that meet and eyes that find each other (meet.js): with whoever you talk to at the base, or a friend online who stands in front of you.
+  function together(){
+    P.meet=P.eyes=null;for(const o of friends.values())o.p.meet=o.p.eyes=null;if(!P.foot||P.tumble)return;const with_=(den?indoors:town).close?.you(P,me.H,course);if(with_){P.meet=with_.meet;P.eyes=with_.eyes;return;}
+    let f=null;for(const o of friends.values())if(o.here&&o.p.foot&&Math.hypot(o.p.s-P.s,o.p.x-P.x)<(f?f.d:3))f={o,d:Math.hypot(o.p.s-P.s,o.p.x-P.x)};if(!f)return;
+    const {o}=f, a=standing(P,me.H,course.centre(P.s)), b=standing(o.p,o.r.H,course.centre(o.p.s)), [mine_,theirs]=join(a,b);P.meet=mine_;P.eyes=eyeTo(a,b);o.p.meet=theirs;o.p.eyes=eyeTo(b,a);
   }
   /* The room inside the lodge you are at (inside.js, insideview.js): its door, and a crowd of its own. People walk in and out between that one and the
      one outside. `den` is the room you stand in, or null. */
-  const lodge=makeInsideView({scene}), indoors=makeBaseView({scene,cam,most:44}), door=makeDoor({P,haul,course:()=>course});let den=null, seen=null, kept=null;indoors.shade(false);
+  const lodge=makeInsideView({scene}), indoors=makeBaseView({scene,cam,most:44,close:bodies()}), door=makeDoor({P,haul,course:()=>course});let den=null, seen=null, kept=null;indoors.shade(false);
   const live=()=>!(split.on||solo||reel)&&P.foot&&!P.tumble&&!P.seated&&!(P.seat>0)&&!P.crawling&&!hang.busy;
   function atLodge(dt){
     door.step(dt,{me:live(),others:[...[...friends.values()].filter(f=>f.here&&f.p.foot).map(f=>f.p),...(town.folk?.folk||[]).filter(p=>p.shut),...(indoors.folk?.folk||[]).filter(p=>p.shut)].map(p=>[p.s,p.x])});
@@ -512,7 +521,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const [a,b,c]=[1.25,0,-1.3].map(z=>r.outof(0,r.S.door+z)), shut=()=>r.open<.7;
     if(town.folk)town.folk.gate=p=>p.spot?.group.startsWith(r.name+' lodge')&&town.base===r.b?{out:a,mid:b,in:c,shut,to:()=>seen===r&&indoors.folk}:null;
     if(indoors.folk)indoors.folk.gate=()=>({out:c,mid:b,in:a,shut,to:()=>town.base===r.b&&town.folk});
-    indoors.draw(dt,{me:P,hidden:()=>false,eye:cam.position});
+    indoors.draw(dt,{me:P,hidden:()=>false,eye:cam.position,tall:me?.H,alone:!den||split.on||!!reel});
   }
   // The camera comes in with you and stays on this side of the walls.
   const keepIn=(eye,at)=>{if(den&&lodge.now?.seen){const head=[course.centre(P.s)+P.x,P.y+1.5*Math.sqrt(P.tall||1),P.s], k=clip(den,head,eye);
@@ -520,7 +529,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // The same people are there every time (smalltalk.js), your friends among them first.
   const pals=makeFriends(), castOf=name=>{const own=pals.list(name).map(f=>f.id.split('#')[1]).filter(k=>/^\d+$/.test(k)).map(Number).slice(0,24), left=[];for(let i=0;left.length<160;i++)if(!own.includes(i))left.push(i);const order=[...own,...left];return (i,staff)=>whoIs(name,staff?i:order[i],staff);};
   // Things to do at the base while you are off your skis (hangout.js).
-  const hang=makeHangout({P,friends:pals,haul,height:(s,x)=>deckAt(course,s,x)??course.height(s,x),door,place:()=>split.on||solo||reel||!town.base||!town.folk||townOf?.c!==course?null:den&&den===seen&&indoors.folk?{base:den.base,folk:indoors.folk}:{base:town.base,folk:town.folk},
+  const hang=makeHangout({P,friends:pals,haul,height:(s,x)=>deckAt(course,s,x)??course.height(s,x),size:()=>me?.H||1.75,door,place:()=>split.on||solo||reel||!town.base||!town.folk||townOf?.c!==course?null:den&&den===seen&&indoors.folk?{base:den.base,folk:indoors.folk}:{base:town.base,folk:town.folk},
     mates:()=>[...friends.values()].filter(f=>f.here).map(f=>({s:f.p.s,x:f.p.x,gest:f.p.gestT>0?f.p.gest:0,name:f.name})),about:()=>hang.about?.()||{},lift:()=>hang.lift?.(),shop:()=>hang.shop?.()});
   // Well behind you and not catching up: you won't see them again, so someone else can turn up instead.
   const passed=b=>{const w=(P.base||0)+P.turn;return (b.p.s-P.s)*Math.cos(w)+(b.p.x-P.x)*Math.sin(w)<-45&&b.p.v<P.v+1;};

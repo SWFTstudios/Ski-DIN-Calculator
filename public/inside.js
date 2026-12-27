@@ -73,7 +73,7 @@ const known=new WeakMap();
 /* Every room of this mountain. Places on the hill are given as `s` and `x`, metres along and across, like everywhere else; a lodge itself is straight even
    where the trail bends, so `into` and `outof` go by way of the world. */
 export function roomsOf(course){
-  if(known.has(course))return known.get(course);const v=villageOf(course), list=[];
+  course=course.whole||course;if(known.has(course))return known.get(course);const v=villageOf(course), list=[];
   for(const b of v?.bases||[])for(const [i,p] of b.pieces.entries()){
     if(p.kind!=='lodge')continue;const S=shell(p), c=Math.cos(p.way), n=Math.sin(p.way), home=course.centre(p.s)+p.x, turned=s=>course.turned?.(s)||0;
     const into=(s,x)=>{const a=s-p.s, e=course.centre(s)+x-home;return [e*c-a*n,a*c+e*n];}, outof=(x,z)=>{const s=p.s+z*c-x*n;return [s,home+z*n+x*c-course.centre(s)];};
