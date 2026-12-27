@@ -31,7 +31,7 @@ export const NOTES={
 /* Places worth starting at that aren't a jump or a rail: [name, metres down the run]. You start right there. */
 export const SPOTS={needle:[['First chute',100],['The drop',262],['Tight trees',334],['Narrow chute',454]]};
 /* Cards that open something other than a mountain: {id, shelf, name, place, say, link}. `link` is a place in the app, such as '#contest'. */
-export const LINKS=[];
+export const LINKS=[{id:'contest',shelf:'contests',name:'Contests',place:'Against the computer or friends',say:'Slopestyle, halfpipe and races at three levels.',link:'#contest',pic:'relief/contest-card.webp'}];
 // The runs that have a picture in relief/, made by tools/shots.mjs.
 export const PICTURED=new Set(['laps','jibline','needle','foundry','academy','superpipe','freeway','payday','dreammaker','superstar','bigsnow','knuckle']);
 const km=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km', some=(n,one,more)=>n?`${n} ${n===1?one:more}`:'';
@@ -50,7 +50,7 @@ export function shelves(COURSE,runs,{party=false}={}){
     cards.push({id:run,run,kind:'run',trails:1,parks:run==='superpipe'||n>1?1:0,shelf:own?'yours':'parks',name,place:own?'Built by you':'',facts:[km(way.finish),n>1?n+' features':''].filter(Boolean),pic:PICTURED.has(run)?`relief/${run}-card.webp`:'',...NOTES[run]});
   }
   for(const c of cards)[c.drop,c.longest]=SIZES[c.id]||[undefined,COURSE.wayOf(c.run)?.finish];
-  for(const l of LINKS)cards.push({kind:'link',facts:[],pic:'',...l});
+  if(!party)for(const l of LINKS)cards.push({kind:'link',facts:[],pic:'',...l});
   return Object.entries(SHELVES).map(([id,title])=>({id,title,cards:cards.filter(c=>c.shelf===id)})).filter(s=>s.cards.length);
 }
 /* The spot on a trail nearest to a spot on the map: {k, far, at}. `k` is how far down it is, 0 to 1. */

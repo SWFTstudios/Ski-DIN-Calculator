@@ -31,6 +31,7 @@ export async function rooms(req, env) {
 
 const text = (v, n) => typeof v === 'string' ? v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n) : '';
 const RUN = /^([a-z0-9]{1,20}|own1[a-z0-9]{1,241})$/i; // a mountain, or a park someone built: its name holds the whole layout (public/parks.js)
+const EVENT = /^[a-z0-9-]{1,40}$/; // a contest (public/contest.js)
 // What the others are told about a rider. Field by field, so nothing else someone's phone sends gets passed on.
 export const card = m => ({ name: text(m.name, 16) || 'Rider', sport: m.sport === 'board' ? 'board' : 'ski', goofy: m.goofy === true, poles: m.poles === true, run: typeof m.run === 'string' && RUN.test(m.run) ? m.run : 'laps', look: publicLook(m.look && typeof m.look === 'object' ? m.look : {}) });
 
@@ -98,7 +99,9 @@ export class Room {
     if (d.t === 'look') { const a = { n: me.n, key: me.key, ...card(d), ...sharing(me) }; ws.serializeAttachment(a); return this.tell({ t: 'rider', ...seen(a) }, ws); }
     if (d.t === 'trick') { const name = text(d.name, 60), pts = Math.round(+d.pts); if (name && pts > 0 && pts < 1e5) this.tell({ t: 'trick', n: me.n, name, pts }, ws); return; }
     if (d.t === 'ghost') { if (!GHOST.test(d.id)) return; const left = await this.ctx.storage.get('ghosts') || []; if (!left.includes(d.id)) await this.ctx.storage.put('ghosts', [...left, d.id].slice(-12)); return this.tell({ t: 'ghost', n: me.n, id: d.id }, ws); }
-    if (d.t === 'drop') { if (now - (this.dropped || 0) < 5000) return; this.dropped = now; return this.tell({ t: 'drop', n: me.n, run: me.run }); }
+    if (d.t === 'drop') { if (now - (this.dropped || 0) < 5000) return; this.dropped = now; const event = typeof d.event === 'string' && EVENT.test(d.event) ? d.event : ''; return this.tell({ t: 'drop', n: me.n, run: event && typeof d.run === 'string' && RUN.test(d.run) ? d.run : me.run, ...event ? { event } : {} }); }
+    // A time in seconds or a score, at the end of a contest among friends.
+    if (d.t === 'result') { const v = Math.round(+d.v * 100) / 100; if (typeof d.event === 'string' && EVENT.test(d.event) && typeof d.v === 'number' && v >= 0 && v < 3600) this.tell({ t: 'result', n: me.n, event: d.event, v }, ws); return; }
   }
   /* A screen shows the code. Phones that scan it become controllers. */
   async pair(ws, d) {
