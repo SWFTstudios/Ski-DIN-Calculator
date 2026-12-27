@@ -318,13 +318,13 @@ export function floodlights(list, most = list.length, mist = false) {
   /* The halo is a square that always faces you, one for each lamp: a small white heart and light that thins out into the haze. In mist it is far
      bigger. It counts as standing halfway to the lamp, so you ride in front of it as a black shape while the trees behind you drown in it. */
   const at = new THREE.InstancedBufferGeometry(); at.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); at.setIndex([0, 1, 2, 0, 2, 3]); at.instanceCount = list.length;
-  at.setAttribute('lamp', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(({ p, way }) => [p.x - .5 * Math.cos(way), p.y + HIGH_UP - .1, p.z + .5 * Math.sin(way), way])), 4));
+  at.setAttribute('lamp', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(({ p, way }) => [p.x - .5 * Math.cos(way), p.y + HIGH_UP - .1, p.z + .5 * Math.sin(way), way])), 4)); at.setAttribute('low', new THREE.InstancedBufferAttribute(new Float32Array(list.map(l => l.low ? 1 : 0)), 1)); // a low one stands close: smaller, and only in front of what is right beside it
   const glow = new THREE.Mesh(at, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { wide: { value: mist ? 34 : 7 }, thick: { value: mist ? 1 : 0 } },
-    vertexShader: `attribute vec4 lamp;uniform float wide,thick;varying vec2 u;varying float k;void main(){u=position.xy;vec4 p=viewMatrix*modelMatrix*vec4(lamp.xyz,1.);float d=length(p.xyz);
+    vertexShader: `attribute vec4 lamp;attribute float low;uniform float wide,thick;varying vec2 u;varying float k;varying float n;void main(){u=position.xy;n=1.+low*1.1;vec4 p=viewMatrix*modelMatrix*vec4(lamp.xyz,1.);float d=length(p.xyz);
       vec3 toEye=normalize(cameraPosition-lamp.xyz);float faces=dot(toEye,vec3(-cos(lamp.w),0.,sin(lamp.w)));k=mix(.62,1.,smoothstep(-.4,.5,faces))*mix(smoothstep(900.,200.,d),exp(-d/150.),thick)*smoothstep(1.,9.,d);
-      p.xy+=position.xy*wide;gl_Position=projectionMatrix*p;vec4 q=projectionMatrix*vec4(p.xyz*mix(.94,.5,thick),1.);if(p.z<-.2)gl_Position.z=q.z/q.w*gl_Position.w;}`,
-    fragmentShader: `uniform float thick,wide;varying vec2 u;varying float k;void main(){float r=length(u);if(r>1.)discard;float m=r*wide,edge=(1.-r)*(1.-r);
-      float heart=mix(exp(-m*m*1.6)*1.5+.34*exp(-m*.95),exp(-m*m*.55)*2.2+.75*exp(-m*.62),thick),air=.34*exp(-m*.19)+.10*edge;vec3 c=mix(vec3(1.,.90,.74),vec3(.96,.98,1.),thick);gl_FragColor=vec4(c*(heart+mix(.10*edge,air,thick)*(1.-r*r))*k,1.);
+      p.xy+=position.xy*wide/n;gl_Position=projectionMatrix*p;vec4 q=projectionMatrix*vec4(p.xyz*mix(mix(.94,.5,thick),.93,low),1.);if(p.z<-.2)gl_Position.z=q.z/q.w*gl_Position.w;}`,
+    fragmentShader: `uniform float thick,wide;varying vec2 u;varying float k;varying float n;void main(){float r=length(u);if(r>1.)discard;float m=r*wide,edge=(1.-r)*(1.-r);
+      float heart=mix(exp(-m*m*1.6)*1.5+.34*exp(-m*.95),exp(-m*m*.55)*2.2+.75*exp(-m*.62),thick),air=.27*exp(-m*.19)+.10*edge;vec3 c=mix(vec3(1.,.90,.74),vec3(.96,.98,1.),thick);gl_FragColor=vec4(c*(heart+mix(.10*edge,air,thick)*(1.-r*r))*k,1.);
       #include <colorspace_fragment>
     }` })); glow.frustumCulled = false; glow.renderOrder = 5; g.add(glow); return g;
 }
@@ -351,7 +351,9 @@ export function makeMountain(course, gloom) {
   /* Floodlights: one row of poles down the side away from the lift. `lit` is how much of their light reaches a spot, 0 to 1, and `glow`
      the colour it gives: warm white under a lamp, deep blue where only the sky lights the snow. */
   const mist = gloom === 'mist', GAP = 38, lamps = []; if (decor.night) for (let s = -8; s < course.finish + 100; s += GAP) lamps.push({ s, x: course.half(s) + 4.4 });
-  const lit = (s, x) => { let sum = 0; const w = course.half(s) + 7, i = Math.floor((s + 8) / GAP); for (let k = Math.max(0, i - 2); k < Math.min(lamps.length, i + 4); k++) { const a = (s - lamps[k].s) / (mist ? 10 : 14), b = (x - w * .2) / w; sum += 1 / (1 + a * a + 1.1 * b * b) ** 2; } return 1 - Math.exp(-(mist ? 1.7 : 2.2) * sum); };
+  // Beside a big mound the crew stands one more lamp, low, so whoever rides over it is black against the light.
+  const lows = lamps.length && !city ? course.features.filter(f => f.lamp).map(f => ({ s: f.s + f.r - 1, x: f.x + f.r + 2.5, up: 1.6 + f.h })) : [];
+  const lit = (s, x) => { let sum = 0; const w = course.half(s) + 7, i = Math.floor((s + 8) / GAP); for (let k = Math.max(0, i - 2); k < Math.min(lamps.length, i + 4); k++) { const a = (s - lamps[k].s) / (mist ? 10 : 14), b = (x - w * .2) / w; sum += 1 / (1 + a * a + 1.1 * b * b) ** 2; } for (const l of lows) sum += .8 / (1 + ((s - l.s) ** 2 + (x - l.x) ** 2) / 45) ** 2; return 1 - Math.exp(-(mist ? 1.7 : 2.2) * sum); };
   const glow = (s, x) => { const l = lit(s, x); return mist ? [.016 + .60 * l ** 1.7, .024 + .635 * l ** 1.64, .038 + .67 * l ** 1.56] : [.05 + .93 * l, .085 + .895 * l, .18 + .79 * l]; };
   const out = [.7, 1.4, 2.1, 2.8, 3.5, 4.2, 4.9, 6, 8, 11, 15, 22, 31, 44, 64, 95, 150];
   const lips = course.features.filter(f => f.lip).map(f => f.s + f.lip), edges = course.features.filter(f => f.lip && f.kind === 'jump').map(f => ({ a: f.s + 1, b: f.s + f.lip + .5, xs: [f.width / 2, f.width / 2 + .25 + f.h * .55].flatMap(w => [f.x - w, f.x + w]) }));
@@ -401,7 +403,7 @@ export function makeMountain(course, gloom) {
   const lut = path.getSpacedPoints(400), along = u => { const f = clamp(u, 0, .9999) * 400, i = f | 0; return spot.copy(lut[i]).lerp(lut[i + 1], f - i); };
 
   /* floodlights: a pole, a bank of lamps tipped at the trail, and a soft halo that shows through the dark from far off */
-  if (lamps.length && !city) all.add(floodlights(lamps.map(l => ({ p: world(l.s, l.x, ground(l.s, l.x)), way: Math.atan(course.bend(l.s)) })), undefined, mist));
+  if (lamps.length && !city) all.add(floodlights([...lamps, ...lows].map(l => ({ p: world(l.s, l.x, ground(l.s, l.x) - (l.up ? HIGH_UP - l.up : 0)), way: Math.atan(course.bend(l.s)), low: l.up })), undefined, mist));
   // The way to the lamps from where you are, the nearest counting most. It never drops so low that shadows run off the trail.
   const near = V(), lamp = (s, x) => { if (!lamps.length) return null; let along = 0, all = 0; const i = Math.floor((s + 8) / GAP); for (let k = Math.max(0, i - 1); k < Math.min(lamps.length, i + 3); k++) { const d = lamps[k].s - s, w = 1 / (60 + d * d) ** 2; along += d * w; all += w; }
     return near.set(.62, mist ? .56 : .74, clamp(all ? along / all / 34 : 0, -.4, .4)).normalize(); };

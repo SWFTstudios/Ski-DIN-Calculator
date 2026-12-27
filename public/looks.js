@@ -117,7 +117,7 @@ void main(){
   }else if(look>=10){
     // One light, one colour. The brightness of the picture is kept and nearly all of its own colour goes.
     vec3 q=seen(u),f;float l=luma(q),g=(rnd(floor(v*vec2(aspect,1.)*430.)+tick*1.3)-.5)*.055*(1.-.6*l),far=length((v-.5)*vec2(1.,.8)),s=mix(l,l*l*(3.-2.*l),.55);
-    if(look==10)f=mix(mix(vec3(.010,.019,.031),vec3(.86,.92,.97),pow(s,1.22)),q*.9,.20);
+    if(look==10)f=mix(mix(vec3(.010,.019,.031),vec3(.86,.92,.97),pow(s,1.55)),q*.9,.20);
     else if(look==11)f=vec3(.93,.03,.045)*pow(s,1.02)*.95+vec3(.07,.55,.5)*smoothstep(.94,1.,l)*.5;
     else if(look==12)f=mix(vec3(.004,.012,.05),vec3(.16,.40,.98),pow(s,1.08))+vec3(.75,.55,.05)*smoothstep(.8,1.,l);
     else if(look==13)f=mix(vec3(.035,.015,.012),vec3(1.,.58,.19),pow(s,1.08))+vec3(0.,.28,.55)*smoothstep(.85,1.,l);

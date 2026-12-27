@@ -1609,6 +1609,7 @@ function guarded(p,pose,much=1){
   else{pose.guard=[1,-1].map(s=>.92*g*clamp(1-Math.max(0,-s*side)*2.2,0,1));pose.tilt+=.2*g*side;pose.lean-=.1*g*(1-Math.abs(side));}
 }
 const AWAY=p=>Math.exp(-p.airTime*5); // the lean you leave the lip with goes on into the air and fades there
+const HAND_DOWN={toe:{x:0,y:-.24,z:.26},heel:{x:0,y:-.24,z:-.2},ski:{x:.25,y:-.26,z:.04}}; // where a hand on the snow goes, from its shoulder, in body heights: in front of you on your toes, behind you on your heels
 const ROLL=10; // how quickly a body rolls from edge to edge, rad/s
 /* While physics has the body, the joints it left are what you see. They are kept measured from where the rider is, and so are the ones a fall starts from. */
 export function animateRide(p,r,course){
@@ -1777,6 +1778,11 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   }
   // A slash on a board: folded low over the edge, arms open and trailing.
   if(board&&across>.05&&!air){const k=across*clamp((p.v-4)/6,0,1);pose.crouch+=.16*k;pose.arms+=.25*k;pose.flare=Math.max(pose.flare||0,.5*k);}
+  /* Laid right over in a turn, you sink low and one hand trails on the snow. */
+  if(!air&&!rail&&!p.pipe&&!sticks&&!p.tumble){
+    const k=ease_((Math.abs(p.edge)-.86)/.12)*clamp((p.v-5)/4,0,1)*(1-across)*(1-clamp(Math.abs(p.press)*3,0,1))*(1-p.crouch);
+    if(k>.001){const low=(p.edge>0)===board?1:0, hand=board?p.edge*side<0?HAND_DOWN.toe:HAND_DOWN.heel:HAND_DOWN.ski;pose.drag=[0,1].map(i=>i===low?{...hand,w:k}:null);pose.crouch+=(board?.2:.34)*k;}
+  }
   if(!air&&course){
     const surface=(along,across)=>{
       const u=along*forward-across*lateral, w=along*lateral+across*forward, cb=Math.cos(p.base), sb=Math.sin(p.base), ds=u*cb-w*sb, dx=u*sb+w*cb;
