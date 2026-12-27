@@ -250,6 +250,10 @@ export function makeMatch({event,level='easy',bots=[],course,me,alone=false,x=nu
 export const clock=s=>s==null?'Did not finish':(s>=60?Math.floor(s/60)+':'+(s%60).toFixed(2).padStart(5,'0'):s.toFixed(2)+' s');
 export const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 export const pointsText=v=>v==null?'–':v.toFixed(1);
+// Game cash for the first three, more against harder riders. It buys gear at the lodge (wallet.js), never real money.
+const PRIZES={easy:[40,20,10],medium:[80,40,20],hard:[150,75,35]};
+export const prize=(level,place)=>PRIZES[level]?.[place-1]||0;
+
 /* Better than what is saved? `was` and the answer are {place, best, level} for one event. A harder level beats an easier one in `place`. */
 export function keepBest(was,{race,best,place,level}){
   const better=best!=null&&(was?.best==null||(race?best<was.best:best>was.best)), rank=Object.keys(LEVELS).indexOf(level), won={...was?.won};
