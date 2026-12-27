@@ -40,7 +40,7 @@ export function makeCalls(app){
     const quiet=p.v<(p.done?5:.4)&&p.surface==='snow'&&!p.rail&&!p.tumble&&!p.down&&!p.fix&&$('storyNews').hidden&&(p.done||p.going||p.foot)&&!app.world().hang?.talk&&!$('sheet').open; // nor over a menu, or in the middle of a chat at the base
     still=quiet?still+dt:0;open=!quiet&&clear(p)?open+dt:0;
     if(slimTo){if(now>slimTo||p.surface!=='snow'||p.rail||p.tumble)hush();else return;}
-    if(!quiet&&!buzz.hidden)hush();
+    if(!quiet&&!buzz.hidden&&!(p.v<6&&clear(p)))hush(); // rolling slowly off a slope doesn't hang up on anybody
     if(still<1.6&&open<1.2||playing||!buzz.hidden||app.hush?.())return; // nobody knows you in act one
     if(owed&&now>owed.at){const o=owed;if(quiet){owed=null;if(unread(c,o.room))ring(o);}else if(!o.shown){o.shown=true;slim(o);}return;}
     if(now<quietTo)return;

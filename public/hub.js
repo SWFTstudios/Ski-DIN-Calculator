@@ -1,5 +1,11 @@
 {
 const $ = id => document.getElementById(id), KEY = 'laps-v1', GEARKEY = 'ski-din-v1';
+/* Trying the phones on a preview address: play#try-phones starts you with every phone, some cash and Pip about to call. It never runs on the live address. */
+if (location.hash === '#try-phones' && /^(pr-|localhost)/.test(location.hostname)) { try {
+  const old = JSON.parse(localStorage.getItem(KEY)) || {}, got = 'crack number crew sponsor hi new seen dares tuck added job paid wall'.split(' ').map((id, i) => ({ id, read: true, at: Date.now() - 1e6 + i }));
+  localStorage.setItem(KEY, JSON.stringify({ name: 'Rider', ...old, intro: true, calls: { got, model: 'smart', n: { runs: 12, lands: 34, slams: 2, over: 0 } } }));
+  localStorage.setItem('steez-wallet', JSON.stringify({ cash: 500, own: ['brick', 'flip', 'slide', 'droid', 'smart'].map(k => 'phone:' + k) })); history.replaceState(null, '', '/play#ride');
+} catch {} }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const { DISC, LEVELS, all, byId } = TRICKS, DISCS = { all: 'All-round', ...DISC };
 const KITS = WARDROBE.KITS;
