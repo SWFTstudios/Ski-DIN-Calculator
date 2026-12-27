@@ -21,6 +21,7 @@
 :is(#ghostPage,#guestPage){display:grid;gap:12px}:is(#ghostPage,#guestPage) p,:is(#ghostPage,#guestPage) h4{margin:0}:is(#ghostPage,#guestPage) h4{font-size:16px}:is(#ghostPage,#guestPage) .msg:empty{display:none}:is(#ghostPage,#guestPage) .msg{overflow-wrap:anywhere}:is(#ghostPage,#guestPage) .lab input{margin-top:5px}
 :is(#ghostPage,#guestPage) ul{margin:0;padding:0;list-style:none}:is(#ghostPage,#guestPage) li{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--line)}.menuPage :is(#ghostPage,#guestPage) li::before{content:none}
 :is(#ghostPage,#guestPage) [data-ghost=ride]{flex:1}:is(#ghostPage,#guestPage) li[style] b::before{content:"";display:inline-block;width:11px;height:11px;margin-right:8px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px #14181b66}:is(#ghostPage,#guestPage) li span{color:var(--soft);font-size:14px}
+#crew u{display:flex;align-items:center;gap:6px;text-decoration:none;font-weight:700}#crew u::before{content:"";width:9px;height:9px;border-radius:50%;background:#59e38b}#crew:has(u+em:not(:last-child)) u::before{background:#ffb84d}
 /* Set phrases and races on the group's page. */
 .crewWaves{display:flex;flex-wrap:wrap;gap:6px}.crewWaves button{flex:0 1 auto;min-height:44px;padding:0 12px}#crewPage h4{margin:4px 0 0;font-size:16px}#crewList li:has([data-crew=hush]){grid-template-columns:auto 1fr auto auto}
 /* Racing (racing.js): the clock while you ride, and the card before and after. */
