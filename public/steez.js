@@ -124,7 +124,7 @@ export function moment(p) {
 export function carry(pose, board, { t }, w, kept = {}, dt = 1) {
   const c = STYLE[board ? 'board' : 'ski'], soft = 1 - Math.exp(-24 * dt);
   // Steep ground already tips the rider forward, so on the landing the chest folds less than in the lookbook and never drops past level.
-  const calm = ease((t - FLY + .12) / .15), want = { crouch: c.crouch(t) * (1 - .12 * calm), lean: c.lean(t) * (c.lean(t) > 0 ? 1 - .62 * calm : 1) };
+  const calm = ease((t - FLY + (board ? .12 : .5)) / (board ? .15 : .4)), want = { crouch: c.crouch(t) * (1 - .12 * calm), lean: c.lean(t) * (c.lean(t) > 0 ? 1 - (board ? .8 : 1.6) * calm : 1) };
   for (const k of ['hang', 'arms', 'swing', 'spread', 'wide', 'flare', 'fz', 'sway']) want[k] = c[k](t);
   for (const k in want) kept[k] = kept[k] === undefined ? want[k] : mix(kept[k], want[k], soft);
   if (w < .004) return; const to = k => { pose[k] = mix(pose[k] || 0, kept[k], w); };
