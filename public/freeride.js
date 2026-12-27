@@ -1497,6 +1497,7 @@ export function animateRide(p,r,course){
   }const mine=faceOf(p,r.mood_||={},r.o.cm%7*.31+(r.board?.5:0));if(put&&p.foot&&!p.tumble){const o=mine;put={...put,nod:put.nod+o.nod+.16*o.slump,look:put.look+.7*o.look,cock:(put.cock||0)+o.tilt,lean:put.lean+.09*o.slump+.02*o.shake,twist:put.twist+.03*o.shake};}
   const held=p.doll&&put?.limp?limp(r,p.doll,put,put.limp):null;
   ride_(p,r,course,held?held.put:put);r.feel?.(mine);
+  if(put&&!held&&p.foot&&p.meet?.some(Boolean)){const meet=r.meeting(p.meet);ride_(p,r,course,{...put,meet});} // hands that meet (meet.js): once to know where the body is, once to reach from there
   const at=[(course?course.centre(p.s):0)+p.x,p.y,p.s];held?.settle(at);r.strip?.((p.lost||0)|(p.foot&&!p.haul&&!p.tumble?12:0)); // on foot the poles stay with the skis until you pick those up
   if(held&&p.rise&&course){ // pushing yourself up, nothing passes through the snow
     let up=0;r.bones15().forEach(([x,y,s],i)=>{if(i<5||i===7||i===8||i===11||i===12)up=Math.max(up,course.height(s,p.x+x-at[0])+THICK[i]*.8-y);});

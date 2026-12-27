@@ -21,8 +21,8 @@ export const ACTS=[
   {id:'big-wave',name:'Big wave',group:'hello',note:'The whole arm, so they see you across the hill.',secs:2.2,mood:'happy',do:t=>({a:[.1+.1*S(t*8.5),.25,.04],tilt:-.07+.05*S(t*8.5),twist:.08,nod:-.08})},
   {id:'small-wave',name:'Small wave',group:'hello',note:'A hand by the hip and a smile.',secs:1.8,mood:'happy',do:t=>({a:[.07+.025*S(t*13),-.07,.17],cock:.1,nod:.04})},
   {id:'nod',name:'What’s up',group:'hello',note:'Chin up, that’s all.',secs:1.3,mood:'smug',do:t=>({nod:-.32*on(t,.15,.5,.2),b:HIP,look:.05,lean:-.04})},
-  {id:'fist-bump',name:'Fist bump',group:'hello',note:'Fist out, bump, and back.',secs:1.7,mood:'happy',do:t=>{const k=on(t,.25,.7,.16), hit=on(t,.42,.5,.08);return {a:mixed([.0,-.12,.13],[-.045,-.035,.275-.03*hit],k),fa:1,lean:.05*k,twist:-.16*k};}},
-  {id:'handshake',name:'Handshake',group:'hello',note:'Two shakes, eyes up.',secs:2.2,mood:'happy',do:(t,T)=>({a:[-.1,-.1+.022*S((t-.4)*11)*on(t,.4,T-.7,.15),.22],lean:.09,nod:.1*S(t*5)*on(t,.4,1,.2),twist:-.1})},
+  {id:'fist-bump',name:'Fist bump',group:'hello',note:'Fist out, bump, and back.',secs:1.7,mood:'happy',do:t=>{const k=on(t,.25,.7,.16), hit=on(t,.42,.5,.08);return {a:mixed([.0,-.12,.13],[-.045,-.06,.205-.02*hit],k),fa:1,lean:.05*k,twist:-.16*k};}},
+  {id:'handshake',name:'Handshake',group:'hello',note:'Two shakes, eyes up.',secs:2.2,mood:'happy',do:(t,T)=>({a:[-.06,-.15+.022*S((t-.4)*11)*on(t,.4,T-.7,.15),.15],lean:.09,nod:.1*S(t*5)*on(t,.4,1,.2),twist:-.1})},
   {id:'both-hands',name:'High ten',group:'hello',note:'Both hands up to meet theirs.',secs:1.6,mood:'stoked',do:t=>{const k=on(t,.3,.75,.14);return {a:mixed([.03,.02,.14],[0,.17,.235],k),b:mixed([.03,.02,.14],[0,.17,.235],k),up:.02*k,nod:-.1};}},
   {id:'salute',name:'Salute',group:'hello',note:'Two fingers off the brow.',secs:1.6,mood:'smug',do:t=>{const k=ease((t-.75)/.2);return {a:mixed(BROW,[.04,.16,.21],k),nod:.05-.12*k,look:.06};}},
   {id:'bow',name:'Bow',group:'hello',note:'A hand on the belly and right down. Thank you, thank you.',secs:2.4,mood:'proud',do:t=>{const k=on(t,.35,1.45,.45);return {a:mixed([.12,-.1,.12],BELLY,ease(t/.5)),b:[.06,-.2,-.07*k],lean:.78*k,nod:.25*k,crouch:.1*k,feet:[[0,0,0,0,0],[0,0,-.03*k,0,0]]};}},
@@ -91,7 +91,8 @@ export const STEPS=[
   {name:'Body roll',note:'Chest, belly, hips, one after the other.',do:b=>{const a=b*pi/2, w=o=>S(a-o);return {a:[.03,-.17+.03*w(0),.13],b:[.03,-.17+.03*w(0),.13],lean:.06+.2*w(0),nod:-.16*w(-.9),hip:[0,-.045*w(1.2)],crouch:.2+.12*w(2.1),feet:[[.02,0,0,0,.1],[.02,0,0,0,.1]]};}},
   {name:'Step and clap',note:'Side, together, clap.',do:b=>{const t=quarter(b), c=on(b%1,.42,.52,.12);return {a:mixed([.08,-.12,.15],[-.09,.02,.18],c),b:mixed([.08,-.12,.15],[-.09,.02,.18],c),hip:[.06*t,0],tilt:.09*t,crouch:.1+.14*pulse(b),look:.25*t,feet:[[.03+.04*up(t),.035*up(half(b))*(t>0),0,0,.1],[.03+.04*up(-t),.035*up(half(b))*(t<0),0,0,.1]]};}},
   {name:'Jump up',note:'Everyone, on the drop.',do:b=>{const j=up(S(b*2*pi)), l=up(-S(b*2*pi));return {a:[.05,.24-.04*l,.07],b:[.08,-.1+.06*j,.14],fb:.9,up:.07*j,crouch:.1+.2*l,nod:.1*l-.1*j,look:.25*S(b*pi/4),feet:[[0,0,0,.6*j,0],[0,0,0,.6*j,0]]};}},
-  {name:'Shoulder shimmy',note:'Only the shoulders. The rest stays cool.',do:b=>({a:[.05,-.16,.13],b:[.05,-.16,.13],twist:.2*S(b*pi*4),lean:.05+.14*(.5+.5*S(b*pi/4)),nod:-.05,crouch:.14+.05*pulse(b),cock:.1*S(b*pi/2),hip:[.012*S(b*pi),0]})}
+  {name:'Shoulder shimmy',note:'Only the shoulders. The rest stays cool.',do:b=>({a:[.05,-.16,.13],b:[.05,-.16,.13],twist:.2*S(b*pi*4),lean:.05+.14*(.5+.5*S(b*pi/4)),nod:-.05,crouch:.14+.05*pulse(b),cock:.1*S(b*pi/2),hip:[.012*S(b*pi),0]})},
+  {name:'Swing dance',note:'Rock back, step in, and hold on to your partner if you have one.',do:b=>{const t=half(b/2), k=pulse(b), side=half(b);return {a:[-.0,-.235+.02*k,.17-.03*t],b:[.0,-.235+.02*k,.17-.03*t],fa:.35,fb:.35,crouch:.12+.1*k,lean:.05-.03*t,twist:.12*side,tilt:.05*side,hip:[.03*side,-.03*t],look:-.1*side,nod:-.03+.05*k,feet:[[.02,.035*up(side),.05*t,.3*up(side),.1],[.02,.035*up(-side),.05*t,.3*up(-side),.1]]};}}
 ];
 
 const byId=new Map(ACTS.map((a,i)=>[a.id,i+FIRST]));

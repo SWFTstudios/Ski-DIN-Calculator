@@ -96,5 +96,9 @@ export function faceOf(p,keep,seed=0){
   const slow=n=>/^(shut|wide|squint)/.test(n)?ease(keep.k/.4):/^(brows|frown|inner|outer)/.test(n)?ease(keep.k/.6):ease((keep.k-.08)/.92);
   if(keep.was&&keep.k<1){const w=keep.was, mix=(a,b,q=k)=>(a||0)+((b||0)-(a||0))*q;for(const n of new Set([...Object.keys(w.face),...Object.keys(o.face)]))o.face[n]=mix(w.face[n],o.face[n],slow(n));o.gaze=o.gaze.map((v,i)=>mix(w.gaze[i],v));for(const n of ['cross','nod','tilt','look','slump','shake'])o[n]=mix(w[n],o[n]);}
   else keep.last=o;
+  /* Eye contact: whoever you are with (`eyes`, from meet.js) gets most of your looks, head first and eyes the rest of the way. Now and then you glance away, as everybody does. */
+  const with_=p.eyes&&!act?.alone&&!(p.tumble>0);keep.see=Math.max(0,Math.min(1,(keep.see||0)+(with_?1:-1)*Math.max(0,Math.min(gone,.1))*3));if(with_)keep.eyes=keep.eyes?keep.eyes.map((v,i)=>v+(p.eyes[i]-v)*Math.min(1,Math.max(0,gone)*9)):[...p.eyes];
+  if(keep.see>0&&keep.eyes){const w=ease(keep.see), u=now/2.3+seed*9, away=chance(Math.floor(u),seed+9)<.16?ease((u%1)/.08)*(1-ease((u%1-.4)/.08)):0, [l,h]=keep.eyes, k=w*(1-away);
+    const own=Math.abs(o.gaze[0])+Math.abs(o.gaze[1])>.6?.5:.15;return {...o,look:o.look+.62*l*w,nod:o.nod-.55*h*w,gaze:[o.gaze[0]*(1-k*(1-own))+.38*l*k,o.gaze[1]*(1-k*(1-own))+.45*h*k]};}
   return o;
 }
