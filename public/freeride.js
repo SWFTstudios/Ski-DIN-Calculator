@@ -20,6 +20,7 @@ import { turnHead, poseHead, front } from './neck.js';
 import { moment, carry } from './steez.js';
 import { FRESH, WIDE, legs, prepare, winding, twistOf, edgeOf, taller, windUp } from './takeoff.js';
 import { HUCK, SOFT, LOW, crestAt, lipOf, leave as leaveCrest, reaching, kindly, FORGIVE, floatOver, dragging, tipTo, tally, heave, goOver, balled, overName } from './huck.js';
+import { wallRide, wallPop, wallPose } from './wallride.js';
 import { HOP as HOP_ROUND, OFF, STAND, STEEL, skiGap, steelFeet, steelGap, steelPose } from './steel.js';
 import { JAM, stall, canStall, pushOff, jamClocks, link, jamPose } from './jam.js';
 import { airForm } from './form.js';
@@ -281,6 +282,7 @@ function announce(p,msg){p.msg=msg;p.ttl=1.65;}
 /* The story (story.js) can hold its rider back a little: `p.knack` has a share of 1 for each skill, where 1 is the ride as it always is.
    Nobody else has one. `p.feat` is the last thing landed, a new object each time, for whoever keeps count. */
 const knack=(p,k)=>p.knack?.[k]??1;
+const WALL={launch:(...a)=>launch(...a),contact:(...a)=>contact(...a),power:p=>power(p),say:(p,t)=>announce(p,t),trickName:(...a)=>trickName(...a)}; // what wallride.js needs from here
 const power=p=>knack(p,'pop')*(2.25+.95*clamp(p.spring+.85*p.crouch,0,1.2)+.42*Math.abs(p.press)+(p.board?0:.25*p.sitBack))*(p.loose?.65:1);
 // How long until the skis touch down, and how steep it is there.
 export function landing(p,course){
@@ -640,6 +642,7 @@ function pipeSnow(p,course,f,dt,board,poles,drive,tuck){
 export function pop(p,course){
   if(p.surface==='air'||p.windup||p.foot||p.fix)return;
   p.going=true;
+  if(p.onWall){wallPop(p,course,WALL);return;}
   let impulse=power(p);
   if(p.pipe){
     // Coming up to the lip, a pop waits for it, the same as on a jump. Anywhere else on the wall it is a hop off the snow.
@@ -1240,7 +1243,7 @@ function walk(p,course,dt){
   const want=size>.05?cut?.6:pace*size*(1-.35*Math.min(1,Math.abs(by)))*(1-.62*clamp(p.duck/.6,0,1))*(1-.25*Math.abs(p.past)):0;effortful(p,dt,size);p.haste=follow(p.haste,p.fly>0||p.prone?0:clamp((want-p.v)/2.6,-1,1),7,dt);
   if(!(p.fly>0))p.v+=clamp(follow(p.v,want,want>p.v?5:6,dt)-p.v,-6.5*dt,(p.v<2?5.5:3.2)*dt);
   if(p.v>.02)p.stride+=dt*gait(p).beat*(p.fly>0?.15:Math.min(1,p.v/.2));
-  const was=p.x, at=[p.s,p.x];p.s=clamp(p.s+p.v*cs*dt,0,course.open?course.length:course.decor?.indoor?course.length:course.city||!p.rooms||!villageOf(course)?Math.min(course.length,course.finish+84):course.finish+109);p.x+=p.v*sn*dt;
+  const was=p.x, at=[p.s,p.x];p.s=clamp(p.s+p.v*cs*dt,0,course.open?course.length:course.decor?.indoor?course.length:course.city||course.street||!p.rooms||!villageOf(course)?Math.min(course.length,course.finish+84):course.finish+109);p.x+=p.v*sn*dt;
   if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was,p.y);
   if(course.block&&!(p.rooms&&deckAt(course,p.s,p.x)!==null)){const t=p.turn;crash(p,course);p.turn=t;} // a building has its own doors and walls, see inside.js
   for(const o of p.others||[]){const a=p.s-o.s,b=p.x-o.x,far=Math.hypot(a,b);if(far<.75&&far>.01&&o.surface!=='air'){p.s=o.s+a/far*.75;p.x=o.x+b/far*.75;}} // step round people
@@ -1288,7 +1291,7 @@ function straighten(p,course,from){
   p.behind-=by;if(!p.pipe&&!p.rail){p.turn-=by;p.yaw-=by;p.startYaw-=by;}
 }
 // The camera comes round behind the way you are going, as quickly as in free roam. Over a jump and on foot it stays where it was.
-function follows(p,dt){if(p.surface!=='air'&&!p.foot)p.behind+=((p.pipe?0:p.turn)-p.behind)*(1-Math.exp(-2.6*dt));}
+function follows(p,dt){if(p.surface!=='air'&&!p.foot)p.behind+=((p.pipe?0:p.onWall?p.base:p.turn)-p.behind)*(1-Math.exp(-2.6*dt));}
 // The stick on a trail turns you for as long as you hold it, until you are crossing the hill. Let go and you go straight on.
 const crossing=p=>p.move*p.turn>0?p.move*clamp((1.45-Math.abs(p.turn))/.35,0,1):p.move;
 // The stick in free roam. Held on a slope it brings you round until you cross the hill, not on up it. At walking pace you can turn any way.
@@ -1308,15 +1311,15 @@ function crash(p,course){
   const o=course.block(p.s,p.x);if(!o)return false;
   const ds=p.s-o.s, dx=p.x-o.x, far=Math.hypot(ds,dx)||.01, r=o.r+.2, over=p.y-course.height(o.s,o.x);if(far>=r||over>8.4*o.k)return false;
   const way=going(p), square=-(ds*Math.cos(way)+dx*Math.sin(way))/far, side=Math.sign(Math.cos(way)*dx-Math.sin(way)*ds)||1, air=p.surface==='air';
-  const came=motionOf(p,course), hits=!p.foot&&square*p.v>=3.2&&p.down<=.4;
-  if(!hits){p.s=o.s+ds/far*r;p.x=o.x+dx/far*r;}
+  const came=motionOf(p,course), hits=!p.foot&&square*p.v>=(o.tough||3.2)&&p.down<=.4;
+  if(!hits||o.tough){p.s=o.s+ds/far*r;p.x=o.x+dx/far*r;}
   if(square<=0)return false;
   p.turn+=side*Math.min(.6,square*.5);
   if(!hits){p.v*=1-.5*square;if(!air)p.yaw=p.heading+p.turn+p.pivotTurn;return false;}
   if(!air)finishButter(p,true);
   const v=p.v;p.v=Math.max(.6,p.v*.12);p.woods=0;p.windup=null;p.chain=[];p.bank=0;p.impact=1;p.downSide=side;p.stats.falls++;p.swing=0;
   p.rate=0;fall(p,v,v*square+3,side,course,came);down_(p,course);
-  announce(p,o.rock?'Into the rock':o.k===1.1&&o.r>.5?'Into a lift tower':'Into a tree');return true;
+  announce(p,o.what?'Into the '+o.what.toLowerCase():o.rock?'Into the rock':o.k===1.1&&o.r>.5?'Into a lift tower':'Into a tree');return true;
 }
 // An edge catches on flat snow and you go straight over it. Only the story asks for this.
 export function catchEdge(p,course){
@@ -1438,7 +1441,8 @@ function tick(p,course,dt,board,poles){
   p.ttl=Math.max(0,p.ttl-dt);p.impact*=Math.exp(-5*dt);p.buffer-=dt;p.slide=Math.max(0,p.slide-dt);p.down=Math.max(0,p.down-dt*.8);
   p.stats.top=Math.max(p.stats.top,Math.hypot(p.v,air?p.vy:0));
   if(p.held && p.spent && !air)p.held=false;
-  if(air){
+  if(course.wallrides?.length&&wallRide(p,course,dt,WALL)){} // up a wall, see wallride.js
+  else if(p.surface==='air'){
     if(p.popped&&!p.airTime&&!board){const k=strain.pop(Math.max(0,p.vy),p.spin), f=letGo(p,[k,k*.96]);if(f){shed(p,course,f,motionOf(p,course));announce(p,popped(f));}}
     p.airTime+=dt;
     if(p.pipe){if(p.fresh)carryOver(p);if(!p.slip)rotate(p,dt);grab(p,dt);p.edge=follow(p.edge,0,6,dt);p.brake=follow(p.brake,0,8,dt);pipeAir(p,course,tube,dt);}
@@ -1457,7 +1461,7 @@ function tick(p,course,dt,board,poles){
     p.s+=p.v*Math.cos(going(p))*dt;p.x+=p.v*Math.sin(going(p))*dt;
     guide(p,course,dt);
     if(p.railFlight?.rail.slant)round_(p,was,side);
-    if(course.decor?.indoor||course.city)p.x=course.room(p.s,p.x,side,p.y); // the walls are there in the air too
+    if(course.decor?.indoor||course.city||course.street)p.x=course.room(p.s,p.x,side,p.y); // the walls are there in the air too
     else if(course.open)hem(p,course,dt);
     if(course.rings?.length)through(p,course,was,side);
     if(course.block&&crash(p,course))return;
@@ -1637,7 +1641,7 @@ export function advance(p,course,seconds,board=false,poles=false){
     p.reviewTime=Math.max(0,p.reviewTime-dt);
     p.settleYaw*=Math.exp(-dt*14);
     const from=p.s, high=p.y;if(course.pads?.length)wonders(p,course,dt);tick(p,course,dt,board,poles);if(course.panes?.length)smash(p,course,from,high);if(p.own&&!course.open){straighten(p,course,from);follows(p,dt);}
-    jamClocks(p,dt,course.city?.flights&&!p.foot&&treadAt(course,p.s,p.x)?.deep,t=>announce(p,t));
+    jamClocks(p,dt,!p.foot&&(course.city?.flights?treadAt(course,p.s,p.x)?.deep:course.treads?.(p.s,p.x)),t=>announce(p,t));
     steelBody(p,dt);
     suspension(p,course,dt);
     moveBody(p,dt);
@@ -1930,7 +1934,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   }
   // In deep snow the feet stay close and the legs do the work: long as they press down, drawn up as the skis float back to the top.
   if(!rail&&!p.foot){const d=clamp(p.sink/.14,0,1)*(1-across);pose.wide-=.3*d*(board?.2:1);pose.crouch+=clamp((.13-p.sink)*1.5,-.22,.12)*d;pose.arms+=.12*d;}
-  const bend=course?course.turned(p.s):0;
+  const bend=course?course.turned(p.s)+(course.open?0:p.base||0):0;
   // Let the legs carry the turn. The hands follow the change of edge a
   // little later. Use the existing turn, flex and reach signals so scrubbing
   // a replay doesn't start a second animation clock.
@@ -2022,6 +2026,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     const jump=press_*stuck, h=Math.max(0,Math.sin(p.phase));pose.heave=.05*jump*h;pose.crouch+=jump*(.3*Math.max(0,-Math.sin(p.phase))-.05);pose.swing=mix(pose.swing,.9*Math.cos(p.phase),jump);pose.twist+=lead*.25*jump*Math.sin(p.phase);
     pose.up=.1*jump*h;
   }
+  if(p.wallHold>.01)wallPose(p,pose,side);
   tightBody(p,pose,board,side,sticks);
   poseHead(p,pose,board,stop);
   pose.slope=air||rail||board?0:lean*way;
@@ -2043,7 +2048,8 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   const shift=(board?.31:.225)*(weight-held)+r.bite(pose);
   if(p.wall){ // on the wall of a halfpipe, up is off the wall
     const a=-shift*Math.sin(p.yaw), up=.22*sit-p.sink+swim+p.chopUp, z=-shift*Math.cos(p.yaw), cw=Math.cos(p.wall), sw=Math.sin(p.wall), h=a*sw+up*cw, cl=Math.cos(p.lie), sl=Math.sin(p.lie);
-    r.root.position.set(p.x+(course?course.centre(p.s):0)+a*cw-up*sw,p.y+h*cl-z*sl,p.s+h*sl+z*cl);
+    const side_=a*cw-up*sw, on=h*sl+z*cl, b=p.base||0, cb=Math.cos(b), sb=Math.sin(b); // `base` is the way a wall ride runs
+    r.root.position.set(p.x+(course?course.centre(p.s):0)+side_*cb+on*sb,p.y+h*cl-z*sl,p.s+on*cb-side_*sb);
   }else r.root.position.set((course?course.centre(p.s):0)+p.x-shift*Math.sin(p.yaw+bend),
     p.y+shift*forward*Math.sin(p.lie)+.22*sit-p.sink+swim+p.chopUp+(put?put.sink*put.w*r.H:drag?drag.sink*drag.w*r.H:0)-nosed*r.pivot*(1-Math.cos(p.pitch)),p.s-shift*Math.cos(p.yaw+bend)*Math.cos(p.lie));
 }

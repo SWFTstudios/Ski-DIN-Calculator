@@ -4,6 +4,7 @@ import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { postsOf } from './course.js';
 import { dress } from './worldsview.js';
 import { wrapOf, strip } from './artwork.js';
+import { drawLook } from './urbanview.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), mix = (a, b, t) => a + (b - a) * t;
 const mats = new Map(), paint = (color, o = {}) => { const k = color + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new THREE.MeshPhongMaterial({ color, shininess: 12, specular: '#222831', ...o })); return mats.get(k); };
 const steel = () => paint('#9aa4b2', { shininess: 80, specular: '#99a6b8' }), TAPE = '#ff6a13';
@@ -57,6 +58,7 @@ function vertebrae(f, at, top, parent) {
 export function drawRail(f, at, top, floor, leg, parent) {
   if (f.side) { const straight = at, snow = floor; at = (d, x, y) => straight(d, x + f.side(d), y); floor = (d, x) => snow(d, x + f.side(d)); } // it bends
   const steps = Math.max(2, Math.ceil((f.off - f.on) / .3)), pts = []; for (let i = 0; i <= steps; i++) { const d = mix(f.on, f.off, i / steps); pts.push(at(d, 0, top(d))); }
+  if (f.look && drawLook(f, at, top, floor, parent)) return;
   const r = f.w / 2;
   if (f.bonk) { const d = (f.on + f.off) / 2, y = top(d), a = at(d, 0, y), g = at(d, 0, floor(d, 0) - .35); trunk([g, V(a.x, mix(g.y, a.y, .5), a.z), a], r, parent, 1.45, f.s | 0); tape(V(a.x, a.y - .14, a.z), a, r * 1.07, parent); return; }
   if (f.log) {

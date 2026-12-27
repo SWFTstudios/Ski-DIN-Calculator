@@ -4,7 +4,7 @@ import { clean } from './ghosts.js';
 import { strangers } from './room.js';
 const HEAD = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }, DAY = 864e5;
 const json = (b, status = 200) => Response.json(b, { status, headers: HEAD }), fail = (error, status = 400) => json({ error }, status);
-const WORLD = /^own(1[0-9A-Za-z]{6,241}|2[0-9A-Za-z]{20,900})$/, UUID = /^[0-9a-f-]{36}$/, note = v => typeof v === 'string' ? v.trim().slice(0, 300) : '';
+const WORLD = /^own(1[0-9A-Za-z]{6,701}|2[0-9A-Za-z]{20,900})$/, UUID = /^[0-9a-f-]{36}$/, note = v => typeof v === 'string' ? v.trim().slice(0, 300) : '';
 const WAITING = 0, SHOWN = 1, DOWN = 2, HIDDEN = 3, BACK = 4;
 export const PAGE = 24, MOST = 40, A_DAY = 5; // worlds on a page, from one person in all, and from one person in a day
 export const BEST = 20, LINE = 200e3; // times kept for each route, and the biggest run in bytes that comes with one
