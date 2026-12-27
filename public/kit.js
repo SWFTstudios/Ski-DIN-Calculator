@@ -168,7 +168,7 @@ export function plank(len, tip, waist, tail, twin, board) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
 }
 /* The graphic. On top: colour blocks, a brush stroke and a name bar. Underneath: big blocks, which is what you see in a spin. */
-const ARTS = { brush: 0, flame: 1, check: 2, topo: 3, split: 4, daisy: 5 };
+const ARTS = { brush: 0, flame: 1, check: 2, topo: 3, split: 4, daisy: 5, peaks: 6, wave: 7, tiger: 8 };
 export function graphic(look, len, flip, board) {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 }); m.defines = { ...m.defines, USE_UV: '', WIDE: board ? '1.3' : '.55' };
   const u = { deckA: { value: new THREE.Color(look.deck) }, deckB: { value: new THREE.Color(look.ink) }, art: { value: ARTS[look.art] || 0 }, span: { value: len }, flipped: { value: flip ? -1 : 1 } };
@@ -189,6 +189,9 @@ vec3 picture(vec2 q,float x,float t,vec3 a,vec3 b,vec3 ink){ // q is centimetres
   else if(ART(2.)){ vec2 g=floor(vec2(x*2.+8.,q.y*2.6));float m=mod(g.x+g.y,2.);c=mix(a,ink,m*step(abs(t),.86));c=mix(c,b,step(abs(t-.05),.09)); }
   else if(ART(3.)){ float h=hump(q*vec2(1.6,.9))*1.7,l=abs(fract(h)-.5);c=mix(a,b,smoothstep(.5-w*3.-.09,.5-.05,l));c=mix(c,mix(a,ink,.55),smoothstep(2.4,2.6,h)*.5); }
   else if(ART(4.)){ c=mix(a,b,smoothstep(-.02,.02,x+sin(t*3.)*.12));c=mix(c,ink,step(abs(x+sin(t*3.)*.12),.07)); }
+  else if(ART(6.)){ c=mix(a,a*vec3(1.05,.72,.62),smoothstep(-.2,.9,t));for(int k=0;k<4;k++){ float n=float(k),e=abs(fract(x*(.8+n*.17)+n*.37)-.5)*.34+abs(fract(x*(2.1+n*.3)+n*.6)-.5)*.1,h=t-(.55-n*.42+e*1.3);c=mix(c,mix(mix(a,b,.35+n*.22),b,step(2.5,n)),smoothstep(w*.4,-w*.4,h));if(k<2)c=mix(c,vec3(.96),smoothstep(w*.4,-w*.4,h)*smoothstep(-.075-w,-.07,h-.02*sin(x*26.))); } c=mix(c,vec3(1.,.93,.74),smoothstep(.02,-.02,length(vec2(q.x*.9-.05,(t-.83)*4.))-.2)); }
+  else if(ART(7.)){ float y=t*4.+.35*sin(x*2.6),r=fract(y),s=r+.3*sin(x*5.+floor(y)*2.);c=mix(a,mix(a,b,.38),smoothstep(.3,.36,s));c=mix(c,mix(a,b,.7),smoothstep(.62,.68,s));c=mix(c,b,smoothstep(.9,.95,s+.06*sin(x*31.))); }
+  else if(ART(8.)){ float y=t*9.+1.1*abs(x)+.35*sin(x*7.+t*13.),k=abs(fract(y)-.5)*2.,n=.42+.3*sin(floor(y)*4.7);c=mix(a,vec3(.98,.93,.82),smoothstep(.25,0.,abs(x))*.55);c=mix(c,b,smoothstep(w*4.,-w*4.,k-n*smoothstep(.08,.55,abs(x)))); }
   else { vec2 g=q*vec2(1.,1.)*.95,i=floor(g),f=fract(g)-.5;f+=(vec2(fract(sin(dot(i,vec2(12.9,78.2)))*437.),fract(sin(dot(i,vec2(39.3,11.1)))*437.))-.5)*.3;float r=length(f),p=atan(f.y,f.x);c=mix(a,vec3(.97),smoothstep(.02,-.02,r-.3*(.62+.38*abs(cos(p*3.)))));c=mix(c,b,smoothstep(.02,-.02,r-.1)); }
   return c; }`).replace('#include <color_fragment>', `
 float x=vUv.x*flipped,t=vUv.y,w=fwidth(t)+.002,wx=fwidth(x)+.01;vec3 ink=vec3(.045,.05,.055),c=deckA;
