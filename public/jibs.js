@@ -44,6 +44,7 @@ function tape(a, b, r, parent) { const d = V().subVectors(b, a), t = solid(new T
 
 /* One rail, box, ledge, log or stump. `top(d)` is how high its top is and `floor(d,x)` the snow. `leg(a,b,wide,deep)` puts up a steel leg. */
 export function drawRail(f, at, top, floor, leg, parent) {
+  if (f.side) { const straight = at, snow = floor; at = (d, x, y) => straight(d, x + f.side(d), y); floor = (d, x) => snow(d, x + f.side(d)); } // it bends
   const steps = Math.max(2, Math.ceil((f.off - f.on) / .3)), pts = []; for (let i = 0; i <= steps; i++) { const d = mix(f.on, f.off, i / steps); pts.push(at(d, 0, top(d))); }
   const r = f.w / 2;
   if (f.bonk) { const d = (f.on + f.off) / 2, y = top(d), a = at(d, 0, y), g = at(d, 0, floor(d, 0) - .35); trunk([g, V(a.x, mix(g.y, a.y, .5), a.z), a], r, parent, 1.45, f.s | 0); tape(V(a.x, a.y - .14, a.z), a, r * 1.07, parent); return; }
@@ -64,6 +65,8 @@ export function drawRail(f, at, top, floor, leg, parent) {
     if (f.tube) for (const [p, q, way] of [[pts[0], pts[1], -1], [pts.at(-1), pts.at(-2), 1]]) { const hole = new THREE.Mesh(new THREE.CircleGeometry(r * .86, 18), paint('#1c2433')); hole.position.copy(p); hole.position.y -= r; hole.position.z += way * .012; if (way < 0) hole.rotation.y = Math.PI; hole.rotation.x = Math.atan2(q.y - p.y, Math.abs(q.z - p.z)); parent.add(hole); } // an open pipe, dark inside
     else sweep(pts.map(p => p.clone().setY(p.y - (f.street ? .4 : .27))), [[.025, 0], [.025, -.05], [-.025, -.05], [-.025, 0]], steel(), parent); // the second bar that keeps a thin rail stiff
   }
+  // A fat barrel is rolled out of sheet steel, with a hoop round it every metre or so.
+  if (f.tube && f.w > .5) for (let d = f.on + .06; d < f.off; d += (f.off - f.on - .12) / Math.round((f.off - f.on) / 1.3)) { const a = at(d, 0, top(d) - r), b = at(d + .05, 0, top(d + .05) - r), hoop = solid(new THREE.CylinderGeometry(r + .012, r + .012, .07, 24, 1, true), steel(), parent); hoop.position.copy(a); hoop.quaternion.setFromUnitVectors(V(0, 1, 0), b.sub(a).normalize()); }
   // Boxes with solid sides, the way small parks build them: painted boards from the deck down into the snow. One without a ramp is closed at both ends too.
   if (f.solid) {
     const p = [], q = [], put = (d, x) => { const y = top(d) - .05; p.push(...at(d, x, y).toArray(), ...at(d, x, Math.min(y, floor(d, x)) - .25).toArray()); }, n = Math.ceil(f.off - f.on), join = k => q.push(k - 2, k, k - 1, k - 1, k, k + 1);
