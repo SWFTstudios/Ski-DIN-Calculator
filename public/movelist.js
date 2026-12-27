@@ -8,6 +8,7 @@
      fell(...)   going down                              ground(...) anything else: bring your own hill, start and script
    A move has an `id` for its link (library.html#id), a `name`, a `group` from GROUPS, a `sport` ('ski' or 'board') and a `note` that says what
    to look for. `says` is what the game must call it: test/library.test.mjs rides every move and fails if the game says something else. */
+import {IDLES} from './handling.js';
 import {MOODS} from './feelings.js';
 import {ACTS,FIRST,STEPS,gestOf,secsOf} from './gestures.js';
 import {CHEER,DANCE,DANCES,FIVE,WAVE} from './lounge.js';
@@ -19,7 +20,7 @@ import {plainSlope,makeCourse,KNUCKLES} from './course.js';
 import {RISE,TREAD} from './city.js';
 import {grabIds,grabInfo,dial} from './rider.js';
 
-export const GROUPS=[['rails','Rails and boxes'],['takeoffs','Takeoffs'],['knuckle','Knuckle hucks'],['air','Spins and flips'],['grabs','Grabs'],['landings','Landings and falls'],['turns','Turns, stops and presses'],['foot','On foot'],['carry','Carrying gear'],
+export const GROUPS=[['rails','Rails and boxes'],['takeoffs','Takeoffs'],['knuckle','Knuckle hucks'],['air','Spins and flips'],['grabs','Grabs'],['landings','Landings and falls'],['turns','Turns, stops and presses'],['foot','On foot'],['about','Getting about and standing around'],['carry','Carrying gear'],
   ['faces','Faces and moods'],['hello','Waving and greeting'],['talk','Talking'],['shy','A crush'],['moods','Moods in the whole body'],['dance','Dancing'],['together','Two people']];
 const STEP=1/120, pi=Math.PI, rad=pi/180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
@@ -40,6 +41,9 @@ const railHill=kind=>keep('r'+kind,()=>plainSlope(9,[{kind:'rail',name:'Rail',s:
 const barHill=(h,w)=>keep(`b${h},${w}`,()=>plainSlope(0,[{kind:'rail',name:w>1?'Wall':'Handrail',s:59.4,x:0,w,h,bare:true,street:true,colour:w>1?'#7d868f':'#e2492f',parts:[['down',9]],...(w>1?{box:true,solid:true,ledge:true}:{})}]));
 // A flight of twelve steps, the size of the ones in the city, with level ground above and below.
 const STAIRS={s:62,n:12};
+// Two walls with a gap you only fit through sideways, and a bar at head height.
+const gapHill=()=>keep('gap',()=>plainSlope(0,[-.92,.92].map((x,i)=>({kind:'rail',name:'Wall',s:63.4,x,w:1.1,h:1.25,bare:true,street:true,colour:'#7d868f',parts:[['flat',1.2]],box:true,solid:true,ledge:true}))));
+const lowHill=h=>keep('low'+h,()=>plainSlope(0,[{kind:'rail',name:'Bar',s:59.4,x:0,w:.07,h,bare:true,street:true,colour:'#e2492f',parts:[['down',9]]}]));
 const stairHill=()=>keep('stairs',()=>{
   const c=plainSlope(0), end=STAIRS.s+STAIRS.n*TREAD, y=c.height(STAIRS.s,0), fall=RISE/TREAD, on=s=>s>STAIRS.s&&s<end;
   return {...c,height:s=>y-fall*clamp(s-STAIRS.s,0,end-STAIRS.s),pitch:s=>on(s)?-fall:0,room:(s,x)=>x,city:{sunk:s=>on(s)?.2*Math.min(1,(s-STAIRS.s)/.25,(end-s)/.25):0,flights:[{...STAIRS,y}],stairsFrom:-1e9,tread:TREAD,rise:RISE}};
@@ -138,7 +142,7 @@ const steel=(sport,name,note,{kind='rail',v=8.5,side=0,on=0,swaps=[],out,slide,r
   },
   from:(p,t,mem,c)=>p.s>100+c.rails[0].on-p.v*.75,to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
 const boots=(group,sport,name,note,{deg=4,soft=0,secs=3,lead=1,act,start,...more})=>make(group,sport,name,note,{hill:()=>slope(deg,soft),
-  start:()=>({foot:true,surface:'foot',v:0,kit:{s:60,x:0,turn:0,heading:0},...start}),act:(p,c,t,mem)=>act?.(p,t-lead,c,mem),from:(p,t)=>t>lead,to:(p,t)=>t>=secs,...more});
+  start:()=>({foot:true,surface:'foot',v:0,kit:group==='about'?{s:30,x:9,turn:0,heading:0}:{s:60,x:0,turn:0,heading:0},...start}),act:(p,c,t,mem)=>act?.(p,t-lead,c,mem),from:(p,t)=>t>lead,to:(p,t)=>t>=secs,...more});
 // On the stairs, down or up. At a handrail or a wall, `away` metres from it.
 const SIDE=pi/2, stairs=(group,sport,name,note,up,{start,...more})=>boots(group,sport,name,note,{hill:stairHill,view:up?2.2:.95,lead:.9,start:{s:up?STAIRS.s+STAIRS.n*TREAD+(more.fast?4:2):STAIRS.s-(more.fast?4:2),...(up?{turn:pi,yaw:pi,view:pi}:{}),...start},act:p=>{p.gas=1;p.run=!!more.fast;},...more});
 const over=(group,sport,name,note,{h=.9,w=.07,away=2.2,fast,start,...more})=>boots(group,sport,name,note,{hill:()=>barHill(h,w),view:2.3,lead:.3,start:{s:64,x:-away-w/2,turn:SIDE,yaw:SIDE,view:SIDE,...start},act:p=>{p.gas=1;p.run=!!fast;},...more});
@@ -302,12 +306,12 @@ export const MOVES=[
 
   /* on foot */
   boots('foot',SKI,'Walking','Ski boots don’t bend: heel, roll, toe.',{key:'walk',secs:3.2,act:p=>{p.gas=1;}}),
-  boots('foot',SKI,'Running','Longer steps, arms working.',{key:'run',secs:2.4,act:p=>{p.gas=1;p.run=true;}}),
+  boots('foot',SKI,'Running','Longer steps, arms working.',{key:'run',secs:2.4,lead:3,act:p=>{p.gas=1;p.run=true;}}),
   boots('foot',SKI,'Jumping','Knees bend, arms swing, and land soft.',{key:'jump',secs:1.4,act:(p,t,c,mem)=>{if(t>.15)once(mem,'up',()=>hop(p));}}),
   boots('foot',SKI,'Walking uphill','Short steps, leaning into the hill.',{key:'walk-uphill',deg:-14,secs:3.2,act:p=>{p.gas=1;}}),
   boots('foot',SKI,'Wading through deep snow','Each boot comes right out of its hole before it goes forward.',{key:'wade',soft:1,secs:3.6,act:p=>{p.gas=1;}}),
-  boots('foot',SKI,'Crawling','Hands and knees.',{key:'crawl',secs:4.6,act:(p,t,c,mem)=>{if(t>.2)once(mem,'down',()=>crawl(p));p.gas=t>.9?1:0;}}),
-  boots('foot',SKI,'Sitting down and getting up','A squat, a hand on the snow, and down.',{key:'sit',secs:4.4,act:(p,t,c,mem)=>{if(t>.2)once(mem,'down',()=>sit(p));if(t>2.6)once(mem,'up',()=>sit(p));}}),
+  boots('foot',SKI,'Crawling','Hands and knees.',{key:'crawl',start:{kit:{s:61,x:2,turn:0,heading:0}},secs:4.6,act:(p,t,c,mem)=>{if(t>.2)once(mem,'down',()=>crawl(p));p.gas=t>.9?1:0;}}),
+  boots('foot',SKI,'Sitting down and getting up','A hand on the snow and down. Up over one knee.',{key:'sit',start:{kit:{s:61,x:2,turn:0,heading:0}},secs:5,act:(p,t,c,mem)=>{if(t>.2)once(mem,'down',()=>sit(p));if(t>2.6)once(mem,'up',()=>sit(p));}}),
   stairs('foot',SKI,'Down the stairs','The ball of the boot finds the middle of every step.',false,{key:'stairs-down',secs:4}),
   stairs('foot',SKI,'Up the stairs','The whole boot goes on the step, and you lean into it.',true,{key:'stairs-up',secs:4}),
   stairs('foot',SKI,'Running down the stairs','Two steps at a time, arms out for balance.',false,{key:'stairs-down-run',fast:true,secs:2.4}),
@@ -318,19 +322,48 @@ export const MOVES=[
   over('foot',SKI,'Dropping off a wall','Both boots reach for the ground and the legs fold to take it.',{key:'wall-drop',h:1.2,w:5,away:-4,secs:2.2,act:(p,t,c,mem)=>{once(mem,'up',()=>{p.y=1.2;});p.gas=1;}}),
   boots('foot',SKI,'Running leap','Off one foot, legs apart, and back into the run.',{key:'leap',deg:0,lead:.9,secs:1.8,act:(p,t,c,mem)=>{p.gas=1;p.run=true;if(t>.35)once(mem,'up',()=>hop(p));}}),
   boots('foot',BOARD,'Walking','Soft boots.',{key:'walk',secs:3.2,act:p=>{p.gas=1;}}),
-  boots('foot',BOARD,'Running','Longer steps, arms working.',{key:'run',secs:2.4,act:p=>{p.gas=1;p.run=true;}}),
+  boots('foot',BOARD,'Running','Longer steps, arms working.',{key:'run',secs:2.4,lead:3,act:p=>{p.gas=1;p.run=true;}}),
+
+  boots('foot',SKI,'Jogging','Easy steps before it turns into a sprint.',{key:'jog',secs:2.4,lead:.9,act:p=>{p.gas=1;p.run=true;p.sprint=0;}}),
+  boots('foot',SKI,'Strolling','Slow, with nowhere to be.',{key:'stroll',secs:3.4,act:p=>{p.gas=.55;}}),
+  boots('foot',SKI,'Stopping from a sprint','Heels in front, weight back, and three short steps.',{key:'stop',secs:2.2,lead:2.6,act:(p,t)=>{p.gas=t<.35?1:0;p.run=t<.35;}}),
+  boots('foot',SKI,'Turning back at a run','Brake first, then round and away again.',{key:'turn-back',deg:0,secs:2.8,lead:2.2,act:(p,t)=>{p.gas=t<.4?1:-1;p.run=true;}}),
+  boots('foot',SKI,'Weaving at a run','The whole body leans into each bend, and the head goes first.',{key:'weave',deg:0,secs:3.6,lead:2.2,act:(p,t)=>{p.gas=1;p.run=true;p.move=Math.sin(t*2*pi/1.8)*1.1;}}),
+  boots('foot',SKI,'Out of breath','Hands on the knees until it comes back.',{key:'puffed',secs:3,lead:.4,start:{puff:1},act:p=>{p.puff=.9;}}),
+
+  /* getting about, and standing around */
+  boots('about',SKI,'Hands in the pockets','Shoulders do the walking.',{key:'pockets',secs:3.2,start:{pockets:true},act:p=>{p.gas=.8;}}),
+  boots('about',SKI,'A hand on the rail','It slides along as you go.',{key:'rail-hand',hill:()=>barHill(.92,.07),view:-.6,lead:.6,start:{s:59.6,x:-.42},secs:2.6,act:p=>{p.gas=.8;}}),
+  boots('about',SKI,'Ducking under a bar','Knees first, then the back, eyes ahead.',{key:'duck',hill:()=>lowHill(1.42),view:2.2,lead:.3,secs:2.4,start:{s:64,x:-1.9,turn:SIDE,yaw:SIDE,view:SIDE},act:p=>{p.gas=1;}}),
+  boots('about',SKI,'Squeezing through a gap','One shoulder first, arms in.',{key:'gap',hill:gapHill,view:.5,lead:.3,secs:3,start:{s:61.3},act:p=>{p.gas=1;}}),
+  boots('about',SKI,'Waiting','Weight on one leg, then the other.',{key:'wait',secs:5,lead:.5,act:p=>{p.idleAt=9;}}),
+  ...[['Fixing the goggles','One hand up to the lens.','goggles'],['Warming the hands','Blow, and rub them together.','warm'],['Stretching','Arms up, back arched.','stretch'],['Stamping snow off the boots','One, then the other.','stomp'],['Looking about','The shoulders go with the eyes.','about'],['Checking the time','Sleeve up, head down.','wrist'],['Zipping up','From the hem to the chin.','zip'],['Rolling the shoulders','Side to side, neck loose.','roll']].map(([name,note,what])=>{
+    const i=IDLES.findIndex(o=>o?.name===what);return boots('about',SKI,name,note,{key:'idle-'+what,secs:IDLES[i].time+.5,lead:.5,act:(p,t,c,mem)=>{p.idleAt=9;if(t>.1)once(mem,'go',()=>{p.idle=i;p.idleT=1e-4;});}});}),
 
   /* carrying */
   boots('carry',SKI,'Skis on the shoulder','One hand on the front of the skis, poles in the other.',{key:'carry-walk',start:{haul:true},secs:3.2,act:p=>{p.gas=1;}}),
   boots('carry',SKI,'Running with skis','Skis held down on the shoulder.',{key:'carry-run',start:{haul:true},secs:2.4,act:p=>{p.gas=1;p.run=true;}}),
   stairs('carry',SKI,'Down the stairs with skis','The hand holds the skis still while the legs work.',false,{key:'carry-stairs',start:{haul:true},secs:4}),
   over('carry',SKI,'Vault with skis','The free hand does it all.',{key:'carry-vault',says:/Vault/,fast:true,away:4.4,start:{haul:true},secs:2.2}),
-  boots('carry',SKI,'Picking up the skis','Bend, lift, and up on the shoulder.',{key:'pick-up',secs:2,act:(p,t,c,mem)=>{if(t>.3)once(mem,'lift',()=>haul(p));}}),
+  boots('carry',SKI,'Picking up the skis','Bend, lift, and up on the shoulder.',{key:'pick-up',secs:2,act:(p,t,c,mem)=>{if(t>.3)once(mem,'lift',()=>haul(p,c));}}),
+  boots('carry',SKI,'Skis low in one hand','Level, arm long, the way you carry a suitcase.',{key:'carry-low',start:{haul:true,grip:2},secs:3.2,act:p=>{p.gas=1;}}),
+  boots('carry',SKI,'Skis upright against the chest','For a crowd: tips up, out of everyone’s face.',{key:'carry-chest',start:{haul:true,grip:4},secs:3.2,act:p=>{p.gas=1;}}),
+  boots('carry',SKI,'Skis to the other shoulder','Across the front. The new hand has them before the old one lets go.',{key:'carry-swap',start:{haul:true},secs:3,act:(p,t,c,mem)=>{p.gas=1;if(t>.5)once(mem,'swap',()=>{p.grip=1;});}}),
+  boots('carry',SKI,'Shoulder to hand','Down off the shoulder and into one hand.',{key:'carry-down',start:{haul:true},secs:3,act:(p,t,c,mem)=>{p.gas=1;if(t>.5)once(mem,'swap',()=>{p.grip=2;});}}),
+  boots('carry',SKI,'Waiting with skis','They stand on their tails, one hand on them.',{key:'carry-wait',start:{haul:true,waits:2.8},secs:3.6,lead:.2,act:p=>{p.idleAt=9;}}),
+  boots('carry',SKI,'Standing the skis in the snow','Off the shoulder and in, tails first.',{key:'stand-up',start:{haul:true},secs:2,act:(p,t,c,mem)=>{if(t>.3)once(mem,'drop',()=>haul(p,c));}}),
+  boots('carry',SKI,'Pulling them out again','No need to bend: they are right there.',{key:'pull-out',start:{kit:{s:60.42,x:0,turn:0,heading:0,up:1,over:0,lean:.07,wall:0}},secs:2.2,act:(p,t,c,mem)=>{if(t>.4)once(mem,'lift',()=>haul(p,c));}}),
+  boots('carry',SKI,'Leaning the skis on a wall','Tails on the ground, tips on the wall.',{key:'lean-wall',hill:()=>barHill(1.25,3),view:2.5,lead:.3,start:{s:64,x:-2.2,turn:SIDE,yaw:SIDE,view:SIDE,haul:true},secs:2.2,act:(p,t,c,mem)=>{if(t>.3)once(mem,'drop',()=>haul(p,c));}}),
   boots('carry',SKI,'Clicking in','Toe down into the binding, then the heel stamped home.',{key:'click-in',secs:2.6,act:(p,t,c,mem)=>{if(t>.3)once(mem,'in',()=>bindings(p));}}),
   boots('carry',BOARD,'Board under the arm','Base to the ribs, hand under the edge.',{key:'carry-walk',start:{haul:true},secs:3.2,act:p=>{p.gas=1;}}),
   boots('carry',BOARD,'Running with a board','The free arm does the work.',{key:'carry-run',start:{haul:true},secs:2.4,act:p=>{p.gas=1;p.run=true;}}),
   over('carry',BOARD,'Vault with a board','Board under one arm, over on the other hand.',{key:'carry-vault',says:/Vault/,fast:true,away:4.4,start:{haul:true},secs:2.2}),
-  boots('carry',BOARD,'Picking up the board','Bend, lift, and under the arm.',{key:'pick-up',secs:2,act:(p,t,c,mem)=>{if(t>.3)once(mem,'lift',()=>haul(p));}}),
+  boots('carry',BOARD,'Picking up the board','Bend, lift, and under the arm.',{key:'pick-up',secs:2,act:(p,t,c,mem)=>{if(t>.3)once(mem,'lift',()=>haul(p,c));}}),
+  boots('carry',BOARD,'Board low in one hand','Arm long, board by the leg.',{key:'carry-low',start:{haul:true,grip:2},secs:3.2,act:p=>{p.gas=1;}}),
+  boots('carry',BOARD,'Board behind the back','Both hands under it, for a long walk up.',{key:'carry-back',deg:-10,start:{haul:true,grip:4},secs:3.2,act:p=>{p.gas=1;}}),
+  boots('carry',BOARD,'Board to the other arm','Across the front, hand to hand.',{key:'carry-swap',start:{haul:true},secs:3,act:(p,t,c,mem)=>{p.gas=1;if(t>.5)once(mem,'swap',()=>{p.grip=1;});}}),
+  boots('carry',BOARD,'Waiting with a board','Stood on its tail, a hand on the nose.',{key:'carry-wait',start:{haul:true,waits:2.8},secs:3.6,lead:.2,act:p=>{p.idleAt=9;}}),
+  boots('carry',BOARD,'Laying the board down','Bindings down, so it stays where it is.',{key:'lay-down',start:{haul:true},secs:2,act:(p,t,c,mem)=>{if(t>.3)once(mem,'drop',()=>haul(p,c));}}),
   boots('carry',BOARD,'Strapping in','Sitting down, front foot, then back foot.',{key:'strap-in',secs:3.4,act:(p,t,c,mem)=>{if(t>.3)once(mem,'in',()=>bindings(p));}}),
   // People. Faces come from feelings.js, gestures and dances from gestures.js: a new one there shows up here by itself.
   ...MOODS.map((m,i)=>person('faces',i,'mood-'+m.id,m.name,m.note,{secs:m.yawn||m.sigh?6:m.wink||m.shy?5:4,act:p=>{p.mood=i;}})),

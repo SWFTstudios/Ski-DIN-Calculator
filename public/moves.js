@@ -127,18 +127,18 @@ function settle(p,course){
 /* ---------- sitting, crawling, hopping ---------- */
 export function sit(p){
   if(p.tumble||p.fix||p.hop||p.pipe)return;
-  if(!p.foot&&!(p.surface==='snow'&&p.v<1.2))return;
+  if(!p.foot&&!(p.surface==='snow'&&p.v<1.2)||p.foot&&p.seat>0&&p.seat<1)return; // one thing at a time: up goes another way than down
   p.crawling=false;p.seated=!p.seated;if(p.seated){p.v=0;p.going=false;p.windup=null;p.seatAt=p.yaw;}
 }
-export function crawl(p){if(!p.foot||p.fix||p.hop||p.haul)return;p.seated=false;p.crawling=!p.crawling;p.jog=p.run=false;}
+export function crawl(p){if(!p.foot||p.fix||p.hop||p.haul||p.seat>0)return;p.seated=false;p.crawling=!p.crawling;p.jog=p.run=false;}
 const DIP=.13, LEAP=2.5, FLY=2*LEAP/9.81, SOFT=.28;
 export function hop(p){if(!p.foot||p.fix||p.hop||p.seat>.05||p.prone>.05||leap(p))return;p.hop=1e-4;}
 // How high a hop has you, and how far the knees are bent for it.
 export function hopping(p){const t=p.hop-DIP;return !p.hop?[0,0]:t<0?[0,Math.sin(pi/2*p.hop/DIP)]:t<FLY?[LEAP*t-4.905*t*t,mix(1,.35,clamp(t*9))*(1-.6*clamp(t*6))+.4*Math.sin(pi*t/FLY)]:[0,Math.sin(pi*clamp((t-FLY)/SOFT))*.8];}
 // Steering stands you up from sitting. Everything here only moves the body, never the ride.
 export function posture(p,dt){
-  if(p.seated&&!p.fix&&Math.hypot(p.move,p.gas)>.5&&p.seat>.95)p.seated=false;
-  const to=+(p.seated),d=dt/1.15;p.seat=clamp(p.seat+Math.max(-d,Math.min(d,to-p.seat)));
+  if(p.seated&&!p.fix&&Math.hypot(p.move,p.gas)>.5&&p.seat>=1)p.seated=false;
+  const to=+(p.seated),d=dt/(p.foot&&!p.seated?1.9:1.15);p.seat=clamp(p.seat+Math.max(-d,Math.min(d,to-p.seat)));
   const c=+(p.crawling&&p.foot);p.prone=clamp(p.prone+Math.max(-dt/.75,Math.min(dt/.75,c-p.prone)));
   if(p.hop&&(p.hop+=dt)>DIP+FLY+SOFT)p.hop=0;
   if(!p.foot&&p.seat>0){ // on skis or a board you sit down with them across the hill
@@ -209,18 +209,24 @@ const BOOTS={
   flat:key([0,.47,-.03],-.05,[[.3,.72,-.1],[-.33,.62,.02]],[foot(.09,.05,.1,-.1,.15),foot(-.1,.05,.06,-.1,-.15)],{lay:-1.38,sink:-.42,nod:.3}),
   belly:key([0,.47,.02],-.08,[[.24,.98,.14],[-.27,.94,.16]],[foot(.08,.05,-.1,.5),foot(-.08,.05,-.13,.5)],{lay:1.42,sink:-.42,nod:-.35}),
   knees:key([0,.285,-.02],1.28,[[.12,.02,.44],[-.12,.02,.44]],[foot(.075,.1,-.26,1.2),foot(-.075,.1,-.26,1.2)],{nod:-.45}),
-  seat:key([0,.075,-.24],.22,[[.15,.27,.07],[-.21,.02,-.42]],[foot(.09,0,.13,0,.18),foot(-.1,0,.09,0,-.22)],{look:.15,knee:1}),
-  push:key([0,.15,-.17],.75,[[.13,.26,.16],[-.2,.02,-.3]],[foot(.09,0,.08,0,.1),foot(-.1,0,-.02,0,-.1)],{knee:.6}),
-  squat:key([0,.25,-.09],.95,[[.13,.28,.2],[-.13,.28,.2]],[foot(.08,0,.04),foot(-.08,0,-.04)])
+  seat:key([0,.075,-.24],-.05,[[.16,.26,.09],[-.2,.02,-.46]],[foot(.1,0,.17,0,.18),foot(-.11,0,.12,0,-.22)],{look:.15,nod:.1,knee:1}),
+  push:key([0,.15,-.2],.35,[[.17,.24,.16],[-.3,.02,-.34]],[foot(.1,0,.12,0,.2),foot(-.11,0,.05,0,-.2)],{knee:.6}),
+  squat:key([0,.25,-.11],.6,[[.17,.27,.2],[-.17,.27,.2]],[foot(.095,0,.06,0,.2),foot(-.095,0,0,0,-.2)]),
+  // Getting up in boots: a hand behind you, one leg folded under, up onto that knee, then a push off the other one.
+  tuck:key([-.02,.115,-.2],.3,[[.15,.26,.1],[-.23,.02,-.3]],[foot(.1,0,.15,0,.15),foot(-.03,.03,-.02,.4,-.5)],{tilt:-.1,twist:-.15,knee:.5,splay:[0,1]}),
+  kneel:key([-.01,.275,-.05],.42,[[.115,.31,.13],[-.14,.27,.09]],[foot(.075,0,.15,0,.1),foot(-.075,.085,-.27,1.15)],{nod:.05}),
+  lunge:key([.01,.385,.0],.72,[[.115,.325,.16],[-.125,.31,.12]],[foot(.075,0,.12,0,.1),foot(-.075,.035,-.17,.65)],{nod:-.15})
 };
 export const blend=(a,b,k)=>{
   if(k<=0)return a;if(k>=1)return b;const n=(x,y)=>mix(x,y,k), v=(x,y)=>x.map((q,i)=>mix(q,y[i],k)), out={};
   for(const i of ['lean','twist','tilt','look','nod','cock','lay','roll','sink','knee','swing'])out[i]=n(a[i]||0,b[i]||0);
   for(const i of ['fold','palm'])if(a[i]||b[i])out[i]=v(a[i]||[0,0],b[i]||[0,0]);
+  if(a.splay||b.splay)out.splay=[0,1].map(i=>n(a.splay?.[i]||0,b.splay?.[i]||0));
   out.hip=v(a.hip,b.hip);out.hands=a.hands.map((h,i)=>v(h,b.hands[i]));out.feet=a.feet.map((f,i)=>v(f,b.feet[i]));return out;
 };
 // From standing (0) down to sitting (1), through a squat and a hand on the snow. Up is the same way back.
 function down(set,k){return k<.4?{...set.squat,w:ease(k/.4)}:{...(k<.7?blend(set.squat,set.push,ease((k-.4)/.3)):blend(set.push,set.seat,ease((k-.7)/.3))),w:1};}
+function up(k){const q=1-k, [a,b,u]=q<.27?[BOOTS.seat,BOOTS.tuck,q/.27]:q<.52?[BOOTS.tuck,BOOTS.kneel,(q-.27)/.25]:[BOOTS.kneel,BOOTS.lunge,(q-.52)/.22];return {...blend(a,b,ease(u)),w:1-ease((q-.7)/.3)};}
 const shift=(k,y)=>({...k,hip:[k.hip[0],k.hip[1]+y,k.hip[2]]});
 
 // How far over a fall has you right now, 0 upright and pi upside down, for the view from your own eyes.
@@ -235,14 +241,14 @@ export function bodyOf(p){
     if(p.foot&&p.fallSide<0)return {...(k<1?blend(BOOTS.belly,BOOTS.knees,ease(k)):blend(BOOTS.knees,BOOTS.squat,ease((p.rise-.32)/.34))),w:k<1?1:ease((1-p.rise)/.34),limp:1-ease(k)};
     const set=p.foot?BOOTS:board?p.fallSide>0?HEEL:TOE:p.fallSide>0?LEFT:RIGHT;
     // Limp while physics has you, then each part finds its place as you push yourself up.
-    return p.rise>.32?{...down(set,1-(p.rise-.32)/.68),limp:0}:{...blend(set.flat,set.seat,ease(k)),w:1,limp:p.doll?1-ease(k):0};
+    return p.rise>.32?{...(p.foot?up:k=>down(set,k))(1-(p.rise-.32)/.68),limp:0}:{...blend(set.flat,set.seat,ease(k)),w:1,limp:p.doll?1-ease(k):0};
   }
   if(p.fix?.what==='bindings'&&p.board){ // strapping in, or out: sit down, front foot, back foot, up again
     const u=p.fix.t/p.fix.time, k=Math.max(p.seat,ease(Math.min(u/.26,(1-u)/.26))), front=p.goofy?1:0, side=ease((u-.44)/.12), work=ease(Math.min((u-.2)/.08,(.8-u)/.08))*k;
-    const set=down(HEEL,k), at=mix(front?-1:1,front?1:-1,p.foot?side:1-side)*.14, tug=.018*Math.sin(p.fix.t*16);
-    const hands=set.hands.map((h,i)=>h.map((v,n)=>mix(v,[at+(i?-.045:.045),.14+tug*(i?1:-1),.015][n],work)));
+    const set={...down(BOOTS,k),feet:down(HEEL,k).feet}, at=mix(front?-1:1,front?1:-1,p.foot?side:1-side)*.14, tug=.018*Math.sin(p.fix.t*16);
+    const hands=set.hands.map((h,i)=>h.map((v,n)=>mix(mix(v,[i?-.07:.07,.22,.02][n],k),[at+(i?-.045:.045),.17+tug*(i?1:-1),.07][n],work)));
     // Out of the straps the boots still stand apart, one on each binding.
-    return {...set,feet:p.foot?[foot(.14,.035*set.w,.04,-.3*set.w,.18),foot(-.14,.035*set.w,.04,-.3*set.w,-.18)]:set.feet,hands,lean:set.lean+.32*work,look:at*2*work};
+    return {...set,feet:p.foot?[foot(.14,.035*set.w,.04,-.3*set.w,.18),foot(-.14,.035*set.w,.04,-.3*set.w,-.18)]:set.feet,hands,lean:set.lean+.3*work,look:at*2*work,splay:[.45*work,.45*work],hold:.3*work}; // knees out to the sides, both hands on the straps between them
   }
   if(p.prone>0){
     const a=Math.sin(p.stride)*clamp(p.v/.5), up=Math.cos(p.stride)*clamp(p.v/.5), k=ease(p.prone);
@@ -251,6 +257,6 @@ export function bodyOf(p){
     return {...(k<.5?BOOTS.squat:blend(BOOTS.squat,knees,ease(k*2-1))),w:clamp(k*2)};
   }
   if(p.foot&&p.hangK>0){const c=chair(p);if(c)return c;} // in a chair at the base (lounge.js)
-  if(p.seat>0){const s=down(board?HEEL:p.foot?BOOTS:LEFT,p.seat), b=.004*Math.sin(p.sway);return {...shift(s,b),look:s.look+.3*Math.sin(p.sway*.21)*p.seat};}
+  if(p.seat>0){const s=p.foot&&!p.seated?up(p.seat):down(board?HEEL:p.foot?BOOTS:LEFT,p.seat), b=.004*Math.sin(p.sway);return {...shift(s,b),look:s.look+.3*Math.sin(p.sway*.21)*p.seat};}
   return null;
 }
