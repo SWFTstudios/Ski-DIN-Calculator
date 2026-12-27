@@ -20,7 +20,8 @@ You do not just appear on a mountain. On the real ones you ride up on the lift t
 - Three shots: the chair from the side (3.6 s), over your shoulders towards the top (2.9 s; inside the cabin on a gondola), and gliding off (2.6 s). Then you stand at the spot you picked, facing down.
 - It is the lift you picked, or the nearest one whose top is not below your spot. No lift within 1,500 m, or only a carpet or a drag lift: you simply start.
 - Getting on a lift while you ride plays it too.
-- The others are the computer riders. They set off around you at the top. With computer riders set to nobody, or friends on the hill with you, you ride up alone.
+- The others are the computer riders. They set off around you at the top. With computer riders set to nobody you ride up alone.
+- Friends online ride up with you. "Line up and drop in together" takes the whole group to the top of the mountain, and on a mountain with free roam everyone rides the same lift first, then the countdown runs at the top (`lineUp` in online.js). Nothing new is sent: each phone seats the group in the order of the riders' numbers, so everyone sits in the same place on every screen. Four fit on a chair or in a cabin, and the rest sit on the next one. The clock runs it, not the frames, so a slow phone gets off at the same moment. Skipping ends it for you only, and you wait at the top. Going to a mountain by yourself while friends are online still means riding up alone.
 - Any press ends it. The second time up the same lift in a visit only the gliding off plays.
 - Tower height, spacing and speeds are set by eye. The lines, names and gondolas are the real ones from the resort data.
 
