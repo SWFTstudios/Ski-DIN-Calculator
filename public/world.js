@@ -8,7 +8,7 @@ import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,
 import {makeRest,VIEWS,makeLook,makeFollower,makeHand,strength,carried,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,aimSelf,aimCell,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCrew,CREW as POSTED} from './crew.js';
-const CREW=[...POSTED,'follow'];
+const CREW=[...POSTED,'follow','angle'];
 import {makeSplit} from './split.js';
 import {makeParkView} from './parkview.js';
 import {named} from './parks.js';
@@ -629,7 +629,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       else if(selfView()){aimSelf(cam,me.stick(dt,snowAt),me,P,course,self||{},selfMem,dt,{cut:snap,much:set});fov=cam.fov;stuck=true;}
       else if(cellView()&&cell){aimCell(cam,me.stick(dt,snowAt),me,P,course,cell,cellMem,mem,gaze,dt,{cut:snap,much});fov=cam.fov;stuck=true;}
       else if(f&&CREW.includes(view)){
-        const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,much,filmer:f.filmer});
+        const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,much,filmer:f.filmer,angle:f.angle});
         if(c.post!==reel.post)snap=true;reel.post=c.post;gaze.track=null;roll=0;
         cam.position.set(...c.eye);cam.lookAt(...c.at);cam.rotateZ(c.roll);focal=c.far;
         fov=c.fov;if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
@@ -780,7 +780,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     async rivals(list){for(const i of list){const b=bots[i];if(!b||b.r||!clothed)continue;b.gap=-1;crowd.ready([b]);await new Promise(ok=>setTimeout(ok));}},
     // Start or stop recording the line. What was recorded goes to `taped`, or nothing if it was too short to keep.
     record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) tape = makeTape({ run: where, rider: structuredClone(me.o), air: { ...air, at: Date.now() / 1000 }, ...P.startLine==='Marker'&&{again:true} }, bots.length); return 0; },
-    /* Play a take back. `on.step(seconds)` says what to show next: {src, dt, cut, cam, look, size, filmer, shot, film}, where `shot` is the action camera's settings
+    /* Play a take back. `on.step(seconds)` says what to show next: {src, dt, cut, cam, look, size, filmer, angle, shot, film}, where `shot` is the action camera's settings
        and `film` is {grade, soft}. Gives back the tricks in the take. `film(null)` puts the live ride back. */
     compare,
     // What this filmer will do on the take that is open: their choice at each trick, and their path seen from above.

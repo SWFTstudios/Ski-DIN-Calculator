@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {existsSync,readFileSync} from 'node:fs';
-import * as COURSE from '../public/course.js';import {shelves,onLine,inside,PICTURED,SHELVES,NOTES} from '../public/places.js';
-import {PAINTED} from '../public/painted.js';import {relief} from '../public/relief.js';import {loadMap,along} from '../public/trailmap.js';
+import * as COURSE from '../public/course.js';import {shelves,onLine,inside,peaksOf,PICTURED,SHELVES,NOTES} from '../public/places.js';
+import {limitsOf,valueAt,placeOf,fits,sorted,numbers,FULL} from '../public/ranges.js';import {PAINTED,SIZES} from '../public/painted.js';import {relief} from '../public/relief.js';import {loadMap,along} from '../public/trailmap.js';
 const file=p=>new URL('../public/'+p,import.meta.url), runs=Object.fromEntries(Object.keys(COURSE.RUNS).map(id=>[id,id]));
 test('every place has one card, with a picture that is there',()=>{
   const all=shelves(COURSE,runs), cards=all.flatMap(s=>s.cards), ids=cards.map(c=>c.id);
@@ -26,4 +26,16 @@ for(const id of PAINTED)test(`${id}: trails are in the picture and a tap comes b
 for(const m of COURSE.MOUNTAINS.filter(m=>COURSE.roamOf(m.id)).slice(0,3))test(`${m.id}: a map spot is the same spot on the ground`,async()=>{
   const run=COURSE.roamOf(m.id);await COURSE.loadRun(run);const c=COURSE.makeCourse(COURSE.wayOf(run)), map=await loadMap(m.id);
   for(const l of map.own.slice(0,20)){const p=along(l.at,.5), g=c.fromMap(...p), b=c.onMap(...g);assert.ok(Math.hypot(b[0]-p[0],b[1]-p[1])<1,l.title+JSON.stringify([p,g,b]));}
+});
+test('ranges keep to the ends you set, and both ends reach everything',()=>{
+  const f={key:'length',step:50,curve:2}, list=[{length:112},{length:640},{length:3268},{}], lim=limitsOf(list,[f]).length;assert.deepEqual(lim,[100,3300]);
+  assert.equal(valueAt(f,lim,0),100);assert.equal(valueAt(f,lim,FULL),3300);let was=0;for(let t=0;t<=FULL;t+=10){const v=valueAt(f,lim,t);assert.ok(v>=was);was=v;}
+  for(const v of [100,600,1500,3300])assert.equal(valueAt(f,lim,placeOf(f,lim,v)),v);
+  assert.equal(list.filter(o=>fits(o,{})).length,4);assert.deepEqual(list.filter(o=>fits(o,{length:[600,700]})),[list[1]]);assert.deepEqual(limitsOf([{length:200},{length:200}],[f]),{});
+});
+test('sorting puts what has no number last, both ways',()=>{const list=[{n:2},{},{n:5}], s=[['up','','n'],['down','','n',-1],['','']];assert.deepEqual(sorted(list,s,'up').map(o=>o.n),[2,5,undefined]);assert.deepEqual(sorted(list,s,'down').map(o=>o.n),[5,2,undefined]);assert.deepEqual(sorted(list,s,''),list);});
+test('every card has a size to sort by, and peaks come from the trail map',async()=>{
+  for(const c of shelves(COURSE,runs).flatMap(s=>s.cards).filter(c=>c.kind!=='link')){assert.ok(SIZES[c.id],c.id+' was not measured');assert.ok(c.drop>0&&c.longest>0&&c.trails>0,c.id);}
+  const own=(await loadMap('breckenridge')).own, p=peaksOf(own);assert.equal(p[0].name,'Peak 8');assert.equal(p.length,5);assert.equal(p.reduce((n,k)=>n+k.count,0),own.length);assert.ok(p.every(k=>k.line.top===k.top&&k.line.side===k.name));assert.deepEqual(peaksOf((await loadMap('ruka')).own),[]);
+  assert.ok(own.every(l=>{const n=numbers(l);return n.steep>=0&&n.steep<60&&n.fall>=0;}));
 });

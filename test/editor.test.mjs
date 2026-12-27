@@ -1,3 +1,4 @@
+import '../public/angles.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../public/studio.js';
