@@ -435,8 +435,7 @@ function hud(p){
   if(rail){$('beam').style.setProperty('--tip',(-p.tip*50).toFixed(1)+'%');$('beam').dataset.state=Math.abs(p.tip)<.3?'good':Math.abs(p.tip)<.65?'ok':'bad';}
   const lit=air&&p.held&&p.sector!=='rest'?p.sector:null;
   if($('dial').lit!==lit){$('dial').lit=lit;[...$('dial').children].forEach((b,i)=>b.classList.toggle('on',i===lit));}
-  const over=p.done&&p.v<1.5&&!air&&!p.foot&&!p.fix;
-  if($('finish').hidden===over){$('finish').hidden=!over;if(over)drawFinish(p);}
+  drawEnd(p,air);
   CONTEST?.tick(p);
 }
 // The next trail you can turn off onto. Its button sits on the side it goes off to and lights up once you are taking it.
@@ -499,14 +498,14 @@ const BOARD=makeStoryboard({
     goOn=true;if(sheet.open)shut();clearPads();W.resetRun(spot&&spots()[spot]?spot:'',S.line??0,false);recOff=false;setPaused(false);return true;
   }
 });
-function taped(take){if(BOARD.on){if(shotEnds||take?.length>299)setTimeout(()=>BOARD.offer(take));return recording();}if(take){STUDIO.add(take);lastTake=take.id;}recording();if(!$('finish').hidden)drawFinish(W.stats());}
+function taped(take){if(BOARD.on){if(shotEnds||take?.length>299)setTimeout(()=>BOARD.offer(take));return recording();}if(take){STUDIO.add(take);lastTake=take.id;}recording();END.key='';if(!$('finish').hidden)drawFinish(W.stats());}
 function recording(p){
   if(!W)return;
   if(p)GHOSTS.tick();
   let t=W.record();
   if(p){
     if(p.time<.1)recOff=false;
-    const over=p.done&&p.v<1.5&&p.surface!=='air';
+    const over=p.done&&(p.v<1.5||END.at&&performance.now()-END.at>4000)&&p.surface!=='air'; // the film ends a moment after the finish, even if you ride on
     if(t===null&&(S.rec!==false||BOARD.on)&&!SCHOOL.busy&&!recOff&&!paused&&p.going&&!p.done&&p.v>.3){W.record(true);t=0;}
     else if(t!==null&&over){BOARD.on?endShot():W.record(false);return;}
   }
@@ -516,6 +515,7 @@ function recording(p){
 }
 function toggleRec(){
   if(!W||paused)return;
+  if(END.on&&lastTake&&W.record()===null){watch(lastTake);return;}
   if(BOARD.on&&W.record()!==null){endShot();return;}
   if(W.record()!==null){recOff=true;if(!W.record(false))Object.assign(W.stats(),{msg:'Too short to keep',ttl:1.65});}
   else if(W.stats().done)Object.assign(W.stats(),{msg:'Ride again to record',ttl:1.65});
@@ -587,6 +587,26 @@ const nextName=id=>{const [m,t]=COURSE.RUNS[id].name.split(' · '), f=COURSE.RUN
 /* Every finished run pays a little game cash, more for more points, and makes you hungry. Once a run, however often the panel is drawn. */
 let paid={};
 function payRun(p){if(paid.run!==W.currentRun()||paid.time!==p.time){const n=SCHOOL.busy||PARTY.on||CONTEST?.on||!WALLET?0:Math.round(Math.min(20,5+p.points/250));paid={run:W.currentRun(),time:p.time,n};if(n){WALLET.earn(n,'Finished a run');WALLET.tire(12);}}return paid.n;}
+/* The bottom of the hill never stops you: you ride on into the village, step out of your skis or go up again. A small bar says what you can do,
+   and the whole card only opens when you ask for it. Contests, lessons and split screen end a run their own way and still show the card. */
+// Bent glass, except with light graphics.
+function frost(){const on=DECK.canBend(navigator)&&S.graphics!=='light';if(on&&!$('iceLens'))DECK.makeLens(document);document.body.classList.toggle('lens',on);}
+const END={at:0,on:false,card:false,key:''};
+function drawEnd(p,air){
+  if(!p.done){END.at=0;END.card=false;}else if(!END.at)END.at=performance.now();
+  if(p.halt){if(p.foot||p.fix||p.down||!p.done||paused||performance.now()-END.out>9000)p.halt=false;else if(!air&&p.v<.3){p.halt=false;W.bindings();}} // still gliding: brake first, then step out
+  const own=p.done&&(CONTEST?.on||SCHOOL.busy||PARTY.on||!p.onward), over=own?p.v<1.5&&!air&&!p.foot&&!p.fix:END.card;
+  if($('finish').hidden===over){$('finish').hidden=!over;if(over){drawFinish(p);$('finish').scrollTop=0;}}
+  END.on=p.done&&!own&&!over&&!paused;
+  const bar=$('endBar');if(!END.on){if(!bar.hidden)bar.hidden=true;END.key='';return;}
+  const pay=payRun(p), n=names(), key=[p.points,pay,lastTake,!!p.foot,byKeys()&&n.restart,p.stats.bestName].join('|');
+  if(bar.hidden){frost();bar.hidden=false;}bar.classList.toggle('onFoot',!!p.foot);bar.classList.toggle('faded',performance.now()-END.at>9000);
+  if(key===END.key)return;END.key=key;
+  const cap=a=>byKeys()&&n[a]?`<kbd>${esc(n[a])}</kbd>`:'', b=(k,text,a='')=>`<button data-end="${k}">${text}${cap(a)}</button>`, news=STORY?.finish()?'Story':'More';
+  bar.innerHTML=`<p><b>Nice run</b> ${p.points.toLocaleString('en-US')} pts${p.stats.bestName?' · '+esc(p.stats.bestName):''}${pay?` · +$${pay}`:''}</p><div>${b('restart','New run','restart')}${lastTake?b('watch','Edit clip','record'):''}${p.foot||!W.hang.there?'':b('bindings','Hang out','bindings')}${b('card',news)}</div>`;
+}
+const endDo={restart:()=>doKey.restart(),watch:()=>watch(lastTake),bindings:()=>{clearPads();const p=W.stats();if(p.foot||!p.done||p.v<.3)W.bindings();else{p.halt=true;END.out=performance.now();}},card:()=>{clearPads();END.card=true;}};
+$('endBar').onclick=e=>{const k=e.target.closest('[data-end]')?.dataset.end;if(k&&!paused)endDo[k]();};
 function drawFinish(p){
   if(CONTEST?.finish($('finish'),p))return;$('finish').onclick=null;const event=!SCHOOL.busy&&!PARTY.on&&CONTEST?.here(W.currentRun());
   const pay=payRun(p);
@@ -594,7 +614,7 @@ function drawFinish(p){
   // One main button, the rest in even rows under it.
   const actions=`<div class="acts">${lastTake?'<button id="rewatch" class="main">Watch and edit</button>':''}<button id="again" ${lastTake?'':'class="main"'}>Ride again</button>${W.marked?'<button id="toSpot">Back to marker</button>':''}${W.hang.there&&!SCHOOL.busy&&!PARTY.on?'<button id="hangOut">Hang out at the base</button>':''}${event?'<button id="toEvent">Race the computer here</button>':''}${lastTake&&!SCHOOL.busy&&!PARTY.on?'<button id="sendLine">Send as a ghost</button>':''}${BUILD?.mine(W.currentRun())&&!SCHOOL.busy&&!PARTY.on?'<button id="editPark">Edit your park</button>':''}<button id="toTricks">Learn a trick</button></div>`;
   $('finish').style.setProperty('--shade',shadeNow());
-  $('finish').innerHTML=`<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${STORY?.finish()||''}${BUILD?.finish(W.currentRun())||''}${actions}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}"><img src="${DECK.placeOf(id,COURSE.mountainOf(id))}" alt="">${nextName(id)}</button>`).join('')}<button id="pickNext"><img src="${DECK.PIC('copper')}" alt=""><b>Pick on the map</b><small>Any trail, any spot</small></button></div>`:'')(nextRuns(p))}<button id="ratePark">Review this run</button>`;
+  $('finish').innerHTML=`${END.card?'<button id="rideOn">Ride on</button>':''}<h2>Nice run</h2><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${s.bestName?`<p>Best: ${esc(s.bestName)} · ${s.best}</p>`:''}${ONLINE.finish()}${STORY?.finish()||''}${BUILD?.finish(W.currentRun())||''}${actions}${(on=>on.length?`<div id="onto"><p>Take the lift and ride on</p>${on.map(id=>`<button data-onto="${id}"><img src="${DECK.placeOf(id,COURSE.mountainOf(id))}" alt="">${nextName(id)}</button>`).join('')}<button id="pickNext"><img src="${DECK.PIC('copper')}" alt=""><b>Pick on the map</b><small>Any trail, any spot</small></button></div>`:'')(nextRuns(p))}<button id="ratePark">Review this run</button>`;
   $('finish').querySelectorAll('#onto img').forEach(i=>i.onerror=()=>{i.onerror=null;i.src=DECK.PIC('copper');}); // a mountain with no picture yet
   if($('editPark'))$('editPark').onclick=()=>BUILD.edit(W.currentRun());
   STORY?.wire($('finish'));$('ratePark').onclick=()=>parkReview(p);if($('pickNext'))$('pickNext').onclick=()=>{PICK?.here();rideOptions('mountain');};if(event){$('toEvent').textContent=event.kind==='race'?'Race here':'Enter the contest here';$('toEvent').onclick=()=>rideOptions('contests');}
@@ -603,7 +623,8 @@ function drawFinish(p){
     b.disabled=true;b.lastChild.textContent='Riding up…';clearPads();
     if(!await goRun(b.dataset.onto)){b.disabled=false;b.lastChild.textContent='Needs signal the first time';}
   });
-  if($('hangOut'))$('hangOut').onclick=()=>{clearPads();$('finish').hidden=true;W.bindings();};
+  if($('rideOn'))$('rideOn').onclick=()=>{END.card=false;};
+  if($('hangOut'))$('hangOut').onclick=()=>{END.card=false;$('finish').hidden=true;endDo.bindings();};
   $('again').onclick=()=>{clearPads();W.resetRun();};if($('toSpot'))$('toSpot').onclick=()=>SPOT.back();
   $('toTricks').onclick=()=>location.hash='tricks';
 }
@@ -891,7 +912,7 @@ function rideOptions(first=''){
   root.onwheel=e=>{if(root.classList.contains('looking'))W?.orbit(0,0,e.deltaY);};
   // Escape goes back one step at a time, and from the first screen back to the ride.
   const back=e=>{if(!root.isConnected||!root.matches('.inPage,.looking'))return;e.preventDefault();step();};
-  const deck=DECK.wake(root,{calm:()=>MOTION.matches,seen:see});
+  frost();const deck=DECK.wake(root,{calm:()=>MOTION.matches,seen:see});
   sheet.addEventListener('cancel',back);addEventListener('resize',frame);
   if(first&&MENU[first])open(first);else frame();
   sheet.addEventListener('close',()=>{sheet.removeEventListener('cancel',back);removeEventListener('resize',frame);deck.stop();menuPage='';PICK?.close();W?.rest();CONTROLS.forget();PHONE.hidden();if(view==='ride'&&goOn)setPaused(false);},{once:true});
@@ -988,7 +1009,7 @@ $('v-me').addEventListener('click', e => { if (e.target.closest('#fullHow')) ope
 let fitting = false, tuning = false, rail = 'kit', peeled = false; // peeled: the Body section shows the rider in the base layer, to see the shape itself
 // The title and the switch are the same on both halves and never move; only what is under them changes.
 const gearTop = on => inShop ? `<div class="row gearTop"><h1>${LODGE.name}</h1><a class="btn main" href="#ride">Leave the shop</a></div>` : `<div class="row gearTop"><h1>Gear</h1><nav class="gearTabs" aria-label="Gear">${[['gear', 'Wardrobe'], ['setup', 'Ski setup']].map(([k, n]) => `<a href="#${k}"${k === on ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav></div>`;
-const RAILS = { kit: 'Skins', body: 'Body', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras', lodge: LODGE.name, kiosk: 'KIOSK', camera: 'Cameras' }, ALSO = { face: ['head', 'face', 'eyes'] };
+const RAILS = { kit: 'Skins', body: 'Body', hat: 'Hats', cut: 'Tops', legs: 'Pants', hands: 'Gloves', face: 'Face', art: 'Graphics', extras: 'Extras', lodge: LODGE.name, kiosk: 'KIOSK', camera: 'Cameras' }, ALSO = { cut: ['cut', 'fit'], face: ['head', 'face', 'eyes'] };
 const picture = id => { const i = WARDROBE.PICTURES.indexOf(id), rows = Math.ceil(WARDROBE.PICTURES.length / 8); return `<span class="pic" aria-hidden="true" style="background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%"></span>`; };
 const swatches = (key, label, on) => `<fieldset class="tint"><legend class="lab">${label}</legend><div class="cols">${[...new Set([on, ...COL[key]])].filter(Boolean).map((c, i) => `<label style="--c:${c}"><input type="radio" name="tint-${key}" value="${c}" aria-label="${label} ${i + 1}" ${c === on ? 'checked' : ''}></label>`).join('')}</div></fieldset>`;
 // The 360 camera is gear like the rest: put it on here, and every run you ride with it can be filmed again afterwards.
@@ -1060,7 +1081,7 @@ function racks() {
   if (rail === 'kiosk') return kioskRack(); if (rail === 'lodge') return lodgeRack();
   if (rail === 'kit') return SCAN.rack('') + tiles('Skins', Object.entries(KITS).filter(([k]) => k !== 'plain' || S.kit === 'plain').map(([k, o]) => tile('radio', 'w-kit', k, S.kit === k, 'kit-' + k, o.name)).join('')) + swatches('skin', 'Skin tone', look.skin);
   if (rail === 'extras') return tiles('Extras', Object.entries(WARDROBE.EXTRAS).map(([k, n]) => tile('checkbox', 'w-extras', k, look.extras.includes(k), 'extra-' + k, n)).join('')) + swatches('trim', 'Extras color', look.trim) + '<p class="soft">Wear as many as you like.</p>';
-  return SCAN.rack(rail) + (ALSO[rail] || [rail]).map(s => { const o = WARDROBE.SLOTS[s]; return (ALSO[rail] ? `<h2>${o.name}</h2>` : '') + tiles(o.name, Object.entries(o.items).map(([k, n]) => tile('radio', 'w-' + s, k, look[s] === k, (s === 'art' && S.sport === 'board' ? 'board' : s) + '-' + k, n)).join('')) + swatches(o.tint, { helmet: 'Hat color', jacket: 'Top color', pants: 'Pants color', deck: 'Base color', lens: 'Lens color', mitts: 'Glove color', skin: 'Skin tone', mask: 'Neck tube color' }[o.tint], look[o.tint]); }).join('') + (rail === 'hat' ? '<p class="soft">On real snow, wear a helmet.</p>' : '');
+  return SCAN.rack(rail) + (ALSO[rail] || [rail]).map(s => { const o = WARDROBE.SLOTS[s]; return (ALSO[rail] ? `<h2>${o.name}</h2>` : '') + tiles(o.name, Object.entries(o.items).map(([k, n]) => tile('radio', 'w-' + s, k, look[s] === k, (s === 'art' && S.sport === 'board' ? 'board' : s) + '-' + k, n)).join('')) + (o.tint ? swatches(o.tint, { helmet: 'Hat color', jacket: 'Top color', pants: 'Pants color', deck: 'Base color', lens: 'Lens color', mitts: 'Glove color', skin: 'Skin tone', mask: 'Neck tube color' }[o.tint], look[o.tint]) : ''); }).join('') + (rail === 'hat' ? '<p class="soft">On real snow, wear a helmet.</p>' : '');
 }
 function drawWardrobe() {
   $('v-me').innerHTML = `${gearTop('gear')}<div class="chips" role="group" aria-label="Wardrobe sections"${inShop ? ' hidden' : ''}>${Object.entries(RAILS).map(([k, n]) => `<button data-rail="${k}" aria-pressed="${k === rail}">${n}</button>`).join('')}</div><div id="rack">${racks()}</div>`;
@@ -1281,10 +1302,10 @@ const doKey={
   hand:()=>{if(paused||!inHand())return;setPole({hand:-inHand().hand});if(W)Object.assign(W.stats(),{msg:(S.selfie?.on?'Camera':'Phone')+' in your '+(inHand().hand>0?'left':'right')+' hand',ttl:1.3});},
   eye:()=>setCamera('eye'),near:()=>setCamera('near'),mid:()=>setCamera('mid'),far:()=>setCamera('far'),action:()=>setCamera('action'),lens:()=>cameraSettings(),
   camera:()=>{const all=Object.keys(KEYS.views);setCamera(all[(all.indexOf(S.cam||'mid')+1)%all.length]);},
-  jog:()=>{if(paused||!W)return;const p=W.stats();p.jog=!p.jog;p.run=p.jog;},boots:()=>paused||W.boots(),bindings:()=>paused||SCHOOL.busy||W.bindings(),haul:()=>paused||SCHOOL.busy||W.haul(),sit:()=>paused||SCHOOL.busy||W.sit(),crawl:()=>paused||SCHOOL.busy||W.crawl(),hop:()=>paused||SCHOOL.busy||W.hop(),more:()=>{moreMoves=!moreMoves;},
+  jog:()=>{if(paused||!W)return;const p=W.stats();p.jog=!p.jog;p.run=p.jog;},boots:()=>paused||W.boots(),bindings:()=>{if(paused||SCHOOL.busy)return;END.on?endDo.bindings():W.bindings();},haul:()=>paused||SCHOOL.busy||W.haul(),sit:()=>paused||SCHOOL.busy||W.sit(),crawl:()=>paused||SCHOOL.busy||W.crawl(),hop:()=>paused||SCHOOL.busy||W.hop(),more:()=>{moreMoves=!moreMoves;},
   record:toggleRec,
   sound:()=>{const on=(S.sound||'mid')==='off';SET.sound(on?S.soundOn||'mid':'off');if(W&&!paused)Object.assign(W.stats(),{msg:on?'Slope sounds on':'Slope sounds off',ttl:1.65});},
-  restart:()=>{if(paused)return;clearPads();afresh();},pause:()=>paused?setPaused(false):rideOptions(),help:()=>keyHelp()
+  restart:()=>{if(paused)return;clearPads();afresh();},pause:()=>END.card?END.card=false:paused?setPaused(false):rideOptions(),help:()=>keyHelp()
 };
 /* Simple controls: in the air the steering only spins, holding pop only crouches, and any firm pull down is a proper stop. */
 const drive=(x,y)=>{const plain=!!S.simple&&!PARTY.on&&!SCHOOL.full;W.stats().plain=plain;if(plain){const p=W.stats();if(p.foot){}else if(p.surface==='air'||p.rail||p.low&&y<0)y=0;else if(y<-.72)y=-1;}W.drive(x,y);};
@@ -1328,7 +1349,7 @@ function padTick(){
     if(a==='pop'&&SCHOOL.press())return;
     if(HANG?.open){if(a==='pop')HANG.press(W.stats());else if(a!=='pause')HANG.cycle(a==='rodeoL'?-1:1);else HANG.key({code:'Escape'});return;}
     if(a==='pop'&&!$('finish').hidden){$('again')?.click();return;}
-    if(!SETUPS.DO[a][1]){if(a==='pause')rideOptions();else doKey[a]();if(sheet.open||paused)return;}
+    if(!SETUPS.DO[a][1]){if(a==='pause'&&!END.card)rideOptions();else doKey[a]();if(sheet.open||paused)return;}
   }
   if(paused)return;
   padPlay.step(now.setup,read);
@@ -1389,7 +1410,7 @@ addEventListener('gamepaddisconnected',e=>{
 });
 /* A phone as the controller for this ride, see phone.js. */
 const PHONE=makePhone({
-  esc, small:()=>!desk, busy:()=>PARTY.on, me:()=>({name:S.name,sport:S.sport}), kit:()=>JSON.parse(kitKey||'[]'),
+  esc, small:()=>!desk, busy:()=>PARTY.on, me:()=>({name:S.name,sport:S.sport}), kit:()=>END.on&&!W?.stats().foot?[['restart','New run'],...lastTake?[['record','Edit clip']]:[],...W.hang.there?[['bindings','Hang out']]:[]]:JSON.parse(kitKey||'[]'),
   act:{drive,load:(x,y)=>W?.load(x,y),release:()=>W?.release(),cancel:()=>W?.cancel(),turn:(x,y,held)=>W?.turn(x,y,held),centre:()=>W?.centre(),wipe:()=>W?.rub()}, wipes:()=>!!W?.rubs, press:()=>SCHOOL.press(),
   views:KEYS.views, view:v=>{if(v)setCamera(v);return S.cam||'mid';},
   state:()=>view!=='ride'||!W?'away':sheet.open||paused||camPanel.open?'paused':$('finish').hidden?'ride':'over',

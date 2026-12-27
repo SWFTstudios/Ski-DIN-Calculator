@@ -12,7 +12,7 @@ const UP = { hoodie: ['hoodup', 'hoodup'], knit: ['hoodup', 'hoodup'] };
 export const TOPS = Object.keys(CUT), topOf = (cut, up, tee) => !CUT[cut] || (up && cut === 'puffer') ? null : tee ? ['tee', 'tee'] : up ? UP[cut] || ['shell', 'shell'] : CUT[cut];
 // Until a top has arrived, the rider wears another one in the same colours.
 export const onRack = top => !top || rack.has(top[0]) ? top : Object.values(CUT).find(c => rack.has(c[0])) || (rack.has('shell') ? ['shell', 'shell'] : top);
-export const piecesOf = (o, board) => { const low = LOWS[o.leg] || (board ? 'wide' : 'baggy'), tee = !!o.under && o.cut === 'knit'; return [low, ...(topOf(o.cut, o.hat === 'hood' && !tee, tee) || ['shell', 'shell'])]; };
+export const piecesOf = (o, board) => { const low = LOWS[o.leg] || (board || o.fit === 'baggy' ? 'wide' : 'baggy'), tee = !!o.under && o.cut === 'knit'; return [low, ...(topOf(o.cut, o.hat === 'hood' && !tee, tee) || ['shell', 'shell'])]; };
 
 export function unpack(name, buffer) {
   const n = new DataView(buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n))), a = {};

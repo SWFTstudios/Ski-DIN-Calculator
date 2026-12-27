@@ -6,10 +6,11 @@ const WARDROBE = (() => {
   const SLOTS = {
     hat: { name: 'Hats', tint: 'helmet', items: { helmet: 'Park helmet', brim: 'Brim helmet', ears: 'Fleece ears', beanie: 'Cuffed beanie', pom: 'Pom beanie', cap: 'Backwards cap', bucket: 'Bucket hat', trapper: 'Trapper hat', hood: 'Hood up', mohawk: 'Mohawk lid', dino: 'Dino spikes', bunny: 'Bunny ears', prop: 'Propeller beanie' } },
     cut: { name: 'Tops', tint: 'jacket', items: { hoodie: 'Heavy hoodie', shell: 'Long shell', anorak: 'Half-zip anorak', puffer: 'Puffer', flannel: 'Flannel', sherpa: 'Sherpa fleece', knit: 'Rail knit' } },
+    fit: { name: 'Fit', items: { usual: 'Usual fit', baggy: 'Extra baggy' } },
     legs: { name: 'Pants', tint: 'pants', items: { cargo: 'Baggy cargos', camo: 'Camo cargos', stripe: 'Track stripe', denim: 'Washed denim', work: 'Double knee', bibs: 'Bibs', sherpa: 'Sherpa pants', plain: 'Clean shell' } },
     hands: { name: 'Gloves', tint: 'mitts', items: { mitts: 'Padded mitts', puffy: 'Puffy mittens', trigger: 'Trigger mitts', gloves: 'Snow gloves', pipe: 'Pipe gloves', work: 'Leather work gloves', gauntlet: 'Long cuff gloves', bones: 'Bone gloves', paws: 'Bear paws', bare: 'Bare hands' } },
     art: { name: 'Graphics', tint: 'deck', items: { brush: 'Brush stroke', flame: 'Flames', check: 'Checker', topo: 'Contour lines', split: 'Half and half', daisy: 'Daisies', koi: 'Two koi', serpent: 'Serpent', moth: 'Night moth', ridge: 'Alpenglow', bloom: 'Hothouse', xray: 'X-ray', chrome: 'Melt', kiosk: 'KIOSK' } },
-    eyes: { name: 'Eyewear', tint: 'lens', items: { goggles: 'Mirror goggles', shades: 'Speed shades' } },
+    eyes: { name: 'Eyewear', tint: 'lens', items: { goggles: 'Mirror goggles', up: 'Goggles up', shades: 'Speed shades' } },
     head: { name: 'Your face', tint: 'skin', items: { one: 'Face 1', two: 'Face 2', three: 'Face 3', four: 'Face 4', five: 'Face 5', six: 'Face 6' } },
     face: { name: 'Face cover', tint: 'mask', items: { tube: 'Neck tube', bare: 'Bare face', bandana: 'Bandana', skull: 'Skull tube', beard: 'Beard' } }
   };
@@ -45,9 +46,10 @@ const WARDROBE = (() => {
     staten: { name: 'Staten Island', jacket: '#e2a81d', second: '#17181a', pants: '#2b3b55', helmet: '#17181a', cut: 'puffer', legs: 'denim', hat: 'beanie', lens: '#e8b23a', frame: '#17181a', mask: '#17181a', mitts: '#17181a', deck: '#17181a', ink: '#e2a81d', boots: '#b98146', art: 'split', extras: ['chain'], hands: 'gloves' },
     buffalo: { name: 'Buffalo', jacket: '#25282a', pants: '#5d6148', helmet: '#141517', cut: 'hoodie', legs: 'camo', hat: 'hood', lens: '#d0342c', frame: '#141517', mask: '#141517', mitts: '#141517', deck: '#5d6148', ink: '#d0342c', boots: '#26282b', art: 'flame', hands: 'trigger' },
     blackout: { name: 'Blackout', jacket: '#1b1c1f', pants: '#1b1c1f', helmet: '#141517', cut: 'puffer', legs: 'cargo', hat: 'beanie', eyes: 'shades', lens: '#59616b', frame: '#0f1011', mask: '#141517', mitts: '#141517', deck: '#141517', ink: '#8c9198', boots: '#1d1f22', art: 'topo', hands: 'gloves' },
+    loose: { name: 'Afterbang', jacket: '#efece2', second: '#1b1c1f', pants: '#c4ab7e', helmet: '#1b1c1f', cut: 'anorak', fit: 'baggy', legs: 'cargo', eyes: 'up', face: 'bare', head: 'three', lens: '#f2c230', frame: '#17181a', strap: '#f2c230', mask: '#17181a', mitts: '#efece2', deck: '#f2c230', ink: '#17181a', boots: '#efece2', art: 'split', hands: 'gloves' },
     plain: { name: 'Plain shell', cut: 'shell', legs: 'cargo', lens: '#ff9a5c', frame: '#17181a', mask: '#1b1e1d', deck: '#ffffff', boots: '#e9edfb' }
   };
-  const BASE = { hat: 'helmet', cut: 'hoodie', legs: 'cargo', hands: 'mitts', art: 'brush', eyes: 'goggles', head: 'one', face: 'tube', print: 'none', extras: [] };
+  const BASE = { hat: 'helmet', cut: 'hoodie', fit: 'usual', legs: 'cargo', hands: 'mitts', art: 'brush', eyes: 'goggles', head: 'one', face: 'tube', print: 'none', extras: [] };
   // The pictures in wardrobe.webp, eight to a row, in this order. tools/thumbs.mjs draws them from the real rider.
   const PICTURES = [...Object.keys(KITS).map(k => 'kit-' + k), ...Object.entries(SLOTS).flatMap(([s, o]) => Object.keys(o.items).map(k => s + '-' + k)), ...Object.keys(SLOTS.art.items).map(k => 'board-' + k), ...Object.keys(EXTRAS).map(k => 'extra-' + k)];
   const HEX = /^#[0-9a-f]{6}$/i;
