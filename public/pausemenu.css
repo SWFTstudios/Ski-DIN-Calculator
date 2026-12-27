@@ -56,7 +56,7 @@
 
 .lookBar{position:absolute;left:50%;bottom:calc(var(--b) + 8px);translate:-50% 0;display:none;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 12px;width:max-content;max-width:94vw}
 .lookBar small{order:-1;margin:0 calc(50% - 150px);width:300px;padding:7px 0 8px;border-radius:20px;background:rgb(var(--shade)/.8);text-align:center;font-size:15px;color:#fff}.lookBar small:empty{display:none}
-.lookBar button{min-height:50px;padding:0 24px;font-size:17px}.lookBar #lookBack{border:0;border-radius:4px;background:rgb(var(--shade)/.9);color:#fff;font-weight:600}
+.lookBar button{min-height:50px;padding:0 24px;font-size:17px}.lookBar :is(#lookBack,#lookCircle){border:0;border-radius:4px;background:rgb(var(--shade)/.9);color:#fff;font-weight:600}
 .looking::before{opacity:0}.looking .menuHome{visibility:hidden;opacity:0}.looking .lookBar{display:flex}
 
 @media not ((min-width:900px) or ((orientation:landscape) and (min-width:560px))){.inPage .menuHome{visibility:hidden}.inPage .flakes{display:none}}
@@ -153,7 +153,7 @@
 .menuHome nav .words{z-index:2}.pauseMenu:not(.inPage) .lit .face::before{opacity:.22}
 /* Small panes */
 @media not ((min-width:900px) and (min-height:561px)){:root body #sheet .menuHome .elsewhere a{padding-inline:14px;border-radius:9px;text-decoration:none}}
-:root body #sheet .menuHome .extras button,.menuHome .elsewhere a,:root body #sheet .lookBar #lookBack,#endBar button,.lookBar small{background:var(--grain),var(--glassy),rgb(var(--shade)/.56);box-shadow:var(--rimmed),0 6px 20px rgb(var(--shade)/.28)}
+:root body #sheet .menuHome .extras button,.menuHome .elsewhere a,:root body #sheet .lookBar :is(#lookBack,#lookCircle),#endBar button,.lookBar small{background:var(--grain),var(--glassy),rgb(var(--shade)/.56);box-shadow:var(--rimmed),0 6px 20px rgb(var(--shade)/.28)}
 @media(min-width:900px){:root body #sheet .menuHome .extras button,.menuHome .elsewhere a,#endBar button{backdrop-filter:blur(7px) saturate(1.5)}.lens .menuHome .extras button,.lens .menuHome .elsewhere a,.lens #endBar button{backdrop-filter:blur(2.5px) url(#iceLens) saturate(1.5)!important}}
 @media(hover:hover){:root body #sheet .menuHome .extras button:hover,.menuHome .elsewhere a:hover,:root body #ride #endBar button:hover, :root body #endBar button:hover:hover{background:var(--grain),linear-gradient(158deg,#ffffff5c,#ffffff24),rgb(var(--shade)/.5)}}
 :root body #finish{background:url(frost.webp) 50% 50%/100% 100%,var(--grain),var(--glassy),rgb(var(--shade)/.8);box-shadow:var(--rimmed),0 24px 70px rgb(var(--shade)/.45)}
