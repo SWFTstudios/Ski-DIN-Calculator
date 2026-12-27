@@ -37,6 +37,15 @@ test('A nose left hanging scrapes the snow, a hand put down drags on it, and bot
   assert.equal(hand.huck.name,'Hand drag');assert.equal(tripod.huck.name,'Tripod');assert.ok(hand.hands>.95);assert.ok(hand.huck.score>plain);
   for(const r of [nose,hand,tripod]){assert.equal(r.p.stats.falls,0);for(const k of ['trail','skim','hands'])assert.ok(Math.abs(r.p[k])<.05,`${k} is let go on the snow`);}
 });
+test('The left stick picks which hands go down',()=>{
+  const reach=(move,gas)=>(p,left,m)=>{drag(p,left,m);const on=m.hand&&p.surface==='air'&&p.left>.34;p.move=on?move:0;p.gas=on?gas:0;};
+  for(const [board,move,gas,name] of [[false,0,-.9,'Two-hand drag'],[false,0,.9,'Front hand drag'],[false,.9,0,'Hand drag'],[false,-.9,0,'Hand drag'],[true,.9,0,'One-hand drag'],[true,0,-.9,'Layback']]){
+    const r=over('Wide knuckle',{board,v:13},reach(move,gas));assert.equal(r.huck.hand,name);assert.ok(r.hands>.95);assert.equal(r.p.stats.falls,0,name);if(move&&!board)assert.equal(Math.sign(r.p.handSide),Math.sign(move),'the hand you lean to');
+  }
+});
+test('A turning butter leans off axis and is upright again to land',()=>{
+  for(const way of [1,-1]){let most=0;const act=butter(way), r=over('Wide knuckle',{},(p,l,m)=>{act(p,l,m);most=Math.max(most,Math.abs(p.cork));});assert.ok(most>.4,String(most));assert.ok(Math.abs(r.p.cork)<.05);}
+});
 test('Computer riders huck the knuckles and ride away',()=>{
   let hucks=0,falls=0;const bag=[{},{spin:1},{spin:2},{grab:2}];
   for(let i=0;i<8;i++){const p=spawn(hill,20,0), mind={pace:12+i%3*3,bag,swing:i};p.level='intermediate';p.v=5;let last=null;for(let k=0;k<60*90&&!p.done;k++){pilot(p,hill,mind,dt);advance(p,hill,dt,i%2===1,i%2===0);if(p.lastHuck!==last){last=p.lastHuck;hucks++;}}falls+=p.stats.falls;assert.ok(p.done);}

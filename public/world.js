@@ -440,7 +440,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(p.surface==='air'&&p.v>2){
       const y=course.height(p.s,p.x)+.02, tip=(p.trail<0?-1:1)*p.skiHalf*.92, by=Math.random();
       if(p.skim>.3&&by<.35+p.v/18)spray(x+Math.sin(p.yaw+course.turned(p.s))*tip,y,p.s+Math.cos(p.yaw+course.turned(p.s))*tip,1,vx*1.1,vz*1.1,.5,p.soft);
-      if(p.hands>.7&&by<.8)spray(x+(p.board?Math.cos(way)*(p.goofy?-.6:.6):.25),y,p.s+(p.board?0:-.55),1,vx,vz,.45,p.soft);
+      if(p.hands>.7&&by<.8)spray(x+(p.board?Math.cos(way)*(p.goofy?-.6:.6):.25*p.handSide),y,p.s+(p.board?0:p.handFront>.5?.6:-.55),1,vx,vz,.45,p.soft);
     }
     slams(p,r,x,vx,vz);
   }

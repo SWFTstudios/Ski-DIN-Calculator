@@ -82,7 +82,7 @@ const snow=(sport,name,note,{deg=9,soft=0,v=10,secs=4,lead=1,act,start,...more})
   act:(p,c,t,mem)=>act?.(p,t-lead,c,mem),from:(p,t)=>t>lead,to:(p,t)=>t>=secs,...more});
 /* Over a knuckle. `press` loads the nose (1) or tail (-1) on the way up and `turn` pushes it round, `drag` puts a hand down once in the air, and
    `keep` holds the stick that way to leave the end trailing on the snow. `stop` is how long before touching down the stick lets go. */
-const huck=(sport,name,note,{v=12.4,press=0,turn=0,round=.45,drag=false,keep=0,stop=.3,...more})=>make('knuckle',sport,name,note,{hill:knuckleHill,start:()=>({s:134-v*1.6,v}),
+const huck=(sport,name,note,{v=12.4,press=0,turn=0,round=.45,drag=false,hand=[0,0],keep=0,stop=.3,...more})=>make('knuckle',sport,name,note,{hill:knuckleHill,start:()=>({s:134-v*1.6,v}),
   act(p,c,t,mem){
     p.move=p.gas=0;
     if(p.surface==='snow'&&!mem.flew){const left=p.lipIn??9;
@@ -91,7 +91,7 @@ const huck=(sport,name,note,{v=12.4,press=0,turn=0,round=.45,drag=false,keep=0,s
       else if(turn&&!press&&left<.6)p.move=turn;
       if(p.held&&left<.1){release(p,c);mem.let=true;}
     }else if(p.surface==='air'){mem.flew=true;if(turn&&p.left>stop)p.move=turn;if(keep&&p.left>.2)p.gas=keep;
-      if(drag&&p.airTime>.13&&!mem.hand){mem.hand=true;loadPad(p,0,0,c);}if(mem.hand&&p.held&&p.left<.36)release(p,c);}
+      if(drag&&p.airTime>.13&&!mem.hand){mem.hand=true;loadPad(p,0,0,c);}if(mem.hand&&p.left>.34&&(hand[0]||hand[1])){p.move=hand[0];p.gas=hand[1];}if(mem.hand&&p.held&&p.left<.36)release(p,c);}
     else mem.landed??=t;
   },
   from:p=>p.surface==='air'||p.lipIn!==null&&p.lipIn<1,to:(p,t,mem)=>mem.landed!==undefined,tail:.9,...more});
@@ -156,7 +156,13 @@ export const MOVES=[
   huck(SKI,'Nose butter 360','Carve in, roll onto the noses, tails swing round, and the arms close up after the first half turn.',{key:'knuckle-nose-butter',press:1,turn:1,stop:.62,says:/Nose butter 360/}),
   huck(SKI,'Tail butter 360','Sat back over the tails on the way up, then the same slow turn.',{key:'knuckle-tail-butter',press:-1,turn:-1,stop:.5,says:/Tail butter 360/}),
   huck(SKI,'Hand drag','Hips up, laid back almost flat, one hand on the snow behind the shoulder. The push stands you up again.',{key:'hand-drag',drag:true,says:/Hand drag/}),
+  huck(SKI,'Two-hand drag','Stick back as you reach: thrown right back on both hands, chest to the sky.',{key:'two-hand-drag',drag:true,hand:[0,-.9],says:/Two-hand drag/}),
+  huck(SKI,'Front hand drag','Stick forward as you reach: folded over the tips, both hands down in front, tails coming up behind.',{key:'front-hand-drag',drag:true,hand:[0,.9],says:/Front hand drag/}),
+  huck(SKI,'Hand drag 180','The hand on the inside goes down and you turn slowly round it.',{key:'hand-drag-180',v:13,drag:true,hand:[-.9,0],says:/180.*Hand drag/}),
+  huck(SKI,'Nose butter to hand drag','Off the noses, round, and a hand down on the way.',{key:'nose-butter-hand-drag',v:13,press:1,turn:1,stop:.75,drag:true,hand:[.9,0],says:/Nose butter \d+°.*Hand drag/}),
   huck(BOARD,'Tripod','Off the toes with both hands down in front, the board floating over behind.',{key:'tripod',drag:true,says:/Tripod/}),
+  huck(BOARD,'One-hand drag 180','One hand down off the toes, the other arm up and back, the board swinging round.',{key:'one-hand-drag',v:13,drag:true,hand:[.9,0],says:/One-hand drag/}),
+  huck(BOARD,'Layback','Sat back off the heels and laid out over the snow on one hand, like a surfer.',{key:'layback',drag:true,hand:[0,-.9],says:/Layback/}),
   huck(BOARD,'Nose butter 360','Over the front foot, tail swinging round low over the edge.',{key:'knuckle-nose-butter',press:1,turn:1,stop:.62,says:/Nose butter 360/}),
   huck(BOARD,'Tail drag','Over the back foot, the tail left trailing on the snow.',{key:'tail-drag',press:-1,keep:-.8,says:/Tail drag/}),
   /* rails */

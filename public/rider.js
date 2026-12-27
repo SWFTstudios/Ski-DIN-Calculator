@@ -190,6 +190,9 @@ export function limp(r, doll, put, k) {
 export const laid = (r, yaw, front, way, put) => { const w = put.w; r.spin.quaternion.setFromAxisAngle(UP, yaw + front).multiply(qb.setFromAxisAngle(SIDE, put.lay * w)).multiply(qb.setFromAxisAngle(FWD, put.roll * w)).multiply(qb.setFromAxisAngle(UP, -front)); };
 // The whole body tipped forward (+) or back about its own middle, on top of whatever turn it already has.
 export const tipped = (r, front, angle) => r.spin.quaternion.multiply(qb.setFromAxisAngle(UP, front)).multiply(qb.setFromAxisAngle(SIDE, angle)).multiply(qb.setFromAxisAngle(UP, -front));
+const WAY = new THREE.Vector3();
+// Rolled off to one side of the way you are going, so a turning body tips back, over and forward as it comes round.
+export const corked = (r, way, angle) => r.spin.quaternion.premultiply(qb.setFromAxisAngle(WAY.set(Math.sin(way), 0, Math.cos(way)), angle));
 export const lay = (r, bend, lie, turn, lean, dig = 0, wall = 0) => r.root.quaternion.setFromAxisAngle(UP, bend).multiply(qc.setFromAxisAngle(SIDE, lie)).multiply(qc.setFromAxisAngle(FWD, wall)).multiply(qc.setFromAxisAngle(UP, turn)).multiply(qc.setFromAxisAngle(FWD, lean)).multiply(qc.setFromAxisAngle(SIDE, -dig)).multiply(qc.setFromAxisAngle(UP, -turn));
 
 /* ---------- body ---------- */

@@ -11,6 +11,7 @@ Ride one on **Knuckle Hill** (`/play#ride`, then Mountain, or run id `knuckle`),
 | Hold pop, push the stick forward or back, then to the side, let go | A nose or tail butter that keeps turning over the edge |
 | Keep the stick forward or back in the air | The tips or tails stay down and scrape the snow |
 | Press pop again in the air and hold it | Skis: a hand drag, laid back. Snowboard: both hands down, a tripod. Let go to stand up |
+| Hold pop in the air, then move the left stick | Picks the hands. Skis: sideways for that hand, back for both hands behind you, forward for both in front. Snowboard: sideways for one hand, back for a layback |
 | Stick to the side near the edge with pop held | Wind up against the turn, then let it unwind |
 
 ## Building one
@@ -30,8 +31,10 @@ The camera, markers, sounds and computer riders know the kind already.
 | `trail` | Which end hangs down: 1 nose, -1 tail |
 | `skim` | 0 to 1, how much that end is scraping |
 | `hands` | 0 to 1, how far a hand is down |
-| `lastHuck` | The last one, for judges: `{name, at, parts, points, butter, turned, float, high, drag, skim, low, score, hit, error}`, or `{at, fell:true}` |
+| `handSide`, `handFront` | Which hand, + the left, and reaching in front (+) or thrown back (-) |
+| `cork` | -1 to 1, tipped off axis to the inside of a turning butter |
+| `lastHuck` | The last one, for judges: `{name, at, parts, points, butter, turned, float, high, drag, hand, skim, low, score, hit, error}`, or `{at, fell:true}` |
 
-`trail`, `skim` and `hands` go over the network and into ghosts, so they stay plain numbers.
+These, except `crest`, `huck` and `lastHuck`, go over the network and into ghosts, so they stay plain numbers.
 
 Tests: `test/knuckle.test.mjs`. The moves: `/library`, Knuckle hucks. The shapes and timings come from watching contest and local park footage; no footage is in the game.

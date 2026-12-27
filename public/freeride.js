@@ -10,7 +10,7 @@ import { MOVES, blend, fall, tumbling, placed, posture, notice, bodyOf, hopping 
 import { PIECES, NAMES, SKIS, guessDin, strain, letGo, throwSki, tickThrows, gather, within, count } from './yard.js';
 import { recoil, GIVE, THICK } from './ragdoll.js';
 export { sit, crawl, hop } from './moves.js';
-import { dial, grabInfo, orient, lay, laid, limp, tipped } from './rider.js';
+import { dial, grabInfo, orient, lay, laid, limp, tipped, corked } from './rider.js';
 import { turnHead, poseHead, front } from './neck.js';
 import { moment, carry } from './steez.js';
 import { FRESH, WIDE, legs, prepare, winding, twistOf, edgeOf, taller, windUp } from './takeoff.js';
@@ -843,7 +843,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
   }
   if(!rail)p.swap=null;
   if((miss||p.slip)&&p.huck)p.lastHuck={at:p.huck.name,fell:true,score:0,parts:[]};
-  p.over=false;p.huck=null;p.trail=p.skim=0;
+  p.over=false;p.huck=null;p.trail=p.skim=p.cork=0;
   p.approach=null;p.gripTimer=0;p.grip=null;p.sector=null;p.settling=false;p.crossing=0;
   // A thumb still resting on the grab must not pop on landing, and a flip must not brake. A brake held since before the bump was never a flip.
   const again=p.buffer>(rail?SOON-.17:0) && !miss && !p.slip;p.buffer=0;
@@ -899,7 +899,7 @@ function styled(p,st,out,dt){
 }
 function rotate(p,dt){
   const helped=p.level!=='advanced';
-  if(p.over&&!p.slip&&!p.style&&(Math.abs(p.trail)>.08||p.hands>.05)&&Math.abs(p.flip)<4&&Math.abs(p.pitch)<1){
+  if(p.over&&!p.slip&&!p.style&&(Math.abs(p.trail)>.08||p.hands>.05||reaching(p)&&p.clear<LOW)&&Math.abs(p.flip)<4&&Math.abs(p.pitch)<1){
     // Low over a knuckle: the spin is yours as always, and the loaded end hangs down to the snow whichever way it points.
     const free=Math.abs(p.move)>.06&&p.left>.2, square=(Math.round((p.yaw-p.turn+p.spin*.13)/pi)*pi+p.turn-p.yaw)*11;
     p.spin=follow(p.spin,free?p.move*9*(1-.45*p.hands):helped||p.left<.2?clamp(square,-12,12)*(helped?1:.35):0,free?5:helped?16:3,dt);p.yaw+=p.spin*dt;
@@ -1818,7 +1818,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   if(drag)pose.float*=1-drag.w;
   pose.put=put||drag;if(put?.free)pose.free=put.free;
   r.pose(pose);
-  if(air){orient(r,p.yaw,p.pitch,p.axis);if(drag)tipped(r,front(p,board),drag.lay*drag.w);}else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);
+  if(air){orient(r,p.yaw,p.pitch,p.axis);if(drag)tipped(r,front(p,board),drag.lay*drag.w);if(p.cork)corked(r,p.turn,-.42*p.cork);}else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);
   lay(r,bend,p.lie,p.turn,(rail?-p.tip*.34:-lean)-1.15*sit*p.downSide,dig,p.wall||0);
   // On the ground the whole body turns: `lay` onto the back or front, `roll` onto a side, `over` head over heels the way you were going.
   if(put)laid(r,p.yaw,front(p,board),p.turn,put);
