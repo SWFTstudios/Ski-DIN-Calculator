@@ -1,7 +1,7 @@
 /* What strong computers draw on top of the plain picture: soft shade where things meet, glare off sunlit crystals and lamps, and solid
    trees near you. Which device gets it is decided in graphics.js. */
 import * as T from './vendor/three-0.170.0.module.min.js';
-import { fetchBough } from './scans.js';
+import { fetchBough, fetchSpruce } from './scans.js';
 // Shared by every shader that has something extra to show. `fine` is 0 on the plain picture, so it costs those devices nothing but the question.
 // Soft leaf edges. The picture itself must stay solid, or the page behind it shows through at every edge, as dark specks in fog.
 export const LEAFY={alphaToCoverage:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor};
@@ -92,7 +92,7 @@ function spray(){ // one branch from above: a stem, twigs and needles, with snow
 }
 /* 8.4 metres tall and about 4 across, like the cards. `wood` says trunk or branch, `deep` how far inside the tree a point is. */
 function fir(seed,laden){
-  const R=luck(seed), pos=[], nor=[], uv=[], deep=[], q=[], thin=laden?.66:1, n=new T.Vector3();
+  const R=luck(seed), pos=[], nor=[], uv=[], deep=[], q=[], thin=laden?.5:1, n=new T.Vector3();
   const point=(x,y,z,nx,ny,nz,u,v,d)=>{n.set(nx,ny,nz).normalize();pos.push(x,y,z);nor.push(n.x,n.y,n.z);uv.push(u,v);deep.push(d);return pos.length/3-1;};
   for(let i=0;i<=1;i++)for(let k=0;k<=6;k++){const a=k/6*Math.PI*2, r=i?.02:.15;point(Math.cos(a)*r,i?8.1:-.3,Math.sin(a)*r,Math.cos(a),0,Math.sin(a),-1,-1,i?.4:.15);if(i&&k){const b=7+k;q.push(k-1,b-1,k,k,b-1,b);}}
   const rings=laden?28:30;
@@ -110,7 +110,9 @@ function fir(seed,laden){
   }
   // The tip: a tuft standing up.
   for(let k=0;k<3;k++){const a=k*2.1, c=Math.cos(a)*.2, s=Math.sin(a)*.2, b=[[-c,7.3,-s,0,0],[c,7.3,s,1,0],[-c,8.55,-s,0,1],[c,8.55,s,1,1]].map(([x,y,z,u,v])=>point(x,y,z,x,.8,z,u,v,1));q.push(b[0],b[1],b[2],b[2],b[1],b[3]);}
-  const g=new T.BufferGeometry();for(const [k,l,w] of [['position',pos,3],['normal',nor,3],['uv',uv,2],['deep',deep,1]])g.setAttribute(k,new T.Float32BufferAttribute(l,w));g.setIndex(q);return g;
+  const g=new T.BufferGeometry();for(const [k,l,w] of [['position',pos,3],['normal',nor,3],['uv',uv,2],['deep',deep,1]])g.setAttribute(k,new T.Float32BufferAttribute(l,w));g.setIndex(q);
+  if(laden)fetchSpruce([5,23,71].indexOf(seed),t=>{for(const [k,w] of [['position',3],['normal',3],['uv',2],['deep',1]])g.setAttribute(k,new T.BufferAttribute(t[k],w));g.setIndex(new T.BufferAttribute(t.index,1));}); // the painted shape holds its place until the grown one arrives
+  return g;
 }
 const FADE=`uniform vec3 eye_;uniform float near_;varying float gone_;varying vec3 at_;`, SWAP='at_=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;gone_=near_>0.?smoothstep(near_,near_-BAND_,distance((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz,eye_.xz)):0.;'.replace('BAND_',BAND.toFixed(1));
 export const THIN='if(clear_>0.&&1./gl_FragCoord.w<clear_*1.15&&grain_(gl_FragCoord.xy+7.)>=smoothstep(clear_*.7,clear_*1.15,1./gl_FragCoord.w))discard;\n';

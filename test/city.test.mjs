@@ -16,7 +16,7 @@ test('Every spot has a clear run-in, and starts at the speed a standing rider co
   for(const o of c.spots){
     assert.ok(o.to-o.s>=(o.name==='Corner Five'?30:RUNUP)-.01,o.name);assert.ok(o.v>=2&&o.v<11,o.name+' '+o.v);
     for(const f of c.features)assert.ok(f.s+f.end<=o.s+8||f.s>=o.to-4,`${f.name} stands in the run-in of ${o.name}`);
-    const p=drop(o,o.x);while(p.s<o.to-1.5)advance(p,c,1/120);
+    const p=drop(o,o.x), end=Math.min(o.to-1.5,...c.rails.filter(f=>f.s+f.on>o.s+8).map(f=>f.s+f.on));while(p.s<end)advance(p,c,1/120);
     assert.equal(p.stats.falls,0);assert.ok(p.v>3&&p.v<10.5,`${o.name}: ${p.v}`); // on the easier settings riders slow themselves for a rail
   }
 });

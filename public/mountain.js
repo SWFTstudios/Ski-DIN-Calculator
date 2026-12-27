@@ -182,7 +182,7 @@ export function makeFar(gl) {
 
 /* ---------- firs: painted once, then stood up as three crossed cards ---------- */
 function paintFir(seed, laden = 0) { // `laden`: the narrow spruces of the north, under a whole winter of snow
-  const [cv, x] = canvas(256, 512), R = random(seed), W = 128, top = 14, foot = 486, wide = (84 + R() * 26) * (laden ? .66 : 1), full = .8 + R() * .5;
+  const [cv, x] = canvas(256, 512), R = random(seed), W = 128, top = 14, foot = 486, wide = (84 + R() * 26) * (laden ? .5 : 1), full = .8 + R() * .5;
   x.lineCap = 'round'; x.strokeStyle = '#2b2430'; x.lineWidth = 9; x.beginPath(); x.moveTo(W, 90); x.lineTo(W, 508); x.stroke();
   for (let y = foot; y > top; y -= 5.2) {
     const t = (y - top) / (foot - top), reach = wide * t ** .82 * (.72 + .28 * Math.sin(y * .21 + seed)) + 4;
@@ -380,8 +380,8 @@ export function makeMountain(course, gloom) {
   const LONG = 40, chunks = []; for (let a = -40; a < END; a += LONG) chunks.push({ a, fine: null, coarse: null });
 
   /* forest */
-  const stands = []; if(!decor.indoor && !city)for (let a = -40; a < END; a += 80) { const list = []; for (let i = 0; i < 190; i++) { const s = a + R() * 80, side = R() < .5 ? -1 : 1, e = 3.6 + 64 * R() ** 1.7, x = side * (course.half(s) + e);
-      if ((x < 0 && Math.abs(e - 9.5) < 4.5) || s < 14 && s > -14 && e < 16 || s > course.finish - 26 && e < 44 || noise(s / 19, x / 19) < .27) continue; list.push({ x: course.centre(s) + x, y: ground(s, x) - .25, z: s, k: .8 + 1.15 * R() ** 1.3 * (.55 + .45 * ease(e / 14)), a: R() * 3, c: decor.night && glow(s, x) }); } makeFirs(list, all, true, decor.laden, RICH.leafless); stands.push(list); }
+  const stands = []; if(!decor.indoor && !city)for (let a = -40; a < END; a += 80) { const list = []; for (let i = 0; i < (decor.laden ? 260 : 190); i++) { const s = a + R() * 80, side = R() < .5 ? -1 : 1, e = 3.6 + 64 * R() ** 1.7, x = side * (course.half(s) + e);
+      if ((x < 0 && Math.abs(e - 9.5) < 4.5) || s < 14 && s > -14 && e < 16 || s > course.finish - 26 && e < 44 || noise(s / 19, x / 19) < .27) continue; list.push({ x: course.centre(s) + x, y: ground(s, x) - .25, z: s, k: (.8 + 1.15 * R() ** 1.3 * (.55 + .45 * ease(e / 14))) * (decor.laden ? 1.18 : 1), w: decor.laden ? .8 + .2 * hash(s, x) : 1, a: R() * 3, c: decor.night && glow(s, x) }); } makeFirs(list, all, true, decor.laden, RICH.leafless); stands.push(list); }
   if (decor.see) { const list = []; for (let i = 0; i < 900; i++) { const s = course.finish - 40 + R() * (END - course.finish + 36), x = (R() * 2 - 1) * (course.half(s) + 150), e = Math.abs(x) - course.half(s);
       if (s < course.finish + 116 && e < 48) continue; list.push({ x: course.centre(s) + x, y: ground(s, x) - .25, z: s, k: .9 + 1.1 * R(), a: R() * 3, c: decor.night && glow(s, x) }); } makeFirs(list, all, true, decor.laden, RICH.leafless); }
 
