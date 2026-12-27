@@ -63,7 +63,7 @@ const makeGuestBook = app => {
   /* ---------- its page in the menu ---------- */
   const tell = t => { note = t; if ($('guestMsg')) $('guestMsg').textContent = t; };
   const act1 = (what, id, text, more = '') => `<button data-guest="${what}" data-id="${id}" ${more}>${text}</button>`;
-  const row = g => `<li><b>${esc(g.card.name)}</b><span>${esc(`On ${SPORT[g.card.sport] || 'skis'}. ${W()?.styleWords(g.card) || ''}`)}</span><div class="row">${act1('meet', g.id, 'Ride together')}${act1('turn', g.id, g.on ? 'Showing' : 'Hidden', `aria-pressed="${!!g.on}"`)}${act1('drop', g.id, 'Remove', `aria-label="Remove ${esc(g.card.name)}’s rider"`)}</div></li>`;
+  const row = g => `<li><b translate="no">${esc(g.card.name)}</b><span>${esc(`On ${SPORT[g.card.sport] || 'skis'}. ${W()?.styleWords(g.card) || ''}`)}</span><div class="row">${act1('meet', g.id, 'Ride together')}${act1('turn', g.id, g.on ? 'Showing' : 'Hidden', `aria-pressed="${!!g.on}"`)}${act1('drop', g.id, 'Remove', `aria-label="Remove ${esc(g.card.name)}’s rider"`)}</div></li>`;
   function inside() {
     const k = mySport(), st = myStyle(), s = mine[k], other = k === 'ski' ? 'board' : 'ski', left = Math.ceil(90 - (study?.time(k) || 0));
     return `<p>The game learns how your friends ride. A computer rider with their style, look and name may turn up on mountains they have ridden, also when they aren’t playing.</p>
@@ -97,7 +97,7 @@ const makeGuestBook = app => {
     // Someone in your group left theirs.
     async got(id) { if (Object.values(mine).some(s => s.id === id)) return null; const had = list.some(g => g.id === id); try { const g = await fetchOne(id); return had ? null : g.card; } catch (e) { console.warn(e); return null; } },
     // The name over one of the riders. world.js fills it in and moves it.
-    tag() { const el = document.createElement('span'); el.className = 'ghost'; el.hidden = true; el.style.setProperty('--c', '#ceff29'); el.append(document.createElement('b'), document.createElement('i')); $('crewTags').append(el); return el; },
+    tag() { const el = document.createElement('span'); el.className = 'ghost'; el.hidden = true; el.style.setProperty('--c', '#ceff29'); el.translate = false; el.append(document.createElement('b'), document.createElement('i')); $('crewTags').append(el); return el; },
     menu: { title: 'Friends’ riders', note: () => off ? 'Off' : list.length ? `${list.filter(g => g.on).length} may turn up` : 'Friends, ridden by the computer', html: () => `<div id="guestPage">${inside()}</div>`, wire }
   };
 };
