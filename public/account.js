@@ -2,7 +2,7 @@
 const makeAccount = app => {
   const KEY = 'laps-sync', esc = app.esc, read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
   const keep = v => { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch {} };
-  let me = null, known = false, state = '', timer = 0, busy = null, again = false, token = '', rid = '', email = '';
+  let me = null, known = false, shared = false, state = '', timer = 0, busy = null, again = false, token = '', rid = '', email = '';
   const call = async (method, path, body, more) => { const r = await fetch('/api/' + path, { method, credentials: 'same-origin', cache: 'no-store', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, ...more }); const j = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, ...j }; };
   const SAY = { email: 'Check the email address.', age: 'We can’t make you an account yet.', slow: 'Too many tries. Wait 15 minutes and try again.', mail_off: 'Sign-in emails aren’t switched on yet. Your progress is still safe on this phone.', mail_to: 'We can’t email that address yet.', expired: 'That code or link has run out or was already used. Ask for a new one.', handle: 'Use 3 to 20 letters, numbers or underscores.', taken: 'That username is taken.', held: 'Your profile is on hold, so it can’t be public right now.', signed_out: 'You’ve been signed out. Sign in again.' };
   const say = r => SAY[r.error] || 'Something went wrong. Try again.', OFF = 'No connection. Try again when you have signal.';
@@ -31,7 +31,7 @@ const makeAccount = app => {
   }
   async function boot() {
     const m = location.hash.match(/^#signin=([0-9a-f]{64})$/); if (m) { token = m[1]; history.replaceState(null, '', '/play#me'); }
-    let r = null; try { r = await call('GET', 'me'); } catch {}
+    let r = null; try { r = await call('GET', 'me'); } catch {} shared = !!r?.shared;
     if (r?.user) await start(r.user); else if (r?.ok) known = true; app.redraw(); if (token) linkSheet();
   }
 
@@ -81,5 +81,5 @@ const makeAccount = app => {
       b.disabled = true; try { await busy; const r = await call('POST', 'delete', {}); if (!r.ok) throw 0; await app.claim(me.id, '').catch(() => {}); me = null; keep(null); app.redraw(); } catch { b.disabled = false; msg.textContent = 'That didn’t work, so your account is still there. ' + OFF; } }
   });
   addEventListener('online', () => me ? flush() : boot()); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (me) flush(true); } else if (me) call('GET', 'me').then(r => { if (r.user) return start(r.user); if (r.ok) { me = null; app.redraw(); } }).catch(() => {}); });
-  return { call, user: () => me, boot, changed, section, signIn, owner: () => me?.id || read()?.uid || '', linking: () => !!token || /^#signin=/.test(location.hash), profile: h => call('GET', 'u/' + encodeURIComponent(h)) };
+  return { call, user: () => me, shared: () => shared /* the shared mountain is open (online.js) */, boot, changed, section, signIn, owner: () => me?.id || read()?.uid || '', linking: () => !!token || /^#signin=/.test(location.hash), profile: h => call('GET', 'u/' + encodeURIComponent(h)) };
 };

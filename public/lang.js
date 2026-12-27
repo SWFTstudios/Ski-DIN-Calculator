@@ -30,7 +30,7 @@ const LANG = (() => {
   }
   if (typeof document === 'undefined') return { LIST, reader };
 
-  const KEY = 'steez-lang', ATTRS = ['aria-label', 'title', 'placeholder', 'alt'], SKIP = 'script,style,textarea,[translate=no]', INLINE = /^(A|B|BR|BUTTON|EM|I|KBD|OUTPUT|SMALL|SPAN|STRONG|U)$/;
+  const KEY = 'steez-lang', ATTRS = ['aria-label', 'title', 'placeholder', 'alt'], SKIP = 'script,style,textarea,[translate=no],form[data-entry]' /* age and a parent's permission: legal words, not ours to translate */, INLINE = /^(A|B|BR|BUTTON|EM|I|KBD|OUTPUT|SMALL|SPAN|STRONG|U)$/;
   let id = 'en', read = null, rich = false, sited = new Set(), eye = null, missed = null;
   const was = new WeakMap(), named = new WeakMap(), whole = new Map(); // text → {en, to}; element → its attributes in English; sentence with parts → how to put it back
   const look = (s, el) => {

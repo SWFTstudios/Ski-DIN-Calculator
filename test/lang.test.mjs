@@ -24,5 +24,5 @@ test('Each language is served, and every page of the game but the legal ones can
   const worker=src('src/worker.js');
   for(const id of ids)assert.match(worker,new RegExp(`'/lang-${id}\\.js': \\[(\\w+), JS\\]`));
   for(const page of ['index','home','gear','train','library','pad'])assert.ok(src(`public/${page}.html`).includes('<script src="lang.js">'),page);
-  for(const page of ['privacy','terms'])assert.ok(!src(`public/${page}.html`).includes('lang.js'),page+' stays exactly as the lawyer reads it');
+  for(const page of ['privacy','terms','shared','parent'])assert.ok(!src(`public/${page}.html`).includes('lang.js'),page+' stays exactly as the lawyer reads it');
 });

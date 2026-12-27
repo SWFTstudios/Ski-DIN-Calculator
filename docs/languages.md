@@ -44,6 +44,6 @@ A player only downloads the language they use, and it is kept for riding without
 ## What stays in English
 
 - Trick names and trick callouts, because riders say them in English everywhere. Names of places, trails and outfits too.
-- The privacy and terms pages, and the messages to parents. They don't load `lang.js`, or have no translation on purpose. Don't machine translate them: they are with a lawyer.
+- The privacy, terms, shared mountain rules and parent pages, and the sheets that ask for age and a parent’s permission. They don't load `lang.js`, or have no translation on purpose. Don't machine translate them: they are with a lawyer.
 - The DIN and ski setup page. A wrong word about bindings could hurt someone, so it needs a person who knows both the language and bindings.
 - For now: the story, texts and calls (being rewritten), the steps of the lessons and tricks, the film editor and the park builder.
