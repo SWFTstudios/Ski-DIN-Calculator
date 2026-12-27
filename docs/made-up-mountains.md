@@ -20,4 +20,32 @@ A rail with `flow` follows the snow in one long smooth curve. `rise` lifts its m
 
 To change something, edit the plan in `peaks.js` or `worlds.js` and run `node --test test/peaks.test.mjs`. It rides every giant jump, every long rail and everything that throws you, on skis and on a board, and checks that no scenery stands in the way.
 
+## Design rules: how to build a mountain that rides like an SSX 3 one
+
+Elombe asked for made-up mountains "like actual SSX3". These rules are what we took from how SSX 3 is put together, in our own words. We copy how it is
+built, never what it looks like: no names, course layouts, art or brands from it may appear in STEEZ!.
+
+What it does, and where that comes from:
+
+- **One mountain, three peaks, joined up.** You can ride from the top of the third peak to the bottom of the first without a loading screen ([Wikipedia](https://en.wikipedia.org/wiki/SSX_3)). Its makers found that players set down on an open mountain with no guidance got lost, and learned to start them near a station and always show where they are ([GameSpot postmortem](https://www.gamespot.com/articles/ssx-3-postmortem/1100-6085212/)).
+- **Each peak has the same five kinds of place**: races, a slopestyle, a superpipe, a big air and a backcountry run, joined by stretches of plain mountain ([SSX wiki](https://ssx.fandom.com/wiki/SSX_3)).
+- **A race lasts about 2:45 to 3:05** for a good rider, and the whole mountain about 25 minutes ([gondee's guide](https://gamefaqs.gamespot.com/ps2/914646-ssx-3/faqs/26460)). No source gives metres. At our 20 to 25 m/s that is about 3.5 to 4 km, which is our estimate.
+- **Shortcuts are real and hidden.** One guide places them at about 41, 50, 60, 66 and 75 percent of a course: a rail over a bend, a narrow ramp, a leap across to the track below, or a sign you break through. A few look like shortcuts and cost you time ([Freeola walkthrough](https://walkthrough.freeola.com/game/5246/ps2/ssx-3.html), [gondee's guide](https://gamefaqs.gamespot.com/ps2/914646-ssx-3/faqs/26460)).
+
+The rules for ours:
+
+1. **One mountain, not a list of tracks.** Two or three peaks stacked down one hill, with a station between them. Every way off a peak ends at the next station.
+2. **Five kinds of course on each peak**: `race`, `slope`, `pipe`, `air`, `wild`. They leave the same station, so you choose at the top.
+3. **A course is a string of rooms.** 8 to 10 sections of 250 to 500 m, each with its own shape, one landmark you could name to a friend, and one main thing to do. Change the shape every time: wide bowl, tight canyon, banked S, cliff edge, forest, tunnel of bones, village street.
+4. **Wide, then narrow, then wide.** Open sections (50 to 70 m) let you choose a line. Narrow ones (18 to 26 m) make you feel fast. Never two narrow ones in a row.
+5. **It bends all the time.** Swing up to 45 degrees across the hill, with the snow banked up on the outside of the bend. A straight is only for a jump and its landing.
+6. **There is never one line.** Every section has at least two: a safe floor and something faster or richer beside it. A race forks and joins again two or three times, around something big enough that you can't see the other side.
+7. **Four or five shortcuts in a race**, from about 40 percent on. Each has a door (a rail, a narrow ramp, a leap over the bend, something to smash) and saves 2 to 5 seconds. One of them is a trap that is fun and slower.
+8. **Features feed each other.** A rail ends where a kicker starts, and a landing points at the next rail. Leave 2 to 3 seconds between them, which is 45 to 70 m at 22 m/s.
+9. **Size to speed.** At 20 to 25 m/s: small 15 m, medium 25 m, large 45 m, monster 70 m and more. The hill always falls away under a landing. Rails are 60 to 250 m.
+10. **Slopestyle is wide and shows you everything**: three lanes side by side, rail to rail to jump, and one last big jump in front of the crowd. **Big air** is one or two monsters and nothing else. **Superpipe** is one straight pipe with somewhere to go at the end. **Backcountry** has no set way down, deep snow, cliffs, and gullies that meet again.
+11. **It gets harder upwards.** The bottom peak is wide and kind, and the top one is narrow, steep and wild. Every peak still has one easy way down.
+12. **You always know where you are.** A gate with the name at every start, signs at every fork, a landmark in sight from far away, and a village at the bottom.
+13. **Nothing steers you.** Banks, walls and pads may hold you up or throw you on. They never turn you.
+
 Players can build mountains of their own with the same tools: see [building-worlds.md](building-worlds.md).
