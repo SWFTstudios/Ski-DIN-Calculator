@@ -1,0 +1,240 @@
+/* Every move in the motion library, and how each one is performed.
+   Nothing here is a recording. Each move is a small piece of hill and a script for the two thumbs, and the same code that runs the game
+   (freeride.js) rides it. Change how the game moves and every clip in the library changes with it.
+
+   TO ADD A MOVE, add one line to MOVES at the bottom with one of these:
+     snow(...)   riding, turning, pressing, stopping     hit(...)   off a jump: takeoffs, spins, flips, grabs
+     steel(...)  onto a rail or box and off it           boots(...) on foot, with or without the gear
+     fell(...)   going down                              ground(...) anything else: bring your own hill, start and script
+   A move has an `id` for its link (library.html#id), a `name`, a `group` from GROUPS, a `sport` ('ski' or 'board') and a `note` that says what
+   to look for. `says` is what the game must call it: test/library.test.mjs rides every move and fails if the game says something else. */
+import {spawn,advance,pop,loadPad,release,haul,bindings,sit,crawl,hop} from './freeride.js';
+import {fall} from './moves.js';
+import {track} from './replay.js';
+import {plainSlope} from './course.js';
+import {grabIds,grabInfo,dial} from './rider.js';
+
+export const GROUPS=[['rails','Rails and boxes'],['takeoffs','Takeoffs'],['air','Spins and flips'],['grabs','Grabs'],['landings','Landings and falls'],['turns','Turns, stops and presses'],['foot','On foot'],['carry','Carrying gear']];
+const STEP=1/120, pi=Math.PI, rad=pi/180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+/* ---------- hills ---------- */
+const kept=new Map(), keep=(k,make)=>{if(!kept.has(k))kept.set(k,make());return kept.get(k);};
+const slope=(deg,soft=0)=>keep(`s${deg},${soft}`,()=>soft?{...plainSlope(deg),snow:()=>soft}:plainSlope(deg));
+const BIG={kind:'jump',name:'Big jump',s:120,x:0,h:3.2,angle:28,table:14,land:34,width:7,step:14}, MID={kind:'jump',name:'Jump',s:120,x:0,h:2,angle:25,table:8,land:26,width:6,step:9};
+const jumpHill=size=>keep('j'+size,()=>plainSlope(12,[{...(size==='big'?BIG:MID)}]));
+const RAILS={
+  rail:{path:[[0,.5],[14,.5]],colour:'#e2492f'},
+  long:{path:[[0,.5],[22,.5]],colour:'#e2492f'},
+  box:{path:[[0,.42],[12,.42]],w:.6,box:true,colour:'#2f6fd0'},
+  kink:{parts:[['down',5],['flat',5],['down',5]],colour:'#e9a21c'}
+};
+const railHill=kind=>keep('r'+kind,()=>plainSlope(9,[{kind:'rail',name:'Rail',s:100,x:0,...RAILS[kind]}]));
+
+/* ---------- riding a script ---------- */
+// The same start every time, so a move is the same each time you see it.
+function dice(seed){let a=seed|0;return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function begin(c,board,o){
+  const p=Object.assign(spawn(c,o.s??60,o.x??0),{own:true,going:true,level:'intermediate',board,poles:!board},o);
+  p.grade=c.pitch(p.s);p.y=c.height(p.s,p.x);if(!p.foot)p.vy=p.v*p.grade/Math.hypot(1,p.grade);return p;
+}
+/* Rides a move and keeps every moment of it. Gives {course, tape, length, said, falls, p}: `tape` plays back through replay.js makePlayer, and
+   `said` is everything the game called out on the way. */
+export function rideMove(m){
+  const chance=Math.random;Math.random=dice(m.seed||7);
+  try{
+    const c=m.hill(), p=begin(c,m.sport==='board',m.start?.()||{}), mem={}, said=[], reel=track(1/60);
+    let t=0, on=null, off=null, msg='';
+    for(let i=0;t<(m.most||16);i++){
+      m.act?.(p,c,t,mem);
+      advance(p,c,STEP,p.board,!p.board&&m.poles!==false);
+      t+=STEP;
+      if(p.msg&&p.msg!==msg)said.push(msg=p.msg);
+      if(on===null&&(!m.from||m.from(p,t,mem,c)))on=t;
+      if(on!==null){if(i%2)reel.add(t-on,p,c);if(off===null&&m.to(p,t-on,mem,c))off=t;if(off!==null&&t>=off+(m.tail||0))break;}
+    }
+    if(on===null)throw Error(m.id+' never gets going');
+    const tape=reel.done();return {course:c,tape,length:tape.time.at(-1),said,falls:p.stats.falls,p};
+  }finally{Math.random=chance;}
+}
+
+/* ---------- kinds of move ---------- */
+const word=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const make=(group,sport,name,note,rest)=>({id:(sport==='board'?'b-':'')+word(rest.key||name),name,group,sport,note,...rest});
+const ground=make;
+// On the snow for `secs` seconds. `act(p, t)` moves the stick: p.move is sideways (+ is the rider's left), p.gas is forward and back.
+const snow=(sport,name,note,{deg=9,soft=0,v=10,secs=4,lead=1,act,start,...more})=>make('turns',sport,name,note,{hill:()=>slope(deg,soft),start:()=>({v,soft,...start}),
+  act:(p,c,t,mem)=>act?.(p,t-lead,c,mem),from:(p,t)=>t>lead,to:(p,t)=>t>=secs,...more});
+/* Off a jump. `wind(p, left)` has the stick on the way up, `left` seconds before the lip. `turn` is how many degrees to spin, + to the left,
+   and `air(p, t)` has the stick in the air. `grab` is a place on the grab dial, and `second` its double tap. */
+const hit=(group,sport,name,note,{size='big',v=size==='mid'?12:15,lead=.9,tail=.9,wind,turn=0,air,grab,second,far=.7,load=.5,pops=true,start,...more})=>make(group,sport,name,note,{hill:()=>jumpHill(size),
+  start:()=>({s:120-Math.max(24,v*(lead+1.2)),v,...start}),
+  act(p,c,t,mem){
+    if(p.surface==='snow'&&!mem.flew){
+      p.move=p.gas=0;const left=p.lipIn??9;wind?.(p,left,mem,c);
+      if(pops&&left<load&&!p.held&&!p.windup&&!mem.let){loadPad(p,0,0,c);}
+      if(p.popNow&&p.held){release(p,c);mem.let=true;}
+    }else if(p.surface==='air'){
+      mem.flew=true;p.move=p.gas=0;
+      if(turn){const done=Math.abs(p.yaw-p.startYaw), need=Math.abs(turn)*rad;if(done+Math.abs(p.spin)*.16<need-.45)p.move=Math.sign(turn);}
+      air?.(p,p.airTime,mem);
+      if(grab!==undefined){const on=p.airTime>.22&&p.left>.42;if(on)loadPad(p,far*Math.sin(grab*pi/4),far*Math.cos(grab*pi/4),c,!!second);else if(p.held)release(p,c);}
+    }else{p.move=p.gas=0;if(p.held)release(p,c);mem.landed??=t;}
+  },
+  from:p=>p.surface==='air'||p.lipIn!==null&&p.lipIn<lead,to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
+/* Onto a rail. `side` comes at it from beside, in metres (+ is from the left). `on`, `swap` and `out` have the stick while you are in the air on
+   the way onto it, for a hop along it, and coming off the end. `slide(p, t, c, mem, end)` rides it once you are on: leave it out and the rider just balances. */
+const balance=p=>clamp(-p.tip*1.4-p.tipV*.46,-1,1);
+const steel=(sport,name,note,{kind='rail',v=8.5,side=0,on=0,swaps=[],out,slide,ready=.3,hold=.25,tail=.8,start,...more})=>make('rails',sport,name,note,{hill:()=>railHill(kind),
+  start:()=>({s:84,x:side,v,...start}),
+  act(p,c,t,mem){
+    const f=c.rails[0], end=(f.s+f.off-p.s)/Math.max(1,p.v);p.move=p.gas=0;
+    if(p.surface==='snow'){
+      if(p.s<f.s+f.on){mem.up=1;p.move=side?0:clamp(((f.x-p.x)*.15-p.turn-p.rate*.15)*5,-1,1);if(!mem.pops&&p.nextRail===f&&p.s>f.s+f.on-p.v*ready){pop(p,c);mem.pops=1;}}
+      else mem.landed??=t;
+    }else if(p.rail){
+      if(mem.air){mem.air=false;mem.sat=t;mem.hops=(mem.hops??-1)+1;}mem.sat??=t;
+      const sat=t-mem.sat;p.move=balance(p);slide?.(p,sat,c,mem,end);
+      if(mem.hops<swaps.length&&sat>hold)pop(p,c);
+      else if(out&&end<.3&&!mem.out){mem.out=true;pop(p,c);}
+    }else{mem.air=true;const n=mem.hops??-1;p.move=mem.out?(typeof out==='function'?out(p):out):n<0?(typeof on==='function'?on(p):on):swaps[n]?swaps[n](p):0;}
+  },
+  from:(p,t,mem,c)=>p.s>100+c.rails[0].on-p.v*.75,to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
+const boots=(group,sport,name,note,{deg=4,soft=0,secs=3,lead=1,act,start,...more})=>make(group,sport,name,note,{hill:()=>slope(deg,soft),
+  start:()=>({foot:true,surface:'foot',v:0,kit:{s:60,x:0,turn:0,heading:0},...start}),act:(p,c,t,mem)=>act?.(p,t-lead,c,mem),from:(p,t)=>t>lead,to:(p,t)=>t>=secs,...more});
+const once=(mem,k,go)=>{if(!mem[k]){mem[k]=true;go();}};
+// Down in the snow. `hard` is how hard the ground was met, m/s, and `side` which way over. Lasts until the rider is up again.
+const fell=(sport,name,note,{deg=10,v=10,hard=4,side=1,turn=0,yaw=turn,lead=.5,how,most=14,...more})=>make('landings',sport,name,note,{hill:()=>slope(deg),start:()=>({v,turn,yaw}),
+  act(p,c,t,mem){if(t>lead+.5)once(mem,'fell',()=>{const s=Math.sin(p.turn),d=Math.cos(p.turn);p.joints=undefined;fall(p,Math.max(p.v,v),hard,side,c,how&&{vel:[p.v*s,1,p.v*d],turn:how});});},
+  from:(p,t)=>t>.5,to:(p,t,mem)=>mem.fell&&!p.tumble&&t>lead+.3,tail:.4,most,...more});
+
+/* ---------- the moves ---------- */
+const SKI='ski', BOARD='board', both=f=>[SKI,BOARD].flatMap(f);
+const weave=(wide,every)=>(p,t)=>{p.move=wide*Math.sin(t*2*pi/every);p.gas=0;};
+const aim=(p,a,k=1)=>{p.move=k*Math.sin(a*rad);p.gas=k*Math.cos(a*rad);};
+// Rolls the stick round the edge from one side to another just before the lip. This is what picks a cork, a misty or a flatspin.
+const rollStick=(from,to)=>({wind:(p,left)=>{if(left<.45)aim(p,from+(to-from)*clamp((.2-left)/.16,0,1));},air:(p,t)=>{if(p.left>.5&&t<.6)aim(p,to);}});
+const flip=way=>({wind:(p,left)=>{if(left<.45)p.gas=way;},air:p=>{p.gas=Math.abs(p.pitch)<3?way:0;}});
+const tap=way=>p=>Math.abs(p.yaw-p.startYaw)<2.2?way:0;
+
+export const MOVES=[
+  /* rails */
+  steel(SKI,'50-50 on a rail','One ski on the steel, the other beside it.',{key:'rail-straight',kind:'long',says:/Straight|50-50/i}),
+  steel(SKI,'50-50 on a box','Both skis flat on top, boots almost touching.',{key:'box-straight',kind:'box',says:/Straight|50-50/i}),
+  steel(SKI,'Railslide','A quarter turn onto the rail, feet either side of it, eyes on the end.',{key:'railslide',kind:'long',on:1,says:/90°|slide/i}),
+  steel(SKI,'Pedaling','The front ski does it, heel down one way, tip down the other.',{key:'pedaling',kind:'long',on:1,start:{level:'beginner'},slide:(p,t)=>{p.move=clamp(balance(p)+.8*Math.sin(t*9),-1,1);}}),
+  steel(SKI,'One ski','Leaning until only one ski is on the rail.',{key:'one-ski',kind:'long',start:{level:'beginner'},slide:(p,t)=>{const to=t<1.5?.55:0;p.move=clamp((to-p.tip)*2.2-p.tipV*.6-(t<1.5?.35:0),-1,1);},says:/One ski/}),
+  steel(SKI,'Front swap','Sideways on the rail, then a hop half way round the way you are facing.',{key:'front-swap',kind:'long',on:1,swaps:[p=>Math.sin(p.startYaw)>0?-1:1],says:/Front swap/}),
+  steel(SKI,'Blind swap','The same hop with your back leading, so you lose sight of the rail for a moment.',{key:'blind-swap',kind:'long',on:1,swaps:[p=>Math.sin(p.startYaw)>0?1:-1],says:/Blind swap/}),
+  steel(SKI,'Two swaps in a row','Front swap, settle, and swap again.',{key:'double-swap',kind:'long',on:1,hold:.3,swaps:[p=>Math.sin(p.startYaw)>0?-1:1,p=>Math.sin(p.startYaw)>0?-1:1],says:/swap.*swap/i}),
+  steel(SKI,'K-Fed','Front swap, then 270 out the other way.',{key:'k-fed',kind:'long',on:1,slide:(p,t,c,mem,end)=>{if(mem.hops>0&&end<.6&&end>.3){p.low=true;p.move=p.swap?.dir>0?-1:1;}},swaps:[p=>Math.sin(p.startYaw)>0?-1:1],out:p=>p.swap?.dir>0?-1:1,says:/K-Fed/}),
+  steel(SKI,'270 out','Sideways on the rail, then three quarters of a turn off the end.',{key:'270-out',kind:'long',on:1,out:p=>Math.sin(p.startYaw)>0?1:-1,says:/270|450/}),
+  steel(SKI,'Nose press on a box','Weight on the tips, tails off the box.',{key:'rail-nose',kind:'box',slide:(p,t)=>{p.gas=t>.15?1:0;}}),
+  steel(SKI,'Tail press on a box','Sitting back until the tips come up.',{key:'rail-tail',kind:'box',slide:(p,t)=>{p.gas=t>.15?-1:0;}}),
+  steel(SKI,'Down-flat-down','The legs stretch over each kink to keep the skis on.',{key:'kinked',kind:'kink'}),
+  steel(BOARD,'50-50','Board along the rail, weight over both feet.',{key:'fifty',kind:'long',says:/50-50/}),
+  steel(BOARD,'Boardslide','Board across the rail, knees soft, shoulders square to the end.',{key:'boardslide',kind:'long',on:1,says:/slide|90/i}),
+  steel(BOARD,'Swap','Across the rail, then a hop half way round.',{key:'swap',kind:'long',on:1,swaps:[p=>Math.sin(p.startYaw)>0?-1:1],says:/swap/i}),
+  steel(BOARD,'270 out','Boardslide, then three quarters of a turn off the end.',{key:'270-out',kind:'long',on:1,out:p=>Math.sin(p.startYaw)>0?1:-1,says:/270|450/}),
+  steel(BOARD,'Nose press on a box','Front leg bent, tail in the air.',{key:'rail-nose',kind:'box',slide:(p,t)=>{p.gas=t>.15?1:0;}}),
+  steel(BOARD,'Tail press on a box','Back leg bent, nose in the air.',{key:'rail-tail',kind:'box',slide:(p,t)=>{p.gas=t>.15?-1:0;}}),
+
+  /* takeoffs */
+  ...both(s=>[
+    hit('takeoffs',s,'Straight pop','Bend on the way up, stand tall right at the lip.',{key:'pop',size:'mid',lead:1.3,tail:.7}),
+    hit('takeoffs',s,'Rolling off','No pop at all: the legs let the lip pass under them.',{key:'roll-off',size:'mid',lead:1.3,pops:false}),
+    hit('takeoffs',s,'Winding up for a 1080','Shoulders wound up and the spin thrown off the lip.',{key:'wind-up',lead:1.6,turn:1080,load:.7,wind:(p,left)=>{p.move=left<.75?1:0;}}),
+    ...(s==='board'?[hit('takeoffs',s,'Backside 720 off the toe edge','Knees over the toes and hands in front of the chest, the edge holding right to the lip.',{key:'toe-takeoff',lead:1.6,turn:-720,load:.8,wind:(p,left)=>{p.move=left<.75?-1:0;}}),
+    hit('takeoffs',s,'Frontside 720 off the heel edge','Sat behind the heels, back arm wound far behind, then both arms thrown open.',{key:'heel-takeoff',lead:1.6,turn:720,load:.8,wind:(p,left)=>{p.move=left<.75?1:0;}})]:[]),
+    hit('takeoffs',s,'Carving into the jump','Set an edge one way, roll to the other and leave the lip still turning.',{key:'carved-takeoff',lead:2.1,turn:360,start:{x:.9},wind:(p,left)=>{const to=left>2.2?0:left>1.15?-.2:.24;p.move=left<.7?1:clamp((to-p.turn)*4-p.rate*.5,-.7,.7);}}),
+    snow(s,s==='ski'?'Pop off the flat':'Ollie','A pop with nothing but your own legs.',{group:'takeoffs',key:'ollie',deg:7,v:9,secs:2.2,act:(p,t,c,mem)=>{if(t>.2)once(mem,'low',()=>loadPad(p,0,0,c));if(t>.75)once(mem,'up',()=>release(p,c));}})
+  ]),
+
+  /* spins and flips */
+  ...both(s=>[
+    ...[180,360,540,720,900,1080].map(n=>hit('air',s,`${s==='board'?'Frontside':'Left'} ${n}`,n<540?'Head and shoulders lead, the feet follow.':'Tight in the middle, opening up to spot the landing.',{key:'spin-'+n,turn:n,size:n<360?'mid':'big',says:new RegExp(n+'°')})),
+    hit('air',s,`${s==='board'?'Backside':'Right'} 360`,'The same spin the other way, looking over the other shoulder.',{key:'spin-back-360',turn:-360,says:/360°/}),
+    hit('air',s,'Backflip','Head back, hips up, laid out until the snow comes into view.',{key:'backflip',...flip(-1),says:/ackflip/}),
+    hit('air',s,'Front flip','Chest down over the tips and round.',{key:'front-flip',...flip(1),says:/ront flip/}),
+    hit('air',s,'Cork','Off axis: back and round at the same time.',{key:'cork',...rollStick(180,90),says:/cork/i}),
+    hit('air',s,'Misty','Forward over the shoulder with a spin.',{key:'misty',...rollStick(0,90),says:/misty/i}),
+    hit('air',s,'Flatspin','Laid flat on the back while spinning.',{key:'flatspin',...rollStick(90,180),says:/flatspin/i}),
+    hit('air',s,'Underflip','Over the front shoulder, the other way up.',{key:'underflip',...rollStick(90,0),says:/underflip/i})
+  ]),
+
+  /* grabs: every one on the dial, held and then tweaked */
+  ...both(s=>{const board=s==='board', {rest,ring}=dial(board);return grabIds(board).flatMap(id=>{
+    let at=ring.findIndex(r=>r.includes(id)), second=at>=0&&ring[at][0]!==id, free=at<0;if(free)second=rest[0]!==id;
+    const g=grabInfo(board,id), name=g.name, says=new RegExp(name.replace(/[^\w ]/g,'.'),'i');
+    if(free)return [hit('grabs',s,name,'No hand on the gear: the shape comes from the legs.',{key:'grab-'+id,air:(p,t)=>{const c=jumpHill('big');if(t>.22&&p.left>.42)loadPad(p,0,0,c,second);else if(p.held)release(p,c);},says})];
+    return [hit('grabs',s,name,'Knees come up to the hand, and the hand closes round the edge.',{key:'grab-'+id,grab:at,second,says}),
+      ...(g.tw?[hit('grabs',s,name+', tweaked','The same grab pushed as far as the body goes.',{key:'grab-'+id+'-tweaked',grab:at,second,far:1,says:new RegExp('Tweaked '+says.source,'i')})]:[])];
+  });}),
+
+  /* landings and falls */
+  ...both(s=>[
+    hit('landings',s,'Clean landing','Legs reach for the snow, then ankles, knees and hips soak it up in turn.',{key:'stomp',size:'big',lead:-1,from:p=>p.surface==='air'&&p.left<.6,tail:1.6}),
+    hit('landings',s,'Landing backwards','Half a turn, and riding away the other way round.',{key:'land-switch',turn:180,from:p=>p.surface==='air'&&p.left<.8,tail:1.8}),
+    hit('landings',s,'Landing into a tail press','The tails touch first and the press carries on.',{key:'land-press',size:'mid',from:p=>p.surface==='air'&&p.left<.6,tail:1.8,act:pressLanding})
+  ]),
+  fell(SKI,'Going over the tips','The skis stop and the body does not.',{key:'fall-front',hard:7,v:12,how:[7,0,0]}),
+  fell(SKI,'Sliding out sideways','Down on the hip, a slide, and back up across the hill.',{key:'fall-side',hard:4,v:9,turn:.4}),
+  fell(BOARD,'Catching the toe edge','Forward onto hands and chest.',{key:'fall-toe',hard:5,v:10,side:-1,how:[2,0,-6]}),
+  fell(BOARD,'Catching the heel edge','Straight back, the hardest one there is.',{key:'fall-heel',hard:6,v:10,side:1,how:[-2,0,6]}),
+
+  /* turns, stops and presses */
+  snow(SKI,'Linked carves','The skis roll over first, the chest and hands follow.',{key:'carves',v:13,secs:4.2,act:weave(.62,2.1)}),
+  snow(SKI,'Hard carves','Deep on the edge, the inside knee comes up.',{key:'hard-carves',v:16,deg:12,secs:4.8,act:weave(1,2.4)}),
+  snow(SKI,'Cruising','Standing easy between tricks.',{key:'cruise',v:11,secs:4}),
+  snow(SKI,'Riding switch','Backwards, looking over one shoulder.',{key:'switch',v:10,secs:4.2,start:{heading:pi,yaw:pi},act:weave(.35,2.1)}),
+  snow(SKI,'Hockey stop','Skis thrown across the hill, chest still facing down it.',{key:'hockey-stop',v:14,secs:3,act:(p,t)=>{p.gas=t>.4&&p.v>.3?-1:0;}}),
+  snow(SKI,'Pizza','Tips together, tails pushed out.',{key:'pizza',v:9,secs:3.2,act:(p,t)=>{p.gas=t>.3?-.65:0;}}),
+  snow(SKI,'Speed checks','Quick skids from side to side.',{key:'speed-checks',v:15,secs:3,act:(p,t)=>{p.gas=t>.2?-.35:0;}}),
+  snow(SKI,'Tuck','Low and narrow, hands together in front.',{key:'tuck',v:16,secs:3,act:p=>{p.gas=1;}}),
+  snow(SKI,'Pushing with poles','Both poles plant ahead and drive back past the hips.',{key:'poling',v:0,deg:0,lead:.05,secs:3.4,act:p=>{p.gas=1;}}),
+  snow(SKI,'Marching uphill','One ski lifted and set down ahead of the other.',{key:'march',v:0,deg:-14,secs:3.4,act:p=>{p.gas=1;}}),
+  snow(SKI,'Deep powder','Boots close, legs long, then drawn up as the skis float.',{key:'powder',v:13,deg:16,soft:1,secs:4.4,act:weave(.5,2.2)}),
+  snow(SKI,'Nose butter','Weight over the tips, tails swinging round.',{key:'nose-butter',v:9,deg:6,secs:3,act:butter(1)}),
+  snow(SKI,'Tail butter','Sitting back on the tails and turning.',{key:'tail-butter',v:9,deg:6,secs:3,act:butter(-1)}),
+  snow(BOARD,'Linked carves','From toes to heels: the knees drive over one edge, the hips sit behind the other.',{key:'carves',v:13,secs:4.8,act:weave(.62,2.4)}),
+  snow(BOARD,'Toe side carve','Knees and hips press forward over the edge.',{key:'toe-carve',v:14,secs:1.6,lead:1.2,act:(p,t)=>{p.move=t>-.5?-.85:.2;}}),
+  snow(BOARD,'Heel side carve','Sitting down behind the edge with the chest up.',{key:'heel-carve',v:14,secs:1.6,lead:1.2,act:(p,t)=>{p.move=t>-.5?.85:-.2;}}),
+  snow(BOARD,'Cruising','Standing easy, looking over the front shoulder.',{key:'cruise',v:11,secs:4}),
+  snow(BOARD,'Riding switch','The other foot in front.',{key:'switch',v:10,secs:4.2,start:{heading:pi,yaw:pi},act:weave(.35,2.1)}),
+  snow(BOARD,'Heel stop','Board across the hill, weight on the heels.',{key:'heel-stop',v:13,secs:3,act:(p,t)=>{p.gas=t>.4&&p.v>.3?-1:0;}}),
+  snow(BOARD,'Skating','Back foot out, pushing beside the board.',{key:'skating',v:0,deg:0,lead:.05,secs:3.4,act:p=>{p.gas=1;}}),
+  snow(BOARD,'Deep powder','Back foot heavy, nose up.',{key:'powder',v:13,deg:16,soft:1,secs:4.4,act:weave(.5,2.2)}),
+  snow(BOARD,'Nose butter','Over the front foot, tail swinging round.',{key:'nose-butter',v:9,deg:6,secs:3,act:butter(1)}),
+  snow(BOARD,'Tail butter','Over the back foot, nose swinging round.',{key:'tail-butter',v:9,deg:6,secs:3,act:butter(-1)}),
+
+  /* on foot */
+  boots('foot',SKI,'Walking','Ski boots don’t bend: heel, roll, toe.',{key:'walk',secs:3.2,act:p=>{p.gas=1;}}),
+  boots('foot',SKI,'Running','Longer steps, arms working.',{key:'run',secs:2.4,act:p=>{p.gas=1;p.run=true;}}),
+  boots('foot',SKI,'Jumping','Knees bend, arms swing, and land soft.',{key:'jump',secs:1.4,act:(p,t,c,mem)=>{if(t>.15)once(mem,'up',()=>hop(p));}}),
+  boots('foot',SKI,'Walking uphill','Short steps, leaning into the hill.',{key:'walk-uphill',deg:-14,secs:3.2,act:p=>{p.gas=1;}}),
+  boots('foot',SKI,'Wading through deep snow','Each boot comes right out of its hole before it goes forward.',{key:'wade',soft:1,secs:3.6,act:p=>{p.gas=1;}}),
+  boots('foot',SKI,'Crawling','Hands and knees.',{key:'crawl',secs:4.6,act:(p,t,c,mem)=>{if(t>.2)once(mem,'down',()=>crawl(p));p.gas=t>.9?1:0;}}),
+  boots('foot',SKI,'Sitting down and getting up','A squat, a hand on the snow, and down.',{key:'sit',secs:4.4,act:(p,t,c,mem)=>{if(t>.2)once(mem,'down',()=>sit(p));if(t>2.6)once(mem,'up',()=>sit(p));}}),
+  boots('foot',BOARD,'Walking','Soft boots.',{key:'walk',secs:3.2,act:p=>{p.gas=1;}}),
+  boots('foot',BOARD,'Running','Longer steps, arms working.',{key:'run',secs:2.4,act:p=>{p.gas=1;p.run=true;}}),
+
+  /* carrying */
+  boots('carry',SKI,'Skis on the shoulder','One hand on the front of the skis, poles in the other.',{key:'carry-walk',start:{haul:true},secs:3.2,act:p=>{p.gas=1;}}),
+  boots('carry',SKI,'Running with skis','Skis held down on the shoulder.',{key:'carry-run',start:{haul:true},secs:2.4,act:p=>{p.gas=1;p.run=true;}}),
+  boots('carry',SKI,'Picking up the skis','Bend, lift, and up on the shoulder.',{key:'pick-up',secs:2,act:(p,t,c,mem)=>{if(t>.3)once(mem,'lift',()=>haul(p));}}),
+  boots('carry',SKI,'Clicking in','Toe down into the binding, then the heel stamped home.',{key:'click-in',secs:2.6,act:(p,t,c,mem)=>{if(t>.3)once(mem,'in',()=>bindings(p));}}),
+  boots('carry',BOARD,'Board under the arm','Base to the ribs, hand under the edge.',{key:'carry-walk',start:{haul:true},secs:3.2,act:p=>{p.gas=1;}}),
+  boots('carry',BOARD,'Running with a board','The free arm does the work.',{key:'carry-run',start:{haul:true},secs:2.4,act:p=>{p.gas=1;p.run=true;}}),
+  boots('carry',BOARD,'Picking up the board','Bend, lift, and under the arm.',{key:'pick-up',secs:2,act:(p,t,c,mem)=>{if(t>.3)once(mem,'lift',()=>haul(p));}}),
+  boots('carry',BOARD,'Strapping in','Sitting down, front foot, then back foot.',{key:'strap-in',secs:3.4,act:(p,t,c,mem)=>{if(t>.3)once(mem,'in',()=>bindings(p));}})
+];
+function butter(way){return (p,t,c,mem)=>{
+  if(t>.1)once(mem,'low',()=>loadPad(p,0,0,c));
+  p.gas=t>.15&&t<2.3?way*.62:0;p.move=t>.7&&t<1.7?.85:0;if(t>.7&&t<1.7)p.gas=way*.35;
+  if(t>2.4)once(mem,'up',()=>{p.held=p.low=p.flick=false;});
+};}
+function pressLanding(p,c,t,mem){
+  if(p.surface==='snow'&&!mem.flew){p.move=p.gas=0;if((p.lipIn??9)<.5&&!p.held&&!p.windup&&!mem.let)loadPad(p,0,0,c);if(p.popNow&&p.held){release(p,c);mem.let=true;}}
+  else if(p.surface==='air'){mem.flew=true;p.gas=p.left<.3?-.62:0;}
+  else{mem.landed??=t;p.gas=t-mem.landed<1.2?-.62:0;}
+}
+export const moveById=id=>MOVES.find(m=>m.id===id);
