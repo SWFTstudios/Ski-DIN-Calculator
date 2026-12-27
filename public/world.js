@@ -597,6 +597,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     renderLens(scene, cam, 0, [], real, true, null, null, null, STEPS[step].rich); drawLabels();
   }
   function draw(real) {
+    if (due) { const d = due; due = null; d(); }
     let stuck = false, dressedAt = -1; const span = real; let dt = real * speed * (rest ? LINGER : 1); const f = reel?.on.step(real); if (f && reel.parts) cutTo(f); if (f) dt = real = f.dt; clock += dt;
     if (!me) return; if (mode === 'build') { drawPark(real); return; } haunts.show(mode === 'ride' && !reel && !split.on && !solo); plant();
     if (split.on && mode === 'ride' && !reel) { empty(); friends.forEach(f => { if (f.el) f.el.hidden = true; }); atTown(running && !still ? dt : 0, me.root.position); split.draw(real, running && !still ? dt : 0); pace(); return; }
@@ -713,10 +714,11 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if (!o.shade === was) { gl.shadowMap.enabled = light.sun.castShadow = !!o.shade; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
     gl.setPixelRatio(sharp()); gl.setSize(forced?.[0] || canvas.clientWidth, forced?.[1] || canvas.clientHeight, false);
   }
+  let due = null; // a new size wipes the picture, so it waits for the start of the next frame (draw)
   function pace() {
     if (mode !== 'ride' || !running) return; const now = performance.now(), ms = now - drawnAt; drawnAt = now; if (ms > 250) { tuner.rest(); return; } // the ride was paused
-    if (spot() !== place) { tune(); return; }
-    const next = tuner.frame(ms, P.v < 1 || P.done); fps = tuner.fps; if (next !== step) { goStep(next); keepStep(); }
+    if (spot() !== place) { due = tune; return; }
+    const next = tuner.frame(ms, P.v < 1 || P.done); fps = tuner.fps; if (next !== step) due = () => { goStep(next); keepStep(); };
   }
   // A friend's name over their head, and how far off they are once they are too small to make out.
   function tag(f, w, h) {
