@@ -1,7 +1,7 @@
 /* Riding with friends: joining a group, who is in it, and lining up to drop in together. The other riders are drawn by world.js from
    the moves in net.js, and src/room.js passes those moves around. Groups are private: you need the link or the code to get in. */
 const makeOnline = app => {
-  const $ = id => document.getElementById(id), esc = app.esc, KEY = 'laps-group', RATE = 66, FULL = 4003, GONE = 4004, MOVED = 4005;
+  const $ = id => document.getElementById(id), esc = app.esc, KEY = 'laps-group', RATE = 66, UP = 10200 /* how long the ride up is given (END in rideup.js, and a second to load) */, FULL = 4003, GONE = 4004, MOVED = 4005;
   const COLOURS = ['#dbff71', '#ff9d5c', '#7fd0ff', '#ff8fc0', '#ffd84d', '#b79cff', '#7ff0c0', '#ffffff'];
   const keep = v => { try { v ? sessionStorage.setItem(KEY, JSON.stringify(v)) : sessionStorage.removeItem(KEY); } catch {} }, saved = () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } };
   let code = '', key = '', ws = null, state = 'off', me = 0, riders = new Map(), tries = 0, retry = 0, timer = 0, heard = 0, pinged = 0, sent = 0, points = 0, sentCard = '', mates = [], mine = new Set(), wanted = '', note = '', round = false, count = 0, said = 0, drawn = 0, first = true;
@@ -76,9 +76,11 @@ const makeOnline = app => {
   /* Everyone lines up at the top of the same mountain, and one countdown lets you all go. */
   async function lineUp(m) {
     const called = performance.now(), group = code; app.ride(); await app.run(m.run); if (code !== group) return; /* you left while the mountain loaded */ for (const r of riders.values()) r.final = null; round = true; points = 0;
-    const line = [me, ...riders.keys(), ...mates.map(m => m.n).filter(Boolean)].sort((a, b) => a - b), spot = n => (line.indexOf(n) - (line.length - 1) / 2) * 1.7, x = spot(me), el = $('crewCount'), end = Math.max(called + 3600, performance.now() + 1200);
+    const line = [me, ...riders.keys(), ...mates.map(m => m.n).filter(Boolean)].sort((a, b) => a - b), spot = n => (line.indexOf(n) - (line.length - 1) / 2) * 1.7, x = spot(me), el = $('crewCount'), lift = W().lifts(m.run) && !mates.length, end = Math.max(called + (lift ? UP + 3600 : 3600), performance.now() + 1200);
     W().lineUp(x, mates.map(m => m.n ? spot(m.n) : undefined)); stopCount(true); el.hidden = false;
-    count = setInterval(() => { const left = end - performance.now(), text = left > 600 ? String(Math.ceil((left - 600) / 1000)) : 'Go!'; if (el.textContent !== text) el.textContent = text; if (left < 600) W().gate(false); if (left < 0) stopCount(); }, 50);
+    // On a real mountain you ride up on the lift together first, everyone in the same seat on every screen. The countdown starts at the top.
+    if (lift) app.up({ crew: line.map(n => n === me ? null : n), from: Math.max(0, performance.now() - called - 1000) / 1000 });
+    count = setInterval(() => { const left = end - performance.now(), text = left > 600 ? String(Math.ceil((left - 600) / 1000)) : 'Go!'; if (el.textContent !== text) el.textContent = text; el.hidden = !!W().aboard; if (left < 600) W().gate(false); if (left < 0) stopCount(); }, 50);
   }
   function stopCount(again) { clearInterval(count); const el = $('crewCount'); if (el) { el.hidden = true; el.textContent = ''; } if (!again) W()?.gate(false); }
 
@@ -106,7 +108,7 @@ const makeOnline = app => {
       <div class="row"><input id="crewCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Have a code?" aria-label="Group code"><button data-crew="code">Join</button></div>`}${msg}`;
     return `<div class="crewCode"><strong aria-label="Group code">${code}</strong><button class="main" data-crew="share">Invite friends</button></div>${state === 'in' ? '' : `<p role="status">${tries ? 'Reconnecting…' : 'Joining…'}</p>`}
       <ul id="crewList">${list()}</ul>
-      <button data-crew="drop" ${state === 'in' ? '' : 'disabled'}>Line up and drop in together</button><p class="soft">Everyone goes to the top of your mountain. Most points at the bottom wins.</p><button data-crew="leave">Leave the group</button>${msg}`;
+      <button data-crew="drop" ${state === 'in' ? '' : 'disabled'}>Line up and drop in together</button><p class="soft">Everyone goes to the top of your mountain, on the lift together where there is one. Most points at the bottom wins.</p><button data-crew="leave">Leave the group</button>${msg}`;
   }
   const page = () => `<div class="rideSettings"><div class="brand"><h2>Ride with friends</h2><button data-shut>Done</button></div>${html()}</div>`, html = () => `<div id="crewPage">${inside()}</div>`;
   const tell = t => { note = t; if ($('crewMsg')) $('crewMsg').textContent = t; };
