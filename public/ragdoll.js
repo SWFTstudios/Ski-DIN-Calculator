@@ -92,7 +92,7 @@ function step(d,world,h){
   for(let i=0;i<N;i++){v[i][1]-=G*h;for(let k=0;k<3;k++)x[i][k]+=v[i][k]*h;}
   for(let r=0;r<ROUNDS;r++){
     for(const [a,b,lo,hi,k] of d.ties)tie(x,a,b,lo,hi,k);
-    bends(d);
+    bends(d);solid(d);
     for(let i=0;i<N;i++){
       const q=x[i], g=floor[i]+gz*(q[2]-at[i][1])+gx*(q[0]-at[i][0]), rest=THICK[i]-carry*(i<5?1:.7), over=(g+rest-q[1])*nl, deep=over-d.dent[i];wet[i]=over;
       if(deep>0){for(let k=0;k<3;k++)q[k]+=up[k]*deep;push[i]+=deep;if(!grip[i])grip[i]=up;}
@@ -182,6 +182,31 @@ function bends(d){
   // The neck: the head stays above the shoulders and not far off to any side.
   const n=sub(x[HD],hi), tall=dot(n,up), f=dot(n,front), l=dot(n,left);
   if(tall<.12)nudge(HD,up,(.12-tall)*.6,SL);if(Math.abs(f-.03)>.16)nudge(HD,front,(Math.sign(f-.03)*.16-(f-.03))*.6,SR);if(Math.abs(l)>.13)nudge(HD,left,(Math.sign(l)*.13-l)*.6,SL);
+}
+/* Nothing goes through anything else: legs, arms and skis are bars with a thickness, and two bars that sink into each other are pushed apart
+   where they meet. A bar runs between two joints from `from` to `to`, where 0 is the first joint and 1 the second: a ski sticks out both ways. */
+const bar=(a,b,from,to,r)=>({a,b,from,to,r}), LEGS=[[HL,KL,FL],[HR,KR,FR]].map(([h,k,f])=>[bar(h,k,.35,1,.07),bar(k,f,.05,1,.066)]), ARMS=[bar(EL,WL,0,1.1,.06),bar(ER,WR,0,1.1,.06)], UPPER=[bar(SL,EL,.4,1,.065),bar(SR,ER,.4,1,.065)], HEAD=bar(HD,HD,0,0,.16), RIBS=[bar(HL,SL,0,1,.09),bar(HR,SR,0,1,.09)], SKIS=[bar(FL,TL,-1.2,1.35,.042),bar(FR,TR,-1.2,1.35,.042)], BLADES=SKIS.map(o=>({...o,r:.065})), BOOTS=[bar(FL,TL,-.1,.24,.055),bar(FR,TR,-.1,.24,.055)], SHORT=[bar(FL,TL,-.5,1,.055),bar(FR,TR,-.5,1,.055)];
+const DROP=.095, sole=[[0,0,0],[0,0,0]], NONE=[0,0,0]; // skis are under the boots, that far below the ankles
+function part(x,o,q,s0=NONE,s1=NONE){
+  const A=x[o.a],B=x[o.b],C=x[q.a],D=x[q.b],ux=B[0]-A[0],uy=B[1]-A[1],uz=B[2]-A[2],vx=D[0]-C[0],vy=D[1]-C[1],vz=D[2]-C[2],rx=A[0]+s0[0]-C[0]-s1[0],ry=A[1]+s0[1]-C[1]-s1[1],rz=A[2]+s0[2]-C[2]-s1[2];
+  const a=ux*ux+uy*uy+uz*uz||1e-9,e=vx*vx+vy*vy+vz*vz||1e-9,f=vx*rx+vy*ry+vz*rz,c=ux*rx+uy*ry+uz*rz,b=ux*vx+uy*vy+uz*vz,den=a*e-b*b;
+  let s=clamp(den>1e-7?(b*f-c*e)/den:.5,o.from,o.to), t=clamp((b*s+f)/e,q.from,q.to);s=clamp((b*t-c)/a,o.from,o.to);
+  const X=rx+ux*s-vx*t,Y=ry+uy*s-vy*t,Z=rz+uz*s-vz*t,l=Math.sqrt(X*X+Y*Y+Z*Z)||1e-6,deep=o.r+q.r-l;if(deep<=0)return;
+  const w=[1-s,s,t-1,-t], on=[o.a,o.b,q.a,q.b];let sum=0;for(let i=0;i<4;i++)sum+=w[i]*w[i]*INV[on[i]];
+  const go=.6*deep/(l*Math.max(sum,.02));for(let i=0;i<4;i++){const g=go*w[i]*INV[on[i]], p=x[on[i]];p[0]+=X*g;p[1]+=Y*g;p[2]+=Z*g;}
+}
+function solid(d){
+  const x=d.x;
+  for(const a of LEGS[0])for(const b of LEGS[1])part(x,a,b);
+  if(!d.board){
+    const on=[0,1].map(i=>!d.off[i]), shoe=i=>on[i]?BOOTS[i]:SHORT[i];
+    for(const i of [0,1]){const f=x[FL+i],k=x[KL+i],l=gap(f,k)||1;for(let n=0;n<3;n++)sole[i][n]=on[i]?(f[n]-k[n])/l*DROP:0;}
+    part(x,shoe(0),shoe(1));if(on[0]&&on[1])part(x,SKIS[0],SKIS[1],sole[0],sole[1]);
+    for(const i of [0,1]){for(const b of LEGS[1-i])part(x,shoe(i),b);if(on[i]){part(x,BLADES[i],shoe(1-i),sole[i]);for(const b of [...LEGS[1-i],...RIBS,...ARMS,...UPPER,HEAD])part(x,BLADES[i],b,sole[i]);}}
+  }
+  for(let i=0;i<2;i++){for(const b of [...RIBS,HEAD]){part(x,LEGS[i][1],b);if(!d.board)part(x,BOOTS[i],b);}for(const b of LEGS[i])part(x,UPPER[1-i],b);if(!d.board)for(const b of UPPER)part(x,BOOTS[i],b);}
+  for(const a of ARMS){part(x,a,HEAD);for(const b of RIBS)part(x,a,b);for(const l of LEGS)for(const b of l)part(x,a,b);}
+  for(let i=0;i<2;i++){part(x,ARMS[i],UPPER[1-i]);for(const b of LEGS[i])part(x,UPPER[i],b);}part(x,ARMS[0],ARMS[1]);
 }
 // How the whole body is turning, as one spin.
 function whirl(d,m,c){
