@@ -5,7 +5,7 @@ import * as THREE from './vendor/three-0.170.0.module.min.js';
 // name: [layer, size of one patch in metres, how strongly it catches the light, base roughness, metal]
 export const STUFF = { plastic: [0, .05, .35, .42, 0], knit: [1, .062, 1.3, .96, 0], leather: [2, .04, .8, .62, 0], nylon: [3, .045, .6, .74, 0], webbing: [4, .018, 1, .8, 0], fleece: [5, .06, 1.2, 1, 0], metal: [6, .04, .4, .3, 1], skin: [7, .026, .5, .56, 0],
   rubber: [8, .03, .8, .85, 0], denim: [9, .045, 1, .95, 0], canvas: [10, .042, 1, .9, 0], hair: [11, .03, 1, .7, 0], shell: [0, .05, .3, .2, 0], print: [3, .03, .4, .6, 0],
-  ripstop: [13, .045, .8, .72, 0], jersey: [14, .05, 1.1, .96, 0], wool: [15, .05, 1, .98, 0], sherpa: [16, .1, 2.3, 1, 0], suede: [17, .04, .8, .95, 0], corduroy: [18, .07, 1, .95, 0] };
+  ripstop: [13, .045, .8, .72, 0], jersey: [14, .05, 1.1, .96, 0], wool: [15, .05, 1, .98, 0], sherpa: [16, .1, 2.3, 1, 0], suede: [17, .04, .8, .95, 0], corduroy: [18, .07, 1, .95, 0], matte: [0, .035, .5, .5, 0] };
 const NAMES = Object.keys(STUFF), N = 256;
 export const isStuff = k => k in STUFF, stuffId = k => NAMES.indexOf(k);
 // Says what a shape is made of. join() in kit.js keeps it for every point.
