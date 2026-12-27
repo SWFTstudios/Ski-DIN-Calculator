@@ -113,6 +113,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/caked.js` | Snow that cakes on clothes and gear in powder, falls and snowfall, and shakes off again |
 | `public/world.js` | The 3D stage: camera, demos, snow spray |
 | `public/crowd.js`, `public/crowdview.js` | The other riders on the hill: six kinds from first-timers to racers, how each picks a line, where they come from, and how many get a full body |
+| `public/herd.js` | One crowd for a group of friends: each phone moves its share of the computer riders and tells the others |
 | `public/hub.js`, `hub.css`, `clips.js` | App screens and on-device clips |
 | `public/gear.html`, `app.js`, `styles.css` | Ski setup and DIN calculator. In the app it is a panel in the second half of Gear, drawn by `drawSetup()` in `hub.js` (`/play#setup`); the wardrobe is the first (`/play#gear`, and `#wardrobe` from older links) |
 | `src/api.js` | Accounts: sign-in, saved data, public profiles |
