@@ -56,9 +56,11 @@ export function level(W){
   const edge=(s,x)=>{let e=1e9;for(const w of ways){for(const d of [-70,-45,-20,0,20,45,70]){const q=s+d;if(q<w.s0||q>w.s1)continue;e=Math.min(e,Math.hypot(d,w.x(q)-x)-w.w(q));}}return e;};
   const clear=(s,x,r)=>edge(s,x)>r&&!W.lifts.some(([,,a,b,c,d])=>{const t=clamp((s-a)/(c-a),0,1);return Math.hypot(a+(c-a)*t-s,b+(d-b)*t-x)<r+14;})&&!sights.some(o=>o.r&&Math.hypot(o.s-s,o.x-x)<r+o.r+20)&&!steel.some(f=>{const u=(s-f.s)*Math.cos(f.way)+(x-f.x)*Math.sin(f.way), v=(x-f.x)*Math.cos(f.way)-(s-f.s)*Math.sin(f.way);return u>-30&&u<f.parts[0][1]+70&&Math.abs(v-(f.curve?.[clamp((u-RAMP)/4|0,0,f.curve.length-1)]||0))<r+6;})
     &&!kicks.some(h=>{const u=(s-h.s)*Math.cos(h.way)+(x-h.x)*Math.sin(h.way), v=(x-h.x)*Math.cos(h.way)-(s-h.s)*Math.sin(h.way);return u>-40&&u<170&&Math.abs(v)<r+h.width/2+5;})&&!pads.some(o=>Math.hypot(o.s-s,o.x-x)<r+(o.r||o.l)+6);
+  // Room on a run for soft things that fly off when you hit them: not on a ramp or a pad, and not under or in front of a rail.
+  const free=(s,x,r)=>edge(s,x)<-r&&![...kicks,...steel].some(h=>{const u=(s-h.s)*Math.cos(h.way)+(x-h.x)*Math.sin(h.way), v=(x-h.x)*Math.cos(h.way)-(s-h.s)*Math.sin(h.way), rail=h.parts;return u>-14&&u<(rail?rail[0][1]+55:50)&&Math.abs(v-(rail&&h.curve?.[clamp((u-RAMP)/4|0,0,h.curve.length-1)]||0))<r+(rail?2.5:h.width/2+1.5);})&&!pads.some(o=>Math.hypot(o.s-s,o.x-x)<r+(o.r||o.l)+4)&&!panes.some(o=>Math.hypot(o.s-s,o.x-x)<r+12);
   // Something solid you can run into: how it looks, and how much of it is in the way.
   const stand=(o,r,tall,what)=>{sights.push(o);blocks.push([o.s,o.x,r,tall,what]);};
-  W.plan({W,at,of,kick,span,rail,pad,pane,pipe,edge,clear,stand,sights,blocks,ways,roll});
+  W.plan({W,at,of,kick,span,rail,pad,pane,pipe,edge,clear,free,stand,sights,blocks,ways,roll});
 
   /* ---------- the ground ---------- */
   const rows=Math.floor(long/step)+1, cols=2*Math.round(wide/step)+1, n=rows*cols, H=new Float32Array(n), far=new Float32Array(n).fill(999), sum=new Float32Array(n), all=new Float32Array(n), open=new Float32Array(n).fill(1), least=new Float32Array(n), on=new Float32Array(n);

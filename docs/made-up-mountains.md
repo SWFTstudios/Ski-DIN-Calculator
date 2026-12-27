@@ -1,8 +1,9 @@
 # Made-up mountains
 
-There are five: Leviathan Peak (the bones of a giant), Cinderhead (a volcano), Tilt (a pinball table at night), Low Moon (low gravity) and Sugarfall (sweets). Each is made in code when you pick it. Nothing is downloaded, and no real place or other game's layout is copied.
+There are six: The Toy Store (you are toy size in Santa's store), Leviathan Peak (the bones of a giant), Cinderhead (a volcano), Tilt (a pinball table at night), Low Moon (low gravity) and Sugarfall (sweets). Each is made in code when you pick it. Nothing is downloaded, and no real place or other game's layout is copied.
 
 - `public/leviathan.js` and `public/level.js`: Leviathan Peak, the first one built by the design rules below. `leviathan.js` is the plan and `level.js` builds any plan like it. Start here for a new world.
+- `public/toybox.js` and `public/toyview.js`: The Toy Store, on the same builder. `toybox.js` is the plan with its seven departments (`ROOMS`), `toyview.js` draws the toys, shelves, train and coloured floors (`floor`). Its light is `toys` in `weather.js`, and `odd` 4 there makes `mountain.js` draw shelves and a painted ceiling where the far mountains would be.
 - `public/peaks.js`: the older way, still used by the other four. The ground, the ways down, the kickers (`KICKERS`), the long rails, the rings and where the scenery stands. Everything is placed by "lip": a flat shelf and then a steep face, eight times over.
 - `public/worlds.js`: the plans of the other four: their tracks, and where every feature and piece of scenery goes. `peaks.js` builds any of them with the same tools (`kick`, `rail`, `pad`, `pane`).
 - `public/peaksview.js`: how the scenery looks. `public/worldsview.js` draws what only the other four have, and colours their snow (`skin`).
@@ -59,3 +60,15 @@ The rules for ours:
 11. **It gets harder upwards.** The bottom peak is wide and kind, and the top one is narrow, steep and wild. Every peak still has one easy way down.
 12. **You always know where you are.** A gate with the name at every start, signs at every fork, a landmark in sight from far away, and a village at the bottom.
 13. **Nothing steers you.** Banks, walls and pads may hold you up or throw you on. They never turn you.
+
+## Keep it full
+
+Elombe, 27 December 2026: the first five worlds are too dark and look barren; new ones should be bright, funny and different from each other. So, for every new world:
+
+- Something new every 300 to 600 metres: another department, with its own floor, colours and toys.
+- At least twelve things within 60 metres of you, all the way down every run. `test/peaks.test.mjs` checks this for The Toy Store.
+- Three sizes at once: things as big as houses between the runs, things as big as you along the edges, and small ones out on the run itself.
+- The small ones are soft (`crowd`): they hop as you come, fly when you ride into them, and stand up again after nine seconds. They never slow or turn you.
+- Something moves in every view: a train over the runs, toy planes, a bear that waves.
+- No sky at the end of the world. Close it in with walls that belong to the place.
+- Anything solid is put down by a tool that keeps it off the runs (`big`, `clear`), and sign posts too: test riders ran into both before that.

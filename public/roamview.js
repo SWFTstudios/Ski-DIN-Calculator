@@ -163,7 +163,7 @@ export function makeRoam(course, dark) {
     for (const [k, o] of few) o.m.visible = !trees.has(k);
     // What stands on the mountain comes nearest first: one at a time while you ride, more when you have just dropped in.
     const wait = [];
-    for (const p of props) { const a = Math.hypot(p.s - here.s, p.x - here.x); if (a < p.far && !p.g) wait.push([a, p]); if (a > p.far + 60 && p.g) { p.g.traverse(o => { o.geometry?.dispose(); if (o.sign) { o.sign.dispose(); o.material.dispose(); } }); p.g.removeFromParent(); p.g = null; } }
+    for (const p of props) { const a = Math.hypot(p.s - here.s, p.x - here.x); if (a < p.far && !p.g) wait.push([p.far > 9e3 ? 0 : a, p]); if (a > p.far + 60 && p.g) { p.g.traverse(o => { o.geometry?.dispose(); if (o.sign) { o.sign.dispose(); o.material.dispose(); } }); p.g.removeFromParent(); p.g = null; } }
     for (const [, p] of wait.sort((a, b) => a[0] - b[0]).slice(0, budget > 1 ? 50 : 1)) p.g = add(p.make());
     return made;
   }

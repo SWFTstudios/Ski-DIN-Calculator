@@ -8,6 +8,7 @@
 import {roll} from './roam.js';
 import {WORLDS} from './worlds.js';
 import {leviathan} from './leviathan.js';
+import {toystore} from './toybox.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);}, mix=(a,b,t)=>a+(b-a)*t;
 const noise=(x,y,k)=>{const i=Math.floor(x), j=Math.floor(y), u=ease(x-i), v=ease(y-j);return mix(mix(roll(i,j,k),roll(i+1,j,k),u),mix(roll(i,j+1,k),roll(i+1,j+1,k),u),v);};
 const STEP=8, SIDE=1200;
@@ -27,7 +28,7 @@ const steepness=({lips,grade:[shelf,more,long,less]})=>s=>{
   return Math.tan(g*(1-ease((s-last-320)/160)*.86)*Math.PI/180);
 };
 export function buildPeak(id='leviathan'){
-  if(id==='leviathan')return leviathan();
+  if(id==='leviathan')return leviathan();if(id==='toys')return toystore();
   const W=WORLDS[id], {long:LONG,lips,tracks:TRACKS,finale:FINALE}=W, last=lips.at(-1), slope=steepness(W), across=crossing(W);
   const rows=LONG/STEP+1, cols=2*SIDE/STEP+1, down=new Float64Array(LONG+1201);
   for(let s=1;s<down.length;s++)down[s]=down[s-1]-slope(s-.5);

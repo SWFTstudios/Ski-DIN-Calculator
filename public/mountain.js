@@ -106,7 +106,17 @@ export function makeFar(gl) {
         c+=vec3(1.,.74,.42)*smoothstep(.26,.04,length(fract(t)-off))*(.4+.6*h(at+5.))*step(.6,h(at+.5))*town*smoothstep(-7.,-2.,e)*smoothstep(.1,-.7,e)*(1.-gone);
         return c+(h(gl_FragCoord.xy)-.5)/170.; // a little grain, or a dark sky shows its steps
       }
+      // The inside of a store: shelves full of boxes all round, and a ceiling painted like a summer sky with lamps on it.
+      vec3 store(vec3 q){float t=min(1./max(abs(q.x),1e-4),2.4/max(abs(q.z),1e-4));vec3 p=q*t;float a=abs(q.x)*t>.999?p.z:p.x+7.;
+        if(p.y<-1.02)return haze;
+        if(p.y<.46){vec2 g=vec2(a/.072,(p.y+1.02)/.074),id=floor(g),f=fract(g);float r=h(id+3.),tall=.45+.45*h(id+9.);vec3 item=.60+.40*cos(6.2832*(vec3(0.,.33,.67)+r));vec3 c=mix(vec3(.52,.32,.22),vec3(.70,.46,.32),f.y);
+          float round_=step(length(f-vec2(.5,.36)),.34),box_=step(abs(f.x-.5),.30+.14*h(id+5.))*step(f.y,tall);c=mix(c,item*(step(.42,f.y/tall)*step(f.y/tall,.6)>.5?1.18:1.),(r>.7?round_:box_)*step(.1,r));c=mix(c,vec3(.93,.72,.50),max(step(.92,f.y),step(.965,f.x)));return mix(c,haze,.56+.2*smoothstep(1.2,2.4,t)+.24*smoothstep(-.3,-.95,p.y));}
+        vec2 u=q.xz*.46/q.y;vec3 c=mix(mid,high,smoothstep(1.4,.1,length(u)));float w=n(u*2.1)*.6+n(u*4.7+4.)*.4;c=mix(c,vec3(1.),smoothstep(.55,.60,w));
+        vec2 k=abs(fract(u*1.6)-.5);c=mix(c,vec3(1.,.95,.84),step(.468,max(k.x,k.y)));c=mix(c,vec3(1.,.97,.80),smoothstep(.10,.075,length(k)));return mix(c,haze,smoothstep(.8,2.4,length(u))*.6);}
       void main(){vec3 q=normalize(d);float y=max(q.y,0.);
+        if(odd>3.5&&night<.5){gl_FragColor=sRGBTransferEOTF(vec4(mix(store(q),haze,veil),1.));
+          #include <colorspace_fragment>
+          return;}
         if(night>.5){gl_FragColor=sRGBTransferEOTF(vec4(dark(q),1.));
           #include <colorspace_fragment>
           return;}

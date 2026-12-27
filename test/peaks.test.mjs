@@ -98,3 +98,12 @@ test('no lift on a made-up mountain has a tower on a way down or a cabin through
       for(let a=0;a<L.long;a+=3){const q=L.at(a,0), d=Math.hypot(q[2]-s,q[0]-x);if(d<least){least=d;y=q[1];}}assert.ok(least>5||y-HANG-1.5>c.ground(o.s,o.x)+o.tall,`${m.id}: ${l.name} goes through ${o.text||o.kind}`);}
   }}
 });
+test('toys: every run and every hidden way is ridden top to bottom, tucked or not', () => { [land, c] = worlds.toys;
+  for (const [, title, , , , line] of land.trails) for (const gas of [0, 1]) { const r = follow(line, { gas }); assert.ok(r.done, `${title} was not finished`); assert.equal(r.falls, 0, title); assert.ok(r.slow > 3.5, `${title}: down to ${r.slow.toFixed(1)} m/s`); }
+  for (const l of land.links) { const r = follow([...l]); assert.ok(r.done && !r.falls, `the hidden way at ${l[0]}`); } });
+test('toys: there is something to look at close by, all the way down every run', () => { [land, c] = worlds.toys;
+  const things = c.sights.flatMap(o => o.line ? o.line.map(q => [q[0], q[1]]) : o.list ? o.list.map(q => [q.s, q.x]) : [[o.s, o.x]]);
+  for (const [, title, , , , line] of land.trails) for (const [s, x] of line) if (s > 230 && s < 3750) { const n = things.filter(q => Math.hypot(q[0] - s, q[1] - x) < 60).length; assert.ok(n >= 12, `${title} is bare at ${s | 0}: ${n} things within 60 m`); } });
+test('toys: ride into a small toy and it goes flying, and later it stands there again', async () => { [land, c] = worlds.toys; const { TOYS } = await import('../public/toyview.js');
+  const [s, x] = [1000, 20], g = TOYS.crowd[0]({ ...c, ground: () => 0, here: () => ({ y: 0 }) }, { line: [[s, x, 'duck', 2.1, 0, 1]] }), at = () => { const m = g.children[0]; return [m.instanceMatrix.array[12], m.instanceMatrix.array[13], m.instanceMatrix.array[14]]; };
+  let t = 0; for (; t < 2; t += 1 / 60) g.tick(t, { s: s - 20 + 8 * t, x }); let up = 0; for (; t < 5; t += 1 / 60) { g.tick(t, { s: s - 20 + 8 * t, x }); up = Math.max(up, at()[1]); } assert.ok(up > 2, 'it only rose ' + up); for (; t < 20; t += 1 / 60) g.tick(t, { s: s + 60, x }); assert.ok(Math.hypot(at()[2] - s, at()[0] - x) < .1); });
