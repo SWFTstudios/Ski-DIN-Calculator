@@ -232,10 +232,13 @@ const WOVEN = { hoodie: 'jersey', shell: 'ripstop', anorak: 'nylon', puffer: 'ny
 const wovenTop = look => look.under && look.cut === 'knit' ? 'jersey' : WOVEN[look.cut] || 'nylon'; // a tee is a knit with bare arms
 // The fabric's name in flow.js, which knows how it moves. Padding moves like padding whatever the outside is woven from.
 export const clothOf = (look, low) => low ? WOVEN_LEG[look.legs] || 'nylon' : look.cut === 'puffer' ? 'padded' : wovenTop(look);
+// The print on the chest and back of each piece, so a contest bib can go on and off without making the rider again.
+export const MARKS = new WeakMap();
 export function clothe(look, skin, region, air, within, cling, fall, tuck, draped, feel) {
   const bare = region === 'neck', m = draped ? new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: look.cut === 'puffer' ? .68 : look.cut === 'shell' || look.cut === 'anorak' ? .72 : .95, metalness: 0, side: THREE.DoubleSide }) : new THREE.MeshPhongMaterial({ color: bare ? skin : '#ffffff', vertexColors: true, specular: '#10141c', shininess: look.cut === 'puffer' || look.cut === 'anorak' ? 26 : 8 });
   if (bare) return m;
   const u = { jacket: { value: new THREE.Color(look.jacket) }, pants: { value: new THREE.Color(look.pants) }, second: { value: new THREE.Color(look.second || look.jacket) }, cut: { value: CUTS[look.cut] || 0 }, legs: { value: LEGS[look.legs] || 0 }, print: { value: PRINTS[look.print] || 0 }, mark: { value: printOf(look.mark) }, under: { value: look.under && !draped?.tee ? new THREE.Vector4(...new THREE.Color(look.under).toArray(), look.fleshed ? 2 : 1) : new THREE.Vector4(0, 0, 0, 0) }, tall: { value: look.H }, neck: { value: look.neck || 0 }, hem: { value: draped?.hem ?? fitOf(look.cut, look.legs).hem }, air, within, cling, fall, tuck, ...feel };
+  MARKS.set(m, u.mark);
   if (draped) { u.sewn = { value: draped.picture }; u.fold = draped.fold; u.over = { value: draped.over }; if (draped.rest) { u.limb = draped.rest.limb; u.first = { value: draped.rest.first }; m.defines = { ...m.defines, LIMBS: draped.rest.n }; } m.defines = { ...m.defines, DRAPED: draped.kind === 'top' ? '1.' : '-1.', FOLD: '.2' }; } else m.defines = { ...m.defines, FOLD: '1.' };
   // A photo of real clothes takes the place of the plain colour, under the weave and the stitching.
   const own = look.scan || {}, shot = draped && (draped.kind === 'low' ? print(own.low) : print(own.top) || print(own.back && own.back + '-back')); if (shot) { lay(draped.geo, draped.kind); m.defines.SHOT = draped.kind === 'top' ? '1' : '2'; Object.assign(u, { shotA: { value: shot }, shotB: { value: print(own.back) || print(own.top + '-back') || shot } }); }
@@ -303,7 +306,7 @@ if(DRAPED<0.&&within<.5){ vec4 far_=projectionMatrix*vec4(mvPosition.xyz*(1.+smo
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + (draped ? 'varying float vOpen;varying vec2 vSewn;varying vec3 vOut;uniform sampler2D sewn;uniform vec4 woven;vec4 sewn_,laid,worn_;vec2 ux_,uy_,wx_,wy_;\n' : '') + '#define DRAPED_ ' + !!draped + '\n' + CLOTH + (shot ? SHOT : ''))
       .replace('#include <color_fragment>', `#include <color_fragment>
 ${draped ? 'sewn_=texture2D(sewn,vSewn);float ink_=sewn_.a*2.-1.;lineAt=clamp(-ink_*1.15,0.,1.);tone=LEG(4.)&&vCloth<0.?.9:1.;' : 'float lift=drape();'}float edge=fwidth(vCloth)*.75+.0001;float over_=smoothstep(-edge,edge,vCloth);
-diffuseColor.rgb*=mix(over_<1.?lowOf():vec3(0.),over_>0.?topOf():vec3(0.),over_)${shot ? ';diffuseColor.rgb=shotOf(diffuseColor.rgb)' : ''};
+diffuseColor.rgb*=mix(over_<1.?lowOf():vec3(0.),over_>0.?topOf():vec3(0.),over_)${shot ? draped.kind === 'low' ? ';diffuseColor.rgb=shotOf(diffuseColor.rgb)' : ';diffuseColor.rgb=marked(shotOf(diffuseColor.rgb))' : ''};
 diffuseColor.rgb*=tone*mix(1.,.42,clamp(lineAt,0.,1.));
 ` + (draped ? `laid=lay(woven.x,woven.y,vRest*tall,vOut,ux_,uy_);worn_=lay(12.,.5,vRest*tall,vOut,wx_,wy_);diffuseColor.rgb*=laid.b*worn_.b*1.55;` : 'diffuseColor.rgb*=.93+.14*n3(vRest*420.);') + (draped ? `
 float trim_=smoothstep(.12,.3,ink_);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.047,.052),trim_);

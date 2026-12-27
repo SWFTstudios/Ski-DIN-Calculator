@@ -1,6 +1,8 @@
 /* Contests: slopestyle, halfpipe and races against computer riders. They really ride the course, on the same snow, with the same legs and the
    same judges as you. No DOM and no graphics in here: contestui.js shows it, world.js draws the riders, and tests ride whole events.
    Slopestyle and halfpipe: two runs each, everyone on the course at once a few seconds apart, and your best run counts.
+   Big air: one big jump, three tries, and your two best different tricks are added up, the way it is judged at the Olympics.
+   Best trick: one jump, four tries, and only your single best trick counts.
    Race: side by side out of the gate, first over the line. Nobody is slowed down or sped up to keep it close, and you ride through each other. */
 import {advance,loadPad,pilot,pop,release,spawn} from './freeride.js';
 import {SKILLS,around} from './crowd.js';
@@ -11,6 +13,13 @@ export const EVENTS=[
   {id:'bttrslopestyle',kind:'slopestyle',run:'bttrslopestyle',title:'Buttermilk Slopestyle',about:'Three rail sections, then three big jumps',from:4,to:564,par:1700},
   {id:'steezslope',kind:'slopestyle',run:'laps',title:'Steez Mountain Slopestyle',about:'Small and medium jumps, good for a first contest',from:4,to:1004,par:1700},
   {id:'rukaslope',kind:'slopestyle',run:'rukapark',title:'Ruka Night Slopestyle',about:'Three jump lines and rails under the floodlights',from:4,to:618,par:1800},
+  // One jump. `jump` is where its ramp begins, `par` is what a trick worth 50 points adds up to.
+  {id:'dreamair',kind:'bigair',run:'dreammaker',title:'Bear Booter Big Air',about:'Breckenridge, a 20 m jump',jump:862,from:752,to:962,par:620},
+  {id:'freewayair',kind:'bigair',run:'freeway',title:'Freeway Big Air',about:'Breckenridge, a 26 m jump',jump:343,from:225,to:450,par:620},
+  {id:'bttrair',kind:'bigair',run:'bttrbigair',title:'Buttermilk Big Air',about:'The biggest jump of all, more than two seconds in the air',jump:122,from:4,to:236,par:900},
+  {id:'steezbest',kind:'trick',run:'laps',title:'Steez Mountain Best Trick',about:'The last big jump, 18 m long',jump:812,from:690,to:912,par:620},
+  {id:'rukabest',kind:'trick',run:'rukapark',title:'Ruka Night Best Trick',about:'The last jump under the floodlights',jump:476,from:360,to:572,par:620},
+  {id:'bttrbest',kind:'trick',run:'bttrslopestyle',title:'Buttermilk Best Trick',about:'The last jump of the slopestyle course',jump:412,from:300,to:524,par:700},
   {id:'bttrpipe',kind:'pipe',run:'bttrsuperpipe',title:'Buttermilk Superpipe',about:'22 ft walls, 173 m long',from:4,to:316,par:1600},
   {id:'steezpipe',kind:'pipe',run:'superpipe',title:'Steez Superpipe',about:'22 ft walls, room for one more hit',from:4,to:330,par:2200},
   {id:'superstar',kind:'race',run:'superstar',title:'Superstar Sprint',about:'Steep and fast, 361 m down',from:4,to:940},
@@ -36,7 +45,11 @@ export function route(event,course){
       return least<130?best:was;
     }};
 }
-export const KINDS={slopestyle:'Slopestyle',pipe:'Halfpipe',race:'Race'};
+export const KINDS={slopestyle:'Slopestyle',bigair:'Big air',trick:'Best trick',pipe:'Halfpipe',race:'Race'};
+// How many times you go, and what counts. One jump at a time is called a try.
+const TRIES={race:1,bigair:3,trick:4}, single=e=>e.kind==='bigair'||e.kind==='trick';
+export const runsOf=e=>TRIES[e.kind]||RUNS_EACH, turnName=e=>single(e)?'try':'run';
+export const jumpOf=(e,course)=>e.jump?course.features.filter(f=>f.kind==='jump'&&Math.abs(f.s-e.jump)<3).sort((a,b)=>(b.table||0)-(a.table||0))[0]||null:null;
 /* Every event there is on these mountains. A made-up mountain can bring its own races: `events` in its run is a list of {id, title, about, trail},
    where `trail` is the title of one of its trails. */
 export const eventsIn=runs=>[...EVENTS.filter(e=>runs[e.run]),...Object.entries(runs).flatMap(([run,r])=>(r.events||[]).filter(e=>(e.kind||'race')==='race'&&e.id&&e.trail).map(e=>({kind:'race',about:'',...e,run,from:0,to:0})))];
@@ -46,8 +59,50 @@ export const RUNS_EACH=2, RIVALS=5;
 
 /* Who you are up against: riders you also meet on the hill, by their place in the list of computer riders (BOTS in hub.js, then CAST in crowd.js).
    Names are looked up there, so a list with other people in it still works. `pace` is metres a second, `skill` 0 to 1. */
-const FIELD={slopestyle:['Juno','Cade','Moss','Pip','Dez'],pipe:['Juno','Dez','Moss','Cade','Pip'],race:['Rook','Wren','Dez','Bram','Mika']};
-export const field=(kind,bots)=>FIELD[kind].map(n=>bots.findIndex(b=>b.name===n)).filter(i=>i>=0);
+const FIELD={slopestyle:['Juno','Cade','Moss','Pip','Dez'],bigair:['Dez','Juno','Cade','Fern','Moss'],trick:['Cade','Moss','Juno','Tuck','Pip'],pipe:['Juno','Dez','Moss','Cade','Pip'],race:['Rook','Wren','Dez','Bram','Mika']};
+/* Everybody has a way of riding, and you can tell who it is from the trick. `spin` and `flip` make more or less of either, `grabs` are the ones
+   they love (pad directions, 0 to 7), `wild` is how often they hold on too long, and `at` is what they are best at. `bib` is their number. */
+export const STYLES={
+  Juno:{bib:7,say:'Smooth spins, long grabs',spin:1.05,flip:.6,grabs:[2,7,4],wild:.5,at:{slopestyle:9,bigair:8,trick:7,pipe:9,race:5}},
+  Cade:{bib:23,say:'Grabs every single jump',spin:.95,flip:.3,grabs:[2,6],wild:.8,at:{slopestyle:8,bigair:7,trick:9,pipe:6,race:3}},
+  Moss:{bib:41,say:'Floats it, never in a hurry',spin:.6,flip:.5,grabs:[6,3],wild:.3,at:{slopestyle:7,bigair:5,trick:8,pipe:7,race:4}},
+  Pip:{bib:12,say:'Small, neat and hardly ever falls',spin:.75,flip:0,grabs:[2],wild:.1,at:{slopestyle:6,bigair:3,trick:5,pipe:5,race:2}},
+  Dez:{bib:88,say:'All or nothing',spin:1.3,flip:1.6,grabs:[1,3],wild:2.6,at:{slopestyle:5,bigair:9,trick:6,pipe:8,race:7}},
+  Tuck:{bib:5,say:'Late and lazy, on purpose',spin:.7,flip:.2,grabs:[3,6],wild:.9,at:{slopestyle:4,bigair:4,trick:6,pipe:4,race:4}},
+  Fern:{bib:64,say:'Flips first, asks later',spin:.7,flip:2.4,grabs:[6,2],wild:1.3,at:{slopestyle:5,bigair:6,trick:5,pipe:5,race:5}},
+  Rook:{bib:1,say:'Tucks everything',at:{race:9,slopestyle:2,bigair:3,trick:2,pipe:2}}, Wren:{bib:16,say:'Long clean carves',at:{race:8}}, Bram:{bib:30,say:'Heavy and hard to stop',at:{race:6}}, Mika:{bib:52,say:'Never brakes, never hurries',at:{race:5}}
+};
+export const styleOf=b=>STYLES[b?.name]||null;
+export const nameOf=b=>b.guest?b.name+'’s rider':b.name;
+/* The five for an event, best first. Now and then a friend's rider is one of them: a computer rider with that friend's own way of riding
+   (`guest`, and `contestant()` gives how good they are and what they do). `names` picks the five yourself. */
+export function field(kind,bots,{names=FIELD[kind],guests=0,rnd=Math.random}={}){
+  const at=n=>styleOf(bots[n])?.at?.[kind]??5, list=names.map(n=>typeof n==='number'?n:bots.findIndex(b=>b.name===n&&!b.guest)).filter(i=>i>=0&&bots[i]&&!bots[i].vacant).sort((a,b)=>at(b)-at(a));
+  if(guests){const free=bots.map((b,i)=>i).filter(i=>bots[i].guest&&!bots[i].vacant&&bots[i].contestant);for(let n=0;n<guests&&free.length;n++)if(rnd()<.45)list[list.length-1-n*2]=free.splice(Math.floor(rnd()*free.length),1)[0];}
+  return list;
+}
+
+/* ---------- a series ----------
+   Several contests against the same five people, with points for every place. Most points at the end wins it. */
+export const POINTS=[100,80,60,50,45,40];
+export const SERIES=[
+  {id:'air',title:'Big Air Series',about:'Three jumps, each bigger than the last',events:['dreamair','freewayair','bttrair'],names:FIELD.bigair},
+  {id:'best',title:'Best Trick Series',about:'Three jumps, one great trick on each',events:['steezbest','rukabest','bttrbest'],names:FIELD.trick},
+  {id:'slope',title:'Slopestyle Series',about:'Steez Mountain, Ruka and Buttermilk',events:['steezslope','rukaslope','bttrslopestyle'],names:FIELD.slopestyle},
+  {id:'races',title:'Race Series',about:'Two sprints and the long way to town',events:['superstar','rukafis','payday'],names:FIELD.race},
+  {id:'cup',title:'STEEZ! Cup',about:'One of everything. Who is the best all-round rider?',events:['rukaslope','steezpipe','superstar','steezbest','freewayair'],names:['Juno','Cade','Moss','Dez','Rook']}
+];
+export const seriesOf=id=>SERIES.find(s=>s.id===id)||null;
+export const newSeries=(id,level)=>({id,level,at:0,results:[]});
+// Is this saved one something we can go on with?
+export const goodSeries=(o,has=()=>true)=>{const s=seriesOf(o?.id);return !!(s&&LEVELS[o.level]&&Array.isArray(o.results)&&Number.isInteger(o.at)&&o.at>=0&&o.at<=s.events.length&&o.results.length===o.at&&o.results.every(r=>Array.isArray(r)&&r.every(n=>typeof n==='string'))&&s.events.every(has));};
+// `table` is a finished contest's. A place is kept as a name, '' for you.
+export function addResult(o,table){const s=seriesOf(o.id);if(!s||o.at>=s.events.length)return o;return {...o,at:o.at+1,results:[...o.results,table.map(t=>t.you?'':t.name)]};}
+export function seriesTable(o){
+  const all=new Map();o.results.forEach((r,n)=>r.forEach((name,i)=>{const t=all.get(name)||{name:name||'You',you:!name,points:0,places:[]};t.points+=POINTS[i]||0;t.places[n]=i+1;all.set(name,t);}));
+  const firsts=t=>t.places.filter(p=>p===1).length;
+  return [...all.values()].sort((a,b)=>b.points-a.points||firsts(b)-firsts(a)||a.places.at(-1)-b.places.at(-1));
+}
 const ABLE={easy:[.06,.3],medium:[.36,.62],hard:[.7,1]}, PACE={easy:[11,14.5],medium:[15.5,19.5],hard:[21,30.5]};
 const between=([a,b],k)=>a+(b-a)*k;
 // The best rider of a level comes first in its list.
@@ -57,6 +112,8 @@ export const talent=(level,place,of=RIVALS)=>({skill:between(ABLE[level]||ABLE.e
    They watch a rider and write down every trick that is ridden away. A run is worth its tricks, less for one they have already seen, a little
    more for height and a clean landing, and a fall costs a good part of all of it. */
 const REPEAT=[1,.55,.3,.15], FALL=.68;
+// What makes a trick a different one: which way it turns and how far, whatever the grab.
+export const trickKey=name=>name.replace(/\b(Perfect pop|Good pop)\b ?/g,'').split(' · ')[0].trim();
 export function judge(){
   let was=null, falls=0, tricks=[], seen={}, high=0;
   return {
@@ -72,6 +129,10 @@ export function judge(){
       high=0;tricks.push(t);return t;
     },
     score:par=>grade(tricks.reduce((n,t)=>n+t.worth,0),falls,par),
+    get top(){return tricks.reduce((a,t)=>!a||t.worth>a.worth?t:a,null);},
+    // One jump: the trick alone. Landing on your back still gets you a little for trying.
+    single(par){const t=this.top;return falls?Math.min(24,Math.round(80*Math.max(high,1.2))/10):t?grade(t.worth,0,par):0;},
+    one(){const t=this.top;return falls?'You fell, so the judges give little more than the try.':t?`${t.name}.${t.rough?' A cleaner landing would score higher.':''}`:'Nothing for the judges there. Try a spin or a grab.';},
     // What the judges say, in one line.
     words(){
       const best=tricks.reduce((a,t)=>!a||t.worth>a.worth?t:a,null), out=[];
@@ -90,15 +151,15 @@ export const grade=(worth,falls,par)=>Math.round(1000*(1-2**(-Math.max(0,worth)/
 const spins=[0,1,2,3,4], GRABS=[2,6,3,4,7,1];
 // A trick for this much air, by how good they are: half turns, a grab, sometimes a flip. The bold ones now and then ask for more than fits.
 export function chooseTrick(b,air,rnd=Math.random){
-  const k=b.able, most=Math.max(0,Math.min(6,Math.floor((air-.35)*(1+k*2.6)))), n=clamp(Math.round(most*(.55+.45*rnd())*(.35+.65*k)),0,most);
-  const fresh=GRABS.filter(g=>!b.used?.includes(g)), bag=fresh.length?fresh:GRABS, side=b.lead||=rnd()<.5?1:-1;
-  const flip=k>.55&&air>1.35&&rnd()<(k-.5)*.6?-1:0, grab=air>.75&&rnd()<.35+k*.65?bag[Math.floor(rnd()*Math.min(bag.length,1+Math.round(k*5)))]:undefined;
+  const k=b.able, own=styleOf(b)||{}, bold=b.bold||1, most=Math.max(0,Math.min(6,Math.floor((air-.35)*(1+k*2.6)*bold))), n=clamp(Math.round(most*(.55+.45*rnd())*(.35+.65*k)*(own.spin??1)),0,most);
+  const loved=own.grabs||[], all=[...loved,...GRABS.filter(g=>!loved.includes(g))], fresh=all.filter(g=>!b.used?.includes(g)), bag=fresh.length?fresh:all, side=b.lead||=rnd()<.5?1:-1;
+  const flip=k>.55&&air>1.35&&rnd()<(k-.5)*.6*(own.flip??1)?-1:0, grab=air>.75&&rnd()<.35+k*.65?bag[Math.floor(rnd()*Math.min(bag.length,Math.max(loved.length,1+Math.round(k*3))))]:undefined;
   if(grab!==undefined)(b.used||=[]).push(grab);
-  return {half:flip?Math.min(n,3):Math.min(n,5),side:rnd()<k*.35?-side:side,grab,flip,late:n>1&&rnd()<.12};
+  return {half:flip?Math.min(n,3):Math.min(n,5),side:rnd()<k*.35&&!b.bold?-side:side,grab,flip,late:n>1&&k>.3&&rnd()<.12*(own.wild??1)};
 }
 function fly(p,b,course,racing){
   if(p.airTime<.05){p.move=p.gas=0;return;} // a moment, until it is clear how long this one lasts
-  if(!b.air_){b.air_=true;b.trick=racing||p.approach||p.fromRail?null:chooseTrick(b,p.left);}
+  if(!b.air_){b.air_=true;b.trick=racing||p.approach||p.fromRail?null:b.enters?b.enters.trick(p.left,Math.random):chooseTrick(b,p.left);}
   const t=b.trick;p.move=p.gas=0;if(!t)return;
   // A spin held too long is a mistake the snow judges, as it does yours.
   p.level=t.late?'advanced':'beginner';
@@ -116,6 +177,12 @@ const ground={
       b.goal=row.length?row[0].kind==='jump'&&Math.random()<b.able*1.4?row[0]:row[Math.floor(Math.random()*row.length)]:null;b.swing=Math.random()*6;
     }
     b.bag=[null];pilot(p,course,b,dt,people);
+  },
+  // Straight at the one jump, as fast as the run-in gives, then away down the middle.
+  jump(p,b,course,dt,people){
+    const f=b.jump;b.bag=[null];if(!f||p.s>f.s+f.lip){b.goal=null;p.going=true;p.move=clamp((b.lane*.5-p.x)*.06-p.turn*.5,-.5,.5);p.gas=0;if(p.held)release(p);return;}
+    b.goal=f;pilot(p,course,b,dt,people);if(f.s-p.s>4&&p.v<b.pace)p.gas=p.v<8?1:.8;
+    if((b.stood=p.v<.8&&b.went>1?b.stood+dt:0)>1.5){b.stood=0;p.turn=p.heading=p.yaw=0;p.v=4;} // stuck sideways on the flat: point it downhill again
   },
   pipe(p,b,course,dt,people){
     b.goal=null;b.bag=[null];
@@ -157,16 +224,17 @@ export function drive(b,event,course,dt,people=[]){
     b.air_=false;p.level='beginner';
     if(p.rail)pilot(p,course,b,dt,people);
     else if(course.open)openRace(p,b,course,dt);
-    else ground[event.kind](p,b,course,dt,people);
+    else ground[event.jump?'jump':event.kind](p,b,course,dt,people);
   }
   advance(p,course,dt,b.sport==='board',!!b.poles);b.went=b.way.at(p,b.went);
 }
 // Put a rival in the gate, `x` metres from the middle of it.
 export function enter(b,event,course,x,level,place,way=route(event,course)){
-  const {skill,pace}=talent(level,place), at=way.gate(x), p=spawn(course,at.s,at.x);
+  const own=b.guest&&b.contestant?.(), {skill,pace}=own?{skill:own.able,pace:own.pace}:talent(level,place), at=way.gate(x), p=spawn(course,at.s,at.x);
   Object.assign(p,{base:at.base,keeps:true,quickKit:true,level:'beginner',goofy:!!b.goofy,board:b.sport==='board',kg:(b.kg||74)+10,tall:((b.cm||175)/175)**2});course.at?.(p);p.y=course.height(p.s,p.x);p.grade=course.pitch(p.s);
-  return Object.assign(b,{p,way,went:0,able:skill,pace:event.kind==='race'?pace:13+skill*1.5,lane:x,want:0,goal:null,trick:null,bag:[null],used:[],air_:false,swing:Math.random()*6,
-    racing:event.kind==='race'?{...SKILLS.racer,pace,rest:[1e9,1e9],steep:9}:null,side:x<0?-1:1,resting:0,stood:0,over:0,onto:way.trail||null,plan:null,shuffle:0,restIn:1e9,into:0,line:0});
+  // `racing` stays set for the whole event: it also tells world.js that this rider is taken.
+  return Object.assign(b,{p,way,went:0,able:skill,enters:own||null,jump:jumpOf(event,course),bold:single(event)?1.25:0,pace:event.kind==='race'?pace:event.jump?40:13+skill*1.5,lane:x,want:0,goal:null,trick:null,bag:[null],used:[],air_:false,swing:Math.random()*6,
+    racing:event.kind==='race'?{...SKILLS.racer,pace,rest:[1e9,1e9],steep:9}:{...SKILLS.park,pace,rest:[1e9,1e9]},side:x<0?-1:1,resting:0,stood:0,over:0,onto:way.trail||null,plan:null,shuffle:0,restIn:1e9,into:0,line:0});
 }
 
 /* ---------- a whole event ----------
@@ -175,24 +243,28 @@ export function enter(b,event,course,x,level,place,way=route(event,course)){
    nobody else is in it, and `hold` keeps the clock at 0 until they all go. */
 export const COUNT=3.6;
 const HEAD=[4,8,12,-8,-4], TURN=1/60; // seconds before or after you that each place drops in: the best ones ride last, as in a final
-export function makeMatch({event,level='easy',bots=[],course,me,alone=false,x=null,rnd=Math.random}){
+export function makeMatch({event,level='easy',bots=[],course,me,alone=false,x=null,who=null,rnd=Math.random}){
   const way=route(event,course);if(!way)return null;
-  const race=event.kind==='race', runs=race||alone?1:RUNS_EACH, room=Math.min(1,(way.half-1.2)/4.4);
-  const order=alone?[]:field(event.kind,bots).slice(0,RIVALS).map((i,n)=>[i,n+rnd()*1.3]).sort((a,b)=>a[1]-b[1]).map(a=>a[0]); // mostly the same people in front, never quite the same order
-  const rivals=order.map((i,place)=>({i,b:bots[i],name:bots[i].name,place,runs:[],over:true,wait:0,time:0,judge:null}));
+  const race=event.kind==='race', one=single(event), runs=alone?1:runsOf(event), room=Math.min(1,(way.half-1.2)/4.4);
+  const order=alone?[]:(who||field(event.kind,bots)).slice(0,RIVALS).map((i,n)=>[i,n+rnd()*1.3]).sort((a,b)=>a[1]-b[1]).map(a=>a[0]); // mostly the same people in front, never quite the same order
+  const rivals=order.map((i,place)=>({i,b:bots[i],name:nameOf(bots[i]),place,lead:rnd()<.5?1:-1,runs:[],over:true,wait:0,time:0,judge:null}));
   const mine={you:true,name:'You',runs:[],over:true,time:0,judge:null,went:0,lane:0};
-  let t=0, run=0, since=0, news=[];
+  let t=0, run=0, since=0, news=[], roars=[];
+  const watch=(r,p)=>{const was=r.judge.falls, got=r.judge.watch(p);if(got)roars.push({p,worth:got.worth});else if(r.judge.falls>was)roars.push({p,worth:0,fell:true});};
   const close=(r,p,went)=>{ // over the line, to a hundredth of a second
     r.over=true;r.time=Math.max(0,r.time-Math.max(0,went-way.long)/Math.max(3,p.v));
-    const done={time:r.time,falls:r.judge.falls,...race?{}:{score:r.judge.score(event.par),words:r.judge.words(),tricks:r.judge.tricks.length}};r.runs.push(done);news.push({who:r,...done});
+    const done={time:r.time,falls:r.judge.falls,...race?{}:one?{score:r.judge.single(event.par),trick:r.judge.falls?'':r.judge.top?.name||'',words:r.judge.one(),tricks:r.judge.tricks.length}:{score:r.judge.score(event.par),words:r.judge.words(),tricks:r.judge.tricks.length}};r.runs.push(done);news.push({who:r,...done});
   };
   // A trick still in the air at the line counts once it is landed.
   const crossed=(p,went)=>went>=way.long&&(race||p.surface!=='air'||went>way.long+45);
-  const best=r=>race?r.runs[0]?.time??null:r.runs.length?Math.max(...r.runs.map(o=>o.score)):null;
+  // Big air adds up the two best tricks that are not the same one twice.
+  const pair=r=>{const a=r.runs.map((o,n)=>({n,v:o.score,k:o.trick&&trickKey(o.trick)})).sort((x,y)=>y.v-x.v), two=a[0]&&a.slice(1).find(o=>!o.k||o.k!==a[0].k);return a.length?[a[0],...two?[two]:[]]:[];};
+  const counts=r=>event.kind==='bigair'?pair(r).map(o=>o.n):r.runs.map((o,n)=>n).filter(n=>r.runs[n].score===best(r)).slice(0,1);
+  const best=r=>race?r.runs[0]?.time??null:!r.runs.length?null:event.kind==='bigair'?Math.round(pair(r).reduce((n,o)=>n+o.v,0)*10)/10:Math.max(...r.runs.map(o=>o.score));
   function ride(r,dt){
     if(t<r.wait)return;
     const d=r.over?dt:Math.min(dt,t-r.wait);drive(r.b,event,course,dt);
-    if(r.over)return;r.judge.watch(r.b.p);r.time+=d;
+    if(r.over)return;watch(r,r.b.p);r.time+=d;
     if(crossed(r.b.p,r.b.went))close(r,r.b.p,r.b.went);
     else if(r.time>420){r.over=true;r.runs.push(race?{time:null,falls:r.judge.falls}:{score:0,time:null,falls:r.judge.falls,words:''});}
   }
@@ -202,14 +274,14 @@ export function makeMatch({event,level='easy',bots=[],course,me,alone=false,x=nu
     get over(){return mine.over&&run>0;}, get settled(){return api.over&&rivals.every(r=>r.over);},
     // The next run: everyone back to the top. Where you stand is `gate`.
     line(){
-      if(run>=runs)return null;run++;since=0;news=[];
+      if(run>=runs)return null;run++;since=0;news=[];roars=[];
       const n=rivals.length+1, spots=Array.from({length:n},(_,i)=>(i-(n-1)/2)*1.75*room);
       let slot=0;
       if(race&&!alone){const at=Math.floor(n/2)-(rnd()<.5?1:0);mine.lane=spots.splice(at,1)[0];}else mine.lane=x??0;
       for(const r of rivals){
         r.wait=race?.05+rnd()*.3*(1-r.place/9):HEAD[r.place]+rnd()*.8;
         const lane=race?spots[slot++]:(r.place%2?-1:1)*(1.9+1.7*(r.place>>1))*Math.min(1,(way.half-1)/5);
-        enter(r.b,event,course,lane,level,r.place,way);r.over=false;r.time=0;r.judge=judge();
+        enter(r.b,event,course,lane,level,r.place,way);if(one)r.b.lead=r.lead*=-1;r.over=false;r.time=0;r.judge=judge();
       }
       mine.over=false;mine.time=0;mine.went=0;mine.judge=judge();
       t=alone?0:-COUNT;
@@ -222,7 +294,7 @@ export function makeMatch({event,level='easy',bots=[],course,me,alone=false,x=nu
       if(!run)return;t+=dt;
       for(const r of rivals)ride(r,dt);
       if(t>0&&!mine.over){
-        mine.time+=Math.min(dt,t);mine.went=way.at(p,mine.went);mine.judge.watch(p);
+        mine.time+=Math.min(dt,t);mine.went=way.at(p,mine.went);watch(mine,p);
         if(p.done||crossed(p,mine.went)){close(mine,p,Math.max(mine.went,way.long));p.done=true;}
       }else if(mine.over)since+=dt;
     },
@@ -234,9 +306,11 @@ export function makeMatch({event,level='easy',bots=[],course,me,alone=false,x=nu
     get since(){return since;},
     // What just happened, once: riders over the line since you last asked.
     news(){const n=news;news=[];return n;},
+    // The same for tricks landed and falls, for the crowd: {p, worth, fell}.
+    roars(){const n=roars;roars=[];return n;},
     /* Everyone, best first: {name, you, best, now, out}. `best` is the time or the best score so far, `out` is still riding. */
     table(){
-      const all=[mine,...rivals].map(r=>({r,name:r.name,you:!!r.you,best:best(r),runs:r.runs,out:!r.over,went:r.you?mine.went:r.b.went||0}));
+      const all=[mine,...rivals].map(r=>({r,name:r.name,you:!!r.you,i:r.i,best:best(r),counts:race?[]:counts(r),runs:r.runs,out:!r.over,went:r.you?mine.went:r.b.went||0}));
       return all.sort((a,b)=>race?(a.best===null?1e6-a.went:a.best)-(b.best===null?1e6-b.went:b.best):(b.best??-1)-(a.best??-1));
     },
     // Where you are in it right now. In a race `gap` is metres to `to`: the rider ahead, or the one behind while you lead.

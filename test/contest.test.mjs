@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {EVENTS,KINDS,LEVELS,RIVALS,clock,drive,enter,eventsIn,field,grade,judge,keepBest,makeMatch,nth,route,talent} from '../public/contest.js';
+import {chooseTrick,EVENTS,KINDS,LEVELS,RIVALS,POINTS,SERIES,STYLES,addResult,goodSeries,jumpOf,newSeries,runsOf,seriesTable,trickKey,clock,drive,enter,eventsIn,field,grade,judge,keepBest,makeMatch,nth,route,talent} from '../public/contest.js';
 import {RUNS,loadRun,makeCourse} from '../public/course.js';
 import {CAST} from '../public/crowd.js';
+import {layout,makeHeat,roar} from '../public/arena.js';
+import {bibId,readBib,tidyName} from '../public/bib.js';
 const people=()=>[['Pip','ski'],['Moss','board'],['Juno','ski'],['Tuck','board']].map(([name,sport])=>({name,sport,cm:172,kg:70,poles:sport==='ski'})).concat(CAST.map(b=>({...b,poles:b.sport!=='board'})));
 const courseOf=async e=>{await loadRun(e.run);return makeCourse(RUNS[e.run]);};
 // A whole contest, with you ridden by the same legs at a level of your own. Slow riders may take four minutes at most.
@@ -15,7 +17,7 @@ async function ride(id,level,mine='medium',o={}){
 const byId=(ids,f)=>Promise.all(ids.map(f));
 
 test('Every event is on a run that exists, ends at its finish line, and finds its rivals',async()=>{
-  for(const e of EVENTS){const c=await courseOf(e);assert.ok(KINDS[e.kind]);if(!e.trail)assert.equal(e.to,c.finish,e.id);assert.ok(route(e,c).long>200);if(e.kind==='pipe')assert.ok(c.pipes.length);assert.equal(field(e.kind,people()).length,RIVALS);}
+  for(const e of EVENTS){const c=await courseOf(e);assert.ok(KINDS[e.kind]);if(e.jump){const f=jumpOf(e,c);assert.ok(f,e.id);assert.ok(f.s-e.from>90&&e.to>f.s+f.end+10&&e.to<=c.finish,e.id+' has room before and after the jump');}else if(!e.trail)assert.equal(e.to,c.finish,e.id);assert.ok(route(e,c).long>(e.jump?180:200));if(e.kind==='pipe')assert.ok(c.pipes.length);assert.equal(field(e.kind,people()).length,RIVALS);}
   assert.equal(new Set(EVENTS.map(e=>e.id)).size,EVENTS.length);
 });
 test('The riders in the game carry the names the contests look for',()=>{
@@ -24,7 +26,7 @@ test('The riders in the game carry the names the contests look for',()=>{
   for(const n of ['Pip','Moss','Juno'])assert.ok(hub.includes(`B('${n}'`));
 });
 test('A judged contest is two runs, and the best one counts',async()=>{
-  await byId(EVENTS.filter(e=>e.kind!=='race').map(e=>e.id),async id=>{
+  await byId(EVENTS.filter(e=>e.kind==='slopestyle'||e.kind==='pipe').map(e=>e.id),async id=>{
     const m=await ride(id,'easy'), t=m.table();assert.equal(t.length,RIVALS+1);
     for(const o of t){assert.equal(o.runs.length,2);assert.equal(o.best,Math.max(...o.runs.map(r=>r.score)));assert.ok(o.best>5&&o.best<100,id+' '+o.name+' '+o.best);}
     for(let i=1;i<t.length;i++)assert.ok(t[i-1].best>=t[i].best);assert.ok(m.last&&m.settled);assert.equal(m.line(),null);
@@ -68,11 +70,57 @@ test('Your best is kept, and a win at each level',()=>{
 });
 test('Made-up mountains can bring races of their own, along one trail',async()=>{
   const runs={laps:RUNS.laps,big:{events:[{id:'peak',title:'Peak race',trail:'Ridge'},{id:'x',kind:'pipe',trail:'Ridge'},{title:'no id'}]}}, list=eventsIn(runs);
-  assert.deepEqual(list.map(e=>e.id),['steezslope','peak']);assert.equal(list[1].run,'big');
+  assert.deepEqual(list.map(e=>e.id),['steezslope','steezbest','peak']);assert.equal(list[2].run,'big');
   await loadRun('copproam');const course=makeCourse(RUNS.copproam);
   assert.equal(route({trail:'Nowhere'},course),null);
 });
 test('Names and numbers read well',()=>{
   assert.deepEqual([1,2,3,4,11,21].map(nth),['1st','2nd','3rd','4th','11th','21st']);assert.equal(clock(62.856),'1:02.86');assert.equal(clock(9.5),'9.50 s');assert.equal(clock(null),'Did not finish');
   assert.ok(talent('hard',4).skill>talent('medium',0).skill&&talent('medium',4).pace>talent('easy',0).pace);assert.deepEqual(Object.keys(LEVELS),['easy','medium','hard']);
+});
+
+test('Big air adds up the two best different tricks, best trick takes the best one',async()=>{
+  await byId(EVENTS.filter(e=>e.jump).map(e=>e.id),async id=>{
+    const m=await ride(id,'medium'), t=m.table(), air=m.event.kind==='bigair';assert.equal(t.length,RIVALS+1);
+    for(const o of t){
+      assert.equal(o.runs.length,runsOf(m.event));assert.ok(o.runs.every(r=>r.time!==null&&r.score<=100),id+' '+o.name+' gets down every time');
+      const used=o.counts.map(n=>o.runs[n]);assert.equal(o.best,Math.round(used.reduce((n,r)=>n+r.score,0)*10)/10);assert.ok(used.length<=(air?2:1));
+      if(used.length===2&&used.every(r=>r.trick))assert.notEqual(trickKey(used[0].trick),trickKey(used[1].trick));
+      if(!air)assert.equal(o.best,Math.max(...o.runs.map(r=>r.score)));
+    }
+    assert.ok(t[0].best>(air?60:35),id+' '+t[0].best);
+  });
+  assert.equal(trickKey('Perfect pop Left 360° · Mute'),'Left 360°');assert.notEqual(trickKey('Left 360°'),trickKey('Right 360°'));
+});
+test('Everybody has their own way of riding',()=>{
+  const go=(name,n=400)=>{const all=[];for(let i=0;i<n;i++)all.push(chooseTrick({name,able:.9},1.8));const mean=f=>all.reduce((a,t)=>a+f(t),0)/n;return {half:mean(t=>t.half),flip:mean(t=>t.flip?1:0),late:mean(t=>t.late?1:0)};};
+  const dez=go('Dez'), moss=go('Moss'), fern=go('Fern'), pip=go('Pip');
+  assert.ok(dez.half>moss.half+.5&&fern.flip>moss.flip*2&&dez.late>pip.late*3&&pip.flip===0);
+  assert.equal(new Set(Object.values(STYLES).map(s=>s.bib)).size,Object.keys(STYLES).length);
+});
+test('A friend’s rider can turn up, rides their own tricks, and never in a series',async()=>{
+  const all=people(), own={name:'Ana',sport:'ski',guest:'g1',contestant:()=>({able:.5,pace:16,trick:()=>({half:1,side:1,grab:2,flip:0,late:false})})};all.push(own,{name:'',guest:'x',vacant:true,contestant(){throw Error('nobody here');}});
+  const who=field('trick',all,{guests:2,rnd:()=>0});assert.ok(who.includes(all.length-2)&&!who.includes(all.length-1)&&who.length===RIVALS);
+  assert.ok(!field('trick',all,{names:SERIES[1].names}).some(i=>all[i].guest));
+  const event=EVENTS.find(e=>e.id==='steezbest'), m=makeMatch({event,level:'easy',bots:all,course:await courseOf(event),me:{},who});m.line();const r=m.rivals.find(r=>r.b===own);assert.equal(r.name,'Ana’s rider');assert.equal(own.able,.5);
+  m.step(1/60,{s:event.from,x:0,v:0,surface:'snow',stats:{falls:0},points:0});
+});
+test('A series gives points for every place, against the same people, and picks up where it stopped',()=>{
+  const ids=new Set(EVENTS.map(e=>e.id));for(const s of SERIES){assert.ok(s.events.every(e=>ids.has(e)),s.id);assert.equal(s.names.length,RIVALS);assert.equal(field('race',people(),{names:s.names}).length,RIVALS);}
+  const table=names=>names.map(n=>n==='You'?{you:true,name:n}:{name:n});let o=newSeries('air','medium');
+  o=addResult(o,table(['Dez','You','Juno','Cade','Fern','Moss']));o=JSON.parse(JSON.stringify(o));assert.ok(goodSeries(o));assert.equal(seriesTable(o)[1].name,'You');
+  o=addResult(o,table(['You','Dez','Juno','Cade','Fern','Moss']));assert.equal(seriesTable(o)[0].points,POINTS[0]+POINTS[1]);assert.ok(seriesTable(o)[0].you,'level on points: the last contest decides');
+  o=addResult(o,table(['You','Juno','Dez','Cade','Fern','Moss']));assert.equal(o.at,3);assert.equal(seriesTable(o)[0].points,280);assert.equal(addResult(o,table(['You'])),o);
+  for(const bad of [null,{},{id:'air',level:'x',at:0,results:[]},{id:'air',level:'easy',at:2,results:[]},{id:'air',level:'easy',at:1,results:[[{}]]}])assert.ok(!goodSeries(bad));assert.ok(!goodSeries(newSeries('air','easy'),()=>false));
+});
+test('The crowd and the fences keep off the run',async()=>{
+  await byId(EVENTS.map(e=>e.id),async id=>{
+    const e=EVENTS.find(e=>e.id===id), c=await courseOf(e), way=route(e,c), l=layout(e,way,c);assert.ok(l.people.length>120&&l.people.length<1500,id+' '+l.people.length);assert.ok(l.fences.length>=4);
+    if(!c.open)for(const o of [...l.people,...l.fences.flatMap(f=>f.line)]){const pipe=(c.pipes||[]).find(f=>o.s>f.s-3&&o.s<f.s+f.end+3);assert.ok(pipe?Math.abs(o.x-pipe.x)>pipe.half+.9:Math.abs(o.x)>c.half(o.s)+1,id+' '+o.s+' '+o.x);}
+  });
+  const h=makeHeat();h.rest(.1);h.hit(roar(800));assert.ok(h.now>.9);for(let i=0;i<600;i++)h.step(1/60);assert.ok(h.now<.2);
+});
+test('A bib is one short text, and nothing odd gets on it',()=>{
+  const id=bibId({style:'wild',colour:'pink',no:7,name:'Elo'});assert.equal(id,'bib:wild:pink:7:ELO');assert.deepEqual(readBib(id),{style:'wild',colour:'pink',no:7,name:'ELO'});
+  assert.equal(bibId({style:'x',colour:'constructor',no:1e9,name:'a:b\u202ec'}),'bib:bubble:lime:99:ABC');assert.equal(readBib('bib:toString:lime:1:A'),null);assert.equal(readBib(12),null);assert.equal(tidyName('  abcdefghijklmno '),'ABCDEFGHIJ');
 });
