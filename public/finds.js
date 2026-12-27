@@ -65,7 +65,7 @@ export function hiddenOf(course, run) {
     // One for each trail you ride down, just past the edge of the piste. It belongs to the trail, so you find it once whichever way you came.
     const legs = course.legs?.length ? course.legs : [{ id: root, at: 0, s: 0 }], finish = course.finish;
     const at = (id, n, from, to, by) => { const seed = hash(id) % 9973 + n * 51; for (let j = 0; j < 140; j++) { const s = by + 60 + 1000 * roll(seed, j, 920); if (s < from || s > to) continue; const k = roll(seed, j, 921) < .5 ? 1 : -1, hall = course.decor.indoor;
-      const x = k * (course.half(s) + (hall ? -1.4 : course.city ? -2 : 1 + .8 * roll(seed, j, 922))); // the trees begin about four metres out
+      const x = k * (course.half(s) + (hall ? -1.4 : course.city || course.street ? -2 : 1 + .8 * roll(seed, j, 922))); // the trees begin about four metres out
       if (Math.abs(course.room(s, x) - x) > .01 || course.decor.nets?.some(([a, b, side]) => side === k && s > a - 5 && s < b + 5) || course.trees?.some(t => Math.hypot(t.s - s, t.x - x) < 3) || course.block?.(s, x) || course.features.some(f => s > f.s - 6 && s < f.s + (f.end || 0) + 4 && Math.abs(x - f.x) < (f.width || f.w || 2) / 2 + (f.sweep || 0) + 1.5) || steep(course, s, x) > .8 || out.some(o => Math.abs(o.s - s) < 40)) continue; return [s, x]; } return null; };
     legs.forEach((l, i) => { const by = l.s - l.at, from = i ? l.s + 25 : 50, to = (legs[i + 1]?.s ?? finish) - 25; add('found:' + l.id, 'mitten', '', at(l.id, 1, from, to, by));
       const g = TRUNKS[l.id] || (i === legs.length - 1 && FIRST[prefix(l.id)]); if (g && (l.id !== 'laps' || !i)) add('gear:' + g, 'gear', g, at(l.id, 2, from, to, by)); });

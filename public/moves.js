@@ -8,6 +8,7 @@ import {postsOf} from './course.js';
 import {LOUNGE,chair} from './lounge.js';
 import {strain,letGo,throwSki,yardSale,YARD} from './yard.js';
 import {FOOT,leap} from './onfoot.js';
+import {bodies} from './urban.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 const frontOf=p=>p.board&&!p.foot?(p.goofy?1:-1)*pi/2:0;
@@ -43,6 +44,7 @@ function around(p,course){
   const s=p.s, x=p.x, posts=[], bars=[], rods=[];
   for(const o of course.around?.(s,x,4)||[])posts.push({z:o.s,x:course.centre(o.s)+o.x,r:o.r,top:course.height(o.s,o.x)+8.4*(o.k||1)});
   for(const o of p.others||[])if(o!==p&&Math.hypot(o.s-s,o.x-x)<4)posts.push({z:o.s,x:course.centre(o.s)+o.x,r:.2,top:o.y+1.6});
+  if(course.stands?.length||course.wallrides?.length)bars.push(...bodies(course,s,x));
   for(const f of course.jibsAt?.(s,x)||course.rails||[]){
     const c=f.c??1, n=f.n||0, d=(s-f.s)*c+(x-f.x)*n, b=(x-f.x)*c-(s-f.s)*n-(f.side?.(d)||0);if(d<f.on-3||d>f.off+3||Math.abs(b)>f.w/2+3)continue;
     const z=course.centre(s), top=u=>course.railY(f,f.s+u), side=u=>f.side?.(u)||0, from=clamp(d-3,f.on,f.off), to=clamp(d+3,f.on,f.off);
