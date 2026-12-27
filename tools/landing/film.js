@@ -1,9 +1,11 @@
 // Films real runs of the game for the landing page, using the game's own physics, riders and film crew cameras.
 //   node tools/landing/film.js <out folder> '<json job>'
 // job: {run, kit, board, goofy, seed, pace, bag:[{spin,grab}], from, secs, w, h, cam, size, rate, fps, grade, soft, find, start, slices, look, shot}
+//   walk:1 goes on foot instead, and walk:2 runs.
 //   lesson:'360safety' draws the trick library's demo of that trick instead, `frames` pictures from `lo` to `hi`, seen from `orbit`.
 //   times:[seconds] with find:true takes a still at each of those moments.
 //   cam:'follow:rookie' films with that person from filmers.js, and filmer:{side, tricks, keys} holds the rest of their settings.
+//   cam:'angle:beside' films with that angle from angles.js, and angle:{side, near, high} holds the rest.
 //   find:true only looks for tricks: it writes one still of each, taken at its best moment, and prints when they happen.
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=path.join(__dirname,'../../public'), [,,out,raw]=process.argv, job={w:1280,h:720,fps:24,secs:3,rate:1,cam:'side',size:0,seed:7919,pace:17,start:4,ride:45,slices:3,bag:[{spin:1,grab:2}],...JSON.parse(raw)};
@@ -17,7 +19,7 @@ Math.random=roll;
 const c=makeCourse(RUNS[J.run]), friends=(J.friends||[]), fresh=(s,x,board)=>Object.assign(spawn(c,s,x),{going:true,level:'beginner',board:!!board,v:J.v||9});
 const p=fresh(J.start,J.x||0,J.board), mind={pace:J.pace,bag:J.bag}, crewP=friends.map(f=>({f,p:fresh(J.start+f.ds,f.x,f.board),mind:{pace:f.pace||J.pace,bag:f.bag||J.bag}}));
 const tape=makeTape({run:J.run,rider:look},friends.length);
-for(let t=0;t<J.ride&&!p.done;t+=1/60){pilot(p,c,mind,1/60,crewP.map(o=>o.p));advance(p,c,1/60,!!J.board,!!J.poles);
+for(let t=0;t<J.ride&&!p.done;t+=1/60){if(J.walk){if(!t)Object.assign(p,{foot:true,surface:'foot',jog:J.walk>1,kit:{s:p.s,x:p.x,turn:0,heading:0}});p.gas=1;}else pilot(p,c,mind,1/60,crewP.map(o=>o.p));advance(p,c,1/60,!!J.board,!!J.poles);
   crewP.forEach(o=>{pilot(o.p,c,o.mind,1/60,[p,...crewP.map(q=>q.p)]);advance(o.p,c,1/60,!!o.f.board);o.shown=true;});tape.add(1/60,p,crewP,c);}
 Math.random=real;const take=tape.done();
 const W=makeWorld(document.getElementById('c'),{hud(){},taped(){},hear(){},run:J.run,input(){},labels:{me:document.createElement('b')}});
@@ -30,7 +32,7 @@ let want=null;const tricks=W.film(take,{step:()=>want,drawn(){},fps:()=>0});W.ru
 const film={grade:J.grade||'film',soft:J.soft??true},canvas=document.getElementById('c'),flat=document.createElement('canvas');flat.width=J.w;flat.height=J.h;const g=flat.getContext('2d');
 let last=null;
 window.shoot=(src,cam=J.cam,open=0)=>{const first=last===null||Math.abs(src-last)>.5,dt=first?0:src-last,n=first?1:J.slices;
-  for(let i=1;i<=n;i++){want={open:first?0:dt/2/n,exporting:true,src:first?src:last+dt/2+dt/2*i/n,dt:first?0:i===1?dt/2+dt/2/n:dt/2/n,cut:first,cam:cam.split(':')[0],filmer:cam.includes(':')?{who:cam.split(':')[1],...J.filmer}:J.filmer,look:J.look||{a:0,e:0},size:J.size,film,shot:J.shot||null};W.shoot(want.dt);g.globalAlpha=1/i;g.drawImage(canvas,0,0,J.w,J.h);}
+  for(let i=1;i<=n;i++){want={open:first?0:dt/2/n,exporting:true,src:first?src:last+dt/2+dt/2*i/n,dt:first?0:i===1?dt/2+dt/2/n:dt/2/n,cut:first,cam:cam.split(':')[0],filmer:cam.includes(':')?{who:cam.split(':')[1],...J.filmer}:J.filmer,angle:{id:cam.split(':')[1],...J.angle},look:J.look||{a:0,e:0},size:J.size,film,shot:J.shot||null};W.shoot(want.dt);g.globalAlpha=1/i;g.drawImage(canvas,0,0,J.w,J.h);}
   last=src;g.globalAlpha=1;return flat.toDataURL('image/jpeg',.93);};
 window.reset=()=>{last=null;};window.tricks=tricks;window.len=take.length;window.ready=true;
 </script>`;

@@ -3,8 +3,8 @@
 window.PADEDIT=(()=>{
   const el=document.getElementById('edit'), clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
   const HITS=[['jolt','Jolt'],['punch','Zoom punch'],['flash','Flash'],['glitch','Glitch'],['whip','Whip'],['rumble','Rumble']],
-    LOOK=[['natural','Natural'],['film','Film'],['dusk','Dusk'],['mono','Mono'],['vhs','VHS'],['fisheye','Fisheye'],['super8','Super 8'],['night','Night vision'],['pixel','8-bit']],
-    MIX=[['buddy','Follow cam'],['tape','VHS session'],['skate','Fisheye'],['hype','Hype edit'],['movie','Ski movie'],['shift','Night shift'],['moment','Best trick'],['raw','Raw run']];
+    LOOK=[['natural','Natural'],['film','Film'],['dusk','Dusk'],['mono','Mono'],['vhs','VHS'],['fisheye','Fisheye'],['super8','Super 8'],['night','Night vision'],['pixel','8-bit'],['sun','Bluebird'],['shade','In the shade'],['storm','Storm day'],['city','City']],
+    MIX=[['buddy','Follow cam'],['tape','VHS session'],['skate','Fisheye'],['hype','Hype edit'],['movie','Ski movie'],['shift','Night shift'],['park','Park session'],['powder','Backcountry'],['street','Street part'],['moment','Best trick'],['raw','Raw run']];
   let say=()=>{}, now=null, page='hit', built=false, owed=0, sentAt=0, ahead=null;
   const row=(kind,list)=>list.map(([k,n])=>`<button data-a="${kind}" data-v="${k}">${n}</button>`).join('');
   function build(){

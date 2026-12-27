@@ -8,7 +8,7 @@ import {spawn,advance,animateRide,neutral,cancelTrick,release,loadPad,doubleTap,
 import {makeRest,VIEWS,makeLook,makeFollower,makeHand,strength,carried,chase,firstPerson,eyes,makeLens,exposure} from './views.js';
 import {aim as aimAction,aimSelf,aimCell,memory,inside as fromInside,makeActionLens} from './actionview.js';
 import {makeCrew,CREW as POSTED} from './crew.js';
-const CREW=[...POSTED,'follow'];
+const CREW=[...POSTED,'follow','angle'];
 import {makeSplit} from './split.js';
 import {makeParkView} from './parkview.js';
 import {named} from './parks.js';
@@ -280,7 +280,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   // Stand at one of the places you can drop in, facing the way down.
   function put(o,v=0){
-    if(course.spots.includes(o))stood=o;
+    if(course.spots.includes(o)||o.course===course)stood=o;
     scatter();
     Object.assign(P,spawn(course,o.s,o.x),{base:o.base,v,going:v>0});P.startLine=o.name;course.at(P);
     P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);tp.fill(0);lastMark=null;prints.clear();mine.stand={};lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
@@ -610,7 +610,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       else if(selfView()){aimSelf(cam,me.stick(dt,snowAt),me,P,course,self||{},selfMem,dt,{cut:snap,much:set});fov=cam.fov;stuck=true;}
       else if(cellView()&&cell){aimCell(cam,me.stick(dt,snowAt),me,P,course,cell,cellMem,mem,gaze,dt,{cut:snap,much});fov=cam.fov;stuck=true;}
       else if(f&&CREW.includes(view)){
-        const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,much,filmer:f.filmer});
+        const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,much,filmer:f.filmer,angle:f.angle});
         if(c.post!==reel.post)snap=true;reel.post=c.post;gaze.track=null;roll=0;
         cam.position.set(...c.eye);cam.lookAt(...c.at);cam.rotateZ(c.roll);focal=c.far;
         fov=c.fov;if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
@@ -744,7 +744,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     action(o) { if (o) { action = ACTIONCAM.clean(o); snap = true; lens(); if (!running && me && view === 'action') once(); } return { ...action }; },
     // Start or stop recording the line. What was recorded goes to `taped`, or nothing if it was too short to keep.
     record(on) { if (on === undefined) return tape ? tape.length : null; if (!on) return endTape(); if (!tape && !reel && me) tape = makeTape({ run: where, rider: structuredClone(me.o), air: { ...air, at: Date.now() / 1000 }, ...P.startLine==='Marker'&&{again:true} }, bots.length); return 0; },
-    /* Play a take back. `on.step(seconds)` says what to show next: {src, dt, cut, cam, look, size, filmer, shot, film}, where `shot` is the action camera's settings
+    /* Play a take back. `on.step(seconds)` says what to show next: {src, dt, cut, cam, look, size, filmer, angle, shot, film}, where `shot` is the action camera's settings
        and `film` is {grade, soft}. Gives back the tricks in the take. `film(null)` puts the live ride back. */
     compare,
     // What this filmer will do on the take that is open: their choice at each trick, and their path seen from above.
@@ -838,7 +838,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     resetRun(name='',side=0,sw=false,lane=indoorLane,keep=false) {
       if(!keep&&!name&&where!==rootOf(where))return this.setRun(rootOf(where)); // from the top, every turn is open again
       turn=null;turns=turnsOf(where);marker.fresh();
-      if(course.open){gate=false;endTape();put(name&&course.spots.find(o=>o.id===name||o.name===name)||course.spots.includes(stood)&&stood||course.start);if(sw)P.heading=P.yaw=Math.PI;split.line();this.ride();return;}
+      if(course.open){gate=false;endTape();put(name&&course.spots.find(o=>o.id===name||o.name===name)||stood&&(course.spots.includes(stood)||stood.course===course)&&stood||course.start);if(sw)P.heading=P.yaw=Math.PI;split.line();this.ride();return;}
       if(course.decor.indoor&&!name)indoorLane=lane;
       const f=name&&course.features.find(f=>f.name===name), clear=f?Math.max(6,...course.features.filter(o=>o.kind!=='roller'&&o.s<f.s&&Math.abs(o.x-f.x)<(o.width||o.w)/2+2).map(o=>o.s+o.end+1)):0, // never on top of the feature before it
         s=f?Math.max(clear,f.s-(f.kind==='rail'?26:f.kind==='banks'?7:42)):4;
@@ -861,6 +861,25 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(course.open)mountain.build();else mountain.build(P.s-60,P.s+130);
       scatter();snap=true;split.line();this.ride();return true;
     },
+    /* Start at any spot on this run: `s` metres down it, or in free roam the spot `map` of the trail map. You stand on clear snow, facing down the hill.
+       In free roam it is also where Restart takes you back to. */
+    startAt({s=4,x=0,map,name=''}={}){
+      if(where!==rootOf(where))this.setRun(rootOf(where));
+      if(course.open){
+        [s,x]=map?course.fromMap(...map):[s,x];const [a,b]=course.span;s=Math.max(a+20,Math.min(b-20,s));x=course.room(s,x);
+        // Not in a tree, on a roof or on top of a rail: the nearest spot with room round it.
+        const free=(s,x)=>s>a&&s<b&&course.room(s,x)===x&&!course.around(s,x,5).length&&!course.block(s,x)&&Math.abs(course.height(s,x)-course.ground(s,x))<.05;
+        find:for(let r=0;r<60;r+=3)for(let k=0;k<(r?12:1);k++){const p=s+r*Math.cos(k*Math.PI/6), q=x+r*Math.sin(k*Math.PI/6);if(free(p,q)){s=p;x=q;break find;}}
+        const on=course.onTrail(s,x), base=on?course.down(s,x,on.dir[Math.max(0,course.near(s,x).i)]):course.fall(s,x)??course.down(s,x,0);
+        gate=false;endTape();turn=null;marker.fresh();put({name:name||on?.title||'Your spot',s,x,base,course});split.line();this.ride();return;
+      }
+      s=Math.max(4,Math.min(course.finish-40,s));x=Math.max(1-course.half(s),Math.min(course.half(s)-1,x));
+      for(let i=0;i<40;i++){const f=course.features.find(f=>f.kind!=='roller'&&s>f.s-2&&s<f.s+f.end+1&&Math.abs(f.x-x)<(f.width||f.w)/2+1);if(!f)break;s=Math.max(4,f.s-4);if(s===4)break;}
+      this.resetRun();Object.assign(P,spawn(course,s,x));P.startLine=name||'Your spot';P.grade=course.pitch(s);P.vy=0;tp.fill(0);lastMark=null;Object.assign(mem,eyes());gaze.a=gaze.e=0;
+      turns=turnsOf(where).filter(t=>t.s>s+100);scatter();mountain.build(s-60,s+130);snap=true;split.line();this.ride();
+    },
+    // What stands on a run, for its picture in the menu: {finish, half, features}. Its ground must be there already.
+    lookAt(name){const c=name===where?course:makeCourse(wayOf(name));return {finish:c.finish,half:s=>c.half(s),features:c.features.filter(f=>f.kind!=='roller')};},
     // For lessons: stand or roll at one exact spot, with nobody else on the hill.
     dropAt({s=4,x=0,v=0,sw=false,level}={}){
       gate=false;endTape();Object.assign(P,spawn(course,s,x));P.startLine='Lesson';P.taught=level;if(level)P.level=level;P.v=v;P.going=v>0;

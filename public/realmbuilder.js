@@ -16,6 +16,8 @@ export function thumb(w){
   const line=i=>{const p=[];for(let s=130;s<=lastOf(w);s+=110)p.push(at(s,routeX(w,i,s)).join());p.push(at(long-60,0).join());return p.join(' ');};
   return `<svg viewBox="0 0 120 72" aria-hidden="true"><path fill="${T.sky}" d="M0 0h120v72H0z"/><path fill="${T.rock}" d="M0 46 14 28l9 7 15-19 9 5 13-15 14 13 8-4 15 20 9-6 14 17v26H0z"/><path fill="${T.ground}" d="M0 72V60l24-22 14-20 12 3 10-13 13 11 8 1 15 20 24 22v10z"/>${w.drops.map(d=>{const [a,y]=at(d.s,-760), [b]=at(d.s,760);return `<path d="M${a} ${y}H${b}" stroke="${T.rock}" stroke-width=".9" opacity=".55"/>`;}).join('')}<g fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${w.routes.map((r,i)=>`<polyline points="${line(i)}" stroke="#fff" stroke-width="4.2"/><polyline points="${line(i)}" stroke="${COLOURS[LEVELS[r.level][0]]}"/>`).join('')}</g></svg>`;
 }
+// The picture on a card of the mountain menu: a world somebody built, or one of ours on the cards that lead to the builder and the gallery.
+export const art=c=>{const w=c.id==='worlds'?dream(3,0):c.id==='gallery'?dream(7,3):c.run?.startsWith('own2')&&decode(c.run);return w?thumb(w).replace('<svg ','<svg class="art" preserveAspectRatio="xMidYMin slice" '):'';};
 export const count=w=>{const n=w.items.length;return `${w.routes.length===1?'1 route':w.routes.length+' routes'}, ${n===1?'1 piece':n+' pieces'}`;};
 /* app: {world(), esc, el, ride(), here(run), speed(m/s), sheet(html), shut(), run(r), hush(), no()}, as for the park builder */
 export function makeRealmBuilder(app){
