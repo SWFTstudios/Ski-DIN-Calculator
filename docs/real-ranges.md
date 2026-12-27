@@ -25,3 +25,5 @@ The heights are [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-til
 - `LEAFLESS` in the same file is the share of trees without leaves on each mountain. The shares are guesses, not counts.
 - How far out and how many: `grass` in `STEPS` in `public/graphics.js`. The plainest picture has none.
 - You can't ride into grass or bushes. A bare tree stands where a fir would have stood, and you hit it the same way.
+
+![Before and after](real-ranges.webp)
