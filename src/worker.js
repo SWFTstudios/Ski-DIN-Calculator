@@ -15,6 +15,7 @@ import dangle from '../public/dangle.js';
 import stuff from '../public/stuff.js';
 import face from '../public/face.js';
 import faceShape from '../public/cloth/face.cloth';
+import moodShapes from '../public/cloth/moods.cloth';
 import handShapes from '../public/cloth/hands.cloth';
 import fabricScans from '../public/fabrics.webp';
 import faceSkin from '../public/cloth/face.webp';
@@ -122,6 +123,8 @@ import trailmap from '../public/trailmap.js';
 import places from '../public/places.js';
 import painted from '../public/painted.js';
 import loungeJs from '../public/lounge.js';
+import feelingsJs from '../public/feelings.js';
+import gesturesJs from '../public/gestures.js';
 import smalltalkJs from '../public/smalltalk.js';
 import hangoutJs from '../public/hangout.js';
 import hangviewJs from '../public/hangview.js';
@@ -180,6 +183,8 @@ import crowdView from '../public/crowdview.js';
 import population from '../public/population.js';
 import people from '../public/people.js';
 import baseFolk from '../public/basefolk.js';
+import closeUp from '../public/closeup.js';
+import meetUp from '../public/meet.js';
 import baseView from '../public/baseview.js';
 import ghostsJs from '../public/ghosts.js';
 import parks from '../public/parks.js';
@@ -251,8 +256,8 @@ const FILES = {
   '/story.js': [storyJs, JS], '/storyui.js': [storyUi, JS], '/story.css': [storyCss, CSS],
   '/calls.js': [callsJs, JS], '/callsui.js': [callsUi, JS], '/calls.css': [callsCss, CSS], '/wallet.js': [walletJs, JS],
   '/academy.js': [academy, JS], '/onboard.js': [onboard, JS], '/onboard.css': [onboardCss, CSS], '/look.css': [lookCss, CSS], '/bar.css': [barCss, CSS], '/bar.js': [bar, JS],
-  '/contest.js': [contestJs, JS], '/contestview.js': [contestView, JS], '/contestui.js': [contestUi, JS], '/contest.css': [contestCss, CSS],
-  '/motion.js': [motion, JS], '/ragdoll.js': [ragdoll, JS], '/yard.js': [yard, JS], '/moves.js': [moves, JS], '/marker.js': [marker, JS], '/tailor.js': [tailor, JS], '/steez.js': [steez, JS], '/shape.js': [shape, JS], '/anatomy.js': [anatomy, JS], '/drape.js': [drape, JS], '/ghosts.js': [ghostsJs, JS], '/ghostline.js': [ghostLine, JS], '/herd.js': [herdJs, JS], '/crowd.js': [crowdJs, JS], '/population.js': [population, JS], '/people.js': [people, JS], '/basefolk.js': [baseFolk, JS], '/baseview.js': [baseView, JS], '/crowdview.js': [crowdView, JS], '/stuff.js': [stuff, JS], '/scan.js': [scan, JS], '/scanned.js': [scanned, JS], '/scan.css': [scanCss, CSS], '/face.js': [face, JS], '/cloth/face.cloth': [faceShape, CLOTH], '/cloth/body.cloth': [bodyShape, CLOTH], '/cloth/face.webp': [faceSkin, 'image/webp'], '/cloth/baggy.cloth': [baggy, CLOTH], '/cloth/wide.cloth': [wide, CLOTH], '/cloth/shell.cloth': [shell, CLOTH], '/cloth/hoodie.cloth': [hoodie, CLOTH], '/cloth/jacket.cloth': [jacket, CLOTH], '/cloth/shirt.cloth': [shirt, CLOTH], '/cloth/tee.cloth': [tee, CLOTH], '/cloth/puffer.cloth': [puffer, CLOTH], '/cloth/baggy.webp': [baggySewn, 'image/webp'], '/cloth/wide.webp': [wideSewn, 'image/webp'], '/cloth/shell.webp': [shellSewn, 'image/webp'], '/cloth/hoodie.webp': [hoodieSewn, 'image/webp'], '/cloth/zipup.webp': [zipupSewn, 'image/webp'], '/cloth/fleece.webp': [fleeceSewn, 'image/webp'], '/cloth/flannel.webp': [flannelSewn, 'image/webp'], '/cloth/tee.webp': [teeSewn, 'image/webp'], '/cloth/anorak.webp': [anorakSewn, 'image/webp'], '/cloth/puffer.webp': [pufferSewn, 'image/webp'], '/keys.css': [keysCss, CSS], '/menu.css': [menuCss, CSS], '/keys.js': [keys, JS], '/setups.js': [setups, JS], '/controlsui.js': [controlsui, JS], '/rumble.js': [rumble, JS], '/views.js': [views, JS], '/crew.js': [crew, JS], '/selfie.js': [selfie, JS], '/filmers.js': [filmers, JS], '/actioncam.js': [actioncam, JS], '/actionview.js': [actionview, JS], '/camui.js': [camui, JS], '/replay.js': [replay, JS], '/studio.js': [studio, JS], '/studio.css': [studioCss, CSS], '/video.js': [video, JS], '/cell.js': [cell, JS],
+  '/contest.js': [contestJs, JS], '/cloth/moods.cloth': [moodShapes, CLOTH], '/feelings.js': [feelingsJs, JS], '/gestures.js': [gesturesJs, JS], '/contestview.js': [contestView, JS], '/contestui.js': [contestUi, JS], '/contest.css': [contestCss, CSS],
+  '/motion.js': [motion, JS], '/closeup.js': [closeUp, JS], '/meet.js': [meetUp, JS], '/ragdoll.js': [ragdoll, JS], '/yard.js': [yard, JS], '/moves.js': [moves, JS], '/marker.js': [marker, JS], '/tailor.js': [tailor, JS], '/steez.js': [steez, JS], '/shape.js': [shape, JS], '/anatomy.js': [anatomy, JS], '/drape.js': [drape, JS], '/ghosts.js': [ghostsJs, JS], '/ghostline.js': [ghostLine, JS], '/herd.js': [herdJs, JS], '/crowd.js': [crowdJs, JS], '/population.js': [population, JS], '/people.js': [people, JS], '/basefolk.js': [baseFolk, JS], '/baseview.js': [baseView, JS], '/crowdview.js': [crowdView, JS], '/stuff.js': [stuff, JS], '/scan.js': [scan, JS], '/scanned.js': [scanned, JS], '/scan.css': [scanCss, CSS], '/face.js': [face, JS], '/cloth/face.cloth': [faceShape, CLOTH], '/cloth/body.cloth': [bodyShape, CLOTH], '/cloth/face.webp': [faceSkin, 'image/webp'], '/cloth/baggy.cloth': [baggy, CLOTH], '/cloth/wide.cloth': [wide, CLOTH], '/cloth/shell.cloth': [shell, CLOTH], '/cloth/hoodie.cloth': [hoodie, CLOTH], '/cloth/jacket.cloth': [jacket, CLOTH], '/cloth/shirt.cloth': [shirt, CLOTH], '/cloth/tee.cloth': [tee, CLOTH], '/cloth/puffer.cloth': [puffer, CLOTH], '/cloth/baggy.webp': [baggySewn, 'image/webp'], '/cloth/wide.webp': [wideSewn, 'image/webp'], '/cloth/shell.webp': [shellSewn, 'image/webp'], '/cloth/hoodie.webp': [hoodieSewn, 'image/webp'], '/cloth/zipup.webp': [zipupSewn, 'image/webp'], '/cloth/fleece.webp': [fleeceSewn, 'image/webp'], '/cloth/flannel.webp': [flannelSewn, 'image/webp'], '/cloth/tee.webp': [teeSewn, 'image/webp'], '/cloth/anorak.webp': [anorakSewn, 'image/webp'], '/cloth/puffer.webp': [pufferSewn, 'image/webp'], '/keys.css': [keysCss, CSS], '/menu.css': [menuCss, CSS], '/keys.js': [keys, JS], '/setups.js': [setups, JS], '/controlsui.js': [controlsui, JS], '/rumble.js': [rumble, JS], '/views.js': [views, JS], '/crew.js': [crew, JS], '/selfie.js': [selfie, JS], '/filmers.js': [filmers, JS], '/actioncam.js': [actioncam, JS], '/actionview.js': [actionview, JS], '/camui.js': [camui, JS], '/replay.js': [replay, JS], '/studio.js': [studio, JS], '/studio.css': [studioCss, CSS], '/video.js': [video, JS], '/cell.js': [cell, JS],
   '/places.js': [places, JS], '/painted.js': [painted, JS], '/picker.js': [pickerJs, JS], '/lounge.js': [loungeJs, JS], '/smalltalk.js': [smalltalkJs, JS], '/hangout.js': [hangoutJs, JS], '/hangview.js': [hangviewJs, JS], '/hangui.js': [hanguiJs, JS], '/picker.css': [pickerCss, CSS], '/relief.js': [reliefJs, JS], '/ranges.js': [rangesJs, JS],
   '/dangle.js': [dangle, JS], '/cloth/hoodup.cloth': [hoodup, CLOTH], '/cloth/hoodup.webp': [hoodupSewn, 'image/webp'],
   '/angles.js': [angles, JS],

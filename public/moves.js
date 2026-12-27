@@ -214,7 +214,8 @@ const BOOTS={
 };
 export const blend=(a,b,k)=>{
   if(k<=0)return a;if(k>=1)return b;const n=(x,y)=>mix(x,y,k), v=(x,y)=>x.map((q,i)=>mix(q,y[i],k)), out={};
-  for(const i of ['lean','twist','tilt','look','nod','lay','roll','sink','knee','swing'])out[i]=n(a[i]||0,b[i]||0);
+  for(const i of ['lean','twist','tilt','look','nod','cock','lay','roll','sink','knee','swing'])out[i]=n(a[i]||0,b[i]||0);
+  for(const i of ['fold','palm'])if(a[i]||b[i])out[i]=v(a[i]||[0,0],b[i]||[0,0]);
   out.hip=v(a.hip,b.hip);out.hands=a.hands.map((h,i)=>v(h,b.hands[i]));out.feet=a.feet.map((f,i)=>v(f,b.feet[i]));return out;
 };
 // From standing (0) down to sitting (1), through a squat and a hand on the snow. Up is the same way back.
