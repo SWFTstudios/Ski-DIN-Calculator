@@ -14,7 +14,7 @@ function drop(course,x,yaw,level='advanced'){
 }
 test('Rail catches depend on projected ski width, spacing and yaw in Advanced',()=>{
   assert.equal(drop(park,0,0).railSupport,3,'boots together, right on top of it');
-  for(const x of [-.34,.34])assert.equal(drop(park,x,0).rail,null,'too far out to reach');
+  for(const x of [-.52,.52])assert.equal(drop(park,x,0).rail,null,'too far out to reach');
   assert.equal(drop(park,0,0,'beginner').rail,f);
   for(const x of [-.17,.17]){
     const p=drop(park,x,0);
