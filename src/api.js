@@ -1,5 +1,6 @@
 // Accounts: emailed sign-in, saved profiles and the public profile page. Only hashes of tokens and codes are stored.
 import { clips, isRaw, publicClips, removeAll, serve } from './clips.js';
+import { gallery } from './gallery.js';
 import { hook, isPro, pay, selling } from './pay.js';
 import { strangers } from './room.js';
 import { SEEN, appeal, blocks, claimOwner, moderate, queue, report } from './safety.js';
@@ -119,6 +120,7 @@ export async function api(req, env) {
   if (path.startsWith('pay/')) return (await env.LIMIT.limit({ key: `pay:${req.headers.get('cf-connecting-ip')}` })).success ? pay(req, env, path, user, body, now, url.origin) : fail('slow', 429);
   if (get && path === 'me') return json({ user: user ? mine(user, await isPro(env, user.id)) : null, pay: selling(env), ...strangers(env) ? { shared: true } : {} }); // shared: the shared mountain is open (lobby.js)
   if (get && path.startsWith('clip/')) return serve(req, env, path, user);
+  if (path === 'gallery' || path.startsWith('gallery/')) return gallery(req, env, path, user, body, now, url);
   if (!user) return fail('signed_out', 401);
   if (path === 'clips' || path === 'projects' || path.startsWith('clips/')) return clips(req, env, path, user, body, now);
   if (path === 'blocks' || path.startsWith('blocks/')) return blocks(env, req.method, path, user, body, now);

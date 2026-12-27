@@ -45,7 +45,8 @@ async function take(run){
     await p.waitForFunction(r=>document.querySelector('.pauseMenu')&&window.lapsReady,o.run);await p.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
     await p.evaluate(o=>{window.aimShot=(cam,course,P)=>{P.s=o.s;P.x=o.x;P.v=0;P.y=course.height(o.s,o.x);const put=([x,y,s])=>[o.x+x,course.height(o.s+s,o.x+x)+y,o.s+s];cam.position.set(...put(o.eye));cam.fov=o.fov||50;cam.updateProjectionMatrix();cam.lookAt(...put(o.look));cam.updateMatrixWorld();};},o);
   }else{
-  if(o.event)await p.waitForFunction(()=>!document.querySelector('#crewCount').hidden);else{await p.click('[data-door=mountain]');await p.click(`[data-place=${run}]`);await p.click(`.stop[data-n="${o.stop}"]`);await p.waitForFunction(()=>!document.querySelector('.pauseMenu'));}
+  if(o.event)await p.waitForFunction(()=>!document.querySelector('#crewCount').hidden);
+  else{await p.click('[data-door=mountain]');await p.click(`[data-place=${run}]`);await p.click(`.stop[data-n="${o.stop}"]`);await p.waitForFunction(()=>!document.querySelector('.pauseMenu'));}
   await p.addStyleTag({content:'body *{visibility:hidden!important}#canvas{visibility:visible!important}'});
   await p.evaluate(o=>{window.aimShot=(cam,course,P)=>{const S=o.at??P.s, s=S+o.from, x=(o.at?0:P.x)+o.side, t=S+o.to, put=(s,x,y)=>[course.centre(s)+x,course.height(s,x)+y,s];
     cam.position.set(...put(s,x,o.up));cam.fov=o.fov||50;cam.updateProjectionMatrix();cam.lookAt(...put(t,o.across||0,o.over));cam.updateMatrixWorld();};},o);

@@ -130,7 +130,7 @@ export function drawFlags(spots, parent) {
 let flagged = null;
 // One jib in free roam, with everything that belongs to it.
 export function drawJib(f, height) {
-  const g = new THREE.Group(), legs = [], floor = (d, x) => height(f.s + d * f.c - x * f.n, f.x + d * f.n + x * f.c), at = (d, x, y) => V(x, y, d);
-  g.position.set(f.x, 0, f.s); g.rotation.y = f.way; drawRail(f, at, d => f.steel(f.s + d), floor, (...a) => legs.push(a), g); drawLegs(legs, g);
+  const g = new THREE.Group(), legs = [], floor = (d, x) => height(f.s + d * f.c - x * f.n, f.x + d * f.n + x * f.c), sway = f.side || (() => 0), at = (d, x, y) => V(x + sway(d), y, d), under = (d, x) => floor(d, x + sway(d));
+  g.position.set(f.x, 0, f.s); g.rotation.y = f.way; drawRail(f, at, d => f.steel(f.s + d), under, (...a) => legs.push(a), g); drawLegs(legs, g);
   drawFlags(gate(f).map(([d, x]) => at(d, x, floor(d, x))), g); return g;
 }

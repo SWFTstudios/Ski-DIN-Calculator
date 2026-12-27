@@ -60,7 +60,7 @@ export async function inside(room, path, b) {
   if (path === '/find') { const turn = (room.turn || Promise.resolve()).then(() => find(room, b)); room.turn = turn.catch(() => {}); return Response.json(await turn); } // one at a time, so two groups who arrive together meet
   if (path === '/place') return Response.json(await place(room, b));
   if (path === '/hide') return Response.json(await hide(room, b));
-  if (path === '/out') { const { uid } = b; for (const [ws, a] of room.all()) if (a.uid === uid) room.leave(ws, 'out'); return Response.json({ ok: true }); }
+  if (path === '/out') { const { uid } = b; for (const [ws, a] of room.all()) if (a.uid === uid || a.rider === uid) room.leave(ws, 'out'); return Response.json({ ok: true }); }
   return no('missing', 404);
 }
 // The board of one mountain: which shared mountains are open, newest first.

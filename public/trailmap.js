@@ -5,7 +5,7 @@ import {SLOPES,LIFTS} from './ruka.js';
 import CONTOURS from './contours.js';
 import {TRAILS} from './tremblant.js';
 import * as T from './tremblantmap.js';
-import {RUNS,PEAKS,mountainOf} from './course.js';
+import {RUNS,PEAKS,mountainOf,loadRun,landOf} from './course.js';
 import {RESORTS} from './resorts.js';
 export const COLOURS={green:'#1c9a55',blue:'#1f63e0',red:'#dd2c1c',black:'#1b1f2a',free:'#c98a00',park:'#8a3fd0',double:'#1b1f2a'};
 const esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
@@ -35,6 +35,8 @@ Object.values(MAPS).forEach(ready);
 export async function loadMap(id){
   const r=RESORTS.find(r=>r.id===id), peak=PEAKS.find(p=>p.id===id);
   if(!MAPS[id]&&peak){const m=(await import('./peaks.js')).peakMap(id);return MAPS[id]=ready({name:peak.name,named:true,...m,lines:read(m.lines),major:200,levels:{green:'Easy',black:'Hard',double:'Biggest jumps'}});}
+  // A world somebody built: only the last one is kept.
+  if(!MAPS[id]&&id.startsWith('own2')){await loadRun(id);const m=(await import('./peaks.js')).mapOf(landOf(id));for(const k in MAPS)if(k.startsWith('own2'))delete MAPS[k];return MAPS[id]=ready({name:'This world',named:true,...m,lines:read(m.lines),major:200,levels:{green:'Easy',blue:'Medium',black:'Hard',double:'Expert'}});}
   if(MAPS[id]||!r)return MAPS[id];
   const M=await import(`./maps/${id}.js`), sides=Object.keys(r.sides);
   return MAPS[id]=ready({name:r.name,named:true,lines:read(r.trails.map(t=>[...t.slice(0,7),M.LINES[t[0]],...t.slice(8)])),contours:M.CONTOURS,major:200,lifts:M.LIFTS,links:M.LINKS,

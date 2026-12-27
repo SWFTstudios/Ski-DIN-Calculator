@@ -64,6 +64,8 @@ The rules for ours:
 12. **You always know where you are.** A gate with the name at every start, signs at every fork, a landmark in sight from far away, and a village at the bottom.
 13. **Nothing steers you.** Banks, walls and pads may hold you up or throw you on. They never turn you.
 
+Players can build mountains of their own with the same tools: see [building-worlds.md](building-worlds.md).
+
 ## Keep it full
 
 Elombe, 27 December 2026: the first five worlds are too dark and look barren; new ones should be bright, funny and different from each other. So, for every new world:

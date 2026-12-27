@@ -9,7 +9,7 @@ const NAME={solo:'Solo',split:'Split screen',online:'Online'}, OFFER={solo:'Just
 /* now: {split, code, lobby, others, joined, lesson, contest, story} -> what is on, and one line about it. */
 function modeOf(now){
   const id=now.split?'split':now.code||now.lobby?'online':'solo', n=now.others||0;
-  const online=now.lobby?'You are on the shared mountain with other riders.':!now.joined?'Connecting to your group…':n?`${n+1} of you are riding together online.`:'Your group is open. Nobody else has joined yet.';
+  const online=now.lobby?'You are riding with other players on a shared mountain.':!now.joined?'Connecting to your group…':n?`${n+1} of you are riding together online.`:'Your group is open. Nobody else has joined yet.';
   const line=id==='split'?'You are sharing this screen.':id==='online'?online:now.lesson?'You are in a lesson. Only you are playing.':now.contest?'You are in a contest against the computer.':now.story?'You are in the story. Only you are playing.':'You are riding alone. The other riders are the computer.';
   return {id,name:NAME[id],line,live:id==='online'&&!!now.joined};
 }

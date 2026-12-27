@@ -2,7 +2,7 @@
 
 Draft of December 27, 2026, for a lawyer to check. Not in force and not on the site. Words in [brackets] are for the lawyer or the owner to fill in.
 
-These terms are an agreement between you and [owner's legal name, or the company once there is one], who runs STEEZ!. By making an account you agree to them. The [privacy page] says what we keep. The [shared mountain rules] are part of these terms if you ride there.
+These terms are an agreement between you and [owner's legal name, or the company once there is one], who runs STEEZ!. By making an account you agree to them. The [privacy page] says what we keep. The [shared mountain rules] are part of these terms if you ride there, or with people you don’t know on a world another player built.
 
 ## Who can use STEEZ!
 
@@ -27,7 +27,7 @@ STEEZ! is for fun and for learning how tricks work. It isn't coaching. It leaves
 
 ## What you make
 
-You own your films, clips, parks and worlds. You let us store, copy and show them, only to run STEEZ! and only to the people you choose. That ends when you delete them, except for copies other people already saved. Only add things you made or are allowed to use, and ask the people in your videos first.
+You own your films, clips, parks and worlds. You let us store, copy and show them, only to run STEEZ! and only to the people you choose, or to everyone if you send something to the gallery or put a race time on a board. That ends when you delete them, except for copies other people already saved. Only add things you made or are allowed to use, and ask the people in your videos first.
 
 ## Don't
 

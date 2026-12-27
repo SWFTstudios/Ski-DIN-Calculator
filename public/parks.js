@@ -119,11 +119,13 @@ export function decode(run){
 /* ---------- a park as a run ---------- */
 const names=new Map(), made=new Map(); // the names this device has given its parks: they are not part of the run
 export function nameParks(list){names.clear();for(const p of list)names.set(p.run,p.name);made.clear();}
-export const named=()=>[...names];
+const lent=new Map(), heard=new Map();export function lendParks(list){lent.clear();for(const o of list)if(o.run.startsWith('own1'))lent.set(o.run,o.name);made.clear();} // from your library (mylibrary.js)
+export function callPark(run,name){heard.set(run,tidyName(name));made.delete(run);} // what a park from the gallery is called, when you only ride it
+export const named=()=>[...new Map([...lent,...names])];
 export function ownRun(run){
   if(typeof run!=='string'||!run.startsWith('own1'))return undefined;if(made.has(run))return made.get(run);
   const park=decode(run);if(!park)return undefined;
-  const h=HILLS[park.hill], seen={}, name=names.get(run)||'A friend’s park', pipes=park.items.filter(o=>BY[o.id].alone).map(o=>({a:o.s,b:o.s+reach(o).long,wide:2*(reach(o).half+2)}));
+  const h=HILLS[park.hill], seen={}, name=names.get(run)||lent.get(run)||heard.get(run)||'A friend’s park', pipes=park.items.filter(o=>BY[o.id].alone).map(o=>({a:o.s,b:o.s+reach(o).long,wide:2*(reach(o).half+2)}));
   const items=[...park.items].sort((a,b)=>a.s-b.s||b.x-a.x), features=items.flatMap(o=>{const n=seen[o.id]=(seen[o.id]||0)+1;return featuresOf(o).map(f=>n>1?{...f,name:f.name+' '+n}:f);});
   // A halfpipe needs a steeper and wider piece of hill, so the hill makes room for it.
   const stretch=(list,at,to)=>{if(!pipes.length)return list;const out=[];for(let s=list[0][0];s<=h.length;s+=6)out.push([s,pipes.reduce((v,p)=>v+Math.max(0,to(p)-v)*ease(Math.min((s-p.a+26)/26,(p.b+30-s)/30)),at(s))]);return out;};

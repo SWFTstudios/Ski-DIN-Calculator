@@ -9,7 +9,7 @@ const GHOSTBOX = (() => {
 /* app: {world(), esc, name(n), card(), dress(card), run(id), ride(), riding(), sheet(html), shut(), takes(), group: {code, ghost(id)}, busy()} */
 const makeGhostBook = app => {
   const $ = id => document.getElementById(id), esc = app.esc, KEEP = 40, SHOWN = 5, TINTS = ['#4fd8ff', '#ff8be0', '#b69cff', '#ffc55c', '#6dffa6'], ID = /^[a-hjkmnp-z2-9]{20}$/;
-  let list = [], sent = [], lines = new Map(), tags = new Map(), wanted = '', note = '', ready = null, on = '', fresh = null, root = '';
+  let rivals = null, list = [], sent = [], lines = new Map(), tags = new Map(), wanted = '', note = '', ready = null, on = '', fresh = null, root = '';
   const W = () => app.world(), rootOf = r => String(r).split('~')[0], link = id => `${location.origin}/play#ghost-${id}`;
   const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, place = r => W()?.runs()[rootOf(r)] || 'Another mountain';
   const load = () => ready ||= (async () => { try { list = (await GHOSTBOX.all('ghosts')).map(g => ({ ...g, head: head(g.file) })).filter(g => g.head).sort((a, b) => b.at - a.at); sent = await GHOSTBOX.all('sent'); } catch (e) { console.warn(e); } })();
@@ -19,7 +19,10 @@ const makeGhostBook = app => {
   const here = () => { const now = rootOf(W()?.currentRun()); return list.filter(g => rootOf(g.head.run) === now); };
   function show() {
     const w = W(); if (!w) return; root = w.currentRun(); const used = new Set(), out = [];
-    for (const g of here().filter(g => g.on)) {
+    // In a race you only see the riders you chase (racing.js).
+    for (const [i, g] of (rivals || []).entries()) { let el = tags.get(g.id); if (!el) { el = document.createElement('span'); el.className = 'ghost'; el.hidden = true; el.append(document.createElement('b'), document.createElement('i')); $('crewTags').append(el); tags.set(g.id, el); }
+      el.firstChild.textContent = g.name; const c = TINTS[i % TINTS.length]; el.style.setProperty('--c', c); out.push({ id: g.id, name: g.name, colour: c, el, line: g.line, o: app.dress(g.line) }); }
+    if (!rivals) for (const g of here().filter(g => g.on)) {
       if (out.length >= SHOWN) break; let line = lines.get(g.id); if (!line) { try { lines.set(g.id, line = w.openGhost(g.file)); } catch (e) { console.warn(e); g.bad = true; continue; } }
       let c = tint(g); for (let i = 0; used.has(c) && i < TINTS.length; i++) c = TINTS[(TINTS.indexOf(c) + 1) % TINTS.length]; used.add(c); g.colour = c;
       let el = tags.get(g.id); if (!el) { el = document.createElement('span'); el.className = 'ghost'; el.hidden = true; el.append(document.createElement('b'), document.createElement('i')); $('crewTags').append(el); tags.set(g.id, el); }
@@ -96,6 +99,8 @@ const makeGhostBook = app => {
     ready() { load().then(show); if (wanted) answer(); },
     // Called while you ride: another run has other ghosts.
     tick() { const w = W(); if (w && w.currentRun() !== root) show(); },
+    // The riders to chase in a race: [{id, name, line}], or null for your friends' ghosts again.
+    rivals(l) { if (!l && !rivals) return; rivals = l; if (W()) { W().ghosts([]); for (const [id, el] of tags) { el.remove(); tags.delete(id); } show(); } },
     // Someone in your group left one.
     async got(id) { try { return (await fetchOne(id)).head; } catch (e) { console.warn(e); return null; } },
     share(id) { only = id; app.sheet(`<div class="rideSettings"><div class="brand"><h2>Send your line</h2><button data-shut>Done</button></div><p>A friend gets your ghost to ride with, on the very line you just rode.</p>${html(id)}</div>`); wire(); },
