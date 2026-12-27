@@ -8,7 +8,8 @@ const TYPE = { int16: Int16Array, uint16: Uint16Array, int8: Int8Array, uint8: U
 export const LOWS = { wide: 'wide' };
 // Which shape each top is cut from, and which stitching goes on it. A hood that is up is its own shape, and a tee is a knit with bare arms.
 const CUT = { shell: ['jacket', 'zipup'], anorak: ['jacket', 'anorak'], sherpa: ['jacket', 'fleece'], flannel: ['shirt', 'flannel'], hoodie: ['hoodie', 'hoodie'], knit: ['hoodie', 'hoodie'], puffer: ['puffer', 'puffer'] };
-export const TOPS = Object.keys(CUT), topOf = (cut, up, tee) => !CUT[cut] || (up && cut === 'puffer') ? null : tee ? ['tee', 'tee'] : up ? ['shell', 'shell'] : CUT[cut];
+const UP = { hoodie: ['hoodup', 'hoodup'], knit: ['hoodup', 'hoodup'] };
+export const TOPS = Object.keys(CUT), topOf = (cut, up, tee) => !CUT[cut] || (up && cut === 'puffer') ? null : tee ? ['tee', 'tee'] : up ? UP[cut] || ['shell', 'shell'] : CUT[cut];
 // Until a top has arrived, the rider wears another one in the same colours.
 export const onRack = top => !top || rack.has(top[0]) ? top : Object.values(CUT).find(c => rack.has(c[0])) || (rack.has('shell') ? ['shell', 'shell'] : top);
 export const piecesOf = (o, board) => { const low = LOWS[o.leg] || (board ? 'wide' : 'baggy'), tee = !!o.under && o.cut === 'knit'; return [low, ...(topOf(o.cut, o.hat === 'hood' && !tee, tee) || ['shell', 'shell'])]; };
@@ -21,7 +22,7 @@ export function unpack(name, buffer) {
 const get = async (url, as) => { const r = await fetch(url); if (!r.ok) throw Error('No ' + url); return r[as](); }, prints = new Map();
 // Names of shapes and stitching: with none, everything. The rider's own come first, so the first visit never waits for the whole wardrobe.
 export const fetchCloth = (names = [...SHAPES, ...PICTURES], base = '/cloth/') => Promise.all([fetchFace(base).catch(e => console.warn(e)), fetchHands(base).catch(e => console.warn(e)), rack.has('body') || get(base + 'body.cloth', 'arrayBuffer').then(b => unpack('body', b)).catch(e => console.warn(e)), ...SHAPES.filter(n => names.includes(n) && !rack.has(n)).map(async n => unpack(n, await get(base + n + '.cloth', 'arrayBuffer'))), ...PICTURES.filter(n => names.includes(n) && !prints.has(n)).map(async n => prints.set(n, unfold(await createImageBitmap(await get(base + n + '.webp', 'blob')))))]).then(r => { fetchFabrics(); return r; }); // the fabric scans come after, so they never hold up the start
-export const SHAPES = ['baggy', 'wide', 'shell', 'jacket', 'hoodie', 'puffer', 'shirt', 'tee'], PICTURES = ['baggy', 'wide', 'shell', 'zipup', 'anorak', 'fleece', 'hoodie', 'puffer', 'flannel', 'tee'];
+export const SHAPES = ['baggy', 'wide', 'shell', 'jacket', 'hoodie', 'hoodup', 'puffer', 'shirt', 'tee'], PICTURES = ['baggy', 'wide', 'shell', 'zipup', 'anorak', 'fleece', 'hoodie', 'hoodup', 'puffer', 'flannel', 'tee'];
 // The picture file holds four grey ones side by side, which stay sharp when squeezed. Here they become the four channels of one texture.
 function unfold(img) {
   const n = img.width / 2, c = document.createElement('canvas'); c.width = c.height = n * 2; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); const d = new Uint32Array(x.getImageData(0, 0, n * 2, n * 2).data.buffer), o = new Uint8Array(n * n * 4);
