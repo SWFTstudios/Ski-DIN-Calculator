@@ -32,6 +32,6 @@ test('Down the middle of an open trail there is nothing to warn about',()=>{
   assert.ok(warned<n*.05,`${warned} of ${n}`);
 });
 test('Side hits ahead are marked in free roam',()=>{
-  let n=0;for(const h of roam.hits.slice(0,80)){const p=at({s:h.s-25*h.c,x:h.x-25*h.n,base:h.way},12);n+=featuresAhead({course:roam,p}).some(o=>o.key==='hit'+h.s);}assert.ok(n>70,n+' of 80');
+  let n=0;for(const h of roam.hits.slice(0,80)){const p=at({s:h.s-25*h.c,x:h.x-25*h.n,base:h.way},12);n+=featuresAhead({course:roam,p}).some(o=>o.key==='hit'+h.s+','+h.x);}assert.ok(n>70,n+' of 80');
 });
 test('Trail poles know their color',()=>{assert.equal(levelOf('coppandysencore'),'blue');assert.equal(levelOf('laps'),'');});

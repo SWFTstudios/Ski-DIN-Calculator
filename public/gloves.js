@@ -113,4 +113,4 @@ export function mitt(H, side, look) {
   const [c, trim] = tones(look); return file ? (HANDS[look.hands] || HANDS.mitts)(H, side, c, trim, look) : plain(H, side, look.hands === 'bare' ? look.skin : c);
 }
 // Points on the closed and the hooked hand, from the wrist: the middle of a held pole, and the edge the fingers are hooked round.
-export const HOLD = [-.0198, -.0575, .004], EDGE = [-.021, -.066, .002];
+export const HOLD = [-.0198, -.0575, .004], EDGE = [-.0125, -.0700, .002];

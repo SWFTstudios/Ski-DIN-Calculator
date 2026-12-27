@@ -65,7 +65,7 @@ export function liftEvents(was,seat){
 }
 
 /* The moments between two pictures. `was` is what `keep` saved from the last one. */
-export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor(((p.stride||0)-1.35)/Math.PI),fix:p.fix?.what||'',hop:p.hop||0,pin:p.pinL??-9,thuds:Math.round(p.thuds||0)});
+export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor(((p.stride||0)-1.35)/Math.PI),fix:p.fix?.what||'',hop:p.hop||0,pin:p.pinL??-9,thuds:Math.round(p.thuds||0),flings:p.flings||0,smashed:p.stats?.smashed||0});
 export function events(was,p){
   if(!was)return [];
   const now=keep(p), out=[], slid=s=>s==='rail'||s==='box';
@@ -80,6 +80,8 @@ export function events(was,p){
   }else if(now.surface==='air'&&was.surface!=='air'&&p.airTime<.2){
     if(p.popped)out.push(['pop',clamp((p.vy||0)/5,.35,1)]);
   }
+  if(now.flings>(was.flings||0))out.push(['fling',1]);
+  if(now.smashed>(was.smashed||0))out.push(['smash',1]);
   if(now.foot&&was.foot&&now.step!==was.step)out.push(['step',p.run?.8:.5]);
   if(!now.foot&&now.surface==='snow'&&now.pin>was.pin+.3)out.push(['step',.45]); // the poles bite
   if(was.fix&&!now.fix)out.push(['click',.7]);
@@ -235,6 +237,9 @@ export function makeDesk(ctx,out=ctx.destination){
     railOff(t,k){puff(t,{type:"bandpass",hz:3200,q:1.1,gain:.68*k,fall:.047,end:950});tone(t,{hz:210,end:95,gain:.34*k,fall:.055});bars(t,k*.13,[[416,1,.4],[1127,.7,.45],[2183,.4,.3]]);},
     boxOff(t,k){tone(t,{hz:130,end:95,gain:.4*k,fall:.07});},
     step(t,k){puff(t,{sound:'crackle',type:'bandpass',hz:1500+R()*500,q:.6,gain:1.5*k,rise:.02,fall:.13});puff(t,{sound:'pink',hz:300,gain:.6*k,fall:.06});},
+    // Thrown into the air by a bumper, a vent or a cannon: a springy note going up, and the rush of air.
+    fling(t,k){tone(t,{hz:150,end:520,gain:.30*k,fall:.34,type:'triangle'});tone(t,{hz:70,end:46,gain:.5*k,fall:.16});puff(t,{type:'bandpass',hz:900,gain:.4*k,fall:.4});},
+    smash(t,k){for(const [d,g] of [[0,1],[.05,.7],[.12,.5],[.21,.3]]){bars(t+d,.12*k*g,[[3120+d*2600,1,.06],[4730-d*3000,.7,.05]]);puff(t+d,{type:'highpass',hz:3200,gain:.4*k*g,fall:.07});}},
     // A chair's steel grip over one wheel with a rubber tyre: a dull knock with a little ring.
     knock(t,k){tone(t,{hz:205+R()*30,end:120,gain:.5*k,fall:.035});puff(t,{sound:'pink',type:'bandpass',hz:820+R()*260,q:1.2,gain:.9*k,fall:.035});bars(t,.05*k,[[690,1,.05],[1610,.6,.03]]);},
     // The safety bar hits its stop.

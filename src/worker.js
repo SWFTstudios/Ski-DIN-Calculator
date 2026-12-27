@@ -12,6 +12,7 @@ import shape from '../public/shape.js';
 import anatomy from '../public/anatomy.js';
 import drape from '../public/drape.js';
 import dangle from '../public/dangle.js';
+import decals from '../public/decals.js';
 import stuff from '../public/stuff.js';
 import face from '../public/face.js';
 import faceShape from '../public/cloth/face.cloth';
@@ -45,6 +46,8 @@ import onboard from '../public/onboard.js';
 import onboardCss from '../public/onboard.css';
 import lookCss from '../public/look.css';
 import barCss from '../public/bar.css';
+import pauseMenuCss from '../public/pausemenu.css';
+import pauseDeck from '../public/pausedeck.js';
 import rideHudCss from '../public/ridehud.css';
 import rideHud from '../public/ridehud.js';
 import bar from '../public/bar.js';
@@ -83,6 +86,7 @@ import needle from '../public/needle.js';
 import rocks from '../public/rocks.js';
 import goggles from '../public/goggles.js';
 import wet from '../public/wet.js';
+import save from '../public/save.js';
 import stills from '../public/stills.js';
 import lessons from '../public/lessons.js';
 import home from '../public/home.html';
@@ -108,6 +112,7 @@ import clips from '../public/clips.js';
 import rider from '../public/rider.js';
 import freeride from '../public/freeride.js';
 import takeoff from '../public/takeoff.js';
+import airForm from '../public/form.js';
 import world from '../public/world.js';
 import sound from '../public/sound.js';
 import course from '../public/course.js';
@@ -211,8 +216,39 @@ import chairsJs from '../public/chairs.js';
 import rideupJs from '../public/rideup.js';
 import villageJs from '../public/village.js';
 import villageView from '../public/villageview.js';
+import wildJs from '../public/wild.js';
+import lightingJs from '../public/lighting.js';
+import aspensWebp from '../public/aspens.webp';
+import grassWebp from '../public/grass.webp';
+import scansJs from '../public/scans.js';
+import scansWebp from '../public/scans.webp';
+import reliefWebp from '../public/relief.webp';
+import roomsWebp from '../public/rooms.webp';
+import firsWebp from '../public/firs.webp';
+import boughWebp from '../public/bough.webp';
+import vistaJs from '../public/vista.js';
+import bigbearView from '../public/ranges/bigbear.webp';
+import breckenridgeView from '../public/ranges/breckenridge.webp';
+import buttermilkView from '../public/ranges/buttermilk.webp';
+import copperView from '../public/ranges/copper.webp';
+import keystoneView from '../public/ranges/keystone.webp';
+import mammothView from '../public/ranges/mammoth.webp';
+import parkcityView from '../public/ranges/parkcity.webp';
+import rukaView from '../public/ranges/ruka.webp';
+import tremblantView from '../public/ranges/tremblant.webp';
 import minimap from '../public/minimap.js';
 import jibs from '../public/jibs.js';
+import peaks from '../public/peaks.js';
+import peaksView from '../public/peaksview.js';
+import worlds from '../public/worlds.js';
+import levelJs from '../public/level.js';
+import leviathan from '../public/leviathan.js';
+import toybox from '../public/toybox.js';
+import toyview from '../public/toyview.js';
+import stockJs from '../public/stock.js';
+import mallJs from '../public/mall.js';
+import mallview from '../public/mallview.js';
+import worldsView from '../public/worldsview.js';
 import city from '../public/city.js';
 import cityView from '../public/cityview.js';
 import steel from '../public/steel.js';
@@ -261,15 +297,19 @@ const FILES = {
   '/contest.js': [contestJs, JS], '/cloth/moods.cloth': [moodShapes, CLOTH], '/feelings.js': [feelingsJs, JS], '/gestures.js': [gesturesJs, JS], '/contestview.js': [contestView, JS], '/contestui.js': [contestUi, JS], '/contest.css': [contestCss, CSS],
   '/motion.js': [motion, JS], '/closeup.js': [closeUp, JS], '/meet.js': [meetUp, JS], '/ragdoll.js': [ragdoll, JS], '/yard.js': [yard, JS], '/moves.js': [moves, JS], '/marker.js': [marker, JS], '/tailor.js': [tailor, JS], '/steez.js': [steez, JS], '/shape.js': [shape, JS], '/anatomy.js': [anatomy, JS], '/drape.js': [drape, JS], '/ghosts.js': [ghostsJs, JS], '/ghostline.js': [ghostLine, JS], '/herd.js': [herdJs, JS], '/crowd.js': [crowdJs, JS], '/population.js': [population, JS], '/people.js': [people, JS], '/basefolk.js': [baseFolk, JS], '/baseview.js': [baseView, JS], '/crowdview.js': [crowdView, JS], '/stuff.js': [stuff, JS], '/scan.js': [scan, JS], '/scanned.js': [scanned, JS], '/scan.css': [scanCss, CSS], '/face.js': [face, JS], '/cloth/face.cloth': [faceShape, CLOTH], '/cloth/body.cloth': [bodyShape, CLOTH], '/cloth/face.webp': [faceSkin, 'image/webp'], '/cloth/baggy.cloth': [baggy, CLOTH], '/cloth/wide.cloth': [wide, CLOTH], '/cloth/shell.cloth': [shell, CLOTH], '/cloth/hoodie.cloth': [hoodie, CLOTH], '/cloth/jacket.cloth': [jacket, CLOTH], '/cloth/shirt.cloth': [shirt, CLOTH], '/cloth/tee.cloth': [tee, CLOTH], '/cloth/puffer.cloth': [puffer, CLOTH], '/cloth/baggy.webp': [baggySewn, 'image/webp'], '/cloth/wide.webp': [wideSewn, 'image/webp'], '/cloth/shell.webp': [shellSewn, 'image/webp'], '/cloth/hoodie.webp': [hoodieSewn, 'image/webp'], '/cloth/zipup.webp': [zipupSewn, 'image/webp'], '/cloth/fleece.webp': [fleeceSewn, 'image/webp'], '/cloth/flannel.webp': [flannelSewn, 'image/webp'], '/cloth/tee.webp': [teeSewn, 'image/webp'], '/cloth/anorak.webp': [anorakSewn, 'image/webp'], '/cloth/puffer.webp': [pufferSewn, 'image/webp'], '/keys.css': [keysCss, CSS], '/menu.css': [menuCss, CSS], '/keys.js': [keys, JS], '/setups.js': [setups, JS], '/controlsui.js': [controlsui, JS], '/rumble.js': [rumble, JS], '/views.js': [views, JS], '/crew.js': [crew, JS], '/selfie.js': [selfie, JS], '/filmers.js': [filmers, JS], '/actioncam.js': [actioncam, JS], '/actionview.js': [actionview, JS], '/camui.js': [camui, JS], '/replay.js': [replay, JS], '/studio.js': [studio, JS], '/studio.css': [studioCss, CSS], '/video.js': [video, JS], '/cell.js': [cell, JS],
   '/places.js': [places, JS], '/painted.js': [painted, JS], '/picker.js': [pickerJs, JS], '/lounge.js': [loungeJs, JS], '/smalltalk.js': [smalltalkJs, JS], '/hangout.js': [hangoutJs, JS], '/hangview.js': [hangviewJs, JS], '/hangui.js': [hanguiJs, JS], '/picker.css': [pickerCss, CSS], '/relief.js': [reliefJs, JS], '/ranges.js': [rangesJs, JS],
-  '/dangle.js': [dangle, JS], '/cloth/hoodup.cloth': [hoodup, CLOTH], '/cloth/hoodup.webp': [hoodupSewn, 'image/webp'],
+  '/dangle.js': [dangle, JS], '/decals.js': [decals, JS], '/cloth/hoodup.cloth': [hoodup, CLOTH], '/cloth/hoodup.webp': [hoodupSewn, 'image/webp'],
   '/angles.js': [angles, JS],
+  '/pausemenu.css': [pauseMenuCss, CSS], '/pausedeck.js': [pauseDeck, JS],
   '/village.js': [villageJs, JS], '/villageview.js': [villageView, JS], '/minimap.js': [minimap, JS], '/parks.js': [parks, JS], '/parkfit.js': [parkFit, JS], '/parkcrew.js': [parkCrew, JS], '/ask.js': [askJs, JS], '/lesson.js': [lessonJs, JS], '/firstpark.js': [firstPark, JS], '/parkview.js': [parkView, JS], '/builder.js': [builderJs, JS], '/builder.css': [builderCss, CSS], '/marks.js': [marks, JS], '/weather.js': [weather, JS], '/snowfall.js': [snowfall, JS], '/lodge.js': [lodgeJs, JS], '/lodge.webp': [lodgeRack, 'image/webp'], '/kiosk.js': [kiosk, JS], '/kioskprint.js': [kioskPrint, JS], '/kiosk.webp': [kioskPrints, 'image/webp'], '/kioskrack.webp': [kioskRack, 'image/webp'], '/jibs.js': [jibs, JS], '/steel.js': [steel, JS], '/online.js': [online, JS], '/online.css': [onlineCss, CSS], '/net.js': [net, JS], '/pipe.js': [pipe, JS], '/hall.js': [hall, JS], '/roam.js': [roam, JS], '/roamview.js': [roamView, JS], '/graphics.js': [graphics, JS], '/rich.js': [rich, JS], '/ridehud.css': [rideHudCss, CSS], '/ridehud.js': [rideHud, JS], '/cloth/hands.cloth': [handShapes, CLOTH],
+  '/scans.js': [scansJs, JS], '/wild.js': [wildJs, JS], '/lighting.js': [lightingJs, JS],
   '/arrival.js': [arrivalJs, JS], '/helicopter.js': [helicopterJs, JS], '/liftline.js': [liftlineJs, JS], '/liftsound.js': [liftsoundJs, JS], '/chairs.js': [chairsJs, JS], '/rideup.js': [rideupJs, JS],
   '/onfoot.js': [onfoot, JS], '/city.js': [city, JS], '/cityview.js': [cityView, JS],
+  '/stock.js': [stockJs, JS], '/mall.js': [mallJs, JS], '/mallview.js': [mallview, JS], '/peaks.js': [peaks, JS], '/peaksview.js': [peaksView, JS], '/worlds.js': [worlds, JS], '/level.js': [levelJs, JS], '/leviathan.js': [leviathan, JS], '/toybox.js': [toybox, JS], '/toyview.js': [toyview, JS], '/worldsview.js': [worldsView, JS],
   '/split.js': [split, JS], '/phone.js': [phone, JS], '/looks.js': [looks, JS], '/timeline.js': [timeline, JS], '/padedit.js': [padEdit, JS], '/party.js': [party, JS], '/party.css': [partyCss, CSS], '/link.js': [link, JS], '/qr.js': [qr, JS], '/pad.html': [padPage, HTML], '/pad.js': [padJs, JS], '/pad.css': [padCss, CSS], '/poling.js': [poling, JS], '/film.js': [filmModel, JS], '/storyboard.js': [storyboard, JS],
-  '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/neck.js': [neck, JS], '/chop.js': [chop, JS], '/needle.js': [needle, JS], '/rocks.js': [rocks, JS], '/goggles.js': [goggles, JS], '/wet.js': [wet, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/find.js': [find, JS], '/clips.js': [clips, JS],
-  '/sync.js': [sync, JS], '/safety.js': [safety, JS], '/review.html': [review, HTML], '/review.js': [reviewJs, JS], '/cloud.js': [cloud, JS], '/project.js': [project, JS], '/privacy.html': [privacy, HTML], '/terms.html': [terms, HTML], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/takeoff.js': [takeoff, JS], '/world.js': [world, JS], '/sound.js': [sound, JS], '/course.js': [course, JS], '/ruka.js': [ruka, JS], '/tremblant.js': [tremblant, JS], '/resorts.js': [resorts, JS], '/joins.js': [joins, JS], '/forks.js': [forks, JS], '/tremblantmap.js': [tremblantmap, JS], '/trailmap.js': [trailmap, JS], '/contours.js': [contours, JS], '/mountain.js': [mountain, JS], '/powder.js': [powder, JS], '/prints.js': [prints, JS], '/caked.js': [caked, JS], '/body.js': [body, JS], '/kit.js': [kit, JS], '/gloves.js': [gloves, JS], '/wear.js': [wear, JS], '/flow.js': [flow, JS], '/wardrobe.js': [wardrobe, JS], '/coach.js': [coach, JS], '/coachview.js': [coachView, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
-  '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png'], '/icon-mask.png': [iconMask, 'image/png'], '/favicon.png': [favicon, 'image/png'], '/favicon.ico': [favicon, 'image/png'], '/wardrobe.webp': [racks, 'image/webp'], '/fabrics.webp': [fabricScans, 'image/webp'],
+  '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/neck.js': [neck, JS], '/chop.js': [chop, JS], '/needle.js': [needle, JS], '/rocks.js': [rocks, JS], '/goggles.js': [goggles, JS], '/wet.js': [wet, JS], '/save.js': [save, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/find.js': [find, JS], '/clips.js': [clips, JS],
+  '/sync.js': [sync, JS], '/safety.js': [safety, JS], '/review.html': [review, HTML], '/review.js': [reviewJs, JS], '/cloud.js': [cloud, JS], '/project.js': [project, JS], '/privacy.html': [privacy, HTML], '/terms.html': [terms, HTML], '/strip.js': [strip, JS], '/account.js': [account, JS], '/rider.js': [rider, JS], '/freeride.js': [freeride, JS], '/takeoff.js': [takeoff, JS], '/form.js': [airForm, JS], '/world.js': [world, JS], '/sound.js': [sound, JS], '/course.js': [course, JS], '/ruka.js': [ruka, JS], '/tremblant.js': [tremblant, JS], '/resorts.js': [resorts, JS], '/joins.js': [joins, JS], '/forks.js': [forks, JS], '/tremblantmap.js': [tremblantmap, JS], '/trailmap.js': [trailmap, JS], '/contours.js': [contours, JS], '/mountain.js': [mountain, JS], '/powder.js': [powder, JS], '/prints.js': [prints, JS], '/caked.js': [caked, JS], '/body.js': [body, JS], '/kit.js': [kit, JS], '/gloves.js': [gloves, JS], '/wear.js': [wear, JS], '/flow.js': [flow, JS], '/wardrobe.js': [wardrobe, JS], '/coach.js': [coach, JS], '/coachview.js': [coachView, JS], '/sw.js': [sw, JS], '/vendor/three-0.170.0.module.min.js': [three, JS],
+  '/vista.js': [vistaJs, JS], '/ranges/bigbear.webp': [bigbearView, 'image/webp'], '/ranges/breckenridge.webp': [breckenridgeView, 'image/webp'], '/ranges/buttermilk.webp': [buttermilkView, 'image/webp'], '/ranges/copper.webp': [copperView, 'image/webp'], '/ranges/keystone.webp': [keystoneView, 'image/webp'], '/ranges/mammoth.webp': [mammothView, 'image/webp'], '/ranges/parkcity.webp': [parkcityView, 'image/webp'], '/ranges/ruka.webp': [rukaView, 'image/webp'], '/ranges/tremblant.webp': [tremblantView, 'image/webp'],
+  '/manifest.webmanifest': [manifest, 'application/manifest+json'], '/icon.png': [icon, 'image/png'], '/icon-mask.png': [iconMask, 'image/png'], '/favicon.png': [favicon, 'image/png'], '/favicon.ico': [favicon, 'image/png'], '/wardrobe.webp': [racks, 'image/webp'], '/fabrics.webp': [fabricScans, 'image/webp'], '/scans.webp': [scansWebp, 'image/webp'], '/relief.webp': [reliefWebp, 'image/webp'], '/rooms.webp': [roomsWebp, 'image/webp'], '/firs.webp': [firsWebp, 'image/webp'], '/bough.webp': [boughWebp, 'image/webp'], '/aspens.webp': [aspensWebp, 'image/webp'], '/grass.webp': [grassWebp, 'image/webp'],
   ...RELIEFS,
   ...Object.fromEntries(Object.entries(LANDS).map(([name, land]) => [`/land/${name}.js`, [land, JS]]))
 };

@@ -200,7 +200,10 @@ vec3 bones(vec3 c){ vec3 p=vRest;float m=abs(p.x),d=vWear.x,b=0.;
     float hip=abs(length(vec2(m-.034+p.y*.35,(p.y+.035)*1.3))-.026);b=max(b,f*smoothstep(.01,.007,hip)); }
   return mix(c,vec3(.9,.88,.8),clamp(b,0.,1.)); }
 vec3 cow(vec3 c){ vec3 p=vRest*vec3(11.,9.,11.);p+=n3(p*1.7)*.8;return mix(c,vec3(.07,.06,.055),smoothstep(.53,.55,n3(p+2.))); }
-vec3 block(vec3 a,vec3 b){ vec3 p=vRest;float y=p.y+p.x*.35,w=sleeve()>.4?vWear.x:9.;vec3 o=mix(a,b,step(.16,y));o=mix(o,vec3(.95,.78,.2),step(abs(y-.15),.012));if(w<3.){o=w<.75?b:w<1.35?vec3(.95,.78,.2):a;}
+// Two cloths meet in a seam: a clean edge at any distance, with a dark stitched groove along it. d is how far past the seam this point is.
+float past(float d){ float e=min(fwidth(d),.02)*.75+1e-5;return smoothstep(-e,e,d); }
+float seam(float d,float w){ float e=min(fwidth(d),.02);return 1.-.5*(1.-smoothstep(w,w+e+1e-5,abs(d)))*w/(w+e*.6); }
+vec3 block(vec3 a,vec3 b){ vec3 p=vRest;float y=p.y+p.x*.35,w=sleeve()>.4?vWear.x:9.;vec3 gold=vec3(.95,.78,.2),o=mix(mix(a,gold,past(y-.138)),b,past(y-.162))*seam(y-.138,.0012)*seam(y-.162,.0012);if(w<3.)o=mix(mix(b,gold,past(w-.75)),a,past(w-1.35))*seam(w-.75,.009)*seam(w-1.35,.009);
   float z=abs(fract(p.x*9.)-.5)*.05+p.y;return mix(o,vec3(.1,.09,.16),step(abs(z-.045),.006)*step(w,9.)*step(8.,w)); }
 vec3 crew(vec3 c){ vec3 p=vRest;float m=abs(p.x),b=sleeve()>.4?band(vWear.x-1.35,.12):max(band(p.y-.055,.02),band(m-.055,.016)*step(.055,p.y));float t=sleeve()>.4?band(vWear.x-1.35,.24):max(band(p.y-.055,.036),band(m-.055,.032)*step(.055,p.y));
   return mix(mix(c,vec3(.86,.92,.2),t),vec3(1.15,1.18,1.2),b); }
@@ -222,7 +225,8 @@ vec3 ice(vec3 a,vec3 b){ vec2 q=round_()*vec2(15.,13.);float d1=9.,d2=9.,id=0.;v
 vec3 marked(vec3 c){ float f=step(0.,vRest.z);float w=mix(.25,.205,f);vec2 q=vec2(vRest.x*(f*2.-1.)/w+.5,(vRest.y-mix(.02,.07,f))/w);
   vec4 m=texture2D(mark,vec2((clamp(q.x,.004,.996)+1.-f)*.5,q.y));if(sleeve()>.4||vCloth<0.||!gl_FrontFacing||q.x<0.||q.x>1.||q.y<0.||q.y>1.)return c;
   return mix(c,pow(m.rgb/max(m.a,.01),vec3(2.2)),m.a); }
-vec3 topOf(){ vec3 c=jacket;float y=vRest.y;if(CUT(2.)&&y>.2)c=second;if(CUT(4.)&&!PRINT(4.)&&!PRINT(9.)){ if(DRAPED_?(sleeve()>.5?vWear.x<.92:y>(vRest.z>0.?.192+abs(vRest.x)*.12:.215-abs(vRest.x)*.1)):y>.178)c=second; }
+vec3 topOf(){ vec3 c=jacket;float y=vRest.y;bool arm_=sleeve()>.5;float brk=-1.;if(CUT(2.))brk=DRAPED_&&arm_?.62-vWear.x:y-.2;if(CUT(4.)&&!PRINT(4.)&&!PRINT(9.))brk=DRAPED_?(arm_?.92-vWear.x:y-(vRest.z>0.?.192+abs(vRest.x)*.12:.215-abs(vRest.x)*.1)):y-.178;
+  if(CUT(2.)||CUT(4.))c=mix(c,second,past(brk))*seam(brk,arm_&&DRAPED_?.009:.0012);
   if(CUT(5.))c=plaid(c);if(CUT(6.)&&!DRAPED_&&sleeve()<.4&&vRest.z>0.&&box(vec2(vRest.x-.052,y-.15),vec2(.03,.034),.004)<0.)c=mix(c*.42,second,.25);
   if(PRINT(1.))c=dye(jacket,second);if(PRINT(2.))c=bones(c);if(PRINT(3.))c=cow(c);if(PRINT(4.))c=block(jacket,second);if(PRINT(5.))c=crew(c);if(PRINT(6.))c=peaks(jacket,second);if(PRINT(7.))c=aurora(jacket);if(PRINT(8.))c=leopard(jacket,second);if(PRINT(9.))c=ice(jacket,second);
   c=marked(c);
@@ -323,8 +327,10 @@ ${draped ? 'sewn_=texture2D(sewn,vSewn);float ink_=sewn_.a*2.-1.;lineAt=clamp(-i
 diffuseColor.rgb*=mix(over_<1.?lowOf():vec3(0.),over_>0.?topOf():vec3(0.),over_)${shot ? draped.kind === 'low' ? ';diffuseColor.rgb=shotOf(diffuseColor.rgb)' : ';diffuseColor.rgb=marked(shotOf(diffuseColor.rgb))' : ''};
 diffuseColor.rgb*=tone*mix(1.,.42,clamp(lineAt,0.,1.));
 ` + (draped ? `laid=lay(woven.x,woven.y,vRest*tall,vOut,ux_,uy_);worn_=lay(12.,.5,vRest*tall,vOut,wx_,wy_);diffuseColor.rgb*=laid.b*worn_.b*1.55;` : 'diffuseColor.rgb*=.93+.14*n3(vRest*420.);') + (draped ? `
+// Worn cloth is never one flat colour: it fades in patches, and the pant cuffs and the seat pick up melt and dirt.
+diffuseColor.rgb*=.9+.2*n3(vRest*13.);if(vCloth<0.){ float low_=smoothstep(1.45,2.05,vWear.x+.25*n3(vRest*40.));diffuseColor.rgb*=1.-.3*low_; }
 float trim_=smoothstep(.12,.3,ink_);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.047,.052),trim_);
-diffuseColor.rgb*=mix(.55,1.,smoothstep(.0,.9,vOpen))*mix(.45,1.,smoothstep(.1,.95,sewn_.b))*(gl_FrontFacing?1.:mix(.5,.92,smoothstep(.03,.07,vRest.y)*(1.-smoothstep(.235,.26,vRest.y)))); // the inside is dark at the neck, hem and cuffs; at an armhole, where a tight fold can turn it outward, it passes for the outside
+diffuseColor.rgb*=mix(.55,1.,smoothstep(.0,.9,vOpen))*mix(.36,1.,smoothstep(.1,.95,sewn_.b))*(gl_FrontFacing?1.:mix(.5,.92,smoothstep(.03,.07,vRest.y)*(1.-smoothstep(.235,.26,vRest.y)))); // the inside is dark at the neck, hem and cuffs; at an armhole, where a tight fold can turn it outward, it passes for the outside
 diffuseColor.rgb*=1.+.35*pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition))*(gl_FrontFacing?1.:-1.),0.,1.),3.); // the soft edge light of cloth` : ''))
       .replace('#include <normal_fragment_maps>', draped ? `#include <normal_fragment_maps>
 { vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),a_=cross(py,normal),b_=cross(normal,px);vec2 ux=dFdx(vSewn),uy=dFdy(vSewn);vec3 S=a_*ux.x+b_*uy.x,T=a_*ux.y+b_*uy.y;float d_=max(dot(S,S),dot(T,T));
