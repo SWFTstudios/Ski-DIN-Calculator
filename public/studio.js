@@ -603,7 +603,7 @@ function makeStudio(app){
     const finishIn=(c,look,hits=[])=>finish.draw(c,null,w,h,{look,time:1.3,push:LOOKS.push(hits)})?finish.canvas:c;
     let base=null;
     facing=[()=>{base=snap({});put(['natural'],base);},...['vhs','fisheye','super8','night','pixel'].map(k=>()=>put([k,{vhs:'tape',fisheye:'skate',super8:'movie',night:'shift'}[k]],finishIn(base,k))),
-      ()=>{const c=snap({},'film');put(['film'],c);put(['hype'],finishIn(c,'none',[['whip',.1]]));},()=>put(['dusk'],snap({},'dusk')),()=>put(['mono'],snap({},'mono')),...[['sun','park'],['shade','powder'],['storm'],['city','street']].map(p=>()=>put(p,finishIn(base,p[0]))),
+      ()=>{const c=snap({},'film');put(['film'],c);put(['hype'],finishIn(c,'none',[['whip',.1]]));},()=>put(['dusk'],snap({},'dusk')),()=>put(['mono'],snap({},'mono')),...[['sun','park'],['shade','powder'],['storm'],['city','street'],['flood'],['red'],['deep'],['sodium'],['sunset']].map(p=>()=>put(p,finishIn(base,p[0]))),
       ()=>put(['moment'],snap({cam:'knuckle',size:0},'film')),()=>put(['raw'],snap({cam:'mid',size:0,src:Math.max(0,(best?.off??src)-.5)})),
       ()=>put(['buddy'],snap(W().filming?{cam:'follow',size:0,filmer:FILMER.tidy({who:'buddy'}),src:Math.max(0,(best?.off??src)-.6)}:{size:0},'film'))];
     // And a picture of every shot, for its card on the storyboard.

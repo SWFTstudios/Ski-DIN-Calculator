@@ -2,7 +2,7 @@
    you drop on one moment. It takes the drawn frame and the words on it and gives back one picture, so any camera can have any look, and
    the preview is the same as the saved video. Everything depends only on the time in the video, never on what was drawn before. */
 const LOOKS={
-  LIST:[['none','Clean'],['vhs','VHS'],['fisheye','Fisheye'],['super8','Super 8'],['night','Night vision'],['pixel','8-bit'],['sun','Bluebird'],['shade','In the shade'],['storm','Storm day'],['city','City'],['flood','Floodlit'],['red','Red light'],['deep','Deep blue'],['sodium','Street lamps'],['dusk','Last light']],
+  LIST:[['none','Clean'],['vhs','VHS'],['fisheye','Fisheye'],['super8','Super 8'],['night','Night vision'],['pixel','8-bit'],['sun','Bluebird'],['shade','In the shade'],['storm','Storm day'],['city','City'],['flood','Floodlit'],['red','Red light'],['deep','Deep blue'],['sodium','Street lamps'],['sunset','Last light']],
   // `secs` is how long it lasts on screen.
   HITS:{jolt:{name:'Jolt',secs:.5},punch:{name:'Zoom punch',secs:.7},flash:{name:'Flash',secs:.4},glitch:{name:'Glitch',secs:.55},whip:{name:'Whip',secs:.4},rumble:{name:'Rumble',secs:1.1},snow:{name:'Snow on the lens',secs:1}},
   // The look at a moment: a clip can have one of its own, for one red shot in a grey film.

@@ -267,9 +267,9 @@ export function makeCrew(take,course){
     if(last-free>2.2||!list.length)fill(free,last);else list.at(-1).to=last;
     // Someone who wants the snow on their lens lies down just below where you slash.
     if(P.slash)for(const q of slashes){const c=list.findIndex(c=>q.best>=c.from&&q.best<c.to);if(c<0)continue;
-      const was=list[c], a=Math.max(was.from,q.best-1.1), b=Math.min(was.to,q.best+1), j=at(q.best), k=wish||was.side||1, [s,x]=by(path.s[j],path.x[j],P.slash*near,k*.7,j), before=list.length;
+      const was=list[c], prev=list[c-1], a=Math.max(prev?Math.min(was.from,prev.from+.4):was.from,q.best-1.1), b=Math.min(was.to,q.best+1), j=at(q.best), k=wish||was.side||1, [s,x]=by(path.s[j],path.x[j],P.slash*near,k*.7,j), before=list.length;
       put({from:a,to:b,s,x,see:[at(a),at(q.best)]},j,k);const mine=list.splice(before,1)[0], rest=[];
-      if(a-was.from>.05)rest.push({...was,to:a});rest.push(mine);if(was.to-b>.05)rest.push({...was,from:b});list.splice(c,1,...rest);}
+      if(a-was.from>.05)rest.push({...was,to:a});else if(prev&&a<was.from)prev.to=a;rest.push(mine);if(was.to-b>.05)rest.push({...was,from:b});list.splice(c,1,...rest);}
     return {list,A};
   }
   const angles=new Map();
