@@ -711,6 +711,7 @@ export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,foundry:CITY,needle:NEEDLE,aca
 /* Made-up mountains, worked out in peaks.js. You ride them anywhere, like free roam. Being made up, they can be kinder than real snow: `float` is
    how much of the real pull of gravity there is in the air, and `cushion` how many times harder you can come down. */
 export const PEAKS=[
+  {id:'mall',name:'The Mall',place:'made up: seven floors, all downhill',run:'mallroam',about:'Closing time. Ride from the rooftop car park to the way out, through the food court, round the fountain and past the arcade. One wing has been shut for years, and there is something behind the walls.'},
   {id:'toys',name:'The Toy Store',place:'made up: you are toy size',run:'toyroam',about:'You are as small as a toy. Ride from the top shelf to the shop window, under the train, past the bears and through Santa’s workshop.'},
   {id:'leviathan',name:'Leviathan Peak',place:'a made-up giant',run:'levroam',about:'Three peaks on one hill, on the bones of something enormous. Each has a race with hidden shortcuts, a slopestyle, a superpipe, one huge jump and a wild side.'},
   {id:'cinder',name:'Cinderhead',place:'a made-up volcano',run:'cinroam',about:'Ride over a vent and it blows you into the sky. Jump the cracks of lava, or get hot feet.'},
@@ -734,6 +735,9 @@ TRAIL.levroam={name:'Leviathan Peak · Ride anywhere',events:[
   made('sugroam','Sugarfall','sugrush',5224,{float:.85,cushion:3},'Please don’t lick the rails.',{time:'candy',look:'icing',lodge:'THE COOKIE JAR'});
 }
 
+TRAIL.mallroam={name:'The Mall · Ride anywhere',events:[{id:'black-friday',title:'Black Friday',about:'Rooftop to the way out. First one there gets the bargain.',trail:'Black Friday'}],
+  land:'mallroam',open:true,start:'mallrace',length:4338,finish:5338,float:.85,cushion:3,credit:'A made-up world. No refunds.',
+  decor:{see:760,far:2300,made:true,time:'mall',look:'mall',title:'THE MALL',lodge:'CUSTOMER SERVICE',signs:[],guns:[],nets:[]}};
 TRAIL.toyroam={name:'The Toy Store · Ride anywhere',events:[{id:'big-dash',title:'The Big Dash',about:'Top shelf to shop window, through every department.',trail:'The Big Dash'}],
   land:'toyroam',open:true,start:'toyrace',length:4338,finish:5338,float:.85,cushion:3,credit:'A made-up world. No toys were harmed: they get up again.',
   decor:{see:760,far:2300,made:true,time:'toys',look:'toys',title:'THE TOY STORE',lodge:'THE CHECKOUT',signs:[],guns:[],nets:[]}};

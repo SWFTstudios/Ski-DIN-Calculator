@@ -45,6 +45,8 @@ const LIGHT={
   candy:{sun:[.62,.42,.42],key:'#fff0dc',power:2.45,above:'#ffd3ee',below:'#d9b8f0',fill:2,haze:'#ffd3e6',low:'#ffd9e6',mid:'#ffa9d6',high:'#8d74ea',glow:[1,.80,.70],lit:[1.05,.86,.96],shade:[.92,.78,.98],trees:[1,.92,.98],grey:'#d9c6d4',soil:[.74,.58,.80],odd:1},
   // Indoors, in a toy store: warm lamps, a ceiling painted like the sky, and shelves instead of far mountains (odd 4, mountain.js).
   toys:{sun:[-.55,.62,-.30],key:'#fff0d2',power:2.5,above:'#dcecff',below:'#ffd9c0',fill:2.2,haze:'#ffe3c6',low:'#ffe9cf',mid:'#bfe6ff',high:'#59b4f5',glow:[1,.86,.62],lit:[1,.92,.84],shade:[.94,.84,.86],trees:[1,.97,.92],grey:'#efdccb',soil:[.86,.62,.44],odd:4},
+  // The mall: white shop light with a pink glow, a glass roof with evening sky behind it, and rows of balconies instead of far mountains (odd 5).
+  mall:{sun:[.5,.66,-.34],key:'#fff6ea',power:2.3,above:'#d9e4ff',below:'#ffd2e6',fill:2.1,haze:'#ecdcf0',low:'#ffd9e8',mid:'#a9c4ff',high:'#5a7be8',glow:[1,.72,.80],lit:[1,.95,.96],shade:[.84,.80,.96],trees:[1,.96,.98],grey:'#e2d8ea',soil:[.62,.56,.72],odd:5},
   // The sun stands for the floodlights beside the trail, or for the moon where there are none.
   night:{sun:[-.55,.70,.45],key:'#fff1de',power:2.35,above:'#86a2de',below:'#8f9cc0',fill:1.15,haze:'#101a30',low:'#101a30',mid:'#101a30',high:'#101a30',glow:[0,0,0],lit:[1,1,1],shade:[1,1,1],trees:[1,1,1],grey:'#2a344a'}
 };

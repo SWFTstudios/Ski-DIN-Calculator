@@ -4,12 +4,13 @@ import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { roll } from './roam.js';
 import { V, paint, glow, mesh, horn, merge, tint } from './peaksview.js';
 import { ROOMS, roomAt } from './toybox.js';
-const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); }, pi = Math.PI;
+import { GOODS } from './mallview.js';
+export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); }; const pi = Math.PI;
 const RED = '#ff3b4e', GOLD = '#ffc21a', SKY = '#29b6ff', MINT = '#28d17c', PINK = '#ff6fb5', PLUM = '#9b5cff', ORANGE = '#ff7a1a', CREAM = '#fff4e0', INK = '#262a3a', WOOD = '#c98a4b', GAY = [RED, GOLD, SKY, MINT, PINK, PLUM, ORANGE], pick = n => GAY[((n % 7) + 7) % 7];
-const plastic = () => plastic.m ||= new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: '#5a5a5a' });
+export const plastic = () => plastic.m ||= new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: '#5a5a5a' });
 
 /* ---------- the floor ---------- */
-const rgb = c => new THREE.Color(c).toArray(), FLOOR = [['#e8404f', '#fff1df', '#2fae6b'], ['#ff9aa8', '#ffe08a', '#96dcff', '#a5ecc2'], ['#7ccf7a', '#8b93a3', '#fff6d8'], ['#d9b6ff', '#fff3fb'], ['#3f8cf0', '#2f6fd0', '#ff8a2a'], ['#d89a58', '#c07f41', '#a96a34'], ['#fbfbff', '#2c2f42'], ['#e23b52', '#ffd25a']].map(l => l.map(rgb));
+export function rgb(c) { return new THREE.Color(c).toArray(); } const FLOOR = [['#e8404f', '#fff1df', '#2fae6b'], ['#ff9aa8', '#ffe08a', '#96dcff', '#a5ecc2'], ['#7ccf7a', '#8b93a3', '#fff6d8'], ['#d9b6ff', '#fff3fb'], ['#3f8cf0', '#2f6fd0', '#ff8a2a'], ['#d89a58', '#c07f41', '#a96a34'], ['#fbfbff', '#2c2f42'], ['#e23b52', '#ffd25a']].map(l => l.map(rgb));
 /* The colour of the floor beside the runs, and in `k` how much of it covers the snow: wrapping paper, foam mats, a play mat with roads, dotted carpet, a race track, planks, and red carpet. */
 export function floor(course, s, x) {
   const n = course.near(s, x), e = n ? n.edge : 99, i = roomAt(s);
@@ -27,13 +28,13 @@ export function floor(course, s, x) {
 }
 
 /* ---------- toys ---------- */
-let fine = 1; // half of it for small toys further away
+export let fine = 1; // half of it for small toys further away
 // Round things keep their smooth shading; everything else is cut with flat faces.
-const dye = (g, c) => { g = g.toNonIndexed(); const a = new Float32Array(g.attributes.position.count * 3), k = rgb(c); for (let i = 0; i < a.length; i++) a[i] = k[i % 3]; g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-const smooth = (g, c, top) => top ? tint(g, c, top) : dye(g, c), ball = (r, x, y, z, c, sx = 1, sy = 1, sz = 1, n = r > .3 ? 16 : 10) => dye(new THREE.SphereGeometry(r, Math.max(5, Math.round(n * fine)), Math.max(4, Math.round(n * .7 * fine))).scale(sx, sy, sz).translate(x, y, z), c), box = (w, h, d, x, y, z, c, t = c) => tint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, t), can = (a, b, h, x, y, z, c, n = 12) => (n > 6 ? dye : tint)(new THREE.CylinderGeometry(a, b, h, n).translate(x, y, z), c), cone = (r, h, x, y, z, c, n = 12) => (n > 6 ? dye : tint)(new THREE.ConeGeometry(r, h, n).translate(x, y, z), c);
-const eyes = (x, y, z, r = .07) => [-1, 1].map(k => ball(r, k * x, y, z, INK, 1, 1, 1, 6)), FUR = ['#c98a55', '#f2d3a6', '#8b5a3c', '#ffb3cf', '#9fd0ff'];
+export const dye = (g, c) => { g = g.toNonIndexed(); const a = new Float32Array(g.attributes.position.count * 3), k = rgb(c); for (let i = 0; i < a.length; i++) a[i] = k[i % 3]; g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+export const smooth = (g, c, top) => top ? tint(g, c, top) : dye(g, c), ball = (r, x, y, z, c, sx = 1, sy = 1, sz = 1, n = r > .3 ? 16 : 10) => dye(new THREE.SphereGeometry(r, Math.max(5, Math.round(n * fine)), Math.max(4, Math.round(n * .7 * fine))).scale(sx, sy, sz).translate(x, y, z), c), box = (w, h, d, x, y, z, c, t = c) => tint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, t), can = (a, b, h, x, y, z, c, n = 12) => (n > 6 ? dye : tint)(new THREE.CylinderGeometry(a, b, h, n).translate(x, y, z), c), cone = (r, h, x, y, z, c, n = 12) => (n > 6 ? dye : tint)(new THREE.ConeGeometry(r, h, n).translate(x, y, z), c);
+export const eyes = (x, y, z, r = .07) => [-1, 1].map(k => ball(r, k * x, y, z, INK, 1, 1, 1, 6)); const FUR = ['#c98a55', '#f2d3a6', '#8b5a3c', '#ffb3cf', '#9fd0ff'];
 // Stripes that wind up a pole.
-const stripes = (g, a, b, turns = 5) => { g = g.toNonIndexed(); g.computeVertexNormals(); g.computeBoundingBox(); const p = g.attributes.position, { min, max } = g.boundingBox, c = new Float32Array(p.count * 3), A = rgb(a), B = rgb(b); for (let i = 0; i < p.count; i += 3) { let y = 0, w = 0; for (let j = 0; j < 3; j++) { y += p.getY(i + j) / 3; w += Math.atan2(p.getZ(i + j), p.getX(i + j)) / 3; } const u = Math.floor(((y - min.y) / (max.y - min.y) * turns + w / pi / 2) * 2); for (let j = 0; j < 3; j++) c.set(u % 2 ? A : B, (i + j) * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
+export const stripes = (g, a, b, turns = 5) => { g = g.toNonIndexed(); g.computeVertexNormals(); g.computeBoundingBox(); const p = g.attributes.position, { min, max } = g.boundingBox, c = new Float32Array(p.count * 3), A = rgb(a), B = rgb(b); for (let i = 0; i < p.count; i += 3) { let y = 0, w = 0; for (let j = 0; j < 3; j++) { y += p.getY(i + j) / 3; w += Math.atan2(p.getZ(i + j), p.getX(i + j)) / 3; } const u = Math.floor(((y - min.y) / (max.y - min.y) * turns + w / pi / 2) * 2); for (let j = 0; j < 3; j++) c.set(u % 2 ? A : B, (i + j) * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
 const hook = (h, r, c = RED) => stripes(horn([V(0, 0, 0), V(0, h * .4, 0), V(0, h * .78, 0), V(h * .06, h * .93, 0), V(h * .18, h, 0), V(h * .3, h * .93, 0), V(h * .33, h * .8, 0)], () => r, 8, 22), c, '#ffffff', 7);
 const beast = (fur, ears) => [ball(.62, 0, .66, 0, fur, 1, 1.05, .92), ball(.4, 0, .64, .32, CREAM, 1, 1.1, .7), ball(.46, 0, 1.52, .04, fur), ball(.2, 0, 1.42, .42, CREAM, 1, .8, .8, 8), ball(.07, 0, 1.49, .58, INK, 1.2, .9, 1, 6), ...eyes(.17, 1.62, .42), ...[-1, 1].flatMap(k => [ball(.22, k * .42, .16, .42, fur, .9, .85, 1.5, 8), ball(.17, k * .62, .92, .16, fur, .85, 1.6, .85, 8), ...ears(k, fur)])];
 const TOY = {
@@ -58,9 +59,9 @@ const TOY = {
   drum: n => [can(.95, .95, 1.3, 0, .65, 0, pick(n), 20), ...[.08, 1.26].map(y => can(1.02, 1.02, .16, 0, y, 0, GOLD, 20)), can(.9, .9, .05, 0, 1.36, 0, CREAM, 20), ...Array.from({ length: 10 }, (_, i) => tint(new THREE.BoxGeometry(.05, 1.25, .05).rotateZ(i % 2 ? .4 : -.4).translate(0, .67, .98).rotateY(i * pi / 5), CREAM)), ...[-1, 1].map(k => smooth(new THREE.CylinderGeometry(.05, .05, 1.4, 6).rotateZ(1.3 * k).translate(0, 1.5 + k * .06, k * .2), WOOD))],
   house: n => { const c = [PINK, SKY, GOLD, MINT][n % 4]; return [box(1.7, 1.2, 1.4, 0, .6, 0, c), tint(new THREE.CylinderGeometry(.02, 1.36, .9, 4).rotateY(pi / 4).translate(0, 1.64, 0), RED), box(.4, .7, .08, 0, .35, .72, CREAM), ...[-1, 1].flatMap(k => [box(.36, .36, .08, k * .55, .75, .72, '#fff7b8'), box(.08, .36, .36, k * .86, .75, .1, '#fff7b8')]), box(.24, .6, .24, .45, 1.8, -.1, CREAM)]; }
 };
-const cast = new Map(), toy = (kind, n, far = 0) => { const k = kind + n % 6 + (far ? 'far' : ''); if (!cast.has(k)) { fine = far ? .45 : 1; cast.set(k, merge(TOY[kind](n % 6))); fine = 1; } return cast.get(k); };
+const cast = new Map(); export const toy = (kind, n, far = 0) => { const k = kind + n % 6 + (far ? 'far' : ''); if (!cast.has(k)) { fine = far ? .45 : 1; cast.set(k, merge((TOY[kind] || GOODS[kind])(n % 6))); fine = 1; } return cast.get(k); };
 // Many painted shapes in one, with their letters if they have any.
-const join = (list, lettered) => { const g = merge(list); if (lettered) { const uv = new Float32Array(g.attributes.position.count * 2); let i = 0; for (const o of list) { uv.set(o.attributes.uv.array, i); i += o.attributes.uv.array.length; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); } return g; };
+export const join = (list, lettered) => { const g = merge(list); if (lettered) { const uv = new Float32Array(g.attributes.position.count * 2); let i = 0; for (const o of list) { uv.set(o.attributes.uv.array, i); i += o.attributes.uv.array.length; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); } return g; };
 // Building blocks: a letter in a coloured frame on every side.
 const print = () => { if (print.m) return print.m; const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const x = cv.getContext('2d'); for (let i = 0; i < 32; i++) { const a = i % 8 * 128, b = (i >> 3) * 128, c = pick(i * 3); x.fillStyle = c; x.fillRect(a, b, 128, 128); x.fillStyle = '#fff8ea'; x.fillRect(a + 13, b + 13, 102, 102); x.fillStyle = c; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 88px Saira, system-ui, sans-serif'; x.fillText('STEEZ!ABCDFGHIJKLMNOPQRUVWXY1238'[i], a + 64, b + 70); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return print.m = new THREE.MeshPhongMaterial({ map: t, shininess: 30, specular: '#444' }); };
@@ -68,7 +69,7 @@ const cube = (w, n) => { const g = new THREE.BoxGeometry(w, w, w).toNonIndexed()
 const stack = (r, n, tall = 3) => { const out = [], w = r * 1.25; for (let i = 0; i < 2 + n % 3; i++) { const a = n + i * 2.3; out.push(cube(w, n * 5 + i).rotateY(a).translate(Math.cos(a) * r * .32 * (i < 2), w / 2 + (i > 1 ? (i - 1) * w : 0), Math.sin(a) * r * .32 * (i < 2))); } return out; };
 
 /* ---------- piles, and the crowd along the runs ---------- */
-const low = (course, s, x, r) => Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => course.ground(s + a, x + b)));
+export const low = (course, s, x, r) => Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => course.ground(s + a, x + b)));
 function drawHeap(course, o) {
   const g = new THREE.Group(), y = course.ground(o.s, 0), plain = [], lettered = []; g.position.set(0, y, o.s);
   for (const t of o.list) { const h = low(course, t.s, t.x, t.r * .6) - y - .1; if (t.kind === 'blocks') for (const c of stack(t.r, t.seed)) lettered.push(c.translate(t.x, h, t.s - o.s)); else plain.push(toy(t.kind, t.seed).clone().scale(t.r, t.r, t.r).rotateY(t.turn).translate(t.x, h, t.s - o.s)); }
@@ -87,7 +88,7 @@ function drawCrowd(course, o) {
       const far = Math.hypot(q.s - here.s, q.x - here.x), m = pool(q.kind + ' ' + q.n + (far > 45 ? ' 1' : '')); if (m.count >= MOST) continue; let u = t - q.at, k = q.size / 2;
       if (u > 9 && far < .8 + q.size * .22 && up < q.size && Math.hypot(vs, vx) > 1.5) { q.at = t; q.vs = vs * 1.15; q.vx = vx * 1.15 + (q.x - here.x) * 3; u = 0; }
       if (u < 9) { const f = Math.min(u, 2.2), s = q.s + q.vs * f * .7, x = q.x + q.vx * f * .7, y = Math.max(course.ground(s, x) + .3, q.y + (6 + q.size) * f - 4.9 * f * f); if (u > 8) k *= .001; d.position.set(x, y, s); d.rotation.set(q.vs * f * .5, q.turn, -q.vx * f * .5); }
-      else { const hop = u < 9.5 ? 0 : ease((75 - far) / 45) * Math.abs(Math.sin(t * 5 + q.i * 1.7)); if (u < 9.4) k *= ease((u - 9) / .4); d.position.set(q.x, q.y + hop * .35 * q.size, q.s); d.rotation.set(0, q.turn + (q.kind === 'top' ? t * 9 : .25 * hop * Math.sin(t * 2.5 + q.i)), 0); }
+      else { const hop = u < 9.5 ? 0 : ease((75 - far) / 45) * Math.abs(Math.sin(t * 5 + q.i * 1.7)); if (u < 9.4) k *= ease((u - 9) / .4); d.position.set(q.x, q.y + hop * .35 * q.size, q.s); if (q.kind === 'mannequin') { d.position.y = q.y; d.rotation.set(0, Math.atan2(here.x - q.x, here.s - q.s), 0); } else d.rotation.set(0, q.turn + (q.kind === 'top' ? t * 9 : .25 * hop * Math.sin(t * 2.5 + q.i)), 0); }
       d.scale.setScalar(k); d.updateMatrix(); m.setMatrixAt(m.count++, d.matrix);
     }
     for (const m of pools.values()) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; }
@@ -106,12 +107,13 @@ function drawShelf(course, o) {
   }
   mesh(merge(list), plastic(), g, false); return g;
 }
-const lamps = () => lamps.m ||= new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-function drawString(course, o) {
+export const lamps = () => lamps.m ||= new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+// `post` draws the posts it hangs from, and `dead` leaves the lamps dark.
+export function drawString(course, o, post = (h, i) => [hook(h, .55, i ^ o.flags ? RED : MINT)], dead) {
   const g = new THREE.Group(), [a, b] = o.ends.map(([s, x]) => V(x, course.ground(s, x) + o.tall - 1.2, s)), y = course.ground(o.s, o.x), n = 18, bits = [], poles = [], at = u => V().lerpVectors(a, b, u).add(V(0, -6 * 4 * u * (1 - u) * .7, 0));
-  for (const [i, p] of [a, b].entries()) poles.push(hook(o.tall + .4, .55, i ^ o.flags ? RED : MINT).rotateY(o.way + (i ? pi : 0)).translate(p.x, p.y - o.tall + 1.2 - .4, p.z)); poles.push(tint(horn(Array.from({ length: 9 }, (_, i) => at(i / 8)), () => .06, 4, 16), INK)); mesh(merge(poles).translate(-o.x, -y, -o.s), plastic(), g);
-  for (let i = 1; i < n; i++) { const p = at(i / n), c = pick(i + o.seed); if (o.flags) { const t = new THREE.BufferGeometry(), w = a.distanceTo(b) / n * .42, e = V().subVectors(b, a).normalize(); t.setAttribute('position', new THREE.Float32BufferAttribute([p.x - e.x * w, p.y, p.z - e.z * w, p.x + e.x * w, p.y, p.z + e.z * w, p.x, p.y - 2.6, p.z], 3)); bits.push(tint(t, c)); } else bits.push(ball(.42, p.x, p.y - .5, p.z, c, 1, 1.25, 1, 6)); }
-  const m = mesh(merge(bits.map(q => { q.deleteAttribute('uv'); return q; })).translate(-o.x, -y, -o.s), lamps(), g, false); g.position.set(o.x, y, o.s); m.renderOrder = 1; return g;
+  for (const [i, p] of [a, b].entries()) for (const q of post(o.tall + .4, i)) poles.push(q.rotateY(o.way + (i ? pi : 0)).translate(p.x, p.y - o.tall + 1.2 - .4, p.z)); poles.push(tint(horn(Array.from({ length: 9 }, (_, i) => at(i / 8)), () => .06, 4, 16), INK)); mesh(merge(poles).translate(-o.x, -y, -o.s), plastic(), g);
+  for (let i = 1; i < n; i++) { const p = at(i / n), c = dead ? '#7f8a84' : pick(i + o.seed); if (o.flags) { const t = new THREE.BufferGeometry(), w = a.distanceTo(b) / n * .42, e = V().subVectors(b, a).normalize(); t.setAttribute('position', new THREE.Float32BufferAttribute([p.x - e.x * w, p.y, p.z - e.z * w, p.x + e.x * w, p.y, p.z + e.z * w, p.x, p.y - 2.6, p.z], 3)); bits.push(tint(t, c)); } else bits.push(ball(.42, p.x, p.y - .5, p.z, c, 1, 1.25, 1, 6)); }
+  const m = mesh(merge(bits.map(q => { q.deleteAttribute('uv'); return q; })).translate(-o.x, -y, -o.s), dead ? paint('#7f8a84', { side: THREE.DoubleSide }) : lamps(), g, false); g.position.set(o.x, y, o.s); m.renderOrder = 1; return g;
 }
 const HANG = {
   plane: n => [smooth(new THREE.CapsuleGeometry(.7, 3.4, 4, 10).rotateX(pi / 2), pick(n)), box(8, .18, 1.5, 0, .5, .5, CREAM), box(8, .19, .4, 0, .52, .5, pick(n)), box(8, .18, 1.4, 0, -.7, .4, pick(n + 2)), ...[-1, 1].map(k => box(.12, 1.2, .12, k * 2.8, -.1, .4, INK)), box(2.6, .14, .8, 0, .2, -2.2, CREAM), box(.14, 1.2, .9, 0, .8, -2.2, pick(n)), ball(.4, 0, .9, -.1, '#ffd9b8', 1, 1, 1, 8)],
@@ -119,13 +121,13 @@ const HANG = {
   star: n => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * pi / 5 + pi / 2, r = i % 2 ? 1.3 : 3; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } const g = new THREE.ExtrudeGeometry(s, { depth: .5, bevelEnabled: false }).translate(0, 0, -.25); return [tint(g, n % 3 ? GOLD : pick(n))]; },
   kite: n => [smooth(new THREE.CylinderGeometry(3, 3, .2, 4).scale(.75, 1, 1.1).rotateX(pi / 2), pick(n), pick(n + 1)), ...[1, 2, 3, 4, 5].map(i => box(1, .3, .1, Math.sin(i) * .5, -3 - i * 1.3, 0, pick(n + i)))]
 };
-const drawHang = kind => (course, o) => {
+export const drawHang = kind => (course, o) => {
   const g = new THREE.Group(), b = new THREE.Group(), y = course.ground(o.s, o.x) + o.up; g.position.set(o.x, y, o.s); g.add(b); mesh(merge(HANG[kind](o.seed).map(q => { const c = q.index ? q.toNonIndexed() : q; c.deleteAttribute('uv'); return c; })), plastic(), b); mesh(new THREE.CylinderGeometry(.05, .05, 60, 4).translate(0, 31, 0), paint('#ffffff'), b, false);
   g.tick = t => { const a = t * (kind === 'plane' ? .55 : .3) + o.seed; if (kind === 'plane') { b.position.set(Math.cos(a) * 17, Math.sin(a * 2) * 2, Math.sin(a) * 17); b.rotation.set(0, -a, -.3, 'YXZ'); } else { b.position.y = Math.sin(a * 2) * 1.6; b.rotation.y = kind === 'star' ? a * 2 : Math.sin(a) * .8; } }; return g;
 };
 
 /* ---------- landmarks ---------- */
-const stand = (course, o, r = o.r * .7) => { const g = new THREE.Group(); g.position.set(o.x, low(course, o.s, o.x, r) - .3, o.s); return g; }, uphill = pi; // things look up the hill, at you
+export const stand = (course, o, r = o.r * .7) => { const g = new THREE.Group(); g.position.set(o.x, low(course, o.s, o.x, r) - .3, o.s); return g; }; const uphill = pi; // things look up the hill, at you
 function drawBear(course, o) {
   const g = stand(course, o), k = o.r, f = ['#d49a62', '#f3cfa0', '#ff9fc6'][o.hue], b = new THREE.Group(); b.rotation.y = uphill; b.scale.setScalar(k); g.add(b);
   mesh(merge([...beast(f, (q, c) => [ball(.17, q * .36, 1.9, 0, c, 1, 1, .6, 14), ball(.1, q * .36, 1.9, .08, CREAM, 1, 1, .5, 10)]).filter((_, i) => i !== 13), ball(.63, 0, .67, 0, f, 1, 1.05, .92, 24), ball(.47, 0, 1.52, .04, f, 1, 1, 1, 24), ...[-1, 1].map(q => tint(new THREE.ConeGeometry(.16, .3, 10).rotateZ(q * pi / 2).translate(q * .16, 1.1, .44), RED)), ball(.08, 0, 1.1, .48, RED)]), plastic(), b);
@@ -153,7 +155,7 @@ function drawRocker(course, o) {
   g.tick = t => { n.rotation.x = .16 * Math.sin(t * 2 + o.s); }; return g;
 }
 // Both sides of a way at once: each part stands on its own ground.
-const both = (course, o, make) => { const g = new THREE.Group(), y = course.ground(o.s, o.x), c = Math.cos(o.way), e = Math.sin(o.way); g.position.set(o.x, y, o.s); g.rotation.y = o.way; for (const k of [-1, 1]) { const f = low(course, o.s - k * e * o.wide / 2, o.x + k * c * o.wide / 2, 3) - y - .3; make(g, k, k * o.wide / 2, f); } return g; };
+export const both = (course, o, make) => { const g = new THREE.Group(), y = course.ground(o.s, o.x), c = Math.cos(o.way), e = Math.sin(o.way); g.position.set(o.x, y, o.s); g.rotation.y = o.way; for (const k of [-1, 1]) { const f = low(course, o.s - k * e * o.wide / 2, o.x + k * c * o.wide / 2, 3) - y - .3; make(g, k, k * o.wide / 2, f); } return g; };
 function drawCastle(course, o) {
   const top = []; const g = both(course, o, (g, k, x, f) => { const w = 7, n = Math.round((o.tall - f) / w), list = []; for (let i = 0; i < n; i++) list.push(cube(w, i * 3 + k + 5 + (o.s | 0)).rotateY(i * .12 * k).translate(x, f + w * (i + .5), 0)); mesh(join(list, true), print(), g); top.push(f + n * w); const y = f + n * w; mesh(merge([cone(5.6, 9, 0, 4.5, 0, k > 0 ? RED : SKY, 18), can(.2, .2, 5, 0, 11, 0, CREAM, 6), box(3, 1.8, .15, 1.6, 12.4, 0, GOLD)]), plastic(), g).position.set(x, y, 0); });
   const n = Math.round(o.wide / 5), y = Math.min(...top) - 5, list = []; for (let i = 1; i < n; i++) list.push(cube(5, i * 7 + 2).translate(-o.wide / 2 + i * o.wide / n, y + 3 * Math.sin(i / n * pi), 0)); mesh(join(list, true), print(), g); return g;
@@ -180,9 +182,9 @@ function drawTrain(course, o) {
   const puff = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), paint('#ffffff', { transparent: true, opacity: .75 }), 14); puff.frustumCulled = false; g.add(puff);
   g.tick = t => { const lead = t * 15; cars.forEach((m, i) => { const u = (((lead - i * 7.6) / long) % 1 + 1) % 1; curve.getPointAt(u, m.position); curve.getTangentAt(u, side); m.rotation.set(-Math.asin(side.y), Math.atan2(side.x, side.z), 0, 'YXZ'); }); for (let i = 0; i < 14; i++) { const a = (t * .8 + i / 14) % 1, u = (((lead - a * 17 + 2) / long) % 1 + 1) % 1; curve.getPointAt(u, at); d.position.set(at.x + Math.sin(i * 3) * a, at.y + 6.6 + a * 9, at.z); d.rotation.set(0, 0, 0); d.scale.setScalar(.5 + 1.9 * a * (1 - a * .6)); d.updateMatrix(); puff.setMatrixAt(i, d.matrix); } puff.instanceMatrix.needsUpdate = true; }; return g;
 }
-// A sign over a run, on two pencils.
-function drawSign(course, o) {
-  const g = both(course, { ...o, way: o.way || 0 }, (g, k, x, f) => { const h = o.tall - f + 2.6; mesh(merge([can(.8, .8, h, x, f + h / 2, 0, k > 0 ? GOLD : SKY, 6), cone(.8, 1.8, x, f + h + .9, 0, '#f7d3a4', 6), cone(.3, .7, x, f + h + 1.5, 0, INK, 6)]), plastic(), g); }), w = o.wide - 1, h = Math.min(6, o.wide / 8);
+// A sign over a run, on two pencils unless `post` draws something else.
+export function drawSign(course, o, post = (h, k) => [can(.8, .8, h, 0, h / 2, 0, k > 0 ? GOLD : SKY, 6), cone(.8, 1.8, 0, h + .9, 0, '#f7d3a4', 6), cone(.3, .7, 0, h + 1.5, 0, INK, 6)]) {
+  const g = both(course, { ...o, way: o.way || 0 }, (g, k, x, f) => { const h = o.tall - f + 2.6; mesh(merge(post(h, k)).translate(x, f, 0), plastic(), g); }), w = o.wide - 1, h = Math.min(6, o.wide / 8);
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.round(1024 * h / w); const x = cv.getContext('2d'), H = cv.height; x.fillStyle = CREAM; x.fillRect(0, 0, 1024, H); x.fillStyle = o.colour; x.fillRect(10, 10, 1004, H - 20); for (let i = 0; i < 24; i++) { x.fillStyle = i % 2 ? '#fff' : GOLD; for (const y of [10, H - 10]) { x.beginPath(); x.arc(22 + i * 42.6, y, 7, 0, 7); x.fill(); } } x.fillStyle = '#fff'; x.strokeStyle = 'rgba(30,20,50,.55)'; x.lineJoin = 'round'; x.textAlign = 'center'; x.textBaseline = 'middle'; let z = H * .64; do x.font = `800 ${z}px Saira, system-ui, sans-serif`; while (x.measureText(o.text).width > 920 && (z -= 6)); x.lineWidth = z * .14; x.strokeText(o.text, 512, H * .53); x.fillText(o.text, 512, H * .53);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const b = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })); b.rotation.y = pi; b.sign = t; b.position.set(0, o.tall, -.9); g.add(b); mesh(new THREE.BoxGeometry(w, h, 1.2).translate(0, o.tall, 0), paint(o.colour), g); return g;
 }

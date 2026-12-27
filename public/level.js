@@ -36,7 +36,7 @@ export function level(W){
   const hill=s=>{s=clamp(s,0,long+1199);const i=s|0;return mix(down[i],down[i+1],s-i);};
 
   /* ---------- what stands on it ---------- */
-  const kicks=[], steel=[], pads=[], panes=[], sights=[], blocks=[], pipes=[];
+  const kicks=[], steel=[], pads=[], panes=[], sights=[], blocks=[], pipes=[], lights=[], dark=[];
   // A spot on a way: `off` metres left of its middle.
   const at=(id,s,off=0)=>{const w=of(id), a=w.head(s);return [s-Math.sin(a)*off,w.x(s)+Math.cos(a)*off,a];};
   // The lip of a jump stands at s. It points along the way unless `turn` (degrees to the left) says otherwise.
@@ -60,7 +60,7 @@ export function level(W){
   const free=(s,x,r)=>edge(s,x)<-r&&![...kicks,...steel].some(h=>{const u=(s-h.s)*Math.cos(h.way)+(x-h.x)*Math.sin(h.way), v=(x-h.x)*Math.cos(h.way)-(s-h.s)*Math.sin(h.way), rail=h.parts;return u>-14&&u<(rail?rail[0][1]+55:50)&&Math.abs(v-(rail&&h.curve?.[clamp((u-RAMP)/4|0,0,h.curve.length-1)]||0))<r+(rail?2.5:h.width/2+1.5);})&&!pads.some(o=>Math.hypot(o.s-s,o.x-x)<r+(o.r||o.l)+4)&&!panes.some(o=>Math.hypot(o.s-s,o.x-x)<r+12);
   // Something solid you can run into: how it looks, and how much of it is in the way.
   const stand=(o,r,tall,what)=>{sights.push(o);blocks.push([o.s,o.x,r,tall,what]);};
-  W.plan({W,at,of,kick,span,rail,pad,pane,pipe,edge,clear,free,stand,sights,blocks,ways,roll});
+  W.plan({W,at,of,kick,span,rail,pad,pane,pipe,edge,clear,free,stand,sights,blocks,lights,dark,ways,roll});
 
   /* ---------- the ground ---------- */
   const rows=Math.floor(long/step)+1, cols=2*Math.round(wide/step)+1, n=rows*cols, H=new Float32Array(n), far=new Float32Array(n).fill(999), sum=new Float32Array(n), all=new Float32Array(n), open=new Float32Array(n).fill(1), least=new Float32Array(n), on=new Float32Array(n);
@@ -92,7 +92,7 @@ export function level(W){
   // Where each way runs and how wide it is, every 10 metres or so.
   const draw=w=>{const p=[], l=[];for(let s=w.s0;s<=w.s1;s+=10){p.push([s,Math.round(w.x(s)*10)/10]);l.push(clamp(w.w(s),5,30));}return [p,l];};
   const trails=ways.filter(w=>w.title), start=w=>[w.s0,w.x(w.s0),w.head(w.s0)];
-  return {rows,cols,step,x0:-wide,s0:0,along:true,H,cover,kicks,steel,pads,panes,sights,blocks,pipes,lifts:W.lifts,homes:W.homes,
+  return {rows,cols,step,x0:-wide,s0:0,along:true,H,cover,kicks,steel,pads,panes,sights,blocks,pipes,lights,dark,lifts:W.lifts,homes:W.homes,
     trails:trails.map(w=>{const [p,l]=draw(w);return [w.id,w.title,w.level,w.kind,2*Math.min(...l),p,l];}),
     links:ways.filter(w=>!w.title).map(w=>{const [p,l]=draw(w);return Object.assign(p,{kind:w.kind,half:l});}),
     /* What a competition needs to know: `course` is race, slope, pipe, air or wild. Each check is a place you have to pass and how far to its side counts. */

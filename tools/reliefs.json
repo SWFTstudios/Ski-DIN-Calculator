@@ -8,6 +8,7 @@
   "buttermilk": {"look": "morning"},
   "tremblant": {"look": "dusk", "cut": 1.5, "tall": 2.3, "low": 18, "near": 0.72, "turn": -12, "colors": {"sky": ["#2f5fa8", "#ffd0cf"], "haze": "#e6cfe0", "light": "#ffeef0", "shade": "#8f9fd8", "tree": ["#6b6f63", "#2c3340"], "sun": [-65, 28]}},
   "ruka": {"look": "night", "treeline": 470, "cut": 0.7, "tall": 2.2, "near": 0.72, "low": 18, "dense": 130},
+  "mall": {"look": "morning", "cut": 1.5, "colors": {"sky": ["#7fa6f5", "#ffd9e8"], "haze": "#ffd9e8", "light": "#fffdf8", "shade": "#c4b8ea", "rock": "#b7bdd0", "tree": ["#35c977", "#0f8a4c"]}, "tilt": 40, "face": 0, "photo": true, "size": [760, 1640]},
   "toys": {"look": "morning", "cut": 1.5, "colors": {"sky": ["#59b4f5", "#ffe3c6"], "haze": "#ffe3c6", "light": "#fffdf8", "shade": "#c9b8ea", "rock": "#ff9d6b", "tree": ["#35c977", "#0f8a4c"]}, "tilt": 40, "face": 0, "photo": true, "size": [760, 1640]},
   "leviathan": {"look": "evening", "cut": 1.5, "face": 0, "tilt": 36, "photo": true, "size": [760, 1640]},
   "cinder": {"look": "evening", "cut": 1.5, "colors": {"sky": ["#2a1430", "#ff6a2a"], "haze": "#d98a6a", "light": "#ffd9bd", "shade": "#7a5a78", "rock": "#2e2126"}, "tilt": 33, "face": 0, "photo": true},

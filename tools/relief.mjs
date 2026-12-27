@@ -32,10 +32,10 @@ async function survey(id,place){
   if(run){
     await loadRun(run);const c=makeCourse(RUNS[run]), o=c.onMap(0,0), a=c.onMap(1,0), b=c.onMap(0,1), A=[a[0]-o[0],a[1]-o[1]], B=[b[0]-o[0],b[1]-o[1]];
     for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const p=x0+i*step-o[0], q=y0+j*step-o[1], s=p*A[0]+q*A[1], x=p*B[0]+q*B[1], k=j*cols+i;H[k]=c.ground(s,x);wood[k]=c.woods(s,x);}
-    // The toy store has coloured floors, and its big toys show from up here.
-    if(c.decor.look==='toys'){const {floor}=await import('../public/toyview.js'), {toystore}=await import('../public/toybox.js'), GAY=['#ff3b4e','#ffc21a','#29b6ff','#28d17c','#ff6fb5','#9b5cff','#ff7a1a'], ONE={tree:'#1fae62',teddy:'#c98a55',bunny:'#ffc4dc',bear:'#d49a62',bigtree:'#1fae62'};
+    // The toy store and the mall have coloured floors, and their big things show from up here.
+    if(c.decor.look==='toys'||c.decor.look==='mall'){const shop=c.decor.look==='mall', {floor}=await import(shop?'../public/mallview.js':'../public/toyview.js'), GAY=['#ff3b4e','#ffc21a','#29b6ff','#28d17c','#ff6fb5','#9b5cff','#ff7a1a'], ONE={tree:'#1fae62',teddy:'#c98a55',bunny:'#ffc4dc',bear:'#d49a62',bigtree:'#1fae62',fountain:'#8fdcf5',burger:'#e2964a',crate:'#c89a6a',plant:'#2aa35c',deadplant:'#94805a',donut:'#ff7fbf',washer:'#eef3ff'};
       dye=(p,q)=>{p-=o[0];q-=o[1];const v=floor(c,p*A[0]+q*A[1],p*B[0]+q*B[1]);return v&&[v.map(n=>255*n**.4545),v.k];};
-      toys=toystore().sights.flatMap(t=>t.kind==='heap'?t.list:t.r&&t.tall?[t]:[]).map((t,i)=>[...c.onMap(t.s,t.x),t.r,t.tall,ONE[t.kind]||GAY[(t.seed||i)%7],/tree|cone|house|rocket/.test(t.kind)]);}
+      toys=c.sights.flatMap(t=>t.kind==='heap'?t.list:t.r&&t.tall?[t]:[]).map((t,i)=>[...c.onMap(t.s,t.x),t.r,t.tall,ONE[t.kind]||GAY[(t.seed||i)%7],/tree|cone|house|rocket/.test(t.kind)]);}
     // Where you can ride: 90 metres inside the survey.
     rim=[[c.span[0],-c.wide+90],[c.span[0],c.wide-90],[c.span[1],c.wide-90],[c.span[1],-c.wide+90]].map(q=>c.onMap(...q).map(Math.round));
     out=(p,q)=>{p-=o[0];q-=o[1];const s=p*A[0]+q*A[1], x=p*B[0]+q*B[1];return Math.max(-s,s-c.length,Math.abs(x)-c.wide);};

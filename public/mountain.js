@@ -115,8 +115,18 @@ export function makeFar(gl) {
           float round_=step(length(f-vec2(.5,.36)),.34),box_=step(abs(f.x-.5),.30+.14*h(id+5.))*step(f.y,tall);c=mix(c,item*(step(.42,f.y/tall)*step(f.y/tall,.6)>.5?1.18:1.),(r>.7?round_:box_)*step(.1,r));c=mix(c,vec3(.93,.72,.50),max(step(.92,f.y),step(.965,f.x)));return mix(c,haze,.56+.2*smoothstep(1.2,2.4,t)+.24*smoothstep(-.3,-.95,p.y));}
         vec2 u=q.xz*.46/q.y;vec3 c=mix(mid,high,smoothstep(1.4,.1,length(u)));float w=n(u*2.1)*.6+n(u*4.7+4.)*.4;c=mix(c,vec3(1.),smoothstep(.55,.60,w));
         vec2 k=abs(fract(u*1.6)-.5);c=mix(c,vec3(1.,.95,.84),step(.468,max(k.x,k.y)));c=mix(c,vec3(1.,.97,.80),smoothstep(.10,.075,length(k)));return mix(c,haze,smoothstep(.8,2.4,length(u))*.6);}
+      // The inside of the mall: floors of lit shop windows all round behind white balconies, and a glass roof with the evening behind it.
+      vec3 mall(vec3 q){float t=min(1./max(abs(q.x),1e-4),2.4/max(abs(q.z),1e-4));vec3 p=q*t;float a=abs(q.x)*t>.999?p.z:p.x+7.;
+        if(p.y<-1.02)return haze;
+        if(p.y<.46){vec2 g=vec2(a/.185,(p.y+1.02)/.1233),id=floor(g),f=fract(g);float r=h(id+3.),r2=h(id+7.);vec3 paint_=.55+.45*cos(6.2832*(vec3(0.,.33,.67)+r2));vec3 c=mix(vec3(.80,.72,.80),vec3(.97,.92,.94),f.y);
+          float win=step(.07,f.x)*step(f.x,.93)*step(.16,f.y)*step(f.y,.66);vec3 lit=mix(vec3(1.,.86,.60),vec3(.72,.88,1.),step(.55,r))*(.80+.35*smoothstep(.16,.66,f.y));lit*=1.-.75*step(r,.16);
+          vec2 m=vec2(fract(f.x*5.)-.5,f.y-.16);float k=h(vec2(floor(f.x*5.),id.x)+id.y*7.);lit=mix(lit,.5+.5*cos(6.2832*(vec3(0.,.33,.67)+k)),step(abs(m.x),.12+.16*k)*step(m.y,.10+.22*h(vec2(k,3.)))*step(.16,r));c=mix(c,lit,win);
+          c=mix(c,vec3(.30,.27,.38),win*step(.94,fract(f.x*2.5+.03)));c=mix(c,mix(paint_,vec3(1.),step(.5,fract(f.x*9.))),step(.05,f.x)*step(f.x,.95)*step(.63,f.y)*step(f.y,.71)*step(.4,r2));c=mix(c,paint_*.92,step(.05,f.x)*step(f.x,.95)*step(.74,f.y)*step(f.y,.91));c=mix(c,vec3(1.),step(.2,f.x)*step(f.x,.8)*step(.79,f.y)*step(f.y,.86)*step(.25,h(vec2(floor(f.x*22.),id.x+id.y*3.))));
+          c=mix(c,vec3(.62,.58,.72),step(f.y,.05)+step(.97,f.y)+step(.075,f.y)*step(f.y,.13)*step(.72,fract(f.x*16.)));return mix(c,haze,.30+.22*smoothstep(1.2,2.4,t)+.36*smoothstep(-.35,-.95,p.y));}
+        vec2 u=q.xz*.46/q.y;vec3 c=mix(mid,high,smoothstep(1.4,.1,length(u)));float w=n(u*2.1)*.6+n(u*4.7+4.)*.4;c=mix(c,vec3(1.,.93,.96),smoothstep(.5,.66,w)*.7);
+        vec2 k=abs(fract(u*2.2)-.5);c=mix(c,vec3(.97,.97,1.),step(.462,max(k.x,k.y)));c=mix(c,vec3(.90,.91,.97),step(.985,abs(fract(u.x*2.2+u.y*2.2)-.5)*2.));vec2 j=abs(fract(u*.55)-.5);c=mix(c,vec3(1.),step(.475,max(j.x,j.y)));return mix(c,haze,smoothstep(.8,2.4,length(u))*.6);}
       void main(){vec3 q=normalize(d);float y=max(q.y,0.);
-        if(odd>3.5&&night<.5){gl_FragColor=sRGBTransferEOTF(vec4(mix(store(q),haze,veil),1.));
+        if(odd>3.5&&night<.5){gl_FragColor=sRGBTransferEOTF(vec4(mix(odd>4.5?mall(q):store(q),haze,veil),1.));
           #include <colorspace_fragment>
           return;}
         if(night>.5){gl_FragColor=sRGBTransferEOTF(vec4(dark(q),1.));
