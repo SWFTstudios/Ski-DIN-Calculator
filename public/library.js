@@ -4,7 +4,7 @@
    is what loops on the wall. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import {EMPTY,KINDS,SORTS,find,fromQuery,kindOf,toQuery} from './libfind.js';
-import {MOVES,GROUPS,moveById,rideMove} from './movelist.js';
+import {MOVES,GROUPS,moveById,rideMove,realOf} from './movelist.js';
 import {makePlayer} from './replay.js';
 import {spawn,animateRide,depthOf,COVER} from './freeride.js';
 import {eyeTo,join,standing} from './meet.js';
@@ -227,7 +227,7 @@ const listed=()=>found.list.length?found.list:MOVES;
 function dropJob(){if(job){job.show.off();queue.add(job.c);job=null;}}
 function wear(t){view.show?.off();view.show=makeShow(view.move,view.skin);view.show.on();view.t=t;$('readout').textContent='';}
 function open(m,push=true){
-  dropJob();saw(m);const fresh=!$('viewer').open;view.move=m;$('moveName').textContent=m.name;$('moveNote').textContent=m.note;view.yaw=angleOf(m);view.zoom=1;if(fresh)view.tilt=.2;
+  dropJob();saw(m);const fresh=!$('viewer').open;view.move=m;$('moveName').textContent=m.name;$('moveNote').textContent=m.note;{const real=realOf(m.id),a=$('moveReal');a.hidden=!real;if(real){a.href=real.url;$('moveBy').textContent=real.by;}}view.yaw=angleOf(m);view.zoom=1;if(fresh)view.tilt=.2;
   if(fresh)$('viewer').showModal();if(push)history.replaceState(null,'',location.pathname+location.search+'#'+m.id);document.title=m.name+' · STEEZ!';size();wear(0);playing(true);if(fresh)$('stage').focus({preventScroll:true});
 }
 function shut(){view.show?.off();view.show=null;history.replaceState(null,'',location.pathname+location.search);document.title='Motion library · STEEZ!';gl.setPixelRatio(1);cards.get(view.move?.id)?.li.querySelector('button').focus({preventScroll:true});}
