@@ -1,0 +1,33 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {existsSync,readFileSync} from 'node:fs';
+import * as COURSE from '../public/course.js';import {shelves,onLine,inside,PICTURED,SHELVES,NOTES} from '../public/places.js';
+import {PAINTED} from '../public/painted.js';import {relief} from '../public/relief.js';import {loadMap,along} from '../public/trailmap.js';
+const file=p=>new URL('../public/'+p,import.meta.url), runs=Object.fromEntries(Object.keys(COURSE.RUNS).map(id=>[id,id]));
+test('every place has one card, with a picture that is there',()=>{
+  const all=shelves(COURSE,runs), cards=all.flatMap(s=>s.cards), ids=cards.map(c=>c.id);
+  assert.equal(new Set(ids).size,ids.length);for(const m of COURSE.MOUNTAINS)assert.ok(ids.includes(m.id),m.id);
+  for(const c of cards){assert.ok(c.name&&c.say,c.id+' has no words');assert.ok(c.pic&&existsSync(file(c.pic)),c.id+' has no picture');}
+  for(const id of [...PICTURED,...PAINTED])assert.ok(existsSync(file(`relief/${id}-card.webp`)),id);
+  for(const id in NOTES)assert.ok(ids.includes(id),`words for ${id}, which is no place`);
+  assert.ok(all.every(s=>SHELVES[s.id]===s.title));
+});
+test('the server serves every picture',()=>{const src=readFileSync(new URL('../src/reliefs.js',import.meta.url),'utf8');for(const id of PAINTED)for(const f of [`${id}-card.webp`,`${id}.webp`,`${id}.js`])assert.ok(src.includes(`'/relief/${f}'`),f);for(const id of PICTURED)assert.ok(src.includes(`'/relief/${id}-card.webp'`),id);});
+test('made-up worlds and player worlds find their shelf',()=>{
+  const fake={...COURSE,MOUNTAINS:[{id:'peak',name:'Peak',place:'Nowhere',made:true}],trailsOf:()=>[],roamOf:()=>'peakroam',mountainOf:()=>'',levelOf:()=>'',wayOf:()=>({finish:900,features:[]}),RUNS:{}};
+  const on=o=>Object.fromEntries(shelves(fake,{own2abc:'My world'},o).map(s=>[s.id,s.cards.map(c=>c.id)]));
+  assert.deepEqual(on(),{worlds:['peak'],yours:['own2abc']});assert.deepEqual(on({party:true}),{yours:['own2abc']});
+});
+test('a tap finds the nearest spot on a trail',()=>{const o=onLine([[0,0],[100,0],[100,100]],[90,50]);assert.equal(o.far,10);assert.equal(o.k,.75);assert.deepEqual(o.at,[100,50]);
+  const rim=[[0,0],[10,0],[10,10],[0,10]];assert.ok(inside(rim,[5,5]));assert.ok(!inside(rim,[15,5]));assert.ok(!inside(null,[5,5]));});
+for(const id of PAINTED)test(`${id}: trails are in the picture and a tap comes back to the same place`,async()=>{
+  const r=relief((await import(`../public/relief/${id}.js`)).default), map=await loadMap(id);let seen=0, right=0, out=0, n=0;
+  for(const l of map.own)for(const k of [.1,.35,.6,.85]){const p=along(l.at,k), s=r.spot(...p);n++;if(s[0]<0||s[0]>r.w||s[1]<0||s[1]>r.h){out++;continue;}const b=r.place(s[0],s[1]);if(!b)continue;seen++;if(Math.hypot(b[0]-p[0],b[1]-p[1])<40)right++;}
+  assert.ok(out/n<.02,`${out} of ${n} outside`);assert.ok(seen/n>.9,`${seen} of ${n} found`);assert.ok(right/n>.6,`${right} of ${n} right`);
+});
+for(const m of COURSE.MOUNTAINS.filter(m=>COURSE.roamOf(m.id)).slice(0,3))test(`${m.id}: a map spot is the same spot on the ground`,async()=>{
+  const run=COURSE.roamOf(m.id);await COURSE.loadRun(run);const c=COURSE.makeCourse(COURSE.wayOf(run)), map=await loadMap(m.id);
+  for(const l of map.own.slice(0,20)){const p=along(l.at,.5), g=c.fromMap(...p), b=c.onMap(...g);assert.ok(Math.hypot(b[0]-p[0],b[1]-p[1])<1,l.title+JSON.stringify([p,g,b]));}
+});
+test('the city stands on its own shelf, and its strip lists the street spots',async()=>{
+  const city=shelves(COURSE,runs).find(s=>s.id==='city');assert.deepEqual(city.cards.map(c=>c.id),['foundry']);
+  const c=COURSE.makeCourse(COURSE.RUNS.foundry);assert.ok(c.spots.length>5&&c.spots.every(o=>o.name&&o.sub&&o.s>=4));assert.ok(!c.spots.some(o=>c.features.some(f=>f.name===o.name)));
+});

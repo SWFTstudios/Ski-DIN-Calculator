@@ -1,6 +1,6 @@
 # Foundry Hill, the city street park
 
-A made-up city district: one street down a hill, 544 m long, with eight spots. Run id `foundry`, under "Single runs and parks". No real city, building or logo.
+A made-up city district: one street down a hill, 544 m long, with eight spots. Run id `foundry`. No real city, building or logo.
 
 - `public/city.js`: the numbers. `lay()` walks down the street and puts each spot where it goes: ground, stairs, rails, ledges, snow lips. `streets()` turns that into the ground, the walls and where a rider can be.
 - `public/cityview.js`: how it looks. Houses, steps, walls, lamps, cars and people, joined into a few shapes.
@@ -18,7 +18,7 @@ These are choices, not measurements of a real place.
 
 ## Trying again
 
-Each spot is a marker already: "Go back" (G on a keyboard) returns you to its run-in at the speed you would have had. Hold it to set your own marker, which then wins. The Mountain menu has a button for each spot.
+Each spot is a marker already: "Go back" (G on a keyboard) returns you to its run-in at the speed you would have had. Hold it to set your own marker, which then wins. The mountain menu has a card for the city, on the shelf "City streets", and its map lists the spots.
 
 ## Changing it
 

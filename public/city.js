@@ -49,18 +49,18 @@ function lay(){
   steps('The Sixteen','8 stairs, landing, 8 stairs',[8,8],4.5,[['Down-flat-down',-3,.9],['Double ledge',3,.36,true]]);
   road(40,4.6);
   { // Loading dock: a flat deck, a wall 1.2 m high, and a pile of snow pushed up against it to land on.
-    line.push([s+=8,y]);const edge=s, high=y;spot('Loading Dock','Drop, or the rail off the edge',edge-3,-3);
+    line.push([s+=8,y]);const edge=s, high=y;spot('Loading Dock','A drop, or its rail',edge-3,-3);
     s+=.25;y-=1.2;line.push([s,y]);ways.push({s:edge,y:high,from:-HALF,to:WAY});blocks.push({s:edge,y:high,low:y,from:WAY,to:HALF});road(11,9);
     const a=edge-3, drop=m=>-Math.tan(9*rad)*m;
     rail('Dock rail',a,-3,[[0,.6],[4,.6],[9,.6+drop(5)]],{colour:'#d8a21b',h:.6,w:.08});lip(a-.9,-3,.35); }
   line.push([s+=6,y]);road(30,4.6);
-  { const a=s+3;spot('Garage Ramp','A long ledge and a long rail',a,4); // down the ramp of a car park
+  { const a=s+3;spot('Garage Ramp','Long ledge, rail',a,4); // down the ramp of a car park
     flatLedge('Garage ledge',a,4,16,.48);features.push({kind:'rail',name:'Garage rail',s:a+1-.6,x:-3,colour:'#d8a21b',parts:[['down',14]],w:.08,bare:true,street:true,h:.72});lip(a+1-.95,-3,.42);
     road(22,8.5); }
   line.push([s+=8,y]);road(18,3.4);crossings.push(s+7);road(14,3.4);road(24,3);line.push([s+=5,y]);
-  steps('Metro Stairs','7, 7 and 7 stairs with two landings',[7,7,7],2.6,[['Metro kink rail',-3,.9],['Metro ledge',3,.36,true]]);
+  steps('Metro Stairs','7, 7 and 7 stairs',[7,7,7],2.6,[['Metro kink rail',-3,.9],['Metro ledge',3,.36,true]]);
   road(34,4.6);
-  { const a=s+6;spot('Fountain Square','Pole jam, pad and a last ledge',a,-4);
+  { const a=s+6;spot('Fountain Square','Pole jam and a pad',a,-4);
     features.push({kind:'rail',name:'Bent bollard',s:a-.6,x:-4,colour:'#d8a21b',path:[[0,.04],[1.4,.25],[4,.95]],w:.16,bare:true,jam:true});
     features.push({kind:'rail',name:'Manual pad',s:a-.6,x:1,colour:GRANITE,parts:[['down',6]],w:2.4,box:true,solid:true,bare:true,ledge:true,h:.3});
     flatLedge('Last ledge',a+2,6,11,.45);road(34,3.2); }
