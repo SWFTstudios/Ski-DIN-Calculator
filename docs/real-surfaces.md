@@ -20,7 +20,7 @@ The firs are grown in Blender from Poly Haven's scanned fir twigs (`tools/scans/
 
 1. Edit `tools/scans/scans.json`. The order there is the order in the picture files and in `SURFACES` in `public/scans.js`; `test/scans.test.mjs` checks that they agree.
 2. `python3 tools/scans/fetch.py` downloads the originals, which stay out of git.
-3. `python3 tools/scans/make.py surfaces`, `rooms` or `firs` makes the files in `public/`. The firs need `pip install bpy` and take about 7 minutes.
+3. `python3 tools/scans/make.py surfaces`, `rooms`, `firs` or `wild` makes the files in `public/`. The firs need `pip install bpy` and take about 7 minutes.
 
 Pictures you make yourself work too, if they tile and come with a normal map.
 

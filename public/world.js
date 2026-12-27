@@ -16,7 +16,8 @@ import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt,mountainOf} f
 import {spotAt} from './city.js';
 import {begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
 import {atBase,newDay,placeOf,wanted} from './population.js';
-import {vistaOf} from './vista.js';
+import {vistaOf,ALSO} from './vista.js';
+import {makeWild,shareOf} from './wild.js';
 import {makeCrowdView} from './crowdview.js';
 import {makeBaseView} from './baseview.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
@@ -91,7 +92,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   /* The weather and time of day you picked, or the ones a take was recorded in. Lessons are always given on a clear day. */
   let air = cleanAir(weatherNow), reelAir = null, now_ = null, building = false; const sked = () => solo || building ? CLEAR : reelAir || air, darkness = (a, c) => a.time === 'own' ? !!c.decor.night : a.time === 'night';
-  const scenery = c => { const dark = darkness(sked(), c), m = c.open ? makeRoam(c, dark) : makeMountain(c, dark); m.dark = dark; return m; }; let mountain = scenery(course); scene.add(mountain.group);
+  const scenery = c => { RICH.leafless = shareOf(mountainOf(where) || ALSO[rootOf(where)]); const dark = darkness(sked(), c), m = c.open ? makeRoam(c, dark) : makeMountain(c, dark); m.dark = dark; return m; }; let mountain = scenery(course); scene.add(mountain.group);
 
   /* snow spray and soft shadows */
   const PN = 1600, pp = new Float32Array(PN * 3).fill(-99), pv = Array.from({ length: PN }, () => [0, 0, 0, 0]), pgm = new THREE.BufferGeometry(); pgm.setAttribute('position', new THREE.BufferAttribute(pp, 3)); const puff = new THREE.Points(pgm, new THREE.PointsMaterial({ map: flake(), color: '#ffffff', size: .3, transparent: true, opacity: .62, depthWrite: false }));
@@ -691,7 +692,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(mode==='ride'&&me&&!split.on){const b=breathe(f||running?dt:0,P,me,!firstView());if(lensWet)lensWet.breath=b;}
 
     sky(); snowing(cam, cut ? 0 : real); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead));
-    solid.follow(mountain.group, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].firs : 0); RICH.fine.value = STEPS[step].rich ? 1 : 0;
+    solid.follow(mountain.group, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].firs : 0); wild.follow(course, mountain.ground, mountain.tint, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].grass[0] : 0, STEPS[step].grass[1], clock); RICH.fine.value = STEPS[step].rich ? 1 : 0;
     { const d = me && mode === 'ride' && !firstView() ? me.root.position.distanceTo(cam.position) - .6 : 0; RICH.clear.value = d > 1 && d < 14 ? d : 0; }
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate,open:f?.open??null});
@@ -700,7 +701,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   /* How richly to draw (graphics.js). It starts from what the device looks like it can do, or where it settled last time on this screen, and then
      follows the frame rate. Another screen, or more riders on this one, is a new start. */
-  const ahead = new THREE.Vector3(), solid = makeSolid(scene, SUN), KEPT = 'steez-graphics';
+  const ahead = new THREE.Vector3(), solid = makeSolid(scene, SUN), wild = makeWild(scene), KEPT = 'steez-graphics';
   let choice = CHOICES[graphics] ? graphics : 'auto', step = PLAIN, tuner, place = '', eased = 0, drawnAt = 0, fps = 0;
   const spot = () => [device.gpu, screen.width, screen.height, devicePixelRatio, split.on ? split.count : 1].join('|');
   function tune() {

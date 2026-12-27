@@ -34,6 +34,9 @@ const FIRS = [320, 640]; let firs = null, bough = null; const tree = t => { wrap
 export const fetchFirs = (laden, done) => { firs ||= load('/firs.webp'); firs.then(b => Promise.all([0, 1, 2].map(i => cut(b, (i + (laden ? 3 : 0)) * FIRS[0], 0, ...FIRS)))).then(ts => done(ts.map(tree))).catch(e => { firs = null; console.warn(e); }); };
 export const fetchBough = done => { (bough ||= load('/bough.webp')).then(b => cut(b, 0, 0, 320, 320)).then(t => done(tree(t))).catch(e => { bough = null; console.warn(e); }); };
 
+// Three bare aspens side by side, and two bushes and two tufts of dry grass. Each file stays one picture (wild.js).
+const sheets = {}; export const fetchSheet = (name, done) => { (sheets[name] ||= load(`/${name}.webp`).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(b => tree(new THREE.Texture(b)))).then(done).catch(e => { delete sheets[name]; console.warn(e); }); };
+
 // The mountains round a resort, for mountain.js. Only one is kept at a time on the graphics chip by whoever asks.
 export const fetchView = async url => { const t = upright(new THREE.Texture(await createImageBitmap(await load(url), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))); t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
 
