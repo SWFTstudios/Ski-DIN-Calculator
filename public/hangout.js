@@ -10,7 +10,7 @@ const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), to=(v,k,by)=>v<k?Math.min(k,
 // What your hands say with each kind of answer.
 const SPEAK={joke:'laughing',chill:'shrug',geek:'explaining',send:'yes',warm:'compliment'};
 // What you can pick from the Gestures card: [what the button says, which one].
-export const GESTURES=[['Wave','wave'],['Big wave','big-wave'],['Come over','come-here'],['Look over there','over-there'],['Clap','clapping'],['Stomped it!','celebrate'],['Laugh','laughing'],['No idea','shrug'],['Yes','yes'],['No way','no'],['Bow','bow'],['Shy look','shy-look'],['Wink','wink'],['Arms crossed','arms-crossed'],['Freezing','shivering'],['Oh no','facepalm'],['High five','high-five'],['High ten','both-hands'],['Fist bump','fist-bump'],['Handshake','handshake']];
+export const GESTURES=[['High five','high-five'],['High ten','both-hands'],['Fist bump','fist-bump'],['Handshake','handshake'],['Wave','wave'],['Big wave','big-wave'],['Come over','come-here'],['Look over there','over-there'],['Clap','clapping'],['Stomped it!','celebrate'],['Laugh','laughing'],['No idea','shrug'],['Yes','yes'],['No way','no'],['Bow','bow'],['Shy look','shy-look'],['Wink','wink'],['Arms crossed','arms-crossed'],['Freezing','shivering'],['Oh no','facepalm']];
 const REACH={sit:2.1,eat:1.9,warm:1.9,dance:1.6}, NEAR=2.7, LEAVE=4.2, COUNTER=4.6, LIFT=5, DOOR=3.6;
 // What people do back when you do something near them, a moment later.
 const BACK={bow:'bow','big-wave':'big-wave','come-here':'nod',clapping:'big-smile',celebrate:'clapping',laughing:'laughing',wink:'big-smile','shy-look':'shy-look','no':'shrug',yes:'nod',facepalm:'laughing',shivering:'blow-hands',shrug:'so-so'};
@@ -119,8 +119,9 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
   function meeting(dt,push){
     const {p,g}=meet, swing=g==='swing', gap=(swing?HOLDING.gap*(size()+p.look.cm/100):gapFor(g,size(),p.look.cm/100)), face=(P.base||0)+P.turn, ds=p.s-P.s, dx=p.x-P.x, d=Math.hypot(ds,dx);
     if(push>.5||P.tumble||P.fix||!P.foot||swing&&(P.hang!==DANCE||up)||!awake(p)||d>6)return part();
-    // In front of you, by the shorter way.
-    const way=swing||d<.05?face:Math.atan2(dx,ds), s=P.s+Math.cos(way)*gap, x=P.x+Math.sin(way)*gap, a=s-p.s, b=x-p.x, off=Math.hypot(a,b), home=Math.atan2(P.x-p.x,P.s-p.s);
+    // In front of you, by the shorter way, or a bit to the side if a table or a wall is there.
+    if(meet.way===undefined){const w=d<.05?face:Math.atan2(dx,ds);meet.way=[0,.5,-.5,1,-1,1.6,-1.6].map(o=>w+o).find(w=>!room()?.way.inside(P.s+Math.cos(w)*gap,P.x+Math.sin(w)*gap,-.2))??w;}
+    const way=swing?face:meet.way, s=P.s+Math.cos(way)*gap, x=P.x+Math.sin(way)*gap, a=s-p.s, b=x-p.x, off=Math.hypot(a,b), home=Math.atan2(P.x-p.x,P.s-p.s);
     if(!meet.on){if((meet.left-=dt)<0||room()?.way.inside(s,x,-.2)){const near=p;part();near.hi=1.2;return;}}
     const go=Math.min(off,(off>.5?1.35:.25+2.2*off)*dt);if(off>1e-5){p.s+=a/off*go;p.x+=b/off*go;}p.v=dt?go/dt:0;if(p.v<.05)p.v=0;p.stride+=go;
     p.way+=wrap((off>.7&&d>1.2?Math.atan2(b,a):home)-p.way)*(1-Math.exp(-9*dt));

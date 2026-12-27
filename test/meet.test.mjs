@@ -35,7 +35,7 @@ function visit(){
 }
 const near=v=>{const p=v.folk.folk.find(p=>p.doing==='stand'&&p.who&&!p.h&&!p.up&&!p.staff);v.P.s=p.s+1.8;v.P.x=p.x+.6;v.P.v=0;v.P.turn=0;v.P.yaw=0;v.run(.1);return p;};
 test('computer characters come up to you for a high five, a high ten, a fist bump and a handshake',()=>{
-  for(const [,id] of GESTURES.slice(-4)){
+  for(const [,id] of GESTURES.slice(0,4)){
     const v=visit();near(v);assert.ok(v.hang.gesture(id),id);const p=v.hang.meeting;assert.ok(p);let most=0, jump=0, was=[p.s,p.x], together=true;
     v.run(8,()=>{jump=Math.max(jump,Math.hypot(p.s-was[0],p.x-was[1]));was=[p.s,p.x];if(v.P.gestT>0&&v.hang.meeting){together&&=p.gest===v.P.gest&&Math.abs(p.gestT-v.P.gestT)<.05;const j=join(standing(v.P,1.75),standing({...p,y:v.P.y,yaw:p.way,base:0,hang:0},p.look.cm/100))[0];most=Math.max(most,...j.map(h=>h?.w||0));}});
     assert.ok(most>.95,`${id}: hands meet (${most})`);assert.ok(jump<.03,'they walk, they do not jump');assert.ok(together);assert.equal(v.hang.meeting,null);assert.ok(!p.meeting&&!p.gest);
