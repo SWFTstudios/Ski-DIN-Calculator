@@ -84,7 +84,8 @@ export function handle(p,course,dt,way,size,H=1.75){
       for(const o of p.others||[])see(o.s,o.x,.24);for(const o of p.folk||[])see(o.s,o.x,.24);
       if(course.around)for(const o of course.around(p.s,p.x,2))see(o.s,o.x,o.r,.8);
       for(const f of steel(course,p.s,p.x)){if(!broad(f)||course.railY(f,f.s+(f.on+f.off)/2)-p.y<.5)continue;const k=f.c??1, m=f.n||0, a=p.s-f.s, b=p.x-f.x, u=clamp(a*k+b*m,f.on,f.off), w=clamp(b*k-a*m,-f.w/2,f.w/2);see(f.s+u*k-w*m,f.x+u*m+w*k,.02,.8);}
-      for(const w of course.village?.walls||p.walls||[]){if(Math.abs(w.s-p.s)+Math.abs(w.x-p.x)>30)continue;const q=boxed(w,p.s,p.x);if(q.d<1.3)see(q.s,q.x,.02,.7);}
+      const [ws,wx]=p.bend?p.bend.in(p.s,p.x):[p.s,p.x]; // in a lodge the walls and tables are in the room's own measures (inside.js)
+      for(const w of course.village?.walls||p.walls||[]){if(Math.abs(w.s-ws)+Math.abs(w.x-wx)>30)continue;const q=boxed(w,ws,wx);if(q.d<1.3)see(...p.bend?p.bend.out([q.s,q.x]):[q.s,q.x],.02,.7);}
     }
     p.toPast=p.run?past*.5:past;
     /* A hand on the rail: on the stairs, or standing beside one. */
