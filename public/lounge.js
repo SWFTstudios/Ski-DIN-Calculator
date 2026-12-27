@@ -63,7 +63,7 @@ export function lounging(p,b){
   if(p.item){const s=ease(p.sip);reach(n,p.item===TOAST?{x:-.05,y:-.16,z:.25}:{x:mix(-.02,-.085,s),y:mix(-.17,.015,s),z:mix(.2,.13,s)},ease(p.itemIn));out.nod-=.14*s;}
   if(g){const i=p.item||p.haul?p.haul?0:1-n:n;
     if(p.gest===CHEER)for(const j of [0,1]){if(!(p.haul&&j===1)&&!(p.item&&j===n))reach(j,{x:.09,y:.28+.02*S(p.gestT*26),z:.05},g);}
-    else if(p.gest===FIVE)reach(i,{x:.01,y:.2,z:.2},g);else reach(i,{x:.13+.045*S(p.gestT*30),y:.23,z:.07},g);}
+    else if(p.gest===FIVE)reach(i,{x:.02,y:.17,z:.09},g);else reach(i,{x:.13+.045*S(p.gestT*30),y:.23,z:.07},g);}
   const o=acting(p.gest,p.gestT);if(o){
     const i=p.item||p.haul?p.haul?0:1-n:n, s=i?-1:1, w=o.w, w_=w*still, q=v=>(v||0)*w, low=q(o.crouch);
     for(const [j,h] of [[i,o.a],[1-i,o.b]])if(h&&!(p.haul&&j===1)&&!(p.item&&j===n))reach(j,{x:h[0],y:h[1],z:h[2]},w);

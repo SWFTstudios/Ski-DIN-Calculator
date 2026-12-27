@@ -11,3 +11,8 @@ for (const face of ['tube', 'bandana', 'skull']) for (const head of ['one', 'thr
   assert.equal(through, 0); assert.ok(met > 5); assert.equal(over, 0);
 });
 test('The helmet stays inside the hood that is sewn round it', () => { const { lid } = makeHead(H, { ...LOOK, hat: 'helmet' }, false); lid.computeBoundingBox(); const { min, max } = lid.boundingBox; assert.ok(max.x / H < .0915 && max.y / H < .09 && max.z / H < .0985 && min.z / H > -.1055, JSON.stringify([min, max].map(v => v.toArray().map(x => x / H)))); });
+for (const face of ['tube', 'bandana', 'skull']) for (const eyes of ['none', true]) test(`${face} without goggles (${eyes}): no skin through the mask`, () => {
+  for (const head of ['one', 'two', 'four', 'five']) { const h = makeHead(H, { ...LOOK, face, head, eyes }, false), skin = map(points(h.who.skin, true)), mask = map(points(makeHead(H, { ...LOOK, face, head, eyes: eyes === true ? 'goggles' : eyes }, false).face)); let through = 0;
+    for (const [k, r] of skin) if (mask.has(k) && +k.split(',')[1] * .004 > -.07 && +k.split(',')[1] * .004 < -.018 && r > mask.get(k) + .0015) through++;
+    assert.equal(through, 0, head); }
+});

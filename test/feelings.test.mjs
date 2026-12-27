@@ -29,7 +29,7 @@ test('gestures start and end standing still, and nobody reaches further than an 
     assert.ok(acting(g,1e-4).w<.01&&acting(g,1-1e-4).w<.01,a.id);
     for(const hang of [0,DANCE])for(const extra of [{},{item:1,itemIn:1},{haul:true}]){let was=null;for(let k=1;k<200;k++){const o=lounging({...LOUNGE,sway:1,v:0,hang,hangK:hang?1:0,hangA:0,hangT:0,gest:g,gestT:k/200,...extra},body());sound(o,a.id);
       if(was)for(const j of [0,1]){const d=Math.hypot(...o.hands[j].map((v,q)=>v-was.hands[j][q]))/(secsOf(g)/200);assert.ok(d<6.5,`${a.id} jerks ${d.toFixed(1)}`);}was=o;}}});
-  for(const [,id] of GESTURES)assert.ok(id==='wave'||gestOf(id),id);
+  for(const [,id] of GESTURES)assert.ok(id==='wave'||id==='high-five'||gestOf(id),id); // those two live in lounge.js
 });
 test('dances keep both feet near the snow and blend into each other',()=>{
   assert.equal(DANCES.length,4+STEPS.length);

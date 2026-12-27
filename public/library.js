@@ -7,6 +7,7 @@ import {EMPTY,KINDS,SORTS,find,fromQuery,kindOf,toQuery} from './libfind.js';
 import {MOVES,GROUPS,moveById,rideMove} from './movelist.js';
 import {makePlayer} from './replay.js';
 import {spawn,animateRide,depthOf,COVER} from './freeride.js';
+import {eyeTo,join,standing} from './meet.js';
 import {throwFor,pieceAt} from './yard.js';
 import {makeRider} from './rider.js';
 import {fetchCloth} from './tailor.js';
@@ -103,9 +104,11 @@ function rideOf(m){
   else{const r=rides.get(m.id);rides.delete(m.id);rides.set(m.id,r);}
   return rides.get(m.id);
 }
-function makeShow(m,skin='dressed'){
-  const ride=rideOf(m), {course:c}=ride, p=spawn(c,0,0), play=makePlayer(ride.tape), r=riderOf(m.sport,skin,m.who), mate=m.mate&&makeShow(m.mate,skin), left=[], hip=V(), centre=V();let t=null, laidDown=null, still=null;
+/* `with_` is the ride of the other person, when two of them meet: their hands go to the same spot (meet.js). */
+function makeShow(m,skin='dressed',with_=null){
+  const ride=rideOf(m), {course:c}=ride, p=spawn(c,0,0), play=makePlayer(ride.tape), r=riderOf(m.sport,skin,m.who), mate=m.mate&&makeShow(m.mate,skin,ride), left=[], hip=V(), centre=V();let t=null, laidDown=null, still=null;
   p.board=m.sport==='board';
+  const two=mate?mate.ride:with_, q2=two&&spawn(two.course,0,0), play2=two&&makePlayer(two.tape), tall2=two&&riderOf(two.move.sport,skin,two.move.who).H;
   const UP=V(0,1,0), n=V(), q=new THREE.Quaternion(), e=new THREE.Euler();
   const flat=(o,s,x)=>{const h=(a,b)=>c.height(s+a,x+b);o.quaternion.setFromUnitVectors(UP,n.set(h(0,-.4)-h(0,.4),.8,h(-.4,0)-h(.4,0)).normalize());};
   // What isn't on the rider: skis left in the snow while you walk, and gear that flew off in a fall.
@@ -116,7 +119,7 @@ function makeShow(m,skin='dressed'){
     for(let i=0;i<8;i++){const o=p.lost>>i&1?throwFor(p,i):null;if(!o){if(left[i])left[i].visible=false;continue;}
       const g=left[i]||=r.piece(i), f=pieceAt(o,i,c.height);if(!g.parent)scene.add(g);g.visible=true;g.position.set(c.centre(f.s)+f.x,f.y,f.s);if(f.down)flat(g,f.s,f.x);else g.quaternion.identity();g.quaternion.multiply(q.setFromEuler(e.set(f.pitch,f.yaw+c.turned(f.s),f.roll)));}
   }
-  function draw(at,dt){play(p,at,c);gear();animateRide(p,r,c);r.root.updateMatrixWorld(true);if(dt>0)r.cloth(dt);}
+  function draw(at,dt){play(p,at,c);gear();if(two){play2(q2,at,two.course);const me=standing(p,r.H,c.centre(p.s)), you=standing(q2,tall2,two.course.centre(q2.s));p.meet=with_?join(you,me)[1]:join(me,you)[0];p.eyes=eyeTo(me,you);}animateRide(p,r,c);r.root.updateMatrixWorld(true);if(dt>0)r.cloth(dt);}
   return {ride,p,r,mate,move:m,length:ride.length,get t(){return t;},hip,centre,
     on(){scene.add(ride.set);for(const o of riders.values()){o.root.visible=o===r;if(o.bonesDrawn)o.bonesDrawn.group.visible=o===r;}
       if(mate){mate.r.root.visible=true;if(mate.r.bonesDrawn)mate.r.bonesDrawn.group.visible=true;}},
