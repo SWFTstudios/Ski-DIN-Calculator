@@ -26,7 +26,7 @@ void lift(inout vec3 p,inout vec3 up,int i,float much,float off,float lean){
   float b=dot(q,u),out_=-b+sqrt(max(0.,b*b+1.-dot(q,q)));                                 // how much further to the surface, that way
   float s=dot(q,q)<1.?out_:(1.-length(q)),k=.16;s=s<-k?0.:s<k?(s+k)*(s+k)/(4.*k):k+(s-k)*.88;
   vec3 go=(X.xyz*u.x*rx+Z.xyz*u.z*rz+axis*u.y*min(rx,rz))*s*much;p+=go;up+=go; }
-vec3 rest(inout vec3 p){ float H=tall;vec3 up=vec3(0.);int side=position.x>0.?0:1;
+vec3 rest(inout vec3 p,float coat_){ float H=tall;vec3 up=vec3(0.);int side=position.x>0.?0:1;
   if(DRAPED<0.){ float d=wear.x,bent=smoothstep(.1,.7,folded());p+=normalize(limb[1].xyz-limb[0].xyz)*H*.05*bent*smoothstep(-.1,-.045,cut.y);
     for(int i=first[0];i<first[1];i++)lift(p,up,i,1.-smoothstep(.2,.6,d),.004*H,0.);
     for(int i=first[3+side];i<first[4+side];i++)lift(p,up,i,1.,.004*H,0.);
@@ -35,11 +35,19 @@ vec3 rest(inout vec3 p){ float H=tall;vec3 up=vec3(0.);int side=position.x>0.?0:
     float in_=smoothstep(over-.03,over+.03,cut.y),slack=near_.w-mix(mix(.028,.055,smoothstep(.5,1.6,d)),.01,in_)*H;if(slack>0.)p+=near_.xyz*slack*mix(.75,.9,in_)*bent;
   } else { float s=wear.z,d=wear.x,body=1.-s*smoothstep(.1,.45,d);
     // Folded forward, the skirt of the jacket would stand out behind like a tail. It drops by its own weight instead, until it lies on the seat and the thighs.
-    vec3 down_=normalize(limb[0].xyz-limb[1].xyz);float skirt=(1.-s)*smoothstep(.05,-.09,cut.y),bent=1.-clamp(dot(down_,fall),0.,1.);
+    vec3 down_=normalize(limb[0].xyz-limb[1].xyz);float skirt=(1.-s)*(1.-coat_)*smoothstep(.05,-.09,cut.y),bent=1.-clamp(dot(down_,fall),0.,1.);
     p+=(fall-down_*.6)*skirt*bent*H*.11*(1.-.6*clamp(air.z,0.,1.));
     for(int i=first[1+side];i<first[2+side];i++)lift(p,up,i,s,.004*H,0.);
     // Things that touch the jacket: a fist in the pocket bulges it, skis on the shoulder press it flat. Two ends each, how thick, and how much.
     for(int i=0;i<3;i++){vec4 A=press[i*2],B=press[i*2+1];if(B.w<.01)continue;vec3 ab=B.xyz-A.xyz,d_=p-A.xyz;d_-=ab*clamp(dot(d_,ab)/dot(ab,ab),0.,1.);float l=length(d_)+1e-5;if(l<A.w)p+=d_/l*(A.w-l)*B.w*body;}
+#ifdef COAT
+    // An open jacket lies on whatever it falls against: the shirt, both arms, the legs down to the boots, and itself once it has dropped over the chest.
+    float up_y=dot(p-limb[0].xyz,normalize(limb[1].xyz-limb[0].xyz))/H,over_=smoothstep(.18,.27,up_y)*coat_;
+    for(int i=first[1];i<first[3];i++)lift(p,up,i,coat_,.018*H,0.);
+    for(int i=first[3];i<first[5];i++)lift(p,up,i,coat_,.03*H,0.);
+    for(int i=first[0];i<first[1];i++)lift(p,up,i,body,mix(.018,.03,over_)*H,0.);
+    return up/(.04*H);
+#endif
     for(int i=first[0];i<first[1];i++)lift(p,up,i,body,.004*H,0.);
     // The thighs push the skirt out, but only so far: on a big rider sitting down it would be hauled right up over the lap. There the lap stays in front.
     vec3 was=p,up_=up;for(int i=first[3];i<first[5];i++)lift(p,up,i,1.-s,.028*H,.7);
