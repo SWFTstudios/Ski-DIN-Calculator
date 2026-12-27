@@ -18,6 +18,8 @@ const box=(w,h,d,x=0,y=0,z=0)=>new THREE.BoxGeometry(w,h,d).translate(x,y,z), ba
 const PIECES=()=>({
   // A puffy jacket: quilted rings, a collar, and a hem over the hips.
   torso:join([turned([[0,-.17],[.22,-.18],[.248,-.14],[.232,-.07],[.252,-.01],[.236,.06],[.258,.13],[.24,.2],[.264,.27],[.246,.34],[.25,.4],[.2,.49],[.112,.535],[.118,.6],[.095,.62],[0,.61]],1,.7,14),ball(.13,1.05,.7,.5).translate(0,.5,-.1)]),
+  // A contest bib over the jacket: seen from far off, it is what tells riders apart.
+  bib:join([turned([[.262,.1],[.275,.14],[.262,.2],[.278,.27],[.264,.34],[.262,.41],[.236,.45]],1,.72,14),ball(.137,1.05,.7,.5).translate(0,.5,-.1)]),
   hips:join([turned([[0,-.12],[.13,-.11],[.19,-.03],[.185,.08],[.15,.14],[0,.15]],1,.74,10)]),
   upper:limb(.096,.083,UPPER), fore:limb(.083,.066,FORE), glove:join([ball(.062,.85,1.25,.75).translate(0,-.05,0),ball(.026,1,1.6,1).translate(0,-.03,.05)]),
   thigh:limb(.128,.11,THIGH), shin:turned([[0,-SHIN-.055],[.128,-SHIN-.05],[.13,-SHIN+.02],[.112,-SHIN*.55],[.11,-.03],[.09,.05],[0,.08]],1,1,9), boot:join([box(.115,.13,.2,0,-.02,0),box(.11,.09,.3,0,-.055,.05)]),
@@ -52,7 +54,7 @@ export function makePeople({scene,most=60,shadows=false}){
       let tall=0;for(let i=0;i<2;i++){const f=p[LEG+i*3],o=Math.cos(p[LEG+1+i*3]);tall=Math.max(tall,(THIGH*Math.cos(f)+SHIN*Math.cos(f-p[LEG+2+i*3]))*o);}
       const high=(FOOT+tall)*(1-p[SIT])+(p[SEAT]/k+.12)*p[SIT]+p[HOP];
       joint(hip,root,0,high,0,p[LEAN]*.3,p[TWIST]*.35,p[TILT]);put('hips',hip,look.pants);
-      joint(back,hip,0,.1,0,p[LEAN]*.7,p[TWIST]*.65,-p[TILT]*1.4);put('torso',back,look.jacket);
+      joint(back,hip,0,.1,0,p[LEAN]*.7,p[TWIST]*.65,-p[TILT]*1.4);put('torso',back,look.jacket);if(look.bib)put('bib',back,look.bib);
       joint(head,back,0,BACK+.2,.015,p[NOD]-p[LEAN]*.75,p[LOOK]-p[TWIST]*.8,p[TILT]*.4);put('head',head,look.skin);
       if(look.hair)put('hair',head,look.hair);
       put(look.helmet?'helmet':'beanie',head,look.helmet||look.hat);
@@ -141,6 +143,19 @@ export const POSES={
     else if(style===2){arm(p,0,.5+s*.45,.3,1.5+s*.2,.3);arm(p,1,.5-s*.45,.3,1.5-s*.2,.3);}
     else{arm(p,0,.35+k*.2,.55+s*.25,1.1,.2-s*.3);arm(p,1,.35+k*.2,.55-s*.25,1.1,.2+s*.3);}
     if(o.mug)arm(p,1,.5+high*1.6,.2,1.4-high*.6,.15);
+  },
+  /* Watching a contest. `hype` runs from 0, waiting, to 1, somebody just landed something. Each has their own way: clapping, both arms up,
+     a fist, ringing a cowbell, or filming it on a phone. */
+  cheer(p,t,o){
+    const h=smooth((o.hype||0)*1.25-.12+(o.way-.5)*.35), kind=o.kind||0, w=S(t*.5+o.way*20)*.06, k=up(S(t*(8.2+o.way*2)+o.way*30));
+    p[TILT]=w;p[LEAN]=.05+h*.06;p[NOD]=.02;p[TWIST]=S(t*.4+o.way*30)*.08*(1-h);p[HOP]=kind!==4&&o.way>.3?h*k*.16:0;
+    leg(p,0,.08+h*(1-k)*.22,.1,.14+h*(1-k)*.42);leg(p,1,.08+h*(1-k)*.22,.1,.14+h*(1-k)*.42);
+    const c=S(t*11+o.way*9)*.5+.5;
+    if(kind===0){arm(p,0,.72+h*.5,.06,1.35-h*.3,.35+c*.32);arm(p,1,.72+h*.5,.06,1.35-h*.3,.35+c*.32);}
+    else if(kind===1){const sw=S(t*5+o.way*9)*.22;for(const i of [0,1])arm(p,i,.3+h*2.45,.16+h*.25+(i?-sw:sw)*h,.9-h*.6,.2*(1-h));}
+    else if(kind===2){arm(p,0,.25,.14,.9,.4);arm(p,1,.35+h*2.3+h*k*.25,.16,1.2-h*.7+h*k*.4,.1);}
+    else if(kind===3){arm(p,0,.2,.12,.7,.3);arm(p,1,.9+h*.9,.2,.9,S(t*(10+h*8))*(.12+h*.4));}
+    else{arm(p,0,1.05,.02,1.05,.42);arm(p,1,1.05,.02,1.05,.42);p[NOD]=.06;}
   },
   dj(p,t,o){
     const k=Math.abs(S(o.beat*Math.PI)), listen=smooth(S(t*.35)*4-1.6), hype=smooth(S(t*.21+2)*6-4.4);POSES.stand(p,t,{way:.9});
