@@ -57,7 +57,7 @@ export function makeCalls(app){
     const time=root.querySelector('time'), t0=performance.now(), tock=time&&setInterval(()=>{if(!time.isConnected){clearInterval(tock);return;}const s=Math.floor((performance.now()-t0)/1000);time.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');},500);
     const next=()=>{
       if(++i>=b.lines.length){after=b.go||'';app.shut();return;}
-      const [w,t]=b.lines[i], end=i===b.lines.length-1;name.textContent=who(w)+(call?', on the phone':'');words.textContent=t;root.querySelector('.lines p').dataset.who=w;app.voice?.(w,t);on.textContent=end?b.next||(call?'Hang up':'Ride on'):'Next';
+      const [w,t]=b.lines[i], end=i===b.lines.length-1;name.textContent=who(w)+(call?', on the phone':'');words.textContent=t;root.querySelector('.lines p').dataset.who=w;app.voice?.(w,t,{phone:call});on.textContent=end?b.next||(call?'Hang up':'Ride on'):'Next';
       if(end&&b.pays)root.querySelector('.cash').hidden=false;
     };
     on.onclick=next;root.querySelector('[data-skip]').onclick=()=>{after=b.go||'';app.shut();};

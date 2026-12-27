@@ -22,7 +22,7 @@ A goal on the snow has `run` and `met(x)`, and can have `at(feature)`, which put
 
 ## Words
 
-Every line is one whole sentence with who says it, `[who, text]`, in `story.js` or `calls.js` and nowhere else, so it can be translated and spoken. Scenes call `app.voice(who, text)`, and `app.voice()` to stop. No player names or changing numbers inside a spoken line.
+Every line is one whole sentence with who says it, `[who, text]`, in `story.js` or `calls.js` and nowhere else, so it can be translated and spoken. Scenes call `app.voice(who, text, {phone})`, with `phone` true in a call, and `app.voice()` to stop. No player names or changing numbers inside a spoken line.
 
 ## When the story is off
 
