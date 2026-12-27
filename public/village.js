@@ -1,6 +1,7 @@
 /* The base of every mountain as plain numbers: which buildings, food, fires and stage stand there, and every spot where a person can sit, stand,
    dance or queue. No graphics in here; villageview.js draws it and the people at the base (another file) take the spots.
    Each base is in the spirit of the real one, from what the resorts say about their own villages. Nothing is measured and no real brand is shown. */
+import {DOOR,shell} from './inside.js';
 const pi=Math.PI, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const roll=(i,k=0)=>{let h=Math.imul(i+1,374761393)+Math.imul(k+7,668265263)|0;h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296;};
 export const BEAT=60/118; // seconds between two beats of the music at the stage, so dancers can keep time
@@ -41,7 +42,7 @@ export const STYLES={
   log:{wall:'log',cols:['#94694a','#a87a52','#7d5840'],trim:'#2c1f16',roof:'#2f343b',stone:'#77736c',pitch:.6},
   modern:{wall:'wood',cols:['#77716a','#ad8158','#565b64'],trim:'#1f2226',roof:'#26292e',stone:'#8a8a8a',pitch:.2}
 };
-const FOOD=['TACOS','WAFFLES','HOT COCOA','BURGERS','RAMEN','PIZZA'];
+export const FOODS_AT=['TACOS','WAFFLES','HOT COCOA','BURGERS','RAMEN','PIZZA'];
 /* big: how much village there is: 3 is a resort town, 2 a base lodge with a plaza, 1 a day lodge, 0 a warming hut far from anywhere.
    dj: music and dancing. extra: what you know this place by. */
 const base=(style,big,o={})=>({style,big,dj:big>1,food:[0,2],extra:[],...o});
@@ -96,23 +97,24 @@ function plan(b,name,{side=36,lift=null}={}){
   put('chat',67,-9.6,0,{n:3});put('chat',80,8.6,0,{n:4});put('chat',66,11.5,0,{n:2});put('chat',52,-10.5,0,{n:4});
   put('bench',84.6,-13.4,pi);if(town){put('bench',84.6,19,pi);put('chat',44,13,0,{n:3});}
   // Food down the right, with places to eat in front of it.
-  b.food.forEach((d,i)=>put('hut',52+i*12,-side-1,R,{food:FOOD[d],col:['#c8452f','#1f6f78','#d99a1e'][i%3]}));
+  b.food.forEach((d,i)=>put('hut',52+i*12,-side-1,R,{food:FOODS_AT[d],col:['#c8452f','#1f6f78','#d99a1e'][i%3]}));
   for(const [i,[u,v]] of [[58,-22.5],[58.4,-27],[69,-23.5],[69.6,-28],[80,-24],[80,-28.4]].slice(0,b.big*2).entries())put('table',u,v,.15*(i%3-1),{shade:i%2?0:1,ink:i});
   // Music down the left. Smaller bases have a bar there and nothing else.
   if(b.dj){put('stage',58,side+4.4,L,{});put('bar',79,side-7.5,L);put('tall',70.5,17,0);put('tall',72.5,side-10,0);put('tall',47,18,0);}
   else if(b.big>1)put('bar',70,side-8,L);else{put('tall',66,18,0);put('tall',70,22,0);}
+  const store=(u,v,turn,i)=>put('lodge',u,v,turn,{store:true,w:14,d:10,floors:1,col:col(i),roof:top(i),name:'SECOND CHAIR',deck:2.4}); // Sal's shop, a room of its own (inside.js)
   // Lodgings and shops behind, further apart in a small place.
   if(town){
     for(const [i,u] of [46,84].entries())put('hotel',u,side+17+i*2,L,{w:20-2*i,d:12,floors:3+i,col:col(i+1),roof:top(i+1),shop:1});
     for(const [i,u] of [44,66,88].entries())put('hotel',u,-side-17-i,R,{w:18,d:12,floors:[3,4,3][i],col:col(i+3),roof:top(i+2),shop:1});
-    put('hotel',107,31,pi,{w:20,d:11,floors:4,col:col(2),roof:top(3)});put('hotel',107,-31,pi,{w:20,d:11,floors:4,col:col(4),roof:top(1)});
-  }else if(b.big>1){put('hotel',97,29,pi-.5,{w:16,d:10,floors:2,col:col(1),roof:top(1),shop:1});put('hotel',95,-31,pi+.45,{w:17,d:10,floors:2,col:col(2),roof:top(2),shop:1});}
-  else put('hotel',93,-26,pi+.5,{w:11,d:8,floors:1,col:col(1),roof:top(1)});
+    put('hotel',107,31,pi,{w:20,d:11,floors:4,col:col(2),roof:top(3)});store(104,-29,pi,4);
+  }else if(b.big>1){put('hotel',97,29,pi-.5,{w:16,d:10,floors:2,col:col(1),roof:top(1),shop:1});store(95,-30,pi+.45,2);}
+  else store(94,-28.5,pi+.5,1);
   const more={gondola:()=>put('gondola',town?103:84,town?53:side+16,pi-.25,{col:col(0),roof:top(0)}),tower:()=>put('tower',88,-22.5,pi,{col:col(0),roof:top(0)}),church:()=>put('church',88,-24,pi,{col:'#efe9da',roof:top(0)}),
-    kota:()=>{put('kota',46,24,L);if(town)put('kota',88,-23,pi);}};
+    kota:()=>{put('kota',46,24,L);if(town)put('kota',87,-25,pi);}};
   for(const e of b.extra)more[e]?more[e]():put('statue',86.5,24.5,pi,{what:e});
   put('flags',40,-side+2.5,R);put('cat',29,side+7,2.6);put('pile',31,-side-9,0);if(b.big>1)put('pile',92,town?23:-20,1);
-  for(const [u,v] of [[86,-17.5],[94,19.5],[94,-19.5],[50,side+1],[67,side+1]])put('tree',u,v,0,{lit:1});
+  for(const [u,v] of [[86,-17.5],[94,19.5],b.big>1?[94,-19.5]:[80,-29],[50,side+1],[67,side+1]])put('tree',u,v,0,{lit:1});
   // Woods come in between the buildings.
   for(let i=0;i<(town?26:34);i++){const e=i%2?1:-1, u=34+82*roll(i,5), v=e*(side+(town?33:20)+22*roll(i,6));put('tree',u,v*f,0,{k:.95+.85*roll(i,7)});}
   // Strings of bulbs over the dance floor and the tables, as pairs of ends from one side to the other.
@@ -121,10 +123,11 @@ function plan(b,name,{side=36,lift=null}={}){
 }
 
 /* Puts a plan on the ground. `s`, `x` and `way` are where u and v start from and which way u goes. */
-function lay(b,name,at,o){
+function lay(b,name,at,o,mid=()=>0){
   const c=Math.cos(at.way), n=Math.sin(at.way), to=(u,v)=>({s:at.s+u*c-v*n,x:at.x+u*n+v*c}), pieces=plan(b,name,o), spots=[], walls=[];
   pieces.forEach((p,i)=>{
-    Object.assign(p,to(p.u,p.v),{way:at.way+p.turn});const k=KIT[p.kind](p), a=Math.cos(p.way), e=Math.sin(p.way), id=name+' '+p.kind+' '+i;
+    Object.assign(p,to(p.u,p.v),{way:at.way+p.turn});if(p.y){const l=pieces.find(q=>q.kind==='lodge');p.x+=mid(to(l.u,l.v).s)-mid(p.s);} // on the lodge's own deck, which is straight
+    const k=KIT[p.kind](p), a=Math.cos(p.way), e=Math.sin(p.way), id=name+' '+p.kind+' '+i;
     if(k.size&&!['tree','rack','bench'].includes(p.kind))walls.push({s:p.s,x:p.x,way:p.way,w:k.size[0],d:k.size[1],solid:['lodge','hotel','gondola','tower','church','hut','stage','kota'].includes(p.kind)});
     if(p.lines)p.lines=p.lines.map(([a,b,c,d])=>{const f=at.flip;return [to(a,b*f),to(c,d*f)];});
     p.own=(k.spots||[]).map(([x,z,face,what,more])=>{const {line=0,...rest}=more, s={s:p.s+z*a-x*e,x:p.x+z*e+x*a,way:p.way+face,do:what,group:id+(line?' b':''),...rest};if(p.y)s.y=(s.y||0)+p.y;spots.push(s);return [x,z,face,what,more];});
@@ -145,6 +148,18 @@ function fit(course,l){
   return best;
 }
 
+/* The way in to a lodge: people stop at its door, up on the deck, and walk round the bay and the railing. A lodge is straight even where the trail bends,
+   so these places are worked out in the world. */
+function wayIn(b,course){
+  for(const [i,p] of b.pieces.entries()){
+    if(p.kind!=='lodge')continue;const S=shell(p), c=Math.cos(p.way), n=Math.sin(p.way), mid=s=>course.centre?.(s)??0, home=mid(p.s)+p.x, id=b.name+' lodge '+i, front=p.d/2+S.deck;
+    const out=(x,z)=>{const s=p.s+z*c-x*n;return {s,x:home+z*n+x*c-mid(s)};}, wall=(x,z,w,d)=>b.walls.push({...out(x,z),way:p.way,w,d,solid:false});
+    for(const o of b.spots)if(o.group===id&&o.do==='door'){const k=b.spots.filter(q=>q.group===id&&q.do==='door').indexOf(o), two=p.w>18;Object.assign(o,out(two?k?.55:-.75:-.3,S.door+(two?1.15+.5*k:1)),{y:S.floor});}
+    if(S.big){ // the bay beside the door, and the railing with nothing in it but the steps
+      const post=S.g/2+.45, half=(post-DOOR.half-.15)/2;for(const k of [-1,1]){wall(k*(DOOR.half+.15+half),p.d/2+1.02,half*2,1.9);wall(k*(2.9+p.w/2-.5)/2,front-.05,p.w/2-3.4,.12);}
+    }
+  }
+}
 // A made-up mountain can say where a village goes: [name, s, x, way], where you ride in and which way that is.
 function home(course,name){
   const h=course.homes?.find(h=>h[0]===name);if(!h)return null;const [,s,x,way]=h, c=Math.cos(way), n=Math.sin(way);
@@ -160,8 +175,9 @@ export function villageOf(course){
   let bases=[];const d=course.decor;
   if(d&&!d.indoor&&d.lodge&&course.finish<1e6){
     if(course.open)bases=(ROAM[d.lodge]||[]).flatMap(([lift,name])=>{const l=course.lifts.find(l=>l.name===lift), at=l&&(home(course,name)||fit(course,l)), b=styleOf(name);return at?[lay(b,name,{...at,flip:b.flip?-1:1},{})]:[];});
-    else{const b=styleOf(d.lodge), half=course.half(course.finish+60);bases=[lay(b,d.lodge,{s:course.finish,x:0,way:0,flip:b.flip?-1:1},{side:clamp(half+6,30,40),lift:[24,-(course.half(course.finish+22)+9.5)]})];}
+    else{const b=styleOf(d.lodge), half=course.half(course.finish+60);bases=[lay(b,d.lodge,{s:course.finish,x:0,way:0,flip:b.flip?-1:1},{side:clamp(half+6,30,40),lift:[24,-(course.half(course.finish+22)+9.5)]},s=>course.centre?.(s)??0)];}
   }
+  for(const b of bases)wayIn(b,course);
   const v=bases.length?{bases,spots:bases.flatMap(b=>b.spots),walls:bases.flatMap(b=>b.walls),beat:BEAT}:null;known.set(course,v);return v;
 }
 // The nearest base to a place, and how many metres to the middle of its plaza.
