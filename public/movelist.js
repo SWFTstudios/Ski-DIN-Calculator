@@ -229,7 +229,7 @@ export const MOVES=[
   steel(SKI,'Front swap','Sideways on the rail, then a hop half way round the way you are facing.',{key:'front-swap',kind:'long',on:1,swaps:[p=>Math.sin(p.startYaw)>0?-1:1],says:/Front swap/}),
   steel(SKI,'Blind swap','The same hop with your back leading, so you lose sight of the rail for a moment.',{key:'blind-swap',kind:'long',on:1,swaps:[p=>Math.sin(p.startYaw)>0?1:-1],says:/Blind swap/}),
   steel(SKI,'Two swaps in a row','Front swap, settle, and swap again.',{key:'double-swap',kind:'long',on:1,hold:.3,swaps:[p=>Math.sin(p.startYaw)>0?-1:1,p=>Math.sin(p.startYaw)>0?-1:1],says:/swap.*swap/i}),
-  steel(SKI,'K-Fed','Front swap, then 270 out the other way.',{key:'k-fed',kind:'long',on:1,slide:(p,t,c,mem,end)=>{if(mem.hops>0&&end<.6&&end>.3){p.low=true;p.move=p.swap?.dir>0?-1:1;}},swaps:[p=>Math.sin(p.startYaw)>0?-1:1],out:p=>p.swap?.dir>0?-1:1,says:/K-Fed/}),
+  steel(SKI,'K-Fed','Front swap, then 270 out the other way.',{key:'k-fed',kind:'long',on:1,slide:(p,t,c,mem,end)=>{if(mem.hops>0&&end<.6&&end>.3){p.low=true;p.move=p.swap?.dir>0?-.5:.5;}},swaps:[p=>Math.sin(p.startYaw)>0?-1:1],out:p=>p.swap?.dir>0?-1:1,says:/K-Fed/}),
   steel(SKI,'270 out','Sideways on the rail, then three quarters of a turn off the end.',{key:'270-out',kind:'long',on:1,out:p=>Math.sin(p.startYaw)>0?1:-1,says:/270|450/}),
   steel(SKI,'Nose press on a box','Weight on the tips, tails off the box.',{key:'rail-nose',kind:'box',slide:(p,t)=>{p.gas=t>.15?1:0;}}),
   steel(SKI,'Tail press on a box','Sitting back until the tips come up.',{key:'rail-tail',kind:'box',slide:(p,t)=>{p.gas=t>.15?-1:0;}}),
