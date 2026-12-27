@@ -28,6 +28,7 @@ const RUMBLE=(()=>{
             strong+=clamp(((p.load??1)-1.15)*.32,0,.5)*go+.1*Math.abs(p.edge||0)*go+.12*clamp(p.brake||0)*clamp(v/6);
           }else weak+=(p.rail?.box?.12:.26)*(.4+.6*go);
         }
+        if(air)weak+=.3*clamp(p.skim||0)+.25*clamp(p.hands||0); // an end or a hand brushing the snow
         /* Holding a pop: it tightens as it charges, clicks when it is full, and taps just ahead of the best moment to let go,
            because a thumb needs about .15 s to answer. */
         const low=!!p.low&&!air&&!foot, charge=low?clamp(p.charge??p.crouch??0):0, ripe=low&&(p.popNow||p.lipIn!=null&&p.lipIn<.28);
