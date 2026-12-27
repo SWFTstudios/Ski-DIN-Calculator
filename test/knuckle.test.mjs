@@ -72,3 +72,12 @@ test('A loaded end pushed on through the pop throws you over it, and the stick s
 test('Going over an end lands on your feet at every speed, on every knuckle',()=>{
   for(const f of hill.features.filter(f=>f.kind==='knuckle'))for(const v of [10,12,14,17])for(const board of [false,true])for(const end of [1,-1])for(const hold of [.1,2])assert.equal(over(f.name,{v,board},off({end,at:[0,end],hold})).p.stats.falls,0,`${f.name} at ${v}, end ${end}, held ${hold}`);
 });
+test('A big mound rolls over like a knuckle, and a small one is still just a bump',()=>{
+  const ride=(h,r)=>{const c=makeCourse({...TRAIL.knuckle,features:[{kind:'mound',name:'Whale',s:150,x:0,h,r}]}),f=c.features[0],v=9,p=spawn(c,f.s+f.r-v*1.5,0),m={};Object.assign(p,{v,going:true,own:true,level:'intermediate',time:1});p.grade=c.pitch(p.s);p.vy=v*p.grade;let hands=0,down=0;
+    for(let i=0;i<300&&down<20;i++){const left=(f.s+f.r*.85-p.s)/Math.max(1,p.v);p.move=p.gas=0;if(left<.7&&!m.held){m.held=true;loadPad(p,0,0,c);}if(left<.08&&!m.let){m.let=true;release(p,c);}
+      if(p.surface==='air'&&p.airTime>.13&&!m.hand){m.hand=true;loadPad(p,0,0,c);}if(m.hand){p.gas=-.9;if(p.held&&p.left<.36)release(p,c);}
+      advance(p,c,dt,true,false);if(p.surface==='air')hands=Math.max(hands,p.hands);else if(m.hand)down++;}
+    assert.equal(p.stats.falls,0);return {hands,huck:p.lastHuck};};
+  for(const [h,r] of [[2.3,8],[2.1,7.5]]){const a=ride(h,r);assert.ok(a.hands>.7);assert.equal(a.huck.name,'Layback');}
+  assert.equal(ride(1.1,6).huck,null);
+});

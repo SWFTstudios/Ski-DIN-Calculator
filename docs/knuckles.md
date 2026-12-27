@@ -70,6 +70,8 @@ From contest recaps, park clips and tutorials. "Yes" can be ridden now, "part" i
 `h` height of the roll, `up` length of the way up, `roll` how far it takes to bend over, `fall` how steep the back of the roll is in degrees, `step` how much steeper the hill under the landing gets, also in degrees, `width`, `pace` the speed it is drawn for (m/s).
 The camera, markers, sounds and computer riders know the kind already.
 
+A mound (`{kind:'mound', s, x, h, r}`) of 1.6 metres or higher rolls over the same way. Around 8 to 10 m/s keeps you low enough for a hand; from 12 m/s it throws you well clear of the snow.
+
 ## The code
 
 `public/huck.js` holds the rules, with no graphics. On the rider:

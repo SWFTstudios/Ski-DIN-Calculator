@@ -16,7 +16,10 @@ export const SOFT=.72;     // share of a full pop used here: legs only, no ramp 
 export const LOW=1.15;     // metres over the snow a hand can still get down from
 const STEEP=.6, GRAZE=.07; // most an end tips down, in radians, and how near the snow counts as touching
 // The knuckle or roller you are on, from where it starts to climb.
-export const crestAt=(p,course)=>course.open?null:course.features.find(f=>(f.kind==='knuckle'?p.s>f.s+f.lip*.35:f.kind==='roller'&&p.s>f.s)&&p.s<f.s+f.end&&Math.abs(p.x-f.x)<f.width/2+1)||null;
+// A mound as big as this rolls over like a knuckle. Smaller ones are still bumps you pop off any way you like.
+const WHALE=1.6;
+export const lipOf=f=>f.kind==='mound'?f.r*.85:f.lip;
+export const crestAt=(p,course)=>course.open?null:course.features.find(f=>(f.kind==='knuckle'?p.s>f.s+f.lip*.35:f.kind==='mound'?f.h>=WHALE&&p.s>f.s+f.r*.4&&Math.abs(p.x-f.x)<f.r*.6:f.kind==='roller'&&p.s>f.s)&&p.s<f.s+f.end&&Math.abs(p.x-f.x)<f.width/2+1)||null;
 // Called as you leave the snow, while the press is still there to read.
 export function leave(p,popped){
   p.over=!!p.crest;p.trail=p.over&&p.loaded?p.loaded:0;p.skim=0;

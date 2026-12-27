@@ -16,7 +16,7 @@ import { dial, grabInfo, orient, lay, laid, limp, tipped, corked } from './rider
 import { turnHead, poseHead, front } from './neck.js';
 import { moment, carry } from './steez.js';
 import { FRESH, WIDE, legs, prepare, winding, twistOf, edgeOf, taller, windUp } from './takeoff.js';
-import { HUCK, SOFT, LOW, crestAt, leave as leaveCrest, reaching, kindly, FORGIVE, floatOver, dragging, tipTo, tally, heave, goOver, balled, overName } from './huck.js';
+import { HUCK, SOFT, LOW, crestAt, lipOf, leave as leaveCrest, reaching, kindly, FORGIVE, floatOver, dragging, tipTo, tally, heave, goOver, balled, overName } from './huck.js';
 import { HOP as HOP_ROUND, OFF, STAND, STEEL, skiGap, steelFeet, steelGap, steelPose } from './steel.js';
 import * as POLE from './poling.js';
 import { SAVE, comeOff, roomOver, wobble, saving, handDown, shaken } from './save.js';
@@ -647,8 +647,8 @@ export function pop(p,course){
   const crest=!p.rail&&!kicker?p.crest=crestAt(p,course):null;
   if(crest){
     // A small pop is all it takes. A press lets go at once, a crouch waits for the edge, and early or late costs nothing.
-    const t=crest.lip?(crest.s+crest.lip-p.s)/vs:-9, perfect=Math.abs(t)<PERFECT;impulse*=SOFT;
-    if(t>0&&t<GOOD&&!p.loaded){p.windup={s:crest.s+crest.lip-.12,impulse,perfect};return;}
+    const edge=lipOf(crest), t=edge?(crest.s+edge-p.s)/vs:-9, perfect=Math.abs(t)<PERFECT;impulse*=SOFT;
+    if(t>0&&t<GOOD&&!p.loaded){p.windup={s:crest.s+edge-.12,impulse,perfect};return;}
     if(perfect)p.bank+=50;
     launch(p,impulse);if(perfect)announce(p,'Perfect pop');return;
   }
