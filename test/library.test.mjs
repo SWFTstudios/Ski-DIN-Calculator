@@ -19,3 +19,15 @@ test('the rider does every move, says the trick it is named for, and only falls 
 test('a move rides the same way every time, so the clip and the big view match',()=>{
   const m=moveById('spin-720'), a=rideMove(m), b=rideMove(m);assert.equal(a.length,b.length);assert.deepEqual(Array.from(a.tape.data),Array.from(b.tape.data));
 });
+test('on foot, the clips show what they are named for',()=>{
+  const most=(id,k)=>{const {cols,data}=rideMove(moveById(id)).tape, i=cols.indexOf(k);return i<0?0:data.reduce((v,x,n)=>n%cols.length===i?Math.max(v,Math.abs(x)):v,0);};
+  for(const id of ['stairs-down','stairs-up','stairs-down-run','stairs-up-run','carry-stairs'])assert.ok(most(id,'stepping')>.9,id);
+  assert.ok(most('wall-drop','fly')>.35&&most('wall-drop','soak')>.6);assert.ok(most('leap','fly')>.3);
+});
+test('between two moments of a take, a move over a rail is never half of one',async()=>{
+  const {makePlayer}=await import('../public/replay.js'),{animateRide,spawn}=await import('../public/freeride.js'),{makeRider}=await import('../public/rider.js');
+  for(const id of ['vault','climb-up']){
+    const {tape,course,length}=rideMove(moveById(id)),p=spawn(course,0,0),r=makeRider({sport:'ski'}),play=makePlayer(tape);
+    for(let t=0;t<length;t+=.0071){play(p,t,course);assert.ok(Number.isInteger(p.act),`${id} ${p.act} at ${t}`);if(p.actT>.98||p.actT<.02){animateRide(p,r,course);assert.ok(r.bones15().flat().every(Number.isFinite),`${id} at ${t}`);}}
+  }
+});
