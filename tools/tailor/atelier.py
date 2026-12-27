@@ -1,7 +1,7 @@
 """The sewing room. Runs inside Blender (built for 5.1): takes the draped cloth from drape.py, lays the pattern pieces out flat, and adds what a
 real garment has: seams with their puckers and stitching, zips, pockets, ribbing, cuffs. The folds and all of that are then baked into pictures the game wraps
 round a light mesh. Reads <name>.in.npz, writes <name>.out.npz and a .blend to look at."""
-import bpy, numpy as np, os, math, time
+import bpy, numpy as np, os, math, time, hoods
 M=1.75; TH, SHN, TOR, UP, FO, HIPW, SH = .235, .245, .3, .175, .145, .052, .112; SPLAY, ARM = .2, .85; HEADY=TOR+.092
 def ease(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 def limb(x,y,z,ox,oy,a,l):
@@ -15,7 +15,8 @@ def noise(p):
 def box(x,y,cx,cy,w,h,r=.006): a,b=np.abs(x-cx)-w/2+r,np.abs(y-cy)-h/2+r; return np.hypot(np.maximum(a,0),np.maximum(b,0))+np.minimum(np.maximum(a,b),0)-r
 line=lambda d,w: np.clip(1.5-np.abs(d)/w,0,1)
 
-HEM={'shell':-.112,'anorak':-.1,'zipup':-.1,'fleece':-.1,'hoodie':-.085,'puffer':-.07,'flannel':-.1,'tee':-.095} # as in garment.py
+HEM={'shell':-.112,'anorak':-.1,'zipup':-.1,'fleece':-.1,'hoodie':-.085,'hoodup':-.085,'puffer':-.07,'flannel':-.1,'tee':-.095} # as in garment.py
+UP_=('shell','hoodup'); HOODS={'hoodie':{},'anorak':dict(bag=True),'zipup':dict(bag=True),'fleece':dict(bag=True)}
 class Sheet:
     """Height in metres and ink: under 0 is a darker line, over 0 is trim (zip teeth, snaps)."""
     def __init__(s,cut): s.P=cut*M; s.h=np.zeros(cut.shape[:-1],np.float32); s.ink=np.zeros_like(s.h); s.n1=noise(s.P*70); s.n2=noise(s.P*170+9)
@@ -58,17 +59,21 @@ def tailor(kind,detail,cut):
         S.seam(l-(end-.024),a,leg,-1,(.004,.010)); S.h+=(l>end-.02)*leg*.0012
         return S
     q,o1=limb(ax,y,z,SH,TOR*.88,ARM,UP); w,o2=limb(ax,y,z,*elb,ARM,FO); l=np.where(q<1,q*UP,UP+w*FO)*M; phi=np.arctan2(z,o1); a=phi*.087; under=(np.pi-np.abs(phi))*.087
-    slv=ease(.115,.075,np.abs(o1))*ease(-.12,-.02,q)*(ax>SH*.8); cuffl=(UP+FO*.99)*M; body=1-slv; hem=HEM[detail]*M; hood=ease(TOR+.028,TOR+.04,y)*(ax<.13) if detail=='shell' else np.zeros_like(x)
-    tor=body*(1-hood)*(1-ease(TOR-.02,TOR,y) if detail!='shell' else 1); arm=slv
+    slv=ease(.115,.075,np.abs(o1))*ease(-.12,-.02,q)*(ax>SH*.8); cuffl=(UP+FO*.99)*M; body=1-slv; hem=HEM[detail]*M; hood=ease(TOR+.028,TOR+.04,y)*(ax<.13) if detail in UP_ else np.zeros_like(x)
+    tor=body*(1-hood)*(1-ease(TOR-.02,TOR,y) if detail not in UP_ else 1); arm=slv; down=HOODS.get(detail); lie=0*x
+    if down is not None: # the sack of a hood that is down has none of the seams of the back behind it
+        d,out,rim,wide=hoods.sack(x,y,z,down); lie=ease(.008,.004,np.abs(d))*(y>TOR-.13)*(z<(-.0 if down else .06)); tor=tor*(1-lie); turn=np.arctan2(x,-z)*.1*M; outer=lie*ease(-.011,-.007,out-wide); S.seam((rim-y)*M-.03,turn,outer,-1,(.003,.007)); S.seam(X,Y,lie*(z<-.03),1,(.004,.008))
     # drop shoulder seam, side seams, under-sleeve seam
     S.seam((q-.02)*UP*M,a,(ax>SH*.7)*(np.abs(o1)<.11),1,(.006,.012) if detail in ('shell','zipup','anorak') else (.004,.008)); S.seam(under*np.sign(phi),l,arm,1,(.006,)); S.seam(Z+.004,Y,tor*(ax>.07)*(y<TOR*.62),1,(.006,))
-    if detail in ('hoodie',):
+    if detail in UP_: h,e=hoods.hooded(x,y,z,dict(zip=1) if detail=='shell' else {}); S.seam(-e*M-.03,Y+X,hood*1.,-1,(.003,.007))
+    if detail in ('hoodie','hoodup'):
         rh=ease(hem+.056,hem+.053,Y)*tor; rc=ease(cuffl-.075,cuffl-.072,l)*arm; S.rib(np.arctan2(x,z)*.18,rh); S.rib(a,rc); S.seam(Y-hem-.057,X+Z,tor,1,(.004,.008)); S.seam(l-cuffl+.077,a,arm,-1,(.004,.008))
         k=np.maximum(AX*.80+np.maximum(Y-.015,0)*.6-.135,np.abs(Y-.023)-.085); S.patch(k,X+Y,tor*fr,.0045,(.003,.009))
-        S.seam(ax*M-.0,Y,(y>TOR-.02)*(z<0)*1.,1,(.004,.008)); 
-        for s in (-1,1): # the cord comes out of an eyelet at the neck and hangs down the chest
-            S.snap(X,Y,s*.036,TOR*M-.045,.0055,fr*1.); low=TOR*M-(.205 if s>0 else .178); cx=s*(.036+.006*np.sin((Y-TOR*M)*22)); on=tor*fr*(Y<TOR*M-.047)*(Y>low); d=np.abs(X-cx); S.h+=on*np.sqrt(np.clip(1-(d/.0036)**2,0,1))*.0042; S.h+=on*(d<.0036)*np.sin(Y*2300+(X-cx)*900)*.0004; S.ink-=on*line(d-.0042,.0011)*.4; S.ink=np.where((on>.5)&(d<.0036)&(Y<low+.014),.6,S.ink)
-        S.seam(np.hypot(x/.075,(z+.004)/.072)*.075*M-.075*M,X+Z,(np.abs(y-TOR+.02)<.05)*(1-arm)*(z<.02),1,(.005,),.6)
+        
+        for s in (-1,1): # the eyelets the cords come out of. The cords themselves are loose (public/wear.js)
+            S.snap(X,Y,s*.036,TOR*M-.045,.0055,fr*1.)
+        S.seam(np.hypot(x/.075,(z+.004)/.072)*.075*M-.075*M,X+Z,(np.abs(y-TOR+.02)<.05)*(1-arm)*(z<.02)*(1-lie)*(detail=='hoodie'),1,(.005,),.6)
+        S.seam(AX-.058-.02*(z<0),Z+Y,hood,-1,(.004,.008)); S.seam(Y-(TOR+.034)*M,X+Z,(ax<.13)*((z<.03)|(ax>.05))*(detail=='hoodup'),1,(.004,.008))
         S.h+=(S.n2-.5)*.0009
         return S
     if detail=='puffer':
@@ -123,13 +128,16 @@ def mesh(name,v,q,uv=None,att={},smooth=True):
     if smooth: m.polygons.foreach_set('use_smooth',np.ones(len(q),bool))
     o=bpy.data.objects.new(name,m); bpy.context.scene.collection.objects.link(o); return o
 def only(o): bpy.context.view_layer.update(); [x.select_set(False) for x in bpy.context.view_layer.objects if x]; o.select_set(True); bpy.context.view_layer.objects.active=o
-def pieces(kind,c,hood):
+def pieces(kind,c,hood,sack=None):
     """which pattern piece each face belongs to"""
     x,y,z=c.T; ax=np.abs(x); right=(x<0)*1
     if kind=='low':
         t,o=limb(ax,y,z,HIPW,0,SPLAY,TH); return right*2+(z>-.004)
     q,o=limb(ax,y,z,SH,TOR*.88,ARM,UP); slv=(q>.02)&(np.abs(o)<.11)&(ax>SH*.9); f=(z>-.002)*1
-    lab=np.where(slv,2+right*2+f,f); up=y>(TOR+.034 if hood else TOR-.004); lab=np.where(up&~slv,(6+right) if hood else 6+right+2*(np.hypot(x,z+.005)>.066+.0*x),lab); return lab
+    lab=np.where(slv,2+right*2+f,f); up=y>(TOR+.034 if hood else TOR-.004); lab=np.where(up&~slv,(6+right) if hood else 6+right+2*(np.hypot(x,z+.005)>.066+.0*x),lab)
+    if sack is not None: # the open sack: its outside and its lining are pieces of their own
+        d,out,rim,wide=hoods.sack(x,y,z,sack); on=(np.abs(d)<.006)&(out>.004)&((z<.02)|(not sack))&~slv; lab=np.where(on,np.where(out-wide>-.006,12+right,14+right),lab)
+    return lab
 def unwrap(v,q,lab,size):
     o=mesh('flat',v,q,np.zeros((*q.shape,2)),smooth=False); me=o.data; ed={}
     for i,p in enumerate(me.polygons):
@@ -168,7 +176,7 @@ def crease(o,frames=9,extra=.022):
     d*=np.minimum(1,.006/np.maximum(l,1e-9))[:,None]; d[~np.isfinite(d).all(1)]=0; o.data.vertices.foreach_set('co',(was+d).astype(np.float32).ravel()); o.data.update()
 def sew(folder,name,details,size=2048,fine=True):
     t0=time.time(); d=np.load(f'{folder}/{name}.in.npz'); kind=str(d['kind']); q0,q,parent,corner=d['q0'],d['q'],d['parent'],d['corner']; n0=int(d['n0']); lap=lambda s:print(name,s,round(time.time()-t0,1),flush=True)
-    c0=d['cut'][:n0]; lab=pieces(kind,c0[q0].mean(1),name=='shell'); uv0=unwrap(c0,q0,lab,size); lap('flat')
+    c0=d['cut'][:n0]; lab=pieces(kind,c0[q0].mean(1),name in UP_,{'hoodie':{},'jacket':dict(bag=True)}.get(name)); uv0=unwrap(c0,q0,lab,size); lap('flat')
     r=np.arange(len(parent)); g=lambda k:uv0[parent,(corner+k)%4]; mid=uv0[parent].mean(1); tr=q0[parent,2]==q0[parent,3]; mid[tr]=uv0[parent[tr],:3].mean(1); prev=(g(0)+g(3))/2; prev[tr&(corner==0)]=((uv0[parent,0]+uv0[parent,2])/2)[tr&(corner==0)]; nxt=(g(0)+g(1))/2; nxt[tr&(corner==2)]=((uv0[parent,2]+uv0[parent,0])/2)[tr&(corner==2)]
     uv=np.stack([g(0),nxt,mid,prev],1); hi=mesh(name+' cloth',d['stand'],q,uv,{'cut':d['cut']}); sub=hi.modifiers.new('fine','SUBSURF'); sub.levels=sub.render_levels=1; sub.uv_smooth='NONE'; only(hi); bpy.ops.object.modifier_apply(modifier='fine'); (fine and name!='puffer') and crease(hi); lap('creased')
     cut=bake(hi,size,'EMIT','cut',margin=24); ao=bake(hi,size,'AO',samples=48)[...,0]; lap('cut and shade')

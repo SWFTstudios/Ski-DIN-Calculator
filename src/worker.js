@@ -11,6 +11,7 @@ import steez from '../public/steez.js';
 import shape from '../public/shape.js';
 import anatomy from '../public/anatomy.js';
 import drape from '../public/drape.js';
+import dangle from '../public/dangle.js';
 import stuff from '../public/stuff.js';
 import face from '../public/face.js';
 import faceShape from '../public/cloth/face.cloth';
@@ -21,6 +22,7 @@ import baggy from '../public/cloth/baggy.cloth';
 import wide from '../public/cloth/wide.cloth';
 import shell from '../public/cloth/shell.cloth';
 import hoodie from '../public/cloth/hoodie.cloth';
+import hoodup from '../public/cloth/hoodup.cloth';
 import puffer from '../public/cloth/puffer.cloth';
 import jacket from '../public/cloth/jacket.cloth';
 import shirt from '../public/cloth/shirt.cloth';
@@ -29,6 +31,7 @@ import baggySewn from '../public/cloth/baggy.webp';
 import wideSewn from '../public/cloth/wide.webp';
 import shellSewn from '../public/cloth/shell.webp';
 import hoodieSewn from '../public/cloth/hoodie.webp';
+import hoodupSewn from '../public/cloth/hoodup.webp';
 import anorakSewn from '../public/cloth/anorak.webp';
 import zipupSewn from '../public/cloth/zipup.webp';
 import fleeceSewn from '../public/cloth/fleece.webp';
@@ -257,6 +260,7 @@ const FILES = {
   '/liftsound.js': [liftsoundJs, JS],
   '/herd.js': [herdJs, JS],
   '/contest.js': [contestJs, JS], '/contestview.js': [contestView, JS], '/contestui.js': [contestUi, JS], '/contest.css': [contestCss, CSS],
+  '/dangle.js': [dangle, JS], '/cloth/hoodup.cloth': [hoodup, CLOTH], '/cloth/hoodup.webp': [hoodupSewn, 'image/webp'],
   '/onfoot.js': [onfoot, JS], '/city.js': [city, JS], '/cityview.js': [cityView, JS],
   '/split.js': [split, JS], '/phone.js': [phone, JS], '/looks.js': [looks, JS], '/timeline.js': [timeline, JS], '/padedit.js': [padEdit, JS], '/party.js': [party, JS], '/party.css': [partyCss, CSS], '/link.js': [link, JS], '/qr.js': [qr, JS], '/pad.html': [padPage, HTML], '/pad.js': [padJs, JS], '/pad.css': [padCss, CSS], '/poling.js': [poling, JS], '/film.js': [filmModel, JS], '/storyboard.js': [storyboard, JS],
   '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/neck.js': [neck, JS], '/chop.js': [chop, JS], '/needle.js': [needle, JS], '/rocks.js': [rocks, JS], '/goggles.js': [goggles, JS], '/wet.js': [wet, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/find.js': [find, JS], '/clips.js': [clips, JS],
