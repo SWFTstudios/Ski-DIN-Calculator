@@ -8,6 +8,8 @@ import { WAY } from './city.js';
 import { drawRail, drawLegs, drawFlags, gate } from './jibs.js';
 import { levelOf } from './course.js';
 import { RICH, yielding, LEAFY } from './rich.js';
+import { makeAspens, leafless } from './wild.js';
+import { fetchFirs, fetchView, slot } from './scans.js';
 import { villageOf } from './village.js';
 import { makeVillages } from './villageview.js';
 import { drawWalls } from './rocks.js';
@@ -64,11 +66,26 @@ export function makeFar(gl) {
     float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}`;
   const pano = new THREE.WebGLRenderTarget(4096, 640, { depthBuffer: false, generateMipmaps: false }), flat = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   pano.texture.wrapS = THREE.RepeatWrapping;
-  const paint = new THREE.ShaderMaterial({ uniforms: { sun: { value: SUN } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `precision highp float;varying vec2 u;uniform vec3 sun;${NOISE}
+  const paint = new THREE.ShaderMaterial({ uniforms: { sun: { value: SUN }, view: { value: null }, real: { value: 0 }, way: { value: new THREE.Vector2(0, 1) } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `precision highp float;varying vec2 u;uniform vec3 sun;uniform sampler2D view;uniform float real;uniform vec2 way;${NOISE}
+    /* Real mountains: tools/ranges/make.py worked out their shape from survey heights, as seen from the resort. The light is laid on here.
+       way: the cosine and sine of the bearing the trail runs. */
+    vec4 surveyed(){float a=u.x*6.2831853;vec2 g=vec2(sin(a),cos(a)),east=vec2(-way.x,way.y),north=way.yx; // of x (left) and z (down the trail)
+      float e=dot(g,east),n_=dot(g,north),k=fract(atan(e,-n_)/6.2831853),v=(1.-u.y)*.999;
+      #define PLANE(i) textureLod(view,vec2(k,(clamp(v,.002,.998)+i)/3.),0.).rgb
+      vec3 what=PLANE(2.);float seen=smoothstep(.10,.20,what.r);if(seen<=0.)return vec4(0.);
+      float le=(PLANE(0.).r*255.-128.)/127.,ls=(PLANE(1.).r*255.-128.)/127.,near=clamp((what.r*255.-60.)/195.,0.,1.),bare=what.g,wood=what.b;
+      vec3 m=normalize(vec3(dot(vec2(le,-ls),east),sqrt(max(.02,1.-le*le-ls*ls)),dot(vec2(le,-ls),north)));
+      vec2 p=u*vec2(4096.,640.);float lit=clamp(dot(m,sun)*1.55+.10,0.,1.),grain=n(p*.9)*.6+n(p*.37)*.4;
+      vec3 c=mix(mix(vec3(.46,.58,.80),vec3(1.,.985,.95),smoothstep(0.,.9,lit)),mix(vec3(.22,.25,.33),vec3(.54,.49,.45),lit)*(.72+.56*grain),bare*.92);
+      // Forest: single crowns up close, a dark felt far away, with snow showing between the trees.
+      float crowns=mix(.5,n(p*vec2(1.1,.8)+7.),smoothstep(.15,.6,near));c=mix(c,mix(vec3(.06,.10,.14),vec3(.19,.25,.24),lit)*(.55+.9*crowns),smoothstep(.12,.55,wood-.25*(crowns-.5)));
+      float air_=1.-near;c=mix(c,vec3(.70,.81,.95),.72*air_*air_+.08*air_);
+      // Thin mist in the valleys. It also hides where the snow you ride on fades out.
+      float e_=mix(${LOW}.,${HIGH}.,u.y);c=mix(c,vec3(.77,.85,.95),.5*smoothstep(-1.,-9.,e_+2.*n(vec2(u.x*40.,3.))));return vec4(c,1.)*seen;}
     float land(vec2 p,int oct){float r=length(p),k=clamp((r-2.2)/7.,0.,1.),a=.5,s=0.,w=1.;vec2 q=p*.42+vec2(3.1,8.4);q+=.55*vec2(n(p*.5),n(p*.5+7.));
       for(int i=0;i<9;i++){if(i>=oct)break;float v=1.-abs(2.*n(q)-1.);v*=v*w;w=clamp(v*1.9,0.,1.);s+=a*v;a*=.5;q=mat2(1.6,1.2,-1.2,1.6)*q+vec2(5.,3.);}
       return -.62+.42*smoothstep(0.,.45,k)+1.95*pow(k,.95)*s*mix(.7,1.2,n(p*.23+4.));}
-    void main(){float a=u.x*6.2831853,e=radians(mix(${LOW}.,${HIGH}.,u.y));vec2 d=vec2(sin(a),cos(a));float slope=tan(e),t=1.7,last=t,y=0.;bool hit=false;
+    void main(){if(real>.5){gl_FragColor=surveyed();return;}float a=u.x*6.2831853,e=radians(mix(${LOW}.,${HIGH}.,u.y));vec2 d=vec2(sin(a),cos(a));float slope=tan(e),t=1.7,last=t,y=0.;bool hit=false;
       for(int i=0;i<210;i++){y=slope*t;float g=land(d*t,6);if(y<g){hit=true;break;}last=t;t+=max(.012,(y-g)*.42)+t*.0035;if(t>17.)break;}
       if(!hit){gl_FragColor=vec4(0.);return;}
       for(int i=0;i<7;i++){float m=.5*(last+t);if(slope*m<land(d*m,8))t=m;else last=m;}
@@ -79,10 +96,14 @@ export function makeFar(gl) {
       float line=-.02+.16*n(p*3.)+.08*n(p*17.),wood=smoothstep(line+.05,line-.05,y)*smoothstep(.62,.4,steep);
       float clear=smoothstep(.63,.72,.5*n(p*vec2(9.,5.)+2.)+.28*n(p*31.)+.22*n(p*83.));c=mix(c,mix(vec3(.07,.13,.19),vec3(.16,.23,.27),lit)*(0.7+.6*n(p*150.)),wood*(1.-.8*clear));
       c=mix(c,vec3(.72,.82,.95),clamp(1.-exp(-(t-1.)*.085),0.,.8)*(1.-.35*smoothstep(-.3,1.2,y)));gl_FragColor=vec4(c,1.);}` });
-  flat.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), paint)); pano.scissorTest = true; let painted = '';
+  flat.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), paint)); pano.scissorTest = true; let painted = '', shown = '', wanted = '';
+  /* Stands the real mountains round a run: {id, way} from vista.js, or null for the made-up range. Until the picture is here the old one stays. */
+  const places = paint.uniforms, views = {}, show = (t, v) => { places.view.value = t; places.real.value = +!!t; if (v) { const b = v.way * Math.PI / 180; places.way.value.set(Math.cos(b), Math.sin(b)); } shown = t ? v.id + v.way : ''; };
+  const look = v => { const key = v ? v.id + v.way : ''; if (key === wanted) return; wanted = key; if (!v) return show(null);
+    if (shown && !views[v.id]) show(null); (views[v.id] ||= fetchView('/ranges/' + v.id + '.webp')).then(t => { if (wanted === key) { show(t, v); far.fresh?.(); } }).catch(e => { delete views[v.id]; if (wanted === key) wanted = ''; console.warn(e); }); };
   // Drawn in strips, so no single piece of work is long enough for an older phone to give up on it.
   // The light on the peaks is in the picture, so it is painted again when the sun has moved.
-  const repaint = () => { const now = SUN.toArray().map(v => v.toFixed(2)).join(); if (now === painted) return; painted = now; const clears = gl.autoClear, to = gl.getRenderTarget(); gl.autoClear = false;
+  const repaint = () => { const now = [...SUN.toArray().map(v => v.toFixed(2)), shown].join(); if (now === painted) return; painted = now; const clears = gl.autoClear, to = gl.getRenderTarget(); gl.autoClear = false;
     for (let i = 0; i < 16; i++) { pano.scissor.set(i * 256, 0, 256, 640); gl.setRenderTarget(pano); gl.render(flat, eye); gl.getContext().flush(); }
     gl.setRenderTarget(to); gl.autoClear = clears; };
   const tone = Object.fromEntries(['low', 'mid', 'high', 'glow', 'lit', 'shade', 'grey', 'haze', 'soil'].map(k => [k, { value: new THREE.Vector3() }])); for (const k of ['cover', 'gone', 'veil', 'odd']) tone[k] = { value: 0 };
@@ -127,7 +148,7 @@ export function makeFar(gl) {
       }` }));
   dome.renderOrder = 9; /* last, right at the back: only the sky you can see is worked out */ dome.frustumCulled = false; far.add(dome); const u = dome.material.uniforms;
   // `night` is 2 in the far north, `north` says the far hills are low ones.
-  far.air = (a, night, north, sharp) => { u.night.value = +night; u.fells.value = north ? 4.5 : 1; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted) repaint(); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
+  far.look = look; far.air = (a, night, north, sharp) => { u.night.value = +night; u.fells.value = north && !shown ? 4.5 : 1; RICH.pano.value = pano.texture; RICH.fells.value = u.fells.value; RICH.lamps.value = a.night ? 1 : { evening: .8, morning: .3 }[a.time] ?? Math.min(.35, .08 + .3 * a.cover); for (const k in RICH.sky) if (k in a) Array.isArray(a[k]) ? RICH.sky[k].value.set(...a[k]) : RICH.sky[k].value = a[k]; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted || shown) repaint(); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
 }
 
 /* ---------- firs: painted once, then stood up as three crossed cards ---------- */
@@ -149,8 +170,8 @@ function paintFir(seed, laden = 0) { // `laden`: the narrow spruces of the north
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 let bare = null, white = null;
-export function makeFirs(list, parent, cast = true, laden = false) { // list of {x,y,z,k,a}, and `c`, the light that falls on it, at night
-  const kind = () => [3, 11, 29].map(s => yielding(new THREE.MeshBasicMaterial({ map: paintFir(s, laden), alphaTest: .42, side: THREE.DoubleSide, ...LEAFY }))), firs = laden ? white ||= kind() : bare ||= kind();
+export function makeFirs(all, parent, cast = true, laden = false, share = 0) { RICH.grown++; const list = share ? all.filter(t => !leafless(t.x, t.z, share)) : all; if (share) makeAspens(all.filter(t => leafless(t.x, t.z, share)), parent, cast); // list of {x,y,z,k,a}, and `c`, the light that falls on it, at night
+  const kind = () => [3, 11, 29].map(s => yielding(new THREE.MeshBasicMaterial({ map: paintFir(s, laden), alphaTest: .42, side: THREE.DoubleSide, ...LEAFY }))), own_ = () => { const l = kind(); fetchFirs(laden, ts => l.forEach((m, i) => { m.map.dispose(); m.map = ts[i]; })); return l; }, firs = laden ? white ||= own_() : bare ||= own_(); // painted until the scanned ones arrive
   const g = new THREE.BufferGeometry(), p = [], u = [], q = []; [0, 1, 2].forEach(i => { const a = i * Math.PI / 3, x = Math.cos(a) * 2.1, z = Math.sin(a) * 2.1, b = i * 4; p.push(-x, 0, -z, x, 0, z, x, 8.4, z, -x, 8.4, -z); u.push(0, 0, 1, 0, 1, 1, 0, 1); q.push(b, b + 1, b + 2, b, b + 2, b + 3); });
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(q);
   const d = new THREE.Object3D(), tint = new THREE.Color();
@@ -174,18 +195,22 @@ export function snowMaterials() {
   const powder = bump((x, y) => 7 * tile(x, y, 4, 2) + 4.2 * tile(x, y, 9, 7) + 1.7 * tile(x, y, 26, 4) + .6 * tile(x, y, 70, 1), 256, 1, .55);
   const lines = riddenSnow(), mat = (normalMap, k, wild) => {
     const m = new THREE.MeshPhongMaterial({ color: '#ffffff', vertexColors: true, normalMap, normalScale: new THREE.Vector2(k, k), specular: '#2a3444', shininess: 26 });
-    m.onBeforeCompile = s => { s.uniforms.lines = { value: lines }; s.uniforms.wild = { value: wild }; s.uniforms.fine = RICH.fine;
+    m.onBeforeCompile = s => { s.uniforms.lines = { value: lines }; s.uniforms.wild = { value: wild }; s.uniforms.fine = RICH.fine; s.uniforms.town = RICH.town; s.uniforms.trod = slot('trod').relief; s.uniforms.here = slot('trod').here;
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute float soft;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;${HASH}
 float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+1.),f.x),f.y);}`).replace('#include <project_vertex>', '#include <project_vertex>\nvSoft=soft;vSnow=(modelMatrix*vec4(transformed,1.)).xyz;vPatch=vec2(sn(vSnow.xz*vec2(.16,.05)),sn(vSnow.xz*vec2(.4,.16)+7.)); // slow changes, so once a corner is enough');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + SNOW)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 rode=ridden(vSnow.xz);deep_=smoothstep(.42,.85,vSoft);rode*=1.-.93*deep_; // nobody has ridden the deep snow yet
-          diffuseColor.rgb*=1.-rode.z;`)
+          diffuseColor.rgb*=1.-rode.z;
+          // Round the lodges people have walked it all to lumps: the scan of a trodden path, at two sizes, and a little grey.
+          float busy_=town.z>0.?smoothstep(town.z,town.z*.6,length(vSnow.xz-town.xy)+(vPatch.x-.5)*30.)*here*(1.-deep_):0.;vec3 step_=vec3(0.);
+          if(busy_>0.){ busy_*=.55+.45*vPatch.y;vec2 a=vSnow.xz/2.6,b=mat2(.8,.6,-.6,.8)*vSnow.xz/4.3+.37;step_=texture2D(trod,a).xyz*2.-1.004;step_.xy+=(texture2D(trod,b).xy*2.-1.004)*mat2(.8,.6,-.6,.8)*.7;
+            diffuseColor.rgb*=1.-busy_*(.035+.10*clamp(length(step_.xy),0.,1.))*vec3(1.08,1.,.9); }`)
         .replace('#include <normal_fragment_maps>', `vec3 plain_=normal;
           #include <normal_fragment_maps>
-          normal=normalize(mix(normal,plain_,max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),.72*deep_))); // riders flatten the groomer's ridges
-          { vec3 ax=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,az=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;normal=normalize(normal-ax*rode.x-az*rode.y);
+          normal=normalize(mix(normal,plain_,max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),.72*deep_))); if(busy_>0.)normal=normalize(mix(normal,plain_,.75*busy_)); // riders flatten the groomer's ridges
+          { vec3 ax=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,az=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;normal=normalize(normal-ax*rode.x-az*rode.y+(ax*step_.x+az*step_.y)*busy_*.45);
             // The wind leaves deep snow in soft pillows with faint ripples across them.
             if(deep_>0.){ vec3 w=texture2D(normalMap,vSnow.xz*vec2(.13,.21)).xyz*2.-1.;normal=normalize(normal-(ax*w.x*1.05-az*w.y*.6)*deep_); }
             // Up close, strong computers also show the crust: clumps and single grains.
@@ -231,7 +256,7 @@ function riddenSnow() {
   const t = new THREE.DataTexture(new Uint8Array(o.buffer.slice(0)), N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 const HASH = `float sh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}`;
-const SNOW = `uniform sampler2D lines;uniform float wild,fine;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;float worn_,deep_;
+const SNOW = `uniform sampler2D lines,trod;uniform vec3 town;uniform float wild,fine,here;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;float worn_,deep_;
 ${HASH}
 // xy: how the surface tilts, z: how much darker it is. Two sizes of the same picture, one mirrored, so the eye never finds the repeat.
 vec3 ridden(vec2 p){
@@ -318,9 +343,9 @@ export function makeMountain(course, gloom) {
 
   /* forest */
   const stands = []; if(!decor.indoor && !city)for (let a = -40; a < END; a += 80) { const list = []; for (let i = 0; i < 190; i++) { const s = a + R() * 80, side = R() < .5 ? -1 : 1, e = 3.6 + 64 * R() ** 1.7, x = side * (course.half(s) + e);
-      if ((x < 0 && Math.abs(e - 9.5) < 4.5) || s < 14 && s > -14 && e < 16 || s > course.finish - 26 && e < 44 || noise(s / 19, x / 19) < .27) continue; list.push({ x: course.centre(s) + x, y: ground(s, x) - .25, z: s, k: .8 + 1.15 * R() ** 1.3 * (.55 + .45 * ease(e / 14)), a: R() * 3, c: decor.night && glow(s, x) }); } makeFirs(list, all, true, decor.laden); stands.push(list); }
+      if ((x < 0 && Math.abs(e - 9.5) < 4.5) || s < 14 && s > -14 && e < 16 || s > course.finish - 26 && e < 44 || noise(s / 19, x / 19) < .27) continue; list.push({ x: course.centre(s) + x, y: ground(s, x) - .25, z: s, k: .8 + 1.15 * R() ** 1.3 * (.55 + .45 * ease(e / 14)), a: R() * 3, c: decor.night && glow(s, x) }); } makeFirs(list, all, true, decor.laden, RICH.leafless); stands.push(list); }
   if (decor.see) { const list = []; for (let i = 0; i < 900; i++) { const s = course.finish - 40 + R() * (END - course.finish + 36), x = (R() * 2 - 1) * (course.half(s) + 150), e = Math.abs(x) - course.half(s);
-      if (s < course.finish + 116 && e < 48) continue; list.push({ x: course.centre(s) + x, y: ground(s, x) - .25, z: s, k: .9 + 1.1 * R(), a: R() * 3, c: decor.night && glow(s, x) }); } makeFirs(list, all, true, decor.laden); }
+      if (s < course.finish + 116 && e < 48) continue; list.push({ x: course.centre(s) + x, y: ground(s, x) - .25, z: s, k: .9 + 1.1 * R(), a: R() * 3, c: decor.night && glow(s, x) }); } makeFirs(list, all, true, decor.laden, RICH.leafless); }
 
   const box = (w, h, d, m, x, y, z, parent = all) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; parent.add(b); return b; };
   const rod = (r, h, m, x, y, z, parent = all) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 10), m); b.position.set(x, y, z); b.castShadow = true; parent.add(b); return b; };
@@ -369,7 +394,7 @@ export function makeMountain(course, gloom) {
   }
   drawLegs(legs, all); drawFlags(flags, all);
   if (course.walls) drawWalls(course, all, decor.night && glow);
-  if (course.trees) makeFirs(course.trees.map(t => ({ x: course.centre(t.s) + t.x, y: course.height(t.s, t.x) - .25, z: t.s, k: t.k, a: t.a, c: decor.night && glow(t.s, t.x) })), all, true, decor.laden);
+  if (course.trees) makeFirs(course.trees.map(t => ({ x: course.centre(t.s) + t.x, y: course.height(t.s, t.x) - .25, z: t.s, k: t.k, a: t.a, c: decor.night && glow(t.s, t.x) })), all, true, decor.laden, RICH.leafless);
 
   /* resort: start hut, signs, snow guns, fences, finish arch, lodge */
   const house = (g, w, h, d, wall, roof = '#39424f') => { box(w, h, d, wall, 0, h / 2, 0, g); const sh = new THREE.Shape([new THREE.Vector2(-w / 2 - .7, 0), new THREE.Vector2(0, w * .3), new THREE.Vector2(w / 2 + .7, 0)]), r = (t, m, y) => { const e = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: d + 1.4, bevelEnabled: false }), m); e.scale.y = t; e.position.set(0, h + y, -d / 2 - .7); e.castShadow = true; g.add(e); }; r(1, M(roof), 0); r(1.02, snowCap, .22); };
