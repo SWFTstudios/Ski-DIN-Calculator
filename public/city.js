@@ -65,7 +65,7 @@ function lay(){
     for(let r=0;r<4;r++)for(let i=0;i<6;i++){const [k,size,c]=kinds[(i*2+r*3)%5];add(k,`Plaza ${r+1}.${i+1}`,a+r*7.4,-7+(r%2)*1.35+i*2.7,{...size,h:[.38,.34,.4][(i+r)%3]},c);}
     wall('Bank wall',a+12,{x:11.4,close:9,h:3.8});road(35.5,3.8); }
   { const a=s;add('container','Red container',a+3,-.6,{side:-1,close:20},RED);
-    row(a+2,[['barrier','Road barrier',{long:6}],['flatbar','Lane bar',{long:7},GREEN]],-7.2,-4.9);row(a+2,[['closeout','Kicker bar',{long:6}],['ledge','Loading ledge',{long:7}],['flatbar','Yard bar',{long:7},YELLOW],['bin','Bin',{long:2.4}]],3.9,10.6);
+    row(a+2,[['barrier','Road barrier',{long:6}],['flatbar','Lane bar',{long:7},GREEN]],-7.2,-4.9);row(a+2,[['closeout','Kicker bar',{long:6}],['ledge','Loading ledge',{long:7}],['flatbar','Yard bar',{long:7},YELLOW],['bin','Bin',{long:2.4}]],3.7,11);
     road(20,4.4); }
   line.push([s+=5,y]);
   steps('Library Ten','10 stairs, 8 ways down',[10],0,[['rail','Library low bar',-6.8,.6,{colour:YELLOW}],['rail','Library handrail',-5,.88],['ledge','Library hubba',-2.8,.36],['tube','Library pipe',-.6,.62,{colour:GREEN,past:3}],['rail','Library twin right',1.4,.86,{colour:RED}],['rail','Library twin left',2.7,.86,{colour:RED}],['ledge','Library ledge',5,.36,{past:4}],['rail','Library closeout',7.1,.7,{colour:PINK,past:2.6,up:.5}]]);

@@ -21,8 +21,8 @@ export const SHAPES={
   pipe:(name,s,x,{long=6,h=.4,w=.32}={},colour=YELLOW)=>[bar(name,s,x,colour,[['down',long]],{h,w,tube:true})],
   // Two bars side by side, close enough to have a foot near each: hop from one to the other and back.
   twin:(name,s,x,{long=7,h=.38,gap=1.3}={},colour=RED)=>[-1,1].map(k=>bar(name+(k<0?' right':' left'),s,x+k*gap/2,colour,[['down',long]],{h})),
-  // Two heights: a low bar and a higher one next to it.
-  stacked:(name,s,x,{long=8,low=.36,high=.64,gap=1.5,side=1}={},colour=BLUE)=>[bar(name+' low',s,x-side*gap/2,colour,[['down',long]],{h:low}),bar(name+' high',s+.6,x+side*gap/2,colour,[['down',long-1]],{h:high})],
+  // Two heights: a low bar and a higher one next to it. The low one starts where the snow ramp of the high one has run out.
+  stacked:(name,s,x,{long=8,low=.36,high=.64,gap=1.5,side=1}={},colour=BLUE)=>[bar(name+' low',s+1.4,x-side*gap/2,colour,[['down',long-1.4]],{h:low}),bar(name+' high',s,x+side*gap/2,colour,[['down',long-1]],{h:high})],
   // Closed out: it kicks up at the end, so you have to be off it, or let it throw you.
   closeout:(name,s,x,{long=6,h=.38,kick=.5}={},colour=PINK)=>[bar(name,s,x,colour,[[0,h],[long-1.7,h],[long-.5,h+kick*.62],[long,h+kick]],{h,closeout:true})],
   // Short bars in rows, each row between the bars of the last one, like the pins of a plinko board.
@@ -34,7 +34,7 @@ export const SHAPES={
   gaps:(name,s,x,{long=5,n=2,air=2.4,h=.4}={},colour=GREEN)=>Array.from({length:n},(_,i)=>bar(name+' '+(i+1),s+i*(long+air),x,colour,[['down',long]],{h:h-.03*i})),
   jam:(name,s,x,{long=4,rise=.95}={},colour=YELLOW)=>[{...bar(name,s,x,colour,[[0,.04],[long*.35,rise*.24+.04],[long,rise]],{h:.04,w:.16}),jam:true}],
   // A long wide deck with a rail bolted along each edge, 40 cm over it: three lines on one thing.
-  battleship:(name,s,x,{long=11,w=1.5,h=.4}={},colour=GREEN)=>[bar(name,s,x,colour,[['down',long]],{h,w,box:true,solid:true}),...[-1,1].map(k=>bar(name+(k<0?' right rail':' left rail'),s+1.6,x+k*(w/2+.35),STEEL,[['down',long-3.2]],{h:h+.22}))],
+  battleship:(name,s,x,{long=11,w=1.5,h=.4}={},colour=GREEN)=>[bar(name,s+1.4,x,colour,[['down',long-1.4]],{h,w,box:true,solid:true}),...[-1,1].map(k=>bar(name+(k<0?' right rail':' left rail'),s,x+k*(w/2+.35),STEEL,[['down',long-2]],{h:h+.22}))],
   // Things from the street. Barriers, tables and bins get a snow ramp, because they are too high to hop on.
   barrier:(name,s,x,{long=6}={},colour='#b9b7b0')=>[bar(name,s,x,colour,[['down',long]],{h:.81,w:.3,box:true,solid:true,ramp:3.4,look:'barrier'})],
   table:(name,s,x,{n=2}={},colour=WOOD)=>[bar(name,s,x,colour,[['down',n*2.1]],{h:.72,w:.76,box:true,ramp:3,look:'table'})],
