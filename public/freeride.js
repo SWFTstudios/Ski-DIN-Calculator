@@ -5,6 +5,7 @@
 import './selfie.js';
 import './cell.js';
 import { moveBody, applyBody } from './motion.js';
+import { lounging } from './lounge.js';
 import { onFoot, busy, ground, city, slowed, strides } from './onfoot.js';
 import { MOVES, blend, fall, tumbling, placed, posture, notice, bodyOf, hopping } from './moves.js';
 import { PIECES, NAMES, SKIS, guessDin, strain, letGo, throwSki, tickThrows, gather, within, count } from './yard.js';
@@ -1519,7 +1520,7 @@ const ROLL=10; // how quickly a body rolls from edge to edge, rad/s
 export function animateRide(p,r,course){
   r.afoot=p.foot;let put=bodyOf(p);
   if(p.foot&&!p.tumble&&course?.height){ // on your feet, onfoot.js has the whole body. Bent over your boots or wading, the old way shows through.
-    const mine=onFoot(p,course,r.H,hopping(p)), w=(1-p.wade)*(1-(p.fix?ease_(Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi)*1.6):0));put=put?{...blend(mine,put,put.w),w:1-(1-w)*(1-put.w),limp:put.limp}:w>.001?{...mine,w}:null;
+    const own=onFoot(p,course,r.H,hopping(p)), mine=p.hangK||p.item||p.gestT?lounging(p,own):own, w=(1-p.wade)*(1-(p.fix?ease_(Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi)*1.6):0));put=put?{...blend(mine,put,put.w),w:1-(1-w)*(1-put.w),limp:put.limp}:w>.001?{...mine,w}:null;
   }const held=p.doll&&put?.limp?limp(r,p.doll,put,put.limp):null;
   ride_(p,r,course,held?held.put:put);
   const at=[(course?course.centre(p.s):0)+p.x,p.y,p.s];held?.settle(at);r.strip?.((p.lost||0)|(p.foot&&!p.haul&&!p.tumble?12:0)); // on foot the poles stay with the skis until you pick those up
