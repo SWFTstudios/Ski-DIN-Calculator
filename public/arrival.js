@@ -62,9 +62,9 @@ export function makeArrivals(o){
   const holds=()=>!!lift()||!!show&&!show.out, films=()=>!!lift()||!!show&&show.films;
   /* `run` is the run you are on. Gives back false when you simply start on the snow: no arrival here, or no room where you chose to start. */
   /* `quick` says whether you have seen it before: it is asked with the name of the place. Gives back that name, or ''. */
-  async function begin(run,{quick=()=>false}={}){
+  async function begin(run,{quick=()=>false,...more}={}){
     const c=o.course(), way=ARRIVALS[run];stop();
-    if(c.open){try{await fetched();}catch(e){console.warn(e);return '';}if(o.course()!==c)return '';const l=await ride.begin({name:P.startLine,quick:l=>quick(run+'/'+l)});return l&&run+'/'+l;}
+    if(c.open){try{await fetched();}catch(e){console.warn(e);return '';}if(o.course()!==c)return '';const l=await ride.begin({...more,name:P.startLine,quick:l=>quick(run+'/'+l)});return l&&run+'/'+l;}
     if(!way||!roomToLand(c,P.s,P.x))return '';
     try{heli=await load();}catch(e){console.warn(e);return '';}
     if(o.course()!==c||P.v>.1||show)return ''; // you went somewhere else meanwhile
