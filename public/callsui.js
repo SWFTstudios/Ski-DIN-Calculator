@@ -2,8 +2,11 @@
    slides, a smartphone lights up, and the messages come in one at a time while they type. Also short scenes, and two pages in the pause menu,
    one with your phone and one with the side challenges. While you ride, a text is a small card at the top, and only on open snow. calls.js has what happens and when, wallet.js has the money.
    app: {esc, world(), saved(), put(c), keep(), save(), sheet(html), shut(), pause(on), page(name), phone(), hold(model), no(), hush(), voice(who,text),
+   voices, the recordings of the story (voices.js), loud(), how loud the game is,
    clock(), the game's {day, hour, now} or null, go(run) to ride up there} */
 import {CHAT,CREW,DARES,LATE,ON_TIME,PEOPLE,PHONES,answerTo,beat,buy,calls,doneOf,due,get,hat,linesOf,makeWatch,nextMark,planNow,reply,roomOf,says,senderOf as sender,short,unread} from './calls.js';
+import {CASES,CHARMS,LOUD,charm,colorOf,inHand,lookOf,paint} from './phonekit.js';
+import {makePhoneSound} from './phonesound.js';
 import {cash,earn,own,owns,spend} from './wallet.js';
 import {ink} from './ink.js';
 export function makeCalls(app){
@@ -11,9 +14,11 @@ export function makeCalls(app){
   const clock=()=>app.clock?.()||null;
   let c=calls(app.saved()), watch=makeWatch(c,clock), still=0, open=0, slimTo=0, owed=null, quietTo=0, said='', till=0, drawn=0, ringing=null, playing=false, note='', was=0;
   app.put(c);if(!c.model)c.model=PHONES[app.phone()]?app.phone():'flip';
+  const snd=makePhoneSound({volume:()=>app.loud?.()||'mid',mode:()=>c.kit.loud});for(const e of ['pointerup','keydown'])addEventListener(e,()=>snd.wake(),{capture:true});
+  const tone=()=>c.kit.ring||c.model;
   const GAP=40, who=k=>PEOPLE[k], bucks=n=>'$'+n.toLocaleString('en-US'), pay=(n,why)=>earn(n,why);
   const line=t=>{if(el.textContent!==t)el.textContent=t;}, say=t=>{said=t;till=performance.now()+4500;};
-  const hush=()=>{buzz.hidden=true;ringing=null;slimTo=0;};
+  const hush=()=>{if(ringing?.call)snd.hush();buzz.hidden=true;ringing=null;slimTo=0;};
   const planLine=()=>{const p=planNow(c,clock());if(!p)return '';const {run,place}=p.b.meet, w=nameOf(roomOf(p.b));return app.world().currentRun()===run?`${w} · ${p.text}${p.far?' · '+p.far:''}`:`${w} ${p.b.in?'are':'is'} waiting at ${place}`;};
   function status(p){
     const d=DARES[c.pin];if(!d||c.plan&&!(d.live(p)>0))return planLine();const v=d.live(p), m=nextMark(c,c.pin), mine=c.dares[c.pin].best;
@@ -47,19 +52,22 @@ export function makeCalls(app){
   const nameOf=k=>k==='crew'?CHAT:who(k);
   const face=k=>k==='crew'?`<i class="mug duo" aria-hidden="true">${['pip','juno'].map(k=>`<i data-who="${k}">${esc(who(k)[0])}</i>`).join('')}</i>`:`<i class="mug" data-who="${k}" aria-hidden="true">${esc(who(k)[0])}</i>`;
   /* The handset, drawn in calls.css. The lid holds the screen and the base the keys. `shut` is how it sits in your pocket. */
-  const handset=(screen,{shut=false,cls=''}={})=>`<div class="cell is-${c.model}${c.cracked?' cracked':''}${shut?' shut':''} ${cls}"><div class="keys" aria-hidden="true">${'<i></i>'.repeat(c.model==='slide'?20:12)}</div><div class="lid"><div class="glass">${screen}</div><div class="back" aria-hidden="true"><b></b></div></div></div>`;
+  const wrap=(k=c.kit)=>k.case?` cased art-${CASES[k.case].art}`:'';
+  const handset=(screen,{shut=false,cls='',k=c.kit,model=c.model}={})=>`<div class="cell is-${model}${c.cracked?' cracked':''}${shut?' shut':''}${wrap(k)} ${cls}" style="${paint(k,model)}"><div class="keys" aria-hidden="true">${'<i></i>'.repeat(model==='slide'?20:12)}</div><div class="lid"><div class="glass">${screen}</div><div class="back" aria-hidden="true"><b></b></div></div>${charm(k.charm)}</div>`;
   function ring(o){
     const call=!!o.call, from=nameOf(o.room), words=(o.room==='crew'&&o.who&&!call?who(o.who)+': ':'')+o.text;ringing=o;slimTo=0;buzz.className=call?'call':'';
-    buzz.innerHTML=`<button data-open aria-label="${call?`${esc(from)} is calling. Answer`:`Message from ${esc(from)}. Look at your phone`}"><span class="peek"><b>${call?`${esc(from)} is calling`:esc(from)}</b>${call?'Answer':esc(words)}</span>${handset(`<div class="ringer">${face(o.room)}<b>${esc(from)}</b></div>`,{shut:true})}</button><button data-later>${call?'Decline':'Later'}</button>`;
+    const label=call?`${esc(from)} is calling. Answer`:`Message from ${esc(from)}. Look at your phone`;
+    buzz.innerHTML=`<button data-open aria-label="${label}"><span class="peek"><b>${call?`${esc(from)} is calling`:esc(from)}</b>${call?'':esc(words)}</span>${handset(`<div class="ringer">${face(o.room)}<b>${esc(from)}</b></div>`,{shut:true})}</button>${call?'<div class="callBtns"><button data-later>Decline</button><button data-open>Answer</button></div>':'<button data-later>Later</button>'}`;
+    if(call)snd.ring(tone(),()=>{if(ringing===o)hush();});else snd.text(tone());
     buzz.hidden=false;if(document.hasFocus())navigator.vibrate?.(call?[180,120,180]:60);
   }
   // On the way down: who and what, gone again by itself.
   function slim(o){
-    const from=nameOf(o.room);ringing=o;buzz.className='slim';slimTo=performance.now()+5000;
+    const from=nameOf(o.room);ringing=o;snd.text(tone(),true);buzz.className='slim';slimTo=performance.now()+5000;
     buzz.innerHTML=`<button data-open aria-label="Message from ${esc(from)}. Stop and look at your phone">${face(o.room)}<span><b>${esc(from)}</b><small>${esc((o.room==='crew'&&o.who?who(o.who)+': ':'')+o.text)}</small></span></button>`;
     buzz.hidden=false;if(document.hasFocus())navigator.vibrate?.(40);
   }
-  buzz.onclick=e=>{const o=ringing, later=e.target.closest('[data-later]');if(!e.target.closest('button'))return;hush();owed=null;if(!o||later)return;if(o.call){read(o.call.id);scene(o.call);}else lift(o.room);};
+  buzz.onclick=e=>{const o=ringing, later=e.target.closest('[data-later]');if(!e.target.closest('button'))return;hush();owed=null;if(!o||later)return;if(o.call){read(o.call.id);snd.pick();scene(o.call);}else lift(o.room);};
   const read=id=>{const g=c.got.find(g=>g.id===id);if(g&&!g.read){g.read=true;app.keep();}};
 
   /* A short scene: the mountain holds still, the camera drifts round you, and people talk. Next goes on, Skip or Back ends it. */
@@ -71,11 +79,17 @@ export function makeCalls(app){
   const tall=()=>innerHeight>innerWidth;
   /* A line is [who, what, panel, more], see story.js. With panels the scene is a comic strip: each drawing pushes the one before it up, or along. */
   function scene(b){
-    if(playing)return false;let i=-1;const call=b.kind==='call', prop=call?handset(`<div class="ringer">${face(sender(b))}<b>${esc(who(sender(b)))}</b><time>0:00</time></div>`):b.id==='crack'?handset('<div class="ringer"></div>',{cls:'dead'}):'';let after='';const inked=b.lines.some(l=>l[2]);
-    stage(`<div class="scene${call?' onCall':''}${inked?' inked':''}"><button data-skipscene>Skip</button>${inked?'<div class="strip"></div>':`<div class="prop">${prop}</div>`}<div class="lines"><p><b></b><span></span></p>${b.pays?`<p class="cash" hidden>+${bucks(b.pays)}</p>`:''}<div class="picks" hidden></div><button data-on class="main">Next</button></div></div>`,{y:tall()?-.12:-.06},()=>{b.then?.();if(after)setTimeout(()=>app.page('texts'));});
+    if(playing)return false;let i=-1;const call=b.kind==='call', prop=call?handset(`<div class="ringer">${face(sender(b))}<b>${esc(who(sender(b)))}</b><time>0:00</time><div class="wave" aria-hidden="true">${'<i></i>'.repeat(9)}</div></div>`):b.id==='crack'?handset('<div class="ringer"></div>',{cls:'dead'}):'';let after='';const inked=b.lines.some(l=>l[2]);
+    stage(`<div class="scene${call?' onCall':''}${inked?' inked':''}"><button data-skipscene>Skip</button>${inked?'<div class="strip"></div>':`<div class="prop">${prop}</div>`}<div class="lines"><p><b></b><span></span></p>${b.pays?`<p class="cash" hidden>+${bucks(b.pays)}</p>`:''}<div class="picks" hidden></div><button data-on class="main">Next</button></div></div>`,{y:tall()?-.12:-.06},()=>{line_++;snd.quiet();if(call)snd.bye();b.then?.();if(after)setTimeout(()=>app.page('texts'));});
     const sheet=$('sheet'), root=sheet.querySelector('.scene'), line=root.querySelector('.lines p'), [name,words]=line.children, on=root.querySelector('[data-on]'), picks=root.querySelector('.picks');
     const time=root.querySelector('time'), t0=performance.now(), tock=time&&setInterval(()=>{if(!time.isConnected){clearInterval(tock);return;}const s=Math.floor((performance.now()-t0)/1000);time.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');},500);
     let shown='';const strip=root.querySelector('.strip'), draw=k=>{const f=document.createElement('figure');f.innerHTML=ink(k,calm.matches?1:3);strip.append(f);while(strip.children.length>3)strip.firstChild.remove();for(const o of strip.children)if(o!==f)o.querySelectorAll('.t1,.t2').forEach(g=>g.remove());};
+    // The line, out loud. Somebody on the phone with no recording of it still sounds like somebody on the phone.
+    let line_=0;const speak=(w,t)=>{
+      const mine=++line_, far=call||w==='home', talks=root.classList;snd.quiet();talks.remove('talking');if(!w){app.voice?.();return;}talks.toggle('talking',far);
+      const said=app.voice?.(w,t,{phone:far})||wait(1600+t.length*45);said.then?.(()=>{if(mine===line_)talks.remove('talking');});
+      if(call)Promise.race([app.voices?.ready(w)||wait(0),wait(1500)]).catch(()=>null).then(f=>{if(mine===line_&&root.isConnected&&!f?.[0]?.(t))snd.murmur(w,t);});
+    };
     const next=()=>{
       do i++;while(i<b.lines.length&&b.lines[i][3]?.when&&b.show?.(b.lines[i])===false);
       if(i>=b.lines.length){after=b.go||'';app.shut();return;}
@@ -83,7 +97,7 @@ export function makeCalls(app){
       if(panel&&panel!==shown)draw(shown=panel);
       root.classList.toggle('card',w==='card');root.classList.toggle('told',!w);
       name.textContent=PEOPLE[w]?who(w)+(call||w==='home'?', on the phone':''):'';words.textContent=pick?'':t;line.dataset.who=w;
-      PEOPLE[w]&&!pick?app.voice?.(w,t,{phone:call||w==='home'}):app.voice?.();
+      speak(PEOPLE[w]&&!pick?w:'',t);
       on.hidden=pick;picks.hidden=!pick;picks.innerHTML=pick?t.map((x,k)=>`<button data-pick="${k}">${esc(x)}</button>`).join(''):'';if(pick)picks.firstChild.focus({preventScroll:true});else if(picks.contains(document.activeElement)||document.activeElement===document.body)on.focus({preventScroll:true});
       on.textContent=end?b.next||(call?'Hang up':'Ride on'):'Next';
       if(end&&b.pays)root.querySelector('.cash').hidden=false;
@@ -106,8 +120,8 @@ export function makeCalls(app){
   const contacts=()=>{const all=rooms();return all.length?`<ul class="contacts">${all.map(k=>{const n=unread(c,k);return `<li class="${n?'fresh':''}"><button data-chat="${k}">${face(k)}<span><b>${esc(nameOf(k))}</b><small>${esc(latest(k))}</small></span><span class="when">${stamp(from(k).at(-1))}${n?`<em aria-label="${n} new">${n}</em>`:''}</span></button></li>`;}).join('')}</ul>`:`<p class="none">${c.cracked?'The screen is gone. Pick a new phone first.':'Nobody has your number yet. Take a lap, somebody might notice.'}</p>`;};
   const bar=()=>`<div class="bar"><span>${now_()||'STEEZ!'}</span><i aria-hidden="true"></i></div>`;
   function lift(k=''){
-    if(playing)return false;let turn=0, hurry=false, then=null;
-    stage(`<div class="lifted"><button data-away>Put it away</button>${handset('<div class="screen"></div>',{cls:'rise'})}</div>`,tall()?{y:-.3}:{x:-.2},()=>{turn++;if(then)setTimeout(then);});
+    if(playing)return false;let turn=0, hurry=false, then=null;const was_=c.model;snd.open(was_);if(c.kit.charm==='bell')snd.jingle();
+    stage(`<div class="lifted"><button data-away>Put it away</button>${handset('<div class="screen"></div>',{cls:'rise'})}</div>`,tall()?{y:-.3}:{x:-.2},()=>{turn++;snd.open(was_,true);if(then)setTimeout(then);});
     const root=$('sheet').querySelector('.lifted'), screen=root.querySelector('.screen'), live=n=>n===turn&&root.isConnected;
     const pause=async(ms,n)=>{for(let t=0;t<ms&&!hurry&&!calm.matches&&live(n);t+=60)await wait(60);return live(n);};
     const list=()=>{turn++;screen.innerHTML=`${bar()}<header><b>Messages</b><span>${bucks(cash())}</span></header><div class="talk">${contacts()}</div>`;};
@@ -117,7 +131,7 @@ export function makeCalls(app){
       let by='';const put=(cls,html,w='')=>{const p=document.createElement('p');p.className=cls;if(group&&w){p.dataset.who=w;if(w!==by)html=`<b>${esc(who(w))}</b>`+html;}by=w;p.innerHTML=html;talk.append(p);down();return p;};
       const comes=async([w,text],first)=>{
         hurry=false;const was=by, p=put('dots','<i></i><i></i><i></i>',w);if(!await pause((first?900:500)+Math.min(1500,text.length*22),n))return false;
-        p.remove();by=was;put('pop',esc(text),w);if(document.hasFocus())navigator.vibrate?.(12);return pause(350,n);
+        p.remove();by=was;put('pop',esc(text),w);snd.pop(c.model);if(document.hasFocus())navigator.vibrate?.(12);return pause(350,n);
       };
       const all=async(lines,fresh)=>{let first=true;for(const l of lines){if(!fresh)put('',esc(l[1]),l[0]);else if(!await comes(l,first))return false;first=false;}return true;};
       let day=0, hour=-9;
@@ -133,7 +147,7 @@ export function makeCalls(app){
         if(g.reply===undefined&&!g.paid){
           foot.innerHTML=b.replies.map((r,i)=>`<button data-say="${i}">${esc(r[0])}</button>`).join('');down();
           const i=await new Promise(done=>{foot.onclick=e=>{const s=e.target.closest('[data-say]');if(s)done(+s.dataset.say);};});if(!live(n))return;
-          foot.innerHTML='';foot.onclick=null;reply(c,g,i,clock());app.save();put('me pop',esc(b.replies[i][0]));if(!await pause(500,n)||!await all(answerTo(b,i),true))return;
+          foot.innerHTML='';foot.onclick=null;reply(c,g,i,clock());app.save();put('me pop',esc(b.replies[i][0]));snd.sent(c.model);if(c.model==='smart')put('got','Delivered');if(!await pause(500,n)||!await all(answerTo(b,i),true))return;
           talk.tabIndex=-1;talk.focus({preventScroll:true});
         }else if(g.reply!==undefined){put('me',esc(b.replies[g.reply][0]));await all(answerTo(b,g.reply),false);}
         if(g.paid){if(end){g.told=true;app.keep();}if(!await all(doneOf(b),end))return;put('sent',`${bucks(g.paid)}${g.paid<ON_TIME?', a bit late':''}`);}
@@ -141,7 +155,7 @@ export function makeCalls(app){
       const p=planNow(c,clock());if(p&&roomOf(p.b)===k){put('note plan',plan());if(app.world().currentRun()!==p.b.meet.run)foot.innerHTML=`<button data-go="${p.b.meet.run}">Ride up to ${esc(p.b.meet.place)}</button>`;down();}
     }
     root.onclick=e=>{
-      const b=e.target.closest('button'), d=b?.dataset;if(!b){if(e.target===root)app.shut();else hurry=true;return;}
+      const b=e.target.closest('button'), d=b?.dataset;if(b&&!('away' in d)&&!d.say)snd.key(c.model);if(!b){if(e.target===root)app.shut();else hurry=true;return;}
       if('away' in d)app.shut();else if('list' in d)list();else if(d.chat)chat(d.chat);
       else if(d.go){b.textContent='Riding up…';app.go(d.go).then(ok=>{if(!ok&&b.isConnected)b.textContent='Couldn’t load that hill. Try again';});}
       else if(d.back){read(d.back);const it=beat(d.back);then=()=>scene(it);app.shut();}
@@ -154,15 +168,16 @@ export function makeCalls(app){
   const plan=()=>{const p=planNow(c,clock());return !p?'':`<b>Meet at ${esc(p.b.meet.place)}</b>${p.b.meet.steps.map(([t,of],i)=>`<span class="${c.plan.did[i]>=of?'ok':''}">${c.plan.did[i]>=of?'✓':'○'} ${esc(t)}${of>1?` (${c.plan.did[i]} of ${of})`:''}</span>`).join('')}${c.plan.m&&!p.late?`<small>Before ${oclock((c.plan.m+LATE*60)/60%24)}</small>`:p.late?'<small>You’re late, but they’re still there</small>':''}`;};
   const shop=()=>`<ul class="phones">${Object.entries(PHONES).map(([k,p])=>{const mine=owns('phone:'+k)||k===c.model&&!c.cracked, price=p.price;return `<li><i class="shape is-${k}" aria-hidden="true"></i><span><b>${p.name}</b><small>${p.note}${!mine&&short(c,k,cash())?` You’d owe Sal ${bucks(short(c,k,cash()))}.`:''}</small></span>${k===c.model&&!c.cracked?'<em>Yours</em>':`<button data-buy="${k}" ${mine||short(c,k,cash())!==null?'':'disabled'}>${mine?'Use':bucks(price)}</button>`}</li>`;}).join('')}</ul>`;
   // Take one you own, or buy it. The shop at the base sells them too, through world.hang.
-  function get_(id){if(owns('phone:'+id)){c.model=id;c.cracked=false;}else if(!buy(c,id,spend,cash()))return false;own('phone:'+id);quietTo=0;app.hold(id);app.save();return true;}
+  function get_(id){if(owns('phone:'+id)){c.model=id;c.cracked=false;}else if(!buy(c,id,spend,cash()))return false;own('phone:'+id);quietTo=0;app.hold(id,inHand(c.kit,id));app.save();return true;}
   const forSale=()=>Object.entries(PHONES).map(([id,p])=>({id,name:p.name,price:p.price,note:p.note,mine:owns('phone:'+id)}));
+  let trying=null, keep_='';const mini=(k,m,id)=>`<i class="mini">${handset('',{k:{...k,case:id,charm:''},model:m,cls:'turned'})}</i>`;
   const pages={
     texts:{
       note:()=>{const n=unread(c);return n?`${n} new`:bucks(cash());},
       html:()=>`<p class="msg" role="alert">${esc(note)}</p>
         ${c.cracked?`<h3>Pick a new phone</h3><p>Yours is cracked. You have ${bucks(cash())}.</p>${shop()}`:''}
         ${c.plan?`<div class="planned">${plan()}<footer>${app.world().currentRun()===beat(c.plan.id).meet.run?'':`<button class="main" data-go="${beat(c.plan.id).meet.run}">Ride up there</button>`}<button data-off>Call it off</button></footer></div>`:''}
-        <div class="myPhone is-${c.model}${c.cracked?' cracked':''}"><header><b>Messages</b><span>${now_()}</span></header>${contacts()}</div>
+        <div class="myPhone is-${c.model}${c.cracked?' cracked':''}${wrap()}" style="${paint(c.kit,c.model)}"><header><b>Messages</b><span>${now_()}</span></header>${contacts()}</div>
         ${c.cracked?'':`<h3>Your phone</h3>${shop()}`}<small>Cash is play money. You win it on the snow, and it can’t be bought.</small>`,
       wire(root,redraw){
         note='';hush();
@@ -174,9 +189,41 @@ export function makeCalls(app){
           else if(d.buy){
             const had=owns('phone:'+d.buy), broken=c.cracked;if(!get_(d.buy)){note='Not enough cash for that one yet.';redraw();return;}
             const b=broken&&!app.hush?.()&&due(c,false,clock());if(b&&b.any){get(c,b,pay,clock());app.save();app.shut();setTimeout(()=>scene(b));return;} // Pip wants to put a number in it
-            note=had?'':`${PHONES[d.buy].name}, yours. Hold it while you ride under Gear.`;redraw();
+            snd.open(d.buy);note=had?'':`${PHONES[d.buy].name}, yours. Colors, cases and rings are under Make it yours.`;redraw();
           }
         };
+      }
+    },
+    // Colors, chat styles, cases, keychains and rings. What you have not bought you can still look at: it goes on the picture, and Buy puts it on for real.
+    kit:{
+      note:()=>PHONES[c.model].name,
+      html:()=>{
+        if(c.cracked)return '<p>Yours is cracked. Pick a new phone under Messages first.</p>';
+        const k={...c.kit,...trying}, m=c.model, p=PHONES[m], mine=(type,id)=>!id||owns(`${type}:${id}`), t=trying&&Object.entries(trying)[0], what=t&&(t[0]==='case'?CASES:CHARMS)[t[1]];
+        const pick=(key,title,opts,on)=>`<fieldset class="picker${key==='color'?'':' roomy'}"><legend>${title}</legend><div>${opts.map(([id,name,pic,more=''])=>`<button data-put="${key}" data-id="${id}" aria-pressed="${id===on}">${pic}<span>${name}</span>${more?`<small>${more}</small>`:''}</button>`).join('')}</div></fieldset>`;
+        const price=(type,x,id)=>mine(type,id)?id?'Yours':'':bucks(x.price), screen=`<div class="screen">${bar()}<header>${face('pip')}<b>Pip</b></header><div class="talk"><p>Ride with us</p><p class="me">First chair?</p><p>Bring snacks</p></div></div>`;
+        return `<div class="vanity">${handset(screen,{k})}${handset('',{k:{...k,charm:''},cls:'turned'})}</div><p class="msg" role="status">${esc(note)}</p>
+          ${what?`<div class="planned"><b>${what.name}</b><footer><button class="main" data-get="${t[0]}:${t[1]}" ${cash()<what.price?'disabled':''}>Buy it for ${bucks(what.price)}</button><button data-back_>Put it back</button></footer>${cash()<what.price?`<small>You have ${bucks(cash())}. Side challenges pay.</small>`:''}</div>`:''}
+          ${pick('color','Color',Object.entries(p.colors).map(([id,x])=>[id,x[0],`<i class="dot" style="background:linear-gradient(135deg,${x[1]} 55%,${x[2]})"></i>`]),colorOf(k,m))}
+          ${pick('look','Chat style',Object.entries(p.looks).map(([id,x])=>[id,x.name,`<i class="duo2" style="background:${x.bg}"><i style="background:${x.a===x.bg?x.fg:x.a}"></i><i style="background:${x.b}"></i></i>`]),lookOf(k,m))}
+          ${pick('case','Case',[['','None',mini(k,m,'')],...Object.entries(CASES).map(([id,x])=>[id,x.name,mini(k,m,id),price('case',x,id)])],k.case)}
+          ${pick('charm','Keychain',[['','None',''],...Object.entries(CHARMS).map(([id,x])=>[id,x.name,charm(id),price('charm',x,id)])],k.charm)}
+          ${pick('ring','Ring',[['','The phone’s own',''],...Object.entries(PHONES).filter(([id])=>id!==m).map(([id,x])=>[id,x.name,''])],k.ring)}
+          ${pick('loud','When it rings',Object.entries(LOUD).map(([id,n])=>[id,n,'']),k.loud)}
+          <small>${bucks(cash())} in your pocket. Cash is play money, and it can’t be bought.</small>`;
+      },
+      wire(root,redraw){
+        root.onclick=e=>{
+          const b=e.target.closest('button'), d=b?.dataset;if(!b||b.disabled)return;note='';keep_=d.put?`[data-put="${d.put}"][data-id="${d.id}"]`:'';
+          if(d.get){const [type,id]=d.get.split(':'), x=(type==='case'?CASES:CHARMS)[id];if(!spend(x.price,x.name)){note='Not enough cash for that yet.';redraw();return;}own(d.get);c.kit[type]=id;trying=null;note=`${x.name}, yours.`;done();snd.sent(c.model);return;}
+          if('back_' in d){trying=null;redraw();return;}
+          if(!d.put)return;const {put:key,id}=d;
+          if((key==='case'||key==='charm')&&id&&!owns(`${key}:${id}`)){trying={[key]:id};snd.key(c.model);if(id==='bell')snd.jingle();redraw();root.querySelector('.vanity')?.scrollIntoView({block:'nearest'});return;}
+          trying=null;if(key==='color'||key==='look')c.kit[key][c.model]=id;else c.kit[key]=id;
+          if(key==='ring'||key==='loud'&&id==='ring')snd.try(tone());else if(key==='charm'&&id==='bell')snd.jingle();else snd.key(c.model);done();
+          function done(){app.hold(c.model,inHand(c.kit,c.model));app.save();redraw();}
+        };
+        const k=keep_;keep_='';if(k)root.querySelector(k)?.focus({preventScroll:true});
       }
     },
     dares:{
@@ -189,10 +236,10 @@ export function makeCalls(app){
     }
   };
   // The account has swapped the rider's data for a new copy: carry on in that one.
-  const swap=()=>{const m=c.model;owed=null;Object.assign(c,calls(app.saved()));c.model||=m;app.put(c);};
+  const swap=()=>{const m=c.model;owed=null;trying=null;Object.assign(c,calls(app.saved()));c.model||=m;app.put(c);};
   // Something the story has people say, as a short scene. False when one is already playing.
   const talk=(lines,last,then,more)=>scene({kind:'scene',lines,next:last,then,...more});
   // The hat full of money at the end of act one, and off to pick a phone with it.
   const gift=()=>{if(hat(c,pay)){app.save();setTimeout(()=>app.page('texts'));}};
-  return {tick,pages,unread:()=>unread(c),swap,talk,gift,lift,crew(){c.n.over++;app.keep();},get state(){return c;}};
+  return {tick,pages,sound:snd,unread:()=>unread(c),swap,talk,gift,lift,crew(){c.n.over++;app.keep();},get state(){return c;}};
 }

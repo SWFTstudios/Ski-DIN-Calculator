@@ -1,4 +1,4 @@
-/* Phones: a flip phone, a slim slide phone and a smartphone, in the rider's hand and as cameras for a clip. Plain data and maths, no 3D in here.
+/* Phones: an old brick, a flip phone, a slim slide phone and two smartphones, in the rider's hand and as cameras for a clip. Plain data and maths, no 3D in here.
    rider.js draws and holds them, actionview.js films from them, studio.js offers them. The designs are nobody's in particular.
    A recording is movement, so any run can be filmed on any phone afterwards, also one ridden with empty hands: `carry` puts it in the hand. */
 const CELL = (() => {
@@ -7,9 +7,11 @@ const CELL = (() => {
      as sharp as the screen. fps is pictures a second. cheap is how badly the video is squeezed, rough how much of your hand gets through.
      grade is as in selfie.js. These are the style of their time, not measured from a real phone. */
   const MODELS = {
-    flip: { name: 'Flip phone', short: 'Flip', note: 'Tiny, blocky video. Early 2000s.', fov: [58, 56], rows: 176, fps: 15, cheap: 1, rough: 1.35, lag: .03, iso: 800, sharp: 'high', grade: { c: 1.1, s: .74, lift: .05, tint: [.97, 1.06], open: 0, ev: .1 } },
-    slide: { name: 'Slide phone', short: 'Slide', note: 'Slim metal, soft and warm video.', fov: [60, 60], rows: 288, fps: 20, cheap: .55, rough: 1.15, lag: .04, iso: 400, sharp: 'medium', grade: { c: 1.09, s: .92, lift: .03, tint: [1.05, .95], open: .1, ev: .06 } },
-    smart: { name: 'Smartphone', short: 'Smart', note: 'Sharp and steady, with a wide lens.', fov: [74, 73], ultra: 106, rows: 0, fps: 0, cheap: 0, rough: .55, lag: .08, iso: 100, sharp: 'medium', grade: { c: 1.04, s: 1.1, lift: 0, tint: [1.01, 1], open: .6, ev: 0 } }
+    brick: { name: 'Brickett 5', short: 'Brickett', note: 'Old-school phone. Barely a video at all.', fov: [56, 54], rows: 120, fps: 10, cheap: 1, rough: 1.4, lag: .03, iso: 800, sharp: 'high', grade: { c: 1.15, s: .6, lift: .06, tint: [.96, 1.05], open: 0, ev: .1 } },
+    flip: { name: 'Snapjack', short: 'Snapjack', note: 'Flip phone. Tiny, blocky video. Early 2000s.', fov: [58, 56], rows: 176, fps: 15, cheap: 1, rough: 1.35, lag: .03, iso: 800, sharp: 'high', grade: { c: 1.1, s: .74, lift: .05, tint: [.97, 1.06], open: 0, ev: .1 } },
+    slide: { name: 'Glider', short: 'Glider', note: 'Slide phone. Slim metal, soft and warm video.', fov: [60, 60], rows: 288, fps: 20, cheap: .55, rough: 1.15, lag: .04, iso: 400, sharp: 'medium', grade: { c: 1.09, s: .92, lift: .03, tint: [1.05, .95], open: .1, ev: .06 } },
+    droid: { name: 'Fennec 8', short: 'Fennec', note: 'Smartphone. Bright, with the widest lens.', fov: [76, 76], ultra: 112, rows: 0, fps: 0, cheap: 0, rough: .6, lag: .08, iso: 100, sharp: 'high', grade: { c: 1.08, s: 1.2, lift: 0, tint: [1.02, .99], open: .5, ev: .03 } },
+    smart: { name: 'Pomelo 12', short: 'Pomelo', note: 'Smartphone. Sharp and steady, with a wide lens.', fov: [74, 73], ultra: 106, rows: 0, fps: 0, cheap: 0, rough: .55, lag: .08, iso: 100, sharp: 'medium', grade: { c: 1.04, s: 1.1, lift: 0, tint: [1.01, 1], open: .6, ev: 0 } }
   };
   /* The two ways to hold it. `reach` is how far the arm is stretched, and the pairs are degrees round from the chest and up, as in SELFIE.HOLDS. */
   const SHOTS = {
@@ -17,9 +19,11 @@ const CELL = (() => {
     pov: { name: 'Handheld POV', reach: .72, ski: [-4, 12], lead: [40, 12], rear: [-34, 14] }
   };
   const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), R = Math.PI / 180;
+  // `shell` is its color and `skin` the case on it, both optional (phonekit.js).
+  const hex = v => /^#[\da-f]{6}$/i.test(v);
   const clean = (o, board = false, goofy = false) => {
     const s = o && typeof o === 'object' ? o : {};
-    return { on: s.on === true, model: has(MODELS, s.model) ? s.model : 'flip', shot: has(SHOTS, s.shot) ? s.shot : 'selfie', hand: s.hand === 1 || s.hand === -1 ? s.hand : board && goofy ? -1 : 1 };
+    return { on: s.on === true, model: has(MODELS, s.model) ? s.model : 'flip', shot: has(SHOTS, s.shot) ? s.shot : 'selfie', hand: s.hand === 1 || s.hand === -1 ? s.hand : board && goofy ? -1 : 1, ...hex(s.shell) ? { shell: s.shell } : {}, ...hex(s.skin) ? { skin: s.skin } : {} };
   };
   // Which way the hand is stretched out, in body space (left, up, chest).
   function way(shot, s, board, front = 1) {

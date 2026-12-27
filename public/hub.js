@@ -113,9 +113,12 @@ async function loadStory() {
 /* Your phone: callsui.js. Texts, calls, short scenes, side challenges and cash, in Free Ride and in the story. */
 let CALLS = null;
 async function loadCalls() {
+  const VOICES = (await import('./voices.js')).makeVoices({ volume: () => S.sound || 'mid', lang: () => globalThis.LANG?.id || 'en' });
+  for (const e of ['pointerup', 'keydown']) addEventListener(e, () => VOICES.wake(), { capture: true });
   CALLS = (await import('./callsui.js')).makeCalls({
+    voice: (who, text, how) => who ? VOICES.say(who, text, how) : (VOICES.stop(), VOICES.around()), voices: VOICES,
     esc, world: () => W, saved: () => S.calls, put: c => { S.calls = c; }, keep, save, sheet: h => openSheet(h), shut: () => shut(), pause: v => setPaused(v), page: k => rideOptions(k),
-    phone: () => cellSet().model, hold: m => { S.cell = { ...cellSet(), model: m }; save(); if (S.cell.on) redraw(); },
+    phone: () => cellSet().model, loud: () => S.sound || 'mid', hold: (m, look) => { const { shell, skin, ...was } = cellSet(); S.cell = { ...was, model: m, ...look }; save(); if (S.cell.on) redraw(); },
     hush: () => !!STORY?.opening, clock: () => typeof gameTime === 'function' ? gameTime() : null,
     go: async r => { if (!await goRun(r)) return false; W.resetRun(); goOn = false; clearPads(); if (sheet.open) shut(); setTimeout(() => setPaused(false)); return true; },
     no: () => CONTEST?.on || RACE?.on || REALM?.on || SCHOOL.busy || PARTY.on || !!ONLINE.code || !!BUILD?.on || BOARD.on || !S.intro
@@ -891,6 +894,7 @@ const MENU={
   match:{title:'Match a trick',note:()=>'2 players',html:()=>'<div id="matchPanel"></div>',wire:()=>drawMatch()},
   story:{title:'Story',show:()=>!!STORY&&!SCHOOL.busy&&!PARTY.on,note:()=>STORY.menu.note(),html:()=>STORY.menu.html(),wire:(el,redraw)=>STORY.menu.wire(el,redraw)},
   texts:{title:'Messages',show:()=>!!CALLS&&!SCHOOL.busy&&!PARTY.on,...page('texts')},
+  kit:{title:'Make it yours',show:()=>!!CALLS&&!SCHOOL.busy&&!PARTY.on,...page('kit')},
   dares:{title:'Side challenges',show:()=>!!CALLS&&!SCHOOL.busy&&!PARTY.on,...page('dares')},
   help:{title:'How to play',note:()=>'',
     html:()=>HOW.map(([h,t],i)=>`<details ${i?'':'open'}><summary>${h}</summary><p>${t.replace('20 km/h',SPEED.text(5.56))}</p>${h==='Grabs'&&W?`<table class="grabs"><thead><tr><th>Push</th><th>Grab</th><th>Two taps</th></tr></thead><tbody>${W.grabTable(S.sport==='board').map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:''}</details>`).join('')},
@@ -906,7 +910,7 @@ function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}
 /* The pause menu: eight quiet doors over the paused mountain, and behind each a few pages of MENU. A page nobody listed lands in Settings. */
 const DOORS={
   story:['Story','One shot, a crew and a world tour',['story']],
-  calls:['Your phone','Texts, calls and side challenges',['texts','dares']],
+  calls:['Your phone','Texts, calls, looks and side challenges',['texts','kit','dares']],
   mountain:['Mountain','Pick a place, weather and building',['mountain','finds','weather','gallery','worlds','parks','practice','hill']],
   contests:['Contests','Slopestyle, halfpipe and races',['contests']],
   friends:['Friends','Ride together or split the screen',['online','ghosts','riders','party','match']],
