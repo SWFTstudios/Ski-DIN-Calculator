@@ -2,6 +2,7 @@
    at a time as you come near. `at(d,x,y)` turns metres along a feature, metres to its left and a height into a place in the scene. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { postsOf } from './course.js';
+import { dress } from './worldsview.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), mix = (a, b, t) => a + (b - a) * t;
 const mats = new Map(), paint = (color, o = {}) => { const k = color + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new THREE.MeshPhongMaterial({ color, shininess: 12, specular: '#222831', ...o })); return mats.get(k); };
 const steel = () => paint('#9aa4b2', { shininess: 80, specular: '#99a6b8' }), TAPE = '#ff6a13';
@@ -43,6 +44,14 @@ function trunk(pts, r, parent, root = 1.12, seed = 1) {
 // Orange tape right round a trunk, the way crews mark what is meant to be ridden.
 function tape(a, b, r, parent) { const d = V().subVectors(b, a), t = solid(new THREE.CylinderGeometry(r, r, .13, 16, 1, true), paint(TAPE, { emissive: '#8a2c00', side: THREE.DoubleSide }), parent); t.position.copy(a); t.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); }
 
+// The backbone of something very big: a knuckle of bone every two metres under the part you ride, each with a spike to either side.
+function vertebrae(f, at, top, parent) {
+  const n = Math.floor((f.off - f.on) / 2), o = new THREE.Object3D(), m = paint('#e3d8c0', { shininess: 18 }), body = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), m, n), wing = new THREE.InstancedMesh(new THREE.ConeGeometry(.2, 1.5, 6).rotateZ(-Math.PI / 2).translate(.95, 0, 0), m, n * 2);
+  for (let i = 0; i < n; i++) { const d = f.on + 1 + i * 2, a = at(d, 0, top(d) - f.w * .95), b = at(d + .5, 0, top(d + .5) - f.w * .95), k = .8 + .5 * Math.sin(Math.PI * i / n); o.position.copy(a); o.lookAt(b); o.scale.set(.52 * k, .4 * k, .62); o.updateMatrix(); body.setMatrixAt(i, o.matrix);
+    for (const s of [0, 1]) { o.lookAt(b); if (s) o.rotateZ(Math.PI + .35); else o.rotateZ(-.35); o.scale.setScalar(k); o.updateMatrix(); wing.setMatrixAt(i * 2 + s, o.matrix); } }
+  for (const x of [body, wing]) { x.castShadow = true; x.computeBoundingSphere(); parent.add(x); }
+}
+
 /* One rail, box, ledge, log or stump. `top(d)` is how high its top is and `floor(d,x)` the snow. `leg(a,b,wide,deep)` puts up a steel leg. */
 export function drawRail(f, at, top, floor, leg, parent) {
   if (f.side) { const straight = at, snow = floor; at = (d, x, y) => straight(d, x + f.side(d), y); floor = (d, x) => snow(d, x + f.side(d)); } // it bends
@@ -56,7 +65,7 @@ export function drawRail(f, at, top, floor, leg, parent) {
     for (const d of f.jam ? [f.off - .7] : [f.on + .8, f.off - .8]) { const y = top(d) - f.w * .8, g = Math.min(floor(d, 0), y) - .3; if (y - g > .34) f.jam ? trunk([at(d, 0, g), at(d, 0, (g + y) / 2), at(d, 0, y)], .15, parent, 1.1, 3) : trunk([at(d, -.55, y - .1), at(d, 0, y - .1), at(d, .55, y - .1)], .14, parent, 1, 5); }
     return;
   }
-  const color = paint(f.colour, { shininess: 70, specular: '#667' });
+  const color = f.glass ? paint(f.colour, { shininess: 120, specular: '#ffffff', emissive: '#1b7fa8', transparent: true, opacity: .72 }) : paint(f.colour, { shininess: 70, specular: '#667', ...(f.giant && !f.bone ? { emissive: f.colour, emissiveIntensity: .35 } : {}) });
   if (f.box) {
     const w = r; sweep(pts, [[-w, -.02], [-w, -.3], [w, -.3], [w, -.02]], color, parent);
     sweep(pts, [[-w + .03, 0], [-w + .03, -.02], [w - .03, -.02], [w - .03, 0]], f.ledge ? paint('#b9c1cb', { shininess: 40, specular: '#667180' }) : paint('#e9eef5', { shininess: 90, specular: '#8898aa' }), parent);
@@ -77,6 +86,8 @@ export function drawRail(f, at, top, floor, leg, parent) {
     if (f.ledge) for (const d of [f.on - .03, f.off + .03]) { const e = solid(new THREE.BoxGeometry(f.w + .04, .13, .02), paint(TAPE, { emissive: '#8a2c00' }), parent); e.position.copy(at(d, 0, top(d) - .12)); } // both ends in orange, so the block shows against the snow
     if (f.ledge) return;
   }
+  if (f.bone) vertebrae(f, at, top, parent);
+  if (f.giant) dress(f, at, top, floor, parent);
   for (const o of postsOf(f, top, floor)) { leg(at(o.d, o.x, o.y), at(o.d, o.out, o.g), o.w, o.l); if (!f.street && !f.box && !f.tube && o.x > 0) leg(at(o.d, 0, o.y), at(o.d, 0, o.y - .28), .04, .06); }
 }
 export function drawLegs(legs, parent) {

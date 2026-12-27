@@ -63,7 +63,7 @@ function around(p,course){
     }
     if(f.bonk){const u=(f.on+f.off)/2;rods.push({a:at(u,0,top(u)-f.w/2),b:at(u,0,course.height(s,p.x)-.5),r:f.w/2});}
     f.stood||=postsOf(f,top,(u,w)=>{const [X,,S]=at(u,w,0);return course.height(S,X-course.centre(S));});
-    for(const o of f.stood)if(Math.abs(o.d-d)<3)rods.push({a:at(o.d,o.x,o.y),b:at(o.d,o.out,o.g),r:.035});
+    for(const o of f.stood)if(Math.abs(o.d-d)<3)rods.push({a:at(o.d,o.x,o.y),b:at(o.d,o.out,o.g),r:o.w*.6});
   }
   return {ground:(z,X)=>course.height(z,X-course.centre(z)),soft:(z,X)=>clamp((course.snow(z,X-course.centre(z))-.3)/.6),posts,bars,rods};
 }
