@@ -48,7 +48,7 @@ export const bodies=({phone=false,step=3}={})=>Math.min([2,3,3,4,6,8,8][step],ph
 
 // `racing` is set on a rider in a contest (contest.js): in a race they ride like a racer at their own pace, and never stop for a rest.
 const skillOf=b=>b.racing||SKILLS[b.skill]||SKILLS.park;
-const heading=p=>p.base+p.turn, LEVELS=new WeakMap(), PLAIN=['roller','pipe','mound','spine','banks'];
+const heading=p=>p.base+p.turn, LEVELS=new WeakMap(), PLAIN=['roller','pipe','mound','spine','banks','knuckle'];
 const steepness=(course,s,x,way=0)=>{const f=course.open?(a)=>course.ground(s+a*Math.cos(way),x+a*Math.sin(way)):a=>course.base(s+a);return (f(0)-f(60))/60;};
 const clear=(course,s,x)=>!course.block?.(s,x)&&!course.features.some(f=>course.open?Math.hypot(f.s-s,f.x-x)<f.end+8:!['roller','pipe'].includes(f.kind)&&s>f.s-16&&s<f.s+f.end+3&&Math.abs(x-f.x)<(f.width||f.w)/2+2.2);
 
@@ -108,7 +108,7 @@ function lie(b,course){
 const hitsOn=(course,t)=>{let m=LEVELS.get(course);if(!m){m=new Map();for(const h of course.hits)m.has(h.t)?m.get(h.t).push(h):m.set(h.t,[h]);LEVELS.set(course,m);}return m.get(t)||[];};
 // The clearest way past whatever stands on this trail: jumps and rails are left to those who want them.
 export function around(b,course,at){
-  const p=b.p, reach=12+p.v*2.2, row=course.features.filter(f=>!['roller','pipe','mound','spine','banks'].includes(f.kind)&&f.s+(f.end||0)>p.s-1&&f.s-p.s<reach);if(!row.length)return null;
+  const p=b.p, reach=12+p.v*2.2, row=course.features.filter(f=>!PLAIN.includes(f.kind)&&f.s+(f.end||0)>p.s-1&&f.s-p.s<reach);if(!row.length)return null;
   const need=1.6, hits=x=>row.some(f=>Math.abs(x-f.x)<(f.width||f.w)/2+need), edge=at.half-1.2, ahead=p.x+Math.sin(at.rel)*8;
   if(!hits(p.x)&&!hits(ahead))return null;
   let best=null;for(const x of [p.x,...row.flatMap(f=>[-1,1].map(k=>f.x+k*((f.width||f.w)/2+need+.3)))])if(Math.abs(x)<edge&&!hits(x)&&(best===null||Math.abs(x-p.x)<Math.abs(best-p.x)))best=x;
