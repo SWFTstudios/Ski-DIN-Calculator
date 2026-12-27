@@ -5,6 +5,7 @@
 import { publicLook } from './api.js';
 import { GHOST } from './ghosts.js';
 import { GUEST } from './guests.js';
+import { admit, hear, inside } from './lobby.js';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE = /^[A-HJKMNP-Z2-9]{6}$/, DAY = 864e5;
 export const SEATS = 8;
 export const PADS = 8; // phones on one screen
@@ -31,6 +32,9 @@ export async function rooms(req, env) {
   return room(code).fetch(req);
 }
 
+// Elombe chose on December 27, 2026 that strangers only meet once Elombe and a lawyer say yes. Until STRANGERS is "on" in wrangler.jsonc nobody can, and the buttons are hidden.
+export const strangers = env => env.STRANGERS === 'on';
+
 const text = (v, n) => typeof v === 'string' ? v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n) : '';
 const RUN = /^([a-z0-9]{1,20}|own1[a-z0-9]{1,241})$/i; // a mountain, or a park someone built: its name holds the whole layout (public/parks.js)
 const EVENT = /^[a-z0-9-]{1,40}$/; // a contest (public/contest.js)
@@ -42,7 +46,7 @@ const sharing = m => ({ ...Number.isInteger(m.with) && m.with > 0 ? { with: m.wi
 const seen = ({ key, mute, ...a }) => a, toScreen = ({ mute, ...a }) => a; // a screen keeps its phones' keys, so one that comes back gets its own rider
 
 export class Room {
-  constructor(ctx) { this.ctx = ctx; this.seen = new Map(); this.swept = 0;
+  constructor(ctx, env) { this.ctx = ctx; this.env = env; this.seen = new Map(); this.swept = 0;
     if (globalThis.WebSocketRequestResponsePair) ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } // answers without waking the room
   all() { return this.ctx.getWebSockets().map(ws => [ws, ws.deserializeAttachment()]).filter(([, a]) => a); }
   screen() { return this.all().find(([, a]) => a.role === 'screen'); }
@@ -51,12 +55,14 @@ export class Room {
   say(ws, m) { try { ws.send(m instanceof ArrayBuffer ? m : JSON.stringify(m)); } catch {} }
   tell(m, but) { for (const [ws, a] of this.riders()) if (ws !== but && !a.mute) this.say(ws, m); } // the second rider on one screen needs no copy of what the first one hears
   async fetch(req) {
-    const s = this.ctx.storage;
+    const s = this.ctx.storage, path = new URL(req.url).pathname;
+    if (req.method === 'POST' && ['/find', '/place', '/hide', '/out'].includes(path)) return inside(this, path, await req.json()); // the shared mountain, lobby.js
     if (req.method === 'POST') { await s.put('open', Date.now()); await s.setAlarm(Date.now() + DAY); return new Response('ok'); }
-    const pair = new WebSocketPair(), [mine, ws] = Object.values(pair), open = await s.get('open');
+    const pair = new WebSocketPair(), [mine, ws] = Object.values(pair), stranger = path.startsWith('/api/lobby/'), open = stranger ? await s.get('lobby') : await s.get('open');
     // A browser can't read why a join was refused, only why a connection was closed. So say it that way.
     if (!open || this.ctx.getWebSockets().length >= SEATS * 2) { ws.accept(); ws.close(open ? FULL : GONE, open ? 'full' : 'gone'); }
-    else { this.ctx.acceptWebSocket(ws); await s.setAlarm(Date.now() + DAY); }
+    else if (stranger && !(await admit(this, ws, req.headers.get('x-rider')))) { ws.accept(); ws.close(GONE, 'gone'); }
+    else { if (!stranger) this.ctx.acceptWebSocket(ws); await s.setAlarm(Date.now() + DAY); }
     return new Response(null, { status: 101, webSocket: mine });
   }
   // At most about 40 messages a second from anyone, with room for a burst after a bad patch of signal.
@@ -71,10 +77,11 @@ export class Room {
     if (a?.n) this.tell({ t: 'gone', n: a.n }, ws);
     if (a?.role === 'pad' && why !== 'moved') { const s = this.screen(); if (s) this.say(s[0], { t: 'gone', id: a.id }); }
     if (a?.role === 'screen' && why !== 'moved') for (const [p] of this.pads()) this.say(p, { t: 'dark' });
-    try { ws.close(why === 'full' ? FULL : why === 'moved' ? MOVED : 1000, why); } catch {}
+    try { ws.close(why === 'full' ? FULL : why === 'moved' ? MOVED : why === 'out' ? GONE : 1000, why); } catch {}
   }
   async webSocketMessage(ws, m) {
     const now = Date.now(), me = ws.deserializeAttachment(); if (this.busy(ws, now)) return; this.sweep(now);
+    if (me?.uid) return (typeof m === 'string' ? m.length > TALK : !me.n || m.byteLength > MOVE || m.byteLength % 4) ? undefined : hear(this, ws, me, m, card);
     if (typeof m !== 'string') { // a move: pass it on with the rider's number in front
       if (!me || !me.n && me.role !== 'pad' || m.byteLength > MOVE || m.byteLength % 4) return;
       const out = new Uint8Array(m.byteLength + 4); new DataView(out.buffer).setUint32(0, me.n || me.id, true); out.set(new Uint8Array(m), 4);
@@ -102,6 +109,7 @@ export class Room {
     if (d.t === 'trick') { const name = text(d.name, 60), pts = Math.round(+d.pts); if (name && pts > 0 && pts < 1e5) this.tell({ t: 'trick', n: me.n, name, pts }, ws); return; }
     if (d.t === 'ghost') { if (!GHOST.test(d.id)) return; const left = await this.ctx.storage.get('ghosts') || []; if (!left.includes(d.id)) await this.ctx.storage.put('ghosts', [...left, d.id].slice(-12)); return this.tell({ t: 'ghost', n: me.n, id: d.id }, ws); }
     if (d.t === 'guest') { if (!GUEST.test(d.id)) return; const left = await this.ctx.storage.get('guests') || []; if (!left.includes(d.id)) await this.ctx.storage.put('guests', [...left, d.id].slice(-12)); return this.tell({ t: 'guest', n: me.n, id: d.id }, ws); }
+    if (d.t === 'shared') { if (typeof d.run === 'string' && RUN.test(d.run)) this.tell({ t: 'shared', n: me.n, run: d.run }, ws); return; } // off to the shared mountain: the others can follow
     // A ready-made line from the list in public/smalltalk.js, sent as its number. There are no typed messages between players.
     if (d.t === 'line') { if (!Number.isInteger(d.i) || d.i < 0 || d.i >= SAYS || now - (me.said || 0) < 1500) return; ws.serializeAttachment({ ...me, said: now }); return this.tell({ t: 'line', n: me.n, i: d.i }, ws); }
     if (d.t === 'drop') { if (now - (this.dropped || 0) < 5000) return; this.dropped = now; const event = typeof d.event === 'string' && EVENT.test(d.event) ? d.event : ''; return this.tell({ t: 'drop', n: me.n, run: event && typeof d.run === 'string' && RUN.test(d.run) ? d.run : me.run, ...event ? { event } : {} }); }
