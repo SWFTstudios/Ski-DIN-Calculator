@@ -40,3 +40,11 @@ test('groups start only from the game itself, with a code that is easy to read o
   assert.match((await (await ask('/api/room',{method:'POST',headers:origin})).json()).code,/^[A-HJKMNP-Z2-9]{6}$/);
   assert.equal((await ask('/api/room/nope',{headers:origin})).status,404);assert.equal((await ask('/api/room/ABCDEF',{headers:origin})).status,426);
 });
+test('a group can line up for a contest and hear each other’s times',async()=>{
+  const r=make(),a=await r.join('Ana'),b=await r.join('Ben'),say=(s,m)=>r.room.webSocketMessage(s,JSON.stringify(m));
+  await say(a,{t:'drop',event:'superstar',run:'superstar'});assert.deepEqual(last(b),{t:'drop',n:1,run:'superstar',event:'superstar'});assert.deepEqual(last(a),last(b));
+  await say(a,{t:'result',event:'superstar',v:48.1234});assert.deepEqual(last(b),{t:'result',n:1,event:'superstar',v:48.12});
+  const n=b.got.length;for(const bad of [{v:-1},{v:'9'},{v:1e9},{event:'<b>',v:3},{event:7,v:3},{}])await say(a,{t:'result',event:'superstar',...bad});assert.equal(b.got.length,n);
+  r.room.dropped=0;await say(a,{t:'drop',event:'<script>',run:'superstar'});assert.deepEqual(last(b),{t:'drop',n:1,run:'laps'});
+  r.room.dropped=0;await say(a,{t:'drop',event:'superstar',run:'<b>'});assert.equal(last(b).run,'laps');
+});
