@@ -95,7 +95,7 @@ export function drawLegs(legs, parent) {
   legs.forEach(([a, b, w, l], i) => { o.position.addVectors(a, b).multiplyScalar(.5); d.subVectors(a, b); o.scale.set(w, d.length(), l); o.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = true; m.computeBoundingSphere(); parent.add(m);
 }
 /* Where the marker flags of a feature stand, as [metres along, metres to its left]: a gate you ride in through, clear of where you ride beside it to hop on. */
-export const gate = f => { const w = (f.width || f.w) / 2 + (f.kind === 'rail' ? 1.9 : .5), d = f.kind === 'rail' ? f.on - (f.bonk ? .5 : 1) : f.kind === 'jump' ? f.lip : f.end * .25; return [[d, -w], [d, w]]; };
+export const gate = f => { const w = (f.width || f.w) / 2 + (f.kind === 'rail' ? 1.9 : .5), d = f.kind === 'rail' ? f.on - (f.bonk ? .5 : 1) : f.kind === 'jump' || f.kind === 'knuckle' ? f.lip : f.end * .25; return [[d, -w], [d, w]]; };
 // Thin bamboo with an orange flag, all of them in one piece.
 export function drawFlags(spots, parent) {
   if (!spots.length) return; const p = [], c = [], q = [], bamboo = [.83, .66, .36], orange = [1, .3, .03];

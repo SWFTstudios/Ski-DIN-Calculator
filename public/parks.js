@@ -2,7 +2,7 @@
    A park is a hill of ours, bare, with pieces from PIECES set out on it. Its whole layout is written in the name of its run ('own1' and then letters and
    digits), so anything that knows the run knows the park: a link, a saved ghost, a replay, a friend in your group. Nothing is kept on a server.
    To offer a new obstacle, add a line to PIECES with a letter nobody has used. Never change or reuse a letter: old links are written with them. */
-import {JIBS,CURVES,buildPiece} from './course.js';
+import {JIBS,CURVES,KNUCKLES,buildPiece} from './course.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 export const MOST=48, TOP=46, SIDE=30; // pieces in one park, metres kept clear under the start hut, and the furthest a piece can be from the middle
 const DIGITS='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', BASE=62;
@@ -63,7 +63,8 @@ export const PIECES=[
   {id:'F',group:'Rails',name:'Elbow rail',sizes:SIDES(8,12),usual:0,paint:2,make:(s,x,z,c)=>{const [m,k]=sided(z,8,12);return [steel(s,x,c,[['down',m]],{curve:CURVES.elbow(m,k,m>8?25:15)})];}},
   {id:'G',group:'Rails',name:'Rainbow rail',sizes:metres(8,11,14),usual:0,paint:4,make:(s,x,z,c)=>[steel(s,x,c,bow(8+3*z,.7+.2*z))]},
   {id:'H',group:'Rails',name:'Banana rail',sizes:metres(8,11),usual:0,paint:2,make:(s,x,z,c)=>[steel(s,x,c,JIBS.sag(8+3*z,.4+.1*z))]},
-  {id:'I',group:'Rails',name:'Wave rail',sizes:metres(14,21),usual:0,paint:1,make:(s,x,z,c)=>[steel(s,x,c,JIBS.wave(14+7*z,2+z))]}
+  {id:'I',group:'Rails',name:'Wave rail',sizes:metres(14,21),usual:0,paint:1,make:(s,x,z,c)=>[steel(s,x,c,JIBS.wave(14+7*z,2+z))]},
+  {id:'J',group:'Snow',name:'Knuckle',sizes:['S','M','L'],usual:1,make:(s,x,z)=>[{kind:'knuckle',size:'SML'[z],...KNUCKLES['SML'[z]],s,x}]}
 ];
 export const GROUPS=[...new Set(PIECES.map(p=>p.group))];
 const BY=Object.fromEntries(PIECES.map(p=>[p.id,p]));
