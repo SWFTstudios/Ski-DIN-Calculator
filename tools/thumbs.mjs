@@ -1,7 +1,7 @@
 /* Draws public/wardrobe.webp from the real 3D rider. Run it after changing a hat, print or skin: node tools/thumbs.mjs (needs Playwright).
-   Give it a file name to also save the pictures at double size. With --kiosk it draws the KIOSK rack instead, public/kioskrack.webp. */
+   Give it a file name to also save the pictures at double size. With --kiosk it draws the KIOSK rack instead, public/kioskrack.webp, and with --lodge the lodge shop, public/lodge.webp. */
 import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
-const require = createRequire(import.meta.url), { chromium } = require('playwright'), W = require('../public/wardrobe.js'), KIOSK = process.argv[2] === '--kiosk' && require('../public/kiosk.js'), FILE = KIOSK ? 'kioskrack.webp' : 'wardrobe.webp', root = path.join(import.meta.dirname, '../public'), SIZE = 192;
+const require = createRequire(import.meta.url), { chromium } = require('playwright'), W = require('../public/wardrobe.js'), KIOSK = process.argv[2] === '--kiosk' && require('../public/kiosk.js'), LODGE = process.argv[2] === '--lodge' && require('../public/lodge.js'), FILE = KIOSK ? 'kioskrack.webp' : LODGE ? 'lodge.webp' : 'wardrobe.webp', root = path.join(import.meta.dirname, '../public'), SIZE = 192;
 const base = { ...W.kit('night'), legs: 'plain', jacket: '#7d8f9c', pants: '#8b8673', helmet: '#c8432b', second: '#e9e6dc', skin: '#c98d62', cm: 178, kg: 74 };
 const HEAD = { head: 1, dy: .02, d: .98, up: .1, a: .55 };
 const shot = id => { const [t, k] = id.split('-');
@@ -20,7 +20,9 @@ const shot = id => { const [t, k] = id.split('-');
 // KIOSK pieces are shown from the side their big print is on.
 const kioskShot = ([id, o]) => { const top = o.slot === 'top', look = W.dress({ ...base, hat: 'beanie', helmet: '#2a2e2c', [{ top: 'ktop', hat: 'khat', neck: 'kneck' }[o.slot]]: id + '.0' });
   return { o: look, ...(top ? { ty: 1.17, d: 2.1, up: .1, a: o.back ? 3.3 : .25 } : o.type === 'cap' ? { ...HEAD, dy: .05, d: 1.12, a: 2.7 } : o.slot === 'hat' ? { ...HEAD, dy: .05, d: .95, a: .2 } : { ty: 1.23, d: 1.5, up: .05, a: .3 }) }; };
-const SHOTS = KIOSK ? Object.entries(KIOSK.items).map(kioskShot) : W.PICTURES.map(shot);
+const lodgeShot = o => { const at = { top: { ty: 1.17, d: 2.45, up: .1, a: .4 }, eyes: { ...HEAD, a: .4 }, hat: { ...HEAD, dy: .05, d: 1.12 }, deck: { ty: .05, tz: .62, d: 1.35, up: 1.75, a: .45 } }[o.slot];
+  return { o: { ...base, ...(o.slot === 'eyes' ? { hat: 'beanie', helmet: '#2a2e2c', face: 'bare' } : {}), ...o.wear }, ...at }; };
+const SHOTS = LODGE ? Object.values(LODGE.items).map(lodgeShot) : KIOSK ? Object.entries(KIOSK.items).map(kioskShot) : W.PICTURES.map(shot);
 const page = `<body style="margin:0"><canvas id=c></canvas><script type=module>
 import * as THREE from '/vendor/three-0.170.0.module.min.js';import{makeRider}from'/rider.js';import{fetchCloth}from'/tailor.js';import{fetchFabrics}from'/stuff.js';import{fetchPrints}from'/kioskprint.js';await fetchCloth();await fetchFabrics();await fetchPrints();
 const S=${SIZE},X=2,shots=${JSON.stringify(SHOTS)},rows=Math.ceil(shots.length/8),gl=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});gl.setSize(S*X,S*X);gl.shadowMap.enabled=true;
@@ -38,4 +40,4 @@ await new Promise(r => server.once('listening', r));
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage(); p.on('pageerror', e => console.error(e.message));
 await p.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'commit' }); await p.waitForFunction(() => window.done, null, { timeout: 60000 });
 const [small, big] = await p.evaluate(() => window.done), save = (f, u) => fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64'));
-const large = process.argv[KIOSK ? 3 : 2]; save(path.join(root, FILE), small); if (large) save(large, big); console.log(SHOTS.length, 'pictures,', fs.statSync(path.join(root, FILE)).size, 'bytes'); await b.close(); server.close();
+const large = process.argv[KIOSK || LODGE ? 3 : 2]; save(path.join(root, FILE), small); if (large) save(large, big); console.log(SHOTS.length, 'pictures,', fs.statSync(path.join(root, FILE)).size, 'bytes'); await b.close(); server.close();

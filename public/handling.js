@@ -6,7 +6,7 @@ const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 
 /* Some numbers are names: which move it is, or which grip. Nothing lies between two of them, so while the name changes these are never blended (net.js, replay.js). */
-export const NAMED={idle:'idle',idleT:'idle',gripA:'gripB',gripB:'gripB',gripT:'gripB',...Object.fromEntries(['act','actT','actS','actX','actY','actHand','actH','actEnd','actW'].map(k=>[k,'act']))};
+export const NAMED={hang:'hang',item:'item',gest:'gest',gestT:'gest',idle:'idle',idleT:'idle',gripA:'gripB',gripB:'gripB',gripT:'gripB',...Object.fromEntries(['act','actT','actS','actX','actY','actHand','actH','actEnd','actW'].map(k=>[k,'act']))};
 
 /* ---------- carrying ---------- */
 /* Ways to hold your gear. A grip is a number: twice the way, plus 1 when it is on your left. `sh` and `at` say where the bindings are, from the
@@ -17,27 +17,27 @@ export const GRIPS={
   ski:[
     {name:'on your # shoulder',sh:1.2,at:[0,.08,0],turn:[.3,-.07,0],slide:-.13,own:[.012,-.064,.33],roll:1,with:.45},
     {name:'low in your # hand',sh:1,at:[.075,-.335,.02],turn:[-.07,.03,0],slide:0,own:[.004,.045,.02],roll:1,with:.12},
-    {name:'upright against your chest, # side',sh:.75,at:[0,-.2,.145],turn:[-1.4,0,0],slide:0,own:[-.02,-.05,-.09],other:null,roll:1,with:.55},
-    {name:'stood on the snow',sh:1,at:[.075,0,.1],turn:[-1.5,0,0],ground:true,own:[0,.02,.6],roll:1,with:0}],
+    {name:'upright against your chest, # side',sh:.95,at:[0,-.17,.215],turn:[-1.62,0,0],slide:0,own:[.035,.035,-.05],other:null,roll:1,with:.55},
+    {name:'stood on the snow',sh:1,at:[.075,0,.1],turn:[-1.5,0,0],ground:true,own:[0,.05,.6],roll:1,with:0}],
   board:[
-    {name:'under your # arm',sh:1,at:[.07,-.2,.02],turn:[-.3,0,0],slide:0,own:[.03,-.085,.01],roll:1,with:.45},
+    {name:'under your # arm',sh:1,at:[.025,-.2,.02],turn:[-.3,0,0],slide:0,own:[.045,-.085,.01],roll:1,with:.45},
     {name:'low in your # hand',sh:1,at:[.085,-.385,.02],turn:[-.1,.03,0],slide:0,own:[.006,.075,.02],roll:1,with:.12},
     {name:'behind your back',sh:0,at:[0,-.33,-.125],turn:[0,pi/2,0],slide:0,own:[0,-.05,.13],other:[0,-.05,-.13],roll:1,with:.5,round:1},
-    {name:'stood on the snow',sh:1,at:[.1,0,.11],turn:[-1.5,0,0],ground:true,own:[0,.02,.6],roll:0,with:0}]};
+    {name:'stood on the snow',sh:1,at:[.1,0,.11],turn:[-1.5,0,0],ground:true,own:[0,.05,.6],roll:0,with:0}]};
 export const wayOf=g=>g>>1, sideOf=g=>g&1?1:-1; // + is your left
 export const gripName=p=>GRIPS[p.board?'board':'ski'][wayOf(p.grip||0)].name.replace('#',sideOf(p.grip||0)>0?'left':'right');
-export const SHIFT=.95; // s: from one hold to the next
+export const SHIFT=1.15; // s: from one hold to the next
 // Next way of holding it: each on the right, then on the left.
 export function nextGrip(p){p.grip=((p.grip||0)+(wayOf(p.grip||0)===2&&p.board?2:1))%6;p.settledAt=0;return gripName(p);}
 /* Where you put it down. Skis are stuck in the snow in front of you on their tails, a board is laid on its bindings so it can't slide off, and either
    leans on a wall when there is one in reach. `up` is stood up, `over` is bindings down, `lean` is how far the top tips ahead. */
-export const INFRONT=.42; // m from you to something stood up
+export const BESIDE=.44, INFRONT=.42; // m from you to something lying down on the side you carry it, and to something stood up
 export function restingPlace(p,course,face){
   const way=face+(p.base||0), c=Math.cos(way), n=Math.sin(way);let near=null, best=1.05;
   for(const w of [...(course?.village?.walls||p.walls||[]).filter(w=>w.solid),...ledges(course,p)]){
     if(Math.abs(w.s-p.s)+Math.abs(w.x-p.x)>40)continue;const q=boxed(w,p.s,p.x), a=q.s-p.s, b=q.x-p.x;if(q.d>=best||q.d<.05||(a*c+b*n)/q.d<.5)continue;best=q.d;near={q,way:Math.atan2(b,a)};}
   if(near){const {q,way:w}=near, off=Math.min(.36,q.d*.8);return {s:q.s-Math.cos(w)*off,x:q.x-Math.sin(w)*off,turn:w-(p.base||0),up:1,over:0,lean:.2,wall:1};}
-  return p.board?{s:p.s,x:p.x,turn:face,up:0,over:1,lean:0,wall:0}:{s:p.s+c*INFRONT,x:p.x+n*INFRONT,turn:face,up:1,over:0,lean:.07,wall:0};
+  const b=BESIDE*sideOf(p.grip||0);return p.board?{s:p.s-b*n,x:p.x+b*c,turn:face,up:0,over:1,lean:0,wall:0}:{s:p.s+c*INFRONT,x:p.x+n*INFRONT,turn:face,up:1,over:0,lean:.07,wall:0};
 }
 const ledges=(course,p)=>course?steel(course,p.s,p.x).filter(f=>broad(f)&&course.railY(f,f.s+(f.on+f.off)/2)-p.y>.8).map(f=>{const c=f.c??1, n=f.n||0, m=(f.on+f.off)/2;return {s:f.s+m*c,x:f.x+m*n,way:Math.atan2(n,c),d:f.off-f.on,w:f.w,solid:true};}):[];
 // Which hand is free: + left, - right, 0 none.
@@ -45,7 +45,8 @@ export const freeHand=p=>!p.haul?2:p.board&&wayOf(p.gripB)===2?0:-sideOf(p.gripB
 function carrying(p,dt){
   if(!p.haul){p.gripA=p.gripB=p.grip||0;p.gripT=1;p.waits=0;return;}
   p.waits=p.v<.15&&!p.fix&&!p.act?p.waits+dt:0; // waiting, nobody holds it all up: it stands on its tails beside you
-  const want=p.waits>3.2&&!(p.puff>.4)?REST*2+((p.grip||0)&1):p.grip||0;
+  const full=!!p.boom||(p.item||0)>0||(p.gestT||0)>0; // a boombox, a cup or a wave in the other hand: no passing across, and nothing held behind your back with both
+  const want=full?freeHand(p)?p.gripB:p.gripB&1:p.waits>3.2&&!(p.puff>.4)?REST*2+((p.grip||0)&1):p.grip||0;
   if(p.gripT>=1&&want!==p.gripB){p.gripA=p.gripB;p.gripB=want;p.gripT=0;}
   if(p.gripT<1)p.gripT=Math.min(1,p.gripT+dt/(p.v>1.2&&wayOf(p.gripA)===REST?.6:SHIFT));
 }

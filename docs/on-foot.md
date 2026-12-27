@@ -25,7 +25,7 @@ How a rider walks, runs, takes stairs, vaults, climbs, jumps and lands, with or 
 | Sprint for a while, then stop | Hands on knees until the breath is back |
 | Press Jump while moving | Goes over what is in front, or takes a running leap |
 
-Nothing here turns the player or the camera sideways. A vault only starts if you were already heading over the rail, and you come down on the same heading. In first person the eyes dip towards the rail or edge and come back up.
+Nothing here turns the player or the camera sideways, except that picking up gear lying down steps you beside it first. A vault only starts if you were already heading over the rail, and you come down on the same heading. In first person the eyes dip towards the rail or edge and come back up.
 
 With skis or a board in one hand only the other one is free, so that one takes the rail, and everything takes about a fifth longer.
 
@@ -45,4 +45,6 @@ Chosen: how high you can vault and climb, how long a climb takes, how a real boo
 - What shows is kept as plain numbers (`act`, `actT`, `fly`, `soak`, `stepping`, `haste`, ...) that replays, friends and ghosts also get. `net.js` lists them.
 - `GRIPS` in `handling.js` has the ways to carry, `IDLES` the small things done while waiting. Names (`NAMED`: which act, idle or grip) are never blended between two values.
 - `test/handling.test.mjs` plays every carrying and standing clip of the motion library and fails if a joint jumps.
+- Nothing may pass through you: `clearOfBody` and `clearOfGear` in `rider.js` push arms off your trunk, legs and carried gear. `tools/solid/measure.mjs` measures what is left in any clip. Gripping forearms still sink up to 6 cm into carried skis or board.
+- A cup, a wave or a dance at the base (`lounge.js`) uses the hand that `freeHand` says is free.
 - Run `test/onfoot.test.mjs` afterwards. It fails if a boot slides or goes through a rail, if a knee snaps, or if someone does not end up where they were heading.

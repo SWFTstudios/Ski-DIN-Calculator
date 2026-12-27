@@ -93,7 +93,7 @@ export function makePlayer(tr){
     for(const k in fixed)set(k,fixed[k]);
     for(let c=0;c<w;c++){
       const k=cols[c], a=data[i*w+c], place=k==='s'||k==='x'||k==='y';
-      set(k,!u||teleport||snap&&!place||other?.has(NAMED[k])||k.startsWith('pin')&&jump(i,c,.3)?a:a+(data[(i+1)*w+c]-a)*u);
+      set(k,!u||teleport||k==='gestT'&&data[(i+1)*w+c]<a||snap&&!place||other?.has(NAMED[k])||k.startsWith('pin')&&jump(i,c,.3)?a:a+(data[(i+1)*w+c]-a)*u);
     }
     p.rail=null;
     for(const k in state)p[k]=typeof state[k]==='object'?structuredClone(state[k]):state[k]; // copies, because the ride may write in them

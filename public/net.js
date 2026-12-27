@@ -8,7 +8,8 @@ import {POINTS,read,write,squeeze,unsqueeze} from './ragdoll.js';
 const NUMS=['s','x','y','v','turn','rate','yaw','pitch','axis','heading','spin','left','lie','grade','flex','reach','arm','edge','brake','down','downSide',
   'press','pivotRate','gas','phase','stride','sway','tip','tipV','ripple','neck','settleYaw','points','time',
   'edgeBias','absorb','fold','prepare','balanceArm','slash','plow','sink','airTime','touchAge','touchForce','bone','wall','sitBack','base',
-  'tumble','hurt','fallSide','rise','seat','prone','hop','wade','guard','guardSide','glance','soft','giveF','giveS','giveT','giveA','pinL','pinR','lost','pedal','shoulders','steeled','drop','stand','planted','swung','turnK','turnDir','footfall','unweigh','coil','rock','slim','stood','set','unwound','brace','arc','act','actT','actS','actX','actY','actHand','actH','actEnd','actW','fly','soak','stepping','haste','chop','chopT','chopUp','squeeze','tightSide','plunge','bank','puff','duck','past','palm','palmX','palmY','palmZ','pocket','idle','idleT','gripA','gripB','gripT'];
+  'tumble','hurt','fallSide','rise','seat','prone','hop','wade','guard','guardSide','glance','soft','giveF','giveS','giveT','giveA','pinL','pinR','lost','pedal','shoulders','steeled','drop','stand','planted','swung','turnK','turnDir','footfall','unweigh','coil','rock','slim','stood','set','unwound','brace','arc','act','actT','actS','actX','actY','actHand','actH','actEnd','actW','fly','soak','stepping','haste','chop','chopT','chopUp','squeeze','tightSide','plunge','bank','puff','duck','past','palm','palmX','palmY','palmZ','pocket','idle','idleT','gripA','gripB','gripT',
+  'hang','hangK','hangH','hangA','hangT','item','itemK','itemIn','sip','gest','gestT'];
 const FLAGS=['foot','loose','run','done','slip','held','going'];
 const STEEL=7;                               // which ski the rail is under: two more bits after the flags
 const HEAD=3, HOLDS=4;                       // clock, bits, rail
@@ -49,6 +50,7 @@ export function blend(p,a,b,u,course){
   const near=u<.5?a:b;
   const other=k=>NAMED[k]&&a[AT[NAMED[k]]]!==b[AT[NAMED[k]]]; // which move over a rail it is, is a name: nothing lies between two of them
   NUMS.forEach((k,i)=>{const c=HEAD+i, place=c<HEAD+3;p[k]=snap&&!place||other(k)?near[c]:a[c]+(b[c]-a[c])*u;});
+  if(b[AT.gestT]<a[AT.gestT])p.gestT=near[AT.gestT]; // a second greeting starts again
   FLAGS.forEach((k,i)=>{p[k]=!!(near[1]&1<<i);});
   p.railSupport=near[1]>>STEEL&3;p.lost=near[AT.lost]&255;p.haul=!!(near[1]&HAUL);p.surface=surface(near)?'snow':'air';p.windup=near[1]&WINDUP?{}:null;
   const f=course.features[near[2]];p.rail=f?.kind==='rail'?f:null;if(p.rail)p.surface='rail';

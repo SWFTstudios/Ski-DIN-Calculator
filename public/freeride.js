@@ -5,8 +5,9 @@
 import './selfie.js';
 import './cell.js';
 import { moveBody, applyBody } from './motion.js';
+import { lounging } from './lounge.js';
 import { onFoot, busy, ground, city, slowed, strides } from './onfoot.js';
-import { handle, gripName, nextGrip, freeHand, restingPlace, INFRONT } from './handling.js';
+import { handle, gripName, nextGrip, freeHand, sideOf, restingPlace, BESIDE, INFRONT } from './handling.js';
 import { MOVES, blend, fall, tumbling, placed, posture, notice, bodyOf, hopping } from './moves.js';
 import { PIECES, NAMES, SKIS, guessDin, strain, letGo, throwSki, tickThrows, gather, within, count } from './yard.js';
 import { recoil, GIVE, THICK } from './ragdoll.js';
@@ -1063,7 +1064,11 @@ function fixing(p,dt){
     const k=1-Math.exp(-9*dt);if(p.kit.up){ // you face them, and they turn with you as you twist them in or out of the snow
       const a=p.kit.s-p.s, b=p.kit.x-p.x, far=Math.hypot(a,b)||1, way=far>.1?Math.atan2(b,a):p.turn+p.base;p.turn+=wrap(way-p.base-p.turn,2*pi)*k;if(!p.kit.wall)p.kit.turn+=wrap(p.turn-p.kit.turn,2*pi)*k;
       p.s+=(p.kit.s-Math.cos(way)*INFRONT-p.s)*k;p.x+=(p.kit.x-Math.sin(way)*INFRONT-p.x)*k;p.yaw=p.turn;
-    }else{p.s+=(p.kit.s-p.s)*k;p.x+=(p.kit.x-p.x)*k;} // step up to them, and turn the way they point
+    }else if(f.what==='bindings'){p.s+=(p.kit.s-p.s)*k;p.x+=(p.kit.x-p.x)*k;} // step up to them, and turn the way they point
+    else{ // lying down: you stand beside them, on the side that leaves them by the hand you carry them with
+      const lies=p.kit.heading+p.kit.turn, way=lies+(Math.abs(wrap(lies-p.turn,2*pi))>pi/2?pi:0), b=BESIDE*sideOf(p.grip||0), a=way+(p.base||0), ds=p.kit.s+b*Math.sin(a)-p.s, dx=p.kit.x-b*Math.cos(a)-p.x, far=Math.hypot(ds,dx), go=Math.min(far,1.3*dt,far*9*dt);
+      p.turn+=wrap(way-p.turn,2*pi)*k;p.yaw=p.turn;if(far>.002){p.s+=ds/far*go;p.x+=dx/far*go;p.stride+=go*4;}
+    }
     if(f.what==='bindings')p.turn+=wrap(p.kit.heading+p.kit.turn-p.turn,2*pi)*k;
   }
   if(f.t<f.time)return;
@@ -1511,7 +1516,7 @@ const ROLL=10; // how quickly a body rolls from edge to edge, rad/s
 export function animateRide(p,r,course){
   r.afoot=p.foot;let put=bodyOf(p);
   if(p.foot&&!p.tumble&&course?.height){ // on your feet, onfoot.js has the whole body. Bent over your boots or wading, the old way shows through.
-    const mine=onFoot(p,course,r.H,hopping(p)), w=(1-p.wade)*(1-(p.fix?ease_(Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi)*1.6)*bendOf(p):0));put=put?{...blend(mine,put,put.w),w:1-(1-w)*(1-put.w),limp:put.limp}:w>.001?{...mine,w}:null;
+    const own=onFoot(p,course,r.H,hopping(p)), mine=p.hangK||p.item||p.gestT?lounging(p,own):own, w=(1-p.wade)*(1-(p.fix?ease_(Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi)*1.6)*bendOf(p):0));put=put?{...blend(mine,put,put.w),w:1-(1-w)*(1-put.w),limp:put.limp}:w>.001?{...mine,w}:null;
   }const held=p.doll&&put?.limp?limp(r,p.doll,put,put.limp):null;
   ride_(p,r,course,held?held.put:put);
   const at=[(course?course.centre(p.s):0)+p.x,p.y,p.s];held?.settle(at);r.strip?.((p.lost||0)|(p.foot&&!p.haul&&!p.tumble?12:0)); // on foot the poles stay with the skis until you pick those up
@@ -1536,7 +1541,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     const cy=Math.cos(p.yaw+(p.base||0)), sy=Math.sin(p.yaw+(p.base||0)), apart=.13*r.H/1.75, hill=(z,x)=>course?.height?clamp(course.height(p.s+z*cy-x*sy,p.x+z*sy+x*cy)-p.y,-.5,.5):0;
     const along=clamp((hill(.2,0)-hill(-.2,0))/.4,-.7,.7), across=clamp((hill(0,.2)-hill(0,-.2))/.4,-.7,.7), ground=air_?0:1;
     const footZ=legs.map((l,i)=>l.z*reach+(i?-1:1)*stance*.4);
-    const foot={foot:true,stowed:!!(p.act||p.prone||p.crawling),crouch:p.flex+b+.1*Math.abs(step)+.14*march+.62*dip,arms:.1+b+.12*run*go+.42*march+.5*clamp(air_*4,0,1),wide:.45+.5*wade,haul:p.haul?p.fix?ease_(Math.abs(2*p.fix.t/p.fix.time-1)):1:null,carry:p.haul?p:null,pocket:p.pocket&&freeHand(p)===2?ease_(p.pocket):0,skate:.32,footZ,pitch:roll.map((a,i)=>a-ground*Math.atan(along)*(1-.6*legs[i].up*go)),cant:Math.atan(across)*ground,march:go,
+    const foot={foot:true,stowed:!!(p.act||p.prone||p.crawling||p.haul&&(p.item||p.gestT>0)),crouch:p.flex+b+.1*Math.abs(step)+.14*march+.62*dip,arms:.1+b+.12*run*go+.42*march+.5*clamp(air_*4,0,1),wide:.45+.5*wade,haul:p.haul?p.fix?ease_(Math.abs(2*p.fix.t/p.fix.time-1)):1:null,carry:p.haul?p:null,pocket:p.pocket&&freeHand(p)===2?ease_(p.pocket):0,skate:.32,footZ,pitch:roll.map((a,i)=>a-ground*Math.atan(along)*(1-.6*legs[i].up*go)),cant:Math.atan(across)*ground,march:go,
       // Wading, each knee comes up high enough to lift the boot out of the snow before it goes forward.
       lift:legs.map((l,i)=>go*(l.up*(.09+.13*run+.33*wade)+(1-l.in_)*(1-l.up)*deep*.8)+4*go*(1-go)*.03+Math.abs(Math.sin(roll[i]))*.14+ground*hill(footZ[i],i?-apart:apart)),lean:.08*go+.17*run*go+.3*over+.16*march+.1*dip,twist:(-step*(.2+.12*march)+idle*.12*Math.sin(p.sway*.4))*(p.haul?.35:1),tilt:up*(.07+.05*march)+idle*.05*Math.sin(p.sway*.45),
       sway:-up*(.09+.05*march),hipX:-up*(.02+.02*march)+idle*.022*Math.sin(p.sway*.45),look:step*.12+idle*.35*Math.sin(p.sway*.31)+p.glance*(1-idle*.5),reach:over,float:0,swing:air_>0?.5:-.6*dip*(air_?0:1),stick:p.pole?p:null,put,up:air_};
