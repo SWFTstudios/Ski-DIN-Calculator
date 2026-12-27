@@ -1,5 +1,6 @@
 // Accounts: emailed sign-in, saved profiles and the public profile page. Only hashes of tokens and codes are stored.
 import { clips, isRaw, publicClips, removeAll, serve } from './clips.js';
+import { hook, isPro, pay, selling } from './pay.js';
 import { strangers } from './room.js';
 import { SEEN, appeal, blocks, claimOwner, moderate, queue, report } from './safety.js';
 const MIN = 60e3, DAY = 864e5, LINK_LIFE = 15 * MIN, MAX_BODY = 60000, COOKIE = '__Host-laps';
@@ -16,7 +17,7 @@ const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
 const RESERVED = new Set(['admin', 'administrator', 'support', 'help', 'laps', 'steez', 'official', 'staff', 'moderator', 'security', 'root', 'me', 'api']);
 
 const parse = d => { try { return d ? JSON.parse(d) : null; } catch { return null; } };
-const mine = u => ({ id: u.id, email: u.email, handle: u.handle, public: !!u.public, held: !!u.held, owner: u.role === 'owner', rev: u.rev, data: parse(u.data) });
+const mine = (u, pro) => ({ id: u.id, pro, email: u.email, handle: u.handle, public: !!u.public, held: !!u.held, owner: u.role === 'owner', rev: u.rev, data: parse(u.data) });
 
 // The colours and clothes of a rider someone else sent, with everything else dropped.
 export function publicLook(p) {
@@ -83,7 +84,7 @@ async function verify(env, body, now) {
   await db.prepare('INSERT INTO users (id, email, created) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING').bind(random(12), row.email, now).run();
   const user = await db.prepare('SELECT * FROM users WHERE email = ?').bind(row.email).first(), s = random(32);
   await db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').bind(await sha(s), user.id, now + SESSION_LIFE).run();
-  return json({ user: mine(user) }, 200, cookie(s, SESSION_LIFE / 1000));
+  return json({ user: mine(user, await isPro(env, user.id)) }, 200, cookie(s, SESSION_LIFE / 1000));
 }
 
 // Who is signed in, or nothing.
@@ -93,6 +94,7 @@ export const viewer = async (req, env, now) => { const hash = await session(req)
 
 export async function api(req, env) {
   const url = new URL(req.url), path = url.pathname.slice(5), now = Date.now(), db = env.DB, get = req.method === 'GET';
+  if (path === 'pay/hook' && req.method === 'POST') return hook(req, env, now); // Stripe signs these itself
   const hash = await session(req), user = hash && await signedIn(env, hash, now);
   if (get && path.startsWith('u/')) { // unknown and private look the same
     const u = await db.prepare(`SELECT id, handle, data FROM users WHERE handle = ?1 AND public = 1 AND held = 0 AND ${SEEN('?2', 'users.id')}`).bind(path.slice(2).toLowerCase(), user?.id || '').first();
@@ -114,7 +116,8 @@ export async function api(req, env) {
     if (path === 'login') return login(env, url, body, now); if (path === 'verify') return verify(env, body, now);
     const l = await db.prepare('SELECT email FROM logins WHERE token_hash = ? AND expires > ?').bind(await sha(String(body.token)), now).first(); return l ? json(l) : fail('expired', 401);
   }
-  if (get && path === 'me') return json({ user: user ? mine(user) : null, ...strangers(env) ? { shared: true } : {} }); // shared: the shared mountain is open (lobby.js)
+  if (path.startsWith('pay/')) return (await env.LIMIT.limit({ key: `pay:${req.headers.get('cf-connecting-ip')}` })).success ? pay(req, env, path, user, body, now, url.origin) : fail('slow', 429);
+  if (get && path === 'me') return json({ user: user ? mine(user, await isPro(env, user.id)) : null, pay: selling(env), ...strangers(env) ? { shared: true } : {} }); // shared: the shared mountain is open (lobby.js)
   if (get && path.startsWith('clip/')) return serve(req, env, path, user);
   if (!user) return fail('signed_out', 401);
   if (path === 'clips' || path === 'projects' || path.startsWith('clips/')) return clips(req, env, path, user, body, now);
