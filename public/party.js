@@ -12,10 +12,10 @@ function makeParty(o){
   function look(q){const n=KITS.length+ +!!q.own, at=wrap(q.pick,n)-+!!q.own;return at<0?null:KITS[at];}
   function card(q){
     const kit=look(q), base=q.own||{goofy:false,poles:false};
-    return {name:q.name,sport:q.sport,goofy:base.goofy,poles:base.poles,look:kit?{...o.colours(kit),kit}:base.look};
+    return {name:q.name,sport:q.sport,goofy:base.goofy,poles:base.poles,look:kit?{...o.colours(kit),kit,...(base.look?.wear?.body?{wear:{body:base.look.wear.body}}:{})}:base.look};
   }
   // The same object until something changes, so a rider is only built again when they look different.
-  function options(q){const c=card(q), id=JSON.stringify(c);if(q.made!==id){q.made=id;q.opt=q.mine&&!look(q)?{...o.rider(),sport:q.sport}:{...o.dress(c),assist:q.mine?o.rider().assist:undefined};}return q.opt;}
+  function options(q){const c=card(q), id=JSON.stringify(c);if(q.made!==id){q.made=id;q.opt=q.mine&&!look(q)?{...o.rider(),sport:q.sport,quick:true}:{...o.dress(c),assist:q.mine?o.rider().assist:undefined,quick:true};}return q.opt;}
   const label=q=>q.kind==='keys'?'Keyboard':q.kind==='phone'?'Phone':o.padInfo(q.pad)?.who.name||'Controller';
   function add(kind,more={}){
     if(seats.length>=MOST)return null;
@@ -25,9 +25,10 @@ function makeParty(o){
     if(!own)q.pick=KITS.indexOf(FIRST[seats.length]);
     if(mine&&VIEWS[o.camera()])q.view=o.camera();
     q.act={};for(const k of ['drive','load','release','look','turn','centre','cancel'])q.act[k]=(...a)=>{const i=seats.indexOf(q);if(i>=0)W().split.hands(i)[k](...a);};
-    if(kind!=='phone'){q.keys=makeKeys(q.act);if(kind==='pad')q.play=makePadPlay(q.keys);}
+    if(kind!=='phone'){q.keys=makeKeys(q.act);q.keys.feel(o.keyFeel?.());if(kind==='pad')q.play=makePadPlay(q.keys);}
     else{q.link.seat=q;q.link.thumbs=LINK.hands(q.act);q.link.turns=LINK.swipes(q.act.turn);}
     q.mate={key:q.key,me:()=>({...card(q),run:W().currentRun()}),stats:()=>W().split.stats(seats.indexOf(q)),tell:away=>W().tellSeat(seats.indexOf(q),away)};
+    q.sense=RUMBLE.makeFeel();if(kind==='pad')q.shake=RUMBLE.makeShake();
     seats.push(q);return q;
   }
   function remove(q){if(seats.length<2)return;if(q.link)q.link.seat=null;seats=seats.filter(s=>s!==q);lobby();}
@@ -122,7 +123,11 @@ function makeParty(o){
     if(play)q.keys.press(play);else shortcut(q,a);return true;
   }
   const frame=()=>poll();
-  function input(i,dt,p){const q=seats[i];if(!q)return;if(q.kind==='phone'){q.link.turns.step(dt);q.link.thumbs.step(dt);}else q.keys.step(dt,p);}
+  function input(i,dt,p){
+    const q=seats[i];if(!q)return;
+    if(state==='ride'&&!counting&&q.kind!=='keys'){const f=q.sense.step(p,dt), t=performance.now();if(q.kind==='pad')q.shake.play(q.pad,f,o.rumble(),t);else if(!q.link.away)q.link.feel.step(f,o.rumble(),t);}
+    if(q.kind==='phone'){q.link.turns.step(dt);q.link.thumbs.step(dt);}else q.keys.step(dt,p);
+  }
 
   /* ---------- phones ---------- */
   async function dial(){
@@ -184,9 +189,9 @@ function makeParty(o){
   const lookName=q=>{const k=look(q);return k?o.kits[k].name:'Your own look';};
   const put=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
   function layout(){
-    const root=$('panes'), now=seats.map(q=>[q.key,q.name,q.sport,q.pick,q.lost]).join();if(sign===now)return;sign=now;
+    const root=$('panes'), now=seats.map(q=>[q.key,q.name,q.sport,q.pick,q.lost]).join()+SPEED.unit;if(sign===now)return;sign=now;
     root.innerHTML=seats.map((q,i)=>`<section class="pane" style="--c:${COLOURS[i]}" aria-label="${esc(q.name)}">
-      <div class="who"><b>${esc(q.name)}</b><span data-x="points">0</span></div><div class="pace"><span data-x="speed">0</span> km/h</div>
+      <div class="who"><b>${esc(q.name)}</b><span data-x="points">0</span></div><div class="pace"><span data-x="speed">0</span> ${SPEED.name}</div>
       <p class="does" data-x="does"></p><p class="called" data-x="called"></p><div class="tip" data-x="beam" hidden><i></i></div><div class="tags" aria-hidden="true"></div>
       <div class="dresser"><small>${esc(label(q))}</small><div><button data-seat="${i}" data-by="-1" aria-label="${esc(q.name)}: outfit before this one">‹</button><strong>${esc(lookName(q))}</strong><button data-seat="${i}" data-by="1" aria-label="${esc(q.name)}: next outfit">›</button></div>
       <div><button data-seat="${i}" data-sport>${q.sport==='board'?'Snowboard':'Skis'}</button>${seats.length>1?`<button data-seat="${i}" data-out>Remove</button>`:''}</div></div></section>`).join('');
@@ -205,7 +210,7 @@ function makeParty(o){
     list.forEach(({p,names},i)=>{
       const el=root.children[i], a=rects[i], q=seats[i], x=el.parts||=Object.fromEntries([...el.querySelectorAll('[data-x]')].map(e=>[e.dataset.x,e]));if(!q)return;
       const at=[a.x,a.y,a.w,a.h].join();if(el.at!==at){el.at=at;Object.assign(el.style,{left:a.x*100+'%',top:a.y*100+'%',width:a.w*100+'%',height:a.h*100+'%'});}
-      put(x.points,String(p.points));put(x.speed,String(Math.round(p.v*3.6)));put(x.does,does(p,q));put(x.called,p.ttl>0?p.msg:'');
+      put(x.points,String(p.points));put(x.speed,String(Math.round(SPEED.of(p.v))));put(x.does,does(p,q));put(x.called,p.ttl>0?p.msg:'');
       const rail=!!p.rail;if(x.beam.hidden===rail)x.beam.hidden=!rail;if(rail){x.beam.style.setProperty('--tip',(-p.tip*50).toFixed(1)+'%');x.beam.dataset.state=Math.abs(p.tip)<.3?'good':Math.abs(p.tip)<.65?'ok':'bad';}
       const tags=el.lastElementChild.previousElementSibling;
       while(tags.children.length<names.length)tags.append(document.createElement('span'));

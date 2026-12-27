@@ -1,6 +1,7 @@
-import os
+import os, json
+HERE=os.path.dirname(os.path.abspath(__file__))
 OUT=os.path.abspath('out') # Blender needs a full path
-import garment as G, numpy as np, ctypes, bpy, bmesh, sys, time, pickle
+import fit, garment as G, numpy as np, ctypes, bpy, bmesh, sys, time, pickle
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import eigsh
 M=G.M; lib=ctypes.CDLL('./sim.so')
@@ -16,11 +17,13 @@ def quad(f,n,cut):
   best=np.bincount(lab[[f[0] for f in q]]).argmax(); q=[f for f in q if lab[f[0]]==best]; used=np.unique([i for f in q for i in f]); mp=-np.ones(len(v),int); mp[used]=range(len(used)); q=np.array([[mp[i] for i in (f if len(f)==4 else (*f,f[2]))] for f in q]); v=v[used]
   if (G.normals(v,[tuple(a) for a in q])*(v-np.array([0,.05,0]))).sum()<0: q=q[:,::-1]
   return v,q
-def smooth_edge(v,q,it=6):
-    """the cut edges come out jagged: run a little smoothing along the open edges"""
-    e=np.sort(np.concatenate([q[:,[0,1]],q[:,[1,2]],q[:,[2,3]],q[:,[3,0]]]),1); e=e[e[:,0]!=e[:,1]]; u,c=np.unique(e,axis=0,return_counts=True); b=u[c==1]; v=v.copy()
-    for _ in range(it):
-        s=np.zeros_like(v); k=np.zeros(len(v)); [np.add.at(s,b[:,i],v[b[:,1-i]]) for i in (0,1)]; [np.add.at(k,b[:,i],1) for i in (0,1)]; m=k>1; v[m]=.4*v[m]+.6*s[m]/k[m][:,None]
+def smooth_edge(v,q,it=30):
+    """the cut edges come out jagged: round them off along the open edge without letting them shrink, and let the row behind follow"""
+    e=np.sort(np.concatenate([q[:,[0,1]],q[:,[1,2]],q[:,[2,3]],q[:,[3,0]]]),1); e=e[e[:,0]!=e[:,1]]; u,c=np.unique(e,axis=0,return_counts=True); b=u[c==1]; v=v.copy(); n=len(v)
+    A=coo_matrix((np.ones(len(b)*2),(np.r_[b[:,0],b[:,1]],np.r_[b[:,1],b[:,0]])),shape=(n,n)).tocsr(); d=np.asarray(A.sum(1)).ravel(); m=d>1; E=coo_matrix((np.ones(len(u)*2),(np.r_[u[:,0],u[:,1]],np.r_[u[:,1],u[:,0]])),shape=(n,n)).tocsr(); D=np.asarray(E.sum(1)).ravel()[:,None]
+    near=(np.asarray(E@(d>0).astype(float)).ravel()>0)&(d==0); near|=(np.asarray(E@near.astype(float)).ravel()>0)&(d==0)
+    for i in range(it): v[m]+=(.6 if i%2==0 else -.615)*((A@v)[m]/d[m][:,None]-v[m])
+    for _ in range(6 if it else 0): v[near]=.5*v[near]+.5*((E@v)/D)[near]
     return v,np.unique(b)
 def finer(v,q,f):
     # every square becomes four; the points it started with stay first, so the game's mesh is a subset of the simulated one
@@ -57,16 +60,16 @@ def cinch(sp,v,edge,nm,P):
     t=G.fore.on(np.abs(mid[:,0]),mid[:,1]); al=np.abs(np.where(mid[:,0]>0,1,-1)*d[:,0]*G.fore.dx+d[:,1]*G.fore.dy)/ln; arm=(np.abs(mid[:,0])>.2); L*=np.where(arm&(t>.84)&(al<.6),P['cuff'],1.)
     if P['hood']: L*=np.where((mid[:,1]>G.TOR+.03),1/(1+np.mean(P['slack'])*.8),1.); on=np.zeros(len(v),bool); on[edge]=True; L[on[e].all(1)&(v[e][:,:,2]>.0).all(1)&(y[e]>.3).all(1)]*=.95
     return e,L,c
-def prims(hood):
+LIMBS=json.load(open(os.path.join(HERE,'limbs.json')))
+def prims(hood,who='body'):
+    """the body as rounded limbs, each on its own bone (tools/body made them, just inside the skin), with the boots and helmet added"""
     b,k,d=[],[],[]
-    def egg(bone,c,r): b.append(G.BN.index(bone)); k.append(0); d.append([*(np.array(c)*M),*(np.array(r)*M),0,0])
-    def con(bone,l,t0,t1,r0,r1,s,oz=0): b.append(G.BN.index(bone)); k.append(1); P=lambda t:np.array([s*(l.x+l.dx*l.l*t),l.y+l.dy*l.l*t,oz])*M; d.append([*P(t0),*P(t1),r0*M,r1*M])
-    egg('pelvis',(0,.02,-.004),(.088,.08,.062)); egg('pelvis',(0,-.025,0),(.088,.06,.064)); egg('belly',(0,.085,0),(.084,.075,.06)); egg('ribs',(0,.15,0),(.092,.075,.066)); egg('chest',(0,.215,0),(.098,.08,.068)); egg('chest',(0,.315,.002),(.04,.05,.042))
+    def egg(bone,c,r): b.append(G.BN.index(bone)); k.append(0); d.append([*(np.array(c)*M),*(np.array(r)*M),0,0,1])
+    for l in LIMBS[who]:
+        i=G.BN.index(l['bone']); at=lambda p:(G.BIND[i]@np.array([*p,1.]))[:3]*M; (rx,rz),(sx,sz)=l['ra'],l['rb']; b.append(i); k.append(1); d.append([*at(l['a']),*at(l['b']),rx*M,sx*M,(rx/rz+sx/sz)/2])
     for s,z in ((1,'L'),(-1,'R')):
-        egg('pelvis',(s*.04,-.03,-.034),(.05,.055,.048)); egg('chest',(s*.078,.262,-.004),(.05,.034,.04))
-        con('thigh'+z,G.thigh,0,.5,.052,.046,s); con('thigh'+z,G.thigh,.5,1,.046,.036,s); con('shin'+z,G.shin,0,.35,.036,.038,s); con('shin'+z,G.shin,.35,.7,.038,.036,s); con('shin'+z,G.shin,.72,1.15,.044,.047,s,.004)
-        con('upper'+z,G.upper,0,.5,.036,.031,s); con('upper'+z,G.upper,.5,1,.031,.026,s); con('fore'+z,G.fore,0,.4,.026,.026,s); con('fore'+z,G.fore,.4,1.1,.026,.02,s)
-        egg('shin'+z,(s*(G.shin.x+G.shin.dx*G.shin.l*1.12),G.shin.y+G.shin.dy*G.shin.l*1.12-.008,.045),(.036,.034,.075))  # the boot
+        ex,ey=G.shin.x+G.shin.dx*G.shin.l,G.shin.y+G.shin.dy*G.shin.l; b.append(G.BN.index('shin'+z)); k.append(1); d.append([s*(G.shin.x+G.shin.dx*G.shin.l*.72)*M,(G.shin.y+G.shin.dy*G.shin.l*.72)*M,.004*M,s*(ex+.012)*M,(ey-.03)*M,.004*M,.044*M,.047*M,1])
+        egg('shin'+z,(s*(ex+.006),ey-.036,.045),(.036,.034,.075))  # the boot
     if hood: egg('head',(0,G.HEAD[1]+.002,-.006),(.076,.079,.087)); egg('head',(0,G.HEAD[1]-.045,.012),(.055,.055,.06))
     return np.array(b,np.int32),np.array(k,np.int32),np.array(d,np.float32)
 def run(low,top,n=(7000,8800),keys=None):
@@ -78,16 +81,20 @@ def run(low,top,n=(7000,8800),keys=None):
         v,q=quad(f,k,lambda a:cut(P,a)); v,edge=smooth_edge(v,q); v0,q0=v,q; v,q=finer(v,q,f); how=finer.how; edge=smooth_edge(v,q,0)[1]; o,w=G.weights(v,nm,P); x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]
         if nm=='low': pin=np.where(y>.04,1.,0)
         else:
-            pin=np.where((G.fore.on(x,y)>.93)&(x>.2),1.,0)
+            pin=np.where((G.fore.on(x,y)>.93)&(x>.2)&('ends' not in P),1.,0)
             if P['hood']: pin=np.maximum(pin,np.where((z>.03)&(y>G.HEAD[1]+.05),.6,0))
-            else: pin=np.maximum(pin,np.where(G.cowl(x,y,z,P)<.006,np.where(z>0,.3,.12),0)*(y>G.TOR-.02))
+            else: pin=np.maximum(pin,np.where(G.neck_field(x,y,z,P)<.004,np.where((y>G.TOR+.012)&(P['neck']!='cowl'),.55,np.where(z>0,.3,.16)),0)*(y>G.TOR-.02))
+            if P.get('zip'): pin=np.maximum(pin,.03*G.ease(.024,.012,x)*(z>0)*(y<G.TOR+.02))   # the zip and its facing hold the front straight
+            pin=np.maximum(pin,.05*(y<P['hem']+.02)*(x<.2))
         # the filling: a gentle pull back to the cut shape, let go where a joint has to fold
-        W=G.full(o,w); one=np.maximum(W[:,[0,1,10,11,12]].sum(1),W[:,2:10].max(1)); fill=P.get('pad',0)*(.15+.85*G.ease(.6,.96,one)); pin=np.where(pin>0,pin,fill)
+        W=G.full(o,w); one=np.maximum(W[:,[0,1,10,11,12]].sum(1),W[:,2:10].max(1)); fill=P.get('pad',0)*(.15+.85*G.ease(.6,.96,one)); fill=fill*np.where((nm=='top')&(z>0)&(x<.13),1-.85*G.ease(.23,.12,y),1)*np.where((nm=='top')&(y<.02),.4,1); pin=np.where(pin>0,pin,fill)   # below the chest the front hangs by its own weight
         parts.append(dict(nm=nm,v=v,q=q,o=o,w=w,W=G.full(o,w),pin=pin,edge=edge,P=P,q0=q0,n0=len(v0),how=how,sp=cinch(taut(springs(v,q,P['slack'],P.get('bend',2.5e-5),2e-8),v,q0,P['slack']),v,edge,nm,P)))
     N=[len(p['v']) for p in parts]; off=[0,N[0]]; cat=lambda f:np.concatenate([f(p,o) for p,o in zip(parts,off)]); f32=lambda a:np.ascontiguousarray(a,np.float32); i32=lambda a:np.ascontiguousarray(a,np.int32); pt=lambda a:a.ctypes.data_as(ctypes.c_void_p)
     pos=f32(cat(lambda p,o:p['v']*M)); goal=f32(np.concatenate([cat(lambda p,o:G.lbs(p['v'],p['W'],mats[f])*M) for f in range(F)])); pin=f32(cat(lambda p,o:p['pin'])); lay=i32(cat(lambda p,o:np.full(len(p['v']),o>0))); ei=i32(cat(lambda p,o:p['sp'][0]+o)); er=f32(cat(lambda p,o:p['sp'][1])); ec=f32(cat(lambda p,o:p['sp'][2])); pb,pk,pd=prims(PT['hood'])
     snap=i32([F1,F2]); out=np.empty((2,sum(N),3),np.float32); fl=ctypes.c_float; t1=time.time()
-    ma=f32(mm); lib.drape(sum(N),pt(pos),pt(goal),F,pt(pin),pt(lay),len(ei),pt(ei),pt(er),pt(ec),len(pb),pt(pb),pt(pk),pt(pd),13,pt(ma),F,16,pt(snap),2,pt(out),fl(.004),fl(.011),fl(5.),fl(2.),fl(.5))
+    KR=.016; VN=np.zeros_like(fit.V); a_,b_,c_=fit.F.T; nf=np.cross(fit.V[b_]-fit.V[a_],fit.V[c_]-fit.V[a_]); [np.add.at(VN,i,nf) for i in (a_,b_,c_)]; VN/=np.maximum(np.linalg.norm(VN,axis=1,keepdims=True),1e-12); VN*=np.sign((VN*fit.V*[1,0,1]).sum())
+    use=(fit.V[:,1]>-.46)&~((G.fore.on(np.abs(fit.V[:,0]),fit.V[:,1])>.2)&(np.abs(fit.V[:,0])>.2)&(fit.V[:,1]>0)); ball=fit.V[use]-VN[use]*(KR+.0015); sk=f32(np.concatenate([G.lbs(ball,fit.W[use],mats[f])*M for f in range(F)]))
+    ma=f32(mm); lib.drape(sum(N),pt(pos),pt(goal),F,pt(pin),pt(lay),len(ei),pt(ei),pt(er),pt(ec),len(pb),pt(pb),pt(pk),pt(pd),13,pt(ma),F,16,pt(snap),2,pt(out),fl(.004),fl(.011),fl(5.),fl(2.),fl(.5),int(use.sum()),pt(sk),fl(KR*M))
     print(low,top,N,'mesh',round(t1-t0,1),'sim',round(time.time()-t1,1),flush=True); res={}
     for p,o in zip(parts,off):
         r={k:p[k] for k in 'v q o w W edge P q0 n0 how'.split()}; qq=[tuple(a) for a in p['q']]
@@ -100,9 +107,10 @@ def even(v,q,times):
     for i in range(times): v=v+(.62 if i%2==0 else -.6)*0+(.62 if i%2==0 else -.55)*((A@v)/d-v)
     return v
 def puff(v,P):
-    # down fills the space between stitched lines: fat in the middle of each baffle, pinched at the thread
-    x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]; arm=(x>G.SH*.98)&(G.upper.on(x,y)>.05); l=np.where(G.upper.on(x,y)<1,G.upper.on(x,y)*G.UP,G.UP+G.fore.on(x,y)*G.FO); u=np.where(arm,l/.058,(y-P['hem']-.022)/.062); k=np.abs(u%1-.5)*2
-    neck=G.ease(G.TOR-.02,G.TOR+.0,y)*(~arm); return .021*(np.sqrt(np.clip(1-k**2.2,0,1))-.4)*(1-neck)*np.where(arm,G.ease(1.02,.9,G.fore.on(x,y)),1)
+    # down fills the space between stitched lines: fat in the middle of each baffle, pinched at the thread and at every seam
+    x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]; t=G.upper.on(x,y); off=np.abs((x-G.upper.x)*G.upper.dy-(y-G.upper.y)*G.upper.dx); arm=(t>.02)&(off<.09)&(x>G.SH*.9); l=np.where(t<1,t*G.UP,G.UP+G.fore.on(x,y)*G.FO); u=np.where(arm,(l-.02*G.UP)/.054,(y-P['hem']-.022)/.058); k=np.abs(u%1-.5)*2
+    seam=np.where(off<.09,G.ease(.0,.02,np.abs(t-.02)*G.UP),1); front=np.where(z>0,G.ease(.006,.022,x),1); neck=G.ease(G.TOR-.03,G.TOR-.01,y)*(~arm)
+    return .019*(np.sqrt(np.clip(1-k**2.2,0,1))*np.minimum(seam,np.where(arm,1,front))-.35)*(1-neck)*np.where(arm,G.ease(1.02,.88,G.fore.on(x,y)),1)
 def calm(r):
     # where bones pull hard against each other the way back is touchy: ease big jumps toward the neighbours
     v,q=r['v'],r['q']; e=np.concatenate([q[:,[0,1]],q[:,[1,2]],q[:,[2,3]],q[:,[3,0]]]); n=len(v); A=coo_matrix((np.ones(len(e)*2),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),shape=(n,n)).tocsr(); deg=np.asarray(A.sum(1)).ravel()[:,None]
@@ -116,16 +124,31 @@ def calm(r):
         r[k]=v+d
 S0,D0=G.STAND,G.DEEP
 KEYS=[(0,G.pose(**S0,k=0.))]+[(3+3*i,G.pose(**S0,k=(i+1)/6)) for i in range(6)]; F1=50; KEYS+=[(F1,KEYS[-1][1])]+[(F1+3*(i+1),G.pose(**G.between(S0,D0,(i+1)/10))) for i in range(10)]; F2=F1+30+25; KEYS+=[(F2,KEYS[-1][1])]
+def settle(d,q,most=.022):
+    # neighbours that would travel far apart between standing and crouching get evened out, so the way there never tears
+    n=len(d); e=np.concatenate([q[:,[0,1]],q[:,[1,2]],q[:,[2,3]],q[:,[3,0]]]); e=e[e[:,0]!=e[:,1]]; A=coo_matrix((np.ones(len(e)*2),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),shape=(n,n)).tocsr(); A.data[:]=1; k=np.asarray(A.sum(1)).ravel()[:,None]
+    for _ in range(12): g=np.zeros(n); l=np.linalg.norm(d[e[:,0]]-d[e[:,1]],axis=1); [np.maximum.at(g,e[:,i],l) for i in (0,1)]; w=np.clip((g-most*.6)/most,0,1)[:,None]; d=d+w*.6*((A@d)/k-d)
+    return d
+def unfold(p,q,rounds=60):
+    # where a tight fold has turned a face right over, the skin of the cloth crosses itself and looks torn: open just those spots
+    n=len(p); e=np.concatenate([q[:,[0,1]],q[:,[1,2]],q[:,[2,3]],q[:,[3,0]]]); e=e[e[:,0]!=e[:,1]]; A=coo_matrix((np.ones(len(e)*2),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),shape=(n,n)).tocsr(); A.data[:]=1; d=np.asarray(A.sum(1)).ravel()[:,None]; p=p.copy(); first=None
+    for _ in range(rounds):
+        a=np.cross(p[q[:,1]]-p[q[:,0]],p[q[:,2]]-p[q[:,0]]); b=np.cross(p[q[:,2]]-p[q[:,0]],p[q[:,3]]-p[q[:,0]]); N=np.zeros((n,3)); [np.add.at(N,q[:,i],a+b) for i in range(4)]
+        for _ in range(3): N=N/np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-12); N=N+(A@N)/d
+        m=N[q].sum(1); u=lambda x:x/np.maximum(np.linalg.norm(x,axis=1,keepdims=True),1e-12); bad=((u(a)*u(m)).sum(1)<.25)|(((u(b)*u(m)).sum(1)<.25)&(q[:,2]!=q[:,3])); first=int(bad.sum()) if first is None else first
+        if not bad.any(): break
+        w=np.zeros((n,1)); w[np.unique(q[bad])]=1; w=np.maximum(w,.6*((A@w)>0)); p=p+w*.6*((A@p)/d-p)
+    print('folded over',first,'left',int(bad.sum()),flush=True); return p
 def look(res,out,ang=(.5,2.4,1.57)):
     """quick clay render to judge the folds"""
     bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; mat={}
-    for nm,c in (('low',(.09,.09,.1)),('top',(.75,.72,.66)),('skin',(.02,.02,.02))): m=bpy.data.materials.new(nm); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*c,1); b.inputs['Roughness'].default_value=.85; mat[nm]=m
+    for nm,c in (('low',(.09,.09,.1)),('top',(.75,.72,.66)),('skin',(.25,.1,.06))): m=bpy.data.materials.new(nm); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*c,1); b.inputs['Roughness'].default_value=.85; mat[nm]=m
     x=0
     for pi,pn in enumerate(('stand','deep')):
         for a in ang:
             R=G.rz(0); c,s=np.cos(a),np.sin(a); R=np.array([[c,0,-s],[0,1,0],[s,0,c]])
             for nm in ('low','top'): r=res[nm]; o=G.obj(nm,r[pn]@R.T+[x,0,0],[tuple(f) for f in r['q']]); o.data.materials.append(mat[nm]); [setattr(p,'use_smooth',True) for p in o.data.polygons]
-            v,t=G.surface(G.body_low,.014); o_,w=G.weights(v,'low',{}); vv=G.lbs(v,G.full(o_,w),res['mats'][pi]); o=G.obj('b',vv@R.T+[x,0,0],t); o.data.materials.append(mat['skin'])
+            vv=G.lbs(fit.V,fit.W,res['mats'][pi]); o=G.obj('b',vv@R.T+[x,0,0],fit.F); [setattr(p,'use_smooth',True) for p in o.data.polygons]; o.data.materials.append(mat['skin'])
             v,t=G.surface(G.helmet,.014); vv=G.lbs(v,np.eye(13)[np.full(len(v),12)],res['mats'][pi]); o=G.obj('h',vv@R.T+[x,0,0],t); o.data.materials.append(mat['skin']); x+=.62
     cam=bpy.data.objects.new('c',bpy.data.cameras.new('c')); sc.collection.objects.link(cam); cam.data.type='ORTHO'; cam.data.ortho_scale=x*G.M; cam.location=((x/2-.31)*G.M,-10,-.02*G.M); cam.rotation_euler=(np.pi/2,0,0); sc.camera=cam
     for e,r,s in ((3.2,(.9,0,.7),.1),(.8,(1.2,0,-1.2),.5)): l=bpy.data.objects.new('l',bpy.data.lights.new('l','SUN')); l.data.energy=e; l.data.angle=s; l.rotation_euler=r; sc.collection.objects.link(l)
@@ -136,7 +159,9 @@ def hand(r,names,folder):
     for nm in ('low','top'):
         x=r[nm]; name=names.get(nm); n0=x['n0']; q0=x['q0']; q=x['q']; low=x['stand'][:n0].copy(); e=np.concatenate([q[:,[0,1]],q[:,[1,2]],q[:,[2,3]],q[:,[3,0]]]); e=e[e[:,0]!=e[:,1]]; n=len(x['v']); A=coo_matrix((np.ones(len(e)*2),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),shape=(n,n)).tocsr(); d=np.asarray(A.sum(1)).ravel()[:,None]
         for k in ('stand','deep','rest','bent'): x['lo_'+k]=(.5*x[k]+.5*(A@x[k])/d)[:n0]   # the game's points sit in the middle of the fine folds
+        for k,m,back in (('stand',r['mats'][0],'rest'),('deep',r['mats'][1],'bent')): y=smooth_edge(unfold(x['lo_'+k],q0),q0,14)[0]; x['lo_'+k]=y; x['lo_'+back]=G.unlbs(y,x['W'][:n0],m)
+        x['lo_bent']=x['lo_rest']+settle(x['lo_bent']-x['lo_rest'],q0)
         qq=[tuple(a) for a in q0]; x['nl_stand'],x['nl_deep']=G.normals(x['lo_stand'],qq),G.normals(x['lo_deep'],qq)
         name and np.savez(f'{folder}/{name}.in.npz',kind=nm,q0=q0,q=q,parent=x['how'][:,0],corner=x['how'][:,1],n0=n0,cut=x['v'],stand=x['stand'],low=x['lo_stand'],nlow=x['nl_stand'])
 if __name__=='__main__':
-    r=run(*sys.argv[1:3]); print({k:(r[k]['bad_stand'],r[k]['bad_deep']) for k in ('low','top')}); hand(r,{'low':sys.argv[1],'top':sys.argv[2]} if sys.argv[2]!='puffer' else {'top':'puffer'},OUT); pickle.dump(r,open(f'out/{sys.argv[1]}-{sys.argv[2]}.pkl','wb')); look(r,f'{OUT}/{sys.argv[1]}-{sys.argv[2]}.jpg')
+    r=run(*sys.argv[1:3]); print({k:(r[k]['bad_stand'],r[k]['bad_deep']) for k in ('low','top')}); hand(r,{**({'low':sys.argv[1]} if f'{sys.argv[1]} {sys.argv[2]}' in ('wide hoodie','baggy shell') else {}),'top':sys.argv[2]},OUT); pickle.dump(r,open(f'out/{sys.argv[1]}-{sys.argv[2]}.pkl','wb')); os.environ.get('LOOK','1')=='1' and look(r,f'{OUT}/{sys.argv[1]}-{sys.argv[2]}.jpg')

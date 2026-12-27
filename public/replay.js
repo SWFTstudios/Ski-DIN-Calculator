@@ -1,7 +1,7 @@
 /* Records a ride as movement, not as pixels: every number, word and yes/no on the rider's state, up to 60 times a second.
    Played back, the same rider rides the same line, so a replay can be filmed from any camera at any speed.
    A minute takes about 2 MB. New fields in freeride.js are picked up by themselves as long as they are plain values, or a small object of plain values. */
-const SKIP=new Set(['capture','runners','holds','rail','stats','approach','missed','nextRail','railFlight','takeoff','grabs','boned','chain','windup','swap','others']);
+const SKIP=new Set(['capture','runners','holds','rail','stats','approach','missed','nextRail','railFlight','takeoff','grabs','boned','chain','windup','swap','others','sim','far','knew','sale','sold']);
 const small=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const MOST=300; // seconds in one take
 
@@ -20,7 +20,7 @@ function read(p,course,nums,extra){
   if(p.rail)words.rail=course.features.indexOf(p.rail);
   return JSON.stringify(Object.assign(words,extra));
 }
-function track(every){
+export function track(every){
   const cols=[], index={}, rows=[], times=[], words=[];
   let last=-9;
   return {
@@ -44,14 +44,15 @@ function track(every){
 }
 /* Everything that happens on one run. `info` is what the picture also needs: the mountain, the rider's look. */
 export function makeTape(info,bots=0){
-  const me=track(1/60), others=Array.from({length:bots},()=>track(1/30)), marks=[];
+  const me=track(1/60), others=Array.from({length:bots},()=>({...track(1/30),away:false,next:0})), marks=[];
   let t=0, points=null, from=null, top=0, moved=0;
   return {
     get length(){return t;}, get full(){return t>=MOST;},
     add(dt,p,riders,course){
       if(from===null)from=p.s;
       me.add(t,p,course);
-      riders.forEach((b,i)=>others[i]?.add(t,b.p,course,{shown:!!b.shown}));
+      // Someone far off is kept five times a second, and someone who isn't there only once.
+      riders.forEach((b,i)=>{const o=others[i];if(!o||!b.shown&&o.away||b.shown&&!o.away&&t<o.next)return;o.add(t,b.p,course,{shown:!!b.shown});o.away=!b.shown;o.next=b.gap>130?t+.2:0;});
       if(points!==null&&p.points>points&&p.msg)marks.push({t,name:p.msg.split('  +')[0]});
       points=p.points;top=Math.max(top,p.v);moved=Math.max(moved,Math.abs(p.s-from));
       t+=dt;

@@ -1,6 +1,7 @@
 /* What the rider wears and rides besides clothes: helmet, goggles, face cover, boots, bindings, skis and board.
    Built from curves and shapes in code. Head sizes are in body heights before the head is scaled by .88 in rider.js. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
+import { print } from './scanned.js';
 import { of, guess, stuffId, LAY, patches, shine } from './stuff.js';
 import { faceReady, makeFace } from './face.js';
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -18,7 +19,7 @@ export function join(parts, base = 'plastic') {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('stuff', new THREE.Float32BufferAttribute(made, 1)); g.setIndex(idx); return g;
 }
 // What each top is cut from.
-export const fabricOf = look => ({ hoodie: 'knit', knit: 'knit', flannel: 'canvas', sherpa: 'fleece' })[look.cut] || 'nylon';
+export const fabricOf = look => ({ hoodie: 'jersey', knit: 'knit', flannel: 'wool', sherpa: 'sherpa', shell: 'ripstop' })[look.cut] || 'nylon';
 export const put = (g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(sx, sy, sz)));
 // A sheet of points from f(u, v), both 0 to 1.
 export function sheet(nu, nv, f, flip) {
@@ -73,7 +74,7 @@ export function makeHead(H, look, soft, lite) {
   const skull = new THREE.SphereGeometry(1, 28, 22), p = skull.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), jaw = clamp(-y), n = Math.exp(-((x / .2) ** 2) - (((y + .34) / .2) ** 2)) * (z > 0 ? 1 : 0), lip = open ? Math.exp(-((x / .3) ** 2) - (((y + .66) / .07) ** 2)) * (z > 0 ? .05 : 0) : 0; p.setXYZ(i, x * (.066 - .02 * jaw * jaw), y * .087 - .006, z * (.073 - .004 * jaw) + n * (open ? .016 : .011) + lip * .1 + jaw * jaw * .012 + .002); } skull.computeVertexNormals();
   const real = faceReady(), cover = real ? [] : [[of('skin', at(skull)), open ? look.skin : look.mask]], onFace = (x, y, out = 0) => { const q = (y + .006) / .087, j = clamp(-q), k = Math.sqrt(Math.max(.02, 1 - q * q - (x / (.066 - .02 * j * j)) ** 2)); return V(x, y, k * (.073 - .004 * j) + j * j * .012 + .002 + out); };
   // A neck tube pulled up over the nose: it tucks in under the goggles, tents over the nose, and drops in loose folds into the collar.
-  const wrap = (a, y, out = 0) => { const low = ease((-y - .072) / .045), nose = Math.exp(-((a / .2) ** 2)) * ease((-.012 - y) / .02) * (1 - ease((-y - .042) / .03)), f = out + (Math.sin(y * 390 + Math.sin(a * 2.3) * 1.5) * .0021 * ease((-y - .05) / .03) + Math.sin(a * 5 + y * 60) * .0012 * low) * (1 - ease((-y - .14) / .02));
+  const wrap = (a, y, out = 0) => { const low = ease((-y - .072) / .045), nose = Math.exp(-((a / .2) ** 2)) * ease((-.012 - y) / .02) * (1 - ease((-y - .042) / .03)), f = out + (Math.sin(y * 390 + Math.sin(a * 2.3) * 1.5) * .0021 * ease((-y - .05) / .03) + Math.sin(a * 5 + y * 60) * .0012 * low) * (1 - ease((-y - .14) / .02)) - (look.draped ? .019 * ease((-y - .096) / .04) : 0); // the hem is gathered, to go inside a collar
     const rx = mix(mix(.0695, .064, ease(-y / .08)), .061, low) + f, rz = mix(mix(.0785, .083, ease((-y - .03) / .04)), .06, low) - .02 * ease((-y - .135) / .03) + f; return [Math.sin(a) * rx, y, Math.cos(a) * rz + nose * (shades ? .008 : .0135) + .001]; };
   if (covered) cover.push([at(sheet(72, 28, (u, v) => { const x = (u - .5) * 2; return wrap(x * 2.1, mix((shades ? -.026 : -.019) + .012 * Math.abs(x), -.148, v)); }, true)), look.mask]);
   if (look.face === 'skull') { const bone = '#eceae2'; for (let i = -4; i <= 4; i++) for (const [y, h] of [[-.052, .0115], [-.066, .0095]]) { const p = V(...wrap(i * .095, y, .0012)); cover.push([at(put(new THREE.CapsuleGeometry(.0031, h - .006, 3, 8), p.x, p.y, p.z, 0, i * .095, 0, 1, 1, .5)), bone]); }
@@ -89,21 +90,22 @@ export function makeHead(H, look, soft, lite) {
     const inside = p => { const y = p[1];
       if (y > .004) { const k = Math.hypot(p[0] / sx, y / sy, (p[2] + .002) / sz), t = ease((y - .004) / .02); if (k > 1) { const q = mix(1, 1 / k, t); p[0] *= q; p[1] *= q; p[2] *= q; } }
       const a = Math.atan2(p[0], p[2] + .002);
-      if (Math.abs(a) < 1.3 && p[1] < .045 && p[2] > 0) { const [x, , z] = visor(a, y), k = shades ? ease((y + .022) / .014) : ease((y + .034) / .014), far = Math.hypot(p[0], p[2] + .002), most = Math.hypot(x, z) - (shades ? .0125 : .005); if (far > most) { const q = mix(1, most / far, k * (1 - ease((Math.abs(a) - 1.1) / .2))); p[0] *= q; p[2] = (p[2] + .002) * q - .002; } }
+      if (!look.eyes && Math.abs(a) < 1.3 && p[1] < .045 && p[2] > 0) { // `eyes`: the goggles came off, so the face is its own shape there
+        const [x, , z] = visor(a, y), k = shades ? ease((y + .022) / .014) : ease((y + .034) / .014), far = Math.hypot(p[0], p[2] + .002), most = Math.hypot(x, z) - (shades ? .0125 : .005); if (far > most) { const q = mix(1, most / far, k * (1 - ease((Math.abs(a) - 1.1) / .2))); p[0] *= q; p[2] = (p[2] + .002) * q - .002; } }
       if (covered && y < -.012 && Math.abs(a) < 2.1) { const w = wrap(a, y); under(p, w[0], w[2], .0025); }
       if (look.face === 'bandana' && y < -.012 && Math.abs(a) < 1.6) { const w = at2(.5 + a / 3.24, clamp((-.016 - y) / .1)); under(p, w[0], w[2], .003); }
       if (y < -.088) { const t = ease((-.088 - y) / .02), far = Math.hypot(p[0], p[2]); if (far > .047) { const q = mix(1, .047 / far, t); p[0] *= q; p[2] *= q; } } };
-    who = makeFace(H, look, inside, { hair: soft, beard: look.face === 'beard', lite, hidden: p => p[1] > .052 || covered && p[1] < -.032 || !shades && p[2] > .03 && Math.abs(p[0]) < .05 && p[1] > -.012 && p[1] < .036 });
+    who = makeFace(H, look, inside, { hair: soft, beard: look.face === 'beard', lite, hidden: p => p[1] > .052 || covered && p[1] < -.032 || !shades && !look.eyes && p[2] > .03 && Math.abs(p[0]) < .05 && p[1] > -.012 && p[1] < .036 });
     if (open) cover.push([of('rubber', at(put(new THREE.SphereGeometry(1, 12, 8), 0, -.0525, .056, 0, 0, 0, .022, .007, .0145))), '#1c0c0a']); // the dark between the lips
     for (const s of [1, -1]) cover.push([of('shell', at(put(new THREE.SphereGeometry(.0098, 12, 9), s * .0243, .004, .0502))), '#e9e4dd'], [of('shell', at(put(new THREE.SphereGeometry(.0048, 10, 7), s * .0243, .004, .0563, 0, 0, 0, 1, 1, .8))), '#2b1a10']);
   }
   const face = join(cover, look.face === 'bandana' ? 'canvas' : 'knit');
-  const neck = at(sheet(28, 8, (u, v) => { const a = u * Math.PI * 2, fold = Math.sin(v * 19 + Math.sin(a * 2)) * .0016, r = mix(open ? .056 : .054, .05, v) + fold; return [Math.sin(a) * r, mix(open && real ? -.085 : open || look.face === 'bandana' ? -.066 : -.05, -.148, v) + .004 * Math.sin(a * 3), Math.cos(a) * r * 1.05 + .002]; }, true));
+  const neck = at(sheet(28, 8, (u, v) => { const a = u * Math.PI * 2, fold = Math.sin(v * 19 + Math.sin(a * 2)) * .0016, r = mix(mix(open ? .056 : .054, .05, v), .041, ease((v - .45) / .55) * (look.draped ? 1 : 0)) + fold; return [Math.sin(a) * r, mix(open && real ? -.085 : open || look.face === 'bandana' ? -.066 : -.05, -.148, v) + .004 * Math.sin(a * 3), Math.cos(a) * r * 1.05 + .002 - (look.draped ? .008 * ease((v - .45) / .55) : 0)]; }, true));
   return { lid, pads, frame, lens, face, who, tube: join([[neck, look.mask]], 'knit') };
 }
 
 // Tops with a second colour wear it on the shoulders and hood.
-export const yoke = look => ['puffer', 'anorak'].includes(look.cut) && look.second || look.jacket;
+export const yoke = look => look.under || ['puffer', 'anorak'].includes(look.cut) && look.second || look.jacket;
 /* The hood, down: a thick collar that crosses at the throat and hangs in folds behind the neck. T is the height of the shoulders. */
 export function hood(H, T, look) {
   const inner = new THREE.Color(look.jacket).multiplyScalar(.5), outer = new THREE.Color(yoke(look)).multiplyScalar(look.cut === 'flannel' ? .5 : 1), col = [], puff = look.cut === 'puffer';
@@ -170,12 +172,16 @@ const ARTS = { brush: 0, flame: 1, check: 2, topo: 3, split: 4, daisy: 5 };
 export function graphic(look, len, flip, board) {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 }); m.defines = { ...m.defines, USE_UV: '', WIDE: board ? '1.3' : '.55' };
   const u = { deckA: { value: new THREE.Color(look.deck) }, deckB: { value: new THREE.Color(look.ink) }, art: { value: ARTS[look.art] || 0 }, span: { value: len }, flipped: { value: flip ? -1 : 1 } };
+  const shot = print(look.scan?.[board ? 'board' : 'ski']); if (shot) { m.defines.SHOT = 1; u.shotA = { value: shot }; } // a photo of the real one
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.uniforms.patches = { value: patches() }; shine(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFace;varying vec3 vAt,vOut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace=normal.y;vAt=position;vOut=normal;');
     // A clear top sheet with fine scratches along the ski, a waxed base with its ground-in structure, and steel edges.
     s.fragmentShader = s.fragmentShader.replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\n' + LAY).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vFace>.35?.42+.4*smoothstep(.62,.9,laid.a):vFace<-.35?.5:.34;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=abs(vFace)>.35?0.:.8;').replace('#include <normal_fragment_maps>', 'normal=press(normal,(laid.rg*255.-128.)/127.*.12,ux_,uy_);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 deckA,deckB;uniform float span,flipped,art;varying float vFace;varying vec3 vAt,vOut;
 #define ART(n) (abs(art-n)<.5)
+#ifdef SHOT
+uniform sampler2D shotA;
+#endif
 float hump(vec2 p){return sin(p.x*3.1+sin(p.y*2.3)*1.4)+sin(p.y*3.7+sin(p.x*1.9)*1.7)+sin((p.x+p.y)*2.1);}
 vec3 picture(vec2 q,float x,float t,vec3 a,vec3 b,vec3 ink){ // q is centimetres/10 along the ski, so shapes keep their size
   float w=fwidth(q.x)+fwidth(q.y)+.004;vec3 c=a;
@@ -195,7 +201,10 @@ else if(vFace>.35){
 }else if(vFace<-.35){
   float cell=floor(t*5.+x*.35);c=mod(cell,3.)<.5?deckB:mod(cell,3.)<1.5?deckA:ink;c=mix(c,vec3(.55,.57,.6),smoothstep(.93-wx,.93+wx,abs(x)));
 }else c=vec3(.5,.52,.54);
+#ifdef SHOT
+if(vFace>.35)c=texture2D(shotA,vec2(.5-vUv.x*.5,.5+t*.5)).rgb; // tip at the top, never mirrored, so names stay readable
+#endif
 vec2 ux_,uy_;vec4 laid=lay(6.,.09,vAt.zxy,vOut.zxy,ux_,uy_);c*=.94+.08*laid.a;
 diffuseColor.rgb*=c;`); };
-  m.customProgramCacheKey = () => 'graphic' + !!board; return m;
+  m.customProgramCacheKey = () => 'graphic' + !!board + !!shot; return m;
 }

@@ -7,6 +7,7 @@ import {along as alongRail,beside as besideRail} from './freeride.js';
 import {shake} from './headcam.js';
 import {GLASS,makeGoggles} from './goggles.js';
 import {LAID,makeRich} from './rich.js';
+import {landings} from './chop.js';
 export const VIEWS=['eye','near','mid','far','action'];
 const clamp=T.MathUtils.clamp, ease=(v,to,k,dt)=>v+(to-v)*(1-Math.exp(-k*dt));
 //            back  up   aim ahead, aim height, follow speed, lens
@@ -34,15 +35,26 @@ export function makeLook(){
    the lip, so the lens looks up at you against the sky, then in the air themselves, looking down on you as you land.
    This remembers the line you took, and how late the hand holding the camera is in tilting after you. */
 export function makeFollower(){
-  let log=[];
+  let log=[], line=[], gone=0;
   const f={tilt:null,
-    reset(){log=[];f.tilt=null;},
-    step(dt,p){
+    reset(){log=[];line=[];gone=0;f.tilt=null;},
+    step(dt,p,x){
+      if(x!==undefined){
+        const l=line.at(-1), d=l?Math.hypot(x-l[1],p.s-l[3]):0;
+        if(d>4){line=[];gone=0;}
+        if(!l||d>.05){gone+=d;line.push([gone,x,p.y-(p.rail?.5:0),p.s]);if(line.length>500)line.splice(0,120);}
+      }
       while(log.length&&log.at(-1)[0]>p.s-.02)log.pop();
       if(log.length&&p.s-log.at(-1)[0]>4)log=[]; // moved somewhere else
       log.push([p.s,p.y]);if(log.length>400)log.splice(0,100);
       const to=tilting(p);
       f.tilt=f.tilt===null?to:ease(f.tilt,to,p.surface==='air'?7:4.5,dt);
+    },
+    // Where you were this many metres of riding ago: [x, y, s]. Nothing if that was not seen.
+    ago(d){
+      const to=gone-d;if(!line.length||to<line[0][0])return null;
+      let i=line.length-1;while(i>0&&line[i][0]>to)i--;
+      const a=line[i], b=line[Math.min(i+1,line.length-1)], k=b[0]>a[0]?(to-a[0])/(b[0]-a[0]):0;return [1,2,3].map(j=>a[j]+(b[j]-a[j])*k);
     },
     // How high you were when you passed `s`, or nothing if that was not seen.
     at(s){
@@ -63,12 +75,12 @@ function filmer(p,course,ground,x,lastAir,look,tall,steady,trail){
     const across=Math.abs(besideRail(f,p))-f.w/2;
     side=Math.max(side,(1-T.MathUtils.smoothstep(gap,0,12))*(1-T.MathUtils.smoothstep(across,1,4)));
   }
-  const speed=clamp(p.v/24,0,1), a=course.turned(p.s)+look.a+.24+side*1.12, mix=T.MathUtils.lerp;
+  const speed=clamp(p.v/24,0,1), turn=course.turned(p.s)+(p.behind||0), a=turn+look.a+.24+side*1.12, mix=T.MathUtils.lerp;
   const distance=mix(tall?4:3.9,tall?4.1:3.35,side)+speed*.42+Math.min(lastAir*.24,.8);
   const flat=distance*Math.cos(look.e);
   let ex=x-flat*Math.sin(a), ez=p.s-flat*Math.cos(a);
   const under=(s,x)=>ground(s,x-course.centre(s)), floor=under(ez,ex);
-  const dip=steady?0:p.impact*.14+p.ripple*.45;
+  const dip=(1-steady)*(p.impact*.14+p.ripple*.45);
   // Their height is yours when you were there. Without a memory of it, work your flight backwards until it meets the snow.
   const off=course.open?-flat*Math.cos(look.a+.24+side*1.12):ez-p.s, t=-off/Math.max(3,p.v*Math.cos(p.turn));
   if(course.open)trail=null; // it remembers your height by `s`, which only works when every metre of s is ridden once
@@ -77,53 +89,144 @@ function filmer(p,course,ground,x,lastAir,look,tall,steady,trail){
   const beside=p.y+.26+off*course.pitch(p.s)-dip-Math.min(.8,lastAir*.25);
   let ey=Math.max(floor+.52,mix(behind,beside,side)+Math.sin(look.e)*distance);
   const lead=(1.45-1.22*side)*clamp(1-Math.abs(look.a),0,1);
-  // A hand is never quite still, and less so on rough snow. It goes by distance, so a replay looks the same every time.
-  const shake=steady?0:(p.surface==='air'?.6:1)*speed*(1-side), n=p.s;
-  ex+=shake*(.035*Math.sin(n*.31)+.018*Math.sin(n*.83+1));ey+=shake*(.028*Math.sin(n*.47+2)+.012*Math.sin(n*1.3));
   const tilt=(trail?.tilt??tilting(p))*(1-side)*(tall?1:.7);
   // Off a jump the aim stays on you, not on the slope ahead.
   const slope=p.surface==='air'?0:course.pitch(p.s)*lead;
-  return {eye:[ex,ey,ez],at:[x+(course.open?Math.sin(p.base):course.bend(p.s))*lead,p.y+.92+mix(slope,course.pitch(p.s)*lead,side)+tilt-dip*.22,p.s+lead*(course.open?Math.cos(p.base):1)],
-    k:12,fov:mix(tall?64:52,tall?76:60,Math.min(1,side*3))+speed*4,roll:shake*(.016*Math.sin(n*.19)+.008*Math.sin(n*.55+.7))};
+  return {eye:[ex,ey,ez],at:[x+(course.open||p.behind?Math.sin(turn):course.bend(p.s))*lead,p.y+.92+mix(slope,course.pitch(p.s)*lead,side)+tilt-dip*.22,p.s+lead*(course.open||p.behind?Math.cos(turn):1)],
+    k:12,fov:mix(tall?64:52,tall?76:60,Math.min(1,side*3))+speed*4};
 }
 /* In a halfpipe the friend with the camera rides down the floor behind you and looks up as you go by: nearer the middle than you are,
    and never pressed against a wall. Coming in and going out it takes over a little at a time. */
 const PIPE={near:[3.6,.74],mid:[5.2,.64],far:[11,.4],filmer:[4.3,.66]};
 function inPipe(shot,view,p,f,course,ground,look,tall){
   const [back,near]=PIPE[view]||PIPE.mid, d=p.s-f.s, k=T.MathUtils.smoothstep(d,2,16)*(1-T.MathUtils.smoothstep(d,f.end-12,f.end+6));
-  const mid=course.centre(p.s)+f.x, dx=p.x-f.x, a=look.a+course.turned(p.s), far=(back+(tall?1:0))*Math.cos(look.e);
+  const mid=course.centre(p.s)+f.x, dx=p.x-f.x, a=look.a+course.turned(p.s)+(p.behind||0), far=(back+(tall?1:0))*Math.cos(look.e);
   const ex=mid+dx*near-Math.sin(a)*far, ez=p.s-Math.cos(a)*far, up=p.y-course.base(p.s);
   const ey=Math.max(course.base(ez)+1.5+up*.55+Math.sin(look.e)*back,ground(ez,ex-course.centre(ez))+.7);
   const mix=(m,n)=>m.map((v,i)=>v+(n[i]-v)*k), nx=Math.sin(p.wall||0), ny=Math.cos(p.wall||0);
-  return {...shot,eye:mix(shot.eye,[ex,ey,ez]),at:mix(shot.at,[mid+dx-nx*.8,p.y+ny*.9+.1,p.s+.6]),k:shot.k+(9-shot.k)*k,fov:shot.fov+((tall?68:54)-shot.fov)*k,roll:(shot.roll||0)*(1-k)};
+  return {...shot,eye:mix(shot.eye,[ex,ey,ez]),at:mix(shot.at,[mid+dx-nx*.8,p.y+ny*.9+.1,p.s+.6]),k:shot.k+(9-shot.k)*k,fov:shot.fov+((tall?68:54)-shot.fov)*k};
+}
+/* The hands and legs of whoever is behind you with the camera. It goes on after the camera is placed and aimed.
+   - They follow you by eye: late when you pop, past you when you land, then back on you.
+   - Their knees and their own turns move the lens, and rough snow buzzes through it. In the air there is no buzz, only a slow float.
+   - They hit the same landing you did, a moment later, and it goes through their arms.
+   `much` is the shake slider: 0 is a camera on rails, 1 is a good filmer, 2 is a wild one. `t` is the time in the ride, so a replay always looks the same. */
+// The top half of the slider climbs faster, so the end of it is properly wild.
+export const strength=v=>v>1?v**1.7:Math.max(0,v);
+/* Riding, you steer by this picture, so the same slider gives far less than it does in a film: 1 is steady hands, 2 is about what a film has at 1.
+   `hand` is the sway and knocks, `loose` how late they turn after you, `steady` how closely the camera keeps to its spot (1 is exactly). */
+const RIDING=.3;
+export const carried=(v,film)=>{const hand=film?v:v*RIDING;return {hand,loose:Math.min(1,hand),steady:film?0:1-Math.min(1,hand*1.6)};};
+const sway=(t,a,b,c)=>.6*Math.sin(t*a+c)+.4*Math.sin(t*b+c*2.3), turnTo=a=>Math.atan2(Math.sin(a),Math.cos(a)), nose=new T.Vector3(), UP=new T.Vector3(0,1,0), nudge=new T.Quaternion();
+export function makeHand(){
+  let last=null, hits=[], was=false, speed=0, float=0;const off=new T.Vector3();
+  const h={
+    reset(){last=null;hits=[];was=false;off.set(0,0,0);},
+    // Before the camera is moved again: take the sway back out, or the next frame would build on it.
+    lift(cam){cam.position.sub(off);off.set(0,0,0);},
+    step(cam,dt,p,t,{much=1,loose=1}={}){
+      const air=p.surface==='air', far=5/Math.max(4,p.v);
+      if(last&&(t<last.t-1e-6||t>last.t+.5))h.reset();
+      if(!last){speed=p.v;float=air?1:0;was=air;}
+      if(dt>0){speed=ease(speed,p.v,4,dt);float=ease(float,air?1:0,5,dt);}
+      if(was&&!air&&!p.foot)hits.push([t+far,clamp(p.impact,.2,1)]);
+      else if(!was&&air&&p.v>3)hits.push([t+far*.6,-.22]); // their own pop
+      const thuds=Math.round(p.thuds||0);if(p.tumble>0&&thuds>(last?.thuds??thuds))hits.push([t+.02,.7*(p.thud||0)]); // the ground shakes a little when you slam
+      was=air;hits=hits.filter(([at])=>t<at+1.1);
+      cam.getWorldDirection(nose);
+      const yaw=Math.atan2(nose.x,nose.z), tilt=Math.asin(clamp(nose.y,-1,1));
+      if(!last)last={yaw,tilt,a:0,e:0,va:0,ve:0,ra:0,re:0,t};
+      else if(dt>0){
+        // How fast you cross their view, and an eye and arm that chase that speed like a spring.
+        const ra=clamp(turnTo(yaw-last.yaw)/dt,-3,3), re=clamp((tilt-last.tilt)/dt,-3,3), w=8.5;let left=dt;
+        while(left>1e-6){const s=Math.min(left,1/120);left-=s;
+          const to=1-Math.exp(-s*9);last.ra+=(ra-last.ra)*to;last.re+=(re-last.re)*to; // what they think you are doing
+          last.va+=(-last.a*w*w+1.2*w*(last.ra-last.va))*s;last.a=clamp(last.a+(last.va-ra)*s,-.055,.055);
+          last.ve+=(-last.e*w*w+1.2*w*(last.re-last.ve))*s;last.e=clamp(last.e+(last.ve-re)*s,-.055,.055);}
+        last.yaw=yaw;last.tilt=tilt;
+      }
+      last.t=t;last.thuds=thuds;
+      const lag=loose*(p.foot?.4:1), go=.3+.7*clamp(speed/16,0,1), on=1-float, m=1.5*much*(p.foot?.6:1);
+      let knock=0, drop=0;
+      for(const [at,k] of hits){const s=t-at;if(s>0){knock+=k*Math.exp(-6.5*s)*Math.sin(19*s);drop+=k*Math.exp(-6*s)*Math.sin(10*s);}}
+      const buzz=on*Math.min(1.5,p.buzz||0);
+      const chop=go*on*.0028*(Math.sin(t*15.3)+.6*Math.sin(t*23.7+1)); // their skis on the snow
+      const da=last.a*lag+m*(chop*.6+.0085*go*sway(t,2.9,7.3,1)+.0016*buzz*Math.sin(t*41)), de=last.e*lag+m*(chop+.0075*go*sway(t,3.7,9.1,2)+.0022*buzz*Math.sin(t*47+1)-.03*knock);
+      const x=m*go*.075*Math.sin(t*2.1+.5), y=m*(go*on*.035*Math.sin(t*4.2+1)-.07*drop);
+      off.set(x,0,0).applyQuaternion(cam.quaternion);off.y+=y;cam.position.add(off);
+      cam.quaternion.premultiply(nudge.setFromAxisAngle(UP,da));cam.rotateX(de);
+      cam.rotateZ(m*(.012*go*sway(t,1.7,5.3,3)+.0015*buzz*Math.sin(t*37)+.012*knock));
+    }};
+  return h;
 }
 export function chase(view,p,course,ground,...rest){
   const shot=stand(view,p,course,ground,...rest), f=!p.foot&&course.pipes?.find(f=>p.s>f.s&&p.s<f.s+f.end+6&&Math.abs(p.x-f.x)<f.half+2);
   return f?inPipe(shot,view,p,f,course,ground,rest[2],rest[3]):shot;
 }
 // Where the chase cameras stand and what they aim at, in world metres.
+const ABOVE=.75; // metres
 function stand(view,p,course,ground,x,lastAir,look,tall,steady=false,trail=null){
   if(view==='filmer'&&!p.foot)return filmer(p,course,ground,x,lastAir,look,tall,steady,trail);
-  const [back0,up,ahead,aimY,k,lens]=SHOT[view]||SHOT.mid, fast=Math.min(1,p.v/24), bend=course.turned(p.s);
+  const [back0,up,ahead,aimY,k,lens]=SHOT[view]||SHOT.mid, fast=Math.min(1,p.v/24), bend=course.turned(p.s), behind=p.behind||0; // behind: a person's camera comes round after them, not after the trail
   const close=p.foot?.72:1, flat=(back0*close+(tall?.4:0)+fast*1.5*back0/6+Math.min(3,lastAir*.55)), back=flat*Math.cos(look.e);
-  const way=bend+(p.foot?0:p.turn*.4)+look.a, lead=ahead*(p.foot?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4);
-  const ez=p.s-Math.cos(way)*back, ex=x-Math.sin(way)*back;
+  const way=bend+behind+(p.foot?0:(p.turn-behind)*.4)+look.a, lead=ahead*(p.foot?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4);
+  let ez=p.s-Math.cos(way)*back, ex=x-Math.sin(way)*back;
   let ey=p.y-sl*back*Math.cos(look.a)*.75+up*close+lastAir*.12+Math.sin(look.e)*flat;
-  const dip=steady?0:clamp(p.shock,-.6,1)*.09+p.impact*.09-p.ripple*.9;
+  /* Whoever films you skis in your track. They are still down on the ramp when you leave the lip, up in the air as you come down, and they swing
+     out through each turn after you do. How far they stray from the plain spot behind you is limited, so you always see where you are going. */
+  const then=steady<1&&!p.foot&&trail?.ago(back);
+  if(then){
+    const k=(1-steady)*T.MathUtils.smoothstep(p.v,2,7)*clamp(Math.cos(look.a)*1.6-.6,0,1), most=1.1;
+    ex+=k*.55*clamp(then[0]-ex,-most,most);ez+=k*.55*clamp(then[2]-ez,-most,most);ey+=k*.8*clamp(then[1]+up+Math.sin(look.e)*flat-ey,-most,most);
+  }
+  const dip=(1-steady)*(clamp(p.shock,-.6,1)*.09+p.impact*.09-p.ripple*.9);
   ey-=dip;
   ey=Math.max(ey,ground(ez,ex-course.centre(ez))+.7+Math.min(.4,up*.2));
+  // Close behind, the lens stays a little above your eyes, or your own back hides what is coming.
+  if(view==='near'&&!p.foot)ey=Math.max(ey,p.y+1.64*Math.sqrt(p.tall||1)+ABOVE+Math.min(0,Math.sin(look.e)*flat));
   return {eye:[ex,ey,ez],at:[x+Math.sin(way)*lead,p.y+sl*lead+aimY-dip*.35-Math.min(2.4,lastAir*.42),p.s+Math.cos(way)*lead],k,fov:lens+(tall?12:0)+fast*7};
+}
+/* Paused. The moment holds still and the camera drifts round it, a little closer than you ride, until you drag it yourself.
+   `x` and `y` move the rider off the middle, as a share of the picture, so the menu never covers them. */
+export function makeRest(){
+  const sway=.045, at=new T.Vector3();let a=0,e=0,r=0,sweep=0,free=false,ox=0,oy=0;
+  return {
+    x:0,y:0,idle:0,
+    begin(cam,root,p,course){
+      const dx=cam.position.x-root.x, dy=cam.position.y-root.y-1, dz=cam.position.z-root.z, far=Math.hypot(dx,dy,dz);
+      if(far>1.6&&far<14){a=Math.atan2(dx,dz);e=clamp(Math.asin(clamp(dy/far,-1,1)),.02,.6);r=far;}
+      else{a=course.turned(p.s)+(p.behind||0)+Math.PI;e=.25;r=3;} // from inside your own goggles
+      sweep=2.1;free=false;this.idle=0;
+    },
+    turn(dx,dy){a-=dx*.006;e=clamp(e+dy*.005,-.15,1.25);sweep=0;free=true;this.idle=0;},
+    zoom(d){r=clamp(r*Math.exp(d*.0012),1.7,11);free=true;this.idle=0;},
+    // `still`: someone who asked for less motion gets the finished picture at once, and nothing drifts.
+    step(cam,root,H,p,course,ground,dt,tall,still){
+      this.idle+=dt;const k=still?1:1-Math.exp(-dt*1.3), want=tall?8:4.6;
+      if(!free){r+=(want-r)*k;e+=(.17-e)*k;const s=sweep*k;a+=s;sweep-=s;if(!still)a+=sway*dt;}
+      const o=still?1:1-Math.exp(-dt*2.6);ox+=(this.x-ox)*o;oy+=(this.y-oy)*o;
+      at.set(root.x,root.y+H*.5,root.z);
+      const ex=at.x+Math.sin(a)*Math.cos(e)*r, ez=at.z+Math.cos(a)*Math.cos(e)*r;
+      cam.position.set(ex,Math.max(at.y+Math.sin(e)*r,ground(ez,ex-course.centre(ez))+.45),ez);cam.lookAt(at);
+      const h=1000, w=h*cam.aspect;cam.setViewOffset(w,h,-ox*w,-oy*h,w,h); // it takes the picture's shape from w and h
+      return tall?50:40;
+    }
+  };
 }
 /* Through the goggles, live. The head is the rider's own (neck.js), so the view turns when it does and never further.
    Landings and snow chatter are the same as in the trick lessons. */
 const V=(...a)=>new T.Vector3(...a), X=V(1,0,0), Y=V(0,1,0), Z=V(0,0,1), axis=V(), to=V(), spine=V(), chest=V(), q=new T.Quaternion(), eye=new T.Quaternion(), un=new T.Quaternion(), AROUND=new T.Quaternion().setFromAxisAngle(Y,Math.PI);
 const ROOM=.125; // how far the eyes stay from your own legs: the corners of a wide picture start 10 cm out
 export const eyes=()=>({glance:null,tails:null,down:0,air:false,t:0,hit:null});
-export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
+const GLIMPSE=.4; // on steep ground you watch the next two turns, not the far end, so the ski tips and the pole plants are in the picture
+export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?0:1){
   dt=Math.max(0,dt);
   const air=p.surface==='air'&&!p.slip, bend=course.turned(p.s);
   mem.t+=dt;if(mem.hit)mem.hit.s+=dt;
   if(mem.air&&!air)mem.hit={s:.001,k:clamp(p.impact,.15,1)};
+  {const n=Math.round(p.thuds||0);if(p.tumble>0&&n>(mem.thuds??n))mem.hit={s:.001,k:clamp(.25+.75*(p.thud||0),0,1)};mem.thuds=n;}
+  // Each chop turn comes down with a small knock.
+  {const n=p.chop>.4&&!p.rail?landings(p.chopT||0):0;if(n>(mem.chops||0)&&mem.chops&&!(mem.hit?.s<.35))mem.hit={s:.001,k:.16+.12*(1-(p.soft||0))};mem.chops=n;}
   mem.air=air;
   // A tall phone picture is narrow, so the eyes go on past the nose until the hill comes into it.
   const wide=Math.atan(Math.tan(cam.fov*Math.PI/360)*cam.aspect), more=clamp(Math.PI-REACH-.7*wide,0,.45), short=p.head&&!p.foot?p.head.goal-p.neck:0;
@@ -135,7 +238,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   const tails=!r.board&&!air?.245*behind*T.MathUtils.smoothstep(cam.aspect,.62,1.4):0;
   mem.tails=ease(mem.tails??tails,tails,8,dt);
   mem.wall=ease(mem.wall??0,p.wall||0,12,dt);const up=Math.abs(mem.wall)>.01, tilt=p.foot?0:Math.atan(course.pitch(p.s+3))*Math.cos(mem.wall), over=Math.abs(p.pitch);
-  mem.down=ease(mem.down,(air?-.34:p.foot?-.14:-.27)+tilt*(air?.8:1),6,dt);
+  mem.down=ease(mem.down,(air?-.34:p.foot?-.14:-.27-GLIMPSE*(p.chop||0))+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
   if(up)eye.multiply(q.setFromAxisAngle(Z,mem.wall*.82)); // on the wall of a halfpipe the hill is beside you
   if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));
@@ -160,16 +263,18 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false){
   if(p.tumble>0||p.seat>0){
     const o=rolled(p);if(!steady&&o){cam.rotateX(-.55*Math.sin(o));cam.rotateZ(.4*p.fallSide*Math.sin(o*.5)**2);}
     // Upside down, your chest and legs hang where you are looking, so the eyes go out in front of whatever part is foremost.
-    if(o){const J=r.joints();axis.set(Math.sin(p.turn),0,Math.cos(p.turn));let far=0;
-      for(const list of [J.shoulders,J.hips,J.knees,J.feet,J.elbows,J.hands])for(const at of list)far=Math.max(far,to.copy(at).applyMatrix4(r.body.matrixWorld).sub(cam.position).dot(axis));
-      cam.position.addScaledVector(axis,(far+.16*r.H)*T.MathUtils.smoothstep(Math.sin(o*.5)**2,0,.35));}
+    // The same while you get up with your back to the way you look: with your hips ahead of your eyes you would see down your own collar.
+    {const J=r.joints(), ahead=at=>to.copy(at).applyMatrix4(r.body.matrixWorld).sub(cam.position).dot(axis);axis.set(0,0,-1).applyQuaternion(cam.quaternion).setY(0).normalize();
+      const past=p.tumble>0?T.MathUtils.smoothstep(Math.max(...J.hips.map(ahead))/r.H,-.14,-.02):0, by=Math.max(past,o?T.MathUtils.smoothstep(Math.sin(o*.5)**2,0,.35):0);
+      if(by>0){let far=0;for(const list of [J.shoulders,J.hips,J.knees,J.feet,J.elbows,J.hands])for(const at of list)far=Math.max(far,ahead(at));cam.position.addScaledVector(axis,(far+.16*r.H)*by);}}
     cam.position.y=Math.max(cam.position.y,course.height(p.s,p.x)+(course.snow(p.s,p.x)>.5?.44:.22));
   }
-  if(!steady){
-    cam.position.y+=p.ripple*.42;
-    cam.rotateZ(clamp(p.runners[0].y-p.runners[1].y,-.02,.02)*.19);
-    shake(cam,{t:mem.t,buzz:air||p.foot?0:p.buzz,hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
+  if(much>0){
+    cam.position.y+=p.ripple*.42*much;
+    cam.rotateZ(clamp(p.runners[0].y-p.runners[1].y,-.02,.02)*.19*much);
+    shake(cam,{much,t:mem.t,buzz:air||p.foot?0:p.buzz,hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
   }
+  if(p.tumble>0)cam.position.y=Math.max(cam.position.y,course.height(p.s,p.x)+.22); // a slam never knocks your eyes under the snow
   cam.updateMatrixWorld();
 }
 
@@ -338,7 +443,7 @@ export function makeLens(gl){
       target.deep=deep;target.setSize(size.x,size.y);
       gl.setRenderTarget(target);gl.render(scene,cam);gl.setRenderTarget(null);
       if(level){const o=rich.work(target,cam,level);uniforms.shade.value=o.shade;uniforms.glare.value=o.glare;}
-      if(worn)goggles.set(scene,cam,worn.o,worn.me,worn.every,cut||!worn.moving);
+      if(worn)goggles.set(scene,cam,worn.o,worn.me,worn.every,cut||!worn.moving,worn.wet);
       const at=cam.position;
       shift.makeTranslation(at.x,at.y,at.z);
       uniforms.before.value.multiplyMatrices(was,shift);

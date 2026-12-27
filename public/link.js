@@ -60,21 +60,32 @@ const LINK=(()=>{
       }
     };
   }
+  /* Rubbing: back and forth at least `strokes` times without a pause. `done` is called once for each rub. Feed it the slide and the time in ms. */
+  function rub(done,strokes=3,far=16){
+    let way=0, run=0, count=0, at=-1e9, last=-1e9;
+    return (dx,now)=>{
+      if(!dx)return;if(now-at>700)count=0;if(now-last>300)way=0;last=now;
+      const to=Math.sign(dx);if(to!==way){way=to;run=0;}
+      const before=run;run+=Math.abs(dx);if(before<far&&run>=far){at=now;if(++count>=strokes){count=0;done();}}
+    };
+  }
   /* The direct line. The phone calls, the screen answers, and each sends one note through the server. No outside server is asked for an address,
      so it only ever connects on the same network. If it can't, everything keeps going the long way round. */
   const can=()=>typeof RTCPeerConnection!=='undefined';
   const ready=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const t=setTimeout(ok,1500);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok();}});});
-  async function call(send){ // on the phone
+  async function call(send,hear){ // on the phone
     const pc=new RTCPeerConnection({iceServers:[]}), line=pc.createDataChannel('pads',{ordered:false,maxRetransmits:0});
+    line.onmessage=m=>{try{hear?.(JSON.parse(m.data));}catch{}};
     await pc.setLocalDescription(await pc.createOffer());await ready(pc);send({rtc:pc.localDescription.sdp});
     return {get open(){return line.readyState==='open';},send:b=>{if(line.readyState==='open'&&line.bufferedAmount<2000)line.send(b);},
       answer:sdp=>pc.setRemoteDescription({type:'answer',sdp}).catch(()=>{}),close:()=>pc.close()};
   }
   async function answer(sdp,send,hear){ // on the screen
-    const pc=new RTCPeerConnection({iceServers:[]});
-    pc.ondatachannel=e=>{e.channel.binaryType='arraybuffer';e.channel.onmessage=m=>hear(m.data);};
+    const pc=new RTCPeerConnection({iceServers:[]});let back=null;
+    pc.ondatachannel=e=>{back=e.channel;e.channel.binaryType='arraybuffer';e.channel.onmessage=m=>hear(m.data);};
     await pc.setRemoteDescription({type:'offer',sdp});await pc.setLocalDescription(await pc.createAnswer());await ready(pc);send({rtc:pc.localDescription.sdp});
-    return {close:()=>pc.close()};
+    // Says something back to the phone. False when the line is not open, so it can go through the server instead.
+    return {tell:d=>{if(back?.readyState!=='open')return false;if(back.bufferedAmount<2000)back.send(JSON.stringify(d));return true;},close:()=>pc.close()};
   }
   const tidy=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6), good=c=>/^[A-HJKMNP-Z2-9]{6}$/.test(c);
   const key=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -108,6 +119,6 @@ const LINK=(()=>{
     const r=await fetch('/api/room',{method:'POST'});if(!r.ok)throw r.status;
     s={code:(await r.json()).code,key:key()};try{sessionStorage.setItem(SAVED,JSON.stringify(s));}catch{}return s;
   }
-  return {SIZE,pack,open,hands,swipes,can,call,answer,tidy,good,key,wire,room,forget};
+  return {SIZE,pack,open,hands,swipes,rub,can,call,answer,tidy,good,key,wire,room,forget};
 })();
 if(typeof module!=='undefined')module.exports={LINK};

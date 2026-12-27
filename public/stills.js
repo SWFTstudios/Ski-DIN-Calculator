@@ -44,7 +44,7 @@ const LEADING = ['spin', 'flip'];
 export const legend = (part, phase) => part === 'head' && LEADING.includes(phase) ? 'The arrow shows where the eyes point.' : LEGEND[part];
 
 /* Every point a mark can hang on, in the world. */
-function points(r) {
+export function points(r) {
   const at = v => r.body.localToWorld(v.clone()), dir = (...p) => V(...p).transformDirection(r.body.matrixWorld), j = r.joints();
   r.head.updateWorldMatrix(true, false);
   const p = Object.fromEntries(Object.entries(j).map(([k, v]) => [k, Array.isArray(v) ? v.map(at) : at(v)]));

@@ -38,7 +38,7 @@ function makePhone(o){
     if(!Number.isInteger(m.id))return;
     let p=phones.get(m.id)||[...phones.values()].find(p=>m.key&&p.card.key===m.key);
     if(!p){p={sent:''};p.thumbs=LINK.hands(hands(p));}else phones.delete(p.id);
-    p.turns?.forget();p.turns||=LINK.swipes((x,y,held)=>{if(p===host)o.act.turn(x,y,held);});
+    p.turns?.forget();p.feel||=RUMBLE.makeTell(d=>{if(!p.away&&!p.direct?.tell(d))line?.say({t:'say',id:p.id,d});});p.turns||=LINK.swipes((x,y,held)=>{if(p===host)o.act.turn(x,y,held);});
     p.id=m.id;p.card=m;p.away=false;p.sent='';p.direct?.close();p.direct=null;p.thumbs.forget();phones.set(m.id,p);
     if(!host){lead(p);o.say('Phone connected');}else if(p!==host)o.say('Another phone is here. Try Split screen');
     tell();draw();
@@ -73,6 +73,7 @@ function makePhone(o){
     }
     else if(d.do==='view'){if(Object.hasOwn(o.views,d.what))o.view(d.what);}
     else if(d.do==='centre')o.act.centre();
+    else if(d.do==='wipe')o.act.wipe?.();
     else if(d.do==='kit'&&o.kit().some(([k])=>k===d.what))o.press1(d.what);
     tell();
   }
@@ -80,7 +81,7 @@ function makePhone(o){
     const state=editor?'edit':o.state(), me=o.me(), extra=editor?.state();
     for(const p of phones.values()){
       if(p.away)continue;
-      const d=editor?{...extra,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,kit:state==='ride'?o.kit():[],views:Object.entries(o.views),view:o.view(),seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
+      const d=editor?{...extra,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,kit:state==='ride'?o.kit():[],views:Object.entries(o.views),view:o.view(),wipe:state==='ride'&&!!o.wipes?.(),seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
       if(p.sent!==text){p.sent=text;line?.say({t:'say',id:p.id,d});}
     }
   }
@@ -103,6 +104,8 @@ function makePhone(o){
   return {
     get on(){return on;},
     step(dt){host?.thumbs.step(dt);},
+    // What the rider feels, for the phone in charge.
+    feel(f,level,t){if(on&&host&&!host.away)host.feel.step(f,level,t);},
     // The camera pad works whatever steers, so a keyboard rider can keep a phone beside it for the camera.
     look(dt){host?.turns.step(dt);},
     clear(){for(const p of phones.values())p.thumbs.forget();},

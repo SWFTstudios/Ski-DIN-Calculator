@@ -4,10 +4,12 @@
    knuckle: stands by the landing with the camera at knee height, so you fly past against the sky.
    long:    a long lens at the bottom of the landing, with the hill pressed flat behind you.
    follow:  a real person riding with you (filmers.js), with a top speed, slow hands and a limit to what they will jump.
+   angle:   one of the angles in the library (angles.js), standing or riding.
    Everything here is a plain function of the time in the recording: jumping to a moment gives the same picture as playing up to it. */
 import {makePlayer} from './replay.js';
 import {spawn} from './freeride.js';
 import './filmers.js';
+import './angles.js';
 export const CREW=['side','knuckle','long'];
 const HZ=30, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), mix=(a,b,u)=>a+(b-a)*u, ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u);};
 function smooth(a,seconds){
@@ -81,25 +83,30 @@ export function makeCrew(take,course){
         keys.push([q,a*t.side*Math.PI/180,r,h]);}
     });
     if(!keys.length)keys.push([0,.8,4.6,1]);
+    return glide(keys);
+  }
+  // A lens carried round you, from places in time: [seconds, how far round, metres away, above the snow]. With `fly` it leaves the jump where you did.
+  function glide(keys,fly=false){
     const a=new Float64Array(n), r=new Float64Array(n), h=new Float64Array(n);
     for(let i=0,k=0;i<n;i++){const t=i/HZ;while(k<keys.length-1&&t>keys[k+1][0])k++;
       const p=keys[k], q=keys[Math.min(k+1,keys.length-1)], u=q===p?0:ease((t-p[0])/(q[0]-p[0]));
       a[i]=mix(p[1],q[1],u);r[i]=mix(p[2],q[2],u);h[i]=mix(p[3],q[3],u);}
     const A=smooth(a,.22), D=smooth(r,.22), rise=smooth(h,.2), es=new Float64Array(n), ex=new Float64Array(n), low=new Float64Array(n);
-    for(let i=0;i<n;i++){es[i]=S[i]-Math.cos(A[i]-W[i])*D[i];const room=course.half(es[i])+1;ex[i]=clamp(X[i]+Math.sin(A[i]-W[i])*D[i],-room,room);low[i]=course.height(es[i],ex[i])+.45;}
+    for(let i=0;i<n;i++){es[i]=S[i]-Math.cos(A[i]-W[i])*D[i];const room=course.half(es[i])+1;ex[i]=clamp(X[i]+Math.sin(A[i]-W[i])*D[i],-room,room);low[i]=course.height(es[i],ex[i])+.45;
+      if(fly)for(const c of things)if(!c.rail&&i>=c.a&&i<=c.b+HZ){let j=i,d=1e9;for(let k=Math.max(0,i-HZ);k<=i;k++){const e=Math.hypot(path.s[k]-es[i],path.x[k]-ex[i]);if(e<d){d=e;j=k;}}low[i]=Math.max(low[i],path.y[j]+.45);}}
     const floor=smooth(highest(low,.1),.12), want=new Float64Array(n);
     for(let i=0;i<n;i++){const y=floor[i]-.45+rise[i];want[i]=Math.min(y+2.6,clear(es[i],ex[i],y,i));}
     const ey=smooth(highest(want,.12),.16);
     return {moving:true,s:es,x:ex,y:ey.map((y,i)=>Math.max(y,low[i]))};
   }
   // Put someone who stands still where they are safe and can see you.
-  function settle(p,long){
+  function settle(p,long,apart=2.4){
     const room=course.half(p.s)+.5;p.x=clamp(p.x,-room,room);
     // Never stand where you are about to ride.
     const off=i=>course.open?Math.hypot(path.s[i]-p.s,path.x[i]-p.x):Math.abs(path.s[i]-p.s);
     let j=at(p.from);for(let i=j;i<=at(p.to);i++)if(off(i)<off(j))j=i;
-    if(course.open){if(off(j)<2.4)[p.s,p.x]=by(path.s[j],path.x[j],0,2.4,j);for(let i=0;i<8&&course.block(p.s,p.x);i++)p.s+=1.5;}else
-    if(Math.abs(path.s[j]-p.s)<3&&Math.abs(path.x[j]-p.x)<2.4){const k=path.x[j]>p.x?-1:1, x=path.x[j]+k*2.4;p.x=Math.abs(x)>room?path.x[j]-k*2.4:x;}
+    if(course.open){if(off(j)<apart)[p.s,p.x]=by(path.s[j],path.x[j],0,(p.side||1)*apart,j);for(let i=0;i<8&&course.block(p.s,p.x);i++)p.s+=1.5;}else
+    if(Math.abs(path.s[j]-p.s)<3&&Math.abs(path.x[j]-p.x)<apart){const k=path.x[j]>p.x?-1:1, x=path.x[j]+k*apart;p.x=Math.abs(x)>room?path.x[j]-k*apart:x;}
     const y=course.height(p.s,p.x)+p.h;p.y=y;
     for(let i=p.see[0];i<=p.see[1];i+=2)if(Math.hypot(path.s[i]-p.s,path.x[i]-p.x)>1)p.y=Math.max(p.y,clear(p.s,p.x,y,i));
     p.y=Math.min(p.y,y+(long?6:2.4));
@@ -222,13 +229,42 @@ export function makeCrew(take,course){
     const as=lens(S), ax=lens(aimX), ay=lens(aimY);
     return {follow:true,who,gear,calls,stands,s:es,x:ex,y:eye,as,ax,ay,size,post,still,thumps};
   }
+  /* One angle from the library, on this ride. */
+  function angled(id,{side:want,near,high}){
+    const A=ANGLES.LIST[id], wish=want==='left'?1:want==='right'?-1:0, last=(n-1)/HZ;
+    if(A.ride){
+      const keys=[], home=wish||things[0]?.side||1, spot=(t,k,[a,r,h])=>keys.push([t,a*k*Math.PI/180,Math.max(1.6,r*near),h*high]);
+      things.forEach((t,i)=>{
+        const k=wish||t.side, d=t.land-t.off, before=things[i-1]?.land??-9, after=things[i+1]?.off??1e9;
+        const list=[[0,-1.4,...A.ride],...(A.trick||[]),[1,1.8,...A.ride]].map(([u,sec,...v])=>[u*d+sec,v]).sort((a,b)=>a[0]-b[0]);
+        for(const [q,v] of list)if(!(q<0&&t.off+q<before+.35||q>d&&t.off+q>after-.35)&&!(keys.length&&t.off+q<=keys.at(-1)[0]))spot(t.off+q,k,v);
+      });
+      if(!keys.length)spot(0,home,A.ride);
+      return {...glide(keys,A.fly),A};
+    }
+    const P=A.stand, list=[], out=P.out*near, down=P.down*near, step=P.every;
+    const put=(p,j,k)=>{p.h=P.high*high;p.side=k;p.a=j;const q=settle(p,!!P.far,Math.min(2.4,1.5+out*.3));q.aim=mid[clamp(j,0,n-1)];list.push(q);};
+    const fill=(from,to)=>{const m=Math.max(1,Math.round((to-from)/step));for(let i=0;i<m;i++){
+      const a=mix(from,to,i/m), b=mix(from,to,(i+1)/m), j=at(mix(a,b,P.at)), k=wish||(path.x[j]>0?-1:1), [s,x]=by(path.s[j],path.x[j],down,k*(out+1.4),j);put({from:a,to:b,s,x,see:[at(a),at(b)]},at((a+b)/2),k);}};
+    let free=0;
+    things.forEach((t,i)=>{
+      const next=things[i+1], from=Math.max(free,t.off-(t.rail?Math.max(.8,P.lead??1.5):P.lead??(A.fill?2.2:1.5))), end=Math.min(last,t.land+1.5), to=next?Math.min(end,(t.land+next.off)/2):end, k=wish||t.side;
+      if(from-free>2.2)fill(free,from);else if(list.length)list.at(-1).to=from;
+      const j=Math.round(mix(t.a,t.b,P.u)), [s,x]=by(mix(t.s0,t.s1,P.u),course.open?path.x[j]:t.x,down,k*(out+t.wide),j);
+      put({from:from-free>2.2||list.length?from:0,to,s,x,see:[t.a,Math.min(n-1,t.b+HZ)]},Math.round((t.a+t.b)/2),k);free=to;
+    });
+    if(last-free>2.2||!list.length)fill(free,last);else list.at(-1).to=last;
+    return {list,A};
+  }
+  const angles=new Map();
+  function angleFor(a){const c=ANGLES.tidy(a), id=JSON.stringify(c);let p=angles.get(id);if(!p){if(angles.size>30)angles.delete(angles.keys().next().value);p=angled(c.id,c);angles.set(id,p);}return p;}
   const people=new Map();
   // The same settings always give the same film, so it is worked out once.
   function planFor(filmer){const F=FILMER.tidy(filmer), id=JSON.stringify(F);let p=people.get(id);if(!p){if(people.size>11)people.delete(people.keys().next().value);p=follow(F);people.set(id,p);}return p;}
   // Between two samples, but never through a cut.
   const cutAt=(plan,a,t)=>{const q=clamp(t*HZ,0,n-1), i=Math.min(n-2,q|0);return plan.post[i]===plan.post[i+1]?mix(a[i],a[i+1],q-i):a[i];};
   const wave=(t,a,b,c)=>.6*Math.sin(t*a+c)+.4*Math.sin(t*b+c*2.3);
-  function filmed(t,{look=[0,0],size=0,tall=false,calm=false,filmer}={}){
+  function filmed(t,{look=[0,0],size=0,tall=false,calm=false,much=calm?0:1,filmer}={}){
     const plan=planFor(filmer), {who,gear}=plan, i=clamp(Math.floor(t*HZ),0,n-1), still=!!plan.still[i];
     const ts=between(path.s,t), tx=between(path.x,t), ty=between(mid,t);let s=cutAt(plan,plan.s,t), x=cutAt(plan,plan.x,t), y=cutAt(plan,plan.y,t);
     if(look[0]||look[1]){
@@ -245,13 +281,13 @@ export function makeCrew(take,course){
     let ox=wx(between(plan.as,t),between(plan.ax,t))-you[0], oy=between(plan.ay,t)-you[1], oz=between(plan.as,t)-ts;
     const off=Math.hypot(ox,oz), kx=off>wide*most?wide*most/off:1;ox*=kx;oz*=kx;oy=clamp(oy,-half*most,half*most);
     const to=[you[0]+ox,you[1]+oy-half*.08,you[2]+oz];let roll=0;
-    if(!calm){
-      const hand=who.shake*gear.shake*(still?.45:.5+.5*Math.min(1,Math.abs(between(path.s,t+.05)-between(path.s,t-.05))*10/18)), q=half*hand*.03;
+    if(much>0){
+      const hand=much*who.shake*gear.shake*(still?.45:.5+.5*Math.min(1,Math.abs(between(path.s,t+.05)-between(path.s,t-.05))*10/18)), q=half*hand*.03;
       to[0]+=q*wave(t,4.7,11.3,1);to[1]+=q*(wave(t,6.1,13.9,2)+.35*Math.sin(t*23+who.eye));
       if(!still)eye[1]+=.03*hand*Math.sin(t*7.9);
       // Their own landing goes through the arms into the picture, and so does the odd bump.
-      for(const [a,k] of plan.thumps)if(t>=a&&t<a+.9)to[1]-=half*.16*k*(.35+gear.shake*.65)*Math.exp(-(t-a)*6)*Math.sin((t-a)*21);
-      if(who.shake>1.2&&!still){const beat=1.9, k=Math.floor(t/beat), r=Math.abs(Math.sin(k*91.7)), a=t-(k+r*.6)*beat;if(a>0&&a<.5)to[r>.5?0:1]+=half*.05*who.shake*gear.shake*Math.exp(-a*8)*Math.sin(a*26);}
+      for(const [a,k] of plan.thumps)if(t>=a&&t<a+.9)to[1]-=much*half*.16*k*(.35+gear.shake*.65)*Math.exp(-(t-a)*6)*Math.sin((t-a)*21);
+      if(who.shake>1.2&&!still){const beat=1.9, k=Math.floor(t/beat), r=Math.abs(Math.sin(k*91.7)), a=t-(k+r*.6)*beat;if(a>0&&a<.5)to[r>.5?0:1]+=much*half*.05*who.shake*gear.shake*Math.exp(-a*8)*Math.sin(a*26);}
       if(!gear.level)roll=hand*(.02*Math.sin(t*1.7+who.eye)+.008*Math.sin(t*5.3));
     }
     return {eye,at:to,fov,roll,post:plan.post[i],far};
@@ -266,9 +302,9 @@ export function makeCrew(take,course){
       from:(t,x,z)=>spot(t,z,x-course.centre(z))};
   }
   /* One picture. `look` is how far you dragged the camera round and up, `size` how big you are in it: -1 wide, 0 medium, 1 close. */
-  function shot(kind,t,{look=[0,0],size=0,tall=false,calm=false,filmer}={}){
-    if(kind==='follow')return filmed(t,{look,size,tall,calm,filmer});
-    const plan=plans[kind]||=kind==='side'?side():posts(kind==='long');
+  function shot(kind,t,{look=[0,0],size=0,tall=false,calm=false,much=calm?0:1,filmer,angle}={}){
+    if(kind==='follow')return filmed(t,{look,size,tall,much,filmer});
+    const plan=kind==='angle'?angleFor(angle):plans[kind]||=kind==='side'?side():posts(kind==='long'), A=plan.A;
     const ts=between(path.s,t);let tx=between(aimX,t), ty=between(aimY,t), s,x,y,post=0,about=[ts,tx];
     if(plan.moving){s=between(plan.s,t);x=between(plan.x,t);y=between(plan.y,t);}
     else{post=plan.list.findIndex(p=>t<p.to);if(post<0)post=plan.list.length-1;({s,x,y,about}=plan.list[post]);}
@@ -279,19 +315,42 @@ export function makeCrew(take,course){
     }
     // Right next to the lens there is no time for a hand to lag behind you.
     const near=1-ease((Math.hypot(ts-s,tx-x)-2)/5);tx=mix(tx,between(path.x,t),near);ty=mix(ty,between(mid,t),near);
-    const long=kind==='long', wx=(s,x)=>course.centre(s)+x;
+    const long=kind==='long', wx=(s,x)=>course.centre(s)+x;ty+=A?.aim||0;
     const eye=[wx(s,x),y,s], to=[wx(ts,tx),ty,ts], far=Math.max(1.2,Math.hypot(to[0]-eye[0],to[1]-eye[1],to[2]-eye[2]));
+    if(A)return through(A,plan,post,t,{eye,to,far,size,tall,much});
     // Zoom so you fill the same share of the picture however far away you are, as far as the lens goes.
     const share=(tall?.4:.54)*[.6,1,1.4][Math.round(size)+1], [lo,hi]=long?[3.5,40]:tall?[26,78]:[22,66];
     const fov=clamp(2*Math.atan(2.3/(2*share*far))*180/Math.PI,lo,hi), half=Math.tan(fov*Math.PI/360)*far;
     // A little high in the frame, with the snow you are going to land on below.
     to[1]-=half*.12;
     let roll=0;
-    if(!calm){ // held by hand
-      const w=plan.moving?1:.45;
+    if(much>0){ // held by hand
+      const w=much*(plan.moving?1:.45);
       to[0]+=half*w*(.02*Math.sin(t*5.1)+.011*Math.sin(t*11.3+1));to[1]+=half*w*(.02*Math.sin(t*6.3+2)+.012*Math.sin(t*13.7));
-      if(plan.moving)eye[1]+=.02*Math.sin(t*7.9);
+      if(plan.moving)eye[1]+=much*.02*Math.sin(t*7.9);
       roll=w*(.012*Math.sin(t*2.3)+.006*Math.sin(t*5.9+.7));
+    }
+    return {eye,at:to,fov,roll,post,far};
+  }
+  // The glass and the hands of an angle from the library.
+  function through(A,plan,post,t,{eye,to,far,size,tall,much}){
+    const zoom=[.68,1,1.45][Math.round(size)+1]*(tall?.8:1), p=plan.list?.[post], mark=p&&[course.centre(p.about[0])+p.about[1],p.aim,p.about[0]];
+    // Someone standing with a wide lens still zooms in when you are far off.
+    // A zoom is set for the middle of the shot and only partly follows, so you still grow as you come closer.
+    const set=mark?Math.sqrt(far*Math.max(1.2,Math.hypot(mark[0]-eye[0],mark[1]-eye[1],mark[2]-eye[2]))):far;
+    const fov=clamp(2*Math.atan((A.lens?Math.min(Math.tan(A.lens*Math.PI/360),mark?1.9/(2*.17*far):9):1.9/(2*A.fill*set))/zoom)*180/Math.PI,2.5,A.lens?96:60), half=Math.tan(fov*Math.PI/360)*far;
+    // Let you move about in a picture that stays put, and turn before you reach the edge of it.
+    if(mark&&A.slack){
+      const dx=mark[0]-to[0], dz=mark[2]-to[2], dy=mark[1]-to[1], d=Math.hypot(dx,dz)||1, wide=half*(tall?.5:1.5)*A.slack*.62, high=half*A.slack*.55, k=wide*Math.tanh(d/wide)/d;
+      to[0]+=dx*k;to[2]+=dz*k;to[1]+=high*Math.tanh(dy/high);
+    }
+    if(!A.aim)to[1]-=half*.1;
+    let roll=0;
+    if(much>0){
+      const w=half*much*.05;to[0]+=w*wave(t,5.1,11.3,1);to[1]+=w*wave(t,6.3,13.7,2);roll=much*.014*wave(t,2.3,5.9,.7);
+      if(plan.moving)eye[1]+=much*.02*Math.sin(t*7.9);
+      // One bob for every step of someone running.
+      if(A.bob){const b=Math.abs(Math.sin(t*8.6));eye[1]+=much*.05*b;to[1]+=half*much*.045*(b-.6);to[0]+=half*much*.03*Math.sin(t*8.6);}
     }
     return {eye,at:to,fov,roll,post,far};
   }

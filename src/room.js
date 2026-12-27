@@ -1,7 +1,9 @@
 // Riding together. Each group is one Room: up to eight riders joined by a WebSocket, passing on each other's moves.
 // A Room also pairs a big screen with the phones that steer its riders: the phones talk to the screen, the screen to each phone, never to each other.
 // Nothing about anyone is stored. A name and a look live only as long as that rider is connected, and a group is forgotten a day after it was last used.
+// The one thing it keeps until then is which ghosts were left for the group (ghosts.js), for friends who join later.
 import { publicLook } from './api.js';
+import { GHOST } from './ghosts.js';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE = /^[A-HJKMNP-Z2-9]{6}$/, DAY = 864e5;
 export const SEATS = 8;
 export const PADS = 8; // phones on one screen
@@ -27,8 +29,9 @@ export async function rooms(req, env) {
 }
 
 const text = (v, n) => typeof v === 'string' ? v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n) : '';
+const RUN = /^([a-z0-9]{1,20}|own1[a-z0-9]{1,241})$/i; // a mountain, or a park someone built: its name holds the whole layout (public/parks.js)
 // What the others are told about a rider. Field by field, so nothing else someone's phone sends gets passed on.
-export const card = m => ({ name: text(m.name, 16) || 'Rider', sport: m.sport === 'board' ? 'board' : 'ski', goofy: m.goofy === true, poles: m.poles === true, run: /^[a-z0-9]{1,20}$/i.test(m.run) ? m.run : 'laps', look: publicLook(m.look && typeof m.look === 'object' ? m.look : {}) });
+export const card = m => ({ name: text(m.name, 16) || 'Rider', sport: m.sport === 'board' ? 'board' : 'ski', goofy: m.goofy === true, poles: m.poles === true, run: typeof m.run === 'string' && RUN.test(m.run) ? m.run : 'laps', look: publicLook(m.look && typeof m.look === 'object' ? m.look : {}) });
 
 // Friends on one screen each hold a place of their own. `with` is the rider whose screen it is, and `mute` asks for no copies.
 const sharing = m => ({ ...Number.isInteger(m.with) && m.with > 0 ? { with: m.with } : {}, ...m.mute === true ? { mute: true } : {} });
@@ -86,12 +89,14 @@ export class Room {
       if (this.riders().length >= SEATS) return this.leave(ws, 'full');
       ws.serializeAttachment(a);
       const shown = seen(a);
-      this.say(ws, { t: 'in', you: a.n, riders: others.map(([, o]) => seen(o)) });
+      const left = await this.ctx.storage.get('ghosts');
+      this.say(ws, { t: 'in', you: a.n, riders: others.map(([, o]) => seen(o)), ...left ? { ghosts: left } : {} });
       return this.tell({ t: 'rider', ...shown }, ws);
     }
     if (!me?.n) return;
     if (d.t === 'look') { const a = { n: me.n, key: me.key, ...card(d), ...sharing(me) }; ws.serializeAttachment(a); return this.tell({ t: 'rider', ...seen(a) }, ws); }
     if (d.t === 'trick') { const name = text(d.name, 60), pts = Math.round(+d.pts); if (name && pts > 0 && pts < 1e5) this.tell({ t: 'trick', n: me.n, name, pts }, ws); return; }
+    if (d.t === 'ghost') { if (!GHOST.test(d.id)) return; const left = await this.ctx.storage.get('ghosts') || []; if (!left.includes(d.id)) await this.ctx.storage.put('ghosts', [...left, d.id].slice(-12)); return this.tell({ t: 'ghost', n: me.n, id: d.id }, ws); }
     if (d.t === 'drop') { if (now - (this.dropped || 0) < 5000) return; this.dropped = now; return this.tell({ t: 'drop', n: me.n, run: me.run }); }
   }
   /* A screen shows the code. Phones that scan it become controllers. */

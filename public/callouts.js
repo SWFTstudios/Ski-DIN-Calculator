@@ -32,6 +32,8 @@ const CALLOUTS=(()=>{
     }
     if(/flip$|swap$|press$|air$/i.test(s))return [s.toLowerCase(),s];
     if(/^K-Fed/.test(s))return ['k-fed','K-Fed'];
+    if(s==='Locked in')return null; // praise for the whole rail, known only at its end
+    if(/^(Stump bonk|Transfer|Zero spin|One ski)$/.test(s))return [s.toLowerCase(),s];
     if(/^(Rail|Jump|Tree line|Perfect|Good|Late|Popped|Landing)/.test(s)||/\d/.test(s))return null;
     const g=s.replace('Tweaked ','');return [grabWord(g)+(i?'':' grab'),s,'grab'];
   }
@@ -169,6 +171,9 @@ const CALLOUTS=(()=>{
     for(const n of ['ninety','one-eighty','two-seventy','three-sixty','four-fifty','six-thirty'])add(n+' out');for(const n of ['two-seventy','three-sixty','four-fifty'])add('pretzel '+n+' out');
     for(const b of ['butter','nose butter','tail butter'])for(const n of ['',' ninety',' one-eighty',' two-seventy',' three-sixty',' five'])add(b+n);
     for(const g of grabs.map(grabWord))add(g,g+' grab','to '+g);
+    // Names that came later go last, so the lines already recorded keep their numbers.
+    for(const f of ['underflip','double underflip','triple underflip','quad underflip'])add(f);for(const n of [540,720,900,1080])add('underflip '+DEG[n]);for(const n of [900,1080,1260,1440])add('double underflip '+DEG[n]);
+    add('stump bonk','transfer','zero spin','one ski');
     return [...out].map(s=>s.replace(/,/g,''));
   }
   return {VOICES,words,read,plan,every,draw,pieces,script,makeVoice,unpack,guess};

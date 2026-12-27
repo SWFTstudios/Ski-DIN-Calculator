@@ -4,6 +4,7 @@
 import * as T from './vendor/three-0.170.0.module.min.js';
 import './actioncam.js';
 import './selfie.js';
+import './cell.js';
 import {firstPerson,makeMovers,MOVED,MOVERS} from './views.js';
 import {shake} from './headcam.js';
 const CAM=globalThis.ACTIONCAM, V=(...a)=>new T.Vector3(...a), {clamp,smoothstep,degToRad}=T.MathUtils;
@@ -19,7 +20,7 @@ const HELMET={helmet:[0,.135,.03],side:[-.112,.035,.045],chin:[0,-.07,.125],eyes
 const facing=(to,dir,upward)=>to.setFromRotationMatrix(m2.lookAt(ORIGIN,dir,upward));
 
 /* Sets cam.position and cam.quaternion. `eyes` is the head movement memory the first person view uses. `ground(s,x)` is the snow. */
-export function aim(cam,r,p,course,s,mem,eyes,look,dt,{cut=false,calm=false,ground=null}={}){
+export function aim(cam,r,p,course,s,mem,eyes,look,dt,{cut=false,calm=false,ground=null,much}={}){
   dt=Math.max(0,dt);if(cut)Object.assign(mem,memory(),{q:mem.q,wet:mem.wet});
   const mount=CAM.MOUNTS[s.mount],H=r.H,planet=CAM.LENS[s.lens].kind==='planet',air=p.surface==='air'&&!p.slip,loose=s.stable==='off'&&!calm,spot=planet?'above':s.mount;
   mem.t+=dt;if(mem.hit)mem.hit.s+=dt;
@@ -87,12 +88,13 @@ export function aim(cam,r,p,course,s,mem,eyes,look,dt,{cut=false,calm=false,grou
     const off=mem.q.angleTo(raw);if(off>most&&keep!=='lock'&&keep!=='balance')mem.q.slerp(raw,1-most/off);
   }
   cam.quaternion.copy(mem.q);
-  if(!calm&&!planet){
+  if(much===undefined?!calm&&!planet:much>0){
     // What is left of the snow in the picture: all of it with steadying off, a trace of it with it on.
-    const left=(loose?1:s.stable==='on'?.22:.08)*(mount.stick?.5:1),onSki=mount.group==='On your gear'?1.6:1;
+    // The shake slider, once it is moved, says how much instead: 1 is what a camera with no steadying sees.
+    const own=much===undefined, rough=loose||!own, left=(own?loose?1:s.stable==='on'?.22:.08:1)*(mount.stick?.5:1),onSki=mount.group==='On your gear'?1.6:1;
     b.copy(cam.position);q.copy(cam.quaternion);
-    shake(cam,{t:mem.t,buzz:air||p.foot?0:Math.min(1.6,p.buzz*onSki+(loose?p.v/40:0)),hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
-    cam.position.lerpVectors(b,cam.position,Math.min(1,left*1.5));cam.quaternion.slerpQuaternions(q,cam.quaternion.clone(),left*(loose?1.8:1));
+    shake(cam,{much:own?1:much,t:mem.t,buzz:air||p.foot?0:Math.min(1.6,p.buzz*onSki+(rough?p.v/40:0)),hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
+    cam.position.lerpVectors(b,cam.position,Math.min(1,left*1.5));cam.quaternion.slerpQuaternions(q,cam.quaternion.clone(),left*(rough?1.8:1));
   }
   cam.updateMatrixWorld();
 }
@@ -100,7 +102,7 @@ export function aim(cam,r,p,course,s,mem,eyes,look,dt,{cut=false,calm=false,grou
 /* The 360 camera on your own pole, filmed again afterwards. `eye` is where the hand, the arm and the pole really put it. The camera saw every
    way at once, so only the direction and the lens are chosen here: `k` is one framing from SELFIE.at plus {cam, track, horizon, steady}. */
 const aimAt=V(), lift=V();
-export function aimSelf(cam,eye,r,p,course,k,mem,dt,{cut=false}={}){
+export function aimSelf(cam,eye,r,p,course,k,mem,dt,{cut=false,much=k.steady===false?1:0}={}){
   const P=SELFIE.PROFILES[k.cam]||SELFIE.PROFILES.flow;dt=Math.max(0,dt);
   if(!eye){r.spin.getWorldPosition(b);eye=b.add(up.set(0,.4,1.4));}
   cam.position.copy(eye);
@@ -128,8 +130,33 @@ export function aimSelf(cam,eye,r,p,course,k,mem,dt,{cut=false}={}){
     const flatly=Math.hypot(lift.x,lift.y);if(flatly>.05)roll=Math.atan2(-lift.x,lift.y)*(k.horizon===false?1:.35)*Math.min(1,flatly*2);
   }
   cam.quaternion.multiply(q.setFromAxisAngle(Z,roll-degToRad(k.roll||0)));
-  if(k.steady===false)shake(cam,{t:mem.t,buzz:p.surface==='air'||p.foot?0:Math.min(1.4,p.buzz+p.v/45),hits:[],step:0});
+  if(much>0)shake(cam,{much,t:mem.t,buzz:p.surface==='air'||p.foot?0:Math.min(1.4,p.buzz+p.v/45),hits:[],step:0});
   mem.shot=Object.assign(mem.shot||{...CAM.START,camera:'x6',lens:'mega',mount:'front',look:'natural',stable:'on',fps:0,wet:false},{self:k,grade:P.grade,sharp:P.sharp,ev:P.grade.ev});
+  cam.updateMatrixWorld();
+}
+
+/* A phone in the hand. `eye` is where its lens really is, `c` is {model, shot, hand, ultra} from cell.js, and `pace` is how fast time runs, so slow motion
+   isn't held longer on screen. A selfie turns with your body, so in a flip you stay put and the mountain goes round. */
+export function aimCell(cam,eye,r,p,course,c,mem,eyes,look,dt,{cut=false,much=1}={}){
+  const M=CELL.MODELS[c.model],selfie=c.shot!=='pov',air=p.surface==='air'&&!p.slip,fov=CELL.view(c);dt=Math.max(0,dt);
+  if(cut||!mem.q)Object.assign(mem,{q:mem.q||new T.Quaternion(),on:false,t:0,hit:null,air:false});
+  mem.t+=dt;if(mem.hit)mem.hit.s+=dt;if(mem.air&&!air)mem.hit={s:.001,k:clamp(p.impact,.15,1)};mem.air=air;
+  cam.position.copy(eye);
+  if(selfie){
+    r.inside(false); // a handheld shot, seen through your own eyes, puts the head away. Here it is the picture.
+    r.head.getWorldPosition(aimAt);r.spin.getWorldPosition(lift);aimAt.lerp(lift,.12);
+    up.set(0,1,0).transformDirection(r.spin.matrixWorld);up.lerp(Y,.45*Math.max(0,up.y)).normalize();
+    facing(raw,a.subVectors(aimAt,eye).normalize(),up);raw.multiply(q.setFromAxisAngle(Y,look.a)).multiply(q2.setFromAxisAngle(X,look.e));
+  }else{
+    head.fov=fov;firstPerson(head,r,p,course,look,eyes,dt,true); // you point it where you look
+    raw.copy(head.quaternion).multiply(q.setFromAxisAngle(X,.05));if(!air&&!p.foot)raw.multiply(q.setFromAxisAngle(Z,(p.rail?-p.tip*.2:-p.edge*.3)*M.rough));
+  }
+  // The hand comes a moment late. In a selfie never by much, or your face would leave the picture.
+  if(!mem.on||cut){mem.q.copy(raw);mem.on=true;}
+  else{mem.q.slerp(raw,1-Math.exp(-dt/M.lag));const off=mem.q.angleTo(raw),most=selfie?.07:.2;if(off>most)mem.q.slerp(raw,1-most/off);}
+  cam.quaternion.copy(mem.q);
+  if(much>0)shake(cam,{much:much*M.rough*(selfie?.7:1),t:mem.t,buzz:air||p.foot?0:Math.min(1.5,p.buzz+p.v/40),hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
+  mem.shot=Object.assign(mem.shot||{...CAM.START,camera:'x6',lens:'mega',mount:'front',look:'natural',stable:'on',wet:false},{self:{fov,bend:0},grade:M.grade,sharp:M.sharp,ev:M.grade.ev,iso:M.iso,rows:M.rows,cheap:M.cheap,fps:M.fps/Math.max(.05,c.pace||1)});
   cam.updateMatrixWorld();
 }
 
@@ -190,8 +217,8 @@ export function makeActionLens(gl){
         gl_FragColor=vec4(c,z/max(-l.z,.05));
       }`});
   const finish=new T.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader,
-    uniforms:{...shared,...movers.uniforms,image:{value:null},now:{value:new T.Matrix3()},then:{value:new T.Matrix3()},moved_:{value:new T.Vector3()},reach:{value:0},shape:{value:1},px:{value:new T.Vector2()},gain:{value:new T.Vector3(1,1,1)},grade:{value:new T.Vector4(1,1,0,0)},sharp:{value:0},grain:{value:0},seed:{value:0},rim:{value:0},hdr:{value:0}},
-    fragmentShader:`precision highp float;varying vec2 v;uniform sampler2D image;uniform mat3 now,then;uniform vec3 moved_,gain;uniform vec4 grade;uniform vec2 px;uniform float reach,shape,sharp,grain,seed,rim,hdr;${LENSGLSL}${MOVED}
+    uniforms:{...shared,...movers.uniforms,image:{value:null},now:{value:new T.Matrix3()},then:{value:new T.Matrix3()},moved_:{value:new T.Vector3()},reach:{value:0},shape:{value:1},px:{value:new T.Vector2()},gain:{value:new T.Vector3(1,1,1)},grade:{value:new T.Vector4(1,1,0,0)},sharp:{value:0},grain:{value:0},seed:{value:0},rim:{value:0},hdr:{value:0},cheap:{value:0}},
+    fragmentShader:`precision highp float;varying vec2 v;uniform sampler2D image;uniform mat3 now,then;uniform vec3 moved_,gain;uniform vec4 grade;uniform vec2 px;uniform float reach,shape,sharp,grain,seed,rim,hdr,cheap;${LENSGLSL}${MOVED}
       float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
       vec3 view(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,step(.0031308,c));}
       void main(){
@@ -208,6 +235,9 @@ export function makeActionLens(gl){
         // Cheap glass splits colours a little toward the corners.
         if(rim>0.){vec2 o=(v-.5)*r2*rim;c.r+=texture2D(image,v+o).r-mid.r;c.b+=texture2D(image,v-o).b-mid.b;}
         if(sharp>0.&&length(streak)<.004){vec3 n=(texture2D(image,v+vec2(px.x,0.)).rgb+texture2D(image,v-vec2(px.x,0.)).rgb+texture2D(image,v+vec2(0.,px.y)).rgb+texture2D(image,v-vec2(0.,px.y)).rgb)*.25;c+=clamp((mid.rgb-n)*sharp,-.09,.09);}
+        // Squeezed small, a video keeps its light and loses its colour: that comes in blocks of eight. The block lends only its colour, never its
+        // light, or dark cloth against snow gets grey squares along its edge.
+        if(cheap>0.){vec3 w=vec3(.299,.587,.114),b=texture2D(image,(floor(v/px/8.)+.5)*8.*px).rgb;float y=dot(c,w),d=dot(b,w);c=mix(c,max(vec3(0.),y+(b-d)*min(1.,y/max(d,.002))),cheap*.75);}
         c=max(c,0.)*gain*(1.-.2*r2*r2);
         c=view(c/(1.+max(vec3(0.),c-.92)*.5));
         float y=dot(c,vec3(.299,.587,.114));
@@ -217,25 +247,28 @@ export function makeActionLens(gl){
         if(grade.w>0.)c+=mix(vec3(-.05,.0,.06),vec3(.05,.012,-.04),smoothstep(.2,.85,y))*grade.w;
         c=grade.z+c*(1.-grade.z);
         if(grain>0.){float g=h(gl_FragCoord.xy+seed)+h(gl_FragCoord.yx+seed*1.7+31.)-1.;c+=g*grain*(1.15-y*.7);}
+        if(cheap>0.){float n=mix(90.,26.,cheap);c=floor(c*n+.25+.5*h(floor(v/px)+seed))/n;}
         gl_FragColor=vec4(clamp(c,0.,1.),1.);
       }`});
   const draw=(material,to)=>{quad.material=material;gl.setRenderTarget(to);gl.render(scene2,flat);gl.setRenderTarget(null);};
   let atlas,sheet,tiles=[],key='',keyed='',o,clock=0;
   const thenQ=new T.Quaternion(),thenP=V();let before=false;
   function ready(s,quality){
-    gl.getDrawingBufferSize(size);const screen=size.x/size.y,k=[s.camera,s.lens,s.stable,s.zoom,s.frame,size.x,size.y,quality,s.self?.fov,s.self?.bend].join();if(k===key)return;const moving=!!s.self&&keyed===[size.x,size.y].join();keyed=s.self?[size.x,size.y].join():'';key=k;
+    gl.getDrawingBufferSize(size);const screen=size.x/size.y,k=[s.camera,s.lens,s.stable,s.zoom,s.frame,size.x,size.y,quality,s.self?.fov,s.self?.bend,s.rows].join();if(k===key)return;const moving=!!s.self&&keyed===[size.x,size.y].join();keyed=s.self?[size.x,size.y].join():'';key=k;
     o=s.self?SELFIE.optics(s.self,screen):CAM.optics(s,screen);tiles=plan(o);shared.lens.value.set(o.w,o.h,o.k,0);shared.bend.value.set(o.ax,o.ay);shared.box.value.fromArray(o.box);
+    // An old phone films small and the picture is blown up afterwards.
+    const small=s.rows?Math.min(1,s.rows/Math.min(size.x,size.y)):1,sx=Math.max(8,Math.round(size.x*small)),sy=Math.max(8,Math.round(size.y*small));
     // As many pixels as the middle of the picture needs, within what the chip can take.
-    const cols=tiles.length>3?3:tiles.length,rows=Math.ceil(tiles.length/cols),need=size.x*o.box[0]/2/(o.w*o.ax)*(tiles.length>1?.85:1)*(CAM.LENS[s.lens].kind==='planet'||s.self?.fov>200?1.6:1);
+    const cols=tiles.length>3?3:tiles.length,rows=Math.ceil(tiles.length/cols),need=Math.min(size.x,sx*1.6)*o.box[0]/2/(o.w*o.ax)*(tiles.length>1?.85:1)*(CAM.LENS[s.lens].kind==='planet'||s.self?.fov>200?1.6:1);
     let w=Math.max(...tiles.map(t=>t.r-t.l))*need,h=Math.max(...tiles.map(t=>t.t-t.b))*need;
     const most=size.x*size.y*(tiles.length>2?2.2:1.5)*quality*quality,shrink=Math.min(1,Math.sqrt(most/(w*h*tiles.length)),gl.capabilities.maxTextureSize/(w*cols),gl.capabilities.maxTextureSize/(h*rows));
     w=Math.max(16,Math.floor(w*shrink));h=Math.max(16,Math.floor(h*shrink));
     if(s.self){const n=64;w=Math.min(Math.ceil(w/n)*n,Math.floor(gl.capabilities.maxTextureSize/cols));h=Math.min(Math.ceil(h/n)*n,Math.floor(gl.capabilities.maxTextureSize/rows));} // a slow zoom would otherwise ask for new memory on every picture
     if(!atlas){
       atlas=new T.WebGLRenderTarget(w*cols,h*rows,{samples:Math.min(4,gl.capabilities.maxSamples),colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(w*cols,h*rows,T.UnsignedIntType)});
-      sheet=new T.WebGLRenderTarget(size.x,size.y,{type:T.HalfFloatType,depthBuffer:false});
+      sheet=new T.WebGLRenderTarget(sx,sy,{type:T.HalfFloatType,depthBuffer:false});
     }
-    atlas.setSize(w*cols,h*rows);sheet.setSize(size.x,size.y);atlas.scissorTest=true;
+    atlas.setSize(w*cols,h*rows);sheet.setSize(sx,sy);atlas.scissorTest=true;
     const u=bent.uniforms;u.grid.value.set(cols,rows);u.count.value=tiles.length;u.texel.value.set(.6/w,.6/h);u.shape.value=o.shape;
     tiles.forEach((t,i)=>{t.x=i%cols*w;t.y=Math.floor(i/cols)*h;t.w=w;t.h=h;u.face.value[i].setFromMatrix4(m.makeRotationFromQuaternion(q.copy(t.q).invert()));u.edge.value[i].set(t.l,t.b,t.r,t.t);});
     if(!moving)before=false;
@@ -244,7 +277,7 @@ export function makeActionLens(gl){
      `rate` is how fast time runs. Asked for 24 or 30 frames a second it holds each picture until the next is due. */
   function render(scene,cam,s,mem,amount,riders=[],dt=1/60,{cut=false,quality=1,dust=null,rate=1,open:held=null}={}){
     ready(s,quality);mem.owed+=dt;mem.since+=dt;
-    const hold=s.fps&&!cut&&before&&mem.owed<1/s.fps-.003;
+    const hold=s.fps&&!cut&&dt>0&&before&&mem.owed<1/s.fps-.003;
     if(!hold){
       mem.owed=s.fps&&mem.owed<2/s.fps?Math.max(0,mem.owed-1/s.fps):0;
       const near=.045,far=900,shadows=gl.shadowMap.autoUpdate,flake=dust?.material.size,low=CAM.MOUNTS[s.mount].group==='On your gear'; // down by the snow the flakes are close, so keep them small
@@ -261,7 +294,7 @@ export function makeActionLens(gl){
       draw(bent,sheet);
       const f=finish.uniforms,L=s.grade||CAM.LOOK[s.look],lapse=mem.since,open=held??CAM.shutter(s)*rate; // a replay can set the shutter for the whole video
       mem.since=0;clock=(clock+17.31)%997;
-      f.image.value=sheet.texture;f.px.value.set(1/size.x,1/size.y);f.shape.value=size.x/size.y;f.seed.value=clock;
+      f.image.value=sheet.texture;f.px.value.set(1/sheet.width,1/sheet.height);f.cheap.value=s.cheap||0;f.shape.value=size.x/size.y;f.seed.value=clock;
       f.reach.value=!cut&&before&&lapse>0?amount*Math.min(1.2,open/lapse):0;if(f.reach.value<.01)f.reach.value=0;
       f.now.value.setFromMatrix4(m.makeRotationFromQuaternion(cam.quaternion));f.then.value.setFromMatrix4(m.makeRotationFromQuaternion(q.copy(thenQ).invert()));f.moved_.value.subVectors(cam.position,thenP);
       movers.set(riders,cam.position);

@@ -86,15 +86,19 @@ button:disabled:is(#v-replay *){opacity:.4;cursor:default}
 /* The filmer */
 .filmer{display:grid;gap:8px}.filmer .of{display:none;gap:8px}[data-role=who] .of.who,[data-role=jumps] .of.jumps,[data-role=moves] .of.moves{display:grid}
 .filmer .pages{gap:4px}.filmer .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.filmer .pair label{display:grid;gap:3px;font-size:13px;font-weight:600;color:var(--soft)}.filmer .pair select{width:100%;min-width:0;min-height:44px;font-size:14px}
+.phoneCam{display:flex;gap:8px;margin-bottom:8px}.phoneCam label{flex:1 1 0;min-width:0;display:grid;gap:3px;font-size:13px;font-weight:600;color:var(--soft)}.phoneCam select{width:100%;min-width:0;min-height:44px;font-size:14px;padding-inline:6px}
 .filmer .of.moves{grid-template-columns:minmax(120px,38%) 1fr;gap:12px}.filmer .of.moves .stChips{flex-wrap:wrap;margin:0;padding:0;gap:4px}.filmer .of.moves .stChips button{padding:4px 9px;min-height:40px}
 .filmer .moves .slide{grid-template-columns:60px minmax(40px,1fr) 54px}
 #fMap{width:100%;aspect-ratio:1;border-radius:6px;background:var(--pale);touch-action:none;cursor:grab}#fMap path{fill:none;stroke-width:2.500;stroke-linecap:round}#fMap .mine{stroke:var(--soft)}#fMap .theirs{stroke:#1b63d8;stroke-dasharray:3 4}#fMap .see{fill:#1b63d8;opacity:.22}#fMap .you path{fill:var(--ink)}#fMap .cam{fill:#1b63d8;stroke:#fff;stroke-width:2}
+/* The angle library */
+.angles{display:grid;gap:8px;margin-bottom:8px;min-width:0}.angles .pages{gap:4px}.angles .set{display:grid;grid-template-columns:minmax(112px,34%) 1fr;gap:12px;align-items:center}.angles .from{display:grid;gap:3px;font-size:13px;font-weight:600;color:var(--soft)}.angles .from select{width:100%;min-width:0;min-height:44px;font-size:14px}.angles .slide{grid-template-columns:62px minmax(40px,1fr) 46px}.angles .adjust{display:none}
+@media(max-width:899px){.angles .adjust{display:block;order:-1}.angles[data-part=set] :is(.cards,.hint),.angles[data-part=pick] .set,[data-tab=camera]:has(.angles[data-part=pick]) :is(.angles~.stRowOf,.shaker){display:none}}
 /* 360 footage. On a phone one of four small pages at a time, two rows each like every other tool. */
 #v-replay:not(.has360) [data-goto=selfie]{display:none}
 [data-tab=selfie] .of{display:none}[data-page=aim] .of.aim,[data-page=lens] .of.lens,[data-page=views] .of.views,[data-page=moves] .of.moves,[data-page=look] .of.look{display:grid}
 @media(orientation:landscape) and (max-height:560px){[data-tab=selfie] .pages{flex-wrap:nowrap;gap:4px}[data-tab=selfie] .pages button{padding:0 7px;font-size:13px;min-height:36px}}
 [data-tab=selfie] .of{gap:6px}[data-tab=selfie] .of.aim{grid-template-columns:96px 1fr;gap:12px;align-items:center}
-@media(max-width:899px) and (orientation:portrait){body[data-view=replay]:not(.stBig):has(#v-replay[data-tab=camera] .filmer){--desk:calc(430px + var(--foot))}body[data-view=replay]:not(.stBig):has(#v-replay[data-tab=selfie]){--desk:calc(374px + var(--foot))}[data-tab=selfie] :is(.lens,.look) .slide{min-height:31px}[data-tab=selfie] .of.lens{gap:0}[data-tab=selfie] .look .slides{grid-template-columns:1fr auto;gap:12px;align-items:center}[data-tab=selfie] .look .slide{grid-template-columns:auto 1fr 40px}}
+@media(max-width:899px) and (orientation:portrait){body[data-view=replay]:not(.stBig):has(#v-replay[data-tab=camera] .filmer){--desk:calc(430px + var(--foot))}body[data-view=replay]:not(.stBig):has(#v-replay[data-tab=camera] .angles){--desk:calc(452px + var(--foot))}body[data-view=replay]:not(.stBig):has(#v-replay[data-tab=camera] .phoneCam){--desk:calc(374px + var(--foot))}body[data-view=replay]:not(.stBig):has(#v-replay[data-tab=selfie]){--desk:calc(374px + var(--foot))}[data-tab=selfie] :is(.lens,.look) .slide{min-height:31px}[data-tab=selfie] .of.lens{gap:0}[data-tab=selfie] .look .slides{grid-template-columns:1fr auto;gap:12px;align-items:center}[data-tab=selfie] .look .slide{grid-template-columns:auto 1fr 40px}}
 .slides{display:grid;gap:2px;min-width:0}.slide{display:grid;grid-template-columns:104px 1fr 54px;align-items:center;gap:8px;font-size:14px;font-weight:600;min-height:34px}.aim .slide{grid-template-columns:62px 1fr 46px}
 .slide span{color:var(--soft)}.slide input{width:100%;min-width:0;min-height:34px;margin:0;padding:0;border:0;background:none;accent-color:var(--go);touch-action:none}.slide output{text-align:right;font-variant-numeric:tabular-nums}
 .ticks{display:flex;flex-wrap:wrap;gap:4px 14px}.ticks .tick{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:600;min-height:30px}.ticks input{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--go)}
@@ -108,6 +112,22 @@ button:disabled:is(#v-replay *){opacity:.4;cursor:default}
 #studyRun label{display:grid;gap:4px;font-size:14px;font-weight:600}#studyRun .two{display:flex;gap:6px}#studyRun .two button{flex:1;padding:6px}
 #studyRun p{margin:0;font-size:14px;color:var(--soft)}#studyRun p:empty{display:none}
 #stNumbers{white-space:pre-line;font:600 14px/1.5 Archivo,system-ui;font-variant-numeric:tabular-nums}
+/* The coach takes the place of the tools and the timeline */
+.stLearn{display:flex;align-items:center;gap:12px;width:100%;padding:8px 14px;text-align:left;background:var(--pale)}.stLearn b,.stLearn small{display:block}.stLearn small{color:var(--soft);font-weight:400;font-size:13px}
+#coachRun{display:none}#v-replay[data-tab=coach] #coachRun{display:grid;grid-auto-rows:max-content;gap:8px;align-content:start;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+#v-replay[data-tab=coach] :is(.stTop,.tray,.stTabs,#studyRun,#stFit,header :not(#stBack,#stBack *)){display:none!important}
+#v-replay[data-tab=coach] header::after{content:"Coach";font:italic 800 26px/1 var(--race);text-transform:uppercase}
+body[data-view=replay]:has(#v-replay[data-tab=coach]){--desk:min(58dvh,458px)}
+#coachRun p{margin:0}#coachRun .head{display:flex;gap:8px}#coachRun .head select{flex:1;min-width:0;min-height:44px;padding:0 10px;font-weight:600;text-overflow:ellipsis}#coachRun .head button{flex:none;padding:6px 16px}
+#coachRun .coSteps button{position:relative}.coSteps i{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:#ff5a3c}
+.coTip{display:grid;grid-template-columns:1fr 104px;gap:10px;align-items:start}.coTip figure{margin:0}.coTip svg{width:100%}
+.coParts{display:flex;gap:2px 14px;flex-wrap:wrap}#coachRun .coParts button{min-height:40px;padding:0 1px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--soft);font-size:14px}#coachRun .coParts [aria-pressed=true]{color:var(--ink);border-color:var(--key)}
+#coachRun .cue{margin:0 0 3px;font:600 18px/1.3 Archivo,system-ui;min-height:3.9em}
+.coTip .ski{fill:var(--pale);stroke:var(--soft);stroke-width:1.5}.coTip .tip{fill:var(--ink)}.coTip .boot{fill:none;stroke:var(--ink);stroke-width:1.5}.coTip .press{fill:var(--acc);stroke:#0b0e0f;stroke-width:.8}.coTip .chest{stroke:var(--ink);stroke-width:5;stroke-linecap:round}.coTip .head{fill:var(--ink);stroke:var(--bg);stroke-width:1.5}.coTip .gaze{fill:none;stroke:var(--ink);stroke-width:2.500;stroke-linecap:round;stroke-linejoin:round}
+.coFeel{font-size:14px;color:var(--soft)}.coFeel b{font-weight:600}.coFind{padding:8px 12px;border-left:4px solid var(--line);background:var(--card);font-size:15px;line-height:1.35}.coFind.good{border-color:var(--acc)}.coFind.fix{border-color:#ff5a3c}
+.coGo{display:grid;grid-template-columns:52px 1fr 52px;gap:8px}.coGo button{min-height:48px;padding:0;display:grid;place-items:center}
+#coachRun .coWhy{min-height:32px;padding:0;border:0;background:none;color:var(--soft);font-size:13px;font-weight:400;line-height:1.3;text-align:left;text-decoration:underline;display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.coTip>div{min-width:0}
+.coSources{margin:12px 0;padding-left:20px;line-height:1.7}.coSources a{color:var(--link)}
 /* The picture as big as it goes, with only play and the timeline */
 .stBig #v-replay :is(header,.tray,.stTabs,#studyRun){display:none!important}
 body.stBig[data-view=replay]{--desk:calc(var(--clip) + 104px + var(--foot))!important;--lib:0px!important;--ins:0px!important;--head:calc(var(--notch) + var(--lip))}
@@ -119,6 +139,7 @@ body.stBig[data-view=replay]{--desk:calc(var(--clip) + 104px + var(--foot))!impo
 @media(orientation:landscape) and (max-height:560px){
   body[data-view=replay]:not(.stBig){--ins:clamp(320px,44vw,440px)!important;--desk:0px!important;--clip:36px}
   body:not(.stBig) .desk{inset:var(--head) 0 0 auto;width:var(--ins);height:auto;gap:4px;padding-top:0}
+  .coGo{position:sticky;bottom:0;padding:4px 0;background:var(--bg)}#coachRun .cue{min-height:0}
   #v-replay .card{width:92px;height:52px}.stRow [data-do=photo]{display:none!important}.stTabs button span{display:none}.stTabs button{min-height:40px;place-items:center}
 }
 /* Tablets on their side, small windows and TVs: the film along the bottom, one tool at a time beside the picture */
@@ -130,13 +151,15 @@ body.stBig[data-view=replay]{--desk:calc(var(--clip) + 104px + var(--foot))!impo
   .stRow{gap:4px}.stRow span{display:flex;align-items:center;gap:2px}.stRow .zooms button[data-do=whole]{width:auto;padding:0 10px;font-size:14px;font-weight:600}#stTime{flex:none;min-width:150px;text-align:left;padding:0 10px}.stRow .zooms{margin-left:auto}
   #stLine{height:calc(var(--clip) + 56px);border-block:1px solid var(--line)}#stLine .rule{display:block}#stLine .marks{top:16px}#stLine :is(.film,.grip){top:36px}#stLine .hits{top:calc(29px + var(--clip))}#stLine .key{top:calc(31px + var(--clip)/2)}
   .tray,#studyRun{position:absolute;right:0;top:calc(var(--head) + 60px);bottom:var(--desk);width:var(--ins);padding:14px 16px;box-sizing:border-box;border-left:1px solid var(--line)}
+  #v-replay[data-tab=coach] #coachRun{position:absolute;right:0;top:var(--head);bottom:0;width:var(--ins);padding:16px;box-sizing:border-box;gap:14px;border-left:1px solid var(--line)}body[data-view=replay]:has(#v-replay[data-tab=coach]){--desk:0px!important;--lib:0px!important}
+  #coachRun .cue{font-size:21px}.coTip{grid-template-columns:1fr 124px}
   .stTabs{position:absolute;right:0;top:var(--head);width:var(--ins);height:60px;box-sizing:border-box;padding:4px 6px;border-left:1px solid var(--line);border-bottom:1px solid var(--line)}
   .stTabs button{min-height:0;font-size:11px}
   .tray section{gap:12px}.tray h3{display:block;font-size:24px!important;margin:0}.tray .next{margin-top:10px}
   .stChips{flex-wrap:wrap;margin-right:0;padding-right:0}.stRowOf{flex-direction:column;align-items:stretch;gap:6px}.stRowOf input{flex:none}
   .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));margin:0;padding:0;overflow:visible}#v-replay .card{width:auto;height:auto;aspect-ratio:3/2}
   :is([data-tab=camera],[data-tab=video])>.stRowOf:first-of-type>span{display:none}
-  .filmer .of.moves{grid-template-columns:1fr}#fMap{max-width:240px;justify-self:center}
+  .phoneCam{display:grid;grid-template-columns:1fr 1fr}.filmer .of.moves{grid-template-columns:1fr}#fMap{max-width:240px;justify-self:center}
   .filmer{padding:12px;border-radius:6px;background:var(--card)}
   body.stBig .stTop{height:auto}
 }
@@ -168,3 +191,24 @@ body.stBig[data-view=replay]{--desk:calc(var(--clip) + 104px + var(--foot))!impo
 .shotBig{display:block;width:auto!important;max-width:100%;max-height:62dvh;margin:0 auto 8px;border-radius:8px}
 #sheet .row:has(#stKeep){flex-wrap:wrap}#sheet .row:has(#stKeep)>*{flex:1 1 auto;white-space:nowrap;text-align:center}
 #rec #poleHand{font-variant-numeric:tabular-nums}
+
+/* The storyboard: cards for the shots of a film, and the strip on the ride screen while you ride one. */
+.sb{display:grid;gap:14px;align-content:start}.sb :is(h2,h3,p){margin:0}.sb fieldset{border:0;margin:0;padding:0;min-width:0}.sb legend,.sb label{font-weight:600;font-size:14px;padding:0}.sb legend{margin-bottom:6px}
+.sb label{display:grid;gap:6px}.sb :is(input,select){width:100%;min-height:48px;font-size:16px}.sb .row{display:flex;gap:10px;margin:0}.sb .row button{flex:1;min-height:50px}
+.sbTop{display:flex;align-items:center;gap:8px}.sbTop button{flex:none;width:44px;min-height:44px;padding:0;font-size:24px}.sbTop input{flex:1;font-weight:700;font-size:20px}
+.sbPlans{display:grid;gap:10px}.sbPlans button{display:grid;grid-template-columns:1fr auto;gap:2px 12px;text-align:left;padding:12px 16px;min-height:64px}.sbPlans b{font-size:17px}.sbPlans small{grid-row:2;font-weight:400;color:var(--soft);font-size:14px}.sbPlans i{grid-area:1/2/3;align-self:center;font-style:normal;font-size:14px;color:var(--soft)}
+.sbCards,.sbFilms{list-style:none;margin:0;padding:0;display:grid;gap:8px}.sbFilms button{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;min-height:52px}.sbFilms small{color:var(--soft);font-weight:400}
+.sbCards button{width:100%;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;text-align:left;padding:8px}.sbCards b,.sbCards small{display:block}.sbCards small{color:var(--soft);font-weight:400;font-size:14px;line-height:1.35}
+.sbCards .pic{width:96px;aspect-ratio:16/9;border-radius:6px;display:grid;place-items:center;font-size:22px;font-weight:800;background:var(--pale) center/cover;border:1px dashed var(--line)}.sbCards .done .pic{border-style:solid}.sbCards .pic[style]{color:#fff;text-shadow:0 1px 6px #000}
+.sbChips{display:flex;flex-wrap:wrap;gap:6px}.sbChips button{min-height:44px;padding:6px 14px;font-size:15px}.sbChips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sbWhere{display:flex;align-items:center;justify-content:space-between;gap:12px}.sbWhere small{display:block;color:var(--soft)}
+@media(min-width:700px){#sheet:has(.sb){max-width:640px;margin:auto;border-radius:12px}}
+#shotBar{position:absolute;z-index:3;top:calc(var(--safe,0px) + 116px);left:max(12px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px;max-width:min(420px,calc(100vw - 150px));padding:6px 6px 6px 14px;border-radius:12px;background:#14181b;color:#fff}
+#shotBar[hidden]{display:none}#shotBar span{min-width:0}#shotBar b,#shotBar small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#shotBar small{color:#b9c2c8}#shotBar button{flex:none;min-height:44px;min-width:44px;padding:0 12px}#shotBar [data-stop]{background:none;border-color:transparent;color:#fff}
+@media(min-width:900px){#shotBar{top:150px;left:20px}}
+body:has(#shotBar:not([hidden])) #recWatch{display:none}
+@media(max-width:899px){#shotBar{gap:4px;padding:5px 5px 5px 12px}#shotBar b{white-space:normal;font-size:14px;line-height:1.15}#shotBar .main{font-size:15px}}
+/* The marker button: tap to go back to your spot, hold to move it. */
+#rec #spotBtn{touch-action:none;user-select:none;-webkit-user-select:none;white-space:nowrap}
+#rec #spotBtn i{font-style:normal;color:var(--lime,#ceff29)}
+#rec #spotBtn kbd{font:inherit;opacity:.7}

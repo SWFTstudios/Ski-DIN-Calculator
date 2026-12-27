@@ -32,7 +32,7 @@ export function mix(p,env){
   const touch=snow?clamp(p.load??1,0,2.2)**.6*under:0, go=clamp(v/22,0,1.3);
   const edge=clamp(Math.abs(p.edge||0)), sliding=clamp((p.brake||0)*1.1+Math.abs(p.slash||0)*.4+(p.skid||0)*.8+Math.abs(Math.sin(p.pivotTurn||0))*.8+(p.down||0)*.7)*clamp(v/5);
   const out={
-    air:env.indoor?.02:.1, hum:env.indoor?.09:0,
+    air:env.indoor?.02:.1+.13*clamp(env.storm||0,0,2), hum:env.indoor?.09:0,
     wind:near*.85*clamp(pace/26,0,1.3)**1.6*(env.indoor?.8:1), windHz:240+pace*26,
     rush:near*.34*clamp((pace-6)/24,0,1.2)**2, rushHz:900+pace*46,
     glide:touch*.42*go**.8*(1-.45*soft)*(1-.35*wet), glideHz:(p.board?1050:1650)*lerp(1,.45,soft)*lerp(1,.55,wet)*(1+.35*hard)*(.75+.35*go),
@@ -44,16 +44,18 @@ export function mix(p,env){
     steel:rail&&!p.rail.box&&!p.rail.log?1.25*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0,
     plastic:rail&&(p.rail.box||p.rail.log)?.95*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0, railRate:.8+v/45
   };
-  for(const k of ['lift','gun','other']){const o=env[k];out[k]=o?clamp(o.near):0;out[k+'Pan']=o?clamp(o.pan,-1,1):0;}
+  for(const k of ['lift','gun','other','party','fire']){const o=env[k];out[k]=o?clamp(o.near):0;out[k+'Pan']=o?clamp(o.pan,-1,1):0;}
   return out;
 }
 
 /* The moments between two pictures. `was` is what `keep` saved from the last one. */
-export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor((p.stride||0)/Math.PI),fix:p.fix?.what||'',hop:p.hop||0});
+export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor(((p.stride||0)-1.35)/Math.PI),fix:p.fix?.what||'',hop:p.hop||0,pin:p.pinL??-9,thuds:Math.round(p.thuds||0)});
 export function events(was,p){
   if(!was)return [];
   const now=keep(p), out=[], slid=s=>s==='rail'||s==='box';
-  if((p.down||0)>was.down+.3||p.hop>0&&was.hop>0&&was.hop<.64&&p.hop>=.64)out.push(['fall',clamp(p.v/12,.4,1)]);
+  // In a real fall every part that hits the snow is heard when it hits.
+  if(now.thuds>(was.thuds||0)&&p.tumble>0)out.push(['slam',clamp(.25+.75*(p.thud||0))]);
+  if((p.down||0)>was.down+.3&&!(p.tumble>0&&p.thuds!==undefined)||p.hop>0&&was.hop>0&&was.hop<.64&&p.hop>=.64)out.push(['fall',clamp(p.v/12,.4,1)]);
   if(was.surface==='air'&&now.surface==='snow'&&p.airTime>.1)out.push(['land',clamp((p.impact||0)*clamp(p.airTime/.5,.3,1),.08,1)]);
   if(!slid(was.surface)&&slid(now.surface))out.push([now.box?'box':'rail',clamp(((p.load||1)-1)*.6+.4,.35,1)]);
   if(slid(was.surface)&&!slid(now.surface)){
@@ -63,6 +65,7 @@ export function events(was,p){
     if(p.popped)out.push(['pop',clamp((p.vy||0)/5,.35,1)]);
   }
   if(now.foot&&was.foot&&now.step!==was.step)out.push(['step',p.run?.8:.5]);
+  if(!now.foot&&now.surface==='snow'&&now.pin>was.pin+.3)out.push(['step',.45]); // the poles bite
   if(was.fix&&!now.fix)out.push(['click',.7]);
   return out;
 }
@@ -89,6 +92,23 @@ const splats=R=>(a,rate)=>{
     for(let i=0;i<len*4&&at+i<a.length;i++){const e=Math.exp(-i/len)*Math.min(1,i/40);low+=((R()*2-1)-low)*.32;a[at+i]+=size*e*(low+(plop?.22*Math.sin(f*i*(1+.5*i/len)):0));}
   }
 };
+
+/* The music at the stage by the lodge: sixteen seconds of house, made here like everything else, so nobody has to be paid for it. `beat` is village.js's BEAT. */
+export function song(rate,beat=60/118){
+  const R=seeded(118), n=Math.round(beat*32*rate), out=new Float32Array(n);
+  const note=(at,len,f)=>{const a=Math.round(at*beat*rate), m=Math.round(len*rate);for(let i=0;i<m;i++)out[(a+i)%n]+=f(i/rate);}; // tails run on into the start, so the join can't be heard
+  const hz=k=>55*2**(k/12), CHORDS=[[0,3,7,10],[-4,0,3,7],[3,7,10,14],[-2,2,5,9]], saw=(f,t)=>2*((f*t)%1)-1;
+  for(let b=0;b<32;b++){
+    const c=CHORDS[b>>3], drop=b>=28&&b<31; // the drum stops for a moment before it all comes round again
+    if(!drop)note(b,.32,t=>.95*Math.sin(6.2832*(48*t+9*(1-Math.exp(-t*34))))*Math.exp(-t*9));
+    if(b%2)note(b,.2,t=>.34*(R()*2-1)*Math.exp(-t*22));
+    note(b+.5,.09,t=>.2*(R()*2-1)*Math.exp(-t*50));for(const q of [.25,.75])note(b+q,.04,t=>.08*(R()*2-1)*Math.exp(-t*90));
+    for(const [q,k] of b%2?[[.5,0],[.75,12]]:[[.25,0],[.5,0],[.75,7]])note(b+q,.2,t=>.3*Math.tanh(2*Math.sin(6.2832*hz(c[0])*t))*Math.exp(-t*8)*Math.min(1,t*300));
+    if(b%4===0||b%4===2)for(const [i,k] of c.entries())note(b+(b%4?.75:.0),.42,t=>.075*(saw(hz(k+24),t)+saw(hz(k+24)*1.006,t))*Math.exp(-t*6)*Math.min(1,t*200)*(i?1:.7));
+    if(b>=16)note(b+(b%3?.5:.25),.3,t=>.1*Math.sin(6.2832*hz(c[(b*3)%4]+36)*t)*Math.exp(-t*7)*Math.min(1,t*300));
+  }
+  for(let i=0;i<n;i++)out[i]=Math.tanh(out[i]*.8);return out;
+}
 
 export function makeDesk(ctx,out=ctx.destination){
   const R=seeded(4711), LOOPS={white:loop(ctx,3.1,white(R)),pink:loop(ctx,7.3,pink(R)),crackle:loop(ctx,4.7,crackle(R)),splats:loop(ctx,5.3,splats(R))};
@@ -120,6 +140,9 @@ export function makeDesk(ctx,out=ctx.destination){
   layer('lift','pink',[filter('bandpass',190,3)]);layer('sheave','crackle',[filter('bandpass',1300,1.5)],{rate:.5});
   layer('gun','white',[filter('highpass',1800)]);
   layer('other','white',[filter('bandpass',1900,.6)]);
+  // The song takes a moment to make, so it is made a few seconds in, not while the game starts.
+  const tune=()=>{if(L.party)return;const rate=22050, a=song(rate);LOOPS.song=ctx.createBuffer(1,a.length,rate);LOOPS.song.getChannelData(0).set(a);layer('party','song',[filter('lowpass',300)]);};setTimeout(tune,4000);
+  layer('fire','crackle',[filter('bandpass',1500,.5)],{rate:.55});layer('blaze','pink',[filter('lowpass',260)]);
   // Old phones feel every change to the graph, so a layer that has hardly moved is left alone.
   const told=new Map(), to=(param,x,t,k=.05)=>{const old=told.get(param);if(old!==undefined&&Math.abs(old-x)<=Math.max(Math.abs(old)*.012,1e-4))return;told.set(param,x);param.setTargetAtTime(x,t,k);}, set=(n,g,t,o={})=>{const l=L[n];to(l.gain.gain,g,t,o.k);if(o.hz)to(l.f.frequency,Math.min(o.hz,ctx.sampleRate*.45),t,.06);if(o.rate)to(l.src.playbackRate,o.rate,t,.06);if(o.pan!==undefined&&l.side)to(l.side.pan,o.pan,t,.08);};
 
@@ -147,6 +170,13 @@ export function makeDesk(ctx,out=ctx.destination){
       if(k>.45)bars(t,.05*k,[[1480,1,.05],[2230,.7,.04]]); // bindings rattle
     },
     fall(t,k,s){for(let i=0;i<5;i++){const at=t+i*(.1+.05*R()),g=k*.8**i;tone(at,{hz:80,end:45,gain:.55*g,fall:.1});puff(at,{sound:'pink',hz:900*(1-.4*s.soft),gain:1.1*g,fall:.2,end:260});}puff(t,{sound:'crackle',type:'highpass',hz:700,gain:.7*k,fall:.8});},
+    // A body on snow: a deep, short thump you feel, the crunch of the snow giving way under it, and loose snow falling back.
+    slam(t,k,s){
+      tone(t,{hz:lerp(78,58,k),end:34,gain:1.15*k,fall:.1+.09*k});
+      puff(t,{sound:'pink',hz:lerp(620,300,s.soft),gain:1.7*k,rise:.004,fall:.1+.1*k,end:130});
+      puff(t+.012,{sound:'crackle',type:'bandpass',hz:lerp(1500,800,s.soft),q:.5,gain:1.2*k*(1-.4*s.soft),fall:.16+.16*k});
+      if(k>.5)puff(t+.07,{hz:lerp(3000,1300,s.soft),gain:.2*k,rise:.05,fall:.4,end:700});
+    },
     rail(t,k){bars(t,k*.2,[[416,1,.22],[1127,.8,.3],[2183,.55,.22],[3541,.3,.14]]);puff(t,{hz:3800,gain:.5*k,fall:.05});tone(t,{hz:140,end:80,gain:.4*k,fall:.06});},
     box(t,k){tone(t,{hz:150,end:88,gain:.75*k,fall:.11});puff(t,{sound:'pink',type:'bandpass',hz:620,q:1.4,gain:1.3*k,fall:.09});},
     railOff(t,k){puff(t,{type:"bandpass",hz:3200,q:1.1,gain:.68*k,fall:.047,end:950});tone(t,{hz:210,end:95,gain:.34*k,fall:.055});bars(t,k*.13,[[416,1,.4],[1127,.7,.45],[2183,.4,.3]]);},
@@ -170,6 +200,8 @@ export function makeDesk(ctx,out=ctx.destination){
       set('steel',m.steel,t,{hz:1240*m.railRate*slow,k:.015});set('ring',m.steel*.7,t,{hz:3150*m.railRate*slow,k:.015});set('plastic',m.plastic,t,{hz:520*m.railRate*slow,k:.015});
       set('lift',m.lift*.5,t,{pan:m.liftPan,k:.2});set('sheave',m.lift**3*.3,t,{pan:m.liftPan,k:.1});
       set('gun',m.gun*.3,t,{pan:m.gunPan,k:.1});set('other',m.other*.35,t,{pan:m.otherPan,k:.08});
+      // From far off you only hear the bass of the music. The rest comes in as you get close.
+      if(L.party)set('party',m.party**.8*.8,t,{hz:(160+9000*m.party**1.4)*slow,pan:m.partyPan,k:.2});set('fire',m.fire*.5,t,{pan:m.firePan,k:.15});set('blaze',m.fire*.45,t,{pan:m.firePan,k:.15});
       to(dull.frequency,rate<1?Math.max(1400,18000*rate**1.6):18000,t,.08);
     },
     hit(name,k,snow,t){HIT[name]?.(t,k,snow);},

@@ -35,7 +35,7 @@ test('Every trick the game can name has a voice for every word of it',()=>{
   for(const rot of [0,180,-180,360,-360,540,720,900,1080,1260,1440])for(const flips of [-3,-2,-1,0,1,2,3])for(const lean of [-1,0,1])for(const sw of [false,true])for(const sh of [false,true]){const n=trickName(rot,flips,lean,sw,sh);if(n&&+(/\d+/.exec(n)?.[0]||0)<=1800)names.push(n);}
   for(const board of [false,true])for(const goofy of [false,true])for(const side of [-1,0,1])for(const r of [0,90,-90,180,270,-270,360,450])for(const sw of [false,true])names.push(entryName(board,goofy,side,r,sw));
   for(const n of ['90','180','270','360'])names.push('Left '+n+'° off','Butter '+n+'°','Nose butter '+n+'°');
-  names.push(...grabs,'Mute to Japan','Left Pretzel 270° off','Front swap','Blind swap','360° swap','Nose press','Tail press','Tail butter','Alley-oop Left 540°','Air to fakie','Switch Straight air','Switch Backside air','Frontside air');
+  names.push(...grabs,'Mute to Japan','Left Pretzel 270° off','Front swap','Blind swap','360° swap','Nose press','Tail press','Tail butter','Alley-oop Left 540°','Air to fakie','Switch Straight air','Switch Backside air','Frontside air','Stump bonk','Transfer · Front swap','Zero spin','One ski','Transfer · K-Fed · Locked in');
   for(const n of names)for(const o of [{},{board:true},{rail:true,side:1}]){
     const w=C.words(n,o);assert.ok(!w.plain,n);assert.equal(says(w),w.say.replaceAll(',',''),n);
   }
