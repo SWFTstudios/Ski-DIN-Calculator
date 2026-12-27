@@ -39,12 +39,12 @@ const EDIT={
     }
     return out;
   },
-  cameras:live=>[['follow','Real filmer'],...Object.entries(live),['filmer','Chase cam'],['cell','Phone'],['side','Side by side'],['knuckle','Under the jump'],['long','Long lens']],
+  cameras:live=>[['follow','Real filmer'],['angle','Angle library'],...Object.entries(live),['filmer','Chase cam'],['cell','Phone'],['side','Side by side'],['knuckle','Under the jump'],['long','Long lens']],
   SHAPES:{wide:['Wide 16:9',1920,1080],tall:['Tall 9:16',1080,1920],square:['Square',1080,1080],post:['Post 4:5',1080,1350],tape:['Old TV 4:3',1440,1080]},
   SPEEDS:[.25,.5,1,2],
   start:(take,cam='mid',shape='wide',shot)=>EDIT.dress({shape,stamp:true,title:'',clips:[{from:0,to:take.length,rate:1,cam,look:[0,0]}]},shot,take.rider),
   // Give every action camera clip settings: the ones already in this video, or else yours from the ride.
-  dress(e,shot,whose){if(typeof FILMER!=='undefined')for(const c of e.clips)if(c.cam==='follow'){const k=e.clips.find(k=>k.filmer)?.filmer;c.filmer=FILMER.tidy(c.filmer||k&&{...k,keys:[]});}if(typeof LOOKS!=='undefined')LOOKS.tidy(e);for(const c of e.clips){const rider=typeof whose==='function'?whose(c):whose, worn=rider?.selfie;if(c.cam==='self'&&!worn?.on)c.cam='mid';if(c.cam==='self')c.self=SELFIE.tidy(c.self||e.clips.find(k=>k.self)?.self&&{...e.clips.find(k=>k.self).self,keys:null},worn);if(c.cam==='cell')c.cell=CELL.tidy(c.cell||e.clips.find(k=>k.cell)?.cell,rider?.cell,rider?.sport==='board',rider?.goofy);}for(const c of e.clips)if(c.cam==='action'&&!c.shot){const s=e.clips.find(k=>k.shot)?.shot||shot;if(s)c.shot=structuredClone(s);}return e;},
+  dress(e,shot,whose){if(typeof FILMER!=='undefined')for(const c of e.clips)if(c.cam==='follow'){const k=e.clips.find(k=>k.filmer)?.filmer;c.filmer=FILMER.tidy(c.filmer||k&&{...k,keys:[]});}if(typeof ANGLES!=='undefined')for(const c of e.clips)if(c.cam==='angle')c.angle=ANGLES.tidy(c.angle||e.clips.find(k=>k.angle)?.angle);if(typeof LOOKS!=='undefined')LOOKS.tidy(e);for(const c of e.clips){const rider=typeof whose==='function'?whose(c):whose, worn=rider?.selfie;if(c.cam==='self'&&!worn?.on)c.cam='mid';if(c.cam==='self')c.self=SELFIE.tidy(c.self||e.clips.find(k=>k.self)?.self&&{...e.clips.find(k=>k.self).self,keys:null},worn);if(c.cam==='cell')c.cell=CELL.tidy(c.cell||e.clips.find(k=>k.cell)?.cell,rider?.cell,rider?.sport==='board',rider?.goofy);}for(const c of e.clips)if(c.cam==='action'&&!c.shot){const s=e.clips.find(k=>k.shot)?.shot||shot;if(s)c.shot=structuredClone(s);}return e;},
   /* Speed. `rate` goes for the whole clip. A clip can also have a `ramp`: moments of the ride and how fast time runs there, [[seconds, factor], …],
      with an even change in between. Kept against the ride and not the clip, so splitting or trimming never moves the slow part. */
   pace(c,s){
@@ -138,9 +138,9 @@ const EDIT={
     if(side==='from')c.from=Math.max(least,Math.min(c.to-EDIT.LEAST,src));else c.to=Math.min(length,Math.max(c.from+EDIT.LEAST,src));
   },
   // How much the picture shakes: 0 not at all, 1 like someone good filming by hand, 2 wild. Until you move the slider it is what that camera does by itself.
-  shake:c=>c.shake??(c.cam==='action'?({off:1,on:.2}[c.shot?.stable]??.1):c.cam==='self'?+(c.self?.steady===false):1),
+  shake:c=>c.shake??(c.cam==='action'?({off:1,on:.2}[c.shot?.stable]??.1):c.cam==='self'?+(c.self?.steady===false):c.cam==='angle'?ANGLES.shake(c.angle):1),
   // The same camera on every clip.
-  match(e,i){const {cam,look,size,shake,shot,self,filmer,cell,from}=e.clips[i];for(const c of e.clips){if(shake===undefined)delete c.shake;else c.shake=shake;if(filmer&&c!==e.clips[i])c.filmer={...structuredClone(filmer),keys:[]};Object.assign(c,{cam,look:[...look],size});if(shot)c.shot=structuredClone(shot);if(cell)c.cell={...cell};
+  match(e,i){const {cam,look,size,shake,shot,self,filmer,cell,angle,from}=e.clips[i];for(const c of e.clips){if(shake===undefined)delete c.shake;else c.shake=shake;if(filmer&&c!==e.clips[i])c.filmer={...structuredClone(filmer),keys:[]};Object.assign(c,{cam,look:[...look],size});if(shot)c.shot=structuredClone(shot);if(cell)c.cell={...cell};if(angle)c.angle={...angle};
     if(self&&c!==e.clips[i])c.self={...structuredClone(self),keys:[SELFIE.key(c.from,self.keys.length>1?SELFIE.at(self,from):self.keys[0])]};}}, // keys belong to a moment, so another clip gets the framing and not the moves
   remove(e,i){if(e.clips.length<2)return false;e.clips.splice(i,1);return true;},
   copy(e,i){e.clips.splice(i+1,0,structuredClone(e.clips[i]));return true;},
@@ -161,6 +161,7 @@ const EDIT={
   MIXES:{
     buddy:['Follow cam','A real filmer rides down with you'], tape:['VHS session','Old tape, old TV, every trick'], skate:['Fisheye','Close and low, like a skate video'],
     hype:['Hype edit','Fast, slow, flash'], movie:['Ski movie','Every trick on real film'], shift:['Night shift','Night vision, all sneaky'],
+    park:['Park session','Each trick once, then slow with a freeze'], powder:['Backcountry','Big views, deep snow'], street:['Street part','City colors, low and close'],
     moment:['Best trick','One trick, three angles'], raw:['Raw run','The whole line, no cuts']
   },
   mix(e,name,tricks,length,real){
@@ -178,6 +179,22 @@ const EDIT={
     else if(name==='moment'){
       const t=tricks.reduce((a,b)=>!a||b.land-b.off>a.land-a.off?b:a,null)||{off:length/2-1,land:length/2+1}, part=(a,b,rate,cam,size)=>({from:Math.max(0,a),to:Math.min(length,b),rate,cam,look:[0,0],size});
       e.clips=[part(t.off-1.6,t.land+1,1,'side',0),part(t.off-.3,t.land+.4,.5,'knuckle',0),part(t.off-.2,t.land+.8,.5,'side',1)];put({grade:'film',soft:true});EDIT.strike({clips:[e.clips[0]]},'rumble',[t],'land');
+    }
+    else if(name==='park'||name==='street'){
+      // The four longest, in the order you did them: first at real speed, then the same thing at a third of it, held still for a moment at its best.
+      const four=[...tricks].sort((a,b)=>b.land-b.off-a.land+a.off).slice(0,4).sort((a,b)=>a.off-b.off), list=four.length?four:[{off:length/2-.6,land:length/2+.6,best:length/2}];
+      e.clips=list.flatMap((t,i)=>{
+        const id=ANGLES.pick(name,t,i), first=name==='park'?id:'street', from=Math.max(0,t.off-(name==='park'?1.6:2.2)), again={from:Math.max(0,t.off-.3),to:Math.min(length,t.land+.5),rate:.35,cam:'angle',look:[0,0],size:0,angle:{id}};
+        if(t.best-again.from>.1&&again.to-t.best>.1)again.ramp=[[t.best-.06,1],[t.best-.004,.04],[t.best+.004,.04],[t.best+.06,1]];
+        return [{from,to:Math.min(length,t.land+.9),rate:1,cam:'angle',look:[0,0],size:0,angle:{id:first}},again];
+      });
+      put({fx:name==='park'?'sun':'city',shape:name==='park'?'wide':'tall'});
+    }
+    else if(name==='powder'){
+      // The biggest three, and in between the mountain: long views and turns, no shot much longer than four seconds.
+      const big=[...tricks].sort((a,b)=>b.land-b.off-a.land+a.off).slice(0,3), views=['valley','slope','pole','snow'], shots=big.map((t,i)=>({from:Math.max(0,t.off-1),to:Math.min(length,t.land+1),rate:.6,id:ANGLES.pick('steep',t,i)})), m=Math.max(1,Math.min(6,Math.floor(length/4.5)));
+      for(let i=0;i<m;i++){const mid=length*(i+.5)/m, long=Math.min(4,length/m)/2, a=mid-long, b=mid+long;if(!shots.some(s=>s.from<b&&s.to>a))shots.push({from:Math.max(0,a),to:Math.min(length,b),rate:1,id:views[i%4]});}
+      e.clips=shots.sort((a,b)=>a.from-b.from).map(({id,...s})=>({...s,cam:'angle',look:[0,0],size:0,angle:{id}}));put({fx:'shade',shape:'wide'});
     }
     else{e.clips=[{from:0,to:length,rate:1,cam:'mid',look:[0,0]}];put({stamp:true});}
     return e;
@@ -247,7 +264,7 @@ function makeStudio(app){
   const ringing=(c,src)=>c.cam==='cell'&&c.cell?{...c.cell,pace:c.rate?EDIT.pace(c,src):1}:null;
   function step(real){
     if(coach&&!pose&&!busy)return coached(real);
-    if(pose){const p=pose, first=!p.on;p.on=true;p.t=first?p.t:Math.min(p.src,p.t+real);return {exporting:true,src:p.t,dt:first?0:real,cut:first,cam:p.cam,look:p.look,size:p.size,shake:p.shake,shot:p.cam==='action'?p.shot:null,self:framed(p,p.src),cell:ringing(p,p.src),filmer:p.cam==='follow'?p.filmer:null,film:p.film||film(p.pro)};}
+    if(pose){const p=pose, first=!p.on;p.on=true;p.t=first?p.t:Math.min(p.src,p.t+real);return {exporting:true,src:p.t,dt:first?0:real,cut:first,cam:p.cam,look:p.look,size:p.size,shake:p.shake,shot:p.cam==='action'?p.shot:null,self:framed(p,p.src),cell:ringing(p,p.src),filmer:p.cam==='follow'?p.filmer:null,angle:p.cam==='angle'?p.angle:null,film:p.film||film(p.pro)};}
     const was=here(), before=t;let jumped=cut;cut=false;
     if(playing||busy){
       if(loop&&!busy){
@@ -259,7 +276,7 @@ function makeStudio(app){
     const now=here(), c=edit.clips[now.i];
     if(now.i!==was.i&&(Math.abs(c.from-edit.clips[was.i].to)>.05||c.cam!==edit.clips[was.i].cam))jumped=true;
     const pace=EDIT.pace(c,now.src), dt=jumped||t<before?0:c.ramp&&now.i===was.i?Math.max(0,now.src-was.src):(t-before)*pace, {fps,turn}=EDIT.shutter(edit), open=busy?.slice?busy.slice*pace:turn*Math.min(dt,pace/fps);
-    return {open,exporting:!!busy,src:now.src,dt,cut:jumped,cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,film:film(),shot:c.cam==='action'?c.shot:null,self:framed(c,now.src),cell:ringing(c,now.src),filmer:c.cam==='follow'?c.filmer:null};
+    return {open,exporting:!!busy,src:now.src,dt,cut:jumped,cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,film:film(),shot:c.cam==='action'?c.shot:null,self:framed(c,now.src),cell:ringing(c,now.src),filmer:c.cam==='follow'?c.filmer:null,angle:c.cam==='angle'?c.angle:null};
   }
   // A card of the storyboard that isn't ridden yet, so the film plays from start to end all the same.
   function slate(g,w,h,{n,name,sub}){
@@ -400,7 +417,7 @@ function makeStudio(app){
     let pull=null;
     line=makeTimeline($('stLine'),{
       total, now:()=>t, go:(to,hit)=>{go(to);if(hit&&!hit.key)show('fx');}, stop:()=>{stop();endLoop();}, centre:()=>tv||!desk.matches, ratio:()=>{const [,w,h]=EDIT.SHAPES[edit.shape];return w/h;},
-      clips:()=>{let at=0;return edit.clips.map(c=>{const span=EDIT.span(c), x={at,span,key:look_(c),name:c.slate?FILM.words(take,c.card).name:(cams().find(([k])=>k===camName(c))?.[1]||'')+(c.rate!==1?` ${c.rate}×`:'')+(c.ramp?' ⤳':'')};at+=span;return x;});},
+      clips:()=>{let at=0;return edit.clips.map(c=>{const span=EDIT.span(c), x={at,span,key:look_(c),name:c.slate?FILM.words(take,c.card).name:(c.cam==='angle'&&c.angle?ANGLES.LIST[c.angle.id].name:cams().find(([k])=>k===camName(c))?.[1]||'')+(c.rate!==1?` ${c.rate}×`:'')+(c.ramp?' ⤳':'')};at+=span;return x;});},
       marks:()=>{let at=0;return edit.clips.flatMap(c=>{const s=at;at+=EDIT.span(c);return take.marks.filter(m=>m.t>=c.from&&m.t<=c.to).map(m=>({at:s+EDIT.time(c,m.t),name:m.name}));});},
       keys, hits:()=>EDIT.hits(edit).map(h=>({...h,name:LOOKS.HITS[h.kind].name,secs:LOOKS.HITS[h.kind].secs})),
       pic:(i,u)=>{const c=edit.clips[i];return thumb(c,EDIT.src(c,u*EDIT.span(c)));},
@@ -431,6 +448,8 @@ function makeStudio(app){
       else if(d.speed)change(()=>{const a=here();c.rate=+d.speed;t=a.start+EDIT.time(c,a.src);});
       else if(d.ramp)change(()=>{const a=here();EDIT.ramp(c,d.ramp,tricks,a.src);t=a.start+EDIT.time(c,a.src);});
       else if(b.closest('.filmer'))directing(b,c);
+      else if(d.pack!==undefined){adjust=!d.pack;if(d.pack)pack=d.pack;options();}
+      else if(d.angle)useAngle(d.angle,c);
       else if(b.closest('[data-tab=selfie]'))reframing(b,c);
       else if(d.shape)change(()=>{edit.shape=d.shape;fit();});
       else if(d.words)change(()=>{edit.stamp=d.words==='on';});
@@ -457,7 +476,7 @@ function makeStudio(app){
   const act={project:()=>keepProject(),
     board:()=>{stop();app.film.open(take.id);}, ride:()=>{const c=edit.clips[here().i];if(c.slate){stop();app.film.ride(take.id,c.card);}}, begin:()=>{stop();app.film.begin(take,tricks);},
     play:()=>playing?stop():play(), undo:()=>step_(undo,redo), redo:()=>step_(redo,undo), prev:()=>jump(-1), next:()=>jump(1),
-    photo(){const {i,src}=here(), c=edit.clips[i];photo({src,cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,shot:c.shot,self:c.self,filmer:c.filmer,cell:c.cell});},
+    photo(){const {i,src}=here(), c=edit.clips[i];photo({src,cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,shot:c.shot,self:c.self,filmer:c.filmer,cell:c.cell,angle:c.angle});},
     split:()=>change(()=>EDIT.split(edit,t),'Move the playhead inside a clip to split it.'),
     start:()=>change(()=>{const a=here();if(!EDIT.trim(edit,t,'start'))return false;t=a.start;},'There is nothing to trim on that side.'),
     end:()=>change(()=>EDIT.trim(edit,t,'end'),'There is nothing to trim on that side.'),
@@ -529,12 +548,12 @@ function makeStudio(app){
   /* ---------- little pictures ----------
      Drawn by the game itself while nothing else is going on: one for each stretch of the timeline, and one for each look and edit. */
   const shots=new Map(), wantedPics=new Map(), faces={};let developing=0;
-  const look_=c=>c.cam+'|'+(c.size||0)+'|'+(c.shake??'')+'|'+c.look.map(x=>x.toFixed(1))+(c.cam==='action'?JSON.stringify(c.shot):c.cam==='self'?JSON.stringify(c.self):c.cam==='follow'?JSON.stringify(c.filmer):c.cam==='cell'?JSON.stringify(c.cell):'');
+  const look_=c=>c.cam+'|'+(c.size||0)+'|'+(c.shake??'')+'|'+c.look.map(x=>x.toFixed(1))+(c.cam==='action'?JSON.stringify(c.shot):c.cam==='self'?JSON.stringify(c.self):c.cam==='follow'?JSON.stringify(c.filmer):c.cam==='cell'?JSON.stringify(c.cell):c.cam==='angle'?JSON.stringify(c.angle):'');
   const idle=()=>take&&!coach&&!playing&&!busy&&!pose&&!drag&&!line?.busy&&!filming&&!document.hidden;
   function thumb(c,src){
     if(c.slate)return '';
     const at=Math.round(src*2)/2, key=take.id+edit.shape+at+look_(c), have=shots.get(key);if(have)return have;
-    if(!wantedPics.has(key))wantedPics.set(key,{src:Math.min(take.length,at),cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,shot:c.shot,self:c.self,filmer:c.filmer,cell:c.cell});develop();return '';
+    if(!wantedPics.has(key))wantedPics.set(key,{src:Math.min(take.length,at),cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,shot:c.shot,self:c.self,filmer:c.filmer,cell:c.cell,angle:c.angle});develop();return '';
   }
   // One picture from the game, cropped to w by h.
   function still(p,w,h){
@@ -559,17 +578,17 @@ function makeStudio(app){
   // The picture on every look and every one-tap edit is your own best trick.
   let facing=[];
   function portraits(){
-    for(const k in faces)delete faces[k];
+    for(const k in faces)delete faces[k];asked.clear();
     const best=tricks.reduce((a,b)=>!a||b.land-b.off>a.land-a.off?b:a,null), src=best?best.best:take.length/2, w=192, h=128, id=take.id;
     const snap=(o,grade='natural')=>still({src,cam:'side',look:[0,0],size:1,film:{grade,soft:false},...o},w,h), put=(names,c)=>{if(take?.id!==id)return;const url=c.toDataURL('image/jpeg',.75);for(const n of names){faces[n]=url;root.querySelectorAll(`[data-pic="${n}"]`).forEach(b=>{b.style.backgroundImage=`url(${url})`;});}};
     const finishIn=(c,look,hits=[])=>finish.draw(c,null,w,h,{look,time:1.3,push:LOOKS.push(hits)})?finish.canvas:c;
     let base=null;
     facing=[()=>{base=snap({});put(['natural'],base);},...['vhs','fisheye','super8','night','pixel'].map(k=>()=>put([k,{vhs:'tape',fisheye:'skate',super8:'movie',night:'shift'}[k]],finishIn(base,k))),
-      ()=>{const c=snap({},'film');put(['film'],c);put(['hype'],finishIn(c,'none',[['whip',.1]]));},()=>put(['dusk'],snap({},'dusk')),()=>put(['mono'],snap({},'mono')),
+      ()=>{const c=snap({},'film');put(['film'],c);put(['hype'],finishIn(c,'none',[['whip',.1]]));},()=>put(['dusk'],snap({},'dusk')),()=>put(['mono'],snap({},'mono')),...[['sun','park'],['shade','powder'],['storm'],['city','street']].map(p=>()=>put(p,finishIn(base,p[0]))),
       ()=>put(['moment'],snap({cam:'knuckle',size:0},'film')),()=>put(['raw'],snap({cam:'mid',size:0,src:Math.max(0,(best?.off??src)-.5)})),
       ()=>put(['buddy'],snap(W().filming?{cam:'follow',size:0,filmer:FILMER.tidy({who:'buddy'}),src:Math.max(0,(best?.off??src)-.6)}:{size:0},'film'))];
     // And a picture of every shot, for its card on the storyboard.
-    if(take.parts)for(const c of take.cards){const k=edit.clips.find(k=>k.card===c.id&&!k.slate), key=k&&FILM.partOf(take,c)?.id+k.cam;if(k&&c.picOf!==key)facing.push(()=>{if(take?.id!==id)return;c.pic=still({src:(k.from+k.to)/2,cam:k.cam,look:k.look,size:k.size||0,shot:k.shot,self:k.self,filmer:k.filmer},160,90).toDataURL('image/jpeg',.7);c.picOf=key;store(true);});}
+    if(take.parts)for(const c of take.cards){const k=edit.clips.find(k=>k.card===c.id&&!k.slate), key=k&&FILM.partOf(take,c)?.id+k.cam;if(k&&c.picOf!==key)facing.push(()=>{if(take?.id!==id)return;c.pic=still({src:(k.from+k.to)/2,cam:k.cam,look:k.look,size:k.size||0,shot:k.shot,self:k.self,filmer:k.filmer,angle:k.angle},160,90).toDataURL('image/jpeg',.7);c.picOf=key;store(true);});}
     develop();
   }
   const card=(attr,k,name,on)=>`<button class="card" ${attr}="${k}" data-pic="${k}" ${on===undefined?'':`aria-pressed="${on}"`} ${faces[k]?`style="background-image:url(${faces[k]})"`:''}><b>${name}</b></button>`;
@@ -606,7 +625,7 @@ function makeStudio(app){
     const i=here().i, c=edit.clips[i], fresh=shown!==i, kept={};shown=i;
     const aimed=c.look[0]||c.look[1], more=`${aimed?'<button data-aim="1">Reset aim</button>':''}${edit.clips.length>1?'<button data-all="1">Use on all clips</button>':''}`;
     root.querySelectorAll('.tray [data-keep]').forEach(r=>{kept[r.dataset.keep]=r.scrollLeft;});
-    const trick=$('stTrick')?.value||0, now=LOOKS.has(edit)?edit.fx:edit.grade||'natural', crew=EDIT.CREW.includes(c.cam);
+    const trick=$('stTrick')?.value||0, now=LOOKS.has(edit)?edit.fx:edit.grade||'natural', crew=EDIT.CREW.includes(c.cam)||c.cam==='angle';
     $('stLib').innerHTML=`<section data-tab="tricks">${app.film?`<h3>${take.parts?'Your film':'Make it a film'}</h3><div class="stChips">${take.parts?`<button data-do="board">Storyboard</button>${c.slate?'<button data-do="ride" class="to360">Ride this shot</button>':''}`:'<button data-do="begin">Start a film with this run</button>'}</div>`:''}<h3 ${app.film?'class="next"':''}>One-tap edits</h3><div class="cards" data-keep="mixes">${Object.entries(EDIT.MIXES).map(([k,[n]])=>card('data-mix',k,n)).join('')}</div>
         <h3 class="next">One trick</h3><div class="stChips" data-keep="trick"><select id="stTrick" aria-label="Trick to film" ${tricks.length?'':'disabled'}>${tricks.map((k,i)=>`<option value="${i}">${app.esc(k.name)} · ${clock(k.off)}</option>`).join('')||'<option>No jumps or rails on this line</option>'}</select>
         ${tricks.length?'<button data-do="clip">Make a clip</button><button data-do="shoot">Photos</button>':''}<button data-do="study" id="stStudy">Analyze</button></div>
@@ -618,7 +637,7 @@ function makeStudio(app){
         <p class="hint">Tap one to drop it where the playhead is. Drag it on the timeline to move it.</p></section>`;
     if($('stTrick').options[trick])$('stTrick').value=trick;
     $('stIns').innerHTML=`<section data-tab="camera"><h3>Camera</h3>${pick('Camera',cams(),camName(c))}
-        ${crew?pick('Framing',EDIT.SIZES,c.size||0):''}${c.cam==='follow'&&c.filmer?filmerTools(c):''}${c.cam==='cell'&&c.cell?phoneTools(c):''}
+        ${c.cam==='angle'&&c.angle?angleTools(c):''}${crew?pick('Framing',EDIT.SIZES,c.size||0):''}${c.cam==='follow'&&c.filmer?filmerTools(c):''}${c.cam==='cell'&&c.cell?phoneTools(c):''}
         <label class="slide shaker"><span>Camera shake</span><input type="range" id="stShake" min="0" max="200" step="5" value="${Math.round(EDIT.shake(c)*100)}"><output>${shaky(EDIT.shake(c)*100)}</output></label>
         <div class="stChips extra">${c.cam==='action'&&c.shot?`<button class="setup" data-setup="1">Set up · ${shotName(c.shot)}</button>`:''}${more}${crew||c.cam==='action'&&c.shot||c.cam==='follow'?'':c.cam==='self'?'<button data-goto="selfie" class="to360">Reframe</button>':'<p>Drag the picture to aim.</p>'}</div></section>
       ${worn()?.on?selfieTools(c):''}<section data-tab="clip"><h3>Clip ${i+1} of ${edit.clips.length}</h3>
@@ -636,7 +655,7 @@ function makeStudio(app){
       shaker.onchange=()=>{const old=was;was=null;if(!old||old===JSON.stringify(edit))return;did(old);take.edit=edit;store();$('stUndo').disabled=false;
         if(!playing){const back=t;taste(Math.max(0,Math.min(t,total()-1.6)),1.6);showing=setTimeout(()=>{if(take&&!playing&&!busy)go(back);},1700);}};}
     const strong=$('stAmount');if(strong){let was=null;strong.oninput=()=>{was??=JSON.stringify(edit);edit.fxAmount=strong.value/100;strong.nextElementSibling.textContent=strong.value+'%';refresh();};strong.onchange=()=>{if(was&&was!==JSON.stringify(edit)){did(was);take.edit=edit;store();$('stUndo').disabled=false;}was=null;};}
-    wireFilmer(c);
+    wireFilmer(c);wireAngle(c);
     for(const [id,k] of [['cModel','model'],['cShot','shot'],['cHand','hand'],['cLens','ultra']])if($(id))$(id).onchange=e=>change(()=>{const v=e.target.value;c.cell[k]=k==='hand'?+v:k==='ultra'?v==='1':v;c.cell=CELL.tidy(c.cell);});
     $('stTitle').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
     wire360();
@@ -644,6 +663,37 @@ function makeStudio(app){
     let typed=false;
     $('stTitle').oninput=e=>{const v=e.target.value;if(!typed){typed=true;change(()=>{edit.title=v;});}else{edit.title=v;take.edit=edit;store(true);refresh();}};
   }
+  /* ---------- the angle library ----------
+     One kind of place at a time, each angle with a picture of you filmed that way, and three things to change about it. */
+  let pack='', adjust=false;
+  const NEAR={near:'Distance',high:'Height'}, times=v=>Math.round(v*100)+'%';
+  function angleTools(c){
+    const a=c.angle, here_=ANGLES.LIST[a.id];if(shown_!==c){pack=here_.group;adjust=false;shown_=c;}snapAngles();
+    return `<div class="angles" data-part="${adjust?'set':'pick'}"><div class="stChips pages" role="group" aria-label="Kinds of angles" data-keep="packs">${Object.entries(ANGLES.GROUPS).map(([k,n])=>`<button data-pack="${k}" aria-pressed="${k===pack&&!adjust}">${n}</button>`).join('')}<button data-pack="" class="adjust" aria-pressed="${adjust}">Adjust</button></div>
+      <div class="cards" data-keep="angles">${ANGLES.of(pack).map(([k,x])=>card('data-angle',k,x.name,k===a.id).replaceAll(`data-pic="${k}"`,`data-pic="a-${k}"`).replace('><b>',faces['a-'+k]?` style="background-image:url(${faces['a-'+k]})"><b>`:'><b>')).join('')}</div><p class="hint">${here_.about}</p>
+      <div class="set"><label class="from">Films you from<select id="aSide">${Object.entries(ANGLES.SIDES).map(([k,n])=>`<option value="${k}" ${k===a.side?'selected':''}>${n}</option>`).join('')}</select></label><div class="slides">${Object.entries(NEAR).map(([k,n])=>`<label class="slide"><span>${n}</span><input type="range" data-aslide="${k}" min="${ANGLES.LIMITS[k][0]*100}" max="${ANGLES.LIMITS[k][1]*100}" step="5" value="${Math.round(a[k]*100)}"><output>${times(a[k])}</output></label>`).join('')}</div></div></div>`;
+  }
+  let shown_=null;
+  function useAngle(id,c){
+    const A=ANGLES.LIST[id];if(!A)return;
+    change(()=>{if(A.shot){c.cam='action';c.shot=ACTIONCAM.clean({...ACTIONCAM.START,...A.shot});}else c.angle=ANGLES.tidy({id,side:c.angle?.side});delete c.shake;c.look=[0,0];});
+    say(A.shot?`${A.name}: ${A.about} Pick Angle library again to come back.`:`${A.name}: ${A.about}`);
+  }
+  function wireAngle(c){
+    if(!$('aSide')||c.cam!=='angle')return;let was=null, last=0;
+    $('aSide').onchange=e=>change(()=>{c.angle.side=e.target.value;});
+    root.querySelectorAll('[data-aslide]').forEach(x=>{const set=()=>{c.angle[x.dataset.aslide]=x.value/100;x.nextElementSibling.textContent=times(x.value/100);cut=!playing;refresh();};
+      x.oninput=()=>{was??=JSON.stringify(edit);const now=performance.now();if(now-last>90){last=now;set();}};
+      x.onchange=()=>{const old=was;was=null;set();if(old&&old!==JSON.stringify(edit)){did(old);take.edit=edit;store();$('stUndo').disabled=false;}};});
+  }
+  // The pictures on the angles you are looking at, taken at your best trick of that kind. Only once you open them: each is a whole picture of the game.
+  function snapAngles(){
+    const id=take.id, best=l=>l.reduce((a,b)=>!a||b.land-b.off>a.land-a.off?b:a,null), k=best(tricks.filter(t=>!!t.rail===(pack==='rail')))||best(tricks), src=k?k.best:take.length/2;
+    for(const [n,A] of ANGLES.of(pack)){const key='a-'+n;if(faces[key]||asked.has(id+key))continue;asked.add(id+key);
+      facing.push(()=>{if(take?.id!==id){asked.delete(id+key);return;}const url=still({src,look:[0,0],size:0,film:{grade:'natural',soft:false},...(A.shot?{cam:'action',shot:ACTIONCAM.clean({...ACTIONCAM.START,...A.shot})}:{cam:'angle',angle:ANGLES.tidy({id:n})})},192,128).toDataURL('image/jpeg',.75);faces[key]=url;root.querySelectorAll(`[data-pic="${key}"]`).forEach(b=>{b.style.backgroundImage=`url(${url})`;});});}
+    develop();
+  }
+  const asked=new Set();
   // A phone in your hand, on any run: which one, which way round, and in which hand.
   function phoneTools(c){
     const s=c.cell, M=CELL.MODELS[s.model], menu=(id,name,opts,on)=>`<label>${name}<select id="${id}">${opts.map(([v,n])=>`<option value="${v}" ${String(v)===String(on)?'selected':''}>${n}</option>`).join('')}</select></label>`;
