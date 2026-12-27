@@ -47,8 +47,21 @@ const lensEdge = t => { // the outline of the goggles, t going once round: [angl
 };
 const visor = (a, y, out = 0) => { const r = 1 - .55 * ((y - .002) / .1) ** 2; return [Math.sin(a) * (.0755 + out) * r, y, Math.cos(a) * (.0865 + out) * r - .002]; };
 
+/* Goggles worn up: pushed off the eyes and round to one side, so they hang there askew. Every point keeps its height off the face and gets it off the
+   helmet or hat instead, so they lie on its curve. Behind the ears the strap stays low round the back of the head, as it does when you push them up. */
+const TIPPED = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.76, .74, -.26, 'YXZ')), STILL = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.1, .2, 0, 'YXZ'));
+function perch(g, H, { bowl: hard, wx, wz }, lift) {
+  const p = g.attributes.position, v = V(), q = new THREE.Quaternion(), n = 2.2;
+  const over = d => { const a = Math.atan2(d.x, d.z), side = Math.hypot(d.x, d.z), [rx, rz] = hard ? [HX, HZ].map(r => r * .985 * mix(1, full(a), .75)) : [wx, wz], e = hard ? n : 2, k = Math.hypot(side * Math.sin(a) / rx, side * Math.cos(a) / rz); return (k ** e + (Math.abs(d.y) / HY) ** e) ** (-1 / e); };
+  for (let i = 0; i < p.count; i++) { v.set(p.getX(i), p.getY(i), p.getZ(i)).divideScalar(H); const a = Math.atan2(v.x, v.z + .002), back = ease((Math.abs(a) - WRAP + .06) / 1.5), far = v.length();
+    const own = back > 0 ? mix(V(...visor(a, v.y)).length(), over(v.clone().normalize()), ease((Math.abs(a) - WRAP + .1) / .35)) : V(...visor(a, v.y)).length(), d = v.normalize().applyQuaternion(q.slerpQuaternions(TIPPED, STILL, back));
+    v.copy(d).multiplyScalar(over(d) + mix(lift, .0012, ease((Math.abs(a) - WRAP + .1) / .42)) + clamp(far - own, -.024, .01)); v.z -= .004 * back; p.setXYZ(i, v.x * H, v.y * H, v.z * H); }
+  g.computeVertexNormals();
+}
+
 // `soft` hats are smaller than the helmet, so the goggle strap sits closer. The hat itself comes from wear.js.
 export function makeHead(H, look, soft, lite) {
+  const up = look.eyes === 'up' && look.hat !== 'hood'; if (look.eyes === 'up') look = { ...look, eyes: up ? 'none' : 'goggles' }; // goggles pushed up on the helmet: the face is as bare as with none. A raised hood leaves no room for them there, so then they stay down
   const open = look.face === 'bare' || look.face === 'beard', covered = look.face === 'tube' || look.face === 'skull', shades = look.eyes === 'shades', off = look.eyes === true || look.eyes === 'none';
   const at = g => g.scale(H, H, H);
   /* The shell: an upper half that sits proud of the lower one, a raised band over the crown, and vents sunk into it. Behind the edge is a dark liner. */
@@ -78,6 +91,7 @@ export function makeHead(H, look, soft, lite) {
   const frame = shades ? join([[at(sheet(30, 4, (u, v) => { const b = v * Math.PI * 2, p = shield(u, 0, .0012 + Math.cos(b) * .0018); p[1] += Math.sin(b) * .0034; return p; }, true)), look.frame], [at(arm(1)), look.frame], [at(arm(-1)), look.frame]]) : join([[at(rim), look.frame], [of('fleece', at(foam)), dark], band, ...wing, ...(lite ? [stitch] : [])]);
   // lens: curved both ways and swelling a little in the middle
   const lens = shades ? at(sheet(64, 8, (u, v) => shield(u, v), true)) : at(sheet(36, 14, (u, v) => { const t = u * Math.PI * 2, [a, y] = lensEdge(t), k = 1 - v; return visor(a * k, mix(.002, y, k), .0035 * (1 - k * k) + .001); }, false));
+  if (up) { const worn = { bowl: !wx, wx, wz }; for (const g of [frame, lens]) perch(g, H, worn, .0205); }
   // the face: a covered jaw and nose, or skin with the tube pulled down
   const skull = new THREE.SphereGeometry(1, 28, 22), p = skull.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), jaw = clamp(-y), n = Math.exp(-((x / .2) ** 2) - (((y + .34) / .2) ** 2)) * (z > 0 ? 1 : 0), lip = open ? Math.exp(-((x / .3) ** 2) - (((y + .66) / .07) ** 2)) * (z > 0 ? .05 : 0) : 0; p.setXYZ(i, x * (.066 - .02 * jaw * jaw), y * .087 - .006, z * (.073 - .004 * jaw) + n * (open ? .016 : .011) + lip * .1 + jaw * jaw * .012 + .002); } skull.computeVertexNormals();
   const real = faceReady(), cover = real ? [] : [[of('skin', at(skull)), open ? look.skin : look.mask]], onFace = (x, y, out = 0) => { const q = (y + .006) / .087, j = clamp(-q), k = Math.sqrt(Math.max(.02, 1 - q * q - (x / (.066 - .02 * j * j)) ** 2)); return V(x, y, k * (.073 - .004 * j) + j * j * .012 + .002 + out); };
@@ -139,7 +153,7 @@ export function makeHead(H, look, soft, lite) {
     if (!soft && (look.hat === 'helmet' || look.hat === 'brim')) { const flat = (a, y, w, h, turn = 0) => (u, v) => { const x = (u - .5) * w, z = (v - .5) * h, [c, n] = bowlOut(a + (x * Math.cos(turn) - z * Math.sin(turn)) / HX, y + x * Math.sin(turn) + z * Math.cos(turn)); return [c.x + n.x * .0007, c.y + n.y * .0007, c.z + n.z * .0007]; };
       on(flat(0, .047, .03, .0085), 'name', mark); if (!look.scan?.hat) { on(flat(-1.95, .032, .025, .0125, .12), 'send', '#ffffff'); on(flat(2.02, .032, .017, .017, -.2), 'peak', '#ffffff'); on(flat(2.5, .028, .013, .013, .3), 'bolt', '#ffffff'); } }
     const lidEnd = count(); if (look.face === 'skull') on((u, v) => wrap((u - .5) * 1.7, mix(-.098, -.021, v), .0006), 'jaw', '#eceae2'); if (look.face === 'bandana') on((u, v) => at2(u, v, .0005), 'paisley', new THREE.Color(look.mask).getHSL({}).l > .6 ? '#1d2a3a' : '#f2f1ec');
-    const eyesFrom = count(); if (!shades) { const cloth = look.strap || look.frame, tone = new THREE.Color(cloth).getHSL({}).l > .45 && new THREE.Color(look.lens).getHSL({}).l > .7 ? '#1a1c1e' : look.lens; on((u, v) => lay_(mix(.07, .47, u), mix(.12, .88, v), .029, .0021), 'strap', tone); on((u, v) => lay_(mix(.53, .93, u), mix(.12, .88, v), .029, .0021), 'strap', tone); }
+    const eyesFrom = count(); if (!shades && !up) { const cloth = look.strap || look.frame, tone = new THREE.Color(cloth).getHSL({}).l > .45 && new THREE.Color(look.lens).getHSL({}).l > .7 ? '#1a1c1e' : look.lens; on((u, v) => lay_(mix(.07, .47, u), mix(.12, .88, v), .029, .0021), 'strap', tone); on((u, v) => lay_(mix(.53, .93, u), mix(.12, .88, v), .029, .0021), 'strap', tone); }
     const all = count(); if (l.length) { ink = inked(l); ink.userData.show = (lid, eyes) => { const from = lid ? 0 : lidEnd; ink.setDrawRange(from, (eyes ? all : eyesFrom) - from); }; } // the lid's print goes with the lid, the strap's with the goggles
   }
   const face = join(cover, look.face === 'bandana' ? 'canvas' : 'knit');

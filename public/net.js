@@ -9,7 +9,7 @@ const NUMS=['s','x','y','v','turn','rate','yaw','pitch','axis','heading','spin',
   'press','pivotRate','gas','phase','stride','sway','tip','tipV','ripple','neck','settleYaw','points','time',
   'edgeBias','absorb','fold','prepare','balanceArm','slash','plow','sink','airTime','touchAge','touchForce','bone','wall','sitBack','base',
   'tumble','hurt','fallSide','rise','seat','prone','hop','wade','guard','guardSide','glance','soft','giveF','giveS','giveT','giveA','pinL','pinR','lost','pedal','shoulders','steeled','drop','stand','planted','swung','turnK','turnDir','footfall','unweigh','coil','rock','slim','stood','set','unwound','brace','arc','act','actT','actS','actX','actY','actHand','actH','actEnd','actW','fly','soak','stepping','haste','chop','chopT','chopUp','squeeze','tightSide','plunge',
-  'hang','hangK','hangH','hangA','hangT','item','itemK','itemIn','sip','gest','gestT','mood','say','save','saveSide','saveHand','astride'];
+  'hang','hangK','hangH','hangA','hangT','item','itemK','itemIn','sip','gest','gestT','mood','say','save','saveSide','saveHand','astride','trail','skim','hands','handSide','handFront','cork','pike','furl'];
 const FLAGS=['foot','loose','run','done','slip','held','going'];
 const STEEL=7;                               // which ski the rail is under: two more bits after the flags
 const HEAD=3, HOLDS=4;                       // clock, bits, rail
