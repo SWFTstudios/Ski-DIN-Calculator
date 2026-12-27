@@ -6,7 +6,7 @@ const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 
 /* Some numbers are names: which move it is, or which grip. Nothing lies between two of them, so while the name changes these are never blended (net.js, replay.js). */
-export const NAMED={idle:'idle',idleT:'idle',gripA:'gripB',gripB:'gripB',gripT:'gripB',...Object.fromEntries(['act','actT','actS','actX','actY','actHand','actH','actEnd','actW'].map(k=>[k,'act']))};
+export const NAMED={hang:'hang',item:'item',gest:'gest',gestT:'gest',idle:'idle',idleT:'idle',gripA:'gripB',gripB:'gripB',gripT:'gripB',...Object.fromEntries(['act','actT','actS','actX','actY','actHand','actH','actEnd','actW'].map(k=>[k,'act']))};
 
 /* ---------- carrying ---------- */
 /* Ways to hold your gear. A grip is a number: twice the way, plus 1 when it is on your left. `sh` and `at` say where the bindings are, from the
@@ -45,7 +45,8 @@ export const freeHand=p=>!p.haul?2:p.board&&wayOf(p.gripB)===2?0:-sideOf(p.gripB
 function carrying(p,dt){
   if(!p.haul){p.gripA=p.gripB=p.grip||0;p.gripT=1;p.waits=0;return;}
   p.waits=p.v<.15&&!p.fix&&!p.act?p.waits+dt:0; // waiting, nobody holds it all up: it stands on its tails beside you
-  const want=p.waits>3.2&&!(p.puff>.4)?REST*2+((p.grip||0)&1):p.grip||0;
+  const full=(p.item||0)>0||(p.gestT||0)>0; // a cup or a wave in the other hand: no passing across, and nothing held behind your back with both
+  const want=full?freeHand(p)?p.gripB:p.gripB&1:p.waits>3.2&&!(p.puff>.4)?REST*2+((p.grip||0)&1):p.grip||0;
   if(p.gripT>=1&&want!==p.gripB){p.gripA=p.gripB;p.gripB=want;p.gripT=0;}
   if(p.gripT<1)p.gripT=Math.min(1,p.gripT+dt/(p.v>1.2&&wayOf(p.gripA)===REST?.6:SHIFT));
 }
