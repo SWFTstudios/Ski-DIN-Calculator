@@ -1052,7 +1052,7 @@ function makeStudio(app){
       const world=W(), began=performance.now(), sheet=document.createElement('canvas');let i=0;job.slice=open/parts;
       file=await film({
         width:w,height:h,seconds:total(),fps,off:()=>job.off,
-        size:(a,b)=>world.size(a,b), sound:seconds=>heard.make(seconds,(ctx,out)=>{if(said)voice.lay(ctx,out,says,said);}),
+        size:(a,b)=>world.size(a,b), sound:seconds=>heard.make(seconds,(ctx,out)=>{if(said)voice.lay(ctx,out,says,said);},said?says.filter(x=>x.say).map(x=>[x.at,x.end]):[]),
         // The first picture is a cut, so time only starts moving with the second.
         first(){i=0;t=0;cut=true;}, next(){i++;},
         /* One frame is a few moments from while the shutter was open, laid over each other, so arms, skis and snow all smear the way they

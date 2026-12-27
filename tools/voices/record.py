@@ -3,7 +3,7 @@ python record.py <base model folder> <refs folder> <out folder> <script.json> <i
 import json,sys,os,time,torch,soundfile as sf
 from qwen_tts import Qwen3TTSModel
 
-TEXT="Alright, here we go! Going for a switch five, mute. Oh, yeah! Okay, next one, right side rail slide, two-seventy out."
+TEXT=os.environ.get('SAID') or "Alright, here we go! Going for a switch five, mute. Oh, yeah! Okay, next one, right side rail slide, two-seventy out."
 model,refs,out,script,who,*r=sys.argv[1:];lines=json.load(open(script));a,b=(int(r[0]),int(r[1])) if r else (0,len(lines))
 os.makedirs(f'{out}/{who}',exist_ok=True);torch.set_num_threads(int(os.environ.get('THREADS','4')))
 todo=[n for n in range(a,min(b,len(lines))) if not os.path.exists(f'{out}/{who}/{n}.wav')]
