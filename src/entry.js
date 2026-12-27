@@ -40,7 +40,7 @@ export async function enter(env, req, user, b, now, origin) {
     const token = random(32); await db.batch([db.prepare('INSERT INTO sends VALUES (?, ?)').bind(key, now), db.prepare('INSERT INTO sends VALUES (?, ?)').bind(mine, now),
       db.prepare('UPDATE shared_entry SET parent = ?, token = ?, asked = ?, allowed = NULL, parent_rules = NULL WHERE user_id = ?').bind(to, await sha(token), now, user.id)]);
     try { await mail(env, to, 'Can your teen ride with other players on STEEZ!?', `${origin}/parent.html#${token}`, 'Read about it and decide', [
-      `Someone with the STEEZ! account ${veil(user.email)} says you are their parent or guardian.`, 'STEEZ! is a free ski and snowboard game. They want to ride on the shared mountain, where up to eight players who don’t know each other ride together. There is no chat, and the game makes up everyone’s name.',
+      `Someone with the STEEZ! account ${veil(user.email)} says you are their parent or guardian.`, 'STEEZ! is a free ski and snowboard game. They want to ride with players they don’t know, up to eight at a time, on the shared mountain and on worlds other players built. There is no chat, and the game makes up everyone’s name.',
       'They can’t do that unless you say yes. The link works for 7 days. If you do nothing, the answer is no. If you don’t know this person, ignore this email.']); }
     catch (x) { console.error('parent email failed', x?.code || x?.name); await db.prepare('UPDATE shared_entry SET token = NULL, parent = NULL, asked = NULL WHERE user_id = ?').bind(user.id).run(); return no('mail_off', 503); }
   } else if (b.agree !== undefined) {
@@ -65,7 +65,7 @@ export async function parent(env, b, now, origin) {
   if (b.answer === 'yes') {
     if (b.adult !== true || b.rules !== RULES) return no('tick', 400);
     if (!e.allowed) { await env.DB.prepare('UPDATE shared_entry SET allowed = ?, parent_rules = ? WHERE user_id = ?').bind(now, RULES, e.user_id).run();
-      await mail(env, e.parent, 'You said yes to the shared mountain on STEEZ!', link, 'See or take back your permission', [`You allowed the STEEZ! account ${who} to ride on the shared mountain with players they don’t know.`, 'You can take that back at any time with the link below. Keep this email. If this wasn’t you, use the link to take it back now.']).catch(x => console.error('parent email failed', x?.code || x?.name)); }
+      await mail(env, e.parent, 'You said yes to riding with other players on STEEZ!', link, 'See or take back your permission', [`You allowed the STEEZ! account ${who} to ride with players they don’t know, on the shared mountain and on worlds other players built.`, 'You can take that back at any time with the link below. Keep this email. If this wasn’t you, use the link to take it back now.']).catch(x => console.error('parent email failed', x?.code || x?.name)); }
     return yes({ who, allowed: true, rules: RULES });
   }
   if (b.answer === 'no') { // the parent's address goes too: there is nothing left to use it for
@@ -74,9 +74,10 @@ export async function parent(env, b, now, origin) {
   return yes({ who, allowed: !!e.allowed, rules: RULES });
 }
 
-export const went = (env, uid, id) => env.DB.prepare('UPDATE shared_entry SET lobby = ? WHERE user_id = ?').bind(id, uid).run();
+// Remembers where someone is: a shared mountain's id, or the room of a world players built (world:…). Nobody is in two places.
+export async function went(env, uid, id) { const was = (await row(env, uid))?.lobby; if (was && was !== id) await out(env, uid); await env.DB.prepare('UPDATE shared_entry SET lobby = ? WHERE user_id = ?').bind(id, uid).run(); }
 // Takes someone off the shared mountain right now: the owner put them on hold, or a parent said no.
 export async function out(env, uid) {
   const id = (await row(env, uid))?.lobby; if (!id) return;
-  try { await env.ROOMS.get(env.ROOMS.idFromName('lobby:' + id)).fetch('https://room/out', { method: 'POST', body: JSON.stringify({ uid }) }); } catch (x) { console.error('taking off failed', x?.name); }
+  try { await env.ROOMS.get(env.ROOMS.idFromName(id.startsWith('world:') ? id : 'lobby:' + id)).fetch('https://room/out', { method: 'POST', body: JSON.stringify({ uid }) }); } catch (x) { console.error('taking off failed', x?.name); }
 }

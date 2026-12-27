@@ -142,7 +142,7 @@ export function openCourse(run,d,{survey,jump,bump,rail,pipe}){
     }
   }
   for(const f of d.steel||[]){
-    const c=Math.cos(f.way), n=Math.sin(f.way), h=rail({...f,curve:null}), long=h.off-h.on;Object.assign(h,{way:f.way,c,n,width:h.w});
+    const c=Math.cos(f.way), n=Math.sin(f.way), h=rail({...f,curve:undefined}), long=h.off-h.on;Object.assign(h,{way:f.way,c,n,width:h.w});
     if(f.sway){const g=2*Math.PI*f.waves/long;h.side=u=>{const v=clamp(u-h.on,0,long);return f.sway*Math.sin(v*g)*ease(v/22)*ease((long-v)/22);};}
     // Steel round a bend: how far left of a straight line it is, every 4 metres, in one smooth curve.
     if(f.curve){const C=f.curve, g=i=>i<0?0:i<C.length?C[i]:C.at(-1)+(C.at(-1)-C.at(-2))*(i-C.length+1);h.side=u=>{const a=(u-h.on)/4;if(a<=-1)return 0;const i=Math.floor(a), t=a-i, v=1-t;return (v*v*v*g(i-1)+(3*t*t*t-6*t*t+4)*g(i)+(3*v*v*v-6*v*v+4)*g(i+1)+t*t*t*g(i+2))/6;};}

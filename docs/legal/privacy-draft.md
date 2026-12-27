@@ -16,9 +16,9 @@ You can play STEEZ! without an account, and then everything you make stays on yo
 
 We remove hidden location and device details from videos and photos before they leave your device.
 
-## If you ride on the shared mountain
+## If you ride with people you don’t know
 
-**New.** This only applies if you choose to go there.
+**New.** This only applies if you choose to ride on the shared mountain or with others on a world a player built. Below, “the shared mountain” means both.
 
 - Whether you said you are 13 to 17 or 18 and older, and when. Not your date of birth.
 - Which version of the shared mountain rules you agreed to, and when.
@@ -38,7 +38,8 @@ We ask for the month and year you were born before you make an account. We use t
 - Your profile and clips are private until you turn them on, one by one.
 - A public profile shows your name, tricks, attributes and gear. It never shows your email, height or weight.
 - We only open clips that are public or were reported or taken down.
-- **New.** On the shared mountain, players you don’t know see a made-up name, your rider’s clothes, your points, where and how you ride, and a wave, high five or cheer. They never see your name, username, email, age, height or weight.
+- **New.** On the shared mountain, players you don’t know see a made-up name, your rider’s clothes, your points, where and how you ride, when you call a race and your race time, and a wave, high five or cheer. They never see your name, username, email, age, height or weight.
+- **New.** If you send a world to the gallery and we let it in, everyone can see it, its name and a made-up name for its builder. If you put a race time on a world’s board, everyone can see the time, a made-up name and the line you rode. You can take either back at any time.
 - When you ride with friends, the group sees your rider’s name and look. That is gone when you leave.
 - If you send a line you rode as a ghost, anyone with the link sees your rider’s name and look and that one line. You don’t need an account for it. We delete it after 90 days, or when you take it back. Friends who already opened it keep their copy.
 - The game learns how you ride, on your device only. If you send that to friends as your rider, anyone with the link sees the name you gave it, your rider’s look, how you ride and which mountains in the game you ride on. You don’t need an account for it. We delete it when you take it back, or after 90 days without playing, and it leaves your friends’ games the next time they play online. Your rider is never sent to players on the shared mountain.
@@ -52,7 +53,7 @@ We ask for the month and year you were born before you make an account. We use t
 
 - Clips and projects stay until you delete them.
 - Deleting your account on the Me tab removes your profile, films, clips and projects right away. It can’t be undone.
-- **New.** We forget which account had which made-up name a day after that mountain was last used.
+- **New.** We forget which account had which made-up name a day after that mountain or world was last used.
 - **New.** A parent’s email stays while their permission does. If they say no or take it back, we delete it right away. If they never answer, it stays until your next request or until you delete your account. [Lawyer: is that short enough, or should it go after 7 days?]
 - **New.** Reports stay until you delete your account. [Lawyer: how long should they stay, and may we keep a report after the account is gone?]
 - Sign-in links and codes stop working after 15 minutes. You are signed out after 90 days.

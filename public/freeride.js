@@ -1505,7 +1505,7 @@ function tick(p,course,dt,board,poles){
     }
     if(mine&&p.level!=='advanced'&&Math.abs(p.move)<.22&&p.v>3)for(const f of steels(p,course)){
       const d=along(f,p), x=beside(f,p);if(f===p.missed||f.bonk||d>f.on||d<-8||Math.abs(x)>.7||Math.abs(askew(f,p))>.25)continue; // you are only trued up when you are already riding straight at the rail
-      aim=clamp(-x/(Math.max(0,-d)*.5+3),-.3,.3)+(f.way===undefined?0:f.way-p.base+slant(f,p));aim=p.turn+wrap(aim-p.turn,2*pi);
+      aim=clamp(-x/(Math.max(0,-d)*.5+3),-.3,.3)+(f.way===undefined?0:f.way-p.base)+slant(f,p);aim=p.turn+wrap(aim-p.turn,2*pi);
     }
     if(!mine&&course.block&&!pivoting&&Math.abs(p.move)<.45&&p.v>3&&!steels(p,course).some(f=>f.s-p.s<34&&ahead(f)>p.s&&Math.abs(beside(f,p))<1.6))aim+=dodge(p,course);
     if(pivoting)aim=p.turn;
