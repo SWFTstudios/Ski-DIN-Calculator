@@ -6,7 +6,7 @@ import {makePlayer} from './replay.js';
 import {spawn,animateRide,depthOf,COVER} from './freeride.js';
 import {eyeTo,join,standing} from './meet.js';
 import {throwFor,pieceAt} from './yard.js';
-import {makeRider} from './rider.js';
+import {makeRider,restAs} from './rider.js';
 import {sighted,bent} from './sight.js';
 import {drawRail,drawLegs} from './jibs.js';
 import {drawWalls} from './rocks.js';
@@ -110,12 +110,12 @@ export function makeShow(m,skin='dressed',with_=null){
   // What isn't on the rider: skis left in the snow while you walk, and gear that flew off in a fall.
   function gear(){
     r.equip(!p.foot);const lies=p.foot&&!p.haul&&p.kit&&!(p.lost&3)&&m.who===undefined;
-    if(lies){if(!laidDown)scene.add(laidDown=r.leave());const {s,x}=p.kit;laidDown.position.set(c.centre(s)+x,c.height(s,x)-.02,s);flat(laidDown,s,x);laidDown.quaternion.multiply(q.setFromAxisAngle(UP,p.kit.heading+p.kit.turn+c.turned(s)));}
+    if(lies){if(!laidDown)scene.add(laidDown=r.leave());const {s,x}=p.kit;laidDown.position.set(c.centre(s)+x,c.height(s,x)-.02,s);flat(laidDown,s,x);restAs(laidDown,p.kit,q.copy(laidDown.quaternion),p.kit.heading+p.kit.turn+c.turned(s),1/60);}
     if(laidDown)laidDown.visible=!!lies;
     for(let i=0;i<8;i++){const o=p.lost>>i&1?throwFor(p,i):null;if(!o){if(left[i])left[i].visible=false;continue;}
       const g=left[i]||=r.piece(i), f=pieceAt(o,i,c.height);if(!g.parent)scene.add(g);g.visible=true;g.position.set(c.centre(f.s)+f.x,f.y,f.s);if(f.down)flat(g,f.s,f.x);else g.quaternion.identity();g.quaternion.multiply(q.setFromEuler(e.set(f.pitch,f.yaw+c.turned(f.s),f.roll)));}
   }
-  function draw(at,dt){play(p,at,c);gear();if(two){play2(q2,at,two.course);const me=standing(p,r.H,c.centre(p.s)), you=standing(q2,tall2,two.course.centre(q2.s));p.meet=with_?join(you,me)[1]:join(me,you)[0];p.eyes=eyeTo(me,you);}animateRide(p,r,c);r.root.updateMatrixWorld(true);if(dt>0)r.cloth(dt);}
+  function draw(at,dt){play(p,at,c);gear();if(two){play2(q2,at,two.course);const me=standing(p,r.H,c.centre(p.s)), you=standing(q2,tall2,two.course.centre(q2.s));p.meet=with_?join(you,me)[1]:join(me,you)[0];p.eyes=eyeTo(me,you);}animateRide(p,r,c);r.root.updateMatrixWorld(true);if(dt>0)r.cloth(dt,{snow:(x,z)=>c.height(z,x-c.centre(z))});}
   return {ride,p,r,mate,move:m,look:FOLK[m.who]||LOOKS[m.sport],length:ride.length,get t(){return t;},hip,centre,
     on(){scene.add(ride.set);for(const o of riders.values()){o.root.visible=o===r;if(o.bonesDrawn)o.bonesDrawn.group.visible=o===r;}
       if(mate){mate.r.root.visible=true;if(mate.r.bonesDrawn)mate.r.bonesDrawn.group.visible=true;}},
@@ -143,7 +143,7 @@ export function frame(show,yaw,tilt,far,drop=0){
   light(c);
 }
 function light(c){key.position.set(c.x+3.5,c.y+8,c.z+4.5);key.target.position.copy(c);rim.position.set(c.x-5,c.y+4,c.z-6);rim.target.position.copy(c);}
-export const angleOf=m=>m.view??({rails:.95,takeoffs:1.05,knuckle:1.05,air:.75,grabs:.7,landings:1.05,turns:.55,foot:.85,carry:.8,faces:.35})[m.group]??.5, farOf=m=>({rails:4.7,takeoffs:4.8,knuckle:5,air:5.2,grabs:4.4,landings:5,turns:4.8,foot:4.2,carry:5.2,faces:.92,together:4.8})[m.group]??4.7;
+export const angleOf=m=>m.view??({rails:.95,takeoffs:1.05,knuckle:1.05,air:.75,grabs:.7,landings:1.05,turns:.55,foot:.85,about:.6,carry:.8,faces:.35})[m.group]??.5, farOf=m=>({rails:4.7,takeoffs:4.8,knuckle:5,air:5.2,grabs:4.4,landings:5,turns:4.8,foot:4.2,about:4,carry:5.2,faces:.92,together:4.8})[m.group]??4.7;
 
 /* ---------- what a coach points at, drawn over the rider ----------
    The line of the shoulders and of the hips, where the eyes go, where the feet press and which edge is working. */

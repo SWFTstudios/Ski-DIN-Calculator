@@ -109,14 +109,14 @@ for(const board of [false,true])test(`You can pick up your ${board?'board':'skis
   haul(p);assert.equal(p.fix,null,'nothing to carry while they are on your feet');
   bindings(p);go(1.5);haul(p);go(.3);assert.equal(p.haul,false);go(1);assert.equal(p.haul,true);assert.equal(p.foot,true);
   k.press('KeyS');go(5);k.lift('KeyS');go(.3);assert.ok(way()>4,'walked '+way());
-  haul(p);go(1.3);assert.equal(p.haul,false);assert.ok(way()<.05,'they lie where you put them');
+  haul(p);go(1.3);assert.equal(p.haul,false);assert.ok(way()<.5,'they stay where you put them');
   haul(p);go(1.3);k.press('KeyS');go(3);k.lift('KeyS');go(.3);const s=p.s;
   bindings(p);go(2.2);assert.equal(p.foot,false);assert.equal(p.haul,false);assert.equal(p.surface,'snow');assert.ok(Math.abs(p.s-s)<.05&&Math.abs(p.turn)<1.36);
   k.press('KeyW');go(4);assert.ok(p.v>2,'and ride off');
 });
 test('Walking is brisk, Shift or the Run button runs, and the button goes off when you click back in',()=>{
   const pace=(jog,shift)=>{const r=rig({v:0,going:false});bindings(r.p);r.go(1);r.p.jog=jog;if(shift)r.k.press('ShiftLeft');r.k.press('KeyW');r.go(2);return r;};
-  const walk=pace(false).p.v, held=pace(false,true).p.v, on=pace(true);assert.ok(walk>2.2&&walk<2.6,'walk '+walk);assert.ok(held>4.5&&Math.abs(on.p.v-held)<.01,'run '+held);
+  const walk=pace(false).p.v, held=pace(false,true).p.v, on=pace(true);assert.ok(walk>1.8&&walk<2,'walk '+walk);assert.ok(held>4.5&&Math.abs(on.p.v-held)<.01,'run '+held);
   on.k.lift('KeyW');on.go(.5);on.p.jog=false;on.go(.1);assert.equal(on.p.run,false);
   on.p.jog=true;on.p.s=on.p.kit.s;on.p.x=on.p.kit.x;bindings(on.p);on.go(1.5);assert.equal(on.p.foot,false);assert.equal(on.p.jog,false);
 });

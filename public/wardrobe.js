@@ -17,7 +17,7 @@ const WARDROBE = (() => {
   };
   // The painted graphics' own ground colors, as in artwork.js. The base color starts there when you pick one.
   const GROUND = { koi: '#0d4450', serpent: '#e6d9bd', moth: '#1c1630', ridge: '#f0a058', bloom: '#121513', xray: '#071a2b', chrome: '#c9b8ff', kiosk: '#121214' };
-  const EXTRAS = { pack: 'Backpack', sling: 'Sling bag', chain: 'Chain', phones: 'Headphones', camera: 'Helmet camera', pass: 'Lift pass', radio: 'Radio', scarf: 'Long scarf', tail: 'Fox tail', bumbag: 'Bum bag', beads: 'Party beads', cape: 'Cape', wings: 'Cardboard wings', teddy: 'Teddy bear', bib: 'Race bib' };
+  const EXTRAS = { pack: 'Backpack', sling: 'Sling bag', chain: 'Chain', phones: 'Headphones', camera: 'Helmet camera', pass: 'Lift pass', radio: 'Radio', scarf: 'Long scarf', tail: 'Fox tail', bumbag: 'Bum bag', beads: 'Party beads', cape: 'Cape', wings: 'Cardboard wings', teddy: 'Teddy bear', bib: 'Race bib', boombox: 'Boombox' };
   /* Body shape: each slider runs from -10 to 10. Its name, and what the two ends do. shape.js bends the rider to it. */
   const BODY = { Overall: { tall: ['Height', 'Shorter', 'Taller'], build: ['Build', 'Lighter', 'Sturdier'] },
     'Upper body': { shoulders: ['Shoulders', 'Narrower', 'Broader'], chest: ['Torso', 'Slimmer', 'Deeper'], waist: ['Waist', 'Narrower', 'Wider'], arms: ['Arms', 'Slimmer', 'Thicker'], reach: ['Arm length', 'Shorter', 'Longer'] },
@@ -78,6 +78,7 @@ const WARDROBE = (() => {
     for (const k of Object.keys(LINE.SLOTS)) if (piece(k, w[k])) o[k] = w[k];
     for (const k of Object.keys(SHOP.SLOTS)) if (shelf(k, w[k])) o[k] = w[k];
     if (Array.isArray(w.extras)) o.extras = Object.keys(EXTRAS).filter(k => w.extras.includes(k));
+    if (w.boom === 'high') o.boom = 'high'; // the boombox on the shoulder; else it hangs from the hand
     if (w.open === true) o.open = true; // every jacket is worn open, whatever the outfit
     const b = w.body && typeof w.body === 'object' ? Object.fromEntries(PARTS.filter(k => Number.isInteger(w.body[k]) && Math.abs(w.body[k]) <= 10).map(k => [k, w.body[k]])) : {}; if (Object.keys(b).length) o.body = b;
     return o; };

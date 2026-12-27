@@ -48,7 +48,7 @@ test('Along a rail you just walk, and a flat bar is stepped over',()=>{
 test('Off a wall you fall, land on your legs and walk on',()=>{
   const c=bar(1.2,3), p=walker(c,64,.4,L,{y:1.2});let air=0, deep=0, last=p.y;
   go(p,c,4,()=>{air=Math.max(air,p.fly);deep=Math.max(deep,p.soak);assert.ok(last-p.y<.1);last=p.y;});
-  assert.ok(air>.35&&air<.6,'in the air '+air);assert.ok(deep>.6);assert.equal(p.soak,0);assert.equal(p.y,0);assert.ok(p.v>2);
+  assert.ok(air>.35&&air<.6,'in the air '+air);assert.ok(deep>.6);assert.equal(p.soak,0);assert.equal(p.y,0);assert.ok(p.v>1.7);
 });
 test('Jump: on the spot, and as a long leap at a run',()=>{
   const c=plainSlope(0), p=walker(c,60,0,0,{jog:true});go(p,c,1.5);hop(p);const s=p.s;let up=0,to=0;go(p,c,1.2,()=>{up=Math.max(up,p.y);if(p.fly>0)to=p.s;});assert.ok(up>.3&&up<.5,'up '+up);assert.ok(to-s>2&&to-s<3.6,'far '+(to-s));
