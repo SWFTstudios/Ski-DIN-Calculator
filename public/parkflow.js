@@ -74,7 +74,7 @@ export function flow(course){
   const pace=all.map(p=>{
     if(p.kind==='jump'&&p.f.land>5){const k=p.v/speed(p.f.s), says=testJump(course,p.f,false,s=>speed(s)*k).says;if(says!=='good')tip(.5,`${p.name}, ${where(p)}: ${says==='short'?`you arrive too slowly to clear it${k<.92?', because the pieces above take your speed':''}`:says==='long'?'you arrive too fast and fly past the landing':'the landing is hard'}.`,p);return says==='good'?1:.1;}
     if(p.f.kind!=='rail')return rise(p.v,2.5,5);
-    const slow=rise(p.v,2.5,4.8), hard=1-.7*rise(p.free/p.v,1.35,2.4), k=slow*hard;if(k<.65)tip(.3*(1-k),slow<hard?`${p.name}, ${where(p)}: people get here too slowly.`:`${p.name}, ${where(p)}: you have to brake hard for it. A longer one, or one higher up the hill, lets you keep your speed.`,p);return k;});
+    const slow=rise(p.v,2.5,4.8), hard=1-.7*rise(p.free/p.v,1.35,2.4), k=slow*hard;if(k<.65&&(p.a>40||slow>=hard))tip(.3*(1-k),slow<hard?`${p.name}, ${where(p)}: people get here too slowly.`:`${p.name}, ${where(p)}: you have to brake hard for it. A longer one, or one higher up the hill, lets you keep your speed.`,p);return k;});
   const lead=inside.map(p=>({p,l:p.next.reduce((a,b)=>b.good>(a?.good||0)?b:a,null)}));
   for(const {p,l} of lead){
     if(!l){const q=all.filter(q=>q.a>p.b).sort((a,b)=>a.a-b.a+Math.abs(a.x-p.y)-Math.abs(b.x-p.y))[0];tip(.6,`After ${lower(p.name)}, ${where(p)}, there is nothing you can reach${q&&q.a-p.b<25?' in time':''}. Put something 12 to 20 m further on, in line with where it lets you go.`,p);}
@@ -91,7 +91,8 @@ export function flow(course){
   if(got.choice<.5&&all.length>3)tip(.25,'There is mostly one way down. Put pieces side by side, 1.2 to 2.4 m apart, so riders can choose or swap.');
   if(got.mix<.5&&all.length>3)tip(.2,'The best line keeps doing the same thing. Mix rails, ledges, jumps and walls.');
   if(whole<.6){const b=line.at(-1);tip(.55,b.b<stop-30?`The best line ends ${Math.round(b.b)} m down, with ${Math.round(stop-b.b)} m still to go.`:`The best line starts only ${Math.round(line[0].a)} m down.`,b);}
-  const seen=new Set(), told=tips.sort((a,b)=>b.gain-a.gain).filter(t=>{const k=t.say.replace(/\d+(\.\d+)?/g,'');if(seen.has(k))return false;seen.add(k);return true;}).slice(0,4);
+  // Each kind of advice once, about the piece that needs it most.
+  const seen=new Set(), told=tips.sort((a,b)=>b.gain-a.gain).filter(t=>{const k=t.say.replace(/^.*? down: /,'').replace(/\d+(\.\d+)?/g,'');if(seen.has(k))return false;seen.add(k);return true;}).slice(0,4);
   // However good the pieces are, a park where you keep having to stop is no line: the weakest part pulls the rest down a little.
   const keys=Object.keys(PARTS), sum=keys.reduce((t,k)=>t+PARTS[k][1]*got[k],0), score=Math.round(100*sum*(.55+.45*Math.min(1,got.line/.7)));
   return {score,parts:keys.map(k=>({name:PARTS[k][0],score:Math.round(100*got[k])})),tips:told.map(t=>t.say),where:told.map(t=>t.at),line:line.map(p=>({v:p.v,f:p.f,name:p.name,s:p.a,x:p.x,to:p.b,y:p.y,how:p.by?.how||'start'})),...rest(line,course,speed)};
