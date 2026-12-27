@@ -1,10 +1,13 @@
 /* What strong computers draw on top of the plain picture: soft shade where things meet, glare off sunlit crystals and lamps, and solid
    trees near you. Which device gets it is decided in graphics.js. */
 import * as T from './vendor/three-0.170.0.module.min.js';
+import { fetchBough } from './scans.js';
 // Shared by every shader that has something extra to show. `fine` is 0 on the plain picture, so it costs those devices nothing but the question.
 // Soft leaf edges. The picture itself must stay solid, or the page behind it shows through at every edge, as dark specks in fog.
 export const LEAFY={alphaToCoverage:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor};
-export const RICH={fine:{value:0},near:{value:0},eye:{value:new T.Vector3()},clear:{value:0},air:{value:new T.Vector3(1,1,1)}}; // clear: metres of branches to look through, so none hides the rider. air: the light of the hour on the trees, which are painted
+export const RICH={grown:0,fine:{value:0},near:{value:0},eye:{value:new T.Vector3()},clear:{value:0},air:{value:new T.Vector3(1,1,1)},
+  // For glass: the far mountains and the colours of the sky (mountain.js, makeFar). lamps: how much the lamps count at this hour. town: x, z and reach of the village you are at.
+  pano:{value:null},fells:{value:1},lamps:{value:0},town:{value:new T.Vector3()},sky:Object.fromEntries(['low','mid','high','haze'].map(k=>[k,{value:new T.Vector3()}]).concat([['gone',{value:0}]]))}; // grown: counts the groups of trees made. clear: metres of branches to look through, so none hides the rider. air: the light of the hour on the trees, which are painted
 const NOISE='float grain_(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}';
 
 /* ---------- shade and glare ----------
@@ -118,9 +121,9 @@ export function yielding(m){
   m.customProgramCacheKey=()=>'yielding';return m;
 }
 export function makeSolid(scene,sun){
-  let kinds=null, on=0, busy=false;const last=new T.Vector3(1e9,0,0), d=new T.Object3D(), tint=new T.Color(), way=new T.Vector3();
+  let kinds=null, on=0, grown=0;const last=new T.Vector3(1e9,0,0), d=new T.Object3D(), tint=new T.Color(), way=new T.Vector3();
   function build(){
-    const map=spray();
+    const map=spray(), all=[];fetchBough(t=>{all.forEach(o=>{o.material.map=t;});map.dispose();}); // painted until the scanned one arrives
     return [0,1].flatMap(laden=>[5,23,71].map(seed=>{
       const m=new T.MeshBasicMaterial({map,alphaTest:.4,side:T.DoubleSide,...LEAFY});
       m.onBeforeCompile=s=>{lend(s);s.uniforms.sun_={value:sun};s.uniforms.laden_={value:laden};
@@ -137,15 +140,15 @@ export function makeSolid(scene,sun){
             k.rgb*=mix(mix(vec3(.55,.62,.70),vec3(1.35,1.28,1.10),lit),mix(vec3(.36,.47,.68),vec3(1.04,1.01,.95),lit),white)*mix(.45,1.,deep_);
             k.rgb*=air_;diffuseColor*=k;`);};
       m.customProgramCacheKey=()=>'solid';
-      const o=new T.InstancedMesh(fir(seed,laden),m,CAP);o.setColorAt(0,tint.set('#fff'));o.count=0;o.frustumCulled=false;o.visible=false;scene.add(o);return o;}));
+      const o=new T.InstancedMesh(fir(seed,laden),m,CAP);o.setColorAt(0,tint.set('#fff'));o.count=0;o.frustumCulled=false;o.visible=false;scene.add(o);all.push(o);return o;}));
   }
   function gather(group,at,reach){
     const n=kinds.map(()=>0), found=[];
-    group.traverse(m=>{if(!m.trees||!m.visible||!m.parent.visible)return;const s=m.boundingSphere;if(s&&Math.hypot(s.center.x-at.x,s.center.z-at.z)>s.radius+reach)return;
-      for(const t of m.trees){const l=Math.hypot(t.x-at.x,t.z-at.z);if(l<reach&&!(t.w>1))found.push([l,t,m.kind,m.laden]);}});
-    for(const [,t,kind,laden] of found.sort((a,b)=>a[0]-b[0])){
+    group.traverse(m=>{if(!m.trees||!m.visible||!m.parent.visible)return;m.updateWorldMatrix(true,false);const o=m.matrixWorld.elements, x=at.x-o[12], z=at.z-o[14], s=m.boundingSphere;if(s&&Math.hypot(s.center.x-x,s.center.z-z)>s.radius+reach)return;
+      for(const t of m.trees){const l=Math.hypot(t.x-x,t.z-z);if(l<reach&&!(t.w>1))found.push([l,t,m.kind,m.laden,o]);}});
+    for(const [,t,kind,laden,w] of found.sort((a,b)=>a[0]-b[0])){
       const i=(laden?3:0)+kind, o=kinds[i];if(n[i]>=CAP)continue;
-      d.position.set(t.x,t.y,t.z);d.rotation.y=t.a;d.scale.set(t.k*(t.w||1),t.k,t.k*(t.w||1));d.updateMatrix();o.setMatrixAt(n[i],d.matrix);
+      d.position.set(t.x+w[12],t.y+w[13],t.z+w[14]);d.rotation.y=t.a;d.scale.set(t.k*(t.w||1),t.k,t.k*(t.w||1));d.updateMatrix();o.setMatrixAt(n[i],d.matrix);
       const v=.88+.2*((t.x*7.3+t.z*3.1)%1+1)%1;o.setColorAt(n[i]++,t.c?tint.setRGB(...t.c).multiplyScalar(v):tint.setScalar(v));
     }
     kinds.forEach((o,i)=>{o.count=n[i];o.instanceMatrix.needsUpdate=o.instanceColor.needsUpdate=true;});
@@ -156,7 +159,7 @@ export function makeSolid(scene,sun){
       RICH.near.value=reach;RICH.eye.value.copy(at);
       if(!reach){if(on)kinds.forEach(o=>{o.visible=false;});on=0;return;}
       kinds||=build();if(on!==group){kinds.forEach(o=>{o.visible=true;});last.x=1e9;}on=group;
-      if(Math.hypot(at.x-last.x,at.z-last.z)>3){last.copy(at);gather(group,at,reach+4);}
+      if(grown!==RICH.grown||Math.hypot(at.x-last.x,at.z-last.z)>3){grown=RICH.grown;last.copy(at);gather(group,at,reach+4);}
     }
   };
 }
