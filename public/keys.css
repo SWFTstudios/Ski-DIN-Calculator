@@ -146,3 +146,8 @@ body.padNav #sheet :focus{outline:3px solid var(--hot);outline-offset:2px}
 .board .pop,.boardKey .pop::before{background:#ffb03a;color:#0b0e0f;border-color:#ffb03a}.board .more,.boardKey .more::before{border:2px dashed var(--soft);color:var(--ink)}
 .board .bump{text-decoration:underline;text-underline-offset:3px}.board .on{outline:3px solid var(--ink);outline-offset:-1px;transform:translateY(2px)}
 .boardKey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}.boardKey span{display:flex;align-items:center;gap:6px}.boardKey span::before{content:'';width:14px;height:14px;border-radius:4px;box-sizing:border-box}
+
+/* Resting in your bunk (clockui.js): the choices, and the dark while the clock runs on. */
+.bunk .naps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.bunk .naps button{display:grid;gap:2px;min-height:64px;padding:10px 14px;text-align:left}.bunk .naps b{font-size:17px}.bunk .naps small{font-size:14px;font-weight:500;margin:0}
+#asleep{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#060910;color:#fff;opacity:0;transition:opacity .6s;touch-action:none}#asleep.dark{opacity:1}
+#asleep p{margin:0;text-align:center}#asleep b{display:block;font:italic 800 clamp(52px,14vw,96px)/1 var(--race);font-variant-numeric:tabular-nums}#asleep span{display:block;margin-top:10px;font:500 18px/1.4 Archivo,system-ui}

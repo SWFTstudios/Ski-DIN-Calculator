@@ -74,7 +74,7 @@ export function makeFar(gl) {
     float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}`;
   const pano = new THREE.WebGLRenderTarget(4096, 640, { depthBuffer: false, generateMipmaps: false }), flat = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   pano.texture.wrapS = THREE.RepeatWrapping;
-  const paint = new THREE.ShaderMaterial({ uniforms: { sun: { value: SUN }, view: { value: null }, real: { value: 0 }, way: { value: new THREE.Vector2(0, 1) } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `precision highp float;varying vec2 u;uniform vec3 sun;uniform sampler2D view;uniform float real;uniform vec2 way;${NOISE}
+  const paint = new THREE.ShaderMaterial({ uniforms: { sun: { value: null }, view: { value: null }, real: { value: 0 }, way: { value: new THREE.Vector2(0, 1) } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `precision highp float;varying vec2 u;uniform vec3 sun;uniform sampler2D view;uniform float real;uniform vec2 way;${NOISE}
     /* Real mountains: tools/ranges/make.py worked out their shape from survey heights, as seen from the resort. The light is laid on here.
        way: the cosine and sine of the bearing the trail runs. */
     vec4 surveyed(){float a=u.x*6.2831853;vec2 g=vec2(sin(a),cos(a)),east=vec2(-way.x,way.y),north=way.yx; // of x (left) and z (down the trail)
@@ -111,9 +111,12 @@ export function makeFar(gl) {
     if (shown && !views[v.id]) show(null); (views[v.id] ||= fetchView('/ranges/' + v.id + '.webp')).then(t => { if (wanted === key) { show(t, v); far.fresh?.(); } }).catch(e => { delete views[v.id]; if (wanted === key) wanted = ''; console.warn(e); }); };
   // Drawn in strips, so no single piece of work is long enough for an older phone to give up on it.
   // The light on the peaks is in the picture, so it is painted again when the sun has moved.
-  const repaint = () => { const now = [...SUN.toArray().map(v => v.toFixed(2)), shown].join(); if (now === painted) return; painted = now; const clears = gl.autoClear, to = gl.getRenderTarget(); gl.autoClear = false;
-    for (let i = 0; i < 16; i++) { pano.scissor.set(i * 256, 0, 256, 640); gl.setRenderTarget(pano); gl.render(flat, eye); gl.getContext().flush(); }
+  // While time goes by the sun creeps along. Then one strip a frame is painted, and only once it has moved far enough to see.
+  const lit = SUN.clone(); paint.uniforms.sun.value = lit; let next = 16;
+  const strips = n => { const clears = gl.autoClear, to = gl.getRenderTarget(); gl.autoClear = false;
+    while (n-- > 0 && next < 16) { pano.scissor.set(next++ * 256, 0, 256, 640); gl.setRenderTarget(pano); gl.render(flat, eye); gl.getContext().flush(); }
     gl.setRenderTarget(to); gl.autoClear = clears; };
+  const repaint = () => { const same = painted === 'on ' + shown, off = lit.distanceTo(SUN); if (same && off < (next < 16 ? .2 : .05)) return; painted = 'on ' + shown; lit.copy(SUN); next = 0; if (!same || off > .2) strips(16); };
   const tone = Object.fromEntries(['low', 'mid', 'high', 'glow', 'lit', 'shade', 'grey', 'haze', 'soil'].map(k => [k, { value: new THREE.Vector3() }])); for (const k of ['cover', 'gone', 'veil', 'odd']) tone[k] = { value: 0 };
   const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, pano: { value: pano.texture }, night: { value: 0 }, time: { value: 0 }, fells: { value: 1 }, room: { value: 1 }, ...tone },
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
@@ -181,7 +184,7 @@ export function makeFar(gl) {
   dome.renderOrder = 9; /* last, right at the back: only the sky you can see is worked out */ dome.frustumCulled = false; far.add(dome); const u = dome.material.uniforms;
   // `night` is 2 in the far north, `north` says the far hills are low ones.
   far.dim = v => { u.room.value = v; }; // how light the room is that you are in, in the made-up worlds that are indoors
-  far.look = look; far.air = (a, night, north, sharp) => { u.night.value = +night; u.fells.value = north && !shown ? 4.5 : 1; RICH.pano.value = pano.texture; RICH.fells.value = u.fells.value; RICH.lamps.value = a.night ? 1 : { evening: .8, morning: .3 }[a.time] ?? Math.min(.35, .08 + .3 * a.cover); for (const k in RICH.sky) if (k in a) Array.isArray(a[k]) ? RICH.sky[k].value.set(...a[k]) : RICH.sky[k].value = a[k]; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted || shown) repaint(); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
+  far.look = look; far.air = (a, night, north, sharp) => { u.night.value = +night; u.fells.value = north && !shown ? 4.5 : 1; RICH.pano.value = pano.texture; RICH.fells.value = u.fells.value; RICH.lamps.value = a.lamps; for (const k in RICH.sky) if (k in a) Array.isArray(a[k]) ? RICH.sky[k].value.set(...a[k]) : RICH.sky[k].value = a[k]; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted || shown) repaint(); }; far.creep = () => { if (next < 16) strips(1); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
 }
 
 /* ---------- firs: painted once, then stood up as three crossed cards ---------- */
