@@ -77,7 +77,7 @@ export function makeRideUp(o){
     const with_=crew?[]:o.friends(3), mine=Math.max(0,crew?crew.indexOf(null):0), all=[{r:me,seat:mine},...with_.map((b,i)=>({r:b.r,seat:i+1})),...crew?o.crew(crew):[]];
     for(const a of all)a.p=Object.assign(spawn(null,0,0),{y:0,poles:a.r.o.poles,goofy:!!a.r.o.goofy,sway:Math.random()*6});
     if(crew&&plan.start<from)plan.start=Math.min(from,plan.end-.05); // everyone sees the same moment
-    show={c,line,plan,car,all,mine,with:with_,t:plan.start,shot:''};o.scene.add(car.root);
+    show={c,line,plan,car,all,mine,with:with_,t:plan.start,clock:crew?performance.now():0,shot:''};o.scene.add(car.root);
     look(true);place();o.changed();return l.name;
   }
   // The snow and trees are built around the lift while you are on it.
@@ -90,7 +90,9 @@ export function makeRideUp(o){
     begin,stop,get on(){return !!show;},films:()=>!!show,holds:()=>!!show,go(){if(!show)return false;stop();return true;},
     step(dt){
       if(!show)return false;if(o.course()!==show.c||o.mode()!=='ride'){stop();return false;}
-      show.t+=dt;if(show.t>=show.plan.end){stop();return false;}
+      // With friends the clock on the wall runs it, so a slow phone still gets off at the same moment as everyone else.
+      if(show.clock)show.t=Math.max(show.t,show.plan.start+(performance.now()-show.clock)/1000);else show.t+=dt;
+      if(show.t>=show.plan.end){stop();return false;}
       const k=show.plan.shot(show.t);look(false);place();if(k!==show.shot){show.shot=k;show.fresh=true;o.cut();}return true;
     },
     aboard(dt){

@@ -721,7 +721,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // A friend's name over their head, and how far off they are once they are too small to make out.
   function tag(f, w, h) {
     const el = f.el; if (!el) return; if (mode !== 'ride' || reel || !f.r.root.visible) { el.hidden = true; return; }
-    v3.copy(f.r.root.position); v3.y += f.r.H * 1.12 + .2; v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h;
+    v3.copy(f.r.root.position); v3.y += f.r.H * (f.up ? .9 : 1.12) + .2; v3.project(cam); const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h;
     el.hidden = v3.z > 1 || x < 10 || x > w - 10 || y < 60 || y > h - 60; if (el.hidden) return;
     const far = Math.round(f.gap / 5) * 5, text = far >= 25 ? far + ' m' : ''; if (el.lastElementChild.textContent !== text) el.lastElementChild.textContent = text;
     el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
