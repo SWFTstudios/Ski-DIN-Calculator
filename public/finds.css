@@ -1,0 +1,20 @@
+/* Pom-poms, big words and the card for something found: findsui.js. None of it can be pressed while you ride, so it never gets in the way of the pads. */
+#pomCount,#bigWord,#foundCard{position:absolute;z-index:2;pointer-events:none}
+#pomCount[hidden],#bigWord[hidden],#foundCard[hidden]{display:none}
+#pomCount{left:50%;top:calc(50% - 208px);translate:-50% 0;display:flex;align-items:center;gap:7px;color:#fff;font:italic 800 34px/1 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 0 3px #0b0e0f,0 1px 6px #0b0e0fcc}
+#pomCount svg{width:26px;height:26px;color:#ff4f8b;filter:drop-shadow(0 0 2px #0b0e0f)}
+#bigWord{left:50%;top:calc(50% - 166px);translate:-50% 0;color:#ceff29;font:italic 800 clamp(38px,13vw,74px)/.9 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;white-space:nowrap;-webkit-text-stroke:6px #0b0e0f;paint-order:stroke fill}
+#bigWord.small{font-size:clamp(34px,10vw,46px);-webkit-text-stroke-width:5px;color:#fff}
+#foundCard{left:50%;top:calc(118px + env(safe-area-inset-top));translate:-50% 0;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(330px,calc(100vw - 32px));box-sizing:border-box;padding:9px 18px 9px 9px;background:#0b0e0ff2;color:#c3ccd2;border-radius:6px;font:500 14px/1.3 Archivo,system-ui;box-shadow:inset 4px 0 #ceff29}
+#foundCard b{display:block;color:#fff;font:italic 800 23px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}
+.findPic,.findIcon{flex:none;display:grid;place-items:center;width:64px;height:64px;border-radius:4px;background:#1b2125 0 0/800% auto;color:#ceff29}.findIcon svg{width:36px;height:36px}
+@media(prefers-reduced-motion:no-preference){
+  #bigWord.in{animation:stamp .26s cubic-bezier(.2,1.5,.5,1)}@keyframes stamp{from{transform:scale(1.7) rotate(-5deg);opacity:0}}
+  #foundCard.in{animation:drop .32s cubic-bezier(.2,1.3,.5,1)}@keyframes drop{from{transform:translateY(-26px);opacity:0}}
+  #pomCount.hit svg{animation:bump .2s}@keyframes bump{40%{transform:scale(1.35)}}
+}
+body:is([data-ride=paused],:has(.pauseMenu)) :is(#pomCount,#bigWord,#foundCard){visibility:hidden}
+@media(max-height:560px){#pomCount{top:112px;font-size:26px}#bigWord{top:58px;font-size:52px}#bigWord.small{font-size:34px}#foundCard{top:64px}}
+ul.finds{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:8px}
+.finds li{display:flex;align-items:center;gap:12px;opacity:.72}.finds li.mine{opacity:1}.finds li>span{flex:1;font-size:14px;line-height:1.35}.finds li b{display:block;font-size:16px}
+.finds .findPic,.finds .findIcon{width:56px;height:56px}.finds button{min-height:44px;flex:none}
