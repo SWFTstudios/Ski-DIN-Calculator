@@ -13,6 +13,7 @@ How it behaves:
 - You sit, warm your hands, eat, talk and dance with the same buttons as outside (hangout.js). The gear shop is Sal's counter inside.
 - With your back to a wall the camera goes up instead of into your face. At the door it looks in through the glass.
 - With friends online you see each other inside, but the computer people in the room are each player's own.
+- One bed in every lodge is yours. Resting in it is in [time.md](time.md).
 - There is no room in split screen, lessons, replays or the indoor park.
 
 To add a piece of furniture: give it a size and places in `KIT`, put it somewhere in `furnish`, and draw it in the same name in insideview.js. `test/inside.test.mjs` fails if a place is inside something or cannot be walked to.
