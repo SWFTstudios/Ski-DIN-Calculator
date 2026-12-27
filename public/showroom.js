@@ -155,7 +155,7 @@ export function tilts(show){
   return [0,1].map(i=>{const f=footOf(r,i);return Math.asin(clamp(-f.right.dot(n),-1,1))*deg;});
 }
 // One foot in the world: its middle under the sole, and which way toes, right and up are.
-function footOf(r,i){
+export function footOf(r,i){
   const j=r.bones15(), up=V(0,1,0).transformDirection(r.boots[i].matrixWorld), ahead=V(...j[13+i]).sub(V(...j[11+i]));ahead.addScaledVector(up,-ahead.dot(up)).normalize();
   return {up,ahead,right:V().crossVectors(ahead,up).normalize(),at:V(...j[11+i]).addScaledVector(up,-.1).addScaledVector(ahead,.045)};
 }
@@ -169,12 +169,14 @@ export function makeMarks(){
   // A bar through two joints that sticks out past both, so a twist between shoulders and hips shows from any side.
   const bar=(set,a,b,out)=>{const v=V().subVectors(b,a), A=a.clone().addScaledVector(v,-out), B=b.clone().addScaledVector(v,out);line(set[0],a,b,.011);line(set[1],A,a,.015);line(set[2],b,B,.015);};
   scene.add(g);g.visible=false;
+  // `room`: the free part of the picture, [left,right,bottom,top] from -1 to 1. The ring comes nearer along the same line until it is inside.
+  const spot=V(), inside=(p,eye,[l,r,b,t])=>{spot.copy(p).project(eye);return spot.x>l&&spot.x<r&&spot.y>b&&spot.y<t;};
   /* `look`: where the eyes go, a place in the world. `feet`: soles() from trickcoach.js. */
-  return {group:g,update(show,look,feet,eye){
+  return {group:g,update(show,look,feet,eye,room){
     const j=show.joints().map(a=>V(...a)), {r}=show, board=r.board;bar(chest,j[2],j[3],.55);bar(hips,j[0],j[1],.6);
-    const head=j[4].clone(), to=V().subVectors(look,head), far=to.length();to.normalize();const long=Math.min(far-.12,1.5);
+    const head=j[4].clone(), to=V().subVectors(look,head), far=to.length();to.normalize();let away=far>2.4?1.75:far;const place=()=>head.clone().addScaledVector(to,away);if(room)while(away>.45&&!inside(place(),eye,room))away-=.05;const long=Math.min(far-.12,away-.25);
     dash.forEach((m,i)=>{const a=.24+i*.15;m.visible=a+.08<long;if(m.visible)line(m,head.clone().addScaledVector(to,a),head.clone().addScaledVector(to,a+.08),.009);});
-    const near=far>2.4?head.clone().addScaledVector(to,1.75):look.clone(), size=.028*near.distanceTo(eye.position);
+    const near=place(), size=.028*near.distanceTo(eye.position);
     for(const m of [ring,heart_]){m.position.copy(near);m.quaternion.copy(eye.quaternion);m.scale.setScalar(size);}
     const f=[footOf(r,0),footOf(r,1)];
     f.forEach((o,i)=>{const z=feet[i].zones, basis=new THREE.Matrix4().makeBasis(o.right,o.ahead,o.up), side=i?-1:1;

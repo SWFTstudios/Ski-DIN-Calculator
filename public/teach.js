@@ -9,7 +9,7 @@ import {lessonOf,stepAt,lookAt,controlOf,soles,soleWords,weightAt} from './trick
 import {from} from './coachview.js';
 import {dial} from './rider.js';
 import {fetchCloth} from './tailor.js';
-import {scene,cam,LEFT,RIGHT,SIGHT,PRESS,rideOf,makeShow,frame,angleOf,farOf,makeMarks,tilts,spotOf,newEyes,throughGoggles,fromOutside,placeEye} from './showroom.js';
+import {scene,cam,LEFT,RIGHT,SIGHT,PRESS,rideOf,makeShow,frame,angleOf,farOf,makeMarks,footOf,tilts,spotOf,newEyes,throughGoggles,fromOutside,placeEye} from './showroom.js';
 import {makeLens} from './views.js';
 import {advice,PARTS,reading} from './coach.js';
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -37,7 +37,7 @@ export function feetPicture(w,feet){
 
 export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false}){
   const $=id=>document.getElementById(id), stage=$('stage'), canvas=$('canvas'), lessons=new Map();
-  let L=null, show=null, marks=null, lens=null, seen=newEyes(), step=-1, t=0, playing=!calm, slow=false, skin='dressed', yaw=.8, tilt=.16, zoom=1, held=0, was=0, told=0, cut=true, ready=false, live=false, card='', wordy=false, near=0, endH=150;
+  let L=null, show=null, marks=null, lens=null, seen=newEyes(), step=-1, t=0, playing=!calm, slow=false, skin='dressed', yaw=.8, tilt=.16, zoom=1, fit=1, room=null, held=0, was=0, told=0, cut=true, ready=false, live=false, card='', wordy=false, near=0, endH=150;
   const bar=document.createElement('div');bar.id='tBar';bar.hidden=true;
   bar.innerHTML=`<div id="tTop"><button data-back aria-label="Back to all tricks">‹</button><button id="tName" data-tcard="care"><span><b>Trick tip</b> <em>For real life</em></span><strong translate="no"></strong></button><button id="tBig">Bigger picture</button></div>
     <div class="tSeg" role="group" aria-label="How to see it">${VIEWS.map(([k,n,about])=>`<button data-tskin="${k}"><b>${n}</b><small>${about}</small></button>`).join('')}</div>
@@ -130,7 +130,7 @@ export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false})
     if(goggles){if(cut)seen=newEyes();const edge=throughGoggles(show,seen,cut?.5:Math.max(0,t-before),calm);(lens||=makeLens(gl))(scene,cam,0,[],dt,cut,{o:show.look,me:show.r,every:1,moving:playing,wet:null},null,null,0,edge);placeEye($('tEye'),cam,aim,lookAt(c,t).target,w,h,.33);}
     else{
       fromOutside(show);$('tEye').hidden=true;place(w,h,dt);
-      marks.update(show,aim,soles(weightAt(c,t),tilts(show)),cam);gl.render(scene,cam);tags(lookAt(c,t).target);
+      marks.update(show,aim,soles(weightAt(c,t),tilts(show)),cam,room);gl.render(scene,cam);tags(lookAt(c,t).target);
     }
     $('tTags').hidden=goggles||wordy;[gl.toneMapping,gl.toneMappingExposure,gl.shadowMap.enabled]=old;cut=false;
     if(document.activeElement!==time||playing)time.value=1000*t/c.end;
@@ -140,10 +140,15 @@ export function makeTeach({world,school,thoughts=()=>[],care=()=>'',calm=false})
   // The rider as big as the room between the words above and below allows. On the Feet card the camera goes down to the feet.
   const heels=new THREE.Vector3();
   function place(w,h,dt){
-    near+=((card==='feet'?1:0)-near)*(cut||calm?1:1-Math.exp(-dt*7));const wide=w>=700, top=wordy?0:!wide?112:h<520?48:70, low=wordy?0:endH, room=Math.max(120,h-top-low), aside=wide&&card?Math.min(180,w*.2):0, big=farOf(L.move)/4.9;
-    const tall=(2.2*big*(1-near)+.95*near)*h/room, broad=(2.1*big*(1-near)+1.05*near)*h/(w-aside*1.4), far=Math.max(tall,broad)/(2*Math.tan(cam.fov*Math.PI/360))*zoom, j=show.joints();
+    near+=((card==='feet'?1:0)-near)*(cut||calm?1:1-Math.exp(-dt*7));const wide=w>=700, top=wordy?0:!wide?150:h<520?48:70, low=wordy?0:endH, tallest=Math.max(120,h-top-low), aside=wide&&card?Math.min(180,w*.2):0, big=farOf(L.move)/4.9;
+    const tall=(2.2*big*(1-near)+.95*near)*h/tallest, broad=(2.1*big*(1-near)+1.05*near)*h/(w-aside*1.4), far=Math.max(tall,broad)/(2*Math.tan(cam.fov*Math.PI/360))*zoom, j=show.joints();
     heels.set(...j[11]).add(new THREE.Vector3(...j[12])).multiplyScalar(.5);heels.y+=.08;heels.lerpVectors(show.centre,heels,near);
-    cam.setViewOffset(w,h,aside/2,h/2-(top+room/2),w,h);cam.updateProjectionMatrix();frame(show,yaw,tilt,far,0,heels);cam.updateMatrixWorld();
+    cam.setViewOffset(w,h,aside/2,h/2-(top+tallest/2),w,h);cam.updateProjectionMatrix();frame(show,yaw,tilt,far*fit,0,heels);cam.updateMatrixWorld();
+    // Steps back when a hand, the head or a ski tip would go under the words, and comes in again slowly. Your own zoom still counts on top.
+    const midX=w/2-aside/2, midY=top+tallest/2, r=show.r;let need=1;
+    if(near<.02){for(const p of [...j.map(a=>new THREE.Vector3(...a)),...[0,1].flatMap(i=>{const o=footOf(r,i);return [-.8,.9].map(k=>o.at.clone().addScaledVector(o.ahead,k));})]){p.project(cam);const k=fit*zoom;need=Math.max(need,k*Math.abs((p.x+1)*w/2-midX)/((w-aside)/2-10),k*(Math.abs((1-p.y)*h/2-midY)+16)/(tallest/2));}}
+    need=Math.min(need,1.8);if(cut&&need>fit){fit=need;cut=false;place(w,h,dt);cut=true;return;}fit+=(need-fit)*(1-Math.exp(-dt*(need>fit?9:.8)));
+    const ring=cam.fov?.028/Math.tan(cam.fov*Math.PI/360):.1, y=1-2*top/h;room=[-1+ring*h/w*1.15,1-ring*h/w*1.15-2*aside/w,-1+2*low/h+ring*1.15,(wide&&!wordy?1-2*Math.max(top,100)/h:y)-ring*1.15];
   }
   // The words sit in a row above the rider, in the colors of the lines on the body, so they never cover it.
   function tags(eyes){
