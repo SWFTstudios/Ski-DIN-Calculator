@@ -23,3 +23,5 @@ export const owns=id=>read().own.includes(id);
 export const own=id=>{const d=read();if(!d.own.includes(id)){d.own.push(id);write(d);}};
 // The last twenty things earned (n above 0) and spent (below 0): {n, why, at}.
 export const history=()=>read().log;
+// Everything that is yours, as ids: `phone:<model>`, `gear:<id>` and, for a lost mitten picked up on the hill, `found:<where>`.
+export const mine=()=>read().own;
