@@ -18,6 +18,7 @@ import { moment, carry } from './steez.js';
 import { FRESH, WIDE, legs, prepare, winding, twistOf, edgeOf, taller, windUp } from './takeoff.js';
 import { HUCK, SOFT, LOW, crestAt, lipOf, leave as leaveCrest, reaching, kindly, FORGIVE, floatOver, dragging, tipTo, tally, heave, goOver, balled, overName } from './huck.js';
 import { HOP as HOP_ROUND, OFF, STAND, STEEL, skiGap, steelFeet, steelGap, steelPose } from './steel.js';
+import { airForm } from './form.js';
 import * as POLE from './poling.js';
 import { SAVE, comeOff, roomOver, wobble, saving, handDown, shaken } from './save.js';
 import { touching } from './roam.js';
@@ -1773,7 +1774,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   if(!board){
     // A park skier rides with the boots almost touching and the back rounded over soft knees.
     pose.wide-=.75*m.loose*(1-wedge)*(1-Math.min(1,skate*2));
-    {const calm=m.hang*(1-clamp(p.fold*5,0,1))*(1-p.absorb);pose.lean+=.2*calm;pose.crouch+=.1*calm;}
+    {const calm=m.hang*(1-clamp(p.fold*5,0,1))*(1-p.absorb);pose.lean+=.115*calm;pose.crouch+=.07*calm;}
     // The poles swing out to the sides off the lip and as the landing hits.
     pose.arms+=.22*m.open*free;pose.flare=Math.min(1,.8*m.open+p.absorb+.35*Math.abs(p.fold));
   }
@@ -1912,6 +1913,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   if(gone>0)m.style+=(now.w-m.style)*(1-Math.exp(-12*Math.min(.1,gone/(2.8+p.v*.15))));
   carry(pose,board,now,m.style*(1-over),m.kept??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   if(!board)steelPose(p,pose,lateral,forward,gap,r.H,free);
+  if(air)airForm(p,pose,board,p.lie,p.yaw+front(p,board)-p.turn,1-over,m.form??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));else if(m.form)m.form.w=0;
   windUp(p,pose,board,stance_,toe,free*(1-sit)*(1-over));
   // Skating: the hips ride over whichever ski is gliding while the other one pushes off its edge and comes home. Each arm works a planted pole.
   if(skate*(1-march)>.001||march>.001&&p.grade>.05){

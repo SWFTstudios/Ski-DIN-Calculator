@@ -601,6 +601,8 @@ export function makeRider(o) {
     }
     /* Walking, the hips ride over the standing leg like the top of a wheel: as high as it is long when it is under you, lower with the feet apart. */
     if (p.march) { const long = (L.thigh + L.shin * .82) * (1 - .05 * p.march) - .01; let top = 9; planted.forEach((f, i) => { const c = Math.cos(f[3]), n = Math.sin(f[3]), y = f[1] + (base + .16) * c + .035 * n, z = f[2] + (base + .16) * n - .035 * c, x = Math.abs(f[0]) - R.hipW, far = Math.hypot(z - hip0.z, x), k = lift[i] > .12 ? .06 : 0; top = Math.min(top, y + k + Math.sqrt(Math.max(.05, long * long - far * far))); }); hip0.y = Math.min(hip0.y, top); }
+    // Standing tall in the air (form.js): `long` is how nearly straight the legs are, whatever stance the feet are in.
+    if (p.long && K < 1) { const leg = (L.thigh + L.shin * .82) * .992, x = wide - R.hipW, y = base + .16; hip0.z += (midFoot - .01 * H - hip0.z) * p.long * (1 - K); hip0.y = mix(hip0.y, y + Math.sqrt(Math.max(.05, leg * leg - x * x - (hip0.z - midFoot + .035) ** 2)), p.long * (1 - K)); }
     if (put) hip0.lerp(V(put.hip[0] * H, put.hip[1] * H, put.hip[2] * H), W);
     const legsZ = .2 * (kneeZ + back) / 2 + .1 * (kneeZ - .035) / 2, armsZ = .1 * (.17 + .12 * (p.tuck || 0)) * H, upright = Math.asin(clamp((.068 + .03 * (p.tuck || 0) - legsZ - armsZ - .68 * back) / (.68 * .64 * L.torso), .08, .94));
     // in the air the hips stay put and the legs fold up under them
