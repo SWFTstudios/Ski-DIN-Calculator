@@ -90,7 +90,7 @@ function plan(W,across){
   const scatter=(step,size,put,to=lips.at(-1)+150)=>{const got=[];
     for(let i=0,s=420;s<to;s+=step,i++)for(let j=0;j<3;j++){
       const S=s+50*roll(i,j,51), x=(roll(i,j,52)*2-1)*1050, r=size(roll(i,j,53)), room=r+(j?34:46);
-      if(tracks.some(t=>[-60,-30,0,30,60].some(d=>Math.abs(across(t,S+d)-x)<room))||S>lips.at(-1)-300&&Math.abs(x)<150||W.lifts.some(l=>Math.abs((l[3]+l[5])/2-x)<r+22)||pads.some(p=>p.mid&&Math.abs(p.mid(p.across?x:S)-(p.across?S:x))<r+p.w/2+4)||got.some(o=>Math.hypot(o[0]-S,o[1]-x)<r+o[2]+24))continue;
+      if(tracks.some(t=>[-60,-30,0,30,60].some(d=>Math.abs(across(t,S+d)-x)<room))||S>lips.at(-1)-300&&Math.abs(x)<150||W.lifts.some(([,,a,b,c,d])=>Math.abs(b+(d-b)*clamp((S-a)/(c-a),0,1)-x)<r+22)||pads.some(p=>p.mid&&Math.abs(p.mid(p.across?x:S)-(p.across?S:x))<r+p.w/2+4)||got.some(o=>Math.hypot(o[0]-S,o[1]-x)<r+o[2]+24))continue;
       got.push([S,x,r]);sights.push({tower:true,s:S,x,r,seed:i*3+j,...put(r,i,j)});
     }};
   W.plan({W,lips,tracks,across,place,kick,rail,pad,pane,scatter,sights,blocks,pads});

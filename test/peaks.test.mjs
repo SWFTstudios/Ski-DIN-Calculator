@@ -1,4 +1,5 @@
 /* The made-up mountains: downhill all the way, every giant jump can be landed, every long rail ridden to its end, and real mountains ride as before. */
+import {liftLine,HANG} from '../public/liftline.js';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { PEAKS, MOUNTAINS, RUNS, loadRun, makeCourse, roamOf, mountainOf } from '../public/course.js'; import { buildPeak, peakMap } from '../public/peaks.js';
 import { spawn, advance, along } from '../public/freeride.js'; import { touching } from '../public/roam.js'; import { events, keep } from '../public/sound.js';
@@ -90,3 +91,10 @@ test('leviathan: you can ride in and out of the superpipes and get air out of th
   assert.equal(c.pipes.length, 3); for (const f of c.pipes) for (const base of [0, .15]) { const p = drop(f.s - 20, f.x, 14, 'beginner', base); let walls = 0, up = false;
     for (let t = 0; t < 60 && p.s < f.s + f.end + 40; t += 1 / 60) { p.move = p.pipe && p.surface === 'snow' && Math.abs(p.turn) < .4 ? .95 : 0; advance(p, c, 1 / 60, false); if (p.pipe && p.surface === 'air' && !up) walls++; up = p.surface === 'air'; } assert.ok(walls >= 2, f.name + ' ' + walls); assert.ok(p.s > f.s + f.end + 39 && !p.pipe && !p.stats.falls, f.name); }
 }));
+test('no lift on a made-up mountain has a tower on a way down or a cabin through a gate',()=>{
+  for(const m of MOUNTAINS.filter(m=>m.made)){const c=makeCourse(RUNS[roamOf(m.id)]);for(const l of c.lifts){
+    for(const p of l.posts)assert.ok(!(c.near(...p)?.edge<2.5),`${m.id}: ${l.name} has a tower on a way down at ${p.map(Math.round)}`);
+    const L=liftLine(c,l);for(const o of c.sights.filter(o=>o.wide&&o.tall))for(let k=-1;k<=1;k+=.1){const s=o.s-Math.sin(o.way||0)*k*o.wide/2, x=o.x+Math.cos(o.way||0)*k*o.wide/2;let least=99, y=0;
+      for(let a=0;a<L.long;a+=3){const q=L.at(a,0), d=Math.hypot(q[2]-s,q[0]-x);if(d<least){least=d;y=q[1];}}assert.ok(least>5||y-HANG-1.5>c.ground(o.s,o.x)+o.tall,`${m.id}: ${l.name} goes through ${o.text||o.kind}`);}
+  }}
+});
