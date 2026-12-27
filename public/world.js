@@ -12,6 +12,7 @@ const CREW=[...POSTED,'follow'];
 import {makeSplit} from './split.js';
 import {makeParkView} from './parkview.js';
 import {named} from './parks.js';
+import {realms} from './realm.js';
 import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt,mountainOf} from './course.js';
 import {begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
 import {atBase,newDay,placeOf,wanted} from './population.js';
@@ -832,7 +833,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // The turn-off coming up: which trail, which side, and whether you are taking it. `takeTurn` takes it, or not after all.
     turnOff(){const t=turn;if(t?.lift)return {title:t.title,lift:true,level:t.level,side:1,on:boarding>0,going:boarding>0,left:0};return t&&t.made&&t.near?{title:t.title,level:t.level,side:t.side,on:!!t.on,going:!!t.going,left:Math.max(0,Math.round(t.at-P.s))}:null;},
     takeTurn(){if(turn?.lift){boarding=.45;return;}if(turn)turn.wanted=turn.wanted?0:1;},
-    openRun: k => !!RUNS[k]?.open, runs() { return Object.fromEntries([...Object.entries(RUNS).map(([k, r]) => [k, r.name]), ...named(), ...where.startsWith('own1') ? [[where, wayOf(where).name]] : []]); }, credit() { return wayOf(where).credit || ''; },
+    openRun: k => !!RUNS[k]?.open, runs() { return Object.fromEntries([...Object.entries(RUNS).map(([k, r]) => [k, r.name]), ...named(), ...realms(), .../^own[12]/.test(where) ? [[where, wayOf(where).name]] : []]); }, credit() { return wayOf(where).credit || ''; },
     // Back to the top, or straight to one spot on the mountain to practise it.
     resetRun(name='',side=0,sw=false,lane=indoorLane,keep=false) {
       if(!keep&&!name&&where!==rootOf(where))return this.setRun(rootOf(where)); // from the top, every turn is open again
@@ -866,6 +867,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       mountain.build(P.s-60,P.s+130);split.line();this.ride();
     },
+    // On a mountain with no edges: drop in at any spot, rolling the way you like. {s,x,base,v,name}
+    dropNear(o){if(!course.open)return;gate=false;endTape();turn=null;put(o,o.v||0);split.line();this.ride();},
     hall:()=>!!mountain.hall,
     alone(on){if(!on)P.taught=undefined;if(solo!==!!on){solo=!!on;settle();}},
     // {time, sky} from weather.js. Gives back what is picked and what it is like right now.

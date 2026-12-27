@@ -19,3 +19,5 @@ A rail with `flow` follows the snow in one long smooth curve. `rise` lifts its m
 - The light is `ember`, `space` or `candy` in `weather.js`. `soil` is the colour of the valley, and `odd` says there is no forest in it (1), no cloud either (2), or lava (3).
 
 To change something, edit the plan in `peaks.js` or `worlds.js` and run `node --test test/peaks.test.mjs`. It rides every giant jump, every long rail and everything that throws you, on skis and on a board, and checks that no scenery stands in the way.
+
+Players can build mountains of their own with the same tools: see [building-worlds.md](building-worlds.md).

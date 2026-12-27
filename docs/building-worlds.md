@@ -1,0 +1,20 @@
+# Worlds players build
+
+A world is a whole made-up mountain that a player lays out: 3 to 8 drops, 1 to 4 routes, up to 120 pieces and one of six looks. It is raised by the same code as Leviathan Peak (see [made-up-mountains.md](made-up-mountains.md)) and ridden the same way, with no edges.
+
+- `public/realm.js`: the pieces (`PIECES`), the looks (`THEMES`), the rules (`clash`, `nearest`), the changes (`moveWay`, `moveDrop`, `addDrop`, `addRoute` and so on), made-up worlds from a number (`dream`) and the worlds to start from (`STARTERS`). `planOf` turns a world into a plan for `raise` in `peaks.js`.
+- `public/realmfit.js`: the test rider. It runs in a worker while you build. `good`, `miss`, `hard` and `rough` are what it can say about a piece.
+- `public/realmview.js`: the model of the mountain and your fingers on it. The ground is rough (a point every 32 m) while something moves and finer (16 m) once it stands still. The ride itself uses 8 m.
+- `public/realmbuilder.js`: the buttons, the list of worlds, undo and links. The styles are at the end of `public/builder.css`.
+
+## The link
+
+A world is written in the name of its run: `own2`, then the look, the drops, the routes and six characters for each piece. A link is `/play#world-2...` with the name of the world after a dot. Nothing is kept on the server, and groups, ghosts and replays carry the world in the name of the run.
+
+- **Never change or reuse a letter in `PIECES`, and never reorder a list** (`THEMES`, `STEEP`, `WILD`, `FACES`, `LEVELS`, `NAMES`, `INKS`, sizes). Old links are written with them. Add at the end instead.
+- `decode` checks every number and gives null for anything the builder couldn't have made.
+- Names of routes are picked from `NAMES`, so a link can't put rude words on the mountain. The name of the world itself is typed, shown as plain text and at most 24 characters.
+
+## To add a piece
+
+Add a line to `PIECES` with an unused letter, its sizes, the ground it takes (`box`) and how it is set out (`put`). Give it an icon in `ICON` in `realmbuilder.js`. If it is a new kind of scenery, draw it in `peaksview.js` or `worldsview.js` and give it a simple shape in `pieces()` in `realmview.js`. Then run `node --test test/realm.test.mjs`.

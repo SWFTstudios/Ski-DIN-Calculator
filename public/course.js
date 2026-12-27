@@ -9,6 +9,7 @@ import {FORKS} from './forks.js';
 import {RESORTS} from './resorts.js';
 import {openCourse,roll} from './roam.js';
 import {ownRun} from './parks.js';
+import {decode,planOf,realmRun} from './realm.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const rad=Math.PI/180, mix=(a,b,t)=>a+(b-a)*t;
 
@@ -131,10 +132,12 @@ const LAND=new Map();
 export const landsOf=name=>{const run=wayOf(name);return run?.legs?run.legs.map(l=>l.id):typeof run?.land==='string'?[run.land]:[];};
 export const hasRun=name=>landsOf(name).every(l=>LAND.has(l));
 // For the tools: what was just set out on a trail, without reading its file again.
+export const landOf=name=>LAND.get(name);
 export const forget=(land,put)=>LAND.set(land,{...LAND.get(land),...put});
 export async function loadRun(name){
   await Promise.all(landsOf(name).filter(l=>!LAND.has(l)).map(async land=>{
     const peak=PEAKS.find(p=>p.run===land);if(peak){LAND.set(land,(await import('./peaks.js')).buildPeak(peak.id));return;} // made up on the spot
+    if(land.startsWith('own2')){for(const k of [...LAND.keys()].filter(k=>k.startsWith('own2')).slice(0,-1))LAND.delete(k);LAND.set(land,(await import('./peaks.js')).raise(planOf(decode(land))));return;} // a world someone built: only the last two are kept
     const path=`./land/${land}.js`;
     // Some browsers remember a failed import, so the second try has a new address.
     LAND.set(land,(await import(path).catch(()=>import(path+'?again='+Date.now()))).default);
@@ -763,7 +766,7 @@ export const rootOf=name=>String(name).split('~')[0];
 // Any run by its name, also one with turns in it. Undefined if there is no such run.
 export function wayOf(name){
   if(Object.hasOwn(RUNS,name))return RUNS[name];if(made.has(name))return made.get(name);
-  if(String(name).startsWith('own1'))return ownRun(name);
+  if(String(name).startsWith('own1'))return ownRun(name);if(String(name).startsWith('own2'))return realmRun(name);
   const [id,...turns]=String(name).split('~');let run=Object.hasOwn(RUNS,id)?RUNS[id]:undefined;if(!run||!turns.length||turns.length%3||turns.length>60)return undefined;
   let skip=[...SKIP[id]||[]];
   for(let i=0;i<turns.length;i+=3){

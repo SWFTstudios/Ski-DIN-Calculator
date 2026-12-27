@@ -57,13 +57,15 @@ const BASES={
   'MAIN BUTTERMILK':base('modern',2,{food:[3,2]}), 'TIEHACK':base('timber',1), 'WEST BUTTERMILK':base('timber',1),
   'TREMBLANT VILLAGE':base('quebec',3,{extra:['gondola','church'],food:[1,2,5]}), 'VERSANT SOLEIL':base('quebec',2,{food:[1,2],flip:true}), 'NORTH SIDE':base('log',1),
   'RUKA VILLAGE':base('log',3,{extra:['gondola','kota','reindeer'],food:[1,2,3]}), 'RUKA VALLEY':base('log',2,{extra:['kota'],food:[1,2],flip:true}), 'RUKA MASTO':base('log',1,{extra:['kota']}),
-  // The made-up mountains (peaks.js, worlds.js).
+  // The made-up mountains (peaks.js, worlds.js), and the worlds people build (realm.js).
+  'THE LODGE':base('timber',2,{extra:['gondola'],food:[0,3,5]}),
   'THE BELLY':base('log',2,{extra:['gondola'],food:[4,0,2]}), 'THE FURNACE':base('timber',2,{extra:['gondola'],food:[0,3,4]}), 'THE DRAIN':base('modern',2,{extra:['gondola'],food:[5,3,0],flip:true}), 'SILENT SEA':base('modern',2,{extra:['gondola'],food:[4,2]}), 'THE COOKIE JAR':base('quebec',2,{extra:['gondola'],food:[1,2,5]}),
   'EAGLE LODGE':base('chalet',2,{food:[5,2]}), 'CANYON LODGE':base('chalet',2,{food:[0,3],flip:true}), 'RIVER RUN':base('timber',3,{extra:['gondola','tower'],food:[1,0,2],flip:true}), 'MOUNTAIN HOUSE':base('timber',2,{food:[5,2]})
 };
 const REMOTE=base('timber',0,{food:[2]}); // every other place is up on the mountain, far from the village
 // In free roam a resort has all its bases at once, each at the foot of the lift that really leaves from there.
 const ROAM={
+  'THE LODGE':[['World Gondola','THE LODGE']],
   'THE BELLY':[['Leviathan Gondola','THE BELLY']], 'THE FURNACE':[['Cinder Gondola','THE FURNACE']], 'THE DRAIN':[['Coin Slot Gondola','THE DRAIN']], 'SILENT SEA':[['Shuttle Gondola','SILENT SEA']], 'THE COOKIE JAR':[['Gumball Gondola','THE COOKIE JAR']],
   COPPER:[['American Eagle','CENTER VILLAGE'],['Super Bee','EAST VILLAGE'],['Kokomo Express','WEST VILLAGE'],['Timberline Express','TIMBERLINE']],
   BRECKENRIDGE:[['QuickSilver SuperChair','PEAK 9'],['Colorado SuperChair','PEAK 8'],['Independence SuperChair','PEAK 7']],
