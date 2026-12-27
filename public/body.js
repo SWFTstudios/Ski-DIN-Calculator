@@ -263,7 +263,7 @@ attribute vec2 shot;varying vec2 vShot;
 float folded(){ float k=0.;for(int i=0;i<4;i++){ float b=skinIndex[i];k+=skinWeight[i]*(b<1.5||b>9.5?fold[4]:mod(b,2.)<.5?(b<5.5?fold[0]:fold[2]):(b<5.5?fold[1]:fold[3])); }return k; }
 ${REST}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(mix(normal,dnor.xyz,clamp(folded(),0.,1.)));');
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + (draped ? '' : 'attribute float cloth;\n') + '#define COLLAR .335\n#define CLEAR .13\n#define DRAPED_ ' + !!draped + '\nattribute vec3 wear;uniform vec4 air;uniform vec3 cling[18],fall,gust,feel[2];uniform vec2 buried;uniform float wring;uniform float tall,hem,tuck,within,neck;varying float vCloth;varying vec3 vWear,vRest;' + `
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + (draped ? '' : 'attribute float cloth;\n') + '#define COLLAR .335\n#define CLEAR .13\n#define DRAPED_ ' + !!draped + '\nattribute vec3 wear;uniform vec4 air;uniform vec3 cling[19],fall,gust,feel[2];uniform vec2 buried;uniform float wring;uniform float tall,hem,tuck,within,neck;varying float vCloth;varying vec3 vWear,vRest;' + `
 // The loose edges are rings of points that each move on their own (flow.js): 8 round the hem from the front, 4 round each pant leg, one a sleeve.
 vec3 ring(int from,int n,float turn){ float k=fract(turn/6.2831853+1.)*float(n);int i=int(k);return mix(cling[from+i%n],cling[from+(i+1)%n],smoothstep(0.,1.,fract(k))); }`).replace('#include <begin_vertex>', draped ? `float fold_=folded();vec3 transformed=position+dpos*fold_;float cloth=DRAPED;vSewn=uv;vOut=normal;vCloth=cloth;vWear=wear;vRest=cut;vOpen=mix(open.x,open.y,clamp(fold_,0.,1.));
 #ifdef SHOT
@@ -281,7 +281,7 @@ transformed.y=mix(transformed.y,max(vRest.y,(-.05+.4*vRest.y))*tall,up_);if(posi
   float round_=atan(vRest.x,vRest.z);if(DRAPED_){ leg_*=.62;skirt*=.8;cuff_*=.6; }
   vec3 cloth_=low?feel[1]:feel[0];
   if(leg_>0.)transformed+=ring(side==0?8:12,4,atan(wear.y,wear.z))*leg_*(1.-.2*smoothstep(1.8,2.05,d));
-  transformed+=cling[16+side]*cuff_;if(skirt>0.)transformed+=ring(0,8,round_)*skirt;
+  transformed+=cling[16+side]*cuff_;if(skirt>0.)transformed+=ring(0,8,round_)*skirt;${draped ? '\n  if(!low)transformed+=cling[18]*smoothstep(.076,.112,-cut.z)*smoothstep(.17,.23,cut.y);' : ''}
   transformed+=fall*tall*under*(low?.017*smoothstep(.15,.6,d)*(1.-smoothstep(1.5,1.9,d)):.012*cuff_+.004*skirt);   // slack hangs under a bent knee or arm
   // The wind presses the side it meets and fills the side it leaves, where folds run down the cloth in the direction of the air.
   float blow_=length(gust);vec3 way=blow_>.01?gust/blow_:vec3(0.,0.,-1.);float power=min(1.,blow_*blow_/230.),lee=smoothstep(-.3,.6,dot(n_,way));
