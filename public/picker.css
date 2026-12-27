@@ -11,8 +11,8 @@
 .place img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;transition:scale .5s cubic-bezier(.2,.7,.2,1)}
 .place::after{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(0deg,#08111aeb 4%,#08111ab8 34%,#08111a00 66%)}
 .place.plain{background:repeating-linear-gradient(115deg,#ffffff0d 0 14px,#0000 14px 28px),linear-gradient(160deg,#2d4c69,#101a26)}
-.place .words{position:absolute;inset:auto 0 0;z-index:1;display:grid;justify-items:start;gap:3px;padding:12px}
-.place b{font:italic 800 27px/.88 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;text-wrap:balance;overflow-wrap:anywhere}
+.place .words{position:absolute;inset:auto 0 0;z-index:1;display:grid;justify-items:start;gap:3px;container-type:inline-size;padding:12px}
+.place b{font:italic 800 27px/.88 "Barlow Condensed","Arial Narrow",sans-serif;font-size:clamp(18px,18cqi,27px);text-transform:uppercase;text-wrap:balance;overflow-wrap:anywhere}
 .place small{font-size:13px;line-height:1.25;font-weight:500;color:#e3e9ec}.place em{display:none;font-style:normal;font-size:14px;line-height:1.3}
 .place .facts{display:flex;flex-wrap:wrap;gap:0 9px;color:#fff;font-weight:600}
 .place i{position:static;margin-bottom:3px;padding:3px 8px;border-radius:4px;background:var(--acct);color:var(--onacc,#0b0e0f);font:700 12px/1.3 Archivo,system-ui}
