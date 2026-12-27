@@ -23,7 +23,7 @@ export async function fetchFace(base = '/cloth/') {
 export const faceReady = () => !!mesh;
 
 /* One face, H tall. `inside(p)` moves a point in under the hat, goggles or neck tube. Returns the skin, and the hair and beard if there are any. */
-export function makeFace(H, look, inside, { hair, beard, lite, hidden } = {}) {
+export function makeFace(H, look, inside, { hair, beard, lite, hidden, tame } = {}) {
   const n = mesh.count, who = Math.max(0, PEOPLE.indexOf(look.head)), S = mesh.shapes.subarray(who * n * 3, who * n * 3 + n * 3), pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), wear = mesh.wear, p = [0, 0, 0], under = new Uint8Array(n), seen = [], rest0 = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) p[k] = S[i * 3 + k] * mesh.scale; inside(p); rest0.set(p, i * 3); under[i] = hidden?.(p) ? 1 : 0; pos[i * 3] = p[0] * H; pos[i * 3 + 1] = p[1] * H; pos[i * 3 + 2] = p[2] * H; uv[i * 2] = mesh.uv[i * 2] / 65535 * 2; uv[i * 2 + 1] = mesh.uv[i * 2 + 1] / 65535 * 2; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('wear', new THREE.BufferAttribute(wear, 3, true)); g.setIndex(new THREE.BufferAttribute(mesh.index, 1)); g.computeVertexNormals();
@@ -34,7 +34,7 @@ export function makeFace(H, look, inside, { hair, beard, lite, hidden } = {}) {
   const grow = (slot, long, L) => { // the same skin again, L times, each a little further out
     const pick = [], idx = [], to = new Map(), I = mesh.index; for (let i = 0; i < I.length; i += 3) if (pos[I[i] * 3 + 1] < .036 * H && wear[I[i] * 3 + slot] + wear[I[i + 1] * 3 + slot] + wear[I[i + 2] * 3 + slot] > 60) for (let k = 0; k < 3; k++) { let q = to.get(I[i + k]); if (q === undefined) { to.set(I[i + k], q = pick.length); pick.push(I[i + k]); } idx.push(q); }
     const m = pick.length, P = new Float32Array(m * L * 3), N = new Float32Array(m * L * 3), W = new Float32Array(m * L * 3), U = new Float32Array(m * L * 2), all = [], nor = g.attributes.normal.array;
-    for (let l = 0; l < L; l++) { const t = (l + .3) / L; pick.forEach((i, k) => { const o = l * m + k, w = wear[i * 3 + slot] / 255, d = t * long * H * (.35 + .65 * w); for (let q = 0; q < 3; q++) { P[o * 3 + q] = pos[i * 3 + q] + nor[i * 3 + q] * d - (q === 1 ? d * t * (slot === 1 ? .55 : .15) : 0); N[o * 3 + q] = nor[i * 3 + q]; } W[o * 3] = t; W[o * 3 + 1] = w; W[o * 3 + 2] = wear[i * 3] / 255; U[o * 2] = uv[i * 2]; U[o * 2 + 1] = uv[i * 2 + 1]; }); for (const i of idx) all.push(i + l * m); }
+    for (let l = 0; l < L; l++) { const t = (l + .3) / L; pick.forEach((i, k) => { const o = l * m + k, w = wear[i * 3 + slot] / 255, d = t * long * H * (.35 + .65 * w) * (slot === 1 ? 1 - .97 * Math.min(1, Math.max(0, (Math.abs(Math.atan2(pos[i * 3], pos[i * 3 + 2])) - 1.2) / .3)) : tame ? tame(pos[i * 3] / H, pos[i * 3 + 1] / H, pos[i * 3 + 2] / H) : 1); for (let q = 0; q < 3; q++) { P[o * 3 + q] = pos[i * 3 + q] + nor[i * 3 + q] * d - (q === 1 ? d * t * (slot === 1 ? .55 : .15) : 0); N[o * 3 + q] = nor[i * 3 + q]; } W[o * 3] = t; W[o * 3 + 1] = w; W[o * 3 + 2] = wear[i * 3] / 255; U[o * 2] = uv[i * 2]; U[o * 2 + 1] = uv[i * 2 + 1]; }); for (const i of idx) all.push(i + l * m); }
     const f = new THREE.BufferGeometry(); f.userData = { pick, layers: L, was: P.slice() }; f.setAttribute('position', new THREE.BufferAttribute(P, 3)); f.setAttribute('normal', new THREE.BufferAttribute(N, 3)); f.setAttribute('wear', new THREE.BufferAttribute(W, 3)); f.setAttribute('uv', new THREE.BufferAttribute(U, 2)); f.setIndex(all); return f; };
   const made = { skin: g, hair: hair && grow(2, .0075, lite ? 3 : 6), beard: beard && grow(1, .0145, lite ? 4 : 8) };
   if (!units) return made;
@@ -100,10 +100,10 @@ export const bristleOf = () => new THREE.MeshStandardMaterial({ vertexColors: tr
 /* The eyes and what is behind the lips, in one piece that moves by itself: `u.gaze` turns the eyes [left, up] in radians, `u.squint_` turns them to the nose,
    and `u.jaw` is how far the mouth is open. `kind` tells the parts apart: 0 the eyes, 1 upper teeth and the dark of the mouth, 2 what hangs on the jaw. */
 const EYE = [.0244, .0044, .0547], BALL = .0142;
-export function makeEyes(H, seam) {
+export function makeEyes(H, seam, mouth = true) { // no teeth behind a mask
   const P = [], N = [], C = [], K = [], I = [], put = (g, kind, color, dx = 0, dy = 0, dz = 0) => { const p = g.attributes.position, m = g.attributes.normal, from = P.length / 3, c = new THREE.Color(), x = g.index || { count: p.count, getX: i => i }; for (let i = 0; i < p.count; i++) { P.push((p.getX(i) + dx) * H, (p.getY(i) + dy) * H, (p.getZ(i) + dz) * H); N.push(m.getX(i), m.getY(i), m.getZ(i)); c.set(typeof color === 'function' ? color() : color); C.push(c.r, c.g, c.b); K.push(kind); } for (let i = 0; i < x.count; i++) I.push(from + x.getX(i)); };
   for (const s of [1, -1]) put(new THREE.SphereGeometry(BALL, 20, 14).rotateX(Math.PI / 2), 0, '#fff', s * EYE[0], EYE[1], EYE[2]);
-  const [, y, z, room = .034] = seam, low = Math.min(1, room / .034);
+  if (mouth) { const [, y, z, room = .034] = seam, low = Math.min(1, room / .034);
   /* Teeth, one by one along the arch: [how wide, how long]. Each is rounded, a little uneven, and darker toward the back. The edge of the upper ones sits just behind the lower lip, as in a real mouth. */
   const ROW = { up: [[.0066, 1], [.0053, .88], [.0059, 1], [.0052, .86], [.0052, .8], [.0066, .74]], down: [[.0042, .92], [.0046, .94], [.0054, 1], [.0052, .9], [.0052, .84], [.0066, .76]] };
   const tooth = (kind, s, from, w, edge, root, R, D, dz, n) => { const g = new THREE.PlaneGeometry(1, 1, 6, 6), p = g.attributes.position, off = (Math.sin(n * 7.3 + s * 2.1) * .00022), out = kind === 1 ? 1 : -1;
@@ -112,7 +112,7 @@ export function makeEyes(H, seam) {
   for (const s of [1, -1]) { let a = 0; ROW.up.forEach(([w, l], n) => { tooth(1, s, a, w, -.0027 + (1 - l) * .0022, .0082, .0205, .0215, -.0052, n); a += w; }); a = 0; ROW.down.forEach(([w, l], n) => { tooth(2, s, a, w, (-.0042 - (1 - l) * .0014) * (.4 + .6 * low), -.0098 * low, .0186, .02, -.0075, n + 6); a += w; }); }
   for (const [kind, h, r] of [[1, .0104, .0036], [2, -.0112 * low, .0036 * low * low]]) put(new THREE.TorusGeometry(.0195, r, 6, 24, Math.PI).rotateX(Math.PI / 2).scale(1, 1, 1.02), kind, '#8d3d3e', 0, y + h, z - .027 - (1 - low) * .012);
   put(new THREE.SphereGeometry(1, 16, 10).scale(.0135, .0046, .0165), 2, '#a4504f', 0, y - .0058 * low, z - .0205); // the tongue
-  { const g = new THREE.SphereGeometry(1, 20, 14).scale(.0245, .0155 * (.45 + .55 * low), .0245), x = g.index.array; for (let i = 0; i < x.length; i += 3) [x[i], x[i + 1]] = [x[i + 1], x[i]]; put(g, 3, '#3a1210', 0, y + .001, z - .0315); }
+  { const g = new THREE.SphereGeometry(1, 20, 14).scale(.0245, .0155 * (.45 + .55 * low), .0245), x = g.index.array; for (let i = 0; i < x.length; i += 3) [x[i], x[i + 1]] = [x[i + 1], x[i]]; put(g, 3, '#3a1210', 0, y + .001, z - .0315); } }
   const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['kind', K, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(I); return g;
 }
 export function eyesOf(look, H) {
