@@ -39,6 +39,10 @@ const LIGHT={
   morning:{sun:[.80,.30,.44],key:'#ffd3a0',power:2.75,above:'#b4c8f4',below:'#aab0da',fill:1.75,haze:'#d5cfdd',low:'#f7d6c4',mid:'#a4bfe8',high:'#33649f',glow:[1,.72,.42],lit:[1.04,.90,.80],shade:[.80,.82,.96],trees:[.98,.90,.86],grey:'#c6c8d0'},
   day:{sun:[-.72,.52,.3],key:'#fff0d6',power:2.35,above:'#c3dbff',below:'#aebfe0',fill:2.15,haze:'#c4d8f3',low:'#cce0f7',mid:'#75a8eb',high:'#2154b5',glow:[1,.86,.62],lit:[1,1,1],shade:[1,1,1],trees:[1,1,1],grey:'#c3ccd6'},
   evening:{sun:[-.80,.19,.52],key:'#ffbc8c',power:2.9,above:'#a2a8e4',below:'#9c93c8',fill:1.25,haze:'#c9a2ae',low:'#fba768',mid:'#b98fae',high:'#3a4684',glow:[1,.52,.22],lit:[1.06,.70,.56],shade:[.62,.58,.80],trees:[.80,.66,.68],grey:'#9596a6'},
+  // Only on made-up mountains (course.js): a red dusk full of ash, a hard white sun in a black sky, and a pink morning.
+  ember:{sun:[-.72,.24,.5],key:'#ffb08a',power:2.7,above:'#8f7a9e',below:'#a8646a',fill:1.35,haze:'#6d4248',low:'#ff6b2e',mid:'#8a3a40',high:'#241a30',glow:[1,.36,.10],lit:[.86,.44,.36],shade:[.42,.32,.42],trees:[.58,.44,.46],grey:'#6a5a62',soil:[.17,.10,.12],odd:3},
+  space:{sun:[-.62,.42,.52],key:'#fffaf0',power:3.3,above:'#6c7aa6',below:'#5a6076',fill:.95,haze:'#080a14',low:'#0b0e1c',mid:'#06070f',high:'#020308',glow:[1,.95,.85],lit:[.50,.51,.56],shade:[.10,.11,.16],trees:[.8,.8,.85],grey:'#2a2e3c',soil:[.20,.20,.23],odd:2},
+  candy:{sun:[.62,.42,.42],key:'#fff0dc',power:2.45,above:'#ffd3ee',below:'#d9b8f0',fill:2,haze:'#ffd3e6',low:'#ffd9e6',mid:'#ffa9d6',high:'#8d74ea',glow:[1,.80,.70],lit:[1.05,.86,.96],shade:[.92,.78,.98],trees:[1,.92,.98],grey:'#d9c6d4',soil:[.74,.58,.80],odd:1},
   // The sun stands for the floodlights beside the trail, or for the moon where there are none.
   night:{sun:[-.55,.70,.45],key:'#fff1de',power:2.35,above:'#86a2de',below:'#8f9cc0',fill:1.15,haze:'#101a30',low:'#101a30',mid:'#101a30',high:'#101a30',glow:[0,0,0],lit:[1,1,1],shade:[1,1,1],trees:[1,1,1],grey:'#2a344a'}
 };
@@ -53,7 +57,7 @@ export function airAt({time='day',sky='blue'}={},t=0,far=620){
   return {...s,time,night,sun:l.sun,key:both(l.key,HUE,night?0:c*.8),power:l.power*(1-thin*c),
     above:both(l.above,HUE,night?0:c*.85),below:both(l.below,HUE,night?0:c*.7),fill:l.fill*(1+(night?.5:time==='day'?.44:.62)*c*dim),
     haze:both(l.haze,l.grey,ease(c)),low:l.low,mid:l.mid,high:l.high,grey:l.grey,glow:l.glow.map(x=>x*(1-c)),lit:both(l.lit,[.9,.92,.95],c),shade:both(l.shade,[.9,.92,.95],c),
-    trees:both(l.trees,night?[1.1,1.1,1.1]:l.trees.map(x=>x*.86),c),
+    soil:l.soil||[0,0,0],odd:l.odd||0,trees:both(l.trees,night?[1.1,1.1,1.1]:l.trees.map(x=>x*.86),c),
     flakes:night?[.80,.84,.92]:both([1,1,1],l.grey,time==='day'?0:.35)};
 }
 export const clean=o=>({time:Object.hasOwn(TIMES,o?.time)?o.time:'own',sky:Object.hasOwn(SKIES,o?.sky)?o.sky:'blue'});

@@ -2,13 +2,15 @@
    Everything is made here in code and handed to roamview.js as props, which come and go as you ride. Where they stand is in peaks.js. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { roll } from './roam.js';
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
-const mats = new Map(), paint = (color, o = {}) => { const k = color + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new THREE.MeshPhongMaterial({ color, shininess: 24, specular: '#333a48', ...o })); return mats.get(k); };
-const glow = (color, k = .9) => paint(color, { emissive: color, emissiveIntensity: k }), BONE = () => paint('#e6dbc3', { shininess: 14 });
-const mesh = (g, m, parent, shade = true) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = shade; parent.add(o); return o; };
+import { ODD, drawPad, drawPane, skin } from './worldsview.js';
+export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+const mats = new Map(); export const paint = (color, o = {}) => { const k = color + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new THREE.MeshPhongMaterial({ color, shininess: 24, specular: '#333a48', ...o })); return mats.get(k); };
+export const glow = (color, k = .9) => paint(color, { emissive: color, emissiveIntensity: k }); const BONE = () => paint('#e6dbc3', { shininess: 14 });
+export const mesh = (g, m, parent, shade = true) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = shade; parent.add(o); return o; };
 
 /* Bare rock where the ground is too steep for snow: its colour, and in `k` how much of it shows. Null on ordinary snow. */
 export function rocky(course, s, x) {
+  if (course.decor.look) return skin(course, s, x);
   const a = course.ground(s + 5, x) - course.ground(s - 5, x), b = course.ground(s, x + 5) - course.ground(s, x - 5), steep = Math.hypot(a, b) / 10; if (steep < .74) return null;
   const n = course.near(s, x); if (n && n.edge < 3) return null;
   const band = .5 + .5 * Math.sin(course.ground(s, x) * .42 + 3 * roll(Math.round(s / 9), Math.round(x / 9), 11)), out = [mix(.25, .43, band), mix(.24, .39, band), mix(.36, .5, band)];
@@ -16,19 +18,19 @@ export function rocky(course, s, x) {
 }
 
 // A bent tube that gets thinner towards its tip. `r(u)` is how thick it is part of the way along.
-function horn(points, r, sides = 8, steps = 14) {
+export function horn(points, r, sides = 8, steps = 14) {
   const c = new THREE.CatmullRomCurve3(points), g = new THREE.TubeGeometry(c, steps, 1, sides, false), p = g.attributes.position, at = V();
   for (let i = 0; i <= steps; i++) { c.getPointAt(i / steps, at); for (let j = 0; j <= sides; j++) { const k = i * (sides + 1) + j, m = r(i / steps); p.setXYZ(k, at.x + (p.getX(k) - at.x) * m, at.y + (p.getY(k) - at.y) * m, at.z + (p.getZ(k) - at.z) * m); } }
   g.computeVertexNormals(); return g;
 }
 // Many shapes made into one, so they cost one draw.
-function merge(list) {
+export function merge(list) {
   const flat = list.map(g => g.index ? g.toNonIndexed() : g), n = flat.reduce((a, g) => a + g.attributes.position.count, 0), out = new THREE.BufferGeometry();
   for (const [name, w] of [['position', 3], ['normal', 3], ...flat[0].attributes.color ? [['color', 3]] : []]) { const a = new Float32Array(n * w); let at = 0; for (const g of flat) { a.set(g.attributes[name].array, at); at += g.attributes[name].array.length; } out.setAttribute(name, new THREE.BufferAttribute(a, w)); }
   return out;
 }
-const tint = (g, c, top = c) => { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); g.computeBoundingBox(); const p = g.attributes.position, { min, max } = g.boundingBox, a = new Float32Array(p.count * 3), k = new THREE.Color(), lo = new THREE.Color(c), hi = new THREE.Color(top); for (let i = 0; i < p.count; i++) { k.lerpColors(lo, hi, (p.getY(i) - min.y) / (max.y - min.y || 1)).toArray(a, i * 3); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-const words = (text, back, w, h) => {
+export const tint = (g, c, top = c) => { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); g.computeBoundingBox(); const p = g.attributes.position, { min, max } = g.boundingBox, a = new Float32Array(p.count * 3), k = new THREE.Color(), lo = new THREE.Color(c), hi = new THREE.Color(top); for (let i = 0; i < p.count; i++) { k.lerpColors(lo, hi, (p.getY(i) - min.y) / (max.y - min.y || 1)).toArray(a, i * 3); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+export const words = (text, back, w, h) => {
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.round(1024 * h / w); const x = cv.getContext('2d'), H = cv.height; x.fillStyle = '#11131c'; x.fillRect(0, 0, 1024, H); x.fillStyle = back; x.fillRect(0, 0, 1024, H * .08); x.fillRect(0, H * .92, 1024, H * .08);
   x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; let z = H * .66; do x.font = `800 ${z}px Saira, system-ui, sans-serif`; while (x.measureText(text).width > 940 && (z -= 6)); x.fillText(text, 512, H * .53);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const b = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); b.rotation.y = Math.PI; b.sign = t; return b;
@@ -49,8 +51,9 @@ function drawKicker(course, h) {
   for (const k of [-1, 1]) { const [x, , z] = at(h.lip - .5, k * (w + 1.6)), y = course.height(z, x) - .4; for (const [geo, m] of [[pole, paint('#1a1d29')], [ball, glow(h.colour)]]) mesh(geo, m, g).position.set(x, y, z); }
   return g;
 }
-function drawRing(o) {
+function drawRing(o, look) {
   const g = new THREE.Group(); g.position.set(o.x, o.y, o.s); g.rotation.y = o.way;
+  if (look === 'icing') { mesh(new THREE.TorusGeometry(o.r + .7, 1.05, 12, 40), paint('#d99a55'), g, false); mesh(new THREE.TorusGeometry(o.r + .7, 1.12, 12, 40).scale(1, 1, .8).translate(0, 0, -.3), glow(o.colour, .45), g, false); return g; }
   mesh(new THREE.TorusGeometry(o.r, .24, 10, 44), glow(o.colour, 1), g, false); mesh(new THREE.TorusGeometry(o.r + .75, .07, 6, 44), glow('#ffffff', .8), g, false); return g;
 }
 
@@ -134,7 +137,8 @@ function drawStadium(course, o) {
 
 /* The props of a made-up mountain: where each stands, from how far it shows, and how to build it. */
 export function peakProps(course) {
-  const draw = { ribs: [drawRibs, 1500], skull: [drawSkull, 1500], spire: [drawSpire, 1900], crystal: [drawCrystal, 620], arch: [drawArch, 1300], gate: [drawGate, 900], stadium: [drawStadium, 1500] };
-  return [...course.sights.map(o => ({ s: o.s, x: o.x, far: draw[o.kind][1], make: () => draw[o.kind][0](course, o) })), ...course.hits.filter(h => h.giant).map(h => ({ s: h.s, x: h.x, far: 600, make: () => drawKicker(course, h) })),
-    ...course.rings.map(o => ({ s: o.s, x: o.x, far: 650, make: () => drawRing(o), tick(clock) { this.g.scale.setScalar(1 + .025 * Math.sin(clock * 3 + o.s)); } }))];
+  const draw = { ...ODD, ribs: [drawRibs, 1500], skull: [drawSkull, 1500], spire: [drawSpire, 1900], crystal: [drawCrystal, 620], arch: [drawArch, 1300], gate: [drawGate, 900], stadium: [drawStadium, 1500] };
+  return [...course.sights.map(o => ({ s: o.s, x: o.x, far: draw[o.kind][1], make: () => draw[o.kind][0](course, o), tick(clock, here) { this.g.tick?.(clock); if (o.kind === 'planet') { const y = course.ground(here.s, here.x); this.y = this.y === undefined || Math.abs(y - this.y) > 90 ? y : this.y + (y - this.y) * .02; this.g.position.set(here.x, this.y, here.s); this.g.ball.rotation.y = 1 + clock * .01; } } })), ...course.hits.filter(h => h.giant).map(h => ({ s: h.s, x: h.x, far: 600, make: () => drawKicker(course, h) })),
+    ...course.rings.map(o => ({ s: o.s, x: o.x, far: 650, make: () => drawRing(o, course.decor.look), tick(clock) { this.g.scale.setScalar(1 + .025 * Math.sin(clock * 3 + o.s)); } })),
+    ...(course.pads || []).flatMap(o => drawPad(course, o)), ...(course.panes || []).map(o => drawPane(course, o))];
 }

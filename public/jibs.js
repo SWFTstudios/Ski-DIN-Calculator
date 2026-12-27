@@ -1,6 +1,7 @@
 /* What rails, boxes, ledges, logs and stumps look like, and the flags that mark them. mountain.js draws a whole run's worth at once, roamview.js one
    at a time as you come near. `at(d,x,y)` turns metres along a feature, metres to its left and a height into a place in the scene. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
+import { dress } from './worldsview.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), mix = (a, b, t) => a + (b - a) * t;
 const mats = new Map(), paint = (color, o = {}) => { const k = color + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new THREE.MeshPhongMaterial({ color, shininess: 12, specular: '#222831', ...o })); return mats.get(k); };
 const steel = () => paint('#9aa4b2', { shininess: 80, specular: '#99a6b8' }), TAPE = '#ff6a13';
@@ -83,6 +84,7 @@ export function drawRail(f, at, top, floor, leg, parent) {
   }
   // Legs: pairs under a box, a splayed pair under a rail or tube, more of them where kinks take the hits.
   if (f.bone) vertebrae(f, at, top, parent);
+  if (f.giant) dress(f, at, top, floor, parent);
   const count = Math.max(2, Math.round((f.off - f.on) / (f.giant ? 9 : 2.4)) + 1), thick = f.giant ? 3 : 1;
   for (let i = 0; i < count; i++) {
     const d = mix(f.on + .35, f.off - .35, i / (count - 1)), y = top(d) - (f.box ? .28 : f.tube ? f.w * .8 : .04), g = Math.min(floor(d, 0), y) - .3, tall = y - g;

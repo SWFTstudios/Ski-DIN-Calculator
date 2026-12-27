@@ -631,7 +631,7 @@ const runs=()=>{
 // The whole mountain with no edges, where there is one. Once you are in it, pick any trail or lift to drop in at.
 const roaming=()=>{
   const id=COURSE.roamOf(looking), here=W.currentRun()===id&&W.roam();if(!id||PARTY.on)return '';
-  if(!here)return `<button data-roam="${id}" class="main">Free roam all of ${esc(COURSE.MOUNTAINS.find(m=>m.id===looking).name)}</button><small>${COURSE.MOUNTAINS.find(m=>m.id===looking).made?'Not a real place: six kilometres of giant jumps, long rails and things that should not be there. You float further and land softer than on the real mountains.':'No edges. Leave a trail wherever you like, ride the trees and side hits, come out on another run and take a lift back up.'}</small>`;
+  if(!here)return `<button data-roam="${id}" class="main">Free roam all of ${esc(COURSE.MOUNTAINS.find(m=>m.id===looking).name)}</button><small>${COURSE.MOUNTAINS.find(m=>m.id===looking).made?'Not a real place. '+esc(COURSE.PEAKS.find(p=>p.id===looking).about)+' You float further and land softer than on the real mountains.':'No edges. Leave a trail wherever you like, ride the trees and side hits, come out on another run and take a lift back up.'}</small>`;
   const list=(t,l)=>`<optgroup label="${t}">${l.map(o=>`<option value="${esc(o.id||o.name)}">${esc(o.name)}</option>`).join('')}</optgroup>`, by=(a,b)=>a.name.localeCompare(b.name);
   return `<label>Drop in at<select data-spot><option value="">Pick a trail or a lift, or tap the map</option>${list('Top of a lift',here.spots.filter(o=>o.lift).sort(by))}${list('Top of a trail',here.spots.filter(o=>!o.lift).sort(by))}</select></label>`;
 };
@@ -661,7 +661,7 @@ const MENU={
       }}).catch(e=>{console.warn(e);if(map.isConnected)map.textContent='The trail map needs a signal the first time. You can still pick a trail above.';});
     }},
   weather:{title:'Weather and light',show:()=>!SCHOOL.busy&&!!W&&!W.hall(),note:()=>[S.time&&TIMES[S.time],SKIES[S.sky||'blue']].filter(Boolean).join(', '),
-    html:()=>`${choice('time','Time of day',TIMES,S.time||'own')}<small>${{own:'Midday on most mountains. Ruka is floodlit at night, and the made-up mountain has its evening sun.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'own']}</small>
+    html:()=>`${choice('time','Time of day',TIMES,S.time||'own')}<small>${{own:'Midday on most mountains. Ruka is floodlit at night, and the made-up mountains have skies of their own.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'own']}</small>
       ${choice('sky','Weather',SKIES,S.sky||'blue')}<small>${{blue:'Clear sky and sharp shadows.',cloud:'Flat light: bumps are harder to see.',snow:'Steady snow. The far peaks are gone.',storm:'Thick snow and wind.',white:'You see about 40 metres. Follow the poles.',change:'A storm rolls in and clears again, every six minutes or so. Friends riding with this on get the same weather.'}[S.sky||'blue']}</small>`},
   rider:{title:'Rider',note:()=>S.sport==='board'?'Snowboard':'Skis',
     html:()=>{

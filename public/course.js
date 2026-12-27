@@ -134,7 +134,7 @@ export const hasRun=name=>landsOf(name).every(l=>LAND.has(l));
 export const forget=(land,put)=>LAND.set(land,{...LAND.get(land),...put});
 export async function loadRun(name){
   await Promise.all(landsOf(name).filter(l=>!LAND.has(l)).map(async land=>{
-    if(PEAKS.some(p=>p.run===land)){LAND.set(land,(await import('./peaks.js')).buildPeak());return;} // made up on the spot
+    const peak=PEAKS.find(p=>p.run===land);if(peak){LAND.set(land,(await import('./peaks.js')).buildPeak(peak.id));return;} // made up on the spot
     const path=`./land/${land}.js`;
     // Some browsers remember a failed import, so the second try has a new address.
     LAND.set(land,(await import(path).catch(()=>import(path+'?again='+Date.now()))).default);
@@ -693,10 +693,23 @@ export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,academy:ACADEMY,superpipe:SUPE
 
 /* Made-up mountains, worked out in peaks.js. You ride them anywhere, like free roam. Being made up, they can be kinder than real snow: `float` is
    how much of the real pull of gravity there is in the air, and `cushion` how many times harder you can come down. */
-export const PEAKS=[{id:'leviathan',name:'Leviathan Peak',place:'a made-up giant',run:'levroam'}];
+export const PEAKS=[
+  {id:'leviathan',name:'Leviathan Peak',place:'a made-up giant',run:'levroam',about:'Six kilometres of giant jumps, and long rails along the bones of something enormous.'},
+  {id:'cinder',name:'Cinderhead',place:'a made-up volcano',run:'cinroam',about:'Ride over a vent and it blows you into the sky. Jump the cracks of lava, or get hot feet.'},
+  {id:'tilt',name:'Tilt',place:'a made-up pinball mountain',run:'tiltroam',about:'A pinball table you ride down at night. Bumpers throw you, wires carry you, and the targets are there to be smashed.'},
+  {id:'moon',name:'Low Moon',place:'made up, a third of the pull',run:'moonroam',about:'Everything floats. The big jumps carry you well over a hundred metres, and jets push you higher on the way.'},
+  {id:'sugar',name:'Sugarfall',place:'a made-up mountain of sweets',run:'sugroam',about:'Land on the jelly any way up and it throws you back into the air. Then try the cannon.'}
+];
 TRAIL.levroam={name:'Leviathan Peak · Ride anywhere',land:'levroam',open:true,start:'levsky',length:6000,finish:7000,float:.85,cushion:2.6,
   credit:'A made-up mountain: 6 km long and 1,700 m down. Jumps this big would hurt you on real snow, so here the landings are softer and you hang a little longer.',
   decor:{see:760,far:2300,made:true,time:'evening',title:'LEVIATHAN PEAK',lodge:'THE BELLY',signs:[],guns:[],nets:[]}};
+{
+  const made=(run,name,start,length,feel,credit,decor)=>{TRAIL[run]={name:name+' · Ride anywhere',land:run,open:true,start,length,finish:length+1000,...feel,credit:'A made-up mountain. '+credit,decor:{see:760,far:2300,made:true,title:name.toUpperCase(),signs:[],guns:[],nets:[],...decor}};};
+  made('cinroam','Cinderhead','cinerupt',4960,{float:.85,cushion:3},'Real lava is not for riding on.',{time:'ember',look:'ash',lodge:'THE FURNACE'});
+  made('tiltroam','Tilt','tilttable',5120,{float:.85,cushion:3},'Bumpers, wires and targets, lit up all night.',{night:true,look:'felt',lodge:'THE DRAIN'});
+  made('moonroam','Low Moon','moonorbit',5600,{float:.38,cushion:4},'Things fall at a little over a third of the speed they do at home, which is still twice as fast as on the real moon.',{time:'space',look:'dust',lodge:'SILENT SEA'});
+  made('sugroam','Sugarfall','sugrush',5224,{float:.85,cushion:3},'Please don’t lick the rails.',{time:'candy',look:'icing',lodge:'THE COOKIE JAR'});
+}
 
 /* What you ride: from the top of the trail you pick, on through every trail below it, to the one finish at the foot of the mountain. */
 const LAST=new Map([...SLOPES,...TRAILS,...RESORTS.flatMap(r=>r.trails)].map(t=>[t[0],t]));

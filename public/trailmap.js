@@ -34,7 +34,7 @@ Object.values(MAPS).forEach(ready);
 // The map of a resort, fetched the first time.
 export async function loadMap(id){
   const r=RESORTS.find(r=>r.id===id), peak=PEAKS.find(p=>p.id===id);
-  if(!MAPS[id]&&peak){const m=(await import('./peaks.js')).peakMap();return MAPS[id]=ready({name:peak.name,named:true,...m,lines:read(m.lines),major:200,levels:{green:'Easy',black:'Hard',double:'Biggest jumps'}});}
+  if(!MAPS[id]&&peak){const m=(await import('./peaks.js')).peakMap(id);return MAPS[id]=ready({name:peak.name,named:true,...m,lines:read(m.lines),major:200,levels:{green:'Easy',black:'Hard',double:'Biggest jumps'}});}
   if(MAPS[id]||!r)return MAPS[id];
   const M=await import(`./maps/${id}.js`), sides=Object.keys(r.sides);
   return MAPS[id]=ready({name:r.name,named:true,lines:read(r.trails.map(t=>[...t.slice(0,7),M.LINES[t[0]],...t.slice(8)])),contours:M.CONTOURS,major:200,lifts:M.LIFTS,links:M.LINKS,

@@ -13,6 +13,7 @@ import { dial, grabInfo, orient, lay, laid, limp } from './rider.js';
 import { turnHead, poseHead, front } from './neck.js';
 import { moment, carry } from './steez.js';
 import * as POLE from './poling.js';
+import { touching } from './roam.js';
 import { pipeAt, enter, leave, ride, fly, takeoff, airName } from './pipe.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const follow=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
@@ -1180,6 +1181,36 @@ function through(p,course,s,x){
     if(Math.hypot((p.x-o.x)*o.c-(p.s-o.s)*o.n,p.y+1-o.y)<o.r){p.bank+=250;p.stats.rings=(p.stats.rings||0)+1;p.chain.push('Ring');announce(p,p.chain.join(' · '));}
   }
 }
+/* The odd things on the made-up mountains: vents, lava, trampolines, bumpers, speed strips and cannons. They throw you up, or on along the line you are
+   already riding, and never turn you. In the air they only add to the trick you are in the middle of, so you can land on a trampoline any way up. */
+const FLING={vent:'Eruption',lava:'Hot feet',jelly:'Bounce',bumper:'Bumper',cannon:'Human cannonball',jet:'Air jet'};
+function wonders(p,course,dt){
+  p.flung=Math.max(0,(p.flung||0)-dt);if(p.foot||p.fix||p.tumble>0||p.seat>0||p.seated||p.rail||p.float||p.slip||!p.going)return;
+  const air=p.surface==='air';
+  for(const o of course.pads){
+    if(!o.mid&&Math.abs(o.s-p.s)>80||!touching(o,p.s,p.x))continue;
+    if(o.kind==='boost'){if(!air&&p.v<o.to){if(p.boost!==o){p.boost=o;o.hits++;}p.v=Math.min(o.to,p.v+o.push*dt);}continue;}
+    const up=p.y-course.height(p.s,p.x), hill=(course.height(p.s+.5*Math.cos(going(p)),p.x+.5*Math.sin(going(p)))-course.height(p.s-.5*Math.cos(going(p)),p.x-.5*Math.sin(going(p)))), rise=p.vy-p.v*hill; // speed away from the snow
+    if(o.tall&&air&&up<o.tall){if(rise<o.up)p.vy+=34*dt;if(p.flung<=0&&p.airTime>.2){o.hits++;p.flung=1.5;p.bank+=100;p.chain.push(o.name||FLING[o.kind]);announce(p,p.chain.join(' · '));}continue;} // it keeps blowing above the hole
+    if(p.flung>0||air&&(rise>0||up+rise*dt>(o.high||.05)))continue;
+    if(o.kind==='cannon'&&Math.abs(Math.sin(going(p)))>.5)continue; // you have to ride into the mouth of it
+    const hit=air?Math.max(0,-rise):0, name=o.name||FLING[o.kind];
+    if(!air){launch(p,.5);p.popped=false;}
+    o.hits++;p.flings=(p.flings||0)+1;p.flung=o.tall?1.5:.35;p.impact=Math.max(p.impact,clamp(hit/14,.25,.8));
+    if(o.kind==='cannon'){p.v=o.v*Math.cos(o.angle);p.vy=o.v*Math.sin(o.angle);}
+    else{if(air&&o.kind==='jelly')p.v+=clamp(17-p.v,0,3); // springy enough to keep you going
+      p.vy=p.v*hill+clamp(hit*.92,o.up,Math.max(o.up,o.most||16));}
+    p.y=Math.max(p.y,course.height(p.s,p.x)+.06);p.left=1;p.bank+=o.pay||100;p.chain.push(name);announce(p,p.chain.join(' · '));
+  }
+}
+// Ride or fly through a pane and it goes to pieces. It is whole again some seconds later.
+function smash(p,course,s,y){
+  if(p.foot||p.s<=s)return;
+  for(const o of course.panes)if(s<o.s&&p.s>=o.s&&Math.abs(p.x-o.x)<o.w/2+.3&&Math.min(y,p.y)<o.y+o.h&&Math.max(y,p.y)+1.7>o.y&&!(o.by===p&&p.time<o.until&&p.time>o.until-7)){
+    o.by=p;o.until=p.time+7;o.hits++;p.stats.smashed=(p.stats.smashed||0)+1;p.impact=Math.max(p.impact,.35);const name=o.name||'Smash';
+    if(p.surface==='snow'&&!p.rail){p.points+=o.pay||100;announce(p,name+'  +'+(o.pay||100));}else{p.bank+=o.pay||150;p.chain.push(name);announce(p,p.chain.join(' · '));}
+  }
+}
 // Floated off the end, or tipped over in the air above it: from here it is an ordinary fall.
 function drop(p,course){
   p.float=false;
@@ -1408,7 +1439,7 @@ export function advance(p,course,seconds,board=false,poles=false){
     const dt=seconds/n;
     p.reviewTime=Math.max(0,p.reviewTime-dt);
     p.settleYaw*=Math.exp(-dt*14);
-    const from=p.s;tick(p,course,dt,board,poles);if(p.own&&!course.open){straighten(p,course,from);follows(p,dt);}
+    const from=p.s, high=p.y;if(course.pads?.length)wonders(p,course,dt);tick(p,course,dt,board,poles);if(course.panes?.length)smash(p,course,from,high);if(p.own&&!course.open){straighten(p,course,from);follows(p,dt);}
     steelBody(p,dt);
     suspension(p,course,dt);
     moveBody(p,dt);

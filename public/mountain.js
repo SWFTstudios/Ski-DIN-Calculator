@@ -82,10 +82,10 @@ export function makeFar(gl) {
   const repaint = () => { const now = SUN.toArray().map(v => v.toFixed(2)).join(); if (now === painted) return; painted = now; const clears = gl.autoClear, to = gl.getRenderTarget(); gl.autoClear = false;
     for (let i = 0; i < 16; i++) { pano.scissor.set(i * 256, 0, 256, 640); gl.setRenderTarget(pano); gl.render(flat, eye); gl.getContext().flush(); }
     gl.setRenderTarget(to); gl.autoClear = clears; };
-  const tone = Object.fromEntries(['low', 'mid', 'high', 'glow', 'lit', 'shade', 'grey', 'haze'].map(k => [k, { value: new THREE.Vector3() }])); for (const k of ['cover', 'gone', 'veil']) tone[k] = { value: 0 };
+  const tone = Object.fromEntries(['low', 'mid', 'high', 'glow', 'lit', 'shade', 'grey', 'haze', 'soil'].map(k => [k, { value: new THREE.Vector3() }])); for (const k of ['cover', 'gone', 'veil', 'odd']) tone[k] = { value: 0 };
   const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, pano: { value: pano.texture }, night: { value: 0 }, time: { value: 0 }, fells: { value: 1 }, ...tone },
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
-    fragmentShader: `precision highp float;varying vec3 d;uniform vec3 sun;uniform sampler2D pano;uniform float night,time,fells,cover,gone,veil;uniform vec3 low,mid,high,glow,lit,shade,grey,haze;${NOISE}
+    fragmentShader: `precision highp float;varying vec3 d;uniform vec3 sun;uniform sampler2D pano;uniform float night,time,fells,cover,gone,veil,odd;uniform vec3 low,mid,high,glow,lit,shade,grey,haze,soil;${NOISE}
       // Cloud: soft grey folds, darker underneath, that thicken into plain haze as the weather closes in.
       vec3 closed(vec3 c,vec3 q){float y=max(q.y,0.);vec2 p=q.xz/(y+.22);float w=n(p*.9+time*.02)*.5+n(p*2.1-time*.015)*.3+n(p*4.7)*.2;
         c=mix(c,grey*mix(.86,1.1,w),clamp(cover*1.25-.25*w,0.,1.)*mix(1.,.96,y));return mix(c,haze,max(veil,gone*exp(-y*9.)));}
@@ -112,9 +112,11 @@ export function makeFar(gl) {
         vec3 c=mix(low,mid,smoothstep(0.,.3,y));c=mix(c,high,smoothstep(.2,.95,y));
         float s=max(dot(q,sun),0.);c+=glow*(pow(s,6.)*.14+pow(s,60.)*.25+smoothstep(.9992,.9996,s));
         vec2 p=q.xz/(y+.16)*vec2(1.1,2.6);float w=n(p*1.3)*.5+n(p*2.9+4.)*.3+n(p*6.1)*.2;
-        c=mix(c,mix(vec3(1.),glow,.35),smoothstep(.52,.86,w)*.42*smoothstep(.05,.3,y)*(1.-cover));c=closed(c,q);
+        c=mix(c,mix(vec3(1.),glow,.35),smoothstep(.52,.86,w)*.42*smoothstep(.05,.3,y)*(1.-cover)*step(odd,1.5));c=closed(c,q);
         vec4 m=texture2D(pano,vec2(atan(q.x,q.z)/6.2831853,clamp(((q.y>0.?fells:1.)*degrees(asin(q.y))-(${LOW}.))/${HIGH - LOW}.,.002,.998)));
-        vec3 rock=m.rgb/max(m.a,.001);rock*=mix(shade,lit,smoothstep(.55,.95,dot(rock,vec3(.33))));
+        vec3 rock=m.rgb/max(m.a,.001);float wood=odd*smoothstep(.46,.28,dot(rock,vec3(.33)));rock*=mix(shade,lit,smoothstep(.55,.95,dot(rock,vec3(.33))));
+        // Made-up worlds have no forests in the valley: bare ground in a colour of its own, with cracks of lava in it where odd is 3.
+        if(odd>.5){wood=max(min(wood,1.),.9*smoothstep(.03,-.05,q.y));rock=mix(rock,soil*(.85+.6*dot(m.rgb,vec3(.33))+.22*n(vec2(atan(q.x,q.z)*14.,q.y*46.))),wood);vec2 v=vec2(atan(q.x,q.z)*9.,q.y*34.);rock+=glow*pow(1.-abs(2.*n(v+2.*n(v*.7))-1.),16.)*smoothstep(.02,-.10,q.y)*step(2.5,odd)*.9;}
         c=mix(c,mix(rock,haze,gone),m.a);c=mix(c,haze,veil);
         // These colours are picked as they should look on screen. Hand them on as light, so the sky matches with motion blur on or off.
         gl_FragColor=sRGBTransferEOTF(vec4(c,1.));
