@@ -47,3 +47,4 @@ body.splitPanel #partyPanel{display:grid}
 .phoneScan .code{font-size:24px;letter-spacing:.12em;color:var(--acct);user-select:all;-webkit-user-select:all}
 .pauseMenu button.inline{display:inline;width:auto;min-height:44px;padding:0 4px;border:0;background:none;color:var(--acct);text-decoration:underline;font:inherit;font-weight:700}
 .phoneOn #keyBar{display:none!important}
+#partyPanel .modeTag{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:650;color:var(--acct,#ceff29)}.modeTag svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2}
