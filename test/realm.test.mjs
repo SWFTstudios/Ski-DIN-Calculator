@@ -57,3 +57,8 @@ test('A piece that is in the wrong place is called out',async()=>{
   assert.equal(clash(w,item('E',1500,routeX(w,0,1500))),'route');assert.equal(clash(w,{...w.items[0]}),'taken');assert.equal(clash(w,item('a',longOf(w),0)),'edge');
   assert.ok(THEMES.length===6&&LEVELS.length===4&&HALF>0);
 });
+test('the gondola of a player’s world has no tower on a route and no seat in the snow',async()=>{
+  const {liftLine,HANG}=await import('../public/liftline.js');const C=await import('../public/course.js');
+  for(const k of [1,2,3,4]){const id=encode(dream(k));await C.loadRun(id);const c=C.makeCourse(C.wayOf(id));
+    for(const l of c.lifts){for(const p of l.posts)assert.ok(!(c.near(...p)?.edge<2.5),`world ${k}: a tower on a route`);const L=liftLine(c,l);for(let a=0;a<=L.long;a+=5){const q=L.at(a);assert.ok(q[1]-HANG-c.ground(q[2],q[0])>-.35,`world ${k}: the seat is in the snow at ${a}`);}}}
+});

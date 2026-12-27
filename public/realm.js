@@ -4,6 +4,7 @@
    mountains from, the same way as Leviathan Peak and the rest.
    To offer a new piece, add a line to PIECES with a letter nobody has used. Never change or reuse a letter or a list's order: old links are written with them. */
 import {roll} from './roam.js';
+import {towersOf} from './liftline.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);}, mix=(a,b,t)=>a+(b-a)*t;
 const noise=(x,y,k)=>{const i=Math.floor(x), j=Math.floor(y), u=ease(x-i), v=ease(y-j);return mix(mix(roll(i,j,k),roll(i+1,j,k),u),mix(roll(i,j+1,k),roll(i+1,j+1,k),u),v);};
 const DIGITS='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', BASE=62;
@@ -234,8 +235,8 @@ export function sizeOf(w){const t=d=>Math.tan(d*Math.PI/180), g=SHELF[w.steep], 
 function liftsOf(w){
   const foot=lastOf(w)+690, top=300, long=foot-top, things=w.items.filter(o=>!BY[o.id].land).flatMap(o=>shadow(w,o));let best=null, least=1e9;
   for(const a of [-330,330,-420,420,-520,520,-620,620])for(let b=-900;b<=900;b+=60){
-    if(Math.abs(b)<190)continue;const len=Math.hypot(long,b-a), n=Math.max(1,Math.round(len/70));let bad=Math.abs(b-a)/4000+Math.abs(a)/9000;
-    for(let i=0;i<=n;i++){const s=foot-long*i/n, x=a+(b-a)*i/n;if(s>lastOf(w)-60){if(Math.abs(x)<80)bad+=1;}else for(let r=0;r<w.routes.length;r++)if(Math.abs(routeX(w,r,s)-x)<HALF+6)bad+=1;if(things.some(o=>Math.abs(o[0]-s)<o[2]+9&&Math.abs(o[1]-x)<o[2]+9))bad+=3;}
+    if(Math.abs(b)<190)continue;const len=Math.hypot(long,b-a), posts=towersOf([foot,a],[top,b],len);let bad=Math.abs(b-a)/4000+Math.abs(a)/9000;
+    for(const [s,x] of posts){if(s>lastOf(w)-60){if(Math.abs(x)<80)bad+=1;}else for(let r=0;r<w.routes.length;r++)if(Math.abs(routeX(w,r,s)-x)<HALF+6)bad+=1;if(things.some(o=>Math.abs(o[0]-s)<o[2]+9&&Math.abs(o[1]-x)<o[2]+9))bad+=3;}
     if(bad<least){least=bad;best=[a,b];}
   }
   return least<3?[['World Gondola','gondola',foot,best[0],top,best[1]]]:[];
