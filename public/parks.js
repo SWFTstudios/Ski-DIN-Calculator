@@ -2,11 +2,11 @@
    A park is a hill of ours, bare, with pieces from PIECES set out on it. Its whole layout is written in the name of its run ('own1' and then letters and
    digits), so anything that knows the run knows the park: a link, a saved ghost, a replay, a friend in your group. Nothing is kept on a server.
    To offer a new obstacle, add a line to PIECES with a letter nobody has used. Never change or reuse a letter: old links are written with them. */
-import {JIBS,CURVES,KNUCKLES,buildPiece} from './course.js';
+import {JIBS,CURVES,KNUCKLES,buildPiece,leadOf} from './course.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
-export const MOST=48, TOP=46, SIDE=30; // pieces in one park, metres kept clear under the start hut, and the furthest a piece can be from the middle
+export const MOST=140, TOP=46, SIDE=30; // pieces in one park, metres kept clear under the start hut, and the furthest a piece can be from the middle
 const DIGITS='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', BASE=62;
-export const OWN=/^own1[0-9A-Za-z]{1,241}$/;
+export const OWN=/^own1[0-9A-Za-z]{1,701}$/;
 export const COLOURS=[['Red','#e8452b'],['Blue','#1b7fd1'],['Yellow','#f2b21d'],['Green','#23a36b'],['Pink','#d53b7a'],['Steel','#51657f']];
 
 /* ---------- the hills ---------- */
@@ -15,7 +15,9 @@ const hill=(name,note,degrees,finish)=>({name,note,finish,length:finish+90,width
 export const HILLS={
   a:hill('Mellow hill','Easy speed. Good for boxes and first jumps.',8.5,760),
   b:hill('Park hill','Fast enough for medium and large jumps.',10.5,960),
-  c:hill('Big hill','Steep and long, for the big stuff.',13,1160)
+  c:hill('Big hill','Steep and long, for the big stuff.',13,1160),
+  // A closed-off street in the city, with barriers down both sides. Made for packing things close together.
+  d:{...hill('City street','A closed-off street. Pack it with rails, ledges and stairs.',4.7,470),width:26,street:true}
 };
 
 /* ---------- the pieces ---------- */
@@ -24,6 +26,15 @@ const bow=(long,rise,h=.45)=>Array.from({length:11},(_,i)=>[long*i/10,h+rise*Mat
 const jump=(size,h,angle,table,land,width,step)=>({kind:'jump',size,h,angle,table,land,width,step});
 const TABLES=[jump('XS',.6,11,3,18,6,3),jump('S',1.05,15.5,7,24,5,5),jump('M',2,22,12,34,5.4,12),jump('L',3.3,27.5,18,38,6.4,12),jump('XL',4.1,29,23,44,7.4,12)];
 const DROPS=[{h:.8,angle:12,table:6,land:24,deck:.3,width:6,step:6},{h:1.6,angle:17,table:11,land:34,deck:.5,width:7,step:12},{h:2.4,angle:21,table:16,land:40,deck:.8,width:7.4,step:14}];
+/* Street steel has no ramp. You pop onto it from the side or off a small lip of snow in front, and there is a lip only where nothing else stands. */
+const bare=(s,x,colour,parts,more)=>steel(s,x,colour,parts,{bare:true,street:true,w:.08,lead:.3,...more});
+/* A set of stairs with a handrail down one side and a wide stone ledge down the other. Between them there is room to jump the lot. */
+function stairs(s,x,flights,colour){
+  const flat=4.5, f={kind:'stairs',s,x,flights,flat,width:7}, b=buildPiece({...f}), a=b.edge, over=(from,h,on)=>[[0,b.line(from)+h],...b.tops.slice(2).map(([d,y])=>[d-from,y+h]),[b.end-from+on,h]];
+  const rail=a-2.6, ledge=a-3;f.lips=[[-2,rail-.35,.62]];
+  return [{...f,name:'Stairs'},{kind:'rail',name:'Handrail',s:s+rail-.6,x:x-2,colour,path:over(rail,.84,.45),w:.07,bare:true,street:true,h:.84},
+    {kind:'rail',name:'Stair ledge',s:s+ledge-.6,x:x+2,colour:'#9b9a96',path:over(ledge,.36,.9),w:.55,box:true,solid:true,bare:true,ledge:true,h:.36}];
+}
 const metres=(...list)=>list.map(n=>n+' m'), THICK=[.22,.4,.6,.9,1.2], cm=w=>Math.round(w*100)+' cm';
 const SIDES=(a,b)=>[a,b].flatMap(m=>[m+' m left',m+' m right']), sided=(z,a,b)=>[z>1?b:a,z%2?-1:1];
 /* `make(s,x,size,colour)` gives back what course.js builds from, the first one named after the piece. `paint` is for pieces that come in colours. */
@@ -64,7 +75,11 @@ export const PIECES=[
   {id:'G',group:'Rails',name:'Rainbow rail',sizes:metres(8,11,14),usual:0,paint:4,make:(s,x,z,c)=>[steel(s,x,c,bow(8+3*z,.7+.2*z))]},
   {id:'H',group:'Rails',name:'Banana rail',sizes:metres(8,11),usual:0,paint:2,make:(s,x,z,c)=>[steel(s,x,c,JIBS.sag(8+3*z,.4+.1*z))]},
   {id:'I',group:'Rails',name:'Wave rail',sizes:metres(14,21),usual:0,paint:1,make:(s,x,z,c)=>[steel(s,x,c,JIBS.wave(14+7*z,2+z))]},
-  {id:'J',group:'Snow',name:'Knuckle',sizes:['S','M','L'],usual:1,make:(s,x,z)=>[{kind:'knuckle',size:'SML'[z],...KNUCKLES['SML'[z]],s,x}]}
+  {id:'J',group:'Snow',name:'Knuckle',sizes:['S','M','L'],usual:1,make:(s,x,z)=>[{kind:'knuckle',size:'SML'[z],...KNUCKLES['SML'[z]],s,x}]},
+  {id:'K',group:'Street',name:'Street rail',sizes:metres(4,6,9,12),usual:1,paint:5,make:(s,x,z,c)=>[bare(s,x,c,[['down',[4,6,9,12][z]]],{h:.4})]},
+  {id:'L',group:'Street',name:'Street kink',sizes:metres(7,10,13),usual:0,paint:5,make:(s,x,z,c)=>[bare(s,x,c,JIBS.kinks(2.5+z,2+z))]},
+  {id:'M',group:'Street',name:'Manual pad',sizes:metres(4,7),usual:0,make:(s,x,z)=>[{kind:'rail',s,x,colour:'#9b9a96',parts:[['down',4+3*z]],w:2.2,box:true,solid:true,bare:true,ledge:true,h:.28}]},
+  {id:'N',group:'Street',name:'Stairs',sizes:['5 steps','10 steps','8 and 8'],usual:1,paint:5,make:(s,x,z,c)=>stairs(s,x,[[5],[10],[8,8]][z],c)}
 ];
 export const GROUPS=[...new Set(PIECES.map(p=>p.group))];
 const BY=Object.fromEntries(PIECES.map(p=>[p.id,p]));
@@ -76,8 +91,25 @@ const sizes=new Map();
 // How far it reaches: `long` metres down the hill and `half` metres to each side.
 export function reach(o){
   const key=o.id+o.size;let r=sizes.get(key);
-  if(!r){r={long:0,half:0};for(const f of featuresOf({...o,s:0,x:0})){const b=buildPiece({...(f.kind==='rail'?{ramp:RAMP}:{}),...f});r.long=Math.max(r.long,f.s+b.end);r.half=Math.max(r.half,f.kind==='pipe'?b.half+5:f.kind==='rail'?Math.max(1.2,b.w/2+.7)+(b.sweep||0):b.width/2+(f.kind==='jump'?1:0));}sizes.set(key,r);}
+  if(!r){r={long:0,half:0};for(const f of featuresOf({...o,s:0,x:0})){const b=buildPiece({...(f.kind==='rail'?{ramp:RAMP}:{}),...f});r.long=Math.max(r.long,f.s+b.end);r.half=Math.max(r.half,f.kind==='pipe'?b.half+5:f.kind==='rail'?Math.abs(f.x)+Math.max(b.street?.6:1.2,b.w/2+.7)+(b.sweep||0):b.width/2+(f.kind==='jump'?1:f.kind==='stairs'?.6:0));}sizes.set(key,r);}
   return r;
+}
+/* Where a rail, box or jib has steel and where it has snow, [from, to, half as wide as it is], so that two of them can stand close enough to swap across.
+   Null for anything made of snow. */
+const SLIM=['Rails','Boxes','Jibs','Street'], CLOSE=.3, parts=new Map();
+function strips(o){
+  const key=o.id+o.size;let r=parts.get(key);
+  if(r===undefined){
+    const list=SLIM.includes(BY[o.id].group)?featuresOf({...o,s:0,x:0}):[];
+    r=list.length===1&&list[0].kind==='rail'?(b=>{const bend=b.sweep||0, lead=leadOf(b);return {steel:[b.on,b.off,Math.max(.35,b.w/2+.15)+bend],snow:b.bare?lead?[0,b.on,0]:null:[0,b.on,Math.max(1.2,b.w/2+.7)]};})(buildPiece({...(list[0].bare?{}:{ramp:RAMP}),...list[0]})):null;
+    parts.set(key,r);
+  }
+  return r;
+}
+// Two of these, or false when one would stand in the other's way. A lip in front of street steel gives way: it is left out where there is no room.
+function beside(a,b){
+  const p=strips(a), q=strips(b), dx=Math.abs(a.x-b.x), meet=(m,n,room,gap)=>m&&n&&a.s+m[0]<b.s+n[1]+gap&&b.s+n[0]<a.s+m[1]+gap&&dx<m[2]+n[2]+room;
+  return !(meet(p.steel,q.steel,CLOSE,1.5)||p.snow?.[2]&&meet(p.snow,q.steel,.1,0)||q.snow?.[2]&&meet(p.steel,q.snow,.1,0));
 }
 const RAMP=7;
 
@@ -87,11 +119,12 @@ export function clash(park,o,skip){
   const r=reach(o), finish=HILLS[park.hill].finish;
   if(o.s<TOP||o.s+r.long>finish-34||Math.abs(o.x)+r.half>(BY[o.id].alone?SIDE+4:HILLS[park.hill].width/2))return 'edge';
   return park.items.find(q=>{if(q===skip||q===o)return false;const t=reach(q);
+    if(strips(o)&&strips(q))return !beside(o,q);
     return o.s<q.s+t.long+GAP&&q.s<o.s+r.long+GAP&&(Math.abs(o.x-q.x)<r.half+t.half+.3||BY[o.id].alone||BY[q.id].alone);})?'taken':'';
 }
 // The nearest place it fits to where you want it, looking down the hill before up it. Null when the park is full there.
 export function nearest(park,o,skip){
-  const top=HILLS[park.hill].finish, half=HILLS[park.hill].width/2-reach(o).half, xs=BY[o.id].alone?[0]:[0,3,-3,6,-6,9,-9,12,-12,15,-15,18,-18].map(d=>clamp(Math.round((o.x+d)*2)/2,-Math.floor(half*2)/2,Math.floor(half*2)/2));
+  const top=HILLS[park.hill].finish, half=HILLS[park.hill].width/2-reach(o).half, xs=BY[o.id].alone?[0]:(HILLS[park.hill].street?[0,1,-1,1.5,-1.5,2.5,-2.5,4,-4,6,-6,8,-8,11,-11,14,-14,18,-18]:[0,3,-3,6,-6,9,-9,12,-12,15,-15,18,-18]).map(d=>clamp(Math.round((o.x+d)*2)/2,-Math.floor(half*2)/2,Math.floor(half*2)/2));
   let best=null, least=1e9;
   for(let d=0;d<top&&d<least;d+=2)for(const k of d?[1,-1]:[1])for(const x of xs){
     const q={...o,s:clamp(Math.round(o.s+k*d),TOP,top),x}, far=Math.abs(q.s-o.s)*(q.s<o.s?1.3:1)+Math.abs(x-o.x)*2.2;
@@ -122,18 +155,20 @@ export function nameParks(list){names.clear();for(const p of list)names.set(p.ru
 const lent=new Map(), heard=new Map();export function lendParks(list){lent.clear();for(const o of list)if(o.run.startsWith('own1'))lent.set(o.run,o.name);made.clear();} // from your library (mylibrary.js)
 export function callPark(run,name){heard.set(run,tidyName(name));made.delete(run);} // what a park from the gallery is called, when you only ride it
 export const named=()=>[...new Map([...lent,...names])];
+// Is the snow in front of street steel free for a lip?
+const lipFits=(park,o)=>{const from=o.s-.5, to=o.s+strips(o).steel[0];return !park.items.some(q=>{if(q===o)return false;const p=strips(q), t=reach(q), [a,b,w]=p?[p.steel[0],p.steel[1],p.steel[2]]:[0,t.long,t.half];return q.s+a<to&&q.s+b>from&&Math.abs(q.x-o.x)<w+1.15;});};
 export function ownRun(run){
   if(typeof run!=='string'||!run.startsWith('own1'))return undefined;if(made.has(run))return made.get(run);
   const park=decode(run);if(!park)return undefined;
   const h=HILLS[park.hill], seen={}, name=names.get(run)||lent.get(run)||heard.get(run)||'A friend’s park', pipes=park.items.filter(o=>BY[o.id].alone).map(o=>({a:o.s,b:o.s+reach(o).long,wide:2*(reach(o).half+2)}));
-  const items=[...park.items].sort((a,b)=>a.s-b.s||b.x-a.x), features=items.flatMap(o=>{const n=seen[o.id]=(seen[o.id]||0)+1;return featuresOf(o).map(f=>n>1?{...f,name:f.name+' '+n}:f);});
+  const items=[...park.items].sort((a,b)=>a.s-b.s||b.x-a.x), features=items.flatMap(o=>{const n=seen[o.id]=(seen[o.id]||0)+1;return featuresOf(o).map(f=>{if(n>1)f={...f,name:f.name+' '+n};return f.lead&&!lipFits(park,o)?{...f,s:f.s+leadOf(f),lead:0}:f;});});
   // A halfpipe needs a steeper and wider piece of hill, so the hill makes room for it.
   const stretch=(list,at,to)=>{if(!pipes.length)return list;const out=[];for(let s=list[0][0];s<=h.length;s+=6)out.push([s,pipes.reduce((v,p)=>v+Math.max(0,to(p)-v)*ease(Math.min((s-p.a+26)/26,(p.b+30-s)/30)),at(s))]);return out;};
   const grade=s=>{const g=h.grade;let i=1;while(i<g.length-1&&s>g[i][0])i++;const [a,b]=[g[i-1],g[i]];return a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));}, width=[[0,34],[30,h.width],[h.finish,h.width],[h.finish+30,h.width+16]];
   const wide=s=>s<30?34+(h.width-34)*ease(s/30):h.width+16*ease((s-h.finish)/30);
   const out={name,own:true,credit:`A park built in STEEZ! on the ${h.name.toLowerCase()}. Made-up ground.`,length:h.length,finish:h.finish,roughness:.3,ramp:RAMP,
-    grade:stretch(h.grade,grade,()=>17.5),width:stretch(width,wide,p=>p.wide),features,
-    decor:{title:name.toUpperCase().slice(0,18),lodge:'BASE LODGE',signs:[[24,15,name.toUpperCase().slice(0,18),h.name,'#1f7a43'],[h.finish-28,19,'TO THE LODGE','Slow zone ahead','#1f7a43']],guns:[60,Math.round(h.finish*.4),Math.round(h.finish*.75)],nets:[]}};
+    grade:stretch(h.grade,grade,()=>17.5),width:h.street?[[0,h.width],[h.length,h.width]]:stretch(width,wide,p=>p.wide),features,
+    decor:h.street?{street:true,title:name.toUpperCase().slice(0,18),lodge:'',signs:[],guns:[],nets:[]}:{title:name.toUpperCase().slice(0,18),lodge:'BASE LODGE',signs:[[24,15,name.toUpperCase().slice(0,18),h.name,'#1f7a43'],[h.finish-28,19,'TO THE LODGE','Slow zone ahead','#1f7a43']],guns:[60,Math.round(h.finish*.4),Math.round(h.finish*.75)],nets:[]}};
   if(made.size>12)made.delete(made.keys().next().value);made.set(run,out);return out;
 }
 

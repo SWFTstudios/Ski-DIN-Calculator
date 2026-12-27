@@ -1208,7 +1208,7 @@ function walk(p,course,dt){
   const want=size>.05?cut?.6:pace*size*(1-.35*Math.min(1,Math.abs(by)))*(1-.62*clamp(p.duck/.6,0,1))*(1-.25*Math.abs(p.past)):0;effortful(p,dt,size);p.haste=follow(p.haste,p.fly>0||p.prone?0:clamp((want-p.v)/2.6,-1,1),7,dt);
   if(!(p.fly>0))p.v+=clamp(follow(p.v,want,want>p.v?5:6,dt)-p.v,-6.5*dt,(p.v<2?5.5:3.2)*dt);
   if(p.v>.02)p.stride+=dt*gait(p).beat*(p.fly>0?.15:Math.min(1,p.v/.2));
-  const was=p.x, at=[p.s,p.x];p.s=clamp(p.s+p.v*cs*dt,0,course.open?course.length:course.decor?.indoor?course.length:course.city||!p.rooms||!villageOf(course)?Math.min(course.length,course.finish+84):course.finish+109);p.x+=p.v*sn*dt;
+  const was=p.x, at=[p.s,p.x];p.s=clamp(p.s+p.v*cs*dt,0,course.open?course.length:course.decor?.indoor?course.length:course.city||course.street||!p.rooms||!villageOf(course)?Math.min(course.length,course.finish+84):course.finish+109);p.x+=p.v*sn*dt;
   if(course.open)hem(p,course,dt);else p.x=course.room(p.s,p.x,was,p.y);
   if(course.block&&!(p.rooms&&deckAt(course,p.s,p.x)!==null)){const t=p.turn;crash(p,course);p.turn=t;} // a building has its own doors and walls, see inside.js
   for(const o of p.others||[]){const a=p.s-o.s,b=p.x-o.x,far=Math.hypot(a,b);if(far<.75&&far>.01&&o.surface!=='air'){p.s=o.s+a/far*.75;p.x=o.x+b/far*.75;}} // step round people
@@ -1419,7 +1419,7 @@ function tick(p,course,dt,board,poles){
     p.s+=p.v*Math.cos(going(p))*dt;p.x+=p.v*Math.sin(going(p))*dt;
     guide(p,course,dt);
     if(p.railFlight?.rail.slant)round_(p,was,side);
-    if(course.decor?.indoor||course.city)p.x=course.room(p.s,p.x,side,p.y); // the walls are there in the air too
+    if(course.decor?.indoor||course.city||course.street)p.x=course.room(p.s,p.x,side,p.y); // the walls are there in the air too
     else if(course.open)hem(p,course,dt);
     if(course.rings?.length)through(p,course,was,side);
     if(course.block&&crash(p,course))return;

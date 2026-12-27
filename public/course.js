@@ -9,7 +9,7 @@ import {JOINS as OLD_JOINS,SKIP as OLD_SKIP} from './joins.js';
 import {FORKS} from './forks.js';
 import {RESORTS} from './resorts.js';
 import {openCourse,roll} from './roam.js';
-import {CITY} from './city.js';
+import {CITY,RISE,TREAD} from './city.js';
 import {ownRun} from './parks.js';
 import {decode,planOf,realmRun} from './realm.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
@@ -72,8 +72,10 @@ export function postsOf(f,top,floor){
    `path` instead lists [metres along, height above a straight line down the hill]. Corners are rounded like bent steel.
    `level` gives [metres along, height above the ground where it starts] in true heights, for steel put up over stairs.
    `ground` says how high the snow is along the middle, once the hill is known. */
+const LEAD=3.6; // metres of raked snow in front of street steel. `lead` is how high it kicks up at the end, .35 m short of the steel
+export const leadOf=f=>f.lead?LEAD:0;
 function rail(f){
-  const long=f.parts?f.parts.reduce((n,[,m])=>n+m,0):(f.path||f.level).at(-1)[0], lip=f.bare?.6:f.ramp||7, on=f.bare||f.ramp?lip:7.5, off=on+long;
+  const long=f.parts?f.parts.reduce((n,[,m])=>n+m,0):(f.path||f.level).at(-1)[0], lip=f.bare?.6+(f.lead?LEAD:0):f.ramp||7, on=f.bare||f.ramp?lip:7.5, off=on+long;
   let P=f.path||[[0,f.h||.45],[long,f.h||.45]], from=0, fall=0;
   const raw=d=>{d=Math.max(d,P[0][0]);let i=1;while(i<P.length-1&&d>P[i][0])i++;const [a,b]=[P[i-1],P[i]];return a[1]+(b[1]-a[1])*(d-a[0])/(b[0]-a[0]);};
   const top=d=>{const u=d-on;return (raw(u-.7)+raw(u-.35)+2*raw(u)+raw(u+.35)+raw(u+.7))/6;};
@@ -95,7 +97,7 @@ function rail(f){
       if(low<.28&&!f.jam)P=P.map(([d,h])=>[d,h+.28-low]);
     },
     // Groom the approach flush to the steel. A short snow apron falls away underneath it.
-    shape:d=>{if(f.bare)return 0;const lift=f.ramp?top(on):P[0][1]-.03;return d<=0?0:f.ramp?lift*ease(d/lip)*(1-ease((d-lip)/1.1)):d>lip?0:lift*(d/lip)**1.35;}});
+    shape:d=>{if(f.bare)return f.lead&&d>0&&d<LEAD+.25?f.lead*(d<LEAD?(d/LEAD)**2:1-(d-LEAD)/.25):0;const lift=f.ramp?top(on):P[0][1]-.03;return d<=0?0:f.ramp?lift*ease(d/lip)*(1-ease((d-lip)/1.1)):d>lip?0:lift*(d/lip)**1.35;}});
   // `curve` lists how it bends on the way down, [metres, degrees it turns to the left over them]. `side` is how far left of straight it then is, `slant` which way it points.
   if(f.curve){
     const STEP=.25, n=Math.ceil(long/STEP), way=u=>{let a=0;for(const [m,by] of f.curve){if(u<=m)return (a+by*Math.max(0,u)/m)*rad;u-=m;a+=by;}return a*rad;}, X=[0];
@@ -130,12 +132,26 @@ function knuckle(f){
     return n*(end-d)**2/(2*flat);
   }});
 }
-const build={jump,roller,rail,pipe,banks,mound,spine,knuckle};
+/* A set of stairs that stands on the hill by itself, the way city contests build them: a ramp up, a deck to set up on, and steps down the far side.
+   `flights` lists the steps in each flight, with `flat` metres of level landing between them. The deck runs with the hill. Steps are the size of
+   Foundry Hill's. `tops` is its line over the edges of the steps, [metres along, metres above the hill], made for a hill of STREET degrees. */
+export const STREET=5;
+function stairs(f){
+  const g=Math.tan(STREET*rad), deck=f.deck??7, fall=RISE/TREAD-g, n=f.flights.reduce((a,b)=>a+b,0), h=n*TREAD*fall-(f.flights.length-1)*(f.flat||0)*g, up=Math.max(6,h*8), tops=[[0,0],[up,h],[up+deck,h]], steps=[];
+  f.flights.forEach((k,i)=>{let [d,y]=tops.at(-1);if(i){d+=f.flat;y+=f.flat*g;tops.push([d,y]);}steps.push({d,n:k});tops.push([d+k*TREAD,y-k*TREAD*fall]);});
+  const end=tops.at(-1)[0], half=f.width/2, line=d=>{let i=1;while(i<tops.length-1&&d>tops[i][0])i++;const [a,b]=[tops[i-1],tops[i]];return a[1]+(b[1]-a[1])*(d-a[0])/(b[0]-a[0]);};
+  return Object.assign(f,{end,h,up,edge:up+deck,tops,steps,line,shape(d,dx=0){
+    if(d<=0||d>=end)return 0;const y=d<up?h*ease(d/up):line(d), side=(Math.abs(dx)-half)/(.25+y*.4);let more=0;
+    for(const [x,at,k] of f.lips||[]){const u=d-at+LEAD;if(u>0&&u<LEAD+.25)more=Math.max(more,k*(u<LEAD?(u/LEAD)**2:1-(u-LEAD)/.25)*(1-ease((Math.abs(dx-x)-.7)/.45)));}
+    return side>=1?0:(y+more)*(1-ease(side));
+  }});
+}
+const build={jump,roller,rail,pipe,banks,mound,spine,knuckle,stairs};
 export const makeRail=rail, buildPiece=f=>build[f.kind](f);
 // Snow features taper at the sides instead of ending in a wall.
 export function snow(f,d,dx){
-  if(f.bare)return 0;
-  if(f.kind==='pipe'||f.kind==='banks'||f.kind==='mound'||f.kind==='spine')return f.shape(d,dx);
+  if(f.bare){if(!f.lead)return 0;const h=f.shape(d);return h?h*(1-ease((Math.abs(dx)-.7)/.45)):0;}
+  if(f.kind==='stairs'||f.kind==='pipe'||f.kind==='banks'||f.kind==='mound'||f.kind==='spine')return f.shape(d,dx);
   if(d<=0||d>=(f.kind==='rail'?f.lip+(f.ramp?1.1:0):f.end))return 0;
   const h=f.shape(d);if(!h)return 0;
   if(f.kind==='knuckle'){const e=(Math.abs(dx)-f.width/2)/(1.2+h*1.1);return e<=0?h:e>=1?0:h*(1-ease(e));} // pushed out soft on both sides
@@ -286,7 +302,7 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
   const list=plans.map(f=>build[f.kind](f)).sort((a,b)=>a.s-b.s);
   /* Real ground tips sideways too. Crews build a feature level across, so near one the snow is raked flat to its middle line. */
   // Below the finish stands the village (village.js), and crews keep that ground level from side to side.
-  const plaza=s=>decor?.indoor?0:ease((s-finish-4)/32);
+  const plaza=s=>decor?.indoor||decor?.street?0:ease((s-finish-4)/32);
   const bed=(s,x)=>{
     if(!real)return base(s);if(real.exact)return real.at(s,0,x);
     const c=centre(s), k=plaza(s), y0=real.at(s,c,x), y=k?y0+(real.at(s,c,0)-y0)*k*.94:y0;let sum=0, all=0;
@@ -297,21 +313,23 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
     }
     return y+sum/Math.max(1,all);
   };
+  // A packed park has a hundred things in it, and only the few around a spot shape the snow there.
+  const CELL=8, cells=[], near=list.length<40?()=>list:s=>{const i=Math.floor(s/CELL);if(i<0)return list;return cells[i]||=list.filter(f=>f.s<=(i+1)*CELL+6&&f.s+f.end+6>=i*CELL);};
   const height=(s,x)=>{
     let h=0, wear=rough(s);
-    for(const f of list){if(f.s>s+6)break;
+    for(const f of near(s)){if(f.s>s+6)break;
       // Park crews smooth the run-ins and landings. Fade the ripples out before the lip.
       if(wear && s<f.s+f.end+6)wear*=ease(Math.max(f.s-s,s-f.s-f.end)/6);
       if(s>f.s&&s<f.s+f.end){const g=snow(f,s-f.s,x-f.x);if(g>h)h=g;}}
     const e=Math.abs(x)-half(s);
     const ruts=wear?wear*(.045*Math.sin(.48*s+.78*x)+.012*Math.sin(.87*s-1.9*x+.6*Math.sin(s*.32))):0;
-    return bed(s,x)+h+ruts+(e>0&&!real?(e<8?.02*e*e:1.28+.32*(e-8))*(1-plaza(s)):0);
+    return bed(s,x)+h+ruts+(e>0&&!real&&!decor?.street?(e<8?.02*e*e:1.28+.32*(e-8))*(1-plaza(s)):0);
   };
   /* How soft the snow is: 0 is groomed, about .5 is off piste and cut up, 1 is deep powder. The groomer stops at the edge of the trail,
      and it gets deeper towards the trees. `powder` lists places on the run it leaves alone: [from s, to s, from x, to x, how deep].
      Near a jump or a rail it is always groomed. */
   const snow_=(s,x)=>{
-    if(decor?.indoor||decor?.city)return 0;
+    if(decor?.indoor||decor?.city||decor?.street)return 0;
     let soft=clamp((Math.abs(x)-half(s)+1)/4.5,0,1);
     for(const [a,b,l,r,deep] of powder)if(s>a&&s<b&&x>l&&x<r)soft=Math.max(soft,deep*ease(Math.min((s-a)/10,(b-s)/10))*ease(Math.min(x-l,r-x)/2.5));
     if(s>finish)soft*=1-plaza(s)*(1-ease((Math.abs(x)-58)/12)); // groomed and walked flat between the buildings
@@ -327,6 +345,7 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
   const wallAt=(s,side)=>{for(const w of walls)if(s>=w.from&&s<=w.to)return lerp(w.line.map(l=>[l[0],l[side>0?1:2]]),s);return side*99;};
   const hall=decor?.hall, room=(s,x,was=x,y)=>{
     if(real?.room)return real.room(s,x,was,y);
+    if(decor?.street)return clamp(x,.6-half(s),half(s)-.6); // the barriers hold you in
     let b=half(s)+6;if(!hall&&s>finish)b=Math.max(b,b+(44-b)*ease((s-finish-14)/22)); // the village has room to walk about in
     let a=-b;
     if(hall){
@@ -338,7 +357,9 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
   };
   const rails=list.filter(f=>f.kind==='rail');rails.forEach(f=>f.set(s=>bed(s,f.x)));
   const railY=(f,s)=>f.steel(s), grove=groves.length||walls.length?plant(groves,list,boulders(walls,wallAt,half)):null;
-  return {real:!!real,city:real?.exact?real:null,spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,railY,...(walls.length?{walls,wallAt}:{}),...grove};
+  // How far below the skis the snow is drawn, so that steps show.
+  const flights=list.filter(f=>f.kind==='stairs'), sunk=(s,x)=>{let h=0;for(const f of flights)if(Math.abs(x-f.x)<f.width/2+.1)for(const o of f.steps){const d=s-f.s-o.d;if(d>-.1&&d<o.n*TREAD)h=.2*ease(Math.min((d+.1)/.25,(o.n*TREAD-d)/.3));}return h;};
+  return {real:!!real,city:real?.exact?real:null,street:!!decor?.street,...(flights.length?{sunk}:{}),spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,railY,...(walls.length?{walls,wallAt}:{}),...grove};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});

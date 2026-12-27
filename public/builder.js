@@ -6,8 +6,8 @@ import {makeAsk} from './ask.js';
 import {makeLesson} from './lesson.js';
 import * as FIRST from './firstpark.js';
 const KEPT='steez-parks', FULL=60, MARK={
-  Jumps:'M2 21h6q7 0 10-12h7q6 12 21 12', Rails:'M2 15h44M9 15v7M39 15v7', Boxes:'M4 12h40v5H4zM10 17v5M38 17v5', Jibs:'M3 20 41 7M20 14v8', Snow:'M2 21q11 0 15-9t14 0 15 9'},
-  OF={b:'M2 14h9q6 0 9-7h7q5 15 19 15',c:'M8 21q9 0 12-11h5q3 11 13 11',e:'M2 9l13 5h15l15 6M8 12v10M38 17v5',f:'M2 7l9 4h7l9 4h7l12 5M7 10v12M40 17v5',g:'M2 13h34l9 6M8 13v9M34 13v9',h:'M2 21q8 0 9-7M18 13h28M23 13v9M41 13v9',k:'M4 19q20-20 40 0M12 13v9M36 13v9',l:'M2 10l22 6h22M8 12v10M40 16v6',m:'M3 18h16l12-7h14M9 18v4M39 11v11',n:'M3 12h42v6H3zM11 18v4M37 18v4',o:'M4 14h40v8H4z',p:'M4 21 40 7M36 9v13',q:'M6 12h36a4 4 0 0 1 0 8H6a4 4 0 0 1 0-8',r:'M18 9h12v13H18z',t:'M8 21q6 0 9-10 7-5 14 0 3 10 9 10',u:'M2 21q3-9 12-9h20q9 0 12 9',v:'M4 6q20 0 20 8t20 8',w:'M3 5q2 17 15 17h12q13 0 15-17',J:'M2 17q9 0 13-8h9q9 0 13 13h9'};
+  Jumps:'M2 21h6q7 0 10-12h7q6 12 21 12', Rails:'M2 15h44M9 15v7M39 15v7', Boxes:'M4 12h40v5H4zM10 17v5M38 17v5', Jibs:'M3 20 41 7M20 14v8', Snow:'M2 21q11 0 15-9t14 0 15 9',Street:'M4 13h40M10 13v9M24 13v9M38 13v9'},
+  OF={b:'M2 14h9q6 0 9-7h7q5 15 19 15',c:'M8 21q9 0 12-11h5q3 11 13 11',e:'M2 9l13 5h15l15 6M8 12v10M38 17v5',f:'M2 7l9 4h7l9 4h7l12 5M7 10v12M40 17v5',g:'M2 13h34l9 6M8 13v9M34 13v9',h:'M2 21q8 0 9-7M18 13h28M23 13v9M41 13v9',k:'M4 19q20-20 40 0M12 13v9M36 13v9',l:'M2 10l22 6h22M8 12v10M40 16v6',m:'M3 18h16l12-7h14M9 18v4M39 11v11',n:'M3 12h42v6H3zM11 18v4M37 18v4',o:'M4 14h40v8H4z',p:'M4 21 40 7M36 9v13',q:'M6 12h36a4 4 0 0 1 0 8H6a4 4 0 0 1 0-8',r:'M18 9h12v13H18z',t:'M8 21q6 0 9-10 7-5 14 0 3 10 9 10',u:'M2 21q3-9 12-9h20q9 0 12 9',v:'M4 6q20 0 20 8t20 8',w:'M3 5q2 17 15 17h12q13 0 15-17',L:'M2 8l13 4h16l15 6M9 10v12M24 12v10M40 16v6',M:'M4 16h40v6H4z',N:'M2 9h12v4h8v4h8v4h16M8 4h8l22 11v6',J:'M2 17q9 0 13-8h9q9 0 13 13h9'};
 const icon=p=>`<svg viewBox="0 0 48 26" aria-hidden="true"><path d="${OF[p.id]||MARK[p.group]}"/></svg>`;
 /* app: {world(), esc, el, ride(), here(run), speed(m/s), sheet(html), shut(), run(r), hush(), no()}: `no` says why you can't build right now, `hush` stops the ride.
    mountain(answers) opens the builder for whole mountains; without it nobody is asked which of the two they want. */
@@ -24,7 +24,7 @@ export function makeBuilder(app){
   /* ---------- building ---------- */
   function start(p){
     if(!W()||app.no())return false;
-    now=p;park=decode(p.run);picked=null;crew=false;found=[];foundFor='';past=[p.run];step=0;note='';open=true;app.hush();document.body.classList.add('building');el.hidden=false;
+    now=p;park=decode(p.run);picked=null;crew=false;found=[];foundFor='';if(HILLS[park.hill].street)group='Street';else if(group==='Street')group=GROUPS[0];past=[p.run];step=0;note='';open=true;app.hush();document.body.classList.add('building');el.hidden=false;
     W().build({pick,hold,drop},park,p.run);W().run(true);app.here(p.run);draw();
     if(p.first&&!p.done)lesson=makeLesson({steps:FIRST.STEPS,root:el,ended(){lesson=null;now.done=true;learnt=true;try{localStorage.setItem(KEPT+'-first','1');}catch{}store();},
       host:{get park(){return park;},get picked(){return picked;},root:el,pick:o=>pick(o),go:s=>W().yard.go(s),look:o=>W().yard.look(o),tell:o=>W().yard.tell(o)}});

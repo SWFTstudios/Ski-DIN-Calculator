@@ -11,16 +11,16 @@ export const STYLES={
 };
 export const styleOf=k=>Object.hasOwn(STYLES,k)?k:'free';
 export const WINTERS={early:['Early season','Only what the snow guns made.',.55],mid:['Midwinter','A normal amount to work with.',1],deep:['Big winter','Snow everywhere. Push it up.',1.8]};
-const SNOW={a:1200,b:2600,c:4200}, HOURS={a:48,b:80,c:120};
-export const DROP=4, HEAVY=2.6, READY=1.6; // metres of drop a landing may feel like, from where it is heavy, and seconds to get ready between two pieces
+const SNOW={a:1200,b:2600,c:4200,d:700}, HOURS={a:48,b:80,c:120,d:170};
+export const DROP=4, HEAVY=2.6, READY=1.6, QUICK=.25; // metres of drop a landing may feel like, from where it is heavy, and seconds to get ready between two pieces, on a slope and in the street
 const work=new Map();
 // Cubic metres of snow over the bare hill, and the crew's hours, for one piece.
 export function cost(o){
   const key=o.id+o.size;let r=work.get(key);if(r)return r;
-  const {long,half}=reach(o), list=pieceOf(o).make(0,0,o.size,'#fff').map(f=>buildPiece({...(f.kind==='rail'?{ramp:7}:{}),...f}));let v=0;
-  for(let d=.25;d<long;d+=.5)for(let x=-half+.25;x<half;x+=.5)v+=.25*Math.max(0,...list.map(f=>f.kind==='rail'&&f.bare?0:d>f.s&&d<f.s+f.end?snow(f,d-f.s,x-f.x):0));
-  const rail=['Rails','Boxes','Jibs'].includes(pieceOf(o).group);
-  work.set(key,r={snow:Math.max(1,Math.round(v)),hours:rail?1:Math.max(1,Math.round((1+v/50)*2)/2)});return r;
+  const {long,half}=reach(o), built=o.id==='N', list=pieceOf(o).make(0,0,o.size,'#fff').map(f=>buildPiece({...(f.kind==='rail'?{ramp:7}:{}),...f}));let v=0;
+  for(let d=.25;d<long;d+=.5)for(let x=-half+.25;x<half;x+=.5)v+=built?0:.25*Math.max(0,...list.map(f=>f.kind==='rail'&&f.bare&&!f.lead?0:d>f.s&&d<f.s+f.end?snow(f,d-f.s,x-f.x):0));
+  const rail=['Rails','Boxes','Jibs','Street'].includes(pieceOf(o).group);
+  work.set(key,r={snow:Math.max(1,Math.round(v)),hours:built?4+4*o.size:rail?1:Math.max(1,Math.round((1+v/50)*2)/2)});return r;
 }
 /* What a park may use and what it uses. `left` is Infinity where the style has no limit. */
 export function budget(park,style='free',winter='mid'){
@@ -42,6 +42,7 @@ const overlap=(a,b,more=0)=>Math.abs(a.x-b.x)<reach(a).half+reach(b).half+more;
 const big=o=>pieceOf(o).group==='Jumps'&&/^(L|XL)$/.test(pieceOf(o).sizes[o.size]), small=o=>o.id==='j'||pieceOf(o).group==='Jumps'&&/^(XS|S)$/.test(pieceOf(o).sizes[o.size]);
 /* The crew walks the park, or looks at one piece of it (`only`). A list, the worst first: {o, kind, must, say, why}. `must` keeps a real park shut. */
 export function check(park,only){
+  const ready=HILLS[park.hill].street?QUICK:READY;
   const course=makeCourse(ownRun(encode(park))), speed=speeds(course), out=[], items=[...park.items].sort((a,b)=>a.s-b.s);
   const add=(o,kind,must,say,why)=>out.push({o,kind,must,say,why});
   for(const o of items){
@@ -58,7 +59,7 @@ export function check(park,only){
     }
     // The next piece on the same line: time to land, look and set up.
     const next=items.filter(q=>q.s>o.s+1&&overlap(o,q,-.4)).sort((a,b)=>a.s-b.s)[0];
-    if(next&&pieceOf(next).group!=='Snow'){const gap=next.s-o.s-r.long, t=gap/speed(next.s);if(t<READY)add(next,'close',false,`${pieceOf(next).name}: too soon after the ${name.toLowerCase()}`,`Riders get ${t.toFixed(1)} s to land, look and set up. Give them ${READY} s or more.`);}
+    if(next&&pieceOf(next).group!=='Snow'){const gap=next.s-o.s-r.long, t=gap/speed(next.s);if(t<ready)add(next,'close',false,`${pieceOf(next).name}: too soon after the ${name.toLowerCase()}`,`Riders get ${t.toFixed(1)} s to land, look and set up. Give them ${ready} s or more.`);}
     if(pieceOf(o).group==='Jumps'){const near=items.find(q=>pieceOf(q).group!=='Snow'&&pieceOf(q).group!=='Jumps'&&q.s>o.s+4&&q.s<o.s+r.long&&Math.abs(q.x-o.x)<r.half+reach(q).half+2.5);if(near)add(near,'beside',false,`${pieceOf(near).name}: right beside a landing`,'A rider who drifts in the air would come down on it. Keep a few metres clear to the side.');}
     if(big(o)){const kid=items.find(q=>small(q)&&q.s<o.s+r.long&&o.s<q.s+reach(q).long);if(kid)add(kid,'mixed',false,`${pieceOf(kid).name}: a small one next to a big one`,'Parks keep sizes apart, so learners don’t end up in front of a big jump.');}
     if(pieceOf(o).group!=='Snow'&&speed(o.s)<4.6)add(o,'crawl',false,`${name}: people get here too slowly`,'They would have to push with their poles. Put it further down the hill.');
@@ -84,7 +85,7 @@ export function mend(park,bad,style='free',winter='mid'){
 export const QUESTIONS=[
   {id:'style',ask:'How do you want to build?',from:Object.entries(STYLES).map(([k,s])=>[k,s.name,s.note])},
   {id:'who',ask:'Who is it for?',from:[['new','First-timers','Small, slow and friendly.'],['all','Everyone','An easy way and a harder way, side by side.'],['pro','People who send it','Big jumps and long rails.']]},
-  {id:'feel',ask:'What should it feel like?',from:[['jumps','Jump line','One jump after another.'],['jibs','Jib garden','Rails, boxes, tubes and ledges.'],['flow','Flowy','Rollers, banks and side hits you surf through.'],['all','A bit of everything','The park most hills have.']]},
+  {id:'feel',ask:'What should it feel like?',from:[['jumps','Jump line','One jump after another.'],['jibs','Jib garden','Rails, boxes, tubes and ledges.'],['street','Street jam','A closed-off city street, packed. Swap from rail to rail.'],['flow','Flowy','Rollers, banks and side hits you surf through.'],['all','A bit of everything','The park most hills have.']]},
   {id:'winter',ask:'How much snow is there?',when:a=>a.style!=='free',from:Object.entries(WINTERS).map(([k,w])=>[k,w[0],w[1]])},
   {id:'help',ask:'How much should the crew set up?',from:[['full','Lay it all out','Then change what you like.'],['half','Start me off','The top half is done. The rest is yours.'],['none','Nothing','An empty hill.']]}
 ];
@@ -94,6 +95,7 @@ const LINES={ // what stands down the hill, over and over: one piece in the midd
 }, HILL={new:'a',all:'b',pro:'c'}, TOPSIZE={new:1,all:3,pro:4}, SKIP={new:'ghefpbuEDAGB',all:'',pro:'jt'};
 const dice=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
 export function plan({style='free',who='all',feel='all',winter='mid',help='full'}={},seed=1){
+  if(feel==='street')return street({style,who,winter,help},seed);
   const park={hill:who==='pro'&&feel==='jumps'?'b':HILL[who]||'b',items:[]}, roll=dice(seed), line=LINES[feel]||LINES.all, end=HILLS[park.hill].finish*(help==='half'?.5:1)-60, start=Math.floor(roll()*3);
   if(help==='none')return park;
   let at=TOP+24+Math.floor(roll()*12), n=start, spare=0;const flip=roll()<.5?1:-1;
@@ -115,6 +117,33 @@ export function plan({style='free',who='all',feel='all',winter='mid',help='full'
     }
     if(far){at=far;spare=0;}else{at+=8;spare++;}
   }
+  return park;
+}
+/* A street packed the way city contests are: a row of things to hit every 12 to 20 m, three to six lines side by side in it, close enough to hop from
+   one to the next (1 to 3 m works), short rails in staggered rows for swap after swap, and the biggest thing last. Where that comes from: docs/park-crew.md.
+   Each is [piece, metres to the side, metres down, size]. */
+export const ROWS={
+  swaps:[...[-9.6,-4.8,0,4.8,9.6].map(x=>['K',x,0,0]),...[-7.2,-2.4,2.4,7.2].map(x=>['K',x,5.5,0]),...[-9.6,-4.8,0,4.8,9.6].map(x=>['K',x,11,0])],
+  ledges:[['M',0,0,1],['o',-3.1,0,1],['K',-5.3,3,3],['K',-7.4,8,2],['o',3.1,3,0],['K',5.3,0,2],['L',7.4,4,1],['o',10.4,1,0],['o',-10.3,0,0]],
+  pairs:[['K',-.6,0,3],['K',.6,0,3],['L',-3,3,1],['L',3,5,1],['p',-5.6,0,0],['o',5.8,0,1],['K',8.2,4,2],['K',-8,5,2],['M',-10.8,1,1]],
+  stairs:[['N',0,0,1],['K',-5.4,3,3],['K',-7.5,7,3],['o',-10,2,1],['L',5.4,3,2],['K',7.5,6,2],['o',10,4,1]],
+  mixed:[['x',0,0,3],['K',-2.6,8,2],['K',2.6,8,2],['n',-5.4,0,1],['i',5.4,0,1],['L',-8,4,1],['K',8,5,2],['o',-10.6,3,0],['M',11,2,0]],
+  last:[['N',0,0,2],['K',-5.4,6,3],['L',-7.5,8,2],['o',-10,5,2],['K',5.4,6,3],['L',7.5,8,2],['o',10,5,2]]
+};
+const ORDER=['ledges','swaps','pairs','stairs','mixed','swaps','ledges','pairs'];
+function street({style,who,winter,help},seed){
+  const park={hill:'d',items:[]}, roll=dice(seed), finish=HILLS.d.finish-36, end=help==='half'?finish*.5:finish, less=who==='new'?1:0;if(help==='none')return park;
+  const put=(row,at)=>{const flip=roll()<.5?1:-1;let far=at;
+    for(const [id,x,d,z] of ROWS[row]){
+      if(who==='new'&&(id==='p'||id==='L')||park.items.length>=MOST)continue;
+      const p=PIECES.find(p=>p.id===id), shift=row==='swaps'||id==='N'?0:Math.round(roll()*3), o=item(id,Math.round(at+d+shift),Math.round(x*flip*2)/2,clampTo(p,id==='x'?z:z-less+(who==='pro'&&row!=='swaps'&&id!=='N'?1:0)),p.paint===undefined?0:Math.floor(roll()*6));
+      while(o.size>=0&&clash(park,o))o.size--;if(o.size<0||style!=='free'&&afford(park,style,winter,o))continue;
+      park.items.push(o);far=Math.max(far,o.s+reach(o).long);
+    }return far;};
+  const long=row=>Math.max(...ROWS[row].map(([id,,d,z])=>d+3+reach({id,size:z}).long)), tail=help==='half'?0:long('last')+8;
+  let at=TOP+4, n=Math.floor(roll()*3), miss=0;
+  while(miss<ORDER.length){const row=ORDER[n++%ORDER.length];if(at+long(row)+tail>end){miss++;continue;}miss=0;at=Math.round(put(row,at)+5+roll()*4);}
+  if(tail)put('last',Math.round(Math.max(at,finish-tail)));
   return park;
 }
 const clampTo=(p,z)=>Math.max(0,Math.min(p.sizes.length-1,z));

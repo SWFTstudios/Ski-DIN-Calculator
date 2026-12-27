@@ -28,7 +28,7 @@ export function makeParkView({scene,cam,canvas,course,again}){
     // Where the piece already stands its snow is in the ground: only the colour lies over it.
     const y0=(s,x)=>old?c.height(s,x):c.bare(s,x);
     g.ups.forEach(([d,x,h,f,along],i)=>{const s=o.s+d, X=o.x+x;let y;
-      if(f){const a=o.s+f.s+f.on, b=o.s+f.s+f.off, k=along/(f.off-f.on);y=old?c.railY(c.rails.find(r=>Math.abs(r.s-o.s-f.s)<.01&&Math.abs(r.x-o.x)<.01)||f,s):y0(a,X)+(y0(b,X)-y0(a,X))*k+f.top(f.on+along);y+=.03;}
+      if(f){const a=o.s+f.s+f.on, b=o.s+f.s+f.off, k=along/(f.off-f.on);y=old?c.railY(c.rails.find(r=>Math.abs(r.s+r.on-o.s-f.s-f.on)<.01&&Math.abs(r.x-o.x-f.x)<.01)||f,s):y0(a,X)+(y0(b,X)-y0(a,X))*k+f.top(f.on+along);y+=.03;}
       else y=y0(s,X)+(old?0:h);
       P.setXYZ(i,c.centre(s)+X,y+(f?0:lift),s);});
     P.needsUpdate=true;
