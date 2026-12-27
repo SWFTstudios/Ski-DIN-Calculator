@@ -1,8 +1,9 @@
 // The story: goals, how skills grow, and that nobody outside it rides any differently.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CHAPTERS,HOME,LOW,SKILLS,TOP,blank,career,goalsOf,knack,known,lesson,makeStory,overall,stepOf} from '../public/story.js';
+import {CHAPTERS,HOME,aimOf,nextGoal,LOW,SKILLS,TOP,blank,career,goalsOf,knack,known,lesson,makeStory,overall,stepOf} from '../public/story.js';
 import {makeCourse,RUNS} from '../public/course.js';
+import {PEOPLE} from '../public/calls.js';
 import {spawn,advance,pop} from '../public/freeride.js';
 import {begin,place,step} from '../public/crowd.js';
 import './fixtures/load-runs.mjs';
@@ -17,7 +18,9 @@ const TRICKS=['Left 180','Right 180 · Mute','Left 360 · Safety','Backflip','Ri
 
 test('Every goal is on the home hill, says how, and has its own name',()=>{
   const all=CHAPTERS.flatMap(c=>c.steps?goalsOf(c):[]);assert.equal(new Set(all.map(g=>g.id)).size,all.length);
-  for(const g of all){assert.ok(g.run in HOME&&RUNS[g.run],g.id);assert.ok(g.title&&g.how);}
+  for(const g of all){assert.ok(g.met?g.run in HOME&&RUNS[g.run]:g.has,g.id);assert.ok(g.title&&g.how);}
+  for(const x of CHAPTERS)for(const s of x.steps||[])for(const [who,line] of s.lines)assert.ok(PEOPLE[who]&&line,s.id);
+  for(const g of all)if(g.at)assert.ok(aimOf(g,makeCourse(RUNS[g.run]).features,0),g.id+' has somewhere to do it');
   assert.doesNotMatch(JSON.stringify(CHAPTERS),/x games|olympic/i);
 });
 test('Chapter one can be ridden from start to end, in order, and says so once',()=>{
@@ -29,9 +32,16 @@ test('Chapter one can be ridden from start to end, in order, and says so once',(
   r.drop('laps',300);for(const name of TRICKS)r.land({name});r.down();assert.ok(stepOf(r.c),'from half way does not count');
   r.drop('laps');for(const name of TRICKS)r.land({name});r.fall();r.fall();r.down();assert.ok(stepOf(r.c),'two falls do not count');
   r.drop('laps');for(let i=0;i<9;i++)r.land({name:TRICKS[0]});r.down();assert.ok(stepOf(r.c),'the same trick over and over does not count');
-  r.drop('laps');for(const name of TRICKS.slice(0,5))r.land({name});r.fall();r.down();assert.equal(stepOf(r.c),null);
+  r.drop('laps');for(const name of TRICKS.slice(0,5))r.land({name});r.fall();r.down();assert.equal(stepOf(r.c).chapter.id,'bib');
   assert.equal(r.news.filter(n=>n.over).length,1);assert.equal(r.news.filter(n=>n.goal).length,goalsOf(CHAPTERS[0]).length);
   r.drop('laps');r.land({name:'720'});r.down();assert.equal(r.news.filter(n=>n.over).length,1);
+});
+test('First Bib goes by what you did elsewhere: a sponsor, marks, people and contests',()=>{
+  const r=rig(), no={sponsor:'',job:null,lands:12,marks:0,met:0,contests:{}};r.drop('laps');for(const g of goalsOf(CHAPTERS[0]))r.c.done[g.id]=1;
+  assert.deepEqual(r.S.look(no),[]);const at=nextGoal(r.c,'laps');assert.deepEqual([at.goal.id,at.n,at.of],['shop',1,6]);assert.equal(r.S.far(at.goal),'12 of 30 landings');
+  assert.deepEqual(r.S.look({...no,sponsor:'Second Chair',marks:1}).map(n=>n.goal.id),['shop','mark']);assert.equal(nextGoal(r.c).goal.id,'meet');
+  const all=r.S.look({...no,met:1,contests:{steezslope:5}});assert.deepEqual(all.map(n=>n.goal?.id||n.step?.id),['meet','bib','first']);
+  assert.equal(r.S.look({...no,contests:{steezslope:3,steezpipe:6}}).at(-1).over.id,'bib');assert.equal(nextGoal(r.c),null);
 });
 test('One landing finishes goals in its own step only',()=>{
   const r=rig();r.drop('laps');r.c.done={lap:1,steel:1};r.land({name:'Right 360 · Mute',spun:360,grab:'Mute'});

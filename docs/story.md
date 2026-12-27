@@ -12,7 +12,17 @@ Six skills go from 60 to 99: pop, spin, rails, butters, landing and style. They 
 
 ## Adding a goal or a chapter
 
-`CHAPTERS` is a list. A chapter with `steps` can be played, one without is listed under "Still to come". A step has a name, what somebody says (`say`, `who`) and its `goals`. A goal has an `id` that is saved with the player, so don't rename it.
+`CHAPTERS` is a list. A chapter with `steps` can be played, one without is on its way. A step has a name, what somebody says (`say`, `who`), a short opening scene (`lines`, shown once, when you stand still) and its `goals`. A goal has an `id` that is saved with the player, so don't rename it.
+
+A goal on the snow has `run` and `met(x)`, and can have `at(feature)`, which puts a pin over the next jump or rail that is good for it. A goal off the snow has `has(o)` instead, about your sponsor, side challenges, people you met and contests (`storyFacts` in `hub.js`). It counts whether the story is on or not. Its button goes to `event` or `page`.
+
+## What to do next
+
+`nextGoal(career, run)` picks the one thing to do now: a goal on this hill first, then the first one left. It shows in five places, and always the same one: on the Story page, in the box while you ride, as a pin on the hill, in the note when something is done, and in the bar at the bottom.
+
+## Words
+
+Every line is one whole sentence with who says it, `[who, text]`, in `story.js` or `calls.js` and nowhere else, so it can be translated and spoken. Scenes call `app.voice(who, text)`, and `app.voice()` to stop. No player names or changing numbers inside a spoken line.
 
 ## When the story is off
 
@@ -22,8 +32,8 @@ The story is on from "Start the story" until the player leaves it. `leave()` in 
 
 These go on in Free Ride as well as in the story, but never in lessons, split screen, groups or the park builder.
 
-- `public/calls.js`: who texts and calls (`BEATS`), the side challenges (`DARES`) and the phones, with no graphics. A beat has a `when(c)`, and comes once. A text waits, a call rings, and a scene plays only at the bottom of the hill. Beats are at least 40 seconds apart and never come while you move.
-- `public/callsui.js`: the card, the scenes and the two pages in the pause menu.
+- `public/calls.js`: who texts and calls (`BEATS`), the side challenges (`DARES`) and the phones, with no graphics. A beat has a `when(c)`, and comes once. A text waits, a call rings, and a scene plays only at the bottom of the hill. Beats are at least 40 seconds apart and only come while you stand or roll out at the bottom.
+- `public/callsui.js`: the phone that slides in, `lift(who)` to look at one conversation, the scenes and the two pages in the pause menu. The phone is drawn in `public/calls.css` for each model. `world.hang.phones()` and `world.hang.buyPhone(id)` are for the shop at the base.
 - `public/wallet.js`: cash, energy and what you own, kept on the device. It is play money. The lodge uses the same file. Owned ids are `phone:<model>` and `gear:<id>`.
 - The ride records `p.hold={end,time}` for every press on snow and `p.feat.slid` in metres for every slide.
 

@@ -71,9 +71,16 @@ let STORY = null, toStory = false;
 const storyLink = () => { if (location.hash !== '#story') return; toStory = true; history.replaceState(null, '', '/play#ride'); };
 storyLink(); addEventListener('hashchange', () => { storyLink(); setTimeout(openStory); });
 function openStory() { if (!toStory || !STORY || !W || !S.intro) return; toStory = false; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => rideOptions('story'), 60); } else rideOptions('story'); }
+// What the story needs to know about the rest of the game: your phone, contests you rode, and people you met.
+function storyFacts() {
+  const c = CALLS?.state, read = k => { try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v === 'object' ? v : {}; } catch { return {}; } }, contests = {};
+  for (const [id, b] of Object.entries(read('steez-contests'))) { const won = Object.values(b?.won || {}).filter(n => n > 0); if (won.length) contests[id] = Math.min(...won); }
+  return { sponsor: c?.sponsor || '', job: c?.job || null, lands: c?.n.lands || 0, marks: c ? Object.values(c.dares).reduce((n, d) => n + d.tier, 0) : 0, met: Object.keys(read('steez-friends')).length, contests };
+}
 async function loadStory() {
   STORY = (await import('./storyui.js')).makeStoryScreen({
     esc, world: () => W, saved: () => S.story && typeof S.story === 'object' ? S.story : S.story = {}, keep, save, sport: () => S.sport === 'board' ? 'board' : 'ski', run: r => goRun(r), over: () => CALLS?.crew(),
+    outside: storyFacts, scene: (lines, last) => CALLS?.talk(lines, last), page: k => { if (sheet.open) shut(); setTimeout(() => rideOptions(k)); }, enter: id => CONTEST ? CONTEST.start(id, storyFacts().contests[id] ? undefined : 'easy') : 'Contests are still loading. Try again in a moment.',
     no: () => CONTEST?.on ? 'Leave the contest first.' : SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : ONLINE.code ? 'Leave your group first. The story is just you.' : BUILD?.on ? 'Close the park builder first.' : '',
     ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); }
   });
@@ -599,14 +606,14 @@ function drawEnd(p,air){
   if($('finish').hidden===over){$('finish').hidden=!over;if(over){drawFinish(p);$('finish').scrollTop=0;}}
   END.on=p.done&&!own&&!over&&!paused;
   const bar=$('endBar');if(!END.on){if(!bar.hidden)bar.hidden=true;END.key='';return;}
-  const pay=payRun(p), n=names(), key=[p.points,pay,lastTake,!!p.foot,byKeys()&&n.restart,p.stats.bestName].join('|');
+  const pay=payRun(p), n=names(), story=STORY?.next(), key=[story?.title,p.points,pay,lastTake,!!p.foot,byKeys()&&n.restart,p.stats.bestName].join('|');
   if(bar.hidden){frost();bar.hidden=false;}bar.classList.toggle('onFoot',!!p.foot);bar.classList.toggle('faded',performance.now()-END.at>9000);
   if(key===END.key)return;END.key=key;
-  const cap=a=>byKeys()&&n[a]?`<kbd>${esc(n[a])}</kbd>`:'', b=(k,text,a='')=>`<button data-end="${k}">${text}${cap(a)}</button>`, news=STORY?.finish()?'Story':'More';
-  bar.innerHTML=`<p><b>Nice run</b> ${p.points.toLocaleString('en-US')} pts${p.stats.bestName?' · '+esc(p.stats.bestName):''}${pay?` · +$${pay}`:''}</p><div>${b('restart','New run','restart')}${lastTake?b('watch','Edit clip','record'):''}${p.foot||!W.hang.there?'':b('bindings','Hang out','bindings')}${b('card',news)}</div>`;
+  const cap=a=>byKeys()&&n[a]?`<kbd>${esc(n[a])}</kbd>`:'', b=(k,text,a='')=>`<button data-end="${k}">${text}${cap(a)}</button>`, news=story?'Story':'More';
+  bar.innerHTML=`<p><b>Nice run</b> ${p.points.toLocaleString('en-US')} pts${p.stats.bestName?' · '+esc(p.stats.bestName):''}${pay?` · +$${pay}`:''}</p>${story?`<p class="endNext"><small>Next</small>${esc(story.title)}</p>`:''}<div>${story?.label?b('next',esc(story.label)):''}${b('restart','New run','restart')}${lastTake?b('watch','Edit clip','record'):''}${p.foot||!W.hang.there?'':b('bindings','Hang out','bindings')}${b('card',news)}</div>`;
 }
-const endDo={restart:()=>doKey.restart(),watch:()=>watch(lastTake),bindings:()=>{clearPads();const p=W.stats();if(p.foot||!p.done||p.v<.3)W.bindings();else{p.halt=true;END.out=performance.now();}},card:()=>{clearPads();END.card=true;}};
-$('endBar').onclick=e=>{const k=e.target.closest('[data-end]')?.dataset.end;if(k&&!paused)endDo[k]();};
+const endDo={next:b=>STORY?.next()?.go(b),restart:()=>doKey.restart(),watch:()=>watch(lastTake),bindings:()=>{clearPads();const p=W.stats();if(p.foot||!p.done||p.v<.3)W.bindings();else{p.halt=true;END.out=performance.now();}},card:()=>{clearPads();END.card=true;}};
+$('endBar').onclick=e=>{const b=e.target.closest('[data-end]'), k=b?.dataset.end;if(k&&!paused)endDo[k](b);};
 function drawFinish(p){
   if(CONTEST?.finish($('finish'),p))return;$('finish').onclick=null;const event=!SCHOOL.busy&&!PARTY.on&&CONTEST?.here(W.currentRun());
   const pay=payRun(p);
