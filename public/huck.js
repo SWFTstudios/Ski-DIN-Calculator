@@ -63,9 +63,10 @@ const FULL=2*Math.PI, QUICK=10.6, wrapPi=a=>a-Math.PI*Math.round(a/Math.PI);
 export const ROOM=.74;      // seconds of air it takes to go over once
 const HOLD=.3;              // keep driving this long and you go round twice, if there is air for it
 const fits=(p,n)=>(n*FULL-Math.abs(p.pitch))/Math.max(.05,p.left-.16)<QUICK;
+const SHOVE=.72; // all the way: a held key leans you .74 in a press
 export function heave(p,room){
   const h=p.huck, end=p.loadedAs||0, out=Math.hypot(p.move,p.gas), into=p.gas*end;
-  if(!h||!p.popped||!end||out<.8||Math.abs(p.gas)<.45)return;
+  if(!h||!p.popped||!end||out<SHOVE||out>1.1||Math.abs(p.gas)<.45)return; // two keys at once reach past a stick's edge: that is the plain turning butter
   p.face=Math.cos(p.yaw-p.turn)<0?-1:1;
   if(into<0){if(room<.8)return;p.trail=0;p.flipReady=p.spinReady=true;p.flip=p.gas*p.face*3;h.away=true;return;}
   if(room<ROOM)return;

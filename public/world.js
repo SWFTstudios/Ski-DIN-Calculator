@@ -736,7 +736,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if (!still || f) { if (dressedAt !== clock || !handView()) me.cloth(dt, outside); if (!stuck) me.stick(dt, mode === 'ride' ? snowAt : null); stuck = false; if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r?.root.visible && b.r.cloth(dt, outside)); }
     // Water on your goggles, and the glove that wipes them.
     lensWet=null;
-    if(watery&&wear&&firstView()&&!split.on){if(f?.cut)wet.reset();lensWet=wet.step(f||running&&!gate?dt:0,P,{fall:outside.fall||0,near:me.wiper(cam),auto:selfWipe&&eased<2,calm:still||(calm??reduced.matches)});me.wipeLens(cam,lensWet.hand,lensWet.k,lensWet.x);}
+    if(watery&&wear&&me.o.eyes!=='up'&&firstView()&&!split.on){if(f?.cut)wet.reset();lensWet=wet.step(f||running&&!gate?dt:0,P,{fall:outside.fall||0,near:me.wiper(cam),auto:selfWipe&&eased<2,calm:still||(calm??reduced.matches)});me.wipeLens(cam,lensWet.hand,lensWet.k,lensWet.x);}
     if(mode==='ride'&&me&&!split.on){const b=breathe(f||running?dt:0,P,me,!firstView());if(lensWet)lensWet.breath=b;}
 
     sky(); snowing(cam, cut ? 0 : real); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead));
@@ -745,7 +745,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate,open:f?.open??null});
     else if(handView())actionLens.render(scene,cam,(selfView()?selfMem:cellMem).shot,actionMem,blur,riding(),real,{cut,quality:forced?1:[1,.8,.62][eased],dust:puff,open:f?.open??null});
-    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&!(P.lost&16)&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f,wet:lensWet}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null,STEPS[step].rich); drawLabels(); if (f) reel.on.drawn(); else pace();
+    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&!(P.lost&16)&&me.o.eyes!=='up'&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f,wet:lensWet}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null,STEPS[step].rich); drawLabels(); if (f) reel.on.drawn(); else pace();
   }
   /* How richly to draw (graphics.js). It starts from what the device looks like it can do, or where it settled last time on this screen, and then
      follows the frame rate. Another screen, or more riders on this one, is a new start. */
@@ -881,7 +881,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     /* Drops and fog on the goggles: `on`, and `auto` to have them wiped without asking. */
     water(on,auto){watery=on;selfWipe=auto;if(!on)wet.reset();if(!running&&me&&firstView())once();},
     // Rubbing does something only where there is a lens to wipe.
-    get rubs(){return watery&&wear&&firstView()&&!split.on&&!reel;}, rub(){if(this.rubs)wet.rub();},
+    get rubs(){return watery&&wear&&me?.o.eyes!=='up'&&firstView()&&!split.on&&!reel;}, rub(){if(this.rubs)wet.rub();},
     goggles(on){wear=!!on;if(!running&&me&&firstView())once();},
     setMe(o) { calm=o.calm;shaking=o.shake;const old = me; me = addRider(o); old && (tidy(old), old.shadow.removeFromParent(), old.dispose()); // the new one first, so shared shaders stay built
       if (mode === 'demo') me.show(lit); lens(); if (!running) once(); },

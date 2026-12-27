@@ -27,7 +27,9 @@ const BARE={mask:null,eyes:'none',face:'bare',poles:false}, FOLK=[
   {...LOOKS.ski,...BARE,head:'six',skin:'#dba982',hair:'#1d1512',hat:'ears',helmet:'#e4ddcb',cm:166,kg:58,cut:'hoodie',jacket:'#5fa39a',second:'#e4ddcb',pants:'#e4ddcb',hands:'bare'},
   {...LOOKS.board,...BARE,head:'three',skin:'#e0b48f',hair:'#17110f',hat:'cap',helmet:'#23282b',second:'#23282b',cut:'hoodie',jacket:'#6a5acd',pants:'#23282b',hands:'bare'},
   {...LOOKS.board,...BARE,head:'four',skin:'#57341f',hair:'#120c0a',hat:'beanie',helmet:'#ff7a1f',cm:170,kg:62,cut:'flannel',jacket:'#e4ddcb',second:'#7b3f61',pants:'#7b3f61',hands:'bare'},
-  {...LOOKS.board,...BARE,head:'five',skin:'#f0cdb0',hair:'#a5672f',hat:'beanie',helmet:'#e9b23a',cm:168,kg:60,cut:'hoodie',jacket:'#c43a2c',pants:'#5b6775',hands:'bare'}
+  {...LOOKS.board,...BARE,head:'five',skin:'#f0cdb0',hair:'#a5672f',hat:'beanie',helmet:'#e9b23a',cm:168,kg:60,cut:'hoodie',jacket:'#c43a2c',pants:'#5b6775',hands:'bare'},
+  // and one in the Afterbang outfit from Gear, for the tricks that belong to it
+  {...LOOKS.ski,head:'three',face:'bare',eyes:'up',fit:'baggy',legs:'cargo',jacket:'#efece2',second:'#1b1c1f',pants:'#c4ab7e',helmet:'#1b1c1f',lens:'#f2c230',frame:'#17181a',strap:'#f2c230',mask:'#17181a',mitts:'#efece2',deck:'#f2c230',boots:'#efece2'}
 ];
 const PEOPLE=new Set(['faces','hello','talk','shy','moods','dance','together']), close=m=>m.group==='faces';
 

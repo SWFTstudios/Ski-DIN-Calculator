@@ -51,3 +51,24 @@ test('Computer riders huck the knuckles and ride away',()=>{
   for(let i=0;i<8;i++){const p=spawn(hill,20,0), mind={pace:12+i%3*3,bag,swing:i};p.level='intermediate';p.v=5;let last=null;for(let k=0;k<60*90&&!p.done;k++){pilot(p,hill,mind,dt);advance(p,hill,dt,i%2===1,i%2===0);if(p.lastHuck!==last){last=p.lastHuck;hucks++;}}falls+=p.stats.falls;assert.ok(p.done);}
   assert.ok(hucks>=16,String(hucks));assert.ok(falls<=2,String(falls));
 });
+
+// Presses an end on the way up, goes half way round on it if `turn`, then holds the stick `at` that way through the pop and `hold` seconds more.
+const off=({end=1,turn=1,at=[0,1],hold=.2})=>(p,left,m)=>{p.move=p.gas=0;if(left<1.1&&!m.held){m.held=true;loadPad(p,0,0,hill);}
+  if(p.surface==='snow'&&m.held&&!m.let){if(left>.62||!turn)p.gas=end*.75;else if(Math.abs(p.pivotTurn)<2.5){p.move=turn;p.gas=end*.3;}if(left<.16)[p.move,p.gas]=at;}
+  if(left<.08&&!m.let){m.let=true;release(p,hill);}if(p.surface==='air'&&p.airTime<hold)[p.move,p.gas]=at;};
+test('A loaded end pushed on through the pop throws you over it, and the stick says which way',()=>{
+  const go=(o,board=false,v=15)=>{const r=over('The knuckle',{v,board},off(o));assert.equal(r.p.stats.falls,0,JSON.stringify(o));return r.huck.name;};
+  assert.equal(go({}),'Nose butter 180° · Switch Front flip');
+  assert.equal(go({hold:2}),'Nose butter 180° · Switch Double front flip');
+  assert.match(go({at:[.71,.71],hold:.7}),/^Nose butter 180° · Switch Left (double )?misty/);
+  assert.match(go({at:[-.71,.71],hold:.2}),/misty/);
+  assert.equal(go({end:-1,at:[0,-1]}),'Tail butter 180° · Switch Backflip');
+  assert.match(go({end:-1,at:[.71,-.71],hold:.2}),/rodeo/);
+  assert.match(go({at:[.71,-.71],hold:.8}),/flatspin|cork|rodeo/);
+  assert.match(go({turn:0},true),/Tamedog/);assert.match(go({end:-1,turn:0,at:[0,-1]},true),/Wildcat/);
+  assert.equal(go({at:[0,.74]}),'Nose butter 180° · Switch Front flip','a held key is all the way');assert.doesNotMatch(go({at:[1,.74]}),/flip|misty/,'both keys keep turning');
+  for(const at of [[0,.5],[0,0]])assert.doesNotMatch(go({at}),/flip|misty/,'an eased stick stays low');
+});
+test('Going over an end lands on your feet at every speed, on every knuckle',()=>{
+  for(const f of hill.features.filter(f=>f.kind==='knuckle'))for(const v of [10,12,14,17])for(const board of [false,true])for(const end of [1,-1])for(const hold of [.1,2])assert.equal(over(f.name,{v,board},off({end,at:[0,end],hold})).p.stats.falls,0,`${f.name} at ${v}, end ${end}, held ${hold}`);
+});
