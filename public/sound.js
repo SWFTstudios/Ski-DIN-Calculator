@@ -5,6 +5,7 @@
    Music from another app has to keep playing. Phones decide that from the page's audio session: "ambient" is the kind that
    mixes. An <audio> or <video> element can still take over, so everything here goes through Web Audio. */
 import {STRAND} from './liftsound.js';
+import {makeChimes} from './chimes.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t;
 const KINDS=['auto','packed','powder','ice','slush']; // named in the Sound page of the menu, in hub.js
 const LOUD={off:0,low:.32,mid:.7,high:1.25};
@@ -208,8 +209,8 @@ export function makeDesk(ctx,out=ctx.destination){
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+rise);g.gain.setTargetAtTime(0,t+rise,fall/2.5);
     s.start(t,R()*LOOPS[sound].duration);s.stop(t+rise+fall*3);
   }
-  function tone(t,{hz=90,end=hz,gain=.5,fall=.12,type='sine'}){
-    const s=node('Oscillator',{type}), g=node('Gain',{gain:0});chain(s,g,bus);
+  function tone(t,{hz=90,end=hz,gain=.5,fall=.12,type='sine',pan=0}){
+    const s=node('Oscillator',{type}), g=node('Gain',{gain:0});chain(s,g,...(pan&&ctx.createStereoPanner?[node('StereoPanner',{pan:clamp(pan,-1,1)})]:[]),bus);
     s.frequency.setValueAtTime(hz,t);s.frequency.exponentialRampToValueAtTime(end,t+fall*2);
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.002);g.gain.setTargetAtTime(0,t+.002,fall/2.5);
     s.start(t);s.stop(t+fall*3);
@@ -246,7 +247,8 @@ export function makeDesk(ctx,out=ctx.destination){
     bar(t,k){puff(t-0,{type:'bandpass',hz:1900,q:2,gain:.12*k,rise:.12,fall:.05});for(const [d,g] of [[.16,1],[.25,.35]]){tone(t+d,{hz:150,end:85,gain:.5*k*g,fall:.06});bars(t+d,.13*k*g,[[372,1,.2],[905,.8,.16],[1730,.45,.1]]);}},
     // Cabin doors slide open: air, a rumble along the rail, a soft stop.
     door(t,k){puff(t,{type:'highpass',hz:2400,gain:.16*k,rise:.05,fall:.3});puff(t+.05,{sound:'pink',type:'bandpass',hz:380,gain:.8*k,rise:.2,fall:.4});tone(t+.75,{hz:115,end:62,gain:.6*k,fall:.08});puff(t+.75,{sound:'pink',hz:700,gain:.7*k,fall:.08});},
-    click(t,k){for(const [d,g] of [[0,.7],[.07,1]]){bars(t+d,.16*k*g,[[1720,1,.03],[2960,.8,.025]]);puff(t+d,{type:'highpass',hz:1800,gain:.35*k*g,fall:.025});}}
+    click(t,k){for(const [d,g] of [[0,.7],[.07,1]]){bars(t+d,.16*k*g,[[1720,1,.03],[2960,.8,.025]]);puff(t+d,{type:'highpass',hz:1800,gain:.35*k*g,fall:.025});}},
+    ...makeChimes({tone,puff,R})
   };
   let gust=0, aim=0, shift=0, due=0;
   return {
@@ -310,6 +312,7 @@ export function makeSound({volume='mid',snow='auto'}={}){
       for(const [name,k] of liftEvents(sat,e.seat))desk.hit(name,k,null,t+.005);
       sat=e.seat?{...e.seat}:null;
       for(const [name,k] of events(was,p))desk.hit(name,k,snowUnder(p,e),t+.005);
+      if(e.cheers)for(const [name,k,x] of e.cheers)desk.hit(name,k,x,t+.005); // finds.js
       was=keep(p);
     }
   };
