@@ -89,9 +89,9 @@ export const QUESTIONS=[
   {id:'help',ask:'How much should the crew set up?',from:[['full','Lay it all out','Then change what you like.'],['half','Start me off','The top half is done. The rest is yours.'],['none','Nothing','An empty hill.']]}
 ];
 const LINES={ // what stands down the hill, over and over: one piece in the middle, or two side by side
-  jumps:['a','a',['i','d'],'a','a','b',['n','e']], jibs:[['j','i'],['d','n'],['o','h'],'a',['i','e'],['p','k'],'s',['f','g']],
-  flow:['s','v','a','u',['c','t'],'s','b'], all:[['i','d'],'a','s',['n','j'],'a',['o','e'],'b','t',['k','h'],'a']
-}, HILL={new:'a',all:'b',pro:'c'}, TOPSIZE={new:1,all:3,pro:4}, SKIP={new:'ghefpbu',all:'',pro:'jt'};
+  jumps:['a','a',['i','d'],'a','a','b',['n','e']], jibs:[['j','i'],['d','n'],['o','h'],'a',['z','E'],['p','k'],'s',['x','D'],['i','e'],['G','B'],['y','A'],['f','g']],
+  flow:['s','v','a','u',['c','t'],'s','b'], all:[['i','d'],'a','s',['n','j'],'a',['o','e'],'b','t',['k','h'],'a',['x','E'],['i','G']]
+}, HILL={new:'a',all:'b',pro:'c'}, TOPSIZE={new:1,all:3,pro:4}, SKIP={new:'ghefpbuEDAGB',all:'',pro:'jt'};
 const dice=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
 export function plan({style='free',who='all',feel='all',winter='mid',help='full'}={},seed=1){
   const park={hill:who==='pro'&&feel==='jumps'?'b':HILL[who]||'b',items:[]}, roll=dice(seed), line=LINES[feel]||LINES.all, end=HILLS[park.hill].finish*(help==='half'?.5:1)-60, start=Math.floor(roll()*3);
