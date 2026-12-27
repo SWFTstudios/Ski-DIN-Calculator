@@ -71,5 +71,7 @@ export function handOf(wind,lead,board){
   const a=lead?[.25,.0,.62,.24]:[1,mix(.2,.04,toes),mix(.74,.66,toes),mix(-.1,.2,toes)];
   // Thrown: the leading arm is up and open, the other follows across. On a board both open wide.
   const b=lead?[1,.2,1.08,-.05]:board?[1,.2,.8,.03]:[.7,.05,.72,.23];
-  return a.map((v,i)=>mix(v,b[i],t));
+  // On the way it swings low and wide round the front, clear of the face, which is also clear of your eyes in first person.
+  const by=4*t*(1-t), round=[.2,.08,-.24,.06];
+  return a.map((v,i)=>mix(v,b[i],t)+by*round[i]);
 }

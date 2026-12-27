@@ -11,7 +11,7 @@ function jump({ way = 1, from = .75, board = false, goofy = false, own = true, s
     const left = p.surface === 'snow' ? p.lipIn ?? 9 : 0; p.move = left < from ? way * stick : 0; if (p.surface === 'snow' && left < .8 && !p.held && !p.windup) loadPad(p, 0, 0, hill); if (p.popNow && p.held) release(p, hill);
     if (p.surface === 'air') { gone += 1 / 60; if (gone > .25) p.move = way; }
     advance(p, hill, 1 / 60, board, !board); animateRide(p, r, hill); r.root.updateMatrixWorld(true); const j = r.joints(), w = v => r.body.localToWorld(v.clone()), up = p.surface === 'air';
-    out.push({ at: up ? p.airTime : -(p.lipIn ?? 9), x: p.x, turn: p.turn, edge: p.edge, set: p.set, coil: p.coil, spin: p.spin, twist: p.shoulders * D, apart: j.feet[0].distanceTo(j.feet[1]), knee: [0, 1].map(k => bend(j.hips[k], j.knees[k], j.feet[k])), hip: w(j.hip), neck: w(j.neck), feet: j.feet.map(w), hands: j.hands.map(w), rel: j.hands.map(h => w(h).sub(w(j.neck))) });
+    out.push({ at: up ? p.airTime : -(p.lipIn ?? 9), x: p.x, turn: p.turn, edge: p.edge, set: p.set, coil: p.coil, spin: p.spin, twist: p.shoulders * D, apart: j.feet[0].distanceTo(j.feet[1]), knee: [0, 1].map(k => bend(j.hips[k], j.knees[k], j.feet[k])), hip: w(j.hip), neck: w(j.neck), feet: j.feet.map(w), hands: j.hands.map(w), rel: j.hands.map(h => w(h).sub(w(j.neck))), face: Math.min(...j.hands.map(h => w(h).distanceTo(r.head.getWorldPosition(r.head.position.clone())))) });
   }
   r.dispose(); return out;
 }
@@ -40,4 +40,7 @@ for (const goofy of [false, true]) test('Snowboarders turn off the heels to thei
 test('Nothing jumps from one frame to the next on the way through the lip', () => {
   for (const o of [{}, { from: 1.6 }, { from: .3 }, { board: true }, { board: true, way: -1 }, { board: true, from: 1.6 }, { stick: 0 }]) { const all = jump(o); for (let i = 1; i < all.length; i++) { if (all[i].at < -1.1) continue; const a = all[i - 1], b = all[i];
     for (const k of [0, 1]) { const m = b.rel[k].distanceTo(a.rel[k]); assert.ok(m < .3, JSON.stringify(o) + ` hand ${m.toFixed(2)} at ${b.at.toFixed(2)}`); } const h = b.neck.clone().sub(mid(...b.feet)).distanceTo(a.neck.clone().sub(mid(...a.feet))); assert.ok(h < .23, JSON.stringify(o) + ` body ${h.toFixed(2)} at ${b.at.toFixed(2)}`); } }
+});
+test('The arms swing round clear of the face, so they stay out of the way in first person', () => {
+  for (const board of [false, true]) for (const way of [1, -1]) for (const f of jump({ board, way })) if (f.at > -1.1 && f.at < .3) assert.ok(f.face > .44, `${board ? 'board' : 'ski'} ${f.face.toFixed(2)} m at ${f.at.toFixed(2)}`);
 });
