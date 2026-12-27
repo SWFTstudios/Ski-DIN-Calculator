@@ -115,7 +115,7 @@ export function makeShow(m,skin='dressed',with_=null){
     for(let i=0;i<8;i++){const o=p.lost>>i&1?throwFor(p,i):null;if(!o){if(left[i])left[i].visible=false;continue;}
       const g=left[i]||=r.piece(i), f=pieceAt(o,i,c.height);if(!g.parent)scene.add(g);g.visible=true;g.position.set(c.centre(f.s)+f.x,f.y,f.s);if(f.down)flat(g,f.s,f.x);else g.quaternion.identity();g.quaternion.multiply(q.setFromEuler(e.set(f.pitch,f.yaw+c.turned(f.s),f.roll)));}
   }
-  function draw(at,dt){play(p,at,c);gear();if(two){play2(q2,at,two.course);const me=standing(p,r.H,c.centre(p.s)), you=standing(q2,tall2,two.course.centre(q2.s));p.meet=with_?join(you,me)[1]:join(me,you)[0];p.eyes=eyeTo(me,you);}animateRide(p,r,c);r.root.updateMatrixWorld(true);if(dt>0)r.cloth(dt);}
+  function draw(at,dt){play(p,at,c);gear();if(two){play2(q2,at,two.course);const me=standing(p,r.H,c.centre(p.s)), you=standing(q2,tall2,two.course.centre(q2.s));p.meet=with_?join(you,me)[1]:join(me,you)[0];p.eyes=eyeTo(me,you);}animateRide(p,r,c);r.root.updateMatrixWorld(true);if(dt>0)r.cloth(dt,{snow:(x,z)=>c.height(z,x-c.centre(z))});}
   return {ride,p,r,mate,move:m,look:FOLK[m.who]||LOOKS[m.sport],length:ride.length,get t(){return t;},hip,centre,
     on(){scene.add(ride.set);for(const o of riders.values()){o.root.visible=o===r;if(o.bonesDrawn)o.bonesDrawn.group.visible=o===r;}
       if(mate){mate.r.root.visible=true;if(mate.r.bonesDrawn)mate.r.bonesDrawn.group.visible=true;}},

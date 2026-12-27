@@ -45,7 +45,7 @@ export const freeHand=p=>!p.haul?2:p.board&&wayOf(p.gripB)===2?0:-sideOf(p.gripB
 function carrying(p,dt){
   if(!p.haul){p.gripA=p.gripB=p.grip||0;p.gripT=1;p.waits=0;return;}
   p.waits=p.v<.15&&!p.fix&&!p.act?p.waits+dt:0; // waiting, nobody holds it all up: it stands on its tails beside you
-  const full=(p.item||0)>0||(p.gestT||0)>0; // a cup or a wave in the other hand: no passing across, and nothing held behind your back with both
+  const full=!!p.boom||(p.item||0)>0||(p.gestT||0)>0; // a boombox, a cup or a wave in the other hand: no passing across, and nothing held behind your back with both
   const want=full?freeHand(p)?p.gripB:p.gripB&1:p.waits>3.2&&!(p.puff>.4)?REST*2+((p.grip||0)&1):p.grip||0;
   if(p.gripT>=1&&want!==p.gripB){p.gripA=p.gripB;p.gripB=want;p.gripT=0;}
   if(p.gripT<1)p.gripT=Math.min(1,p.gripT+dt/(p.v>1.2&&wayOf(p.gripA)===REST?.6:SHIFT));
@@ -72,7 +72,7 @@ function boxed(w,s,x){
 /* Called by walk() every step, after you have moved. `near` are the people about, as {s, x}. */
 export function handle(p,course,dt,way,size,H=1.75){
   carrying(p,dt);
-  const c=Math.cos(way), n=Math.sin(way), still=p.v<.12&&size<.05&&!p.fix&&!p.seated&&!p.seat&&!p.prone&&!p.act&&!p.hop, talk=(p.hangK||0)>.01||(p.item||0)>0||(p.gest||0)>0;
+  const c=Math.cos(way), n=Math.sin(way), still=p.v<.12&&size<.05&&!p.fix&&!p.seated&&!p.seat&&!p.prone&&!p.act&&!p.hop, talk=!!p.boom&&!p.pole||(p.hangK||0)>.01||(p.item||0)>0||(p.gest||0)>0;
   /* Getting under */
   p.duck=follow(p.duck,p.act||p.prone?0:lowBar(p,course,way,H),9,dt);if(p.duck<.002)p.duck=0;
   /* Slipping past: the shoulder nearest to a person, chair or post goes back, and you look narrower. */
