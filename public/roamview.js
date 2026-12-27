@@ -165,7 +165,7 @@ export function makeRoam(course, dark) {
     for (const [k, o] of few) o.m.visible = !trees.has(k);
     // What stands on the mountain comes nearest first: one at a time while you ride, more when you have just dropped in.
     const wait = [];
-    for (const p of props) { const a = Math.hypot(p.s - here.s, p.x - here.x); if (a < p.far && !p.g) wait.push([a, p]); if (a > p.far + 60 && p.g) { p.g.traverse(o => { o.geometry?.dispose(); if (o.sign) { o.sign.dispose(); o.material.dispose(); } }); p.g.removeFromParent(); p.g = null; } }
+    for (const p of props) { const a = Math.hypot(p.s - here.s, p.x - here.x), far = course.made && p.far < 1e3 ? p.far * RICH.keen : p.far; if (a < far && !p.g) wait.push([p.far > 9e3 ? 0 : a, p]); if (a > far + 60 && p.g) { p.g.traverse(o => { o.geometry?.dispose(); if (o.sign) { o.sign.dispose(); o.material.dispose(); } }); p.g.removeFromParent(); p.g = null; } }
     for (const [, p] of wait.sort((a, b) => a[0] - b[0]).slice(0, budget > 1 ? 50 : 1)) p.g = add(p.make());
     return made;
   }
@@ -175,7 +175,7 @@ export function makeRoam(course, dark) {
     const i = Math.floor((s + PAD) / FINE), j = Math.floor((x + side + PAD) / FINE), o = fine.get(i * 4096 + j); if (!o || inPipe(s, x)) return top(s, x);
     const n = 64, d = FINE / n, u = clamp(Math.floor((s - o.s0) / d), 0, n - 1), v = clamp(Math.floor((x - o.x0) / d), 0, n - 1), a = u * (n + 1) + v; return onSquare(o.m.geometry.attributes.position.array, a, a + n + 1, a + 1, a + n + 2, x, s);
   }
-  return { group: all, ground: top, drawn, see: course.decor.far || see, tint: glow, night: dark ? 1 : 0, north: false, hall: false, lamp: () => null,
+  return { group: all, ground: top, drawn, floor: course.made ? (s, x) => rocky(course, s, x) : null, see: course.decor.far || see, tint: glow, night: dark ? 1 : 0, north: false, hall: false, lamp: () => null,
     build() { move(); town.update(here.s, here.x); refresh(200); stake(); },
     update(s, dt) { move(); stake(); clock += dt; for (const p of props) if (p.g && p.tick) p.tick(clock, here); town.update(here.s, here.x, dt, 2); if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
     dispose() { town.dispose(); all.removeFromParent(); all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.sign?.dispose(); }); } };

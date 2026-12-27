@@ -1,8 +1,12 @@
 # Made-up mountains
 
-There are five: Leviathan Peak (the bones of a giant), Cinderhead (a volcano), Tilt (a pinball table at night), Low Moon (low gravity) and Sugarfall (sweets). Each is made in code when you pick it. Nothing is downloaded, and no real place or other game's layout is copied.
+There are seven: The Mall (closing time in a giant mall, with a wing that was shut years ago and back rooms behind its walls), The Toy Store (you are toy size in Santa's store), Leviathan Peak (the bones of a giant), Cinderhead (a volcano), Tilt (a pinball table at night), Low Moon (low gravity) and Sugarfall (sweets). Each is made in code when you pick it. Nothing is downloaded, and no real place or other game's layout is copied.
 
 - `public/leviathan.js` and `public/level.js`: Leviathan Peak, the first one built by the design rules below. `leviathan.js` is the plan and `level.js` builds any plan like it. Start here for a new world.
+- `public/mall.js` and `public/mallview.js`: The Mall, seven floors with a steep escalator slope between each. `roomAt(s, x)` also knows the closed wing (left side) and the back rooms (yellow corridors behind walls you break). Its light is `mall` in `weather.js`, `odd` 5 for the shop windows and glass roof in the distance.
+- `public/stock.js`: fills a world so nowhere is bare (piles, the crowd along the runs, formations on them, strings, signs, side walls). The Toy Store and the mall both use it.
+- `lights` and `dark` in a plan: every lamp `{s, x, up, colour, power, reach, kind}` and every dim place `{s0, s1, x0, x1, level}`. They reach the course as `course.lights` and `course.dark`, for whoever draws light and shade. `up` is metres above the ground, `level` 0 is black.
+- `public/toybox.js` and `public/toyview.js`: The Toy Store, on the same builder. `toybox.js` is the plan with its seven departments (`ROOMS`), `toyview.js` draws the toys, shelves, train and coloured floors (`floor`). Its light is `toys` in `weather.js`, and `odd` 4 there makes `mountain.js` draw shelves and a painted ceiling where the far mountains would be.
 - `public/peaks.js`: the older way, still used by the other four. The ground, the ways down, the kickers (`KICKERS`), the long rails, the rings and where the scenery stands. Everything is placed by "lip": a flat shelf and then a steep face, eight times over.
 - `public/worlds.js`: the plans of the other four: their tracks, and where every feature and piece of scenery goes. `peaks.js` builds any of them with the same tools (`kick`, `rail`, `pad`, `pane`).
 - `public/peaksview.js`: how the scenery looks. `public/worldsview.js` draws what only the other four have, and colours their snow (`skin`).
@@ -61,3 +65,15 @@ The rules for ours:
 13. **Nothing steers you.** Banks, walls and pads may hold you up or throw you on. They never turn you.
 
 Players can build mountains of their own with the same tools: see [building-worlds.md](building-worlds.md).
+
+## Keep it full
+
+Elombe, 27 December 2026: the first five worlds are too dark and look barren; new ones should be bright, funny and different from each other. So, for every new world:
+
+- Something new every 300 to 600 metres: another department, with its own floor, colours and toys.
+- At least twelve things within 60 metres of you, all the way down every run. `test/peaks.test.mjs` checks this for The Toy Store and The Mall.
+- Three sizes at once: things as big as houses between the runs, things as big as you along the edges, and small ones out on the run itself.
+- The small ones are soft (`crowd`): they hop as you come, fly when you ride into them, and stand up again after nine seconds. They never slow or turn you.
+- Something moves in every view: a train over the runs, toy planes, a bear that waves.
+- No sky at the end of the world. Close it in with walls that belong to the place.
+- Anything solid is put down by a tool that keeps it off the runs (`big`, `clear`), and sign posts too: test riders ran into both before that.

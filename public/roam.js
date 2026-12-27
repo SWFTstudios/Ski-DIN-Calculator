@@ -215,7 +215,7 @@ export function openCourse(run,d,{survey,jump,bump,rail,pipe}){
   // From here to the picture on the trail map, in its metres right and down, and back.
   const m=d.map, onMap=(s,x)=>{const [a,b]=m.down;return [m.origin[0]+s*a-x*b,m.tall-(m.origin[1]+s*b+x*a)];};
   const fromMap=(p,q)=>{const [a,b]=m.down, u=p-m.origin[0], v=m.tall-q-m.origin[1];return [u*a+v*b,v*a-u*b];};
-  return {open:true,real:true,village:town,float:run.float||1,cushion:run.cushion||1,rings,pads,panes,sights:d.sights||[],made:!!run.decor.made,decor:run.decor,length,finish:length+1e3,wide:side,legs:[],features:jibs,rails:jibs,jibsAt,pipes,courses:d.courses||[],roughness:()=>.55,
+  return {open:true,real:true,village:town,float:run.float||1,cushion:run.cushion||1,rings,pads,panes,sights:d.sights||[],blocks:d.blocks||[],lights:d.lights||[],dark:d.dark||[],made:!!run.decor.made,decor:run.decor,length,finish:length+1e3,wide:side,legs:[],features:jibs,rails:jibs,jibsAt,pipes,courses:d.courses||[],roughness:()=>.55,
     at,here:()=>view.at||me,view,base,pitch:s=>(base(s+.4)-base(s-.4))/.8,centre:()=>0,bend:()=>Math.tan(me.base),turned:()=>me.base,curve:()=>0,half:()=>side,
     span:[RIM,length-RIM],room:(s,x)=>clamp(x,RIM-side,side-RIM),height,ground,snow:soft,railY:(f,s)=>f.steel(s),woods,near,down,fall,tree,block,kicker,lump,trails,lifts,hits,spots,start,onMap,fromMap,
     // `on` is the trail you were on: where two meet you stay on it until you really leave it.

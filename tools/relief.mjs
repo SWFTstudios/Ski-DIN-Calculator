@@ -26,12 +26,16 @@ const LOOKS={
 };
 // Every height in the place, `step` metres apart, and which squares are trail (1 to 255) and which are under trees (0 to 1).
 async function survey(id,place){
-  let out=()=>0, rim;const map=await loadMap(id), run=roamOf(id), xs=map.own.flatMap(l=>l.at.map(p=>p[0])), ys=map.own.flatMap(l=>l.at.map(p=>p[1]));
+  let out=()=>0, rim, dye, toys;const map=await loadMap(id), run=roamOf(id), xs=map.own.flatMap(l=>l.at.map(p=>p[0])), ys=map.own.flatMap(l=>l.at.map(p=>p[1]));
   const box=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)], wide=Math.max(box[2]-box[0],box[3]-box[1]), room=wide*.55, step=Math.max(3,wide/900);
   const x0=box[0]-room, y0=box[1]-room, cols=Math.ceil((box[2]-box[0]+2*room)/step), rows=Math.ceil((box[3]-box[1]+2*room)/step), H=new Float32Array(cols*rows), wood=new Float32Array(cols*rows), way=new Uint8Array(cols*rows);
   if(run){
     await loadRun(run);const c=makeCourse(RUNS[run]), o=c.onMap(0,0), a=c.onMap(1,0), b=c.onMap(0,1), A=[a[0]-o[0],a[1]-o[1]], B=[b[0]-o[0],b[1]-o[1]];
     for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const p=x0+i*step-o[0], q=y0+j*step-o[1], s=p*A[0]+q*A[1], x=p*B[0]+q*B[1], k=j*cols+i;H[k]=c.ground(s,x);wood[k]=c.woods(s,x);}
+    // The toy store and the mall have coloured floors, and their big things show from up here.
+    if(c.decor.look==='toys'||c.decor.look==='mall'){const shop=c.decor.look==='mall', {floor}=await import(shop?'../public/mallview.js':'../public/toyview.js'), GAY=['#ff3b4e','#ffc21a','#29b6ff','#28d17c','#ff6fb5','#9b5cff','#ff7a1a'], ONE={tree:'#1fae62',teddy:'#c98a55',bunny:'#ffc4dc',bear:'#d49a62',bigtree:'#1fae62',fountain:'#8fdcf5',burger:'#e2964a',crate:'#c89a6a',plant:'#2aa35c',deadplant:'#94805a',donut:'#ff7fbf',washer:'#eef3ff'};
+      dye=(p,q)=>{p-=o[0];q-=o[1];const v=floor(c,p*A[0]+q*A[1],p*B[0]+q*B[1]);return v&&[v.map(n=>255*n**.4545),v.k];};
+      toys=c.sights.flatMap(t=>t.kind==='heap'?t.list:t.r&&t.tall?[t]:[]).map((t,i)=>[...c.onMap(t.s,t.x),t.r,t.tall,ONE[t.kind]||GAY[(t.seed||i)%7],/tree|cone|house|rocket/.test(t.kind)]);}
     // Where you can ride: 90 metres inside the survey.
     rim=[[c.span[0],-c.wide+90],[c.span[0],c.wide-90],[c.span[1],c.wide-90],[c.span[1],-c.wide+90]].map(q=>c.onMap(...q).map(Math.round));
     out=(p,q)=>{p-=o[0];q-=o[1];const s=p*A[0]+q*A[1], x=p*B[0]+q*B[1];return Math.max(-s,s-c.length,Math.abs(x)-c.wide);};
@@ -54,7 +58,7 @@ async function survey(id,place){
     for(let i=1;i<l.at.length;i++){const [a,b]=[l.at[i-1],l.at[i]], n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/step));for(let t=0;t<=n;t++){const x=(a[0]+(b[0]-a[0])*t/n-x0)/step, y=(a[1]+(b[1]-a[1])*t/n-y0)/step;
       for(let q=-Math.ceil(r);q<=r;q++)for(let p=-Math.ceil(r);p<=r;p++){const d=Math.hypot(p,q), i=Math.round(x+p), j=Math.round(y+q);if(d<=r&&i>=0&&j>=0&&i<cols&&j<rows)way[j*cols+i]=Math.max(way[j*cols+i],Math.round(255*ease((r-d)/1.6+.3)));}}}}
   const read=(A,x,y)=>{const u=clamp((x-x0)/step,0,cols-1.001), v=clamp((y-y0)/step,0,rows-1.001), i=u|0, j=v|0, p=u-i, q=v-j, k=j*cols+i;return (A[k]*(1-p)+A[k+1]*p)*(1-q)+(A[k+cols]*(1-p)+A[k+cols+1]*p)*q;};
-  return {id,map,box,wide,out,rim,x0,y0,step,cols,rows,H,high:(x,y)=>read(H,x,y),wood:(x,y)=>read(wood,x,y),way:(x,y)=>read(way,x,y)/255};
+  return {id,map,dye,toys,box,wide,out,rim,x0,y0,step,cols,rows,H,high:(x,y)=>read(H,x,y),wood:(x,y)=>read(wood,x,y),way:(x,y)=>read(way,x,y)/255};
 }
 // Which way to look: straight up the way most trails come down, unless the place says otherwise.
 function facing(g,o){if(o.face!==undefined)return o.face*rad;let a=0, b=0;for(const l of g.map.own){a+=l.at.at(-1)[0]-l.at[0][0];b+=l.at.at(-1)[1]-l.at[0][1];}return Math.atan2(-a,b);}
@@ -104,6 +108,7 @@ function paint(g,cam,o,SS=2){
     let c=mix(shade,light,clamp(lam*1.22*sh*(1-.25*Math.max(0,hollow))+.12-hollow*.55+grain*.1,0,1));
     const bare=ease((steep-44+grain*26)/9)*(1-way);if(bare>0)c=mix(c,rock.map(v=>v*(.55+.6*lam*sh)),bare*.85);
     c=mix(c,leaf[1],.42*wood*(1-way));if(way)c=mix(c,mix(shade,light,.55+.5*lam*(.35+.65*sh)),.5*way);
+    const paper=g.dye?.(x,y);if(paper)c=mix(c,paper[0].map(v=>v*(.62+.5*lam*sh)),paper[1]);
     if(lamp&&way)c=mix(c,lamp,.86*way*(.72+.28*noise(x/70,y/70,31)));
     const m=mist(x,y,z);img.set(mix(c,m>.3?mix(haze,beyond(k%W,k/W|0),ease((m-.3)/.5)):haze,m),k*3);
   }
@@ -117,6 +122,8 @@ function paint(g,cam,o,SS=2){
     for(let r=Math.max(0,Math.ceil(p[1]-tall));r<=Math.min(Hh-1,p[1]);r++){const u=(r-p[1]+tall)/tall, w=half*u*(.75+.35*((u*3.2)%1));
       for(let s=Math.max(0,Math.ceil(p[0]-w));s<=Math.min(W-1,p[0]+w);s++){const k=r*W+s;if(Z[k]<p[2]*.97)continue;const a=(p[0]-s)/half*left;let c=mix(leaf[1],leaf[0],clamp(.5+a*.75,0,1)*sh);if(a>.02&&((u*3.2)%1)<.34+.2*q)c=mix(c,light,.62*sh);if(warm)c=mix(c,lamp,.3*u);img.set(mix(c,haze,m),k*3);}}
   }
+  for(const [x,y,r,tall,colour,point] of (g.toys||[]).map(t=>[...t,C.to(t[0],t[1],g.high(t[0],t[1]))]).sort((a,b)=>b[6][2]-a[6][2]).map(t=>[t[6][0],t[6][1],t[2]*C.F/t[6][2]*1.25,t[3]*C.F/t[6][2]*1.2,rgb(t[4]),t[5]]))
+    for(let j=Math.max(0,Math.ceil(y-tall));j<=Math.min(Hh-1,y);j++)for(let i=Math.max(0,Math.ceil(x-r));i<=Math.min(W-1,x+r);i++){const u=(j-y+tall)/tall, v=(i-x)/r;if(point&&Math.abs(v)>u)continue;img.set(u<.22&&!point?mix(colour,[255,255,255],.45):colour.map(n=>n*(v*left>-.1?1:.74)),(j*W+i)*3);}
   const px=Buffer.alloc(cam.w*cam.h*3);for(let y=0;y<cam.h;y++)for(let x=0;x<cam.w;x++)for(let c=0;c<3;c++){let v=0;for(let b=0;b<SS;b++)for(let a=0;a<SS;a++)v+=img[((y*SS+b)*W+x*SS+a)*3+c];px[(y*cam.w+x)*3+c]=clamp(Math.round(v/SS/SS),0,255);}
   return px;
 }

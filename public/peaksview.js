@@ -2,6 +2,8 @@
    Everything is made here in code and handed to roamview.js as props, which come and go as you ride. Where they stand is in peaks.js. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { roll } from './roam.js';
+import { TOYS, floor } from './toyview.js';
+import { mallKinds, floor as tiles } from './mallview.js';
 import { ODD, drawPad, drawPane, skin } from './worldsview.js';
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 const mats = new Map(); export const paint = (color, o = {}) => { const k = color + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new THREE.MeshPhongMaterial({ color, shininess: 24, specular: '#333a48', ...o })); return mats.get(k); };
@@ -10,6 +12,7 @@ export const mesh = (g, m, parent, shade = true) => { const o = new THREE.Mesh(g
 
 /* Bare rock where the ground is too steep for snow: its colour, and in `k` how much of it shows. Null on ordinary snow. */
 export function rocky(course, s, x) {
+  if (course.decor.look === 'toys') return floor(course, s, x); if (course.decor.look === 'mall') return tiles(course, s, x);
   if (course.decor.look) return skin(course, s, x);
   const a = course.ground(s + 5, x) - course.ground(s - 5, x), b = course.ground(s, x + 5) - course.ground(s, x - 5), steep = Math.hypot(a, b) / 10; if (steep < .74) return null;
   const n = course.near(s, x); if (n && n.edge < 3) return null;
@@ -147,8 +150,8 @@ function drawBoard(course, o) {
 
 /* The props of a made-up mountain: where each stands, from how far it shows, and how to build it. */
 export function peakProps(course) {
-  const draw = { ...ODD, ribs: [drawRibs, 1500], skull: [drawSkull, 1500], spire: [drawSpire, 1900], crystal: [drawCrystal, 620], arch: [drawArch, 1300], gate: [drawGate, 900], board: [drawBoard, 420], stadium: [drawStadium, 1500] };
-  return [...course.sights.map(o => ({ s: o.s, x: o.x, far: draw[o.kind][1], make: () => draw[o.kind][0](course, o), tick(clock, here) { this.g.tick?.(clock); if (o.kind === 'planet') { const y = course.ground(here.s, here.x); this.y = this.y === undefined || Math.abs(y - this.y) > 90 ? y : this.y + (y - this.y) * .02; this.g.position.set(here.x, this.y, here.s); this.g.ball.rotation.y = 1 + clock * .01; } } })), ...course.hits.filter(h => h.giant).map(h => ({ s: h.s, x: h.x, far: 600, make: () => drawKicker(course, h) })),
+  const draw = { ...ODD, ribs: [drawRibs, 1500], skull: [drawSkull, 1500], spire: [drawSpire, 1900], crystal: [drawCrystal, 620], arch: [drawArch, 1300], gate: [drawGate, 900], board: [drawBoard, 420], stadium: [drawStadium, 1500], ...course.decor.look === 'toys' ? TOYS : course.decor.look === 'mall' ? mallKinds() : {} };
+  return [...course.sights.map(o => ({ s: o.s, x: o.x, far: draw[o.kind][1], make: () => draw[o.kind][0](course, o), tick(clock, here) { this.g.tick?.(clock, here); if (o.kind === 'planet') { const y = course.ground(here.s, here.x); this.y = this.y === undefined || Math.abs(y - this.y) > 90 ? y : this.y + (y - this.y) * .02; this.g.position.set(here.x, this.y, here.s); this.g.ball.rotation.y = 1 + clock * .01; } } })), ...course.hits.filter(h => h.giant).map(h => ({ s: h.s, x: h.x, far: 600, make: () => drawKicker(course, h) })),
     ...course.rings.map(o => ({ s: o.s, x: o.x, far: 650, make: () => drawRing(o, course.decor.look), tick(clock) { this.g.scale.setScalar(1 + .025 * Math.sin(clock * 3 + o.s)); } })),
     ...(course.pads || []).flatMap(o => drawPad(course, o)), ...(course.panes || []).map(o => drawPane(course, o))];
 }

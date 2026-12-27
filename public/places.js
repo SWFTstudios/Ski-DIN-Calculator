@@ -8,6 +8,8 @@ import {saved} from './mylibrary.js';
 export const SHELVES={worlds:'Made-up worlds',city:'City streets',contests:'Contests',resorts:'Real mountains',parks:'Parks and single runs',library:'Your library',yours:'Built by riders'};
 /* Words for a card, by the id of its mountain or run: {shelf, name, place, say}. */
 export const NOTES={
+  mall:{place:'Made up: seven floors, all downhill',say:'Closing time. Find the back rooms.'},
+  toys:{place:'Made up: you are toy size',say:'Top shelf to shop window. Mind the train.'},
   leviathan:{place:'Made up: a giant’s bones',say:'Three peaks. Race it top to bottom.'},
   cinder:{place:'Made up: a volcano',say:'The vents blow you into the sky.'},
   tilt:{place:'Made up: a pinball table',say:'You are the ball.'},
