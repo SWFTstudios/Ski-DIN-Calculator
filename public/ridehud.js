@@ -51,9 +51,9 @@ function makeRideHud(o){
     const fast=p.v>19.4;if(read.fast!==fast){read.fast=fast;$('v-ride').classList.toggle('fast',fast);}
   }
   function pop(p,end){
-    const {fill,now}=popLoad(p,end), closing=p.surface==='snow'&&!p.rail&&p.lipIn!=null&&p.lipIn<1.1&&!p.done, on=fill>.04||closing;
+    const {fill,now}=popLoad(p,end), closing=p.surface==='snow'&&!p.rail&&p.lipIn!=null&&p.lipIn<1.8&&!p.done, on=fill>.04||closing;
     gauge.classList.toggle('on',on);if(!on)return;gauge.classList.toggle('lip',closing);gauge.classList.toggle('go',!!now);gauge.classList.toggle('full',fill>.95);
-    gauge.style.setProperty('--fill',fill.toFixed(2));if(closing)gauge.style.setProperty('--lip',Math.min(1,p.lipIn/1.1).toFixed(2));
+    gauge.style.setProperty('--fill',fill.toFixed(2));if(closing)gauge.style.setProperty('--lip',Math.min(1,p.lipIn/1.8).toFixed(2));
   }
   // The camera list stands beside the pause button, whose width follows the name of its key.
   new ResizeObserver(()=>{const w=$('rideHelp').offsetWidth;if(w)$('v-ride').style.setProperty('--pauseWide',w+'px');}).observe($('rideHelp'));

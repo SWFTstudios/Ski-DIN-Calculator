@@ -47,7 +47,7 @@ for(const sport of ['ski','board'])for(const goofy of sport==='board'?[false,tru
     for(const secs of [.12,.3,.6,1.2])RIDES[name+' spin '+way*secs]=[who,spin(way,secs)];
     RIDES[name+' butter '+way]=[who,butter(way)];
     RIDES[name+' tail butter '+way]=[who,butter(way,-1)];
-    RIDES[name+' rail '+way]=[{...who,course:steel,s:92,v:10},(p,t,c)=>{if(!p.did&&p.nextRail){pop(p,c);p.did=true;}p.move=p.surface==='air'&&p.airTime<.35?way:0;}];
+    RIDES[name+' rail '+way]=[{...who,course:steel,s:92,v:10},(p,t,c)=>{if(!p.did&&p.nextRail){pop(p,c);p.did=true;}p.move=p.surface==='air'&&p.airTime<.35?way:p.rail?Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46)):0;}]; // you have to balance, or you fall off
   }
 }
 const films=Object.fromEntries(Object.entries(RIDES).map(([k,a])=>[k,film(...a)]));
