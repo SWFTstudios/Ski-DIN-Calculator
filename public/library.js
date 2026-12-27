@@ -10,6 +10,7 @@ import {throwFor,pieceAt} from './yard.js';
 import {makeRider} from './rider.js';
 import {fetchCloth} from './tailor.js';
 import {drawRail,drawLegs} from './jibs.js';
+import {drawWalls} from './rocks.js';
 const $=id=>document.getElementById(id), V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), pi=Math.PI, deg=180/pi;
 const INK='#131b1f', LEFT='#ceff29', RIGHT='#ff8a3d', MIDDLE='#f3f2ec', calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LOOKS={
@@ -47,10 +48,11 @@ function buildSet(show){
   for(let v=s0;v<=s1;v+=.3)rows.push(v);
   for(const f of c.features)if(f.lip&&f.s+f.lip>s0&&f.s+f.lip<s1)rows.push(f.s+f.lip-.004,f.s+f.lip+.02);
   rows.sort((a,b)=>a-b);const across=Math.ceil((x1-x0)/.4);
-  const sheet=up=>{const p=[],q=[];rows.forEach((v,j)=>{for(let i=0;i<=across;i++){const X=x0+(x1-x0)*i/across;p.push(c.centre(v)+X,c.height(v,X)+up,v);if(i&&j){const k=j*(across+1)+i;q.push(k-1,k,k-across-2,k,k-across-1,k-across-2);}}});
+  const sheet=up=>{const p=[],q=[];rows.forEach((v,j)=>{for(let i=0;i<=across;i++){const X=x0+(x1-x0)*i/across;p.push(c.centre(v)+X,c.height(v,X)+(up?up(v,X):0),v);if(i&&j){const k=j*(across+1)+i;q.push(k-1,k,k-across-2,k,k-across-1,k-across-2);}}});
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(q);g.computeVertexNormals();if(g.attributes.normal.getY(0)<0){for(let i=0;i<q.length;i+=3)[q[i],q[i+1]]=[q[i+1],q[i]];g.setIndex(q);g.computeVertexNormals();}return g;};
-  const snow=new THREE.Mesh(sheet(0),snowMat);snow.receiveShadow=true;set.add(snow);
-  const deep=COVER*depthOf(c.snow(s[0],x[0]));if(deep>.02)set.add(new THREE.Mesh(sheet(deep),coverMat));
+  const snow=new THREE.Mesh(sheet(),snowMat);snow.receiveShadow=true;set.add(snow);
+  const deep=(v,X)=>COVER*depthOf(c.snow(v,X));if(s.some((v,i)=>deep(v,x[i]??x[0])>.02))set.add(new THREE.Mesh(sheet((v,X)=>deep(v,X)-.01),coverMat));
+  if(c.walls)drawWalls(c,set,()=>[.34,.38,.44]); // dimmed, so the name on top of it can be read
   const legs=[];for(const f of c.rails)drawRail(f,(d,X,y)=>V(c.centre(f.s+d)+f.x+X,y,f.s+d),d=>c.railY(f,f.s+d),(d,X)=>c.height(f.s+d,f.x+X),(...a)=>legs.push(a),set);
   drawLegs(legs,set);set.traverse(o=>{if(o.isMesh&&o!==snow)o.castShadow=o.receiveShadow=true;});return set;
 }
