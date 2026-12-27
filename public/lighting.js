@@ -6,6 +6,7 @@
    docs/lighting.md. */
 import * as T from './vendor/three-0.170.0.module.min.js';
 import { villageOf } from './village.js';
+import { roomAt } from './inside.js';
 export const N = 320, CELL = 3, TILE = 16, SPAN = N * CELL, SIDE = TILE * CELL; // cells to a side, metres to a cell, cells to a tile, metres to a side, metres to a tile
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = t => { t = clamp(t); return t * t * (3 - 2 * t); }, half = T.DataUtils.toHalfFloat, wrap = (i, n) => ((i % n) + n) % n;
 
@@ -93,7 +94,7 @@ export function makePlace() {
       o = { ground: place.ground, walls: place.walls, dark, lamps, sun, blocks: place.near(c[0], c[1], SIDE * .75 + 40).filter(b => Math.abs(b.s - c[0]) < SIDE / 2 + b.r + b.tall * 2.2 && Math.abs(b.x - c[1]) < SIDE / 2 + b.r + b.tall * 2.2) };
     const A = maps.lamp.image.data, B = maps.lie.image.data, C = maps.floor.image.data, a = wrap(i * TILE, N), b = wrap(j * TILE, N);
     for (let v = 0; v < TILE; v++) for (let u = 0; u < TILE; u++) {
-      const s = s0 + (v + .5) * CELL, x = x0 + (u + .5) * CELL, q = lightAt(o, s, x), k = ((b + v) * N + a + u) * 4, f = place.floor(s, x);
+      const s = s0 + (v + .5) * CELL, x = x0 + (u + .5) * CELL, q = lightAt(place.indoors?.(s, x) ? { ...o, blocks: [] } : o, s, x), k = ((b + v) * N + a + u) * 4, f = place.floor(s, x);
       A[k] = half(q.lamp[0]); A[k + 1] = half(q.lamp[1]); A[k + 2] = half(q.lamp[2]); A[k + 3] = half(q.open);
       B[k] = half(q.ground - place.slope * s); B[k + 1] = half(q.shadow); B[k + 2] = half(q.top); B[k + 3] = half(q.up);
       for (let n = 0; n < 3; n++) C[k + n] = 255 * Math.sqrt(clamp(f ? f[n] * f.k + .9 * (1 - f.k) : .9)); C[k + 3] = 255 * q.level;
@@ -149,6 +150,8 @@ export function litBy(course, mountain) {
   const blocks = (course.blocks || []).map(([s, x, r, tall]) => ({ s, x, r, tall })).concat(real ? woods(course, mountain.group) : []), file = new Map(), G = 60, key = (a, b) => a * 4096 + b + 2048, end = Math.min(course.length, 1e5);
   for (const b of blocks) { const k = key(Math.floor(b.s / G), Math.floor(b.x / G)); if (!file.has(k)) file.set(k, []); file.get(k).push(b); }
   return { dark: course.dark || [], ...o, slope: (course.height(end - 60, 0) - course.height(60, 0)) / (end - 120), ground: course.open ? course.ground : (s, x) => mountain.ground(s, x - course.centre(s)), floor: mountain.floor || (() => null),
+    // In a room you can walk into, the building round you is no shade: its own lamps are on.
+    indoors: real ? (s, x) => !!roomAt(course, s, x - (course.open ? 0 : course.centre(s))) : null,
     near(s, x, far) { const out = real && course.open ? course.around(s, x, far).filter(t => t.a !== undefined).map(TREE) : []; for (let a = Math.floor((s - far) / G); a <= (s + far) / G; a++) for (let b = Math.floor((x - far) / G); b <= (x + far) / G; b++) { const l = file.get(key(a, b)); if (l) out.push(...l); } return out; } };
 }
 
