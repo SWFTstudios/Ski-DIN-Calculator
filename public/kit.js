@@ -5,6 +5,7 @@ import { print } from './scanned.js';
 import { of, guess, stuffId, LAY, patches, shine } from './stuff.js';
 import { faceReady, makeFace, makeEyes } from './face.js';
 import { patch, inked } from './decals.js';
+import { PAINTED, deckArt, deckShader } from './artwork.js';
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 
 // The starting outfit, for anything a rider doesn't choose.
@@ -255,6 +256,7 @@ export function graphic(look, len, flip, board) {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 }); m.defines = { ...m.defines, USE_UV: '', WIDE: board ? '1.3' : '.55' };
   const u = { deckA: { value: new THREE.Color(look.deck) }, deckB: { value: new THREE.Color(look.ink) }, art: { value: ARTS[look.art] || 0 }, span: { value: len }, flipped: { value: flip ? -1 : 1 } };
   const shot = print(look.scan?.[board ? 'board' : 'ski']); if (shot) { m.defines.SHOT = 1; u.shotA = { value: shot }; } // a photo of the real one
+  const art = Object.hasOwn(PAINTED, look.art); if (art) { m.defines.PAINTED = 1; Object.assign(u, deckArt(look, flip, board)); } // a painted picture: artwork.js
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.uniforms.patches = { value: patches() }; shine(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFace;varying vec3 vAt,vOut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace=normal.y;vAt=position;vOut=normal;');
     // A clear top sheet with fine scratches along the ski, a waxed base with its ground-in structure, and steel edges.
@@ -263,6 +265,9 @@ export function graphic(look, len, flip, board) {
 #define ART(n) (abs(art-n)<.5)
 #ifdef SHOT
 uniform sampler2D shotA;
+#endif
+#ifdef PAINTED
+${deckShader}
 #endif
 float hump(vec2 p){return sin(p.x*3.1+sin(p.y*2.3)*1.4)+sin(p.y*3.7+sin(p.x*1.9)*1.7)+sin((p.x+p.y)*2.1);}
 vec3 picture(vec2 q,float x,float t,vec3 a,vec3 b,vec3 ink){ // q is centimetres/10 along the ski, so shapes keep their size
@@ -286,10 +291,13 @@ else if(vFace>.35){
 }else if(vFace<-.35){
   float cell=floor(t*5.+x*.35);c=mod(cell,3.)<.5?deckB:mod(cell,3.)<1.5?deckA:ink;c=mix(c,vec3(.55,.57,.6),smoothstep(.93-wx,.93+wx,abs(x)));
 }else c=vec3(.5,.52,.54);
+#ifdef PAINTED
+if(abs(vFace)>.35)c=mix(painted(vec2(vUv.x,t),vFace>0.,deckA,c),vFace>0.?ink:vec3(.55,.57,.6),smoothstep(.95-wx,.95+wx,abs(x)));
+#endif
 #ifdef SHOT
 if(vFace>.35)c=texture2D(shotA,vec2(.5-vUv.x*.5,.5+t*.5)).rgb; // tip at the top, never mirrored, so names stay readable
 #endif
 vec2 ux_,uy_;vec4 laid=lay(6.,.09,vAt.zxy,vOut.zxy,ux_,uy_);c*=.94+.08*laid.a;
 diffuseColor.rgb*=c;`); };
-  m.customProgramCacheKey = () => 'graphic' + !!board + !!shot; return m;
+  m.customProgramCacheKey = () => 'graphic' + !!board + !!shot + art; return m;
 }
