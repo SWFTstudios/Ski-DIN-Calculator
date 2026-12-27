@@ -838,7 +838,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if (!o) { if (!rest) return; cancelAnimationFrame(resting); resting = 0; view = rest.was; rest = null; cam.clearViewOffset(); gaze.a = gaze.e = 0; lens(); snap = true; if (!running && me && mode === 'ride') once(); return; }
       if (mode !== 'ride' || reel || split.on || !me) return;
       if (!rest) { rest = makeRest(); rest.was = view; view = 'mid'; lens(); rest.begin(cam, me.root.position, P, course); }
-      rest.x = o.x || 0; rest.y = o.y || 0; if (alive()) linger(); else once();
+      rest.x = o.x || 0; rest.y = o.y || 0; rest.aim(o.look); if (alive()) linger(); else once();
     },
     orbit(dx, dy, zoom = 0) { if (!rest) return; if (zoom) rest.zoom(zoom); else rest.turn(dx, dy); if (alive()) linger(); else once(); },
     // The picture on the stage right now, as a file.

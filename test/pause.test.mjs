@@ -23,3 +23,16 @@ test('Every page of the pause menu has a place',()=>{
   const menu=s.slice(s.indexOf('const MENU={'),s.indexOf('function dropIn(')), pages=[...menu.matchAll(/^  (\w+):(?:\{|ONLINE)/gm)].map(m=>m[1]);assert.ok(pages.length>15);
   for(const k of pages)assert.ok(doors.includes(`'${k}'`),k+' is in no section');
 });
+test('Every section of the menu has a picture that the server has',async()=>{
+  const {createRequire}=await import('node:module'), DECK=createRequire(import.meta.url)('../public/pausedeck.js'), served=fs.readFileSync(new URL('../src/reliefs.js',import.meta.url),'utf8'), s=fs.readFileSync(new URL('../public/hub.js',import.meta.url),'utf8');
+  const doors=[...s.slice(s.indexOf('const DOORS={'),s.indexOf('const doorOf=')).matchAll(/^  (\w+):\[/gm)].map(m=>m[1]);assert.ok(doors.length>=10);
+  for(const d of doors){assert.ok(DECK.PICS[d],d+' has no picture');assert.ok(served.includes(`'/${DECK.PIC(DECK.picOf(d))}'`),d);assert.ok(DECK.card(d,0,{title:'<b>',line:''},x=>x.replace('<','&lt;')).includes('&lt;b>'));}
+  const {EVENTS}=await import('../public/contest.js'), {mountainOf}=await import('../public/course.js');
+  for(const e of EVENTS)assert.ok(served.includes(`'/${DECK.placeOf(e.run,mountainOf(e.run))}'`),e.id);
+});
+test('A section can send the camera round without a jump, but never once you have turned it yourself',()=>{
+  const {cam,rest,step}=start(), to=new T.Vector3();for(let i=0;i<120;i++)step(.033);
+  rest.aim({r:3,e:.1,front:0});const last=cam.position.clone();for(let i=0;i<300;i++){step(.033);assert.ok(cam.position.distanceTo(last)<.45);last.copy(cam.position);}
+  assert.ok(Math.abs(cam.position.distanceTo(root)-3)<1,'it came closer');
+  rest.turn(200,0);step(.03);to.copy(cam.position);rest.aim({r:10,front:2});for(let i=0;i<60;i++)step(.033);assert.ok(cam.position.distanceTo(to)<1e-6);
+});
