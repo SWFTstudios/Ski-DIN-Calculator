@@ -482,11 +482,11 @@ export function makeRider(o) {
   // On the shoulder, long side forward and the speakers out, or on the back with the speakers behind.
   function perchAt(at, s) {
     if (boom.way === 'back') { perchC.copy(at(0, L.sho - .13 * H, -.115 * H - BOX.x)); perchQ.setFromAxisAngle(UP, Math.PI / 2).premultiply(torso.quaternion); }
-    else { perchC.copy(at(s * (R.sh * 1.12 + .034 * H), L.sho + .052 * H + BOX.y, .035 * H)); perchQ.setFromEuler(carryE.set(s > 0 ? -.1 : .1, s > 0 ? 0 : Math.PI, 0)).premultiply(rollQ.identity().slerp(torso.quaternion, .45)); }
+    else { perchC.copy(at(s * (R.sh * 1.12 + .034 * H), L.sho + .052 * H + BOX.y, .012 * H)); perchQ.setFromEuler(carryE.set(s > 0 ? -.1 : .1, s > 0 ? 0 : Math.PI, 0)).premultiply(rollQ.identity().slerp(torso.quaternion, .45)); }
     perchC.add(swingD.copy(boom.perch.off)); perchQ.premultiply(boom.perch.q);
   }
   // The hand holds it by its front corner, so the elbow stays down and the arm never crosses the face.
-  const perchHand = out => { const front = boom.by > 0 ? 1 : -1; return out.set(BOX.x + .012, -.045, front * (BOX.z + .004)).applyQuaternion(perchQ).add(perchC).add(swingD.set(0, -.05 * H, -.012 * H)); }; // that is the fist, and the wrist is a little below it
+  const perchHand = out => { const front = boom.by > 0 ? 1 : -1; return out.set(BOX.x + .012, -.045, front * (BOX.z + .004)).applyQuaternion(perchQ).add(perchC).add(swingD.set(0, -.022 * H, 0)); }; // that is the fist, and the wrist is a little below it
   function layBoom(at, q_) { const g = boom.group; if (boom.fade < 1) { const k = ease(boom.fade); g.position.copy(boom.from).lerp(at, k); g.quaternion.copy(boom.fromQ).slerp(q_, k); } else { g.position.copy(at); g.quaternion.copy(q_); } }
   const barFor = () => { barDir.set(isBoard && !p_.foot ? 1 : .0, 0, isBoard && !p_.foot ? .25 : 1); return barDir; }, faceFor = () => faceDir.set(isBoard && !p_.foot ? 0 : boom.by, 0, isBoard && !p_.foot ? 1 : 0);
   // The forearm rolls and the wrist gives until the thing in the fist lies along `dir`.
