@@ -35,7 +35,7 @@ import {DEEP,makeClouds,makeTrench} from './powder.js';
 import {makePrints} from './prints.js';
 import { breeze } from './flow.js';
 import {makeRoam} from './roamview.js';
-import {makeArrivals,ARRIVALS} from './arrival.js';
+import {makeArrivals,ARRIVALS} from './arrival.js';import {makeLiftEar} from './liftsound.js';
 import {nearest,villageOf} from './village.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeRider, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo, pace as speedOf, PIPE, pipeAt } from './rider.js';
@@ -554,7 +554,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     mode: () => mode === 'ride' && !reel && !split.on ? 'ride' : '', steady: () => calm ?? reduced.matches,
     changed() { lens(); snap = true; follower.reset(); onArrive({ on: arrivals.films(), aboard: arrivals.holds(), lift: !!course.open }); } });
   // What there is to hear from here: the snow, the lift on one side, the snow guns on the other, and whoever rides past.
-  let slowed=1, partyOn=true;const hearSide=new THREE.Vector3();
+  let slowed=1, partyOn=true;const hearSide=new THREE.Vector3(), liftEar=makeLiftEar();
   function listen(f,span,dt,p=P,turned=false,inside=view==='eye'||view==='action'&&fromInside(action)){
     if(!hear)return;
     if(f){if(!f.cut)slowed=Math.min(1,dt/span);}else slowed=rate;
@@ -563,7 +563,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // The stage and the fires of the nearest village, on the side you really have them.
     const town=nearest(villageOf(course),p.s,p.x), way=p.turn+(course.open?p.base||0:0), from=(o,reach)=>{const a=o.s-p.s,b=o.x-p.x,d=Math.hypot(a,b),r=b*Math.cos(way)-a*Math.sin(way);return {near:Math.max(0,1-d/reach)**2,pan:-r/(d+3)};}, sounds=(kind,reach)=>town?.far<300?loudest(town.base.pieces.filter(o=>o.kind===kind).map(o=>from(o,reach))):null;
     hear(p,{rate:slowed,party:partyOn?sounds('stage',150):null,fire:sounds('fire',13),cut:!!f?.cut||turned,indoor,inside,storm:indoor||!now_?0:now_.wind-1,down:p.s/course.finish,off:Math.abs(p.x)-half,soft:course.snow(p.s,p.x),
-      heli:arrivals.on?arrivals.loud(cam.position,hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,lift:indoor||course.city||p.s>course.finish+14?null:pass(6+Math.round((p.s-6)/56)*56,-half-9.5,48),
+      heli:arrivals.on?arrivals.loud(cam.position,hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,lifts:course.open&&course.view?.lines?liftEar.step(course.view.lines,course.view.phase,cam.position.toArray(),hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,seat:arrivals.seat(),lift:indoor||course.open||course.city||p.s>course.finish+14?null:pass(6+Math.round((p.s-6)/56)*56,-half-9.5,48),
       gun:loudest(course.decor.guns.map(s=>pass(s,course.half(s)+3.2,34))),
       other:loudest([...bots,...friends.values()].filter(b=>b.r?.root.visible&&b.p.surface==='snow'&&b.p.v>1).map(b=>{const o=pass(b.p.s,b.p.x,22);o.near*=Math.min(1,b.p.v/12)*(.5+Math.abs(b.p.edge)+b.p.brake);return o;}))});
   }
