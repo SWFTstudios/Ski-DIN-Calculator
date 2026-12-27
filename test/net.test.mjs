@@ -16,7 +16,7 @@ function ride(board,seconds,each){
 const spots=r=>{r.root.updateMatrixWorld(true);const out=[];r.root.traverse(o=>out.push(...o.matrixWorld.elements));return out;};
 for(const board of [false,true])test(`a friend's ${board?'snowboarder':'skier'} strikes the same pose on your screen as on theirs`,()=>{
   const o={sport:board?'board':'ski',poles:!board}, mine=makeRider(o), theirs=makeRider(o), q=spawn(course,0,0), box=makeInbox();q.board=board;
-  let worst=0,air=0,rail=0,held=0;
+  let worst=0,air=0,rail=0,held=0;if(board)dice=4*7919; // these dice take a board off a rail and into a landing that turns the ankles
   ride(board,45,(p,t)=>{
     // Sent numbers are rounded to 32 bits, and reaching for a grab can settle differently on the last digit. Round both sides.
     const same={...p,holds:{...p.holds}};for(const o of [same,same.holds])for(const k in o)if(typeof o[k]==='number')o[k]=Math.fround(o[k]);
