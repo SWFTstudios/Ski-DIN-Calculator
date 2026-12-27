@@ -7,7 +7,7 @@ html.lib{color-scheme:dark;scroll-padding-top:128px}
 .pick_{position:sticky;top:0;z-index:5;margin:0 -16px;padding:10px 16px 8px;background:var(--bg);display:grid;gap:8px;border-bottom:1px solid var(--line)}
 .pick_ button,.pick_ a{font:italic 800 19px/1 var(--race);text-transform:uppercase;min-height:44px;padding:0 14px;color:var(--ink);background:none;border:0;border-radius:4px;display:inline-flex;align-items:center;white-space:nowrap;text-decoration:none;cursor:pointer}
 .sports{display:flex;gap:4px}.sports button{background:var(--card)}.sports [aria-pressed=true]{background:var(--key);color:var(--onkey)}
-.groups{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}.groups a{font-size:17px;padding:0 10px;color:var(--soft)}.groups a[aria-current=true]{color:var(--ink);box-shadow:inset 0 -3px var(--key);border-radius:0}
+.groups{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}.groups a{flex:none;white-space:nowrap;font-size:17px;padding:0 10px;color:var(--soft)}.groups a[aria-current=true]{color:var(--ink);box-shadow:inset 0 -3px var(--key);border-radius:0}
 #shelves section{padding-top:26px}
 #shelves h2{margin:0 0 12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:16px 10px;padding:0;margin:0;list-style:none}

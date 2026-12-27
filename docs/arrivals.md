@@ -25,6 +25,17 @@ You do not just appear on a mountain. On the real ones you ride up on the lift t
 - Any press ends it. The second time up the same lift in a visit only the gliding off plays.
 - Tower height, spacing and speeds are set by eye. The lines, names and gondolas are the real ones from the resort data.
 
+## What a lift sounds like
+
+`public/liftsound.js` works out what you hear, and `public/sound.js` makes the noise. Nothing is recorded.
+
+- The cable hums at the rate its strands pass a wheel: 5 metres a second over 47 mm is about 106 a second. Slower lifts hum lower.
+- At a tower the wheels rumble, and each chair that passes knocks once per wheel. The knocks follow the chairs you see, on both sides of the line.
+- The stations have a motor. On the chair there is wind, inside a cabin nearly none.
+- The bar hits its stop when it goes up, a cabin's doors slide open, and the snow is heard once you glide off.
+- You hear the same lifts when you ski past them in free roam. Single trails keep their old, simpler lift sound.
+- The strand spacing is worked out from a 40 mm rope. Loudness, eight wheels a tower and the sound of each knock are chosen by calculation, not matched to recordings.
+
 ## The rules for the helicopter
 
 - Three shots: beside the helicopter (3.4 s), over your shoulder at the door (2.7 s), and from the snow as you hop (1.1 s).
