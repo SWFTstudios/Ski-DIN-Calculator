@@ -143,6 +143,7 @@ export function aimCell(cam,eye,r,p,course,c,mem,eyes,look,dt,{cut=false,much=1}
   mem.t+=dt;if(mem.hit)mem.hit.s+=dt;if(mem.air&&!air)mem.hit={s:.001,k:clamp(p.impact,.15,1)};mem.air=air;
   cam.position.copy(eye);
   if(selfie){
+    r.inside(false); // a handheld shot, seen through your own eyes, puts the head away. Here it is the picture.
     r.head.getWorldPosition(aimAt);r.spin.getWorldPosition(lift);aimAt.lerp(lift,.12);
     up.set(0,1,0).transformDirection(r.spin.matrixWorld);up.lerp(Y,.45*Math.max(0,up.y)).normalize();
     facing(raw,a.subVectors(aimAt,eye).normalize(),up);raw.multiply(q.setFromAxisAngle(Y,look.a)).multiply(q2.setFromAxisAngle(X,look.e));
@@ -234,8 +235,9 @@ export function makeActionLens(gl){
         // Cheap glass splits colours a little toward the corners.
         if(rim>0.){vec2 o=(v-.5)*r2*rim;c.r+=texture2D(image,v+o).r-mid.r;c.b+=texture2D(image,v-o).b-mid.b;}
         if(sharp>0.&&length(streak)<.004){vec3 n=(texture2D(image,v+vec2(px.x,0.)).rgb+texture2D(image,v-vec2(px.x,0.)).rgb+texture2D(image,v+vec2(0.,px.y)).rgb+texture2D(image,v-vec2(0.,px.y)).rgb)*.25;c+=clamp((mid.rgb-n)*sharp,-.09,.09);}
-        // Squeezed small, a video keeps its light and loses its colour: that comes in blocks of eight.
-        if(cheap>0.){vec3 w=vec3(.299,.587,.114),b=texture2D(image,(floor(v/px/8.)+.5)*8.*px).rgb;c=mix(c,b*min(3.,dot(c,w)/max(dot(b,w),.002)),cheap*.75);c=mix(c,b,cheap*.09);}
+        // Squeezed small, a video keeps its light and loses its colour: that comes in blocks of eight. The block lends only its colour, never its
+        // light, or dark cloth against snow gets grey squares along its edge.
+        if(cheap>0.){vec3 w=vec3(.299,.587,.114),b=texture2D(image,(floor(v/px/8.)+.5)*8.*px).rgb;float y=dot(c,w),d=dot(b,w);c=mix(c,max(vec3(0.),y+(b-d)*min(1.,y/max(d,.002))),cheap*.75);}
         c=max(c,0.)*gain*(1.-.2*r2*r2);
         c=view(c/(1.+max(vec3(0.),c-.92)*.5));
         float y=dot(c,vec3(.299,.587,.114));
