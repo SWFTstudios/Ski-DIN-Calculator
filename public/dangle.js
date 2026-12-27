@@ -4,9 +4,9 @@
 
    A piece: { parts, nodes, links, bind, feel }.
      nodes  { at: [x,y,z] on the resting body, on: which bones carry it, hold: 0 free .. 1 fixed, spring, most }
-     links  [a, b] pairs that keep their distance. Left out: each node hangs from the one before.
+     links  [a, b, slack] pairs that keep their distance: with slack over 1 a rope that only pulls, under 1 a strut that only pushes. Left out: each node hangs from the one before.
      bind   point => [[node, share], ...], how the shape follows the weights
-     feel   air: how much wind it catches, flap: how rough, calm: how fast it settles, lee: what is left of the wind behind the body */
+     feel   air: how much wind it catches, flap: how rough, calm: how fast it settles, lee: what is left of the wind behind the body, meets: how far to stay off each limb, by bone */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 const G = 9.81, STEP = 1 / 120, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const FEEL = { air: .4, flap: .3, calm: .6, lee: .75, thick: 0 };
@@ -15,7 +15,7 @@ export function dangle(pieces, limbs, H) {
   const N = pieces.reduce((n, p) => n + p.nodes.length, 0), node = [], links = [], from = [];
   for (const p of pieces) { const f = { ...FEEL, ...p.feel }, k = node.length; from.push(k);
     p.nodes.forEach((n, i) => node.push({ spring: 0, hold: 0, most: 0, ...n, feel: f, i, up: n.up === undefined ? (i ? k + i - 1 : -1) : n.up < 0 ? -1 : k + n.up, turn: n.turn || 0 }));
-    for (const [a, b, slack = 1] of p.links || p.nodes.slice(1).map((n, i) => [n.up ?? i, i + 1])) if (a >= 0) links.push([k + a, k + b, Math.hypot(...[0, 1, 2].map(j => p.nodes[a].at[j] - p.nodes[b].at[j])) * slack, slack > 1]); }
+    for (const [a, b, slack = 1] of p.links || p.nodes.slice(1).map((n, i) => [n.up ?? i, i + 1])) if (a >= 0) links.push([k + a, k + b, Math.hypot(...[0, 1, 2].map(j => p.nodes[a].at[j] - p.nodes[b].at[j])) * slack, slack > 1 ? 1 : slack < 1 ? -1 : 0]); }
   const P = new Float64Array(N * 3), V = new Float64Array(N * 3), T = new Float64Array(N * 3), T0 = new Float64Array(N * 3), was = new Float64Array(N * 3), off = new Float64Array(N * 3), M = node.map(() => new THREE.Matrix4()), free = node.map(n => n.hold < 1 ? 1 : 0);
   const kids = node.map((n, i) => node.findIndex((m, j) => j > i && m.up === i)); // the next one down, which says which way this one points
   const caps = limbs.map(l => ({ ...l, r0: (l.ra[0] + l.ra[1]) / 2, r1: (l.rb[0] + l.rb[1]) / 2 })), W = new Float64Array(caps.length * 6);
@@ -23,7 +23,7 @@ export function dangle(pieces, limbs, H) {
     const ax = at[c], ay = at[c + 1], az = at[c + 2], bx = at[c + 3] - ax, by = at[c + 4] - ay, bz = at[c + 5] - az, t = clamp(((x - ax) * bx + (y - ay) * by + (z - az) * bz) / (bx * bx + by * by + bz * bz || 1)); o[0] = x - ax - bx * t; o[1] = y - ay - by * t; o[2] = z - az - bz * t; o[3] = t; return Math.hypot(o[0], o[1], o[2]); };
   // At rest nothing touches: a string that lies on the jacket keeps that far from the body, whatever is worn between them.
   const o4 = [0, 0, 0, 0]; let room = null;
-  function measure(at) { room = node.map((n, i) => caps.map((c, k) => { if (!free[i] || n.feel.ghost || (c.bone > 1 && c.bone < 10 && !(c.bone < 4) && !(c.bone > 5 && c.bone < 8))) return -1; const d = near(at[i * 3], at[i * 3 + 1], at[i * 3 + 2], k * 6, W, o4), r = c.r0 + (c.r1 - c.r0) * o4[3]; return clamp(d - r - .002 * H, 0, n.feel.off ?? .045 * H); })); }
+  function measure(at) { room = node.map((n, i) => caps.map((c, k) => { if (free[i] && n.feel.meets) return n.feel.meets(c.bone); if (!free[i] || n.feel.ghost || (c.bone > 1 && c.bone < 10 && !(c.bone < 4) && !(c.bone > 5 && c.bone < 8))) return -1; const d = near(at[i * 3], at[i * 3 + 1], at[i * 3 + 2], k * 6, W, o4), r = c.r0 + (c.r1 - c.r0) * o4[3]; return clamp(d - r - .002 * H, 0, n.feel.off ?? .045 * H); })); }
   let on = false, clock = 0, touched = 0, blown = 0; const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), rot = new THREE.Matrix4();
   // Where each weight would be if it were sewn on. `carry(on, matrix)` fills in how those bones have moved the resting body.
   function aim(world, carry) { node.forEach((n, i) => { carry(n.on, M[i], n); m4.multiplyMatrices(world, M[i]); v1.set(...n.at).applyMatrix4(m4).toArray(T, i * 3); }); }
@@ -46,7 +46,7 @@ export function dangle(pieces, limbs, H) {
         P[j] += V[j] * h; P[j + 1] += V[j + 1] * h; P[j + 2] += V[j + 2] * h;
         if (m.most) { const x = P[j] - tx, y = P[j + 1] - ty, z = P[j + 2] - tz, l = Math.hypot(x, y, z); if (l > m.most) { const k = m.most / l; P[j] = tx + x * k; P[j + 1] = ty + y * k; P[j + 2] = tz + z * k; } } }
       for (let it = 0; it < 6; it++) {
-        for (const [a_, b_, len, loose] of links) { const j = a_ * 3, k = b_ * 3, x = P[k] - P[j], y = P[k + 1] - P[j + 1], z = P[k + 2] - P[j + 2], l = Math.hypot(x, y, z) || 1e-6, wa = free[a_] * .55, wb = free[b_]; if (!(wa + wb) || (loose && l < len)) continue; const d = (l - len) / l / (wa + wb); P[j] += x * d * wa; P[j + 1] += y * d * wa; P[j + 2] += z * d * wa; P[k] -= x * d * wb; P[k + 1] -= y * d * wb; P[k + 2] -= z * d * wb; }
+        for (const [a_, b_, len, loose] of links) { const j = a_ * 3, k = b_ * 3, x = P[k] - P[j], y = P[k + 1] - P[j + 1], z = P[k + 2] - P[j + 2], l = Math.hypot(x, y, z) || 1e-6, wa = free[a_] * .55, wb = free[b_]; if (!(wa + wb) || (loose && (loose > 0 ? l < len : l > len))) continue; const d = (l - len) / l / (wa + wb); P[j] += x * d * wa; P[j + 1] += y * d * wa; P[j + 2] += z * d * wa; P[k] -= x * d * wb; P[k + 1] -= y * d * wb; P[k + 2] -= z * d * wb; }
         if (it & 1) for (let i = 0, j = 0; i < N; i++, j += 3) { const r = room[i]; if (!free[i]) continue;
           for (let k = 0; k < caps.length; k++) { if (r[k] < 0) continue; const d = near(P[j], P[j + 1], P[j + 2], k * 6, W, o4), R = caps[k].r0 + (caps[k].r1 - caps[k].r0) * o4[3] + r[k]; if (d < R && d > 1e-6) { const e = (R - d) / d; P[j] += o4[0] * e; P[j + 1] += o4[1] * e; P[j + 2] += o4[2] * e; } }
           if (deep && P[j + 1] < deep[i] && deep[i] - P[j + 1] < 1.2) { P[j + 1] = deep[i]; hit = 1; } } }
@@ -69,7 +69,7 @@ export function dangle(pieces, limbs, H) {
   const inv = new THREE.Matrix4();
   function begin(world, carry, body_) { aim(world, carry); body(world, body_); P.set(T); T0.set(T); V.fill(0); if (!room) measure(T); on = true; const n = 24; for (let i = 0; i < n; i++) advance(1 / 30, null, null, true); V.fill(0); }
   return {
-    skeleton, bones, nodes: node, at: P, target: T, get snowy() { return touched; }, get ready() { return on; },
+    skeleton, bones, nodes: node, at: P, target: T, now, get snowy() { return touched; }, get ready() { return on; },
     // The shapes of pieces `lo` up to `hi`, joined and tied to their bones.
     geometry(join, lo = 0, hi = pieces.length) {
       const ids = [], sh = []; let points = 0; const all = { position: [], normal: [], color: [], stuff: [] }, index = [];
