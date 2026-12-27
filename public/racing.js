@@ -66,7 +66,7 @@ export function makeRacing(app){
     const all=[{name:'You',ms:d.ms,you:true},...now.riders.map(r=>({name:r.name,ms:r.name==='Your best'&&d.was?d.was:r.ms})),...[...now.times].map(([n,ms])=>({name:app.group.names().get(n)||'Rider',ms}))].sort((a,b)=>a.ms-b.ms);
     const say=d.was===undefined?'':d.first?d.was?`Your best yet, ${((d.was-d.ms)/1000).toFixed(2)} s faster.`:'Your first time here. Now beat it.':`Your best is ${clockText(now.best)}.`;
     card.innerHTML=`<h3>${esc(now.race.name)}</h3><strong>${clockText(d.ms)}</strong>${d.missed?`<small>With ${d.missed*5} seconds for ${d.missed===1?'a missed gate':d.missed+' missed gates'}</small>`:''}<p role="status">${esc(say)}</p>
-      ${all.length>1?`<ol>${all.map(a=>`<li${a.you?' class="you"':''}><b>${esc(a.name)}</b><i>${clockText(a.ms)}</i></li>`).join('')}</ol>`:''}<div class="row">${app.group.code?'':'<button class="main" data-race="again">Race again</button>'}${now.world&&d.file?app.user()?`<button data-race="send" ${now.said?'disabled':''}>${now.said||'Put it on the board'}</button>`:'<small>Sign in on the Me tab to put your best on the board.</small>':''}<button data-race="stop">Done</button></div>`;
+      ${all.length>1?`<ol>${all.map(a=>`<li${a.you?' class="you"':''}><b translate="no">${esc(a.name)}</b><i>${clockText(a.ms)}</i></li>`).join('')}</ol>`:''}<div class="row">${app.group.code?'':'<button class="main" data-race="again">Race again</button>'}${now.world&&d.file?app.user()?`<button data-race="send" ${now.said?'disabled':''}>${now.said||'Put it on the board'}</button>`:'<small>Sign in on the Me tab to put your best on the board.</small>':''}<button data-race="stop">Done</button></div>`;
     card.hidden=false;
   }
 

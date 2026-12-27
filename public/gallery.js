@@ -34,7 +34,7 @@ export function makeGallery(app){
     busy=false;draw();
   }
   const b=(what,id,text,o='')=>`<button data-gal="${what}" data-id="${esc(id)}" ${o}>${text}</button>`, rides=n=>n===1?'1 ride':n+' rides', here=n=>n?`<em class="galHere">${n} riding now</em>`:'';
-  const shape=(o,sub,buttons)=>`<li class="rlItem">${o.look.pic}<div><b>${esc(o.name)}</b><span>${sub}</span></div>${ask&&ask.id===(o.id||o.run)?asking(o):`<div class="row">${buttons}</div>`}</li>`;
+  const shape=(o,sub,buttons)=>`<li class="rlItem">${o.look.pic}<div><b translate="no">${esc(o.name)}</b><span>${sub}</span></div>${ask&&ask.id===(o.id||o.run)?asking(o):`<div class="row">${buttons}</div>`}</li>`;
   const asking=o=>ask.what==='report'?`<form class="galAsk" data-id="${esc(o.id)}"><fieldset><legend>What’s wrong with it?</legend>${Object.entries(WHY).map(([k,v])=>`<label><input type="radio" name="why" value="${k}" required>${v}</label>`).join('')}</fieldset><label>Anything else? (optional)<textarea maxlength="300"></textarea></label><small>They won’t know it was you.</small><div class="row"><button class="main">Send report</button>${b('no',o.id,'Cancel','type="button"')}</div></form>`
     :ask.what==='send'?`<div class="galAsk"><p>We look at each one before anyone else sees it. Players will see its name and that <b>${esc(maker||'a made-up builder name')}</b> built it. They never see your real name or email.</p><div class="row">${b('sendYes',o.id,'Send it in','class="main"')}${b('no',o.id,'Cancel')}</div></div>`
     :`<div class="galAsk"><p>Take it out of the gallery? You keep your own copy. Its best times go too.</p><div class="row">${b('backYes',o.id,'Take it out','class="main"')}${b('no',o.id,'Cancel')}</div></div>`;
@@ -60,7 +60,7 @@ export function makeGallery(app){
   }
   function about(){
     const o=one, own=mineOf(o.run), races=racesOn(o.run), joined=o.id&&app.here()===o.id;
-    return `<div class="galOne"><button data-gal="close" data-id="">‹ Back</button><div class="rlItem">${o.look.pic}<div><b>${esc(o.name)}</b><span>${o.maker?`By ${esc(o.maker)}<br>`:''}${o.look.kind} · ${o.look.facts}${o.rides===undefined?'':' · '+rides(o.rides)}</span></div></div><p class="msg" role="status">${esc(told)}</p>
+    return `<div class="galOne"><button data-gal="close" data-id="">‹ Back</button><div class="rlItem">${o.look.pic}<div><b translate="no">${esc(o.name)}</b><span>${o.maker?`By ${esc(o.maker)}<br>`:''}${o.look.kind} · ${o.look.facts}${o.rides===undefined?'':' · '+rides(o.rides)}</span></div></div><p class="msg" role="status">${esc(told)}</p>
       ${ask?asking({...o,id:o.id}):`<div class="row">${b('ride',o.run,'Ride by yourself','class="main"')}${own?'':saved(o.run)?b('forget',o.run,'In your library','aria-pressed="true"'):b('add',o.run,'Add to library')}</div>
       ${!meets?'<small>To ride here with friends, start a group on the Friends page. Then ride here and tap “Line up and drop in together”.</small>':o.live?`<section class="galMeet"><div><b>${o.here?`${o.here} ${o.here===1?'rider is':'riders are'} here now`:'Nobody is here right now'}</b><small>Ride, take the lift and race together, up to eight at a time. Everyone has a made-up name and nobody can type.</small></div>${b('meet',o.run,joined?'You’re riding here':o.here?'Join them':'Go up and wait for others',joined?'disabled':'')}</section>`:''}
       <h4>Races</h4>${o.off?`<p>${esc(o.off)}</p>`:''}<ul class="galRaces">${races.map(r=>race(o,r)).join('')}</ul>
@@ -68,8 +68,8 @@ export function makeGallery(app){
   }
   function race(o,r){
     const best=o.best[r.r], times=(o.times||[]).filter(t=>t.route===r.r), mine=times.find(t=>t.you), up=best?.file&&o.live&&app.user()&&(!mine||best.ms<mine.ms);
-    return `<li><div><b>${esc(r.name)}</b><span>${LEVEL[r.level]} · ${r.long<1000?Math.round(r.long)+' m':(r.long/1000).toFixed(1)+' km'}${best?` · your best ${clockText(best.ms)}`:''}</span></div><div class="row">${b('race',r.r,best?'Race your best':'Race','class="main"')}${times.length&&!(times.length===1&&mine)?b('chase',r.r,'Chase the fastest'):''}${up?b('up',r.r,'Put your best on the board'):''}</div>
-      ${times.length?`<ol>${times.map(t=>`<li${t.you?' class="you"':''}><span>${t.place}</span><b>${esc(t.name)}${t.you?' (you)':''}</b><i>${clockText(t.ms)}</i>${t.you?b('off',t.id,'Take off'):b('after',t.id,'Chase',`aria-label="Chase ${esc(t.name)}"`)}</li>`).join('')}</ol>`:o.live?'<small>No times yet. Yours could be the first.</small>':''}</li>`;
+    return `<li><div><b translate="no">${esc(r.name)}</b><span>${LEVEL[r.level]} · ${r.long<1000?Math.round(r.long)+' m':(r.long/1000).toFixed(1)+' km'}${best?` · your best ${clockText(best.ms)}`:''}</span></div><div class="row">${b('race',r.r,best?'Race your best':'Race','class="main"')}${times.length&&!(times.length===1&&mine)?b('chase',r.r,'Chase the fastest'):''}${up?b('up',r.r,'Put your best on the board'):''}</div>
+      ${times.length?`<ol>${times.map(t=>`<li${t.you?' class="you"':''}><span>${t.place}</span><b translate="no">${esc(t.name)}${t.you?' (you)':''}</b><i>${clockText(t.ms)}</i>${t.you?b('off',t.id,'Take off'):b('after',t.id,'Chase',`aria-label="Chase ${esc(t.name)}"`)}</li>`).join('')}</ol>`:o.live?'<small>No times yet. Yours could be the first.</small>':''}</li>`;
   }
   // The lines behind times on the board. One that isn't really this route in that time is left out.
   async function lines(times){
