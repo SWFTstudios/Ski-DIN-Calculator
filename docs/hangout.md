@@ -15,7 +15,7 @@ Not there in split screen, lessons, replays and indoors. Names, characters, danc
 
 ## Food, the shop and closer friends
 
-- `public/wallet.js`: game cash, energy and what you own, on the device only (`steez-wallet`). Never real money. The story shares it. Finishing a run pays 5 to 20 dollars and costs 12 energy (`payRun` in hub.js). Energy changes nothing about how you ride: people notice when you are tired, and food fills it up again. Hot chocolate is always free.
+- `public/wallet.js`: game cash, energy and what you own, on the device only (`steez-wallet`). Never real money. The story shares it. Finishing a run pays 5 to 20 dollars and costs 12 energy (`payRun` in hub.js). The first three in a contest against the computer win 10 to 150 dollars instead (`prize` in contest.js). Energy changes nothing about how you ride: people notice when you are tired, and food fills it up again. Hot chocolate is always free.
 - `public/lodge.js`: what Second Chair, Sal's shop in the lodge, sells. You try things on anywhere but buy at a lodge door. Add a piece there, then run `node tools/thumbs.mjs --lodge`. The jacket prints are in body.js and the ski graphics in kit.js.
 - After a chat it is your turn: give them what you hold, or ask them to the fire or to dance (`asksFor`, `askThem`). They keep a place for you and remember it the next time.
 - A sweetheart is one person at a time, from Crew up. Some kindly say no, are asked only once and stay friends. It is a heart next to the name and warm words, nothing more, because children play. Keep it that way.
