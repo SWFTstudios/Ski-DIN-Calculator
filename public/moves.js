@@ -33,7 +33,7 @@ export function fall(p,v,hit=0,side=0,course=null,how=null){
   p.sim=makeDoll(at.map(q=>[q[0]+z,q[1]+p.y,q[2]+p.s]),vel,spin,{board:p.board});
   // Legs that went down on either side of a rail.
   if(pushed.some(Boolean))for(const [i,k] of [[KL,1],[KL+1,-1],[FL,1.4],[FL+1,-1.4]])for(let n=0;n<3;n++)p.sim.v[i][n]+=pushed[n]*k;
-  for(const i of [0,1])if(p.lost>>i&1)unclip(p.sim,i);
+  for(const i of [0,1])if(p.lost>>(p.mono?0:i)&1)unclip(p.sim,i);
   p.sale=false;p.pinL=p.pinR=-9;show(p,course);return true;
 }
 const centre=(p,course)=>(course?.centre?.(p.s)||0)+p.x;
@@ -82,7 +82,7 @@ export function tumbling(p,course,dt){
     const h=[0,1,2].map(k=>(d.x[HL][k]+d.x[HR][k])/2), v=speedOf(d);
     p.s=h[2];p.x=h[0]-course.centre(h[2]);p.v=Math.hypot(v[0],v[2]);p.vy=v[1];p.down=.95;
     const free=letGo(p,d.wrench.map(k=>strain.wrench(k)));
-    for(const i of [0,1])if(free>>i&1){throwSki(p,i,d.x[FL+i],d.v[TL+i]);unclip(d,i);}
+    for(const i of [0,1])if(free>>(p.mono?0:i)&1){throwSki(p,i,d.x[FL+i],d.v[TL+i]);unclip(d,i);}
     if(d.hit>YARD&&!p.sale&&!p.keeps){p.sale=true;const fast=d.fast||v;
       if(!p.board)for(const i of [0,1])if(!(p.lost>>i&1)&&p.din<(p.dinFit||p.din)*1.9){throwSki(p,i,d.x[FL+i],fast);unclip(d,i);}
       p.sold=yardSale(p,d.x[POINTS.indexOf('head')],fast,{poles:!p.board&&p.poles});}

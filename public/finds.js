@@ -13,6 +13,8 @@ export const TRUNKS = { mallroam: 'lostprop', toyroam: 'teddybear', levroam: 'ma
 /* And one golden trunk on every mountain with free roam, further from the trails. What is in it is rarer still: `rare` in lodge.js. */
 export const RARE = { levroam: 'goldglove', moonroam: 'spaceman', mallroam: 'mirrorball', toyroam: 'robot', tiltroam: 'eightbit', cinroam: 'molten', sugroam: 'sugarglass',
   copproam: 'pennies', mammroam: 'horns', brecroam: 'snowman', keysroam: 'jack', pctyroam: 'miner', bigbroam: 'conehead', bttrroam: 'goldwings' };
+/* The mono board: a second golden trunk on one mountain. It isn't something you wear, so it isn't one of the pieces in lodge.js. */
+export const LONE = { root: 'brecroam', id: 'gear:mono', name: 'Mono board' };
 // Two mountains have no free roam, so there it is on one of their trails.
 const FIRST = { trem: 'flannel', ruka: 'northern' };
 /* Two lost mittens make a pair, and this is the order the pairs come in. After the last one the lodge says thanks with a few dollars. */
@@ -65,6 +67,7 @@ export function hiddenOf(course, run) {
         return [s, x]; } return null; };
     if (TRUNKS[root]) add('gear:' + TRUNKS[root], 'gear', TRUNKS[root], at(0, true)); for (let n = 1; n < 7; n++) add('found:' + root + n, 'mitten', '', at(n, false));
     if (RARE[root]) { add('gear:' + RARE[root], 'gear', RARE[root], at(7, true, true)); if (out.at(-1).item === RARE[root]) out.at(-1).rare = true; }
+    if (LONE.root === root) { const n = out.length; add(LONE.id, 'gear', '', at(8, true, true)); if (out.length > n) Object.assign(out.at(-1), { rare: true, name: LONE.name }); }
   } else {
     // One for each trail you ride down, just past the edge of the piste. It belongs to the trail, so you find it once whichever way you came.
     const legs = course.legs?.length ? course.legs : [{ id: root, at: 0, s: 0 }], finish = course.finish;
@@ -85,6 +88,7 @@ export function take(o) {
     if (pair) { own('gear:' + pair); out = { ...out, item: pair, note: 'You found both. They are yours' }; }
     else if (n > PAIRS.length * 2) { earn(THANKS, 'Lost and found'); out = { ...out, title: 'Lost mitten', note: `Back to its owner. $${THANKS} thanks` }; }
     else out = { ...out, title: 'Lost mitten', note: 'Find one more for a pair' }; }
+  else if (o.id === LONE.id) out.note = 'Very rare, and yours. It’s under Gear, My skis';
   else if (o.item) out.note = o.rare ? 'A golden trunk. Very rare, and yours' : 'Hidden gear. It is yours';
   ears.forEach(f => f({ id: o.id, kind: o.kind, name: out.title, item: out.item })); return out;
 }
