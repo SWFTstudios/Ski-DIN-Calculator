@@ -7,7 +7,7 @@ import { sculpt, clothe, clothOf, BONES, SPINE, MARKS } from './body.js';
 import { ready, cutCloth, topOf, onRack, pictureOf, LOWS, VESTS, beneath, opens, piece as shapeOf } from './tailor.js';
 import { cutOpen, netOf, sheetOf, shadeOf } from './openfront.js';
 import { printOf } from './kioskprint.js';
-import { hat, soft, extras } from './wear.js';
+import { hat, soft, extras, COVERS } from './wear.js';
 import { read, trunk, HL, HR, SL, SR, HD, EL, ER, WL, KL, KR, FL, FR, TL } from './ragdoll.js';
 import { mitt, cuff, HOLD, EDGE } from './gloves.js';
 import { gear } from './stuff.js';
@@ -1151,7 +1151,7 @@ export function makeRider(o) {
     poles.forEach((m, i) => { m.layers.mask = lost >> 2 + i & 1 ? 0 : 1; }); gog.layers.mask = lens.layers.mask = lost & 16 ? 0 : 1; ink?.geometry.userData.show(!(lost & 128), !(lost & 16) && C.eyes !== 'none');
     // The skin and hair under a hat or goggles are cut away to save work, so the first time one comes off, a head without it is made: with hair, and a whole crown
     const hatless = lost & 128 && flies, which = (hatless ? 2 : 0) | (lost & 16 ? 1 : 0);
-    if (bare[0]) { if (which && !heads[which]) { const h = makeHead(H, { ...C, ...(hatless ? { hat: 'none' } : {}), ...(lost & 16 ? { eyes: true } : {}) }, soft(C), o.lite); heads[which] = wearFace(h.who); for (const k of ['lid', 'pads', 'frame', 'lens', 'face', 'tube', 'ink']) h[k]?.dispose?.(); } heads.forEach((l, i) => l.parts.forEach(m => { m.layers.mask = i === which ? 1 : 0; })); }
+    if (bare[0]) { if (which && !heads[which]) { const h = makeHead(H, { ...C, ...(hatless ? { hat: 'none' } : {}), ...(lost & 16 || COVERS.includes(C.hat) ? { eyes: true } : {}) }, soft(C), o.lite); heads[which] = wearFace(h.who); for (const k of ['lid', 'pads', 'frame', 'lens', 'face', 'tube', 'ink']) h[k]?.dispose?.(); } heads.forEach((l, i) => l.parts.forEach(m => { m.layers.mask = i === which ? 1 : 0; })); }
     if (flies) for (const m of [lid, hatBits, onHat]) if (m) m.layers.mask = lost & 128 ? 0 : 1;
     [0, 1].forEach(i => { const off = lost >> 5 + i & 1; if (off && !naked[i]) { const m = naked[i] = solid(mitt(H, i ? -1 : 1, { ...C, hands: 'bare' }), hands[i]), was = hands[i].userData.fold, k = m.morphTargetInfluences; m.castShadow = true; if (k) { const on = hands[i].children[0].morphTargetInfluences; if (on) { k[0] = on[0]; k[1] = on[1]; } hands[i].userData.fold = (hook, shut) => { was(hook, shut); k[1] = shut; k[0] = hook * (1 - shut); }; } } if (hands[i].userData.cuff) hands[i].userData.cuff.layers.mask = off ? 0 : 1; hands[i].children.forEach(m => { m.layers.mask = (m === naked[i]) === !!off ? 1 : 0; }); });
   }

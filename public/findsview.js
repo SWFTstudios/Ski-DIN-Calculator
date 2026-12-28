@@ -27,10 +27,10 @@ function mitten(n) {
   hand.scale.setScalar(1.5); hand.position.y = .93; g.add(hand); g.rotation.z = .1; g.taken = u => { hand.visible = u <= 0; }; g.top = 1.25; return g;
 }
 // The trunk: planks, iron bands and stickers, half dug into the snow. The lid goes up when you find it.
-function trunk() {
-  const g = new THREE.Group(), lid = new THREE.Group(), iron = paint('#3a4048', { shininess: 60 }), brown = wood('#8a5a34'), dark = wood('#6f4526');
+function trunk(gold) { // the rare ones are gold all over
+  const g = new THREE.Group(), lid = new THREE.Group(), iron = paint(gold ? '#fff0b8' : '#3a4048', { shininess: gold ? 120 : 60 }), brown = gold ? paint('#e0a920', { shininess: 90 }) : wood('#8a5a34'), dark = gold ? paint('#b57f10', { shininess: 90 }) : wood('#6f4526');
   mesh(new THREE.BoxGeometry(1.1, .5, .62).translate(0, .25, 0), brown, g); for (const y of [.17, .34]) mesh(new THREE.BoxGeometry(1.115, .018, .635).translate(0, y, 0), dark, g);
-  mesh(new THREE.CylinderGeometry(.31, .31, 1.1, 18, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).translate(0, 0, .31), paint('#8a5a34', { shininess: 6, side: THREE.DoubleSide }), lid);
+  mesh(new THREE.CylinderGeometry(.31, .31, 1.1, 18, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).translate(0, 0, .31), paint(gold ? '#e0a920' : '#8a5a34', { shininess: gold ? 90 : 6, side: THREE.DoubleSide }), lid);
   for (const x of [-.4, .4]) { mesh(new THREE.BoxGeometry(.07, .51, .65).translate(x, .25, 0), iron, g); mesh(new THREE.CylinderGeometry(.322, .322, .07, 18, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).translate(x, 0, .31), iron, lid); }
   mesh(new THREE.BoxGeometry(.13, .15, .05).translate(0, .43, -.33), paint('#e0b23a', { shininess: 90 }), g);
   [['#ceff29', -.18, .2, .16], ['#ff4f8b', .17, .28, .12], ['#35d0ff', .2, .12, .09]].forEach(([c, x, y, r]) => mesh(new THREE.CircleGeometry(r * .6, 16).rotateY(Math.PI).translate(x, y, -.313), paint(c, { shininess: 10 }), g, false));
@@ -80,7 +80,7 @@ export function makeFindsView(scene) {
       // Hidden things: built when you come near, gone once taken.
       if (star) star.visible = false; let best = 45;
       if (clock - last > .25 || events.length) { last = clock; for (const o of hunt.hidden) { const g = props.get(o), close = hide && Math.hypot(o.s - p.s, o.x - p.x) < SHOW, on = close && (g?.at !== undefined ? clock - g.at < 6 : !owns(o.id) && !(o.when && !o.when()));
-        if (on && !g) { const m = o.kind === 'gear' ? trunk() : mitten(Math.abs(Math.round(o.s * 7 + o.x))); m.position.set(c.centre(o.s) + o.x, 0, o.s); m.position.y = (ground?.(c.centre(o.s) + o.x, o.s) ?? o.y) - .05; group.add(m); props.set(o, m); } else if (g && !on) { drop(g); props.delete(o); } } }
+        if (on && !g) { const m = o.kind === 'gear' ? trunk(o.rare) : mitten(Math.abs(Math.round(o.s * 7 + o.x))); m.position.set(c.centre(o.s) + o.x, 0, o.s); m.position.y = (ground?.(c.centre(o.s) + o.x, o.s) ?? o.y) - .05; group.add(m); props.set(o, m); } else if (g && !on) { drop(g); props.delete(o); } } }
       for (const [o, g] of props) { g.taken(g.at === undefined ? 0 : clock - g.at + .001); const d = Math.hypot(o.s - p.s, o.x - p.x); if (g.at !== undefined || d > best) continue; best = d;
         star ||= group.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glint(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }))).children.at(-1); star.visible = true; star.position.set(g.position.x, g.position.y + g.top, g.position.z); const k = calm ? .6 : Math.max(0, Math.sin(clock * 2.1)) ** 6; star.scale.setScalar(.25 + 1.1 * k); star.material.opacity = .35 + .65 * k; }
     },

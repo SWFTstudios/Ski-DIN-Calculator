@@ -183,11 +183,11 @@ const online = c => ({ ...c, away: true, thumb: c.thumb ? `/api/clip/${c.id}/thu
 const myClips = () => [...localClips(), ...CLOUD.all().filter(c => !clips.some(l => l.id === c.id)).map(online)].sort((a, b) => b.at - a.at);
 const guestRider = () => ({ sport: guest.sport, goofy: guest.goofy, ...lookOf(dressed({ ...pickWear(BLANK), ...guest.look })), poles: guest.disc !== 'park' });
 const polesOn=()=>S.poles ?? (S.disc!=='park'), poleSet=()=>SELFIE.clean(S.selfie,S.sport==='board',S.goofy), cellSet=()=>CELL.clean(S.cell,S.sport==='board',S.goofy), inHand=()=>S.selfie?.on?poleSet():S.cell?.on?cellSet():null; // the 360° pole or a phone, never both
-let studyFit=null;
+let studyFit=null, HELP=null; // HELP: how much the game helps you ride (helpui.js)
 // What the release chart gives for your own gear. In the game it only decides when a ski pops off.
 const dinFit = () => { const g = gear(), d = S.sport === 'ski' && mine(g, 'bsl') && mine(g, 'lb', 'kg') ? DIN.calc(g) : null; return d?.ok ? d.z : 0; };
 const dinUsual = () => dinFit() || W?.stats()?.dinFit || 6, dinSays = () => S.din || dinUsual() + ' (suggested)';
-const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(outfitNow()), ride: SHAPE?.setupOf(g, S.sport === 'board'), scan: S.scan, base: peeled && fitting && rail === 'body', poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : S.cell?.on ? { cell: cellSet() } : {}), assist:SCHOOL.busy?'beginner':S.assist, din:SCHOOL.busy?99:S.din||0, dinFit:dinFit()||0, calm:S.calm, shake:S.shake, ...(view==='trick'?studyFit:null) }; };
+const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(outfitNow()), ride: SHAPE?.setupOf(g, S.sport === 'board'), scan: S.scan, base: peeled && fitting && rail === 'body', poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : S.cell?.on ? { cell: cellSet() } : {}), assist:SCHOOL.busy?'beginner':HELP?HELP.word():S.assist, help:SCHOOL.busy||!HELP?null:HELP.now(), slow:SCHOOL.busy||!HELP?1:HELP.slow(), din:SCHOOL.busy?99:S.din||0, dinFit:dinFit()||0, calm:S.calm, shake:S.shake, ...(view==='trick'?studyFit:null) }; };
 const B = (name, sport, look, ids) => ({ ...WARDROBE.BASE, ...look, name, sport, ids, bag: ids.map(i => byId[i].motion), poles: false });
 const BOTS = [
   { skill: 'park', ...B('Pip', 'ski', { cm: 168, kg: 62, ...KITS.knit, jacket: '#5f7fa8', pants: '#e9e6dc', skin: '#8a5a3c', head: 'four' }, ['pop', 'safety', '180', 'box', 'slide']), lane: 5, pace: 12, air: [{}, { grab: 2 }, { spin: 1 }] },
@@ -263,6 +263,7 @@ async function start3d() {
   try {
     const first = ({ bigsnow: 'bigsnow', city: 'foundry' })[new URLSearchParams(location.search).get('park')] || S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await SCAN.load().catch(e => console.warn(e)); await cloth.fetchCloth(cloth.piecesOf(rider(), rider().sport === 'board')).catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
+    HELP = (await import('./helpui.js')).makeHelpUI({ state: () => S, save, redraw: () => redraw(), quiet: () => SCHOOL.busy || PARTY.on || !!CONTEST?.on || !!STORY?.on, choice, choose, note: $('handNote'), tip: $('helpTip') }); Object.assign(SET, HELP.set);
     COURSE = await import('./course.js'); await loadTime(); await openBuilder(); await openContests(); await loadStory(); await loadCalls(); await loadFinds().catch(e => console.warn(e));
     W = m.makeWorld($('canvas'), { hud, cheer: (list, n) => FINDS?.cheer(list, n), taped, graphics: S.graphics || 'auto', helmetLamp: S.lamp !== 'off', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, hour: () => TIME.hour(), weather: { time: S.time || 'go', sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.circle(S.circle !== false); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots(Object.assign([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))], { seats: [0, 1, 2].map(() => GUESTS.tag()) })); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
@@ -457,7 +458,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)SOUND?.rest
 function drawRide(){
   $('v-ride').dataset.pad=S.padSize==='large'?'large':S.padSize==='small'?'small':'normal';
   $('v-ride').classList.toggle('mirror',!!S.mirror);document.body.classList.toggle('simple',!!S.simple);
-  $('v-ride').classList.toggle('paused',paused);
+  $('v-ride').classList.toggle('paused',paused);if(paused){$('helpTip').hidden=true;}
   $('pause').textContent=paused?'Ride':'Ⅱ';HUD.paused(paused);
   $('pause').setAttribute('aria-label',paused?'Resume ride':'Pause ride');
   if(W && $('dial').dataset.v!==S.sport){$('dial').dataset.v=S.sport;$('dial').innerHTML=W.dial(S.sport==='board').map((n,i)=>`<b style="--a:${i*45}deg">${n}</b>`).join('');}
@@ -474,7 +475,7 @@ function hud(p){
   const lean=Math.abs(p.pitch)>Math.PI*.55?(p.board&&Math.abs(angle)<40&&p.flipNow?p.flipNow+' ':p.pitch<0?'Backflip ':'Front flip '):p.lean<-.45?'Cork ':p.lean>.45?'Bio ':'';
   // A lip or a rail in reach lights up the pop pad. On a lip, the last fifth of a second is the sweet spot.
   const lip=p.surface==='snow'?p.lipIn:null, side=p.nextRail?p.nextRail.x-p.x:0;
-  const ready=p.nextRail&&p.level!=='advanced'&&p.v>.3&&(p.level==='beginner'||Math.abs(side)<1.25);
+  const step=p.help?.rails??{beginner:2,intermediate:4,advanced:6}[p.level], ready=p.nextRail&&step<6&&p.v>.3&&(step<=3||Math.abs(side)<1.25);
   const end=rail?on.s+on.off-p.s:0;
   const exit=rail&&end<p.v*.39;
   HUD.tick(p,end);
@@ -509,7 +510,7 @@ function hud(p){
   const lit=air&&p.held&&p.sector!=='rest'?p.sector:null;
   if($('dial').lit!==lit){$('dial').lit=lit;[...$('dial').children].forEach((b,i)=>b.classList.toggle('on',i===lit));}
   drawEnd(p,air);
-  CONTEST?.tick(p);
+  CONTEST?.tick(p);HELP?.tick(p,paused);
 }
 // The next trail you can turn off onto. Its button sits on the side it goes off to and lights up once you are taking it.
 let turnKey='';
@@ -548,7 +549,7 @@ $('kitBar').onclick=e=>{const k=e.target.closest('button')?.dataset.do;if(k)(HAN
 /* Every run records itself from the first push, unless that is turned off. The red dot says so, and tapping it stops or starts. */
 let recOff=false, wanted='', lastTake='';
 const clipName=c=>c.trick==='line'?'My line':byId[c.trick]?.name;
-const STUDIO=makeStudio({
+const STUDIO=makeStudio({mirror:()=>!!S.mirror,
   world:()=>W, cameras:EDIT.cameras(KEYS.views), camera:()=>S.cam||'mid', shot:()=>ACTIONCAM.clean(S.action), voice:()=>S.voice, grab:(board,id)=>W?.grab(board,id), esc,
   sheet:(h,closed)=>{openSheet(h);if(closed)sheet.addEventListener('close',closed,{once:true});},
   leave:()=>location.hash='ride', changed:()=>recording(), phones:()=>PHONE,
@@ -721,11 +722,6 @@ let goOn=true; // ride on when the menu shuts
 // `items` is {value: name}, or pairs when the values are numbers, which an object would put in its own order.
 const choice=(key,label,items,now)=>`<fieldset class="choice"><legend>${label}</legend><div>${(Array.isArray(items)?items:Object.entries(items)).map(([v,n])=>`<button data-set="${key}" data-to="${v}" aria-pressed="${String(now)===v}">${n}</button>`).join('')}</div></fieldset>`;
 const choose=(key,label,items,now)=>`<label>${label}<select data-set="${key}">${Object.entries(items).map(([v,n])=>`<option value="${esc(v)}" ${String(now)===v?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
-const ASSIST={beginner:'Beginner',intermediate:'Medium',advanced:'Off'}, ASSISTS={
-  beginner:'Pop right next to a rail and you are helped onto it. You also slow down for a rail you ride straight at. Hold a tuck to keep your speed.',
-  intermediate:'The same help, from closer in, and much harder to balance.',
-  advanced:'All yours: your speed, your line and your rotation. Harder to balance, but a pop a little early or late still gets you on.'
-};
 const VOLUMES={off:'Off',low:'Low',mid:'Medium',high:'High'}, SNOWS={auto:'Automatic',packed:'Groomed',powder:'Powder',ice:'Icy',slush:'Slush'};
 const SNOWNOTE={auto:'Groomed on the piste, soft past its edge, wetter near the bottom.',packed:'A steady hiss with a light crunch.',powder:'Deep and quiet.',ice:'Hard, bright and scratchy.',slush:'Wet and heavy, like a warm spring afternoon.'};
 const phone=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
@@ -736,7 +732,6 @@ const languages=()=>`<fieldset class="choice" id="language"><legend>Language</le
 const pickLanguage=(el,fill)=>el.querySelectorAll('[data-lang]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const to=b.dataset.lang, ok=await LANG.use(to);if(!el.isConnected)return;if(!ok){el.querySelector('#langMsg').textContent='Couldn’t load that language. Check your signal and try again.';return;}fill();el.querySelector(`[data-lang="${to}"]`)?.focus({preventScroll:true});});
 const langSheet=()=>{openSheet(`<h2>Language</h2>${languages()}<p><button data-shut class="main">Got it</button></p>`);const fill=()=>sheet.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===LANG.id));pickLanguage(sheet,fill);};
 const SET={
-  assist:v=>{S.assist=v;save();redraw();},
   sport:v=>{S.sport=v;save();redraw();drawRide();afresh();},
   din:v=>{S.din=+v;save();redraw();},
   goofy:v=>{S.goofy=v==='1';save();redraw();afresh();},
@@ -839,7 +834,8 @@ const MENU={
       ${PARTY.on?'':choice('crowd','Other riders on the hill',{real:'Like real life',busy:'Busy',few:'A few',off:'Nobody'},S.crowd||'real')+'<small>Like real life follows how many people each resort really sees: more on easy trails and near the base, hardly anyone far from the lifts. In a group, friends see the same ones. They stay away while a ghost is showing. Nobody keeps your friends’ riders away too.</small>'}
       ${PARTY.on?'':choice('marks','Markers on jumps, rails and trees',{1:'On',0:'Off'},+(S.marks!==false))}
       ${PARTY.on?'':choice('arrive','Arrive by lift or helicopter',{full:'The whole way',short:'Just the end',off:'Off'},S.arrive||'full')+'<small>Lifts on the real mountains, a helicopter in the backcountry. Any press skips it, and a place you have been to plays only the end.</small>'}
-      ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small><small>${esc(W?.credit())}</small>`},
+      <small>${esc(W?.credit())}</small>`},
+  aid:{title:'Riding help',show:()=>!SCHOOL.busy&&!!HELP,note:()=>HELP.menu.note(),html:()=>HELP.menu.html()},
   weather:{title:'Weather and light',show:()=>!SCHOOL.busy&&!!W&&!W.hall(),note:()=>[S.time?TIMES[S.time]:gameTime()&&TIME.stamp(),S.sky&&SKIES[S.sky]].filter(Boolean).join(', '),
     html:()=>`${gameTime()?`<p>${TIME.stamp()}</p>`:''}${choice('time','Time of day',TIMES,S.time||'go')}<small>${{go:'A day goes by in 48 minutes of riding alone, from morning to night and back. To skip ahead, rest in your bunk in the lodge at the bottom. Ruka stays floodlit, and with friends or in lessons it stays midday.',own:'Midday on most mountains. Ruka is floodlit at night, and the made-up mountains have skies of their own.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'go']}</small>
       ${choice('sky','Weather',SKIES,S.sky||'own')}<small>${{own:'Clear on most trails. Under floodlights there is thin mist, and every lamp glows in it.',mist:'Soft and quiet. At night the lamps hang in it and riders turn into silhouettes.',blue:'Clear sky and sharp shadows.',cloud:'Flat light: bumps are harder to see.',snow:'Steady snow. The far peaks are gone.',storm:'Thick snow and wind.',white:'You see about 40 metres. Follow the poles.',change:'A storm rolls in and clears again, every six minutes or so. Friends riding with this on get the same weather.'}[S.sky||'own']}</small>
@@ -933,7 +929,7 @@ const DOORS={
   contests:['Contests','Slopestyle, halfpipe and races',['contests']],
   friends:['Friends','Ride together or split the screen',['online','ghosts','riders','party','match']],
   film:['Film','Your runs, replays and films',['record','film']],
-  rider:['Rider','Skis or board, stance and colors',['rider','colors']],
+  rider:['Rider','Riding help, skis or board, colors',['aid','rider','colors']],
   learn:['Learn','Lessons and how to play the game',['academy','help']],
   controls:['Controls','Keys, controller, phone',['keyboard','controls','controller','phone','rumble']],
   settings:['Settings','Sound, camera and picture',['sound','camera','graphics','speed','language','screen','landing']]
@@ -1174,12 +1170,19 @@ function kioskRack() {
 let WALLET = null, inShop = false; const SHELF = Object.keys(LODGE.items);
 import('./wallet.js').then(m => { WALLET = m; }).catch(e => console.warn(e));
 const undress = slot => ({ gtop: { ktop: 1 }, ghat: { khat: 1 } }[slot] || {});
+const shelfTile = (slot, id, on) => { const rows = Math.ceil(SHELF.length / 8), i = SHELF.indexOf(id), g = LODGE.items[id]; return `<label><input type="radio" name="g-${slot}" value="${id}" ${on === id ? 'checked' : ''}><span class="pic" aria-hidden="true" style="background-image:url(lodge.webp);background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%"></span>${esc(g.name)}<small>${WALLET?.owns('gear:' + id) ? 'Yours' : g.rare ? 'Rare find' : g.price === null ? /^(Hidden|You find)/.test(g.how) ? 'Hidden' : 'A gift' : '$' + g.price}</small></label>`; };
+// What you bought or found, next to the free things of the same kind, so the whole wardrobe is in one place.
+const MOREGEAR = { hat: ['ghat', 'Hats and masks you found or bought', 'More hats and funny masks are for sale at the lodge. Rare ones are hidden on the mountains.'], face: ['geyes', 'Glasses and goggles you found or bought', 'More glasses are for sale at the lodge. Rare ones are hidden on the mountains.'], hands: ['ghands', 'Gloves you found', 'Lost mittens and rare gloves are hidden on the mountains.'] };
+function ownRack(rail) {
+  if (!MOREGEAR[rail]) return ''; const [slot, title, more] = MOREGEAR[rail], on = WARDROBE.clean(S.wear)[slot] || '', mine = SHELF.filter(id => LODGE.items[id].slot === LODGE.SLOTS[slot] && WALLET?.owns('gear:' + id));
+  return (mine.length ? `<h2>${title}</h2><div class="kits rack" role="group" aria-label="${title}"><label><input type="radio" name="g-${slot}" value="" ${on ? '' : 'checked'}><span class="pic none" aria-hidden="true"></span>None</label>${mine.map(id => shelfTile(slot, id, on)).join('')}</div>` : '') + `<p class="soft">${more}</p>`;
+}
 function lodgeRack() {
-  const cash = WALLET?.cash() || 0, worn = WARDROBE.clean(S.wear), rows = Math.ceil(SHELF.length / 8);
+  const cash = WALLET?.cash() || 0, worn = WARDROBE.clean(S.wear);
   return `<div class="kioskNote"><b>${inShop ? `${LODGE.keeper}: “Try on whatever you like.”` : 'The gear shop in the lodge'}</b><p>You have <b>$${cash}</b>. ${inShop ? 'You earn more by finishing runs.' : 'Try anything on here. To buy it, take off your skis at the bottom of any mountain and walk to the lodge door.'} This is game cash, never real money.</p></div>` + Object.entries(LODGE.SECTIONS).map(([slot, title]) => {
     const on = trying[slot] ?? worn[slot] ?? '', o = on && LODGE.items[on], mine = o && WALLET?.owns('gear:' + on);
     const card = o && !mine ? `<div class="kioskCard" role="group" aria-label="${esc(o.name)}"><b>${esc(o.name)}</b><span class="soft">${o.price === null ? esc(o.how) + '.' : inShop ? cash < o.price ? `You need $${o.price - cash} more.` : 'You are trying it on.' : 'You are trying it on. It is sold at the lodge.'}</span>${inShop && o.price !== null ? `<button class="main" data-buy="${on}" ${cash < o.price ? 'disabled' : ''}>Buy for $${o.price}</button>` : ''}</div>` : '';
-    return `<h2>${title}</h2><div class="kits rack" role="group" aria-label="${title}"><label><input type="radio" name="g-${slot}" value="" ${on ? '' : 'checked'}><span class="pic none" aria-hidden="true"></span>None</label>${SHELF.filter(id => LODGE.items[id].slot === LODGE.SLOTS[slot]).map(id => { const i = SHELF.indexOf(id), g = LODGE.items[id]; return `<label><input type="radio" name="g-${slot}" value="${id}" ${on === id ? 'checked' : ''}><span class="pic" aria-hidden="true" style="background-image:url(lodge.webp);background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%"></span>${esc(g.name)}<small>${WALLET?.owns('gear:' + id) ? 'Yours' : g.price === null ? 'A gift' : '$' + g.price}</small></label>`; }).join('')}</div>${card}`; }).join('');
+    return `<h2>${title}</h2><div class="kits rack" role="group" aria-label="${title}"><label><input type="radio" name="g-${slot}" value="" ${on ? '' : 'checked'}><span class="pic none" aria-hidden="true"></span>None</label>${SHELF.filter(id => LODGE.items[id].slot === LODGE.SLOTS[slot]).map(id => shelfTile(slot, id, on)).join('')}</div>${card}`; }).join('');
 }
 /* The shop you walk round in (shopping.js): what it knows about a piece, and putting it on, back or in your bag. Free KIOSK pieces go straight on. */
 const RAIL = Object.entries(KIOSK.items).filter(([, o]) => o.slot === 'top').flatMap(([id, o]) => o.ways.map((w, at) => ({ id, at, v: id + '.' + at, name: o.name, way: w.name })));
@@ -1187,14 +1190,16 @@ const SHELVES = {
   get cash() { return WALLET?.cash() || 0; }, colors: id => KIOSK.items[id].ways.length,
   get rack() { const all = Object.keys(KIOSK.items), rows = Math.ceil(all.length / 8); return RAIL.map(o => { const i = all.indexOf(o.id); return { ...o, pic: `background-image:url(kioskrack.webp);background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%` }; }); },
   look(slot, id) { const o = LODGE.items[id], cash = this.cash; return { name: o.name, price: o.price, mine: !!WALLET?.owns('gear:' + id), worn: (trying[slot] ?? S.wear?.[slot]) === id, short: Math.max(0, o.price - cash) }; },
-  wear(slot, id) { if (slot === 'ktop') { const wear = { ...S.wear }; delete wear.gtop; delete trying.gtop; if (id) wear.ktop = id; else delete wear.ktop; S.wear = wear; if (id && S.scan) S.scan = { ...S.scan, top: '', back: '' }; save(); } else if (!id || WALLET?.owns('gear:' + id)) putOn(slot, id); else trying = { ...trying, [slot]: id }; W?.setMe(rider()); },
+  wear(slot, id) { if (slot === 'geyes' && id) unmask(); if (slot === 'ktop') { const wear = { ...S.wear }; delete wear.gtop; delete trying.gtop; if (id) wear.ktop = id; else delete wear.ktop; S.wear = wear; if (id && S.scan) S.scan = { ...S.scan, top: '', back: '' }; save(); } else if (!id || WALLET?.owns('gear:' + id)) putOn(slot, id); else trying = { ...trying, [slot]: id }; W?.setMe(rider()); },
   back(slot) { const had = slot ? [slot] : Object.keys(trying), n = had.filter(k => trying[k]).length; for (const k of had) delete trying[k]; if (n) W?.setMe(rider()); return n; },
   buy(slot, id) { const o = LODGE.items[id]; if (!o || o.price === null || !WALLET || WALLET.owns('gear:' + id) || !WALLET.spend(o.price, o.name)) return false; WALLET.own('gear:' + id); putOn(slot, id); W?.setMe(rider()); return true; }
 };
 // Put on a piece that is yours. What it covers comes off.
 function putOn(slot, id) { const wear = { ...S.wear }; for (const k of Object.keys(undress(slot))) delete wear[k]; if (id) wear[slot] = id; else delete wear[slot]; S.wear = wear; const photo = { gtop: { top: '', back: '' }, ghat: { hat: '' }, gdeck: { ski: '', board: '' } }[slot]; if (id && photo) S.scan = { ...S.scan, ...photo }; delete trying[slot]; save(); }
+// A mask over the whole head hides your eyes, so picking glasses takes it off.
+const unmask = () => { for (const o of [trying, S.wear || {}]) if (o.ghat && LODGE.items[o.ghat]?.over) { if (o === trying) delete trying.ghat; else { S.wear = { ...S.wear }; delete S.wear.ghat; save(); } } };
 const redoRack = sel => { $('rack').innerHTML = racks(); $('rack').querySelector(sel)?.focus({ preventScroll: true }); };
-$('v-me').addEventListener('change', e => { const m = /^g-(g\w+)$/.exec(e.target.name); if (!m) return; const slot = m[1], id = e.target.value; if (!id || WALLET?.owns('gear:' + id)) putOn(slot, id); else trying = { ...trying, [slot]: id };
+$('v-me').addEventListener('change', e => { const m = /^g-(g\w+)$/.exec(e.target.name); if (!m) return; const slot = m[1], id = e.target.value; if (slot === 'geyes' && id) unmask(); if (!id || WALLET?.owns('gear:' + id)) putOn(slot, id); else trying = { ...trying, [slot]: id };
   W?.setMe(rider()); W?.focus({ gtop: '', geyes: 'head', ghat: 'head', gdeck: 'feet', ghands: 'hands' }[slot]); redoRack(`[name="${e.target.name}"]:checked`); });
 $('v-me').addEventListener('click', e => { const id = e.target.closest('[data-buy]')?.dataset.buy, o = id && LODGE.items[id]; if (!o || !inShop || o.price === null || WALLET.owns('gear:' + id) || !WALLET.spend(o.price, o.name)) return;
   WALLET.own('gear:' + id); const slot = Object.keys(LODGE.SLOTS).find(k => LODGE.SLOTS[k] === o.slot); putOn(slot, id); W?.setMe(rider()); redoRack(`[name="g-${slot}"]:checked`); });
@@ -1208,7 +1213,7 @@ function racks() {
   if (rail === 'kiosk') return kioskRack(); if (rail === 'lodge') return lodgeRack();
   if (rail === 'kit') return SCAN.rack('') + zipRow(look) + tiles('Skins', Object.entries(KITS).filter(([k]) => k !== 'plain' || S.kit === 'plain').map(([k, o]) => tile('radio', 'w-kit', k, S.kit === k, 'kit-' + k, o.name)).join('')) + swatches('skin', 'Skin tone', look.skin);
   if (rail === 'extras') return tiles('Extras', Object.entries(WARDROBE.EXTRAS).map(([k, n]) => tile('checkbox', 'w-extras', k, look.extras.includes(k), 'extra-' + k, n)).join('')) + swatches('trim', 'Extras color', look.trim) + (look.extras.includes('boombox') ? '<h2>Carry the boombox</h2><div class="kits" role="group" aria-label="Carry the boombox">' + [['low', 'In the hand'], ['high', 'On the shoulder']].map(([k, n]) => `<label><input type="radio" name="w-boom" value="${k}" ${(look.boom || 'low') === k ? 'checked' : ''}>${n}</label>`).join('') + '</div><p class="soft">One hand has the boombox, so grabs and both poles go to the other. It stays home while you film with a camera or phone in your hand.</p>' : '') + '<p class="soft">Wear as many as you like.</p>';
-  return SCAN.rack(rail) + (rail === 'cut' ? zipRow(look) : '') + (rail === 'cut' && (look.open || /vest$/.test(look.cut)) ? ['cut', 'fit', 'beneath'] : ALSO[rail] || [rail]).map(s => { const o = WARDROBE.SLOTS[s]; return (ALSO[rail] || s === 'beneath' ? `<h2>${o.name}</h2>` : '') + tiles(o.name, Object.entries(o.items).map(([k, n]) => tile('radio', 'w-' + s, k, (s === 'cut' && look.under && look[s] === 'knit' ? 'tee' : look[s]) === k, (s === 'art' && S.sport === 'board' ? 'board' : s) + '-' + k, n)).join('')) + (o.tint ? swatches(o.tint, { helmet: 'Hat color', jacket: 'Top color', inner: 'Color underneath', pants: 'Pants color', deck: 'Base color', lens: 'Lens color', mitts: 'Glove color', skin: 'Skin tone', mask: 'Neck tube color' }[o.tint], look[o.tint]) : ''); }).join('') + (rail === 'hat' ? '<p class="soft">On real snow, wear a helmet.</p>' : '');
+  return SCAN.rack(rail) + (rail === 'cut' ? zipRow(look) : '') + (rail === 'cut' && (look.open || /vest$/.test(look.cut)) ? ['cut', 'fit', 'beneath'] : ALSO[rail] || [rail]).map(s => { const o = WARDROBE.SLOTS[s]; return (ALSO[rail] || s === 'beneath' ? `<h2>${o.name}</h2>` : '') + tiles(o.name, Object.entries(o.items).map(([k, n]) => tile('radio', 'w-' + s, k, (s === 'cut' && look.under && look[s] === 'knit' ? 'tee' : look[s]) === k, (s === 'art' && S.sport === 'board' ? 'board' : s) + '-' + k, n)).join('')) + (o.tint ? swatches(o.tint, { helmet: 'Hat color', jacket: 'Top color', inner: 'Color underneath', pants: 'Pants color', deck: 'Base color', lens: 'Lens color', mitts: 'Glove color', skin: 'Skin tone', mask: 'Neck tube color' }[o.tint], look[o.tint]) : '') + (s === 'eyes' ? swatches('frame', 'Frame color', look.frame) : ''); }).join('') + (rail === 'hat' ? '<p class="soft">On real snow, wear a helmet.</p>' : '') + ownRack(rail);
 }
 function drawWardrobe() {
   $('v-me').innerHTML = `${gearTop('gear')}<div class="chips" role="group" aria-label="Wardrobe sections"${inShop ? ' hidden' : ''}>${Object.entries(RAILS).map(([k, n]) => `<button data-rail="${k}" aria-pressed="${k === rail}">${n}</button>`).join('')}</div><div id="rack">${racks()}</div>`;
@@ -1243,12 +1248,13 @@ $('v-me').addEventListener('change', e => { const { name, value } = e.target; if
   if (!/^(w|tint)-/.test(name)) return; const [kind, k] = name.split('-');
   if (name === 'w-kit') Object.assign(S, pickWear(KITS[value]), { kit: value, scan: {}, wear: Object.fromEntries(['head', 'body', 'open', 'ride'].filter(k => S.wear?.[k]).map(k => [k, S.wear[k]])) } /* a new outfit, the same face and body, and a jacket worn open stays open */);
   else if (name === 'w-extras') S.wear = { ...S.wear, extras: [...$('rack').querySelectorAll('[name=w-extras]:checked')].map(x => x.value) }, value === 'boombox' && ($('rack').innerHTML = racks(), $('rack').querySelector('[value=boombox]')?.focus({ preventScroll: true }));
-  else if (kind === 'w' || ['deck', 'lens', 'mitts', 'trim', 'mask', 'inner'].includes(k)) S.wear = { ...S.wear, [k]: value };
+  else if (kind === 'w' || ['deck', 'lens', 'frame', 'mitts', 'trim', 'mask', 'inner'].includes(k)) S.wear = { ...S.wear, [k]: value };
   else S[k] = value;
   if (name === 'w-art' && WARDROBE.GROUND[value]) { S.wear.deck = WARDROBE.GROUND[value]; $('rack').innerHTML = racks(); $('rack').querySelector('[name=w-art]:checked')?.focus({ preventScroll: true }); } // a painted graphic starts in its own colors
   if (name === 'w-art' && S.scan?.[S.sport]) { S.scan = { ...S.scan, [S.sport]: '' }; $('rack').innerHTML = racks(); $('rack').querySelector('[name=w-art]:checked')?.focus(); } // a drawn graphic instead of the photo
+  if (name === 'w-eyes') unmask();
   // Picking another top, hat or color takes the KIOSK one off, since its colors are the shop's own.
-  const shelf = { 'w-cut': 'gtop', 'tint-jacket': 'gtop', 'w-hat': 'ghat', 'tint-helmet': 'ghat', 'w-eyes': 'geyes', 'tint-lens': 'geyes', 'w-art': 'gdeck', 'tint-deck': 'gdeck', 'w-hands': 'ghands', 'tint-mitts': 'ghands' }[name]; if (shelf && S.wear?.[shelf]) { S.wear = { ...S.wear }; delete S.wear[shelf]; $('rack').innerHTML = racks(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); }
+  const shelf = { 'w-cut': 'gtop', 'tint-jacket': 'gtop', 'w-hat': 'ghat', 'tint-helmet': 'ghat', 'w-eyes': 'geyes', 'tint-lens': 'geyes', 'tint-frame': 'geyes', 'w-art': 'gdeck', 'tint-deck': 'gdeck', 'w-hands': 'ghands', 'tint-mitts': 'ghands' }[name]; if (shelf && S.wear?.[shelf]) { S.wear = { ...S.wear }; delete S.wear[shelf]; $('rack').innerHTML = racks(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); }
   const gone = { 'w-cut': 'ktop', 'tint-jacket': 'ktop', 'w-hat': 'khat', 'tint-helmet': 'khat' }[name]; if (gone && S.wear?.[gone]) { S.wear = { ...S.wear }; delete S.wear[gone]; $('rack').innerHTML = racks(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); }
   if (name === 'w-extras' && S.wear.kneck) { if (!S.wear.extras.includes('chain')) delete S.wear.kneck; else S.wear.extras = S.wear.extras.filter(x => x !== 'chain'); }
   if (name === 'w-cut') redoRack(`[name="w-cut"]:checked`); // a vest shows what is worn underneath
@@ -1290,7 +1296,7 @@ function redrawAll() {
 const sheet = $('sheet'), openSheet = h => { sheet.innerHTML = h; if (sheet.open) return; sheet.showModal(); if (!tabbed && document.activeElement?.tagName === 'BUTTON') sheet.focus({ preventScroll: true }); }, shut = () => sheet.close();
 sheet.addEventListener('close', () => sheet.innerHTML = ''); sheet.addEventListener('click', e => { if (e.target === sheet || e.target.closest('[data-shut]')) shut(); });
 function botSheet(i) { const b = BOTS[i]; openSheet(`<h2>${b.name}</h2><p class="soft">Robot ${b.sport === 'ski' ? 'skier' : 'snowboarder'}. Not a real person.</p><h3 style="margin:16px 0 8px">Bag of tricks</h3><div class="pills">${b.ids.map(k => `<button data-open="${k}">${byId[k].name}</button>`).join('')}</div><p><button data-shut class="main">Close</button></p>`); }
-const COL = { inner: ['#ece8dc', '#1c1c20', '#8d8f92', '#b9452f', '#33424f', '#4b523c', '#d99a1c', '#5f7fa8'], jacket: ['#3a463f', '#b9a078', '#4a2436', '#d3372f', '#d99a1c', '#5f7fa8', '#f1f1ee', '#1c1c20'], pants: ['#8b8673', '#1c1c20', '#1d2138', '#6d5a45', '#d8632b', '#8d7bb0', '#e9e6dc', '#59605c'], helmet: ['#2a2e2c', '#edeae3', '#17181a', '#c8432b', '#6f7f57', '#7fa9c9'], deck: ['#c8432b', '#f4f4f2', '#141517', '#f3c62f', '#35a7c9', '#7cc043', '#e8447a', '#3b2f78'], lens: ['#ff7a1f', '#e33b2f', '#a0389a', '#4aa3d8', '#58b04a', '#e8b23a', '#c9ced2', '#24282c'], mitts: ['#17191a', '#f1f1ee', '#b98a4a', '#7a4a2a', '#c8432b', '#35a7c9', '#7cc043', '#e8447a'], mask: ['#17191a', '#f1f1ee', '#c8432b', '#3a463f', '#35a7c9', '#e8b23a', '#2b2433', '#8a8f94'], trim: ['#c8432b', '#17191a', '#f1f1ee', '#f3c62f', '#35a7c9', '#7cc043', '#e8447a', '#3b2f78'], skin: ['#f0cbb0', '#e0ac86', '#c98d62', '#a06a45', '#7b4d32', '#54331f'] };
+const COL = { inner: ['#ece8dc', '#1c1c20', '#8d8f92', '#b9452f', '#33424f', '#4b523c', '#d99a1c', '#5f7fa8'], jacket: ['#3a463f', '#b9a078', '#4a2436', '#d3372f', '#d99a1c', '#5f7fa8', '#f1f1ee', '#1c1c20'], pants: ['#8b8673', '#1c1c20', '#1d2138', '#6d5a45', '#d8632b', '#8d7bb0', '#e9e6dc', '#59605c'], helmet: ['#2a2e2c', '#edeae3', '#17181a', '#c8432b', '#6f7f57', '#7fa9c9'], deck: ['#c8432b', '#f4f4f2', '#141517', '#f3c62f', '#35a7c9', '#7cc043', '#e8447a', '#3b2f78'], lens: ['#ff7a1f', '#e33b2f', '#a0389a', '#4aa3d8', '#58b04a', '#e8b23a', '#c9ced2', '#24282c'], frame: ['#17181a', '#f2f1ec', '#d9a62a', '#c8d0d6', '#7a4a2a', '#e2322f', '#ff4fa3', '#25d0ff', '#7cc043'], mitts: ['#17191a', '#f1f1ee', '#b98a4a', '#7a4a2a', '#c8432b', '#35a7c9', '#7cc043', '#e8447a'], mask: ['#17191a', '#f1f1ee', '#c8432b', '#3a463f', '#35a7c9', '#e8b23a', '#2b2433', '#8a8f94'], trim: ['#c8432b', '#17191a', '#f1f1ee', '#f3c62f', '#35a7c9', '#7cc043', '#e8447a', '#3b2f78'], skin: ['#f0cbb0', '#e0ac86', '#c98d62', '#a06a45', '#7b4d32', '#54331f'] };
 function editSheet() {
   const g = gear(), first = !S.ready, seen = mine(g, 'lb', 'kg', 'ft', 'inch', 'cm'), lb = seen && g.lb ? Math.round(g.lb) : '', inch = seen && g.inches ? g.inches : null, sel = (id, v, o) => `<select id="${id}">${Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
   openSheet(`<form id="edit"><h2>${first ? 'Make your rider' : 'Edit your rider'}</h2>${first ? '<p class="soft">You can change all of this later. <button type="button" class="back" data-signin>I have an account</button></p>' : ''}<div class="form">
