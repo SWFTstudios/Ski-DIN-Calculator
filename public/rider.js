@@ -29,7 +29,7 @@ import { glide, through, melt } from './fluid.js';
 import { handOf } from './takeoff.js';
 import { skiBend } from './recoil.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), rad = d => d * Math.PI / 180;
-import { build, feel as rides, fromTag } from './shapes.js';
+import { APART, build, feel as rides, fromTag } from './shapes.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 
 /* ---------- grabs ----------
@@ -291,7 +291,7 @@ export function makeRider(o) {
   const own = typeof o.ride === 'string' ? fromTag(o.ride, board) : o.ride || null, plankOf = build(board ? own : { nose: clamp(o.tip || 116, 60, 200), waist: clamp(o.waist || 88, 50, 150), tail: clamp(o.tail || 110, 55, 190), mount: o.mount ?? -2, ...(o.twin === false ? { shape: 'flattail' } : {}), ...own }, board, board ? clamp(o.boardLen || real * 100 * .88, 90, 200) / 100 : clamp(o.skiLen || real * 100 * .95, 70, 220) / 100);
   // Cache the unloaded profile once. Flex only the shovel and tail outside
   // the binding zone so the boots, bindings and deck still move as one.
-  const runners = [], FLAT = [0, 0];
+  const runners = [], FLAT = [0, 0], one = !!plankOf.mono, together = V(), way_ = new THREE.Quaternion(), wayE = new THREE.Euler();
   function flexible(mesh, len) {
     const attr = mesh.geometry.attributes.position, profile = new Float32Array(attr.count * 2), slack = plankOf.plain ? null : new Float32Array(attr.count), flat = attr.array.slice(), shade = mesh.geometry.attributes.normal, lit = shade.array.slice();
     for (let i = 0; i < attr.count; i++) {
@@ -378,14 +378,13 @@ export function makeRider(o) {
   const boots = [1, -1].map((s, i) => {
     const G = gearG[i]; body.add(G);
     if (!board) {
-      const len = plankOf.L, m = solid(plank(plankOf), G, mats['ski' + i] = graphic(C, len, i));
-      m.position.set(0, .02, plankOf.ahead); flexible(m, len); kept(m);
+      const len = plankOf.L; if (!one || !i) { const m = solid(plank(plankOf), G, mats['ski' + i] = graphic(C, len, i)); m.position.set(one ? -APART : 0, .02, plankOf.ahead); flexible(m, len); kept(m); } // a mono board hangs on the left boot, and the right one stands on it too
       const marker = mesh(new THREE.BoxGeometry(.038, .022, len * .78), '#ff3800', G);
       marker.position.set(-s * .04, .047, 0);
       marker.visible = false;
       markers.push(marker);
     }
-    binds.push(kept(solid(binding(board, foot, C, draped, o.lite, onFeet.bind, s, { base, waist: plankOf.waist, lean: board ? onFeet.set.lean * Math.PI / 180 : 0 }), G, soled))); shells.push(solid(boot(board, foot, base, C, o.lite, onFeet.boot, s), G, soled));
+    binds.push(kept(solid(binding(board, foot, C, draped, o.lite, onFeet.bind, s, { base, waist: one ? .09 : plankOf.waist, lean: board ? onFeet.set.lean * Math.PI / 180 : 0 }), G, soled))); shells.push(solid(boot(board, foot, base, C, o.lite, onFeet.boot, s), G, soled));
     return G;
   });
 
@@ -513,7 +512,7 @@ export function makeRider(o) {
   }
   /* Skis or board carried on foot, the way handling.js says and on the side that isn't holding a camera. Skis go base to base.
      `k` runs from 0, lying at your feet or stood in the snow in front of you, to 1, carried. */
-  const packs = (isBoard ? [0] : [0, 1]).map(() => new THREE.Group()), lying = isBoard ? [V(0, .05, 0)] : [V(.13, .05, 0), V(-.13, .05, 0)], grips = [V(), V()], gripK = [0, 0], carryQ = new THREE.Quaternion(), rollQ = new THREE.Quaternion(), carryAt = V(), carryE = new THREE.Euler(0, 0, 0, 'YXZ'); let bearer = -1, swapPoles = false, carry_ = null, stickHand = 0;
+  const packs = (isBoard || one ? [0] : [0, 1]).map(() => new THREE.Group()), lying = isBoard || one ? [V(0, .05, 0)] : [V(.13, .05, 0), V(-.13, .05, 0)], grips = [V(), V()], gripK = [0, 0], carryQ = new THREE.Quaternion(), rollQ = new THREE.Quaternion(), carryAt = V(), carryE = new THREE.Euler(0, 0, 0, 'YXZ'); let bearer = -1, swapPoles = false, carry_ = null, stickHand = 0;
   const holdsIt = [0, 1].map(() => ({ at: V(), q: new THREE.Quaternion(), roll: 1, off: [V(), V()], has: [0, 0] })), WAYS = GRIPS[isBoard ? 'board' : 'ski'], tails = half - mid, middle = V(), midQ = new THREE.Quaternion();
   const withSide = g => stickHand ? wayOf(g) * 2 + (stickHand < 0 ? 1 : 0) : g, bears = c => { const g = withSide(c ? c.gripT < .5 ? c.gripA : c.gripB : 0); return sideOf(g) > 0 ? 0 : 1; };
   // One way of holding it: where it is, which way it lies and where on it each hand goes.
@@ -539,7 +538,7 @@ export function makeRider(o) {
     if (t < 1) { if (low) midQ.setFromAxisAngle(SIDE, -1.5); else midQ.setFromAxisAngle(FWD, isBoard && c?.kit?.over ? Math.PI * s : 0); middle.lerpVectors(low ? swingD.set(0, tails - .1, .42) : swingD.set(s * BESIDE, .06, .06), middle, t); if (low) middle.x = mix(0, middle.x / Math.max(t, 1e-4) + s * .14 * H * Math.sin(Math.PI * clamp((t - .15) / .8)), ease(t / .45)); // out to your side first, and only then over: not through your leg
       carryQ.slerp(midQ, 1 - (low ? ease((t - .3) / .7) : t)); } // stood up, they tip over as they rise, not above your head
     const apart = (isBoard ? 0 : mix(low ? .07 : .13, .006, ease(t * 2.5))), edge = low ? mix(.0, 1, ease(t * 2)) : t;
-    packs.forEach((x, n) => { const w = isBoard ? s : n ? -1 : 1; x.position.copy(middle).add(swingD.set(w * (isBoard ? 0 : apart), 0, 0).applyQuaternion(carryQ)); x.quaternion.setFromAxisAngle(swingD.set(0, 0, 1), -w * turned_ * edge).premultiply(carryQ); });
+    packs.forEach((x, n) => { const w = isBoard || one ? s : n ? -1 : 1; x.position.copy(middle).add(swingD.set(w * (isBoard || one ? 0 : apart), 0, 0).applyQuaternion(carryQ)); x.quaternion.setFromAxisAngle(swingD.set(0, 0, 1), -w * turned_ * edge).premultiply(carryQ); });
     // Each hand holds on to the thing itself, so it stays on it all the way across. The new one takes it before the old one lets go.
     [0, 1].forEach(i => { const wa = from.has[i] * (from === b ? 1 : 1 - ease((T - .5) / .35)), wb = b.has[i] * (from === b ? 1 : ease((T - .08) / .34)), sum = wa + wb; gripK[i] = Math.min(1, Math.max(wa, wb)) * ease(k * 5);
       if (sum > 0) grips[i].copy(from.off[i]).multiplyScalar(from.has[i] ? wa / sum : 0).addScaledVector(b.off[i], b.has[i] ? wb / sum : 0).multiply(swingD.set(1, 1, 1 - .75 * upright)).applyQuaternion(carryQ).add(middle); });
@@ -757,7 +756,7 @@ export function makeRider(o) {
     // Down in the snow, crawling or strapping in, moves.js says where everything goes: `put.w` is how much of that you see.
     const put = p.put && p.put.w > .001 ? p.put : null, W = put ? put.w : 0; if (put && !put.stood) planted.forEach((f, i) => f.forEach((v, n) => { f[n] = mix(v, put.feet[i][n] * (n < 3 ? H : 1), W); }));
     // Skis can cross, but only one over the other: where they do, the higher one is lifted clear.
-    if (!board && K < 1 && !p.foot) {
+    if (!board && !one && K < 1 && !p.foot) {
       const [f, g_] = planted, let_ = 1 - K ** 8, ax = Math.sin(f[4]), az = Math.cos(f[3]) * Math.cos(f[4]), bx = Math.sin(g_[4]), bz = Math.cos(g_[3]) * Math.cos(g_[4]), den = ax * bz - az * bx;
       for (const end of [mid + half - .03, mid - half + .03]) { // side by side, tips and tails need room for their width
         const beside = f[0] - g_[0] + (ax - bx) * end, over_ = Math.abs(f[1] - g_[1] - Math.sin(f[3]) * end + Math.sin(g_[3]) * end), need = (.1 * Math.cos(Math.min(Math.abs(f[5]), Math.abs(g_[5]))) - beside) * clamp((beside + .06) / .06) * clamp((.06 - over_) / .03) * let_ / 2;
@@ -819,12 +818,14 @@ export function makeRider(o) {
         at_.add(v.set(-s * .008 * Math.max(0, v.z) * far, .026 * Math.max(0, v.y + .25) * far - .01 * Math.max(0, -v.y - .5) * far, (v.z > 0 ? .024 : .012) * v.z * far).multiplyScalar(H).applyQuaternion(torso.quaternion)); }
       return at_.addScaledVector(o.hand[s > 0 ? 0 : 1], .16 * free); };
     side.set(R.hipW * Math.cos(swivel), -R.hipW * Math.sin(dropped), -R.hipW * Math.sin(swivel));
-    const setFeet = () => boots.forEach((G, i) => { const s = i ? -1 : 1, f = feet[i];
+    // On a mono board both boots are screwed to the same thing, so whatever moves one moves the other: the middle of the two is where the board is.
+    const join = () => { const [a, b] = feet, m = a.map((v, n) => (v + b[n]) / 2); way_.setFromEuler(wayE.set(m[3], m[4], m[5])); feet.forEach((f, i) => { together.set(i ? -APART : APART, 0, 0).applyQuaternion(way_); f[0] = m[0] + together.x; f[1] = m[1] + together.y; f[2] = m[2] + together.z; f[3] = m[3]; f[4] = m[4]; f[5] = m[5]; }); };
+    const setFeet = () => { if (one && !p.foot) join(); boots.forEach((G, i) => { const s = i ? -1 : 1, f = feet[i];
       G.rotation.set(f[3], f[4], f[5]); G.position.set(f[0], f[1], f[2]);
       if (board) { const at = bowAt(s * wide, arc, arcUp); G.position.add(V(at[0], at[1], 0).applyQuaternion(G.quaternion)); if (!i) { deck.position.set(f[0], f[1], f[2]); deck.quaternion.copy(G.quaternion); } if (at[2]) G.quaternion.multiply(q.setFromAxisAngle(swingD.set(0, 0, 1), at[2])); G.quaternion.multiply(q.setFromAxisAngle(UP, s * angled[s === front ? 0 : 1])); }
       // Skating along with one foot out: that boot goes where it likes and its binding stays on the board.
       if (board) { const out = p.free && s === -front ? p.free : null; if (out) { if (out.w > .02) binds[i].geometry.userData.open?.(clamp(out.w * 3)); G.updateMatrix(); strapped.copy(G.matrix); G.position.lerp(swingD.set(out.x * front * H, out.y * H, out.z * H), out.w); G.quaternion.slerp(q.setFromAxisAngle(UP, front * out.yaw), out.w); G.updateMatrix(); binds[i].matrixAutoUpdate = false; binds[i].matrix.multiplyMatrices(unbound.copy(G.matrix).invert(), strapped); binds[i].matrixWorldNeedsUpdate = true; loosed = i; } else if (loosed === i) { loosed = -1; binds[i].matrixAutoUpdate = true; } }
-      G.updateMatrix(); });
+      G.updateMatrix(); }); };
     // Stepping into bindings that lie in the snow, or just out of them: the boot goes to its own binding, toe or heel first, the way that kind works.
     const intoThem = () => { if (p.foot && into.on && (into.w[0] > .001 || into.w[1] > .001)) boots.forEach((G, i) => { const w = into.w[i]; if (w < .001) return;
       intoM.copy(body.matrixWorld).invert().multiply(into.at[i]).decompose(swingD, q, swingC); const tip = (isBoard ? onFeet.bind === 'cleat' ? -.22 : 0 : .3) * (1 - into.shut[i]);
@@ -832,7 +833,7 @@ export function makeRider(o) {
     // where a hand belongs for grab g: s is +1 left, -1 right
     const spot = (g, s) => {
       if (board) { const h = s === front ? g.front : g.back; if (!h) return null; deck.updateMatrix(); return [V(front * (h[1] * holdAt + plankOf.ahead), .02 + shape.lift(front * h[1] * ofHalf), h[0] * shape.wide(front * h[1] * ofHalf) / 2).applyMatrix4(deck.matrix), 0]; }
-      const h = s > 0 ? g.hl : g.hr; if (!h) return null; const i = h[0] === 'L' ? 0 : 1; return [V((i ? -1 : 1) * h[1] * shape.wide(h[2] * ofHalf) / 2, .02 + shape.lift(h[2] * ofHalf), h[2] * holdAt + mid).applyMatrix4(boots[i].matrix), i];
+      const h = s > 0 ? g.hl : g.hr; if (!h) return null; const i = h[0] === 'L' ? 0 : 1; return [V(one ? (i ? -1 : 1) * ((h[1] ? shape.wide(h[2] * ofHalf) / 2 : 0) - APART) : (i ? -1 : 1) * h[1] * shape.wide(h[2] * ofHalf) / 2, .02 + shape.lift(h[2] * ofHalf), h[2] * holdAt + mid).applyMatrix4(boots[i].matrix), i];
     };
     /* How a hand takes hold of an edge. It comes in the way the arm does, anywhere from down the outside, palm to the edge, to straight across
        the top, palm down. The fingers hook under, slanted if the arm is, and the thumb stays on top. Returns the turn of the hand, or null if this hand holds nothing. */
@@ -840,7 +841,7 @@ export function makeRider(o) {
       let some = 0; edgeOut.set(0, 0, 0); edgeUp.set(0, 0, 0);
       for (const [g, w] of holds) { const h = board ? s === front ? g.front : g.back : s > 0 ? g.hl : g.hr; if (!h) continue; some += w; const i = h[0] === 'L' ? 0 : 1, turned = board ? deck.quaternion : boots[i].quaternion;
         const along = board ? front * h[1] : h[2], rise = steep(along * ofHalf), end = board && !h[0]; // the ends curve up, and the hand turns with them
-        edgeOut.add(swingC.set(...(board ? end ? [front * Math.sign(h[1]), Math.abs(rise), 0] : [0, 0, h[0]] : [(i ? -1 : 1) * h[1], 0, 0])).normalize().applyQuaternion(turned).multiplyScalar(w)); edgeUp.add(swingC.set(...(board ? [-rise, 1, 0] : [0, 1, -rise])).normalize().applyQuaternion(turned).multiplyScalar(w)); }
+        edgeOut.add(swingC.set(...(board ? end ? [front * Math.sign(h[1]), Math.abs(rise), 0] : [0, 0, h[0]] : [(i ? -1 : 1) * (one ? Math.abs(h[1]) : h[1]), 0, 0])).normalize().applyQuaternion(turned).multiplyScalar(w)); edgeUp.add(swingC.set(...(board ? [-rise, 1, 0] : [0, 1, -rise])).normalize().applyQuaternion(turned).multiplyScalar(w)); }
       if (!some || edgeOut.lengthSq() < 1e-4) return null; edgeOut.normalize(); edgeUp.addScaledVector(edgeOut, -edgeUp.dot(edgeOut)).normalize();
       const come = Math.atan2(from.dot(edgeOut), -from.dot(edgeUp)), under = ease((Math.abs(come) - 2) / 1.14), a = mix(clamp(come, -.2, 1.7), .75, under), c = Math.cos(a), d = Math.sin(a);
       bx.copy(edgeOut).multiplyScalar(c).addScaledVector(edgeUp, d).multiplyScalar(s); by.copy(edgeUp).multiplyScalar(c).addScaledVector(edgeOut, -d); bz.crossVectors(bx, by); const slant = clamp(-Math.atan2(from.dot(bz), Math.max(.15, -from.dot(by))), -.75, .75); swingC.copy(by); by.multiplyScalar(Math.cos(slant)).addScaledVector(bz, Math.sin(slant)); bz.crossVectors(bx, by); return to.setFromRotationMatrix(M4.makeBasis(bx, by, bz));
@@ -1200,7 +1201,7 @@ export function makeRider(o) {
   /* Gear that has come off. `lost` has a bit for each piece (yard.js). `piece` gives a copy of one to lie in the snow. */
   let gone = 0; const naked = [null, null];
   function strip(lost) {
-    if (lost === gone) return; gone = lost; if (!isBoard) [0, 1].forEach(i => packs[i].children.length && kit.forEach(m => { if (m.parent === gearG[i]) m.layers.mask = lost >> i & 1 ? 0 : 1; }));
+    if (lost === gone) return; gone = lost; if (!isBoard) [0, 1].forEach(i => packs[0].children.length && kit.forEach(m => { if (m.parent === gearG[i]) m.layers.mask = lost >> (one ? 0 : i) & 1 ? 0 : 1; }));
     poles.forEach((m, i) => { m.layers.mask = lost >> 2 + i & 1 ? 0 : 1; }); gog.layers.mask = lens.layers.mask = lost & 16 ? 0 : 1; ink?.geometry.userData.show(!(lost & 128), !(lost & 16) && C.eyes !== 'none');
     // The skin and hair under a hat or goggles are cut away to save work, so the first time one comes off, a head without it is made: with hair, and a whole crown
     const hatless = lost & 128 && flies, which = (hatless ? 2 : 0) | (lost & 16 ? 1 : 0);
@@ -1233,7 +1234,7 @@ export function makeRider(o) {
   // The skis or board on their own, lying flat with the tips along z.
   function leave() { const g = new THREE.Group(); g.userData.tails = tails; packs.forEach((x, i) => { const c = x.clone(); c.position.copy(lying[i]); c.quaternion.identity(); g.add(c); }); return g; }
   pose({}); root.updateMatrixWorld(true);
-  packs.forEach((x, i) => { un.copy((isBoard ? deck : gearG[i]).matrixWorld).invert(); if (isBoard) un.premultiply(new THREE.Matrix4().makeRotationY(Math.PI / 2 * (o.goofy ? 1 : -1))); kit.forEach(m => { if (!isBoard && m.parent !== gearG[i]) return; const c = new THREE.Mesh(m.geometry, m.material); c.matrixAutoUpdate = false; c.matrix.multiplyMatrices(un, m.matrixWorld); c.castShadow = c.receiveShadow = true; if (binds.includes(m)) c.userData.bind = binds.indexOf(m); x.add(c); }); });
+  packs.forEach((x, i) => { un.copy((isBoard ? deck : gearG[i]).matrixWorld).invert(); if (isBoard) un.premultiply(new THREE.Matrix4().makeRotationY(Math.PI / 2 * (o.goofy ? 1 : -1))); if (one) un.premultiply(new THREE.Matrix4().makeTranslation(APART, 0, 0)); kit.forEach(m => { if (!isBoard && !one && m.parent !== gearG[i]) return; const c = new THREE.Mesh(m.geometry, m.material); c.matrixAutoUpdate = false; c.matrix.multiplyMatrices(un, m.matrixWorld); c.castShadow = c.receiveShadow = true; if (binds.includes(m)) c.userData.bind = binds.indexOf(m); x.add(c); }); });
   // How far ahead of the boots the skis meet the snow in a press, or behind them on the tail. The rest of the ski and the rider turn about that spot.
   const bite = p => { const n = pressOf(p); return n.fold ? n.end * standAt(n.angle, n.end).out * n.fold : 0; }; // the weight moves there as the chest does
   // A contest bib over whatever is worn (bib.js), or none. An open jacket goes over the front of it, so the shirt underneath carries that half.

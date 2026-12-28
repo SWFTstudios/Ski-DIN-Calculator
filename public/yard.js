@@ -23,12 +23,12 @@ export const strain={
   wrench:k=>k/6.2 // metres a second a tumbling ski is knocked away from its boot
 };
 // The skis that let go under these two strains, as bits.
-export const letGo=(p,[l,r])=>{if(p.board||p.foot||p.keeps)return 0;const k=p.din/(p.dinFit||p.din)*(p.elastic||1);return (l>k&&!(p.lost&1)?1:0)|(r>k&&!(p.lost&2)?2:0);};
+export const letGo=(p,[l,r])=>{if(p.board||p.foot||p.keeps)return 0;if(p.mono)l=r=Math.max(l,r)*.9; /* both boots on one board: it goes as one, and comes off as the first ski */const k=p.din/(p.dinFit||p.din)*(p.elastic||1);return (l>k&&!(p.lost&1)?1:0)|(r>k&&!p.mono&&!(p.lost&2)?2:0);};
 export const YARD=5.1; // metres a second taken off you in a tenth of a second
 
 /* ---------- throwing ---------- */
 const throwOf=(at,vel)=>({t:0,s:at[2],x:at[0],y:at[1],vs:vel[2],vx:vel[0],vy:vel[1],k:Math.random()*97});
-export function throwSki(p,i,at,vel){p.lost|=1<<i;p['off'+i]=throwOf(at,vel);}
+export function throwSki(p,i,at,vel){if(p.mono&&i)return;p.lost|=1<<i;p['off'+i]=throwOf(at,vel);}
 export function yardSale(p,at,vel,{poles}){
   if(p.din>50)return false; // in a lesson everything stays on
   let bits=SOFT|(poles?POLES:0);if(!(bits&~p.lost))return false;

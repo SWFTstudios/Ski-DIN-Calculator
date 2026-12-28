@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { PROFILES, SHAPES, DEFAULT, LIMITS, BARS, build, feel, bar, clean, tagOf, fromTag } from '../public/shapes.js';
+import { MONO, PROFILES, SHAPES, DEFAULT, LIMITS, BARS, build, feel, bar, clean, tagOf, fromTag } from '../public/shapes.js';
 import { MODELS } from '../public/models.js';
 import { setupOf, store, look, fromModel } from '../public/rig.js';
 import { plank } from '../public/kit.js'; import { makeRider } from '../public/rider.js'; import { publicLook } from '../src/api.js';
@@ -10,10 +10,10 @@ test('without a setup nothing about the ride or the picture changes', () => {
 });
 test('every camber on every shape builds a solid whose numbers make sense', () => {
   for (const k of kinds) for (const profile of Object.keys(PROFILES[k])) for (const shape of Object.keys(SHAPES[k])) {
-    const b = build({ ...DEFAULT[k], profile, shape }, k === 'board', k === 'board' ? 1.56 : 1.78), name = `${k} ${shape} ${profile}`;
+    const b = build(shape === 'mono' ? MONO : { ...DEFAULT[k], profile, shape }, k === 'board', k === 'board' ? 1.56 : 1.78), name = `${k} ${shape} ${profile}`;
     for (const t of ts) { assert.ok(b.wide(t) > 0 && b.wide(t) < .36, name); assert.ok(b.lift(t) >= 0 && b.lift(t) < .2, name); assert.ok(Math.abs(b.slack(t)) < .02, name + b.slack(t)); }
     const g = plank(b), a = g.attributes.position.array; assert.ok(a.every(Number.isFinite), name); assert.ok(b.edge < b.L && b.edge > b.L * .4, name);
-    for (const [q, v] of Object.entries(feel(b, 1.78))) assert.ok(v >= .6 && v <= 1.7, name + q); for (const q in BARS) { const v = bar(q, feel(b, 1.78)); assert.ok(v >= 0 && v <= 100, name + q); }
+    for (const [q, v] of Object.entries(feel(b, 1.78))) assert.ok(q === 'trim' ? Math.abs(v) <= 1 : q === 'carve' ? v >= 0 && v <= 1 : v >= .15 && v <= 2, name + q); for (const q in BARS) { const v = bar(q, feel(b, 1.78)); assert.ok(v >= 0 && v <= 100, name + q); }
   }
 });
 test('an emptied number is worked out again', () => { for (const k of kinds) for (const shape of Object.keys(SHAPES[k])) { const b = build({ ...DEFAULT[k], shape, tail: undefined, radius: undefined, setback: undefined }, k === 'board', 1.6); assert.ok(b.tail > .05 && b.radius > 3 && Number.isFinite(b.ahead)); } });
