@@ -6,6 +6,7 @@ import './selfie.js';
 import './cell.js';
 import { moveBody, applyBody } from './motion.js';
 import { alive } from './alive.js';
+import { EASY, calmDown, easyArms } from './easy.js';
 import {fluid,follow as follow_} from './fluid.js';
 import { lounging } from './lounge.js';
 import { deckAt } from './inside.js';
@@ -90,7 +91,7 @@ export function spawn(course,s=0,x=0){
     low:false,lowTime:0,crouch:0,way:0,combo:0,noseReady:true,resume:false,from:[0,0],
     cell:'', // which phone is in that hand instead of the pole, if any
     pole:0,poleHand:0,poleTo:1,poleLen:1.2,poleX:0,poleY:0,poleZ:1, // a 360 camera on a pole: held by the left (1) or right (-1) hand, how long, and which way it points in body space
-    ...MOVES, ...GIVE, ...TIGHT, knew:0, poles:true, // falling, sitting, crawling, hopping and noticing things: moves.js
+    ...MOVES, ...EASY, ...GIVE, ...TIGHT, knew:0, poles:true, // falling, sitting, crawling, hopping and noticing things: moves.js
     trace:null,style:null,dip:0,dipFree:false,manual:0,poise:0,poiseV:0,laid:0,fresh:false,wayWas:0,plain:false, // stick moves, landing into a press and holding it
     charge:0,popNow:false,balance:0, // for the screen and for vibration: how loaded the pop is, the best moment to let go, and how far off balance (past 1 you fall)
     done:false,time:0,stats:{top:0,air:0,drop:0,tricks:0,rails:0,best:0,bestName:'',falls:0}};
@@ -1649,7 +1650,7 @@ export function advance(p,course,seconds,board=false,poles=false){
     suspension(p,course,dt);
     moveBody(p,dt);
     if(p.foot||p.tumble||p.pipe)Object.assign(p,GIVE);else{const m=motionOf(p,course);recoil(p,dt,m.vel,p.yaw+course.turned(p.s),p.surface==='air'?p.spin:p.rate+p.pivotRate);}
-    collect(p,course,dt);saving(p,dt);
+    collect(p,course,dt);saving(p,dt);calmDown(p,dt);
     const air=p.surface==='air', tuck=p.way?0:Math.max(0,p.gas)*clamp((p.v-4)/5,0,1);
     // Legs: long just after the pop, folded in the middle of the air, reaching for the snow, then soaking up the hit.
     const bend=air?(p.popped&&p.airTime<.14?.04:.16+.34*clamp((p.airTime-.1)*4,0,1)*clamp(p.left*4,0,1)+(Math.abs(p.flip)>3?.3:0))*(1-.75*p.laid*(p.tucked?0:1)):
@@ -2041,6 +2042,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   // Low over a knuckle the loaded end hangs to the snow and the chest stays up over it. A hand drag takes over the whole body.
   const nosed=air?Math.min(1,Math.abs(p.trail)*3):0, drag=air&&p.hands>.001?dragging(p,course?Math.max(0,p.y-course.height(p.s,p.x)):.4,r.H,r.pivot):air&&p.furl+p.pike>.001?balled(p):null;
   if(nosed){pose.lean-=p.pitch*.55*nosed;pose.arms+=.25*nosed;pose.float*=1-.45*nosed;}
+  if(!put)easyArms(p,pose,{free:free*(1-sit)*(1-over)*(1-tuck)*(1-push)*(1-clamp(pose.push||0,0,1))*(1-clamp(p.prepare||0,0,1))*(1-.7*across*clamp(p.v/6,0,1))*(1-.15*wedge)*(1-clamp(Math.abs(weight)*3,0,1))*(1-clamp(p.chop*2||0,0,1))*(1-clamp(p.stall||0,0,1))*(1-clamp(p.wallHold||0,0,1))*(1-(pose.wind?.w||0))*(1-clamp((p.absorb||0)*1.6,0,1)),deep:Math.abs(edge),back,poles:sticks,board,full:!!(p.pole||r.boom?.on||r.o.extras?.includes('boombox')),seed:(r.o.cm||175)%7*.31},gone>.6||!m.easy?m.easy={}:m.easy,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   fluid(pose,gone>.6||!m.fluid?m.fluid={}:m.fluid,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15)))); // no part of the body starts or stops at full speed
   shaken(p,pose);if(p.saveHand&&!put&&!air&&!rail)put=handDown(p);
   if(drag&&!(p.hands>.001))drag.w*=ease_(p.left*5); // unrolled again by the time the snow comes
