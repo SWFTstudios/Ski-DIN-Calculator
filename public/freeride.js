@@ -501,7 +501,7 @@ function pressure(p,dt){
   p.pressV+=dt*(165*(target-p.press)-21*p.pressV);
   p.press=clamp(p.press+dt*p.pressV,-1,1);
   // On the tail, the last of the stick's travel sits you further back and bends the skis more, whichever way the press was started.
-  p.sitBack=follow(p.sitBack,target<-.2&&p.press<-.3?clamp((-p.gas-.5)/.45,0,1):0,target<0?6:12,dt);
+  p.sitBack=follow(p.sitBack,p.board?(Math.abs(target)>.2||p.surface==='air'&&p.dip?clamp((Math.abs(p.gas)-.5)/.35,0,1):0):target<-.2&&p.press<-.3?clamp((-p.gas-.5)/.45,0,1):0,p.board?(Math.abs(target)>.2||p.dip?9:6):target<0?6:12,dt);
   if(p.surface==='air')return;
   // While an end is loaded the stick moves your weight and never brakes. Still back when the press is over, it gets a moment before it does.
   if(!stopped(p)&&(Math.abs(target)>.2||Math.abs(p.press)>.3||Math.abs(p.pivotTurn)>.05)&&p.gas<=-.25){p.gasReady=false;p.gasWait=0;}
@@ -1972,6 +1972,17 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   pose.look+=counter*1.4+m.lead*.7;
   pose.twist+=m.lead;
   pose.hipX+=board?side*weight*.119:0;
+  /* Right back on one end of a board: that end bends flat, the other stands up in the air, the hips hang over the back foot with that leg folded and the
+     front one reaching up the board, and the arm on the high side goes up over the head to hold you there. It comes down slowly when you let go. */
+  if(board){
+    const l=m.loft||={side:-1,arm:{on:1,x:0,m:0,v:0}};if(Math.abs(p.press)>.3)l.side=Math.sign(p.press);
+    const k=rail||p.foot||p.tumble||p.twin?0:p.sitBack;
+    if(air&&p.dip)l.side=p.dip;
+    pose.loft=l.side*(air?0:k);
+    const over=clamp(follow_(l.arm,k,k>.5?26:6,dt_),0,1);
+    if(!air){pose.hipX+=side*l.side*.085*k;pose.crouch-=.06*k;pose.tilt+=side*l.side*.2*k;}
+    if(over>.002)pose.fling=[1,-1].map(s=>s*side*l.side<0?{x:.05+1.8*over*(1-over),y:.38,z:.02,w:over}:{x:.2,y:-.14,z:.03,w:.75*over});
+  }
   pose.shift=board?0:(weight-held)*.15;
   // Holding it is a balancing act: the chest keeps rocking a little to stay over the bend in the skis.
   pose.lean+=board?0:(weight-held)*.12+held*(.035*Math.sin(p.sway*1.9)+.02*Math.sin(p.sway*3.1));

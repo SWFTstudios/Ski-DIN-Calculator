@@ -48,7 +48,7 @@ const ways=[J.line&&lined(p,J.line),...crewP.map(o=>o.f.line&&lined(o.p,o.f.line
 for(let t=0;t<J.ride&&!p.done;t+=1/60){if(p.msg&&p.msg!==msg)window.said.push([+t.toFixed(1),msg=p.msg]);if(ways[0]){ways[0](t);if(p.stats?.falls&&!window.fell)window.fell=t.toFixed(1);}else if(J.walk){if(!t)Object.assign(p,{foot:true,surface:'foot',jog:J.walk>1,kit:{s:p.s,x:p.x,turn:0,heading:0}});p.gas=1;}else if(J.drive&&t>=(J.drive[0][0]))byHand(p,J.drive,t);else pilot(p,c,mind,1/60,crewP.map(o=>o.p));advance(p,c,1/60,!!J.board,!!J.poles);
   crewP.forEach((o,k)=>{if(ways[k+1])ways[k+1](t);else if(o.f.drive)byHand(o.p,o.f.drive===1?J.drive:o.f.drive,t,o.f.x-(J.x||0),o.f.late||0);else pilot(o.p,c,o.mind,1/60,[p,...crewP.map(q=>q.p)]);advance(o.p,c,1/60,!!o.f.board);o.shown=true;});tape.add(1/60,p,crewP,c);}
 Math.random=real;const take=tape.done(true);if(J.time||J.sky)take.air={time:J.time||'own',sky:J.sky||'own'};
-const W=makeWorld(document.getElementById('c'),{hud(){},taped(){},hear(){},run:J.run,weather:{time:J.time,sky:J.sky},input(){},labels:{me:document.createElement('b')}});
+const W=makeWorld(document.getElementById('c'),{hud(){},taped(){},hear(){},run:J.run,weather:{time:J.time,sky:J.sky},input(){},helmetLamp:J.helmet!==0,labels:{me:document.createElement('b')}});
 W.setMe(look);W.setBots(friends.map(f=>({sport:f.board?'board':'ski',goofy:!!f.goofy,cm:176,kg:72,skin:f.skin||'#8a5a3c',...WARDROBE.kit(f.kit),...f.wear,name:'',ids:[],bag:[],air:[{}],lane:0,pace:12,el:document.createElement('b')})));
 await new Promise(r=>setTimeout(r,1500));
 if(friends.length){W.dressBots();await W.rivals(friends.map((_,i)=>i));} // friends get a whole body before the first picture

@@ -148,6 +148,7 @@ const steel=(sport,name,note,{kind='rail',v=8.5,side=0,on=0,swaps=[],out,slide,r
     }else{mem.air=true;const n=mem.hops??-1;p.move=mem.out?(typeof out==='function'?out(p):out):n<0?(typeof on==='function'?on(p):on):swaps[n]?swaps[n](p):0;}
   },
   from:(p,t,mem,c)=>p.s>100+c.rails[0].on-p.v*.75,to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
+const offBox=()=>steel(BOARD,'Off a box onto the tail','Half a turn off the end, one arm up over the head, and the tail touches first. The nose stays high, then comes down slowly.',{key:'box-off-tail',kind:'box',v:10,out:.62,tail:2});
 // Off a small kicker and across a gap onto the rail: room to turn more than a quarter, or to grab, before the steel. `spin` is in degrees, + to the left.
 const gapRail=()=>keep('ontogap',()=>plainSlope(9,[{kind:'jump',name:'Kicker',size:'S',s:94,x:0,h:1.1,angle:25,table:.1,land:1,deck:0,width:3,kick:0},{kind:'rail',name:'Rail',s:106.5,x:0,colour:'#e2492f',path:[[0,.8],[20,.8]],bare:true,gap:true}]));
 const onto=(sport,name,note,{spin=0,grab,...more})=>make('rails',sport,name,note,{hill:gapRail,start:()=>({s:78,v:10.5}),
@@ -315,6 +316,10 @@ export const MOVES=[
   steel(BOARD,'Tail press on a log','Weight on the back boot, the nose bent up in front.',{key:'log-tail-press',kind:'log',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
   steel(BOARD,'Nose press on a box','Front leg bent, tail in the air.',{key:'rail-nose',kind:'box',slide:(p,t)=>{p.gas=t>.15?1:0;}}),
   steel(BOARD,'Tail press on a box','Back leg bent, nose in the air.',{key:'rail-tail',kind:'box',slide:(p,t)=>{p.gas=t>.15?-1:0;}}),
+  {...offBox(),act(p,c,t,mem){
+    offBox().act(p,c,t,mem);if(!mem.out||p.rail)return;
+    if(p.surface==='air'&&p.left<.42){p.move=0;p.gas=-.9;}else if(p.surface==='snow'){mem.down??=t;p.move=0;p.gas=t-mem.down<.75?-.9:0;}
+  }},
 
   /* takeoffs */
   ...both(s=>[
@@ -489,8 +494,8 @@ function butter(way){return (p,t,c,mem)=>{
 };}
 function pressLanding(p,c,t,mem){
   if(p.surface==='snow'&&!mem.flew){p.move=p.gas=0;if((p.lipIn??9)<.5&&!p.held&&!p.windup&&!mem.let)loadPad(p,0,0,c);if(p.popNow&&p.held){release(p,c);mem.let=true;}}
-  else if(p.surface==='air'){mem.flew=true;p.gas=p.left<.3?-.62:0;}
-  else{mem.landed??=t;p.gas=t-mem.landed<1.2?-.62:0;}
+  else if(p.surface==='air'){mem.flew=true;p.gas=p.left<.45?p.board?-.9:-.62:0;}
+  else{mem.landed??=t;p.gas=t-mem.landed<(p.board?.8:1.2)?p.board?-.9:-.62:0;}
 }
 export const moveById=id=>MOVES.find(m=>m.id===id);
 // The builders, for trickmoves.js, which makes a move out of any trick in the trick library.
