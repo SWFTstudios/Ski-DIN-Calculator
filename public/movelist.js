@@ -208,7 +208,8 @@ const weave=(wide,every)=>(p,t)=>{p.move=wide*Math.sin(t*2*pi/every);p.gas=0;};
 const aim=(p,a,k=1)=>{p.move=k*Math.sin(a*rad);p.gas=k*Math.cos(a*rad);};
 // Rolls the stick round the edge from one side to another just before the lip. This is what picks a cork, a misty or a flatspin.
 const rollStick=(from,to)=>({wind:(p,left)=>{if(left<.45)aim(p,from+(to-from)*clamp((.2-left)/.16,0,1));},air:(p,t)=>{if(p.left>.5&&t<.6)aim(p,to);}});
-const flip=way=>({wind:(p,left)=>{if(left<.45)p.gas=way;},air:p=>{p.gas=Math.abs(p.pitch)<3?way:0;}});
+// One flip on a big jump takes the whole jump: the longer the flight, the softer the stick, and then you stretch out and wait for the snow.
+const flip=way=>({wind:(p,left)=>{if(left<.45)p.gas=way;},air:p=>{p.gas=Math.abs(p.pitch)<2&&p.flipTo==null?way*clamp(1/(p.airTime+p.left-.5),.42,1):0;}});
 const tap=way=>p=>Math.abs(p.yaw-p.startYaw)<2.2?way:0;
 
 /* Real riders doing each grab: a video, where in it the grab comes, and who made it. The poses in rider.js were checked against these. */
