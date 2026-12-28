@@ -141,6 +141,21 @@ const steel=(sport,name,note,{kind='rail',v=8.5,side=0,on=0,swaps=[],out,slide,r
     }else{mem.air=true;const n=mem.hops??-1;p.move=mem.out?(typeof out==='function'?out(p):out):n<0?(typeof on==='function'?on(p):on):swaps[n]?swaps[n](p):0;}
   },
   from:(p,t,mem,c)=>p.s>100+c.rails[0].on-p.v*.75,to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
+// Off a small kicker and across a gap onto the rail: room to turn more than a quarter, or to grab, before the steel. `spin` is in degrees, + to the left.
+const gapRail=()=>keep('ontogap',()=>plainSlope(9,[{kind:'jump',name:'Kicker',size:'S',s:94,x:0,h:1.1,angle:25,table:.1,land:1,deck:0,width:3,kick:0},{kind:'rail',name:'Rail',s:106.5,x:0,colour:'#e2492f',path:[[0,.8],[20,.8]],bare:true,gap:true}]));
+const onto=(sport,name,note,{spin=0,grab,...more})=>make('rails',sport,name,note,{hill:gapRail,start:()=>({s:78,v:10.5}),
+  act(p,c,t,mem){
+    const f=c.rails[0], end=(f.s+f.off-p.s)/Math.max(1,p.v);p.move=p.gas=0;
+    if(p.rail){mem.sat??=t;p.level='intermediate';p.move=balance(p);if(end<.3&&!mem.out){mem.out=true;pop(p,c);}return;}
+    if(p.surface==='air'){
+      mem.flew=true;if(mem.sat)return;p.level='advanced';p.move=clamp((spin*rad-(p.yaw-p.startYaw))*2.6-p.spin*.2,-1,1);
+      if(grab!==undefined){if(p.airTime>.12&&p.left>.45&&!mem.let)loadPad(p,.7*Math.sin(grab*pi/4),.7*Math.cos(grab*pi/4),c,false);else if(p.held){release(p,c);mem.let=true;}}
+      return;
+    }
+    if(mem.sat){mem.landed??=t;return;}
+    p.level='advanced';if(p.lipIn!==null&&p.lipIn<.5&&!mem.held&&!mem.flew){loadPad(p,0,0,c);mem.held=true;}if(mem.held&&p.popNow){release(p,c);mem.held=false;}
+  },
+  from:p=>p.surface==='air'||p.lipIn!==null&&p.lipIn<1.1,to:(p,t,mem)=>mem.landed!==undefined,tail:1.1,...more});
 const boots=(group,sport,name,note,{deg=4,soft=0,secs=3,lead=1,act,start,...more})=>make(group,sport,name,note,{hill:()=>slope(deg,soft),
   start:()=>({foot:true,surface:'foot',v:0,kit:group==='about'?{s:30,x:9,turn:0,heading:0}:{s:60,x:0,turn:0,heading:0},...start}),act:(p,c,t,mem)=>act?.(p,t-lead,c,mem),from:(p,t)=>t>lead,to:(p,t)=>t>=secs,...more});
 /* Street jams. Several things to ride in a row or side by side. `each(p, t, n, c, mem)` has the stick on the n-th of them (0 first), `t` seconds in,
@@ -155,6 +170,10 @@ const street=(sport,name,note,{hill,v=7,on=1,each,fly,last=1,tail=.9,start,...mo
     else if(p.surface==='air'){mem.flew=true;p.move=n<0?on:fly?.(p,p.airTime,n)||0;}
     else{const f=c.rails.find(f=>f.s>p.s);if(f&&p.nextRail===f&&p.s>f.s-p.v*.33)pop(p,c);if(n+1>=last)mem.landed??=t;}
   },from:p=>p.s>100-p.v*.7,to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
+const leaning=way=>p=>{p.move=clamp((.36*way-p.tip)*2.6-p.tipV*.6,-1,1);}; // a little to one side, so that ski carries you
+// Standing on the foot on that side first, so you see the change of feet, then across. And from both skis, once they are on.
+const stepping=side=>(p,t,n)=>{if(!n&&t<.2)p.move=side;else leaning(side)(p);if(n===0&&t>.6)p.move=side;if(n===0&&t>.6)p.low=true;return n===0&&t>.84;};
+const level=side=>(p,t,n)=>{if(n===0&&t>.95)p.move=side;return n===0&&t>1.02&&p.sideTime>.13;};
 const across=side=>(p,t,n)=>{if(n===0&&t>.5)p.move=side;return n===0&&t>.65&&p.sideTime>.13;}; // held over to that side, then a pop
 // On the stairs, down or up. At a handrail or a wall, `away` metres from it.
 const SIDE=pi/2, stairs=(group,sport,name,note,up,{start,...more})=>boots(group,sport,name,note,{hill:stairHill,view:up?2.2:.95,lead:.9,start:{s:up?STAIRS.s+STAIRS.n*TREAD+(more.fast?4:2):STAIRS.s-(more.fast?4:2),...(up?{turn:pi,yaw:pi,view:pi}:{}),...start},act:p=>{p.gas=1;p.run=!!more.fast;},...more});
@@ -221,7 +240,8 @@ export const MOVES=[
   huck(BOARD,'Tail butter 180 double back','Half a turn on the tail, then round twice.',{key:'tail-butter-double',v:16.5,press:-1,turn:1,round:.62,over:[0,-1],push:.5,says:/Tail butter 180° · Switch Double backflip/}),
   huck(BOARD,'Tail drag','Over the back foot, the tail left trailing on the snow.',{key:'tail-drag',press:-1,keep:-.8,says:/Tail drag/}),
   /* rails */
-  steel(SKI,'50-50 on a rail','One ski on the steel, the other beside it.',{key:'rail-straight',kind:'long',says:/Straight|50-50/i}),
+  steel(SKI,'50-50 on a rail','One ski on the steel, the other one hanging beside it.',{key:'rail-straight',kind:'long',slide:leaning(1),says:/Straight|50-50/i}),
+  steel(SKI,'Perfect 50-50','Dead level, so both skis are on: pressed together like a roof over the rail.',{key:'rail-perfect',kind:'long',says:/both skis on/i}),
   steel(SKI,'50-50 on a box','Both skis flat on top, boots almost touching.',{key:'box-straight',kind:'box',says:/Straight|50-50/i}),
   steel(SKI,'Railslide','A quarter turn onto the rail, feet either side of it, eyes on the end.',{key:'railslide',kind:'long',on:1,says:/90°|slide/i}),
   steel(SKI,'Pedaling','The front ski does it, heel down one way, tip down the other.',{key:'pedaling',kind:'long',on:1,start:{level:'beginner'},slide:(p,t)=>{p.move=clamp(balance(p)+.8*Math.sin(t*9),-1,1);}}),
@@ -236,7 +256,10 @@ export const MOVES=[
   steel(SKI,'Down-flat-down','The legs stretch over each kink to keep the skis on.',{key:'kinked',kind:'kink'}),
   /* street */
   street(SKI,'Rail to rail','Sideways on one, a hop across, and still sideways on the next. One foot reaches while the other is leaving.',{key:'transfer',last:2,hill:()=>bars([0,0,11],[3,2,13]),each:across(1),says:/Transfer/}),
-  street(SKI,'Rail to rail from a 50-50','Straight along the first, then a step across to the second.',{key:'transfer-straight',last:2,on:0,hill:()=>bars([0,0,11],[3,2,13]),each:across(1),says:/Transfer/}),
+  street(SKI,'Rail to rail from a 50-50','Hop onto the other foot, so the near one is free to reach, then step across onto it.',{key:'transfer-straight',last:2,on:0,hill:()=>bars([0,0,11],[3,2,16]),each:stepping(1),says:/Transfer/}),
+  street(SKI,'Rail to rail to the right','The same step the other way: off the left foot, onto the right one.',{key:'transfer-straight-right',last:2,on:0,hill:()=>bars([0,0,11],[3,-2,16]),each:stepping(-1),says:/Transfer/}),
+  street(SKI,'Rail to rail off both skis','From a perfect 50-50: one quick, even push, the leading leg shoots out and the other one follows.',{key:'transfer-both',last:2,on:0,hill:()=>bars([0,0,11],[3,2,16]),each:level(1),says:/both skis on.*Transfer/}),
+  street(SKI,'Off both skis to the right','The same quick hop the other way, right leg first.',{key:'transfer-both-right',last:2,on:0,hill:()=>bars([0,0,11],[3,-2,16]),each:level(-1),says:/both skis on.*Transfer/}),
   street(SKI,'Swap to the next rail','The hop across and a half turn in one: you land facing the other way.',{key:'swap-transfer',last:2,hill:()=>bars([0,0,11],[3,2,13]),each:across(1),fly:(p,t,n)=>n===0?-1:0,says:/Front swap transfer/}),
   street(SKI,'There and back','Across to the second rail, and across again to the third.',{key:'there-and-back',last:3,hill:()=>bars([0,0,9],[3,2,11],[9,0,11]),each:(p,t,n)=>{if(n<2&&t>.35)p.move=n?-1:1;return n<2&&p.sideTime>.18;},says:/Transfer · Transfer/}),
   street(SKI,'Rail gap','Off the end of one and onto the start of the next, with nothing under you.',{key:'rail-gap',last:2,hill:()=>bars([0,0,7],[9.5,0,9,.3]),each:(p,t,n,c)=>n===0&&p.s>106,says:/Rail gap/}),
@@ -244,10 +267,24 @@ export const MOVES=[
   street(SKI,'Stop on a ledge','Edges set until you stand still on top, a moment there, then a hop off to the side.',{key:'ledge-stall',v:6.5,hill:ledgeHill,each:(p,t)=>{if(t>.3&&t<2.6)p.gas=-1;if(t>2.7)p.move=1;return t>2.7&&p.sideTime>.2;},says:/Stall/}),
   street(SKI,'Down the stairs','Skis across two or three steps at a time, legs soft, head still.',{key:'ski-stairs',hill:stairHill,start:{s:STAIRS.s-9,x:0,v:6},from:p=>p.s>STAIRS.s-4,to:p=>p.s>STAIRS.s+STAIRS.n*TREAD+1,says:/Down the stairs/}),
   steel(BOARD,'50-50','Board along the rail, weight over both feet.',{key:'fifty',kind:'long',says:/50-50/}),
-  steel(BOARD,'Boardslide','Board across the rail, knees soft, shoulders square to the end.',{key:'boardslide',kind:'long',on:1,says:/slide|90/i}),
+  steel(BOARD,'Backside boardslide','Nose over first, chest to the end of the rail. Long legs onto it, sink into it, then the weight rocks from boot to boot.',{key:'boardslide',kind:'long',side:-1.1,on:1,start:{level:'beginner'},says:/Backside Boardslide/}),
+  steel(BOARD,'Frontside boardslide','The rail in front of you, so you slide with your back to where you are going and look over the front shoulder.',{key:'boardslide-front',kind:'long',side:1.1,on:-1,start:{level:'beginner'},says:/Frontside Boardslide/}),
+  steel(BOARD,'Frontside lipslide','Tail over first, so the back boot is the one that lands hard.',{key:'lipslide',kind:'long',side:1.1,on:1,start:{level:'beginner'},says:/Frontside Lipslide/}),
+  steel(BOARD,'Backside lipslide','Tail over first with the rail behind you, sliding with your back to the end.',{key:'lipslide-back',kind:'long',side:-1.1,on:-1,start:{level:'beginner'},says:/Backside Lipslide/}),
+  steel(BOARD,'Rocking on the rail','Working it on purpose: down on one boot, down on the other, like a seesaw.',{key:'seesaw',kind:'long',side:-1.1,on:1,start:{level:'beginner'},slide:(p,t)=>{p.move=clamp(balance(p)+.75*Math.sin(t*8.7),-1,1);}}),
+  steel(BOARD,'Blunt slide','All the way across the rail and down on just the tail, nose up.',{key:'blunt',kind:'long',side:-1.1,on:1,start:{level:'beginner'},slide:(p,t)=>{p.gas=t>.1?-1:0;},says:/Blunt slide/}),
+  steel(BOARD,'Noseslide','Across the rail over the front boot, tail up.',{key:'noseslide',kind:'long',side:-1.1,on:1,start:{level:'beginner'},slide:(p,t)=>{p.gas=t>.1?1:0;},says:/Noseslide/}),
+  steel(BOARD,'Tailslide','Tail over first and stood on, the nose left behind.',{key:'tailslide',kind:'long',side:-1.1,on:-1,start:{level:'beginner'},slide:(p,t)=>{p.gas=t>.1?-1:0;},says:/Tailslide/}),
+  steel(BOARD,'Noseblunt slide','Tail over first and all the way across, down on just the nose with the tail bent up behind.',{key:'noseblunt',kind:'long',side:-1.1,on:-1,start:{level:'beginner'},slide:(p,t)=>{p.gas=t>.1?1:0;},says:/Noseblunt slide/}),
   steel(BOARD,'Swap','Across the rail, then a hop half way round.',{key:'swap',kind:'long',on:1,swaps:[p=>Math.sin(p.startYaw)>0?-1:1],says:/swap/i}),
-  steel(BOARD,'270 out','Boardslide, then three quarters of a turn off the end.',{key:'270-out',kind:'long',on:1,out:p=>Math.sin(p.startYaw)>0?1:-1,says:/270|450/}),
+  onto(BOARD,'270 on, to the left','Three quarters of a turn, eyes over the shoulder until the rail comes back into view, and down with it between the boots.',{key:'270-on',spin:270,says:/270/}),
+  onto(BOARD,'270 on, to the right','The same turn the other way round.',{key:'270-on-right',spin:-270,says:/270/}),
+  onto(BOARD,'180 on','Half a turn over the gap and onto the rail riding switch.',{key:'180-on',spin:180,says:/180/}),
+  onto(BOARD,'Grab onto the rail','Indy over the gap, let go, then the legs reach down long for the steel.',{key:'indy-on',spin:90,grab:dial(true).ring.findIndex(x=>x[0]==='indy'),says:/Indy/}),
+  steel(BOARD,'270 out','Boardslide, then three quarters of a turn off the end. The shoulders go first and the board follows.',{key:'270-out',kind:'long',on:1,out:p=>Math.sin(p.startYaw)>0?1:-1,says:/270|450/}),
+  steel(BOARD,'270 out the other way','The same off the end, turning back against the way you came on.',{key:'270-out-back',kind:'long',on:1,out:p=>Math.sin(p.startYaw)>0?-1:1,says:/270|450/}),
   street(BOARD,'Rail to rail','Across the first rail, a hop to the side, and across the next.',{key:'transfer',last:2,hill:()=>bars([0,0,11],[3,2,13]),each:across(1),says:/Transfer/}),
+  street(BOARD,'Rail to rail from a 50-50','A one, two: front boot up while the back one pops, and the front one down first.',{key:'transfer-straight',last:2,on:0,hill:()=>bars([0,0,11],[3,2,16]),each:across(1),says:/Transfer/}),
   street(BOARD,'Rail gap','Off the end of one and onto the start of the next.',{key:'rail-gap',last:2,hill:()=>bars([0,0,7],[9.5,0,9,.3]),each:(p,t,n,c)=>n===0&&p.s>106,says:/Rail gap/}),
   steel(BOARD,'Nose press on a box','Front leg bent, tail in the air.',{key:'rail-nose',kind:'box',slide:(p,t)=>{p.gas=t>.15?1:0;}}),
   steel(BOARD,'Tail press on a box','Back leg bent, nose in the air.',{key:'rail-tail',kind:'box',slide:(p,t)=>{p.gas=t>.15?-1:0;}}),

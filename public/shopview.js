@@ -3,6 +3,7 @@
    shopping.js which one you are looking at. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { LOOK, graphic, makeHead, mirror, plank } from './kit.js';
+import { build } from './shapes.js';
 import { hat, soft } from './wear.js';
 import { gear } from './stuff.js';
 import { skinOf } from './face.js';
@@ -35,7 +36,7 @@ function headWith(id, H = 1.75) {
   add(made.face, paint); add(made.lid, paint); if (!soft(C)) add(made.pads, paint); add(made.frame, paint); add(made.tube, paint); add(made.lens, mirror(C.lens)); if (made.who.skin) add(made.who.skin, skinOf(C)); return g;
 }
 function deckWith(id, board) {
-  const C = { ...LOOK, ...wearOf(id) }, g = new THREE.Group(), len = board ? 1.55 : 1.72; for (const k of board ? [0] : [-1, 1]) { const m = new THREE.Mesh(board ? plank(len, .295, .252, .295, true, true) : plank(len, .118, .09, .112, true), graphic(C, len, k > 0 ? 1 : 0, board)); m.rotation.x = -pi / 2; m.position.x = k * .075; m.receiveShadow = true; g.add(m); }
+  const C = { ...LOOK, ...wearOf(id) }, g = new THREE.Group(), len = board ? 1.55 : 1.72; for (const k of board ? [0] : [-1, 1]) { const m = new THREE.Mesh(board ? plank(build(null, true, len)) : plank(build({ nose: 118, waist: 90, tail: 112 }, false, len)), graphic(C, len, k > 0 ? 1 : 0, board)); m.rotation.x = -pi / 2; m.position.x = k * .075; m.receiveShadow = true; g.add(m); }
   const out = new THREE.Group(); g.rotation.y = pi; out.add(g); return out;
 }
 /* `make(look)` builds a rider and puts it in the picture, as for closeup.js. */

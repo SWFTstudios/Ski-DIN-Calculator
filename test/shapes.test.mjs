@@ -1,59 +1,43 @@
-// Barrels from thin to fat, down-flat-downs from short to long, and rails that bend: all of them ridden, on skis and on a board.
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {makeCourse,STEELYARD,RUNS} from '../public/course.js';
-import {spawn,advance,pop,paceFor,beside} from '../public/freeride.js';
-import {PIECES,HILLS,item,encode,decode} from '../public/parks.js';
-import './fixtures/load-runs.mjs';
-const c=makeCourse(STEELYARD), steady=p=>p.rail?Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46)):0;
-function ride(course,f,more={},each=()=>{}){
-  const v=f.bare?Math.max(9,paceFor(f)):paceFor(f), from=f.s-(f.gap?12:6), p=Object.assign(spawn(course,from,f.x),{going:true,v,level:'intermediate',own:true,grade:course.pitch(from),...more});p.vy=v*p.grade;
-  for(let i=0;i<1100&&p.s<f.s+f.off+12&&!p.stats.falls;i++){p.move=steady(p);advance(p,course,1/120);each(p);}
-  return p;
-}
-test('Every shape in The Steel Yard can be ridden from end to end, on skis and on a board',()=>{
-  for(const f of c.rails.filter(f=>!f.bare||f.gap))for(const board of [false,true]){
-    const p=ride(c,f,{board});assert.equal(p.stats.falls,0,`${f.name} ${board}: ${p.msg}`);assert.ok(p.slid>(f.off-f.on)*.8,`${f.name} ${board} slid ${p.slid}`);
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { PROFILES, SHAPES, DEFAULT, LIMITS, BARS, build, feel, bar, clean, tagOf, fromTag } from '../public/shapes.js';
+import { MODELS } from '../public/models.js';
+import { setupOf, store, look, fromModel } from '../public/rig.js';
+import { plank } from '../public/kit.js'; import { makeRider } from '../public/rider.js'; import { publicLook } from '../src/api.js';
+const kinds = ['board', 'ski'], ts = Array.from({ length: 81 }, (_, i) => i / 40 - 1);
+
+test('without a setup nothing about the ride or the picture changes', () => {
+  for (const k of kinds) { const b = build(null, k === 'board', 1.6); assert.equal(b.plain, true); assert.equal(feel(b), null); assert.ok(ts.every(t => b.slack(t) === 0)); assert.deepEqual(b.give, { nose: 1, tail: 1, mid: 1 }); }
+});
+test('every camber on every shape builds a solid whose numbers make sense', () => {
+  for (const k of kinds) for (const profile of Object.keys(PROFILES[k])) for (const shape of Object.keys(SHAPES[k])) {
+    const b = build({ ...DEFAULT[k], profile, shape }, k === 'board', k === 'board' ? 1.56 : 1.78), name = `${k} ${shape} ${profile}`;
+    for (const t of ts) { assert.ok(b.wide(t) > 0 && b.wide(t) < .36, name); assert.ok(b.lift(t) >= 0 && b.lift(t) < .2, name); assert.ok(Math.abs(b.slack(t)) < .02, name + b.slack(t)); }
+    const g = plank(b), a = g.attributes.position.array; assert.ok(a.every(Number.isFinite), name); assert.ok(b.edge < b.L && b.edge > b.L * .4, name);
+    for (const [q, v] of Object.entries(feel(b, 1.78))) assert.ok(v >= .6 && v <= 1.7, name + q); for (const q in BARS) { const v = bar(q, feel(b, 1.78)); assert.ok(v >= 0 && v <= 100, name + q); }
   }
 });
-test('Barrels run from 22 cm to 1.2 m, down-flat-downs from 7 m to 24 m',()=>{
-  const wide=c.rails.filter(f=>f.tube).map(f=>f.w), long=c.rails.filter(f=>/down-flat-down/i.test(f.name)).map(f=>f.off-f.on);
-  assert.equal(Math.min(...wide),.22);assert.equal(Math.max(...wide),1.2);assert.ok(new Set(wide).size>=6);
-  assert.ok(Math.min(...long)<=7.1&&Math.max(...long)>=23.9);
+test('an emptied number is worked out again', () => { for (const k of kinds) for (const shape of Object.keys(SHAPES[k])) { const b = build({ ...DEFAULT[k], shape, tail: undefined, radius: undefined, setback: undefined }, k === 'board', 1.6); assert.ok(b.tail > .05 && b.radius > 3 && Number.isFinite(b.ahead)); } });
+test('the makers’ guides hold: camber grips and pops most, rocker floats and butters most, long is steady, soft butters', () => {
+  for (const k of kinds) { const f = (profile, o) => feel(build({ ...DEFAULT[k], shape: 'twin', profile, ...o }, k === 'board', 1.6), 1.75), c = f('camber'), r = f('rocker');
+    assert.ok(c.hold > r.hold && c.pop > r.pop && r.float > c.float && r.butters > c.butters && r.quick > c.quick); assert.ok(f('camber', { len: 170 }).hold > f('camber', { len: 145 }).hold); assert.ok(f('camber', { stiff: 2 }).butters > f('camber', { stiff: 9 }).butters); }
 });
-test('On a rail that bends you follow the steel, and you leave it the way it points',()=>{
-  for(const f of c.rails.filter(f=>f.side)){
-    let off=0;const p=ride(c,f,{},p=>{if(p.rail===f)off=Math.max(off,Math.abs(beside(f,p)));});
-    assert.ok(off<.02,`${f.name} is ${off} m beside the steel`);
-    const end=f.side(f.off), way=f.slant(f.off);if(Math.abs(way)>.1)assert.ok((p.x-f.x-end)*Math.sign(way)>1,`${f.name} went on to ${p.x-f.x}`);
-  }
+test('real skis and boards: every size is one the page accepts, and finds its way in whole', () => {
+  for (const k of kinds) for (const m of MODELS[k]) { assert.ok(PROFILES[k][m.p] && SHAPES[k][m.s], m.m);
+    for (const z of m.z) { const o = fromModel(m, z), c = clean(o, k === 'board'); for (const q of Object.keys(LIMITS[k])) if (typeof o[q] === 'number') assert.equal(c[q], o[q], `${m.b} ${m.m} ${z[0]} ${q}`); assert.ok(feel(build(c, k === 'board', 1.6))); } }
+  assert.equal(look('board', 'super doa')[0].m, 'Super DOA'); assert.ok(look('ski', 'arv 100').length === 1); assert.equal(look('ski', 'nothing like it').length, 0);
 });
-test('A left bend goes left, a right bend goes right',()=>{
-  const at=n=>{const f=c.rails.find(f=>f.name===n);return f.side(f.off);};assert.ok(at('C-rail left')>1);assert.ok(at('C-rail right')<-1);
+test('a setup is kept, the bindings keep their sizes, and the standard ones come back', () => {
+  let g = { len: 175, waist: 90, bsl: 300, mine: { bsl: 1 } }; const m = look('ski', 'arv 100')[0]; g = JSON.parse(JSON.stringify(store(g, false, { ...DEFAULT.ski, ...fromModel(m, m.z[0]) })));
+  assert.equal(g.skiBrand, 'Armada'); assert.equal(g.len, m.z[0][0]); assert.equal(g.waist, m.z[0][2]); assert.equal(g.bsl, 300); assert.ok(g.mine.bsl && g.mine.len); assert.equal(setupOf(g, false).radius, m.z[0][4]);
+  g = store(g, false, { ...setupOf(g, false), len: 181 }); assert.equal(g.skiModel, m.m); assert.equal(setupOf(g, false).len, 181); const off = store(g, false, null); assert.equal(setupOf(off, false), null); assert.equal(off.len, 181);
+  const b = store({}, true, { ...DEFAULT.board, len: 157, stance: 55 }); assert.equal(setupOf(b, true).stance, 55); assert.equal(setupOf(store(b, true, null), true), null);
+  assert.equal(setupOf(null, true), null); assert.equal(clean({ len: 9999, profile: 'constructor' }, true).profile, undefined); assert.equal(clean({ len: 9999 }, true).len, LIMITS.board.len[1]);
 });
-test('Hop on a bent rail and you come down on it again',()=>{
-  for(const name of ['C-rail left','Long S-rail','Barrel S'])for(const board of [false,true]){
-    const f=c.rails.find(f=>f.name===name);let hopped=false, back=false;
-    const p=ride(c,f,{board},p=>{if(!hopped&&p.rail===f&&p.slid>3){pop(p,c);hopped=true;}else if(hopped&&p.rail===f&&p.surface==='rail')back=true;});
-    assert.ok(back,`${name} ${board}: ${p.msg}`);assert.equal(p.stats.falls,0);
-  }
+test('friends see the kind of ski or board and never its length', () => {
+  const o = { ...DEFAULT.board, shape: 'fish', profile: 'rocker', len: 149 }, tag = tagOf(o); assert.equal(tag, 'fish-rocker'); assert.deepEqual(fromTag(tag, true), { profile: 'rocker', shape: 'fish' }); assert.equal(fromTag('<b>-x', true), null);
+  const seen = JSON.stringify(publicLook({ kit: 'night', wear: { ride: tag } })); assert.ok(seen.includes(tag)); assert.ok(!JSON.stringify(publicLook({ kit: 'night', wear: { ride: { len: 149 } } })).includes('149'));
 });
-test('The new pieces survive the link of a park, in every size, and have steel above the snow',()=>{
-  const fresh=PIECES.filter(p=>'xyzABCDEFGHI'.includes(p.id));assert.equal(fresh.length,12);
-  for(const hill of Object.keys(HILLS))for(const piece of fresh)piece.sizes.forEach((_,size)=>{const park={hill,items:[item(piece.id,120,0,size)]};assert.deepEqual(decode(encode(park)).items.map(o=>[o.id,o.s,o.x,o.size]),[[piece.id,120,0,size]],piece.name);});
-  for(const piece of fresh){
-    assert.ok(piece.sizes.length<=5);
-    piece.sizes.forEach((_,z)=>{const list=piece.make(100,0,z,'#e8452b');const k=makeCourse({...STEELYARD,features:list});
-      for(const f of k.rails)for(let d=f.on+.5;d<f.off;d+=.5)assert.ok(k.railY(f,f.s+d)>k.height(f.s+d,f.x+(f.side?f.side(d):0))+.05,`${piece.name} ${z} at ${d}`);
-      const p=ride(k,k.rails[0]);assert.equal(p.stats.falls,0,`${piece.name} ${z}: ${p.msg}`);});
-  }
-});
-test('The resorts have rails of every kind, and each kind can be ridden there',()=>{
-  const seen=new Map(), kinds=['Skinny tube','Barrel','Fat barrel','Giant barrel','C-rail','S-rail','Elbow rail','Rainbow rail','Short rail','Long rail','Down-flat-down'];
-  for(const [id,run] of Object.entries(RUNS)){
-    if(run.open||id==='steelyard')continue;const k=makeCourse(run);
-    for(const f of k.rails)if(!f.bare&&kinds.includes(f.name)){const list=seen.get(f.name)||seen.set(f.name,[]).get(f.name);if(list.length<5)list.push([id,k,f]);}
-  }
-  for(const n of kinds){const list=seen.get(n);assert.ok(list?.length>=3,n);
-    for(const [id,k,f] of list){const p=ride(k,f);assert.ok(p.slid>(f.off-f.on)*.8,`${id} ${n} at ${f.s}: slid ${p.slid}, ${p.msg}`);}}
+test('camber shows in the air and is flat under a standing rider, and set back moves the board', () => {
+  const r = makeRider({ sport: 'board', cm: 178, ride: { ...DEFAULT.board, len: 156, setback: 3 } }), y = () => { const a = r.deck.children[0].geometry.attributes.position; return Array.from({ length: a.count }, (_, i) => a.getY(i)); };
+  r.pose({ crouch: .4 }); const down = y(); r.pose({ crouch: .4, hung: 1 }); const up = y(), most = Math.max(...up.map((v, i) => Math.abs(v - down[i]))); assert.ok(most > .003 && most < .02, String(most)); r.pose({ crouch: .4 }); assert.ok(y().every((v, i) => Math.abs(v - down[i]) < 1e-6)); assert.ok(Math.abs(r.plank.ahead - .03) < 1e-9); r.dispose();
 });

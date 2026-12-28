@@ -1,0 +1,12 @@
+#rig{display:grid;gap:10px;margin-top:12px}#rig :is(h2,p,figure){margin:0}#rig h2{margin-top:14px}#rig>*{min-width:0}
+.rigSport button{flex:1;min-height:46px}.rigSport [aria-pressed=true]{background:var(--key);color:var(--onkey);border-color:var(--key)}
+#rigFind{width:100%;min-height:48px;font-size:16px}#rigList{list-style:none;margin:0;padding:0}#rigList li::before{content:none}#rigList li{padding:0}#rigList li.soft{padding:8px 0}#rigList button{width:100%;min-height:46px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 4px}#rigList small{color:var(--soft)}
+.rigSizes .chips{margin:8px 0 0;padding:0;flex-wrap:wrap}
+#rigPic{display:grid;gap:14px;padding:16px;border:1px solid var(--line);border-radius:4px;background:var(--card)}
+.rigTop,.rigSide{display:block;width:100%;height:auto}.rigTop>path{fill:var(--key);opacity:.92}.rigTop .feet rect{fill:var(--bg);opacity:.75}.rigSide path{fill:none;stroke:var(--ink);stroke-width:4;stroke-linejoin:round;stroke-linecap:round}.rigSide .snow{stroke:var(--soft);stroke-width:1.5;stroke-dasharray:5 6}
+.rigCap{font-size:14px}.kits.rig{align-items:stretch}.kits.rig label{display:flex;flex-direction:column;gap:3px}.kits.rig svg{margin:2px 0 6px}.kits.rig .rigSide{height:44px}.kits.rig .rigTop{height:34px}.kits.rig .rigSide path{stroke-width:3}.kits.rig .rigSide .snow{stroke-width:1}.kits.rig small{color:var(--soft);font-weight:400;font-size:13px;line-height:1.3}
+.rigForm{margin:0!important}.rigNum{display:flex;align-items:center;gap:8px;margin-top:5px}.rigNum input{flex:1;min-width:0;margin:0!important;min-height:46px;font-size:16px}.rigNum i{font-style:normal;color:var(--soft);font-weight:400;min-width:1.8em}
+.rigFlex{display:flex;align-items:center;gap:12px}.rigFlex input{flex:1;min-width:0;min-height:44px;padding:0;border:0;background:none;accent-color:var(--key)}.rigFlex output{font-weight:700;min-width:1.4em;text-align:right;font-variant-numeric:tabular-nums}
+.rigEnd{flex-wrap:wrap;margin-top:18px}.rigEnd button{flex:1 1 auto;min-height:50px}
+#v-me .gearTabs a{padding:0 10px;font-size:14px}
+.kits.rig{grid-template-columns:repeat(2,minmax(0,1fr))}#v-me .gearTop{flex-wrap:wrap;gap:8px 12px}

@@ -1,0 +1,18 @@
+# Snowboards on rails
+
+How the rider stands on steel on a snowboard: `deckFeet` (clocks) and `deckPose` (body) in `public/steel.js`, the names in `pressName` in `public/freeride.js`.
+
+Read by eye from stills of street, contest and lesson clips (angles about ±15 degrees, nothing saved or copied). YouTube ids: cWvjRDoWxL8, Zs17ykkm33c, EouyDZIZvJw, LSVn5aI56aU, pfkiK_RBsNc, Qad-j7ZX_T8, zytIW3yXyvs, WWYmSH_Ro3w, 6_fJ4_BUuEM, jFbFDbrHUG0, O5DpwZjCsgA, Px2YuKQVS_g, 3kcgsxcDkIk, aM4Dx66tKTI.
+
+- **Locking in:** the legs reach down almost long (knees 140 to 165), then sink to about 110 in 0.35 to 0.5 s and come most of the way back.
+- **Slides:** arms wide and uneven. The shoulders turn less than the board.
+- **Presses:** hips over one boot, that knee 135 to 150, the other leg nearly straight, the free end up 5 to 25 degrees.
+- **The board bends:** in Elombe's photos and 21 stills of blunt slides and presses, the part under the loaded boot lies flat on the rail and the rest comes up in one even curve past the other boot, 30 to 40 degrees in a held slide and only 8 to 10 in a light press. `pose.arc` (steel.js) is that curve, `bowAt` and `bowed` (rider.js) shape the board and carry the free boot along, and `boardRest` keeps the loaded part on the steel. `p.give` makes a board softer or stiffer (`{nose, tail, mid}`, 1 is a normal park board). No clear photo of a nose or tailslide on a rail was found, so those follow the blunt slide.
+- **Spins off:** the arm and shoulders go 0.3 to 0.4 s before the board.
+- **The seesaw** (weight from boot to boot, 0.72 s a rock) was not in any of those clips. It is built from how Elombe described it, with the 0.65 to 0.8 s pumping seen on long slides as its tempo.
+
+- **Onto a rail:** a 180 or 270 needs a gap or kicker for the time in the air (`onto` in `public/movelist.js`). Let a grab go about 0.45 s before the steel, or the hand is still on the board as you land. Neither was in the clips: these use the game's own spins and grabs.
+
+On and around steel `FLOW` in `public/freeride.js` caps how fast legs, back and shoulders move, so nothing jumps as you touch or leave.
+
+Names follow Snowboard Addiction's guide to naming jib tricks: noseslide is a boardslide over the front foot, tailslide goes on with the back foot, and a blunt slide is all the way across the rail onto just the tail. "Noseblunt slide" for all the way across onto the nose is our reading.
