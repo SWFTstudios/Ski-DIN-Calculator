@@ -23,8 +23,8 @@ export function getOn(p,by,to,dt){
   if(!p.board){if(p.onReady||p.onAir)Object.assign(p,HOPON);return;}
   if(near){p.onBy=follow(p.onBy,by,30,dt);p.onTo=Math.max(.3,to);}
   // Holding pop you mean it. Without it you only get a little lower and look.
-  p.onReady=follow(p.onReady,near?(p.low?1:.35):0,near?(p.low?8:5):9,dt);
-  const pushed=p.low?p.onWay||p.move:p.onWay, want=air?a.dir||p.onWay||p.onSet:near?(Math.abs(pushed)>.3?Math.sign(pushed):Math.abs(by)>.35?.45*Math.sign(by):0):0;
+  p.onReady=follow(p.onReady,near?(p.low||p.windup?1:.35):0,near?(p.low||p.windup?8:5):9,dt);
+  const pushed=p.low||p.windup?p.onWay||p.move:p.onWay, want=air?a.dir||p.onWay||p.onSet:near?(Math.abs(pushed)>.3?Math.sign(pushed):Math.abs(by)>.35?.45*Math.sign(by):0):0;
   p.onSet=follow(p.onSet,want,air?14:want?9:6,dt);
   p.onPush=follow(p.onPush,push?1:0,push?40:14,dt);
   p.onAir=follow(p.onAir,air&&!a.hop?1:0,air?24:12,dt);
