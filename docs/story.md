@@ -66,10 +66,13 @@ These go on in Free Ride as well as in the story, but never in lessons, split sc
 - **Meet-ups:** a text with `meet` asks you to ride somewhere and do things: `run`, `place` and `steps`. Saying yes puts it in `c.plan`. The last step counts once the others are done. They come again, the one you had longest ago first. On time pays `ON_TIME`, late pays `TOO_LATE`.
 - **Time:** `clock()` gives the game's `{day, hour, now}` or null (`gameTime()` in `hub.js`). `hours:[from, to]` keeps a text to part of the day, and `clock:true` makes it wait until there is a clock at all. Without one, everything else goes by what you did.
 - `public/callsui.js`: the phone that slides in, `lift(who)` to look at one conversation, the scenes and the two pages in the pause menu. The phone is drawn in `public/calls.css` for each model. `world.hang.phones()` and `world.hang.buyPhone(id)` are for the shop at the base.
+- `public/phonekit.js`: the five phones with their colors and chat styles, the cases, keychains and rings. Names and tunes are made up, never a real maker's. `c.kit` is what you picked, `paint()` turns it into CSS variables, and `public/phonekit.css` draws each phone and its way of showing a chat. A phone's key has to exist in `MODELS` in `cell.js` too, which is the same phone in your hand. Owned ids are `case:<id>` and `charm:<id>`.
+- `public/phonesound.js`: rings, chimes, keys, the snap of a flip phone and the buzz, all made in code. It follows the volume of the game, and the phone's own switch: ring, buzz only or silent.
+- **Calls:** you answer or decline, and a missed one waits in the chat with Call back. A line with a recording (`voices.js`) plays through a phone filter. Without one, `murmur` plays a voice without words behind the subtitles.
 - `public/wallet.js`: cash, energy and what you own, kept on the device. It is play money. The lodge uses the same file. Owned ids are `phone:<model>` and `gear:<id>`.
 - The ride records `p.hold={end,time}` for every press on snow and `p.feat.slid` in metres for every slide.
 
-Tests: `test/calls.test.mjs`.
+Tests: `test/calls.test.mjs`, `test/phonekit.test.mjs`.
 
 ## Keeping progress
 - The account swaps the rider's data for a new copy when it answers (`apply` in `hub.js`). `load()` in `storyui.js` and `swap()` in `callsui.js` move the career and the phone into that copy. Anything new that holds on to a piece of `S` has to do the same.
