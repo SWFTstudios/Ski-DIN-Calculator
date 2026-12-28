@@ -1,7 +1,7 @@
 /* What a real park crew has to think about, as numbers: snow, hours, speed on a fast and a slow day, landings, room to get ready. It checks a park,
    says what is wrong and why, mends it, and lays out a whole park from a few answers. No graphics in here. Where the numbers come from: docs/park-crew.md. */
 import {makeCourse,buildPiece,snow} from './course.js';
-import {HILLS,PIECES,MOST,TOP,topOf,pieceOf,reach,item,clash,nearest,encode,ownRun} from './parks.js';
+import {HILLS,PIECES,MOST,TOP,topOf,pieceOf,shapeKey,used,reach,item,clash,nearest,encode,ownRun} from './parks.js';
 import {speeds,testJump} from './parkfit.js';
 /* How strict the game is. `snow` and `hours` say whether they can run out, `rules` whether the crew looks at the park at all. */
 export const STYLES={
@@ -16,10 +16,10 @@ export const DROP=4, HEAVY=2.6, READY=1.6, QUICK=.25; // metres of drop a landin
 const work=new Map();
 // Cubic metres of snow over the bare hill, and the crew's hours, for one piece.
 export function cost(o){
-  const key=o.id+o.size;let r=work.get(key);if(r)return r;
-  const {long,half}=reach(o), built='NY0'.includes(o.id), list=pieceOf(o).make(0,0,o.size,'#fff').map(f=>buildPiece({...(f.kind==='rail'?{ramp:7}:{}),...f}));let v=0;
+  const key=shapeKey(o);let r=work.get(key);if(r)return r;
+  const {long,half}=reach(o), built='NY0'.includes(o.id), list=pieceOf(o).make(0,0,o.size,'#fff',o.bend).map(f=>buildPiece({...(f.kind==='rail'?{ramp:7}:{}),...f}));let v=0;
   for(let d=.25;d<long;d+=.5)for(let x=-half+.25;x<half;x+=.5)v+=built?0:.25*Math.max(0,...list.map(f=>f.kind==='rail'&&f.bare&&!f.lead?0:d>f.s&&d<f.s+f.end?snow(f,d-f.s,x-f.x):0));
-  const rail=['Rails','Boxes','Jibs','Street'].includes(pieceOf(o).group);
+  const rail=['Rails','Boxes','Jibs','Street','Your own'].includes(pieceOf(o).group);
   work.set(key,r={snow:Math.max(1,Math.round(v)),hours:o.id==='N'?4+4*o.size:built?6:rail?1:Math.max(1,Math.round((1+v/50)*2)/2)});return r;
 }
 /* What a park may use and what it uses. `left` is Infinity where the style has no limit. */
@@ -163,8 +163,8 @@ function street({style,who,winter,help},seed){
 const clampTo=(p,z)=>Math.max(0,Math.min(p.sizes.length-1,z));
 /* One more piece from the crew: it goes in the first big empty stretch below `s`, and is something the park has few of. */
 export function suggest(park,s,style='free',winter='mid'){
-  if(park.items.length>=MOST)return null;const course=makeCourse(ownRun(encode(park))), have=id=>park.items.filter(o=>o.id===id).length, was=check(park).length;
-  const order=PIECES.filter(p=>!p.alone).map((p,i)=>[have(p.id)*3+park.items.filter(o=>pieceOf(o).group===p.group).length+(i%5)*.1,p]).sort((a,b)=>a[0]-b[0]).slice(0,7).map(e=>e[1]);
+  if(used(park)>=MOST)return null;const course=makeCourse(ownRun(encode(park))), have=id=>park.items.filter(o=>o.id===id).length, was=check(park).length;
+  const order=PIECES.filter(p=>!p.alone&&!p.bend).map((p,i)=>[have(p.id)*3+park.items.filter(o=>pieceOf(o).group===p.group).length+(i%5)*.1,p]).sort((a,b)=>a[0]-b[0]).slice(0,7).map(e=>e[1]);
   for(const from of [s,topOf(park.hill)+10])for(const p of order)for(const size of p.group==='Jumps'?[1,2,0,3]:[p.usual]){
     if(!p.sizes[size])continue;const o=nearest(park,item(p.id,Math.max(topOf(park.hill),Math.round(from)),0,size));if(!o||Math.abs(o.s-from)>120||afford(park,style,winter,o))continue;
     for(const d of [0,12,24]){const q={...o,s:o.s+d};if(!clash(park,q)&&!check({...park,items:[...park.items,q]},q).length&&check({...park,items:[...park.items,q]}).length<=was)return q;}
