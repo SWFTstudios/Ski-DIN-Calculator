@@ -1406,7 +1406,7 @@ function sidestep(p,course,way){
    ahead of the hips it lands. A boot that stands has to stay where it is while you pass over it, so its reach comes from the other three. */
 export function gait(p){
   const low=p.prone, run=p.run&&!low, wade=p.wade||0;
-  const pace=mix((run?mix(3.5,5.6,p.sprint||0):1.9)*(p.loose?1.1:1)*(p.haul?.92:1)*(1-.52*wade),.75,low)*clamp(1-1.3*Math.max(0,p.grade||0),.35,1);
+  const pace=mix((run?mix(3.5,5.6,p.sprint||0):1.45)*(p.loose?1.1:1)*(p.haul?.92:1)*(1-.52*wade),.75,low)*clamp(1-1.3*Math.max(0,p.grade||0),.35,1);
   const v=clamp(p.v||pace,.2,pace), g=strides(v,p), beat=mix(g.beat,5.4*v/pace,low), share=mix(g.share,.64,low);
   return {pace,beat,share,reach:share*pi*v/beat};
 }

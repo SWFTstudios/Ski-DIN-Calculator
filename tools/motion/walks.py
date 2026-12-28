@@ -3,7 +3,7 @@
 import glob, json, os, sys
 import numpy as np
 from joints import bvh, smooth
-WALKS = ['08_01', '08_02', '08_03', '08_04', '08_09', '08_10', '08_06', '08_08']  # one person, slow to brisk: eight strides, no two alike
+WALKS = [('91_29', 5), ('91_23', 4)]  # one person out for a stroll, how many strides of each: ordinary and easy. Subject 8, used before, marches: their hands swing 30 cm each way, these 10
 TURNS = 4; M = 48; here = os.path.dirname(os.path.abspath(__file__))
 # Sideways, up and ahead in body heights, the rest in radians. What never changes along the way is how they stood, so only the hands keep it.
 NAMES = ['hipX', 'hipY', 'hipZ', 'hips', 'drop', 'lean', 'tilt', 'twist', 'nod', 'lx', 'ly', 'lz', 'rx', 'ry', 'rz']
@@ -24,11 +24,11 @@ def strides(path):
             yield np.stack([np.interp(t, np.arange(len(X)), v) for v in X.T], 1)
 
 u = np.arange(M) / M; waves = np.stack([np.ones(M)] + [f(2 * np.pi * n * u) for n in range(1, TURNS + 1) for f in (np.cos, np.sin)], 1); out = []
-for w in WALKS:
-    S = next(strides(f'{sys.argv[1]}/{w}.bvh')); drift = np.concatenate([waves, (u - .5)[:, None]], 1)  # they were not going perfectly evenly: the drift goes
+drift = np.concatenate([waves, (u - .5)[:, None]], 1)  # they were not going perfectly evenly: the drift goes
+for S in [s for w, n in WALKS for s in list(strides(f'{sys.argv[1]}/{w}.bvh'))[1:n + 1]]:
     k = np.linalg.lstsq(drift, S, rcond=None)[0][:-1]; k[0, :9] = 0; out.append(np.round(k.T * 10000).astype(int).ravel().tolist())
 text = """/* How a real person's body goes with their steps, made from recordings by tools/motion/walks.py. Don't edit by hand, run it again.
-   Eight strides. Each starts as the left heel lands and has, for every one of %s,
+   Nine strides. Each starts as the left heel lands and has, for every one of %s,
    its middle and then %d waves (cos, sin) in ten-thousandths. onfoot.js plays them.
    The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. */
 export const WAVES=%d;

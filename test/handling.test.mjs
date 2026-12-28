@@ -26,7 +26,7 @@ for(const board of [false,true])test(`Every way to carry your ${board?'board':'s
   assert.equal(p.grip,0);assert.equal(names.size,board?5:6);assert.equal(GRIPS.ski.length,GRIPS.board.length);
 });
 test('Waiting with skis, they stand on their tails beside you, and come up again when you walk',()=>{
-  const p=person({haul:true});go(p,flat,5);assert.equal(wayOf(p.gripB),3);p.gas=1;go(p,flat,1.5);assert.equal(wayOf(p.gripB),0);assert.ok(p.v>1.5);
+  const p=person({haul:true});go(p,flat,5);assert.equal(wayOf(p.gripB),3);p.gas=1;go(p,flat,1.5);assert.equal(wayOf(p.gripB),0);assert.ok(p.v>1.15);
 });
 test('Skis are stood in the snow in front of you, a board is laid on its bindings, and either leans on a wall in reach',()=>{
   for(const board of [false,true]){
@@ -41,16 +41,16 @@ test('What stands in the snow has its tails in it and its tips up',()=>{
 });
 test('You go down far enough for a bar at head height, and stand up behind it',()=>{
   for(const h of [1.35,1.5,1.65]){const c=bar(h), p=person({course:c,s:64,x:-2,turn:L,yaw:L,view:L,gas:1}), r=makeRider({sport:'ski'});let least=9, most=0;
-    go(p,c,3.4,()=>{assert.equal(p.act,0);animateRide(p,r,c);r.root.updateMatrixWorld(true);const j=r.joints(), top=at(r,j.head||j.neck);if(Math.abs(p.x)<.12){least=Math.min(least,h-top.y);}most=Math.max(most,p.duck);});
+    go(p,c,4.6,()=>{assert.equal(p.act,0);animateRide(p,r,c);r.root.updateMatrixWorld(true);const j=r.joints(), top=at(r,j.head||j.neck);if(Math.abs(p.x)<.12){least=Math.min(least,h-top.y);}most=Math.max(most,p.duck);});
     assert.ok(p.x>1,'through, x '+p.x);assert.ok(most>.02,'down '+most);assert.ok(least>(r.joints().head?.1:.2),`${h}: room ${least.toFixed(2)}`);assert.ok(p.duck<.02);}
 });
 test('In a crowd the near shoulder goes back, and you never stand inside anyone',()=>{
-  const one={s:63,x:.42}, p=person({gas:1,folk:[one]});let turned=0, near=9;go(p,flat,3.2,()=>{turned=Math.max(turned,Math.abs(p.past));near=Math.min(near,Math.hypot(p.s-one.s,p.x-one.x));});
+  const one={s:63,x:.42}, p=person({gas:1,folk:[one]});let turned=0, near=9;go(p,flat,4.3,()=>{turned=Math.max(turned,Math.abs(p.past));near=Math.min(near,Math.hypot(p.s-one.s,p.x-one.x));});
   assert.ok(turned>.3,'turned '+turned);assert.ok(near>.4,'near '+near);assert.ok(p.s>65&&p.past===0);
 });
 test('Hands go into pockets when you say so, come out to run, and leave room for a cup',()=>{
   const p=person();regrip(p);go(p,flat,1);assert.equal(p.pocket,1);p.gas=1;go(p,flat,1);assert.equal(p.pocket,1,'a walk is fine');p.jog=true;go(p,flat,1);assert.equal(p.pocket,0);p.jog=false;p.run=false;p.gas=0;p.item=1;go(p,flat,2);assert.equal(p.pocket,0);
 });
 test('Standing about, you do small things by yourself, and stop when you walk off',()=>{
-  const p=person({}), seen=new Set();go(p,flat,60,()=>{if(p.idle)seen.add(p.idle);});assert.ok(seen.size>=3,[...seen].join());p.gas=1;go(p,flat,1.6);assert.equal(p.idle,0);assert.ok(p.v>1.7);
+  const p=person({}), seen=new Set();go(p,flat,60,()=>{if(p.idle)seen.add(p.idle);});assert.ok(seen.size>=3,[...seen].join());p.gas=1;go(p,flat,1.6);assert.equal(p.idle,0);assert.ok(p.v>1.3);
 });

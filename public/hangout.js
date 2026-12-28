@@ -163,8 +163,8 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
       else if(want.o.who&&want.o.who!==ME)want=null;
       else{ // the last two steps to the seat
         if(!at){take(want.o);at={s:P.s,x:P.x};}
-        const ds=spot.s-at.s, dx=spot.x-at.x, d=Math.hypot(ds,dx), go=Math.min(d,1.5*dt);if(d>1e-6){at.s+=ds/d*go;at.x+=dx/d*go;}
-        const way=d>.35?Math.atan2(dx,ds):spot.way, off=wrap(way-(P.base||0)-P.turn);P.turn+=off*(1-Math.exp(-7*dt));P.v=d>.05?1.2:0;P.stride+=d>.05?dt*5:0;
+        const ds=spot.s-at.s, dx=spot.x-at.x, d=Math.hypot(ds,dx), go=Math.min(d,1.4*dt);if(d>1e-6){at.s+=ds/d*go;at.x+=dx/d*go;}
+        const way=d>.35?Math.atan2(dx,ds):spot.way, off=wrap(way-(P.base||0)-P.turn);P.turn+=off*(1-Math.exp(-7*dt));P.v=d>.05?1.4:0;P.stride+=d>.05?dt*5.7:0;
         if(d<.03&&Math.abs(off)<.12){P.hang=want.hang;P.hangH=spot.h||0;P.hangT=Math.floor(P.hangT||0);P.hangA=move;want=null;up=false;came=clock+4+rand()*4;}
       }
     }
