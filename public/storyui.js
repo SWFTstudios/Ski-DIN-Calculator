@@ -1,7 +1,8 @@
 /* The story on screen: its page in the pause menu, one quiet line while you ride, and what the crew says at the bottom. story.js has the story itself.
    app: {esc, world(), saved(), keep(), save(), sport(), no(), run(id), ride(), outside(), scene(lines, button, then, more), hat(), trip(), shut(), page(name), enter(event), over(), earn(), choice(key, label, options, now)}. earn() is whether Free Ride pays XP and rides with your skills too. */
 import {BARS,bar} from './shapes.js';
-import {CHAPTERS,HOME,SKILLS,TOP,build,canBuild,career,cost,earn,knack,makeStory,aimOf,nextGoal,overall,rating,stepOf,OPENER,fallen,goalsIn,opening,outroOf,replay} from './story.js';
+import {CHAPTERS,HOME,SKILLS,TOP,build,canBuild,career,cost,earn,knack,makeStory,aimOf,nextGoal,overall,rating,stepOf,OPENER,fallen,goalsIn,opening,outroOf,replay,waiting} from './story.js';
+import {read,says} from './clock.js';
 export function makeStoryScreen(app){
   const $=id=>document.getElementById(id), {esc}=app;
   let on=false, sport='', c=null, S=null, said='', till=0, drawn=0, fresh=[], before=null, busy=false, ended=false, note='', looked=0, still=0, was=0, shownTill=0, landed=0, tripped=0, flashed=null, redo=null, earning=false, seen=null, rich=false;
@@ -30,15 +31,19 @@ export function makeStoryScreen(app){
   const playing=()=>on&&!!app.world()&&!app.no()&&app.world().currentRun() in HOME;
   function leave(){back=false;stay(false);if(!on&&!document.body.classList.contains('story'))return;on=false;line('');$('aim').hidden=true;document.body.classList.remove('story');landed=0;redo=null;const p=app.world()?.stats();if(p)delete p.knack;}
 
+  // The day and the hour something begins, as you would say it.
+  const when=t=>{const d=read(t).day-read(now_()).day;return `${d<1?'today':d===1?'tomorrow':`in ${d} days`}, ${says(t)}`;}, soon=(run='')=>nextGoal(c,run,now_());
+  let held='';const now_=()=>app.now?.()??null;
   // The one thing to do now, in full while you stand still and short while you ride.
   function status(){
-    const at=nextGoal(c,app.world().currentRun());if(!at)return ['That’s the story. Now ride with your crew.'];
+    const at=soon(app.world().currentRun());if(!at)return ['That’s the story. Now ride with your crew.'];
+    if(at.wait)return [`${at.step.name} · ${when(at.wait)}`,'Ride, help out or rest.'];
     const g=at.goal, far=S.far(g), away=g.run&&g.run!==app.world().currentRun();
     return [`${g.title}${far?' · '+far:''}${away?' · '+HOME[g.run]:''}`,away?`Ride up to ${HOME[g.run]}: pause, then Story.`:g.how];
   }
   // A pin over the next jump or rail that is good for the goal.
   function pin(p){
-    const el=$('aim'), W=app.world(), at=!p.done&&!p.foot&&!p.tumble&&nextGoal(c,W.currentRun()), g=at&&[at.goal,...at.left].find(g=>g.at&&g.run===W.currentRun()), f=g?aimOf(g,W.atlas().course.features,p.s):null, q=f&&f.s-p.s<170?W.spot(f.s+(f.lip||0),f.x,3.4):null;
+    const el=$('aim'), W=app.world(), at=!p.done&&!p.foot&&!p.tumble&&soon(W.currentRun()), g=at&&!at.wait&&[at.goal,...at.left].find(g=>g.at&&g.run===W.currentRun()), f=g?aimOf(g,W.atlas().course.features,p.s):null, q=f&&f.s-p.s<170?W.spot(f.s+(f.lip||0),f.x,3.4):null;
     if(!q?.front||q.x<30||q.x>innerWidth-30||q.y<70){el.hidden=true;return;}
     const say=`${f.name||'Here'} · ${Math.max(5,Math.round((f.s-p.s)/5)*5)} m`;if(el.lastChild.textContent!==say)el.lastChild.textContent=say;el.style.transform=`translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`;el.hidden=false;
   }
@@ -47,8 +52,8 @@ export function makeStoryScreen(app){
       if(n.goal)fresh.push(n.goal);
       if(n.over&&n.over.id==='local')app.over?.();
     }
-    const got=news.filter(n=>n.goal&&!n.goal.quiet).map(n=>n.goal.title), at=nextGoal(c,app.world().currentRun()), end=news.find(n=>n.over);
-    if(got.length)cheer(got.join(', '),end?`${end.over.name}, finished`:at?'Next: '+at.goal.title:'');
+    const got=news.filter(n=>n.goal&&!n.goal.quiet).map(n=>n.goal.title), at=soon(app.world().currentRun()), end=news.find(n=>n.over);
+    if(got.length)cheer(got.join(', '),end?`${end.over.name}, finished`:at?.wait?`${at.step.name}: ${when(at.wait)}`:at?'Next: '+at.goal.title:'');
   }
   /* Act one tells itself: each part cuts straight to its scene, wherever you are, and then you are back at the top. True while it has the word.
      After the trick there is one second in which you have won. Then an edge catches, and the rest is a scene. */
@@ -76,7 +81,7 @@ export function makeStoryScreen(app){
   // The people in a new step say what it is about, once, while you stand still at the top or the bottom.
   function open(p,now){
     const at=stepOf(c), dt=Math.min(.3,(now-was)/1000);was=now;still=(p.done?p.v<5:p.v<.4&&!p.going)&&!p.tumble&&!p.fix&&!app.world().hang?.talk&&!$('sheet').open?still+dt:0;
-    if(!at?.step.lines||c.told[at.step.id]||still<.9||now<shownTill-2600)return;
+    if(!at?.step.lines||c.told[at.step.id]||soon()?.wait||still<.9||now<shownTill-2600)return;
     if(app.scene?.(at.step.lines,'Let’s go',null,more)){c.told[at.step.id]=1;app.save();still=0;}
   }
   // Once a picture while you ride. Leaving the home hill, or starting a lesson, ends the story until you come back to it.
@@ -85,9 +90,10 @@ export function makeStoryScreen(app){
     if(back&&!app.no()){back=false;if(app.world().currentRun() in HOME){on=true;document.body.classList.add('story');}else stay(false);}
     if(on&&!playing())leave();if(on&&p.v>6&&shownTill>now+1500)shownTill=now+1500;
     // A sponsor, a contest or a new face counts wherever you are, once you have started the story.
-    if(now-looked>1500){looked=now;load();if(Object.keys(c.told).length||Object.keys(c.done).length){const news=S.look(app.outside());if(news.length){tell(news);app.save();}}}
+    if(now-looked>1500){looked=now;load();if(Object.keys(c.told).length||Object.keys(c.done).length){const news=S.look(app.outside(),now_());if(news.length){tell(news);app.save();}}}
     free(p);if(!on)return;load();
-    p.knack=knack(c);if(ended&&!p.done){ended=false;fresh=[];}const news=S.tick(p,app.world().currentRun());
+    p.knack=knack(c);if(ended&&!p.done){ended=false;fresh=[];}const news=S.tick(p,app.world().currentRun(),now_());
+    const day=soon(), id=day?.wait?day.step.id:'';if(held&&!id&&day&&!c.told[held]&&$('storyNews').hidden)app.news?.('It’s time',day.step.name,'Stop for a second and they’ll tell you.');if(!held||!id)held=id;
     for(const n of news){
       if(n.xp)paid(n.xp);
     }
@@ -104,7 +110,7 @@ export function makeStoryScreen(app){
   // Does it, and says why not when it can't.
   async function act(g,b=null){
     // Before the first contest somewhere new, the crew has something to say.
-    const step=stepOf(c)?.step;
+    const step=stepOf(c)?.step;if(waiting(c,step,now_()))return go('laps',b);
     if((g?.event||step?.ask)&&step.lines&&!c.told[step.id]){app.shut();setTimeout(()=>app.scene?.(step.lines,'Let’s go',()=>{c.told[step.id]=1;app.save();setTimeout(async()=>{note=await act(nextGoal(c)?.goal)||'';if(note)app.page('story');});},more));return '';}
     if(!g||g.run)return go(g?.run||'laps',b);
     if(g.event){if(b)b.textContent='Riding up…';return await app.enter(g.event)||'';}
@@ -115,12 +121,12 @@ export function makeStoryScreen(app){
   const skills=()=>`<dl class="skills">${Object.entries(SKILLS).map(([k,s])=>{const r=rating(c,k), up=before&&r-before[k];return `<div><dt>${s.name}<small>${s.about}</small></dt><dd>${r}${up>0?`<em>+${up}</em>`:''}</dd><i aria-hidden="true" style="--at:${((c.skills[k]-55)/44).toFixed(3)}"></i></div>`;}).join('')}</dl>`;
 
   // For the bar at the bottom of the hill: the goal to do next, and its button if the way there isn't simply another run.
-  function next(){if(!playing()||!c)return null;ended=true;if(fallen(c))return null;const at=nextGoal(c,app.world().currentRun());return at&&{title:at.goal.title,label:label(at.goal,app.world().currentRun()),go:b=>act(at.goal,b)};}
+  function next(){if(!playing()||!c)return null;ended=true;if(fallen(c))return null;const at=soon(app.world().currentRun());if(at?.wait)return {title:`${at.step.name}, ${when(at.wait)}`,label:'Help somebody out',go:()=>app.page('favors')};return at&&{title:at.goal.title,label:label(at.goal,app.world().currentRun()),go:b=>act(at.goal,b)};}
   // The whole card at the bottom, for whoever opens it: what you got done, what the crew says, and what is left. Drawn again when the recording is ready, so `fresh` stays until you ride off.
   function finish(){
     if(!playing()||!c)return '';ended=true;
-    const at=nextGoal(c,app.world().currentRun()), last=CHAPTERS.filter(x=>x.steps&&x.steps.every(s=>goalsIn(s,c).every(g=>c.done[g.id]))).pop()||CHAPTERS[0], to=at&&label(at.goal,app.world().currentRun());
-    const todo=at?`${quote(at.step)}<ul class="goals">${at.left.map(g=>goal(g,at.goal)).join('')}</ul>${to?`<button data-next>${esc(to)}</button>`:''}`:`${quote(last.end)}<p>That’s the whole story. The rest is up to you and your crew.</p>`;
+    const at=soon(app.world().currentRun()), last=CHAPTERS.filter(x=>x.steps&&x.steps.every(s=>goalsIn(s,c).every(g=>c.done[g.id]))).pop()||CHAPTERS[0], to=at&&label(at.goal,app.world().currentRun());
+    const todo=at?.wait?`<p><b>${esc(at.step.name)}</b>, ${when(at.wait)}. Until then: ride, help somebody out, or rest in your bunk.</p>`:at?`${quote(at.step)}<ul class="goals">${at.left.map(g=>goal(g,at.goal)).join('')}</ul>${to?`<button data-next>${esc(to)}</button>`:''}`:`${quote(last.end)}<p>That’s the whole story. The rest is up to you and your crew.</p>`;
     return `<div class="storyEnd"><p class="evName">${esc(at?at.step.name:last.name)} · Rating ${overall(c)}</p>${fresh.length?`<p class="got"><b>Done</b> ${fresh.map(g=>esc(g.title)).join(', ')}</p>`:''}${todo}</div>`;
   }
   function wire(el){el.querySelector('.storyEnd')?.addEventListener('click',e=>{const b=e.target.closest('[data-next]');if(b){e.stopPropagation();next()?.go(b);}});}
@@ -137,10 +143,10 @@ export function makeStoryScreen(app){
   const menu={
     title:'Story',note:()=>{load();return stepOf(c)?.step.name||'';},
     html(){
-      load();const here=app.world().currentRun(), at=nextGoal(c,on?here:''), started=Object.keys(c.log).length||Object.keys(c.done).length, now=at?CHAPTERS.indexOf(at.chapter):CHAPTERS.findIndex(x=>!x.steps);
+      load();const here=app.world().currentRun(), at=soon(on?here:''), started=Object.keys(c.log).length||Object.keys(c.done).length, now=at?CHAPTERS.indexOf(at.chapter):CHAPTERS.findIndex(x=>!x.steps);
       const parts=at?.chapter.steps||[], i=parts.indexOf(at?.step);
       return `${started?`<div class="rated"><b>${overall(c)}</b><span>${sport==='board'?'Snowboarder':'Skier'}<small>${c.over?'One of the crew':opening(c)?'Nobody knows you here':'The one with the busted phone'}</small></span></div>`:'<p>You come to the mountain for one shot in front of one person.</p>'}
-        ${at?`<section class="upNext"><p>${started?'Do this next':'First'}<span>${at.n} of ${at.of}</span></p><i aria-hidden="true" style="--at:${((at.n-1)/at.of).toFixed(3)}"></i><h3>${esc(at.goal.title)}</h3><p>${esc(at.goal.how)}</p>${S.far(at.goal)?`<em>${esc(S.far(at.goal))}</em>`:''}
+        ${at?.wait?`<section class="upNext"><p>Coming up</p><h3>${esc(at.step.name)}</h3><p>It’s ${when(at.wait)}. Until then the mountain is yours: ride, help somebody out, or just hang around.</p><button class="main" data-act>Ride</button><button data-help>Help somebody out</button>${app.clock?.()?'<button data-rest>Rest until then</button>':''}</section>`:at?`<section class="upNext"><p>${started?'Do this next':'First'}<span>${at.n} of ${at.of}</span></p><i aria-hidden="true" style="--at:${((at.n-1)/at.of).toFixed(3)}"></i><h3>${esc(at.goal.title)}</h3><p>${esc(at.goal.how)}</p>${S.far(at.goal)?`<em>${esc(S.far(at.goal))}</em>`:''}
         <button class="main" data-act>${!started?'Start the story':label(at.goal,on?here:'')||'Ride'}</button></section>`:`<section class="upNext"><h3>That’s the story</h3><p>Now make your own crew: ride together, film together, battle each other. The story is there to ride again on ${sport==='board'?'skis':'a snowboard'}, with skills of its own.</p><button class="main" data-crew>Make your crew</button><button data-act>Ride</button></section>`}
         <p class="msg" role="alert">${esc(note)}</p>${on?'<button data-quit>Leave the story</button>':''}${opening(c)?'':'<button data-replay>Play act one</button>'}
         ${at?`<h3>${esc(at.chapter.name)}</h3><p class="soft">${esc(at.step.name)}, part ${i+1} of ${parts.length}</p>${quote(at.step)}<ul class="goals">${goalsIn(at.step,c).map(g=>goal(g,at.goal)).join('')}</ul>`:''}
@@ -150,6 +156,7 @@ export function makeStoryScreen(app){
     wire(el,redraw){
       note='';el.onclick=async e=>{
         const b=e.target.closest('button');if(!b)return;if('quit' in b.dataset){leave();redraw();return;}
+        if('help' in b.dataset){app.page('favors');return;}if('rest' in b.dataset){const t=soon()?.wait;app.shut();setTimeout(()=>app.rest(t));return;}
         if('crew' in b.dataset){app.page('online');return;}if('skills' in b.dataset){app.page('skills');return;}
         if('replay' in b.dataset){replay(c);app.save();landed=0;redo=null;note=await go('laps',b);if(note&&el.isConnected)redraw();return;}
         if(!('act' in b.dataset))return;el.setAttribute('aria-busy','true');const why=await act(nextGoal(c,on?app.world().currentRun():'')?.goal,b);el.removeAttribute('aria-busy');if(why&&el.isConnected){note=why;redraw();}

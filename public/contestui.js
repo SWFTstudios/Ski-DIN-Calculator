@@ -78,11 +78,11 @@ export function makeContests(app){
   function settle(){
     const m=match;if(saved||!m.settled||!m.last||m.alone&&!m.me.over)return;
     const t=m.table(), at=t.findIndex(o=>o.you), best=t[at].best, id=m.event.id;
-    saved=keepBest(bests()[id],{race:m.race,best,place:m.alone?0:at+1,level:m.level});bests()[id]={best:saved.best,won:saved.won};
+    const before=bests()[id]?.won?.[m.level];saved=keepBest(bests()[id],{race:m.race,best,place:m.alone?0:at+1,level:m.level});bests()[id]={best:saved.best,won:saved.won};
     if(cup&&!points){points={place:at+1,got:POINTS[at]||0};cup=kept.series=addResult(cup,t);const end=cup.at>=seriesOf(cup.id).events.length;if(end){const s=seriesTable(cup), n=s.findIndex(o=>o.you)+1, was=(kept.cups||={})[cup.id]||={};was[cup.level]=Math.min(was[cup.level]||99,n);kept.series=null;}}
     store();
     const all=points&&seriesTable(cup), of=points&&seriesOf(cup.id).events.length;tell(at+1,best,points?{id:cup.id,at:cup.at,of,points:all.find(o=>o.you).points,place:cup.at>=of?all.findIndex(o=>o.you)+1:null}:null);
-    saved.prize=m.alone||best===null?0:prize(m.level,at+1);if(saved.prize)app.pay?.(saved.prize,m.event.title);
+    saved.prize=m.alone||best===null?0:before&&before<=at+1?Math.ceil(prize(m.level,at+1)/3):prize(m.level,at+1);if(saved.prize)app.pay?.(saved.prize,m.event.title);
   }
 
   /* ---------- results ---------- */
