@@ -21,8 +21,8 @@ export const SHAPES={
   pipe:(name,s,x,{long=6,h=.4,w=.32}={},colour=YELLOW)=>[bar(name,s,x,colour,[['down',long]],{h,w,tube:true})],
   // Two bars side by side, close enough to have a foot near each: hop from one to the other and back.
   twin:(name,s,x,{long=7,h=.38,gap=1.3}={},colour=RED)=>[-1,1].map(k=>bar(name+(k<0?' right':' left'),s,x+k*gap/2,colour,[['down',long]],{h})),
-  // Two heights: a low bar and a higher one next to it.
-  stacked:(name,s,x,{long=8,low=.36,high=.64,gap=1.5,side=1}={},colour=BLUE)=>[bar(name+' low',s,x-side*gap/2,colour,[['down',long]],{h:low}),bar(name+' high',s+.6,x+side*gap/2,colour,[['down',long-1]],{h:high})],
+  // Two heights: a low bar and a higher one next to it. The low one starts where the snow ramp of the high one has run out.
+  stacked:(name,s,x,{long=8,low=.36,high=.64,gap=1.5,side=1}={},colour=BLUE)=>[bar(name+' low',s+1.4,x-side*gap/2,colour,[['down',long-1.4]],{h:low}),bar(name+' high',s,x+side*gap/2,colour,[['down',long-1]],{h:high})],
   // Closed out: it kicks up at the end, so you have to be off it, or let it throw you.
   closeout:(name,s,x,{long=6,h=.38,kick=.5}={},colour=PINK)=>[bar(name,s,x,colour,[[0,h],[long-1.7,h],[long-.5,h+kick*.62],[long,h+kick]],{h,closeout:true})],
   // Short bars in rows, each row between the bars of the last one, like the pins of a plinko board.
@@ -30,15 +30,33 @@ export const SHAPES={
   // Two rails that swing towards each other and apart again.
   twist:(name,s,x,{long=11,gap=2.4,by=11}={},colour=YELLOW)=>[-1,1].map(k=>bar(name+(k<0?' right':' left'),s,x+k*gap/2,colour,[['down',long]],{h:.4,w:.09,curve:[[long*.08,0],[long*.42,-k*by],[long*.42,k*by],[long*.08,0]]})),
   rainbow:(name,s,x,{long=8,rise=.9,h=.36}={},colour=PINK)=>[bar(name,s,x,colour,Array.from({length:13},(_,i)=>[long*i/12,h+rise*Math.sin(Math.PI*i/12)]),{h,w:.16,tube:true})],
+  // A thin rail over a tall board with a round top, like a gravestone: up one side and down the other.
+  tomb:(name,s,x,{long=7,rise=1.05,h=.4}={},colour=BLUE)=>[bar(name,s,x,colour,Array.from({length:15},(_,i)=>[long*i/14,h+rise*Math.sin(Math.PI*i/14)**.8]),{h,w:.09,skirt:true})],
+  // A wooden roof: planks up to a ridge and down the other side.
+  roof:(name,s,x,{long=6.4,rise=.75,h=.42,w=1.5}={},colour=WOOD)=>[bar(name,s,x,colour,[[0,h],[long*.46,h+rise],[long*.54,h+rise],[long,h]],{h,w,box:true,solid:true,ramp:3,look:'roof'})],
+  // Up, flat, down with a printed board under all of it.
+  updown:(name,s,x,{long=8,rise=.6,h=.4}={},colour=STEEL)=>[bar(name,s,x,colour,[[0,h],[long*.3,h+rise],[long*.55,h+rise],[long,h]],{h,w:.1,skirt:true})],
   // End to end with open air between, each a little lower.
   gaps:(name,s,x,{long=5,n=2,air=2.4,h=.4}={},colour=GREEN)=>Array.from({length:n},(_,i)=>bar(name+' '+(i+1),s+i*(long+air),x,colour,[['down',long]],{h:h-.03*i})),
   jam:(name,s,x,{long=4,rise=.95}={},colour=YELLOW)=>[{...bar(name,s,x,colour,[[0,.04],[long*.35,rise*.24+.04],[long,rise]],{h:.04,w:.16}),jam:true}],
   // A long wide deck with a rail bolted along each edge, 40 cm over it: three lines on one thing.
-  battleship:(name,s,x,{long=11,w=1.5,h=.4}={},colour=GREEN)=>[bar(name,s,x,colour,[['down',long]],{h,w,box:true,solid:true}),...[-1,1].map(k=>bar(name+(k<0?' right rail':' left rail'),s+1.6,x+k*(w/2+.35),STEEL,[['down',long-3.2]],{h:h+.22}))],
+  battleship:(name,s,x,{long=11,w=1.5,h=.4}={},colour=GREEN)=>[bar(name,s+1.4,x,colour,[['down',long-1.4]],{h,w,box:true,solid:true}),...[-1,1].map(k=>bar(name+(k<0?' right rail':' left rail'),s,x+k*(w/2+.35),STEEL,[['down',long-2]],{h:h+.22}))],
   // Things from the street. Barriers, tables and bins get a snow ramp, because they are too high to hop on.
   barrier:(name,s,x,{long=6}={},colour='#b9b7b0')=>[bar(name,s,x,colour,[['down',long]],{h:.81,w:.3,box:true,solid:true,ramp:3.4,look:'barrier'})],
   table:(name,s,x,{n=2}={},colour=WOOD)=>[bar(name,s,x,colour,[['down',n*2.1]],{h:.72,w:.76,box:true,ramp:3,look:'table'})],
   bin:(name,s,x,{long=2}={},colour=GREEN)=>[bar(name,s,x,colour,[['down',long]],{h:1.15,w:1.3,box:true,ramp:4.6,look:'bin'})],
+  /* Our own inventions, drawn in signatures.js. A subway train buried to its windows, with a ramp up to the roof. */
+  train:(name,s,x,{long=15,h=1.5,w=2.5}={},colour='#b9c1ca')=>[bar(name,s,x,colour,[['down',long]],{h,w,box:true,solid:true,ramp:7,look:'train'})],
+  // Taxis bumper to bumper: over the boot, the roof and the bonnet of each.
+  cabs:(name,s,x,{n=3,h=.66,rise=.34,w=1.7}={},colour='#f2b61d')=>[bar(name,s,x,colour,Array.from({length:n},(_,i)=>[[0,0],[.5,0],[1.35,1],[2.75,1],[3.6,0],[4.6,0]].slice(i?1:0).map(([d,k])=>[i*4.6+d,h+k*rise])).flat(),{h,w,box:true,solid:true,ramp:3.6,look:'cabs',cars:n})],
+  // A sea serpent swimming down the street: its back rises and dips and swings from side to side.
+  serpent:(name,s,x,{long=16,h=.42,rise=.42,by=9}={},colour=GREEN)=>[bar(name,s,x,colour,Array.from({length:33},(_,i)=>[long*i/32,h+rise*Math.sin(2*Math.PI*i/32)**2]),{h,w:.42,tube:true,look:'serpent',curve:[[long*.04,0],[long*.23,by],[long*.23,-by],[long*.23,-by],[long*.23,by],[long*.04,0]]})],
+  // One ski, twelve metres long, tip in the air.
+  bigski:(name,s,x,{long=12,h=.38,kick=.7,w=1}={},colour=BLUE)=>[bar(name,s,x,colour,[[0,h],[long-3,h],[long-1.8,h+kick*.16],[long-.8,h+kick*.52],[long,h+kick]],{h,w,box:true,look:'bigski'})],
+  piano:(name,s,x,{long=9.6,h=.36,w=2}={},colour='#121417')=>[bar(name,s,x,colour,[['down',long]],{...block,h,w,look:'piano'})],
+  record:(name,s,x,{long=4.6,h=.3,w=4.6}={},colour=PINK)=>[bar(name,s,x,colour,[['down',long]],{...block,h,w,look:'record'})],
+  // A steel beam that hangs on a crane, off the ground from end to end.
+  beam:(name,s,x,{long=14,h=.85,w=.4}={},colour=YELLOW)=>[bar(name,s,x,colour,[[0,h],[long*.35,h+.12],[long*.65,h+.12],[long,h]],{h,w,box:true,look:'beam'})],
   // A wall ride. `side` 1 stands on your left, -1 on your right, `close` is how far it turns in towards you, in degrees.
   wallride:(name,s,x,{long=7,h=3.2,lean=76,close=25,side=1,back=true}={},colour=BLUE)=>[{kind:'wall',name,s,x,long,h,lean,close,side,colour,back}],
   // A shipping container with a wall ride against it.
@@ -74,14 +92,14 @@ export function solids(list,grove){
    terraces and a screen. Only numbers, [s along, x across, ...], and always the same ones. `gaps` lists stretches [from, to] that stay open, such as
    crossings, `edge(s, side)` how far out the fence stands and `packed` how full it is, 0 to 1. Everything keeps `keep` clear, [s, x, metres]. */
 const roll=(a,b=0)=>{const v=Math.sin(a*91.7+b*269.3+4.1)*43758.5453;return v-Math.floor(v);};
-export function dressing({length,width,finish=length,from=8,gaps=[],edge=()=>width/2,packed=.85,rows=3,deep=.72,keep=[],bridges=[],lofts=true}){
+export function dressing({length,width,finish=length,from=8,gaps=[],edge=()=>width/2,packed=.85,rows=3,deep=.72,keep=[],bridges=[],lofts=true,stepped=false}){
   const barriers=[], people=[], towers=[], banners=[], speakers=[], strings=[], terraces=[], decks=[], open=s=>!gaps.some(([a,b])=>s>a&&s<b), clear=(s,x)=>!keep.some(([a,b,r])=>Math.hypot(s-a,x-b)<r);
   for(const side of [1,-1]){
     for(let s=from;s<finish+14;s+=2.3)if(open(s)&&open(s+2.3)){const a=edge(s,side), b=edge(s+2.3,side);if(a!==null&&b!==null)barriers.push({s,x:side*a,to:side*b,side,art:Math.floor(roll(s,side)*4),cloth:roll(s,side+7)<.55});}
     for(let row=0;row<rows;row++)for(let s=from+row*.3,i=0;s<finish+13;s+=.68,i++){
       const k=i+row*1009+(side>0?0:5003), e=edge(s,side), near=Math.min(1,Math.max(0,(s-finish+46)/30)), full=packed*(.72+.28*near)*(row?1-.16*row:1);if(e===null||!open(s)||roll(k,1)>full)continue;
       const at=s+(roll(k,2)-.5)*.3, x=side*(e+.5+row*deep+(roll(k,3)-.5)*.2);if(!clear(at,x))continue;
-      people.push({s:at,x,up:s>finish-34?row*.42:0,face:{s:at-6+roll(k,4)*4,x:0},row,way:roll(k,6),kind:Math.floor(roll(k,7)*5)});
+      people.push({s:at,x,up:stepped||s>finish-34?row*.42:0,face:{s:at-6+roll(k,4)*4,x:0},row,way:roll(k,6),kind:Math.floor(roll(k,7)*5)});
     }
     // Scaffolding against the houses with a deck at the height of a first floor, and a row of people leaning over its rail.
     if(lofts)for(let s=from+(side>0?22:44),i=0;s<finish-44;s+=46,i++){
@@ -95,7 +113,7 @@ export function dressing({length,width,finish=length,from=8,gaps=[],edge=()=>wid
   // Footbridges over the street, `up` metres high, with people along the rail who see you coming.
   for(const [s,up=5.6] of bridges)for(let x=-width/2-1.6,j=0;x<width/2+1.6;x+=.6,j++)if(roll(j,s)<.9)people.push({s:s-.75,x,up,on:s,face:{s:s-20,x:x*.6},row:0,way:roll(j,s+1),kind:j%5});
   // At the end everybody stands in steps round the last features.
-  for(const side of [1,-1])terraces.push({from:finish-34,to:finish+12,side,steps:4});
+  for(const side of [1,-1])terraces.push({from:stepped?from:finish-34,to:finish+12,side,steps:stepped?rows:4});
   return {barriers,people,decks,bridges:bridges.map(([s,up=5.6])=>({s,up,half:width/2+2.4})),towers,banners,speakers,strings,terraces,screen:{s:finish+22,x:0}};
 }
 /* The same things for a body that falls against them (moves.js): blocks and walls that push a joint at q=[across, up, along] back out, `fat` metres thick. */

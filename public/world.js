@@ -15,7 +15,7 @@ import {makeParkView} from './parkview.js';
 import {named} from './parks.js';
 import {realms} from './realm.js';
 import {makeGates} from './raceview.js';
-import {makeMatch} from './contest.js';
+import {judge,makeMatch} from './contest.js';
 import {makeContestView} from './contestview.js';
 import {roar} from './arena.js';
 import {bibColour} from './bib.js';
@@ -578,7 +578,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function atTown(dt,eye){
     const v=nearest(villageOf(course),P.s,P.x)?.base||null, room=device.phone?step<2?32:56:step<2?60:130;
     if(townOf?.v!==v||townOf.c!==course||townOf.crowded!==crowded||townOf.room!==room){townOf={v,c:course,crowded,room};town.fill(course,v,v?atBase(placeOf(where,mountainOf(where)),day,room,crowded,v.big):0,mountain.ground,v&&castOf(v.name));}
-    town.draw(dt,{me:P,hidden:unseen,eye,tall:me?.H,alone:!!den||split.on||!!reel});if(venue.on)venue.draw(dt,{eye:cam.position,riders:match?[P,...match.rivals.map(r=>r.b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)]:[P],room:fans()});atLodge(dt);
+    town.draw(dt,{me:P,hidden:unseen,eye,tall:me?.H,alone:!!den||split.on||!!reel});crowdUp();if(venue.on)venue.draw(dt,{eye:cam.position,riders:match?[P,...match.rivals.map(r=>r.b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)]:[P],room:fans()});atLodge(dt);
     const crowd=(den?indoors:town).folk;P.folk=P.foot&&crowd?crowd.folk.filter(o=>o.doing!=='in'&&!o.up&&Math.abs(o.s-P.s)<3&&Math.abs(o.x-P.x)<3):NOBODY;P.bend=P.foot&&den?den.base.bend:null;P.walls=P.foot?(den?den.base:villageOf(course))?.walls||NOBODY:NOBODY; // handling.js: you turn a shoulder to get by, in the lodges too
   }
   // Hands that meet and eyes that find each other (meet.js): with whoever you talk to at the base, or a friend online who stands in front of you.
@@ -663,6 +663,13 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     friends.forEach(f=>f.r.bib(o&&match?.alone?o.of(f):null));
   }
   const fans=()=>device.phone?step<2?18:36:step<2?30:90;
+  // A street event has its crowd whenever you ride there, and it hears your tricks.
+  let ear=null;
+  function crowdUp(){
+    const dress=!match&&!solo&&!reel&&course.decor?.dress||null;if(match)return;
+    if(venue.of!==dress&&(dress||venue.of)){venue.clear();ear=null;if(dress){venue.street(dress,course,mountain.ground,device.phone||step<2?2:1);ear=judge();}}
+    if(!ear)return;const fell=ear.falls, got=ear.watch(P);if(got)venue.cheer(Math.max(.4,roar(got.worth)));else if(ear.falls>fell)venue.cheer(.3);
+  }
   function endMatch(){if(!match)return;match.rivals.forEach(r=>{r.b.racing=null;});match=null;venue.clear();bibUp(null);empty();}
   function contest_(dt){
     const over=match.over;match.step(match.alone&&gate?0:dt,P);if(!match.alone&&gate&&match.t>=0)gate=false;

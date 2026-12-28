@@ -1,8 +1,9 @@
 /* What Foundry Hill looks like: houses, stairs, walls, street lamps, parked cars and people. The numbers are in city.js. Everything is made up.
    Same-looking things are joined into one shape, so the whole district is about thirty things to draw. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import { HALF, WAY, RISE, TREAD, PLAN } from './city.js';
+import { HALF, WAY, RISE, TREAD, PLAN, LAMPS } from './city.js';
 import { weld } from './hall.js';
+import { drawDressing, fuse, drawArch } from './urbanview.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), FRONT = HALF + 2.6; // the pavement is 2.6 m wide on each side
 const block = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), rod = (r, h, x, y, z) => new THREE.CylinderGeometry(r, r, h, 8).translate(x, y, z);
 const pill = (r, l, x, y, z, a = 0) => new THREE.CapsuleGeometry(r, l, 1, 6).rotateX(a).translate(x, y, z), ball = (r, x, y, z) => new THREE.SphereGeometry(r, 7, 5).translate(x, y, z);
@@ -104,30 +105,28 @@ export function makeCity({ course, all, M, R, board, dark, plan = PLAN }) {
   many(new THREE.SphereGeometry(.09, 10, 8), new THREE.MeshBasicMaterial({ color: '#ff5a3c' }), posts, (o, [x, z, k]) => o.position.set(x - k * 1.7, at(z) + 4.35, z - k * .13), false);
 
   /* street lamps down both sides, which light the snow at night */
-  const lamps = []; for (let s = -14, i = 0; s < END; s += 21, i++) for (const k of [-1, 1]) if (!plan.crossings.some(c => Math.abs(c - s) < 8)) lamps.push([k * (HALF + .7), s + (k > 0 ? 0 : 7), k]);
+  const lamps = plan === PLAN ? LAMPS : []; if (plan !== PLAN) for (let s = -14; s < END; s += 28) for (const k of [-1, 1]) lamps.push([k * (HALF + .7), s + (k > 0 ? 0 : 7), k]);
   many(weld([rod(.06, 6, 0, 3, 0), rod(.12, .8, 0, .4, 0), block(1.5, .07, .07, -.7, 6, 0), block(.62, .12, .26, -1.4, 5.97, 0)]), iron, lamps, (o, [x, z, k]) => { o.position.set(x, at(z), z); o.rotation.y = k > 0 ? 0 : Math.PI; });
   many(new THREE.BoxGeometry(.5, .04, .2), new THREE.MeshBasicMaterial({ color: '#ffe2ae' }), lamps, (o, [x, z, k]) => o.position.set(x - k * 1.4, at(z) + 5.88, z), false);
   { const map = canvas(64, 64, x => { const r = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 12; i++) { const k = i / 12; r.addColorStop(k, `rgba(255,${222 - 40 * k | 0},${160 - 70 * k | 0},${(1 - k) ** 3})`); } x.fillStyle = r; x.fillRect(0, 0, 64, 64); }); pics.push(map);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(lamps.flatMap(([x, z, k]) => [x - k * 1.4, at(z) + 5.8, z]), 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ map, size: dark ? 5 : 2.4, transparent: true, opacity: dark ? .9 : .6, depthWrite: false, blending: THREE.AdditiveBlending })); m.frustumCulled = false; own.add(m); }
 
-  /* on the pavement: cars under last night's snow, bins, water plugs, bare trees, and people who stopped to watch */
-  const free = (s, m) => !plan.crossings.some(c => Math.abs(c - s) < 8 + m), steep = s => plan.stairs.some(f => s > f.top - 4 && s < f.end + 5) || plan.blocks.some(b => Math.abs(b.s - s) < 5), cars = [], bins = [], trees = [], folk = [];
-  if (!plan.packed) for (const side of [-1, 1]) for (let s = 6; s < END - 10; s += 7.5) { const r = R(); if (!free(s, 2.5) || steep(s)) continue; const x = side * (HALF + 1.5); if (r < .38) cars.push([x, s + R(), R()]); else if (r < .55) trees.push([side * (HALF + 1.2), s, R()]); else if (r < .72) bins.push([side * (HALF + 1.9), s, R()]); }
-  for (const o of plan.spots) for (let i = 0; i < 4; i++) { const side = i % 2 ? 1 : -1, s = o.to + 13 + i * 1.7 + R(); if (free(s, 0) && !cars.some(c => c[0] * side > 0 && Math.abs(c[1] - s) < 3.2)) folk.push([side * (HALF + .7 + .8 * R()), s, side > 0 ? -Math.PI / 2 - .5 : Math.PI / 2 + .5]); }
-  const tint = new THREE.Color(), lie = (o, x, z) => { o.position.set(x, course.height(z, Math.sign(x) * (HALF - 1)), z); o.rotation.x = Math.atan(-course.pitch(z)); }, PAINTS = ['#a8322a', '#27507d', '#3a3f46', '#c7cbd0', '#5b6b4a', '#c98a2c'];
+  /* cars under last night's snow, parked in the side streets that are closed for the day */
+  const cars = []; for (const c of plan.crossings) for (const side of [-1, 1]) for (let x = 21; x < 70; x += 5.6) for (const o of [-3.4, 3.4]) if (R() < .7) cars.push([side * (x + R()), c + o, R()]);
+  const tint = new THREE.Color(), lie = (o, x, z) => { o.position.set(x, at(z), z); o.rotation.y = Math.PI / 2; }, PAINTS = ['#a8322a', '#27507d', '#3a3f46', '#c7cbd0', '#5b6b4a', '#c98a2c'];
   many(weld([block(1.75, .55, 4.2, 0, .62, 0), block(1.55, .5, 2.2, 0, 1.12, -.15)]), M('#ffffff', { shininess: 90, specular: '#777f8a' }), cars, (o, [x, z, r], i, m) => { lie(o, x, z); m.setColorAt(i, tint.set(PAINTS[r * 6 | 0])); });
   many(weld([block(1.8, .14, 1.1, 0, .95, 1.5), block(1.8, .14, .85, 0, .95, -1.68), block(1.6, .16, 2.2, 0, 1.44, -.15)]), white, cars, (o, [x, z]) => lie(o, x, z));
   many(weld([-.85, .85].flatMap(x => [-1.3, 1.3].map(z => new THREE.CylinderGeometry(.32, .32, .2, 14).rotateZ(Math.PI / 2).translate(x, .32, z)))), iron, cars, (o, [x, z]) => lie(o, x, z));
-  many(weld([rod(.3, .95, 0, .47, 0), rod(.34, .1, 0, 1, 0)]), M('#33513f'), bins, (o, [x, z]) => lie(o, x, z));
-  { const twigs = [rod(.09, 3, 0, 1.5, 0)]; for (let i = 0; i < 14; i++) { const l = 1.2 + 1.3 * R(), g = new THREE.CylinderGeometry(.012, .04, l, 5).translate(0, l / 2, 0).rotateZ(.35 + .6 * R()).rotateY(i * 2.4).translate(0, 1.9 + i * .09, 0); twigs.push(g); } many(weld(twigs), M('#3d312a'), trees, (o, [x, z, r]) => { lie(o, x, z); o.rotation.x = 0; o.rotation.y = r * 6; o.scale.setScalar(1 + .5 * r); }); }
-  const stand = (o, [x, z, a]) => { lie(o, x, z); o.rotation.set(0, a, 0); o.scale.setScalar(.92 + .14 * ((z * 7.3) % 1)); };
-  many(weld([pill(.21, .42, 0, 1.17, 0), pill(.08, .42, -.27, 1.12, .06, -.25), pill(.08, .42, .27, 1.12, .06, -.25)]), M('#ffffff'), folk, (o, l, i, m) => { stand(o, l); m.setColorAt(i, tint.set(['#d6452f', '#1d5fb8', '#efb52b', '#2f9a72', '#e8ebee', '#7c4fa3'][i * 5 % 6])); });
-  many(weld([pill(.1, .55, -.11, .42, 0), pill(.1, .55, .11, .42, 0), ball(.15, 0, 1.72, 0)]), M('#2c3036'), folk, stand);
-  many(ball(.115, 0, 1.66, .06), M('#c99a78'), folk, stand);
+  // Barriers, scaffolding, lights and footbridges (urbanview.js). The people themselves are drawn by contestview.js.
+  if (plan.dress) { const g = new THREE.Group(); own.add(g); drawDressing(plan.dress, (s, x, y) => V(x, y, s), (s, x) => course.height(s, Math.max(-12, Math.min(12, x))), g, { glow: dark ? 1 : .55, title: 'FOUNDRY HILL' }); for (const z of plan.arches || []) drawArch((_, x, y) => V(x, y, z), course.height(z, 0), HALF - 2.4, g); fuse(g); }
 
   /* a plate with the name of each spot, on a post where you set off for it, and paint on each snow lip */
   for (const o of plan.spots) { const x = HALF - .1, z = o.to - 9, y = course.height(z, x); add(rod(.04, 3, x, y + 1.5, z), iron); const b = board(o.name.toUpperCase(), 2.3, .72, '#17423a', '#ffffff', o.sub); b.position.set(x - 1.2, y + 2.7, z - .06); b.rotation.y = Math.PI - .25; own.add(b); const back = add(new THREE.BoxGeometry(2.34, .76, .03), iron); back.position.copy(b.position).add(V(.006, 0, .024)); back.rotation.y = b.rotation.y; }
-  const spray = M('#e2408f', { side: THREE.DoubleSide }); for (const l of plan.lips) strip(Array.from({ length: 7 }, (_, i) => { const x = l.x - l.w + i / 3 * l.w; return [[x, course.height(l.to - .22, x) + .02, l.to - .22], [x, course.height(l.to - .04, x) + .02, l.to - .04]]; }), spray, false);
+  /* Every snow ramp gets its own fine piece of snow, because the ground's columns are too far apart to show one as narrow as a rail. */
+  { const p = [], q = [], c = [], R = 9, C = 8; for (const l of plan.lips) { const w = l.w + (l.soft || .45), n = p.length / 3;
+      for (let j = 0; j <= R; j++) for (let i = 0; i <= C; i++) { const z = j === R ? l.to + .3 : l.to - l.run + l.run * j / (R - 1), x = l.x - w + 2 * w * i / C, rim = !i || i === C || !j || j === R; p.push(x, course.height(z, x) + (rim ? -.03 : .012), z); const k = rim ? 1 : .96; c.push(k * .97, k * .985, k); if (i && j) { const o = n + j * (C + 1) + i; q.push(o - C - 2, o - 1, o - C - 1, o - C - 1, o - 1, o); } } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(q); g.computeVertexNormals(); add(g, M('#ffffff', { vertexColors: true, roughness: .9 }), false); }
+  const spray = M('#e2408f', { side: THREE.DoubleSide }); for (const l of plan.lips) if (!l.soft) strip(Array.from({ length: 7 }, (_, i) => { const x = l.x - l.w + i / 3 * l.w; return [[x, course.height(l.to - .22, x) + .02, l.to - .22], [x, course.height(l.to - .04, x) + .02, l.to - .04]]; }), spray, false);
   // The fountain on the square, dry for the winter.
   { const z = plan.finish + 34, y = at(z), g = weld([new THREE.CylinderGeometry(4.4, 4.7, .7, 28).translate(0, .35, 0), new THREE.CylinderGeometry(.5, .8, 2.6, 12).translate(0, 1.6, 0), new THREE.CylinderGeometry(1.7, .5, .5, 20).translate(0, 2.9, 0), new THREE.TorusGeometry(1, .16, 8, 24).translate(0, 4.4, 0)]); g.translate(0, y, z); add(g, grit); add(new THREE.CylinderGeometry(4.1, 4.1, .1, 28).translate(0, y + .72, z), white); }
   return { dispose() { pics.forEach(t => t.dispose()); } };
