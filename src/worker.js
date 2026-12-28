@@ -20,6 +20,8 @@ import anatomy from '../public/anatomy.js';
 import drape from '../public/drape.js';
 import dangle from '../public/dangle.js';
 import carry from '../public/carry.js';
+import bootsJs from '../public/boots.js';
+import fittedJs from '../public/fitted.js';
 import openfront from '../public/openfront.js';
 import vestCloth from '../public/cloth/vest.cloth';
 import vestSewn from '../public/cloth/vest.webp';
@@ -451,7 +453,7 @@ const FILES = {
   '/inside.js': [insideJs, JS], '/insideview.js': [insideviewJs, JS], '/shopping.js': [shoppingJs, JS], '/shopview.js': [shopviewJs, JS], '/shopart.webp': [shopArt, 'image/webp'],
   '/onfoot.js': [onfoot, JS], '/foley.js': [foley, JS], '/foleymap.js': [foleyMap, JS], '/foley.mp3': [foleySound, 'audio/mpeg'], '/city.js': [city, JS], '/stairset.js': [stairSet, JS], '/signatures.js': [signaturesJs, JS], '/cityview.js': [cityView, JS], '/rooms.js': [roomsJs, JS], '/edges.js': [edgesJs, JS], '/roomsview.js': [roomsView, JS], '/newyork.js': [newYork, JS], '/newyorkview.js': [newYorkView, JS], '/town.js': [townJs, JS], '/townview.js': [townView, JS], '/lodgerooms.js': [lodgeRooms, JS], '/townjibs.js': [townJibs, JS],
   '/stock.js': [stockJs, JS], '/mall.js': [mallJs, JS], '/mallview.js': [mallview, JS], '/toybox.js': [toybox, JS], '/toyview.js': [toyview, JS],
-  '/handling.js': [handling, JS], '/carry.js': [carry, JS], '/peaks.js': [peaks, JS], '/peaksview.js': [peaksView, JS], '/worlds.js': [worlds, JS], '/level.js': [levelJs, JS], '/leviathan.js': [leviathan, JS], '/worldsview.js': [worldsView, JS],
+  '/handling.js': [handling, JS], '/carry.js': [carry, JS], '/boots.js': [bootsJs, JS], '/fitted.js': [fittedJs, JS], '/peaks.js': [peaks, JS], '/peaksview.js': [peaksView, JS], '/worlds.js': [worlds, JS], '/level.js': [levelJs, JS], '/leviathan.js': [leviathan, JS], '/worldsview.js': [worldsView, JS],
   '/guests.js': [guestsJs, JS], '/style.js': [styleJs, JS],
   '/split.js': [split, JS], '/phone.js': [phone, JS], '/callouts.js': [callouts, JS], '/looks.js': [looks, JS], '/timeline.js': [timeline, JS], '/padedit.js': [padEdit, JS], '/party.js': [party, JS], '/party.css': [partyCss, CSS], '/link.js': [link, JS], '/qr.js': [qr, JS], '/pad.html': [padPage, HTML], '/pad.js': [padJs, JS], '/pad.css': [padCss, CSS], '/poling.js': [poling, JS], '/feet.js': [feetJs, JS], '/film.js': [filmModel, JS], '/storyboard.js': [storyboard, JS],
   '/pov.js': [pov, JS], '/headcam.js': [headcam, JS], '/neck.js': [neck, JS], '/sight.js': [sight, JS], '/chop.js': [chop, JS], '/needle.js': [needle, JS], '/rocks.js': [rocks, JS], '/goggles.js': [goggles, JS], '/wet.js': [wet, JS], '/save.js': [save, JS], '/footing.js': [footing, JS], '/catch.js': [catch_, JS], '/freespin.js': [freespin, JS], '/stills.js': [stills, JS], '/lessons.js': [lessons, JS], '/hub.js': [hub, JS], '/app.js': [app, JS], '/din.js': [din, JS], '/gear.js': [gear, JS], '/tricks.js': [tricks, JS], '/find.js': [find, JS], '/clips.js': [clips, JS],

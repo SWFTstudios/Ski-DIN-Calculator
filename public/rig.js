@@ -1,6 +1,7 @@
 /* "My skis" and "My board" (#rig): someone types in, or picks from the makers' own numbers, exactly what they ride. shapes.js turns it into the 3D
    and into how it rides. Skis share their sizes with the binding page (gear.html); a board has its own drawer, `board`, beside them. */
 import { PROFILES, SHAPES, DEFAULT, LIMITS, BARS, build, feel, bar, clean, tagOf } from './shapes.js';
+export * as FIT from './fitted.js';
 import { MODELS } from './models.js';
 
 const FROM = { nose: 'tip', waist: 'waist', tail: 'tail', len: 'len', mount: 'mount' }; // what the binding page calls the sizes of a ski
@@ -71,6 +72,7 @@ export function makeRig({ esc, el, top, sport, body, load, keep, open }) {
       <h2>Flex</h2><label class="rigFlex"><span>Soft</span><input type="range" name="rig-stiff" min="1" max="10" step="1" value="${b.stiff}" aria-label="Flex from 1, soft, to 10, stiff"><span>Stiff</span><output>${b.stiff}</output></label>
       ${B ? `<h2>Bindings</h2><div class="form rigForm">${field('stance', 'Stance width', 'cm', auto(o.stance))}${field('setback', 'Set back', 'cm', +(b.ahead * 100).toFixed(1))}${field('front', 'Front angle', '°', o.front ?? DEFAULT.board.front)}${field('back', 'Back angle', '°', o.back ?? DEFAULT.board.back)}</div><p class="soft">Stance width is from the middle of one binding to the other. A minus angle points that foot back, as in a duck stance of 15 and −15.</p>`
         : `<h2>Bindings</h2><div class="form rigForm">${field('mount', 'Mount from true center', 'cm', o.mount ?? DEFAULT.ski.mount)}</div><p class="soft">Minus is behind center. Boots, DIN and how to measure are in <a href="#setup">Ski setup</a>.</p>`}
+      <p class="soft">Which boots and bindings you wear, and how stiff they are, is in the <a href="#gear" data-boots>Wardrobe, under Boots</a>.</p>
       <div class="row rigEnd"><button class="main" data-rig="ride">Ride ${B ? 'it' : 'them'}</button><button id="rigSwitch" data-rig="off" ${on ? '' : 'hidden'}>Use the standard ${B ? 'board' : 'skis'}</button></div></div>`;
   }
   const inside = e => e.target.closest?.('#rig');
