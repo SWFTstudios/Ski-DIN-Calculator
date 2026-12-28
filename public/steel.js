@@ -6,6 +6,7 @@
    degrees, soles turned in like a monkey's feet on a branch, a roof over the rail with the right foot a little on top.
    To step across to the rail beside it, the foot on that side has to be free, so the other one hops onto the steel first.
    Everything here reads plain numbers on `p`, so replays, friends and the coach see the same thing. Left foot first, + x is the rider's left. */
+import { hard } from './help.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=x=>{x=clamp(x);return x*x*(3-2*x);};
 const follow=(x,to,rate,dt)=>x+(to-x)*(1-Math.exp(-rate*dt));
 const TOGETHER=.065;
@@ -121,7 +122,7 @@ function deckFeet(p,dt){
   if(on&&!p.wasOn){
     // The end that came over first is the boot that lands first, harder the harder you come down.
     const first=p.cross&&Math.abs(x)>.6?p.cross*Math.sign(x):p.lip?-face:face;
-    p.landedAt=0;p.seesawV=first*SWAY*(Math.abs(x)>.6?.85:.4)*(p.level==='beginner'?.8:1);
+    p.landedAt=0;p.seesawV=first*SWAY*(Math.abs(x)>.6?.85:.4)*(hard(p,'balance')<=0?.8:1);
   }
   p.wasOn=on;if(on)p.landedAt+=dt;
   p.decked=follow(p.decked,on?1:near,on?16:14,dt);

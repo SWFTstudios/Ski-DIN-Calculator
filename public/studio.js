@@ -957,11 +957,13 @@ function makeStudio(app){
       <div class="coParts" role="group" aria-label="Part of your body">${COACH.PARTS.map(([k,n])=>chip('limb',k,n,k===part)).join('')}</div>
       <div class="coTip" aria-live="polite"><div><p class="cue">${esc(tip[0])}</p><button class="coWhy" data-co="why" data-k="why" aria-label="Where these tips come from">${from.length?`From ${esc(from[0][0])}`:'Our own advice'}</button></div>
         <figure>${COACH.dial(s.weight)}</figure></div>
+      <p class="coHands"><b>Your hands</b> <span></span> <span></span></p>
       <p class="coFeel"><b>${s.weight.air?'':'Weight, estimated: '}</b>${esc(COACH.weightWords(s.weight))}</p>
       ${s.find?`<p class="coFind ${s.find.good?'good':'fix'}"><b>${s.find.good?'Good':s.find.main?'Work on this first':'Fix this'}</b> ${esc(s.find.text)}</p>`:''}
       ${now.note?`<p class="coFind">${esc(now.note)}</p>`:''}
       <div class="coGo"><button data-co="prev" data-k="prev" aria-label="Moment before" ${i?'':'disabled'}>${ICON.back}</button><button class="main" data-co="play" data-k="play">${playing?'Pause':i<now.steps.length-1?'Play slowly':'Start over'}</button><button data-co="next" data-k="next" aria-label="Next moment" ${i<now.steps.length-1?'':'disabled'}>${ICON.on}</button></div>
       <div class="stChips coCams" role="group" aria-label="Where you watch from">${COACHED.map(([k,n])=>chip('watch',k,n,k===cam)).join('')}</div>`;
+    handled();
     $('coTrick').onchange=e=>{coach.look=[0,0];lesson(+e.target.value);};
     el.onclick=e=>{const b=e.target.closest('button');if(!b||!coach)return;const d=b.dataset;
       if(d.moment)moment(+d.moment);else if(d.limb){coach.part=d.limb;speak();refresh();}
@@ -970,17 +972,23 @@ function makeStudio(app){
     if(had)(el.querySelector(`[data-k="${had}"]:not(:disabled)`)||el.querySelector('[data-k=play]')).focus({preventScroll:true});
     const row=el.querySelector('.coSteps'), on=row.querySelector('[aria-pressed=true]');if(row.scrollWidth>row.clientWidth)row.scrollLeft=on.offsetLeft-row.offsetLeft-(row.clientWidth-on.offsetWidth)/2;
   }
+  // What both your thumbs do, in time with the slow picture. The words only change when what they say does.
+  function handled(){
+    const el=$('coachRun').querySelector('.coHands');if(!el||!coach)return;const h=coach.now.hands(coach.src);
+    COACH.handWords(h).forEach((t,n)=>{const s=el.querySelectorAll('span')[n];if(s.dataset.t!==t)s.textContent=s.dataset.t=t;});return h;
+  }
   const sources=()=>{halt();speak();app.sheet(`<h2>Where these tips come from</h2><p>Each tip is our short version of what these coaches and guides teach. Where it says “our own advice”, we found no guide to back it.</p><p>The weight on your feet is worked out from your ride in the game. Nothing measured it.</p><ul class="coSources">${Object.values(COACH.SOURCES).map(([n,u])=>`<li><a href="${u}" target="_blank" rel="noopener">${app.esc(n)}</a></li>`).join('')}</ul><p><b>On real snow:</b> start small, wear a helmet, and learn new tricks with a coach.</p><div class="row"><button data-shut class="main">Close</button></div>`);};
   // One thing at a time on the picture: the line of sight, your shoulders over your hips, your legs, or the weight on your feet.
   function marked(){
     const k=Math.min(2,devicePixelRatio||1), w=Math.round(over.clientWidth*k), h=Math.round(over.clientHeight*k);if(over.width!==w||over.height!==h){over.width=w;over.height=h;}
-    const g=over.getContext('2d');g.clearRect(0,0,w,h);finish.canvas.hidden=true;if(!w||!h||!coach)return;
+    const thumbs=handled(), g=over.getContext('2d');g.clearRect(0,0,w,h);finish.canvas.hidden=true;if(!w||!h||!coach)return;
     const s=coach.now.steps[coach.i], j=W().joints(s.look), chest=$('coachRun').querySelector('.turn'), b=W().body?.();if(!j)return;
     if(chest&&Number.isFinite(b?.shoulders))chest.setAttribute('transform',`rotate(${(chest.dataset.body-b.shoulders).toFixed(1)})`); // the turn of the shoulders as drawn, wind-up included
     const u=Math.min(w,h)/100, key='#ceff29', cool='#7fd4ff', at=p=>[p.x*w,p.y*h];g.lineCap=g.lineJoin='round';
     const line=(ps,color,wide=.9,dash=[])=>{if(ps.some(p=>!p.ahead))return;for(const [c,x] of [['#0b0e0fb0',wide+.7],[color,wide]]){g.beginPath();ps.forEach((p,n)=>g[n?'lineTo':'moveTo'](...at(p)));g.setLineDash(dash.map(d=>d*u));g.strokeStyle=c;g.lineWidth=x*u;g.stroke();}g.setLineDash([]);};
     const dot=(p,r,fill)=>{if(!p.ahead)return;g.beginPath();g.arc(...at(p),r*u,0,7);g.fillStyle=fill;g.fill();g.lineWidth=.5*u;g.strokeStyle='#0b0e0f';g.stroke();};
     const part=coach.part;
+    if(thumbs)COACH.drawHands(g,w,h,u,thumbs,app.mirror?.());
     if(part==='eyes'){
       const p=j.at;
       if(!p)line([j.eyes,j.sight],key);
