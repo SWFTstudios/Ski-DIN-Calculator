@@ -18,10 +18,13 @@ const SETUPS=(()=>{
   const ARROWS={gUp:['ArrowUp'],gDown:['ArrowDown'],gLeft:['ArrowLeft'],gRight:['ArrowRight']};
   const WASD={push:['KeyW'],left:['KeyA'],brake:['KeyS'],right:['KeyD'],rodeoL:['KeyQ'],rodeoR:['KeyE'],nose:['KeyZ'],tail:['KeyX'],pop:['Space'],tweak:['ShiftLeft','ShiftRight']};
   const REST={spot:['KeyG'],boots:['KeyB'],bindings:['KeyF'],restart:['KeyR'],record:['KeyL'],hand:['KeyT'],sound:['KeyM'],pause:['KeyP'],help:['KeyH','Slash']};
+  // `feet` gives each foot its own stick, see footwork in keys.js. The same keys and buttons as Standard, so a lesson can be ridden the ordinary way.
+  const FEET={push:'Left foot forward',brake:'Left foot back',left:'Left foot to the left',right:'Left foot to the right',gUp:'Right foot forward',gDown:'Right foot back',gLeft:'Right foot to the left',gRight:'Right foot to the right',rodeoL:'Left hand grabs, in the air',rodeoR:'Right hand grabs, in the air'};
   // `one` is one-handed play: hold pop in the air and the steering keys, or the stick, pick the grab while your spin carries on.
   const KEYLAYOUTS={
     standard:{name:'Standard',about:'WASD steers with your left hand, the arrows grab with your right.',map:{...WASD,...ARROWS,...CAMS,...REST}},
     home:{name:'Home row',about:'For two hands, with straight wrists. Rest your pointing fingers on the bumps of F and J: E, S, D and F steer, I, J, K and L grab, and either thumb pops with Space. A makes a grab bigger, so you don’t need Shift.',map:{...CAMS,push:['KeyE'],left:['KeyS'],brake:['KeyD'],right:['KeyF'],rodeoL:['KeyW'],rodeoR:['KeyR'],gUp:['KeyI','ArrowUp'],gLeft:['KeyJ','ArrowLeft'],gDown:['KeyK','ArrowDown'],gRight:['KeyL','ArrowRight'],pop:['Space'],tweak:['KeyA','ShiftLeft','ShiftRight'],nose:['KeyX'],tail:['KeyC'],camera:['KeyT'],boots:['KeyB'],bindings:['KeyG'],spot:['KeyN'],restart:['Backspace'],record:['Quote'],hand:['KeyY'],sound:['KeyM'],pause:['KeyP'],help:['KeyH','Slash']}},
+    feet:{name:'Two feet',feet:true,about:'Pro mode. WASD is your left foot and the arrows are your right foot. Both the same way steers, against each other they work like real feet. In the air, Q and E are your hands.',map:{...WASD,...ARROWS,...CAMS,...REST},words:FEET},
     lefty:{name:'Left-handed',about:'The other way round: the arrows steer with your right hand, WASD grabs with your left.',map:{...CAMS,...REST,push:['ArrowUp'],brake:['ArrowDown'],left:['ArrowLeft'],right:['ArrowRight'],gUp:['KeyW'],gLeft:['KeyA'],gDown:['KeyS'],gRight:['KeyD'],rodeoL:['Comma'],rodeoR:['Period'],nose:['KeyZ'],tail:['KeyX'],pop:['Space'],tweak:['ShiftLeft','ShiftRight']}},
     left:{name:'Left hand only',one:true,about:'Everything around WASD and Space. In the air, hold Space and push W, A, S or D to grab. Your spin carries on.',map:{...WASD,...ARROWS,...CAMS,...REST,spot:['KeyN'],record:['KeyG'],hand:['Backquote'],sound:['KeyT'],pause:['Tab'],help:['KeyH']}},
     right:{name:'Right hand only',one:true,about:'IJKL or the arrows steer, Space or Enter pops. In the air, hold pop and push a direction to grab. Your spin carries on.',map:{...CAMS,push:['KeyI','ArrowUp'],left:['KeyJ','ArrowLeft'],brake:['KeyK','ArrowDown'],right:['KeyL','ArrowRight'],rodeoL:['KeyU'],rodeoR:['KeyO'],nose:['Comma'],tail:['Period'],pop:['Space','Enter'],tweak:['ShiftRight','Semicolon'],camera:['KeyY'],boots:['BracketLeft'],bindings:['BracketRight'],spot:['KeyN'],restart:['Backspace'],record:['Backslash'],hand:['Quote'],sound:['KeyM'],pause:['KeyP'],help:['KeyH','Slash']}}
@@ -44,6 +47,7 @@ const SETUPS=(()=>{
   const DPAD={nose:['b12'],tail:['b13'],record:['b14'],spot:['b15']}, MIDDLE={restart:['b8'],pause:['b9']};
   const PADLAYOUTS={
     standard:{name:'Default',about:'Left stick steers, right stick grabs, right trigger pops.',map:{...stick(0,...BODY),...stick(2,...HAND),...DPAD,...MIDDLE,pop:['b7','b0'],tweak:['b6'],rodeoL:['b4'],rodeoR:['b5'],camera:['b1'],boots:['b2'],bindings:['b3'],action:['b11'],sound:['b10']}},
+    feet:{name:'Two feet',feet:true,about:'Pro mode. Left stick is your left foot, right stick is your right foot. Both the same way steers, against each other they work like real feet. In the air, the shoulder buttons are your hands.',map:{...stick(0,...BODY),...stick(2,...HAND),...DPAD,...MIDDLE,pop:['b7','b0'],tweak:['b6'],rodeoL:['b4'],rodeoR:['b5'],camera:['b1'],boots:['b2'],bindings:['b3'],action:['b11'],sound:['b10']},words:FEET},
     southpaw:{name:'Southpaw',about:'The other way round: right stick steers, left stick grabs, left trigger pops.',map:{...stick(2,...BODY),...stick(0,...HAND),...DPAD,...MIDDLE,pop:['b6','b0'],tweak:['b7'],rodeoL:['b4'],rodeoR:['b5'],camera:['b1'],boots:['b2'],bindings:['b3'],action:['b10'],sound:['b11']}},
     buttons:{name:'Button grabs',about:'Left stick steers and the four face buttons grab. Right trigger pops.',map:{...stick(0,...BODY),...MIDDLE,gUp:['b3'],gDown:['b0'],gLeft:['b2'],gRight:['b1'],pop:['b7'],tweak:['b6'],rodeoL:['b4'],rodeoR:['b5'],camera:['b12'],record:['b13'],boots:['b10'],bindings:['b15'],spot:['b14'],action:['b11']}},
     left:{name:'Left hand only',one:true,about:'Left stick steers, left trigger pops. In the air, hold the trigger and push the stick to grab. Your spin carries on.',map:{...stick(0,...BODY),pop:['b6'],tweak:['b4'],camera:['b12'],restart:['b13'],boots:['b14'],bindings:['b15'],pause:['b10'],spot:['b8']}},
@@ -68,7 +72,9 @@ const SETUPS=(()=>{
         // Spare channels, for the two small trim pads: CH13 to CH16.
         pause:['b4'],restart:['b5'],tweak:['b6'],bindings:['b7']}};
   };
-  const POCKET={pocket:pocket('aetr','Pocket'),pocketTaer:pocket('taer','Pocket, left stick first'),
+  const both=order=>({...pocket(order,'Two feet'+(order==='taer'?', left stick first':'')),feet:true,words:{push:'Right foot forward',brake:'Right foot back',left:'Right foot to the left',right:'Right foot to the right',gUp:'Left foot forward',gDown:'Left foot back',gLeft:'Left foot to the left, left hand grabs',gRight:'Left foot to the right, right hand grabs'},
+    about:'Pro mode. Each stick is one foot. The left stick stays where you leave it, so bring it to the middle once to start. Both the same way steers, against each other they work like real feet. Hold SE to crouch and let go to jump. In the air, click SA or SD for your left or right hand.'});
+  const POCKET={pocket:pocket('aetr','Pocket'),pocketTaer:pocket('taer','Pocket, left stick first'),feet:both('aetr'),feetTaer:both('taer'),
     aetr:{...RADIOLAYOUTS.aetr,name:'Sticks only'},taer:{...RADIOLAYOUTS.taer,name:'Sticks only, left stick first'}};
   const DIRS=["↑","↓","←","→"].map(d=>"D-pad "+d);
   const FAMILY={
@@ -146,6 +152,7 @@ const SETUPS=(()=>{
     n.four=(u,l,d,r)=>{const all=[u,l,d,r].filter(first);if(all.every(a=>/^Arrow/.test(first(a))))return '← ↑ ↓ →';if(all.every(a=>/^a/.test(first(a))))return [...new Set(all.map(a=>bare(first(a))))].join(', ');return all.map(a=>n[a]).join(' ');};
     n.body=n.four('push','left','brake','right');n.grab=one?n.pop+' + '+n.body:n.four('gUp','gLeft','gDown','gRight');
     n.keys=setup.label===keyLabel;
+    if(setup.feet){const l=n.four('push','left','brake','right'), r=n.four('gUp','gLeft','gDown','gRight');n.feet=setup.pocket?{left:'Left stick',right:'Right stick'}:{left:l,right:r};if(setup.pocket){n.rodeoL=n.gLeft;n.rodeoR=n.gRight;}}
     // What grabs from the snow and what looks around. A shoulder switch on a Pocket does neither: jump first, then click.
     n.jump=n.look=n.grab;
     if(setup.pocket){
@@ -218,12 +225,12 @@ function makePadReader(shape){
   /* A radio's shoulder switches lock, so each click counts, not where the switch ends up. `grip` is the one grabbing now.
      A lever still over after a landing is spent until it moves. A stick that stays where you leave it is live once it has been through the middle. */
   const clicks=new Map(), spent=new Set();
-  let grip=null, live=false, flew=false, pressing=0;
+  let grip=null, live=false, flew=false, pressing=0, woken=false;
   let wheelZone=null, on=new Set(), quiet=new Set(), sector=null, ready=false, seen=new Map();
   return {
     // Whatever is held now does nothing until it has been let go. The button that closed a menu must not also pop.
     hush(){quiet=new Set(on);sector=grip=null;live=false;pressing=0;},
-    forget(){clicks.clear();spent.clear();grip=null;live=flew=false;pressing=0;wheelZone=null;on.clear();quiet.clear();seen.clear();sector=null;ready=false;},
+    forget(){clicks.clear();spent.clear();grip=null;live=flew=woken=false;pressing=0;wheelZone=null;on.clear();quiet.clear();seen.clear();sector=null;ready=false;},
     // Has this one been touched since last time? A stick that only drifts has not.
     moved(pad){
       const now=[...pad.axes,...pad.buttons.map(b=>b.value||+b.pressed)], was=seen.get(pad.index);
@@ -255,6 +262,15 @@ function makePadReader(shape){
         const v=pad.axes[setup.hold]||0;if(Math.abs(v)<.3&&pad.axes.some(a=>a))live=true; // all zeros is a radio that has not reported yet, not a stick in the middle
         pressing=air||!live?0:Math.abs(v)>(pressing?.5:.7)?Math.sign(v):0;
       }
+      // Two feet: each stick as it is, whatever its buttons are called. A stick that stays where you leave it counts once it has been through the middle.
+      let feet=null, hands=null;
+      if(setup.feet){
+        const at=a=>map[a].reduce((m,i)=>i[0]==='a'?Math.max(m,padValue(pad,i)):m,0), side=(l,r,f,b)=>shape(...(([x,y])=>[x,-y])(near(at(r)-at(l),at(f)-at(b))),1,curve);
+        const one=side('left','right','push','brake'), two=side('gLeft','gRight','gUp','gDown'), axis=a=>{const i=map[a].find(i=>i[0]==='a');return i?parseInt(i.slice(1)):0;};
+        if(setup.hold!==undefined){if(live)woken=true;const park=[one,two][+(parseInt((map.gUp.find(i=>i[0]==='a')||'a').slice(1))===setup.hold)];if(!woken)park[1]=0;}
+        feet=setup.sticks||axis('left')>axis('gLeft')?[two,one]:[one,two]; // a radio steers with its right stick
+        if(setup.pocket)hands=[air&&!!grip&&map.gLeft.includes(grip),air&&!!grip&&map.gRight.includes(grip)];
+      }
       const level=a=>map[a].reduce((m,i)=>{
         if(locks(i))return air&&grip===i?1:m;
         if(parked(i)&&!(air&&live))return m;
@@ -282,7 +298,7 @@ function makePadReader(shape){
       for(const a of quiet)if(!now.has(a))quiet.delete(a);
       on=now;
       const grab=sector===null?[]:[...sector===7||sector<2?['gUp']:[],...sector>2&&sector<6?['gDown']:[],...sector>0&&sector<4?['gRight']:[],...sector>4?['gLeft']:[]];
-      return {body,hand:[hx,hy],grab,down:[...now].filter(a=>!quiet.has(a)),pressed};
+      return {body,hand:[hx,hy],feet,hands,grab,down:[...now].filter(a=>!quiet.has(a)),pressed};
     }
   };
 }
@@ -291,9 +307,12 @@ function makePadPlay(keys){
   const PLAY=Object.keys(SETUPS.DO).filter(a=>SETUPS.DO[a][1]), ARROW=['gUp','gDown','gLeft','gRight'];let was=[];
   return {
     forget(){was=[];},
-    step(setup,read){
+    step(setup,read,plain=false){
       keys.oneHand(setup.one);keys.tilt(...read.body);
+      const feet=!plain&&read.feet;keys.feet(...feet||[]);
       const want=new Set([...read.down,...read.grab]), held=was.length>0;
+      if(feet&&read.hands)read.hands.forEach((on,i)=>on&&want.add(i?'rodeoR':'rodeoL')); // clicked, not held
+      if(feet&&setup.pocket){want.delete('nose');want.delete('tail');}
       if(!setup.one||read.grab.length)for(const a of PLAY){
         if(['push','brake','left','right'].includes(a))continue;
         const code=SETUPS.DO[a][1], dir=ARROW.includes(a);
