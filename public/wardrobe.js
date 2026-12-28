@@ -4,7 +4,7 @@ const WARDROBE = (() => {
   const LINE = typeof KIOSK !== 'undefined' ? KIOSK : require('./kiosk.js');
   const SHOP = typeof LODGE !== 'undefined' ? LODGE : require('./lodge.js');
   const SLOTS = {
-    hat: { name: 'Hats', tint: 'helmet', items: { helmet: 'Park helmet', brim: 'Brim helmet', skate: 'Skate lid', full: 'Full face lid', ears: 'Fleece ears', beanie: 'Cuffed beanie', pom: 'Pom beanie', cap: 'Backwards cap', bucket: 'Bucket hat', trapper: 'Trapper hat', hood: 'Hood up', mohawk: 'Mohawk lid', dino: 'Dino spikes', bunny: 'Bunny ears', prop: 'Propeller beanie' } },
+    hat: { name: 'Hats', tint: 'helmet', items: { helmet: 'Park helmet', brim: 'Brim helmet', skate: 'Skate lid', full: 'Full face lid', ears: 'Fleece ears', beanie: 'Cuffed beanie', pom: 'Pom beanie', cap: 'Backwards cap', bucket: 'Bucket hat', trapper: 'Trapper hat', hood: 'Hood up', mohawk: 'Mohawk lid', dino: 'Dino spikes', bunny: 'Bunny ears', prop: 'Propeller beanie', none: 'No hat' } },
     cut: { name: 'Tops', tint: 'jacket', items: { hoodie: 'Heavy hoodie', shell: 'Long shell', anorak: 'Half-zip anorak', puffer: 'Puffer', flannel: 'Flannel', sherpa: 'Sherpa fleece', knit: 'Rail knit', tee: 'T-shirt', vest: 'Puffer vest', workvest: 'Work vest' } },
     beneath: { name: 'Worn underneath', tint: 'inner', items: { tee: 'T-shirt', hoodie: 'Hoodie' } }, // shows under a vest and under a jacket worn open
     fit: { name: 'Fit', items: { usual: 'Usual fit', baggy: 'Extra baggy' } },
@@ -13,6 +13,9 @@ const WARDROBE = (() => {
     art: { name: 'Graphics', tint: 'deck', items: { brush: 'Brush stroke', flame: 'Flames', check: 'Checker', topo: 'Contour lines', split: 'Half and half', daisy: 'Daisies', koi: 'Two koi', serpent: 'Serpent', moth: 'Night moth', ridge: 'Alpenglow', bloom: 'Hothouse', xray: 'X-ray', chrome: 'Melt', kiosk: 'KIOSK' } },
     eyes: { name: 'Eyewear', tint: 'lens', items: { goggles: 'Mirror goggles', up: 'Goggles up', visor: 'Helmet visor', shades: 'Speed shades', round: 'Round shades', square: 'Square shades', aviator: 'Aviators', cat: 'Cat eye shades' } },
     head: { name: 'Your face', tint: 'skin', items: { one: 'Face 1', two: 'Face 2', three: 'Face 3', four: 'Face 4', five: 'Face 5', six: 'Face 6' } },
+    style: { name: 'Haircut', tint: 'hair', items: { crop: 'Short crop', buzz: 'Buzz cut', fade: 'Low fade', skinfade: 'High skin fade', waves: '360 waves', curls: 'Curly top fade', flattop: 'High top fade', afro: 'Afro', twists: 'Short twists', locs: 'Locs', cornrows: 'Cornrows', slick: 'Slicked back', curtains: 'Curtains', shag: 'Shag', mullet: 'Mullet', topknot: 'Top knot', bald: 'Bald',
+      long: 'Long and straight', wavy: 'Long waves', bob: 'Bob', fringe: 'Bob with bangs', pony: 'Ponytail', highpony: 'High ponytail', braids: 'Two braids', boxbraids: 'Box braids', spacebuns: 'Space buns', puffs: 'Two puffs',
+      mohawk: 'Mohawk', liberty: 'Liberty spikes', shock: 'Electric shock', palm: 'Palm tree', bowl: 'Bowl cut', bolt: 'Lightning fade', rattail: 'Rat tail', clown: 'Giant afro' } },
     face: { name: 'Face cover', tint: 'mask', items: { tube: 'Neck tube', bare: 'Bare face', bandana: 'Bandana', skull: 'Skull tube', beard: 'Beard' } }
   };
   // The painted graphics' own ground colors, as in artwork.js. The base color starts there when you pick one.
@@ -54,7 +57,7 @@ const WARDROBE = (() => {
     loose: { name: 'Afterbang', jacket: '#efece2', second: '#1b1c1f', pants: '#c4ab7e', helmet: '#1b1c1f', cut: 'anorak', fit: 'baggy', legs: 'cargo', eyes: 'up', face: 'bare', head: 'three', lens: '#f2c230', frame: '#17181a', strap: '#f2c230', mask: '#17181a', mitts: '#efece2', deck: '#f2c230', ink: '#17181a', boots: '#efece2', art: 'split', hands: 'gloves' },
     plain: { name: 'Plain shell', cut: 'shell', legs: 'cargo', lens: '#ff9a5c', frame: '#17181a', mask: '#1b1e1d', deck: '#ffffff', boots: '#e9edfb' }
   };
-  const BASE = { hat: 'helmet', cut: 'hoodie', beneath: 'tee', fit: 'usual', legs: 'cargo', hands: 'mitts', art: 'brush', eyes: 'goggles', head: 'one', face: 'tube', print: 'none', extras: [] };
+  const BASE = { hat: 'helmet', cut: 'hoodie', beneath: 'tee', fit: 'usual', legs: 'cargo', hands: 'mitts', art: 'brush', eyes: 'goggles', head: 'one', style: 'crop', face: 'tube', print: 'none', extras: [] };
   // The pictures in wardrobe.webp, eight to a row, in this order. tools/thumbs.mjs draws them from the real rider.
   const PICTURES = [...Object.keys(KITS).map(k => 'kit-' + k), ...Object.entries(SLOTS).flatMap(([s, o]) => Object.keys(o.items).map(k => s + '-' + k)), ...Object.keys(SLOTS.art.items).map(k => 'board-' + k), ...Object.keys(EXTRAS).map(k => 'extra-' + k)];
   const HEX = /^#[0-9a-f]{6}$/i;
@@ -74,11 +77,12 @@ const WARDROBE = (() => {
   // Only things that exist. Anything else in a saved or shared rider is dropped.
   const clean = w => { const o = {}; if (!w || typeof w !== 'object') return o; if (/^[a-z]{2,16}-[a-z]{2,16}$/.test(w.ride)) o.ride = w.ride;
     for (const [k, s] of Object.entries(SLOTS)) if (typeof w[k] === 'string' && Object.hasOwn(s.items, w[k])) o[k] = w[k];
-    for (const k of ['deck', 'ink', 'lens', 'frame', 'strap', 'mitts', 'second', 'trim', 'mask', 'inner']) if (HEX.test(w[k])) o[k] = w[k];
+    for (const k of ['deck', 'ink', 'lens', 'frame', 'strap', 'mitts', 'second', 'trim', 'mask', 'inner', 'hair']) if (HEX.test(w[k])) o[k] = w[k];
     for (const k of Object.keys(LINE.SLOTS)) if (piece(k, w[k])) o[k] = w[k];
     for (const k of Object.keys(SHOP.SLOTS)) if (shelf(k, w[k])) o[k] = w[k];
     if (Array.isArray(w.extras)) o.extras = Object.keys(EXTRAS).filter(k => w.extras.includes(k));
     if (w.boom === 'high') o.boom = 'high'; // the boombox on the shoulder; else it hangs from the hand
+    for (const k of ['wisps', 'tuck']) if (w[k] === true) o[k] = true; // two strands in front, and hair tucked in under a hat
     if (w.open === true) o.open = true; // every jacket is worn open, whatever the outfit
     const b = w.body && typeof w.body === 'object' ? Object.fromEntries(PARTS.filter(k => Number.isInteger(w.body[k]) && Math.abs(w.body[k]) <= 10).map(k => [k, w.body[k]])) : {}; if (Object.keys(b).length) o.body = b;
     return o; };
