@@ -6,7 +6,7 @@ import {dice} from './smalltalk.js';
 import {secsOf} from './gestures.js';
 const line=o=>o?.do==='queue'||o?.do==='lift'; // people here stand one behind the other
 const any=(r,a,b)=>a+(b-a)*r(), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-const STAY={stand:[25,80],eat:[35,90],sit:[40,110],warm:[30,100],dance:[40,150],queue:[5,11],lift:[3,6],rack:[4,8],door:[.3,1.2]}, WISH={stand:3,eat:2.4,sit:2,warm:2.6,dance:4.5,queue:2.4,lift:1.8};
+const STAY={stand:[25,80],eat:[35,90],sit:[40,110],warm:[30,100],dance:[40,150],queue:[5,11],lift:[3,6],rack:[4,8],door:[.3,1.2],stroll:[2,9],throw:[30,80],pose:[18,40],photo:[18,40],build:[40,90]}, WISH={stand:3,eat:2.4,sit:2,warm:2.6,dance:4.5,queue:2.4,lift:1.8,stroll:3.2,throw:2.6,pose:1.6,photo:1.6,build:1.6};
 export const FELL=3.4, lying=p=>p.fell>0?Math.max(0,Math.min(1,(FELL-p.fell)/.3,p.fell/.9)):0; // seconds on the snow, and how far down they are
 export const STAFF=['dj','serve'];
 /* ---------- ways round the walls ---------- */
@@ -37,6 +37,7 @@ export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
   const spots=base.spots.map((o,i)=>({...o,i,who:null,do:o.do==='queue'&&/ lift /.test(o.group)?'lift':o.do})), way=ways(base.walls||[],base.bend), groups=new Map(), folk=[], staff=nobody?[]:spots.filter(o=>STAFF.includes(o.do));
   for(const o of spots){const g=(o.group??'one'+o.i)+' '+o.do;o.g=g;if(!groups.has(g))groups.set(g,[]);groups.get(g).push(o);}
   for(const g of groups.values())if(line(g[0]))g.sort((a,b)=>a.n-b.n);
+  for(const o of spots)if(o.do==='throw')o.mate=groups.get(o.g).find(q=>q.n===(o.n^1)); // who their snowballs are for
   const public_=spots.filter(o=>!STAFF.includes(o.do)&&o.do!=='rack'&&o.do!=='door'&&o.do!=='rest'), doors=spots.filter(o=>o.do==='door'), racks=spots.filter(o=>o.do==='rack');
   const kinds=new Set(public_.map(o=>o.do)), stay=o=>any(rand,...(STAY[o.do]||[30,60]));
   // One place to go: the kind first, then a group of that kind, sooner one with people in it already.
@@ -51,10 +52,13 @@ export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
   const leave=p=>{if(p.spot?.who===p)p.spot.who=null;};
   function go(p,spot){
     if(!spot)return false;const path=way.path([p.s,p.x],[spot.s,spot.x]);if(!path)return false;
-    leave(p);p.spot=spot;spot.who=p;p.path=path;p.doing='walk';p.look.plate=p.fed&&spot.do==='eat';p.on=false;p.carry=spot.do==='lift';p.up=0;return true;
+    leave(p);p.spot=spot;spot.who=p;p.path=path;p.doing='walk';p.look.toast=false;p.look.plate=p.fed&&spot.do==='eat';p.on=false;p.carry=spot.do==='lift';p.up=0;return true;
   }
   function settle(p){const o=p.spot;p.s=o.s;p.x=o.x;p.doing=o.do;p.left=stay(o);p.h=o.h||0;p.up=o.y||0;p.on=o.do==='lift';p.carry=false;p.turn=o.way+(o.do==='dance'?any(rand,-.5,.5):0);p.path=null;
-    if(o.do==='eat'){p.look.plate=!o.h;p.fed=false;}if(o.do==='warm'||o.do==='sit'||o.do==='stand'||o.do==='dance')p.look.mug=p.look.mug||rand()<(o.do==='dance'?.2:.3)?p.cup:null;else p.look.mug=null;}
+    if(o.do==='eat'){p.look.plate=!o.h;p.fed=false;}if(o.do==='warm'||o.do==='sit'||o.do==='stand'||o.do==='dance')p.look.mug=p.look.mug||rand()<(o.do==='dance'?.2:.3)?p.cup:null;else p.look.mug=null;
+    p.look.toast=o.do==='warm'&&!p.look.mug&&/ fire /.test(o.group||'')&&rand()<.55; // a marshmallow on a stick
+    // Somebody you know comes up: a wave, and one back.
+    const all=['stand','warm','sit','build','pose'].includes(o.do)&&groups.get(o.g).filter(q=>q.who&&q.who!==p&&q.who.doing!=='walk'&&!q.who.with);if(all&&all.length&&rand()<.5){p.hi=Math.max(p.hi,1);all[rand()*all.length|0].who.hi=1.2;}}
   function next(p){
     const was=p.spot?.do;
     if(line(p.spot)&&p.spot.n>0){p.left=2;return;}
@@ -66,13 +70,44 @@ export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
   const person=who=>{const look={...dress(who?dice(who.seed):rand),...who?.look};return {look,who,with:false,hi:0,saying:0,s:0,x:0,way:0,turn:0,v:0,pace:any(rand,1.05,1.55),stride:rand()*9,one:rand(),cup:['#f2f0ea','#c8372d','#2d5fa8','#39424f'][rand()*4|0],doing:'stand',left:0,h:0,mixed:1,late:rand()};};
   for(const [i,o] of staff.entries()){const p=person(cast?.(i,true));if(p.who&&o.do==='dj')p.who={...p.who,dj:true};p.staff=true;p.spot=o;o.who=p;settle(p);p.way=p.turn;p.left=Infinity;if(o.do==='dj'){p.look.cans=true;p.look.helmet=null;}folk.push(p);}
   // Start with a base that has been open for hours: groups already together, some people on their way.
-  for(let i=staff.length;i<count&&!nobody;i++){const p=person(cast?.(i-staff.length,false)), o=choose(p,rand()<.2&&kinds.has('eat')?'eat':undefined);if(!o)break;p.spot=o;o.who=p;p.fed=o.do==='eat';settle(p);p.way=p.turn;p.left*=rand();folk.push(p);
+  for(let i=staff.length;i<count&&!nobody;i++){const p=person(cast?.(i-staff.length,false)), o=rand()<.2&&kinds.has('eat')&&choose(p,'eat')||choose(p);if(!o)break;p.spot=o;o.who=p;p.fed=o.do==='eat';settle(p);p.way=p.turn;p.left*=rand();folk.push(p);
     if(rand()<.1){const from=public_[rand()*public_.length|0], [s,x]=way.free(from.s+any(rand,-4,4),from.x+any(rand,-4,4));p.s=s;p.x=x;if(!go(p,o))settle(p);}}
   let talkAt=0;
+  /* Everybody knows who is around them. Come close on foot and they shift to let you by; brush against somebody and they give way, look round, and
+     make whoever is behind them shuffle up as well, so a crowd opens in front of you and closes again behind. Come fast on skis and whoever is in
+     your line steps out of it, if they see you in time. Nobody in here moves you. */
+  const loose=p=>!p.h&&!p.staff&&!p.up&&!p.on&&!(p.fell>0)&&p.doing!=='in'&&p.doing!=='glide'&&!p.with&&!p.meeting&&!p.swing;
+  function budge(p,ds,dx){const s=p.s+ds, x=p.x+dx;if(way.inside(s,x,.12)&&!way.inside(p.s,p.x,.12))return false;p.s=s;p.x=x;const by=Math.hypot(ds,dx);p.shift=.22;if(p.doing!=='walk')p.stride+=by;return true;}
+  // Which way to step aside: the short one, unless a table or a wall is there.
+  const sideOf=(p,off,c,n)=>{const to=off<0?-1:1;return Math.abs(off)<.7&&way.inside(p.s-n*to*.9,p.x+c*to*.9,.12)?-to:to;};
+  function aware(p,me,dt){
+    if(p.shift>0)p.shift-=dt;if(p.brush>0)p.brush=Math.max(0,p.brush-dt*1.8);
+    if(!loose(p))return;
+    if(me){
+      const a=p.s-me.s, b=p.x-me.x, d=Math.hypot(a,b), v=me.v||0, c=Math.cos(me.turn||0), n=Math.sin(me.turn||0), on=a*c+b*n, off=b*c-a*n;
+      if(me.foot){
+        if(d<1.15&&d>.01){
+          const near=1-d/1.15, side=sideOf(p,off,c,n), into=v>.25&&on>0;
+          let gs=0, gx=0;if(into&&Math.abs(off)<.62){gs=-n*side*1.25;gx=c*side*1.25;} // out of your way
+          if(d<.62){gs+=a/d*1.5;gx+=b/d*1.5;if(d<.54&&!(p.brush>.35)&&v>.2){p.brush=1;p.shove=Math.sign(Math.sin(p.way)*-a+Math.cos(p.way)*b)||1;p.look2=1.6;p.talk=p.laugh=false;}}
+          if(gs||gx){const k=dt*Math.min(1.7,.7+near*2+v*.3);budge(p,gs*k,gx*k);p.moved=true;}
+        }
+      }else if(v>2.5&&on>.4&&on<v*1.5&&Math.abs(off)<1.15&&p.one<.88){const side=sideOf(p,off,c,n), k=dt*2.3;if(budge(p,-n*side*k,c*side*k)){p.moved=true;p.look2=1.2;}}
+    }
+    // Back to where they were, once there is room again.
+    if(p.moved&&p.doing!=='walk'){
+      const o=p.spot;if(!o){p.moved=false;return;}const a=o.s-p.s, b=o.x-p.x, d=Math.hypot(a,b);if(d<.03){p.moved=false;return;}
+      if(me&&me.foot&&Math.hypot(o.s-me.s,o.x-me.x)<1.2||me&&!me.foot&&me.v>1&&Math.hypot(o.s-me.s,o.x-me.x)<6)return;
+      const k=Math.min(d,dt*.9)/d;budge(p,a*k,b*k);
+    }
+  }
+  // Nobody stands inside anybody else: whoever was pushed pushes on.
+  function pack(dt){for(const p of folk){if(!(p.shift>0)||!loose(p))continue;for(const q of folk){if(q===p||q.up||q.doing==='in')continue;const a=q.s-p.s, b=q.x-p.x;if(a>.5||a<-.5||b>.5||b<-.5)continue;const d=Math.hypot(a,b);if(d>.42||d<.01)continue;const by=Math.min(.42-d,dt*1.3);
+    if(loose(q)&&!(q.moved&&!p.moved)){budge(q,a/d*by,b/d*by);if(q.doing!=='walk')q.moved=true;}else budge(p,-a/d*by,-b/d*by);}}}
   /* `me` is where the player is, or null. `hidden(s,x)` says if a place is out of the picture. */
   function step(dt,{me=null,hidden=()=>false}={}){
     if(!(dt>0))return;dt=Math.min(dt,.1);
-    if((talkAt-=dt)<0){talkAt=1.6;for(const g of groups.values()){if(rand()<.45)continue;const here=g.filter(o=>o.who&&o.who.doing!=='walk'&&!['dance','queue','lift','dj'].includes(o.do)).map(o=>o.who);for(const p of here)p.talk=p.hear=p.laugh=false;if(here.length<2)continue;const one=here[rand()*here.length|0];for(const p of here){p.hear=p!==one;p.laugh=rand()<.12;}one.talk=true;}}
+    if((talkAt-=dt)<0){talkAt=1.6;for(const g of groups.values()){if(rand()<.45)continue;const here=g.filter(o=>o.who&&o.who.doing!=='walk'&&!['dance','queue','lift','dj','throw','pose','photo','stroll'].includes(o.do)).map(o=>o.who);for(const p of here)p.talk=p.hear=p.laugh=false;if(here.length<2)continue;const one=here[rand()*here.length|0];for(const p of here){p.hear=p!==one;p.laugh=rand()<.12;}one.talk=true;}}
     for(const p of folk){
       if(p.doing==='in'){ // inside the lodge, or gone up for another lap
         if((p.left-=dt)>0)continue;const rack=racks.filter(o=>!o.who);
@@ -89,12 +124,14 @@ export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
         const to=Math.atan2(me.x-p.x,me.s-p.s), seat=p.h&&p.doing!=='walk'||p.doing==='serve'||p.doing==='dj';p.v=0;if(!seat)p.way+=wrap(to-p.way)*(1-Math.exp(-6*dt));
         p.see=Math.max(-1.1,Math.min(1.1,wrap(to-p.way)));p.talk=!!p.saying;p.hear=!p.saying;continue;
       }
+      aware(p,me,dt);
       const moving=p.doing==='walk'||p.doing==='glide';
       if(moving){
         const to=p.path[0], ds=to[0]-p.s, dx=to[1]-p.x, far=Math.hypot(ds,dx), rest=far+p.path.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-p.path[i][0],q[1]-p.path[i][1]),0), glide=p.doing==='glide';
         let aim=Math.atan2(dx,ds), fast=glide?Math.min(7,.9+rest*.22):p.pace*Math.min(1,.35+rest*.6);
         // Going round whoever is in the way.
-        if(!glide&&far>1.2)for(const o of folk){if(o===p||o.doing==='in')continue;const a=o.s-p.s, b=o.x-p.x, d=a*a+b*b;if(d>2.2||d<1e-4)continue;const turn=wrap(Math.atan2(b,a)-aim);if(Math.abs(turn)<1){aim+=(turn>0?-1:1)*.7*(1-Math.sqrt(d)/1.5);if(d<.4)fast*=.6;break;}}
+        if(!glide&&far>1.2)for(const o of folk){if(o===p||o.doing==='in')continue;const a=o.s-p.s, b=o.x-p.x, d=a*a+b*b;if(d>2.2||d<1e-4)continue;const turn=wrap(Math.atan2(b,a)-aim);if(Math.abs(turn)<1){aim+=(turn>0?-1:1)*.7*(1-Math.sqrt(d)/1.5);if(d<.4)fast*=.6;if(d<.13)budge(p,-a*dt*3,-b*dt*3);break;}}
+        if(!glide&&me?.foot&&far>.6){const a=me.s-p.s, b=me.x-p.x, d=a*a+b*b;if(d<4&&d>1e-4){const turn=wrap(Math.atan2(b,a)-aim);if(Math.abs(turn)<1){aim+=(turn>0?-1:1)*.9*(1-Math.sqrt(d)/2);if(d<.7)fast*=.45;}}} // and round you
         if(p.shut&&p.path.length>1&&far<1.05&&p.shut())fast=0; // the door is still swinging
         const off=wrap(aim-p.way);p.way+=off*(1-Math.exp(-(glide?2.6:6)*dt));p.edge=glide?off:0;if(!glide&&Math.abs(off)>1.1)fast*=.25;
         p.v+=(fast-p.v)*(1-Math.exp(-(glide?1.2:5)*dt));const go_=Math.min(p.v*dt,far), dir=far<1?Math.atan2(dx,ds):p.way;p.s+=Math.cos(dir)*go_;p.x+=Math.sin(dir)*go_;p.stride+=go_;
@@ -107,8 +144,9 @@ export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
         else if((p.left-=dt)<0){if(p.doing==='door'){const d=gate?.(p);if(d){through(p,d);continue;}leave(p);p.spot=null;p.doing='in';p.left=any(rand,12,70);continue;}next(p);}
       }
       // People look up when you ride or walk by.
-      const near=me&&Math.hypot(me.s-p.s,me.x-p.x)<9?wrap(Math.atan2(me.x-p.x,me.s-p.s)-p.way):null;p.see=near!==null&&Math.abs(near)<1.7&&(p.one<.75||p.hi>0)?near:null;
+      const near=me&&Math.hypot(me.s-p.s,me.x-p.x)<9?wrap(Math.atan2(me.x-p.x,me.s-p.s)-p.way):null;p.see=near!==null&&Math.abs(near)<1.7&&(p.one<.75||p.hi>0||p.look2>0)?near:null;if(p.look2>0)p.look2-=dt;
     }
+    pack(dt);
   }
   /* Through a door that opens. `gate(p)` says where it leads: {out, mid, in, shut, to}, the places on this side and beyond it, and the crowd in there, if anyone can see it.
      They walk on and are part of that crowd from then on. Otherwise they wait behind the door and come back out after a while. */

@@ -376,12 +376,14 @@ export function makeMountain(course, gloom) {
   const glow = (s, x) => { const l = lit(s, x); return mist ? [.016 + .60 * l ** 1.7, .024 + .635 * l ** 1.64, .038 + .67 * l ** 1.56] : [.05 + .93 * l, .085 + .895 * l, .18 + .79 * l]; };
   const out = [.7, 1.4, 2.1, 2.8, 3.5, 4.2, 4.9, 6, 8, 11, 15, 22, 31, 44, 64, 95, 150];
   const lips = course.features.filter(f => f.lip).map(f => f.s + f.lip), edges = course.features.filter(f => f.lip && f.kind === 'jump').map(f => ({ a: f.s + 1, b: f.s + f.lip + .5, xs: [f.width / 2, f.width / 2 + .25 + f.h * .55].flatMap(w => [f.x - w, f.x + w]) }));
-  function chunk(a, b, step, dx) {
+  const chunk = (...o) => { const work = bits(...o); for (;;) { const r = work.next(); if (r.done) return r.value; } };
+  // The same, some rows at a time, so that a stretch of hill far ahead is made while you ride without a frame ever waiting for all of it.
+  function* bits(a, b, step, dx) {
     const rows = []; for (let s = a; s < b - .01; s += step) rows.push(s); rows.push(b);
     if (step < 1) for (const l of lips) if (l > a && l < b) rows.push(l, l + .03); rows.sort((p, q) => p - q);
     // A halfpipe gets its own columns, spread evenly along the snow, because its walls are nearly upright.
     const pipe = course.pipes.find(f => f.s < b && f.s + f.end > a), n = pipe ? step < 1 ? 120 : 64 : Math.ceil((city?.seams ? Math.max(38, course.half(a)) : 38) / dx) * 2, W = n + 1 + out.length * 2, pos = [], uv = [], col = [], soft = [], trail = [], off = [];
-    rows.forEach((s, j) => { const h = course.half(s) + 1.2, cx = course.centre(s), xs = pipe ? pipe.columns(n, h).map(x => x + pipe.x) : Array.from({ length: n + 1 }, (_, k) => -h + 2 * h * k / n);
+    for (let j = 0; j < rows.length; j++) { const s = rows[j]; if (j % 6 === 5) yield; const h = course.half(s) + 1.2, cx = course.centre(s), xs = pipe ? pipe.columns(n, h).map(x => x + pipe.x) : Array.from({ length: n + 1 }, (_, k) => -h + 2 * h * k / n);
       // The mesh follows the cut edges of a takeoff, so they are drawn as clean lines and not as steps.
       if (step < 1 && !pipe) for (const e of edges) if (s > e.a && s < e.b) for (const x of e.xs) { const k = Math.round((x + h) / 2 / h * n); if (k > 0 && k < n) xs[k] = x; }
       // Beside a city wall the snow ends on one side and starts again lower down on the other.
@@ -393,7 +395,7 @@ export function makeMountain(course, gloom) {
       // Groomer passes leave a faint seam every five metres, and riders scrape the takeoffs a little bluer.
       const seam = Math.abs(((x + 2.5) / 5 % 1 + 1) % 1 - .5) > .485 ? .95 : 1, worn = 1 - .05 * noise(s * .33, x * .5), rise = wide > 0 && x * x < 400 ? Math.abs(y - under) / wide : 0, cut = rise > .06 ? 1 - .2 * Math.min(1, rise / 1.6) - .13 * noise(along * 1.9, s * .015 + 5) * Math.min(1, rise * 2) : 1, v = cut * (k < 0 || k > n ? .985 : seam * worn); under = y; if (decor.night) { const c = glow(s, x); col.push(v * c[0], v * c[1], v * c[2]); } else if (hall) { const k = v * hall.pool(s, x); col.push(k * .975 * (.6 + .4 * cut), k * .985, k); } else { const k = city?.shade ? v * city.shade(s, x) : v; col.push(k * .975 * (.6 + .4 * cut), k * .988 * (.8 + .2 * cut), k); }
       if (j && i) { const q = j * W + i; (k > 0 && k <= n && course.snow(s - step / 2, pipe && i ? x - wide / 2 : x - dx / 2) < .32 ? trail : off).push(q - W - 1, q - 1, q - W, q - W, q - 1, q); }
-    } });
+    } } yield;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('soft', new THREE.Float32BufferAttribute(soft, 1)); g.setIndex([...trail, ...off]); g.addGroup(0, trail.length, 0); g.addGroup(trail.length, off.length, 1); g.computeVertexNormals(); g.grid = { rows, W };
     const m = new THREE.Mesh(g, snowMaterials()); m.receiveShadow = true; m.renderOrder = 2; return m; // after everything else: see powder.js
@@ -489,13 +491,25 @@ for (const o of decor.signs) sign(...o);
   const town = makeVillages(villageOf(course), { ground: (s, x) => ground(s, x) + cover(course.snow(s, x), s, x), centre: course.centre, dark: !!decor.night }); all.add(town.group);
 
   let clock = 0;
+  // `now` when it is about to be seen: then it can't wait. Otherwise a few milliseconds of work a frame, on one stretch at a time.
+  const make = (c, kind, now, until) => {
+    const size = kind === 'fine' ? [.5, .7] : [2.5, 3.2];
+    if (now) { c[kind] = add(c.work?.kind === kind ? finish(c.work.it) : chunk(c.a, c.a + LONG, ...size)); c.work = null; return; }
+    if (c.work?.kind !== kind) c.work = { kind, it: bits(c.a, c.a + LONG, ...size) };
+    while (performance.now() < until) { const r = c.work.it.next(); if (r.done) { c[kind] = add(r.value); c.work = null; return; } }
+  }, finish = it => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
   return { group: all, ground: top, drawn, tint: decor.night ? glow : null, see, mist, night: decor.night ? decor.laden ? 2 : 1 : 0, north: !!decor.laden, hall: !!hall, lamp, dispose() { all.removeFromParent();
     hall?.dispose(); town_?.dispose(); town.dispose(); all.traverse(o => { o.geometry?.dispose(); o.isInstancedMesh && o.dispose(); }); }, build(from, to, rough) { if (!rough) town.update(from + 60, 0); for (const c of chunks) if (c.a < to && c.a + LONG > from) { if (!rough) c.fine ||= add(chunk(c.a, c.a + LONG, .5, .7)); c.coarse ||= add(chunk(c.a, c.a + LONG, 2.5, 3.2)); } },
     // `back` is how far up the hill behind you the snow has to be there. Only a camera looking back up needs more than a little.
     update(s, dt, back = LONG + 60) {
-      clock += dt; town.update(s, 0, dt, 2); let budget = 2; // make new snow a little at a time so nothing stutters
+      clock += dt; town.update(s, 0, dt, 2); let budget = 2, busy = false; const until = performance.now() + 3; // make new snow a little at a time so nothing stutters
       for (const c of chunks) { const d = c.a - s, near = d > -LONG - 40 && d < 90, seen = d > -back && d < Math.min(900, see + 140);
-        if (seen && !c.coarse && budget-- > 0) c.coarse = add(chunk(c.a, c.a + LONG, 2.5, 3.2)); if ((near || d > 0 && d < 170) && !c.fine && budget-- > 0) c.fine = add(chunk(c.a, c.a + LONG, .5, .7));
+        
+        const soon = d < 260, want = seen && !c.coarse ? 'coarse' : (near || d > 0 && d < 170) && !c.fine ? 'fine' : null;
+        // What is close and missing is made at once. The first pictures of a run have all of it to do, and then nothing moves yet.
+        if (want === 'coarse' && soon && budget-- > 0) { make(c, 'coarse', true); if (near && !c.fine && budget-- > 0) make(c, 'fine', true); }
+        else if (want === 'fine' && near && budget-- > 0) make(c, 'fine', true);
+        else if (want && !near && !(want === 'coarse' && soon) && !busy) { busy = true; make(c, want, false, until); }
         if (c.fine) c.fine.visible = near; if (c.coarse) c.coarse.visible = seen && !(near && c.fine); }
       for (let i = 0; i < seats * 2; i++) { const up = i < seats, u = ((i % seats) / seats + (up ? -1 : 1) * clock * .0021 + 9) % 1, p = along(u); dummy.position.set(p.x + (up ? 2.1 : -2.1), p.y, p.z); dummy.rotation.set(0, up ? 0 : Math.PI, 0); dummy.scale.setScalar(1); chairParts.forEach(m => { if (m.busy && !up) return; if (m.busy && i % 3 === 1) dummy.scale.setScalar(0); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }); }
       chairParts.forEach(m => m.instanceMatrix.needsUpdate = true);

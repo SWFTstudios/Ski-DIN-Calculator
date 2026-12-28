@@ -33,6 +33,8 @@ import {makeWild,shareOf,sprouts} from './wild.js';
 import {makeCrowdView} from './crowdview.js';
 import {isHerd,makeHerd} from './herd.js';
 import {makeBaseView} from './baseview.js';
+import {REACH} from './people.js';
+import {makeReady} from './ready.js';
 import {makeShopView} from './shopview.js';
 import { clip, deckAt, makeDoor, roomAt } from './inside.js';
 import { makeInsideView } from './insideview.js';
@@ -74,8 +76,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const device = { phone: /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, memory: navigator.deviceMemory, cores: navigator.hardwareConcurrency };
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: device.phone ? 'low-power' : 'high-performance' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .15, 900);
   const ACTIONCAM=globalThis.ACTIONCAM, actionLens=makeActionLens(gl), actionMem=memory(), selfMem={}, cellMem={};
-  let action=ACTIONCAM.clean(), rate=1;
-  const renderLens=makeLens(gl), reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let action=ACTIONCAM.clean(), rate=1, owed=0;
+  const gate_=makeReady(gl), renderLens=makeLens(gl,(sc,c)=>{if(mode!=='ride'||reel||forced){gate_.flush();return true;}const ok=gate_.look(sc,c,!(running&&(P.v>1||P.foot))&&!P.tumble);if(!ok&&!running){clearTimeout(owed);owed=setTimeout(once,30);}return ok;}), reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let solo=false, airSlow=1; // airSlow: how much slower time runs in the air and on a rail, for the trick runs (trickrun.js). Only ever when you ride alone
   let calm, shaking, handT=0, roll=0, cut=false, wear=true, watery=true, selfWipe=true; const wet=makeWet(); let lensWet=null; const offHead=()=>softHat(me.o)?P.lost:P.lost&~128; // a helmet stays on in a crash
   // Who moves with you in the picture: you, then the nearest riders.
@@ -562,7 +564,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // Everyone finds a new place on the hill, because you have just arrived somewhere else.
   const scatter=()=>{herd.clear();bots.forEach(b=>{b.out=true;b.shown=false;b.wait=0;b.first=true;b.waits=false;});};
   // Making a rider takes a moment, so it is done one at a time while you stand still or are in the menu, before anyone needs them.
-  let warming=0;const warm=()=>{clearTimeout(warming);if(!clothed)return;const all=bots.filter(b=>!b.vacant);if(!running||P.v<.5&&!reel)crowd.ready(all);if(all.some(b=>!b.r))warming=setTimeout(warm,running?300:150);};
+  let warming=0;const warm=()=>{clearTimeout(warming);if(!clothed)return;const all=bots.filter(b=>!b.vacant);const cap=device.phone?6:step<2?6:99, spare=all.filter(b=>b.r).length>=cap;if(!spare&&(!running||P.v<.5&&!reel))crowd.ready(all);if(!spare&&all.some(b=>!b.r))warming=setTimeout(warm,running?300:150);};
   /* Friends' riders (style.js) have three places of their own at the end of the list, so a saved replay still finds everyone else by their place in it.
      `roster` is every friend whose style you have. Each time you come to a mountain, some of those who have ridden it turn up. */
   const SEATS=3, MAYBE=.65;let study=null, roster=[], met=null;
@@ -615,11 +617,11 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   let turnUp=[];
   // The people at the base nearest to you (basefolk.js). They stay whoever you ride with; only Nobody sends them home.
-  const NOBODY=[], bodies=()=>makeCloseUp({cam,most:()=>device.phone?step<2?1:2:step<2?2:4,keep:device.phone?5:9,cloth:(r,dt)=>r.cloth(dt,outside),make:o=>{const r=addRider(o);r.shadow.visible=false;if(mode!=='ride')scene.add(r.root);return r;}}), town=makeBaseView({scene,cam,close:bodies()});let townOf=null;
+  const NOBODY=[], bodies=()=>makeCloseUp({cam,most:()=>device.phone?step<2?1:2:step<2?2:4,keep:device.phone?5:9,cloth:(r,dt)=>r.cloth(dt,outside),make:o=>{const r=addRider(o);r.shadow.visible=false;if(mode!=='ride')scene.add(r.root);return r;}}), town=makeBaseView({scene,cam,most:device.phone?150:270,reach:device.phone?REACH.phone:REACH.computer,close:bodies()});let townOf=null;
   function atTown(dt,eye){
-    const v=nearest(villageOf(course),P.s,P.x)?.base||null, room=device.phone?step<2?32:56:step<2?60:130;
+    const v=nearest(villageOf(course),P.s,P.x)?.base||null, room=device.phone?step<2?80:140:step<2?130:265;
     if(townOf?.v!==v||townOf.c!==course||townOf.crowded!==crowded||townOf.room!==room){townOf={v,c:course,crowded,room};town.fill(course,v,v?atBase(placeOf(where,mountainOf(where)),day,room,crowded,v.big):0,mountain.ground,v&&castOf(v.name));}
-    town.draw(dt,{me:P,hidden:unseen,eye,tall:me?.H,alone:!!den||split.on||!!reel});crowdUp();if(venue.on)venue.draw(dt,{eye:cam.position,riders:match?[P,...match.rivals.map(r=>r.b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)]:[P],room:fans()});atLodge(dt);
+    town.draw(dt,{me:P,hidden:unseen,eye,tall:me?.H,alone:!!den||split.on||!!reel,round:split.on||!!reel});crowdUp();if(venue.on)venue.draw(dt,{eye:cam.position,riders:match?[P,...match.rivals.map(r=>r.b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)]:[P],room:fans()});atLodge(dt);
     const crowd=(den?indoors:town).folk;P.folk=P.foot&&crowd?crowd.folk.filter(o=>o.doing!=='in'&&!o.up&&Math.abs(o.s-P.s)<3&&Math.abs(o.x-P.x)<3):NOBODY;P.bend=P.foot&&den?den.base.bend:null;P.walls=P.foot?(den?den.base:villageOf(course))?.walls||NOBODY:NOBODY; // handling.js: you turn a shoulder to get by, in the lodges too
   }
   // Hands that meet and eyes that find each other (meet.js): with whoever you talk to at the base, or a friend online who stands in front of you.
@@ -771,7 +773,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function aim(x, y, z, lx, ly, lz, k) { camTo.set(x, y, z); lookTo.set(lx, ly, lz); if (mode !== 'ride') { hill.localToWorld(camTo); hill.localToWorld(lookTo); } if (snap) { cam.position.copy(camTo); look.copy(lookTo); snap = false; } else { cam.position.lerp(camTo, k); look.lerp(lookTo, k); } cam.lookAt(look); }
 
   function frame(now) {
-    raf = running ? requestAnimationFrame(frame) : 0; const real = Math.max(0, Math.min(.05, (now - last) / 1000 || .016)); last = now; // after a long pause a frame can be stamped earlier than the last one
+    raf = running ? requestAnimationFrame(frame) : 0; const real = Math.max(0, Math.min(.05, (now - last) / 1000 || .016)); if(device.phone&&!reel&&now>last&&now-last<9.5)return; last = now; // a 120 Hz phone draws every second one, which is plenty and keeps it cooler. After a long pause a frame can be stamped earlier than the last one
     const fps=running&&reel?.on.fps?.();if(!fps||fps>=60){draw(real);return;}
     // A video at 24 or 30 pictures a second is previewed that way too: hold each one until the next is due.
     waited+=real;const n=Math.floor((waited+.002)*fps);if(n>0){waited=Math.max(0,waited-n/fps);draw(n/fps);}
@@ -861,7 +863,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if (due) { const d = due; due = null; d(); }
     let stuck = false, dressedAt = -1; const span = real; let dt = real * speed * (rest ? LINGER : 1); const f = reel?.on.step(real); if (f && reel.parts) cutTo(f); if (f) dt = real = f.dt; clock += dt;
     if (!me) return; if (guest && mode === 'demo') { finds.hide(); guest(gl, real); return; } if (mode === 'build') { drawPark(real); return; } haunts.show(mode === 'ride' && !reel && !split.on && !solo && !match); plant(); if (mode !== 'ride' || reel || split.on) life.clear();
-    if (mode !== 'ride' || split.on) finds.hide(); if (split.on && mode === 'ride' && !reel) { empty(); friends.forEach(f => { if (f.el) f.el.hidden = true; }); atTown(running && !still ? dt : 0, me.root.position); split.draw(real, running && !still ? dt : 0); pace(); return; }
+    if (mode !== 'ride' || split.on) finds.hide(); if (split.on && mode === 'ride' && !reel) { empty(); friends.forEach(f => { if (f.el) f.el.hidden = true; }); atTown(running && !still ? dt : 0, me.root.position); gate_.flush(); split.draw(real, running && !still ? dt : 0); pace(); return; }
     const tall = cam.aspect < .8, steady=calm??reduced.matches;
     // The shake slider: a clip in the editor has its own, riding has one in the menu. Left alone, it is whatever suits the camera.
     const asked=f?f.shake:shaking, set=asked===undefined?asked:strength(asked), much=set??(steady?0:1);
@@ -956,9 +958,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     solid.follow(mountain.group, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].firs : 0); wild.follow(course, mountain.ground, mountain.tint, cam.position, mode === 'ride' && !mountain.hall ? STEPS[step].grass[0] : 0, STEPS[step].grass[1], clock); RICH.fine.value = STEPS[step].rich ? 1 : 0;
     { const d = me && mode === 'ride' && !firstView() ? me.root.position.distanceTo(cam.position) - .6 : 0; RICH.clear.value = d > 1 && d < 14 ? d : 0; }
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
+    if(actionView()||handView())gate_.flush(); // these draw the hill themselves
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate,open:f?.open??null});
     else if(handView())actionLens.render(scene,cam,(selfView()?selfMem:cellMem).shot,actionMem,blur,riding(),real,{cut,quality:forced?1:[1,.8,.62][eased],dust:puff,open:f?.open??null});
-    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()&&seenThrough(me.o,offHead())?{see:seenThrough(me.o,offHead()),o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f,wet:hasLens(me.o,P.lost)?lensWet:null}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null,STEPS[step].rich,sightOpen=firstView()&&eased<2?sighted(P,mem,f||running?real:0,steady):0); drawLabels(); if (f) reel.on.drawn(); else pace();
+    else (renderLens.steady=mode==='ride'&&eased<2,renderLens)(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()&&seenThrough(me.o,offHead())?{see:seenThrough(me.o,offHead()),o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f,wet:hasLens(me.o,P.lost)?lensWet:null}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null,STEPS[step].rich,sightOpen=firstView()&&eased<2?sighted(P,mem,f||running?real:0,steady):0); drawLabels(); if (f) reel.on.drawn(); else pace();
   }
   /* How richly to draw (graphics.js). It starts from what the device looks like it can do, or where it settled last time on this screen, and then
      follows the frame rate. Another screen, or more riders on this one, is a new start. */
@@ -979,11 +982,16 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if (!o.shade === was) { gl.shadowMap.enabled = light.sun.castShadow = !!o.shade; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
     gl.setPixelRatio(sharp()); gl.setSize(forced?.[0] || canvas.clientWidth, forced?.[1] || canvas.clientHeight, false);
   }
-  let due = null; // a new size wipes the picture, so it waits for the start of the next frame (draw)
+  let coming = null, due = null; // a new size wipes the picture, so it waits for the start of the next frame (draw)
   function pace() {
     if (mode !== 'ride' || !running) return; const now = performance.now(), ms = now - drawnAt; drawnAt = now; if (ms > 250) { tuner.rest(); return; } // the ride was paused
     if (spot() !== place) { due = tune; return; }
-    const next = tuner.frame(ms, P.v < 1 || P.done); fps = tuner.fps; if (next !== step) due = () => { goStep(next); keepStep(); };
+    const next = tuner.frame(ms, P.v < 1 || P.done); fps = tuner.fps; if (next === step) { coming = null; return; }
+    // A step that needs other programs has them made first, while the ride goes on.
+    const o = STEPS[next], shade = !!o.shade, soft = next >= 2, other = !shade !== !STEPS[step].shade || soft !== step >= 2;
+    if (other && coming?.to !== next) { const had = !!STEPS[step].shade; coming = { to: next, step: gate_.ahead(scene, cam, on => { gl.shadowMap.enabled = light.sun.castShadow = on ? shade : had; }, () => soft || firstView() ? renderLens.target() || null : null) }; }
+    if (other && !coming.step()) return;
+    due = () => { goStep(next); if (other) { gate_.sure(scene, 't'); gate_.sure(scene, 'c'); } keepStep(); }; coming = null;
   }
   // The rivals in a contest have their names over them too, near enough to matter. contestui.js makes the labels.
   function rivalTags(w, h) {
@@ -1330,7 +1338,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     p.soles = me.soles(); p.snow = new THREE.Vector3(0, 1, 0).transformDirection(hill.matrixWorld);
     const gap = p.hands.map(v => p.feet.map(f => v.distanceTo(f))), best = Math.min(...gap.flat()); p.held = phase === 'grab' ? gap.findIndex(g => g.includes(best)) : -1; p.heldFoot = p.held < 0 ? 0 : gap[p.held].indexOf(best);
     me.root.getWorldPosition(feet); sky(); light.follow(feet); far.position.copy(photo.position); flakes.mesh.visible = false; puff.visible = false;
-    gl.setViewport(0, 0, w / pr, h / pr); gl.render(scene, photo);
+    gate_.flush(); gl.setViewport(0, 0, w / pr, h / pr); gl.render(scene, photo);
     to.width = w; to.height = h; const g = to.getContext('2d'); g.drawImage(canvas, 0, full.y - h, w, h, 0, 0, w, h);
     STILL.draw(g, w, h, photo, me, p, part, phase, target, Math.sign(o.yaw - turned) || 1);
     gl.setViewport(0, 0, full.x / pr, full.y / pr); puff.visible = true;
