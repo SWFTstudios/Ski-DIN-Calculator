@@ -23,6 +23,7 @@ import { dial, grabInfo, orient, lay, laid, footed as stoodUp, limp, tipped, cor
 import { turnHead, poseHead, front } from './neck.js';
 import { moment, carry } from './steez.js';
 import { realMotion } from './real.js';
+import { HOPUP } from './edges.js';
 import { FRESH, WIDE, legs, prepare, winding, twistOf, edgeOf, taller, windUp } from './takeoff.js';
 import { RECOIL, unbend, recoilPose } from './recoil.js';
 import { SIDEFLIP, startFlip, sideFlip, turnedAcross, squareYaw, flipName } from './sideflip.js';
@@ -149,16 +150,16 @@ function stretch(gap,by,push,c,sink,dt){
    It only touches your speed, never your line. Holding a tuck says you want the speed, and without help it is all yours. Gives m/s² of slowing. */
 function settingUp(p,course){
   if(!p.own||hard(p,'rails')>1||p.gas>.35||p.v<5||p.surface!=='snow'||p.pipe||p.windup)return 0;
-  let best=null, near=45;
+  let best=null, near=45; // up a bank of snow to a roof you need the speed for the climb as well
   for(const f of steels(p,course)){
-    if(f.bonk||f.giant||f===p.missed)continue; // the giant rails of a made-up mountain are there to be taken flat out
+    if(f.bonk||f.giant||f.edge||f===p.missed)continue; // nobody brakes for a window sill, and the giant rails of a made-up mountain are there to be taken flat out
     const d=f.on-along(f,p), way=askew(f,p);if(d<.5||d>near||Math.abs(way)>.25||Math.abs(beside(f,p)+Math.sin(way)*d)>f.w/2+(p.setting?1.6:.8))continue;
     near=d;best=f;
   }
   if(!best)return 0;
   if(p.board&&p.low&&near<p.v)return 0; // crouched for the pop, the board runs straight: a swish now would have you leaving the snow sideways
   if(course.features.some(f=>f.kind==='jump'&&f.s>p.s-1&&f.s+f.end<best.s+best.on&&!best.gap&&Math.abs(f.x-p.x)<f.width/2))return 0; // a jump comes first
-  const want=Math.max(paceFor(best,hard(p,'rails')),best.gap?9:0), left=Math.max(1,near-p.v*.5), need=(p.v**2-want**2)/2/left;
+  const flat=Math.max(paceFor(best,hard(p,'rails')),best.gap?9:0), want=best.bank?Math.sqrt(flat**2+2.4*G*best.bank.h):flat, left=Math.max(1,near-p.v*.5), need=(p.v**2-want**2)/2/left;
   if(p.v<=want||!p.setting&&need<1.8)return 0;
   return Math.min(need,7);
 }
@@ -167,7 +168,7 @@ export function nearby(p,course){
   if(p.surface!=='snow')return null;
   let best=null;
   for(const f of steels(p,course)){
-    const v=p.v*Math.cos(askew(f,p)), d=along(f,p), dx=Math.abs(beside(f,p));
+    const v=p.v*Math.cos(askew(f,p)), d=along(f,p), dx=Math.abs(beside(f,p));if(f.edge){const up=course.railY(f,Math.max(spot(f,p),f.s+f.on))-p.y;if(up>HOPUP||up<.12)continue;} // too high from here, or no step at all
     if(dx<1.85+f.w/2 && d>=f.on-v*(f.bonk||dx<.5&&p.own?.65:.55)-.3 && d<(f.bonk?f.on-v*.2:f.off-.3-v*.42) && (!best||dx<Math.abs(beside(best,p))))best=f;
   }
   return best;
@@ -247,6 +248,7 @@ function guardEdges(p,course,oldX,oldS){
   if(p.rail||p.straddle)return;
   const span=Math.abs(Math.sin(p.yaw))*.7+(p.board?.14:.19)*Math.abs(Math.cos(p.yaw));
   for(const f of steels(p,course)){
+    if(f.edge)continue; // the wall under it does that, see boxed() in rooms.js
     const d=along(f,p);
     if(d<f.on||d>f.off+.2||p.y>=course.railY(f,f.s+d)-.04||!f.solid&&!f.ledge&&course.railY(f,f.s+d)-(f.box?.3:f.w)-p.y>HEAD)continue; // over it, or under it
     if(p.fromRail && p.surface==='air' && d>=f.off-.1)continue;
@@ -1042,7 +1044,7 @@ function contact(p,course,rail,rideOn=false,tube=null,twin=null){
       // A swap doesn't stop by itself. The shoulders have to turn back against it, and what is left over tips you the way you were turning.
       if(p.fromRail&&rotation)p.tipV+=Math.sign(rotation)*Math.min(1,Math.abs(rotation)/180)*grade(THROW,hard(p,'balance'));
       p.rail=rail;p.twin=twin;p.steady=0;p.drop=p.dropV=0;if(!p.fromRail)st.rails++;
-      p.half=p.own&&!twin&&!rail.bonk&&rail.w>=LEDGE&&!rideOn&&!p.taught&&!p.approach?.assisted?halves(p,rail.w,beside(rail,p),snap-bent).side:0;if(p.half)p.tipV+=p.half*.09*hit;
+      p.half=p.own&&!twin&&!rail.bonk&&rail.w>=LEDGE&&!rideOn&&!p.taught&&!p.approach?.assisted?halves(p,rail.w,beside(rail,p),snap-bent).side:0;if(p.half===rail.back)p.half=0;if(p.half)p.tipV+=p.half*.09*hit;
       if(p.grabbed)p.chain.push(p.grabbed);
       p.bank+=Math.abs(rotation)+airScore;
       announce(p,p.chain.join(' · '));
@@ -1659,7 +1661,9 @@ function tick(p,course,dt,board,poles){
     p.s+=p.v*Math.cos(going(p))*dt;p.x+=p.v*Math.sin(going(p))*dt;
     guide(p,course,dt);
     if(p.railFlight?.rail.slant)round_(p,was,side);
-    if(course.decor?.indoor||course.city||course.street)p.x=course.room(p.s,p.x,side,p.y); // the walls are there in the air too
+    if(course.decor?.indoor||course.city||course.street){p.x=course.room(p.s,p.x,side,p.y); // the walls are there in the air too
+      // So is a ceiling: your head stops there and you come down again.
+      if(course.city?.roof){const top=course.city.roof(p.s,p.x,p.y)-1.72*Math.sqrt(p.tall||1);if(p.y>top){p.y=Math.max(course.height(p.s,p.x),top);p.vy=Math.min(p.vy,-.2);}}}
     else if(course.open)hem(p,course,dt);
     if(course.rings?.length)through(p,course,was,side);
     if(course.block&&crash(p,course))return;
@@ -1703,6 +1707,7 @@ function tick(p,course,dt,board,poles){
         line-=side*offset;
       }
     }
+    if(rail.back)line-=rail.back*.42*Math.abs(Math.sin(p.yaw-p.turn)); // turned across against a wall, you slide on your tails or tips and stay out of the wall
     let hung='', to=follow(x,line,9,dt);
     if(twin)p.half=0; // with an end on each, neither is hanging
     if(p.half){

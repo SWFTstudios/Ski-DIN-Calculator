@@ -49,6 +49,8 @@ export const SHAPES={
   train:(name,s,x,{long=15,h=1.5,w=2.5}={},colour='#b9c1ca')=>[bar(name,s,x,colour,[['down',long]],{h,w,box:true,solid:true,ramp:7,look:'train'})],
   // Taxis bumper to bumper: over the boot, the roof and the bonnet of each.
   cabs:(name,s,x,{n=3,h=.66,rise=.34,w=1.7}={},colour='#f2b61d')=>[bar(name,s,x,colour,Array.from({length:n},(_,i)=>[[0,0],[.5,0],[1.35,1],[2.75,1],[3.6,0],[4.6,0]].slice(i?1:0).map(([d,k])=>[i*4.6+d,h+k*rise])).flat(),{h,w,box:true,solid:true,ramp:3.6,look:'cabs',cars:n})],
+  // A wooden porch drifted up at one end, with a railing along its street side: slide the boards, or hop up onto the rail. `side` 1 has its house on your left.
+  porch:(name,s,x,{long=8,h=.5,w=1.7,side=1}={},colour='#7b4a35')=>[bar(name,s,x,colour,[['down',long]],{h,w,box:true,solid:true,ramp:3.2,look:'porch'}),bar(name+' railing',s+1.4,x-side*(w/2+.12),'#e9e4d8',[['down',long-1.4]],{h:h+.42,ramp:0,w:.09})],
   // A sea serpent swimming down the street: its back rises and dips and swings from side to side.
   serpent:(name,s,x,{long=16,h=.42,rise=.42,by=9}={},colour=GREEN)=>[bar(name,s,x,colour,Array.from({length:33},(_,i)=>[long*i/32,h+rise*Math.sin(2*Math.PI*i/32)**2]),{h,w:.42,tube:true,look:'serpent',curve:[[long*.04,0],[long*.23,by],[long*.23,-by],[long*.23,-by],[long*.23,by],[long*.04,0]]})],
   // One ski, twelve metres long, tip in the air.
@@ -65,8 +67,13 @@ export const SHAPES={
   // A tower of scaffolding you drop in from.
   tower:(name,s,x,{h=2.4,width=9,deck=4,run=9}={})=>[{kind:'tower',name,s,x,h,width,deck,run,wide:width}]
 };
+// Bigger than anybody can hop, so snow is banked up behind them to the top (`bank`), and you jump the last gap onto the roof. Only a course whose ground has those banks can use them: see lipsFor in rooms.js.
+export const TALL={
+  bus:(name,s,x,{long=11,h=1.65,w=2.5}={},colour=BLUE)=>[bar(name,s,x,colour,[['down',long]],{h,w,box:true,solid:true,ramp:0,look:'bus',bank:{h:h+.06,run:11,w:1.9,gap:.8}})],
+  shelter:(name,s,x,{long=6,h=1.75,w=1.7}={},colour=GREEN)=>[bar(name,s,x,colour,[['down',long]],{h,w,box:true,ramp:0,look:'shelter',bank:{h:h+.06,run:11,w:1.5,gap:.8}})],
+};
 // Any of them by name: put('twin', 'Garden twin', 40, 2, {long: 8}).
-export const put=(kind,name,s,x,size,colour)=>SHAPES[kind](name,s,x,size,colour);
+export const put=(kind,name,s,x,size,colour)=>(SHAPES[kind]||TALL[kind])(name,s,x,size,colour);
 
 /* Standing still. Nobody rides through a container. This is asked the same way as for trees (`block` in course.js): the round thing you are about to
    touch, or null. A box answers with a point on its nearest side. The middle of a stand is half its length down from `s`, at `x`. */
@@ -126,6 +133,9 @@ export function bodies(course,s,x){
       if(up<ea&&up<eb){q[1]+=up;return [0,1,0,up];}
       const e=ea<eb?[Math.sign(a)*c,Math.sign(a)*n,ea]:[-Math.sign(b)*n,Math.sign(b)*c,eb];q[2]+=e[0]*e[2];q[0]+=e[1]*e[2];return [e[1],0,e[0],e[2]];}});
   }
+  // Walls, columns and ceilings of the rooms you ride through (rooms.js).
+  if(course.city?.near)for(const b of course.city.near(s))out.push({hit:(q,fat)=>{const S=q[2], X=q[0]-z, Y=q[1], d=[[S-b.s0+fat,2,-1],[b.s1+fat-S,2,1],[X-b.x0+fat,0,-1],[b.x1+fat-X,0,1],[Y-b.y0+fat,1,-1],[b.y1+fat-Y,1,1]];
+    let m=d[0];for(const e of d){if(e[0]<=0)return null;if(e[0]<m[0])m=e;}const n=[0,0,0];n[m[1]]=m[2];q[m[1]]+=m[2]*m[0];return [...n,m[0]];}});
   for(const f of course.wallrides||[]){
     if(Math.abs(f.s-s)>f.long+4||Math.abs(f.x-x)>f.long+4)continue;
     out.push({hit:(q,fat)=>{const [a,b]=f.see(q[2],q[0]-z);if(a<0||a>f.long||b<-fat||b>f.deep+1)return null;
