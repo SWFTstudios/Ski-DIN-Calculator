@@ -31,14 +31,15 @@ for(const [size,view] of [['phone',{viewport:{width:402,height:874},hasTouch:tru
     for(const k of ['feet','grab','think','more']){await p.evaluate(k=>document.querySelector(`#tRail [data-tcard=${k}]`).click(),k);await note('tip-'+k);}
   });
   for(const v of ['me','learn','gear','colors','setup'])ask(me,'/play#'+v,v);
-  ask(me,'/play#ride','ride',async(p,note)=>{
+  ask({...me,run:'copproam'},'/play#ride','ride',async(p,note)=>{
     await p.waitForFunction(()=>window.lapsReady&&!/^Loading/.test(document.getElementById('surface').textContent));await p.waitForTimeout(1500);await note('ride');
     await p.evaluate(()=>document.getElementById('rideHelp').click());await p.waitForTimeout(900);await note('pause');
     for(const d of await p.$$eval('[data-door]',l=>l.map(b=>b.dataset.door))){
       await p.evaluate(d=>document.querySelector(`[data-door="${d}"]`).click(),d);await note('pause-'+d);
-      for(const k of (await p.$$eval('.menuTabs [data-page]',l=>l.map(b=>b.dataset.page))).slice(1)){await p.evaluate(k=>document.querySelector(`.menuTabs [data-page="${k}"]`).click(),k);await note('pause-'+k);}
-      await p.evaluate(()=>document.getElementById('menuBack').click());await p.waitForTimeout(120);
+      for(const k of (await p.$$eval('.hub [data-page],.menuTabs [data-page]:not([aria-current])',l=>l.map(b=>b.dataset.page)))){await p.evaluate(k=>document.querySelector(`.hub [data-page="${k}"],.menuTabs [data-page="${k}"]`).click(),k);await note('pause-'+k);}
+      for(let i=0;i<2;i++)await p.evaluate(()=>{const b=document.getElementById('menuBack');if(b?.offsetParent)b.click();});await p.waitForTimeout(120);
     }
+    await p.evaluate(()=>document.querySelector('[data-side=multi]').click());await note('pause-multiplayer');
   });
 }
 await Promise.all([0,1,2,3].map(async()=>{while(jobs.length)await jobs.pop()();})); // the rides last on the list, so first here

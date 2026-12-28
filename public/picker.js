@@ -22,27 +22,66 @@ function picture(id){
   if(!pics.has(id)){const img=new Image();img.src=`relief/${id}.webp`;const p=Promise.all([img.decode().then(()=>img),import(`./relief/${id}.js`).then(m=>relief(m.default)),loadMap(id)]).then(([img,r,map])=>({img,r,map}));p.catch(()=>pics.delete(id));pics.set(id,p);}
   return pics.get(id);
 }
+/* A map nobody painted, drawn flat on snow: a world somebody built, or a single run with everything on it. Same shape as a painted one, so the same code shows it. */
+function flat({map,course}){
+  const [bx,by,bw,bh]=map.box[''], k=1500/Math.max(bw,bh), w=Math.round(bw*k), h=Math.round(bh*k), img=document.createElement('canvas'), g=img.getContext('2d');img.width=w;img.height=h;
+  const sky=g.createLinearGradient(0,0,w*.6,h);sky.addColorStop(0,'#f4f8fc');sky.addColorStop(1,'#d3e0ee');g.fillStyle=sky;g.fillRect(0,0,w,h);g.setTransform(k,0,0,k,-bx*k,-by*k);g.lineCap=g.lineJoin='round';
+  for(const [at,d] of map.contours){g.lineWidth=(at%map.major?1.2:2.2)/k;g.strokeStyle=at%map.major?'#b3c5d8':'#8aa2bb';g.stroke(new Path2D(d));}
+  if(map.flat){ // the groomed run, with a few firs beside it
+    const run=new Path2D();map.lines[0].at.forEach((p,i)=>i?run.lineTo(...p):run.moveTo(...p));let n=7;const any=()=>(n=n*16807%2147483647)/2147483647;
+    g.fillStyle='#3d5a50';for(let i=0;i<420;i++){const s=any()*course.finish, side=any()<.5?-1:1, x=course.centre(s)+side*(34+any()**1.6*bw*.5), t=5+any()*6;g.globalAlpha=.55+any()*.3;g.beginPath();g.moveTo(x,s-t*1.6);g.lineTo(x+t*.7,s+t*.5);g.lineTo(x-t*.7,s+t*.5);g.fill();}
+    g.globalAlpha=1;g.strokeStyle='#bccbdc';g.lineWidth=52;g.stroke(run);g.strokeStyle='#fff';g.lineWidth=46;g.stroke(run);
+  }
+  const high=(x,y)=>course.open?course.ground(...course.fromMap(x,y)):-y;
+  return {img,map,r:{w,h,rim:[[bx,by],[bx+bw,by],[bx+bw,by+bh],[bx,by+bh]],high,spot:(x,y)=>[(x-bx)*k,(y-by)*k,1],place:(x,y)=>[x/k+bx,y/k+by]}};
+}
+const flats=new WeakMap(), flatOf=now=>{let f=flats.get(now.map);if(!f)flats.set(now.map,f=flat(now));return f;};
 /* `W()` is the world, `COURSE()` the runs, `ride({run,map,s,x,spot,name})` starts there and says whether it could, `party()` is split screen,
    `old(el,id)` draws the plain trail map for a mountain nobody has painted yet, `leave(hash)` goes to another page of the app.
    `events(id)` lists the contests on a mountain, [{id, title, run or trail, from}], and each gets a flag on the map that opens '#contest-<id>'.
    `about(run,name)` gets the page about a world or a park somebody built ready, with its races and who is there.
+   `where()` is the map you are on and your place on it (minimap.js), `goal()` your waypoint and `aim(spot)` sets it, or takes it away with null.
    `can(page)` says whether a page of the menu is there to open, `art(card)` draws a card that has no picture, as an SVG. */
-export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>true,art=()=>'',about,speed=v=>Math.round(v*3.6)+' km/h'}){
+export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>true,art=()=>'',about,where=()=>null,goal=()=>null,aim=()=>{},speed=v=>Math.round(v*3.6)+' km/h'}){
   const cardsBy={sort:'',set:{},open:false}, linesBy={sort:'name',set:{},peak:''}; // how you sorted and narrowed them, until the page is closed
   let at='', strip='', chosen=null, live=null, focus=''; // the card that is open, the run whose strip is open, the spot you picked
   const here=()=>W().currentRun(), hill=()=>COURSE().mountainOf(here())||(here().startsWith('own2')?here():''), all=()=>shelves(COURSE(),W().runs(),{party:party(),can});
   const card=c=>{const now=c.kind==='hill'?c.id===hill():!!c.run&&c.run===here(), drawn=c.pic?'':art(c);
     return `<button class="place ${c.kind}${c.pic||drawn?'':' plain'}" ${c.page?`data-go="${c.page}"`:`data-place="${esc(c.id)}"`}${now?' aria-current="true"':''}>${c.pic?`<img src="${c.pic}" alt="" ${c.shelf==='parks'?'loading="lazy"':''} decoding="async">`:drawn}<span class="words">${now?'<i>You are here</i>':''}<b>${esc(c.name)}</b>${c.place?`<small>${esc(c.place)}</small>`:''}${c.say?`<em>${esc(c.say)}</em>`:''}${c.facts.length?`<small class="facts">${c.facts.map(f=>`<span>${esc(f)}</span>`).join('')}</small>`:''}</span></button>`;};
+  const hillHtml=(id,name,pic)=>`<div class="hill">${pic?`<img class="first" src="${pic}" alt="">`:''}<canvas tabindex="0" role="application" aria-label="Map of ${esc(name)}. Drag to move, arrow keys work too. All trails has the same places as a list."></canvas>
+        <div class="hillKey" role="group" aria-label="Show">${Object.entries(GROUPS).map(([k,[n]])=>`<button data-only="${k}" aria-pressed="false" style="--c:${COLOURS[k]}">${n}</button>`).join('')}<button class="more" data-filter>Sort and filter</button></div>
+        <div class="hillZoom"><button data-zoom="1.8" aria-label="Closer">+</button><button data-zoom=".55" aria-label="Further away">−</button></div>
+        <div class="drop" aria-live="polite"></div><div class="trailList" hidden><input type="search" placeholder="Find a trail" aria-label="Find a trail" autocomplete="off"><button class="tune" aria-expanded="false">Sort and filter</button><div class="narrow" hidden></div><div class="rows"></div></div></div>`;
+  /* The big map of where you are riding now: the small one, opened up. Tap a spot to make it your waypoint. */
+  const bigHtml=()=>{const now=where();if(!now)return '<p data-wait>The map is still loading.</p>';
+    const name=now.map.name, id=now.id, solo=now.map.flat;return `<div class="placeView bigMap${solo?' oneRun':''}"><div class="placeHead"><button data-close aria-label="Close the map">‹</button><div><h3>${esc(name)}</h3><small>Tap a spot to set your waypoint</small></div><button data-list aria-expanded="false"${solo?' hidden':''}>All trails</button></div>${hillHtml(id,name,PAINTED.includes(id)?`relief/${id}-card.webp`:'')}<p class="msg" role="alert"></p></div>`;};
+  function wireBig(page,close){
+    live?.();live=null;at=strip='';chosen=null;linesBy.set={};linesBy.peak='';const now=where();page.classList.add('onMap');if(!now)return false;page.querySelector('[data-close]').onclick=close;
+    const say=t=>{const m=page.querySelector('.msg');if(m)m.textContent=t;};
+    live=drawHill(page.querySelector('.hill'),now.id,goer(say),say,()=>{},page,now);return true;
+  }
+  const goer=say=>async(b,to)=>{b.disabled=true;const was=b.textContent;b.textContent='Heading up…';say('');if(!await ride(to)&&b.isConnected){b.disabled=false;b.textContent=was;say('Couldn’t load that part of the mountain. Check your signal and try again.');}};
+  /* The map as a picture on its card in the pause menu: you in the middle, and your waypoint. */
+  async function peek(cv){
+    const now=where();if(!now)return false;const d=await (PAINTED.includes(now.id)?picture(now.id):flatOf(now));if(!cv.isConnected)return false;
+    const dpr=Math.min(2,devicePixelRatio||1), w=cv.width=Math.round(cv.clientWidth*dpr), h=cv.height=Math.round(cv.clientHeight*dpr), g=cv.getContext('2d'), {r,map}=d;if(!w||!h)return false;
+    const me=r.spot(...now.at), z=Math.max(w/r.w,h/r.h)*(map.flat?2.4:1.5), x=clamp(me[0]*z-w/2,0,r.w*z-w), y=clamp(me[1]*z-h*.42,0,r.h*z-h), box=p=>[p[0]*z-x,p[1]*z-y];
+    g.drawImage(d.img,-x,-y,r.w*z,r.h*z);g.lineCap=g.lineJoin='round';
+    const paths=map.own.map(l=>{const p=new Path2D(), n=24;for(let i=0;i<=n;i++){const q=box(r.spot(...along(l.at,i/n)));i?p.lineTo(...q):p.moveTo(...q);}return [p,ink(l)];});
+    if(!map.flat)for(const pass of [0,1])for(const [p,c] of paths){g.strokeStyle=pass?c:'#ffffffd0';g.lineWidth=(pass?1.8:3.6)*dpr;g.stroke(p);}
+    const dot=(p,s,c,o)=>{g.beginPath();g.arc(...p,s*dpr,0,7);g.fillStyle=c;g.fill();g.strokeStyle=o;g.lineWidth=2*dpr;g.stroke();};
+    if(map.marks)for(const m of map.marks)dot(box(r.spot(...m.at)),3.5,m.kind==='rail'?'#e07a12':'#1f63e0','#fff');
+    const to=goal(), a=box(me);if(to?.hill===now.id){const q=box(r.spot(...to.at));q[0]=clamp(q[0],14*dpr,w-14*dpr);q[1]=clamp(q[1],14*dpr,h-14*dpr);g.setLineDash([5*dpr,5*dpr]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(q[0],q[1]);g.strokeStyle='#0b0e0f';g.lineWidth=2.5*dpr;g.stroke();g.setLineDash([]);dot(q,7,getComputedStyle(cv).getPropertyValue('--acc').trim()||'#ceff29','#0b0e0f');}
+    const b=box(r.spot(now.at[0]+Math.sin(now.way)*50,now.at[1]-Math.cos(now.way)*50));arrow(g,a,b,dpr*1.15);return true;
+  }
+  const arrow=(g,p,q,u=1)=>{g.save();g.translate(p[0],p[1]);g.rotate(Math.atan2(q[1]-p[1],q[0]-p[0])+Math.PI/2);g.scale(u,u);g.beginPath();g.moveTo(0,-12);g.lineTo(9,9);g.lineTo(0,4);g.lineTo(-9,9);g.closePath();g.fillStyle='#e4002b';g.strokeStyle='#fff';g.lineWidth=2.5;g.lineJoin='round';g.stroke();g.fill();g.restore();};
   const more_=run=>run.startsWith('own')?'<button data-go="gallery" data-about>Races and times</button>':'';
   const head=(title,sub,more='')=>`<div class="placeHead"><button data-up aria-label="Back to all places">‹</button><div><h3>${esc(title)}</h3><small>${esc(sub)}</small></div>${more}</div>`;
   function html(){
     if(strip)return `<div class="placeView stripView">${head(W().runs()[strip]||'','Pick anything to start just above it',more_(strip))}<div class="strip" aria-busy="true"></div><p class="msg" role="alert"></p></div>`;
     if(at){
       const c=all().flatMap(s=>s.cards).find(c=>c.id===at);if(!c){at='';return html();}
-      return `<div class="placeView">${head(c.name,c.place,PAINTED.includes(at)?'<button data-list aria-expanded="false">All trails</button>':more_(at))}${PAINTED.includes(at)?`<div class="hill"><img class="first" src="${c.pic}" alt=""><canvas tabindex="0" role="application" aria-label="Map of ${esc(c.name)}. Drag to move, arrow keys work too. All trails has the same places as a list."></canvas>
-        <div class="hillKey" role="group" aria-label="Show">${Object.entries(GROUPS).map(([k,[n]])=>`<button data-only="${k}" aria-pressed="false" style="--c:${COLOURS[k]}">${n}</button>`).join('')}<button class="more" data-filter>Sort and filter</button></div>
-        <div class="hillZoom"><button data-zoom="1.8" aria-label="Closer">+</button><button data-zoom=".55" aria-label="Further away">−</button></div>
-        <div class="drop" aria-live="polite"></div><div class="trailList" hidden><input type="search" placeholder="Find a trail" aria-label="Find a trail" autocomplete="off"><button class="tune" aria-expanded="false">Sort and filter</button><div class="narrow" hidden></div><div class="rows"></div></div></div>`:'<div id="trailMap"></div>'}<p class="msg" role="alert"></p></div>`;
+      return `<div class="placeView">${head(c.name,c.place,PAINTED.includes(at)?'<button data-list aria-expanded="false">All trails</button>':more_(at))}${PAINTED.includes(at)?hillHtml(at,c.name,c.pic):'<div id="trailMap"></div>'}<p class="msg" role="alert"></p></div>`;
     }
     const list=all();
     return `<div class="places"><p class="ask">Where to?</p><div class="jump"><button data-narrow aria-expanded="${cardsBy.open}">Sort and filter</button>${list.length>1?list.map(s=>`<button data-shelf="${s.id}">${esc(s.title)}</button>`).join(''):''}</div><div class="narrow"${cardsBy.open?'':' hidden'}></div><div class="shelves">${shelvesHtml()}</div></div>`;
@@ -71,7 +110,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
     const more=page.querySelector('[data-about]');if(more)more.onclick=()=>about(strip||at,W().runs()[strip||at]||''); // then the menu opens the page itself
     const back=page.querySelector('[data-up]');if(back)back.onclick=()=>{stepBack();redraw();[...page.querySelectorAll('[data-place]')].find(b=>b.dataset.place===focus)?.focus();};
     const say=t=>{const m=page.querySelector('.msg');if(m)m.textContent=t;};
-    const go=async(b,to)=>{b.disabled=true;const was=b.textContent;b.textContent='Heading up…';say('');if(!await ride(to)&&b.isConnected){b.disabled=false;b.textContent=was;say('Couldn’t load that part of the mountain. Check your signal and try again.');}};
+    const go=goer(say);
     if(strip)live=drawStrip(page.querySelector('.strip'),strip,go,say);
     else if(at){if(PAINTED.includes(at))live=drawHill(page.querySelector('.hill'),at,go,say,redraw,page);else old(page.querySelector('#trailMap'),at);}
   }
@@ -99,16 +138,17 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
   }
 
   /* ---------- a painted mountain ---------- */
-  function drawHill(el,id,go,say,redraw,page){
-    const cv=el.querySelector('canvas'), g=cv.getContext('2d'), drop=el.querySelector('.drop'), roam=!party()&&COURSE().roamOf(id);
+  function drawHill(el,id,go,say,redraw,page,big=null){
+    const now=where(), mine=now?.id===id; // a waypoint only makes sense where you are riding
+    const cv=el.querySelector('canvas'), g=cv.getContext('2d'), drop=el.querySelector('.drop'), roam=!party()&&(now?.course.open&&mine?here():COURSE().roamOf(id));
     const corners=[drop,el.querySelector('.hillKey'),el.querySelector('.hillZoom')]; // names keep clear of these
     let on=true, d=null, lines=[], view={x:0,y:0,z:1}, least=1, w=0, h=0, dpr=1, only='', raf=0, glide=null, you=null, t0=performance.now();
     drop.innerHTML='<p><small>Loading the map…</small></p>';
-    picture(id).then(p=>{
+    (big&&!PAINTED.includes(id)?Promise.resolve(flatOf(now)):picture(id)).then(p=>{
       if(!on||!el.isConnected)return;d=p;const {r,map}=p, spot=q=>r.spot(q[0],q[1]);
       // Trails round the back are drawn faintly: the mountain stands in front of them.
       const hidden=q=>{const s=spot(q), b=r.place(s[0],s[1]);return b&&Math.hypot(b[0]-q[0],b[1]-q[1])>150;};
-      lines=map.own.filter(l=>COURSE().RUNS[l.id]||roam).map(l=>{
+      lines=map.own.filter(l=>COURSE().RUNS[l.id]||roam||map.flat).map(l=>{
         const at=points(l), pic=at.map(spot), path=new Path2D();pic.forEach((q,i)=>i?path.lineTo(q[0],q[1]):path.moveTo(q[0],q[1]));
         const back=[0.15,.5,.85].filter(k=>hidden(along(l.at,k))).length>1;return {l,points:at,pic,path,back,level:levelOf(l),size:numbers(l),mid:spot(along(l.at,.5)),top:spot(l.at[0])};
       });
@@ -120,11 +160,13 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
       d.flags=events(id).flatMap(e=>{const q=lines.find(q=>e.run&&q.l.id===e.run||e.trail&&q.l.title===e.trail);return q?[{e,at:spot(along(q.l.at,clamp((e.from||0)/q.l.length,0,1)))}]:[];});
       // What is under the picture's lower edge: its own last colour.
       const dab=document.createElement('canvas').getContext('2d');dab.drawImage(d.img,0,d.r.h-40,d.r.w,40,0,0,1,1);d.foot=`rgb(${[...dab.getImageData(0,0,1,1).data].slice(0,3)})`;
-      const me=hill()===id&&W().roam();if(me)you={at:spot(me.at),to:spot([me.at[0]-Math.sin(me.way)*60,me.at[1]-Math.cos(me.way)*60])};
+      const me=!mine&&hill()===id&&W().roam();if(mine)you={at:spot(now.at),to:spot([now.at[0]+Math.sin(now.way)*60,now.at[1]-Math.cos(now.way)*60])};
+      else if(me)you={at:spot(me.at),to:spot([me.at[0]-Math.sin(me.way)*60,me.at[1]-Math.cos(me.way)*60])};
       else if(hill()===id){const l=lines.find(q=>q.l.id===here()), s=W().stats()?.s||0;if(l){const k=clamp(s/l.l.length,0,.98);you={at:spot(along(l.l.at,k)),to:spot(along(l.l.at,Math.min(1,k+.02)))};}}
       size();look(chosen?chosen.pic:you?you.at:[r.w/2,r.h/2],chosen||you?Math.max(least*1.35,least):least);el.classList.add('ready');tell();draw();
     }).catch(e=>{console.warn(e);if(on)say('The map needs a signal the first time.');});
     function size(){w=cv.clientWidth;h=cv.clientHeight;dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);if(d){least=Math.max(w/d.r.w,h/d.r.h);view.z=clamp(view.z,least,least*7);hold();}}
+    const spotOf=q=>d.r.spot(q[0],q[1]);
     const hold=()=>{const a=w/2/view.z, b=h/2/view.z;view.x=clamp(view.x,a,d.r.w-a);view.y=clamp(view.y,b,d.r.h-b+(drop.offsetHeight+8)/view.z);}; // far enough down to see the bottom above the card
     const look=(p,z)=>{view={x:p[0],y:p[1],z:clamp(z,least,least*7)};hold();};
     const fly=(p,z)=>{if(calm()){look(p,z);return draw();}const a={...view}, was=view;look(p,z);const b=view;view=was;glide={a,b,t:performance.now()};draw();};
@@ -156,24 +198,42 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
       if(near>1.35||only||linesBy.peak||Object.keys(linesBy.set).length)for(const q of lines)if(shows(q)&&q!==mine&&!q.back){const p=toBox(q.top);if(p[0]>-9&&p[0]<w+9&&p[1]>-9&&p[1]<h+9)dot(p,3.6,ink(q.l),'#fff',1.6);}
       // Names: what you picked, then parks, then the long trails, as many as fit.
       g.textAlign='center';g.textBaseline='middle';const score=q=>(q===mine?1e6:0)+(q.level==='park'?3000:0)+q.l.length-(q.back?4000:0);let names=0;
-      for(const q of [...lines].sort((a,b)=>score(b)-score(a))){
+      if(!d.map.flat)for(const q of [...lines].sort((a,b)=>score(b)-score(a))){
         if(!shows(q)||names>(near<1.3?(w<500?9:16):40))continue;if(q.back&&near<2&&q!==mine)continue;const p=toBox(q.mid);if(p[0]<0||p[0]>w||p[1]<12||p[1]>h)continue;
         const text=(q.l.no?q.l.no+' ':'')+q.l.title, big=q===mine;g.font=`${big?700:600} ${big?15:13}px Archivo,system-ui`;const a=g.measureText(text).width/2+8, b=big?13:11;p[0]=clamp(p[0],a+4,w-a-4);if(!clear(p[0],p[1],a+3,b+3))continue;
         taken.push([p[0]-a,p[1]-b,p[0]+a,p[1]+b]);names++;g.beginPath();g.roundRect(p[0]-a,p[1]-b,a*2,b*2,b);g.fillStyle=ink(q.l);g.fill();g.lineWidth=1.5;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.fillText(text,p[0],p[1]+.5);
       }
+      if(d.map.marks)for(const m of d.map.marks){const p=toBox(spotOf(m.at));if(p[0]<0||p[0]>w||p[1]<0||p[1]>h)continue;dot(p,6,m.kind==='rail'?'#e07a12':'#1f63e0');g.font='600 13px Archivo,system-ui';const a=g.measureText(m.name).width/2+7;let x=p[0]+a+10;if(x+a>w)x=p[0]-a-10;if(!clear(x,p[1],a,10))continue;taken.push([x-a,p[1]-10,x+a,p[1]+10]);g.beginPath();g.roundRect(x-a,p[1]-11,a*2,22,6);g.fillStyle='#fffffff0';g.fill();g.fillStyle='#0b0e0f';g.fillText(m.name,x,p[1]+.5);}
       for(const f of d.flags){const p=toBox(f.at);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(p[0],p[1]-24);g.lineTo(p[0]+17,p[1]-18);g.lineTo(p[0],p[1]-12);g.lineWidth=5;g.strokeStyle='#0b0e0f';g.stroke();g.fillStyle=g.strokeStyle='#c8ff2e';g.lineWidth=2;g.fill();g.stroke();}
-      if(you){const p=toBox(you.at), q=toBox(you.to);g.save();g.translate(...p);g.rotate(Math.atan2(q[1]-p[1],q[0]-p[0])+Math.PI/2);g.beginPath();g.moveTo(0,-12);g.lineTo(9,9);g.lineTo(0,4);g.lineTo(-9,9);g.closePath();g.fillStyle='#e4002b';g.strokeStyle='#fff';g.lineWidth=2.5;g.lineJoin='round';g.stroke();g.fill();g.restore();}
+      const to=now&&goal();if(to?.hill===id){const p=toBox(spotOf(to.at));if(you){const a=toBox(you.at);g.setLineDash([7,7]);g.lineWidth=3;g.strokeStyle='#0b0e0f';g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(p[0],p[1]);g.stroke();g.setLineDash([]);}
+        const c=getComputedStyle(el).getPropertyValue('--acc').trim()||'#ceff29';g.beginPath();g.moveTo(p[0],p[1]);g.bezierCurveTo(p[0]-5,p[1]-10,p[0]-13,p[1]-14,p[0]-13,p[1]-24);g.arc(p[0],p[1]-24,13,Math.PI,0);g.bezierCurveTo(p[0]+13,p[1]-14,p[0]+5,p[1]-10,p[0],p[1]);g.fillStyle=c;g.fill();g.lineWidth=2.5;g.strokeStyle='#0b0e0f';g.stroke();dot([p[0],p[1]-24],4.5,'#0b0e0f','#0b0e0f',0);}
+      if(you)arrow(g,toBox(you.at),toBox(you.to));
       if(chosen){const p=toBox(chosen.pic), beat=calm()?.4:((now-t0)/1400)%1;g.globalAlpha=1-beat;g.beginPath();g.arc(p[0],p[1],10+22*beat,0,7);g.lineWidth=3;g.strokeStyle='#fff';g.stroke();g.globalAlpha=1;dot(p,9,getComputedStyle(el).getPropertyValue('--acct').trim()||'#c8ff2e','#0b0e0f',3);dot(p,2.6,'#0b0e0f','#0b0e0f',0);}
       if(glide||chosen&&!calm()&&!document.hidden)draw();
     }
-    // The card at the foot of the map: what you picked, and the button that takes you there.
+    // Where you are riding now, a spot you picked can be your waypoint, and dropping in there comes second.
     function tell(){
+      tellSpot();if(!mine)return;const c=chosen, to=goal(), has=to?.hill===id;
+      if(!c&&!party()){
+        const far=has&&Math.hypot(to.at[0]-now.at[0],to.at[1]-now.at[1]);
+        drop.innerHTML=has?`<p><strong>${esc(to.name)}</strong><small>Your waypoint, ${km(far)} away. Tap another spot to move it.</small></p><div><button class="main" data-shut>Keep riding</button><button data-off>Remove</button></div>`
+          :'<p><strong>Tap where you want to go</strong><small>A sign shows you the way while you ride. The red arrow is you.</small></p>';
+        const off=drop.querySelector('[data-off]');if(off)off.onclick=()=>{aim(null);tell();draw();cv.focus({preventScroll:true});};return;
+      }
+      if(!c||c.event||party())return;
+      const l=c.peak?c.peak.line:c.line?.l, spot={hill:id,at:c.peak?l.at[0]:c.at,name:c.mark||c.peak?.name||l?.title||c.lift||'Your spot',line:l?.id||'',k:c.peak?0:c.k||0}, row=drop.querySelector('div');
+      drop.querySelector('.main')?.classList.remove('main');row.insertAdjacentHTML('afterbegin','<button class="main" data-aim>Set waypoint</button>');
+      row.firstElementChild.onclick=()=>{aim(spot);chosen=null;tell();draw();drop.querySelector('.main')?.focus({preventScroll:true});};
+    }
+    // The card at the foot of the map: what you picked, and the button that takes you there.
+    function tellSpot(){
       const c=chosen, l=c?.line?.l;
       if(c?.event){drop.innerHTML=`<p><strong>${esc(c.event.title)}</strong><small>Contest</small></p><div><button class="main" data-go>Enter</button></div>`;drop.querySelector('[data-go]').onclick=()=>leave('#contest-'+c.event.id);return;}
       if(!c){drop.innerHTML=`<p><strong>Tap anywhere on the ${roam?'mountain':'trails'}</strong><small>You start right there.${you?' The red arrow is you.':''}</small></p><button data-any>${roam?'Start at the top':'Pick one for me'}</button>`;
         drop.querySelector('[data-any]').onclick=e=>{if(roam)go(e.currentTarget,{run:roam,top:true});else{const list=lines.filter(q=>!q.back&&shows(q)), q=list[Math.random()*list.length|0];if(q)pick(q,0,true);}};return;}
       if(c?.peak){const k=c.peak, q=k.q;drop.innerHTML=`<p><strong>${esc(k.name)}</strong><small>${k.top.toLocaleString('en')} m up · ${k.count} ${k.count===1?'trail':'trails'}</small></p><div><button class="main" data-go>Start at the top</button><button data-see>Its trails</button></div>`;
         drop.querySelector('[data-go]').onclick=e=>go(e.currentTarget,roam?{run:roam,map:k.line.at[0],name:k.name}:{run:k.line.id,s:0,top:true,name:k.name});drop.querySelector('[data-see]').onclick=()=>showList();return;}
+      if(d.map.flat){const s=Math.max(4,c.at[1]-(c.mark?c.kind==='rail'?26:42:0));drop.innerHTML=`<p><strong>${esc(c.mark||'Your own spot')}</strong><small>${km(c.at[1])} down the run</small></p><div><button data-go>Drop in here</button></div>`;drop.querySelector('[data-go]').onclick=e=>go(e.currentTarget,c.spot?{run:id,spot:c.mark}:{run:id,s,x:c.x||0,name:c.mark||'Your spot'});return;}
       const park=l&&levelOf(l)==='park', run=l&&COURSE().RUNS[l.id], left=run?Math.max(0,run.finish-c.k*l.length):0;
       const facts=l?[park?SIZE[l.size]||'Park':[LEVEL[l.level],KIND[l.kind]].filter(Boolean).join(', '),c.k<.03?'from the top':Math.round(c.k*100)+'% of the way down',run?km(left)+' to the bottom':km(l.length)]:c.lift?['The top of the lift']:['Off the trails, wherever you like'];
       drop.innerHTML=`<p><strong>${l?`<i style="--c:${ink(l)}"></i>`:''}${esc(l?(l.no?l.no+' · ':'')+l.title:c.lift||'Your own spot')}</strong><small>${facts.map(esc).join(' · ')}</small></p>
@@ -185,6 +245,10 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
     }
     function pick(line,k,centre){const at=along(line.l.at,k), s=d.r.spot(...at);chosen={line,k,at,pic:s};tell();if(centre)fly([s[0],s[1]+50/view.z],Math.max(view.z,least*1.9));else draw();}
     function tap(x,y,reach){
+      if(d.map.flat){ // on a single run: what is built there, or that far down it
+        const q=d.r.place(...toPic(x,y)), {course}=now, near=d.map.marks.map(m=>{const b=toBox(spotOf(m.at));return [Math.hypot(b[0]-x,b[1]-y),m];}).sort((a,b)=>a[0]-b[0])[0];
+        const m=near?.[0]<reach+8?near[1]:null, s=m?m.s:clamp(q[1],4,course.finish-5), a=m?m.at:[course.centre(s),s];chosen={mark:m?.name,kind:m?.kind,spot:m?.kind==='spot',x:m?m.at[0]-course.centre(s):0,at:a,pic:spotOf(a)};tell();return draw();
+      }
       const p=toPic(x,y), lift=view.z/least>1.7&&d.lifts.map(l=>[Math.hypot(l.top[0]-p[0],l.top[1]-p[1])*view.z,l]).sort((a,b)=>a[0]-b[0])[0];
       if(roam&&lift&&lift[0]<14){const q=d.map.lifts.find(l=>l[0]===lift[1].name), up=d.r.high(q[2],q[3])>d.r.high(q[4],q[5]);chosen={lift:lift[1].name,at:up?[q[2],q[3]]:[q[4],q[5]],pic:lift[1].top};tell();return draw();}
       const peak=d.peakAt?.find(b=>x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3])?.[4];if(peak)return toPeak(linesBy.peak===peak.name?null:peak);
@@ -225,5 +289,5 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
     const watch=new ResizeObserver(()=>{size();draw();});watch.observe(cv);
     return ()=>{on=false;cancelAnimationFrame(raf);watch.disconnect();};
   }
-  return {painted:id=>PAINTED.includes(id),html,wire,open,back:stepBack,close(){live?.();live=null;at='';strip='';chosen=null;},get at(){return at||strip;}, here(){const m=hill();if(m)open(m);else{open('');strip=here();}}, SHELVES};
+  return {painted:id=>PAINTED.includes(id),html,wire,open,back:stepBack,close(){live?.();live=null;at='';strip='';chosen=null;},get at(){return at||strip;}, big:bigHtml,wireBig,peek, here(){const m=hill();if(m)open(m);else{open('');strip=here();}}, SHELVES};
 }
