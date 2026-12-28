@@ -14,6 +14,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;backgr
 .keys #v-ride .game{justify-content:flex-end;inset-inline-end:26px;bottom:84px;pointer-events:none}
 .keys #v-ride .game>div{opacity:0;transition:opacity .15s}
 .keys #v-ride.air .game>div{opacity:1}
+.keys #v-ride.air.feet .game>div{opacity:0} /* two feet: a stick is a foot, and only a hand once its button is held */
 .keys #beam{bottom:92px}
 .keyHelp{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 28px}
 .keyHelp .brand{grid-column:1/-1}

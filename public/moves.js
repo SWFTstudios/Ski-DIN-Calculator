@@ -44,7 +44,7 @@ function around(p,course){
   const s=p.s, x=p.x, posts=[], bars=[], rods=[];
   for(const o of course.around?.(s,x,4)||[])posts.push({z:o.s,x:course.centre(o.s)+o.x,r:o.r,top:course.height(o.s,o.x)+8.4*(o.k||1)});
   for(const o of p.others||[])if(o!==p&&Math.hypot(o.s-s,o.x-x)<4)posts.push({z:o.s,x:course.centre(o.s)+o.x,r:.2,top:o.y+1.6});
-  if(course.stands?.length||course.wallrides?.length)bars.push(...bodies(course,s,x));
+  if(course.stands?.length||course.wallrides?.length||course.city?.near)bars.push(...bodies(course,s,x));
   for(const f of course.jibsAt?.(s,x)||course.rails||[]){
     const c=f.c??1, n=f.n||0, d=(s-f.s)*c+(x-f.x)*n, b=(x-f.x)*c-(s-f.s)*n-(f.side?.(d)||0);if(d<f.on-3||d>f.off+3||Math.abs(b)>f.w/2+3)continue;
     const z=course.centre(s), top=u=>course.railY(f,f.s+u), side=u=>f.side?.(u)||0, from=clamp(d-3,f.on,f.off), to=clamp(d+3,f.on,f.off);
@@ -245,7 +245,7 @@ export function bodyOf(p){
     // Limp while physics has you, then each part finds its place as you push yourself up.
     return p.rise>.32?{...(p.foot?up:k=>down(set,k))(1-(p.rise-.32)/.68),limp:0}:{...blend(set.flat,set.seat,ease(k)),w:1,limp:p.doll?1-ease(k):0};
   }
-  if(p.fix?.what==='bindings'&&p.board){ // strapping in, or out: sit down, front foot, back foot, up again
+  if(p.fix?.what==='bindings'&&p.board&&!p.clicks){ // strapping in, or out: sit down, front foot, back foot, up again
     const u=p.fix.t/p.fix.time, k=Math.max(p.seat,ease(Math.min(u/.26,(1-u)/.26))), front=p.goofy?1:0, side=ease((u-.44)/.12), work=ease(Math.min((u-.2)/.08,(.8-u)/.08))*k;
     const set={...down(BOOTS,k),feet:down(HEEL,k).feet}, at=mix(front?-1:1,front?1:-1,p.foot?side:1-side)*.14, tug=.018*Math.sin(p.fix.t*16);
     const hands=set.hands.map((h,i)=>h.map((v,n)=>mix(mix(v,[i?-.07:.07,.22,.02][n],k),[at+(i?-.045:.045),.17+tug*(i?1:-1),.07][n],work)));

@@ -33,6 +33,9 @@ export function arm(u,tip,v,rate,deep){
   const go=aim(v,rate), [py,pz]=onPole(go,deep), [y1,z1,lean]=home((u-DRIVE)/(1-DRIVE),[py,pz,Math.asin(clamp((pz-go)/LEN,-1,1))]);
   const on=u<DRIVE+.05&&tip>OUT+1?ease((tip-BACK)/.14+.5)*ease((DRIVE+.05-u)/.06):0;
   let y=y1, z=z1, ty=y1-LEN*Math.cos(lean), tz=z1-LEN*Math.sin(lean);
+  if(u<DRIVE&&on<1){ // the stroke has begun and the pole isn't in yet: the arm starts down without it, instead of being thrown back for a moment
+    const at=mix(go,BACK,u/DRIVE), [a,b]=onPole(at,deep), w=1-ease((u/DRIVE-.12)/.3);y=mix(y,a,w);z=mix(z,b,w);ty=mix(ty,deep,w);tz=z-Math.sqrt(LEN*LEN-(y-ty)**2);
+  }
   if(on){const [a,b]=onPole(clamp(tip,BACK-.1,FRONT),deep);y=mix(y,a,on);z=mix(z,b,on);ty=mix(ty,deep,on);tz=mix(tz,tip,on);}
   return {y,z,ty,tz,on};
 }

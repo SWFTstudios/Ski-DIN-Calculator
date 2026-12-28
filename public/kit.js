@@ -189,56 +189,13 @@ outgoingLight=hue*mix(snowy,sky,up)+vec3(1.,.95,.85)*(smoothstep(.985,.998,dot(r
   m.customProgramCacheKey = () => 'mirror'; return m;
 }
 
-/* ---------- feet ---------- */ // hands are in gloves.js
-// A ski boot: hard shell, two buckles over the foot, lugs at toe and heel. A snowboard boot: soft, laced, thick sole.
-export function boot(board, foot, base, look, lite) {
-  const few = lite ? .45 : .75, sheet_ = (nu, nv, f, flip) => sheet(Math.max(3, Math.round(nu * few)), Math.max(2, Math.round(nv * few)), f, flip), lump_ = (w, h, d, n, seg = 20) => lump(w, h, d, n, Math.max(8, Math.round(seg * few))); // fewer points for the riders around you
-  const c = look.boots, dark = '#14171a', metal = '#aeb4b8', z = foot * .08, l = [], deep = new THREE.Color(c).multiplyScalar(.72);
-  // The foot of the boot, cut across at s (0 is the heel, 1 the toe). a goes over the top from the rider's left, 0, to the right, pi.
-  const line = (t, s) => { let i = 1; while (i < t.length - 1 && t[i][0] < s) i++; const [a, x] = t[i - 1], [b, y] = t[i]; return mix(x, y, ease((s - a) / (b - a))); };
-  const WIDE = board ? [[0, .043], [.35, .043], [.72, .052], [1, .047]] : [[0, .038], [.35, .04], [.72, .0495], [1, .042]], TALL = board ? [[0, .115], [.32, .12], [.62, .086], [.82, .066], [1, .052]] : [[0, .1], [.34, .108], [.6, .08], [.8, .057], [1, .044]];
-  const skin = (s, a, out = 0) => { const end = s > .86 ? (s - .86) / .14 : s < .12 ? (.12 - s) / .12 : 0, e = Math.sqrt(Math.max(0, 1 - end ** 2.4)), w = line(WIDE, s) * e + out, h = line(TALL, s) * mix(.5, 1, e) + out, C = Math.cos(a), S = Math.sin(a); return [w * Math.sign(C) * Math.abs(C) ** .62, base - .03 + h * Math.abs(S) ** .72, z + foot * (s - .5) + (s > .86 ? out : 0)]; };
-  const arc = (s, a0, a1, wide, out, lean = 0) => sheet_(16, 4, (u, v) => { const a = mix(a0, a1, u), t = Math.abs(v - .5) * 2, k = Math.min(1, Math.min(u, 1 - u) * 9); return skin(s + (v - .5) * wide / foot + lean * (a - Math.PI / 2), a, out * Math.sqrt(1 - t ** 6) * Math.sqrt(k)); }, false);
-  const wrap = (y0, y1, rx, rz, lean, a0 = 0, a1 = Math.PI * 2, n = 26) => sheet_(n, 5, (u, v) => { const a = mix(a0, a1, u), y = mix(y0, y1, v); return [Math.sin(a) * rx, base + y, Math.cos(a) * rz - .014 + (y - .05) * lean]; }, false);
-  l.push([of(board ? 'leather' : 'matte', sheet_(26, 34, (u, v) => skin(v, u * Math.PI), false)), c]);
-  if (board) {
-    l.push([of('rubber', put(lump_(.106, .032, foot * 1.05, 5, 24), 0, base - .027, z)), '#e8e4d8'], [of('rubber', put(lump_(.1, .012, foot * 1.0, 5, 20), 0, base - .041, z)), dark], [of('leather', arc(.86, .12, Math.PI - .12, .05, .0022)), deep], [of('leather', wrap(.03, .122, .054, .071, .12)), c], [of('fleece', wrap(.116, .128, .047, .062, .12)), dark]);
-    l.push([of('webbing', sheet_(8, 14, (u, v) => skin(mix(.76, .42, v), Math.PI / 2 + (u - .5) * .75, .0032), false)), dark]); // the tongue
-    for (let i = 0; i < 6; i++) { const s = mix(.73, .45, i / 5); for (const q of [1, -1]) { l.push([of('webbing', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, .25, .5, .75, 1].map(t => V(...skin(s - t * .052, Math.PI / 2 + q * mix(-.42, .42, t), .0062 + (q > 0 ? .002 : 0) * Math.sin(t * Math.PI))))), 8, .0021, 5)), '#f2f1ec'], [of('metal', put(new THREE.SphereGeometry(.0036, 8, 6), ...skin(s, Math.PI / 2 + q * .46, .003))), metal]); } }
-  } else {
-    const rim = '#1b1e21'; l.push([put(lump_(.072, .026, foot * .33, 5, 18), 0, base - .03, z + foot * .35), rim], [put(lump_(.07, .026, foot * .3, 5, 18), 0, base - .03, z - foot * .365), rim], [put(lump_(.066, .016, foot * .6, 5, 14), 0, base - .025, z), rim]);
-    for (const q of [1, -1]) l.push([of('matte', sheet_(6, 26, (u, v) => skin(mix(.03, .97, v), q > 0 ? mix(0, .3, u) : Math.PI - mix(.3, 0, u), .0022 * Math.sqrt(1 - u ** 6 * (q > 0 ? 1 : 0) - (q < 0 ? (1 - u) ** 6 : 0))), false)), deep]); // a stiffer band low down, all the way round
-    l.push([sheet_(18, 14, (u, v) => skin(mix(.36, .7, v), mix(.62, 2.0, u), .0036 * Math.sqrt(1 - (Math.abs(u - .5) * 2) ** 8)), false), deep]); // the flap that folds over the instep
-    l.push([wrap(.028, .116, .0545, .071, .22), c], [wrap(.028, .034, .0562, .0728, .22), deep], [of('fleece', wrap(.11, .124, .048, .063, .22)), dark], [of('webbing', wrap(.094, .113, .0562, .073, .22)), rim]);
-    for (const q of [1, -1]) l.push([put(new THREE.CylinderGeometry(.0085, .0085, .004, 14), q * .0555, base + .042, -.016, 0, 0, Math.PI / 2), metal]);
-    for (const s of [.71, .55]) l.push([arc(s, .42, 2.45, .012, .0052, .012), metal], [arc(s, .5, 1.25, .018, .0088, .012), '#8f969b'], [arc(s, 2.2, 2.62, .021, .006, .012), rim]); // ladder, lever, and the plate it hooks on
-    l.push([wrap(.066, .078, .0572, .0742, .22, -.9, 1.35, 18), metal], [wrap(.063, .081, .0602, .0772, .22, .45, 1.3, 12), '#8f969b']);
-  }
-  return join(l);
-}
+/* Boots and bindings are in boots.js, hands in gloves.js. */
 /* A ski pole, grip up: +Y runs down to the tip. */
 export function pole(l, look) {
   const h = l / 2, dark = '#15181b';
   return join([[put(new THREE.CylinderGeometry(.0062, .0085, l * .92, 8), 0, l * .04, 0), look.deck], [put(new THREE.CylinderGeometry(.0088, .0088, l * .1, 8), 0, -l * .2, 0), look.ink], [put(new THREE.CapsuleGeometry(.0135, .1, 4, 10), 0, -h + .03, 0), dark], [put(new THREE.SphereGeometry(.019, 10, 8), 0, -h - .035, 0, 0, 0, 0, 1, .7, 1), dark],
     [put(new THREE.TorusGeometry(.03, .0035, 5, 14), 0, -h + .045, -.03, 0, Math.PI / 2, 0, 1, 1.5, 1), dark], [put(new THREE.CylinderGeometry(.032, .02, .008, 14), 0, h - .06, 0), dark], [put(new THREE.ConeGeometry(.006, .06, 8), 0, h - .03, 0, Math.PI), '#b9bec2']]);
 }
-// `under`: long loose pants fall over the highback, so it is cut low and close enough to stay inside them.
-export function binding(board, foot, look, under, lite) {
-  const lump_ = (w, h, d, n, seg = 16) => lump(w, h, d, n, lite ? 8 : Math.min(seg, 14));
-  const dark = '#15181b', l = [], tall = under ? .07 : .15, wide = under ? .82 : 1;
-  if (board) { l.push([put(new THREE.BoxGeometry(.13, .018, .25), 0, .036, 0), dark], [put(new THREE.CylinderGeometry(.05, .05, .012, 20), 0, .047, .01), '#8f969b'],
-      [put(new THREE.CylinderGeometry(.09 * wide, .07 * wide, tall, 18, 1, true, Math.PI * .68, Math.PI * .64), 0, .05 + tall / 2, under ? -.045 : -.07, -.16), dark], [put(new THREE.TorusGeometry(.09 * wide, .006, 5, 16, Math.PI * .64), 0, .049 + tall, under ? -.051 : -.082, Math.PI / 2 - .16, 0, Math.PI * 1.18), look.ink], [put(new THREE.TorusGeometry(.068, .008, 6, 16, Math.PI), 0, .075, -.045, -Math.PI / 2), dark]);
-    for (const [y, z, r] of [[.104, .1, .066], [.15, .02, .076]]) l.push([put(new THREE.TorusGeometry(r, .009, 6, 18, Math.PI), 0, y - .05, z, .35, 0, 0, .92 * (under ? .8 : 1), 1, under ? 1.3 : 2.1), under ? dark : look.ink]); }
-  else { const f = foot, steel = '#aeb4b8', grey = '#2a2e32';
-    l.push([put(lump_(.072, .014, .15, 5), 0, .035, f * .64), dark], [put(lump_(.05, .004, .05, 5, 12), 0, .0435, f * .5), steel], [put(lump_(.05, .034, .085, 3, 18), 0, .055, f * .72, -.12), look.ink], [put(lump_(.034, .006, .04, 4, 12), 0, .073, f * .73, -.12), dark], [put(new THREE.CylinderGeometry(.0085, .0085, .012, 12), 0, .054, f * .72 + .042, Math.PI / 2), steel]);
-    for (const q of [1, -1]) l.push([put(lump_(.018, .026, .046, 3.2, 14), q * .03, .062, f * .6, 0, q * -.42), dark], [put(new THREE.CylinderGeometry(.006, .006, .024, 10), q * .024, .064, f * .655), steel], // the wings that hold the toe
-      [put(lump_(.0095, .017, f * .2 + .02, 3.4, 14), q * .037, .06, -f * .41, .28), dark], [put(new THREE.CylinderGeometry(.0085, .0085, .012, 12), q * .038, .05, -f * .33, 0, 0, Math.PI / 2), steel], // the two arms of the heel
-      [put(new THREE.CylinderGeometry(.0028, .0028, .085, 6), q * .0535, .046, -f * .3 - .035, Math.PI / 2 - .1), steel], [put(lump_(.009, .014, .04, 3, 10), q * .0545, .041, -f * .3 - .085, -.1), grey]); // and the ski brake
-    l.push([put(new THREE.CylinderGeometry(.036, .04, .012, 26), 0, .036, -f * .36), dark], [put(new THREE.CylinderGeometry(.0375, .0375, .003, 26), 0, .0435, -f * .36), steel], [put(lump_(.105, .007, .014, 5, 12), 0, .043, -f * .3), steel],
-      [put(lump_(.074, .03, .03, 3, 16), 0, .079, -f * .5 - .006, .2), look.ink], [put(lump_(.03, .011, .06, 3.4, 14), 0, .097, -f * .5 - .032, .55), dark], [put(lump_(.05, .022, .03, 3, 14), 0, .058, -f * .5 - .012, .1), dark]); }
-  return join(l);
-}
-
 /* ---------- skis and board ----------
    A flat strip bent to the real length and widths. Twin tips turn up at both ends. */
 // `b` is what build() in shapes.js made of the real one: its outline, how its ends turn up and a swallowtail.

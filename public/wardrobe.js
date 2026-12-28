@@ -16,7 +16,12 @@ const WARDROBE = (() => {
     style: { name: 'Haircut', tint: 'hair', items: { crop: 'Short crop', buzz: 'Buzz cut', fade: 'Low fade', skinfade: 'High skin fade', waves: '360 waves', curls: 'Curly top fade', flattop: 'High top fade', afro: 'Afro', twists: 'Short twists', locs: 'Locs', cornrows: 'Cornrows', slick: 'Slicked back', curtains: 'Curtains', shag: 'Shag', mullet: 'Mullet', topknot: 'Top knot', bald: 'Bald',
       long: 'Long and straight', wavy: 'Long waves', bob: 'Bob', fringe: 'Bob with bangs', pony: 'Ponytail', highpony: 'High ponytail', braids: 'Two braids', boxbraids: 'Box braids', spacebuns: 'Space buns', puffs: 'Two puffs',
       mohawk: 'Mohawk', liberty: 'Liberty spikes', shock: 'Electric shock', palm: 'Palm tree', bowl: 'Bowl cut', bolt: 'Lightning fade', rattail: 'Rat tail', clown: 'Giant afro' } },
-    face: { name: 'Face cover', tint: 'mask', items: { tube: 'Neck tube', bare: 'Bare face', bandana: 'Bandana', skull: 'Skull tube', beard: 'Beard' } }
+    face: { name: 'Face cover', tint: 'mask', items: { tube: 'Neck tube', bare: 'Bare face', bandana: 'Bandana', skull: 'Skull tube', beard: 'Beard' } },
+    // Boots and bindings, which clip together (boots.js draws them, fitted.js says how they ride).
+    skiboot: { name: 'Ski boots', tint: 'boots', items: { four: 'Four buckles', three: 'Three-piece', dial: 'Dial and buckles' } },
+    skibind: { name: 'Ski bindings', tint: 'binds', items: { pivot: 'Turntable', step: 'Classic step-in', tour: 'Hybrid touring' } },
+    boardboot: { name: 'Snowboard boots', tint: 'boots', items: { lace: 'Laces', dial: 'Two dials', cleat: 'Step-in boots' } },
+    boardbind: { name: 'Snowboard bindings', tint: 'binds', items: { strap: 'Two straps', rear: 'Rear entry', cleat: 'Step-in' } }
   };
   // The painted graphics' own ground colors, as in artwork.js. The base color starts there when you pick one.
   const GROUND = { koi: '#0d4450', serpent: '#e6d9bd', moth: '#1c1630', ridge: '#f0a058', bloom: '#121513', xray: '#071a2b', chrome: '#c9b8ff', kiosk: '#121214' };
@@ -57,7 +62,7 @@ const WARDROBE = (() => {
     loose: { name: 'Afterbang', jacket: '#efece2', second: '#1b1c1f', pants: '#c4ab7e', helmet: '#1b1c1f', cut: 'anorak', fit: 'baggy', legs: 'cargo', eyes: 'up', face: 'bare', head: 'three', lens: '#f2c230', frame: '#17181a', strap: '#f2c230', mask: '#17181a', mitts: '#efece2', deck: '#f2c230', ink: '#17181a', boots: '#efece2', art: 'split', hands: 'gloves' },
     plain: { name: 'Plain shell', cut: 'shell', legs: 'cargo', lens: '#ff9a5c', frame: '#17181a', mask: '#1b1e1d', deck: '#ffffff', boots: '#e9edfb' }
   };
-  const BASE = { hat: 'helmet', cut: 'hoodie', beneath: 'tee', fit: 'usual', legs: 'cargo', hands: 'mitts', art: 'brush', eyes: 'goggles', head: 'one', style: 'crop', face: 'tube', print: 'none', extras: [] };
+  const BASE = { hat: 'helmet', cut: 'hoodie', beneath: 'tee', fit: 'usual', legs: 'cargo', hands: 'mitts', art: 'brush', eyes: 'goggles', head: 'one', style: 'crop', face: 'tube', skiboot: 'four', skibind: 'pivot', boardboot: 'lace', boardbind: 'strap', print: 'none', extras: [] };
   // The pictures in wardrobe.webp, eight to a row, in this order. tools/thumbs.mjs draws them from the real rider.
   const PICTURES = [...Object.keys(KITS).map(k => 'kit-' + k), ...Object.entries(SLOTS).flatMap(([s, o]) => Object.keys(o.items).map(k => s + '-' + k)), ...Object.keys(SLOTS.art.items).map(k => 'board-' + k), ...Object.keys(EXTRAS).map(k => 'extra-' + k)];
   const HEX = /^#[0-9a-f]{6}$/i;
@@ -77,7 +82,7 @@ const WARDROBE = (() => {
   // Only things that exist. Anything else in a saved or shared rider is dropped.
   const clean = w => { const o = {}; if (!w || typeof w !== 'object') return o; if (/^[a-z]{2,16}-[a-z]{2,16}$/.test(w.ride)) o.ride = w.ride;
     for (const [k, s] of Object.entries(SLOTS)) if (typeof w[k] === 'string' && Object.hasOwn(s.items, w[k])) o[k] = w[k];
-    for (const k of ['deck', 'ink', 'lens', 'frame', 'strap', 'mitts', 'second', 'trim', 'mask', 'inner', 'hair']) if (HEX.test(w[k])) o[k] = w[k];
+    for (const k of ['deck', 'ink', 'lens', 'frame', 'strap', 'mitts', 'second', 'trim', 'mask', 'inner', 'hair', 'boots', 'binds']) if (HEX.test(w[k])) o[k] = w[k];
     for (const k of Object.keys(LINE.SLOTS)) if (piece(k, w[k])) o[k] = w[k];
     for (const k of Object.keys(SHOP.SLOTS)) if (shelf(k, w[k])) o[k] = w[k];
     if (Array.isArray(w.extras)) o.extras = Object.keys(EXTRAS).filter(k => w.extras.includes(k));

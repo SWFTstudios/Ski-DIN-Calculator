@@ -9,6 +9,7 @@ import {GLASS,FRAMES,makeGoggles} from './goggles.js';
 import {SIGHT,makeSight} from './sight.js';
 import {LAID,makeRich} from './rich.js';
 import {landings} from './chop.js';
+import {reaches} from './tremor.js';
 export const VIEWS=['eye','near','mid','far','action'];
 const clamp=T.MathUtils.clamp, ease=(v,to,k,dt)=>v+(to-v)*(1-Math.exp(-k*dt));
 //            back  up   aim ahead, aim height, follow speed, lens
@@ -87,13 +88,13 @@ function filmer(p,course,ground,x,lastAir,look,tall,steady,trail){
   if(course.open)trail=null; // it remembers your height by `s`, which only works when every metre of s is ridden once
   const line=trail?.at(ez)??(p.surface==='air'?Math.max(under(ez,x),p.y-(p.vy||0)*t-4.905*t*t):under(ez,x));
   const behind=clamp(line,p.y-2.6,p.y+2.6)+1.12;
-  const beside=p.y+.26+off*course.pitch(p.s)-dip-Math.min(.8,lastAir*.25);
+  const beside=p.y+.26+off*course.pitch(p.s,p.x)-dip-Math.min(.8,lastAir*.25);
   let ey=Math.max(floor+.52,mix(behind,beside,side)+Math.sin(look.e)*distance);
   const lead=(1.45-1.22*side)*clamp(1-Math.abs(look.a),0,1);
   const tilt=(trail?.tilt??tilting(p))*(1-side)*(tall?1:.7);
   // Off a jump the aim stays on you, not on the slope ahead.
-  const slope=p.surface==='air'?0:course.pitch(p.s)*lead;
-  return {eye:[ex,ey,ez],at:[x+(course.open||p.behind?Math.sin(turn):course.bend(p.s))*lead,p.y+.92+mix(slope,course.pitch(p.s)*lead,side)+tilt-dip*.22,p.s+lead*(course.open||p.behind?Math.cos(turn):1)],
+  const slope=p.surface==='air'?0:course.pitch(p.s,p.x)*lead;
+  return {eye:[ex,ey,ez],at:[x+(course.open||p.behind?Math.sin(turn):course.bend(p.s))*lead,p.y+.92+mix(slope,course.pitch(p.s,p.x)*lead,side)+tilt-dip*.22,p.s+lead*(course.open||p.behind?Math.cos(turn):1)],
     k:12,fov:mix(tall?64:52,tall?76:60,Math.min(1,side*3))+speed*4};
 }
 /* In a halfpipe the friend with the camera rides down the floor behind you and looks up as you go by: nearer the middle than you are,
@@ -170,7 +171,7 @@ function stand(view,p,course,ground,x,lastAir,look,tall,steady=false,trail=null)
   if(view==='filmer'&&!p.foot)return filmer(p,course,ground,x,lastAir,look,tall,steady,trail);
   const [back0,up,ahead,aimY,k,lens]=SHOT[view]||SHOT.mid, fast=Math.min(1,p.v/24), bend=course.turned(p.s), behind=p.behind||0; // behind: a person's camera comes round after them, not after the trail
   const close=p.foot?.72:1, flat=(back0*close+(tall?.4:0)+fast*1.5*back0/6+Math.min(3,lastAir*.55)), back=flat*Math.cos(look.e);
-  const way=bend+behind+(p.foot?0:(p.turn-behind)*.4)+look.a, lead=ahead*(p.foot?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4);
+  const way=bend+behind+(p.foot?0:(p.turn-behind)*.4)+look.a, lead=ahead*(p.foot?.3:1)*clamp(1-Math.abs(look.a)/1.1,0,1), sl=course.pitch(p.s+4,p.x);
   let ez=p.s-Math.cos(way)*back, ex=x-Math.sin(way)*back;
   let ey=p.y-sl*back*Math.cos(look.a)*.75+up*close+lastAir*.12+Math.sin(look.e)*flat;
   /* Whoever films you skis in your track. They are still down on the ramp when you leave the lip, up in the air as you come down, and they swing
@@ -228,7 +229,8 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   dt=Math.max(0,dt);
   const air=p.surface==='air'&&!p.slip, bend=course.turned(p.s);
   mem.t+=dt;if(mem.hit)mem.hit.s+=dt;
-  if(mem.air&&!air)mem.hit={s:.001,k:clamp(p.impact,.15,1)};
+  const felt=reaches(p); // soft knees keep the picture steady, straight ones let it shake (tremor.js)
+  if(mem.air&&!air)mem.hit={s:.001,k:clamp(p.impact*felt.hit,.12,1)};
   {const n=Math.round(p.thuds||0);if(p.tumble>0&&n>(mem.thuds??n))mem.hit={s:.001,k:clamp(.25+.75*(p.thud||0),0,1)};mem.thuds=n;}
   // Each chop turn comes down with a small knock.
   {const n=p.chop>.4&&!p.rail?landings(p.chopT||0):0;if(n>(mem.chops||0)&&mem.chops&&!(mem.hit?.s<.35))mem.hit={s:.001,k:.16+.12*(1-(p.soft||0))};mem.chops=n;}
@@ -242,7 +244,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   // A landscape lens needs more downward pitch to catch the tails while riding switch.
   const tails=!r.board&&!air?.245*behind*T.MathUtils.smoothstep(cam.aspect,.62,1.4):0;
   mem.tails=ease(mem.tails??tails,tails,8,dt);
-  mem.wall=ease(mem.wall??0,p.wall||0,12,dt);const up=Math.abs(mem.wall)>.01, tilt=p.foot?0:Math.atan(course.pitch(p.s+3))*Math.cos(mem.wall), over=Math.abs(p.pitch);
+  mem.wall=ease(mem.wall??0,p.wall||0,12,dt);const up=Math.abs(mem.wall)>.01, tilt=p.foot?0:Math.atan(course.pitch(p.s+3,p.x))*Math.cos(mem.wall), over=Math.abs(p.pitch);
   mem.down=ease(mem.down,(air?-.34:p.foot?p.act?p.act===2?p.actT<.8?-.85:-.3:p.actT<.5?-.66:-.3:p.fly>0?-.34:-.14-.12*Math.abs(p.stepping||0):-.27-GLIMPSE*(p.chop||0))+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
   if(up)eye.multiply(q.setFromAxisAngle(Z,mem.wall*.82)); // on the wall of a halfpipe the hill is beside you
@@ -277,7 +279,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   if(much>0){
     cam.position.y+=p.ripple*.42*much;
     cam.rotateZ(clamp(p.runners[0].y-p.runners[1].y,-.02,.02)*.19*much);
-    shake(cam,{much,t:mem.t,buzz:air||p.foot?0:p.buzz,hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
+    shake(cam,{much,t:mem.t,buzz:air||p.foot?0:Math.min(1.6,p.buzz*felt.buzz),hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
   }
   if(p.tumble>0)cam.position.y=Math.max(cam.position.y,course.height(p.s,p.x)+.22); // a slam never knocks your eyes under the snow
   cam.updateMatrixWorld();

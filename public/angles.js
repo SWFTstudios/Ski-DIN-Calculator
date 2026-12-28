@@ -38,6 +38,7 @@ const ANGLES=(()=>{
     low:{group:'foot',name:'Low from the side',about:'Near the ground looking up, so everything looks bigger.',lens:50,stand:{u:.5,down:1,out:3.6,high:.5,every:3.5,at:.55},slack:.45},
     front:{group:'foot',name:'In front of you',about:'Walks backwards ahead of you, a little to one side.',lens:42,shake:.6,ride:[148,4.4,1.25]},
     steps:{group:'foot',name:'Behind on the steps',about:'Down at step height, close behind you.',lens:46,shake:.5,ride:[12,2.5,.6]},
+    face:{group:'foot',name:'Close on the face',about:'An arm’s length from the goggles, for the moments between runs.',lens:36,aim:.66,shake:.35,ride:[156,1.45,1.6]},
     head:{group:'foot',name:'Head on',about:'Low and far in front with a long lens, as you come at it.',fill:.46,stand:{u:1,down:15,out:.6,high:.7,every:5,at:1,far:true},slack:.2},
     above:{group:'foot',name:'From above',about:'Up on something, looking down and turning as you pass.',lens:40,shake:.7,stand:{u:.5,down:2.5,out:2.8,high:4.4,every:4,at:.55},slack:.3},
     street:{group:'foot',name:'Street follow',about:'Runs behind you. The picture bobs with every step.',lens:62,shake:1,bob:1,ride:[26,3.1,1.5],trick:[[0,0,34,3.1,1.4],[1,0,48,3.2,1.3]]},

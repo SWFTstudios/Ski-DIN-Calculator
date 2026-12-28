@@ -112,6 +112,6 @@ function plain(t,plan){
   }
 }
 export function moveOf(t,plan){
-  const k=t.motion.kind;
+  const k=t.motion.kind;if(t.motion.clip)return like(t,t.motion.clip);
   return k==='jump'?jump(t,plan):k==='rail'?abs(t.motion.in||0)>90?jumpOn(t):rail(t):k==='pipe'?pipe(t):plain(t,plan);
 }
