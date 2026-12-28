@@ -168,22 +168,24 @@ function selfieStick(H) {
 }
 /* The phones, open and ready to film. The origin is where the hand has them, +y is up and +z is the side with the main lens. `lens` is how far up that is,
    and `front` says it has a second one above the screen, so for a selfie the screen faces you. */
-function cellPhones() {
+function cellPhones(look = {}) {
   const group = new THREE.Group(), geos = [], mats = [], M = (color, glow) => { const m = new THREE.MeshLambertMaterial({ color, emissive: glow || '#000000' }); mats.push(m); return m; };
-  const dark = M('#15181c'), silver = M('#b9c0c8'), metal = M('#8d3f5c'), glass = M('#0c1118', '#1c3350'), keys = M('#d9e2ea', '#39424a'), blue = M('#33435a');
+  const dark = M('#15181c'), own = c => M(look.shell || c), silver = own('#b9c0c8'), metal = own('#8d3f5c'), navy = own('#27406e'), sage = own('#a9bfa4'), snow = own('#15181c'), skin = look.skin ? M(look.skin) : null, green = M('#8ea35c', '#3c4a20'), glass = M('#0c1118', '#1c3350'), keys = M('#d9e2ea', '#39424a'), blue = M('#33435a');
   const slab = (w, h, d, r, m, x, y, z, to, tip = 0) => {
     const a = w / 2 - r, b = h / 2 - r, s = new THREE.Shape(); s.absarc(a, b, r, 0, Math.PI / 2); s.absarc(-a, b, r, Math.PI / 2, Math.PI); s.absarc(-a, -b, r, Math.PI, Math.PI * 1.5); s.absarc(a, -b, r, Math.PI * 1.5, Math.PI * 2);
     const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 5 }); g.translate(0, 0, -d / 2); geos.push(g); const x_ = new THREE.Mesh(g, m); x_.position.set(x, y, z); x_.rotation.x = tip; to.add(x_); return x_;
   };
   const lens = (r, x, y, z, to) => { const g = new THREE.CylinderGeometry(r, r, .003, 14); g.rotateX(Math.PI / 2); geos.push(g); const m = new THREE.Mesh(g, glass); m.position.set(x, y, z); to.add(m); };
   const pad = (y, z, w, to) => { for (let r = 0; r < 4; r++) for (let c = -1; c < 2; c++) slab(w, .0085, .0015, .002, keys, c * (w + .0025), y - r * .0115, z, to); };
-  const flip = new THREE.Group(), lid = new THREE.Group(), slide = new THREE.Group(), smart = new THREE.Group();
+  const flip = new THREE.Group(), lid = new THREE.Group(), slide = new THREE.Group(), smart = new THREE.Group(), brick = new THREE.Group(), droid = new THREE.Group();
   slab(.049, .09, .013, .009, silver, 0, 0, 0, flip); pad(.016, -.0068, .0115, flip); slab(.02, .014, .0015, .006, dark, 0, .033, -.0068, flip);
   lid.position.set(0, .046, 0); lid.rotation.x = -.24; flip.add(lid); slab(.049, .086, .011, .009, silver, 0, .044, 0, lid); slab(.037, .05, .0015, .002, glass, 0, .046, -.0058, lid); slab(.026, .018, .0015, .003, blue, 0, .032, .0058, lid); lens(.0052, 0, .062, .0066, lid); slab(.007, .034, .007, .003, dark, .019, .1, 0, lid);
   slab(.051, .098, .007, .006, metal, 0, 0, .0036, slide); pad(-.012, -.0004, .0125, slide); slab(.051, .098, .007, .006, metal, 0, .05, -.0036, slide); slab(.046, .024, .001, .005, dark, 0, .082, .0002, slide); slab(.041, .056, .0015, .002, glass, 0, .064, -.0072, slide); lens(.0048, 0, .082, .001, slide);
-  slab(.072, .15, .008, .011, dark, 0, .036, 0, smart); slab(.067, .144, .001, .009, glass, 0, .036, -.0042, smart); slab(.03, .034, .0025, .008, blue, .017, .088, .005, smart); for (const [x, y] of [[.024, .096], [.024, .08], [.01, .088]]) lens(.0058, x, y, .0068, smart);
-  const all = { flip, slide, smart }, raise = { flip: .026, slide: .036, smart: .018 }; for (const k in all) { all[k].visible = false; all[k].position.y = raise[k]; /* held low down, so the glove doesn't hide it */ group.add(all[k]); } group.visible = false;
-  return { group, geos, mats, up: { flip: .133, slide: .118, smart: .118 }, front: k => k === 'smart',
+  slab(.072, .15, .008, .011, skin || snow, 0, .036, 0, smart); slab(.067, .144, .001, .009, glass, 0, .036, -.0042, smart); slab(.03, .034, .0025, .008, blue, .017, .088, .005, smart); for (const [x, y] of [[.024, .096], [.024, .08], [.01, .088]]) lens(.0058, x, y, .0068, smart);
+  slab(.05, .115, .019, .013, skin || navy, 0, .02, 0, brick); slab(.036, .03, .0015, .003, green, 0, .05, -.0098, brick); pad(.022, -.0098, .0105, brick); slab(.009, .018, .009, .003, dark, .016, .083, 0, brick); lens(.0045, 0, .06, .0098, brick);
+  slab(.075, .152, .008, .007, skin || sage, 0, .036, 0, droid); slab(.071, .147, .001, .005, glass, 0, .036, -.0042, droid); slab(.074, .02, .0025, .003, dark, 0, .09, .005, droid); for (const x of [.022, .006]) lens(.0062, x, .09, .0068, droid);
+  const all = { brick, flip, slide, droid, smart }, raise = { brick: .02, flip: .026, slide: .036, droid: .018, smart: .018 }; for (const k in all) { all[k].visible = false; all[k].position.y = raise[k]; /* held low down, so the glove doesn't hide it */ group.add(all[k]); } group.visible = false;
+  return { group, geos, mats, up: { brick: .105, flip: .133, slide: .118, droid: .118, smart: .118 }, front: k => k === 'smart' || k === 'droid',
     show(k) { group.visible = !!k; for (const n in all) all[n].visible = n === k; },
     ghost(on) { mats.forEach(m => { m.colorWrite = m.depthWrite = !on; }); } };
 }
@@ -405,7 +407,7 @@ export function makeRider(o) {
   const cuffs = [4, 5].map(i => { const c = new THREE.Group(), a = solid(join([[new THREE.CylinderGeometry(.062, .058, .16, 16), C.boots]], board ? 'leather' : 'shell'), c), b = solid(join([[new THREE.CylinderGeometry(.065, .065, .03, 16), '#14171a']]), c); a.position.set(0, .085, -.004); b.position.set(0, .135, -.004); a.scale.z = b.scale.z = 1.1; bones[i].add(c); c.scale.set(H / 1.82, 1, H / 1.82); c.position.y = -L.shin; return c; });
   const camera = o.selfie?.on ? selfieStick(H) : null; if (camera) { body.add(camera.group); geos.push(...camera.geos); camera.mats.forEach((m, i) => { mats['selfie' + i] = m; }); }
   // A phone. `handy` riders have empty hands but may be given one, in a replay.
-  const cell = o.selfie?.on || o.cell?.on || o.handy ? cellPhones() : null; if (cell) { body.add(cell.group); geos.push(...cell.geos); cell.mats.forEach((m, i) => { mats['cell' + i] = m; }); }
+  const cell = o.selfie?.on || o.cell?.on || o.handy ? cellPhones(o.cell || {}) : null; if (cell) { body.add(cell.group); geos.push(...cell.geos); cell.mats.forEach((m, i) => { mats['cell' + i] = m; }); }
   // `fold` closes a hand: first round the edge of a ski or board, then all the way on a pole. hands[0] is the left one.
   const hands = [0, 1].map(n => { const m = new THREE.Group(), x = solid(mitt(H, n ? -1 : 1, C), m, gloved), k = x.morphTargetInfluences; m.userData.fold = (hook, shut) => { if (k) { k[1] = shut; k[0] = hook * (1 - shut); } }; body.add(m); const wide = cuff(H, C); if (wide) { const x = solid(wide, bones[8 + n]); x.position.y = -L.fore; carried.push(x); m.userData.cuff = x; } return m; });
   const poles = !board && o.poles ? [1, -1].map(() => solid(pole(H * .66, C), body)) : [];
