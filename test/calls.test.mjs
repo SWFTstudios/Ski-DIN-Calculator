@@ -72,7 +72,7 @@ test('A challenge pays each mark once, then a little for beating yourself',()=>{
 });
 test('Saved messages survive being saved, half missing or broken',()=>{
   const c=calls();get(c,beat('hi'),()=>{});c.got[0].reply=1;assert.deepEqual(calls(JSON.parse(JSON.stringify(c))),c);assert.equal(unread(c),1);
-  for(const bad of [null,7,[],{got:[{id:'x'},null,{id:'hi',reply:99}],dares:{nose:{best:'x',tier:9}},model:'brick',pin:'x',job:{}}]){const d=calls(bad);assert.equal(d.model,'');assert.equal(d.pin,'');assert.ok(d.dares.nose.tier<=3);due(d,true);makeWatch(d)(ride());}
+  for(const bad of [null,7,[],{got:[{id:'x'},null,{id:'hi',reply:99}],dares:{nose:{best:'x',tier:9}},model:'nope',pin:'x',job:{}}]){const d=calls(bad);assert.equal(d.model,'');assert.equal(d.pin,'');assert.ok(d.dares.nose.tier<=3);due(d,true);makeWatch(d)(ride());}
 });
 test('The wallet never goes below nothing, and food tops up at full',()=>{
   const was=cash();earn(30.9,'x');assert.equal(cash(),was+30);assert.equal(spend(was+31),false);assert.equal(spend(-5),false);assert.equal(spend(NaN),false);assert.equal(cash(),was+30);

@@ -1,9 +1,10 @@
 /* Your phone: who texts and calls, when, and what they want. Also the side challenges and what they pay. No DOM and no graphics in here.
    Everything is one plain object kept with the player, and it goes on in Free Ride as well as in the story. callsui.js shows it. */
+import {PHONES,kit} from './phonekit.js';
 export const PEOPLE={pip:'Pip',moss:'Moss',juno:'Juno',tuck:'Tuck',sal:'Sal',dot:'Dot',rook:'Rook',hollis:'Hollis',home:'Home',starter:'Starter',you:'You'}, SHOP='Second Chair';
 // The crew have a group chat. You are added to it once each of them has your number.
 export const CREW=['pip','moss','juno','tuck'], CHAT='First Chair';
-export const PHONES={flip:{name:'Flip phone',price:20,note:'Snaps shut. Tiny, blocky video.'},slide:{name:'Slide phone',price:55,note:'Slim metal. Soft, warm video.'},smart:{name:'Smartphone',price:120,note:'Big screen. Sharp, steady video.'}};
+export {PHONES};
 export const GIFT=90, CREDIT=30, // the hat, and how much Sal lets you owe on a phone
   NEW_TRICK=5, OWN_BEST=5;
 
@@ -47,6 +48,11 @@ export const BEATS=[
   {id:'job',kind:'text',from:'sal',when:c=>n(c).lands>=30&&has(c,'seen'),act:c=>{c.job={grabs:[]};},lines:['Got a small job for you','Land 3 different grabs, any hill you like. There’s 50 bucks in it'],replies:[['On it','That’s what I like to hear']]},
   {id:'paid',kind:'text',from:'sal',when:c=>c.job?.grabs?.length>=3,act:c=>{c.job='paid';},pays:50,lines:['Saw all three. Clean','50 bucks, as promised. I’ll call you'],replies:[['Easy money','Don’t get cocky. Okay, get a little cocky']]},
   {id:'wall',kind:'text',in:'crew',when:c=>!!c.sponsor&&has(c,'added'),lines:[['moss','Anybody been past the shop today'],['tuck','There’s a new name on the wall'],['pip','THERE’S A NEW NAME ON THE WALL']],replies:[['It’s spelled right and everything',[['juno','Don’t get weird about it'],['pip','I’m getting weird about it']]],['We all got there together',[['moss','Okay that’s nice'],['tuck','Screenshotted']]]]},
+  // Somebody rings, just to talk. Your answer goes anywhere in the middle, so whatever you say fits what comes next.
+  {id:'dial',kind:'call',when:c=>has(c,'added')&&n(c).lands>=34,lines:[['pip','Hello? Oh! It rang. I didn’t think it would actually ring.'],['you',['What’s up, Pip?','Did you mean to call me?']],['pip','Nothing. I just wanted to hear if your phone works.'],['pip','Okay, it works. See you at the lift. Bye. Bye! How do I hang up?']]},
+  {id:'brag',kind:'call',when:c=>has(c,'dares')&&Object.keys(DARES).some(k=>DARES[k].marks.slice(0,c.dares[k].tier).some(m=>m[0]==='juno')),lines:[['juno','So you beat my mark.'],['juno','I’m not mad. I’m calling to say I’m not mad.'],['you',['You sound a little mad','Want it back?']],['juno','I’m going back up right now. Don’t answer if I call again.']]},
+  {id:'fan',kind:'call',when:c=>has(c,'tuck')&&n(c).lands>=48,lines:[['tuck','It’s Tuck. Are you sitting down?'],['you',['I’m on a chairlift, so yes','Just tell me']],['tuck','Somebody in the lodge saw my video and asked who that was.'],['tuck','I said, that’s my friend. So. Now you know that.']]},
+  {id:'lost',kind:'call',when:c=>has(c,'added')&&n(c).lands>=60,lines:[['moss','Hey. Random question. Which lift goes back to the parking lot?'],['you',['None of them, Moss','They all go up. That’s what lifts do']],['moss','That explains a lot.'],['moss','I’m going to walk toward the music. If I’m not back by dark, Pip gets my fries.']]},
   {id:'king',kind:'text',from:'tuck',when:c=>Object.keys(DARES).some(k=>c.dares[k].tier>=3),lines:['You took every mark on the board??','Okay. Now beat yourself'],replies:[['Watch me','I am. That’s the problem']]},
   {id:'jib',kind:'text',from:'moss',hours:[8,17],when:again,meet:{run:'jibline',place:'the Jib Line',steps:[['Slide 3 things',3,slide],['Land a butter',1,butter],['Ride to the bottom',1,down]]},lines:['Yo, meet up. Jib Line','Gotta slide 3 things, butter one, and get to the bottom before my fries are cold'],replies:[['On my way','I’m the one with the fries'],['Not now','More fries for me']],done:['That was a session','The fries were cold. Worth it']},
   {id:'walls',kind:'text',from:'juno',hours:[8,20],when:again,meet:{run:'superpipe',place:'the superpipe',steps:[['Get out of the pipe 3 times',3,x=>!!x.f?.pipe],['Land a grab',1,x=>!!x.f?.grab],['Ride to the bottom',1,down]]},lines:['Pipe. Now','Out of the top 3 times, one grab, then the bottom. I’m counting'],replies:[['Coming','Good. Walls are perfect'],['Later','They won’t be perfect later']],done:['I counted. You’re fine','More than fine. Don’t tell Pip I said that']},
@@ -78,7 +84,7 @@ export function calls(o){
     plan:plan?{id:o.plan.id,m:count(o.plan.m),did:plan.steps.map((s,i)=>Math.min(s[1],Math.floor(count(o.plan.did?.[i]))))}:null,
     n:Object.fromEntries(['runs','lands','slams','over'].map(k=>[k,count(o.n?.[k])])),
     dares:Object.fromEntries(Object.keys(DARES).map(k=>[k,{best:count(d[k]?.best),tier:Math.min(3,Math.floor(count(d[k]?.tier)))}])),
-    names:list(o.names).slice(0,300),cracked:!!o.cracked,owes:Math.min(CREDIT,count(o.owes)),model:PHONES[o.model]?o.model:'',sponsor:o.sponsor===SHOP?SHOP:'',job:o.job==='paid'?'paid':o.job?{grabs:list(o.job.grabs).slice(0,3)}:null,pin:DARES[o.pin]?o.pin:''};
+    names:list(o.names).slice(0,300),cracked:!!o.cracked,owes:Math.min(CREDIT,count(o.owes)),model:PHONES[o.model]?o.model:'',kit:kit(o.kit),sponsor:o.sponsor===SHOP?SHOP:'',job:o.job==='paid'?'paid':o.job?{grabs:list(o.job.grabs).slice(0,3)}:null,pin:DARES[o.pin]?o.pin:''};
 }
 const isNew=g=>!g.read||!!g.paid&&!g.told;
 export const unread=(c,room='')=>c.got.filter(g=>isNew(g)&&beat(g.id).kind!=='scene'&&(!room||roomOf(beat(g.id))===room)).length;
@@ -86,7 +92,7 @@ const WAIT=.5;
 const between=(h,[a,b])=>a<b?h>=a&&h<b:h>=a||h<b;
 // The next thing that is due and may happen here. Scenes only play at the bottom, and while you move there are only texts.
 export function due(c,bottom,t=null,moving=false){
-  const lately=c.got.at(-1)?.m, here=reach(c), can=b=>(b.kind==='text'?here:!moving&&(b.kind==='call'?here:bottom||b.any))&&(!b.clock||t)&&!(t&&b.hours&&!between(t.hour,b.hours))&&!(t&&lately&&b.kind==='text'&&!b.soon&&t.now-lately<WAIT*60)&&b.when(c,t);
+  const lately=c.got.at(-1)?.m, here=reach(c), can=b=>(b.kind==='text'?here:!moving&&(b.kind==='call'?here:bottom||b.any))&&(!b.clock||t)&&!(t&&b.hours&&!between(t.hour,b.hours))&&!(t&&lately&&b.kind!=='scene'&&!b.soon&&t.now-lately<WAIT*60)&&b.when(c,t);
   const once=BEATS.find(b=>!b.meet&&!has(c,b.id)&&can(b));if(once)return once;
   const age=b=>c.got.findLastIndex(g=>g.id===b.id);return BEATS.filter(b=>b.meet&&can(b)).sort((a,b)=>age(a)-age(b))[0]||null;
 }
