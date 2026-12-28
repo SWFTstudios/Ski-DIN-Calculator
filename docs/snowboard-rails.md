@@ -7,6 +7,7 @@ Read by eye from stills of street, contest and lesson clips (angles about ±15 d
 - **Locking in:** the legs reach down almost long (knees 140 to 165), then sink to about 110 in 0.35 to 0.5 s and come most of the way back.
 - **Slides:** arms wide and uneven. The shoulders turn less than the board.
 - **Presses:** hips over one boot, that knee 135 to 150, the other leg nearly straight, the free end up 5 to 25 degrees.
+- **The board bends:** in Elombe's photos and 21 stills of blunt slides and presses, the part under the loaded boot lies flat on the rail and the rest comes up in one even curve past the other boot, 30 to 40 degrees in a held slide and only 8 to 10 in a light press. `pose.arc` (steel.js) is that curve, `bowAt` and `bowed` (rider.js) shape the board and carry the free boot along, and `boardRest` keeps the loaded part on the steel. `p.give` makes a board softer or stiffer (`{nose, tail, mid}`, 1 is a normal park board). No clear photo of a nose or tailslide on a rail was found, so those follow the blunt slide.
 - **Spins off:** the arm and shoulders go 0.3 to 0.4 s before the board.
 - **The seesaw** (weight from boot to boot, 0.72 s a rock) was not in any of those clips. It is built from how Elombe described it, with the 0.65 to 0.8 s pumping seen on long slides as its tempo.
 
