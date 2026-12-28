@@ -77,7 +77,7 @@ export function freeSpin(p,dt,able=1){
    back in line. `settleYaw` is how far they still are from the way you are going. */
 export function comeRound(p,dt){
   const riding=p.surface==='snow'&&!p.foot&&!p.tumble;if(!riding){p.settleV=0;p.settleYaw*=Math.exp(-14*dt);return;}
-  p.settleV+=(-70*p.settleYaw-11*p.settleV)*dt;p.settleYaw+=p.settleV*dt;
+  const hold=p.stum&&p.stumHold?p.stumHold*p.stum:0;p.settleV+=(-70*(p.settleYaw-hold)-11*p.settleV)*dt;p.settleYaw+=p.settleV*dt;if(p.stum)return; // skidding brakes by itself (catch.js)
   const across=Math.abs(Math.sin(p.settleYaw));if(across>.12){p.v=Math.max(0,p.v-9*across*across*dt);p.brake=Math.max(p.brake,.7*across);}
   if(Math.abs(p.settleYaw)<.003&&Math.abs(p.settleV)<.05)p.settleYaw=p.settleV=0;
 }

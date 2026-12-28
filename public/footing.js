@@ -91,6 +91,6 @@ export function footed(p,pose,board,rail){
     else if(pose.lift){pose.lift[0]+=A;pose.lift[1]+=B;pose.footZ[0]+=.12*(A-B);pose.footZ[1]-=.12*(A-B);pose.hipX+=.1*(A-B);pose.wide+=.8*gap;}
     pose.crouch+=.9*Math.min(gap,FOLD);pose.arms+=.7*Math.min(gap,FOLD);pose.lean+=.35*high;
   }
-  if(t){const k=Math.min(1,Math.abs(t));pose.tilt+=.62*t*(board?(p.goofy?-1:1)*Math.sin(p.yaw-p.turn):Math.cos(p.yaw-p.turn)>=0?1:-1);pose.arms+=.75*k;pose.crouch+=.2*k;pose.hipX-=.09*t;
+  if(t){const k=Math.min(1,Math.abs(t));const way=Math.cos(p.yaw-p.turn)>=0?1:-1;if(board)pose.tilt+=.62*t*(p.goofy?-1:1)*Math.sin(p.yaw-p.turn);else{pose.tilt-=.5*t*way;pose.hipX+=.06*t*way;}pose.arms+=.75*k;pose.crouch+=.2*k;
     if(!board&&pose.lift)pose.lift[t>0?1:0]+=.2*Math.max(0,k-.35);} // far over, the light ski leaves the snow
 }

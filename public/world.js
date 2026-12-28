@@ -496,7 +496,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const x=r.root.position.x,way=p.turn+course.turned(p.s), vz=p.v*Math.cos(way)*.55,vx=p.v*Math.sin(way)*.55*Math.cos(p.wall||0); // which way you are going in the world, bends included
     bite(p,r,way);
     if(p.surface==='snow'&&p.v>1.4){
-      const deep=p.soft, thick=Math.max(0,Math.min(1,(deep-DEEP)/.35)), fall=Math.min(0,p.vy)*.6, fast=Math.min(1,p.v/12), across=Math.abs(p.slash), edge=Math.abs(p.edge), rest=p.brake*(1-across);
+      const deep=p.soft, thick=Math.max(0,Math.min(1,(deep-DEEP)/.35)), fall=Math.min(0,p.vy)*.6, fast=Math.min(1,p.v/12), across=Math.max(Math.abs(p.slash),p.stumKind===4?.8*p.stum:0), edge=Math.abs(p.edge), rest=p.brake*(1-across);
       // Deep snow: a wall of it off the outside of each turn, a wash past the shins between them, and a burst when you drop into it.
       if(thick){const {way,side,half}=wake(p,r), drop=Math.max(0,Math.min(1,(p.sinkV||0)/1.1-.25));
         clouds.ride({x,y:mountain.ground(p.s,p.x),z:p.s,vx:Math.sin(way)*p.v,vz:Math.cos(way)*p.v,v:p.v,vy:p.v*(course.height(p.s+Math.cos(p.turn),p.x+Math.sin(p.turn))-course.height(p.s,p.x)),deep:thick,edge:Math.min(1,edge+across*.7),side,half,burst:was==='air'?1+(p.plunge||0):drop,wall:p.plunge>.12&&p.touchAge<.55?p.plunge*(1-p.touchAge/.55):0});}
