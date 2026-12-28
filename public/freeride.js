@@ -26,6 +26,7 @@ import { realMotion } from './real.js';
 import { HOPUP } from './edges.js';
 import { FRESH, WIDE, legs, prepare, winding, twistOf, edgeOf, taller, windUp } from './takeoff.js';
 import { RECOIL, unbend, recoilPose } from './recoil.js';
+import { TREMOR, tremble, tremorPose } from './tremor.js';
 import { SIDEFLIP, startFlip, sideFlip, turnedAcross, squareYaw, flipName } from './sideflip.js';
 import { hard, grade, timing, levelNumber, AIM } from './help.js';
 import { HUCK, SOFT, LOW, crestAt, lipOf, leave as leaveCrest, reaching, kindly, FORGIVE, floatOver, dragging, tipTo, tally, heave, goOver, balled, overName } from './huck.js';
@@ -88,7 +89,7 @@ export function spawn(course,s=0,x=0){
   return {level:'advanced',board:false,goofy:false,kg:84,tall:1,flick:false,gripTimer:0,approach:null,flex:.26,reach:0,airTime:0,sway:0,arm:.35,
     s,x,y:course?course.height(s,x):0,v:0,vy:0,turn:0,rate:0,grade:0,load:1,lie:0,going:false,heading:0,yaw:0,pitch:0,spin:0,flip:0,
     surface:'snow',rail:null,slideTime:0,centerTime:0,slid:0,review:null,reviewTime:0,settleYaw:0,settlePitch:0,layout:0,pressure:0,padPressure:0,pressV:0,sitBack:0,pressTime:0,loaded:0,
-    pivotTurn:0,pivotRate:0,railFlight:null,float:false,drop:0,dropV:0,pedal:0,pedalV:0,shoulders:0,...FRESH,...HUCK,...SIDEFLIP,...HOPON,...SAVE,...GROUND,...SPIN,...CAUGHT,...SWEEP,kick:0,steeled:0,stand:0,footL:.5,footR:.5,ball:0,setting:false,swap:null,...STEEL,...RECOIL,...JAM,buzz:0,ripple:0,shock:0,
+    pivotTurn:0,pivotRate:0,railFlight:null,float:false,drop:0,dropV:0,pedal:0,pedalV:0,shoulders:0,...FRESH,...HUCK,...SIDEFLIP,...HOPON,...SAVE,...GROUND,...SPIN,...CAUGHT,...SWEEP,kick:0,steeled:0,stand:0,footL:.5,footR:.5,ball:0,setting:false,swap:null,...STEEL,...RECOIL,...TREMOR,...JAM,buzz:0,ripple:0,shock:0,
     soft:0,sink:0,sinkV:0,stopping:'',slash:0,plow:0,slashSide:1,check:0,pullTime:0,pullMost:0,
     touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
     skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,laid:0,railSupport:0,twin:null,
@@ -1350,7 +1351,7 @@ export function bindings(p){
     if(!p.haul&&away(p)){announce(p,'Walk back to your '+kit);return;}
     if(p.haul)setDown(p,true);else if(p.kit.up||p.kit.over)Object.assign(p.kit,{up:0,over:0,turn:clamp(wrap(p.turn,2*pi),-1.35,1.35)}); // laid flat, bindings up, before you step in
   }
-  p.seated=p.crawling=false;bend(p,'bindings',p.board?p.foot?2.1:1.4:p.foot?1.4:.8);
+  p.seated=p.crawling=false;bend(p,'bindings',p.board&&!p.clicks?p.foot?2.1:1.4:p.foot?1.4:.8);
 }
 /* On foot you can take the skis or board with you: `haul` is true while you carry them, `kit` is where they lie or will lie.
    They change hands halfway through bending down. */
@@ -1526,7 +1527,7 @@ export function catchEdge(p,course){
   announce(p,'Caught an edge');if(!fall(p,Math.max(12,v),4,1,course,came))return false;p.v*=.5;down_(p,course);return true;
 }
 // Deep snow has to be pushed out of the way, which costs more the faster you go. Wide skis and boards ride higher in it.
-const PLOUGH=.011, float=p=>p.board?.78:clamp(1-(p.skiWidth-.088)*7,.75,1.2), sinks=p=>p.gear?(p.board?.78:.95)/p.gear.float:float(p);
+const PLOUGH=.011, float=p=>p.board?.78:clamp(1-(p.skiWidth-.088)*7,.75,1.2), sinks=p=>p.gear?.float?(p.board?.78:.95)/p.gear.float:float(p);
 /* How hard the snow stops you, m/s². Edges set across firm snow bite hardest. In deep snow a wedge hardly works, while sideways skis
    push up a pile that stops you faster the faster you hit it. */
 function stopping(p){
@@ -1866,7 +1867,7 @@ export function advance(p,course,seconds,board=false,poles=false){
     {const c=coming(p,course);getOn(p,c&&-c.x,c&&c.to,dt);}
     steelBody(p,dt);
     if(p.own){feel(p,course,dt);if(rescued(p)){p.points+=120;announce(p,'Saved it  +120');}if(overGone(p)){const side=Math.sign(p.teeter);p.teeter=p.teeterV=0;if(canStagger(p,p.v))keepUp(p,byWhat(p),side,.55);else{p.stats.falls++;p.chain=[];p.bank=0;p.impact=1;announce(p,'Lost it');p.tipV=side*1.2;topple(p,course,side);}}}
-    suspension(p,course,dt);sweeping(p,course,dt);
+    suspension(p,course,dt);sweeping(p,course,dt);tremble(p,dt);
     moveBody(p,dt);
     if(p.foot||p.tumble||p.pipe)Object.assign(p,GIVE);else{const m=motionOf(p,course);recoil(p,dt,m.vel,p.yaw+course.turned(p.s),p.surface==='air'?p.spin:p.rate+p.pivotRate);}
     collect(p,course,dt);saving(p,dt);catching(p,dt);calmDown(p,dt);
@@ -1874,7 +1875,7 @@ export function advance(p,course,seconds,board=false,poles=false){
     // Legs: long just after the pop, folded in the middle of the air, reaching for the snow, then soaking up the hit.
     const bend=air?(p.popped&&p.airTime<.14?.04:.16+.34*clamp((p.airTime-.1)*4,0,1)*clamp(p.left*4,0,1)+(freeing(p)&&p.airTime>.1?.62*Math.max(0,p.curl-.35)+(Math.abs(p.flip)>3?.12:0):Math.abs(p.flip)>3?.3:0))*(1-(p.tucked?0:Math.max(.75*p.laid,.95*p.layout))):
       .3+.36*tuck+.34*p.crouch*(1-.35*tuck)+.22*clamp(p.load-1,-.6,1.6)+.08*p.shock+.21*Math.abs(p.press)+.14*p.impact+p.absorb+.14*Math.abs(p.edge)+(p.rail?.16:0)+.12*p.brake+.2*Math.abs(p.slash)+.35*p.down;
-    p.flex=follow(p.flex,clamp(p.fix?(p.fix.what==='bindings'&&!p.board&&p.foot?.36:.98):p.foot?.1:p.windup?.06:bend-.095*p.prepare,.05,.98),p.fix||p.foot?7:p.kick>0?legs(p.kick):air||p.windup?17:13,dt);
+    p.flex=follow(p.flex,clamp(p.fix?(p.fix.what==='bindings'&&(!p.board||p.clicks)&&p.foot?.36:.98):p.foot?.1:p.windup?.06:bend-.095*p.prepare,.05,.98),p.fix||p.foot?7:p.kick>0?legs(p.kick):air||p.windup?17:13,dt);
     p.arm=follow(p.arm,air||p.rail?.77:.35-.22*tuck,8,dt);
     if(!air)for(const id in p.holds)if((p.holds[id]=follow(p.holds[id],0,22,dt))<.004)delete p.holds[id];
     // Legs fold up under the hips in the air and reach down again to land.
@@ -1964,8 +1965,8 @@ const bendOf=p=>p.foot&&p.fix.time<1&&p.fix.what!=='bindings'?.16:1; // how far 
 const FLOW={crouch:5,lean:4,tilt:4,twist:8}; // most a second, on and around steel
 function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, unless they flew off
   course?.at?.(p);
-  const kitting=p.fix?.what==='bindings', step_=kitting&&!p.board;
-  const over=p.fix&&!(kitting&&p.board)?Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi)*(step_&&p.foot?.25:bendOf(p)):0; // bent down over the boots
+  const kitting=p.fix?.what==='bindings', step_=kitting&&(!p.board||p.clicks); // step-in bindings: a snowboarder stands up for it too
+  const over=p.fix&&!(kitting&&!step_)?Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi)*(step_&&p.foot?.25:bendOf(p)):0; // bent down over the boots
   if(p.foot){
     const go=ease_(p.v/.6), G=gait(p), legs=[0,pi].map(o=>legAt(p.stride+o,G.share,p.wade)), step=(legs[0].z-legs[1].z)/2*go, up=Math.cos(p.stride)*go, b=.018*Math.sin(p.sway), run=p.run?1-p.wade:0, wade=p.wade, march=wade*go, [air_,dip]=hopping(p);
     // Hard boots don't bend, so you roll from heel to toe, rock over the standing foot and let the arms swing against the legs.
@@ -1985,7 +1986,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     }
     guarded(p,foot,1-(put?.w||0));
     r.pose(foot);
-    r.spin.rotation.set(0,p.yaw+(p.board&&kitting?front(p,true)*put.w:0),0);
+    r.spin.rotation.set(0,p.yaw+(p.board&&kitting?front(p,true)*(step_?ease_(p.fix.t/p.fix.time*4):put.w):0),0);
     r.root.rotation.set(0,course?course.turned(p.s):0,0);
     if(put?.lay)laid(r,p.yaw,0,p.turn,put);
     r.root.position.set((course?course.centre(p.s):0)+p.x,p.y-.05*(1-(put?.w||0))-deep+(put?put.sink*put.w*r.H:0),p.s);
@@ -2266,7 +2267,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   realMotion(p,pose,board,free*(1-sit)*(1-over),m.real??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   windUp(p,pose,board,stance_,toe,free*(1-sit)*(1-over));
   if(board)hopPose(p,pose,side,free*(1-sit)*(1-over));
-  recoilPose(p,pose,free);
+  recoilPose(p,pose,free);tremorPose(p,pose,free);
   // Touching the steel or leaving it, a snowboarder's legs and back flow on from how they were: nothing moves faster than muscles do.
   if(board){
     const dt=Math.max(0,gone/(2.8+p.v*.15)), was=m.flow, near=rail||p.decked>.002||p.railFlight||p.onReady+p.onPush+p.onAir>.01?1:0;

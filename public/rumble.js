@@ -28,6 +28,8 @@ const RUMBLE=(()=>{
             strong+=clamp(((p.load??1)-1.15)*.32,0,.5)*go+.1*Math.abs(p.edge||0)*go+.12*clamp(p.brake||0)*clamp(v/6);
           }else weak+=(p.rail?.box?.12:.26)*(.4+.6*go);
         }
+        // The ski or board still ringing after a landing or a lip, and an edge that bites and lets go (tremor.js).
+        if(!foot){weak+=.45*clamp((p.ringK||0)*Math.exp(-6*(p.ringT||0)))*(p.ringUp?.35:1);strong+=.22*clamp(p.judder||0);}
         if(air)weak+=.3*clamp(p.skim||0)+.25*clamp(p.hands||0); // an end or a hand brushing the snow
         /* Holding a pop: it tightens as it charges, clicks when it is full, and taps just ahead of the best moment to let go,
            because a thumb needs about .15 s to answer. */
