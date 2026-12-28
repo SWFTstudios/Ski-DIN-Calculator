@@ -1,24 +1,26 @@
 /* Free tricks: a body in the air can't push on anything. All the turn it will ever have is given to it as it leaves the snow: by how it was wound up, how
-   clean the pop was, how fast it was already turning and what the stick asks for while the feet still have the lip under them. After that you only change
-   its shape. Pull in and the same turn goes faster, open up and it goes slower. So nothing stops by itself, a spin can come up short or go too far, and
+   clean the pop was, how fast it was already turning and what the stick asks for. A full push later on still winds you round with the arms and shoulders, as
+   long as there is room to finish it. After the throw you only change its shape. Pull in and the same turn goes faster, open up and it goes slower. So nothing stops by itself, a spin can come up short or go too far, and
    letting go early, checking it late or poking a grab all change where you end up.
-   What is left is the shifty: with the chest holding still the legs can be turned a little way under it, and they come back when you let go.
+   A half push up there is a shifty: with the chest holding still the legs can be turned a little way under it, and they come back when you let go.
      spinH flipH   the turn you left with, radians a second in an ordinary shape
      cinch curl    how far the arms, and the knees, are pulled in, 0 to 1
      shifty        radians the legs are turned against the chest                                                                                  */
 import { hard, grade } from './help.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), follow=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt)), pi=Math.PI, full=2*pi;
-export const SPIN={free:false,spinH:0,flipH:0,cinch:0,curl:0,shifty:0,crisp:.94,settleV:0,offLean:0};
+export const SPIN={free:false,sinceThrow:-1,spinH:0,flipH:0,cinch:0,curl:0,shifty:0,crisp:.94,settleV:0,offLean:0};
 export const rate=k=>.55+.85*k;                 // how fast a shape turns: about two and a half times as fast shut tight as wide open
 const REST=.42, LATEST=.42, SURE=.12;            // an ordinary shape, and until when the stick can still throw a turn, in seconds
 export const freeing=p=>p.free&&p.own&&!p.plain&&!p.taught&&!p.pipe&&!p.approach&&!p.fromRail&&!p.railFlight&&!p.over&&!p.thrown&&!p.slip;
-const throwable=p=>clamp((LATEST-p.airTime)/(LATEST-SURE));
+// The push counts from when you give it, not from the lip: the arms and shoulders can start a turn any time there is still room to finish one, a little weaker up there.
+const ROOM=.28, windowOf=t=>clamp((LATEST-t)/(LATEST-SURE)), throwable=p=>p.left<ROOM&&p.airTime>LATEST?0:windowOf(p.sinceThrow<0?p.airTime:p.sinceThrow);
+const weaker=p=>1-.3*clamp((p.airTime-.25)/.8);
 // Turns a second that bring you round `n` times in the air you have.
 const flipFor=(p,n,y=1)=>clamp(n*full/Math.max(.35,p.left-.1)/rate(REST)*(.86+.14*Math.abs(y)),4.4,12.5);
 export function leaveFree(p){ // the first moment in the air
   const wound=Math.abs(p.set)>.2?p.set:0;
   p.spinH=p.spin*.9;if(wound&&p.spinReady)p.spinH=2.6*wound*p.crisp+p.spinH*.8;
-  p.flipH=0;p.cinch=p.curl=.2;p.shifty=0;p.offLean=clamp(p.edge,-1,1)*.24; // leave off an edge and you hang a little off your axis
+  p.sinceThrow=-1;p.flipH=0;p.cinch=p.curl=.2;p.shifty=0;p.offLean=clamp(p.edge,-1,1)*.24; // leave off an edge and you hang a little off your axis
   if(p.flip)p.flipH=Math.sign(p.flip)*flipFor(p,1,p.gas)*p.crisp;
 }
 export function throwStyle(p,st,able){ // a trick picked with a stick move
@@ -33,15 +35,23 @@ function shapeFor(at,h,left,step,from=0){
   return clamp(best);
 }
 export function freeSpin(p,dt,able=1){
-  const aid=clamp(2-hard(p,'air')), helped=aid>0, st=p.style, out=Math.hypot(p.move,p.gas)>.3, can=throwable(p), end=p.left<.24;
+  const aid=clamp(2-hard(p,'air')), helped=aid>0, st=p.style, out=Math.hypot(p.move,p.gas)>.3, end=p.left<.24;
   const x=st&&!st.n?out?st.turn:0:p.spinReady?p.move:0, y=st&&!st.n?out?-.55:0:p.flipReady?p.gas*p.face:0;
   const size=Math.hypot(x,y), tilt=size>.3?Math.atan2(Math.abs(y),Math.abs(x)):0, dir=Math.sign(y), turn=Math.sign(x);
+  if(p.sinceThrow>=0)p.sinceThrow+=dt;
+  if(size>(p.airTime<.2?.25:.7)&&p.sinceThrow<0&&p.left>ROOM)p.sinceThrow=0;else if(size<.1&&Math.abs(p.spinH)<1.2&&Math.abs(p.flipH)<1)p.sinceThrow=-1; // nearly still again: you can throw another
+  const can=throwable(p), room=p.airTime<LATEST||p.left>.7; // room: enough of it left to go right over
   const flipping=Math.abs(p.flipH)>1, corked=!flipping&&size>.3&&tilt>.42&&tilt<=.87&&Math.abs(x)>.06;
   if(can&&!st?.n){
     // The feet still have something to push on. A push the other way takes turn off just as well.
-    const want=x*7.8*p.crisp*able;
+    let want=x*7.8*p.crisp*able*weaker(p);
+    // With help a full push is always enough for the next half turn, as fast as anyone can whip one round, so a small hop off flat snow still gives you a 180.
+    if(aid&&Math.abs(x)>.7&&size<1.1&&tilt<.42&&!p.held){
+      const w=turn*(p.yaw-p.shifty-p.turn), go=(Math.floor((w+.5)/pi)+1)*pi-w;
+      want=turn*Math.max(Math.abs(want),Math.min(1,aid)*Math.min(12,go/Math.max(.1,p.left-.09)/rate(.8)));
+    }
     if(Math.abs(x)>.06&&tilt<1.36&&(want*p.spinH<=0||Math.abs(want)>Math.abs(p.spinH)))p.spinH=follow(p.spinH,want,11*can,dt);
-    if(size>.3&&tilt>.87){
+    if(size>.3&&tilt>.87&&room){
       if(!flipping){p.shoulder=dir<0&&Math.abs(p.yaw-p.startYaw)>pi/2;p.axisGoal=(tilt>1.36?0:p.shoulder?1.05:.5)*(turn||0)*-dir;}
       const need=dir*flipFor(p,1,y)*p.crisp;if(need*p.flipH<=0||Math.abs(need)>Math.abs(p.flipH))p.flipH=follow(p.flipH,need,16*can,dt);
     }
@@ -61,7 +71,7 @@ export function freeSpin(p,dt,able=1){
   // The legs under the chest. A small turn left over dies in the hips, and the last of a spin can be finished, or held back, with the feet.
   const still=Math.abs(p.spinH)<1.4&&!flipping, late=p.left<.42&&!flipping;
   if(still&&!can)p.spinH=follow(p.spinH,0,2.2,dt);
-  let to=!can&&(still||late)&&Math.abs(x)>.1?x*(still?1.05:.6):0;
+  let to=!can&&(still||late)&&Math.abs(x)>.1?still?clamp(x*1.9,-1.05,1.05):x*.6:0;
   if(helped&&late&&!to){const off=Math.round((p.yaw-p.turn)/half)*half+p.turn-(p.yaw-p.shifty), soon=p.spinH*rate(p.cinch)*p.left;to=clamp(off-soon,-.75,.75);if(still)to=clamp(off,-.75,.75);to*=aid;}
   const was=p.shifty;p.shifty=follow(p.shifty,to,end&&!helped&&!to?2:8,dt);
   p.spin=p.spinH*rate(p.cinch)+(p.shifty-was)/dt;p.yaw+=p.spin*dt;
