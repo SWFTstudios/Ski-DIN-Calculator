@@ -23,14 +23,14 @@ const CELL = (() => {
   const hex = v => /^#[\da-f]{6}$/i.test(v);
   const clean = (o, board = false, goofy = false) => {
     const s = o && typeof o === 'object' ? o : {};
-    return { on: s.on === true, model: has(MODELS, s.model) ? s.model : 'flip', shot: has(SHOTS, s.shot) ? s.shot : 'selfie', hand: s.hand === 1 || s.hand === -1 ? s.hand : board && goofy ? -1 : 1, ...hex(s.shell) ? { shell: s.shell } : {}, ...hex(s.skin) ? { skin: s.skin } : {} };
+    return { on: s.on === true, model: has(MODELS, s.model) ? s.model : 'droid', shot: has(SHOTS, s.shot) ? s.shot : 'selfie', hand: s.hand === 1 || s.hand === -1 ? s.hand : board && goofy ? -1 : 1, ...hex(s.shell) ? { shell: s.shell } : {}, ...hex(s.skin) ? { skin: s.skin } : {} };
   };
   // Which way the hand is stretched out, in body space (left, up, chest).
   function way(shot, s, board, front = 1) {
     const h = SHOTS[shot] || SHOTS.selfie, [round, up] = !board ? h.ski : s === front ? h.lead : h.rear, a = round * R, e = up * R;
     return [s * Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
   }
-  // What a clip keeps: {model, shot, hand, ultra}. It starts as the phone you carried, or a flip phone.
+  // What a clip keeps: {model, shot, hand, ultra}. It starts as the phone you carried, or the one everybody starts with.
   function tidy(o, worn, board, goofy) { const { model, shot, hand } = clean(o || worn, board, goofy); return { model, shot, hand, ultra: !!(o?.ultra && MODELS[model].ultra) }; }
   const view = c => c.ultra && MODELS[c.model].ultra || MODELS[c.model].fov[+(c.shot === 'pov')];
   // Put a phone in the hand at one moment of a recording. A grab that needs that hand is done with the other one, as when you ride with it.
