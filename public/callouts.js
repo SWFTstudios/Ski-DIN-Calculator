@@ -89,7 +89,7 @@ const CALLOUTS=(()=>{
     // Then the noises, where nobody is talking.
     const quiet=(at,s,n)=>at>=0&&at+n<=total&&!out.some(o=>o.say&&at<o.end+.12&&at+n>o.at-.15);
     for(const {c,i,T} of list){
-      const how=c.how||'', put=(at,s)=>{const n=length(s,how);if(quiet(at,s,n))out.push({how,at,end:at+n,say:s,text:'',from:0,to:0,i});};
+      const how=c.after??c.how??'', put=(at,s)=>{const n=length(s,how);if(quiet(at,s,n))out.push({how,at,end:at+n,say:s,text:'',from:0,to:0,i});};
       if(!c.plain&&dice(seed,i+.5)<.55)put(T+.02,EFFORT[Math.floor(dice(seed,i+.6)*EFFORT.length)]);
       const L=when(c.land);if(L==null||L<T)continue;
       if(c.fell)put(L+.1,BAD[Math.floor(dice(seed,i+.7)*BAD.length)]);else if(!c.plain&&dice(seed,i+.8)<.45)put(L+.35,GOOD[Math.floor(dice(seed,i+.9)*GOOD.length)]);

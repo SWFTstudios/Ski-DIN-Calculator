@@ -277,10 +277,10 @@ function makeStudio(app){
   async function callOut(){
     const mine=++callNo;lines=null;spoken=[];voice.hush();if(!edit||calling()==='off')return;
     const make=length=>CALLOUTS.plan(calls,{when:src=>EDIT.when(edit,src),total:total(),seed:String((take.parts?take.id:take.at)||''),length});
-    calls.forEach((c,i)=>{c.how=CALLOUTS.tone(c,i,whose(),edit.tone,String(take.at||''));});
+    calls.forEach((c,i)=>{c.how=CALLOUTS.tone(c,i,whose(),edit.tone,String(take.at||''));c.after=c.how==='whisper'&&edit.tone!=='whisper'?'':c.how;}); // a whispered call still gets a cheer out loud
     spoken=make();if(calling()!=='voice'||!calls.length)return;
     // Every way a line could be said, so the plan can choose by how long each really takes.
-    try{const got=await voice.ready(whose(),CALLOUTS.every(calls),calls.map(c=>c.how));if(mine!==callNo||!edit)return;spoken=make(got.length);lines=got;}
+    try{const got=await voice.ready(whose(),CALLOUTS.every(calls),calls.flatMap(c=>[c.how,c.after]));if(mine!==callNo||!edit)return;spoken=make(got.length);lines=got;}
     catch(e){console.warn(e);if(mine===callNo&&playing)say('The voice needs signal the first time. The words still show.');}
   }
   const flush=()=>{clearTimeout(saveAt);const x=unsaved;unsaved=null;if(x)TAKES.put(x).catch(()=>say('This browser couldn’t save your edit. Save the video before you leave.'));};
