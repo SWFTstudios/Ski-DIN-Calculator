@@ -34,6 +34,7 @@ export const SHAPES = {
     tapered: { name: 'Tapered', note: 'Big nose, small tail that sinks. For powder and carving.', at: [.68, .66], from: [.8, .62], round: [2, 1.8], shift: .07, kick: [.04, .1], taper: 18, setback: 3 },
     fish: { name: 'Swallowtail', note: 'Short, fat and split at the back. Floats like a surfboard.', at: [.6, .62], from: [.9, .58], round: [3, 1.8], shift: .08, kick: [.02, .11], notch: .13, taper: 20, setback: 4 },
     asym: { name: 'Asymmetric twin', note: 'A deeper curve on your heel edge, because heels turn harder than toes.', asym: .004 },
+    race: { name: 'Race and carve', note: 'Narrow and nearly square at the back, so the whole edge bites. Stiff boots, both feet forward.', at: [.93, .84], from: [.95, .85], round: [4, 2], kick: [.018, .06], setback: 1 },
     blunt: { name: 'Blunt twin', note: 'Square ends, so a short board still has a long edge.', from: [.84, .84], round: [3.2, 3.2], kick: [.06, .06] } },
   ski: {
     twin: { name: 'Twin tip', note: 'Both ends turn up. Ride and land backwards.' },
@@ -41,15 +42,27 @@ export const SHAPES = {
     flattail: { name: 'Flat tail', note: 'A straight tail that holds on to the end of a turn.', at: [.95, .84], from: [.965, .86], round: [4, 2], kick: [.012, .115] },
     taperedtips: { name: 'Tapered tips', note: 'Widest points moved in, so soft snow can’t hook the ends.', at: [.68, .66], from: [.8, .78], round: [1.8, 1.8], narrow: [.14, .16] },
     swallow: { name: 'Swallowtail', note: 'A split tail that sinks, so the tips float.', at: [.7, .7], from: [.94, .8], round: [3, 1.8], narrow: [.06, .12], kick: [.03, .13], notch: .1, taper: 10 },
-    pintail: { name: 'Pintail', note: 'Wide nose, thin tail that sinks. For powder.', at: [.62, .7], from: [.86, .8], round: [1.9, 1.8], narrow: [.24, .1], kick: [.05, .125], taper: 14 } } };
+    pintail: { name: 'Pintail', note: 'Wide nose, thin tail that sinks. For powder.', at: [.62, .7], from: [.86, .8], round: [1.9, 1.8], narrow: [.24, .1], kick: [.05, .125], taper: 14 },
+    mono: { name: 'Mono board', note: 'One wide board with both boots side by side, facing forward.', at: [.88, .82], from: [.93, .82], round: [3.4, 1.9], kick: [.03, .12], rare: true } } };
+/* The mono board, the rare one. Its sizes are fixed (they are those of a real one), its flex is yours to set. */
+export const MONO = { profile: 'flatrocker', shape: 'mono', len: 182, nose: 235, waist: 188, tail: 195, radius: 24, stiff: 6, mount: -6 }, MONO_ID = 'mono', APART = .078; // m from the middle of the board to each boot
+/* Somewhere to start: what people ride for each kind of day. Widths, lengths and sidecuts are those of real ones (docs/setups.md). `by` is how much longer than usual. */
+export const STYLES = {
+  ski: { park: { name: 'Park', profile: 'rockercamber', shape: 'twin', nose: 116, waist: 88, tail: 110, stiff: 4, mount: -1, by: 0 }, carve: { name: 'Carving', profile: 'camber', shape: 'flattail', nose: 124, waist: 72, tail: 106, radius: 14, stiff: 7, mount: -10, by: -2 },
+    slalom: { name: 'Slalom', profile: 'camber', shape: 'flattail', nose: 118, waist: 66, tail: 104, radius: 13, stiff: 9, mount: -11, len: 165 }, giant: { name: 'Giant slalom', profile: 'camber', shape: 'flattail', nose: 100, waist: 65, tail: 84, radius: 30, stiff: 10, mount: -12, len: 193 },
+    touring: { name: 'Backcountry', profile: 'rockercamber', shape: 'semitwin', nose: 132, waist: 104, tail: 122, radius: 20, stiff: 6, mount: -8, by: 4 }, powder: { name: 'Deep powder', profile: 'rocker', shape: 'taperedtips', nose: 146, waist: 122, tail: 134, radius: 24, stiff: 5, mount: -6, by: 8 } },
+  board: { park: { name: 'Park', profile: 'hybridcamber', shape: 'twin', nose: 293, waist: 250, tail: 293, stiff: 4, front: 15, back: -15, by: -2 }, carve: { name: 'Carving', profile: 'camber', shape: 'directional', nose: 300, waist: 256, tail: 296, radius: 9, stiff: 7, front: 27, back: 9, by: 4 },
+    slalom: { name: 'Slalom', profile: 'camber', shape: 'race', nose: 235, waist: 195, tail: 230, radius: 10, stiff: 9, front: 60, back: 57, len: 163 }, giant: { name: 'Giant slalom', profile: 'camber', shape: 'race', nose: 232, waist: 190, tail: 224, radius: 14, stiff: 10, front: 62, back: 59, len: 180 },
+    touring: { name: 'Backcountry', profile: 'hybridcamber', shape: 'directional', nose: 305, waist: 258, tail: 295, stiff: 6, front: 18, back: -6, by: 5 }, surf: { name: 'Long surf board', profile: 'hybridcamber', shape: 'tapered', nose: 325, waist: 266, tail: 295, radius: 10, stiff: 6, front: 21, back: 3, setback: 5, by: 26 } } };
+export function styled(kind, id, usual) { const { name, by, ...o } = STYLES[kind][id]; return { len: Math.round(usual + (by || 0)), ...o }; }
 export const DEFAULT = { board: { profile: 'camber', shape: 'twin', nose: 295, waist: 252, tail: 295, stiff: 5, front: 10, back: -10 }, ski: { profile: 'rockercamber', shape: 'twin', nose: 116, waist: 88, tail: 110, stiff: 5, mount: -2 } };
 // What someone may type, [least, most], in the units the makers print.
-export const LIMITS = { board: { len: [90, 200], nose: [180, 360], waist: [170, 300], tail: [170, 350], radius: [3, 14], stiff: [1, 10], stance: [35, 68], setback: [-2, 10], front: [-9, 36], back: [-27, 21] },
+export const LIMITS = { board: { len: [90, 200], nose: [180, 360], waist: [170, 300], tail: [170, 350], radius: [3, 14], stiff: [1, 10], stance: [35, 68], setback: [-2, 10], front: [-9, 70], back: [-27, 66] },
   ski: { len: [70, 220], nose: [60, 200], waist: [50, 150], tail: [55, 190], radius: [6, 50], stiff: [1, 10], mount: [-20, 8] } };
 
 // Only what makes sense, or nothing at all. `profile` is what turns a set of sizes into a setup the ride listens to.
 export function clean(o, board) {
-  if (!o || typeof o !== 'object') return null; const k = board ? 'board' : 'ski', out = {};
+  if (!o || typeof o !== 'object') return null; const k = board ? 'board' : 'ski', out = {}; if (!board && o.shape === 'mono') return { ...MONO, stiff: num(o.stiff) ? clamp(o.stiff, ...LIMITS.ski.stiff) : MONO.stiff };
   if (Object.hasOwn(PROFILES[k], o.profile)) out.profile = o.profile; if (Object.hasOwn(SHAPES[k], o.shape)) out.shape = o.shape;
   for (const [n, [a, b]] of Object.entries(LIMITS[k])) if (num(o[n])) out[n] = clamp(o[n], a, b);
   return Object.keys(out).length ? out : null;
@@ -82,20 +95,43 @@ export function build(o, board, len) {
   // How much of the length really holds the snow. The makers call it the effective edge.
   const [back, front] = [0, 1].map(e => Math.min(board ? .78 : .84, from[e] + (board ? .04 : 0), early[e] < 1 ? mix(early[e], turn, .75) : 1)), edge = half * (back + front);
   const deep = Math.max(.002, (nose + tail) / 4 - waist / 2), sweep = edge * edge / (8 * deep), radius = num(o?.radius) ? o.radius : clamp(sweep, ...LIMITS[kind].radius);
-  const ahead = board ? (num(o?.setback) ? o.setback : plain ? 0 : shape.setback || 0) / 100 : clamp(-(num(o?.mount) ? o.mount : d.mount), -8, 14) / 100; // the feet sit this far behind the middle
+  const ahead = board ? (num(o?.setback) ? o.setback : plain ? 0 : shape.setback || 0) / 100 : clamp(-(num(o?.mount) ? o.mount : d.mount), -LIMITS.ski.mount[1], -LIMITS.ski.mount[0]) / 100; // the feet sit this far behind the middle
   const soft = clamp(1 + (5 - s.stiff) * .09, .55, 1.45);
-  return { board, plain, kind, L, half, wide, lift, slack, notch, nose, waist, tail, radius, edge, ahead, stiff: s.stiff, profile: s.profile, shape: s.shape, stance: num(o?.stance) ? o.stance / 200 : 0, turned: board ? [s.front, s.back].map(a => a * Math.PI / 180) : null,
+  return { board, plain, mono: s.shape === 'mono', kind, L, half, wide, lift, slack, notch, nose, waist, tail, radius, edge, ahead, stiff: s.stiff, profile: s.profile, shape: s.shape, stance: num(o?.stance) ? o.stance / 200 : 0, turned: board ? [s.front, s.back].map(a => a * Math.PI / 180) : null,
     give: plain ? { nose: 1, tail: 1, mid: 1 } : { nose: soft * (p.ride.butters || 1), tail: soft * (p.ride.butters || 1), mid: soft }, rests: { nose: front, tail: back }, heel: board && shape.asym ? shape.asym : 0 };
 }
-/* How it rides, where 1 is the ride as it always was. The keys are the skills freeride.js already has, plus hold (edge grip), quick (how fast it comes round) and float.
+/* How it rides, where 1 is the ride as it always was, and the standard sizes come out as 1. The first eight are what the setup page shows.
+   Off the snow and on it these are the skills freeride.js has: pop, hold (edge grip), butters (how fast you turn on a press), spin, landing, rails (balance), quick (edge to edge
+   and round), float. The rest say how the ride itself changes:
+   nose, tail: how easily each end bends under you. Below about .5 you can hardly press it. back: how much a landing backwards forgives.
+   pair: how easily both skis fit on a thin rail. fat: how much wider than usual they are. deep: how well it comes round in deep snow. sink: how it is slowed there.
+   carve: 0 to 1, how much of a carver it is. trim: -1 to 1, tips that dive to tips that stay up by themselves, 0 is the standard.
    `body` is how tall the rider is in metres: a 170 is a long ski for one person and a short one for another. */
 export function feel(b, body = 1.75) {
   if (b.plain) return null;
-  const r = PROFILES[b.kind][b.profile].ride, S = SHAPES[b.kind][b.shape], usual = body * (b.board ? .88 : .95), long = b.L / usual, stiff = b.stiff - 5, R = (b.board ? 8 : 18) / b.radius, tip = b.edge / b.L / (b.board ? .77 : .82), wide = b.waist / (b.board ? .252 : .095);
-  const both = Math.max(0, (b.nose - b.tail) * 1000 - (b.board ? 2 : 9)) / (b.board ? 20 : 25), fair = (v, a = .82, z = 1.2) => +clamp(v, a, z).toFixed(3);
-  return { pop: fair((r.pop || 1) * (1 + .018 * stiff) * long ** .15), hold: fair((r.hold || 1) * (1 + .014 * stiff) * (long * tip) ** .35), butters: fair((r.butters || 1) * (1 - .028 * stiff) * long ** -.4), spin: fair(long ** -.55, .88, 1.12),
-    landing: fair((r.landing || 1) * (1 + .008 * stiff) * long ** .3, .88, 1.12), rails: fair((r.rails || 1) * (1 - .012 * stiff), .88, 1.12), quick: fair((r.quick || 1) * R ** .22 * long ** -.4 * wide ** -.3), float: fair((r.float || 1) * long ** .8 * wide ** 1.1 * (1 + .1 * both) * (S.notch ? 1.06 : 1), .6, 1.7) };
+  const B = b.board, r = PROFILES[b.kind][b.profile].ride, S = SHAPES[b.kind][b.shape], std = DEFAULT[b.kind], usual = body * (B ? .88 : .95), long = b.L / usual, stiff = b.stiff - 5, tip = b.edge / b.L / (B ? .77 : .82);
+  const R = (B ? 8 : 18) / b.radius, wide = b.waist * 1000 / std.waist, fair = (v, a, z) => +clamp(v, a, z).toFixed(3);
+  const back = (b.ahead * 100 + (B ? 0 : std.mount)) * (B ? 2 : 1), off = Math.max(0, Math.abs(b.ahead * 100) - (B ? 0 : 2)) * (B ? 2 : 1); // cm the feet sit behind the usual spot, and off the middle. On a board a centimetre counts double
+  const both = Math.max(0, (b.nose - b.tail) * 1000 - (B ? 2 : 9)) / (B ? 20 : 25), bend = (r.butters || 1) * Math.exp(-.165 * stiff) * long ** -.3 * wide ** -.15;
+  const one = b.mono, heavy = Math.max(1, wide), forward = B ? clamp((b.turned[0] + b.turned[1]) / 2 / .9, 0, 1) : 0; // both feet pointing down the board, as racers have them
+  const hold = (r.hold || 1) * (1 + .018 * stiff) * (long * tip) ** .35 * wide ** (one ? 0 : -.3) * (1 + .05 * forward) * (one ? .95 : 1), float = (r.float || 1) * long ** .8 * wide ** (one ? .7 : 1.15) * (1 + .1 * both) * (S.notch ? 1.06 : 1);
+  const trim = clamp(back / 14 + ((r.float || 1) - 1) * 1.6 + both * .15 + (S.notch ? .15 : 0) - Math.max(0, 1 - wide) * .8, -1, 1), leaves = { flattail: .82, pintail: .75, swallow: .75, mono: .85, race: .6, directional: .92, tapered: .78, fish: .6 }[b.shape] || 1;
+  return { pop: fair((r.pop || 1) * (1 + .03 * stiff) * long ** .15 * heavy ** -.1, .75, 1.25), hold: fair(hold, .72, 1.3), butters: fair((r.butters || 1) * (1 - .05 * stiff) * long ** -.5 * heavy ** -.2, .6, 1.4),
+    spin: fair(long ** -.7 * (1 - .006 * off) * heavy ** (one ? -.1 : -.22), .7, 1.15), landing: fair((r.landing || 1) * (1 + .006 * stiff) * long ** .35 * heavy ** .1, .8, 1.2),
+    rails: fair((r.rails || 1) * (1 - .02 * stiff) * (1 - .009 * off) * heavy ** (one ? -.15 : -.45) * (1 - .15 * forward), .65, 1.2), quick: fair((r.quick || 1) * R ** .24 * long ** -.45 * wide ** (one ? -.25 : B ? -.8 : -.45) * (1 - .008 * clamp(back, 0, 20)), .65, 1.35), float: fair(float, .5, 1.8),
+    nose: fair(bend * Math.exp(-.035 * back), .15, 2), tail: fair(bend * Math.exp(.012 * back) * (leaves < .9 && !one ? .9 : 1), .15, 2), back: fair(leaves * (1 - .02 * Math.max(0, off)), .45, 1),
+    pair: fair(wide ** -1.9, .35, 1.25), fat: fair(one ? 1 : wide, .7, 1.6), deep: fair(float ** .75 * (1 + .18 * trim), .5, 1.4), carve: fair(Math.max((hold - 1.05) / .15, forward) * (one ? .4 : 1), 0, 1), trim: fair(trim, -1, 1) };
 }
-// The six bars on the setup page, from 0 to 100.
-export const BARS = { pop: 'Pop', hold: 'Edge grip', quick: 'Quick turns', butters: 'Butters', landing: 'Forgiving', float: 'Powder float' };
-export const bar = (k, f) => Math.round(clamp(k === 'float' ? .5 + Math.log2(f[k]) * .7 : .5 + (f[k] - 1) * (k === 'landing' ? 3.4 : 2.4), .05) * 100);
+// The bars on the setup page, from 0 to 100.
+export const BARS = { pop: 'Pop', hold: 'Edge grip', quick: 'Quick turns', butters: 'Butters', rails: 'Rail balance', spin: 'Spins', landing: 'Forgiving', float: 'Powder float' };
+export const bar = (k, f) => Math.round(clamp(k === 'float' ? .5 + Math.log2(f[k]) * .6 : k === 'butters' ? .5 + Math.log2(f[k] * Math.sqrt(f.nose * f.tail)) * .28 : .5 + (f[k] - 1) * (k === 'landing' || k === 'spin' ? 2.2 : 1.5), .05, 1) * 100);
+/* What someone will notice, in whole sentences, the strongest first. Nothing about the standard ones. */
+export function notes(b, f) {
+  if (!f) return []; const it = b.board || b.mono, them = it ? 'It' : 'They', s = it ? 's' : '', out = [], say = (much, text) => { if (much > .12) out.push([much, text]); };
+  if (b.mono) say(2, 'You can’t skate, make a wedge or move one foot by itself. You turn by swinging both knees together.');
+  say(1.15 - Math.min(f.nose, f.tail) - .5, `${them} barely bend${s} under you, so a butter takes a long, full push.`); say((Math.max(f.nose, f.tail) - 1.2) / 2, `${them} bend${s} easily: butters come fast and rails feel calm, with less pop.`);
+  if (f.nose > .3 && f.tail / f.nose > 1.5) say(.4, 'Your feet are far back. The tail presses easily, and the nose is hard to reach.'); if (f.nose / f.tail > 1.2) say(.3, 'Your feet are far forward. The nose presses easily, and the tips dive in deep snow.');
+  if (f.back < .85) say(1 - f.back, 'Landing backwards forgives less.'); say((f.float - 1.1) * 1.2, `${them} float${s} on powder and come${s} round easily there.`); say((.9 - f.float) * 2, `${them} dig${s} deep into powder, where every turn takes longer.`);
+  if (!it) say((.9 - f.pair) * 1.4, 'Getting both skis onto a thin rail is hard. One ski is easy, just a bit clumsy.'); say(f.carve * .8, 'Lay it over and it holds: you lean further and keep your speed through a turn.'); if (f.rails < .9) say(1 - f.rails, 'Rails wobble more.');
+  return out.sort((a, c) => c[0] - a[0]).slice(0, 4).map(o => o[1]);
+}

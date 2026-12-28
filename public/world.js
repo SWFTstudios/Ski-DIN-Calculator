@@ -483,7 +483,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function fit(p,r){
     p.capture=capture;
     p.skiHalf=r.half;
-    p.skiWidth=(r.o.waist||88)/1000;
+    p.mono=!p.taught&&!!r.plank.mono;p.skiWidth=p.mono?r.plank.waist:(r.o.waist||88)/1000;
     p.gear=p.taught?null:r.ride;p.give=r.plank.give;p.rests=r.plank.rests;p.boots=p.taught?null:r.onFeet.mount;p.elastic=p.taught?1:r.onFeet.give;p.clicks=r.onFeet.quick; // boots and bindings (fitted.js), and
     // how their own skis or board ride (shapes.js), bend and touch the snow. Lessons are the same for everyone
     p.level=p.taught||r.o.assist||'beginner';p.help=p.taught?null:r.o.help||null;p.free=r.o.tricks!=='guided'&&!p.lab;p.goofy=!!r.o.goofy;p.board=r.board;p.boom=!!r.boom;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;p.dinFit=r.o.dinFit||guessDin(r.o.kg||74,p.level);p.din=r.o.din||p.dinFit;p.quickKit=!!r.o.quick;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);

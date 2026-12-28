@@ -10,3 +10,5 @@
 .rigEnd{flex-wrap:wrap;margin-top:18px}.rigEnd button{flex:1 1 auto;min-height:50px}
 #v-me .gearTabs a{padding:0 10px;font-size:14px}
 .kits.rig{grid-template-columns:repeat(2,minmax(0,1fr))}#v-me .gearTop{flex-wrap:wrap;gap:8px 12px}
+#rigSays{list-style:none;margin:0;padding:0;display:grid;gap:6px}#rigSays:empty{display:none}#rigSays li{padding:10px 12px;border-left:3px solid var(--key);background:var(--card)}#rigSays li::before{content:none}
+.rigStyles{flex-wrap:wrap;margin:0;padding:0}.rigStyles button{min-height:46px}.rigRare{display:grid;gap:12px;padding:16px;border:1px solid var(--line);border-radius:4px;background:var(--card)}.rigRare p{margin:0}.rigRare button{min-height:48px}
