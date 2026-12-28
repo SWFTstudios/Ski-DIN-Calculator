@@ -705,14 +705,14 @@ export function makeRider(o) {
     const plantedRise = Math.abs(Math.sin(angle)) * half * .76 + Math.sin(angle) * mid - .027 * half * Math.abs(rigid);
     // The two skis never stand quite the same: one rides a little higher than the other.
     // `dangling` is how far each ski is off the steel on its own. Nothing presses on that one, so it keeps the shape it was built with, and the other carries you.
-    const hangs = p.dangling || FLAT, tilts = [1, -1].map((s, i) => stood.angle * (1 + .07 * s) * (1 - hangs[i])), stands = tilts.map(a => standAt(a, stood.end));
+    const hangs = p.dangling || FLAT, tilts = [1, -1].map((s, i) => stood.angle * (1 + .07 * s) * (1 - hangs[i])), leans = tilts.map((a, i) => stood.end < 0 ? mix(a, stood.angle * .9, hangs[i]) : a) /* on the tails both boots lean back alike, whether their ski is bent or not */, stands = tilts.map(a => standAt(a, stood.end));
     if (hangs[0] + hangs[1]) { const on = hangs[0] > hangs[1] ? 1 : 0; stands[1 - on] = { up: mix(stands[1 - on].up, stands[on].up, hangs[1 - on]), out: mix(stands[1 - on].out, stands[on].out, hangs[1 - on]) }; } // the hips are over the ski that is down
     deflect(rigid, p.vibration, p.flexion, tilts, stood.end, p.contour, hangs.map(k => Math.max(k, p.hung || 0)), arc);
     const flatRise = mix(mix(plantedRise, Math.abs(Math.sin(angle)) * (board ? .31 : .225) * Math.abs(rigid), across),
       arc ? boardRest(arc, -front * (angle + (p.pitch?.[0] || 0)), across) : 0, clamp(Math.abs(arc) * 6)), rise = flatRise + (stands[0].up + stands[1].up) / 2;
     // feet: x y z pitch yaw roll
     const toe = board ? clamp(p.edge || 0, -1, 1) : 0, back_ = clamp(p.back || 0), ptc = p.pitch || [0, 0]; // toe is + on the toe edge, - on the heels
-    const own = [1, -1].map((s, i) => board ? [0, rise + (p.heave || 0) + .12 * Math.abs(Math.sin(p.deck || 0)), 0, p.deck || 0, 0, -front * (angle + ptc[0])] : [s * (wide + (steps?.[i].x || 0)), flatRise + stands[i].up + (lift[i] || 0) + (steps?.[i].lift || 0), fz[i], angle + stood.end * tilts[i] + (p.tips || 0) + ptc[i] + (steps?.[i].pitch || 0), s * ((steps?.[i].yaw || 0) - (p.wedge || 0)), (p.cross || 0) * (i ? 0 : 1) + s * ((steps?.[i].edge || 0) + (p.dig || 0)) + (p.cant || 0)]);
+    const own = [1, -1].map((s, i) => board ? [0, rise + (p.heave || 0) + .12 * Math.abs(Math.sin(p.deck || 0)), 0, p.deck || 0, 0, -front * (angle + ptc[0])] : [s * (wide + (steps?.[i].x || 0)), flatRise + stands[i].up + (lift[i] || 0) + (steps?.[i].lift || 0), fz[i], angle + stood.end * leans[i] + (p.tips || 0) + ptc[i] + (steps?.[i].pitch || 0), s * ((steps?.[i].yaw || 0) - (p.wedge || 0)), (p.cross || 0) * (i ? 0 : 1) + s * ((steps?.[i].edge || 0) + (p.dig || 0)) + (p.cant || 0)]);
     // `tweak` is how far a grab is pushed past just holding on. It scales the turning of the body and the skis, not where they are.
     const push = p.tweak ?? 1, bone = n => n > 3 ? mix(.65, 1, push) : 1;
     const planted = own.map((f, i) => f.map((v, n) => blend(v, g => { const q = board ? g.B[n] * ([0, 4, 5].includes(n) ? flipX : 1) : g[i ? 'R' : 'L'][n]; return n < 3 ? q * size : q * bone(n); })));

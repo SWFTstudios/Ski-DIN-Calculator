@@ -80,13 +80,17 @@ export function steelPose(p,pose,lateral,forward,gap,H,free=1){
     pitch-=.16*late/.055*lead;
     // Straight along: one boot a little ahead, the skis a few degrees apart. Beside a thin rail the free ski hangs lower and tips by itself.
     const roof=p.pair*p.slim*flat*(1-hop), loose=p.slim*clamp(-s*p.stood)*flat*(1-hop)*(1-p.pair), comes=clamp(s*p.refoot)*flat*(1-hop)*(1-p.pair);z+=.035*s*p.stood*flat;yaw+=s*(.02+.025*Math.sin(p.sway*1.3))*flat*(1-hop);
-    pitch+=loose*(.12+.13*Math.sin(p.sway*1.7)-.12*p.tipV);const low=-(.15+.025*Math.sin(p.sway*1.2))*loose+.13*comes+.1*p.unweigh*loose-(.024-(s<0?.012:0))*roof; // hanging, the tip is the heavy end
-    yaw+=.05*s*loose;z-=.05*loose;
+    /* Sat back in a tail press the free leg goes with the rest of you: hips back, shin against the boot, tips up beside the other ski, which rider.js does. Its own
+       weight decides the rest. Boot, binding and ski are about 5 kg, as much again as the foot and lower leg of an 84 kg rider (docs/setup-sources.md), so it hangs close under
+       the hips, a little lower than the ski that is held up, and only stirs. */
+    const heavy=clamp(-p.press*1.6)*loose, light=loose*(1-heavy);
+    pitch+=light*(.12+.13*Math.sin(p.sway*1.7)-.12*p.tipV)+heavy*(.02*Math.sin(p.sway*1.1)-.03*p.tipV);const low=-(.15+.025*Math.sin(p.sway*1.2))*light-(.05+.008*Math.sin(p.sway*1.1+.6))*heavy+.13*comes+.1*p.unweigh*loose-(.024-(s<0?.012:0))*roof; // hanging, the tip is the heavy end
+    yaw+=.05*s*light;z-=.05*light;
     /* Nothing holds that ski but the boot. It has the shape it was built with, the wind catches it like a hand held out of a car window, and it wags at the
        ankle while its long ends flap a little: softly at a jog, more the faster you go. In a press the leg swings a little with you, and no more than that. */
     if(loose>.002){
       const air=clamp((p.v-1.5)/11), gust=.6+.4*Math.sin(p.sway*.83+1), k=loose*air*gust, beat=p.sway*4.6;
-      pitch+=k*(.045*Math.sin(beat)+.03*Math.sin(beat*.61+2))-.16*p.press*loose;yaw+=s*k*.03*Math.sin(beat*.73+1);
+      pitch+=k*(.045*Math.sin(beat)+.03*Math.sin(beat*.61+2))*(1-.6*heavy)-.16*Math.max(0,p.press)*loose;yaw+=s*k*.03*(1-.6*heavy)*Math.sin(beat*.73+1);
       flap[i]=[k*(.011*Math.sin(beat*1.3+1.1)+.005*Math.sin(beat*2.9)),k*(.007+.018*Math.sin(beat*1.3-.7)+.007*Math.sin(beat*3.1+2))];
     }
     dangling[i]=loose;

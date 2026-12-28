@@ -131,10 +131,17 @@ const hit=(group,sport,name,note,{size='big',v=size==='mid'?12:15,lead=.9,tail=.
    the way onto it, for a hop along it, and coming off the end. `slide(p, t, c, mem, end)` rides it once you are on: leave it out and the rider just balances. */
 const balance=p=>clamp(-p.tip*1.4-p.tipV*.46,-1,1);
 const steel=(sport,name,note,{kind='rail',v=8.5,side=0,on=0,swaps=[],out,slide,ready=.3,hold=.25,tail=.8,start,...more})=>make('rails',sport,name,note,{hill:()=>railHill(kind),
-  start:()=>({s:84,x:side,v,...start}),
+  start:()=>({s:84,x:sport==='board'&&side?Math.sign(side)*2.25:side,v,...start}),
   act(p,c,t,mem){
     const f=c.rails[0], end=(f.s+f.off-p.s)/Math.max(1,p.v);p.move=p.gas=0;
-    if(p.surface==='snow'){
+    if(sport==='board'&&p.surface==='snow'&&!mem.pops&&p.s<f.s+f.on){
+      // A snowboarder rides in at an angle on an edge, gets low about three quarters of a second out, and pops.
+      const left=(f.s+f.on-p.s)/Math.max(1,p.v), go=side?.52:.5;mem.up=1;p.onWay=typeof on==='function'?0:Math.sign(on);
+      const to=side?left<1.7?-Math.atan2(p.x-side*.3,Math.max(3,f.s+f.on-p.s)):0:((kind==='pair'?0:f.x)-p.x)*.15;
+      p.move=clamp((to-p.turn-p.rate*.15)*5,-1,1)*(left<go+.2?.4:1);
+      if(left<go+.42&&!p.held&&!mem.low){loadPad(p,0,0,c);mem.low=1;}
+      if(left<go&&p.nextRail){release(p,c);if(p.surface==='snow')pop(p,c);mem.pops=1;p.move=0;}
+    }else if(p.surface==='snow'){
       if(p.s<f.s+f.on){mem.up=1;p.move=side?0:clamp((((kind==='pair'?0:f.x)-p.x)*.15-p.turn-p.rate*.15)*5,-1,1);if(!mem.pops&&(p.nextRail===f||kind==='pair'&&p.nextRail)&&p.s>f.s+f.on-p.v*ready){pop(p,c);mem.pops=1;}}
       else mem.landed??=t;
     }else if(p.rail){
@@ -144,7 +151,7 @@ const steel=(sport,name,note,{kind='rail',v=8.5,side=0,on=0,swaps=[],out,slide,r
       else if(out&&end<.3&&!mem.out){mem.out=true;pop(p,c);}
     }else{mem.air=true;const n=mem.hops??-1;p.move=mem.out?(typeof out==='function'?out(p):out):n<0?(typeof on==='function'?on(p):on):swaps[n]?swaps[n](p):0;}
   },
-  from:(p,t,mem,c)=>p.s>100+c.rails[0].on-p.v*.75,to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
+  from:(p,t,mem,c)=>p.s>100+c.rails[0].on-p.v*(sport==='board'?1.35:.75),to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
 // Off a small kicker and across a gap onto the rail: room to turn more than a quarter, or to grab, before the steel. `spin` is in degrees, + to the left.
 const gapRail=()=>keep('ontogap',()=>plainSlope(9,[{kind:'jump',name:'Kicker',size:'S',s:94,x:0,h:1.1,angle:25,table:.1,land:1,deck:0,width:3,kick:0},{kind:'rail',name:'Rail',s:106.5,x:0,colour:'#e2492f',path:[[0,.8],[20,.8]],bare:true,gap:true}]));
 const onto=(sport,name,note,{spin=0,grab,...more})=>make('rails',sport,name,note,{hill:gapRail,start:()=>({s:78,v:10.5}),
