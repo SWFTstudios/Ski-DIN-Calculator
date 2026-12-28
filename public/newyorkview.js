@@ -1,7 +1,7 @@
 /* What New York under snow looks like: the towers, the brownstones, water tanks, fire escapes, yellow cabs, steam, and the park. The numbers are in newyork.js and
    the rooms you ride through are drawn by roomsview.js. Everything is made up: no real building, shop or logo. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
-import { HALF, WALL, PLAN } from './newyork.js';
+import { HALF, EAST, WEST, WALL, BACK, PLAN } from './newyork.js';
 import { drawRooms, sheet, cube, shape, side } from './roomsview.js';
 import { fronts, KINDS, WIDE, TALL } from './cityview.js';
 import { weld } from './hall.js';
@@ -46,25 +46,42 @@ export function makeNewYork({ course, all, M, R, board, dark }) {
   };
   const [c1, c2] = PLAN.crossings, W = 8;
   for (const [a, b] of [[-46, 60], [66, c1 - W], [c1 + W, c2 - W]]) { row(a, b, -1); for (let s = a; s < b - 10; s += 26 + 8 * R()) sky(-FRONT - 46 - 8 * R(), -FRONT - 19, s, Math.min(b, s + 22 + 6 * R()), at(s), 45 + 85 * R(), names[1 + (R() * 3 | 0)]); }
-  row(-46, 58, 1); for (const [a, b] of [[-46, 60], [68, c1 - W], [c1 + W, c2 - W]]) for (let s = a; s < b - 10; s += 26 + 8 * R()) sky(FRONT + (a < 0 ? 19 : 4), FRONT + 38 + 8 * R(), s, Math.min(b, s + 21 + 6 * R()), at(s), 50 + 90 * R(), names[1 + (R() * 3 | 0)]);
-  for (let x = -70; x < 70; x += 28) sky(x, x + 24, -78, -50, at(-46), 40 + 70 * R(), names[1 + (R() * 3 | 0)]);
+  for (const [a, b] of [[-46, 60], [68, c1 - W], [c1 + W, c2 - W]]) row(a, b, 1); for (const [a, b] of [[-46, 60], [68, c1 - W], [c1 + W, c2 - W]]) for (let s = a; s < b - 10; s += 26 + 8 * R()) sky(FRONT + 19, FRONT + 46 + 8 * R(), s, Math.min(b, s + 21 + 6 * R()), at(s), 50 + 90 * R(), names[1 + (R() * 3 | 0)]);
+  for (let x = -126; x < 126; x += 28) sky(x, x + 24, -78, -50, at(-46), 40 + 70 * R(), names[1 + (R() * 3 | 0)]);
   // Across the park: the row of towers that looks down on it, on three sides.
-  for (let x = -130; x < 130; x += 30) sky(x, x + 22 + 6 * R(), END + 70, END + 96, at(END), 60 + 110 * R(), names[1 + (R() * 3 | 0)]);
-  for (const k of [-1, 1]) for (let s = PLAN.park + 6; s < END + 60; s += 28) { const [a, b] = k > 0 ? [74, 98] : [-98, -74]; sky(a, b, s, s + 20 + 6 * R(), at(s), 40 + 80 * R(), names[1 + (R() * 3 | 0)]); }
+  for (let x = -160; x < 160; x += 32) sky(x, x + 22 + 6 * R(), END + 70, END + 96, at(END), 60 + 110 * R(), names[1 + (R() * 3 | 0)]);
+  for (const k of [-1, 1]) for (let s = PLAN.park + 6; s < END + 60; s += 28) { const [a, b] = k > 0 ? [HALF + 12, HALF + 36] : [-HALF - 36, -HALF - 12]; sky(a, b, s, s + 20 + 6 * R(), at(s), 40 + 80 * R(), names[1 + (R() * 3 | 0)]); }
 
   // A sign on two sides of a plate, so it never reads backwards.
   const plate = (text, w, h, back, ink, x, y, z, turn = Math.PI, sub) => { const g = new THREE.Group(); for (const k of [0, 1]) { const b = board(text, w, h, back, ink, sub); b.position.z = k ? -.03 : .03; b.rotation.y = k ? Math.PI : 0; b.material.side = THREE.FrontSide; g.add(b); } g.position.set(x, y, z); g.rotation.y = turn; own.add(g); return g; };
-  const band = sheet(), pipes = sheet();
+  const band = sheet(), pipes = sheet(), lit = sheet(), sills = sheet(), doors = sheet();
+  // A window with a stone sill and snow on it, and a front door, for walls somebody drew in bricks. `k` is the way they face.
+  const pane = (x, y, z, k) => { cube(lit, [x - .02, x + .02, y, y + 1.5, z - .5, z + .5], [1, 1], R() < .5 ? [1, .78, .45] : [.16, .2, .26]); cube(sills, [x - .1, x + .1, y - .14, y, z - .62, z + .62]); cube(sills, [x - .05, x + .05, y + 1.5, y + 1.66, z - .62, z + .62]); cube(snow, [x - .12, x + .12, y, y + .07, z - .6, z + .6]); };
+  const door = (x, y, z, k) => { cube(doors, [x - .03, x + .03, y - .3, y + 2.3, z - .55, z + .55], [1, 1], [[.48, .14, .1], [.1, .26, .4], [.14, .34, .22]][R() * 3 | 0]); cube(sills, [x - .16, x + .16, y + 2.3, y + 2.5, z - .75, z + .75]); };
+  // The little houses along Stoop Street, with the backs of the depot behind them.
+  PLAN.houses.forEach((h, i) => { const y = Math.min(at(h.s0), at(h.s1)), m = (h.s0 + h.s1) / 2; tower(h.x0, h.x1, h.s0, h.s1, h.y0, h.y1, i % 2 ? 'stone' : 'brick', y + 1); cube(trim, [h.x0 - .4, h.x0 + .2, h.y1 - .6, h.y1, h.s0, h.s1], [1, 1], [.35, .2, .15]); water((h.x0 + h.x1) / 2, h.y1 + .3, m); door(h.x0 - .05, y + .7, m, -1); });
+  { const h = PLAN.houses[0], b = board('BUS DEPOT', 4, 1.1, '#1f5fb8', '#ffffff', 'closed for the season'); b.position.set((h.x0 + h.x1) / 2, at(h.s0) + 4, h.s0 - .06); b.rotation.y = Math.PI; own.add(b); }
+  // The backs of the tower and the car park, along the other side of Stoop Street.
+  for (const b of PLAN.solids.filter(b => b.x0 === EAST && b.x1 === EAST + .4 && b.s1 - b.s0 > 50)) for (let z = b.s0 + 3; z < b.s1 - 2; z += 4) { const y = at(z); if (b.cap) { if ((z | 0) % 3 === 0) door(b.x1 + .03, y, z, 1); } else for (let h = y + 1.6; h < b.y1 - 2; h += 3.3) pane(b.x1 + .03, h, z, 1); }
   /* ---------- the tower and the car park, from outside ---------- */
   for (const t of PLAN.towers) {
     if (t.kind === 'glass') { sky(t.x0, t.x1, t.s0, t.s1, t.roof + 3.4, t.storeys * 3.7, 'glass'); for (const [a, b, n] of [[t.x0, t.x1, t.s0], [t.x0, t.x1, t.s1]]) cube(trim, [a - .3, b + .3, t.roof + .05, t.roof + .75, n - .3, n + .3], [1, 1], [.22, .27, .33]);
       const b = board('THE PAPER TOWER', 11, 1.1, '#1b222b', '#ffd98a', 'please use the door'); b.position.set(4, t.roof + 1.4, t.s0 - .34); b.rotation.y = Math.PI; own.add(b); }
+    else if (t.kind === 'station') { // offices on top of the station
+      const n = 4, l = (t.s1 - t.s0) / n; for (let i = 0; i < n; i++) sky(t.x0, t.x1, t.s0 + i * l + (i ? .6 : 0), t.s0 + (i + 1) * l, t.roof + 3.4, 26 + 46 * R(), names[1 + (R() * 3 | 0)]);
+      const m = (t.x0 + t.x1) / 2, b = board('SUBWAY', 9, 1.6, '#15191d', '#ffffff', 'DOWN TO THE LAST TRAIN'); b.position.set(m, t.roof + 1.5, t.s0 - .3); b.rotation.y = Math.PI; own.add(b); }
+    else if (t.kind === 'roofs') { // houses under the hidden park, seen from Stoop Street
+      const walls = PLAN.solids.filter(b => b.look === 'brick' && b.what === 'Wall' && b.x0 < BACK + 1), a = walls[0].s0, n = Math.max(1, Math.round((walls.at(-1).s1 - a) / 12)); let i = 0;
+      for (const w of walls) { const y = Math.min(at(w.s0), at(w.s1)); for (const z of [w.s0 + 1.6, w.s0 + 4.4]) for (let h = y + 1.5; h < w.y1 - 2.2; h += 3) pane(w.x0 - .03, h, z, -1); if (i++ % 2 && w.y1 - y > 3.4) door(w.x0 - .04, y, w.s0 + 3, -1); } void n;
+      for (const b of PLAN.solids.filter(b => b.what === 'Stair head')) water((b.x0 + b.x1) / 2, b.y1, (b.s0 + b.s1) / 2);
+      plate('ROOF CLOSED', 2.6, .8, '#c4392b', '#ffffff', t.x0 + 19, t.floor + 3.4, t.s0 - .1, Math.PI, 'really'); }
     else { 
       plate('PARK', 5, 1.5, '#1f5fb8', '#ffffff', -4, t.floor + 3.6, t.s0 + .4, Math.PI, 'ALL FULL. SKI ONLY.'); add(weld([rod(.09, 4.6, -6, t.floor + 2.1, t.s0 + .55), rod(.09, 4.6, -2, t.floor + 2.1, t.s0 + .55)]), iron);
       // The number of the storey on the far wall, as tall as a door.
-      for (const r of PLAN.rooms.filter(r => r.kind === 'carPark')) r.lanes.filter(l => l.x0 === WALL && l.x1 === HALF).forEach((l, i, a) => { const n = a.length - i, c = ['#2f9a72', '#efb52b', '#d6452f', '#1d5fb8', '#8a4fa3'][i % 5], to = a[i + 1]?.s0 ?? l.s1, y = l.line[0][1]; cube(band, [HALF - .03, HALF, y + .2, y + 2.7, l.s0, l.s1], [1, 1], new THREE.Color(c).toArray(), 'lfbtu'); if (i) for (const x of [WALL + 4, 4, HALF - 4]) cube(pipes, [x - .05, x + .05, y + 2.86, y + 2.96, l.s0, to - 4]);
-        const p = board(String(n), 2.6, 2.2, c, '#ffffff'); p.position.set(HALF - .05, l.line[0][1] + 1.45, l.s0 + 10); p.rotation.y = -Math.PI / 2; own.add(p); }); }
+      for (const r of PLAN.rooms.filter(r => r.kind === 'carPark')) r.lanes.filter(l => l.x0 === WALL && l.x1 === EAST).forEach((l, i, a) => { const n = a.length - i, c = ['#2f9a72', '#efb52b', '#d6452f', '#1d5fb8', '#8a4fa3'][i % 5], to = a[i + 1]?.s0 ?? l.s1, y = l.line[0][1]; cube(band, [EAST - .03, EAST, y + .2, y + 2.7, l.s0, l.s1], [1, 1], new THREE.Color(c).toArray(), 'lfbtu'); if (i) for (const x of [WALL + 4, 4, EAST - 4]) cube(pipes, [x - .05, x + .05, y + 2.86, y + 2.96, l.s0, to - 4]);
+        const p = board(String(n), 2.6, 2.2, c, '#ffffff'); p.material.side = THREE.FrontSide; p.position.set(EAST - .05, l.line[0][1] + 1.45, l.s0 + 10); p.rotation.y = -Math.PI / 2; own.add(p); }); }
   }
+  add(shape(lit), M('#ffffff', { vertexColors: true, emissive: '#4a3a22', shininess: 80 }), false); add(shape(sills), M('#a59c8e'), false); add(shape(doors), M('#ffffff', { vertexColors: true, shininess: 30 }), false);
   add(shape(band), M('#ffffff', { vertexColors: true, emissive: '#26221d', shininess: 12 }), false); add(shape(pipes), M('#c4392b', { emissive: '#3a0f08' }), false);
   for (const k of names) if (skins[k].p.length) { const { map, light } = fronts(k, R); map.wrapS = map.wrapT = light.wrapS = light.wrapT = THREE.RepeatWrapping; pics.push(map, light); add(shape(skins[k]), new THREE.MeshPhongMaterial({ map, emissive: '#ffffff', emissiveMap: light, emissiveIntensity: GLOW, shininess: k === 'glass' ? 90 : 6, specular: k === 'glass' ? '#8fa3b8' : '#15181c' })); }
   add(shape(snow), white); add(shape(trim), M('#ffffff', { vertexColors: true, shininess: 10 })); add(shape(escapes), iron, false);
@@ -77,20 +94,28 @@ export function makeNewYork({ course, all, M, R, board, dark }) {
 
   /* ---------- streets ---------- */
   const lamps = [], lights = [], hydrants = [], steam = [], crossing = [], clear = s => !PLAN.crossings.some(c => Math.abs(c - s) < 9);
-  for (let s = -20; s < PLAN.park; s += 22) if (clear(s)) { lamps.push([-HALF - .8, s, -1]); if (s < 60) lamps.push([HALF + .8, s + 9, 1]); hydrants.push([-HALF - .6, s + 6]); }
+  lamps.push(...PLAN.lamps); for (let s = -20; s < PLAN.park; s += 22) if (clear(s)) for (const k of [-1, 1]) { if (k < 0 && s > c1 && s < c2) continue; lamps.push([k * (HALF + .8), s + (k > 0 ? 9 : 0), k]); hydrants.push([k * (HALF + .6), s + 6]); }
   for (let s = PLAN.park + 12; s < PLAN.finish + 60; s += 24) for (const k of [-1, 1]) lamps.push([k * (HALF - .6), s, k, 1]);
-  const post = l => !l[3];
-  many(weld([rod(.07, 7, 0, 3.5, 0), rod(.14, .9, 0, .45, 0), block(2.2, .08, .08, -1.05, 7, 0), block(.7, .14, .28, -2, 6.96, 0)]), iron, lamps.filter(post), (o, [x, z, k]) => { o.position.set(x, at(z), z); o.rotation.y = k > 0 ? 0 : Math.PI; });
+  const post = l => !l[3], foot = (s, x) => Math.abs(x) < HALF ? Math.min(course.height(s, x), at(s)) - .02 : at(s);
+  many(weld([rod(.07, 7, 0, 3.5, 0), rod(.14, .9, 0, .45, 0), block(2.2, .08, .08, -1.05, 7, 0), block(.7, .14, .28, -2, 6.96, 0)]), iron, lamps.filter(post), (o, [x, z, k]) => { o.position.set(x, foot(z, x), z); o.rotation.y = k > 0 ? 0 : Math.PI; });
   many(weld([rod(.05, 3.2, 0, 1.6, 0), rod(.14, .5, 0, .25, 0), rod(.24, .06, 0, 3.75, 0), rod(.17, .05, 0, 3.2, 0)]), M('#1f3a30'), lamps.filter(l => l[3]), (o, [x, z]) => o.position.set(x, at(z), z));
-  many(new THREE.SphereGeometry(.2, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffe2ae' }), lamps, (o, [x, z, k, p]) => { if (p) o.position.set(x, at(z) + 3.45, z); else { o.position.set(x - k * 2, at(z) + 6.86, z); o.scale.set(1.3, .3, .6); } }, false);
+  many(new THREE.SphereGeometry(.2, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffe2ae' }), lamps, (o, [x, z, k, p]) => { if (p) o.position.set(x, at(z) + 3.45, z); else { o.position.set(x - k * 2, foot(z, x) + 6.86, z); o.scale.set(1.3, .3, .6); } }, false);
   many(weld([rod(.14, .7, 0, .35, 0), new THREE.SphereGeometry(.15, 8, 6).translate(0, .72, 0), rod(.06, .5, 0, .45, 0).rotateZ(0)]), M('#c4392b'), hydrants, (o, [x, z]) => o.position.set(x, at(z), z));
-  for (const c of PLAN.crossings) { for (const k of [-1, 1]) lights.push([k * (HALF + .6), c - k * 7, k]); for (let x = -HALF + 2; x < HALF; x += 1.7) crossing.push([x, c - 6], [x, c + 6]);
-    plate(c === c1 ? '5TH & FROSTY' : 'PARK SIDE', 2.4, .5, '#17603a', '#ffffff', -HALF - .6, at(c - 7) + 4.1, c - 7.2); steam.push([-14, c + 2], [3, c - 2]); }
+  for (const c of PLAN.crossings) { for (let x = -HALF + 2; x < HALF; x += 1.7) crossing.push([x, c - 6], [x, c + 6]);
+    plate(c === c1 ? '5TH & FROSTY' : 'PARK SIDE', 2.4, .5, '#17603a', '#ffffff', WEST - .35, at(c - 7) + 4.1, c - 7.15); plate(c === c1 ? 'STOOP STREET' : 'PARK SIDE', 2.4, .5, '#17603a', '#ffffff', BACK + .35, at(c - 7) + 4.1, c - 7.15); steam.push([-14, c + 2], [3, c - 2], [30, c]); }
+  lights.push(...PLAN.signals);
   many(new THREE.BoxGeometry(.7, .012, 2), M('#c4a94e'), crossing, (o, [x, z]) => { o.position.set(x, course.height(z, x) + .012, z); o.rotation.x = Math.atan(-(at(z + .5) - at(z - .5))); }, false);
   many(weld([rod(.09, 6.4, 0, 3.2, 0), block(7, .11, .11, -3.4, 6.2, 0), block(.42, 1.15, .34, -4, 5.6, 0), block(.42, 1.15, .34, -6.7, 5.6, 0)]), M('#c99a1d'), lights, (o, [x, z, k]) => { o.position.set(x, at(z), z); o.rotation.y = k > 0 ? 0 : Math.PI; });
   many(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: '#3dff8e' }), lights.flatMap(([x, z, k]) => [[x - k * 4, z], [x - k * 6.7, z]]), (o, [x, z]) => o.position.set(x, at(z) + 5.25, z - .19), false);
+  // Huts: green boards, a lit hatch with a shelf uphill, a striped awning, and snow on the lid.
+  { const hut = PLAN.huts.map(([s, x], i) => [x, Math.max(course.height(s - 1, x), course.height(s + 1, x)), s, i]); many(block(3.2, 5, 2.2, 0, 0, 0), M('#2f5a46'), hut, (o, [x, y, z]) => o.position.set(x, y + .1, z)); many(block(3.5, .3, 2.6, 0, 2.72, 0), white, hut, (o, [x, y, z]) => o.position.set(x, y, z));
+    many(block(2.5, 1, .06, 0, 1.55, -1.11), new THREE.MeshBasicMaterial({ color: '#ffd592' }), hut, (o, [x, y, z]) => o.position.set(x, y, z), false); many(block(2.8, .08, .4, 0, 1, -1.25), M('#8a5a34'), hut, (o, [x, y, z]) => o.position.set(x, y, z));
+    const c = new THREE.Color(); for (let j = 0; j < 7; j++) many(new THREE.BoxGeometry(.44, .05, .8).rotateX(-.5).translate(-1.32 + j * .44, 2.2, -1.4), M('#ffffff'), hut, (o, [x, y, z, i], n, m) => { o.position.set(x, y, z); m.setColorAt(n, c.set(j % 2 ? '#f6f1e2' : ['#c4392b', '#1f5fb8', '#d8a21b'][i % 3])); }, false);
+    hut.forEach(([x, y, z, i]) => { const b = board(['HOT NUTS', 'COCOA', 'PRETZELS', 'SOUP'][i % 4], 2.4, .42, '#1c2620', '#ffe2ae'); b.position.set(x, y + 2.36, z - 1.13); b.rotation.y = Math.PI; own.add(b); }); }
   // Strings of bulbs from house to house over the start and the avenue.
-  { const bulbs = []; for (const s of [6, 26, 46]) for (let i = 0; i <= 40; i++) { const t = i / 40; bulbs.push([-FRONT + 2 * FRONT * t, at(s) + 7.6 - 2.2 * 4 * t * (1 - t), s, i]); } for (let s = 88; s < PLAN.park - 14; s += 24) if (clear(s)) for (let i = 0; i <= 18; i++) { const t = i / 18; bulbs.push([-FRONT + (FRONT + WALL) * t, at(s) + 7 - 1.2 * 4 * t * (1 - t), s, i]); }
+  { const bulbs = [], [T, , S] = PLAN.towers, string = (x0, x1, y0, y1, s, n, sag) => { for (let i = 0; i <= n; i++) { const t = i / n; bulbs.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - sag * 4 * t * (1 - t), s, i]); } };
+    for (const s of [6, 26, 46]) string(-FRONT, FRONT, at(s) + 13, at(s) + 13, s, 110, 5.5);
+    for (let s = S.s0 + 12; s < S.s1 - 6; s += 24) string(WEST, WALL, at(s) + 7, at(s) + 6, s, 18, 1.2); for (const h of PLAN.houses) string(EAST + .4, h.x0, at(h.s0) + 6, at(h.s0) + 6, h.s0 + 1, 13, .9); for (let s = S.s0 + 20; s < S.s0 + 100; s += 26) string(EAST + .4, BACK - .2, at(s) + 5.4, course.height(s, BACK + 1) + 1, s, 13, .7);
     const c = new THREE.Color(); many(new THREE.SphereGeometry(.075, 7, 5), new THREE.MeshBasicMaterial({ color: '#ffffff' }), bulbs, (o, [x, y, z, i], n, m) => { o.position.set(x, y, z); m.setColorAt(n, c.set(['#ffd98a', '#ff9d6b', '#ffe9bf', '#ffd98a'][i % 4])); }, false); }
 
   /* ---------- the park ---------- */
@@ -105,17 +130,17 @@ export function makeNewYork({ course, all, M, R, board, dark }) {
       if (i === 2) { x.beginPath(); x.moveTo(X + 34, Y + 160); for (let j = 1; j < 7; j++) x.lineTo(X + 34 + j * 31, Y + 160 + j * 9 + (j % 2) * 9); x.stroke(); } else { x.beginPath(); x.moveTo(X + 50, Y + 212); x.lineTo(X + 128, Y + 160); x.lineTo(X + 206, Y + 212); x.fill(); } })); pics.push(map);
     const k = sheet(), hang = (n, x, y, s, face, w = 1.5, h = 1.5) => { const u = n % 4 / 4, v = .5 - (n >> 2) / 2, a = -face * w / 2; side(k, [[x, y, s - a], [x, y, s + a], [x, y + h, s + a], [x, y + h, s - a]], [face, 0, 0], [[u, v], [u + .25, v], [u + .25, v + .5], [u, v + .5]]); };
     const T = PLAN.towers[0], room = n => PLAN.rooms.find(r => r.kind === n).lanes[0], o = room('office'), f = room('stairwell'), l = room('lobby');
-    for (let i = 0; i < 6; i++) hang([0, 2, 5, 1, 3, 2][i], HALF - .03, along(o.line, o.s0 + 4 + i * 5.2) + 1.1, o.s0 + 4 + i * 5.2, -1, 1.7, 1.7);
-    for (let s = o.s1 + 5, i = 0; s < l.s0 - 3; s += 7, i++) { hang([4, 6, 3][i % 3], HALF - .03, course.height(s, 20) + 1.2, s, -1, 1.2, 1.2); hang([1, 0, 2, 5][i % 4], 15 - .2, course.height(s, 10) + 1.3, s, -1, 2.2, 2.2); }
-    for (let i = 0; i < 4; i++) hang(7, HALF - .03, along(l.line, l.s0 + 5 + i * 4.6) - .05, l.s0 + 5 + i * 4.6, -1, 2, 2.6);
+    for (let i = 0; i < 6; i++) hang([0, 2, 5, 1, 3, 2][i], EAST - .03, along(o.line, o.s0 + 4 + i * 5.2) + 1.1, o.s0 + 4 + i * 5.2, -1, 1.7, 1.7);
+    for (let s = o.s1 + 5, i = 0; s < l.s0 - 3; s += 7, i++) { hang([4, 6, 3][i % 3], EAST - .03, course.height(s, 20) + 1.2, s, -1, 1.2, 1.2); hang([1, 0, 2, 5][i % 4], 15 - .2, course.height(s, 10) + 1.3, s, -1, 2.2, 2.2); }
+    for (let i = 0; i < 4; i++) hang(7, EAST - .03, along(l.line, l.s0 + 5 + i * 4.6) - .05, l.s0 + 5 + i * 4.6, -1, 2, 2.6);
     add(shape(k), new THREE.MeshPhongMaterial({ map, emissive: '#777777', emissiveMap: map, shininess: 8 }), false);
     // Loose paper all over the office floor.
-    const paper = []; for (let i = 0; i < 90; i++) { const s = o.s0 + 2 + R() * 33, x = WALL + 1 + R() * (HALF - WALL - 2); paper.push([x, s, R() * 6]); } many(new THREE.BoxGeometry(.21, .004, .3), M('#ffffff', { emissive: '#4a4a48' }), paper, (q, [x, s, a]) => { q.position.set(x, course.height(s, x) + .02, s); q.rotation.set(.1 * Math.sin(a), a, .1); }, false);
+    const paper = []; for (let i = 0; i < 90; i++) { const s = o.s0 + 2 + R() * 33, x = WALL + 1 + R() * (EAST - WALL - 2); paper.push([x, s, R() * 6]); } many(new THREE.BoxGeometry(.21, .004, .3), M('#ffffff', { emissive: '#4a4a48' }), paper, (q, [x, s, a]) => { q.position.set(x, course.height(s, x) + .02, s); q.rotation.set(.1 * Math.sin(a), a, .1); }, false);
   }
   { const folk = [], put = (x, s, a) => folk.push([x, course.height(s, x), s, a]), F = HALF + .7, r = n => PLAN.rooms.find(q => q.kind === n), o = r('office').lanes[0], l = r('lobby').lanes[0];
     for (let s = -8; s < PLAN.park - 6; s += 3 + 7 * R()) if (clear(s) && R() < .72) put(-F - R() * 1.4, s, Math.PI / 2 + (R() - .5)); for (let s = 0; s < 62; s += 4 + 6 * R()) put(F + R() * 1.4, s, -Math.PI / 2 + (R() - .5));
-    for (let i = 0; i < 6; i++) put(HALF - .35, o.s0 + 6.6 + i * 4.8, -Math.PI / 2); for (let i = 0; i < 4; i++) put(HALF - .35, l.s0 + 3 + i * 4.6, -Math.PI / 2);
-    for (const q of r('carPark').lanes.filter(q => q.x0 === WALL && q.x1 === HALF)) for (const d of [5, 7.2]) put(HALF - .35, q.s0 + d, -Math.PI / 2);
+    for (let i = 0; i < 6; i++) put(EAST - .35, o.s0 + 6.6 + i * 4.8, -Math.PI / 2); for (let i = 0; i < 4; i++) put(EAST - .35, l.s0 + 3 + i * 4.6, -Math.PI / 2);
+    for (const q of r('carPark').lanes.filter(q => q.x0 === WALL && q.x1 === EAST)) for (const d of [5, 7.2]) put(EAST - .35, q.s0 + d, -Math.PI / 2);
     for (let s = PLAN.park + 10; s < PLAN.finish + 20; s += 6 + 5 * R()) for (const k of [-1, 1]) if (R() < .6 && Math.abs(s - PLAN.bridge - 3) > 6) put(k * (HALF + 1.2), s, -k * Math.PI / 2); for (let i = 0; i < 7; i++) folk.push([-9 + 3 * i, at(PLAN.bridge) + 6.75, PLAN.bridge + .8, Math.PI]);
     const c = new THREE.Color(), pill = (r, h, x, y, z, a = 0) => new THREE.CapsuleGeometry(r, h, 1, 6).rotateX(a).translate(x, y, z), stand = (q, [x, y, z, a], i) => { q.position.set(x, y, z); q.rotation.y = a; q.scale.setScalar(.92 + .14 * (i * .37 % 1)); };
     many(weld([pill(.21, .5, 0, 1.13, 0), pill(.085, .42, -.24, 1.12, .03, -.12), pill(.085, .42, .24, 1.12, .03, -.12)]), M('#ffffff'), folk, (q, p, i, m) => { stand(q, p, i); m.setColorAt(i, c.set(['#d6452f', '#1d5fb8', '#efb52b', '#2f9a72', '#e8ebee', '#7c4fa3', '#30343b', '#c98a5a'][i * 5 % 8])); });

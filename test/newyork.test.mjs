@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {RUNS,makeCourse} from '../public/course.js';
 import {spawn,advance,pop} from '../public/freeride.js';
-import {PLAN,HALF,WALL} from '../public/newyork.js';
+import {PLAN,HALF,WALL,WEST,EAST,BACK} from '../public/newyork.js';
 import {clipBoxes} from '../public/rooms.js';
 const c=makeCourse(RUNS.newyork), room=k=>PLAN.rooms.filter(r=>r.kind===k);
 const start=(s,x,v=6,level='advanced')=>Object.assign(spawn(c,s,x),{going:true,own:true,level,v});
@@ -14,9 +14,12 @@ const line=(p,way,each=()=>{})=>{const end=way.at(-1)[0], x=s=>{let i=1;while(i<
 const LINES={
   avenue:[[4,0],[45,-10],[70,-10.4],[390,-10.4],[420,-12.5],[440,-9],[462,0],[617,0]],
   hall:[[4,0],[40,1],[617,1]],
+  stoops:[[4,4],[50,29],[72,30.4],[180,30.6],[380,31.2],[410,31],[460,30],[617,30]],
+  subway:[[4,-4],[40,-12],[66,-43],[72,-43],[150,-37.5],[186,-41],[214,-43.5],[224,-45],[370,-46],[400,-43],[566,-42.8],[580,-41],[617,-40]],
+  roofs:[[4,4],[52,28],[70,44],[84,51],[190,58],[212,61],[232,61],[250,58],[300,50],[310,50],[340,45.6],[370,45.6],[400,48],[440,40],[617,38]],
 };
-test('You can ride it top to bottom down the avenue, or in through the window and out of the lobby',()=>{
-  for(const k in LINES){let roofed=0;const p=line(start(4,0,4),LINES[k],p=>{if(c.city.roof(p.s,p.x,p.y+.6)<Infinity)roofed+=1/120;});assert.ok(k==='avenue'?roofed<3:roofed>8,`${k}: ${roofed} s inside`);assert.ok(p.v>3,k);}
+test('There are five ways down: the avenue, the tower, Stoop Street, the subway and the roofs',()=>{
+  for(const k in LINES){let roofed=0;const p=line(start(4,0,4),LINES[k],p=>{if(c.city.roof(p.s,p.x,p.y+.6)<Infinity)roofed+=1/120;});assert.ok(k==='hall'||k==='subway'?roofed>8:roofed<7,`${k}: ${roofed} s inside`);assert.ok(p.v>3,k);}
 });
 test('The fire stairs are open from the office to the lobby',()=>{
   const f=room('stairwell')[0];line(start(76,19,7),[[76,19],[100,19.2],[110,18.6],[146,18.6],[156,18],[165,17.5]]);assert.equal(f.flights.reduce((n,o)=>n+o.n,0),52);
@@ -31,7 +34,7 @@ test('Walls, floors overhead and houses hold',()=>{
   for(const s of [78,280,340]){const p=start(s,0,7);p.crouch=1;pop(p,c);p.vy=9;for(let i=0;i<120;i++){advance(p,c,1/120);if(p.surface==='air')assert.ok(p.y+1.6<=c.city.roof(p.s,p.x,c.height(p.s,p.x)+.6)+.05,'head through the ceiling at '+p.s);}}
 });
 test('Every spot has a clear run-in',()=>{
-  assert.equal(c.spots.length,7);
+  assert.equal(c.spots.length,13);
   for(const o of c.spots)for(const level of ['beginner','advanced']){const p=start(o.s,o.x,o.v,level);const end=Math.min(o.to-1.5,...c.rails.filter(f=>Math.abs(f.x-o.x)<1.4&&f.s+f.on>o.s+6).map(f=>f.s+f.on));for(let i=0;i<120*12&&p.s<end-.8&&!p.stats.falls;i++)advance(p,c,1/120);assert.ok(p.s>=end-.8,`${o.name} stops at ${p.s}`);assert.equal(p.stats.falls,0,o.name);}
 });
 test('A loaded pop puts you on every rail and ledge',()=>{
@@ -45,5 +48,15 @@ test('The camera stays out of walls and off the ceiling',()=>{
     const head=[x,y+1.5,s], eye=[x+1,y+6,s-7];clipBoxes(c.city,c.height,head,eye);assert.ok(!c.city.inside(eye[2],eye[0],eye[1])&&eye[1]>c.height(eye[2],eye[0]),`camera in a wall at ${s},${x}`);}
 });
 test('Nothing in it is steep or high enough to hurt',()=>{
-  for(let x=-22;x<=22;x+=2)for(let s=5;s<PLAN.finish;s+=.5){const d=c.height(s,x)-c.height(s+.5,x);assert.ok(d<3.8,`a drop of ${d.toFixed(1)} m at ${s}, ${x}`);}
+  for(let x=-66;x<=66;x+=2)for(let s=5;s<PLAN.finish;s+=.5){const d=c.height(s,x)-c.height(s+.5,x);assert.ok(d<3.8,`a drop of ${d.toFixed(1)} m at ${s}, ${x}`);}
+});
+test('Cars, porches, buses, bus stops and handrails take you even without a pop',()=>{
+  const missed=[], looks=['cabs','porch','bus','shelter','train'];for(const f of c.rails.filter(f=>looks.includes(f.look)||/handrail/.test(f.name)))for(const level of ['beginner','advanced']){
+    const p=start(Math.max(2,f.s+f.on-(f.bank?.run||f.ramp||4.6)-3),f.x+.1,8,level);let far=0;for(let n=0;n<1200&&p.s<f.s+f.off&&!p.stats.falls;n++){p.move=p.rail?Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46)):0;advance(p,c,1/120);if(p.rail===f)far+=p.v/120;}
+    if(far<(f.off-f.on)*.35||p.stats.falls)missed.push(`${f.name} ${f.s|0} ${level} ${far.toFixed(1)}`);}
+  assert.deepEqual(missed,[]);
+});
+test('The roofs are well above Stoop Street, and the platform well below it',()=>{
+  const r=room('roofs')[0], p=room('station')[0].platform;
+  assert.ok(c.height(PLAN.towers.find(t=>t.kind==='roofs').s1-4,50)-c.height(PLAN.towers.find(t=>t.kind==='roofs').s1-4,30)>4);assert.ok(c.height(p[0]+10,30)-c.height(p[0]+10,-44)>1.8);assert.ok(r.features.length>8);
 });

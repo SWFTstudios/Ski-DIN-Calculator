@@ -49,6 +49,11 @@ export const SHAPES={
   train:(name,s,x,{long=15,h=1.5,w=2.5}={},colour='#b9c1ca')=>[bar(name,s,x,colour,[['down',long]],{h,w,box:true,solid:true,ramp:7,look:'train'})],
   // Taxis bumper to bumper: over the boot, the roof and the bonnet of each.
   cabs:(name,s,x,{n=3,h=.66,rise=.34,w=1.7}={},colour='#f2b61d')=>[bar(name,s,x,colour,Array.from({length:n},(_,i)=>[[0,0],[.5,0],[1.35,1],[2.75,1],[3.6,0],[4.6,0]].slice(i?1:0).map(([d,k])=>[i*4.6+d,h+k*rise])).flat(),{h,w,box:true,solid:true,ramp:3.6,look:'cabs',cars:n})],
+  // Bigger than anybody can hop, so snow is banked up behind them to the top (`bank`, see lipsFor in rooms.js), and you jump the last gap onto the roof.
+  bus:(name,s,x,{long=11,h=1.65,w=2.5}={},colour=BLUE)=>[bar(name,s,x,colour,[['down',long]],{h,w,box:true,solid:true,ramp:0,look:'bus',bank:{h:h+.06,run:11,w:1.9,gap:.8}})],
+  shelter:(name,s,x,{long=6,h=1.75,w=1.7}={},colour=GREEN)=>[bar(name,s,x,colour,[['down',long]],{h,w,box:true,ramp:0,look:'shelter',bank:{h:h+.06,run:11,w:1.5,gap:.8}})],
+  // A wooden porch drifted up at one end, with a railing along its street side: slide the boards, or hop up onto the rail. `side` 1 has its house on your left.
+  porch:(name,s,x,{long=8,h=.5,w=1.7,side=1}={},colour='#7b4a35')=>[bar(name,s,x,colour,[['down',long]],{h,w,box:true,solid:true,ramp:3.2,look:'porch'}),bar(name+' railing',s+1.4,x-side*(w/2+.12),'#e9e4d8',[['down',long-1.4]],{h:h+.42,ramp:0,w:.09})],
   // A sea serpent swimming down the street: its back rises and dips and swings from side to side.
   serpent:(name,s,x,{long=16,h=.42,rise=.42,by=9}={},colour=GREEN)=>[bar(name,s,x,colour,Array.from({length:33},(_,i)=>[long*i/32,h+rise*Math.sin(2*Math.PI*i/32)**2]),{h,w:.42,tube:true,look:'serpent',curve:[[long*.04,0],[long*.23,by],[long*.23,-by],[long*.23,-by],[long*.23,by],[long*.04,0]]})],
   // One ski, twelve metres long, tip in the air.

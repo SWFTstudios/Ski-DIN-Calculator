@@ -12,9 +12,13 @@ const PICTURES = {
   ceiling: { size: [2.4, 2.4], draw(x, w, h) { x.fillStyle = '#c9c8c2'; x.fillRect(0, 0, w, h); specks(x, w, h, 900, 'rgba(70,70,66,.25)', 'rgba(255,255,255,.2)', 2); x.fillStyle = '#8f8e88'; for (let i = 0; i < 4; i++) { x.fillRect(i * w / 4, 0, 4, h); x.fillRect(0, i * h / 4, w, 4); } x.fillStyle = 'rgba(80,60,30,.22)'; x.beginPath(); x.ellipse(w * .6, h * .35, w * .1, h * .07, .4, 0, 7); x.fill(); } },
   stone: { size: [3, 2.4], draw(x, w, h) { x.fillStyle = '#6f6a62'; x.fillRect(0, 0, w, h); for (let r = 0; r < 6; r++) for (let i = 0; i < 5; i++) { const g = 120 + 50 * rand(r * 7 + i); x.fillStyle = `rgb(${g + 6},${g},${g - 9})`; x.fillRect((i + (r % 2) / 2 - .5) * w / 4 + 3, r * h / 6 + 3, w / 4 - 6, h / 6 - 6); } specks(x, w, h, 900, 'rgba(30,26,20,.13)', 'rgba(255,250,240,.12)', 6); } },
   marble: { size: [2, 3], draw(x, w, h) { x.fillStyle = '#d6cfc3'; x.fillRect(0, 0, w, h); for (let i = 0; i < 22; i++) { x.strokeStyle = `rgba(110,95,80,${.08 + .16 * rand(i)})`; x.lineWidth = 1 + 3 * rand(i + 5); x.beginPath(); let u = rand(i + 1) * w, v = 0; x.moveTo(u, v); while (v < h) { u += (rand(v + i) - .4) * 40; v += 24; x.lineTo(u, v); } x.stroke(); } } },
+  brick: { size: [2.4, 1.6], draw(x, w, h) { x.fillStyle = '#8b7d70'; x.fillRect(0, 0, w, h); const R = 20, C = 10; for (let r = 0; r < R; r++) for (let i = -1; i < C; i++) { const g = rand(r * 13 + i * 3.1), a = 92 + 46 * g; x.fillStyle = `rgb(${a + 28},${a * .56},${a * .42})`; x.fillRect((i + (r % 2) / 2) * w / C + 2, r * h / R + 2, w / C - 3, h / R - 3); } specks(x, w, h, 700, 'rgba(30,14,8,.16)', 'rgba(255,240,226,.12)', 5); } },
+  // Plywood sheets painted green, with old notices pasted over each other. All made up.
+  hoarding: { size: [7.2, 4.6], draw(x, w, h) { for (let i = 0; i < 6; i++) { x.fillStyle = ['#2c5b48', '#29543f', '#30624d'][i % 3]; x.fillRect(i * w / 6, 0, w / 6 - 2, h); } specks(x, w, h, 900, 'rgba(8,20,14,.22)', 'rgba(255,255,255,.07)', 9); x.textAlign = 'center';
+    for (const [X, Y, W, H, back, ink, a, b] of [[24, 210, 130, 170, '#f2e9d2', '#c4392b', 'NOTHING', 'UP HERE'], [176, 240, 120, 150, '#e2408f', '#ffffff', 'LOST', 'MITTEN'], [318, 200, 160, 190, '#ceff29', '#15191b', 'STEEZ!', 'TONIGHT']]) { x.fillStyle = back; x.fillRect(X, Y, W, H); x.fillStyle = ink; x.font = `800 ${Math.round(W * .2)}px "Barlow Condensed","Arial Narrow",system-ui,sans-serif`; x.fillText(a, X + W / 2, Y + H * .42, W - 12); x.fillText(b, X + W / 2, Y + H * .68, W - 12); } } },
   wood: { size: [2.4, 1.2], draw(x, w, h) { for (let i = 0; i < 6; i++) { x.fillStyle = ['#3d6b52', '#376049', '#437358'][i % 3]; x.fillRect(0, i * h / 6, w, h / 6 - 2); } specks(x, w, h, 500, 'rgba(10,20,14,.2)', 'rgba(255,255,255,.08)', 12); } }
 };
-const LOOK = { wall: 'wall', glazed: null, ceiling: 'ceiling', soffit: 'concrete', slab: 'concrete', column: 'concrete', parapet: 'concrete', cabinet: null, marble: 'marble', stone: 'stone', arch: 'stone', shed: 'wood', pole: null, car: null };
+const LOOK = { wall: 'wall', glazed: null, ceiling: 'ceiling', soffit: 'concrete', slab: 'concrete', column: 'concrete', parapet: 'concrete', cabinet: null, marble: 'marble', stone: 'stone', arch: 'stone', shed: 'wood', brick: 'brick', hoarding: 'hoarding', pole: null, car: null };
 const TINT = { cabinet: '#7d8790', pole: '#4c545e', column: '#ffffff', soffit: '#e9e9e6' };
 // Their lamps are on, so the insides of buildings glow a little by themselves.
 const INSIDE = { wall: ['#77736e', '#ab9d86'], ceiling: ['#8a8a8a', '#8e8573'], concrete: ['#b4b4b2', '#58524a'], marble: ['#8a857e', '#94866f'] };
@@ -37,6 +41,7 @@ export function drawRooms(plan, own, { floor, dark = false }) {
   const add = (k, m, cast = true) => { if (!k.q.length) return null; const x = new THREE.Mesh(shape(k), m); x.castShadow = cast; x.receiveShadow = true; own.add(x); return x; };
   for (const b of plan.solids) {
     const { s0, s1, x0, x1, y0, y1, look } = b, B = [x0, x1, y0, y1, s0, s1];
+    if (look === 'none') continue; // drawn by whoever put it there
     if (look === 'car') { // a body, a cabin with windows, and a thick lid of snow
       const c = rgb(b.cab ? CAB : PAINTS[b.tint % 6]), m = (x0 + x1) / 2, y = y1 - 1.45, k = kit('car'), z = (s0 + s1) / 2; cube(k, [x0, x1, y + .28, y + .85, s0, s1], [1, 1], c); cube(k, [m - .74, m + .74, y + .85, y + 1.38, z - 1.05, z + .95], [1, 1], rgb('#1c232b'));
       cube(snow, [x0 + .04, x1 - .04, y + .85, y + .99, z + 1, s1 - .06]); cube(snow, [x0 + .04, x1 - .04, y + .85, y + .99, s0 + .06, z - 1.1]); cube(snow, [m - .8, m + .8, y + 1.38, y + 1.58, z - 1.1, z + 1]);
@@ -55,6 +60,7 @@ export function drawRooms(plan, own, { floor, dark = false }) {
       for (let i = 0; i < N; i++) { const [a, h] = at(i), [c, g] = at(i + 1), n = Math.PI * (i + .5) / N; side(k, [[a, h, s0], [c, g, s0], [c, g, s1], [a, h, s1]], [Math.cos(n), -Math.sin(n), 0], [[i * .3, 0], [i * .3 + .3, 0], [i * .3 + .3, (s1 - s0) / 2.4], [i * .3, (s1 - s0) / 2.4]], [.72, .7, .68]);
         side(k, [[c, g, s0], [a, h, s0], [a, y1, s0], [c, y1, s0]], [0, 0, -1], [[c / 3, g / 2.4], [a / 3, h / 2.4], [a / 3, y1 / 2.4], [c / 3, y1 / 2.4]]); side(k, [[a, h, s1], [c, g, s1], [c, y1, s1], [a, y1, s1]], [0, 0, 1], [[a / 3, h / 2.4], [c / 3, g / 2.4], [c / 3, y1 / 2.4], [a / 3, y1 / 2.4]]); }
     }
+    else if (look === 'hoarding') for (const [z, n] of [[s0, -1], [s1, 1]]) { const w = (x1 - x0) / 7.2, a = n < 0 ? x1 : x0, c = n < 0 ? x0 : x1; side(kit(pic), [[a, y0, z], [c, y0, z], [c, y1, z], [a, y1, z]], [0, 0, n], [[0, -.2], [w, -.2], [w, 1], [0, 1]]); }
     else cube(kit(pic || look), B, P || [1, 1], rgb(TINT[look] || '#ffffff'));
     if (b.stripe !== undefined) for (let i = 0; i < 4; i++) cube(kit('paint'), [x0 - .012, x1 + .012, b.stripe + .15 + i * .3, b.stripe + .45 + i * .3, s0 - .012, s1 + .012], [1, 1], rgb(i % 2 ? '#23272d' : '#e0aa1c'), 'tu');
     if (b.cap) cube(snow, [x0 - .06, x1 + .06, y1 - .02, y1 + .16, s0, s1]);

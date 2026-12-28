@@ -31,10 +31,12 @@ export function overStairs(name,bend,x,{ledge=false,lead=ledge?3:2.6,h=ledge?STR
   return steel(name,a,x,pts,ledge?{w:.55,box:true,solid:true,ledge:true,colour:STONE,street:false,h}:{h,...more});
 }
 
-/* A handrail is too high to hop on from flat snow, so in front of each one somebody has shaped a small lip, as at Foundry Hill. `bump(s,x)` is the snow it adds. */
-export function lipsFor(features,h=.5,run=3.6,w=1.1){
-  const list=features.filter(f=>f.level&&!f.ledge).map(f=>({to:f.s-.35,x:f.x,h,run,w}));
-  return {list,bump:(s,x)=>{let up=0;for(const l of list){const d=s-l.to+l.run, e=(Math.abs(x-l.x)-l.w)/.45;if(d<=0||d>l.run+.3||e>=1)continue;const t=Math.max(0,e);up=Math.max(up,(d<l.run?l.h*(d/l.run)**2:l.h*(1-(d-l.run)/.3))*(1-t*t*(3-2*t)));}return up;}};
+/* A handrail is too high to hop on from flat snow, so in front of each one somebody has shaped a small lip, as at Foundry Hill. Tall things say how big a `bank`
+   they need, {h, run, w, gap}: a bus or a bus stop has snow piled up behind it nearly to its roof, and throws you the last bit. `bump(s,x)` is the snow it adds. */
+export function lipsFor(features,h=.8,run=4,w=1.1){
+  const list=features.flatMap(f=>f.bank?[{to:f.s+.6-(f.bank.gap??.5),x:f.x,h:f.bank.h,run:f.bank.run,w:f.bank.w??f.w/2+.5}]:f.level&&!f.ledge?[{to:f.s-.05,x:f.x,h,run,w}]:[]);
+  const bins=[];for(const l of list)for(let k=Math.floor((l.to-l.run)/8);k<=(l.to+.3)/8;k++)(bins[k]||=[]).push(l);
+  return {list,bump:(s,x)=>{let up=0;for(const l of bins[Math.floor(s/8)]||[]){const d=s-l.to+l.run, e=(Math.abs(x-l.x)-l.w)/Math.max(.45,l.h*.6);if(d<=0||d>l.run+.3||e>=1)continue;const t=Math.max(0,e);up=Math.max(up,(d<l.run?l.h*(d/l.run)**2:l.h*(1-(d-l.run)/.3))*(1-t*t*(3-2*t)));}return up;}};
 }
 
 /* An open office floor. `door` is how wide the front stands open, `desks` rows of desks snow has blown over up to the last 40 cm. */
@@ -94,7 +96,7 @@ export function carPark({s,x,y,levels=5,half=16,storey=3.4,deck=20,ramp=18,first
     const way=(i+seed)%2?1:-1, down=x+way*half/2, hop=x-way*half/2; // the ramp's side, and the side with the edge
     if(i===0)features.push(flat('Roof ledge',a+8,x-3.5*way,9,{h:.4}),flat('Roof bar',a+7,x+4.5*way,8,{w:.07,colour:RED,box:false,solid:false,ledge:false,street:true,h:.38}));
     else if(i<levels-1)features.push(flat(['','Painted kerb','Yellow bar','Long kerb'][i]||'Kerb',a+6,x+way*half*.24,8,i===2?{w:.09,colour:YELLOW,box:false,solid:false,ledge:false,street:true}:{colour:YELLOW,h:.34,w:.4}));
-    if(i)for(const [d,k] of [[3.2,-.8*way],[13.4,.8*way]])if(open*k<.2||i%2)solids.push(box(a+d,a+d+4.3,x+k*half-.95,x+k*half+.95,h-.2,h+1.45,'car','Parked car',{tint:(i*3+d*2|0)%6,cab:(i+(d|0))%3===0}));
+    if(i)for(const [d,k] of [[3.2,-.8*way],[13.4,.8*way]])if(open*k<.2||i%2)features.push({kind:'rail',name:'Snowed-in car',s:a+d-3.2,x:x+k*(half-1.6),colour:['#a8322a','#27507d','#c7cbd0','#5b6b4a'][(i+(d|0))%4],path:[[0,.66],[.5,.66],[1.35,1],[2.75,1],[3.6,.66],[4.6,.66]],h:.66,w:1.7,box:true,solid:true,street:true,ramp:3.4,look:'cabs',cars:1});
     if(i===levels-1){a=b;break;}
     // Down a storey.
     const c=b+ramp, d0=h, d1=h-storey, L=(m,n,line)=>lanes.push({x0:m,x1:n,s0:b,s1:c,line});
@@ -103,10 +105,51 @@ export function carPark({s,x,y,levels=5,half=16,storey=3.4,deck=20,ramp=18,first
     solids.push(box(b+EDGE-.4,b+EDGE-.02,way>0?x0:x,way>0?x:x1,d1-1,d0-.16,'slab','Deck edge'));
     // A low wall between the two, stepping down with the ramp.
     for(let k=b+1.5;k<c-1.5;k+=3){const e=Math.min(c-1.5,k+3), t=Math.max(along(slope,k),along(cliff,k));solids.push(box(k,e,x-.16,x+.16,d1-1,t+.7,'parapet','Wall',{cap:true}));}
-    features.push({kind:'rail',name:['Roof ramp rail','Third floor rail','Second floor rail','Last ramp rail'][i]||'Ramp rail',s:b+2,x:down+way*2.6,colour:YELLOW,parts:[['down',11]],w:.08,bare:true,street:true,h:.5});
+    features.push({kind:'rail',name:['Roof ramp rail','Third floor rail','Second floor rail','Last ramp rail'][i]||'Ramp rail',s:b+2,x:down+way*.4,colour:YELLOW,parts:[['down',11]],w:.08,bare:true,street:true,h:.5,bank:{h:.36,run:2.4,w:1.1,gap:.35}});
     a=c;h=d1;
   }
   return {long:end-s,half,drop:y-low,headroom:storey-slab,lanes,flights:[],features,solids,lights,gaps,levels};
+}
+/* A subway station. Stairs go down off the street in two goes, then there is a long platform with a train standing at it, and a last flight down to where the hill
+   has caught up. `drop` is how far the street falls beside it. */
+export function station({s,x,y,long=158,half=22,drop=13.6,high=4.3}){
+  const x0=x-half, x1=x+half, FLAT=16, REST=4, n=[13,13,12], stairs=n.reduce((a,k)=>a+k,0)*RISE, run=n.reduce((a,k)=>a+k,0)*TREAD, plat=long-FLAT-REST-run-24, left=drop-stairs, tilt=left/(FLAT+REST+plat+24);
+  const line=[[s,y]], flights=[], sets=[];let a=s, h=y;const go=m=>{a+=m;h-=m*tilt;line.push([a,h]);}, down=k=>{const from=[a,h];flights.push({s:a,y:h,n:k,x0,x1});a+=k*TREAD;h-=k*RISE;line.push([a,h]);sets.push([from,[a,h]]);};
+  go(FLAT);down(n[0]);go(REST);down(n[1]);const p=a, py=h;go(plat);down(n[2]);go(24);
+  const top=y+high, end=s+long, first=[...sets[0],...sets[1]], solids=[box(s-.2,end,x0,x1,top,top+.4,'ceiling','Ceiling')], lights=[], at=d=>along(line,d);
+  // Walls: the front with its wide mouth, the street side all the way along, and the back with the way out.
+  for(const [c,e] of [[x0,x-13],[x+13,x1]])solids.push(box(s,s+.35,c,e,y-2,top,'stone','Wall'),box(end-.35,end,c,e,h-1.5,top,'stone','Wall'));
+  solids.push(box(end-.35,end,x-13,x+13,h+4.4,top,'stone','Wall'));
+  for(let d=s;d<end-.1;d+=long/8)for(const c of [x0-.18,x1-.18])solids.push(box(d,Math.min(end,d+long/8),c,c+.36,at(d+long/8)-2,top,'stone','Wall'));
+  for(let d=p+8;d<p+plat-6;d+=14)for(const c of [-.46,.3])solids.push(box(d-.35,d+.35,x+c*half-.35,x+c*half+.35,at(d)-.8,top,'marble','Column'));
+  for(let d=s+7;d<end;d+=12)for(const c of [-.6,0,.6])lights.push(d<p?{s:d,x:x+c*half,y:top-.06,long:3}:{s:d,x:x+c*half,y:at(d)+5,ball:true});
+  const T=(name,d,u,long,more,colour)=>flat(name,p+d,x+u,long,{colour,...more}), last=sets[2], thin={box:false,solid:false,ledge:false,street:true};
+  return {long,half,drop:y-h,headroom:high,lanes:[{x0,x1,s0:s,s1:end,line}],flights,platform:[p,p+plat],lights,gaps:[],solids,features:[
+    overStairs('Station handrail',first,x+3),overStairs('Escalator',first,x-6,{ledge:true,w:.8}),overStairs('Station ledge',first,x+12,{ledge:true}),
+    ...[-3,0].map((u,i)=>flat('Turnstile '+(i+1),s+5.5,x+u,6,{h:.4,w:.24,colour:'#8d99a4'})),
+    {kind:'rail',name:'The last train',s:p+12,x:x-15.5,colour:'#b9c1ca',parts:[['down',24]],h:1.5,w:2.5,box:true,solid:true,street:true,ramp:7,look:'train'},
+    T('Platform bench',8,4,8,{colour:WOOD}),T('Platform edge',26,-9.5,12,{h:.36,w:.7}),T('Yellow bar',30,3,9,{...thin,w:.07,colour:YELLOW}),T('Newspaper stand',46,14,7,{h:.42,w:1.1}),T('Long bench',50,-1,9,{colour:WOOD}),T('Ticket counter',60,8,8,{w:.9,look:'desk',colour:'#4a3a33'}),
+    overStairs('Way out handrail',last,x+1),overStairs('Way out ledge',last,x-7,{ledge:true})]};
+}
+/* A park on the roofs that somebody built and told nobody about. A bank of snow goes up behind a hoarding, the roofs run nearly level while the street falls away beside them,
+   and at the end you drop off the edge onto a long slope of snow somebody shovelled. `street(s)` is how high the street is, `edge` where the roofs stop. */
+export function roofs({s,x,y,long=158,half=16,street,up=2.2}){
+  const x0=x-half, x1=x+half, A=s+3, B=A+13, STEP=s+66, EDGE=s+112, OUT=s+long, G=.056, line=[[s,y],[A,y],[B,y+up]];
+  const h1=y+up-(STEP-B)*G, h2=h1-1.1, h3=h2-(EDGE-STEP)*G, foot=Math.min(OUT-6,EDGE+(h3-street(EDGE+16))/.5);
+  line.push([STEP,h1],[STEP+.05,h2+.35],[STEP+5,h2-5*G],[EDGE,h3],[EDGE+.05,h3-.5],[foot,street(foot)],[OUT,street(OUT)]);
+  const at=d=>along(line,d), solids=[], lights=[];
+  // The hoarding, with the one board that was never nailed down.
+  solids.push(box(s,s+.25,x0,x+5,y-1,y+4.6,'hoarding','Hoarding'),box(s,s+.25,x+13,x1,y-1,y+4.6,'hoarding','Hoarding'));
+  // The walls of the houses, from the street to a low wall round the roof, on the street side and at the back.
+  for(let d=s;d<EDGE-.1;d+=6)for(const c of [x0-.25,x1-.05]){const e=Math.min(EDGE,d+6);solids.push(box(d,e,c,c+.3,street(e)-2,Math.max(at(d),at(e))+1,'brick','Wall',{cap:true}));}
+  for(const [d,u,w,l,tall] of [[30,-11,3,4,2.6],[58,10,4,5,2.9],[84,-12,3.4,3.4,2.4]])solids.push(box(s+d,s+d+l,x+u-w/2,x+u+w/2,at(s+d+l)-.8,at(s+d)+tall,'brick','Stair head',{cap:true}));
+  for(let d=20;d<112;d+=15)for(const c of [-.93,.93])lights.push({s:s+d,x:x+c*half,y:at(s+d)+3.4,ball:true,low:true});
+  const jump=(name,d,u,o)=>({kind:'jump',name,size:'S',s:s+d,x:x+u,h:.9,angle:20,table:3,land:12,width:5,kick:0,...o});
+  return {long,half,drop:y-street(OUT),headroom:9,edge:EDGE-s,lanes:[{x0,x1,s0:s,s1:OUT,line}],flights:[],lights,gaps:[],solids,features:[
+    flat('Skylight ledge',s+22,x-5,9,{w:.9,h:.4}),flat('Chimney rail',s+22,x+2,9,{box:false,solid:false,ledge:false,street:true,w:.07,colour:RED}),jump('Rooftop kicker',30,9,{h:1}),
+    flat('Air duct',s+42,x-3,10,{w:.8,h:.42,colour:'#9aa6b0'}),flat('Laundry pole',s+44,x+3,8,{box:false,solid:false,ledge:false,street:true,w:.09,colour:YELLOW}),
+    {kind:'rail',name:'Water pipe',s:s+72,x:x-6,bare:true,street:true,tube:true,w:.32,h:.4,colour:'#2a5f9e',curve:[[3,0],[3,9],[3,-9],[2,0]],parts:[['down',11]]},flat('Pigeon loft',s+76,x+1,8,{w:1.3,h:.4,colour:WOOD}),flat('Pool edge',s+74,x+8,10,{w:.7}),
+    jump('Off the roof',98,-2,{h:.9,table:3.2,land:14,width:6}),flat('Gutter',s+92,x+11,10,{w:.5,h:.4,colour:'#8d99a4'})]};
 }
 /* A stone bridge to ride under: `wide` is the opening, `deep` how far it is through. */
 export function bridge({s,x,y,wide=12,deep=6,high=4.4,half=24,rise=2.2}){
@@ -118,7 +161,7 @@ export function shed({s,x,y=()=>0,long=18,half=1.7,high=3}){
   const solids=[];for(let d=0;d<long;d+=6){const e=Math.min(long,d+6), h=y(s+d);solids.push(box(s+d,s+e,x-half,x+half,h+high,h+high+.9,'shed','Roof',{cap:true}));for(const k of [-1,1])solids.push(box(s+d+.4,s+d+.52,x+k*(half-.15)-.06,x+k*(half-.15)+.06,h-.6,h+high,'pole','Post'));}
   return {long,half,drop:0,headroom:high,lanes:[],flights:[],features:[],solids,lights:[],gaps:[]};
 }
-export const ROOMS={office,hallStairs,stairwell,lobby,carPark,bridge,shed};
+export const ROOMS={office,hallStairs,stairwell,lobby,carPark,station,roofs,bridge,shed};
 
 /* ---------- riding among boxes ----------
    `boxed(list, height)` answers three questions about solids, and is all that a course needs to have them:

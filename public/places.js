@@ -29,7 +29,7 @@ export const NOTES={
   steelyard:{name:'The Steel Yard',place:'Our own hill',say:'Rails and barrels in every size and bend.'},
   needle:{name:'The Needle',place:'Made-up backcountry',say:'Rock chutes, tight trees, deep snow.'},
   foundry:{shelf:'city',name:'Foundry Hill',place:'Made-up city streets',say:'A packed street jam: rails side by side, wall rides, ledges, stairs and a crowd.'},
-  newyork:{shelf:'city',name:'New York, snowed in',place:'A dream of the city',say:'Through a tower, down a car park, into the park.'},
+  newyork:{shelf:'city',name:'New York, snowed in',place:'A dream of the city',say:'Pick your own way: streets, a tower, the subway, a park on the roofs.'},
   academy:{name:'STEEZ! Academy',place:'Our own hill',say:'Gentle and wide. Learn it here.'},
   knuckle:{name:'Knuckle Hill',place:'Our own hill',say:'Butter it, pop it, float low over the edge.'},
   superpipe:{name:'Superpipe',place:'22 ft walls',say:'Drop in and hold on.'},

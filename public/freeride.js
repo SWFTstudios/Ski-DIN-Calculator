@@ -134,7 +134,7 @@ function stretch(gap,by,push,c,sink,dt){
    It only touches your speed, never your line. Holding a tuck says you want the speed, and without help it is all yours. Gives m/s² of slowing. */
 function settingUp(p,course){
   if(!p.own||p.level==='advanced'||p.gas>.35||p.v<5||p.surface!=='snow'||p.pipe||p.windup)return 0;
-  let best=null, near=45;
+  let best=null, near=45; // up a bank of snow to a roof you need the speed for the climb as well
   for(const f of steels(p,course)){
     if(f.bonk||f.giant||f===p.missed)continue; // the giant rails of a made-up mountain are there to be taken flat out
     const d=f.on-along(f,p), way=askew(f,p);if(d<.5||d>near||Math.abs(way)>.25||Math.abs(beside(f,p)+Math.sin(way)*d)>f.w/2+(p.setting?1.6:.8))continue;
@@ -142,7 +142,7 @@ function settingUp(p,course){
   }
   if(!best)return 0;
   if(course.features.some(f=>f.kind==='jump'&&f.s>p.s-1&&f.s+f.end<best.s+best.on&&!best.gap&&Math.abs(f.x-p.x)<f.width/2))return 0; // a jump comes first
-  const want=Math.max(paceFor(best,p.level),best.gap?9:0), left=Math.max(1,near-p.v*.5), need=(p.v**2-want**2)/2/left;
+  const flat=Math.max(paceFor(best,p.level),best.gap?9:0), want=best.bank?Math.sqrt(flat**2+2.4*G*best.bank.h):flat, left=Math.max(1,near-p.v*.5), need=(p.v**2-want**2)/2/left;
   if(p.v<=want||!p.setting&&need<1.8)return 0;
   return Math.min(need,7);
 }

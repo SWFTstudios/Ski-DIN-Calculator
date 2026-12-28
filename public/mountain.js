@@ -369,7 +369,7 @@ export function makeMountain(course, gloom) {
     const rows = []; for (let s = a; s < b - .01; s += step) rows.push(s); rows.push(b);
     if (step < 1) for (const l of lips) if (l > a && l < b) rows.push(l, l + .03); rows.sort((p, q) => p - q);
     // A halfpipe gets its own columns, spread evenly along the snow, because its walls are nearly upright.
-    const pipe = course.pipes.find(f => f.s < b && f.s + f.end > a), n = pipe ? step < 1 ? 120 : 64 : Math.ceil(38 / dx) * 2, W = n + 1 + out.length * 2, pos = [], uv = [], col = [], soft = [], trail = [], off = [];
+    const pipe = course.pipes.find(f => f.s < b && f.s + f.end > a), n = pipe ? step < 1 ? 120 : 64 : Math.ceil((city?.seams ? Math.max(38, course.half(a)) : 38) / dx) * 2, W = n + 1 + out.length * 2, pos = [], uv = [], col = [], soft = [], trail = [], off = [];
     rows.forEach((s, j) => { const h = course.half(s) + 1.2, cx = course.centre(s), xs = pipe ? pipe.columns(n, h).map(x => x + pipe.x) : Array.from({ length: n + 1 }, (_, k) => -h + 2 * h * k / n);
       // The mesh follows the cut edges of a takeoff, so they are drawn as clean lines and not as steps.
       if (step < 1 && !pipe) for (const e of edges) if (s > e.a && s < e.b) for (const x of e.xs) { const k = Math.round((x + h) / 2 / h * n); if (k > 0 && k < n) xs[k] = x; }
