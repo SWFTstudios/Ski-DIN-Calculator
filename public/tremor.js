@@ -68,6 +68,8 @@ export function tremorPose(p,pose,free=1){
   // The back folds after the knees, the arms drop and come up, and the head nods last.
   pose.lean+=f*(.2*mix(p.hitK*.4,p.hitH,.7)*k.back+.008*shiv*up*slow);
   pose.arms=Math.max(0,pose.arms-f*(.34*p.hitK*k.back-.02*shiv*Math.sin(TAU*4.1*t+2)));
+  // Coming up out of a landing the hands wait before they hang again: straight down, they would go into thighs that are still folded.
+  if(pose.hang)pose.hang*=1-f*.5*p.hitK*smooth(p.hitT,.2,.45)*(1-smooth(p.hitT,.8,1.15));
   pose.nod=(pose.nod||0)+f*(.3*p.hitH*k.head+.016*shiv*up*slow);
 }
 /* For the eyes. What reaches them: knocks and chatter, 1 being what the camera always did with ordinary legs. */
