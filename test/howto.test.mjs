@@ -22,6 +22,7 @@ test('Every trick says how to do it in the game, in every way of playing, and ha
     if(t.motion.grab)assert.ok(rows.some(r=>r.part==='Grab'),t.id+' has no way to grab '+t.motion.grab);
   }
 });
+// The riders here have Tricks on Guided, which is how the lab always rides (dropAt's `lab` in world.js).
 // A key is all the way or nothing: two together lean into the corner, and Q and E are a set angle.
 const onKeys=(g,keys)=>keys&&g.x&&g.y?{...g,...Math.abs(g.x)>Math.abs(g.y)?{x:Math.sign(g.x),y:Math.sign(g.y)}:{x:Math.sign(g.x)*.55,y:Math.sign(g.y)*.83}}:g;
 const callOf=t=>rideMove(moveOf(t,howto.plan(t,dial(t.sport==='board')))).p.feat?.name;

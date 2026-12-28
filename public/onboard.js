@@ -130,7 +130,7 @@ function makeOnboard(app){
   let drill=null, flew=0, down=0, full=false;
   function place(){
     const {t,q}=drill, f=q.name&&app.world().features().find(f=>f.name===q.name);flew=down=0;app.clear();
-    app.world().dropAt({s:f?Math.max(4,f.s-q.back):q.s,x:f?f.x+(q.x||0):q.x,v:q.v,sw:q.sw,turn:q.turn});
+    app.world().dropAt({s:f?Math.max(4,f.s-q.back):q.s,x:f?f.x+(q.x||0):q.x,v:q.v,sw:q.sw,turn:q.turn,lab:true});
     const p=app.world().stats();drill.feat=p.feat;drill.falls=p.stats.falls;drill.over=false;drill.tries++;drawTally();
   }
   function drawDrill(){
