@@ -91,6 +91,8 @@ body[data-ride=paused]:not([data-lesson]) #v-ride.paused #pause{display:block;po
   #camPick:not(.open,.flash) button[aria-pressed=true]{background:none;color:#fff}
   .keys #v-ride #rec{top:86px;right:20px}
 }
+/* Before you push off, a wide but short window has the Ride button beside Menu too */
+@media(min-width:900px) and (max-height:560px) and (orientation:landscape) and (hover:hover) and (pointer:fine){.keys #v-ride.paused #camPick{right:calc(72px + var(--pauseWide,160px) + 8px)}}
 @media(min-width:900px) and (max-width:1420px) and (hover:hover) and (pointer:fine){.keys #v-ride #camPick:is(.open,.flash){flex-direction:column}.keys #ways .right{margin-left:0}}
 /* A wide but short window has the small speed box of a phone held sideways, so the numbers are small too */
 @media(min-width:900px) and (max-height:560px) and (orientation:landscape){
