@@ -2031,8 +2031,10 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     pose.crouch+=.5*fold-.12*tall;pose.lean+=.6*fold-.08*tall;
     const hands=Math.max(tall,fold);
     if(hands>.002)pose.fling=[1,-1].map(s=>({x:.11+.12*fold,y:.33*tall-.27*fold,z:.05+.1*fold,w:Math.min(1,hands)}));
-    else{const deep=ease_(clamp((Math.abs(p.edge)-.72)/.24,0,1))*fast*(1-clamp(Math.abs(p.press)*3,0,1))*(1-p.crouch), low=p.edge>0?1:0;
-      if(deep>.002&&!pose.fling)pose.fling=[0,1].map(i=>i===low?null:(p.edge*side<0?{x:.14,y:.03,z:.28,w:.85*deep}:{x:.3,y:.03,z:.05,w:.85*deep}));}
+    // The long arm comes out with the turn and floats back in after it, never faster than an arm moves.
+    const out=follow_(m.long||={on:1,x:0,m:0,v:0},Math.sign(p.edge)*ease_(clamp((Math.abs(p.edge)-.6)/.36,0,1))*fast*(1-clamp(Math.abs(p.press)*3,0,1))*(1-p.crouch),7,dt_);
+    if(hands<=.002){const deep=Math.min(1,Math.abs(out)), low=out>0?1:0;
+      if(deep>.002&&!pose.fling)pose.fling=[0,1].map(i=>i===low?null:(out*side<0?{x:.14,y:.03,z:.28,w:.85*deep}:{x:.3,y:.03,z:.05,w:.85*deep}));}
   }
   /* Laid right over in a turn, you sink low and one hand trails on the snow. */
   if(!air&&!rail&&!p.pipe&&!sticks&&!p.tumble){
