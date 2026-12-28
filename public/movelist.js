@@ -154,8 +154,8 @@ const steel=(sport,name,note,{kind='rail',v=8.5,side=0,on=0,swaps=[],out,slide,r
     }else if(p.rail){
       if(mem.air){mem.air=false;mem.sat=t;mem.hops=(mem.hops??-1)+1;}mem.sat??=t;
       const sat=t-mem.sat;p.move=balance(p);slide?.(p,sat,c,mem,end);
-      if(mem.hops<swaps.length&&sat>hold)pop(p,c);
-      else if(out&&end<.3&&!mem.out){mem.out=true;pop(p,c);}
+      if(mem.hops<swaps.length&&sat>hold){p.move=swaps[mem.hops](Object.create(p,{startYaw:{value:p.yaw}}));pop(p,c);} // the stick goes over with the pop: a last nudge for balance could turn you the other way
+      else if(out&&end<.3&&!mem.out){mem.out=true;p.move=typeof out==='function'?out(p):out;pop(p,c);}
     }else{mem.air=true;const n=mem.hops??-1;p.move=mem.out?(typeof out==='function'?out(p):out):n<0?(typeof on==='function'?on(p):on):swaps[n]?swaps[n](p):0;}
   },
   from:(p,t,mem,c)=>p.s>100+c.rails[0].on-p.v*(sport==='board'?1.35:.75),to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
