@@ -20,6 +20,7 @@ import { turnHead, poseHead, front } from './neck.js';
 import { moment, carry } from './steez.js';
 import { realMotion } from './real.js';
 import { FRESH, WIDE, legs, prepare, winding, twistOf, edgeOf, taller, windUp } from './takeoff.js';
+import { SIDEFLIP, startFlip, sideFlip, turnedAcross, squareYaw, flipName } from './sideflip.js';
 import { HUCK, SOFT, LOW, crestAt, lipOf, leave as leaveCrest, reaching, kindly, FORGIVE, floatOver, dragging, tipTo, tally, heave, goOver, balled, overName } from './huck.js';
 import { wallRide, wallPop, wallPose } from './wallride.js';
 import { HOP as HOP_ROUND, OFF, STAND, STEEL, skiGap, steelFeet, steelGap, steelPose, deckPose } from './steel.js';
@@ -74,7 +75,7 @@ export function spawn(course,s=0,x=0){
   return {level:'advanced',board:false,goofy:false,kg:84,tall:1,flick:false,gripTimer:0,approach:null,flex:.26,reach:0,airTime:0,sway:0,arm:.35,
     s,x,y:course?course.height(s,x):0,v:0,vy:0,turn:0,rate:0,grade:0,load:1,lie:0,going:false,heading:0,yaw:0,pitch:0,spin:0,flip:0,
     surface:'snow',rail:null,slideTime:0,centerTime:0,slid:0,review:null,reviewTime:0,settleYaw:0,pressure:0,padPressure:0,pressV:0,sitBack:0,pressTime:0,loaded:0,
-    pivotTurn:0,pivotRate:0,railFlight:null,float:false,drop:0,dropV:0,pedal:0,pedalV:0,shoulders:0,...FRESH,...HUCK,...SAVE,kick:0,steeled:0,stand:0,footL:.5,footR:.5,ball:0,setting:false,swap:null,...STEEL,...JAM,buzz:0,ripple:0,shock:0,
+    pivotTurn:0,pivotRate:0,railFlight:null,float:false,drop:0,dropV:0,pedal:0,pedalV:0,shoulders:0,...FRESH,...HUCK,...SIDEFLIP,...SAVE,kick:0,steeled:0,stand:0,footL:.5,footR:.5,ball:0,setting:false,swap:null,...STEEL,...JAM,buzz:0,ripple:0,shock:0,
     soft:0,sink:0,sinkV:0,stopping:'',slash:0,plow:0,slashSide:1,check:0,pullTime:0,pullMost:0,
     touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
     skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,laid:0,railSupport:0,twin:null,
@@ -627,7 +628,7 @@ function launch(p,impulse,approach=null){
   p.approach=approach;p.airTime=0;p.takeoff={s:p.s,x:p.x,y:p.y};p.tickN=0;
   p.fromRail=!!p.rail;p.rail=p.twin=null;p.surface='air';p.startYaw=p.yaw;p.popped=impulse>1;
   p.spin=spin;p.flip=0;p.pitch=0;p.axis=0;p.lean=0;p.settling=false;p.slip=false;
-  p.fresh=true;p.style=null;p.laid=0;p.shoulder=false;p.axisGoal=0;p.dip=0;p.wayWas=p.way;p.dipFree=!!p.way;p.manual=0;p.poise=p.poiseV=0;
+  startFlip(p);p.fresh=true;p.style=null;p.laid=0;p.shoulder=false;p.axisGoal=0;p.dip=0;p.wayWas=p.way;p.dipFree=!!p.way;p.manual=0;p.poise=p.poiseV=0;
   p.grabbed='';p.buffer=0;p.grip=null;p.sector=null;p.grabs=[];p.boned=[];p.liftAt=-9;p.restFor=0;p.left=1;p.carry=p.resume;p.low=false;p.way=p.combo=0;p.rate=0;
   // Riding over a bump, a tuck or a brake never carries into a flip, and a gentle steer never carries into a spin.
   // Popping with the stick held out is different, see carryOver.
@@ -923,7 +924,7 @@ function contact(p,course,rail,rideOn=false,tube=null,twin=null){
     const offAxis=Math.abs(p.lean)>.62 && !flips && Math.abs(rotation)>=180?120:0;
     const airScore=Math.round(grabScore)+450*Math.abs(flips)+offAxis;
     if(rail){
-      if(flips)p.chain.push(trickName(0,flips,0,sw));
+      if(flips)p.chain.push(p.board?flipName(p,flips):trickName(0,flips,0,sw));
       if(gapped){const far=Math.hypot(p.s-p.takeoff.s,p.x-p.takeoff.x);p.chain.push('Rail gap');p.bank+=80+Math.round(40*far);}
       const sideOn=Math.abs(Math.sin(base-(p.crossing?0:way)))>.8;
       if(p.crossing&&last!==rail&&(sideOn||p.fromRail)){
@@ -963,7 +964,7 @@ function contact(p,course,rail,rideOn=false,tube=null,twin=null){
       p.bank+=Math.abs(rotation)+airScore;
       announce(p,p.chain.join(' · '));
     }else if(!p.slip){
-      if(p.fromRail && flips)p.chain.push(trickName(0,flips,0,sw));
+      if(p.fromRail && flips)p.chain.push(p.board?flipName(p,flips):trickName(0,flips,0,sw));
       const low=tally(p,snap), pressed=low?.butter&&!flips; // over a knuckle the butter and the spin after it are one trick
       if(pressed&&/butter/.test(p.chain.at(-1)||''))p.chain.pop();
       let turned=Math.abs(rotation), spun=pressed?Math.abs(low.turned):turned;
@@ -976,7 +977,7 @@ function contact(p,course,rail,rideOn=false,tube=null,twin=null){
         }
       }
       else if(!p.fromRail&&!rotation&&!flips&&sw&&!p.board&&p.popped&&p.airTime>.55)p.chain.push('Zero spin');
-      else if(!p.fromRail && (rotation||flips))p.chain.push(trickName(rotation,flips,p.lean,sw,p.shoulder));
+      else if(!p.fromRail && (rotation||flips))p.chain.push(p.board&&!rotation?flipName(p,flips):trickName(rotation,flips,p.lean,sw,p.shoulder));
       else if(rotation&&!low) {
         const pretzel=p.fromRail && Math.abs(rotation)>=270 && Math.sign(turn)===-p.entry;
         const kfed=pretzel&&!p.board&&p.swap?.front&&p.swap.dir===-Math.sign(rotation)&&Math.abs(rotation)===270&&!flips;
@@ -1068,6 +1069,9 @@ function styled(p,st,out,dt){
   p.axis=follow(p.axis,over?p.axisGoal:0,9,dt);
 }
 function rotate(p,dt){
+  sideFlip(p,dt);if(turnedAcross(p)&&p.move){const x=p.move;p.move=0;turnOver(p,dt);p.move=x;}else turnOver(p,dt);
+}
+function turnOver(p,dt){
   const helped=p.level!=='advanced';
   if(p.over&&!p.slip&&!p.style&&(Math.abs(p.trail)>.08||p.hands>.05||reaching(p)&&p.clear<LOW)&&Math.abs(p.flip)<4&&Math.abs(p.pitch)<1){
     // Low over a knuckle: the spin is yours as always, and the loaded end hangs down to the snow whichever way it points.
@@ -1146,7 +1150,7 @@ function grab(p,dt){
   p.gripTimer=Math.max(0,p.gripTimer-dt);
   if(p.held && p.sector===null && !p.carry && !(p.hands>0||p.huck?.drag||reaching(p)&&p.clear<LOW)){p.restFor+=dt;if(p.restFor>.16)aimGrab(p,'rest',p.tweak);}
   if(!p.held && !p.gripTimer)p.grip=null;
-  const on=p.left>.17?p.grip:null; // let go in time to land
+  const on=p.left>.17&&!((p.squareTo||p.squared)&&p.grip==='shifty')?p.grip:null; // let go in time to land
   if(on && !(on in p.holds))p.holds[on]=0;
   for(const id in p.holds){
     // A hand starts slowly, flies, and settles on the edge, and comes off the same way.
@@ -2146,7 +2150,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   if(drag)pose.float*=1-drag.w;
   pose.put=put||drag;if(put?.free)pose.free=put.free;
   r.pose(pose);
-  if(air){orient(r,p.yaw,p.pitch,p.axis);if(drag)tipped(r,front(p,board),drag.lay*drag.w);if(p.cork)corked(r,p.turn,-.42*p.cork);}else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);
+  if(air){orient(r,p.yaw+squareYaw(p),p.pitch,p.axis);if(drag)tipped(r,front(p,board),drag.lay*drag.w);if(p.cork)corked(r,p.turn,-.42*p.cork);}else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);
   lay(r,bend,p.lie,p.turn,(rail||tipping?-leans*.34:-lean)-1.15*sit*p.downSide,dig,p.wall||0);
   // On the ground the whole body turns: `lay` onto the back or front, `roll` onto a side, `over` head over heels the way you were going.
   if(put)laid(r,p.yaw,front(p,board),p.turn,put);

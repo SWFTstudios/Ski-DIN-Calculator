@@ -123,7 +123,7 @@ const hit=(group,sport,name,note,{size='big',v=size==='mid'?12:15,lead=.9,tail=.
       mem.flew=true;p.move=p.gas=0;
       if(turn){const done=Math.abs(p.yaw-p.startYaw), need=Math.abs(turn)*rad;if(done+Math.abs(p.spin)*.16<need-.45)p.move=Math.sign(turn)*(p.airTime<.12?1:clamp((need-done)/Math.max(.3,p.left-.55)/8.5,.45,1));} // only as fast as the flight asks for, so it comes round as the snow does
       air?.(p,p.airTime,mem);
-      if(grab!==undefined){const on=p.airTime>.22&&p.left>.42;if(on)loadPad(p,far*Math.sin(grab*pi/4),far*Math.cos(grab*pi/4),c,!!second);else if(p.held)release(p,c);}
+      if(grab!==undefined){const on=p.airTime>.22&&p.left>.42&&!mem.let_;if(on)loadPad(p,far*Math.sin(grab*pi/4),far*Math.cos(grab*pi/4),c,!!second);else if(p.held){release(p,c);if(p.airTime>.3)mem.let_=true;}}
     }else{p.move=p.gas=0;if(p.held)release(p,c);mem.landed??=t;}
   },
   from:p=>p.surface==='air'||p.lipIn!==null&&p.lipIn<lead,to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
@@ -205,6 +205,10 @@ const aim=(p,a,k=1)=>{p.move=k*Math.sin(a*rad);p.gas=k*Math.cos(a*rad);};
 // Rolls the stick round the edge from one side to another just before the lip. This is what picks a cork, a misty or a flatspin.
 const rollStick=(from,to)=>({wind:(p,left)=>{if(left<.45)aim(p,from+(to-from)*clamp((.2-left)/.16,0,1));},air:(p,t)=>{if(p.left>.5&&t<.6)aim(p,to);}});
 const flip=way=>({wind:(p,left)=>{if(left<.45)p.gas=way;},air:p=>{p.gas=Math.abs(p.pitch)<3?way:0;}});
+// A straight flip with the board turned across: the grab thumb held in the middle on the way over, and the stick a little to one `side` for back first.
+const squared=(way,side=0)=>({wind:(p,left)=>{if(left<.45)p.gas=way;},air(p,t,mem){const c=jumpHill('big');p.gas=Math.abs(p.pitch)<3?way:0;
+  if(t>.05&&p.left>.4){p.move=t>.1?side*.4:0;loadPad(p,0,0,c);}else if(p.held)release(p,c);}});
+const held=(s,id)=>{const {ring}=dial(s==='board'), at=ring.findIndex(r=>r.includes(id));return {name:grabInfo(s==='board',id).name,how:{grab:at,second:ring[at][0]!==id}};};
 const tap=way=>p=>Math.abs(p.yaw-p.startYaw)<2.2?way:0;
 
 /* Real riders doing each grab: a video, where in it the grab comes, and who made it. The poses in rider.js were checked against these. */
@@ -300,6 +304,22 @@ export const MOVES=[
   street(BOARD,'Rail to rail','Across the first rail, a hop to the side, and across the next.',{key:'transfer',last:2,hill:()=>bars([0,0,11],[3,2,13]),each:across(1),says:/Transfer/}),
   street(BOARD,'Rail to rail from a 50-50','A one, two: front boot up while the back one pops, and the front one down first.',{key:'transfer-straight',last:2,on:0,hill:()=>bars([0,0,11],[3,2,16]),each:across(1),says:/Transfer/}),
   street(BOARD,'Rail gap','Off the end of one and onto the start of the next.',{key:'rail-gap',last:2,hill:()=>bars([0,0,7],[9.5,0,9,.3]),each:(p,t,n,c)=>n===0&&p.s>106,says:/Rail gap/}),
+  /* one trick into the next on the same rail. The thumb only shifts your weight, so each one grows out of the last. */
+  ...[['blunt-boardslide','Blunt slide into a boardslide','Off the tail and down onto the middle of the board.',1,[-1,0],/Blunt slide/],
+    ['boardslide-blunt','Boardslide into a blunt slide','Flat and quiet first, then all the way back onto the tail.',1,[0,-1],/Blunt slide/],
+    ['blunt-noseslide','Blunt slide into a noseslide','From the tail through the middle and up onto the nose.',1,[-1,1],/Blunt slide · Noseslide/],
+    ['noseslide-blunt','Noseslide into a blunt slide','The other way: off the front boot and back onto the tail.',1,[1,-1],/Noseslide · Blunt slide/],
+    ['tailslide-noseblunt','Tailslide into a noseblunt','The weight crosses the board from the back boot to the front one.',-1,[-1,1],/Tailslide · Noseblunt slide/],
+    ['noseblunt-tailslide','Noseblunt into a tailslide','Off the nose, through the middle, and sat down on the tail.',-1,[1,-1],/Noseblunt slide · Tailslide/],
+    ['noseblunt-lipslide','Noseblunt into a lipslide','Down off the nose until the board lies flat across the rail.',-1,[1,0],/Lipslide · Noseblunt slide/],
+    ['nose-tail-press','Nose press into a tail press','Along the rail like a seesaw: over the front boot, then all the way back.',0,[1,-1],/Nose press · Tail press/],
+    ['tail-nose-press','Tail press into a nose press','Sat back, then up and over the front boot.',0,[-1,1],/Tail press · Nose press/]].map(([key,name,note,on,[a,b],says])=>
+      steel(BOARD,name,note,{key,kind:'long',v:7.6,...(on?{side:-1.1,on,start:{level:'beginner'}}:{}),slide:(p,t)=>{p.gas=t<.1?0:t<1.1?a:b;},says})),
+  ...[['blunt-swap','Blunt slide, swap, tailslide','Pop off the tail, half way round, and down across the rail the other way.',1,-1,-1,p=>Math.sin(p.startYaw)>0?-1:1,/Blunt slide.*swap.*Tailslide/],
+    ['tailslide-swap','Tailslide, swap, noseslide','Half a turn between them, off the back boot and onto the front one.',-1,-1,1,p=>Math.sin(p.startYaw)>0?-1:1,/Tailslide.*swap.*Noseslide/]].map(([key,name,note,on,a,b,turn,says])=>
+      steel(BOARD,name,note,{key,kind:'long',v:6.4,side:-1.1,on,hold:.85,swaps:[turn],start:{level:'beginner'},slide:(p,t,c,mem)=>{p.gas=mem.hops?b:t>.05&&t<.75?a:0;},says})),
+  steel(BOARD,'Tail press, then across','Pressed along the rail, a small hop, and a quarter turn into a boardslide.',{key:'press-boardslide',kind:'long',v:7.6,hold:1.05,swaps:[()=>1],slide:(p,t,c,mem)=>{p.gas=!mem.hops&&t>.1&&t<.95?-1:0;},says:/Tail press/}),
+  steel(BOARD,'Blunt slide, 270 out','Held on the tail to the end, then three quarters of a turn off it.',{key:'blunt-270',kind:'long',side:-1.1,on:1,start:{level:'beginner'},out:p=>Math.sin(p.startYaw)>0?1:-1,slide:(p,t,c,mem,end)=>{p.gas=t>.1&&end>.5?-1:0;},says:/Blunt slide.*(270|450)/}),
   steel(BOARD,'Nose press on a rail','Weight on the front boot, the tail bent up behind.',{key:'rail-nose-press',kind:'long',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
   steel(BOARD,'Tail press on a rail','Weight on the back boot, the nose bent up in front.',{key:'rail-tail-press',kind:'long',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
   steel(BOARD,'Across two rails','Sideways between two rails, nose on one and tail on the other.',{key:'two-rails',kind:'pair',on:1,says:/Across both/}),
@@ -328,8 +348,14 @@ export const MOVES=[
   ...both(s=>[
     ...[180,360,540,720,900,1080].map(n=>hit('air',s,`${s==='board'?'Frontside':'Left'} ${n}`,n<540?'Head and shoulders lead, the feet follow.':'Tight in the middle, opening up to spot the landing.',{key:'spin-'+n,turn:n,size:n<360?'mid':'big',says:new RegExp(n+'°')})),
     hit('air',s,`${s==='board'?'Backside':'Right'} 360`,'The same spin the other way, looking over the other shoulder.',{key:'spin-back-360',turn:-360,says:/360°/}),
-    hit('air',s,'Backflip','Head back, hips up, laid out until the snow comes into view.',{key:'backflip',...flip(-1),says:/ackflip/}),
-    hit('air',s,'Front flip','Chest down over the tips and round.',{key:'front-flip',...flip(1),says:/ront flip/}),
+    ...(s==='ski'?[hit('air',s,'Backflip','Head back, hips up, laid out until the snow comes into view.',{key:'backflip',size:'mid',...flip(-1),says:/Backflip/}),
+    hit('air',s,'Front flip','Chest down over the tips and round.',{key:'front-flip',size:'mid',...flip(1),says:/Front flip/})]:[
+    hit('air',s,'Wildcat','Straight back over the tail, like a cartwheel, with the board pointing the way you ride.',{key:'air-wildcat',size:'mid',...flip(-1),says:/Wildcat/}),
+    hit('air',s,'Tamedog','Straight over the nose, the wildcat the other way.',{key:'air-tamedog',size:'mid',...flip(1),says:/Tamedog/}),
+    hit('air',s,'Backflip','The board turns across and the chest looks down the hill, then back over the heels. It comes straight again to land.',{key:'backflip',size:'mid',...squared(-1),says:/Backflip/}),
+    hit('air',s,'Front flip','The board turns across, the chest leads and folds down over the toes.',{key:'front-flip',size:'mid',...squared(1),says:/Front flip/}),
+    hit('air',s,'Backflip, back first','Turned the other way, with your back down the hill: over the heels, the way you are flying.',{key:'backflip-back',size:'mid',...squared(1,-1),says:/Backflip/}),
+    hit('air',s,'Front flip, back first','Your back down the hill, and over the toes against the way you are flying.',{key:'front-flip-back',size:'mid',...squared(-1,-1),says:/Front flip/})]),
     hit('air',s,'Cork','Off axis: back and round at the same time.',{key:'cork',...rollStick(180,90),says:/cork/i}),
     hit('air',s,'Misty','Forward over the shoulder with a spin.',{key:'misty',...rollStick(0,90),says:/misty/i}),
     hit('air',s,'Flatspin','Laid flat on the back while spinning.',{key:'flatspin',...rollStick(90,180),says:/flatspin/i}),
@@ -344,6 +370,15 @@ export const MOVES=[
     return [hit('grabs',s,name,'Knees come up to the hand, and the hand closes round the edge.',{key:'grab-'+id,grab:at,second,says}),
       ...(g.tw?[hit('grabs',s,name+', tweaked','The same grab pushed as far as the body goes.',{key:'grab-'+id+'-tweaked',grab:at,second,far:1,says:new RegExp('Tweaked '+says.source,'i')})]:[])];
   });}),
+
+  /* spins and flips with a grab: thrown first, grabbed once the legs are up, and let go to spot the landing */
+  ...[[SKI,360,'safety'],[SKI,-360,'mute'],[SKI,540,'mute'],[SKI,720,'japan'],[SKI,-720,'tail'],[SKI,900,'safety'],[SKI,1080,'mute'],
+    [BOARD,180,'indy'],[BOARD,-180,'method'],[BOARD,360,'indy'],[BOARD,-360,'mute'],[BOARD,540,'melon'],[BOARD,-540,'mute'],[BOARD,720,'indy'],[BOARD,-720,'melon'],[BOARD,900,'tail'],[BOARD,-1080,'mute']].map(([s,turn,id])=>{const g=held(s,id);
+      return hit('air',s,`${s===BOARD?turn>0?'Frontside':'Backside':turn>0?'Left':'Right'} ${Math.abs(turn)} ${g.name.toLowerCase()}`,'The shoulders throw it, the knees come up to the hand, and letting go opens you up for the snow.',{key:`spin-${turn>0?'':'back-'}${Math.abs(turn)}-${id}`,turn,size:Math.abs(turn)<360?'mid':'big',...g.how,says:new RegExp(Math.abs(turn)+'°.*'+g.name,'i')});}),
+  ...[[SKI,'Cork',180,90,'mute'],[SKI,'Misty',0,90,'safety'],[BOARD,'Cork',180,90,'indy'],[BOARD,'Misty',0,90,'mute']].map(([s,name,from,to,id])=>{const g=held(s,id);
+    return hit('air',s,`${name} ${g.name.toLowerCase()}`,'Off axis with a hand on the edge the whole way round.',{key:word(name)+'-'+id,...rollStick(from,to),...g.how,says:new RegExp(name+'.*'+g.name,'i')});}),
+  ...[[SKI,'Backflip','backflip',-1,'mute'],[SKI,'Front flip','front-flip',1,'safety'],[BOARD,'Wildcat','wildcat',-1,'melon'],[BOARD,'Tamedog','tamedog',1,'indy']].map(([s,name,key,way,id])=>{const g=held(s,id);
+    return hit('air',s,`${name} ${g.name.toLowerCase()}`,'Over once, with the grab held until the snow comes into view.',{key:key+'-'+id,...flip(way),...g.how,says:new RegExp(name+'.*'+g.name,'i')});}),
 
   /* landings and falls */
   ...both(s=>[

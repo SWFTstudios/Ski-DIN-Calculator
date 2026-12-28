@@ -341,9 +341,9 @@ export function makeRider(o) {
   }
   // `contour` is how far each end [tail, tip] is pushed up by the shape of the snow it lies on.
   // `hung` is how much of the weight is off, 0 to 1: that is when camber shows, because standing on it presses it flat.
-  function deflect(press, vibration, flexion, curls, end, contour, hung = 0, arc = 0) {
+  function deflect(press, vibration, flexion, curls, end, contour, hung = FLAT, arc = 0) {
     runners.forEach((runner, j) => {
-      const {attr, profile, slack} = runner, free = slack ? hung : 0, buzz = vibration?.[j] || 0, flex = flexion?.[j] || 0, a = curls?.[j] || 0, [tail, tip] = contour?.[j] || FLAT;
+      const {attr, profile, slack} = runner, free = slack ? hung[j] ?? hung[0] ?? 0 : 0, buzz = vibration?.[j] || 0, flex = flexion?.[j] || 0, a = curls?.[j] || 0, [tail, tip] = contour?.[j] || FLAT;
       if (runner.curled) { attr.array.set(runner.flat); runner.shade.array.set(runner.lit); attr.needsUpdate = runner.shade.needsUpdate = true; runner.curled = false; }
       if (!runner.bent && !press && !buzz && !flex && !a && !tail && !tip && !free && !arc) return;
       for (let i = 0; i < attr.count; i++) {
@@ -704,8 +704,10 @@ export function makeRider(o) {
     const press = p.press || 0, stood = pressOf(p), across = p.crossRail || 0, rigid = board ? press : press * across, arc = board ? p.arc || 0 : 0, angle = (board ? .25 - .2 * clamp(Math.abs(arc) * 3) : .205) * rigid; // what the board does by bending it doesn't do by tipping
     const plantedRise = Math.abs(Math.sin(angle)) * half * .76 + Math.sin(angle) * mid - .027 * half * Math.abs(rigid);
     // The two skis never stand quite the same: one rides a little higher than the other.
-    const tilts = [1, -1].map(s => stood.angle * (1 + .07 * s)), stands = tilts.map(a => standAt(a, stood.end));
-    deflect(rigid, p.vibration, p.flexion, tilts, stood.end, p.contour, p.hung || 0, arc);
+    // `dangling` is how far each ski is off the steel on its own. Nothing presses on that one, so it keeps the shape it was built with, and the other carries you.
+    const hangs = p.dangling || FLAT, tilts = [1, -1].map((s, i) => stood.angle * (1 + .07 * s) * (1 - hangs[i])), stands = tilts.map(a => standAt(a, stood.end));
+    if (hangs[0] + hangs[1]) { const on = hangs[0] > hangs[1] ? 1 : 0; stands[1 - on] = { up: mix(stands[1 - on].up, stands[on].up, hangs[1 - on]), out: mix(stands[1 - on].out, stands[on].out, hangs[1 - on]) }; } // the hips are over the ski that is down
+    deflect(rigid, p.vibration, p.flexion, tilts, stood.end, p.contour, hangs.map(k => Math.max(k, p.hung || 0)), arc);
     const flatRise = mix(mix(plantedRise, Math.abs(Math.sin(angle)) * (board ? .31 : .225) * Math.abs(rigid), across),
       arc ? boardRest(arc, -front * (angle + (p.pitch?.[0] || 0)), across) : 0, clamp(Math.abs(arc) * 6)), rise = flatRise + (stands[0].up + stands[1].up) / 2;
     // feet: x y z pitch yaw roll
@@ -1223,7 +1225,7 @@ export function perform(r, m, d, t, dir = 1) {
       const [k, y] = isDrop ? air(from, to, 2.6, 0, .7) : air(from, to, JUMP.h, jumpGround(JUMP.land), RISE(m));
       const turn = clamp((k - .02) / .93), kk = mix(turn, ease(turn), big > 700 ? .25 : .45), open = m.grab ? .9 : big > 200 ? .6 : .55; // most of the turn at a steady rate, like the real thing
       if (d < from) { out.y = isDrop ? 2.6 : jumpGround(d); p.crouch = mix(.35, .72, ease((d - from + 5) / 3.4)) - .6 * ease((d - from + 1.2) / 1.2); p.arms = mix(.3, open, ease((d - from + 2) / 2)); slope = isDrop ? 0 : -.32 * ease((d - 7) / 3); }
-      else if (k < 1) { out.y = y; out.yaw = rad(m.spin || 0) * kk * (B ? goofy : 1); pitch = rad(m.flip || 0) * kk * face; slope = mix(isDrop ? 0 : -.32, isDrop ? .02 : .12, k); tilt = Math.sign(m.spin || 1) * rad(m.cork || 0) * Math.sin(Math.PI * k);
+      else if (k < 1) { out.y = y; out.yaw = (rad(m.spin || 0) * kk + rad(90 * (m.across || 0)) * ease(clamp(k * 6)) * ease(clamp((.92 - k) * 4))) * (B ? goofy : 1); pitch = rad(m.flip || 0) * kk * face; slope = mix(isDrop ? 0 : -.32, isDrop ? .02 : .12, k); tilt = Math.sign(m.spin || 1) * rad(m.cork || 0) * Math.sin(Math.PI * k);
         const tuck = Math.sin(Math.PI * clamp((k - .05) / .85)); p.crouch = mix(.12, big || m.grab || isDrop ? .86 : .5, tuck); p.arms = !m.grab && big > 200 ? mix(open, .22, tuck) : open; p.grab = m.grab; p.grabK = m.grab ? clamp(Math.sin(Math.PI * clamp((k - .12) / .72)) * 2.2) : 0; p.tweak = tweaked(k); p.float = Math.sin(Math.PI * k) ** .5; out.air = 1; }
       else { out.y = isDrop ? 0 : jumpGround(d); out.yaw = rad(m.spin || 0) * (B ? goofy : 1); p.crouch = mix(mix(.12, .86, ease((d - to) / 1.1)), .35, ease((d - to - 1.1) / 3.4)); slope = isDrop ? 0 : .12 * (1 - ease((d - to) / 4)); out.spray = d < to + 2 ? 1 : 0; p.arms = mix(open, .5, ease((d - to) / 3)); }
       // Wind up on the ramp, unwind through the lip so the shoulders lead the skis, and square up to land.

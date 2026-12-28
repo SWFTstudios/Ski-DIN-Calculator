@@ -71,6 +71,7 @@ export function steelPose(p,pose,lateral,forward,gap,H,free=1){
   if(w<.002&&hop<.002&&Math.abs(p.coil)<.002)return;
   const size=H/1.75, a=Math.abs(lateral), across=ease((a-.15)/.6), straight=(1-across), {way,much}=pedalling(p,lateral), slide=w*across, flat=w*straight;
   const sit=p.unweigh*slide, on=slide*(1-hop);
+  const dangling=[0,0], flap=[null,null];
   pose.steps=[1,-1].map((s,i)=>{
     const lead=clamp(-s*lateral), rear=clamp(s*lateral), front=lead-rear; // the foot nearer the end of the rail
     // One foot goes first, off the steel and back onto it.
@@ -81,11 +82,23 @@ export function steelPose(p,pose,lateral,forward,gap,H,free=1){
     const roof=p.pair*p.slim*flat*(1-hop), loose=p.slim*clamp(-s*p.stood)*flat*(1-hop)*(1-p.pair), comes=clamp(s*p.refoot)*flat*(1-hop)*(1-p.pair);z+=.035*s*p.stood*flat;yaw+=s*(.02+.025*Math.sin(p.sway*1.3))*flat*(1-hop);
     pitch+=loose*(.12+.13*Math.sin(p.sway*1.7)-.12*p.tipV);const low=-(.15+.025*Math.sin(p.sway*1.2))*loose+.13*comes+.1*p.unweigh*loose-(.024-(s<0?.012:0))*roof; // hanging, the tip is the heavy end
     yaw+=.05*s*loose;z-=.05*loose;
+    /* Nothing holds that ski but the boot. It has the shape it was built with, the wind catches it like a hand held out of a car window, and it wags at the
+       ankle while its long ends flap a little: softly at a jog, more the faster you go. In a press the leg swings a little with you, and no more than that. */
+    if(loose>.002){
+      const air=clamp((p.v-1.5)/11), gust=.6+.4*Math.sin(p.sway*.83+1), k=loose*air*gust, beat=p.sway*4.6;
+      pitch+=k*(.045*Math.sin(beat)+.03*Math.sin(beat*.61+2))-.16*p.press*loose;yaw+=s*k*.03*Math.sin(beat*.73+1);
+      flap[i]=[k*(.011*Math.sin(beat*1.3+1.1)+.005*Math.sin(beat*2.9)),k*(.007+.018*Math.sin(beat*1.3-.7)+.007*Math.sin(beat*3.1+2))];
+    }
+    dangling[i]=loose;
     if(hop){yaw+=dir*hop*(off?.26:.2)*(off?s*dir*.6:front*Math.cos(pi*k));if(off){z+=s*dir*.13*hop;pitch-=s*dir*.2*hop;}else pitch-=.1*hop*lead;}
     // Across two rails both skis lie flat and square on them, a little further apart, and only give a bit under you.
     const b=p.bridged*on;yaw*=1-.8*b;pitch=pitch*(1-.9*b);z*=1-.6*b;
     return {x:(gap[i]+.05*b)*size*free,z:z*size,lift:(early+late+low)*size,yaw:s*yaw*(1-.9*roof),edge:-.72*roof-.16*loose,pitch,load:0};
   });
+  if(dangling[0]||dangling[1]){
+    pose.dangling=dangling;pose.contour=[0,1].map(i=>flap[i]||pose.contour?.[i]||[0,0]);
+    if(pose.flexion)pose.flexion=pose.flexion.map((v,i)=>v*(1-dangling[i]));if(pose.vibration)pose.vibration=pose.vibration.map((v,i)=>v*(1-dangling[i])); // the rail doesn't shake it either
+  }
   // The weight sits over the back leg while the front one works, so the front leg is the long one.
   pose.hipX+=lateral*(.034*much*on+.045*sit);
   pose.crouch+=(.05*much-.02)*on+.1*p.footfall*slide;
