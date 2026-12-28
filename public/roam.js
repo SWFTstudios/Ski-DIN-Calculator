@@ -188,6 +188,7 @@ export function openCourse(run,d,{survey,jump,bump,rail,pipe}){
 
   /* ---------- snow ---------- */
   const soft=(s,x)=>{
+    if(run.decor.wild){const l=town&&level(town.bases,s,x);return (.46+.4*woods(s,x))*(l?1-l[1]/.94:1);} // nobody has been here: deep snow on the lines too
     const n=near(s,x,null,true);let out=n?clamp((n.edge+1)/4.5,0,1):1;if(!out)return 0;
     if(run.decor.made){const w=near(s,x);if(w?.t.wild&&w.t.half)out*=mix(.42,1,ease((w.edge+2)/6));} // the wind has packed the wild ways of a made-up mountain, so you keep your speed
     const l=town&&level(town.bases,s,x);return out*(.68+.28*woods(s,x))*packed(s,x)*(l?1-l[1]/.94:1); // knee deep in the open, deepest under the trees where nobody has been

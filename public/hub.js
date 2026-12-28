@@ -153,7 +153,7 @@ async function loadSquad() {
   SQUAD = (await import('./squadui.js')).makeSquad({
     S: () => S, save, world: () => W, bots: BOTS, homes: HOMES, look: o => lookOf(o), motion: k => byId[k].motion, choice,
     yourself: () => STORY?.on ? 'Leave the story first to ride as one of them. The story is yours.' : CONTEST?.on ? 'Leave the contest first to ride as one of them.' : RACE?.on ? 'Finish your race first to ride as one of them.' : SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Your crew rides with you in single player.' : ONLINE.code ? 'Your crew rides with you in single player. Leave your group first.' : '',
-    along: () => !(CONTEST?.on || RACE?.on || SCHOOL.busy || PARTY.on || ONLINE.code || BUILD?.on) && (!STORY?.on || !STORY.opening && SQUADS.inStory(S, own().sport)),
+    trip: id => W?.pad ? HELI?.comes(id) : undefined, along: () => !(CONTEST?.on || RACE?.on || SCHOOL.busy || PARTY.on || ONLINE.code || BUILD?.on) && (!STORY?.on || !STORY.opening && SQUADS.inStory(S, own().sport)),
     street: () => { const c = W?.atlas?.()?.course; return !!(c?.city || c?.street); },
     changed: () => { const was = W?.stats()?.board, now = S.sport === 'board'; redraw(); if (view === 'ride') { drawRide(); if (was !== undefined && !!was !== now && !(CONTEST?.on || STORY?.on || PARTY.on || ONLINE.code)) afresh(); } },
     gear: () => { goOn = false; rail = 'kit'; shut(); location.hash = 'gear'; }, ride: () => { goOn = false; clearPads(); shut(); setPaused(false); },
@@ -288,7 +288,7 @@ async function start3d() {
     const meTag = tag(tagName(), 'you', () => location.hash = 'me');
     HELP = (await import('./helpui.js')).makeHelpUI({ state: () => S, save, redraw: () => redraw(), quiet: () => SCHOOL.busy || PARTY.on || !!CONTEST?.on || !!STORY?.on, choice, choose, note: $('handNote'), tip: $('helpTip') }); Object.assign(SET, HELP.set);
     COURSE = await import('./course.js'); await loadTime(); await openBuilder(); await openContests(); await loadStory(); await loadCalls(); await loadSquad(); await loadFinds().catch(e => console.warn(e));
-    W = m.makeWorld($('canvas'), { hud, cheer: (list, n) => FINDS?.cheer(list, n), taped, graphics: S.graphics || 'auto', helmetLamp: S.lamp !== 'off', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, hour: () => TIME.hour(), weather: { time: S.time || 'go', sky: S.sky }, input: (dt, p) => { padTick(); keys.feet(!!keySet?.feet && !SCHOOL.busy); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = m.makeWorld($('canvas'), { hud, each: radioTick, cheer: (list, n) => FINDS?.cheer(list, n), taped, graphics: S.graphics || 'auto', helmetLamp: S.lamp !== 'off', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, hour: () => TIME.hour(), weather: { time: S.time || 'go', sky: S.sky }, input: (dt, p) => { padTick(); keys.feet(!!keySet?.feet && !SCHOOL.busy); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.circle(S.circle !== false); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots(Object.assign([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))], { seats: [0, 1, 2].map(() => GUESTS.tag()) })); SQUAD.sync(); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
     import('./hangui.js').then(m => { HANG = m.makeHangUI({ world: () => W, online: ONLINE, card: $('chat'), clear: clearPads, purse: $('purse'), shop: () => { inShop = true; rail = 'lodge'; location.hash = 'gear'; }, shelf: () => SHELVES, rest: () => gameTime() ? () => TIME.ask() : null, lift: () => { PICK?.here(); rideOptions('mountain'); }, about: () => { const p = W.stats(), s = p.stats, run = W.currentRun(), t = r => COURSE.RUNS[r]?.name.split(' · ').pop(), m = COURSE.mountainOf(run), spots = Object.keys(COURSE.RUNS).filter(r => r !== run && m && COURSE.mountainOf(r) === m && !COURSE.RUNS[r].open); return { ...W.weatherNow(), top: WARDROBE.shelf('gtop', S.wear?.gtop)?.name || '', name: S.name, trail: t(run) || 'that run', points: p.points, trick: s.bestName, score: s.best, falls: s.falls, done: !!p.done, trails: spots.map(t).filter(Boolean) }; } }); }).catch(e => console.warn(e)); import('./picker.js').then(m => { PICK = m.makePicker({ speed: v => SPEED.text(v), W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, events: id => CONTEST?.events(id) || [], old: plainMap, where: () => mini?.now, goal: () => GOAL, aim: o => { GOAL = o; }, can: p => !!MENU[p]?.show(), art: c => WORLDART?.(c) || '', about: (run, name) => GALLERY?.show(run, name), leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title, flag: $('goal'), goal: () => GOAL, there: o => { GOAL = null; said('You made it: ' + o.name); }, name: run => W.runs()[run] || 'This run', ride: () => SCHOOL.busy || PARTY.on ? null : W.atlas() }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openMeet(); openContest(); openStory(); GHOSTS.ready(); GUESTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
@@ -542,7 +542,7 @@ function drawTurn(p){
   const t=paused||SCHOOL.busy||PARTY.on||p.done?null:W?.turnOff(), key=t?t.title+t.side+t.on+t.going:'';if(key===turnKey)return;turnKey=key;
   const b=$('turnOff');b.hidden=!t;$('gust').classList.toggle('on',!!t?.going);if(!t)return;
   b.className=(t.side>0?'left':'right')+(t.on?' on':'');b.dataset.level=t.level;b.setAttribute('aria-pressed',String(t.on));
-  b.children[0].textContent=t.lift?'↑':t.side>0?'←':'→';b.children[1].innerHTML=`<small>${t.lift?t.on?'Riding up':'Tap to ride the lift':t.on?'Turning onto':`Keep ${t.side>0?'left':'right'} or tap`}</small>${esc(t.title)}`;
+  b.children[0].textContent=t.lift?'↑':t.side>0?'←':'→';b.children[1].innerHTML=`<small>${t.lift?t.on?t.lift.heli?'To the helipad':'Riding up':t.lift.heli?'Tap to fly again':'Tap to ride the lift':t.on?'Turning onto':`Keep ${t.side>0?'left':'right'} or tap`}</small>${esc(t.title)}`;
 }
 $('turnOff').onclick=()=>W.takeTurn();
 /* The small map, and signs to the trails near you. Lessons and split screen go without. Tap the map for the big one. */
@@ -821,19 +821,32 @@ const pickRide=async({run,s,x,map,spot,name,top,lane})=>{
   if(W.arrives(run))await ARRIVE.go();
   shut();return true;
 };
+/* Heli-skiing: the helipad where you choose who comes along (helibase.js), and the radio on the way down (radio.js). Fetched with that mountain. */
+let HELI=null, RADIO=null, radioView=null, heliWait=null;
+const loadHeli=()=>heliWait||=Promise.all([import('./helibase.js'),import('./radio.js')]).then(([h,r])=>{
+  HELI=h.makeHelibase($('helibase'),{S:()=>S,save,squad:()=>SQUAD,crew:SQUADS.CREW.map(id=>[id,r.NAMES[id]]),free:()=>!(CONTEST?.on||RACE?.on||STORY?.on||SCHOOL.busy||PARTY.on||ONLINE.code||BUILD?.on),fly:d=>ARRIVE.fly(d),choose:d=>W.heli?.pick(d)});
+  RADIO=r.makeRadio();radioView=r.makeRadioView($('radio'),on=>W?.cue('radio',on?1:.7,{on}));
+}).catch(e=>{heliWait=null;throw e;});
+function radioTick(dt,p){
+  if(!W?.pad){radioView?.hide();return;}if(!RADIO){loadHeli().then(()=>SQUAD?.sync()).catch(()=>{});return;}
+  if(CONTEST?.on||RACE?.on||PARTY.on||SCHOOL.busy)return;const l=RADIO.step(dt,{shot:W.heli?.shot()||'',p,crew:W.mates,line:W.line,above:W.above});if(l)radioView.show(l);
+}
 /* Arriving (arrival.js). While you are still aboard, any key, tap or button goes straight to the jump, and nothing else hears it. The whole flight plays
    the first time you go somewhere in a visit, and after that only the hop. */
 const ARRIVE=(()=>{
   const been=new Set(), tip=$('arriveTip');let aboard=false, loop=0, held=true;
   const mine=e=>aboard&&!paused&&!sheet.open&&view==='ride';
-  const press=e=>{if(!mine()||e.metaKey||e.ctrlKey||e.altKey)return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat){clearPads();W.drop();}};
+  const press=e=>{if(!mine()||HELI?.on||e.metaKey||e.ctrlKey||e.altKey)return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat){clearPads();W.drop();}};
   addEventListener('keydown',e=>{if(['Escape','KeyP'].includes(e.code)||['Shift','Tab'].includes(e.key))return;press(e);},true);
   $('stage').parentElement.addEventListener('pointerdown',e=>{if(e.target.closest?.('#pause,#rideHelp,.bar'))return;press(e);},true);
   // A button already down when the menu closed is not a press.
   const pads=()=>{loop=0;if(!aboard)return;const down=mine()&&allPads().some(p=>p.buttons.some(b=>b.pressed));if(down&&!held)W.drop();held=down||!mine();loop=requestAnimationFrame(pads);};
   return {
-    async go(more){if(S.arrive==='off'||PARTY.on||SCHOOL.busy)return;const at=await W.arrive({quick:id=>S.arrive==='short'||!more&&been.has(id),...more});if(at)been.add(at);},
-    show(o){aboard=o.aboard;document.body.classList.toggle('arriving',o.on);tip.hidden=!aboard;tip.textContent=S.pads||matchMedia('(pointer:coarse)').matches?'Tap to '+(o.lift?'skip':'drop in'):'Press any key to '+(o.lift?'skip':'drop in');if(aboard&&!loop){held=true;loop=requestAnimationFrame(pads);}}
+    // On a mountain you fly up to it starts at the helipad (helibase.js), whatever the setting: that is where you choose. The setting says how much of the flight you see.
+    async go(more){if(PARTY.on||SCHOOL.busy)return;if(W.pad){const at=W.pad.at;await loadHeli();if(await W.arrive({drop:at}))HELI.open(at);return;}
+      if(S.arrive==='off')return;const at=await W.arrive({quick:id=>S.arrive==='short'||!more&&been.has(id),...more});if(at)been.add(at);},
+    fly(drop){const key='heli/'+drop, short=S.arrive==='short'||been.has(key);been.add(key);clearPads();W.heli?.fly(short);if(S.arrive==='off')W.drop();},
+    show(o){aboard=o.aboard&&!W?.heli?.waits;if(HELI?.on&&!W?.heli?.waits)HELI.close();document.body.classList.toggle('arriving',o.on);tip.hidden=!aboard;tip.textContent=S.pads||matchMedia('(pointer:coarse)').matches?'Tap to '+(o.lift?'skip':'drop in'):'Press any key to '+(o.lift?'skip':'drop in');if(aboard&&!loop){held=true;loop=requestAnimationFrame(pads);}}
   };
 })();
 // The plain trail map, for a mountain that has not been painted yet.
@@ -1553,6 +1566,7 @@ function padTick(){
   const p=W?.stats(), read=reader.read(now.pad,now.setup,p,S.steering);
   CONTROLS.live(read,now.setup,now.pad);
   if(sheet.open){if(CONTROLS.showing()&&now.who.kind==='radio'){if(touched)usePad(true);return;}padMenu(now,read);return;}
+  if(HELI?.on&&!paused&&view==='ride'){padMenu(now,read);return;}
   document.body.classList.remove('padNav');navHeld=true;
   if(view==='start'){SCHOOL.pad(read,now);return;}
   if(view!=='ride'||!W||camPanel.open)return;
@@ -1575,6 +1589,7 @@ function feelRide(dt,p){
   if(PHONE.on)PHONE.feel(f,shaking(),t);else if(padOn){const at=pad();if(at)shake.play(at.pad,f,shaking(),t);}
 }
 /* The menu from the sofa: d-pad or steering moves, the bottom button picks, the right one goes back. */
+const navRoot=()=>sheet.open||!HELI?.on?sheet:HELI.el; // the helipad's buttons work from the sofa too
 function padMenu(now,read){
   const b=n=>{const i=SETUPS.translate('b'+n,now.who.raw);return now.who.kind!=='radio'&&i&&padValue(now.pad,i)>.5;};
   const trying=CONTROLS.showing(); // on the controller page the sticks and buttons are for trying out
@@ -1585,18 +1600,18 @@ function padMenu(now,read){
   if(!way)navWay='';else if(way!==navWay||t>navAt){navAt=t+(way===navWay?130:380);navWay=way;moveFocus(way);}
   const yes=b(0)||!trying&&now.who.kind==='radio'&&read.down.includes('pop'), no=b(1)||!b(0)&&read.down.includes('pause'), any=yes||no;
   if(any&&!navHeld){
-    if(no){const back=looking?$('lookBack'):sheet.querySelector('.pauseMenu.inPage')&&$('menuBack');if(back)back.click();else shut();}
-    else if(document.body.classList.contains('padNav')&&sheet.contains(document.activeElement)&&document.activeElement!==sheet)document.activeElement.click();
+    if(no&&!sheet.open)rideOptions();else if(no){const back=looking?$('lookBack'):sheet.querySelector('.pauseMenu.inPage')&&$('menuBack');if(back)back.click();else shut();}
+    else if(document.body.classList.contains('padNav')&&navRoot().contains(document.activeElement)&&document.activeElement!==sheet)document.activeElement.click();
   }
   navHeld=any;
 }
 function moveFocus(way){
-  const at=document.activeElement, step=way==='right'||way==='down'?1:-1;document.body.classList.add('padNav');
-  if((way==='left'||way==='right')&&sheet.contains(at)){
+  const root=navRoot(), at=document.activeElement, step=way==='right'||way==='down'?1:-1;document.body.classList.add('padNav');
+  if((way==='left'||way==='right')&&root.contains(at)){
     if(at.tagName==='SELECT'){const i=at.selectedIndex+step;if(at.options[i]){at.selectedIndex=i;at.dispatchEvent(new Event('change',{bubbles:true}));}return;}
     if(at.type==='range'){at[step>0?'stepUp':'stepDown']();at.dispatchEvent(new Event('input',{bubbles:true}));return;}
   }
-  const all=[...sheet.querySelectorAll('button,a[href],select,input,summary')].filter(e=>!e.disabled&&e.getClientRects().length&&(!e.checkVisibility||e.checkVisibility({visibilityProperty:true}))), was=sheet.contains(at)&&all.includes(at)?at.getBoundingClientRect():null;
+  const all=[...root.querySelectorAll('button,a[href],select,input,summary')].filter(e=>!e.disabled&&e.getClientRects().length&&(!e.checkVisibility||e.checkVisibility({visibilityProperty:true}))), was=root.contains(at)&&all.includes(at)?at.getBoundingClientRect():null;
   if(!was){(all.find(e=>e.matches('.main,[data-page]'))||all[0])?.focus();return;}
   const mid=r=>[r.left+r.width/2,r.top+r.height/2], [cx,cy]=mid(was);let best=null, near=1e9;
   for(const e of all){
@@ -1655,6 +1670,7 @@ addEventListener('keydown',e=>{
   if(view==='start'&&!e.repeat&&SCHOOL.key(keyFor[e.code])){if(e.code!=='Tab')e.preventDefault();return;}
   if(view==='ride'&&sheet.open&&!e.repeat&&keyFor[e.code]==='pause'&&e.code!=='Escape'&&sheet.querySelector('.pauseMenu')&&!e.target.closest?.('input,select,textarea,[data-bind]')){e.preventDefault();shut();return;}
   if(view!=='ride'||!W||sheet.open||camPanel.open||BUILD?.on||REALM?.on)return;
+  if(HELI?.on&&!paused){const way={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.code];if(way){e.preventDefault();moveFocus(way);return;}if(keyFor[e.code]!=='pause')return;}
   if(PARTY.on){if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&PARTY.press(e,true))e.preventDefault();return;}
   if(e.metaKey||e.ctrlKey||e.altKey){clearPads();return;} // the browser keeps its own shortcuts, and may never send the key-up
   if(!paused&&(HANG?.key(e)||e.code==='Enter'&&!keyFor.Enter&&!tabbed&&!e.repeat&&W.stats().foot&&HANG?.press(W.stats()))){e.preventDefault();return;}

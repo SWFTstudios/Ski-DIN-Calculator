@@ -8,7 +8,7 @@ import {spawn,animateRide,gait} from './freeride.js';
 import {seated} from './rideup.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,t)=>a+(b-a)*t, ease=t=>{t=clamp(t);return t*t*(3-2*t);}, bump=t=>Math.sin(pi*clamp(t))**2, mix3=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t));
 // The shots, and how many seconds each one takes.
-export const SHOTS=[['lift',4.4],['cloud',4.6],['cabin',4.6],['land',4.2],['out',4.4],['leave',7.4]];
+export const SHOTS=[['lift',4.4],['cloud',4.6],['cabin',4.6],['land',4.2],['out',4.4],['leave',8.6]];
 export const AT={};{let t=0;for(const [k,d] of SHOTS){AT[k]=t;t+=d;}AT.end=t;}
 export const ROOM=5; // you and four more
 /* Where everyone sits: [x, how high the seat is, z, which way they face]. You and one more in the open doorway with your boots over the skid, two on the bench, one beside the pilot. */
@@ -20,18 +20,18 @@ const OUT=.95; // metres between the helicopter's skids and where the first of y
 export function makeFlight({ground,pad,drop,line,cloud,quick=false,calm=false}){
   const flat=(x,z)=>Math.max(...[-1.6,0,1.6].flatMap(a=>[-1.2,0,1.2].map(b=>ground(x+a,z+b)))), door=-pi/2; // nose to the right as seen from below, so the open door faces down the hill
   const X=drop.x, Z=drop.z, hz=Z-5.2-OUT, low=flat(X,hz), home=flat(pad.x,pad.z), S=ground(X,Z);
-  const shot=t=>{if(t<0)return 'pad';let k='lift';for(const [n] of SHOTS)if(t>=AT[n])k=n;return k;}, face={x:X*.45,z:1180};face.y=Math.max(...[-200,-100,0,100,200].map(a=>ground(face.x+a,face.z)))+105;
+  const shot=t=>{if(t<0)return 'pad';let k='lift';for(const [n] of SHOTS)if(t>=AT[n])k=n;return k;}, face={x:X*.4-60,z:820};face.y=Math.max(...[[0,0],[-60,60],[-90,90],[60,60],[120,90]].map(([a,b])=>ground(face.x+a,face.z+b)))+62; // along the shoulder of the mountain, looking out over the ridges and the clouds
   function heli(t){
     const kind=shot(t), u=t-(AT[kind]||0), sway=calm?0:1, w=.012*sway*Math.sin(t*2.1);
     if(kind==='pad')return {x:pad.x,y:home,z:pad.z,yaw:door,pitch:0,roll:0,power:.22};
     if(kind==='lift'){const up=ease((u-1.1)/2.2), go=Math.max(0,u-2.1), on=5.2*go*go;return {x:pad.x-.9*on*(1-.6*ease(go/2.3)),y:home+3.2*up+4.6*go*go,z:pad.z-on*ease(go/2.3)*1.25,yaw:door-pi/2*ease(go/2.1),pitch:.2*ease(go/1.2)+w,roll:.16*bump(go/2.2)+w,power:mix(.45,1,ease(u/1.2))};}
     if(kind==='cloud'){const k=u/4.6;return {x:mix(X*.25-40,X*.35,k)+5*Math.sin(k*3),y:cloud+mix(-62,96,k*.75+.25*ease(k)),z:mix(2660,2390,k),yaw:-pi+.12*Math.cos(k*3),pitch:.09+w,roll:.07*Math.sin(k*4),power:1};}
-    if(kind==='cabin'){const k=u/4.6;return {x:face.x+mix(-105,105,k),y:face.y+18*k+1.5*Math.sin(k*5),z:face.z-30*k,yaw:pi/2+.05*Math.sin(k*4),pitch:.05+w,roll:-.05+.03*Math.sin(t*1.3)*sway,power:1};}
+    if(kind==='cabin'){const k=u/4.6;return {x:face.x-70*k,y:face.y+8*k+1.5*Math.sin(k*5),z:face.z+80*k,yaw:-.62+.05*Math.sin(k*4),pitch:.05+w,roll:-.05+.03*Math.sin(t*1.3)*sway,power:1};}
     if(kind==='land'){const k=1-clamp(u/3.3), e=k*k*(3-2*k), f=k**1.6;return {x:X-34*e,y:low+34*f+.5*bump(u/3.6)*k,z:hz-52*e,yaw:door+.75*e,pitch:-.17*bump(k*1.15)+w*k,roll:.13*e+w*k,power:1};}
     if(kind==='out')return {x:X,y:low,z:hz,yaw:door,pitch:0,roll:0,power:.8};
     // Straight up off their heads, round to the valley, and away down the line.
     const up=ease(u/1.9), go=Math.max(0,u-1.15), swing=ease(go/1.7), on=go<2?6.5*go*go:26+26*(go-2), z=hz+on, x=X+11*ease(go/1.5)-4*ease((go-1.8)/3);
-    return {x,y:Math.max(mix(low+5.6*up,ground(x,z)+11,ease((go-1.2)/1.5)),ground(x,z)+(u<.6?0:3)),z,yaw:door+pi/2*swing,pitch:.3*ease(go/1.1)-.14*ease((go-2.4)/2),roll:-.38*bump((go-.05)/2.1)+w,power:1};
+    return {x,y:Math.max(mix(low+5.6*up,ground(x,z)+11,ease((go-1.2)/1.5)),ground(x,z)+3*ease((u-.3)/1.2)),z,yaw:door+pi/2*swing,pitch:.3*ease(go/1.1)-.14*ease((go-2.4)/2),roll:-.38*bump((go-.05)/2.1)+w,power:1};
   }
   function out(h,[a,b,c]){ // from the helicopter's own metres to the world's, in three.js's order 'YXZ'
     const r=h.roll, p=h.pitch, q=h.yaw, x1=a*Math.cos(r)-b*Math.sin(r), y1=a*Math.sin(r)+b*Math.cos(r), y2=y1*Math.cos(p)-c*Math.sin(p), z2=y1*Math.sin(p)+c*Math.cos(p);
@@ -45,7 +45,7 @@ export function makeFlight({ground,pad,drop,line,cloud,quick=false,calm=false}){
     if(kind==='leave'){const [x,z]=place(i,PLACE), u=t-AT.leave;return {x,z,y:ground(x,z),yaw:0,v:0,skis:u>.25,duck:1-ease((u-1.9)/1.1),low:.9-.55*ease((u-1.9)/1.2)};}
     if(kind!=='out')return {in:true};
     // Whoever sits in the doorway goes first.
-    const w=t-AT.out-.25-.52*[1,0,2,3,4][i], from=out(heli(t),[1.25,0,SEAT[i][2]*.5]), [x1,z1]=place(i,PLACE), long=Math.hypot(x1-from[0],z1-from[2]), pace=long/Math.max(1.5,long/2.5), k=clamp(w*pace/long);
+    const w=t-AT.out-.2-.4*[1,0,2,3,4][i], from=out(heli(t),[1.25,0,SEAT[i][2]*.5]), [x1,z1]=place(i,PLACE), long=Math.hypot(x1-from[0],z1-from[2]), pace=long/Math.max(1.4,long/3.4), k=clamp(w*pace/long);
     if(w<0)return {in:true};
     const x=mix(from[0],x1,k), z=mix(from[2],z1,k), y=ground(x,z)+.5*(1-ease(w/.4));return {x,z,y,yaw:k<1?Math.atan2(x1-from[0],z1-from[2]):Math.atan2(x1-from[0],z1-from[2])*(1-ease((w-long/pace)/.5)),v:k<1?pace:0,duck:mix(.55,1,ease((w-long/pace)/.5)),low:.9};
   }
@@ -53,16 +53,16 @@ export function makeFlight({ground,pad,drop,line,cloud,quick=false,calm=false}){
   /* The camera. `tall` is a phone held upright. */
   function camera(t,tall=false){
     const kind=shot(t), h=heli(t), u=t-(AT[kind]||0), k=clamp(u/(SHOTS.find(s=>s[0]===kind)?.[1]||1));
-    if(kind==='pad'){const q=calm?0:Math.sin(t*.22), z=pad.z+(tall?12.5:9.4), x=pad.x+(tall?.2:-1.5)+.7*q;return {eye:[x,Math.max(ground(x,z)+1.55,home+1.35),z],at:[pad.x+(tall?0:-1.5),home+(tall?.6:1.9),pad.z],fov:tall?62:54};}
+    if(kind==='pad'){const q=calm?0:Math.sin(t*.22), z=pad.z+(tall?13:9.6), x=pad.x+(tall?.1:-2.5)+.7*q;return {eye:[x,Math.max(ground(x,z)+1.55,home+1.35),z],at:[pad.x+(tall?0:-2.5),home+(tall?-2.3:1.9),pad.z],fov:tall?62:54};}
     if(kind==='lift'){const x=pad.x+6.5, z=pad.z+8.5;return {eye:[x,ground(x,z)+1.25,z],at:[h.x,h.y+1.7,h.z],fov:tall?74:mix(56,44,ease(k))};}
     if(kind==='cloud')return {eye:[h.x-mix(13,10,k),h.y+mix(1.2,3.4,k),h.z+mix(9,15,k)],at:[h.x+mix(0,3,k),h.y+mix(1.8,1.2,k),h.z-mix(0,14,k)],fov:tall?72:54};
     if(kind==='cabin')return {eye:out(h,tall?[-.62,2.28,.02]:[-.56,2.24,-.02]),at:out(h,tall?[1.4,2.06,.05]:[1.4,2.12,.12]),fov:tall?88:74,inside:true};
     if(kind==='land'){const x=X+6.6, z=Z+7.5;return {eye:[x,ground(x,z)+1.15,z],at:[mix(h.x,X,.15),h.y+1.5,h.z],fov:tall?76:mix(52,58,ease(k))};}
     if(kind==='out'){const x=X-mix(7.4,6.6,k), z=Z+mix(6.4,5.2,k);return {eye:[x,ground(x,z)+1.45,z],at:[X+.3,S+1.05,Z-2.2],fov:tall?78:56};}
     // Follow the helicopter over your heads and out, let it go, and settle in behind you with the whole line below.
-    const eye0=[X+2.9,ground(X+2.9,Z-1.5)+1.75,Z-1.5], back=ease((u-3.2)/3.4), eye=mix3(eye0,chase,back), look=[h.x,h.y+1.4,h.z], e=ease((u-2.7)/2.2), f=ease((u-5.1)/2.2);
+    const eye0=[X-1.4,ground(X-1.4,Z-1.6)+1.7,Z-1.6], high=[X+1.2,ground(X,Z+9)+17,Z+9], back=ease((u-5.7)/2.7), eye=mix3(mix3(eye0,high,ease((u-2.1)/2.9)),chase,back), look=[h.x,h.y+1.4,h.z], e=ease((u-2.7)/2.2), f=ease((u-6.1)/2.3);
     let a=Math.atan2(look[0]-eye[0],look[2]-eye[2]);if(a<-.9)a+=2*pi; // it goes round by the left, never over the top
-    const dir=(p,q)=>[Math.atan2(p[0]-q[0],p[2]-q[2]),Math.atan2(p[1]-q[1],Math.hypot(p[0]-q[0],p[2]-q[2]))], tilt=Math.min(.95,dir(look,eye)[1]), v1=dir(far,eye), v2=dir(ahead,eye), y=calm?v1[0]:mix(mix(a,v1[0],e),v2[0],f), p=mix(mix(calm?v1[1]:tilt,v1[1]-.02,e),v2[1],f);
+    const dir=(p,q)=>[Math.atan2(p[0]-q[0],p[2]-q[2]),Math.atan2(p[1]-q[1],Math.hypot(p[0]-q[0],p[2]-q[2]))], tilt=Math.min(.95,dir(look,eye)[1]), v1=dir(far,eye).map((v,i)=>i?v+.10:v), v2=dir(ahead,eye), y=calm?v1[0]:mix(mix(a,v1[0],e),v2[0],f), p=mix(mix(calm?v1[1]:tilt,v1[1]-.02,e),v2[1],f);
     return {eye,at:[eye[0]+30*Math.sin(y)*Math.cos(p),eye[1]+30*Math.sin(p),eye[2]+30*Math.cos(y)*Math.cos(p)],fov:tall?mix(84,78,back):mix(66,62,back)};
   }
   return {start:quick||calm?AT.leave+.001:0,end:AT.end,shot,heli,out,rider,camera,drop:[X,Z],

@@ -44,7 +44,7 @@ export function makeRoam(course, dark) {
     for (let i = 0; i < W; i++) for (let j = 0; j < W; j++) Y[i * W + j] = bed(s0 + (i - 1) * d, x0 + (j - 1) * d);
     const m = course.near(s0 + size / 2, x0 + size / 2, null, true), way = m ? m.t.dir[m.i] : 0, c = Math.cos(way), e = Math.sin(way), soft = new Float32Array((n + 1) ** 2); // the groomer's ridges run along the trail
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
-      const s = s0 + i * d, x = x0 + j * d, k = (i + 1) * W + j + 1, a = (Y[k + 1] - Y[k - 1]) / 2 / d, b = (Y[k + W] - Y[k - W]) / 2 / d, l = Math.hypot(a, b, 1), f = soft[i * (n + 1) + j] = course.snow(s, x);
+      const s = s0 + i * d, x = x0 + j * d, k = (i + 1) * W + j + 1, a = (Y[k + 1] - Y[k - 1]) / 2 / d, b = (Y[k + W] - Y[k - W]) / 2 / d, l = Math.hypot(a, b, 1), f = soft[i * (n + 1) + j] = wild ? Math.max(.8, course.snow(s, x)) : course.snow(s, x); // where nobody has been there are no old tracks to draw
       pos.push(x, Y[k], s); nor.push(-a / l, 1 / l, -b / l); uv.push((x * c - s * e) / 2.4, (s * c + x * e) / 2.4);
       const shade = 1 - (size > FINE ? .3 : .08) * course.woods(s, x) * Math.min(1, f * 2), v = (f > .3 ? .985 : 1 - .05 * noise(s * .33, x * .5)) * shade, lip = size > FINE ? 0 : Math.min(1, course.lump(s, x)), rock = course.made ? rocky(course, s, x) : null; const t = glow ? glow(s, x) : WHITE; if (rock) col.push(...rock.map((r, i) => mix(v * [.975, .988, 1][i], r, rock.k) * t[i])); else col.push(v * (.975 - .2 * lip) * t[0], v * (.988 - .11 * lip) * t[1], v * t[2]);
     }

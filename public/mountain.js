@@ -120,9 +120,9 @@ export function makeFar(gl) {
     gl.setRenderTarget(to); gl.autoClear = clears; };
   const repaint = () => { const same = painted === 'on ' + shown, off = lit.distanceTo(SUN); if (same && off < (next < 16 ? .2 : .05)) return; painted = 'on ' + shown; lit.copy(SUN); next = 0; if (!same || off > .2) strips(16); };
   const tone = Object.fromEntries(['low', 'mid', 'high', 'glow', 'lit', 'shade', 'grey', 'haze', 'soil'].map(k => [k, { value: new THREE.Vector3() }])); for (const k of ['cover', 'gone', 'veil', 'odd']) tone[k] = { value: 0 };
-  const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, pano: { value: pano.texture }, night: { value: 0 }, time: { value: 0 }, fells: { value: 1 }, room: { value: 1 }, ...tone },
+  const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, pano: { value: pano.texture }, night: { value: 0 }, time: { value: 0 }, fells: { value: 1 }, room: { value: 1 }, sea: { value: 0 }, ...tone },
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
-    fragmentShader: `precision highp float;varying vec3 d;uniform vec3 sun;uniform sampler2D pano;uniform float night,time,fells,cover,gone,veil,odd,room;uniform vec3 low,mid,high,glow,lit,shade,grey,haze,soil;${NOISE}
+    fragmentShader: `precision highp float;varying vec3 d;uniform vec3 sun;uniform sampler2D pano;uniform float night,time,fells,cover,gone,veil,odd,room,sea;uniform vec3 low,mid,high,glow,lit,shade,grey,haze,soil;${NOISE}
       // Cloud: soft grey folds, darker underneath, that thicken into plain haze as the weather closes in.
       vec3 closed(vec3 c,vec3 q){float y=max(q.y,0.);vec2 p=q.xz/(y+.22);float w=n(p*.9+time*.02)*.5+n(p*2.1-time*.015)*.3+n(p*4.7)*.2;
         c=mix(c,grey*mix(.86,1.1,w),clamp(cover*1.25-.25*w,0.,1.)*mix(1.,.96,y));return mix(c,haze,max(veil,gone*exp(-y*9.)));}
@@ -163,11 +163,14 @@ export function makeFar(gl) {
           float sign_=step(.74,f.y)*step(f.y,.91);c*=mix(mix(vec3(.46,.40,.54),vec3(.86,.74,.76),smoothstep(.45,.0,f.y)),vec3(1.06,1.,.94),max(win,sign_*.7));return mix(c,haze,.16+.22*smoothstep(1.2,2.4,t)+.5*smoothstep(-.35,-.95,p.y));}
         vec2 u=q.xz*.46/q.y;vec3 c=mix(mid,high,smoothstep(1.4,.1,length(u)));float w=n(u*2.1)*.6+n(u*4.7+4.)*.4;c=mix(c,vec3(1.,.93,.96),smoothstep(.5,.66,w)*.7);
         vec2 k=abs(fract(u*2.2)-.5);c=mix(c,vec3(.97,.97,1.),step(.462,max(k.x,k.y)));c=mix(c,vec3(.90,.91,.97),step(.985,abs(fract(u.x*2.2+u.y*2.2)-.5)*2.));vec2 j=abs(fract(u*.55)-.5);c=mix(c,vec3(1.),step(.475,max(j.x,j.y)));return mix(c,haze,smoothstep(.8,2.4,length(u))*.6);}
+      // Above the clouds: a white floor below the horizon, all the way out, with the far summits standing in it.
+      vec3 floor_(vec3 c,vec3 q){if(sea<.004)return c;float y=max(-q.y,0.);vec2 p=q.xz/(y+.045);float w=n(p*.55+time*.003)*.5+n(p*1.3)*.3+n(p*3.1)*.2;vec3 k=mix(mix(shade,haze,.62),mix(vec3(1.),glow,.16),smoothstep(.25,.72,w));k=mix(haze,k,smoothstep(.0,.14,y));
+        return mix(c,k,sea*smoothstep(.030,-.012,q.y+.02*(n(vec2(atan(q.x,q.z)*22.,2.))-.5)));}
       void main(){vec3 q=normalize(d);float y=max(q.y,0.);
         if(odd>3.5&&night<.5){gl_FragColor=sRGBTransferEOTF(vec4(mix(odd>4.5?mall(q):store(q),haze,veil)*room,1.));
           #include <colorspace_fragment>
           return;}
-        if(night>.5){gl_FragColor=sRGBTransferEOTF(vec4(dark(q),1.));
+        if(night>.5){gl_FragColor=sRGBTransferEOTF(vec4(mix(dark(q),floor_(dark(q),q)*vec3(.17,.21,.33),sea*smoothstep(.030,-.012,q.y)),1.));
           #include <colorspace_fragment>
           return;}
         vec3 c=mix(low,mid,smoothstep(0.,.3,y));c=mix(c,high,smoothstep(.2,.95,y));
@@ -178,7 +181,7 @@ export function makeFar(gl) {
         vec3 rock=m.rgb/max(m.a,.001);float wood=odd*smoothstep(.46,.28,dot(rock,vec3(.33)));rock*=mix(shade,lit,smoothstep(.55,.95,dot(rock,vec3(.33))));
         // Made-up worlds have no forests in the valley: bare ground in a colour of its own, with cracks of lava in it where odd is 3.
         if(odd>.5){wood=max(min(wood,1.),.9*smoothstep(.03,-.05,q.y));rock=mix(rock,soil*(.85+.6*dot(m.rgb,vec3(.33))+.22*n(vec2(atan(q.x,q.z)*14.,q.y*46.))),wood);vec2 v=vec2(atan(q.x,q.z)*9.,q.y*34.);rock+=glow*pow(1.-abs(2.*n(v+2.*n(v*.7))-1.),16.)*smoothstep(.02,-.10,q.y)*step(2.5,odd)*.9;}
-        c=mix(c,mix(rock,haze,gone),m.a);c=mix(c,haze,veil);
+        c=mix(c,mix(rock,haze,gone),m.a);c=mix(c,haze,veil);c=floor_(c,q);
         // These colours are picked as they should look on screen. Hand them on as light, so the sky matches with motion blur on or off.
         gl_FragColor=sRGBTransferEOTF(vec4(c,1.));
         #include <colorspace_fragment>
@@ -186,6 +189,7 @@ export function makeFar(gl) {
   dome.renderOrder = 9; /* last, right at the back: only the sky you can see is worked out */ dome.frustumCulled = false; far.add(dome); const u = dome.material.uniforms;
   // `night` is 2 in the far north, `north` says the far hills are low ones.
   far.dim = v => { u.room.value = v; }; // how light the room is that you are in, in the made-up worlds that are indoors
+  far.tone = tone; far.sea = v => { u.sea.value = v; }; // how much of what lies below the horizon is cloud (cloudsea.js)
   far.look = look; far.air = (a, night, north, sharp, flat) => { u.night.value = +night; u.fells.value = flat ? 40 : north && !shown ? 4.5 : 1; /* a big city hides every hill behind it */ RICH.pano.value = pano.texture; RICH.fells.value = u.fells.value; RICH.lamps.value = a.lamps; for (const k in RICH.sky) if (k in a) Array.isArray(a[k]) ? RICH.sky[k].value.set(...a[k]) : RICH.sky[k].value = a[k]; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted || shown) repaint(); }; far.creep = () => { if (next < 16) strips(1); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
 }
 

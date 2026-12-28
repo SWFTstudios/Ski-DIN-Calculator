@@ -2,7 +2,7 @@ import test from 'node:test';import {readFileSync} from 'node:fs';import assert 
 import {MOUNTAINS,RUNS,roamOf,makeCourse} from '../public/course.js';import {liftLine,liftTo,HANG} from '../public/liftline.js';
 import {makeRide,seated,SIDE,BACK,OFF,END} from '../public/rideup.js';import './fixtures/load-runs.mjs';
 const far=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i])), rides=l=>!l.carpet&&!/bar|platter|rope|tow|drag/.test(l.kind)&&l.long>160;
-for(const {id,name} of MOUNTAINS.filter(m=>roamOf(m.id)))test(name+': every lift can be ridden up',()=>{
+for(const {id,name} of MOUNTAINS.filter(m=>roamOf(m.id)&&!RUNS[roamOf(m.id)].heli))test(name+': every lift can be ridden up',()=>{
   const c=makeCourse(RUNS[roamOf(id)]), ground=(x,z)=>c.ground(z,x);assert.ok(c.lifts.some(rides));
   for(const l of c.lifts.filter(rides)){
     const line=liftLine(c,l), p=makeRide({line,ground});

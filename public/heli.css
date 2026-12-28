@@ -1,0 +1,20 @@
+/* The helipad (helibase.js) and the radio (radio.js). */
+#helibase{position:absolute;z-index:6;left:calc(24px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));width:min(430px,calc(100vw - 48px));max-height:calc(100% - 96px);overflow:auto;box-sizing:border-box;padding:18px;border-radius:16px;background:#0d1112e6;color:#fff;font:400 16px/1.4 Archivo,system-ui}
+#helibase[hidden]{display:none}
+#helibase h2{margin:0 0 10px;font:italic 800 24px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}#helibase h2:not(:first-child){margin-top:18px}
+#helibase p{margin:10px 0 0;color:#d5dcde;min-height:0}#helibase .about{min-height:2.8em}
+#helibase div{display:flex;flex-wrap:wrap;gap:8px}#helibase .drops{display:grid;grid-template-columns:1fr 1fr}
+#helibase button{min-height:44px;margin:0;padding:8px 14px;border:2px solid #ffffff3d;border-radius:10px;background:none;color:#fff;font:600 16px/1.2 Archivo,system-ui;text-align:left;cursor:pointer}
+#helibase button[aria-pressed=true]{border-color:#ceff29;background:#ceff2926}
+#helibase button b,#helibase button small{display:block}#helibase button small{margin-top:2px;font-weight:400;font-size:14px;color:#c3cbce}
+#helibase button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#helibase .go{position:sticky;bottom:0;display:block;width:100%;margin-top:14px;border-color:#ceff29;background:#ceff29;color:#14191d;font:italic 800 24px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;text-align:center}
+@media(orientation:portrait) and (max-width:700px){#helibase{left:12px;right:12px;width:auto;bottom:calc(12px + env(safe-area-inset-bottom));max-height:58%;padding:14px}}
+@media(orientation:landscape) and (max-height:560px){#helibase{bottom:10px;max-height:calc(100% - 20px);width:min(400px,54vw);padding:12px;left:calc(60px + env(safe-area-inset-left))}#helibase .about{display:none}#helibase h2{font-size:20px;margin-bottom:6px}#helibase h2:not(:first-child){margin-top:10px}#helibase .go{margin-top:10px}#helibase button{padding:5px 9px;font-size:15px}#helibase .drops small{display:none}}
+#radio{position:absolute;z-index:4;left:50%;top:calc(74px + env(safe-area-inset-top));translate:-50% 0;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(86vw,420px);box-sizing:border-box;padding:9px 16px 10px 10px;border-radius:12px;background:#0d1112e0;color:#fff;pointer-events:none}
+#radio[hidden],.inScene #radio{display:none}#radio svg{flex:none;width:30px;height:30px;fill:none;stroke:#ceff29;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#radio p{margin:0;font:400 17px/1.3 Archivo,system-ui}#radio b{display:block;font-size:14px;font-weight:700;color:#ceff29}
+#radio.in{animation:radio .18s ease-out}@keyframes radio{from{opacity:0;transform:translateY(-6px)}}
+@media(orientation:landscape) and (max-height:560px){#radio{top:calc(62px + env(safe-area-inset-top));max-width:46vw}#radio p{font-size:15px}}
+@media(orientation:portrait) and (max-width:700px){#radio{top:33%}}
+@media(prefers-reduced-motion:reduce){#radio.in{animation:none}}
