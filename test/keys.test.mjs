@@ -158,3 +158,12 @@ test('Turning straight back the other way passes the middle without a stop',()=>
   const {p,k}=rig(), out=[];k.press('KeyD');for(let i=0;i<40;i++)k.step(1/60,p);k.lift('KeyD');k.press('KeyA');for(let i=0;i<40;i++){k.step(1/60,p);out.push(p.move);}
   assert.ok(out.every((v,i)=>!i||v>=out[i-1]-1e-9));assert.ok(out.findIndex(v=>v>.0)<12);assert.ok(out.at(-1)>.95);
 });
+
+test('The hints draw your steering keys where they are, with a few words, and never crowd the screen',()=>{
+  for(const board of [false,true])for(const s of ['snow','stopped','air','land','tail','nose','rail','foot']){const g=KEYS.glance(s,board);assert.equal(g.cells.map(c=>c[1]).join(''),'QWEASD');assert.ok(g.rows.length<6,s);for(const [,k,t] of [...g.rows,...g.bar?[g.bar]:[]])assert.ok(k&&t,s);for(const [,,t] of g.cells)assert.ok(t.length<11,t);}
+  assert.deepEqual(KEYS.glance('foot',false).rows.slice(0,3).map(r=>r[2]),['Hands','Wave','Snowball']);
+});
+test('The hands panel fits twelve tiles, each with a picture, and leaves out what full hands cannot do',async()=>{
+  const {tiles,ICONS}=await import('../public/handsui.js'), {GESTURES}=await import('../public/hangout.js');
+  for(const w of [{},{balls:5},{balls:0,base:true},{balls:3,base:true,say:true}])for(const p of [{},{haul:true}]){const l=tiles(p,w);assert.ok(l.length<=12);for(const [k,t,g] of l){assert.ok(ICONS[k]&&t,k);if(g)assert.ok(GESTURES.some(o=>o[1]===g),g);}assert.equal(l.some(([k])=>k==='crawl'),!p.haul);}
+});

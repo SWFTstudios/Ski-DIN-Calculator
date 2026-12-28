@@ -8,8 +8,20 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;backgr
   #camPick button:hover:not([aria-pressed=true]){background:#ffffff1f}
 }
 @media(max-width:1199px){#camPick{top:calc(var(--safe) + 52px);flex-direction:column}}
-.keys #v-ride #keyBar{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;width:max-content;max-width:min(94vw,900px);padding:9px 16px;border-radius:16px;background:var(--glass);border:var(--edge);backdrop-filter:blur(10px);pointer-events:none}
-#keyBar span{display:flex;align-items:center;gap:7px;font:600 13px Archivo,system-ui;color:#fff;white-space:nowrap}
+/* The hints: your keys, drawn where they are under your fingers, in the corner. Nothing over the run, and nothing solid. */
+.keys #v-ride #keyBar{position:absolute;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:14px;pointer-events:none;color:#fff;--key:rgb(11 14 15/.56)}
+.keys #v-ride.air #keyBar:has(.caps){right:216px} /* beside the grab dial */
+.keys #v-ride.air #keyBar:not(:has(.caps)){bottom:270px}
+#keyBar .more{display:grid;gap:5px;justify-items:end}
+#keyBar span{display:flex;align-items:center;gap:9px;min-height:28px;padding:0 4px 0 11px;border-radius:7px;background:var(--key);font:600 13px/1.2 Archivo,system-ui;white-space:nowrap}
+#keyBar span kbd{min-width:20px;background:#ffffffeb;box-shadow:none;border-radius:5px;font-size:12px}
+#keyBar .caps{display:grid;grid-template-columns:repeat(3,66px);gap:5px}
+#keyBar b{display:grid;align-content:center;justify-items:center;gap:1px;height:48px;border-radius:9px;background:var(--key);box-shadow:inset 0 0 0 1px #ffffff3d;font:750 17px/1.15 Archivo,system-ui}
+#keyBar b small{margin:0;color:inherit;font:600 12px/1.2 Archivo,system-ui;white-space:nowrap}
+#keyBar b.none{visibility:hidden}
+#keyBar .bar{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;height:34px;font-size:13px}
+#keyBar .on{background:var(--acc);color:var(--onacc);transition:none}
+@media(max-width:899px),(max-height:560px){#keyBar .caps{grid-template-columns:repeat(3,58px)}#keyBar b{height:42px;font-size:15px}#keyBar b small{font-size:11px}#keyBar .bar{height:28px}#keyBar span{min-height:25px;font-size:12px}}
 .keys #v-ride .game>div:first-child,.keys #rightHint{display:none}
 .keys #v-ride .game{justify-content:flex-end;inset-inline-end:26px;bottom:84px;pointer-events:none}
 .keys #v-ride .game>div{opacity:0;transition:opacity .15s}
@@ -30,7 +42,6 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;backgr
   #camPick button{border-radius:5px;min-height:44px}
 }
 @media(min-width:900px) and (max-width:1279px) and (hover:hover) and (pointer:fine){#camPick{top:86px;right:20px;height:auto;flex-direction:column}}
-.keys #v-ride #keyBar{background:#14181b;border:0;border-radius:8px;backdrop-filter:none}
 /* Action camera: the button that opens its settings, and the panel beside the picture. The video editor has the same panel, #stCam. */
 #camPick [data-cam-settings]{padding:4px 9px}
 #camSet{display:none}
@@ -102,11 +113,13 @@ body:not(.keys) #v-ride .game #hop{--diam:clamp(106px,calc(var(--reach)*1.09*var
 .tour{display:grid;gap:12px;align-content:start}.tour h4{margin:0;font-size:26px}.tour p{min-height:4.5em}
 .tour button{min-height:50px}
 body.padNav #sheet :focus{outline:3px solid var(--hot);outline-offset:2px}
-@media(max-width:899px){.keys.padOn #keyBar span:nth-child(n+5){display:none}.keys.padOn #v-ride #keyBar{gap:4px 10px;padding:7px 10px;max-width:92vw}.keys.padOn #keyBar span{font-size:11px;gap:4px}.keys.padOn #keyBar kbd{font-size:11px;padding:0 5px}}
+.keys.padOn #keyBar span:nth-child(n+7){display:none}@media(max-width:899px){.keys.padOn #keyBar span:nth-child(n+5){display:none}.keys.padOn #keyBar span{font-size:11px}.keys.padOn #keyBar kbd{font-size:11px;padding:0 5px}}
 
 /* Unclip, carry and put down. Above the pads on a phone, above the key bar on a desktop. */
 #kitBar{position:absolute;z-index:3;left:50%;translate:-50% 0;bottom:calc(clamp(112px,40vw,190px) + 62px + env(safe-area-inset-bottom));display:flex;gap:8px;white-space:nowrap}
 #kitBar button{min-height:44px;padding:0 16px;border:var(--edge);border-radius:22px;background:var(--glass);color:#fff;font:700 14px Archivo,system-ui;touch-action:manipulation}
+@media(max-width:480px){#kitBar{gap:5px}#kitBar button{padding:0 clamp(8px,2.8vw,14px);font-size:13px}}
+#kitBar button kbd{margin-left:9px}
 .keys #kitBar{bottom:calc(var(--hints,64px) + 28px)}.filming #kitBar{visibility:hidden}
 @media(orientation:landscape) and (max-height:610px){body:not(.keys) #kitBar{bottom:calc(14px + env(safe-area-inset-bottom))}}
 
@@ -132,6 +145,18 @@ body.padNav #sheet :focus{outline:3px solid var(--hot);outline-offset:2px}
 .keys #kitBar [data-do=hang0]::after{content:'Enter';margin-left:9px;padding:2px 6px;border-radius:5px;background:#fff;color:#14181b;font:700 11px system-ui}
 .chatting :is(.game,#kitBar,#keyBar,#cycleView){visibility:hidden}.shopping :is(#runInfo,.telemetry,#camSet,#rec){visibility:hidden}.filming #chat{visibility:hidden}
 @media(orientation:landscape) and (max-height:610px){#chat{max-height:78%;width:min(640px,calc(100vw - 24px))}#chat .answers{grid-template-columns:1fr 1fr}#chat header{min-height:40px}}
+/* What your hands can do on foot (handsui.js) */
+#hands{position:absolute;z-index:5;left:50%;translate:-50% 0;bottom:calc(20px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(400px,calc(100vw - 24px))}
+#hands[hidden]{display:none}
+#hands button{position:relative;display:grid;justify-items:center;align-content:center;gap:4px;min-height:72px;padding:6px 4px;border:0;border-radius:10px;background:rgb(11 14 15/.66);box-shadow:inset 0 0 0 1px #ffffff2e;color:#fff;font:600 13px/1.15 Archivo,system-ui;touch-action:manipulation}
+#hands button:is(:hover,:focus-visible,:active){background:var(--acc);color:var(--onacc);outline:0}
+#hands svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#hands kbd{position:absolute;left:6px;top:6px;min-width:18px;padding:0 4px;background:#ffffffeb;box-shadow:none;font-size:11px}
+#hands em{position:absolute;right:8px;top:6px;font:700 13px/1.3 Archivo,system-ui}
+body:not(.keys) #hands kbd{display:none}
+@media(min-width:700px){#hands{grid-template-columns:repeat(6,98px);width:auto}}
+.handsOpen :is(.game,#kitBar,#keyBar,#cycleView,#endBar),.chatting #hands,.filming #hands{visibility:hidden}
+
 /* While you see the two of you, the words are over your heads (world.js) and the card is only what you can say. It stays under the picture. */
 .duo :is(#runInfo,.telemetry,#rec,#miniMap){visibility:hidden}
 #chat.small{padding:6px 12px 12px;width:min(860px,calc(100vw - 20px));max-height:42%}#chat.small header{min-height:38px}#chat.small .bye{min-height:38px}#chat.small .say{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}

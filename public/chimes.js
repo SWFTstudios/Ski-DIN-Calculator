@@ -1,6 +1,6 @@
 /* The bright sounds of the made-up worlds: a pom-pom picked up, a ring, a wall coming down, points landing, and something hidden being found.
    Written for STEEZ! and made in code like the rest of sound.js, which hands over its three tools: `tone`, `puff` and `bars`.
-   They are all in one key, five notes that sound good in any order, so a fast string of poms is always a tune. On real mountains only the finds are heard. */
+   They are all in one key, five notes that sound good in any order, so a fast string of poms is always a tune. On real mountains only the finds are heard, and `points`, which has a sound of its own. */
 const FIVE = [0, 2, 4, 7, 9], ROOT = 392; // G
 export const note = n => { const o = Math.floor(n / 5); return ROOT * 2 ** ((FIVE[n - o * 5] + 12 * o) / 12); };
 // Where in the tune the n-th pom of a string is. It climbs two octaves, then goes round the top, so a long run never gets shrill.
@@ -14,8 +14,12 @@ export function makeChimes({ tone, puff, R = Math.random }) {
     string(t, k) { [5, 7, 9, 12].forEach((n, i) => key(t + .07 + i * .065, note(n), .7 * k, .34)); dust(t + .32, k); },
     ring(t, k, x) { const up = Math.min(5, (x?.n || 1) - 1); key(t, note(5 + up), .8 * k, .3); key(t + .09, note(8 + up), .8 * k, .5); puff(t, { type: 'bandpass', hz: 1400, end: 4200, gain: .22 * k, rise: .05, fall: .2 }); dust(t + .12, .8 * k, 4, .3); },
     boost(t, k) { puff(t, { type: 'bandpass', hz: 420, end: 3600, q: 1.1, gain: .7 * k, rise: .1, fall: .4 }); tone(t, { hz: 98, end: 392, gain: .26 * k, fall: .28, type: 'triangle' }); },
-    // Points going into the total: more points, more notes.
-    points(t, k, x) { const n = Math.max(2, Math.min(6, Math.round(Math.log2((x?.n || 150) / 60)))); for (let i = 0; i < n; i++) key(t + i * .055, note(3 + i * (i > 2 ? 1.5 : 2) | 0), .5 * k, .24); if (n > 4) dust(t + n * .055, .7 * k); },
+    /* A trick that counted. Nothing like the pom-poms: a soft low knock, like a glove on a drum, and round plucked notes going up from down low. A bigger trick gets more of them. */
+    points(t, k, x) {
+      const v = x?.n || 150, n = v < 350 ? 2 : v < 900 ? 3 : 4, pluck = (at, hz, g, long) => { tone(at, { hz, gain: .34 * g, fall: long, type: 'triangle' }); tone(at, { hz: hz / 2, gain: .2 * g, fall: long * .7 }); };
+      tone(t, { hz: 150, end: 62, gain: .42 * k, fall: .13 }); puff(t, { sound: 'pink', hz: 700, end: 220, gain: .14 * k, fall: .07 });
+      for (let i = 0; i < n; i++) pluck(t + .05 + i * .085, note([-5, -2, 0, 3][i]), .8 * k, i === n - 1 ? .5 : .2);
+    },
     bank(t, k, x) { for (let i = 0; i < Math.min(5, 2 + (x?.n || 1) / 6 | 0); i++) key(t + i * .05, note(4 + i), .45 * k, .2); },
     // A wall coming down, on top of the breaking glass in sound.js: a push of air, the pieces landing, and a note that says that was good.
     crash(t, k, x) {

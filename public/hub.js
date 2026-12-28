@@ -313,6 +313,7 @@ async function start3d() {
     COURSE = await import('./course.js'); await loadTime(); await openBuilder(); await openContests(); await loadStory(); await loadCalls(); await loadSquad(); await loadFinds().catch(e => console.warn(e));
     W = m.makeWorld($('canvas'), { hud, each: radioTick, cheer: (list, n) => FINDS?.cheer(list, n), taped, graphics: S.graphics || 'auto', helmetLamp: S.lamp !== 'off', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, hour: () => TIME.hour(), weather: { time: S.time || 'go', sky: S.sky }, input: (dt, p) => { padTick(); keys.feet(!!keySet?.feet && !SCHOOL.busy); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.circle(S.circle !== false); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots(Object.assign([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))], { seats: [0, 1, 2].map(() => GUESTS.tag()) })); SQUAD.sync(); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
+    import('./handsui.js').then(m => { HANDS = m.makeHandsUI({ world: () => W, host: $('v-ride'), run: k => (HANG?.run[k] || doKey[k])?.(), hang: () => HANG, company: () => ONLINE.company, names, esc, open: clearPads }); }).catch(e => console.error(e));
     import('./peopleui.js').then(m => { PEOPLE = m.makePeopleUI({ world: () => W, choice, esc, state: () => S, save }); Object.assign(SET, PEOPLE.set); PEOPLE.apply(); }).catch(e => console.warn(e));
     loadFavors().catch(e => console.warn(e)); import('./hangui.js').then(m => { HANG = m.makeHangUI({ world: () => W, online: ONLINE, card: $('chat'), clear: clearPads, purse: $('purse'), shop: () => { inShop = true; rail = 'lodge'; location.hash = 'gear'; }, shelf: () => SHELVES, rest: () => gameTime() ? () => TIME.ask() : null, lift: () => { PICK?.here(); rideOptions('mountain'); }, about: () => { const p = W.stats(), s = p.stats, run = W.currentRun(), t = r => COURSE.RUNS[r]?.name.split(' · ').pop(), m = COURSE.mountainOf(run), spots = Object.keys(COURSE.RUNS).filter(r => r !== run && m && COURSE.mountainOf(r) === m && !COURSE.RUNS[r].open); return { ...W.weatherNow(), top: WARDROBE.shelf('gtop', S.wear?.gtop)?.name || '', name: S.name, trail: t(run) || 'that run', points: p.points, trick: s.bestName, score: s.best, falls: s.falls, done: !!p.done, trails: spots.map(t).filter(Boolean) }; } }); }).catch(e => console.warn(e)); import('./picker.js').then(m => { PICK = m.makePicker({ speed: v => SPEED.text(v), W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, events: id => CONTEST?.events(id) || [], old: plainMap, where: () => mini?.now, goal: () => GOAL, aim: o => { GOAL = o; }, can: p => !!MENU[p]?.show(), art: c => WORLDART?.(c) || '', about: (run, name) => GALLERY?.show(run, name), leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title, flag: $('goal'), goal: () => GOAL, there: o => { GOAL = null; said('You made it: ' + o.name); }, name: run => W.runs()[run] || 'This run', ride: () => SCHOOL.busy || PARTY.on ? null : W.atlas() }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openMeet(); openContest(); openStory(); GHOSTS.ready(); GUESTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
@@ -587,15 +588,20 @@ $('miniMap').onclick=()=>rideOptions('map');
 /* Buttons for your skis or board, there whenever you stand still: off, on, pick up, put down. */
 let HANG=null; // things to do at the base: hangui.js
 let PEOPLE=null; // what people on the hill think of you, and snowballs: peopleui.js
-let kitKey='', moreMoves=false; // hopping, sitting, crawling, pockets and changing your hold share its second page
+let HANDS=null; // what your hands can do on foot: handsui.js
+let kitKey='';
 function drawKit(p){
-  if(!p.foot)moreMoves=false;
   const near=p.foot&&!p.haul&&Math.hypot(p.s-p.kit.s,p.x-p.kit.x)<=W.reach, b=p.board, gear=b?'board':'skis';
-  let rows=paused||SCHOOL.busy||p.fix||p.down||p.done&&!p.foot||PARTY.on?[]:p.tumble?[]:p.seated?[['sit','Stand up']]:p.crawling?[['crawl','Stand up']]:p.foot&&p.lost&3?[['jog',p.jog?'Walk':'Run'],['bindings','Gear back on'],...moreMoves?[['hop','Jump'],['sit','Sit']]:[['more','Moves']]]:p.foot&&moreMoves?[['hop','Jump'],['sit','Sit'],p.haul?['regrip','Change hold']:['crawl','Crawl'],...p.haul?[]:[['regrip',p.pockets?'Hands out':'Pockets']],['more','Back']]:p.foot?[['jog',p.jog?'Walk':'Run'],...p.haul?[['haul','Put down '+gear],['bindings',b?'Strap in':'Click in']]:near?[['haul','Carry '+gear],['bindings',b?'Strap in':'Click in']]:[],['more','Moves']]:p.surface==='snow'&&p.v<.6&&!(byKeys()&&names().bindings&&names().rodeoL)/* the key bar says both */?[['bindings',b?'Unstrap':'Unclip skis'],['sit','Sit']]:[];
-  if(HANG&&!paused&&!SCHOOL.busy&&!PARTY.on)rows=HANG.rows(p,rows,moreMoves);HANG?.draw();
-  if(PEOPLE&&!paused&&!SCHOOL.busy&&!PARTY.on)rows=PEOPLE.rows(p,rows,moreMoves);
+  let rows=paused||SCHOOL.busy||p.fix||p.down||p.done&&!p.foot||PARTY.on?[]:p.tumble?[]:p.seated?[['sit','Stand up']]:p.crawling?[['crawl','Stand up']]:p.foot&&p.lost&3?[['jog',p.jog?'Walk':'Run'],['bindings','Gear back on'],['more','Hands']]:p.foot?[['jog',p.jog?'Walk':'Run'],...p.haul?[['haul','Put down '+gear],['bindings',b?'Strap in':'Click in']]:near?[['haul','Carry '+gear],['bindings',b?'Strap in':'Click in']]:[],['more','Hands']]:p.surface==='snow'&&p.v<.6&&!(byKeys()&&names().bindings&&names().rodeoL)/* the key bar says both */?[['bindings',b?'Unstrap':'Unclip skis'],['sit','Sit']]:[];
+  if(HANG&&!paused&&!SCHOOL.busy&&!PARTY.on)rows=HANG.rows(p,rows,false);HANG?.draw();
+  if(PEOPLE&&!paused&&!SCHOOL.busy&&!PARTY.on)rows=PEOPLE.rows(p,rows,false);
+  // With a keyboard the hints name the usual keys, so only what is in reach right now gets a button, with its key on it. `more` opens the hands panel (handsui.js).
+  const typed=byKeys()&&names(), KIT={haul:'pop',bindings:'bindings',ball:'ball',hail:'wave'};
+  if(typed&&p.foot)rows=rows.filter(([k])=>!(k==='jog'&&typed.tweak||k==='more'&&typed.hands));
+  rows=rows.map(([k,t])=>[k,k==='more'?'Hands':k==='ball'?'Snowball':t,typed&&k in KIT?typed[KIT[k]]:'']);
+  HANDS?.draw();
   const key=JSON.stringify(rows);if(key===kitKey)return;kitKey=key;
-  $('kitBar').innerHTML=rows.map(([k,n])=>`<button data-do="${k}">${n}</button>`).join('');
+  $('kitBar').innerHTML=rows.map(([k,t,c])=>`<button data-do="${k}">${t}${c?`<kbd>${esc(c)}</kbd>`:''}</button>`).join('');
 }
 $('kitBar').onclick=e=>{const k=e.target.closest('button')?.dataset.do;if(k)(HANG?.run[k]||PEOPLE?.run[k]||doKey[k])?.();};
 /* Every run records itself from the first push, unless that is turned off. The red dot says so, and tapping it stops or starts. */
@@ -721,8 +727,9 @@ function payRun(p){if(paid.run!==W.currentRun()||paid.time!==p.time){paid={run:W
    and the whole card only opens when you ask for it. Contests, lessons and split screen end a run their own way and still show the card. */
 // Bent glass, except with light graphics.
 function frost(){const on=DECK.canBend(navigator)&&S.graphics!=='light';if(on&&!$('iceLens'))DECK.makeLens(document);document.body.classList.toggle('lens',on);}
-// The key hints wrap to more lines in a narrow window, and the bars above them move up.
-if(self.ResizeObserver)new ResizeObserver(()=>{const h=$('keyBar').offsetHeight;if(h)$('v-ride').style.setProperty('--hints',h+'px');}).observe($('keyBar'));
+// The key hints stand in the corner. In a narrow window that is under the bars in the middle, which move up.
+const hintRoom=()=>{const h=$('keyBar').offsetHeight;if(h)$('v-ride').style.setProperty('--hints',(innerWidth<960?h:-6)+'px');};addEventListener('resize',hintRoom);
+if(self.ResizeObserver)new ResizeObserver(hintRoom).observe($('keyBar'));
 const END={at:0,on:false,card:false,key:''};
 function drawEnd(p,air){
   if(!p.done){END.at=0;END.card=false;}else if(!END.at){END.at=performance.now()}
@@ -1515,8 +1522,12 @@ function drawKeys(){
 }
 function drawHints(state){
   const v=state+S.sport;if($('keyBar').dataset.v===v)return;$('keyBar').dataset.v=v;
-  $('keyBar').innerHTML=KEYS.hints(state,S.sport==='board',names()).map(([k,t])=>`<span><kbd>${esc(k)}</kbd>${esc(t)}</span>`).join('');
+  const g=KEYS.glance(state,S.sport==='board',names()), row=(a,k,t)=>`<span data-a="${a}">${esc(t)}<kbd>${esc(k)}</kbd></span>`;
+  $('keyBar').innerHTML=g?`<div class="more">${g.rows.map(r=>row(...r)).join('')}</div><div class="caps">${g.cells.map(([a,k,t])=>t?`<b data-a="${a}">${esc(k)}<small>${esc(t)}</small></b>`:'<b class="none"></b>').join('')}${g.bar?`<b class="bar" data-a="${g.bar[0]}">${esc(g.bar[1])}<small>${esc(g.bar[2])}</small></b>`:''}</div>`
+    :`<div class="more">${KEYS.hints(state,S.sport==='board',names()).map(([k,t])=>row('',k,t)).join('')}</div>`;
 }
+// The key you press lights up in the hints, so your eyes learn what your fingers do.
+const lightKey=(does,on)=>{if(does)for(const b of document.querySelectorAll(`#keyBar [data-a="${does}"]`))b.classList.toggle('on',on);};
 function keyHelp(resume=!paused,n=names()){
   setPaused(true);
   openSheet(`<div class="rideSettings keyHelp"><div class="brand"><h2>${n.keys?'Keyboard':'Controller'} controls</h2><button data-shut>Done</button></div>${KEYS.table(S.sport==='board',n).map(([h,rows])=>`<section><h3>${h}</h3><dl>${rows.map(([k,t])=>`<div><dt><kbd>${esc(k)}</kbd></dt><dd>${esc(t)}</dd></div>`).join('')}</dl></section>`).join('')}</div>`);
@@ -1559,7 +1570,9 @@ const doKey={
   hand:()=>{if(paused||!inHand())return;setPole({hand:-inHand().hand});if(W)Object.assign(W.stats(),{msg:(S.selfie?.on?'Camera':'Phone')+' in your '+(inHand().hand>0?'left':'right')+' hand',ttl:1.3});},
   eye:()=>setCamera('eye'),near:()=>setCamera('near'),mid:()=>setCamera('mid'),far:()=>setCamera('far'),action:()=>setCamera('action'),lens:()=>cameraSettings(),
   camera:()=>{const all=Object.keys(KEYS.views);setCamera(all[(all.indexOf(S.cam||'mid')+1)%all.length]);},
-  jog:()=>{if(paused||!W)return;const p=W.stats();p.jog=!p.jog;p.run=p.jog;},boots:()=>paused||W.boots(),bindings:()=>{if(paused||SCHOOL.busy)return;END.on?endDo.bindings():W.bindings();},haul:()=>paused||SCHOOL.busy||W.haul(),sit:()=>paused||SCHOOL.busy||W.sit(),crawl:()=>paused||SCHOOL.busy||W.crawl(),hop:()=>paused||SCHOOL.busy||W.hop(),regrip:()=>paused||SCHOOL.busy||W.regrip(),more:()=>{moreMoves=!moreMoves;},
+  jog:()=>{if(paused||!W)return;const p=W.stats();p.jog=!p.jog;p.run=p.jog;},boots:()=>paused||W.boots(),bindings:()=>{if(paused||SCHOOL.busy)return;END.on?endDo.bindings():W.bindings();},haul:()=>paused||SCHOOL.busy||W.haul(),sit:()=>paused||SCHOOL.busy||W.sit(),crawl:()=>paused||SCHOOL.busy||W.crawl(),hop:()=>paused||SCHOOL.busy||W.hop(),regrip:()=>paused||SCHOOL.busy||W.regrip(),
+  more:()=>doKey.hands(),hands:()=>{if(paused||SCHOOL.busy||PARTY.on||!W)return;if(!W.stats().foot){if(W.stats().v<1)Object.assign(W.stats(),{msg:'Step out first, then your hands are free',ttl:2});return;}HANDS?.toggle();},
+  wave:()=>{if(!paused&&!SCHOOL.busy)HANDS?.greet();},
   record:toggleRec,ball:()=>{if(!paused&&!SCHOOL.busy)W?.life?.pitch();},
   sound:()=>{const on=(S.sound||'mid')==='off';SET.sound(on?S.soundOn||'mid':'off');if(W&&!paused)Object.assign(W.stats(),{msg:on?'Slope sounds on':'Slope sounds off',ttl:1.65});},
   restart:()=>{if(paused)return;clearPads();afresh();},pause:()=>END.card?END.card=false:paused?setPaused(false):rideOptions(),help:()=>keyHelp()
@@ -1596,7 +1609,7 @@ function padTick(){
   const p=W?.stats(), read=reader.read(now.pad,now.setup,p,S.steering);
   CONTROLS.live(read,now.setup,now.pad);
   if(sheet.open){if(CONTROLS.showing()&&now.who.kind==='radio'){if(touched)usePad(true);return;}padMenu(now,read);return;}
-  if(HELI?.on&&!paused&&view==='ride'){padMenu(now,read);return;}
+  if((HELI?.on||HANDS?.open)&&!paused&&view==='ride'){padMenu(now,read);return;}
   document.body.classList.remove('padNav');navHeld=true;
   if(view==='start'){SCHOOL.pad(read,now);return;}
   if(view!=='ride'||!W||camPanel.open)return;
@@ -1619,7 +1632,7 @@ function feelRide(dt,p){
   if(PHONE.on)PHONE.feel(f,shaking(),t);else if(padOn){const at=pad();if(at)shake.play(at.pad,f,shaking(),t);}
 }
 /* The menu from the sofa: d-pad or steering moves, the bottom button picks, the right one goes back. */
-const navRoot=()=>sheet.open||!HELI?.on?sheet:HELI.el; // the helipad's buttons work from the sofa too
+const navRoot=()=>sheet.open?sheet:HANDS?.open?HANDS.el:HELI?.on?HELI.el:sheet; // the helipad's buttons work from the sofa too
 function padMenu(now,read){
   const b=n=>{const i=SETUPS.translate('b'+n,now.who.raw);return now.who.kind!=='radio'&&i&&padValue(now.pad,i)>.5;};
   const trying=CONTROLS.showing(); // on the controller page the sticks and buttons are for trying out
@@ -1630,7 +1643,7 @@ function padMenu(now,read){
   if(!way)navWay='';else if(way!==navWay||t>navAt){navAt=t+(way===navWay?130:380);navWay=way;moveFocus(way);}
   const yes=b(0)||!trying&&now.who.kind==='radio'&&read.down.includes('pop'), no=b(1)||!b(0)&&read.down.includes('pause'), any=yes||no;
   if(any&&!navHeld){
-    if(no&&!sheet.open)rideOptions();else if(no){const back=looking?$('lookBack'):sheet.querySelector('.pauseMenu.inPage')&&$('menuBack');if(back)back.click();else shut();}
+    if(no&&!sheet.open)HANDS?.open?HANDS.shut():rideOptions();else if(no){const back=looking?$('lookBack'):sheet.querySelector('.pauseMenu.inPage')&&$('menuBack');if(back)back.click();else shut();}
     else if(document.body.classList.contains('padNav')&&navRoot().contains(document.activeElement)&&document.activeElement!==sheet)document.activeElement.click();
   }
   navHeld=any;
@@ -1703,7 +1716,7 @@ addEventListener('keydown',e=>{
   if(HELI?.on&&!paused){const way={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.code];if(way){e.preventDefault();moveFocus(way);return;}if(keyFor[e.code]!=='pause')return;}
   if(PARTY.on){if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&PARTY.press(e,true))e.preventDefault();return;}
   if(e.metaKey||e.ctrlKey||e.altKey){clearPads();return;} // the browser keeps its own shortcuts, and may never send the key-up
-  if(!paused&&(HANG?.key(e)||PEOPLE?.key(e)||e.code==='Enter'&&!keyFor.Enter&&!tabbed&&!e.repeat&&W.stats().foot&&HANG?.press(W.stats()))){e.preventDefault();return;}
+  if(!paused&&(HANDS?.key(e,moveFocus)||HANG?.key(e)||PEOPLE?.key(e)||e.code==='Enter'&&!keyFor.Enter&&!tabbed&&!e.repeat&&W.stats().foot&&HANG?.press(W.stats()))){e.preventDefault();return;}
   const does=Object.hasOwn(keyFor,e.code)?keyFor[e.code]:'', play=does&&SETUPS.DO[does][1], act=does&&!play?does:'', on=e.target.closest?.('button,a,input,select');
   if(!play&&!act||tabbed&&['Space','Enter'].includes(e.code)&&on&&!pads.includes(on))return;
   e.preventDefault();if(e.repeat)return;
@@ -1711,10 +1724,12 @@ addEventListener('keydown',e=>{
   usePad(false);
   if(play&&!paused&&(does==='pop'||does==='push')&&SCHOOL.press())return;
   if(act)doKey[act]();else if(!paused){keyDown.add(e.code);keys.press(play);}
+  lightKey(does,true);
 });
 addEventListener('keyup',e=>{
   if(PARTY.on){PARTY.press(e,false);return;}
   if(keyFor[e.code]==='spot')SPOT.up();
+  lightKey(keyFor[e.code],false);
   const code=SETUPS.DO[keyFor[e.code]]?.[1], held=keyDown.delete(e.code);
   if(!held&&!(e.code==='Space'&&view==='ride'&&!tabbed&&!sheet.open))return;
   e.preventDefault();if(held&&![...keyDown].some(c=>SETUPS.DO[keyFor[c]]?.[1]===code))keys.lift(code); // two keys can share a job

@@ -268,6 +268,7 @@ import readyJs from '../public/ready.js';
 import blocksJs from '../public/blocks.js';
 import crowdLifeJs from '../public/crowdlife.js';
 import peopleUiJs from '../public/peopleui.js';
+import handsUiJs from '../public/handsui.js';
 import population from '../public/population.js';
 import people from '../public/people.js';
 import baseFolk from '../public/basefolk.js';
@@ -463,7 +464,7 @@ const FILES = {
   '/arrival.js': [arrivalJs, JS], '/helicopter.js': [helicopterJs, JS],
   '/liftsound.js': [liftsoundJs, JS],
   '/herd.js': [herdJs, JS],
-  '/ready.js': [readyJs, JS], '/blocks.js': [blocksJs, JS], '/bump.js': [solidBump, JS], '/social.js': [socialMemory, JS], '/snowball.js': [snowballFlight, JS], '/chatter.js': [chatterLines, JS], '/crowdlife.js': [crowdLifeJs, JS], '/peopleui.js': [peopleUiJs, JS], '/contest.js': [contestJs, JS], '/contestview.js': [contestView, JS], '/contestui.js': [contestUi, JS], '/contest.css': [contestCss, CSS],
+  '/ready.js': [readyJs, JS], '/blocks.js': [blocksJs, JS], '/bump.js': [solidBump, JS], '/social.js': [socialMemory, JS], '/snowball.js': [snowballFlight, JS], '/chatter.js': [chatterLines, JS], '/crowdlife.js': [crowdLifeJs, JS], '/peopleui.js': [peopleUiJs, JS], '/handsui.js': [handsUiJs, JS], '/contest.js': [contestJs, JS], '/contestview.js': [contestView, JS], '/contestui.js': [contestUi, JS], '/contest.css': [contestCss, CSS],
   '/cloth/moods.cloth': [moodShapes, CLOTH], '/feelings.js': [feelingsJs, JS], '/gestures.js': [gesturesJs, JS], '/closeup.js': [closeUp, JS], '/meet.js': [meetUp, JS], '/lounge.js': [loungeJs, JS], '/smalltalk.js': [smalltalkJs, JS], '/talks.js': [talksJs, JS], '/hangout.js': [hangoutJs, JS], '/hangview.js': [hangviewJs, JS], '/hangui.js': [hanguiJs, JS],
   '/dangle.js': [dangle, JS], '/cloth/hoodup.cloth': [hoodup, CLOTH], '/cloth/hoodup.webp': [hoodupSewn, 'image/webp'],
   '/lounge.js': [loungeJs, JS], '/smalltalk.js': [smalltalkJs, JS], '/talks.js': [talksJs, JS], '/hangout.js': [hangoutJs, JS], '/hangview.js': [hangviewJs, JS], '/hangui.js': [hanguiJs, JS], '/lodge.js': [lodgeJs, JS], '/lodge.webp': [lodgeRack, 'image/webp'],

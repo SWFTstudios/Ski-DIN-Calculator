@@ -95,12 +95,13 @@ export function take(o) {
 
 /* ---------- picking things up ----------
    One for the rider on the screen. `step` says what happened since the last picture. In a replay (`live` false) poms still pop, and nothing is paid or kept. */
+const NEAR = 28, RIGHT = 9, AGAIN = 240; // metres, metres, seconds
 export function makeHunt() {
-  let course = null, poms = null, hidden = [], gone = new Map(), clock = 0, got = null, row = 0, since = 9, due = 0, count = 0, was = null, stats = null;
+  let told = new Map(), hush = 0, course = null, poms = null, hidden = [], gone = new Map(), clock = 0, got = null, row = 0, since = 9, due = 0, count = 0, was = null, stats = null;
   const fresh = () => { gone.clear(); got = new Map(); row = 0; since = 9; due = count = 0; was = null; };
   return {
     get poms() { return poms; }, get hidden() { return hidden; }, get course() { return course; }, gone: o => gone.has(o.i), total: 0,
-    enter(c, run) { course = c; poms = pomsOf(c); hidden = hiddenOf(c, run); fresh(); this.total = 0; },
+    enter(c, run) { course = c; poms = pomsOf(c); hidden = hiddenOf(c, run); fresh(); told = new Map(); hush = 0; this.total = 0; },
     step(p, dt, { live = true, pay = true, hide = true } = {}) {
       const out = []; if (!course) return out; clock += dt; since += dt;
       if (was && (Math.hypot(p.s - was.s, p.x - was.x) > 40 || p.stats !== stats)) { fresh(); this.total = 0; } stats = p.stats; // put somewhere else, or a new run
@@ -115,13 +116,20 @@ export function makeHunt() {
           const rings = p.stats?.rings || 0; if (rings > was.rings) out.push({ kind: 'ring', n: rings });
           if (p.boost && p.boost !== was.boost) out.push({ kind: 'boost' });
           const pane = course.panes?.find(o => o.by === p && o.until > p.time + 6.95 && o.until !== was.pane); if (pane) { out.push({ kind: 'smash', o: pane }); was.pane = pane.until; }
-          if (p.points > was.points + 149) out.push({ kind: 'points', n: p.points - was.points });
         }
+        if (pay && p.points > was.points + 99) out.push({ kind: 'points', n: p.points - was.points }); // on every mountain: a trick that counted
         if (hide && !p.down && !(p.tumble > 0)) for (const o of hidden) if (Math.hypot(o.s - p.s, o.x - p.x) < 1.9 && Math.abs(p.y - o.y) < 2.2 && !owns(o.id) && !(o.when && !o.when())) { const f = take(o); if (f) { p.found = f; out.push({ kind: 'found', o, f }); } }
       }
       Object.assign(was, { s: p.s, x: p.x, points: p.points, rings: p.stats?.rings || 0, boost: p.boost }); return out;
     },
     // The nearest thing still hidden here, within `far` metres: it glints and tinkles, so you can find it with your eyes or your ears.
-    closest(p, far = 34) { let best = null, least = far; for (const o of hidden) { const d = Math.hypot(o.s - p.s, o.x - p.x); if (d < least && !owns(o.id) && !(o.when && !o.when())) { least = d; best = o; } } return best && { o: best, d: least }; }
+    closest(p, far = 34) { let best = null, least = far; for (const o of hidden) { const d = Math.hypot(o.s - p.s, o.x - p.x); if (d < least && !owns(o.id) && !(o.when && !o.when())) { least = d; best = o; } } return best && { o: best, d: least }; },
+    /* What you hear of it: two notes when you come near, once more when it is right there, and then nothing. Never while you stand still, and never two things at once.
+       It is said again only if you went away for a good while and came back. */
+    whisper(p, dt) {
+      hush -= dt; let say = null; for (const [o, t] of told) if ((t.t += dt) > AGAIN) told.delete(o);
+      for (const o of hidden) { const d = Math.hypot(o.s - p.s, o.x - p.x); if (d > NEAR || owns(o.id) || o.when && !o.when()) continue; const t = told.get(o), n = d < RIGHT ? 2 : 1; if (t) t.t = 0; if ((t?.n || 0) < n && (!say || d < say.d)) say = { o, d, n }; }
+      if (!say || hush > 0 || !(Math.abs(p.v) > .5)) return null; told.set(say.o, { n: say.n, t: 0 }); hush = 4; return say;
+    }
   };
 }

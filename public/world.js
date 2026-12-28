@@ -27,6 +27,7 @@ import {clipBoxes,makeClip} from './rooms.js';
 import {PLACES,rejoin,begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
 import {makeSocial,hillId} from './social.js';
 import {makeCrowdLife} from './crowdlife.js';
+import {secsOf} from './gestures.js';
 import {atBase,newDay,placeOf,wanted} from './population.js';
 import {vistaOf,ALSO} from './vista.js';
 import {makeWild,shareOf,sprouts} from './wild.js';
@@ -352,14 +353,14 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     flag.position.set(course.centre(fs)+fx,snowAt(course.centre(fs)+fx,fs)-.05,fs);flag.visible=true;
   }
   /* Things to pick up and things to find (finds.js). In a replay the poms pop again, but nothing is earned twice. */
-  const hunt=makeHunt(), finds=makeFindsView(scene);let cheers=null, heardAt=0;
+  const hunt=makeHunt(), finds=makeFindsView(scene);let cheers=null;
   function seek(dt,f){
     cheers=null;if(split.on||solo||mode!=='ride'){finds.hide();return;}
     if(hunt.course!==course)hunt.enter(course,where);
     const list=hunt.step(P,dt,{live:!f,pay:!match,hide:!match&&!f});finds.step(hunt,P,list,dt,{calm:calm??reduced.matches,ground:snowAt,hide:!match&&!f,light:STEPS[step].rich?1:.6});
-    if(list.length){if(!f)cheer?.(list,hunt.total);cheers=list.map(e=>e.kind==='found'?[e.f.item?'gear':'mitten',course.made?1:.6]:e.kind==='pom'?['pom',1,{row:e.row}]:e.kind==='smash'?['crash',1,e.o]:[e.kind,1,{n:e.n||0}]);}
-    // Two soft notes now and then from the side something is hidden on, closer together as you get near.
-    else if(!f&&!match&&dt){heardAt-=dt;const near=heardAt<=0&&hunt.closest(P);if(near){const a=near.o.s-P.s,b=near.o.x-P.x,w=P.turn+(course.open?P.base||0:0);heardAt=.9+near.d/18;cheers=[['twinkle',(course.made?1:.7)*(1-near.d/42),{pan:-(b*Math.cos(w)-a*Math.sin(w))/(near.d+3)}]];}}
+    if(list.length){if(!f)cheer?.(list,hunt.total);cheers=list.map(e=>e.kind==='found'?[e.f.item?'gear':'mitten',course.made?1:.6]:e.kind==='pom'?['pom',1,{row:e.row}]:e.kind==='smash'?['crash',1,e.o]:[e.kind,e.kind==='points'&&!course.made?.75:1,{n:e.n||0}]);}
+    // Two soft notes from the side something is hidden on: once as you come near and once when it is right there. It never repeats, see whisper() in finds.js.
+    else if(!f&&!match&&dt){const near=hunt.whisper(P,dt);if(near){const a=near.o.s-P.s,b=near.o.x-P.x,w=P.turn+(course.open?P.base||0:0);cheers=[['twinkle',(course.made?1:.7)*(near.n>1?1:.6),{pan:-(b*Math.cos(w)-a*Math.sin(w))/(near.d+3)}]];}}
   }
   const CREW_ID=['pip','moss','juno','tuck'];let cues=null; // small sounds asked for from outside
   let boarding=0, stood=null; // the lift you are getting on, and where you last dropped in
@@ -503,7 +504,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(P.done&&P.onward&&!P.foot&&!course.open)keepOut(villageOf(course)?.walls,P); // on skis you glide along a lodge, not through it
     P.twoTap=P.surface==='air'&&P.held?doubleTap(P):'';
     if(dt&&!solo&&!split.on){marker.watch(P,where,course);study?.watch(P,course,dt,/^own\d/.test(where)?'':mountainOf(where)||rootOf(where));}
-    if(dt)hang.step(dt);kit();together();animateRide(P,me,course);carry(P,me);me.shadow.visible=false;
+    if(dt)hang.step(dt);if(dt&&P.gestT>0&&!hang.on&&(!P.foot||(P.gestT+=dt/secsOf(P.gest))>=1))P.gestT=P.gest=0;kit(); // away from the base a wave has to end too
+    together();animateRide(P,me,course);carry(P,me);me.shadow.visible=false;
     effects(was);if(dt)mark(P,me,mine,dt);
     hud(P);
   }

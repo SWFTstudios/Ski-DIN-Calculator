@@ -5,7 +5,7 @@ body[data-view=ride] :is(.dock,#camPick,#keyBar),#v-ride #exitRide{transition:op
 body[data-view=ride][data-ride=go]:not(.peek) .dock,
 body[data-ride=go]:not(.peek) #v-ride #exitRide,
 body[data-ride=go]:not(.peek) #camPick:not(.flash,.open),
-body[data-ride=go].hintsRead #v-ride #keyBar{opacity:0;visibility:hidden;pointer-events:none}
+body[data-ride=go].hintsRead:not(.peek) #v-ride #keyBar{opacity:0;visibility:hidden;pointer-events:none}
 body[data-ride=go] #rec button{opacity:.82}
 body[data-ride=go] #riderName:not(.onTrail){display:none}
 
@@ -34,7 +34,7 @@ body[data-ride=wait] #v-ride #surface{color:var(--onacc)}body[data-ride=wait] #v
 body[data-lesson] #score{display:none}
 
 /* Over the mountain: what you read while riding is see-through, and nothing sits on the next feature. --signs is the setting, set by ridehud.js. */
-body[data-ride=go] #v-ride :is(#runInfo,.telemetry,#keyBar,#rec button){background:rgb(11 14 15/calc(var(--signs,.72)*.8));box-shadow:none}
+body[data-ride=go] #v-ride :is(#runInfo,.telemetry,#rec button){background:rgb(11 14 15/calc(var(--signs,.72)*.8));box-shadow:none}
 body[data-ride=go] #repReadout{display:none}
 #marks span{background:rgb(11 14 15/calc(var(--signs,.72)*.85));color:#fff;box-shadow:none;margin-top:-30px;opacity:calc(var(--near,1)*min(1,var(--signs,.72) + .28));transition:opacity .2s}
 #marks span::after{border:0;width:1.5px;height:26px;background:#fff;box-shadow:0 0 0 .5px #0b0e0f80}
@@ -76,7 +76,6 @@ body[data-ride=paused]:not([data-lesson]) #v-ride.paused #pause{display:block;po
   #score{font-size:17px}
   #popGauge{left:calc(50% + 150px);bottom:170px;height:168px;width:32px}#popGauge b{font-size:22px}#popGauge.go b{font-size:32px}
   #popGauge i::after{background:repeating-linear-gradient(0deg,#0000 0 15px,#0b0e0f 15px 19px)}
-  .keys #v-ride #keyBar{max-width:min(900px,calc(100vw - 500px))}
   /* The speed keeps its corner, now on a plate, so it reads on snow, trees and at night */
   body.keys .telemetry{left:20px;bottom:20px;padding:12px 24px 14px 20px;background:#0b0e0fcc;border-radius:6px;gap:0 9px;min-width:212px;box-sizing:border-box}
   body.keys .telemetry b,body.keys .telemetry span{color:#fff}

@@ -100,6 +100,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/freeride.js` | The ride physics in metres, seconds and kilograms: gravity, drag, friction, pops, landings, rail balance, scoring, and the robots' decisions |
 | `public/menu.css` | The pause menu, the filter sheet, and how the ride screen fits a phone held either way. The menu pages themselves are `MENU` in `hub.js` |
 | `public/keys.js`, `keys.css` | Keyboard riding: turns held keys into the same signals as the two pads, plus the shortcuts, hint bar and key list |
+| `public/handsui.js` | On foot: the hands panel (J), waving (U) and what each tile does |
 | `public/setups.js` | Every keyboard and controller layout, the names of the buttons, and reading a controller. Add a layout with one entry in `KEYLAYOUTS` or `PADLAYOUTS` |
 | `public/controlsui.js` | The Keyboard and Controller pages of the ride menu |
 | `public/rumble.js` | What the ride feels like: turns the rider into two motors, plays them on a controller and sends them to a phone |

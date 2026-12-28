@@ -54,3 +54,14 @@ test('every chime is made of real numbers, stays in key and is never too loud or
   for (const [name, f] of Object.entries(H)) for (const x of [undefined, { row: 40, n: 9, pan: 1, kind: 'wafer' }, { row: 0, n: 5000, kind: 'glass' }, { n: 0, kind: 'paper' }]) { sum = 0; f(0, 1, x); assert.ok(sum > 0 && sum < 8.5, name + sum); }
   for (let i = 0; i < 60; i++) assert.ok(note(climb(i)) < 1800); assert.ok(climb(3) > climb(2));
 });
+
+test('something hidden is heard as you come near and once more beside it, then never again, and not while you stand', () => {
+  clear(); const c = courses.moonroam, hunt = F.makeHunt(); hunt.enter(c, 'moonroam'); const o = hunt.hidden[4], alone = hunt.hidden.filter(h => h !== o && Math.hypot(h.s - o.s, h.x - o.x) < 60).length, p = { ...rider(c, o.s - 20, o.x), v: 0 };
+  assert.equal(alone, 0); const heard = s => { let n = 0; for (let i = 0; i < s * 10; i++) if (hunt.whisper(p, .1)) n++; return n; };
+  assert.equal(heard(30), 0, 'standing'); p.v = 5; assert.equal(heard(60), 1, 'near'); p.s = o.s - 5; assert.equal(heard(60), 1, 'beside'); p.s = o.s - 20; assert.equal(heard(600), 0, 'again');
+  p.s = o.s - 200; hunt.whisper(p, 300); p.s = o.s - 20; assert.equal(heard(5), 1, 'back much later');
+});
+test('points for a trick are heard on a real mountain too, and sound lower than a pom-pom', async () => {
+  const c = await courseOf('laps'), hunt = F.makeHunt(); hunt.enter(c, 'laps'); const p = rider(c, 50, 0); hunt.step(p, .1); p.points = 240; assert.deepEqual(hunt.step(p, .1).map(e => [e.kind, e.n]), [['points', 240]]); assert.deepEqual(hunt.step(p, .1), []);
+  const top = name => { let hz = 0; makeChimes({ tone: (t, o) => { hz = Math.max(hz, o.hz); }, puff() {} })[name](0, 1, { n: 5000, row: 0 }); return hz; }; assert.ok(top('points') < 700 && top('pom') > 1000);
+});
