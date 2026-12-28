@@ -1708,6 +1708,7 @@ $('slow').onclick = () => { const on = $('slow').getAttribute('aria-pressed') !=
 document.addEventListener('visibilitychange', () => { if (W && view !== 'replay') W.run(!document.hidden && view !== 'tricks' && !(view === 'ride' && paused && !BUILD?.on) && !W.isStill()); });
 /* The welcome and the lessons, see onboard.js. */
 const SCHOOL=makeOnboard({
+  called:t=>TEACH?TEACH.called(t):null, showControls:()=>TEACH?.mode('game'),
   calibrate(then){rideOptions('controller');goOn=false;sheet.addEventListener('close',()=>{paused=false;then();},{once:true});sheet.querySelector('[data-cal=start]')?.click();},
   esc, world:()=>W, state:()=>S, save, redraw, desk, clear:clearPads, trip, trick:id=>byId[id], thumbs:()=>pads,
   controller:pad, padOn:()=>padOn, typing:byKeys, names, keyNames:()=>keyNames, pads:()=>allPads().length>0, padNames:()=>pad()?.names||{}, padName:()=>pad()?.who.name||'Your controller',

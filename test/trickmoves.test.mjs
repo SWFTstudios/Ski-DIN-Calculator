@@ -7,7 +7,7 @@ import ACADEMY from '../public/academy.js';
 import {dial} from '../public/rider.js';
 import {moveOf} from '../public/trickmoves.js';
 import {MOVES,moveById,rideMove} from '../public/movelist.js';
-import {lessonOf,lookAt,stepAt,controlOf,soles,soleWords,weightAt,LEARN} from '../public/trickcoach.js';
+import {lessonOf,lookAt,stepAt,controlOf,playRows,soles,soleWords,weightAt,LEARN} from '../public/trickcoach.js';
 const board=t=>t.sport==='board', DEMO=['slip','bumpslip','skin','b-toe','b-split'], TAU=2*Math.PI;
 const all=TRICKS.all.map(t=>{const move=moveOf(t,HOWTO.plan(t,dial(board(t))));return {t,move,ride:move&&rideMove(move)};}), ridden=all.filter(a=>a.move);
 const of=id=>{const a=all.find(a=>a.t.id===id);return {...a,l:lessonOf(a.ride,a.t.motion,a.t.name)};};
@@ -55,4 +55,11 @@ test('Clips in the motion library get a lesson too, and their link goes to a rea
 test('The spot to look at after landing stays ahead of the rider', () => {
   const l=lessonOf(rideMove(moveById('grab-mute')));
   for(const t of [l.steps.at(-1).t,l.end])assert.ok(lookAt(l,t).s-l.r.num(l.r.at(t),'s')>10);
+});
+test('In the game, every line of a trick has its own moment on the ride, in order',()=>{
+  const words=ACADEMY.words('touch');
+  for(const {t,ride} of ridden){const l=lessonOf(ride,t.motion,t.name), rows=HOWTO.steps(t,words,dial(board(t))), acts=playRows(l,rows,HOWTO.pressed);let was=-1;
+    assert.equal(acts.length,rows.length,t.id);for(const a of acts){assert.ok(a.t>was,`${t.id} ${rows[a.row].part}`);was=a.t;assert.ok(a.from<=a.t&&a.to>a.from&&a.to<=l.end+1e-6,`${t.id} ${rows[a.row].part}`);}}
+  const {t,l}=of('360safety'), rows=HOWTO.steps(t,words,dial(false)), at=Object.fromEntries(playRows(l,rows,HOWTO.pressed).map(a=>[rows[a.row].part,l.r.surface(l.r.at(a.t))]));
+  assert.deepEqual([at.Takeoff,at.Rotation,at.Grab],['snow','air','air']);
 });
