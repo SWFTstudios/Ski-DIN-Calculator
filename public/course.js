@@ -927,6 +927,7 @@ export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,steelyard:STEELYARD,foundry:CI
 /* Made-up mountains, worked out in peaks.js. You ride them anywhere, like free roam. Being made up, they can be kinder than real snow: `float` is
    how much of the real pull of gravity there is in the air, and `cushion` how many times harder you can come down. */
 export const PEAKS=[
+  {id:'heli',name:'Cloudbreak',place:'made-up backcountry, by helicopter',run:'heliroam',about:'Nothing but snow, rock and trees. Fly up above the clouds with your crew, pick a line and drop in.'},
   {id:'mall',name:'The Mall',place:'made up: seven floors, all downhill',run:'mallroam',about:'Closing time. Ride from the rooftop car park to the way out, through the food court, round the fountain and past the arcade. One wing has been shut for years, and there is something behind the walls.'},
   {id:'toys',name:'The Toy Store',place:'made up: you are toy size',run:'toyroam',about:'You are as small as a toy. Ride from the top shelf to the shop window, under the train, past the bears and through Santa’s workshop.'},
   {id:'leviathan',name:'Leviathan Peak',place:'a made-up giant',run:'levroam',about:'Three peaks on one hill, on the bones of something enormous. Each has a race with hidden shortcuts, a slopestyle, a superpipe, one huge jump and a wild side.'},
@@ -950,6 +951,11 @@ TRAIL.levroam={name:'Leviathan Peak · Ride anywhere',events:[
   made('moonroam','Low Moon','moonorbit',5600,{float:.38,cushion:4},'Things fall at a little over a third of the speed they do at home, which is still twice as fast as on the real moon.',{time:'space',look:'dust',lodge:'SILENT SEA'});
   made('sugroam','Sugarfall','sugrush',5224,{float:.85,cushion:3},'Please don’t lick the rails.',{time:'candy',look:'icing',lodge:'THE COOKIE JAR'});
 }
+
+// Backcountry: nothing is built up here, the snow and the pull are the real ones, and a helicopter takes you up (`heli`, heliski.js).
+TRAIL.heliroam={name:'Cloudbreak · Ride anywhere',heli:true,land:'heliroam',open:true,start:'heliglacier',length:4200,finish:5200,float:1,cushion:1,
+  credit:'A made-up mountain, about 1,450 m from top to bottom. On a real one you need a guide, avalanche gear and the training to use it.',
+  decor:{see:760,far:2300,made:true,wild:true,time:'morning',title:'CLOUDBREAK',lodge:'THE HANGAR',signs:[],guns:[],nets:[]}};
 
 TRAIL.mallroam={name:'The Mall · Ride anywhere',events:[{id:'black-friday',title:'Black Friday',about:'Rooftop to the way out. First one there gets the bargain.',trail:'Black Friday'}],
   land:'mallroam',open:true,start:'mallrace',length:4338,finish:5338,float:.85,cushion:3,credit:'A made-up world. No refunds.',

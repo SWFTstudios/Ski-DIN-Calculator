@@ -11,7 +11,7 @@ import {SAY,line,memory,reason} from './chatter.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)), TOSS=.62, LET=.5, OUT=9; // seconds a throw takes, when the ball leaves the hand, seconds somebody waits for your answer
 export const ASKS=['Why’d you throw that?','Sorry about that','Throw one back'];
 
-export function makeCrowdLife({P,scene,host,social,spot,spray,course,tall=()=>1.75,ground,hurtBase=null,splat=()=>{},rand=Math.random}){
+export function makeCrowdLife({P,scene,host,social,spot,spray,course,tall=()=>1.75,ground,hurtBase=null,splat=()=>{},quiet=()=>false,rand=Math.random}){
   /* ---------- drawing: balls and bubbles ---------- */
   const balls=makeBalls(), mesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(R,1),new THREE.MeshStandardMaterial({color:'#f7fbff',roughness:.9}),16), place=new THREE.Object3D();mesh.frustumCulled=false;mesh.count=0;mesh.castShadow=true;scene.add(mesh);
   const pool=host?Array.from({length:4},()=>{const el=document.createElement('q'), n=document.createElement('b'), t=document.createElement('span');n.translate=false;el.className='bubble';el.hidden=true;el.append(n,t);host.append(el);return {el,n,t,who:null,left:0};}):[];
@@ -24,7 +24,7 @@ export function makeCrowdLife({P,scene,host,social,spot,spray,course,tall=()=>1.
   /* Somebody says something. Short, one at a time each, and never more than two at once unless it matters (`now`). */
   function say(o,text,{now=false}={}){
     if(!text||!on.bubbles||mode==='off')return false;const busy=pool.filter(b=>b.left>0);
-    if(!now&&(busy.length>1||calm>0))return false;
+    if(!now&&(busy.length>1||calm>0||quiet()))return false;
     const b=busy.find(b=>b.who.id===o.id)||pool.find(b=>!(b.left>0))||busy.sort((a,b)=>a.left-b.left)[0];if(!b)return true;
     b.who=o;b.left=1.7+text.length*.045;b.n.textContent=o.name;b.t.textContent=text;calm=3.5;return true;
   }

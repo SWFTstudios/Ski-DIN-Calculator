@@ -26,6 +26,7 @@ const SHOTS={
   // Made-up worlds: `run` is the free roam, and the rider stands at `s` and `x`. eye and look: metres right, up and on from there.
   mall:{run:'mallroam',s:1210,x:60,eye:[4,5,-14],look:[-70,14,60],fov:62},
   toys:{run:'toyroam',s:1985,x:44,eye:[-2,7,-24],look:[-22,13,70],fov:62},
+  heli:{run:'heliroam',s:160,x:230,eye:[3,13,20],look:[0,150,420],fov:66},
   leviathan:{run:'levroam',s:4400,x:0,eye:[14,17,-44],look:[4,8,60],fov:62},
   cinder:{run:'cinroam',s:1240,x:-20,eye:[22, 16, -30],look:[-6, 0, 70],fov:62},
   tilt:{run:'tiltroam',s:900,x:0,eye:[8, 9, -26],look:[0, 0, 40],fov:62},

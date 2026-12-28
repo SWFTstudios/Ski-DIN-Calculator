@@ -218,6 +218,7 @@ export function openCourse(run,d,{survey,jump,bump,rail,pipe}){
 
   /* ---------- snow ---------- */
   const soft=(s,x)=>{
+    if(run.decor.wild){const l=town&&level(town.bases,s,x);return (.46+.4*woods(s,x))*(l?1-l[1]/.94:1);} // nobody has been here: deep snow on the lines too
     const n=near(s,x,null,true);let out=n?clamp((n.edge+1)/4.5,0,1):1;if(!out)return 0;
     if(run.decor.made){const w=near(s,x);if(w?.t.wild&&w.t.half)out*=mix(.42,1,ease((w.edge+2)/6));} // the wind has packed the wild ways of a made-up mountain, so you keep your speed
     const l=town&&level(town.bases,s,x);const w=trod(s,x), deep=out*(.68+.28*woods(s,x))*packed(s,x)*(l?1-l[1]/.94:1);
@@ -247,12 +248,13 @@ export function openCourse(run,d,{survey,jump,bump,rail,pipe}){
   // From here to the picture on the trail map, in its metres right and down, and back.
   const m=d.map, onMap=(s,x)=>{const [a,b]=m.down;return [m.origin[0]+s*a-x*b,m.tall-(m.origin[1]+s*b+x*a)];};
   const fromMap=(p,q)=>{const [a,b]=m.down, u=p-m.origin[0], v=m.tall-q-m.origin[1];return [u*a+v*b,v*a-u*b];};
-  return {open:true,real:true,village:town,float:run.float||1,cushion:run.cushion||1,rings,pads,panes,sights:d.sights||[],blocks:d.blocks||[],lights:d.lights||[],dark:d.dark||[],made:!!run.decor.made,decor:run.decor,length,finish:length+1e3,wide:side,legs:[],features:jibs,rails:jibs,jibsAt,pipes,courses:d.courses||[],roughness:()=>.55,
+  return {open:true,real:true,village:town,float:run.float||1,cushion:run.cushion||1,rings,pads,panes,sights:d.sights||[],blocks:d.blocks||[],lights:d.lights||[],dark:d.dark||[],heli:d.heli||null,cloud:d.cloud?[-700,-200,220,650].reduce((a,x)=>a+ground(d.cloud,x)/4,0)+6:0,made:!!run.decor.made,decor:run.decor,length,finish:length+1e3,wide:side,legs:[],features:jibs,rails:jibs,jibsAt,pipes,courses:d.courses||[],roughness:()=>.55,
     at,here:()=>view.at||me,view,paths:trails.filter(t=>t.path),trod,base,pitch:s=>(base(s+.4)-base(s-.4))/.8,centre:()=>0,bend:()=>Math.tan(me.base),turned:()=>me.base,curve:()=>0,half:()=>side,
     span:[RIM,length-RIM],room:(s,x)=>clamp(x,RIM-side,side-RIM),height,ground,snow:soft,heap,railY:(f,s)=>f.steel(s),woods,near,down,fall,tree,block,kicker,lump,trails,lifts,hits,spots,start,onMap,fromMap,
     // `on` is the trail you were on: where two meet you stay on it until you really leave it.
     onTrail:(s,x,on=-1)=>{const n=near(s,x);if(!n||n.edge>=0)return null;return trails[on]&&n.t.n!==on&&near(s,x,null,false,on)?.edge<3?trails[on]:n.t.title?n.t:null;},
     around:(s,x,far)=>{const out=[], i=Math.floor(s/CELL), j=Math.floor((x+side)/CELL), m=Math.ceil(far/CELL);for(let a=-m;a<=m;a++)for(let b=-m;b<=m;b++){const o=tree(i+a,j+b);if(o)out.push(o);}for(const o of posts.get(key(s,x))||NONE)out.push(o);return out;},
     // The lift you can take from here: within a few steps of where it loads.
-    liftAt:(s,x)=>lifts.find(l=>!l.carpet&&Math.hypot(l.foot[0]-s,l.foot[1]-x)<34)||null};
+    // On a mountain with a helicopter that is the one waiting on its pad.
+    liftAt:(s,x)=>d.heli&&Math.hypot(d.heli.s-s,d.heli.x-x)<30?{heli:true,name:'Helicopter'}:lifts.find(l=>!l.carpet&&Math.hypot(l.foot[0]-s,l.foot[1]-x)<34)||null};
 }

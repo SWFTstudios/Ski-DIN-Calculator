@@ -10,6 +10,7 @@ export const SHELVES={worlds:'Made-up worlds',city:'City streets',contests:'Cont
 export const NOTES={
   mall:{place:'Made up: seven floors, all downhill',say:'Closing time. Find the back rooms.'},
   toys:{place:'Made up: you are toy size',say:'Top shelf to shop window. Mind the train.'},
+  heli:{place:'Made-up backcountry, by helicopter',say:'No lifts, no signs. Fly up with your crew.'},
   leviathan:{place:'Made up: a giant’s bones',say:'Three peaks. Race it top to bottom.'},
   cinder:{place:'Made up: a volcano',say:'The vents blow you into the sky.'},
   tilt:{place:'Made up: a pinball table',say:'You are the ball.'},

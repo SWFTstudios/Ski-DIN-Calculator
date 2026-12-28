@@ -29,7 +29,7 @@ export const EACH = 25, STRING = 150, GROW = 45; // points for one, more for a w
 const HUES = ['#ff4f8b', '#ffc21a', '#35d0ff', '#7de04a', '#b06bff', '#ff8a2b'];
 const strung = new WeakMap();
 export function pomsOf(course) {
-  if (!course.made || !course.trails) return null; if (strung.has(course)) return strung.get(course);
+  if (!course.made || !course.trails || course.decor.wild) return null; if (strung.has(course)) return strung.get(course);
   const list = [], strings = [], giants = course.hits.filter(h => h.giant), rails = course.rails.filter(f => f.giant);
   const hang = pts => { if (pts.length < 4) return; const g = strings.length, hue = HUES[g % HUES.length]; strings.push(pts.length); for (const [s, x, y] of pts) list.push({ s, x, y, g, hue, i: list.length }); };
   const past = (f, s, x) => [(s - f.s) * f.c + (x - f.x) * f.n, (x - f.x) * f.c - (s - f.s) * f.n];
