@@ -39,7 +39,7 @@ import * as POLE from './poling.js';
 import { SWEEP, pull, sweeping, swept } from './sweep.js';
 import {FEET,askFeet,moveFeet,wedging,straddle,legShape,feetPose} from './feet.js';
 import { SAVE, comeOff, roomOver, wobble, saving, handDown, shaken } from './save.js';
-import { CATCH as CAUGHT, SKID, BACK, SAYS, start as catchIt, how as byWhat, skidding, catching, caught, canTrip, canSkid, canStep, canLandIt, canStagger } from './catch.js';
+import { CATCH as CAUGHT, SKID, BACK, SAYS, start as catchIt, how as byWhat, skidding, catching, caught, canTrip, canSkid, canStep, canLandIt, canStagger, learning, sizeOf, letGoOf } from './catch.js';
 import { FEET as GROUND, WIDE as LEDGE, feel, meet, rescued, lost as overGone, halves, hanging, footed } from './footing.js';
 import { SPIN, rate, freeing, leaveFree, throwStyle, freeSpin, comeRound, landFree, freePose } from './freespin.js';
 import { touching } from './roam.js';
@@ -96,7 +96,7 @@ export function spawn(course,s=0,x=0){
     skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,laid:0,railSupport:0,twin:null,
     runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
     startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,sideTime:0,sideWay:0,oneSki:0,tapped:-1,crossing:0,leg:Math.max(0,(course?.legs||[]).findLastIndex(l=>l.s<=s)),buffer:0,cue:'',
-    help:null,goes:[],aided:0,turning:false, // help: which of the seven steps of help each skill is on (help.js). goes: goes at a skill nobody has read yet
+    help:null,goes:[],aided:0,turning:false,tucking:false,letGo:0, // help: which of the seven steps of help each skill is on (help.js). goes: goes at a skill nobody has read yet
     own:false,rooms:false,behind:0, // own: a person is steering, so nothing else may. rooms: the lodge doors work (inside.js). behind: which way their camera looks, measured from the trail
     base:0,swing:0,woods:0,on:-1, // free roam: which way the camera looks, how fast that turns, metres ridden through trees, and which trail you are on
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
@@ -213,7 +213,11 @@ function guide(p,course,dt){
     const turn=a.dir||((p.board||f.box)?0:a.side||1);if(a.late){a.from=k;a.late=false;}
     // From one rail to the next: straight on it you turn a quarter, across it you swap right round.
     const w=a.hop||a.from?clamp((k-(a.from||0))/(1-(a.from||0)||1),0,1):k, e=w*w*(3-2*w);
-    p.yaw=a.heading+p.turn+(pops?a.skew*(1-ease_(k*1.8)):0)+turn*pi*(a.hop&&Math.abs(Math.sin(a.heading))>.8?1:.5)*e;p.spin=0;
+    p.yaw=a.heading+p.turn+(pops?a.skew*(1-ease_(k*1.8)):0)+turn*pi*(a.hop&&Math.abs(Math.sin(a.heading))>.8?1:.5)*e;
+    // Tap that way and then press it again and you carry on all the way round to a 270.
+    if(a.dir&&!a.hop&&!a.more){if(Math.abs(p.move)<.24)a.tapped=true;else if(a.tapped&&p.move*a.dir>.24&&k<.7)a.more={k,left:turn*1.5*pi-turn*pi*.5*e};}
+    if(a.more){const w=clamp((k-a.more.k)/(1-a.more.k),0,1);p.yaw=a.heading+p.turn+turn*1.5*pi-a.more.left*(1-w*(1.6-.6*w));}
+    p.spin=0;
   }
 }
 /* Steel is solid. Come at the side or the end of it with your feet below the top and what counts is how fast you go into it, not how fast you go:
@@ -675,7 +679,7 @@ function launch(p,impulse,approach=null){
   p.v=Math.max(.2,along*c-impulse*g*c);p.vy=along*c*g+impulse*c;
   p.approach=approach;p.airTime=0;p.takeoff={s:p.s,x:p.x,y:p.y};p.tickN=0;
   p.fromRail=!!p.rail;p.rail=p.twin=null;p.surface='air';p.startYaw=p.yaw;p.turnTo=p.flipTo=null;p.popped=impulse>1;p.slidOff=impulse<=1;
-  p.aided=0;p.turning=false;
+  p.aided=0;p.turning=p.tucking=false;p.letGo=0;
   p.spin=spin;p.flip=0;p.pitch=0;p.axis=0;p.lean=0;p.settling=false;p.slip=false;
   startFlip(p);p.fresh=true;p.style=null;p.laid=0;p.shoulder=false;p.axisGoal=0;p.threw=null;p.shifty=0;p.dip=0;p.wayWas=p.way;p.dipFree=!!p.way;p.manual=0;p.poise=p.poiseV=0;
   p.grabbed='';p.buffer=0;p.grip=null;p.sector=null;p.grabs=[];p.boned=[];p.liftAt=-9;p.restFor=0;p.left=1;p.carry=p.resume;p.low=false;p.way=p.combo=0;p.rate=0;
@@ -960,7 +964,9 @@ function contact(p,course,rail,rideOn=false,tube=null,twin=null){
   /* How far out you are, with 1 the point where riding it out stops working. Just past that, or not far short of it, you can still catch yourself
      with a step or a hand on the snow. Past that you go down, and which way is up to how you came in. */
   const over=Math.max(Math.abs(error)/allowed,Math.abs(lean_)/most,rail?0:hit/slam), saved=!rail&&!gone&&!p.slip&&over>1&&over<CATCH;
-  const miss=!p.slip&&!saved&&(gone||flat||Math.abs(error)>allowed||Math.abs(lean_)>most);
+  // Earning your tricks: what the help put straight for you counts too, because it was you who let go too early or too late.
+  const green=p.knack?.sure<1&&p.own&&!rail&&!tube&&!rideOn&&!p.slip&&!p.fromRail?learning(p.knack.sure,sizeOf(turn*deg,p.pitch/(2*pi)),Math.max(Math.abs(error)/allowed,Math.abs(lean_)/most,.85*Math.abs(p.aided)/allowed,letGoOf(p.letGo,p.pitch,p.tucking))):null;
+  const miss=!p.slip&&!saved&&(green?.down||gone||flat||Math.abs(error)>allowed||Math.abs(lean_)>most);
   if(!rail&&!p.slip&&!miss&&!rideOn&&!tube&&p.airTime>.25&&over>.72)wobble(p,clamp((over-.72)/(CATCH-.72),0,1),Math.sign(Math.sin(error)*Math.cos(error))||(Math.random()<.5?-1:1));
   const base=p.startYaw, rotation=Math.round((snap-base)*deg/90)*90, sw=Math.cos(tube?p.heading:base)<0, flips=Math.round(p.pitch/(2*pi));
   const st=p.stats;
@@ -1075,16 +1081,17 @@ function contact(p,course,rail,rideOn=false,tube=null,twin=null){
         else p.chain.push((rotation>0?'Left ':'Right ')+(pretzel?'Pretzel ':'')+Math.abs(rotation)+'° off');
       }
       if(p.grabbed)p.chain.push(p.grabbed);
-      const score=Math.round((Math.round(p.bank)+turned+airScore)*(saved?.7:1)); // a hand on the snow costs you
+      const score=Math.round((Math.round(p.bank)+turned+airScore)*(saved||green?.much?.7:1)); // a hand on the snow costs you
       if(low)p.lastHuck={...low,score,hit,error:Math.abs(error),name:p.chain.join(' · '),at:low.name};
-      if(p.chain.length||p.airTime>.55)p.feat={kind:p.fromRail?'rail':'air',name:p.chain.join(' · '),score,spun,flips:Math.abs(flips),grab:p.grabbed||'',air:p.fromRail?0:p.airTime,off:Math.abs(error)*deg,centre:p.fromRail?p.review?.center??null:null,slid:p.fromRail?p.slid:0,pipe:!!tube};
+      if(p.chain.length||p.airTime>.55)p.feat={kind:p.fromRail?'rail':'air',name:p.chain.join(' · '),score,spun,flips:Math.abs(flips),grab:p.grabbed||'',air:p.fromRail?0:p.airTime,off:Math.abs(error)*deg,centre:p.fromRail?p.review?.center??null:null,slid:p.fromRail?p.slid:0,pipe:!!tube,...green&&{perfect:green.perfect,shaky:!!green.much}};
       if(p.chain.length){
         const extra=link(p,score), name=p.chain.join(' · ')+(p.linked>1?` · Line of ${p.linked}`:'');if(p.feat)p.feat.line=p.linked;
         p.points+=score+extra;st.tricks++;if(score>st.best){st.best=score;st.bestName=name;}
-        announce(p,name+(saved?' · Saved it':'')+'  +'+(score+extra));
+        announce(p,name+(saved?' · Saved it':green?.much?' · Stumbled':green?.perfect&&Math.abs(turned)+360*Math.abs(flips)>=360?' · Perfect landing':'')+'  +'+(score+extra));
       }
       else if(p.airTime>.55) {p.points+=score;announce(p,(saved?'Saved it':hit>7?'Heavy landing':low?.low?'Low and floaty':'Clean landing')+'  '+p.airTime.toFixed(1)+' s');}
       p.entry=0;p.chain=[];p.bank=0;
+      if(green?.much&&!saved){p.v*=1-.3*green.much;if(green.much<.12||!canStep(p,{v:0,hit:0,lean:0,most:1}))wobble(p,.45+2*green.much,Math.sign(error||p.aided)||1);else{catchIt(p,byWhat(p),Math.sign(error||p.aided)||1);wobble(p,.4,p.stumSide);}}
     } else if(p.slipOff){
       const o=p.slipOff;p.v=along*(.97-.12*o.much);if(o.late)keepUp(p,byWhat(p),o.side,.6);else wobble(p,.15+.75*o.much,o.side);
       if(o.how==='astride')p.straddle={f:o.f,side:o.side,t:0,out:0};
@@ -1187,6 +1194,7 @@ function turnOver(p,dt){
     return;
   }
   if(!p.settling&&p.airTime<.7&&Math.abs(p.pitch)<1.2&&!p.approach&&!p.fromRail){const g=gesture(p.trace);if(g&&p.left>(g.n?AIRY*.8*(g.n>1?1.6:1):.45))setStyle(p,{...g,dir:g.dir*p.face});}
+  if(p.flipReady&&Math.abs(p.gas)>.3){if(Math.abs(p.flip)>1.5)p.tucking=true;}else if(p.tucking){p.tucking=false;p.letGo=p.pitch;} // how far round you let go of a flip
   if(freeing(p)){if(p.style?.n&&p.threw!==p.style){p.threw=p.style;throwStyle(p,p.style,knack(p,'spin'));}freeSpin(p,dt,knack(p,'spin'));return;}
   const st=p.settling&&!p.style?.n?null:p.style, out=Math.hypot(p.move,p.gas)>.3;
   if(st?.n){styled(p,st,out,dt);return;}
@@ -1215,7 +1223,7 @@ function turnOver(p,dt){
   const spinning=free && Math.abs(x)>.06 && tilt<1.36, inverted=free && size>.3 && tilt>.87, corked=free && spinning && tilt>.42 && !inverted;
   // With nothing to push against, a body can only build on the turn it left the ground with: quickly at first, then less and less.
   const throwing=4+4*Math.exp(-p.airTime*2.5);
-  if(spinning){p.spin=follow(p.spin,x*(inverted?6.2:9)*quick*knack(p,'spin'),throwing,dt);p.turnTo=null;p.turning=true;}
+  if(spinning){p.spin=follow(p.spin,x*(inverted?6.2:9)*quick*(p.approach?Math.max(1,knack(p,'spin')):knack(p,'spin')),throwing,dt);p.turnTo=null;p.turning=true;}
   else if(helped && !p.approach && !p.fromRail){
     // Coming off a sideways slide with no input, turn back the way you were facing.
     const home=p.fromRail&&Math.abs(p.spin)<1?p.before||0:0, away=p.yaw-p.turn-home+p.spin*.13;
