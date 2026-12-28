@@ -4,6 +4,7 @@ import {shelves,onLine,inside,peaksOf,SHELVES,SPOTS} from './places.js';
 import {loadMap,along,COLOURS} from './trailmap.js';
 import {relief} from './relief.js';
 import {PAINTED} from './painted.js';
+import {scoreOf,sheetHtml} from './scoresheet.js';
 import {numbers,limitsOf,fits,sorted,panel} from './ranges.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`), km=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';
@@ -26,7 +27,7 @@ function picture(id){
    `events(id)` lists the contests on a mountain, [{id, title, run or trail, from}], and each gets a flag on the map that opens '#contest-<id>'.
    `about(run,name)` gets the page about a world or a park somebody built ready, with its races and who is there.
    `can(page)` says whether a page of the menu is there to open, `art(card)` draws a card that has no picture, as an SVG. */
-export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>true,art=()=>'',about}){
+export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>true,art=()=>'',about,speed=v=>Math.round(v*3.6)+' km/h'}){
   const cardsBy={sort:'',set:{},open:false}, linesBy={sort:'name',set:{},peak:''}; // how you sorted and narrowed them, until the page is closed
   let at='', strip='', chosen=null, live=null, focus=''; // the card that is open, the run whose strip is open, the spot you picked
   const here=()=>W().currentRun(), hill=()=>COURSE().mountainOf(here())||(here().startsWith('own2')?here():''), all=()=>shelves(COURSE(),W().runs(),{party:party(),can});
@@ -89,6 +90,8 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
         <button class="stop top" data-s="4" style="top:0;--x:${sway(0)}%"><b>Top</b><small>${km(long)} to ride</small></button>
         ${list.map((f,i)=>`<button class="stop${sway(y[i])-side(f)*half*.7>58?' left':''}" data-n="${i}" data-kind="${kinds.has(f.kind)?f.kind:'other'}" style="top:${y[i].toFixed(0)}px;--x:${(sway(y[i])-side(f)*half*.7).toFixed(1)}%"><b>${esc(f.name||'Feature')}</b><small>${f.sub?esc(f.sub):km(f.s)+' down'}</small></button>`).join('')}</div>${lanes.length?`<div class="lanes"><small>Lines from the top</small>${lanes.map(([n,x])=>`<button data-lane="${x}">${esc(n)}</button>`).join('')}</div>`:''}`;
       el.removeAttribute('aria-busy');
+      // How it rides, for a park. Counted once the strip is on the screen, because it takes a moment.
+      if(!run.startsWith('own2'))setTimeout(()=>{if(!on||!el.isConnected)return;const s=scoreOf(COURSE().makeCourse(COURSE().wayOf(run)),run);if(s)el.insertAdjacentHTML('beforebegin',sheetHtml(s,speed,false));},60);
       el.querySelectorAll('.stop').forEach(b=>b.onclick=()=>{const f=list[+b.dataset.n];go(b.querySelector('small'),city&&f?{run,spot:f.name}:f?{run,s:Math.max(4,f.s-(f.kind==='spot'?0:f.kind==='rail'?26:f.kind==='pipe'?12:42)),x:f.x,name:f.name}:{run,top:true});});
       el.querySelectorAll('[data-lane]').forEach(b=>b.onclick=()=>go(b,{run,top:true,lane:+b.dataset.lane}));
     }).catch(e=>{console.warn(e);el.removeAttribute('aria-busy');if(on)say('This run needs a signal the first time.');});
