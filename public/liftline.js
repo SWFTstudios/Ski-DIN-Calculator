@@ -11,7 +11,9 @@ export function towersOf(foot,top,long){
   return [foot,at(f),...Array.from({length:n+1},(_,i)=>at(mix(e,1-e,i/n))),at(1-f),top];
 }
 export function liftLine(course,l){
-  const last=l.posts.length-1, station=i=>i<2||i>last-2, pts=l.posts.map(([s,x],i)=>[x,course.ground(s,x)+(station(i)?LOW:TALL),s]);
+  const last=l.posts.length-1, station=i=>i<2||i>last-2;
+  // A station is as high as the snow under the seats you ride up in, which on a side slope is not the snow in the middle.
+  const deck=(s,x)=>Math.max(course.ground(s,x),course.ground(s-Math.sin(l.way)*HALF,x+Math.cos(l.way)*HALF)), pts=l.posts.map(([s,x],i)=>[x,station(i)?deck(s,x)+LOW:course.ground(s,x)+TALL,s]);
   // Where the hill bulges up between two towers, the crew builds them taller. The stations stay where you can sit down.
   for(let i=2;i<last;i++)for(let u=.1;u<1;u+=.1){
     const p=pts[i-1], q=pts[i], a=!station(i-1), b=!station(i);if(!a&&!b)continue;

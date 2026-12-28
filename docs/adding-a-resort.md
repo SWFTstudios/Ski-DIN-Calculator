@@ -42,9 +42,10 @@ The ground does not fit in the Worker, so it is one file per resort in the `laps
 
 ## Free roam
 
-One piece of ground for the whole mountain, with no edges: `public/land/<prefix>roam.js`. Seven resorts have one.
+One piece of ground for the whole mountain, with no edges: `public/land/<prefix>roam.js`. Nine mountains have one, Tremblant and Ruka too.
 
-    python3 tools/roam.py <id>      # ground, tree cover, trails, links and lifts, 260 KB to 2.2 MB
+    python3 tools/roam.py <id>              # ground, tree cover, trails, links and lifts, 200 KB to 2.2 MB
+    node tools/backwoods.mjs <prefix>roam   # the made-up paths and cabins, always after roam.py
     node tools/pack.mjs
     node --test test/roam-all.test.mjs
 
@@ -54,6 +55,17 @@ The small map and the trail signs while riding (`public/minimap.js`) need nothin
 and `onMap` of the open course and the resort's file in `public/maps/`. `test/minimap.test.mjs` checks every resort with a free roam by itself.
 
 Split screen leaves free roam out, because the mountain is built round one rider.
+
+### Paths through the woods and neighbourhoods of cabins
+All of them are made up. `tools/backwoods.mjs` finds where they fit on the real ground and writes them into the mountain's land file as `paths` and `hoods`, and
+the pins for the picker's map into `public/cabins.js`. The same ground always gives the same ones. Change how much a path winds, how steep it may get and how
+many trees it needs in `path` and `lane` in that file, then run it again, then `node tools/pack.mjs`.
+
+- `public/hoods.js`: the shape of a path (`wall` on the outside of a bend, `ridden` for how packed it is), and of a low cabin whose roof you ride (`roofShape`).
+- `public/roam.js` puts them on the hill: `trod(s, x)` is the path here, `heap(s, x)` everything on top of the ground. Kickers, logs and porches come by themselves.
+- `public/villageview.js` draws the pieces `cabin`, `den` (the low one), `tent` and `logs`. A neighbourhood is `village.hoods`, a base is `village.bases`.
+- A path has no title, so nothing treats it as a trail: no poles, no lamps, no computer riders. Nothing steers you along one.
+- `test/backwoods.test.mjs` rides every path, every lane and every roof on every mountain.
 
 ## Ledges, logs and stumps
 Trails at big resorts get a few fallen logs and tree stumps at their edges by themselves (`wild` in `public/course.js`), and free roam gets logs, leaning

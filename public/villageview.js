@@ -6,6 +6,7 @@ import { makeFirs, SUN } from './mountain.js';
 import { aged, fetchScans, glassy } from './scans.js';
 import { RICH } from './rich.js';
 import { STYLES, BEAT } from './village.js';
+import { EAVES, roofAt } from './hoods.js';
 import { DOOR, bay, footOf, frontGap, panes, shell } from './inside.js';
 const pi = Math.PI, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), FAR = 760, WARM = '#ffd08a', IRON = '#2b3037', STEEL = '#8d96a1';
 const smoothstep = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -192,6 +193,32 @@ function* build(b, { ground, dark, phone }, all, live) {
       const t = picture(cv); for (let i = 0; i < 4; i++) { const a = i * pi / 2, m = new THREE.Mesh(new THREE.CircleGeometry(1.15, 28), new THREE.MeshLambertMaterial({ map: t, emissive: '#ffe9c0', emissiveMap: t, emissiveIntensity: dark ? .8 : 0 })); m.position.copy(P.spot(Math.sin(a) * 1.72, 9.9, Math.cos(a) * 1.72)); m.rotation.y = p.way + a; if (!i) m.sign = t; all.add(m); }
     },
     church(p) { at(0, 0, -1, pi / 2, () => { box('stone', S.stone, 8.2, 3, 5.4, 0, -.5, 0); box('clap', p.col, 8, 4, 5.2, 0, 2, 0); roof(8, 5.2, 4, 1.1, .5, 'clap', p.col, p.roof, .24); }); box('clap', p.col, 2.6, 9.4, 2.6, 0, 4.5, 3.2); box('plain', '#f1ece0', 3, .3, 3, 0, 9.2, 3.2); cone('plain', p.roof, 2, 6.4, 0, 12.5, 3.2, 4, pi / 4); rod('plain', '#c9a24a', .05, 1.2, 0, 16, 3.2); box('plain', '#c9a24a', .5, .07, .07, 0, 16.1, 3.2); door(0, 4.42); for (const a of [0, pi / 2, -pi / 2]) at(0, 7.4, 3.2, a, () => box('lit', amber, .9, 1.4, .06, 0, 0, 1.32)); for (const x of [-2.62, 2.62]) for (const z of [-3.4, -1.4, .6]) box('lit', amber, .06, 1.7, .8, x, 2.2, z); },
+    /* ---------- in the woods (hoods.js) ---------- */
+    cabin(p) { // a small house with a porch: you can ski up to its door
+      const { w, d } = p, col = S.cols[p.col % S.cols.length], tile = S.roofs ? S.roofs[p.col % S.roofs.length] : S.roof, H = 2.75 + (p.loft ? 1.5 : 0), z = d / 2, own = roll(p.col, p.u), pitch = Math.max(.7, S.pitch);
+      box('stone', S.stone, w + .3, 3.4, d + .3, 0, -1.45, 0); box(S.wall, col, w, H, d, 0, H / 2 + .1, 0); const top = roof(w, d, H + .1, pitch, .75, S.wall, col, tile, .42);
+      round(w, d, (W, q, turn) => { windows(W, 1, 0, q, { base: .1, gap: x => !turn && Math.abs(x) < 1.7 }); for (const k of [-1, 1]) box(post, trims, .24, H, .24, k * (W / 2 - .04), H / 2 + .1, q - .04); if (S.wall === 'log' && turn) for (let y = .4; y < H; y += .5) for (const k of [-1, 1]) rod('wood', '#8a6547', .13, .5, k * (W / 2 + .06), y, q - .1, 0, pi / 2); });
+      // The gable ends have a window up under the roof.
+      for (const k of [-1, 1]) at(0, 0, 0, k * pi / 2, () => { box(post, trims, 1.02, 1.02, .1, 0, H + .75, w / 2 + .02); glass(.82, .82, 0, H + .75, w / 2 + .1, { room: [3, 2.2, 3], on: own < .7 ? .8 : .1, kind: 2 }); });
+      door(0, z + .02); box('deck', '#8b6848', w * .82, .16, 1.9, 0, .1, z + .95); box('stone', S.stone, w * .82, 2, 1.7, 0, -.98, z + .9); for (const k of [-1, -.36, .36, 1]) box('beam', trims, .15, 2.55, .15, k * w * .39, 1.35, z + 1.75); box('roof', tile, w * .9, .12, 2.3, 0, 2.86, z + .95, 0, .17); box('snow', '#f5f8fd', w * .88, .26, 2.24, 0, 3.05, z + .95, 0, .17);
+      for (const k of [-1, 1]) { for (const y of [.5, .95]) box('beam', trims, w * .25, .08, .08, k * w * .265, y, z + 1.75); skis(k * (w * .36), .18, z + .3, p.col * 5 + k + 3, -.14); } bulbs(w * .78, 2.68, z + 1.98, .42);
+      const cx = (own < .5 ? -1 : 1) * w * .3; box('stone', S.stone, .95, top - .6, .95, cx, (top + .9) / 2 + .35, -d * .22); box('snow', '#f5f8fd', 1.05, .2, 1.05, cx, top + 1.02, -d * .22);
+      if (own > .4) at(cx > 0 ? -w / 2 - .55 : w / 2 + .55, 0, -.4, pi / 2, () => MAKE.logs(p)); glow(0, z + 2.6, w * .55, '#d99a50');
+    },
+    den(p) { // a low one the winter has drifted in from behind, so its roof is ridden. The snow on it is the hill itself, so only walls and eaves are drawn, and they lean with the slope
+      const W = p.w / 2 + EAVES, L = p.d / 2 + EAVES, h = p.h, col = S.cols[p.col % S.cols.length], c = Math.cos(p.way), n = Math.sin(p.way), on = z => { const s = p.s + c * z, x = p.x + n * z; return ground(s, x) - roofAt(p, s, x); }, fall = (on(-L) - on(L)) / 2 / L, a = Math.atan(fall), long = 2 * L * Math.hypot(1, fall), low = -fall * L; P.foot -= p.h + 1.6; /* bare boards, not snowed over */ at(0, (on(-L) + on(L)) / 2 - ground(p.s, p.x), 0, 0, () => {
+      for (const k of [-1, 1]) { box(S.wall, col, .22, h + 1.5, long, k * (W - .12), (h - .28) / 2 - .75, 0, 0, a); box('beam', trims, .34, .3, long + .7, k * (W + .02), h - .3, .2, 0, a); box('snow', '#f5f8fd', .62, .22, long + .8, k * (W - .1), h - .1, .2, 0, a); }
+      box('snow', '#f5f8fd', W * 2 - .3, .14, long - 1.2, 0, h - .42, -.5, 0, a); // seen from afar, where the snow is drawn too coarsely to have a roof in it
+      box(S.wall, col, W * 2, h + 1.4, .22, 0, low + (h - .3) / 2 - .7, L - .1); box('beam', trims, W * 2 + .5, .3, .5, 0, low + h - .22, L + .1); box('snow', '#f5f8fd', W * 2 + .5, .2, .7, 0, low + h - .02, L + .02);
+      // A door, a lit window on each side of it and a light: somebody lives here.
+      box('beam', trims, 1.2, h - .25, .12, 0, low + h / 2 - .2, L + .03); box('wood', '#a5402c', 1, h - .42, .12, 0, low + h / 2 - .26, L + .06); for (const k of [-1, 1]) { box('beam', trims, 1.2, .8, .1, k * 1.75, low + h * .52, L + .03); glass(1, .6, k * 1.75, low + h * .52, L + .1, { room: [3.4, 2, 4], on: .85, kind: 2, turn: roll(p.col, 4) }); }
+      dot(amber, .1, .82, low + h - .5, L + .22); P.lamp(0, low + h - .4, L + 1.4, 5, WARM, .7); rod('plain', IRON, .11, 1.3, -W + .5, h + .2 + fall * 1.5, -1.5); glow(0, L + 2, 4, '#d99a50'); });
+    },
+    tent(p) {
+      const c = ['#e0602a', '#e2a42b', '#2f7f8f', '#b8392c'][p.col % 4], r = 1.5, high = 1.95; for (const k of [-1, 1]) box('plain', c, .05, Math.hypot(r, high), 3.6, k * r / 2, high / 2 - .05, 0, 0, 0, k * Math.atan(r / high)); prism('plain', c, 3.55, high, r * 2, 0, -.05, 0, pi / 2); rod('plain', '#d8d2c4', .03, 2.1, 0, 1, 1.85); box('lit', amber.clone().multiplyScalar(.55), .7, 1.05, .03, 0, .5, 1.8); box('beam', '#1d2229', .04, 1.4, .05, 0, .75, 1.83);
+      for (const k of [-1, 1]) P.lump(k + 2, '#f5f8fd', .7, .4, 1.9, k * (r + .15), -.05, 0); skis(1.5, 0, 2.3, p.col * 3 + 1, -.1); P.lamp(0, .9, 2.4, 3.6, WARM, .5); glow(0, 2.2, 2.4, '#c98a45');
+    },
+    logs() { for (let j = 0; j < 4; j++) for (let i = 0; i < 9 - j; i++) rod('wood', ['#8a6040', '#7b5638', '#a07a52'][(i + j) % 3], .155, .8, (i - (8 - j) / 2) * .32, .12 + j * .27, 0, 0, pi / 2); box('snow', '#f5f8fd', 2.1, .16, .86, 0, 1.17, 0); for (const k of [-1, 1]) box('beam', '#5f432d', .1, 1.3, .1, k * 1.55, .55, 0); },
     kota() { for (let i = 0; i < 8; i++) { const a = (i + .5) * pi / 4; if (i !== 7 && i !== 0 || true) box('log', '#5f432d', 2.18, 1.9, .24, Math.sin(a) * 2.6, .55, Math.cos(a) * 2.6, a); } cone('plain', '#2c2622', 3.5, 3.5, 0, 3.2, 0, 8, pi / 8); cone('snow', '#f5f8fd', 3.05, 2.55, 0, 3.02, 0, 8, pi / 8); cone('plain', '#1d1a18', 1.05, 1.15, 0, 4.75, 0, 8, pi / 8); for (let i = 0; i < 5; i++) rod('wood', '#5f432d', .05, 2, Math.sin(i * 1.26) * .25, 5.4, Math.cos(i * 1.26) * .25, i * 1.26, .24); at(0, 0, 0, pi / 8, () => 0); box(post, trims, 1.3, 1.95, .3, 0, .95, 2.62); box('lit', amber, .95, 1.6, .1, 0, .85, 2.76); glow(0, 4, 3.4, '#c98a45'); },
     hut(p) {
       const c = p.col; box('wood', '#8a6646', 3.6, 1.4, 2.6, 0, -.55, 0); box('wood', c, 3.6, 2.4, .12, 0, 1.35, -1.24); for (const x of [-1.74, 1.74]) box('wood', c, .12, 2.4, 2.6, x, 1.35, 0); box('wood', c, 3.6, 1.05, .12, 0, .62, 1.24); box('wood', c, 3.6, .4, .12, 0, 2.4, 1.24); box('wood', '#d9b98c', 3.7, .08, .6, 0, 1.17, 1.4);
