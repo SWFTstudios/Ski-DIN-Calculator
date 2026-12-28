@@ -24,7 +24,7 @@ body[data-view=start] #v-start{display:grid}
 .tryPads i{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#dbff71;color:#14181b;font:700 14px Archivo,system-ui;pointer-events:none}.tryPads button:last-child i{background:#f2b84b}.tryPads .pressed{box-shadow:0 0 0 4px #dbff7199}
 .sticks{display:flex;justify-content:center;gap:34px}.sticks span{display:grid;place-items:center;width:76px;height:76px;border-radius:50%;background:var(--pale);border:1px solid var(--line)}.sticks i{width:30px;height:30px;border-radius:50%;background:var(--hot)}
 /* pictures of controls */
-:is(#v-start,#school,#inGame) kbd{display:inline-grid;place-items:center;min-width:38px;min-height:34px;padding:2px 10px;border-radius:8px;border:1px solid var(--line);border-bottom-width:3px;background:var(--card);color:var(--ink);font:700 15px Archivo,system-ui}
+:is(#v-start,#school,#inGame,#tGame) kbd{display:inline-grid;place-items:center;min-width:38px;min-height:34px;padding:2px 10px;border-radius:8px;border:1px solid var(--line);border-bottom-width:3px;background:var(--card);color:var(--ink);font:700 15px Archivo,system-ui}
 .thumb{display:inline-flex;align-items:center;gap:7px;font-weight:600}.thumb i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#dbff71;color:#14181b;border:2px solid #14181b;font:800 18px/1 system-ui;rotate:var(--turn,0deg)}.thumb small{font-size:14px}
 .thumb i.tap::before{content:"";width:12px;height:12px;border-radius:50%;background:#14181b}.thumb i.hold::before{content:"";width:20px;height:20px;border-radius:50%;background:#14181b}
 #v-start .thumb small{display:none}
@@ -85,3 +85,10 @@ body.simple #v-ride #hop>b,body.simple #v-ride:not(.air) #dial::before,body.simp
 @media(orientation:landscape) and (max-height:560px){#school .moves{max-height:19dvh}}
 #v-start .padArt g:has(>[data-knob])>text{fill:var(--ink)}
 .jobs li:has(.stickCue){grid-template-columns:1fr 26px}.jobs li:has(.stickCue)>span{grid-column:1/-1;grid-row:2;justify-content:start;padding-bottom:8px}
+/* the lab: a trick as a strip of controls that light up as you press them */
+.labKeys{list-style:none;margin:8px 0 0;padding:0;display:flex;justify-content:space-between;gap:6px}.labKeys li{flex:1;min-width:0;display:grid;justify-items:center;align-content:start;gap:4px;text-align:center}
+.labKeys span{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;min-height:40px;align-items:center}.labKeys b{order:-1;font-size:15px;line-height:1.15}.labKeys small{font-size:12.5px;line-height:1.15}
+.labKeys .thumb{display:grid;justify-items:center;gap:3px}.labKeys .now b{color:var(--acct)}.labKeys .thumb i{width:40px;height:40px}
+#school[data-phase=drill] .labKeys .thumb small{color:var(--soft)}#labTally{display:flex;gap:5px;margin-left:auto}#labTally i{width:15px;height:15px;border-radius:50%;border:2px solid #dbff71;box-sizing:border-box}#labTally .on{background:#dbff71}
+#school[data-phase=drill] #labSay{margin-top:7px;font-weight:650;text-align:center}#school[data-went=miss] #labSay{color:#f2b84b}#school[data-went=good] #labSay{color:#dbff71}
+@media(orientation:landscape) and (max-height:560px){#school[data-phase=drill] .labKeys small{display:none}.labKeys .thumb i{width:32px;height:32px}.labKeys span{min-height:32px}}

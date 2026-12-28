@@ -143,7 +143,15 @@ const JA = {
   'Next moment': '次の場面', 'Moment in the trick': 'トリックの場面', 'Your feet': '足元', 'When to grab': 'グラブのタイミング', 'What to think': '意識すること', 'Do it in the game': 'ゲームでやってみる',
   'Practice it': '練習する', 'How to do it': 'やり方', 'Moments of the trick': 'トリックの各場面', 'Whole trick': 'トリック全体', 'Under your feet': '足の裏', 'Every joint': 'すべての関節',
   'In the game': 'ゲームでは', 'Left #%': '左 #%', 'Right #%': '右 #%', 'Inside': '内側', 'Toe edge': 'つま先側エッジ', 'Heel edge': 'かかと側エッジ',
-  'Pink shows where to press and which edge works. It is worked out from the ride, not measured in a boot.': 'ピンクは力をかける場所と効いているエッジを示します。滑りから計算したもので、ブーツの中で測ったものではありません。'
+  'Pink shows where to press and which edge works. It is worked out from the ride, not measured in a boot.': 'ピンクは力をかける場所と効いているエッジを示します。滑りから計算したもので、ブーツの中で測ったものではありません。',
+  /* trick tips: in real life, in the game, and the lab */
+  'In real life': '実際の雪で', 'What to learn': '何を学ぶか', 'Pop': 'ポップ', 'Crouch': 'しゃがむ', 'Flip': 'フリップ',
+  'Flip and spin': 'フリップとスピン', 'Land': '着地', 'Do it': 'やってみる', 'Swap': 'スワップ', 'Press': 'プレス',
+  'Finish': '仕上げ', 'Previous control': '前の操作', 'Next control': '次の操作', 'Want to try it?': 'やってみる？', 'Into the lab': 'ラボへ',
+  'Landed in the lab: #': 'ラボでの成功：#回', 'The lab': 'ラボ', 'Tap twice': '2回タップ', 'Show me': '見せて', 'In words': '文章で',
+  'Only the controls': '操作だけ', 'Land it three times.': '3回決めよう。', 'Ride it as often as you like.': '好きなだけ滑ろう。', 'Landed it. # more.': '成功。あと#回。', 'Landed it. One more.': '成功。あと1回。',
+  'Three landed. You’ve got it.': '3回成功。もう身についた。', 'Landed it again.': 'また成功。', 'You fell. Straight back up for another go.': '転倒。すぐ上に戻ってもう一度。', 'Not yet. That was: {0}': 'まだ。今のは：{0}', 'Not yet. Nothing on that one.': 'まだ。今のは技なし。',
+  'Landed # of #': '#/#回成功'
 };
 // Japanese letters are twice as wide as the narrow letters the titles are set in, and a line must not break in the middle of a word.
 export const css = `

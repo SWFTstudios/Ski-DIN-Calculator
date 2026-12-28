@@ -82,6 +82,21 @@ export function lookAt(l,t){
   if(s.look)return {...s.look,target:s.target};if(s.id==='spin')return {over:l.dir,target:s.target};
   const i=l.r.at(min(l.end,t));return {s:l.r.num(i,'s')+9,x:l.r.num(i,'x')*.4,y:null,target:s.target};
 }
+/* The trick as things to press: when each line of "In the game" starts on this ride. A line starts when the thumbs really do it. Lines without a control,
+   or that the 3D rider didn't need, start at the moment they belong to. `pressed` comes from howto.js. */
+export function playRows(l,rows,pressed){
+  const {r}=l, now=i=>{const w=r.word(i);return pressed({surface:r.surface(i),held:w.held,low:w.low,move:r.num(i,'move'),gas:r.num(i,'gas'),sector:w.sector===null?null:r.num(i,'sector')});}, out=[];let last=-1;
+  rows.forEach((row,k)=>{
+    const after=last+(k?.12:0);let t=null;
+    if(row.part!=='Approach'&&row.do.length)for(let i=r.at(max(0,after))+1;i<r.n;i++){const on=now(i);if(row.do.some(([a])=>on[a])){t=r.time[i];break;}}
+    if(t===null&&row.part==='Approach')t=0;
+    if(t===null)t=l.steps.find(s=>s.t>after&&controlOf(s,rows)===row)?.t??null;
+    if(t===null&&row.part==='Landing')t=l.steps.at(-1).t;
+    if(t===null)t=after+(l.end-after)/(rows.length-k+1);
+    last=clamp(t,max(0,after),l.end);out.push({row:k,t:last});
+  });
+  out.forEach((o,i)=>{o.from=i?o.t:0;o.to=out[i+1]?.t??l.end;if(o.to-o.from<.5)o.to=min(l.end,o.from+.5);});return out;
+}
 /* The line of "In the game" that goes with a moment. `rows` come from howto.js. */
 export function controlOf(s,rows){
   for(const part of CONTROL[s.id]||[]){const row=rows.find(r=>r.part===part);if(row)return row;}
