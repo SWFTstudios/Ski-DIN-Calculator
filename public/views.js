@@ -5,7 +5,7 @@ import * as T from './vendor/three-0.170.0.module.min.js';
 import {REACH,front} from './neck.js';
 import {along as alongRail,beside as besideRail} from './freeride.js';
 import {shake} from './headcam.js';
-import {GLASS,makeGoggles} from './goggles.js';
+import {GLASS,FRAMES,makeGoggles} from './goggles.js';
 import {SIGHT,makeSight} from './sight.js';
 import {LAID,makeRich} from './rich.js';
 import {landings} from './chop.js';
@@ -349,7 +349,7 @@ export function makeLens(gl){
       #else
       vec4 picture(vec2 u){return texture2D(image,u);}
       #endif
-      #ifdef GOGGLES${GLASS}
+      #ifdef GOGGLES${GLASS}${FRAMES}
       #endif
       float metres(float d){return range.x*range.y/(range.y-d*(range.y-range.x));}
       void main(){
@@ -401,7 +401,11 @@ export function makeLens(gl){
         if(o>0.)c.rgb=mix(c.rgb,wide(g),o);
         #endif
         #ifdef GOGGLES
+        #ifdef FRAMES
+        c.rgb=through(c.rgb);
+        #else
         c.rgb=glass(c.rgb);
+        #endif
         #endif
         gl_FragColor=vec4(c.rgb,1.);
         #include <colorspace_fragment>
@@ -421,7 +425,7 @@ export function makeLens(gl){
       }`
   });
   const sheet=new T.Mesh(new T.PlaneGeometry(2,2),paint('')), plain=sheet.material;screen.add(sheet);
-  const mats={'':plain}, matOf=(kind,more,low)=>mats[kind+(more?'+':'')+(low?'_':'')]||=paint(kind,more&&'RICH',low&&'SIGHT');let plainOnly=!(gl.extensions?.has('EXT_color_buffer_float')||gl.extensions?.has('EXT_color_buffer_half_float'));
+  const mats={'':plain}, matOf=(kind,more,low)=>mats[kind+(more?'+':'')+(low?'_':'')]||=paint(kind,kind==='FRAMES'&&'GOGGLES',more&&'RICH',low&&'SIGHT');let plainOnly=!(gl.extensions?.has('EXT_color_buffer_float')||gl.extensions?.has('EXT_color_buffer_half_float'));
   /* A phone's graphics card can turn a shader down, and then the whole picture is black. If that happens, that look is left out from then on. */
   const refused=new Set(), works=mat=>{
     if(refused.has(mat))return false;
@@ -431,7 +435,7 @@ export function makeLens(gl){
   const was=new T.Matrix4(), seen=new T.Matrix4(), shift=new T.Matrix4(), m=new T.Matrix4(), c=new T.Vector3();
   let target, fresh=false;
   /* riders: [{r, air, up}], you first. `dt` is the time since the last picture, and `cut` says the camera jumped, so there is no movement to show.
-     `worn` is what you look through, if anything: {o, me, every}, see goggles.js. `open` is how long the shutter stays open, if a replay sets it.
+     `worn` is what you look through, if anything: {o, me, every, see}, see goggles.js. `open` is how long the shutter stays open, if a replay sets it.
      `look` is how a replay is filmed: {grade, soft, focus}. `edge` is how much of your own body to take in, 0 to 1, see sight.js. */
   return (scene,cam,amount,riders=[],dt=1/60,cut=false,worn=null,look=null,open=null,level=0,edge=0)=>{
     if(plainOnly)level=0;
@@ -439,10 +443,10 @@ export function makeLens(gl){
     seen.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
     const ready=fresh&&!cut&&amount>.02&&dt>0;
     if(look&&!look.soft&&!(GRADES.indexOf(look.grade)>0))look=null;
-    if(worn&&refused.has(mats.GOGGLES))worn=null;
+    let glassy=worn&&(worn.see&&(worn.see.kind||worn.see.peak||worn.see.chin)?'FRAMES':'GOGGLES');if(worn&&refused.has(mats[glassy]))worn=null;
     if(look&&refused.has(mats.FILM))look=null;
-    if(look||refused.has(matOf(worn?'GOGGLES':'',level,true)))edge=0;
-    const mat=matOf(worn?'GOGGLES':look?'FILM':'',level,edge>0);
+    if(look||refused.has(matOf(worn?glassy:'',level,true)))edge=0;
+    const mat=matOf(worn?glassy:look?'FILM':'',level,edge>0);
     if(!ready&&!worn&&!look&&!level&&!edge||refused.has(mat))gl.render(scene,cam);
     else {
       sheet.material=mat;
@@ -461,7 +465,7 @@ export function makeLens(gl){
       gl.setRenderTarget(target);gl.render(scene,cam);gl.setRenderTarget(null);
       if(level){const o=rich.work(target,cam,level);uniforms.shade.value=o.shade;uniforms.glare.value=o.glare;}
       if(edge)sight.set(scene,cam,edge,size.y,deep);
-      if(worn)goggles.set(scene,cam,worn.o,worn.me,worn.every,cut||!worn.moving,worn.wet);
+      if(worn)goggles.set(scene,cam,worn.o,worn.me,worn.every,cut||!worn.moving,worn.wet,worn.see);
       const at=cam.position;
       shift.makeTranslation(at.x,at.y,at.z);
       uniforms.before.value.multiplyMatrices(was,shift);

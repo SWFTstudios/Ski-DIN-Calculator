@@ -44,6 +44,8 @@ import {makeGhosts,makeLine,openLine} from './ghostline.js';
 import {makeMarker,rewind} from './marker.js';
 import {SUN,makeFar,makeFirs,makeLight,makeMountain,snowMaterials} from './mountain.js';
 import {makeWet,makeBreath} from './wet.js';
+import {seenThrough,hasLens} from './headgear.js';
+import {soft as softHat} from './wear.js';
 import {CHOICES,PLAIN,STEPS,guess,makeTuner,pixels,roof} from './graphics.js';
 import {RICH,makeSolid} from './rich.js';
 import {drawLamps,makePlace,litBy} from './lighting.js';
@@ -71,7 +73,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   let action=ACTIONCAM.clean(), rate=1;
   const renderLens=makeLens(gl), reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let solo=false;
-  let calm, shaking, handT=0, roll=0, cut=false, wear=true, watery=true, selfWipe=true; const wet=makeWet(); let lensWet=null;
+  let calm, shaking, handT=0, roll=0, cut=false, wear=true, watery=true, selfWipe=true; const wet=makeWet(); let lensWet=null; const offHead=()=>softHat(me.o)?P.lost:P.lost&~128; // a helmet stays on in a crash
   // Who moves with you in the picture: you, then the nearest riders.
   const lean=(p,up=new THREE.Vector3())=>up.set(0,1,p.surface==='air'?0:-p.grade).normalize();
   const riding=()=>[{r:me,p:P},...[...bots,...friends.values()].filter(b=>b.r?.root.visible).sort((a,b)=>Math.abs(a.p.s-P.s)-Math.abs(b.p.s-P.s))].slice(0,4).map(b=>({r:b.r,air:b.p.surface==='air',up:lean(b.p)}));
@@ -886,7 +888,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if (!still || f) { if (dressedAt !== clock || !handView()) me.cloth(dt, outside); if (!stuck) me.stick(dt, mode === 'ride' ? snowAt : null); stuck = false; if (mode === 'ride') [...bots, ...friends.values()].forEach(b => b.r?.root.visible && b.r.cloth(dt, outside)); }
     // Water on your goggles, and the glove that wipes them.
     lensWet=null;
-    if(watery&&wear&&me.o.eyes!=='up'&&firstView()&&!split.on){if(f?.cut)wet.reset();lensWet=wet.step(f||running&&!gate?dt:0,P,{fall:outside.fall||0,near:me.wiper(cam),auto:selfWipe&&eased<2,calm:still||(calm??reduced.matches)});me.wipeLens(cam,lensWet.hand,lensWet.k,lensWet.x);}
+    if(watery&&wear&&hasLens(me.o,P.lost)&&firstView()&&!split.on){if(f?.cut)wet.reset();lensWet=wet.step(f||running&&!gate?dt:0,P,{fall:outside.fall||0,near:me.wiper(cam),auto:selfWipe&&eased<2,calm:still||(calm??reduced.matches)});me.wipeLens(cam,lensWet.hand,lensWet.k,lensWet.x);}
     if(mode==='ride'&&me&&!split.on){const b=breathe(f||running?dt:0,P,me,!firstView());if(lensWet)lensWet.breath=b;}
 
     sky(); snowing(cam, cut ? 0 : real); if (night && !still) far.tick(dt); me.root.getWorldPosition(feet); light.follow(feet, night && mountain.lamp(P.s, P.x), STEPS[step].reach > 24 && mode === 'ride' && cam.getWorldDirection(ahead)); shine();
@@ -896,7 +898,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const blur=mode==='ride'&&(f||running&&!still)&&eased<2?exposure(P,steady):0;
     if(actionView())actionLens.render(scene,cam,action,actionMem,blur,riding(),real,{cut:cut||!running&&!f,quality:forced?1:[1,.8,.62][eased],dust:puff,rate:f?1:rate,open:f?.open??null});
     else if(handView())actionLens.render(scene,cam,(selfView()?selfMem:cellMem).shot,actionMem,blur,riding(),real,{cut,quality:forced?1:[1,.8,.62][eased],dust:puff,open:f?.open??null});
-    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&!(P.lost&16)&&me.o.eyes!=='up'&&firstView()?{o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f,wet:lensWet}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null,STEPS[step].rich,sightOpen=firstView()&&eased<2?sighted(P,mem,f||running?real:0,steady):0); drawLabels(); if (f) reel.on.drawn(); else pace();
+    else renderLens(scene,cam,blur,mode==='ride'?riding():[],real,cut,wear&&firstView()&&seenThrough(me.o,offHead())?{see:seenThrough(me.o,offHead()),o:me.o,me,every:f?1:[2,4,0][eased],moving:running||!!f,wet:hasLens(me.o,P.lost)?lensWet:null}:null,f?.film&&!firstView()?{...f.film,focus:CREW.includes(view)?focal:cam.position.distanceTo(me.body.getWorldPosition(feet))}:null,f?.open??null,STEPS[step].rich,sightOpen=firstView()&&eased<2?sighted(P,mem,f||running?real:0,steady):0); drawLabels(); if (f) reel.on.drawn(); else pace();
   }
   /* How richly to draw (graphics.js). It starts from what the device looks like it can do, or where it settled last time on this screen, and then
      follows the frame rate. Another screen, or more riders on this one, is a new start. */
@@ -1033,7 +1035,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     /* Drops and fog on the goggles: `on`, and `auto` to have them wiped without asking. */
     water(on,auto){watery=on;selfWipe=auto;if(!on)wet.reset();if(!running&&me&&firstView())once();},
     // Rubbing does something only where there is a lens to wipe.
-    get rubs(){return watery&&wear&&me?.o.eyes!=='up'&&firstView()&&!split.on&&!reel;}, rub(){if(this.rubs)wet.rub();},
+    get rubs(){return watery&&wear&&!!me&&hasLens(me.o,P.lost)&&firstView()&&!split.on&&!reel;}, rub(){if(this.rubs)wet.rub();},
     goggles(on){wear=!!on;if(!running&&me&&firstView())once();},
     setMe(o) { calm=o.calm;shaking=o.shake;const old = me; me = addRider(o); old && (tidy(old), old.shadow.removeFromParent(), old.dispose()); if (bibs) me.bib(bibs.me); // the new one first, so shared shaders stay built
       if (mode === 'demo') me.show(lit); lens(); if (!running) once(); },

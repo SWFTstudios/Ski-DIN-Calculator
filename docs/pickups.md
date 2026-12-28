@@ -4,6 +4,7 @@ Elombe asked for chimes, points sounds and pickup and smash animations in the ma
 
 **What there is**
 - Pom-poms: only in made-up worlds. Strings of nine along the trails, arcs behind the giant kickers, lines over the giant rails. 25 points each, 150 more for a whole string, paid once you are back on the snow. They grow back after 45 seconds.
+- Golden trunks: one more on each of the 14 mountains with free roam (`RARE`), further from the trails, with a clue in the pause menu. See docs/headgear.md.
 - Gear trunks: one on each mountain (`TRUNKS` in `public/finds.js`), each with a piece from `public/lodge.js` that has no price.
 - Lost mittens: six on each free roam mountain, one beside each trail elsewhere. Every two make the next pair in `PAIRS`. After the last pair each one pays $5 of game cash.
 
