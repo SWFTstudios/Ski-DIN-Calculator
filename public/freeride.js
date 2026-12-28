@@ -1605,7 +1605,8 @@ function tick(p,course,dt,board,poles){
   poise(p,dt);
   p.sway+=dt*(2.8+p.v*.15);
   if(Math.abs(p.gas)<.25){p.gasReady=p.flipReady=true;if(air&&!p.style)p.dipFree=true;if(p.airTime>.2)p.laid=0;}
-  if(Math.abs(p.move)<.2)p.spinReady=true;
+  // A steer you were already holding doesn't become a spin when you roll over a bump. After a pop a full push always does: the key often goes down a hair before you leave the snow.
+  if(Math.abs(p.move)<.2||air&&p.popped&&!p.pipe&&Math.abs(p.move)>.72)p.spinReady=true;
   if(stopped(p)&&!air){p.move*=.98;p.gas=Math.min(p.gas,p.v>QUICK||p.stopping==='hockey'?-1:-.55);p.gasReady=true;}
   const gas=p.way?0:p.gas; // a stick loading an end is not a tuck or a brake
   const drive=Math.max(0,gas), tuck=Math.min(1,drive*clamp((p.v-5)/4,0,1)+.6*p.crouch);
