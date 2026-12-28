@@ -237,7 +237,7 @@ attribute float soft;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;
 float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+1.),f.x),f.y);}`).replace('#include <project_vertex>', '#include <project_vertex>\nvSoft=soft;vSnow=(modelMatrix*vec4(transformed,1.)).xyz;vPatch=vec2(sn(vSnow.xz*vec2(.16,.05)),sn(vSnow.xz*vec2(.4,.16)+7.)); // slow changes, so once a corner is enough');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + BEAM + SNOW)
         .replace('#include <color_fragment>', `#include <color_fragment>
-          vec3 rode=ridden(vSnow.xz);deep_=smoothstep(.42,.85,vSoft);rode*=1.-.93*deep_; // nobody has ridden the deep snow yet
+          vec3 rode=ridden(vSnow.xz);deep_=smoothstep(.42,.85,vSoft);rode*=1.-.93*deep_;rode*=1.-.65*smoothstep(.04,.16,1.-abs(normalize(cross(dFdx(vSnow),dFdy(vSnow))).y)); // nobody has ridden the deep snow yet
           diffuseColor.rgb*=1.-rode.z;
           // Round the lodges people have walked it all to lumps: the scan of a trodden path, at two sizes, and a little grey.
           float busy_=town.z>0.?smoothstep(town.z,town.z*.6,length(vSnow.xz-town.xy)+(vPatch.x-.5)*30.)*here*(1.-deep_):0.;vec3 step_=vec3(0.);
@@ -245,7 +245,7 @@ float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i)
             diffuseColor.rgb*=1.-busy_*(.035+.10*clamp(length(step_.xy),0.,1.))*vec3(1.08,1.,.9); }`)
         .replace('#include <normal_fragment_maps>', `vec3 plain_=normal;
           #include <normal_fragment_maps>
-          normal=normalize(mix(normal,plain_,max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),.72*deep_))); if(busy_>0.)normal=normalize(mix(normal,plain_,.75*busy_)); // riders flatten the groomer's ridges
+          normal=normalize(mix(normal,plain_,max(max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),.72*deep_),.7*smoothstep(.04,.16,1.-dot(plain_,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))))); if(busy_>0.)normal=normalize(mix(normal,plain_,.75*busy_)); // riders flatten the groomer's ridges
           { vec3 ax=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,az=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;normal=normalize(normal-ax*rode.x-az*rode.y+(ax*step_.x+az*step_.y)*busy_*.45);
             // The wind leaves deep snow in soft pillows with faint ripples across them.
             if(deep_>0.){ vec3 w=texture2D(normalMap,vSnow.xz*vec2(.13,.21)).xyz*2.-1.;normal=normalize(normal-(ax*w.x*1.05-az*w.y*.6)*deep_); }
@@ -359,7 +359,7 @@ export function makeMountain(course, gloom) {
      the colour it gives: warm white under a lamp, deep blue where only the sky lights the snow. */
   const mist = gloom === 'mist', GAP = 38, lamps = []; if (decor.night) for (let s = -8; s < course.finish + 100; s += GAP) lamps.push({ s, x: course.half(s) + 4.4 });
   // Beside a big mound the crew stands one more lamp, low, so whoever rides over it is black against the light.
-  const lows = lamps.length && !urban ? course.features.filter(f => f.lamp).map(f => ({ s: f.s + f.r - 1, x: f.x + f.r + 2.5, up: 1.6 + f.h })) : [];
+  const lows = lamps.length && !urban ? course.features.filter(f => f.lamp).map(f => Array.isArray(f.lamp) ? { s: f.s + f.lamp[0], x: f.x + f.lamp[1], up: f.lamp[2] } : { s: f.s + f.r - 1, x: f.x + f.r + 2.5, up: 1.6 + f.h }) : [];
   const lit = (s, x) => { let sum = 0; const w = course.half(s) + 7, i = Math.floor((s + 8) / GAP); for (let k = Math.max(0, i - 2); k < Math.min(lamps.length, i + 4); k++) { const a = (s - lamps[k].s) / (mist ? 10 : 14), b = (x - w * .2) / w; sum += 1 / (1 + a * a + 1.1 * b * b) ** 2; } for (const l of lows) sum += .8 / (1 + ((s - l.s) ** 2 + (x - l.x) ** 2) / 45) ** 2; return 1 - Math.exp(-(mist ? 1.7 : 2.2) * sum); };
   const glow = (s, x) => { const l = lit(s, x); return mist ? [.016 + .60 * l ** 1.7, .024 + .635 * l ** 1.64, .038 + .67 * l ** 1.56] : [.05 + .93 * l, .085 + .895 * l, .18 + .79 * l]; };
   const out = [.7, 1.4, 2.1, 2.8, 3.5, 4.2, 4.9, 6, 8, 11, 15, 22, 31, 44, 64, 95, 150];

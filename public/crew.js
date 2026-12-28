@@ -317,8 +317,15 @@ export function makeCrew(take,course){
       at(t){const i=at(t);return {...spot(t,plan.s[i],plan.x[i]),high:plan.y[i]-course.height(plan.s[i],plan.x[i]),size:plan.size[i]};},
       from:(t,x,z)=>spot(t,z,x-course.centre(z))};
   }
+  /* A tripod put down by hand: `s`, `x` on the trail and `up` over the snow there. `at` is the place it is pointed at, the same three numbers, `turn` how
+     much of the way it swings round with you (0 stays put, 1 keeps you in the middle), `fov` the lens and `roll` the tilt of the horizon, both in degrees. */
+  function tripod({s,x,up=1,at,turn=0,fov=40,roll=0,shake=.3},t,much){
+    const wx=(s,x)=>course.centre(s)+x, eye=[wx(s,x),course.height(s,x)+up,s], ts=between(path.s,t), you=[wx(ts,between(path.x,t)),between(mid,t),ts], fix=at?[wx(at[0],at[1]),course.height(at[0],at[1])+(at[2]||0),at[0]]:you, k=at?turn:1, to=fix.map((v,i)=>v+(you[i]-v)*k), far=Math.max(1.2,Math.hypot(...to.map((v,i)=>v-eye[i]))), q=much*shake*.012*far*Math.tan(fov*Math.PI/360);
+    to[0]+=q*wave(t,3.1,7.3,1);to[1]+=q*wave(t,3.7,8.9,2);return {eye,at:to,fov,roll:roll*Math.PI/180,post:0,far};
+  }
   /* One picture. `look` is how far you dragged the camera round and up, `size` how big you are in it: -1 wide, 0 medium, 1 close. */
-  function shot(kind,t,{look=[0,0],size=0,tall=false,calm=false,much=calm?0:1,filmer,angle}={}){
+  function shot(kind,t,{look=[0,0],size=0,tall=false,calm=false,much=calm?0:1,filmer,angle,spot}={}){
+    if(spot)return tripod(spot,t,much);
     if(kind==='follow')return filmed(t,{look,size,tall,much,filmer});
     const plan=kind==='angle'?angleFor(angle):plans[kind]||=kind==='side'?side():posts(kind==='long'), A=plan.A;
     const ts=between(path.s,t);let tx=between(aimX,t), ty=between(aimY,t), s,x,y,post=0,about=[ts,tx];

@@ -35,7 +35,8 @@ export function floatOver(p,clear,dt){
     const on=p.airTime<.4&&clear-p.skiHalf*Math.abs(Math.sin(p.pitch))<GRAZE;p.skim=follow(p.skim,on?1:0,on?30:14,dt);p.trail=follow(p.trail,0,12,dt);p.hands=p.cork=0;return;
   }
   const down=reaching(p)&&clear<LOW&&(h.drag<.75||p.hands<.1); // arms only hold you up for so long
-  p.hands=clamp(p.hands+(down?dt/.2:-dt/.24),0,1);
+  // How long that takes goes by how much air there is: nobody rushes a hand down over a long knuckle. Coming up, you are upright in time to land.
+  const air=p.airTime+p.left;p.hands=clamp(p.hands+(down?dt/clamp(air*.34,.24,.48):-dt*Math.max(1/clamp(air*.34,.26,.46),p.hands/Math.max(.1,p.left-.05))),0,1);
   // The left stick says which hand, and whether it goes down in front of you or behind. Where the stick was as you reached is what counts.
   if(down&&(p.hands<.75||Math.abs(p.gas)>.4&&!h.butter)){
     const out=Math.hypot(p.move,p.gas)>.35, front=out&&Math.abs(p.gas)>.35?Math.sign(p.gas):0, side=out&&Math.abs(p.move)>.35?Math.sign(p.move):p.board&&front>=0?0:Math.sign(p.handSide)||1;
@@ -144,8 +145,9 @@ function handsDown(p){
 // `clear` is how far the feet are over the snow. The body comes down until the hands are on it, as far as a deep crouch goes.
 export function dragging(p,clear,H,pivot){
   if(!(p.hands>.001))return null;
-  const k=handsDown(p), w=p.hands*p.hands*(3-2*p.hands);
-  return {...k,w,sink:-Math.min(k.most,Math.max(0,(clear+pivot)/H-k.reach))};
+  // One thing after another, never all at once: the body folds first, the arm reaches as it comes down, and the hand is the last to arrive.
+  const h=p.hands, k=handsDown(p), w=h*h*h*(h*(h*6-15)+10), late=clamp((h-.22)/.78,0,1), r=late*late*(3-2*late), by=[[.27,.5,.16],[-.27,.5,.16]];
+  return {...k,hands:k.hands.map((v,i)=>v[1]>.8?v:v.map((q,j)=>by[i][j]+(q-by[i][j])*r)),w,sink:-Math.min(k.most,Math.max(0,(clear+pivot)/H-k.reach))};
 }
 /* Going over, seen from the side in film: chest flat along the thighs with the legs still long and the hands down by the snow, then knees to
    the chest and the hands low outside the shins, then long again. The hands never go up. */

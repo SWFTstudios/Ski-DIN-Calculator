@@ -5,6 +5,7 @@
    The shapes and timings come from footage of real people: docs/on-foot.md says which numbers were read and which were chosen. */
 import {handled,freeHand,UNDER} from './handling.js';
 import {deckAt} from './inside.js';
+import {WALKS,WAVES} from './walks.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 export const VAULT=1, CLIMB=2, UP=3; // over on one hand at a run, climbing over at a walk, climbing up onto something
@@ -102,6 +103,17 @@ function clearing(course,s,x,y){
   for(const f of steel(course,s,x)){const [u,w]=local(f,s,x);if(u<f.on-.1||u>f.off+.1)continue;const r=course.railY(f,f.s+clamp(u,f.on,f.off));if(r-y>STEP+.1)continue;const near=1-ease((Math.abs(w)-f.w/2-.1)/.22);if(near>0)top=Math.max(top,mix(top,r+.06,near));}
   return top;
 }
+/* What a real person's body does with each step, from recordings (walks.js). No two strides are the same: every one is another of the eight, and
+   each melts into the next. It only depends on how many steps you have taken, so friends see the same walk. `u` counts strides from a left heel landing. */
+const HOW=15, SIZE=1+2*WAVES, one=n=>WALKS[Math.floor(((Math.sin(n*12.9898+4.1)*43758.5453)%1+1)%1*WALKS.length)];
+export function humanStep(u,out=[]){
+  const n=Math.floor(u), t=(u-n)*2*pi, a=one(n), b=one(n+1), k=ease(u-n);
+  for(let i=0;i<HOW;i++){const o=i*SIZE;let v=mix(a[o],b[o],k);for(let w=1;w<=WAVES;w++)v+=mix(a[o+2*w-1],b[o+2*w-1],k)*Math.cos(w*t)+mix(a[o+2*w],b[o+2*w],k)*Math.sin(w*t);out[i]=v/1e4;}
+  return out;
+}
+/* When a boot touches down, for the sounds: angles of p.stride for the LEFT boot (the right one is half a turn later). Heel first, then the sole
+   slaps flat, then the toe leaves. */
+export function footfalls(p){const G=strides(Math.max(p.v||0,.2),{...p,way:p.yaw}), heel=(1-G.share)*pi;return {heel,toe:heel+2*pi*G.share*mix(.17,.12,G.run),off:2*pi-heel};}
 /* The boots, hips and arms of someone walking, running or standing, in metres, in the body's own space: x left, y up from p.y, z ahead.
    Every boot stands on its own bit of ground. The hips ride as high as the straight standing leg lets them. */
 function stride(p,course,H){
@@ -139,22 +151,27 @@ function stride(p,course,H){
   const phase=Math.cos(2*p.stride), stand=.2+long, tall=mix(stand-.012,stand-.075-.03*phase,run), low=Math.min(...feet.map(f=>f.y));
   let cap=Math.min(...caps);{const q=.011*go*(1-run)+1e-4;cap-=q*Math.log(caps.reduce((n,c)=>n+Math.exp((cap-c)/q),0));} // the knee gives a little as the weight goes over, so the hips never turn a corner
   if(go<1)cap=mix(low+stand-.015,cap,go);
+  /* Walking, the body is a recorded one: it rolls over the standing leg, sinks as a boot takes your weight and lets the arms go late. In stiff boots the
+     knees stay soft, because the ankle cannot give, and you rock a little more from side to side. */
+  const human=go*(1-run)*(1-on), M=humanStep((p.stride-half)/(2*pi)), much=clamp((p.v-.15)/1.15,.3,1), stiff=p.board?1:1.3, soft=mix(.034,.02,clamp((p.v-1.5)/.7))*k*(p.board?.85:1);
   const c1=Math.cos(p.stride), beat=Math.sin(p.stride), idle=1-go, carry=p.haul?1:0, puff=p.puff||0, wob=Math.sin(p.sway*1.7)*.5+Math.sin(p.sway*.93+1)*.5; // no two steps are quite the same
   /* Standing, your weight goes over to one leg and stays there a while, that hip comes up and the shoulder over it drops. */
   const rest=idle*Math.tanh(3.2*Math.sin(p.sway*.23+.8)), bank=(p.bank||0)*go;
-  const hip=[(-.024*c1*go*(1-run*.7)+.05*rest+bank*.34)*k,Math.min(cap,tall+(on?mix(0,.02,up):0))-.006*Math.abs(rest),hipZ()];
+  const high=tall+(on?mix(0,.02,up):0)+human*(M[1]*H*much*.9-soft), lowest=Math.min(cap,high), melted=human>0?lowest-.012*human*Math.log(Math.exp((lowest-cap)/(.012*human))+Math.exp((lowest-high)/(.012*human))):lowest;
+  const hip=[mix(-.024*c1*go*(1-run*.7)*k,M[0]*H*1.15*stiff,human)+(.05*rest+bank*.34)*k,melted-.006*Math.abs(rest),hipZ()+M[2]*H*human];
   const lean=mix(mix(.025,.055,go),.15+.05*clamp((p.v-3.4)/2),run)+.32*Math.max(0,p.haste)*(1-on*.5)-.24*Math.max(0,-p.haste)*go+up*mix(.12,.24,p.run?1:0)-dn*.05+clamp(p.grade*.45,-.08,.3)*(1-on)+puff*mix(.1,.05,go);
   const jog=Math.max(run,on*(p.run?.85:0)), breath=(.012+.03*puff)*Math.sin(p.sway*(1+puff)), calm=carry?.45:1;
-  const twist=(mix(.115,.17,run)+.015*wob)*beat*go*calm+idle*.07*Math.sin(p.sway*.4), tilt=.03*c1*go*(1-run*.5)+.045*rest-bank*.62;
+  const twist=mix((mix(.115,.17,run)+.015*wob)*beat*go*calm,M[7]*1.5*much*mix(.7,1,calm),human)+idle*.07*Math.sin(p.sway*.4), tilt=mix(.03*c1*go*(1-run*.5),M[6]*much,human)+.045*rest-bank*.62;
   // The pelvis goes the other way: ahead with the leg that swings, and down on that side.
-  const hips=-(mix(.1,.13,run)*beat*go)*(1-on*.4)+idle*.04*Math.sin(p.sway*.4+1), drop=mix(.075,.05,run)*c1*go*(1-on*.5)-.075*rest;
+  const hips=mix(-(mix(.1,.13,run)*beat*go)*(1-on*.4),M[3]*much,human)+idle*.04*Math.sin(p.sway*.4+1), drop=mix(mix(.075,.05,run)*c1*go*(1-on*.5),M[4]*much*stiff,human)-.075*rest;
   const spread=dn*(p.run?.55:.12)+up*(p.run?.15:0);
   /* Arms hang from the shoulders and swing against the legs, a moment late. Walking, the one behind is nearly straight and the one in front bent. Running,
      the elbows keep their right angle and the shoulders do the work: hands from the hip to the chest. */
   const late=Math.sin(p.stride-.22), fast=clamp((p.v-3)/2.4);
   const arms=[0,1].map(i=>{const side=i?-1:1, s=-side*late*go, big=mix(.27,.4,clamp((p.v-.8)/1.2));return {up:mix(mix(.02+.02*side*idle,-.03+big*s+.02*wob,go),-.42+(.5+.2*fast)*s,jog*(1-spread*.6)),out:mix(.11,.2,jog)+(p.haul&&!p.board&&freeHand(p)===side?.1:0)+spread*.75+breath+Math.max(0,side*bank)*.3,bend:mix(.2+.1*go+.3*Math.max(0,s)*go+.03*side,1.62+.16*s-.25*Math.max(0,-s),Math.max(jog,spread*.8)),in_:mix(.14,.42,Math.max(jog,.55*Math.max(0,s)*go))*(1-spread)};});
   // Your eyes stay on where you are going: the head gives back what the shoulders do, and looks into a bend before the rest of you gets there.
-  return {hip,lean:lean+breath*.5,twist,tilt,hips,drop,look:-.85*twist*go+idle*.3*Math.sin(p.sway*.31)*(1-puff)+p.glance*(.5+.5*go)+clamp(bank*1.3,-.45,.45),nod:on*.22+(p.run?0:.02)+idle*(.05+.05*Math.sin(p.sway*.17))+puff*idle*.15,arms,feet};
+  const swing=human*(1-spread)*(1-clamp((p.duck||0)*2)), reach=swing>0?[0,1].map(i=>{const o=9+3*i, s=i?-1:1;return [s*(.03*H+.012*H)+M[o]*H+s*Math.max(0,s*bank)*.1,M[o+1]*H*mix(1.05,1,much),(M[o+2]*much*(p.board?1:.9)+.012)*H];}):null;
+  return {reach,swing,hip,lean:lean+breath*.5+M[5]*.8*much*human,twist,tilt,hips,drop,look:-.85*twist*go+idle*.3*Math.sin(p.sway*.31)*(1-puff)+p.glance*(.5+.5*go)+clamp(bank*1.3,-.45,.45),nod:on*.22+(p.run?0:.02)+M[8]*.6*much*human+idle*(.05+.05*Math.sin(p.sway*.17))+puff*idle*.15,arms,feet};
 }
 // The ankle of a boot rolled over its heel or toe.
 function ankle(f){const c=Math.cos(f.tip), n=Math.sin(f.tip);const [oy,oz]=rolled(f);return [f.x,f.y+oy+.245*c+.035*n,f.z+oz+.245*n-.035*c];}
@@ -224,7 +241,7 @@ function acting(p,H,walk){
 const SWITCH={[VAULT]:.24,[CLIMB]:.09,[UP]:.13}; // share of an act that melts out of and back into your walk
 /* The whole pose of someone on their feet. `w` is how much of it you see: bent over the bindings or wading, freeride.js draws the rest. */
 export function onFoot(p,course,H,hopped=[0,0]){
-  let walk=stride(p,course,H);const k=H/1.75;walk.hands=walk.arms.map((a,i)=>handOf(walk,i,a,H));walk=handled(walk,p,H,b=>[0,1].map(i=>shoulder(b,i,H)));let b=walk;
+  let walk=stride(p,course,H);const k=H/1.75;walk.hands=walk.arms.map((a,i)=>{const h=handOf(walk,i,a,H);if(!walk.reach)return h;const s=shoulder(walk,i,H), g=walk.reach[i];return h.map((v,j)=>mix(v,s[j]+g[j],walk.swing));});walk=handled(walk,p,H,b=>[0,1].map(i=>shoulder(b,i,H)));let b=walk;
   if(p.act){const u=p.actT, edge=ease(Math.min(u,1-u)/SWITCH[p.act]);b=blended(walk,acting(p,H,walk),edge);b.fold=edge;b.over=p.act===VAULT?1:0;}
   if(p.fly){ // in the air the legs stay apart, then both reach for the ground, with the arms out for balance
     const over=p.y-floorAt(course,p.s,p.x,p.y+.2), late=p.fly<0?1:ease(1-(over-.15)/.6)*ease((p.fly-.12)/.2), on=p.fly>0?ease(p.fly/.14):ease(-p.fly/.14), lead=Math.sin(p.stride)>0?0:1, S=.2+legLong(H), quick=ease(p.v/3);

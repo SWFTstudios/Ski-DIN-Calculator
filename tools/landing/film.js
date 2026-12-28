@@ -6,6 +6,7 @@
 //   times:[seconds] with find:true takes a still at each of those moments.
 //   cam:'follow:rookie' films with that person from filmers.js, and filmer:{side, tricks, keys} holds the rest of their settings.
 //   cam:'angle:beside' films with that angle from angles.js, and angle:{side, near, high} holds the rest.
+//   a clip with spot:{s, x, up, at:[s, x, up], turn, fov, roll} is filmed from a tripod put down there (tripod() in crew.js).
 //   mix:'flood' films a whole one-tap edit from studio.js, clips:[…] an edit of your own (clips as in studio.js, with looks and hits),
 //   and only:[from,to] just those seconds of it. fx is the look for all of it, lamp:1 the lamp on the camera, drive:[[seconds, {move, gas, hand:[right, up]}], …] rides with
 //   the player's own controls instead of the pilot: the left stick, and the pop thumb pushed to a side (null lets go, which pops).
@@ -65,7 +66,7 @@ if(J.mix||J.clips){
   const done=makeLooks(document.createElement('canvas'));film.lamp=e.lamp?1:0;film.grade=e.grade||'natural';film.soft=!!e.soft;let was=-1,at=-9;
   window.edit=e;window.total=EDIT.length(e);
   window.frame=(t,dtOut)=>{const {i,src}=EDIT.at(e,t),c=e.clips[i],cut=i!==was||Math.abs(t-at)>.2,pace=EDIT.pace(c,src),dt=cut?0:dtOut*pace,n=cut?1:J.slices;
-    for(let k=1;k<=n;k++){want={open:cut?0:dt/2/n,exporting:true,src:cut?src:src-dt/2+dt/2*k/n,dt:cut?0:k===1?dt/2+dt/2/n:dt/2/n,cut,cam:c.cam,angle:c.angle,filmer:c.filmer,look:c.look,size:c.size||0,shake:c.shake,film,shot:c.shot||null};W.shoot(want.dt);if(cut&&friends.length)W.shoot(0);g.globalAlpha=1/k;g.drawImage(canvas,0,0,J.w,J.h);}
+    for(let k=1;k<=n;k++){want={open:cut?0:dt/2/n,exporting:true,src:cut?src:src-dt/2+dt/2*k/n,dt:cut?0:k===1?dt/2+dt/2/n:dt/2/n,cut,cam:c.cam,angle:c.angle,filmer:c.filmer,look:c.look,size:c.size||0,shake:c.shake,spot:c.spot||null,film,shot:c.shot||null};W.shoot(want.dt);if(cut&&friends.length)W.shoot(0);g.globalAlpha=1/k;g.drawImage(canvas,0,0,J.w,J.h);}
     g.globalAlpha=1;was=i;at=t;done.canvas.width=J.w;done.canvas.height=J.h;const ok=done.draw(flat,null,J.w,J.h,{look:LOOKS.of(e,c),amount:1,time:t,push:LOOKS.push(EDIT.going(e,t))});return (ok?done.canvas:flat).toDataURL('image/jpeg',.94);};
 }
 /* The sound of the edit, made without playing it. Every moment is read from the same recording as the pictures. */

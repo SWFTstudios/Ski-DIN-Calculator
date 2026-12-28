@@ -242,6 +242,8 @@ export function restAs(g, kit, slope, yaw, dt = 1) {
   g.position.y += at * (u.tails - (kit.wall ? .0 : .13)) + .1 * u.over * (1 - at);
 }
 export const laid = (r, yaw, front, way, put) => { const w = put.w; r.spin.quaternion.setFromAxisAngle(UP, yaw + front).multiply(qb.setFromAxisAngle(SIDE, put.lay * w)).multiply(qb.setFromAxisAngle(FWD, put.roll * w)).multiply(qb.setFromAxisAngle(UP, -front)); };
+// Whatever `laid` tipped, tip it about the soles on the snow and not about the hips.
+export const footed = r => r.spin.position.set(0, r.pivot, 0).applyQuaternion(r.spin.quaternion);
 // The whole body tipped forward (+) or back about its own middle, on top of whatever turn it already has.
 export const tipped = (r, front, angle) => r.spin.quaternion.multiply(qb.setFromAxisAngle(UP, front)).multiply(qb.setFromAxisAngle(SIDE, angle)).multiply(qb.setFromAxisAngle(UP, -front));
 const WAY = new THREE.Vector3();

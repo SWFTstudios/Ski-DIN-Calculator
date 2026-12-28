@@ -507,6 +507,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       }
       // Edges throw snow to the outside of the turn, and hardly any at walking pace. A wedge pushes a little out of the way, low down.
       if(p.v>2&&(edge>.34-.2*deep||rest>.25))spray(x,p.y,p.s,Math.floor((edge*2.4*(1+.6*deep)*(1-.6*thick)+rest*2.4)*fast**1.5+Math.random()),vx-Math.sign(p.edge)*2.6*edge*Math.cos(p.base),vz+rest+Math.sign(p.edge)*2.6*edge*Math.sin(p.base),(1+.5*deep)*(1-.4*rest),deep,null,fall);
+      // Laid out over the top of a mound, the edge cuts deep and throws a cloud off the crest that hangs there after you.
+      if(p.sweep>.25){const k=-Math.sign(p.sweepSide||1), side=[Math.cos(way)*k,-Math.sin(way)*k];
+        clouds.ride({x:x+side[0]*.1,y:p.y+.3,z:p.s+side[1]*.1,vx:Math.sin(way)*p.v*.6,vz:Math.cos(way)*p.v*.6,v:9,deep:1.6*p.sweep,edge:p.sweep*.8,side:side.map(v=>v*.35),half:r.half,burst:0,wall:0});
+        if(Math.random()<.5)spray(x,p.y,p.s,2,vx*.4+side[0],vz*.4+side[1],1,deep,null,.8);}
       if(Math.abs(p.pivotRate)>1)spray(x,p.y,p.s,2,vx-p.pivotRate*.5,vz,.55,deep);
       // On the nose or tail, the bent end of the skis pushes a little snow up where it digs in.
       if(!p.board&&Math.abs(p.press)>.7&&Math.random()<p.v/14)spray(course.centre(p.s)+p.x,p.y,p.s,1,vx,vz*1.25,.45,deep);
@@ -824,7 +828,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       else if(selfView()){aimSelf(cam,me.stick(dt,snowAt),me,P,course,self||{},selfMem,dt,{cut:snap,much:set});fov=cam.fov;stuck=true;}
       else if(cellView()&&cell){aimCell(cam,me.stick(dt,snowAt),me,P,course,cell,cellMem,mem,gaze,dt,{cut:snap,much});fov=cam.fov;stuck=true;}
       else if(f&&CREW.includes(view)){
-        const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,much,filmer:f.filmer,angle:f.angle});
+        const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,much,filmer:f.filmer,angle:f.angle,spot:f.spot});
         if(c.post!==reel.post)snap=true;reel.post=c.post;gaze.track=null;roll=0;
         cam.position.set(...c.eye);cam.lookAt(...c.at);cam.rotateZ(c.roll);focal=c.far;
         fov=c.fov;if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
