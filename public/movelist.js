@@ -59,6 +59,9 @@ const chute=()=>keep('chute',()=>makeCourse({grade:[[-60,36],[400,36]],length:40
 
 const knuckleHill=()=>keep('knuckle',()=>plainSlope(3.5,[{kind:'knuckle',name:'Knuckle',s:120,x:0,size:'M',...KNUCKLES.M,width:20}]));
 
+// One big mound of snow on an even hill, to ride up and over: the one in Ruka Park.
+const mound=()=>keep('mound',()=>plainSlope(9,[{kind:'mound',name:'Mound',s:100,x:0,h:4.3,r:7.6,full:1.25}]));
+
 /* ---------- riding a script ---------- */
 // The same start every time, so a move is the same each time you see it.
 function dice(seed){let a=seed|0;return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -337,6 +340,10 @@ export const MOVES=[
     hit('air',s,'Flatspin','Laid flat on the back while spinning.',{key:'flatspin',...rollStick(90,180),says:/flatspin/i}),
     hit('air',s,'Underflip','Over the front shoulder, the other way up.',{key:'underflip',...rollStick(90,0),says:/underflip/i})
   ]),
+
+  /* up a big mound, laid out over the top and down again: public/sweep.js */
+  ...[1,-1].map(k=>make('turns',BOARD,k>0?'Laid-out carve over a mound':'Laid-out carve over a mound, heel side',k>0?'Up the face, a hand down, the board swings over the top while the body lies along the snow, and back down.':'The same line the other way round, with your back to the snow.',
+    {key:k>0?'over-the-top':'over-the-top-heel',hill:mound,view:-.2*k,start:()=>({s:92,x:-12*k,v:10.5}),act:(p,c,t)=>{p.move=k*(t<.6?0:t<1.6?1:t<1.8?0:t<2.75?-1:0);},from:(p,t)=>t>.35,to:(p,t)=>t>3.6})),
 
   /* grabs: every one on the dial, held and then tweaked */
   ...both(s=>{const board=s==='board', {rest,ring}=dial(board);return grabIds(board).flatMap(id=>{
