@@ -74,3 +74,11 @@ test('Only a voice with other ways of talking uses them, and a mix yells for the
   assert.equal(C.tone({say:'left three'},0,'elombe','whisper'),'whisper');assert.equal(C.tone({say:'left nine'},0,'elombe','talk'),'');
   const rails=Array.from({length:60},(_,i)=>C.tone({say:'rail slide',rail:true},i,'elombe','mix','a')).filter(x=>x==='whisper').length;assert.ok(rails>8&&rails<30);
 });
+test('A voice fetches its list and then only the lines it says',async()=>{
+  const at={a:[0,4],b:[20000,5]}, list=Buffer.from(JSON.stringify(at)), body=Buffer.alloc(20005);body.write('AAAA');body.write('BBBBB',20000);
+  const file=Buffer.concat([Buffer.from([0,0,0,list.length]),list,body]), was=globalThis.fetch, asked=[];
+  for(const whole of [false,true]){asked.length=0;
+    globalThis.fetch=async(u,{headers:{range}})=>{const [x,z]=range.slice(6).split('-').map(Number);asked.push(z-x+1);return new Response(whole?file:file.subarray(x,z+1),{status:whole?200:206});};
+    try{const p=await C.openPack('/media/x.bin');assert.ok(p.has('b')&&!p.has('c'));assert.equal(Buffer.from(await p.bytes('a')).toString(),'AAAA');assert.equal(Buffer.from(await p.bytes('b')).toString(),'BBBBB');}finally{globalThis.fetch=was;}
+    assert.deepEqual(asked,whole?[16384]:[16384,5]);}
+});

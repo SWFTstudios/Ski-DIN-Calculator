@@ -44,6 +44,8 @@ export const KIT={
   football:()=>({size:[1.5,.85],spots:[[-.38,.86,pi,'stand',{}],[.38,.86,pi,'stand',{}],[0,-.86,0,'stand',{}]]}),
   map:()=>({spots:[[-.55,1.35,pi,'stand',{}],[.5,1.2,pi,'stand',{}]]}),
   bench:()=>({size:[1.8,.42],spots:[[-.45,.02,0,'sit',{h:.45}],[.45,.02,0,'sit',{h:.45}]]}),
+  // Yours. The people of the base leave it alone (basefolk.js), and time goes by faster in it (clockui.js).
+  bunk:()=>({size:[2.1,1],spots:[[.1,.98,pi,'rest',{}]]}),
   shelf:p=>({size:[p.long,.5],spots:[[0,1.05,pi,'stand',{}]]}),
   // The shop (SECOND CHAIR). `ware` is what you can pick up there: [slot, id, x, height, z], where it hangs in the measures of the piece.
   till:p=>({size:[p.long,p.deep],spots:[[-.3,-.05,0,'serve',{}],[.9,p.deep/2+.75,pi,'stand',{}]],ware:[['phone','',-1.25,1.02,p.deep/2-.3]]}),
@@ -69,7 +71,7 @@ function furnish(p,S,food,store){
   const out=[], put=(kind,x,z,turn=0,o={})=>out.push({kind,x,z,turn,...o}), F=S.fire;put('hearth',F.x,F.z,F.turn,{w:F.w,d:F.d});
   if(!S.big){
     put('sofa',1.15,0,pi/2,{n:2,by:0});put('kitchen',-S.X+1.95,-S.Z+.95,0,{long:3.6,deep:1.9,line:2,food:food[0]});put('table',-3.5,1.55,0,{long:1.9,n:4});store?put('shelf',S.X-.3,S.Z-1.2,-pi/2,{long:1.7}):put('shop',S.X-.8,S.Z-.85,-pi/2,{long:1.7,deep:1.6});
-    put('chat',-.2,-2.6,0,{n:2});return out;
+    store?put('bunk',S.X-1.15,-S.Z+.6):put('bunk',S.X-1.15,S.Z-.6,pi);put('chat',-.2,-2.6,0,{n:2});return out;
   }
   const {X,Z}=S, town=p.w>30, mid=p.w>22;
   put('sofa',F.x,2.1,pi,{n:3,by:0});put('chair',F.x-1.95,.75,pi/2,{by:0});put('chair',F.x+1.95,.75,-pi/2,{by:0});
@@ -78,7 +80,8 @@ function furnish(p,S,food,store){
   store?put('shelf',X-.3,Z-2.1,-pi/2,{long:3.4}):put('shop',X-1.2,Z-2.1,-pi/2,{long:4.1,deep:2.4});
   for(const [i,x] of (town?[3.6,7.3,11]:mid?[3.7,7.7]:[3.9]).entries())for(const z of [.7,4.5])put('table',x,z,pi/2,{long:2.1,n:i%2?4:6});
   put('map',-.2,-Z,0);put('chat',-.6,-2,0,{n:3});put('bench',-(S.g/2+1.35),Z-.3,pi);
-  put('tall',-p.w*.17,3.75,0);if(mid)put('football',-p.w*.31,4.6,0);if(town){put('tall',-X+1.6,4.4,0);put('chat',-X+2,-.6,0,{n:2});}
+  put('bunk',-X+1.2,Z-.65,pi);
+  put('tall',-p.w*.17,3.75,0);if(mid)put('football',-p.w*.31,4.6,0);if(town){put('tall',-X+1.6,2.7,0);put('chat',-X+2,-.6,0,{n:2});}
   return out;
 }
 

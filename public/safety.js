@@ -22,6 +22,6 @@ const makeSafety = app => {
     profile: () => own() ? '' : '<div class="quiet"><button data-report>Report profile</button><button data-block>Block</button></div>',
     clip: id => own() ? '' : `<p><button data-report="${id}">Report this clip</button></p>`,
     down: c => `<div class="fix care"><p><b>${c.removed === 2 ? 'Hidden while we check it.' : 'Taken down.'}</b> ${c.removed === 2 ? 'Several people reported this clip.' : 'We looked at it after a report. Only you can see it.'}</p></div><p><button data-appeal="${c.id}">Ask for another look</button></p>`,
-    banner: () => { const u = app.user(); return `${u?.owner ? '<h2>Owner</h2><p><a href="/review.html">Look at reports</a></p>' : ''}${u?.held ? '<div class="fix care" style="margin-top:24px"><p><b>Your profile is on hold.</b> Nobody else can see your profile or clips.</p><p style="margin-top:10px"><button data-appeal="">Ask for another look</button></p></div>' : ''}`; }
+    banner: () => { const u = app.user(); return `${u?.owner ? '<h2>Owner</h2><p><a href="/review.html">Look at worlds and reports</a></p>' : ''}${u?.held ? '<div class="fix care" style="margin-top:24px"><p><b>Your profile is on hold.</b> Nobody else can see your profile or clips.</p><p style="margin-top:10px"><button data-appeal="">Ask for another look</button></p></div>' : ''}`; }
   };
 };

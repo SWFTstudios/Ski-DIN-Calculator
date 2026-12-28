@@ -23,7 +23,7 @@ Two groups of up to four ride one mountain together without knowing each other. 
 2. Someone looks at reports every day. A report sends the owner an email, at most one an hour.
 3. The drafts in `docs/legal/` take the place of `public/terms.html` and `public/privacy.html`, with the lawyer's changes. Take the line "Draft" off `public/shared.html`. When its words change, change the version there and `RULES` in `src/entry.js` together: that asks every player and every parent again.
 4. Elombe says yes in so many words.
-5. Apply migration 0010. Add `"STRANGERS": "on"` to `vars` in `wrangler.jsonc`, with `STRANGERS_IN` and `STRANGERS_NOT` as the lawyer says, and deploy. The same switch opens riding with strangers on worlds players built. Anything new that puts strangers together has to ask `missing()` from `src/entry.js` first. To close it again, take the line out and deploy.
+5. Apply migration 0010. Add `"STRANGERS": "on"` to `vars` in `wrangler.jsonc`, with `STRANGERS_IN` and `STRANGERS_NOT` as the lawyer says, and deploy. The same switch opens riding with strangers on worlds players built. The rules, the emails to parents and the legal drafts cover both. Anything new that puts strangers together has to ask `missing()` from `src/entry.js` first. To close it again, take the line out and deploy.
 
 ## Known limits
 

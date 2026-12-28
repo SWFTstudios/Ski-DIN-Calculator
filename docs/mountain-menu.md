@@ -38,6 +38,8 @@ A run with places worth starting at that aren't jumps or rails, such as a chute,
 
 ## Worlds built by players
 
-Any run in `W.runs()` whose name starts with `own` stands on the shelf "Built by riders". It opens as a strip. Look runs up with `wayOf(name)`, never `RUNS[name]`.
+Any run in `W.runs()` whose name starts with `own` stands on the shelf "Built by riders". A park (`own1`) opens as a strip. A world (`own2`) is a whole mountain, so it opens as a trail map you tap, drawn from its plan, and its card is the drawing that `art` in `realmbuilder.js` makes. The cards "Rider worlds" and "Build a world" are entries in `LINKS` with `page`, the menu page they open. Look runs up with `wayOf(name)`, never `RUNS[name]`.
+
+Worlds and courses kept from the gallery stand on the shelf "Your library", which comes from `mylibrary.js`.
 
 Every new file in `public/` also has to be in `src/worker.js`. The tools do that for the pictures, through `src/reliefs.js`.

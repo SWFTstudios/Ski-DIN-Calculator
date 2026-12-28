@@ -44,12 +44,12 @@ test('two groups who arrive at the same moment still meet',async()=>{
 test('strangers learn a made-up name and the clothes, and nothing a player typed',async()=>{
   const w=world(),a=await w.ride('Ana',w.user('Ana'),'AAAAAA'),b=await w.ride('Ben',w.user('Ben'),'BBBBBB','alpine',{run:'own1abc'}),mate=await w.ride('Cat',w.user('Cat'),'AAAAAA');
   await b.room.webSocketMessage(b.ws,JSON.stringify({t:'trick',name:'call me 555 0100',pts:450}));
-  for(const m of [{t:'ghost',id:'a'.repeat(20)},{t:'drop'},{t:'screen',key:'x'},{t:'pad',key:'x'},{t:'say',d:{x:'hello'}},{t:'chat',text:'hello'}])await b.room.webSocketMessage(b.ws,JSON.stringify(m));
+  for(const m of [{t:'ghost',id:'a'.repeat(20)},{t:'guest',id:'a'.repeat(20)},{t:'drop'},{t:'screen',key:'x'},{t:'pad',key:'x'},{t:'say',d:{x:'hello'}},{t:'chat',text:'hello'}])await b.room.webSocketMessage(b.ws,JSON.stringify(m));
   await b.room.webSocketMessage(b.ws,JSON.stringify({t:'look',name:'my number',run:'alpine',look:{jacket:'#445566'}}));
   const seen=JSON.stringify([...a.ws.got,...mate.ws.got]);for(const x of ['Real','555','Ana','Ben','hello','my number','BBBBBB','AAAAAA','own1','tall','build','uid','party','secret'])assert.ok(!seen.includes(x),x);
   assert.deepEqual(a.ws.of('trick'),[{t:'trick',n:2,pts:450}]);assert.match(a.name,/^[A-Z][a-z]+ [A-Z][a-z]+$/);assert.equal(a.ws.of('in')[0].name,a.name);
   assert.equal(a.ws.of('rider').find(m=>m.n===2).name,b.name);assert.equal(a.ws.of('rider').find(m=>m.n===2).mate,undefined);assert.equal(a.ws.of('rider').find(m=>m.n===3).mate,true,'you can tell your own group');
-  assert.equal(a.ws.of('drop').length+a.ws.of('ghost').length,0);assert.ok(await count(()=>madeUp([]))>200);
+  assert.equal(a.ws.of('drop').length+a.ws.of('ghost').length+a.ws.of('guest').length,0);assert.ok(await count(()=>madeUp([]))>200);
 });
 test('moves reach everyone, and hiding someone cuts both off at once and for good',async()=>{
   const w=world(),a=await w.ride('Ana',w.user('Ana'),'AAAAAA'),b=await w.ride('Ben',w.user('Ben'),'BBBBBB'),c=await w.ride('Cat',w.user('Cat'),'BBBBBB'),move=new Float32Array([1,2]).buffer;

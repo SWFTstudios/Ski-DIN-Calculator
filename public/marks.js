@@ -1,7 +1,7 @@
 /* Markers on what is ahead of you: a label over the next jumps and rails, and a red warning on a tree or lift tower you are about to ride into.
    The first half is plain sums, tested in test/marks.test.mjs. The rest draws. */
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const kindOf=f=>f.kind==='rail'?f.bonk?'Stump':f.log?f.jam?'Leaning trunk':'Log':f.ledge?'Ledge':f.jam?'Pole jam':f.tube?'Tube':f.box?'Box':'Rail':{jump:'Jump',roller:'Rollers',banks:'Banks',pipe:'Halfpipe',mound:'Bump',knuckle:'Knuckle',spine:'Long bump'}[f.kind]||f.name||'Feature';
+const kindOf=f=>f.kind==='rail'?f.bonk?'Stump':f.log?f.jam?'Leaning trunk':'Log':f.ledge?'Ledge':f.jam?'Pole jam':f.tube?'Tube':f.box?'Box':'Rail':{jump:'Jump',roller:'Rollers',banks:'Banks',pipe:'Halfpipe',mound:'Bump',knuckle:'Knuckle',spine:'Long bump',wall:'Wall ride',tower:'Tower'}[f.kind]||f.name||'Feature';
 /* The features you will reach in the next four and a half seconds, nearest first: {key,name,short,icon,s,x,far}. Only what is in front of you
    and near your line, the nearest row before the next, so a full park never fills the picture. */
 export function featuresAhead({course,p},most=3){
@@ -12,7 +12,7 @@ export function featuresAhead({course,p},most=3){
     return [...course.hits.map(h=>spot(h,h.lip,{key:'hit'+h.s+','+h.x,name:h.giant?h.name:'Side hit',short:h.giant?h.size+' jump':'Side hit',icon:'jump'})),...(course.rails||[]).map(f=>spot(f,f.on,{key:'jib'+f.s+','+f.x,big:f.giant,name:f.name,short:kindOf(f),icon:'rail'}))]
       .filter(o=>o.far>7&&o.far<far&&o.off<6+o.far*.3&&o.same>.5).sort((a,b)=>a.far-b.far).slice(0,Math.min(2,most));
   }
-  const list=course.features.filter(f=>!f.gap&&f.s-p.s>7&&f.s-p.s<far&&(f.kind==='pipe'||f.kind==='roller'||Math.abs(f.x-p.x)<17)).sort((a,b)=>a.s-b.s), edge=(list[0]?.s||0)+14, first=f=>f.s<edge;
+  const list=course.features.filter(f=>!f.gap&&f.kind!=='stand'&&f.kind!=='tower'&&f.s-p.s>7&&f.s-p.s<far&&(f.kind==='pipe'||f.kind==='roller'||Math.abs(f.x-p.x)<17)).sort((a,b)=>a.s-b.s), edge=(list[0]?.s||0)+14, first=f=>f.s<edge;
   return list.sort((a,b)=>first(b)-first(a)||(first(a)?Math.abs(a.x-p.x)-Math.abs(b.x-p.x):a.s-b.s)).slice(0,most).map(f=>{const gap=f.kind==='jump'&&/ kicker$/.test(f.name), kind=gap?'Gap':kindOf(f), size=f.kind==='jump'&&f.size&&!gap?f.size+' ':'';
     return {key:f.kind+f.s+','+f.x,name:f.name?f.name.replace(/ kicker$/,'')+(size?' · '+f.size:''):size+kind,short:size?size+'jump':kind,icon:f.kind==='rail'?'rail':'jump',s:f.s+(f.lip||0),x:f.x,up:f.kind==='jump'?1.6:2.4,far:f.s-p.s};});
 }

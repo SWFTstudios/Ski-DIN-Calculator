@@ -113,8 +113,15 @@ const CALLOUTS=(()=>{
     return out;
   }
   /* ---------- the sound ---------- */
-  // A pack is a small list of where each piece is, and then the pieces, each an MP3 of its own.
-  function unpack(buf){const n=new DataView(buf).getUint32(0), at=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n)));return {has:k=>k in at,bytes:k=>buf.slice(4+n+at[k][0],4+n+at[k][0]+at[k][1])};}
+  // A pack is a small list of where each piece is, and then the pieces, each an MP3 of its own. A film says about ten things out of
+  // hundreds, so only the list and those pieces are fetched, unless a server sends the whole file anyway.
+  const LIST=16384;
+  async function openPack(url){
+    const part=async(from,to)=>{const r=await fetch(url,{headers:{range:`bytes=${from}-${to-1}`}});if(!r.ok)throw new Error('voice '+r.status);const b=await r.arrayBuffer();return r.status===206?{b,from}:{b,from:0,all:true};};
+    let head=await part(0,LIST);const n=new DataView(head.b).getUint32(0);if(!head.all&&4+n>LIST)head=await part(0,4+n);
+    const at=JSON.parse(new TextDecoder().decode(new Uint8Array(head.b,4,n)));
+    return {has:k=>k in at,async bytes(k){const a=4+n+at[k][0], z=a+at[k][1], p=head.all||z<=head.b.byteLength?head:await part(a,z);return p.b.slice(a-p.from,z-p.from);}};
+  }
   // The small microphone on a helmet: no lows, a bit hard, and always about as loud.
   function mic(ctx,out){
     const f=(type,frequency,gain=0,Q=.7)=>Object.assign(ctx.createBiquadFilter(),{type}), low=f('highpass'), bite=f('peaking'), top=f('lowpass'), hold=ctx.createDynamicsCompressor(), g=ctx.createGain();
@@ -124,17 +131,17 @@ const CALLOUTS=(()=>{
   const JOIN=.035, COMMA=.11;
   function makeVoice(){
     const Ctx=globalThis.AudioContext||globalThis.webkitAudioContext, packs=new Map(), sounds=new Map();let ctx=null, bus=null, on=[], was=null, hill=null;
-    const pack=id=>{if(!packs.has(id)){const p=fetch(`/media/voice-${id}-1.bin`).then(r=>{if(!r.ok)throw new Error('voice '+r.status);return r.arrayBuffer();}).then(unpack);packs.set(id,p);p.catch(()=>packs.delete(id));}return packs.get(id);};
+    const pack=id=>{if(!packs.has(id)){const p=openPack(`/media/voice-${id}-1.bin`);packs.set(id,p);p.catch(()=>packs.delete(id));}return packs.get(id);};
     // Cut the silence an MP3 starts and ends with, so pieces sit against each other the way they were spoken.
     async function sound(id,k){
       const key=id+'/'+k;if(sounds.has(key))return sounds.get(key);
-      const b=await new (globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext)(1,1,24000).decodeAudioData((await pack(id)).bytes(k)), d=b.getChannelData(0);let a=0,z=d.length-1;while(a<z&&Math.abs(d[a])<.012)a++;while(z>a&&Math.abs(d[z])<.008)z--;
+      const b=await new (globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext)(1,1,24000).decodeAudioData(await (await pack(id)).bytes(k)), d=b.getChannelData(0);let a=0,z=d.length-1;while(a<z&&Math.abs(d[a])<.012)a++;while(z>a&&Math.abs(d[z])<.008)z--;
       const s={b,from:a/b.sampleRate,len:Math.max(.05,(z-a)/b.sampleRate)};sounds.set(key,s);return s;
     }
     // Everything a list of lines needs, decoded. Gives back how long each takes.
     async function ready(id,lines,ways=['']){
       const made=new Map();
-      for(const how of new Set(ways)){const from=how?id+'-'+how:id, p=await pack(from);for(const say of new Set(lines)){let at=0;const seq=[];for(const [i,part] of say.split(', ').entries()){if(i)at+=COMMA-JOIN;for(const k of pieces(part,p.has)){const s=await sound(from,k);seq.push([at,s]);at+=s.len+JOIN;}}made.set(how+'/'+say,{seq,len:Math.max(.05,at-JOIN)});}}
+      for(const how of new Set(ways)){const from=how?id+'-'+how:id, p=await pack(from);await Promise.all([...new Set([...new Set(lines)].flatMap(say=>say.split(', ').flatMap(x=>pieces(x,p.has))))].map(k=>sound(from,k)));for(const say of new Set(lines)){let at=0;const seq=[];for(const [i,part] of say.split(', ').entries()){if(i)at+=COMMA-JOIN;for(const k of pieces(part,p.has)){const s=await sound(from,k);seq.push([at,s]);at+=s.len+JOIN;}}made.set(how+'/'+say,{seq,len:Math.max(.05,at-JOIN)});}}
       return {length:(s,how='')=>made.get(how+'/'+s)?.len??guess(s),get:(s,how='')=>made.get(how+'/'+s)};
     }
     function say(c,to,line,at,skip=0){
@@ -185,6 +192,6 @@ const CALLOUTS=(()=>{
     add('stump bonk','transfer','zero spin','one ski');
     return [...out].map(s=>s.replace(/,/g,''));
   }
-  return {VOICES,WAYS,TONES,tone,words,read,plan,every,draw,pieces,script,makeVoice,unpack,guess};
+  return {VOICES,WAYS,TONES,tone,words,read,plan,every,draw,pieces,script,makeVoice,openPack,guess};
 })();
 if(typeof module!=='undefined')module.exports=CALLOUTS;

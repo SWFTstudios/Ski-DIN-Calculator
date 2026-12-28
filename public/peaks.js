@@ -24,13 +24,15 @@ const crossing=W=>(t,s)=>{
 };
 
 /* ---------- the ground ---------- */
-const steepness=({lips,grade:[shelf,more,long,less]})=>s=>{
-  const last=lips.at(-1);let g=shelf;for(const l of lips){const m=long+(l===last?70:0);g+=more*ease((s-l)/30)*(1-ease((s-l-m+45)/75))-less*ease((s-l-m)/40)*(1-ease((s-l-m-70)/60));}
+// `faces` gives each lip its own face, [how much steeper, how long]: worlds people build have them (realm.js).
+const steepness=({lips,faces,grade:[shelf,steeper,far,less]})=>s=>{
+  const last=lips.at(-1);let g=shelf;for(const [k,l] of lips.entries()){const [more,long]=faces?.[k]||[steeper,far], m=long+(l===last?70:0);g+=more*ease((s-l)/30)*(1-ease((s-l-m+45)/75))-less*ease((s-l-m)/40)*(1-ease((s-l-m-70)/60));}
   return Math.tan(g*(1-ease((s-last-320)/160)*.86)*Math.PI/180);
 };
-export function buildPeak(id='leviathan'){
-  if(id==='leviathan')return leviathan();if(id==='toys')return toystore();if(id==='mall')return mall();
-  const W=WORLDS[id], {long:LONG,lips,tracks:TRACKS,finale:FINALE}=W, last=lips.at(-1), slope=steepness(W), across=crossing(W);
+export const buildPeak=(id='leviathan')=>id==='leviathan'?leviathan():id==='toys'?toystore():id==='mall'?mall():raise(WORLDS[id]);
+// The ground from a plan, with a height every STEP metres. The builder asks for coarser ground, which is much quicker.
+export function raise(W,STEP=8){
+  const {long:LONG,lips,tracks:TRACKS,finale:FINALE}=W, last=lips.at(-1), slope=steepness(W), across=W.across||crossing(W);
   const rows=LONG/STEP+1, cols=2*SIDE/STEP+1, down=new Float64Array(LONG+1201);
   for(let s=1;s<down.length;s++)down[s]=down[s-1]-slope(s-.5);
   const hill=s=>{s=clamp(s,0,LONG+1199);const i=s|0;return mix(down[i],down[i+1],s-i);};
@@ -95,13 +97,14 @@ function plan(W,across){
       if(tracks.some(t=>[-60,-30,0,30,60].some(d=>Math.abs(across(t,S+d)-x)<room))||S>lips.at(-1)-300&&Math.abs(x)<150||W.lifts.some(([,,a,b,c,d])=>Math.abs(b+(d-b)*clamp((S-a)/(c-a),0,1)-x)<r+22)||pads.some(p=>p.mid&&Math.abs(p.mid(p.across?x:S)-(p.across?S:x))<r+p.w/2+4)||got.some(o=>Math.hypot(o[0]-S,o[1]-x)<r+o[2]+24))continue;
       got.push([S,x,r]);sights.push({tower:true,s:S,x,r,seed:i*3+j,...put(r,i,j)});
     }};
-  W.plan({W,lips,tracks,across,place,kick,rail,pad,pane,scatter,sights,blocks,pads});
+  W.plan({W,lips,tracks,across,place,kick,rail,pad,pane,scatter,sights,blocks,pads,panes,kicks,steel,KICKERS});
   return {kicks,steel,sights,blocks,pads,panes};
 }
 
 /* ---------- its trail map ---------- */
-export function peakMap(id='leviathan'){
-  const L=buildPeak(id), STEP=L.step, SIDE=-L.x0, spot=(s,x)=>[Math.round(x+SIDE),Math.round(s)], path=p=>p.map(([s,x])=>spot(s,x).join()).join(' ');
+export const peakMap=(id='leviathan')=>mapOf(buildPeak(id));
+export function mapOf(L){
+  const STEP=L.step, SIDE=-L.x0, spot=(s,x)=>[Math.round(x+SIDE),Math.round(s)], path=p=>p.map(([s,x])=>spot(s,x).join()).join(' ');
   // Height lines every 50 m, from squares of 40 m: where a line crosses the edges of each square.
   const D=Math.round(40/STEP), seen=new Map();
   for(let r=0;r+D<L.rows;r+=D)for(let q=0;q+D<L.cols;q+=D){

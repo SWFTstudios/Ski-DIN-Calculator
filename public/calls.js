@@ -1,8 +1,11 @@
 /* Your phone: who texts and calls, when, and what they want. Also the side challenges and what they pay. No DOM and no graphics in here.
    Everything is one plain object kept with the player, and it goes on in Free Ride as well as in the story. callsui.js shows it. */
-export const PEOPLE={pip:'Pip',moss:'Moss',juno:'Juno',tuck:'Tuck',sal:'Sal'}, SHOP='Second Chair';
-export const PHONES={flip:{name:'Flip phone',price:20,note:'Snaps shut. Tiny, blocky video.'},slide:{name:'Slide phone',price:40,note:'Slim metal. Soft, warm video.'},smart:{name:'Smartphone',price:60,note:'Big screen. Sharp, steady video.'}};
-export const GIFT=60, NEW_TRICK=5, OWN_BEST=5;
+export const PEOPLE={pip:'Pip',moss:'Moss',juno:'Juno',tuck:'Tuck',sal:'Sal',dot:'Dot',rook:'Rook',hollis:'Hollis',home:'Home',starter:'Starter',you:'You'}, SHOP='Second Chair';
+// The crew have a group chat. You are added to it once each of them has your number.
+export const CREW=['pip','moss','juno','tuck'], CHAT='First Chair';
+export const PHONES={flip:{name:'Flip phone',price:20,note:'Snaps shut. Tiny, blocky video.'},slide:{name:'Slide phone',price:55,note:'Slim metal. Soft, warm video.'},smart:{name:'Smartphone',price:120,note:'Big screen. Sharp, steady video.'}};
+export const GIFT=90, CREDIT=30, // the hat, and how much Sal lets you owe on a phone
+  NEW_TRICK=5, OWN_BEST=5;
 
 /* Side challenges. `live` reads the try going on now, `got` the one just finished. Each mark belongs to a local and pays once.
    After the last one, beating yourself by a twentieth pays a little. */
@@ -16,51 +19,115 @@ export const DARES={
 export const says=(k,v)=>v.toFixed(1)+DARES[k].unit;
 export const nextMark=(c,k)=>DARES[k].marks[c.dares[k].tier]||null;
 
-/* What happens, in order of how much it matters. `when(c)` says it is time. kind: a text waits on your phone, a call rings, a scene plays at the bottom
-   of the hill. `replies` are [what you say, what they say back]. `act` runs once, when you get it. */
-const n=c=>c.n;
+/* What happens, in order of how much it matters. `when(c,t)` says it is time. kind: a text waits on your phone, a call rings, a scene plays at the bottom
+   of the hill, or anywhere you stand still with `any`. `act` runs once, when you get it.
+   A text has `from`, or `in:'crew'` for the group chat, where every line is [who, text]. `replies` are [what you say, what comes back].
+   Time of day comes from the game's clock, t={day, hour, now}, with `now` in game minutes. It is null wherever time stands still, and then only beats with
+   `clock` wait for it. `hours:[from, to]` are the hours it can come, and `WAIT` is how many game hours a text leaves after the last one, unless it is `soon`.
+   A beat with `meet` asks you to come and ride: the first reply says yes. `run` is where, `steps` are [what, how many, does this landing count], and `done`
+   is what they write afterwards. These come again and again, the one you had longest ago first. */
+const n=c=>c.n, has=(c,id)=>c.got.some(g=>g.id===id);
+// Your number is out: you have a phone that works, and the crew paid for it. Somebody who got texts before that was how it went keeps getting them.
+export const reach=c=>has(c,'crack')?!c.cracked:c.got.some(g=>beat(g.id).kind==='text');
+const air=x=>x.f?.kind==='air', slide=x=>x.f?.kind==='rail', down=x=>x.down, butter=x=>/butter|press/i.test(x.f?.name||'');
+export const LATE=4, ON_TIME=20, TOO_LATE=10; // game hours to get a meet-up done, and what it pays
 export const BEATS=[
-  {id:'crack',kind:'scene',when:c=>n(c).slams>0&&n(c).lands>=5&&n(c).runs>=2,act:c=>{c.cracked=true;},pays:GIFT,go:'phones',next:'Pick a phone',lines:[
-    ['pip','Yo. I heard your phone from the lift. It cracked on that last crash, bro.'],['juno','That thing is done. You can’t even read our texts on it.'],['pip',`So we passed the hat round. Here’s ${GIFT} bucks, we got you. Go get yourself a new one.`]]},
-  {id:'crew',kind:'scene',when:c=>n(c).over>0,lines:[['tuck','I watched that film lap back three times.'],['moss','Me too. Nobody rides that hill like that.'],['pip','You’re crew now. Lift line, first chair, every morning. Don’t be late.']]},
-  {id:'sponsor',kind:'call',when:c=>c.job==='paid',act:c=>{c.sponsor=SHOP;},lines:[['sal','It’s Sal. I showed your lap to everybody who came in today.'],['sal',`I want you riding for ${SHOP}. Your name goes on the wall, right by the till.`],['sal',`And every time you land something you’ve never landed before, that’s ${NEW_TRICK} bucks from me.`],['sal','Keep doing what you’re doing.']]},
-  {id:'hi',kind:'text',from:'pip',when:c=>n(c).runs>=1,lines:['Yo it’s Pip, from the hill','Good lap. Saved your number'],replies:[['Same time tomorrow?','First chair. Bring snacks'],['Who’s this?','The one in the lift line who never shuts up'],['Thanks!','Don’t thank me, ride again']]},
+  {id:'crack',kind:'scene',when:c=>n(c).lands>=3&&n(c).runs>=2,act:c=>{c.cracked=true;},pays:GIFT,go:'phones',next:'Pick a phone',lines:[
+    ['pip','Yo, is this yours? It flew out of your pocket up there. I skied over it. My bad, bro.','crack'],['juno','That thing is done. You can’t even see who’s calling.'],['pip',`So we passed the hat round. Here’s ${GIFT} bucks, we got you. Go get yourself a new one.`,'hat']]},
+  {id:'number',kind:'scene',any:true,when:c=>has(c,'crack')&&!c.cracked&&!c.got.some(g=>beat(g.id).kind==='text'),next:'Nice',lines:[
+    ['pip','Oh, that’s a nice one. Give it here a second.','two'],['pip','There. That’s me in there. First name in your phone.'],['pip','I’ll pass your number round. Moss texts like a grandparent. Don’t laugh.']]},
+  {id:'crew',kind:'scene',when:c=>n(c).over>0,lines:[['tuck','I watched that film lap back three times.','camera'],['moss','Me too. Nobody rides that hill like that.'],['pip','You’re crew now. Lift line, first chair, every morning. Don’t be late.','lift']]},
+  {id:'sponsor',kind:'call',when:c=>c.job==='paid',act:c=>{c.sponsor=SHOP;},lines:[['sal','It’s Sal. I showed your lap to everybody who came in today.','sal'],['sal',`I want you riding for ${SHOP}. Your name goes on the wall, right by the till.`],['sal',`And every time you land something you’ve never landed before, that’s ${NEW_TRICK} bucks from me.`],['sal','Keep doing what you’re doing.']]},
+  {id:'hi',kind:'text',from:'pip',soon:true,when:c=>has(c,'number')||!has(c,'crack'),lines:['Testing testing','It’s Pip. Does it work??'],replies:[['It works. Thank you, for real','Don’t thank me, everybody chipped in. Ride with us'],['Who’s this?','The one in the lift line who never shuts up'],['Same time tomorrow?','First chair. Bring snacks']]},
+  {id:'new',kind:'text',from:'moss',when:c=>n(c).lands>=7&&!!c.model&&!c.cracked,lines:['New phone who dis','Jk it’s Moss. Pip gave me your number. Send clips'],replies:[['On my way up now','Film it or it didn’t happen'],['How do I save a contact','I have never known']]},
   {id:'seen',kind:'text',from:'sal',when:c=>n(c).lands>=12,lines:[`Hey, Sal here. I run ${SHOP}, the shop by the lift`,'I’ve been seeing you around at the hill. You’ve been crushing it','Just keep doing what you’re doing'],replies:[['Appreciate it, Sal','Any time. I’m watching from the window'],['You need a rider?','Ha. Maybe. Keep landing stuff and we’ll talk']]},
-  {id:'dares',kind:'text',from:'juno',when:c=>n(c).lands>=18,lines:['Bet you can’t hold a nose press longer than me','Everybody puts in a few bucks. Longest one takes it'],replies:[['You’re on','Look under Side challenges'],['What else is there?','Tail press, longest slide, biggest air. All of us have a mark up']]},
-  {id:'job',kind:'text',from:'sal',when:c=>n(c).lands>=30&&c.got.some(g=>g.id==='seen'),act:c=>{c.job={grabs:[]};},lines:['Got a small job for you','Land 3 different grabs, any hill you like. There’s 50 bucks in it'],replies:[['On it','That’s what I like to hear']]},
+  {id:'dares',kind:'text',from:'juno',when:c=>n(c).lands>=15,lines:['Juno. Pip is handing out your number like candy','Bet you can’t hold a nose press longer than me','Everybody puts in a few bucks. Longest one takes it'],replies:[['You’re on','Look under Side challenges'],['What else is there?','Tail press, longest slide, biggest air. All of us have a mark up']]},
+  {id:'tuck',kind:'text',from:'tuck',when:c=>n(c).lands>=20,lines:['It’s Tuck. The one with the camera','I’ve got you on film from today. You don’t look terrible'],replies:[['Send it','When it’s edited. I have standards'],['Not terrible??','That’s the nicest thing I say']]},
+  {id:'added',kind:'text',in:'crew',when:c=>met(c).length===CREW.length,note:'Pip added you',lines:[['pip','EVERYBODY SAY HI'],['moss','hi'],['juno','We all know each other, Pip'],['tuck','Welcome. Mute it now, trust me']],replies:[['Hi everybody',[['pip','THEY TALK'],['juno','Pip.']]],['Who named this chat?',[['moss','Pip'],['juno','Pip'],['pip','It’s a good name']]]]},
+  {id:'job',kind:'text',from:'sal',when:c=>n(c).lands>=30&&has(c,'seen'),act:c=>{c.job={grabs:[]};},lines:['Got a small job for you','Land 3 different grabs, any hill you like. There’s 50 bucks in it'],replies:[['On it','That’s what I like to hear']]},
   {id:'paid',kind:'text',from:'sal',when:c=>c.job?.grabs?.length>=3,act:c=>{c.job='paid';},pays:50,lines:['Saw all three. Clean','50 bucks, as promised. I’ll call you'],replies:[['Easy money','Don’t get cocky. Okay, get a little cocky']]},
-  {id:'new',kind:'text',from:'moss',when:c=>!!c.model&&!c.cracked&&c.got.some(g=>g.id==='crack'),lines:['New phone who dis','Jk it’s Moss. Send clips'],replies:[['On my way up now','Film it or it didn’t happen']]},
-  {id:'king',kind:'text',from:'tuck',when:c=>Object.keys(DARES).some(k=>c.dares[k].tier>=3),lines:['You took every mark on the board??','Okay. Now beat yourself'],replies:[['Watch me','I am. That’s the problem']]}
+  {id:'wall',kind:'text',in:'crew',when:c=>!!c.sponsor&&has(c,'added'),lines:[['moss','Anybody been past the shop today'],['tuck','There’s a new name on the wall'],['pip','THERE’S A NEW NAME ON THE WALL']],replies:[['It’s spelled right and everything',[['juno','Don’t get weird about it'],['pip','I’m getting weird about it']]],['We all got there together',[['moss','Okay that’s nice'],['tuck','Screenshotted']]]]},
+  {id:'king',kind:'text',from:'tuck',when:c=>Object.keys(DARES).some(k=>c.dares[k].tier>=3),lines:['You took every mark on the board??','Okay. Now beat yourself'],replies:[['Watch me','I am. That’s the problem']]},
+  {id:'jib',kind:'text',from:'moss',hours:[8,17],when:again,meet:{run:'jibline',place:'the Jib Line',steps:[['Slide 3 things',3,slide],['Land a butter',1,butter],['Ride to the bottom',1,down]]},lines:['Yo, meet up. Jib Line','Gotta slide 3 things, butter one, and get to the bottom before my fries are cold'],replies:[['On my way','I’m the one with the fries'],['Not now','More fries for me']],done:['That was a session','The fries were cold. Worth it']},
+  {id:'walls',kind:'text',from:'juno',hours:[8,20],when:again,meet:{run:'superpipe',place:'the superpipe',steps:[['Get out of the pipe 3 times',3,x=>!!x.f?.pipe],['Land a grab',1,x=>!!x.f?.grab],['Ride to the bottom',1,down]]},lines:['Pipe. Now','Out of the top 3 times, one grab, then the bottom. I’m counting'],replies:[['Coming','Good. Walls are perfect'],['Later','They won’t be perfect later']],done:['I counted. You’re fine','More than fine. Don’t tell Pip I said that']},
+  {id:'camera',kind:'text',from:'tuck',hours:[9,17],when:again,meet:{run:'laps',place:'the top of Steez Mountain',steps:[['Land 3 tricks off jumps',3,air],['Slide a rail',1,slide],['Ride to the bottom',1,down]]},lines:['Light’s good. Meet me at the top of Steez','I need 3 jumps, 1 rail, and you getting to the bottom. That’s the whole shot'],replies:[['On my way','Wear something bright'],['Can’t right now','The sun can’t wait. I’ll ask again']],done:['Got it. All of it','Nobody talk to me, I’m editing']},
+  {id:'first',kind:'text',in:'crew',clock:true,hours:[6,10],when:again,meet:{run:'laps',place:'the top of Steez Mountain',steps:[['Land 3 tricks',3,x=>!!x.f?.name],['Ride to the bottom twice',2,down]]},lines:[['pip','FIRST CHAIR WHO’S UP'],['moss','I’m up. I’m not happy, but I’m up'],['pip','2 laps before it gets busy. 3 tricks. Loser buys breakfast']],replies:[['I’m up',[['pip','LETS GO'],['juno','Why is Pip like this in the morning']]],['Five more minutes',[['tuck','Same'],['pip','Cowards']]]],done:[['pip','BEST MORNING'],['juno','You say that every morning'],['moss','It’s true every morning though']]},
+  {id:'night',kind:'text',in:'crew',clock:true,hours:[18,23],when:again,meet:{run:'laps',place:'the top of Steez Mountain',steps:[['Land 2 spins, 180 or more',2,x=>air(x)&&x.f.spun>=180],['Slide 2 rails',2,slide],['Ride to the bottom',1,down]]},lines:[['juno','Lifts are still running. Night laps?'],['tuck','I’m bringing the big light'],['pip','2 spins, 2 rails, bottom. Then hot chocolate']],replies:[['Be right there',[['moss','Saving you a chair'],['pip','NIGHT CREW']]],['I’m going to bed',[['pip','It’s not even late'],['juno','Let them sleep, Pip']]]],done:[['tuck','That last lap under the light. Wow'],['pip','Hot chocolate is on me'],['juno','Pip has never once paid for hot chocolate']]}
 ];
 export const beat=id=>BEATS.find(b=>b.id===id);
+// Whose number you have, out of the crew.
+export const met=c=>CREW.filter(k=>c.got.some(g=>beat(g.id).kind==='text'&&beat(g.id).from===k));
+// Which chat a message is in, what it says and what comes back, always as [who, text].
+export const senderOf=b=>b.from||b.lines[0][0], roomOf=b=>b.in||senderOf(b);
+const said=(b,x)=>Array.isArray(x)?x.map(l=>Array.isArray(l)?l:[senderOf(b),l]):[[senderOf(b),x]];
+export const linesOf=b=>said(b,b.lines), answerTo=(b,i)=>said(b,b.replies[i][1]), doneOf=b=>said(b,b.done);
+// Meet-ups come once the whole crew has your number, one at a time, and leave you a while in between.
+function again(c,t){
+  const last=c.rest;if(!has(c,'added')||c.plan)return false;if(!last)return true;
+  return t&&last.m?t.now-last.m>=REST*60:Date.now()-last.at>=REST*120000;
+}
+const REST=3, rested=(c,t)=>{c.rest={at:Date.now(),m:t?.now||0};}; // game hours, from the last one asked or done
 
 const count=x=>Number.isFinite(+x)&&+x>0?+x:0, list=x=>Array.isArray(x)?x.filter(v=>typeof v==='string'):[];
 // Whatever was saved, made safe to use.
 export function calls(o){
   o=o&&typeof o==='object'&&!Array.isArray(o)?o:{};const d=o.dares&&typeof o.dares==='object'?o.dares:{};
-  return {got:(Array.isArray(o.got)?o.got:[]).filter(g=>g&&beat(g.id)).map(g=>({id:g.id,at:count(g.at),read:!!g.read,...Number.isInteger(g.reply)&&beat(g.id).replies?.[g.reply]?{reply:g.reply}:{}})),
+  const plan=o.plan&&typeof o.plan==='object'&&beat(o.plan.id)?.meet;
+  return {got:(Array.isArray(o.got)?o.got:[]).filter(g=>g&&beat(g.id)).map(g=>({id:g.id,at:count(g.at),read:!!g.read,...Number.isInteger(g.reply)&&beat(g.id).replies?.[g.reply]?{reply:g.reply}:{},...count(g.m)?{m:count(g.m),day:count(g.day),hour:count(g.hour)}:{},...beat(g.id).meet&&count(g.paid)?{paid:count(g.paid),told:!!g.told}:{}})),
+    rest:o.rest&&typeof o.rest==='object'?{at:count(o.rest.at),m:count(o.rest.m)}:null,
+    plan:plan?{id:o.plan.id,m:count(o.plan.m),did:plan.steps.map((s,i)=>Math.min(s[1],Math.floor(count(o.plan.did?.[i]))))}:null,
     n:Object.fromEntries(['runs','lands','slams','over'].map(k=>[k,count(o.n?.[k])])),
     dares:Object.fromEntries(Object.keys(DARES).map(k=>[k,{best:count(d[k]?.best),tier:Math.min(3,Math.floor(count(d[k]?.tier)))}])),
-    names:list(o.names).slice(0,300),cracked:!!o.cracked,model:PHONES[o.model]?o.model:'',sponsor:o.sponsor===SHOP?SHOP:'',job:o.job==='paid'?'paid':o.job?{grabs:list(o.job.grabs).slice(0,3)}:null,pin:DARES[o.pin]?o.pin:''};
+    names:list(o.names).slice(0,300),cracked:!!o.cracked,owes:Math.min(CREDIT,count(o.owes)),model:PHONES[o.model]?o.model:'',sponsor:o.sponsor===SHOP?SHOP:'',job:o.job==='paid'?'paid':o.job?{grabs:list(o.job.grabs).slice(0,3)}:null,pin:DARES[o.pin]?o.pin:''};
 }
-export const unread=c=>c.got.filter(g=>!g.read).length;
-// The next thing that is due and may happen here. Scenes only play at the bottom.
-export const due=(c,bottom)=>BEATS.find(b=>(bottom||b.kind!=='scene')&&!c.got.some(g=>g.id===b.id)&&b.when(c))||null;
-export function get(c,b,pay){c.got.push({id:b.id,at:Date.now(),read:b.kind==='scene'});b.act?.(c);if(b.pays)pay(b.pays,PEOPLE[b.from||b.lines[0][0]]);}
-// Buy a phone. `spend` is the wallet's, and says no when there isn't enough.
-export function buy(c,model,spend){if(!PHONES[model]||!spend(PHONES[model].price,PHONES[model].name))return false;c.model=model;c.cracked=false;return true;}
+const isNew=g=>!g.read||!!g.paid&&!g.told;
+export const unread=(c,room='')=>c.got.filter(g=>isNew(g)&&beat(g.id).kind!=='scene'&&(!room||roomOf(beat(g.id))===room)).length;
+const WAIT=.5;
+const between=(h,[a,b])=>a<b?h>=a&&h<b:h>=a||h<b;
+// The next thing that is due and may happen here. Scenes only play at the bottom, and while you move there are only texts.
+export function due(c,bottom,t=null,moving=false){
+  const lately=c.got.at(-1)?.m, here=reach(c), can=b=>(b.kind==='text'?here:!moving&&(b.kind==='call'?here:bottom||b.any))&&(!b.clock||t)&&!(t&&b.hours&&!between(t.hour,b.hours))&&!(t&&lately&&b.kind==='text'&&!b.soon&&t.now-lately<WAIT*60)&&b.when(c,t);
+  const once=BEATS.find(b=>!b.meet&&!has(c,b.id)&&can(b));if(once)return once;
+  const age=b=>c.got.findLastIndex(g=>g.id===b.id);return BEATS.filter(b=>b.meet&&can(b)).sort((a,b)=>age(a)-age(b))[0]||null;
+}
+export function get(c,b,pay,t=null){
+  if(b.meet){const old=c.got.filter(g=>g.id===b.id);if(old.length>1)c.got.splice(c.got.indexOf(old[0]),1);rested(c,t);} // the last two of each are plenty to look back at
+  const g={id:b.id,at:Date.now(),read:b.kind==='scene',...t?{m:t.now,day:t.day,hour:t.hour}:{}};c.got.push(g);b.act?.(c);if(b.pays)pay(b.pays,PEOPLE[senderOf(b)]);return g;
+}
+// What you answer. Saying yes to a meet-up puts it on, and it is late a few game hours from now.
+export function reply(c,g,i,t=null){g.reply=i;const b=beat(g.id);if(b.meet&&i===0)c.plan={id:b.id,m:t?.now||0,did:b.meet.steps.map(()=>0)};}
+// What is left of the meet-up: {b, i, text, far, late}.
+export function planNow(c,t=null){
+  if(!c.plan)return null;const b=beat(c.plan.id), i=b.meet.steps.findIndex((s,k)=>c.plan.did[k]<s[1]), [text,of]=b.meet.steps[i]||b.meet.steps[0];
+  return {b,i,text,far:of>1?`${c.plan.did[i]} of ${of}`:'',late:!!t&&!!c.plan.m&&t.now-c.plan.m>LATE*60};
+}
+// How much Sal has to put in for you to get this phone with what you have. Null when that is more than Sal will.
+export function short(c,model,have){const n=Math.max(0,PHONES[model].price-have);return n>(c.owes?0:CREDIT)?null:n;}
+// Buy a phone. `spend` is the wallet's, and says no when there isn't enough. Sal can put in the last bit, and takes it back from your first job.
+export function buy(c,model,spend,have=Infinity){
+  const n=PHONES[model]?short(c,model,have):null;if(n===null||!spend(PHONES[model].price-n,PHONES[model].name))return false;
+  if(n)c.owes=n;c.model=model;c.cracked=false;return true;
+}
+// Act one of the story ends with the same cracked phone and the same hat, so it happens once, there or in Free Ride. False when you had it already.
+export function hat(c,pay){if(c.got.some(g=>g.id==='crack'))return false;get(c,beat('crack'),pay);return true;}
 
-/* Watches one rider, once a picture. Gives what just happened: [{dare, value, beat, pay}, {trick, pay}]. */
-export function makeWatch(c){
+/* Watches one rider, once a picture. Gives what just happened: [{dare, value, beat, pay}, {trick, pay}, {step}, {met, pay}]. */
+export function makeWatch(c,clock=()=>null){
   let feat=null, hold=null, stats=null, was=false, down=false;
-  return p=>{
+  return (p,run='')=>{
     if(p.stats!==stats){stats=p.stats;feat=p.feat;hold=p.hold;was=p.done;}
     const f=p.feat&&p.feat!==feat?p.feat:null, h=p.hold&&p.hold!==hold?p.hold:null, news=[];feat=p.feat;hold=p.hold;
-    if(p.done&&!was)c.n.runs++;was=p.done;
+    const bottom=p.done&&!was;if(bottom)c.n.runs++;was=p.done;
     if(p.tumble>0&&!down&&p.hurt>.25)c.n.slams++;down=p.tumble>0;
     if(f?.name){
       c.n.lands++;if(c.job?.grabs&&f.grab&&!c.job.grabs.includes(f.grab)&&c.job.grabs.length<3)c.job.grabs.push(f.grab);
       if(!c.names.includes(f.name)&&c.names.length<300){c.names.push(f.name);if(c.sponsor)news.push({trick:f.name,pay:NEW_TRICK,why:SHOP});}
+    }
+    if(c.plan&&(f?.name||bottom)&&beat(c.plan.id).meet.run===run){
+      const b=beat(c.plan.id), steps=b.meet.steps, last=steps.length-1, x={f:f?.name?f:null,down:bottom};
+      // The way down is the end of it, so it only counts once the rest is done.
+      steps.forEach(([,of,hit],i)=>{if(c.plan.did[i]<of&&(i<last||steps[last][1]>1||c.plan.did.every((d,k)=>k===last||d>=steps[k][1]))&&hit(x)){c.plan.did[i]++;news.push({step:i});}});
+      if(c.plan.did.every((d,i)=>d>=steps[i][1])){const t=clock(), pay=planNow(c,t).late?TOO_LATE:ON_TIME, g=c.got.findLast(g=>g.id===b.id);if(g)Object.assign(g,{paid:pay,told:false});c.plan=null;rested(c,t);news.push({met:b.id,pay,why:PEOPLE[senderOf(b)]});}
     }
     if(f||h)for(const [k,d] of Object.entries(DARES)){
       const v=d.got({feat:f,hold:h}), my=c.dares[k], old=my.best;if(!(v>old))continue;my.best=v;

@@ -229,7 +229,7 @@ function makeParty(o){
     const el=$('partyPanel');if(!state||state==='ride')return;
     const full=document.fullscreenElement, room=seats.length<MOST, host=location.host, link=`${location.origin}/pad.html#${code}`, s=state==='over'?standings():null;
     const title=state==='lobby'?'Split screen':state==='paused'?'Paused':s.win?`${s.win} wins`:'Results';
-    const html=`<h2>${esc(title)}</h2>${note?`<p class="note" role="alert">${esc(note)}</p>`:''}
+    const html=`<p class="modeTag">${PLAYMODE.icon('split')}Split screen · ${seats.length===1?'1 player':seats.length+' players'}</p><h2>${esc(state==='lobby'?'Who is playing?':title)}</h2>${note?`<p class="note" role="alert">${esc(note)}</p>`:''}
       ${s?`<ol>${s.all.map(r=>`<li style="--c:${r.colour}"><b>${esc(r.name)}</b><span>${r.points}</span></li>`).join('')}</ol>`:''}
       <button class="main" data-do="go">${state==='lobby'?'Drop in':state==='paused'?'Ride on':'Ride again'}</button>
       ${state==='paused'?'<button data-do="top">Everyone back to the top</button><button data-do="lobby">Change players</button>':state==='over'?'<button data-do="lobby">Change players</button>':''}

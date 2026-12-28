@@ -202,12 +202,13 @@ export function makeRest(){
     /* Somewhere to go for a while: {r metres away, e how high, front how far round from the rider's face}. Eased, and never after you have turned the camera yourself. */
     aim(o={}){if(o===look)return;look=o;way=o.front??null;},
     turn(dx,dy){a-=dx*.006;e=clamp(e+dy*.005,-.15,1.25);sweep=0;free=true;this.idle=0;},
+    hold(){sweep=0;},
     zoom(d){r=clamp(r*Math.exp(d*.0012),1.7,11);free=true;this.idle=0;},
     // `still`: someone who asked for less motion gets the finished picture at once, and nothing drifts.
-    step(cam,root,H,p,course,ground,dt,tall,still){
+    step(cam,root,H,p,course,ground,dt,tall,still,circle=true){
       this.idle+=dt;const k=still?1:1-Math.exp(-dt*1.3), want=look.r?look.r*(tall?1.6:1):tall?8:4.6;
       if(way!==null){if(!free){const to=course.turned(p.s)+(p.behind||0)+way-a;sweep=Math.atan2(Math.sin(to),Math.cos(to));}way=null;}
-      if(!free){r+=(want-r)*k;e+=((look.e??.17)-e)*k;const s=sweep*k;a+=s;sweep-=s;if(!still)a+=sway*dt;}
+      if(!free){r+=(want-r)*k;e+=((look.e??.17)-e)*k;const s=sweep*k;a+=s;sweep-=s;if(!still&&circle)a+=sway*dt;}
       const o=still?1:1-Math.exp(-dt*2.6);ox+=(this.x-ox)*o;oy+=(this.y-oy)*o;
       at.set(root.x,root.y+H*.5,root.z);
       const ex=at.x+Math.sin(a)*Math.cos(e)*r, ez=at.z+Math.cos(a)*Math.cos(e)*r;

@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {existsSync,readFileSync} from 'node:fs';
 import * as COURSE from '../public/course.js';import {shelves,onLine,inside,peaksOf,PICTURED,SHELVES,NOTES} from '../public/places.js';
-import {limitsOf,valueAt,placeOf,fits,sorted,numbers,FULL} from '../public/ranges.js';import {PAINTED,SIZES} from '../public/painted.js';import {relief} from '../public/relief.js';import {loadMap,along} from '../public/trailmap.js';
+import {limitsOf,valueAt,placeOf,fits,sorted,numbers,FULL} from '../public/ranges.js';import {PAINTED,SIZES} from '../public/painted.js';import {encode,dream} from '../public/realm.js';import {relief} from '../public/relief.js';import {loadMap,along} from '../public/trailmap.js';
 const file=p=>new URL('../public/'+p,import.meta.url), runs=Object.fromEntries(Object.keys(COURSE.RUNS).map(id=>[id,id]));
 test('every place has one card, with a picture that is there',()=>{
   const all=shelves(COURSE,runs), cards=all.flatMap(s=>s.cards), ids=cards.map(c=>c.id);
   assert.equal(new Set(ids).size,ids.length);for(const m of COURSE.MOUNTAINS)assert.ok(ids.includes(m.id),m.id);
-  for(const c of cards){assert.ok(c.name&&c.say,c.id+' has no words');assert.ok(c.pic&&existsSync(file(c.pic)),c.id+' has no picture');}
+  for(const c of cards){assert.ok(c.name&&c.say,c.id+' has no words');if(!c.page)assert.ok(c.pic&&existsSync(file(c.pic)),c.id+' has no picture');}
   for(const id of [...PICTURED,...PAINTED])assert.ok(existsSync(file(`relief/${id}-card.webp`)),id);
   for(const id in NOTES)assert.ok(ids.includes(id),`words for ${id}, which is no place`);
   assert.ok(all.every(s=>SHELVES[s.id]===s.title));
@@ -13,8 +13,8 @@ test('every place has one card, with a picture that is there',()=>{
 test('the server serves every picture',()=>{const src=readFileSync(new URL('../src/reliefs.js',import.meta.url),'utf8');for(const id of PAINTED)for(const f of [`${id}-card.webp`,`${id}.webp`,`${id}.js`])assert.ok(src.includes(`'/relief/${f}'`),f);for(const id of PICTURED)assert.ok(src.includes(`'/relief/${id}-card.webp'`),id);});
 test('made-up worlds and player worlds find their shelf',()=>{
   const fake={...COURSE,MOUNTAINS:[{id:'peak',name:'Peak',place:'Nowhere',made:true}],trailsOf:()=>[],roamOf:()=>'peakroam',mountainOf:()=>'',levelOf:()=>'',wayOf:()=>({finish:900,features:[]}),RUNS:{}};
-  const on=o=>Object.fromEntries(shelves(fake,{own2abc:'My world'},o).map(s=>[s.id,s.cards.map(c=>c.id)]));
-  assert.deepEqual(on(),{worlds:['peak'],contests:['contest'],yours:['own2abc']});assert.deepEqual(on({party:true}),{yours:['own2abc']});
+  const mine=encode(dream(3,0)), on=o=>Object.fromEntries(shelves(fake,{[mine]:'My world',own2abc:'Broken link'},o).map(s=>[s.id,s.cards.map(c=>c.id)]));
+  assert.deepEqual(on(),{worlds:['peak'],contests:['contest'],yours:['gallery','worlds',mine]});assert.deepEqual(on({party:true,can:()=>false}),{},'a whole world is free roam, so not in split screen');
 });
 test('a tap finds the nearest spot on a trail',()=>{const o=onLine([[0,0],[100,0],[100,100]],[90,50]);assert.equal(o.far,10);assert.equal(o.k,.75);assert.deepEqual(o.at,[100,50]);
   const rim=[[0,0],[10,0],[10,10],[0,10]];assert.ok(inside(rim,[5,5]));assert.ok(!inside(rim,[15,5]));assert.ok(!inside(null,[5,5]));});

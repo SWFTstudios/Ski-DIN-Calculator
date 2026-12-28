@@ -6,8 +6,8 @@ import {makeAsk} from './ask.js';
 import {makeLesson} from './lesson.js';
 import * as FIRST from './firstpark.js';
 const KEPT='steez-parks', FULL=60, MARK={
-  Jumps:'M2 21h6q7 0 10-12h7q6 12 21 12', Rails:'M2 15h44M9 15v7M39 15v7', Boxes:'M4 12h40v5H4zM10 17v5M38 17v5', Jibs:'M3 20 41 7M20 14v8', Snow:'M2 21q11 0 15-9t14 0 15 9'},
-  OF={b:'M2 14h9q6 0 9-7h7q5 15 19 15',c:'M8 21q9 0 12-11h5q3 11 13 11',e:'M2 9l13 5h15l15 6M8 12v10M38 17v5',f:'M2 7l9 4h7l9 4h7l12 5M7 10v12M40 17v5',g:'M2 13h34l9 6M8 13v9M34 13v9',h:'M2 21q8 0 9-7M18 13h28M23 13v9M41 13v9',k:'M4 19q20-20 40 0M12 13v9M36 13v9',l:'M2 10l22 6h22M8 12v10M40 16v6',m:'M3 18h16l12-7h14M9 18v4M39 11v11',n:'M3 12h42v6H3zM11 18v4M37 18v4',o:'M4 14h40v8H4z',p:'M4 21 40 7M36 9v13',q:'M6 12h36a4 4 0 0 1 0 8H6a4 4 0 0 1 0-8',r:'M18 9h12v13H18z',t:'M8 21q6 0 9-10 7-5 14 0 3 10 9 10',u:'M2 21q3-9 12-9h20q9 0 12 9',v:'M4 6q20 0 20 8t20 8',w:'M3 5q2 17 15 17h12q13 0 15-17',J:'M2 17q9 0 13-8h9q9 0 13 13h9'};
+  Jumps:'M2 21h6q7 0 10-12h7q6 12 21 12', Rails:'M2 15h44M9 15v7M39 15v7', Boxes:'M4 12h40v5H4zM10 17v5M38 17v5', Jibs:'M3 20 41 7M20 14v8', Snow:'M2 21q11 0 15-9t14 0 15 9',Street:'M4 13h40M10 13v9M24 13v9M38 13v9',City:'M4 8h40v14H4zM17 8v14M31 8v14'},
+  OF={b:'M2 14h9q6 0 9-7h7q5 15 19 15',c:'M8 21q9 0 12-11h5q3 11 13 11',e:'M2 9l13 5h15l15 6M8 12v10M38 17v5',f:'M2 7l9 4h7l9 4h7l12 5M7 10v12M40 17v5',g:'M2 13h34l9 6M8 13v9M34 13v9',h:'M2 21q8 0 9-7M18 13h28M23 13v9M41 13v9',k:'M4 19q20-20 40 0M12 13v9M36 13v9',l:'M2 10l22 6h22M8 12v10M40 16v6',m:'M3 18h16l12-7h14M9 18v4M39 11v11',n:'M3 12h42v6H3zM11 18v4M37 18v4',o:'M4 14h40v8H4z',p:'M4 21 40 7M36 9v13',q:'M6 12h36a4 4 0 0 1 0 8H6a4 4 0 0 1 0-8',r:'M18 9h12v13H18z',t:'M8 21q6 0 9-10 7-5 14 0 3 10 9 10',u:'M2 21q3-9 12-9h20q9 0 12 9',v:'M4 6q20 0 20 8t20 8',w:'M3 5q2 17 15 17h12q13 0 15-17',O:'M8 7h38M2 14h38M8 14v8M34 14v8',P:'M10 6h34M14 6v16M40 6v16M4 15h26M8 15v7',Q:'M3 15h30l12-8M9 15v7M31 15v7',R:'M3 8q20 0 21 5t21 5M3 18q20 0 21-5t21-5',S:'M2 11h18M27 14h18M6 11v11M16 11v8M31 14v8M41 14v8',T:'M5 8h9M20 8h9M35 8h9M12 14h9M28 14h9M5 20h9M20 20h9M35 20h9',U:'M4 12h40v6H4zM4 7h40M9 7v5M39 7v5M9 18v4M39 18v4',V:'M12 5h8v9l5 8H7l5-8zM28 5h8v9l5 8H23l5-8z',W:'M8 8h32M4 15h40M15 8 9 22M33 8l6 14',X:'M5 8h38l-4 14H9z',Y:'M4 22q20 0 26-19h6v19z','0':'M4 6h40v16H4zM12 6v16M20 6v16M28 6v16M36 6v16','1':'M3 6h16l24 16M5 6v16M17 6v16M5 14h12',L:'M2 8l13 4h16l15 6M9 10v12M24 12v10M40 16v6',M:'M4 16h40v6H4z',N:'M2 9h12v4h8v4h8v4h16M8 4h8l22 11v6',J:'M2 17q9 0 13-8h9q9 0 13 13h9'};
 const icon=p=>`<svg viewBox="0 0 48 26" aria-hidden="true"><path d="${OF[p.id]||MARK[p.group]}"/></svg>`;
 /* app: {world(), esc, el, ride(), here(run), speed(m/s), sheet(html), shut(), run(r), hush(), no()}: `no` says why you can't build right now, `hush` stops the ride.
    mountain(answers) opens the builder for whole mountains; without it nobody is asked which of the two they want. */
@@ -24,7 +24,7 @@ export function makeBuilder(app){
   /* ---------- building ---------- */
   function start(p){
     if(!W()||app.no())return false;
-    now=p;park=decode(p.run);picked=null;crew=false;found=[];foundFor='';past=[p.run];step=0;note='';open=true;app.hush();document.body.classList.add('building');el.hidden=false;
+    now=p;park=decode(p.run);picked=null;crew=false;found=[];foundFor='';if(HILLS[park.hill].street)group='Street';else if(group==='Street')group=GROUPS[0];past=[p.run];step=0;note='';open=true;app.hush();document.body.classList.add('building');el.hidden=false;
     W().build({pick,hold,drop},park,p.run);W().run(true);app.here(p.run);draw();
     if(p.first&&!p.done)lesson=makeLesson({steps:FIRST.STEPS,root:el,ended(){lesson=null;now.done=true;learnt=true;try{localStorage.setItem(KEPT+'-first','1');}catch{}store();},
       host:{get park(){return park;},get picked(){return picked;},root:el,pick:o=>pick(o),go:s=>W().yard.go(s),look:o=>W().yard.look(o),tell:o=>W().yard.tell(o)}});
@@ -103,7 +103,7 @@ export function makeBuilder(app){
       <p id="bdNote" role="status">${esc(note||(picked?'Drag it to move it.':park.items.length?'Tap a piece to change it. Drag the snow to move along.':'Pick a piece below to put it on the hill.'))}</p>
       <footer>${crew?crewPage():picked?`<div class="bdPicked"><div><b>${esc(nameOf(picked))}</b><span>${esc(about(picked))}</span></div>
         <div class="bdDo">${p.sizes.length>1?button('less','Smaller',picked.size?'':'disabled')+button('more','Bigger',picked.size<p.sizes.length-1?'':'disabled'):''}${p.paint===undefined?'':button('paint',`<i style="--c:${COLOURS[picked.paint][1]}"></i>Color`,`aria-label="Change the color, now ${COLOURS[picked.paint][0]}"`)}${p.alone?'':button('copy','Copy')}${button('try','Ride it')}${button('remove','Remove')}${button('back','Done')}</div></div>`
-        :`${left()}<div class="bdGroups" role="group" aria-label="Kinds of pieces">${GROUPS.map(g=>button('group',g,`data-v="${g}" aria-pressed="${g===group}"`)).join('')}</div>
+        :`${left()}<div class="bdGroups" role="group" aria-label="Kinds of pieces">${(HILLS[park.hill].street?['Street','City',...GROUPS.filter(g=>g!=='Street'&&g!=='City')]:GROUPS).map(g=>button('group',g,`data-v="${g}" aria-pressed="${g===group}"`)).join('')}</div>
         <div class="bdCards">${PIECES.filter(p=>p.group===group).map(p=>button('add',icon(p)+`<span>${esc(p.name)}</span>`,`data-v="${p.id}"`)).join('')}</div>`}</footer>`;
     const cards=el.querySelector('.bdCards');if(cards)cards.scrollLeft=scrolled;walk();lesson?.update();
     el.style.setProperty('--foot',el.querySelector('footer').offsetHeight+'px');
@@ -167,7 +167,7 @@ export function makeBuilder(app){
       const b=e.target.closest('[data-park]');if(!b)return;e.stopPropagation();const d=b.dataset;if(d.park!=='drop')sure='';told='';await PARK[d.park](list.find(p=>p.id===d.id),b);if(page.isConnected){page.innerHTML=inside();if(!page.contains(document.activeElement))page.querySelector(`[data-park="${d.park}"][data-id="${d.id}"]`)?.focus({preventScroll:true});}};
   }
   return {
-    get on(){return open;}, stop, mine,
+    get on(){return open;}, stop, mine, all:()=>list, keep:o=>list.length<FULL&&!!keep({...o,from:true}),
     // What the end of a run says about a park of yours.
     finish(run){const p=mine(run);return p?.first?'<p><b>That section is yours.</b> You cleared it, built it and rode it first.</p>':'';},
     // Go on building the park you are riding.

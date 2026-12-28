@@ -18,7 +18,7 @@ test('A broken or made-up name is no park',()=>{
   const run=encode(ready[0].park);
   for(const bad of ['own1','own1z',run.slice(0,-1),run+'a','own1a!',run.replace('own1a','own1__proto__'),'own1b'+'a0000','own1b'+'Z2m4S','own1a'+'a2m4S'.repeat(2),run+'<b>'])assert.equal(decode(bad),null,bad);
   assert.equal(ownRun('own1zz'),undefined);assert.equal(wayOf('own1zz'),undefined);
-  assert.equal(card({run:'own1'+'a'.repeat(400)}).run,'laps');assert.equal(card({run:'own1a<script>'}).run,'laps');
+  assert.equal(card({run:'own1'+'a'.repeat(800)}).run,'laps');assert.equal(card({run:'own1a<script>'}).run,'laps');
 });
 test('A link brings the park and its name, whatever is in the name',()=>{
   const run=encode(ready[1].park);

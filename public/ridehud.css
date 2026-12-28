@@ -11,8 +11,8 @@ body[data-ride=go] #riderName:not(.onTrail){display:none}
 
 /* One button to pause, and it says so */
 #v-ride #rideHelp{display:flex;align-items:center;justify-content:center;gap:9px}
-#rideHelp i{width:14px;height:16px;border:solid #fff;border-width:0 5px;box-sizing:border-box}
-#rideHelp :is(span,kbd){display:none}
+#rideHelp i{width:18px;height:14px;border:solid #fff;border-width:2.5px 0;box-sizing:border-box;background:linear-gradient(#fff,#fff) center/100% 2.5px no-repeat}
+#v-ride header #rideHelp{width:auto;padding:0 12px;gap:7px}#rideHelp span{font:italic 800 19px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}#rideHelp kbd{display:none}
 .keys #v-ride:not(.paused) #pause{display:none}
 
 /* Waiting at the top: the one thing to do next is the biggest thing said */
@@ -103,3 +103,5 @@ body[data-ride=paused]:not([data-lesson]) #v-ride.paused #pause{display:block;po
 /* Arriving: only the picture, and one line that says how to jump. */
 .arriving #v-ride .game,.arriving #runInfo,.arriving #miniMap,.arriving #ways,.arriving #marks,.arriving #keyBar,.arriving #camPick,.arriving #camSet,.arriving #rec,.arriving #popGauge,.arriving #kitBar,.arriving #turnOff,.arriving #crew,.arriving #v-ride .telemetry{visibility:hidden!important}
 #arriveTip{position:absolute;z-index:3;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));translate:-50% 0;margin:0;padding:9px 20px 10px;background:#ceff29;color:#14191d;font:italic 800 21px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;white-space:nowrap;clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);pointer-events:none}#arriveTip[hidden]{display:none}
+/* Before you push off, a phone on its side also says whether you ride alone or online */
+@media(orientation:landscape) and (max-height:560px){body[data-ride=wait] #v-ride #riderName:not(.onTrail){display:block;font-size:10px}}

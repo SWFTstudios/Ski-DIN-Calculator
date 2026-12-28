@@ -118,7 +118,31 @@ const JA = {
   'Camera movement': 'カメラの動き', 'Steady': '安定', 'Camera shake': '手ブレ', 'None keeps the camera perfectly still behind you. #% is steady hands, #% is a wild filmer.': '「なし」ではカメラが背後でぴたりと安定します。#%は手ブレの少ないフィルマー、#%は暴れまくるフィルマーです。', 'Goggles in first person': '一人称でゴーグル表示', 'Water and fog on the goggles': 'ゴーグルの水滴と曇り', 'Wipe the goggles': 'ゴーグルを拭く', 'Only when I rub': 'こすったときだけ', 'In first person, rub side to side along the top of the picture, or on the strip at the top of a phone controller’s pad.': '一人称では、画面の上部か、スマホコントローラーのパッド上端の帯を左右にこすります。', 'Set up the action camera': 'アクションカメラを設定', 'GoPro, DJI and Insta360 lenses and mounts.': 'GoPro、DJI、Insta360のレンズとマウント。',
   'How it looks': '画質', 'Best looking': '画質優先', 'Smoothest': '動き優先', 'Fits the picture to your computer and screen, and eases it when the ride stops being smooth. It goes up again while you stand still.': 'パソコンと画面に合わせて画質を調整し、動きがカクつくと画質を下げます。停止している間にまた上がります。', 'Watches how smoothly your phone draws the ride and eases the picture when it has to.': 'スマホでの動きのなめらかさを監視し、必要なときは画質を下げます。', 'Now: {0}': '現在：{0}', 'Now: {0}, # frames a second': '現在：{0}、毎秒#フレーム',
   'Show speed in': '速度の単位', 'For the ride, your results, lessons and replays.': '滑走中、リザルト、レッスン、リプレイに使います。', 'Signs and popups': '看板とポップアップ', 'Bold': 'はっきり', 'Faint': 'うっすら', 'How strongly they show over the mountain. A tree or lift tower on your line always shows in full.': '景色の上にどれくらい濃く表示するかです。ライン上の木やリフトの支柱は、常にはっきり表示されます。', 'Go full screen': '全画面にする', 'Press Escape to leave it at any time. Your ride carries on.': 'Escapeキーでいつでも解除できます。滑走はそのまま続きます。',
-  'Default': '標準'
+  'Default': '標準',
+
+  /* how you are playing, and trick tips */
+  'Do this, then this': '順番にやること',
+  'Menu. Pauses the ride': 'メニュー（一時停止します）',
+  'Circle': '周回',
+  'Camera circles you in menus': 'メニューでカメラが周りを回る',
+  'Circling on': '周回オン',
+  'Circling off': '周回オフ',
+  'Not one to teach yourself. Learn it with a qualified coach, on an air bag or a trampoline first.': '独学で覚える技ではありません。資格のあるコーチと、まずエアバッグやトランポリンで練習してください。',
+  'Take a freestyle lesson before your first go. Start on the smallest feature in the park, wear a helmet, look at it on foot and check the landing is clear.': '初めて試す前にフリースタイルのレッスンを受けましょう。パークで一番小さいアイテムから始め、ヘルメットをかぶり、歩いて下見し、着地に人がいないか確かめてください。',
+  'Book a beginner lesson for your first days. An instructor will spot in minutes what takes days to find alone.': '最初の数日は初心者レッスンを予約しましょう。ひとりでは何日もかかることに、インストラクターは数分で気づきます。',
+  'A lesson helps here. Practise on a wide, gentle, quiet slope.': 'レッスンを受けると役立ちます。広くてゆるやかな、すいた斜面で練習しましょう。',
+  'Solo': 'ソロ', 'Online': 'オンライン', 'Just you': '自分だけ', 'On this screen': 'この画面で', 'From anywhere': 'どこからでも', 'Playing now': 'プレイ中',
+  'How you are playing': '今の遊び方', 'You are sharing this screen.': 'この画面をみんなで使っています。', 'You are riding with other players on a shared mountain.': '共有マウンテンでほかのプレイヤーと滑っています。', 'Connecting to your group…': 'グループに接続中…', '# of you are riding together online.': '#人でオンライン中です。', 'Your group is open. Nobody else has joined yet.': 'グループは開いています。まだ誰も来ていません。',
+  'You are in a lesson. Only you are playing.': 'レッスン中です。プレイしているのは自分だけです。', 'You are in a contest against the computer.': 'CPUとコンテスト中です。', 'You are in the story. Only you are playing.': 'ストーリー中です。プレイしているのは自分だけです。', 'You are riding alone. The other riders are the computer.': 'ひとりで滑っています。ほかのライダーはCPUです。', 'Leave your group and ride alone?': 'グループを抜けてひとりで滑りますか？', 'Leave': '抜ける',
+  'Stay online': 'オンラインのまま', 'Solo · {0}': 'ソロ · {0}', 'Split screen · # players': '画面分割 · #人', 'Split screen · # player': '画面分割 · #人', 'Who is playing?': '誰がプレイする？', 'Friends online': 'オンラインのフレンド',
+  'Leave split screen': '画面分割をやめる', 'Lessons and how to play the game': 'レッスンと遊び方', 'Trick tip': 'トリックのコツ', 'Trick tips': 'トリックのコツ', 'For real life': '実際の雪山で', '<1>Trick tip</1> For real life': '<1>トリックのコツ</1> 実際の雪山で',
+  'Learn a trick here, then land it in real life.': 'ここで覚えて、実際の雪山で決めよう。', 'Use trick tips as an aid on the mountain, to help you land your tricks. They are only assistance. Always get help from a professional.': 'トリックを決めるための、雪山での手助けとして使ってください。あくまで補助です。必ずプロの指導を受けてください。', 'For real life too': '実際の雪山でも', 'Use this tip as an aid on the mountain, to help you land your trick. It is only assistance. Always get help from a professional.': 'トリックを決めるための、雪山での手助けとして使ってください。あくまで補助です。必ずプロの指導を受けてください。', 'On real snow': '本物の雪で', 'Back to all tricks': '全トリックに戻る',
+  'Bigger picture': '画像を大きく', 'How to see it': '見え方', 'Any angle': '好きな角度', 'Goggles': 'ゴーグル', 'No jacket': 'ジャケットなし', 'Joints': '関節',
+  'Angles': '角度', 'Look closer': 'くわしく見る', 'Think': '意識', 'Read more': 'もっと読む', 'Slow': 'スロー', 'Previous moment': '前の場面',
+  'Next moment': '次の場面', 'Moment in the trick': 'トリックの場面', 'Your feet': '足元', 'When to grab': 'グラブのタイミング', 'What to think': '意識すること', 'Do it in the game': 'ゲームでやってみる',
+  'Practice it': '練習する', 'How to do it': 'やり方', 'Moments of the trick': 'トリックの各場面', 'Whole trick': 'トリック全体', 'Under your feet': '足の裏', 'Every joint': 'すべての関節',
+  'In the game': 'ゲームでは', 'Left #%': '左 #%', 'Right #%': '右 #%', 'Inside': '内側', 'Toe edge': 'つま先側エッジ', 'Heel edge': 'かかと側エッジ',
+  'Pink shows where to press and which edge works. It is worked out from the ride, not measured in a boot.': 'ピンクは力をかける場所と効いているエッジを示します。滑りから計算したもので、ブーツの中で測ったものではありません。'
 };
 // Japanese letters are twice as wide as the narrow letters the titles are set in, and a line must not break in the middle of a word.
 export const css = `
