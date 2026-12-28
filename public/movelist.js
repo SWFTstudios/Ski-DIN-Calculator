@@ -275,6 +275,7 @@ export const MOVES=[
   steel(BOARD,'Blunt slide','All the way across the rail and down on just the tail, nose up.',{key:'blunt',kind:'long',side:-1.1,on:1,start:{level:'beginner'},slide:(p,t)=>{p.gas=t>.1?-1:0;},says:/Blunt slide/}),
   steel(BOARD,'Noseslide','Across the rail over the front boot, tail up.',{key:'noseslide',kind:'long',side:-1.1,on:1,start:{level:'beginner'},slide:(p,t)=>{p.gas=t>.1?1:0;},says:/Noseslide/}),
   steel(BOARD,'Tailslide','Tail over first and stood on, the nose left behind.',{key:'tailslide',kind:'long',side:-1.1,on:-1,start:{level:'beginner'},slide:(p,t)=>{p.gas=t>.1?-1:0;},says:/Tailslide/}),
+  steel(BOARD,'Noseblunt slide','Tail over first and all the way across, down on just the nose with the tail bent up behind.',{key:'noseblunt',kind:'long',side:-1.1,on:-1,start:{level:'beginner'},slide:(p,t)=>{p.gas=t>.1?1:0;},says:/Noseblunt slide/}),
   steel(BOARD,'Swap','Across the rail, then a hop half way round.',{key:'swap',kind:'long',on:1,swaps:[p=>Math.sin(p.startYaw)>0?-1:1],says:/swap/i}),
   onto(BOARD,'270 on, to the left','Three quarters of a turn, eyes over the shoulder until the rail comes back into view, and down with it between the boots.',{key:'270-on',spin:270,says:/270/}),
   onto(BOARD,'270 on, to the right','The same turn the other way round.',{key:'270-on-right',spin:-270,says:/270/}),
