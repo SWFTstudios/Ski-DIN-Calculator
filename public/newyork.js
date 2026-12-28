@@ -129,7 +129,7 @@ function lay(){
   // People watch from behind walls of shovelled snow. The tops of those are for you.
   const pen=(a,b,x,face)=>{pens.push({s0:a,s1:b,x,face});const w=x+face*1.75;lips.push({to:a-.15,x:w,h:.44,run:2.6,w:.4});for(let p=a;p<b-.1;p+=2){const e=Math.min(b,p+2), y=flat_((p+e)/2,w);solid.push({s0:p,s1:e,x0:w-.3,x1:w+.3,y0:y-1,y1:y+.46,look:'bank',what:'Snow wall',edge:'Snow wall'});}for(const p of [a,b])solid.push({s0:p-.15,s1:p+.15,x0:Math.min(x,w),x1:Math.max(x,w),y0:flat_(p,w)-1,y1:flat_(p,w)+.3,look:'bank',what:'Snow wall',edge:false});};
   /* Sills and mouldings on every wall you can ride along, each with snow drifted up against its foot, wherever nothing else stands there. */
-  const walls=[...[-1,1].flatMap(k=>[[4,60],[70,k1-9],[k1+9,P.s]].map(([a,b])=>[a,b,k*HALF,-k])),...blocks.flatMap(b=>[...(b.x0>-HALF?[[b.s0,b.s1,b.x0,-1]]:[]),...(b.x1<HALF?[[b.s0,b.s1,b.x1,1]]:[])]),
+  const walls=[...[-1,1].flatMap(k=>[[4,60],...(k>0?[[70,136],[154,k1-9]]:[[70,k1-9]]),[k1+9,P.s]].map(([a,b])=>[a,b,k*HALF,-k])),...blocks.flatMap(b=>[...(b.x0>-HALF?[[b.s0,b.s1,b.x0,-1]]:[]),...(b.x1<HALF?[[b.s0,b.s1,b.x1,1]]:[])]),
     [T.s+1,E-1,WALL-.18,-1],[P.s+2,P.s+c.long-2,WEST+.18,1],[T.s+1,E-1,EAST+.4,1],[P.s+1,P.s+c.long-1,EAST+.4,1],[P.s+2,P.s+U.edge-2,BACK-.25,-1]];
   pen(27,41,-HALF,1);pen(24,38,HALF,-1);pen(T.s+52,T.s+66,HALF,-1);pen(T.s+30,T.s+42,-HALF,1);pen(P.s+28,P.s+38,WEST,1);
   for(const b of blocks.filter((b,i)=>b.park&&i%3===0))pen(b.s0+1,b.s1-1,b.x0<0?b.x1:b.x0,b.x0<0?1:-1);

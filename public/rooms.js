@@ -32,7 +32,7 @@ export function overStairs(name,bend,x,{ledge=false,lead=ledge?3:2.6,h=ledge?STR
 }
 
 // The snowed-in stone along both sides of a flight, against the walls: every staircase has a pair.
-const edging=(name,bend,x0,x1,w=.5)=>[[x0+w/2+.2,-1],[x1-w/2-.2,1]].map(([x,back])=>overStairs(name,bend,x,{ledge:true,w,back}));
+const edging=(name,bend,x0,x1,w=.5)=>[[x0+w/2+.2,-1],[x1-w/2-.2,1]].map(([x,back])=>overStairs(name,bend,x,{ledge:true,lead:2.5,w,back}));
 /* Window sills and stone mouldings along a wall, for hopping onto from the snow. `face` is which way the wall looks, 1 to your left, `y(s)` the snow at its foot and
    `clear(a, b)` whether that bit of wall is free. A low sill, a second one a hop higher, and from that onto a long moulding: the way
    up to a high ledge is over the lower ones. Gives back boxes, `sill` for the drawing: 'low', 'step' or 'belt'. */

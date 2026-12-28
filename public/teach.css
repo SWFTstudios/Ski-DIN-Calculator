@@ -14,13 +14,13 @@ body.teaching:not(.reading) #v-trick{display:none}
 #tTop{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:8px;right:8px;display:flex;gap:8px;align-items:center}
 #tBar #tTop [data-back]{width:44px;padding:0 0 4px;font-size:28px;line-height:1}
 #tBar #tName{display:grid;min-width:0;padding:0 4px;border:0;background:none;text-align:left;line-height:1.05}
-#tBar #tName[aria-pressed]{background:none;color:#f3f2ec}#tName span{font-size:13px;white-space:nowrap}#tName b{color:var(--acct)}#tName em{display:inline-block;margin-left:4px;padding:2px 6px;border-radius:4px;background:#f3f2ec;color:#14181b;font-style:normal;font-weight:700;font-size:12px}
+#tBar #tName[aria-pressed]{background:none;color:#f3f2ec}#tName span{font-size:13px;white-space:nowrap}#tName b{color:var(--acct)}
 #tName strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 3px 1px 0;font:italic 800 27px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}
 #tBig{display:none}
-#tBar .tSeg{position:absolute;top:calc(62px + env(safe-area-inset-top,0px));left:8px;right:8px;display:flex;border-radius:10px;background:#1c262bdd}
-#tBar .tSeg button{flex:1;min-width:0;min-height:48px;display:grid;align-content:center;justify-items:center;line-height:1.15;padding-inline:2px;border:0;border-radius:10px;background:none}#tBar .tSeg button[aria-pressed=true]{background:var(--acc);color:var(--onacc)}
+#tBar .tSeg{position:absolute;top:calc(110px + env(safe-area-inset-top,0px));left:8px;right:8px;display:flex;border-radius:10px;background:#1c262bdd}
+#tBar .tSeg button{flex:1;min-width:0;min-height:44px;display:grid;align-content:center;justify-items:center;line-height:1.15;padding-inline:2px;border:0;border-radius:10px;background:none}#tBar .tSeg button[aria-pressed=true]{background:var(--acc);color:var(--onacc)}
 .tSeg small{font-size:12px;font-weight:550;color:inherit}
-#tTags{position:absolute;top:calc(118px + env(safe-area-inset-top,0px));left:8px;right:8px;display:flex;flex-wrap:wrap;gap:4px 6px}
+#tTags{position:absolute;top:calc(160px + env(safe-area-inset-top,0px));left:8px;right:8px;display:flex;flex-wrap:wrap;gap:4px 6px}
 #tRail{display:flex;justify-content:space-between;margin:0 -4px 8px}#tTags [hidden]{display:none}
 #tBar #tRail button{display:grid;justify-items:center;gap:2px;flex:1;min-width:0;min-height:58px;padding:3px 0;border:0;background:none;font-size:12.5px;line-height:1.1;text-shadow:0 1px 3px #000}#tBar #tRail [hidden]{display:none}
 #tRail i{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#26333ae6}#tRail svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -33,15 +33,25 @@ body.teaching:not(.reading) #v-trick{display:none}
 #tBar #tCard header button{width:44px;padding:0;border:0;background:none;color:#14181b;font-size:28px;font-weight:400}
 #tCard p{margin:0 0 8px}#tCard ol{margin:0;padding:0;list-style:none}#tCard li{display:grid;padding:8px 0;border-top:1px solid var(--line)}#tCard li b{font-size:14px;color:var(--soft)}
 #tCard .tList li{padding:0}#tBar .tList button{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:22px 1fr;gap:6px;padding:7px 6px;border-radius:6px;font-size:15px;line-height:1.3;cursor:pointer}.tList i{font:italic 800 18px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--soft)}#tCard .tList b{font-size:15px;color:inherit}#tBar .tList button:is(.now,[aria-pressed=true]){background:#14181b;color:#fff}.tList :is(.now,[aria-pressed=true]) i{color:var(--acct)}#tBar .tList button:focus-visible{outline:2px solid var(--link)}
-#tCard .tMoves li{grid-template-columns:1fr auto;gap:0 10px;align-items:center}.tMoves b,.tMoves span{grid-column:1}.tMoves i{grid-area:1/2/3/3;font-style:normal;display:flex;gap:5px}.tMoves li.now{box-shadow:inset 4px 0 #14181b;padding-left:12px!important}
 #tCard .btn{display:flex;justify-content:center;margin-top:8px;background:#14181b;color:#f3f2ec}#tCard [data-soles] svg{width:min(100%,230px)}
 .carded #tSay{display:none}
+/* The two halves of a trick tip */
+#tMode{position:absolute;top:calc(58px + env(safe-area-inset-top,0px));left:8px;right:8px;display:flex;gap:6px}
+#tBar #tMode button{flex:1;min-height:44px;font:italic 800 21px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}
+#tBar #tMode button[aria-pressed=true]{background:#f3f2ec;border-color:#f3f2ec;color:#14181b}#tMode [hidden]{display:none!important}
+.gaming :is(.tSeg,#tRail,#tSay,#tTime){display:none!important}.gaming #tEnd>.tRow{display:none}
+#tGame[hidden]{display:none}#tGame{display:grid;grid-template-columns:auto 1fr auto;gap:10px 12px;align-items:center}
+#tNowDo{grid-column:1/-1;display:grid;gap:2px;align-content:end;min-height:92px;font-size:19px;font-weight:600;line-height:1.3;text-shadow:0 1px 3px #000a}#tNowDo b{font:italic 800 27px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;color:var(--acct)}#tNowDo :is(i,em){font-style:inherit}
+.tPads{display:contents}.tPad{display:grid;place-items:center;position:relative;width:112px;height:112px;border-radius:50%;background:#1c262be6;border:2px solid #ffffff3d;box-sizing:border-box}.tPad:last-child{grid-column:3}#tGame .tPads~.tRow{grid-column:2;grid-row:2}
+.tPad i{width:52px;height:52px;border-radius:50%;background:#59666e}.tPad.on{border-color:var(--acc)}.tPad.on i{background:var(--acc)}.tPad small{color:#c3ccd2;position:absolute;bottom:-20px;font-size:13px;white-space:nowrap}.tPads~#tTry{margin-top:16px}
+#tGame>:is(.labKeys,#tTimes){grid-column:1/-1}#tGame>.labKeys~.tRow{grid-column:1/-1}
+#tBar a.btn#tTry{pointer-events:auto;grid-column:1/-1;display:flex;justify-content:center;align-items:baseline;gap:10px;min-height:54px;padding:12px;box-sizing:border-box;--fill:var(--acc);--edge:var(--acc);color:var(--onacc)!important;text-decoration:none}#tBar #tTry :is(small,b){color:inherit}#tTry small{font-size:17px;font-weight:600}#tTry b{font:italic 800 25px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}#tTimes{margin:-4px 0 0;text-align:center;font-size:14px}
 /* Read more: the picture steps back and the page comes in under it, or beside it on a wide screen */
-.reading #tBar :is(#tName,.tSeg,#tRail,#tSay,#tTime,#tTags,[data-back]){display:none}.reading #tBar #tBig{display:block;margin-left:auto;flex:none;background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+.reading #tBar :is(#tMode,#tName,.tSeg,#tRail,#tSay,#tTime,#tTags,[data-back]){display:none}.reading #tBar #tBig{display:block;margin-left:auto;flex:none;background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 @media(max-width:899px){body.teaching.reading[data-view=trick]{--screen:clamp(230px,38svh,380px)}}
 #tTime{position:relative;height:30px}#tTime input{width:100%;height:30px;margin:0;accent-color:var(--acc);position:relative}
 #tTicks{position:absolute;inset:0 8px}#tTicks i{position:absolute;top:3px;width:2px;height:24px;margin-left:-1px;background:#ffffff66;border-radius:1px}
-.tRow{display:flex;gap:6px}.tRow button{flex:1;display:grid;place-items:center;padding:4px}.tRow svg{width:22px;height:22px}
+.tRow{display:flex;gap:6px}.tRow button{flex:1;display:grid;place-items:center;padding:4px}.tRow svg{width:22px;height:22px}#tGame .tRow button{padding:4px 0}
 #tTags span{white-space:nowrap;font-size:13px;font-weight:650;padding:4px 9px;border-radius:8px;background:#131b1fe0;border-left:4px solid #59d3ff}
 #tTags [data-k=shoulders]{border-color:#f3f2ec}
 #tEye,.eyeAim{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
@@ -68,29 +78,30 @@ body.teaching:not(.reading) #v-trick{display:none}
 .tDeck{fill:var(--pale);stroke:var(--line);stroke-width:2}.tFoot{fill:var(--card);stroke:var(--ink);stroke-width:2.5}.tPress{fill:#ff5fa8}
 .tEdge{stroke:none}.tEdge.on{stroke:#ff5fa8;stroke-width:6;stroke-linecap:round}
 .tShare{display:flex;justify-content:space-around;max-width:360px;margin:4px auto 0;font-weight:700;font-variant-numeric:tabular-nums}
-.tSoleWords{margin:8px 0 4px;text-align:center;font-weight:650;min-height:2.6em}#lesson details>*{margin-top:8px}#lesson #inGame h2{display:none}
-#inGame .moves li.now{box-shadow:inset 4px 0 var(--link);padding-left:12px}
+.tSoleWords{margin:8px 0 4px;text-align:center;font-weight:650;min-height:2.6em}#lesson details>*{margin-top:8px}
 .tKey{margin:0 0 4px;font-size:14px}.tKey i{display:inline-block;width:12px;height:12px;border-radius:50%;margin:0 5px 0 0}.tKey i+i,.tKey i:not(:first-child){margin-left:14px}
 #tJoints dl{display:block;margin:0}#tJoints dl div{padding:10px 0;border-top:1px solid var(--line)}
 #tJoints dt{display:flex;justify-content:space-between;gap:12px;font-weight:650;color:var(--ink)}#tJoints output{font-variant-numeric:tabular-nums;white-space:nowrap}
 #tJoints dd{margin:3px 0 0;text-align:left;font-weight:400;line-height:1.4;color:var(--soft)}
+@media(max-width:699px){.tSeg small{display:none}}
 @media(max-width:380px){#tBar .tSeg button{font-size:14px}}
 /* Room to the side: cards stand next to the buttons they came from */
 @media(min-width:700px){
   #tCard{position:absolute;right:86px;bottom:calc(100% - 20px);width:min(340px,42vw);margin:0;box-sizing:border-box;max-height:calc(100svh - 230px)}.carded #tSay{display:grid}
-  #tBar .tSeg{top:calc(8px + env(safe-area-inset-top,0px));left:auto;right:8px;width:330px}#tTop{right:350px}#tTags{top:calc(62px + env(safe-area-inset-top,0px))}#tRail{position:absolute;right:6px;bottom:calc(100% - 20px);display:grid;gap:5px;margin:0}#tBar #tRail button{width:66px}
+  #tBar .tSeg{top:calc(8px + env(safe-area-inset-top,0px));left:auto;right:8px;width:330px}#tTop{right:350px}#tMode{right:auto;width:300px}#tTags{top:calc(112px + env(safe-area-inset-top,0px))}#tRail{position:absolute;right:6px;bottom:calc(100% - 20px);display:grid;gap:5px;margin:0}#tBar #tRail button{width:66px}
   .reading #tTop{right:8px}
 }
 @media(min-width:900px){
   body.teaching:not(.reading)[data-view=trick] #stage{right:0}
-  #tTop{top:86px;left:20px;right:400px}#tName strong{font-size:44px}#tName span{font-size:16px}#tName em{font-size:14px}
+  #tTop{top:86px;left:20px;right:400px}#tName strong{font-size:44px}#tName span{font-size:16px}
   #tBar .tSeg{top:20px;right:20px;width:400px}#tRail{right:20px;gap:8px}#tBar #tRail button{width:84px;min-height:80px;font-size:15px}#tRail i{width:56px;height:56px}#tRail svg{width:29px;height:29px}
-  #tTags{top:166px;left:20px}#tCard{right:122px;width:380px;max-height:calc(100svh - 270px)}
+  #tMode{top:158px;left:20px;width:340px}#tTags{top:216px;left:20px}#tGame{max-width:560px;margin:auto}#tCard{right:122px;width:380px;max-height:calc(100svh - 270px)}
   #tEnd{padding:40px max(20px,calc(50% - 480px)) 16px}#tSay{font-size:22px;text-align:center}#tSay b{font-size:16px}
   .reading #tTop{right:20px}.tSteps{margin-inline:-28px;padding-inline:28px;flex-wrap:wrap}
 }
 @media(min-width:900px) and (max-width:1330px){#tBar .tSeg{top:86px}}
 @media(orientation:landscape) and (max-height:520px) and (max-width:899px){
+  .gaming #tEnd{display:block;background:none}#tNowDo{min-height:0;font-size:16px}.tPad{width:84px;height:84px}.tPad i{width:40px;height:40px}.gaming #tGame{max-width:460px;margin-left:auto}
   #tEnd{padding-top:12px;display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:0 12px;align-items:end}#tSay{font-size:15px}#tTime{grid-area:2/1/3/3;order:3}.tRow{grid-area:1/2}#tCard{max-height:calc(100svh - 190px)}
   body.teaching[data-view=trick]{--screen:100svh}
   #tRail{gap:0}#tBar #tRail button{display:flex;flex-direction:row-reverse;align-items:center;gap:7px;width:120px;min-height:44px;font-size:13px;white-space:nowrap}#tRail i{width:36px;height:36px}#tRail svg{width:20px;height:20px}#tCard{right:134px;bottom:calc(100% - 6px)}#tRail{bottom:100%}
