@@ -903,7 +903,7 @@ function contact(p,course,rail,rideOn=false,tube=null,twin=null){
     p.reviewTime=4;
     p.slideTime=p.centerTime=0;
   }
-  p.touchAge=0;p.touchForce=miss||p.slip||rideOn?0:clamp(hit/5,.08,1.25);
+  p.touchAge=0;p.touchForce=miss||p.slip||rideOn?0:clamp(Math.max(hit/5,rail?0:.72*clamp((p.airTime-.5)/.6,0,1)),.08,1.25); // a long flight is sat down into, however softly it meets the slope
   p.settleYaw=miss||p.slip?0:error;p.settlePitch=p.board&&p.dip&&!rail&&!miss&&!p.slip?clamp(wrap(p.pitch,2*pi),-.8,.8):0; // down on one end first: the rest of you comes round after
   // Scrubbing across the travel direction sheds speed before alignment.
   const scrub=!rail&&!p.board&&p.level==='advanced'&&!miss&&!p.slip?
@@ -1983,9 +1983,11 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   // A spin is never flat: the shoulders dip into it while there is time, and level out for the landing.
   if(air)pose.tilt+=spin*free*.16*clamp(p.left*3-.6,0,1);
   // The ground comes up hard: hips drop, the chest folds over the knees and the arms catch the balance.
-  pose.crouch+=.3*p.absorb;
+  pose.crouch+=p.absorb*(.3+(rail?0:.4*clamp((p.airTime-.8)/.8,0,1))); // the longer the flight, the lower you sit into it
   pose.lean+=.45*p.fold;
   pose.arms+=.2*p.absorb;
+  // Down from a jump, the arms float out wide while the legs soak it up, the one in front a little higher, and drop again as you ride off.
+  if(!air&&!rail&&!sticks&&!p.foot&&!p.tumble&&p.absorb>.02&&!pose.fling){const w=Math.min(1,p.absorb*1.9)*(1-clamp(Math.abs(p.press)*3,0,1));pose.fling=[1,-1].map(s=>({x:.3,y:s*(board?side:1)<0?-.1:.06,z:.06,w:.85*w}));}
   pose.twist-=counter;
   pose.look+=counter*1.4+m.lead*.7;
   pose.twist+=m.lead;

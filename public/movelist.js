@@ -209,7 +209,7 @@ const aim=(p,a,k=1)=>{p.move=k*Math.sin(a*rad);p.gas=k*Math.cos(a*rad);};
 // Rolls the stick round the edge from one side to another just before the lip. This is what picks a cork, a misty or a flatspin.
 const rollStick=(from,to)=>({wind:(p,left)=>{if(left<.45)aim(p,from+(to-from)*clamp((.2-left)/.16,0,1));},air:(p,t)=>{if(p.left>.5&&t<.6)aim(p,to);}});
 // One flip on a big jump takes the whole jump: the longer the flight, the softer the stick, and then you stretch out and wait for the snow.
-const flip=way=>({wind:(p,left)=>{if(left<.45)p.gas=way;},air:p=>{p.gas=Math.abs(p.pitch)<2&&p.flipTo==null?way*clamp(1/(p.airTime+p.left-.5),.42,1):0;}});
+const flip=way=>({wind:(p,left)=>{if(left<.45)p.gas=way;},air:p=>{p.gas=Math.abs(p.pitch)<2&&p.flipTo==null?way*clamp(p.airTime+p.left<1.8?.7/(p.airTime+p.left-.35):1/(p.airTime+p.left-.5),.42,1):0;}});
 const tap=way=>p=>Math.abs(p.yaw-p.startYaw)<2.2?way:0;
 
 /* Real riders doing each grab: a video, where in it the grab comes, and who made it. The poses in rider.js were checked against these. */
@@ -362,6 +362,8 @@ export const MOVES=[
 
   hit('air',BOARD,'Backflip with a nose grab','Round over the back with the front hand on the nose and the other arm thrown long past the head. The grab stays on until the snow comes into view.',{key:'nose-backflip',...flip(-1),
     air:(p,t,mem)=>{const c=jumpHill('big');flip(-1).air(p);if(t>.3&&p.left>.55&&!mem.off)loadPad(p,0,.7,c);else if(p.held){release(p,c);mem.off=true;}},says:/ackflip.*Nose|Nose.*ackflip/i}),
+  hit('air',SKI,'Cork 540 with a mute','One and a half turns off axis with the skis crossed and the free arm high. The feet come back under you late, and you land backwards.',{key:'cork-540-mute',turn:540,grab:7,far:.7,air:p=>{if(p.move)p.gas=-.7*Math.abs(p.move);},says:/540°/}),
+  hit('air',BOARD,'Cork 540 with an indy','One and a half turns off axis, slow, with the hand on nearly the whole way. It opens up late, lands backwards and sinks.',{key:'cork-540-indy',turn:540,grab:2,far:.7,air:p=>{if(p.move)p.gas=-.7*Math.abs(p.move);},says:/540°/}),
   hit('air',SKI,'Backscratcher 180','A slow half turn with both heels kicked up behind you, one arm high. The feet come back under you just before you land backwards.',{key:'scratch-180',size:'mid',v:13,turn:180,
     air:(p,t)=>{const c=jumpHill('mid');if(t>.12&&p.left>.4)loadPad(p,0,0,c,2);else if(p.held)release(p,c);},says:/180°.*Backscratcher|Backscratcher.*180°/i,tail:1.6}),
 
