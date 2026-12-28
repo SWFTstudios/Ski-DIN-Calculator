@@ -31,7 +31,7 @@ const c=makeCourse(RUNS[J.run]), friends=(J.friends||[]), fresh=(s,x,board)=>Obj
 const p=fresh(J.start,J.x||0,J.board), mind={pace:J.pace,bag:J.bag}, crewP=friends.map(f=>({f,p:fresh(J.start+f.ds,f.x,f.board),mind:{pace:f.pace||J.pace,bag:f.bag||J.bag}}));
 const tape=makeTape({run:J.run,rider:look},friends.length);
 /* The player's own controls, from a list of what to do from when. shift moves the line sideways and late starts it later, for friends who ride it too. */
-const byHand=(p,drive,t,shift=0,late=0)=>{let o={};for(const [at,q] of drive)if(at<1000?at<=t-late:p.s>=at-1000)o={...o,...q};p.own=true;p.level=J.level||'intermediate';p.going=true;p.move=o.to!=null&&p.surface!=='air'?Math.max(-.9,Math.min(.9,(o.to+shift-p.x)*.16-p.turn*.9)):o.move||0;p.gas=o.gas||0;if(o.hand)loadPad(p,o.hand[0],o.hand[1],c);else if(p.held)release(p,c);};
+const byHand=(p,drive,t,shift=0,late=0)=>{let o={};for(const [at,q] of drive)if(at<1000?at<=t-late:p.s>=at-1000)o={...o,...q};if(J.free)p.free=true;p.own=true;p.level=J.level||'intermediate';p.going=true;p.move=o.to!=null&&p.surface!=='air'?Math.max(-.9,Math.min(.9,(o.to+shift-p.x)*.16-p.turn*.9)):o.move||0;p.gas=o.gas||0;if(o.hand)loadPad(p,o.hand[0],o.hand[1],c);else if(p.held)release(p,c);};
 /* A line of moves from the library. Steers to the next feature like a player, then hands the thumbs to the move's own script. */
 const lined=(p,line)=>{
   const all=line.map(o=>{const m=MOVES.find(m=>m.id===o.move);if(!m)throw Error('no move '+o.move);const f=typeof o.on==='string'?[...c.features,...c.rails].find(f=>f.name===o.on):null;if(o.on&&typeof o.on==='string'&&!f)throw Error('no feature '+o.on+': '+c.features.map(f=>f.name));
