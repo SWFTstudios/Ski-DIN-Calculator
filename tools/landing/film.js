@@ -10,6 +10,9 @@
 //   and only:[from,to] just those seconds of it. fx is the look for all of it, lamp:1 the lamp on the camera, drive:[[seconds, {move, gas, hand:[right, up]}], …] rides with
 //   the player's own controls instead of the pilot: the left stick, and the pop thumb pushed to a side (null lets go, which pops).
 //   A moment of 1000 or more is a place instead: 1143 is 143 m down the trail. to:x steers to that line across the trail, the way a player would.
+//   line:[{move, on, lead, v, x, ds}, …] rides moves from the motion library (movelist.js) on the features of a real run, one after the other: the same thumbs
+//   as in library.html. `on` is the feature's name (or metres down the trail), `lead` how many seconds before it the move takes over, `v` the speed there,
+//   and `drive` in one of them is what the player does from its landing on. A friend can have a line too.
 //   friends:[{ds, x, board, kit, wear, late, drive}] ride along, ds metres ahead or behind. drive:1 has them ride the same moves, `late` seconds after.
 //   sound:1 also writes sound.wav: what the ride sounds like (sound.js), in time with the pictures of an edit, slow motion included.
 //   EARS=<folder> takes the sound from the public/ of another version of the game.
@@ -18,7 +21,7 @@ const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),pat
 const ROOT=path.join(__dirname,'../../public'), [,,out,raw]=process.argv, job={w:1280,h:720,fps:24,secs:3,rate:1,cam:'side',size:0,seed:7919,pace:17,start:4,ride:45,slices:3,bag:[{spin:1,grab:2}],...JSON.parse(raw)};
 const page=`<!doctype html><body style="margin:0;background:#000"><canvas id="c" style="position:fixed;inset:0;width:100%;height:100%"></canvas>
 <script src="/kiosk.js"></script><script src="/lodge.js"></script><script src="/wardrobe.js"></script><script src="/actioncam.js"></script><script src="/tricks.js"></script><script src="/angles.js"></script><script src="/filmers.js"></script><script src="/looks.js"></script><script src="/studio.js"></script><script type="module">
-import {makeWorld} from '/world.js';import {spawn,advance,pilot,loadPad,release} from '/freeride.js';import {makeCourse,RUNS,loadRun} from '/course.js';import {makeTape} from '/replay.js';import {fetchCloth} from '/tailor.js';
+import {makeWorld} from '/world.js';import {spawn,advance,pilot,loadPad,release} from '/freeride.js';import {makeCourse,RUNS,loadRun} from '/course.js';import {makeTape} from '/replay.js';import {fetchCloth} from '/tailor.js';import {MOVES} from '/movelist.js';
 const J=${JSON.stringify(job)};let dice=J.seed;const real=Math.random;const roll=()=>(dice=dice*16807%2147483647)/2147483647;
 await loadRun(J.run);await fetchCloth();
 const look={sport:J.board?'board':'ski',goofy:!!J.goofy,cm:178,kg:74,poles:!!J.poles,skin:J.skin||'#c98d62',...WARDROBE.kit(J.kit||'redhood'),...J.wear};
@@ -28,12 +31,26 @@ const p=fresh(J.start,J.x||0,J.board), mind={pace:J.pace,bag:J.bag}, crewP=frien
 const tape=makeTape({run:J.run,rider:look},friends.length);
 /* The player's own controls, from a list of what to do from when. shift moves the line sideways and late starts it later, for friends who ride it too. */
 const byHand=(p,drive,t,shift=0,late=0)=>{let o={};for(const [at,q] of drive)if(at<1000?at<=t-late:p.s>=at-1000)o={...o,...q};p.own=true;p.level=J.level||'intermediate';p.going=true;p.move=o.to!=null&&p.surface!=='air'?Math.max(-.9,Math.min(.9,(o.to+shift-p.x)*.16-p.turn*.9)):o.move||0;p.gas=o.gas||0;if(o.hand)loadPad(p,o.hand[0],o.hand[1],c);else if(p.held)release(p,c);};
-for(let t=0;t<J.ride&&!p.done;t+=1/60){if(J.walk){if(!t)Object.assign(p,{foot:true,surface:'foot',jog:J.walk>1,kit:{s:p.s,x:p.x,turn:0,heading:0}});p.gas=1;}else if(J.drive&&t>=(J.drive[0][0]))byHand(p,J.drive,t);else pilot(p,c,mind,1/60,crewP.map(o=>o.p));advance(p,c,1/60,!!J.board,!!J.poles);
-  crewP.forEach(o=>{if(o.f.drive)byHand(o.p,o.f.drive===1?J.drive:o.f.drive,t,o.f.x-(J.x||0),o.f.late||0);else pilot(o.p,c,o.mind,1/60,[p,...crewP.map(q=>q.p)]);advance(o.p,c,1/60,!!o.f.board);o.shown=true;});tape.add(1/60,p,crewP,c);}
-Math.random=real;const take=tape.done();if(J.time||J.sky)take.air={time:J.time||'own',sky:J.sky||'own'};
+/* A line of moves from the library. Steers to the next feature like a player, then hands the thumbs to the move's own script. */
+const lined=(p,line)=>{
+  const all=line.map(o=>{const m=MOVES.find(m=>m.id===o.move);if(!m)throw Error('no move '+o.move);const f=typeof o.on==='string'?[...c.features,...c.rails].find(f=>f.name===o.on):null;if(o.on&&typeof o.on==='string'&&!f)throw Error('no feature '+o.on+': '+c.features.map(f=>f.name));
+    const rail=f&&c.rails.find(r=>r.name===f.name),v=o.v||J.v||11,s=f?f.s+(rail?rail.on||0:0):o.on;return {o,m,f,s,x:o.x??(f?f.x:0),v,mem:{},lead:o.lead??(rail?1.2:1.8),hill:Object.create(c,rail?{rails:{value:[rail,...c.rails.filter(r=>r!==rail)]}}:{})};});
+  const first=all[0], st=first.m.start?.()||{}, foot=!!st.foot;let i=0,t0=0;
+  if(foot){const ds=first.s-(st.s??60);Object.assign(p,st,{s:first.s,x:first.x,own:true,going:true,kit:st.kit===null?null:{...(st.kit||{turn:0,heading:0}),s:(st.kit?.s??60)+ds,x:(st.kit?.x??0)-(st.x??0)+first.x}});p.y=c.height(p.s,p.x);}
+  else{const {s,x,v,...rest}=st;Object.assign(p,{own:true,going:true,level:J.level||'intermediate'},rest,{s:first.s-first.v*(first.lead+(first.o.run??.6)),x:first.x+(first.o.dx||0),v:first.v});p.grade=c.pitch(p.s);p.y=c.height(p.s,p.x);p.vy=p.v*p.grade/Math.hypot(1,p.grade);}
+  return t=>{let q=all[i];const n=all[i+1];if(n&&q.mem.landed!==undefined&&p.surface==='snow'&&p.s>n.s-n.v*n.lead-20)q=all[++i];
+    if(!q.go){if(foot||p.s>=q.s-p.v*q.lead){q.go=true;t0=t;}else{byHand(p,[[0,{to:q.x,gas:p.v<q.v?.5:p.v>q.v+1.5?-.3:0}]],t);return;}}
+    if(q.mem.landed!==undefined&&(q.o.drive||n)&&p.surface==='snow'&&t-t0>q.mem.landed+.25){byHand(p,q.o.drive||[[0,{to:n.x}]],t-t0-q.mem.landed);return;}
+    q.m.act?.(p,q.hill,t-t0,q.mem);};
+};
+const ways=[J.line&&lined(p,J.line),...crewP.map(o=>o.f.line&&lined(o.p,o.f.line))];window.said=[];let msg='';
+for(let t=0;t<J.ride&&!p.done;t+=1/60){if(p.msg&&p.msg!==msg)window.said.push([+t.toFixed(1),msg=p.msg]);if(ways[0]){ways[0](t);if(p.stats?.falls&&!window.fell)window.fell=t.toFixed(1);}else if(J.walk){if(!t)Object.assign(p,{foot:true,surface:'foot',jog:J.walk>1,kit:{s:p.s,x:p.x,turn:0,heading:0}});p.gas=1;}else if(J.drive&&t>=(J.drive[0][0]))byHand(p,J.drive,t);else pilot(p,c,mind,1/60,crewP.map(o=>o.p));advance(p,c,1/60,!!J.board,!!J.poles);
+  crewP.forEach((o,k)=>{if(ways[k+1])ways[k+1](t);else if(o.f.drive)byHand(o.p,o.f.drive===1?J.drive:o.f.drive,t,o.f.x-(J.x||0),o.f.late||0);else pilot(o.p,c,o.mind,1/60,[p,...crewP.map(q=>q.p)]);advance(o.p,c,1/60,!!o.f.board);o.shown=true;});tape.add(1/60,p,crewP,c);}
+Math.random=real;const take=tape.done(true);if(J.time||J.sky)take.air={time:J.time||'own',sky:J.sky||'own'};
 const W=makeWorld(document.getElementById('c'),{hud(){},taped(){},hear(){},run:J.run,weather:{time:J.time,sky:J.sky},input(){},labels:{me:document.createElement('b')}});
 W.setMe(look);W.setBots(friends.map(f=>({sport:f.board?'board':'ski',goofy:!!f.goofy,cm:176,kg:72,skin:f.skin||'#8a5a3c',...WARDROBE.kit(f.kit),...f.wear,name:'',ids:[],bag:[],air:[{}],lane:0,pace:12,el:document.createElement('b')})));
 await new Promise(r=>setTimeout(r,1500));
+if(friends.length){W.dressBots();await W.rivals(friends.map((_,i)=>i));} // friends get a whole body before the first picture
 if(J.lesson){W.setBots([]);W.show?.();W.demo(TRICKS.byId[J.lesson].motion,()=>{});W.run(false);W.size(J.w,J.h);const cv=document.getElementById('c'),f=document.createElement('canvas');f.width=J.w;f.height=J.h;
   for(let i=0;i<8&&J.zoom;i++){W.camera('zoom');break;}
   window.shoot=d=>{W.seek(d);f.getContext('2d').drawImage(cv,0,0,J.w,J.h);return f.toDataURL('image/jpeg',.95);};window.ready=true;throw 0;}
@@ -48,7 +65,7 @@ if(J.mix||J.clips){
   const done=makeLooks(document.createElement('canvas'));film.lamp=e.lamp?1:0;film.grade=e.grade||'natural';film.soft=!!e.soft;let was=-1,at=-9;
   window.edit=e;window.total=EDIT.length(e);
   window.frame=(t,dtOut)=>{const {i,src}=EDIT.at(e,t),c=e.clips[i],cut=i!==was||Math.abs(t-at)>.2,pace=EDIT.pace(c,src),dt=cut?0:dtOut*pace,n=cut?1:J.slices;
-    for(let k=1;k<=n;k++){want={open:cut?0:dt/2/n,exporting:true,src:cut?src:src-dt/2+dt/2*k/n,dt:cut?0:k===1?dt/2+dt/2/n:dt/2/n,cut,cam:c.cam,angle:c.angle,filmer:c.filmer,look:c.look,size:c.size||0,shake:c.shake,film,shot:c.shot||null};W.shoot(want.dt);g.globalAlpha=1/k;g.drawImage(canvas,0,0,J.w,J.h);}
+    for(let k=1;k<=n;k++){want={open:cut?0:dt/2/n,exporting:true,src:cut?src:src-dt/2+dt/2*k/n,dt:cut?0:k===1?dt/2+dt/2/n:dt/2/n,cut,cam:c.cam,angle:c.angle,filmer:c.filmer,look:c.look,size:c.size||0,shake:c.shake,film,shot:c.shot||null};W.shoot(want.dt);if(cut&&friends.length)W.shoot(0);g.globalAlpha=1/k;g.drawImage(canvas,0,0,J.w,J.h);}
     g.globalAlpha=1;was=i;at=t;done.canvas.width=J.w;done.canvas.height=J.h;const ok=done.draw(flat,null,J.w,J.h,{look:LOOKS.of(e,c),amount:1,time:t,push:LOOKS.push(EDIT.going(e,t))});return (ok?done.canvas:flat).toDataURL('image/jpeg',.94);};
 }
 /* The sound of the edit, made without playing it. Every moment is read from the same recording as the pictures. */
@@ -69,15 +86,15 @@ const tidied=s=>[['drawFlags(flags, all);',''],["const dye = M('#3f7fe0', { ","c
 // No names on a film that goes out: the prints with lettering give way to the painted ones.
 const unnamed=s=>[['/ .7 * 4))(','/ .7 * 3))('],['FLAG(o.art % FLAGS)','FLAG(2 + o.art % 4)']].reduce((s,[a,b])=>{if(!s.includes(a))throw Error('film.js: '+a+' is gone from artwork.js');return s.replace(a,b);},s);
 const TYPES={'.js':'text/javascript','.webp':'image/webp','.css':'text/css','.mp3':'audio/mpeg'};
-http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/'){r.setHeader('content-type','text/html');return r.end(page);}try{let b=u.startsWith('/ears/')?fs.readFileSync(path.join(process.env.EARS||ROOT,path.normalize(u.slice(5)))):fs.readFileSync(path.join(ROOT,path.normalize(u)));if(job.clean&&u==='/mountain.js')b=tidied(b+'');if(job.clean&&u==='/artwork.js')b=unnamed(b+'');r.setHeader('content-type',TYPES[path.extname(u)]||'application/octet-stream');r.end(b);}catch{r.statusCode=404;r.end();}}).listen(0,async function(){
+http.createServer((q,r)=>{const u=q.url.split('?')[0];if(u==='/'){r.setHeader('content-type','text/html');return r.end(page);}try{let b=u.startsWith('/ears/')?fs.readFileSync(path.join(process.env.EARS||ROOT,path.normalize(u.slice(5)))):fs.readFileSync(path.join(ROOT,path.normalize(u)));if(job.clean&&u==='/mountain.js')b=tidied(b+'');if(job.clean&&u==='/artwork.js')b=unnamed(b+'');if(job.clean&&u.endsWith('view.js'))b=(b+'').replace(/(['"`])STEEZ!?\1/g,"'PARK'");r.setHeader('content-type',TYPES[path.extname(u)]||'application/octet-stream');r.end(b);}catch{r.statusCode=404;r.end();}}).listen(0,async function(){
   const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:job.w,height:job.h}});
   let up=false;p.on('pageerror',e=>{if(!e?.message||e.message==='0')return;console.log('page:',e.message,(e.stack||'').split('\n')[1]||'');if(!up)process.exit(1);});p.on('console',m=>m.type()==='error'&&console.log(m.text().slice(0,300)));
   await p.goto('http://localhost:'+this.address().port);await p.waitForFunction('window.ready',null,{timeout:45000});up=true;
   fs.mkdirSync(out,{recursive:true});const save=(n,d)=>fs.writeFileSync(path.join(out,n),Buffer.from(d.split(',')[1],'base64'));
   if(job.lesson){for(let i=0;i<job.frames;i++)save(String(i).padStart(4,'0')+'.jpg',await p.evaluate(d=>window.shoot(d),job.lo+(job.hi-job.lo)*i/(job.frames-1)));}
-  else if(job.find){const T=job.times?job.times.map(t=>({off:t,best:t,land:t,name:'at'})):await p.evaluate('window.tricks.map(t=>({off:t.off,best:t.best,land:t.land,rail:t.rail,name:t.name}))');console.log('length',await p.evaluate('window.len'));
+  else if(job.find){const T=job.times?job.times.map(t=>({off:t,best:t,land:t,name:'at'})):await p.evaluate('window.tricks.map(t=>({off:t.off,best:t.best,land:t.land,rail:t.rail,name:t.name}))');console.log('length',await p.evaluate('window.len'),JSON.stringify(await p.evaluate('window.said')),'fell',await p.evaluate('window.fell||0'));
     for(const [i,t] of T.entries()){console.log(i,t.name,t.rail?'rail':'',t.off.toFixed(1),t.best.toFixed(2),t.land.toFixed(1));for(const cam of job.cams||[job.cam]){await p.evaluate(()=>window.reset());save(`${String(i).padStart(2,'0')}-${cam.replace(':','-')}.jpg`,await p.evaluate(([t,c])=>window.shoot(t,c),[t.best,cam]));}}}
-  else if(job.mix||job.clips){const total=await p.evaluate('window.total'),[a,z]=job.only||[0,total];console.log('film',total.toFixed(1),JSON.stringify(await p.evaluate('window.edit.clips.map(c=>[+c.from.toFixed(1),+c.to.toFixed(1),c.angle?.id||c.cam,c.fx||"",(c.hits||[]).map(h=>h.kind).join()])')));
+  else if(job.mix||job.clips){const total=await p.evaluate('window.total'),[a,z]=job.only||[0,total];console.log('said',JSON.stringify(await p.evaluate('window.said')),'fell',await p.evaluate('window.fell||0'));console.log('film',total.toFixed(1),JSON.stringify(await p.evaluate('window.edit.clips.map(c=>[+c.from.toFixed(1),+c.to.toFixed(1),c.angle?.id||c.cam,c.fx||"",(c.hits||[]).map(h=>h.kind).join()])')));
     const n=Math.round((Math.min(z,total)-a)*job.fps),t0=Date.now(),step=job.step||1;for(let i=0;i<n;i+=step)save(String(i).padStart(4,'0')+'.jpg',await p.evaluate(([t,d])=>window.frame(t,d),[a+i/job.fps,1/job.fps]));console.log('sec/frame',((Date.now()-t0)/1000/Math.ceil(n/step)).toFixed(2));
     if(job.sound){const pcm=Buffer.from(await p.evaluate(([a,z])=>window.sound(a,z),[a,Math.min(z,total)]),'base64'),h=Buffer.alloc(44);h.write('RIFF',0);h.writeUInt32LE(36+pcm.length,4);h.write('WAVEfmt ',8);h.writeUInt32LE(16,16);h.writeUInt16LE(1,20);h.writeUInt16LE(2,22);h.writeUInt32LE(48000,24);h.writeUInt32LE(192000,28);h.writeUInt16LE(4,32);h.writeUInt16LE(16,34);h.write('data',36);h.writeUInt32LE(pcm.length,40);fs.writeFileSync(path.join(out,'sound.wav'),Buffer.concat([h,pcm]));}}
   else{const n=Math.round(job.secs*job.fps);const t0=Date.now();for(let i=0;i<n;i++){save(String(i).padStart(4,'0')+'.jpg',await p.evaluate(t=>window.shoot(t),job.from+i/job.fps*job.rate));if(i===5)console.log('sec/frame',((Date.now()-t0)/6000).toFixed(2));}}

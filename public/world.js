@@ -467,7 +467,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       reel.owed%=1;mark(P,me,mine,dt);
     }
     others=bots.filter((b,i)=>{const p=b.p, ok=reel.bots[i]?.(p,f.src,course);if(ok&&p.shown)return true;if(b.r)b.r.root.visible=false;return false;});
-    crowd.draw(others,course,bodies({phone:device.phone,step}));
+    crowd.draw(others,course,bodies({phone:device.phone,step}),1.2); // friends may stand right by the lens
   }
   // The grab you get when one hand is busy with the camera pole.
   const freed=(board,id)=>{const s=me?.o.selfie?.on?me.o.selfie:me?.o.cell;return s?.on?SELFIE.free({pole:1,poleHand:s.hand,board,goofy:!!me.o.goofy},id):me?.boom?SELFIE.free({boom:1,board,goofy:!!me.o.goofy},id):id;};

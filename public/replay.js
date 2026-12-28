@@ -59,8 +59,8 @@ export function makeTape(info,bots=0){
       t+=dt;
     },
     // Too short to be worth keeping gives nothing.
-    done(){
-      if(t<2||moved<12)return null;
+    done(any){ // `any` keeps a take where nobody went anywhere, for films of people standing about
+      if(!any&&(t<2||moved<12))return null;
       const main=me.done();
       return {...info,length:main.time.at(-1),top,marks,me:main,bots:others.map(o=>o.done())};
     }
