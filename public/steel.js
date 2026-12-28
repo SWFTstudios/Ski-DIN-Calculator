@@ -140,8 +140,10 @@ export function deckPose(p,pose,lateral,forward,face,H,free=1){
   if(w<.002)return;
   const across=ease((Math.abs(lateral)-.25)/.6), x=p.seesaw*w, sink=p.stomp*w, load=p.press*w, much=Math.abs(load), side=across*much, tail=side*(load<0?1:0);
   // Nose or tail first in body terms: + is the nose going down.
-  pose.pitch[0]+=face*x*mix(.05,.2,across)+load*mix(.05,.15,across);
-  pose.hipX+=.078*x+.03*face*load;
+  pose.pitch[0]+=face*x*mix(.05,.2,across)+load*mix(.05,.05,across);
+  // The board gives: flat under the loaded boot, up in one long curve to the other end. `give` is how soft it is, 1 for a normal park board.
+  const soft=p.give||{};pose.arc=load*Math.abs(load)**.4*mix(.52,.66,across)*(.6*(soft.mid??1)+.4*((load>0?soft.tail:soft.nose)??1));
+  pose.hipX+=.078*x+(.03+.055*across)*face*load;pose.tilt-=.1*side*Math.sign(load)*face;
   pose.tilt-=.13*x;pose.twist-=.1*x*across;
   // Long legs onto it, a deep sink, and a small pump with every rock. In a press the free leg is nearly straight, so you stand taller.
   pose.crouch+=.34*sink-.13*(1-sink)*across+.1*x*x-.26*much*(1-across)-.1*tail*(1-sink);
