@@ -4,6 +4,7 @@ import * as THREE from './vendor/three-0.170.0.module.min.js';
 import {snow,buildPiece,makeCourse} from './course.js';
 import {pieceOf,reach,clash,encode,ownRun,HILLS,topOf,SIDE} from './parks.js';
 import {speeds,testJump} from './parkfit.js';
+import {scoreOf} from './scoresheet.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const LIME=new THREE.Color('#c8ff00'), RED=new THREE.Color('#ff3b30'), ARC={good:'#c8ff00',short:'#ffb21a',long:'#ff3b30',hard:'#ff3b30'};
 /* o: {scene, cam, canvas, course(), again()}. `again` draws one picture when nothing is moving. */
@@ -50,6 +51,22 @@ export function makeParkView({scene,cam,canvas,course,again}){
     return speed;
   }
   let speed=()=>0;
+  /* ---------- the best line ---------- */
+  // A ribbon over the snow and the steel, the way flow() would send a rider down.
+  let ribbon=null;
+  function drawLine(line){
+    if(ribbon){clear(ribbon);ribbon=null;}if(!line||line.length<2)return;const c=course(), P=[], I=[];
+    const put=(s,x,y)=>{const n=P.length/3, X=c.centre(s)+x;P.push(X-.16,y,s,X+.16,y,s);if(n)I.push(n-2,n-1,n,n,n-1,n+1);};
+    const on=(p,s)=>p.f.kind==='rail'?c.railY(p.f,s)+.1:c.height(s,p.x+(p.y-p.x)*(s-p.s)/Math.max(.1,p.to-p.s))+.14, across=(p,s)=>p.f.kind==='rail'?p.f.x+(p.f.side?.(s-p.f.s)||0):p.x+(p.y-p.x)*(s-p.s)/Math.max(.1,p.to-p.s);
+    let from=line[0].s;line.forEach((p,i)=>{
+      const q=line[i+1], to=q&&q.s<p.to?Math.max(from+.4,Math.min(p.to,Math.max(q.s,from)+1.2)):p.to;
+      for(let s=from;s<to;s+=.5)put(s,across(p,s),on(p,s));put(to,across(p,to),on(p,to));if(!q)return;
+      const a=to, b=Math.max(q.s,to+.8), n=Math.ceil((b-a)/.6), x0=across(p,to), y0=on(p,to), x1=across(q,b), y1=on(q,b), hop=q.how!=='snow';
+      for(let k=1;k<n;k++){const u=k/n, s=a+(b-a)*u, x=x0+(x1-x0)*u*u*(3-2*u);put(s,x,hop?y0+(y1-y0)*u+1.4*u*(1-u):c.height(s,x)+.14);}from=b;
+    });
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(P),3));g.setIndex(I);
+    ribbon=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:'#ff2e88',side:THREE.DoubleSide,transparent:true,opacity:.92,depthWrite:false,fog:false}));ribbon.frustumCulled=false;ribbon.renderOrder=4;group.add(ribbon);
+  }
   /* ---------- touch ---------- */
   // Where a point on the screen meets the snow.
   function hit(px,py){
@@ -101,7 +118,9 @@ export function makeParkView({scene,cam,canvas,course,again}){
     get on(){return !!on;}, get at(){return now;}, get holding(){return !!held;}, pace:(c,s)=>speeds(c)(s),
     /* `ui` hears what your finger does: pick(item or null), hold(where it is now, fits), drop(item, where, fits). */
     open(ui,p){on=ui;park=p;scene.add(group);picked=held=null;speed=drawArcs();Object.assign(at,{s:p.items.length?Math.min(...p.items.map(o=>o.s))+20:90,x:0,far:46,up:.62,turn:0});Object.assign(now,at);},
-    close(){on=park=picked=held=grab=null;fingers.clear();if(body){clear(body.mesh);body=null;}arcs.forEach(clear);arcs=[];group.removeFromParent();},
+    close(){on=park=picked=held=grab=null;fingers.clear();if(body){clear(body.mesh);body=null;}arcs.forEach(clear);arcs=[];drawLine(null);group.removeFromParent();},
+    // How the park scores now, and its best line on the snow (null takes the line away).
+    score:()=>scoreOf(course()), line(l){drawLine(l);stir();},
     // The park changed and the hill has been built again.
     set(p,o){park=p;picked=o;held=null;speed=drawArcs();stir();},
     pick(o){picked=o;stir();},
