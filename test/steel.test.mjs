@@ -28,7 +28,7 @@ test('Straight along a box the boots are together, both skis flat, and the arms 
   const gap = o.map(q => q.hands[0].y - q.hands[1].y); assert.ok(Math.max(...gap) - Math.min(...gap) > .05);
 });
 test('A thin rail carries one ski, and the other rides lower beside it and tips by itself', () => {
-  const o = settled(ride({ level: 'intermediate' })), q = o.at(-1), stood = q.p.stood > 0 ? 0 : 1, loose = 1 - stood;
+  const o = settled(ride({ level: 'intermediate', act: p => { if (p.rail) p.move = Math.max(-1, Math.min(1, (.4 - p.tip) * 2.6 - p.tipV * .6)); } })), q = o.at(-1), stood = q.p.stood > 0 ? 0 : 1, loose = 1 - stood;
   assert.ok(Math.abs(feet(q)[stood]) < .03, feet(q)); assert.ok(feet(q)[loose] > .1); assert.ok(q.steps[loose].lift < q.steps[stood].lift - .02);
   const tips = o.map(x => x.steps[loose].pitch - x.steps[stood].pitch); assert.ok(Math.max(...tips) - Math.min(...tips) > .04);
 });
