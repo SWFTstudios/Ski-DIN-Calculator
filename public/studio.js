@@ -270,6 +270,19 @@ function makeStudio(app){
     loop=null;
     if($('stLoop'))$('stLoop').textContent='Loop at ¼×';
   }
+  /* What the rider calls out (callouts.js). The plan is made again after every edit, and once more when the voice is here and its real lengths are known. */
+  const voice=CALLOUTS.makeVoice();
+  let calls=[], spoken=[], lines=null, callNo=0;
+  const calling=()=>edit.callouts??'voice', whose=()=>edit.voice||app.voice?.()||CALLOUTS.VOICES[0][0];
+  async function callOut(){
+    const mine=++callNo;lines=null;spoken=[];voice.hush();if(!edit||calling()==='off')return;
+    const make=length=>CALLOUTS.plan(calls,{when:src=>EDIT.when(edit,src),total:total(),seed:String((take.parts?take.id:take.at)||''),length});
+    calls.forEach((c,i)=>{c.how=CALLOUTS.tone(c,i,whose(),edit.tone,String(take.at||''));c.after=c.how==='whisper'&&edit.tone!=='whisper'?'':c.how;}); // a whispered call still gets a cheer out loud
+    spoken=make();if(calling()!=='voice'||!calls.length)return;
+    // Every way a line could be said, so the plan can choose by how long each really takes.
+    try{const got=await voice.ready(whose(),CALLOUTS.every(calls),calls.flatMap(c=>[c.how,c.after]));if(mine!==callNo||!edit)return;spoken=make(got.length);lines=got;}
+    catch(e){console.warn(e);if(mine===callNo&&playing)say('The voice needs signal the first time. The words still show.');}
+  }
   const flush=()=>{clearTimeout(saveAt);const x=unsaved;unsaved=null;if(x)TAKES.put(x).catch(()=>say('This browser couldn’t save your edit. Save the video before you leave.'));};
   const store=later=>{if(unsaved!==take)flush();unsaved=take;clearTimeout(saveAt);if(later)saveAt=setTimeout(flush,250);else flush();};
 
@@ -293,7 +306,7 @@ function makeStudio(app){
     const now=here(), c=edit.clips[now.i];
     if(now.i!==was.i&&(Math.abs(c.from-edit.clips[was.i].to)>.05||c.cam!==edit.clips[was.i].cam))jumped=true;
     const pace=EDIT.pace(c,now.src), dt=jumped||t<before?0:c.ramp&&now.i===was.i?Math.max(0,now.src-was.src):(t-before)*pace, {fps,turn}=EDIT.shutter(edit), open=busy?.slice?busy.slice*pace:turn*Math.min(dt,pace/fps);
-    return {open,exporting:!!busy,src:now.src,dt,cut:jumped,cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,film:film(),shot:c.cam==='action'?c.shot:null,self:framed(c,now.src),cell:ringing(c,now.src),filmer:c.cam==='follow'?c.filmer:null,angle:c.cam==='angle'?c.angle:null};
+    return {open,exporting:!!busy,src:now.src,dt,cut:jumped,cam:c.cam,look:c.look,size:c.size||0,shake:c.shake,film:film(),shot:c.cam==='action'?c.shot:null,self:framed(c,now.src),cell:ringing(c,now.src),hear:busy?.hear,filmer:c.cam==='follow'?c.filmer:null,angle:c.cam==='angle'?c.angle:null};
   }
   // A card of the storyboard that isn't ridden yet, so the film plays from start to end all the same.
   function slate(g,w,h,{n,name,sub}){
@@ -327,6 +340,7 @@ function makeStudio(app){
       g.fillText(edit.title,w/2,h*.3);g.globalAlpha=1;
     }
     g.shadowColor='transparent';
+    CALLOUTS.draw(g,w,h,spoken,t);
     LOOKS.words(g,w,h,looking(),t,new Date(take.at||Date.now()));
   }
   /* The look and the hits go on last, over the picture and the words together. Gives back the finished picture, or nothing if there is
@@ -338,7 +352,8 @@ function makeStudio(app){
   }
   function drawn(){
     if(busy||pose)return;
-    if(coach)return marked();
+    if(coach){voice.hush();voice.hill(false);return marked();}
+    if(playing&&speed===1&&!loop){voice.tick(t,spoken,lines);voice.hill(calling()==='voice');}else{voice.hush();voice.hill(false);}
     const k=Math.min(2,devicePixelRatio||1), w=Math.round(over.clientWidth*k), h=Math.round(over.clientHeight*k);
     if(over.width!==w||over.height!==h){over.width=w;over.height=h;}
     const g=over.getContext('2d');g.clearRect(0,0,w,h);if(w&&h){draw(g,w,h);const c=$('canvas'), z=Math.min(1,1400/Math.max(w,h));finish.canvas.hidden=!finished(c,over,Math.round(w*z),Math.round(h*z));}
@@ -346,11 +361,11 @@ function makeStudio(app){
   }
   let coach=null, COACH=null; // the lesson on screen, in place of the edit
   const refresh=()=>{if(take&&W()&&!playing&&!busy&&!pose)W().shoot(0);};
-  function go(to){endLoop();t=Math.min(total(),Math.max(0,to));cut=true;refresh();}
-  function play(){if(busy)return;clearTimeout(tasting);if(t>=total()-.02&&speed>0){t=0;cut=true;}playing=true;W().run(true);buttons();}
+  function go(to){voice.hush();endLoop();t=Math.min(total(),Math.max(0,to));cut=true;refresh();}
+  function play(){if(busy)return;if(calling()==='voice')voice.wake();clearTimeout(tasting);if(t>=total()-.02&&speed>0){t=0;cut=true;}playing=true;W().run(true);buttons();}
   let tasting=0, showing=0;
   const shaky=v=>+v?Math.round(v)+'%':'None';
-  function stop(){clearTimeout(tasting);clearTimeout(showing);playing=false;speed=1;W()?.run(false);buttons();line?.films();}
+  function stop(){voice.hush();voice.hill(false);clearTimeout(tasting);clearTimeout(showing);playing=false;speed=1;W()?.run(false);buttons();line?.films();}
   // Play a second or so around a change, so you see at once what it does.
   function taste(from,secs){stop();t=Math.max(0,from);cut=true;play();tasting=setTimeout(stop,secs*1000);}
 
@@ -471,6 +486,9 @@ function makeStudio(app){
       else if(d.angle)useAngle(d.angle,c);
       else if(b.closest('[data-tab=selfie]'))reframing(b,c);
       else if(d.shape)change(()=>{edit.shape=d.shape;fit();});
+      else if(d.callouts)change(()=>{edit.callouts=d.callouts;});
+      else if(d.voice){change(()=>{edit.voice=d.voice;});hearVoice();}
+      else if(d.tone){change(()=>{edit.tone=d.tone;});hearVoice();}
       else if(d.words)change(()=>{edit.stamp=d.words==='on';});
       else if(d.drop){if(b.dataset.sure){const x=take;takes=takes.filter(k=>k!==x);clearTimeout(saveAt);unsaved=null;TAKES.remove(x.id).catch(()=>{});app.changed();const on=takes.find(k=>!k.parts||k.parts.length);if(on)load(on);else app.leave();}else{b.dataset.sure=1;b.textContent='Tap again to delete it for good';}}
     });
@@ -615,8 +633,13 @@ function makeStudio(app){
   // The 360 camera is only there when you rode with it.
   const dressing=x=>x.parts?c=>(c.slate?x:FILM.at(x,c.from)).rider:x.rider, wornOn=c=>(take.parts?dressing(take)(c):take.rider)?.selfie, worn=()=>wornOn(edit.clips[here().i]), cams=()=>worn()?.on?[['self','360° selfie'],...app.cameras.filter(real_)]:app.cameras.filter(real_), real_=([k])=>k!=='follow'||!!W()?.filming;
   const camName=c=>cams().find(([k,,v])=>JSON.stringify(v??k)===JSON.stringify(c.cam))?.[0];
+  // Picking a voice says the first trick of the line in it.
+  async function hearVoice(){
+    voice.wake();const first=calls.find(c=>!c.plain), s=(first?.a?'going for a ':'alright, ')+(first?.say||'here we go');
+    try{const id=whose(), how=edit.tone==='mix'||!edit.tone||!CALLOUTS.WAYS[id]?'':edit.tone.replace('talk',''), got=await voice.ready(id,[s],[how]);if(edit&&whose()===id&&!playing)voice.taste(got,s,how);}catch{say('That voice needs signal the first time.');}
+  }
   function parts(){
-    endLoop();
+    endLoop();callOut();
     windows=EDIT.windows(edit,events);
     const pick=$('stEvent');
     pick.innerHTML=windows.map((w,i)=>`<option value="${i}">${clock(w.time)} · ${app.esc(w.name)}</option>`).join('')||'<option>No landings in this edit</option>';
@@ -663,7 +686,8 @@ function makeStudio(app){
       ${worn()?.on?selfieTools(c):''}<section data-tab="clip"><h3>Clip ${i+1} of ${edit.clips.length}</h3>
         <div class="stChips" data-keep="cuts"><button data-do="split">Split</button><button data-do="remove">Delete</button><button data-do="start">Trim start</button><button data-do="end">Trim end</button><button data-do="copy">Repeat</button>${edit.clips.length>1?'<button data-do="left">Move back</button><button data-do="right">Move on</button>':''}</div>
         ${pick('Speed',EDIT.SPEEDS.map(v=>[v,v+'×']),c.rate)}${pick('Ramp',EDIT.RAMPS,c.ramped||'none','Speed ramp')}</section>
-      <section data-tab="text"><h3>Text</h3><label class="stRowOf"><span>Title</span><input id="stTitle" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Opening title" value="${app.esc(edit.title)}"></label>
+      <section data-tab="text"><h3>Text</h3>${pick('Callouts',[['voice','Voice and words'],['text','Words'],['off','Off']],calling(),'Trick callouts')}
+        ${calling()==='voice'?pick('Voice',CALLOUTS.VOICES,whose(),'Rider’s voice')+(CALLOUTS.WAYS[whose()]?pick('Tone',CALLOUTS.TONES,edit.tone||'mix','How they talk'):''):''}<label class="stRowOf"><span>Title</span><input id="stTitle" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Opening title" value="${app.esc(edit.title)}"></label>
         ${pick('Words',[['on','Show'],['off','Hide']],edit.stamp?'on':'off','Speed and tricks')}</section>
       <section data-tab="video"><h3>Shape</h3>${pick('Shape',Object.entries(EDIT.SHAPES).map(([k,v])=>[k,`<i class="ratio" style="aspect-ratio:${v[1]}/${v[2]}"></i>${v[0]}`]),edit.shape)}
         <div class="stChips">${app.cloud?'<button data-do="project" id="stProject">Save project to my account</button>':''}<button data-drop="1">${take.parts?'Delete this film':'Delete this line'}</button></div></section>`;
@@ -886,6 +910,8 @@ function makeStudio(app){
     $('ghostHelp').textContent=peers.length?'Cyan rider at the same downhill distance. Preview only.':'Record another run on this mountain to compare.';
     const pole=(x.parts||[x]).some(p=>p.rider?.selfie?.on);root.classList.toggle('has360',pole);if(!pole&&tab==='selfie')tab='';
     fit();tricks=W().film(x,{step,drawn,fps:()=>playing&&!busy&&!loop?EDIT.shutter(edit).fps:0})||[];
+    // A film has the runs of its cards one after the other, each with its own rider.
+    calls=(x.parts?x.parts.flatMap(p=>CALLOUTS.read(p,p.tricks,app.grab).map(c=>({...c,off:c.off+p.base,land:c.land+p.base}))):CALLOUTS.read(x,tricks,app.grab));
     app.phones?.()?.edit?.({state:tellPhone,command:phoned});
     say('');parts();show(tab&&tab!=='study'&&tab!=='coach'?tab:x.rider?.selfie?.on?'selfie':'tricks');refresh();portraits();
   }
@@ -894,7 +920,7 @@ function makeStudio(app){
     const ready_=takes.filter(x=>!x.parts||x.parts.length);if(!ready_.length){app.leave();return;}
     if(!take)await load(ready_.find(x=>x.id===id)||ready_[0]);
   }
-  function close(){wanted=null;if(!take)return;coach=null;panel.hide();busy?.stop();stop();clearInterval(padTimer);app.phones?.()?.edit?.(null);clearTimeout(developing);wantedPics.clear();facing=[];take=edit=null;line=null;finish.canvas.hidden=true;enlarge(false);document.body.classList.remove('stTv');clearTimeout(noteAt);W()?.film(null);root.innerHTML='';over.width=0;}
+  function close(){wanted=null;callNo++;if(!take)return;coach=null;panel.hide();busy?.stop();stop();clearInterval(padTimer);app.phones?.()?.edit?.(null);clearTimeout(developing);wantedPics.clear();facing=[];take=edit=null;line=null;finish.canvas.hidden=true;enlarge(false);document.body.classList.remove('stTv');clearTimeout(noteAt);W()?.film(null);root.innerHTML='';over.width=0;}
 
   /* ---------- the coach ----------
      Your own ride, slowed down and stopped at each moment that counts (coachview.js). It has a clock and a camera of its own, so the edit stays as it was. */
@@ -1043,12 +1069,13 @@ function makeStudio(app){
     app.sheet(`<canvas id="stPeek" aria-hidden="true"></canvas><h2>Saving your video</h2><p class="soft" id="stSaving" role="status">Getting ready…</p><progress id="stBar" max="1" value="0"></progress><div class="row"><button data-shut>Cancel</button></div>`,()=>job.stop());
     let file=null, problem='';
     try{
-      const {film}=await import('./video.js');
+      const [{film},{makeFilmSound}]=await Promise.all([import('./video.js'),import('./sound.js')]), heard=makeFilmSound();
+      const says=spoken, said=lines, hill=said&&await voice.hillFor().catch(()=>null);job.hear=(p,env)=>heard.hear(p,env,t);
       await document.fonts?.load('800 40px Archivo').catch(()=>{});if(marked)await document.fonts?.load('600 40px Archivo').catch(()=>{});
       const world=W(), began=performance.now(), sheet=document.createElement('canvas');let i=0;job.slice=open/parts;
       file=await film({
         width:w,height:h,seconds:length+(marked?MARK.END:0),fps,off:()=>job.off,
-        size:(a,b)=>world.size(a,b),
+        size:(a,b)=>world.size(a,b), sound:seconds=>heard.make(seconds,(ctx,out)=>{if(said)voice.lay(ctx,out,says,said);hill?.(ctx,out,length);},said?says.filter(x=>x.say).map(x=>[x.at,x.end]):[],length),
         // The first picture is a cut, so time only starts moving with the second.
         first(){i=0;t=0;cut=true;}, next(){i++;},
         /* One frame is a few moments from while the shutter was open, laid over each other, so arms, skis and snow all smear the way they
