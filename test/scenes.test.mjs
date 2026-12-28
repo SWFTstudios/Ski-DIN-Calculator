@@ -23,3 +23,11 @@ test('A backscratcher 180 has the heels up behind and one arm high, and lands ba
   let up=0;const r=watch('scratch-180',(p,t,{hands,head})=>{if((p.holds.scratch||0)>.9&&Math.max(...hands)>head+.15)up++;});
   assert.equal(r.falls,0);assert.ok(up>6,'one arm high for '+up+' pictures');
 });
+test('A method lays the rider right over in the air and has them back above the board for the snow',()=>{
+  let low=9,last=null,was=null,jump=0;const r=watch('b-grab-method-tweaked',(p,t,{hands,head})=>{if(p.surface==='air'){low=Math.min(low,head);if(was!==null)jump=Math.max(jump,Math.abs(head-was));was=head;last=head;}else was=null;});
+  assert.equal(r.falls,0);assert.ok(low<.75,'head '+low.toFixed(2));assert.ok(last>1.1,'comes down with the head at '+last.toFixed(2));assert.ok(jump<.09,'the head jumps '+jump.toFixed(2));
+});
+test('An indy without a tweak is quiet: the free hand stays below the shoulders',()=>{
+  let on=0,high=0;const r=watch('b-grab-indy',(p,t,{hands,head})=>{if((p.holds.indy||0)>.95){on++;if(Math.max(...hands)>head)high++;}});
+  assert.equal(r.falls,0);assert.ok(on>12&&!high,high+' of '+on);
+});

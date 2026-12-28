@@ -45,6 +45,7 @@ const AIR=1.0, TALL=.6, TUCK=.33, SNOW=.045, SLICK={rail:.07,box:.09};
 const LEAN=.92; // a body can hold about 53° of lean, which is what limits how tightly you can turn at speed
 const REACH=4;  // m/s² the legs can add by stretching to stay on the snow over a roller
 const SPRING=26, PRESS=45; // m/s² the snow can push a body up with: bumps, and the smooth face of a jump. Anything sharper the legs take
+const LAYOVER=-1.35; // how far a method lays you over, in radians
 const KERB=1.5; // m/s: the most a touchdown against something rising sends you back up. From there the snow has to push
 const FACE=.65; // share of a pop left at the end of a ramp, where the legs are already holding you up against it
 /* Over a kink the steel drops away and the body flies on, so the legs stretch to keep the feet on it. LEGS is how far they reach, in metres, and SINK
@@ -2206,7 +2207,9 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   if(drag)m.drag={put:drag,w:drag.w};else if(m.drag){m.drag.w*=Math.exp(-(m.drag.k=Math.min(16,(m.drag.k||0)+300*dt_))*dt_);if(!dt_||put||m.drag.w<.004)m.drag=null;}
   pose.aloft=air?1:0;pose.put=put||drag||(m.drag?{...m.drag.put,w:m.drag.w,stood:!air}:null);if(put?.free)pose.free=put.free;
   r.pose(pose);
-  if(air){orient(r,p.yaw,p.pitch,p.axis);if(drag)tipped(r,front(p,board),drag.lay*drag.w);if(p.cork)corked(r,p.turn,-.42*p.cork);}else if(board&&!rail&&Math.abs(p.settlePitch||0)>.002)orient(r,p.yaw+stop+(p.settleYaw||0),p.settlePitch,0);else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);
+  // A method pushed all the way lays the whole of you over in the air, until the board stands up beside you. You are back over it before the snow.
+  const over_=clamp(follow_(m.laidOver||={on:1,x:0,m:0,v:0},air&&board&&!drag?(p.holds.method||0)*(.85+.15*ease_(p.bone))*(1-clamp(Math.abs(p.flip)-.6,0,1))*clamp((p.left-.12)*3.6,0,1):0,air?11:14,dt_),0,1);
+  if(air){orient(r,p.yaw,p.pitch,p.axis);if(drag)tipped(r,front(p,board),drag.lay*drag.w);if(p.cork)corked(r,p.turn,-.42*p.cork);if(over_>.002)tipped(r,front(p,board),LAYOVER*over_);}else if(board&&!rail&&Math.abs(p.settlePitch||0)>.002)orient(r,p.yaw+stop+(p.settleYaw||0),p.settlePitch,0);else r.spin.rotation.set(0,p.yaw+stop+(p.settleYaw||0),0);
   const swung_=p.sweep>.002&&!air&&!rail&&!p.wall?ease_(p.sweep):0;
   lay(r,bend,p.lie,p.turn,(rail||tipping?-leans*.34:-lean*(1-swung_))-1.15*sit*p.downSide,dig*(1-swung_),(p.wall||0)+p.sweepWall*swung_);
   // On the ground the whole body turns: `lay` onto the back or front, `roll` onto a side, `over` head over heels the way you were going.
