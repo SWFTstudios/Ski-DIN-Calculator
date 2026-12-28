@@ -78,7 +78,7 @@ def snowstep(i,kind,toe):
         for _ in range(34 if deep else 15): # bubbles closing: each a small note going up
             k=int((.03+(.32 if deep else .24)*R.random()**1.5)*SR); m=.004+.013*R.random(); f=(420 if deep else 300)*(5 if deep else 3)**R.random(); u=np.arange(min(int(m*6*SR),n-k))/SR; g[k:k+len(u)]+=R.random()**1.6*np.sin(TAU*f*(u+5*u*u))*np.exp(-u/m)
         sheet=band(noise(n)*uneven(S),500 if deep else 220,4200 if deep else 1500)*uneven(S)*(bump(t,.02,.008,.05)+(.45 if deep else .3)*bump(t,.11,.04,.08))*wander(S,9,40,.6); sheet/=abs(sheet).max()
-        a=[(0,.5 if deep else .55,sheet),(0,.28 if deep else .22,g/abs(g).max()),(0,.25*w,weight(96,36))]
+        a=[(0,.5 if deep else .55,sheet),(0,.07 if deep else 0,g/abs(g).max()),(0,.25*w,weight(96,36))]
         return mixdown(S,*a) if deep else mixdown(S,*a,(0,.4,real(DEEP,j,.3,180,1500)),(.01,.2,crush(.25,P,8,260,800,.004,.006,7)))
     if kind=='grass': # dry stems standing in thin snow: they brush the shell and a few snap
         g=raw(f'footstep_grass_00{i%5}',220,3800,.92+.16*R.random()); return mixdown(.32,(0,.5,g[:int(.32*SR)]),(0,.3,real(CRISP,j,.28,200,2200)),(0,.16,lean(.32,.08,.05,.08,1800,4800)),(0,.3,crush(.3,push(.06,.04,.07),6,1500,3800,.0008,.012,2)),(0,.2*w,weight(90,36)))
@@ -174,20 +174,40 @@ def moving(secs,shape,step=2048): # noise whose spectrum changes as it goes: sha
     for i in range(0,n,step): k=(i+np.arange(2*step))%n; out[k]+=np.fft.irfft(np.fft.rfft(white[k]*np.sqrt(w))*shape(f,i/n))*np.sqrt(w)
     return out
 def slow(*parts): c=[(k,a,TAU*R.random()) for k,a in parts]; return lambda u: sum(a*np.sin(TAU*k*u+p) for k,a,p in c) # whole waves only, so it joins up
-def air(kind,secs=11):
-    if kind=='pines': # needles sigh higher and louder as a gust comes through
-        g=slow((1,.8),(2,.7),(5,.35),(9,.2)); h=slow((1,.6),(3,.6),(7,.3))
-        a=moving(secs,lambda f,u: np.exp(.75*g(u))*(bell(f,560*np.exp(.28*g(u)),1.3,1.15)+.5*np.exp(.4*h(u))*bell(f,150,1.4,1.4)))
-    elif kind=='ridge': # open ground: lower, hollow, with a note in it that wanders
-        g=slow((1,.7),(3,.6),(4,.4),(11,.2)); h=slow((2,.5),(3,.5),(8,.2))
-        a=moving(secs,lambda f,u: np.exp(.8*g(u))*(bell(f,170*np.exp(.3*g(u)),1.4,1.5)+.55/np.sqrt(1+(5*(f/(390*np.exp(.22*h(u)))-(390*np.exp(.22*h(u)))/f))**2)*bell(f,420,.5,1)))
-    else: # a town with snow on it: a far hum, and now and then a car going by a few streets away
-        cars=[(.12,.05,1),(.43,.07,.7),(.71,.04,.9)]; near=lambda u: sum(k*np.exp(-(((u-c+.5)%1-.5)/w)**2) for c,w,k in cars)
-        a=moving(secs,lambda f,u: .8*bell(f,85,1.6,1.3)+near(u)*(1.0*bell(f,300,1.2,1.5)+.35*bell(f,900,1.5,2)))
-    a=a/np.sqrt(np.mean(a*a))*.13; return np.tanh(a*1.2)/1.2
+"""Wind that swells and dies as one is what surf on a beach sounds like (Elombe: "an ocean resort"). So none of these ever gets louder or quieter as a whole.
+Mountain wind is a low, steady push with nothing bright in it, and a few thin whistles in it that come and go one by one, never together."""
+def whistles(secs,notes,deep): # [Hz, how loud, how narrow, whole waves round the loop]
+    out=0
+    for hz,g,q,k in notes:
+        a=slow((k,1),(k+2,.6)); p=slow((k+1,.6),(k+4,.4)); out=out+g*moving(secs,lambda f,u: np.exp(deep*a(u))/np.sqrt(1+(q*(f/(hz*np.exp(.09*p(u)))-hz*np.exp(.09*p(u))/f))**2))/3
+    return out
+def even(a,rms,step=.35): # the last of the swell is taken out, going round the join
+    k=int(step*SR); f=np.fft.rfft(np.hanning(2*k)/np.hanning(2*k).sum(),len(a)); e=np.sqrt(np.maximum(np.roll(np.fft.irfft(np.fft.rfft(a*a)*f,len(a)),-k),1e-12)); return np.tanh(a/e*rms*1.1)/1.1
+def air(kind):
+    if kind=='pines': return even(moving(7,lambda f,u: bell(f,190,1.2,1.0))+whistles(7,[(430,.9,5,2),(610,.7,7,3),(860,.35,9,5)],.5),.115)
+    if kind=='ridge': return even(moving(7,lambda f,u: bell(f,120,1.2,.9))+whistles(7,[(330,.9,8,3),(495,.6,11,2)],.55),.115)
+    if kind=='town': return even(moving(4,lambda f,u: bell(f,85,1.6,1.2)),.115) # a town under snow: a far hum and nothing else
+    if kind=='fire': # logs burning: dry snaps, sharp and far apart, some in quick runs, over a soft flutter
+        n=int(6*SR); out=.024*around(6,lambda f: bell(f,95,1.2,.9))*wander(6,3,11,.35)
+        for _ in range(32):
+            i=R.integers(n); big=R.random()**2.2
+            for _ in range(1+R.poisson(1.6)):
+                m=int(SR*.012); u=np.arange(m)/SR; lo=900+2600*R.random(); a=band(noise(m)*np.exp(-u/(.0006+.0016*R.random())),lo,9000); a/=abs(a).max(); out[(i+np.arange(m))%n]+=(.08+.85*big)*a*(.4+.6*R.random()); i+=int(SR*(.012+.06*R.random()))
+        return np.tanh(out)*.9
+    # Skis going past on packed snow: steel edges chattering, dry and scratchy, not a hiss
+    a=around(2.6,lambda f: bell(f,2300,.7,.8)+.5*bell(f,620,.8,.8))*wander(2.6,24,130,.75); return np.tanh(a/np.sqrt(np.mean(a*a))*.16)*.75
+"""What people do at the bottom of a ski hill, one at a time: skis knocked together, buckles snapped shut, a boot pushed into a binding, somebody stopping."""
+def life(kind,i):
+    if kind=='clack': # two skis, hollow and stiff, tapped base to base, then once more
+        o=.9+.2*R.random(); c=lambda: ring(.16,[(310*o,.7,.07),(790*o,1,.06),(1460*o,.6,.045),(2700*o,.3,.03)],3400); return mixdown(.5,(0,.8,c()),(0,.3,tap(900,5200,1.5)),(.11+.09*R.random(),.45,c()),(.23+.1*R.random(),.2*(i%2),c()))
+    if kind=='buckle': # the ratchet, then the lever snapping flat
+        t=lambda g:ring(.05,[(2300,1,.02),(3900,.7,.018),(6200,.35,.012)],6500)*g; return mixdown(.5,*[(.04*k+.01*R.random(),.22,t(1)) for k in range(2+i)],(.24,.8,t(1)),(.24,.5,ring(.09,[(620,1,.04),(1240,.5,.03)],3000)))
+    if kind=='bind': # toe down, then the heel piece claps shut
+        return mixdown(.6,(0,.35,ring(.08,[(540,1,.04),(1500,.5,.03)],3000)),(.22+.05*R.random(),.9,ring(.14,[(240,.8,.06),(980,1,.05),(2150,.7,.035),(3900,.3,.02)],4200)),(.22,.35,tap(900,6000,2)))
+    n=int(.75*SR); t=np.arange(n)/SR; a=band(noise(n),700,5200)*bump(t,.16,.09,.16)*wander(.75,28,120,.8)[:n]; return a/abs(a).max() # edges set hard across the hill
 
 # ---------- all of it in one file ----------
-SNOWS=['groomed','powder','crud','crust','ice','slush','water','grass']; FLOORS=['wood','concrete','stone','box','metal']; KINDS=['rail','handrail','tube','barrel','box','edge','stone','wood','bin','wall']; AIRS=['pines','ridge','town']
+SNOWS=['groomed','powder','crud','crust','ice','slush','water','grass']; FLOORS=['wood','concrete','stone','box','metal']; KINDS=['rail','handrail','tube','barrel','box','edge','stone','wood','bin','wall']; AIRS=['pines','ridge','town','fire','skis']; LIFE=['clack','buckle','bind','stop']
 def level(a,rms): # as loud as its neighbours over its loudest 50 ms, whatever its peak
     k=int(.05*SR); e=np.sqrt(np.convolve(a*a,np.ones(k)/k,'same').max()); a=a*rms/e; return np.tanh(a*1.1)/1.1
 def build():
@@ -206,6 +226,8 @@ def build():
         for i in range(2): put('hit_'+k,level(hit(i,k),.34))
     for k in KINDS: put('rub_'+k,slide(k),1)
     for k in AIRS: put('air_'+k,air(k),1)
+    for k in LIFE:
+        for i in range(3): put('life_'+k,level(life(k,i),.2))
     return np.concatenate(out),at
 if __name__=='__main__':
     a,at=build(); print(f'{len(a)/SR:.1f} s, top {abs(a).max():.2f}')

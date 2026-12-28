@@ -29,7 +29,7 @@ test('Each kind of snow has its own sound',()=>{
   const o={v:15,edge:.5}, [packed,powder,ice,slush]=['packed','powder','ice','slush'].map(snow=>at(o,{snow}));
   assert.ok(slush.slush>.3&&!packed.slush&&!ice.slush);assert.ok(powder.plume>.1&&!packed.plume);assert.ok(ice.glideHz>packed.glideHz&&packed.glideHz>powder.glideHz);
   const p={...spawn(hill,50,0)};
-  assert.equal(snowUnder(p,env).soft,0);assert.equal(snowUnder(p,{...env,off:5}).soft,1);assert.ok(snowUnder(p,{...env,down:1}).wet>.4);assert.equal(snowUnder(p,{...env,down:1,indoor:true}).wet,0);
+  assert.equal(snowUnder(p,env).soft,0);assert.equal(snowUnder(p,{...env,off:5}).soft,1);assert.equal(snowUnder(p,{...env,down:1}).wet,0,'the bottom of the hill is cold too');assert.equal(snowUnder(p,{...env,snow:'slush'}).wet,1);
 });
 test('A pop and a landing are each heard once on a real jump',()=>{
   const p=Object.assign(spawn(hill,50,0),{going:true,v:12}), heard=[];let was=null;
@@ -68,7 +68,7 @@ test('Every rail is made of something, and different ones do not sound alike',()
 test('Steps change with what is underfoot',()=>{
   const on=(e,p={})=>stepOn(snowUnder({...spawn(hill,50,0),...p},{...env,...e}));
   assert.equal(on({}),'groomed');assert.equal(on({soft:.9}),'powder');assert.equal(on({soft:.4}),'crud');assert.equal(on({snow:'ice'}),'ice');assert.equal(on({snow:'slush'}),'slush');
-  assert.equal(on({down:1}),'slush');assert.equal(on({down:1,under:{cold:true}}),'ice'); // slush freezes again at night
+  assert.equal(on({down:1}),'groomed'); // no puddles at the bottom of a ski hill
   assert.equal(on({soft:.9,under:{crust:true}}),'crust');assert.equal(on({soft:.9,under:{grass:true,crust:true}}),'grass');assert.equal(on({under:{melt:1}}),'water');assert.equal(on({under:{melt:.4}}),'slush');
   assert.equal(on({snow:'ice',under:{floor:'wood'}}),'wood');assert.equal(on({snow:'powder',under:{grass:true}}),'powder');
   for(const k of [...SNOWS,...FLOORS])for(const part of ['heel_','toe_'])assert.ok(MAP[part+k].length>2,part+k);
@@ -93,6 +93,12 @@ test('Fires melt the snow, and a crust lies only on open, ungroomed snow',()=>{
   const c={rails:[],decor:{},height:()=>0,snow:(s,x)=>x>10?1:0,woods:(s,x)=>x>200?1:0}, kinds=(x,o)=>Array.from({length:300},(_,i)=>underfoot(c,i*3,x,0,o));
   assert.ok(underfoot(c,50,0,0,{fires:[{s:50,x:.5}]}).melt>.9);assert.equal(underfoot(c,50,0,0,{fires:[{s:50,x:8}]}).melt,0);
   const share=a=>a.filter(o=>o.crust).length/a.length, day=share(kinds(20)), night=share(kinds(20,{cold:true}));assert.ok(day>.05&&day<.5&&night>day,`${day} ${night}`);assert.equal(share(kinds(0)),0);assert.equal(share(kinds(220)),0);
+});
+test('The bottom of the hill sounds like a ski hill: people and a lift near it, none far off or indoors',()=>{
+  assert.equal(at({v:0}).base,0);assert.equal(at({v:0},{base:.7}).base,.7);assert.equal(at({v:0},{base:.7,indoor:true}).base,0);
+  const by=at({v:0},{lift:{near:.8,pan:-.4}});assert.ok(by.cable>.2&&by.wheels>.2&&by.cablePan===-.4);assert.equal(at({v:0}).cable,0);
+  for(const k of ['air_pines','air_ridge','air_town','air_fire','air_skis','life_clack','life_buckle','life_bind','life_stop'])assert.ok(MAP[k],k);
+  assert.ok(at({v:15,edge:.8}).rasp>at({v:15}).rasp*1.5);assert.ok(at({v:15,edge:.8},{snow:'powder'}).rasp<.15);assert.equal(at({v:15,surface:'air'}).rasp,0);
 });
 test('Ordinary snow hardly crackles while you ride',()=>{assert.ok(at({v:15}).grit<at({v:15},{snow:'ice'}).grit*.25);});
 test('The sound file is served to players and kept for riding without signal',()=>{

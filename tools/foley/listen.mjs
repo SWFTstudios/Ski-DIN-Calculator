@@ -9,7 +9,7 @@ const clips=await page.evaluate(async()=>{
   if(foley)await foley.load(new OfflineAudioContext(1,44100,44100));
   async function run(secs,at,e={}){
     const ctx=new OfflineAudioContext(2,secs*44100,44100), desk=m.makeDesk(ctx);desk.level(.7,0,.02);let was=null;
-    for(let t=0;t<secs-.05;t+=1/60){const p={...base,...at(t)}, n={...env,...e};desk.set(m.mix(p,n),t,1/60,1);for(const [name,k,more] of m.events(was,p))desk.hit(name,k,{...m.snowUnder(p,n),...more},t+.005);was=m.keep(p);}
+    for(let t=0;t<secs-.05;t+=1/60){const p={...base,...at(t)}, n={...env,...typeof e==='function'?e(t):e};desk.set(m.mix(p,n),t,1/60,1);for(const [name,k,more] of m.events(was,p))desk.hit(name,k,{...m.snowUnder(p,n),...more},t+.005);was=m.keep(p);}
     const b=await ctx.startRendering(), a=b.getChannelData(0), c=b.getChannelData(1), i=new Int16Array(a.length*2);for(let k=0;k<a.length;k++){i[2*k]=Math.max(-1,Math.min(1,a[k]))*32767;i[2*k+1]=Math.max(-1,Math.min(1,c[k]))*32767;}
     const u=new Uint8Array(i.buffer);let s='';for(let k=0;k<u.length;k+=32768)s+=String.fromCharCode(...u.subarray(k,k+32768));return btoa(s);
   }
@@ -22,6 +22,7 @@ const clips=await page.evaluate(async()=>{
   for(const [k,r] of Object.entries(rails))out['rail-'+k]=await run(4.2,t=>t<.7?{v:9}:t<1?{v:9,surface:'air',popped:true,vy:3,airTime:t-.7}:t<2.7?{v:9-.4*(t-1),surface:r.box?'box':'rail',rail:r,load:1.4}:t<3.05?{v:8,surface:'air',airTime:t-2.7+.01,vy:2,popped:true}:{v:8,impact:.5,airTime:.4},{town:k==='handrail'||k==='stone'||k==='bin'});
   out['rail-wall']=await run(3.6,t=>t<.8?{v:9}:t<2.4?{v:8,surface:'snow',wallHold:1,impact:.4}:{v:7});
   out['air-forest']=await run(10,()=>({}));out['air-ridge']=await run(10,()=>({}),{woods:0});out['air-town']=await run(10,()=>({}),{town:true});
+  const near=n=>({near:n,pan:.3});out['base']=await run(14,()=>({}),{base:.9,down:1,fire:near(.35),lift:near(.4)});out['base-walk']=await run(8,walk(1.6),{base:.9,down:1,lift:near(.2)});out['passers']=await run(8,()=>({}),t=>({other:near(Math.max(0,Math.sin(t*1.6))**2)}));out['by-fire']=await run(8,()=>({}),{fire:near(.8),base:.5,down:1});
   out['ride-groomed']=await run(6,t=>({v:14,edge:.45*Math.sin(t*2.1)}));
   return out;
 });
