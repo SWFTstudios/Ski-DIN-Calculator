@@ -8,6 +8,7 @@ import { ready, cutCloth, topOf, onRack, pictureOf, LOWS, VESTS, beneath, opens,
 import { cutOpen, netOf, sheetOf, shadeOf } from './openfront.js';
 import { printOf } from './kioskprint.js';
 import { hat, soft, extras, COVERS } from './wear.js';
+import { hairdo } from './hair.js';
 import { read, trunk, HL, HR, SL, SR, HD, EL, ER, WL, KL, KR, FL, FR, TL } from './ragdoll.js';
 import { mitt, cuff, HOLD, EDGE } from './gloves.js';
 import { gear } from './stuff.js';
@@ -16,13 +17,14 @@ import { dangle } from './dangle.js';
 import { makeProd, makePartner, clearOfSnow, boombox, makeSwing, makePerch, BOX, DROP } from './carry.js';
 import { cutBody, bodyOf, limbsOf, SLEEVE } from './anatomy.js';
 import { restOn } from './drape.js';
-import { skinOf, furOf, eyesOf, bristleOf } from './face.js';
+import { skinOf, furOf, eyesOf, bristleOf, ownHair } from './face.js';
 import { feel as feeling } from './feelings.js';
 import { print, side as sideways, sideOn } from './scanned.js';
 import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, graphic, pole } from './kit.js';
 import { decal } from './decals.js';
 import { weight, chase, pendulum, edge, handle } from './flow.js';
 import { handOf } from './takeoff.js';
+import { skiBend } from './recoil.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), rad = d => d * Math.PI / 180;
 import { build, feel as rides, fromTag } from './shapes.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -266,7 +268,7 @@ export function makeRider(o) {
   const pivot = .52 * H; spin.rotation.order = 'YXZ'; spin.position.y = pivot; inner.position.y = -pivot;
   root.add(spin); spin.add(inner); inner.add(body);
   body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
-  const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf', 'trim', 'head', 'mark', 'under', 'hatInk', 'curb', 'scan', 'open', 'beneath', 'inner', 'boom']) if (o[k] || o[k] === 0) C[k] = o[k];
+  const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf', 'trim', 'head', 'mark', 'under', 'hatInk', 'curb', 'scan', 'open', 'beneath', 'inner', 'boom', 'style', 'wisps', 'tuck']) if (o[k] || o[k] === 0) C[k] = o[k];
   const caked = makeCaked(), painted = mats.painted = cake(gear(), caked, 'head'), soled = mats.soled = cake(gear(), caked, 'boot'), gloved = mats.gloved = cake(gear(), caked, 'hand'), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
   let L = cutBones(H), R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .092 * H * Math.sqrt(g) };
   // Draped clothes, if this outfit has them and they have loaded. Anything else wears the older sculpted ones.
@@ -296,16 +298,15 @@ export function makeRider(o) {
      flat on the snow. The end in the air keeps a little of the same curve, so the whole ski reads as one long smile.
      `from` to `to` is the part that curves, measured from the boot. Given how steeply the ski stands, `standAt` says how high that
      holds the boot and how far along the ski, ahead or behind, it meets the snow. */
-  const NOSE = .6, TAIL = .46, DEEP = .24; // about 35 degrees on the nose, 26 on the tail and 40 sitting right back, read off footage and photos
   const curve = end => { const from = foot * .5 + .02, tip = half + end * mid; return { from, to: from + (tip - from) * .62 }; };
   const standAt = (a, end) => { const { from, to } = curve(end), l = to - from; if (a < 1e-4) return { up: 0, out: 0 }; return { up: from * Math.sin(a) + l * (1 - Math.cos(a)) / a, out: from * Math.cos(a) + l * Math.sin(a) / a }; };
   // The chest goes first and the skis follow. Coming down, the skis drop first and the chest comes up last. `end` is 1 on the nose, -1 on the tail.
-  const pressOf = p => { const w = board ? 0 : clamp(p.press || 0, -1, 1) * (1 - (p.crossRail || 0)), k = Math.abs(w), end = w < 0 ? -1 : 1, deep = end < 0 ? clamp(p.sitBack || 0) : 0; return { end, deep, fold: 1 - (1 - k) ** 1.7, angle: (end > 0 ? NOSE : TAIL + DEEP * deep) * k ** 1.5 }; };
-  function curl(runner, a, end) {
+  const pressOf = p => { const w = board ? 0 : clamp(p.press || 0, -1, 1) * (1 - (p.crossRail || 0)), k = Math.abs(w), end = w < 0 ? -1 : 1, deep = end < 0 ? clamp(p.sitBack || 0) : 0; return { end, deep, fold: 1 - (1 - k) ** 1.7, angle: skiBend(w, deep) }; };
+  function curl(runner, a, end, other = a * .22) {
     const { attr, flat, shade, lit } = runner;
     for (let i = 0; i < attr.count; i++) {
       const z = flat[3 * i + 2] + mid, way = z < 0 ? -1 : 1, { from, to } = curve(way), l = to - from, u = z * way - from; if (u <= 0) continue;
-      const bend = way === end ? a : a * .22, turn = bend * Math.min(1, u / l), over = Math.max(0, u - l), c = Math.cos(turn), s = Math.sin(turn), y = attr.getY(i), ny = lit[3 * i + 1], nz = lit[3 * i + 2] * way;
+      const bend = way === end ? a : other; if (Math.abs(bend) < 1e-4) continue; const turn = bend * Math.min(1, u / l), over = Math.max(0, u - l), c = Math.cos(turn), s = Math.sin(turn), y = attr.getY(i), ny = lit[3 * i + 1], nz = lit[3 * i + 2] * way;
       attr.setY(i, l * (1 - c) / bend + over * s + y * c);
       attr.setZ(i, way * (from + l * s / bend + over * c - y * s) - mid);
       shade.setY(i, ny * c + nz * s); shade.setZ(i, way * (nz * c - ny * s));
@@ -315,16 +316,16 @@ export function makeRider(o) {
   /* A snowboard on steel, stood on at one end. Under the loaded boot it lies flat, and from there it comes up in one long curve past the other boot.
      `arc` is how far it has turned at the far end, + with the nose loaded. `bowAt(x)` says where a point of the deck goes, x along the board
      towards the rider's left: [along, up, turned about the edge-to-edge line]. */
-  const bow_ = [0, 0, 0], bowAt = (x, arc) => {
+  const bow_ = [0, 0, 0], bowAt = (x, arc, up = 1) => { // `up` is -1 when it has sprung past straight
     const a = Math.abs(arc), L = (o.goofy ? -1 : 1) * Math.sign(arc), from = stance * .9, u = from - L * x, l = from + half * .82;
     if (a < 1e-4 || u <= 0) { bow_[0] = x; bow_[1] = bow_[2] = 0; return bow_; }
     const t = a * Math.min(1, u / l), over = Math.max(0, u - l), c = Math.cos(t), n = Math.sin(t);
-    bow_[0] = L * (from - l * n / a - over * c); bow_[1] = l * (1 - c) / a + over * n; bow_[2] = -L * t; return bow_;
+    bow_[0] = L * (from - l * n / a - over * c); bow_[1] = up * (l * (1 - c) / a + over * n); bow_[2] = -L * t * up; return bow_;
   };
-  function bowed(runner, arc) {
+  function bowed(runner, arc, way) {
     const { attr, shade, lit } = runner, F = o.goofy ? -1 : 1;
     for (let i = 0; i < attr.count; i++) {
-      const [x, up, turn] = bowAt(F * (attr.getZ(i) + plankOf.ahead), arc); if (!turn) continue;
+      const [x, up, turn] = bowAt(F * (attr.getZ(i) + plankOf.ahead), arc, way); if (!turn) continue;
       const c = Math.cos(turn), n = Math.sin(turn), y = attr.getY(i), ny = lit[3 * i + 1], nz = F * lit[3 * i + 2];
       attr.setY(i, up + y * c); attr.setZ(i, F * (x - y * n) - plankOf.ahead); shade.setY(i, ny * c + nz * n); shade.setZ(i, F * (nz * c - ny * n));
     }
@@ -341,18 +342,19 @@ export function makeRider(o) {
   }
   // `contour` is how far each end [tail, tip] is pushed up by the shape of the snow it lies on.
   // `hung` is how much of the weight is off, 0 to 1: that is when camber shows, because standing on it presses it flat.
-  function deflect(press, vibration, flexion, curls, end, contour, hung = FLAT, arc = 0) {
+  function deflect(press, vibration, flexion, curls, end, contour, hung = FLAT, arc = 0, whip = null, way = 1) {
     runners.forEach((runner, j) => {
       const {attr, profile, slack} = runner, free = slack ? hung[j] ?? hung[0] ?? 0 : 0, buzz = vibration?.[j] || 0, flex = flexion?.[j] || 0, a = curls?.[j] || 0, [tail, tip] = contour?.[j] || FLAT;
       if (runner.curled) { attr.array.set(runner.flat); runner.shade.array.set(runner.lit); attr.needsUpdate = runner.shade.needsUpdate = true; runner.curled = false; }
-      if (!runner.bent && !press && !buzz && !flex && !a && !tail && !tip && !free && !arc) return;
+      const m = whip ? whip.m : 0, other = mix(a * .22, whip?.others?.[j] ?? 0, m), bow = mix(a, whip?.curls?.[j] ?? 0, m);
+      if (!runner.bent && !press && !buzz && !flex && !a && !tail && !tip && !free && !arc && !m) return;
       for (let i = 0; i < attr.count; i++) {
         const weight = profile[2*i+1], loaded = weight * press > 0;
-        const bend = loaded ? .073 * Math.abs(press) * half + buzz * .25 : buzz;
+        const bend = loaded ? .073 * (whip ? mix(Math.abs(press), whip.bend * whip.share, m) : Math.abs(press)) * half + buzz * .25 : buzz;
         attr.setY(i, profile[2*i] + Math.abs(weight) * (bend + flex + (weight > 0 ? tip : tail)) + (free ? slack[i] * free : 0));
       }
-      if (a > 1e-4) { curl(runner, a, end); runner.curled = true; }
-      if (Math.abs(arc) > 1e-4) { bowed(runner, arc); runner.curled = true; }
+      if (Math.abs(bow) > 1e-4 || Math.abs(other) > 1e-4) { curl(runner, bow, end, other); runner.curled = true; }
+      if (Math.abs(arc) > 1e-4) { bowed(runner, arc, way); runner.curled = true; }
       attr.needsUpdate = true;
       runner.bent = !!(press || buzz || flex || tail || tip || free);
     });
@@ -406,11 +408,12 @@ export function makeRider(o) {
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
   const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + SKULL * H * own_.head; head.scale.setScalar(.82 * own_.head);
-  const made = makeHead(H, { ...C, draped }, soft(C), o.lite), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
+  const made = makeHead(H, { ...C, draped }, soft(C), o.lite), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } else if (C.hat === 'none') { made.lid.dispose(); made.lid = new THREE.BufferGeometry(); } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
   const face = solid(made.face, head), photo = print(C.scan?.hat), lid = solid(made.lid, head, photo ? (sideways(made.lid, C.helmet), mats.lid = gear({ key: 'shot', more: sideOn(photo) })) : painted), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
   // Everything of the head itself: skin, brows and lashes, hair, beard and eyes. There is one for each way of losing a hat or goggles, made when it happens.
-  const wearFace = who => { const parts = [], put = (geo, m, flat) => { if (!geo) return; const x = solid(geo, head, m()); parts.push(x); if (flat) x.castShadow = false; };
-    put(who.skin, () => mats.skin ||= skinOf(C, soft(C))); put(who.hairs, () => mats.fine ||= bristleOf(), true); put(who.hair, () => mats.hair ||= furOf(C.hair || '#2a1d16', .12)); put(who.beard, () => mats.beard ||= furOf(C.hair || '#3a261a', .55)); put(who.eyes, () => mats.eyes ||= eyesOf(C, H), true); return { who, parts }; };
+  const hatted = C.hat === 'none' ? 0 : soft(C) ? 1 : 2, locks = (bare_, only) => hairdo(H, C, { hatted: bare_ ? 0 : hatted, covered: !bare_ && (COVERS.includes(C.hat) || COVERS.includes(C.face)), lite: !!o.lite, only });
+  const wearFace = (who, bare_ = false) => { const parts = [], put = (geo, m, flat) => { if (!geo) return; const x = solid(geo, head, m()); parts.push(x); if (flat) x.castShadow = false; };
+    put(who.skin, () => mats.skin ||= skinOf(C, soft(C))); put(who.hairs, () => mats.fine ||= bristleOf(), true); put(who.hair, () => mats.hair ||= furOf(C.hair || '#2a1d16', .12)); put(who.beard, () => mats.beard ||= furOf(ownHair(C.hair) || '#3a261a', .55)); put(who.eyes, () => mats.eyes ||= eyesOf(C, H), true); put(locks(bare_).still, () => painted); return { who, parts }; };
   const heads = [wearFace(made.who)], bare = heads[0].parts, flies = !!over && soft(C); // a helmet stays on, whatever is stretched over it
   const ink = made.ink ? solid(made.ink, head, mats.ink = decal()) : null; if (ink) ink.castShadow = false;
   if (C.eyes === 'none') { gog.visible = lens.visible = false; made.ink?.userData.show(true, false); }
@@ -424,10 +427,11 @@ export function makeRider(o) {
   const load = (C.extras.length || strings) && !o.base ? extras(H, L.torso / H, { ...C, draped, hang: hung, lite: !strings }, skin) : {}, carried = [];
   if (load.body) { const x = new THREE.SkinnedMesh(load.body, mats.worn = gear({ key: 'worn', more: m => { m.uniforms.lean = { get value() { return draped ? fold.value[4] : 0; } }; m.vertexShader = 'attribute vec3 dpos;uniform float lean;\n' + m.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+dpos*lean;'); } })); geos.push(load.body); x.frustumCulled = false; body.add(x); x.bind(skeleton, new THREE.Matrix4()); carried.push(x); } if (load.head) solid(load.head, head); const onHat = load.cap ? solid(load.cap, head) : null; // a camera goes where the hat goes
   // Whatever hangs, bounces or flaps by itself, and the loose parts of the hat.
-  const wild = [...(load.loose || []), ...(over && !o.base && over.userData.loose || [])], flakes_ = { much: { gear: { value: 0 } } }; let loose = null, hatBits = null;
+  // Long hair under a mask that hides the whole head waits out of sight until the mask is knocked off
+  const under = COVERS.includes(C.hat), tresses = o.base ? [] : locks(under, 'loose').loose, wild = [...(load.loose || []), ...tresses, ...(over && !o.base && over.userData.loose || [])], flakes_ = { much: { gear: { value: 0 } } }; let loose = null, hatBits = null, hid = null;
   if (wild.length) {
-    const own = load.loose?.length || 0; loose = dangle(wild, [...limbsOf(fig, L), HELMET(H)], H); for (const b of loose.bones) body.add(b); mats.loose = cake(gear({ side: THREE.DoubleSide }), flakes_, 'gear');
-    for (const [lo, hi] of [[0, own], [own, wild.length]]) { const geo = loose.geometry(join, lo, hi); if (!geo) continue; const x = new THREE.SkinnedMesh(geo, mats.loose); geos.push(geo); x.frustumCulled = false; x.castShadow = true; body.add(x); x.bind(loose.skeleton, new THREE.Matrix4()); carried.push(x); if (lo) hatBits = x; else if (!own) hatBits = x; }
+    const worn = load.loose?.length || 0, own = worn + tresses.length; loose = dangle(wild, [...limbsOf(fig, L), HELMET(H)], H); for (const b of loose.bones) body.add(b); mats.loose = cake(gear({ side: THREE.DoubleSide }), flakes_, 'gear');
+    for (const [lo, hi, k] of [...(under ? [[0, worn, 0], [worn, own, 1]] : [[0, own, 0]]), [own, wild.length, 2]]) { const geo = loose.geometry(join, lo, hi); if (!geo) continue; const x = new THREE.SkinnedMesh(geo, mats.loose); geos.push(geo); x.frustumCulled = false; x.castShadow = true; body.add(x); x.bind(loose.skeleton, new THREE.Matrix4()); carried.push(x); if (k === 2) hatBits = x; if (k === 1) { hid = x; x.layers.mask = 0; } }
   }
   // How the bones have moved a spot on the resting jacket, or on the head.
   const sewn_ = [0, 1, 10, 11].map(() => new THREE.Matrix4()), hatAt = new THREE.Matrix4(), shift_ = new THREE.Matrix4();
@@ -697,21 +701,27 @@ export function makeRider(o) {
     body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
     markers.forEach((m,i) => { m.visible = p.outside === (i ? -1 : 1); });
     const stick = p.stick && (p.stick.cell ? cell : camera) ? p.stick : null, busy = [0, 1].map(i => stick ? ease(1 + (i ? -1 : 1) * stick.poleHand) : 0), swapped = !!stick && stick.poleHand < 0; held_.p = stick; paired = false; boomFor(p, stick); const swapped_ = boom?.on && !stick ? boom.by < 0 && boom.way !== 'back' : false; if (camera) camera.group.visible = !!stick && !stick.cell; cell?.show(stick?.cell || '');
-    const holds = Object.entries(p.holds || (p.grab ? { [p.grab]: p.grabK || 0 } : {})).filter(([k, w]) => w > .002 && grabInfo(board, k)).map(([k, w]) => [boned(swapped || swapped_ ? mirrored(grabInfo(board, k)) : grabInfo(board, k), clamp(p.bone || 0) * clamp(w * 2.5 - 1.5)), w]);
+    const holds = Object.entries(p.holds || (p.grab ? { [p.grab]: p.grabK || 0 } : {})).filter(([k, w]) => w > .002 && grabInfo(board, k)).map(([k, w]) => [boned(!!(swapped || swapped_) !== (k === 'daffy' && !!p.rightFirst) ? mirrored(grabInfo(board, k)) : grabInfo(board, k), clamp(p.bone || 0) * clamp(w * 2.5 - 1.5)), w]);
     const sum = holds.reduce((n, h) => n + h[1], 0), over = Math.max(1, sum), K = sum / over; roomy = 1 - ease(clamp(K * 3)); holds.forEach(h => h[1] /= over);
     const blend = (rest, get) => holds.reduce((v, [g, w]) => v + w * (get(g) ?? rest), rest * (1 - K));
     const cr = clamp(blend(clamp(p.crouch ?? .35), g => g.cr), 0, 1.1), wide = board ? stance : mix(.112, .17, (p.wide ?? .4) + .12 * clamp(p.back || 0)) * size, steps = p.steps, strokes = p.strokes, fz = [0, 1].map(i => (p.footZ?.[i] || 0) + (steps?.[i].z || 0)), lift = p.lift || [0, 0];
     // Pitch about a point on the running surface near the loaded end.
     // The board runs across the body, so its local roll is ski pitch.
     const press = p.press || 0, stood = pressOf(p), across = p.crossRail || 0, rigid = board ? press : press * across, arc = board ? p.arc || 0 : 0, angle = (board ? .25 - .2 * clamp(Math.abs(arc) * 3) : .205) * rigid; // what the board does by bending it doesn't do by tipping
+    // Let go, the ski or board has its own swing, and your legs no longer say how it is bent (recoil.js). `rigid` only says which end is meant.
+    const spring = p.whip?.m ? { ...p.whip, share: board ? 1 : across } : null, arcUp = p.arcUp || 1;
     const plantedRise = Math.abs(Math.sin(angle)) * half * .76 + Math.sin(angle) * mid - .027 * half * Math.abs(rigid);
     // The two skis never stand quite the same: one rides a little higher than the other.
     // `dangling` is how far each ski is off the steel on its own. Nothing presses on that one, so it keeps the shape it was built with, and the other carries you.
     const hangs = p.dangling || FLAT, tilts = [1, -1].map((s, i) => stood.angle * (1 + .07 * s) * (1 - hangs[i])), leans = tilts.map((a, i) => stood.end < 0 ? mix(a, stood.angle * .9, hangs[i]) : a) /* on the tails both boots lean back alike, whether their ski is bent or not */, stands = tilts.map(a => standAt(a, stood.end));
     if (hangs[0] + hangs[1]) { const on = hangs[0] > hangs[1] ? 1 : 0; stands[1 - on] = { up: mix(stands[1 - on].up, stands[on].up, hangs[1 - on]), out: mix(stands[1 - on].out, stands[on].out, hangs[1 - on]) }; } // the hips are over the ski that is down
-    deflect(rigid, p.vibration, p.flexion, tilts, stood.end, p.contour, hangs.map(k => Math.max(k, p.hung || 0)), arc);
+    // How high you stand over it comes from the press as your legs leave it, not from the swing, or the whole rider would bounce with it.
+    const bends = [tilts, stood.end, p.contour, hangs.map(k => Math.max(k, p.hung || 0))], lie = spring && board ? p.rest || 0 : arc, restOf = () => lie ? boardRest(lie, -front * (angle + (p.pitch?.[0] || 0)), across) : 0; let rests = 0;
+    if (spring && lie) { deflect(rigid, p.vibration, p.flexion, ...bends, lie); rests = restOf(); }
+    deflect(spring ? spring.end * Math.max(1e-3, Math.abs(rigid)) : rigid, p.vibration, p.flexion, tilts, spring ? spring.end : stood.end, p.contour, hangs.map(k => Math.max(k, p.hung || 0)), arc, spring, arcUp);
+    if (!spring) rests = restOf();
     const flatRise = mix(mix(plantedRise, Math.abs(Math.sin(angle)) * (board ? .31 : .225) * Math.abs(rigid), across),
-      arc ? boardRest(arc, -front * (angle + (p.pitch?.[0] || 0)), across) : 0, clamp(Math.abs(arc) * 6)), rise = flatRise + (stands[0].up + stands[1].up) / 2;
+      rests, clamp(Math.abs(lie) * 6)), rise = flatRise + (stands[0].up + stands[1].up) / 2;
     // feet: x y z pitch yaw roll
     const toe = board ? clamp(p.edge || 0, -1, 1) : 0, back_ = clamp(p.back || 0), ptc = p.pitch || [0, 0]; // toe is + on the toe edge, - on the heels
     const own = [1, -1].map((s, i) => board ? [0, rise + (p.heave || 0) + .12 * Math.abs(Math.sin(p.deck || 0)), 0, p.deck || 0, 0, -front * (angle + ptc[0])] : [s * (wide + (steps?.[i].x || 0)), flatRise + stands[i].up + (lift[i] || 0) + (steps?.[i].lift || 0), fz[i], angle + stood.end * leans[i] + (p.tips || 0) + ptc[i] + (steps?.[i].pitch || 0), s * ((steps?.[i].yaw || 0) - (p.wedge || 0)), (p.cross || 0) * (i ? 0 : 1) + s * ((steps?.[i].edge || 0) + (p.dig || 0)) + (p.cant || 0)]);
@@ -789,7 +799,7 @@ export function makeRider(o) {
     side.set(R.hipW * Math.cos(swivel), -R.hipW * Math.sin(dropped), -R.hipW * Math.sin(swivel));
     const setFeet = () => boots.forEach((G, i) => { const s = i ? -1 : 1, f = feet[i];
       G.rotation.set(f[3], f[4], f[5]); G.position.set(f[0], f[1], f[2]);
-      if (board) { const at = bowAt(s * wide, arc); G.position.add(V(at[0], at[1], 0).applyQuaternion(G.quaternion)); if (!i) { deck.position.set(f[0], f[1], f[2]); deck.quaternion.copy(G.quaternion); } if (at[2]) G.quaternion.multiply(q.setFromAxisAngle(swingD.set(0, 0, 1), at[2])); G.quaternion.multiply(q.setFromAxisAngle(UP, s * angled[s === front ? 0 : 1])); }
+      if (board) { const at = bowAt(s * wide, arc, arcUp); G.position.add(V(at[0], at[1], 0).applyQuaternion(G.quaternion)); if (!i) { deck.position.set(f[0], f[1], f[2]); deck.quaternion.copy(G.quaternion); } if (at[2]) G.quaternion.multiply(q.setFromAxisAngle(swingD.set(0, 0, 1), at[2])); G.quaternion.multiply(q.setFromAxisAngle(UP, s * angled[s === front ? 0 : 1])); }
       // Skating along with one foot out: that boot goes where it likes and its binding stays on the board.
       if (board) { const out = p.free && s === -front ? p.free : null; if (out) { G.updateMatrix(); strapped.copy(G.matrix); G.position.lerp(swingD.set(out.x * front * H, out.y * H, out.z * H), out.w); G.quaternion.slerp(q.setFromAxisAngle(UP, front * out.yaw), out.w); G.updateMatrix(); binds[i].matrixAutoUpdate = false; binds[i].matrix.multiplyMatrices(unbound.copy(G.matrix).invert(), strapped); binds[i].matrixWorldNeedsUpdate = true; loosed = i; } else if (loosed === i) { loosed = -1; binds[i].matrixAutoUpdate = true; } }
       G.updateMatrix(); });
@@ -1151,8 +1161,9 @@ export function makeRider(o) {
     poles.forEach((m, i) => { m.layers.mask = lost >> 2 + i & 1 ? 0 : 1; }); gog.layers.mask = lens.layers.mask = lost & 16 ? 0 : 1; ink?.geometry.userData.show(!(lost & 128), !(lost & 16) && C.eyes !== 'none');
     // The skin and hair under a hat or goggles are cut away to save work, so the first time one comes off, a head without it is made: with hair, and a whole crown
     const hatless = lost & 128 && flies, which = (hatless ? 2 : 0) | (lost & 16 ? 1 : 0);
-    if (bare[0]) { if (which && !heads[which]) { const h = makeHead(H, { ...C, ...(hatless ? { hat: 'none' } : {}), ...(lost & 16 || COVERS.includes(C.hat) ? { eyes: true } : {}) }, soft(C), o.lite); heads[which] = wearFace(h.who); for (const k of ['lid', 'pads', 'frame', 'lens', 'face', 'tube', 'ink']) h[k]?.dispose?.(); } heads.forEach((l, i) => l.parts.forEach(m => { m.layers.mask = i === which ? 1 : 0; })); }
+    if (bare[0]) { if (which && !heads[which]) { const h = makeHead(H, { ...C, ...(hatless ? { hat: 'none' } : {}), ...(lost & 16 || COVERS.includes(C.hat) ? { eyes: true } : {}) }, soft(C), o.lite); heads[which] = wearFace(h.who, !!hatless); for (const k of ['lid', 'pads', 'frame', 'lens', 'face', 'tube', 'ink']) h[k]?.dispose?.(); } heads.forEach((l, i) => l.parts.forEach(m => { m.layers.mask = i === which ? 1 : 0; })); }
     if (flies) for (const m of [lid, hatBits, onHat]) if (m) m.layers.mask = lost & 128 ? 0 : 1;
+    if (hid) hid.layers.mask = lost & 128 ? 1 : 0;
     [0, 1].forEach(i => { const off = lost >> 5 + i & 1; if (off && !naked[i]) { const m = naked[i] = solid(mitt(H, i ? -1 : 1, { ...C, hands: 'bare' }), hands[i]), was = hands[i].userData.fold, k = m.morphTargetInfluences; m.castShadow = true; if (k) { const on = hands[i].children[0].morphTargetInfluences; if (on) { k[0] = on[0]; k[1] = on[1]; } hands[i].userData.fold = (hook, shut) => { was(hook, shut); k[1] = shut; k[0] = hook * (1 - shut); }; } } if (hands[i].userData.cuff) hands[i].userData.cuff.layers.mask = off ? 0 : 1; hands[i].children.forEach(m => { m.layers.mask = (m === naked[i]) === !!off ? 1 : 0; }); });
   }
   function piece(i) {

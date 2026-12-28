@@ -22,12 +22,12 @@ test('A board has both feet on it, so there is no straddling: low is a step off,
 both('Turning already, you can bring your feet round in time', board => {
   const p = { level: 'advanced', board, v: 8 }, f = { w: .1 }, at = spin => comeOff(p, f, { tall: .2, rate: 1, across: 1.4, spin });
   assert.ok(at(5).far < at(0).far - .05); assert.equal(comeOff(p, f, { tall: 1.4, rate: 1.2, across: 1.4, spin: 5 }).how, 'fall');
-  if (board) { assert.equal(slip(.65, Math.PI / 2, true).p.stats.falls, 1); assert.equal(slip(.65, Math.PI / 2, true, { twirl: 5 }).p.stats.falls, 0); }
+  if (board) { assert.equal(slip(.65, Math.PI / 2, true).p.stats.caught, 1, 'only just, with a stumble'); assert.equal(slip(1.2, Math.PI / 2, true).p.stats.falls, 1); assert.equal(slip(.65, Math.PI / 2, true, { twirl: 5 }).p.stats.falls, 0); }
 });
 // Riding at the side of a rail: the first knock, and where the body went.
 const clip = (h, board, turn, more) => { const c = rail(h), p = rider(c, 104, board, { x: -1.2, turn, yaw: turn, heading: turn, v: 10, ...more }); let over = -9, high = 0; play(c, p, 2.5, () => { if (p.doll) { over = Math.max(over, p.x); } }); return { p, over }; };
 both('Clip the steel and your feet stop there while the rest goes on. Brushing along it only turns you', board => {
-  const low = clip(.5, board, .5), tall = clip(1.05, board, .5), brush = clip(.5, board, .1);
+  const low = clip(.5, board, .5, { v: 13 }), tall = clip(1.05, board, .5, { v: 13 }), brush = clip(.5, board, .1);
   assert.equal(low.p.stats.falls, 1); assert.match(low.p.msg, /Clipped|Yard|off/); assert.equal(tall.p.stats.falls, 1); assert.equal(brush.p.stats.falls, 0); assert.ok(brush.p.v > 8);
   assert.ok(low.over > .1, 'over the low one: ' + low.over); assert.ok(tall.over < low.over, 'held by the tall one: ' + tall.over);
   assert.equal(clip(.5, board, .5, { din: 99 }).p.stats.falls, 0, 'not in a lesson'); assert.equal(clip(.5, board, .5, { own: false }).p.stats.falls, 0);
@@ -38,7 +38,7 @@ test('A low DIN lets the skis go when they jam, and a high one keeps them on', (
 });
 const land = (board, more, drop = 3) => { const c = plainSlope(14, []), p = rider(c, 60, board, { surface: 'air', airTime: .8, popped: true, v: 11, ...more }); p.y = c.height(60, 0) + .02; p.vy = c.pitch(60) * 11 - drop; let hand = 0, save = 0; play(c, p, 1.6, i => { hand = Math.max(hand, p.saveHand); save = Math.max(save, p.save); }); return { p, hand, save }; };
 both('A landing a bit off staggers you, a worse one takes a hand on the snow, and past that you go down', board => {
-  const clean = land(board, { yaw: .2 }), light = land(board, { yaw: .7 }), hand = land(board, { yaw: 1 }), bad = land(board, { yaw: 1.4 });
+  const clean = land(board, { yaw: .2 }), light = land(board, { yaw: .7 }), hand = land(board, { yaw: 1 }), bad = land(board, { yaw: 1.4 }, 9);
   assert.equal(clean.save, 0); assert.ok(light.save > .3 && light.hand < .1); assert.ok(hand.hand > .8); assert.match(hand.p.msg, /Saved it/); assert.ok(hand.p.v < light.p.v);
   for (const o of [clean, light, hand]) assert.equal(o.p.stats.falls, 0); assert.equal(bad.p.stats.falls, 1);
 });

@@ -10,13 +10,15 @@ import {DANCE,DANCES,FOOD,LOUNGE,MUG,SIT,WARM,WAVE} from './lounge.js';
 const to=(v,k,by)=>v<k?Math.min(k,v+by):Math.max(k,v-by), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const NEAR=13, FAR=16, APART=['glide','lift','in','door','rack']; // metres, and what people do with skis on or behind a door
 const HANGS={sit:SIT,eat:SIT,warm:WARM,dance:DANCE,dj:DANCE}, DARK=['#57341f','#7a4c30'], MID=['#a06a45','#c98f68'];
+// Haircuts for people on the hill, by hair and by face. Nobody gets a wacky one: those are for players.
+const CURLY=[['fade','skinfade','waves','curls','twists','locs','cornrows'],['boxbraids','locs','puffs','afro','pony','braids']], STRAIGHT=[['crop','fade','slick','curtains','mullet','buzz'],['long','wavy','bob','pony','braids','highpony','fringe']];
 const TOPS=['hoodie','flannel','hoodie','puffer','shell','anorak','knit'], CAPS=['beanie','pom','ears','cuff','cap'];
 /* The rider for somebody dressed by people.js: same colours and height, and always the same face for the same person. */
 export function bodyFor(look,seed=0){
   const n=k=>(seed>>>k)%97, of=(l,k)=>l[n(k)%l.length], dark=DARK.includes(look.skin), head=of(dark?['one','four']:MID.includes(look.skin)?['one','four','six','three']:['two','five','three','six'],3);
   const hat=look.helmet?'helmet':of(CAPS,7);
   return {sport:look.sport,cm:Math.round(look.cm),kg:Math.round((look.cm/100)**2*(21+n(5)%5)),head,skin:look.skin,hair:dark||MID.includes(look.skin)?of(['#17110f','#1d1512','#2a1c14'],11):look.hair||of(['#2a1c14','#5a3620','#a5672f','#c9a25e'],11),
-    hat:hat==='cuff'?'beanie':hat,helmet:look.helmet||look.hat,cut:of(TOPS,9),jacket:look.jacket,second:look.hat,pants:look.pants,mitts:look.gloves,boots:look.boots,hands:look.mug||n(13)%3?'gloves':'bare',
+    style:of((dark?CURLY:STRAIGHT)[['four','five','six'].includes(head)?1:0],15),hat:hat==='cuff'?'beanie':hat,helmet:look.helmet||look.hat,cut:of(TOPS,9),jacket:look.jacket,second:look.hat,pants:look.pants,mitts:look.gloves,boots:look.boots,hands:look.mug||n(13)%3?'gloves':'bare',
     face:head==='two'||head==='one'&&n(4)%3===0?'beard':'bare',mask:null,eyes:'none',poles:false,lite:'face',...(look.cans?{extras:['phones']}:{}),...look.body};
 }
 /* Everything about person `p` as the numbers of a rider. `beat` is where the music is, `me` where you stand, `snap` puts them there at once. */
