@@ -5,6 +5,7 @@ import { print } from './scanned.js';
 import { of, guess, stuffId, LAY, patches, shine } from './stuff.js';
 import { faceReady, makeFace, makeEyes } from './face.js';
 import { patch, inked } from './decals.js';
+import { furOfCut } from './hair.js';
 import { PAINTED, deckArt, deckShader } from './artwork.js';
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 
@@ -128,7 +129,7 @@ export function makeHead(H, look, soft, lite) {
       if (covered && y < -.012 && Math.abs(a) < 2.1) { const w = wrap(a, y); under(p, w[0], w[2], look.eyes === true ? .005 : .0025); }
       if (look.face === 'bandana' && y < -.012 && Math.abs(a) < TIE && y > mix(-.139, -.05, ease(Math.abs(a) / TIE / .62)) - .012) { const w = wrap(a, Math.max(y, -.078)); under(p, w[0], w[2], look.eyes === true ? .005 : .0025); }
       if (y < -.088) { const t = ease((-.088 - y) / .02), far = Math.hypot(p[0], p[2]); if (far > .047) { const q = mix(1, .047 / far, t); p[0] *= q; p[2] *= q; } } };
-    who = makeFace(H, look, inside, { hair: soft, whole: nude, tame, beard: look.face === 'beard', lite, hidden: p => p[1] > .052 && !nude || covered && p[1] < (off || shades ? under_(Math.atan2(p[0], p[2])) - rim_ : -.013) || look.face === 'bandana' && p[1] < (off || shades ? under_(Math.atan2(p[0], p[2])) - rim_ : -.013) && p[1] > -.076 && Math.abs(Math.atan2(p[0], p[2])) < .75 || !shades && !off && p[2] > .03 && Math.abs(p[0]) < .05 && p[1] > -.012 && p[1] < .036 });
+    who = makeFace(H, look, inside, { hair: soft, cut: furOfCut(look), whole: nude, tame, beard: look.face === 'beard', lite, hidden: p => p[1] > .052 && !nude || covered && p[1] < (off || shades ? under_(Math.atan2(p[0], p[2])) - rim_ : -.013) || look.face === 'bandana' && p[1] < (off || shades ? under_(Math.atan2(p[0], p[2])) - rim_ : -.013) && p[1] > -.076 && Math.abs(Math.atan2(p[0], p[2])) < .75 || !shades && !off && p[2] > .03 && Math.abs(p[0]) < .05 && p[1] > -.012 && p[1] < .036 });
     if (who.move) { if (open || shades || look.eyes === 'none' || look.eyes === true) who.eyes = makeEyes(H, who.seam, open); }
     else { if (open) cover.push([of('rubber', at(put(new THREE.SphereGeometry(1, 12, 8), 0, -.0525, .056, 0, 0, 0, .022, .007, .0145))), '#1c0c0a']); // the dark between the lips
     for (const s of [1, -1]) cover.push([of('shell', at(put(new THREE.SphereGeometry(.0098, 12, 9), s * .0243, .004, .0502))), '#e9e4dd'], [of('shell', at(put(new THREE.SphereGeometry(.0048, 10, 7), s * .0243, .004, .0563, 0, 0, 0, 1, 1, .8))), '#2b1a10']); }

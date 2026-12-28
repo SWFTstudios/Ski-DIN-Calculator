@@ -97,6 +97,8 @@ const HATS = {
     return l;
   }
 };
+// Hats and masks that hide the whole head: no hair is drawn with these.
+export const COVERS = [];
 export const soft = look => ['none', 'prop', 'beanie', 'pom', 'cap', 'bucket', 'trapper'].includes(look.hat);
 const MADE = { beanie: 'knit', pom: 'knit', prop: 'knit', cap: 'canvas', bucket: 'denim', trapper: 'leather', ears: 'fleece', mohawk: 'fleece', dino: 'fleece', bunny: 'fleece' };
 // The parts of a hat that move by themselves are kept in `userData.loose`, for dangle.js.
