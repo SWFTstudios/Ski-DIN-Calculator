@@ -33,7 +33,7 @@ const wearOf = id => GOODS()?.items[id]?.wear || {}, PLAIN = { ...LOOK, skin: DU
 function headWith(id, H = 1.75) {
   const C = { ...PLAIN, ...wearOf(id) }, made = makeHead(H, C, soft(C), true), over = hat(H, C), g = new THREE.Group(), paint = gear(), add = (geo, m) => { if (geo?.attributes?.position) { const x = new THREE.Mesh(geo, m); x.receiveShadow = true; g.add(x); } };
   if (over) { made.lid.dispose(); made.lid = over; for (const o of over.userData.loose || []) for (const [part, col] of o.parts) add(part, new THREE.MeshStandardMaterial({ color: col, roughness: .95 })); }
-  add(made.face, paint); add(made.lid, paint); if (!soft(C)) add(made.pads, paint); add(made.frame, paint); add(made.tube, paint); add(made.lens, mirror(C.lens)); if (made.who.skin) add(made.who.skin, skinOf(C)); return g;
+  add(made.face, paint); add(made.lid, paint); if (!soft(C)) add(made.pads, paint); add(made.frame, paint); add(made.tube, paint); if (made.lens.attributes.position) add(made.lens, mirror(C.lens)); if (made.who.skin) add(made.who.skin, skinOf(C)); return g;
 }
 function deckWith(id, board) {
   const C = { ...LOOK, ...wearOf(id) }, g = new THREE.Group(), len = board ? 1.55 : 1.72; for (const k of board ? [0] : [-1, 1]) { const m = new THREE.Mesh(board ? plank(build(null, true, len)) : plank(build({ nose: 118, waist: 90, tail: 112 }, false, len)), graphic(C, len, k > 0 ? 1 : 0, board)); m.rotation.x = -pi / 2; m.position.x = k * .075; m.receiveShadow = true; g.add(m); }

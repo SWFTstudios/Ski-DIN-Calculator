@@ -4,10 +4,12 @@ import { createRequire } from 'node:module'; import http from 'node:http'; impor
 const require = createRequire(import.meta.url), { chromium } = require('playwright'), W = require('../public/wardrobe.js'), KIOSK = process.argv[2] === '--kiosk' && require('../public/kiosk.js'), LODGE = process.argv[2] === '--lodge' && require('../public/lodge.js'), FILE = KIOSK ? 'kioskrack.webp' : LODGE ? 'lodge.webp' : 'wardrobe.webp', root = path.join(import.meta.dirname, '../public'), SIZE = 192;
 const base = { ...W.kit('night'), legs: 'plain', jacket: '#7d8f9c', pants: '#8b8673', helmet: '#c8432b', second: '#e9e6dc', skin: '#c98d62', cm: 178, kg: 74 };
 const HEAD = { head: 1, dy: .02, d: .98, up: .1, a: .55 };
+const TALL = { cone: { dy: .15, d: 1.75 }, bag: { dy: .03, d: 1.45 }, robot: { dy: .08, d: 1.75 }, pumpkin: { dy: .05, d: 1.4 }, snowman: { dy: .09, d: 1.6 }, astro: { dy: .02, d: 1.4 }, crown: { dy: .08, d: 1.3 }, viking: { dy: .08, d: 1.35 }, full: { dy: .02, d: 1.12 } }; // hats that need more room
+const SHADES = { round: ['#3d8dff', '#d9a62a'], square: ['#22262b', '#17181a'], aviator: ['#2f8f4a', '#dfe5ea'], cat: ['#8a3fa0', '#d2314a'], visor: ['#ff7a1f', '#f2f1ec'] };
 const shot = id => { const [t, k] = id.split('-');
   if (t === 'kit') return { o: W.dress({ ...base, second: undefined, ...W.kit(k), ...(k === 'plain' ? { jacket: '#ff5a2b', pants: '#101a3c', helmet: '#f4f6ff' } : {}) }), ty: .97, d: 4.05, a: .5 };
-  if (t === 'hat') return { o: { ...base, hat: k, ...({ mohawk: { helmet: '#17181a', trim: '#7cc043' }, dino: { helmet: '#5c9a45', trim: '#f3c62f' }, bunny: { helmet: '#f1f1ee' }, prop: { helmet: '#c8432b', trim: '#35a7c9' } }[k] || {}) }, ...HEAD, dy: .05, d: 1.12, ...(k === 'cap' ? { a: 2.35 } : {}) };
-  if (t === 'eyes') return { o: { ...base, eyes: k, hat: k === 'up' ? 'helmet' : 'beanie', helmet: '#2a2e2c', face: 'bare' }, ...HEAD, ...(k === 'up' ? { dy: .05, d: 1.12 } : {}), a: .4 };
+  if (t === 'hat') return { o: { ...base, hat: k, ...({ mohawk: { helmet: '#17181a', trim: '#7cc043' }, dino: { helmet: '#5c9a45', trim: '#f3c62f' }, bunny: { helmet: '#f1f1ee' }, prop: { helmet: '#c8432b', trim: '#35a7c9' } }[k] || {}) }, ...HEAD, dy: .05, d: 1.12, ...(k === 'cap' ? { a: 2.35 } : {}), ...TALL[k] };
+  if (t === 'eyes') return { o: { ...base, eyes: k, hat: k === 'up' || k === 'visor' ? 'helmet' : 'beanie', helmet: '#2a2e2c', face: 'bare', ...(SHADES[k] ? { lens: SHADES[k][0], frame: SHADES[k][1] } : {}) }, ...HEAD, ...(k === 'up' || k === 'visor' ? { dy: .05, d: 1.12 } : {}), a: .4 };
   if (t === 'head') return { o: { ...base, head: k, face: 'bare', eyes: 'shades', hat: 'beanie', helmet: '#2a2e2c' }, ...HEAD, dy: -.02, d: .85, a: .5 };
   if (t === 'face') return { o: { ...base, face: k, helmet: '#2a2e2c', mask: k === 'bandana' ? '#b2322a' : '#1b1e1d' }, ...HEAD, dy: -.04, up: 0, a: .4 };
   if (t === 'fit') return { o: { ...base, fit: k, legs: 'cargo', jacket: '#5f7fa8' }, ty: .95, d: 3.7, up: .15, a: .5 };
@@ -23,7 +25,7 @@ const shot = id => { const [t, k] = id.split('-');
 const kioskShot = ([id, o]) => { const top = o.slot === 'top', look = W.dress({ ...base, hat: 'beanie', helmet: '#2a2e2c', [{ top: 'ktop', hat: 'khat', neck: 'kneck' }[o.slot]]: id + '.0' });
   return { o: look, ...(top ? { ty: 1.17, d: 2.1, up: .1, a: o.back ? 3.3 : .25 } : o.type === 'cap' ? { ...HEAD, dy: .05, d: 1.12, a: 2.7 } : o.slot === 'hat' ? { ...HEAD, dy: .05, d: .95, a: .2 } : { ty: 1.23, d: 1.5, up: .05, a: .3 }) }; };
 const lodgeShot = o => { const at = { top: { ty: 1.17, d: 2.45, up: .1, a: .4 }, eyes: { ...HEAD, a: .4 }, hat: { ...HEAD, dy: .05, d: 1.12 }, deck: { ty: .05, tz: .62, d: 1.35, up: 1.75, a: .45 }, hands: { hand: 1, d: .8, up: .1, a: -1.15 } }[o.slot];
-  return { o: { ...base, ...(o.slot === 'hands' ? { cut: 'shell', jacket: '#5f7fa8' } : {}), ...(o.slot === 'eyes' ? { hat: 'beanie', helmet: '#2a2e2c', face: 'bare' } : {}), ...o.wear }, ...at }; };
+  return { o: { ...base, ...(o.slot === 'hands' ? { cut: 'shell', jacket: '#5f7fa8' } : {}), ...(o.slot === 'eyes' ? { hat: 'beanie', helmet: '#2a2e2c', face: 'bare' } : {}), ...(o.wear.eyes === 'visor' ? { hat: 'helmet' } : {}), ...o.wear }, ...at, ...TALL[o.wear.hat] }; };
 const SHOTS = LODGE ? Object.values(LODGE.items).map(lodgeShot) : KIOSK ? Object.entries(KIOSK.items).map(kioskShot) : W.PICTURES.map(shot);
 const page = `<body style="margin:0"><canvas id=c></canvas><script type=module>
 import * as THREE from '/vendor/three-0.170.0.module.min.js';import{makeRider}from'/rider.js';import{fetchCloth}from'/tailor.js';import{fetchFabrics}from'/stuff.js';import{fetchPrints}from'/kioskprint.js';import{artOf,PAINTED}from'/artwork.js';await fetchCloth();await fetchFabrics();await fetchPrints();

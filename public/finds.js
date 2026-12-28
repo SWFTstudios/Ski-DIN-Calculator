@@ -10,6 +10,9 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), hash = t => { let h = 7;
 export const TRUNKS = { mallroam: 'lostprop', toyroam: 'teddybear', levroam: 'marrow', cinroam: 'magma', tiltroam: 'multiball', moonroam: 'moonsuit', sugroam: 'floss',
   copproam: 'patina', mammroam: 'woolly', brecroam: 'bluebird', keysroam: 'lamplight', pctyroam: 'silver', bigbroam: 'bearpaw', bttrroam: 'butter',
   laps: 'firstlap', foundry: 'ironworks', needle: 'needle', knuckle: 'afterglow' };
+/* And one golden trunk on every mountain with free roam, further from the trails. What is in it is rarer still: `rare` in lodge.js. */
+export const RARE = { levroam: 'goldglove', moonroam: 'spaceman', mallroam: 'mirrorball', toyroam: 'robot', tiltroam: 'eightbit', cinroam: 'molten', sugroam: 'sugarglass',
+  copproam: 'pennies', mammroam: 'horns', brecroam: 'snowman', keysroam: 'jack', pctyroam: 'miner', bigbroam: 'conehead', bttrroam: 'goldwings' };
 // Two mountains have no free roam, so there it is on one of their trails.
 const FIRST = { trem: 'flannel', ruka: 'northern' };
 /* Two lost mittens make a pair, and this is the order the pairs come in. After the last one the lodge says thanks with a few dollars. */
@@ -55,12 +58,13 @@ export function hiddenOf(course, run) {
   const add = (id, kind, item, at) => { if (at) out.push({ id, kind, item, s: at[0], x: at[1], y: course.height(...at) }); };
   if (course.open) {
     // Back in the trees beside a trail. In a made-up world the ground falls away beside the runs, so there it is on the edge of one, or down a shortcut.
-    const at = (n, deep) => { const seed = hash(root) % 9973 + n * 37, ways = course.made && deep && course.trails.some(t => !t.title) ? course.trails.filter(t => !t.title) : course.trails.filter(t => t.title && t.kind !== 'pipe');
-      for (let j = 0; j < 160; j++) { const t = ways[Math.floor(roll(seed, j, 910) * ways.length)], i = 2 + Math.floor(roll(seed, j, 911) * Math.max(1, t.p.length - 5)); if (!t.p[i + 1]) continue;
-        const k = roll(seed, j, 912) < .5 ? 1 : -1, half = k > 0 ? t.l[i] : t.r[i], off = k * (half + (course.made ? -1.2 : (deep ? 11 : 4.5) + 7 * roll(seed, j, 913))), s = t.p[i][0] - Math.sin(t.dir[i]) * off, x = t.p[i][1] + Math.cos(t.dir[i]) * off, e = course.near(s, x)?.edge ?? 99;
-        if (s < course.span[0] + 20 || s > course.span[1] - 20 || course.room(s, x) !== x || (course.made ? e > 0 : e < (deep ? 8 : 3)) || course.block(s, x) || course.lump(s, x) > .05 || steep(course, s, x) > .7 || out.some(o => Math.hypot(o.s - s, o.x - x) < 150) || course.pads.some(o => touching(o, s, x, 5)) || course.rails.some(f => Math.hypot(f.s - s, f.x - x) < 14)) continue;
+    const at = (n, deep, far) => { const seed = hash(root) % 9973 + n * 37, ways = course.made && deep && course.trails.some(t => !t.title) ? course.trails.filter(t => !t.title) : course.trails.filter(t => t.title && t.kind !== 'pipe');
+      for (let j = 0; j < (far ? 900 : 160); j++) { const t = ways[Math.floor(roll(seed, j, 910) * ways.length)], i = 2 + Math.floor(roll(seed, j, 911) * Math.max(1, t.p.length - 5)); if (!t.p[i + 1]) continue;
+        const k = roll(seed, j, 912) < .5 ? 1 : -1, half = k > 0 ? t.l[i] : t.r[i], off = k * (half + (course.made ? -1.2 : (far ? 24 : deep ? 11 : 4.5) + (far ? 14 : 7) * roll(seed, j, 913))), s = t.p[i][0] - Math.sin(t.dir[i]) * off, x = t.p[i][1] + Math.cos(t.dir[i]) * off, e = course.near(s, x)?.edge ?? 99;
+        if (s < course.span[0] + 20 || s > course.span[1] - 20 || course.room(s, x) !== x || (course.made ? e > 0 : e < (far ? 18 : deep ? 8 : 3)) || course.block(s, x) || course.lump(s, x) > .05 || steep(course, s, x) > .7 || out.some(o => Math.hypot(o.s - s, o.x - x) < 150) || course.pads.some(o => touching(o, s, x, 5)) || course.rails.some(f => Math.hypot(f.s - s, f.x - x) < 14)) continue;
         return [s, x]; } return null; };
     if (TRUNKS[root]) add('gear:' + TRUNKS[root], 'gear', TRUNKS[root], at(0, true)); for (let n = 1; n < 7; n++) add('found:' + root + n, 'mitten', '', at(n, false));
+    if (RARE[root]) { add('gear:' + RARE[root], 'gear', RARE[root], at(7, true, true)); if (out.at(-1).item === RARE[root]) out.at(-1).rare = true; }
   } else {
     // One for each trail you ride down, just past the edge of the piste. It belongs to the trail, so you find it once whichever way you came.
     const legs = course.legs?.length ? course.legs : [{ id: root, at: 0, s: 0 }], finish = course.finish;
@@ -81,7 +85,7 @@ export function take(o) {
     if (pair) { own('gear:' + pair); out = { ...out, item: pair, note: 'You found both. They are yours' }; }
     else if (n > PAIRS.length * 2) { earn(THANKS, 'Lost and found'); out = { ...out, title: 'Lost mitten', note: `Back to its owner. $${THANKS} thanks` }; }
     else out = { ...out, title: 'Lost mitten', note: 'Find one more for a pair' }; }
-  else if (o.item) out.note = 'Hidden gear. It is yours';
+  else if (o.item) out.note = o.rare ? 'A golden trunk. Very rare, and yours' : 'Hidden gear. It is yours';
   ears.forEach(f => f({ id: o.id, kind: o.kind, name: out.title, item: out.item })); return out;
 }
 
