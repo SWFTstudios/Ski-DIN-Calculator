@@ -17,7 +17,7 @@ test('every mountain has something hidden, on open snow you can ride to, in the 
     assert.deepEqual(F.hiddenOf(c, id), list); assert.equal(new Set(list.map(o => o.id)).size, list.length); if (c.open) { const two = F.LONE.root === root; assert.equal(list.length, two ? 9 : 8, id); const gold = list.filter(o => o.rare), g = gold[0]; assert.equal(gold.length, two ? 2 : 1, id); if (two) assert.equal(gold[1].id, F.LONE.id); assert.equal(g.item, F.RARE[root]);
       let near = '', least = 1e9; for (const t of c.trails) if (t.title) for (const p of t.p) { const d = Math.hypot(p[0] - g.s, p[1] - g.x); if (d < least) { least = d; near = t.title; } } assert.ok(LODGE.items[g.item].how.endsWith(near), `${id}: the clue should name ${near}`); assert.ok(least < 130, id); }; if (root === 'academy') assert.equal(list.length, 0); }
   assert.deepEqual([...gear].sort(), [...Object.values(F.TRUNKS), ...Object.values(F.RARE), F.LONE.id, 'flannel', 'northern'].sort());
-  assert.deepEqual(Object.keys(LODGE.items).filter(id => LODGE.items[id].rare).sort(), [...Object.values(F.RARE), F.LONE.id].sort());
+  assert.deepEqual(Object.keys(LODGE.items).filter(id => LODGE.items[id].rare).sort(), Object.values(F.RARE).sort());
 });
 test('nothing is hidden in parks players built, and only made-up worlds have pom-poms', async () => {
   assert.deepEqual(F.hiddenOf(courses.toyroam, 'own1abc'), []); assert.equal(F.pomsOf(await courseOf('laps')), null); assert.equal(F.pomsOf(await courseOf('copproam')), null);
