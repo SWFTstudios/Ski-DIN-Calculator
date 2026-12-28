@@ -8,6 +8,7 @@ import { ready, cutCloth, topOf, onRack, pictureOf, LOWS, VESTS, beneath, opens,
 import { cutOpen, netOf, sheetOf, shadeOf } from './openfront.js';
 import { printOf } from './kioskprint.js';
 import { hat, soft, extras, COVERS } from './wear.js';
+import { hairdo } from './hair.js';
 import { read, trunk, HL, HR, SL, SR, HD, EL, ER, WL, KL, KR, FL, FR, TL } from './ragdoll.js';
 import { mitt, cuff, HOLD, EDGE } from './gloves.js';
 import { gear } from './stuff.js';
@@ -16,7 +17,7 @@ import { dangle } from './dangle.js';
 import { makeProd, makePartner, clearOfSnow, boombox, makeSwing, makePerch, BOX, DROP } from './carry.js';
 import { cutBody, bodyOf, limbsOf, SLEEVE } from './anatomy.js';
 import { restOn } from './drape.js';
-import { skinOf, furOf, eyesOf, bristleOf } from './face.js';
+import { skinOf, furOf, eyesOf, bristleOf, ownHair } from './face.js';
 import { feel as feeling } from './feelings.js';
 import { print, side as sideways, sideOn } from './scanned.js';
 import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, graphic, pole } from './kit.js';
@@ -271,7 +272,7 @@ export function makeRider(o) {
   const pivot = .52 * H; spin.rotation.order = 'YXZ'; spin.position.y = pivot; inner.position.y = -pivot;
   root.add(spin); spin.add(inner); inner.add(body);
   body.rotation.y = board ? (o.goofy ? Math.PI / 2 : -Math.PI / 2) : 0;
-  const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf', 'trim', 'head', 'mark', 'under', 'hatInk', 'curb', 'scan', 'open', 'beneath', 'inner', 'boom']) if (o[k] || o[k] === 0) C[k] = o[k];
+  const C = { ...LOOK, H }; for (const k of [...Object.keys(LOOK), 'second', 'strap', 'cuffs', 'hair', 'pack', 'sling', 'phones', 'scarf', 'trim', 'head', 'mark', 'under', 'hatInk', 'curb', 'scan', 'open', 'beneath', 'inner', 'boom', 'style', 'wisps', 'tuck']) if (o[k] || o[k] === 0) C[k] = o[k];
   const caked = makeCaked(), painted = mats.painted = cake(gear(), caked, 'head'), soled = mats.soled = cake(gear(), caked, 'boot'), gloved = mats.gloved = cake(gear(), caked, 'hand'), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
   let L = cutBones(H), R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .092 * H * Math.sqrt(g) };
   // Draped clothes, if this outfit has them and they have loaded. Anything else wears the older sculpted ones.
@@ -411,11 +412,12 @@ export function makeRider(o) {
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
   const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + SKULL * H * own_.head; head.scale.setScalar(.82 * own_.head);
-  const made = makeHead(H, { ...C, draped }, soft(C), o.lite), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
+  const made = makeHead(H, { ...C, draped }, soft(C), o.lite), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } else if (C.hat === 'none') { made.lid.dispose(); made.lid = new THREE.BufferGeometry(); } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
   const face = solid(made.face, head), photo = print(C.scan?.hat), lid = solid(made.lid, head, photo ? (sideways(made.lid, C.helmet), mats.lid = gear({ key: 'shot', more: sideOn(photo) })) : painted), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
   // Everything of the head itself: skin, brows and lashes, hair, beard and eyes. There is one for each way of losing a hat or goggles, made when it happens.
-  const wearFace = who => { const parts = [], put = (geo, m, flat) => { if (!geo) return; const x = solid(geo, head, m()); parts.push(x); if (flat) x.castShadow = false; };
-    put(who.skin, () => mats.skin ||= skinOf(C, soft(C))); put(who.hairs, () => mats.fine ||= bristleOf(), true); put(who.hair, () => mats.hair ||= furOf(C.hair || '#2a1d16', .12)); put(who.beard, () => mats.beard ||= furOf(C.hair || '#3a261a', .55)); put(who.eyes, () => mats.eyes ||= eyesOf(C, H), true); return { who, parts }; };
+  const hatted = C.hat === 'none' ? 0 : soft(C) ? 1 : 2, locks = (bare_, only) => hairdo(H, C, { hatted: bare_ ? 0 : hatted, covered: !bare_ && (COVERS.includes(C.hat) || COVERS.includes(C.face)), lite: !!o.lite, only });
+  const wearFace = (who, bare_ = false) => { const parts = [], put = (geo, m, flat) => { if (!geo) return; const x = solid(geo, head, m()); parts.push(x); if (flat) x.castShadow = false; };
+    put(who.skin, () => mats.skin ||= skinOf(C, soft(C))); put(who.hairs, () => mats.fine ||= bristleOf(), true); put(who.hair, () => mats.hair ||= furOf(C.hair || '#2a1d16', .12)); put(who.beard, () => mats.beard ||= furOf(ownHair(C.hair) || '#3a261a', .55)); put(who.eyes, () => mats.eyes ||= eyesOf(C, H), true); put(locks(bare_).still, () => painted); return { who, parts }; };
   const heads = [wearFace(made.who)], bare = heads[0].parts, flies = !!over && soft(C); // a helmet stays on, whatever is stretched over it
   const ink = made.ink ? solid(made.ink, head, mats.ink = decal()) : null; if (ink) ink.castShadow = false;
   if (C.eyes === 'none') { gog.visible = lens.visible = false; made.ink?.userData.show(true, false); }
@@ -429,10 +431,11 @@ export function makeRider(o) {
   const load = (C.extras.length || strings) && !o.base ? extras(H, L.torso / H, { ...C, draped, hang: hung, lite: !strings }, skin) : {}, carried = [];
   if (load.body) { const x = new THREE.SkinnedMesh(load.body, mats.worn = gear({ key: 'worn', more: m => { m.uniforms.lean = { get value() { return draped ? fold.value[4] : 0; } }; m.vertexShader = 'attribute vec3 dpos;uniform float lean;\n' + m.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+dpos*lean;'); } })); geos.push(load.body); x.frustumCulled = false; body.add(x); x.bind(skeleton, new THREE.Matrix4()); carried.push(x); } if (load.head) solid(load.head, head); const onHat = load.cap ? solid(load.cap, head) : null; // a camera goes where the hat goes
   // Whatever hangs, bounces or flaps by itself, and the loose parts of the hat.
-  const wild = [...(load.loose || []), ...(over && !o.base && over.userData.loose || [])], flakes_ = { much: { gear: { value: 0 } } }; let loose = null, hatBits = null;
+  // Long hair under a mask that hides the whole head waits out of sight until the mask is knocked off
+  const under = COVERS.includes(C.hat), tresses = o.base ? [] : locks(under, 'loose').loose, wild = [...(load.loose || []), ...tresses, ...(over && !o.base && over.userData.loose || [])], flakes_ = { much: { gear: { value: 0 } } }; let loose = null, hatBits = null, hid = null;
   if (wild.length) {
-    const own = load.loose?.length || 0; loose = dangle(wild, [...limbsOf(fig, L), HELMET(H)], H); for (const b of loose.bones) body.add(b); mats.loose = cake(gear({ side: THREE.DoubleSide }), flakes_, 'gear');
-    for (const [lo, hi] of [[0, own], [own, wild.length]]) { const geo = loose.geometry(join, lo, hi); if (!geo) continue; const x = new THREE.SkinnedMesh(geo, mats.loose); geos.push(geo); x.frustumCulled = false; x.castShadow = true; body.add(x); x.bind(loose.skeleton, new THREE.Matrix4()); carried.push(x); if (lo) hatBits = x; else if (!own) hatBits = x; }
+    const worn = load.loose?.length || 0, own = worn + tresses.length; loose = dangle(wild, [...limbsOf(fig, L), HELMET(H)], H); for (const b of loose.bones) body.add(b); mats.loose = cake(gear({ side: THREE.DoubleSide }), flakes_, 'gear');
+    for (const [lo, hi, k] of [...(under ? [[0, worn, 0], [worn, own, 1]] : [[0, own, 0]]), [own, wild.length, 2]]) { const geo = loose.geometry(join, lo, hi); if (!geo) continue; const x = new THREE.SkinnedMesh(geo, mats.loose); geos.push(geo); x.frustumCulled = false; x.castShadow = true; body.add(x); x.bind(loose.skeleton, new THREE.Matrix4()); carried.push(x); if (k === 2) hatBits = x; if (k === 1) { hid = x; x.layers.mask = 0; } }
   }
   // How the bones have moved a spot on the resting jacket, or on the head.
   const sewn_ = [0, 1, 10, 11].map(() => new THREE.Matrix4()), hatAt = new THREE.Matrix4(), shift_ = new THREE.Matrix4();
@@ -1185,8 +1188,9 @@ export function makeRider(o) {
     poles.forEach((m, i) => { m.layers.mask = lost >> 2 + i & 1 ? 0 : 1; }); gog.layers.mask = lens.layers.mask = lost & 16 ? 0 : 1; ink?.geometry.userData.show(!(lost & 128), !(lost & 16) && C.eyes !== 'none');
     // The skin and hair under a hat or goggles are cut away to save work, so the first time one comes off, a head without it is made: with hair, and a whole crown
     const hatless = lost & 128 && flies, which = (hatless ? 2 : 0) | (lost & 16 ? 1 : 0);
-    if (bare[0]) { if (which && !heads[which]) { const h = makeHead(H, { ...C, ...(hatless ? { hat: 'none' } : {}), ...(lost & 16 || COVERS.includes(C.hat) ? { eyes: true } : {}) }, soft(C), o.lite); heads[which] = wearFace(h.who); for (const k of ['lid', 'pads', 'frame', 'lens', 'face', 'tube', 'ink']) h[k]?.dispose?.(); } heads.forEach((l, i) => l.parts.forEach(m => { m.layers.mask = i === which ? 1 : 0; })); }
+    if (bare[0]) { if (which && !heads[which]) { const h = makeHead(H, { ...C, ...(hatless ? { hat: 'none' } : {}), ...(lost & 16 || COVERS.includes(C.hat) ? { eyes: true } : {}) }, soft(C), o.lite); heads[which] = wearFace(h.who, !!hatless); for (const k of ['lid', 'pads', 'frame', 'lens', 'face', 'tube', 'ink']) h[k]?.dispose?.(); } heads.forEach((l, i) => l.parts.forEach(m => { m.layers.mask = i === which ? 1 : 0; })); }
     if (flies) for (const m of [lid, hatBits, onHat]) if (m) m.layers.mask = lost & 128 ? 0 : 1;
+    if (hid) hid.layers.mask = lost & 128 ? 1 : 0;
     [0, 1].forEach(i => { const off = lost >> 5 + i & 1; if (off && !naked[i]) { const m = naked[i] = solid(mitt(H, i ? -1 : 1, { ...C, hands: 'bare' }), hands[i]), was = hands[i].userData.fold, k = m.morphTargetInfluences; m.castShadow = true; if (k) { const on = hands[i].children[0].morphTargetInfluences; if (on) { k[0] = on[0]; k[1] = on[1]; } hands[i].userData.fold = (hook, shut) => { was(hook, shut); k[1] = shut; k[0] = hook * (1 - shut); }; } } if (hands[i].userData.cuff) hands[i].userData.cuff.layers.mask = off ? 0 : 1; hands[i].children.forEach(m => { m.layers.mask = (m === naked[i]) === !!off ? 1 : 0; }); });
   }
   function piece(i) {
