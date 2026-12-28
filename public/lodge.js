@@ -14,7 +14,7 @@ const LODGE = {
     goldlens: { name: 'Gold lens goggles', slot: 'eyes', price: 110, wear: { eyes: 'goggles', lens: '#f2b93b', frame: '#141517', strap: '#d9a62a' } },
     sunset: { name: 'Sunset pom beanie', slot: 'hat', price: 45, wear: { hat: 'pom', helmet: '#ff6b4a', trim: '#ffd166' } },
     goldlid: { name: 'Gold helmet', slot: 'hat', price: 140, wear: { hat: 'helmet', helmet: '#d9a62a' } },
-    mirrorvisor: { name: 'Mirror visor', slot: 'eyes', price: 120, wear: { eyes: 'visor', lens: '#c9d3da', frame: '#17181a' } },
+    mirrorvis: { name: 'Mirror visor', slot: 'eyes', price: 120, wear: { eyes: 'visor', lens: '#c9d3da', frame: '#17181a' } },
     boom: { name: 'BOOM glasses', slot: 'eyes', price: 35, wear: { eyes: 'boom', lens: '#ff3f8e', frame: '#ffd02e' } },
     superstar: { name: 'Star glasses', slot: 'eyes', price: 30, wear: { eyes: 'star', lens: '#ffd23f', frame: '#ff4fa3' } },
     sweetheart: { name: 'Heart glasses', slot: 'eyes', price: 30, wear: { eyes: 'heart', lens: '#e0407f', frame: '#e2322f' } },

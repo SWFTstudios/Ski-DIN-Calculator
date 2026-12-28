@@ -8,7 +8,7 @@ export const PITCH={
   aurora:'Saw those lights once, up north. Whoever stitched this did too.', gold:'Loud. You had better land something in it.', berry:'Clean lens, no scratches. Best one for flat light.', deepice:'Good for a bright day. Clean.',
   goldlens:'Bright sun, wet snow, that is the one you want.', sunset:'Wool. The pom does nothing, and everybody wants the pom.', goldlid:'A lid is a lid. This one shines. Wear one either way.',
   ridge:'Fresh graphic. I press them on in the back while you wait.', swell:'A friend at the coast drew that. Clean lines.', tiger:'Nobody will take yours by mistake.',
-  mirrorvisor:'Clips to your lid and comes down past your nose. Good in wet snow.', boom:'You look out of the two Os. Clean fun.', superstar:'Two people wore those in a contest once. Both won something.', sweetheart:'Everything is a bit pinker in those.', slats:'You see between the slats. Mostly.',
+  mirrorvis:'Clips to your lid and comes down past your nose. Good in wet snow.', boom:'You look out of the two Os. Clean fun.', superstar:'Two people wore those in a contest once. Both won something.', sweetheart:'Everything is a bit pinker in those.', slats:'You see between the slats. Mostly.',
   matinee:'From the old movie house. One red eye, one blue.', paperbag:'My lunch came in it. Five dollars, holes included.', moto:'Covers your chin too. The racers like it.'
 };
 const ON=['Clean.','That fits you.','Turn round. Yep. Clean.','Looks like it was waiting for you.'], SOLD=['Yours. Go get it dirty.','Good pick. No bag, wear it out.','Sold. Come tell me how it rides.'], SHORT='No rush. It will hang here. Ride a few runs and come back.';

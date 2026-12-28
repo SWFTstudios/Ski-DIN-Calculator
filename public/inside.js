@@ -58,7 +58,7 @@ export const KIT={
   lift2:()=>({size:[1.5,.8],spots:[[-.33,.08,0,'sit',{h:.45}]]})
 };
 /* What stands where in the shop. The ids are of lodge.js. */
-export const RACKS={gtop:['glacier','leopard','dawn','aurora','gold'],head:[['geyes','berry'],['geyes','deepice'],['geyes','goldlens'],['ghat','sunset'],['ghat','goldlid']],cool:[['geyes','mirrorvisor'],['ghat','moto'],['geyes','superstar'],['geyes','sweetheart']],odd:[['geyes','boom'],['ghat','paperbag'],['geyes','slats'],['geyes','matinee']],gdeck:['ridge','swell','tiger']};
+export const RACKS={gtop:['glacier','leopard','dawn','aurora','gold'],head:[['geyes','berry'],['geyes','deepice'],['geyes','goldlens'],['ghat','sunset'],['ghat','goldlid']],cool:[['geyes','mirrorvis'],['ghat','moto'],['geyes','superstar'],['geyes','sweetheart']],odd:[['geyes','boom'],['ghat','paperbag'],['geyes','slats'],['geyes','matinee']],gdeck:['ridge','swell','tiger']};
 function stock(S){
   const out=[], put=(kind,x,z,turn=0,o={})=>out.push({kind,x,z,turn,...o}), {X,Z}=S;
   put('till',1.9,-Z+1.25,0,{long:3.8,deep:2.5});put('decks',-2.9,-Z+.22,0,{ids:RACKS.gdeck});
