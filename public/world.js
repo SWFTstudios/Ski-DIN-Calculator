@@ -476,7 +476,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     p.capture=capture;
     p.skiHalf=r.half;
     p.skiWidth=(r.o.waist||88)/1000;
-    p.level=p.taught||r.o.assist||'beginner';p.goofy=!!r.o.goofy;p.board=r.board;p.boom=!!r.boom;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;p.dinFit=r.o.dinFit||guessDin(r.o.kg||74,p.level);p.din=r.o.din||p.dinFit;p.quickKit=!!r.o.quick;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
+    p.level=p.taught||r.o.assist||'beginner';p.free=r.o.tricks!=='guided';p.goofy=!!r.o.goofy;p.board=r.board;p.boom=!!r.boom;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;p.dinFit=r.o.dinFit||guessDin(r.o.kg||74,p.level);p.din=r.o.din||p.dinFit;p.quickKit=!!r.o.quick;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
   }
   function player(dt){
     P.own=true;P.onward=!match&&!solo&&!split.on&&!course.decor?.indoor&&!course.city&&!course.street;P.rooms=!(split.on||solo||reel);if(dt)input?.(dt,P); // nothing steers this rider but whoever holds the controls
