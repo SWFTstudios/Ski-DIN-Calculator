@@ -5,6 +5,7 @@ import {loadMap,along,COLOURS} from './trailmap.js';
 import {relief} from './relief.js';
 import {PAINTED} from './painted.js';
 import {scoreOf,sheetHtml} from './scoresheet.js';
+import {CABINS} from './cabins.js';
 import {numbers,limitsOf,fits,sorted,panel} from './ranges.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`), km=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';
@@ -157,6 +158,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
       const limits=limitsOf(lines.map(q=>q.size),LINES);panel(tune,{fields:LINES,limits,sorts:LINE_SORTS,state:linesBy,changed(){fill();draw();}});
       if(d.peaks.length){tune.insertAdjacentHTML('afterbegin',`<label class="sortBy"><span>Peak or area</span><select data-peak><option value="">All of them</option>${d.peaks.map(p=>`<option>${esc(p.name)}</option>`).join('')}</select></label>`);tune.querySelector('[data-peak]').onchange=e=>toPeak(d.peaks.find(p=>p.name===e.target.value));}
       fill();
+      d.camps=roam?(CABINS[roam]||[]).map(([name,x,y])=>({name,at:[x,y],pic:spot([x,y])})):[];
       d.flags=events(id).flatMap(e=>{const q=lines.find(q=>e.run&&q.l.id===e.run||e.trail&&q.l.title===e.trail);return q?[{e,at:spot(along(q.l.at,clamp((e.from||0)/q.l.length,0,1)))}]:[];});
       // What is under the picture's lower edge: its own last colour.
       const dab=document.createElement('canvas').getContext('2d');dab.drawImage(d.img,0,d.r.h-40,d.r.w,40,0,0,1,1);d.foot=`rgb(${[...dab.getImageData(0,0,1,1).data].slice(0,3)})`;
@@ -194,6 +196,10 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
         const text=k.name, on_=linesBy.peak===k.name;g.font='italic 800 17px "Barlow Condensed",system-ui';const a=(g.measureText(text.toUpperCase()).width+34)/2;let y=p[1]-22;const x=clamp(p[0],a+4,w-a-4);while(!clear(x,y,a+2,16)&&y>p[1]-140)y-=6;if(!clear(x,y,a+2,16)||y<14)continue;
         if(!off){g.strokeStyle='#0b0e0f';g.lineWidth=2;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(p[0],y+14);g.stroke();}g.beginPath();g.roundRect(x-a,y-14,a*2,28,6);g.fillStyle=on_?'#c8ff2e':'#0b0e0f';g.fill();g.lineWidth=1.5;g.strokeStyle='#fff';g.stroke();
         g.fillStyle=on_?'#0b0e0f':'#c8ff2e';g.beginPath();g.moveTo(x-a+8,y+6);g.lineTo(x-a+15,y-7);g.lineTo(x-a+22,y+6);g.closePath();g.fill();g.fillStyle=on_?'#0b0e0f':'#fff';g.fillText(text.toUpperCase(),x+12,y+1);taken.push([x-a,y-14,x+a,y+14]);d.peakAt.push([x-a,y-16,x+a,y+16,k]);}
+      // The neighbourhoods of cabins in the woods, each with a little house.
+      d.campAt=[];for(const k of d.camps){const p=toBox(k.pic);if(p[0]<0||p[0]>w||p[1]<0||p[1]>h)continue;g.font='600 13px Archivo,system-ui';const a=(g.measureText(k.name).width+34)/2, x=clamp(p[0],a+4,w-a-4), full=clear(x,p[1]-17,a+2,13), b=full?a:14, q=full?x:p[0];if(!full&&!clear(q,p[1]-17,8,8))continue;
+        g.beginPath();g.roundRect(q-b,p[1]-29,b*2,24,6);g.fillStyle='#7a3b22';g.fill();g.lineWidth=1.5;g.strokeStyle='#fff';g.stroke();g.beginPath();g.arc(p[0],p[1],3.5,0,7);g.fill();g.stroke();const u=q-b+14, v=p[1]-17;g.fillStyle='#fff';g.beginPath();g.moveTo(u-8,v);g.lineTo(u,v-7);g.lineTo(u+8,v);g.lineTo(u+5.5,v);g.lineTo(u+5.5,v+7);g.lineTo(u-5.5,v+7);g.lineTo(u-5.5,v);g.closePath();g.fill();
+        if(full)g.fillText(k.name,q+11,p[1]-16.5);taken.push([q-b,p[1]-29,q+b,p[1]+4]);d.campAt.push([q-b-3,p[1]-33,q+b+3,p[1]+6,k]);}
       // The top of each trail is a dot, once there is room for them.
       if(near>1.35||only||linesBy.peak||Object.keys(linesBy.set).length)for(const q of lines)if(shows(q)&&q!==mine&&!q.back){const p=toBox(q.top);if(p[0]>-9&&p[0]<w+9&&p[1]>-9&&p[1]<h+9)dot(p,3.6,ink(q.l),'#fff',1.6);}
       // Names: what you picked, then parks, then the long trails, as many as fit.
@@ -235,10 +241,10 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
         drop.querySelector('[data-go]').onclick=e=>go(e.currentTarget,roam?{run:roam,map:k.line.at[0],name:k.name}:{run:k.line.id,s:0,top:true,name:k.name});drop.querySelector('[data-see]').onclick=()=>showList();return;}
       if(d.map.flat){const s=Math.max(4,c.at[1]-(c.mark?c.kind==='rail'?26:42:0));drop.innerHTML=`<p><strong>${esc(c.mark||'Your own spot')}</strong><small>${km(c.at[1])} down the run</small></p><div><button data-go>Drop in here</button></div>`;drop.querySelector('[data-go]').onclick=e=>go(e.currentTarget,c.spot?{run:id,spot:c.mark}:{run:id,s,x:c.x||0,name:c.mark||'Your spot'});return;}
       const park=l&&levelOf(l)==='park', run=l&&COURSE().RUNS[l.id], left=run?Math.max(0,run.finish-c.k*l.length):0;
-      const facts=l?[park?SIZE[l.size]||'Park':[LEVEL[l.level],KIND[l.kind]].filter(Boolean).join(', '),c.k<.03?'from the top':Math.round(c.k*100)+'% of the way down',run?km(left)+' to the bottom':km(l.length)]:c.lift?['The top of the lift']:['Off the trails, wherever you like'];
-      drop.innerHTML=`<p><strong>${l?`<i style="--c:${ink(l)}"></i>`:''}${esc(l?(l.no?l.no+' · ':'')+l.title:c.lift||'Your own spot')}</strong><small>${facts.map(esc).join(' · ')}</small></p>
+      const facts=l?[park?SIZE[l.size]||'Park':[LEVEL[l.level],KIND[l.kind]].filter(Boolean).join(', '),c.k<.03?'from the top':Math.round(c.k*100)+'% of the way down',run?km(left)+' to the bottom':km(l.length)]:c.lift?['The top of the lift']:c.camp?['Cabins in the woods','ski in, ski out']:['Off the trails, wherever you like'];
+      drop.innerHTML=`<p><strong>${l?`<i style="--c:${ink(l)}"></i>`:''}${esc(l?(l.no?l.no+' · ':'')+l.title:c.lift||c.camp||'Your own spot')}</strong><small>${facts.map(esc).join(' · ')}</small></p>
         <div><button class="main" data-go>Drop in here</button>${l&&run&&roam&&!park?'<button data-trail>Just this trail</button>':''}${park&&run?'<button data-strip>Its jumps and rails</button>':''}</div>`;
-      const trail={run:l?.id,s:l&&c.k*l.length,top:l&&c.k<.03,name:l?.title}, wild={run:roam,map:c.at,spot:c.lift,name:l?.title||c.lift||'Your spot'};
+      const trail={run:l?.id,s:l&&c.k*l.length,top:l&&c.k<.03,name:l?.title}, wild={run:roam,map:c.at,spot:c.lift,name:l?.title||c.lift||c.camp||'Your spot'};
       // Jumps and rails in a park only stand on the trail itself, so a park is ridden as a trail. Anywhere else you are free to leave it.
       drop.querySelector('[data-go]').onclick=e=>go(e.currentTarget,l&&run&&(park||!roam)?trail:wild);
       const t=drop.querySelector('[data-trail]');if(t)t.onclick=()=>go(t,trail);const s=drop.querySelector('[data-strip]');if(s)s.onclick=()=>{strip=l.id;redraw();page.querySelector('[data-up]').focus({preventScroll:true});};
@@ -252,6 +258,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
       const p=toPic(x,y), lift=view.z/least>1.7&&d.lifts.map(l=>[Math.hypot(l.top[0]-p[0],l.top[1]-p[1])*view.z,l]).sort((a,b)=>a[0]-b[0])[0];
       if(roam&&lift&&lift[0]<14){const q=d.map.lifts.find(l=>l[0]===lift[1].name), up=d.r.high(q[2],q[3])>d.r.high(q[4],q[5]);chosen={lift:lift[1].name,at:up?[q[2],q[3]]:[q[4],q[5]],pic:lift[1].top};tell();return draw();}
       const peak=d.peakAt?.find(b=>x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3])?.[4];if(peak)return toPeak(linesBy.peak===peak.name?null:peak);
+      const camp=d.campAt?.find(b=>x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3])?.[4];if(camp){chosen={camp:camp.name,at:camp.at,pic:camp.pic};tell();return draw();}
       const flag=d.flags.find(f=>{const b=toBox(f.at);return Math.hypot(b[0]+6-x,b[1]-14-y)<reach;});if(flag){chosen={event:flag.e,pic:flag.at};tell();return draw();}
       let best=null;for(const q of lines){if(!shows(q))continue;const o=onLine(q.pic,p), far=o.far*view.z+(q.back?reach*.5:0);if(far<reach&&(!best||far<best.far))best={far,q,at:o.at};}
       if(best){ // back from the picture to the trail
