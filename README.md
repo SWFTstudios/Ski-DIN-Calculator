@@ -40,7 +40,7 @@ A phone-first web app for skiers and snowboarders. Live at https://ski-din-calcu
 - **Rider worlds**: the gallery, in the pause menu under Mountain. Anyone can look and ride. Sending a world in needs an account (13 and older), and nothing shows until the owner says yes on `/review.html`. `src/gallery.js` keeps them (tables `worlds` and `world_reports`, migration 0007), `public/gallery.js` shows them.
 - **Film crew**: in the replay, pick a trick and **Make a clip** films it like a ski movie, from beside you and then again in slow motion from under the jump. **Photo shoot** takes six pictures of the trick to choose from and saves the one you tap at up to 2880 pixels. **Edit my whole line** cuts the tricks back to back. The cameras (Side by side, Under the jump, Long lens) can be picked for any clip, with close, medium or wide framing. The whole video can have a film, dusk or black and white color and a blurred background.
 - **180 degree shutter**: replay videos are 24 frames a second with the shutter open for half of each frame (1/48 s), like a film camera. 30 or 60 frames and a fast, crisp shutter are there too. A saved frame is two to four moments laid over each other, so arms, skis and snow smear the way they moved. Photos stay sharp.
-- **Tricks**: 233 tricks and techniques, filtered by trick type, obstacle, grab, spin size and more, with loopable chapters, progress, clips and related references. **Body position** gives a cue for head, shoulders, arms, core, hips, knees and ankles at each moment of a trick, freezes the 3D rider there, lights up the part you tap and shows its joint angles.
+- **Tricks**: 273 tricks and techniques, filtered by trick type, obstacle, grab, spin size and more, with loopable chapters, progress, clips and related references. **Body position** gives a cue for head, shoulders, arms, core, hips, knees and ankles at each moment of a trick, freezes the 3D rider there, lights up the part you tap and shows its joint angles.
 - **Gear**: ski DIN calculator, boot and ski library, ski fit and binding setup.
 - **Me**: your rider, attributes, bag of tricks and clips.
 
@@ -91,6 +91,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/body.js` | The rider's smooth body, sculpted once per size and bent by the joints in `rider.js`. The back bends in four places (`SPINE`) |
 | `public/kit.js` | Helmet, goggles, mitts, boots, bindings, skis and board. |
 | `public/wear.js` | Hats and extras: beanies, caps, bags, chain, scarf, fox tail and the rest |
+| `public/squad.js`, `public/squadui.js` | Your story crew: riding with you, their kit, and riding as one of them. See `docs/story-crew.md` |
 | `public/wardrobe.js` | The list of every skin and piece. Add one here, then run `node tools/thumbs.mjs` to redraw its picture |
 | `public/coach.js` | Body position cues for each phase, for skis and snowboard |
 | `public/freeride.js` | The ride physics in metres, seconds and kilograms: gravity, drag, friction, pops, landings, rail balance, scoring, and the robots' decisions |

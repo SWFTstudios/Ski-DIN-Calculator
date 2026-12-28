@@ -8,7 +8,7 @@ const FIND = (() => {
   const SORTS = { level: 'Easiest first', hard: 'Hardest first', type: 'By trick type', spin: 'Smallest spin first', name: 'Name A–Z' };
   const DIRS = { ski: { left: 'Left', right: 'Right' }, board: { frontside: 'Frontside', backside: 'Backside' } };
   const GRABS = { nose: 'Nose', tail: 'Tail', dubtail: 'Double tail', dubblunt: 'Double blunt', stale: 'Stalefish', liukang: 'Liu Kang', octo: 'Octograb', truck: 'Truck driver' };
-  const POSES = ['eagle', 'daffy', 'seaman']; // leg positions the rider plays through "grab", with no hand on a ski
+  const POSES = ['eagle', 'daffy', 'scratch', 'seaman']; // leg positions the rider plays through "grab", with no hand on a ski
   const grabName = g => GRABS[g] || g[0].toUpperCase() + g.slice(1);
   const EMPTY = { q: '', sort: 'level', type: '', place: '', size: '', grab: '', dir: '', stance: '', level: '', status: '' };
 

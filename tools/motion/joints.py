@@ -1,12 +1,14 @@
 """Real recorded motion as plain joints. Every source ends up the same: `J`, an array of frames x 13 joints x (x, y up, z) in body heights, and `fps`.
-   Joints, left then right: hips 0 1, shoulders 2 3, elbows 4 5, wrists 6 7, knees 8 9, ankles 10 11, and the head 12.
+   Joints, left then right: hips 0 1, shoulders 2 3, elbows 4 5, wrists 6 7, knees 8 9, ankles 10 11, and the head 12. With `more`, the tips of the feet too, 13 14.
    A .bvh file is read here. A video becomes a .npz of the same thing with watch.py."""
 import numpy as np
 
 CMU = ['lfemur', 'rfemur', 'lhumerus', 'rhumerus', 'lradius', 'rradius', 'lwrist', 'rwrist', 'ltibia', 'rtibia', 'lfoot', 'rfoot', 'head']
+# The same recordings come with these names from cgspeed's copies, which start with one frame of somebody standing like a T.
+PLAIN = ['LeftUpLeg', 'RightUpLeg', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot', 'Head']
 AXIS = {'X': lambda o, z, c, s: [[o, z, z], [z, c, -s], [z, s, c]], 'Y': lambda o, z, c, s: [[c, z, s], [z, o, z], [-s, z, c]], 'Z': lambda o, z, c, s: [[c, -s, z], [s, c, z], [z, z, o]]}
 
-def bvh(path):
+def bvh(path, more=0):
     lines = open(path).read().split('\n'); bones, stack, i = [], [], 0
     while 'MOTION' not in lines[i]:
         t = lines[i].split(); i += 1
@@ -28,9 +30,10 @@ def bvh(path):
         up = b['up']
         if up < 0: P.append(at); R.append(turn)
         else: P.append(P[up] + np.einsum('nij,nj->ni', R[up], at)); R.append(R[up] @ turn)
-    names = [b['name'] for b in bones]; P = np.stack(P, 1); f = lambda s: names.index(s)
-    tall = np.percentile(P[:, f('head_end'), 1] - P[:, [f('ltoes'), f('rtoes')], 1].min(1), 98) * 1.02
-    return P[:, [f(s) for s in CMU]] / tall, 1 / dt
+    names = [b['name'] for b in bones]; P = np.stack(P, 1); f = lambda s: names.index(s); plain = 'LeftUpLeg' in names
+    toes = ['LeftToeBase_end', 'RightToeBase_end'] if plain else ['ltoes', 'rtoes']
+    tall = np.percentile(P[:, f('Head_end' if plain else 'head_end'), 1] - P[:, [f(t) for t in toes], 1].min(1), 98) * 1.02
+    return P[int(plain):, [f(s) for s in (PLAIN if plain else CMU) + toes * more]] / tall, 1 / dt
 
 def load(path):
     if path.endswith('.bvh'): return bvh(path)
