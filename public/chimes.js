@@ -27,6 +27,8 @@ export function makeChimes({ tone, puff, R = Math.random }) {
     },
     mitten(t, k) { [4, 3, 7].forEach((n, i) => key(t + i * .13, note(n), .75 * k, .5)); },
     gear(t, k) { [2, 5, 7].forEach((n, i) => key(t + i * .12, note(n), .8 * k, .3)); for (const n of [5, 7, 9, 10]) key(t + .42, note(n), .62 * k, 1); dust(t + .5, k, 10, .9); tone(t + .42, { hz: 98, gain: .3 * k, fall: .5 }); },
+    // The button of a walkie-talkie: a short crackle and a chirp when somebody talks, a lower one when they let go.
+    radio(t, k, x) { const up = x?.on; for (let i = 0; i < 3; i++) key(t + .018 * i, up ? 1900 + 330 * i : 1500 - 280 * i, .05 * k, .03, 0); },
     // Something hidden is close, on this side of you.
     twinkle(t, k, x) { key(t, note(12), .24 * k, .3, x?.pan || 0); key(t + .11, note(14), .2 * k, .4, x?.pan || 0); }
   };

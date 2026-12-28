@@ -4,7 +4,7 @@ const NAMES={pip:'Pip',moss:'Moss',juno:'Juno',tuck:'Tuck'};
 const WAY={pip:'Small, neat, hardly ever falls',moss:'Low spins, long floaty grabs',juno:'Smooth spins, biggest jump in the row',tuck:'Late and lazy on purpose'};
 const ABOUT={pip:'Cooks for everybody. Loves boxes.',moss:'Says little, floats far.',juno:'Always first to the next jump.',tuck:'Films it all, usually from the trees.'};
 /* `app`: S(), save(), world(), bots (the first four in hub.js), homes {id: rider fields}, look(o), tricks(id), yourself() (the story, a contest, friends: then you ride as you),
-   along() (whether the crew may be on the hill), level() (how good you are, 60 to 99), changed() after your rider changed, page(k), gear(), ride(), choice, news(small, title, line). */
+   trip(id) (who you chose for just this mountain, undefined without a choice), along() (whether the crew may be on the hill), level() (how good you are, 60 to 99), changed() after your rider changed, page(k), gear(), ride(), choice, news(small, title, line). */
 export function makeSquad(app){
   const {S}=app;let sent='', shut=null, newsAt=0;
   const spec=(id,i,home)=>{
@@ -16,7 +16,7 @@ export function makeSquad(app){
   // Tell the hill who comes along. Cheap to ask often: nothing happens until something changed.
   function sync(){
     const w=app.world(), s=S();if(!w?.squad)return;const met=Q.hasMet(s), along=met&&app.along(), as=s.asFor==='ride'?s.as:'';
-    const list=Q.CREW.map(id=>({...met?now(id):{...app.bots[Q.CREW.indexOf(id)]},mind:Q.mind(id,app.level()),pal:along&&id!==as&&Q.comes(s,id),gone:id===as})), key=JSON.stringify(list);
+    const list=Q.CREW.map(id=>({...met?now(id):{...app.bots[Q.CREW.indexOf(id)]},mind:Q.mind(id,app.level()),pal:along&&id!==as&&(app.trip?.(id)??Q.comes(s,id)),gone:id===as})), key=JSON.stringify(list);
     if(key!==sent){sent=key;w.squad(list);}
   }
   function to(id,why='ride'){if((S().as||'')===(id||'')&&(!id||S().asFor===why))return;Q.become(S(),id||'',app.homes,why);app.save();app.changed();sync();}

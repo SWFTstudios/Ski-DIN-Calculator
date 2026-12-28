@@ -15,7 +15,7 @@ for(const {id,name,made} of MOUNTAINS.filter(m=>roamOf(m.id)))test(`${name} free
     // Down the line is the way you point: from the spot before to the spot after.
     const [u,v]=[i-1,i+1].map(k=>placeOf({course,run,p:{s:t.p[k][0],x:t.p[k][1],base:0,turn:0}},map).at), way=Math.atan2(v[0]-u[0],u[1]-v[1]);assert.ok(bent(way-me.way)<.01,`${t.title} points ${bent(way-me.way)}`);seen++;
   }
-  assert.ok(seen>(made?4:25),seen+' trails');
+  assert.ok(seen>(course.decor.wild?3:made?4:25),seen+' trails');
 });
 for(const {id,name} of MOUNTAINS.filter(m=>roamOf(m.id)))test(`${name} free roam: signs go to other trails, downhill and not far`,()=>{
   const course=makeCourse(RUNS[roamOf(id)]);let some=0, n=0, slow=0;
@@ -24,6 +24,7 @@ for(const {id,name} of MOUNTAINS.filter(m=>roamOf(m.id)))test(`${name} free roam
     const on=course.onTrail(p.s,p.x);for(const f of found){assert.notEqual(f.key,on?.id);assert.ok(f.far<=420&&course.ground(f.s,f.x)<course.ground(p.s,p.x),`${f.title} from ${o.name}`);}
     assert.equal(new Set(found.map(f=>f.key)).size,found.length);
   }
+  if(course.decor.wild){assert.equal(some,0);return;} // no signs in the backcountry
   assert.ok(some>n*.8,`${some} of ${n} places have a sign`);console.log(`  ${some} of ${n} places have a sign, slowest look ${slow.toFixed(1)} ms`);
 });
 test('On a run you move down its line, over to the side you ride on, and signs show the turn-offs ahead',async()=>{

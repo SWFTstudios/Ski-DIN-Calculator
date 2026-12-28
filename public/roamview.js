@@ -44,7 +44,7 @@ export function makeRoam(course, dark) {
     for (let i = 0; i < W; i++) for (let j = 0; j < W; j++) Y[i * W + j] = bed(s0 + (i - 1) * d, x0 + (j - 1) * d);
     const m = course.near(s0 + size / 2, x0 + size / 2, null, true), way = m ? m.t.dir[m.i] : 0, c = Math.cos(way), e = Math.sin(way), soft = new Float32Array((n + 1) ** 2); // the groomer's ridges run along the trail
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
-      const s = s0 + i * d, x = x0 + j * d, k = (i + 1) * W + j + 1, a = (Y[k + 1] - Y[k - 1]) / 2 / d, b = (Y[k + W] - Y[k - W]) / 2 / d, l = Math.hypot(a, b, 1), f = soft[i * (n + 1) + j] = course.snow(s, x);
+      const s = s0 + i * d, x = x0 + j * d, k = (i + 1) * W + j + 1, a = (Y[k + 1] - Y[k - 1]) / 2 / d, b = (Y[k + W] - Y[k - W]) / 2 / d, l = Math.hypot(a, b, 1), f = soft[i * (n + 1) + j] = wild ? Math.max(.8, course.snow(s, x)) : course.snow(s, x); // where nobody has been there are no old tracks to draw
       pos.push(x, Y[k], s); nor.push(-a / l, 1 / l, -b / l); uv.push((x * c - s * e) / 2.4, (s * c + x * e) / 2.4);
       const shade = 1 - (size > FINE ? .3 : .08) * course.woods(s, x) * Math.min(1, f * 2), v = (f > .3 ? .985 : 1 - .05 * noise(s * .33, x * .5)) * shade, lip = size > FINE ? 0 : Math.max(Math.min(1, course.lump(s, x)), course.trod(s, x) ? .8 * (1 - course.trod(s, x).deep) : 0), rock = course.made ? rocky(course, s, x) : null; const t = glow ? glow(s, x) : WHITE; if (rock) col.push(...rock.map((r, i) => mix(v * [.975, .988, 1][i], r, rock.k) * t[i])); else col.push(v * (.975 - .2 * lip) * t[0], v * (.988 - .11 * lip) * t[1], v * t[2]);
     }
@@ -119,7 +119,8 @@ export function makeRoam(course, dark) {
   // The hut at the top stands on the side where it is least in the way of anyone setting off.
   const hutSide = l => { const p = l.pts.at(-1), room = k => { const s = p[2] + 2 * l.on[2] + 11 * k * l.wide[2], x = p[0] + 2 * l.on[0] + 11 * k * l.wide[0]; let least = 99; for (const o of course.spots) if (Math.hypot(o.s - s, o.x - x) < 50) for (let d = 0; d < 30; d += 3) least = Math.min(least, Math.hypot(o.s + d * Math.cos(o.base) - s, o.x + d * Math.sin(o.base) - x)); return least; }; return room(1) >= room(-1) ? 1 : -1; };
   const hut = (g, w, h, l, wall) => { box(w, h, l, wall, 0, h / 2 - .4, 0, g); box(w + 1, .5, l + 1, white, 0, h - .1, 0, g); };
-  const props = [...course.trails.filter(t => t.title).map(t => ({ s: t.p[2][0], x: t.p[2][1], far: 170, make() {
+  const wild = !!course.decor.wild; // backcountry: no signs, no poles, no lamps
+  const props = [...course.trails.filter(t => t.title && !wild).map(t => ({ s: t.p[2][0], x: t.p[2][1], far: 170, make() {
     const g = new THREE.Group(), a = t.dir[2], off = t.r[2] + 1.2, s = this.s + Math.sin(a) * off, x = this.x - Math.cos(a) * off; g.position.set(x, course.ground(s, x), s); g.rotation.y = a;
     for (const k of [-.9, .9]) box(.09, 2.3, .09, wood_, k, 1.1, 0, g); box(2.3, 1.1, .08, wood_, 0, 1.9, 0, g); const b = board(t.title.toUpperCase(), t.kind === 'park' ? '#e07a12' : INK[t.level] || INK.blue, 2.2, 1, t.level === 'double' ? '◆◆ Experts only' : t.kind === 'glade' ? 'Through the trees' : t.level === 'black' ? '◆ Advanced' : ''); b.position.set(0, 1.9, -.07); g.add(b); return g; } })),
   ...lines.flatMap(l => [0, 1].map(top => ({ s: (top ? l.pts.at(-1) : l.pts[0])[2], x: (top ? l.pts.at(-1) : l.pts[0])[0], far: 700, make() {
@@ -131,7 +132,7 @@ export function makeRoam(course, dark) {
   for (const t of course.paths) props.push({ s: t.p[2][0], x: t.p[2][1], far: t.hood ? 260 : 120, make() {
     const g = new THREE.Group(), a = t.dir[2], off = t.half[0] + 1, s = this.s + Math.sin(a) * off, x = this.x - Math.cos(a) * off, w = t.hood ? 2.6 : 1.5, y = t.hood ? 2 : 1.45; g.position.set(x, top(s, x), s); g.rotation.y = a;
     for (const k of t.hood ? [-1, 1] : [0]) box(.11, y + .9, .11, wood_, k * w * .4, y / 2 - .1, .06, g); const b = board(t.name, t.hood ? '#4b2f1d' : '#8a5f3c', w, w * .27); b.position.set(0, y, -.02); b.rotation.z = t.hood ? 0 : .06; g.add(b); return g; } });
-  const edges = course.trails.filter(t => t.title).flatMap(t => { const out = []; for (let i = 3; i < t.p.length - 1; i += 3) for (const k of [-1, 1]) {
+  const edges = course.trails.filter(t => t.title && !wild).flatMap(t => { const out = []; for (let i = 3; i < t.p.length - 1; i += 3) for (const k of [-1, 1]) {
     const off = k * ((k > 0 ? t.l[i] : t.r[i]) + .9), s = t.p[i][0] - Math.sin(t.dir[i]) * off, x = t.p[i][1] + Math.cos(t.dir[i]) * off, n = course.near(s, x); if (n && n.t !== t && n.edge < 1.5 || course.lump(s, x) > .05 || course.block(s, x)?.r > .5) continue;
     out.push({ s, x, way: t.dir[i], level: t.kind === 'park' || t.kind === 'pipe' ? 'park' : t.level }); } return out; });
   const stakes = add(trailPoles([], 420)); let staked = null;
@@ -139,7 +140,7 @@ export function makeRoam(course, dark) {
     lamps?.put(lights.map(o => [Math.hypot(o.s - here.s, o.x - here.x), o]).filter(o => o[0] < 420).map(([, o]) => o));
     stakes.put(edges.map(o => [Math.hypot(o.s - here.s, o.x - here.x), o]).filter(o => o[0] < 280).sort((a, b) => a[0] - b[0]).map(([, o]) => (o.p ||= new THREE.Vector3(o.x, course.height(o.s, o.x), o.s), o))); }
   // The lamps stand on the left, clear of the open snow. Every one of them glows from afar; the poles are only the ones near you.
-  const lights = !dark ? [] : course.trails.filter(t => t.title).flatMap(t => { const out = []; for (let i = 0; i < t.p.length; i += EVERY) { const off = t.l[i] + 3.4, s = t.p[i][0] - Math.sin(t.dir[i]) * off, x = t.p[i][1] + Math.cos(t.dir[i]) * off, n = course.near(s, x); if (n && n.t !== t && n.edge < 1.5) continue; out.push({ s, x, way: t.dir[i], p: new THREE.Vector3(x, course.ground(s, x), s) }); } return out; });
+  const lights = !dark || wild ? [] : course.trails.filter(t => t.title).flatMap(t => { const out = []; for (let i = 0; i < t.p.length; i += EVERY) { const off = t.l[i] + 3.4, s = t.p[i][0] - Math.sin(t.dir[i]) * off, x = t.p[i][1] + Math.cos(t.dir[i]) * off, n = course.near(s, x); if (n && n.t !== t && n.edge < 1.5) continue; out.push({ s, x, way: t.dir[i], p: new THREE.Vector3(x, course.ground(s, x), s) }); } return out; });
   const lamps = lights.length ? add(floodlights(lights)) : null;
   for (const f of course.rails) props.push({ s: f.s, x: f.x, far: f.giant ? 520 + f.end : 190, make: () => drawJib(f, course.height) });
   if (course.made) props.push(...peakProps(course));

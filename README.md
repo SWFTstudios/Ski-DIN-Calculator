@@ -93,6 +93,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/body.js` | The rider's smooth body, sculpted once per size and bent by the joints in `rider.js`. The back bends in four places (`SPINE`) |
 | `public/kit.js` | Helmet, goggles, mitts, boots, bindings, skis and board. |
 | `public/wear.js` | Hats and extras: beanies, caps, bags, chain, scarf, fox tail and the rest |
+| `public/cloudbreak.js`, `public/helibase.js`, `public/heliski.js`, `public/radio.js` | Heli-skiing: the backcountry mountain, the helipad, the flight up and the crew's radio. See `docs/heli-skiing.md` |
 | `public/squad.js`, `public/squadui.js` | Your story crew: riding with you, their kit, and riding as one of them. See `docs/story-crew.md` |
 | `public/wardrobe.js` | The list of every skin and piece. Add one here, then run `node tools/thumbs.mjs` to redraw its picture |
 | `public/coach.js` | Body position cues for each phase, for skis and snowboard |

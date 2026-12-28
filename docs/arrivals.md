@@ -44,7 +44,7 @@ You do not just appear on a mountain. On the real ones you ride up on the lift t
 - Reduced motion gives one still shot from the snow.
 - It only comes where a rotor fits (`roomToLand`): no rock, trees, jumps or steep ground close by. Elsewhere you simply start.
 - Pause, Settings, Arrive by lift or helicopter: the whole way, just the end, or off.
-- Not in split screen or in replays yet. Single trails and the made-up mountains have no arrival yet.
+- Not in split screen or in replays yet. Single trails and the made-up mountains have no arrival yet, except Cloudbreak, which has a whole flight of its own (`docs/heli-skiing.md`).
 
 ## Another place
 
