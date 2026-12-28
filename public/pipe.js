@@ -4,6 +4,7 @@
    quarter turn is straight up the wall. In the air it goes on following your flight, so coming back down is not a spin.
    Sizes are the FIS halfpipe rules: 6.7 m (22 ft) walls, 19 to 21 m from lip to lip and 18 degrees of fall.
    A smaller pipe is the same shape shrunk: `k` on the feature, 1 for the full size and .59 for 13 ft walls. */
+import { hard } from './help.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const G=9.81, pi=Math.PI;
 export const IN=14, OUT=9;                    // metres over which the walls rise at the top and run out at the bottom
@@ -74,7 +75,7 @@ export function ride(p,course,f,dt,force){
   if(Math.abs(p.move)<.2||p.heldTurn&&Math.sign(p.move)!==p.heldTurn)p.heldTurn=0;
   const want=p.heldTurn?0:p.move, left=f.s+f.end-OUT-p.s;
   let aim=Math.abs(want)>.12?want*1.28:p.turn;
-  if(p.level!=='advanced'){
+  if(hard(p,'air')<2){
     if(Math.abs(want)<=.12&&Math.abs(p.turn)>.45)aim=Math.sign(p.turn)*Math.max(Math.abs(p.turn),1.16);
     if(left<fast*1.9&&Math.abs(k.a)<.9)aim=clamp(-(p.x-f.x)*.06,-.4,.4); // the pipe is running out: point it down the hill
     if(Math.abs(p.turn)>.45&&vu*side<0&&Math.abs(want)<=.12)aim=p.turn; // coming down a wall, let it run
@@ -83,7 +84,7 @@ export function ride(p,course,f,dt,force){
   p.rate=fast>.6?clamp((edge-pull)/fast,-5,5):0;
   /* Every wall is 11 m of hill gained, far more than anyone wants. Riders bleed it off with their edges across the floor.
      Tucking keeps it, for the biggest airs. */
-  const check=Math.abs(p.turn)>.45?Math.max(0,fast-12.6*Math.sqrt(f.k))*(p.level==='advanced'?1.5:2.2)*clamp(1-1.6*Math.max(0,p.gas),0,1)*(1-Math.min(1,Math.abs(k.a)/1.2)):0;
+  const check=Math.abs(p.turn)>.45?Math.max(0,fast-12.6*Math.sqrt(f.k))*(hard(p,'air')>=2?1.5:2.2)*clamp(1-1.6*Math.max(0,p.gas),0,1)*(1-Math.min(1,Math.abs(k.a)/1.2)):0;
   const along=-G*t[2]+force(push,edge)-check;
   let next=Math.max(0,fast+along*dt);
   if(next<.25&&Math.abs(k.a)>.2)next=.25; // nobody stands still on a wall
