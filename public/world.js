@@ -1065,7 +1065,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     },
     /* Your own park. `build(ui, park, name)` opens it with nobody on the hill, `rebuild` sets the hill out again after a change, and `built` closes it. */
     build(ui, park, name) {
-      this.rest(false); mode = 'build'; building = true; if (name !== where) endTape(); if (name !== where || darkness(sked(), course) !== mountain.dark) goMountain(name); clearDemo(); empty(); wipe(); friends.forEach(f => { f.r.root.visible = false; }); haunts.show(false); trenches.forEach(t => t.show(false)); prints.show(false); town.fill(course, null, 0, mountain.ground); townOf = null;
+      this.rest(false); mode = 'build'; building = true; if (name !== where) endTape(); if (name !== where || darkness(sked(), course) !== mountain.dark) goMountain(name); clearDemo(); empty(); wipe(); if (!match) { venue.clear(); ear = null; } friends.forEach(f => { f.r.root.visible = false; }); haunts.show(false); trenches.forEach(t => t.show(false)); prints.show(false); town.fill(course, null, 0, mountain.ground); townOf = null;
       if (me) me.root.visible = me.shadow.visible = false; if (left) left.visible = false; bots.forEach(b => { if (b.r) b.r.root.visible = false; }); cam.near = .15; cam.fov = cam.aspect < .7 ? 58 : 48; cam.updateProjectionMatrix();
       yard.open(ui, park); mountain.build(yard.at.s - 90, yard.at.s + 90); if (!running) once();
     },

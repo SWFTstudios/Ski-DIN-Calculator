@@ -27,7 +27,7 @@ The square at the top and the park at the bottom (terrace, stone bridge, trees, 
 - `boxed(solids)` answers what is in the way (`block`), where the ceiling is (`roof`), whether a place is inside something (`inside`), and what is near (`near`). A box that starts less than 1.5 m above the snow stands in your way. A higher one is a ceiling, and your head stops at it.
 - `clipBoxes` keeps the camera on your side of walls and under ceilings. Snow does not fall under a roof.
 - Handrails are too high to hop on from flat snow, so `lipsFor` puts a small snow lip in front of each.
-- Tall things are ridden from a `bank`: snow piled up behind them that ends .8 m short, a hand above the roof (`bus`, `shelter` in `urban.js`). Cars, trains and porches have a snow ramp straight onto them. A full pop on flat snow gives .55 to .7 m, so anything you should hop onto without snow stays under .45 m.
+- Tall things are ridden from a `bank`: snow piled up behind them that ends .8 m short, a hand above the roof (`TALL` in `urban.js`). Cars, trains and porches have a snow ramp straight onto them. A full pop on flat snow gives .55 to .7 m, so anything you should hop onto without snow stays under .45 m.
 - With help on, `settingUp` in `freeride.js` keeps enough speed for the climb up a bank.
 - A solid with the look `none` is drawn by `newyorkview.js`, not by `roomsview.js`.
 - After a fall your body stops at walls too (`bodies` in `urban.js`).
