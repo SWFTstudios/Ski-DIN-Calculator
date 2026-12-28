@@ -6,15 +6,15 @@ const ang=(id,from,to,o={})=>[{from,to,rate:o.rate||1,cam:'angle',look:[0,0],siz
 const chase=(from,to,o={})=>[{from,to,rate:1,cam:'follow',filmer:{who:'buddy'},look:[0,-.06],size:1,shake:.4,hits:[],...o}];
 const J=(F,T,o)=>({F,T,...o});
 const S={
- s1:{...B,run:'rukapark',level:'intermediate',start:430,x:3.5,v:10.5,ride:5,F:1.7,T:3.7,drive:[[0,{move:0}],[.6,{move:1}],[1.6,{move:0}],[1.8,{move:-1}],[3.3,{move:0}]],spot:{s:446,x:-9,up:1.2,at:[446.5,11,2.2],turn:0,fov:34}},
+ s1:{...B,run:'rukapark',level:'intermediate',start:430,x:3.5,v:10.5,ride:5,F:1.55,T:3.55,drive:[[0,{move:0}],[.6,{move:1}],[1.6,{move:0}],[1.8,{move:-1}],[3.3,{move:0}]],spot:{s:446,x:-9,up:1.2,at:[446.5,11,2.2],turn:0,fov:24}},
  s2:{...B,...{run:'ruka15',helmet:1,fx:'sodium',time:'night',drive:null,line:[{move:'b-grab-indy',on:'Forest medium',v:13,lead:1.4}],start:100,ride:6,F:2.35,T:3.82,spot:{s:399,x:5,up:.6,at:[384,7,3.2],turn:1,fov:23},lamp:1}},
  s7:{...B,...{helmet:0,F:4.35,T:5.55,start:368,x:7,v:11.5,ride:6.5,drive:[[0,{to:7}],[1395.5,{hand:[0,0]}],[1398.6,{hand:null,to:null,move:.6}],[1401.5,{move:0,gas:-.9}],[1408.6,{gas:0}]],spot:{s:410.6,x:9.4,up:.3,at:[404,7,1.3],turn:.8,fov:46}}},
  s8:{...B,...{helmet:0,fx:"red",F:1.55,T:3.7,start:300,x:4,v:13.5,ride:5,drive:[[0,{to:4}],[1.5,{to:null,gas:-.15}],[2.35,{move:.3,gas:-1}],[2.8,{move:-1,gas:0}],[3.6,{move:0}]],clips:[{from:1.55,to:3.7,rate:1,cam:"chase",look:[0,-.12],shake:.4,hits:[]}]}},
  s9:{...B,...{helmet:0,fx:"red",F:2.75,T:5.15,start:440,x:-8,v:14,ride:6.5,drive:[[0,{to:-8}],[1478,{hand:[0,0]}],[1486.5,{hand:null,to:null,gas:-1}],[1488.4,{hand:[0,.7]}],[1490.6,{gas:0}],[1512,{hand:null}],[1522,{move:.85}]],spot:{s:507,x:-15,up:.8,at:[495,-8,2.5],turn:1,fov:27}}},
  s14:{...B,...{run:'rukapark',helmet:0,drive:null,line:[{move:'b-270-out',on:'Down tube',v:9}],start:400,ride:6,F:1.9,T:4.1,spot:{s:440,x:3.6,up:.6,at:[424,6,1.3],turn:1,fov:44}}},
  s16:{...B,...{run:'ruka15',helmet:1,fx:null,time:'night',sky:'cloud',drive:null,line:[{move:'b-grab-method-tweaked',on:'Forest medium',v:13,lead:1.4}],start:100,ride:6,F:2.45,T:3.95,spot:{s:400,x:8.4,up:.6,at:[384,7,3.2],turn:1,fov:24},lamp:1}},
- s18:{...B,...{run:'ruka15',helmet:1,fx:null,drive:null,time:'night',sky:'cloud',lamp:1,line:[{move:'b-front-flip',on:'Forest medium',v:13,lead:1.4}],start:100,ride:6,F:2.4,T:4.6,clips:[{from:2.4,to:4.6,rate:1,cam:'chase',look:[0,0],size:.9,shake:.4,hits:[]}]}},
- s20:{...B,...{run:'rukapark',board:1,helmet:0,time:'night',drive:null,line:[{move:'b-cork-540-indy',on:'Last booter',v:15}],start:440,ride:7,F:3.35,T:5.9,spot:{s:530,x:12.5,up:1.2,at:[505,7,4],turn:1,fov:13},lamp:1}},
+ s18:{...B,...{run:'ruka15',helmet:1,drive:null,time:'night',sky:'cloud',lamp:1,line:[{move:'b-front-flip',on:'Forest medium',v:13,lead:1.4}],start:100,ride:6,F:2.4,T:4.6,clips:[{from:2.4,to:4.6,rate:1,cam:'angle',look:[0,0],size:1,shake:.4,hits:[],angle:{id:'against',side:'auto',near:.7,high:1}}]}},
+ s20:{...B,...{run:'rukapark',board:1,helmet:0,time:'night',drive:null,line:[{move:'b-cork-540-indy',on:'Last booter',v:15}],start:440,ride:7,F:3.35,T:5.9,spot:{s:530,x:12.5,up:1.2,at:[505,7,4],turn:1,fov:9.5},lamp:1}},
  s22:{...K,...{run:'rukapark',helmet:0,board:0,poles:true,drive:null,line:[{move:'front-swap',on:'Down tube',v:9}],start:400,ride:6,F:1.9,T:4.1,spot:{s:440,x:3.6,up:.6,at:[424,6,1.3],turn:1,fov:44}}},
  s27:{...K,...{run:'rukapark',board:0,poles:true,helmet:0,time:'night',drive:null,line:[{move:'backflip',on:'Last booter',v:15}],start:440,ride:7,F:3.25,T:4.3,spot:{s:512,x:9,up:.6,at:[500,2,5],turn:1,fov:13},lamp:1}},
  s28:{...K,...{run:'rukapark',board:0,poles:true,helmet:0,time:'night',weather:'snow',drive:null,line:[{move:'cork-540-mute',on:'Last booter',v:15}],start:440,ride:7,F:3.45,T:5.6,spot:{s:510,x:4.6,up:1,at:[500,7,4],turn:1,fov:34},lamp:1}},
@@ -29,7 +29,7 @@ const S={
  s12:J(8.1,9.2,{run:'rukavuosseli',...B,start:170,x:0,v:13,drive:[[0,{move:0}],[4,{gas:.5}],[8.1,{gas:-1}],[9,{gas:.4}]],fx:'deep',ride:11,clips:ang('burst',8.1,9.2,{near:.6,size:1})}),
  s13:J(2,3.5,{...R,...B,...L('b-rail-tail','Butter box',8.5),ride:5,spot:{s:351.5,x:-4.2,up:.8,at:[347,0,1.6],turn:1,fov:44}}),
  s15:J(2.6,3.6,{...R,...B,...L('b-tube-tail-press','Long tube',9),ride:5,spot:{s:364,x:8.4,up:.7,at:[354,7,1.3],turn:1,fov:52}}),
- s17:J(.6,2.7,{run:'jibline',time:'night',...B,start:520,x:0,v:9,drive:[[0,{move:0}],[.8,{move:.55}],[1.6,{move:-.6}],[2.4,{move:.4}]],ride:5,clips:chase(.6,2.7)}),
+ s17:J(.6,2.7,{run:'jibline',time:'night',...B,start:520,x:0,v:9,drive:[[0,{move:0}],[.8,{move:.5}],[1.5,{move:-.6}],[2.4,{move:.4}]],ride:5,clips:ang('glued',.6,2.7,{near:1.1})}),
  s19:J(2.3,3.5,{...R,...B,start:326,x:15,v:9.2,drive:[[0,{to:15}],[1346.2,{hand:[0,0]}],[1346.8,{hand:null}],[1347.8,{hand:[0,0],gas:-.9}],[1352.3,{hand:null}],[1353.8,{gas:0}]],ride:5,clips:ang('against',2.3,3.5)}),
  s21:J(4.4,5.6,{...R,...K,...L('land-switch','Second booter',13),ride:7,spot:{s:290,x:6.2,up:.5,at:[284,7.7,1.3],turn:1,fov:50}}),
  s23:J(1.1,2.9,{run:'jibline',time:'night',...K,start:512,x:0,v:10,drive:[[0,{to:0,hand:[0,-.3]}],[1.6,{hand:null,move:.4}],[2.2,{move:-.8}]],ride:5,spot:{s:531,x:.7,up:.3,at:[524,0,1.2],turn:1,fov:60}}),
@@ -47,7 +47,7 @@ const S={
  c4:J(3.2,5.1,{...R,...B,...L('b-spin-360-indy','Last booter',16),ride:7,clips:ang('against',3.2,5.1,{near:.6,size:1,rate:.5})}),
 };
 // The order of the film: snowboards, skis, two in slow motion, and last light at the end.
-const ORDER=('s10 s1 s2 s3 s6 s7 s8 s9 s11 s12 s13 s14 s15 s16 s17 s18 s19 s20 s26 s21 s22 s23 s24 s25 s27 s28 s29 s30 s31 s34 s35 s36 s37 s38 c3b c3a c4 s32 s33').split(' ');
+const ORDER=('s1 s2 s3 s6 s7 s8 s9 s10 s11 s12 s13 s14 s15 s16 s17 s18 s19 s20 s26 s21 s22 s23 s24 s25 s27 s28 s29 s30 s31 s34 s35 s36 s37 s38 c3b c3a c4 s32 s33').split(' ');
 const film=({F,T,spot,clips,...o})=>({run:'rukapark',level:'intermediate',seed:7,...o,clips:clips||[{from:F,to:T,rate:1,cam:'angle',look:[0,0],shake:.4,spot,hits:[]}],lamp:o.lamp??0,fx:o.fx===undefined?'flood':o.fx||undefined,grade:'film',clean:1});
 export const CUT=ORDER.map(id=>({id,job:film(S[id]),long:(S[id].T-S[id].F)/(S[id].clips?.[0].rate||1)}));
 export const W={};
