@@ -64,6 +64,8 @@ import pauseMenuCss from '../public/pausemenu.css';
 import frostIce from '../public/frost.webp';
 import rimeGrain from '../public/rime.webp';
 import playMode from '../public/playmode.js';
+import squadJs from '../public/squad.js';
+import squadUi from '../public/squadui.js';
 import pauseDeck from '../public/pausedeck.js';
 import rideHudCss from '../public/ridehud.css';
 import rideHud from '../public/ridehud.js';
@@ -440,7 +442,7 @@ const FILES = {
   '/lounge.js': [loungeJs, JS], '/smalltalk.js': [smalltalkJs, JS], '/hangout.js': [hangoutJs, JS], '/hangview.js': [hangviewJs, JS], '/hangui.js': [hanguiJs, JS], '/lodge.js': [lodgeJs, JS], '/lodge.webp': [lodgeRack, 'image/webp'],
   '/angles.js': [angles, JS], '/village.js': [villageJs, JS], '/villageview.js': [villageView, JS], '/minimap.js': [minimap, JS], '/parks.js': [parks, JS], '/parkfit.js': [parkFit, JS], '/bend.js': [bendJs, JS], '/parkflow.js': [parkFlow, JS], '/scoresheet.js': [scoreSheet, JS], '/parkcrew.js': [parkCrew, JS], '/ask.js': [askJs, JS], '/lesson.js': [lessonJs, JS], '/firstpark.js': [firstPark, JS], '/parkview.js': [parkView, JS], '/builder.js': [builderJs, JS], '/builder.css': [builderCss, CSS], '/marks.js': [marks, JS], '/weather.js': [weather, JS], '/snowfall.js': [snowfall, JS], '/kiosk.js': [kiosk, JS], '/kioskprint.js': [kioskPrint, JS], '/kiosk.webp': [kioskPrints, 'image/webp'], '/kioskrack.webp': [kioskRack, 'image/webp'], '/jibs.js': [jibs, JS], '/steel.js': [steel, JS], '/online.js': [online, JS], '/online.css': [onlineCss, CSS], '/net.js': [net, JS], '/pipe.js': [pipe, JS], '/hall.js': [hall, JS], '/roam.js': [roam, JS], '/roamview.js': [roamView, JS], '/graphics.js': [graphics, JS], '/rich.js': [rich, JS], '/ridehud.css': [rideHudCss, CSS], '/ridehud.js': [rideHud, JS], '/cloth/hands.cloth': [handShapes, CLOTH], '/arrival.js': [arrivalJs, JS], '/helicopter.js': [helicopterJs, JS], '/liftline.js': [liftlineJs, JS], '/liftsound.js': [liftsoundJs, JS], '/chairs.js': [chairsJs, JS], '/rideup.js': [rideupJs, JS],
   '/decals.js': [decals, JS], '/hair.js': [hairJs, JS], '/scans.js': [scansJs, JS], '/wild.js': [wildJs, JS], '/lighting.js': [lightingJs, JS],
-  '/pausemenu.css': [pauseMenuCss, CSS], '/playmode.js': [playMode, JS], '/pausedeck.js': [pauseDeck, JS],
+  '/pausemenu.css': [pauseMenuCss, CSS], '/playmode.js': [playMode, JS], '/squad.js': [squadJs, JS], '/squadui.js': [squadUi, JS], '/pausedeck.js': [pauseDeck, JS],
   '/frost.webp': [frostIce, 'image/webp'], '/rime.webp': [rimeGrain, 'image/webp'],
   '/openfront.js': [openfront, JS], '/cloth/vest.cloth': [vestCloth, CLOTH], '/cloth/vest.webp': [vestSewn, 'image/webp'], '/cloth/workvest.cloth': [workvestCloth, CLOTH], '/cloth/workvest.webp': [workvestSewn, 'image/webp'],
   '/arena.js': [arenaJs, JS], '/bib.js': [bibJs, JS],
