@@ -670,7 +670,17 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     splat:(k,at)=>{if(!at){if(firstView()&&watery)wet.splat(.55);return;}const d=Math.hypot(at[0]-cam.position.x,at[1]-cam.position.y,at[2]-cam.position.z);P.splatK=k*Math.max(0,1-d/30);P.splats=(P.splats||0)+1;},
     side:(x,z)=>v3.set(x,cam.position.y,z).applyMatrix4(cam.matrixWorldInverse).x,
     spot:(x,y,z,exact=false)=>{const w=canvas.clientWidth, h=canvas.clientHeight;v3.set(x,y,z).project(cam);if(v3.z>1)return null;const [a,b]=bent(v3.x,v3.y,sightOpen,cam), X=(a+1)/2*w, Y=(1-b)/2*h;if(exact)return X<0||X>w||Y<0||Y>h?null:[X,Y];const m=Math.min(136,w*.3+16);return X<-40||X>w+40||Y<40||Y>h-20?null:[Math.max(m,Math.min(w-m,X)),Math.max(96,Y)];}});
-  hang.social=social;let called_='', askAt=0;const trailName=()=>{if(performance.now()<askAt)return called_;askAt=performance.now()+600;const t=course.open?course.near(P.s,P.x)?.t?.title:RUNS[where]?.name?.split(' · ').pop();return called_=t||'';};
+  hang.social=social;
+  /* A tap on somebody (not a drag): you want something from them. At the base that is a talk (hangout.js), on the hill they say hello and your snowball goes to them.
+     `x` and `y` are on the picture. Whoever is drawn closest to your finger, within about a fingertip. */
+  function tapOn(x,y){
+    if(mode!=='ride'||reel||split.on||solo||P.lab||P.taught||browse.on||P.tumble>0)return false;const w=canvas.clientWidth, h=canvas.clientHeight, put=(a,b,c)=>{v3.set(a,b,c).project(cam);if(v3.z>1)return null;const [i,j]=bent(v3.x,v3.y,sightOpen,cam);return [(i+1)/2*w,(1-j)/2*h];};
+    const list=[...hang.folk.map(f=>({f,p:f,y:den?P.y:f.y??course.height(f.s,f.x),tall:(f.look.cm||172)/100*(f.h?.8:1)})),...life.people.filter(o=>o.b&&!o.away).map(o=>({o,p:o.p,y:o.p.y,tall:o.tall}))];let best=null, least=1e9;
+    for(const o of list){const d=Math.hypot(o.p.s-P.s,o.p.x-P.x);if(d>28)continue;const X=course.centre(o.p.s)+o.p.x, a=put(X,o.y,o.p.s), b=put(X,o.y+o.tall,o.p.s);if(!a||!b)continue;
+      const tallPx=Math.hypot(b[0]-a[0],b[1]-a[1]), k=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(y-a[1])*(b[1]-a[1]))/(tallPx*tallPx||1))), off=Math.hypot(x-a[0]-(b[0]-a[0])*k,y-a[1]-(b[1]-a[1])*k)-tallPx*.17;if(off>24)continue;const cost=Math.max(0,off)+d*.6;if(cost<least){least=cost;best=o;}}
+    if(!best)return false;if(best.f){if(!hang.call(best.f))return false;const o=life.people.find(o=>o.f===best.f);if(o&&hang.calling)life.pick(o,true);}else life.pick(best.o);return true;
+  }
+  let called_='', askAt=0;const trailName=()=>{if(performance.now()<askAt)return called_;askAt=performance.now()+600;const t=course.open?course.near(P.s,P.x)?.t?.title:RUNS[where]?.name?.split(' · ').pop();return called_=t||'';};
   function living(dt){const live=mode==='ride'&&!reel&&!solo&&!split.on&&!P.taught&&!P.lab&&!haunts.here, near=live&&!den&&town.folk&&townOf?.c===course?town.folk.folk.filter(f=>Math.abs(f.s-P.s)<24&&Math.abs(f.x-P.x)<24):[];
     life.step(dt,{live:live&&!den,hill:others,folk:near,trail:live?trailName():'',match,online:friends.size>0});}
   // Well behind you and not catching up: you won't see them again, so someone else can turn up instead.
@@ -1011,7 +1021,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const once = () => { if (quiet) return; last = performance.now(); const r = running; running = false; frame(last); running = r; };
   tune(); new ResizeObserver(size).observe(canvas);
   /* Drag turns the camera, with a mouse or a finger. Only the finger that started a drag moves it, so both thumbs can stay on the pads. */
-  const eyeish = () => view === 'eye' || view === 'action' && fromInside(action); let px = null, py = 0, finger = null, rubbing = null; canvas.addEventListener('pointerdown', e => { if (finger !== null || mode === 'build') return; finger = e.pointerId; px = e.clientX; py = e.clientY; orbit.drag = true; /* a rub along the top edge wipes the goggles and leaves the camera alone */ rubbing = watery && wear && firstView() && !split.on && !reel && running && py - canvas.getBoundingClientRect().top < canvas.clientHeight * .18 ? LINK.rub(() => wet.rub()) : null; canvas.setPointerCapture(e.pointerId); });
+  const eyeish = () => view === 'eye' || view === 'action' && fromInside(action); let px = null, py = 0, finger = null, rubbing = null, tap = null; canvas.addEventListener('pointerdown', e => { if (finger !== null || mode === 'build') return; finger = e.pointerId; tap = { x: e.clientX, y: e.clientY, t: e.timeStamp }; px = e.clientX; py = e.clientY; orbit.drag = true; /* a rub along the top edge wipes the goggles and leaves the camera alone */ rubbing = watery && wear && firstView() && !split.on && !reel && running && py - canvas.getBoundingClientRect().top < canvas.clientHeight * .18 ? LINK.rub(() => wet.rub()) : null; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (e.pointerId !== finger || mode === 'build') return; const dx = e.clientX - px; if (rubbing) { rubbing(dx, e.timeStamp); px = e.clientX; py = e.clientY; return; } if (mode !== 'ride') { const dy = e.clientY - py;
     if(demo?.eye){
       demo.lookX=THREE.MathUtils.clamp(demo.lookX-dx*.006,-1.35,1.35);
@@ -1025,7 +1035,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     }
     px = e.clientX; py = e.clientY; if (!running) once(); }
     else { gaze.drag = true; gaze.swipe(dx, e.clientY - py, eyeish(), P.foot); px = e.clientX; py = e.clientY; if (!running) once(); } });
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => canvas.addEventListener(n, e => { if (e.pointerId !== finger) return; finger = px = null; orbit.drag = gaze.drag = false; }));
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => canvas.addEventListener(n, e => { if (e.pointerId !== finger) return; finger = px = null; orbit.drag = gaze.drag = false; const t = tap; tap = null;
+    if (n === 'pointerup' && t && e.timeStamp - t.t < 400 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12) { const r = canvas.getBoundingClientRect(); tapOn(e.clientX - r.left, e.clientY - r.top); } }));
 
   const api = {
     view(v) { if (rest) { if (VIEWS.includes(v)) rest.was = v; return rest.was; } if (VIEWS.includes(v) && v !== view) { view = v; gaze.a = gaze.e = 0; snap = true; lens(); if (!running && me) once(); } return view; },
