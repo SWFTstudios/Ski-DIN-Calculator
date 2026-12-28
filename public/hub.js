@@ -133,14 +133,21 @@ async function loadTime() {
 }
 
 /* Your phone: callsui.js. Texts, calls, short scenes, side challenges and cash, in Free Ride and in the story. */
+// The start: one phone, and one lap from now it breaks. play#try-broken, on a preview address too.
+if (location.hash === '#try-broken' && /^(pr-|localhost)/.test(location.hostname)) { try {
+  const { cell, ...old } = JSON.parse(localStorage.getItem(KEY)) || {};
+  localStorage.setItem(KEY, JSON.stringify({ name: 'Rider', ...old, intro: true, calls: { got: [], n: { runs: 2, lands: 3, slams: 0, over: 0 } } }));
+  localStorage.setItem('steez-wallet', JSON.stringify({ cash: 0, own: [] })); history.replaceState(null, '', '/play#ride');
+} catch {} }
 let CALLS = null;
+const myPhones = () => Object.entries(CELL.MODELS).filter(([k]) => CALLS ? CALLS.mine().includes(k) : k === cellSet().model), phoneTip = () => CALLS?.state.cracked ? 'Your phone is broken. Pick a new one in Messages.' : 'You can film with any phone you own. More are in Messages.';
 async function loadCalls() {
   const VOICES = (await import('./voices.js')).makeVoices({ volume: () => S.sound || 'mid', lang: () => globalThis.LANG?.id || 'en' });
   for (const e of ['pointerup', 'keydown']) addEventListener(e, () => VOICES.wake(), { capture: true });
   CALLS = (await import('./callsui.js')).makeCalls({
     voice: (who, text, how) => who ? VOICES.say(who, text, how) : (VOICES.stop(), VOICES.around()), voices: VOICES,
     esc, world: () => W, saved: () => S.calls, put: c => { S.calls = c; }, keep, save, sheet: h => openSheet(h), shut: () => shut(), pause: v => setPaused(v), page: k => rideOptions(k),
-    phone: () => cellSet().model, loud: () => S.sound || 'mid', hold: (m, look) => { const { shell, skin, ...was } = cellSet(); S.cell = { ...was, model: m, ...look }; save(); if (S.cell.on) redraw(); },
+    phone: () => cellSet().model, loud: () => S.sound || 'mid', hold: (m, look) => { const { shell, skin, ...was } = cellSet(); S.cell = { ...was, model: m, ...look }; save(); if (S.cell.on) redraw(); }, drop: () => { if (S.cell?.on) setPole({ on: false }, true); },
     hush: () => !!STORY?.opening, clock: () => gameTime(),
     go: async r => { if (!await goRun(r)) return false; W.resetRun(); goOn = false; clearPads(); if (sheet.open) shut(); setTimeout(() => setPaused(false)); return true; },
     no: () => CONTEST?.on || RACE?.on || REALM?.on || SCHOOL.busy || PARTY.on || !!ONLINE.code || !!BUILD?.on || BOARD.on || !!S.as || !S.intro
@@ -891,7 +898,7 @@ const MENU={
       return `${SQUAD?.asChoice()||''}${choice('sport','Ride',{ski:'Skis',board:'Snowboard'},S.sport)}
       ${board?choice('goofy','Stance',{0:'Regular',1:'Goofy'},+!!S.goofy):choice('poles','Poles',[['1','With poles'],['0','No poles']],+!!polesOn())}
       ${board?'':`<label class="shaker"><span>DIN in the game<output>${dinSays()}</output></span><input type="range" id="rideDin" min="1" max="16" step=".5" value="${S.din||dinUsual()}"></label><small>How hard a knock your bindings take. Low, and a rough landing pops a ski off. High, and they stay on through a crash.${S.din?' <button class="inline" data-set="din" data-to="0">Use '+dinUsual()+', suggested for you</button>':''} Only for the game: a ski shop sets your real bindings.</small>`}
-      ${choice('selfie','Camera in your hand',poleChoices(),camNow())}
+      ${choice('selfie','Camera in your hand',poleChoices(),camNow())}<small>${phoneTip()}</small>
       ${S.cell?.on&&!S.selfie?.on?choice('cellShot','Hold it',Object.entries(CELL.SHOTS).map(([k,h])=>[k,h.name]),cellSet().shot)+choice('poleHand','In your',[['1','Left hand'],['-1','Right hand']],cellSet().hand)+'<small>Your other hand does the grabs. The run opens on your phone in Watch and edit replays.</small>':''}
       ${S.selfie?.on?choice('poleHold','Hold it',Object.entries(SELFIE.HOLDS).map(([k,h])=>[k,h.name]),poleSet().hold)+choice('poleHand','In your',[['1','Left hand'],['-1','Right hand']],poleSet().hand)+choice('poleLen','Pole length',[.6,1.2,1.8,2.6].map(n=>[String(n),n*100+' cm']),poleSet().len)+'<small>Your other hand does the grabs. Reframe the footage after the run, in Watch and edit replays.</small>':''}
       <div class="two"><button id="doBoots" ${off}>${p?.loose?'Buckle boots':'Loosen boots'}</button><button id="doKit" ${off}>${board?(p?.foot?'Strap in':'Unstrap'):(p?.foot?'Click in':'Step out of skis')}</button></div>
@@ -1195,7 +1202,7 @@ function poleRack() {
   const c = cellSet(), now = camNow();
   return `<p class="soft">Carry a camera. One hand holds it and the other does the grabs.</p>
     ${group('No camera', radio('pole-cam', 'off', now === 'off', 'No camera', 'Both hands free.'))}
-    <h2>Phones</h2>${group('Phones', Object.entries(CELL.MODELS).map(([k, p]) => radio('pole-cam', k, now === k, p.name, p.note)).join(''))}
+    <h2>Phones</h2>${group('Phones', myPhones().map(([k, p]) => radio('pole-cam', k, now === k, p.name, p.note)).join(''))}<p class="soft">${phoneTip()}</p>
     ${c.on && !s.on ? `<h2>How you hold it</h2>${group('How you hold it', radio('cell-shot', 'selfie', c.shot === 'selfie', 'Selfie', 'Turned to your face.') + radio('cell-shot', 'pov', c.shot === 'pov', 'Handheld POV', 'Pointed down the hill.'))}
     <h2>Hand</h2>${group('Hand', radio('pole-hand', 1, c.hand === 1, 'Left hand') + radio('pole-hand', -1, c.hand === -1, 'Right hand'))}` : ''}
     <h2>360° camera on a pole</h2><p class="soft">It films every way at once, so you pick the angle after the run.</p>
@@ -1497,8 +1504,8 @@ function keyHelp(resume=!paused,n=names()){
   sheet.addEventListener('close',()=>{if(view==='ride'&&resume)setPaused(false);},{once:true});
 }
 const camNow=()=>S.selfie?.on?poleSet().cam:S.cell?.on?cellSet().model:'off';
-const poleChoices=()=>[['off','None'],...Object.entries(CELL.MODELS).map(([k,p])=>[k,p.name]),...Object.entries(SELFIE.PROFILES).map(([k,p])=>[k,p.name.replace(' style','')+' on a pole'])];
-const pickCam=v=>v==='off'?setPole({on:false}):CELL.MODELS[v]?setPole({on:true,model:v},true):setPole({on:true,cam:v},false);
+const poleChoices=()=>[['off','None'],...myPhones().map(([k,p])=>[k,p.name]),...Object.entries(SELFIE.PROFILES).map(([k,p])=>[k,p.name.replace(' style','')+' on a pole'])];
+const pickCam=v=>v==='off'?setPole({on:false}):CELL.MODELS[v]?(CALLS&&v!==CALLS.state.model&&CALLS.take(v),setPole({on:true,model:v},true)):setPole({on:true,cam:v},false);
 // Taking the pole or phone out or putting it away changes the rider. Anything else about it is only another way to hold the same one.
 function setPole(change,phone=!S.selfie?.on&&!!S.cell?.on){
   const kind=()=>S.selfie?.on?'pole':S.cell?.on?'phone':'', was=kind();

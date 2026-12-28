@@ -21,6 +21,7 @@ export const eat=n=>{const d=read();d.energy=Math.min(FULL,d.energy+whole(n,FULL
 export const tire=n=>{const d=read();d.energy=Math.max(0,d.energy-whole(n,FULL));return write(d).energy;};
 export const owns=id=>read().own.includes(id);
 export const own=id=>{const d=read();if(!d.own.includes(id)){d.own.push(id);write(d);}};
+export const lose=id=>{const d=read();if(d.own.includes(id)){d.own=d.own.filter(x=>x!==id);write(d);}};
 // The last twenty things earned (n above 0) and spent (below 0): {n, why, at}.
 export const history=()=>read().log;
 // Everything that is yours, as ids: `phone:<model>`, `gear:<id>` and, for a lost mitten picked up on the hill, `found:<where>`.
