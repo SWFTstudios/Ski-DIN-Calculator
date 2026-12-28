@@ -148,3 +148,15 @@ Read on 2026-12-28 for `public/models.js`. Camber and shape in the game are our 
 | Volkl Revolt 86 | 2027 | Full Twin Tip Core, Full Twin Tip | camber, twin | https://www.evo.com/products/284195-volkl-revolt-86-skis-2027 |
 | Volkl Revolt 90 | 2025 | Tip & Tail Rocker, Full Twin Tip | rockercamber, twin | https://www.evo.com/products/254893-volkl-revolt-90-skis-2025 |
 | Volkl Revolt 96 | 2027 | Tip & Tail Rocker, Partial Twin Tip | rockercamber, semitwin | https://www.evo.com/products/284191-volkl-revolt-96-skis-2027 |
+
+## What hangs off a leg
+
+Used for the free leg in a one-ski tail press (`heavy` in `public/steel.js`).
+
+- One park ski of 175 to 178 cm is about 1.85 to 2.0 kg (Line Blend 1,851 g, Line Chronic 94 1,957 g, K2 Reckoner 2,007 g): https://www.evo.com/guides/alpine-and-backcountry-ski-weights
+- One alpine boot in size 26.5 is about 1.85 to 2.4 kg: https://www.evo.com/guides/alpine-and-backcountry-ski-boot-weights
+- A binding was not in those charts. About 1 kg each is our estimate.
+- Foot 1.37 %, lower leg 4.33 % and thigh 14.16 % of body weight, for men: https://exrx.net/Kinesiology/Segments.html
+
+The game's usual rider is 84 kg, so foot and lower leg are about 4.8 kg and boot, binding and ski about 5 kg. The gear doubles what hangs from the knee. Such a leg stays
+close under the hips and moves slowly. It can't be held out straight in front, and it doesn't flap.
