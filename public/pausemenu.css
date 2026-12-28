@@ -27,7 +27,7 @@
 
 /* The tiles */
 .menuHome nav{display:grid;gap:var(--g);min-height:0}
-.top{display:grid;grid-template:minmax(0,1fr) minmax(0,1fr)/1.45fr 1fr;gap:var(--g);height:164px}.top .big{grid-row:1/3}.top.alone{grid-template:1fr/1fr}.top>.beside:last-child:nth-child(2){grid-row:1/3}
+.menuHome .top{display:grid;grid-template:minmax(0,1fr) minmax(0,1fr)/1.45fr 1fr;gap:var(--g);height:164px}.menuHome .top .big{grid-row:1/3}.menuHome .top.alone{grid-template:1fr/1fr}.menuHome .top>.beside:last-child:nth-child(2){grid-row:1/3}
 .mids{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:66px;gap:var(--g)}.mids:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,1fr)}
 .smalls{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-auto-rows:48px;gap:var(--g)}
 :root body #sheet .tile{position:relative;display:block;min-width:0;min-height:0;height:auto;margin:0;padding:0;border:0;border-radius:14px;overflow:hidden;background:rgb(var(--shade));color:#fff;text-align:left;text-decoration:none;isolation:isolate;transform:none}
@@ -87,7 +87,7 @@
 /* An upright tablet: the same stack with more room */
 @media(orientation:portrait) and (min-width:600px){
   .pauseMenu{--g:12px;--l:24px;--r:24px;--t:max(20px,env(safe-area-inset-top));--b:max(20px,env(safe-area-inset-bottom))}
-  :root body #sheet .menuHome h2{font-size:52px}.top{height:clamp(240px,27vh,380px)}.mids{grid-template-columns:repeat(var(--n),1fr);grid-auto-rows:130px}.smalls{grid-auto-rows:60px}
+  :root body #sheet .menuHome h2{font-size:52px}.menuHome .top{height:clamp(240px,27vh,380px)}.mids{grid-template-columns:repeat(var(--n),1fr);grid-auto-rows:130px}.smalls{grid-auto-rows:60px}
   :root body #sheet .sides button{min-height:58px;font-size:19px}.tile.big b{font-size:48px}.tile b{font-size:27px}.tile.small b{font-size:20px}.tile:is(.beside,.mid) small{display:-webkit-box}
   .hub{grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(130px,auto)}.hub .slab:nth-child(even):last-child{grid-column:auto}.hub .slab:last-child:nth-child(3n){grid-column:span 2}.hub .slab:last-child:nth-child(3n+2){grid-column:1/-1}
 }
@@ -96,7 +96,7 @@
   .pauseMenu::before{background:linear-gradient(90deg,rgb(var(--shade)/.3),rgb(var(--shade)/.16) 26%,rgb(var(--shade)/.66) 46%),linear-gradient(180deg,rgb(var(--shade)/.72),rgb(var(--shade)/0) 24% 62%,rgb(var(--shade)/.74))}
   .menuHome{grid-template:auto minmax(0,1fr)/minmax(0,.62fr) minmax(0,1fr);overflow:hidden}.menuHome header{grid-area:1/1}.sides{grid-area:1/2;align-self:start}.window{grid-area:2/1}.menuHome nav{grid-area:2/2;grid-template-rows:minmax(0,2.1fr) minmax(0,1.05fr) minmax(0,.5fr)}.menuHome:has(.sides[hidden]) nav{grid-row:1/3}
   .menuHome nav:not(:has(.mids)){grid-template-rows:minmax(0,3fr) minmax(0,1fr)}
-  .top{height:auto}.mids{grid-template-columns:repeat(var(--n),minmax(0,1fr))!important;grid-auto-rows:minmax(0,1fr)}.smalls{grid-auto-rows:minmax(44px,1fr)}
+  .menuHome .top{height:auto}.mids{grid-template-columns:repeat(var(--n),minmax(0,1fr))!important;grid-auto-rows:minmax(0,1fr)}.smalls{grid-auto-rows:minmax(44px,1fr)}
   .menuSide{grid-template:auto minmax(0,1fr) auto/minmax(0,.4fr) minmax(0,1fr);column-gap:calc(var(--g)*1.5);padding-bottom:var(--b);background:none}
   .menuPic{display:none}.menuHead{grid-area:1/1}.sideWindow{display:flex;grid-area:2/1}.menuTabs{grid-area:3/1;display:grid;grid-template-columns:1fr 1fr;gap:var(--g);margin:var(--g) 0 0;padding:0;overflow:visible}.menuTabs[hidden]{display:none}
   :root body #sheet .menuTabs button:not([aria-pressed=true]){background:var(--grain),var(--glassy),rgb(var(--shade)/.72);box-shadow:var(--rimmed)}.menuTabs button:last-child:nth-child(odd){grid-column:1/-1}
