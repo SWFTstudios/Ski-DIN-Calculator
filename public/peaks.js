@@ -10,6 +10,7 @@ import {WORLDS} from './worlds.js';
 import {leviathan} from './leviathan.js';
 import {toystore} from './toybox.js';
 import {mall} from './mall.js';
+import {cloudbreak} from './cloudbreak.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);}, mix=(a,b,t)=>a+(b-a)*t;
 const noise=(x,y,k)=>{const i=Math.floor(x), j=Math.floor(y), u=ease(x-i), v=ease(y-j);return mix(mix(roll(i,j,k),roll(i+1,j,k),u),mix(roll(i,j+1,k),roll(i+1,j+1,k),u),v);};
 const STEP=8, SIDE=1200;
@@ -29,7 +30,7 @@ const steepness=({lips,faces,grade:[shelf,steeper,far,less]})=>s=>{
   const last=lips.at(-1);let g=shelf;for(const [k,l] of lips.entries()){const [more,long]=faces?.[k]||[steeper,far], m=long+(l===last?70:0);g+=more*ease((s-l)/30)*(1-ease((s-l-m+45)/75))-less*ease((s-l-m)/40)*(1-ease((s-l-m-70)/60));}
   return Math.tan(g*(1-ease((s-last-320)/160)*.86)*Math.PI/180);
 };
-export const buildPeak=(id='leviathan')=>id==='leviathan'?leviathan():id==='toys'?toystore():id==='mall'?mall():raise(WORLDS[id]);
+export const buildPeak=(id='leviathan')=>id==='leviathan'?leviathan():id==='toys'?toystore():id==='mall'?mall():id==='heli'?cloudbreak():raise(WORLDS[id]);
 // The ground from a plan, with a height every STEP metres. The builder asks for coarser ground, which is much quicker.
 export function raise(W,STEP=8){
   const {long:LONG,lips,tracks:TRACKS,finale:FINALE}=W, last=lips.at(-1), slope=steepness(W), across=W.across||crossing(W);

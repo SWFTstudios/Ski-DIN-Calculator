@@ -359,7 +359,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   let boarding=0, stood=null; // the lift you are getting on, and where you last dropped in
   function atLift(dt){
     const l=!P.rail&&P.surface==='snow'&&!P.fix&&!P.foot&&P.v<9?course.liftAt(P.s,P.x):null;
-    if(boarding){if((boarding-=dt)>0)return;boarding=0;if(!l)return;const {points,stats,time}=P, spot=course.spots.find(o=>o.lift&&o.name===l.name);put(spot);Object.assign(P,{points,stats,time,going:true});P.msg=l.name;P.ttl=1.65;turn=null;turned?.(true);return;}
+    if(boarding){if((boarding-=dt)>0)return;boarding=0;if(!l)return;if(l.heli){turn=null;turned?.(l);return;}const {points,stats,time}=P, spot=course.spots.find(o=>o.lift&&o.name===l.name);put(spot);Object.assign(P,{points,stats,time,going:true});P.msg=l.name;P.ttl=1.65;turn=null;turned?.(true);return;}
     turn=l?{lift:l,title:l.name,level:'blue',side:0}:null;
   }
   // Stand at one of the places you can drop in, facing the way down.
@@ -774,9 +774,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // Riding up: who sits beside you, the ground around the lift, and letting everyone go at the top.
     rebuild() { mountain.build(); }, cut() { snap = true; }, friends(n) { scatter(); others = []; crowd.hide(bots); const crewed = bots.some(b => b.lead && !b.gone); if (crowded === 'off' && !crewed || solo || friends.size || haunts.here || !clothed) return []; const list = bots.filter(b => crewed ? b.lead && !b.gone : !b.gone).slice(0, Math.min(n, device.phone ? 2 : 3)); list.forEach(b => { if (!b.r) crowd.ready([b]); }); return list.filter(b => b.r); },
     crew(ids) { return ids.map((id, seat) => ({ id, seat })).filter(a => a.id !== null && friends.has(a.id)).map(a => { friends.get(a.id).up = 1 + a.seat; return { seat: a.seat, get r() { return friends.get(a.id)?.r; } }; }); },
-    loose(list, c) { friends.forEach(f => { f.up = false; }); list.forEach((b, i) => { b.r.root.visible = false; if (c !== course || mode !== 'ride') return; const w = P.base || 0, a = [3.2, -3.4, 5.8][i], k = [-1.5, .5, 1.5][i]; begin(b, course, { s: P.s + k * Math.cos(w) - a * Math.sin(w), x: P.x + k * Math.sin(w) + a * Math.cos(w), base: w }); b.p.v = b.p.vy = 0; b.resting = 2 + 1.7 * i; b.out = b.first = false; b.tries = 0; }); },
+    mates() { const list = solo || friends.size || !clothed ? [] : bots.filter(b => b.lead && !b.gone); list.forEach(b => { if (!b.r) crowd.ready([b]); }); return list.filter(b => b.r).map(b => ({ r: b.r, b })); }, set(o, v) { gate = false; endTape(); put(o, v); },
+    loose(list, c, places) { friends.forEach(f => { f.up = false; }); list.forEach((b, i) => { b.r.root.visible = false; if (c !== course || mode !== 'ride') return; const w = P.base || 0, [a, k] = places?.[i] || [[3.2, -1.5], [-3.4, .5], [5.8, 1.5], [-6, -.6]][i]; begin(b, course, { s: P.s + k * Math.cos(w) - a * Math.sin(w), x: P.x + k * Math.sin(w) + a * Math.cos(w), base: w }); b.p.v = b.p.vy = 0; b.resting = places ? .3 + .6 * i : 2 + 1.7 * i; b.out = b.first = false; b.tries = 0; }); },
     mode: () => mode === 'ride' && !reel && !split.on && !match ? 'ride' : '', steady: () => calm ?? reduced.matches,
-    changed() { lens(); snap = true; follower.reset(); onArrive({ on: arrivals.films(), aboard: arrivals.holds(), lift: !!course.open }); } });
+    changed() { lens(); snap = true; follower.reset(); onArrive({ on: arrivals.films(), aboard: arrivals.holds(), lift: !!course.open, heli: arrivals.heli }); } });
   // What there is to hear from here: the snow, the lift on one side, the snow guns on the other, and whoever rides past.
   let slowed=1, partyOn=true;const hearSide=new THREE.Vector3(), liftEar=makeLiftEar();
   // Dry grass within a step of s, x, from the same squares that draw it.
@@ -1180,7 +1181,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       turns=turnsOf(where).filter(t=>t.s>s+100);scatter();mountain.build(s-60,s+130);snap=true;split.line();this.ride();
     },
     /* Arrive where you are standing now, if this place has a way of arriving. `drop` goes straight to the jump. */
-    async arrive(o){return mode==='ride'&&!reel&&!split.on&&!solo&&!match&&arrivals.begin(where,o);}, drop:()=>arrivals.go(), get aboard(){return arrivals.holds();}, lifts:name=>!!RUNS[name]?.open, arrives:name=>!!ARRIVALS[name]||!!RUNS[name]?.open,
+    async arrive(o){return mode==='ride'&&!reel&&!split.on&&!solo&&!match&&arrivals.begin(where,o);}, drop:()=>arrivals.go(), get aboard(){return arrivals.holds();}, get heli(){return arrivals.heli;}, get pad(){return course.heli?{drops:course.spots.filter(o=>!o.lift)}:null;}, lifts:name=>!!RUNS[name]?.open, arrives:name=>!!ARRIVALS[name]||!!RUNS[name]?.open,
     // What stands on a run, for its picture in the menu: {finish, half, features, spots}. Its ground must be there already.
     lookAt(name){const c=name===where?course:makeCourse(wayOf(name));return {finish:c.finish,half:s=>c.half(s),features:c.features.filter(f=>f.kind!=='roller'),spots:c.open?[]:c.spots||[]};},
     // For lessons: stand or roll at one exact spot, with nobody else on the hill.

@@ -9,6 +9,7 @@ export const noise=(x,y,k)=>{const i=Math.floor(x), j=Math.floor(y), u=ease(x-i)
 const FAST=22; // m/s: what bends are banked for
 
 /* ---------- a way down ----------
+   `relief(s, d)`, if it has one, is how much higher the snow is there than the smooth hill, d metres left of its middle.
    `knots` are places it goes through: [s, x, {w, l, r, a}]. w is half its width, l and r how high the land stands on its left and right (less than 0
    drops away), and a the way it points there in degrees, left out where it should just flow. w, l and r stay as they are until a later knot changes them. */
 function line(way){
@@ -76,7 +77,7 @@ export function level(W){
       }
     }
     for(const k of got){
-      const s=Math.abs(on[k]), left=on[k]>0, d=least[k], half=w.w(s), e=d-half, h=left?w.l(s):w.r(s), y=hill(s)+hump(s)*(1-ease((e-14)/40))+w.bank(s)*(left?1:-1)*Math.min(d,half+5)+side(e,h);
+      const s=Math.abs(on[k]), left=on[k]>0, d=least[k], half=w.w(s), e=d-half, h=left?w.l(s):w.r(s), y=hill(s)+hump(s)*(1-ease((e-14)/40))+w.bank(s)*(left?1:-1)*Math.min(d,half+5)+side(e,h)+(w.relief?w.relief(s,left?d:-d):0);
       const u=(1+Math.max(0,e)/3)**-4;sum[k]+=u*y;all[k]+=u;far[k]=Math.min(far[k],e);open[k]=Math.min(open[k],ease((e-reach(h)*.8)/70));
     }
   }

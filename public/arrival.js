@@ -55,7 +55,9 @@ export function makeDrop({ground,x:X,z:Z,quick=false,calm=false}){
 
 /* Plays an arrival on the stage. `o` is what world.js lends: {scene, P, me, course, ground(x,z), spray, dust, mode(), steady(), changed()}. */
 export function makeArrivals(o){
-  const {P}=o;let ride=null, riding=null;const lift=()=>ride?.on?ride:null, fetched=()=>riding||=import('./rideup.js').then(m=>ride=m.makeRideUp(o)).catch(e=>{riding=null;throw e;}); // on a whole mountain you come up on its lifts instead
+  const {P}=o;let ride=null, riding=null, ski=null, skiing=null; // ski: up by helicopter from a pad (heliski.js)
+  const flown=()=>skiing||=import('./heliski.js').then(m=>ski=m.makeHeliski(o,{load,blow:(h,w,dt)=>gale(h,w,dt)})).catch(e=>{skiing=null;throw e;});
+  const lift=()=>ride?.on?ride:ski?.on?ski:null, fetched=()=>riding||=import('./rideup.js').then(m=>ride=m.makeRideUp(o)).catch(e=>{riding=null;throw e;}); // on a whole mountain you come up on its lifts instead
   let show=null, heli=null, stand=null, flat=null, blow=0, made=null;
   const load=()=>made||=import('./helicopter.js').then(m=>m.makeHelicopter()).catch(e=>{made=null;throw e;});
   function stop(){lift()?.stop();if(!show)return;show=null;heli.root.removeFromParent();o.changed();}
@@ -64,6 +66,7 @@ export function makeArrivals(o){
   /* `quick` says whether you have seen it before: it is asked with the name of the place. Gives back that name, or ''. */
   async function begin(run,{quick=()=>false,...more}={}){
     const c=o.course(), way=ARRIVALS[run];stop();
+    if(c.heli){try{await flown();}catch(e){console.warn(e);return '';}return o.course()===c?ski.begin({...more,quick:k=>quick(run+'/'+k)}):'';}
     if(c.open){try{await fetched();}catch(e){console.warn(e);return '';}if(o.course()!==c)return '';const l=await ride.begin({...more,name:P.startLine,quick:l=>quick(run+'/'+l)});return l&&run+'/'+l;}
     if(!way||!roomToLand(c,P.s,P.x))return '';
     try{heli=await load();}catch(e){console.warn(e);return '';}
@@ -71,6 +74,9 @@ export function makeArrivals(o){
     const X=c.centre(P.s)+P.x, plan=makeDrop({ground:o.ground,x:X,z:P.s,quick:quick(run),calm:o.steady()});
     stand=spawn(null,P.s,P.x);flat=Object.assign(Object.create(c),{height:()=>stand.y,snow:()=>0,at(){},turned:()=>0,centre:()=>0,trees:null,rails:[],kicker:null});
     show={plan,t:plan.start,out:false,films:true,c,down:0,still:P.s};o.scene.add(heli.root);place();o.changed();return run;
+  }
+  function gale(h,w,dt){
+    blow+=w*dt*(o.steady()?15:70);for(;blow>1;blow--){const a=Math.random()*2*pi, r=2.2+4.6*Math.sqrt(Math.random()), x=h.x+r*Math.cos(a), z=h.z+r*Math.sin(a);o.spray(x,o.ground(x,z),z,1,Math.cos(a)*(7+6*w),Math.sin(a)*(7+6*w),.4+2.2*Math.random()**2,1);if(!o.steady()||blow>.5)o.dust(x,o.ground(x,z),z,a,w);}
   }
   function place(){const h=show.plan.heli(show.t);heli.root.position.set(h.x,h.y,h.z);heli.root.rotation.set(h.pitch,h.yaw,h.roll,'YXZ');heli.root.updateMatrixWorld(true);}
   // Off the sill: from here you are riding.
@@ -80,33 +86,32 @@ export function makeArrivals(o){
     o.me().moved=null;o.changed();
   }
   return {
-    begin,stop,load,holds,films,get on(){return !!show||!!lift();},
+    begin,stop,load,holds,films,get heli(){return ski?.on?ski:null;},get on(){return !!show||!!lift();},
     // One press: straight to the door, and out.
-    go(){if(lift())return ride.go();if(!holds())return false;show.t=show.plan.hop;return true;},
+    go(){if(lift())return lift().go();if(!holds())return false;show.t=show.plan.hop;return true;},
     /* Once a picture, before the ride engine. True while you are still aboard. */
     step(dt){
-      if(lift())return ride.step(dt);if(!show)return false;if(o.course()!==show.c||o.mode()!=='ride'){stop();return false;}
+      if(lift())return lift().step(dt);if(!show)return false;if(o.course()!==show.c||o.mode()!=='ride'){stop();return false;}
       show.t+=dt;if(!show.out&&show.t>=show.plan.hop)leave();
       if(show.t>show.plan.end){stop();return false;}
       if(show.films&&show.out){if(P.surface!=='air'){if(!show.down&&/^Heavy/.test(P.msg))P.msg='Dropped in';show.down+=dt;}if(show.down>.4||P.tumble>0||show.t>show.plan.hop+2.5){show.films=false;o.changed();}}
       place();heli.spin(dt,1,o.steady());const near=Math.hypot(P.s-heli.root.position.z,P.y-heli.root.position.y);heli.head.rotation.y=show.out?0:.5*Math.sin(show.t*.9);
       // The wind of the rotor throws loose snow outwards along the ground.
-      const w=show.plan.wash(show.t);blow+=w*dt*(o.steady()?15:70);const h=heli.root.position;
-      for(;blow>1;blow--){const a=Math.random()*2*pi, r=2.2+4.6*Math.sqrt(Math.random()), x=h.x+r*Math.cos(a), z=h.z+r*Math.sin(a);o.spray(x,o.ground(x,z),z,1,Math.cos(a)*(7+6*w),Math.sin(a)*(7+6*w),.4+2.2*Math.random()**2,1);if(!o.steady()||blow>.5)o.dust(x,o.ground(x,z),z,a,w);}
+      gale(heli.root.position,show.plan.wash(show.t),dt);
       return !show.out;
     },
     // You in the doorway, bent under the roof with a hand up for the frame, skis out over the sill.
     aboard(dt){
-      if(lift()){ride.aboard(dt);return;}
+      if(lift()){lift().aboard(dt);return;}
       const me=o.me(), k=ease((show.t-show.plan.hop+.55)/.5);stand.sway+=dt*2.8;Object.assign(stand,{board:me.board,goofy:!!me.o.goofy,poles:P.poles,flex:mix(.98,1.12,k),arm:mix(.12,.55,k)});
       animateRide(stand,me,flat);const at=heli.root.localToWorld(me.root.position.set(mix(.52,.86,k),.985,-.1));me.root.position.copy(at);
       const turn=me.root.quaternion.clone().setFromAxisAngle(UP,pi/2);me.root.quaternion.copy(heli.root.quaternion).multiply(turn);
     },
-    camera(tall){return lift()?ride.camera(tall):show.plan.camera(show.t,show.out?o.me().root.position.toArray():null,tall);},
+    camera(tall){return lift()?lift().camera(tall):show.plan.camera(show.t,show.out?o.me().root.position.toArray():null,tall);},
     // How strongly the rotor blows on whoever is near it, and how loud it is from here.
-    gust(x,y,z){if(!show)return 0;const h=heli.root.position;return clamp(1-Math.hypot(h.x-x,h.y-y,h.z-z)/16);},
+    gust(x,y,z){if(lift())return lift().gust(x,y,z);if(!show)return 0;const h=heli.root.position;return clamp(1-Math.hypot(h.x-x,h.y-y,h.z-z)/16);},
     seat:()=>lift()?.seat()||null,
-    loud(cam,way){if(!show)return null;const h=heli.root.position, d=[h.x-cam.x,h.y+2-cam.y,h.z-cam.z], n=Math.hypot(...d);return {near:clamp(1/(1+(n/24)**1.6)),pan:clamp((d[0]*way.x+d[1]*way.y+d[2]*way.z)/(n+3),-1,1),inside:show.plan.shot(show.t)==='door'&&!show.out};}
+    loud(cam,way){if(lift())return lift().loud(cam,way);if(!show)return null;const h=heli.root.position, d=[h.x-cam.x,h.y+2-cam.y,h.z-cam.z], n=Math.hypot(...d);return {near:clamp(1/(1+(n/24)**1.6)),pan:clamp((d[0]*way.x+d[1]*way.y+d[2]*way.z)/(n+3),-1,1),inside:show.plan.shot(show.t)==='door'&&!show.out};}
   };
 }
 const UP={x:0,y:1,z:0};

@@ -16,7 +16,7 @@ export function rocky(course, s, x) {
   if (course.decor.look) return skin(course, s, x);
   const a = course.ground(s + 5, x) - course.ground(s - 5, x), b = course.ground(s, x + 5) - course.ground(s, x - 5), steep = Math.hypot(a, b) / 10; if (steep < .74) return null;
   const n = course.near(s, x); if (n && n.edge < 3) return null;
-  const band = .5 + .5 * Math.sin(course.ground(s, x) * .42 + 3 * roll(Math.round(s / 9), Math.round(x / 9), 11)), out = [mix(.25, .43, band), mix(.24, .39, band), mix(.36, .5, band)];
+  const band = .5 + .5 * Math.sin(course.ground(s, x) * .42 + 3 * roll(Math.round(s / 9), Math.round(x / 9), 11)), out = course.decor.wild ? [mix(.17, .34, band), mix(.17, .33, band), mix(.20, .36, band)] : [mix(.25, .43, band), mix(.24, .39, band), mix(.36, .5, band)];
   out.k = ease((steep - .74) / .3) * .92; return out;
 }
 
