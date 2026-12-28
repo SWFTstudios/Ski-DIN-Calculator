@@ -43,7 +43,7 @@ function line(dir,swap,board=false){
   }
   p.gas=1;
   until(p,()=>tube.s+tube.off-p.s<.33*p.v,()=>balance(p));
-  assert.ok(p.chain.includes('Nose press'));
+  assert.ok(p.chain.some(x=>/^(Nose press|Noseslide|Noseblunt slide)$/.test(x)),p.chain.join()); // across the rail on a board it has its own name
   p.gas=0;pop(p,c);p.move=swap?dir:-dir;
   until(p,()=>p.surface==='snow');
   assert.equal(p.stats.falls,0);assert.ok(p.points>700);
