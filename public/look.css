@@ -67,7 +67,7 @@
 
   /* On the mountain: dark plates over snow, whatever the phone's own light or dark setting */
   & #v-ride{color-scheme:dark;--glass:#0b0e0fdb;--edge:1px solid #ffffff47}
-  & :is(#runInfo,#crew,#cycleView,#kitBar button,#rec button,#camPick,#camPick button,#keyBar){border-radius:6px}
+  & :is(#runInfo,#crew,#cycleView,#kitBar button,#rec button,#camPick,#camPick button){border-radius:6px}
   & .telemetry b{font:italic 800 clamp(20px,5.8vw,28px)/1 var(--race);letter-spacing:0}
   & :is(#points,#called,#v-ride.now #surface){color:var(--acct)}
   & #surface{font:italic 800 19px/1.1 var(--race);text-transform:uppercase}

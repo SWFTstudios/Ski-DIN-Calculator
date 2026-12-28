@@ -77,11 +77,11 @@ export function pour(inside = null) {
     spot(x, y, z) { return new THREE.Vector3(x, y, z).applyMatrix4(stack.at(-1)); },
     /* How much of every lamp falls on every corner. The lamps are sorted into squares eight metres wide first, so each corner asks only the few near it. */
     *shine() {
-      let n = 0; for (const j of jobs) { work(j); if ((n += j[1].p.length) > 9000) { n = 0; yield; } } jobs.length = 0;
+      let n = 0; for (const j of jobs) { work(j); if ((n += j[1].p.length) > 2400) { n = 0; yield; } } jobs.length = 0;
       const C = 8, map = new Map(); for (const l of lamps) for (let i = Math.floor((l[0] - l[3]) / C); i <= Math.floor((l[0] + l[3]) / C); i++) for (let j = Math.floor((l[2] - l[3]) / C); j <= Math.floor((l[2] + l[3]) / C); j++) { const k = i * 4096 + j; map.has(k) ? map.get(k).push(l) : map.set(k, [l]); }
       for (const kind in pots) { if (kind === 'lit' || kind === 'glass' || kind.startsWith('front')) continue; const { p, n, h, l } = pots[kind];
         for (let i = 0; i < p.length; i += 3) { let r = 0, g = 0, b = 0; for (const [x, y, z, R, cr, cg, cb] of map.get(Math.floor(p[i] / C) * 4096 + Math.floor(p[i + 2] / C)) || []) { const dx = x - p[i], dy = y - p[i + 1], dz = z - p[i + 2], d = Math.hypot(dx, dy, dz); if (d >= R) continue; const w = (1 - (d / R) ** 2) ** 2 * (.3 + .7 * Math.max(0, (dx * n[i] + dy * n[i + 1] + dz * n[i + 2]) / (d || 1))); r += cr * w; g += cg * w; b += cb * w; }
-          if (inside) { const [day, k] = inside(p[i], p[i + 1], p[i + 2], n[i], n[i + 1], n[i + 2]); l.push(r * k / 2, g * k / 2, b * k / 2, clamp(day)); } else l.push(r / 2, g / 2, b / 2, clamp(h[i / 3] / 25.5)); if (i % 9000 === 0) yield; } }
+          if (inside) { const [day, k] = inside(p[i], p[i + 1], p[i + 2], n[i], n[i + 1], n[i + 2]); l.push(r * k / 2, g * k / 2, b * k / 2, clamp(day)); } else l.push(r / 2, g / 2, b / 2, clamp(h[i / 3] / 25.5)); if (i % 1800 === 0) yield; } }
     },
     *meshes(phone, skin = materials(phone)) { const tiny = list => { const o = new Int8Array(list.length); for (let i = 0; i < o.length; i++) o[i] = Math.round(list[i] * 127); return o; }, small = (list, n) => { const o = new Uint8Array(list.length); for (let i = 0; i < o.length; i++) o[i] = clamp(list[i]) * 255 + .5; return new THREE.BufferAttribute(o, n, true); };
       for (const kind in pots) { const q = pots[kind], g = new THREE.BufferGeometry(), glass = kind === 'glass' || kind.startsWith('front'); g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(tiny(q.n), 3, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.u, 2));
@@ -91,11 +91,44 @@ export function pour(inside = null) {
 }
 
 /* ---------- things that move ---------- */
-export const flameMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { time: { value: 0 } },
-  vertexShader: 'attribute float seed;varying vec2 v;varying float k;void main(){v=uv;k=seed;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec2 v;varying float k;uniform float time;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-    void main(){vec2 p=vec2(v.x*3.+k*7.,v.y*2.4-time*2.1);float a=n(p)*.65+n(p*2.3)*.35,x=abs(v.x-.5)*2.;float f=smoothstep(.0,.55,(1.-x)*(1.15-v.y)-v.y*(.35+.75*a)*.8+.05);
-      gl_FragColor=vec4(mix(vec3(1.,.28,.05),vec3(1.,.86,.45),smoothstep(.35,1.,f)),1.)*f*smoothstep(0.,.08,v.y+.02);}` });
+/* A fire: tongues of flame that turn to you and lick upwards, sparks that fly off, thin smoke, and light that flickers on the snow. All the fires of a
+   village are drawn in one go. What each square is stands in `kind`: 0 a flame painted flat where it is (the hearths, insideview.js), 1 a tongue,
+   2 a spark, 3 smoke, 4 light on the ground. Light is added to what is behind it, and the flame covers some of that as well, or you would not see it
+   in front of bright snow. */
+export const flameMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { time: { value: 0 } },
+  vertexShader: `attribute float seed;attribute float kind;uniform float time;varying vec2 v;varying float k;varying float what;varying float life;
+    float h(float x){return fract(sin(x*127.1)*43758.5453);}float n(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h(i),h(i+1.),f);}
+    void main(){v=uv;k=seed;what=kind;life=1.;vec4 w=modelMatrix*vec4(position,1.);
+      if(kind>.5&&kind<3.5){vec3 to=cameraPosition-w.xyz;vec3 side=normalize(vec3(to.z,0.,-to.x)+vec3(1e-4,0.,0.)),up=vec3(0.,1.,0.);float a=uv.x-.5;
+        if(kind<1.5){float tall=(.8+.6*h(seed*3.1))*(.8+.45*n(time*3.4+seed*9.));w.xyz+=side*a*(.85+.35*h(seed*5.7))+up*(uv.y*tall-.04);}
+        else if(kind<2.5){float T=1.1+1.5*h(seed*2.3),u=fract(time/T+h(seed*7.7)),one=floor(time/T+h(seed*7.7))+seed*13.;life=(1.-u)*smoothstep(0.,.08,u);
+          vec3 at=vec3(h(one)-.5,0.,h(one+4.)-.5)*.5;at.y=.25+u*(1.5+1.6*h(one+2.));at.x+=sin(u*7.+one)*.16*u+(h(one+6.)-.3)*u*.9;at.z+=cos(u*6.+one*2.)*.16*u;float r=.012+.014*h(one+3.);
+          up=normalize(cross(to,side))*-1.;w.xyz+=at+side*a*2.*r+vec3(0.,1.,0.)*(uv.y-.5)*3.2*r;}
+        else{float u=fract(time/5.5+seed*.29);life=smoothstep(0.,.25,u)*(1.-u);float r=.28+u*1.1;w.xyz+=vec3(u*u*1.5+sin(time*.5+seed)*.12,.9+u*3.2,u*.5)+side*a*2.*r+vec3(0.,1.,0.)*(uv.y-.5)*2.*r;}}
+      else if(kind>3.5)life=.72+.5*n(time*5.3+seed*3.)*n(time*2.1+seed);
+      gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader: `varying vec2 v;varying float k;varying float what;varying float life;uniform float time;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+    void main(){vec2 c=v*2.-1.;float r=length(c);
+      if(what<1.5){float y=v.y,x=c.x,s=k*7.3;x+=(n(vec2(y*1.7-time*1.9,s))-.5)*1.15*y+(n(vec2(y*4.-time*3.6,s+3.))-.5)*.4*y;
+        float a=n(vec2(x*2.1+s,y*2.3-time*2.7))*.62+n(vec2(x*4.6-s,y*5.-time*4.6))*.38,wide=.8*pow(max(0.,1.-y),.75)*(.55+.45*smoothstep(0.,.28,y));
+        float d=wide-abs(x)-y*a*.62,f=smoothstep(0.,.3,d)*smoothstep(0.,.07,y)*smoothstep(1.,.85,abs(c.x)),heat=clamp(d*1.7+(1.-y)*.42-a*.28,0.,1.);
+        vec3 col=mix(vec3(.75,.07,.01),vec3(1.,.34,.03),smoothstep(.02,.38,heat));col=mix(col,vec3(1.,.72,.2),smoothstep(.32,.68,heat));col=mix(col,vec3(1.,.95,.7),smoothstep(.72,1.,heat));
+        gl_FragColor=vec4(col*f*1.05,f*.72);}
+      else if(what<2.5){float f=smoothstep(1.,.1,r)*life;gl_FragColor=vec4(mix(vec3(1.,.25,.03),vec3(1.,.85,.45),life)*f*1.6,f*.6);}
+      else if(what<3.5){float f=smoothstep(1.,.0,r)*(.35+.65*n(c*1.8+vec2(k*5.,-time*.5)))*life*.2;gl_FragColor=vec4(vec3(.34,.35,.38)*f,f);}
+      else{float f=pow(max(0.,1.-r),2.)*life;gl_FragColor=vec4(vec3(1.,.36,.08)*f*.42,f*.12);}}` });
+// Every fire at the places `at`, as one mesh.
+export function firesAt(at, mat, phone = false) {
+  const p = [], u = [], s = [], w = [], quad = (f, kind, seed, flat = 0) => { for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { p.push(f.x + (a * 2 - 1) * flat, f.y, f.z + (b * 2 - 1) * flat); u.push(a, b); s.push(seed); w.push(kind); } };
+  at.forEach((f, i) => {
+    quad({ x: f.x, y: f.y - .17, z: f.z }, 4, i + .1, 2.6); quad({ x: f.x, y: f.y + .08, z: f.z }, 4, i + .6, .75);
+    for (let k = 0; k < (phone ? 2 : 3); k++) quad(f, 3, i * 1.7 + k * 1.15);
+    for (let k = 0; k < 5; k++) { const a = k * 2.51 + i, r = k ? .2 : 0; quad({ x: f.x + Math.sin(a) * r, y: f.y, z: f.z + Math.cos(a) * r }, 1, i * 3.3 + k * .77 + .2); }
+    for (let k = 0; k < (phone ? 9 : 18); k++) quad(f, 2, i * 5.1 + k * 1.37 + .5);
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('seed', new THREE.Float32BufferAttribute(s, 1)); g.setAttribute('kind', new THREE.Float32BufferAttribute(w, 1));
+  const m = new THREE.Mesh(g, mat); m.renderOrder = 4; g.computeBoundingSphere(); g.boundingSphere.radius += 6; return m;
+}
 // The wall of lights behind the DJ: bars that jump with the music, and rings.
 const wallMat = () => new THREE.ShaderMaterial({ uniforms: { time: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: `varying vec2 v;uniform float time;float h(float x){return fract(sin(x*127.1)*43758.5453);}void main(){float b=time/${BEAT.toFixed(4)},hit=exp(-3.5*fract(b)),part=mod(floor(b/16.),2.);vec2 q=v*vec2(30.,12.),d=smoothstep(.5,.3,length(fract(q)-.5))*vec2(1.);q=floor(q);
@@ -227,7 +260,8 @@ function* build(b, { ground, dark, phone }, all, live) {
       at(2.5, 0, 1.6, -.3, () => { box('wood', '#5a4030', .7, 1, .06, 0, .55, 0, 0, -.18); box('plain', '#20262f', .58, .8, .03, 0, .58, .05, 0, -.18); }); rod('plain', '#3b4a3f', .28, .8, -2.4, .4, 1.3); glow(.3, 3, 4.4, '#c98a45');
     },
     fire(p) {
-      for (let i = 0; i < 11; i++) { const a = i * 2 * pi / 11; box('stone', S.stone, .52, .5, .34, Math.sin(a) * .86, .18, Math.cos(a) * .86, a); } rod('plain', '#1b1816', .75, .2, 0, .2, 0); for (let i = 0; i < 4; i++) rod('wood', '#4a3322', .075, .95, 0, .42, 0, i * .8, 1.15); rod('lit', '#ff7a2a', .42, .04, 0, .32, 0);
+      for (let i = 0; i < 11; i++) { const a = i * 2 * pi / 11; box('stone', S.stone, .52, .5, .34, Math.sin(a) * .86, .18, Math.cos(a) * .86, a); } rod('plain', '#1b1816', .75, .2, 0, .2, 0); for (let i = 0; i < 6; i++) { const a = i * pi / 3 + .2; rod('wood', i % 2 ? '#2a1c14' : '#4a3322', .06 + .02 * (i % 3), .88, Math.sin(a) * .2, .56, Math.cos(a) * .2, a, -.62); } rod('lit', '#c83a10', .5, .04, 0, .31, 0);
+      for (let i = 0; i < 13; i++) { const a = i * 2.4, r = .12 + .4 * Math.sqrt(i / 13); dot(['#ff7a22', '#ffb347', '#e2430f'][i % 3], .05 + .035 * roll(i, 3), Math.sin(a) * r, .34, Math.cos(a) * r); }
       const cols = { quebec: '#b23a2c', victorian: '#2f6f86', modern: '#e0a326', log: '#6b4a30' }; for (const [x, z, face, what] of p.own) if (what === 'sit') chair(x, z, face, cols[b.style] || '#8a5c38');
       const f = P.spot(0, .3, 0); flames.push(f); P.lamp(0, .7, 0, 6, '#ff8a35', 1.5); if (dark) { glow(0, 0, 6.5, '#ff8a35'); glow(0, 0, 3, '#ffa04a'); } rod('wood', '#8a6040', .16, 1, 1.7, .1, -2.9, .4, pi / 2); rod('wood', '#5b3f2a', .16, 1, 1.7, .1, -3.25, .4, pi / 2); rod('wood', '#7b5638', .16, 1, 1.7, .36, -3.07, .4, pi / 2);
     },
@@ -260,6 +294,11 @@ function* build(b, { ground, dark, phone }, all, live) {
       at(0, 0, 14.6, 0, () => { for (const x of [-1.5, 1.5]) rod(post, trims, .06, 3.2, x, 1.5, 0); sign('LIFT', 3, .8, '#173a8f', 0, 2.8, .06, 0, '#ffffff'); box(post, trims, 3.1, .9, .08, 0, 2.8, 0); });
     },
     flags() { const c = ['#c8372a', '#e0a326', '#1f5f8a', '#2f7a5a', '#7a3f8e']; for (let i = 0; i < 5; i++) { const x = (i - 2) * 3; rod('plain', '#dfe3e8', .05, 7.4, x, 3.5, 0); for (let k = 0; k < 4; k++) box('plain', c[i], .32, 2.1, .03, x + .2 + k * .3, 5.95, Math.sin(k * 1.4) * .06, Math.cos(k * 1.4) * -.35); } },
+    snowfight() {}, picture() {}, stroll() {},
+    snowman() {
+      ball('snow', '#f5f8fd', .52, .47, .52, 0, .38, 0); ball('snow', '#f5f8fd', .38, .35, .38, 0, 1.02, 0); ball('snow', '#f5f8fd', .26, .25, .26, 0, 1.52, 0); cone('plain', '#ef7f3a', .04, .24, 0, 1.52, .33, 6, 0, pi / 2);
+      for (const k of [-1, 1]) { dot('#16181c', .03, k * .09, 1.6, .22); rod('wood', '#4a3322', .016, .7, k * .58, 1.14, 0, 0, 0, -k * .95); } for (let i = 0; i < 3; i++) dot('#16181c', .035, 0, .88 + i * .14, .36 - Math.abs(i - 1) * .02); rod('plain', '#c8372d', .25, .09, 0, 1.31, 0); box('plain', '#c8372d', .1, .36, .05, .14, 1.14, .3, .2); rod('plain', '#22262e', .27, .03, 0, 1.7, 0); rod('plain', '#22262e', .18, .22, 0, 1.82, 0);
+    },
     statue(p) {
       box('stone', S.stone, 2.4, 1.8, 2.4, 0, .1, 0); box('snow', '#f5f8fd', 2.2, .12, 2.2, 0, 1.04, 0); const c = '#6d5638';
       if (p.what === 'globe') { for (let i = 0; i < 6; i++) for (let j = 0; j < 12; j++) { const a = (i + .5) * pi / 6, q = j * pi / 6 + i * .2; box('plain', '#7a4a2a', .3, .3, .05, Math.sin(a) * Math.cos(q) * 1.1, 2.3 + Math.cos(a) * 1.1, Math.sin(a) * Math.sin(q) * 1.1, pi / 2 - q, a - pi / 2); } ball('lit', '#ff8a3a', .72, .72, .72, 0, 2.3, 0); glow(0, 0, 4, '#ff9a4a'); return; }
@@ -284,8 +323,7 @@ function* build(b, { ground, dark, phone }, all, live) {
   }
   yield* P.shine(); for (const m of P.meshes(phone)) { all.add(m); if (m.name.startsWith('front')) lodges.find(l => !l.store === (m.name === 'front')).front = m; yield; }
   if (firs.length) makeFirs(firs, all);
-  if (flames.length) { const p = [], u = [], s = []; flames.forEach((f, i) => { for (let k = 0; k < 3; k++) { const a = k * pi / 3 + i, x = Math.cos(a) * .62, z = Math.sin(a) * .62, c = [[-x, 0, -z, 0, 0], [x, 0, z, 1, 0], [x, 1.55, z, 1, 1], [-x, 1.55, -z, 0, 1]]; for (const j of [0, 1, 2, 0, 2, 3]) { p.push(f.x + c[j][0], f.y + c[j][1], f.z + c[j][2]); u.push(c[j][3], c[j][4]); s.push(i + k * .37); } } });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('seed', new THREE.Float32BufferAttribute(s, 1)); const m = new THREE.Mesh(g, live.flame); m.renderOrder = 4; all.add(m); }
+  if (flames.length) all.add(firesAt(flames, live.flame, phone));
   if (wires.length) { const p = []; for (const [a, c, sag] of wires) for (let i = 0; i < 10; i++) for (const k of [i, i + 1]) { const u = k / 10; p.push(a.x + (c.x - a.x) * u, a.y + (c.y - a.y) * u - 4 * u * (1 - u) * sag, a.z + (c.z - a.z) * u); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); all.add(new THREE.LineSegments(g, live.wire)); }
   yield;
   // Warm pools of light on the snow by night. They follow the ground, four by four.

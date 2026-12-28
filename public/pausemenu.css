@@ -187,8 +187,8 @@
 @media(min-width:700px){.keys #endBar{bottom:calc(var(--hints,64px) + 30px + env(safe-area-inset-bottom))}.keys #endBar.onFoot{bottom:calc(var(--hints,64px) + 82px + env(safe-area-inset-bottom))}}#endBar.onFoot{translate:-50% -54px}@media(min-width:700px){.keys #endBar.onFoot{translate:-50% 0}}
 @media(orientation:landscape) and (max-height:610px){body:not(.keys) #endBar{bottom:calc(14px + env(safe-area-inset-bottom))}}
 :is(.chatting,.filming,.arriving,.inScene) #endBar,body[data-ride=paused] #endBar,body[data-lesson] #endBar{visibility:hidden}
-/* Upright phones: a short stack in the sky on the left, clear of the rider and the sticks */
-@media(max-width:699px) and (orientation:portrait){:root body #endBar{left:max(12px,env(safe-area-inset-left));top:calc(122px + env(safe-area-inset-top));bottom:auto;translate:none;justify-items:start;max-width:60vw}#endBar p{text-align:left}#endBar div{flex-direction:column;align-items:stretch}#endBar button{text-align:left}#endBar{animation-name:endFade}}@keyframes endFade{from{opacity:0}}
+/* Upright phones: one row over the sticks, where your thumbs are. The top left belongs to the map. */
+@media(max-width:699px) and (orientation:portrait){#endBar{gap:6px;max-width:calc(100vw - 16px)}#endBar p{max-width:calc(100vw - 32px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:2px 4px}:root body #endBar div{flex-wrap:wrap;justify-content:center;gap:6px}#endBar button{padding:0 clamp(8px,2.9vw,13px)}#endBar{animation-name:endFade}}@keyframes endFade{from{opacity:0}}
 @keyframes endIn{from{opacity:0;translate:-50% 24px}}
 :root body #finish #rideOn{position:sticky;float:right;top:0;z-index:2;min-height:44px;padding:0 16px;border:0;border-radius:9px;background:rgb(var(--shade));box-shadow:var(--rimmed);color:#fff;font-size:15px;font-weight:600}
 @media(prefers-reduced-motion:reduce){#endBar{animation:none}}

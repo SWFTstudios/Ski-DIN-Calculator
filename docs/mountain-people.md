@@ -16,7 +16,7 @@ Everyone on the hill and at the base is solid, notices what you do and remembers
 - Children play. Snowballs never hurt or knock anyone over, lines never insult, and nobody fights with their fists.
 - Somebody only throws a snowball for a reason they can tell you, or for fun: a friend, or a joker. Ask, and they say what, and where it happened. Then you are even.
 - Playing online, friends pass through each other, and the computer riders are strangers: what you did before stays at home and comes back when you ride alone.
-- Friends online don't see your snowballs yet, and a controller has no snowball button yet.
+- Friends online don't see your snowballs yet, and a controller throws them from the hands panel (left stick click, on foot).
 - `makeCrowdLife` reads riders, it never reorders `bots`.
 
 The speeds, the two days and every weight in the gauge are our own choices. `test/social.test.mjs` checks them.
