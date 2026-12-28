@@ -9,6 +9,7 @@ import {GLASS,FRAMES,makeGoggles} from './goggles.js';
 import {SIGHT,makeSight} from './sight.js';
 import {LAID,makeRich} from './rich.js';
 import {landings} from './chop.js';
+import {reaches} from './tremor.js';
 export const VIEWS=['eye','near','mid','far','action'];
 const clamp=T.MathUtils.clamp, ease=(v,to,k,dt)=>v+(to-v)*(1-Math.exp(-k*dt));
 //            back  up   aim ahead, aim height, follow speed, lens
@@ -228,7 +229,8 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   dt=Math.max(0,dt);
   const air=p.surface==='air'&&!p.slip, bend=course.turned(p.s);
   mem.t+=dt;if(mem.hit)mem.hit.s+=dt;
-  if(mem.air&&!air)mem.hit={s:.001,k:clamp(p.impact,.15,1)};
+  const felt=reaches(p); // soft knees keep the picture steady, straight ones let it shake (tremor.js)
+  if(mem.air&&!air)mem.hit={s:.001,k:clamp(p.impact*felt.hit,.12,1)};
   {const n=Math.round(p.thuds||0);if(p.tumble>0&&n>(mem.thuds??n))mem.hit={s:.001,k:clamp(.25+.75*(p.thud||0),0,1)};mem.thuds=n;}
   // Each chop turn comes down with a small knock.
   {const n=p.chop>.4&&!p.rail?landings(p.chopT||0):0;if(n>(mem.chops||0)&&mem.chops&&!(mem.hit?.s<.35))mem.hit={s:.001,k:.16+.12*(1-(p.soft||0))};mem.chops=n;}
@@ -277,7 +279,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   if(much>0){
     cam.position.y+=p.ripple*.42*much;
     cam.rotateZ(clamp(p.runners[0].y-p.runners[1].y,-.02,.02)*.19*much);
-    shake(cam,{much,t:mem.t,buzz:air||p.foot?0:p.buzz,hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
+    shake(cam,{much,t:mem.t,buzz:air||p.foot?0:Math.min(1.6,p.buzz*felt.buzz),hits:mem.hit?[mem.hit]:[],step:p.foot&&p.v>.2?p.stride:0});
   }
   if(p.tumble>0)cam.position.y=Math.max(cam.position.y,course.height(p.s,p.x)+.22); // a slam never knocks your eyes under the snow
   cam.updateMatrixWorld();
