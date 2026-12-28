@@ -31,7 +31,7 @@ export function steelFeet(p,dt){
   p.swung=follow(p.swung,p.surface==='air'&&p.turnDir?Math.sin(pi*p.turnK):0,45,dt);if(p.surface!=='air'&&p.swung<.01)p.turnK=p.turnDir=0;
   // Dropping onto it sideways you meet it on the heels: the tips flick up, the arms fly up, and it all comes down in half a second. The longer the flight, the more.
   if(p.surface==='air')p.flewOn=p.airTime;
-  if(p.rail&&!p.wasOn){p.footfall=1;p.heelK=p.railFlight||p.cross||p.twin?0:clamp((p.flewOn-.18)/.3)*clamp((p.v-3)/3)*Math.abs(Math.sin(p.yaw-p.turn));}p.wasOn=!!p.rail;
+  if(p.rail&&!p.wasOn){p.footfall=1;p.heelK=p.railFlight||p.cross||p.twin?0:(p.rail.tube?1:.45)*clamp((p.flewOn-.18)/.3)*clamp((p.v-3)/3)*Math.abs(Math.sin(p.yaw-p.turn));}p.wasOn=!!p.rail;
   p.heelK=p.rail?Math.max(0,p.heelK-dt/.65):0;p.heeled=follow(p.heeled,ease(p.heelK*1.3),p.rail?26:9,dt);
   // The feet open for the steel just before they reach it.
   const near=!p.rail&&p.surface==='air'&&p.approach&&!p.slip?.7*clamp((.2-p.left)/.12):0, back=f&&!f.exit&&dir?.8*clamp((p.turnK-.72)/.28):0;
@@ -73,7 +73,7 @@ function pedalling(p,lateral){const way=clamp(1.25*p.rock*lateral,-1,1);return {
 export function steelPose(p,pose,lateral,forward,gap,H,free=1){
   const w=p.planted*free, k=p.turnK, hop=p.swung*free, off=Math.abs(p.turnDir)===2, dir=Math.sign(p.turnDir);
   if(w<.002&&hop<.002&&Math.abs(p.coil)<.002)return;
-  const heeled=p.heeled||0, size=H/1.75, a=Math.abs(lateral), across=ease((a-.15)/.6), straight=(1-across), {way,much}=pedalling(p,lateral), slide=w*across, flat=w*straight;
+  const heeled=(p.heeled||0)*(1-Math.min(1,(p.stall||0)*1.6)), size=H/1.75, a=Math.abs(lateral), across=ease((a-.15)/.6), straight=(1-across), {way,much}=pedalling(p,lateral), slide=w*across, flat=w*straight;
   const sit=p.unweigh*slide, on=slide*(1-hop);
   const dangling=[0,0], flap=[null,null];
   pose.steps=[1,-1].map((s,i)=>{
