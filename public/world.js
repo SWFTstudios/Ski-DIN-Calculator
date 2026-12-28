@@ -25,6 +25,8 @@ import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt,mountainOf} f
 import {spotAt} from './city.js';
 import {clipBoxes,makeClip} from './rooms.js';
 import {PLACES,rejoin,begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
+import {makeSocial,hillId} from './social.js';
+import {makeCrowdLife} from './crowdlife.js';
 import {atBase,newDay,placeOf,wanted} from './population.js';
 import {vistaOf,ALSO} from './vista.js';
 import {makeWild,shareOf,sprouts} from './wild.js';
@@ -609,7 +611,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function count(dt){
     const at=placeOf(where,mountainOf(where));if(at!==dayAt){dayAt=at;day=newDay();counted=0;}
     if((counted-=dt)>0)return;counted=1.5;const here=spotOf(course,P);want=wanted(at,day,here,crowded);
-    turnUp=bots.filter(b=>!b.seat&&!b.lead&&!b.gone).map(b=>[b,Math.random()**(1/Math.max(.02,suits(b,here.level)))]).sort((a,b)=>b[1]-a[1]).map(o=>o[0]);
+    turnUp=bots.filter(b=>!b.seat&&!b.lead&&!b.gone).map(b=>[b,Math.random()**(1/Math.max(.02,suits(b,here.level)*(social.heat(hillId(b.name))>1.6?3:1)))]).sort((a,b)=>b[1]-a[1]).map(o=>o[0]);
   }
   let turnUp=[];
   // The people at the base nearest to you (basefolk.js). They stay whoever you ride with; only Nobody sends them home.
@@ -662,6 +664,14 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   const hang=makeHangout({P,friends:pals,haul:p=>haul(p,course),height:(s,x)=>deckAt(course,s,x)??course.height(s,x),size:()=>me?.H||1.75,door,room:()=>den&&den===seen?den:null,place:()=>split.on||solo||reel||!town.base||!town.folk||townOf?.c!==course?null:den&&den===seen&&indoors.folk?{base:den.base,folk:indoors.folk}:{base:town.base,folk:town.folk},
     mates:()=>[...friends.values()].filter(f=>f.here).map(f=>({s:f.p.s,x:f.p.x,gest:f.p.gestT>0?f.p.gest:0,name:f.name})),about:()=>hang.about?.()||{},lift:()=>hang.lift?.(),shop:()=>hang.shop?.()});
+  /* The people around you are solid, remember what you do and throw snowballs (crowdlife.js). Everybody's memory of you stays on this device. */
+  const social=makeSocial({friends:pals}), life=makeCrowdLife({P,scene,social,spray,host:document.getElementById('crewTags'),quiet:()=>document.getElementById('radio')?.hidden===false /* one voice at a time: small talk waits for the radio (radio.js) */,course:()=>course,tall:()=>me?.H||1.75,ground:(s,x)=>deckAt(course,s,x)??mountain.ground(s,x),
+    hurtBase:(f,what,hit)=>town.folk?.knock(f,what==='down',hit.ns,hit.nx),
+    splat:(k,at)=>{if(!at){if(firstView()&&watery)wet.splat(.55);return;}const d=Math.hypot(at[0]-cam.position.x,at[1]-cam.position.y,at[2]-cam.position.z);P.splatK=k*Math.max(0,1-d/30);P.splats=(P.splats||0)+1;},
+    spot:(x,y,z)=>{const w=canvas.clientWidth, h=canvas.clientHeight;v3.set(x,y,z).project(cam);if(v3.z>1)return null;const [a,b]=bent(v3.x,v3.y,sightOpen,cam), X=(a+1)/2*w, Y=(1-b)/2*h;return X<-40||X>w+40||Y<40||Y>h-20?null:[Math.max(90,Math.min(w-90,X)),Math.max(96,Y)];}});
+  let called_='', askAt=0;const trailName=()=>{if(performance.now()<askAt)return called_;askAt=performance.now()+600;const t=course.open?course.near(P.s,P.x)?.t?.title:RUNS[where]?.name?.split(' · ').pop();return called_=t||'';};
+  function living(dt){const live=mode==='ride'&&!reel&&!solo&&!split.on&&!P.taught&&!P.lab&&!haunts.here, near=live&&!den&&town.folk&&townOf?.c===course?town.folk.folk.filter(f=>Math.abs(f.s-P.s)<24&&Math.abs(f.x-P.x)<24):[];
+    life.step(dt,{live:live&&!den,hill:others,folk:near,trail:live?trailName():'',match,online:friends.size>0});}
   // Well behind you and not catching up: you won't see them again, so someone else can turn up instead.
   const passed=b=>{const w=(P.base||0)+P.turn;return (b.p.s-P.s)*Math.cos(w)+(b.p.x-P.x)*Math.sin(w)<-45&&b.p.v<P.v+1;};
   function others_(dt){
@@ -689,7 +699,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     crowd.draw(others,course,Math.max(1,bodies({phone:device.phone,step})-pals.length));
   }
   /* Friends riding with you from their own phones. Their moves arrive over the network (net.js) and go through the same rider as yours.
-     The five nearest are drawn. The computer riders are the same for all of you (herd.js). You ride through each other. */
+     The five nearest are drawn. The computer riders are the same for all of you (herd.js). Friends online pass through each other, the computer riders don't. */
   const friends=new Map(), clock0=performance.now(), wall=()=>(performance.now()-clock0)/1000;
   let gate=false;
   /* A contest (contest.js): the rivals are computer riders who take the place of everyone else on the hill. Going anywhere else ends it. */
@@ -850,7 +860,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function draw(real) {
     if (due) { const d = due; due = null; d(); }
     let stuck = false, dressedAt = -1; const span = real; let dt = real * speed * (rest ? LINGER : 1); const f = reel?.on.step(real); if (f && reel.parts) cutTo(f); if (f) dt = real = f.dt; clock += dt;
-    if (!me) return; if (guest && mode === 'demo') { finds.hide(); guest(gl, real); return; } if (mode === 'build') { drawPark(real); return; } haunts.show(mode === 'ride' && !reel && !split.on && !solo && !match); plant();
+    if (!me) return; if (guest && mode === 'demo') { finds.hide(); guest(gl, real); return; } if (mode === 'build') { drawPark(real); return; } haunts.show(mode === 'ride' && !reel && !split.on && !solo && !match); plant(); if (mode !== 'ride' || reel || split.on) life.clear();
     if (mode !== 'ride' || split.on) finds.hide(); if (split.on && mode === 'ride' && !reel) { empty(); friends.forEach(f => { if (f.el) f.el.hidden = true; }); atTown(running && !still ? dt : 0, me.root.position); split.draw(real, running && !still ? dt : 0); pace(); return; }
     const tall = cam.aspect < .8, steady=calm??reduced.matches;
     // The shake slider: a clip in the editor has its own, riding has one in the menu. Left alone, it is whatever suits the camera.
@@ -865,7 +875,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         else{player(go);if(running&&!still){atTurn(dt);nightfall(dt);}}
         if(running&&!still)each?.(dt,P);
         company(still || !running ? 0 : dt);if(!solo)haunts.step(still||!running||gate?0:dt,device.phone||step<PLAIN?2:4);
-        if (running && !still && !arrivals.holds()) { if (match) contest_(dt); else if (solo||haunts.here||crowded==='off'&&!bots.some(b=>b.lead&&!b.gone)) empty(); else others_(dt); if (tape) { tape.add(dt, P, bots, course); if (tape.full) endTape(); } }
+        if (running && !still && !arrivals.holds()) { if (match) contest_(dt); else if (solo||haunts.here||crowded==='off'&&!bots.some(b=>b.lead&&!b.gone)) empty(); else others_(dt); living(dt); if (tape) { tape.add(dt, P, bots, course); if (tape.full) endTape(); } }
       }
       seek(f?dt:still||!running||gate||arrivals.holds()?0:dt,f);
       const up=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0; lastAir+=(up-lastAir)*(1-Math.exp(-real*5));
@@ -1075,7 +1085,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // The camera pad on a phone: a small pad for a big picture, so a slide goes further than on the picture itself.
     turn(dx, dy, held) { if (mode !== 'ride') return; gaze.drag = !!held || finger !== null && gaze.drag; if (dx || dy) gaze.swipe(dx, dy, eyeish(), P.foot, 2.2); },
     centre() { gaze.home = true; },
-    boots() { if (mode === 'ride') buckle(P); }, hang, pals, weatherNow: () => ({ fall: now_?.fall || 0, night: !!mountain.dark }), bindings() { if (mode === 'ride' && !hang.busy) bindings(P); }, haul() { if (mode === 'ride' && !hang.busy) haul(P, course); }, regrip() { if (mode === 'ride' && !hang.busy) regrip(P); }, sit() { if (mode === 'ride' && !hang.busy) sit(P); }, crawl() { if (mode === 'ride' && !hang.busy) crawl(P); }, hop() { if (mode === 'ride' && !hang.busy) hop(P); }, reach: NEARBY,
+    boots() { if (mode === 'ride') buckle(P); }, hang, pals, social, life, weatherNow: () => ({ fall: now_?.fall || 0, night: !!mountain.dark }), bindings() { if (mode === 'ride' && !hang.busy) bindings(P); }, haul() { if (mode === 'ride' && !hang.busy) haul(P, course); }, regrip() { if (mode === 'ride' && !hang.busy) regrip(P); }, sit() { if (mode === 'ride' && !hang.busy) sit(P); }, crawl() { if (mode === 'ride' && !hang.busy) crawl(P); }, hop() { if (mode === 'ride' && !hang.busy) hop(P); }, reach: NEARBY,
     capture(value){capture=value;},
     motion(value){calm=value;}, circle(on) { circling = on; if (!on) rest?.hold(); if (rest && alive()) linger(); },
     shake(...v){if(v.length)shaking=v[0];return shaking??((calm??reduced.matches)?0:1);},

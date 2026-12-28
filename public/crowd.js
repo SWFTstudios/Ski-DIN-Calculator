@@ -1,6 +1,6 @@
 /* Everyone else on the mountain: computer riders who each ski or ride their own way. A first-timer wedges from side to side, a carver fills the
    whole trail, a park rider looks for the next jump, a tree rider disappears into the woods. No graphics in here; crowdview.js draws them.
-   They use the same snow and the same legs as you do. None of them ever steers you, and you ride through each other. */
+   They use the same snow and the same legs as you do. None of them ever steers you. You can touch, bump and land on each other: bump.js and crowdlife.js. */
 import {advance,along,beside,pilot,pop,spawn} from './freeride.js';
 import {fall,sit} from './moves.js';
 import {EASY,cellAt} from './population.js';
