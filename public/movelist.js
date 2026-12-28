@@ -32,10 +32,14 @@ const jumpHill=size=>keep('j'+size,()=>plainSlope(12,[{...(size==='big'?BIG:MID)
 const RAILS={
   rail:{path:[[0,.5],[14,.5]],colour:'#e2492f'},
   long:{path:[[0,.5],[22,.5]],colour:'#e2492f'},
+  pair:{path:[[0,.5],[22,.5]],colour:'#e2492f',beside:[-.55,.55]},
   box:{path:[[0,.42],[12,.42]],w:.6,box:true,colour:'#2f6fd0'},
+  barrel:{path:[[0,.6],[14,.6]],w:.4,tube:true,colour:'#51657f'},
+  ledge:{path:[[0,.42],[14,.42]],w:.8,box:true,solid:true,ledge:true,colour:'#8d99a8'},
+  log:{path:[[0,.5],[14,.5]],w:.42,tube:true,log:true,jib:true,colour:'#6f4a30'},
   kink:{parts:[['down',5],['flat',5],['down',5]],colour:'#e9a21c'}
 };
-const railHill=kind=>keep('r'+kind,()=>plainSlope(9,[{kind:'rail',name:'Rail',s:100,x:0,...RAILS[kind]}]));
+const railHill=kind=>keep('r'+kind,()=>plainSlope(9,(RAILS[kind].beside||[0]).map(x=>({kind:'rail',name:'Rail',s:100,x,...RAILS[kind]}))));
 
 // Something to get over on foot: a handrail along the hill, or a wall wide enough to stand on. You come at it from the side.
 const barHill=(h,w)=>keep(`b${h},${w}`,()=>plainSlope(0,[{kind:'rail',name:w>1?'Wall':'Handrail',s:59.4,x:0,w,h,bare:true,street:true,colour:w>1?'#7d868f':'#e2492f',parts:[['down',9]],...(w>1?{box:true,solid:true,ledge:true}:{})}]));
@@ -131,7 +135,7 @@ const steel=(sport,name,note,{kind='rail',v=8.5,side=0,on=0,swaps=[],out,slide,r
   act(p,c,t,mem){
     const f=c.rails[0], end=(f.s+f.off-p.s)/Math.max(1,p.v);p.move=p.gas=0;
     if(p.surface==='snow'){
-      if(p.s<f.s+f.on){mem.up=1;p.move=side?0:clamp(((f.x-p.x)*.15-p.turn-p.rate*.15)*5,-1,1);if(!mem.pops&&p.nextRail===f&&p.s>f.s+f.on-p.v*ready){pop(p,c);mem.pops=1;}}
+      if(p.s<f.s+f.on){mem.up=1;p.move=side?0:clamp((((kind==='pair'?0:f.x)-p.x)*.15-p.turn-p.rate*.15)*5,-1,1);if(!mem.pops&&(p.nextRail===f||kind==='pair'&&p.nextRail)&&p.s>f.s+f.on-p.v*ready){pop(p,c);mem.pops=1;}}
       else mem.landed??=t;
     }else if(p.rail){
       if(mem.air){mem.air=false;mem.sat=t;mem.hops=(mem.hops??-1)+1;}mem.sat??=t;
@@ -248,9 +252,19 @@ export const MOVES=[
   steel(SKI,'One ski','Leaning until only one ski is on the rail.',{key:'one-ski',kind:'long',start:{level:'beginner'},slide:(p,t)=>{const to=t<1.5?.55:0;p.move=clamp((to-p.tip)*2.2-p.tipV*.6-(t<1.5?.35:0),-1,1);},says:/One ski/}),
   steel(SKI,'Front swap','Sideways on the rail, then a hop half way round the way you are facing.',{key:'front-swap',kind:'long',on:1,swaps:[p=>Math.sin(p.startYaw)>0?-1:1],says:/Front swap/}),
   steel(SKI,'Blind swap','The same hop with your back leading, so you lose sight of the rail for a moment.',{key:'blind-swap',kind:'long',on:1,swaps:[p=>Math.sin(p.startYaw)>0?1:-1],says:/Blind swap/}),
+  steel(SKI,'Across two rails','Sideways between two rails, tips on one and tails on the other.',{key:'two-rails',kind:'pair',on:1,says:/Across both/}),
+  steel(SKI,'Swap across two rails','Lying across both, a hop half way round, and down on both again.',{key:'two-rails-swap',kind:'pair',on:1,hold:.7,swaps:[p=>Math.sin(p.startYaw)>0?-1:1],says:/Across both.*Front swap/}),
   steel(SKI,'Two swaps in a row','Front swap, settle, and swap again.',{key:'double-swap',kind:'long',on:1,hold:.3,swaps:[p=>Math.sin(p.startYaw)>0?-1:1,p=>Math.sin(p.startYaw)>0?-1:1],says:/swap.*swap/i}),
   steel(SKI,'K-Fed','Front swap, then 270 out the other way.',{key:'k-fed',kind:'long',on:1,slide:(p,t,c,mem,end)=>{if(mem.hops>0&&end<.6&&end>.3){p.low=true;p.move=p.swap?.dir>0?-.5:.5;}},swaps:[p=>Math.sin(p.startYaw)>0?-1:1],out:p=>p.swap?.dir>0?-1:1,says:/K-Fed/}),
   steel(SKI,'270 out','Sideways on the rail, then three quarters of a turn off the end.',{key:'270-out',kind:'long',on:1,out:p=>Math.sin(p.startYaw)>0?1:-1,says:/270|450/}),
+  steel(SKI,'Nose press on a rail','Up over the tips until the tails lift.',{key:'rail-nose-press',kind:'long',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
+  steel(SKI,'Tail press on a rail','Sat back until the tips lift.',{key:'rail-tail-press',kind:'long',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
+  steel(SKI,'Nose press on a barrel','Up over the tips until the tails lift.',{key:'tube-nose-press',kind:'barrel',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
+  steel(SKI,'Tail press on a barrel','Sat back until the tips lift.',{key:'tube-tail-press',kind:'barrel',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
+  steel(SKI,'Nose press on a ledge','Up over the tips until the tails lift.',{key:'ledge-nose-press',kind:'ledge',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
+  steel(SKI,'Tail press on a ledge','Sat back until the tips lift.',{key:'ledge-tail-press',kind:'ledge',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
+  steel(SKI,'Nose press on a log','Up over the tips until the tails lift.',{key:'log-nose-press',kind:'log',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
+  steel(SKI,'Tail press on a log','Sat back until the tips lift.',{key:'log-tail-press',kind:'log',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
   steel(SKI,'Nose press on a box','Weight on the tips, tails off the box.',{key:'rail-nose',kind:'box',slide:(p,t)=>{p.gas=t>.15?1:0;}}),
   steel(SKI,'Tail press on a box','Sitting back until the tips come up.',{key:'rail-tail',kind:'box',slide:(p,t)=>{p.gas=t>.15?-1:0;}}),
   steel(SKI,'Down-flat-down','The legs stretch over each kink to keep the skis on.',{key:'kinked',kind:'kink'}),
@@ -286,6 +300,16 @@ export const MOVES=[
   street(BOARD,'Rail to rail','Across the first rail, a hop to the side, and across the next.',{key:'transfer',last:2,hill:()=>bars([0,0,11],[3,2,13]),each:across(1),says:/Transfer/}),
   street(BOARD,'Rail to rail from a 50-50','A one, two: front boot up while the back one pops, and the front one down first.',{key:'transfer-straight',last:2,on:0,hill:()=>bars([0,0,11],[3,2,16]),each:across(1),says:/Transfer/}),
   street(BOARD,'Rail gap','Off the end of one and onto the start of the next.',{key:'rail-gap',last:2,hill:()=>bars([0,0,7],[9.5,0,9,.3]),each:(p,t,n,c)=>n===0&&p.s>106,says:/Rail gap/}),
+  steel(BOARD,'Nose press on a rail','Weight on the front boot, the tail bent up behind.',{key:'rail-nose-press',kind:'long',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
+  steel(BOARD,'Tail press on a rail','Weight on the back boot, the nose bent up in front.',{key:'rail-tail-press',kind:'long',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
+  steel(BOARD,'Across two rails','Sideways between two rails, nose on one and tail on the other.',{key:'two-rails',kind:'pair',on:1,says:/Across both/}),
+  steel(BOARD,'Swap across two rails','Lying across both, a hop half way round, and down on both again.',{key:'two-rails-swap',kind:'pair',on:1,hold:.7,swaps:[p=>Math.sin(p.startYaw)>0?-1:1],says:/Across both.*swap/i}),
+  steel(BOARD,'Nose press on a barrel','Weight on the front boot, the tail bent up behind.',{key:'tube-nose-press',kind:'barrel',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
+  steel(BOARD,'Tail press on a barrel','Weight on the back boot, the nose bent up in front.',{key:'tube-tail-press',kind:'barrel',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
+  steel(BOARD,'Nose press on a ledge','Weight on the front boot, the tail bent up behind.',{key:'ledge-nose-press',kind:'ledge',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
+  steel(BOARD,'Tail press on a ledge','Weight on the back boot, the nose bent up in front.',{key:'ledge-tail-press',kind:'ledge',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
+  steel(BOARD,'Nose press on a log','Weight on the front boot, the tail bent up behind.',{key:'log-nose-press',kind:'log',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
+  steel(BOARD,'Tail press on a log','Weight on the back boot, the nose bent up in front.',{key:'log-tail-press',kind:'log',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
   steel(BOARD,'Nose press on a box','Front leg bent, tail in the air.',{key:'rail-nose',kind:'box',slide:(p,t)=>{p.gas=t>.15?1:0;}}),
   steel(BOARD,'Tail press on a box','Back leg bent, nose in the air.',{key:'rail-tail',kind:'box',slide:(p,t)=>{p.gas=t>.15?-1:0;}}),
 
