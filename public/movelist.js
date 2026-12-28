@@ -117,9 +117,9 @@ const hit=(group,sport,name,note,{size='big',v=size==='mid'?12:15,lead=.9,tail=.
       if(p.popNow&&p.held){release(p,c);mem.let=true;}
     }else if(p.surface==='air'){
       mem.flew=true;p.move=p.gas=0;
-      if(turn){const done=Math.abs(p.yaw-p.startYaw), need=Math.abs(turn)*rad;if(done+Math.abs(p.spin)*.16<need-.45)p.move=Math.sign(turn)*(p.airTime<.12?1:clamp((need-done)/Math.max(.3,p.left-.55)/8.5,.45,1));} // only as fast as the flight asks for, so it comes round as the snow does
+      if(turn){const done=Math.abs(p.yaw-p.startYaw), need=Math.abs(turn)*rad;if(done+Math.abs(p.spin)*.16<need-.45)p.move=Math.sign(turn)*(p.airTime<.12?clamp(need/8,.35,1):clamp((need-done)/Math.max(.3,p.left-.45)/8.5,.12,1));} // only as fast as the flight asks for, so it comes round as the snow does
       air?.(p,p.airTime,mem);
-      if(grab!==undefined){const on=p.airTime>.22&&p.left>.42;if(on)loadPad(p,far*Math.sin(grab*pi/4),far*Math.cos(grab*pi/4),c,!!second);else if(p.held)release(p,c);}
+      if(grab!==undefined){const on=p.airTime>.22&&p.left>(size==='big'?.56:.42)&&!mem.off;if(!on&&p.held)mem.off=true;if(on)loadPad(p,far*Math.sin(grab*pi/4),far*Math.cos(grab*pi/4),c,!!second);else if(p.held)release(p,c);}
     }else{p.move=p.gas=0;if(p.held)release(p,c);mem.landed??=t;}
   },
   from:p=>p.surface==='air'||p.lipIn!==null&&p.lipIn<lead,to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
@@ -303,6 +303,8 @@ export const MOVES=[
   /* spins and flips */
   ...both(s=>[
     ...[180,360,540,720,900,1080].map(n=>hit('air',s,`${s==='board'?'Frontside':'Left'} ${n}`,n<540?'Head and shoulders lead, the feet follow.':'Tight in the middle, opening up to spot the landing.',{key:'spin-'+n,turn:n,size:n<360?'mid':'big',says:new RegExp(n+'°')})),
+    hit('air',s,'180 with a mute grab','One slow half turn that lasts the whole jump, with the hand on all the way.',{key:'mute-180',turn:180,grab:7,far:1,says:/180°/}),
+    hit('air',s,'1080 with a mute grab','Whipped round three times: eyes over the shoulder, the grab on early and pulled in hard.',{key:'mute-1080',turn:1080,grab:7,far:1,says:/1080°/}),
     hit('air',s,`${s==='board'?'Backside':'Right'} 360`,'The same spin the other way, looking over the other shoulder.',{key:'spin-back-360',turn:-360,says:/360°/}),
     hit('air',s,'Backflip','Head back, hips up, laid out until the snow comes into view.',{key:'backflip',...flip(-1),says:/ackflip/}),
     hit('air',s,'Front flip','Chest down over the tips and round.',{key:'front-flip',...flip(1),says:/ront flip/}),

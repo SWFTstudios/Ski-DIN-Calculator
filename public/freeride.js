@@ -604,7 +604,7 @@ function launch(p,impulse,approach=null){
   const g=p.grade, c=1/Math.hypot(1,g), along=p.v;
   p.v=Math.max(.2,along*c-impulse*g*c);p.vy=along*c*g+impulse*c;
   p.approach=approach;p.airTime=0;p.takeoff={s:p.s,x:p.x,y:p.y};p.tickN=0;
-  p.fromRail=!!p.rail;p.rail=null;p.surface='air';p.startYaw=p.yaw;p.popped=impulse>1;
+  p.fromRail=!!p.rail;p.rail=null;p.surface='air';p.startYaw=p.yaw;p.turnTo=null;p.popped=impulse>1;
   p.spin=spin;p.flip=0;p.pitch=0;p.axis=0;p.lean=0;p.settling=false;p.slip=false;
   p.fresh=true;p.style=null;p.laid=0;p.shoulder=false;p.axisGoal=0;p.dip=0;p.wayWas=p.way;p.dipFree=!!p.way;p.manual=0;p.poise=p.poiseV=0;
   p.grabbed='';p.buffer=0;p.grip=null;p.sector=null;p.grabs=[];p.boned=[];p.liftAt=-9;p.restFor=0;p.left=1;p.carry=p.resume;p.low=false;p.way=p.combo=0;p.rate=0;
@@ -1086,12 +1086,14 @@ function rotate(p,dt){
   const spinning=free && Math.abs(x)>.06 && tilt<1.36, inverted=free && size>.3 && tilt>.87, corked=free && spinning && tilt>.42 && !inverted;
   // With nothing to push against, a body can only build on the turn it left the ground with: quickly at first, then less and less.
   const throwing=4+4*Math.exp(-p.airTime*2.5);
-  if(spinning)p.spin=follow(p.spin,x*(inverted?6.2:9)*quick*knack(p,'spin'),throwing,dt);
+  if(spinning){p.spin=follow(p.spin,x*(inverted?6.2:9)*quick*knack(p,'spin'),throwing,dt);p.turnTo=null;}
   else if(helped && !p.approach && !p.fromRail){
     // Coming off a sideways slide with no input, turn back the way you were facing.
     const home=p.fromRail&&Math.abs(p.spin)<1?p.before||0:0, away=p.yaw-p.turn-home+p.spin*.13;
-    const goal=p.turn+home+half*Math.round(away/half*(p.fromRail?.96:1));
-    p.spin=follow(p.spin,clamp((goal-p.yaw)*11,-12,12),16,dt);
+    p.turnTo??=p.turn+home+half*Math.round(away/half);
+    // What is left of the turn takes what is left of the flight, so a 180 comes round slowly all the way down to the snow.
+    const need=p.turnTo-p.yaw, rate=Math.min(Math.abs(need)*11,Math.max(Math.abs(need)/Math.max(.05,p.left-.3),.9),12);
+    p.spin=follow(p.spin,Math.sign(need)*rate,p.left<.35?16:7,dt);
   } else if((p.railFlight||p.approach)&&(p.airTime>.04||p.railFlight?.auto)){
     // With the stick let go your feet square up by themselves, the short way: to the steel you are about to land on, or back under you.
     const steel=p.railFlight?p.railFlight.steel:true, step=steel?half/2:half, home=steel?0:p.before||0, away=p.yaw-p.turn-home+p.spin*.13;
@@ -1124,13 +1126,13 @@ function grab(p,dt){
   p.gripTimer=Math.max(0,p.gripTimer-dt);
   if(p.held && p.sector===null && !p.carry && !(p.hands>0||p.huck?.drag||reaching(p)&&p.clear<LOW)){p.restFor+=dt;if(p.restFor>.16)aimGrab(p,'rest',p.tweak);}
   if(!p.held && !p.gripTimer)p.grip=null;
-  const on=p.left>.22?p.grip:null; // let go in time to land
+  const on=p.left>.22?p.grip:null, offTime=clamp(p.left+.12,HAND_OFF,.62); // let go in time to land, and with time to spare the hand drifts home
   // One grab over a big jump is an unhurried thing. A small jump, or three times round, whips it in.
   const reachTime=HAND_ON*clamp((p.airTime+p.left)/1.3,.9,1.6)*(Math.abs(p.spin)>7||Math.abs(p.flip)>6?.8:1);
   if(on && !(on in p.holds))p.holds[on]=0;
   for(const id in p.holds){
     // A hand starts slowly, flies, and settles on the edge, and comes off the same way.
-    const n=.5-Math.sin(Math.asin(1-2*clamp(p.holds[id],0,1))/3)+(id===on?dt/reachTime:-dt/HAND_OFF);
+    const n=.5-Math.sin(Math.asin(1-2*clamp(p.holds[id],0,1))/3)+(id===on?dt/reachTime:-dt/offTime);
     if(id!==on && n<.03)delete p.holds[id];else p.holds[id]=n>=1?1:Math.max(0,n*n*(3-2*n));
   }
   // Counts from when the hand is surely on its way, so a slower, softer reach does not make a grab any harder to land.
