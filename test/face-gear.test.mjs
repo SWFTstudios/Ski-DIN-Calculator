@@ -1,6 +1,6 @@
 // Face gear is layered like the real thing: skin, then mask, then goggles. Nothing underneath may come out through what is over it.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { unpackFace } from '../public/face.js'; import { makeHead, LOOK } from '../public/kit.js';
+import { unpackFace } from '../public/face.js'; import { makeRider } from '../public/rider.js'; import { makeHead, LOOK } from '../public/kit.js';
 const b = fs.readFileSync(new URL('../public/cloth/face.cloth', import.meta.url)); unpackFace(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
 const H = 1.8, points = (g, used) => { const p = g.attributes.position, l = [], seen = used && new Set(g.index.array); for (let i = 0; i < p.count; i++) if (!seen || seen.has(i)) l.push([p.getX(i) / H, p.getY(i) / H, p.getZ(i) / H]); return l; };
 const map = l => { const m = new Map(); for (const [x, y, z] of l) { const a = Math.atan2(x, z + .002); if (Math.abs(a) < .9) { const k = Math.round(a / .06) + ',' + Math.round(y / .004), r = Math.hypot(x, z + .002); m.set(k, Math.max(m.get(k) || 0, r)); } } return m; };
@@ -23,3 +23,13 @@ test('Goggles worn up sit on the helmet, off the face, and the face under them i
   const { lens, lid } = makeHead(H, { ...LOOK, eyes: 'up' }, false), shell = map(points(lid)); let under = 0; for (const [k, r] of map(points(lens))) if (shell.has(k) && r < shell.get(k)) under++; assert.equal(under, 0);
   assert.deepEqual(points(makeHead(H, { ...LOOK, hat: 'hood', eyes: 'up' }, false).lens), points(makeHead(H, { ...LOOK, hat: 'hood', eyes: 'goggles' }, false).lens), 'under a raised hood they stay down');
 });
+
+test('Losing a hat in a crash leaves a whole head with hair, whatever was worn',()=>{
+  // looking straight down on the crown, every spot has skin and hair under it
+  const holes = g => { const p = g.attributes.position, I = g.index.array, at = i => [p.getX(i) / H, p.getZ(i) / H, p.getY(i) / H]; let open = 0; for (let x = -.05; x <= .051; x += .01) for (let z = -.06; z <= .021; z += .01) { if (Math.hypot(x, z) > .064) continue; let hit = false; for (let i = 0; i < I.length && !hit; i += 3) { const [a, b, c] = [at(I[i]), at(I[i + 1]), at(I[i + 2])]; if (Math.min(a[2], b[2], c[2]) < .03) continue; const s = (m, n) => (n[0] - m[0]) * (z - m[1]) - (n[1] - m[1]) * (x - m[0]), u = s(a, b), v = s(b, c), w = s(c, a); hit = u >= 0 && v >= 0 && w >= 0 || u <= 0 && v <= 0 && w <= 0; } if (!hit) open++; } return open; };
+  const shown = r => { const l = []; r.head.children.forEach(m => { if (m.isMesh && m.visible && m.layers.mask) l.push(m); }); return l; };
+  for (const [hat, face, eyes] of [['beanie', 'tube', 'goggles'], ['cap', 'bare', 'shades'], ['bucket', 'bandana', 'goggles'], ['trapper', 'beard', 'up'], ['pom', 'skull', 'goggles']]) for (const head of ['one', 'five']) { const r = makeRider({ hat, face, eyes, head });
+    r.strip(240); const on = shown(r).filter(m => m.geometry.attributes.wear); assert.ok(on.length >= 2, hat); for (const m of on.slice(0, 2)) assert.equal(holes(m.geometry), 0, hat + ' ' + head);
+    r.strip(0); assert.ok(shown(r).filter(m => m.geometry.attributes.wear).every(m => holes(m.geometry) > 0), hat + ' is back on'); r.dispose?.(); }
+});
+test('A helmet stays on in a crash, whatever is stretched over it',()=>{ for (const hat of ['helmet', 'brim', 'mohawk', 'ears']) { const r = makeRider({ hat }), was = r.head.children.filter(m => m.layers.mask).length; r.strip(128); assert.equal(r.head.children.filter(m => m.layers.mask).length, was, hat); assert.equal(r.piece(7).children.length, 0, hat); } });
