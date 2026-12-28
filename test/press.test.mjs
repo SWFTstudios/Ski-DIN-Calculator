@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn,advance,loadPad,release,neutral} from '../public/freeride.js';
-import {plainSlope,makeCourse,MOUNTAIN} from '../public/course.js';
+import {spawn,advance,loadPad,release,neutral,pop} from '../public/freeride.js';
+import {plainSlope,makeCourse,MOUNTAIN,JIBS} from '../public/course.js';
 const hill=plainSlope(8), course=makeCourse(MOUNTAIN);
 const TABLE={kind:'jump',name:'Table',s:100,x:0,h:1.6,angle:20,table:9,land:27,width:5.2,step:9}, park=plainSlope(9,[TABLE]);
 const ride=(c,o={})=>{const p=Object.assign(spawn(c,o.s||50,o.x||0),{going:true,level:'beginner',v:10},o);p.grade=c.pitch(p.s);p.vy=p.v*p.grade/Math.hypot(1,p.grade);return p;};
@@ -77,4 +77,14 @@ test('Sliding the pop thumb out goes straight into that grab, and a thumb set do
 });
 test('Cancelling both pads stands you up without a pop',()=>{
   const p=ride(hill);loadPad(p,0,0,hill);p.gas=-1;advance(p,hill,.4);neutral(p);advance(p,hill,.6);assert.equal(p.surface,'snow');assert.ok(p.crouch<.05&&Math.abs(p.press)<.05);
+});
+
+test('Half a thumb is a nose or tail press on every kind of obstacle, on skis and a board',()=>{
+  const steel=(w,h,more)=>[{kind:'rail',name:'R',s:100,x:0,w,h,bare:true,street:true,parts:[['down',14]],...more}], shaped=(path,w=.08)=>steel(w,.45,{parts:undefined,path});
+  const all={rail:steel(.08,.45),tube:steel(.4,.45,{tube:true}),barrel:steel(1.2,.85,{tube:true}),box:steel(.6,.4),wide:steel(1.1,.4),ledge:[JIBS.ledge('L',100,0,12)],log:[JIBS.log('Log',100,0,9)],kinked:steel(.08,.45,{parts:JIBS.kinks(4,3)}),dip:shaped(JIBS.sag(12,.4)),waves:shaped(JIBS.wave(12,2)),rainbow:shaped(JIBS.bow(9,.9),.3),'pole jam':[JIBS.jam('J',100,0,8,1.4)]};
+  for(const [name,list] of Object.entries(all)){const c=plainSlope(6,list), f=c.rails[0];for(const board of [false,true])for(const end of [-.5,.5]){
+    const p=ride(c,{s:f.s+f.on-6,x:0,v:7,board,own:true});until(p,c,()=>p.s>f.s+f.on-2.6);pop(p,c);until(p,c,()=>p.rail===f);
+    let on=0;until(p,c,()=>{p.gas=end;p.move=Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46));return p.loaded||(on+=1)>90||!p.rail;});
+    assert.equal(Math.sign(p.loaded),Math.sign(end),`${name} ${board?'board':'skis'} ${end}`);assert.match(p.msg,end<0?/Tail press/:/Nose press/);
+  }}
 });
