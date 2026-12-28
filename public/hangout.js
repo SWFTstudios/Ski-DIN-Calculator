@@ -28,8 +28,9 @@ export const GIFT='gear:crew';
    riding with you as [{s,x,gest,name}], `about()` says what is going on (see makeChat) and `lift()` opens the map. `door` is the lodge door near you (makeDoor in inside.js). */
 export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),lift=null,shop=null,door=null,height=()=>P.y,size=()=>1.75,room:den=()=>null,rand=Math.random}){
   // Set from outside: `shelf` is what the shop knows (hub.js), `phones` and `buyPhone` sell phones (callsui.js), `scene(who)` is a part of the story someone tells, or null.
+  // `work(job)` starts a job at the counter or the lift (favorsui.js), or gives null when they don't need anybody.
   // `bunk()` gives what lying down does, or null while time stands still (clockui.js).
-  const more={shelf:null,phones:null,buyPhone:null,scene:null,bunk:null}, goods=makeShopping({P,room:den,rand,shelf:()=>more.shelf?.()||null,phones:()=>more.phones?.()||null,buyPhone:id=>!!more.buyPhone?.(id)});
+  const more={shelf:null,phones:null,buyPhone:null,scene:null,bunk:null,work:null}, goods=makeShopping({P,room:den,rand,shelf:()=>more.shelf?.()||null,phones:()=>more.phones?.()||null,buyPhone:id=>!!more.buyPhone?.(id)});
   const ME={doing:'me',one:0,late:0}; // holds your seat, so nobody else takes it
   let spot=null, seated=null, want=null, at=null, up=false, eased=false, still=0, crowd=null, move=0, next=null, bites=0, sipAt=-1, talk=null, came=0, clapped=-9, clock=0, facing=null, meal=null, date=null, meet=null;
   const quiet=new Map(), waved=new Map(), gave=new Map();
@@ -59,13 +60,13 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
       list.push({label:kind==='dance'?'Dance':kind==='warm'?'Warm your hands':/ fire /.test(o.group)?'Sit by the fire':'Sit down',run:()=>{want={hang:kind==='dance'?DANCE:kind==='warm'?WARM:SIT,o};}});}
     if(!P.item){const c=folk.spots.filter(o=>o.do==='serve'&&!/ (shop|till) /.test(o.group)&&far(o)<COUNTER).sort((a,b)=>far(a)-far(b))[0];
       if(c){const food=FOODS[base.pieces?.[+/(\d+)( \w)?$/.exec(c.group)?.[1]]?.food], hi=()=>{if(c.who)c.who.hi=.9;}, order=[{label:'Hot chocolate, free',run:()=>{meal=COCOA;hold(MUG);hi();say('Hot chocolate, on the house',1.8);}}];
-        if(food){const buy={label:`Get ${food[0]}, $${food[1]}`,run:()=>{if(!WALLET.spend(food[1],food[0]))return say(`That is $${food[1]}, and you have $${WALLET.cash()}. The hot chocolate is free`,2.6);meal=food;hold(FOOD);hi();say('Careful, it is hot',1.8);}};WALLET.cash()<food[1]?order.push(buy):order.unshift(buy);}
-        list.unshift(...order);}}
+        const treat=food&&WALLET.meals()>0;if(food){const buy={label:treat?`Get ${food[0]}, on a friend`:`Get ${food[0]}, $${food[1]}`,run:()=>{if(!(treat&&WALLET.treated())&&!WALLET.spend(food[1],food[0]))return say(`That is $${food[1]}, and you have $${WALLET.cash()}. The hot chocolate is free`,2.6);meal=food;hold(FOOD);hi();say('Careful, it is hot',1.8);}};!treat&&WALLET.cash()<food[1]?order.push(buy):order.unshift(buy);}
+        const help=more.work?.('snack');if(help)order.push({label:'Help at the snack stand',run:help});list.unshift(...order);}}
     // The shop is a counter in the room, or the lodge door where there is no room behind it.
     if(shop&&folk.spots.some(o=>o.do==='serve'&&/ shop /.test(o.group)&&far(o)<DOOR||!door?.room&&o.do==='door'&&/ lodge /.test(o.group)&&far(o)<DOOR))list.unshift({label:'Look round the gear shop',run:shop});
     list.unshift(...goods.offers());if(door)list.unshift(...door.offers());
     if(!P.item&&folk.spots.some(o=>o.do==='rest'&&far(o)<BUNK)){const rest=more.bunk?.();if(rest)list.unshift({label:'Rest in your bunk',run:rest});}
-    if(lift&&folk.spots.some(o=>o.do==='lift'&&far(o)<LIFT))list.push({label:'Take the lift',run:lift});
+    if(lift&&folk.spots.some(o=>o.do==='lift'&&far(o)<LIFT)){list.push({label:'Take the lift',run:lift});const help=more.work?.('lift');if(help)list.push({label:'Help in the lift line',run:help});}
     return list;
   }
   function nearest(folk){let best=null, d=NEAR;for(const p of folk.folk){if(!awake(p)||(quiet.get(p.who.id)||0)>clock&&!asks(p).length)continue;const f=far(p)-(friends.level(p.who.id)>1?.5:0);if(f<d){d=f;best=p;}}return best;}

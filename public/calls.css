@@ -41,7 +41,7 @@ body[data-ride=wait] #dareLine{color:var(--onacc)}
 @media(orientation:landscape) and (max-height:560px){.lifted{padding-block:6px}.lifted .cell{--w:min(62vw,440px)}.lifted .cell .keys{display:none}.lifted .cell .lid{bottom:0}.say{grid-auto-flow:column;grid-auto-columns:1fr}.say button{text-align:center;padding-inline:8px}}
 @media(prefers-reduced-motion:reduce){#buzz,#buzz .cell,.lifted *,.cell *{animation:none!important;transition:none!important}}
 /* A scene: black bars, the mountain between them, and somebody talking. */
-.inScene #v-ride :is(.game,header,.telemetry),.inScene :is(#runInfo,#finish,#miniMap,#goal,#ways,#marks,#keyBar,#camPick,#camSet,#rec,#popGauge,#kitBar,#helpTip,#turnOff,#crew,#buzz,#aim,#storyNews,.dock){visibility:hidden!important}
+.inScene #v-ride :is(.game,header,.telemetry),.inScene :is(#runInfo,#finish,#miniMap,#goal,#ways,#marks,#keyBar,#camPick,#camSet,#rec,#popGauge,#kitBar,#helpTip,#turnOff,#crew,#buzz,#aim,#errand,#storyNews,.dock){visibility:hidden!important}
 dialog:has(>:is(.scene,.lifted)){width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:none;color:#fff;overflow:hidden}dialog:has(>:is(.scene,.lifted))::backdrop{background:none}
 .scene{height:100%;display:flex;flex-direction:column;justify-content:space-between}
 .scene::before{content:"";flex:none;height:max(9dvh,calc(52px + env(safe-area-inset-top,0px)));background:#000}
@@ -84,3 +84,14 @@ dialog:has(>:is(.scene,.lifted)){width:100vw;max-width:none;height:100dvh;max-he
 /* Somewhere to be, and what to do there. */
 .talk>.plan{align-self:stretch;max-width:none;text-align:left;border:1.5px solid;border-radius:14px;padding:12px 14px}.plan>*,.planned>:not(footer){display:block}.plan b,.planned b{font-size:16px}.plan span,.planned span{margin-top:4px}.plan .ok,.planned .ok{opacity:.65}.plan small,.planned small{margin-top:6px;font-size:14px;color:inherit!important;opacity:.85}
 .planned{margin:0 0 16px;padding:14px 16px;border:1.5px solid var(--acc);border-radius:14px}.planned footer{display:flex;gap:10px;margin-top:12px}.planned button{min-height:44px;padding-inline:16px}
+
+/* Helping out (favorsui.js): the page, and the small games. */
+.menuPage .asks{list-style:none;margin:0;padding:0;display:grid}.menuPage .asks>li{display:grid;gap:6px;margin:0;padding:14px 0;border-top:1px solid var(--line)}.menuPage .asks>li::before{content:none}.asks b{font-size:18px}.menuPage .asks :is(p,small){margin:0}.asks small{color:var(--soft)}.asks button{justify-self:start;min-height:44px;min-width:130px}
+#errand b{background:#fff;color:#0d1112}#errand::after{border-top-color:#fff}
+.helpGame{display:grid;gap:14px;margin:14px 0 0;touch-action:manipulation}.helpGame p{margin:0}.helpGame .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.helpGame .two button{min-height:72px;font-size:18px}.helpGame .left{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) calc(var(--at,1)*100%),var(--line) 0)}
+.helpGame .ticket{min-height:74px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:12px;border-radius:8px;background:#fff;color:#0d1112;font:700 20px/1.2 Archivo,system-ui}.helpGame .ticket span{padding:8px 12px;border-radius:6px;border:2px solid #0d111233}.helpGame .ticket .got{background:#0d1112;color:#fff}.helpGame .pass b{flex-basis:100%;text-align:center;font:italic 800 30px/1 var(--race)}
+.helpGame .ok{animation:helpOk .3s}.helpGame .no{animation:helpNo .3s}@keyframes helpOk{40%{transform:translateY(-6px)}}@keyframes helpNo{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.helpGame .foods{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.helpGame .foods button{min-height:64px;font-size:17px}.helpGame .count{min-height:1.4em;font-variant-numeric:tabular-nums}.helpGame .won{font:italic 800 40px/1.05 var(--race)}
+.pit{position:relative;height:190px;overflow:hidden;border-radius:8px;background:linear-gradient(#9cc4dd,#dcebf2)}.pit .him{position:absolute;left:50%;bottom:0;width:74px;height:150px;translate:-50% 0;background:radial-gradient(circle at 50% 24px,#e0ac86 0 13px,#0000 14px),radial-gradient(circle at 50% 17px,#c8372d 0 20px,#0000 21px),linear-gradient(#0000 40px,#1f5fbf 0 100px,#22262e 0);border-radius:36px 36px 8px 8px}
+.pit .snow{position:absolute;inset:auto -10% 0;height:calc(18px + var(--in)*92px);background:#fff;border-radius:50% 50% 0 0/22px 22px 0 0;box-shadow:0 -3px 0 #c9dce6;transition:height .12s}
+@media(prefers-reduced-motion:reduce){.helpGame :is(.ok,.no){animation:none}}

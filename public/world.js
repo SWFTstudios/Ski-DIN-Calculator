@@ -617,11 +617,20 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   let turnUp=[];
   // The people at the base nearest to you (basefolk.js). They stay whoever you ride with; only Nobody sends them home.
+  // Somebody at the side of the trail who waits for you (favorsui.js). One at a time, in a body of their own.
+  const askers=makeCrowdView({scene,cam,most:1,build:b=>{b.r=addRider({...b,lite:true});b.r.shadow.visible=false;if(mode!=='ride')scene.add(b.r.root);}});let asker=null;
+  function waitFor(o){
+    if(asker){askers.hide([asker]);if(asker.key!==o?.key)undo(asker);if(!o){asker=null;return;}}if(!o)return;
+    let n=0;for(const k of o.key)n=n*31+k.charCodeAt(0)>>>0;const some=bots.filter(b=>!b.guest&&!b.lead&&!b.crew&&!['blackout','night','crew'].includes(b.kit)), like=some[n%(some.length||1)];if(!like)return;
+    if(asker?.key!==o.key)asker={...like,r:null,key:o.key,guest:null,by:null,gap:1e9,bib:null,bibId:null};
+    const p=asker.p=spawn(course,o.s,o.x);p.board=asker.sport==='board';p.goofy=!!asker.goofy;p.yaw=p.heading=-Math.sign(o.x||1)*1.1;p.dig=o.dig?.85:0;p.y=course.height(o.s,o.x)-p.dig;
+  }
+  function drawAsker(){if(!asker||split.on||reel)return;if(!asker.r&&clothed&&asker.gap<140&&P.v<30)askers.ready([asker]);askers.draw([asker],course,1);}
   const NOBODY=[], bodies=()=>makeCloseUp({cam,most:()=>device.phone?step<2?1:2:step<2?2:4,keep:device.phone?5:9,cloth:(r,dt)=>r.cloth(dt,outside),make:o=>{const r=addRider(o);r.shadow.visible=false;if(mode!=='ride')scene.add(r.root);return r;}}), town=makeBaseView({scene,cam,close:bodies()});let townOf=null;
   function atTown(dt,eye){
     const v=nearest(villageOf(course),P.s,P.x)?.base||null, room=device.phone?step<2?32:56:step<2?60:130;
     if(townOf?.v!==v||townOf.c!==course||townOf.crowded!==crowded||townOf.room!==room){townOf={v,c:course,crowded,room};town.fill(course,v,v?atBase(placeOf(where,mountainOf(where)),day,room,crowded,v.big):0,mountain.ground,v&&castOf(v.name));}
-    town.draw(dt,{me:P,hidden:unseen,eye,tall:me?.H,alone:!!den||split.on||!!reel});crowdUp();if(venue.on)venue.draw(dt,{eye:cam.position,riders:match?[P,...match.rivals.map(r=>r.b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)]:[P],room:fans()});atLodge(dt);
+    drawAsker();town.draw(dt,{me:P,hidden:unseen,eye,tall:me?.H,alone:!!den||split.on||!!reel});crowdUp();if(venue.on)venue.draw(dt,{eye:cam.position,riders:match?[P,...match.rivals.map(r=>r.b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)]:[P],room:fans()});atLodge(dt);
     const crowd=(den?indoors:town).folk;P.folk=P.foot&&crowd?crowd.folk.filter(o=>o.doing!=='in'&&!o.up&&Math.abs(o.s-P.s)<3&&Math.abs(o.x-P.x)<3):NOBODY;P.bend=P.foot&&den?den.base.bend:null;P.walls=P.foot?(den?den.base:villageOf(course))?.walls||NOBODY:NOBODY; // handling.js: you turn a shoulder to get by, in the lodges too
   }
   // Hands that meet and eyes that find each other (meet.js): with whoever you talk to at the base, or a friend online who stands in front of you.
@@ -1256,7 +1265,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(course.open){const b=f.p.base||0, c=Math.cos(b), k=Math.sin(b);put({name:'Friend',s:at.s-3*c-2*k,x:at.x-3*k+2*c,base:b},Math.min(12,f.p.v));return true;}
       Object.assign(P,{s,x,v:Math.min(12,f.p.v),going:true});P.y=course.height(s,x);P.grade=course.pitch(s,P.x);P.vy=P.v*P.grade/Math.hypot(1,P.grade);mountain.build(s-60,s+130);snap=true;return true;
     },
-    stats(){return P;},trip(){return catchEdge(P,course);},hunt, // The ride as the small map wants it, and where a spot on the hill is in the picture.
+    wait(o){waitFor(o);}, stats(){return P;},trip(){return catchEdge(P,course);},hunt, // The ride as the small map wants it, and where a spot on the hill is in the picture.
     atlas(){return {course,p:P,run:where,turns:match||solo||split.on||friends.size||P.foot?[]:turns,mates:[...[...friends.values()].filter(f=>f.run===where&&f.r.root.visible),...match?others:[]].map(f=>({s:f.p.s,x:f.p.x}))};},
     spot(s,x,up=0){
       v3.set(course.centre(s)+x,course.height(s,x)+up,s).applyMatrix4(cam.matrixWorldInverse);const front=v3.z<-1, right=v3.x>0;v3.applyMatrix4(cam.projectionMatrix);
@@ -1344,7 +1353,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function openUp(on) { const from = ajarNow, to = +!!on, t0 = performance.now(); ajarTo = to; if (from === to) return; const go = () => { if (ajarTo !== to || mode === 'ride') return; const u = Math.min(1, (performance.now() - t0) / 650); undone(from + (to - from) * u); once(); if (u < 1) requestAnimationFrame(go); }; go(); }
   // Everywhere but the mountain you are shown with your gear on.
   function dressed() { if (me) { me.caked.clear(); me.equip(true); undone(ajarNow); me.bare = undefined; } lens(); if (left) left.visible = false; }
-  function hideBots() { crowd.hide(bots); town.hide(); venue.hide(); indoors.hide(); lodge.drop(); friends.forEach(f => { f.r.root.visible = false; }); }
+  function hideBots() { crowd.hide(bots); town.hide(); venue.hide(); indoors.hide(); lodge.drop(); if(asker)askers.hide([asker]); friends.forEach(f => { f.r.root.visible = false; }); }
   function clearDemo() { const eye=demo?.eye; me?.inside(false);me?.diagram(false); if (demo?.g) { demo.g.traverse(o => o.geometry?.dispose()); demo.g.removeFromParent(); } demo = null; if(eye){cam.up.set(0,1,0);cam.near=.15;cam.fov=cam.aspect<.7?58:48;cam.updateProjectionMatrix();} }
 }
 

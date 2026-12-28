@@ -22,7 +22,7 @@ export const cost=(c,k)=>c.skills[k]>=TOP?0:10*Math.round(10/Math.max(.15,1-part
 export const canBuild=c=>keys.some(k=>cost(c,k)&&cost(c,k)<=c.xp);
 export function build(c,k){const n=keys.includes(k)?cost(c,k):0;if(!n||c.xp<n)return false;c.xp-=n;c.skills[k]=Math.min(TOP,c.skills[k]+1);return true;}
 
-export const blank=()=>({skills:Object.fromEntries(keys.map(k=>[k,LOW])),xp:0,earned:0,done:{},log:{},told:{},over:0,tries:0,past:0,picks:{}});
+export const blank=()=>({skills:Object.fromEntries(keys.map(k=>[k,LOW])),xp:0,earned:0,done:{},log:{},told:{},over:0,tries:0,past:0,picks:{},due:{}});
 // Whatever was saved, made safe to use.
 export function career(o){
   const c=blank(), obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
@@ -31,6 +31,7 @@ export function career(o){
   for(const [id,v] of Object.entries(obj(o?.done)))if(v)c.done[id]=v;
   for(const [id,v] of Object.entries(obj(o?.told)))if(v)c.told[id]=1;
   for(const [n,v] of Object.entries(obj(o?.log)).slice(0,MOST))if(v>0)c.log[n]=v;
+  c.due={};for(const [id,v] of Object.entries(obj(o?.due)))if(Number.isFinite(v))c.due[id]=v;
   c.over=+o?.over||0;c.tries=+o?.tries||0;for(const [id,v] of Object.entries(obj(o?.picks)))if(v===0||v===1)c.picks[id]=v;
   // Somebody who was already on their way when act one was added carries on where they were. They can still play it from the Story page.
   c.past=o?.past===undefined?+(Object.keys(c.done).length>0):+!!o.past;return c;
@@ -135,7 +136,7 @@ export const CHAPTERS=[
       {id:'pipe',title:'Get out of the superpipe',how:'Ride up the wall, pop at the lip, and land back on it.',run:'superpipe',at:f=>f.kind==='pipe',met:x=>!!x.f?.pipe&&x.f.air>.5},
       {id:'eight',title:'Land 8 different tricks',how:'Everything you have landed in the story counts, once each.',run:'laps',at:any,met:x=>known(x.c)>=8,far:x=>`${Math.min(8,known(x.c))} of 8`}
     ]},
-    {id:'film',name:'The film lap',who:'Tuck',say:'Camera’s on. One lap, top to bottom. Make it count.',lines:[['tuck','I’ve got battery for one lap.','camera'],['tuck','Top to bottom, five different tricks. Fall once, that’s fine, it looks real.'],['pip','No pressure! Okay, a little pressure.']],goals:[
+    {id:'film',wait:{days:2,hour:9},name:'The film lap',who:'Tuck',say:'Camera’s on. One lap, top to bottom. Make it count.',lines:[['tuck','I’ve got battery for one lap.','camera'],['tuck','Top to bottom, five different tricks. Fall once, that’s fine, it looks real.'],['pip','No pressure! Okay, a little pressure.']],goals:[
       {id:'film',title:'Film lap',how:`Steez Mountain from the top in one go: ${FILM} different tricks, and no more than one fall.`,run:'laps',met:x=>x.down&&x.run==='laps'&&x.lap.top&&x.lap.falls<2&&x.lap.tricks.size>=FILM,
         far:x=>x.run!=='laps'||!x.lap.top?'Start at the top':x.lap.falls>1?'Two falls. Start again from the top':`${Math.min(FILM,x.lap.tricks.size)} of ${FILM} tricks${x.lap.falls?', 1 fall':''}`}
     ]}
@@ -146,7 +147,7 @@ export const CHAPTERS=[
       {id:'mark',title:'Beat a mark',how:'Every local has one up: longest press, longest slide, biggest air. Pick one and ride.',page:'dares',go:'Pick one',has:o=>o.marks>0},
       {id:'meet',title:'Meet somebody at the base',how:'Ride out at the bottom, press Hang out, walk up to somebody and talk.',has:o=>o.met>0}
     ]},
-    {id:'bib',name:'Bib on',who:'Juno',say:'I put your name down. Don’t make it weird.',lines:[['juno','There’s a contest on our hill.','bib'],['juno','I put your name down. Don’t make it weird.'],['pip','You’re not riding, Juno?'],['juno','No.']],goals:[
+    {id:'bib',wait:{days:1,hour:10},name:'Bib on',who:'Juno',say:'I put your name down. Don’t make it weird.',lines:[['juno','There’s a contest on our hill.','bib'],['juno','I put your name down. Don’t make it weird.'],['pip','You’re not riding, Juno?'],['juno','No.']],goals:[
       {id:'first',title:'Ride your first contest',how:'Two runs on Steez Mountain, and the better one counts. Start on Easy.',event:'steezslope',has:o=>!!o.contests.steezslope},
       {id:'podium',title:'Get on the podium',how:'Finish in the top three of any contest.',event:'steezslope',has:o=>Object.values(o.contests).some(n=>n<=3)},
       {id:'pipebib',title:'Take your bib to the pipe',how:'Ride the superpipe contest. Any place will do.',event:'steezpipe',has:o=>!!o.contests.steezpipe}
@@ -178,7 +179,7 @@ export const CHAPTERS=[
       ['pip','Dude! You’re on a bus! Like, on the side of one!','screen'],['','You look at yourself for a while. It’s a good picture. You’re the only one in it.'],['tuck','We’re filming Thursday. You’re in, right?','camera'],['you',['I’m in.','I’ll try.','What’s Thursday?']]],goals:[
       contest('dream','dreamair','Ride the big air in Breckenridge','One jump, and everybody is watching you. Any place will do.'),
       podium('dreamtop','dreamair','Get on that podium')]},
-    {id:'thursday',name:'Thursday',who:'Juno',say:'We waited till the light went.',lines:[
+    {id:'thursday',wait:{days:2,hour:16},name:'Thursday',who:'Juno',say:'We waited till the light went.',lines:[
       ['','Thursday.','shootA'],['juno','We waited till the light went.'],['moss','It’s fine. We got other stuff.'],['','It isn’t fine. Moss is a bad liar.'],['rook','You said you’d be here.','faceoff'],['you',['I’ll make it up to you.','It was one day.','I know.']]],goals:[
       {id:'makeup',title:'Film with them on the Jib Line',how:'4 different tricks in one go. Tuck has the camera on.',run:'jibline',at:rail,met:x=>x.run==='jibline'&&x.lap.tricks.size>=4,far:x=>x.run==='jibline'?`${Math.min(4,x.lap.tricks.size)} of 4`:''}]}
   ],end:{who:'Hollis',say:'The world final. You’re in.'}},
@@ -220,11 +221,18 @@ export const CHAPTERS=[
 export const goalsOf=ch=>ch.steps.flatMap(s=>s.goals);
 export const goalsIn=(step,c)=>step.goals.filter(g=>!g.if||g.if(c)); // without the ones on the road you didn't take
 /* The one thing to do now: a goal on this hill if there is one, otherwise the first one left. And how far down the chapter you are. */
-export function nextGoal(c,run=''){const at=stepOf(c);if(!at)return null;const all=at.chapter.steps.flatMap(s=>goalsIn(s,c)), goal=at.left.find(g=>g.run===run)||at.left[0];return {...at,goal,n:all.filter(g=>c.done[g.id]).length+1,of:all.length};}
+export function nextGoal(c,run='',now=null){const at=stepOf(c);if(!at)return null;at.wait=waiting(c,at.step,now);const all=at.chapter.steps.flatMap(s=>goalsIn(s,c)), goal=at.left.find(g=>g.run===run)||at.left[0];return {...at,goal,n:all.filter(g=>c.done[g.id]).length+1,of:all.length};}
 // The next jump or rail on the way down that is good for a goal, or null.
 export const aimOf=(g,features,s)=>g?.at?features.filter(f=>!f.gap&&f.s-s>4&&g.at(f)).sort((a,b)=>a.s-b.s)[0]||null:null;
 // Where you are: the first step with something left in it, or null once everything there is so far is done.
 export function stepOf(c){for(const chapter of CHAPTERS)if(!(chapter.opener&&c.past))for(const step of chapter.steps||[]){const left=goalsIn(step,c).filter(g=>!c.done[g.id]);if(left.length)return {chapter,step,left};}return null;}
+
+/* Some things happen on a day of their own: a step with `wait` begins that many days on, at that hour. Until then you ride, help out or rest.
+   Gives the time it begins on the game clock (clock.js), or 0 when it isn't waiting. Without a clock nothing ever waits. */
+export function waiting(c,step,now=null){
+  if(!step?.wait||now===null||c.told[step.id]||step.goals.some(g=>c.done[g.id]))return 0;
+  const due=c.due[step.id]??=(Math.floor(now/1440)+step.wait.days)*1440+step.wait.hour*60;return now<due?due:0;
+}
 
 export const OPENER=CHAPTERS.find(x=>x.opener), opening=c=>!c.past&&!c.told.fall; // act one is still going on, up to its last scene
 export const fallen=c=>!c.past&&!!c.done.throw&&!c.told.fall; // the trick is landed, and what comes after it isn't told yet
@@ -235,20 +243,21 @@ export function replay(c){for(const s of OPENER.steps){delete c.told[s.id];for(c
 
 /* Watches one rider. `tick(p,run)` looks at the ride once a picture and says what happened: [{xp}, {goal}, {step}, {over}, {again: step}]. */
 export function makeStory(c){
-  let out={contests:{},lands:0,marks:0,met:0}, stats=null, feat=null, was=false, lap={top:false,falls:0,tricks:new Set()}, x={f:null,c,run:'',lap,down:false};
+  let hour=null, out={contests:{},lands:0,marks:0,met:0}, stats=null, feat=null, was=false, lap={top:false,falls:0,tricks:new Set()}, x={f:null,c,run:'',lap,down:false};
   const met=(g,x)=>g.has?g.has(out):g.met(x);
-  function tick(p,run){
+  function tick(p,run,now=null){
+    hour=now;
     // A new set of numbers means a new lap: from the top, or dropped in somewhere below it.
     if(p.stats!==stats||run!==x.run){stats=p.stats;feat=p.feat;was=p.done;lap={top:p.s<40&&!p.done,falls:0,tricks:new Set()};}
     const f=p.feat&&p.feat!==feat?p.feat:null, down=p.done&&!was;feat=p.feat;was=p.done;lap.falls=stats.falls;
-    const at=stepOf(c);x={f,c,run,lap,down,s:run==='laps'?p.s:0,v:p.v||0,air:p.surface==='air',done:!!p.done};if(!f&&!down&&!at?.left.some(g=>g.live&&g.met(x)))return [];
+    const at=stepOf(c);if(waiting(c,at?.step,now))at.left=[];x={f,c,run,lap,down,s:run==='laps'?p.s:0,v:p.v||0,air:p.surface==='air',done:!!p.done};if(!f&&!down&&!at?.left.some(g=>g.live&&g.met(x)))return [];
     const news=[];
     if(f){if(f.name)lap.tricks.add(nameOf(f));news.push({xp:earn(c,f)});}
     settle(news);if(down&&at?.step.again&&stepOf(c)?.step===at.step){c.tries++;news.push({again:at.step});}return news;
   }
   // Finishing a step can finish something in the next one too, such as tricks you already have. What you just landed counts only once.
   function settle(news){
-    for(let at=stepOf(c),same=x;at;){
+    for(let at=stepOf(c),same=x;at&&!waiting(c,at.step,hour);){
       const now=at.left.filter(g=>met(g,same));if(!now.length)break;
       for(const g of now){c.done[g.id]=Date.now();news.push({goal:g});}
       const next=stepOf(c);if(next?.step===at.step)break;
@@ -258,6 +267,6 @@ export function makeStory(c){
     return news;
   }
   // What happened off the snow, looked at now and then: a sponsor, a contest, somebody you met.
-  function look(o){out=o;x={...x,f:null,down:false};return stepOf(c)?.left.some(g=>g.has?.(out))?settle([]):[];}
+  function look(o,now=null){hour=now;out=o;x={...x,f:null,down:false};return stepOf(c)?.left.some(g=>g.has?.(out))?settle([]):[];}
   return {tick,look,get x(){return x;},far:g=>g.far?.(g.has?out:x)||''};
 }
