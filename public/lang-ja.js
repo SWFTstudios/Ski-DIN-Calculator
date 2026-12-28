@@ -148,7 +148,7 @@ const JA = {
   'In the game': 'ゲームでは', 'Left #%': '左 #%', 'Right #%': '右 #%', 'Inside': '内側', 'Toe edge': 'つま先側エッジ', 'Heel edge': 'かかと側エッジ',
   'Pink shows where to press and which edge works. It is worked out from the ride, not measured in a boot.': 'ピンクは力をかける場所と効いているエッジを示します。滑りから計算したもので、ブーツの中で測ったものではありません。',
   /* trick tips: in real life, in the game, and the lab */
-  'In real life': '実際の雪で', 'What to learn': '何を学ぶか', 'Pop': 'ポップ', 'Crouch': 'しゃがむ', 'Flip': 'フリップ',
+  'In real life': '実際の雪で', 'Tail': 'テール', 'Nose': 'ノーズ', 'Flat': 'フラット', 'What to learn': '何を学ぶか', 'Pop': 'ポップ', 'Crouch': 'しゃがむ', 'Flip': 'フリップ',
   'Flip and spin': 'フリップとスピン', 'Land': '着地', 'Do it': 'やってみる', 'Swap': 'スワップ', 'Press': 'プレス',
   'Finish': '仕上げ', 'Previous control': '前の操作', 'Next control': '次の操作', 'Want to try it?': 'やってみる？', 'Into the lab': 'ラボへ',
   'Landed in the lab: #': 'ラボでの成功：#回', 'The lab': 'ラボ', 'Tap twice': '2回タップ', 'Show me': '見せて', 'In words': '文章で',

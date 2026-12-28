@@ -149,7 +149,7 @@ const ES = {
   'In the game': 'En el juego', 'Left #%': 'Izquierda # %', 'Right #%': 'Derecha # %', 'Inside': 'Interior', 'Toe edge': 'Canto de puntas', 'Heel edge': 'Canto de talones',
   'Pink shows where to press and which edge works. It is worked out from the ride, not measured in a boot.': 'El rosa muestra dónde presionar y qué canto trabaja. Está calculado a partir de la bajada, no medido en una bota.',
   /* trick tips: in real life, in the game, and the lab */
-  'In real life': 'En la vida real', 'What to learn': 'Qué aprender', 'Pop': 'Pop', 'Crouch': 'Agáchate', 'Flip': 'Flip',
+  'In real life': 'En la vida real', 'Tail': 'Cola', 'Nose': 'Nariz', 'Flat': 'Plano', 'What to learn': 'Qué aprender', 'Pop': 'Pop', 'Crouch': 'Agáchate', 'Flip': 'Flip',
   'Flip and spin': 'Flip y giro', 'Land': 'Aterriza', 'Do it': 'Hazlo', 'Swap': 'Swap', 'Press': 'Press',
   'Finish': 'Final', 'Previous control': 'Control anterior', 'Next control': 'Control siguiente', 'Want to try it?': '¿Quieres probarlo?', 'Into the lab': 'Al laboratorio',
   'Landed in the lab: #': 'Aterrizado en el laboratorio: #', 'The lab': 'El laboratorio', 'Tap twice': 'Toca dos veces', 'Show me': 'Enséñame', 'In words': 'Con palabras',

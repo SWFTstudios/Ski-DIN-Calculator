@@ -12,7 +12,7 @@ function makeTrickRuns(app,o){
   function start(id,now){
     set=setOf(id);calls={};const W=app.world(), s=app.state();s.runs||={};
     ride=make({set,board:board(),features:W.features(),trick:app.trick,call,seen:s.runs});last=null;
-    app.clear();W.slowAir(slow());W.dropAt({s:20,x:0,v:8});
+    app.clear();W.slowAir(slow());W.dropAt({s:20,x:0,v:8,lab:true});
     if(now)return drop();
     phase='ready';app.hold(true);drawReady();
   }
@@ -56,7 +56,7 @@ function makeTrickRuns(app,o){
     if(e){last=e;wait=e.why==='fell'?2.4:1.2;if(ride.index===ride.list.length-1)wait=2.2;app.save();draw();return;}
     if(ride.judged){
       wait-=dt;if(wait>0)return;
-      const fell=last?.why==='fell', to=ride.index+1;if(fell&&to<ride.list.length){app.clear();app.world().dropAt(ride.spot(to));}
+      const fell=last?.why==='fell', to=ride.index+1;if(fell&&to<ride.list.length){app.clear();app.world().dropAt({...ride.spot(to),lab:true});}
       if(ride.next(p).what==='end')end();else goal();
     }else if(p.done)end();
   }

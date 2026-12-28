@@ -54,9 +54,9 @@ const TRICKRUN=(()=>{
     rows.splice(at+1,0,{...next,name:'Then',text:'let go for a moment, then the next one: '+next.text});return rows;
   }
   // Did it count? `call` gives the game's own name for a trick. Riding in backwards and extra grabs are fine.
-  function counted(goal,call,feat){
+  function counted(goal,call,feat,goofy){
     if(!feat?.name)return false;if(goal.any)return true;
-    return goal.parts.every(t=>{const c=call(t);return c!==null&&(HOW.landed(t,c,feat)||HOW.landed(t,c,{...feat,name:bare(feat.name)}));});
+    return goal.parts.every(t=>{const c=call(t);return c!==null&&(HOW.landed(t,c,feat,goofy)||HOW.landed(t,c,{...feat,name:bare(feat.name)},goofy));});
   }
 
   /* A ride. `o`: {set, board, features, trick(id), call(trick), seen} where `seen` remembers how often each trick was landed, {id: times}, so a run asks
@@ -92,7 +92,7 @@ const TRICKRUN=(()=>{
         if(p.stats.falls>falls)return close(false,p,'fell');falls=p.stats.falls;
         if(p.s<f.s){feat=p.feat;return null;} // a hop on the way in is not the trick
         if(p.surface!=='snow'||p.rail){clear=0;return null;}
-        if(p.feat&&p.feat!==feat&&(!rail||p.s>f.s+(f.on||0)+1)){const ok=counted(goal,o.call,p.feat);feat=p.feat;return close(ok,p,ok?'':p.feat.name?'other':'nothing');}
+        if(p.feat&&p.feat!==feat&&(!rail||p.s>f.s+(f.on||0)+1)){const ok=counted(goal,o.call,p.feat,p.goofy);feat=p.feat;return close(ok,p,ok?'':p.feat.name?'other':'nothing');}
         if(p.s>f.s+(rail?f.off:f.knuckle)+6&&++clear>12)return close(false,p,'nothing');
         return null;
       }
