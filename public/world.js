@@ -71,7 +71,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const ACTIONCAM=globalThis.ACTIONCAM, actionLens=makeActionLens(gl), actionMem=memory(), selfMem={}, cellMem={};
   let action=ACTIONCAM.clean(), rate=1;
   const renderLens=makeLens(gl), reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let solo=false;
+  let solo=false, airSlow=1; // airSlow: how much slower time runs in the air and on a rail, for the trick runs (trickrun.js). Only ever when you ride alone
   let calm, shaking, handT=0, roll=0, cut=false, wear=true, watery=true, selfWipe=true; const wet=makeWet(); let lensWet=null; const offHead=()=>softHat(me.o)?P.lost:P.lost&~128; // a helmet stays on in a crash
   // Who moves with you in the picture: you, then the nearest riders.
   const lean=(p,up=new THREE.Vector3())=>up.set(0,1,p.surface==='air'?0:-p.grade).normalize();
@@ -808,7 +808,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if (f) { rerun(f); friends.forEach(g => { g.r.root.visible = false; }); }
       else {
         // Slow motion, if you ask for it: time eases down once you are in the air and back up for the landing. Replays have their own speed.
-        const own=me.o.slow>1&&!match&&!solo&&!friends.size?me.o.slow:1, slow=Math.max(own,view==='action'?action.slow:1), to=slow>1&&P.surface==='air'&&!P.float&&!P.slip&&P.airTime>.12&&P.left>.12?1/slow:1;rate=running?rate+(to-rate)*(1-Math.exp(-real*(to<1?9:16))):1;if(rate>.98)rate=1;dt*=rate;
+        const own=solo?airSlow:me.o.slow>1&&!match&&!friends.size?me.o.slow:1, slow=Math.max(own,view==='action'?action.slow:1), to=slow>1&&P.surface==='air'&&!P.float&&!P.slip&&P.airTime>.12&&P.left>.12||solo&&airSlow>1&&P.rail&&!P.slip?1/slow:1;rate=running?rate+(to-rate)*(1-Math.exp(-real*(to<1?9:16))):1;if(rate>.98)rate=1;dt*=rate;
         const go=still||!running||gate?0:dt;
         const film=still||!running?0:dt;if(arrivals.step(film)){fit(P,me);kit();arrivals.aboard(film);me.shadow.visible=false;}
         else{player(go);if(running&&!still){atTurn(dt);nightfall(dt);}}
@@ -1148,7 +1148,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // On a mountain with no edges: drop in at any spot, rolling the way you like. {s,x,base,v,name}
     dropNear(o){if(!course.open)return;gate=false;endTape();turn=null;put(o,o.v||0);split.line();this.ride();},
     hall:()=>!!mountain.hall,
-    alone(on){if(!on)P.taught=undefined;if(solo!==!!on){solo=!!on;settle();}},
+    slowAir(n){airSlow=Math.max(1,n||1);},
+    alone(on){if(!on){P.taught=undefined;airSlow=1;}if(solo!==!!on){solo=!!on;settle();}},
     // {time, sky} from weather.js. Gives back what is picked and what it is like right now.
     // The lamp on your helmet, which comes on at night.
     lamp(on){lampOn=!!on;if(!running&&me)once();},

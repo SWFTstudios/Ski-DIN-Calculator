@@ -563,6 +563,42 @@ export const ACADEMY={
     guns:[80,300,520],nets:[]}
 };
 
+/* ---------- the trick runs: one jump after another, and one rail after another ----------
+   Ridden from trickrun.js, which asks for a trick at each `name`. The hill gets a little steeper on the way down, so every jump is bigger than the last at the
+   speed you already have, with room in between to breathe and set up. */
+const hitAt=(name,size,s,[h,angle,table,land,width],step)=>({kind:'jump',name,size,s,x:0,h,angle,table,land,width,step});
+const HIT={S:[1.3,19,7,28,9],M:[2,21,13,36,9],L:[2.8,24,19,42,10],XL:[3.5,26,26,52,11]};
+export const JUMPRUN={school:true, // no card among the places to ride: the trick runs open it
+  name:'The Jump Line',
+  credit:'A made-up jump line for the trick runs.',
+  length:1330,finish:1240,roughness:.2,ramp:8,
+  grade:[[-60,6],[4,8],[120,8],[330,8.8],[600,10],[1100,11],[1190,6],[1230,2],[1330,0]],
+  width:[[0,30],[60,34],[1180,36],[1240,52],[1330,60]],
+  features:[
+    hitAt('Jump 1','S',95,HIT.S,7),hitAt('Jump 2','S',200,HIT.S,7),hitAt('Jump 3','M',310,HIT.M,10),hitAt('Jump 4','M',435,HIT.M,10),
+    hitAt('Jump 5','L',570,HIT.L,14),hitAt('Jump 6','L',720,HIT.L,14),hitAt('Jump 7','XL',875,HIT.XL,18),hitAt('Jump 8','XL',1040,HIT.XL,18)
+  ],
+  decor:{title:'THE JUMP LINE',lodge:'BASE LODGE',
+    signs:[[24,15,'THE JUMP LINE','8 jumps, small to XL','#1c2433'],[76,14,'SMALL','Easy air','#1f7a43'],[290,14,'MEDIUM','More time','#1b46d1'],[545,15,'LARGE','Go big','#e07a12'],[850,15,'XL','All the time in the world','#1c2433'],[1180,16,'SLOW DOWN','The end is just below','#1f7a43']],
+    guns:[150,480,820],nets:[]}
+};
+export const JIBRUN={school:true,
+  name:'The Rail Line',
+  credit:'A made-up rail line for the trick runs.',
+  length:800,finish:715,roughness:.2,ramp:8,
+  grade:[[-60,4],[4,6],[60,6.5],[640,6.5],[690,3],[715,1],[800,0]],
+  width:[[0,30],[60,34],[680,36],[720,52],[800,60]],
+  features:[
+    bar('Jib 1',70,0,'#1b7fd1',[['down',10]],{w:1.4,box:true,h:.32}),bar('Jib 2',145,0,'#f2b21d',[['down',10]],{w:.6,box:true,h:.38}),
+    bar('Jib 3',220,0,'#e8452b',[['down',11]],{h:.42}),barrel('Jib 4',297,0,11,.55),
+    bar('Jib 5',375,0,'#1b7fd1',[['down',14]],{h:.45}),bar('Jib 6',457,0,'#e8452b',kinks(6,5),{h:.45}),
+    bar('Jib 7',545,0,'#f2b21d',bow(13,.7),{w:.3,box:true})
+  ],
+  decor:{title:'THE RAIL LINE',lodge:'BASE LODGE',
+    signs:[[24,15,'THE RAIL LINE','Boxes, rails and a tube','#1c2433'],[52,14,'BOXES','Wide and easy','#1f7a43'],[202,14,'STEEL','Stay centered','#1b46d1'],[436,14,'KINKS AND BOWS','Knees soft','#e07a12'],[668,16,'SLOW DOWN','The end is just below','#1f7a43']],
+    guns:[180,420],nets:[]}
+};
+
 /* ---------- Freeway, Peak 8, Breckenridge: real ground, real metres ----------
    The hill, its bends and the halfpipe are measured (see tools/terrain.py). The jumps and rails are ours: nobody publishes the
    park crew's plans, so each one is sized for the speed this hill gives a rider who stands up and lets it run. */
@@ -854,7 +890,7 @@ const ROAM={copper:'coppandysencore',buttermilk:'bttrridgetrail',bigbear:'bigbsu
 const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);return [r.prefix+'roam',{name:r.name+' · Free roam',land:r.prefix+'roam',open:true,start,length:r.size[1],finish:r.size[1]+1e3,
   credit:`Real ground at true height, distance and steepness: ${GROUND[r.ground]} Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own. Not made by or with the resort.`,
   decor:{see:950,title:r.name.toUpperCase(),lodge:r.name.toUpperCase(),signs:[],guns:[],nets:[]}}];};
-export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,steelyard:STEELYARD,foundry:CITY,needle:NEEDLE,academy:ACADEMY,superpipe:SUPERPIPE,knuckle:KNUCKLE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
+export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,steelyard:STEELYARD,foundry:CITY,needle:NEEDLE,academy:ACADEMY,jumprun:JUMPRUN,jibrun:JIBRUN,superpipe:SUPERPIPE,knuckle:KNUCKLE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
 
 /* Made-up mountains, worked out in peaks.js. You ride them anywhere, like free roam. Being made up, they can be kinder than real snow: `float` is
    how much of the real pull of gravity there is in the air, and `cushion` how many times harder you can come down. */

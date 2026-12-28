@@ -1277,7 +1277,7 @@ const draw = { start: () => SCHOOL.drawStart(), learn: () => SCHOOL.drawLearn(),
 function route() { if(location.hash!=='#ride'){if(BUILD?.on)BUILD.stop();if(REALM?.on)REALM.stop();}if(view==='ride')clearPads(); if(PARTY.on&&location.hash!=='#ride')PARTY.leave();if(camPanel.open){camResume=false;camPanel.hide();} if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
   // Someone new sees the welcome first, unless they followed a link to one trick, a profile or a friend.
   if (!S.intro && /^(#ride|#tricks|#start|)$/.test(location.hash) && !/^#(join|ghost|rider|park|world)-/.test(came)) { if (location.hash !== '#start') { history.replaceState(null, '', '#start'); } }
-  const lesson = location.hash.match(/^#(?:lesson-(\w+)|(practice-[\w-]+))$/)?.slice(1).find(Boolean);if (!lesson) SCHOOL.leave();
+  const lesson = location.hash.match(/^#(?:lesson-(\w+)|(practice-[\w-]+|run-\w+))$/)?.slice(1).find(Boolean);if (!lesson) SCHOOL.leave();
   $('timeline').value=0;
   document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed','false'));
   $('legend').hidden=true;document.body.classList.remove('tallStudy');document.querySelector('[data-cam=tall]').textContent='Tall';

@@ -92,3 +92,22 @@ body.simple #v-ride #hop>b,body.simple #v-ride:not(.air) #dial::before,body.simp
 #school[data-phase=drill] .labKeys .thumb small{color:var(--soft)}#labTally{display:flex;gap:5px;margin-left:auto}#labTally i{width:15px;height:15px;border-radius:50%;border:2px solid #dbff71;box-sizing:border-box}#labTally .on{background:#dbff71}
 #school[data-phase=drill] #labSay{margin-top:7px;font-weight:650;text-align:center}#school[data-went=miss] #labSay{color:#f2b84b}#school[data-went=good] #labSay{color:#dbff71}
 @media(orientation:landscape) and (max-height:560px){#school[data-phase=drill] .labKeys small{display:none}.labKeys .thumb i{width:32px;height:32px}.labKeys span{min-height:32px}}
+/* the trick runs: the next trick up here, both thumbs down there */
+#school[data-phase=run]{padding:9px 14px 11px}#school[data-phase=run] h2{margin:6px 0 2px;font-size:25px}#school[data-phase=run] .top small{color:#fff;font-weight:650}
+.pips{display:flex;gap:5px;margin-left:auto}.pips i{width:13px;height:13px;border-radius:50%;border:2px solid #7c8a91;box-sizing:border-box}.pips .on{background:#dbff71;border-color:#dbff71}.pips .off{background:#f2b84b;border-color:#f2b84b}.pips .at{border-color:#fff}
+#school[data-phase=run] #labSay{margin-top:6px;font-weight:650;font-size:17px}#school[data-phase=run] #labSay:empty{display:none}#school[data-phase=run][data-went=good] .tag{background:#dbff71}#school[data-phase=run][data-went=miss] .tag{background:#f2b84b}
+#school[data-phase=run] .labKeys small{color:var(--soft)}#school[data-phase=run] .acts{flex-wrap:nowrap;margin-top:8px}#school[data-phase=run] .acts button{min-height:44px;font-size:14.5px;padding:4px 8px;line-height:1.15}
+.runSet{display:grid;gap:6px;margin-top:14px}.runSet span,.runPick{display:flex;flex-wrap:wrap;gap:6px}.runSet button,.runPick button{flex:1 1 auto;min-height:44px;padding:6px 11px;font-size:15.5px;color:#fff;background:#2c3439;border-color:#5a666d}.runSet [aria-pressed=true]{background:#dbff71;border-color:#dbff71;color:#14181b}.runPick{margin-top:10px}
+.runList{list-style:none;margin:12px 0 0;padding:0;max-height:32dvh;overflow:auto}.runList li{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;min-height:34px;border-top:1px solid var(--line)}.runList i{font-style:normal;font-weight:800;color:#f2b84b}.runList .got i{color:#dbff71}.runList a{color:#fff;min-height:34px;display:inline-grid;align-items:center;padding:0 6px}
+#school[data-phase=end]:has(.runSet){max-height:92dvh;overflow:auto}
+#school[data-phase=end]:has(.runList) .acts{position:sticky;bottom:-14px;margin:14px -4px -14px;padding:8px 4px 14px;background:#14181b}
+@media (orientation:landscape) and (max-height:480px){#school[data-phase=end]:has(.runList) .acts{display:flex}#school[data-phase=end]:has(.runList) .acts>*{flex:1;min-height:44px}}
+body[data-lesson=run] #v-ride .game>div{display:grid!important;opacity:1!important}body[data-lesson=run].keys #v-ride .telemetry{display:none}body[data-lesson=run][data-rails='0'] #v-ride #hop>b{display:none}
+body[data-lesson=run][data-rails='0'] #v-ride #dial{display:block;opacity:1;z-index:4}body[data-lesson=run][data-rails='0'] #v-ride #dial b{display:block}body[data-lesson=run] #v-ride #dial::before,body[data-lesson=run] #v-ride #dial::after{display:none!important}
+body[data-lesson=run].keys #v-ride .game{justify-content:flex-start;gap:26px;inset-inline:26px auto;bottom:26px;align-items:center}
+.aimAt{position:absolute;left:50%;top:50%;z-index:4;width:22px;height:15px;margin:-7.5px -11px;background:#dbff71;clip-path:polygon(50% 0,100% 100%,0 100%);transform:rotate(var(--a)) translateY(calc(var(--diam)*-.305));animation:aimAt .7s ease-in-out infinite alternate}.aimAt[hidden]{display:none}
+@keyframes aimAt{to{opacity:.45}}#dial b.aim{color:#14181b;background:#dbff71;border-radius:9px;padding:4px 6px}#dial b.aim.on{background:#f2b84b}.aimHold{border-color:#dbff71!important}
+@media(prefers-reduced-motion:reduce){.aimAt{animation:none}}
+@media(orientation:landscape) and (max-height:560px){#school[data-phase=run] h2{font-size:19px;margin:3px 0 0}#school[data-phase=run] .labKeys small{display:none}#school[data-phase=run] .acts button{font-size:14px}}
+/* Off to the side on a big screen, so the rider is never behind it. */
+@media(min-width:900px){#school[data-phase=run]{left:20px;translate:none;width:400px}}
