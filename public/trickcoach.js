@@ -43,12 +43,25 @@ const OWN={
 };
 const PARTS=['eyes','shoulders','legs','feet'];
 // Which list of joint cues (coach.js) goes with a moment.
-const JOINTS={line:'stand',load:'load',pop:'pop',spin:'spin',flip:'flip',air:'air',grab:'grab',spot:'air',land:'land',rline:'stand',on:'air',slide:'slide',swap:'slide',off:'air',change:'change',start:'arc',middle:'arc',finish:'arc'};
-const TARGET={line:'The lip',load:'The lip',pop:'Your landing',flip:'Your landing',air:'Your landing',grab:'Your landing',spot:'Your landing',land:'Down the run',rline:'End of the rail',on:'End of the rail',slide:'End of the rail',swap:'End of the rail',off:'Your landing',change:'Next turn',start:'Through the turn',middle:'Through the turn',finish:'Next turn'};
+const JOINTS={line:'stand',load:'load',pop:'pop',spin:'spin',flip:'flip',air:'air',grab:'grab',spot:'air',land:'land',rline:'stand',on:'air',slide:'slide',swap:'slide',weight0:'slide',weight1:'slide',off:'air',change:'change',start:'arc',middle:'arc',finish:'arc'};
+const TARGET={line:'The lip',load:'The lip',pop:'Your landing',flip:'Your landing',air:'Your landing',grab:'Your landing',spot:'Your landing',land:'Down the run',rline:'End of the rail',on:'End of the rail',slide:'End of the rail',swap:'End of the rail',weight0:'End of the rail',weight1:'End of the rail',off:'Your landing',change:'Next turn',start:'Through the turn',middle:'Through the turn',finish:'Next turn'};
 // Which line of "In the game" (howto.js) belongs to a moment, best first.
 const CONTROL={line:['Approach'],rline:['Approach'],load:['Takeoff','Load up'],pop:['Takeoff'],on:['Rotation','Takeoff'],spin:['Rotation'],flip:['Rotation'],air:['Landing'],grab:['Grab'],spot:['Landing'],land:['Landing'],slide:['Slide'],swap:['Swap'],off:['Landing']};
 
 const ownOf=(kind,m,board)=>kind==='wedge'?'wedge':kind==='stop'?board?'boardstop':'stop':kind==='slip'?'slip':kind==='leaf'?'leaf':kind==='switch'&&m.still?'skate':kind==='bumps'&&m.freq!==2?'absorb':kind==='butter'?m.spin?'butter':'press':kind==='short'?m.hop?'chop':'short':'';
+/* Weight on one end of a snowboard while it slides: -1 the tail, 1 the nose, 0 back to the middle. Our own advice. */
+const WEIGHT={'-1':['On the tail','End of the rail, never down at the tail.','Slide your hips back over the back boot. Shoulders stay level with the board.','Back knee bent under you, front leg long, so the nose comes up.','Nearly all your weight on the back foot. Keep the board flat, not on an edge.'],
+  0:['Back to the middle','End of the rail.','Hips back between your feet, slowly.','Both knees bend the same.','The same weight on both feet, board flat.'],
+  1:['On the nose','End of the rail, over your front hand.','Slide your hips forward over the front boot. Shoulders stay level with the board.','Front knee bent under you, back leg long, so the tail comes up.','Nearly all your weight on the front foot. Keep the board flat, not on an edge.']};
+function pressed(steps,r,m){
+  const old=steps.find(s=>s.id==='slide')||steps.find(s=>s.id==='swap'), steel=[];if(!old)return steps;
+  for(let i=0;i<r.n;i++)if(['rail','box'].includes(r.surface(i)))steel.push(i);
+  // Each one runs for as long as the thumb asks for it, and is shown at its strongest.
+  const runs=[];for(const i of steel){const g=r.num(i,'gas'), w=g<-.25?-1:g>.25?1:0, l=runs.at(-1);if(l&&l.w===w&&i-l.b<3)l.b=i;else runs.push({w,a:i,b:i});}
+  let k=0;const out=m.stand.map((w,n)=>{while(k<runs.length&&(runs[k].w!==w||r.time[runs[k].b]-r.time[runs[k].a]<.12))k++;const u=runs[k++];if(!u)return null;
+    const [title,...t]=WEIGHT[w];return {id:'weight'+n,name:title,t:r.time[u.a]+(r.time[u.b]-r.time[u.a])*.7,first:'feet',tips:Object.fromEntries(PARTS.map((p,i)=>[p,[t[i]]])),look:old.look};}).filter(Boolean);
+  return [...steps.filter(s=>s.id!=='slide'),...out];
+}
 /* The moments of one ride. `m` is the trick's own motion (tricks.js); without it, as for a clip in the motion library, the ride itself decides. */
 export function lessonOf(ride,m=null,name=''){
   const r=reader(ride.tape), board=!!r.word(0).board, end=ride.length, own=m?ownOf(m.kind,m,board):'', off=i=>r.surface(i)!=='snow';
@@ -62,6 +75,7 @@ export function lessonOf(ride,m=null,name=''){
     kind='trick';let hold=[1e9,0];for(let i=0;i<r.n;i++)if(r.holds.some(h=>r.num(i,h)>.5))hold=[min(hold[0],r.time[i]),r.time[i]];
     let turn=0;for(let i=max(1,r.at(best.a));i<=r.at(best.z);i++)turn+=wrap(r.num(i,'yaw')-r.num(i-1,'yaw'));dir=turn<0?-1:1;
     steps=trick(r,{name,off:best.a,land:best.z,best:(hold[0]+hold[1])/2||0}).steps;
+    if(m?.stand)steps=pressed(steps,r,m);
   }else{
     kind='turns';const list=turns(r,0,9), pick=list.length>1?list.slice(1,3):list; // one to each side, once the ride is under way
     // The body rolls over a moment after the edge is asked for, so the change and the start are read off the rider and not off the stick.
@@ -100,6 +114,7 @@ export function playRows(l,rows,pressed){
 /* The line of "In the game" that goes with a moment. `rows` come from howto.js. */
 export function controlOf(s,rows){
   for(const part of CONTROL[s.id]||[]){const row=rows.find(r=>r.part===part);if(row)return row;}
+  const nth=/^weight(\d)$/.exec(s.id);if(nth)return rows.filter(r=>/^(Tail|Nose|Flat)$/.test(r.part))[+nth[1]]||null;
   const own=/^(press|butter)(\d)$/.exec(s.id);return own?rows[min(+own[2],rows.length-1)]:rows.length===1?rows[0]:null;
 }
 
@@ -133,5 +148,7 @@ export function weightAt(l,t){
 const SAME={pizza:'wedge','hockey-stop':'stop',cruise:'parallel',switch:'switch',carves:'carve','hard-carves':'highcarve',powder:'powturn',chop:'steep','spin-180':'180','spin-360':'360','spin-540':'540','spin-720':'720','spin-900':'900','spin-1080':'1080',backflip:'backflip',cork:'cork7',misty:'misty5',flatspin:'flat5',pop:'pop',
   'box-straight':'box','rail-straight':'rail',railslide:'slide','front-swap':'swap','blind-swap':'blind-swap','double-swap':'double-swap','k-fed':'kfed','270-out':'270out','grab-nose':'nosegrab','grab-tail':'tailgrab',
   'b-heel-stop':'b-stop','b-cruise':'b-turn','b-switch':'b-switch','b-carves':'b-carve','b-powder':'b-pow','b-skating':'b-skate','b-nose-butter':'b-butter','b-ollie':'b-ollie','b-pop':'b-air','b-fifty':'b-5050','b-boardslide':'b-board','b-270-out':'b-270out',
-  'b-spin-180':'b-fs180','b-spin-360':'b-fs360','b-spin-720':'b-fs720','b-spin-900':'b-fs900','b-spin-1080':'b-fs1080','b-backflip':'b-backflip','b-front-flip':'b-frontflip','b-air-wildcat':'b-wildcat','b-air-tamedog':'b-tamedog','b-cork':'b-fs-cork7','b-misty':'b-fs-misty5','b-flatspin':'b-fs-flat5','b-grab-nose':'b-nose','b-grab-tail':'b-tailgrab'};
+  'b-spin-180':'b-fs180','b-spin-360':'b-fs360','b-spin-720':'b-fs720','b-spin-900':'b-fs900','b-spin-1080':'b-fs1080','b-backflip':'b-backflip','b-front-flip':'b-frontflip','b-air-wildcat':'b-wildcat','b-air-tamedog':'b-tamedog','b-cork':'b-fs-cork7','b-misty':'b-fs-misty5','b-flatspin':'b-fs-flat5',
+  'spin-360-safety':'360safety','spin-back-360-mute':'360mute-right','spin-540-mute':'540mute','spin-720-japan':'720japan','spin-back-720-tail':'720tail-right','spin-900-safety':'900','spin-1080-mute':'1080mute',
+  'b-spin-180-indy':'b-fs180-indy','b-spin-back-180-method':'b-bs180-method','b-spin-360-indy':'b-fs360-indy','b-spin-back-360-mute':'b-bs360-mute','b-spin-540-melon':'b-540-melon','b-spin-back-540-mute':'b-bs540','b-spin-720-indy':'b-fs720','b-spin-back-720-melon':'b-bs720-melon','b-spin-900-tail':'b-fs900-tail','b-spin-back-1080-mute':'b-bs1080','b-grab-nose':'b-nose','b-grab-tail':'b-tailgrab'};
 export const LEARN=id=>{const k=id.replace(/-tweaked$/,'');return SAME[k]||k.replace('grab-','');};
