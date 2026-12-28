@@ -16,6 +16,7 @@ test('every camber on every shape builds a solid whose numbers make sense', () =
     for (const [q, v] of Object.entries(feel(b, 1.78))) assert.ok(v >= .6 && v <= 1.7, name + q); for (const q in BARS) { const v = bar(q, feel(b, 1.78)); assert.ok(v >= 0 && v <= 100, name + q); }
   }
 });
+test('an emptied number is worked out again', () => { for (const k of kinds) for (const shape of Object.keys(SHAPES[k])) { const b = build({ ...DEFAULT[k], shape, tail: undefined, radius: undefined, setback: undefined }, k === 'board', 1.6); assert.ok(b.tail > .05 && b.radius > 3 && Number.isFinite(b.ahead)); } });
 test('the makers’ guides hold: camber grips and pops most, rocker floats and butters most, long is steady, soft butters', () => {
   for (const k of kinds) { const f = (profile, o) => feel(build({ ...DEFAULT[k], shape: 'twin', profile, ...o }, k === 'board', 1.6), 1.75), c = f('camber'), r = f('rocker');
     assert.ok(c.hold > r.hold && c.pop > r.pop && r.float > c.float && r.butters > c.butters && r.quick > c.quick); assert.ok(f('camber', { len: 170 }).hold > f('camber', { len: 145 }).hold); assert.ok(f('camber', { stiff: 2 }).butters > f('camber', { stiff: 9 }).butters); }

@@ -61,6 +61,7 @@ export function fromTag(tag, board) { const [shape, profile] = String(tag || '')
 /* Everything the picture and the ride need. `o` is what someone entered and may be missing any of it, `len` the length to use when it is, in metres.
    `plain` is true when there is no setup, and then the numbers are exactly the ones the game had before setups. */
 export function build(o, board, len) {
+  if (o) o = Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)); // emptied on the page is the same as never typed
   const kind = board ? 'board' : 'ski', d = DEFAULT[kind], plain = !o?.profile, s = { ...d, ...o };
   const p = PROFILES[kind][s.profile], shape = SHAPES[kind][s.shape]; if (!num(o?.tail) && shape.taper) s.tail = s.nose - shape.taper;
   const mm = v => v / 1000, L = num(o?.len) ? o.len / 100 : len, half = L / 2, scale = Math.min(1, L / 1.5);

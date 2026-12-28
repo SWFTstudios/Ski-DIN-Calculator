@@ -32,10 +32,9 @@ export function above(b, w, boots) {
   const feet = !boots ? '' : b.board ? [1, -1].map((s, i) => { const at = X(-b.ahead / b.half + s * (b.stance || .26) / b.half); return `<g transform="translate(${at.toFixed(1)} ${y}) rotate(${(b.turned[i] * 180 / Math.PI).toFixed(0)})"><rect x="${(-.055 * k).toFixed(1)}" y="${(-.125 * k).toFixed(1)}" width="${(.11 * k).toFixed(1)}" height="${(.25 * k).toFixed(1)}" rx="4"/></g>`; }).join('') : `<rect x="${(X(-b.ahead / b.half) - .155 * k).toFixed(1)}" y="${(y - .035 * k).toFixed(1)}" width="${(.31 * k).toFixed(1)}" height="${(.07 * k).toFixed(1)}" rx="4"/>`;
   return `<svg class="rigTop" viewBox="0 0 ${w} ${h.toFixed(0)}" aria-hidden="true"><path d="M${line}Z"/>${feet ? `<g class="feet">${feet}</g>` : ''}</svg>`;
 }
-// From the side with nobody on it, heights drawn 4 times too big, because real camber is only a few millimetres.
-export const TALLER = 4;
-export function beside(b, w) {
-  const k = w / 2 / b.half, y = t => b.lift(t) + b.slack(t), low = Math.min(...steps.map(y)), top = Math.max(...steps.map(y)), h = (top - low) * k * TALLER + 12, P = t => `${((t + 1) * w / 2).toFixed(1)} ${(h - 6 - (y(t) - low) * k * TALLER).toFixed(1)}`;
+// From the side with nobody on it. Heights are drawn 4 times too big, because real camber is only a few millimetres.
+export function beside(b, w, small) { // `small` is the sign on a tile: camber drawn 12 times too big, and the turned-up ends cut down so it stands out
+  const TALLER = small ? 12 : 4, k = w / 2 / b.half, y = t => { const v = b.lift(t); return (small && v > .016 ? .016 + (v - .016) * .15 : v) + b.slack(t); }, low = Math.min(...steps.map(y)), top = Math.max(...steps.map(y)), h = (top - low) * k * TALLER + 12, P = t => `${((t + 1) * w / 2).toFixed(1)} ${(h - 6 - (y(t) - low) * k * TALLER).toFixed(1)}`;
   return `<svg class="rigSide" viewBox="0 0 ${w} ${h.toFixed(0)}" aria-hidden="true"><path class="snow" d="M0 ${(h - 2).toFixed(1)}H${w}"/><path d="M${steps.map(P).join('L')}"/></svg>`;
 }
 
@@ -63,9 +62,9 @@ export function makeRig({ esc, el, top, sport, body, load, keep, open }) {
       <p class="soft">${on ? `You’re riding ${name ? `your <span translate="no">${esc(name)}</span>` : B ? 'your own board' : 'your own skis'}. Every change shows on your rider and in how it rides.` : `Set up the ${B ? 'board' : 'skis'} you ride in real life. Until you do, you ride the standard ${B ? 'board' : 'pair'}.`}</p>
       <label class="lab" for="rigFind">Find yours</label><input id="rigFind" type="text" autocomplete="off" spellcheck="false" maxlength="60" placeholder="${B ? 'Brand or board' : 'Brand or ski'}"><ul id="rigList"></ul><div id="rigChosen">${sizes()}</div>
       <p role="status" class="soft">${note}</p>
-      <figure id="rigPic">${picture(b)}</figure><p class="soft rigCap">Seen from above and from the side with nobody on ${B ? 'it' : 'them'}. The side view is drawn ${TALLER} times taller, so you can see the camber.</p>
+      <figure id="rigPic">${picture(b)}</figure><p class="soft rigCap">Seen from above and from the side with nobody on ${B ? 'it' : 'them'}. The side view is drawn 4 times taller, so you can see the camber.</p>
       <h2>How it rides</h2><div class="stats" id="rigBars">${bars(b)}</div><p class="soft">50 is the standard ${B ? 'board' : 'ski'}. These are estimates for the game, not the maker’s ratings.</p>
-      <h2>Camber</h2>${tiles('profile', PROFILES[k], on ? o.profile : '', p => beside(build({ ...o, profile: p }, B, b.L), 160))}
+      <h2>Camber</h2>${tiles('profile', PROFILES[k], on ? o.profile : '', p => beside(build({ ...o, profile: p }, B, b.L), 160, true))}
       <h2>Shape</h2>${tiles('shape', SHAPES[k], on ? o.shape || 'twin' : '', s => { const { tail, ...rest } = o; return above(build({ ...rest, profile: b.profile, shape: s }, B, b.L), 160); })}
       <h2>Name and sizes</h2><div class="form rigForm">${word('brand', 'Brand', B ? g.board?.brand : g.skiBrand)}${word('model', 'Model', B ? g.board?.model : g.skiModel)}${field('len', 'Length', 'cm', o.len)}${field('waist', 'Waist width', 'mm', o.waist)}${field('nose', B ? 'Nose width' : 'Tip width', 'mm', o.nose)}${field('tail', 'Tail width', 'mm', Math.round(b.tail * 1000))}${field('radius', 'Sidecut radius', 'm', auto(o.radius))}</div>
       <p class="soft">Leave the radius empty and we work it out from the widths: ${b.radius.toFixed(1)} m.</p>

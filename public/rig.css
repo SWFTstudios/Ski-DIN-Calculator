@@ -9,3 +9,4 @@
 .rigFlex{display:flex;align-items:center;gap:12px}.rigFlex input{flex:1;min-width:0;min-height:44px;padding:0;border:0;background:none;accent-color:var(--key)}.rigFlex output{font-weight:700;min-width:1.4em;text-align:right;font-variant-numeric:tabular-nums}
 .rigEnd{flex-wrap:wrap;margin-top:18px}.rigEnd button{flex:1 1 auto;min-height:50px}
 #v-me .gearTabs a{padding:0 10px;font-size:14px}
+.kits.rig{grid-template-columns:repeat(2,minmax(0,1fr))}#v-me .gearTop{flex-wrap:wrap;gap:8px 12px}
