@@ -35,7 +35,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) 
    twist turns the shoulders and hips turns the pelvis the other way, which is what makes a grab look tweaked: + is to the rider's left.
    lean folds forward, tilt drops the right shoulder, cr pulls the knees up. open pushes each knee, left then right, out to its own side, clear of the chest.
    tw is the same grab tweaked as far as it goes: a leg poked straight, or the whole thing pulled round behind you.
-   arm moves the free hand somewhere other than FREE.
+   arm moves the free hand somewhere other than FREE, and reach does it for each hand of a shape without a grab.
    by is the way round: how far off the straight line the legs and the hand swing half way into the grab and out of it, so nothing goes through anything
    on the way. L, R, B and open are added to the pose, and hand is [out, up, ahead] for the hand that grabs. tools/solid finds these.
    The skis are then pulled the last few centimetres so the hand really touches, whatever the rider's size. */
@@ -45,6 +45,7 @@ const GRABS = {
   ski: {
     eagle:    { name: 'Spread eagle', pts: 60, cr: 0, lean: -.37, tilt: 0, twist: 0, hips: 0, open: [0, 0], L: [.66, .08, .02, -.16, .16, .9], R: [-.66, .08, .02, -.16, -.16, -.9], free: 1.38 },
     daffy:    { name: 'Daffy', pts: 90, cr: .05, lean: .11, tilt: .01, twist: .3, hips: -.2, open: [0, 0], L: [.12, .13, .62, -1.02, 0, 0], R: [-.12, .12, -.56, 1.1, 0, 0], free: 1.15 },
+    scratch:  { name: 'Backscratcher', pts: 130, cr: .06, lean: .42, tilt: .04, twist: .3, hips: -.15, open: [0, 0], L: [.07, .31, -.55, 1.7, 0, 0], R: [-.07, .3, -.55, 1.68, 0, 0], free: 1.2, reach: [[.09, 2.05, .02], [.2, .55, .16]] },
     seaman:   { name: 'Screamin’ seaman', pts: 160, cr: 0, lean: .15, tilt: .01, twist: .33, hips: -.48, open: [.04, .26], L: [-.3, .04, .33, -.2, -.2, -.43], R: [.28, .01, -.27, .2, .2, .43], free: 1.32,
       by: { L: [.022, -.09, .073, -.071, -.37, -.326], R: [.056, -.054, -.052, .184, .256, .146], open: [-.036, .112], hand: [.1, 0, .062] } },
     genie:    { name: 'Genie', pts: 230, cr: -.001, lean: .727, tilt: .077, twist: .881, hips: -.398, open: [1.546, 1.693], L: [.052, .483, .452, -.647, -.31, -.816], R: [.014, .323, .114, .33, .362, .663], pole: [.116, .819, -.93], hr: ['L', -1, .261],
@@ -146,9 +147,9 @@ function mirrored(g) {
   if (g.by) out.by = { ...g.by, L: m(g.by.R), R: m(g.by.L), open: [g.by.open[1], g.by.open[0]] };
   delete out.hl; delete out.hr; if (g.hr) out.hl = h(g.hr); if (g.hl) out.hr = h(g.hl); if (g.tw) out.tw = turn(g.tw); flipped.set(g, out); return out;
 }
-/* The grab dial, clockwise from the top, and what a double tap turns each one into. */
+/* The grab dial, clockwise from the top, and what a double tap turns each one into. In the middle a third tap gives one more. */
 const DIAL = {
-  ski: { rest: ['eagle', 'daffy'], ring: [['nose', 'truck'], ['seaman', 'genie'], ['safety', 'liukang'], ['tail', 'dubtail'], ['blunt', 'dubblunt'], ['cuban', 'stale'], ['japan', 'critical'], ['mute', 'octo']] },
+  ski: { rest: ['eagle', 'daffy', 'scratch'], ring: [['nose', 'truck'], ['seaman', 'genie'], ['safety', 'liukang'], ['tail', 'dubtail'], ['blunt', 'dubblunt'], ['cuban', 'stale'], ['japan', 'critical'], ['mute', 'octo']] },
   board: { rest: ['shifty', 'shifty'], ring: [['nose', 'rocket'], ['crail', 'crail'], ['indy', 'truck'], ['stale', 'stale'], ['tail', 'tail'], ['method', 'method'], ['melon', 'method'], ['mute', 'mute']] }
 };
 // The pole and the little camera on its end. It telescopes: the thick part stays in the hand and the thin part slides out.
@@ -919,8 +920,9 @@ export function makeRider(o) {
       if (K) { // the free arm is thrown up and back, against the grab
         // The legs come up first, then the hand goes round the outside of the knee and down to the ski. Letting go runs the other way.
         const H1 = glide((through(K) - .1) / .9), bow = Math.sin(Math.PI * H1), rest = to.multiplyScalar(1 - H1); let miss = 0; held[i] = holds.some(([g]) => spot(g, s));
-        for (const [g, w] of holds) { const t = spot(g, s); rest.addScaledVector(t ? t[0] : g.free ? at(s * (R.sh + .27 * H), L.torso * g.free, -.03 * H) : at(s * (R.sh + (g.arm || FREE[+board])[0] * H), L.torso * (g.arm || FREE[+board])[1], (g.arm || FREE[+board])[2] * H), w / K * H1); if (t) { const b = g.by?.hand || AROUND; rest.add(swingD.set(s * b[0], b[1], b[2]).multiplyScalar(bow * w * H).applyQuaternion(torso.quaternion)); } if (t) miss += w * Math.max(0, t[0].distanceTo(shoulder(s, t[0])) - arm); }
+        for (const [g, w] of holds) { const t = spot(g, s); rest.addScaledVector(t ? t[0] : g.reach ? at(s * (R.sh + g.reach[+(s < 0)][0] * H), L.torso * g.reach[+(s < 0)][1], g.reach[+(s < 0)][2] * H) : g.free ? at(s * (R.sh + .27 * H), L.torso * g.free, -.03 * H) : at(s * (R.sh + (g.arm || FREE[+board])[0] * H), L.torso * (g.arm || FREE[+board])[1], (g.arm || FREE[+board])[2] * H), w / K * H1); if (t) { const b = g.by?.hand || AROUND; rest.add(swingD.set(s * b[0], b[1], b[2]).multiplyScalar(bow * w * H).applyQuaternion(torso.quaternion)); } if (t) miss += w * Math.max(0, t[0].distanceTo(shoulder(s, t[0])) - arm); }
         touch.gap[i] = miss;
+        if (p.past && !held[i]) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * .13 * H, .45 * H, -.03 * H)), p.past); // upside down on a grab: the other arm goes long past the head
       } else touch.gap[i] = 0;
       // An arm up between you and what you are about to brush past.
       if (p.guard?.[i]) to.lerp(at(s * R.sh * 1.15, L.torso * 1.02, .2 * H), p.guard[i]);

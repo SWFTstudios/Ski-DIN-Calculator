@@ -215,7 +215,7 @@ const tap=way=>p=>Math.abs(p.yaw-p.startYaw)<2.2?way:0;
 /* Real riders doing each grab: a video, where in it the grab comes, and who made it. The poses in rider.js were checked against these. */
 const ALL=['rYpWluhUHMs','All Ski Grabs, by Pete'], TEN=['CA5bURVJ5zk','10 Snowboard Grabs, by SnowboardProCamp'], OLD=['IV4RNV8JbWw','Nelson Carmichael explains old-school tricks, by J skis'];
 const REAL={
-  'grab-eagle':[ALL,187],'grab-daffy':[OLD,31],'grab-seaman':[['yw_Uoa4ksO8','How To Screamin’ & Grab Variations, by Ski Addiction'],12],'grab-genie':[['yw_Uoa4ksO8','How To Screamin’ & Grab Variations, by Ski Addiction'],98],
+  'grab-eagle':[ALL,187],'grab-daffy':[OLD,31],'grab-scratch':[['N2Qy0nVQ2o0','Old school ski trick Backscratcher, on YouTube'],0],'grab-seaman':[['yw_Uoa4ksO8','How To Screamin’ & Grab Variations, by Ski Addiction'],12],'grab-genie':[['yw_Uoa4ksO8','How To Screamin’ & Grab Variations, by Ski Addiction'],98],
   'grab-safety':[ALL,13],'grab-liukang':[ALL,57],'grab-mute':[ALL,21],'grab-octo':[['0zoWPZ3fBlM','How To Tony & Octo, by Ski Addiction'],88],'grab-japan':[ALL,18],'grab-critical':[ALL,37],'grab-nose':[ALL,28],'grab-truck':[ALL,207],
   'grab-tail':[ALL,97],'grab-dubtail':[ALL,236],'grab-blunt':[ALL,110],'grab-dubblunt':[ALL,241],'grab-cuban':[ALL,125],'grab-stale':[ALL,121],
   'b-grab-shifty':[['6yVkW1v6ewg','How To Shifty On A Snowboard, by Snowboard Addiction'],5],'b-grab-nose':[TEN,76],'b-grab-rocket':[TEN,92],'b-grab-crail':[['rB9lOfv0oPQ','How to Grab Backside Crail, by Snowboarder Magazine'],7],'b-grab-indy':[TEN,32],
@@ -353,12 +353,17 @@ export const MOVES=[
 
   /* grabs: every one on the dial, held and then tweaked */
   ...both(s=>{const board=s==='board', {rest,ring}=dial(board);return grabIds(board).flatMap(id=>{
-    let at=ring.findIndex(r=>r.includes(id)), second=at>=0&&ring[at][0]!==id, free=at<0;if(free)second=rest[0]!==id;
+    let at=ring.findIndex(r=>r.includes(id)), second=at>=0&&ring[at][0]!==id, free=at<0;if(free)second=rest.indexOf(id);
     const g=grabInfo(board,id), name=g.name, says=new RegExp(name.replace(/[^\w ]/g,'.'),'i');
     if(free)return [hit('grabs',s,name,'No hand on the gear: the shape comes from the legs.',{key:'grab-'+id,air:(p,t)=>{const c=jumpHill('big');if(t>.22&&p.left>.42)loadPad(p,0,0,c,second);else if(p.held)release(p,c);},says})];
     return [hit('grabs',s,name,'Knees come up to the hand, and the hand closes round the edge.',{key:'grab-'+id,grab:at,second,says}),
       ...(g.tw?[hit('grabs',s,name+', tweaked','The same grab pushed as far as the body goes.',{key:'grab-'+id+'-tweaked',grab:at,second,far:1,says:new RegExp('Tweaked '+says.source,'i')})]:[])];
   });}),
+
+  hit('air',BOARD,'Backflip with a nose grab','Round over the back with the front hand on the nose and the other arm thrown long past the head. The grab stays on until the snow comes into view.',{key:'nose-backflip',...flip(-1),
+    air:(p,t,mem)=>{const c=jumpHill('big');flip(-1).air(p);if(t>.3&&p.left>.55&&!mem.off)loadPad(p,0,.7,c);else if(p.held){release(p,c);mem.off=true;}},says:/ackflip.*Nose|Nose.*ackflip/i}),
+  hit('air',SKI,'Backscratcher 180','A slow half turn with both heels kicked up behind you, one arm high. The feet come back under you just before you land backwards.',{key:'scratch-180',size:'mid',v:13,turn:180,
+    air:(p,t)=>{const c=jumpHill('mid');if(t>.12&&p.left>.4)loadPad(p,0,0,c,2);else if(p.held)release(p,c);},says:/180°.*Backscratcher|Backscratcher.*180°/i,tail:1.6}),
 
   /* landings and falls */
   ...both(s=>[

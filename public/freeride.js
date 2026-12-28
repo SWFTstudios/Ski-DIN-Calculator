@@ -286,16 +286,17 @@ function aimGrab(p,sector,tweak=false){
   if(sector!=='rest')p.buffer=0; // it was a grab after all
   p.tweaked=both;
   p.sector=p.lastSector=sector;p.again=false;
-  const {rest,ring}=dial(p.board), pair=sector==='rest'?rest:ring[sector];
-  p.grip=SELFIE.free(p,pair[+both]);p.gripTimer=.3;
+  const {rest,ring}=dial(p.board), pair=sector==='rest'?rest:ring[sector], third=pair[2]&&(tweak===2||!tweak&&both&&p.lastGrip===pair[1]);
+  p.grip=p.lastGrip=SELFIE.free(p,pair[third?2:+both]);p.gripTimer=.3;
   // The first tap of a double tap isn't a grab of its own.
   const first=SELFIE.free(p,pair[0]);
   if(both && first!==p.grip && p.grabs.at(-1)===grabInfo(p.board,first))p.grabs.pop();
+  if(third && p.grabs.at(-1)===grabInfo(p.board,pair[1]))p.grabs.pop();
 }
 // Names the grab a second tap would give, for the on-screen hint.
 export function doubleTap(p){
   if(p.sector===null||!p.grip)return '';
-  const {rest,ring}=dial(p.board), next=SELFIE.free(p,(p.sector==='rest'?rest:ring[p.sector])[1]);
+  const {rest,ring}=dial(p.board), next=SELFIE.free(p,(p.sector==='rest'?rest:ring[p.sector])[p.sector==='rest'&&p.grip===rest[1]&&rest[2]?2:1]);
   return next===p.grip?'':grabInfo(p.board,next).name;
 }
 
@@ -1997,6 +1998,9 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     pose.loft=l.side*(air?0:k-still*.76*Math.abs(weight));
     const over=clamp(follow_(l.arm,k_,k_>.5?26:6,dt_),0,1);
     if(!air){pose.hipX+=side*l.side*.085*k;pose.crouch-=.06*k;pose.tilt+=side*l.side*.2*k;}
+    // Over the back with a hand on the nose: the other arm goes long past the head and stays there.
+    {const g=board&&air&&Math.abs(p.flip)>.8&&Math.abs(wrap(p.pitch,2*pi))>.5&&p.left>.3&&p.holds.nose||0;m.past=follow_(m.past_||={on:1,x:0,m:0,v:0},g>.5?1:0,g>.5?7:9,dt_);
+      pose.past=m.past;}
     if(p.layout>.002){const e=ease_(p.layout);pose.lean-=.22*e;pose.fling=[1,-1].map(s=>s*side<0?{x:.06,y:.4,z:-.02,w:e}:{x:.2,y:-.2,z:-.02,w:.6*e});} // laid out: one arm long past the head
     if(over>.002)pose.fling=[1,-1].map(s=>s*side*l.side<0?{x:.05+1.8*over*(1-over),y:.38,z:.02,w:over}:{x:.2,y:-.14,z:.03,w:.75*over});
   }

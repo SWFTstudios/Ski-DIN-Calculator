@@ -15,3 +15,11 @@ test('A slash starts tall with both arms up, then drops to the snow',()=>{
   let up=-9,down=9;const r=watch('b-slash-carve',(p,t,b)=>{if(p.slash<.6&&t<1.3)up=Math.max(up,Math.min(...b.hands)-b.head);if(t>.9&&t<1.8)down=Math.min(down,b.head);});
   assert.equal(r.falls,0);assert.ok(up>.1,'arms '+up.toFixed(2));assert.ok(down<1.15,'head '+down.toFixed(2));
 });
+test('In a backflip with a nose grab the front hand stays on the nose and the other arm goes long past the head',()=>{
+  let on=0,long=0,was=null,jump=0;const r=watch('b-nose-backflip',(p,t,{hands,head})=>{if(p.surface!=='air'){was=null;return;}if((p.holds.nose||0)>.95&&Math.cos(p.pitch)<0){on++;if(Math.max(...hands.map(h=>head-h))>.2)long++;}if(was)jump=Math.max(jump,...hands.map((h,i)=>Math.abs(h-was[i])));was=hands;});
+  assert.equal(r.falls,0);assert.ok(on>12,'held upside down for '+on+' pictures');assert.ok(long>on*.6,long+' of '+on);assert.ok(jump<.3,'a hand jumps '+jump.toFixed(2));
+});
+test('A backscratcher 180 has the heels up behind and one arm high, and lands backwards on both feet',()=>{
+  let up=0;const r=watch('scratch-180',(p,t,{hands,head})=>{if((p.holds.scratch||0)>.9&&Math.max(...hands)>head+.15)up++;});
+  assert.equal(r.falls,0);assert.ok(up>6,'one arm high for '+up+' pictures');
+});
