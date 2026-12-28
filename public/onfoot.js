@@ -6,6 +6,7 @@
 import {handled,freeHand,UNDER} from './handling.js';
 import {deckAt} from './inside.js';
 import {WALKS,WAVES} from './walks.js';
+import {madeOf,feet as heard} from './foley.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 export const VAULT=1, CLIMB=2, UP=3; // over on one hand at a run, climbing over at a walk, climbing up onto something
@@ -33,6 +34,20 @@ const broad=f=>f.w>=.5&&(f.box||f.solid||f.ledge);
 export function topAt(course,s,x,edge=0){
   let top=deckAt(course,s,x);for(const f of steel(course,s,x)){if(!broad(f))continue;const [u,w]=local(f,s,x);if(u<f.on-edge||u>f.off+edge||Math.abs(w)>f.w/2+edge)continue;const y=course.railY(f,f.s+clamp(u,f.on,f.off));if(top===null||y>top)top=y;}
   return top;
+}
+// What that is made of, for the sound of your steps: 'wood', 'stone', 'box', 'metal', or nothing on snow. `y` is where your feet are.
+export function floorKind(course,s,x,y){
+  const d=deckAt(course,s,x);if(d!==null&&y>d-.25)return 'wood';
+  for(const f of steel(course,s,x)){if(!broad(f))continue;const [u,w]=local(f,s,x);if(u<f.on||u>f.off||Math.abs(w)>f.w/2+.1||y<course.railY(f,f.s+clamp(u,f.on,f.off))-.12)continue;const m=madeOf(f);return m==='bin'?'metal':m==='wood'||m==='edge'?'wood':m==='stone'?f.look==='barrier'?'concrete':'stone':'box';}
+  return treadAt(course,s,x)?'concrete':'';
+}
+/* Everything your boots notice about the ground, for the sound of a step. `plants(s, x)` says whether dry grass stands there, `fires` where the snow has
+   melted, `cold` that it is night. Wind and frost lay a crust on open, ungroomed snow, in patches that are always in the same place. */
+const hash=(a,b)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v);}, patch=(a,b)=>{const i=Math.floor(a), j=Math.floor(b), u=ease(a-i), v=ease(b-j);return mix(mix(hash(i,j),hash(i+1,j),u),mix(hash(i,j+1),hash(i+1,j+1),u),v);};
+export function underfoot(course,s,x,y,{cold=false,fires=[],plants=null}={}){
+  const floor=floorKind(course,s,x,y);if(floor||course.decor?.indoor)return {floor};
+  const melt=fires.reduce((m,f)=>Math.max(m,1-ease((Math.hypot(f.s-s,f.x-x)-1.2)/1.8)),0), wild=course.snow(s,x)>.18;
+  return {floor,melt,cold,grass:wild&&!!plants?.(s,x),crust:wild&&!(course.woods?.(s,x)>.2)&&patch(s/19,x/19)>(cold?.5:.62)};
 }
 // The floor under your feet: the snow, or the top of whatever low thing you can step up on from where you are (`y`).
 export function floorAt(course,s,x,y){const g=course.height(s,x), t=topAt(course,s,x);return t!==null&&t>g&&t<=y+STEP?t:g;}
@@ -77,6 +92,9 @@ export function strides(v,o={}){
   const share=mix(mix(.61,.33-.05*clamp((v-3.4)/2),run),.64,wade), beat=pi*v/step;
   return {step,share,beat,run,reach:share*step};
 }
+/* When each boot touches: the angles of `p.stride` at which the LEFT heel lands, the left sole is flat and the left boot leaves. The right boot is half a
+   round (pi) later. sound.js plays the heel and the toe from these. */
+heard.falls=footfalls;
 const CLEAR=.055, HEEL=-.1, TOE=.14; // m: how far a boot passes over what is below it, and where it rolls: over the heel as it lands, over the toe as it leaves
 const legLong=H=>(.2425+.82*.249)*H-.012;
 /* Where a boot that comes down at s, x really goes: the middle of a tread, and never on top of a thin rail. Gives how far to move it, along s and x. */

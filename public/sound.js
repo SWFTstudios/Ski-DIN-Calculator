@@ -1,4 +1,5 @@
-/* What the ride sounds like. Every sound is made here from noise, so there are no files to load and nothing to license.
+/* What the ride sounds like. Wind and snow are made here from noise. Boots, rails and the air of the place come from one file, foley.mp3 (foley.js),
+   and until that has loaded a plainer sound is made here instead.
    `mix` turns the rider's state into how loud and how bright each layer is, and `events` picks out the moments: a pop, a
    landing, a rail. Both are plain sums, so tests can read them. `makeDesk` is the audio graph and `makeSound` runs it live.
 
@@ -6,13 +7,16 @@
    mixes. An <audio> or <video> element can still take over, so everything here goes through Web Audio. */
 import {STRAND} from './liftsound.js';
 import {makeChimes} from './chimes.js';
+import {KINDS as STUFF,railSound,stepOn,feet,ready,load,player} from './foley.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t;
 const KINDS=['auto','packed','powder','ice','slush']; // named in the Sound page of the menu, in hub.js
 const LOUD={off:0,low:.32,mid:.7,high:1.25};
 
 /* How soft, wet and hard the snow under you is, 0 to 1. Left on automatic it is groomed in the middle, soft past the edge of
    the piste, and slushy near the bottom, where it is warmest. Indoors it is cold and packed all the way. */
-export function snowUnder(p,env){
+/* `floor` is there when it isn't snow: wood, stone, box or metal. `sole` says your boots are hard, as ski boots are. */
+export function snowUnder(p,env){return {...snowKind(p,env),...env.snow&&env.snow!=='auto'?{}:env.under,floor:env.under?.floor||env.floor||'',sole:!p.board};}
+function snowKind(p,env){
   switch(env.snow){
     case 'packed':return {soft:0,wet:0,hard:.25};
     case 'powder':return {soft:1,wet:0,hard:0};
@@ -27,7 +31,7 @@ export function snowUnder(p,env){
 /* env: {down: share of the run behind you, off: metres past the edge of the piste, soft: how deep the snow is there (course.snow), indoor, inside: seen through the rider's
    own eyes, snow, lift, gun, other: {near, pan, ...} for things you pass}. Gains are 0 to about 1, frequencies in Hz. */
 export function mix(p,env){
-  const v=Math.max(0,p.v), air=p.surface==='air', rail=!!p.rail, foot=!!p.foot, snow=!air&&!rail&&!foot;
+  const v=Math.max(0,p.v), air=p.surface==='air', rail=!!p.rail, foot=!!p.foot, wall=!air&&!rail&&(p.wallHold||0)>.5, snow=!air&&!rail&&!foot&&!wall;
   const pace=air?Math.hypot(v,p.vy||0):v, {soft,wet,hard}=snowUnder(p,env);
   const near=env.inside?1.25:1, under=env.inside?.85:1;
   // Contact comes from how hard you press on the snow, so it fades over a roller and swells in a compression.
@@ -37,15 +41,20 @@ export function mix(p,env){
     air:env.indoor?.02:.1+.13*clamp(env.storm||0,0,2), hum:env.indoor?.09:0,
     wind:near*.85*clamp(pace/26,0,1.3)**1.6*(env.indoor?.8:1), windHz:240+pace*26,
     rush:near*.34*clamp((pace-6)/24,0,1.2)**2, rushHz:900+pace*46,
-    glide:touch*.42*go**.8*(1-.45*soft)*(1-.35*wet), glideHz:(p.board?1050:1650)*lerp(1,.45,soft)*lerp(1,.55,wet)*(1+.35*hard)*(.75+.35*go),
-    grit:touch*.5*go*(.35+.65*hard+.3*edge)*(1-.8*soft)*(1-.8*wet), gritRate:.55+v/26,
+    glide:touch*.46*go**.8*(1-.45*soft)*(1-.35*wet), glideHz:(p.board?1050:1650)*lerp(1,.45,soft)*lerp(1,.55,wet)*(1+.35*hard)*(.75+.35*go),
+    grit:touch*.5*go*(.08+.85*hard*hard+.12*edge)*(1-.9*soft)*(1-.9*wet), gritRate:.55+v/26,
     carve:touch*.88*edge**1.3*clamp(v/14,0,1.25)*(1-.5*soft)*(1-.4*wet), carveHz:(p.board?1850:2550)*(.68+.36*edge+.24*go+.12*touch)*lerp(1,.5,Math.max(soft,wet))*(1+.4*hard),
     scrape:(touch*.95*sliding*(1-.35*soft)+under*low)*(1+.35*hard), scrapeHz:(p.board?800:1150)*lerp(1,.55,Math.max(soft,wet))*(1+.7*hard),
     plume:touch*.6*soft*go*(.45+.55*edge+.4*sliding),
     slush:touch*.95*wet*clamp(v/12,0,1.2)**.7*(.5+.4*edge+.5*sliding), slushRate:.7+v/40,
     steel:rail&&!p.rail.box&&!p.rail.log?1.25*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0,
-    plastic:rail&&(p.rail.box||p.rail.log)?.95*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0, railRate:.8+v/45
+    plastic:rail&&(p.rail.box||p.rail.log)?.95*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0, railRate:.8+v/45,
+    rub:0, rubKind:0, rubRate:1, rubHz:16000, pines:0, ridge:0, town:0
   };
+  // What you slide on, by what it is made of. Slow is quiet and dull, fast is loud and bright.
+  if(rail||wall){const r=rail?railSound(p.rail):{kind:1+STUFF.indexOf('wall'),rate:1};out.rubKind=r.kind;out.rubRate=r.rate*(.86+.24*clamp(v/16,0,1.3));out.rub=clamp(v/11,0,1.25)**.8*(1+.35*Math.abs(p.press||0))*under;out.rubHz=1400+v*900;}
+  // The air of the place: wind in the firs, open ground up high, or streets not far off.
+  if(!env.indoor){const calm=(1+.5*clamp(env.storm||0,0,2))*(env.den?.25:1), w=clamp(env.woods??.7);if(env.town)out.town=.8*calm;out.pines=(env.town?.15:w)*calm;out.ridge=(env.town?.25:1-.75*w)*calm;}
   if(env.heli?.inside)out.wind*=.6;
   out.heat=clamp(env.crowd?.heat||0);
   // Lifts near you (liftsound.js), and the ride up on one: the wind on the chair, the quiet inside a cabin, the snow under you as you glide off.
@@ -65,8 +74,10 @@ export function liftEvents(was,seat){
   return out;
 }
 
-/* The moments between two pictures. `was` is what `keep` saved from the last one. */
-export const keep=p=>({surface:p.surface,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,step:Math.floor(((p.stride||0)-1.35)/Math.PI),fix:p.fix?.what||'',hop:p.hop||0,pin:p.pinL??-9,thuds:Math.round(p.thuds||0),flings:p.flings||0,smashed:p.stats?.smashed||0});
+// How many times each part of each boot has come down so far: left heel, left toe, right heel, right toe.
+const landed=p=>{const f=feet.falls?.(p);if(!f)return null;return [0,Math.PI].flatMap(o=>[f.heel,f.toe].map(a=>Math.floor(((p.stride||0)+o-a)/(2*Math.PI))));};
+/* The moments between two pictures: [name, how hard, more]. `was` is what `keep` saved from the last one. `more` goes in with the snow when it is played. */
+export const keep=p=>({surface:p.surface,rail:p.rail||null,wall:(p.wallHold||0)>.5,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,falls:p.foot?landed(p):null,fix:p.fix?.what||'',fly:p.fly||0,hop:p.hop||0,pin:p.pinL??-9,thuds:Math.round(p.thuds||0),flings:p.flings||0,smashed:p.stats?.smashed||0});
 export function events(was,p){
   if(!was)return [];
   const now=keep(p), out=[], slid=s=>s==='rail'||s==='box';
@@ -74,17 +85,21 @@ export function events(was,p){
   if(now.thuds>(was.thuds||0)&&p.tumble>0)out.push(['slam',clamp(.25+.75*(p.thud||0))]);
   if((p.down||0)>was.down+.3&&!(p.tumble>0&&p.thuds!==undefined)||p.hop>0&&was.hop>0&&was.hop<.64&&p.hop>=.64)out.push(['fall',clamp(p.v/12,.4,1)]);
   if(was.surface==='air'&&now.surface==='snow'&&p.airTime>.1)out.push(['land',clamp((p.impact||0)*clamp(p.airTime/.5,.3,1),.08,1)]);
-  if(!slid(was.surface)&&slid(now.surface))out.push([now.box?'box':'rail',clamp(((p.load||1)-1)*.6+.4,.35,1)]);
+  const on=f=>f?{rail:railSound(f)}:{};
+  if(slid(now.surface)&&(!slid(was.surface)||p.rail&&was.rail&&was.rail!==p.rail))out.push([now.box?'box':'rail',clamp(((p.load||1)-1)*.6+.4,.35,1),on(p.rail)]);
+  if(now.wall&&!was.wall)out.push(['wall',clamp(.35+.5*(p.impact||0)*(was.surface==='air'?1:.4),.3,1)]);
   if(slid(was.surface)&&!slid(now.surface)){
     const kick=now.surface==='air'&&p.popped?clamp((p.vy||0)/5)*.42:0;
-    out.push([was.box?'boxOff':'railOff',clamp(.27+p.v/55+kick)]);
+    out.push([was.box?'boxOff':'railOff',clamp(.27+p.v/55+kick),on(was.rail)]);
   }else if(now.surface==='air'&&was.surface!=='air'&&p.airTime<.2){
     if(p.popped)out.push(['pop',clamp((p.vy||0)/5,.35,1)]);
   }
   if(now.flings>(was.flings||0))out.push(['fling',1]);
   if(now.smashed>(was.smashed||0))out.push(['smash',1]);
-  if(now.foot&&was.foot&&now.step!==was.step)out.push(['step',p.run?.8:.5]);
-  if(!now.foot&&now.surface==='snow'&&now.pin>was.pin+.3)out.push(['step',.45]); // the poles bite
+  /* Boots: a stroll is quiet, a run is loud and comes down nearly flat, and nothing is heard of a foot in the air. */
+  if(now.falls&&was.falls&&p.v>.12&&!(p.fly>0)&&!(p.prone>.5))now.falls.forEach((n,i)=>{if(n!==was.falls[i]+1)return;const toe=i%2, k=clamp(.2+.17*p.v,.2,1);out.push([toe?'toe':'heel',k*(toe?.78:1),{left:i<2}]);});
+  if(now.foot&&was.foot&&was.fly>0&&!(p.fly>0))for(const left of [true,false])out.push(['heel',left?.95:.8,{left}]);
+  if(!now.foot&&now.surface==='snow'&&now.pin>was.pin+.3)out.push(['pole',.45]); // the poles bite
   if(was.fix&&!now.fix)out.push(['click',.7]);
   return out;
 }
@@ -168,7 +183,7 @@ export function makeDesk(ctx,out=ctx.destination){
   // Rumble too low for a phone or earbuds is cut, to leave room for the rest. Slow motion darkens everything. The compressor keeps a hard landing at top speed from clipping.
   const bus=node('Gain'), dull=filter('lowpass',18000,.5), squash=node('DynamicsCompressor',{threshold:-14,knee:12,ratio:5,attack:.004,release:.18}), master=node('Gain',{gain:0});
   chain(bus,filter('highpass',45),dull,squash,master,out);
-  const L={}, playing=[];
+  const L={}, playing=[], foley=player(ctx,bus,R);
   function layer(name,sound,filters,{pan=0,rate=1}={}){
     const src=node('BufferSource',{buffer:LOOPS[sound],loop:true,playbackRate:rate}), gain=node('Gain',{gain:0}), side=ctx.createStereoPanner?node('StereoPanner',{pan}):null;
     chain(src,...filters,gain,...(side?[side]:[]),bus);src.start(0,R()*LOOPS[sound].duration);playing.push(src);
@@ -216,6 +231,14 @@ export function makeDesk(ctx,out=ctx.destination){
     s.start(t);s.stop(t+fall*3);
   }
   const bars=(t,k,list)=>list.forEach(([hz,g,fall])=>tone(t,{hz,gain:g*k,fall}));
+  // Struck or left: what it is made of, in the file. False when there is no file yet.
+  const struck=(t,k,s,soft=1,rate=1)=>{const o=s?.rail||{kind:1,rate:1};return foley.one('hit_'+STUFF[o.kind-1],t,{gain:(.35+1.25*k)*soft,rate:o.rate*rate*(.97+.06*R()),hz:2200+9000*k});};
+  function boot(part,t,k,s){
+    const on=stepOn(s), hard=!!s.floor, rate=(.92+.16*R())*(s.left?1:1.025), gain=(.3+k)*(.82+.36*R())*(hard?.8:on==='powder'?.75:.9)*(s.sole?1:.8);
+    if(foley.one(part+'_'+on,t,{gain,rate,hz:s.sole?3200+8000*k:hard?1300:2400,pan:s.left?-.1:.1}))return;
+    const q=part==='toe'?.6:1;if(hard){tone(t,{hz:on==='wood'?105:160,end:70,gain:.5*k*q,fall:.05});puff(t,{sound:'pink',hz:1400,gain:.8*k*q,fall:.04});}
+    else puff(t,{sound:'pink',type:'bandpass',hz:420+120*R(),q:.7,gain:1.6*k*q,rise:.02,fall:.12});
+  }
   const HIT={
     pop(t,k){tone(t,{hz:170,end:80,gain:.32*k,fall:.06});puff(t,{hz:2600,gain:.42*k,fall:.09,end:700});},
     land(t,k,s){
@@ -225,7 +248,7 @@ export function makeDesk(ctx,out=ctx.destination){
       if(s.wet>.3)puff(t+.02,{sound:'splats',hz:1700,gain:1.6*k*s.wet,fall:.3});
       if(k>.45)bars(t,.05*k,[[1480,1,.05],[2230,.7,.04]]); // bindings rattle
     },
-    fall(t,k,s){for(let i=0;i<5;i++){const at=t+i*(.1+.05*R()),g=k*.8**i;tone(at,{hz:80,end:45,gain:.55*g,fall:.1});puff(at,{sound:'pink',hz:900*(1-.4*s.soft),gain:1.1*g,fall:.2,end:260});}puff(t,{sound:'crackle',type:'highpass',hz:700,gain:.7*k,fall:.8});},
+    fall(t,k,s){for(let i=0;i<5;i++){const at=t+i*(.1+.05*R()),g=k*.8**i;tone(at,{hz:80,end:45,gain:.55*g,fall:.1});puff(at,{sound:'pink',hz:900*(1-.4*s.soft),gain:1.1*g,fall:.2,end:260});}for(let i=0;i<4;i++)if(!foley.one('heel_powder',t+i*.13,{gain:.9*k*.8**i,rate:.7+.1*R()})){puff(t,{sound:'pink',type:'bandpass',hz:700,gain:.7*k,fall:.8});break;}},
     // A body on snow: a deep, short thump you feel, the crunch of the snow giving way under it, and loose snow falling back.
     slam(t,k,s){
       tone(t,{hz:lerp(78,58,k),end:34,gain:1.15*k,fall:.1+.09*k});
@@ -233,11 +256,16 @@ export function makeDesk(ctx,out=ctx.destination){
       puff(t+.012,{sound:'crackle',type:'bandpass',hz:lerp(1500,800,s.soft),q:.5,gain:1.2*k*(1-.4*s.soft),fall:.16+.16*k});
       if(k>.5)puff(t+.07,{hz:lerp(3000,1300,s.soft),gain:.2*k,rise:.05,fall:.4,end:700});
     },
-    rail(t,k){bars(t,k*.2,[[416,1,.22],[1127,.8,.3],[2183,.55,.22],[3541,.3,.14]]);puff(t,{hz:3800,gain:.5*k,fall:.05});tone(t,{hz:140,end:80,gain:.4*k,fall:.06});},
-    box(t,k){tone(t,{hz:150,end:88,gain:.75*k,fall:.11});puff(t,{sound:'pink',type:'bandpass',hz:620,q:1.4,gain:1.3*k,fall:.09});},
-    railOff(t,k){puff(t,{type:"bandpass",hz:3200,q:1.1,gain:.68*k,fall:.047,end:950});tone(t,{hz:210,end:95,gain:.34*k,fall:.055});bars(t,k*.13,[[416,1,.4],[1127,.7,.45],[2183,.4,.3]]);},
-    boxOff(t,k){tone(t,{hz:130,end:95,gain:.4*k,fall:.07});},
-    step(t,k){puff(t,{sound:'crackle',type:'bandpass',hz:1500+R()*500,q:.6,gain:1.5*k,rise:.02,fall:.13});puff(t,{sound:'pink',hz:300,gain:.6*k,fall:.06});},
+    rail(t,k,s){if(struck(t,k,s))return;bars(t,k*.2,[[416,1,.22],[1127,.8,.3],[2183,.55,.22],[3541,.3,.14]]);puff(t,{hz:3800,gain:.5*k,fall:.05});tone(t,{hz:140,end:80,gain:.4*k,fall:.06});},
+    box(t,k,s){if(struck(t,k,s))return;tone(t,{hz:150,end:88,gain:.75*k,fall:.11});puff(t,{sound:'pink',type:'bandpass',hz:620,q:1.4,gain:1.3*k,fall:.09});},
+    railOff(t,k,s){if(struck(t,k*.55,s,.6,1.06))return;puff(t,{type:"bandpass",hz:3200,q:1.1,gain:.68*k,fall:.047,end:950});tone(t,{hz:210,end:95,gain:.34*k,fall:.055});bars(t,k*.13,[[416,1,.4],[1127,.7,.45],[2183,.4,.3]]);},
+    boxOff(t,k,s){if(struck(t,k*.55,s,.6,1.06))return;tone(t,{hz:130,end:95,gain:.4*k,fall:.07});},
+    wall(t,k){if(!struck(t,k,{rail:{kind:1+STUFF.indexOf('wall'),rate:1}}))this.box(t,k);},
+    /* One boot coming down, heel first and then the toe. Ski boots are stiff: on a floor the toe is a second knock, and the cuff creaks as you roll over it.
+       Snowboard boots are soft, so everything about them is duller. No two are played at quite the same pitch or strength. */
+    heel(t,k,s){boot('heel',t,k,s||{});},
+    toe(t,k,s){boot('toe',t,k,s||{});if(s?.sole&&R()<.5)foley.one('boot_flex',t+.01+.04*R(),{gain:(.1+.12*R())*(.4+k),rate:.88+.24*R(),pan:s.left?-.1:.1});},
+    pole(t,k,s){if(!foley.one('toe_'+stepOn({...s,floor:''}),t,{gain:.5*k,rate:1.45+.1*R(),hz:3500}))puff(t,{sound:'pink',hz:900,gain:.9*k,fall:.05});},
     // Thrown into the air by a bumper, a vent or a cannon: a springy note going up, and the rush of air.
     fling(t,k){tone(t,{hz:150,end:520,gain:.30*k,fall:.34,type:'triangle'});tone(t,{hz:70,end:46,gain:.5*k,fall:.16});puff(t,{type:'bandpass',hz:900,gain:.4*k,fall:.4});},
     smash(t,k){for(const [d,g] of [[0,1],[.05,.7],[.12,.5],[.21,.3]]){bars(t+d,.12*k*g,[[3120+d*2600,1,.06],[4730-d*3000,.7,.05]]);puff(t+d,{type:'highpass',hz:3200,gain:.4*k*g,fall:.07});}},
@@ -250,14 +278,25 @@ export function makeDesk(ctx,out=ctx.destination){
     click(t,k){for(const [d,g] of [[0,.7],[.07,1]]){bars(t+d,.16*k*g,[[1720,1,.03],[2960,.8,.025]]);puff(t+d,{type:'highpass',hz:1800,gain:.35*k*g,fall:.025});}},
     ...makeChimes({tone,puff,R})
   };
-  let gust=0, aim=0, shift=0, due=0;
+  let gust=0, aim=0, shift=0, due=0, rub=null;const airs={};
+  // The rail under you. Each one starts its own sound, so going from one to the next changes it.
+  function slide(m,t,slow){
+    if(rub&&rub.kind!==m.rubKind){rub.stop(t);rub=null;}
+    if(!rub&&m.rubKind){rub=foley.loop('rub_'+STUFF[m.rubKind-1],t,{rate:m.rubRate*slow});if(rub)rub.kind=m.rubKind;}
+    if(rub){rub.gain.gain.setTargetAtTime(m.rub*.62,t,.015);rub.src.playbackRate.setTargetAtTime(m.rubRate*slow,t,.05);rub.f.frequency.setTargetAtTime(m.rubHz*slow,t,.05);}
+  }
+  // The air, one copy in each ear so that it is wide.
+  function around(name,g,t){
+    if(!airs[name]){if(g<.02||!ready())return;const a=foley.loop('air_'+name,t,{from:.1,pan:-.8}), b=foley.loop('air_'+name,t,{from:.57,rate:.96,pan:.8});if(!a)return;airs[name]=[a,b];playing.push(a.src,b.src);}
+    airs[name].forEach((a,i)=>to(a.gain.gain,g*(i?.95:1),t,.5));
+  }
   return {
     /* Bring every layer to where `m` says it should be. `rate` is how fast time runs: 1, or less in slow motion. */
     set(m,t,dt,rate=1){
       // Wind never blows evenly. A new strength every second or so, eased into, and a side it leans to.
       if((due-=dt)<0){due=.5+R()*1.7;aim=R()*2-1;shift=R()*2-1;}
       gust+=(aim-gust)*(1-Math.exp(-dt*1.6));const slow=rate<1?Math.sqrt(Math.max(.1,rate)):1, w=1+.32*gust;
-      set('air',m.air*(1+.6*gust),t,{hz:420+170*gust,k:.3});set('hum',m.hum,t,{k:.3});
+      const have=!!ready();set('air',m.air*(1+.6*gust)*(have&&!m.hum?.35:1),t,{hz:420+170*gust,k:.3});around('pines',m.pines*.2,t);around('ridge',m.ridge*.22,t);around('town',m.town*.24,t);slide(m,t,slow);if(have)m={...m,steel:0,plastic:0};set('hum',m.hum,t,{k:.3});
       set('windL',m.wind*w*(1+.22*shift),t,{hz:m.windHz*(1+.14*gust)*slow});set('windR',m.wind*w*(1-.22*shift),t,{hz:m.windHz*1.09*(1+.14*gust)*slow});
       set('rushL',m.rush*w*(1+.3*shift),t,{hz:m.rushHz*slow});set('rushR',m.rush*w*(1-.3*shift),t,{hz:m.rushHz*1.12*slow});
       set('glide',m.glide,t,{hz:m.glideHz*slow,k:.03});set('grit',m.grit,t,{rate:m.gritRate*slow,k:.03});
@@ -292,7 +331,7 @@ export function makeSound({volume='mid',snow='auto'}={}){
   }
   function wake(){
     if(!Ctx||!LOUD[volume])return;
-    if(!ctx){claim(true);try{ctx=new Ctx({latencyHint:'interactive'});desk=makeDesk(ctx);}catch(e){console.warn(e);ctx=desk=null;return;}}
+    if(!ctx){claim(true);try{ctx=new Ctx({latencyHint:'interactive'});desk=makeDesk(ctx);setTimeout(()=>load(ctx),600);}catch(e){console.warn(e);ctx=desk=null;return;}}
     if(ctx.state!=='running')resume();
     if(!up){clearTimeout(timer);timer=setTimeout(rest,1500);} // a tap in a menu: nothing to hear, so let go again
   }
@@ -311,7 +350,7 @@ export function makeSound({volume='mid',snow='auto'}={}){
       if(e.lifts)for(let i=0;i<e.lifts.knocks;i++)desk.hit('knock',Math.min(1,e.lifts.wheels*1.2)*(e.seat?.inside?.6:1),null,t+.005+i*e.lifts.every);
       for(const [name,k] of liftEvents(sat,e.seat))desk.hit(name,k,null,t+.005);
       sat=e.seat?{...e.seat}:null;
-      for(const [name,k] of events(was,p))desk.hit(name,k,snowUnder(p,e),t+.005);
+      for(const [name,k,more] of events(was,p))desk.hit(name,k,{...snowUnder(p,e),...more},t+.005);
       if(e.cheers)for(const [name,k,x] of e.cheers)desk.hit(name,k,x,t+.005); // finds.js
       was=keep(p);
     }
