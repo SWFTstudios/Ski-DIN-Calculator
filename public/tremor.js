@@ -9,6 +9,7 @@
      supple    how well your legs take it, 0 (straight, or already folded up) to 1 (soft knees)
      hitK    the last knock, 0 to 1        hitT  seconds since      hitH  what your legs let through to the head
      ringK   a ski or board left ringing   ringT seconds since      ringUp 1 when it rings free in the air, 0 on the snow */
+import {grainOf} from './surfaces.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, follow=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt)), smooth=(x,a,b)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);}, TAU=2*Math.PI;
 export const TREMOR={shiv:0,judder:0,shivT:0,supple:.7,hitK:0,hitT:9,hitH:0,hitWas:0,ringK:0,ringT:9,ringUp:0,ringOn:false};
 export const HZ={ski:[18,12],free:[12,16],judder:9,hips:5.2,back:4.4,head:3.6}; // a second. [skis, board]
@@ -35,9 +36,9 @@ export function tremble(p,dt){
   p.ringOn=air;
   if(p.hitT>=LAST)p.hitK=p.hitH=0;if(p.ringT>=LAST)p.ringK=0;
   const edge=Math.abs(p.edge||0), skid=snow?Math.max(clamp(p.brake),Math.abs(p.slash||0),clamp((p.skid||0)*.8)):0;
-  const rough=!on||air?0:snow?(1-.9*soft)*(.05+.3*edge*go+1.15*(p.buzz||0)+.25*skid)*go:.55*(p.buzz||0)+.1*go;
+  const rough=!on||air?0:snow?(1-.9*soft)*(.05+.3*edge*go+1.15*(p.buzz||0)+.25*skid+(p.icy||0)*(.14+.4*edge))*go:p.rail?.55*(p.buzz||0)+.1*go*grainOf(p.rail):.55*(p.buzz||0)+.1*go; // ice rattles an edge that groomed snow would hold
   p.shiv=follow(p.shiv,clamp(rough),air?26:12,dt);if(p.shiv<.001)p.shiv=0;
-  p.judder=follow(p.judder,on&&snow?skid*(1-.85*soft)*clamp((p.v-2)/9):0,air?30:11,dt);if(p.judder<.001)p.judder=0;
+  p.judder=follow(p.judder,on&&snow?Math.max(skid,.45*(p.icy||0)*edge*edge)*(1-.85*soft)*clamp((p.v-2)/9):0,air?30:11,dt);if(p.judder<.001)p.judder=0;
   p.supple=follow(p.supple,clamp(ankle(p)*softness(p.flex)),9,dt);
 }
 /* How far each part is thrown, -1 to 1 for a full knock. `late`: seconds it takes to get there. */

@@ -27,6 +27,7 @@ import { HOPUP } from './edges.js';
 import { FRESH, WIDE, legs, prepare, winding, twistOf, edgeOf, taller, windUp } from './takeoff.js';
 import { RECOIL, unbend, recoilPose } from './recoil.js';
 import { TREMOR, tremble, tremorPose } from './tremor.js';
+import { UNDER, feelUnder, surfacePose, handsUp, pillow, grainOf } from './surfaces.js';
 import { SIDEFLIP, startFlip, sideFlip, turnedAcross, squareYaw, flipName } from './sideflip.js';
 import { hard, grade, timing, levelNumber, AIM } from './help.js';
 import { HUCK, SOFT, LOW, crestAt, lipOf, leave as leaveCrest, reaching, kindly, FORGIVE, floatOver, dragging, tipTo, tally, heave, goOver, balled, overName } from './huck.js';
@@ -89,7 +90,7 @@ export function spawn(course,s=0,x=0){
   return {level:'advanced',board:false,goofy:false,kg:84,tall:1,flick:false,gripTimer:0,approach:null,flex:.26,reach:0,airTime:0,sway:0,arm:.35,
     s,x,y:course?course.height(s,x):0,v:0,vy:0,turn:0,rate:0,grade:0,load:1,lie:0,going:false,heading:0,yaw:0,pitch:0,spin:0,flip:0,
     surface:'snow',rail:null,slideTime:0,centerTime:0,slid:0,review:null,reviewTime:0,settleYaw:0,settlePitch:0,layout:0,pressure:0,padPressure:0,pressV:0,sitBack:0,pressTime:0,loaded:0,
-    pivotTurn:0,pivotRate:0,railFlight:null,float:false,drop:0,dropV:0,pedal:0,pedalV:0,shoulders:0,...FRESH,...HUCK,...SIDEFLIP,...HOPON,...SAVE,...GROUND,...SPIN,...CAUGHT,...SWEEP,kick:0,steeled:0,stand:0,footL:.5,footR:.5,ball:0,setting:false,swap:null,...STEEL,...RECOIL,...TREMOR,...JAM,buzz:0,ripple:0,shock:0,
+    pivotTurn:0,pivotRate:0,railFlight:null,float:false,drop:0,dropV:0,pedal:0,pedalV:0,shoulders:0,...FRESH,...HUCK,...SIDEFLIP,...HOPON,...SAVE,...GROUND,...SPIN,...CAUGHT,...SWEEP,kick:0,steeled:0,stand:0,footL:.5,footR:.5,ball:0,setting:false,swap:null,...STEEL,...RECOIL,...TREMOR,...UNDER,...JAM,buzz:0,ripple:0,shock:0,
     soft:0,sink:0,sinkV:0,stopping:'',slash:0,plow:0,slashSide:1,check:0,pullTime:0,pullMost:0,
     touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
     skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,laid:0,railSupport:0,twin:null,
@@ -644,7 +645,7 @@ function suspension(p,course,dt){
   p.edgeBias=follow(p.edgeBias,p.board?0:bias,16,dt);
   const grip=clamp(.34+.52*Math.abs(p.edge)+.4*p.brake+.16*Math.abs(p.load-1),0,1.25);
   const chop=4*p.soft*(1-p.soft); // skied-out snow is lumpy. Untouched deep snow is the smoothest ride of all
-  const texture=snow?(course.roughness(p.s)*(1-.8*p.soft)+.9*chop)*(.7+.3*Math.sin(.57*p.s+1.8*p.x)):p.rail?.48:0;
+  const texture=snow?(course.roughness(p.s)*(1-.8*p.soft)+.9*chop)*(.7+.3*Math.sin(.57*p.s+1.8*p.x)):p.rail?.48*(.35+.65*grainOf(p.rail)):0;
   p.buzz=follow(p.buzz,moving*texture*(p.rail?.65:grip),p.surface==='air'?32:17,dt);
   for(let i=0;i<2;i++){
     const a=p.runners[i], u=p.s*(p.rail?4.05:5.1)+p.x*2.8+i*1.85;
@@ -1458,12 +1459,13 @@ function walk(p,course,dt){
 /* Deep snow lies COVER metres thick on the firm hill the ride runs on, and is only drawn on top of it (powder.js). `sink` is how much further
    down you press. `depthOf` turns softness into how much of all that there is: none on the trail, all of it in untouched snow. */
 export const COVER=.24, depthOf=soft=>{const t=clamp((soft-.3)/.6,0,1);return t*t*(3-2*t);};
-/* You ride deep snow like a slow spring. Speed lifts you towards the top. Leaning into a turn or landing presses you down, and letting go
+/* You ride deep snow like a slow spring. Speed lifts you towards the top, and the pillows the wind left lift you and
+   let you down. Leaning into a turn or landing presses you down, and letting go
    at the end of the turn floats you back up, a little higher than you started. */
 function floating(p,dt){
-  const d=depthOf(p.soft)*float(p), to=d*(.24-.2*clamp(p.v/15,0,1)+.17*p.edge*p.edge+.07*clamp(p.load-1,-1,2)+.12*Math.abs(p.slash)*(1-.8*p.chop)-.05*p.chop+.34*p.plunge);
-  p.sinkV+=((to-p.sink)*62-p.sinkV*6.4)*dt;p.sink=clamp(p.sink+p.sinkV*dt,-.09*d,(.44+.3*p.plunge)*d);
-  if(d<.01)p.sink=p.sinkV=0;else if(p.sink<=-.09*d||p.sink>=(.44+.3*p.plunge)*d)p.sinkV=0;
+  const d=depthOf(p.soft)*clamp(sinks(p),.5,1.5), to=d*(.24-.29*clamp(p.v/15,0,1)+.085*pillow(p.s,p.x)*clamp(p.v/8,0,1)+.21*p.edge*p.edge+.07*clamp(p.load-1,-1,2)+.12*Math.abs(p.slash)*(1-.8*p.chop)-.05*p.chop+.34*p.plunge);
+  p.sinkV+=((to-p.sink)*62-p.sinkV*6.4)*dt;p.sink=clamp(p.sink+p.sinkV*dt,-.17*d,(.44+.3*p.plunge)*d);
+  if(d<.01)p.sink=p.sinkV=0;else if(p.sink<=-.17*d||p.sink>=(.44+.3*p.plunge)*d)p.sinkV=0;
 }
 // The end of a free roam map. You are held a good way inside it, on snow, on foot or in the air, and lose the speed that was taking you out.
 function hem(p,course,dt){
@@ -1874,7 +1876,7 @@ export function advance(p,course,seconds,board=false,poles=false){
     {const c=coming(p,course);getOn(p,c&&-c.x,c&&c.to,dt);}
     steelBody(p,dt);
     if(p.own){feel(p,course,dt);if(rescued(p)){p.points+=120;announce(p,'Saved it  +120');}if(overGone(p)){const side=Math.sign(p.teeter);p.teeter=p.teeterV=0;if(canStagger(p,p.v))keepUp(p,byWhat(p),side,.55);else{p.stats.falls++;p.chain=[];p.bank=0;p.impact=1;announce(p,'Lost it');p.tipV=side*1.2;topple(p,course,side);}}}
-    suspension(p,course,dt);sweeping(p,course,dt);tremble(p,dt);
+    suspension(p,course,dt);sweeping(p,course,dt);feelUnder(p,course,dt);tremble(p,dt);
     moveBody(p,dt);
     if(p.foot||p.tumble||p.pipe)Object.assign(p,GIVE);else{const m=motionOf(p,course);recoil(p,dt,m.vel,p.yaw+course.turned(p.s),p.surface==='air'?p.spin:p.rate+p.pivotRate);}
     collect(p,course,dt);saving(p,dt);catching(p,dt);calmDown(p,dt);
@@ -2204,8 +2206,8 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
       }
     }
   }
-  // In deep snow the feet stay close and the legs do the work: long as they press down, drawn up as the skis float back to the top.
-  if(!rail&&!p.foot){const d=clamp(p.sink/.14,0,1)*(1-across);pose.wide-=.3*d*(board?.2:1);pose.crouch+=clamp((.13-p.sink)*1.5,-.22,.12)*d;pose.arms+=.12*d;}
+  // In deep snow the feet stay close, so they float as one. What the legs do there is in surfaces.js.
+  if(!rail&&!p.foot){const d=clamp(p.sink/.14,0,1)*(1-across);pose.wide-=.3*d*(board?.2:1);pose.arms+=.12*d;}
   const bend=course?course.turned(p.s)+(course.open?0:p.base||0):0;
   // Let the legs carry the turn. The hands follow the change of edge a
   // little later. Use the existing turn, flex and reach signals so scrubbing
@@ -2318,6 +2320,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   }
   alive(p,pose,{board,rail,air,side,roll:edge,carve,ride:riding*(1-clamp(Math.abs(weight)*3,0,1))*(1-clamp(p.chop*2||0,0,1)),free:free*(1-clamp(p.wallHold||0,0,1)),toes:Math.max(0,toe)*carve,heels:Math.max(0,-toe)*carve,poles:sticks,back,seed:(r.o.cm||175)%7*.31,full:!!(p.pole||r.boom?.on||r.o.extras?.includes('boombox'))},gone>.6||!m.alive?m.alive={}:m.alive,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   if(p.wallHold>.01)wallPose(p,pose,side);
+  surfacePose(p,pose,{board,side,sticks,calm:free*(1-sit)*(1-over)*(1-tuck*.5)*(1-push)*(1-clamp(Math.abs(weight)*3,0,1)),lean,way},m.under||={},dt_);
   tightBody(p,pose,board,side,sticks);
   poseHead(p,pose,board,stop);if(board)lookOn(p,pose,free*(1-sit)*(1-over));
   pose.slope=air||rail||board?0:lean*way;
@@ -2328,7 +2331,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   const nosed=air?Math.min(1,Math.abs(p.trail)*3):0, drag=air&&p.hands>.001?dragging(p,course?Math.max(0,p.y-course.height(p.s,p.x)):.4,r.H,r.pivot):air&&p.furl+p.pike>.001?balled(p):null;
   if(nosed){pose.lean-=p.pitch*.55*nosed;pose.arms+=.25*nosed;pose.float*=1-.45*nosed;}
   if(p.legA||p.legB||p.teeter)footed(p,pose,board,rail);freePose(p,pose);
-  if(!put)easyArms(p,pose,{free:free*(1-clamp(p.stum||0,0,1))*(1-clamp(Math.abs(p.teeter||0)*3,0,1))*(1-sit)*(1-over)*(1-tuck)*(1-push)*(1-clamp(pose.push||0,0,1))*(1-clamp(p.prepare||0,0,1))*(1-.7*across*clamp(p.v/6,0,1))*(1-.15*wedge)*(1-clamp(Math.abs(weight)*3,0,1))*(1-clamp(p.chop*2||0,0,1))*(1-clamp(p.stall||0,0,1))*(1-clamp(p.wallHold||0,0,1))*(1-(pose.wind?.w||0))*(1-Math.max(pose.fling?.[0]?.w||0,pose.fling?.[1]?.w||0))*(1-clamp((p.absorb||0)*1.6,0,1)),deep:Math.abs(edge),back,poles:sticks,board,full:!!(p.pole||r.boom?.on||r.o.extras?.includes('boombox')),seed:(r.o.cm||175)%7*.31},gone>.6||!m.easy?m.easy={}:m.easy,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
+  if(!put)easyArms(p,pose,{free:free*(1-.85*handsUp(p))*(1-clamp(p.stum||0,0,1))*(1-clamp(Math.abs(p.teeter||0)*3,0,1))*(1-sit)*(1-over)*(1-tuck)*(1-push)*(1-clamp(pose.push||0,0,1))*(1-clamp(p.prepare||0,0,1))*(1-.7*across*clamp(p.v/6,0,1))*(1-.15*wedge)*(1-clamp(Math.abs(weight)*3,0,1))*(1-clamp(p.chop*2||0,0,1))*(1-clamp(p.stall||0,0,1))*(1-clamp(p.wallHold||0,0,1))*(1-(pose.wind?.w||0))*(1-Math.max(pose.fling?.[0]?.w||0,pose.fling?.[1]?.w||0))*(1-clamp((p.absorb||0)*1.6,0,1)),deep:Math.abs(edge),back,poles:sticks,board,full:!!(p.pole||r.boom?.on||r.o.extras?.includes('boombox')),seed:(r.o.cm||175)%7*.31},gone>.6||!m.easy?m.easy={}:m.easy,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   fluid(pose,gone>.6||!m.fluid?m.fluid={}:m.fluid,Math.max(0,Math.min(.1,gone/(2.8+p.v*.15)))); // no part of the body starts or stops at full speed
   shaken(p,pose);if(p.stum&&!air&&!rail)caught(p,pose,board);if(p.saveHand&&!put&&!air&&!rail)put=handDown(p);
   if(drag&&!(p.hands>.001))drag.w*=ease_(p.left*5); // unrolled again by the time the snow comes
