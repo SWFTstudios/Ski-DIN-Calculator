@@ -63,7 +63,6 @@ export function closed(p, quick = false) {
       else k = p.foot ? n ? part(u, .56, .8) : part(u, .2, .44) : 1 - (n ? part(u, .2, .44) : part(u, .56, .8));
       bind[i] = k; }
   }
-  if (p.free?.w > .02 && p.board) bind[p.goofy ? 0 : 1] = 1 - clamp(p.free.w * 3); // skating along with the back foot out
   if (!p.board) for (const i of [0, 1]) if (p.lost >> i & 1) bind[i] = 0;
   return { bind, boot };
 }
