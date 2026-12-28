@@ -43,7 +43,7 @@ export function openLine(buffer){
   let h;try{h=JSON.parse(new TextDecoder().decode(b.subarray(8,8+words)));}catch{bad();}
   if(h?.v>VERSION)throw known('This line was made in a newer STEEZ!. Reload the page and try again.');
   const {n,hz,cols,grabs}=h||{};
-  if(!Number.isInteger(n)||n<2||n>MOST||hz!==HZ||!Array.isArray(cols)||cols.length>200||!Array.isArray(grabs))bad();
+  if(!Number.isInteger(n)||n<2||n>MOST||hz!==HZ||!Array.isArray(cols)||cols.length>400||!Array.isArray(grabs))bad();
   const data=new Float32Array(n*N), ids=grabIds(h.sport==='board');let at=8+words;
   for(let i=0;i<n;i++)for(let k=0;k<4;k++)data[i*N+C['hold'+k]]=-1;
   for(const k of ['pinL','pinR'])if(!cols.includes(k))for(let i=0;i<n;i++)data[i*N+C[k]]=-9; // lines from before poles stayed planted: no tip in the snow

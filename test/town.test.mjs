@@ -72,8 +72,10 @@ test('A pop puts you on the low sills, and sill by sill you get up to the mouldi
   for(const level of ['beginner','advanced']){let on=0, fell=0;for(const f of low){const p=start(Math.max(1,f.s-4),f.x-f.back*.3,6,level);let popped=false, was=false;
     for(let n=0;n<700&&p.s<f.s+f.off+4&&!p.stats.falls;n++){if(!popped&&p.surface==='snow'&&p.s>f.s-1.7){popped=true;jump(p);}steer(p);was||=p.rail===f;}on+=was;fell+=p.stats.falls;}
     assert.ok(on/low.length>.8,`${level}: on ${on} of ${low.length}`);assert.ok(fell/low.length<.1,`${level}: ${fell} falls`);}
-  const belts=c.edges.filter(e=>e.name==='Stone moulding');let up=0;
-  for(const b of belts){const f=c.edges.filter(e=>Math.abs(e.x-b.x)<.05&&e.s<b.s&&b.s-e.s<14).sort((a,b)=>a.s-b.s)[0];if(!f)continue;const p=start(Math.max(1,f.s-4),f.x-f.back*.35,6);let popped=false, on=false;
-    for(let n=0;n<1500&&p.s<b.s+b.off&&!on&&!p.stats.falls;n++){if(p.surface==='snow'&&!popped&&p.s>f.s-1.6){popped=true;jump(p);}if(p.rail&&p.rail!==b&&p.s>p.rail.s+p.rail.off-1)jump(p);steer(p);on=p.rail===b;}up+=on;}
-  assert.ok(up>=belts.length*.5,`${up} of ${belts.length}`);
+  // Lined up with the sills at an easy speed, every moulding is within reach. A second piece of the same moulding is reached along the first.
+  const belts=c.edges.filter(e=>e.name==='Stone moulding'), missed=[];let tried=0;
+  for(const b of belts){const f=c.edges.filter(e=>Math.abs(e.x-b.x)<.05&&e.s<b.s&&b.s-e.s<14).sort((a,b)=>a.s-b.s)[0];if(!f||f.steel(f.s)-c.height(f.s,f.x-f.back*.6)>.8)continue;tried++;const p=start(Math.max(1,f.s-4),f.x-f.back*.05,8);let popped=false, on=false;
+    for(let n=0;n<1500&&p.s<b.s+b.off&&!on&&!p.stats.falls;n++){if(p.surface==='snow'&&!popped&&p.s>f.s-1.6){popped=true;jump(p);}if(p.rail&&p.rail!==b&&p.s>p.rail.s+p.rail.off-1)jump(p);steer(p);on=p.rail===b;}if(!on)missed.push(`${b.s|0}, ${b.x.toFixed(1)}`);}
+  assert.ok(tried>=8);assert.deepEqual(missed,[]);
+  for(const e of c.edges.filter(e=>/sill|moulding/.test(e.name)))for(const d of [0,e.off])assert.ok(e.steel(e.s+d)>c.height(e.s+d,e.x-e.back*.6)+.1,`${e.name} under the snow at ${e.s+d|0}, ${e.x}`);
 });

@@ -9,7 +9,7 @@ test('every trick is complete and its needs exist, same sport, no harder', () =>
     assert.ok(T.path(t.id).length);
   }
 });
-test('rail tricks finish pointing downhill or switch', () => { for (const t of T.all.filter(t => t.motion.kind === 'rail')) assert.equal(Math.abs((t.motion.in + t.motion.out) % 180), 0, t.id); });
+test('rail tricks finish pointing downhill or switch', () => { for (const t of T.all.filter(t => t.motion.kind === 'rail')) assert.equal(Math.abs((t.motion.in + t.motion.out + (t.motion.swap || 0) + (t.motion.second || 0)) % 180), 0, t.id); });
 test('inverted tricks carry a safety note', () => { for (const t of T.all.filter(t => t.motion.flip || t.motion.cork)) assert.match(t.note, /coach/); });
 test('attributes run 0 to 100 and level needs the levels below', () => {
   const none = T.attributes('ski', {}); assert.ok(none.every(a => a[1] === 0));
