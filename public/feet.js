@@ -10,7 +10,7 @@ export const past=v=>clamp((Math.abs(v)-FREE)/(1-FREE));
 // What was asked for this frame counts once, so letting go of the controls, or changing them, never leaves a foot behind.
 export function askFeet(p){p.ask=p.feet;p.feet=null;}
 export function moveFeet(p,dt){
-  const on=p.ask&&!p.foot&&!p.fix&&!p.tumble&&!p.seated, ease=1-Math.exp(-15*dt);
+  const on=p.ask&&!p.mono&&!p.foot&&!p.fix&&!p.tumble&&!p.seated, ease=1-Math.exp(-15*dt);
   for(const k of ['splay','stagger']){p[k]+=((on?p.ask[k]:0)-p[k])*ease;if(!on&&Math.abs(p[k])<.001)p[k]=0;}
 }
 /* Tips together is a pizza, as strong as you make it. A board turned under you slides: on the heels one way, on the toes the other. */

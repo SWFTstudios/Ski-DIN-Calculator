@@ -66,6 +66,8 @@ const LODGE = {
     mint: { name: 'Mint chip mitts', slot: 'hands', price: null, how: 'You find both on the hill, one at a time', wear: { hands: 'mitts', mitts: '#9fe8cf', cuffs: '#4a2f22' } },
     cosmic: { name: 'Cosmic claws', slot: 'hands', price: null, how: 'You find both on the hill, one at a time', wear: { hands: 'trigger', mitts: '#5a2fd0', cuffs: '#ff6bd0' } },
     goldmitt: { name: 'Golden mittens', slot: 'hands', price: null, how: 'You find both on the hill, one at a time', wear: { hands: 'puffy', mitts: '#e0a920', cuffs: '#fff3c4' } }
-  }
+  },
+  // Not something you wear, so it has no picture on the shelf: it is under Gear, My skis (rig.js). Hidden once, and for sale too.
+  mono: { id: 'gear:mono', name: 'Mono board', price: 600, at: 'brecroam', how: 'hidden at Breckenridge in a golden trunk, far from the trails' }
 };
 if (typeof module !== 'undefined') module.exports = LODGE;

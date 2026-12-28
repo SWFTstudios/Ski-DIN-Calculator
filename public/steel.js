@@ -44,11 +44,11 @@ export function steelFeet(p,dt){
   p.rock=follow(p.rock,p.rail?clamp(p.pedal-.65*p.shoved+.5*Math.min(.8,Math.abs(p.shoved))*Math.sin(p.wob*8)-.3*p.tipV+.12*Math.sin(p.wob*3.1),-1,1):0,30,dt);
   const along=Math.cos(p.yaw-(p.rail?p.turn:f?.way??p.turn)), face=along<0?-1:1, over=p.cross&&p.surface==='air'&&p.crossK<=1?1:0;
   if(p.rail){
-    const thin=p.rail.w<.25, sure=clamp(p.knack?.rails??1,.4,1), out=Math.abs(p.tip); // in the story, balance is a skill you still have to earn
+    const thin=p.rail.w<.25, sure=clamp(p.knack?.rails??1,.4,1)*Math.sqrt(p.gear?.pair??1), wait=SETTLE/(p.gear?.pair??1), out=Math.abs(p.tip); // in the story, balance is a skill you still have to earn
     if(!p.slim&&!p.cross)p.stood=(Math.sign(p.tip)||1)*face;
-    p.evenT=!thin||Math.abs(along)<.9||p.press||out>(p.evenT>SETTLE?UNEVEN:EVEN)*sure||Math.abs(p.tipV)>1.1?0:p.evenT+dt;
-    const going=p.sideTime>(p.low?0:.06)?p.sideWay:0, both=p.evenT>SETTLE||going&&p.pair>.5&&out<.6&&thin; // pushing off from both, you stay on both until you go
-    p.slim=follow(p.slim,thin?1:0,20,dt);p.pair=follow(p.pair,both?1:0,both?9:14,dt);
+    p.evenT=!thin||p.mono||Math.abs(along)<.9||p.press||out>(p.evenT>wait?UNEVEN:EVEN)*sure||Math.abs(p.tipV)>1.1?0:p.evenT+dt;
+    const going=p.sideTime>(p.low?0:.06)?p.sideWay:0, both=p.evenT>wait||going&&p.pair>.5&&out<.6&&thin; // pushing off from both, you stay on both until you go
+    p.slim=follow(p.slim,thin&&!p.mono?1:0,20,dt);p.pair=follow(p.pair,both?1:0,both?9:14,dt);
     // The foot on the side you are going has to be free, so the other one takes over. Otherwise it is the side you lean to.
     p.standOn=(going&&p.low&&p.pair<.5?-going:out>.22?Math.sign(p.tip):0)*face||p.standOn||Math.sign(p.stood)||1;
     step(p,p.standOn,going&&p.low?17:9,dt);
@@ -65,8 +65,8 @@ export const STEEL={heeled:0,heelK:0,flewOn:0,bridged:0,decked:0,stomp:0,seesaw:
 
 /* How far each foot moves out from where the pose would put it, before anything rests on the steel. */
 export function steelGap(p,lateral,forward){
-  const w=p.planted, a=Math.abs(lateral), hop=Math.abs(p.turnDir)===1?Math.max(0,p.swung)**.7:p.swung*.4;
-  return [1,-1].map(s=>{const lead=clamp(-s*lateral);const thin=mix(mix(TOGETHER,p.stood*s>0?0:HANG,p.slim*Math.abs(p.stood)),ROOF-.008*(s<0),p.pair*p.slim);return w*(mix(thin-STAND,.085+.045*lead*pedalling(p,lateral).much,ease((a-.15)/.6)))*(1-hop)-.1*hop;});
+  const w=p.planted, a=Math.abs(lateral), broad=p.gear?.fat>1?.044*(p.gear.fat-1):0, hop=Math.abs(p.turnDir)===1?Math.max(0,p.swung)**.7:p.swung*.4;
+  return [1,-1].map(s=>{const lead=clamp(-s*lateral);const thin=mix(mix(TOGETHER+broad,p.stood*s>0?0:HANG+broad,p.slim*Math.abs(p.stood)),ROOF-.008*(s<0)+broad*.7,p.pair*p.slim);return w*(mix(thin-STAND,.085+.045*lead*pedalling(p,lateral).much,ease((a-.15)/.6)))*(1-hop)-.1*hop;});
 }
 // + is a heel pedal, - a toe pedal.
 function pedalling(p,lateral){const way=clamp(1.25*p.rock*lateral,-1,1);return {way,much:Math.abs(way)};}
