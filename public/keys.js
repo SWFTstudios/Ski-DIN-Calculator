@@ -27,8 +27,24 @@ const KEYS={
       tail:[[n.brake,n.keys?'Tap to stay up':'Lean back to stay up'],[n.push,'Pull back if you tip too far'],[turn,'Butter'],[n.pop,'Pop out of it']],
       nose:[[n.push,n.keys?'Tap to stay up':'Lean forward to stay up'],[n.brake,'Pull back if you tip too far'],[turn,'Butter'],[n.pop,'Pop out of it']],
       rail:[[turn,'Balance'],[n.keys?n.tweak:'','Gently'],[lean,'Nose / tail press'],[n.pop+' + '+lean,'Press, '+turn+' to butter'],[n.pop,'Lift to pop'],...n.one?[]:[[n.jump,'Pop off and grab']]],
-      foot:[[n.body,'Walk'],[n.tweak,'Run'],[n.rodeoR,'Jump'],[n.rodeoL,'Sit'],[n.tail,'Crawl'],[n.nose,'Change your hold, or hands in pockets'],...look,[n.pop,'Pick up or put down your '+kit],[n.boots,'Boots'],[n.bindings,'Back into your '+kit]]
+      foot:[[n.body,'Walk'],[n.hands,'Hands'],[n.wave,'Wave'],[n.tweak,'Run'],[n.rodeoR,'Jump'],[n.rodeoL,'Sit'],[n.tail,'Crawl'],[n.nose,'Change your hold, or hands in pockets'],...look,[n.pop,'Pick up or put down your '+kit],[n.boots,'Boots'],[n.bindings,'Back into your '+kit]]
     }[state]).filter(([k])=>k);
+  },
+  /* The hints on screen with a keyboard: your steering keys drawn where they are under your fingers, the pop key under them, and a few more beside it.
+     Null when the steering has no keys of one letter each, or two feet of its own: then `hints` is shown as a short list. */
+  glance(state,board,n=plainKeys()){
+    const six=['rodeoL','push','rodeoR','left','brake','right'];if(!n.keys||n.feet||six.some(a=>!n[a]||n[a].length>1))return null;
+    const [cells,bar,rows]=({
+      snow:[{push:'Push',left:'Carve',brake:'Stop',right:'Carve'},'Hold, let go to pop',[['help','All keys']]],
+      stopped:[{rodeoL:'Sit',push:'Push off',left:'Turn',right:'Turn'},'Pop',[['bindings',board?'Unstrap':'Step out'],['ball','Snowball'],['camera','Camera'],['help','All keys']]],
+      air:[{rodeoL:'Rodeo',push:'Front flip',rodeoR:'Rodeo',left:'Spin',brake:'Backflip',right:'Spin'},n.one?'Hold + a direction: grab':'',n.one?[]:[[n.grab,'Grab']]],
+      land:[{push:'Nose press',left:'Spin',brake:'Tail press',right:'Spin'},'',[]],
+      tail:[{push:'Ease off',left:'Butter',brake:'Stay up',right:'Butter'},'Pop out',[]],
+      nose:[{push:'Stay up',left:'Butter',brake:'Ease off',right:'Butter'},'Pop out',[]],
+      rail:[{push:'Nose press',left:'Balance',brake:'Tail press',right:'Balance'},'Pop off',[]],
+      foot:[{rodeoL:'Sit',push:'Walk',rodeoR:'Jump',left:'Left',brake:'Back',right:'Right'},'',[['hands','Hands'],['wave','Wave'],['ball','Snowball'],['tweak','Run'],['help','All keys']]]
+    })[state];
+    return {cells:six.map(a=>[a,n[a],cells[a]||'']),bar:bar&&n.pop?['pop',n.pop,bar]:null,rows:rows.map(([a,t])=>[a,a in n?n[a]:a,t]).filter(([,k])=>k)};
   },
   table(board,n=plainKeys()){
     const turn=n.pair('left','right'), lean=n.pair('push','brake'), rodeo=n.pair('rodeoL','rodeoR'), both=(a,b)=>a&&b?a+' + '+b:'';
@@ -44,7 +60,7 @@ const KEYS={
     ['On rails and boxes',[[turn,'Keep your balance'],[lean,'Press the nose / tail'],[both(n.pop,lean),'Press and use '+turn+' to butter. Your hips keep the balance'],['Lift '+both(n.pop,turn),'Pop and turn. With assists, swap mid-rail or spin out near the end'],['Hold '+turn+', then '+n.pop,'Hop off to that side, or onto the next rail'],['Pretzel','Reverse the last turn for a 270 out'],['K-Fed','On skis, front swap through downhill, then reverse for a 270 out'],[!n.one&&n.jump,'Pop off into a grab']]],
     ['Standing still',[[n.boots,'Buckle or loosen your boots'],[n.bindings,board?'Unstrap, or strap back in':'Step out of your skis, or click back in'],[n.body,'Walk, once you are out.'+(n.tweak?' '+n.tweak+' runs':'')],[n.pop,'On foot: pick up your '+(board?'board':'skis')+' and carry '+(board?'it':'them')+', or put '+(board?'it':'them')+' down'],[n.rodeoL,'Sit down in the snow, or get up'],[n.rodeoR,'On foot: jump. Running, it is a long leap'],['Walk into a rail or a wall','On foot: climb over it, or up it. Run at a rail and you vault it'],[n.tail,'On foot: crawl, or stand up'],[n.nose,'On foot: carry your '+(board?'board':'skis')+' another way: '+(board?'under either arm, low, or behind your back':'on either shoulder, low in one hand, or against your chest')+'. With empty hands, into your pockets'],['Walk up to a high bar or a tight gap','On foot: you duck under it, or turn your shoulder and slip through'],[!n.one&&n.look,'Look around']]],
     ['Camera',[[cams,'First person, near, middle, far'],[n.action,'Action cam: GoPro, DJI and Insta360 lenses and mounts'],[n.lens,'Action cam settings'],[n.camera,'Next camera'],...n.keys?[['Right mouse','Hold to crouch, release to pop. Drag to grab.'],['Drag','Look around']]:[]]],
-    ['Ride',[[n.keys?(n.pause?n.pause+' or ':'')+'Esc':n.pause,'Pause'],[n.spot,'Marker. Tap to set it, tap again to go back to it at the same speed, hold to move it'],[n.restart,'Back to the top'],[n.ball,'Throw a snowball, standing or rolling. You carry five, and pack more when you stand still'],[n.record,'Start or stop recording your line'],[n.hand,'Camera pole to your other hand'],[n.sound,'Slope sounds on or off'],[n.help,'This list']]]
+    ['Ride',[[n.keys?(n.pause?n.pause+' or ':'')+'Esc':n.pause,'Pause'],[n.spot,'Marker. Tap to set it, tap again to go back to it at the same speed, hold to move it'],[n.restart,'Back to the top'],[n.hands,'On foot: what your hands can do. Then a number: wave, high five, fist bump, point, clap and more'],[n.wave,'On foot: wave, or a high five with a friend beside you'],[n.ball,'Throw a snowball, standing or rolling. You carry five, and pack more when you stand still'],[n.record,'Start or stop recording your line'],[n.hand,'Camera pole to your other hand'],[n.sound,'Slope sounds on or off'],[n.help,'This list']]]
     ].map(([h,rows])=>[h,rows.filter(([k])=>k)]).filter(([,rows])=>rows.length);
   }
 };
