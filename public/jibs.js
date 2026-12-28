@@ -96,6 +96,13 @@ export function drawRail(f, at, top, floor, leg, parent) {
     else if (f.box) strip(along((d, y) => [at(d, side * (r + .004), y - .06), at(d, side * (r + .004), y - .295)]), 'thin', print, parent, side > 0);
     else { const wide = Math.min(1.05, .4 / r), R = r + .006; strip(along((d, y) => [2, 1, 0, -1, -2].map(k => at(d, side * Math.cos(k / 2 * wide) * R, y - r + Math.sin(k / 2 * wide) * R))), 'tall', print, parent, side > 0); }
   }
+  // A printed board under a thin rail, from the steel to just over the snow.
+  if (f.skirt) { const n = Math.max(3, Math.ceil((f.off - f.on) / .4)), len = (f.off - f.on) / n, which = Math.floor(rand(f.s * 3 + f.x) * 4) % 4;
+    for (const side of [-1, 1]) strip(Array.from({ length: n + 1 }, (_, i) => { const d = f.on + len * i, y = top(d) - .06; return [[at(d, side * .022, y), at(d, side * .022, Math.min(y - .02, floor(d, 0) + .03))], i ? len : 0]; }), 'tall', which, parent, side > 0); }
+  // A handrail with upright bars, 14 cm apart, down to a lower rail.
+  if (f.bars) { const p = [], q = [], n = Math.round((f.off - f.on) / .14), W = .009; for (let i = 0; i <= n; i++) { const d = mix(f.on + .06, f.off - .06, i / n), y = top(d) - .03, low = Math.min(y - .05, floor(d, 0) + .14); for (const [x, z] of [[-W, 0], [W, 0], [0, -W], [0, W]]) p.push(...at(d + z, x, y).toArray(), ...at(d + z, x, low).toArray()); const k = i * 8; q.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 4, k + 5, k + 6, k + 6, k + 5, k + 7); }
+    const g = shape(p, q); g.computeVertexNormals(); solid(g, paint(f.colour, { side: THREE.DoubleSide }), parent);
+    sweep(Array.from({ length: steps + 1 }, (_, i) => { const d = mix(f.on + .06, f.off - .06, i / steps); return at(d, 0, Math.min(top(d) - .08, floor(d, 0) + .16)); }), [[.02, 0], [.02, -.035], [-.02, -.035], [-.02, 0]], color, parent); }
   if (f.bone) vertebrae(f, at, top, parent);
   if (f.giant) dress(f, at, top, floor, parent);
   for (const o of postsOf(f, top, floor)) { leg(at(o.d, o.x, o.y), at(o.d, o.out, o.g), o.w, o.l); if (!f.street && !f.box && !f.tube && o.x > 0) leg(at(o.d, 0, o.y), at(o.d, 0, o.y - .28), .04, .06); }
