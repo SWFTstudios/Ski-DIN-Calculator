@@ -17,7 +17,7 @@ export function clean(buf, as) {
   const n = new DataView(buf).getUint32(4); if (n > 16384 || 8 + n >= b.length) return null;
   let h; try { h = JSON.parse(new TextDecoder().decode(b.subarray(8, 8 + n))); } catch { return null; }
   const words = (l, most) => Array.isArray(l) && l.length > 0 && l.length <= most && l.every(k => typeof k === 'string' && /^[\w-]{1,24}$/.test(k));
-  if (!h || h.v !== 1 || h.hz !== 15 || !Number.isInteger(h.n) || h.n < 15 || h.n > 4502 || !RUN.test(h.run) || !words(h.cols, 200) || !words(h.grabs, 100)) return null;
+  if (!h || h.v !== 1 || h.hz !== 15 || !Number.isInteger(h.n) || h.n < 15 || h.n > 4502 || !RUN.test(h.run) || !words(h.cols, 400) || !words(h.grabs, 100)) return null;
   const rails = {}; for (const [k, r] of Object.entries(h.rails && typeof h.rails === 'object' ? h.rails : {}).slice(0, 200)) if (/^\d{1,4}$/.test(k) && Array.isArray(r) && r.length === 2 && r.every(Number.isFinite)) rails[k] = r;
   const { run, ...who } = as ? stranger(card(h), as) : card(h), text = new TextEncoder().encode(JSON.stringify({ v: 1, hz: 15, n: h.n, cols: h.cols, grabs: h.grabs, rails, points: Math.round(num(h.points, 1e7)), top: num(h.top, 100), ...who, run: h.run }));
   const out = new Uint8Array(8 + text.length + b.length - 8 - n); out.set(b.subarray(0, 4)); new DataView(out.buffer).setUint32(4, text.length); out.set(text, 8); out.set(b.subarray(8 + n), 8 + text.length);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import academy from '../public/academy.js';
 import setups from '../public/setups.js';
-import {spawn,advance,release,loadPad} from '../public/freeride.js';
+import {spawn,advance,release,loadPad,pop} from '../public/freeride.js';
 import {makeCourse} from '../public/course.js';
 const {words}=academy, HZ=1/60;
 import howto from '../public/howto.js';
@@ -10,7 +10,7 @@ import TRICKS from '../public/tricks.js';
 import {RUNS} from '../public/course.js';
 import {dial} from '../public/rider.js';
 import {moveOf} from '../public/trickmoves.js';
-import {rideMove} from '../public/movelist.js';
+import {rideMove,balance} from '../public/movelist.js';
 const spotOf=(c,q)=>{const f=q.name&&c.features.find(f=>f.name===q.name);assert.ok(!q.name||f,q.name);return f;};
 test('Every trick says how to do it in the game, in every way of playing, and has somewhere to practise',()=>{
   const n=setups.SETUPS.names(setups.SETUPS.forKeys());
@@ -22,6 +22,7 @@ test('Every trick says how to do it in the game, in every way of playing, and ha
     if(t.motion.grab)assert.ok(rows.some(r=>r.part==='Grab'),t.id+' has no way to grab '+t.motion.grab);
   }
 });
+// The riders here have Tricks on Guided, which is how the lab always rides (dropAt's `lab` in world.js).
 // A key is all the way or nothing: two together lean into the corner, and Q and E are a set angle.
 const onKeys=(g,keys)=>keys&&g.x&&g.y?{...g,...Math.abs(g.x)>Math.abs(g.y)?{x:Math.sign(g.x),y:Math.sign(g.y)}:{x:Math.sign(g.x)*.55,y:Math.sign(g.y)*.83}}:g;
 const callOf=t=>rideMove(moveOf(t,howto.plan(t,dial(t.sport==='board')))).p.feat?.name;
@@ -64,4 +65,28 @@ test('The lab counts the trick you came for, and not another one',()=>{
   assert.ok(ok('720','Left 720°'),'a grab the trick is not named after is your own choice');
   assert.ok(!ok('sw360','Left 360°'));assert.ok(ok('swap','Railslide · Front swap · Right 90° off'));assert.ok(!ok('swap','Railslide · Right 90° off'));assert.ok(ok('270out','Railslide · Left 270° off · Mute'));assert.ok(!ok('270out','Railslide · Left 90° off'));
   for(const t of TRICKS.all.filter(howto.judged)){const m=moveOf(t,howto.plan(t,dial(t.sport==='board')));if(m)assert.ok(howto.landed(t,callOf(t),{name:callOf(t)}),t.id);}
+});
+test('Slides with the rail on one side, and slides on one end of the board, can be done at their practice rail with the listed controls',()=>{
+  const bad=[], list=TRICKS.all.filter(t=>t.motion.stand||t.motion.side&&t.motion.kind==='rail');assert.ok(list.length>28);
+  for(const t of list){
+    const m=t.motion, board=t.sport==='board', stand=m.stand||[0], q=howto.spot(t), c=makeCourseOnce(q.run), f=spotOf(c,q), side=Math.sign(m.in);
+    const p=Object.assign(spawn(c,f.s-q.back,f.x+(q.x||0)),{own:true,v:q.v,going:true,level:'intermediate',board});p.grade=c.pitch(p.s);p.vy=p.v*p.grade/Math.hypot(1,p.grade);p.heading=0;p.yaw=p.turn=q.turn||0;
+    const alone=!!m.out&&!howto.steps(t,words('touch'),dial(board)).at(-1).do.length;let low=false,sat=0,swapped=0,back=false,out=0,done=false;const go=board?.5:.3;
+    for(let i=0;i<60*10&&!done;i++){
+      const left=(f.s+f.on-p.s)/Math.max(1,p.v), end=(f.s+f.off-p.s)/Math.max(1,p.v), time=i*HZ;p.move=p.gas=0;
+      if(p.surface==='snow'){if(sat)done=true;else{if(left<go+.45&&!low){loadPad(p,0,0,c);low=true;}if(left<go&&low===true){release(p,c);if(p.surface==='snow')pop(p,c);low='up';}}}
+      if(p.surface==='air'&&!sat)p.move=side;
+      if(p.rail){
+        sat||=time;back||=swapped&&time-swapped>.15;const on=time-sat, turn=m.swap||0;
+        if(turn&&!swapped&&on>.95){pop(p,c);swapped=time;}
+        const n=turn?swapped?1:0:on<1.05?0:1, w=stand[Math.min(n,stand.length-1)];
+        if(!alone&&!out&&end<.25&&(!turn||swapped)){pop(p,c);out=time;}
+        p.move=balance(p);p.gas=on>.05&&!(alone&&end<.3)&&!(turn&&n&&stand.length<2)?w:0;
+      }else if(p.surface==='air'&&sat){const turn=out?m.out:swapped&&!back?m.swap:0;p.move=(Math.abs(turn)>90?Math.abs(p.yaw-p.startYaw)<Math.abs(turn)*.8*Math.PI/180:time-(out||swapped)<.15)?Math.sign(turn):0;}
+      advance(p,c,HZ,board,false);
+    }
+    const call=callOf(t);if(process.env.SAY)console.log(t.id,'|',call,'|',p.feat?.name,'| falls',p.stats.falls);
+    if(p.stats.falls||!howto.landed(t,call,p.feat))bad.push(`${t.id}: wanted ${call}, landed ${p.feat?.name}, falls ${p.stats.falls}`);
+  }
+  assert.deepEqual(bad,[]);
 });
