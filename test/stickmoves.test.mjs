@@ -21,7 +21,7 @@ test('A stick already held back or forward at the pop goes straight into the fli
     let early=0;
     const p=hit({level,board},(p)=>{p.gas=way;},(p,t)=>{if(t<=.2)early=p.pitch;p.gas=Math.abs(p.pitch)<3?way:0;if(level==='advanced'&&Math.abs(p.pitch)>=5&&Math.abs(p.flip)>1)p.gas=-way*.5;});
     assert.ok(early*way>1,'turning within a fifth of a second '+early);
-    if(level!=='advanced')assert.match(p.msg,way<0?/ackflip/:/ront flip/);
+    if(level!=='advanced')assert.match(p.msg,way<0?board?/Wildcat/:/ackflip/:board?/Tamedog/:/ront flip/);
   }
 });
 test('Tucked before pressing pop stays a tuck, and rolling off a jump on the brake is not a backflip',()=>{
