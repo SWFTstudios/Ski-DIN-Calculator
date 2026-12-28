@@ -290,7 +290,7 @@ async function start3d() {
     COURSE = await import('./course.js'); await loadTime(); await openBuilder(); await openContests(); await loadStory(); await loadCalls(); await loadSquad(); await loadFinds().catch(e => console.warn(e));
     W = m.makeWorld($('canvas'), { hud, cheer: (list, n) => FINDS?.cheer(list, n), taped, graphics: S.graphics || 'auto', helmetLamp: S.lamp !== 'off', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, hour: () => TIME.hour(), weather: { time: S.time || 'go', sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.circle(S.circle !== false); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots(Object.assign([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))], { seats: [0, 1, 2].map(() => GUESTS.tag()) })); SQUAD.sync(); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
-    import('./hangui.js').then(m => { HANG = m.makeHangUI({ world: () => W, online: ONLINE, card: $('chat'), clear: clearPads, purse: $('purse'), shop: () => { inShop = true; rail = 'lodge'; location.hash = 'gear'; }, shelf: () => SHELVES, rest: () => gameTime() ? () => TIME.ask() : null, lift: () => { PICK?.here(); rideOptions('mountain'); }, about: () => { const p = W.stats(), s = p.stats, run = W.currentRun(), t = r => COURSE.RUNS[r]?.name.split(' · ').pop(), m = COURSE.mountainOf(run), spots = Object.keys(COURSE.RUNS).filter(r => r !== run && m && COURSE.mountainOf(r) === m && !COURSE.RUNS[r].open); return { ...W.weatherNow(), top: WARDROBE.shelf('gtop', S.wear?.gtop)?.name || '', name: S.name, trail: t(run) || 'that run', points: p.points, trick: s.bestName, score: s.best, falls: s.falls, done: !!p.done, trails: spots.map(t).filter(Boolean) }; } }); }).catch(e => console.warn(e)); import('./picker.js').then(m => { PICK = m.makePicker({ speed: v => SPEED.text(v), W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, events: id => CONTEST?.events(id) || [], old: plainMap, can: p => !!MENU[p]?.show(), art: c => WORLDART?.(c) || '', about: (run, name) => GALLERY?.show(run, name), leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openMeet(); openContest(); openStory(); GHOSTS.ready(); GUESTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
+    import('./hangui.js').then(m => { HANG = m.makeHangUI({ world: () => W, online: ONLINE, card: $('chat'), clear: clearPads, purse: $('purse'), shop: () => { inShop = true; rail = 'lodge'; location.hash = 'gear'; }, shelf: () => SHELVES, rest: () => gameTime() ? () => TIME.ask() : null, lift: () => { PICK?.here(); rideOptions('mountain'); }, about: () => { const p = W.stats(), s = p.stats, run = W.currentRun(), t = r => COURSE.RUNS[r]?.name.split(' · ').pop(), m = COURSE.mountainOf(run), spots = Object.keys(COURSE.RUNS).filter(r => r !== run && m && COURSE.mountainOf(r) === m && !COURSE.RUNS[r].open); return { ...W.weatherNow(), top: WARDROBE.shelf('gtop', S.wear?.gtop)?.name || '', name: S.name, trail: t(run) || 'that run', points: p.points, trick: s.bestName, score: s.best, falls: s.falls, done: !!p.done, trails: spots.map(t).filter(Boolean) }; } }); }).catch(e => console.warn(e)); import('./picker.js').then(m => { PICK = m.makePicker({ speed: v => SPEED.text(v), W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, events: id => CONTEST?.events(id) || [], old: plainMap, where: () => mini?.now, goal: () => GOAL, aim: o => { GOAL = o; }, can: p => !!MENU[p]?.show(), art: c => WORLDART?.(c) || '', about: (run, name) => GALLERY?.show(run, name), leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title, flag: $('goal'), goal: () => GOAL, there: o => { GOAL = null; said('You made it: ' + o.name); }, name: run => W.runs()[run] || 'This run', ride: () => SCHOOL.busy || PARTY.on ? null : W.atlas() }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openMeet(); openContest(); openStory(); GHOSTS.ready(); GUESTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
@@ -513,7 +513,7 @@ function hud(p){
   put('surface',paused?'Paused':rail?status:centered?'Ride on or pop':now?(ready&&Math.abs(side)>.6?(side>0?'← Pop!':'Pop! →'):'Pop!'):lip!==null&&lip<1.1?(p.gas>.35?'Tucked, wait for the lip':'Tuck in'):status);
   recording(p);TIME?.tick();STORY?.tick(p);CALLS?.tick(p);SQUAD?.tick(p);
   // The trail you came onto is already the top line, so it isn't said twice.
-  put('called',p.ttl>0&&!HUD.says(p.msg)&&!(trailKey&&W.atlas().course.trails?.some(t=>t.title===p.msg))?p.msg:'');
+  put('called',performance.now()<saidTill?saidWhat:p.ttl>0&&!HUD.says(p.msg)&&!(trailKey&&W.atlas().course.trails?.some(t=>t.title===p.msg))?p.msg:'');
   const rep=p.review;
   put('repReadout',rep&&p.reviewTime>0&&!air&&!rail?
     (rep.miss?'Miss · ':'')+(rep.center===null?'':rep.center+'% centered · ')+rep.error+'° off · '+rep.hit.toFixed(1)+' m/s impact':'');
@@ -546,6 +546,8 @@ function drawTurn(p){
 $('turnOff').onclick=()=>W.takeTurn();
 /* The small map, and signs to the trails near you. Lessons and split screen go without. Tap the map for the big one. */
 let mini=null, marks=null, trailKey='';
+let GOAL=null, saidWhat='', saidTill=0; // the waypoint you set on the big map (waypoint.js), until you get there. It points the way and steers nothing.
+const said=t=>{saidWhat=t;saidTill=performance.now()+3200;};
 function guide(on,w,h){
   if(!mini)return;const show=on&&view==='ride'&&!SCHOOL.busy&&!PARTY.on, ride=show?W.atlas():null;
   mini.draw(ride,S.mini||'on',w,h,marks.draw(ride,S.marks!==false,w,h));
@@ -556,7 +558,7 @@ function guide(on,w,h){
 let modeShown='';setInterval(()=>{if(view!=='ride'||!W)return;const m=modeNow().id;if(m!==modeShown){modeShown=m;drawName();}},900);
 const modeNow=()=>PLAYMODE.modeOf({split:PARTY.on,code:ONLINE.code,lobby:ONLINE.lobby||!!ONLINE.pub,joined:ONLINE.joined,others:ONLINE.others,lesson:SCHOOL.busy,contest:CONTEST?.on,story:STORY?.on});
 function drawName(){const t=trailKey&&mini?.trail, el=$('riderName');el.innerHTML=t?`${t.level?'<i></i>':''}<em>${esc(t.title)}</em>`:esc(modeNow().name+' · '+(S.sport==='board'?'Snowboard':'Ski'));el.dataset.level=t?t.level:'';el.classList.toggle('onTrail',!!t);}
-$('miniMap').onclick=()=>{PICK?.here();rideOptions('mountain');};
+$('miniMap').onclick=()=>rideOptions('map');
 /* Buttons for your skis or board, there whenever you stand still: off, on, pick up, put down. */
 let HANG=null; // things to do at the base: hangui.js
 let kitKey='', moreMoves=false; // hopping, sitting, crawling, pockets and changing your hold share its second page
@@ -851,9 +853,10 @@ const MENU={
   party:{title:'Split screen',note:()=>PARTY.menu.note(),html:()=>PARTY.menu.html(),wire:()=>PARTY.menu.wire()},
   phone:{title:'Phone controller',note:()=>PHONE.menu.note(),html:()=>PHONE.menu.html(),wire:el=>PHONE.menu.wire(el)},
   // A page with `card` has a card under "Where to ride" (LINKS in places.js), so its tab only shows while you are on it.
+  map:{title:'Map',show:()=>!SCHOOL.busy&&!!PICK&&!!mini?.now,note:()=>GOAL&&GOAL.hill===mini.now?.id?GOAL.name:'',html:()=>PICK.big(),wire:el=>PICK.wireBig(el,()=>$('menuBack').click())},
   mountain:{title:'Where to ride',show:()=>!SCHOOL.busy,note:()=>W?.runs()[W.currentRun()]||'',html:()=>PICK&&W?PICK.html():'<p data-wait>The mountains are still loading.</p>',wire:el=>{if(PICK&&W)PICK.wire(el);else pickWait=()=>{if(el.querySelector('[data-wait]')){el.innerHTML=PICK.html();PICK.wire(el);}};}},
   hill:{title:'On the hill',show:()=>!SCHOOL.busy,
-    html:()=>`${W&&(COURSE.mountainOf(W.currentRun())||W.currentRun().startsWith('own2'))&&!PARTY.on?choice('mini','Small map while you ride',{on:'Map and trail signs',map:'Map only',off:'Off'},S.mini||'on'):''}
+    html:()=>`${W&&!PARTY.on?choice('mini','Small map while you ride',{on:'Map and trail signs',map:'Map only',off:'Off'},S.mini||'on'):''}
       ${PARTY.on?'':choice('crowd','Other riders on the hill',{real:'Like real life',busy:'Busy',few:'A few',off:'Nobody'},S.crowd||'real')+'<small>Like real life follows how many people each resort really sees: more on easy trails and near the base, hardly anyone far from the lifts. In a group, friends see the same ones. They stay away while a ghost is showing. Nobody keeps your friends’ riders away too.</small>'}
       ${PARTY.on?'':choice('marks','Markers on jumps, rails and trees',{1:'On',0:'Off'},+(S.marks!==false))}
       ${PARTY.on?'':choice('arrive','Arrive by lift or helicopter',{full:'The whole way',short:'Just the end',off:'Off'},S.arrive||'full')+'<small>Lifts on the real mountains, a helicopter in the backcountry. Any press skips it, and a place you have been to plays only the end.</small>'}
@@ -949,7 +952,7 @@ function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}
 const DOORS={
   story:['Story','One shot, a crew and a world tour',['story','crew']],
   calls:['Your phone','Texts, calls, looks and side challenges',['texts','kit','dares']],
-  mountain:['Mountain','Pick a place, weather and building',['mountain','finds','weather','gallery','worlds','parks','practice','hill']],
+  mountain:['Mountain','Pick a place, weather and building',['mountain','map','finds','weather','gallery','worlds','parks','practice','hill']],
   contests:['Contests','Slopestyle, halfpipe and races',['contests']],
   friends:['Friends','Ride together or split the screen',['online','ghosts','riders','party','match']],
   film:['Film','Your runs, replays and films',['record','film']],
@@ -961,6 +964,9 @@ const DOORS={
 const doorOf=k=>Object.keys(DOORS).find(d=>DOORS[d][2].includes(k))||'settings';
 const pagesOf=d=>[...DOORS[d][2],...d==='settings'?Object.keys(MENU).filter(k=>!Object.values(DOORS).some(x=>x[2].includes(k))):[]].filter(k=>MENU[k]&&(!MENU[k].show||MENU[k].show()));
 let menuPage='';
+// Tiles on the front of the menu that are a page or another part of the app: their words, and the picture that stands for them.
+const TILES={map:{line:'Tap to set a waypoint'},online:{title:'Ride online',line:'Up to eight friends, one mountain',pic:'door-friends'},party:{line:'Friends on this screen',pic:'laps'},ghosts:{line:'Race a friend’s best line',pic:'freeway'},match:{line:'Call a trick, pass the phone',pic:'superstar'}};
+const LINKS={gear:{title:'Gear'},tricks:{title:'Trick tips'},me:{title:'Me'}};
 // What is new in a section, for its card.
 const MOTION=matchMedia('(prefers-reduced-motion: reduce)');
 const LATELY={story:'story',calls:'texts',mountain:'weather',contests:'contests',friends:'online',film:'film',rider:'rider'};
@@ -970,57 +976,73 @@ function rideOptions(first=''){
   const doors=Object.keys(DOORS).filter(d=>pagesOf(d).length), run=W?.currentRun(), hill=W&&COURSE.MOUNTAINS.find(m=>m.id===COURSE.mountainOf(run)), name=SCHOOL.busy?'Your lesson':W?.runs()[run]||'The mountain', p=W?.stats();
   const best=p?.stats?.bestName, place=hill&&!SCHOOL.busy?hill.name:'', sofar=!SCHOOL.busy&&p?.points>0?p.points.toLocaleString('en-US')+' points so far'+(best?', best '+best:''):'';
   const hillPic=hill&&PICK?.painted(hill.id)?hill.id:'', light=shadeNow;
+  let side=PLAYMODE.sideOf(modeNow());const direct=first==='map'; // the small map was tapped while riding, so closing the big one rides on
   openSheet(`<div class="pauseMenu" style="--shade:${light()}"><canvas class="flakes" aria-hidden="true"></canvas>
     <div class="menuHome" tabindex="-1"><header><p class="held"><i aria-hidden="true"></i>Paused${place?' · '+esc(place):''}${gameTime()?' · '+TIME.stamp():''}</p><h2>${esc(place&&name.startsWith(place+' · ')?name.slice(place.length+3):name)}</h2>${sofar?`<p class="sofar">${esc(sofar)}</p>`:''}</header>
-      <button data-shut class="main">Keep riding</button>
-      <section class="modes" aria-label="Who you are playing with"></section>
-      <div class="extras">${PARTY.on?'':'<button id="lookOn">Look around</button>'}<button id="goTop">${CONTEST?.on?'Start over':'Restart run'}</button></div>
-      <nav aria-label="Menu">${doors.map((d,i)=>DECK.card(d,i-(doors.length-1)/2,{title:DOORS[d][0],line:DOORS[d][1],note:lately(d),hill:hillPic},esc)).join('')}</nav>
-      <div class="elsewhere"><a href="#tricks" data-leave class="forReal"><b>Trick tips</b><small>For real life</small></a><a href="#gear" data-leave>Gear</a><a href="#me" data-leave>Me</a></div></div>
-    <section class="menuSide" aria-labelledby="menuTitle"><div class="menuPic" aria-hidden="true"></div><div class="menuHead"><button id="menuBack" aria-label="Back to the menu">‹</button><div><h2 id="menuTitle"></h2><p id="menuLine"></p></div></div><div class="menuTabs" role="group" aria-label="Pages"></div><div class="menuPage" id="menuPage" tabindex="-1"></div></section>
+      <div class="sides" role="group" aria-label="Menu for"${SCHOOL.busy?' hidden':''}></div>
+      <section class="window"><div class="modes" aria-label="Who you are playing with"></div>
+        <button data-shut class="main">Keep riding</button>
+        <div class="extras">${PARTY.on?'':'<button id="lookOn">Look around</button>'}<button id="goTop">${CONTEST?.on?'Start over':'Restart run'}</button></div></section>
+      <nav aria-label="Menu"></nav></div>
+    <section class="menuSide" aria-labelledby="menuTitle"><div class="menuPic" aria-hidden="true"></div><div class="menuHead"><button id="menuBack" aria-label="Back to the menu">‹</button><div><h2 id="menuTitle"></h2><p id="menuLine"></p></div></div><div class="sideWindow"><button data-shut class="main">Keep riding</button></div><div class="menuTabs" role="group" aria-label="Pages"></div><div class="menuPage" id="menuPage" tabindex="-1"></div></section>
     <div class="lookBar"><button id="lookBack">Back</button><button id="lookCircle"></button><button id="lookShot" class="main">Take a photo</button><small></small></div></div>`);
   const root=sheet.firstElementChild, page=$('menuPage'), tabs=root.querySelector('.menuTabs');
   const dress=()=>page.querySelectorAll('.events [data-event]').forEach(b=>{const e=CONTEST?.find(b.dataset.event);b.classList.add('held-at');b.insertAdjacentHTML('afterbegin',`<img src="${DECK.placeOf(e?.run,e&&COURSE.mountainOf(e.run))}" alt="" loading="lazy" decoding="async">`);});
-  const fill=()=>{root.style.setProperty('--shade',light());page.innerHTML=MENU[menuPage].html();page.onclick=null;dress();MENU[menuPage].wire?.(page,()=>{const at=page.scrollTop;fill();page.scrollTop=at;},change);};
-  // Leave the rider in view, in the room the words, the cards and the page leave free. A lit card can send the camera somewhere (VIEWS in pausedeck.js).
-  let look={}, leaving=false, modeWas='';
-  // Who you are playing with. It changes while the menu is open: a friend joins, or the signal goes.
-  const modes=()=>{const el=root.querySelector('.modes'), html=PLAYMODE.strip(modeNow(),{leaving,fixed:SCHOOL.busy});if(html===modeWas)return;const had=el.contains(document.activeElement)&&document.activeElement.dataset.mode;modeWas=el.innerHTML=html;if(had)(el.querySelector(`[data-mode="${had}"]`)||el.querySelector('button'))?.focus({preventScroll:true});};
-  modes();const modeTick=setInterval(()=>root.isConnected?modes():clearInterval(modeTick),700);
-  const frame=()=>{
-    const tall=innerHeight>innerWidth, on=root.classList, H=innerHeight, V=innerWidth, side=root.querySelector('.menuSide'), deck=root.querySelector('.menuHome nav');
-    if(on.contains('looking')){W?.rest({look});return;}
-    if(tall&&V<900){W?.rest({y:(root.querySelector('.menuHome').offsetTop+70)/2/H-.5,look});return;}
-    const words=root.querySelector('.extras').getBoundingClientRect(), end=on.contains('inPage')?side.offsetLeft:V, low=(deck.offsetTop||H)-10, room=end-words.right;
-    // Beside the words if there is room, otherwise under them.
-    W?.rest(room>250?{x:(words.right+end)/2/V-.5-(end===V?.06:0),y:(low+20)/2/H-.5,look}:{x:end/2/V-.5,y:Math.min(.2,(words.bottom+low)/2/H-.5),look});
+  // The front of the menu, for one or for more.
+  const tileOf=k=>{const [kind,id]=k.includes(':')?k.split(':'):['door',k];if(kind==='go')return {kind,id,...LINKS[id]};if(kind==='door')return doors.includes(id)&&{kind,id,title:id==='mountain'?'Where to ride':DOORS[id][0],line:DOORS[id][1],note:id==='mountain'?'':lately(id),hill:hillPic};
+    const m=MENU[id];if(!m||m.show&&!m.show())return null;return {kind,id,title:m.title,...TILES[id],note:id==='map'&&m.note()?'Waypoint: '+m.note():id==='online'&&modeNow().id==='online'?'Your group: '+(ONLINE.others+1):''};};
+  // A part of the game that was still loading when you paused gets its tile once it is there.
+  let dealt='';const tilesNow=()=>side+DECK.FRONT[side].filter(k=>tileOf(k));
+  const deal=()=>{dealt=tilesNow();
+    const sw=root.querySelector('.sides'), had=sw.contains(document.activeElement);sw.innerHTML=PLAYMODE.sides(side);if(had)sw.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+    const g=DECK.bento(DECK.FRONT[side].map(tileOf).filter(Boolean));let i=0;const put=(t,size)=>t?DECK.card(t.id,i++,{...t,size},esc):'';
+    root.querySelector('nav').innerHTML=`<div class="top${g.beside.length?'':' alone'}">${put(g.big,'big')}${g.beside.map(t=>put(t,'beside')).join('')}</div>${g.mid.length?`<div class="mids" style="--n:${g.mid.length}">${g.mid.map(t=>put(t,'mid')).join('')}</div>`:''}<div class="smalls" style="--n:${g.small.length}">${g.small.map(t=>put(t,'small')).join('')}</div>`;peek();
   };
+  const peek=()=>{const cv=root.querySelector('nav canvas');if(cv)PICK?.peek(cv).then(ok=>{if(ok)cv.classList.add('ready');}).catch(e=>console.warn(e));};
+  // The pages of a section as tiles, the first one biggest. Each says what it is set to now.
+  const hubHtml=(door,list)=>`<div class="hub" style="--n:${list.length-1}">${list.map((k,i)=>{const m=MENU[k];let n='';try{n=m.note?.()||'';}catch{}return `<button data-page="${k}" class="tile ${i?'slab':'big'}" style="--i:${i}"><span class="face">${i?'':`<img src="${DECK.PIC(DECK.picOf(door,hillPic))}" alt="" style="object-position:${DECK.PICS[door][1]}">`}</span><span class="words"><b>${esc(m.title)}</b>${n?`<small>${esc(n)}</small>`:''}</span></button>`;}).join('')}</div>`;
+  // A page of settings: each choice in a pane of its own, with the words that belong to it.
+  const cells=()=>{const own=[...page.children], heads=own.filter(e=>e.matches('fieldset,label'));if(heads.length<2||own.some(e=>e.matches('div,section,form')))return;let cell=null;const grid=document.createElement('div');grid.className='setGrid';
+    for(const e of own){if(!cell||!e.matches('small,p')||e.id)grid.append(cell=Object.assign(document.createElement('div'),{className:'setBox'}));cell.append(e);}page.append(grid);};
+  const fill=()=>{root.style.setProperty('--shade',light());if(menuPage[0]==='@'){const d=menuPage.slice(1);page.innerHTML=hubHtml(d,pagesOf(d));page.onclick=null;return;}page.innerHTML=MENU[menuPage].html();page.onclick=null;cells();dress();MENU[menuPage].wire?.(page,()=>{const at=page.scrollTop;fill();page.scrollTop=at;},change);};
+  // Leave the rider in view, in the room the words, the cards and the page leave free. A lit card can send the camera somewhere (VIEWS in pausedeck.js).
+  let look={}, leaving=false, modeWas='', cameFrom='', hubOf='';
+  // Who you are playing with. It changes while the menu is open: a friend joins, or the signal goes.
+  const modes=()=>{const el=root.querySelector('.modes'), html=PLAYMODE.status(modeNow(),{leaving,fixed:SCHOOL.busy});if(html===modeWas)return;const had=el.contains(document.activeElement)&&document.activeElement.dataset.mode;modeWas=el.innerHTML=html;if(had)(el.querySelector(`[data-mode="${had}"]`)||el.querySelector('button'))?.focus({preventScroll:true});};
+  modes();deal();const modeTick=setInterval(()=>{if(!root.isConnected)return clearInterval(modeTick);modes();if(!menuPage&&tilesNow()!==dealt)deal();},700);
+  const frame=()=>{
+    if(root.classList.contains('looking')){W?.rest({look});return;}
+    // In the middle of the window, which is the menu's own or the one beside a page.
+    const b=root.querySelector(root.classList.contains('inPage')?'.sideWindow':'.window').getBoundingClientRect();if(!b.height)return;
+    const low=root.querySelector((root.classList.contains('inPage')?'.sideWindow':'.window')+'>.main').getBoundingClientRect().top;W?.rest({x:(b.left+b.right)/2/innerWidth-.5,y:(b.top+low)/2/innerHeight-.5,look});
+  };
+  const resized=()=>{frame();peek();};
   const see=d=>{if(!MOTION.matches)look=DECK.VIEWS[d]||{};frame();};
   const open=k=>{
-    CONTROLS.forget();PHONE.hidden();if(k!=='mountain'||menuPage==='mountain')PICK?.close();page.classList.remove('onMap');menuPage=k;const door=doorOf(k), list=pagesOf(door);$('menuTitle').textContent=DOORS[door][0];$('menuLine').textContent=DOORS[door][1];{const face=root.querySelector(`[data-door="${door}"] img`);root.querySelector('.menuPic').innerHTML=face?`<img src="${face.getAttribute('src')}" alt="" style="${face.getAttribute('style')}">`:'';}
-    tabs.hidden=list.length<2;tabs.innerHTML=list.filter(q=>!MENU[q].card||q===k).map(q=>`<button data-page="${q}" aria-pressed="${q===k}">${MENU[q].title}</button>`).join('');
-    root.querySelectorAll('[data-door]').forEach(b=>b.setAttribute('aria-current',b.dataset.door===door));
-    root.classList.add('inPage');fill();page.scrollTop=0;deck.light(door);see(door);
+    CONTROLS.forget();PHONE.hidden();if(k!=='mountain'||menuPage==='mountain')PICK?.close();page.classList.remove('onMap');menuPage=k;const hub=k[0]==='@', door=hub?k.slice(1):doorOf(k), list=pagesOf(door);$('menuTitle').textContent=DOORS[door][0];$('menuLine').textContent=DOORS[door][1];
+    root.querySelector('.menuPic').innerHTML=`<img src="${DECK.PIC(DECK.picOf(door,hillPic))}" alt="" style="object-position:${DECK.PICS[door][1]}">`;
+    tabs.hidden=hub||list.length<2;tabs.innerHTML=hub?'':list.filter(q=>!MENU[q].card||q===k).map(q=>`<button data-page="${q}" aria-pressed="${q===k}">${MENU[q].title}</button>`).join('');
+    root.classList.add('inPage');root.classList.toggle('onHub',hub);if(hub)hubOf=k;fill();page.scrollTop=0;tabs.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'});see(door);
   };
   const home=()=>{
-    const door=menuPage&&doorOf(menuPage), looked=root.classList.contains('looking');PICK?.close();CONTROLS.forget();PHONE.hidden();menuPage='';page.innerHTML='';root.classList.remove('inPage','looking');look={};leaving=false;modes();frame();
-    root.querySelectorAll('[data-door]').forEach(b=>b.removeAttribute('aria-current'));(looked?$('lookOn'):root.querySelector(`[data-door="${door}"]`))?.focus({preventScroll:true});
+    const looked=root.classList.contains('looking');PICK?.close();CONTROLS.forget();PHONE.hidden();menuPage=hubOf='';page.innerHTML='';root.classList.remove('inPage','onHub','looking');look={};leaving=false;modes();deal();frame();
+    (looked?$('lookOn'):cameFrom&&root.querySelector('nav '+cameFrom))?.focus({preventScroll:true});
   };
   const change=async(key,to)=>{const wait=SET[key](to);if(wait?.then){page.setAttribute('aria-busy','true');const ok=await wait;page.removeAttribute('aria-busy');if(!page.isConnected||!menuPage)return;if(!ok){fill();if($('runMsg'))$('runMsg').textContent='Couldn’t load that run. Check your signal and try again.';return;}}const at=page.scrollTop;fill();page.scrollTop=at;page.querySelector(`select[data-set="${key}"],[data-set="${key}"][data-to="${to}"]`)?.focus({preventScroll:true});};
   root.onclick=e=>{
     const b=e.target.closest('button,a');if(!b)return;const d=b.dataset;
-    if(d.mode){
+    if(d.side){side=d.side;deal();}
+    else if(d.mode){
       if(d.mode==='solo'){if(PARTY.on){shut();PARTY.leave();}else if(ONLINE.code){leaving=true;modes();}}
-      else if(d.mode==='leave'||d.mode==='stay'){leaving=false;if(d.mode==='leave')ONLINE.leave();modes();drawName();}
-      else{open(d.mode==='split'?'party':'online');page.focus({preventScroll:true});}
+      else{leaving=false;if(d.mode==='leave'){ONLINE.leave();side='solo';}modes();deal();drawName();}
     }
-    else if(d.door){if(b.getAttribute('aria-current')==='true')return home();open(d.door==='controls'&&padOn?'controller':pagesOf(d.door)[0]);page.focus({preventScroll:true});}
-    else if(d.page||d.go){open(d.page||d.go);tabs.querySelector('[aria-pressed=true]')?.focus();}
+    else if(d.door){cameFrom=`[data-door="${d.door}"]`;hubOf='';const list=pagesOf(d.door);open(d.door==='controls'&&padOn?'controller':list.length>2?'@'+d.door:list[0]);page.focus({preventScroll:true});}
+    else if(d.page||d.go){const k=d.page||d.go, front=b.closest('nav');if(front){cameFrom=`[data-page="${k}"]`;hubOf='';}else if(hubOf!=='@'+doorOf(k))hubOf='';open(k);if(front||root.querySelector('.menuTabs').hidden||b.closest('.hub'))page.focus({preventScroll:true});else tabs.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});}
     else if(d.set&&b.getAttribute('aria-pressed')!=='true')change(d.set,d.to);
     else if('leave' in d){goOn=false;shut();}
   };
   root.onchange=e=>{if(e.target.matches('select[data-set]'))change(e.target.dataset.set,e.target.value);};
-  const step=()=>{if(menuPage==='mountain'&&PICK?.at){page.querySelector('[data-up]').click();return;}home();};
+  const step=()=>{if(menuPage==='mountain'&&PICK?.at){page.querySelector('[data-up]').click();return;}if(menuPage==='map'&&direct&&!cameFrom)return shut();if(hubOf&&menuPage!==hubOf){const was=menuPage;open(hubOf);page.querySelector(`[data-page="${was}"]`)?.focus({preventScroll:true});return;}home();};
   $('menuBack').onclick=step;$('goTop').onclick=()=>{if(CONTEST?.on){goOn=true;shut();CONTEST.again()||W.resetRun();}else dropIn('');};
   // Look around: the words step aside, and dragging turns the camera round the moment you paused in.
   const say=t=>{root.querySelector('.lookBar small').textContent=t;};
@@ -1042,9 +1064,9 @@ function rideOptions(first=''){
   // Escape goes back one step at a time, and from the first screen back to the ride.
   const back=e=>{if(!root.isConnected||!root.matches('.inPage,.looking'))return;e.preventDefault();step();};
   frost();const deck=DECK.wake(root,{calm:()=>MOTION.matches,seen:see});
-  sheet.addEventListener('cancel',back);addEventListener('resize',frame);
+  sheet.addEventListener('cancel',back);addEventListener('resize',resized);
   if(first&&MENU[first])open(first);else frame();
-  sheet.addEventListener('close',()=>{sheet.removeEventListener('cancel',back);removeEventListener('resize',frame);deck.stop();menuPage='';PICK?.close();W?.rest();CONTROLS.forget();PHONE.hidden();if(view==='ride'&&goOn)setPaused(false);},{once:true});
+  sheet.addEventListener('close',()=>{sheet.removeEventListener('cancel',back);removeEventListener('resize',resized);deck.stop();menuPage='';PICK?.close();W?.rest();CONTROLS.forget();PHONE.hidden();if(view==='ride'&&goOn)setPaused(false);},{once:true});
 }
 let match=null;
 function drawMatch(){
