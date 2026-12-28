@@ -81,7 +81,7 @@ b-720|park|5|Backside 720|b-bs360,b-540|jump spin=-720 grab=mute|Use a jump with
 b-backflip|park|5|Backflip|b-bs360|jump flip=-360 across=1|Pop and turn the board across, chest down the hill;Head back and go over your heels;Turn the board straight again to land|Turn the hips first. Half turned, it becomes a rodeo.
 b-5050|park|2|50-50 box|b-turn|rail in=0 out=0 box=1|Line up straight;Board flat, knees bent;Look at the end|Any edge pressure will slide you off.
 b-board|park|3|Boardslide|b-5050,b-flat180|rail in=90 out=-90 box=1|Turn 90 as you hop on;Box between your feet;Turn back at the end|Check for a flat base and hips over the centre of the box.
-b-lip|park|4|Lipslide|b-board|rail in=-90 out=90 side=1|Come in alongside;Swing your tail over the rail;Land flat and centred|Carry enough speed to reach the end.
+b-lip|park|4|Lipslide|b-board|rail in=-90 out=90 side=1 clip=b-lipslide-back|Come in alongside;Swing your tail over the rail;Land flat and centred|Carry enough speed to reach the end.
 b-press|park|3|Nose press|b-5050|butter press=1|Shift your hips over your front foot;Straighten the back leg;Hold it, then level out|Move your hips, not only your shoulders.
 b-butter|park|3|Butter 180|b-press|butter spin=180|Press the nose;Wind up and swing the tail round;Land switch|Keep the edge light so it can slide.
 b-270on|park|5|270 on|b-lip,b-fs360|rail in=270 out=-90|Pop and look over your shoulder;Spot the rail;Land with it between your feet|Start on a wide, low box.
@@ -190,6 +190,12 @@ b-rocket|Rocket|rocket|4|b-nose|Front knee to the chest, back leg long.|Both han
   add('b-wildcat','Wildcat','board',5,['b-bs360'],{kind:'jump',flip:-360},['Ride up straight, weight to the back foot.','Pop off the tail and go back over it like a cartwheel.','Look for the snow and open up.'],'A slow, high pop beats a hard throw.','over the tail cartwheel');
   add('b-tamedog','Tamedog','board',5,['b-press','b-air'],{kind:'jump',flip:360},['Ride up straight, weight to the front foot.','Spring hard off the nose and go over it.','Knees in, then reach for the snow.'],'Without a real spring off the nose you only dive.','tame dog over the nose cartwheel');
   add('b-frontflip','Front flip','board',5,['b-tamedog'],{kind:'jump',flip:360,across:1},['Pop and turn the board across, chest down the hill.','Tuck your chin and fold over your toes.','Turn the board straight again to land.'],'Pop up before you fold, or you go straight down.','frontflip over the toes');
+  // Spins with a grab that the list above doesn't have yet. The loop below makes the other side of the ski ones.
+  for(const [n,grab,name,level] of [[360,'mute','mute',4],[540,'mute','mute',5],[720,'japan','japan',5],[720,'tail','tail grab',5],[1080,'mute','mute',5]])
+    add(n+grab,n+' '+name,'ski',level,[String(n),lookup(grab)?grab:'tailgrab'],{kind:'jump',spin:n,grab},['Pop first, then let your head and shoulders start the spin.','Pull your knees up to your hand and grab before halfway.','Let go to open up, and spot the landing.'],'If you can’t reach it, get smaller. Don’t fold down to the skis.',n+' '+grab);
+  for(const [id,n,grab,level,needs] of [['b-fs180-indy',180,'indy',4,['b-fs180','b-indy']],['b-bs180-method',-180,'method',5,['b-bs180','b-method']],['b-fs360-indy',360,'indy',4,['b-fs360','b-indy']],['b-bs360-mute',-360,'mute',4,['b-bs360']],
+    ['b-540-melon',540,'melon',5,['b-540','b-melon']],['b-bs720-melon',-720,'melon',5,['b-720','b-melon']],['b-fs900-tail',900,'tail',5,['b-fs900','b-tailgrab']]])
+    add(id,(n>0?'Frontside ':'Backside ')+Math.abs(n)+' '+grab,'board',level,needs,{kind:'jump',spin:n,grab},['Pop off a clean edge and let your head and shoulders start the spin.','Pull the board up to your hand once you are in the air.','Let go to open up, and spot the landing.'],'Grab late rather than early. A hand down at the lip kills the pop.',(n>0?'fs ':'bs ')+Math.abs(n)+' '+grab);
   more=false;
   for (const t of all.slice().filter(t=>t.sport==='ski' && (t.motion.spin>0||t.motion.dir) && t.motion.kind==='jump')){
     const title=t.name.replace(/^Switch /,'');
@@ -214,7 +220,7 @@ b-rocket|Rocket|rocket|4|b-nose|Front knee to the chest, back leg long.|Both han
     for(const [key,title,yaw,level] of [['50','50-50',0,3],['boardslide','boardslide',side*90,3],['lipslide','lipslide',-side*90,4]]){
       const crossing=yaw===0?'The board stays parallel to the rail.':key==='boardslide'?'The lead foot crosses the rail first.':'The rear foot crosses the rail first.';
       add('b-'+short+'-'+key,face+' '+title,'board',level,[key==='50'?'b-5050':'b-board'],
-        {kind:'rail',side,in:yaw,out:-yaw},[face+' approach. The rail is on the '+(side===1?'heel':'toe')+' side.',crossing,'The board realigns with travel on exit.'],crossing,
+        {kind:'rail',side,in:yaw,out:-yaw,...(yaw?{clip:'b-'+key+(key==='lipslide'?side>0?'-back':'':side<0?'-front':'')}:{})},[face+' approach. The rail is on the '+(side===1?'heel':'toe')+' side.',crossing,'The board realigns with travel on exit.'],crossing,
         short+' '+title+' '+(yaw===0?'5050 fifty fifty':key==='boardslide'?'board slide':'lip slide'));
     }
   }
@@ -229,6 +235,31 @@ b-rocket|Rocket|rocket|4|b-nose|Front knee to the chest, back leg long.|Both han
   }
 
   more=true;
+  /* Slides on one end of a snowboard, and one slide into the next. `stand` is where the weight goes on the rail: -1 the tail, 1 the nose, 0 the middle.
+     `clip` is the same move in the motion library, which the 3D rider rides. id | name | level | needs | on | stand | other | how | common fix */
+  for(const [id,name,level,needs,on,stand,other,how,fix] of `
+rail-nose-press|Rail nose press|4|b-bs-50,b-press|0|1||Ride on straight and settle over both feet;Slide your hips over the front foot and let the tail lift;Level out before the end|Move your hips along the board. Leaning only your shoulders tips you off the side.
+rail-tail-press|Rail tail press|4|b-bs-50,b-press|0|-1||Ride on straight and settle over both feet;Slide your hips over the back foot and let the nose lift;Level out before the end|Keep your shoulders in line with the rail, or the board starts to turn.
+nose-tail-press|Nose press into tail press|5|b-rail-nose-press,b-rail-tail-press|0|1,-1||Start in a nose press;Move your hips slowly through the middle;Settle over the back foot|Go through the middle. Throwing yourself back makes the board jump.
+tail-nose-press|Tail press into nose press|5|b-rail-nose-press,b-rail-tail-press|0|-1,1||Start in a tail press;Move your hips slowly through the middle;Settle over the front foot|Bring your hips forward first and let your shoulders follow.
+press-boardslide|Tail press into boardslide|5|b-rail-tail-press,b-board|0|-1|swap=90|Hold a tail press along the rail;Pop a little off the tail;Turn a quarter and land with the rail between your feet|Level your shoulders before you pop, so you land flat.
+noseslide|Noseslide|4|b-bs-boardslide|90|1||Get on as for a backside boardslide;Slide your hips over the front foot;Keep the board flat to the end|Stay flat on the base. A tipped board catches its edge.
+blunt|Blunt slide|5|b-bs-boardslide,b-rail-tail-press|90|-1||Get on as for a backside boardslide, a little farther across;Sit your weight over the back foot;Let the nose come up and hold it|Get your weight back after the board is on the rail, not on the way there.
+tailslide|Tailslide|4|b-bs-lipslide|-90|-1||Get on as for a backside lipslide;Slide your hips over the back foot;Keep the board flat to the end|Look at the end of the rail. Looking at your tail pulls your shoulder down.
+noseblunt|Noseblunt slide|5|b-bs-lipslide,b-rail-nose-press|-90|1||Get on as for a backside lipslide, all the way across;Slide your hips over the front foot;Let the tail come up behind|Bend the front knee under you, or the board runs away from your feet.
+blunt-boardslide|Blunt slide into boardslide|5|b-blunt|90|-1,0||Hold a blunt slide;Bring your hips back to the middle;Finish flat in a boardslide|Come up slowly, so the nose doesn’t slap down.
+boardslide-blunt|Boardslide into blunt slide|5|b-blunt|90|0,-1||Settle into a quiet boardslide;Slide your hips over the back foot;Let the nose come up|Find the boardslide first. From a wobble there is nothing to push on.
+blunt-noseslide|Blunt slide into noseslide|5|b-blunt,b-noseslide|90|-1,1||Hold a blunt slide;Move your hips through the middle;Settle over the front foot|Hips move, shoulders stay level.
+noseslide-blunt|Noseslide into blunt slide|5|b-blunt,b-noseslide|90|1,-1||Hold a noseslide;Move your hips through the middle;Sit over the back foot|Hips move, shoulders stay level.
+tailslide-noseblunt|Tailslide into noseblunt|5|b-tailslide,b-noseblunt|-90|-1,1||Hold a tailslide;Move your hips through the middle;Settle over the front foot|Hips move, shoulders stay level.
+noseblunt-tailslide|Noseblunt into tailslide|5|b-tailslide,b-noseblunt|-90|1,-1||Hold a noseblunt;Move your hips through the middle;Settle over the back foot|Hips move, shoulders stay level.
+noseblunt-lipslide|Noseblunt into lipslide|5|b-noseblunt|-90|1,0||Hold a noseblunt;Bring your hips back to the middle;Finish flat in a lipslide|Come back slowly, so the tail doesn’t slap down.
+blunt-swap|Blunt slide, swap, tailslide|5|b-blunt,b-tailslide|90|-1,-1|swap=-180|Hold a blunt slide;Pop off the tail and turn half way round;Land across the rail and settle over the back foot|Pop up, not along the rail, and keep the board under you.
+tailslide-swap|Tailslide, swap, noseslide|5|b-tailslide,b-noseslide|-90|-1,1|swap=180|Hold a tailslide;Pop off the tail and turn half way round;Land across the rail and settle over the front foot|Pop up, not along the rail, and keep the board under you.
+blunt-270|Blunt slide, 270 off|5|b-blunt,b-270out|90|-1|out=270|Hold a blunt slide to the end;Pop off the tail and turn your head first;Three quarters of a turn, then land|Wait for the end. Turning early drops you beside the rail.`.trim().split('\n').map(l=>l.split('|'))){
+    const extra=Object.fromEntries(other?[other.split('=')].map(([k,v])=>[k,+v]):[]);
+    add('b-'+id,name,'board',+level,needs.split(','),{kind:'rail',in:+on,out:-on-(extra.swap||0)||0,...(+on?{side:1}:{}),stand:stand.split(',').map(Number),clip:'b-'+id,...extra},how.split(';'),fix,'jib press '+(+on?'slide':'50-50'));
+  }
   later.forEach(f=>f());
   for(const [id,s] of [['b-270on',1],['b-270out',1]]){const t=lookup(id),m={...t.motion,in:-t.motion.in,out:-t.motion.out};add(id+'-bs','Backside '+t.name,'board',t.level,t.needs,m,t.how,t.fix,'bs');t.aliases=(t.aliases||'')+' '+t.name;t.name='Frontside '+t.name;}
   for(const [f,k,s] of [['frontside','fs',-1],['backside','bs',1]])for(const n of [540,720,900,1080])

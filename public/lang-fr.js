@@ -148,7 +148,7 @@ const FR = {
   'In the game': 'Dans le jeu', 'Left #%': 'Gauche # %', 'Right #%': 'Droite # %', 'Inside': 'Intérieur', 'Toe edge': 'Carre avant', 'Heel edge': 'Carre arrière',
   'Pink shows where to press and which edge works. It is worked out from the ride, not measured in a boot.': 'Le rose montre où appuyer et quelle carre travaille. C’est calculé d’après la descente, pas mesuré dans une chaussure.',
   /* trick tips: in real life, in the game, and the lab */
-  'In real life': 'Dans la vraie vie', 'What to learn': 'Quoi apprendre', 'Pop': 'Pop', 'Crouch': 'Accroupis-toi', 'Flip': 'Flip',
+  'In real life': 'Dans la vraie vie', 'Tail': 'Tail', 'Nose': 'Nose', 'Flat': 'À plat', 'What to learn': 'Quoi apprendre', 'Pop': 'Pop', 'Crouch': 'Accroupis-toi', 'Flip': 'Flip',
   'Flip and spin': 'Flip et rotation', 'Land': 'Pose', 'Do it': 'Fais-le', 'Swap': 'Swap', 'Press': 'Press',
   'Finish': 'Fin', 'Previous control': 'Commande précédente', 'Next control': 'Commande suivante', 'Want to try it?': 'Envie d’essayer ?', 'Into the lab': 'Au labo',
   'Landed in the lab: #': 'Posé au labo : #', 'The lab': 'Le labo', 'Tap twice': 'Touche deux fois', 'Show me': 'Montre-moi', 'In words': 'Avec des mots',

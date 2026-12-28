@@ -130,7 +130,7 @@ function makeOnboard(app){
   let drill=null, flew=0, down=0, full=false;
   function place(){
     const {t,q}=drill, f=q.name&&app.world().features().find(f=>f.name===q.name);flew=down=0;app.clear();
-    app.world().dropAt({s:f?Math.max(4,f.s-q.back):q.s,x:f?f.x:q.x,v:q.v,sw:q.sw});
+    app.world().dropAt({s:f?Math.max(4,f.s-q.back):q.s,x:f?f.x+(q.x||0):q.x,v:q.v,sw:q.sw,turn:q.turn,lab:true});
     const p=app.world().stats();drill.feat=p.feat;drill.falls=p.stats.falls;drill.over=false;drill.tries++;drawTally();
   }
   function drawDrill(){
@@ -154,7 +154,7 @@ function makeOnboard(app){
     // A straight air or a small hop may be too low for the game to name, so touching down is enough.
     const plain=call!==null&&!HOWTO.wanted(t,call).length&&flew>.35&&p.surface==='snow'&&!p.rail;
     if(!fell&&!feat&&!plain||call===null)return;
-    const ok=!fell&&(plain||HOWTO.landed(t,call,feat));drill.over=drill.q.run!=='superpipe';drill.went=ok?'good':'miss';
+    const ok=!fell&&(plain||HOWTO.landed(t,call,feat,p.goofy));drill.over=drill.q.run!=='superpipe';drill.went=ok?'good':'miss';
     if(ok){drill.good++;const s=app.state();s.lab={...s.lab,[t.id]:(s.lab?.[t.id]||0)+1};app.save();}
     const left=ENOUGH-drill.good;
     drill.say=ok?left>1?`Landed it. ${left} more.`:left===1?'Landed it. One more.':left===0?'Three landed. You’ve got it.':'Landed it again.':fell?'You fell. Straight back up for another go.':feat.name?`Not yet. That was: ${feat.name.replace(/Tweaked /g,'')}`:'Not yet. Nothing on that one.';
