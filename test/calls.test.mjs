@@ -30,13 +30,13 @@ test('A career of messages: the shop, the cracked phone, the job and the sponsor
   lap(['A']);assert.deepEqual(got.slice(1,3),['number','hi'],'Pip puts a number in the new phone, then writes');
   for(let i=0;i<30;i++)lap([['Straight air','Left 180 · Mute','Left 180 · Safety','Right 180 · Tail'][i%4]]);
   for(const id of ['seen','dares','job','paid','sponsor','new'])assert.equal(got.filter(x=>x===id).length,1,id);
-  assert.ok(got.indexOf('seen')<got.indexOf('job')&&got.indexOf('job')<got.indexOf('paid'));assert.ok(c.sponsor);assert.equal(money,GIFT+50);
-  p.stats={};p.done=false;see(p);p.feat={kind:'air',name:'Backflip',grab:'',air:1};assert.equal(see(p)[0].pay,5);p.feat={...p.feat};assert.equal(see(p).length,0,'the same trick pays once');
+  assert.ok(got.indexOf('seen')<got.indexOf('job')&&got.indexOf('job')<got.indexOf('paid'));assert.ok(c.sponsor);assert.equal(money,GIFT+25);
+  p.stats={};p.done=false;see(p);p.feat={kind:'air',name:'Backflip',grab:'',air:1};assert.equal(see(p)[0].pay,1);p.feat={...p.feat};assert.equal(see(p).length,0,'the same trick pays once');
 });
 test('The hat comes once, and Sal lets you owe a little on a phone, once',()=>{
   const c=calls();let got=0;const pay=n=>{got+=n;};assert.ok(hat(c,pay)&&c.cracked);assert.equal(hat(c,pay),false);assert.equal(got,GIFT);
-  assert.equal(buy(c,'flip',()=>true,44),false);let paid=0;assert.ok(buy(c,'flip',n=>(paid=n,true),45));assert.equal(paid,45);assert.equal(c.owes,30);assert.ok(!c.cracked);
-  assert.equal(calls(JSON.parse(JSON.stringify(c))).owes,30);assert.equal(buy(c,'brick',()=>true,39),false,'one debt at a time');
+  assert.equal(buy(c,'flip',()=>true,54),false);let paid=0;assert.ok(buy(c,'flip',n=>(paid=n,true),55));assert.equal(paid,55);assert.equal(c.owes,20);assert.ok(!c.cracked);
+  assert.equal(calls(JSON.parse(JSON.stringify(c))).owes,20);assert.equal(buy(c,'brick',()=>true,39),false,'one debt at a time');
 });
 const known=(more={})=>calls({got:['crack','number','hi','new','dares','tuck','seen'].map(id=>({id,read:true,reply:0})),model:'flip',n:{runs:5,lands:22},...more});
 test('Scenes wait for the bottom, calls for a stop, and texts come on the way down too',()=>{
@@ -67,8 +67,8 @@ test('Time of day decides what comes, and nothing waits for a clock that is not 
 });
 test('A challenge pays each mark once, then a little for beating yourself',()=>{
   const c=calls(), see=makeWatch(c), p=ride(), hold=time=>{p.hold={end:1,time};return see(p);};see(p);
-  assert.equal(hold(1.5).length,0);assert.deepEqual(hold(2.5).map(e=>[e.beat,e.pay]),[['juno',10]]);assert.equal(hold(2.4).length,0);
-  assert.deepEqual(hold(9).map(e=>[e.beat,e.pay]),[['tuck',60]],'two marks at once');assert.equal(hold(9.2).length,0);assert.equal(hold(10)[0].pay,5);
+  assert.equal(hold(1.5).length,0);assert.deepEqual(hold(2.5).map(e=>[e.beat,e.pay]),[['juno',2]]);assert.equal(hold(2.4).length,0);
+  assert.deepEqual(hold(9).map(e=>[e.beat,e.pay]),[['tuck',15]],'two marks at once');assert.equal(hold(9.2).length,0);assert.equal(hold(10)[0].pay,1);
   assert.equal(c.dares.tail.best,0);get(c,beat('hi'),()=>{});assert.equal(due(c,false).id,'king');
 });
 test('Saved messages survive being saved, half missing or broken',()=>{
