@@ -62,7 +62,7 @@ export function shelves(COURSE,runs,{party=false,can=()=>true}={}){
     cards.push({id:m.id,kind:'hill',trails,parks,shelf:m.made?'worlds':'resorts',name:m.name,place:m.place,facts:[some(trails,'trail','trails'),some(parks,'park','parks'),COURSE.roamOf(m.id)&&!party?'Ride anywhere':''].filter(Boolean),pic:PAINTED.includes(m.id)?`relief/${m.id}-card.webp`:'',...NOTES[m.id]});
   }
   for(const [run,name] of Object.entries(runs)){
-    if(COURSE.mountainOf(run)||COURSE.RUNS[run]?.open)continue;
+    if(COURSE.RUNS[run]?.school||COURSE.mountainOf(run)||COURSE.RUNS[run]?.open)continue;
     // A world a player built is a whole mountain with a map. It is free roam too, so not in split screen.
     if(run.startsWith('own2')){const w=!party&&decode(run);if(w){const [drop,longest]=sizeOf(w);cards.push({id:run,run,kind:'hill',trails:w.routes.length,parks:0,drop,longest,shelf:shelfOf(run),name,place:by(run),facts:[some(w.routes.length,'route','routes'),some(w.items.length,'piece','pieces')].filter(Boolean),pic:''});}continue;}
     const own=run.startsWith('own'), way=COURSE.wayOf(run), n=way?.features?.length||0;if(!way)continue;

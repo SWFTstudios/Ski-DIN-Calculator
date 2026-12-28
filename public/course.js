@@ -568,7 +568,7 @@ export const ACADEMY={
    speed you already have, with room in between to breathe and set up. */
 const hitAt=(name,size,s,[h,angle,table,land,width],step)=>({kind:'jump',name,size,s,x:0,h,angle,table,land,width,step});
 const HIT={S:[1.3,19,7,28,9],M:[2,21,13,36,9],L:[2.8,24,19,42,10],XL:[3.5,26,26,52,11]};
-export const JUMPRUN={
+export const JUMPRUN={school:true, // no card among the places to ride: the trick runs open it
   name:'The Jump Line',
   credit:'A made-up jump line for the trick runs.',
   length:1330,finish:1240,roughness:.2,ramp:8,
@@ -582,7 +582,7 @@ export const JUMPRUN={
     signs:[[24,15,'THE JUMP LINE','8 jumps, small to XL','#1c2433'],[76,14,'SMALL','Easy air','#1f7a43'],[290,14,'MEDIUM','More time','#1b46d1'],[545,15,'LARGE','Go big','#e07a12'],[850,15,'XL','All the time in the world','#1c2433'],[1180,16,'SLOW DOWN','The end is just below','#1f7a43']],
     guns:[150,480,820],nets:[]}
 };
-export const JIBRUN={
+export const JIBRUN={school:true,
   name:'The Rail Line',
   credit:'A made-up rail line for the trick runs.',
   length:800,finish:715,roughness:.2,ramp:8,
