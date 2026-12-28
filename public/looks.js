@@ -125,7 +125,7 @@ void main(){
     else if(look==11)f=vec3(.93,.03,.045)*pow(s,1.02)*.95+vec3(.07,.55,.5)*smoothstep(.94,1.,l)*.5;
     else if(look==12)f=mix(vec3(.004,.012,.05),vec3(.16,.40,.98),pow(s,1.08))+vec3(.75,.55,.05)*smoothstep(.8,1.,l);
     else if(look==13)f=mix(vec3(.035,.015,.012),vec3(1.,.58,.19),pow(s,1.08))+vec3(0.,.28,.55)*smoothstep(.85,1.,l);
-    else f=mix(mix(vec3(.09,.05,.13),vec3(.86,.42,.36),smoothstep(.05,.6,s)),vec3(1.,.86,.66),smoothstep(.5,1.,s))*.72+q*.28*vec3(1.1,.95,.85);
+    else f=mix(mix(vec3(.05,.05,.10),vec3(.86,.62,.30),smoothstep(.05,.55,s)),vec3(1.,.93,.66),smoothstep(.42,.9,s))*.68+q*.40*vec3(1.08,.98,.86);
     f+=g;f*=1.-(look==10?.45:.75)*far*far;c=mix(q,clamp(f,0.,1.),min(1.,a));
   }else if(look>=6){
     // The light of a day, not a camera: snow, sky and shadow each pulled their own way.
