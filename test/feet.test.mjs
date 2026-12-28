@@ -36,6 +36,16 @@ test('A hand button turns its own stick into that hand while the other stick kee
   assert.equal(grab(5,[0,0],[0,0]).grabbed,'Safety');assert.equal(grab(4,[0,1],[0,0]).grabbed,'Nose');
   const p=grab(5,[1,0],[0,0]);assert.equal(p.grabbed,'Safety');assert.ok(Math.abs(p.yaw)>1.5,'kept spinning');
 });
+test('In one jump the hand goes from grab to grab, and the same way twice gives the harder one',()=>{
+  const run=(kind,n,board,...ways)=>{const g=rig({kind,board,up:9});g.sticks([0,0],[0,0]);g.go(.05);g.hit(n);for(const [w,s] of ways){g.sticks([0,0],w);g.go(s);}return g.p.grabbed;}, up=[0,1], down=[0,-1], cuban=[-.7,-.7], side=[1,0], mid=[0,0];
+  for(const [kind,n] of [['xbox',5],['radio',1]]){
+    assert.equal(run(kind,n,false,[up,.4],[down,.4]).replace(/Tweaked /g,''),'Nose to Blunt');
+    assert.equal(run(kind,n,false,[cuban,.1],[mid,.1],[cuban,.35]).replace(/Tweaked /g,''),'Stalefish');
+    assert.equal(run(kind,n,false,[side,.1],[mid,.1],[side,.35]).replace(/Tweaked /g,''),'Liu Kang');
+    assert.equal(run(kind,n,false,[side,.1],[mid,.1],[side,.35],[up,.4]).replace(/Tweaked /g,''),'Liu Kang to Nose','a new direction starts with its ordinary grab');
+    assert.equal(run(kind,n,true,[cuban,.4]).replace(/Tweaked /g,''),'Method');
+  }
+});
 test('On a board one foot alone presses its end, the other foot balances, and twisting the feet butters',()=>{
   for(const goofy of [false,true]){
     const front=goofy?1:0, one=(i,v)=>i===front===true||front===i?[v,[0,0]]:[[0,0],v];

@@ -12,7 +12,7 @@ const KEYS={
       return ({
         snow:board?[[L+' + '+R,'Same way: carve, tuck, stop'],['Against each other','Turn the board and slide'],['One foot alone','Press that end'],pop,all]:[[L+' + '+R,'Same way: carve, tuck, stop'],['Tips together','Pizza'],['Tips apart','Skate when slow'],pop,all],
         stopped:[[L+' + '+R,'Both forward: push off'],[n.boots,'Boots'],[n.bindings,board?'Unstrap':'Step out of skis'],[n.camera,'Camera'],all],
-        air:[[L+' + '+R,'Same way: spin, flip'],...board?[['Against each other','Shifty']]:[['Tips apart','Spread eagle'],['One foot ahead','Daffy']],[n.rodeoL+', '+n.rodeoR,'Left or right hand grabs, its stick picks where']],
+        air:[[L+' + '+R,'Same way: spin, flip'],...board?[['Against each other','Shifty']]:[['Tips apart','Spread eagle'],['One foot ahead','Daffy']],[n.rodeoL+', '+n.rodeoR,'Grab: that side’s stick picks which. The same way twice, the harder one']],
         tail:[[front,'Your balance'],[back,'Let up to come down'],['Against each other','Butter'],[n.pop,'Pop out of it']],
         nose:[[back,'Your balance'],[front,'Let up to come down'],['Against each other','Butter'],[n.pop,'Pop out of it']],
         rail:board?[[L+' + '+R,'Sideways: balance'],['One foot alone','Press that end'],[n.pop,'Lift to pop']]:[['One foot ahead, one back','Shove to stay up'],[L+' + '+R,'Sideways: balance'],[n.pop,'Lift to pop']]
@@ -36,7 +36,7 @@ const KEYS={
     const two=n.feet&&[['Two feet',[[n.feet.left,'Your left foot, as you see it from behind'],[n.feet.right,'Your right foot'],['Both the same way','Everything steering does: carve, tuck, stop, spin and flip. One stick alone does it by half'],
       ...board?[['Against each other, sideways','Turns the board under you: a slide on your heels or toes, a butter in a press, a shifty in the air'],['Front foot alone, forward','Nose press'],['Back foot alone, back','Tail press. The other foot is your balance'],[n.pop+' in a press','An ollie or nollie']]
         :[['Tips together','Pizza, as strong as you make it'],['Tips apart','Skate when you are slow, a spread eagle in the air'],['One foot ahead, one back','A daffy in the air. On a rail, the shove that keeps you up']],
-      [n.rodeoL+', '+n.rodeoR,'In the air: hold for your left or right hand. The stick on that side picks the grab, the other one keeps you spinning']]]];
+      [n.rodeoL+', '+n.rodeoR,'In the air: your left or right hand. The stick on that side picks the grab, the other one keeps you spinning. Change direction to change the grab, push the same way twice for the harder version']]]];
     if(two)return [...two,...KEYS.table(board,{...n,feet:null}).filter(([h])=>['Standing still','Camera','Ride'].includes(h))];
     return [
     ['On the snow',[[n.push,'Push off, then tuck'],[turn,'Carve left / right'],[n.brake,(n.keys?'Hold for a '+(board?'hard stop':'hockey stop, or a pizza when you are slow'):'Pull all the way for a '+(board?'hard stop':'hockey stop')+', half way for a slow '+(board?'heel slide':'pizza'))+'. Tap for a speed check'],[n.keys&&both(n.tweak,n.brake),board?'Slide on your heels to a slow stop':'Slow pizza stop'],[n.pop,'Hold to crouch, lift to pop. A quick tap works too. Nothing pops until you let go'],[both(n.pop,n.brake),'Tail press. Add '+turn+' to butter around, up to a full 360'],[both(n.pop,n.push),'Nose press. Push after you press pop, or you just stay in your tuck'],['In a press','Keep the dot in the green. '+(n.keys?'Tap the key you lean with to stay up, tap the other one if you tip too far. Let go to settle':'A bit past half way holds it')+'. Steeper snow is harder. Too far and you dig in'],[n.pair('nose','tail'),'Nose / tail press without the crouch. Let go to settle'],[n.keys&&n.tweak,'Hold for gentler edges'],[!n.one&&n.jump,n.jump!==n.grab?'Pop, then grab. You can click in the crouch already':'Pop and grab in one press. Before a jump, it waits for the lip']]],
@@ -56,14 +56,25 @@ const KEYFEEL={soft:9,normal:14,quick:null};
    tips apart or together, one foot ahead, a board turned under you, or the weight on one end. feet.js does the rest with `splay` and `stagger`.
    L and R are [right, forward]. In the air a hand button turns the stick on its own side into that hand, and the other stick keeps spinning you.
    `mem` remembers a press between frames. Everything is as you see it from behind. */
+const FLICK=.3; // seconds the stick may rest in the middle
 function footwork(L,R,p,hands,mem,dt){
   const air=p.surface==='air', board=!!p.board, both=(a,b)=>Math.max(-1,Math.min(1,.62*(a+b))), past=v=>Math.max(0,(Math.abs(v)-.5)/.5);
   const leads=(p.goofy?-1:1)*(Math.cos(p.heading||0)<0?-1:1)>0, front=leads?L:R, back=leads?R:L;
   if(!air||!hands[0]&&!hands[1])mem.hand='';else if(!hands[mem.hand==='R'?1:0]||!mem.hand)mem.hand=hands[0]?'L':'R';
   if(mem.hand){
-    const [x,y]=mem.hand==='L'?L:R, far=Math.hypot(x,y), a=x/far, b=y/far, grab=far<.4?[mem.hand==='L'?'ArrowLeft':'ArrowRight']:[b>.39&&'ArrowUp',b<-.39&&'ArrowDown',a>.39&&'ArrowRight',a<-.39&&'ArrowLeft'].filter(Boolean);
-    mem.press=0;return {body:[...(mem.hand==='L'?R:L)],grab,splay:0,stagger:0,press:0};
+    const [x,y]=mem.hand==='L'?L:R, far=Math.hypot(x,y), a=x/far, b=y/far, way=far<.4?'':[b>.39&&'ArrowUp',b<-.39&&'ArrowDown',a>.39&&'ArrowRight',a<-.39&&'ArrowLeft'].filter(Boolean).join();
+    // Out, back to the middle and out again is a flick: the second version of that grab. In between, the hand stays where it was.
+    if(mem.held!==mem.hand)Object.assign(mem,{held:mem.hand,at:'',was:'',idle:0,out:0,more:false});
+    if(way){
+      if(mem.idle){mem.was=mem.at;mem.idle=mem.out=0;}
+      mem.out+=dt;
+      if(mem.out>.15)mem.was='';
+      if(way===mem.was)mem.more=true;else if(way!==mem.at)mem.more=false;
+      mem.at=way;
+    }else{mem.idle+=dt;if(mem.idle>=FLICK){mem.at='';mem.more=false;}}
+    mem.press=0;return {body:[...(mem.hand==='L'?R:L)],grab:mem.at?mem.at.split(','):[mem.hand==='L'?'ArrowLeft':'ArrowRight'],more:mem.more,splay:0,stagger:0,press:0};
   }
+  mem.held='';
   let x=both(L[0],R[0]), y=both(L[1],R[1]), splay=board?(front[0]-back[0])/2:(R[0]-L[0])/2, stagger=board?(front[1]-back[1])/2:(L[1]-R[1])/2, press=0;
   if(board&&!air){
     // One foot alone loads its own end of the board. After that the other foot is your balance, and turning the feet against each other butters.
@@ -166,7 +177,7 @@ function makeKeys(act){
       if(before&&!grab){act.release();hand=false;}
       if(snap){if(!p.low){act.release();act.load(0,0,hard);}act.release();hand=popped=snap=false;} // an arrow is a whole tap, or lets go of the crouch Space is holding
       if(popped&&grab&&p.left<SOON)p.buffer=SOON; // still grabbing, but that press is for the snow
-      if(grab){const [gx,gy]=grab.split(',').map(Number),n=Math.hypot(gx,gy);act.load(gx/n,gy/n,hard);hand=true;}
+      if(grab){const [gx,gy]=grab.split(',').map(Number),n=Math.hypot(gx,gy);act.load(gx/n,gy/n,hard||!!m?.more);hand=true;}
       else if(popped){act.release();act.load(0,0,hard);hand=true;}
       else if(hand&&on('Space')){if(air)act.load(0,0,hard);}
       else if(hand){act.release();hand=false;}
