@@ -51,7 +51,7 @@ export function pomsOf(course) {
 const prefix = run => /^(trem|ruka)/.exec(run)?.[1];
 const steep = (c, s, x) => Math.hypot(c.height(s + 1.5, x) - c.height(s - 1.5, x), c.height(s, x + 1.5) - c.height(s, x - 1.5)) / 3;
 export function hiddenOf(course, run) {
-  const root = String(run).split('~')[0], out = []; if (root.startsWith('own') || root === 'academy') return out;
+  const root = String(run).split('~')[0], out = []; if (root.startsWith('own') || root === 'academy' || root === 'jumprun' || root === 'jibrun') return out;
   const add = (id, kind, item, at) => { if (at) out.push({ id, kind, item, s: at[0], x: at[1], y: course.height(...at) }); };
   if (course.open) {
     // Back in the trees beside a trail. In a made-up world the ground falls away beside the runs, so there it is on the edge of one, or down a shortcut.

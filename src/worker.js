@@ -54,6 +54,8 @@ import teeSewn from '../public/cloth/tee.webp';
 import pufferSewn from '../public/cloth/puffer.webp';
 import academy from '../public/academy.js';
 import howto from '../public/howto.js';
+import trickrun from '../public/trickrun.js';
+import trickrunui from '../public/trickrunui.js';
 import onboard from '../public/onboard.js';
 import onboardCss from '../public/onboard.css';
 import lookCss from '../public/look.css';
@@ -390,6 +392,7 @@ import favicon from '../public/favicon.png';
 const HTML = 'text/html; charset=utf-8', CSS = 'text/css; charset=utf-8', JS = 'text/javascript; charset=utf-8', CLOTH = 'application/octet-stream';
 const FILES = {
   '/howto.js': [howto, JS],
+  '/trickrun.js': [trickrun, JS], '/trickrunui.js': [trickrunui, JS],
   '/lang.js': [langJs, JS],
   '/lang-fr.js': [langFr, JS],
   '/lang-de.js': [langDe, JS],
