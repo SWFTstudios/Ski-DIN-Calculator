@@ -3,6 +3,7 @@
    over 9.81. Straight along it you hardly climb. So riders come at it from the side, or push off the snow as they reach the foot.
    `a` is metres along the wall and `u` metres up the sheet from its foot. While you are on it `p.base` is the way the wall runs, `p.turn` the way you
    are going on the sheet (0 is along it) and `p.wall` how far the sheet is tipped, + when it stands on your left, the same as in a halfpipe. */
+import { hard, grade } from './help.js';
 const G=9.81, rad=Math.PI/180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const GRIP=.045, BRUSH=.03;                 // sliding on painted wood or brick, and the least that rubs off with hardly any weight on it
 const LOW=.3;                               // a wall ride counts from this high up
@@ -57,7 +58,7 @@ export function wallRide(p,course,dt,api){
       const u=f.high(Math.max(0,up)), q=f.at(u);if(up>f.h||up<-.3||b<q.b)continue;
       // Jumped onto it: what goes into the wall is gone, the rest carries on along it.
       const va=p.v*Math.cos(way), vb=f.side*p.v*Math.sin(way), hit=vb*Math.sin(q.t)-(p.vy-va*m)*Math.cos(q.t), vu=vb*Math.cos(q.t)+(p.vy-va*m)*Math.sin(q.t);if(hit<=0)continue;
-      const spun=p.yaw-p.startYaw, off_=wrap(p.yaw-p.turn), snap=Math.round(off_/Math.PI)*Math.PI, bad=Math.abs(off_-snap), most={beginner:1.5,intermediate:1.2}[p.level]||.95, tip=Math.abs(wrap(p.pitch));
+      const spun=p.yaw-p.startYaw, off_=wrap(p.yaw-p.turn), snap=Math.round(off_/Math.PI)*Math.PI, bad=Math.abs(off_-snap), most=grade([1.55,1.5,1.2,.95,.8],hard(p,'air')), tip=Math.abs(wrap(p.pitch));
       if(bad>most||tip>1||hit>9){ // bounced off it, not on your feet
         const [s,x]=f.put(a,q.b-.12);p.s=s;p.x=x;const w=Math.atan2(-f.side*Math.min(1.6,hit*.3),va)+f.way-p.base;p.v=Math.hypot(va,Math.min(1.6,hit*.3))*.7;p.turn=w;p.slip=true;p.chain=[];p.bank=0;p.impact=1;p.stats.falls++;api.say(p,'Bounced off the wall');return false;
       }

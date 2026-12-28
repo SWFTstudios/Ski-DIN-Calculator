@@ -1,6 +1,6 @@
 /* What finds.js says on screen: how many pom-poms you have, a word when you break through something, a card when you find something hidden,
    and the list of what is hidden where, in the pause menu. The pictures come from the lodge sheet. */
-import { TRUNKS, PAIRS, mittens, pairs } from './finds.js';
+import { TRUNKS, RARE, PAIRS, mittens, pairs } from './finds.js';
 const svg = (body, name = '') => `<svg viewBox="0 0 24 24" ${name ? `role="img" aria-label="${name}"` : 'aria-hidden="true"'}>${body}</svg>`;
 // Drawn for the game by the thread that makes its artwork. One place, so they are easy to swap.
 export const ICON = {
@@ -34,12 +34,12 @@ export function makeFindsUI({ host, esc, LODGE, owns, wear, worn }) {
     },
     clear() { line.hidden = word.hidden = card.hidden = true; queue.length = 0; until = 0; },
     menu: {
-      title: 'Hidden things', note: () => { const n = Object.values(TRUNKS).concat('flannel', 'northern').filter(id => owns('gear:' + id)).length; return n || mittens() ? `${n} of ${Object.keys(TRUNKS).length + 2} trunks` : 'Mittens and gear to find'; },
+      title: 'Hidden things', note: () => { const n = Object.values(TRUNKS).concat('flannel', 'northern').filter(id => owns('gear:' + id)).length; const r = Object.values(RARE).filter(id => owns('gear:' + id)).length; return n || r || mittens() ? `${n} of ${Object.keys(TRUNKS).length + 2} trunks, ${r} of ${Object.keys(RARE).length} golden ones` : 'Mittens and gear to find'; },
       html() {
-        const gear = Object.keys(LODGE.items).filter(id => Object.values(TRUNKS).concat('flannel', 'northern').includes(id)), n = mittens(), done = pairs();
-        const tile = (id, say) => { const g = LODGE.items[id], mine = owns('gear:' + id), on = worn(slotOf(id)) === id; return `<li class="${mine ? 'mine' : ''}">${mine ? pic(id) : `<i class="findIcon">${say ? ICON.mittens : ICON.trunk}</i>`}<span><b>${mine ? esc(g.name) : say ? 'A pair of mittens' : 'A gear trunk'}</b>${esc(mine ? say ? 'You found both' : g.how.replace('Hidden', 'Found') : say || g.how)}</span>${mine ? `<button data-wear="${id}" aria-pressed="${on}">${on ? 'Wearing' : 'Wear'}</button>` : ''}</li>`; };
+        const gear = Object.keys(LODGE.items).filter(id => Object.values(TRUNKS).concat('flannel', 'northern').includes(id)), rare = Object.keys(LODGE.items).filter(id => LODGE.items[id].rare), n = mittens(), done = pairs();
+        const tile = (id, say) => { const g = LODGE.items[id], mine = owns('gear:' + id), on = worn(slotOf(id)) === id; return `<li class="${mine ? 'mine' : ''}">${mine ? pic(id) : `<i class="findIcon">${say ? ICON.mittens : ICON.trunk}</i>`}<span><b>${mine ? esc(g.name) : say ? 'A pair of mittens' : LODGE.items[id].rare ? 'A golden trunk' : 'A gear trunk'}</b>${esc(mine ? say ? 'You found both' : g.how.replace('Hidden', 'Found') : say || g.how)}</span>${mine ? `<button data-wear="${id}" aria-pressed="${on}">${on ? 'Wearing' : 'Wear'}</button>` : ''}</li>`; };
         return `<p>There is one trunk of gear on each mountain and lost mittens beside the trails. None of it is for sale. Look for a glint, and listen for two soft notes. They come from the side it is on.</p>
-          <h3>Gear trunks</h3><ul class="finds">${gear.map(id => tile(id)).join('')}</ul><h3>Lost mittens</h3><p>You have found ${n}. ${done < PAIRS.length ? n % 2 ? 'One more makes a pair.' : 'Every two make a pair to keep.' : 'You have every pair. Each one you bring back now earns $5.'}</p><ul class="finds">${PAIRS.map((id, i) => tile(id, `Find ${(i + 1) * 2} mittens in all`)).join('')}</ul>`;
+          <h3>Gear trunks</h3><ul class="finds">${gear.map(id => tile(id)).join('')}</ul><h3>Rare finds</h3><p>Fourteen mountains also hide one golden trunk, further from the trails. Each clue names the trail to search from.</p><ul class="finds">${rare.map(id => tile(id)).join('')}</ul><h3>Lost mittens</h3><p>You have found ${n}. ${done < PAIRS.length ? n % 2 ? 'One more makes a pair.' : 'Every two make a pair to keep.' : 'You have every pair. Each one you bring back now earns $5.'}</p><ul class="finds">${PAIRS.map((id, i) => tile(id, `Find ${(i + 1) * 2} mittens in all`)).join('')}</ul>`;
       },
       wire(box) { box.querySelectorAll('[data-wear]').forEach(b => { b.onclick = () => { const id = b.dataset.wear, slot = slotOf(id), on = worn(slot) === id; wear(slot, on ? '' : id); box.querySelectorAll('[data-wear]').forEach(x => { const y = worn(slotOf(x.dataset.wear)) === x.dataset.wear; x.textContent = y ? 'Wearing' : 'Wear'; x.setAttribute('aria-pressed', y); }); }; }); }
     }

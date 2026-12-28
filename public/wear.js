@@ -3,6 +3,8 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { of } from './stuff.js';
 import { along, across, all } from './dangle.js';
+import { LIDS, MADE_OF, COVERS, ownTone } from './headgear.js';
+export { COVERS };
 import { V, clamp, mix, ease, put, sheet, join, shell, brim, lump, yoke, fabricOf } from './kit.js';
 const TAU = Math.PI * 2, dark = '#111315', shade = (c, k) => new THREE.Color(c).multiplyScalar(k);
 // A ball of fleece or fur
@@ -30,9 +32,9 @@ const badge = (c, ink) => { // the round K on a cap, which sits at the back here
 /* ---------- hats ---------- each returns the parts of one mesh, or nothing for the plain helmet from kit.js */
 const HATS = {
   beanie(c, look) {
-    const edge = a => mix(.034, -.024, ease((round(a) - .22) / .3)), rib = a => Math.sin(a * 34) * .0011;
-    const crown = sheet(136, 14, (u, v) => { const a = u * TAU, e = edge(a) + .012, y = mix(SY * 1.05, e, 1 - Math.cos(v * Math.PI / 2)), r = Math.sin(Math.min(1, v * 1.08) * Math.PI / 2) ** .8; return [Math.sin(a) * (SX * 1.035 * r + rib(a) * v), y + (1 - v) * .004, Math.cos(a) * (SZ * 1.03 * r + rib(a) * v) - .003 - (1 - v) * .012]; }, true);
-    const cuff = sheet(136, 10, (u, v) => { const a = u * TAU, b = v * TAU, e = edge(a), t = .0052, r = 1.045 + rib(a) * 6; return [Math.sin(a) * (SX * r + Math.cos(b) * t), e + .013 + Math.sin(b) * .0155, Math.cos(a) * (SZ * r + Math.cos(b) * t) - .003]; }, false);
+    const edge = a => mix(.034, -.024, ease((round(a) - .22) / .3)), rib = a => (Math.abs(Math.sin(a * 21)) - .55) * .0026, slack = (a, v) => (.0022 * Math.sin(a * 2 + v * 7 + .6) + .0012 * Math.sin(a * 5 - v * 11)) * Math.sin(clamp(v * 1.05) * Math.PI); // knitted ribs, and the folds of a hat that isn't pulled tight
+    const crown = sheet(210, 18, (u, v) => { const a = u * TAU, e = edge(a) + .012, y = mix(SY * 1.05, e, 1 - Math.cos(v * Math.PI / 2)), r = Math.sin(Math.min(1, v * 1.08) * Math.PI / 2) ** .8, k = rib(a) * Math.min(1, v * 2.2) + slack(a, v); return [Math.sin(a) * (SX * 1.035 * r + k), y + (1 - v) * .004 - .003 * Math.exp(-((v / .09) ** 2)), Math.cos(a) * (SZ * 1.03 * r + k) - .003 - (1 - v) * .012]; }, true);
+    const cuff = sheet(210, 10, (u, v) => { const a = u * TAU, b = v * TAU, e = edge(a) + .0012 * Math.sin(a * 3 + 1), t = .0052, r = 1.045 + rib(a) * 7; return [Math.sin(a) * (SX * r + Math.cos(b) * t), e + .013 + Math.sin(b) * .0155, Math.cos(a) * (SZ * r + Math.cos(b) * t) - .003]; }, false);
     const tag = put(new THREE.BoxGeometry(.017, .011, .0016), .034, .046, .0825, -.05, .42);
     return [[crown, c], [cuff, shade(c, .84)], ...(look?.hatInk ? word(look.hatInk) : [[tag, '#e9e6dc']])];
   },
@@ -47,16 +49,17 @@ const HATS = {
   },
   bucket(c) {
     const e = .044, crown = sheet(52, 10, (u, v) => { const a = u * TAU, t = clamp(v * 1.6), s = clamp((v - .42) / .58), r = mix(0, .92, Math.sqrt(t)) + s * .17; return [Math.sin(a) * SX * r, SY * 1.03 - .006 * t * t - s * (SY * 1.03 - .006 - e), Math.cos(a) * SZ * r - .003]; }, true);
-    const rim = (lay, flip) => sheet(64, 6, (u, v) => { const a = u * TAU, r = 1.09 + v * .36, wave = Math.sin(a * 2 + .6) * .004 * v + Math.sin(a * 5) * .0016 * v; return [Math.sin(a) * SX * r, e - v * .024 + wave - lay, Math.cos(a) * SZ * r - .003]; }, flip);
+    const edge = (a, v) => { const r = 1.09 + v * .36, wave = Math.sin(a * 2 + .6) * .004 * v + Math.sin(a * 5) * .0016 * v; return [Math.sin(a) * SX * r, e - v * .024 + wave, Math.cos(a) * SZ * r - .003]; }, rim = (lay, flip) => sheet(96, 6, (u, v) => { const p = edge(u * TAU, v); p[1] -= lay; return p; }, flip);
     const band = sheet(52, 1, (u, v) => { const a = u * TAU, r = 1.1 - v * .012; return [Math.sin(a) * SX * r, e + v * .012, Math.cos(a) * SZ * r - .003]; }, false);
-    const rows = [.3, .55, .8].map(v => [put(new THREE.TorusGeometry(1, .012, 4, 60), 0, e - v * .024 + .001, -.003, Math.PI / 2, 0, 0, SX * (1.09 + v * .36), SZ * (1.09 + v * .36), .06), shade(c, .72)]);
+    const rows = [.22, .42, .62, .82, .97].map(s => [of('webbing', sheet(96, 1, (u, v) => { const [x, y, z] = edge(u * TAU, s + v * .035); return [x, y + .0007, z]; }, true)), shade(c, .72)]); // stitched rows
     return [[crown, c], [rim(0, true), c], [rim(.0016, false), shade(c, .62)], [band, shade(c, .8)], ...rows];
   },
   trapper(c) {
-    const fur = '#e6dcc8', crown = sheet(48, 12, (u, v) => { const a = u * TAU, y = mix(SY * 1.08, .028, 1 - Math.cos(v * Math.PI / 2)), r = Math.sin(v * Math.PI / 2) ** .75 * 1.1; return [Math.sin(a) * SX * r, y, Math.cos(a) * SZ * r - .003]; }, true);
+    const hair = '#e6dcc8', under = shade(hair, .72), crown = sheet(48, 12, (u, v) => { const a = u * TAU, y = mix(SY * 1.08, .028, 1 - Math.cos(v * Math.PI / 2)), r = Math.sin(v * Math.PI / 2) ** .75 * 1.1; return [Math.sin(a) * SX * r, y, Math.cos(a) * SZ * r - .003]; }, true);
     const roll = sheet(72, 10, (u, v) => { const a = u * TAU, b = v * TAU, back = ease((round(a) - .25) / .3), t = .0095 + .0022 * Math.sin(a * 19 + b * 2) * Math.sin(b * 3 + a * 7), h = mix(.017, .013, back); return [Math.sin(a) * (SX * 1.12 + Math.cos(b) * t), mix(.05, .022, back) + Math.sin(b) * h, Math.cos(a) * (SZ * 1.1 + Math.cos(b) * t) - .003]; }, false);
-    const l = [[crown, c], [of('fleece', roll), fur]];
-    for (const s of [1, -1]) l.push(...[[put(fluff(1, .09, 20), s * .079, -.032, -.006, 0, 0, s * .1, .0135, .05, .036), fur], [put(lump(.008, .088, .056, 3), s * .0925, -.03, -.006, 0, 0, s * .1), c], [put(new THREE.CylinderGeometry(.0016, .0016, .04, 5), s * .088, -.095, 0), dark]].map(([g, k]) => [flick(g, s > 0 ? 'flapR' : 'flapL'), k]));
+    const l = [[crown, c], [of('fleece', roll), under]], tuft = i => V(luck(i) - .5, luck(i + 7) - .5, luck(i + 19) - .5).multiplyScalar(.8);
+    for (const half of [0, 1]) l.push([fur(900, j => { const i = j * 2 + half, a = i * 2.39996, b = luck(i + 3) * 4.6 - 1.5, back = ease((round(a) - .25) / .3), d = V(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)); return [V(Math.sin(a) * (SX * 1.12 + Math.cos(b) * .009), mix(.05, .022, back) + Math.sin(b) * mix(.0165, .0125, back), Math.cos(a) * (SZ * 1.1 + Math.cos(b) * .009) - .003), d.add(tuft(i)), .0075 + .0045 * luck(i + 5), .0026]; }), half ? hair : shade(hair, .86)]); // fur all along the front and round the back
+    for (const s of [1, -1]) l.push(...[[put(fluff(1, .09, 20), s * .079, -.032, -.006, 0, 0, s * .1, .0135, .05, .036), under], [fur(520, i => { const d = sphereAt(i, 520); if (d.x * s > .2) d.x *= -1; const n = V(d.x * .8, d.y * .6, d.z).add(tuft(i)); return [V(s * .079 + d.x * .0125, -.032 + d.y * .048, -.006 + d.z * .035), n, .0075 + .004 * luck(i + 5), .0026]; }), hair], [put(lump(.008, .088, .056, 3), s * .0925, -.03, -.006, 0, 0, s * .1), c], [put(new THREE.CylinderGeometry(.0016, .0016, .04, 5), s * .088, -.095, 0), dark]].map(([g, k]) => [flick(g, s > 0 ? 'flapR' : 'flapL'), k]));
     return l;
   },
   hood(c, look) { // the jacket's own hood, up over the helmet
@@ -97,11 +100,11 @@ const HATS = {
     return l;
   }
 };
-export const soft = look => ['prop', 'beanie', 'pom', 'cap', 'bucket', 'trapper'].includes(look.hat);
+export const soft = look => ['none', 'prop', 'beanie', 'pom', 'cap', 'bucket', 'trapper', 'cone', ...COVERS].includes(look.hat);
 const MADE = { beanie: 'knit', pom: 'knit', prop: 'knit', cap: 'canvas', bucket: 'denim', trapper: 'leather', ears: 'fleece', mohawk: 'fleece', dino: 'fleece', bunny: 'fleece' };
 // The parts of a hat that move by themselves are kept in `userData.loose`, for dangle.js.
 export function hat(H, look) {
-  const f = HATS[look.hat], l = f && f(look.helmet, look); if (!l) return null; const made = MADE[look.hat] || fabricOf(look), free = new Map();
+  const f = HATS[look.hat] || LIDS[look.hat], l = f && f(ownTone(look) || look.helmet, look); if (!l) return null; const made = MADE[look.hat] || MADE_OF[look.hat] || fabricOf(look), free = new Map();
   for (const [g, c] of l) { const k = g.userData.loose; if (k) { if (!free.has(k)) free.set(k, []); free.get(k).push([g.scale(H, H, H), c]); } }
   const geo = join(l.filter(([g]) => !g.userData.loose), made).scale(H, H, H); geo.userData.loose = [...free].map(([k, parts]) => { const { nodes, feel, rigid } = LOOSE[k], n = nodes.map(({ at, most, ...m }) => ({ ...m, at: at.map(v => v * H), on: 'head', most: (most || 0) * H })); return { parts, nodes: n, bind: rigid ? all(0) : along(n), feel: { ghost: true, ...feel }, base: made }; });
   return geo;
@@ -157,7 +160,7 @@ function follow(parts, ride) {
 
 /* Builds what the rider carries. `body` parts bend with the jacket, `loose` pieces move by themselves (dangle.js), `head` parts sit on the hat. */
 export function extras(H, T, look, geo) {
-  const loose_ = look.draped ? .009 : 0, on = k => look.extras.includes(k), z = surface(geo, H), body = [], brush = [], head = [], stiff = (from, y) => { for (let i = from; i < body.length; i++) body[i][2] = y * h; }, h = H, F = (x, y, out = .004) => [x * h, y * h, z(x * h, y * h) + (out + loose_) * h], B = (x, y, out = .004) => [x * h, y * h, z(x * h, y * h, -1) - (out + loose_) * h];
+  const loose_ = look.draped ? .009 : 0, on = k => look.extras.includes(k), z = surface(geo, H), body = [], brush = [], head = [], cap = [], stiff = (from, y) => { for (let i = from; i < body.length; i++) body[i][2] = y * h; }, h = H, F = (x, y, out = .004) => [x * h, y * h, z(x * h, y * h) + (out + loose_) * h], B = (x, y, out = .004) => [x * h, y * h, z(x * h, y * h, -1) - (out + loose_) * h];
   const [rise, wider] = look.yoke || [0, 1], top = T + (look.draped ? .012 : .004) + rise, sx = (look.draped ? .092 : .062) * wider; // where a strap crosses the shoulder
   let n0 = 0;
   const ride = geo && riding(geo, H), loose = [], back = look.hang || [T + .02, -.118, -.055, -.115], N3 = (x, y, zz, more) => ({ at: [x, y, zz], on: ride.share(y), move: ride.shift(x, y, zz), ...more });
@@ -256,7 +259,7 @@ export function extras(H, T, look, geo) {
     loose.push({ parts: [...off(n0), ...nod], nodes: N2, links: [[1, 2]], bind: ([, y]) => y > .188 * h ? [[1, 1]] : [[0, 1]], feel: { air: .05, calm: 5, flap: .3, ghost: true } }); 
   }
   if (on('phones')) { const R = soft(look) ? 1 : 1.13, c = look.phones || look.ink; head.push([put(new THREE.TorusGeometry(.0905 * R, .0052, 8, 40, Math.PI), 0, .004, -.006, 0, 0, 0, 1, look.hat === 'ears' ? 1.08 : soft(look) ? 1.1 : .97, 1.6), c]); for (const s of [1, -1]) head.push([put(lump(.026, .058, .05, 3, 18), s * .09 * R, -.012, -.006), c], [put(lump(.014, .05, .043, 3, 16), s * (.09 * R - .014), -.012, -.006), dark], [put(new THREE.CylinderGeometry(.013, .013, .003, 18), s * (.09 * R + .0125), -.012, -.006, 0, 0, Math.PI / 2), look.lens]); }
-  if (on('camera')) { const y = soft(look) ? .1 : .101; head.push([put(lump(.03, .01, .034, 4, 12), 0, y - .008, .012), dark], [put(new THREE.BoxGeometry(.008, .012, .01), 0, y, .012), dark], [put(lump(.046, .034, .026, 7, 18), 0, y + .02, .014), '#24282c'], [put(new THREE.CylinderGeometry(.0105, .0115, .008, 18), .009, y + .022, .029, Math.PI / 2), '#0a0c0e'], [put(new THREE.CylinderGeometry(.0065, .0065, .009, 14), .009, y + .022, .0298, Math.PI / 2), '#5a87b8'], [put(new THREE.BoxGeometry(.012, .012, .002), -.013, y + .022, .0272), '#9aa3aa'], [put(new THREE.SphereGeometry(.0018, 6, 6), -.013, y + .033, .027), '#ff3a2f']); }
+  if (on('camera')) { const y = soft(look) ? .1 : .101; cap.push([put(lump(.03, .01, .034, 4, 12), 0, y - .008, .012), dark], [put(new THREE.BoxGeometry(.008, .012, .01), 0, y, .012), dark], [put(lump(.046, .034, .026, 7, 18), 0, y + .02, .014), '#24282c'], [put(new THREE.CylinderGeometry(.0105, .0115, .008, 18), .009, y + .022, .029, Math.PI / 2), '#0a0c0e'], [put(new THREE.CylinderGeometry(.0065, .0065, .009, 14), .009, y + .022, .0298, Math.PI / 2), '#5a87b8'], [put(new THREE.BoxGeometry(.012, .012, .002), -.013, y + .022, .0272), '#9aa3aa'], [put(new THREE.SphereGeometry(.0018, 6, 6), -.013, y + .033, .027), '#ff3a2f']); }
   if (look.draped && look.cut === 'hoodie' && !look.lite) { // the strings of the hood, knotted at the ends
     // Each point of a string rests on one point of the cloth and goes where that goes, so the string always leaves from its eyelet.
     const p = geo.attributes.position, D = geo.attributes.dpos, I = geo.attributes.skinIndex, W = geo.attributes.skinWeight, spot = (x, y, out) => { let at = 0, best = -1e9; for (let i = 0; i < p.count; i++) { if (p.getZ(i) < 0) continue; const d = Math.hypot(p.getX(i) / h - x, p.getY(i) / h - y), v = p.getZ(i) / h - 6 * d; if (v > best) { best = v; at = i; } }
@@ -265,5 +268,5 @@ export function extras(H, T, look, geo) {
     for (const s of [1, -1]) { const len = s > 0 ? .118 : .101, nodes = Array.from({ length: 8 }, (_, i) => ({ ...spot((.0206 + .0035 * Math.sin(i * .5)) * s, .272 - len * i / 7, i ? .0035 : 0), hold: i ? 0 : 1 })), path = new THREE.CatmullRomCurve3(nodes.map(n => V(...n.at))), e = nodes[7].at;
       line([[of('knit', new THREE.TubeGeometry(path, 36, .0021 * h, 6)), c], [of('knit', put(new THREE.SphereGeometry(.0036 * h, 8, 6), e[0], e[1] + .008 * h, e[2])), c], [put(new THREE.CylinderGeometry(.0019 * h, .0024 * h, .009 * h, 8), e[0], e[1] - .003 * h, e[2]), '#b9bec2']], nodes, { air: .2, flap: .45, calm: .8 }, 'knit'); }
   }
-  return { body: body.length && follow(body, ride), loose, head: head.length && join(head).scale(h, h, h) };
+  return { body: body.length && follow(body, ride), loose, head: head.length && join(head).scale(h, h, h), cap: cap.length && join(cap).scale(h, h, h) };
 }
