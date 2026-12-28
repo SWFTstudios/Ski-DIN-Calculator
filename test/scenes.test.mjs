@@ -31,3 +31,7 @@ test('An indy without a tweak is quiet: the free hand stays below the shoulders'
   let on=0,high=0;const r=watch('b-grab-indy',(p,t,{hands,head})=>{if((p.holds.indy||0)>.95){on++;if(Math.max(...hands)>head)high++;}});
   assert.equal(r.falls,0);assert.ok(on>12&&!high,high+' of '+on);
 });
+test('A slow cork 540 lands with the arms out wide, sinks low and rises without a hurry',()=>{
+  let tall=0,low=9,at=0,back=0;const r=watch('b-cork-540-indy',(p,t,{hands,head})=>{if(p.surface==='air'){tall=head;return;}if(p.absorb>0&&head<low){low=head;at=t;}if(head>low+.2&&!back)back=t;});
+  assert.equal(r.falls,0);assert.ok(low<tall-.18,'from '+tall.toFixed(2)+' to '+low.toFixed(2));assert.ok(!back||back-at>.35,'up again in '+(back-at).toFixed(2)+' s');
+});

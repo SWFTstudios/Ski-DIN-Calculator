@@ -126,7 +126,7 @@ const hit=(group,sport,name,note,{size='big',v=size==='mid'?12:15,lead=.9,tail=.
       mem.flew=true;p.move=p.gas=0;
       if(turn){const done=Math.abs(p.yaw-p.startYaw), need=Math.abs(turn)*rad;if(done+Math.abs(p.spin)*.16<need-.45)p.move=Math.sign(turn)*(p.airTime<.12?clamp(need/8,.35,1):clamp((need-done)/Math.max(.3,p.left-.45)/8.5,.12,1));} // only as fast as the flight asks for, so it comes round as the snow does
       air?.(p,p.airTime,mem);
-      if(grab!==undefined){const on=p.airTime>.22&&p.left>(size==='big'?.56:.42)&&!mem.off;if(!on&&p.held)mem.off=true;if(on)loadPad(p,far*Math.sin(grab*pi/4),far*Math.cos(grab*pi/4),c,!!second);else if(p.held)release(p,c);}
+      if(grab!==undefined){const on=p.airTime>.22&&p.left>(more.hold??(size==='big'?.56:.42))&&!mem.off;if(!on&&p.held)mem.off=true;if(on)loadPad(p,far*Math.sin(grab*pi/4),far*Math.cos(grab*pi/4),c,!!second);else if(p.held)release(p,c);}
     }else{p.move=p.gas=0;if(p.held)release(p,c);mem.landed??=t;}
   },
   from:p=>p.surface==='air'||p.lipIn!==null&&p.lipIn<lead,to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
@@ -363,7 +363,7 @@ export const MOVES=[
   hit('air',BOARD,'Backflip with a nose grab','Round over the back with the front hand on the nose and the other arm thrown long past the head. The grab stays on until the snow comes into view.',{key:'nose-backflip',...flip(-1),
     air:(p,t,mem)=>{const c=jumpHill('big');flip(-1).air(p);if(t>.3&&p.left>.55&&!mem.off)loadPad(p,0,.7,c);else if(p.held){release(p,c);mem.off=true;}},says:/ackflip.*Nose|Nose.*ackflip/i}),
   hit('air',SKI,'Cork 540 with a mute','One and a half turns off axis with the skis crossed and the free arm high. The feet come back under you late, and you land backwards.',{key:'cork-540-mute',turn:540,grab:7,far:.7,air:p=>{if(p.move)p.gas=-.7*Math.abs(p.move);},says:/540°/}),
-  hit('air',BOARD,'Cork 540 with an indy','One and a half turns off axis, slow, with the hand on nearly the whole way. It opens up late, lands backwards and sinks.',{key:'cork-540-indy',turn:540,grab:2,far:.7,air:p=>{if(p.move)p.gas=-.7*Math.abs(p.move);},says:/540°/}),
+  hit('air',BOARD,'Cork 540 with an indy','One and a half turns off axis, slow, with the hand on nearly the whole way. It opens up late, lands backwards and sinks.',{key:'cork-540-indy',hold:.4,turn:540,grab:2,far:.7,air:p=>{if(p.move)p.gas=-.7*Math.abs(p.move);},says:/540°/}),
   hit('air',SKI,'Backscratcher 180','A slow half turn with both heels kicked up behind you, one arm high. The feet come back under you just before you land backwards.',{key:'scratch-180',size:'mid',v:13,turn:180,
     air:(p,t)=>{const c=jumpHill('mid');if(t>.12&&p.left>.4)loadPad(p,0,0,c,2);else if(p.held)release(p,c);},says:/180°.*Backscratcher|Backscratcher.*180°/i,tail:1.6}),
 

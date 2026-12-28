@@ -2010,11 +2010,14 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   // A spin is never flat: the shoulders dip into it while there is time, and level out for the landing.
   if(air)pose.tilt+=spin*free*.16*clamp(p.left*3-.6,0,1);
   // The ground comes up hard: hips drop, the chest folds over the knees and the arms catch the balance.
-  pose.crouch+=p.absorb*(.3+(rail?0:.4*clamp((p.airTime-.8)/.8,0,1))); // the longer the flight, the lower you sit into it
+  const sat=clamp(follow_(m.sat||={on:1,x:0,m:0,v:0},air||rail||p.foot||p.tumble?0:p.absorb*clamp((p.airTime-.8)/.8,0,1),p.absorb>(m.sat.x||0)?14:3.2,dt_),0,1);
+  pose.crouch+=.3*p.absorb;
   pose.lean+=.45*p.fold;
   pose.arms+=.2*p.absorb;
-  // Down from a jump, the arms float out wide while the legs soak it up, the one in front a little higher, and drop again as you ride off.
-  if(!air&&!rail&&!sticks&&!p.foot&&!p.tumble&&p.absorb>.02&&!pose.fling){const w=Math.min(1,p.absorb*1.9)*(1-clamp(Math.abs(p.press)*3,0,1));pose.fling=[1,-1].map(s=>({x:.3,y:s*(board?side:1)<0?-.1:.06,z:.06,w:.85*w}));}
+  // Coming down from a big jump the arms float out wide to find the balance, the back one high, and stay out while the legs soak it up.
+  if(!sticks){const down=!air&&!rail&&!p.foot&&!p.tumble&&!p.fallen, coming=air&&!rail&&p.airTime>.75&&p.left<.6&&(Math.abs(p.flip)<1.5||p.left<.3);
+    const w=clamp(follow_(m.widen||={on:1,x:0,m:0,v:0},coming?free*ease_((.6-p.left)*3):down?Math.min(1,Math.max(p.absorb,sat)*1.9)*(1-clamp(Math.abs(p.press)*3,0,1)):0,air?10:7,dt_),0,1);
+    if(w>.002)pose.fling=[1,-1].map(s=>s*(board?side:1)<0?{x:.36,y:.2,z:-.04,w:.95*w}:{x:.36,y:-.12,z:.05,w:.95*w});}
   pose.twist-=counter;
   pose.look+=counter*1.4+m.lead*.7;
   pose.twist+=m.lead;
@@ -2177,6 +2180,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   const now=moment(p);m.style??=now.w;
   if(gone>0)m.style+=(now.w-m.style)*(1-Math.exp(-12*Math.min(.1,gone/(2.8+p.v*.15))));
   carry(pose,board,now,m.style*(1-over),m.kept??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
+  pose.crouch+=1.6*sat*(1-pose.crouch*.6); // the longer the flight, the lower you sit into the landing and the longer you stay there
   if(board){if(p.decked>.002||p.cross)deckPose(p,pose,lateral,forward,side,r.H,free);}else steelPose(p,pose,lateral,forward,gap,r.H,free);
   if(p.cross||p.stall>.002||p.treads)jamPose(p,pose,lateral,forward,r.H,free);
   if(air)airForm(p,pose,board,p.lie,p.yaw+front(p,board)-p.turn,1-over,m.form??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));else if(m.form)m.form.w=0;
