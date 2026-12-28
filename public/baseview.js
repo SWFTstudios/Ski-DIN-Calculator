@@ -1,5 +1,5 @@
 /* Puts the people at the base (basefolk.js) in the picture: how many there are today, what each one is doing, and how they move. */
-import {makeFolk} from './basefolk.js';
+import {lying,makeFolk} from './basefolk.js';
 import {deckAt} from './inside.js';
 import {HOP,LOOK,POSES,TWIST,makePeople,mixPose,newPose,waveOver} from './people.js';
 const SEEN=420, FINE=130; // metres: how near the base has to be to draw anyone, and to move them on every frame
@@ -29,7 +29,7 @@ export function makeBaseView({scene,cam,most=130,close=null}){
         p.wave=(p.wave||0)+((p.hi>0?1:0)-(p.wave||0))*Math.min(1,dt*9);if(p.wave>.01)waveOver(pose,clock,p.wave,!!l.mug);
         mixPose(p.pose,p.from,pose,k);if(p.path)p.pose[HOP]=pose[HOP];
         p.high=p.high===undefined?y:p.high+(y-p.high)*Math.min(1,dt*9);
-        const board=l.sport==='board'&&p.on;at.x=X;at.y=p.high;at.z=p.s;at.yaw=(course.open?0:course.turned(p.s))+p.way+(board?Math.PI/2:0);at.roll=p.on&&!board?-(p.edge||0)*.5:0;at.pitch=board?-(p.edge||0)*.5:0;at.on=!!p.on;at.carry=!!p.carry;
+        const board=l.sport==='board'&&p.on;at.x=X;at.y=p.high;at.z=p.s;at.yaw=(course.open?0:course.turned(p.s))+p.way+(board?Math.PI/2:0);at.roll=p.on&&!board?-(p.edge||0)*.5:0;at.pitch=(board?-(p.edge||0)*.5:0)+1.35*lying(p);at.on=!!p.on;at.carry=!!p.carry;
         people.put(l,at,p.pose);
       }
       people.done();

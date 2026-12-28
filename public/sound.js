@@ -77,7 +77,7 @@ export function liftEvents(was,seat){
 // How many times each part of each boot has come down so far: left heel, left toe, right heel, right toe.
 const landed=p=>{const f=feet.falls?.(p);if(!f)return null;return [0,Math.PI].flatMap(o=>[f.heel,f.toe].map(a=>Math.floor(((p.stride||0)+o-a)/(2*Math.PI))));};
 /* The moments between two pictures: [name, how hard, more]. `was` is what `keep` saved from the last one. `more` goes in with the snow when it is played. */
-export const keep=p=>({surface:p.surface,rail:p.rail||null,wall:(p.wallHold||0)>.5,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,falls:p.foot?landed(p):null,fix:p.fix?.what||'',fly:p.fly||0,hop:p.hop||0,pin:p.pinL??-9,thuds:Math.round(p.thuds||0),flings:p.flings||0,smashed:p.stats?.smashed||0});
+export const keep=p=>({surface:p.surface,rail:p.rail||null,wall:(p.wallHold||0)>.5,down:p.down||0,box:!!(p.rail?.box||p.rail?.log),foot:!!p.foot,falls:p.foot?landed(p):null,fix:p.fix?.what||'',fly:p.fly||0,hop:p.hop||0,pin:p.pinL??-9,thuds:Math.round(p.thuds||0),flings:p.flings||0,smashed:p.stats?.smashed||0,splats:p.splats||0});
 export function events(was,p){
   if(!was)return [];
   const now=keep(p), out=[], slid=s=>s==='rail'||s==='box';
@@ -96,6 +96,7 @@ export function events(was,p){
   }
   if(now.flings>(was.flings||0))out.push(['fling',1]);
   if(now.smashed>(was.smashed||0))out.push(['smash',1]);
+  if(now.splats>(was.splats||0))out.push(['ball',clamp(p.splatK||.5,.1,1)]);
   /* Boots: a stroll is quiet, a run is loud and comes down nearly flat, and nothing is heard of a foot in the air. */
   if(now.falls&&was.falls&&p.v>.12&&!(p.fly>0)&&!(p.prone>.5))now.falls.forEach((n,i)=>{if(n!==was.falls[i]+1)return;const toe=i%2, k=clamp(.2+.17*p.v,.2,1);out.push([toe?'toe':'heel',k*(toe?.78:1),{left:i<2}]);});
   if(now.foot&&was.foot&&was.fly>0&&!(p.fly>0))for(const left of [true,false])out.push(['heel',left?.95:.8,{left}]);
@@ -268,6 +269,7 @@ export function makeDesk(ctx,out=ctx.destination){
     pole(t,k,s){if(!foley.one('toe_'+stepOn({...s,floor:''}),t,{gain:.5*k,rate:1.45+.1*R(),hz:3500}))puff(t,{sound:'pink',hz:900,gain:.9*k,fall:.05});},
     // Thrown into the air by a bumper, a vent or a cannon: a springy note going up, and the rush of air.
     fling(t,k){tone(t,{hz:150,end:520,gain:.30*k,fall:.34,type:'triangle'});tone(t,{hz:70,end:46,gain:.5*k,fall:.16});puff(t,{type:'bandpass',hz:900,gain:.4*k,fall:.4});},
+    ball(t,k){tone(t,{hz:150,end:60,gain:.4*k,fall:.05});puff(t,{sound:'pink',hz:1500,gain:1.3*k,rise:.003,fall:.09,end:300});puff(t+.03,{sound:'splats',hz:2200,gain:.8*k,fall:.16});}, // a snowball lands
     smash(t,k){for(const [d,g] of [[0,1],[.05,.7],[.12,.5],[.21,.3]]){bars(t+d,.12*k*g,[[3120+d*2600,1,.06],[4730-d*3000,.7,.05]]);puff(t+d,{type:'highpass',hz:3200,gain:.4*k*g,fall:.07});}},
     // A chair's steel grip over one wheel with a rubber tyre: a dull knock with a little ring.
     knock(t,k){tone(t,{hz:205+R()*30,end:120,gain:.5*k,fall:.035});puff(t,{sound:'pink',type:'bandpass',hz:820+R()*260,q:1.2,gain:.9*k,fall:.035});bars(t,.05*k,[[690,1,.05],[1610,.6,.03]]);},

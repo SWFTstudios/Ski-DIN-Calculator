@@ -1,0 +1,20 @@
+# People who remember you
+
+Everyone on the hill and at the base is solid, notices what you do and remembers it. It all happens on the player's own device. There is no server or background worker: what fades, and what friends tell each other, is worked out from the clock when the game opens. The memory is `steez-people` in local storage.
+
+- `public/bump.js`: two bodies touching. `contact` says how hard, `takes` says what it does to somebody: a touch, a stagger or a fall. How much you can take follows the riding help. Knocks are physical. Nothing ever steers the player or the camera.
+- `public/social.js`: the memory and the gauge, from "Not talking to you" to "Best friends". `did(id, what, {name, where, about})` is the only way in. Being cross fades by half every two days. Friends hear about it from each other (`buddies`), a little weaker. Nobody holds losing a contest against you.
+- `public/snowball.js`: a snowball in the air: how to aim, how far off a throw goes, and what it hits.
+- `public/chatter.js`: every line people say in a bubble. All written by hand. Elombe has to approve new lines, and lines are only translated after that.
+- `public/crowdlife.js`: ties it together every frame: snaking, cutting somebody off, bumps, spray, tricks people saw, helping somebody up, greetings, "on your left", snowballs thrown back, and contest results.
+- `public/peopleui.js`: Menu, Your phone, People you know. The gauges, the switches (solid people, bubbles, snowballs) and "Start over with everyone", which keeps all progress.
+
+## Rules
+
+- Children play. Snowballs never hurt or knock anyone over, lines never insult, and nobody fights with their fists.
+- Somebody only throws a snowball for a reason they can tell you, or for fun: a friend, or a joker. Ask, and they say what, and where it happened. Then you are even.
+- Playing online, friends pass through each other, and the computer riders are strangers: what you did before stays at home and comes back when you ride alone.
+- Friends online don't see your snowballs yet, and a controller has no snowball button yet.
+- `makeCrowdLife` reads riders, it never reorders `bots`.
+
+The speeds, the two days and every weight in the gauge are our own choices. `test/social.test.mjs` checks them.
