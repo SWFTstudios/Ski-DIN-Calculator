@@ -893,7 +893,8 @@ const MENU={
   sound:{title:'Sound',note:()=>VOLUMES[S.sound||'mid'],
     html:()=>`${choice('sound','Slope sounds',VOLUMES,S.sound||'mid')}<small>Playing music in another app? It keeps going, and you hear the slope over it.${phone?' On an iPhone, turn Silent Mode off to hear the slope.':''}</small>
       ${choice('baseMusic','Music at the lodge',{on:'On',off:'Off'},S.baseMusic||'on')}<small>The DJ by the lodge. Turn it off if you play your own music.</small>
-      ${choice('snowSound','Snow sounds like',SNOWS,S.snowSound||'auto')}<small>${SNOWNOTE[S.snowSound||'auto']}</small>`},
+      ${choice('snowSound','Snow sounds like',SNOWS,S.snowSound||'auto')}<small>${SNOWNOTE[S.snowSound||'auto']}</small>
+      <small>Parts of the steps on snow are recordings by <a href="https://commons.wikimedia.org/wiki/File:Walking_through_snow.mp3" target="_blank" rel="noopener">Lukas Beck</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) and <a href="https://commons.wikimedia.org/wiki/File:Crunchy_Snow_Walking_Sound_Effect_-_Human_Sounds.opus" target="_blank" rel="noopener">Free Sounds Library</a> (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>), cut and mixed for the game.</small>`},
   landing:{title:'Landing motion',note:()=>'',html:()=>'<details id="landingMotion" open></details>',
     wire:()=>{const panel=$('landingMotion');panel.onclick=e=>e.stopPropagation(); // its Back and Reset are not the app's
       import('./motion.js').then(m=>{if(panel.isConnected)m.captureUI(panel,sheet,c=>W?.capture(c));});}},

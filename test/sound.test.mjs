@@ -6,9 +6,9 @@ import {mix,events,keep,snowUnder,song} from '../public/sound.js';
 import {spawn,advance,pop,loadPad,release} from '../public/freeride.js';
 import {BEAT} from '../public/village.js';
 import {RUNS,makeCourse,plainSlope} from '../public/course.js';
-import {KINDS,FLOORS,madeOf,railSound,stepOn} from '../public/foley.js';
+import {KINDS,FLOORS,SNOWS,madeOf,railSound,stepOn} from '../public/foley.js';
 import {MAP} from '../public/foleymap.js';
-import {floorKind,treadAt,topAt} from '../public/onfoot.js';
+import {floorKind,footfalls,underfoot,treadAt,topAt} from '../public/onfoot.js';
 import {deckAt,roomsOf} from '../public/inside.js';
 const env={down:.3,off:-9,snow:'auto',indoor:false}, hill=plainSlope(10);
 const at=(o,e={})=>mix({...spawn(hill,50,0),...o},{...env,...e});
@@ -67,18 +67,35 @@ test('Every rail is made of something, and different ones do not sound alike',()
 });
 test('Steps change with what is underfoot',()=>{
   const on=(e,p={})=>stepOn(snowUnder({...spawn(hill,50,0),...p},{...env,...e}));
-  assert.equal(on({}),'packed');assert.equal(on({soft:.9}),'powder');assert.equal(on({snow:'ice'}),'crisp');assert.equal(on({snow:'slush'}),'slush');assert.equal(on({floor:'wood',snow:'ice'}),'wood');
-  for(const k of ['packed','powder','crisp','slush',...FLOORS])assert.ok(MAP['step_'+k].length>2,k);
+  assert.equal(on({}),'groomed');assert.equal(on({soft:.9}),'powder');assert.equal(on({soft:.4}),'crud');assert.equal(on({snow:'ice'}),'ice');assert.equal(on({snow:'slush'}),'slush');
+  assert.equal(on({down:1}),'slush');assert.equal(on({down:1,under:{cold:true}}),'ice'); // slush freezes again at night
+  assert.equal(on({soft:.9,under:{crust:true}}),'crust');assert.equal(on({soft:.9,under:{grass:true,crust:true}}),'grass');assert.equal(on({under:{melt:1}}),'water');assert.equal(on({under:{melt:.4}}),'slush');
+  assert.equal(on({snow:'ice',under:{floor:'wood'}}),'wood');assert.equal(on({snow:'powder',under:{grass:true}}),'powder');
+  for(const k of [...SNOWS,...FLOORS])for(const part of ['heel_','toe_'])assert.ok(MAP[part+k].length>2,part+k);
+});
+test('Walking is heard as heel, toe, then the other boot, louder the faster you go',()=>{
+  const p=Object.assign(spawn(hill,50,0),{foot:true,surface:'foot'}), heard=[], at=[];let was=null;
+  for(let i=0;i<360;i++){p.gas=1;p.move=0;advance(p,hill,1/60);for(const e of events(was,p)){heard.push(e);at.push(i/60);}was=keep(p);}
+  const steps=heard.map((e,i)=>({part:e[0],k:e[1],left:e[2]?.left,t:at[i]})).filter(e=>e.part==='heel'||e.part==='toe').slice(2);
+  assert.ok(steps.length>16,`${steps.length} sounds`);
+  const from=steps.findIndex(e=>e.part==='heel');for(let i=from;i+3<steps.length;i+=2){assert.equal(steps[i].part,'heel');assert.equal(steps[i+1].part,'toe');assert.equal(steps[i].left,steps[i+1].left);assert.notEqual(steps[i].left,steps[i+2].left);const gap=steps[i+1].t-steps[i].t;assert.ok(gap>.03&&gap<.25,`${gap} s`);}
+  const loud=v=>{const a={foot:true,surface:'foot',v,stride:0,yaw:0}, f=footfalls(a);return events(keep({...a,stride:f.heel-.05}),{...a,stride:f.heel+.05})[0];};
+  assert.equal(loud(1.2)[0],'heel');assert.ok(loud(1.2)[1]<loud(1.9)[1]&&loud(1.9)[1]<loud(4)[1]);assert.deepEqual(events(keep({foot:true,v:0,stride:3}),{foot:true,v:0,stride:3}),[]);
 });
 test('The feet know wood, stone and snow apart',()=>{
   const [id,run]=Object.entries(RUNS).find(([,r])=>r.decor.city), city=makeCourse({...run,id}), f=city.city.flights[0], x=city.city.stairsFrom+1, tread=treadAt(city,f.s+.1,x);
-  assert.equal(floorKind(city,f.s+.1,x,tread.y),'stone');
+  assert.equal(floorKind(city,f.s+.1,x,tread.y),'concrete');
   const block=city.rails.find(r=>r.ledge&&r.bare), s=block.s+(block.on+block.off)/2;assert.equal(floorKind(city,s,block.x,topAt(city,s,block.x)),'stone');
   const [wid,wood]=Object.entries(RUNS).find(([,r])=>r.open), hillside=makeCourse({...wood,id:wid}), room=roomsOf(hillside)[0];
   if(room){const [a,b]=room.outof(0,0);assert.equal(floorKind(hillside,a,b,deckAt(hillside,a,b)),'wood');assert.equal(floorKind(hillside,a+80,b,hillside.height(a+80,b)),'');}
 });
+test('Fires melt the snow, and a crust lies only on open, ungroomed snow',()=>{
+  const c={rails:[],decor:{},height:()=>0,snow:(s,x)=>x>10?1:0,woods:(s,x)=>x>200?1:0}, kinds=(x,o)=>Array.from({length:300},(_,i)=>underfoot(c,i*3,x,0,o));
+  assert.ok(underfoot(c,50,0,0,{fires:[{s:50,x:.5}]}).melt>.9);assert.equal(underfoot(c,50,0,0,{fires:[{s:50,x:8}]}).melt,0);
+  const share=a=>a.filter(o=>o.crust).length/a.length, day=share(kinds(20)), night=share(kinds(20,{cold:true}));assert.ok(day>.05&&day<.5&&night>day,`${day} ${night}`);assert.equal(share(kinds(0)),0);assert.equal(share(kinds(220)),0);
+});
 test('Ordinary snow hardly crackles while you ride',()=>{assert.ok(at({v:15}).grit<at({v:15},{snow:'ice'}).grit*.25);});
 test('The sound file is served to players and kept for riding without signal',()=>{
   const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');assert.ok(read('public/sw.js').includes("'/foley.mp3'"));assert.ok(read('src/worker.js').includes("'/foley.mp3': ["));assert.ok(read('wrangler.jsonc').includes('public/*.mp3'));
-  assert.ok(readFileSync(new URL('../public/foley.mp3',import.meta.url)).length<700e3);
+  assert.ok(readFileSync(new URL('../public/foley.mp3',import.meta.url)).length<850e3);
 });

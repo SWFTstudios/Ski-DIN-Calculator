@@ -4,7 +4,7 @@
 import {MAP} from './foleymap.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export const KINDS=['rail','handrail','tube','barrel','box','edge','stone','wood','bin','wall'];
-export const FLOORS=['wood','stone','box','metal']; // what isn't snow
+export const FLOORS=['wood','concrete','stone','box','metal'], SNOWS=['groomed','powder','crud','crust','ice','slush','water','grass']; // what isn't snow, and what is
 /* What a rail, box or ledge is made of. */
 export function madeOf(f){
   if(f.log||['table','roof','piano'].includes(f.look))return 'wood';
@@ -23,8 +23,11 @@ export function railSound(f){
   const kind=madeOf(f), long=clamp((f.off-f.on)||f.long||9,2,30), fat=kind==='tube'?.4:kind==='barrel'?.75:0, own=Math.sin(((f.s||0)*12.9898+(f.x||0)*78.233))*.045;
   const o={kind:1+KINDS.indexOf(kind),rate:clamp((9/long)**.2*(fat?(fat/(f.w||fat))**.4:1)*(1+own),.68,1.4)};heard.set(f,o);return o;
 }
-/* The sound of one step, from the floor (one of FLOORS, or nothing for snow) and the snow. */
-export const stepOn=o=>o.floor||(o.soft>.5?'powder':o.wet>.3?'slush':o.hard>.6?'crisp':'packed');
+/* When each boot lands. onfoot.js puts its `footfalls` in here, because the sound must load without the rest of the game. */
+export const feet={falls:null};
+/* What a boot goes down on: one of FLOORS, or else one of SNOWS. `soft`, `wet` and `hard` are the snow as skis feel it (sound.js). The rest is what only
+   feet notice (`underfoot` in onfoot.js): water, dry grass, a crust to break through, and a cold night, when slush freezes again. */
+export const stepOn=o=>o.floor||(o.melt>.6?'water':o.melt>.2?'slush':o.soft>.18&&o.grass?'grass':o.soft>.18&&o.crust?'crust':o.soft>.62?'powder':o.wet>.3?o.cold?'ice':'slush':o.soft>.18?'crud':o.hard>.6?'ice':'groomed');
 
 /* ---------- the file ---------- */
 let bank=null, asked=null;

@@ -24,7 +24,7 @@ import {spotAt} from './city.js';
 import {begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
 import {atBase,newDay,placeOf,wanted} from './population.js';
 import {vistaOf,ALSO} from './vista.js';
-import {makeWild,shareOf} from './wild.js';
+import {makeWild,shareOf,sprouts} from './wild.js';
 import {makeCrowdView} from './crowdview.js';
 import {isHerd,makeHerd} from './herd.js';
 import {makeBaseView} from './baseview.js';
@@ -54,7 +54,7 @@ import {DEEP,makeClouds,makeTrench} from './powder.js';
 import {makePrints} from './prints.js';
 import { breeze } from './flow.js';
 import {makeRoam} from './roamview.js';
-import {makeArrivals,ARRIVALS} from './arrival.js';import {makeLiftEar} from './liftsound.js';import {floorKind} from './onfoot.js';
+import {makeArrivals,ARRIVALS} from './arrival.js';import {makeLiftEar} from './liftsound.js';import {underfoot} from './onfoot.js';
 import {keepOut,nearest,villageOf} from './village.js';
 import {makeHunt} from './finds.js';
 import {makeFindsView} from './findsview.js';
@@ -741,6 +741,12 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     changed() { lens(); snap = true; follower.reset(); onArrive({ on: arrivals.films(), aboard: arrivals.holds(), lift: !!course.open }); } });
   // What there is to hear from here: the snow, the lift on one side, the snow guns on the other, and whoever rides past.
   let slowed=1, partyOn=true;const hearSide=new THREE.Vector3(), liftEar=makeLiftEar();
+  // Dry grass within a step of s, x, from the same squares that draw it.
+  const beds=new Map();let bedsOf=null;
+  function plants(s,x){
+    if(bedsOf!==course||beds.size>40){beds.clear();bedsOf=course;}const a=Math.floor(s/12), b=Math.floor(x/12), id=a+' '+b;
+    if(!beds.has(id))beds.set(id,course.decor?.look?[]:sprouts(course,a,b));return beds.get(id).some(o=>Math.hypot(o.s-s,o.x-x)<.45);
+  }
   function listen(f,span,dt,p=P,turned=false,inside=view==='eye'||view==='action'&&fromInside(action)){
     if(!hear)return;
     if(f){if(!f.cut)slowed=Math.min(1,dt/span);}else slowed=rate;
@@ -749,7 +755,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // The stage and the fires of the nearest village, on the side you really have them.
     const town=nearest(villageOf(course),p.s,p.x), way=p.turn+(course.open?p.base||0:0), from=(o,reach)=>{const a=o.s-p.s,b=o.x-p.x,d=Math.hypot(a,b),r=b*Math.cos(way)-a*Math.sin(way);return {near:Math.max(0,1-d/reach)**2,pan:-r/(d+3)};}, sounds=(kind,reach)=>town?.far<300?loudest(town.base.pieces.filter(o=>o.kind===kind).map(o=>from(o,reach))):null;
     const quiet=o=>o&&den?{...o,near:o.near*.3}:o;
-    hear(p,{cheers:p===P?cheers:null,rate:slowed,party:partyOn?quiet(sounds('stage',150)):null,fire:den?.S.fire?from((([s,x])=>({s,x}))(den.outof(den.S.fire.x,den.S.fire.z)),14):sounds('fire',13),cut:!!f?.cut||turned,indoor,inside,den:!!den,floor:p.foot?floorKind(course,p.s,p.x,p.y):'',town:!!(course.city||course.street),woods:course.open&&course.woods?([[0,0],[30,0],[-30,0],[0,30],[0,-30]].reduce((n,[a,b])=>n+course.woods(p.s+a,p.x+b),0)/2.5):undefined,storm:indoor||den||!now_?0:now_.wind-1,down:p.s/course.finish,off:Math.abs(p.x)-half,soft:course.snow(p.s,p.x),
+    hear(p,{cheers:p===P?cheers:null,rate:slowed,party:partyOn?quiet(sounds('stage',150)):null,fire:den?.S.fire?from((([s,x])=>({s,x}))(den.outof(den.S.fire.x,den.S.fire.z)),14):sounds('fire',13),cut:!!f?.cut||turned,indoor,inside,den:!!den,under:p.foot?underfoot(course,p.s,p.x,p.y,{cold:!!mountain.dark||['night','dusk'].includes(now_?.time),fires:!den&&town?.far<90?town.base.pieces.filter(o=>o.kind==='fire'):[],plants}):null,town:!!(course.city||course.street),woods:course.open&&course.woods?([[0,0],[30,0],[-30,0],[0,30],[0,-30]].reduce((n,[a,b])=>n+course.woods(p.s+a,p.x+b),0)/2.5):undefined,storm:indoor||den||!now_?0:now_.wind-1,down:p.s/course.finish,off:Math.abs(p.x)-half,soft:course.snow(p.s,p.x),
       heli:arrivals.on?arrivals.loud(cam.position,hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,crowd:venue.on?venue.noise(cam.position,hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,lifts:course.open&&course.view?.lines?liftEar.step(course.view.lines,course.view.phase,cam.position.toArray(),hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,seat:arrivals.seat(),lift:indoor||course.open||course.city||p.s>course.finish+14?null:pass(6+Math.round((p.s-6)/56)*56,-half-9.5,48),
       gun:loudest(course.decor.guns.map(s=>pass(s,course.half(s)+3.2,34))),
       other:loudest([...bots,...friends.values()].filter(b=>b.r?.root.visible&&b.p.surface==='snow'&&b.p.v>1).map(b=>{const o=pass(b.p.s,b.p.x,22);o.near*=Math.min(1,b.p.v/12)*(.5+Math.abs(b.p.edge)+b.p.brake);return o;}))});

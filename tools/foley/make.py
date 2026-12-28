@@ -1,6 +1,6 @@
 """Makes public/foley.mp3: every footstep, rail hit, rail slide and wind in one file, and public/foleymap.js, which says where each one is.
-Recordings (raw/) are from Kenney's Impact Sounds, CC0, see SOURCES.md. Everything else is worked out here: snow as thousands of small grains
-breaking under a boot, steel as the notes a pipe of that kind rings with.   python3 tools/foley/make.py   (needs numpy and ffmpeg)"""
+Recordings (raw/) are Kenney's, CC0, and two walks on snow, CC BY, see SOURCES.md. Everything else is worked out here: snow as runs of tiny slips
+under a boot, steel as the notes a pipe of that kind rings with.   python3 tools/foley/make.py   (needs numpy and ffmpeg)"""
 import json, os, subprocess, sys
 import numpy as np
 SR=44100; HERE=os.path.dirname(os.path.abspath(__file__)); PUB=os.path.join(HERE,'../../public'); R=np.random.default_rng(226); TAU=2*np.pi
@@ -19,9 +19,91 @@ def mixdown(secs,*parts):
 def bump(t,at,rise,fall): return np.where(t<at,np.exp(-((t-at)/rise)**2),np.exp(-((t-at)/fall)**2))
 def noise(n): return R.standard_normal(n)
 
-# ---------- snow ----------
+# ---------- boots ----------
+"""A step is two sounds: the heel going down and the toe coming after it, because the game knows when each lands. Snow is never one burst of noise. It gives
+way in cracks, each a run of tiny slips a few thousandths of a second apart, with quiet between them, and no two steps crack at the same moments. That is what
+two recordings of people walking on snow show (walk_*.mp3 and .opus), and pieces of those steps lie under the snow here."""
+def crush(secs,press,cracks,lo,hi,ring=.0022,slip=.0045,run=9,steep=2.6):
+    """`cracks` of them, where `press` leans hardest. Each is a run of about `run` slips, `slip` seconds apart and slowing, with one pitch that sags as it goes."""
+    n=int(secs*SR); t=np.arange(n)/SR; p=np.maximum(press(t),0); c=np.cumsum(p); c/=c[-1]; out=np.zeros(n)
+    for _ in range(cracks):
+        at=np.searchsorted(c,R.random())/SR; big=R.random()**steep; f=lo*(hi/lo)**R.random(); m=1+R.poisson(run*(.3+big)); gap=slip*(.5+R.random())
+        for j in range(m):
+            i=int(at*SR); L=int(ring*7*SR*(lo/f)**.25)
+            if i>=n: break
+            u=np.arange(min(L,n-i))/SR; g=f*(1-.18*j/m)*(.94+.12*R.random())
+            out[i:i+len(u)]+=(.25+big)*p[i]*(.35+.65*R.random())*np.sin(TAU*g*u+TAU*R.random())*np.exp(-u/ring/(lo/f)**.25)*np.minimum(1,u/.0004)
+            at+=gap*(.6+.8*R.random())*(1+.05*j)
+    return out/(abs(out).max()+1e-9)
+def push(at,rise,fall): return lambda t: bump(t,at,rise,fall)
+def uneven(secs): return np.minimum(wander(secs,18,190,1.05),5) # it comes in bits, not as one hush
+def lean(secs,at,rise,fall,lo,hi): # soft snow pressed together under a sole: no crack in it at all
+    n=int(secs*SR); a=band(noise(n)*uneven(secs),lo,hi,.35)*bump(np.arange(n)/SR,at,rise,fall)*uneven(secs); return a/(abs(a).max()+1e-9)
+_walk={}
+def walked(name): # a recording with the wind and the hiss of the microphone taken out: what is no louder than between two steps goes
+    if name not in _walk:
+        a=band(np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',f'{HERE}/raw/{name}','-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout,np.float32).astype(float),170,11000)
+        N,H=1024,256; w=np.hanning(N+1)[:-1]; S=np.array([np.fft.rfft(a[i:i+N]*w) for i in range(0,len(a)-N,H)]); M=abs(S); floor_=np.percentile(M,30,axis=0)*2.2; k=np.clip((M-floor_)/(M+1e-9),0,1)
+        k=(k+np.roll(k,1,0)+np.roll(k,-1,0))/3; out=np.zeros(len(a))
+        for j,x in enumerate(S*k): out[j*H:j*H+N]+=np.fft.irfft(x)*w/1.5
+        _walk[name]=out
+    return _walk[name]
+def piece(name,at,secs,lo=170,hi=9000): # part of one real step
+    a=band(walked(name)[int((at-.012)*SR):int((at-.012+secs)*SR)].copy(),lo,hi); k=int(.004*SR); a[:k]*=np.linspace(0,1,k); m=int(.09*SR); a[-m:]*=np.linspace(1,0,m)**1.5; return a/(abs(a).max()+1e-9)
+CRISP='walk_spanac.opus'; DEEP='walk_beck.mp3' # one on firm, crackling snow, one through soft snow
+STEPS_AT={CRISP:[4.56,5.13,5.74,6.19,6.69,7.26,8.39,9.57,10.68,11.22,11.68,12.36,12.96,13.46,14.06,14.6,15.32,15.68],DEEP:[1.76,4.36,5.08,6.2,8.0,9.0,9.86,10.45,11.18,12.73]}
+def real(name,i,secs,lo,hi): l=STEPS_AT[name]; return piece(name,l[i%len(l)],secs,lo,hi)
+def weight(hz,ms,at=.012): # you, coming down on it
+    t=np.arange(int(.22*SR))/SR; return np.sin(TAU*(hz*t+hz*.012*(1-np.exp(-t/.03))))*bump(t,at,at*.6,ms/1000)
+
+def snowstep(i,kind,toe):
+    """Heel: short, with your weight in it. Toe: later, longer and lighter, the snow squeezed forward and let go."""
+    j=i+(7 if toe else 0); s=.3 if toe else .27; at=.055 if toe else .026; P=push(at,.028 if toe else .012,.07 if toe else .05); w=.35 if toe else 1
+    if kind=='groomed': # firm and dry: a tight, low creak more than a crunch
+        return mixdown(s,(0,1,real(CRISP,j,s,200,2600)),(0,.5,crush(s,P,8,330,1250,.0032,.0052,12)),(0,.3,lean(s,at,.02,.05,120,700)),(0,.36*w,weight(92,40)))
+    if kind=='powder': # the boot sinks: air and loose snow, and at the bottom a soft creak
+        return mixdown(.36,(0,.42,lean(.36,.1,.06,.1,60,420)),(0,.8,real(DEEP,j,.34,170,1700)),(.05,.22,crush(.3,push(.07,.03,.06),9,240,620,.0045,.007,10)),(0,.07,lean(.36,.09,.05,.12,1500,5200)),(.03,.3*w,weight(58,60,.04)))
+    if kind=='crud': # cut up and set again: lumps that break, roll and drop
+        lumps=[(.015+.2*R.random()**1.4,.3+.5*R.random(),crush(.1,push(.008,.004,.02),4,260,1500,.003,.0035,7)) for _ in range(4 if toe else 5)]
+        return mixdown(.36,(0,.9,real(DEEP if i%2 else CRISP,j,.32,180,2400)),(0,.25,lean(.36,at,.02,.08,100,600)),(0,.3*w,weight(84,44)),*lumps)
+    if kind=='crust': # it holds, then the plate snaps and you drop into what is soft below
+        snap=.045+.03*R.random(); plate=ring(.05,[(1300+500*R.random(),1,.03),(2700+700*R.random(),.7,.022),(4300,.3,.014)],5200)
+        if toe: return mixdown(.32,(0,.7,real(CRISP,j,.3,350,5200)),(0,.6,crush(.3,P,11,900,3300,.0016,.004,6)),(.05*R.random(),.25,plate),(0,.3,lean(.32,.07,.03,.08,90,500)))
+        return mixdown(.36,(0,.22,crush(.1,push(.03,.02,.012),5,700,1500,.002,.006,8)),(snap,.6,plate),(snap,.85,crush(.2,push(.006,.003,.035),13,800,3600,.0016,.0035,5)),(snap+.012,.55,lean(.26,.045,.02,.07,70,520)),(snap+.02,.24,weight(74,50,.02)),(.02,.35,real(CRISP,j,.3,300,4200)))
+    if kind=='ice': # nothing gives: the hard sole knocks, slips a hair and scratches
+        n=int(.2*SR); t=np.arange(n)/SR; scratch=band(noise(n)*uneven(.2),1700,6000)*bump(t,.03,.012,.03)*np.clip(np.sin(TAU*(95*t+260*t*t)),0,1)**.5; scratch/=abs(scratch).max(); hard=ring(.07,[(690,.8,.05),(1540,1,.04),(3150,.6,.028),(5200,.25,.016)],5200)
+        return mixdown(.26,(0,.75*(.6 if toe else 1),hard),(.004,.3 if toe else .18,scratch),(.012,.22,crush(.18,push(.02,.01,.05),7,1900,4800,.001,.005,3)),(0,.18*w,weight(130,20,.006)),(0,.25,tap(500,2600,3)))
+    if kind in('slush','water'):
+        deep=kind=='water'; S=.42 if deep else .36; n=int(S*SR); t=np.arange(n)/SR; g=np.zeros(n)
+        for _ in range(34 if deep else 15): # bubbles closing: each a small note going up
+            k=int((.03+(.32 if deep else .24)*R.random()**1.5)*SR); m=.004+.013*R.random(); f=(420 if deep else 300)*(5 if deep else 3)**R.random(); u=np.arange(min(int(m*6*SR),n-k))/SR; g[k:k+len(u)]+=R.random()**1.6*np.sin(TAU*f*(u+5*u*u))*np.exp(-u/m)
+        sheet=band(noise(n)*uneven(S),500 if deep else 220,4200 if deep else 1500)*uneven(S)*(bump(t,.02,.008,.05)+(.45 if deep else .3)*bump(t,.11,.04,.08))*wander(S,9,40,.6); sheet/=abs(sheet).max()
+        a=[(0,.5 if deep else .55,sheet),(0,.28 if deep else .22,g/abs(g).max()),(0,.25*w,weight(96,36))]
+        return mixdown(S,*a) if deep else mixdown(S,*a,(0,.4,real(DEEP,j,.3,180,1500)),(.01,.2,crush(.25,P,8,260,800,.004,.006,7)))
+    if kind=='grass': # dry stems standing in thin snow: they brush the shell and a few snap
+        g=raw(f'footstep_grass_00{i%5}',220,3800,.92+.16*R.random()); return mixdown(.32,(0,.5,g[:int(.32*SR)]),(0,.3,real(CRISP,j,.28,200,2200)),(0,.16,lean(.32,.08,.05,.08,1800,4800)),(0,.3,crush(.3,push(.06,.04,.07),6,1500,3800,.0008,.012,2)),(0,.2*w,weight(90,36)))
+
+def tap(lo,hi,ms): n=int(.06*SR); t=np.arange(n)/SR; a=band(noise(n)*np.exp(-t/(ms/1000)),lo,hi); return a/abs(a).max()
+def clomp(toe): # the shell of a ski boot, thick plastic and hollow, on something that doesn't give. The heel is a small, hard block, the toe a flat plate.
+    o=.92+.16*R.random(); return ring(.13,[(f*o,g,T) for f,g,T in ([(430,.8,.06),(910,1,.05),(1690,.55,.035),(2900,.25,.02)] if toe else [(255,1,.08),(560,.9,.07),(1180,.55,.045),(2250,.3,.026)])],3200)
+def floorstep(i,kind,toe):
+    j=i%4; k=i%3; q=.62 if toe else 1
+    if kind=='wood': # boards over a hollow: the floor booms, the sole knocks
+        return mixdown(.32,(0,.32*q,raw(f'footstep_wood_00{j}',90,1100,.9+.12*R.random())),(0,.5*q,ring(.2,[(104+14*R.random(),.55,.14),(196+20*R.random(),1,.11),(352,.7,.08),(610,.4,.05)],900)),(0,.6,clomp(toe)),(0,.4,raw(f'impactWood_light_00{j}',150,2000,.78+.12*R.random())),(0,.1,tap(900,3800,2)))
+    if kind=='concrete': # dead and dry, with grit rolling under the plastic
+        return mixdown(.24,(0,.5*q,raw(f'footstep_concrete_00{j}',80,2200,.88)),(0,.55,clomp(toe)),(0,.2,tap(500,2600,2)),(.006,.3 if toe else .16,crush(.2,push(.02,.01,.05),16,1400,5200,.0006,.006,2)),(0,.18*q,weight(120,18,.005)))
+    if kind=='stone': # harder and brighter, and the block answers for a moment
+        return mixdown(.26,(0,.4*q,raw(f'footstep_concrete_00{j}',150,4200,1.12)),(0,.55,clomp(toe)),(0,.32,ring(.12,[(1480*(.95+.1*R.random()),.8,.07),(2960,1,.06),(4620,.5,.035)],6500)),(0,.26,tap(1200,5600,1.4)),(0,.3*q,weight(132,15,.004)))
+    if kind=='box': return mixdown(.34,(0,.5*q,raw(['impactPlank_medium_000','impactPlank_medium_002','impactPlank_medium_004'][k],130,1800,1.05)),(0,.6,clomp(toe)),(0,.2,tap(500,2500,3)))
+    if kind=='metal': return mixdown(.5,(0,.6*q,raw(['impactPlate_light_001','impactPlate_light_002','impactPlate_light_004'][k],200,4500,.9)),(0,.45,clomp(toe)),(0,.2,raw(['impactTin_medium_000','impactTin_medium_003','impactTin_medium_004'][k],150,3000)))
+def flex(i): # the cuff bending over the foot as you roll forward: stiff plastic creaking, and now and then a buckle ticks
+    n=int(.26*SR); a=mixdown(.26,(0,.8,crush(.26,push(.1,.05,.06),3,520,980,.0028,.0085,17,1)),(0,.35,raw(f'creak{1+i%2}',350,2600,1.5+.3*R.random())[int(.1*SR):]))
+    if i%2: a=mixdown(.26,(0,1,a),(.06+.1*R.random(),.22,ring(.06,[(3900,1,.035),(6100,.6,.02)],7000)))
+    a=a*bump(np.arange(len(a))/SR,.1,.05,.08); return a/abs(a).max()
+
+# ---------- rails ----------
 def grains(secs,press,count,lo,hi,ring,steep):
-    """`count` crystals breaking, most of them while the boot presses hardest. Each is a very short knock with a pitch of its own."""
+    """`count` crumbs breaking, most of them while it presses hardest. Each is a very short knock with a pitch of its own."""
     n=int(secs*SR); t=np.arange(n)/SR; p=press(t); c=np.cumsum(p); c/=c[-1]; out=np.zeros(n)
     for _ in range(count):
         i=int(np.searchsorted(c,R.random())); f=lo*(hi/lo)**R.random(); m=int(ring*SR*(.5+R.random())*(lo/f)**.3); m=min(m*4,n-i)
@@ -29,34 +111,6 @@ def grains(secs,press,count,lo,hi,ring,steep):
         u=np.arange(m)/SR; tau=m/4/SR; a=R.random()**steep*p[i]
         out[i:i+m]+=a*np.sin(TAU*f*u+TAU*R.random())*np.exp(-u/tau)*np.minimum(1,u/.0008)
     return out/(abs(out).max()+1e-9)
-def heeltoe(heel=.035,toe=.17,k=.7): return lambda t: bump(t,heel,.018,.06)+k*bump(t,toe,.05,.06)
-def snow(i,kind):
-    v=raw(f'footstep_snow_00{i}',60,3500,.94+.12*R.random()); toe=.15+.05*R.random(); hush=noise(int(.42*SR)); t=np.arange(len(hush))/SR; ht=heeltoe(toe=toe)
-    if kind=='packed': return mixdown(.36,(0,.8,v),(0,.55,band(grains(.36,ht,1500,260,1500,.004,3),120,1500)),(0,.05,band(hush,1500,4000)*ht(t)))
-    if kind=='powder':
-        slow=lambda t: bump(t,.09,.06,.11)
-        w=band(hush,70,420)*slow(t); return mixdown(.42,(0,.3,band(v,40,700)),(0,.8,w/abs(w).max()),(0,.22,band(grains(.42,slow,1800,200,700,.005,2),100,700)),(.03,.035,band(hush,2200,6000)*slow(t)))
-    if kind=='crisp': return mixdown(.34,(0,.6,v),(0,.6,band(grains(.34,ht,700,500,3200,.003,4),300,3600)),(0,.28,band(grains(.34,ht,45,1200,4200,.006,2),900,5000)))
-    if kind=='slush':
-        wet=lambda t: bump(t,.05,.03,.09)+.5*bump(t,.22,.04,.05); w=band(hush,180,1300)*wet(t); g=np.zeros(len(hush))
-        for _ in range(16): # bubbles closing: each one a small note going up
-            i=int((.02+.3*R.random())*SR); m=int((.012+.02*R.random())*SR); u=np.arange(min(m*3,len(g)-i))/SR; f=350+700*R.random(); g[i:i+len(u)]+=R.random()*np.sin(TAU*f*(u+6*u*u))*np.exp(-u*SR/m)
-        return mixdown(.4,(0,.45,v),(0,.6,w/abs(w).max()),(0,.35,g/abs(g).max()))
-
-# ---------- hard floors ----------
-def tap(lo,hi,ms): n=int(.06*SR); t=np.arange(n)/SR; a=band(noise(n)*np.exp(-t/(ms/1000)),lo,hi); return a/abs(a).max()
-def floor(i,kind):
-    j=i%4; k=i%3; late=.075+.03*R.random()
-    if kind=='wood': # boards over a hollow: the boom of the floor, the knock of the sole, and the toe coming down after the heel
-        return mixdown(.32,(0,.75,raw(f'footstep_wood_00{j}',50,900)),(0,.55,raw(f'impactWood_light_00{j}',150,2200,.82+.1*R.random())),(0,.1,tap(900,3800,2.5)),(late,.28,raw(f'impactWood_light_00{(j+1)%4}',150,1600,.74)))
-    if kind=='stone': # no boom at all, a short dry tap and some grit under the sole
-        return mixdown(.24,(0,.8,raw(f'footstep_concrete_00{j}',90,3000)),(0,.22,tap(700,4200,2)),(late,.3,raw(f'footstep_concrete_00{(j+1)%4}',120,2500,1.1)),(.01,.13,band(grains(.2,heeltoe(.03,.1,1),90,900,4200,.0025,3),700,5000)))
-    if kind=='box': return mixdown(.36,(0,.8,raw(['impactPlank_medium_000','impactPlank_medium_002','impactPlank_medium_004'][k],80,1500,1.05)),(0,.3,tap(500,2500,3)),(late,.3,raw(f'impactSoft_medium_00{[0,1,3][k]}',60,900,1.3)))
-    if kind=='metal': return mixdown(.5,(0,.75,raw(['impactPlate_light_001','impactPlate_light_002','impactPlate_light_004'][k],90,4000,.9)),(late,.3,raw(['impactTin_medium_000','impactTin_medium_003','impactTin_medium_004'][k],150,3000)))
-def shell(i): # the hard sole of a ski boot
-    return mixdown(.12,(0,.7,tap(900,3000,3)),(0,.5,raw(f'impactWood_light_00{i}',350,3000,1.7)),(.028+.01*R.random(),.35,tap(1200,3600,2)))
-
-# ---------- rails ----------
 def ring(secs,notes,bright=4000):
     """Notes of a body that was struck: [Hz, how loud, seconds until it is gone]. Each is two notes a hair apart, because no pipe is perfectly round."""
     t=np.arange(int(secs*SR))/SR; out=np.zeros(len(t))
@@ -133,7 +187,7 @@ def air(kind,secs=11):
     a=a/np.sqrt(np.mean(a*a))*.13; return np.tanh(a*1.2)/1.2
 
 # ---------- all of it in one file ----------
-STEPS=['packed','powder','crisp','slush','wood','stone','box','metal','shell']; KINDS=['rail','handrail','tube','barrel','box','edge','stone','wood','bin','wall']; AIRS=['pines','ridge','town']
+SNOWS=['groomed','powder','crud','crust','ice','slush','water','grass']; FLOORS=['wood','concrete','stone','box','metal']; KINDS=['rail','handrail','tube','barrel','box','edge','stone','wood','bin','wall']; AIRS=['pines','ridge','town']
 def level(a,rms): # as loud as its neighbours over its loudest 50 ms, whatever its peak
     k=int(.05*SR); e=np.sqrt(np.convolve(a*a,np.ones(k)/k,'same').max()); a=a*rms/e; return np.tanh(a*1.1)/1.1
 def build():
@@ -144,8 +198,10 @@ def build():
         if loop: pad=int(.06*SR); body=np.concatenate([a[-pad:],a,a[:pad]]); at.setdefault(name,[]).append([round(now+.03+.06,4),round(len(a)/SR,4)])
         else: body=a; at.setdefault(name,[]).append([round(now+.03,4),round(len(a)/SR,4)])
         out.extend([lead,body]); now+=(len(lead)+len(body))/SR
-    for k in STEPS:
-        for i in range(3 if k in('shell','metal','box') else 5 if k=='packed' else 4): put('step_'+k,level(shell(i) if k=='shell' else snow(i,k) if k in('packed','powder','crisp','slush') else floor(i,k),.3))
+    for k in SNOWS+FLOORS:
+        for toe in (0,1):
+            for i in range(6 if k=='groomed' else 3 if k in('box','metal','water') else 4): put(('toe_' if toe else 'heel_')+k,level((snowstep if k in SNOWS else floorstep)(i,k,toe),.24))
+    for i in range(4): put('boot_flex',level(flex(i),.2))
     for k in KINDS:
         for i in range(2): put('hit_'+k,level(hit(i,k),.34))
     for k in KINDS: put('rub_'+k,slide(k),1)
