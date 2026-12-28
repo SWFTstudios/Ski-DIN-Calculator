@@ -7,6 +7,17 @@ const KEYS={
   views:{eye:'First person',near:'Near',mid:'Middle',far:'Far',action:'Action cam'},
   // The bar at the bottom of the screen, by what you are doing. `n` holds the names of your own keys or buttons, from SETUPS.names.
   hints(state,board,n=plainKeys()){
+    if(n.feet&&state!=='foot'){
+      const f=n.feet, [front,back]=['Front foot','Back foot'], L=f.left, R=f.right, all=[n.help,n.keys?'All keys':'All controls'], pop=[n.pop,'Hold to crouch, lift to pop'];
+      return ({
+        snow:board?[[L+' + '+R,'Same way: carve, tuck, stop'],['Against each other','Turn the board and slide'],['One foot alone','Press that end'],pop,all]:[[L+' + '+R,'Same way: carve, tuck, stop'],['Tips together','Pizza'],['Tips apart','Skate when slow'],pop,all],
+        stopped:[[L+' + '+R,'Both forward: push off'],[n.boots,'Boots'],[n.bindings,board?'Unstrap':'Step out of skis'],[n.camera,'Camera'],all],
+        air:[[L+' + '+R,'Same way: spin, flip'],...board?[['Against each other','Shifty']]:[['Tips apart','Spread eagle'],['One foot ahead','Daffy']],[n.rodeoL+', '+n.rodeoR,'Left or right hand grabs, its stick picks where']],
+        tail:[[front,'Your balance'],[back,'Let up to come down'],['Against each other','Butter'],[n.pop,'Pop out of it']],
+        nose:[[back,'Your balance'],[front,'Let up to come down'],['Against each other','Butter'],[n.pop,'Pop out of it']],
+        rail:board?[[L+' + '+R,'Sideways: balance'],['One foot alone','Press that end'],[n.pop,'Lift to pop']]:[['One foot ahead, one back','Shove to stay up'],[L+' + '+R,'Sideways: balance'],[n.pop,'Lift to pop']]
+      }[state==='land'?'air':state]||[]).filter(([k])=>k);
+    }
     const kit=board?'board':'skis', turn=n.pair('left','right',' '), lean=n.pair('push','brake',' '), all=[n.help,n.keys?'All keys':'All controls'], look=n.one?[]:[[n.look,'Look']];
     return ({
       snow:[[n.push,'Push, tuck'],[turn,'Carve'],[n.brake,'Stop, tap to check speed'],[n.pop,'Hold to crouch, lift to pop'],[n.pop+' + '+lean,'Nose / tail press, '+turn+' to butter'],...n.one?[]:[[n.jump,'Pop and grab']],[n.camera,'Camera'],all],
@@ -22,6 +33,11 @@ const KEYS={
   table(board,n=plainKeys()){
     const turn=n.pair('left','right'), lean=n.pair('push','brake'), rodeo=n.pair('rodeoL','rodeoR'), both=(a,b)=>a&&b?a+' + '+b:'';
     const cams=['eye','near','mid','far'].map(a=>n[a]).filter(Boolean).join(' ');
+    const two=n.feet&&[['Two feet',[[n.feet.left,'Your left foot, as you see it from behind'],[n.feet.right,'Your right foot'],['Both the same way','Everything steering does: carve, tuck, stop, spin and flip. One stick alone does it by half'],
+      ...board?[['Against each other, sideways','Turns the board under you: a slide on your heels or toes, a butter in a press, a shifty in the air'],['Front foot alone, forward','Nose press'],['Back foot alone, back','Tail press. The other foot is your balance'],[n.pop+' in a press','An ollie or nollie']]
+        :[['Tips together','Pizza, as strong as you make it'],['Tips apart','Skate when you are slow, a spread eagle in the air'],['One foot ahead, one back','A daffy in the air. On a rail, the shove that keeps you up']],
+      [n.rodeoL+', '+n.rodeoR,'In the air: hold for your left or right hand. The stick on that side picks the grab, the other one keeps you spinning']]]];
+    if(two)return [...two,...KEYS.table(board,{...n,feet:null}).filter(([h])=>['Standing still','Camera','Ride'].includes(h))];
     return [
     ['On the snow',[[n.push,'Push off, then tuck'],[turn,'Carve left / right'],[n.brake,(n.keys?'Hold for a '+(board?'hard stop':'hockey stop, or a pizza when you are slow'):'Pull all the way for a '+(board?'hard stop':'hockey stop')+', half way for a slow '+(board?'heel slide':'pizza'))+'. Tap for a speed check'],[n.keys&&both(n.tweak,n.brake),board?'Slide on your heels to a slow stop':'Slow pizza stop'],[n.pop,'Hold to crouch, lift to pop. A quick tap works too. Nothing pops until you let go'],[both(n.pop,n.brake),'Tail press. Add '+turn+' to butter around, up to a full 360'],[both(n.pop,n.push),'Nose press. Push after you press pop, or you just stay in your tuck'],['In a press','Keep the dot in the green. '+(n.keys?'Tap the key you lean with to stay up, tap the other one if you tip too far. Let go to settle':'A bit past half way holds it')+'. Steeper snow is harder. Too far and you dig in'],[n.pair('nose','tail'),'Nose / tail press without the crouch. Let go to settle'],[n.keys&&n.tweak,'Hold for gentler edges'],[!n.one&&n.jump,n.jump!==n.grab?'Pop, then grab. You can click in the crouch already':'Pop and grab in one press. Before a jump, it waits for the lip']]],
     ['In the air',[[turn,'Spin left / right'],[lean,'Front flip / backflip. Already holding it as you pop? It goes straight off the lip'],[both(n.brake,turn),'Cork'],[both(n.push,turn),'Bio'],[rodeo,'Rodeo left / right. Add '+n.push+' for a misty'],[rodeo&&rodeo+', then '+turn,'Keep turning for a 720 or 900. Spin first for a flatspin'],['Swing '+n.body+' round','Stick moves, as you pop or just after. Back then side: cork. Forward then side: misty. Side then back: flatspin. Side then forward: underflip. All the way round: a double'],[lean,(n.keys?'Press and hold':'Lean a little')+' just before you land, and you land in a nose or tail press'],[n.grab,n.one?'Grab. Your spin carries on by itself while you hold it':'Grab. Two directions at once reach the corners'],[n.grab&&n.grab+', keep holding','Tweak it: poke it out for extra points. '+(n.keys?'Let go':'Ease off')+' to bring it back'],[(n.tweak?n.tweak+', or ':'')+'tap twice','The bigger version of that grab'],[n.pop&&n.pop+', held','No-hands grab: '+(board?'shifty':'spread eagle')]]],
@@ -36,6 +52,32 @@ const LEANT=.74, EASED=.12; // how far a held key leans you in a press, and wher
 /* How fast a held key brings on a turn: how quickly it starts and settles, per second. Null is straight there in a seventh of a second.
    The turn starts gently, so a tap is a small correction and a hold is a full carve. */
 const KEYFEEL={soft:9,normal:14,quick:null};
+/* Two sticks, two feet (the layouts called Two feet, see setups.js). Both sticks the same way is the ordinary steering. Against each other they are your feet:
+   tips apart or together, one foot ahead, a board turned under you, or the weight on one end. feet.js does the rest with `splay` and `stagger`.
+   L and R are [right, forward]. In the air a hand button turns the stick on its own side into that hand, and the other stick keeps spinning you.
+   `mem` remembers a press between frames. Everything is as you see it from behind. */
+function footwork(L,R,p,hands,mem,dt){
+  const air=p.surface==='air', board=!!p.board, both=(a,b)=>Math.max(-1,Math.min(1,.62*(a+b))), past=v=>Math.max(0,(Math.abs(v)-.5)/.5);
+  const leads=(p.goofy?-1:1)*(Math.cos(p.heading||0)<0?-1:1)>0, front=leads?L:R, back=leads?R:L;
+  if(!air||!hands[0]&&!hands[1])mem.hand='';else if(!hands[mem.hand==='R'?1:0]||!mem.hand)mem.hand=hands[0]?'L':'R';
+  if(mem.hand){
+    const [x,y]=mem.hand==='L'?L:R, far=Math.hypot(x,y), a=x/far, b=y/far, grab=far<.4?[mem.hand==='L'?'ArrowLeft':'ArrowRight']:[b>.39&&'ArrowUp',b<-.39&&'ArrowDown',a>.39&&'ArrowRight',a<-.39&&'ArrowLeft'].filter(Boolean);
+    mem.press=0;return {body:[...(mem.hand==='L'?R:L)],grab,splay:0,stagger:0,press:0};
+  }
+  let x=both(L[0],R[0]), y=both(L[1],R[1]), splay=board?(front[0]-back[0])/2:(R[0]-L[0])/2, stagger=board?(front[1]-back[1])/2:(L[1]-R[1])/2, press=0;
+  if(board&&!air){
+    // One foot alone loads its own end of the board. After that the other foot is your balance, and turning the feet against each other butters.
+    const want=front[1]>.55&&Math.abs(back[1])<.3?1:back[1]<-.55&&Math.abs(front[1])<.3?-1:0;
+    if(mem.press&&(mem.press>0?front:back)[1]*mem.press<.35)mem.press=0;
+    if(!mem.press){mem.since=want?(mem.since||0)+dt:0;if(want){y=0;if(mem.since>.08)mem.press=want;}}
+    if(mem.press&&p.v>1.2){press=mem.press;y=(press>0?back:front)[1];x=Math.max(-1,Math.min(1,x+splay));splay=0;}
+  }else mem.press=mem.since=0;
+  if(!board&&!air){
+    if(p.rail)x=Math.max(-1,Math.min(1,x+.8*stagger)); // on steel the feet shove against each other, and that is what keeps you up
+    else if(splay>.5&&p.v<6.5)y=Math.max(y,past(splay)); // tips apart and slow: skating
+  }
+  return {body:[x,y],grab:[],splay,stagger,press};
+}
 function makeKeys(act){
   const down=new Map(), CHORD=.045, LIP=.24, SOON=.3, ARROWS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
   const tapped=new Set(), glance=new Set(); // glance: arrows pressed while standing: they look around, and never turn into a grab
@@ -51,23 +93,30 @@ function makeKeys(act){
   let tapAt=null; // when the pop key went down on foot. A quick tap picks up or puts down
   let ease=0, turning='normal'; // ease: the first half of a gentle turn, see KEYFEEL
   let body=null, one=false, latch=null, armed=false; // body: a stick instead of keys. one: one-handed play
+  let feet=null, left=[0,0], right=[0,0], held='';const foot_={}; // feet: two sticks for two feet, `true` when they are keys. held: what the hand was reaching for
   const lent=new Set(); // directions the steering hand is grabbing with
   function press(code,again=false){if(on(code))return;down.set(code,clock);if(code==='Space')popped=armed=true;if((code==='KeyQ'||code==='KeyE'||code==='KeyX'||code==='KeyZ')&&!again)asked.add(code);if(ARROWS.includes(code)&&!again){fresh=true;tapped.add(code);}}
   const lift=code=>{down.delete(code);glance.delete(code);};
   function clear(){down.clear();lent.clear();body=latch=null;armed=false;x=y=ease=0;driving=popped=snap=hand=looking=fresh=false;grab=want=plan=null;glance.clear();tapped.clear();asked.clear();}
   return {
     clear, held:on,
-    press:code=>press(code), swing:code=>press(code,true), lift, tilt(x,y){body=[x,y];}, oneHand(v){one=!!v;}, feel(v){turning=Object.hasOwn(KEYFEEL,v)?v:'normal';},
+    press:code=>press(code), swing:code=>press(code,true), lift, tilt(x,y){body=[x,y];}, oneHand(v){one=!!v;}, feet(l,r){feet=l&&r?[l,r]:!!l;}, feel(v){turning=Object.hasOwn(KEYFEEL,v)?v:'normal';},
     step(dt,p){
       if(!(dt>0))return; // the first frame after a pause can arrive a hair before its own start time
       clock+=dt;
       const air=p.surface==='air', foot=!!p.foot, hard=shift();
+      let m=null, own=body;
+      if(feet&&!foot){
+        if(feet===true){const go=(v,a,b,c,d)=>[ramp(v[0],axis(a,b),dt),ramp(v[1],axis(c,d),dt)];left=go(left,'KeyD','KeyA','KeyW','KeyS');right=go(right,'ArrowRight','ArrowLeft','ArrowUp','ArrowDown');}else [left,right]=feet;
+        m=footwork(left,right,p,[on('KeyQ'),on('KeyE')],foot_,dt);own=m.body;p.feet={splay:m.splay,stagger:m.stagger};
+        const now=m.grab.join();fresh=!!now&&!held;held=now;tapped.clear();glance.clear();
+      }else{left=right=[0,0];held='';}
       
       /* body */
-      let tx=body?body[0]:axis('KeyD','KeyA'), ty=body?body[1]:axis('KeyW','KeyS');
+      let tx=own?own[0]:axis('KeyD','KeyA'), ty=own?own[1]:axis('KeyW','KeyS');
       /* One-handed: while pop is held in the air the steering picks the grab, and the body keeps doing what it was doing.
          Pop still held from the snow only counts once the steering has been let go, so a tuck at the lip is not a nose grab. */
-      if(one){
+      if(one&&!m){
         const push=Math.hypot(tx,ty), had=lent.size>0;
         if(!air&&!foot)armed=false;else if(push<.2)armed=true;
         const lend=on('Space')&&armed&&(air||foot), way=lend&&push>(had?.35:.5)?Math.atan2(tx,ty):null, c=way===null?0:Math.cos(way), s=way===null?0:Math.sin(way);
@@ -76,32 +125,32 @@ function makeKeys(act){
         }
         if(lend){latch||=foot?[0,0]:[x,y];[tx,ty]=latch;}else latch=null;
       }
-      const off=axis('KeyE','KeyQ');
+      const off=m?0:axis('KeyE','KeyQ');
       if(air&&off){tx=off*.55;ty=ty>0?.83:-.83;}
       /* A key is all or nothing, but a press needs a feel. So in a press the key you lean with slides you a little past the sweet spot, letting
          go eases you back, and the opposite key pulls you back faster (hold it and the press ends), which is how tapping keeps you balanced. Shift leans right out.
          Pressed just before the snow, W or S leans only enough to land in a press. Held since before the jump, it still brakes. */
-      const pressed=!body&&p.way&&!air&&!foot;
+      const pressed=!own&&p.way&&!air&&!foot;
       if(pressed&&(on('KeyW')||on('KeyS'))){const push=ty*p.way;ty=p.way*(push>0?hard?.95:LEANT:EASED);}
-      else if(!body&&air&&p.left<.5&&p.airTime>.15&&(hard||p.dipFree&&!p.plain&&Math.abs(p.flip)<3))ty*=.62;
-      else if(!air&&!foot&&hard&&!body){tx*=.3;if(ty<0)ty=-.65;}
-      if(air||foot||body){x=tx;y=ty;}
+      else if(!own&&air&&p.left<.5&&p.airTime>.15&&(hard||p.dipFree&&!p.plain&&Math.abs(p.flip)<3))ty*=.62;
+      else if(!air&&!foot&&hard&&!own){tx*=.3;if(ty<0)ty=-.65;}
+      if(air||foot||own){x=tx;y=ty;}
       else if(pressed){x=ramp(x,tx,dt);const rate=ty?ty*p.way<=EASED?y*p.way>.27?3:.1:2:tx?6:1.1;y+=Math.max(-rate*dt,Math.min(rate*dt,ty-y));}
       else{const k=p.surface==='snow'?KEYFEEL[turning]:null;x=k?curve(x,tx,k,dt):ramp(x,tx,dt);y=ramp(y,ty,dt);}
-      if(x!==0&&(air||foot||body||pressed||p.surface!=='snow'))ease=x;
+      if(x!==0&&(air||foot||own||pressed||p.surface!=='snow'))ease=x;
       p.run=hard;
-      p.pressure=foot?0:axis('KeyZ','KeyX');
+      p.pressure=foot?0:m?m.press||axis('KeyZ','KeyX'):axis('KeyZ','KeyX');
       const moving=!!(x||y||tx||ty);
       // A gentle turn also grows from small to full, so a quick tap only trims your line.
-      const turn=!air&&!foot&&!body&&!pressed&&p.surface==='snow'&&KEYFEEL[turning]?x*Math.abs(x)**.7:x;
+      const turn=!air&&!foot&&!own&&!pressed&&p.surface==='snow'&&KEYFEEL[turning]?x*Math.abs(x)**.7:x;
       if(moving||driving)act.drive(-turn,y);
       driving=moving;
       /* hand: one press of an arrow is the whole grab. It pops for you, right away or at the lip if a jump is coming, and
          a quick tap still gets a short grab. Space, timed by hand, pops higher. */
       const rail=!air&&!foot&&p.surface!=='snow', riding=!foot&&!p.fix&&!p.done&&(air||rail||p.v>1.5);
-      if(fresh&&!riding)ARROWS.forEach(c=>on(c)&&glance.add(c));
+      if(fresh&&!riding&&!m)ARROWS.forEach(c=>on(c)&&glance.add(c));
       const pair=ok=>[+ok('ArrowRight')-+ok('ArrowLeft'),+ok('ArrowUp')-+ok('ArrowDown')];
-      const [ax,ay]=pair(c=>(on(c)||tapped.has(c))&&!glance.has(c)), arrow=ax||ay?ax+','+ay:null;
+      const [ax,ay]=pair(c=>m?m.grab.includes(c):(on(c)||tapped.has(c))&&!glance.has(c)), arrow=ax||ay?ax+','+ay:null;
       const lip=p.surface==='snow'&&p.lipIn!=null?p.lipIn:null;
       if(!riding)plan=null;
       else if(!air){
@@ -145,4 +194,4 @@ function thumbAxes(dx,dy,radius,curve='normal'){
   const x=dx*scale,y=-dy*scale;
   return [Math.abs(dx)<.13*length?0:x,Math.abs(dy)<.13*length?0:y];
 }
-if(typeof module!=='undefined')module.exports={KEYS,KEYFEEL,makeKeys,thumbAxes};
+if(typeof module!=='undefined')module.exports={KEYS,KEYFEEL,makeKeys,thumbAxes,footwork};
