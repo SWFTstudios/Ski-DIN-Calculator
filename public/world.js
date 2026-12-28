@@ -479,7 +479,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     p.skiHalf=r.half;
     p.skiWidth=(r.o.waist||88)/1000;
     p.gear=p.taught?null:r.ride;p.give=r.plank.give;p.rests=r.plank.rests; // how their own skis or board ride (shapes.js), bend and touch the snow. Lessons are the same for everyone
-    p.level=p.taught||r.o.assist||'beginner';p.help=p.taught?null:r.o.help||null;p.free=r.o.tricks!=='guided';p.goofy=!!r.o.goofy;p.board=r.board;p.boom=!!r.boom;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;p.dinFit=r.o.dinFit||guessDin(r.o.kg||74,p.level);p.din=r.o.din||p.dinFit;p.quickKit=!!r.o.quick;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
+    p.level=p.taught||r.o.assist||'beginner';p.help=p.taught?null:r.o.help||null;p.free=r.o.tricks!=='guided'&&!(solo&&p===P);p.goofy=!!r.o.goofy;p.board=r.board;p.boom=!!r.boom;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;p.dinFit=r.o.dinFit||guessDin(r.o.kg||74,p.level);p.din=r.o.din||p.dinFit;p.quickKit=!!r.o.quick;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
   }
   function player(dt){
     P.own=true;P.onward=!match&&!solo&&!split.on&&!course.decor?.indoor&&!course.city&&!course.street;P.rooms=!(split.on||solo||reel);if(dt)input?.(dt,P); // nothing steers this rider but whoever holds the controls
@@ -1149,7 +1149,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     dropNear(o){if(!course.open)return;gate=false;endTape();turn=null;put(o,o.v||0);split.line();this.ride();},
     hall:()=>!!mountain.hall,
     slowAir(n){airSlow=Math.max(1,n||1);},
-    alone(on){if(!on){P.taught=undefined;airSlow=1;}if(solo!==!!on){solo=!!on;settle();}},
+    alone(on){if(!on){P.taught=undefined;airSlow=1;}if(solo!==!!on){solo=!!on;settle();if(me)P.free=me.o.tricks!=='guided'&&!solo;}}, // lessons, practice and trick runs ask for one exact trick, so spins there finish by themselves, as the tips say
     // {time, sky} from weather.js. Gives back what is picked and what it is like right now.
     // The lamp on your helmet, which comes on at night.
     lamp(on){lampOn=!!on;if(!running&&me)once();},
