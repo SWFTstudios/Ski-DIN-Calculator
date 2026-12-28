@@ -28,8 +28,8 @@ for(const m of COURSE.MOUNTAINS.filter(m=>COURSE.roamOf(m.id)).slice(0,3))test(`
   for(const l of map.own.slice(0,20)){const p=along(l.at,.5), g=c.fromMap(...p), b=c.onMap(...g);assert.ok(Math.hypot(b[0]-p[0],b[1]-p[1])<1,l.title+JSON.stringify([p,g,b]));}
 });
 test('the city stands on its own shelf, and its strip lists the street spots',async()=>{
-  const city=shelves(COURSE,runs).find(s=>s.id==='city');assert.deepEqual(city.cards.map(c=>c.id),['foundry']);
-  const c=COURSE.makeCourse(COURSE.RUNS.foundry);assert.ok(c.spots.length>5&&c.spots.every(o=>o.name&&o.sub&&o.s>=4));assert.ok(!c.spots.some(o=>c.features.some(f=>f.name===o.name)));
+  const city=shelves(COURSE,runs).find(s=>s.id==='city');assert.deepEqual(city.cards.map(c=>c.id),['foundry','newyork']);
+  for(const {id} of city.cards){const c=COURSE.makeCourse(COURSE.RUNS[id]);assert.ok(c.spots.length>5&&c.spots.every(o=>o.name&&o.sub&&o.s>=4));assert.ok(!c.spots.some(o=>c.features.some(f=>f.name===o.name)));}
 });
 test('ranges keep to the ends you set, and both ends reach everything',()=>{
   const f={key:'length',step:50,curve:2}, list=[{length:112},{length:640},{length:3268},{}], lim=limitsOf(list,[f]).length;assert.deepEqual(lim,[100,3300]);

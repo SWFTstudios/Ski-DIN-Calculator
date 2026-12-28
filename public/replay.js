@@ -18,7 +18,7 @@ function read(p,course,nums,extra){
   }
   p.runners.forEach((r,i)=>{nums['runners.'+i]=r.y;});
   for(const id in p.holds)nums['holds.'+id]=p.holds[id];
-  if(p.rail)words.rail=course.features.indexOf(p.rail);
+  if(p.rail)words.rail=(course.grinds||course.features).indexOf(p.rail);
   return JSON.stringify(Object.assign(words,extra));
 }
 export function track(every){
@@ -98,7 +98,7 @@ export function makePlayer(tr){
     p.rail=null;
     for(const k in state)p[k]=typeof state[k]==='object'?structuredClone(state[k]):state[k]; // copies, because the ride may write in them
     for(const [k,i,v] of inner)if(small(state[k])&&!(i in state[k]))p[k][i]=v;
-    if(typeof state.rail==='number')p.rail=course.features[state.rail]||null;
+    if(typeof state.rail==='number')p.rail=(course.grinds||course.features)[state.rail]||null;
     p.holds=holds;
     return true;
   };

@@ -25,17 +25,42 @@ const DRAW = {
     for (const s of [-1, 1]) sheet(f.on, f.off, 1, d => [at(d, s * w, top(d) + .012), at(d, s * (w - .07), top(d) + .012)], dark, parent); return true;
   },
   cabs(f, at, top, floor, parent) {
-    const n = f.cars, L = (f.off - f.on) / n, w = f.w / 2, yellow = paint('#f2b61d', { shininess: 70, specular: '#8c7a40' }), glass = paint('#1c2731', { shininess: 110, specular: '#9fb4c8' }), dark = paint('#16191d'), check = print('check', 512, 32, (x, W, H) => { x.fillStyle = '#f2b61d'; x.fillRect(0, 0, W, H); x.fillStyle = '#16191d'; for (let i = 0; i < 64; i++) x.fillRect(i * 16, i % 2 * 16, 8, 16), x.fillRect(i * 16 + 8, (i + 1) % 2 * 16, 8, 16); });
+    const n = f.cars, L = (f.off - f.on) / n, w = f.w / 2, cab = f.colour === '#f2b61d', yellow = paint(f.colour, { shininess: 70, specular: cab ? '#8c7a40' : '#77808a' }), glass = paint('#1c2731', { shininess: 110, specular: '#9fb4c8' }), dark = paint('#16191d'), check = print('check', 512, 32, (x, W, H) => { x.fillStyle = '#f2b61d'; x.fillRect(0, 0, W, H); x.fillStyle = '#16191d'; for (let i = 0; i < 64; i++) x.fillRect(i * 16, i % 2 * 16, 8, 16), x.fillRect(i * 16 + 8, (i + 1) % 2 * 16, 8, 16); });
     for (let i = 0; i < n; i++) { const a = f.on + i * L + .1, b = f.on + (i + 1) * L - .1, l = b - a, D = k => a + k * l, spans = [[0, .24, yellow], [.24, .41, glass], [.41, .72, yellow], [.72, .86, glass], [.86, 1, yellow]];
       for (const [p, q, m] of spans) { sheet(D(p), D(q), .25, d => [at(d, -w, top(d) - .004), at(d, w, top(d) - .004)], m, parent); }
       const belt = d => Math.min(top(d), top(D(.12))), low = d => Math.min(belt(d) - .1, floor(d, 0) + .1);
-      for (const s of [-1, 1]) { sheet(a, b, .3, d => [at(d, s * w, belt(d)), at(d, s * w, low(d))], yellow, parent); sheet(a, b, l, d => [at(d, s * (w + .006), belt(d) - .16), at(d, s * (w + .006), belt(d) - .25)], check, parent);
+      for (const s of [-1, 1]) { sheet(a, b, .3, d => [at(d, s * w, belt(d)), at(d, s * w, low(d))], yellow, parent); if (cab) sheet(a, b, l, d => [at(d, s * (w + .006), belt(d) - .16), at(d, s * (w + .006), belt(d) - .25)], check, parent);
         sheet(D(.24), D(.86), .2, d => [at(d, s * w, top(d)), at(d, s * w, belt(d))], glass, parent); for (const k of [.24, .55, .86]) { const d = D(k), e = D(k === .24 ? .41 : k === .86 ? .72 : .55); pole(at(d, s * w, belt(d)), at(e, s * w, top(e)), .03, yellow, parent); }
         for (const k of [.18, .8]) { const x = put(new THREE.CylinderGeometry(.33, .33, .2, 18).rotateZ(Math.PI / 2), dark, parent); x.position.copy(at(D(k), s * (w - .06), floor(D(k), s * w) + .18)); const c = put(new THREE.CylinderGeometry(.17, .17, .22, 12).rotateZ(Math.PI / 2), paint('#c9d0d8', { shininess: 90 }), parent); c.position.copy(x.position); }
         const h = put(new THREE.BoxGeometry(.34, .13, .04), new THREE.MeshBasicMaterial({ color: '#fff0c4' }), parent); h.position.copy(at(b + .02, s * (w - .28), top(b) - .2)); const t = put(new THREE.BoxGeometry(.34, .12, .04), new THREE.MeshBasicMaterial({ color: '#ff3b2e' }), parent); t.position.copy(at(a - .02, s * (w - .28), top(a) - .2)); }
       for (const d of [a, b]) { sheet(-w, w, w * 2, x => [at(d, x, top(d)), at(d, x, Math.min(top(d) - .1, floor(d, x) + .1))], yellow, parent); const bar = put(new THREE.BoxGeometry(f.w + .06, .12, .1), dark, parent); bar.position.copy(at(d, 0, top(d) - .46)); }
-      for (const s of [-1, 1]) { const m = put(new THREE.PlaneGeometry(.72, .17), print('taxi', 256, 64, (x, W, H) => { x.fillStyle = '#fff6d8'; x.fillRect(0, 0, W, H); x.fillStyle = '#16191d'; x.font = font(58); x.textAlign = 'center'; x.fillText('TAXI', W / 2, 52); }, { lit: .6 }), parent); m.position.copy(at(D(.55), s * (w + .012), belt(D(.55)) - .38)); m.rotation.y = s * Math.PI / 2; } }
+      if (cab) for (const s of [-1, 1]) { const m = put(new THREE.PlaneGeometry(.72, .17), print('taxi', 256, 64, (x, W, H) => { x.fillStyle = '#fff6d8'; x.fillRect(0, 0, W, H); x.fillStyle = '#16191d'; x.font = font(58); x.textAlign = 'center'; x.fillText('TAXI', W / 2, 52); }, { lit: .6 }), parent); m.position.copy(at(D(.55), s * (w + .012), belt(D(.55)) - .38)); m.rotation.y = s * Math.PI / 2; } }
     return true;
+  },
+  // A city bus put away for the winter: a snowy roof you slide, windows, and a sign over each end. Its wheels are down in the snow.
+  bus(f, at, top, floor, parent) {
+    const w = f.w / 2, body = paint(f.colour, { shininess: 60 }), glass = paint('#1b2630', { shininess: 110, specular: '#9fb4c8' }), white = paint('#e9eef5', { shininess: 40 }), dark = paint('#15191d'), low = (d, x) => Math.min(top(d) - 1.2, floor(d, x) - .3), L = f.off - f.on;
+    sheet(f.on, f.off, 1, d => [at(d, -w, top(d) - .004), at(d, w, top(d) - .004)], white, parent);
+    for (const s of [-1, 1]) { sheet(f.on, f.off, 1, d => [at(d, s * w, top(d)), at(d, s * w, low(d, s * w))], body, parent); sheet(f.on, f.off, 1, d => [at(d, s * (w + .004), top(d) - 1.3), at(d, s * (w + .004), top(d) - 1.4)], white, parent);
+      for (let i = 0, n = Math.floor(L / 1.45); i < n; i++) { const a = f.on + .3 + i * (L - .5) / n, b = a + (L - .5) / n - .16; sheet(a, b, 2, d => [at(d, s * (w + .008), top(d) - .3), at(d, s * (w + .008), top(d) - 1.12)], glass, parent); }
+      sheet(f.on, f.off, 1, d => [at(d, s * w, top(d) + .012), at(d, s * (w - .08), top(d) + .012)], dark, parent); }
+    for (const [d, z] of [[f.on, -1], [f.off, 1]]) { sheet(-w, w, w * 2, x => [at(d, x, top(d)), at(d, x, low(d, x))], body, parent); const face = d + z * .012; sheet(-w + .16, w - .16, w * 2, x => [at(face, x, top(d) - .42), at(face, x, top(d) - 1.2)], glass, parent);
+      const m = put(new THREE.PlaneGeometry(1.7, .26), print('bus' + f.name, 512, 80, (x, W, H) => { x.fillStyle = '#14171a'; x.fillRect(0, 0, W, H); x.fillStyle = '#ffb52e'; x.font = font(62); x.textAlign = 'center'; x.fillText('NOT IN SERVICE', W / 2, 62, W - 20); }, { emissive: '#332200' }), parent); m.position.copy(at(face + z * .006, 0, top(d) - .24)); if (z < 0) m.rotation.y = Math.PI;
+      for (const x of [-.95, .95]) { const l = put(new THREE.CircleGeometry(.1, 14), new THREE.MeshBasicMaterial({ color: z > 0 ? '#fff3cf' : '#ff4a3a', side: THREE.DoubleSide }), parent); l.position.copy(at(face, x, top(d) - 1.34)); } } return true;
+  },
+  // A bus stop: four posts, a flat roof, glass at the back and a bench under it.
+  shelter(f, at, top, floor, parent) {
+    const w = f.w / 2, m = paint(f.colour, { shininess: 60 }), pane = paint('#a9cbd9', { transparent: true, opacity: .32, shininess: 120, specular: '#ffffff', depthWrite: false }), white = paint('#e9eef5', { shininess: 40 }), wood = paint('#8a5a34');
+    sheet(f.on, f.off, 1, d => [at(d, -w, top(d) - .004), at(d, w, top(d) - .004)], white, parent); sheet(f.on, f.off, 1, d => [at(d, -w, top(d) - .14), at(d, w, top(d) - .14)], m, parent);
+    for (const s of [-1, 1]) { sheet(f.on, f.off, 1, d => [at(d, s * w, top(d) + .006), at(d, s * w, top(d) - .14)], m, parent); for (const d of [f.on + .2, f.off - .2]) pole(at(d, s * (w - .1), floor(d, s * w) - .3), at(d, s * (w - .1), top(d) - .1), .045, m, parent); }
+    for (const d of [f.on, f.off]) sheet(-w, w, w * 2, x => [at(d, x, top(d) + .006), at(d, x, top(d) - .14)], m, parent); const g = sheet(f.on + .25, f.off - .25, 1.5, d => [at(d, w - .1, top(d) - .2), at(d, w - .1, floor(d, w) + .1)], pane, parent); g.castShadow = false;
+    sheet(f.on + 1, f.off - 1, 1, d => [at(d, w - .2, floor(d, w) + .45), at(d, w - .62, floor(d, w) + .45)], wood, parent); for (const s of [-1, 1]) { const b = put(new THREE.PlaneGeometry(1.1, .3), print('busstop', 256, 70, (x, W, H) => { x.fillStyle = '#1f5fb8'; x.fillRect(0, 0, W, H); x.fillStyle = '#ffffff'; x.font = font(52); x.textAlign = 'center'; x.fillText('BUS STOP', W / 2, 53, W - 16); }), parent); b.position.copy(at((f.on + f.off) / 2, s * (w + .012), top(f.on + f.off) / 2 + top((f.on + f.off) / 2) / 2 - .02)); b.position.y = at((f.on + f.off) / 2, 0, top((f.on + f.off) / 2) - .3).y; b.rotation.y = s * Math.PI / 2; } return true;
+  },
+  // A wooden porch: boards across, a dark skirt under them and two posts at the house.
+  porch(f, at, top, floor, parent) {
+    const w = f.w / 2, m = paint(f.colour), dark = paint('#4a2f22'), low = (d, x) => Math.min(top(d) - .1, floor(d, x)) - .25; sheet(f.on, f.off, 1, d => [at(d, -w, top(d) - .02), at(d, w, top(d) - .02)], dark, parent);
+    const n = Math.round((f.off - f.on) / .32), l = (f.off - f.on) / n; for (let i = 0; i < n; i++) { const a = f.on + i * l; sheet(a + .01, a + l - .01, l, d => [at(d, -w - .04, top(d) - .003), at(d, w + .04, top(d) - .003)], m, parent); }
+    for (const s of [-1, 1]) sheet(f.on, f.off, 1, d => [at(d, s * w, top(d) - .01), at(d, s * w, low(d, s * w))], dark, parent); for (const d of [f.on, f.off]) sheet(-w, w, w * 2, x => [at(d, x, top(d) - .01), at(d, x, low(d, x))], dark, parent); return true;
   },
   serpent(f, at, top, floor, parent) { // the body itself is a round tube, drawn like any other
     const skin = paint(f.colour, { shininess: 60 }), fin = paint('#ff6a13'), r = f.w / 2, n = Math.floor((f.off - f.on) / .55);

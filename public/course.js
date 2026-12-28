@@ -5,6 +5,7 @@ import {NEEDLE} from './needle.js';
 import {pipe} from './pipe.js';
 import {wall} from './wallride.js';
 import {solids} from './urban.js';
+import {edgesOf,nearList} from './edges.js';
 import {SLOPES} from './ruka.js';
 import {TRAILS} from './tremblant.js';
 import {JOINS as OLD_JOINS,SKIP as OLD_SKIP} from './joins.js';
@@ -12,6 +13,7 @@ import {FORKS} from './forks.js';
 import {RESORTS} from './resorts.js';
 import {openCourse,roll} from './roam.js';
 import {CITY,RISE,TREAD} from './city.js';
+import {NEWYORK} from './newyork.js';
 import {ownRun} from './parks.js';
 import {decode,planOf,realmRun} from './realm.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
@@ -297,7 +299,10 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
   const zero=H[Math.round(-from/STEP)], rough=typeof roughness==='number'?()=>roughness:s=>lerp(roughness,s);
   const base=real?s=>real.at(s,land.along?0:real.centre(s),0):s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0,t=q-i,u=1-t;
     return H[i]*u*u*(1+2*t)+H[i+1]*t*t*(3-2*t)+STEP*(G[i]*t*u*u-G[i+1]*t*t*u)-zero;};
-  const pitch=real?s=>(base(s+.25)-base(s-.25))/.5:s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0;return G[i]+(G[i+1]-G[i])*(q-i);};
+  /* How steep it is. In a city the ground beside you can be stairs while yours is a street, so there it is measured where you are, `x`, and evened out over a few metres:
+     cameras lean with it, and must not nod at every step or edge. */
+  const lean=(s,x)=>{let up=0;for(let d=.5;d<7;d++)up+=real.at(s+d,0,x)-real.at(s-d,0,x);return Math.max(-.5,Math.min(.5,up/49));};
+  const pitch=real?.exact?(s,x)=>x===undefined?(base(s+.25)-base(s-.25))/.5:lean(s,x):real?s=>(base(s+.25)-base(s-.25))/.5:s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0;return G[i]+(G[i+1]-G[i])*(q-i);};
   // Bends slide the whole trail sideways between two points. Feature sections stay straight.
   const centre=real?real.centre:s=>bends.reduce((x,[a,b,dx])=>x+dx*ease((s-a)/(b-a)),0);
   const bend=s=>(centre(s+.5)-centre(s-.5));
@@ -361,10 +366,14 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
     return clamp(x,a,b);
   };
   const rails=list.filter(f=>f.kind==='rail');rails.forEach(f=>f.set(s=>bed(s,f.x)));
-  const railY=(f,s)=>f.steel(s), grove=solids(list.filter(f=>f.kind==='stand'),groves.length||walls.length?plant(groves,list,boulders(walls,wallAt,half)):null);
+  const railY=(f,s)=>f.steel(s);let grove=solids(list.filter(f=>f.kind==='stand'),groves.length||walls.length?plant(groves,list,boulders(walls,wallAt,half)):null);
+  // Rooms you ride through (rooms.js) bring walls, columns and ceilings of their own.
+  if(real?.solids){const trees=grove?.block;grove={trees:[],around:()=>[],woods:()=>0,...grove,block:(s,x)=>real.block(s,x)||trees?.(s,x)||null};}
   // How far below the skis the snow is drawn, so that steps show.
   const flights=list.filter(f=>f.kind==='stairs'), sunk=(s,x)=>{let h=0;for(const f of flights)if(Math.abs(x-f.x)<f.width/2+.1)for(const o of f.steps){const d=s-f.s-o.d;if(d>-.1&&d<o.n*TREAD)h=.2*ease(Math.min((d+.1)/.25,(o.n*TREAD-d)/.3));}return h;};
-  return {real:!!real,city:real?.exact?real:null,street:!!decor?.street,...(flights.length?{sunk,treads:(s,x)=>sunk(s,x)>.03?TREAD:0}:{}),spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),wallrides:list.filter(f=>f.kind==='wall'),stands:list.filter(f=>f.kind==='stand'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,railY,...(walls.length?{walls,wallAt}:{}),...grove};
+  // Every wall, sill and roof edge can be ridden too (edges.js). `grinds` is all of it, the features first, so that a number always means the same thing.
+  const edges=real?.solids?edgesOf(real.solids,height):[];
+  return {real:!!real,...(edges.length?{edges,grinds:[...list,...edges],jibsAt:nearList(rails,edges)}:{}),city:real?.exact?real:null,street:!!decor?.street,...(flights.length?{sunk,treads:(s,x)=>sunk(s,x)>.03?TREAD:0}:{}),spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),wallrides:list.filter(f=>f.kind==='wall'),stands:list.filter(f=>f.kind==='stand'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,railY,...(walls.length?{walls,wallAt}:{}),...grove};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});
@@ -890,7 +899,7 @@ const ROAM={copper:'coppandysencore',buttermilk:'bttrridgetrail',bigbear:'bigbsu
 const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);return [r.prefix+'roam',{name:r.name+' · Free roam',land:r.prefix+'roam',open:true,start,length:r.size[1],finish:r.size[1]+1e3,
   credit:`Real ground at true height, distance and steepness: ${GROUND[r.ground]} Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own. Not made by or with the resort.`,
   decor:{see:950,title:r.name.toUpperCase(),lodge:r.name.toUpperCase(),signs:[],guns:[],nets:[]}}];};
-export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,steelyard:STEELYARD,foundry:CITY,needle:NEEDLE,academy:ACADEMY,jumprun:JUMPRUN,jibrun:JIBRUN,superpipe:SUPERPIPE,knuckle:KNUCKLE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
+export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,steelyard:STEELYARD,foundry:CITY,newyork:NEWYORK,needle:NEEDLE,academy:ACADEMY,jumprun:JUMPRUN,jibrun:JIBRUN,superpipe:SUPERPIPE,knuckle:KNUCKLE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
 
 /* Made-up mountains, worked out in peaks.js. You ride them anywhere, like free roam. Being made up, they can be kinder than real snow: `float` is
    how much of the real pull of gravity there is in the air, and `cushion` how many times harder you can come down. */
