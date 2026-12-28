@@ -265,6 +265,8 @@ export const MOVES=[
   steel(SKI,'Perfect 50-50','Dead level, so both skis are on: pressed together like a roof over the rail.',{key:'rail-perfect',kind:'long',says:/both skis on/i}),
   steel(SKI,'50-50 on a box','Both skis flat on top, boots almost touching.',{key:'box-straight',kind:'box',says:/Straight|50-50/i}),
   steel(SKI,'Railslide','A quarter turn onto the rail, feet either side of it, eyes on the end.',{key:'railslide',kind:'long',on:1,says:/90°|slide/i}),
+  steel(SKI,'Sideways onto a tube','Popped high and set down on the heels: the tips flick up, the arms fly up, and then the feet settle wide.',{key:'tube-heels',kind:'barrel',v:9,on:1,says:/90°|slide/i}),
+  steel(SKI,'270 out of a tube','Down on the heels, feet wide, then the feet come together and the shoulders take you three quarters of a turn off the end.',{key:'tube-270-out',kind:'barrel',v:9,on:1,out:p=>Math.sin(p.startYaw)>0?1:-1,says:/270|450/}),
   steel(SKI,'Pedaling','The front ski does it, heel down one way, tip down the other.',{key:'pedaling',kind:'long',on:1,start:{level:'beginner'},slide:(p,t)=>{p.move=clamp(balance(p)+.8*Math.sin(t*9),-1,1);}}),
   steel(SKI,'One ski','Leaning until only one ski is on the rail.',{key:'one-ski',kind:'long',start:{level:'beginner'},slide:(p,t)=>{const to=t<1.5?.55:0;p.move=clamp((to-p.tip)*2.2-p.tipV*.6-(t<1.5?.35:0),-1,1);},says:/One ski/}),
   steel(SKI,'Front swap','Sideways on the rail, then a hop half way round the way you are facing.',{key:'front-swap',kind:'long',on:1,swaps:[p=>Math.sin(p.startYaw)>0?-1:1],says:/Front swap/}),

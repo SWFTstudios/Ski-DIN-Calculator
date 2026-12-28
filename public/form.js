@@ -34,3 +34,18 @@ export function airForm(p,pose,board,lie,body,free,kept={},dt=1){
   for(const k of ['hang','drape','sweep','throw','swing','balance','spread'])if(pose[k])pose[k]*=1-w;
   return w;
 }
+/* Coming off a rail for good. From film of a 270 off a tube: the legs hang long and close together, and the hands drop in beside the hips
+   while the body goes round. They open again before the snow. A hop to the next rail keeps its own shape. */
+export function offSteel(p,pose,board,free,kept,dt){
+  const goes=p.surface==='air'&&Math.abs(p.turnDir)===2&&!p.slip&&!p.float&&!(p.down>0)&&!p.tumble&&!p.foot;
+  const w=goes?ease(p.airTime/.24)*ease((p.left-.02)/.24)*free*clamp((p.airTime+p.left-.3)/.25)*(board?.5:1):0;
+  kept.w=(kept.w||0)+(w-(kept.w||0))*(1-Math.exp(-14*dt));if(kept.w<.004)return 0;
+  const k=kept.w, round=ease(Math.abs(p.spin)/4), to=(n,v,a=k)=>{pose[n]=mix(pose[n]||0,v,a);};
+  to('crouch',board?.3:.1);to('float',0,.85*k);pose.long=Math.max(pose.long||0,.8*k);
+  if(!board){to('wide',.05);to('flare',0);pose.footZ=pose.footZ.map(v=>v*(1-.8*k));pose.lift=pose.lift.map(v=>v*(1-.8*k));}
+  const h=k*round*.8;pose.hands=[1,-1].map((s,i)=>{const had=pose.hands?.[i], a={x:.13,y:-.2,z:.11,w:h};
+    if(!had?.w)return a;const sum=1-(1-had.w)*(1-h), n=h/sum;return {x:mix(had.x,a.x,n),y:mix(had.y,a.y,n),z:mix(had.z,a.z,n),w:sum};});
+  for(const j of ['hang','drape','sweep','throw','swing','balance','spread'])if(pose[j])pose[j]*=1-h;
+  if(pose.fling)pose.fling=pose.fling.map(v=>v&&{...v,w:(v.w||0)*(1-h)});
+  return k;
+}

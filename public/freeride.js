@@ -30,7 +30,7 @@ import { HUCK, SOFT, LOW, crestAt, lipOf, leave as leaveCrest, reaching, kindly,
 import { wallRide, wallPop, wallPose } from './wallride.js';
 import { HOP as HOP_ROUND, OFF, STAND, STEEL, skiGap, steelFeet, steelGap, steelPose, deckPose } from './steel.js';
 import { JAM, stall, canStall, pushOff, jamClocks, link, jamPose } from './jam.js';
-import { airForm } from './form.js';
+import { airForm, offSteel } from './form.js';
 import * as POLE from './poling.js';
 import { SWEEP, pull, sweeping, swept } from './sweep.js';
 import { SAVE, comeOff, roomOver, wobble, saving, handDown, shaken } from './save.js';
@@ -2216,6 +2216,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   if(board){if(p.decked>.002||p.cross)deckPose(p,pose,lateral,forward,side,r.H,free);}else steelPose(p,pose,lateral,forward,gap,r.H,free);
   if(p.cross||p.stall>.002||p.treads)jamPose(p,pose,lateral,forward,r.H,free);
   if(air)airForm(p,pose,board,p.lie,p.yaw+front(p,board)-p.turn,1-over,m.form??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));else if(m.form)m.form.w=0;
+  offSteel(p,pose,board,1-over,m.offSteel??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   realMotion(p,pose,board,free*(1-sit)*(1-over),m.real??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   windUp(p,pose,board,stance_,toe,free*(1-sit)*(1-over));
   if(board)hopPose(p,pose,side,free*(1-sit)*(1-over));
