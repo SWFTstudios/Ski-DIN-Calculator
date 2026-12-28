@@ -21,7 +21,7 @@ import { moment, carry } from './steez.js';
 import { FRESH, WIDE, legs, prepare, winding, twistOf, edgeOf, taller, windUp } from './takeoff.js';
 import { HUCK, SOFT, LOW, crestAt, lipOf, leave as leaveCrest, reaching, kindly, FORGIVE, floatOver, dragging, tipTo, tally, heave, goOver, balled, overName } from './huck.js';
 import { wallRide, wallPop, wallPose } from './wallride.js';
-import { HOP as HOP_ROUND, OFF, STAND, STEEL, skiGap, steelFeet, steelGap, steelPose } from './steel.js';
+import { HOP as HOP_ROUND, OFF, STAND, STEEL, skiGap, steelFeet, steelGap, steelPose, deckPose } from './steel.js';
 import { JAM, stall, canStall, pushOff, jamClocks, link, jamPose } from './jam.js';
 import { airForm } from './form.js';
 import * as POLE from './poling.js';
@@ -476,6 +476,13 @@ function railButter(p,turn){
   const n=Math.round(Math.abs(turn)/(pi/2))*90;
   if(n){p.chain.push('Butter '+n+'°');p.bank+=n;announce(p,p.chain.join(' · '));}
 }
+/* Standing on one end with the board across the rail has its own names. Nose over first: noseslide on the nose, and all the way across onto the tail is a
+   blunt slide. Tail over first: tailslide on the tail, noseblunt all the way across onto the nose. */
+function pressName(p){
+  const nose=p.loaded>0;
+  if(!p.board||p.rail.w>1||Math.abs(Math.sin(acrossSteel(p)))<.75)return nose?'Nose press':'Tail press';
+  return p.lip?(nose?'Noseblunt slide':'Tailslide'):nose?'Noseslide':'Blunt slide';
+}
 function pressure(p,dt){
   const input=p.combo||p.padPressure||p.pressure||(p.rail&&Math.abs(p.gas)>.35&&!(p.gas<0&&!p.low&&canStall(p,acrossSteel(p)))?p.gas:0);
   const target=p.foot||p.fix||p.down||stopped(p)||p.surface==='air'?0:input*clamp((p.v-1)/2,0,1);
@@ -492,7 +499,7 @@ function pressure(p,dt){
       p.pressTime+=dt;
       if(p.pressTime>.28&&!p.loaded){
         p.loaded=Math.sign(p.press);
-        const label=p.loaded>0?'Nose press':'Tail press';
+        const label=pressName(p);
         if(!p.chain.includes(label)){p.chain.push(label);p.bank+=80;announce(p,p.chain.join(' · '));}
       }
     }else{p.pressTime=0;p.loaded=0;}
@@ -534,14 +541,16 @@ export function railSupport(p,f){
 }
 /* What the upper body and the feet do on steel, as plain numbers, so the picture, replays and the coach all read the same thing. The shoulders keep facing
    down the rail while the feet go across it, wind up toward a swap before the hop, lead it, and turn back against it to stop it. */
+// On a board the shoulders come part of the way round to where you are going, whichever way the chest faces.
+function boardOpen(p,yaw){const side=p.goofy?-1:1, to=wrap(side*pi/2-yaw,2*pi), over=Math.abs(p.neck)>.5?Math.sign(p.neck):side, way=Math.abs(to)>2.2?over*Math.abs(to):to;return .62*clamp(way/2.2,-1,1)*Math.abs(Math.sin(yaw))+.2*Math.sign(way)*Math.abs(Math.cos(yaw));} // back to it, they follow the shoulder you look over
 function steelBody(p,dt){
   const flight=!p.rail&&p.railFlight&&p.surface==='air'&&!p.slip, on=!!p.rail||!!flight, yaw=p.rail||flight?acrossSteel(p):p.yaw-p.turn, side=Math.sin(yaw), ahead_=Math.cos(yaw);
   steelFeet(p,dt);
   p.steeled=follow(p.steeled,on?1:0,on?14:7,dt);
   if(!p.rail&&!p.float){p.pedal=follow(p.pedal,0,14,dt);p.pedalV=0;} // in the air the feet come back under you
   if(!on){p.drop=follow(p.drop,0,12,dt);p.dropV=0;}
-  const off=flight&&p.railFlight.exit, k=flight?clamp(p.airTime/(off?OFF:HOP_ROUND),0,1):0, open=p.board?0:-.78*side*(off?.5:1), wind=p.rail&&p.low&&Math.abs(p.move)>.3?(p.swap?.75:.42)*p.move:0;
-  const lead=flight&&p.railFlight.dir&&!p.board?p.railFlight.dir*(off?.75:.45)*Math.cos(pi*Math.min(1,k*1.15)):0;
+  const off=flight&&p.railFlight.exit, k=flight?clamp(p.airTime/(off?OFF:HOP_ROUND),0,1):0, open=p.board?boardOpen(p,yaw)*(off?.5:1):-.78*side*(off?.5:1), wind=p.rail&&p.low&&Math.abs(p.move)>.3?(p.swap?.75:.42)*p.move:0;
+  const lead=flight&&p.railFlight.dir?p.railFlight.dir*(off?.75:.45)*Math.cos(pi*Math.min(1,k*1.15)):0;
   // Coming up to a lip with a spin on your mind, the shoulders wind up the other way first, and swing through as the legs push (takeoff.js).
   prepare(p,dt);
   p.shoulders=follow(p.shoulders,on?clamp(open+wind+lead-.34*p.pedal,-1.15,1.15):twistOf(p),on?15:Math.abs(p.set)>.05?30:8,dt);
@@ -904,6 +913,7 @@ function contact(p,course,rail,rideOn=false,tube=null){
         if(p.crossing){p.chain.push('Transfer');p.bank+=150;}
         p.chain.push((rideOn?'Ride-on · ':'')+entryName(p.board,p.goofy,p.approach?.side||0,rotation,sw));
       }
+      if(!p.fromRail){const by=p.approach?.side||0;p.lip=by&&rotation&&Math.sign(rotation)!==by?1:0;}else if(Math.abs(rotation)%360===180)p.lip=1-p.lip;
       if(rotation) p.entry=Math.sign(rotation);
       if(!p.fromRail&&!(p.crossing&&sideOn))p.before=Math.round((base-p.turn)/pi)*pi;
       // Where you land on the feature decides how steady the slide starts.
@@ -1781,6 +1791,7 @@ export function animateRide(p,r,course){
   Object.defineProperty(p,'placed',{value:at,writable:true,configurable:true});
 }
 const bendOf=p=>p.foot&&p.fix.time<1&&p.fix.what!=='bindings'?.16:1; // how far down you go for it: hardly at all for skis stood in the snow
+const FLOW={crouch:5,lean:4,tilt:4,twist:8}; // most a second, on and around steel
 function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, unless they flew off
   course?.at?.(p);
   const kitting=p.fix?.what==='bindings', step_=kitting&&!p.board;
@@ -1867,7 +1878,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     skate:carried,footZ:[0,0],lift:[0,0],
     push:sticks?push:0,march,beat,recover:Math.cos(p.phase),lean:.28*tuck*(1-.45*back)+.3*over+.24*high-.02*push+.56*haul-Math.min(.22,Math.abs(snap)*1.1),shift:.07*high-.03*haul,tuck,swing:m.swing,
     // The upper body stays taller than the skis in a turn and counters a wobble on a rail.
-    tilt:rail||tipping?leans*.42:board?lean*.25*side:lean*.62*way-carried*.1-.02*drift, twist:board?p.shoulders:mix(rail?0:(.5*back-p.turn*.45*(1-.25*back)+carried*(sticks?.13:-.16)*(1-back))+.035*drift*(1+back)+p.shoulders,p.shoulders,p.steeled),
+    tilt:rail||tipping?leans*.42*(board?side*Math.sin(p.yaw-p.turn):1):board?lean*.25*side:lean*.62*way-carried*.1-.02*drift, twist:board?p.shoulders:mix(rail?0:(.5*back-p.turn*.45*(1-.25*back)+carried*(sticks?.13:-.16)*(1-back))+.035*drift*(1+back)+p.shoulders,p.shoulders,p.steeled),
     look:.09*gaze+(board?side*1.05:rail?-.72*Math.sin(p.yaw-p.turn):Math.cos(p.heading)<0?1.2:clamp(p.rate*.32,-.5,.5)),
     holds:p.holds,stick:p.pole?p:null,tweak:m.tweak,bone:p.bone*p.bone*(3-2*p.bone),float:p.reach,reach:over
   };
@@ -2043,10 +2054,17 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   const now=moment(p);m.style??=now.w;
   if(gone>0)m.style+=(now.w-m.style)*(1-Math.exp(-12*Math.min(.1,gone/(2.8+p.v*.15))));
   carry(pose,board,now,m.style*(1-over),m.kept??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
-  if(!board)steelPose(p,pose,lateral,forward,gap,r.H,free);
+  if(board){if(p.decked>.002||p.cross)deckPose(p,pose,lateral,forward,side,r.H,free);}else steelPose(p,pose,lateral,forward,gap,r.H,free);
   if(p.cross||p.stall>.002||p.treads)jamPose(p,pose,lateral,forward,r.H,free);
   if(air)airForm(p,pose,board,p.lie,p.yaw+front(p,board)-p.turn,1-over,m.form??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));else if(m.form)m.form.w=0;
   windUp(p,pose,board,stance_,toe,free*(1-sit)*(1-over));
+  // Touching the steel or leaving it, a snowboarder's legs and back flow on from how they were: nothing moves faster than muscles do.
+  if(board){
+    const dt=Math.max(0,gone/(2.8+p.v*.15)), was=m.flow, near=rail||p.decked>.002||p.railFlight?1:0;
+    const most=Math.min(dt,1/60); // a tape can hold still for a moment and then catch up as you touch
+    for(const k in FLOW)if(was&&(near||was.near)&&dt<.1)pose[k]=clamp(pose[k],was[k]-FLOW[k]*most,was[k]+FLOW[k]*most);
+    m.flow={near:near||(was&&Object.keys(FLOW).some(k=>Math.abs(pose[k]-was[k])>FLOW[k]*most*.98)?was.near:0)};for(const k in FLOW)m.flow[k]=pose[k];
+  }
   // Skating: the hips ride over whichever ski is gliding while the other one pushes off its edge and comes home. Each arm works a planted pole.
   if(skate*(1-march)>.001||march>.001&&p.grade>.05){
     const w=skate*(1-march), climb=march*clamp(p.grade*5-.2,0,1), way_=mix(1,-.8,back);

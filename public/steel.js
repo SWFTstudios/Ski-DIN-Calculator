@@ -21,7 +21,7 @@ export const skiGap=yaw=>TOGETHER+(STAND-TOGETHER)*Math.abs(Math.sin(yaw));
    `refoot`: that foot coming up and over onto the steel, the same way round. `pair`: both skis on it, like a roof. */
 const EVEN=.15, UNEVEN=.27, SETTLE=.4; // how level you have to be for both skis, how far off loses it, and for how many seconds first
 export function steelFeet(p,dt){
-  if(p.board)return;
+  if(p.board){deckFeet(p,dt);return;}
   const f=!p.rail&&p.surface==='air'&&!p.slip?p.railFlight:null, dir=f?f.dir||(Math.abs(p.spin)>1.5?Math.sign(p.spin):0):0;
   if(f&&dir){p.turnDir=dir*(f.exit?2:1);p.turnK=clamp(p.airTime/(f.exit?OFF:HOP),0,1);}
   else if(p.surface==='air'&&p.turnDir&&!p.rail)p.turnK=Math.min(1,p.turnK+dt/OFF);
@@ -54,7 +54,7 @@ export function steelFeet(p,dt){
 }
 // From one foot to the other: at an even pace, and the foot that is coming is lifted over.
 function step(p,to,rate,dt){const d=to-p.stood, far=Math.abs(d);p.stood+=Math.sign(d)*Math.min(far,rate*dt);p.refoot=follow(p.refoot,far>.02?to*Math.sin(pi*clamp(far/2)):0,45,dt);}
-export const STEEL={pair:0,refoot:0,evenT:0,standOn:0,planted:0,swung:0,turnK:0,turnDir:0,footfall:0,unweigh:0,coil:0,shoved:0,rock:0,slim:0,stood:1,wasOn:false};
+export const STEEL={decked:0,stomp:0,seesaw:0,seesawV:0,lip:0,pair:0,refoot:0,evenT:0,standOn:0,planted:0,swung:0,turnK:0,turnDir:0,footfall:0,unweigh:0,coil:0,shoved:0,rock:0,slim:0,stood:1,wasOn:false,landedAt:0};
 
 /* How far each foot moves out from where the pose would put it, before anything rests on the steel. */
 export function steelGap(p,lateral,forward){
@@ -103,4 +103,51 @@ export function steelPose(p,pose,lateral,forward,gap,H,free=1){
       off?[turn>0?.2:.22,turn>0?-.12:.06,turn>0?-.12:.13]:[.25,-.03+.03*turn,.03-.06*turn],[wound>0?.17:.15,wound>0?-.2:.07,wound>0?-.15:.2]];
     return {w:Math.min(1,total),...Object.fromEntries(['x','y','z'].map((n,j)=>[n,at.reduce((v,q,m)=>v+q[j]*sum[m],0)/total]))};
   });
+}
+
+/* A snowboarder on a rail or box, from street and contest clips (numbers and sources in docs/snowboard-rails.md) and from what Elombe sees out riding.
+   The legs reach down for the steel, one boot is driven onto it, and the knees sink for about .4 s and come most of the way back: that is locking in. It never quite
+   settles: the weight goes from one boot to the other like a seesaw over the rail, one end of the board down and then the other, big after a hard
+   landing or while you work the stick, small when you just stand there.
+   `decked`: standing on it. `stomp`: how deep in that first sink. `seesaw`: + with the weight on the rider's left boot. `lip`: 1 if the tail went over the rail first. */
+const SWAY=8.7; // radians a second: one full rock takes about .72 s
+function deckFeet(p,dt){
+  const on=!!p.rail, near=!on&&p.surface==='air'&&p.approach&&!p.slip?.6*clamp((.2-p.left)/.12):0, face=p.goofy?-1:1;
+  const yaw=on?p.yaw-p.turn:p.railFlight?p.yaw-p.railFlight.way:0, x=face*Math.sin(yaw); // how much the rider's left is the rail's left
+  if(on&&!p.wasOn){
+    // The end that came over first is the boot that lands first, harder the harder you come down.
+    const first=p.cross&&Math.abs(x)>.6?p.cross*Math.sign(x):p.lip?-face:face;
+    p.landedAt=0;p.seesawV=first*SWAY*(Math.abs(x)>.6?.85:.4)*(p.level==='beginner'?.8:1);
+  }
+  p.wasOn=on;if(on)p.landedAt+=dt;
+  p.decked=follow(p.decked,on?1:near,on?16:14,dt);
+  const hit=on&&p.landedAt<.34?1:0;p.stomp=follow(p.stomp,hit,hit?9:4.5,dt);
+  if(on){
+    const loaded=Math.abs(p.press), across=clamp(Math.abs(x)*2-1), most=mix(.15,.55,across)*(1-.6*loaded)+.35*Math.min(1,Math.abs(p.pedal))*across, quiet=p.low?6:0;
+    const size=(p.seesaw**2+(p.seesawV/SWAY)**2)/(most*most);
+    p.seesawV+=dt*(-((SWAY+.9*Math.sin(p.wob*.9))**2)*p.seesaw+(2*Math.max(-1.1,1-size)-quiet)*p.seesawV+30*p.pedal*x);
+  }else p.seesawV+=dt*(-260*p.seesaw-30*p.seesawV);
+  p.seesaw+=dt*p.seesawV;if(Math.abs(p.seesaw)>1){p.seesaw=Math.sign(p.seesaw);p.seesawV=0;}
+}
+export function deckPose(p,pose,lateral,forward,face,H,free=1){
+  const w=p.decked*free, hop=p.cross?Math.sin(pi*Math.min(1,p.crossK))*free:0;
+  if(hop>.002){
+    // Hopping to the next rail is a one, two as well: the end nearer to it comes up while the other boot still pushes, and it is the first one down.
+    const first=Math.cos(pi*Math.min(1,p.crossK)), out=p.cross*face*lateral; // + when the next rail is on the side of the left boot
+    pose.pitch[0]-=((first>0?.62:.42)*face*out+.36*Math.abs(forward))*first*hop;pose.hipX+=(.05*out*first-.035*face*Math.abs(forward)*first)*hop;pose.tilt-=.2*out*first*hop;pose.twist+=.12*out*hop;
+    pose.crouch+=.12*hop*Math.max(0,-first);
+  }
+  if(w<.002)return;
+  const across=ease((Math.abs(lateral)-.25)/.6), x=p.seesaw*w, sink=p.stomp*w, load=p.press*w, much=Math.abs(load), side=across*much, tail=side*(load<0?1:0);
+  // Nose or tail first in body terms: + is the nose going down.
+  pose.pitch[0]+=face*x*mix(.05,.2,across)+load*mix(.05,.15,across);
+  pose.hipX+=.078*x+.03*face*load;
+  pose.tilt-=.13*x;pose.twist-=.1*x*across;
+  // Long legs onto it, a deep sink, and a small pump with every rock. In a press the free leg is nearly straight, so you stand taller.
+  pose.crouch+=.34*sink-.13*(1-sink)*across+.1*x*x-.26*much*(1-across)-.1*tail*(1-sink);
+  pose.lean+=.16*sink+.05*x*x;pose.flare=Math.max(pose.flare||0,.5*w);
+  // Arms wide and never level: the one over the light boot is up. On the tail they come in front of the chest.
+  const a=.82*w*(p.rail?1:.6);
+  if(a>.002)pose.hands=[1,-1].map(s=>{const back=s===-face?1:0, up=-s*x*.13+.05*(back*2-1)+.05*sink;
+    return {w:a,x:mix(.225,.13,.7*tail)-.03*sink,y:mix(-.06+up,-.12,.6*tail),z:mix(.03+.05*(1-back)+.02*s*Math.sin(p.sway*1.1),.17,.7*tail)};});
 }
