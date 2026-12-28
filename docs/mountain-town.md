@@ -22,6 +22,7 @@ It is 574 metres long, 104 wide and drops 66. There is no set way: four rows of 
 
 1. Change `lay()` in `town.js`. Halls and streets in one row must drop the same, or the street across gets steps in it.
 2. Anything over .45 m high needs `banked(...)`: snow piled up behind it.
-3. Ceilings inside stay 4.2 m or more over your skis.
-4. `node --test test/town.test.mjs` rides six ways down, goes in and out of every side door, and tries every rail and sill.
-5. If the length or drop changes, change `hollow` in `SIZES` in `public/painted.js`. New card: `node tools/shots.mjs hollow`.
+3. Bare walls get window sills and mouldings by themselves (`sills()` in `rooms.js`), on drifted snow. Every solid with an open top can be ridden (`edges.js`): name it with `edge`, or say `edge: false`.
+4. Ceilings inside stay 4.2 m or more over your skis.
+5. `node --test test/town.test.mjs` rides six ways down, goes in and out of every side door, and tries every rail and sill.
+6. If the length or drop changes, change `hollow` in `SIZES` in `public/painted.js`. New card: `node tools/shots.mjs hollow`.

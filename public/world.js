@@ -21,7 +21,7 @@ import {roar} from './arena.js';
 import {bibColour} from './bib.js';
 import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt,mountainOf} from './course.js';
 import {spotAt} from './city.js';
-import {clipBoxes} from './rooms.js';
+import {clipBoxes,makeClip} from './rooms.js';
 import {begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
 import {atBase,newDay,placeOf,wanted} from './population.js';
 import {vistaOf,ALSO} from './vista.js';
@@ -363,7 +363,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     arrivals.stop();    if(course.spots.includes(o)||o.course===course)stood=o;
     scatter();
     Object.assign(P,spawn(course,o.s,o.x),{base:o.base,v,going:v>0});P.startLine=o.name;course.at(P);
-    P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);tp.fill(0);lastMark=null;prints.clear();mine.stand={};lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
+    P.grade=course.pitch(P.s,P.x);P.vy=P.v*P.grade/Math.hypot(1,P.grade);tp.fill(0);lastMark=null;prints.clear();mine.stand={};lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
     mountain.build();snap=true;
   }
   function atTurn(dt){
@@ -608,7 +608,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     indoors.draw(dt,{me:P,hidden:()=>false,eye:cam.position,tall:me?.H,alone:!den||split.on||!!reel,clear:browse.k>.3&&browse.eye?inShot:null});
   }
   // The camera comes in with you and stays on this side of the walls.
-  const keepIn=(eye,at)=>{if(course.city?.inside){clipBoxes(course.city,(s,x)=>course.height(s,x),[P.x,P.y+1.35*Math.sqrt(P.tall||1),P.s],eye);return eye;}if(den&&lodge.now?.seen){const head=[course.centre(P.s)+P.x,P.y+1.5*Math.sqrt(P.tall||1),P.s], k=clip(den,head,eye);
+  const boxedIn=makeClip(), keepIn=(eye,at,real)=>{if(course.city?.inside){const head=[P.x,P.y+1.35*Math.sqrt(P.tall||1),P.s], floor=(s,x)=>course.height(s,x), way=course.turned(P.s)+P.turn;if(real===undefined)clipBoxes(course.city,floor,head,eye);else{if(snap)boxedIn.reset();boxedIn.step(course.city,floor,head,eye,[P.v*Math.sin(way),P.vy||0,P.v*Math.cos(way)],real);}return eye;}if(den&&lodge.now?.seen){const head=[course.centre(P.s)+P.x,P.y+1.5*Math.sqrt(P.tall||1),P.s], k=clip(den,head,eye);
     if(at)for(let i=0;i<3;i++)at[i]+=(head[i]-(i===1?.35:0)-at[i])*(1-k);}return eye;}; // boxed in, it looks at you
   // The same people are there every time (smalltalk.js), your friends among them first.
   const pals=makeFriends(), castOf=name=>{const own=pals.list(name).map(f=>f.id.split('#')[1]).filter(k=>/^\d+$/.test(k)).map(Number).slice(0,24), left=[];for(let i=0;left.length<160;i++)if(!own.includes(i))left.push(i);const order=[...own,...left];return (i,staff)=>whoIs(name,staff?i:order[i],staff);};
@@ -689,7 +689,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function matchUp(){
     endTape();const at=match.line();if(!at)return false;late=0;
     if(course.open)put({name:'Contest',s:at.s,x:at.x,base:at.base});
-    else{Object.assign(P,spawn(course,at.s,at.x));P.grade=course.pitch(P.s);P.vy=0;P.heading=P.yaw=0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;mountain.build(P.s-60,P.s+130);}
+    else{Object.assign(P,spawn(course,at.s,at.x));P.grade=course.pitch(P.s,P.x);P.vy=0;P.heading=P.yaw=0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;mountain.build(P.s-60,P.s+130);}
     P.startLine='Contest';turn=null;turns=[];empty();match.rivals.forEach(r=>{r.b.shown=true;r.b.out=false;r.b.gap=1;});gate=true;snap=true;return true;
   }
   function company(dt,gap=s=>Math.abs(s-P.s),clear=true){
@@ -847,7 +847,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         else gaze.track=null;
         hold+=((gaze.drag?1:0)-hold)*(running?1-Math.exp(-real*7):1);
         if(running&&!still)handT+=real;hand.lift(cam);
-        keepIn(c.eye,c.at);aim(...c.eye,...c.at,snap?1:Math.max(hold,1-Math.exp(-real*c.k)));if(den||course.city?.inside)cam.position.fromArray(keepIn(cam.position.toArray()));fov=c.fov*(f?.tight||1); // the coach stands closer
+        keepIn(c.eye,c.at,Math.max(0,real));aim(...c.eye,...c.at,snap?1:Math.max(hold,1-Math.exp(-real*c.k)));if(den||course.city?.inside)cam.position.fromArray(keepIn(cam.position.toArray()));fov=c.fov*(f?.tight||1); // the coach stands closer
         const bank=(P.rail?P.tip*.026:P.edge*.047)*(view==='near'?1:view==='mid'?.65:.3);
         roll+=(bank-roll)*(1-Math.exp(-Math.max(0,real)*6));
         if(!steady)cam.rotateZ(roll+P.ripple*.12*held.hand);
@@ -1103,7 +1103,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       P.startLine=f?f.name:o?o.name:course.decor.indoor?laneName(lane):'Course';
       if(f){P.v=f.kind==='rail'?9:f.kind==='pipe'?11:f.kind==='banks'?6:14;P.going=true;}
       if(o){P.v=o.v;P.going=true;}
-      P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
+      P.grade=course.pitch(P.s,P.x);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       scatter();
       mountain.build(P.s-60,P.s+130);
       split.line();
@@ -1134,7 +1134,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       }
       s=Math.max(4,Math.min(course.finish-40,s));x=Math.max(1-course.half(s),Math.min(course.half(s)-1,x));
       for(let i=0;i<40;i++){const f=course.features.find(f=>f.kind!=='roller'&&s>f.s-2&&s<f.s+f.end+1&&Math.abs(f.x-x)<(f.width||f.w)/2+1);if(!f)break;s=Math.max(4,f.s-4);if(s===4)break;}
-      this.resetRun();Object.assign(P,spawn(course,s,x));P.startLine=name||'Your spot';P.grade=course.pitch(s);P.vy=0;tp.fill(0);lastMark=null;Object.assign(mem,eyes());gaze.a=gaze.e=0;
+      this.resetRun();Object.assign(P,spawn(course,s,x));P.startLine=name||'Your spot';P.grade=course.pitch(s,P.x);P.vy=0;tp.fill(0);lastMark=null;Object.assign(mem,eyes());gaze.a=gaze.e=0;
       turns=turnsOf(where).filter(t=>t.s>s+100);scatter();mountain.build(s-60,s+130);snap=true;split.line();this.ride();
     },
     /* Arrive where you are standing now, if this place has a way of arriving. `drop` goes straight to the jump. */
@@ -1144,7 +1144,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // For lessons: stand or roll at one exact spot, with nobody else on the hill.
     dropAt({s=4,x=0,v=0,sw=false,level}={}){
       arrivals.stop();endMatch();gate=false;endTape();Object.assign(P,spawn(course,s,x));P.startLine='Lesson';P.taught=level;if(level)P.level=level;P.v=v;P.going=v>0;
-      P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
+      P.grade=course.pitch(P.s,P.x);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       mountain.build(P.s-60,P.s+130);split.line();this.ride();
     },
     // On a mountain with no edges: drop in at any spot, rolling the way you like. {s,x,base,v,name}
@@ -1188,7 +1188,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       this.resetRun();let s=Math.max(4,at.s-7);const x=Math.max(-course.half(s)+1,Math.min(course.half(s)-1,at.x+1.4));
       for(let i=0;i<20;i++){const o=course.features.find(o=>o.kind!=='roller'&&s>o.s-3&&s<o.s+o.end+1&&Math.abs(o.x-x)<(o.width||o.w)/2+1);if(!o)break;s=Math.max(4,o.s-4);if(s===4)break;}
       if(course.open){const b=f.p.base||0, c=Math.cos(b), k=Math.sin(b);put({name:'Friend',s:at.s-3*c-2*k,x:at.x-3*k+2*c,base:b},Math.min(12,f.p.v));return true;}
-      Object.assign(P,{s,x,v:Math.min(12,f.p.v),going:true});P.y=course.height(s,x);P.grade=course.pitch(s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);mountain.build(s-60,s+130);snap=true;return true;
+      Object.assign(P,{s,x,v:Math.min(12,f.p.v),going:true});P.y=course.height(s,x);P.grade=course.pitch(s,P.x);P.vy=P.v*P.grade/Math.hypot(1,P.grade);mountain.build(s-60,s+130);snap=true;return true;
     },
     stats(){return P;},trip(){return catchEdge(P,course);},hunt, // The ride as the small map wants it, and where a spot on the hill is in the picture.
     atlas(){return {course,p:P,run:where,turns:match||solo||split.on||friends.size||P.foot?[]:turns,mates:[...[...friends.values()].filter(f=>f.run===where&&f.r.root.visible),...match?others:[]].map(f=>({s:f.p.s,x:f.p.x}))};},
@@ -1204,7 +1204,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       return {eyes:flat(p.eyes),sight:flat(p.eyes.clone().addScaledVector(p.gaze,1.1)),shoulders:all('shoulders'),hips:all('hips'),knees:all('knees'),feet:all('feet'),inside:view==='eye',at:at?flat(v3.set(course.centre(at.s)+at.x,at.y,at.s)):null};
     },
     // `way` is measured on the trail map, against the clock from straight up.
-    roam(){const w=P.base+P.turn, a=course.open&&course.onMap(P.s,P.x), b=a&&course.onMap(P.s+Math.cos(w),P.x+Math.sin(w));return a?{at:a,way:Math.atan2(a[0]-b[0],a[1]-b[1]),spots:course.spots,down:course.trails.length}:null;}, place(){course.at?.(P);P.y=course.height(P.s,P.x);P.grade=course.pitch(P.s);P.lie=-Math.atan(P.grade);mountain.build(P.s-60,P.s+240);snap=true;}, features(){return course.features;},
+    roam(){const w=P.base+P.turn, a=course.open&&course.onMap(P.s,P.x), b=a&&course.onMap(P.s+Math.cos(w),P.x+Math.sin(w));return a?{at:a,way:Math.atan2(a[0]-b[0],a[1]-b[1]),spots:course.spots,down:course.trails.length}:null;}, place(){course.at?.(P);P.y=course.height(P.s,P.x);P.grade=course.pitch(P.s,P.x);P.lie=-Math.atan(P.grade);mountain.build(P.s-60,P.s+240);snap=true;}, features(){return course.features;},
     party(v){partyOn=v;}, // the music at the stage
     drive(x,y){P.move=x; P.gas=y;},
     ring:board=>dial(board),

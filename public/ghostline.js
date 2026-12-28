@@ -31,7 +31,7 @@ function spread(bytes,at,n,twice,each){
 export function makeLine(take,course,card){
   const read=makePlayer(take.me), p=spawn(course,0,0), n=Math.min(MOST,Math.floor(take.length*HZ)+1), rows=[], rails={};
   p.board=(take.rider?.sport||card.sport)==='board';
-  for(let i=0;i<n;i++){read(p,i/HZ,course);p.board=(take.rider?.sport||card.sport)==='board';rows.push(new Float32Array(pack(p,course,i/HZ)));if(p.rail)rails[course.features.indexOf(p.rail)]=[p.rail.s,p.rail.x];}
+  for(let i=0;i<n;i++){read(p,i/HZ,course);p.board=(take.rider?.sport||card.sport)==='board';rows.push(new Float32Array(pack(p,course,i/HZ)));if(p.rail)rails[(course.grinds||course.features).indexOf(p.rail)]=[p.rail.s,p.rail.x];}
   const cols=LAYOUT.slice(1), body=cols.flatMap(k=>{const c=C[k],f=fine(k);return squeeze(rows.map(r=>Math.round(r[c]/f)),PLACE.test(k));});
   const words=new TextEncoder().encode(JSON.stringify({v:VERSION,hz:HZ,n,cols,grabs:grabIds(p.board),rails,run:take.run,points:Math.round(p.points)||0,top:+take.top.toFixed(1),...card,sport:p.board?'board':'ski',goofy:!!take.rider?.goofy,poles:!!take.rider?.poles&&!p.board}));
   const out=new Uint8Array(8+words.length+body.length);out.set([83,84,71,49]);new DataView(out.buffer).setUint32(4,words.length);out.set(words,8);out.set(body,8+words.length);

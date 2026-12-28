@@ -2,7 +2,8 @@
    across between each two, so you choose again every time: the main street, narrow lanes, alleys of steps, a lodge, an old cable house, a hotel and a cocoa works with their
    doors open, rows of roofs, warm pools and a frozen stream. Only numbers in here; townview.js draws it. Everything in it is made up.
    `x` counts to your left. The big rooms come from lodgerooms.js, the street furniture from urban.js, and everything a ski fits on has a name. */
-import {along,overStairs} from './rooms.js';
+import {along,overStairs,sills} from './rooms.js';
+import {TREAD} from './city.js';
 import {greatHall,stepAlley,roofLine,terraces,creek,box} from './lodgerooms.js';
 import {put} from './urban.js';
 import {streets} from './newyork.js';
@@ -145,11 +146,20 @@ function lay(){
   // The low walls round the roofs, and the houses under them.
   const roofRooms=rooms.filter(r=>r.kind==='roofs');for(const r of roofRooms)for(const l of r.lanes)for(const [a,b] of r.tops)for(const c of [l.x0,l.x1]){if(Math.abs(c)>HALF-1)continue;for(let p=a;p<b-.1;p+=6){const q=Math.min(b,p+6);extra.push(box(p,q,c-.2,c+.2,on(q)-2,r.floor(p)+.5,'stone','Roof edge',{cap:true,edge:'Roof edge'}));}}
   rooms.push({kind:'town',lanes:[],flights:[],features:[],lights:[],gaps:[],solids:extra});
+  /* Sills and mouldings along every bare wall, on snow that has drifted against it: low sill, higher sill, then a long moulding up by the first floor. */
+  const DRIFT=.42, drifts=[], ground=(p,x)=>{for(const r of rooms)for(const l of r.lanes)if(p>=l.s0&&p<l.s1&&x>=l.x0&&x<l.x1)return along(l.line,p);return on(p);}, solids=rooms.flatMap(r=>r.solids), far=f=>f.parts?f.parts.reduce((m,[,l])=>m+l,0):(f.level||f.path)?.at(-1)[0]||(f.table||0)+(f.land||0)+4;
+  [...halls.flatMap(h=>[[h.s0,h.s1,h.x0,-1],[h.s0,h.s1,h.x1,1]]),...houses.flatMap(h=>[...(h.left?[]:[[h.s0,h.s1,h.x1,1]]),...(h.right?[]:[[h.s0,h.s1,h.x0,-1]])])].filter(w=>Math.abs(w[2])<HALF-1).sort((a,b)=>a[2]-b[2]||a[0]-b[0])
+    .reduce((all,w)=>{const l=all.at(-1);if(l&&l[2]===w[2]&&l[3]===w[3]&&w[0]-l[1]<.1)l[1]=w[1];else all.push([...w]);return all;},[]).forEach(([a,b,x,face],i)=>{
+      const lo=Math.min(x,x+face), hi=Math.max(x,x+face), free=(p,q)=>!features.some(f=>q>f.s-(f.bank?.run||1)&&p<f.s+far(f)+2&&f.x+(f.w||f.width||1)/2>lo&&f.x-(f.w||f.width||1)/2<hi)&&!solids.some(o=>o.what!=='House'&&q>o.s0-1&&p<o.s1+3&&o.x1>lo+.3&&o.x0<hi-.05&&(face>0?o.x1>x+.35:o.x0<x-.35)&&o.y0<ground(p,x+face)+3)
+        &&!rooms.some(r=>r.gaps.some(g=>q>g[0]-1&&p<g[1]+1&&Math.abs(g[2]-x)<1)||r.flights.some(l=>q>l.s-1&&p<l.s+l.n*TREAD+1&&x+face>l.x0&&x+face<l.x1));
+      const mine=sills({s0:a,s1:b,x:x+face*.2,face,from:i%2,y:p=>ground(p,x+face*.8)+DRIFT,clear:free});extra.push(...mine);
+      for(const w of mine){const d=drifts.at(-1);if(d&&d.n===i&&w.s0-d.s1<7)d.s1=w.s1;else drifts.push({n:i,x:x+face*.2,face,s0:w.s0,s1:w.s1,h:DRIFT,run:2.3});}
+    });
   // Lamps on the corners of the streets, clear of everything you ride.
   const busy=(p,x)=>spots.some(o=>Math.abs(o.x-x)<1.8&&p>o.s-2&&p<o.to+8)||rooms.some(r=>r.gaps.some(g=>p>g[0]-4&&p<g[1]+6&&Math.abs(g[2]-x)<5))||features.some(f=>p>f.s-(f.bank?.run||4)-1&&p<f.s+20&&Math.abs(f.x-x)<(f.w||f.width||1)/2+1.4)||extra.some(b=>p>b.s0-1&&p<b.s1+1&&x>b.x0-.5&&x<b.x1+.5)||halls.some(h=>p>h.s0-1&&p<h.s1+1&&x>h.x0-.6&&x<h.x1+.6);
   for(let p=6;p<green;p+=13)for(const x of [-41,-33,-19,-9.2,-5,5,24,35])if(!busy(p,x)&&!rooms.some(r=>r.lanes.some(l=>p>l.s0-1&&p<l.s1+1&&x>l.x0-1&&x<l.x1+1))&&!lamps.some(l=>Math.hypot(l[0]-x,l[1]-p)<11)){lamps.push([x,p]);extra.push(box(p-.08,p+.08,x-.08,x+.08,on(p)-.5,on(p)+4.2,'none','Lamp post',{edge:false}));}
   spots.sort((a,b)=>a.s-b.s);
-  return {half:HALF,line,rooms,spots,crossings,features,houses,halls,huts,lamps,alleys,pools,tree,bridges,finish,green,rowsAt:[[A0,A1],[B0,B1],[C0,C1],[D0,D1]],lanes:rooms.flatMap(r=>r.lanes),flights:rooms.flatMap(r=>r.flights),solids:rooms.flatMap(r=>r.solids),lights:rooms.flatMap(r=>r.lights),gaps:rooms.flatMap(r=>r.gaps)};
+  return {half:HALF,line,rooms,spots,crossings,features,drifts,houses,halls,huts,lamps,alleys,pools,tree,bridges,finish,green,rowsAt:[[A0,A1],[B0,B1],[C0,C1],[D0,D1]],lanes:rooms.flatMap(r=>r.lanes),flights:rooms.flatMap(r=>r.flights),solids:rooms.flatMap(r=>r.solids),lights:rooms.flatMap(r=>r.lights),gaps:rooms.flatMap(r=>r.gaps)};
 }
 export const PLAN=lay();
 export const REAL=streets(PLAN);

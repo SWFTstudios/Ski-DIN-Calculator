@@ -11,9 +11,10 @@ const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.w
 const SHOPS = [['BAGEL WEATHER', '#b3422b'], ['ALL NIGHT NOODLES', '#1e5a4a'], ['SOCK MARKET', '#28304f'], ['SLICE & DICE PIZZA', '#a8322a'], ['WARM BOOTS', '#7a4a2a'], ['SOUP. JUST SOUP.', '#c0702a'], ['HATS BY PAULINE', '#3f4a3a'], ['LATE COFFEE', '#4b2f3f']];
 
 export function makeNewYork({ course, all, M, R, board, dark }) {
-  const own = new THREE.Group(), pics = [], at = s => along(PLAN.line, s), END = PLAN.finish + 90, FRONT = HALF + 3; all.add(own);
+  const own = new THREE.Group(), pics = [], at = s => along(PLAN.line, s), END = PLAN.finish + 90, FRONT = HALF + .04, folk = []; all.add(own);
   const add = (g, m, cast = true) => { const x = new THREE.Mesh(g, m); x.castShadow = cast; x.receiveShadow = true; own.add(x); return x; };
   const many = (g, m, list, put, cast = true) => { if (!list.length) return null; const x = new THREE.InstancedMesh(g, m, list.length), o = new THREE.Object3D(); list.forEach((l, i) => { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(1); put(o, l, i, x); o.updateMatrix(); x.setMatrixAt(i, o.matrix); }); x.computeBoundingSphere(); x.castShadow = cast; x.receiveShadow = true; own.add(x); return x; };
+  const inBlock = (s, x, m = 0) => PLAN.blocks.some(b => s > b.s0 - m && s < b.s1 + m && x > b.x0 - m && x < b.x1 + m);
   const iron = M('#252b33'), white = M('#eef3fb', { shininess: 8 }), GLOW = dark ? 1.15 : .55;
   pics.push(...drawRooms(PLAN, own, { floor: (s, x) => course.height(s, x), dark }));
 
@@ -41,12 +42,12 @@ export function makeNewYork({ course, all, M, R, board, dark }) {
       cube(snow, k > 0 ? [f - 1.3, f, y + 4.3, y + 4.55, m - w / 2, m + w / 2] : [f, f + 1.3, y + 4.3, y + 4.55, m - w / 2, m + w / 2]);
       // The iron stairs down the front: a landing at each floor and a slanting ladder between.
       if (kind === 'brick') for (let y = hi + 7.4, i = 0; y < y1 - 2; y += 3.4, i++) { const o = f - k * 1.2, q = [Math.min(o, f), Math.max(o, f)]; cube(escapes, [...q, y, y + .07, m - 2.6, m + 2.6]); cube(escapes, [o - .03, o + .03, y + .9, y + .96, m - 2.6, m + 2.6]); for (let p = -2.6; p < 2.7; p += .65) cube(escapes, [o - .02, o + .02, y, y + .95, m + p - .02, m + p + .02]);
-        for (let p = 0; p < 10; p++) { const t = p / 10 * (i % 2 ? 1 : -1), h = y - 3.4 + 3.4 * p / 10; cube(escapes, [o + k * .25 - .3, o + k * .25 + .3, h, h + .05, m + t * 4 - (i % 2 ? 2 : -2) - .12, m + t * 4 - (i % 2 ? 2 : -2) + .12]); } cube(snow, [...q, y + .07, y + .16, m - 2.6, m + 2.6]); }
+        for (let p = 0; p < 10; p++) { const t = p / 10 * (i % 2 ? 1 : -1), h = y - 3.4 + 3.4 * p / 10; cube(escapes, [o + k * .25 - .3, o + k * .25 + .3, h, h + .05, m + t * 4 - (i % 2 ? 2 : -2) - .12, m + t * 4 - (i % 2 ? 2 : -2) + .12]); } cube(snow, [...q, y + .07, y + .16, m - 2.6, m + 2.6]); if (near < HALF + 1 && i < 3) for (let p = -2; p < 2.4; p += .7 + R()) if (R() < .4) folk.push([f - k * .55, y + .12, m + p, -k * Math.PI / 2]); }
     }
   };
   const [c1, c2] = PLAN.crossings, W = 8;
-  for (const [a, b] of [[-46, 60], [66, c1 - W], [c1 + W, c2 - W]]) { row(a, b, -1); for (let s = a; s < b - 10; s += 26 + 8 * R()) sky(-FRONT - 46 - 8 * R(), -FRONT - 19, s, Math.min(b, s + 22 + 6 * R()), at(s), 45 + 85 * R(), names[1 + (R() * 3 | 0)]); }
-  for (const [a, b] of [[-46, 60], [68, c1 - W], [c1 + W, c2 - W]]) row(a, b, 1); for (const [a, b] of [[-46, 60], [68, c1 - W], [c1 + W, c2 - W]]) for (let s = a; s < b - 10; s += 26 + 8 * R()) sky(FRONT + 19, FRONT + 46 + 8 * R(), s, Math.min(b, s + 21 + 6 * R()), at(s), 50 + 90 * R(), names[1 + (R() * 3 | 0)]);
+  const [, , SUB] = PLAN.towers; for (const [a, b, n] of [[-46, 60], [66, c1 - W], [c1 + W, SUB.s0], [SUB.s0, c2 - W, HALF + 3]]) { row(a, b, -1, n); for (let s = a; s < b - 10; s += 26 + 8 * R()) sky(-HALF - 49 - 8 * R(), -HALF - 17, s, Math.min(b, s + 22 + 6 * R()), at(s), 45 + 85 * R(), names[1 + (R() * 3 | 0)]); }
+  for (const [a, b, n] of [[-46, 60], [68, c1 - W], [c1 + W, SUB.s0], [SUB.s0, c2 - W, HALF + 3]]) row(a, b, 1, n); for (const [a, b] of [[-46, 60], [68, c1 - W], [c1 + W, c2 - W]]) for (let s = a; s < b - 10; s += 26 + 8 * R()) sky(HALF + 17, HALF + 49 + 8 * R(), s, Math.min(b, s + 21 + 6 * R()), at(s), 50 + 90 * R(), names[1 + (R() * 3 | 0)]);
   for (let x = -126; x < 126; x += 28) sky(x, x + 24, -78, -50, at(-46), 40 + 70 * R(), names[1 + (R() * 3 | 0)]);
   // Across the park: the row of towers that looks down on it, on three sides.
   for (let x = -160; x < 160; x += 32) sky(x, x + 22 + 6 * R(), END + 70, END + 96, at(END), 60 + 110 * R(), names[1 + (R() * 3 | 0)]);
@@ -54,10 +55,15 @@ export function makeNewYork({ course, all, M, R, board, dark }) {
 
   // A sign on two sides of a plate, so it never reads backwards.
   const plate = (text, w, h, back, ink, x, y, z, turn = Math.PI, sub) => { const g = new THREE.Group(); for (const k of [0, 1]) { const b = board(text, w, h, back, ink, sub); b.position.z = k ? -.03 : .03; b.rotation.y = k ? Math.PI : 0; b.material.side = THREE.FrontSide; g.add(b); } g.position.set(x, y, z); g.rotation.y = turn; own.add(g); return g; };
+  /* The houses that stand by themselves, in the square, the plaza and along the park: walls, a cornice, and a barrel of water on the roof. */
+  PLAN.blocks.forEach((b, i) => { const kind = b.park || i % 2 ? 'brick' : 'stone'; tower(b.x0 + .02, b.x1 - .02, b.s0 + .02, b.s1 - .02, b.y0, b.y1, kind, b.foot + 4); cube(trim, [b.x0 - .4, b.x1 + .4, b.y1 - .7, b.y1 - .1, b.s0 - .4, b.s1 + .4], [1, 1], kind === 'brick' ? [.35, .2, .15] : [.5, .46, .4]); water((b.x0 + b.x1) / 2, b.y1 + .3, (b.s0 + b.s1) / 2); });
   const band = sheet(), pipes = sheet(), lit = sheet(), sills = sheet(), doors = sheet();
   // A window with a stone sill and snow on it, and a front door, for walls somebody drew in bricks. `k` is the way they face.
-  const pane = (x, y, z, k) => { cube(lit, [x - .02, x + .02, y, y + 1.5, z - .5, z + .5], [1, 1], R() < .5 ? [1, .78, .45] : [.16, .2, .26]); cube(sills, [x - .1, x + .1, y - .14, y, z - .62, z + .62]); cube(sills, [x - .05, x + .05, y + 1.5, y + 1.66, z - .62, z + .62]); cube(snow, [x - .12, x + .12, y, y + .07, z - .6, z + .6]); };
+  const pane = (x, y, z, k) => { if (over(x, y, z)) return; cube(lit, [x - .02, x + .02, y, y + 1.5, z - .5, z + .5], [1, 1], R() < .5 ? [1, .78, .45] : [.16, .2, .26]); cube(sills, [x - .1, x + .1, y - .14, y, z - .62, z + .62]); cube(sills, [x - .05, x + .05, y + 1.5, y + 1.66, z - .62, z + .62]); cube(snow, [x - .12, x + .12, y, y + .07, z - .6, z + .6]); };
   const door = (x, y, z, k) => { cube(doors, [x - .03, x + .03, y - .3, y + 2.3, z - .55, z + .55], [1, 1], [[.48, .14, .1], [.1, .26, .4], [.14, .34, .22]][R() * 3 | 0]); cube(sills, [x - .16, x + .16, y + 2.3, y + 2.5, z - .75, z + .75]); };
+  /* A window over every sill you can ride, wherever there is no shop front. The others keep out of their way. */
+  const ledges = PLAN.solids.filter(b => b.sill && Math.abs(b.x0) < HALF - 1), over = (x, y, z) => ledges.some(b => Math.min(Math.abs(b.x0 - x), Math.abs(b.x1 - x)) < .4 && z > b.s0 - .8 && z < b.s1 + .8 && Math.abs(b.y1 - y) < 2.2);
+  for (const b of ledges) { if (b.sill === 'belt' || Math.abs(b.x1 - WALL) < .4) continue; const x = b.face > 0 ? b.x0 : b.x1, n = Math.floor((b.s1 - b.s0) / 1.5), d = (b.s1 - b.s0) / n; for (let i = 0; i < n; i++) { const z = b.s0 + (i + .5) * d; if (!PLAN.solids.some(w => !w.sill && w.y1 > b.y1 + 1.9 && z > w.s0 && z < w.s1 && x - b.face * .15 > w.x0 && x - b.face * .15 < w.x1)) continue; const c = R() < .7 ? [1, .78, .45] : [.16, .2, .26]; cube(lit, [x - .03, x + .03, b.y1, b.y1 + 1.7, z - .5, z + .5], [1, 1], c); cube(sills, [x - .06, x + .06, b.y1 + 1.7, b.y1 + 1.9, z - .62, z + .62]); for (const j of [-.55, 0, .55]) cube(sills, [x - .05, x + .05, b.y1, b.y1 + 1.7, z + j - .04, z + j + .04]); cube(sills, [x - .05, x + .05, b.y1 + 1.05, b.y1 + 1.12, z - .5, z + .5]); } }
   // The little houses along Stoop Street, with the backs of the depot behind them.
   PLAN.houses.forEach((h, i) => { const y = Math.min(at(h.s0), at(h.s1)), m = (h.s0 + h.s1) / 2; tower(h.x0, h.x1, h.s0, h.s1, h.y0, h.y1, i % 2 ? 'stone' : 'brick', y + 1); cube(trim, [h.x0 - .4, h.x0 + .2, h.y1 - .6, h.y1, h.s0, h.s1], [1, 1], [.35, .2, .15]); water((h.x0 + h.x1) / 2, h.y1 + .3, m); door(h.x0 - .05, y + .7, m, -1); });
   { const h = PLAN.houses[0], b = board('BUS DEPOT', 4, 1.1, '#1f5fb8', '#ffffff', 'closed for the season'); b.position.set((h.x0 + h.x1) / 2, at(h.s0) + 4, h.s0 - .06); b.rotation.y = Math.PI; own.add(b); }
@@ -94,8 +100,8 @@ export function makeNewYork({ course, all, M, R, board, dark }) {
 
   /* ---------- streets ---------- */
   const lamps = [], lights = [], hydrants = [], steam = [], crossing = [], clear = s => !PLAN.crossings.some(c => Math.abs(c - s) < 9);
-  lamps.push(...PLAN.lamps); for (let s = -20; s < PLAN.park; s += 22) if (clear(s)) for (const k of [-1, 1]) { if (k < 0 && s > c1 && s < c2) continue; lamps.push([k * (HALF + .8), s + (k > 0 ? 9 : 0), k]); hydrants.push([k * (HALF + .6), s + 6]); }
-  for (let s = PLAN.park + 12; s < PLAN.finish + 60; s += 24) for (const k of [-1, 1]) lamps.push([k * (HALF - .6), s, k, 1]);
+  lamps.push(...PLAN.lamps); for (let s = -20; s < PLAN.park; s += 22) if (clear(s)) for (const k of [-1, 1]) { if (k < 0 && s > c1 && s < c2) continue; hydrants.push([k * (HALF - .5), s + 6]); }
+  for (let s = PLAN.park + 12; s < PLAN.finish + 60; s += 24) for (const k of [-1, 1]) if (!inBlock(s, k * (HALF - .6), .6)) lamps.push([k * (HALF - .6), s, k, 1]);
   const post = l => !l[3], foot = (s, x) => Math.abs(x) < HALF ? Math.min(course.height(s, x), at(s)) - .02 : at(s);
   many(weld([rod(.07, 7, 0, 3.5, 0), rod(.14, .9, 0, .45, 0), block(2.2, .08, .08, -1.05, 7, 0), block(.7, .14, .28, -2, 6.96, 0)]), iron, lamps.filter(post), (o, [x, z, k]) => { o.position.set(x, foot(z, x), z); o.rotation.y = k > 0 ? 0 : Math.PI; });
   many(weld([rod(.05, 3.2, 0, 1.6, 0), rod(.14, .5, 0, .25, 0), rod(.24, .06, 0, 3.75, 0), rod(.17, .05, 0, 3.2, 0)]), M('#1f3a30'), lamps.filter(l => l[3]), (o, [x, z]) => o.position.set(x, at(z), z));
@@ -119,7 +125,7 @@ export function makeNewYork({ course, all, M, R, board, dark }) {
     const c = new THREE.Color(); many(new THREE.SphereGeometry(.075, 7, 5), new THREE.MeshBasicMaterial({ color: '#ffffff' }), bulbs, (o, [x, y, z, i], n, m) => { o.position.set(x, y, z); m.setColorAt(n, c.set(['#ffd98a', '#ff9d6b', '#ffe9bf', '#ffd98a'][i % 4])); }, false); }
 
   /* ---------- the park ---------- */
-  { const k = sheet(), cap = sheet(); for (const j of [-1, 1]) for (let s = PLAN.park + 6; s < PLAN.finish + 40; s += 4) { if (Math.abs(s - PLAN.bridge - 3) < 6) continue; const y = at(s + 2); cube(k, [j * (HALF + .5) - .3, j * (HALF + .5) + .3, y - 1.5, y + .95, s, s + 4], [1.4, .7], [.52 + .06 * R(), .5, .46]); cube(cap, [j * (HALF + .5) - .4, j * (HALF + .5) + .4, y + .93, y + 1.12, s, s + 4]); } add(shape(k), M('#ffffff', { vertexColors: true, shininess: 4 })); add(shape(cap), white); }
+  { const k = sheet(), cap = sheet(); for (const j of [-1, 1]) for (let s = PLAN.park + 6; s < PLAN.finish + 40; s += 4) { if (Math.abs(s - PLAN.bridge - 3) < 6 || inBlock(s + 2, j * (HALF - 1), -1)) continue; const y = at(s + 2); cube(k, [j * (HALF + .5) - .3, j * (HALF + .5) + .3, y - 1.5, y + .95, s, s + 4], [1.4, .7], [.52 + .06 * R(), .5, .46]); cube(cap, [j * (HALF + .5) - .4, j * (HALF + .5) + .4, y + .93, y + 1.12, s, s + 4]); } add(shape(k), M('#ffffff', { vertexColors: true, shininess: 4 })); add(shape(cap), white); }
   { const z = PLAN.finish + 40, y = at(z); add(new THREE.CylinderGeometry(19, 19, .12, 48).scale(1, 1, .8).translate(0, y + .1, z), M('#a9cfe2', { shininess: 120, specular: '#e8f6ff' }), false); }
   { plate('THE PARK', 5, 1, '#17423a', '#ffffff', -14, at(PLAN.park + 6) + 2.6, PLAN.park + 5.9, Math.PI, 'open all winter'); add(weld([rod(.06, 2.8, -16.2, at(PLAN.park + 6) + 1.3, PLAN.park + 6.1), rod(.06, 2.8, -11.8, at(PLAN.park + 6) + 1.3, PLAN.park + 6.1)]), iron); }
   /* ---------- what people left behind, and the people ---------- */
@@ -137,11 +143,14 @@ export function makeNewYork({ course, all, M, R, board, dark }) {
     // Loose paper all over the office floor.
     const paper = []; for (let i = 0; i < 90; i++) { const s = o.s0 + 2 + R() * 33, x = WALL + 1 + R() * (EAST - WALL - 2); paper.push([x, s, R() * 6]); } many(new THREE.BoxGeometry(.21, .004, .3), M('#ffffff', { emissive: '#4a4a48' }), paper, (q, [x, s, a]) => { q.position.set(x, course.height(s, x) + .02, s); q.rotation.set(.1 * Math.sin(a), a, .1); }, false);
   }
-  { const folk = [], put = (x, s, a) => folk.push([x, course.height(s, x), s, a]), F = HALF + .7, r = n => PLAN.rooms.find(q => q.kind === n), o = r('office').lanes[0], l = r('lobby').lanes[0];
-    for (let s = -8; s < PLAN.park - 6; s += 3 + 7 * R()) if (clear(s) && R() < .72) put(-F - R() * 1.4, s, Math.PI / 2 + (R() - .5)); for (let s = 0; s < 62; s += 4 + 6 * R()) put(F + R() * 1.4, s, -Math.PI / 2 + (R() - .5));
+  { const put = (x, s, a) => folk.push([x, course.height(s, x), s, a]), r = n => PLAN.rooms.find(q => q.kind === n), o = r('office').lanes[0], l = r('lobby').lanes[0];
+    for (const [s, x, k] of PLAN.queues) for (const d of [-.7, 0, .75]) put(x + (R() - .5) * .2, s + d, k * Math.PI / 2 + (R() - .5));
+    // Two deep behind the shovelled walls, and across both ends of every crossing.
+    for (const p of PLAN.pens) for (const d of [.4, 1]) for (let s = p.s0 + .5 + d / 3; s < p.s1 - .4; s += .62 + .5 * R()) put(p.x + p.face * d, s, p.face * Math.PI / 2 + (R() - .5) * .7);
+    for (const c of PLAN.crossings) for (const k of [-1, 1]) for (let s = c - 7; s < c + 7; s += .8 + R()) put(k * (HALF + .9 + R()), s, -k * Math.PI / 2 + (R() - .5));
     for (let i = 0; i < 6; i++) put(EAST - .35, o.s0 + 6.6 + i * 4.8, -Math.PI / 2); for (let i = 0; i < 4; i++) put(EAST - .35, l.s0 + 3 + i * 4.6, -Math.PI / 2);
     for (const q of r('carPark').lanes.filter(q => q.x0 === WALL && q.x1 === EAST)) for (const d of [5, 7.2]) put(EAST - .35, q.s0 + d, -Math.PI / 2);
-    for (let s = PLAN.park + 10; s < PLAN.finish + 20; s += 6 + 5 * R()) for (const k of [-1, 1]) if (R() < .6 && Math.abs(s - PLAN.bridge - 3) > 6) put(k * (HALF + 1.2), s, -k * Math.PI / 2); for (let i = 0; i < 7; i++) folk.push([-9 + 3 * i, at(PLAN.bridge) + 6.75, PLAN.bridge + .8, Math.PI]);
+    for (let s = PLAN.park + 10; s < PLAN.finish + 20; s += 6 + 5 * R()) for (const k of [-1, 1]) if (Math.abs(s - PLAN.bridge - 3) > 6 && !inBlock(s, k * (HALF - 1), .4)) put(k * (HALF + 1.2), s, -k * Math.PI / 2); for (let i = 0; i < 7; i++) folk.push([-9 + 3 * i, at(PLAN.bridge) + 6.75, PLAN.bridge + .8, Math.PI]);
     const c = new THREE.Color(), pill = (r, h, x, y, z, a = 0) => new THREE.CapsuleGeometry(r, h, 1, 6).rotateX(a).translate(x, y, z), stand = (q, [x, y, z, a], i) => { q.position.set(x, y, z); q.rotation.y = a; q.scale.setScalar(.92 + .14 * (i * .37 % 1)); };
     many(weld([pill(.21, .5, 0, 1.13, 0), pill(.085, .42, -.24, 1.12, .03, -.12), pill(.085, .42, .24, 1.12, .03, -.12)]), M('#ffffff'), folk, (q, p, i, m) => { stand(q, p, i); m.setColorAt(i, c.set(['#d6452f', '#1d5fb8', '#efb52b', '#2f9a72', '#e8ebee', '#7c4fa3', '#30343b', '#c98a5a'][i * 5 % 8])); });
     many(weld([pill(.1, .55, -.11, .42, 0), pill(.1, .55, .11, .42, 0)]), M('#2c3036'), folk, stand);

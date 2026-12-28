@@ -21,8 +21,8 @@ const PICTURES = {
     for (const [X, Y, W, H, back, ink, a, b] of [[24, 210, 130, 170, '#f2e9d2', '#c4392b', 'NOTHING', 'UP HERE'], [176, 240, 120, 150, '#e2408f', '#ffffff', 'LOST', 'MITTEN'], [318, 200, 160, 190, '#ceff29', '#15191b', 'STEEZ!', 'TONIGHT']]) { x.fillStyle = back; x.fillRect(X, Y, W, H); x.fillStyle = ink; x.font = `800 ${Math.round(W * .2)}px "Barlow Condensed","Arial Narrow",system-ui,sans-serif`; x.fillText(a, X + W / 2, Y + H * .42, W - 12); x.fillText(b, X + W / 2, Y + H * .68, W - 12); } } },
   wood: { size: [2.4, 1.2], draw(x, w, h) { for (let i = 0; i < 6; i++) { x.fillStyle = ['#3d6b52', '#376049', '#437358'][i % 3]; x.fillRect(0, i * h / 6, w, h / 6 - 2); } specks(x, w, h, 500, 'rgba(10,20,14,.2)', 'rgba(255,255,255,.08)', 12); } }
 };
-const LOOK = { wall: 'wall', glazed: null, ceiling: 'ceiling', soffit: 'concrete', slab: 'concrete', column: 'concrete', parapet: 'concrete', cabinet: null, marble: 'marble', stone: 'stone', arch: 'stone', shed: 'wood', timber: 'timber', rafters: 'rafters', post: 'timber', brick: 'brick', hoarding: 'hoarding', pole: null, car: null };
-const TINT = { cabinet: '#7d8790', pole: '#4c545e', column: '#ffffff', soffit: '#e9e9e6' };
+const LOOK = { sill: 'stone', wall: 'wall', glazed: null, ceiling: 'ceiling', soffit: 'concrete', slab: 'concrete', column: 'concrete', parapet: 'concrete', cabinet: null, marble: 'marble', stone: 'stone', arch: 'stone', shed: 'wood', timber: 'timber', rafters: 'rafters', post: 'timber', brick: 'brick', hoarding: 'hoarding', pole: null, car: null };
+const TINT = { sill: '#fff3df', cabinet: '#7d8790', pole: '#4c545e', column: '#ffffff', soffit: '#e9e9e6' };
 // Their lamps are on, so the insides of buildings glow a little by themselves.
 const INSIDE = { timber: ['#8f8a84', '#8a7a68'], rafters: ['#8d8882', '#8a7862'], wall: ['#77736e', '#ab9d86'], ceiling: ['#8a8a8a', '#8e8573'], concrete: ['#b4b4b2', '#58524a'], marble: ['#8a857e', '#94866f'] };
 // The six sides of a box, for everything that is drawn as one. `skip` leaves some out.
@@ -45,6 +45,7 @@ export function drawRooms(plan, own, { floor, dark = false }) {
   for (const b of plan.solids) {
     const { s0, s1, x0, x1, y0, y1, look } = b, B = [x0, x1, y0, y1, s0, s1];
     if (look === 'none') continue; // drawn by whoever put it there
+    if (look === 'bank') { cube(snow, B); continue; } // shovelled snow
     if (look === 'car') { // a body, a cabin with windows, and a thick lid of snow
       const c = rgb(b.cab ? CAB : PAINTS[b.tint % 6]), m = (x0 + x1) / 2, y = y1 - 1.45, k = kit('car'), z = (s0 + s1) / 2; cube(k, [x0, x1, y + .28, y + .85, s0, s1], [1, 1], c); cube(k, [m - .74, m + .74, y + .85, y + 1.38, z - 1.05, z + .95], [1, 1], rgb('#1c232b'));
       cube(snow, [x0 + .04, x1 - .04, y + .85, y + .99, z + 1, s1 - .06]); cube(snow, [x0 + .04, x1 - .04, y + .85, y + .99, s0 + .06, z - 1.1]); cube(snow, [m - .8, m + .8, y + 1.38, y + 1.58, z - 1.1, z + 1]);

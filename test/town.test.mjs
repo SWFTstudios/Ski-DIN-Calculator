@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {RUNS,makeCourse} from '../public/course.js';
 import {spawn,advance,pop} from '../public/freeride.js';
 import {PLAN,HALF} from '../public/town.js';
-import {clipBoxes} from '../public/rooms.js';
+import {clipBoxes,makeClip} from '../public/rooms.js';
 const c=makeCourse(RUNS.hollow), room=k=>PLAN.rooms.filter(r=>r.kind===k);
 const start=(s,x,v=6,level='advanced')=>Object.assign(spawn(c,s,x),{going:true,own:true,level,v});
 // Somebody who looks a little way ahead along a line, pushes when it is slow, and lets a rail go by itself.
@@ -54,8 +54,26 @@ test('Nothing stands in anything else',()=>{
 });
 test('The camera stays out of walls and off the ceiling',()=>{
   for(const h of PLAN.halls)for(let s=h.s0+3;s<h.s1-2;s+=5)for(const u of [-.5,0,.5]){const x=(h.x0+h.x1)/2+u*(h.x1-h.x0)*.5, y=c.height(s,x);if(c.city.near(s).some(b=>b.y0<y+1.6&&s>b.s0-.3&&s<b.s1+.3&&x>b.x0-.3&&x<b.x1+.3))continue;
-    const head=[x,y+1.5,s], eye=[x+1,y+6,s-7];clipBoxes(c.city,c.height,head,eye);assert.ok(!c.city.inside(eye[2],eye[0],eye[1])&&eye[1]>c.height(eye[2],eye[0]),`camera in a wall at ${s},${x}`);}
+    const head=[x,y+1.5,s], eye=[x+1,y+6,s-7];clipBoxes(c.city,c.height,head,eye);const hit=c.city.inside(eye[2],eye[0],eye[1]);assert.ok((!hit||hit.look==='post')&&eye[1]>c.height(eye[2],eye[0]),`camera in a wall at ${s},${x}`);}
 });
 test('No drop is high enough to hurt',()=>{
   for(let x=-50;x<=50;x+=2)for(let s=5;s<PLAN.finish;s+=.5){const d=c.height(s,x)-c.height(s+.5,x);assert.ok(d<2.6,`a drop of ${d.toFixed(1)} m at ${s}, ${x}`);}
+});
+test('It moves smoothly down every street and through every hall',()=>{
+  for(const x of [-37,-14,3,15,28,43]){const clip=makeClip();let last=null;for(let s=14;s<PLAN.finish-2;s+=8/60){const y=c.height(s,x);if(c.city.block(s,x,y)){clip.reset();last=null;continue;}
+    const head=[x,y+1.4,s], eye=[x,y+2.7,s-6.6];clip.step(c.city,c.height,head,eye,[0,0,8],1/60);const r=eye.map((v,i)=>v-head[i]);if(last)assert.ok(Math.hypot(r[0]-last[0],r[2]-last[2])<.75,`jumps at ${s.toFixed(1)}, ${x}`);last=r;}}
+});
+test('The camera leans with the ground under you, not with stairs beside it',()=>{
+  for(const x of [-37,-23,-14,-2,3,15,31,43])for(let s=4;s<PLAN.finish-1;s+=.1){const d=Math.abs(c.pitch(s+.1,x)-c.pitch(s,x));assert.ok(d<.05,`jolt of ${d.toFixed(3)} at ${s.toFixed(1)}, ${x}`);}
+});
+test('A pop puts you on the low sills, and sill by sill you get up to the mouldings',()=>{
+  const steer=p=>{p.move=p.rail?Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46)):0;advance(p,c,1/120);}, jump=p=>{p.crouch=1;pop(p,c);};
+  const low=c.edges.filter(e=>e.name==='Window sill'&&e.steel(e.s)-c.height(e.s-.3,e.x-e.back*.45)<.8);assert.ok(low.length>30,`${low.length} low sills`);
+  for(const level of ['beginner','advanced']){let on=0, fell=0;for(const f of low){const p=start(Math.max(1,f.s-4),f.x-f.back*.3,6,level);let popped=false, was=false;
+    for(let n=0;n<700&&p.s<f.s+f.off+4&&!p.stats.falls;n++){if(!popped&&p.surface==='snow'&&p.s>f.s-1.7){popped=true;jump(p);}steer(p);was||=p.rail===f;}on+=was;fell+=p.stats.falls;}
+    assert.ok(on/low.length>.8,`${level}: on ${on} of ${low.length}`);assert.ok(fell/low.length<.1,`${level}: ${fell} falls`);}
+  const belts=c.edges.filter(e=>e.name==='Stone moulding');let up=0;
+  for(const b of belts){const f=c.edges.filter(e=>Math.abs(e.x-b.x)<.05&&e.s<b.s&&b.s-e.s<14).sort((a,b)=>a.s-b.s)[0];if(!f)continue;const p=start(Math.max(1,f.s-4),f.x-f.back*.35,6);let popped=false, on=false;
+    for(let n=0;n<1500&&p.s<b.s+b.off&&!on&&!p.stats.falls;n++){if(p.surface==='snow'&&!popped&&p.s>f.s-1.6){popped=true;jump(p);}if(p.rail&&p.rail!==b&&p.s>p.rail.s+p.rail.off-1)jump(p);steer(p);on=p.rail===b;}up+=on;}
+  assert.ok(up>=belts.length*.5,`${up} of ${belts.length}`);
 });

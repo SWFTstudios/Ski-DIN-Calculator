@@ -5,6 +5,7 @@ import {NEEDLE} from './needle.js';
 import {pipe} from './pipe.js';
 import {wall} from './wallride.js';
 import {solids} from './urban.js';
+import {edgesOf,nearList} from './edges.js';
 import {SLOPES} from './ruka.js';
 import {TRAILS} from './tremblant.js';
 import {JOINS as OLD_JOINS,SKIP as OLD_SKIP} from './joins.js';
@@ -299,7 +300,10 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
   const zero=H[Math.round(-from/STEP)], rough=typeof roughness==='number'?()=>roughness:s=>lerp(roughness,s);
   const base=real?s=>real.at(s,land.along?0:real.centre(s),0):s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0,t=q-i,u=1-t;
     return H[i]*u*u*(1+2*t)+H[i+1]*t*t*(3-2*t)+STEP*(G[i]*t*u*u-G[i+1]*t*t*u)-zero;};
-  const pitch=real?s=>(base(s+.25)-base(s-.25))/.5:s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0;return G[i]+(G[i+1]-G[i])*(q-i);};
+  /* How steep it is. In a city the ground beside you can be stairs while yours is a street, so there it is measured where you are, `x`, and evened out over a few metres:
+     cameras lean with it, and must not nod at every step or edge. */
+  const lean=(s,x)=>{let up=0;for(let d=.5;d<7;d++)up+=real.at(s+d,0,x)-real.at(s-d,0,x);return Math.max(-.5,Math.min(.5,up/49));};
+  const pitch=real?.exact?(s,x)=>x===undefined?(base(s+.25)-base(s-.25))/.5:lean(s,x):real?s=>(base(s+.25)-base(s-.25))/.5:s=>{const q=clamp((s-from)/STEP,0,n-1.001),i=q|0;return G[i]+(G[i+1]-G[i])*(q-i);};
   // Bends slide the whole trail sideways between two points. Feature sections stay straight.
   const centre=real?real.centre:s=>bends.reduce((x,[a,b,dx])=>x+dx*ease((s-a)/(b-a)),0);
   const bend=s=>(centre(s+.5)-centre(s-.5));
@@ -368,7 +372,9 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
   if(real?.solids){const trees=grove?.block;grove={trees:[],around:()=>[],woods:()=>0,...grove,block:(s,x)=>real.block(s,x)||trees?.(s,x)||null};}
   // How far below the skis the snow is drawn, so that steps show.
   const flights=list.filter(f=>f.kind==='stairs'), sunk=(s,x)=>{let h=0;for(const f of flights)if(Math.abs(x-f.x)<f.width/2+.1)for(const o of f.steps){const d=s-f.s-o.d;if(d>-.1&&d<o.n*TREAD)h=.2*ease(Math.min((d+.1)/.25,(o.n*TREAD-d)/.3));}return h;};
-  return {real:!!real,city:real?.exact?real:null,street:!!decor?.street,...(flights.length?{sunk,treads:(s,x)=>sunk(s,x)>.03?TREAD:0}:{}),spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),wallrides:list.filter(f=>f.kind==='wall'),stands:list.filter(f=>f.kind==='stand'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,railY,...(walls.length?{walls,wallAt}:{}),...grove};
+  // Every wall, sill and roof edge can be ridden too (edges.js). `grinds` is all of it, the features first, so that a number always means the same thing.
+  const edges=real?.solids?edgesOf(real.solids,height):[];
+  return {real:!!real,...(edges.length?{edges,grinds:[...list,...edges],jibsAt:nearList(rails,edges)}:{}),city:real?.exact?real:null,street:!!decor?.street,...(flights.length?{sunk,treads:(s,x)=>sunk(s,x)>.03?TREAD:0}:{}),spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),wallrides:list.filter(f=>f.kind==='wall'),stands:list.filter(f=>f.kind==='stand'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,railY,...(walls.length?{walls,wallAt}:{}),...grove};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});
