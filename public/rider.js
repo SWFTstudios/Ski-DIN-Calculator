@@ -309,18 +309,46 @@ export function makeRider(o) {
     }
     shade.needsUpdate = true;
   }
+  /* A snowboard on steel, stood on at one end. Under the loaded boot it lies flat, and from there it comes up in one long curve past the other boot.
+     `arc` is how far it has turned at the far end, + with the nose loaded. `bowAt(x)` says where a point of the deck goes, x along the board
+     towards the rider's left: [along, up, turned about the edge-to-edge line]. */
+  const bow_ = [0, 0, 0], bowAt = (x, arc) => {
+    const a = Math.abs(arc), L = (o.goofy ? -1 : 1) * Math.sign(arc), from = .25 * H / 1.78 * .9, u = from - L * x, l = from + half * .82;
+    if (a < 1e-4 || u <= 0) { bow_[0] = x; bow_[1] = bow_[2] = 0; return bow_; }
+    const t = a * Math.min(1, u / l), over = Math.max(0, u - l), c = Math.cos(t), n = Math.sin(t);
+    bow_[0] = L * (from - l * n / a - over * c); bow_[1] = l * (1 - c) / a + over * n; bow_[2] = -L * t; return bow_;
+  };
+  function bowed(runner, arc) {
+    const { attr, shade, lit } = runner, F = o.goofy ? -1 : 1;
+    for (let i = 0; i < attr.count; i++) {
+      const [x, up, turn] = bowAt(F * attr.getZ(i), arc); if (!turn) continue;
+      const c = Math.cos(turn), n = Math.sin(turn), y = attr.getY(i), ny = lit[3 * i + 1], nz = F * lit[3 * i + 2];
+      attr.setY(i, up + y * c); attr.setZ(i, F * (x - y * n)); shade.setY(i, ny * c + nz * n); shade.setZ(i, F * (nz * c - ny * n));
+    }
+    shade.needsUpdate = true;
+  }
+  // How far a bent board has to come up so that its loaded part just rests on what is under it: anything along that end, or across a rail the part under the boot.
+  function boardRest(arc, tip, across) {
+    const { attr, flat } = runners[0], L = Math.sign(arc) * (o.goofy ? -1 : 1), F = o.goofy ? -1 : 1, c = Math.cos(tip), n = Math.sin(tip); let all = 9, under = 9, base = 9;
+    for (let i = 0; i < attr.count; i++) {
+      const x = F * attr.getZ(i), y = attr.getY(i) * c + x * n, out = L * x * c; base = Math.min(base, flat[3 * i + 1]);
+      if (y < all) all = y; if (out > .2 && out < .36 && y < under) under = y;
+    }
+    return base - mix(all, under, across);
+  }
   // `contour` is how far each end [tail, tip] is pushed up by the shape of the snow it lies on.
-  function deflect(press, vibration, flexion, curls, end, contour) {
+  function deflect(press, vibration, flexion, curls, end, contour, arc = 0) {
     runners.forEach((runner, j) => {
       const {attr, profile} = runner, buzz = vibration?.[j] || 0, flex = flexion?.[j] || 0, a = curls?.[j] || 0, [tail, tip] = contour?.[j] || FLAT;
       if (runner.curled) { attr.array.set(runner.flat); runner.shade.array.set(runner.lit); attr.needsUpdate = runner.shade.needsUpdate = true; runner.curled = false; }
-      if (!runner.bent && !press && !buzz && !flex && !a && !tail && !tip) return;
+      if (!runner.bent && !press && !buzz && !flex && !a && !tail && !tip && !arc) return;
       for (let i = 0; i < attr.count; i++) {
         const weight = profile[2*i+1], loaded = weight * press > 0;
         const bend = loaded ? .073 * Math.abs(press) * half + buzz * .25 : buzz;
         attr.setY(i, profile[2*i] + Math.abs(weight) * (bend + flex + (weight > 0 ? tip : tail)));
       }
       if (a > 1e-4) { curl(runner, a, end); runner.curled = true; }
+      if (Math.abs(arc) > 1e-4) { bowed(runner, arc); runner.curled = true; }
       attr.needsUpdate = true;
       runner.bent = !!(press || buzz || flex || tail || tip);
     });
@@ -668,12 +696,13 @@ export function makeRider(o) {
     const cr = clamp(blend(clamp(p.crouch ?? .35), g => g.cr), 0, 1.1), wide = board ? .25 * H / 1.78 : mix(.112, .17, (p.wide ?? .4) + .12 * clamp(p.back || 0)) * size, steps = p.steps, strokes = p.strokes, fz = [0, 1].map(i => (p.footZ?.[i] || 0) + (steps?.[i].z || 0)), lift = p.lift || [0, 0];
     // Pitch about a point on the running surface near the loaded end.
     // The board runs across the body, so its local roll is ski pitch.
-    const press = p.press || 0, stood = pressOf(p), across = p.crossRail || 0, rigid = board ? press : press * across, angle = (board ? .25 : .205) * rigid;
+    const press = p.press || 0, stood = pressOf(p), across = p.crossRail || 0, rigid = board ? press : press * across, arc = board ? p.arc || 0 : 0, angle = (board ? .25 - .2 * clamp(Math.abs(arc) * 3) : .205) * rigid; // what the board does by bending it doesn't do by tipping
     const plantedRise = Math.abs(Math.sin(angle)) * half * .76 + Math.sin(angle) * mid - .027 * half * Math.abs(rigid);
     // The two skis never stand quite the same: one rides a little higher than the other.
     const tilts = [1, -1].map(s => stood.angle * (1 + .07 * s)), stands = tilts.map(a => standAt(a, stood.end));
-    const flatRise = mix(plantedRise, Math.abs(Math.sin(angle)) * (board ? .31 : .225) * Math.abs(rigid), across), rise = flatRise + (stands[0].up + stands[1].up) / 2;
-    deflect(rigid, p.vibration, p.flexion, tilts, stood.end, p.contour);
+    deflect(rigid, p.vibration, p.flexion, tilts, stood.end, p.contour, arc);
+    const flatRise = mix(mix(plantedRise, Math.abs(Math.sin(angle)) * (board ? .31 : .225) * Math.abs(rigid), across),
+      arc ? boardRest(arc, -front * (angle + (p.pitch?.[0] || 0)), across) : 0, clamp(Math.abs(arc) * 6)), rise = flatRise + (stands[0].up + stands[1].up) / 2;
     // feet: x y z pitch yaw roll
     const toe = board ? clamp(p.edge || 0, -1, 1) : 0, back_ = clamp(p.back || 0), ptc = p.pitch || [0, 0]; // toe is + on the toe edge, - on the heels
     const own = [1, -1].map((s, i) => board ? [0, rise + (p.heave || 0) + .12 * Math.abs(Math.sin(p.deck || 0)), 0, p.deck || 0, 0, -front * (angle + ptc[0])] : [s * (wide + (steps?.[i].x || 0)), flatRise + stands[i].up + (lift[i] || 0) + (steps?.[i].lift || 0), fz[i], angle + stood.end * tilts[i] + (p.tips || 0) + ptc[i] + (steps?.[i].pitch || 0), s * ((steps?.[i].yaw || 0) - (p.wedge || 0)), (p.cross || 0) * (i ? 0 : 1) + s * ((steps?.[i].edge || 0) + (p.dig || 0)) + (p.cant || 0)]);
@@ -751,7 +780,7 @@ export function makeRider(o) {
     side.set(R.hipW * Math.cos(swivel), -R.hipW * Math.sin(dropped), -R.hipW * Math.sin(swivel));
     const setFeet = () => boots.forEach((G, i) => { const s = i ? -1 : 1, f = feet[i];
       G.rotation.set(f[3], f[4], f[5]); G.position.set(f[0], f[1], f[2]);
-      if (board) { G.position.add(V(s * wide, 0, 0).applyQuaternion(G.quaternion)); if (!i) { deck.position.set(f[0], f[1], f[2]); deck.quaternion.copy(G.quaternion); } G.quaternion.multiply(q.setFromAxisAngle(UP, s * .18)); }
+      if (board) { const at = bowAt(s * wide, arc); G.position.add(V(at[0], at[1], 0).applyQuaternion(G.quaternion)); if (!i) { deck.position.set(f[0], f[1], f[2]); deck.quaternion.copy(G.quaternion); } if (at[2]) G.quaternion.multiply(q.setFromAxisAngle(swingD.set(0, 0, 1), at[2])); G.quaternion.multiply(q.setFromAxisAngle(UP, s * .18)); }
       // Skating along with one foot out: that boot goes where it likes and its binding stays on the board.
       if (board) { const out = p.free && s === -front ? p.free : null; if (out) { G.updateMatrix(); strapped.copy(G.matrix); G.position.lerp(swingD.set(out.x * front * H, out.y * H, out.z * H), out.w); G.quaternion.slerp(q.setFromAxisAngle(UP, front * out.yaw), out.w); G.updateMatrix(); binds[i].matrixAutoUpdate = false; binds[i].matrix.multiplyMatrices(unbound.copy(G.matrix).invert(), strapped); binds[i].matrixWorldNeedsUpdate = true; loosed = i; } else if (loosed === i) { loosed = -1; binds[i].matrixAutoUpdate = true; } }
       G.updateMatrix(); });

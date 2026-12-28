@@ -2117,4 +2117,6 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     r.root.position.set(p.x+(course?course.centre(p.s):0)+side_*cb+on*sb,p.y+h*cl-z*sl,p.s+on*cb-side_*sb);
   }else r.root.position.set((course?course.centre(p.s):0)+p.x-shift*Math.sin(p.yaw+bend),
     p.y+shift*forward*Math.sin(p.lie)+.22*sit-p.sink+swim+p.chopUp+(put?put.sink*put.w*r.H:drag?drag.sink*drag.w*r.H:0)-nosed*r.pivot*(1-Math.cos(p.pitch)),p.s-shift*Math.cos(p.yaw+bend)*Math.cos(p.lie));
+  // Leaning turns the board about its middle, but across a rail it rests under one boot: keep that point on the steel.
+  if(board&&rail)r.root.position.y-=shift*Math.sin(p.yaw+bend)*2*(r.root.quaternion.x*r.root.quaternion.y+r.root.quaternion.w*r.root.quaternion.z);
 }

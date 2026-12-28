@@ -4,6 +4,7 @@ import { moveById, rideMove } from '../public/movelist.js';
 import { makePlayer } from '../public/replay.js';
 import { makeRider } from '../public/rider.js';
 import { spawn, animateRide } from '../public/freeride.js';
+import { Vector3 } from '../public/vendor/three-0.170.0.module.min.js';
 import { deckPose } from '../public/steel.js';
 
 // Played back from the tape, so it also shows that replays and friends see the same thing.
@@ -47,4 +48,29 @@ test('Three quarters of a turn onto the rail both ways, and a grab let go before
 test('A goofy rider does the same, mirrored', () => {
   const ride = goofy => { const p = { ...spawn(rideMove(moveById('b-seesaw')).course, 0, 0), board: true, rail: { w: .08 }, goofy, decked: 1, seesaw: goofy ? -.5 : .5, cross: 0 }, pose = { pitch: [0, 0], hipX: 0, tilt: 0, twist: 0, crouch: .4, lean: 0 }; deckPose(p, pose, goofy ? -1 : 1, 0, goofy ? -1 : 1); return pose; };
   const a = ride(false), b = ride(true); assert.ok(Math.abs(a.pitch[0] - b.pitch[0]) < 1e-9); for (const k of ['hipX', 'tilt', 'twist']) assert.ok(Math.abs(a[k] + b[k]) < 1e-9, k); assert.ok(Math.abs(a.crouch - b.crouch) < 1e-9);
+});
+
+/* The bend. Heights along the middle of the board over the steel, and how steep it is, from the loaded end (0) to the free one. */
+function bent(id, { goofy = false, give } = {}) {
+  const { tape, course } = rideMove(moveById(id)), p = spawn(course, 0, 0), r = makeRider({ sport: 'board', lite: true, goofy }), play = makePlayer(tape), v = new Vector3(); let pose, was = r.pose; r.pose = x => { pose = x; was(x); }; const out = [];
+  for (let t = 1; t < 2.2; t += 1 / 60) {
+    play(p, t, course); if (goofy) p.goofy = true; p.give = give; animateRide(p, r, course); if (!p.rail || Math.abs(p.press) < .95) continue;
+    r.root.updateWorldMatrix(true, true); const m = r.deck.children[0], a = m.geometry.attributes.position, L = Math.sign(p.press); let low = 9; const soles = [];
+    for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); if (Math.abs(v.x - p.rail.x) < p.rail.w / 2 + .02) low = Math.min(low, v.y - course.railY(p.rail, v.z)); }
+    const slope = (from, to) => { const at = z => { let b = 9, y = 0, x = 0; for (let i = 0; i < a.count; i++) { const d = Math.abs(a.getZ(i) - z); if (d < b) { b = d; y = a.getY(i); x = a.getZ(i); } } return [x, y]; }, [x0, y0] = at(from * -L), [x1, y1] = at(to * -L); return Math.atan2(y1 - y0, Math.abs(x1 - x0)); };
+    out.push({ t, low, arc: pose.arc, flat: slope(-.45, -.25), up: slope(.35, .5) });
+  }
+  r.dispose(); return out;
+}
+for (const id of ['b-blunt', 'b-noseblunt', 'b-tailslide', 'b-noseslide', 'b-rail-tail', 'b-rail-nose']) test(`${id}: flat on the steel under the loaded boot, then one curve up to the free end`, () => {
+  const o = bent(id); assert.ok(o.length > 20, `${o.length}`);
+  for (const q of o) { assert.ok(q.low > -.02 && q.low < .03, `rests on it: ${q.low} at ${q.t}`); assert.ok(Math.abs(q.flat) < .12, `flat ${q.flat}`); assert.ok(q.up > .25 && q.up < .85, `up ${q.up}`); }
+});
+test('A soft board bends more and a stiff one less, and both stay on the steel', () => {
+  const mean = give => { const o = bent('b-blunt', { give: { nose: give, tail: give, mid: give } }); for (const q of o) assert.ok(q.low > -.02 && q.low < .03, `${give}: ${q.low}`); return o.reduce((s, q) => s + q.up, 0) / o.length; };
+  const soft = mean(1.4), plain = mean(1), stiff = mean(.7); assert.ok(soft > plain + .1 && plain > stiff + .1, [soft, plain, stiff].join());
+});
+test('A goofy rider bends the board the same way, seen in a mirror', () => {
+  const one = bent('b-rail-nose'), two = bent('b-rail-nose', { goofy: true }); assert.ok(two.length > 20);
+  for (const [i, q] of two.entries()) { assert.ok(q.low > -.02 && q.low < .03, `${q.low}`); assert.ok(Math.abs(q.up - one[i].up) < .02, `${q.up} ${one[i].up}`); }
 });
