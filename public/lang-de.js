@@ -144,6 +144,14 @@ const DE = {
   'Next moment': 'Nächster Moment', 'Moment in the trick': 'Moment im Trick', 'Your feet': 'Deine Füße', 'When to grab': 'Wann du greifst', 'What to think': 'Woran du denkst', 'Do it in the game': 'So geht’s im Spiel',
   'Practice it': 'Üben', 'How to do it': 'So geht’s', 'Moments of the trick': 'Momente des Tricks', 'Whole trick': 'Ganzer Trick', 'Under your feet': 'Unter deinen Füßen', 'Every joint': 'Jedes Gelenk',
   'In the game': 'Im Spiel', 'Left #%': 'Links # %', 'Right #%': 'Rechts # %', 'Inside': 'Innen', 'Toe edge': 'Zehenkante', 'Heel edge': 'Fersenkante',
-  'Pink shows where to press and which edge works. It is worked out from the ride, not measured in a boot.': 'Pink zeigt, wo du drückst und welche Kante arbeitet. Das ist aus der Fahrt berechnet, nicht im Schuh gemessen.'
+  'Pink shows where to press and which edge works. It is worked out from the ride, not measured in a boot.': 'Pink zeigt, wo du drückst und welche Kante arbeitet. Das ist aus der Fahrt berechnet, nicht im Schuh gemessen.',
+  /* trick tips: in real life, in the game, and the lab */
+  'In real life': 'In echt', 'What to learn': 'Was du lernst', 'Pop': 'Pop', 'Crouch': 'In die Hocke', 'Flip': 'Flip',
+  'Flip and spin': 'Flip und Spin', 'Land': 'Landen', 'Do it': 'Mach’s', 'Swap': 'Swap', 'Press': 'Press',
+  'Finish': 'Ende', 'Previous control': 'Vorige Steuerung', 'Next control': 'Nächste Steuerung', 'Want to try it?': 'Willst du’s versuchen?', 'Into the lab': 'Ab ins Labor',
+  'Landed in the lab: #': 'Im Labor gelandet: #', 'The lab': 'Das Labor', 'Tap twice': 'Zweimal tippen', 'Show me': 'Zeig’s mir', 'In words': 'In Worten',
+  'Only the controls': 'Nur die Steuerung', 'Land it three times.': 'Lande ihn dreimal.', 'Ride it as often as you like.': 'Fahr ihn, so oft du willst.', 'Landed it. # more.': 'Gelandet. Noch #.', 'Landed it. One more.': 'Gelandet. Noch einmal.',
+  'Three landed. You’ve got it.': 'Dreimal gelandet. Du hast ihn drauf.', 'Landed it again.': 'Wieder gelandet.', 'You fell. Straight back up for another go.': 'Gestürzt. Gleich wieder hoch für den nächsten Versuch.', 'Not yet. That was: {0}': 'Noch nicht. Das war: {0}', 'Not yet. Nothing on that one.': 'Noch nicht. Da war nichts dabei.',
+  'Landed # of #': '# von # gelandet'
 };
 export default DE;

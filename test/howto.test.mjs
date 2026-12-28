@@ -9,6 +9,8 @@ import howto from '../public/howto.js';
 import TRICKS from '../public/tricks.js';
 import {RUNS} from '../public/course.js';
 import {dial} from '../public/rider.js';
+import {moveOf} from '../public/trickmoves.js';
+import {rideMove} from '../public/movelist.js';
 const spotOf=(c,q)=>{const f=q.name&&c.features.find(f=>f.name===q.name);assert.ok(!q.name||f,q.name);return f;};
 test('Every trick says how to do it in the game, in every way of playing, and has somewhere to practise',()=>{
   const n=setups.SETUPS.names(setups.SETUPS.forKeys());
@@ -22,6 +24,7 @@ test('Every trick says how to do it in the game, in every way of playing, and ha
 });
 // A key is all the way or nothing: two together lean into the corner, and Q and E are a set angle.
 const onKeys=(g,keys)=>keys&&g.x&&g.y?{...g,...Math.abs(g.x)>Math.abs(g.y)?{x:Math.sign(g.x),y:Math.sign(g.y)}:{x:Math.sign(g.x)*.55,y:Math.sign(g.y)*.83}}:g;
+const callOf=t=>rideMove(moveOf(t,howto.plan(t,dial(t.sport==='board')))).p.feat?.name;
 const made={};function makeCourseOnce(run){return made[run]??=makeCourse(RUNS[run]);}
 // The stick on the way in: held out already for a flip, or rolled round the edge for a cork, misty, flatspin or double.
 const AT={up:0,left:90,down:180,right:270};
@@ -41,10 +44,11 @@ for(const keys of [false,true])test(`The practice spots suit their tricks: the l
       if(!air&&!flew){p.gas=p.v<15.5&&q.run==='laps'?.0:0;if(p.lipIn!==null&&p.lipIn<.5&&!held){loadPad(p,0,0,c);held=true;}if(held&&p.popNow){release(p,c);held=false;}aim(p,g,p.lipIn??9);}
       if(air&&p.s>f.s){flew=true;yaw=Math.abs(p.yaw-p.startYaw)*180/Math.PI;pitch=Math.abs(p.pitch)*180/Math.PI;
         const go=!(g.roll&&!g.roll.round)&&g.flip&&pitch<g.flip-(p.flip?70:0)||g.spin&&yaw<g.spin-(g.flip?75:40);if(!go)p.move=p.gas=0;else if(g.roll||!g.x&&g.y)aim(p,g,-p.airTime);else{const over=g.flip&&g.spin>=360&&pitch>g.flip-90;p.move=over?Math.sign(g.x):g.x;p.gas=over?0:g.y;}
-        if(g.grab&&g.grab.sector>=0&&p.airTime>.15&&p.left>.3){const a=g.grab.sector*Math.PI/4;loadPad(p,Math.sin(a),Math.cos(a),c,g.grab.twice);held=true;}else if(held&&p.left<=.3){release(p,c);held=false;}
+        if(g.grab&&g.grab.sector>=0&&p.airTime>.15&&p.left>.3){const a=g.grab.sector*Math.PI/4;loadPad(p,Math.sin(a),Math.cos(a),c,g.grab.twice);held=true;}else if(g.grab&&g.grab.sector<0&&p.airTime>.15&&p.left>.3){loadPad(p,0,0,c,g.grab.twice);held=true;}else if(held&&p.left<=.3){release(p,c);held=false;}
         if(p.grabbed)grab=p.grabbed;}
       advance(p,c,HZ,board,false);if(flew&&p.surface!=='air')break;
     }
+    const call=callOf(t);if(!howto.landed(t,call,p.feat))bad.push(`the lab doesn't count ${t.id}: wanted ${call}, landed ${p.feat?.name}`);
     n++;const y=Math.round(yaw/180)*180, fl=Math.round(pitch/360)*360;
     const kind=!want.spin?null:want.cork?(want.cork>0?/cork/:/bio/):!want.flip?null:want.over?(want.sw?/flatspin|underflip/:/flatspin/):want.flip>0?/misty/:want.flip<-360?/double cork/:/rodeo/, total=g.spin+g.flip, got=+(p.msg.match(/(\d+)°/)?.[1]||0);
     if(process.env.SAY&&(kind||g.flip))console.log(t.id,total,'=>',p.msg);
@@ -52,4 +56,12 @@ for(const keys of [false,true])test(`The practice spots suit their tricks: the l
   }
   if(process.env.SAY)console.log(n,'jump tricks,',bad.length,'not landed\n',bad.join('\n '));
   assert.deepEqual(bad,[]);
+});
+test('The lab counts the trick you came for, and not another one',()=>{
+  const by=id=>TRICKS.all.find(t=>t.id===id), ok=(id,name)=>howto.landed(by(id),callOf(by(id)),{name});
+  assert.ok(ok('360safety','Left 360° · Safety'));assert.ok(ok('360safety','Tail butter · Left 360° · Tweaked Safety'));
+  for(const name of ['Left 360°','Right 360° · Safety','Left 180° · Safety','Left cork 360° · Safety'])assert.ok(!ok('360safety',name),name);
+  assert.ok(ok('720','Left 720°'),'a grab the trick is not named after is your own choice');
+  assert.ok(!ok('sw360','Left 360°'));assert.ok(ok('swap','Railslide · Front swap · Right 90° off'));assert.ok(!ok('swap','Railslide · Right 90° off'));assert.ok(ok('270out','Railslide · Left 270° off · Mute'));assert.ok(!ok('270out','Railslide · Left 90° off'));
+  for(const t of TRICKS.all.filter(howto.judged)){const m=moveOf(t,howto.plan(t,dial(t.sport==='board')));if(m)assert.ok(howto.landed(t,callOf(t),{name:callOf(t)}),t.id);}
 });
