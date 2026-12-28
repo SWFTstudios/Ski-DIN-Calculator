@@ -1,0 +1,9 @@
+{
+  "about": "Which seconds of which recording become a piece of a move. `file` is looked for in the folder given to bake.py. `off` is when the feet leave the ground. Add a line to add a take.",
+  "pop": {
+    "bend": [{"file": "49_02", "from": 4.0, "to": 4.57}],
+    "air":  [{"file": "49_02", "from": 2.03, "off": 2.2, "to": 2.72}, {"file": "75_07", "from": 3.33, "off": 3.5, "to": 4.05}],
+    "soft": [{"file": "49_02", "from": 3.33, "to": 3.98}, {"file": "75_07", "from": 4.05, "to": 4.85}],
+    "deep": [{"file": "49_02", "from": 6.85, "to": 7.85}]
+  }
+}
