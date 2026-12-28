@@ -5,9 +5,9 @@
 // `sure` is how big a trick you can land without squaring it up perfectly, 0 to 1 (learning() in catch.js).
 export const LOW=60, TOP=99;
 export const SKILLS={
-  pop:{name:'Pop',about:'Big airs',least:.86},
-  spin:{name:'Spin',about:'Spins and flips',least:.84},
-  rails:{name:'Rails',about:'Rails and boxes',least:.84},
+  pop:{name:'Pop',about:'Big airs',least:.93},
+  spin:{name:'Spin',about:'Spins and flips',least:.92},
+  rails:{name:'Rails',about:'Rails and boxes',least:.92},
   butters:{name:'Butters',about:'Presses and butters',least:.8},
   landing:{name:'Landing',about:'Riding big tricks away',least:.84},
   style:{name:'Style',about:'More XP from every trick',least:1}

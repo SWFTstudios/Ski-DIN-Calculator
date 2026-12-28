@@ -213,7 +213,11 @@ function guide(p,course,dt){
     const turn=a.dir||((p.board||f.box)?0:a.side||1);if(a.late){a.from=k;a.late=false;}
     // From one rail to the next: straight on it you turn a quarter, across it you swap right round.
     const w=a.hop||a.from?clamp((k-(a.from||0))/(1-(a.from||0)||1),0,1):k, e=w*w*(3-2*w);
-    p.yaw=a.heading+p.turn+(pops?a.skew*(1-ease_(k*1.8)):0)+turn*pi*(a.hop&&Math.abs(Math.sin(a.heading))>.8?1:.5)*e;p.spin=0;
+    p.yaw=a.heading+p.turn+(pops?a.skew*(1-ease_(k*1.8)):0)+turn*pi*(a.hop&&Math.abs(Math.sin(a.heading))>.8?1:.5)*e;
+    // Tap that way and then press it again and you carry on all the way round to a 270.
+    if(a.dir&&!a.hop&&!a.more){if(Math.abs(p.move)<.24)a.tapped=true;else if(a.tapped&&p.move*a.dir>.24&&k<.7)a.more={k,left:turn*1.5*pi-turn*pi*.5*e};}
+    if(a.more){const w=clamp((k-a.more.k)/(1-a.more.k),0,1);p.yaw=a.heading+p.turn+turn*1.5*pi-a.more.left*(1-w*(1.6-.6*w));}
+    p.spin=0;
   }
 }
 /* Steel is solid. Come at the side or the end of it with your feet below the top and what counts is how fast you go into it, not how fast you go:
@@ -1219,7 +1223,7 @@ function turnOver(p,dt){
   const spinning=free && Math.abs(x)>.06 && tilt<1.36, inverted=free && size>.3 && tilt>.87, corked=free && spinning && tilt>.42 && !inverted;
   // With nothing to push against, a body can only build on the turn it left the ground with: quickly at first, then less and less.
   const throwing=4+4*Math.exp(-p.airTime*2.5);
-  if(spinning){p.spin=follow(p.spin,x*(inverted?6.2:9)*quick*knack(p,'spin'),throwing,dt);p.turnTo=null;p.turning=true;}
+  if(spinning){p.spin=follow(p.spin,x*(inverted?6.2:9)*quick*(p.approach?Math.max(1,knack(p,'spin')):knack(p,'spin')),throwing,dt);p.turnTo=null;p.turning=true;}
   else if(helped && !p.approach && !p.fromRail){
     // Coming off a sideways slide with no input, turn back the way you were facing.
     const home=p.fromRail&&Math.abs(p.spin)<1?p.before||0:0, away=p.yaw-p.turn-home+p.spin*.13;

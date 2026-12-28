@@ -61,7 +61,7 @@ const HOWTO=(()=>{
       if(angled(t))add('Approach',[],`come in from the side, with the rail on your ${side(m.side)} and the board pointing a little across it. The lab starts you on that line, so don’t steer.`);
       else add('Approach',[['push']],`line up straight with the ${m.box?'box':'rail'}, with a little speed.`);
       add('Takeoff',[[t.sport==='board'&&(a||!m.box)?'hold':'pop']],a||!m.box?t.sport==='board'?`${c.hold} to get low, then ${c.lift} about half a second before it.`:`${c.pop} just before it.`:'no pop needed. Ride straight on.');
-      if(a)add('Rotation',[[side(a)]],`in the air, ${c[side(a)]} ${turn(a)}, so you land ${Math.abs(a)%180?'across it':'straight on it'}.`);
+      if(a)add('Rotation',[[side(a)]],`in the air, ${c[side(a)]} ${turn(a)}, so you land ${Math.abs(a)%180?'across it':'straight on it'}.${Math.abs(a)===270?' With riding help on, tap that way first, then press it again and hold.':''}`);
       // Weight on one end of a snowboard: the same push that brakes or speeds up on snow.
       const on=(n,again)=>add(n?n<0?'Tail':'Nose':'Flat',n?[[n<0?'brake':'push']]:[],n?`${again?'then':'on the rail,'} ${n<0?c.brake:c.push} and hold it, to stand on the ${n<0?'tail':'nose'}.`:`${again?'then':'on the rail,'} ${c.free}, so the board lies flat.`), press=m.stand||[];
       if(press.length)on(press[0]);else add('Slide',[['left'],['right']],'keep the dot in the middle with small nudges.');

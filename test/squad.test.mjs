@@ -32,10 +32,9 @@ test('they start beside you, stay with you down the hill, and wait when you stop
   assert.ok(all.filter(b=>b.p.v<.6||b.p.tumble).length>=3,'they stop: '+all.map(b=>b.p.v.toFixed(1)));
 });
 
-test('you start near the bottom of the crew, pass them one by one, and end up the best',()=>{
-  const ahead=you=>Q.CREW.filter(id=>Q.level(id,you)>you).length;assert.equal(ahead(60),3);assert.equal(ahead(99),0);let was=4;
-  for(let you=60;you<=99;you++){const n=ahead(you);assert.ok(n<=was);was=n;for(const id of Q.CREW)assert.ok(Math.abs(Q.level(id,you)-you)<14,id+you);}
-  assert.ok(ahead(75)>0&&ahead(75)<3);
+test('all of them are just above you, grow along with you, and at the top you are the best',()=>{
+  const ahead=you=>Q.CREW.filter(id=>Q.level(id,you)>you).length;assert.equal(ahead(99),0);let was=4;
+  for(let you=60;you<=99;you++){const n=ahead(you);assert.ok(n<=was);was=n;if(you<=80)assert.equal(n,4,you+' '+n);for(const id of Q.CREW){const l=Q.level(id,you);assert.ok(l-you<=8&&you-l<=6,id+you);if(you>60)assert.ok(l>=Q.level(id,you-1));}}
 });
 test('they throw tricks of their own, bigger ones as you get better, mostly stay up, and stop when you go down',()=>{
   const course=makeCourse(RUNS.laps), go=you=>{

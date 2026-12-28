@@ -9,6 +9,7 @@ import {eventOf} from '../public/contest.js';
 import {spawn,advance,catchEdge,pop} from '../public/freeride.js';
 import {begin,place,step} from '../public/crowd.js';
 import './fixtures/load-runs.mjs';
+import {learning,sizeOf} from '../public/catch.js';
 const land=o=>({kind:'air',name:'',score:200,spun:0,flips:0,grab:'',air:1,off:5,centre:null,pipe:false,...o});
 // A ride with no snow: enough for the story to watch.
 // The rider in most of these has act one behind them.
@@ -202,6 +203,26 @@ test('A beginner stumbles out of tricks the best ride away, and Free Ride is not
   const holds=[.2,.3,.4,.5,.6,.8,1,1.2,1.4,1.6], n={};for(const skill of [LOW,80,TOP])n[skill]=holds.filter(hold=>{const r=huck({skill,hold});return r.shaky||r.fell;}).length;
   assert.ok(n[LOW]>=3&&n[LOW]<=9,'some of them: '+n[LOW]);assert.ok(n[80]<=n[LOW]);assert.equal(n[TOP],0);
   assert.equal(huck({hold:1}).feat.shaky,undefined);assert.equal(huck({hold:1}).trace,huck({skill:TOP,hold:1}).trace);
+});
+test('On the first day you already have 180s, 360s, one flip either way and 270s on and off a rail',()=>{
+  for(const off of [0,.3,.6,1])for(const [spun,flips] of [[180,0],[360,0],[0,1],[0,-1]])assert.equal(learning(0,sizeOf(spun,flips),off).much,0,spun+' '+flips+' '+off);
+  assert.ok(learning(0,sizeOf(720,0),.9).much>0);assert.ok(learning(0,sizeOf(0,2),.9).much>0);
+  for(const flip of [1,-1])for(const hold of [.05,.2,.5]){const r=huck({skill:LOW,flip,hold});assert.ok(r.feat&&!r.fell&&!r.shaky,JSON.stringify([flip,hold,r.feat]));assert.equal(r.feat.flips,1);}
+  const course=makeCourse(RUNS.laps);
+  const slide=({name,board,level,way,on})=>{ // on: tap and press again for the 270 on. Otherwise a plain slide and a 270 off the end.
+    const f=course.rails.find(f=>f.name===name), p=Object.assign(spawn(course,f.s-40,f.x),{own:true,going:true,v:9,level,board,knack:knack(blank())});let up=0, out=0, pops=0;
+    for(let i=0;i<1800&&!p.stats.falls;i++){p.move=0;
+      if(p.surface==='snow'){if(pops>1)return p.msg;if(!pops&&p.s>f.s+f.on-p.v*.3){p.crouch=.9;pop(p,course);pops=1;}}
+      else if(p.rail){if(on)return p.msg;p.move=Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46));if(f.s+f.off-p.s<p.v*.25&&pops===1){p.crouch=.9;pop(p,course);pops=2;}}
+      else if(pops>1){out+=1/60;p.move=out<.5?-way:0;}
+      else if(p.approach){up+=1/60;p.move=!on||up<.08||up>.12?way:0;}
+      advance(p,course,1/60,board,!board);}
+    return 'fell';
+  };
+  for(const board of [false,true])for(const level of ['beginner','intermediate'])for(const way of [1,-1]){
+    for(const name of ['Long tube','Flat box','Wide box'])assert.match(slide({name,board,level,way,on:true}),/270° on/,[name,board,level,way].join());
+    assert.match(slide({name:'Flat box',board,level,way}),/270° off/,['off',board,level,way].join());
+  }
 });
 test('A quadruple flip landed perfectly is landed, by anybody, and a sloppy one is not',()=>{
   const good=huck({skill:LOW,flip:1,hold:.8,yaw:4,pitch:4});assert.ok(good.feat.perfect&&!good.fell&&!good.shaky,JSON.stringify(good.feat));assert.equal(good.feat.flips,4);assert.match(good.p.msg,/Perfect landing/);

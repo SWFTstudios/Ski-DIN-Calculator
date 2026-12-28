@@ -41,7 +41,7 @@ export function makeSquad(app){
     html(){
       if(!Q.hasMet(S()))return `<p>Four riders become your crew in the story. Meet them at the film lap in The Busted Phone, and they ride with you from then on.</p><div class="mates locked" aria-hidden="true">${Q.CREW.map(()=>'<i>?</i>').join('')}</div><button class="main" data-go="story">Open the story</button>`;
       const why=app.yourself(), away=!why&&app.street();
-      const you=app.level();return `<p>They ride with you in single player, throw their own tricks, and stop when you stop or go down.${you<99?` You ride at ${you}. They get better as you do, and in the end you pass them all.`:''}</p>${why?`<p class="soft">${why}</p>`:away?'<p class="soft">They sit this one out: nobody else rides the city streets.</p>':''}<div class="mates">${Q.CREW.map(card).join('')}</div>`;
+      const you=app.level();return `<p>They ride with you in single player, throw their own tricks, and stop when you stop or go down.${you<99?` You ride at ${you}. They get better along with you, and in the end you pass them all.`:''}</p>${why?`<p class="soft">${why}</p>`:away?'<p class="soft">They sit this one out: nobody else rides the city streets.</p>':''}<div class="mates">${Q.CREW.map(card).join('')}</div>`;
     },
     wire(el,redraw){
       el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
