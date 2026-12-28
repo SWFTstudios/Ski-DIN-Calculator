@@ -4,7 +4,7 @@
    Big air: one big jump, three tries, and your two best different tricks are added up, the way it is judged at the Olympics.
    Best trick: one jump, four tries, and only your single best trick counts.
    Knuckle huck: no ramp, only the rounded edge of a landing. Four tries, and what counts is the float and the style, off that knuckle and nothing else.
-   Race: side by side out of the gate, first over the line. Nobody is slowed down or sped up to keep it close, and you ride through each other. */
+   Race: side by side out of the gate, first over the line. Nobody is slowed down or sped up to keep it close, and you can touch: shoulders rub, and a hard hit costs you both (crowdlife.js). */
 import {advance,loadPad,pilot,pop,release,spawn} from './freeride.js';
 import {SKILLS,around} from './crowd.js';
 const pi=Math.PI, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));

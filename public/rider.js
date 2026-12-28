@@ -953,6 +953,7 @@ export function makeRider(o) {
       if (p.guard?.[i]) to.lerp(at(s * R.sh * 1.15, L.torso * 1.02, .2 * H), p.guard[i]);
       if (p.whip?.[i]) to.lerp(at(s * (R.sh + .1 * H), L.torso * 1.55, .05 * H), p.whip[i]);
       if (put) to.lerp(swingD.set(put.hands[i][0] * H, put.hands[i][1] * H, put.hands[i][2] * H), W);
+      if (p.toss?.s === s) to.lerp(at(s * (R.sh + p.toss.at[0] * H), L.torso * p.toss.at[1], p.toss.at[2] * H), p.toss.w); // throwing a snowball
       if (busy[i]) { // this arm carries the camera: half stretched the way the pole points, whatever the other one is doing
         const x = stick.poleX, y = stick.poleY, z = stick.poleZ; swingD.set(x, y - .42 + .2 * Math.max(0, y), Math.max(z, -.12) + .22).normalize();
         const far = stick.cell ? (swingD.set(x, y, z).normalize(), clamp(stick.poleLen, .3, .97)) : .66 + .16 * Math.max(0, y); // a phone goes straight where the arm points
