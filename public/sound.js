@@ -370,7 +370,9 @@ export function makeFilmSound(snow='auto'){
       if(t-last>.03||t<last||env.cut){steps.push([t,mix(p,e),env.rate]);last=t;}
     },
     async make(seconds,more,talk=[],over=seconds){
-      const Off=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext, ctx=new Off(2,Math.ceil(seconds*48000),48000), desk=makeDesk(ctx);
+      const Off=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext, ctx=new Off(2,Math.ceil(seconds*48000),48000);
+      await load(ctx); // or a video made before the first ride has the plain sounds
+      const desk=makeDesk(ctx);
       desk.level(LOUD.mid,0,.02);
       // The slope steps back while somebody talks, so the words come through the snow.
       talk.forEach(([from,to],i)=>{desk.level(LOUD.mid*.32,Math.max(.03,from-.12),.05);if(!(talk[i+1]?.[0]-to<.5))desk.level(LOUD.mid,to+.05,.12);});
