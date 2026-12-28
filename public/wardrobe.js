@@ -72,7 +72,7 @@ const WARDROBE = (() => {
     for (const k of Object.keys(SHOP.SLOTS)) { const g = shelf(k, look[k]); if (g) Object.assign(o, g.wear, k === 'gtop' ? { mark: undefined, under: undefined } : {}); }
     return o; };
   // Only things that exist. Anything else in a saved or shared rider is dropped.
-  const clean = w => { const o = {}; if (!w || typeof w !== 'object') return o;
+  const clean = w => { const o = {}; if (!w || typeof w !== 'object') return o; if (/^[a-z]{2,16}-[a-z]{2,16}$/.test(w.ride)) o.ride = w.ride;
     for (const [k, s] of Object.entries(SLOTS)) if (typeof w[k] === 'string' && Object.hasOwn(s.items, w[k])) o[k] = w[k];
     for (const k of ['deck', 'ink', 'lens', 'frame', 'strap', 'mitts', 'second', 'trim', 'mask', 'inner']) if (HEX.test(w[k])) o[k] = w[k];
     for (const k of Object.keys(LINE.SLOTS)) if (piece(k, w[k])) o[k] = w[k];
