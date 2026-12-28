@@ -388,6 +388,7 @@ export const MOVES=[
   snow(BOARD,'Linked carves','From toes to heels: the knees drive over one edge, the hips sit behind the other.',{key:'carves',v:13,secs:4.8,act:weave(.62,2.4)}),
   snow(BOARD,'Toe side carve','Knees and hips press forward over the edge.',{key:'toe-carve',v:14,secs:1.6,lead:1.2,act:(p,t)=>{p.move=t>-.5?-.85:.2;}}),
   snow(BOARD,'Heel side carve','Sitting down behind the edge with the chest up.',{key:'heel-carve',v:14,secs:1.6,lead:1.2,act:(p,t)=>{p.move=t>-.5?.85:-.2;}}),
+  snow(BOARD,'Heel slash into a laid-out toe carve','Tall with both arms up, then everything drops: the hips sink, the board slashes, and it runs straight into a long toe carve with an arm out.',{key:'slash-carve',v:14,secs:2.9,act:(p,t)=>{p.gas=t<.35?0:t<.95?-.15:t<1.4?-1:0;p.move=t<.95?0:t<1.4?.3:t<2.3?-1:0;}}),
   snow(BOARD,'Cruising','Standing easy, looking over the front shoulder.',{key:'cruise',v:11,secs:4}),
   snow(BOARD,'Riding switch','The other foot in front.',{key:'switch',v:10,secs:4.2,start:{heading:pi,yaw:pi},act:weave(.35,2.1)}),
   snow(BOARD,'Heel stop','Board across the hill, weight on the heels.',{key:'heel-stop',v:13,secs:3,act:(p,t)=>{p.gas=t>.4&&p.v>.3?-1:0;}}),

@@ -122,7 +122,7 @@ void main(){
       float k=clamp(l+.32*(l-near/8.),0.,1.);k=mix(k,k*k*(3.-2.*k),.4);
       f=mix(vec3(.026,.034,.049),vec3(.90,.925,.93),pow(k,1.22));f+=(q-l)*vec3(1.1,1.,1.)*.62;f+=vec3(.05,.022,-.02)*smoothstep(.7,1.,l);
     }
-    else if(look==11)f=vec3(.03,0.,.003)+vec3(.86,.05,.062)*pow(s,.66)+vec3(.07,.55,.5)*smoothstep(.94,1.,l)*.5;
+    else if(look==11)f=vec3(.03,0.,.003)+vec3(.72,.042,.055)*pow(s,.66)+vec3(.07,.55,.5)*smoothstep(.94,1.,l)*.5;
     else if(look==12)f=mix(vec3(.004,.012,.05),vec3(.16,.40,.98),pow(s,1.08))+vec3(.75,.55,.05)*smoothstep(.8,1.,l);
     else if(look==13)f=mix(vec3(.035,.015,.012),vec3(1.,.58,.19),pow(s,1.08))+vec3(0.,.28,.55)*smoothstep(.85,1.,l);
     else f=mix(mix(vec3(.05,.05,.10),vec3(.86,.62,.30),smoothstep(.05,.55,s)),vec3(1.,.93,.66),smoothstep(.42,.9,s))*.68+q*.40*vec3(1.08,.98,.86);

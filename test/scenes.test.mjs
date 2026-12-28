@@ -1,0 +1,17 @@
+// Moves rebuilt from footage of real riders: they have to keep the timing and the shape of the real thing.
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {moveById,rideMove} from '../public/movelist.js';import {spawn,animateRide} from '../public/freeride.js';import {makePlayer} from '../public/replay.js';import {makeRider} from '../public/rider.js';
+const watch=(id,each)=>{const m=moveById(id),r=rideMove(m),bd=m.sport==='board',p=spawn(r.course,0,0),play=makePlayer(r.tape),body=makeRider({sport:bd?'board':'ski',cm:176,kg:72});
+  for(let t=0;t<r.length;t+=1/60){play(p,t,r.course);body.equip(true);animateRide(p,body,r.course);body.root.updateMatrixWorld(true);const j=body.joints(),up=v=>body.body.localToWorld(v.clone()).y-p.y;each(p,t,{hands:j.hands.map(up),head:up((j.neck||j.skull||j.head))});}return r;};
+test('A flip takes the whole jump instead of finishing early and floating',()=>{
+  for(const id of ['b-backflip','b-front-flip','backflip','front-flip']){let air=0,late=0,quick=0,was=null;const r=watch(id,p=>{if(p.surface!=='air'){was=null;return;}air++;const turned=Math.abs(p.pitch);if(turned<5.9)late=air;if(was!==null)quick=Math.max(quick,Math.abs(p.pitch-was)*60);was=p.pitch;});
+    assert.equal(r.falls,0,id);assert.ok(late/air>.75,id+' is round after '+(late/air).toFixed(2));assert.ok(quick<8,id+' whips '+quick.toFixed(1));}
+});
+test('Landing on the tail of a board, one hand is up over the head, and it comes down without a jump',()=>{
+  for(const id of ['b-box-off-tail','b-land-press']){let high=-9,jump=0,was=null;const r=watch(id,(p,t,b)=>{if(p.press<-.8)high=Math.max(high,Math.max(...b.hands)-b.head);if(was&&t>.3)jump=Math.max(jump,...b.hands.map((h,i)=>Math.abs(h-was[i])));was=b.hands;});
+    assert.equal(r.falls,0,id);assert.ok(high>.2,id+' hand over head '+high.toFixed(2));assert.ok(jump<.15,id+' hand jumps '+jump.toFixed(2));}
+});
+test('A slash starts tall with both arms up, then drops to the snow',()=>{
+  let up=-9,down=9;const r=watch('b-slash-carve',(p,t,b)=>{if(p.slash<.6&&t<1.3)up=Math.max(up,Math.min(...b.hands)-b.head);if(t>.9&&t<1.8)down=Math.min(down,b.head);});
+  assert.equal(r.falls,0);assert.ok(up>.1,'arms '+up.toFixed(2));assert.ok(down<1.15,'head '+down.toFixed(2));
+});
