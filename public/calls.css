@@ -41,7 +41,7 @@ body[data-ride=wait] #dareLine{color:var(--onacc)}
 @media(orientation:landscape) and (max-height:560px){.lifted{padding-block:6px}.lifted .cell{--w:min(62vw,440px)}.lifted .cell .keys{display:none}.lifted .cell .lid{bottom:0}.say{grid-auto-flow:column;grid-auto-columns:1fr}.say button{text-align:center;padding-inline:8px}}
 @media(prefers-reduced-motion:reduce){#buzz,#buzz .cell,.lifted *,.cell *{animation:none!important;transition:none!important}}
 /* A scene: black bars, the mountain between them, and somebody talking. */
-.inScene #v-ride :is(.game,header,.telemetry),.inScene :is(#runInfo,#finish,#miniMap,#ways,#marks,#keyBar,#camPick,#camSet,#rec,#popGauge,#kitBar,#turnOff,#crew,#buzz,#aim,#storyNews,.dock){visibility:hidden!important}
+.inScene #v-ride :is(.game,header,.telemetry),.inScene :is(#runInfo,#finish,#miniMap,#ways,#marks,#keyBar,#camPick,#camSet,#rec,#popGauge,#kitBar,#helpTip,#turnOff,#crew,#buzz,#aim,#storyNews,.dock){visibility:hidden!important}
 dialog:has(>:is(.scene,.lifted)){width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:none;color:#fff;overflow:hidden}dialog:has(>:is(.scene,.lifted))::backdrop{background:none}
 .scene{height:100%;display:flex;flex-direction:column;justify-content:space-between}
 .scene::before{content:"";flex:none;height:max(9dvh,calc(52px + env(safe-area-inset-top,0px)));background:#000}

@@ -40,7 +40,7 @@ function makeOnboard(app){
   function go(to){
     const s=app.state();
     if(to==='ski'||to==='board'){s.sport=to;app.save();app.redraw();to='level';}
-    else if(['beginner','some','advanced'].includes(to)){s.level=to;s.simple=to==='beginner';app.save();tried.clear();to='how';}
+    else if(['beginner','some','advanced'].includes(to)){s.level=to;s.simple=to==='beginner';const n={beginner:1,some:2,advanced:4}[to];s.help={pop:n,rails:n,balance:n,air:n};s.assist=n===4?'intermediate':'beginner';app.save();tried.clear();to='how';}
     else if(to==='skip'){finish(false);location.hash='ride';return;}
     else if(to==='ride'){const lesson={beginner:'welcome',some:'jump'}[s.level];finish(true);location.hash=lesson?'lesson-'+lesson:'ride';return;}
     page=to;drawStart();
