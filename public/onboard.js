@@ -99,7 +99,7 @@ function makeOnboard(app){
     el.hidden=false;el.dataset.phase=what==='back'?'try':what;document.body.dataset.lesson=T.phase;
     if(what==='end'){
       const n=done().length, next=d.next, plain=T.lesson.group==='Stick tricks'&&app.state().simple, jump=LESSONS.findIndex(x=>x.id===l.id)<4&&next?.id!=='jump'&&!done().includes('jump');
-      el.innerHTML=`<h2 tabindex="-1">${l.id==='jump'&&!d.skipped?'You landed your first jump!':d.skipped?'Come back to it any time':'Lesson complete'}</h2><p>${esc(l.name)}. ${n} of ${LESSONS.length} completed.</p>${plain?'<p class="why">These moves need full controls. You are on Simple, so they stay off on the mountain until you switch.</p>':''}
+      el.innerHTML=`<h2 tabindex="-1">${l.id==='jump'&&!d.skipped?'You landed your first jump!':d.skipped?'Come back to it any time':'Lesson complete'}</h2><p>${esc(l.name)}. ${n} of ${LESSONS.length} completed.</p>${plain?'<p class="why">These moves need full controls. You are on Simple, so they stay off on the mountain until you switch.</p>':''}${!next||next.group!==l.group?`<p class="why">Ready for the advanced stuff? One run, a new trick at every jump.</p><div class="runPick">${TRICKRUN.SETS.map(s=>`<button data-school="run-${s.id}">${s.name}</button>`).join('')}</div>`:''}
         <div class="acts">${plain?'<button data-school="full">Switch to full controls</button>':''}${next?`<button class="main" data-school="next">Next: ${esc(next.name)}</button>`:'<button class="main" data-school="mountain">Ride the mountain</button>'}
         <button data-school="over">Do it again</button>${next&&LESSONS.indexOf(l)>=5?'<button data-school="mountain">Ride the mountain</button>':''}${jump&&l.id==='stops'?'<button data-school="jump">Skip to your first jump</button>':''}<button data-school="list">All lessons</button></div>`;
       el.querySelector('h2').focus({preventScroll:true});return;
@@ -113,6 +113,8 @@ function makeOnboard(app){
     // Point at the pad this step wants.
     const need=new Set(s.do.map(a=>['push','brake','left','right'].includes(a)?0:1));app.thumbs().forEach((e,i)=>e.classList.toggle('want',need.has(i)&&what!=='good'));
   }
+  /* ---------- a run with a new trick at every jump ---------- */
+  const RUNS=makeTrickRuns(app,{speak,how,chip,glow});
   /* ---------- one trick at a time ---------- */
   // What to press for a trick, on whatever is in your hands now.
   function howto(t){
@@ -169,18 +171,20 @@ function makeOnboard(app){
   }
   async function begin(id){
     const t=id.startsWith('practice-')&&app.trick(id.slice(9)), q=t&&HOWTO.spot(t);if(id.startsWith('practice-')&&!q){location.hash='tricks';return;}
-    const run=q?q.run:'academy';drill=null;full=false;if(T.on)T.stop();
+    const set=id.startsWith('run-')&&TRICKRUN.setOf(id.slice(4));if(id.startsWith('run-')&&!set){location.hash='learn';return;}
+    const run=set?set.run:q?q.run:'academy';drill=null;RUNS.leave();full=false;if(T.on)T.stop();
     if(t&&t.sport!==app.state().sport){app.state().sport=t.sport;app.save();}
     wanted=id;const el=$('school');el.hidden=false;el.dataset.phase='wait';el.innerHTML='<h2>Getting the slope ready…</h2>';document.body.dataset.lesson='wait';
     if(!app.world())return; // ready() calls again
     if(app.world().currentRun()!==run&&!await app.trip(run))return;
     if(wanted!==id)return;
     wanted='';app.world().alone(true);app.redraw();app.hold(false);
-    if(t){drill={t,q,tries:0,good:0,call:app.called(t)};place();drawDrill();}else T.start(id);
+    if(set)RUNS.start(set.id);else if(t){drill={t,q,tries:0,good:0,call:app.called(t)};place();drawDrill();}else T.start(id);
   }
-  function leave(){wanted='';drill=null;if($('school').hidden&&!T.on)return;$('school').hidden=true;delete document.body.dataset.lesson;app.thumbs().forEach(e=>e.classList.remove('want'));if(T.on){T.stop();}app.world()?.alone(false);}
+  function leave(){wanted='';drill=null;RUNS.leave();if($('school').hidden&&!T.on)return;$('school').hidden=true;delete document.body.dataset.lesson;app.thumbs().forEach(e=>e.classList.remove('want'));if(T.on){T.stop();}app.world()?.alone(false);}
   $('school').onclick=e=>{const b=e.target.closest('[data-school]');if(b)act(b.dataset.school);};
   function act(a){
+    if(RUNS.act(a))return;if(a.startsWith('run-')){location.hash=a;return;}
     const l=T.lesson, open=id=>{if(location.hash==='#lesson-'+id)begin(id);else location.hash='lesson-'+id;};
     if(a==='retry'){place();return;}if(a==='rows'){full=!full;drawDrill();return;}if(a==='trick'){app.showControls();location.hash='t-'+drill.t.id;return;}
     if(a==='full'){app.state().simple=false;app.save();app.redraw();tell('end',{id:l.id,next:LESSONS[LESSONS.indexOf(l)+1]||null});return;}
@@ -193,10 +197,12 @@ function makeOnboard(app){
   function drawLearn(){
     const d=done(), at=LESSONS.find(l=>!d.includes(l.id));
     const card=(l,i)=>`<li><a href="#lesson-${l.id}" class="${d.includes(l.id)?'got':''}"><i>${d.includes(l.id)?'✓':i+1}</i><b>${esc(l.name)}</b><span>${esc(l.about)}</span></a></li>`;
+    // Someone who is just starting finds them after the basics, everyone else right away.
+    const runs=`<h2>Trick runs</h2><p>One ride, and a new trick at every jump or rail, with slow motion for as long as you like it.</p>${RUNS.cards()}`, basics=app.state().level==='beginner'&&LESSONS.some(l=>l.group===LESSONS[0].group&&!d.includes(l.id));
     $('v-learn').innerHTML=`<div class="brand"><h1>STEEZ! Academy</h1><button class="back" data-back>Tricks</button></div><p>Short lessons you ride yourself. Take your time. Falling costs nothing.</p>
       <p class="tally"><b>${d.length} of ${LESSONS.length} completed</b><i style="--n:${d.length/LESSONS.length}"></i></p>
       ${at?`<a class="btn main wide1" href="#lesson-${at.id}">${d.length?'Carry on':'Start'}: ${esc(at.name)}</a>`:'<a class="btn main wide1" href="#ride">You’ve done them all. Go ride!</a>'}
-      ${[...new Set(LESSONS.map(l=>l.group))].map(g=>`<h2>${g}</h2><ol class="lessons">${LESSONS.map((l,i)=>l.group===g?card(l,i):'').join('')}</ol>`).join('')}
+      ${basics?'':runs}${[...new Set(LESSONS.map(l=>l.group))].map((g,n)=>`<h2>${g}</h2><ol class="lessons">${LESSONS.map((l,i)=>l.group===g?card(l,i):'').join('')}</ol>${basics&&!n?runs:''}`).join('')}
       <p class="soft">You are learning on ${board()?'a snowboard':'skis'}. <button class="plain" data-swap>Switch to ${board()?'skis':'a snowboard'}</button></p>`;
     $('v-learn').querySelector('[data-swap]').onclick=()=>{const s=app.state();s.sport=board()?'ski':'board';app.save();app.redraw();drawLearn();};
   }
@@ -211,17 +217,17 @@ function makeOnboard(app){
   const JOB={push:'go',brake:'go',left:'steer',right:'steer',pop:'pop'};
   return {
     LESSONS, T, chip, drawStart, drawLearn, card, begin, leave, act, howto, moves, glow, hands:()=>({kind:how(),mirror:!!app.state().mirror}), landings:t=>app.state().lab?.[t.id]||0,
-    get on(){return T.on;}, get watching(){return T.on&&T.phase==='show';}, get over(){return T.on&&T.phase==='end';}, get busy(){return T.on||!!wanted||!!drill;},
+    get on(){return T.on;}, get watching(){return T.on&&T.phase==='show';}, get over(){return T.on&&T.phase==='end'||RUNS.waiting;}, get busy(){return T.on||!!wanted||!!drill||RUNS.on;}, get run(){return RUNS.ride;},
     get home(){return drill?'t-'+drill.t.id:'learn';},
     // Steps that teach flips, stick moves and presses need every control, whatever is set in the menu.
-    get full(){return !!drill||T.on&&T.phase!=='end'&&!!T.step?.full;},
+    get full(){return !!drill||RUNS.on||T.on&&T.phase!=='end'&&!!T.step?.full;},
     // Once the mountain has loaded: start the lesson that was waiting for it.
     ready(){if(wanted)begin(wanted);},
-    tick(dt,p){if(drill){watch(dt,p);return;}if(!T.on)return;T.tick(dt,p);if(T.on)light(app.world().stats());},
+    tick(dt,p){if(RUNS.on){RUNS.tick(dt,p);return;}if(drill){watch(dt,p);return;}if(!T.on)return;T.tick(dt,p);if(T.on)light(app.world().stats());},
     // A press while watching means you've seen enough.
     press(){if(this.watching&&performance.now()-shownAt>HOLD+500){T.ready();return true;}if(this.over){$('school').querySelector('.main')?.click();return true;}return false;},
-    restart(){if(drill)place();else if(T.on&&T.phase!=='end')T.retry();else if(T.on)begin(T.lesson.id);},
-    reload(){if(drill)drawDrill();else if(T.on&&T.phase!=='end')drawLesson(T.phase);const e=$('inGame'), t=e&&app.trick(e.dataset.trick);if(t)e.innerHTML=howto(t);},
+    restart(){if(RUNS.on)RUNS.again();else if(drill)place();else if(T.on&&T.phase!=='end')T.retry();else if(T.on)begin(T.lesson.id);},
+    reload(){if(RUNS.on)RUNS.redraw();else if(drill)drawDrill();else if(T.on&&T.phase!=='end')drawLesson(T.phase);const e=$('inGame'), t=e&&app.trick(e.dataset.trick);if(t)e.innerHTML=howto(t);},
     key(a){if(page==='how'&&JOB[a]){if(kind()!=='keys'){chosen='keys';drawStart();}worked(JOB[a]);const e=document.querySelectorAll('#v-start [data-act]');e.forEach(x=>{if(x.dataset.act===a){x.classList.add('on');setTimeout(()=>x.classList.remove('on'),220);}});return true;}return false;},
     pad(read,controller){
       if(page!=='how')return;padName=controller.who.name;if(kind()!=='pad'||!$('v-start').querySelector('.padArt')){chosen='pad';drawStart();}
