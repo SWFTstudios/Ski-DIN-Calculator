@@ -38,6 +38,7 @@ export function makeWet(){
   return {
     reset, get wiping(){return t>=0;}, get amount(){return {snow,wet,fog};},
     rub(){if(t<0)asked=WAIT;},
+    splat(k=.5){snow+=k;}, // a snowball in the face
     /* `auto`: wipe without being asked. `calm`: the player wants less movement, so the lens just clears. `near`: the only hand that reaches, if just one does. `fall`: how hard it snows. Gives back what to draw. */
     step(dt,p,{auto=true,calm=false,near=null,fall=0}={}){
       dt=clamp(dt,0,.1);

@@ -7,6 +7,7 @@ import {secsOf} from './gestures.js';
 const line=o=>o?.do==='queue'||o?.do==='lift'; // people here stand one behind the other
 const any=(r,a,b)=>a+(b-a)*r(), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const STAY={stand:[25,80],eat:[35,90],sit:[40,110],warm:[30,100],dance:[40,150],queue:[5,11],lift:[3,6],rack:[4,8],door:[.3,1.2]}, WISH={stand:3,eat:2.4,sit:2,warm:2.6,dance:4.5,queue:2.4,lift:1.8};
+export const FELL=3.4, lying=p=>p.fell>0?Math.max(0,Math.min(1,(FELL-p.fell)/.3,p.fell/.9)):0; // seconds on the snow, and how far down they are
 export const STAFF=['dj','serve'];
 /* ---------- ways round the walls ---------- */
 const LOOSE=.45;
@@ -79,6 +80,7 @@ export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
         p.doing='stand';if(p.behind){through(p,p.behind,true);continue;}if(!go(p,choose(p))){p.doing='in';p.left=4;}continue;
       }
       if(p.hi>0)p.hi=Math.max(0,p.hi-dt);
+      if(p.fell>0){p.fell=Math.max(0,p.fell-dt);p.v=0;p.talk=p.hear=p.laugh=false;p.see=null;continue;} // knocked over by somebody on skis: on their hands and knees, and up again
       // Something they do with their hands (closeup.js draws it). While they shake yours, hangout.js moves them.
       if(p.gestT>0&&!p.meeting){p.gestT+=dt/secsOf(p.gest);if(p.gestT>=1)p.gest=p.gestT=0;}
       if(p.meeting||p.swing){p.see=me?Math.max(-1.1,Math.min(1.1,wrap(Math.atan2(me.x-p.x,me.s-p.s)-p.way))):null;p.talk=p.hear=p.laugh=false;continue;}
@@ -114,9 +116,11 @@ export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
     leave(p);p.spot=null;p.doing='walk';p.up=0;p.look.mug=p.look.plate=null;p.behind=null;p.shut=d.shut;p.path=back?[d.mid,d.out]:[d.mid,d.in];if(back)[p.s,p.x]=d.in;
     p.then=()=>{p.shut=null;if(back){if(!go(p,choose(p)))p.left=any(rand,2,5);return;}const to=d.to?.();if(to&&!p.staff){folk.splice(folk.indexOf(p),1);p.with=false;to.join(p);}else{p.doing='in';p.behind=d;p.left=any(rand,12,70);}};
   }
+  // `ns,nx` is the way they were pushed (bump.js).
+  function knock(p,down,ns,nx){if(p.staff||p.h||p.meeting||p.swing)return;const [s,x]=way.free(p.s+ns*.3,p.x+nx*.3);p.s=s;p.x=x;if(down&&!(p.fell>0)){p.fell=FELL;p.look.mug=p.look.plate=null;}}
   function join(p){folk.push(p);p.spot=null;p.fed=false;p.doing='stand';if(!go(p,choose(p)))p.left=any(rand,1,4);}
   let gate=null;
   // Someone gives up their place to you.
   const away=p=>{leave(p);if(!go(p,choose(p))){p.spot=null;p.path=null;p.doing='in';p.left=5;}};
-  return {folk,step,spots,way,groups,go,away,join,set gate(f){gate=f;}};
+  return {folk,step,spots,way,groups,go,away,join,knock,set gate(f){gate=f;}};
 }

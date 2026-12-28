@@ -1525,6 +1525,22 @@ function crash(p,course){
   p.rate=0;fall(p,v,v*square+3,side,course,came);down_(p,course);
   announce(p,o.what?'Into the '+o.what.toLowerCase():o.rock?'Into the rock':o.k===1.1&&o.r>.5?'Into a lift tower':'Into a tree');return true;
 }
+/* Somebody ran into you, or you into them (bump.js). `hit` is how they met and `sign` which side of it you are on: 1 is pushed along it, -1 back.
+   Both weigh about the same, so each takes half. `what` is 'stagger' or 'down', and `says` goes on screen. */
+export function bumped(p,course,hit,sign,what,says=''){
+  if(p.tumble>0||p.fix)return false;
+  const got=hit.meet*.5*sign, ps=hit.ns*got, px=hit.nx*got, way=going(p), c=Math.cos(way), n=Math.sin(way), side=Math.sign(px*c-ps*n)||1, much=clamp(hit.hard/7,0,1);
+  if(p.foot){p.v=Math.max(0,p.v*(1-.7*much));p.s+=ps*.08;p.x=clampX(p,course,p.x+px*.08);if(says)announce(p,says);return true;}
+  if(what==='down'&&!p.wall&&!p.pipe){
+    const came=motionOf(p,course), v=p.v;came.vel=[came.vel[0]+px,came.vel[1]+.12*hit.hard,came.vel[2]+ps];finishButter(p,true);
+    if(fall(p,Math.max(v,5),hit.hard+3,side,course,came)){p.v=Math.max(.6,Math.hypot(v*c+ps,v*n+px)*.6);p.windup=null;p.chain=[];p.bank=0;p.impact=1;p.downSide=side;p.swing=0;p.rate=0;p.stats.falls++;down_(p,course);if(says)announce(p,says);return true;}
+  }
+  if(p.seated||p.seat>0)return true;
+  const along=p.v+ps*c+px*n, off=px*c-ps*n;p.v=Math.max(0,along);
+  if(p.surface==='snow'&&!p.rail){const by=clamp(off/Math.max(4,p.v),-.3,.3);p.turn+=by;p.yaw=p.heading+p.turn+p.pivotTurn;wobble(p,.15+.6*much,side);}
+  if(says)announce(p,says);return true;
+}
+const clampX=(p,course,x)=>course.open?x:course.room?course.room(p.s,x,p.x,p.y):x;
 // An edge catches on flat snow and you go straight over it. Only the story asks for this.
 export function catchEdge(p,course){
   if(p.foot||p.tumble||p.surface!=='snow'||p.v<3)return false;
@@ -1944,8 +1960,14 @@ export function pilot(p,course,mind,dt,avoid=[]){
 }
 const mix=(a,b,k)=>a+(b-a)*k, ease_=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 /* Something close by: the arm on that side comes up and the body leans off it. Straight ahead, both do. */
+// Throwing a snowball: `p.toss` runs from 0 to 1. The hand goes back past the ear, comes over the top and follows through.
+const ARM=[[0,.12,.5,.2],[.34,.24,1.25,-.17],[.5,.2,1.62,.1],[.66,.06,1.05,.3],[1,.1,.5,.18]];
+function tossing(p,pose){
+  const t=p.toss;if(!(t>0&&t<1))return;let i=1;while(t>ARM[i][0])i++;const a=ARM[i-1], b=ARM[i], k=ease_((t-a[0])/(b[0]-a[0])), s=p.tossHand||-1;
+  pose.toss={s,w:ease_(Math.min(t/.14,(1-t)/.24)),at:[1,2,3].map(n=>mix(a[n],b[n],k))};pose.twist=(pose.twist||0)+s*(t<.34?.35*ease_(t/.34):.35-.7*ease_((t-.34)/.3))*Math.min(1,(1-t)/.3);
+}
 function guarded(p,pose,much=1){
-  const g=p.guard*much;if(g<.01)return;const side=clamp(p.guardSide,-1,1), board=p.board&&!p.foot, turned=board?Math.sin(front(p)):0;
+  tossing(p,pose);  const g=p.guard*much;if(g<.01)return;const side=clamp(p.guardSide,-1,1), board=p.board&&!p.foot, turned=board?Math.sin(front(p)):0;
   if(board){pose.guard=[1,-1].map(s=>g*clamp(.35+.65*Math.max(0,1-Math.abs(side))+.3*s*turned,0,.9));pose.lean+=.2*g*side*turned;}
   else{pose.guard=[1,-1].map(s=>.92*g*clamp(1-Math.max(0,-s*side)*2.2,0,1));pose.tilt+=.2*g*side;pose.lean-=.1*g*(1-Math.abs(side));}
 }

@@ -27,7 +27,9 @@ export function makeFriends(store=globalThis.localStorage){
     list(base){return Object.entries(all).filter(([id,f])=>f.p>=LEVELS[2][0]&&(!base||id.startsWith(base+'#'))).map(([id,f])=>({id,...f})).sort((a,b)=>b.p-a.p);},
     // Your sweetheart, or null. One at a time.
     heart(){return Object.keys(all).find(id=>all[id].heart)||null;},
-    forget(){all={};save();}};
+    all:()=>Object.keys(all),
+    // Starting over with everybody. How many people you have met counts in the story, so that number stays (hub.js).
+    forget(){try{const n=Object.keys(all).length;if(n>(+store?.getItem('steez-met')||0))store.setItem('steez-met',n);}catch{}all={};save();}};
 }
 
 /* ---------- what there is to talk about ----------
