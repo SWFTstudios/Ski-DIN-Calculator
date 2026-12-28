@@ -682,7 +682,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function sayAbove(){
     let t=hang.over&&browse.k>.5&&mode==='ride'?hang.talk:null;if(!t?.over)t=null;let floor=1e9, box=null;const w=canvas.clientWidth, h=canvas.clientHeight;
     for(const [i,o] of words.entries()){const text=t?i?t.you:t.line:'', p=i?P:hang.partner;if(!text||!p){if(!o.q.hidden){o.q.hidden=true;o.was='';}continue;}
-      if(text!==o.was){o.was=text;o.n.textContent=i?'':t.name;o.n.hidden=!!i;o.t.textContent=text;o.at=performance.now();o.q.hidden=false;o.q.style.animation='none';o.w=o.q.offsetWidth;o.h=o.q.offsetHeight;o.q.style.animation='';}
+      if(text!==o.was){o.was=text;o.n.textContent=i?'':t.name;o.n.hidden=!!i;o.t.textContent=text;o.q.classList.toggle('long',text.length>110);o.at=performance.now();o.q.hidden=false;o.q.style.animation='none';o.w=o.q.offsetWidth;o.h=o.q.offsetHeight;o.q.style.animation='';}
       const q=put3(p), tall=i?me.H:(p.look.cm||172)/100;v3.set(q[0],q[1]+tall*(p.h||i&&P.hang===1?.82:1.04)+.04,q[2]).project(cam);const X=(v3.x+1)/2*w, Y=(1-v3.y)/2*h, tx=X;let x=Math.max(10,Math.min(w-10-o.w,X-o.w/2)), y=Math.max(66,Y-12-o.h), up=false;
       // Next to theirs if there is room on your side, else above it.
       const hits=()=>box&&x<box[2]+8&&x+o.w>box[0]-8&&y<box[3]+8&&y+o.h>box[1]-8;if(hits()){const x2=X<(box[0]+box[2])/2?box[0]-10-o.w:box[2]+10;if(x2>=10&&x2+o.w<=w-10&&tx>x2+14&&tx<x2+o.w-14)x=x2;}
