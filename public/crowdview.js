@@ -2,10 +2,10 @@
    same colours, all of them drawn together (people.js), so a full mountain costs a phone hardly more than an empty one. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import {animateRide} from './freeride.js';
-import {POSES,makePeople,newPose} from './people.js';
+import {POSES,REACH,makePeople,newPose} from './people.js';
 const CLOSE=75, ROOM=3.6; // metres: how near someone gets a full body, and how near the camera they step out of the picture
 export function makeCrowdView({scene,cam,build,most=20}){
-  const spot=new THREE.Vector3(), people=makePeople({scene,most}), pose=newPose(), at={x:0,y:0,z:0,yaw:0,pitch:0,roll:0,on:true}, how={}, looks=new WeakMap();
+  const spot=new THREE.Vector3(), people=makePeople({scene,most,cam,reach:REACH.phone}), pose=newPose(), at={x:0,y:0,z:0,yaw:0,pitch:0,roll:0,on:true}, how={}, looks=new WeakMap();
   const where=(p,course)=>spot.set(course.centre(p.s)+p.x,p.y,p.s);
   const lookOf=b=>{let l=looks.get(b);if(!l)looks.set(b,l={cm:b.cm,sport:b.sport,skin:b.skin||'#d9a98a',jacket:b.jacket,pants:b.pants,helmet:b.helmet||null,hat:b.hat||b.jacket,lens:'#2c2f36',deck:b.deck||'#33383d',poles:b.sport!=='board'});l.bib=b.bib||null;return l;};
   function figure(b,course){

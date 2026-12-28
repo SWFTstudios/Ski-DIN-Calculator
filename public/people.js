@@ -1,5 +1,8 @@
 /* People drawn cheaply: each one is about twenty moving pieces, and every piece of the same shape is drawn in one go for the whole crowd.
-   Used for everyone at the base (basefolk.js) and for riders too far off to need a full body (crowdview.js). */
+   Used for everyone at the base (basefolk.js) and for riders too far off to need a full body (crowdview.js).
+   The further off somebody is, the plainer they get: close by the pieces above, then a smooth simple shape, and from afar a handful of blocks
+   (blocks.js). The few right next to you get a real body on top of that (closeup.js). */
+import {makeBlocks} from './blocks.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 /* A pose is a list of numbers, so two of them can be mixed. Angles are in radians. Limbs hang straight down at 0.
    For each leg: forward, out, knee. For each arm: forward, out, elbow, hand towards the other side. Side 0 is the person's left (+x). */
@@ -33,21 +36,32 @@ const PIECES=()=>({
   pole:join([new THREE.CylinderGeometry(.009,.007,1.12,5).translate(0,-.45,0),new THREE.CylinderGeometry(.04,.04,.01,8).translate(0,-.93,0)]),
   mug:join([turned([[0,-.05],[.036,-.05],[.04,.05],[.033,.05],[.03,.03],[0,.03]],1,1,10),new THREE.TorusGeometry(.026,.007,5,8).translate(.045,0,0)]),
   plate:join([turned([[0,0],[.07,0],[.105,.018],[.1,.022],[0,.012]],1,1,12),ball(.05,1,.55,.8).translate(0,.03,0)]),
+  ball:join([ball(.055)]), stick:join([new THREE.CylinderGeometry(.007,.01,.95,5).translate(0,-.47,0),new THREE.CylinderGeometry(.022,.022,.05,8).translate(0,-.96,0)]),
   cans:join([new THREE.TorusGeometry(.125,.013,5,12,Math.PI),ball(.045,.5,1,1).translate(.122,0,0),ball(.045,.5,1,1).translate(-.122,0,0)])
 });
 const MANY={upper:2,fore:2,glove:2,thigh:2,shin:2,boot:2,ski:2,pole:2};
-export function makePeople({scene,most=60,shadows=false}){
+/* `cam` is where you look from, and `reach` how many metres off the plainer shapes begin. `most` is everyone, `near` how many may have all their pieces. */
+export const REACH={phone:[11,30],computer:[22,55]};
+export function makePeople({scene,most=60,shadows=false,cam=null,reach=null,near=reach?Math.min(most,reach===REACH.phone?22:56):most}){
   const colour=new THREE.Color(), mat=new THREE.MeshLambertMaterial(), shiny=new THREE.MeshPhongMaterial({shininess:90,specular:'#8a8f98'});
-  const meshes=Object.fromEntries(Object.entries(PIECES()).map(([k,g])=>{const n=most*(MANY[k]||1), o=new THREE.InstancedMesh(g,k==='lens'||k==='helmet'?shiny:mat,n);o.count=0;o.frustumCulled=false;o.castShadow=shadows;for(let i=0;i<n;i++)o.setColorAt(i,colour);o.visible=false;scene.add(o);return [k,o];}));
+  const meshes=Object.fromEntries(Object.entries(PIECES()).map(([k,g])=>{const n=near*(MANY[k]||1), o=new THREE.InstancedMesh(g,k==='lens'||k==='helmet'?shiny:mat,n);o.count=0;o.frustumCulled=false;o.castShadow=shadows;for(let i=0;i<n;i++)o.setColorAt(i,colour);o.visible=false;scene.add(o);return [k,o];}));
   const e=new THREE.Euler(), q=new THREE.Quaternion(), v=new THREE.Vector3(), one=new THREE.Vector3(1,1,1), step=new THREE.Matrix4(), pool=Array.from({length:8},()=>new THREE.Matrix4());
   // `out` is `from` moved by x, y, z and then turned.
   const joint=(out,from,x,y,z,rx=0,ry=0,rz=0,order='YXZ')=>out.multiplyMatrices(from,step.compose(v.set(x,y,z),q.setFromEuler(e.set(rx,ry,rz,order)),one));
-  const put=(k,m,c)=>{const o=meshes[k];if(o.count>=o.instanceMatrix.count)return;const i=o.count++;o.setMatrixAt(i,m);o.setColorAt(i,colour.set(c));};
-  const [root,hip,back,head,a,b,c,d]=pool, size=new THREE.Vector3(), place=new THREE.Vector3();
+  const blocks=reach?[makeBlocks({scene,most,fine:true,shadows}),makeBlocks({scene,most,fine:false})]:[];let to=null;
+  const put=(k,m,c)=>{if(to){to.piece(k,m,colour.set(c));return;}const o=meshes[k];if(o.count>=o.instanceMatrix.count)return;const i=o.count++;o.setMatrixAt(i,m);o.setColorAt(i,colour.set(c));};
+  let from=cam?.position;const [root,hip,back,head,a,b,c,d]=pool, size=new THREE.Vector3(), place=new THREE.Vector3();
   return {
-    start(){for(const o of Object.values(meshes))o.count=0;},
-    /* One person. `at` is where their feet are and how they are turned: x, y, z, yaw, pitch, roll. `look` is their clothes. */
-    put(look,at,p){
+    start(){for(const o of Object.values(meshes))o.count=0;for(const b of blocks)b.start();},
+    // Where the distance is measured from, when it is not the camera.
+    from(at){from=at;},
+    // How plain somebody at this place is drawn: 0 with all their pieces, 1 simple, 2 blocks.
+    level(at){if(!reach)return 0;const d=Math.hypot(at.x-from.x,at.y+1-from.y,at.z-from.z);return d<reach[0]?0:d<reach[1]?1:2;},
+    // The same picture of somebody as last time, for those too far off to need a new one. Says whether there was one.
+    again(old){const b=old&&blocks[old.level-1];if(!b)return false;b.again(old.cells);return true;},
+    /* Gives back what `again` needs, when they were drawn plainly. One person. `at` is where their feet are and how they are turned: x, y, z, yaw, pitch, roll. `look` is their clothes. */
+    put(look,at,p,old=null){
+      let level=this.level(at);if(!level&&reach&&meshes.torso.count>=near)level=1;to=level?blocks[level-1]:null;to?.begin(old?.level===level?old.cells:null);
       const k=(look.cm||175)/175, board=look.sport==='board';
       root.compose(place.set(at.x,at.y,at.z),q.setFromEuler(e.set(at.pitch||0,at.yaw,at.roll||0,'YXZ')),size.setScalar(k));
       // The hips are as high as the straighter leg makes them, so the feet stay on the snow. When sitting, the seat holds them up.
@@ -72,17 +86,21 @@ export function makePeople({scene,most=60,shadows=false}){
         if(at.on&&!board&&look.sport&&look.poles){joint(d,c,0,-.05,.02,p[A]+p[A+2]+.55);put('pole',d,'#3b4049');}
         // What is in the hand stays level: turn it back by as much as the arm leans.
         if(i===1&&look.mug){joint(d,c,0,-.06,.05,p[A]+p[A+2]-Math.max(0,p[A]+p[A+2]-1.75)*.9);put('mug',d,look.mug);}
+        if(i===1&&look.toast){joint(d,c,0,-.06,.03,p[A]+p[A+2]-1.25);put('stick',d,'#c9a578');put('ball',joint(d,d,0,-.97,0),'#fff4e2');}
         if(i===0&&look.plate){joint(d,c,0,-.07,.09,p[A]+p[A+2]);put('plate',d,'#f2efe6');}
       }
       if(at.on&&board&&look.sport){joint(d,root,0,.03,.02);put('board',d,look.deck||'#33383d');}
       // Skis over the shoulder, or the board under the arm.
       if(at.carry&&!board)for(const s of [0,1]){joint(d,back,.2+s*.02,BACK+.05,.1+s*.03,-.3,.12,s*.05);put('ski',d,look.deck||'#d8dce2');}
       if(at.carry&&board){joint(d,back,.31,.06,.05,Math.PI/2,Math.PI/2);put('board',d,look.deck||'#33383d');}
+      if(!to)return null;const cells=to.end();to=null;return {level,cells};
     },
-    done(){for(const o of Object.values(meshes)){o.visible=o.count>0;if(o.count){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;}}},
-    hide(){for(const o of Object.values(meshes))o.visible=false;},
-    shade(on){for(const o of Object.values(meshes))o.castShadow=on;},
-    get count(){return meshes.torso.visible?meshes.torso.count:0;}
+    // A snowball in the air, or anything else that is only one piece.
+    loose(k,x,y,z,c,size=1){put(k,step.compose(v.set(x,y,z),q.identity(),place.setScalar(size)),c);},
+    done(){for(const b of blocks)b.done();for(const o of Object.values(meshes)){o.visible=o.count>0;if(o.count){o.instanceMatrix.needsUpdate=true;o.instanceColor.needsUpdate=true;}}},
+    hide(){for(const o of Object.values(meshes))o.visible=false;for(const b of blocks)b.hide();},
+    shade(on){for(const b of blocks)b.shade(on);for(const o of Object.values(meshes))o.castShadow=on;},
+    get count(){return (meshes.torso.visible?meshes.torso.count:0)+blocks.reduce((n,b)=>n+b.count,0);}, get levels(){return [meshes.torso.visible?meshes.torso.count:0,...blocks.map(b=>b.count)];}
   };
 }
 /* ---------- clothes ---------- */
@@ -103,6 +121,7 @@ export function waveOver(p,t,k,mug){const m=ARM+(mug?0:4), to=[2.75,.35+.28*S(t*
 // The thigh and the knee of a strolling person through one stride, from a heel landing, in 20 steps.
 const THIGHS=[30,28,23,17,10,5,3,2,-2,-7,-11,-14,-14,-8,2,13,24,30,32,31].map(v=>v/57.3), KNEES=[14,18,19,17,13,10,10,11,11,11,10,12,20,35,55,69,72,62,42,22].map(v=>v/57.3);
 const along=(c,u)=>{const n=c.length, x=u*n, i=Math.floor(x), k=x-i, q=j=>c[(i+j+n)%n], a=q(-1), b=q(0), d=q(1), e=q(2);return b+.5*k*(d-a+k*(2*a-5*b+4*d-e+k*(3*(b-d)+e-a)));}; // through all of them, round and round
+export const TOSS=3.6; // seconds from one snowball to the next
 export const POSES={
   stand(p,t,o){
     const w=S(t*.35+o.way*20)*.07;p[TILT]=w*.55;p[LEAN]=.03+S(t*1.7+o.way*9)*.008;p[TWIST]=S(t*.23+o.way*30)*.12;p[LOOK]=S(t*.4+o.way*50)*.3;p[NOD]=.03+(o.hear?up(S(t*4.4+o.way*7))*up(S(t*.7+o.way*5))*.12:0);
@@ -138,6 +157,7 @@ export const POSES={
   warm(p,t,o){
     if(o.h)POSES.sit(p,t,{...o,mug:false});else POSES.stand(p,t,{...o,mug:false,talk:false});
     if(o.mug||o.talk){if(o.h)POSES.sit(p,t,o);else POSES.stand(p,t,o);return;}
+    if(o.toast){const turn=S(t*.4+o.way*20)*.12;arm(p,0,.35,.1,1.1,.4);arm(p,1,.75+turn,.1,.75,.12);p[LEAN]+=.08;p[NOD]=.14;return;}
     const rub=up(S(t*.33+o.way*30))*S(t*13)*.12;p[LEAN]+=.1;p[NOD]=.18;arm(p,0,.72+rub,.08,.62-rub,.28);arm(p,1,.72-rub,.08,.62+rub,.28);
   },
   dance(p,t,o){
@@ -163,6 +183,26 @@ export const POSES={
     else if(kind===2){arm(p,0,.25,.14,.9,.4);arm(p,1,.35+h*2.3+h*k*.25,.16,1.2-h*.7+h*k*.4,.1);}
     else if(kind===3){arm(p,0,.2,.12,.7,.3);arm(p,1,.9+h*.9,.2,.9,S(t*(10+h*8))*(.12+h*.4));}
     else{arm(p,0,1.05,.02,1.05,.42);arm(p,1,1.05,.02,1.05,.42);p[NOD]=.06;}
+  },
+  // Two people throwing snow at each other: bend down for some, wind up, let it go, and laugh or turn away when the next one comes. `u` is where they are in it, 0 to 1.
+  throw(p,t,o){
+    POSES.stand(p,t,{way:.9});const u=o.u??(t/TOSS+o.way)%1, dip=smooth(u*5)*smooth((.42-u)*8), wind=smooth((u-.42)*9)*smooth((.62-u)*16), out=smooth((u-.56)*18)*smooth((.86-u)*6), hit=u>.05&&u<.3?S((u-.05)/.25*Math.PI):0;
+    p[LEAN]=.08+dip*.75-wind*.12+out*.28;p[NOD]=dip*.35-out*.05;p[TWIST]=-wind*.5+out*.45;p[LOOK]=0;leg(p,0,.2+dip*.75,.12,.35+dip*1.05);leg(p,1,.12+dip*.7-out*.15,.12,.35+dip*1.05);
+    arm(p,0,.35+dip*.5+wind*.8,.2,.8-dip*.4,.3);arm(p,1,.35+dip*.5+wind*1.9+out*1.1,.2+wind*.4,.8-dip*.4+wind*.9-out*.6,.2);
+    if(hit){p[LEAN]-=hit*.2;p[TWIST]+=hit*.5;p[NOD]+=hit*.3;arm(p,0,.35+hit*1.3,.2,.8+hit*.9,.5);}
+  },
+  // In front of a phone, arms out or up, and all of them jump for the last one.
+  pose(p,t,o){
+    const u=(t/9+(o.shot||0))%1, j=smooth((u-.78)*14)*smooth((.93-u)*14), k=up(S(j*Math.PI*.5)), kind=o.way*3|0;POSES.stand(p,t,{way:.9});p[LOOK]=0;p[TWIST]=0;p[NOD]=-.03;p[TILT]=(o.way-.5)*.16;
+    p[HOP]=j*.2;leg(p,0,.05+j*.3,.12+j*.15,.1+j*.8);leg(p,1,.02-j*.1,.12+j*.15,.1+j*.7);
+    if(kind===0){arm(p,0,.15,.85,.35,0);arm(p,1,.15,.85,.35,0);}else if(kind===1){arm(p,0,.1,.2,.4,.2);arm(p,1,1.5,.35,1.9,.25);}else{arm(p,0,2.5,.35,.35,0);arm(p,1,.1,.6,1.5,.1);}
+    if(k>.02)for(const i of [0,1])for(const [n,v] of [2.7,.45,.2,0].entries())p[ARM+i*4+n]+=(v-p[ARM+i*4+n])*k;
+  },
+  photo(p,t,o){POSES.stand(p,t,{way:.9});p[LOOK]=0;p[NOD]=.06;const w=S(t*.7+o.way*9);p[LEAN]=.1+w*.05;p[TILT]=w*.05;leg(p,0,.35,.14,.6);leg(p,1,.3,.14,.6);arm(p,0,1.15,.02,.95,.45);arm(p,1,1.15,.02,.95,.45);},
+  // Patting a snowman into shape.
+  build(p,t,o){
+    const w=S(t*.45+o.way*30), low=smooth(w*1.4+.3), pat=S(t*7+o.way*9)*.13;POSES.stand(p,t,{way:.9});p[LEAN]=.2+low*.5;p[NOD]=.12;p[LOOK]=S(t*.5+o.way*20)*.25;leg(p,0,.25+low*.8,.14,.4+low*1.15);leg(p,1,.2+low*.75,.14,.4+low*1.15);
+    arm(p,0,1.05+pat,.12,.55-pat,.3);arm(p,1,1.05-pat,.12,.55+pat,.3);
   },
   dj(p,t,o){
     const k=Math.abs(S(o.beat*Math.PI)), listen=smooth(S(t*.35)*4-1.6), hype=smooth(S(t*.21+2)*6-4.4);POSES.stand(p,t,{way:.9});

@@ -327,7 +327,8 @@ export function exposure(p,steady=false){
   return p.surface==='air'?1:clamp((p.v-1)/3,0,1);
 }
 export const GRADES=['natural','film','dusk','mono'];
-export function makeLens(gl){
+/* `gate(scene,cam)` says whether everything in the picture is ready to be drawn (ready.js). If not, the last picture stays. */
+export function makeLens(gl,gate=null){
   const rich=makeRich(gl);
   const size=new T.Vector2(), screen=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,0,1), movers=makeMovers(), goggles=makeGoggles(gl), sight=makeSight(gl);
   const uniforms={image:{value:null},depth:{value:null},back:{value:new T.Matrix4()},before:{value:new T.Matrix4()},away:{value:new T.Vector3()},focus:{value:5},aperture:{value:0},grade:{value:0},reach:{value:0},aspect:{value:1},range:{value:new T.Vector2()},rider:{value:new T.Vector3()},shade:{value:null},glare:{value:null},...movers.uniforms,...goggles.uniforms,...sight.uniforms};
@@ -439,7 +440,7 @@ export function makeLens(gl){
   /* riders: [{r, air, up}], you first. `dt` is the time since the last picture, and `cut` says the camera jumped, so there is no movement to show.
      `worn` is what you look through, if anything: {o, me, every, see}, see goggles.js. `open` is how long the shutter stays open, if a replay sets it.
      `look` is how a replay is filmed: {grade, soft, focus}. `edge` is how much of your own body to take in, 0 to 1, see sight.js. */
-  return (scene,cam,amount,riders=[],dt=1/60,cut=false,worn=null,look=null,open=null,level=0,edge=0)=>{
+  const lens=(scene,cam,amount,riders=[],dt=1/60,cut=false,worn=null,look=null,open=null,level=0,edge=0)=>{
     if(plainOnly)level=0;
     cam.updateMatrixWorld();
     seen.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
@@ -449,7 +450,7 @@ export function makeLens(gl){
     if(look&&refused.has(mats.FILM))look=null;
     if(look||refused.has(matOf(worn?glassy:'',level,true)))edge=0;
     const mat=matOf(worn?glassy:look?'FILM':'',level,edge>0);
-    if(!ready&&!worn&&!look&&!level&&!edge||refused.has(mat))gl.render(scene,cam);
+    if(!ready&&!worn&&!look&&!level&&!edge&&!lens.steady||refused.has(mat)){if(gate&&!gate(scene,cam))return;gl.render(scene,cam);}
     else {
       sheet.material=mat;
       if(look){
@@ -464,7 +465,7 @@ export function makeLens(gl){
         target=new T.WebGLRenderTarget(size.x,size.y,{samples:Math.min(level>1?4:2,gl.capabilities.maxSamples),...deep?{type:T.HalfFloatType}:{colorSpace:T.SRGBColorSpace},depthTexture:new T.DepthTexture(size.x,size.y,T.UnsignedIntType)});
       }
       target.deep=deep;target.setSize(size.x,size.y);
-      gl.setRenderTarget(target);gl.render(scene,cam);gl.setRenderTarget(null);
+      gl.setRenderTarget(target);if(gate&&!gate(scene,cam)){gl.setRenderTarget(null);return;}gl.render(scene,cam);gl.setRenderTarget(null);
       if(level){const o=rich.work(target,cam,level);uniforms.shade.value=o.shade;uniforms.glare.value=o.glare;}
       if(edge)sight.set(scene,cam,edge,size.y,deep);
       if(worn)goggles.set(scene,cam,worn.o,worn.me,worn.every,cut||!worn.moving,worn.wet,worn.see);
@@ -483,4 +484,6 @@ export function makeLens(gl){
     was.copy(seen);fresh=true;
     movers.keep(riders);
   };
+  lens.steady=false; // always by way of the target: going back and forth would need every program twice
+  lens.target=()=>target||null;return lens;
 }
