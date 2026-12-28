@@ -42,5 +42,6 @@ test('A long push, or one rail that stops before the other, tips you off to that
   for(const [a,b] of [[6,14],[14,6]]){const o=go(plainSlope(6,[rail(-.55,{long:a}),rail(.55,{long:b})]));assert.ok(o.two>.2&&o.two<1,String(o.two));assert.equal(o.p.stats.falls,0);}
 });
 test('Riding straight at one rail you get that one, whatever runs beside it',()=>{
-  const o=go(pair(1.2),{x:-.6,level:'beginner'});assert.ok(o.on>1);assert.ok(Math.abs(o.p.x+.6)<.25,String(o.p.x));
+  let away=0, two=0;const o=go(pair(1.2),{x:-.6,level:'beginner',each:p=>{p.move=Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46));away=Math.max(away,Math.abs(p.x+.6));two+=p.twin?1:0;}}); // someone who keeps their balance
+  assert.ok(o.on>1);assert.ok(away<.15,String(away));assert.equal(two,0);
 });
