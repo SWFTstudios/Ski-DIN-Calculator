@@ -24,7 +24,7 @@ export function pack(p,course,clock,away=false){
   const a=new Float32Array(SIZE);
   let bits=(p.surface==='air'?0:SNOW)|(p.windup?WINDUP:0)|(away?AWAY:0)|(p.fix?FIX:0)|(p.fix?.what==='bindings'?KIT:0)|(p.haul?HAUL:0)|(p.railSupport||0)<<STEEL;
   FLAGS.forEach((k,i)=>{if(p[k])bits|=1<<i;});
-  a[0]=clock;a[1]=bits;a[2]=p.rail?course.features.indexOf(p.rail):-1;
+  a[0]=clock;a[1]=bits;a[2]=p.rail?(course.grinds||course.features).indexOf(p.rail):-1;
   NUMS.forEach((k,i)=>{a[HEAD+i]=p[k]||0;});
   let n=HEAD+NUMS.length;
   a[n++]=p.runners[0].y;a[n++]=p.runners[1].y;a[n++]=p.skiFlex.left;a[n++]=p.skiFlex.right;
@@ -56,7 +56,7 @@ export function blend(p,a,b,u,course){
   if(b[AT.gestT]<a[AT.gestT])p.gestT=near[AT.gestT]; // a second greeting starts again
   FLAGS.forEach((k,i)=>{p[k]=!!(near[1]&1<<i);});
   p.railSupport=near[1]>>STEEL&3;p.lost=near[AT.lost]&255;p.haul=!!(near[1]&HAUL);p.surface=surface(near)?'snow':'air';p.windup=near[1]&WINDUP?{}:null;
-  const f=course.features[near[2]];p.rail=f?.kind==='rail'?f:null;if(p.rail)p.surface='rail';
+  const f=(course.grinds||course.features)[near[2]];p.rail=f?.kind==='rail'||f?.edge?f:null;if(p.rail)p.surface='rail';
   let n=HEAD+NUMS.length;
   for(const r of p.runners){r.y=a[n]+(b[n]-a[n])*u;n++;}
   for(const k of ['left','right']){p.skiFlex[k]=a[n]+(b[n]-a[n])*u;n++;}

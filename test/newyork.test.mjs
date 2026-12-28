@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {RUNS,makeCourse} from '../public/course.js';
 import {spawn,advance,pop} from '../public/freeride.js';
 import {PLAN,HALF,WALL,WEST,EAST,BACK} from '../public/newyork.js';
-import {clipBoxes} from '../public/rooms.js';
+import {clipBoxes,makeClip} from '../public/rooms.js';
+import {edgesOf} from '../public/edges.js';
 const c=makeCourse(RUNS.newyork), room=k=>PLAN.rooms.filter(r=>r.kind===k);
 const start=(s,x,v=6,level='advanced')=>Object.assign(spawn(c,s,x),{going:true,own:true,level,v});
 // Somebody who looks a little way ahead along a line, pushes when it is slow, and lets a rail go by itself.
@@ -59,4 +60,33 @@ test('Cars, porches, buses, bus stops and handrails take you even without a pop'
 test('The roofs are well above Stoop Street, and the platform well below it',()=>{
   const r=room('roofs')[0], p=room('station')[0].platform;
   assert.ok(c.height(PLAN.towers.find(t=>t.kind==='roofs').s1-4,50)-c.height(PLAN.towers.find(t=>t.kind==='roofs').s1-4,30)>4);assert.ok(c.height(p[0]+10,30)-c.height(p[0]+10,-44)>1.8);assert.ok(r.features.length>8);
+});
+test('Every edge with sky over it is something to slide',()=>{
+  // Any made box counts, wherever it stands: a sill as deep as a ski is wide does, a covered or nameless one does not.
+  const box=(o={})=>({s0:10,s1:15,x0:3,x1:3.42,y0:.3,y1:.46,look:'sill',what:'Window sill',...o}), n=(...b)=>edgesOf(b,()=>0).map(e=>e.name);
+  assert.deepEqual(n(box()),['Window sill']);assert.deepEqual(n(box({edge:'Flower box'})),['Flower box']);assert.deepEqual(n(box({edge:false})),[]);assert.deepEqual(n(box({y0:8,y1:8.2})),[]);
+  const names=new Set(c.edges.map(e=>e.name));for(const k of ['Window sill','Stone moulding','Snow wall'])assert.ok(names.has(k),k);
+  assert.ok(c.edges.filter(e=>e.name==='Window sill').length>100);assert.ok(c.features.filter(f=>/stair ledge|terrace wall/i.test(f.name)).length>=12,'ledges beside the stairs');
+});
+test('A pop from the snow puts you on the low sills, on any level',()=>{
+  const low=c.edges.filter(e=>e.name==='Window sill'&&e.steel(e.s)-c.height(e.s-.3,e.x-e.back*.45)<.8);
+  for(const level of ['beginner','advanced']){let on=0, fell=0;for(const f of low){const p=start(Math.max(1,f.s-4),f.x-f.back*.3,6,level);let popped=false, was=false;
+    for(let n=0;n<700&&p.s<f.s+f.off+4&&!p.stats.falls;n++){if(!popped&&p.surface==='snow'&&p.s>f.s-1.7){popped=true;p.crouch=1;pop(p,c);}p.move=p.rail?Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46)):0;advance(p,c,1/120);was||=p.rail===f;}on+=was;fell+=p.stats.falls;}
+    assert.ok(on/low.length>.88,`${level}: on ${on} of ${low.length}`);assert.ok(fell/low.length<.1,`${level}: ${fell} falls`);}
+});
+test('Sill by sill you get up to the high mouldings',()=>{
+  const belts=c.edges.filter(e=>e.name==='Stone moulding');let up=0;
+  for(const b of belts){const f=c.edges.filter(e=>Math.abs(e.x-b.x)<.05&&e.s<b.s&&b.s-e.s<14).sort((a,b)=>a.s-b.s)[0];if(!f)continue;const p=start(Math.max(1,f.s-4),f.x-f.back*.35,6);let popped=false, on=false;
+    for(let n=0;n<1500&&p.s<b.s+b.off&&!on&&!p.stats.falls;n++){if(p.surface==='snow'&&!popped&&p.s>f.s-1.6){popped=true;p.crouch=1;pop(p,c);}if(p.rail&&p.rail!==b&&p.s>p.rail.s+p.rail.off-1){p.crouch=1;pop(p,c);}p.move=p.rail?Math.max(-1,Math.min(1,-p.tip*1.4-p.tipV*.46)):0;advance(p,c,1/120);on=p.rail===b;}up+=on;}
+  assert.ok(up>=belts.length*.6,`${up} of ${belts.length}`);
+});
+test('There is room over your head indoors',()=>{
+  for(const r of PLAN.rooms)for(const l of r.lanes)for(let s=l.s0+.5;s<l.s1;s+=1.5)for(let x=l.x0+1;x<l.x1-.9;x+=1.5){const y=c.height(s,x);assert.ok(c.city.roof(s,x,y+.6)-y>3.4,`${r.kind} at ${s}, ${x}`);}
+});
+test('The camera leans with the street you are on, not with stairs beside it',()=>{
+  for(const x of [-46,-14,-3,3,30,50])for(let s=4;s<PLAN.finish-1;s+=.1){const d=Math.abs(c.pitch(s+.1,x)-c.pitch(s,x));assert.ok(d<.03,`jolt of ${d.toFixed(3)} at ${s.toFixed(1)}, ${x}`);}
+  assert.ok(Math.abs(c.pitch(99,-14)-c.pitch(103,-14))<.05,'the hall stairs tilt the avenue');
+});
+test('It moves smoothly round walls and never into them',()=>{
+  for(const [x,s0,s1] of [[-14,74,180],[19,74,165],[-1,74,170],[66,76,100]]){const clip=makeClip();let last=null;for(let s=s0;s<s1;s+=8/60){const y=c.height(s,x), head=[x,y+1.4,s], eye=[x,y+2.7,s-6.6];clip.step(c.city,c.height,head,eye,[0,0,8],1/60);const r=eye.map((v,i)=>v-head[i]);if(last)assert.ok(Math.hypot(r[0]-last[0],r[2]-last[2])<.75,`jumps at ${s.toFixed(1)}, ${x}`);last=r;}}
 });
