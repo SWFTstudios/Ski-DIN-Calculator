@@ -3,7 +3,7 @@
    story's own, so everything can be followed with the sound off. Recordings come from tools/voices, one small file for each person and
    language, fetched the first time that person has something to say. */
 import {air,airBuffer,room} from './air.js';
-export const CAST={pip:{en:1},juno:{en:1},sal:{en:1}}; // the version of each file; a new number when lines are recorded again
+export const CAST={pip:{en:1},juno:{en:1},sal:{en:1},tuck:{en:1},moss:{en:1}}; // the version of each file; a new number when lines are recorded again
 const LOUD={off:0,low:.45,mid:.8,high:1};
 export const reading=text=>Math.min(9,Math.max(1.6,.7+text.length*.055)); // seconds
 export const packName=(who,lang='en')=>{const c=CAST[who], l=c?.[lang]?lang:'en';return c?`say-${who}-${l}-${c[l]}.bin`:'';};
