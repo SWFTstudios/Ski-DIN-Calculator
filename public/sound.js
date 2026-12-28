@@ -25,7 +25,7 @@ function snowKind(p,env){
   }
   if(env.indoor)return {soft:0,wet:0,hard:.4};
   const soft=clamp(env.soft??(env.off+1)/4);
-  return {soft,wet:clamp((env.down-.72)/.28)*.6*(1-soft),hard:.2*(1-soft)};
+  const ice=clamp(p.icy||0);return {soft,wet:clamp((env.down-.72)/.28)*.6*(1-soft)*(1-ice),hard:(.2+.8*ice)*(1-soft)};
 }
 
 /* env: {down: share of the run behind you, off: metres past the edge of the piste, soft: how deep the snow is there (course.snow), indoor, inside: seen through the rider's
