@@ -2,7 +2,7 @@
    id | discipline | level 1-5 | name | needs (ids) | motion | how (; between steps) | common fix
    motion: kind then key=value, played by rider.js. Kinds: jump rail drop carve short gates wedge slip leaf stop switch flat butter bumps powder skin pipe
    Keys: spin, flip, cork (degrees), grab, in, out (rail spins), box=1, sw=1 (start switch), amp, freq.
-   flip and cork are as the rider feels them: minus is backwards. dir gives a flip with no spin a shoulder to go over. */
+   flip and cork are as the rider feels them: minus is backwards. across=1 turns a board across while it goes over, chest down the hill. dir gives a flip with no spin a shoulder to go over. */
 const TRICKS = (() => {
   const DISC = { base: 'Basics', park: 'Park', carve: 'Carving and slalom', mogul: 'Moguls', powder: 'Powder and backcountry' };
   const LEVELS = ['', 'First days', 'Beginner', 'Intermediate', 'Advanced', 'Expert'];
@@ -78,7 +78,7 @@ b-fs360|park|4|Frontside 360|b-fs180|jump spin=360|Small wind-up on the way in;L
 b-bs360|park|4|Backside 360|b-bs180|jump spin=-360 grab=indy|Leave off a light toe edge;Look over your back shoulder;Spot, then land on both feet|If you come up short, keep your head turning.
 b-540|park|4|Frontside 540|b-fs360|jump spin=540 grab=indy|Same setup as a 360, more pop;Grab early and stay small;Land switch|Open up to slow the spin.
 b-720|park|5|Backside 720|b-bs360,b-540|jump spin=-720 grab=mute|Use a jump with real airtime;Head first, hold the grab;Spot late, land flat|Get the 540 automatic first.
-b-backflip|park|5|Backflip|b-bs360|jump flip=-360|Pop up, weight to the back foot;Knees in, look for the snow;Open up to land|A slow, high pop beats a hard throw.
+b-backflip|park|5|Backflip|b-bs360|jump flip=-360 across=1|Pop and turn the board across, chest down the hill;Head back and go over your heels;Turn the board straight again to land|Turn the hips first. Half turned, it becomes a rodeo.
 b-5050|park|2|50-50 box|b-turn|rail in=0 out=0 box=1|Line up straight;Board flat, knees bent;Look at the end|Any edge pressure will slide you off.
 b-board|park|3|Boardslide|b-5050,b-flat180|rail in=90 out=-90 box=1|Turn 90 as you hop on;Box between your feet;Turn back at the end|Check for a flat base and hips over the centre of the box.
 b-lip|park|4|Lipslide|b-board|rail in=-90 out=90 side=1|Come in alongside;Swing your tail over the rail;Land flat and centred|Carry enough speed to reach the end.
@@ -187,6 +187,10 @@ b-rocket|Rocket|rocket|4|b-nose|Front knee to the chest, back leg long.|Both han
     for(const [style,id,n,m,cue] of [['cork','cork7',720,{spin:720*s,cork:62},'Lie back over one shoulder and spin on that tilt. Head stays above the board.'],['cork','cork9',900,{spin:900*s,cork:62},'Lie back over one shoulder and spin on that tilt. Head stays above the board.'],['misty','misty5',540,{spin:180*s,flip:360},'A front flip over one shoulder with a half spin.'],['rodeo','rodeo5',540,{spin:180*s,flip:-360},'A backflip over one shoulder with a half spin.'],['flatspin','flat5',540,{spin:180*s,flip:-360,over:1},'Go back and over the side, body flat to the snow.']])
       add('b-'+k+'-'+id,f+' '+style+' '+n,'board',5,[id==='cork9'?'b-'+k+'-cork7':plain[n]],{kind:'jump',...m},['Study the takeoff angle.',cue,turned(n)+' in all, finishing '+(n/180%2?'switch.':'in your normal stance.')],cue);
   }
+  // Over the tail and the nose, like cartwheels. The backflip and front flip have the board turned across.
+  add('b-wildcat','Wildcat','board',5,['b-bs360'],{kind:'jump',flip:-360},['Ride up straight, weight to the back foot.','Pop off the tail and go back over it like a cartwheel.','Look for the snow and open up.'],'A slow, high pop beats a hard throw.','over the tail cartwheel');
+  add('b-tamedog','Tamedog','board',5,['b-press','b-air'],{kind:'jump',flip:360},['Ride up straight, weight to the front foot.','Spring hard off the nose and go over it.','Knees in, then reach for the snow.'],'Without a real spring off the nose you only dive.','tame dog over the nose cartwheel');
+  add('b-frontflip','Front flip','board',5,['b-tamedog'],{kind:'jump',flip:360,across:1},['Pop and turn the board across, chest down the hill.','Tuck your chin and fold over your toes.','Turn the board straight again to land.'],'Pop up before you fold, or you go straight down.','frontflip over the toes');
   more=false;
   for (const t of all.slice().filter(t=>t.sport==='ski' && (t.motion.spin>0||t.motion.dir) && t.motion.kind==='jump')){
     const title=t.name.replace(/^Switch /,'');

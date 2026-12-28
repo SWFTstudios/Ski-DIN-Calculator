@@ -26,7 +26,8 @@ const HOWTO=(()=>{
     if(cork)return {x:s*.86,y:cork>0?-.5:.5,name:cork>0?'cork':'bio'};
     return s?{x:s,y:0,name:'spin'}:null;
   }
-  /* Each row is {part, do, text}. `do` lists the controls to light up, as [action, sector], in the order you press them.
+  /* Each row is {part, do, text}. `do` lists the controls to light up, as [action, sector], in the order you press them. `turns` marks one action
+     that rolls into the next, and `twice` a grab that takes two taps.
      c is words() from academy.js. */
   function steps(t,c,dial){
     const m=t.motion, out=[], add=(part,acts,text)=>out.push({part,do:acts,text:cap(text)});
@@ -38,7 +39,7 @@ const HOWTO=(()=>{
       add('Takeoff',[['hold']],`${c.hold}, then ${c.lift} ${m.kind==='flat'?'to pop':'right at the lip'}.`);
       const s=stick(m), side=s&&s.x?(s.x>0?'left':'right'):m.dir<0?'right':'left';
       const j=rolled(m), about=n=>n===180?'half a turn':n===360?'one full turn':n===540?'one and a half turns':(n===720?'two':n===1080?'three':n/360)+' full turns';
-      if(j)add('Rotation',[[j.from==='down'?'brake':j.from==='up'?'push':j.from],[j.to==='down'?'brake':j.to]],j.round?`as you pop, ${c.round}. Start at ${c.kind==='keys'?'the back':'the bottom'}, go ${side} first, and hold it out until you have been round twice.`:`as you pop, ${c.roll(j.from,j.to)}. Keep it there for ${about(Math.abs(m.spin||0))}.${m.flip?' The flip finishes by itself.':''}`);
+      if(j){add('Rotation',[[j.from==='down'?'brake':j.from==='up'?'push':j.from],[j.to==='down'?'brake':j.to]],j.round?`as you pop, ${c.round}. Start at ${c.kind==='keys'?'the back':'the bottom'}, go ${side} first, and hold it out until you have been round twice.`:`as you pop, ${c.roll(j.from,j.to)}. Keep it there for ${about(Math.abs(m.spin||0))}.${m.flip?' The flip finishes by itself.':''}`);out.at(-1).turns=true;}
       else if(s&&(s.name==='front'||s.name==='back'))add('Rotation',[[s.name==='front'?'push':'brake']],`${s.name==='front'?`crouch first, then ${c.push}`:`${c.brake} before the lip`} and keep it there as you pop. ${cap(c.free)} when you see the landing.`);
       else if(s){
         const n=(sum(m)), until=m.flip&&Math.abs(m.flip)>360?'until you have been round twice':m.flip?'until you see the landing':n>=720?`through ${n/360===2?'two full turns':n/360+' turns'}`:n===180?'for half a turn':n===360?'for one full turn':'for one and a half turns';
@@ -51,7 +52,7 @@ const HOWTO=(()=>{
         if(m.over)add('Rotation',hold[0],`start the spin first with ${c[side]}, then ${hold[1]}`);else add('Rotation',...hold);
       }
       const g=m.grab&&reach(dial,m.grab);
-      if(g){const say=g.sector<0?`${c.hold} in the middle, without picking a side`:c.grab(g.sector);add('Grab',[g.sector<0?['hold']:['grab',g.sector]],`${g.thrice?'as soon as you are up, tap twice in the middle and then ':g.twice?'as soon as you are up, tap that way once and then ':''}${say}. ${g.thrice?'Three taps give this one.':g.twice?'Two taps give this version.':'Keep it there for more style.'}`);}
+      if(g){const say=g.sector<0?`${c.hold} in the middle, without picking a side`:c.grab(g.sector);add('Grab',[g.sector<0?['hold']:['grab',g.sector]],`${g.thrice?'as soon as you are up, tap twice in the middle and then ':g.twice?'as soon as you are up, tap that way once and then ':''}${say}. ${g.thrice?'Three taps give this one.':g.twice?'Two taps give this version.':'Keep it there for more style.'}`);out.at(-1).twice=g.twice;}
       add('Landing',[],`${c.free} as the snow comes up. You level out by yourself${m.kind!=='pipe'&&((m.spin||0)+(m.flip||0))/180%2?', and ride away '+(m.sw?'forward':'switch'):''}.`);
       return out;
     }
@@ -97,6 +98,22 @@ const HOWTO=(()=>{
   const care=t=>t.level>=4?'Not one to teach yourself. Learn it with a qualified coach, on an air bag or a trampoline first.':
     ['jump','rail','pipe','drop'].includes(t.motion.kind)?'Take a freestyle lesson before your first go. Start on the smallest feature in the park, wear a helmet, look at it on foot and check the landing is clear.':
     t.level<=1?'Book a beginner lesson for your first days. An instructor will spot in minutes what takes days to find alone.':'A lesson helps here. Practise on a wide, gentle, quiet slope.';
-  return {steps,spot,plan,care,reach,rolled};
+  /* One or two words for a row, for the strip of controls in the lab. */
+  const short=(t,part)=>({Approach:'Speed',Takeoff:'Pop','Load up':'Crouch',Rotation:t.motion.flip?t.motion.spin?'Flip and spin':'Flip':'Spin',Slide:'Balance',Landing:'Land','Do it':'Do it'})[part]||part;
+  /* What is being pressed, as the names used in `do`. `p` is a rider, or a moment out of a recording. */
+  const pressed=p=>{const air=p.surface==='air', in_=!!(p.held||p.low);return {push:p.gas>.3,brake:p.gas<-.25,left:p.move>.25,right:p.move<-.25,pop:in_,hold:in_,grab:air&&!!p.held&&p.sector!==null&&p.sector!==undefined};};
+  /* ---------- did it count? ----------
+     `call` is what the game calls the trick when the 3D rider does it, and `feat` the last thing you landed (freeride.js). Riding into it in a press,
+     how a slide unwinds by itself and grabs you add yourself don't matter. */
+  const LOOSE=/ butter$|^Locked in$|^Ride-on$/;
+  function wanted(t,call){
+    const m=t.motion, parts=String(call||'').replace(/Tweaked /g,'').split(' · ').filter(x=>x&&!LOOSE.test(x));
+    return parts.filter((x,i)=>m.kind==='rail'?!/(Left|Right) 90° off$/.test(x):!(i&&parts[0].includes('°')&&!t.name.toLowerCase().includes(x.toLowerCase())));
+  }
+  const named=feat=>String(feat?.name||'').replace(/Tweaked /g,'').split(/ · | to /);
+  const landed=(t,call,feat)=>{const got=named(feat);return wanted(t,call).every(x=>got.includes(x));};
+  // Tricks that end in a landing, so the lab can tell whether you did it.
+  const judged=t=>['jump','flat','pipe','rail','drop'].includes(t.motion.kind);
+  return {steps,spot,plan,care,reach,rolled,short,pressed,wanted,landed,judged};
 })();
 if(typeof module!=='undefined')module.exports=HOWTO;
