@@ -183,11 +183,11 @@ const online = c => ({ ...c, away: true, thumb: c.thumb ? `/api/clip/${c.id}/thu
 const myClips = () => [...localClips(), ...CLOUD.all().filter(c => !clips.some(l => l.id === c.id)).map(online)].sort((a, b) => b.at - a.at);
 const guestRider = () => ({ sport: guest.sport, goofy: guest.goofy, ...lookOf(dressed({ ...pickWear(BLANK), ...guest.look })), poles: guest.disc !== 'park' });
 const polesOn=()=>S.poles ?? (S.disc!=='park'), poleSet=()=>SELFIE.clean(S.selfie,S.sport==='board',S.goofy), cellSet=()=>CELL.clean(S.cell,S.sport==='board',S.goofy), inHand=()=>S.selfie?.on?poleSet():S.cell?.on?cellSet():null; // the 360° pole or a phone, never both
-let studyFit=null;
+let studyFit=null, HELP=null; // HELP: how much the game helps you ride (helpui.js)
 // What the release chart gives for your own gear. In the game it only decides when a ski pops off.
 const dinFit = () => { const g = gear(), d = S.sport === 'ski' && mine(g, 'bsl') && mine(g, 'lb', 'kg') ? DIN.calc(g) : null; return d?.ok ? d.z : 0; };
 const dinUsual = () => dinFit() || W?.stats()?.dinFit || 6, dinSays = () => S.din || dinUsual() + ' (suggested)';
-const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(outfitNow()), ride: SHAPE?.setupOf(g, S.sport === 'board'), scan: S.scan, base: peeled && fitting && rail === 'body', poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : S.cell?.on ? { cell: cellSet() } : {}), assist:SCHOOL.busy?'beginner':S.assist, din:SCHOOL.busy?99:S.din||0, dinFit:dinFit()||0, calm:S.calm, shake:S.shake, ...(view==='trick'?studyFit:null) }; };
+const rider = () => { if (view === 'u' && guest) return guestRider(); const g = gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(outfitNow()), ride: SHAPE?.setupOf(g, S.sport === 'board'), scan: S.scan, base: peeled && fitting && rail === 'body', poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : S.cell?.on ? { cell: cellSet() } : {}), assist:SCHOOL.busy?'beginner':HELP?HELP.word():S.assist, help:SCHOOL.busy||!HELP?null:HELP.now(), slow:SCHOOL.busy||!HELP?1:HELP.slow(), din:SCHOOL.busy?99:S.din||0, dinFit:dinFit()||0, calm:S.calm, shake:S.shake, ...(view==='trick'?studyFit:null) }; };
 const B = (name, sport, look, ids) => ({ ...WARDROBE.BASE, ...look, name, sport, ids, bag: ids.map(i => byId[i].motion), poles: false });
 const BOTS = [
   { skill: 'park', ...B('Pip', 'ski', { cm: 168, kg: 62, ...KITS.knit, jacket: '#5f7fa8', pants: '#e9e6dc', skin: '#8a5a3c', head: 'four' }, ['pop', 'safety', '180', 'box', 'slide']), lane: 5, pace: 12, air: [{}, { grab: 2 }, { spin: 1 }] },
@@ -263,6 +263,7 @@ async function start3d() {
   try {
     const first = ({ bigsnow: 'bigsnow', city: 'foundry' })[new URLSearchParams(location.search).get('park')] || S.run, [m, cloth] = await Promise.all([import('./world.js'), import('./tailor.js'), import('./course.js').then(c => c.loadRun(first)).catch(e => console.warn(e))]); /* no signal for that hill: start on one that needs none */ await SCAN.load().catch(e => console.warn(e)); await cloth.fetchCloth(cloth.piecesOf(rider(), rider().sport === 'board')).catch(e => console.warn(e)); /* without it riders wear the older clothes */ const L = $('labels'), tag = (txt, cls, f) => { const b = document.createElement('button'), s = document.createElement('span'); s.textContent = txt; b.className = cls; b.hidden = true; b.append(s); b.onclick = f; L.append(b); return b; };
     const meTag = tag(S.name || 'You', 'you', () => location.hash = 'me');
+    HELP = (await import('./helpui.js')).makeHelpUI({ state: () => S, save, redraw: () => redraw(), quiet: () => SCHOOL.busy || PARTY.on || !!CONTEST?.on || !!STORY?.on, choice, choose, note: $('handNote'), tip: $('helpTip') }); Object.assign(SET, HELP.set);
     COURSE = await import('./course.js'); await loadTime(); await openBuilder(); await openContests(); await loadStory(); await loadCalls(); await loadFinds().catch(e => console.warn(e));
     W = m.makeWorld($('canvas'), { hud, cheer: (list, n) => FINDS?.cheer(list, n), taped, graphics: S.graphics || 'auto', helmetLamp: S.lamp !== 'off', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, hour: () => TIME.hour(), weather: { time: S.time || 'go', sky: S.sky }, input: (dt, p) => { padTick(); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } }); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.circle(S.circle !== false); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots(Object.assign([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))], { seats: [0, 1, 2].map(() => GUESTS.tag()) })); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
@@ -457,7 +458,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)SOUND?.rest
 function drawRide(){
   $('v-ride').dataset.pad=S.padSize==='large'?'large':S.padSize==='small'?'small':'normal';
   $('v-ride').classList.toggle('mirror',!!S.mirror);document.body.classList.toggle('simple',!!S.simple);
-  $('v-ride').classList.toggle('paused',paused);
+  $('v-ride').classList.toggle('paused',paused);if(paused){$('helpTip').hidden=true;}
   $('pause').textContent=paused?'Ride':'Ⅱ';HUD.paused(paused);
   $('pause').setAttribute('aria-label',paused?'Resume ride':'Pause ride');
   if(W && $('dial').dataset.v!==S.sport){$('dial').dataset.v=S.sport;$('dial').innerHTML=W.dial(S.sport==='board').map((n,i)=>`<b style="--a:${i*45}deg">${n}</b>`).join('');}
@@ -474,7 +475,7 @@ function hud(p){
   const lean=Math.abs(p.pitch)>Math.PI*.55?(p.pitch<0?'Backflip ':'Front flip '):p.lean<-.45?'Cork ':p.lean>.45?'Bio ':'';
   // A lip or a rail in reach lights up the pop pad. On a lip, the last fifth of a second is the sweet spot.
   const lip=p.surface==='snow'?p.lipIn:null, side=p.nextRail?p.nextRail.x-p.x:0;
-  const ready=p.nextRail&&p.level!=='advanced'&&p.v>.3&&(p.level==='beginner'||Math.abs(side)<1.25);
+  const step=p.help?.rails??{beginner:2,intermediate:4,advanced:6}[p.level], ready=p.nextRail&&step<6&&p.v>.3&&(step<=3||Math.abs(side)<1.25);
   const end=rail?on.s+on.off-p.s:0;
   const exit=rail&&end<p.v*.39;
   HUD.tick(p,end);
@@ -509,7 +510,7 @@ function hud(p){
   const lit=air&&p.held&&p.sector!=='rest'?p.sector:null;
   if($('dial').lit!==lit){$('dial').lit=lit;[...$('dial').children].forEach((b,i)=>b.classList.toggle('on',i===lit));}
   drawEnd(p,air);
-  CONTEST?.tick(p);
+  CONTEST?.tick(p);HELP?.tick(p,paused);
 }
 // The next trail you can turn off onto. Its button sits on the side it goes off to and lights up once you are taking it.
 let turnKey='';
@@ -548,7 +549,7 @@ $('kitBar').onclick=e=>{const k=e.target.closest('button')?.dataset.do;if(k)(HAN
 /* Every run records itself from the first push, unless that is turned off. The red dot says so, and tapping it stops or starts. */
 let recOff=false, wanted='', lastTake='';
 const clipName=c=>c.trick==='line'?'My line':byId[c.trick]?.name;
-const STUDIO=makeStudio({
+const STUDIO=makeStudio({mirror:()=>!!S.mirror,
   world:()=>W, cameras:EDIT.cameras(KEYS.views), camera:()=>S.cam||'mid', shot:()=>ACTIONCAM.clean(S.action), voice:()=>S.voice, grab:(board,id)=>W?.grab(board,id), esc,
   sheet:(h,closed)=>{openSheet(h);if(closed)sheet.addEventListener('close',closed,{once:true});},
   leave:()=>location.hash='ride', changed:()=>recording(), phones:()=>PHONE,
@@ -721,11 +722,6 @@ let goOn=true; // ride on when the menu shuts
 // `items` is {value: name}, or pairs when the values are numbers, which an object would put in its own order.
 const choice=(key,label,items,now)=>`<fieldset class="choice"><legend>${label}</legend><div>${(Array.isArray(items)?items:Object.entries(items)).map(([v,n])=>`<button data-set="${key}" data-to="${v}" aria-pressed="${String(now)===v}">${n}</button>`).join('')}</div></fieldset>`;
 const choose=(key,label,items,now)=>`<label>${label}<select data-set="${key}">${Object.entries(items).map(([v,n])=>`<option value="${esc(v)}" ${String(now)===v?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
-const ASSIST={beginner:'Beginner',intermediate:'Medium',advanced:'Off'}, ASSISTS={
-  beginner:'Pop right next to a rail and you are helped onto it. You also slow down for a rail you ride straight at. Hold a tuck to keep your speed.',
-  intermediate:'The same help, from closer in, and much harder to balance.',
-  advanced:'All yours: your speed, your line and your rotation. Harder to balance, but a pop a little early or late still gets you on.'
-};
 const VOLUMES={off:'Off',low:'Low',mid:'Medium',high:'High'}, SNOWS={auto:'Automatic',packed:'Groomed',powder:'Powder',ice:'Icy',slush:'Slush'};
 const SNOWNOTE={auto:'Groomed on the piste, soft past its edge, wetter near the bottom.',packed:'A steady hiss with a light crunch.',powder:'Deep and quiet.',ice:'Hard, bright and scratchy.',slush:'Wet and heavy, like a warm spring afternoon.'};
 const phone=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
@@ -736,7 +732,6 @@ const languages=()=>`<fieldset class="choice" id="language"><legend>Language</le
 const pickLanguage=(el,fill)=>el.querySelectorAll('[data-lang]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const to=b.dataset.lang, ok=await LANG.use(to);if(!el.isConnected)return;if(!ok){el.querySelector('#langMsg').textContent='Couldn’t load that language. Check your signal and try again.';return;}fill();el.querySelector(`[data-lang="${to}"]`)?.focus({preventScroll:true});});
 const langSheet=()=>{openSheet(`<h2>Language</h2>${languages()}<p><button data-shut class="main">Got it</button></p>`);const fill=()=>sheet.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===LANG.id));pickLanguage(sheet,fill);};
 const SET={
-  assist:v=>{S.assist=v;save();redraw();},
   sport:v=>{S.sport=v;save();redraw();drawRide();afresh();},
   din:v=>{S.din=+v;save();redraw();},
   goofy:v=>{S.goofy=v==='1';save();redraw();afresh();},
@@ -839,7 +834,8 @@ const MENU={
       ${PARTY.on?'':choice('crowd','Other riders on the hill',{real:'Like real life',busy:'Busy',few:'A few',off:'Nobody'},S.crowd||'real')+'<small>Like real life follows how many people each resort really sees: more on easy trails and near the base, hardly anyone far from the lifts. In a group, friends see the same ones. They stay away while a ghost is showing. Nobody keeps your friends’ riders away too.</small>'}
       ${PARTY.on?'':choice('marks','Markers on jumps, rails and trees',{1:'On',0:'Off'},+(S.marks!==false))}
       ${PARTY.on?'':choice('arrive','Arrive by lift or helicopter',{full:'The whole way',short:'Just the end',off:'Off'},S.arrive||'full')+'<small>Lifts on the real mountains, a helicopter in the backcountry. Any press skips it, and a place you have been to plays only the end.</small>'}
-      ${choice('assist','Help on rails',ASSIST,S.assist||'beginner')}<small>${ASSISTS[S.assist||'beginner']}</small><small>${esc(W?.credit())}</small>`},
+      <small>${esc(W?.credit())}</small>`},
+  aid:{title:'Riding help',show:()=>!SCHOOL.busy&&!!HELP,note:()=>HELP.menu.note(),html:()=>HELP.menu.html()},
   weather:{title:'Weather and light',show:()=>!SCHOOL.busy&&!!W&&!W.hall(),note:()=>[S.time?TIMES[S.time]:gameTime()&&TIME.stamp(),S.sky&&SKIES[S.sky]].filter(Boolean).join(', '),
     html:()=>`${gameTime()?`<p>${TIME.stamp()}</p>`:''}${choice('time','Time of day',TIMES,S.time||'go')}<small>${{go:'A day goes by in 48 minutes of riding alone, from morning to night and back. To skip ahead, rest in your bunk in the lodge at the bottom. Ruka stays floodlit, and with friends or in lessons it stays midday.',own:'Midday on most mountains. Ruka is floodlit at night, and the made-up mountains have skies of their own.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'go']}</small>
       ${choice('sky','Weather',SKIES,S.sky||'own')}<small>${{own:'Clear on most trails. Under floodlights there is thin mist, and every lamp glows in it.',mist:'Soft and quiet. At night the lamps hang in it and riders turn into silhouettes.',blue:'Clear sky and sharp shadows.',cloud:'Flat light: bumps are harder to see.',snow:'Steady snow. The far peaks are gone.',storm:'Thick snow and wind.',white:'You see about 40 metres. Follow the poles.',change:'A storm rolls in and clears again, every six minutes or so. Friends riding with this on get the same weather.'}[S.sky||'own']}</small>
@@ -933,7 +929,7 @@ const DOORS={
   contests:['Contests','Slopestyle, halfpipe and races',['contests']],
   friends:['Friends','Ride together or split the screen',['online','ghosts','riders','party','match']],
   film:['Film','Your runs, replays and films',['record','film']],
-  rider:['Rider','Skis or board, stance and colors',['rider','colors']],
+  rider:['Rider','Riding help, skis or board, colors',['aid','rider','colors']],
   learn:['Learn','Lessons and how to play the game',['academy','help']],
   controls:['Controls','Keys, controller, phone',['keyboard','controls','controller','phone','rumble']],
   settings:['Settings','Sound, camera and picture',['sound','camera','graphics','speed','language','screen','landing']]
