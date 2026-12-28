@@ -688,7 +688,7 @@ export function makeRider(o) {
     if (!board && K < 1 && !p.foot) {
       const [f, g_] = planted, let_ = 1 - K ** 8, ax = Math.sin(f[4]), az = Math.cos(f[3]) * Math.cos(f[4]), bx = Math.sin(g_[4]), bz = Math.cos(g_[3]) * Math.cos(g_[4]), den = ax * bz - az * bx;
       for (const end of [mid + half - .03, mid - half + .03]) { // side by side, tips and tails need room for their width
-        const beside = f[0] - g_[0] + (ax - bx) * end, over_ = Math.abs(f[1] - g_[1] - Math.sin(f[3]) * end + Math.sin(g_[3]) * end), need = (.1 - beside) * clamp((beside + .06) / .06) * clamp((.06 - over_) / .03) * let_ / 2;
+        const beside = f[0] - g_[0] + (ax - bx) * end, over_ = Math.abs(f[1] - g_[1] - Math.sin(f[3]) * end + Math.sin(g_[3]) * end), need = (.1 * Math.cos(Math.min(Math.abs(f[5]), Math.abs(g_[5]))) - beside) * clamp((beside + .06) / .06) * clamp((.06 - over_) / .03) * let_ / 2;
         if (need > 0) { f[0] += need; g_[0] -= need; } }
       if (Math.abs(den) > .02) { const dx = g_[0] - f[0], dz = g_[2] - f[2], u = (dx * bz - dz * bx) / den, v = (dx * az - dz * ax) / den, inside = Math.min(1, (half - Math.abs(u - mid)) / .12, (half - Math.abs(v - mid)) / .12);
         if (inside > 0) { const gap = f[1] - Math.sin(f[3]) * Math.cos(f[4]) * u - g_[1] + Math.sin(g_[3]) * Math.cos(g_[4]) * v, need = .05 - Math.abs(gap); if (need > 0) planted[gap >= 0 ? 0 : 1][1] += need * inside * let_; } }

@@ -155,6 +155,10 @@ const street=(sport,name,note,{hill,v=7,on=1,each,fly,last=1,tail=.9,start,...mo
     else if(p.surface==='air'){mem.flew=true;p.move=n<0?on:fly?.(p,p.airTime,n)||0;}
     else{const f=c.rails.find(f=>f.s>p.s);if(f&&p.nextRail===f&&p.s>f.s-p.v*.33)pop(p,c);if(n+1>=last)mem.landed??=t;}
   },from:p=>p.s>100-p.v*.7,to:(p,t,mem)=>mem.landed!==undefined,tail,...more});
+const leaning=way=>p=>{p.move=clamp((.36*way-p.tip)*2.6-p.tipV*.6,-1,1);}; // a little to one side, so that ski carries you
+// Standing on the foot on that side first, so you see the change of feet, then across. And from both skis, once they are on.
+const stepping=side=>(p,t,n)=>{if(!n&&t<.2)p.move=side;else leaning(side)(p);if(n===0&&t>.6)p.move=side;if(n===0&&t>.6)p.low=true;return n===0&&t>.84;};
+const level=side=>(p,t,n)=>{if(n===0&&t>.95)p.move=side;return n===0&&t>1.02&&p.sideTime>.13;};
 const across=side=>(p,t,n)=>{if(n===0&&t>.5)p.move=side;return n===0&&t>.65&&p.sideTime>.13;}; // held over to that side, then a pop
 // On the stairs, down or up. At a handrail or a wall, `away` metres from it.
 const SIDE=pi/2, stairs=(group,sport,name,note,up,{start,...more})=>boots(group,sport,name,note,{hill:stairHill,view:up?2.2:.95,lead:.9,start:{s:up?STAIRS.s+STAIRS.n*TREAD+(more.fast?4:2):STAIRS.s-(more.fast?4:2),...(up?{turn:pi,yaw:pi,view:pi}:{}),...start},act:p=>{p.gas=1;p.run=!!more.fast;},...more});
@@ -221,7 +225,8 @@ export const MOVES=[
   huck(BOARD,'Tail butter 180 double back','Half a turn on the tail, then round twice.',{key:'tail-butter-double',v:16.5,press:-1,turn:1,round:.62,over:[0,-1],push:.5,says:/Tail butter 180° · Switch Double backflip/}),
   huck(BOARD,'Tail drag','Over the back foot, the tail left trailing on the snow.',{key:'tail-drag',press:-1,keep:-.8,says:/Tail drag/}),
   /* rails */
-  steel(SKI,'50-50 on a rail','One ski on the steel, the other beside it.',{key:'rail-straight',kind:'long',says:/Straight|50-50/i}),
+  steel(SKI,'50-50 on a rail','One ski on the steel, the other one hanging beside it.',{key:'rail-straight',kind:'long',slide:leaning(1),says:/Straight|50-50/i}),
+  steel(SKI,'Perfect 50-50','Dead level, so both skis are on: pressed together like a roof over the rail.',{key:'rail-perfect',kind:'long',says:/both skis on/i}),
   steel(SKI,'50-50 on a box','Both skis flat on top, boots almost touching.',{key:'box-straight',kind:'box',says:/Straight|50-50/i}),
   steel(SKI,'Railslide','A quarter turn onto the rail, feet either side of it, eyes on the end.',{key:'railslide',kind:'long',on:1,says:/90°|slide/i}),
   steel(SKI,'Pedaling','The front ski does it, heel down one way, tip down the other.',{key:'pedaling',kind:'long',on:1,start:{level:'beginner'},slide:(p,t)=>{p.move=clamp(balance(p)+.8*Math.sin(t*9),-1,1);}}),
@@ -236,7 +241,10 @@ export const MOVES=[
   steel(SKI,'Down-flat-down','The legs stretch over each kink to keep the skis on.',{key:'kinked',kind:'kink'}),
   /* street */
   street(SKI,'Rail to rail','Sideways on one, a hop across, and still sideways on the next. One foot reaches while the other is leaving.',{key:'transfer',last:2,hill:()=>bars([0,0,11],[3,2,13]),each:across(1),says:/Transfer/}),
-  street(SKI,'Rail to rail from a 50-50','Straight along the first, then a step across to the second.',{key:'transfer-straight',last:2,on:0,hill:()=>bars([0,0,11],[3,2,13]),each:across(1),says:/Transfer/}),
+  street(SKI,'Rail to rail from a 50-50','Hop onto the other foot, so the near one is free to reach, then step across onto it.',{key:'transfer-straight',last:2,on:0,hill:()=>bars([0,0,11],[3,2,16]),each:stepping(1),says:/Transfer/}),
+  street(SKI,'Rail to rail to the right','The same step the other way: off the left foot, onto the right one.',{key:'transfer-straight-right',last:2,on:0,hill:()=>bars([0,0,11],[3,-2,16]),each:stepping(-1),says:/Transfer/}),
+  street(SKI,'Rail to rail off both skis','From a perfect 50-50: one quick, even push, the leading leg shoots out and the other one follows.',{key:'transfer-both',last:2,on:0,hill:()=>bars([0,0,11],[3,2,16]),each:level(1),says:/both skis on.*Transfer/}),
+  street(SKI,'Off both skis to the right','The same quick hop the other way, right leg first.',{key:'transfer-both-right',last:2,on:0,hill:()=>bars([0,0,11],[3,-2,16]),each:level(-1),says:/both skis on.*Transfer/}),
   street(SKI,'Swap to the next rail','The hop across and a half turn in one: you land facing the other way.',{key:'swap-transfer',last:2,hill:()=>bars([0,0,11],[3,2,13]),each:across(1),fly:(p,t,n)=>n===0?-1:0,says:/Front swap transfer/}),
   street(SKI,'There and back','Across to the second rail, and across again to the third.',{key:'there-and-back',last:3,hill:()=>bars([0,0,9],[3,2,11],[9,0,11]),each:(p,t,n)=>{if(n<2&&t>.35)p.move=n?-1:1;return n<2&&p.sideTime>.18;},says:/Transfer · Transfer/}),
   street(SKI,'Rail gap','Off the end of one and onto the start of the next, with nothing under you.',{key:'rail-gap',last:2,hill:()=>bars([0,0,7],[9.5,0,9,.3]),each:(p,t,n,c)=>n===0&&p.s>106,says:/Rail gap/}),
