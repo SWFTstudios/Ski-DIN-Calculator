@@ -12,7 +12,7 @@ import { hairdo } from './hair.js';
 import { read, trunk, HL, HR, SL, SR, HD, EL, ER, WL, KL, KR, FL, FR, TL } from './ragdoll.js';
 import { mitt, cuff, HOLD, EDGE } from './gloves.js';
 import { gear } from './stuff.js';
-import { baggy, figure, cutBones, bonesOf, reshape, SKULL } from './shape.js';
+import { baggy, tailored, figure, cutBones, bonesOf, reshape, SKULL } from './shape.js';
 import { dangle } from './dangle.js';
 import { makeProd, makePartner, clearOfSnow, boombox, makeSwing, makePerch, BOX, DROP } from './carry.js';
 import { cutBody, bodyOf, limbsOf, SLEEVE } from './anatomy.js';
@@ -23,6 +23,7 @@ import { print, side as sideways, sideOn } from './scanned.js';
 import { LOOK, join, fabricOf, makeHead, mirror, hood, boot, binding, plank, graphic, pole } from './kit.js';
 import { decal } from './decals.js';
 import { weight, chase, pendulum, edge, handle } from './flow.js';
+import { glide, through, melt } from './fluid.js';
 import { handOf } from './takeoff.js';
 import { skiBend } from './recoil.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), rad = d => d * Math.PI / 180;
@@ -36,7 +37,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) 
    twist turns the shoulders and hips turns the pelvis the other way, which is what makes a grab look tweaked: + is to the rider's left.
    lean folds forward, tilt drops the right shoulder, cr pulls the knees up. open pushes each knee, left then right, out to its own side, clear of the chest.
    tw is the same grab tweaked as far as it goes: a leg poked straight, or the whole thing pulled round behind you.
-   arm moves the free hand somewhere other than FREE.
+   arm moves the free hand somewhere other than FREE, and reach does it for each hand of a shape without a grab.
    by is the way round: how far off the straight line the legs and the hand swing half way into the grab and out of it, so nothing goes through anything
    on the way. L, R, B and open are added to the pose, and hand is [out, up, ahead] for the hand that grabs. tools/solid finds these.
    The skis are then pulled the last few centimetres so the hand really touches, whatever the rider's size. */
@@ -46,6 +47,7 @@ const GRABS = {
   ski: {
     eagle:    { name: 'Spread eagle', pts: 60, cr: 0, lean: -.37, tilt: 0, twist: 0, hips: 0, open: [0, 0], L: [.66, .08, .02, -.16, .16, .9], R: [-.66, .08, .02, -.16, -.16, -.9], free: 1.38 },
     daffy:    { name: 'Daffy', pts: 90, cr: .05, lean: .11, tilt: .01, twist: .3, hips: -.2, open: [0, 0], L: [.12, .13, .62, -1.02, 0, 0], R: [-.12, .12, -.56, 1.1, 0, 0], free: 1.15 },
+    scratch:  { name: 'Backscratcher', pts: 130, cr: .06, lean: .42, tilt: .04, twist: .3, hips: -.15, open: [0, 0], L: [.07, .31, -.55, 1.7, 0, 0], R: [-.07, .3, -.55, 1.68, 0, 0], free: 1.2, reach: [[.09, 2.05, .02], [.2, .55, .16]] },
     seaman:   { name: 'Screamin’ seaman', pts: 160, cr: 0, lean: .15, tilt: .01, twist: .33, hips: -.48, open: [.04, .26], L: [-.3, .04, .33, -.2, -.2, -.43], R: [.28, .01, -.27, .2, .2, .43], free: 1.32,
       by: { L: [.022, -.09, .073, -.071, -.37, -.326], R: [.056, -.054, -.052, .184, .256, .146], open: [-.036, .112], hand: [.1, 0, .062] } },
     genie:    { name: 'Genie', pts: 230, cr: -.001, lean: .727, tilt: .077, twist: .881, hips: -.398, open: [1.546, 1.693], L: [.052, .483, .452, -.647, -.31, -.816], R: [.014, .323, .114, .33, .362, .663], pole: [.116, .819, -.93], hr: ['L', -1, .261],
@@ -105,19 +107,19 @@ const GRABS = {
     crail:    { name: 'Crail', pts: 180, cr: 1.089, lean: .135, tilt: .321, twist: 1.231, hips: -.167, open: [1.56, 2.3], B: [.363, -.199, .614, -.642, -.582, .2], back: [1, .62],
       by: { B: [.018, -.156, .328, -.361, -.436, -.022], open: [-.31, 1.167], hand: [.059, .123, .002] },
       tw: { cr: .996, lean: .054, tilt: .582, twist: 1.801, hips: .588, open: [2.052, 2.3], B: [.559, -.09, .391, -.652, -.506, .539] } },
-    indy:     { name: 'Indy', pts: 100, cr: .81, lean: .14, tilt: .14, twist: 1.26, hips: .149, open: [2.201, 2.2], B: [.04, -.049, .46, -.71, -.05, .051], back: [1, -.04],
+    indy:     { name: 'Indy', pts: 100, cr: .81, lean: .14, tilt: .14, twist: 1.26, hips: .149, open: [2.201, 2.2], B: [.04, -.049, .46, -.71, -.05, .051], back: [1, -.04], arm: [.17, .56, .24],
       by: { B: [.041, -.212, .128, -.258, -.169, .075], open: [.702, 1.185], hand: [.061, .246, -.031] },
       tw: { cr: 1.029, lean: -.341, tilt: .621, twist: .97, hips: .417, open: [2.3, 2.3], B: [-.576, -.052, .52, -1.012, -.356, -.696] } },
     truck:    { name: 'Truck driver', pts: 260, cr: .314, lean: -1.158, tilt: -1.121, twist: 1.12, hips: -.528, open: [-.079, 1.332], B: [.198, .295, -.445, .413, -.506, .325], front: [-1, .1], back: [1, -.1],
       by: { B: [.032, -.099, -.194, .28, -.218, .145], open: [.101, 1.202], hand: [.157, .043, .208] },
       tw: { cr: .204, lean: -1.071, tilt: -.944, twist: 1.192, hips: -.5, open: [.739, 2.113], B: [.117, .47, -.597, .517, -.723, .194] } },
-    stale:    { name: 'Stalefish', pts: 170, cr: .046, lean: -.431, tilt: 1.02, twist: -.616, hips: .567, open: [-.018, -.448], B: [-.052, -.56, .155, .441, .316, -.395], back: [-1, -.094],
+    stale:    { name: 'Stalefish', pts: 170, cr: .046, lean: -.431, tilt: 1.02, twist: -.616, hips: .567, open: [-.018, -.448], B: [-.052, -.56, .155, .441, .316, -.395], back: [-1, -.094], arm: [-.12, .1, .3],
       by: { B: [.069, .058, -.056, .285, .11, -.175], open: [-.072, -.895], hand: [.21, .019, -.047] },
-      tw: { cr: 1, lean: -.661, tilt: .613, twist: -1.333, hips: -.267, open: [.049, .205], B: [-.622, -.171, -.516, .765, -.804, -.26] } },
+      tw: { cr: 1, lean: -.661, tilt: .613, twist: -1.333, hips: -.267, open: [.049, .205], B: [-.622, -.171, -.516, .765, -.804, -.26], arm: [.22, 1.2, -.02] } },
     tail:     { name: 'Tail', pts: 130, cr: .034, lean: -.357, tilt: .794, twist: -.035, hips: -.22, open: [.07, .263], B: [-.321, -.586, .603, .203, -.297, -.319], back: [0, -.97],
       by: { B: [.009, .053, -.029, .068, -.207, -.311], open: [-.011, -.169], hand: [.061, .004, .018] },
       tw: { cr: .821, lean: -.682, tilt: .347, twist: -.169, hips: -.264, open: [.934, -.483], B: [-.62, -.105, -.033, -.122, -.549, -.928] } },
-    method:   { name: 'Method', pts: 190, cr: .035, lean: -.796, tilt: -.673, twist: .562, hips: .303, open: [-.656, .666], B: [-.055, .442, -.514, 1.29, -.42, .143], front: [-1, .142],
+    method:   { name: 'Method', pts: 190, cr: .035, lean: -.796, tilt: -.673, twist: .562, hips: .303, open: [-.656, .666], B: [-.055, .442, -.514, 1.29, -.42, .143], front: [-1, .142], arm: [.14, 1.65, 0],
       by: { B: [.008, -.043, -.095, .25, .003, .078], open: [-.12, .215], hand: [.092, -.039, .002] },
       tw: { cr: 0, lean: -.622, tilt: -.61, twist: 1.06, hips: -.036, open: [-.653, .919], B: [-.103, .306, -.62, 1.317, -.595, .187] } },
     melon:    { name: 'Melon', pts: 110, cr: .658, lean: -.858, tilt: -.587, twist: .925, hips: -.358, open: [.805, .448], B: [.237, .034, -.617, .338, -.363, .218], front: [-1, .125],
@@ -136,6 +138,7 @@ function boned(g, k) {
   if (!g.tw || k < .002) return g; const t = g.tw, to = (a, b) => a.map((v, i) => mix(v, b[i], k)), out = { ...g, open: to(g.open || [0, 0], t.open) };
   for (const n of ['cr', 'lean', 'tilt', 'twist', 'hips']) out[n] = mix(g[n] || 0, t[n], k);
   for (const n of ['L', 'R', 'B']) if (g[n]) out[n] = to(g[n], t[n]);
+  if (t.arm) out.arm = to(g.arm || FREE[+!!g.B], t.arm);
   for (const n of ['pole', 'poleL']) if (g[n] || t[n]) out[n] = to(g[n] || LAID, t[n] || g[n]);
   return out;
 }
@@ -147,9 +150,9 @@ function mirrored(g) {
   if (g.by) out.by = { ...g.by, L: m(g.by.R), R: m(g.by.L), open: [g.by.open[1], g.by.open[0]] };
   delete out.hl; delete out.hr; if (g.hr) out.hl = h(g.hr); if (g.hl) out.hr = h(g.hl); if (g.tw) out.tw = turn(g.tw); flipped.set(g, out); return out;
 }
-/* The grab dial, clockwise from the top, and what a double tap turns each one into. */
+/* The grab dial, clockwise from the top, and what a double tap turns each one into. In the middle a third tap gives one more. */
 const DIAL = {
-  ski: { rest: ['eagle', 'daffy'], ring: [['nose', 'truck'], ['seaman', 'genie'], ['safety', 'liukang'], ['tail', 'dubtail'], ['blunt', 'dubblunt'], ['cuban', 'stale'], ['japan', 'critical'], ['mute', 'octo']] },
+  ski: { rest: ['eagle', 'daffy', 'scratch'], ring: [['nose', 'truck'], ['seaman', 'genie'], ['safety', 'liukang'], ['tail', 'dubtail'], ['blunt', 'dubblunt'], ['cuban', 'stale'], ['japan', 'critical'], ['mute', 'octo']] },
   board: { rest: ['shifty', 'shifty'], ring: [['nose', 'rocket'], ['crail', 'crail'], ['indy', 'truck'], ['stale', 'stale'], ['tail', 'tail'], ['method', 'method'], ['melon', 'method'], ['mute', 'mute']] }
 };
 // The pole and the little camera on its end. It telescopes: the thick part stays in the hand and the thin part slides out.
@@ -243,6 +246,8 @@ export function restAs(g, kit, slope, yaw, dt = 1) {
   g.position.y += at * (u.tails - (kit.wall ? .0 : .13)) + .1 * u.over * (1 - at);
 }
 export const laid = (r, yaw, front, way, put) => { const w = put.w; r.spin.quaternion.setFromAxisAngle(UP, yaw + front).multiply(qb.setFromAxisAngle(SIDE, put.lay * w)).multiply(qb.setFromAxisAngle(FWD, put.roll * w)).multiply(qb.setFromAxisAngle(UP, -front)); };
+// Whatever `laid` tipped, tip it about the soles on the snow and not about the hips.
+export const footed = r => r.spin.position.set(0, r.pivot, 0).applyQuaternion(r.spin.quaternion);
 // The whole body tipped forward (+) or back about its own middle, on top of whatever turn it already has.
 export const tipped = (r, front, angle) => r.spin.quaternion.multiply(qb.setFromAxisAngle(UP, front)).multiply(qb.setFromAxisAngle(SIDE, angle)).multiply(qb.setFromAxisAngle(UP, -front));
 const WAY = new THREE.Vector3();
@@ -272,7 +277,7 @@ export function makeRider(o) {
   const caked = makeCaked(), painted = mats.painted = cake(gear(), caked, 'head'), soled = mats.soled = cake(gear(), caked, 'boot'), gloved = mats.gloved = cake(gear(), caked, 'hand'), solid = (geo, parent, m = painted) => { geos.push(geo); const x = new THREE.Mesh(geo, m); parent.add(x); return x; };
   let L = cutBones(H), R = { leg: .047 * H * g, arm: .034 * H * g, hipW: .052 * H * g, sh: .092 * H * Math.sqrt(g) };
   // Draped clothes, if this outfit has them and they have loaded. Anything else wears the older sculpted ones.
-  const tee = !!C.under && C.cut === 'knit', lined = beneath(C), vest = VESTS.includes(C.cut), cowled = C.hat === 'hood' && !tee && !lined?.hood && !vest, [topCut, sewn] = onRack(topOf(C.cut, cowled, tee)) || [], lowCut = LOWS[o.leg] || (board || o.fit === 'baggy' ? 'wide' : 'baggy'), draped = o.draped !== false && topCut && ready(topCut, lowCut); if (draped) R.sh = .1 * H * Math.sqrt(g);
+  const tee = !!C.under && C.cut === 'knit', lined = beneath(C), vest = VESTS.includes(C.cut), cowled = C.hat === 'hood' && !tee && !lined?.hood && !vest, [topCut, sewn] = onRack(topOf(C.cut, cowled, tee)) || [], lowCut = LOWS[o.leg] || (o.fit === 'baggy' ? 'wide' : 'baggy'), draped = o.draped !== false && topCut && ready(topCut, lowCut); if (draped) R.sh = .1 * H * Math.sqrt(g);
   // The clothes are cut for one simple body of this height and build, then moved onto the rider's own skeleton and shape.
   const cutFor = [L, R], bind0 = bindPose(L, R); [L, R] = bonesOf(fig, R); const worn = geo => reshape(geo, fig, cutFor[0], L, bind0, bindPose(L, R)); C.neck = L.torso / H - .3; C.yoke = [(L.sho - cutFor[0].sho * L.torso / cutFor[0].torso) / H * .8, R.sh / cutFor[1].sh]; /* where a strap crosses the shoulder: how much higher and further out than on the cutting body */
   const shirt = draped && lined && ready(lined.piece[0]) ? lined : null, ajar = !!shirt && opens(C), barearms = tee || vest && shirt?.cut === 'knit';
@@ -388,7 +393,7 @@ export function makeRider(o) {
   const resting = draped ? restOn(limbsOf(fig, L), H) : null;
   if (draped) {
     skeleton = new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
-    const carried = ['cape', 'wings', 'teddy', 'pack', 'sling', 'bib', 'bumbag'].some(k => C.extras.includes(k)), sized = (geo, top) => o.fit === 'baggy' ? reshape(geo, baggy(fig, top, carried), cutFor[0], L, bind0, bindPose(L, R)) : worn(geo); // a few sizes up, if the outfit is worn that way
+    const carried = ['cape', 'wings', 'teddy', 'pack', 'sling', 'bib', 'bumbag'].some(k => C.extras.includes(k)), sized = (geo, top) => o.fit === 'baggy' ? reshape(geo, baggy(fig, top, carried), cutFor[0], L, bind0, bindPose(L, R)) : reshape(geo, tailored(fig, top), cutFor[0], L, bind0, bindPose(L, R)); // a few sizes up, if the outfit is worn that way
     const fitted = name => { const c = cutCloth(name.trim(), H, g, o.lite); c.geo = name.endsWith(' ') ? worn(c.geo) : sized(c.geo, false); return c; }, cutTop = cutCloth(topCut, H, g, o.lite), strapped = ['pack', 'sling', 'cape', 'wings'].some(k => C.extras.includes(k)); if (ajar) { if (strapped) skin = sized(cutTop.geo, true); cutTop.geo = cutOpen(cutTop.geo, cutTop.hem); } cutTop.geo = sized(cutTop.geo, true);
     if (ajar) { const net = netOf(cutTop.geo, H, { held: strapped, stiff: C.cut === 'puffer' ? 1.3 : 1 }), board_ = isBoard ? [{ bone: 13, a: [-.72, .03, 0], b: [.72, .03, 0], ra: [.05, .05], rb: [.05, .05] }] : [13, 14].map(bone => ({ bone, a: [0, .03, -.75], b: [0, .03, .8], ra: [.045, .045], rb: [.045, .045] }));
       coat = dangle([net], [...limbsOf(fig, L), HELMET(H), ...(['jacket', 'hoodie'].includes(topCut) ? [{ bone: 1, a: [-.045 * H, .265 * H, -.09 * H], b: [.045 * H, .265 * H, -.09 * H], ra: [.045 * H, .045 * H], rb: [.045 * H, .045 * H] }] : []), ...board_], H); sheet = sheetOf(net.nodes); meets_ = [...bones, ...(isBoard ? [deck] : boots)]; }
@@ -630,8 +635,20 @@ export function makeRider(o) {
     let u = den > 1e-9 ? clamp((B * F - C * E) / den) : 0, v = (B * u + F) / E; if (v < 0) { v = 0; u = clamp(-C / A); } else if (v > 1) { v = 1; u = clamp((B - C) / A); } return [u, v];
   }
   /* Nor does it jump from one side of a knee to the other: the way round takes a few pictures. One memory for the exact pose, one for the loose one. */
-  const eased = [0, 1].map(() => [0, 1].map(() => ({ to: V(), turn: V() }))), offT = V(), offS = V(); let tick = 0, roomy = 1; // roomy: 1 when riding, 0 once a hand is on its way to a grab, which has its own way round
-  const nearer = (want, was_, most) => { const far = want.distanceTo(was_); return far > most ? want.sub(was_).multiplyScalar(most / far).add(was_) : want; };
+  /* On a stretched arm the elbow has nowhere to point, and a small move of the hand could throw it to the other side. While a hand holds or lets go,
+     the elbow swings round the arm instead, no faster than a shoulder turns. */
+  const elbowWas = [0, 1].map(() => ({ at: V(), v: 0, on: 0 })), elA = V(), elB = V(), elC = V(), elQ = new THREE.Quaternion();
+  function steady(i, sh, to, bent, last) {
+    const m = elbowWas[i], u = elA.subVectors(to, sh).normalize(), want = elB.copy(bent).addScaledVector(u, -bent.dot(u)); if (want.lengthSq() < 1e-6) return; want.normalize(); let v = 0;
+    if (m.on) { const old = elC.copy(m.at).applyQuaternion(torso.quaternion).addScaledVector(u, -elC.dot(u)); if (old.lengthSq() > 1e-4) { old.normalize(); const a = Math.atan2(old.cross(want).dot(u), elC.copy(m.at).applyQuaternion(torso.quaternion).addScaledVector(u, -elC.dot(u)).normalize().dot(want));
+      v = clamp(a * 16, -8, 8); v = clamp(v, m.v - 90 * tick, m.v + 90 * tick); const gone = Math.abs(v * tick) > Math.abs(a) ? a : v * tick; if (Math.abs(a) > .02) bent.copy(elC.applyAxisAngle(u, gone)); else v = 0; } }
+    if (last) { m.at.copy(bent).addScaledVector(u, -bent.dot(u)).normalize().applyQuaternion(elQ.copy(torso.quaternion).invert()); m.v = v; m.on = 1; }
+  }
+  const eased = [0, 1].map(() => [0, 1].map(() => ({ to: V(), turn: V(), toV: V(), turnV: V() }))), offT = V(), offS = V(), offN = V(), offM = V(), offK = V(), NONE = [0, 0, 0], melts = [0, 1].map(() => ({ hand: melt(75 * H, .4 * H), foot: melt(75 * H, .35 * H), turn: melt(320, 1.2), knee: melt(260, 1.6, 16) })); melts.hip = melt(60 * H, .2 * H); let tick = 0, roomy = 1; // roomy: 1 when riding, 0 once a hand is on its way to a grab, which has its own way round
+  // It picks up speed and slows down like an arm does, and is never faster than `most`.
+  const nearer = (want, was_, v, keep, most, dt) => {
+    const w = 34, e = Math.exp(-w * dt), d = offN.subVectors(was_, want), k = offM.copy(v).addScaledVector(d, w).multiplyScalar(dt), step = offK.copy(d).add(k).multiplyScalar(e).add(want).sub(was_), far = step.length(); if (far > most * dt) step.multiplyScalar(most * dt / far);
+    if (keep) v.copy(step).divideScalar(dt); return want.copy(was_).add(step); };
   function clearOfBody(i, sh, to, e, hint, free, pass, last) {
     const out = i ? -1 : 1, arm = L.up + L.fore - .004, turn = offH.copy(hint).normalize(); offT.copy(to); offS.copy(turn);
     const low = ease(clamp((.2 - (sh.y - knees[i].y) / H) / .07)) * free; // folded right down over your knees, the arms go round the outside of them
@@ -649,8 +666,8 @@ export function makeRider(o) {
       }
       if (!sunk) break; const far = offR.subVectors(to, sh).length(); if (far > arm) to.copy(sh).addScaledVector(offR, arm / far); e = joint(sh, to, L.up, L.fore, turn);
     }
-    if (!tick) return p_.foot ? joint(sh, to.copy(offT), L.up, L.fore, turn.copy(offS)) : e; const m = eased[pass][i], a = nearer(offD.subVectors(to, offT), m.to, 2 * tick), b = nearer(offE.subVectors(turn, offS), m.turn, 15 * tick); if (last) { m.to.copy(a); m.turn.copy(b); }
-    if (a.lengthSq() + b.lengthSq() < 1e-8) return e; to.copy(offT).add(a); const far = offR.subVectors(to, sh).length(); if (far > arm) to.copy(sh).addScaledVector(offR, arm / far); return joint(sh, to, L.up, L.fore, turn.copy(offS).add(b));
+    if (!tick) return p_.foot ? joint(sh, to.copy(offT), L.up, L.fore, turn.copy(offS)) : e; const m = eased[pass][i], a = nearer(offD.subVectors(to, offT), m.to, m.toV, last, 2.6, tick), b = nearer(offE.subVectors(turn, offS), m.turn, m.turnV, last, 18, tick); if (last) { m.to.copy(a); m.turn.copy(b); }
+    if (a.lengthSq() + b.lengthSq() < 1e-8) return e; to.copy(offT).addScaledVector(a, free); const far = offR.subVectors(to, sh).length(); if (far > arm) to.copy(sh).addScaledVector(offR, arm / far); return joint(sh, to, L.up, L.fore, turn.copy(offS).add(b));
   }
   // The arm that carries skis or a board goes round them: the elbow turns out until neither half of the arm is in them.
   const gearN = V(), gearP = V();
@@ -707,7 +724,7 @@ export function makeRider(o) {
     const cr = clamp(blend(clamp(p.crouch ?? .35), g => g.cr), 0, 1.1), wide = board ? stance : mix(.112, .17, (p.wide ?? .4) + .12 * clamp(p.back || 0)) * size, steps = p.steps, strokes = p.strokes, fz = [0, 1].map(i => (p.footZ?.[i] || 0) + (steps?.[i].z || 0)), lift = p.lift || [0, 0];
     // Pitch about a point on the running surface near the loaded end.
     // The board runs across the body, so its local roll is ski pitch.
-    const press = p.press || 0, stood = pressOf(p), across = p.crossRail || 0, rigid = board ? press : press * across, arc = board ? p.arc || 0 : 0, angle = (board ? .25 - .2 * clamp(Math.abs(arc) * 3) : .205) * rigid; // what the board does by bending it doesn't do by tipping
+    const press = p.press || 0, stood = pressOf(p), across = p.crossRail || 0, rigid = board ? press : press * across, arc = board ? p.arc || 0 : 0, angle = (board ? .25 - .2 * clamp(Math.abs(arc) * 3) : .205) * rigid + (board ? .33 * (p.loft || 0) : 0); // what the board does by bending it doesn't do by tipping
     // Let go, the ski or board has its own swing, and your legs no longer say how it is bent (recoil.js). `rigid` only says which end is meant.
     const spring = p.whip?.m ? { ...p.whip, share: board ? 1 : across } : null, arcUp = p.arcUp || 1;
     const plantedRise = Math.abs(Math.sin(angle)) * half * .76 + Math.sin(angle) * mid - .027 * half * Math.abs(rigid);
@@ -733,7 +750,7 @@ export function makeRider(o) {
     // On the way in and out of a grab the skis swing a little wide, so the shins pass each other: mostly the one no hand is on.
     if (!board && K) { const apart = clamp((planted[0][0] - planted[1][0]) / .1, -1, 1) * .025 * size * Math.sin(Math.PI * K), had = [0, 1].map(i => holds.reduce((v, [g, w]) => v + w * [g.hl, g.hr].some(h => h && h[0] === 'LR'[i]), 0)); planted[0][0] += apart * (1 - had[0] + had[1]); planted[1][0] -= apart * (1 - had[1] + had[0]); }
     // Down in the snow, crawling or strapping in, moves.js says where everything goes: `put.w` is how much of that you see.
-    const put = p.put && p.put.w > .001 ? p.put : null, W = put ? put.w : 0; if (put) planted.forEach((f, i) => f.forEach((v, n) => { f[n] = mix(v, put.feet[i][n] * (n < 3 ? H : 1), W); }));
+    const put = p.put && p.put.w > .001 ? p.put : null, W = put ? put.w : 0; if (put && !put.stood) planted.forEach((f, i) => f.forEach((v, n) => { f[n] = mix(v, put.feet[i][n] * (n < 3 ? H : 1), W); }));
     // Skis can cross, but only one over the other: where they do, the higher one is lifted clear.
     if (!board && K < 1 && !p.foot) {
       const [f, g_] = planted, let_ = 1 - K ** 8, ax = Math.sin(f[4]), az = Math.cos(f[3]) * Math.cos(f[4]), bx = Math.sin(g_[4]), bz = Math.cos(g_[3]) * Math.cos(g_[4]), den = ax * bz - az * bx;
@@ -775,8 +792,8 @@ export function makeRider(o) {
     aim.lean = leanA; aim.twist = twist; aim.tilt = roll; aim.look = look; aim.K = K; aim.push = p.push || p.reach || 0; aim.hung = hung;
     /* Everything from here on is solved twice when the rider is moving: once for the exact pose, then again with the looseness added. */
     solve = slack => {
-    const o = slack || STILL, feet = planted.map((f, i) => f.map((v, n) => v + (n < 3 ? [o.foot[i].x, o.foot[i].y, o.foot[i].z][n] * hung * free : n === 3 ? o.dangle[i] * hung * free : 0)));
-    const hip = hip0.clone().addScaledVector(o.hip, free * (1 - hung));
+    const o = slack || STILL, live = slack && tick > 0, soft = live && (!W || (p.aloft || put.stood) && !put.limp), up_ = p.aloft ?? (hung > .01 ? hung : 0), feet = planted.map((f, i) => { const m = melts[i]; if (live && !soft) { m.foot.reset(); m.turn.reset(); } if (!up_) { m.foot.hush(); m.turn.hush(); } const a = soft ? m.foot.follow(f[0], f[1], f[2], tick, true) : NONE, b = soft ? m.turn.follow(f[3], f[4], f[5], tick, true) : NONE; return f.map((v, n) => v + (n < 3 ? a[n] : b[n - 3]) * up_ * (1 - K * K) + (n < 3 ? [o.foot[i].x, o.foot[i].y, o.foot[i].z][n] * hung * free : n === 3 ? o.dangle[i] * hung * free : 0)); });
+    const hip = hip0.clone().addScaledVector(o.hip, free * (1 - hung)); if (soft) hip.addScaledVector(swingA.fromArray(melts.hip.follow(hip0.x, hip0.y, hip0.z, tick, true)), 1 - K * K); else if (live) melts.hip.reset();
     const lean = leanA + o.lean * free, turned = twist + o.twist * free, tip = roll + o.tilt * free; hipAt.copy(hip);
     trunk.compose(hip, q.setFromEuler(bent.set(lean, turned, tip)), ONE); // the straight line from hips to neck, which the arms are placed by
     /* The back is a curve, not a plank. The pelvis stays with the legs and follows only part of the way, each part above bends a little
@@ -828,14 +845,15 @@ export function makeRider(o) {
       setFeet();
     }
     // A hand is a hand's length long, so what it holds hangs that much further from the wrist. Each hand lowers its own ski, or both if it is the only one.
-    if (K > .35 && holds.length) { const off = [V(), V()], n = [0, 0];
+    if (K > .02 && holds.length) { const off = [V(), V()], n = [0, 0];
       for (const s of [1, -1]) if (!busy[s > 0 ? 0 : 1]) for (const [g, w] of holds) { const t = spot(g, s); if (t && clasp(s, swingB.subVectors(t[0], shoulder(s, t[0])).normalize())) { off[t[1]].add(swingC.set(s * EDGE[0] * H, EDGE[1] * H, EDGE[2] * H).applyQuaternion(claspQ).multiplyScalar(w)); n[t[1]] += w; } }
-      const [a, b] = off.map((v, i) => n[i] ? v.multiplyScalar(ease((K - .35) / .6) / Math.max(n[i], K)) : null); [a || b, b || a].forEach((v, i) => { if (v) { feet[i][0] += v.x; feet[i][1] += v.y; feet[i][2] += v.z; } }); setFeet(); }
+      const [a, b] = off.map((v, i) => n[i] ? v.multiplyScalar(glide((through(K) - .15) / .85) / Math.max(n[i], K)) : null); [a || b, b || a].forEach((v, i) => { if (v) { feet[i][0] += v.x; feet[i][1] += v.y; feet[i][2] += v.z; } }); setFeet(); }
     // No leg gets longer than it is: what it can't reach comes up to it, and the arm holding on bends instead.
-    if (K > .35 && holds.length) for (let n = 0; n < 3; n++) { const back = [0, 1].map(i => { const v = hipJoint(i).sub(V(0, base + .16, -.035).applyMatrix4(boots[i].matrix)), d = v.length(); return v.multiplyScalar(Math.max(0, 1 - (L.thigh + L.shin * .82) * 1.07 / d) * ease((K - .35) / .3)); });
+    if (K > .02 && holds.length) for (let n = 0; n < 3; n++) { const back = [0, 1].map(i => { const v = hipJoint(i).sub(V(0, base + .16, -.035).applyMatrix4(boots[i].matrix)), d = v.length(); return v.multiplyScalar(Math.max(0, 1 - (L.thigh + L.shin * .82) * 1.07 / d) * glide((through(K) - .1) / .7)); });
       if (back[0].lengthSq() + back[1].lengthSq() < 1e-8) break; if (board) back[0].add(back[1]), back[1] = back[0]; back.forEach((v, i) => { feet[i][0] += v.x; feet[i][1] += v.y; feet[i][2] += v.z; }); setFeet(); }
     [0, 1].forEach(i => { const s = i ? -1 : 1, h = hipJoint(i), an = V(0, base + .16, -.035).applyMatrix4(boots[i].matrix); touch.leg[i] = an.distanceTo(h) / (L.thigh + L.shin * .82);
-      const k = joint(h, an, L.thigh, L.shin * .82, turning(i, put, h, an, V(s * ((board ? .5 : .16 - .1 * back_ - .7 * Math.abs(p.wedge || 0)) + holds.reduce((v, [g, w]) => v + w * ((g.open ? g.open[board && flipX < 0 ? 1 - i : i] : 0) + (g.by ? swerve * g.by.open[board && flipX < 0 ? 1 - i : i] : 0)), 0)), .1 + (board ? 1.1 * K : 0), 1).lerp(swingD.set(0, .3, 1).applyQuaternion(boots[i].quaternion), board ? 0 : .45 * K).lerp(swingD.set(s * .3, 1, .25), put ? put.knee * W : 0).lerp(swingD.set(s, .3, .25), put?.splay ? put.splay[i] * W : 0).lerp(put?.bend ? toward(put.knees[i], h, an, .035) : swingD, put?.bend || 0).lerp(swungKnee(h, an, s, Math.max(0, (put?.swing || 0) - 1), put?.over || 0), Math.min(1, put?.swing || 0))).addScaledVector(o.knee[i], 5 - 4.6 * Math.max(K, W))); const foot = V(0, base + .07, -.035).applyMatrix4(boots[i].matrix), ahead = V().subVectors(k, h.clone().lerp(foot, .5)); if (ahead.z < .02) ahead.z = .02;
+      const k = joint(h, an, L.thigh, L.shin * .82, turning(i, put, h, an, V(s * ((board ? .5 : .16 - .1 * back_ - .7 * Math.abs(p.wedge || 0)) + holds.reduce((v, [g, w]) => v + w * ((g.open ? g.open[board && flipX < 0 ? 1 - i : i] : 0) + (g.by ? swerve * g.by.open[board && flipX < 0 ? 1 - i : i] : 0)), 0)), .1 + (board ? 1.1 * K : 0), 1).lerp(swingD.set(0, .3, 1).applyQuaternion(boots[i].quaternion), board ? 0 : .45 * K).lerp(swingD.set(s * .3, 1, .25), put ? put.knee * W : 0).lerp(swingD.set(s, .3, .25), put?.splay ? put.splay[i] * W : 0).lerp(put?.bend ? toward(put.knees[i], h, an, .035) : swingD, put?.bend || 0).lerp(swungKnee(h, an, s, Math.max(0, (put?.swing || 0) - 1), put?.over || 0), Math.min(1, put?.swing || 0))).addScaledVector(o.knee[i], 5 - 4.6 * Math.max(K, W))); if (live) { const c = swingA.subVectors(an, h).normalize(), d = swingB.subVectors(k, h); d.addScaledVector(c, -d.dot(c)); if (d.lengthSq() > 1e-6) { d.normalize(); const m = melts[i].knee.follow(d.x, d.y, d.z, tick, true); if (m[0] || m[1] || m[2]) k.copy(joint(h, an, L.thigh, L.shin * .82, d.add(swingC.fromArray(m)))); } }
+      const foot = V(0, base + .07, -.035).applyMatrix4(boots[i].matrix), ahead = V().subVectors(k, h.clone().lerp(foot, .5)); if (ahead.z < .02) ahead.z = .02;
       const toe = V(0, 0, 1).applyQuaternion(boots[i].quaternion); ahead.normalize().lerp(toe, .35);
       if (!i) tuck.value = 0; tuck.value += .5 * ease((.3 + V().subVectors(k, h).normalize().dot(V(0, 1, 0).applyQuaternion(bones[0].quaternion))) / .7); setBone(2 + i, h, k, ahead); setBone(4 + i, k, foot, ahead); knees[i].copy(k); feetAt[i].copy(foot);
       if(overlay?.layer.visible){
@@ -880,7 +898,9 @@ export function makeRider(o) {
       carving(p.ready || 0, .175, -.17, .1 + .03 * inside);
       carving(p.loose || 0, .14 - .01 * inside, -.2 - .015 * inside, .07 - .07 * inside);
       if (board && p.glide) lead > 0 ? carving(p.glide, .19, -.14, .06) : toe > 0 ? carving(p.glide, .11, -.2, .1) : carving(p.glide, .19, -.13, -.02);
+      const live_ = p.live?.[i]; if (live_) carving(live_.w * (1 - K), live_.x, live_.y, live_.z); // alive.js
       const low_ = p.drag?.[i]; if (low_) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * low_.x * H, low_.y * H, low_.z * H)), low_.w); // down on the snow, laid right over
+      const flung = p.fling?.[i]; if (flung) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * flung.x * H, flung.y * H, flung.z * H)), flung.w); // thrown up over the head, or out low against it
       if (p.throw) { to.y += s * p.throw * .13 * H; to.x += s * .03 * H * Math.abs(p.throw); to.z -= s * p.throw * .06 * H; }
       if (p.wind) { const [a, b, c, d] = handOf(p.wind, s === p.wind.way, board); to.lerp(at(s * (R.sh * a + b * H), L.torso * c, d * H), p.wind.w); } // takeoff.js
       if(p.counter){
@@ -894,6 +914,15 @@ export function makeRider(o) {
         to.z-=s*p.balance*.10*H;
       }
       if (p.swing) { const swung = p.swing * (1 - .75 * (p.hang || 0)); to.y += .12 * H * swung; to.z += (swung > 0 ? .08 : .13) * H * swung; }
+      // Nothing to do with it: the arm hangs loose, lies on the thigh, carries a pole or goes behind the back (easy.js).
+      const loose_ = p.easy; if (loose_) {
+        const v = loose_.sway[i], from = at(s * R.sh * 1.12, L.sho, 0), spot = swingC.set(0, 0, 0), add = (w, x, y, z) => { if (w > .001) spot.addScaledVector(swingD.set(x, y, z), w); }, reach_ = L.up + L.fore;
+        add(loose_.hang, from.x + s * .03 * H + v[0] * H, from.y - .95 * reach_ + v[1] * H, from.z + .015 * H + v[2] * H);
+        add(loose_.square, from.x + s * .05 * H + v[0] * H, from.y - L.up * .98 - .04 * H + v[1] * H, from.z + L.fore * .82 + v[2] * .5 * H);
+        if (loose_.thigh > .001) { const h_ = hipJoint(i), k_ = knees[i]; swingB.subVectors(k_, h_).normalize(); swingA.set(s * .35, .8, .5); swingA.addScaledVector(swingB, -swingA.dot(swingB)).normalize(); swingD.copy(h_).lerp(k_, .78).addScaledVector(swingA, .062 * H); add(loose_.thigh, swingD.x, swingD.y + v[1] * .3 * H, swingD.z + v[2] * .3 * H); }
+        if (loose_.behind > .001) { const b = at(s * .02 * H, L.torso * (.1 + s * .015), -(.122 + s * .01) * H); add(loose_.behind, b.x, b.y, b.z); }
+        to.lerp(spot, loose_.w * (1 - K));
+      }
       const plant = p.plant ? p.plant[i] : 0; if (plant) to.addScaledVector(at(s * .02 * H, .01 * H, .11 * H).sub(hip), plant);
       const work = strokes?.[i], planted_ = work ? work.on * p.push * (1 - back_) : 0, tall_ = H / 1.78; // poling.js says where the hand and the tip are
       if (p.push) {
@@ -905,9 +934,10 @@ export function makeRider(o) {
       if (p.reach) to.lerp(V(s * (wide + .05), base + .2, .05), p.reach);
       if (K) { // the free arm is thrown up and back, against the grab
         // The legs come up first, then the hand goes round the outside of the knee and down to the ski. Letting go runs the other way.
-        const H1 = ease((K - .14) / .86), bow = Math.sin(Math.PI * H1), rest = to.multiplyScalar(1 - H1); let miss = 0; held[i] = holds.some(([g]) => spot(g, s));
-        for (const [g, w] of holds) { const t = spot(g, s); rest.addScaledVector(t ? t[0] : g.free ? at(s * (R.sh + .27 * H), L.torso * g.free, -.03 * H) : at(s * (R.sh + (g.arm || FREE[+board])[0] * H), L.torso * (g.arm || FREE[+board])[1], (g.arm || FREE[+board])[2] * H), w / K * H1); if (t) { const b = g.by?.hand || AROUND; rest.add(swingD.set(s * b[0], b[1], b[2]).multiplyScalar(bow * w * H).applyQuaternion(torso.quaternion)); } if (t) miss += w * Math.max(0, t[0].distanceTo(shoulder(s, t[0])) - arm); }
+        const H1 = glide((through(K) - .1) / .9), bow = Math.sin(Math.PI * H1), rest = to.multiplyScalar(1 - H1); let miss = 0; held[i] = holds.some(([g]) => spot(g, s));
+        for (const [g, w] of holds) { const t = spot(g, s); rest.addScaledVector(t ? t[0] : g.reach ? at(s * (R.sh + g.reach[+(s < 0)][0] * H), L.torso * g.reach[+(s < 0)][1], g.reach[+(s < 0)][2] * H) : g.free ? at(s * (R.sh + .27 * H), L.torso * g.free, -.03 * H) : at(s * (R.sh + (g.arm || FREE[+board])[0] * H), L.torso * (g.arm || FREE[+board])[1], (g.arm || FREE[+board])[2] * H), w / K * H1); if (t) { const b = g.by?.hand || AROUND; rest.add(swingD.set(s * b[0], b[1], b[2]).multiplyScalar(bow * w * H).applyQuaternion(torso.quaternion)); } if (t) miss += w * Math.max(0, t[0].distanceTo(shoulder(s, t[0])) - arm); }
         touch.gap[i] = miss;
+        if (p.past && !held[i]) to.lerp(at(s * R.sh * 1.12, L.sho, 0).add(swingD.set(s * .13 * H, .45 * H, -.03 * H)), p.past); // upside down on a grab: the other arm goes long past the head
       } else touch.gap[i] = 0;
       // An arm up between you and what you are about to brush past.
       if (p.guard?.[i]) to.lerp(at(s * R.sh * 1.15, L.torso * 1.02, .2 * H), p.guard[i]);
@@ -927,20 +957,24 @@ export function makeRider(o) {
       const met = put?.meet?.[i], join_ = met ? met.w * (1 - busy[i]) : 0, own_ = met && to.clone();
       const meeting = turned => swingC.copy(met.fist ? meetAt[i].fist : meetAt[i].palm).applyQuaternion(turned).negate().add(met.at).sub(own_).multiplyScalar(join_).add(own_);
       if (met) to.copy(meeting(met.turn));
-      to.addScaledVector(o.hand[i], free * (1 - planted_) * (1 - join_)); const sh = shoulder(s, to), taking = held[i] ? ease((K - .35) / .6) * (1 - busy[i]) : 0, boomed = boom ? boom.k[i] * (boom.way === 'high' ? 1 : 0) : 0;
+      if (held[i]) to.lerp(reach(shoulder(s, to), to, arm), 1 - glide((through(K) - .3) / .58)); // the arm is only so long, and it leaves that end smoothly
+      if (live) { const l = swingA.copy(to).sub(torso.position).applyQuaternion(chestTurn), m = melts[i].hand.follow(l.x, l.y, l.z, tick, true), let_ = (1 - planted_) * (1 - join_) * (1 - busy[i]) * (boom ? 1 - boom.k[i] : 1) * (held[i] ? 1 - glide((through(K) - .3) / .58) : 1) * (bearer < 0 ? 1 : 1 - gripK[i]); to.add(swingA.set(m[0], m[1], m[2]).applyQuaternion(torso.quaternion).multiplyScalar(let_)); }
+      to.addScaledVector(o.hand[i], free * (1 - planted_) * (1 - join_)); const sh = shoulder(s, to), taking = held[i] ? glide((through(K) - .3) / .58) * (1 - busy[i]) : 0, boomed = boom ? boom.k[i] * (boom.way === 'high' ? 1 : 0) : 0;
       // The wrist stays back so that the fingers are what reaches the edge. Where it goes depends on how far it can turn, so it takes a few tries.
       const edge = to.clone(), back = to_ => to_.copy(edge).sub(swingC.set(s * EDGE[0] * H, EDGE[1] * H, EDGE[2] * H).applyQuaternion(claspQ).multiplyScalar(taking)); let e;
       if (taking && clasp(s, swingC.subVectors(to, sh).normalize().clone())) back(to);
       for (let tries = taking || met ? 4 : 1; tries--;) {
-      to = reach(sh, to, arm); const bent = turning(2 + i, put, sh, to, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), Math.max(K, busy[i])).lerp(swingC.set(s * .8, -.75, -.1), boomed).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y) + 1.6 * free * clamp(swingD.y * 2))).lerp(swingC.set(s * .25, .3, -.8), out).lerp(put?.bend ? toward(put.elbows[i], sh, to, -.035) : swingC, put?.bend || 0).lerp(swingC.set(s * 1.2, -.05, -.45), bearer < 0 ? 0 : .8 * gripK[i])).addScaledVector(o.elbow[i], free * Math.min(7, .2 / (o.elbow[i].length() || 1)));
-      e = joint(sh, to, L.up, L.fore, bent); if (bearer >= 0 && gripK[i] > .01) e = clearOfGear(i, sh, to, e, bent); if (!(p.pocket > .5) && (p.foot || !(put?.bend > .999))) e = clearOfBody(i, sh, to = to.clone(), e, bent, (1 - taking) * (1 - (p.hands?.[i]?.w || 0)) * (1 - (put?.hold || 0)) * (bearer < 0 ? 1 : 1 - gripK[i]) * (met ? 1 - join_ : 1), slack ? 1 : 0, !tries); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); 
+      to = reach(sh, to, arm); const bent = turning(2 + i, put, sh, to, V(s * (.3 + .35 * flap * flap), -.8, -.7).lerp(V(s * .24, -.85, -.6), Math.max(K, busy[i])).lerp(swingC.set(s * .8, -.75, -.1), boomed).add(swingD.subVectors(to, sh).normalize().set(0, -swingD.z, swingD.y).multiplyScalar(.9 * clamp(1 - 2 * swingD.y) + 1.6 * free * clamp(swingD.y * 2))).lerp(loose_ ? swingC.set(s * (.3 * loose_.hang + .2 * loose_.square + .75 * loose_.thigh + 1.3 * loose_.behind), -.25 * loose_.hang - loose_.square - .4 * loose_.thigh - .15 * loose_.behind, -loose_.hang - .35 * loose_.square - .55 * loose_.thigh - .35 * loose_.behind) : swingC, loose_ ? loose_.w * (1 - K) : 0).lerp(swingC.set(s * .25, .3, -.8), out).lerp(put?.bend ? toward(put.elbows[i], sh, to, -.035) : swingC, put?.bend || 0).lerp(swingC.set(s * 1.2, -.05, -.45), bearer < 0 ? 0 : .8 * gripK[i])).addScaledVector(o.elbow[i], free * Math.min(7, .2 / (o.elbow[i].length() || 1)));
+      if (held[i] && tick) steady(i, sh, to, bent, !tries); else if (!tries) elbowWas[i].on = 0;
+      e = joint(sh, to, L.up, L.fore, bent); if (bearer >= 0 && gripK[i] > .01) e = clearOfGear(i, sh, to, e, bent); if (!(p.pocket > .5) && (p.foot || !(put?.bend > .999))) e = clearOfBody(i, sh, to = to.clone(), e, bent, (1 - taking) * (loose_ ? 1 - loose_.w * (.9 * loose_.behind + .7 * loose_.thigh) : 1) * (1 - (p.hands?.[i]?.w || 0)) * (1 - (put?.hold || 0)) * (bearer < 0 ? 1 : 1 - gripK[i]) * (met ? 1 - join_ : 1), slack ? 1 : 0, !tries); const away = V().subVectors(sh.clone().lerp(to, .5), e); if (away.lengthSq() < 1e-5) away.set(0, .3, 1); 
       /* The upper arm swings without twisting. The turn toward the elbow is then shared down the arm and never goes past what a sleeve
          can follow, so the jacket folds at the shoulder and elbow instead of wringing. */
       { const from = swingA.set(s * .7513, -.66, 0), u = swingB.subVectors(e, sh).normalize(), local = swingD.copy(u).applyQuaternion(q.copy(torso.quaternion).invert());
         const rest = swingC.set(0, 0, 1).applyQuaternion(q.setFromUnitVectors(from, local)).applyQuaternion(torso.quaternion); rest.addScaledVector(u, -rest.dot(u)).normalize();
         away.addScaledVector(u, -away.dot(u)); const a = Math.atan2(swingD.crossVectors(rest, away).dot(u), rest.dot(away)), turn = Math.sign(a) * Math.min(Math.abs(a), .8 * (Math.PI - Math.abs(a)));
         away.copy(rest).applyAxisAngle(u, turn).applyQuaternion(q.setFromUnitVectors(u, swingD.subVectors(to, e).normalize())); setBone(6 + i, sh, e, rest.applyAxisAngle(u, turn * .4)); }
-       setBone(8 + i, e, to, away); hands[i].position.copy(to); hands[i].quaternion.copy(bones[8 + i].quaternion).multiply(q.setFromEuler(wrist.set(free * (.12 + clamp(o.bend[i].x, -.8, .8)), poles.length ? 0 : -s * (.38 * free - 1.9 * (put?.palm?.[i] || 0) * W), free * (-s * .1 + clamp(o.bend[i].z, -.6, .6))))); elbows[i].copy(e); shoulders[i].copy(sh);
+       const clasped = loose_ ? loose_.behind * loose_.w * (1 - K) : 0; // palms turned out, fingers along the back
+       setBone(8 + i, e, to, away); hands[i].position.copy(to); hands[i].quaternion.copy(bones[8 + i].quaternion).multiply(q.setFromEuler(wrist.set(free * (.12 + clamp(o.bend[i].x, -.8, .8)) - (poles.length ? 0 : .4 * clasped), poles.length ? 0 : s * 1.5 * clasped - s * (.38 * free - 1.9 * (put?.palm?.[i] || 0) * W), free * (-s * .1 + clamp(o.bend[i].z, -.6, .6))))); elbows[i].copy(e); shoulders[i].copy(sh);
        if (taking && clasp(s, swingC.subVectors(to, e).normalize().multiplyScalar(.4).addScaledVector(swingD.subVectors(edge, sh).normalize(), .6).normalize().clone())) { // the forearm rolls and the wrist bends, but no further than a real one
          const arm0 = bones[8 + i].quaternion; wristQ.copy(arm0).invert().multiply(claspQ); if (wristQ.w < 0) wristQ.set(-wristQ.x, -wristQ.y, -wristQ.z, -wristQ.w); const long = Math.hypot(wristQ.y, wristQ.w) || 1; wristT.set(0, wristQ.y / long, 0, wristQ.w / long);
          let roll_ = s * 2 * Math.atan2(wristT.y, wristT.w); if (roll_ < (holds.some(([g]) => g.wring) ? -1 : -2.35)) roll_ += Math.PI * 2; roll_ *= s * taking; // always rolls the same way round, so it can't flip halfway into a grab (`wring`: the rocket's hands roll further)
@@ -1181,7 +1215,7 @@ export function makeRider(o) {
   }
   // Skis or board on or off, and the cuffs done up or hanging open. `leave` gives copies to lie in the snow where you stepped out.
   function equip(on) { kit.forEach(m => { m.visible = on; }); }
-  function rest() { tipLag.reset(); prods.forEach(x => x.reset()); partner.reset(); if (boom) { boom.live = false; boom.swing.reset(); boom.perch.reset(); boom.k = [...boom.want]; boom.fade = 1; } gripped.forEach(x => { x.dir = x.drawn = null; }); loose?.reset(); coat?.reset(); for (const x of [...soft_.hand, ...soft_.elbow, ...soft_.knee, ...soft_.foot, soft_.hip, soft_.bag, ...rim, ...hang, ...Object.values(turn)]) x.reset(); lag.forEach(v => v.set(0, 0, 0)); }
+  function rest() { melts.forEach(m => { m.hand.reset(); m.foot.reset(); m.turn.reset(); m.knee.reset(); }); melts.hip.reset(); tipLag.reset(); prods.forEach(x => x.reset()); partner.reset(); if (boom) { boom.live = false; boom.swing.reset(); boom.perch.reset(); boom.k = [...boom.want]; boom.fade = 1; } gripped.forEach(x => { x.dir = x.drawn = null; }); loose?.reset(); coat?.reset(); for (const x of [...soft_.hand, ...soft_.elbow, ...soft_.knee, ...soft_.foot, soft_.hip, soft_.bag, ...rim, ...hang, ...Object.values(turn)]) x.reset(); lag.forEach(v => v.set(0, 0, 0)); }
   function buckles(tight) { cuffs.forEach(c => { c.scale.set(H / 1.82 * (tight ? 1 : 1.16), 1, H / 1.82 * (tight ? 1 : 1.24)); c.rotation.x = tight ? 0 : -.07; }); }
   // The skis or board on their own, lying flat with the tips along z.
   function leave() { const g = new THREE.Group(); g.userData.tails = tails; packs.forEach((x, i) => { const c = x.clone(); c.position.copy(lying[i]); c.quaternion.identity(); g.add(c); }); return g; }

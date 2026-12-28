@@ -117,6 +117,7 @@ b-split|powder|3|Splitboard uphill|b-pow|skin|Split the board and fit the skins;
   for(const [id,name,grab,level,needs,legs,hand,aliases] of `
 eagle|Spread eagle|eagle|2|pop|Legs swing straight out to the sides.|Arms wide, chest up. Snap the feet back under you to land.|no grab
 daffy|Daffy|daffy|3|eagle|One leg kicks forward and the other back, like a big stride.|Both knees stay long. Scissor back to level before landing.|no grab
+scratch|Backscratcher|scratch|4|daffy|Both knees bend and the heels come up behind you, so the tips point down at the snow.|One arm high for balance. Swing the feet back under you early, before the tips can touch.|back scratcher no grab
 seaman|Screamin’ seaman|seaman|4|daffy|Each ski crosses to the other side of the body.|Uncross the way you went in, tips and tails clear, before landing.|screaming seaman crossed
 genie|Genie|genie|5|seaman,mute|Legs cross as in a screamin’ seaman.|The hand reaches across to the crossed ski and holds it there.|crossed grab
 nosegrab|Nose grab|nose|4|safety|Tips come up while the legs stay fairly long.|Same-side hand takes the front tip.|tip
@@ -146,7 +147,7 @@ b-rocket|Rocket|rocket|4|b-nose|Front knee to the chest, back leg long.|Both han
     ['Start backwards.','Track one complete turn from takeoff.','Finish backwards.'],'Use the tips to tell switch from forward.');
   /* The rest of the spin list. `more` marks tricks that can add to your level and attributes but never hold them back. */
   const later=[], turned=n=>(n/360)+(n===360?' turn':' turns');
-  more=true;
+  more=true;lookup('scratch').more=true;
   add('zero','Zero spin','ski',3,['pop','switch'],{kind:'jump',sw:1},['Come in switch, looking over one shoulder.','Pop evenly and keep the skis pointing the same way.','Land switch, still looking downhill.'],'Resist the urge to turn. Quiet shoulders keep it at zero.','switch straight air switch zero 0 spin');
   const upright=(id,n,needs,sw)=>add(id,(sw?'Switch ':'')+n,'ski',5,needs,{kind:'jump',spin:n,...(sw?{sw:1}:{})},
     [sw?'Come in switch with speed.':'Use a jump with real airtime.','Head and shoulders first, then stay small for '+turned(n)+'.',(n/180+(sw?1:0))%2?'Spot late and land switch.':'Spot late and land forward.'],'Get the spin below it automatic first.');

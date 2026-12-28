@@ -6,7 +6,7 @@ const HOWTO=(()=>{
   function reach(dial,grab){
     const i=dial.ring.findIndex(([a])=>a===grab);if(i>=0)return {sector:i,twice:false};
     const j=dial.ring.findIndex(([,b])=>b===grab);if(j>=0)return {sector:j,twice:true};
-    const k=dial.rest.indexOf(grab);return k<0?null:{sector:-1,twice:k>0};
+    const k=dial.rest.indexOf(grab);return k<0?null:{sector:-1,twice:k>0,thrice:k>1};
   }
   /* Moves with a roll of the stick: from one side round to another, as you pop. */
   function rolled(m){
@@ -52,7 +52,7 @@ const HOWTO=(()=>{
         if(m.over)add('Rotation',hold[0],`start the spin first with ${c[side]}, then ${hold[1]}`);else add('Rotation',...hold);
       }
       const g=m.grab&&reach(dial,m.grab);
-      if(g){const say=g.sector<0?`${c.hold} in the middle, without picking a side`:c.grab(g.sector);add('Grab',[g.sector<0?['hold']:['grab',g.sector]],`${g.twice?'as soon as you are up, tap that way once and then ':''}${say}. ${g.twice?'Two taps give this version.':'Keep it there for more style.'}`);out.at(-1).twice=g.twice;}
+      if(g){const say=g.sector<0?`${c.hold} in the middle, without picking a side`:c.grab(g.sector);add('Grab',[g.sector<0?['hold']:['grab',g.sector]],`${g.thrice?'as soon as you are up, tap twice in the middle and then ':g.twice?'as soon as you are up, tap that way once and then ':''}${say}. ${g.thrice?'Three taps give this one.':g.twice?'Two taps give this version.':'Keep it there for more style.'}`);out.at(-1).twice=g.twice;}
       add('Landing',[],`${c.free} as the snow comes up. You level out by yourself${m.kind!=='pipe'&&((m.spin||0)+(m.flip||0))/180%2?', and ride away '+(m.sw?'forward':'switch'):''}.`);
       return out;
     }
