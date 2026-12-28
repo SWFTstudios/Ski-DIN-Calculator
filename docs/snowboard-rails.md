@@ -16,3 +16,7 @@ Read by eye from stills of street, contest and lesson clips (angles about ±15 d
 On and around steel `FLOW` in `public/freeride.js` caps how fast legs, back and shoulders move, so nothing jumps as you touch or leave.
 
 Names follow Snowboard Addiction's guide to naming jib tricks: noseslide is a boardslide over the front foot, tailslide goes on with the back foot, and a blunt slide is all the way across the rail onto just the tail. "Noseblunt slide" for all the way across onto the nose is our reading.
+
+## Across two rails
+
+Skis or a board turned sideways rest on two rails, boxes or ledges side by side when the gap is shorter than they are and the tops are within 14 cm (`other` in `public/freeride.js`, for skis too). `p.rail` is the one you landed on and `p.twin` the other. You stay where you came down in between, and nothing tips you but a long push. When one of them stops first, or you are knocked off, `comeDown` decides between a step, a stumble and a fall, as on one rail. With Help on, turning across above the gap brings you down on both; with Help off you have to be within reach. Tests: `test/tworails.test.mjs`.
