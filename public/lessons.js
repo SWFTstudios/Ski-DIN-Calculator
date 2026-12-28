@@ -68,7 +68,7 @@ function studySteps(t,goofy=false){
       'Pause halfway. Which shoulder opens toward the landing first?',
       axis?'Orbit to the side and compare the tilt of the torso with the turn of the hips. Off-axis tricks require supervised progression.':'Follow the head and leading shoulder. Look for the legs turning with the hips rather than a twist only at the waist.',
       'Airborne. Compare the base direction with the landing slope. There is no snow pressure here.');
-    if(m.grab)add(spin||axis?12.3:lip,15.6,['daffy','eagle','seaman'].includes(m.grab)?'Shape in the air':'Find the grip',
+    if(m.grab)add(spin||axis?12.3:lip,15.6,['daffy','eagle','scratch','seaman'].includes(m.grab)?'Shape in the air':'Find the grip',
       hand||c,'Keep the landing in view when it comes around. Pause and orbit to inspect the hand position.',
       hand?'Bring the equipment toward the hand by folding the legs. Compare each knee with the other and check that the chest stays lifted.':b,
       'Airborne. Check the distance between the feet and hips at the apex. The equipment should return beneath the rider before touchdown.');

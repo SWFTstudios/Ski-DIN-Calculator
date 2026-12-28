@@ -21,10 +21,11 @@ import {roar} from './arena.js';
 import {bibColour} from './bib.js';
 import {makeCourse,RUNS,loadRun,hasRun,wayOf,rootOf,turnsOf,partAt,mountainOf} from './course.js';
 import {spotAt} from './city.js';
+import {clipBoxes,makeClip} from './rooms.js';
 import {PLACES,rejoin,begin,bodies,gone,howMany,place as findSpot,spotOf,step as rideOn,suits} from './crowd.js';
 import {atBase,newDay,placeOf,wanted} from './population.js';
 import {vistaOf,ALSO} from './vista.js';
-import {makeWild,shareOf} from './wild.js';
+import {makeWild,shareOf,sprouts} from './wild.js';
 import {makeCrowdView} from './crowdview.js';
 import {isHerd,makeHerd} from './herd.js';
 import {makeBaseView} from './baseview.js';
@@ -56,7 +57,7 @@ import {DEEP,makeClouds,makeTrench} from './powder.js';
 import {makePrints} from './prints.js';
 import { breeze } from './flow.js';
 import {makeRoam} from './roamview.js';
-import {makeArrivals,ARRIVALS} from './arrival.js';import {makeLiftEar} from './liftsound.js';
+import {makeArrivals,ARRIVALS} from './arrival.js';import {makeLiftEar} from './liftsound.js';import {underfoot} from './onfoot.js';
 import {keepOut,nearest,villageOf} from './village.js';
 import {makeHunt} from './finds.js';
 import {makeFindsView} from './findsview.js';
@@ -231,7 +232,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const see = ride ? mountain.see : 620, o = now_ = goes ? airAtHour(h, skyFor(a.sky, mountain.mist), wallClock(), see) : airAt({ time: on ? 'night' : a.time === 'own' || a.time === 'night' ? ride && course.decor.time || 'day' : a.time, sky: hall ? 'blue' : skyFor(a.sky, mountain.mist) }, wallClock(), see);
     if (fresh || goes) SUN.set(...o.sun).normalize();
     if (fresh) { lay(ride ? course : null); laid.copy(SUN); } else if (goes && laid.distanceTo(SUN) > .06 && ambience.turn(SUN.toArray())) laid.copy(SUN);
-    scene.userData.night = !!on || o.cover > .5; light.air(o, hall, o.see); if (ride) far.look(hall ? null : vistaOf(rootOf(where), mountainOf(where))); far.air(o, on, ride && mountain.north, ride && !on); far.visible = !hall;
+    scene.userData.night = !!on || o.cover > .5; light.air(o, hall, o.see); if (ride) far.look(hall ? null : vistaOf(rootOf(where), mountainOf(where))); far.air(o, on, ride && mountain.north, ride && !on, ride && course.decor.newyork); far.visible = !hall;
     // Powder, spray and tracks are not lit by the lamps, so they get the light of the hour here.
     const k = o.dust, put = (c, v) => c.setRGB(...v, THREE.SRGBColorSpace);
     put(puff.material.color, k); put(track.material.color, on ? [.667, .706, .792] : k); holes.material.color.set(on ? '#3c465e' : '#7688a8'); clouds.colour(on ? '#aeb8cc' : put(hue, k));
@@ -248,7 +249,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if ((idle += dt) > 2) { idle = 0; settle(false); }
   }
   // Snow in the air, for the picture `cam` is about to take. `real` is 0 when the camera has just jumped.
-  const snowing = (cam, real, tall = canvas.clientHeight) => flakes.show(cam, mode === 'ride' && !mountain.hall && !den && now_ ? now_.fall : 0, FLAKES[step], now_?.flakes, real, tall);
+  const under = () => !!course.city?.roof && course.city.roof(cam.position.z, cam.position.x, cam.position.y - 1) < 1e6; // no snow falls under a roof
+  const snowing = (cam, real, tall = canvas.clientHeight) => flakes.show(cam, mode === 'ride' && !mountain.hall && !den && !under() && now_ ? now_.fall : 0, FLAKES[step], now_?.flakes, real, tall);
   const mine = { get last() { return lastMark; }, set last(v) { lastMark = v; } };
   /* Boots, mittens, knees and wherever you sit or lie leave prints (prints.js), and powder puffs up as they go in and come out. */
   function steps(p, r, own, dt) {
@@ -361,7 +363,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     arrivals.stop();    if(course.spots.includes(o)||o.course===course)stood=o;
     scatter();
     Object.assign(P,spawn(course,o.s,o.x),{base:o.base,v,going:v>0});P.startLine=o.name;course.at(P);
-    P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);tp.fill(0);lastMark=null;prints.clear();mine.stand={};lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
+    P.grade=course.pitch(P.s,P.x);P.vy=P.v*P.grade/Math.hypot(1,P.grade);tp.fill(0);lastMark=null;prints.clear();mine.stand={};lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
     mountain.build();snap=true;
   }
   function atTurn(dt){
@@ -469,7 +471,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       reel.owed%=1;mark(P,me,mine,dt);
     }
     others=bots.filter((b,i)=>{const p=b.p, ok=reel.bots[i]?.(p,f.src,course);if(ok&&p.shown)return true;if(b.r)b.r.root.visible=false;return false;});
-    crowd.draw(others,course,bodies({phone:device.phone,step}));
+    crowd.draw(others,course,bodies({phone:device.phone,step}),1.2); // friends may stand right by the lens
   }
   // The grab you get when one hand is busy with the camera pole.
   const freed=(board,id)=>{const s=me?.o.selfie?.on?me.o.selfie:me?.o.cell;return s?.on?SELFIE.free({pole:1,poleHand:s.hand,board,goofy:!!me.o.goofy},id):me?.boom?SELFIE.free({boom:1,board,goofy:!!me.o.goofy},id):id;};
@@ -479,7 +481,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     p.skiHalf=r.half;
     p.skiWidth=(r.o.waist||88)/1000;
     p.gear=p.taught?null:r.ride;p.give=r.plank.give;p.rests=r.plank.rests; // how their own skis or board ride (shapes.js), bend and touch the snow. Lessons are the same for everyone
-    p.level=p.taught||r.o.assist||'beginner';p.help=p.taught?null:r.o.help||null;p.goofy=!!r.o.goofy;p.board=r.board;p.boom=!!r.boom;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;p.dinFit=r.o.dinFit||guessDin(r.o.kg||74,p.level);p.din=r.o.din||p.dinFit;p.quickKit=!!r.o.quick;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
+    p.level=p.taught||r.o.assist||'beginner';p.help=p.taught?null:r.o.help||null;p.free=r.o.tricks!=='guided'&&!p.lab;p.goofy=!!r.o.goofy;p.board=r.board;p.boom=!!r.boom;p.kg=(r.o.kg||74)+10;p.tall=((r.o.cm||175)/175)**2;p.dinFit=r.o.dinFit||guessDin(r.o.kg||74,p.level);p.din=r.o.din||p.dinFit;p.quickKit=!!r.o.quick;wield(p,r.o.selfie?.on?r.o.selfie:r.o.cell);
   }
   function player(dt){
     P.own=true;P.onward=!match&&!solo&&!split.on&&!course.decor?.indoor&&!course.city&&!course.street;P.rooms=!(split.on||solo||reel);if(dt)input?.(dt,P); // nothing steers this rider but whoever holds the controls
@@ -498,7 +500,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const x=r.root.position.x,way=p.turn+course.turned(p.s), vz=p.v*Math.cos(way)*.55,vx=p.v*Math.sin(way)*.55*Math.cos(p.wall||0); // which way you are going in the world, bends included
     bite(p,r,way);
     if(p.surface==='snow'&&p.v>1.4){
-      const deep=p.soft, thick=Math.max(0,Math.min(1,(deep-DEEP)/.35)), fall=Math.min(0,p.vy)*.6, fast=Math.min(1,p.v/12), across=Math.abs(p.slash), edge=Math.abs(p.edge), rest=p.brake*(1-across);
+      const deep=p.soft, thick=Math.max(0,Math.min(1,(deep-DEEP)/.35)), fall=Math.min(0,p.vy)*.6, fast=Math.min(1,p.v/12), across=Math.max(Math.abs(p.slash),p.stumKind===4?.8*p.stum:0), edge=Math.abs(p.edge), rest=p.brake*(1-across);
       // Deep snow: a wall of it off the outside of each turn, a wash past the shins between them, and a burst when you drop into it.
       if(thick){const {way,side,half}=wake(p,r), drop=Math.max(0,Math.min(1,(p.sinkV||0)/1.1-.25));
         clouds.ride({x,y:mountain.ground(p.s,p.x),z:p.s,vx:Math.sin(way)*p.v,vz:Math.cos(way)*p.v,v:p.v,vy:p.v*(course.height(p.s+Math.cos(p.turn),p.x+Math.sin(p.turn))-course.height(p.s,p.x)),deep:thick,edge:Math.min(1,edge+across*.7),side,half,burst:was==='air'?1+(p.plunge||0):drop,wall:p.plunge>.12&&p.touchAge<.55?p.plunge*(1-p.touchAge/.55):0});}
@@ -509,6 +511,10 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       }
       // Edges throw snow to the outside of the turn, and hardly any at walking pace. A wedge pushes a little out of the way, low down.
       if(p.v>2&&(edge>.34-.2*deep||rest>.25))spray(x,p.y,p.s,Math.floor((edge*2.4*(1+.6*deep)*(1-.6*thick)+rest*2.4)*fast**1.5+Math.random()),vx-Math.sign(p.edge)*2.6*edge*Math.cos(p.base),vz+rest+Math.sign(p.edge)*2.6*edge*Math.sin(p.base),(1+.5*deep)*(1-.4*rest),deep,null,fall);
+      // Laid out over the top of a mound, the edge cuts deep and throws a cloud off the crest that hangs there after you.
+      if(p.sweep>.25){const k=-Math.sign(p.sweepSide||1), side=[Math.cos(way)*k,-Math.sin(way)*k];
+        clouds.ride({x:x+side[0]*.1,y:p.y+.3,z:p.s+side[1]*.1,vx:Math.sin(way)*p.v*.6,vz:Math.cos(way)*p.v*.6,v:9,deep:1.6*p.sweep,edge:p.sweep*.8,side:side.map(v=>v*.35),half:r.half,burst:0,wall:0});
+        if(Math.random()<.5)spray(x,p.y,p.s,2,vx*.4+side[0],vz*.4+side[1],1,deep,null,.8);}
       if(Math.abs(p.pivotRate)>1)spray(x,p.y,p.s,2,vx-p.pivotRate*.5,vz,.55,deep);
       // On the nose or tail, the bent end of the skis pushes a little snow up where it digs in.
       if(!p.board&&Math.abs(p.press)>.7&&Math.random()<p.v/14)spray(course.centre(p.s)+p.x,p.y,p.s,1,vx,vz*1.25,.45,deep);
@@ -631,7 +637,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     indoors.draw(dt,{me:P,hidden:()=>false,eye:cam.position,tall:me?.H,alone:!den||split.on||!!reel,clear:browse.k>.3&&browse.eye?inShot:null});
   }
   // The camera comes in with you and stays on this side of the walls.
-  const keepIn=(eye,at)=>{if(den&&lodge.now?.seen){const head=[course.centre(P.s)+P.x,P.y+1.5*Math.sqrt(P.tall||1),P.s], k=clip(den,head,eye);
+  const boxedIn=makeClip(), keepIn=(eye,at,real)=>{if(course.city?.inside){const head=[P.x,P.y+1.35*Math.sqrt(P.tall||1),P.s], floor=(s,x)=>course.height(s,x), way=course.turned(P.s)+P.turn;if(real===undefined)clipBoxes(course.city,floor,head,eye);else{if(snap)boxedIn.reset();boxedIn.step(course.city,floor,head,eye,[P.v*Math.sin(way),P.vy||0,P.v*Math.cos(way)],real);}return eye;}if(den&&lodge.now?.seen){const head=[course.centre(P.s)+P.x,P.y+1.5*Math.sqrt(P.tall||1),P.s], k=clip(den,head,eye);
     if(at)for(let i=0;i<3;i++)at[i]+=(head[i]-(i===1?.35:0)-at[i])*(1-k);}return eye;}; // boxed in, it looks at you
   // The same people are there every time (smalltalk.js), your friends among them first.
   const pals=makeFriends(), castOf=name=>{const own=pals.list(name).map(f=>f.id.split('#')[1]).filter(k=>/^\d+$/.test(k)).map(Number).slice(0,24), left=[];for(let i=0;left.length<160;i++)if(!own.includes(i))left.push(i);const order=[...own,...left];return (i,staff)=>whoIs(name,staff?i:order[i],staff);};
@@ -712,7 +718,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function matchUp(){
     endTape();const at=match.line();if(!at)return false;late=0;
     if(course.open)put({name:'Contest',s:at.s,x:at.x,base:at.base});
-    else{Object.assign(P,spawn(course,at.s,at.x));P.grade=course.pitch(P.s);P.vy=0;P.heading=P.yaw=0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;mountain.build(P.s-60,P.s+130);}
+    else{Object.assign(P,spawn(course,at.s,at.x));P.grade=course.pitch(P.s,P.x);P.vy=0;P.heading=P.yaw=0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;mountain.build(P.s-60,P.s+130);}
     P.startLine='Contest';turn=null;turns=[];empty();match.rivals.forEach(r=>{r.b.shown=true;r.b.out=false;r.b.gap=1;});gate=true;snap=true;return true;
   }
   function company(dt,gap=s=>Math.abs(s-P.s),clear=true){
@@ -768,6 +774,12 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     changed() { lens(); snap = true; follower.reset(); onArrive({ on: arrivals.films(), aboard: arrivals.holds(), lift: !!course.open }); } });
   // What there is to hear from here: the snow, the lift on one side, the snow guns on the other, and whoever rides past.
   let slowed=1, partyOn=true;const hearSide=new THREE.Vector3(), liftEar=makeLiftEar();
+  // Dry grass within a step of s, x, from the same squares that draw it.
+  const beds=new Map();let bedsOf=null;
+  function plants(s,x){
+    if(bedsOf!==course||beds.size>40){beds.clear();bedsOf=course;}const a=Math.floor(s/12), b=Math.floor(x/12), id=a+' '+b;
+    if(!beds.has(id))beds.set(id,course.decor?.look?[]:sprouts(course,a,b));return beds.get(id).some(o=>Math.hypot(o.s-s,o.x-x)<.45);
+  }
   function listen(f,span,dt,p=P,turned=false,inside=view==='eye'||view==='action'&&fromInside(action)){
     const to=f?.hear||hear;if(!to)return;
     if(f){if(!f.cut)slowed=Math.min(1,dt/span);}else slowed=rate;
@@ -776,7 +788,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // The stage and the fires of the nearest village, on the side you really have them.
     const town=nearest(villageOf(course),p.s,p.x), way=p.turn+(course.open?p.base||0:0), from=(o,reach)=>{const a=o.s-p.s,b=o.x-p.x,d=Math.hypot(a,b),r=b*Math.cos(way)-a*Math.sin(way);return {near:Math.max(0,1-d/reach)**2,pan:-r/(d+3)};}, sounds=(kind,reach)=>town?.far<300?loudest(town.base.pieces.filter(o=>o.kind===kind).map(o=>from(o,reach))):null;
     const quiet=o=>o&&den?{...o,near:o.near*.3}:o;
-    to(p,{cheers:p===P?cheers:null,rate:slowed,party:partyOn?quiet(sounds('stage',150)):null,fire:den?.S.fire?from((([s,x])=>({s,x}))(den.outof(den.S.fire.x,den.S.fire.z)),14):sounds('fire',13),cut:!!f?.cut||turned,indoor,inside,storm:indoor||den||!now_?0:now_.wind-1,down:p.s/course.finish,off:Math.abs(p.x)-half,soft:course.snow(p.s,p.x),
+    to(p,{cheers:p===P?cheers:null,rate:slowed,party:partyOn?quiet(sounds('stage',150)):null,fire:den?.S.fire?from((([s,x])=>({s,x}))(den.outof(den.S.fire.x,den.S.fire.z)),14):sounds('fire',13),cut:!!f?.cut||turned,indoor,inside,den:!!den,under:p.foot?underfoot(course,p.s,p.x,p.y,{cold:!!mountain.dark||['night','dusk'].includes(now_?.time),fires:!den&&town?.far<90?town.base.pieces.filter(o=>o.kind==='fire'):[],plants}):null,town:!!(course.city||course.street),woods:course.open&&course.woods?([[0,0],[30,0],[-30,0],[0,30],[0,-30]].reduce((n,[a,b])=>n+course.woods(p.s+a,p.x+b),0)/2.5):undefined,storm:indoor||den||!now_?0:now_.wind-1,down:p.s/course.finish,off:Math.abs(p.x)-half,soft:course.snow(p.s,p.x),
       heli:arrivals.on?arrivals.loud(cam.position,hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,crowd:venue.on?venue.noise(cam.position,hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,lifts:course.open&&course.view?.lines?liftEar.step(course.view.lines,course.view.phase,cam.position.toArray(),hearSide.setFromMatrixColumn(cam.matrixWorld,0)):null,seat:arrivals.seat(),lift:indoor||course.open||course.city||p.s>course.finish+14?null:pass(6+Math.round((p.s-6)/56)*56,-half-9.5,48),
       gun:loudest(course.decor.guns.map(s=>pass(s,course.half(s)+3.2,34))),
       other:loudest([...bots,...friends.values()].filter(b=>b.r?.root.visible&&b.p.surface==='snow'&&b.p.v>1).map(b=>{const o=pass(b.p.s,b.p.x,22);o.near*=Math.min(1,b.p.v/12)*(.5+Math.abs(b.p.edge)+b.p.brake);return o;}))});
@@ -844,14 +856,14 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       const up=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0; lastAir+=(up-lastAir)*(1-Math.exp(-real*5));
       course.at?.(P); const x=me.root.position.x; let fov;
       if(handView()&&!still){me.cloth(dt, outside);dressedAt=clock;} // the camera is in your hand, so the arm has to be where it will be drawn
-      if(rest){fov=rest.step(cam,me.root.position,me.H,P,course,mountain.ground,real,tall,steady,circling);if(den)cam.position.fromArray(keepIn(cam.position.toArray()));listen(null,1,dt,{...P,v:0,vy:0,rail:null,surface:'snow',edge:0,brake:0,slash:0,skid:0,pivotTurn:0,down:0,hop:0,fix:null},true,false);}
+      if(rest){fov=rest.step(cam,me.root.position,me.H,P,course,mountain.ground,real,tall,steady,circling);if(den||course.city?.inside)cam.position.fromArray(keepIn(cam.position.toArray()));listen(null,1,dt,{...P,v:0,vy:0,rail:null,surface:'snow',edge:0,brake:0,slash:0,skid:0,pivotTurn:0,down:0,hop:0,fix:null},true,false);}
       else if(filmed()){const c=arrivals.camera(tall);cam.position.set(...c.eye);cam.up.set(0,1,0);cam.lookAt(...c.at);fov=c.fov;if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}}
       else if(view==='eye'){firstPerson(cam,me,P,course,gaze,mem,real,steady,much);fov=(tall?96:80)+Math.min(1,P.v/24)*6;}
       else if(view==='action'){aimAction(cam,me,P,course,action,actionMem,mem,gaze,running||f?dt:0,{cut:snap,calm:steady,ground:mountain.ground,much:set});fov=cam.fov;}
       else if(selfView()){aimSelf(cam,me.stick(dt,snowAt),me,P,course,self||{},selfMem,dt,{cut:snap,much:set});fov=cam.fov;stuck=true;}
       else if(cellView()&&cell){aimCell(cam,me.stick(dt,snowAt),me,P,course,cell,cellMem,mem,gaze,dt,{cut:snap,much});fov=cam.fov;stuck=true;}
       else if(f&&CREW.includes(view)){
-        const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,much,filmer:f.filmer,angle:f.angle});
+        const c=reel.crew.shot(view,f.src,{look:f.look,size:f.size,tall,much,filmer:f.filmer,angle:f.angle,spot:f.spot});
         if(c.post!==reel.post)snap=true;reel.post=c.post;gaze.track=null;roll=0;
         cam.position.set(...c.eye);cam.lookAt(...c.at);cam.rotateZ(c.roll);focal=c.far;
         fov=c.fov;if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
@@ -870,7 +882,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         else gaze.track=null;
         hold+=((gaze.drag?1:0)-hold)*(running?1-Math.exp(-real*7):1);
         if(running&&!still)handT+=real;hand.lift(cam);
-        keepIn(c.eye,c.at);aim(...c.eye,...c.at,snap?1:Math.max(hold,1-Math.exp(-real*c.k)));if(den)cam.position.fromArray(keepIn(cam.position.toArray()));fov=c.fov*(f?.tight||1); // the coach stands closer
+        keepIn(c.eye,c.at,Math.max(0,real));aim(...c.eye,...c.at,snap?1:Math.max(hold,1-Math.exp(-real*c.k)));if(den||course.city?.inside)cam.position.fromArray(keepIn(cam.position.toArray()));fov=c.fov*(f?.tight||1); // the coach stands closer
         const bank=(P.rail?P.tip*.026:P.edge*.047)*(view==='near'?1:view==='mid'?.65:.3);
         roll+=(bank-roll)*(1-Math.exp(-Math.max(0,real)*6));
         if(!steady)cam.rotateZ(roll+P.ripple*.12*held.hand);
@@ -1128,7 +1140,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       P.startLine=f?f.name:o?o.name:course.decor.indoor?laneName(lane):'Course';
       if(f){P.v=f.kind==='rail'?9:f.kind==='pipe'?11:f.kind==='banks'?6:14;P.going=true;}
       if(o){P.v=o.v;P.going=true;}
-      P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
+      P.grade=course.pitch(P.s,P.x);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       scatter();
       mountain.build(P.s-60,P.s+130);
       split.line();
@@ -1159,7 +1171,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       }
       s=Math.max(4,Math.min(course.finish-40,s));x=Math.max(1-course.half(s),Math.min(course.half(s)-1,x));
       for(let i=0;i<40;i++){const f=course.features.find(f=>f.kind!=='roller'&&s>f.s-2&&s<f.s+f.end+1&&Math.abs(f.x-x)<(f.width||f.w)/2+1);if(!f)break;s=Math.max(4,f.s-4);if(s===4)break;}
-      this.resetRun();Object.assign(P,spawn(course,s,x));P.startLine=name||'Your spot';P.grade=course.pitch(s);P.vy=0;tp.fill(0);lastMark=null;Object.assign(mem,eyes());gaze.a=gaze.e=0;
+      this.resetRun();Object.assign(P,spawn(course,s,x));P.startLine=name||'Your spot';P.grade=course.pitch(s,P.x);P.vy=0;tp.fill(0);lastMark=null;Object.assign(mem,eyes());gaze.a=gaze.e=0;
       turns=turnsOf(where).filter(t=>t.s>s+100);scatter();mountain.build(s-60,s+130);snap=true;split.line();this.ride();
     },
     /* Arrive where you are standing now, if this place has a way of arriving. `drop` goes straight to the jump. */
@@ -1167,15 +1179,16 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // What stands on a run, for its picture in the menu: {finish, half, features, spots}. Its ground must be there already.
     lookAt(name){const c=name===where?course:makeCourse(wayOf(name));return {finish:c.finish,half:s=>c.half(s),features:c.features.filter(f=>f.kind!=='roller'),spots:c.open?[]:c.spots||[]};},
     // For lessons: stand or roll at one exact spot, with nobody else on the hill.
-    dropAt({s=4,x=0,v=0,sw=false,level}={}){
-      arrivals.stop();endMatch();gate=false;endTape();Object.assign(P,spawn(course,s,x));P.startLine='Lesson';P.taught=level;if(level)P.level=level;P.v=v;P.going=v>0;
-      P.grade=course.pitch(P.s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
+    dropAt({s=4,x=0,v=0,sw=false,level,turn=0,lab=false}={}){
+      arrivals.stop();endMatch();gate=false;endTape();Object.assign(P,spawn(course,s,x));P.startLine='Lesson';P.lab=lab;P.taught=level; // in the lab a spin stops when you let go, so the listed controls give the listed trick
+      if(level)P.level=level;P.v=v;P.going=v>0;
+      P.grade=course.pitch(P.s,P.x);P.vy=P.v*P.grade/Math.hypot(1,P.grade);P.heading=P.yaw=sw?Math.PI:0;P.turn=turn;P.yaw+=turn;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;
       mountain.build(P.s-60,P.s+130);split.line();this.ride();
     },
     // On a mountain with no edges: drop in at any spot, rolling the way you like. {s,x,base,v,name}
     dropNear(o){if(!course.open)return;gate=false;endTape();turn=null;put(o,o.v||0);split.line();this.ride();},
     hall:()=>!!mountain.hall,
-    alone(on){if(!on)P.taught=undefined;if(solo!==!!on){solo=!!on;settle();}},
+    alone(on){if(!on){P.taught=undefined;P.lab=false;}if(solo!==!!on){solo=!!on;settle();}},
     // {time, sky} from weather.js. Gives back what is picked and what it is like right now.
     // The lamp on your helmet, which comes on at night.
     lamp(on){lampOn=!!on;if(!running&&me)once();},
@@ -1213,7 +1226,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       this.resetRun();let s=Math.max(4,at.s-7);const x=Math.max(-course.half(s)+1,Math.min(course.half(s)-1,at.x+1.4));
       for(let i=0;i<20;i++){const o=course.features.find(o=>o.kind!=='roller'&&s>o.s-3&&s<o.s+o.end+1&&Math.abs(o.x-x)<(o.width||o.w)/2+1);if(!o)break;s=Math.max(4,o.s-4);if(s===4)break;}
       if(course.open){const b=f.p.base||0, c=Math.cos(b), k=Math.sin(b);put({name:'Friend',s:at.s-3*c-2*k,x:at.x-3*k+2*c,base:b},Math.min(12,f.p.v));return true;}
-      Object.assign(P,{s,x,v:Math.min(12,f.p.v),going:true});P.y=course.height(s,x);P.grade=course.pitch(s);P.vy=P.v*P.grade/Math.hypot(1,P.grade);mountain.build(s-60,s+130);snap=true;return true;
+      Object.assign(P,{s,x,v:Math.min(12,f.p.v),going:true});P.y=course.height(s,x);P.grade=course.pitch(s,P.x);P.vy=P.v*P.grade/Math.hypot(1,P.grade);mountain.build(s-60,s+130);snap=true;return true;
     },
     stats(){return P;},trip(){return catchEdge(P,course);},hunt, // The ride as the small map wants it, and where a spot on the hill is in the picture.
     atlas(){return {course,p:P,run:where,turns:match||solo||split.on||friends.size||P.foot?[]:turns,mates:[...[...friends.values()].filter(f=>f.run===where&&f.r.root.visible),...match?others:[]].map(f=>({s:f.p.s,x:f.p.x}))};},
@@ -1229,7 +1242,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       return {eyes:flat(p.eyes),sight:flat(p.eyes.clone().addScaledVector(p.gaze,1.1)),shoulders:all('shoulders'),hips:all('hips'),knees:all('knees'),feet:all('feet'),inside:view==='eye',at:at?flat(v3.set(course.centre(at.s)+at.x,at.y,at.s)):null};
     },
     // `way` is measured on the trail map, against the clock from straight up.
-    roam(){const w=P.base+P.turn, a=course.open&&course.onMap(P.s,P.x), b=a&&course.onMap(P.s+Math.cos(w),P.x+Math.sin(w));return a?{at:a,way:Math.atan2(a[0]-b[0],a[1]-b[1]),spots:course.spots,down:course.trails.length}:null;}, place(){course.at?.(P);P.y=course.height(P.s,P.x);P.grade=course.pitch(P.s);P.lie=-Math.atan(P.grade);mountain.build(P.s-60,P.s+240);snap=true;}, features(){return course.features;},
+    roam(){const w=P.base+P.turn, a=course.open&&course.onMap(P.s,P.x), b=a&&course.onMap(P.s+Math.cos(w),P.x+Math.sin(w));return a?{at:a,way:Math.atan2(a[0]-b[0],a[1]-b[1]),spots:course.spots,down:course.trails.length}:null;}, place(){course.at?.(P);P.y=course.height(P.s,P.x);P.grade=course.pitch(P.s,P.x);P.lie=-Math.atan(P.grade);mountain.build(P.s-60,P.s+240);snap=true;}, features(){return course.features;},
     party(v){partyOn=v;}, // the music at the stage
     drive(x,y){P.move=x; P.gas=y;},
     ring:board=>dial(board),

@@ -4,10 +4,11 @@ function makeControlsUI(o){
   const {esc,choice}=o, {DO,GROUPS,PAIR}=SETUPS;
   let root=null, waiting=null, learner=null, tour=null, note='', cal=null;
   const keySetup=()=>SETUPS.forKeys(o.state().keymap), padSetup=who=>SETUPS.forPad(who,o.state().padmaps?.[who.key]);
+  const does=(setup,a)=>setup?.words?.[a]||DO[a][0]; // a layout can use a button for something of its own
   const short=a=>DO[a][0].split(':')[0], layouts=all=>Object.entries(all).map(([k,l])=>[k,l.name]);
   const rows=(setup,only)=>GROUPS.map(([title,ids],i)=>{
     const have=ids.filter(a=>!only||only(a));
-    return `<details class="binds" data-group="${title}" ${i<2?'open':''}><summary>${title}</summary>${have.map(a=>`<div data-row="${a}"><span>${DO[a][0]}</span><button data-bind="${a}" aria-label="${esc(DO[a][0])}: ${esc(setup.map[a].map(setup.label).join(' or ')||'not set')}. Change">${setup.map[a].length?setup.map[a].map(i=>`<kbd>${esc(setup.label(i))}</kbd>`).join(''):'<em>Not set</em>'}</button></div>`).join('')}</details>`;
+    return `<details class="binds" data-group="${title}" ${i<2?'open':''}><summary>${title}</summary>${have.map(a=>`<div data-row="${a}"><span>${does(setup,a)}</span><button data-bind="${a}" aria-label="${esc(does(setup,a))}: ${esc(setup.map[a].map(setup.label).join(' or ')||'not set')}. Change">${setup.map[a].length?setup.map[a].map(i=>`<kbd>${esc(setup.label(i))}</kbd>`).join(''):'<em>Not set</em>'}</button></div>`).join('')}</details>`;
   }).join('');
   const say=text=>{note=text;const el=root?.querySelector('#bindNote');if(el)el.textContent=text;};
 
@@ -192,7 +193,7 @@ function makeControlsUI(o){
         if(waiting?.action===d.bind){put(kind,d.bind,'');stop();draw();return;} // a second tap clears it
         note='';listen(kind,d.bind);draw();
         const now=root.querySelector(`[data-bind="${d.bind}"]`);now.classList.add('wait');now.textContent=kind==='key'?'Press a key…':'Press it now…';now.focus({preventScroll:true});
-        say(`${DO[d.bind][0]}: ${kind==='key'?'press a key':'press a button or push a stick'}. Esc keeps it as it was. Tap again to leave it empty.`);
+        say(`${does(kind==='key'?keySetup():o.pad()?.setup,d.bind)}: ${kind==='key'?'press a key':'press a button or push a stick'}. Esc keeps it as it was. Tap again to leave it empty.`);
       }else if(d.tour==='start'){note='';startTour();}else if(d.tour==='stop'){stop();draw();}else if(d.tour==='skip'){nextStep();}
       else if(d.reset){note='';stop();if(d.reset==='pad')savePad(o.pad().who,{map:{},switches:null,wheel:null});else saveKeys({map:{}});draw();}
       else if(d.all){stop();o.help(d.all);}
@@ -225,7 +226,7 @@ function makeControlsUI(o){
       PAD_VIEW.update(root,setup,pad);pad=tunePad(pad,setup.cal);
       const on=[...read.down,...read.grab], now=root.querySelector('[data-live=now]');
       const active=Object.keys(DO).filter(a=>setup.map[a].some(i=>padValue(pad,i)>.5&&!((a==='gUp'||a==='gDown')&&setup.map.pop.includes(i))));
-      const text=active.map(short).join(' · ')||'Move a stick or press a button';
+      const text=active.map(a=>setup.words?.[a]||short(a)).join(' · ')||'Move a stick or press a button';
       if(now&&now.textContent!==text)now.textContent=text;
       root.querySelectorAll('[data-row]').forEach(r=>r.classList.toggle('on',on.includes(r.dataset.row)));
     }

@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),pat
 const [,,R,out,raw]=process.argv,ROOT=R+'/public',job={w:1280,h:720,seed:31,pace:16,start:4,ride:35,bag:[{spin:2,grab:2}],quality:6,...JSON.parse(raw.startsWith('@')?fs.readFileSync(raw.slice(1),'utf8'):raw)};
 const wear=JSON.parse(fs.readFileSync(R+'/tools/landing/shots.json')).A.wear;
 const page=`<!doctype html><body style="margin:0;background:#000"><canvas id="c" style="position:fixed;inset:0;width:100%;height:100%"></canvas>
-<script src="/wardrobe.js"></script><script src="/actioncam.js"></script><script src="/tricks.js"></script><script src="/looks.js"></script><script type="module">
+<script src="/kiosk.js"></script><script src="/lodge.js"></script><script src="/wardrobe.js"></script><script src="/actioncam.js"></script><script src="/tricks.js"></script><script src="/angles.js"></script><script src="/filmers.js"></script><script src="/looks.js"></script><script type="module">
 import {makeWorld} from '/world.js';import {spawn,advance,pilot} from '/freeride.js';import {makeCourse,RUNS,loadRun} from '/course.js';import {makeTape} from '/replay.js';import {fetchCloth} from '/tailor.js';
 const J=${JSON.stringify(job)};let dice=J.seed;const real=Math.random;const roll=()=>(dice=dice*16807%2147483647)/2147483647;
 await loadRun(J.run);await fetchCloth();

@@ -9,6 +9,8 @@ import { dressing } from './urban.js';
 import { drawStairs } from './stairset.js';
 import { drawDressing, drawStand, drawTower, drawWall, fuse } from './urbanview.js';
 import { WAY } from './city.js';
+import { makeNewYork } from './newyorkview.js';
+import { makeTown } from './townview.js';
 import { drawRail, drawBank, drawLegs, drawFlags, gate } from './jibs.js';
 import { levelOf } from './course.js';
 import { RICH, yielding, LEAFY } from './rich.js';
@@ -184,7 +186,7 @@ export function makeFar(gl) {
   dome.renderOrder = 9; /* last, right at the back: only the sky you can see is worked out */ dome.frustumCulled = false; far.add(dome); const u = dome.material.uniforms;
   // `night` is 2 in the far north, `north` says the far hills are low ones.
   far.dim = v => { u.room.value = v; }; // how light the room is that you are in, in the made-up worlds that are indoors
-  far.look = look; far.air = (a, night, north, sharp) => { u.night.value = +night; u.fells.value = north && !shown ? 4.5 : 1; RICH.pano.value = pano.texture; RICH.fells.value = u.fells.value; RICH.lamps.value = a.lamps; for (const k in RICH.sky) if (k in a) Array.isArray(a[k]) ? RICH.sky[k].value.set(...a[k]) : RICH.sky[k].value = a[k]; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted || shown) repaint(); }; far.creep = () => { if (next < 16) strips(1); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
+  far.look = look; far.air = (a, night, north, sharp, flat) => { u.night.value = +night; u.fells.value = flat ? 40 : north && !shown ? 4.5 : 1; /* a big city hides every hill behind it */ RICH.pano.value = pano.texture; RICH.fells.value = u.fells.value; RICH.lamps.value = a.lamps; for (const k in RICH.sky) if (k in a) Array.isArray(a[k]) ? RICH.sky[k].value.set(...a[k]) : RICH.sky[k].value = a[k]; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted || shown) repaint(); }; far.creep = () => { if (next < 16) strips(1); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
 }
 
 /* ---------- firs: painted once, then stood up as three crossed cards ---------- */
@@ -237,7 +239,7 @@ attribute float soft;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;
 float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+1.),f.x),f.y);}`).replace('#include <project_vertex>', '#include <project_vertex>\nvSoft=soft;vSnow=(modelMatrix*vec4(transformed,1.)).xyz;vPatch=vec2(sn(vSnow.xz*vec2(.16,.05)),sn(vSnow.xz*vec2(.4,.16)+7.)); // slow changes, so once a corner is enough');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + BEAM + SNOW)
         .replace('#include <color_fragment>', `#include <color_fragment>
-          vec3 rode=ridden(vSnow.xz);deep_=smoothstep(.42,.85,vSoft);rode*=1.-.93*deep_; // nobody has ridden the deep snow yet
+          vec3 rode=ridden(vSnow.xz);deep_=smoothstep(.42,.85,vSoft);rode*=1.-.93*deep_;rode*=1.-.65*smoothstep(.04,.16,1.-abs(normalize(cross(dFdx(vSnow),dFdy(vSnow))).y)); // nobody has ridden the deep snow yet
           diffuseColor.rgb*=1.-rode.z;
           // Round the lodges people have walked it all to lumps: the scan of a trodden path, at two sizes, and a little grey.
           float busy_=town.z>0.?smoothstep(town.z,town.z*.6,length(vSnow.xz-town.xy)+(vPatch.x-.5)*30.)*here*(1.-deep_):0.;vec3 step_=vec3(0.);
@@ -245,7 +247,7 @@ float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i)
             diffuseColor.rgb*=1.-busy_*(.035+.10*clamp(length(step_.xy),0.,1.))*vec3(1.08,1.,.9); }`)
         .replace('#include <normal_fragment_maps>', `vec3 plain_=normal;
           #include <normal_fragment_maps>
-          normal=normalize(mix(normal,plain_,max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),.72*deep_))); if(busy_>0.)normal=normalize(mix(normal,plain_,.75*busy_)); // riders flatten the groomer's ridges
+          normal=normalize(mix(normal,plain_,max(max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),.72*deep_),.7*smoothstep(.04,.16,1.-dot(plain_,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))))); if(busy_>0.)normal=normalize(mix(normal,plain_,.75*busy_)); // riders flatten the groomer's ridges
           { vec3 ax=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,az=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;normal=normalize(normal-ax*rode.x-az*rode.y+(ax*step_.x+az*step_.y)*busy_*.45);
             // The wind leaves deep snow in soft pillows with faint ripples across them.
             if(deep_>0.){ vec3 w=texture2D(normalMap,vSnow.xz*vec2(.13,.21)).xyz*2.-1.;normal=normalize(normal-(ax*w.x*1.05-az*w.y*.6)*deep_); }
@@ -359,7 +361,7 @@ export function makeMountain(course, gloom) {
      the colour it gives: warm white under a lamp, deep blue where only the sky lights the snow. */
   const mist = gloom === 'mist', GAP = 38, lamps = []; if (decor.night) for (let s = -8; s < course.finish + 100; s += GAP) lamps.push({ s, x: course.half(s) + 4.4 });
   // Beside a big mound the crew stands one more lamp, low, so whoever rides over it is black against the light.
-  const lows = lamps.length && !urban ? course.features.filter(f => f.lamp).map(f => ({ s: f.s + f.r - 1, x: f.x + f.r + 2.5, up: 1.6 + f.h })) : [];
+  const lows = lamps.length && !urban ? course.features.filter(f => f.lamp).map(f => Array.isArray(f.lamp) ? { s: f.s + f.lamp[0], x: f.x + f.lamp[1], up: f.lamp[2] } : { s: f.s + f.r - 1, x: f.x + f.r + 2.5, up: 1.6 + f.h }) : [];
   const lit = (s, x) => { let sum = 0; const w = course.half(s) + 7, i = Math.floor((s + 8) / GAP); for (let k = Math.max(0, i - 2); k < Math.min(lamps.length, i + 4); k++) { const a = (s - lamps[k].s) / (mist ? 10 : 14), b = (x - w * .2) / w; sum += 1 / (1 + a * a + 1.1 * b * b) ** 2; } for (const l of lows) sum += .8 / (1 + ((s - l.s) ** 2 + (x - l.x) ** 2) / 45) ** 2; return 1 - Math.exp(-(mist ? 1.7 : 2.2) * sum); };
   const glow = (s, x) => { const l = lit(s, x); return mist ? [.016 + .60 * l ** 1.7, .024 + .635 * l ** 1.64, .038 + .67 * l ** 1.56] : [.05 + .93 * l, .085 + .895 * l, .18 + .79 * l]; };
   const out = [.7, 1.4, 2.1, 2.8, 3.5, 4.2, 4.9, 6, 8, 11, 15, 22, 31, 44, 64, 95, 150];
@@ -368,18 +370,18 @@ export function makeMountain(course, gloom) {
     const rows = []; for (let s = a; s < b - .01; s += step) rows.push(s); rows.push(b);
     if (step < 1) for (const l of lips) if (l > a && l < b) rows.push(l, l + .03); rows.sort((p, q) => p - q);
     // A halfpipe gets its own columns, spread evenly along the snow, because its walls are nearly upright.
-    const pipe = course.pipes.find(f => f.s < b && f.s + f.end > a), n = pipe ? step < 1 ? 120 : 64 : Math.ceil(38 / dx) * 2, W = n + 1 + out.length * 2, pos = [], uv = [], col = [], soft = [], trail = [], off = [];
+    const pipe = course.pipes.find(f => f.s < b && f.s + f.end > a), n = pipe ? step < 1 ? 120 : 64 : Math.ceil((city?.seams ? Math.max(38, course.half(a)) : 38) / dx) * 2, W = n + 1 + out.length * 2, pos = [], uv = [], col = [], soft = [], trail = [], off = [];
     rows.forEach((s, j) => { const h = course.half(s) + 1.2, cx = course.centre(s), xs = pipe ? pipe.columns(n, h).map(x => x + pipe.x) : Array.from({ length: n + 1 }, (_, k) => -h + 2 * h * k / n);
       // The mesh follows the cut edges of a takeoff, so they are drawn as clean lines and not as steps.
       if (step < 1 && !pipe) for (const e of edges) if (s > e.a && s < e.b) for (const x of e.xs) { const k = Math.round((x + h) / 2 / h * n); if (k > 0 && k < n) xs[k] = x; }
       // Beside a city wall the snow ends on one side and starts again lower down on the other.
-      if (city) { const k = Math.floor((WAY + h) / 2 / h * n); xs[k] = WAY - .01; xs[k + 1] = WAY + .01; }
+      if (city) for (const at of city.seams ? city.seams(s) : [WAY]) { const k = Math.floor((at + h) / 2 / h * n); xs[k] = at - .01; xs[k + 1] = at + .01; }
       let along = 0, was = 0, under = 0; for (let i = 0; i < W; i++) {
       const k = i - out.length, x = k < 0 ? -h - out[-k - 1] : k > n ? h + out[k - n - 1] : xs[k], deep = course.snow(s, x), y = ground(s, x) + cover(deep, s, x) + (Math.abs(x) > h + 7 ? (noise(s * .8, x * .8) - .5) * .22 : 0);
       soft.push(pipe && k >= 0 && k <= n ? 0 : deep);
       pos.push(cx + x, y, s); const wide = pipe && i ? x - pos[pos.length - 6] + cx : 0; if (pipe) { along += i ? Math.hypot(wide, y - was) : x; was = y; } uv.push((pipe ? along : x) / 2.4, s / 2.4);
       // Groomer passes leave a faint seam every five metres, and riders scrape the takeoffs a little bluer.
-      const seam = Math.abs(((x + 2.5) / 5 % 1 + 1) % 1 - .5) > .485 ? .95 : 1, worn = 1 - .05 * noise(s * .33, x * .5), rise = wide > 0 && x * x < 400 ? Math.abs(y - under) / wide : 0, cut = rise > .06 ? 1 - .2 * Math.min(1, rise / 1.6) - .13 * noise(along * 1.9, s * .015 + 5) * Math.min(1, rise * 2) : 1, v = cut * (k < 0 || k > n ? .985 : seam * worn); under = y; if (decor.night) { const c = glow(s, x); col.push(v * c[0], v * c[1], v * c[2]); } else if (hall) { const k = v * hall.pool(s, x); col.push(k * .975 * (.6 + .4 * cut), k * .985, k); } else col.push(v * .975 * (.6 + .4 * cut), v * .988 * (.8 + .2 * cut), v);
+      const seam = Math.abs(((x + 2.5) / 5 % 1 + 1) % 1 - .5) > .485 ? .95 : 1, worn = 1 - .05 * noise(s * .33, x * .5), rise = wide > 0 && x * x < 400 ? Math.abs(y - under) / wide : 0, cut = rise > .06 ? 1 - .2 * Math.min(1, rise / 1.6) - .13 * noise(along * 1.9, s * .015 + 5) * Math.min(1, rise * 2) : 1, v = cut * (k < 0 || k > n ? .985 : seam * worn); under = y; if (decor.night) { const c = glow(s, x); col.push(v * c[0], v * c[1], v * c[2]); } else if (hall) { const k = v * hall.pool(s, x); col.push(k * .975 * (.6 + .4 * cut), k * .985, k); } else { const k = city?.shade ? v * city.shade(s, x) : v; col.push(k * .975 * (.6 + .4 * cut), k * .988 * (.8 + .2 * cut), k); }
       if (j && i) { const q = j * W + i; (k > 0 && k <= n && course.snow(s - step / 2, pipe && i ? x - wide / 2 : x - dx / 2) < .32 ? trail : off).push(q - W - 1, q - 1, q - W, q - W, q - 1, q); }
     } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -399,7 +401,7 @@ export function makeMountain(course, gloom) {
   const place = (s, x, y = ground(s, x)) => { const g = new THREE.Group(); g.position.copy(world(s, x, y)); g.rotation.y = Math.atan(course.bend(s)); all.add(g); return g; };
   const board = (text, w, h, back, ink, sub) => { const [cv, x] = canvas(512, Math.round(512 * h / w)), H = cv.height; x.fillStyle = back; x.fillRect(0, 0, 512, H); x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; let z = H * (sub ? .46 : .62); do x.font = `700 ${z}px Saira, system-ui, sans-serif`; while (x.measureText(text).width > 470 && (z -= 4)); x.fillText(text, 256, H * (sub ? .38 : .53)); if (sub) { x.font = `600 ${H * .2}px system-ui, sans-serif`; x.fillText(sub, 256, H * .76); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, ...(decor.night ? { emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .3 } : {}) })); };
 
-  const hall = decor.indoor ? makeHall({ course, all, ground, board, M, R }) : null, town_ = urban ? makeCity({ course, all, M, R, board, dark: decor.night, ...(city ? {} : { plan: { finish: course.finish, crossings: [], stairs: [], ways: [], blocks: [], spots: [], lips: [], packed: true } }) }) : null;
+  const hall = decor.indoor ? makeHall({ course, all, ground, board, M, R }) : null, town_ = decor.hollow ? makeTown({ course, all, M, R, board, dark: decor.night }) : decor.newyork ? makeNewYork({ course, all, M, R, board, dark: decor.night }) : urban ? makeCity({ course, all, M, R, board, dark: decor.night, ...(city ? {} : { plan: { finish: course.finish, crossings: [], stairs: [], ways: [], blocks: [], spots: [], lips: [], packed: true } }) }) : null;
   if (course.street) { const g = new THREE.Group(); drawDressing(decor.dress || dressing({ length: course.length, width: course.half(100) * 2, finish: course.finish }), world, (s, x) => ground(s, x), g, { glow: decor.night ? 1 : .35, title: 'STREET JAM' }); all.add(fuse(g)); }
 
   /* lift: towers and chairs up the left side */

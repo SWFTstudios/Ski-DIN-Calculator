@@ -6,7 +6,7 @@ const HOWTO=(()=>{
   function reach(dial,grab){
     const i=dial.ring.findIndex(([a])=>a===grab);if(i>=0)return {sector:i,twice:false};
     const j=dial.ring.findIndex(([,b])=>b===grab);if(j>=0)return {sector:j,twice:true};
-    const k=dial.rest.indexOf(grab);return k<0?null:{sector:-1,twice:k>0};
+    const k=dial.rest.indexOf(grab);return k<0?null:{sector:-1,twice:k>0,thrice:k>1};
   }
   /* Moves with a roll of the stick: from one side round to another, as you pop. */
   function rolled(m){
@@ -52,18 +52,25 @@ const HOWTO=(()=>{
         if(m.over)add('Rotation',hold[0],`start the spin first with ${c[side]}, then ${hold[1]}`);else add('Rotation',...hold);
       }
       const g=m.grab&&reach(dial,m.grab);
-      if(g){const say=g.sector<0?`${c.hold} in the middle, without picking a side`:c.grab(g.sector);add('Grab',[g.sector<0?['hold']:['grab',g.sector]],`${g.twice?'as soon as you are up, tap that way once and then ':''}${say}. ${g.twice?'Two taps give this version.':'Keep it there for more style.'}`);out.at(-1).twice=g.twice;}
+      if(g){const say=g.sector<0?`${c.hold} in the middle, without picking a side`:c.grab(g.sector);add('Grab',[g.sector<0?['hold']:['grab',g.sector]],`${g.thrice?'as soon as you are up, tap twice in the middle and then ':g.twice?'as soon as you are up, tap that way once and then ':''}${say}. ${g.thrice?'Three taps give this one.':g.twice?'Two taps give this version.':'Keep it there for more style.'}`);out.at(-1).twice=g.twice;}
       add('Landing',[],`${c.free} as the snow comes up. You level out by yourself${m.kind!=='pipe'&&((m.spin||0)+(m.flip||0))/180%2?', and ride away '+(m.sw?'forward':'switch'):''}.`);
       return out;
     }
     if(m.kind==='rail'){
       const side=n=>n>0?'left':'right', a=m.in||0, b=m.out||0, turn=n=>Math.abs(n)===90?'for a moment':Math.abs(n)===180?'for half a turn':`until you have turned ${Math.abs(n)}`;
-      add('Approach',[['push']],`line up straight with the ${m.box?'box':'rail'}, with a little speed.`);
-      add('Takeoff',[['pop']],a||!m.box?`${c.pop} just before it.`:'no pop needed. Ride straight on.');
+      if(angled(t))add('Approach',[],`come in from the side, with the rail on your ${side(m.side)} and the board pointing a little across it. The lab starts you on that line, so don’t steer.`);
+      else add('Approach',[['push']],`line up straight with the ${m.box?'box':'rail'}, with a little speed.`);
+      add('Takeoff',[[t.sport==='board'&&(a||!m.box)?'hold':'pop']],a||!m.box?t.sport==='board'?`${c.hold} to get low, then ${c.lift} about half a second before it.`:`${c.pop} just before it.`:'no pop needed. Ride straight on.');
       if(a)add('Rotation',[[side(a)]],`in the air, ${c[side(a)]} ${turn(a)}, so you land ${Math.abs(a)%180?'across it':'straight on it'}.`);
-      add('Slide',[['left'],['right']],'keep the dot in the middle with small nudges.');
-      for(const s of [m.swap,m.second])if(s)add('Swap',[['pop'],[side(s)]],`half way along, ${c.pop} and ${c[side(s)]} to swap round.`);
-      add('Landing',b?[['pop'],[side(b)]]:[],b?`at “Pop off!”, ${c.pop} and ${c[side(b)]} ${turn(b)}.`:'let it run off the end and bend your knees.');
+      // Weight on one end of a snowboard: the same push that brakes or speeds up on snow.
+      const on=(n,again)=>add(n?n<0?'Tail':'Nose':'Flat',n?[[n<0?'brake':'push']]:[],n?`${again?'then':'on the rail,'} ${n<0?c.brake:c.push} and hold it, to stand on the ${n<0?'tail':'nose'}.`:`${again?'then':'on the rail,'} ${c.free}, so the board lies flat.`), press=m.stand||[];
+      if(press.length)on(press[0]);else add('Slide',[['left'],['right']],'keep the dot in the middle with small nudges.');
+      if(!m.swap)press.slice(1).forEach(n=>on(n,true));
+      for(const s of [m.swap,m.second])if(s)add('Swap',[['pop'],[side(s)]],`half way along, ${c.pop} and ${c[side(s)]} ${Math.abs(s)===90?'for a moment, so you land across the rail':'to swap round'}.`);
+      if(m.swap)press.slice(1).forEach(n=>on(n,true));
+      // Off the end the feet turn back in line by themselves. A push there would throw another half turn on top.
+      if(b&&Math.abs(b)<=90&&b===-a-(m.swap||0)-(m.second||0))add('Landing',[],`${press.at(-1)?`${c.free} near the end, and let it`:'let it'} run off. You turn straight again by yourself.`);
+      else add('Landing',b?[['pop'],[side(b)]]:[],b?`at “Pop off!”, ${c.pop} and ${c[side(b)]} ${turn(b)}.`:'let it run off the end and bend your knees.');
       return out;
     }
     if(m.kind==='butter'){
@@ -77,12 +84,17 @@ const HOWTO=(()=>{
     else if(m.kind!=='skin')add('Do it',[['left'],['right']],`${c.left}, then ${c.right}. Hold each turn until it finishes.`);
     return out;
   }
+  const angled=t=>t.motion.kind==='rail'&&t.sport==='board'&&!!t.motion.side&&!!t.motion.in;
   /* Somewhere that suits the trick: which run, above which feature, and how fast you drop in. */
   function spot(t){
     const m=t.motion, big=sum(m), sw=!!m.sw||m.kind==='switch';
     if(m.kind==='skin')return null; // uphill, and there is no uphill in the game
     if(m.kind==='pipe')return {run:'superpipe',name:'Superpipe',back:8,v:11,where:'the superpipe'};
     if(m.kind==='jump')return big>=900?{run:'laps',name:'Large table',back:46,v:19,sw,where:'the large jump'}:big>=540?{run:'laps',name:'Medium table',back:40,v:15,sw,where:'the medium jump'}:{run:'academy',name:'Practice jump',back:42,v:12.5,sw,where:'the small practice jump'};
+    /* The game tells a snowboard's slides apart by the side you come from, so those start beside the rail and already point across it. The long rail
+       leaves time to settle over one end of the board, and then the other. */
+    const from=angled(t)?{back:16,x:-2.25*m.side,turn:Math.atan2(2.05*m.side,23)}:{back:24};
+    if(m.stand||angled(t))return {run:'laps',name:'The long one',v:9,...from,where:'the long rail'};
     if(m.kind==='rail')return {run:'academy',name:m.box?'Practice box':'Practice rail',back:24,v:9,sw,where:m.box?'a low box':'a low rail'};
     if(m.kind==='bumps')return {run:'laps',name:'Rollers',back:24,v:6,where:'the rollers'};
     if(m.kind==='drop')return {run:'laps',name:'Step-down',back:36,v:12,where:'the step-down'};
@@ -111,9 +123,12 @@ const HOWTO=(()=>{
     return parts.filter((x,i)=>m.kind==='rail'?!/(Left|Right) 90° off$/.test(x):!(i&&parts[0].includes('°')&&!t.name.toLowerCase().includes(x.toLowerCase())));
   }
   const named=feat=>String(feat?.name||'').replace(/Tweaked /g,'').split(/ · | to /);
-  const landed=(t,call,feat)=>{const got=named(feat);return wanted(t,call).every(x=>got.includes(x));};
+  // The tips show a regular rider. The same thumbs on a goofy one give the other side's name.
+  const turned=s=>s.replace(/Frontside|Backside/g,x=>x==='Frontside'?'Backside':'Frontside');
+  const landed=(t,call,feat,goofy)=>{const got=named(goofy?{name:turned(String(feat?.name||''))}:feat);return wanted(t,call).every(x=>got.includes(x));};
   // Tricks that end in a landing, so the lab can tell whether you did it.
-  const judged=t=>['jump','flat','pipe','rail','drop'].includes(t.motion.kind);
+  // The game gives a slide the same name whether the flat part came first or last, so those are for you to judge.
+  const judged=t=>!(t.motion.stand||[]).includes(0)&&['jump','flat','pipe','rail','drop'].includes(t.motion.kind);
   return {steps,spot,plan,care,reach,rolled,short,pressed,wanted,landed,judged};
 })();
 if(typeof module!=='undefined')module.exports=HOWTO;

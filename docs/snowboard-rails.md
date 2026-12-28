@@ -42,3 +42,17 @@ No source names the edge for every slide. Here a turn towards the chest leaves o
 
 In the game the rider clears the steel by about 20 cm and is in the air for about 0.55 s. With help on, the way across starts when the board leaves the snow, at the speed the
 rider had towards the rail. It used to start in the middle of the air, which looked like a magnet.
+
+## Letting go
+
+A press is a drawn bow, on skis and boards. When nothing holds the bent end any more it snaps straight, goes past, and swings out (`public/recoil.js`).
+
+| Measured | Swings a second | How it dies | Source |
+|---|---|---|---|
+| Ski, back part clamped, tip free (ISO 6267) | 12.0 | a small swing halves in 0.40 s, 0.20 s with a damper | Schwanitz 2018, mdpi.com/2504-3900/2/6/305 |
+| Snowboard, clamped at the heel, tip free | 7.8 to 8.1 | 4.7 a second for big swings, 0.8 for ones under 2 mm | doi 10.1007/s12283-022-00382-5 |
+| Snowboard lying free | 16, then 37 | 0.3 to 0.6% damping | Fuss 2010, RMIT 27376299 |
+
+In the game: 8 swings a second at the bent end, 9.3 at the other, dying at 6 a second. The first swing back is about 70% of the bend, and little is left after half a second.
+Chosen here, not measured: how far the other end answers, how hard the boots are kicked, and that the end you stood on in a tail press stays bent until it is
+0.55 m past the edge, 0.22 s at most. Touching down stops it at once.
