@@ -56,3 +56,6 @@ both('The seven steps of help reach free tricks: less help leaves more of the la
   const go = air => { let off = 0; for (const len of [.12, .2, .3, .45, .7]) { const f = flight(board, 'beginner', t => ({ move: t < len ? 1 : 0 }), { help: { pop: air, rails: air, balance: air, air }, goes: [] }); off += Math.abs(f.turned - Math.round(f.turned / 180) * 180); if (air === 2) assert.ok(f.p.goes.some(g => g.skill === 'air' && g.aided), 'a note, and it says you had help'); } return off; };
   const [easy, hard, none] = [2, 5, 7].map(go); assert.ok(easy < hard && hard < none, [easy, hard, none].join(' '));
 });
+test('A board turned across works with free tricks: front flip and backflip, and it comes back straight to land', () => {
+  for (const y of [-1, 1]) { const f = flight(true, 'beginner', t => ({ gas: t < .4 ? y : 0, held: t > .1 && t < .9 })), sq = f.p.squared; assert.ok(Math.abs(sq) === 1, 'never turned across ' + y); assert.ok(Math.abs(Math.abs(f.over) - 360) < 30, String(f.over)); assert.ok(Math.abs(f.p.square) < .1); assert.equal(f.p.stats.falls, 0); }
+});

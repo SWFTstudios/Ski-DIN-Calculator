@@ -20,3 +20,25 @@ Names follow Snowboard Addiction's guide to naming jib tricks: noseslide is a bo
 ## Across two rails
 
 Skis or a board turned sideways rest on two rails, boxes or ledges side by side when the gap is shorter than they are and the tops are within 14 cm (`other` in `public/freeride.js`, for skis too). `p.rail` is the one you landed on and `p.twin` the other. You stay where you came down in between, and nothing tips you but a long push. When one of them stops first, or you are knocked off, `comeDown` decides between a step, a stumble and a fall, as on one rail. With Help on, turning across above the gap brings you down on both; with Help off you have to be within reach. Tests: `test/tworails.test.mjs`.
+
+## Getting on: the pop
+
+`public/hopon.js`. From a backside lipslide lesson watched frame by frame (youtube pfkiK_RBsNc, times from the pop):
+
+| When | What the rider does |
+| --- | --- |
+| 0.75 s before | Low, knees 100 to 110, arms low, head already turned to the rail |
+| 0.45 to 0.1 s before | Weight back over the back leg, front arm swinging up to point down the rail |
+| Pop | Nose up 20 to 25 degrees, tail leaves last |
+| 0.1 s after | Back leg pulls up, the board levels, knees to the chest |
+| 0.35 to 0.45 s after | The quarter turn is done. Chest and front arm still point down the rail |
+
+Written lessons agree on coming in at 20 to 30 degrees, turning the shoulders against the board and pulling the legs up:
+https://snowboardaddiction.com/blogs/news/58592964-improve-your-backside-boardslides ,
+https://snowboardaddiction.com/blogs/training-education/how-to-backside-lipslide-on-a-snowboard ,
+https://whitelines.com/snowboarding-advice/trick-tips/rails-jibbing/snowboard-fs-boardslide-jamie-nicholls.html
+
+No source names the edge for every slide. Here a turn towards the chest leaves off the toes and a turn towards the back off the heels, the same as off a jump. That is our choice.
+
+In the game the rider clears the steel by about 20 cm and is in the air for about 0.55 s. With help on, the way across starts when the board leaves the snow, at the speed the
+rider had towards the rail. It used to start in the middle of the air, which looked like a magnet.
