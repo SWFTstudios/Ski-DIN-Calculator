@@ -104,7 +104,7 @@ const CALLOUTS=(()=>{
     const u=Math.min(w,h)/100, a=Math.min(1,(t-c.from)/.12+.01,(c.to-t)/.18), pop=1+.12*Math.max(0,1-(t-c.from)/.16);
     let size=u*7*pop;const s=c.text.toUpperCase();g.save();g.globalAlpha=Math.max(0,a);g.textAlign='center';g.textBaseline='alphabetic';g.font=`800 ${size}px Archivo, system-ui, sans-serif`;
     const wide=g.measureText(s).width;if(wide>w*.88)g.font=`800 ${size*=w*.88/wide}px Archivo, system-ui, sans-serif`;
-    g.lineJoin='round';g.lineWidth=size*.2;g.strokeStyle='#14181b';g.fillStyle='#fff';g.shadowColor='transparent';g.strokeText(s,w/2,h-u*25);g.fillText(s,w/2,h-u*25);g.restore();
+    g.lineJoin='round';g.lineWidth=size*.2;g.strokeStyle='#14181b';g.fillStyle='#fff';g.shadowColor='transparent';g.strokeText(s,w/2,h-u*31);g.fillText(s,w/2,h-u*31);g.restore();
   }
   // The fewest pieces that say it. `has` tells whether the pack knows some words. A piece it doesn't know is left out.
   function pieces(say,has){
