@@ -144,7 +144,15 @@ const FR = {
   'Next moment': 'Moment suivant', 'Moment in the trick': 'Moment du trick', 'Your feet': 'Tes pieds', 'When to grab': 'Quand grabber', 'What to think': 'À quoi penser', 'Do it in the game': 'Fais-le dans le jeu',
   'Practice it': 'T’entraîner', 'How to do it': 'Comment le faire', 'Moments of the trick': 'Moments du trick', 'Whole trick': 'Trick entier', 'Under your feet': 'Sous tes pieds', 'Every joint': 'Chaque articulation',
   'In the game': 'Dans le jeu', 'Left #%': 'Gauche # %', 'Right #%': 'Droite # %', 'Inside': 'Intérieur', 'Toe edge': 'Carre avant', 'Heel edge': 'Carre arrière',
-  'Pink shows where to press and which edge works. It is worked out from the ride, not measured in a boot.': 'Le rose montre où appuyer et quelle carre travaille. C’est calculé d’après la descente, pas mesuré dans une chaussure.'
+  'Pink shows where to press and which edge works. It is worked out from the ride, not measured in a boot.': 'Le rose montre où appuyer et quelle carre travaille. C’est calculé d’après la descente, pas mesuré dans une chaussure.',
+  /* trick tips: in real life, in the game, and the lab */
+  'In real life': 'Dans la vraie vie', 'What to learn': 'Quoi apprendre', 'Pop': 'Pop', 'Crouch': 'Accroupis-toi', 'Flip': 'Flip',
+  'Flip and spin': 'Flip et rotation', 'Land': 'Pose', 'Do it': 'Fais-le', 'Swap': 'Swap', 'Press': 'Press',
+  'Finish': 'Fin', 'Previous control': 'Commande précédente', 'Next control': 'Commande suivante', 'Want to try it?': 'Envie d’essayer ?', 'Into the lab': 'Au labo',
+  'Landed in the lab: #': 'Posé au labo : #', 'The lab': 'Le labo', 'Tap twice': 'Touche deux fois', 'Show me': 'Montre-moi', 'In words': 'Avec des mots',
+  'Only the controls': 'Juste les commandes', 'Land it three times.': 'Pose-le trois fois.', 'Ride it as often as you like.': 'Refais-le autant que tu veux.', 'Landed it. # more.': 'Posé. Encore #.', 'Landed it. One more.': 'Posé. Encore un.',
+  'Three landed. You’ve got it.': 'Trois posés. Tu l’as.', 'Landed it again.': 'Encore posé.', 'You fell. Straight back up for another go.': 'Tu es tombé. On remonte pour un autre essai.', 'Not yet. That was: {0}': 'Pas encore. C’était : {0}', 'Not yet. Nothing on that one.': 'Pas encore. Rien sur celui-là.',
+  'Landed # of #': '# posés sur #'
 };
 // French puts a space that never breaks before these signs, and inside « ».
 for (const k in FR) FR[k] = FR[k].replace(/ ([!?:;%»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
