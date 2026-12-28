@@ -1,5 +1,6 @@
 // Half-on landings and free tricks: each foot meets the ground by itself, and a spin is what you threw, in the shape you hold it.
 import test from 'node:test'; import assert from 'node:assert/strict';
+import * as F from '../public/freeride.js'; import K from '../public/keys.js'; import { makeCourse, RUNS } from '../public/course.js';
 import { spawn, advance, animateRide } from '../public/freeride.js'; import { plainSlope } from '../public/course.js'; import { makeRider } from '../public/rider.js'; import { halves } from '../public/footing.js'; import { LAYOUT } from '../public/net.js';
 const DT = 1 / 60, both = (name, run) => { for (const board of [false, true]) test(`${name}, ${board ? 'board' : 'skis'}`, () => run(board)); };
 const flat = () => plainSlope(12), rider = (c, board, more) => Object.assign(spawn(c, 100, 0), { own: true, free: true, going: true, level: 'advanced', v: 11, board, din: 9, dinFit: 6, ...more });
@@ -37,7 +38,7 @@ const flight = (board, level, stick, more) => { const c = flat(), p = rider(c, b
 both('What you throw is what you get: longer and harder pushes turn further, and pushing back stops it early', board => {
   const at = f => flight(board, 'advanced', f).turned, full = at(() => ({ move: 1 })), tap = at(t => ({ move: t < .25 ? 1 : 0 })), small = at(() => ({ move: .5 })), back = at(t => ({ move: t < .3 ? 1 : -1 }));
   assert.ok(full > 560, full); assert.ok(tap < full - 120 && tap > 200, tap); assert.ok(small < full - 150, small); assert.ok(back < tap - 60, back);
-  assert.ok(Math.abs(at(t => ({ move: t > .6 ? 1 : 0 }))) < 75, 'nothing to push on up there');
+  const late = at(t => ({ move: t > .6 ? 1 : 0 })); assert.ok(late > 170 && late < full - 200, 'a late push still turns you, but less: ' + late);
 });
 both('A cleaner pop spins further', board => assert.ok(flight(board, 'advanced', () => ({ move: 1 }), { crisp: 1.04 }).turned > flight(board, 'advanced', () => ({ move: 1 }), { crisp: .84 }).turned + 60));
 both('With help your body finds the shape that brings you round straight', board => {
@@ -47,7 +48,7 @@ both('A flip goes round with help, and without it you have to open up in time', 
   for (const y of [-1, 1]) { const f = flight(board, 'beginner', t => ({ gas: t < .4 ? y : 0 })); assert.ok(Math.abs(Math.abs(f.over) - 360) < 25, y + ': ' + f.over); assert.equal(f.p.stats.falls, 0, y); }
   const f = y => flight(board, 'advanced', y); assert.ok(Math.abs(f(() => ({ gas: -1 })).over) > Math.abs(f(t => ({ gas: t < .4 ? -1 : 0 })).over) + 60);
 });
-both('A shifty: the legs go round under the chest and come back', board => { const f = flight(board, 'advanced', t => ({ move: t > .5 && t < .95 ? 1 : 0 })), most = Math.max(...f.air.map(q => q.yaw)) * 57.3; assert.ok(most > 40 && most < 75, most); assert.ok(Math.abs(f.turned) < 20, f.turned); assert.equal(f.p.stats.falls, 0); });
+both('A shifty: the legs go round under the chest and come back', board => { const f = flight(board, 'advanced', t => ({ move: t > .5 && t < .95 ? .5 : 0 })), most = Math.max(...f.air.map(q => q.yaw)) * 57.3; assert.ok(most > 40 && most < 75, most); assert.ok(Math.abs(f.turned) < 20, f.turned); assert.equal(f.p.stats.falls, 0); });
 both('Landing a little short, the feet come round on the snow over a moment', board => {
   const c = flat(), p = rider(c, board, { yaw: .6 }); drop(p, c, .6); p.startYaw = 0; p.left = .2; p.spinH = 0; const log = ride(c, p, 1), at = log.findIndex(q => q.surface === 'snow'); assert.ok(at > 0); assert.equal(p.stats.falls, 0);
   assert.ok(Math.abs(log[at + 4].settle) > .1, 'still coming round ' + log[at + 4].settle); assert.ok(Math.abs(log.at(-1).settle) < .03);
@@ -55,6 +56,27 @@ both('Landing a little short, the feet come round on the snow over a moment', bo
 both('The seven steps of help reach free tricks: less help leaves more of the landing to you, and your hands get their note', board => {
   const go = air => { let off = 0; for (const len of [.12, .2, .3, .45, .7]) { const f = flight(board, 'beginner', t => ({ move: t < len ? 1 : 0 }), { help: { pop: air, rails: air, balance: air, air }, goes: [] }); off += Math.abs(f.turned - Math.round(f.turned / 180) * 180); if (air === 2) assert.ok(f.p.goes.some(g => g.skill === 'air' && g.aided), 'a note, and it says you had help'); } return off; };
   const [easy, hard, none] = [2, 5, 7].map(go); assert.ok(easy < hard && hard < none, [easy, hard, none].join(' '));
+});
+// Elombe, 28 December: "when I pop I can't spin right or left". Real keys, off flat snow and off a jump, down before the pop or well after it.
+function keyed(o) {
+  const c = o.jump ? makeCourse(RUNS.laps) : plainSlope(12), k = c.features.find(f => f.kind === 'jump'), DT = 1 / 60;
+  const p = Object.assign(F.spawn(c, o.jump ? k.s - 22 : 100, o.jump ? k.x : 0), { own: true, free: !o.guided, going: true, board: !!o.board, level: 'beginner', v: 15, din: 9, dinFit: 6 });
+  const keys = K.makeKeys({ drive(x, y) { p.move = x; p.gas = y; }, load(x, y, t) { F.loadPad(p, x, y, c, t); }, release() { F.release(p, c); } });
+  let popped = false, down = false, air = -1, from = 0, most = 0; keys.press('Space');
+  for (let t = 0; t < 6; t += DT) {
+    const togo = o.jump ? (k.s + k.lip - p.s) / Math.max(1, p.v) - .14 : 1 - t;
+    if (!popped && togo < 0) { keys.lift('Space'); popped = true; }
+    if (popped && air < 0 && p.surface === 'air') { air = 0; from = p.yaw; }
+    if (!down && (o.at < 0 ? togo <= -o.at : air >= o.at)) { keys.press(o.key); down = true; }
+    keys.step(DT, p); F.advance(p, c, DT, !!o.board, !o.board);
+    if (air >= 0) { air += DT; if (Math.abs(p.yaw - from) > Math.abs(most)) most = p.yaw - from; if (air > .2 && p.surface !== 'air') break; }
+  }
+  return most * 57.3;
+}
+both('A and D always spin you after a pop, whenever the key goes down while there is room to come round', board => {
+  for (const at of [-.3, -.2, -.1, -.05, 0, .1, .2]) { const a = keyed({ key: 'KeyA', at, board }), d = keyed({ key: 'KeyD', at, board }); assert.ok(a > 165, `flat snow, A at ${at}: ${a}`); assert.ok(Math.abs(a + d) < 3, `D is the mirror at ${at}: ${a} ${d}`); }
+  for (const at of [-.2, -.05, 0, .3, .5, .7]) for (const key of ['KeyA', 'KeyD']) { const n = Math.abs(keyed({ key, at, board, jump: true })); assert.ok(n > 340, `jump, ${key} at ${at}: ${n}`); }
+  for (const at of [-.2, -.1, 0]) assert.ok(Math.abs(keyed({ key: 'KeyD', at, board, guided: true })) > 165, 'guided, flat snow at ' + at);
 });
 test('A board turned across works with free tricks: front flip and backflip, and it comes back straight to land', () => {
   for (const y of [-1, 1]) { const f = flight(true, 'beginner', t => ({ gas: t < .4 ? y : 0, held: t > .1 && t < .9 })), sq = f.p.squared; assert.ok(Math.abs(sq) === 1, 'never turned across ' + y); assert.ok(Math.abs(Math.abs(f.over) - 360) < 30, String(f.over)); assert.ok(Math.abs(f.p.square) < .1); assert.equal(f.p.stats.falls, 0); }

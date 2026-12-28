@@ -17,9 +17,10 @@ export const facing=p=>p.yaw+front(p)+(p.neck||0);
 function goal(p,h,air){
   if(p.foot)return p.yaw;
   if(!air)return p.turn+clamp(p.rate*.4,-.45,.45);
-  const from=p.startYaw/TAU, guess=(p.yaw+p.spin*Math.max(0,p.left-.1))/TAU;
+  const from=p.startYaw/TAU, guess=(p.turnTo??p.yaw+p.spin*Math.max(0,p.left-.1))/TAU; // once the turn has an end, the eyes go there
   if(!h.air||Math.abs(guess-h.end)>.34)h.end=Math.round(guess*2)/2; // change your mind only when the guess is clearly off
-  return gaze(p.yaw/TAU,from,h.end)*TAU;
+  const whole=p.turnTo!=null&&Math.abs(h.end-from)>.9?.02*Math.sign(h.end-from):0; // all the way round, the head goes round too, also when you started backwards
+  return gaze(p.yaw/TAU,from,h.end+whole)*TAU;
 }
 export function turnHead(p,dt){
   const fresh=!p.head, h=p.head||={air:false,end:0,sight:0,on:''}, air=p.surface==='air'&&!p.slip, on=p.surface+p.foot;

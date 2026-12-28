@@ -26,6 +26,10 @@ export const bonesOf = ({ H, s }, R) => { const own = { thigh: s.stride, shin: s
 // The same body in clothes a few sizes up: only the cloth gets wider, and a top longer, and the rider inside stays as they are. `strapped`: something is worn over the top, so it lies flat.
 export const baggy = ({ s, ...f }, top, strapped) => { const k = strapped ? 0 : 1; return { ...f, s: { ...s, legs: s.legs * 1.27, cuff: 1.24, arms: s.arms * 1.34, waist: s.waist * (1 + .16 * k), chest: s.chest * (1 + .12 * k), hips: s.hips * 1.08, drop: top ? 1.9 : 1 } }; };
 
+/* The usual fit. The clothes were cut roomy, and on film that read as tubes with no boots. Measured against park footage: the leg is slimmer through the
+   shin than the thigh, the cuff sits on top of the boot instead of on the snow, and a jacket ends at the hips so you can see where the legs start. */
+export const tailored = ({ s, ...f }, top) => ({ ...f, s: { ...s, legs: s.legs * .87, cuff: .8, hem: .9, arms: s.arms * .9, waist: s.waist * .95, drop: top ? .5 : 1 } });
+
 /* Moves every point of a garment, or of the body under it, from the cutting body to the rider's own. A point follows the same bones it hangs on, so where two
    parts meet the change is shared and no seam opens. Sleeves and legs go back to their usual width at the cuff, where the gloves and boots are.
    `A` and `B` are the two sets of bones, `from` and `to` their bind poses. */
@@ -40,7 +44,7 @@ export function reshape(geo, { H, s }, A, B, from, to) {
     if (b === 0) { u = s.hips; v = s.drop && y < 0 ? s.drop : 1; t = mix(1, s.hips, .8); }
     else if (b === 1) { const far = Math.abs(x) / H; u = 1 + (s.shoulders * NARROW - 1) * ease(.045, .1, far); v = long.spine; t = mix(s.chest, 1, ease(.82, 1, y / A.torso)); up = lift * ease(.03, .1, far) * ease(.55, .85, y / A.torso); }
     else if (b === 10) { u = t = s.waist; v = long.spine; } else if (b === 11) { u = mix(s.waist, s.shoulders, .5); v = long.spine; t = mix(s.waist, s.chest, .5); }
-    else if (b < 4) { u = t = s.legs; v = long.thigh; } else if (b < 6) { u = t = mix(s.legs, s.cuff || 1, ease(.45, .95, -y / A.shin)); v = long.shin; }
+    else if (b < 4) { u = t = s.legs; v = long.thigh; } else if (b < 6) { u = t = mix(s.legs, s.cuff || 1, ease(.45, .95, -y / A.shin)); v = long.shin * (1 - (1 - (s.hem || 1)) * ease(.4, 1, -y / A.shin)); }
     else if (b < 8) limb(mix(1, s.arms, ease(.1, .6, -y / A.up)), x, z, long.up); else if (b < 10) limb(mix(s.arms, 1, ease(.5, .95, -y / A.fore)), x, z, long.fore);
     else u = v = t = s.head;
     if (b < 2 || b === 10 || b === 11) u = 1 + (u - 1) * Math.min(1, .115 * H / Math.max(1e-6, Math.abs(x))); }; // past the shoulder joint everything just moves along with it

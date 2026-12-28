@@ -20,7 +20,7 @@ export function makeSplit(w){
   const {gl,scene,canvas}=w, v=new THREE.Vector3(), to=new THREE.Vector3(), aimed=new THREE.Vector3(), feet=new THREE.Vector3();
   let seats=[], on=false, use=null, rects=[], ear=0;
   const seat=(p,r,view='mid')=>({p,r,view,cam:new THREE.PerspectiveCamera(50,1,.15,900),look:new THREE.Vector3(),gaze:makeLook(),trail:makeFollower(),hand:makeHand(),t:0,mem:eyes(),snap:true,roll:0,air:0,mark:{last:null}});
-  const put=(q,s,x)=>{const c=w.course(), half=c.half(s)-1;Object.assign(q.p,spawn(c,s,Math.max(-half,Math.min(half,x))));q.p.grade=c.pitch(s);q.snap=true;q.air=q.roll=0;q.mem=eyes();q.trail.reset();q.mark.last=null;q.gaze.a=q.gaze.e=0;};
+  const put=(q,s,x)=>{const c=w.course(), half=c.half(s)-1;Object.assign(q.p,spawn(c,s,Math.max(-half,Math.min(half,x))));q.p.grade=c.pitch(s,q.p.x);q.snap=true;q.air=q.roll=0;q.mem=eyes();q.trail.reset();q.mark.last=null;q.gaze.a=q.gaze.e=0;};
   const drop=q=>{q.r.shadow.removeFromParent();q.r.dispose();};
   function clear(){seats.slice(1).forEach(drop);seats=[];}
   const all=()=>{if(seats[0])seats[0].r=w.me();return seats;};

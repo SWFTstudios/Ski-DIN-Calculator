@@ -10,7 +10,10 @@ const guide=$('guide');$('how').onclick=()=>guide.showModal();$('shut').onclick=
 
 /* The films play only while you can see them. A tall screen gets the upright one. */
 const upright=matchMedia('(max-width:760px),(max-aspect-ratio:1/1)').matches;
-if(!still)for(const [id,file] of [['nightsFilm',upright?'nights-tall':'nights-wide'],['crewFilm','crew-2']]){const v=$(id);new IntersectionObserver(([e])=>{if(!e.isIntersecting)return v.pause();if(!v.src)v.src=`/media/${file}.mp4`;v.play().catch(()=>{});},{threshold:.15}).observe(v);}
+if(!still)for(const [id,file] of [['nightsFilm',upright?'trailer-tall':'trailer-wide'],['crewFilm','crew-3']]){const v=$(id);new IntersectionObserver(([e])=>{if(!e.isIntersecting)return v.pause();if(!v.src)v.src=`/media/${file}.mp4`;v.play().catch(()=>{});},{threshold:.15}).observe(v);}
+/* Browsers only start films by themselves without sound, so sound waits for a press. One press turns it on for every film on the page, and starts this one again. */
+const hears=[...document.querySelectorAll('.hear')];
+if(!still)for(const b of hears){b.hidden=false;b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';document.querySelectorAll('.crew video').forEach(v=>v.muted=!on);hears.forEach(o=>{o.setAttribute('aria-pressed',on);o.textContent=on?'Sound on':'Sound off';});const v=b.closest('.crew').querySelector('video');if(on)v.currentTime=0;v.play().catch(()=>{});};}
 
 /* The lesson. Each trick is one tall picture of 24 moments, loaded when it's first wanted. */
 const rider=$('rider'), g=rider.getContext('2d'), moment=$('moment'), steps=$('steps'), N=24, sheets={};

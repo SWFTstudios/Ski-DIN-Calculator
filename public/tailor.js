@@ -19,7 +19,7 @@ export const VESTS = ['vest', 'workvest'], opens = o => !!o.open && !['bib', 'te
 const pale = c => /^#[0-9a-f]{6}$/i.test(c || '') && [1, 3, 5].reduce((n, i) => n + parseInt(c.slice(i, i + 2), 16), 0) > 540;
 export function beneath(o) { const vest = VESTS.includes(o.cut); if (!vest && !opens(o)) return null; const warm = o.beneath === 'hoodie', up = warm && o.hat === 'hood' && (vest || o.cut === 'flannel');
   return { cut: warm ? 'hoodie' : 'knit', hood: up, piece: warm ? up ? UP.hoodie : CUT.hoodie : ['tee', 'tee'], hide: vest ? '0.' : o.cut === 'flannel' ? '1.' : '2.', color: o.inner || (warm ? '#8d8f92' : pale(o.jacket) ? '#2b2e33' : '#e8e6e0') }; }
-export const piecesOf = (o, board) => { const low = LOWS[o.leg] || (board || o.fit === 'baggy' ? 'wide' : 'baggy'), tee = !!o.under && o.cut === 'knit'; return [low, ...(topOf(o.cut, o.hat === 'hood' && !tee && !VESTS.includes(o.cut) && !beneath(o)?.hood, tee) || ['shell', 'shell']), ...(beneath(o)?.piece || [])]; };
+export const piecesOf = (o, board) => { const low = LOWS[o.leg] || (o.fit === 'baggy' ? 'wide' : 'baggy'), tee = !!o.under && o.cut === 'knit'; return [low, ...(topOf(o.cut, o.hat === 'hood' && !tee && !VESTS.includes(o.cut) && !beneath(o)?.hood, tee) || ['shell', 'shell']), ...(beneath(o)?.piece || [])]; };
 
 export function unpack(name, buffer) {
   const n = new DataView(buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n))), a = {};
