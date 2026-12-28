@@ -41,8 +41,8 @@ test('Rails are straight steel, their flat parts are level',()=>{
   const on=(f,d)=>{if(f.way===undefined)return [f.s+d,f.x];const b=f.side?.(d)||0;return [f.s+d*f.c-b*f.n,f.x+d*f.n+b*f.c];}; // in free roam a rail points down its own trail, and a bend swings square to it
   for(const run of Object.values(RUNS)){
     const c=makeCourse(run);
-    for(const f of c.rails.filter(f=>!f.bonk&&!f.jam)){ // a stump is short, and a pole jam starts in the snow
-      assert.ok(f.off-f.on>=(f.level?3:6)&&f.off-f.on<=(f.giant?310:24.1),f.name+' '+(f.off-f.on)); // only a made-up mountain has giants
+    for(const f of c.rails.filter(f=>!f.bonk&&!f.jam)){ // a stump is short, and a pole jam starts in the snow. Street pieces are short: a bin is 2.4 m
+      assert.ok(f.off-f.on>=(f.street?2.3:f.level?3:6)&&f.off-f.on<=(f.giant?310:24.1),f.name+' '+(f.off-f.on)); // only a made-up mountain has giants
       for(let d=f.on+.5;d<=f.off;d+=.5)assert.ok(c.railY(f,f.s+d)>c.height(...on(f,d))+.1,`${c.name||''} ${f.name} touches the snow at ${d}`);
       let at=f.on;for(const [kind,m] of f.parts||[]){
         if(kind==='flat')assert.ok(Math.abs(c.railY(f,f.s+at+1)-c.railY(f,f.s+at+m-1))<.03,f.name+' is not level');

@@ -7,13 +7,14 @@ export const KINDS=['rail','handrail','tube','barrel','box','edge','stone','wood
 export const FLOORS=['wood','stone','box','metal']; // what isn't snow
 /* What a rail, box or ledge is made of. */
 export function madeOf(f){
-  if(f.log||f.look==='table')return 'wood';
-  if(f.look==='bin')return 'bin';
+  if(f.log||['table','roof','piano'].includes(f.look))return 'wood';
+  if(['bin','train','cabs'].includes(f.look))return 'bin'; // hollow sheet metal
+  if(f.look==='beam')return 'rail';
   if(f.look==='barrier')return 'stone';
   if(f.ledge)return f.colour==='#8d99a8'||/steel/i.test(f.name||'')?'edge':'stone'; // the park's own ledges are timber with steel edges, the city's are stone
   if(f.box)return 'box';
   if(f.tube)return f.w>=.55?'barrel':'tube';
-  return f.street||f.colour==='#26303a'||/hand ?rail/i.test(f.name||'')?'handrail':'rail';
+  return f.street||f.bars||f.colour==='#26303a'||/hand ?rail/i.test(f.name||'')?'handrail':'rail';
 }
 /* Its number in KINDS, from 1, and how much higher or lower than usual it sounds: long and fat ones are lower, and no two are tuned quite alike. */
 const heard=new WeakMap();

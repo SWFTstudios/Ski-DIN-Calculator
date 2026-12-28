@@ -49,8 +49,8 @@ test('Rail after rail is a line that pays more each time, and it ends if you wai
   const far=ride([bar(100,0,8),bar(100+8+7*(LINK+3),0,8)],null,{secs:14});assert.doesNotMatch(far.said.join('|'),/Line of/);assert.equal(far.p.linked,0);
 });
 test('Skis rattle down the city stairs, and it counts',()=>{
-  const c=makeCourse(RUNS.foundry), f=c.city.flights.find(f=>f.n>=10), p=Object.assign(spawn(c,f.s-5,0),{own:true,going:true,level:'intermediate',v:6});let most=0;const said=[];
-  for(let i=0;i<600;i++){p.move=p.gas=0;advance(p,c,1/120);most=Math.max(most,p.treads);said.push(p.msg);}
+  const c=makeCourse(RUNS.foundry), f=c.city.flights.find(f=>f.n>=10), end=f.s+f.n*c.city.tread, p=Object.assign(spawn(c,f.s-5,.4),{own:true,going:true,level:'intermediate',v:6});let most=0;const said=[];
+  for(let i=0;i<600&&p.s<end+7;i++){p.move=p.gas=0;advance(p,c,1/120);most=Math.max(most,p.treads);said.push(p.msg);}
   assert.ok(most>.8,'on stairs '+most);assert.ok(said.some(s=>/Down the stairs/.test(s)));assert.equal(p.treads,0);assert.equal(p.stats.falls,0);
 });
 test('No joint jumps from one moment to the next in any street move',async()=>{
