@@ -7,6 +7,7 @@
    To step across to the rail beside it, the foot on that side has to be free, so the other one hops onto the steel first.
    Everything here reads plain numbers on `p`, so replays, friends and the coach see the same thing. Left foot first, + x is the rider's left. */
 import { hard } from './help.js';
+import {deckBend} from './recoil.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=x=>{x=clamp(x);return x*x*(3-2*x);};
 const follow=(x,to,rate,dt)=>x+(to-x)*(1-Math.exp(-rate*dt));
 const TOGETHER=.065;
@@ -166,8 +167,7 @@ export function deckPose(p,pose,lateral,forward,face,H,free=1){
   const across=ease((Math.abs(lateral)-.25)/.6), both=p.bridged*across, x=p.seesaw*w*(1-.85*both), sink=p.stomp*w, load=p.press*w, much=Math.abs(load), side=across*much, tail=side*(load<0?1:0);
   // Nose or tail first in body terms: + is the nose going down.
   pose.pitch[0]+=face*x*mix(.05,.2,across)+load*mix(.05,.05,across);
-  // The board gives: flat under the loaded boot, up in one long curve to the other end. `give` is how soft it is, 1 for a normal park board.
-  const soft=p.give||{};pose.arc=load*Math.abs(load)**.4*mix(load<0?.76:.56,.66,across)*(.6*(soft.mid??1)+.4*((load>0?soft.tail:soft.nose)??1));
+  pose.arc=deckBend(p.give,load,across);
   pose.hipX+=.078*x+(load<0?.085:mix(.03,.085,across))*face*load;pose.tilt-=.1*side*Math.sign(load)*face;
   pose.tilt-=.13*x;pose.twist-=.1*x*across;
   // Long legs onto it, a deep sink, and a small pump with every rock. In a press the free leg is nearly straight, so you stand taller.

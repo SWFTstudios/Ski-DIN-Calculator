@@ -13,7 +13,7 @@ export function shapely(p){
   return ease((T-.55)/.7)*ease(p.airTime/OPEN)*ease((p.left-.06)/SHUT)*(1-over);
 }
 // How far the arms are pulled in, 0 to 1. A 360 is turned with open arms however hard it is thrown. Past that, a fast turn is a tight one.
-export const pulled=(p,spin=p.spin)=>ease((Math.abs(spin)-4.8)/4)*ease((Math.abs(p.yaw-p.startYaw)-4.6)/2.4);
+export const pulled=(p,spin=p.spin)=>p.cinch>.02?ease((p.cinch-.45)/.45)*ease(Math.abs(spin)/3):ease((Math.abs(spin)-4.8)/4)*ease((Math.abs(p.yaw-p.startYaw)-4.6)/2.4);
 /* Lays it over a finished pose. `lie` is how the skis lie against level, `body` which way the hips face from straight down the hill,
    and `free` is 1 with no hand on the gear. `kept` remembers how fast the arms think you turn from one picture to the next, `dt` seconds apart:
    a spin can stop in a blink, arms can't. The same goes for how fast the shape comes in after a cork. */
