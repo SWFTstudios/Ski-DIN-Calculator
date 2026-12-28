@@ -775,7 +775,7 @@ let goOn=true; // ride on when the menu shuts
 const choice=(key,label,items,now)=>`<fieldset class="choice"><legend>${label}</legend><div>${(Array.isArray(items)?items:Object.entries(items)).map(([v,n])=>`<button data-set="${key}" data-to="${v}" aria-pressed="${String(now)===v}">${n}</button>`).join('')}</div></fieldset>`;
 const choose=(key,label,items,now)=>`<label>${label}<select data-set="${key}">${Object.entries(items).map(([v,n])=>`<option value="${esc(v)}" ${String(now)===v?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
 const VOLUMES={off:'Off',low:'Low',mid:'Medium',high:'High'}, SNOWS={auto:'Automatic',packed:'Groomed',powder:'Powder',ice:'Icy',slush:'Slush'};
-const SNOWNOTE={auto:'Groomed on the piste, soft past its edge, wetter near the bottom.',packed:'A steady hiss with a light crunch.',powder:'Deep and quiet.',ice:'Hard, bright and scratchy.',slush:'Wet and heavy, like a warm spring afternoon.'};
+const SNOWNOTE={auto:'Groomed on the piste, soft past its edge, and cold all the way down.',packed:'A steady hiss with a light crunch.',powder:'Deep and quiet.',ice:'Hard, bright and scratchy.',slush:'Wet and heavy, like a warm spring afternoon.'};
 const phone=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 const shaky=v=>v?Math.round(v*100)+'%':'None';
 const spots=()=>Object.fromEntries([...new Set((W?.features()||[]).map(f=>f.name))].map(n=>[n,n]));

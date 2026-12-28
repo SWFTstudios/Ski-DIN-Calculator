@@ -54,11 +54,11 @@ export function player(ctx,out,R=Math.random){
       end.connect(out);s.start(t,bank.zero+at,long);return true;
     },
     /* One that goes on until `stop`. */
-    loop(name,t,{rate=1,from=R(),pan=0}={}){
+    loop(name,t,{rate=1,from=R(),pan=null}={}){
       const e=bank&&MAP[name]?.[0];if(!e)return null;
       const s=ctx.createBufferSource(), g=ctx.createGain(), f=ctx.createBiquadFilter(), a=bank.zero+e[0];s.buffer=bank.buffer;s.loop=true;s.loopStart=a;s.loopEnd=a+e[1];s.playbackRate.value=rate;g.gain.value=0;f.type='lowpass';f.frequency.value=16000;
-      s.connect(f);f.connect(g);let end=g;if(pan&&ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=pan;g.connect(p);end=p;}
-      end.connect(out);s.start(t,a+from*e[1]);return {src:s,gain:g,f,stop(t){g.gain.setTargetAtTime(0,t,.02);s.stop(t+.15);}};
+      s.connect(f);f.connect(g);let end=g, side=null;if(pan!==null&&ctx.createStereoPanner){side=ctx.createStereoPanner();side.pan.value=pan;g.connect(side);end=side;}
+      end.connect(out);s.start(t,a+from*e[1]);return {src:s,gain:g,f,side,stop(t){g.gain.setTargetAtTime(0,t,.02);s.stop(t+.15);}};
     }
   };
 }

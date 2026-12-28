@@ -13,7 +13,7 @@ const KINDS=['auto','packed','powder','ice','slush']; // named in the Sound page
 const LOUD={off:0,low:.32,mid:.7,high:1.25};
 
 /* How soft, wet and hard the snow under you is, 0 to 1. Left on automatic it is groomed in the middle, soft past the edge of
-   the piste, and slushy near the bottom, where it is warmest. Indoors it is cold and packed all the way. */
+   the piste, and cold and dry all the way down: wet snow is only heard if you pick it. Indoors it is packed. */
 /* `floor` is there when it isn't snow: wood, stone, box or metal. `sole` says your boots are hard, as ski boots are. */
 export function snowUnder(p,env){return {...snowKind(p,env),...env.snow&&env.snow!=='auto'?{}:env.under,floor:env.under?.floor||env.floor||'',sole:!p.board};}
 function snowKind(p,env){
@@ -25,7 +25,7 @@ function snowKind(p,env){
   }
   if(env.indoor)return {soft:0,wet:0,hard:.4};
   const soft=clamp(env.soft??(env.off+1)/4);
-  const ice=clamp(p.icy||0);return {soft,wet:clamp((env.down-.72)/.28)*.6*(1-soft)*(1-ice),hard:(.2+.8*ice)*(1-soft)};
+  const ice=clamp(p.icy||0);return {soft,wet:0,hard:(.2+.8*ice)*(1-soft)};
 }
 
 /* env: {down: share of the run behind you, off: metres past the edge of the piste, soft: how deep the snow is there (course.snow), indoor, inside: seen through the rider's
@@ -49,19 +49,23 @@ export function mix(p,env){
     slush:touch*.95*wet*clamp(v/12,0,1.2)**.7*(.5+.4*edge+.5*sliding), slushRate:.7+v/40,
     steel:rail&&!p.rail.box&&!p.rail.log?1.25*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0,
     plastic:rail&&(p.rail.box||p.rail.log)?.95*clamp(v/13,0,1.2)*(1+.35*Math.abs(p.press||0)):0, railRate:.8+v/45,
-    rub:0, rubKind:0, rubRate:1, rubHz:16000, pines:0, ridge:0, town:0
+    rub:0, rubKind:0, rubRate:1, rubHz:16000, pines:0, ridge:0, town:0, base:env.indoor?0:clamp(env.base||0), rasp:0
   };
   // What you slide on, by what it is made of. Slow is quiet and dull, fast is loud and bright.
   if(rail||wall){const r=rail?railSound(p.rail):{kind:1+STUFF.indexOf('wall'),rate:1};out.rubKind=r.kind;out.rubRate=r.rate*(.86+.24*clamp(v/16,0,1.3));out.rub=clamp(v/11,0,1.25)**.8*(1+.35*Math.abs(p.press||0))*under;out.rubHz=1400+v*900;}
   // The air of the place: wind in the firs, open ground up high, or streets not far off.
   if(!env.indoor){const calm=(1+.5*clamp(env.storm||0,0,2))*(env.den?.25:1), w=clamp(env.woods??.7);if(env.town)out.town=.8*calm;out.pines=(env.town?.15:w)*calm;out.ridge=(env.town?.25:1-.75*w)*calm;}
   if(env.heli?.inside)out.wind*=.6;
+  // The dry, scratchy side of skiing: steel edges chattering on cold snow. Without it a turn is a smooth hiss, like a wave.
+  out.rasp=(out.carve*.6+out.scrape*.5+out.glide*.45)*(1-.85*soft)*(1-.8*wet);out.raspRate=(p.board?.72:.9)+.3*go;
   out.heat=clamp(env.crowd?.heat||0);
   // Lifts near you (liftsound.js), and the ride up on one: the wind on the chair, the quiet inside a cabin, the snow under you as you glide off.
   const l=env.lifts, up=env.seat, in_=up?.inside?1:0;
   out.cable=l?clamp(l.cable)*(in_?.5:1):0;out.cablePan=l?.pan||0;out.cableRate=(l?.speed||5)/5;out.cableHz=in_?520:2600;
   out.wheels=l?clamp(l.wheels)*(in_?.6:1):0;out.wheelsPan=l?.wheelsPan||0;out.motor=l?clamp(l.motor)*(in_?.6:1):0;
   if(up){out.wind+=in_?.05:.2;out.windHz=in_?230:360;out.air*=in_?.4:1;out.glide+=.2*up.slide;}
+  // The lift beside a made course has no moving chairs to listen to, so its cable and wheels are worked out from how near a tower is.
+  if(env.lift&&!l){const n=clamp(env.lift.near);out.cable=.4*Math.sqrt(n);out.wheels=.45*n;out.cablePan=out.wheelsPan=clamp(env.lift.pan,-1,1);}
   for(const k of ['lift','gun','other','party','fire','heli','crowd']){const o=env[k];out[k]=o?clamp(o.near):0;out[k+'Pan']=o?clamp(o.pan,-1,1):0;}
   return out;
 }
@@ -120,11 +124,11 @@ const white=R=>a=>{for(let i=0;i<a.length;i++)a[i]=R()*2-1;};
 const pink=R=>a=>{let b0=0,b1=0,b2=0;for(let i=0;i<a.length;i++){const w=R()*2-1;b0=.99765*b0+w*.099046;b1=.963*b1+w*.2965164;b2=.57*b2+w*1.0526913;a[i]=b0+b1+b2+w*.1848;}};
 // Snow crystals breaking: thousands of tiny ticks, none alike.
 const crackle=R=>(a,rate)=>{for(let k=0;k<a.length/rate*900;k++){const at=R()*a.length|0, size=R()**4*(R()<.5?-1:1), len=rate*(.0004+.0022*R());for(let i=0;i<len*4&&at+i<a.length;i++)a[at+i]+=size*(R()*2-1)*Math.exp(-i/len);}};
-// Wet snow: heavier slaps, some with the falling "plop" of water closing up.
+// Wet snow: heavy, dull slaps. No falling notes in them, because those are bubbles.
 const splats=R=>(a,rate)=>{
   for(let k=0;k<a.length/rate*70;k++){
-    const at=R()*a.length|0, size=.25+R()**2, len=rate*(.008+.03*R()), plop=R()<.35, f=(260+R()*620)/rate*6.283;let low=0;
-    for(let i=0;i<len*4&&at+i<a.length;i++){const e=Math.exp(-i/len)*Math.min(1,i/40);low+=((R()*2-1)-low)*.32;a[at+i]+=size*e*(low+(plop?.22*Math.sin(f*i*(1+.5*i/len)):0));}
+    const at=R()*a.length|0, size=.25+R()**2, len=rate*(.008+.03*R());let low=0;
+    for(let i=0;i<len*4&&at+i<a.length;i++){const e=Math.exp(-i/len)*Math.min(1,i/40);low+=((R()*2-1)-low)*.32;a[at+i]+=size*e*low;}
   }
 };
 
@@ -141,7 +145,7 @@ const ring=(rate,secs)=>{const out=new Float32Array(Math.round(rate*secs));retur
 export function murmur(rate,secs){
   const R=seeded(2024), [out,put]=ring(rate,secs);
   for(let n=0;n<secs*16;n++){const hz=110+R()*150, form=450+R()*900, up=.8+R()*.5;let x=0,y=0,ph=0;const v=.05+R()*.05;put(R()*secs,.12+R()*.3,(t,u)=>{ph+=hz*(1+(up-1)*u)/rate;const s=2*(ph%1)-1, w=6.2832*form/rate;x+=w*(s-x-y*.35);y+=w*x;return v*y*Math.sin(Math.PI*u);});}
-  for(let n=0;n<secs*46;n++){const v=.05+R()**3*.24, f=700+R()*1500;let l=0;put(R()*secs,.035,t=>{const w=R()*2-1;l+=(w-l)*f/rate*3;return v*(w-l*.5)*Math.exp(-t*(120+f*.05));});}
+  for(let n=0;n<secs*16;n++){const v=.05+R()**3*.24, f=700+R()*1500;let l=0;put(R()*secs,.035,t=>{const w=R()*2-1;l+=(w-l)*f/rate*3;return v*(w-l*.5)*Math.exp(-t*(120+f*.05));});}
   return out;
 }
 export function whoops(rate,secs){
@@ -203,7 +207,6 @@ export function makeDesk(ctx,out=ctx.destination){
   layer('slush','splats',[filter('lowpass',2400)]);
   layer('steel','white',[filter('bandpass',1240,9)]);layer('ring','white',[filter('bandpass',3150,16)]);
   layer('plastic','pink',[filter('bandpass',520,1.1)]);
-  layer('lift','pink',[filter('bandpass',190,3)]);layer('sheave','crackle',[filter('bandpass',1300,1.5)],{rate:.5});
   layer('gun','white',[filter('highpass',1800)]);
   layer('other','white',[filter('bandpass',1900,.6)]);
   // The song takes a moment to make, so it is made a few seconds in, not while the game starts.
@@ -280,7 +283,7 @@ export function makeDesk(ctx,out=ctx.destination){
     click(t,k){for(const [d,g] of [[0,.7],[.07,1]]){bars(t+d,.16*k*g,[[1720,1,.03],[2960,.8,.025]]);puff(t+d,{type:'highpass',hz:1800,gain:.35*k*g,fall:.025});}},
     ...makeChimes({tone,puff,R})
   };
-  let gust=0, aim=0, shift=0, due=0, rub=null;const airs={};
+  let gust=0, aim=0, shift=0, due=0, rub=null, next=1, chair=2;const airs={}, spots={};
   // The rail under you. Each one starts its own sound, so going from one to the next changes it.
   function slide(m,t,slow){
     if(rub&&rub.kind!==m.rubKind){rub.stop(t);rub=null;}
@@ -292,25 +295,39 @@ export function makeDesk(ctx,out=ctx.destination){
     if(!airs[name]){if(g<.02||!ready())return;const a=foley.loop('air_'+name,t,{from:.1,pan:-.8}), b=foley.loop('air_'+name,t,{from:.57,rate:.96,pan:.8});if(!a)return;airs[name]=[a,b];playing.push(a.src,b.src);}
     airs[name].forEach((a,i)=>to(a.gain.gain,g*(i?.95:1),t,.5));
   }
+  // A loop that is somewhere: a fire, somebody skiing past, your own edges. `me` tells two of the same apart.
+  function placed(me,name,g,t,{pan=0,rate=1,hz=16000,k=.08}={}){
+    let a=spots[me];if(!a){if(g<.01||!ready())return;a=spots[me]=foley.loop(name,t,{pan});if(!a)return;playing.push(a.src);}
+    to(a.gain.gain,g,t,k);to(a.src.playbackRate,rate,t,.06);to(a.f.frequency,hz,t,.06);if(a.side)to(a.side.pan,pan,t,.08);
+  }
+  /* The bottom of a ski hill, one small thing at a time: ski boots walking by, skis knocked together, buckles, a binding shutting, somebody stopping.
+     Snow swallows sound, so all of it is dull and close, with quiet in between. */
+  function life(near,t){
+    const far=R(), g=near**.7*(.34-.2*far), hz=3600-2300*far, pan=R()*1.8-.9, what=R();
+    if(what<.42){const n=4+Math.floor(R()*5), beat=.52+.12*R(), way=(R()<.5?-1:1)*.5/n;for(let i=0;i<n;i++)for(const [part,d,q] of [['heel_',0,1],['toe_',.13,.75]])foley.one(part+'groomed',t+i*beat*(.97+.06*R())+d,{gain:g*q*(1-.5*Math.abs(2*i/n-1)),hz:hz*.7,rate:.93+.1*R(),pan:clamp(pan+way*i,-1,1)});return n*beat*.6;}
+    foley.one('life_'+(what<.6?'clack':what<.76?'buckle':what<.88?'bind':'stop'),t,{gain:g*(what<.88?.8:.6),hz,rate:.93+.14*R(),pan});return 0;
+  }
   return {
     /* Bring every layer to where `m` says it should be. `rate` is how fast time runs: 1, or less in slow motion. */
     set(m,t,dt,rate=1){
       // Wind never blows evenly. A new strength every second or so, eased into, and a side it leans to.
       if((due-=dt)<0){due=.5+R()*1.7;aim=R()*2-1;shift=R()*2-1;}
-      gust+=(aim-gust)*(1-Math.exp(-dt*1.6));const slow=rate<1?Math.sqrt(Math.max(.1,rate)):1, w=1+.32*gust;
-      const have=!!ready();set('air',m.air*(1+.6*gust)*(have&&!m.hum?.35:1),t,{hz:420+170*gust,k:.3});around('pines',m.pines*.2,t);around('ridge',m.ridge*.22,t);around('town',m.town*.24,t);slide(m,t,slow);if(have)m={...m,steel:0,plastic:0};set('hum',m.hum,t,{k:.3});
-      set('windL',m.wind*w*(1+.22*shift),t,{hz:m.windHz*(1+.14*gust)*slow});set('windR',m.wind*w*(1-.22*shift),t,{hz:m.windHz*1.09*(1+.14*gust)*slow});
+      gust+=(aim-gust)*(1-Math.exp(-dt*1.6));const slow=rate<1?Math.sqrt(Math.max(.1,rate)):1, w=1+.12*gust; // small, because wind that swells and dies as one sounds like surf
+      const have=!!ready();set('air',m.air*(1+.12*gust)*(have&&!m.hum?.3:1),t,{hz:360+60*gust,k:.3});around('pines',m.pines*.13,t);around('ridge',m.ridge*.15,t);around('town',m.town*.2,t);slide(m,t,slow);if(have)m={...m,steel:0,plastic:0};set('hum',m.hum,t,{k:.3});
+      set('windL',m.wind*w*(1+.12*shift),t,{hz:m.windHz*(1+.14*gust)*slow});set('windR',m.wind*w*(1-.12*shift),t,{hz:m.windHz*1.09*(1+.14*gust)*slow});
       set('rushL',m.rush*w*(1+.3*shift),t,{hz:m.rushHz*slow});set('rushR',m.rush*w*(1-.3*shift),t,{hz:m.rushHz*1.12*slow});
       set('glide',m.glide,t,{hz:m.glideHz*slow,k:.03});set('grit',m.grit,t,{rate:m.gritRate*slow,k:.03});
-      set('carve',m.carve,t,{hz:m.carveHz*slow,k:.04});set('scrape',m.scrape,t,{hz:m.scrapeHz*slow,k:.03});
+      if(have&&m.base>.05&&rate>.6&&(next-=dt)<0)next=.5+2.4*R()+life(m.base,t+.02);
+      if(have)placed('me','air_skis',m.rasp*.95,t,{rate:m.raspRate*slow,hz:(3600+m.carveHz)*slow,k:.03});
+      set('carve',m.carve*(have?.6:1),t,{hz:m.carveHz*slow,k:.04});set('scrape',m.scrape,t,{hz:m.scrapeHz*slow,k:.03});
       set('plume',m.plume,t);set('slush',m.slush,t,{rate:m.slushRate*slow,k:.03});
       set('steel',m.steel,t,{hz:1240*m.railRate*slow,k:.015});set('ring',m.steel*.7,t,{hz:3150*m.railRate*slow,k:.015});set('plastic',m.plastic,t,{hz:520*m.railRate*slow,k:.015});
-      set('lift',m.lift*.5,t,{pan:m.liftPan,k:.2});set('sheave',m.lift**3*.3,t,{pan:m.liftPan,k:.1});
       if(!L.cable&&(m.cable>.01||m.motor>.01))cable();
       if(L.cable){set('cable',m.cable*.22,t,{hz:m.cableHz*slow,rate:m.cableRate*slow,pan:m.cablePan,k:.12});set('wheels',m.wheels*.55,t,{hz:(230+20*m.cableRate*5)*slow,pan:m.wheelsPan,k:.12});set('motor',m.motor*.42,t,{pan:m.cablePan,k:.2});}
-      set('gun',m.gun*.3,t,{pan:m.gunPan,k:.1});set('other',m.other*.35,t,{pan:m.otherPan,k:.08});
+      set('gun',m.gun*.3,t,{pan:m.gunPan,k:.1});if(have)placed('other','air_skis',m.other*.75,t,{pan:m.otherPan,rate:.95*slow,hz:(1500+7000*m.other)*slow});set('other',have?0:m.other*.35,t,{pan:m.otherPan,k:.08});
+      if(m.lift>.12&&(chair-=dt)<0){chair=6.5;for(let i=0;i<8;i++)HIT.knock(t+.02+i*.11,m.lift*.4);} // a chair's grip going over the wheels of the tower
       // From far off you only hear the bass of the music. The rest comes in as you get close.
-      if(L.party)set('party',m.party**.8*.8,t,{hz:(160+9000*m.party**1.4)*slow,pan:m.partyPan,k:.2});if(m.crowd>.01&&!L.crowd)fans();if(L.crowd){set('crowd',m.crowd*(.16+.5*m.heat),t,{hz:(900+3600*m.crowd)*slow,pan:m.crowdPan,k:.15});set('whoops',m.crowd*Math.max(0,m.heat-.2)*.85,t,{hz:(1100+4200*m.crowd)*slow,pan:m.crowdPan,k:.12});}if(m.heli>.01&&!L.heli)chopper();if(L.heli)set('heli',m.heli**.9*1.5,t,{hz:(260+5200*m.heli**1.5)*slow,pan:m.heliPan,k:.12});set('fire',m.fire*.5,t,{pan:m.firePan,k:.15});set('blaze',m.fire*.45,t,{pan:m.firePan,k:.15});
+      if(L.party)set('party',m.party**.8*.8,t,{hz:(160+9000*m.party**1.4)*slow,pan:m.partyPan,k:.2});if(m.crowd>.01&&!L.crowd)fans();if(L.crowd){set('crowd',m.crowd*(.16+.5*m.heat),t,{hz:(900+3600*m.crowd)*slow,pan:m.crowdPan,k:.15});set('whoops',m.crowd*Math.max(0,m.heat-.2)*.85,t,{hz:(1100+4200*m.crowd)*slow,pan:m.crowdPan,k:.12});}if(m.heli>.01&&!L.heli)chopper();if(L.heli)set('heli',m.heli**.9*1.5,t,{hz:(260+5200*m.heli**1.5)*slow,pan:m.heliPan,k:.12});if(have)placed('fire','air_fire',m.fire*.9,t,{pan:m.firePan,hz:3000+13000*m.fire,k:.15});set('fire',have?0:m.fire*.5,t,{pan:m.firePan,k:.15});set('blaze',have?0:m.fire*.45,t,{pan:m.firePan,k:.15});
       to(dull.frequency,rate<1?Math.max(1400,18000*rate**1.6):18000,t,.08);
     },
     hit(name,k,snow,t){HIT[name]?.(t,k,snow);},
