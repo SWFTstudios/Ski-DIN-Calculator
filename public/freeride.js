@@ -21,6 +21,7 @@ import { turnHead, poseHead, front } from './neck.js';
 import { moment, carry } from './steez.js';
 import { realMotion } from './real.js';
 import { FRESH, WIDE, legs, prepare, winding, twistOf, edgeOf, taller, windUp } from './takeoff.js';
+import { RECOIL, unbend, recoilPose } from './recoil.js';
 import { SIDEFLIP, startFlip, sideFlip, turnedAcross, squareYaw, flipName } from './sideflip.js';
 import { hard, grade, timing, levelNumber, AIM } from './help.js';
 import { HUCK, SOFT, LOW, crestAt, lipOf, leave as leaveCrest, reaching, kindly, FORGIVE, floatOver, dragging, tipTo, tally, heave, goOver, balled, overName } from './huck.js';
@@ -81,7 +82,7 @@ export function spawn(course,s=0,x=0){
   return {level:'advanced',board:false,goofy:false,kg:84,tall:1,flick:false,gripTimer:0,approach:null,flex:.26,reach:0,airTime:0,sway:0,arm:.35,
     s,x,y:course?course.height(s,x):0,v:0,vy:0,turn:0,rate:0,grade:0,load:1,lie:0,going:false,heading:0,yaw:0,pitch:0,spin:0,flip:0,
     surface:'snow',rail:null,slideTime:0,centerTime:0,slid:0,review:null,reviewTime:0,settleYaw:0,pressure:0,padPressure:0,pressV:0,sitBack:0,pressTime:0,loaded:0,
-    pivotTurn:0,pivotRate:0,railFlight:null,float:false,drop:0,dropV:0,pedal:0,pedalV:0,shoulders:0,...FRESH,...HUCK,...SIDEFLIP,...HOPON,...SAVE,...GROUND,...SPIN,...CAUGHT,kick:0,steeled:0,stand:0,footL:.5,footR:.5,ball:0,setting:false,swap:null,...STEEL,...JAM,buzz:0,ripple:0,shock:0,
+    pivotTurn:0,pivotRate:0,railFlight:null,float:false,drop:0,dropV:0,pedal:0,pedalV:0,shoulders:0,...FRESH,...HUCK,...SIDEFLIP,...HOPON,...SAVE,...GROUND,...SPIN,...CAUGHT,kick:0,steeled:0,stand:0,footL:.5,footR:.5,ball:0,setting:false,swap:null,...STEEL,...RECOIL,...JAM,buzz:0,ripple:0,shock:0,
     soft:0,sink:0,sinkV:0,stopping:'',slash:0,plow:0,slashSide:1,check:0,pullTime:0,pullMost:0,
     touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
     skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,laid:0,railSupport:0,twin:null,
@@ -526,6 +527,7 @@ const leant=gas=>Math.sign(gas)*clamp((Math.abs(gas)-.1)/.55,0,1);
 function pressure(p,dt){
   const input=p.combo||p.padPressure||p.pressure||(p.rail&&Math.abs(p.gas)>.28&&!(p.gas<0&&!p.low&&canStall(p,acrossSteel(p)))?leant(p.gas):0);
   const target=p.foot||p.fix||p.down||stopped(p)||p.surface==='air'||p.twin?0:input*clamp((p.v-1)/2,0,1);
+  if(p.cling>0&&p.surface==='air'){p.pressV=0;return;} // the bent end still lies on the edge you slid off (recoil.js)
   // A damped transfer from boot pressure to the loaded edge.
   p.pressV+=dt*(165*(target-p.press)-21*p.pressV);
   p.press=clamp(p.press+dt*p.pressV,-1,1);
@@ -605,7 +607,7 @@ const between=(p,course,f)=>Math.abs(beside(f,p))>grip(f)/2+.15&&!!other(p,cours
 function boardOpen(p,yaw){const side=p.goofy?-1:1, to=wrap(side*pi/2-yaw,2*pi), over=Math.abs(p.neck)>.5?Math.sign(p.neck):side, way=Math.abs(to)>2.2?over*Math.abs(to):to;return .62*clamp(way/2.2,-1,1)*Math.abs(Math.sin(yaw))+.2*Math.sign(way)*Math.abs(Math.cos(yaw));} // back to it, they follow the shoulder you look over
 function steelBody(p,dt){
   const flight=!p.rail&&p.railFlight&&p.surface==='air'&&!p.slip, on=!!p.rail||!!flight, yaw=p.rail||flight?acrossSteel(p):p.yaw-p.turn, side=Math.sin(yaw), ahead_=Math.cos(yaw);
-  steelFeet(p,dt);
+  steelFeet(p,dt);unbend(p,dt);
   p.steeled=follow(p.steeled,on?1:0,on?14:7,dt);
   if(!p.rail&&!p.float){p.pedal=follow(p.pedal,0,14,dt);p.pedalV=0;} // in the air the feet come back under you
   if(!on){p.drop=follow(p.drop,0,12,dt);p.dropV=0;}
@@ -659,7 +661,7 @@ function launch(p,impulse,approach=null){
   const g=p.grade, c=1/Math.hypot(1,g), along=p.v;
   p.v=Math.max(.2,along*c-impulse*g*c);p.vy=along*c*g+impulse*c;
   p.approach=approach;p.airTime=0;p.takeoff={s:p.s,x:p.x,y:p.y};p.tickN=0;
-  p.fromRail=!!p.rail;p.rail=p.twin=null;p.surface='air';p.startYaw=p.yaw;p.popped=impulse>1;
+  p.fromRail=!!p.rail;p.rail=p.twin=null;p.surface='air';p.startYaw=p.yaw;p.popped=impulse>1;p.slidOff=impulse<=1;
   p.aided=0;p.turning=false;
   p.spin=spin;p.flip=0;p.pitch=0;p.axis=0;p.lean=0;p.settling=false;p.slip=false;
   startFlip(p);p.fresh=true;p.style=null;p.laid=0;p.shoulder=false;p.axisGoal=0;p.threw=null;p.shifty=0;p.dip=0;p.wayWas=p.way;p.dipFree=!!p.way;p.manual=0;p.poise=p.poiseV=0;
@@ -2196,6 +2198,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
   realMotion(p,pose,board,free*(1-sit)*(1-over),m.real??={},Math.max(0,Math.min(.1,gone/(2.8+p.v*.15))));
   windUp(p,pose,board,stance_,toe,free*(1-sit)*(1-over));
   if(board)hopPose(p,pose,side,free*(1-sit)*(1-over));
+  recoilPose(p,pose,free);
   // Touching the steel or leaving it, a snowboarder's legs and back flow on from how they were: nothing moves faster than muscles do.
   if(board){
     const dt=Math.max(0,gone/(2.8+p.v*.15)), was=m.flow, near=rail||p.decked>.002||p.railFlight||p.onReady+p.onPush+p.onAir>.01?1:0;
