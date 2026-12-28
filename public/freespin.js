@@ -6,6 +6,7 @@
      spinH flipH   the turn you left with, radians a second in an ordinary shape
      cinch curl    how far the arms, and the knees, are pulled in, 0 to 1
      shifty        radians the legs are turned against the chest                                                                                  */
+import { hard, grade } from './help.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), follow=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt)), pi=Math.PI, full=2*pi;
 export const SPIN={free:false,spinH:0,flipH:0,cinch:0,curl:0,shifty:0,crisp:.94,settleV:0,offLean:0};
 export const rate=k=>.55+.85*k;                 // how fast a shape turns: about two and a half times as fast shut tight as wide open
@@ -32,7 +33,7 @@ function shapeFor(at,h,left,step,from=0){
   return clamp(best);
 }
 export function freeSpin(p,dt,able=1){
-  const helped=p.level!=='advanced', st=p.style, out=Math.hypot(p.move,p.gas)>.3, can=throwable(p), end=p.left<.24;
+  const aid=clamp(2-hard(p,'air')), helped=aid>0, st=p.style, out=Math.hypot(p.move,p.gas)>.3, can=throwable(p), end=p.left<.24;
   const x=st&&!st.n?out?st.turn:0:p.spinReady?p.move:0, y=st&&!st.n?out?-.55:0:p.flipReady?p.gas*p.face:0;
   const size=Math.hypot(x,y), tilt=size>.3?Math.atan2(Math.abs(y),Math.abs(x)):0, dir=Math.sign(y), turn=Math.sign(x);
   const flipping=Math.abs(p.flipH)>1, corked=!flipping&&size>.3&&tilt>.42&&tilt<=.87&&Math.abs(x)>.06;
@@ -45,10 +46,13 @@ export function freeSpin(p,dt,able=1){
       const need=dir*flipFor(p,1,y)*p.crisp;if(need*p.flipH<=0||Math.abs(need)>Math.abs(p.flipH))p.flipH=follow(p.flipH,need,16*can,dt);
     }
   }
+  // What was still missing when you let go, for the notes on your hands (help.js). With help, the shape below makes up for it.
+  if(Math.abs(x)>.25)p.turning=true;
+  else if(p.turning){p.turning=false;const to=p.yaw-p.turn+p.spinH*rate(REST)*p.left;p.aided=helped?(Math.round(to/pi)*pi-to)*(Math.sign(p.spinH)||1):0;}
   // Shape. The way you are turning pulls in, the other way opens, and letting go is an ordinary shape, or the right one if you have help.
   const half=pi, held=p.tucked||0, open=p.stretch||0;
   const shape=(push,h,auto)=>end?0:Math.abs(push)>.25&&Math.abs(h)>.8?push*h>0?.5+.5*Math.abs(push):0:auto;
-  let arms=shape(st?.n&&out?0:x,p.spinH,helped?shapeFor(p.yaw,p.spinH,p.left,half,p.turn):REST), knees=shape(st?.n?0:y,p.flipH,helped||st?.n?shapeFor(p.pitch,p.flipH,p.left,full):REST);
+  let arms=shape(st?.n&&out?0:x,p.spinH,REST+aid*(shapeFor(p.yaw,p.spinH,p.left,half,p.turn)-REST)), knees=shape(st?.n?0:y,p.flipH,REST+(st?.n?1:aid)*(shapeFor(p.pitch,p.flipH,p.left,full)-REST));
   if(held)arms=Math.max(arms,REST+.1*held),knees=Math.max(knees,REST+.22*held);if(open)arms*=1-.5*open,knees*=1-.7*open;
   p.cinch=follow(p.cinch,arms,end?14:8,dt);p.curl=follow(p.curl,knees,end?14:8,dt);
   if(p.laid&&p.curl>.55)p.laid=follow(p.laid,0,7,dt); // pull the knees in and a laid-out flip is a tuck
@@ -58,12 +62,12 @@ export function freeSpin(p,dt,able=1){
   const still=Math.abs(p.spinH)<1.4&&!flipping, late=p.left<.42&&!flipping;
   if(still&&!can)p.spinH=follow(p.spinH,0,2.2,dt);
   let to=!can&&(still||late)&&Math.abs(x)>.1?x*(still?1.05:.6):0;
-  if(helped&&late&&!to){const off=Math.round((p.yaw-p.turn)/half)*half+p.turn-(p.yaw-p.shifty), soon=p.spinH*rate(p.cinch)*p.left;to=clamp(off-soon,-.75,.75);if(still)to=clamp(off,-.75,.75);}
+  if(helped&&late&&!to){const off=Math.round((p.yaw-p.turn)/half)*half+p.turn-(p.yaw-p.shifty), soon=p.spinH*rate(p.cinch)*p.left;to=clamp(off-soon,-.75,.75);if(still)to=clamp(off,-.75,.75);to*=aid;}
   const was=p.shifty;p.shifty=follow(p.shifty,to,end&&!helped&&!to?2:8,dt);
   p.spin=p.spinH*rate(p.cinch)+(p.shifty-was)/dt;p.yaw+=p.spin*dt;
   if(flipping){
     p.flip=follow(p.flip,p.flipH*rate(p.curl),16,dt);
-    if(helped&&p.left<.3)p.flip+=clamp((Math.round(p.pitch/full)*full-p.pitch-p.flip*p.left)*9,-3.2,3.2)*(1-p.left/.3);
+    if(helped&&p.left<.3)p.flip+=clamp((Math.round(p.pitch/full)*full-p.pitch-p.flip*p.left)*9,-3.2,3.2)*(1-p.left/.3)*aid;
   }else{
     // Off your axis but not over: it leans while you hold it and stands up in time for the snow.
     const upright=Math.round(p.pitch/full)*full, lean=corked?dir*1.2:p.offLean*Math.min(1,Math.abs(p.spinH)/4), goal=upright+lean*clamp((p.left-.12)*3.2);

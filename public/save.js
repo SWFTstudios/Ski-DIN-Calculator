@@ -2,6 +2,7 @@
    leans and how fast it is going over, how long it is till your feet reach the snow, and how far they still have to come round by then.
    Low steel gives you no time to tip, so you just step off it. High steel gives you plenty. A spin that is bringing your feet round under you
    buys some of that back. freeride.js asks, and moves.js takes over when the answer is a fall. */
+import { hard, grade } from './help.js';
 const G=9.81, pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(b-a)*k, ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const wrap=(a,unit)=>a-Math.round(a/unit)*unit;
 /* save: how much of a wobble you are in, 1 down to 0. saveSide: + for your left. saveHand: how far a hand is down on the snow.
@@ -9,7 +10,7 @@ const wrap=(a,unit)=>a-Math.round(a/unit)*unit;
 export const SAVE={save:0,saveSide:1,saveHand:0,saveTo:0,astride:0,twirl:0,slipOff:null,straddle:null};
 const LEG=.47*1.78, ROOM=.1; // metres from the snow to where a rail would hurt, and what bent knees need of that
 const TILT=.34;              // radians of real lean at the edge of saving a slide
-const HOLD={beginner:1.1,intermediate:1,advanced:.92}; // radians over that a step can still catch
+const HOLD=[1.2,1.1,1,.92,.85]; // radians over that a step can still catch
 const TURN=3;                // radians a second the legs can bring the feet round by themselves
 
 // How high your seat is above a rail this wide and this far off the snow, with a foot down on each side of it. Below nothing, it gets there first.
@@ -20,7 +21,7 @@ export const roomOver=(p,f,tall)=>{const leg=LEG*(p.tall||1), out=f.w/2+.1;retur
 export function comeOff(p,f,{tall,lean=TILT,rate=0,across=0,spin=0,hit=0}){
   const yaw=wrap(across,pi), t=Math.sqrt(2*Math.max(.02,tall)/G), on=Math.min(6,Math.abs(spin)), with_=Math.sign(spin)===-Math.sign(yaw)?Math.abs(yaw):pi-Math.abs(yaw);
   // Skis pointing backward are as good as forward, so there are two ways round: on with the spin you have, or back against it.
-  const left=clamp(Math.min(with_-(TURN+on)*t,pi-with_-(TURN-Math.min(2,on))*t),0,pi/2), far=lean+rate*t+.25*Math.max(0,left-.35)+.03*Math.max(0,hit-2)+.5*Math.max(0,tall-.55)+.008*Math.max(0,p.v-8), can=(HOLD[p.level]||1)-(p.board?.06:0);
+  const left=clamp(Math.min(with_-(TURN+on)*t,pi-with_-(TURN-Math.min(2,on))*t),0,pi/2), far=lean+rate*t+.25*Math.max(0,left-.35)+.03*Math.max(0,hit-2)+.5*Math.max(0,tall-.55)+.008*Math.max(0,p.v-8), can=grade(HOLD,hard(p,'air'))-(p.board?.06:0);
   if(!p.board&&f.w<.36&&Math.abs(yaw)<.6&&rate<2.4)return {how:'astride',much:.4}; // and if the steel is too tall for that, it gets to you on the way down
   return {how:far<can?'step':'fall',much:clamp((far-.6)/(can-.6)),far,can};
 }

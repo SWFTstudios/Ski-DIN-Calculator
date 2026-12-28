@@ -7,13 +7,15 @@
      rattle       how hard a ski is chattering, 0 to 1, and rattleOn which one: 1 left, -1 right
      teeter       -1 to 1, how far over you are, + to your left. Past 1 is a fall
      half         which side of a ledge is hanging off: 1 left, -1 right, 0 none                                                          */
+import { hard, grade } from './help.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), follow=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
 export const FEET={legA:0,legB:0,rattle:0,rattleOn:1,teeter:0,teeterV:0,half:0};
 export const FOLD=.42;                 // m one knee can come up on its own, or reach down
 const APART=.14, STANCE=.25;           // m from the middle to a ski, and to a foot on a board
 const LEVEL=.09;                       // m of difference ankles and a tilt of the hips take without noticing
-const KICK={beginner:.75,intermediate:1,advanced:1.25};   // how much of a one-sided landing goes into tipping you
-const OWN={beginner:.85,intermediate:.7,advanced:.58};    // how far over your legs still bring you back by themselves
+const KICK=[.6,.75,1,1.25,1.4];   // how much of a one-sided landing goes into tipping you
+const HANG=[.6,.9,1.5,2.1,2.5];                      // how fast you tip over the edge you hang off. All three: full help, Beginner, Medium, Expert, no help (help.js)
+const OWN=[.95,.85,.7,.58,.5];    // how far over your legs still bring you back by themselves
 const SPRING=10, GROW=9, CALM=2.4, PUSH=13, HARDEST=3.3;                 // pull back upright, fall away past OWN, what dies away, what the stick is worth, and the hardest a landing can throw you. Per second
 export const WIDE=.36;                 // a top narrower than this is a rail, and has its own balance (steel.js)
 // Where a foot is from the middle of you, metres downhill and to the left. 0 is the left ski or the front end of a board.
@@ -32,7 +34,7 @@ export function feel(p,course,dt){
   if(p.surface==='air'){
     const pen=at.map(h=>clamp(h,0,FOLD)), d=pen[0]-pen[1];
     p.legA=Math.max(pen[0],follow(p.legA,pen[0],14,dt));p.legB=Math.max(pen[1],follow(p.legB,pen[1],14,dt));
-    if(p.vy<0&&pen[0]+pen[1]>0){p.vy=Math.min(0,p.vy+Math.max(...pen)*55*dt);if(Math.abs(d)>.05){p.teeterV+=away(p)*d*16*(KICK[p.level]||1)*dt;shake(p,Math.abs(d)*2,d>0?1:-1);}}
+    if(p.vy<0&&pen[0]+pen[1]>0){p.vy=Math.min(0,p.vy+Math.max(...pen)*55*dt);if(Math.abs(d)>.05){p.teeterV+=away(p)*d*16*grade(KICK,hard(p,'air'))*dt;shake(p,Math.abs(d)*2,d>0?1:-1);}}
     return calm(p,dt);
   }
   ease(p,dt,clamp(at[0],-FOLD,FOLD),clamp(at[1],-FOLD,FOLD));
@@ -44,7 +46,7 @@ function calm(p,dt){
   p.rattle=p.rattle<.01?0:p.rattle*Math.exp(-(p.half?1.2:3.2)*dt);
   if(!p.teeter&&!p.teeterV)return;
   if(p.foot||p.tumble||p.rail){p.teeter=p.teeterV=0;return;}
-  const own=OWN[p.level]||.85, out=Math.abs(p.teeter), side=Math.sign(p.teeter), air=p.surface==='air';
+  const own=grade(OWN,hard(p,'air')), out=Math.abs(p.teeter), side=Math.sign(p.teeter), air=p.surface==='air';
   const pull=air?0:out<own?-SPRING*p.teeter:side*GROW*(out-own)-SPRING*side*Math.max(0,own-out);
   const stick=air?0:clamp((p.move||0)*-side,-1,1)*Math.min(1,out*3); // pushing back helps, pushing the way you are going over makes it worse
   p.teeterV+=(pull-CALM*p.teeterV-side*PUSH*stick*(stick<0?.35:1))*dt;p.teeter+=p.teeterV*dt;
@@ -55,7 +57,7 @@ function calm(p,dt){
 export function meet(p,course,hit){
   const a=snowUnder(p,course,0), b=snowUnder(p,course,1), d=a-b, uneven=clamp((Math.abs(d)-LEVEL)/.28);
   if(!uneven)return 0;
-  p.teeterV=clamp(p.teeterV+away(p)*Math.sign(d)*hit*uneven*(KICK[p.level]||1)*.6,-HARDEST,HARDEST);p.caught=0;
+  p.teeterV=clamp(p.teeterV+away(p)*Math.sign(d)*hit*uneven*grade(KICK,hard(p,'air'))*.6,-HARDEST,HARDEST);p.caught=0;
   shake(p,.25+.75*uneven*clamp(hit/5,.3,1),d>0?1:-1);
   return uneven;
 }
@@ -78,7 +80,7 @@ export function hanging(p,w,x,yaw,drop,dt){
   ease(p,dt,i===0?low:0,i===1?low:0);
   shake(p,(reach?.42:.3)*clamp(p.v/7,.2,1),i?1:-1); // the ski that is on rides right on the edge
   // With a foot on the snow you are nearly standing. With nothing there, the weight of that leg pulls you over.
-  p.tipV+=dt*(reach?-5*p.tip+h*.5:h*(p.level==='beginner'?.9:p.level==='intermediate'?1.5:2.1));
+  p.tipV+=dt*(reach?-5*p.tip+h*.5:h*grade(HANG,hard(p,'balance')));
   p.v=Math.max(0,p.v-(reach?.9:.4)*dt);
   const on=halves(p,w,to,yaw);
   return {x:to,end:!on.side?'up':!on.on[0]&&!on.on[1]||Math.abs(to)>w/2+.2?'down':''};

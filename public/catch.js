@@ -5,12 +5,13 @@
      stum      1 while you are at it, down to 0
      stumKind  1 skidding sideways, 2 quick steps, 3 leaning on a pole, 4 a board skidding with your back down the hill
      stumSide  the side you are falling to, + for your left. stumT how long it has been, seconds. stumHold: how far round a skidding board stays */
+import { hard, grade } from './help.js';
 const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 export const CATCH={stum:0,stumKind:0,stumSide:1,stumT:0,stumHold:0};
 export const SKID=1, STEPS=2, POLE=3, BACK=4;
-const ABLE={beginner:1.2,intermediate:1.1,advanced:1}; // the less help you ask for, the sooner you are down
+const ABLE=[1.35,1.2,1.1,1,.9]; // the less help you ask for, the sooner you are down
 export const able=p=>!!p.own&&!p.taught&&!p.foot&&!p.tumble&&!p.fix&&!p.pipe&&!p.wall&&!(p.lost&3);
-const room=p=>(ABLE[p.level]||1)*(p.stum>.5?.7:1); // twice in a row is harder
+const room=p=>grade(ABLE,hard(p,'air'))*(p.stum>.5?.7:1); // twice in a row is harder
 // Feet stopped by something `tall` metres high while the rest of you keeps going, `into` it. Over something at your knees you can hop. A tall one you meet with your hands.
 export const canTrip=(p,into,tall=.5)=>able(p)&&into<room(p)*(tall<.75?5.6:4.6);
 // Down with your skis or board across the way you are going. Flat bases slide. Coming in still spinning fast, or hard, the edge catches.

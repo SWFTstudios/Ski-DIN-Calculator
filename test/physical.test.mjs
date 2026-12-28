@@ -52,3 +52,7 @@ both('Landing a little short, the feet come round on the snow over a moment', bo
   const c = flat(), p = rider(c, board, { yaw: .6 }); drop(p, c, .6); p.startYaw = 0; p.left = .2; p.spinH = 0; const log = ride(c, p, 1), at = log.findIndex(q => q.surface === 'snow'); assert.ok(at > 0); assert.equal(p.stats.falls, 0);
   assert.ok(Math.abs(log[at + 4].settle) > .1, 'still coming round ' + log[at + 4].settle); assert.ok(Math.abs(log.at(-1).settle) < .03);
 });
+both('The seven steps of help reach free tricks: less help leaves more of the landing to you, and your hands get their note', board => {
+  const go = air => { let off = 0; for (const len of [.12, .2, .3, .45, .7]) { const f = flight(board, 'beginner', t => ({ move: t < len ? 1 : 0 }), { help: { pop: air, rails: air, balance: air, air }, goes: [] }); off += Math.abs(f.turned - Math.round(f.turned / 180) * 180); if (air === 2) assert.ok(f.p.goes.some(g => g.skill === 'air' && g.aided), 'a note, and it says you had help'); } return off; };
+  const [easy, hard, none] = [2, 5, 7].map(go); assert.ok(easy < hard && hard < none, [easy, hard, none].join(' '));
+});
