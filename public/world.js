@@ -42,7 +42,7 @@ import {makeCloseUp} from './closeup.js';
 import {eyeTo,join,standing} from './meet.js';
 import {makeHangout} from './hangout.js';
 import {carry} from './hangview.js';
-import {SAL_IS,makeFriends,whoIs} from './smalltalk.js';
+import {SAL_IS,makeFriends,whosHere} from './smalltalk.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
 import {makeStudy,guestOf,cleanStyle,inWords} from './style.js';
 import {pack,open as unpack,makeInbox,plain} from './net.js';
@@ -651,7 +651,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const boxedIn=makeClip(), keepIn=(eye,at,real)=>{if(course.city?.inside){const head=[P.x,P.y+1.35*Math.sqrt(P.tall||1),P.s], floor=(s,x)=>course.height(s,x), way=course.turned(P.s)+P.turn;if(real===undefined)clipBoxes(course.city,floor,head,eye);else{if(snap)boxedIn.reset();boxedIn.step(course.city,floor,head,eye,[P.v*Math.sin(way),P.vy||0,P.v*Math.cos(way)],real);}return eye;}if(den&&lodge.now?.seen){const head=[course.centre(P.s)+P.x,P.y+1.5*Math.sqrt(P.tall||1),P.s], k=clip(den,head,eye);
     if(at)for(let i=0;i<3;i++)at[i]+=(head[i]-(i===1?.35:0)-at[i])*(1-k);}return eye;}; // boxed in, it looks at you
   // The same people are there every time (smalltalk.js), your friends among them first.
-  const pals=makeFriends(), castOf=name=>{const own=pals.list(name).map(f=>f.id.split('#')[1]).filter(k=>/^\d+$/.test(k)).map(Number).slice(0,24), left=[];for(let i=0;left.length<160;i++)if(!own.includes(i))left.push(i);const order=[...own,...left];return (i,staff)=>whoIs(name,staff?i:order[i],staff);};
+  const pals=makeFriends(), castOf=name=>whosHere(name,pals.list(name).map(f=>f.id.split('#')[1]).filter(k=>/^\d+$/.test(k)).map(Number).slice(0,24));
   // Things to do at the base while you are off your skis (hangout.js).
   /* While you shop the camera goes to the thing you look at, or round to your front when you have it on (shopping.js). It eases there and back. */
   const inShot=(x,z)=>{const {eye:e,at:a}=browse, u=a.x-e.x, v=a.z-e.z;if(hang.teller&&Math.hypot(x-a.x,z-a.z)<.6)return false;const k=Math.max(0,Math.min(1,((x-e.x)*u+(z-e.z)*v)/(u*u+v*v||1)));return Math.hypot(x-e.x-u*k,z-e.z-v*k)<.8;}; // who stands between the camera and what you look at

@@ -7,7 +7,7 @@ import {villageOf} from '../public/village.js';
 import {makeFolk} from '../public/basefolk.js';
 import {POSES,REACH,dress,makePeople,newPose} from '../public/people.js';
 import {makeReady} from '../public/ready.js';
-import {dice} from '../public/smalltalk.js';
+import {dice,whosHere} from '../public/smalltalk.js';
 const base=(id='laps')=>villageOf(makeCourse({...RUNS[id],id})).bases[0], still=()=>({s:0,x:0,v:0,turn:0,foot:true});
 const alone=(what='stand')=>{const b=base(), F=makeFolk(b,{count:200,rand:dice(3)}), p=F.folk.find(p=>p.doing===what&&!p.up&&!p.h&&!p.staff);F.folk.length=0;F.folk.push(p);p.left=1e9;return {F,p};};
 
@@ -50,4 +50,9 @@ test('Until its program is ready a thing is left out, and when you stand still t
   assert.equal(g.look(scene,null,true),false);assert.equal(g.look(scene,null,false),true);assert.equal(a.layers.mask,0);
   ready=true;assert.equal(g.look(scene,null,false),true);assert.equal(a.layers.mask,1);assert.equal(g.hidden,0);
   ready=false;const b=new THREE.Mesh(a.geometry,new THREE.MeshBasicMaterial());scene.add(b);g.look(scene,null,false);assert.equal(b.layers.mask,0);g.flush();assert.equal(b.layers.mask,1);
+});
+test('Everybody in a big crowd is somebody else, those you know first',()=>{
+  const who=whosHere('LAPS',[7,190]), F=makeFolk(base(),{count:265,rand:dice(5),cast:who}), ids=F.folk.map(p=>p.who.id);
+  assert.ok(ids.length>=250);assert.equal(new Set(ids).size,ids.length);assert.equal(who(0).id,'LAPS#7');assert.equal(who(1).id,'LAPS#190');
+  const worn=new Map();for(const p of F.folk)worn.set(p.look.jacket,(worn.get(p.look.jacket)||0)+1);assert.ok(Math.max(...worn.values())<ids.length*.2,'jackets are mixed');
 });
