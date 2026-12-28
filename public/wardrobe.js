@@ -4,14 +4,14 @@ const WARDROBE = (() => {
   const LINE = typeof KIOSK !== 'undefined' ? KIOSK : require('./kiosk.js');
   const SHOP = typeof LODGE !== 'undefined' ? LODGE : require('./lodge.js');
   const SLOTS = {
-    hat: { name: 'Hats', tint: 'helmet', items: { helmet: 'Park helmet', brim: 'Brim helmet', ears: 'Fleece ears', beanie: 'Cuffed beanie', pom: 'Pom beanie', cap: 'Backwards cap', bucket: 'Bucket hat', trapper: 'Trapper hat', hood: 'Hood up', mohawk: 'Mohawk lid', dino: 'Dino spikes', bunny: 'Bunny ears', prop: 'Propeller beanie' } },
+    hat: { name: 'Hats', tint: 'helmet', items: { helmet: 'Park helmet', brim: 'Brim helmet', skate: 'Skate lid', full: 'Full face lid', ears: 'Fleece ears', beanie: 'Cuffed beanie', pom: 'Pom beanie', cap: 'Backwards cap', bucket: 'Bucket hat', trapper: 'Trapper hat', hood: 'Hood up', mohawk: 'Mohawk lid', dino: 'Dino spikes', bunny: 'Bunny ears', prop: 'Propeller beanie' } },
     cut: { name: 'Tops', tint: 'jacket', items: { hoodie: 'Heavy hoodie', shell: 'Long shell', anorak: 'Half-zip anorak', puffer: 'Puffer', flannel: 'Flannel', sherpa: 'Sherpa fleece', knit: 'Rail knit', tee: 'T-shirt', vest: 'Puffer vest', workvest: 'Work vest' } },
     beneath: { name: 'Worn underneath', tint: 'inner', items: { tee: 'T-shirt', hoodie: 'Hoodie' } }, // shows under a vest and under a jacket worn open
     fit: { name: 'Fit', items: { usual: 'Usual fit', baggy: 'Extra baggy' } },
     legs: { name: 'Pants', tint: 'pants', items: { cargo: 'Baggy cargos', camo: 'Camo cargos', stripe: 'Track stripe', denim: 'Washed denim', work: 'Double knee', bibs: 'Bibs', sherpa: 'Sherpa pants', plain: 'Clean shell' } },
     hands: { name: 'Gloves', tint: 'mitts', items: { mitts: 'Padded mitts', puffy: 'Puffy mittens', trigger: 'Trigger mitts', gloves: 'Snow gloves', pipe: 'Pipe gloves', work: 'Leather work gloves', gauntlet: 'Long cuff gloves', bones: 'Bone gloves', paws: 'Bear paws', bare: 'Bare hands' } },
     art: { name: 'Graphics', tint: 'deck', items: { brush: 'Brush stroke', flame: 'Flames', check: 'Checker', topo: 'Contour lines', split: 'Half and half', daisy: 'Daisies', koi: 'Two koi', serpent: 'Serpent', moth: 'Night moth', ridge: 'Alpenglow', bloom: 'Hothouse', xray: 'X-ray', chrome: 'Melt', kiosk: 'KIOSK' } },
-    eyes: { name: 'Eyewear', tint: 'lens', items: { goggles: 'Mirror goggles', up: 'Goggles up', shades: 'Speed shades' } },
+    eyes: { name: 'Eyewear', tint: 'lens', items: { goggles: 'Mirror goggles', up: 'Goggles up', visor: 'Helmet visor', shades: 'Speed shades', round: 'Round shades', square: 'Square shades', aviator: 'Aviators', cat: 'Cat eye shades' } },
     head: { name: 'Your face', tint: 'skin', items: { one: 'Face 1', two: 'Face 2', three: 'Face 3', four: 'Face 4', five: 'Face 5', six: 'Face 6' } },
     face: { name: 'Face cover', tint: 'mask', items: { tube: 'Neck tube', bare: 'Bare face', bandana: 'Bandana', skull: 'Skull tube', beard: 'Beard' } }
   };

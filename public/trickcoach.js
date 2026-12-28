@@ -82,6 +82,21 @@ export function lookAt(l,t){
   if(s.look)return {...s.look,target:s.target};if(s.id==='spin')return {over:l.dir,target:s.target};
   const i=l.r.at(min(l.end,t));return {s:l.r.num(i,'s')+9,x:l.r.num(i,'x')*.4,y:null,target:s.target};
 }
+/* The trick as things to press: when each line of "In the game" starts on this ride. A line starts when the thumbs really do it. Lines without a control,
+   or that the 3D rider didn't need, start at the moment they belong to. `pressed` comes from howto.js. */
+export function playRows(l,rows,pressed){
+  const {r}=l, now=i=>{const w=r.word(i);return pressed({surface:r.surface(i),held:w.held,low:w.low,move:r.num(i,'move'),gas:r.num(i,'gas'),sector:w.sector===null?null:r.num(i,'sector')});}, out=[];let last=-1;
+  rows.forEach((row,k)=>{
+    const after=last+(k?.12:0);let t=null;
+    if(row.part!=='Approach'&&row.do.length)for(let i=r.at(max(0,after))+1;i<r.n;i++){const on=now(i);if(row.do.some(([a])=>on[a])){t=r.time[i];break;}}
+    if(t===null&&row.part==='Approach')t=0;
+    if(t===null)t=l.steps.find(s=>s.t>after&&controlOf(s,rows)===row)?.t??null;
+    if(t===null&&row.part==='Landing')t=l.steps.at(-1).t;
+    if(t===null)t=after+(l.end-after)/(rows.length-k+1);
+    last=clamp(t,max(0,after),l.end);out.push({row:k,t:last});
+  });
+  out.forEach((o,i)=>{o.from=i?o.t:0;o.to=out[i+1]?.t??l.end;if(o.to-o.from<.5)o.to=min(l.end,o.from+.5);});return out;
+}
 /* The line of "In the game" that goes with a moment. `rows` come from howto.js. */
 export function controlOf(s,rows){
   for(const part of CONTROL[s.id]||[]){const row=rows.find(r=>r.part===part);if(row)return row;}
@@ -118,5 +133,5 @@ export function weightAt(l,t){
 const SAME={pizza:'wedge','hockey-stop':'stop',cruise:'parallel',switch:'switch',carves:'carve','hard-carves':'highcarve',powder:'powturn',chop:'steep','spin-180':'180','spin-360':'360','spin-540':'540','spin-720':'720','spin-900':'900','spin-1080':'1080',backflip:'backflip',cork:'cork7',misty:'misty5',flatspin:'flat5',pop:'pop',
   'box-straight':'box','rail-straight':'rail',railslide:'slide','front-swap':'swap','blind-swap':'blind-swap','double-swap':'double-swap','k-fed':'kfed','270-out':'270out','grab-nose':'nosegrab','grab-tail':'tailgrab',
   'b-heel-stop':'b-stop','b-cruise':'b-turn','b-switch':'b-switch','b-carves':'b-carve','b-powder':'b-pow','b-skating':'b-skate','b-nose-butter':'b-butter','b-ollie':'b-ollie','b-pop':'b-air','b-fifty':'b-5050','b-boardslide':'b-board','b-270-out':'b-270out',
-  'b-spin-180':'b-fs180','b-spin-360':'b-fs360','b-spin-720':'b-fs720','b-spin-900':'b-fs900','b-spin-1080':'b-fs1080','b-backflip':'b-backflip','b-cork':'b-fs-cork7','b-misty':'b-fs-misty5','b-flatspin':'b-fs-flat5','b-grab-nose':'b-nose','b-grab-tail':'b-tailgrab'};
+  'b-spin-180':'b-fs180','b-spin-360':'b-fs360','b-spin-720':'b-fs720','b-spin-900':'b-fs900','b-spin-1080':'b-fs1080','b-backflip':'b-backflip','b-front-flip':'b-frontflip','b-air-wildcat':'b-wildcat','b-air-tamedog':'b-tamedog','b-cork':'b-fs-cork7','b-misty':'b-fs-misty5','b-flatspin':'b-fs-flat5','b-grab-nose':'b-nose','b-grab-tail':'b-tailgrab'};
 export const LEARN=id=>{const k=id.replace(/-tweaked$/,'');return SAME[k]||k.replace('grab-','');};

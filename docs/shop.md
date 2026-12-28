@@ -20,7 +20,7 @@ Everything costs the game's own cash (`wallet.js`). There is no real money in th
 
 1. Add it to `items` in `lodge.js`, with a price and what it changes on the rider.
 2. Give Sal a line for it in `PITCH` in `shopping.js`. A test fails when one is missing.
-3. Put its id in `RACKS` in `inside.js`.
+3. Put its id in `RACKS` in `inside.js`. Hats and glasses lie on three tables: `head`, `cool` and `odd`.
 
 ## Hooks for the story
 
