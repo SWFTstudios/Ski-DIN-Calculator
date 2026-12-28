@@ -16,7 +16,7 @@ export function follow(s, to, w, dt) {
 }
 // How strong each part is. The legs are quick, the back and hips are heavy, the arms are loose, and the head has its own way of turning (poseHead).
 const PARTS = { crouch: 38, lean: 26, tilt: 40, twist: 24, sway: 24, hipX: 26, shift: 26, drive: 26, sit: 26, long: 30, arms: 22, swing: 22, hang: 20, spread: 20, throw: 20, flare: 20, wide: 28, nod: 24, tweak: 22, bone: 22, ready: 22, balance: 22, drape: 22, back: 20, crossRail: 36, turnBack: 26, turnSide: 26, push: 26, tuck: 24, sitBack: 24 };
-const LISTS = { hands: 26, steps: 36, footZ: 36 }; // hands on steel, and what each foot does on its own
+const LISTS = { hands: 26, steps: 80, footZ: 36 }; // hands on steel, and what each foot does on its own
 const FADE = ['long', 'push']; // absent means none of it
 const from0 = (s, n) => s[n] ||= { on: 1, x: 0, m: 0, v: 0 };
 export function fluid(pose, kept, dt) {
