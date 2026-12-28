@@ -4,7 +4,8 @@ A run doesn't have to end at the finish. Step out of your skis and the village i
 
 - `public/lounge.js`: the poses (sitting, warming hands, dancing, holding and sipping, waving, high five) as plain numbers on the rider, so recordings and friends show them too. `hang`, `item` and `gest` are names, not amounts: change them only while `hangK`, `itemIn` or `gestT` is 0, and never blend between two.
 - `public/hangout.js`: what is in reach and doing it. A button only appears next to something. Pushing the stick always gets you up.
-- `public/smalltalk.js`: the people, everything they say, friendships and the ready-made lines. Add a topic to `TOPICS`: a line and three answers, each with a kind (`warm`, `chill`, `send`, `joke`, `geek`) that some characters like more. No answer ever costs you points.
+- `public/smalltalk.js`: the people, everything they bring up, friendships and the ready-made lines. Add a topic to `TOPICS`: a line and three answers, each with a mood (`warm`, `chill`, `send`, `joke`, `geek`). Two more answers go in `EXTRA` in `talks.js`, so that every topic has one of every mood. No answer ever costs you points.
+- `public/talks.js`: what you can bring up yourself, by subject (`SUBJECTS`): what you say, its mood, and what each of the five characters says back. "You and them" (`usList`) depends on what really happened between you (`social.js`). Everybody is in a mood of their own each day (`moodOf`), shown on the card, and that mood of answer lands better. Only the first three of your own questions in a chat bring you closer.
 - `public/hangview.js` draws the mug, food and marshmallow. `public/hangui.js` is the buttons and the talk card.
 
 The i-th person at a base is always the same person (`whoIs`), with the same name, clothes and character. Friendships live only on the device (`steez-friends` in local storage). At Friend they wave, know you, share a trail and come and sit with you.
