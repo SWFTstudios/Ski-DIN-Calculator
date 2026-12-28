@@ -1294,7 +1294,7 @@ export function bindings(p){
     if(!p.haul&&away(p)){announce(p,'Walk back to your '+kit);return;}
     if(p.haul)setDown(p,true);else if(p.kit.up||p.kit.over)Object.assign(p.kit,{up:0,over:0,turn:clamp(wrap(p.turn,2*pi),-1.35,1.35)}); // laid flat, bindings up, before you step in
   }
-  p.seated=p.crawling=false;bend(p,'bindings',p.board?p.foot?2.1:1.4:p.foot?1.4:.8);
+  p.seated=p.crawling=false;bend(p,'bindings',p.board&&!p.clicks?p.foot?2.1:1.4:p.foot?1.4:.8);
 }
 /* On foot you can take the skis or board with you: `haul` is true while you carry them, `kit` is where they lie or will lie.
    They change hands halfway through bending down. */
@@ -1469,7 +1469,7 @@ export function catchEdge(p,course){
   announce(p,'Caught an edge');if(!fall(p,Math.max(12,v),4,1,course,came))return false;p.v*=.5;down_(p,course);return true;
 }
 // Deep snow has to be pushed out of the way, which costs more the faster you go. Wide skis and boards ride higher in it.
-const PLOUGH=.011, float=p=>p.board?.78:clamp(1-(p.skiWidth-.088)*7,.75,1.2), sinks=p=>p.gear?(p.board?.78:.95)/p.gear.float:float(p);
+const PLOUGH=.011, float=p=>p.board?.78:clamp(1-(p.skiWidth-.088)*7,.75,1.2), sinks=p=>p.gear?.float?(p.board?.78:.95)/p.gear.float:float(p);
 /* How hard the snow stops you, m/s². Edges set across firm snow bite hardest. In deep snow a wedge hardly works, while sideways skis
    push up a pile that stops you faster the faster you hit it. */
 function stopping(p){
@@ -1803,7 +1803,7 @@ export function advance(p,course,seconds,board=false,poles=false){
     // Legs: long just after the pop, folded in the middle of the air, reaching for the snow, then soaking up the hit.
     const bend=air?(p.popped&&p.airTime<.14?.04:.16+.34*clamp((p.airTime-.1)*4,0,1)*clamp(p.left*4,0,1)+(Math.abs(p.flip)>3?.3:0))*(1-.75*p.laid*(p.tucked?0:1)):
       .3+.36*tuck+.34*p.crouch*(1-.35*tuck)+.22*clamp(p.load-1,-.6,1.6)+.08*p.shock+.21*Math.abs(p.press)+.14*p.impact+p.absorb+.14*Math.abs(p.edge)+(p.rail?.16:0)+.12*p.brake+.2*Math.abs(p.slash)+.35*p.down;
-    p.flex=follow(p.flex,clamp(p.fix?(p.fix.what==='bindings'&&!p.board&&p.foot?.36:.98):p.foot?.1:p.windup?.06:bend-.095*p.prepare,.05,.98),p.fix||p.foot?7:p.kick>0?legs(p.kick):air||p.windup?17:13,dt);
+    p.flex=follow(p.flex,clamp(p.fix?(p.fix.what==='bindings'&&(!p.board||p.clicks)&&p.foot?.36:.98):p.foot?.1:p.windup?.06:bend-.095*p.prepare,.05,.98),p.fix||p.foot?7:p.kick>0?legs(p.kick):air||p.windup?17:13,dt);
     p.arm=follow(p.arm,air||p.rail?.77:.35-.22*tuck,8,dt);
     if(!air)for(const id in p.holds)if((p.holds[id]=follow(p.holds[id],0,22,dt))<.004)delete p.holds[id];
     // Legs fold up under the hips in the air and reach down again to land.
@@ -1891,8 +1891,8 @@ const bendOf=p=>p.foot&&p.fix.time<1&&p.fix.what!=='bindings'?.16:1; // how far 
 const FLOW={crouch:5,lean:4,tilt:4,twist:8}; // most a second, on and around steel
 function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, unless they flew off
   course?.at?.(p);
-  const kitting=p.fix?.what==='bindings', step_=kitting&&!p.board;
-  const over=p.fix&&!(kitting&&p.board)?Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi)*(step_&&p.foot?.25:bendOf(p)):0; // bent down over the boots
+  const kitting=p.fix?.what==='bindings', step_=kitting&&(!p.board||p.clicks); // step-in bindings: a snowboarder stands up for it too
+  const over=p.fix&&!(kitting&&!step_)?Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi)*(step_&&p.foot?.25:bendOf(p)):0; // bent down over the boots
   if(p.foot){
     const go=ease_(p.v/.6), G=gait(p), legs=[0,pi].map(o=>legAt(p.stride+o,G.share,p.wade)), step=(legs[0].z-legs[1].z)/2*go, up=Math.cos(p.stride)*go, b=.018*Math.sin(p.sway), run=p.run?1-p.wade:0, wade=p.wade, march=wade*go, [air_,dip]=hopping(p);
     // Hard boots don't bend, so you roll from heel to toe, rock over the standing foot and let the arms swing against the legs.
@@ -1912,7 +1912,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     }
     guarded(p,foot,1-(put?.w||0));
     r.pose(foot);
-    r.spin.rotation.set(0,p.yaw+(p.board&&kitting?front(p,true)*put.w:0),0);
+    r.spin.rotation.set(0,p.yaw+(p.board&&kitting?front(p,true)*(step_?ease_(p.fix.t/p.fix.time*4):put.w):0),0);
     r.root.rotation.set(0,course?course.turned(p.s):0,0);
     if(put?.lay)laid(r,p.yaw,0,p.turn,put);
     r.root.position.set((course?course.centre(p.s):0)+p.x,p.y-.05*(1-(put?.w||0))-deep+(put?put.sink*put.w*r.H:0),p.s);
