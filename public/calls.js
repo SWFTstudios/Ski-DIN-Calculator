@@ -5,6 +5,7 @@ export const PEOPLE={pip:'Pip',moss:'Moss',juno:'Juno',tuck:'Tuck',sal:'Sal',dot
 // The crew have a group chat. You are added to it once each of them has your number.
 export const CREW=['pip','moss','juno','tuck'], CHAT='First Chair';
 export {PHONES};
+export const FIRST='droid', BASIC=['brick','flip']; // the phone you come with, and the two Sal lets you pick from when it breaks
 export const GIFT=90, CREDIT=30, // the hat, and how much Sal lets you owe on a phone
   NEW_TRICK=5, OWN_BEST=5;
 
@@ -107,8 +108,8 @@ export function planNow(c,t=null){
   if(!c.plan)return null;const b=beat(c.plan.id), i=b.meet.steps.findIndex((s,k)=>c.plan.did[k]<s[1]), [text,of]=b.meet.steps[i]||b.meet.steps[0];
   return {b,i,text,far:of>1?`${c.plan.did[i]} of ${of}`:'',late:!!t&&!!c.plan.m&&t.now-c.plan.m>LATE*60};
 }
-// How much Sal has to put in for you to get this phone with what you have. Null when that is more than Sal will.
-export function short(c,model,have){const n=Math.max(0,PHONES[model].price-have);return n>(c.owes?0:CREDIT)?null:n;}
+// How much Sal has to put in for you to get this phone with what you have. Null when that is more than Sal will, and for a dear one while yours is broken.
+export function short(c,model,have){if(c.cracked&&!BASIC.includes(model))return null;const n=Math.max(0,PHONES[model].price-have);return n>(c.owes?0:CREDIT)?null:n;}
 // Buy a phone. `spend` is the wallet's, and says no when there isn't enough. Sal can put in the last bit, and takes it back from your first job.
 export function buy(c,model,spend,have=Infinity){
   const n=PHONES[model]?short(c,model,have):null;if(n===null||!spend(PHONES[model].price-n,PHONES[model].name))return false;

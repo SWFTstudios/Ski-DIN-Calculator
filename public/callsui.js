@@ -1,19 +1,27 @@
 /* Your phone on screen. It slides into view and shakes when somebody texts or calls. Tap it and you lift it up: a flip phone opens, a slide phone
    slides, a smartphone lights up, and the messages come in one at a time while they type. Also short scenes, and two pages in the pause menu,
    one with your phone and one with the side challenges. While you ride, a text is a small card at the top, and only on open snow. calls.js has what happens and when, wallet.js has the money.
-   app: {esc, world(), saved(), put(c), keep(), save(), sheet(html), shut(), pause(on), page(name), phone(), hold(model), no(), hush(), voice(who,text),
+   app: {esc, world(), saved(), put(c), keep(), save(), sheet(html), shut(), pause(on), page(name), phone(), hold(model), drop(), the phone in your hand goes away, no(), hush(), voice(who,text),
    voices, the recordings of the story (voices.js), loud(), how loud the game is,
    clock(), the game's {day, hour, now} or null, go(run) to ride up there} */
-import {CHAT,CREW,DARES,LATE,ON_TIME,PEOPLE,PHONES,answerTo,beat,buy,calls,doneOf,due,get,hat,linesOf,makeWatch,nextMark,planNow,reply,roomOf,says,senderOf as sender,short,unread} from './calls.js';
+import {BASIC,CHAT,CREW,DARES,FIRST,LATE,ON_TIME,PEOPLE,PHONES,answerTo,beat,buy,calls,doneOf,due,get,hat,linesOf,makeWatch,nextMark,planNow,reply,roomOf,says,senderOf as sender,short,unread} from './calls.js';
 import {CASES,CHARMS,LOUD,charm,colorOf,inHand,lookOf,paint} from './phonekit.js';
 import {makePhoneSound} from './phonesound.js';
-import {cash,earn,own,owns,spend} from './wallet.js';
+import {cash,earn,lose,own,owns,spend} from './wallet.js';
 import {ink} from './ink.js';
 export function makeCalls(app){
   const $=id=>document.getElementById(id), {esc}=app, buzz=$('buzz'), el=$('dareLine');
   const clock=()=>app.clock?.()||null;
   let c=calls(app.saved()), watch=makeWatch(c,clock), still=0, open=0, slimTo=0, owed=null, quietTo=0, said='', till=0, drawn=0, ringing=null, playing=false, note='', was=0;
-  app.put(c);if(!c.model)c.model=PHONES[app.phone()]?app.phone():'flip';
+  app.put(c);
+  // The phones that are yours: the one you use, unless it is broken, and any you bought.
+  const have=id=>owns('phone:'+id)||id===c.model&&!c.cracked, mine=()=>Object.keys(PHONES).filter(have);
+  // You come with one phone. When it breaks it is gone, out of your hand too. And the one in your hand is always one of yours.
+  function settle(){
+    if(!c.got.some(g=>g.id==='crack')&&!Object.keys(PHONES).some(k=>owns('phone:'+k)))c.model=FIRST;c.model||=FIRST;
+    if(c.cracked){lose('phone:'+c.model);app.drop?.();}else if(!have(app.phone()))app.hold(c.model,inHand(c.kit,c.model));
+  }
+  settle();
   const snd=makePhoneSound({volume:()=>app.loud?.()||'mid',mode:()=>c.kit.loud});for(const e of ['pointerup','keydown'])addEventListener(e,()=>snd.wake(),{capture:true});
   const tone=()=>c.kit.ring||c.model;
   const GAP=40, who=k=>PEOPLE[k], bucks=n=>'$'+n.toLocaleString('en-US'), pay=(n,why)=>earn(n,why);
@@ -45,7 +53,7 @@ export function makeCalls(app){
     if(owed&&now>owed.at){const o=owed;if(quiet){owed=null;if(unread(c,o.room))ring(o);}else if(!o.shown){o.shown=true;slim(o);}return;}
     if(now<quietTo)return;
     const t=clock(), b=due(c,p.done,t,!quiet);if(!b)return;
-    quietTo=now+GAP*1000;get(c,b,pay,t);if(c.owes&&b.id==='paid'&&spend(c.owes,'Paid Sal back'))c.owes=0;app.save();
+    quietTo=now+GAP*1000;get(c,b,pay,t);if(c.cracked)settle();if(c.owes&&b.id==='paid'&&spend(c.owes,'Paid Sal back'))c.owes=0;app.save();
     if(b.kind==='scene')scene(b);else{const [w,text]=linesOf(b)[0], o={call:b.kind==='call'&&b,room:roomOf(b),who:b.note?'':w,text:b.note||text,at:now+6000};if(quiet)ring(o);else{owed=o;o.shown=true;slim(o);}}
   }
   // A chat is one person, or the crew's.
@@ -166,10 +174,10 @@ export function makeCalls(app){
 
   // What you said yes to, with every step and how far along it is.
   const plan=()=>{const p=planNow(c,clock());return !p?'':`<b>Meet at ${esc(p.b.meet.place)}</b>${p.b.meet.steps.map(([t,of],i)=>`<span class="${c.plan.did[i]>=of?'ok':''}">${c.plan.did[i]>=of?'✓':'○'} ${esc(t)}${of>1?` (${c.plan.did[i]} of ${of})`:''}</span>`).join('')}${c.plan.m&&!p.late?`<small>Before ${oclock((c.plan.m+LATE*60)/60%24)}</small>`:p.late?'<small>You’re late, but they’re still there</small>':''}`;};
-  const shop=()=>`<ul class="phones">${Object.entries(PHONES).map(([k,p])=>{const mine=owns('phone:'+k)||k===c.model&&!c.cracked, price=p.price;return `<li><i class="shape is-${k}" aria-hidden="true"></i><span><b>${p.name}</b><small>${p.note}${!mine&&short(c,k,cash())?` You’d owe Sal ${bucks(short(c,k,cash()))}.`:''}</small></span>${k===c.model&&!c.cracked?'<em>Yours</em>':`<button data-buy="${k}" ${mine||short(c,k,cash())!==null?'':'disabled'}>${mine?'Use':bucks(price)}</button>`}</li>`;}).join('')}</ul>`;
+  const shop=()=>`<ul class="phones">${Object.entries(PHONES).map(([k,p])=>{const mine=have(k), price=p.price;return `<li><i class="shape is-${k}" aria-hidden="true"></i><span><b>${p.name}</b><small>${p.note}${!mine&&short(c,k,cash())?` You’d owe Sal ${bucks(short(c,k,cash()))}.`:''}${c.cracked&&!mine&&!BASIC.includes(k)?' Way out of reach for now.':''}</small></span>${k===c.model&&!c.cracked?'<em>Yours</em>':`<button data-buy="${k}" ${mine||short(c,k,cash())!==null?'':'disabled'}>${mine?'Use':bucks(price)}</button>`}</li>`;}).join('')}</ul>`;
   // Take one you own, or buy it. The shop at the base sells them too, through world.hang.
-  function get_(id){if(owns('phone:'+id)){c.model=id;c.cracked=false;}else if(!buy(c,id,spend,cash()))return false;own('phone:'+id);quietTo=0;app.hold(id,inHand(c.kit,id));app.save();return true;}
-  const forSale=()=>Object.entries(PHONES).map(([id,p])=>({id,name:p.name,price:p.price,note:p.note,mine:owns('phone:'+id)}));
+  function get_(id){if(have(id)){c.model=id;c.cracked=false;}else if(!buy(c,id,spend,cash()))return false;own('phone:'+id);quietTo=0;app.hold(id,inHand(c.kit,id));app.save();return true;}
+  const forSale=()=>Object.entries(PHONES).filter(([id])=>!c.cracked||BASIC.includes(id)||have(id)).map(([id,p])=>({id,name:p.name,price:p.price,note:p.note,mine:have(id)}));
   let trying=null, keep_='';const mini=(k,m,id)=>`<i class="mini">${handset('',{k:{...k,case:id,charm:''},model:m,cls:'turned'})}</i>`;
   const pages={
     texts:{
@@ -187,7 +195,7 @@ export function makeCalls(app){
           else if(d.go){b.textContent='Riding up…';app.go(d.go).then(ok=>{if(!ok&&root.isConnected){note='Couldn’t load that hill. Check your signal and try again.';redraw();}});}
           else if('off' in d){c.plan=null;app.save();redraw();}
           else if(d.buy){
-            const had=owns('phone:'+d.buy), broken=c.cracked;if(!get_(d.buy)){note='Not enough cash for that one yet.';redraw();return;}
+            const had=have(d.buy), broken=c.cracked;if(!get_(d.buy)){note='Not enough cash for that one yet.';redraw();return;}
             const b=broken&&!app.hush?.()&&due(c,false,clock());if(b&&b.any){get(c,b,pay,clock());app.save();app.shut();setTimeout(()=>scene(b));return;} // Pip wants to put a number in it
             snd.open(d.buy);note=had?'':`${PHONES[d.buy].name}, yours. Colors, cases and rings are under Make it yours.`;redraw();
           }
@@ -236,10 +244,10 @@ export function makeCalls(app){
     }
   };
   // The account has swapped the rider's data for a new copy: carry on in that one.
-  const swap=()=>{const m=c.model;owed=null;trying=null;Object.assign(c,calls(app.saved()));c.model||=m;app.put(c);};
+  const swap=()=>{const m=c.model;owed=null;trying=null;Object.assign(c,calls(app.saved()));c.model||=m;app.put(c);settle();};
   // Something the story has people say, as a short scene. False when one is already playing.
   const talk=(lines,last,then,more)=>scene({kind:'scene',lines,next:last,then,...more});
   // The hat full of money at the end of act one, and off to pick a phone with it.
-  const gift=()=>{if(hat(c,pay)){app.save();setTimeout(()=>app.page('texts'));}};
-  return {tick,pages,sound:snd,unread:()=>unread(c),swap,talk,gift,lift,crew(){c.n.over++;app.keep();},get state(){return c;}};
+  const gift=()=>{if(hat(c,pay)){settle();app.save();setTimeout(()=>app.page('texts'));}};
+  return {tick,pages,mine,take:get_,sound:snd,unread:()=>unread(c),swap,talk,gift,lift,crew(){c.n.over++;app.keep();},get state(){return c;}};
 }
