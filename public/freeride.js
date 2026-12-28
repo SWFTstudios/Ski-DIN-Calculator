@@ -299,7 +299,8 @@ const going=p=>p.turn+p.base;
 function announce(p,msg){p.msg=msg;p.ttl=1.65;}
 /* The story (story.js) can hold its rider back a little: `p.knack` has a share of 1 for each skill, where 1 is the ride as it always is.
    Nobody else has one. `p.feat` is the last thing landed, a new object each time, for whoever keeps count. */
-const knack=(p,k)=>p.knack?.[k]??1;
+// `p.gear` is the same for the skis or board someone rides (feel in shapes.js). It goes a little either side of 1, and is missing without a setup.
+const knack=(p,k)=>(p.knack?.[k]??1)*(p.gear?.[k]??1);
 const WALL={launch:(...a)=>launch(...a),contact:(...a)=>contact(...a),power:p=>power(p),say:(p,t)=>announce(p,t),trickName:(...a)=>trickName(...a)}; // what wallride.js needs from here
 const power=p=>knack(p,'pop')*(2.25+.95*clamp(p.spring+.85*p.crouch,0,1.2)+.42*Math.abs(p.press)+(p.board?0:.25*p.sitBack))*(p.loose?.65:1);
 // How long until the skis touch down, and how steep it is there.
@@ -1388,7 +1389,7 @@ export function catchEdge(p,course){
   announce(p,'Caught an edge');if(!fall(p,Math.max(12,v),4,1,course,came))return false;p.v*=.5;down_(p,course);return true;
 }
 // Deep snow has to be pushed out of the way, which costs more the faster you go. Wide skis and boards ride higher in it.
-const PLOUGH=.011, float=p=>p.board?.78:clamp(1-(p.skiWidth-.088)*7,.75,1.2);
+const PLOUGH=.011, float=p=>p.board?.78:clamp(1-(p.skiWidth-.088)*7,.75,1.2), sinks=p=>p.gear?(p.board?.78:.95)/p.gear.float:float(p);
 /* How hard the snow stops you, m/s². Edges set across firm snow bite hardest. In deep snow a wedge hardly works, while sideways skis
    push up a pile that stops you faster the faster you hit it. */
 function stopping(p){
@@ -1625,10 +1626,10 @@ function tick(p,course,dt,board,poles){
     const carving=!board&&p.level==='advanced'&&!pivoting;
     // Groomed snow holds an edge. Cut-up snow lets go sooner, and deep snow has nothing hard under it: the turn comes round slower and rounder.
     const traction=(carving?clamp((.91+.15*Math.abs(p.edgeBias))*p.load,.28,1.08):1)*(1-.22*soft);
-    const hold=traction*G*Math.tan(LEAN*(p.loose?.6:1))/Math.max(p.v,3.2);
-    const slip=carving?clamp((Math.abs(aim-p.turn)*4.2-hold)*p.v/32,0,1):0;
+    const hold=traction*(p.gear?.hold??1)*G*Math.tan(LEAN*(p.loose?.6:1))/Math.max(p.v,3.2), quick=4.2*(p.gear?.quick??1);
+    const slip=carving?clamp((Math.abs(aim-p.turn)*quick-hold)*p.v/32,0,1):0;
     p.skid=follow(p.skid,slip,10,dt);
-    const want=clamp((aim-p.turn)*4.2,-hold,hold)*(p.v>.3?1:0)*(1-.75*across);
+    const want=clamp((aim-p.turn)*quick,-hold,hold)*(p.v>.3?1:0)*(1-.75*across);
     p.rate=follow(p.rate,want,p.loose?3.5:8-4*soft,dt);p.turn+=p.rate*dt;
     const force=p.v*(p.rate+p.swing+(mine?0:course.curve(p.s)*p.v)); // sideways push of the turn, and of the bend for a robot that is carried round it
     p.edge=follow(p.edge,clamp(Math.atan(force/G)/LEAN,-1,1),11,dt);
@@ -1639,7 +1640,7 @@ function tick(p,course,dt,board,poles){
     const push=shove(p,drive,board,poles);
     const grip=Math.hypot(G*c*Math.max(0,p.load),force);
     const before=p.v;
-    if(p.going)p.v+=dt*(-G*g*c-(SNOW+.03*soft+.018*Math.abs(p.press)+.07*Math.abs(Math.sin(p.pivotTurn)))*grip-drag(p,tuck)*p.v*p.v-.07*Math.abs(force)-(carving?p.skid*grip*.11:0)-stopping(p)*(p.v>.1?1:0)-PLOUGH*soft*soft*float(p)*p.v*p.v+push);
+    if(p.going)p.v+=dt*(-G*g*c-(SNOW+.03*soft+.018*Math.abs(p.press)+.07*Math.abs(Math.sin(p.pivotTurn)))*grip-drag(p,tuck)*p.v*p.v-.07*Math.abs(force)-(carving?p.skid*grip*.11:0)-stopping(p)*(p.v>.1?1:0)-PLOUGH*soft*soft*sinks(p)*p.v*p.v+push);
     if(slower)p.v=Math.min(p.v,before-slower*dt);
     p.v=clamp(p.v,0,34);
     if(p.v<.35&&p.brake>.2)p.v=0;
@@ -1946,6 +1947,7 @@ function ride_(p,r,course,put){const sticks=r.o.poles&&!(p.lost&12); // poles, u
     if(!air)pose.hipX+=p.edgeBias*.036;
   }
   const gap=board?null:steelGap(p,lateral,forward);
+  pose.hung=p.foot?1:air?clamp(p.airTime*9,0,1):rail?0:clamp(.8-(p.load??1),0,1); // no weight on them, so camber springs back (shapes.js)
   pose.vibration=board?[p.ripple]:p.runners.map(a=>a.y);
   pose.pitch=[0,0];
   /* A hockey stop: the skis go across the hill, the hips drop back over the uphill edges and the chest and hands stay facing down it. */
