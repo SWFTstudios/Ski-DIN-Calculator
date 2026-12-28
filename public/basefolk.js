@@ -45,6 +45,7 @@ export function makeFolk(base,{count,rand=Math.random,cast=null,nobody=false}){
     const list=[];let all=0;
     for(const [,g] of groups){const o=g[0].do;if(kind?o!==kind:!WISH[o])continue;
       const taken=g.filter(o=>o.who).length, free=line(g[0])?g.find((q,i)=>!q.who&&g.slice(i).every(r=>!r.who)):g[Math.floor(rand()*g.length)]?.who?g.find(q=>!q.who):null, spot=free||(!line(g[0])?g.find(q=>!q.who):null);if(!spot||p.spot&&spot.g===p.spot.g)continue;
+      if((o==='dance'||o==='sit'&&/ fire /.test(g[0].group||''))&&g.length>3&&g.length-taken<3)continue; // two places stay free for you and whoever you bring along
       if(p.fed&&o==='queue'||o==='eat'&&!p.fed&&!kind)continue;
       const w=(kind?1:WISH[o])*Math.sqrt(g.length)*(taken&&taken<g.length?g.length>12?2.2:5:1);all+=w;list.push([w,spot]);}
     let n=rand()*all;for(const [w,spot] of list)if((n-=w)<=0)return spot;return list.at(-1)?.[1];
