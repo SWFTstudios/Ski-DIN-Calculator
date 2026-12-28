@@ -1,7 +1,7 @@
 // Films real runs of the game for the landing page, using the game's own physics, riders and film crew cameras.
 //   node tools/landing/film.js <out folder> '<json job>'
 // job: {run, kit, board, goofy, seed, pace, bag:[{spin,grab}], from, secs, w, h, cam, size, rate, fps, grade, soft, find, start, slices, look, shot}
-//   walk:1 goes on foot instead, and walk:2 runs.
+//   walk:1 goes on foot instead, and walk:2 runs.  haul:1 carries the skis or the board.
 //   lesson:'360safety' draws the trick library's demo of that trick instead, `frames` pictures from `lo` to `hi`, seen from `orbit`.
 //   times:[seconds] with find:true takes a still at each of those moments.
 //   cam:'follow:rookie' films with that person from filmers.js, and filmer:{side, tricks, keys} holds the rest of their settings.
@@ -45,7 +45,7 @@ const lined=(p,line)=>{
     q.m.act?.(p,q.hill,t-t0,q.mem);};
 };
 const ways=[J.line&&lined(p,J.line),...crewP.map(o=>o.f.line&&lined(o.p,o.f.line))];window.said=[];let msg='';
-for(let t=0;t<J.ride&&!p.done;t+=1/60){if(p.msg&&p.msg!==msg)window.said.push([+t.toFixed(1),msg=p.msg]);if(ways[0]){ways[0](t);if(p.stats?.falls&&!window.fell)window.fell=t.toFixed(1);}else if(J.walk){if(!t)Object.assign(p,{foot:true,surface:'foot',jog:J.walk>1,kit:{s:p.s,x:p.x,turn:0,heading:0}});p.gas=1;}else if(J.drive&&t>=(J.drive[0][0]))byHand(p,J.drive,t);else pilot(p,c,mind,1/60,crewP.map(o=>o.p));advance(p,c,1/60,!!J.board,!!J.poles);
+for(let t=0;t<J.ride&&!p.done;t+=1/60){if(p.msg&&p.msg!==msg)window.said.push([+t.toFixed(1),msg=p.msg]);if(ways[0]){ways[0](t);if(p.stats?.falls&&!window.fell)window.fell=t.toFixed(1);}else if(J.walk){if(!t)Object.assign(p,{foot:true,surface:'foot',jog:J.walk>1,haul:!!J.haul,kit:{s:p.s,x:p.x,turn:0,heading:0}});p.gas=1;}else if(J.drive&&t>=(J.drive[0][0]))byHand(p,J.drive,t);else pilot(p,c,mind,1/60,crewP.map(o=>o.p));advance(p,c,1/60,!!J.board,!!J.poles);
   crewP.forEach((o,k)=>{if(ways[k+1])ways[k+1](t);else if(o.f.drive)byHand(o.p,o.f.drive===1?J.drive:o.f.drive,t,o.f.x-(J.x||0),o.f.late||0);else pilot(o.p,c,o.mind,1/60,[p,...crewP.map(q=>q.p)]);advance(o.p,c,1/60,!!o.f.board);o.shown=true;});tape.add(1/60,p,crewP,c);}
 Math.random=real;const take=tape.done(true);if(J.time||J.sky)take.air={time:J.time||'own',sky:J.sky||'own'};
 const W=makeWorld(document.getElementById('c'),{hud(){},taped(){},hear(){},run:J.run,weather:{time:J.time,sky:J.sky},input(){},helmetLamp:J.helmet!==0,labels:{me:document.createElement('b')}});
