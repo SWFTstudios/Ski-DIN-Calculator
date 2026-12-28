@@ -179,7 +179,7 @@ function huck(p,b,course){
   else if(t.end&&!t.drag&&p.airTime>.12&&Math.abs(p.spin)<3)p.gas=t.end; // an end down, never a flip
   const on=t.drag&&p.airTime>.13&&p.left>.4;if(on&&!p.held)loadPad(p,0,0,course);else if(!on&&p.held)release(p);
 }
-function fly(p,b,course,racing){
+export function fly(p,b,course,racing){
   if(p.huck&&b.huck&&b.jump&&p.huck.name===b.jump.name)return huck(p,b,course);
   if(p.airTime<.05){p.move=p.gas=0;return;} // a moment, until it is clear how long this one lasts
   if(!b.air_){b.air_=true;b.trick=racing||p.approach||p.fromRail?null:b.enters?b.enters.trick(p.left,Math.random):chooseTrick(b,p.left);}

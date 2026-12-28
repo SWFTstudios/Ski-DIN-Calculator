@@ -18,6 +18,9 @@ The story, contests, races, lessons, split screen and online groups. Starting on
 ## On the hill
 - They come on top of the crowd, also with the setting Nobody. Each has a switch of their own.
 - They go as fast as it takes to stay near you, wait when you stop, and never steer you or slow you down.
+- They throw their own tricks: `throwDown` in `crowd.js` picks and flies them the way contest riders do, from `mind(id, you)` in `squad.js`. Between jumps they hop a 180 now and then.
+- How good they are follows you: 3 to 8 points above you from the start, and they grow with you. Near the top you pass them one by one, and at 99 you are the best of the five. In Free Ride with everything unlocked they ride at their best.
+- When you go down they stop, and wait until you ride again.
 - During act one of the story they stay away, because nobody knows you yet.
 - Nobody rides the streets of Foundry Hill or New York with you. Computer riders can't do stairs.
 - They must stay the first four in the list: saved replays find riders by their place. A replay keeps the crew as they were (`crew` in the take).

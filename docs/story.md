@@ -4,11 +4,17 @@ You come to Steez Mountain for one shot, miss it, and find a crew. The whole out
 
 ## Skills
 
-Six skills go from 60 to 99: pop, spin, rails, butters, landing and style. They grow with what you land, and a new trick teaches more than one you have done before.
+Six skills go from 60 to 99: pop, spin, rails, butters, landing and style. Every landing pays XP, and the player chooses which skill to build with it on the page Your skills (`build`, `cost`). A new trick pays more than one you have done before, a perfect landing half as much again, a stumble less than half. Nothing grows by itself.
 
-`knack(career)` turns them into shares of the real thing, from about .8 at 60 to exactly 1 at 99, and never more. The ride (`public/freeride.js`) reads them from `p.knack`. Without `p.knack`, which is everywhere outside the story, the ride is exactly Free Ride. A test covers both.
+`knack.sure` is how big a trick you can land without squaring it up. `learning()` in `public/catch.js` turns it, the size of the trick and how far from square you were into a clean landing, a wobble, a stumble, or a fall. Under `PERFECT` it is always clean, whoever you are and whatever you threw. When riding help straightened the landing for you, what it had to make up counts too, so timing matters with every kind of help.
 
-`p.feat` is the last thing you landed: `{kind, name, score, spun, flips, grab, air, off, centre, pipe}`. The story, or anything else that wants to know, reads it and never changes the ride.
+You start as somebody just getting into the park. A 180, a 360, one backflip or frontflip, basic grabs and 270s on and off a rail (anything up to `KNOWN`) never go wrong for lack of skill. From a 540 up you earn it. With riding help on, a 270 onto a rail is a tap that way in the air and then the same way again, held.
+
+Free Ride has everything unlocked. With `S.earn` on (Your skills, In Free Ride, Earn my tricks) it goes by the skills too and pays XP.
+
+`knack(career)` turns them into shares of the real thing, from about .8 at 60 to exactly 1 at 99, and never more. The ride (`public/freeride.js`) reads them from `p.knack`. Without `p.knack`, which is everywhere outside the story and Earn my tricks, the ride is exactly Free Ride. A test covers both.
+
+`p.feat` is the last thing you landed: `{kind, name, score, spun, flips, grab, air, off, centre, pipe}`, with `perfect` and `shaky` where skills count. The story, or anything else that wants to know, reads it and never changes the ride.
 
 ## Adding a goal or a chapter
 
