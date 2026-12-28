@@ -11,10 +11,12 @@ import {SAY,line,memory,reason} from './chatter.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)), TOSS=.62, LET=.5, OUT=9; // seconds a throw takes, when the ball leaves the hand, seconds somebody waits for your answer
 export const ASKS=['Why’d you throw that?','Sorry about that','Throw one back'];
 
-export function makeCrowdLife({P,scene,host,social,spot,spray,course,tall=()=>1.75,ground,hurtBase=null,splat=()=>{},quiet=()=>false,rand=Math.random}){
+export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,tall=()=>1.75,ground,hurtBase=null,splat=()=>{},quiet=()=>false,rand=Math.random}){
   /* ---------- drawing: balls and bubbles ---------- */
   const balls=makeBalls(), mesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(R,1),new THREE.MeshStandardMaterial({color:'#f7fbff',roughness:.9}),16), place=new THREE.Object3D();mesh.frustumCulled=false;mesh.count=0;mesh.castShadow=true;scene.add(mesh);
   const pool=host?Array.from({length:4},()=>{const el=document.createElement('q'), n=document.createElement('b'), t=document.createElement('span');n.translate=false;el.className='bubble';el.hidden=true;el.append(n,t);host.append(el);return {el,n,t,who:null,left:0};}):[];
+  // Who your snowball would go to: a small ring on them. (`u`, because an empty `i` in there is hidden.)
+  const ring=host?document.createElement('u'):null;if(ring){ring.className='aim';ring.hidden=true;host.append(ring);}
   const on={solid:true,bubbles:true,balls:true};
   let clock=0, calm=0, people=[], feat=null, pocket=POCKETS, packing=0, cool=0, feud=8, fun=20, ask=null, wasDown=false, fell=0, settled=null, mode='', known='', blame=-99;
   const notes=new Map(), hits=new Map(), later=[], after=(t,run)=>later.push({t:clock+t,run});
@@ -26,11 +28,20 @@ export function makeCrowdLife({P,scene,host,social,spot,spray,course,tall=()=>1.
     if(!text||!on.bubbles||mode==='off')return false;const busy=pool.filter(b=>b.left>0);
     if(!now&&(busy.length>1||calm>0||quiet()))return false;
     const b=busy.find(b=>b.who.id===o.id)||pool.find(b=>!(b.left>0))||busy.sort((a,b)=>a.left-b.left)[0];if(!b)return true;
-    b.who=o;b.left=1.7+text.length*.045;b.n.textContent=o.name;b.t.textContent=text;calm=3.5;return true;
+    b.who=o;b.left=2.4+text.length*.06;b.el.classList.toggle('cross',social.gauge(o.id)<-.06);b.n.textContent=o.name;b.t.textContent=text;calm=3.5;return true;
   }
   function draw(){
+    const put=[], aside=[0,0], H=host?.clientHeight||600, W=host?.clientWidth||900; // boxes already on the picture: [left, top, right, bottom]
+    const size=b=>{if(b.size!==b.el.className+b.t.textContent+b.n.hidden+W){b.size=b.el.className+b.t.textContent+b.n.hidden+W;b.w=b.el.offsetWidth;b.h=b.el.offsetHeight;}};
     for(const b of pool){if(!(b.left>0)){if(!b.el.hidden)b.el.hidden=true;continue;}
-      const [x,,z]=up(b.who.p), tag=!!b.who.tagged;b.n.hidden=tag;const at=spot(x,b.who.p.y+b.who.tall*(low(b.who.p)?.75:1.12)+(tag?.5:.2),z);b.el.hidden=!at;if(at)b.el.style.transform=`translate(${at[0].toFixed(1)}px,${at[1].toFixed(1)}px) translate(-50%,-100%)`;}
+      const [x,,z]=up(b.who.p), at=spot(x,b.who.p.y+b.who.tall*(low(b.who.p)?.75:1.12)+(b.who.tagged?.5:.2),z), c=b.el.classList;b.el.hidden=false;c.toggle('last',b.left<.3);
+      // Somebody you can't see: their bubble waits at the edge of the picture, on their side. Otherwise it sits over their head, above any other bubble there.
+      b.n.hidden=!!at&&!!b.who.tagged;c.toggle('left',!at&&side(x,z)<0);c.toggle('right',!at&&!c.contains('left'));
+      b.at=at;size(b);if(at)continue;
+      const l=c.contains('left'), y=Math.max(H*.34,W>=900&&H>600?278:0)+aside[l?0:1];aside[l?0:1]+=b.h+14;b.el.style.translate=`0 ${y.toFixed(1)}px`;put.push(l?[18,y,18+b.w,y+b.h]:[W-18-b.w,y,W-18,y+b.h]);}
+    for(const b of pool){if(!(b.left>0)||!b.at)continue;const x=b.at[0]-b.w/2;let y=b.at[1]-12;for(let i=0;i<3;i++)for(const o of put)if(x<o[2]+6&&x+b.w>o[0]-6&&y-b.h<o[3]+14&&y>o[1]-14)y=o[1]-14;// No room left under the buttons at the top: this one waits.
+      const top=W<600?212:W>=900&&H>600?165:58;if(y<b.at[1]-12&&y-b.h<top){b.el.hidden=true;continue;}y=Math.max(b.h+top,y);put.push([x,y-b.h,x+b.w,y]);b.el.style.translate=`${x.toFixed(1)}px ${(y-b.h).toFixed(1)}px`;}
+    const o=ring&&(kept()||(ready()&&pocket>0&&(P.foot||P.v<3)&&!P.hang?target():null)), at=o&&far(o)<FAR&&spot(up(o.p)[0],o.p.y+o.tall*(low(o.p)?.35:.66),up(o.p)[2],true);if(ring){ring.hidden=!at;if(at)ring.style.translate=`calc(${at[0].toFixed(1)}px - 50%) calc(${at[1].toFixed(1)}px - 50%)`;}
     let n=0;for(const b of balls.list){place.position.set(...b.at);place.updateMatrix();mesh.setMatrixAt(n++,place.matrix);}mesh.count=n;mesh.instanceMatrix.needsUpdate=true;
   }
 
@@ -117,9 +128,14 @@ export function makeCrowdLife({P,scene,host,social,spot,spray,course,tall=()=>1.
     if(fun<0&&still){fun=4;const o=near().find(o=>rand()<(social.gauge(o.id)>.3?.2:social.nature(o.id)==='joker'&&social.gauge(o.id)>-.1?.07:0));if(o&&toss(o,{k:.6,why:{why:null,out:true}}))fun=75;}
   }
   /* You throw one: at whoever is nearest to the middle of where you look, or straight ahead. `look` is how far the camera is turned from the way you face. */
-  function target(){const w=way(P)+course().turned(P.s)+(P.view||0);return aimed(hand(P,tall()),w,people.map(o=>({at:up(o.p),o})))?.o||null;}
+  // Somebody you tapped on. The ring stays on them for a while, and a snowball goes to them.
+  let focus=null, till=0;
+  function pick(o,talks=false){focus=o;till=clock+(talks?18:12);if(talks)return;const g=social.gauge(o.id), n=note(o);n.hey=clock;social.saw(o.id,o.name);say(o,line(g<-.22?SAY.cold:g<-.06?SAY.wary:social.met(o.id)?SAY.yo:SAY.hey,{},rand),{now:true});}
+  const kept=()=>{if(focus&&(clock>till||!people.includes(focus)||far(focus)>30))focus=null;return focus;};
+  function target(){const w=way(P)+course().turned(P.s)+(P.view||0);const f=kept();if(f&&aimed(hand(P,tall()),w,[{at:up(f.p),o:f}],1.3))return f;return aimed(hand(P,tall()),w,people.map(o=>({at:up(o.p),o})))?.o||null;}
+  const ready=()=>on.balls&&mode==='live'&&!(cool>0||P.toss>0||P.tumble>0||P.fix||P.rail||P.surface==='air'||P.item||P.haul&&P.foot&&P.pole);
   function pitch(at=null){
-    if(!on.balls||mode!=='live'||cool>0||P.toss>0||P.tumble>0||P.fix||P.rail||P.surface==='air'||P.item||P.haul&&P.foot&&P.pole)return false;
+    if(!ready())return false;
     if(pocket<1){Object.assign(P,{msg:'No snowballs left. Stop for a moment to make more',ttl:2});return false;}
     pocket--;packing=0;cool=TOSS+.12;P.toss=1e-3;P.tossHand=-1;const o=at||target();
     after(TOSS*LET,()=>{if(P.tumble>0||mode!=='live')return;const from=hand(P,tall()), w=way(P)+course().turned(P.s)+(P.view||0);let v=null;if(o){const [x,y,z]=up(o.p);v=throwAt(from,[x,y+o.tall*(low(o.p)?.35:.66),z],vel(o.p));if(v)v=wild(v,.12+far(o)*.028,rand);}
@@ -171,6 +187,6 @@ export function makeCrowdLife({P,scene,host,social,spot,spray,course,tall=()=>1.
   }
   // After a contest everyone remembers how it went. Losing to you is no reason to be cross: they liked the contest.
   function results(m){const t=m.table?.(), me=t?.findIndex(o=>o.you);if(!t||me<0)return;const about=m.event?.name||'';t.forEach((o,i)=>{if(!o.you)social.did(hillId(o.name),i>me?'beat':'lost',{name:o.name,about});});}
-  function clear(){for(const b of pool){b.left=0;b.el.hidden=true;}balls.clear();mesh.count=0;later.length=0;ask=null;P.toss=0;}
-  return {step,clear,social,pitch:()=>pitch(),answer,on,get asks(){return ask&&P.v<2.5?ASKS:null;}, get asking(){return ask?.o.name||'';}, get pocket(){return pocket;}, get target(){const o=target();return o&&far(o)<FAR?o:null;}, get can(){return on.balls&&mode==='live';}, say, get people(){return people;}, balls:balls.list};
+  function clear(){for(const b of pool){b.left=0;b.el.hidden=true;}if(ring)ring.hidden=true;focus=null;balls.clear();mesh.count=0;later.length=0;ask=null;P.toss=0;}
+  return {step,clear,social,pick,pitch:()=>pitch(),answer,on,get asks(){return ask&&P.v<2.5?ASKS:null;}, get asking(){return ask?.o.name||'';}, get pocket(){return pocket;}, get target(){const o=target();return o&&far(o)<FAR?o:null;}, get can(){return on.balls&&mode==='live';}, say, get people(){return people;}, balls:balls.list};
 }

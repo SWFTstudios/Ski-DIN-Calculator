@@ -1,15 +1,16 @@
 /* The people at the base as people: names, characters, what they say, and who your friends are. No graphics and no network in here.
    Everything they say is written below. Nothing is typed, nothing is made up on the spot, and nothing leaves this device. */
+import {ASK_ME,CROSS,EXTRA,KINDLY,SUBJECTS,SWEET,SWEETS,US,moodOf,usList} from './talks.js';
 const NAMES=['Maya','Jonas','Priya','Theo','Lumi','Mateo','Saga','Kofi','Hana','Felix','Noor','Oskar','Ines','Wren','Dario','Aiko','Benno','Zuri','Elio','Freya','Tariq','Nell','Sami','Lotte','Ravi','Juno','Emil','Paloma','Kai','Anya','Moses','Tilda','Yuki','Rafa','Greta','Idris','Clem','Suki','Arlo','Leila','Pascal','Runa','Omar','Bea','Tomas','Nia','Viggo','Esme','Jamal','Alma','Ziggy','Marit','Cruz','Hetty','Luca','Amara','Finn','Rosa','Dev','Ylva','Hugo','Mina','Axel','Thandi','Remy','Ida','Koa','Vera','Niko','Pia','Sol','Bruno'];
 /* Five characters. `likes` are the kinds of answer that land best. Nobody is ever put off by an answer, some just click more than others. */
 export const TEMPERS={mellow:{likes:['chill','warm'],hey:['Hey. Good to slow down for a bit.','Hey there. No rush today.']},hyped:{likes:['send','joke'],hey:['Yo! What a day!','Hey hey! You looked quick coming in!']},
   dry:{likes:['joke','chill'],hey:['Oh good, someone else who smells like campfire.','Hi. My boots hurt, so I live here now.']},kind:{likes:['warm','chill'],hey:['Hi! Come on over, there is room.','Hello! Get yourself warm.']},
   nerd:{likes:['geek','warm'],hey:['Hi! I was just reading the snow report.','Hey. I like how your {gear} {are} set up.']}};
 const KINDS=Object.keys(TEMPERS);
-const hash=t=>{let h=2166136261;for(const c of String(t)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
+const hashOf=t=>{let h=2166136261;for(const c of String(t)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
 export const dice=seed=>{let a=seed>>>0;return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};};
 /* Who the i-th person of a base is. Always the same person, with the same clothes, whenever you come back. */
-export function whoIs(base,i,staff){const id=`${base}#${staff?'s':''}${i}`, h=hash(id), first=hash(base)%NAMES.length;return {id,name:NAMES[(first+(staff?NAMES.length-1-i:i)*5)%NAMES.length],temper:KINDS[(h>>>5)%KINDS.length],seed:h,staff:!!staff};}
+export function whoIs(base,i,staff){const id=`${base}#${staff?'s':''}${i}`, h=hashOf(id), first=hashOf(base)%NAMES.length;return {id,name:NAMES[(first+(staff?NAMES.length-1-i:i)*5)%NAMES.length],temper:KINDS[(h>>>5)%KINDS.length],seed:h,staff:!!staff};}
 /* Who is about at a base: first the ones you know (`own`, their numbers), then everybody else in turn, nobody twice, however big the crowd. */
 export function whosHere(base,own=[]){const order=[...own], met=new Set(own);let next=0;return (i,staff)=>{while(!staff&&order.length<=i){if(!met.has(next))order.push(next);next++;}return whoIs(base,staff?i:order[i],staff);};}
 
@@ -36,7 +37,7 @@ export function makeFriends(store=globalThis.localStorage){
 
 /* ---------- what there is to talk about ----------
    Each topic has a line, and answers as [what you say, the kind of answer, what they say back]. `when` keeps a topic for the right moment,
-   `back` is how they bring up your answer another day. `level` keeps it for people who know you that well, `who` for one person by name. In lines, {trail}, {points}, {trick}, {gear} and {name} are filled in. */
+   Two more answers for each are in talks.js, so there is one of every mood. `back` is how they bring up one of the first three another day. `level` keeps it for people who know you that well, `who` for one person by name. In lines, {trail}, {points}, {trick}, {gear} and {name} are filled in. */
 export const TOPICS=[
   {id:'park',say:'Park or powder? You only get one.',a:[['Park, every time','send','Ha! See you at the rails, then.'],['Powder, no question','chill','Deep and quiet. Yes.'],['Whichever has the shorter line','joke','Finally, an honest answer.']],back:['Still a park rider?','Any powder since we talked?','Found any short lines lately?']},
   {id:'first',say:'Do you remember your very first day on snow?',a:[['I fell all day and loved it','warm','That is exactly how it gets you.'],['I went straight to the top','send','No way! Did you make it down?'],['My legs still remember','joke','Mine send me a card every year.']]},
@@ -71,15 +72,19 @@ export const TOPICS=[
   {id:'crash',when:c=>c.falls>=2,say:'I saw you go down on {trail}. You popped right back up!',a:[['Snow is softer than it looks','joke','Tell that to my hip.'],['You only learn by falling','warm','True. We are all learning a lot.'],['I will get it next time','send','I know you will.']]},
   {id:'clean',when:c=>c.done&&!c.falls,say:'You made it all the way down {trail} without a fall?',a:[['Slow and smooth','chill','Smooth is the hard part.'],['I picked a good line','geek','Left side, off the ice? I thought so.'],['Nobody was more surprised than me','joke','I would have it framed.']]}
 ];
+for(const t of TOPICS)t.a.push(...EXTRA[t.id]);
 const TIPS=[t=>`Between us, try ${t} early in the day.`,t=>`If you want a good one next, take ${t}.`,t=>`My favorite is still ${t}. Do not tell everyone.`];
 const AGAIN=['Hey, {name}! Sit down, tell me everything.','There you are! I was hoping you would come by.','Hey, friend! Good to see you.'], MET=['Oh hey, you again!','Hi again!'], HEART=['There you are. I saved you a seat.','Hey, you. I was hoping it was you.','I just told everyone about your last run. Twice.'],
   DID={gift:'That {gave} you gave me made my whole day.',sit:'That was nice, just sitting there with you.',dance:'My feet still hurt from dancing with you!'}, LONG='It has been days! I missed having you around.', RAN='Last time you had just come off {ran}. Still riding it?', BYE=['See you on the hill.','Catch you later!','Ride safe.'], SERVE='Hi! What can I get you? It is on the house for riders.', DJ='Good crowd today! Any wishes? I only have the one record.';
 export const REST=150, ROUND=3; // seconds before someone has something new to say, and how many things they bring up in one chat
 
-/* One chat. `ctx` is what is going on: {name,trail,points,trick,score,falls,done,fall,night,board,trails}. `say()` gives {line,answers}, and
-   `pick(i)` gives {line,plus} for the answer, after which `say()` has the next thing, or null once they have said what they had to say. */
-export function makeChat(who,friends,ctx,rand=Math.random){
-  const f=friends.get(who.id), level=friends.level(who.id), any=l=>l[rand()*l.length|0], likes=TEMPERS[who.temper].likes;
+/* One chat. `ctx` is what is going on: {name,trail,points,trick,score,falls,done,fall,night,board,trails}. `say()` gives {line,answers,kinds}, and
+   `pick(i)` gives {line,plus} for the answer, after which `say()` has the next thing, or null once they have said what they had to say.
+   Your own turn: `subjects()` is what you can talk about, `about(id)` what you can say on it, and `put(id,key)` says it and gives {line,plus}.
+   `social` is what is between you (social.js). Somebody who is annoyed with you has nothing to chat about until you clear the air. `rest` is for coming straight back. */
+export const EARNS=3, SHOWN=4; // how many of your own questions bring you closer in one chat, and how many of them you see at once
+export function makeChat(who,friends,ctx,rand=Math.random,{social=null,rest=false}={}){
+  const f=friends.get(who.id), level=friends.level(who.id), any=l=>l[rand()*l.length|0], mood=moodOf(who,ctx.now), likes=[...TEMPERS[who.temper].likes,mood], cross=()=>!who.staff&&(social?.gauge(who.id)??0)<-.06;
   const fill=t=>t.replace(/\{(\w+)\}/g,(m,k)=>k==='gear'?ctx.board?'board':'skis':k==='are'?ctx.board?'is':'are':k==='was'?ctx.board?'was':'were':k==='name'?ctx.name||'you':k==='points'?Number(ctx.points||0).toLocaleString('en-US'):ctx[k]||'that run');
   const used=new Set(f?.k||[]), fit=TOPICS.filter(t=>(!t.when||t.when(ctx))&&level>=(t.level||0)&&(!t.heart||f?.heart)&&(!t.who||t.who===who.name)), fresh=fit.filter(t=>!used.has(t.id)), pool=(fresh.length>=ROUND?fresh:fit).map(t=>[rand()-(t.when||t.who?.6:t.heart?.4:t.level?.25:0),t]).sort((a,b)=>a[0]-b[0]).map(o=>o[1]);
   const topics=pool.slice(0,who.staff?1:ROUND), old=f?.last&&TOPICS.find(t=>t.id===f.last[0]&&t.back)?.back[f.last[1]];
@@ -88,11 +93,21 @@ export function makeChat(who,friends,ctx,rand=Math.random){
   const did=!who.staff&&level?[f.t<(ctx.now||Date.now())-3*864e5&&LONG,DID[f.did]?.replace('{gave}',f.gave||'cocoa'),f.ran&&f.ran!==ctx.trail&&RAN.replace('{ran}',f.ran)].filter(Boolean):[];
   if(did.length&&(!old||rand()<.5))hello=(level>=2?'Hey! ':'Hi again. ')+did[0];
   else if(old&&!who.staff)hello=(level>=2?'Hey! ':'Hi again. ')+old;
-  let at=-1, now=null, tip=level>=2&&ctx.trails?.length&&rand()<.6?any(TIPS)(any(ctx.trails)):'';
-  return {who,level,get left(){return topics.length-at-1;},
-    say(){now=topics[++at];if(!now)return null;return {line:(at?'':fill(hello)+' ')+fill(now.say),answers:now.a.map(a=>a[0])};},
+  if(cross())hello=any(CROSS);
+  let at=-1, now=null, earned=rest?EARNS:0, tip=level>=2&&ctx.trails?.length&&rand()<.6?any(TIPS)(any(ctx.trails)):'';
+  const asked=new Set(), kinds=Object.keys(SUBJECTS), us=()=>usList(who,social,ctx).filter(q=>!asked.has('us'+q[0]));
+  const sweet=()=>{const f=friends.get(who.id), h=friends.heart();return !who.staff&&!cross()&&!!f&&friends.level(who.id)>0&&(f.heart||!f.asked)&&(!h||h===who.id);};
+  const open=id=>id==='us'?us():(id==='sweet'?sweet()?SWEETS:[]:SUBJECTS[id][2]).filter(q=>!asked.has(id+q[0]));
+  const order=(id,l)=>id==='us'?l:l.map(q=>[hashOf(who.id+id+q[0]+Math.floor((ctx.now||Date.now())/864e5)),q]).sort((a,b)=>a[0]-b[0]).map(o=>o[1]);
+  return {who,level,mood,cross,hello:()=>fill(hello),ask:()=>any(ASK_ME),get left(){return topics.length-at-1;},
+    subjects(){const l=kinds.map(id=>[id,...SUBJECTS[id].slice(0,2)]);if(!who.staff){l[cross()?'unshift':'push'](['us',...US]);l.push(['sweet',...SWEET]);}return l.filter(([id])=>open(id).length);},
+    about(id){return order(id,open(id)).slice(0,SHOWN).map(q=>({key:q[0],say:fill(q[1]),kind:q[2]}));},
+    put(id,key){const q=open(id).find(q=>q[0]===key);if(!q)return null;asked.add(id+key);if(id==='sweet'&&!fond(who)){friends.add(who,0,{asked:true});return {line:any(KINDLY),plus:0,up:0,kind:'sweet',no:true};}
+      const was=friends.level(who.id), sad=cross(), a=typeof q[3]==='function'?q[3](rand):q[3][who.temper], plus=earned++<EARNS&&!sad?likes.includes(q[2])?2:1:0;
+      if(plus)friends.add(who,plus,{did:''});const up=friends.level(who.id);return {line:fill(a),plus,up:up>was?up:0,kind:q[2]};},
+    say(){now=rest||cross()?null:topics[++at];if(!now)return null;return {line:(at?'':fill(hello)+' ')+fill(now.say),answers:now.a.map(a=>a[0]),kinds:now.a.map(a=>a[1])};},
     pick(i){const a=now?.a[i];if(!a)return null;const plus=likes.includes(a[1])?2:1, was=friends.level(who.id), k=[...(friends.get(who.id)?.k||[]).filter(k=>k!==now.id),now.id].slice(-(TOPICS.length-8));
-      const g=friends.add(who,plus,{k,did:'',...ctx.done?{ran:ctx.trail}:{},...now.back?{last:[now.id,i]}:{}});if(!at)friends.add(who,0,{m:(g.m||0)+1});
+      const g=friends.add(who,plus,{k,did:'',...ctx.done?{ran:ctx.trail}:{},...now.back?.[i]?{last:[now.id,i]}:{}});if(!at)friends.add(who,0,{m:(g.m||0)+1});
       const up=friends.level(who.id);return {line:fill(a[2]),plus,up:up>was?up:0,kind:a[1]};},
     bye(){return tip||any(BYE);}};
 }
