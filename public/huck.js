@@ -10,6 +10,7 @@
      pike     0 to 1    folded over the end you just drove into the snow, legs still long
      furl     0 to 1    rolled up in a ball
    These are plain numbers, so replays, ghosts and friends' screens draw the same thing. `huck` keeps the tally until you land. */
+import { hard } from './help.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), follow=(x,to,rate,dt)=>x+(to-x)*(1-Math.exp(-rate*dt));
 export const HUCK={over:false,crest:null,trail:0,skim:0,hands:0,handSide:0,handFront:0,cork:0,thrown:null,face:1,furl:0,pike:0,huck:null,lastHuck:null};
 export const SOFT=.72;     // share of a full pop used here: legs only, no ramp to push against
@@ -80,7 +81,7 @@ export function heave(p,room){
 export const overName=(board,low,flips,sw)=>board&&!low.first&&!low.turned&&Math.abs(flips)===1&&flips*(sw?-1:1)===low.butter?(low.butter>0?'Tamedog':'Wildcat'):'';
 // One step of it. The turn is spread over the air you have, so you open out just before the snow comes up.
 export function goOver(p,dt,able=1){
-  const T=p.thrown, out=Math.hypot(p.move,p.gas)>.45, free=p.level==='advanced';
+  const T=p.thrown, out=Math.hypot(p.move,p.gas)>.45, free=hard(p,'air')>=2;
   if(T.held>=0)T.held=out&&p.gas*p.face*T.dir>.3?T.held+dt:-1;
   if(!free&&T.n===1&&T.held>HOLD&&p.pitch*T.dir<4.4&&fits(p,2))T.n=2;
   if(T.side===0&&Math.abs(p.move)>.42&&Math.abs(p.pitch)<1.4)T.side=Math.sign(p.move);
