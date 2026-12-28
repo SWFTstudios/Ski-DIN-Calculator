@@ -576,7 +576,7 @@ function drawKit(p){
   // With a keyboard the hints name the usual keys, so only what is in reach right now gets a button, with its key on it. `more` opens the hands panel (handsui.js).
   const typed=byKeys()&&names(), KIT={haul:'pop',bindings:'bindings',ball:'ball',hail:'wave'};
   if(typed&&p.foot)rows=rows.filter(([k])=>!(k==='jog'&&typed.tweak||k==='more'&&typed.hands));
-  rows=rows.map(([k,t])=>[k,k==='more'?'Hands':t,typed&&k in KIT?typed[KIT[k]]:'']);
+  rows=rows.map(([k,t])=>[k,k==='more'?'Hands':k==='ball'?'Snowball':t,typed&&k in KIT?typed[KIT[k]]:'']);
   HANDS?.draw();
   const key=JSON.stringify(rows);if(key===kitKey)return;kitKey=key;
   $('kitBar').innerHTML=rows.map(([k,t,c])=>`<button data-do="${k}">${t}${c?`<kbd>${esc(c)}</kbd>`:''}</button>`).join('');
