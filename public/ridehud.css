@@ -61,7 +61,7 @@ body[data-ride=go] #repReadout{display:none}
 body[data-view=ride][data-ride=paused]:not(.filming,[data-lesson]) #canvas{filter:grayscale(.85) brightness(.5)}
 body[data-view=ride][data-ride=paused]:has(.pauseMenu) #canvas{filter:none}
 #sheet:has(.pauseMenu)::backdrop{background:none}
-body[data-ride=paused]:not(.filming,[data-lesson]) :is(#keyBar,#camPick,#rec,#miniMap,#ways,#marks,.game,#kitBar){visibility:hidden!important}
+body[data-ride=paused]:not(.filming,[data-lesson]) :is(#keyBar,#camPick,#rec,#miniMap,#goal,#ways,#marks,.game,#kitBar){visibility:hidden!important}
 body[data-view=ride][data-ride=paused]:not([data-lesson]) .dock,body:has(.pauseMenu) :is(#v-ride,#v-ride *,#labels,#crewTags,.dock){visibility:hidden!important}
 /* Paused with no menu open, such as when the phone asks for less motion */
 body[data-ride=paused]:not([data-lesson]) #v-ride #rideHelp{visibility:hidden}
@@ -101,7 +101,7 @@ body[data-ride=paused]:not([data-lesson]) #v-ride.paused #pause{display:block;po
 }
 
 /* Arriving: only the picture, and one line that says how to jump. */
-.arriving #helpTip,.arriving #v-ride .game,.arriving #runInfo,.arriving #miniMap,.arriving #ways,.arriving #marks,.arriving #keyBar,.arriving #camPick,.arriving #camSet,.arriving #rec,.arriving #popGauge,.arriving #kitBar,.arriving #turnOff,.arriving #crew,.arriving #v-ride .telemetry{visibility:hidden!important}
+.arriving #helpTip,.arriving #v-ride .game,.arriving #runInfo,.arriving #miniMap,.arriving #goal,.arriving #ways,.arriving #marks,.arriving #keyBar,.arriving #camPick,.arriving #camSet,.arriving #rec,.arriving #popGauge,.arriving #kitBar,.arriving #turnOff,.arriving #crew,.arriving #v-ride .telemetry{visibility:hidden!important}
 #arriveTip{position:absolute;z-index:3;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));translate:-50% 0;margin:0;padding:9px 20px 10px;background:#ceff29;color:#14191d;font:italic 800 21px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;white-space:nowrap;clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);pointer-events:none}#arriveTip[hidden]{display:none}
 /* Before you push off, a phone on its side also says whether you ride alone or online */
 @media(orientation:landscape) and (max-height:560px){body[data-ride=wait] #v-ride #riderName:not(.onTrail){display:block;font-size:10px}}

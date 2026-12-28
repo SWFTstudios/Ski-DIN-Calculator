@@ -155,7 +155,9 @@ const JA = {
   'Landed in the lab: #': 'ラボでの成功：#回', 'The lab': 'ラボ', 'Tap twice': '2回タップ', 'Show me': '見せて', 'In words': '文章で',
   'Only the controls': '操作だけ', 'Land it three times.': '3回決めよう。', 'Ride it as often as you like.': '好きなだけ滑ろう。', 'Landed it. # more.': '成功。あと#回。', 'Landed it. One more.': '成功。あと1回。',
   'Three landed. You’ve got it.': '3回成功。もう身についた。', 'Landed it again.': 'また成功。', 'You fell. Straight back up for another go.': '転倒。すぐ上に戻ってもう一度。', 'Not yet. That was: {0}': 'まだ。今のは：{0}', 'Not yet. Nothing on that one.': 'まだ。今のは技なし。',
-  'Landed # of #': '#/#回成功'
+  'Landed # of #': '#/#回成功',
+  /* the switch between menus, the big map and the waypoint */
+  'Single player': 'ひとりで', 'Multiplayer': 'みんなで', 'Menu for': 'メニューの種類', 'Map': 'マップ', 'Tap to set a waypoint': 'タップして目的地を決める', 'Ride online': 'オンラインで滑る', 'Up to eight friends, one mountain': '最大8人でひとつの山へ', 'Friends on this screen': 'この画面で友だちと', 'Race a friend’s best line': '友だちのベストラインと競う', 'Call a trick, pass the phone': 'トリックを決めてスマホを回す', 'Set waypoint': '目的地にする', 'Remove': '消す', 'All trails': 'すべてのコース', 'Drop in here': 'ここから滑る', 'Tap a spot to set your waypoint': 'タップして目的地を決めよう', 'Tap where you want to go': '行きたい場所をタップ', 'A sign shows you the way while you ride. The red arrow is you.': '滑っているあいだ、標識が道を教えてくれる。赤い矢印が自分。', 'Your spot': '選んだ場所', 'Your own spot': '自分で選んだ場所', 'Your waypoint, {0} away. Tap another spot to move it.': '目的地まで{0}。別の場所をタップすると動かせる。', 'Waypoint: {0}': '目的地：{0}', 'Lift up: {0}': 'リフトで上へ：{0}', 'Your group: #': 'グループ：#人', 'You made it: {0}': '到着：{0}', 'Leave group': 'グループを抜ける', 'End split screen': '画面分割をやめる', 'Pick a place, weather and building': '場所、天気、コース作り', 'The map is still loading.': 'マップを読み込み中。', 'Heading up…': '上へ移動中…', 'Just this trail': 'このコースだけ', 'Off the trails, wherever you like': 'コース外、好きな場所へ',
 };
 // Japanese letters are twice as wide as the narrow letters the titles are set in, and a line must not break in the middle of a word.
 export const css = `
@@ -163,6 +165,6 @@ html[lang=ja] body{line-break:strict;word-break:auto-phrase}
 html[lang=ja] body :is(h1,h2,h3,h4,b,strong,button,a,label){word-break:keep-all;word-break:auto-phrase;overflow-wrap:break-word}
 html[lang=ja] body [id^=v-] h1{font-size:clamp(28px,8.6vw,46px)!important;line-height:1.15!important}
 html[lang=ja] body dialog h2{font-size:26px!important;line-height:1.2!important}
-html[lang=ja] body [data-door] b{font-size:12px!important;letter-spacing:-.04em;white-space:nowrap}
-@media (min-width:900px){html[lang=ja] body [data-door] b{font-size:17px!important}}`;
+html[lang=ja] body .tile.small b{font-size:12px!important;letter-spacing:-.04em}
+@media (min-width:900px){html[lang=ja] body .tile.small b{font-size:15px!important}}`;
 export default JA;

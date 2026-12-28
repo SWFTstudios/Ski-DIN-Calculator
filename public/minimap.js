@@ -3,12 +3,14 @@
    The first half is plain sums, tested in test/minimap.test.mjs. The rest draws. */
 import {loadMap,along,COLOURS} from './trailmap.js';
 import {mountainOf} from './course.js';
+import {runMap,runPlace,wayTo,onRim} from './waypoint.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), turnBy=a=>a-2*Math.PI*Math.round(a/(2*Math.PI));
 const compass=(a,b)=>Math.atan2(b[0]-a[0],a[1]-b[1]); // the way from one spot on the map to another: 0 is up, clockwise
 
 /* ---------- where you are ---------- */
 // Your spot on the trail map in its metres right and down, which way you are going, and the trail you are on.
 export function placeOf({course,p,run},map,on=-1){
+  if(map.flat)return runPlace(course,p,run);
   if(course.open){
     const a=course.onMap(p.s,p.x), w=p.base+p.turn, t=course.onTrail(p.s,p.x,on);
     return {at:a,way:compass(a,course.onMap(p.s+Math.cos(w),p.x+Math.sin(w))),trail:t?.id||'',n:t?.n??-1};
@@ -44,10 +46,11 @@ export function trailsNear({course,p,turns=[]},most=3,had=[]){
 const ink=l=>l.kind==='park'||l.kind==='pipe'?COLOURS.park:COLOURS[l.level]||COLOURS.blue;
 const TILE=2.6; // how much more ground is painted than the map shows, so it is only painted again now and then
 /* `button` holds the canvas, `signs` is where the pointers go. `world()` is the ride as world.js tells it, `see(s,x,up)` where a spot is on the
-   screen, `taken()` the title of a trail that already has its own button. */
-export function makeMinimap({button,signs,see,taken}){
+   screen, `taken()` the title of a trail that already has its own button. `flag` is the sign of the waypoint, `goal()` the waypoint itself (waypoint.js),
+   `there()` is called once you reach it, `name(run)` is what a run is called, and `ride()` is the ride to show when you paused before the map was first drawn. */
+export function makeMinimap({button,signs,see,taken,flag,goal=()=>null,there=()=>{},name=r=>r,ride=()=>null}){
   const cv=button.querySelector('canvas'), g=cv.getContext('2d'), tile=document.createElement('canvas'), els=[];
-  let map=null, id='', tiled=null, turned=null, on=-1, last=0, looked=0, ways=[], lines=null, course=null, shown=null;
+  let map=null, id='', tiled=null, turned=null, on=-1, last=0, looked=0, ways=[], lines=null, course=null, shown=null, spot=null, aim=null, aimed=0;
   // The ground round you: height lines, links, lifts and trails, north up.
   function paint(at,r,px){
     const half=r*TILE, k=px/2/r, c=tile.getContext('2d');tile.width=tile.height=Math.ceil(half*2*k);tiled={at,half,r,px,on:turnedOn};
@@ -57,7 +60,8 @@ export function makeMinimap({button,signs,see,taken}){
     c.setLineDash([w(3),w(2.4)]);c.lineCap='butt';draw(lines.lifts,'#4f5c6d',1.3);c.setLineDash([]);c.lineCap='round';
     const mine=map.lines.find(l=>l.id===turnedOn);
     for(const l of lines.own){draw(l.path,'#fff',4.6);draw(l.path,l.color,2.8);}
-    if(mine){const p=path(mine.at);draw(p,'#14181b',7.4);draw(p,'#fff',5.6);draw(p,ink(mine),3.6);}
+    if(map.marks)for(const m of map.marks){c.beginPath();c.arc(...m.at,w(m.kind==='rail'?1.7:2.2),0,7);c.fillStyle=m.kind==='rail'?'#e07a12':'#1f63e0';c.strokeStyle='#fff';c.lineWidth=w(.8);c.fill();c.stroke();}
+    if(mine&&!map.flat){const p=path(mine.at);draw(p,'#14181b',7.4);draw(p,'#fff',5.6);draw(p,ink(mine),3.6);}
   }
   const path=at=>{const p=new Path2D();at.forEach((q,i)=>i?p.lineTo(...q):p.moveTo(...q));return p;};
   function ready(m){
@@ -69,7 +73,7 @@ export function makeMinimap({button,signs,see,taken}){
   let turnedOn='', trail='';
   function small(ride,me){
     const box=cv.clientWidth, dpr=Math.min(2,devicePixelRatio||1), px=Math.round(box*dpr);if(!px)return;if(cv.width!==px)cv.width=cv.height=px;
-    const r=box>130?330:250;turnedOn=me.trail;
+    const r=(box>130?330:250)*(map.flat?.45:1);turnedOn=me.trail;
     // `cy` puts you below the middle, because what is ahead matters most.
     const cy=px*.62, k=px/2/r;if(!tiled||tiled.on!==turnedOn||tiled.px!==px||Math.hypot(me.at[0]-tiled.at[0],me.at[1]-tiled.at[1])>tiled.half-r*1.3)paint(me.at,r,px);
     g.setTransform(1,0,0,1,0,0);g.save();g.beginPath();g.arc(px/2,px/2,px/2,0,7);g.clip();g.fillStyle='#eef4fa';g.fillRect(0,0,px,px);
@@ -79,6 +83,10 @@ export function makeMinimap({button,signs,see,taken}){
     for(const m of ride.mates){const q=placeOf({course:ride.course,p:{turn:0,base:0,...m},run:ride.run},map);if(q)dot(q.at,'#ffb21a',4,'#14181b');}
     // You, pointing the way you are going.
     g.rotate(me.way);g.beginPath();const u=dpr*(box>130?1.25:1);g.moveTo(0,-9*u);g.lineTo(6.5*u,7*u);g.lineTo(0,3.5*u);g.lineTo(-6.5*u,7*u);g.closePath();g.fillStyle='#e4002b';g.strokeStyle='#fff';g.lineWidth=2*dpr;g.lineJoin='round';g.stroke();g.fill();g.restore();
+    const to=goal();if(to?.hill===id){ // the waypoint, or the way to it
+      const a=(to.at[0]-me.at[0])*k, b=(to.at[1]-me.at[1])*k, c=Math.cos(-turned), n=Math.sin(-turned), o=onRim([a*c-b*n,a*n+b*c],cy-px/2,px/2-11*dpr), x=px/2+o.at[0], y=cy+o.at[1];
+      g.beginPath();g.arc(x,y,(o.out?5.5:7)*dpr,0,7);g.fillStyle=getComputedStyle(button).getPropertyValue('--acc').trim()||'#ceff29';g.strokeStyle='#0b0e0f';g.lineWidth=2.5*dpr;g.fill();g.stroke();g.beginPath();g.arc(x,y,2*dpr,0,7);g.fillStyle='#0b0e0f';g.fill();
+    }
     // North, on the rim.
     const a=-turned, R=px/2-8*dpr;g.font=`800 ${10*dpr}px Archivo,system-ui`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=3*dpr;g.lineJoin='round';g.strokeStyle='#eef4fa';g.fillStyle='#14181b';const n=[px/2+Math.sin(a)*R,px/2-Math.cos(a)*R];g.strokeText('N',...n);g.fillText('N',...n);
   }
@@ -97,15 +105,28 @@ export function makeMinimap({button,signs,see,taken}){
     });
     for(let i=ways.length;i<els.length;i++)els[i].hidden=true;
   }
-  const hide=()=>{button.hidden=signs.hidden=true;};
+  // The waypoint's own sign: over the spot when it is in the picture, otherwise at the edge you would turn to.
+  let said='';
+  function lead(ride,me,w,h,now){
+    const to=goal();if(to?.hill!==id||ride.p.done){flag.hidden=true;aim=null;return;}
+    if(!aim||now-aimed>250||!ride.course.open){aimed=now;aim=wayTo(ride,me,to,map);if(aim.there){flag.hidden=true;aim=null;there(to);return;}}
+    const far=ride.course.open?Math.hypot(aim.s-ride.p.s,aim.x-ride.p.x):aim.far, text=far<100?Math.round(far/5)*5+' m':far<1000?Math.round(far/10)*10+' m':(far/1000).toFixed(1)+' km', key=aim.name+'|'+!!aim.lift+text;
+    if(key!==said){said=key;flag.children[1].textContent=aim.lift?'Lift up: '+aim.name:aim.name;flag.lastElementChild.textContent=text;}
+    flag.hidden=false;const v=see(aim.s,aim.x,9), m=flag.offsetWidth/2+10, side=!v.front?(v.right?'right':'left'):v.x<m?'left':v.x>w-m?'right':'', tall=h>w;
+    flag.className=side;flag.style.transform=`translate(${(side==='left'?m:side?w-m:v.x).toFixed(1)}px,${(side?h*(tall?.38:.42):clamp(v.y,h*(tall?.24:.2),h*.5)).toFixed(1)}px) translate(-50%,-100%)`;
+  }
+  // The map for this ride, fetched when it is a new one.
+  function fetchFor(ride){
+    const own=ride.run.startsWith('own2')||!mountainOf(ride.run), want=own?ride.run:mountainOf(ride.run);if(want!==id||map?.flat&&map.course!==ride.course){id=want;map=null;tiled=null;spot=null;hide();const from=ride.course;(own&&!from.open?Promise.resolve(Object.assign(runMap(from,want,name(want)),{course:from})):loadMap(want)).then(m=>{if(id===want&&m){ready(m);map=m;}}).catch(e=>{console.warn(e);setTimeout(()=>{if(id===want)id='';},15000);});}
+    if(ride.course!==course){course=ride.course;ways=[];looked=0;on=-1;trail='';turned=shown=null;}
+  }
+  const hide=()=>{button.hidden=signs.hidden=flag.hidden=true;};
   return {
     /* Once a picture. `ride` is null when there is nothing to show, `how` is 'on', 'map' or 'off'. */
     draw(ride,how,w,h,busy=[]){
       if(!ride)return hide();
-      const want=ride.run.startsWith('own2')?ride.run:mountainOf(ride.run);if(want!==id){id=want;map=null;tiled=null;hide();if(want)loadMap(want).then(m=>{if(id===want&&m){ready(m);map=m;}}).catch(e=>{console.warn(e);setTimeout(()=>{if(id===want)id='';},15000);});}
-      if(ride.course!==course){course=ride.course;ways=[];looked=0;on=-1;trail='';turned=shown=null;}
-      if(!map)return;
-      const now=performance.now(), me=placeOf(ride,map,on);if(!me)return hide();on=me.n;trail=me.trail;if(how==='off')return hide();button.hidden=false;
+      fetchFor(ride);if(!map)return;
+      const now=performance.now(), me=placeOf(ride,map,on);if(!me)return hide();on=me.n;trail=me.trail;spot=me;lead(ride,me,w,h,now);if(how==='off'){button.hidden=signs.hidden=true;return;}button.hidden=false;
       const dt=Math.min(.5,(now-last)/1000);
       // Where one trail joins the next the two lines can be some way apart on the map: slide across instead of jumping.
       if(turned===null)turned=me.way;
@@ -116,6 +137,8 @@ export function makeMinimap({button,signs,see,taken}){
       point(w,h,busy);
     },
     // The trail you are on: {title,level}, with no level when you are off them all. Null on a run that has no trail map.
-    get trail(){if(!map||!course)return null;const l=map.lines.find(l=>l.id===trail);return l?{title:l.title,level:l.kind==='park'||l.kind==='pipe'||l.size?'park':l.level}:{title:'Off the trails',level:''};}, get ways(){return ways;}
+    get trail(){if(!map||!course||map.flat)return null;const l=map.lines.find(l=>l.id===trail);return l?{title:l.title,level:l.kind==='park'||l.kind==='pipe'||l.size?'park':l.level}:{title:'Off the trails',level:''};}, get ways(){return ways;},
+    // For the big map: which map this is, the map itself and where you are on it.
+    get now(){if(!spot){const o=ride();if(o){fetchFor(o);if(map)spot=placeOf(o,map,on);}}return map&&spot?{id,map,course,at:spot.at,way:spot.way}:null;}
   };
 }
