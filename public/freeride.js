@@ -887,7 +887,7 @@ function contact(p,course,rail,rideOn=false,tube=null,twin=null){
   if(rail){const y=p.yaw;lineUp(rail,p);came.yaw+=p.yaw-y;p.twirl=p.spin;}const at=rail?spot(rail,p):0;
   const slope=tube?0:rail?(course.railY(rail,at+.2)-course.railY(rail,at-.2))/.4:(course.height(p.s,p.x)-(course.open?course.height(p.s-.15*Math.cos(going(p)),p.x-.15*Math.sin(going(p))):course.height(p.s-.15,p.x)))/.15;
   p.railSupport=rail&&!p.board&&hard(p,'balance')>=2?footing_(p,rail):0;
-    if(twin)p.railSupport=3;
+  if(twin)p.railSupport=3;
   const single=p.railSupport===1||p.railSupport===2;
   const bent=rail?slant(rail,p):0, drift=rail?p.v*Math.sin(p.turn-bent):0, level=rail?p.v*Math.cos(p.turn-bent):p.v; // only the part of your speed that points down the rail carries on along it
   const c=1/Math.hypot(1,slope), hit=(tube?tube.hit:Math.max(0,(level*slope-p.vy)*c))/(course.cushion||1); // speed into the snow
@@ -1617,8 +1617,8 @@ function tick(p,course,dt,board,poles){
       }
     }
     d+=p.v*c*(rail.slant?Math.cos(rail.slant(d)):1)*dt;at=rail.s+d;put(rail,p,d,follow(x,line,9,dt));if(rail.slant)p.turn=rail.slant(d);
-    if(!board&&hard(p,'balance')>=2)p.railSupport=footing_(p,rail);
-    if(twin)p.railSupport=3;
+    if(twin)across_(p);
+    if(!board&&hard(p,'balance')>=2)p.railSupport=twin?3:footing_(p,rail);
     p.y=course.railY(rail,Math.min(at,ahead(rail)));p.vy=p.v*c*g;
     if(push>G*.3)jolt(p,(push-G*.3)*dt);
     {const was=p.drop;[p.drop,p.dropV]=stretch(p.drop,p.dropV,push,c,grade(SINK,hard(p,'balance')),dt);

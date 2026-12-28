@@ -88,12 +88,15 @@ test('No step turns you or moves you while you ride along',()=>{
 });
 
 test('the coach shows both hands, the moment you let go, and old takes without them', async()=>{
-  const {reader,hands,handWords,handsPic}=await import('../public/coachview.js');
-  const cols=['move','gas','held','hand','weight'], rows=[[0,0,1,0,0],[-1,0,1,0,0],[-1,0,0,0,0],[0,0,0,0,0]];
-  const r=reader({cols,data:rows.flat(),time:[0,.1,.2,.6],words:[[0,'{"surface":"snow"}']]});
+  const {reader,hands,handWords,drawHands}=await import('../public/coachview.js');
+  // Recorded the way the game does it, so a change there shows up here.
+  const {track}=await import('../public/replay.js'), tape=track(1/60), p={runners:[],holds:{},gas:0,hand:0,weight:0,surface:'snow'};
+  for(const [t,move,held] of [[0,0,true],[.1,-1,true],[.2,-1,false],[.6,0,false]])tape.add(t,{...p,move,held},null,{});
+  const r=reader(tape.done());
   assert.deepEqual(handWords(hands(r,.1)),['Riding hand: left.','Trick hand: holding, loaded to pop.']);
   assert.equal(hands(r,.2).let,true);assert.equal(hands(r,.6).let,false);
-  assert.match(handsPic(hands(r,.2)),/class="gone"/);
+  const at=mirror=>{const xs=[];drawHands({beginPath(){},arc:x=>xs.push(x),fill(){},stroke(){}},800,450,4.5,hands(r,.1),mirror);return xs;};
+  assert.ok(at(false)[0]<200&&at(false)[1]<at(false)[0],'the riding thumb is on the left, pushed left');assert.ok(at(true)[0]>600,'and on the right for a left-handed player');
   const old=reader({cols:['v'],data:[1],time:[0],words:[[0,'{}']]});
   assert.deepEqual(handWords(hands(old,0)),['Riding hand: resting.','Trick hand: off.']);
 });

@@ -257,9 +257,9 @@ export function dial(w){
 /* ---------- your hands ----------
    Both thumbs as they were on the pads, sticks or keys: one rides, the other holds, pops and grabs. In a recording since the start, so old takes have them too. */
 export function hands(r,t){
-  const i=r.at(t), g=k=>r.num(i,k), air=r.surface(i)==='air', on=!!g('held'), w=r.word(i);
+  const i=r.at(t), g=k=>r.num(i,k), air=r.surface(i)==='air', w=r.word(i), on=!!w.held;
   // Let go within the last fifth of a second: that is the pop.
-  let let_=false;for(let j=i;j>0&&t-r.time[j]<.2;j--)if(!r.num(j,'held')&&r.num(j-1,'held')){let_=true;break;}
+  let let_=false;for(let j=i;j>0&&t-r.time[j]<.2;j--)if(!r.word(j).held&&r.word(j-1).held){let_=true;break;}
   return {ride:[clamp(g('move'),-1,1),clamp(g('gas'),-1,1)],trick:on?[clamp(g('hand'),-1,1),clamp(g('weight'),-1,1)]:[0,0],on,let:let_&&!on,air,grab:air&&on?w.grabbed||'':''};
 }
 const way=([x,y])=>hypot(x,y)<.25?'':abs(x)>2*abs(y)?(x<0?'left':'right'):abs(y)>2*abs(x)?(y>0?'up':'down'):`${y>0?'up':'down'} and ${x<0?'left':'right'}`;
@@ -268,9 +268,13 @@ export function handWords(h){
   return [a?`Riding hand: ${a}.`:'Riding hand: resting.',
     h.let?'Trick hand: just let go.':!h.on?'Trick hand: off.':b?'Trick hand: holding, pushed to one side.':h.air?'Trick hand: holding the grab.':'Trick hand: holding, loaded to pop.'];
 }
-// mirror: they play left-handed, so the hands swap sides.
-export function handsPic(h,mirror=false){
-  const f=v=>v.toFixed(1), pad=(cx,[x,y],on,let_)=>`<circle class="pad" cx="${cx}" cy="36" r="30"/><path class="cross" d="M${cx-24} 36h48M${cx} 12v48"/>${let_?`<circle class="gone" cx="${cx}" cy="36" r="22"/>`:''}<circle class="thumb${on?' on':''}" cx="${f(cx+x*20)}" cy="${f(36-y*20)}" r="11"/>`;
-  const [l,r]=mirror?[118,38]:[38,118];
-  return `<svg viewBox="0 0 156 72" aria-hidden="true">${pad(l,h.ride,hypot(...h.ride)>.15,false)}${pad(r,h.trick,h.on,h.let)}</svg>`;
+/* Drawn over the picture, in its bottom corners, so you see the trick and your thumbs together. u is a hundredth of its short side.
+   mirror: they play left-handed, so the hands swap sides. */
+export function drawHands(g,w,h,u,k,mirror=false){
+  const R=8.5*u, y=h-R-3*u, spots=[R+3*u,w-R-3*u];if(mirror)spots.reverse();
+  const disc=(x,y,r,fill,line,wide)=>{g.beginPath();g.arc(x,y,r,0,7);if(fill){g.fillStyle=fill;g.fill();}if(line){g.lineWidth=wide*u;g.strokeStyle=line;g.stroke();}};
+  [[k.ride,hypot(...k.ride)>.15,false],[k.trick,k.on,k.let]].forEach(([[a,b],on,gone],n)=>{
+    disc(spots[n],y,R,'#0b0e0f99',gone?'#ceff29':'#ffffffb0',gone?1.1:.4);
+    disc(spots[n]+a*R*.62,y-b*R*.62,R*.36,on?'#ceff29':'',on?'#0b0e0f':'#ffffffb0',.45);
+  });
 }

@@ -37,8 +37,8 @@ export function makeHelpUI(o){
     },
     menu:{title:'Riding help',note:()=>nameOf(now()),
       html(){
-        const h=now(), n=overall(h), S=o.state(), names=Object.fromEntries(STEPS.map(s=>[s.id,`${s.id} · ${s.name}`]));
-        return `${o.choice('help','How much help',STEPS.map(s=>[s.id,`${s.id} · ${SHORT[s.id-1]}`]),n)}<small>${n?STEPS[n-1].about:'Each skill has its own step. Pick one above to put them all on the same step.'}</small>
+        const h=now(), n=overall(h), S=o.state(), names=Object.fromEntries(STEPS.map(s=>[String(s.id),`${s.id} · ${s.name}`]));
+        return `${o.choice('help','How much help',STEPS.map(s=>[String(s.id),`${s.id} · ${SHORT[s.id-1]}`]),n)}<small>${n?STEPS[n-1].about:'Each skill has its own step. Pick one above to put them all on the same step.'}</small>
           <small>Nothing steers you or your camera on any step. The help is only in your pops, your balance, your landings and getting onto rails.</small>
           <h3>One skill at a time</h3>${SKILLS.map(s=>o.choose('help_'+s.id,s.name,names,h[s.id])).join('')}
           ${o.choice('grow','As you get better',{ask:'Ask me',auto:'Change by itself',off:'Leave it'},S.grow||'ask')}<small>Once most of your last eight goes would have worked a step up, you’re ready for less help with that skill. If it keeps going wrong, you’re offered more.</small>
