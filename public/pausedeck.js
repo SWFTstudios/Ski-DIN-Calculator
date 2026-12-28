@@ -1,5 +1,5 @@
 /* The pause menu's picture cards (rideOptions in hub.js puts them in place, pausemenu.css dresses them).
-   They stand in a slight curve round you, like a band you could turn your head along, and one at a time lights up. */
+   They fill the screen as a bento grid: the most important biggest, then smaller and smaller, beside a window on the moment you stopped in. */
 (function(root){
 'use strict';
 const PIC=k=>`relief/${k}-card.webp`;
@@ -10,24 +10,28 @@ const PICS={story:['door-story','56% 62%'],calls:['door-calls','22% 70%'],mounta
 const VIEWS={story:{r:5.6,e:.1,front:2.5},calls:{r:3.1,e:.16,front:-.7},mountain:{r:10,e:.3,front:2.7},contests:{r:4.8,e:.02,front:.6},friends:{r:6.4,e:.14,front:1.1},film:{r:4.6,e:.03,front:-1.5},rider:{r:3,e:.1,front:.45},learn:{r:4.6,e:.3,front:-2.4},controls:{r:3,e:.3,front:-1.1}};
 // The shade behind the words takes the color of the light on the mountain, so it reads as evening or night and not as grey.
 const SHADES={morning:'28 38 66',day:'10 36 64',evening:'44 26 62',night:'9 16 42'};
-const COURSE_PICS={laps:'laps',superpipe:'superpipe',superstar:'superstar',payday:'payday',jibline:'jibline',freeway:'freeway',dreammaker:'dreammaker',needle:'needle',foundry:'foundry',newyork:'newyork',academy:'academy',bigsnow:'bigsnow'};
+const COURSE_PICS={laps:'laps',superpipe:'superpipe',superstar:'superstar',payday:'payday',jibline:'jibline',freeway:'freeway',dreammaker:'dreammaker',needle:'needle',foundry:'foundry',newyork:'newyork',hollow:'hollow',academy:'academy',bigsnow:'bigsnow'};
 
+/* What stands on the front of the menu, the most important first. A name is a section (DOORS in hub.js), `page:` a page of its own, `go:` another part of the app.
+   Whatever is not there right now is left out, and the rest move up. */
+const FRONT={solo:['page:map','mountain','story','contests','film','rider','learn','calls','go:gear','go:tricks','controls','settings','go:me'],
+  multi:['page:online','page:party','page:map','mountain','contests','page:ghosts','page:match','rider','film','go:gear','controls','settings','go:me']};
+/* How they fill the grid: one big tile with two beside it, a row of up to four, and small ones for the rest. */
+function bento(list){const l=[...list], big=l.shift(), beside=l.splice(0,2), mid=l.splice(0,l.length>8?4:Math.min(4,Math.max(0,l.length-3)));return {big,beside,mid,small:l};}
 const picOf=(d,hill)=>d==='mountain'&&hill?hill:PICS[d]?.[0]||'copper';
-/* One card. `i` counts from the middle of the row, so the ends turn towards you. */
-function card(d,i,{title,line,note,hill},esc){
-  return `<button data-door="${d}" style="--i:${i}"><span class="face"><img src="${PIC(picOf(d,hill))}" alt="" decoding="async" style="object-position:${PICS[d]?.[1]||'50% 50%'}"></span><span class="words"><b>${esc(title)}</b><span class="more"><small>${esc(line)}</small>${note?`<em>${esc(note)}</em>`:''}</span></span></button>`;
+/* One tile. `d` is a section, or a page or link when `kind` says so. Small ones have no picture. */
+function card(d,i,{title,line,note,hill,kind='door',size='mid',pic},esc){
+  const go=kind==='go'?`a href="#${d}" data-leave`:`button data-${kind}="${d}"`, face=size==='small'?'':d==='map'?'<canvas></canvas>':`<img src="${PIC(pic||picOf(d,hill))}" alt="" decoding="async" style="object-position:${PICS[d]?.[1]||'50% 50%'}">`;
+  return `<${go} class="tile ${size}" style="--i:${i}"><span class="face">${face}</span><span class="words"><b>${esc(title)}</b>${size==='small'?'':`<small>${esc(note||line)}</small>`}</span></${kind==='go'?'a':'button'}>`;
 }
 // The picture of the place a contest is held at.
 const placeOf=(run,mountain)=>PIC(COURSE_PICS[run]||mountain||'contest');
 
-let last='mountain'; // the card you looked at last is still lit the next time you stop
-/* Brings a menu to life: which card is lit, the light snow in front of it, and everything leaning a little with the pointer. Returns {stop}. */
+/* Brings a menu to life: the light snow in front of it, everything leaning a little with the pointer, and `seen` for the section you point at. Returns {stop}. */
 function wake(menu,{calm=()=>false,seen=()=>{}}={}){
-  const cards=[...menu.querySelectorAll('[data-door]')], canvas=menu.querySelector('.flakes'), ink=canvas.getContext('2d');let wait=0, loop=0, then=0, tx=0, ty=0, x=0, y=0, w=0, h=0;
-  menu.querySelectorAll('img').forEach(i=>i.addEventListener('error',()=>{const other=PIC('copper');if(!i.src.endsWith(other))i.src=other;}));
-  const light=(d,look)=>{const c=cards.find(c=>c.dataset.door===d)||cards[0];if(!c)return;cards.forEach(o=>o.classList.toggle('lit',o===c));last=c.dataset.door;clearTimeout(wait);if(look)wait=setTimeout(()=>menu.isConnected&&seen(last),550);};
-  light(last);
-  const over=e=>{const c=e.target.closest?.('[data-door]');if(c&&!menu.classList.contains('inPage')&&(e.type==='focusin'||e.pointerType==='mouse')&&!c.classList.contains('lit'))light(c.dataset.door,true);};
+  const canvas=menu.querySelector('.flakes'), ink=canvas.getContext('2d');let last='', wait=0, loop=0, then=0, tx=0, ty=0, x=0, y=0, w=0, h=0;
+  menu.addEventListener('error',e=>{const i=e.target, other=PIC('copper');if(i.tagName==='IMG'&&!i.src.endsWith(other))i.src=other;},true);
+  const over=e=>{const d=e.target.closest?.('[data-door]')?.dataset.door;if(!d||d===last||menu.classList.contains('inPage')||e.type!=='focusin'&&e.pointerType!=='mouse')return;last=d;clearTimeout(wait);wait=setTimeout(()=>menu.isConnected&&!menu.classList.contains('inPage')&&seen(d),550);};
   menu.addEventListener('pointerover',over);menu.addEventListener('focusin',over);
   const lean=e=>{if(e.pointerType==='mouse'){tx=e.clientX/innerWidth*2-1;ty=e.clientY/innerHeight*2-1;}};addEventListener('pointermove',lean);
   const size=()=>{const k=Math.min(2,devicePixelRatio||1);w=innerWidth;h=innerHeight;canvas.width=w*k;canvas.height=h*k;ink.setTransform(k,0,0,k,0,0);};size();addEventListener('resize',size);
@@ -44,7 +48,7 @@ function wake(menu,{calm=()=>false,seen=()=>{}}={}){
     loop=requestAnimationFrame(step);
   };
   loop=requestAnimationFrame(step);
-  return {light,stop(){cancelAnimationFrame(loop);clearTimeout(wait);removeEventListener('pointermove',lean);removeEventListener('resize',size);}};
+  return {stop(){cancelAnimationFrame(loop);clearTimeout(wait);removeEventListener('pointermove',lean);removeEventListener('resize',size);}};
 }
 /* Bent glass: a picture that tells the browser how far to move what is behind a pane, nothing in the middle and more towards the rim, with a slight ripple
    like old window ice. Only Chromium on a computer can do this behind an element. Everyone else gets plain frosted glass. */
@@ -57,5 +61,5 @@ function makeLens(doc){
   box.innerHTML=`<svg width="0" height="0">${lens('iceLens',34)}${lens('icePane',110)}</svg>`; // small buttons, and whole pages
   doc.body.append(box);
 }
-root.DECK={card,wake,canBend,makeLens,picOf,placeOf,PIC,PICS,VIEWS,SHADES};if(typeof module!=='undefined')module.exports=root.DECK;
+root.DECK={card,bento,FRONT,wake,canBend,makeLens,picOf,placeOf,PIC,PICS,VIEWS,SHADES};if(typeof module!=='undefined')module.exports=root.DECK;
 })(globalThis);

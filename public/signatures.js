@@ -102,3 +102,5 @@ const DRAW = {
 };
 // Draws it, and says whether that was all of it.
 export const drawSignature = (f, at, top, floor, parent) => DRAW[f.look] ? DRAW[f.look](f, at, top, floor, parent) : false;
+// For other files that draw things to ride.
+export { V, paint, put, pole, print, sheet, mix };

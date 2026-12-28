@@ -15,7 +15,7 @@ const KIND={
   cloud:{cover:.9, fall:0,  wind:1.2,see:560,clear:60,gone:.5, veil:0},
   snow: {cover:1,  fall:.45, wind:1.3,see:270,clear:22,gone:.95,veil:.35},
   // Thin mist: the light hangs in it. By night every lamp gets a halo, and between them it is nearly black.
-  mist: {cover:.8, fall:.06,wind:.7, see:250,clear:6, gone:.9, veil:.35},
+  mist: {cover:.8, fall:.3,wind:.7, see:250,clear:6, gone:.9, veil:.35},
   storm:{cover:1,  fall:1,  wind:2.1,see:120,clear:8, gone:1,  veil:.8},
   white:{cover:1,  fall:.8, wind:2.5,see:42, clear:2, gone:1,  veil:1}
 };

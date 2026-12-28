@@ -10,6 +10,13 @@ Pause, Mountain. Cards of every place, and behind each card a map. Tap a spot on
 | `public/relief/` | The pictures: `<id>-card.webp` for a card, `<id>.webp` and `<id>.js` for a map |
 | `tools/relief.mjs`, `reliefs.json` | Paints a mountain from its real ground |
 | `tools/shots.mjs` | Photographs a single run in the game for its card |
+| `public/waypoint.js` | The way from where you are to your waypoint |
+
+The small round map on the ride screen opens the same map big, for the mountain you are on (the `map` page of `MENU` in hub.js). A tap there sets a waypoint first and drops you in second. `public/minimap.js` then shows it on the small map and as a sign over the spot. When the spot is above you, the sign leads to a lift. A waypoint only points: it never steers the rider or the camera. A run without a trail map gets a plain one from `runMap`.
+
+## Add a tile to the pause menu
+
+`FRONT` in `public/pausedeck.js` lists the tiles of the single player menu and of the multiplayer menu, most important first. `bento` turns the order into sizes: one big, two beside it, up to four in a row, the rest small. A page in no list is still reached through its section (`DOORS` in hub.js), where the first page is the big tile.
 
 ## Add a mountain, real or made up
 

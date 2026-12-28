@@ -8,7 +8,7 @@ const ME={sport:'ski',cm:178,kg:74,skin:'#c98d62',...shots.A.wear}, N=24, LO=8.5
 const JOB={N,LO,HI,
   model:ME, athlete:{...ME,skin:'#8a5a3c',jacket:'#e9e4d8',second:'#d8632b',pants:'#2b3a42',hat:'beanie',helmet:'#d8632b',deck:'#d8632b',lens:'#ff8a3c',extras:[]}};
 const page=`<!doctype html><body style="margin:0;background:#000"><canvas id="c" style="position:fixed;inset:0;width:100%;height:100%"></canvas>
-<script src="/wardrobe.js"></script><script src="/actioncam.js"></script><script src="/tricks.js"></script><script type="module">
+<script src="/kiosk.js"></script><script src="/lodge.js"></script><script src="/wardrobe.js"></script><script src="/actioncam.js"></script><script src="/tricks.js"></script><script src="/angles.js"></script><script src="/filmers.js"></script><script type="module">
 import {makeWorld} from '/world.js';import {loadRun} from '/course.js';import {fetchCloth} from '/tailor.js';
 const J=${JSON.stringify(JOB)};await loadRun('laps');await fetchCloth();
 const cv=document.getElementById('c'),W=makeWorld(cv,{hud(){},taped(){},hear(){},run:'laps',input(){},labels:{me:document.createElement('b')}});

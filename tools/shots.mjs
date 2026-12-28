@@ -15,6 +15,7 @@ const SHOTS={
   needle:{stop:0,time:'morning',from:-2,side:0,up:7,to:60,over:4},
   foundry:{stop:1,at:386,time:'evening',from:0,side:-2.6,up:2.9,to:26,over:1.4,across:-1,fov:66},
   newyork:{stop:0,at:4,time:'morning',from:70,side:29.6,up:3.2,to:120,across:30.5,over:7,fov:66},
+  hollow:{stop:0,at:4,time:'evening',from:42,side:-16.6,up:3.4,to:100,across:-13,over:2,fov:62},
   academy:{stop:1,time:'morning',from:22,side:7,up:6,to:75,over:3},
   superpipe:{stop:0,time:'night',from:8,side:0,up:15,to:110,over:0},
   freeway:{stop:3,time:'day',from:18,side:-9,up:9,to:75,over:2},
@@ -47,7 +48,7 @@ async function take(run){
     await p.evaluate(o=>{window.aimShot=(cam,course,P)=>{P.s=o.s;P.x=o.x;P.v=0;P.y=course.height(o.s,o.x);const put=([x,y,s])=>[o.x+x,course.height(o.s+s,o.x+x)+y,o.s+s];cam.position.set(...put(o.eye));cam.fov=o.fov||50;cam.updateProjectionMatrix();cam.lookAt(...put(o.look));cam.updateMatrixWorld();};},o);
   }else{
   if(o.event)await p.waitForFunction(()=>!document.querySelector('#crewCount').hidden);
-  else{await p.click('[data-door=mountain]');await p.click(`[data-place=${run}]`);await p.click(`.stop[data-n="${o.stop}"]`);await p.waitForFunction(()=>!document.querySelector('.pauseMenu'));}
+  else{await p.click('[data-door=mountain]');await p.click('.hub [data-page=mountain]');await p.click(`[data-place=${run}]`);await p.click(`.stop[data-n="${o.stop}"]`);await p.waitForFunction(()=>!document.querySelector('.pauseMenu'));}
   await p.addStyleTag({content:'body *{visibility:hidden!important}#canvas{visibility:visible!important}'});
   await p.evaluate(o=>{window.aimShot=(cam,course,P)=>{const S=o.at??P.s, s=S+o.from, x=(o.at?0:P.x)+o.side, t=S+o.to, put=(s,x,y)=>[course.centre(s)+x,course.height(s,x)+y,s];
     cam.position.set(...put(s,x,o.up));cam.fov=o.fov||50;cam.updateProjectionMatrix();cam.lookAt(...put(t,o.across||0,o.over));cam.updateMatrixWorld();};},o);
