@@ -6,6 +6,8 @@ Everyone on the hill and at the base is solid, notices what you do and remembers
 - `public/social.js`: the memory and the gauge, from "Not talking to you" to "Best friends". `did(id, what, {name, where, about})` is the only way in. Being cross fades by half every two days. Friends hear about it from each other (`buddies`), a little weaker. Nobody holds losing a contest against you.
 - `public/snowball.js`: a snowball in the air: how to aim, how far off a throw goes, and what it hits.
 - `public/chatter.js`: every line people say in a bubble. All written by hand. Elombe has to approve new lines, and lines are only translated after that.
+- Bubbles are drawn by `crowdlife.js` and styled in `online.css`. White vanishes on snow, so they have a dark rim. Somebody out of the picture gets a bubble at the edge, on their side. Bubbles never cover each other, and somebody who is annoyed has a warm pink one.
+- The green ring (`.aim`) is on whoever your snowball would go to: the person nearest to the middle of where you look, up to 24 m away.
 - `public/crowdlife.js`: ties it together every frame: snaking, cutting somebody off, bumps, spray, tricks people saw, helping somebody up, greetings, "on your left", snowballs thrown back, and contest results.
 - `public/peopleui.js`: Menu, Your phone, People you know. The gauges, the switches (solid people, bubbles, snowballs) and "Start over with everyone", which keeps all progress.
 

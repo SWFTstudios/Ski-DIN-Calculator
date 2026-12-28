@@ -1,6 +1,7 @@
 /* The buttons and the talk card for hanging out at the base. hangout.js knows what is in reach, this puts it on screen and passes on your choice. */
 import {LINES} from './smalltalk.js';
 import {GESTURES} from './hangout.js';
+import {MOODS} from './talks.js';
 import * as WALLET from './wallet.js';
 export function makeHangUI({world,online,about,lift,rest,shop,shelf,clear,card,purse}){
   const H=()=>world()?.hang;H().about=about;H().lift=lift;H().shop=shop;H().shelf=shelf;H().bunk=rest;
@@ -12,14 +13,14 @@ export function makeHangUI({world,online,about,lift,rest,shop,shelf,clear,card,p
   let had='';
   function money(p){const on=!!(p?.foot&&H()?.there), t=on?`$${WALLET.cash()} · Energy ${Math.round(WALLET.energy())}`:'';if(t===had)return;had=t;purse.hidden=!on;purse.textContent=t;}
   function draw(){
-    const p=world()?.stats();money(p);if(lines===true&&!online.company)lines=false;const t=talk(), key=t?JSON.stringify([t.name,t.level,t.line,t.answers,t.note,t.heart,t.pic,at]):'';if(key===drawn)return;const was=!!drawn;drawn=key;
-    card.hidden=!t;document.body.classList.toggle('chatting',!!t);document.body.classList.toggle('shopping',!!t&&!!(H()?.goods?.open||H()?.teller));if(!!t!==was&&p){clear();hush=performance.now();}if(!t)return;
+    const p=world()?.stats();money(p);if(lines===true&&!online.company)lines=false;const t=talk(), key=t?JSON.stringify([t.name,t.level,t.you,t.line,t.answers,t.tags,t.over,t.note,t.heart,t.pic,at]):'';if(key===drawn)return;const was=!!drawn;drawn=key;
+    card.hidden=!t;card.classList.toggle('small',!!t?.over);document.body.classList.toggle('duo',!!t?.over);document.body.classList.toggle('chatting',!!t);document.body.classList.toggle('shopping',!!t&&!!(H()?.goods?.open||H()?.teller));if(!!t!==was&&p){clear();hush=performance.now();}if(!t)return;
     const el=(tag,text,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;}, head=el('header'), name=el('b',t.name);
-    head.append(name);if(t.level>=0){const pips=el('span','','pips');pips.setAttribute('role','img');pips.setAttribute('aria-label',t.levelName);for(let i=1;i<4;i++)pips.append(el('i','',i<=t.level?'on':''));if(t.heart)pips.append(el('b','♥','love'));head.append(pips,el('small',t.note||t.levelName));}else if(t.note)head.append(el('small',t.note));
+    if(t.line)name.translate=false;head.append(name);if(t.level>=0){const pips=el('span','','pips');pips.setAttribute('role','img');pips.setAttribute('aria-label',t.levelName);for(let i=1;i<4;i++)pips.append(el('i','',i<=t.level?'on':''));if(t.heart)pips.append(el('b','♥','love'));head.append(pips,el('small',t.note||(t.mood?`${t.levelName} · ${t.mood}`:t.levelName)));}else if(t.note)head.append(el('small',t.note));
     if(t.pic){const i=el('i','','pic');i.setAttribute('aria-hidden','true');i.style.cssText=t.pic;head.prepend(i);}
     const x=el('button',t.bye||'Bye','bye');x.onclick=shut;head.append(x);
-    const say=el('div','','say');say.setAttribute('aria-live','polite');for(const l of t.line.split('\n').filter(Boolean))say.append(el('p',l));
-    const list=el('div','',lines?'answers lines':'answers');t.answers.forEach((a,i)=>{const b=el('button',a,i===at?'at':'');b.onclick=()=>pick(i);list.append(b);});
+    const say=el('div','','say');say.setAttribute('aria-live','polite');if(t.you)say.append(el('p',t.you,'you'));for(const l of t.line.split('\n').filter(Boolean))say.append(el('p',l));
+    const list=el('div','',lines?'answers lines':'answers');t.answers.forEach((a,i)=>{const b=el('button','',i===at?'at':''), [mood,hint]=t.tags?.[i]||[];b.append(el('span',a));if(hint)b.append(el('small',hint));if(mood){b.dataset.mood=mood;b.append(el('em',MOODS[mood][0]));}b.onclick=()=>pick(i);list.append(b);});
     card.replaceChildren(head,...t.line?[say]:[],...t.answers.length?[list]:[]);
   }
   const run={hang0:()=>offers[0]?.run(),hang1:()=>offers[1]?.run(),hang2:()=>offers[2]?.run(),hangUp:()=>H().stand(),hail:()=>H().greet(),gestures:()=>{lines='gestures';at=0;draw();},lines:()=>{lines=true;at=0;draw();}};
