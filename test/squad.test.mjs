@@ -31,3 +31,19 @@ test('they start beside you, stay with you down the hill, and wait when you stop
   P.v=P.vy=0;for(let t=0;t<14;t+=1/60)for(const b of all)step(b,course,1/60,[P,...all.map(o=>o.p)]);
   assert.ok(all.filter(b=>b.p.v<.6||b.p.tumble).length>=3,'they stop: '+all.map(b=>b.p.v.toFixed(1)));
 });
+
+test('all of them are just above you, grow along with you, and at the top you are the best',()=>{
+  const ahead=you=>Q.CREW.filter(id=>Q.level(id,you)>you).length;assert.equal(ahead(99),0);let was=4;
+  for(let you=60;you<=99;you++){const n=ahead(you);assert.ok(n<=was);was=n;if(you<=80)assert.equal(n,4,you+' '+n);for(const id of Q.CREW){const l=Q.level(id,you);assert.ok(l-you<=8&&you-l<=6,id+you);if(you>60)assert.ok(l>=Q.level(id,you-1));}}
+});
+test('they throw tricks of their own, bigger ones as you get better, mostly stay up, and stop when you go down',()=>{
+  const course=makeCourse(RUNS.laps), go=you=>{
+    const P=spawn(course,4,0), mind={pace:13,lane:0,bag:[{}]}, sum=[0,0,0,0], falls=()=>all.reduce((n,b)=>n+b.p.stats.falls,0);Object.assign(P,{level:'beginner',going:true});
+    const all=mates(course,P);all.forEach((b,i)=>b.mind=Q.mind(Q.CREW[i],you));
+    for(let t=0;t<45;t+=1/60){pilot(P,course,mind,1/60);advance(P,course,1/60,false,true);all.forEach((b,i)=>{const f=b.p.feat;step(b,course,1/60,[P,...all.map(o=>o.p)]);if(b.p.feat!==f&&b.p.feat?.name)sum[i]+=1+b.p.feat.spun/180+2*b.p.feat.flips+(b.p.feat.grab?1:0);});}
+    return {P,all,sum,falls:falls()};
+  };
+  const a=go(60), z=go(99);assert.ok(a.sum.every(n=>n>=4),''+a.sum);const add=x=>x.reduce((n,o)=>n+o,0);assert.ok(add(z.sum)>1.1*add(a.sum),a.sum+' '+z.sum);assert.ok(a.falls+z.falls<=6);
+  const {P,all}=z;P.tumble=3;P.v=6;for(let t=0;t<9;t+=1/60){P.v=Math.max(0,P.v-6/60);if(t>3)P.tumble=0;for(const b of all)step(b,course,1/60,[P,...all.map(o=>o.p)]);}
+  assert.ok(all.filter(b=>b.p.v<1||b.p.tumble).length>=3,'they wait: '+all.map(b=>b.p.v.toFixed(1)));
+});
