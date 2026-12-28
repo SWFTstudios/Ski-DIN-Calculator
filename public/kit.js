@@ -238,16 +238,11 @@ export function binding(board, foot, look, under, lite) {
 
 /* ---------- skis and board ----------
    A flat strip bent to the real length and widths. Twin tips turn up at both ends. */
-// How wide it is, from the middle to the edge, and how far it curves up, at `t` from the tail (-1) to the tip (1).
-export function outline(len, tip, waist, tail, twin, board) {
-  const scale = Math.min(1, len / 1.5), from = board ? .74 : .86;
-  return { wide: t => { const a = Math.abs(t); return mix(waist, t > 0 ? tip : tail, ease(a / (board ? .72 : .84))) * (a > from ? Math.sqrt(clamp(1 - ((a - from) / (1 - from)) ** 2, .004)) : 1); },
-    lift: t => { const a = Math.abs(t), h = t > 0 ? (board ? .075 : .115) : twin ? (board ? .075 : .1) : .012, k = clamp((a - (board ? .76 : .8)) / (board ? .24 : .2)); return h * k * k * (1.6 - .6 * k) * scale; } };
-}
-export function plank(len, tip, waist, tail, twin, board) {
-  const across = 6, along = 64, half = len / 2, T = board ? .012 : .014, { wide, lift } = outline(len, tip, waist, tail, twin, board);
+// `b` is what build() in shapes.js made of the real one: its outline, how its ends turn up and a swallowtail.
+export function plank(b, goofy) {
+  const across = b.notch(-1, 0) ? 10 : 6, along = 64, { half, L: len } = b, T = b.board ? .012 : .014, toe = goofy ? 1 : -1;
   const g = new THREE.BoxGeometry(1, T, len, across, 1, along), p = g.attributes.position, uv = [];
-  for (let i = 0; i < p.count; i++) { const z = p.getZ(i), t = z / half, x = p.getX(i); uv.push(x * 2, t); p.setX(i, x * wide(t)); p.setY(i, p.getY(i) + lift(t)); }
+  for (let i = 0; i < p.count; i++) { const z = p.getZ(i), t = z / half, x = p.getX(i), on = z + b.notch(t, x * 2); uv.push(x * 2, on / half); p.setX(i, x * (b.wide(t) - (b.heel && x * toe < 0 ? 2 * b.heel * Math.max(0, 1 - (t / .7) ** 2) : 0))); p.setY(i, p.getY(i) + b.lift(t)); if (on !== z) p.setZ(i, on); }
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
 }
 /* The graphic. On top: colour blocks, a brush stroke and a name bar. Underneath: big blocks, which is what you see in a spin. */
