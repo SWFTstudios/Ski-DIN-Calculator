@@ -32,9 +32,10 @@ export function legShape(p){
 export function feetPose(p,pose,board,way,H,free){
   const w=p.splay*free, s=p.stagger*free;if(Math.abs(w)+Math.abs(s)<.002)return;
   if(board){if(p.surface==='air')pose.twist-=.35*w;return;}
-  const turn=-.42*w*way;
+  // Turning the skis against each other brings one pair of ends together, so the feet go wide and the skis turn only as far as those ends stay clear.
+  const turn=-(p.surface==='air'?.1:.24)*w*way;
   if(Math.abs(turn)>Math.abs(pose.wedge)||turn*pose.wedge<0)pose.wedge=turn; // the pizza has already turned them in
-  pose.wide+=(p.rail?.3:.9)*Math.abs(w);
+  pose.wide+=(p.rail?.3:2)*Math.abs(w);
   pose.footZ[0]+=.17*s*H;pose.footZ[1]-=.17*s*H;
   pose.crouch+=.1*Math.abs(s);pose.arms+=.15*(Math.abs(w)+Math.abs(s));
 }

@@ -69,3 +69,17 @@ test('You see each ski where its stick puts it, also riding backwards',()=>{
   const feet=(set,o={})=>{const g=rig({v:9,...o});g.sticks(...set);g.go(.8);return g.p;};
   assert.ok(feet([[-1,0],[1,0]]).splay>.9);assert.ok(feet([[0,1],[0,-1]],{heading:Math.PI}).stagger>.9);
 });
+test('The skis never go through each other or through a leg, however the feet move',async()=>{
+  const {clashes}=await import('../tools/solid/measure.mjs'), THREE=await import('../public/vendor/three-0.170.0.module.min.js');
+  // Seen from above, how far one ski lies over the other: the lines from tail to tip may not cross.
+  const over=r=>{const [a,b,c,d]=r.boots.flatMap(b=>{b.updateMatrix();return [-r.half,r.half].map(z=>new THREE.Vector3(0,.02,z).applyMatrix4(b.matrix));}), side=(p,q,t)=>(q.x-p.x)*(t.z-p.z)-(q.z-p.z)*(t.x-p.x);
+    return side(a,b,c)*side(a,b,d)<0&&side(c,d,a)*side(c,d,b)<0;};
+  const bad=[];
+  for(const [name,l,to,o] of [['apart',[-1,0],[1,0],{v:4}],['apart, fast',[-1,0],[1,0],{v:14}],['together',[1,0],[-1,0],{v:9}],['left ahead',[0,1],[0,-1],{v:9}],['right ahead',[0,-1],[0,1],{v:9}],
+    ['eagle',[-1,0],[1,0],{up:5}],['tips together in the air',[1,0],[-1,0],{up:5}],['daffy',[0,1],[0,-1],{up:5}],['other daffy',[0,-1],[0,1],{up:5}],['apart in switch',[-1,0],[1,0],{v:6,heading:Math.PI}]]){
+    const g=rig(o), r=makeRider({sport:'ski',poles:true}), worst={};let crossed=0;
+    for(let i=0;i<72;i++){if(i===6)g.sticks(l,to);if(i===48)g.sticks([0,0],[0,0]);g.go(1/60);animateRide(g.p,r,hill);r.root.updateMatrixWorld(true);if(over(r))crossed++;for(const [k,d] of Object.entries(clashes(r)))if(/ski/.test(k))worst[k]=Math.max(worst[k]||0,d);}
+    if(crossed)bad.push(`${name}: crossed for ${crossed} pictures`);for(const k in worst)if(worst[k]>3)bad.push(`${name}: ${k} ${worst[k].toFixed(1)} cm`);
+  }
+  assert.deepEqual(bad,[]);
+});

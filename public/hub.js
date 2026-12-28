@@ -502,7 +502,7 @@ function hud(p){
   put('popLabel',p.foot?'Look':air?(p.held&&p.grip?'':'Grab'):p.padPressure?(p.padPressure>0?'Nose':'Tail'):p.low?'Load':'Pop');
   put('leftHint',p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':p.combo?'Turn to butter':p.low&&p.v>1.2?'↑ Nose · ↓ Tail\uFE0E':rail?Math.abs(p.tip)>.4||!p.board&&p.rail?.w>=.3&&Math.abs(Math.sin(p.yaw))>.8?'Keep the dot centred':'↑ Nose · ↓ Tail\uFE0E':p.gas>.35?'Tuck':STOPS[p.stopping]?stopName(p):'Carve ↔\uFE0E');
   put('rightHint',p.foot?'Look around':air?(p.bone>.3?'Ease off to bring it back':p.twoTap?'2 taps: '+p.twoTap:p.grip?'Hold it out to tweak':'Push to grab'):p.low?'Lift to pop':p.padPressure?'In to pop':'Tap pop · Hold low');
-  view.classList.toggle('air',air);view.classList.toggle('rail',rail);view.classList.toggle('now',now&&!air&&!paused);
+  view.classList.toggle('air',air);view.classList.toggle('feet',!SCHOOL.busy&&!PARTY.on&&!!(padOn?pad()?.setup:keySet)?.feet&&!p.held);view.classList.toggle('rail',rail);view.classList.toggle('now',now&&!air&&!paused);
   // A press on snow has its own balance: right is too far over the end, left is sinking back down.
   const pressing=!rail&&!air&&loaded&&Math.abs(p.press)>.5;view.classList.toggle('press',!!pressing);
   if(pressing){$('beam').style.setProperty('--tip',(p.balance*50).toFixed(1)+'%');$('beam').dataset.state=Math.abs(p.balance)<.34?'good':Math.abs(p.balance)<.76?'ok':'bad';}
