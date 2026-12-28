@@ -60,6 +60,8 @@ const LODGE = {
     miner: { name: 'Silver full face', slot: 'hat', price: null, rare: true, how: 'Hidden at Park City, well off 3/4 Load', wear: { hat: 'full', helmet: '#aeb9c2' } },
     conehead: { name: 'Traffic cone', slot: 'hat', price: null, rare: true, how: 'Hidden at Big Bear, well off Park Run', wear: { hat: 'cone' } },
     goldwings: { name: 'Gold aviators', slot: 'eyes', price: null, rare: true, how: 'Hidden at Buttermilk, well off Tiehack Trail', wear: { eyes: 'aviator', lens: '#f2b93b', frame: '#e0a920' } },
+    maple: { name: 'Maple stars', slot: 'eyes', price: null, rare: true, how: 'Hidden at Tremblant, well off Les Bouleaux', wear: { eyes: 'star', lens: '#d8342a', frame: '#fff4e8' } },
+    northlight: { name: 'Aurora rounds', slot: 'eyes', price: null, rare: true, how: 'Hidden at Ruka, well off Vuosseli', wear: { eyes: 'round', lens: '#49e6a0', frame: '#5a3fae' } },
     oddpair: { name: 'Odd pair', slot: 'hands', price: null, how: 'You find both on the hill, one at a time', wear: { hands: 'mitts', mitts: '#e23b4e', cuffs: '#2f7fd6' } },
     grandma: { name: 'Knitted by Grandma', slot: 'hands', price: null, how: 'You find both on the hill, one at a time', wear: { hands: 'puffy', mitts: '#2f7a55', cuffs: '#f3e9d6' } },
     traffic: { name: 'Traffic stoppers', slot: 'hands', price: null, how: 'You find both on the hill, one at a time', wear: { hands: 'trigger', mitts: '#ff6a13', cuffs: '#e8ff3a' } },

@@ -7,7 +7,7 @@ const rider = (c, s, x) => ({ s, x, y: c.height(s, x), v: 10, points: 0, surface
 const courses = {}; for (const id of WORLDS) courses[id] = await courseOf(id);
 
 test('every trunk holds a real piece that is not for sale, and every pair of mittens is a pair of gloves', () => {
-  const all = [...Object.values(F.TRUNKS), 'flannel', 'northern', ...Object.values(F.RARE), ...F.PAIRS]; assert.equal(new Set(all).size, all.length);
+  const all = [...Object.values(F.TRUNKS), ...Object.values(F.RARE), ...F.PAIRS]; assert.equal(new Set(all).size, all.length);
   for (const id of all) { assert.equal(LODGE.items[id]?.price, null, id); assert.ok(LODGE.items[id].how, id); } for (const id of F.PAIRS) assert.equal(LODGE.items[id].slot, 'hands');
   for (const run of Object.keys(F.TRUNKS)) assert.ok(C.wayOf(run), run);
 });
@@ -16,7 +16,7 @@ test('every mountain has something hidden, on open snow you can ride to, in the 
     for (const o of list) { assert.ok([o.s, o.x, o.y].every(Number.isFinite), id); assert.ok(Math.abs(c.room(o.s, o.x) - o.x) < .02, id + ' is out of reach'); assert.ok(!c.block?.(o.s, o.x), id + ' is in a tree'); assert.ok(o.s > 40 && o.s < (c.open ? c.length : c.finish), id); if (o.kind === 'gear') gear.add(o.item || o.id); }
     assert.deepEqual(F.hiddenOf(c, id), list); assert.equal(new Set(list.map(o => o.id)).size, list.length); if (c.open && c.decor.wild) assert.equal(list.length, 6, id); else if (c.open) { const two = F.LONE.root === root; assert.equal(list.length, two ? 9 : 8, id); const gold = list.filter(o => o.rare), g = gold[0]; assert.equal(gold.length, two ? 2 : 1, id); if (two) assert.equal(gold[1].id, F.LONE.id); assert.equal(g.item, F.RARE[root]);
       let near = '', least = 1e9; for (const t of c.trails) if (t.title) for (const p of t.p) { const d = Math.hypot(p[0] - g.s, p[1] - g.x); if (d < least) { least = d; near = t.title; } } assert.ok(LODGE.items[g.item].how.endsWith(near), `${id}: the clue should name ${near}`); assert.ok(least < 130, id); }; if (root === 'academy') assert.equal(list.length, 0); }
-  assert.deepEqual([...gear].sort(), [...Object.values(F.TRUNKS), ...Object.values(F.RARE), F.LONE.id, 'flannel', 'northern'].sort());
+  assert.deepEqual([...gear].sort(), [...Object.values(F.TRUNKS), ...Object.values(F.RARE), F.LONE.id].sort());
   assert.deepEqual(Object.keys(LODGE.items).filter(id => LODGE.items[id].rare).sort(), Object.values(F.RARE).sort());
 });
 test('nothing is hidden in parks players built, and only made-up worlds have pom-poms', async () => {

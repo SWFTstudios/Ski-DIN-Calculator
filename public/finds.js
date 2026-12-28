@@ -8,14 +8,14 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), hash = t => { let h = 7;
 
 /* The trunk on each map, and what is in it. A mountain with free roam has its trunk there. Ids are pieces in lodge.js. */
 export const TRUNKS = { mallroam: 'lostprop', toyroam: 'teddybear', levroam: 'marrow', cinroam: 'magma', tiltroam: 'multiball', moonroam: 'moonsuit', sugroam: 'floss',
-  copproam: 'patina', mammroam: 'woolly', brecroam: 'bluebird', keysroam: 'lamplight', pctyroam: 'silver', bigbroam: 'bearpaw', bttrroam: 'butter',
+  copproam: 'patina', mammroam: 'woolly', brecroam: 'bluebird', keysroam: 'lamplight', pctyroam: 'silver', bigbroam: 'bearpaw', bttrroam: 'butter', tremroam: 'flannel', rukaroam: 'northern',
   laps: 'firstlap', foundry: 'ironworks', needle: 'needle', knuckle: 'afterglow' };
 /* And one golden trunk on every mountain with free roam, further from the trails. What is in it is rarer still: `rare` in lodge.js. */
 export const RARE = { levroam: 'goldglove', moonroam: 'spaceman', mallroam: 'mirrorball', toyroam: 'robot', tiltroam: 'eightbit', cinroam: 'molten', sugroam: 'sugarglass',
-  copproam: 'pennies', mammroam: 'horns', brecroam: 'snowman', keysroam: 'jack', pctyroam: 'miner', bigbroam: 'conehead', bttrroam: 'goldwings' };
+  copproam: 'pennies', mammroam: 'horns', brecroam: 'snowman', keysroam: 'jack', pctyroam: 'miner', bigbroam: 'conehead', bttrroam: 'goldwings', tremroam: 'maple', rukaroam: 'northlight' };
 /* The mono board: a second golden trunk on one mountain. It isn't something you wear, so it isn't one of the pieces in lodge.js. */
 export const LONE = { root: 'brecroam', id: 'gear:mono', name: 'Mono board' };
-// Two mountains have no free roam, so there it is on one of their trails.
+// On these two mountains the same piece also hides on one of their trails, where it was before they had free roam.
 const FIRST = { trem: 'flannel', ruka: 'northern' };
 /* Two lost mittens make a pair, and this is the order the pairs come in. After the last one the lodge says thanks with a few dollars. */
 export const PAIRS = ['oddpair', 'grandma', 'traffic', 'mint', 'cosmic', 'goldmitt'], THANKS = 5;

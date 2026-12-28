@@ -7,7 +7,7 @@ import {RIM} from '../public/roam.js';
 import './fixtures/load-runs.mjs';
 // Copper is ridden from end to end in roam.test.mjs.
 for(const {id,name} of MOUNTAINS.filter(m=>roamOf(m.id)&&m.id!=='copper'))test(name+': one open mountain',()=>{
-  const run=RUNS[roamOf(id)], c=makeCourse(run), gap=p=>Math.min(p.s,c.length-p.s,c.wide-Math.abs(p.x)), all=trailsOf(id).flatMap(g=>g[1].map(t=>t[0])).filter(t=>!RUNS[t].open);
+  const run=RUNS[roamOf(id)], c=makeCourse(run), gap=p=>Math.min(p.s,c.length-p.s,c.wide-Math.abs(p.x)), all=trailsOf(id).filter(g=>!g[0].startsWith('Top')).flatMap(g=>g[1].map(t=>t[0])).filter(t=>!RUNS[t].open);
   const drop=o=>{const p=Object.assign(spawn(c,o.s,o.x),{base:o.base,going:true,level:'beginner'});c.at(p);return p;};
   const ride=(p,secs,move=()=>0,each=()=>{})=>{for(let t=0;t<secs;t+=1/60){p.gas=p.v>13?-.35:p.v<6?.5:0;p.move=move(t,p);advance(p,c,1/60);each(p);}assert.ok(Number.isFinite(p.s+p.x+p.y+p.base));return p;};
   // Nothing steers round trees for you in free roam, so this rider looks where they are going.

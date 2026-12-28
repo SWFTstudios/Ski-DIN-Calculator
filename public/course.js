@@ -908,10 +908,20 @@ const JOINS=Object.assign({},OLD_JOINS,...RESORTS.map(r=>r.joins)), SKIP=Object.
 const OWN={rukafis:RUKAFIS,rukavuosseli:RUKAVUOSSELI,rukapark:RUKAPARK,rukalong:RUKALONG};
 // Every trail by itself, from its own start to its own end.
 // Whole mountains you can ride anywhere, made by tools/roam.py: the resort, and the trail you start on.
-const ROAM={copper:'coppandysencore',buttermilk:'bttrridgetrail',bigbear:'bigbsummitrun',mammoth:'mammstumpalley',breckenridge:'brec4oclock',keystone:'keysschoolmarm',parkcity:'pctyhomerun'};
-const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);return [r.prefix+'roam',{name:r.name+' · Free roam',land:r.prefix+'roam',open:true,start,length:r.size[1],finish:r.size[1]+1e3,
-  credit:`Real ground at true height, distance and steepness: ${GROUND[r.ground]} Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own. Not made by or with the resort.`,
+const ROAM={copper:'coppandysencore',buttermilk:'bttrridgetrail',bigbear:'bigbsummitrun',mammoth:'mammstumpalley',breckenridge:'brec4oclock',keystone:'keysschoolmarm',parkcity:'pctyhomerun',tremblant:'trembeauvallonhaut',ruka:'rukavuosseli'};
+const WILDS=' The paths through the woods and the cabins are made up.';
+const roam=([id,start])=>{const r=RESORTS.find(r=>r.id===id);if(!r)return whole[id](start);return [r.prefix+'roam',{name:r.name+' · Free roam',land:r.prefix+'roam',open:true,start,length:r.size[1],finish:r.size[1]+1e3,
+  credit:`Real ground at true height, distance and steepness: ${GROUND[r.ground]} Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own.${WILDS} Not made by or with the resort.`,
   decor:{see:950,title:r.name.toUpperCase(),lodge:r.name.toUpperCase(),signs:[],guns:[],nets:[]}}];};
+// Tremblant and Ruka were built before the others, from files of their own.
+const whole={
+  tremblant:start=>['tremroam',{name:'Tremblant · Free roam',land:'tremroam',open:true,start,length:4688,finish:5688,
+    credit:`Real ground and trees at true height, distance and steepness: HRDEM Mosaic. Contains information licensed under the Open Government Licence – Canada (Natural Resources Canada).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits are our own.${WILDS} Not made by or with the resort.`,
+    decor:{see:950,title:'TREMBLANT',lodge:'TREMBLANT',signs:[],guns:[],nets:[]}}],
+  ruka:start=>['rukaroam',{name:'Ruka by night · Free roam',land:'rukaroam',open:true,start,length:2872,finish:3872,
+    credit:`Real ground at true height, distance and steepness: ArcticDEM (CC BY 4.0), DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976 and 2129685. Tree cover: Meta and World Resources Institute (CC BY 4.0).\nTrails and lifts: © OpenStreetMap contributors (ODbL). Side hits and light poles are our own.${WILDS} Not affiliated with the resort.`,
+    decor:{see:950,night:true,laden:true,title:'RUKA',lodge:'RUKA',signs:[],guns:[],nets:[]}}]
+};
 export const TRAIL={laps:MOUNTAIN,jibline:JIBLINE,steelyard:STEELYARD,foundry:CITY,newyork:NEWYORK,hollow:TOWN,needle:NEEDLE,academy:ACADEMY,jumprun:JUMPRUN,jibrun:JIBRUN,superpipe:SUPERPIPE,knuckle:KNUCKLE,freeway:BRECK,payday:PARKCITY,dreammaker:KILLINGTON,superstar:STEEP,...Object.fromEntries(SLOPES.map(t=>[t[0],OWN[t[0]]||slope(t)])),...Object.fromEntries(TRAILS.map(t=>[t[0],trail(t)])),...Object.fromEntries(RESORTS.flatMap(r=>r.trails.map(t=>[t[0],resort(r)(t)]))),...Object.fromEntries(Object.entries(ROAM).map(roam)),bigsnow:INDOOR};
 
 /* Made-up mountains, worked out in peaks.js. You ride them anywhere, like free roam. Being made up, they can be kinder than real snow: `float` is
@@ -1020,14 +1030,15 @@ export function wayOf(name){
 // The mountains with a trail map, in the order they are listed. Every other run stands by itself.
 export const MOUNTAINS=[...PEAKS.map(({id,name,place})=>({id,name,place,made:true})),...RESORTS.map(r=>({id:r.id,name:r.name,place:r.place})),{id:'tremblant',name:'Tremblant',place:'Quebec, Canada'},{id:'ruka',name:'Ruka',place:'Finland, by night'}];
 // The free roam of a mountain, or ''.
-export const roamOf=id=>{const p=PEAKS.find(p=>p.id===id);if(p)return p.run;const r=RESORTS.find(r=>r.id===id&&ROAM[id]);return r?r.prefix+'roam':'';};
+export const roamOf=id=>{const p=PEAKS.find(p=>p.id===id);if(p)return p.run;const r=RESORTS.find(r=>r.id===id);return ROAM[id]?(r?.prefix||{tremblant:'trem',ruka:'ruka'}[id])+'roam':'';};
 export const mountainOf=name=>mountain(rootOf(name));
 const mountain=run=>PEAKS.find(p=>p.run===run)?.id||(run.startsWith('ruka')?'ruka':run.startsWith('trem')?'tremblant':RESORTS.find(r=>run.startsWith(r.prefix)&&run in TRAIL)?.id||'');
 // The trails of a mountain in groups, as [title, [[run, name], ...]].
 export function trailsOf(id){
   const r=RESORTS.find(r=>r.id===id), label=t=>[t[0],(t[1]?t[1]+' · ':'')+t[2]+(t[11]?' · '+SIZE[t[11]]:'')];
   const peak=PEAKS.find(p=>p.id===id);if(peak)return [['The whole mountain',[[peak.run,'Ride anywhere']]]];
-  if(id==='ruka')return [['Every slope',SLOPES.map(label)]];
-  if(!r)return [['Top to bottom',TRAILS.filter(t=>t[9]==='top').map(label)],...Object.entries({South:'South Side',Soleil:'Versant Soleil',North:'North Side',Edge:'The Edge'}).map(([k,n])=>[n,TRAILS.filter(t=>t[9]!=='top'&&t[8]===k).map(label)])];
-  return [...ROAM[id]?[['The whole mountain',[[roamOf(id),'Free roam · ride anywhere']]]]:[],['Terrain parks and pipes',r.trails.filter(t=>t[11]).map(label)],...Object.keys(r.sides).map(s=>[s,r.trails.filter(t=>t[8]===s&&!t[11]).map(label)])].filter(g=>g[1].length);
+  const all=ROAM[id]?[['The whole mountain',[[roamOf(id),'Free roam · ride anywhere']]]]:[];
+  if(id==='ruka')return [...all,['Every slope',SLOPES.map(label)]];
+  if(!r)return [...all,['Top to bottom',TRAILS.filter(t=>t[9]==='top').map(label)],...Object.entries({South:'South Side',Soleil:'Versant Soleil',North:'North Side',Edge:'The Edge'}).map(([k,n])=>[n,TRAILS.filter(t=>t[9]!=='top'&&t[8]===k).map(label)])];
+  return [...all,['Terrain parks and pipes',r.trails.filter(t=>t[11]).map(label)],...Object.keys(r.sides).map(s=>[s,r.trails.filter(t=>t[8]===s&&!t[11]).map(label)])].filter(g=>g[1].length);
 }

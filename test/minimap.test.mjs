@@ -28,7 +28,7 @@ for(const {id,name} of MOUNTAINS.filter(m=>roamOf(m.id)))test(`${name} free roam
   assert.ok(some>n*.8,`${some} of ${n} places have a sign`);console.log(`  ${some} of ${n} places have a sign, slowest look ${slow.toFixed(1)} ms`);
 });
 test('On a run you move down its line, over to the side you ride on, and signs show the turn-offs ahead',async()=>{
-  for(const [id,run] of [['copper','coppandysencore'],['tremblant',trailsOf('tremblant')[1][1][0][0]],['ruka',trailsOf('ruka')[0][1][0][0]]]){
+  for(const [id,run] of [['copper','coppandysencore'],['tremblant',trailsOf('tremblant')[2][1][0][0]],['ruka',trailsOf('ruka')[1][1][0][0]]]){
     const map=await loadMap(id), course=makeCourse(RUNS[run]), at=(s,x=0,turn=0)=>placeOf({course,run,p:{s,x,turn}},map);let gone=0;
     for(let s=20;s<course.finish-20;s+=20){const a=at(s), b=at(s+20), step=Math.hypot(b.at[0]-a.at[0],b.at[1]-a.at[1]);assert.ok(step<90,`${run} jumps ${step.toFixed(0)} m at ${s}`);gone+=step;}
     assert.ok(gone>course.finish*.75&&gone<course.finish*1.25,`${run} ${gone|0} of ${course.finish|0} m`);
