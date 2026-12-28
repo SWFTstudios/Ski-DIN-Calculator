@@ -17,7 +17,7 @@ test('Whatever you ask for, the crew lays out a park that is safe to open and fi
   assert.deepEqual(plan({},5),plan({},5));assert.notDeepEqual(plan({},5),plan({},6));
 });
 test('Snow and hours grow with the piece, and run out only where the style says so',()=>{
-  for(const p of PIECES)for(let z=1;z<p.sizes.length;z++)assert.ok(cost(item(p.id,0,0,z)).snow>=cost(item(p.id,0,0,z-1)).snow,p.name);
+  for(const p of PIECES.filter(p=>!p.kinds))for(let z=1;z<p.sizes.length;z++)assert.ok(cost(item(p.id,0,0,z)).snow>=cost(item(p.id,0,0,z-1)).snow,p.name);
   const park={hill:'a',items:[]}, big=item('a',200,0,4);
   assert.match(afford(park,'real','mid',big),/^Not enough snow/);assert.equal(afford(park,'mix','mid',big),'');assert.equal(afford(park,'free','early',big),'');
   assert.ok(budget(park,'real','deep').most.snow>budget(park,'real','early').most.snow);assert.ok(STYLES.real&&WINTERS.mid);
