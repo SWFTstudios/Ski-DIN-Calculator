@@ -10,6 +10,7 @@ import { drawStairs } from './stairset.js';
 import { drawDressing, drawStand, drawTower, drawWall, fuse } from './urbanview.js';
 import { WAY } from './city.js';
 import { makeNewYork } from './newyorkview.js';
+import { makeTown } from './townview.js';
 import { drawRail, drawBank, drawLegs, drawFlags, gate } from './jibs.js';
 import { levelOf } from './course.js';
 import { RICH, yielding, LEAFY } from './rich.js';
@@ -400,7 +401,7 @@ export function makeMountain(course, gloom) {
   const place = (s, x, y = ground(s, x)) => { const g = new THREE.Group(); g.position.copy(world(s, x, y)); g.rotation.y = Math.atan(course.bend(s)); all.add(g); return g; };
   const board = (text, w, h, back, ink, sub) => { const [cv, x] = canvas(512, Math.round(512 * h / w)), H = cv.height; x.fillStyle = back; x.fillRect(0, 0, 512, H); x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; let z = H * (sub ? .46 : .62); do x.font = `700 ${z}px Saira, system-ui, sans-serif`; while (x.measureText(text).width > 470 && (z -= 4)); x.fillText(text, 256, H * (sub ? .38 : .53)); if (sub) { x.font = `600 ${H * .2}px system-ui, sans-serif`; x.fillText(sub, 256, H * .76); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, ...(decor.night ? { emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .3 } : {}) })); };
 
-  const hall = decor.indoor ? makeHall({ course, all, ground, board, M, R }) : null, town_ = decor.newyork ? makeNewYork({ course, all, M, R, board, dark: decor.night }) : urban ? makeCity({ course, all, M, R, board, dark: decor.night, ...(city ? {} : { plan: { finish: course.finish, crossings: [], stairs: [], ways: [], blocks: [], spots: [], lips: [], packed: true } }) }) : null;
+  const hall = decor.indoor ? makeHall({ course, all, ground, board, M, R }) : null, town_ = decor.hollow ? makeTown({ course, all, M, R, board, dark: decor.night }) : decor.newyork ? makeNewYork({ course, all, M, R, board, dark: decor.night }) : urban ? makeCity({ course, all, M, R, board, dark: decor.night, ...(city ? {} : { plan: { finish: course.finish, crossings: [], stairs: [], ways: [], blocks: [], spots: [], lips: [], packed: true } }) }) : null;
   if (course.street) { const g = new THREE.Group(); drawDressing(decor.dress || dressing({ length: course.length, width: course.half(100) * 2, finish: course.finish }), world, (s, x) => ground(s, x), g, { glow: decor.night ? 1 : .35, title: 'STREET JAM' }); all.add(fuse(g)); }
 
   /* lift: towers and chairs up the left side */

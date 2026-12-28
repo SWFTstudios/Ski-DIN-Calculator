@@ -118,6 +118,7 @@ export const PLAN=lay();
 
 /* The ground: the avenue, and on it the floors of the rooms, each a little softened where it bends. Where a side wall has a hole the two run into each other. */
 export function streets(plan=PLAN){
+  const HALF_=plan.half??HALF;
   const STEP=.25, soft=line=>{
     const from=line[0][0], to=line.at(-1)[0], n=Math.ceil((to-from)/STEP), raw=new Float64Array(n+1), H=new Float64Array(n+1);let k=1;
     for(let i=0;i<=n;i++){const s=from+i*STEP;while(k<line.length-1&&s>line[k][0])k++;const [a,b]=[line[k-1],line[k]];raw[i]=a[1]+(b[1]-a[1])*clamp((s-a[0])/(b[0]-a[0]),0,1);}
@@ -135,11 +136,11 @@ export function streets(plan=PLAN){
   };
   const boxes=boxed(plan.solids,(s,x)=>at(s,0,x)), STEPUP=.45;
   const real={at,lips:lips.list,centre:()=>0,exact:true,...boxes,solids:plan.solids,flights:plan.flights,stairsFrom:-1e9,tread:TREAD,rise:RISE,
-    room(s,x,was=x,y=at(s,0,was)){x=clamp(x,-HALF+.6,HALF-.6);return x!==was&&at(s,0,x)>y+STEPUP?was:x;}, // nobody rides up onto a deck from below
+    room(s,x,was=x,y=at(s,0,was)){x=clamp(x,-HALF_+.6,HALF_-.6);return x!==was&&at(s,0,x)>y+STEPUP?was:x;}, // nobody rides up onto a deck from below
     stepsAt:(s,x)=>plan.flights.find(f=>s>f.s-.1&&s<f.s+f.n*TREAD&&x>f.x0&&x<f.x1),
     sunk(s,x){const f=real.stepsAt(s,x);return f?.2*ease(Math.min((s-f.s+.1)/.25,(f.s+f.n*TREAD-s)/.3)):0;},
     // Where the snow ends at a wall and starts again at another height, for the drawing.
-    seams:s=>{const out=new Set();for(const l of bins[Math.floor(s/BIN)]||[])if(s>=l.s0-.6&&s<=l.s1+.6)for(const x of [l.x0,l.x1])if(Math.abs(x)<HALF-.5)out.add(x);return [...out].sort((a,b)=>a-b);},
+    seams:s=>{const out=new Set();for(const l of bins[Math.floor(s/BIN)]||[])if(s>=l.s0-.6&&s<=l.s1+.6)for(const x of [l.x0,l.x1])if(Math.abs(x)<HALF_-.5)out.add(x);return [...out].sort((a,b)=>a-b);},
     // How light the snow is: darker the further in you are, with a pool under every lamp. 1 is outside.
     shade(s,x){const h=boxes.roof(s,x,at(s,0,x)+.6);if(h===Infinity)return 1;let sum=0;for(const l of lampsAt[Math.floor(s/BIN)]||[]){const y=l.y-at(s,0,x);if(y<0||y>13)continue;sum+=(l.ball?1.5:1)/(1+((l.s-s)**2+(l.x-x)**2)/(l.ball?22:9));}return .62+.38*(1-Math.exp(-1.1*sum));}
   };
