@@ -1,9 +1,10 @@
 /* The Your crew page in the pause menu, and who of them is on the hill. squad.js has the rules and keeps what you chose. */
 const Q=globalThis.SQUADS;
 const NAMES={pip:'Pip',moss:'Moss',juno:'Juno',tuck:'Tuck'};
+const WAY={pip:'Small, neat, hardly ever falls',moss:'Low spins, long floaty grabs',juno:'Smooth spins, biggest jump in the row',tuck:'Late and lazy on purpose'};
 const ABOUT={pip:'Cooks for everybody. Loves boxes.',moss:'Says little, floats far.',juno:'Always first to the next jump.',tuck:'Films it all, usually from the trees.'};
 /* `app`: S(), save(), world(), bots (the first four in hub.js), homes {id: rider fields}, look(o), tricks(id), yourself() (the story, a contest, friends: then you ride as you),
-   along() (whether the crew may be on the hill), changed() after your rider changed, page(k), gear(), ride(), choice, news(small, title, line). */
+   along() (whether the crew may be on the hill), level() (how good you are, 60 to 99), changed() after your rider changed, page(k), gear(), ride(), choice, news(small, title, line). */
 export function makeSquad(app){
   const {S}=app;let sent='', shut=null, newsAt=0;
   const spec=(id,i,home)=>{
@@ -11,12 +12,11 @@ export function makeSquad(app){
     const m=Q.member(s,id,home), ids=m.sport===b.sport?b.ids:Q.OTHER[m.sport];
     return {...app.look(m),name:b.name,skill:b.skill,lane:b.lane,pace:b.pace,air:b.air,cm:b.cm,kg:b.kg,scan:m.scan,sport:m.sport,goofy:!!m.goofy,poles:m.sport==='ski'&&!!m.poles,ids,bag:ids.map(app.motion),mine:true};
   };
-  const born=id=>{const {crew,...o}=app.bots[Q.CREW.indexOf(id)];return o;};
   const now=(id)=>{const i=Q.CREW.indexOf(id);return spec(id,i,app.homes[id]);};
   // Tell the hill who comes along. Cheap to ask often: nothing happens until something changed.
   function sync(){
     const w=app.world(), s=S();if(!w?.squad)return;const met=Q.hasMet(s), along=met&&app.along(), as=s.asFor==='ride'?s.as:'';
-    const list=Q.CREW.map(id=>({...met?now(id):{...app.bots[Q.CREW.indexOf(id)]},pal:along&&id!==as&&Q.comes(s,id),gone:id===as})), key=JSON.stringify(list);
+    const list=Q.CREW.map(id=>({...met?now(id):{...app.bots[Q.CREW.indexOf(id)]},mind:Q.mind(id,app.level()),pal:along&&id!==as&&Q.comes(s,id),gone:id===as})), key=JSON.stringify(list);
     if(key!==sent){sent=key;w.squad(list);}
   }
   function to(id,why='ride'){if((S().as||'')===(id||'')&&(!id||S().asFor===why))return;Q.become(S(),id||'',app.homes,why);app.save();app.changed();sync();}
@@ -30,7 +30,7 @@ export function makeSquad(app){
   const what=m=>m.sport==='board'?'Snowboarder':'Skier';
   const card=id=>{
     const s=S(), i=Q.CREW.indexOf(id), home=app.homes[id], m=Q.member(s,id,home), as=s.as===id, off=app.yourself();
-    return `<section class="mate${as?' on':''}" aria-label="${NAMES[id]}"><header><i class="who" aria-hidden="true" style="--h:${m.helmet};--s:${m.skin};--j:${m.jacket};--p:${m.pants}"></i><div><h3 translate="no">${NAMES[id]}</h3><p>${what(m)}. ${ABOUT[id]}</p></div></header>
+    return `<section class="mate${as?' on':''}" aria-label="${NAMES[id]}"><header><i class="who" aria-hidden="true" style="--h:${m.helmet};--s:${m.skin};--j:${m.jacket};--p:${m.pants}"></i><div><h3 translate="no">${NAMES[id]}</h3><p>${what(m)}. ${ABOUT[id]}</p></div></header><p class="soft">Rides at ${Q.level(id,app.level())}. ${WAY[id]}.</p>
       ${as?'<p class="soft">You are riding as them.</p>':app.choice('mate-'+id,'Rides with you',[['1','Yes'],['0','No']],+Q.comes(s,id))}
       ${app.choice('gear-'+id,'On',{ski:'Skis',board:'Snowboard'},m.sport)}
       <div class="two"><button data-as="${as?'':id}" ${off&&!as?'disabled':''} ${as?'':'class="main"'}>${as?'Ride as yourself':'Ride as '+NAMES[id]}</button><button data-kit="${id}" ${off?'disabled':''}>Change kit</button></div>
@@ -41,7 +41,7 @@ export function makeSquad(app){
     html(){
       if(!Q.hasMet(S()))return `<p>Four riders become your crew in the story. Meet them at the film lap in The Busted Phone, and they ride with you from then on.</p><div class="mates locked" aria-hidden="true">${Q.CREW.map(()=>'<i>?</i>').join('')}</div><button class="main" data-go="story">Open the story</button>`;
       const why=app.yourself(), away=!why&&app.street();
-      return `<p>They ride with you in single player and wait when you stop.</p>${why?`<p class="soft">${why}</p>`:away?'<p class="soft">They sit this one out: nobody else rides the city streets.</p>':''}<div class="mates">${Q.CREW.map(card).join('')}</div>`;
+      const you=app.level();return `<p>They ride with you in single player, throw their own tricks, and stop when you stop or go down.${you<99?` You ride at ${you}. They get better as you do, and in the end you pass them all.`:''}</p>${why?`<p class="soft">${why}</p>`:away?'<p class="soft">They sit this one out: nobody else rides the city streets.</p>':''}<div class="mates">${Q.CREW.map(card).join('')}</div>`;
     },
     wire(el,redraw){
       el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;

@@ -571,13 +571,13 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const seatAs=ids=>{const from=bots.length-SEATS;let fresh=false;for(let j=0;j<SEATS;j++)if((bots[from+j].guest||'')!==(ids[j]||'')){const g=roster.find(g=>g.guest===ids[j]);if(!g&&bots[from+j].vacant)continue;seat(from+j,g);fresh=true;}if(fresh)warm();};
   /* Your story crew are the first four in the list (squad.js). `team` is what you made of each: their look, what they ride, `pal` when they ride with
      you, and `gone` while you are the one riding as them. A replay brings back the crew as they were in it. */
-  let team=null, worn_=null, born=[];const crewKey=o=>{const {pal,gone,mine,...look}=o;return JSON.stringify(look);};
+  let team=null, worn_=null, born=[];const crewKey=o=>{const {pal,gone,mine,mind,...look}=o;return JSON.stringify(look);};
   function teamUp(list){
     if(!bots.length)return;let fresh=false;worn_=list;
     born.forEach((home,i)=>{
-      const o=list?.[i]||home, {pal,gone,mine,...look}=o;let b=bots[i];
+      const o=list?.[i]||home, {pal,gone,mine,mind,...look}=o;let b=bots[i];
       if(b.key!==crewKey(o)){undo(b);bots[i]=b={...structuredClone(look),key:crewKey(o),el:b.el,r:null,p:b.p,out:true,first:true,wait:0,shown:false,gap:1e9};fresh=true;}
-      b.p.board=b.sport==='board';b.p.goofy=!!b.goofy;b.made=mine?o:null;b.gone=!!gone;if(b.gone){b.out=true;b.shown=false;if(b.r)b.r.root.visible=false;}
+      b.p.board=b.sport==='board';b.p.goofy=!!b.goofy;b.made=mine?o:null;if(mind&&b.mind?.able!==mind.able)b.mind={...mind};b.gone=!!gone;if(b.gone){b.out=true;b.shown=false;if(b.r)b.r.root.visible=false;}
       if(!!b.lead!==!!pal){b.lead=pal?{p:P,...PLACES[i]}:null;b.pace=undefined;b.hold=false;b.lost=0;b.restIn=30+Math.random()*60;b.resting=0;if(pal){b.out=b.first=true;b.shown=false;b.wait=0;}}
       if(b.el)b.el.firstChild.textContent=pal?b.name:b.name+', robot';
     });

@@ -28,6 +28,7 @@ body.story #finish #onto{display:none}
 .rated{display:flex;align-items:center;gap:14px}.rated>b{font:italic 800 58px/.9 var(--race)}.rated span{font-size:18px;font-weight:700}.rated small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
 .skills{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:14px 20px}.skills div{display:grid;grid-template-columns:1fr auto;align-items:end;gap:2px 8px}
 .skills dt{font-size:15px;font-weight:600}.skills dt small{display:block;font-weight:400;font-size:13px;color:var(--soft)}.skills dd{margin:0;font:italic 800 26px/1 var(--race)}.skills em{margin-left:4px;font-size:16px;color:var(--soft)}
+.skills.build div{align-content:start}.skills button{grid-column:1/-1;margin-top:6px}.skills.kit dd{font-size:20px}
 .skills i{grid-column:1/-1;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) calc(var(--at)*100%),var(--line) 0)}
 .chapters b{display:block;font-size:16px}.chapters small{font-size:14px;color:var(--soft)}
 .menuPage[aria-busy=true]{pointer-events:none}.menuPage .msg:empty{display:none}

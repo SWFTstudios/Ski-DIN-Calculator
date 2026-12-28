@@ -1,26 +1,33 @@
 /* The story: you start as a local and land your way up. The chapters, their goals and how skills grow. No DOM and no graphics in here.
-   A career is one plain object per sport, kept with the rider: {skills, done, log, told, over, tries, past, picks}. storyui.js shows it, and the plan is in docs/story.md. */
+   A career is one plain object per sport, kept with the rider: {skills, xp, earned, done, log, told, over, tries, past, picks}. storyui.js shows it, and the plan is in docs/story.md. */
 
-// Six skills from 60 to 99. `knack` is what the ride (freeride.js) gets: a share of the real thing, 1 at 99 and never more.
+// Six skills from 60 to 99. You land tricks for XP and choose which skill to build with it. `knack` is what the ride (freeride.js) gets: a share of the real thing, 1 at 99 and never more.
+// `sure` is how big a trick you can land without squaring it up perfectly, 0 to 1 (learning() in catch.js).
 export const LOW=60, TOP=99;
 export const SKILLS={
   pop:{name:'Pop',about:'Big airs',least:.86},
   spin:{name:'Spin',about:'Spins and flips',least:.84},
   rails:{name:'Rails',about:'Rails and boxes',least:.84},
   butters:{name:'Butters',about:'Presses and butters',least:.8},
-  landing:{name:'Landing',about:'Straight landings',least:.84},
-  style:{name:'Style',about:'Grabs and new tricks',least:1}
+  landing:{name:'Landing',about:'Riding big tricks away',least:.84},
+  style:{name:'Style',about:'More XP from every trick',least:1}
 };
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), keys=Object.keys(SKILLS);
 export const rating=(c,k)=>Math.floor(c.skills[k]);
 export const overall=c=>Math.round(keys.reduce((n,k)=>n+c.skills[k],0)/keys.length);
-export const knack=c=>Object.fromEntries(keys.map(k=>[k,SKILLS[k].least+(1-SKILLS[k].least)*(c.skills[k]-LOW)/(TOP-LOW)]));
+const part=(c,k)=>(c.skills[k]-LOW)/(TOP-LOW);
+export const knack=c=>({...Object.fromEntries(keys.map(k=>[k,SKILLS[k].least+(1-SKILLS[k].least)*part(c,k)])),sure:(part(c,'spin')+part(c,'landing'))/2});
+// What one more point in a skill costs. The closer to 99, the more.
+export const cost=(c,k)=>c.skills[k]>=TOP?0:10*Math.round(10/Math.max(.15,1-part(c,k)));
+export const canBuild=c=>keys.some(k=>cost(c,k)&&cost(c,k)<=c.xp);
+export function build(c,k){const n=keys.includes(k)?cost(c,k):0;if(!n||c.xp<n)return false;c.xp-=n;c.skills[k]=Math.min(TOP,c.skills[k]+1);return true;}
 
-export const blank=()=>({skills:Object.fromEntries(keys.map(k=>[k,LOW])),done:{},log:{},told:{},over:0,tries:0,past:0,picks:{}});
+export const blank=()=>({skills:Object.fromEntries(keys.map(k=>[k,LOW])),xp:0,earned:0,done:{},log:{},told:{},over:0,tries:0,past:0,picks:{}});
 // Whatever was saved, made safe to use.
 export function career(o){
   const c=blank(), obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
   for(const k of keys)if(Number.isFinite(obj(o?.skills)[k]))c.skills[k]=clamp(o.skills[k],LOW,TOP);
+  for(const k of ['xp','earned'])if(o?.[k]>0&&o[k]<1e7)c[k]=Math.floor(o[k]);
   for(const [id,v] of Object.entries(obj(o?.done)))if(v)c.done[id]=v;
   for(const [id,v] of Object.entries(obj(o?.told)))if(v)c.told[id]=1;
   for(const [n,v] of Object.entries(obj(o?.log)).slice(0,MOST))if(v>0)c.log[n]=v;
@@ -30,8 +37,8 @@ export function career(o){
 }
 const MOST=300; // different tricks remembered
 
-/* What one landing teaches you. The first time you land something counts in full, and less each time after, so the way up is to learn the next trick.
-   The closer to 99, the slower. */
+/* What one landing is worth, skill by skill, and as XP. The first time you land something counts in full, and less each time after, so the way up is to
+   learn the next trick. Landing it perfectly pays half as much again, and stumbling out of it less than half. */
 const nameOf=f=>f.name.replace(/Ride-on · | · Locked in|Locked in · /g,'');
 export function lesson(f,times=0){
   const n=Math.max(.12,1/(1+.6*times)), first=times?0:1, butter=/butter|press/i.test(f.name), clean=clamp(1-f.off/50,.2,1);
@@ -44,12 +51,13 @@ export function lesson(f,times=0){
     style:f.name?n*(f.grab?.8:0)+.5*first:0
   };
 }
-const PACE=1.5;
-function learn(c,f){
-  const name=nameOf(f), times=name?c.log[name]||0:4, got=lesson(f,times), up=[];
-  for(const k of keys){const was=rating(c,k);c.skills[k]=Math.min(TOP,c.skills[k]+PACE*got[k]*Math.max(.15,(TOP-c.skills[k])/(TOP-LOW)));if(rating(c,k)>was)up.push(k);}
+const PAYS=100;
+export const worth=(c,f,times=0)=>5*Math.max(1,Math.round(PAYS/5*Object.values(lesson(f,times)).reduce((a,b)=>a+b,0)*(f.shaky?.4:f.perfect?1.5:1)*(1+.5*part(c,'style'))));
+// Puts one landing in the bank and gives back its XP.
+export function earn(c,f){
+  const name=nameOf(f), xp=worth(c,f,name?c.log[name]||0:4);c.xp+=xp;c.earned+=xp;
   if(name&&(c.log[name]||Object.keys(c.log).length<MOST))c.log[name]=(c.log[name]||0)+1;
-  return up;
+  return xp;
 }
 export const known=c=>Object.keys(c.log).length;
 
@@ -225,7 +233,7 @@ export const outroOf=c=>CHAPTERS.find(x=>x.outro&&!c.told[x.id+'-end']&&x.steps.
 // Act one from the start again. What you learned, and the acts after it, stay as they are.
 export function replay(c){for(const s of OPENER.steps){delete c.told[s.id];for(const g of s.goals)delete c.done[g.id];}delete c.told.fall;c.tries=0;c.past=0;}
 
-/* Watches one rider. `tick(p,run)` looks at the ride once a picture and says what happened: [{up:[skills]}, {goal}, {step}, {over}, {again: step}]. */
+/* Watches one rider. `tick(p,run)` looks at the ride once a picture and says what happened: [{xp}, {goal}, {step}, {over}, {again: step}]. */
 export function makeStory(c){
   let out={contests:{},lands:0,marks:0,met:0}, stats=null, feat=null, was=false, lap={top:false,falls:0,tricks:new Set()}, x={f:null,c,run:'',lap,down:false};
   const met=(g,x)=>g.has?g.has(out):g.met(x);
@@ -235,7 +243,7 @@ export function makeStory(c){
     const f=p.feat&&p.feat!==feat?p.feat:null, down=p.done&&!was;feat=p.feat;was=p.done;lap.falls=stats.falls;
     const at=stepOf(c);x={f,c,run,lap,down,s:run==='laps'?p.s:0,v:p.v||0,air:p.surface==='air',done:!!p.done};if(!f&&!down&&!at?.left.some(g=>g.live&&g.met(x)))return [];
     const news=[];
-    if(f){const up=learn(c,f);if(f.name)lap.tricks.add(nameOf(f));if(up.length)news.push({up});}
+    if(f){if(f.name)lap.tricks.add(nameOf(f));news.push({xp:earn(c,f)});}
     settle(news);if(down&&at?.step.again&&stepOf(c)?.step===at.step){c.tries++;news.push({again:at.step});}return news;
   }
   // Finishing a step can finish something in the next one too, such as tricks you already have. What you just landed counts only once.

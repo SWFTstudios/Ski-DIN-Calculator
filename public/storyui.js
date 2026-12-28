@@ -1,9 +1,10 @@
 /* The story on screen: its page in the pause menu, one quiet line while you ride, and what the crew says at the bottom. story.js has the story itself.
-   app: {esc, world(), saved(), keep(), save(), sport(), no(), run(id), ride(), outside(), scene(lines, button, then, more), hat(), trip(), shut(), page(name), enter(event), over()} */
-import {CHAPTERS,HOME,SKILLS,career,knack,makeStory,aimOf,nextGoal,overall,rating,stepOf,OPENER,fallen,goalsIn,opening,outroOf,replay} from './story.js';
+   app: {esc, world(), saved(), keep(), save(), sport(), no(), run(id), ride(), outside(), scene(lines, button, then, more), hat(), trip(), shut(), page(name), enter(event), over(), earn(), choice(key, label, options, now)}. earn() is whether Free Ride pays XP and rides with your skills too. */
+import {BARS,bar} from './shapes.js';
+import {CHAPTERS,HOME,SKILLS,TOP,build,canBuild,career,cost,earn,knack,makeStory,aimOf,nextGoal,overall,rating,stepOf,OPENER,fallen,goalsIn,opening,outroOf,replay} from './story.js';
 export function makeStoryScreen(app){
   const $=id=>document.getElementById(id), {esc}=app;
-  let on=false, sport='', c=null, S=null, said='', till=0, drawn=0, fresh=[], before=null, busy=false, ended=false, note='', looked=0, still=0, was=0, shownTill=0, landed=0, tripped=0, flashed=null, redo=null;
+  let on=false, sport='', c=null, S=null, said='', till=0, drawn=0, fresh=[], before=null, busy=false, ended=false, note='', looked=0, still=0, was=0, shownTill=0, landed=0, tripped=0, flashed=null, redo=null, earning=false, seen=null, rich=false;
   // One career for skis and one for the board, both kept with the rider.
   // Signing in and saving to the account swap the rider's data for a new copy. The career moves into that copy, or everything from then on is lost.
   function load(){
@@ -17,6 +18,15 @@ export function makeStoryScreen(app){
   // Something got done: a tick, what it was, and what comes next. It stays up long enough to read and never takes a press.
   function cheer(done,next){const el=$('storyNews');el.hidden=true;el.innerHTML=`<i aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 17l6 6L25 9"/></svg></i><p><small>Done</small><b>${esc(done)}</b>${next?`<span>${esc(next)}</span>`:''}</p>`;void el.offsetWidth;el.hidden=false;shownTill=performance.now()+5200;}
   const say=t=>{said=t;till=performance.now()+4200;};
+  // XP goes after the points on the line that names the trick (`xp` of app). The first time there is enough for a skill, you hear about it.
+  function paid(xp){app.xp?.(xp);const can=canBuild(c);if(can&&!rich)say('You have enough XP to build a skill. Pause, then Story, Your skills.');rich=can;}
+  // Free Ride with your own skills, for whoever switched that on. Everywhere else you ride with everything unlocked.
+  function free(p){
+    const yes=!on&&!!app.earn?.()&&!app.no();
+    if(!yes){if(earning){earning=false;delete p.knack;line('');}return;}
+    load();p.knack=knack(c);if(!earning){earning=true;seen=p.feat;rich=canBuild(c);}
+    if(p.feat&&p.feat!==seen){paid(earn(c,p.feat));app.keep();}seen=p.feat;line(performance.now()<till?said:'');
+  }
   const playing=()=>on&&!!app.world()&&!app.no()&&app.world().currentRun() in HOME;
   function leave(){back=false;stay(false);if(!on&&!document.body.classList.contains('story'))return;on=false;line('');$('aim').hidden=true;document.body.classList.remove('story');landed=0;redo=null;const p=app.world()?.stats();if(p)delete p.knack;}
 
@@ -76,10 +86,10 @@ export function makeStoryScreen(app){
     if(on&&!playing())leave();if(on&&p.v>6&&shownTill>now+1500)shownTill=now+1500;
     // A sponsor, a contest or a new face counts wherever you are, once you have started the story.
     if(now-looked>1500){looked=now;load();if(Object.keys(c.told).length||Object.keys(c.done).length){const news=S.look(app.outside());if(news.length){tell(news);app.save();}}}
-    if(!on)return;load();
+    free(p);if(!on)return;load();
     p.knack=knack(c);if(ended&&!p.done){ended=false;fresh=[];}const news=S.tick(p,app.world().currentRun());
     for(const n of news){
-      if(n.up&&now>till)say(n.up.map(k=>`${SKILLS[k].name} ${rating(c,k)}`).join(' · '));
+      if(n.xp)paid(n.xp);
     }
     if(news.some(n=>n.goal?.id==='throw')){landed=now;tripped=0;}const retry=news.find(n=>n.again);if(retry)redo=retry.again;
     tell(news);const told=direct(p,now);if(told)$('aim').hidden=true;else{open(p,now);pin(p);}
@@ -135,16 +145,31 @@ export function makeStoryScreen(app){
         <p class="msg" role="alert">${esc(note)}</p>${on?'<button data-quit>Leave the story</button>':''}${opening(c)?'':'<button data-replay>Play act one</button>'}
         ${at?`<h3>${esc(at.chapter.name)}</h3><p class="soft">${esc(at.step.name)}, part ${i+1} of ${parts.length}</p>${quote(at.step)}<ul class="goals">${goalsIn(at.step,c).map(g=>goal(g,at.goal)).join('')}</ul>`:''}
         <h3>Your way up</h3><ol class="chapters">${CHAPTERS.map((x,k)=>`<li class="${k<now?'ok':k===now&&at?'now':''}"><b>${esc(x.name)}</b><small>${k<now?'Done':esc(x.about)}</small></li>`).join('')}</ol>
-        <h3>Your skills</h3>${skills()}<small>They grow with what you land. New tricks teach you most. At 99 you ride just like in Free Ride, and until then a little below it. Free Ride itself never changes.</small>`;
+        <h3>Your skills</h3>${skills()}<button data-skills>${canBuild(c)?'Build a skill':'How skills work'} · ${c.xp} XP</button>`;
     },
     wire(el,redraw){
       note='';el.onclick=async e=>{
         const b=e.target.closest('button');if(!b)return;if('quit' in b.dataset){leave();redraw();return;}
-        if('crew' in b.dataset){app.page('online');return;}
+        if('crew' in b.dataset){app.page('online');return;}if('skills' in b.dataset){app.page('skills');return;}
         if('replay' in b.dataset){replay(c);app.save();landed=0;redo=null;note=await go('laps',b);if(note&&el.isConnected)redraw();return;}
         if(!('act' in b.dataset))return;el.setAttribute('aria-busy','true');const why=await act(nextGoal(c,on?app.world().currentRun():'')?.goal,b);el.removeAttribute('aria-busy');if(why&&el.isConnected){note=why;redraw();}
       };
     }
   };
-  return {menu,tick,next,finish,wire,leave,go,get on(){return on;},get opening(){return on&&!!c&&opening(c);}};
+  /* Your skills: what XP buys, what your skis or board add, and whether Free Ride goes by them too. */
+  const page={
+    title:'Your skills',note:()=>{load();return `Rating ${overall(c)} · ${c.xp} XP`;},
+    html(){
+      load();const p=app.world()?.stats(), f=p?.gear, board=sport==='board', best=Object.keys(SKILLS).every(k=>c.skills[k]>=TOP);
+      return `<div class="rated"><b>${overall(c)}</b><span>${c.xp} XP to spend<small>${best?'The best there is. Everything you throw, you can ride away.':'Land tricks for XP, then choose what to get better at.'}</small></span></div>
+        <dl class="skills build">${Object.entries(SKILLS).map(([k,s])=>{const n=cost(c,k);return `<div><dt>${s.name}<small>${s.about}</small></dt><dd>${rating(c,k)}</dd><i aria-hidden="true" style="--at:${((c.skills[k]-55)/44).toFixed(3)}"></i><button data-build="${k}" ${n&&n<=c.xp?'':'disabled'} aria-label="${n?`Build ${s.name} for ${n} XP`:`${s.name} is at its best`}">${n?`+1 for ${n} XP`:'At its best'}</button></div>`;}).join('')}</dl>
+        <small>New tricks pay the most, a perfect landing pays half as much again, and a stumble pays less. The bigger a trick is for you, the straighter you have to land it. Land it perfectly and you always ride away, whatever your skills.</small>
+        ${app.choice?`${app.choice('earn','In Free Ride',[['0','Everything unlocked'],['1','Earn my tricks']],app.earn?.(true)?1:0)}<small>Everything unlocked rides at full strength and pays no XP. Earn my tricks goes by the skills above. The story always does.</small>`:''}
+        <h3>What your ${board?'board adds':'skis add'}</h3><dl class="skills kit">${Object.entries(BARS).map(([k,n])=>{const v=f?bar(k,f):50;return `<div><dt>${n}</dt><dd>${v}</dd><i aria-hidden="true" style="--at:${v/100}"></i></div>`;}).join('')}</dl>
+        <small>50 is an ordinary park ${board?'board':'ski'}. Your ${board?'board':'skis'} help from the first run. Your skills are what keep you on your feet.</small><a class="btn" href="#rig" data-leave>Change my ${board?'board':'skis'}</a>`;
+    },
+    wire(el,redraw){el.onclick=e=>{const b=e.target.closest('[data-build]');if(!b)return;const k=b.dataset.build;if(!build(c,k))return;rich=canBuild(c);app.save();redraw();const again=el.querySelector(`[data-build="${k}"]:not(:disabled)`)||el.querySelector('[data-build]:not(:disabled)');again?.focus();};}
+  };
+  // How good you are just now, for the crew to keep up with: your rating where skills count, or the top of the scale.
+  return {page,get level(){if(!on&&!earning)return TOP;return overall(c);},menu,tick,next,finish,wire,leave,go,get on(){return on;},get opening(){return on&&!!c&&opening(c);}};
 }

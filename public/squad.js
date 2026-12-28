@@ -48,7 +48,14 @@ function mend(S,homes){
   if(S.as&&(!isCrew(S.as)||!plain(S.self))||!S.as&&S.self){if(plain(S.self))Object.assign(S,S.self);delete S.as;delete S.self;delete S.asFor;}
   if(S.as&&S.asFor==='kit')become(S,'',homes);return S;
 }
+/* How good each of them is, on the same scale as your story skills (60 to 99). At the start you are close to the bottom of the crew: only Pip is a little
+   behind you. They get better as you do, but slower, so you pass them one by one and end up the best of the five. */
+const TOP=99, LOW=60, FROM={pip:58,moss:65,juno:68,tuck:64}, TO={pip:86,moss:92,juno:95,tuck:90};
+const level=(id,you=TOP)=>Math.round(FROM[id]+(TO[id]-FROM[id])*Math.max(0,Math.min(1,(you-LOW)/(TOP-LOW))));
+// How they ride with that, for the hill (crowd.js). `rails` is how often a rail beats a jump. The name brings their own spins and grabs along (STYLES in contest.js).
+const RAILS={pip:.65,moss:.25,juno:.3,tuck:.5}, WAY={pip:'Pip',moss:'Moss',juno:'Juno',tuck:'Tuck'};
+const mind=(id,you)=>({name:WAY[id],able:+(.45+.55*Math.max(0,level(id,you)-LOW)/(TOP-LOW)).toFixed(2),bold:+(1.15+.35*Math.max(0,level(id,you)-LOW)/(TOP-LOW)).toFixed(2),rails:RAILS[id]});
 // The tricks they know on the other kind of gear.
 const OTHER={ski:['pop','safety','180','box','slide','360'],board:['b-air','b-indy','b-fs180','b-fs360','b-5050','b-board']};
-root.SQUADS={CREW,OWN,isCrew,hasMet,meet,told,inStory,kept,comes,setComes,changed,member,put,reset,become,asYourself,mend,OTHER,tell};if(typeof module!=='undefined')module.exports=root.SQUADS;
+root.SQUADS={CREW,OWN,isCrew,hasMet,meet,told,inStory,kept,comes,setComes,changed,member,put,reset,become,asYourself,mend,OTHER,tell,level,mind};if(typeof module!=='undefined')module.exports=root.SQUADS;
 })(globalThis);

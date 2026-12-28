@@ -23,6 +23,21 @@ export const canLandIt=(p,{tall,far,can,v})=>able(p)&&tall<1.05&&v<12*room(p)&&f
 // Tipped over on the snow.
 export const canStagger=(p,v)=>able(p)&&v<9.5*room(p);
 
+/* A trick you are still learning. `sure` is 0 for somebody new and 1 for the best there is, and `size` is how much of a trick it was: half turns, with a flip
+   as good as two and a half of them. `off` is how far from square you came down, 1 being all that can be ridden away. The bigger the trick for you, the squarer it
+   has to be. Square is square, though: inside PERFECT it never matters who you are or what you threw. */
+export const PERFECT=.2;
+export const sizeOf=(spun,flips)=>Math.abs(spun)/180+2.5*Math.abs(flips);
+// How well a flip was timed: you let go with the last quarter or so to go, spot the snow and open up. Too early and you hope for the best, too late and you are still tucked.
+export function letGoOf(at,pitch,still){
+  const full=2*Math.PI, n=Math.abs(Math.round(pitch/full));if(!n)return 0;if(still)return .6;
+  const r=clamp(n-Math.abs(at)/full,0,1);return r>.45?1.1*(r-.45):r<.06?5*(.06-r):0;
+}
+export function learning(sure,size,off){
+  const strain=(1-clamp(sure))*size, room=PERFECT+(1-PERFECT)*Math.exp(-.32*strain), much=strain<.3||off<=PERFECT?0:clamp((off-room)/(1-PERFECT));
+  return {room,much,perfect:off<=PERFECT,down:strain>4&&much>.62}; // far past what you can do and badly out: that one gets you
+}
+
 export function start(p,kind,side,hold=0){
   p.stum=1;p.stumT=0;p.stumKind=kind;p.stumSide=Math.sign(side)||1;p.stumHold=hold;
   p.stats.caught=(p.stats.caught||0)+1;p.impact=Math.max(p.impact,.45);

@@ -1,6 +1,7 @@
 /* Everyone else on the mountain: computer riders who each ski or ride their own way. A first-timer wedges from side to side, a carver fills the
    whole trail, a park rider looks for the next jump, a tree rider disappears into the woods. No graphics in here; crowdview.js draws them.
    They use the same snow and the same legs as you do. None of them ever steers you, and you ride through each other. */
+import { fly } from './contest.js';
 import {advance,along,beside,pilot,pop,spawn} from './freeride.js';
 import {fall,sit} from './moves.js';
 import {EASY,cellAt} from './population.js';
@@ -159,7 +160,8 @@ function plan(b,course,at,dt){
    They go as fast as it takes to stay there, stop when you stop, and wait below if you are slow. You are never slowed down or steered by them. */
 export const PLACES=[{gap:7,lane:3},{gap:-6,lane:-4},{gap:15,lane:-2},{gap:-12,lane:3.5}];
 function keepUp(b,course,dt,k){
-  const p=b.p, q=b.lead.p, a=p.s-q.s, e=p.x-q.x, far=Math.hypot(a,e), way=q.base+q.turn, still=q.v<1||q.done||q.foot||q.tumble>0, below=p.y<q.y-.4;
+  const p=b.p, q=b.lead.p, a=p.s-q.s, e=p.x-q.x, far=Math.hypot(a,e), way=q.base+q.turn, still=q.v<1||q.done||q.foot||q.tumble>0||b.care>0&&q.v<3, below=p.y<q.y-.4;
+  b.care=q.tumble>0?4:Math.max(0,(b.care||0)-dt); // you went down: nobody rides on until you do
   const rel=course.open?a*Math.cos(way)+e*Math.sin(way):a;b.rel=b.rel===undefined||still?rel:b.rel+(rel-b.rel)*(1-Math.exp(-2*dt));
   b.hold=still&&(far<9||below)||!still&&b.rel>b.lead.gap+45;
   b.pace=b.hold?0:still?clamp(far*.3,2.5,9):clamp(q.v+clamp((b.lead.gap-b.rel)*.28,-6,7),2.5,Math.max(k.pace,q.v)+7);b.restIn=99;b.held=b.hold?(b.held||0)+dt:0;
@@ -239,14 +241,32 @@ function drive(b,course,dt,people){
   const off=b.want-at.rel;p.move=course.open?clamp(off*2.1,-1,1):clamp(b.want/1.05,-1,1);
   p.gas=slow&&p.v>4?-slow:b.lead?p.v>pace+3?-.45:p.v<pace-.6?.7:0:b.skill==='first'?p.v>pace+.4?-.6:p.v>pace*.6?-.25:p.v<2?.4:0:p.v>pace+4?-.4:p.v<Math.min(4,pace*.6)?.45:b.racing&&p.v<pace?1:b.skill==='racer'&&p.v<pace?.7:0;
 }
+/* Your crew throw their own tricks (`mind`, from squad.js: how good they are next to you, and what they go for). Which trick, how it is thrown and now and
+   then held too long is the same as in a contest (contest.js), so each has a way of riding you can tell them by. */
+function throwDown(b,course,dt){
+  const p=b.p, m=b.mind;
+  if(p.surface==='air'){
+    // On a small hop there is time for half a turn, or legs turned a little and back.
+    if(m.hop&&!m.air_&&p.airTime>.05){m.air_=true;m.trick={half:m.hop,side:Math.random()<.5?1:-1};m.hop=0;}
+    fly(p,m,course);return;
+  }
+  m.air_=false;if(p.held)release(p);p.level='beginner';b.pick||=row=>{
+    const rails=row.filter(f=>f.kind==='rail'), jumps=row.filter(f=>f.kind!=='rail').sort((a,c)=>(c.table||0)-(a.table||0)), some=rails.length&&(!jumps.length||Math.random()<m.rails)?rails:jumps;
+    return some===jumps&&Math.random()<m.able*1.3?some[0]:some[Math.floor(Math.random()*some.length)];
+  };
+  if(p.surface!=='snow'||p.rail||p.pipe||p.tumble||b.hold||p.v<6.5||p.lipIn!=null&&p.lipIn<1.5)return;
+  if((m.next=(m.next??any(3,8))-dt)>0)return;m.next=any(6,16)-5*m.able;m.hop=Math.random()<.75?1:0;p.crouch=.7;pop(p,course);
+}
 /* One rider, one moment. `people` is everyone they should keep clear of. */
 export function step(b,course,dt,people){
   const p=b.p, k=skillOf(b), onSnow=p.surface==='snow'&&!p.rail&&!p.pipe;if(b.lead)keepUp(b,course,dt,k);
   // On a run with a park, those who came for it pick their own jumps and rails (freeride.js), until it is time for a rest.
   const park=onSnow&&!course.open&&k.park&&course.features.some(f=>f.s>p.s-4&&f.s<p.s+95&&!PLAIN.includes(f.kind)&&!f.jib)&&!(b.resting>0)&&!(b.lead&&(b.hold||b.pace<4))&&b.restIn>0&&!(p.tumble>0||p.seated||p.seat>0)&&p.s<course.finish-8;
+  const mine=b.mind&&!b.own&&b.lead;if(mine){if(p.surface!=='air'){if(park||!onSnow)b.bag=[null];}throwDown(b,course,dt);}
   if(b.own&&p.surface==='air')flyOwn(b,course,dt);
+  else if(mine&&p.surface==='air');
   else if(!onSnow||park){
-    b.bag||=b.air||[{}];b.pace||=k.pace;if(park){b.restIn-=dt;b.stood=p.v<.6?b.stood+dt:0;}
+    b.bag||=mine?[null]:b.air||[{}];b.pace||=k.pace;if(park){b.restIn-=dt;b.stood=p.v<.6?b.stood+dt:0;}
     pilot(p,course,b,dt,people);
   }else{drive(b,course,dt,people);if(b.own)flair(b,course,dt);}
   advance(p,course,dt,b.sport==='board',!!b.poles);

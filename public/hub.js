@@ -115,7 +115,7 @@ function storyFacts() {
 }
 async function loadStory() {
   STORY = (await import('./storyui.js')).makeStoryScreen({
-    esc, world: () => W, saved: () => S.story && typeof S.story === 'object' ? S.story : S.story = {}, keep, save, sport: () => own().sport === 'board' ? 'board' : 'ski', run: r => { SQUAD?.me(); return goRun(r); }, over: () => CALLS?.crew(),
+    esc, choice, xp: n => HUD.xp(n), earn: asked => !!S.earn && (!!asked || !S.as), world: () => W, saved: () => S.story && typeof S.story === 'object' ? S.story : S.story = {}, keep, save, sport: () => own().sport === 'board' ? 'board' : 'ski', run: r => { SQUAD?.me(); return goRun(r); }, over: () => CALLS?.crew(),
     outside: storyFacts, scene: (lines, last, then, more) => CALLS?.talk(lines, last, then, more), hat: () => CALLS?.gift(), trip: () => W?.trip(), shut: () => { if (sheet.open) shut(); }, page: k => { if (sheet.open) shut(); setTimeout(() => rideOptions(k)); }, enter: id => CONTEST ? CONTEST.start(id, storyFacts().contests[id] ? undefined : 'easy') : 'Contests are still loading. Try again in a moment.',
     no: () => CONTEST?.on ? 'Leave the contest first.' : RACE?.on ? 'Finish your race first.' : REALM?.on ? 'Close the world builder first.' : SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : ONLINE.code ? 'Leave your group first. The story is just you.' : BUILD?.on ? 'Close the park builder first.' : '',
     ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); }, clock: () => gameTime()
@@ -154,6 +154,7 @@ async function loadSquad() {
     S: () => S, save, world: () => W, bots: BOTS, homes: HOMES, look: o => lookOf(o), motion: k => byId[k].motion, choice,
     yourself: () => STORY?.on ? 'Leave the story first to ride as one of them. The story is yours.' : CONTEST?.on ? 'Leave the contest first to ride as one of them.' : RACE?.on ? 'Finish your race first to ride as one of them.' : SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Your crew rides with you in single player.' : ONLINE.code ? 'Your crew rides with you in single player. Leave your group first.' : '',
     along: () => !(CONTEST?.on || RACE?.on || SCHOOL.busy || PARTY.on || ONLINE.code || BUILD?.on) && (!STORY?.on || !STORY.opening && SQUADS.inStory(S, own().sport)),
+    level: () => STORY?.level ?? 99,
     street: () => { const c = W?.atlas?.()?.course; return !!(c?.city || c?.street); },
     changed: () => { const was = W?.stats()?.board, now = S.sport === 'board'; redraw(); if (view === 'ride') { drawRide(); if (was !== undefined && !!was !== now && !(CONTEST?.on || STORY?.on || PARTY.on || ONLINE.code)) afresh(); } },
     gear: () => { goOn = false; rail = 'kit'; shut(); location.hash = 'gear'; }, ride: () => { goOn = false; clearPads(); shut(); setPaused(false); },
@@ -758,6 +759,7 @@ const languages=()=>`<fieldset class="choice" id="language"><legend>Language</le
 const pickLanguage=(el,fill)=>el.querySelectorAll('[data-lang]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const to=b.dataset.lang, ok=await LANG.use(to);if(!el.isConnected)return;if(!ok){el.querySelector('#langMsg').textContent='Couldn’t load that language. Check your signal and try again.';return;}fill();el.querySelector(`[data-lang="${to}"]`)?.focus({preventScroll:true});});
 const langSheet=()=>{openSheet(`<h2>Language</h2>${languages()}<p><button data-shut class="main">Got it</button></p>`);const fill=()=>sheet.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===LANG.id));pickLanguage(sheet,fill);};
 const SET={
+  earn:v=>{S.earn=v==='1';save();},
   tricks:v=>{S.tricks=v;save();redraw();},
   sport:v=>{S.sport=v;save();redraw();drawRide();afresh();},
   din:v=>{S.din=+v;save();redraw();},
@@ -936,6 +938,7 @@ const MENU={
     wire:root=>$('goSpot').onclick=()=>dropIn(root.querySelector('[data-set=spot]').value)},
   match:{title:'Match a trick',note:()=>'2 players',html:()=>'<div id="matchPanel"></div>',wire:()=>drawMatch()},
   story:{title:'Story',show:()=>!!STORY&&!SCHOOL.busy&&!PARTY.on,note:()=>STORY.menu.note(),html:()=>STORY.menu.html(),wire:(el,redraw)=>STORY.menu.wire(el,redraw)},
+  skills:{title:'Your skills',show:()=>!!STORY&&!SCHOOL.busy&&!PARTY.on,note:()=>STORY.page.note(),html:()=>STORY.page.html(),wire:(el,redraw)=>STORY.page.wire(el,redraw)},
   crew:{title:'Your crew',show:()=>!!SQUAD&&!SCHOOL.busy&&!PARTY.on,note:()=>SQUAD.menu.note(),html:()=>SQUAD.menu.html(),wire:(el,redraw)=>SQUAD.menu.wire(el,redraw)},
   texts:{title:'Messages',show:()=>!!CALLS&&!SCHOOL.busy&&!PARTY.on,...page('texts')},
   kit:{title:'Make it yours',show:()=>!!CALLS&&!SCHOOL.busy&&!PARTY.on,...page('kit')},
@@ -953,7 +956,7 @@ const MENU={
 function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
 /* The pause menu: eight quiet doors over the paused mountain, and behind each a few pages of MENU. A page nobody listed lands in Settings. */
 const DOORS={
-  story:['Story','One shot, a crew and a world tour',['story','crew']],
+  story:['Story','One shot, a crew and a world tour',['story','skills','crew']],
   calls:['Your phone','Texts, calls, looks and side challenges',['texts','kit','dares']],
   mountain:['Mountain','Pick a place, weather and building',['mountain','map','finds','weather','gallery','worlds','parks','practice','hill']],
   contests:['Contests','Slopestyle, halfpipe and races',['contests']],
@@ -968,7 +971,7 @@ const doorOf=k=>Object.keys(DOORS).find(d=>DOORS[d][2].includes(k))||'settings';
 const pagesOf=d=>[...DOORS[d][2],...d==='settings'?Object.keys(MENU).filter(k=>!Object.values(DOORS).some(x=>x[2].includes(k))):[]].filter(k=>MENU[k]&&(!MENU[k].show||MENU[k].show()));
 let menuPage='';
 // Tiles on the front of the menu that are a page or another part of the app: their words, and the picture that stands for them.
-const TILES={map:{line:'Tap to set a waypoint'},online:{title:'Ride online',line:'Up to eight friends, one mountain',pic:'door-friends'},party:{line:'Friends on this screen',pic:'laps'},ghosts:{line:'Race a friend’s best line',pic:'freeway'},match:{line:'Call a trick, pass the phone',pic:'superstar'}};
+const TILES={skills:{pic:'superstar'},crew:{pic:'freeway'},map:{line:'Tap to set a waypoint'},online:{title:'Ride online',line:'Up to eight friends, one mountain',pic:'door-friends'},party:{line:'Friends on this screen',pic:'laps'},ghosts:{line:'Race a friend’s best line',pic:'freeway'},match:{line:'Call a trick, pass the phone',pic:'superstar'}};
 const LINKS={gear:{title:'Gear'},tricks:{title:'Trick tips'},me:{title:'Me'}};
 // What is new in a section, for its card.
 const MOTION=matchMedia('(prefers-reduced-motion: reduce)');

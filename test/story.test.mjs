@@ -1,7 +1,7 @@
 // The story: goals, how skills grow, and that nobody outside it rides any differently.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BIG,CHAPTERS,EASIER,HOME,OPENER,fallen,outroOf,opening,replay,aimOf,nextGoal,LOW,SKILLS,TOP,blank,career,goalsOf,knack,known,lesson,makeStory,overall,stepOf} from '../public/story.js';
+import {BIG,CHAPTERS,EASIER,build,canBuild,cost,worth,HOME,OPENER,fallen,outroOf,opening,replay,aimOf,nextGoal,LOW,SKILLS,TOP,blank,career,goalsOf,knack,known,lesson,makeStory,overall,stepOf} from '../public/story.js';
 import {makeCourse,RUNS} from '../public/course.js';
 import {BEATS,PEOPLE} from '../public/calls.js';
 import {PANELS,ink} from '../public/ink.js';
@@ -51,12 +51,15 @@ test('One landing finishes goals in its own step only',()=>{
   const r=rig();r.drop('laps');r.c.done={lap:1,steel:1};r.land({name:'Right 360 · Mute',spun:360,grab:'Mute'});
   assert.deepEqual(stepOf(r.c).left.map(g=>g.id),['grab','half','butter']);
 });
-test('New tricks teach the most, the same one less each time, and nothing goes past 99',()=>{
+test('New tricks pay the most, the same one less each time, and you choose what the XP builds',()=>{
   const f=land({name:'Left 360 · Mute',spun:360,grab:'Mute'});assert.ok(lesson(f,0).spin>2*lesson(f,4).spin);assert.ok(lesson(f,0).style>lesson(f,1).style);
   assert.ok(lesson({...f,off:40},0).landing<.3*lesson(f,0).landing);
   const same=rig(), many=rig();same.drop('laps');many.drop('laps');
   for(let i=0;i<30;i++){same.land(f);many.land({...f,name:f.name+i});}
-  assert.ok(overall(many.c)>overall(same.c)+3,`${overall(many.c)} ${overall(same.c)}`);assert.equal(known(same.c),1);
+  assert.ok(many.c.xp>2*same.c.xp,`${many.c.xp} ${same.c.xp}`);assert.equal(known(same.c),1);assert.equal(overall(many.c),LOW,'nothing grows by itself');
+  const c=blank(), w=o=>worth(c,{...f,...o},0);assert.ok(w({perfect:true})>w({})&&w({})>2*w({shaky:true}));assert.ok(!build(c,'spin')&&!canBuild(c));c.xp=cost(c,'spin');
+  assert.ok(canBuild(c)&&!build(c,'nonsense')&&build(c,'spin'));assert.equal(c.skills.spin,LOW+1);assert.equal(c.xp,0);assert.equal(c.skills.pop,LOW);
+  c.xp=1e6;for(let i=0,was=0;build(c,'spin');i++){const n=cost(c,'spin');assert.ok(!n||n>=was);was=n;assert.ok(i<50);}assert.equal(c.skills.spin,TOP);
   for(let i=0;i<5000;i++)many.land({...f,name:'x'+i%900,flips:2});for(const k in SKILLS)assert.ok(many.c.skills[k]<=TOP);assert.ok(known(many.c)<=301);
 });
 test('A saved career survives being saved, half missing or broken',()=>{
@@ -65,7 +68,7 @@ test('A saved career survives being saved, half missing or broken',()=>{
 });
 test('At 99 the rider is exactly the one in Free Ride, and never better on the way there',()=>{
   const full=blank();for(const k in SKILLS)full.skills[k]=TOP;for(const v of Object.values(knack(full)))assert.equal(v,1);
-  for(const v of Object.values(knack(blank())))assert.ok(v<=1&&v>=.8);
+  const {sure,...rest}=knack(blank());assert.equal(sure,0);for(const v of Object.values(rest))assert.ok(v<=1&&v>=.8);
   const course=makeCourse(RUNS.laps), ride=k=>{const p=Object.assign(spawn(course,120,0),{own:true,going:true,v:9,level:'beginner',knack:k}), log=[];
     for(let i=0;i<60*25;i++){p.move=p.surface==='air'?.9:0;if(i===70||p.lipIn!==null&&p.lipIn<.05&&p.surface==='snow')pop(p,course);advance(p,course,1/60);log.push(p.s,p.y,p.yaw);}return log;};
   assert.deepEqual(ride(knack(full)),ride(undefined));assert.notDeepEqual(ride(knack(blank())),ride(undefined));
@@ -86,7 +89,7 @@ test('What a rider lands on the real hill reaches the story',()=>{
     const course=makeCourse(RUNS.laps), c=blank(), S=(c.past=1,makeStory(c)), kinds=new Set(), names=new Set();
     for(let lap=0;lap<6;lap++){const b={name:'Pip',sport:'ski',skill:'park',poles:false,lane:lap%2?4:0,air:[{spin:1},{grab:2},{spin:-1,grab:6}]}, at=Array.from({length:400},()=>place(b,course,{s:4,x:0,v:0},()=>true,true)).find(Boolean), p=begin(b,course,at);S.tick(p,'laps');
       for(let i=0;i<60*150&&!p.done;i++){const f=p.feat;step(b,course,1/60,[]);if(p.feat!==f){kinds.add(p.feat.kind);names.add(p.feat.name);for(const k of ['spun','air','off','score','flips'])assert.ok(Number.isFinite(p.feat[k]),k);}S.tick(p,'laps');}}
-    assert.ok(kinds.has('air'),[...kinds].join());assert.ok(names.size>2,[...names].join());assert.ok(c.done.jump);assert.ok(overall(c)>LOW);
+    assert.ok(kinds.has('air'),[...kinds].join());assert.ok(names.size>2,[...names].join());assert.ok(c.done.jump);assert.ok(c.xp>300);
   }finally{Math.random=was;}
 });
 
@@ -176,9 +179,43 @@ test('What you land is kept when the account swaps your data, and a page that lo
   let ui=screen();ui.tick(p);assert.equal(ui.on,false,'Free Ride stays Free Ride');
   await ui.go('laps');ui.tick(p);
   saved=JSON.parse(JSON.stringify(saved));ui.tick(p); // the account answers in the middle of the lap
-  p.feat=land({});ui.tick(p);p.done=true;ui.tick(p);assert.deepEqual(Object.keys(saved.ski.done).sort(),['jump','lap']);assert.ok(saved.ski.skills.pop>LOW);
+  p.feat=land({});ui.tick(p);p.done=true;ui.tick(p);assert.deepEqual(Object.keys(saved.ski.done).sort(),['jump','lap']);assert.ok(saved.ski.xp>0);assert.equal(saved.ski.skills.pop,LOW);
   saved=JSON.parse(JSON.stringify(saved));p={s:4,v:0,done:false,feat:null,stats:{falls:0}};marks.clear();
   ui=screen();ui.tick(p);assert.equal(ui.on,true);p.feat=land({kind:'rail',name:'50-50',air:0});ui.tick(p);assert.ok(saved.ski.done.steel);
   ui.leave();ui=screen();ui.tick(p);assert.equal(ui.on,false,'leaving the story lasts');
   delete globalThis.document;delete globalThis.sessionStorage;
+});
+
+/* The Large table with a given hold on the stick. `sure` riders are 60 or 99 all round, or nobody at all: Free Ride. */
+function huck({skill,flip=0,hold,yaw=null,pitch=null}){
+  const course=makeCourse(RUNS.laps), f=course.features.find(f=>f.name==='Large table'), c=blank();for(const k in SKILLS)c.skills[k]=skill||LOW;
+  const p=Object.assign(spawn(course,700,f.x),{own:true,going:true,v:14,level:'beginner',free:true,poles:true,knack:skill?knack(c):undefined});let up=0;
+  for(let i=0;i<60*14;i++){
+    if(p.surface==='snow'&&p.lipIn!==null&&p.lipIn<.05&&p.s>800){p.crouch=.8;pop(p,course);}
+    if(p.surface==='air'&&p.s>f.s+f.lip-1){up+=1/60;const x=up<hold?1:0;p.move=flip?0:x;p.gas=flip?-x:0;
+      if(yaw!==null&&p.left<.05){p.yaw=yaw*Math.PI/180;p.spin=p.spinH=0;p.pitch=pitch*2*Math.PI;p.flip=p.flipH=0;p.aided=0;p.letGo=(pitch-.2)*2*Math.PI;}}else p.move=p.gas=0;
+    const was=p.feat;advance(p,course,1/60,false,true);
+    if(up>.3&&p.surface!=='air')return {p,feat:p.feat!==was?p.feat:null,fell:p.stats.falls>0||p.tumble>0,shaky:p.stum>0||!!p.feat?.shaky,trace:[p.v,p.yaw,p.save,p.stum].join()};
+  }
+}
+test('A beginner stumbles out of tricks the best ride away, and Free Ride is not touched',()=>{
+  const holds=[.2,.3,.4,.5,.6,.8,1,1.2,1.4,1.6], n={};for(const skill of [LOW,80,TOP])n[skill]=holds.filter(hold=>{const r=huck({skill,hold});return r.shaky||r.fell;}).length;
+  assert.ok(n[LOW]>=3&&n[LOW]<=9,'some of them: '+n[LOW]);assert.ok(n[80]<=n[LOW]);assert.equal(n[TOP],0);
+  assert.equal(huck({hold:1}).feat.shaky,undefined);assert.equal(huck({hold:1}).trace,huck({skill:TOP,hold:1}).trace);
+});
+test('A quadruple flip landed perfectly is landed, by anybody, and a sloppy one is not',()=>{
+  const good=huck({skill:LOW,flip:1,hold:.8,yaw:4,pitch:4});assert.ok(good.feat.perfect&&!good.fell&&!good.shaky,JSON.stringify(good.feat));assert.equal(good.feat.flips,4);assert.match(good.p.msg,/Perfect landing/);
+  const bad=huck({skill:LOW,flip:1,hold:.8,yaw:55,pitch:4.08});assert.ok(bad.fell||bad.shaky);
+  const pro=huck({skill:TOP,flip:1,hold:.8,yaw:40,pitch:4.03});assert.ok(!pro.fell&&!pro.shaky);
+});
+test('Free Ride only goes by your skills when you ask for it, and gives everything back',async()=>{
+  const {makeStoryScreen}=await import('../public/storyui.js');
+  globalThis.document={getElementById:()=>({textContent:'',dataset:{},style:{},lastChild:{},hidden:true}),body:{classList:{add(){},remove(){},contains:()=>false}}};
+  const saved={}, p={s:4,v:0,feat:null,stats:{falls:0},msg:''};const paid=[];let on=false, busy='';
+  const ui=makeStoryScreen({esc:x=>x,world:()=>({stats:()=>p,currentRun:()=>'copper'}),saved:()=>saved,outside:()=>({contests:{}}),keep(){},save(){},sport:()=>'ski',no:()=>busy,earn:()=>on,xp:n=>paid.push(n)});
+  const throwIt=()=>{p.feat=land({name:'Left 360',spun:360});p.msg='Left 360  +400';ui.tick(p);};
+  throwIt();assert.equal(p.knack,undefined);assert.equal(saved.ski.xp,0);assert.equal(ui.level,TOP);assert.equal(paid.length,0);
+  on=true;ui.tick(p);assert.equal(p.knack.sure,0);assert.equal(ui.level,LOW);assert.equal(saved.ski.xp,0,'what you landed before does not count');throwIt();assert.ok(saved.ski.xp>0);assert.deepEqual(paid,[saved.ski.xp]);
+  busy='In a contest';ui.tick(p);assert.ok(!('knack' in p));busy='';ui.tick(p);assert.ok(p.knack);on=false;ui.tick(p);assert.ok(!('knack' in p));assert.equal(ui.level,TOP);
+  delete globalThis.document;
 });
