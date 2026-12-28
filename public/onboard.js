@@ -66,10 +66,13 @@ function makeOnboard(app){
     if(c.key)return `<kbd ${on}>${esc(c.key)}</kbd>`;
     return `<span class="thumb ${c.pad}" ${on}><i class="${c.way in TURN?'':c.way}" ${c.way in TURN?`style="--turn:${TURN[c.way]}deg"`:''}>${c.way in TURN?'↑':''}</i><small>${c.label}${c.way==='hold'?', hold':c.way==='tap'?', tap':''}</small></span>`;
   }
+  // Lights up the controls in `root` that are being pressed. `more` are controls to light as well.
+  function glow(root,p,more=[]){
+    const on=HOWTO.pressed(p);for(const e of root.querySelectorAll('[data-act]')){const a=e.dataset.act;e.classList.toggle('on',!!on[a.replace(/\d+$/,'')]||more.includes(a));}
+  }
   // Lights up what is being pressed, by the demonstration or by you.
   function light(p){
-    const air=p.surface==='air', on={push:p.gas>.3,brake:p.gas<-.25,left:p.move>.25,right:p.move<-.25,pop:p.held||p.low,hold:p.held||p.low,grab:air&&p.held&&p.sector!==null};
-    for(const e of $('school').querySelectorAll('[data-act]'))e.classList.toggle('on',!!on[e.dataset.act.replace(/\d/,'')]);
+    const air=p.surface==='air';glow($('school'),p);
     if(T.phase==='show'){const [a,b]=app.thumbs(), move=(e,x,y,press)=>{const r=e.clientWidth*.26;e.firstElementChild.style.transform=`translate(${x*r}px,${y*r}px)`;e.classList.toggle('pressed',press);};
       move(a,-p.move,-p.gas,Math.abs(p.move)+Math.abs(p.gas)>.1);move(b,air&&p.held?p.hand:0,air&&p.held?-p.weight:0,p.held||p.low);}
   }
@@ -120,21 +123,46 @@ function makeOnboard(app){
       ${q?`<a class="btn main wide1" href="#practice-${t.id}">Practice it on ${esc(q.where)}</a>`:''}`;
   }
   // The same rows, for whoever wants one at a time: the lesson on a trick's page lights up the control for each moment.
-  function moves(t){const w=speak(), ring=app.world()?.ring;return w&&ring?HOWTO.steps(t,w,ring(t.sport==='board')).map(r=>({part:r.part,text:r.text,html:r.do.map(([a,s])=>chip(w,a,s)).join('')})):[];}
+  function moves(t){const w=speak(), ring=app.world()?.ring;return w&&ring?HOWTO.steps(t,w,ring(t.sport==='board')).map(r=>({...r,name:HOWTO.short(t,r.part),html:r.do.map(([a,s])=>chip(w,a,s)).join('')})):[];}
+  /* The lab: a spot that suits the trick, and as many goes as you like. You see only the controls, they light up as you press them, and once you have
+     landed you go back up for the next go by yourself. */
+  const ENOUGH=3; // clean landings, then you've got it
   let drill=null, flew=0, down=0, full=false;
   function place(){
     const {t,q}=drill, f=q.name&&app.world().features().find(f=>f.name===q.name);flew=down=0;app.clear();
     app.world().dropAt({s:f?Math.max(4,f.s-q.back):q.s,x:f?f.x:q.x,v:q.v,sw:q.sw});
+    const p=app.world().stats();drill.feat=p.feat;drill.falls=p.stats.falls;drill.over=false;drill.tries++;drawTally();
   }
   function drawDrill(){
-    const {t}=drill, rows=HOWTO.steps(t,speak(),app.world().ring(t.sport==='board')), key=rows.filter(r=>!['Approach','Takeoff','Landing'].includes(r.part)), el=$('school');
+    const {t}=drill, w=speak(), rows=HOWTO.steps(t,w,app.world().ring(t.sport==='board')), keys=rows.filter(r=>r.do.length), el=$('school');
     el.hidden=false;el.dataset.phase='drill';document.body.dataset.lesson='drill';
-    el.innerHTML=`<div class="top"><b class="tag">Practice</b><small>${esc(t.name)}</small></div>
-      ${full?`<ol class="moves">${rows.map(r=>`<li><b>${r.part}</b><span>${esc(r.text)}</span></li>`).join('')}</ol>`:`<p>${esc((key.length?key:rows).map(r=>r.text).join(' '))}</p>`}
-      <div class="acts"><button class="main" data-school="retry">Try again</button><button data-school="rows" aria-expanded="${full}">${full?'Fewer steps':'All steps'}</button><button data-school="trick">Done</button></div>`;
+    el.innerHTML=`<div class="top"><b class="tag">The lab</b><small translate="no">${esc(t.name)}</small>${HOWTO.judged(t)?'<span id="labTally" role="img"></span>':''}</div>
+      ${full?`<ol class="moves">${rows.map(r=>`<li><b>${r.part}</b><span>${esc(r.text)}</span></li>`).join('')}</ol>`:`<ol class="labKeys">${keys.map(r=>`<li><span>${r.do.map(([a,s])=>chip(w,a,s)).join('')}</span><b>${HOWTO.short(t,r.part)}</b>${r.twice?'<small>Tap twice</small>':''}</li>`).join('')}</ol>`}
+      <p id="labSay" role="status"></p>
+      <div class="acts"><button class="main" data-school="retry">Try again</button><button data-school="trick">Show me</button><button data-school="rows" aria-expanded="${full}">${full?'Only the controls':'In words'}</button></div>`;
+    drawTally();
+  }
+  function drawTally(){
+    const e=$('labTally'), say=$('labSay');if(!drill||!say)return;
+    if(e){e.innerHTML=Array.from({length:ENOUGH},(_,i)=>`<i class="${i<drill.good?'on':''}"></i>`).join('');e.setAttribute('aria-label',`Landed ${Math.min(drill.good,ENOUGH)} of ${ENOUGH}`);}
+    const text=drill.say||(e?'Land it three times.':'Ride it as often as you like.');if(say.textContent!==text)say.textContent=text;$('school').dataset.went=drill.went||'';
+  }
+  // One go gives one answer: the first trick you land, or a fall. In the pipe every hit is a new go.
+  function judge(p){
+    const {t}=drill, fell=p.stats.falls>drill.falls, feat=p.feat!==drill.feat?p.feat:null, call=drill.call??=app.called(t);
+    drill.feat=p.feat;drill.falls=p.stats.falls;if(drill.over||!HOWTO.judged(t))return;
+    // A straight air or a small hop may be too low for the game to name, so touching down is enough.
+    const plain=call!==null&&!HOWTO.wanted(t,call).length&&flew>.35&&p.surface==='snow'&&!p.rail;
+    if(!fell&&!feat&&!plain||call===null)return;
+    const ok=!fell&&(plain||HOWTO.landed(t,call,feat));drill.over=drill.q.run!=='superpipe';drill.went=ok?'good':'miss';
+    if(ok){drill.good++;const s=app.state();s.lab={...s.lab,[t.id]:(s.lab?.[t.id]||0)+1};app.save();}
+    const left=ENOUGH-drill.good;
+    drill.say=ok?left>1?`Landed it. ${left} more.`:left===1?'Landed it. One more.':left===0?'Three landed. You’ve got it.':'Landed it again.':fell?'You fell. Straight back up for another go.':feat.name?`Not yet. That was: ${feat.name.replace(/Tweaked /g,'')}`:'Not yet. Nothing on that one.';
+    drawTally();
   }
   // Once you have landed and rolled out, you go back up for another go.
   function watch(dt,p){
+    judge(p);glow($('school'),p);
     if(p.surface==='air'){flew+=dt;down=0;return;}
     if(p.rail){flew=1;down=0;return;}
     if(p.done||flew>.45&&drill.q.run!=='superpipe'){down+=dt;if(down>(p.stats.falls?4.5:3.2)&&!p.manual)place();}else flew=0;
@@ -148,13 +176,13 @@ function makeOnboard(app){
     if(app.world().currentRun()!==run&&!await app.trip(run))return;
     if(wanted!==id)return;
     wanted='';app.world().alone(true);app.redraw();app.hold(false);
-    if(t){drill={t,q};place();drawDrill();}else T.start(id);
+    if(t){drill={t,q,tries:0,good:0,call:app.called(t)};place();drawDrill();}else T.start(id);
   }
   function leave(){wanted='';drill=null;if($('school').hidden&&!T.on)return;$('school').hidden=true;delete document.body.dataset.lesson;app.thumbs().forEach(e=>e.classList.remove('want'));if(T.on){T.stop();}app.world()?.alone(false);}
   $('school').onclick=e=>{const b=e.target.closest('[data-school]');if(b)act(b.dataset.school);};
   function act(a){
     const l=T.lesson, open=id=>{if(location.hash==='#lesson-'+id)begin(id);else location.hash='lesson-'+id;};
-    if(a==='retry'){place();return;}if(a==='rows'){full=!full;drawDrill();return;}if(a==='trick'){location.hash='t-'+drill.t.id;return;}
+    if(a==='retry'){place();return;}if(a==='rows'){full=!full;drawDrill();return;}if(a==='trick'){app.showControls();location.hash='t-'+drill.t.id;return;}
     if(a==='full'){app.state().simple=false;app.save();app.redraw();tell('end',{id:l.id,next:LESSONS[LESSONS.indexOf(l)+1]||null});return;}
     if(a==='ready')T.ready();else if(a==='again')T.again();else if(a==='skip')T.skip();
     else if(a==='next')open(LESSONS[LESSONS.indexOf(l)+1].id);else if(a==='over')begin(l.id);else if(a==='jump')open('jump');
@@ -182,7 +210,7 @@ function makeOnboard(app){
   for(const n of ['pointerup','pointercancel'])$('v-start').addEventListener(n,()=>{if(!drag)return;drag.b.classList.remove('pressed');drag.b.firstElementChild.style.transform='';drag=null;});
   const JOB={push:'go',brake:'go',left:'steer',right:'steer',pop:'pop'};
   return {
-    LESSONS, T, chip, drawStart, drawLearn, card, begin, leave, act, howto, moves,
+    LESSONS, T, chip, drawStart, drawLearn, card, begin, leave, act, howto, moves, glow, hands:()=>({kind:how(),mirror:!!app.state().mirror}), landings:t=>app.state().lab?.[t.id]||0,
     get on(){return T.on;}, get watching(){return T.on&&T.phase==='show';}, get over(){return T.on&&T.phase==='end';}, get busy(){return T.on||!!wanted||!!drill;},
     get home(){return drill?'t-'+drill.t.id:'learn';},
     // Steps that teach flips, stick moves and presses need every control, whatever is set in the menu.

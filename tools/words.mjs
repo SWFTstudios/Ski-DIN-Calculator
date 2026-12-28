@@ -27,8 +27,8 @@ for(const [size,view] of [['phone',{viewport:{width:402,height:874},hasTouch:tru
   ask(null,'/play#start','welcome',async(p,note)=>{await p.click('[data-go=sport]');await note('welcome-sport');await p.click('[data-go=ski]');await note('welcome-level');await p.click('[data-go=beginner]');await note('welcome-controls');});
   ask(me,'/play#tricks','tricks',async(p,note)=>{await p.click('#filter');await note('tricks-filter');});
   ask(me,'/play#t-360safety','trick tip',async(p,note)=>{
-    await p.waitForFunction(()=>window.TEACHING?.().show);await note('tip');
-    for(const k of ['feet','grab','think','game','more']){await p.evaluate(k=>document.querySelector(`#tRail [data-tcard=${k}]`).click(),k);await note('tip-'+k);}
+    await p.waitForFunction(()=>window.TEACHING?.().show);await note('tip');await p.click('[data-tmode=game]');await note('tip-game');await p.click('[data-tmode=real]');
+    for(const k of ['feet','grab','think','more']){await p.evaluate(k=>document.querySelector(`#tRail [data-tcard=${k}]`).click(),k);await note('tip-'+k);}
   });
   for(const v of ['me','learn','gear','colors','setup'])ask(me,'/play#'+v,v);
   ask(me,'/play#ride','ride',async(p,note)=>{

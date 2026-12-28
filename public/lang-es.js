@@ -146,6 +146,14 @@ const ES = {
   'Next moment': 'Momento siguiente', 'Moment in the trick': 'Momento del truco', 'Your feet': 'Tus pies', 'When to grab': 'Cuándo agarrar', 'What to think': 'Qué pensar', 'Do it in the game': 'Hazlo en el juego',
   'Practice it': 'Practícalo', 'How to do it': 'Cómo se hace', 'Moments of the trick': 'Momentos del truco', 'Whole trick': 'Truco entero', 'Under your feet': 'Bajo tus pies', 'Every joint': 'Cada articulación',
   'In the game': 'En el juego', 'Left #%': 'Izquierda # %', 'Right #%': 'Derecha # %', 'Inside': 'Interior', 'Toe edge': 'Canto de puntas', 'Heel edge': 'Canto de talones',
-  'Pink shows where to press and which edge works. It is worked out from the ride, not measured in a boot.': 'El rosa muestra dónde presionar y qué canto trabaja. Está calculado a partir de la bajada, no medido en una bota.'
+  'Pink shows where to press and which edge works. It is worked out from the ride, not measured in a boot.': 'El rosa muestra dónde presionar y qué canto trabaja. Está calculado a partir de la bajada, no medido en una bota.',
+  /* trick tips: in real life, in the game, and the lab */
+  'In real life': 'En la vida real', 'What to learn': 'Qué aprender', 'Pop': 'Pop', 'Crouch': 'Agáchate', 'Flip': 'Flip',
+  'Flip and spin': 'Flip y giro', 'Land': 'Aterriza', 'Do it': 'Hazlo', 'Swap': 'Swap', 'Press': 'Press',
+  'Finish': 'Final', 'Previous control': 'Control anterior', 'Next control': 'Control siguiente', 'Want to try it?': '¿Quieres probarlo?', 'Into the lab': 'Al laboratorio',
+  'Landed in the lab: #': 'Aterrizado en el laboratorio: #', 'The lab': 'El laboratorio', 'Tap twice': 'Toca dos veces', 'Show me': 'Enséñame', 'In words': 'Con palabras',
+  'Only the controls': 'Solo los controles', 'Land it three times.': 'Aterrízalo tres veces.', 'Ride it as often as you like.': 'Repítelo cuantas veces quieras.', 'Landed it. # more.': 'Aterrizado. Quedan #.', 'Landed it. One more.': 'Aterrizado. Uno más.',
+  'Three landed. You’ve got it.': 'Tres aterrizados. Ya lo tienes.', 'Landed it again.': 'Aterrizado otra vez.', 'You fell. Straight back up for another go.': 'Te has caído. Vuelta arriba para otro intento.', 'Not yet. That was: {0}': 'Todavía no. Eso fue: {0}', 'Not yet. Nothing on that one.': 'Todavía no. En ese no hubo nada.',
+  'Landed # of #': '# de # aterrizados'
 };
 export default ES;
