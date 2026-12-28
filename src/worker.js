@@ -473,6 +473,7 @@ const SHARED = new Set(['/shared.html', '/parent.html', '/parent.js']); // only 
    iPhones only play a video if they can ask for pieces of it. */
 async function media(req, env) {
   const name = /^\/media\/([\w-]+\.[a-z0-9]+)$/.exec(new URL(req.url).pathname)?.[1], key = 'landing/' + name;
+  if (name && !env.CLIPS) return Response.redirect('https://ski-din-calculator.elombe.workers.dev/media/' + name, 302); // branch previews have no bucket, so they show the public films
   const o = name && await env.CLIPS.head(key); if (!o) return new Response('Not found', { status: 404 });
   const n = o.size, h = { 'content-type': o.httpMetadata?.contentType || 'application/octet-stream', 'cache-control': 'public, max-age=86400', 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff' };
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || ''), part = !!m && !!(m[1] || m[2]);
