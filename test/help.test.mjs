@@ -86,3 +86,14 @@ test('No step turns you or moves you while you ride along',()=>{
   const go=o=>{const p=Object.assign(spawn(park,40,x),{own:true,going:true,v:12},o);for(let i=0;i<240;i++)advance(p,park,DT);return [p.x,p.turn,p.s];};
   const plain=go({level:'advanced'});for(const {id} of STEPS)assert.deepEqual(go({help:allOn(id),level:'advanced'}),plain,'step '+id);
 });
+
+test('the coach shows both hands, the moment you let go, and old takes without them', async()=>{
+  const {reader,hands,handWords,handsPic}=await import('../public/coachview.js');
+  const cols=['move','gas','held','hand','weight'], rows=[[0,0,1,0,0],[-1,0,1,0,0],[-1,0,0,0,0],[0,0,0,0,0]];
+  const r=reader({cols,data:rows.flat(),time:[0,.1,.2,.6],words:[[0,'{"surface":"snow"}']]});
+  assert.deepEqual(handWords(hands(r,.1)),['Riding hand: left.','Trick hand: holding, loaded to pop.']);
+  assert.equal(hands(r,.2).let,true);assert.equal(hands(r,.6).let,false);
+  assert.match(handsPic(hands(r,.2)),/class="gone"/);
+  const old=reader({cols:['v'],data:[1],time:[0],words:[[0,'{}']]});
+  assert.deepEqual(handWords(hands(old,0)),['Riding hand: resting.','Trick hand: off.']);
+});

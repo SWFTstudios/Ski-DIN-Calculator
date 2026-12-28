@@ -19,9 +19,11 @@ export const skiGap=yaw=>TOGETHER+(STAND-TOGETHER)*Math.abs(Math.sin(yaw));
 /* The clocks behind the movements. `planted`: the feet are on the steel. `turnK`: how far through a hop you are. `swung`: 1 in the middle of it. `turnDir`: ±1 hopping round, ±2 spinning
    off, + to the left. `footfall`: 1 as the first foot lands, gone when both are down. `unweigh`: sitting back, ready to hop. `coil`: arms wound up.
    `rock`: + as the front heel pushes toward the rider's left, - toward the right. `slim`: 1 on steel too thin for two skis. `stood`: the ski you stand on there, + the left one.
+   `bridged`: lying across two rails at once.
    `refoot`: that foot coming up and over onto the steel, the same way round. `pair`: both skis on it, like a roof. */
 const EVEN=.15, UNEVEN=.27, SETTLE=.4; // how level you have to be for both skis, how far off loses it, and for how many seconds first
 export function steelFeet(p,dt){
+  p.bridged=follow(p.bridged,p.twin&&p.rail?1:0,p.rail?11:7,dt);
   if(p.board){deckFeet(p,dt);return;}
   const f=!p.rail&&p.surface==='air'&&!p.slip?p.railFlight:null, dir=f?f.dir||(Math.abs(p.spin)>1.5?Math.sign(p.spin):0):0;
   if(f&&dir){p.turnDir=dir*(f.exit?2:1);p.turnK=clamp(p.airTime/(f.exit?OFF:HOP),0,1);}
@@ -55,7 +57,7 @@ export function steelFeet(p,dt){
 }
 // From one foot to the other: at an even pace, and the foot that is coming is lifted over.
 function step(p,to,rate,dt){const d=to-p.stood, far=Math.abs(d);p.stood+=Math.sign(d)*Math.min(far,rate*dt);p.refoot=follow(p.refoot,far>.02?to*Math.sin(pi*clamp(far/2)):0,45,dt);}
-export const STEEL={decked:0,stomp:0,seesaw:0,seesawV:0,lip:0,pair:0,refoot:0,evenT:0,standOn:0,planted:0,swung:0,turnK:0,turnDir:0,footfall:0,unweigh:0,coil:0,shoved:0,rock:0,slim:0,stood:1,wasOn:false,landedAt:0};
+export const STEEL={bridged:0,decked:0,stomp:0,seesaw:0,seesawV:0,lip:0,pair:0,refoot:0,evenT:0,standOn:0,planted:0,swung:0,turnK:0,turnDir:0,footfall:0,unweigh:0,coil:0,shoved:0,rock:0,slim:0,stood:1,wasOn:false,landedAt:0};
 
 /* How far each foot moves out from where the pose would put it, before anything rests on the steel. */
 export function steelGap(p,lateral,forward){
@@ -81,12 +83,14 @@ export function steelPose(p,pose,lateral,forward,gap,H,free=1){
     pitch+=loose*(.12+.13*Math.sin(p.sway*1.7)-.12*p.tipV);const low=-(.15+.025*Math.sin(p.sway*1.2))*loose+.13*comes+.1*p.unweigh*loose-(.024-(s<0?.012:0))*roof; // hanging, the tip is the heavy end
     yaw+=.05*s*loose;z-=.05*loose;
     if(hop){yaw+=dir*hop*(off?.26:.2)*(off?s*dir*.6:front*Math.cos(pi*k));if(off){z+=s*dir*.13*hop;pitch-=s*dir*.2*hop;}else pitch-=.1*hop*lead;}
-    return {x:gap[i]*size*free,z:z*size,lift:(early+late+low)*size,yaw:s*yaw*(1-.9*roof),edge:-.72*roof-.16*loose,pitch,load:0};
+    // Across two rails both skis lie flat and square on them, a little further apart, and only give a bit under you.
+    const b=p.bridged*on;yaw*=1-.8*b;pitch=pitch*(1-.9*b);z*=1-.6*b;
+    return {x:(gap[i]+.05*b)*size*free,z:z*size,lift:(early+late+low)*size,yaw:s*yaw*(1-.9*roof),edge:-.72*roof-.16*loose,pitch,load:0};
   });
   // The weight sits over the back leg while the front one works, so the front leg is the long one.
   pose.hipX+=lateral*(.034*much*on+.045*sit);
   pose.crouch+=(.05*much-.02)*on+.1*p.footfall*slide;
-  pose.lean+=.05*slide-.07*way*on;
+  pose.lean+=.05*slide-.07*way*on;pose.crouch+=.16*p.bridged*on;
   // Straight along the steel you stand up on soft knees with your chest a little forward.
   pose.crouch=mix(pose.crouch,.16+.1*p.slim+.3*p.absorb-1.1*p.drop+.55*p.unweigh,.8*flat*(1-hop));pose.lean-=.1*flat;pose.flare=Math.max(pose.flare||0,.75*w*(1-hop));
   if(hop){
@@ -139,16 +143,16 @@ export function deckPose(p,pose,lateral,forward,face,H,free=1){
     pose.crouch+=.12*hop*Math.max(0,-first);
   }
   if(w<.002)return;
-  const across=ease((Math.abs(lateral)-.25)/.6), x=p.seesaw*w, sink=p.stomp*w, load=p.press*w, much=Math.abs(load), side=across*much, tail=side*(load<0?1:0);
+  const across=ease((Math.abs(lateral)-.25)/.6), both=p.bridged*across, x=p.seesaw*w*(1-.85*both), sink=p.stomp*w, load=p.press*w, much=Math.abs(load), side=across*much, tail=side*(load<0?1:0);
   // Nose or tail first in body terms: + is the nose going down.
   pose.pitch[0]+=face*x*mix(.05,.2,across)+load*mix(.05,.05,across);
   // The board gives: flat under the loaded boot, up in one long curve to the other end. `give` is how soft it is, 1 for a normal park board.
-  const soft=p.give||{};pose.arc=load*Math.abs(load)**.4*mix(.52,.66,across)*(.6*(soft.mid??1)+.4*((load>0?soft.tail:soft.nose)??1));
-  pose.hipX+=.078*x+(.03+.055*across)*face*load;pose.tilt-=.1*side*Math.sign(load)*face;
+  const soft=p.give||{};pose.arc=load*Math.abs(load)**.4*mix(load<0?.76:.56,.66,across)*(.6*(soft.mid??1)+.4*((load>0?soft.tail:soft.nose)??1));
+  pose.hipX+=.078*x+(load<0?.085:mix(.03,.085,across))*face*load;pose.tilt-=.1*side*Math.sign(load)*face;
   pose.tilt-=.13*x;pose.twist-=.1*x*across;
   // Long legs onto it, a deep sink, and a small pump with every rock. In a press the free leg is nearly straight, so you stand taller.
   pose.crouch+=.34*sink-.13*(1-sink)*across+.1*x*x-.26*much*(1-across)-.1*tail*(1-sink);
-  pose.lean+=.16*sink+.05*x*x;pose.flare=Math.max(pose.flare||0,.5*w);
+  pose.crouch+=.2*both*w;pose.lean+=.16*sink+.05*x*x;pose.flare=Math.max(pose.flare||0,.5*w);
   // Arms wide and never level: the one over the light boot is up. On the tail they come in front of the chest.
   const a=.82*w*(p.rail?1:.6);
   if(a>.002)pose.hands=[1,-1].map(s=>{const back=s===-face?1:0, up=-s*x*.13+.05*(back*2-1)+.05*sink;

@@ -3,7 +3,7 @@
    Only things the recording really holds are judged: timing, angles, balance, weight. Where you looked and how you held your arms are
    animated the same way for everybody, so those get a tip and never a verdict.
    People may take this to a real hill: every tip names its source, or says that it is our own advice. */
-const {abs,min,max,round,PI,cos,sin,sign}=Math, DEG=180/PI, clamp=(v,a=0,b=1)=>max(a,min(b,v));
+const {abs,min,max,round,PI,cos,sin,sign,hypot}=Math, DEG=180/PI, clamp=(v,a=0,b=1)=>max(a,min(b,v));
 export const PARTS=[['eyes','Eyes'],['shoulders','Shoulders'],['legs','Legs'],['feet','Feet']];
 export const SOURCES={
   psia:['PSIA-AASI, Freestyle Specialist guide','https://www.psia-rm.org/download/resources/freestyle/fs3/Freestyle_FS_PG-Nov2022.pdf'],
@@ -229,8 +229,8 @@ export function lessons(take,tricks){
   const parts=take.parts||[{...take,base:0}], out=[];
   parts.forEach((p,n)=>{
     if(!p.me?.time?.length)return;const base=p.base||0, end=parts[n+1]?.base??Infinity, r=reader(p.me);
-    for(const k of tricks)if(k.off>=base&&k.off<end)try{const l=trick(r,{...k,off:k.off-base,land:k.land-base},base);l.steps.length>2&&out.push(l);}catch(e){console.warn(e);}
-    out.push(...turns(r,base));
+    for(const k of tricks)if(k.off>=base&&k.off<end)try{const l=trick(r,{...k,off:k.off-base,land:k.land-base},base);l.hands=t=>hands(r,t-base);l.steps.length>2&&out.push(l);}catch(e){console.warn(e);}
+    out.push(...turns(r,base).map(l=>Object.assign(l,{hands:t=>hands(r,t-base)})));
   });
   return out.sort((a,b)=>a.at-b.at);
 }
@@ -252,4 +252,25 @@ export function dial(w){
   }
   const turned=-w.turned*DEG, body=w.board?(w.goofy?-90:90):0, eyes=body-w.neck*DEG;
   return `<svg viewBox="-60 -60 120 120" role="img" aria-label="${weightWords(w)}"><g transform="rotate(${f(turned)})">${gear}<g class="turn" data-body="${body}" transform="rotate(${f(body-w.twist*DEG)})"><path class="chest" d="M-22 0H22"/></g>${press}<g transform="rotate(${f(eyes)})"><circle class="head" r="7"/><path class="gaze" d="M0 -10V-32M-6 -25L0 -33L6 -25"/></g></g></svg>`;
+}
+
+/* ---------- your hands ----------
+   Both thumbs as they were on the pads, sticks or keys: one rides, the other holds, pops and grabs. In a recording since the start, so old takes have them too. */
+export function hands(r,t){
+  const i=r.at(t), g=k=>r.num(i,k), air=r.surface(i)==='air', on=!!g('held'), w=r.word(i);
+  // Let go within the last fifth of a second: that is the pop.
+  let let_=false;for(let j=i;j>0&&t-r.time[j]<.2;j--)if(!r.num(j,'held')&&r.num(j-1,'held')){let_=true;break;}
+  return {ride:[clamp(g('move'),-1,1),clamp(g('gas'),-1,1)],trick:on?[clamp(g('hand'),-1,1),clamp(g('weight'),-1,1)]:[0,0],on,let:let_&&!on,air,grab:air&&on?w.grabbed||'':''};
+}
+const way=([x,y])=>hypot(x,y)<.25?'':abs(x)>2*abs(y)?(x<0?'left':'right'):abs(y)>2*abs(x)?(y>0?'up':'down'):`${y>0?'up':'down'} and ${x<0?'left':'right'}`;
+export function handWords(h){
+  const a=way(h.ride), b=way(h.trick);
+  return [a?`Riding hand: ${a}.`:'Riding hand: resting.',
+    h.let?'Trick hand: just let go.':!h.on?'Trick hand: off.':b?'Trick hand: holding, pushed to one side.':h.air?'Trick hand: holding the grab.':'Trick hand: holding, loaded to pop.'];
+}
+// mirror: they play left-handed, so the hands swap sides.
+export function handsPic(h,mirror=false){
+  const f=v=>v.toFixed(1), pad=(cx,[x,y],on,let_)=>`<circle class="pad" cx="${cx}" cy="36" r="30"/><path class="cross" d="M${cx-24} 36h48M${cx} 12v48"/>${let_?`<circle class="gone" cx="${cx}" cy="36" r="22"/>`:''}<circle class="thumb${on?' on':''}" cx="${f(cx+x*20)}" cy="${f(36-y*20)}" r="11"/>`;
+  const [l,r]=mirror?[118,38]:[38,118];
+  return `<svg viewBox="0 0 156 72" aria-hidden="true">${pad(l,h.ride,hypot(...h.ride)>.15,false)}${pad(r,h.trick,h.on,h.let)}</svg>`;
 }
