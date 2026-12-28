@@ -1,21 +1,23 @@
 /* Your phone: who texts and calls, when, and what they want. Also the side challenges and what they pay. No DOM and no graphics in here.
    Everything is one plain object kept with the player, and it goes on in Free Ride as well as in the story. callsui.js shows it. */
 import {PHONES,kit} from './phonekit.js';
+import {worth} from './favors.js';
 export const PEOPLE={pip:'Pip',moss:'Moss',juno:'Juno',tuck:'Tuck',sal:'Sal',dot:'Dot',rook:'Rook',hollis:'Hollis',home:'Home',starter:'Starter',you:'You'}, SHOP='Second Chair';
 // The crew have a group chat. You are added to it once each of them has your number.
 export const CREW=['pip','moss','juno','tuck'], CHAT='First Chair';
 export {PHONES};
-export const GIFT=90, CREDIT=30, // the hat, and how much Sal lets you owe on a phone
-  NEW_TRICK=5, OWN_BEST=5;
+export const FIRST='droid', BASIC=['brick','flip']; // the phone you come with, and the two Sal lets you pick from when it breaks
+export const GIFT=90, CREDIT=20, // the hat, and how much Sal lets you owe on a phone
+  OWN_BEST=1, JOB=25;
 
 /* Side challenges. `live` reads the try going on now, `got` the one just finished. Each mark belongs to a local and pays once.
    After the last one, beating yourself by a twentieth pays a little. */
 const press=end=>({unit:' s',live:p=>p.loaded===end&&!p.rail&&p.surface==='snow'?p.pressTime:0,got:e=>e.hold?.end===end?e.hold.time:0});
 export const DARES={
-  nose:{title:'Longest nose press',how:'On snow. Hold pop, push up, and find the balance.',...press(1),marks:[['juno',2,10],['moss',4,20],['tuck',7,40]]},
-  tail:{title:'Longest tail press',how:'On snow. Hold pop, pull back, and find the balance.',...press(-1),marks:[['pip',2,10],['juno',4,20],['moss',7,40]]},
-  rail:{title:'Longest slide',how:'Any rail, box or ledge. It counts when you ride away.',unit:' m',live:p=>p.rail?p.slid:0,got:e=>e.feat?.kind==='rail'?e.feat.slid||0:0,marks:[['tuck',6,10],['pip',12,20],['juno',20,40]]},
-  air:{title:'Biggest air',how:'Any jump, or out of the pipe. You have to land it.',unit:' s',live:p=>p.surface==='air'?p.airTime:0,got:e=>e.feat?.air||0,marks:[['moss',1.2,10],['tuck',1.7,20],['pip',2.2,40]]}
+  nose:{title:'Longest nose press',how:'On snow. Hold pop, push up, and find the balance.',...press(1),marks:[['juno',2,2],['moss',4,5],['tuck',7,10]]},
+  tail:{title:'Longest tail press',how:'On snow. Hold pop, pull back, and find the balance.',...press(-1),marks:[['pip',2,2],['juno',4,5],['moss',7,10]]},
+  rail:{title:'Longest slide',how:'Any rail, box or ledge. It counts when you ride away.',unit:' m',live:p=>p.rail?p.slid:0,got:e=>e.feat?.kind==='rail'?e.feat.slid||0:0,marks:[['tuck',6,2],['pip',12,5],['juno',20,10]]},
+  air:{title:'Biggest air',how:'Any jump, or out of the pipe. You have to land it.',unit:' s',live:p=>p.surface==='air'?p.airTime:0,got:e=>e.feat?.air||0,marks:[['moss',1.2,2],['tuck',1.7,5],['pip',2.2,10]]}
 };
 export const says=(k,v)=>v.toFixed(1)+DARES[k].unit;
 export const nextMark=(c,k)=>DARES[k].marks[c.dares[k].tier]||null;
@@ -31,22 +33,23 @@ const n=c=>c.n, has=(c,id)=>c.got.some(g=>g.id===id);
 // Your number is out: you have a phone that works, and the crew paid for it. Somebody who got texts before that was how it went keeps getting them.
 export const reach=c=>has(c,'crack')?!c.cracked:c.got.some(g=>beat(g.id).kind==='text');
 const air=x=>x.f?.kind==='air', slide=x=>x.f?.kind==='rail', down=x=>x.down, butter=x=>/butter|press/i.test(x.f?.name||'');
-export const LATE=4, ON_TIME=20, TOO_LATE=10; // game hours to get a meet-up done, and what it pays
+export const LATE=4, ON_TIME=5, TOO_LATE=2; // game hours to get a meet-up done, and what it pays
 export const BEATS=[
   {id:'crack',kind:'scene',when:c=>n(c).lands>=3&&n(c).runs>=2,act:c=>{c.cracked=true;},pays:GIFT,go:'phones',next:'Pick a phone',lines:[
     ['pip','Yo, is this yours? It flew out of your pocket up there. I skied over it. My bad, bro.','crack'],['juno','That thing is done. You can’t even see who’s calling.'],['pip',`So we passed the hat round. Here’s ${GIFT} bucks, we got you. Go get yourself a new one.`,'hat']]},
   {id:'number',kind:'scene',any:true,when:c=>has(c,'crack')&&!c.cracked&&!c.got.some(g=>beat(g.id).kind==='text'),next:'Nice',lines:[
     ['pip','Oh, that’s a nice one. Give it here a second.','two'],['pip','There. That’s me in there. First name in your phone.'],['pip','I’ll pass your number round. Moss texts like a grandparent. Don’t laugh.']]},
   {id:'crew',kind:'scene',when:c=>n(c).over>0,lines:[['tuck','I watched that film lap back three times.','camera'],['moss','Me too. Nobody rides that hill like that.'],['pip','You’re crew now. Lift line, first chair, every morning. Don’t be late.','lift']]},
-  {id:'sponsor',kind:'call',when:c=>c.job==='paid',act:c=>{c.sponsor=SHOP;},lines:[['sal','It’s Sal. I showed your lap to everybody who came in today.','sal'],['sal',`I want you riding for ${SHOP}. Your name goes on the wall, right by the till.`],['sal',`And every time you land something you’ve never landed before, that’s ${NEW_TRICK} bucks from me.`],['sal','Keep doing what you’re doing.']]},
+  {id:'sponsor',kind:'call',when:c=>c.job==='paid',act:c=>{c.sponsor=SHOP;},lines:[['sal','It’s Sal. I showed your lap to everybody who came in today.','sal'],['sal',`I want you riding for ${SHOP}. Your name goes on the wall, right by the till.`],['sal','Keep doing what you’re doing.']]},
   {id:'hi',kind:'text',from:'pip',soon:true,when:c=>has(c,'number')||!has(c,'crack'),lines:['Testing testing','It’s Pip. Does it work??'],replies:[['It works. Thank you, for real','Don’t thank me, everybody chipped in. Ride with us'],['Who’s this?','The one in the lift line who never shuts up'],['Same time tomorrow?','First chair. Bring snacks']]},
   {id:'new',kind:'text',from:'moss',when:c=>n(c).lands>=7&&!!c.model&&!c.cracked,lines:['New phone who dis','Jk it’s Moss. Pip gave me your number. Send clips'],replies:[['On my way up now','Film it or it didn’t happen'],['How do I save a contact','I have never known']]},
   {id:'seen',kind:'text',from:'sal',when:c=>n(c).lands>=12,lines:[`Hey, Sal here. I run ${SHOP}, the shop by the lift`,'I’ve been seeing you around at the hill. You’ve been crushing it','Just keep doing what you’re doing'],replies:[['Appreciate it, Sal','Any time. I’m watching from the window'],['You need a rider?','Ha. Maybe. Keep landing stuff and we’ll talk']]},
   {id:'dares',kind:'text',from:'juno',when:c=>n(c).lands>=15,lines:['Juno. Pip is handing out your number like candy','Bet you can’t hold a nose press longer than me','Everybody puts in a few bucks. Longest one takes it'],replies:[['You’re on','Look under Side challenges'],['What else is there?','Tail press, longest slide, biggest air. All of us have a mark up']]},
   {id:'tuck',kind:'text',from:'tuck',when:c=>n(c).lands>=20,lines:['It’s Tuck. The one with the camera','I’ve got you on film from today. You don’t look terrible'],replies:[['Send it','When it’s edited. I have standards'],['Not terrible??','That’s the nicest thing I say']]},
   {id:'added',kind:'text',in:'crew',when:c=>met(c).length===CREW.length,note:'Pip added you',lines:[['pip','EVERYBODY SAY HI'],['moss','hi'],['juno','We all know each other, Pip'],['tuck','Welcome. Mute it now, trust me']],replies:[['Hi everybody',[['pip','THEY TALK'],['juno','Pip.']]],['Who named this chat?',[['moss','Pip'],['juno','Pip'],['pip','It’s a good name']]]]},
-  {id:'job',kind:'text',from:'sal',when:c=>n(c).lands>=30&&has(c,'seen'),act:c=>{c.job={grabs:[]};},lines:['Got a small job for you','Land 3 different grabs, any hill you like. There’s 50 bucks in it'],replies:[['On it','That’s what I like to hear']]},
-  {id:'paid',kind:'text',from:'sal',when:c=>c.job?.grabs?.length>=3,act:c=>{c.job='paid';},pays:50,lines:['Saw all three. Clean','50 bucks, as promised. I’ll call you'],replies:[['Easy money','Don’t get cocky. Okay, get a little cocky']]},
+  {id:'job',kind:'text',from:'sal',when:c=>n(c).lands>=30&&has(c,'seen'),act:c=>{c.job={grabs:[]};},lines:['Got a small job for you',`Land 3 different grabs, any hill you like. There’s ${JOB} bucks in it`],replies:[['On it','That’s what I like to hear']]},
+  {id:'paid',kind:'text',from:'sal',when:c=>c.job?.grabs?.length>=3,act:c=>{c.job='paid';},pays:JOB,lines:['Saw all three. Clean',`${JOB} bucks, as promised. I’ll call you`],replies:[['Easy money','Don’t get cocky. Okay, get a little cocky']]},
+  {id:'terms',kind:'text',from:'sal',soon:true,when:c=>!!c.sponsor,lines:['Forgot to say. Land something new and there’s a dollar in it. Two or three if it’s big','It’s a small shop'],replies:[['Deal','Don’t spend it all in one place. Spend it here'],['A dollar?','I also have stickers']]},
   {id:'wall',kind:'text',in:'crew',when:c=>!!c.sponsor&&has(c,'added'),lines:[['moss','Anybody been past the shop today'],['tuck','There’s a new name on the wall'],['pip','THERE’S A NEW NAME ON THE WALL']],replies:[['It’s spelled right and everything',[['juno','Don’t get weird about it'],['pip','I’m getting weird about it']]],['We all got there together',[['moss','Okay that’s nice'],['tuck','Screenshotted']]]]},
   // Somebody rings, just to talk. Your answer goes anywhere in the middle, so whatever you say fits what comes next.
   {id:'dial',kind:'call',when:c=>has(c,'added')&&n(c).lands>=34,lines:[['pip','Hello? Oh! It rang. I didn’t think it would actually ring.'],['you',['What’s up, Pip?','Did you mean to call me?']],['pip','Nothing. I just wanted to hear if your phone works.'],['pip','Okay, it works. See you at the lift. Bye. Bye! How do I hang up?']]},
@@ -107,8 +110,8 @@ export function planNow(c,t=null){
   if(!c.plan)return null;const b=beat(c.plan.id), i=b.meet.steps.findIndex((s,k)=>c.plan.did[k]<s[1]), [text,of]=b.meet.steps[i]||b.meet.steps[0];
   return {b,i,text,far:of>1?`${c.plan.did[i]} of ${of}`:'',late:!!t&&!!c.plan.m&&t.now-c.plan.m>LATE*60};
 }
-// How much Sal has to put in for you to get this phone with what you have. Null when that is more than Sal will.
-export function short(c,model,have){const n=Math.max(0,PHONES[model].price-have);return n>(c.owes?0:CREDIT)?null:n;}
+// How much Sal has to put in for you to get this phone with what you have. Null when that is more than Sal will, and for a dear one while yours is broken.
+export function short(c,model,have){if(c.cracked&&!BASIC.includes(model))return null;const n=Math.max(0,PHONES[model].price-have);return n>(c.owes?0:CREDIT)?null:n;}
 // Buy a phone. `spend` is the wallet's, and says no when there isn't enough. Sal can put in the last bit, and takes it back from your first job.
 export function buy(c,model,spend,have=Infinity){
   const n=PHONES[model]?short(c,model,have):null;if(n===null||!spend(PHONES[model].price-n,PHONES[model].name))return false;
@@ -127,7 +130,7 @@ export function makeWatch(c,clock=()=>null){
     if(p.tumble>0&&!down&&p.hurt>.25)c.n.slams++;down=p.tumble>0;
     if(f?.name){
       c.n.lands++;if(c.job?.grabs&&f.grab&&!c.job.grabs.includes(f.grab)&&c.job.grabs.length<3)c.job.grabs.push(f.grab);
-      if(!c.names.includes(f.name)&&c.names.length<300){c.names.push(f.name);if(c.sponsor)news.push({trick:f.name,pay:NEW_TRICK,why:SHOP});}
+      if(!c.names.includes(f.name)&&c.names.length<300){c.names.push(f.name);if(c.sponsor)news.push({trick:f.name,pay:Math.max(1,worth(f)),why:SHOP});}
     }
     if(c.plan&&(f?.name||bottom)&&beat(c.plan.id).meet.run===run){
       const b=beat(c.plan.id), steps=b.meet.steps, last=steps.length-1, x={f:f?.name?f:null,down:bottom};

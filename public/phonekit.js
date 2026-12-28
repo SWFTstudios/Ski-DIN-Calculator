@@ -5,19 +5,19 @@
 /* Colors are [name, body, edge, keys]. Chat styles are {name, bg, fg, a: the other one's bubble, af: its words, b: yours, bf: its words}.
    test/phonekit.test.mjs checks that all of it can be read. */
 export const PHONES={
-  brick:{name:'Brickett 5',kind:'Old-school phone',price:10,note:'Old-school phone. Real buttons, one green screen, never dies.',
+  brick:{name:'Brickett 5',kind:'Old-school phone',price:40,note:'Old-school phone. Real buttons, one green screen, never dies.',
     colors:{navy:['Navy','#27406e','#14233f','#c9d4e6'],coal:['Coal','#2b2f33','#131618','#cfd5d9'],brick:['Brick','#a5402f','#5c1f15','#f3ddd4'],lime:['Lime','#8fb52c','#4e6512','#f4f9df']},
     looks:{pea:{name:'Pea soup',bg:'#a9bd7a',fg:'#18220c',a:'#a9bd7a',af:'#18220c',b:'#18220c',bf:'#c4d894'},ice:{name:'Ice',bg:'#a8cfe0',fg:'#0b2230',a:'#a8cfe0',af:'#0b2230',b:'#0b2230',bf:'#c5e6f4'},amber:{name:'Amber',bg:'#e9a94b',fg:'#2a1602',a:'#e9a94b',af:'#2a1602',b:'#2a1602',bf:'#ffd08a'}}},
-  flip:{name:'Snapjack',kind:'Flip phone',price:20,note:'Flip phone. Snaps shut. Tiny, blocky video.',
+  flip:{name:'Snapjack',kind:'Flip phone',price:75,note:'Flip phone. Snaps shut. Tiny, blocky video.',
     colors:{silver:['Silver','#b9c2c9','#7d888f','#f4f6f7'],pink:['Bubblegum','#e879a6','#9c3b66','#ffe6f0'],blue:['Ice blue','#7fb0d8','#3d6a90','#eef7ff'],black:['Black','#2a2c31','#0f1013','#aeb6bd']},
     looks:{sky:{name:'Blue sky',bg:'#d5e8fb',fg:'#10243c',a:'#ffffff',af:'#10243c',b:'#1f5fae',bf:'#ffffff'},gum:{name:'Bubblegum',bg:'#fde0ec',fg:'#4a0f2b',a:'#ffffff',af:'#4a0f2b',b:'#b02a68',bf:'#ffffff'},night:{name:'Night bus',bg:'#101a3c',fg:'#e8edff',a:'#25336b',af:'#e8edff',b:'#ffd84d',bf:'#1c1700'}}},
-  slide:{name:'Glider',kind:'Slide phone',price:55,note:'Slide phone. Slim metal, full keyboard. Soft, warm video.',
+  slide:{name:'Glider',kind:'Slide phone',price:240,note:'Slide phone. Slim metal, full keyboard. Soft, warm video.',
     colors:{steel:['Steel','#aeb6bd','#5b646c','#566570'],wine:['Wine','#7c2944','#3f0f20','#6b4a56'],teal:['Teal','#1f6f73','#0c3b3e','#3e6669'],white:['White','#eceff1','#a5adb3','#6b767e']},
     looks:{lime:{name:'Lime glow',bg:'#0e1410',fg:'#eaffd9',a:'#26332a',af:'#eaffd9',b:'#a6f03c',bf:'#122200'},sunset:{name:'Sunset',bg:'#2c1233',fg:'#ffe9dc',a:'#4d2453',af:'#ffe9dc',b:'#ff9a5a',bf:'#2c0f00'},deep:{name:'Deep blue',bg:'#0d1c38',fg:'#e6f0ff',a:'#24406f',af:'#e6f0ff',b:'#6fd3ff',bf:'#00202e'}}},
-  droid:{name:'Fennec 8',kind:'Smartphone',price:100,note:'Smartphone. Big square screen, wide lens, colors that match.',
+  droid:{name:'Fennec 8',kind:'Smartphone',price:480,note:'Smartphone. Big square screen, wide lens, colors that match.',
     colors:{sage:['Sage','#a9bfa4','#6f8769','#e9f1e6'],sand:['Sand','#d9c6a5','#9d8a68','#fbf4e6'],ink:['Ink','#262a33','#0f1116','#c9cfda'],coral:['Coral','#ee7f68','#a8452f','#ffe9e4']},
     looks:{meadow:{name:'Meadow',bg:'#f2f7ec',fg:'#1a2116',a:'#dbe8d0',af:'#1a2116',b:'#3b6a2c',bf:'#ffffff'},clay:{name:'Clay',bg:'#fff3ee',fg:'#2b1712',a:'#ffdacd',af:'#2b1712',b:'#97401f',bf:'#ffffff'},dusk:{name:'Dusk',bg:'#15131d',fg:'#e9e4f4',a:'#322e41',af:'#e9e4f4',b:'#cdbcff',bf:'#22123f'}}},
-  smart:{name:'Pomelo 12',kind:'Smartphone',price:120,note:'Smartphone. All screen. Sharp, steady video.',
+  smart:{name:'Pomelo 12',kind:'Smartphone',price:650,note:'Smartphone. All screen. Sharp, steady video.',
     colors:{snow:['Snow','#eef0f2','#b4bac0','#ffffff'],night:['Night','#1b1e24','#4b525b','#cfd5d9'],lilac:['Lilac','#c9bbe8','#8c7bb5','#ffffff'],gold:['Gold','#e6cfa3','#a98c56','#fffaf0']},
     looks:{day:{name:'Daylight',bg:'#ffffff',fg:'#14171a',a:'#e6e9ed',af:'#14171a',b:'#1767d6',bf:'#ffffff'},dark:{name:'Lights out',bg:'#000000',fg:'#f4f6f8',a:'#26292e',af:'#f4f6f8',b:'#1f6fe0',bf:'#ffffff'},peel:{name:'Peel',bg:'#fff6ee',fg:'#2a1509',a:'#ffe1ca',af:'#2a1509',b:'#c2410c',bf:'#ffffff'}}}
 };

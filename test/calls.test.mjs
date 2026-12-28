@@ -1,7 +1,7 @@
 // Your phone: who writes when, what the side challenges pay, and that timing a press or a slide matches the ride.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BEATS,CREW,ON_TIME,TOO_LATE,answerTo,linesOf,met,planNow,reach,reply,roomOf,doneOf,CREDIT,DARES,GIFT,PEOPLE,PHONES,beat,buy,calls,due,get,hat,makeWatch,unread} from '../public/calls.js';
+import {BEATS,CREW,ON_TIME,TOO_LATE,answerTo,linesOf,met,planNow,reach,reply,roomOf,doneOf,CREDIT,DARES,GIFT,PEOPLE,PHONES,beat,buy,calls,due,get,hat,makeWatch,unread,BASIC,FIRST,short} from '../public/calls.js';
 import {cash,earn,energy,eat,own,owns,spend,tire} from '../public/wallet.js';
 import {makeCourse,RUNS} from '../public/course.js';
 import {spawn,advance} from '../public/freeride.js';
@@ -15,7 +15,8 @@ test('Everybody who writes is somebody, and says something',()=>{
     assert.ok(b.lines.length&&['text','call','scene'].includes(b.kind),b.id);if(b.kind==='text'){assert.ok(b.in==='crew'||PEOPLE[b.from]);assert.ok(b.replies.length);for(const [who,t] of [...linesOf(b),...b.replies.flatMap((x,i)=>answerTo(b,i)),...b.meet?doneOf(b):[]])assert.ok(PEOPLE[who]&&typeof t==='string',b.id);}
     else for(const [who,t] of b.lines)assert.ok(PEOPLE[who]&&t);
   }
-  assert.deepEqual(Object.keys(PHONES),Object.keys(globalThis.CELL.MODELS));for(const p of Object.values(PHONES))assert.ok(p.price<=GIFT+CREDIT,'the hat, and a little from Sal, buys any of them');
+  assert.deepEqual(Object.keys(PHONES),Object.keys(globalThis.CELL.MODELS));for(const [k,p] of Object.entries(PHONES))assert.equal(p.price<=GIFT,BASIC.includes(k),'the hat buys either cheap one, and no other');
+  assert.equal(PHONES.brick.price,40);assert.equal(PHONES.flip.price,75);assert.ok(PHONES[FIRST].price>GIFT+CREDIT);
 });
 test('A career of messages: the shop, the cracked phone, the job and the sponsor, each once',()=>{
   const c=calls(), see=makeWatch(c), p=ride(), got=[];let money=0;const pay=n=>{money+=n;};
@@ -25,17 +26,17 @@ test('A career of messages: the shop, the cracked phone, the job and the sponsor
     p.done=true;see(p);for(let b;b=due(c,true);){get(c,b,pay);got.push(b.id);}};
   assert.equal(due(c,true),null);lap(['Left 180']);assert.deepEqual(got,[],'nobody has your number');
   lap(['A','B','C','D','E'],true);assert.deepEqual(got,['crack']);assert.ok(c.cracked&&!reach(c));assert.equal(money,GIFT);assert.equal(c.n.slams,1);
-  let left=money;assert.equal(buy(c,'smart',n=>n<=left&&(left-=n,true),left),true);assert.ok(!c.cracked&&c.model==='smart');assert.equal(buy(c,'nope',()=>true),false);
+  let left=money;assert.equal(buy(c,'smart',()=>true,9999),false,'only the two cheap ones while yours is broken');assert.equal(buy(c,'flip',n=>n<=left&&(left-=n,true),left),true);assert.ok(!c.cracked&&c.model==='flip');assert.equal(left,GIFT-75);assert.equal(short(c,'slide',240),0,'the dear ones are for later');assert.equal(buy(c,'nope',()=>true),false);
   lap(['A']);assert.deepEqual(got.slice(1,3),['number','hi'],'Pip puts a number in the new phone, then writes');
   for(let i=0;i<30;i++)lap([['Straight air','Left 180 · Mute','Left 180 · Safety','Right 180 · Tail'][i%4]]);
   for(const id of ['seen','dares','job','paid','sponsor','new'])assert.equal(got.filter(x=>x===id).length,1,id);
-  assert.ok(got.indexOf('seen')<got.indexOf('job')&&got.indexOf('job')<got.indexOf('paid'));assert.ok(c.sponsor);assert.equal(money,GIFT+50);
-  p.stats={};p.done=false;see(p);p.feat={kind:'air',name:'Backflip',grab:'',air:1};assert.equal(see(p)[0].pay,5);p.feat={...p.feat};assert.equal(see(p).length,0,'the same trick pays once');
+  assert.ok(got.indexOf('seen')<got.indexOf('job')&&got.indexOf('job')<got.indexOf('paid'));assert.ok(c.sponsor);assert.equal(money,GIFT+25);
+  p.stats={};p.done=false;see(p);p.feat={kind:'air',name:'Backflip',grab:'',air:1};assert.equal(see(p)[0].pay,1);p.feat={...p.feat};assert.equal(see(p).length,0,'the same trick pays once');
 });
 test('The hat comes once, and Sal lets you owe a little on a phone, once',()=>{
   const c=calls();let got=0;const pay=n=>{got+=n;};assert.ok(hat(c,pay)&&c.cracked);assert.equal(hat(c,pay),false);assert.equal(got,GIFT);
-  assert.equal(buy(c,'smart',()=>true,GIFT-1),false);let paid=0;assert.ok(buy(c,'smart',n=>(paid=n,true),GIFT));assert.equal(paid,90);assert.equal(c.owes,30);assert.ok(!c.cracked);
-  assert.equal(calls(JSON.parse(JSON.stringify(c))).owes,30);assert.equal(buy(c,'slide',()=>true,40),false,'one debt at a time');
+  assert.equal(buy(c,'flip',()=>true,54),false);let paid=0;assert.ok(buy(c,'flip',n=>(paid=n,true),55));assert.equal(paid,55);assert.equal(c.owes,20);assert.ok(!c.cracked);
+  assert.equal(calls(JSON.parse(JSON.stringify(c))).owes,20);assert.equal(buy(c,'brick',()=>true,39),false,'one debt at a time');
 });
 const known=(more={})=>calls({got:['crack','number','hi','new','dares','tuck','seen'].map(id=>({id,read:true,reply:0})),model:'flip',n:{runs:5,lands:22},...more});
 test('Scenes wait for the bottom, calls for a stop, and texts come on the way down too',()=>{
@@ -66,8 +67,8 @@ test('Time of day decides what comes, and nothing waits for a clock that is not 
 });
 test('A challenge pays each mark once, then a little for beating yourself',()=>{
   const c=calls(), see=makeWatch(c), p=ride(), hold=time=>{p.hold={end:1,time};return see(p);};see(p);
-  assert.equal(hold(1.5).length,0);assert.deepEqual(hold(2.5).map(e=>[e.beat,e.pay]),[['juno',10]]);assert.equal(hold(2.4).length,0);
-  assert.deepEqual(hold(9).map(e=>[e.beat,e.pay]),[['tuck',60]],'two marks at once');assert.equal(hold(9.2).length,0);assert.equal(hold(10)[0].pay,5);
+  assert.equal(hold(1.5).length,0);assert.deepEqual(hold(2.5).map(e=>[e.beat,e.pay]),[['juno',2]]);assert.equal(hold(2.4).length,0);
+  assert.deepEqual(hold(9).map(e=>[e.beat,e.pay]),[['tuck',15]],'two marks at once');assert.equal(hold(9.2).length,0);assert.equal(hold(10)[0].pay,1);
   assert.equal(c.dares.tail.best,0);get(c,beat('hi'),()=>{});assert.equal(due(c,false).id,'king');
 });
 test('Saved messages survive being saved, half missing or broken',()=>{

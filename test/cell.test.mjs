@@ -8,7 +8,7 @@ const { EDIT } = studio, hill = plainSlope(10), DT = 1 / 60, worn = (o, board, g
 const all = f => { for (const sport of ['ski', 'board']) for (const goofy of [false, true]) for (const model of Object.keys(CELL.MODELS)) for (const shot of Object.keys(CELL.SHOTS)) for (const hand of [1, -1]) f({ sport, goofy, model, shot, hand, name: [sport, goofy ? 'goofy' : 'regular', model, shot, hand].join(' ') }); };
 
 test('saved settings are always usable', () => {
-  for (const bad of [undefined, null, 7, { model: '__proto__', shot: 'constructor', hand: 4, on: 1 }]) assert.deepEqual(CELL.clean(bad), { on: false, model: 'flip', shot: 'selfie', hand: 1 });
+  for (const bad of [undefined, null, 7, { model: '__proto__', shot: 'constructor', hand: 4, on: 1 }]) assert.deepEqual(CELL.clean(bad), { on: false, model: 'droid', shot: 'selfie', hand: 1 });
   assert.equal(CELL.tidy({ model: 'flip', ultra: true }).ultra, false); assert.equal(CELL.view(CELL.tidy({ model: 'smart', ultra: true })), 106);
 });
 test('a selfie has your face in it, and a handheld shot looks down the hill past you', () => {
@@ -36,7 +36,7 @@ test('a recording remembers the phone, and one ridden without still offers it', 
   for (let i = 0; i < 240; i++) { advance(p, hill, DT); tape.add(DT, p, [], hill); }
   const take = tape.done(), q = spawn(hill); makePlayer(take.me)(q, 2, hill); assert.equal(q.cell, 'slide'); assert.equal(q.poleHand, -1);
   const e = EDIT.start(take, 'cell'); assert.deepEqual(e.clips[0].cell, { model: 'slide', shot: 'selfie', hand: -1, ultra: false });
-  assert.equal(EDIT.start({ length: 9, rider: { sport: 'ski' } }, 'cell').clips[0].cell.model, 'flip'); assert.ok(EDIT.cameras({}).some(([k]) => k === 'cell'));
+  assert.equal(EDIT.start({ length: 9, rider: { sport: 'ski' } }, 'cell').clips[0].cell.model, 'droid'); assert.ok(EDIT.cameras({}).some(([k]) => k === 'cell'));
   EDIT.split(e, 1); e.clips[0].cell.shot = 'pov'; EDIT.match(e, 0); assert.equal(e.clips[1].cell.shot, 'pov'); assert.notEqual(e.clips[1].cell, e.clips[0].cell);
   wield(p, null); assert.equal(p.cell, ''); assert.equal(p.pole, 0);
 });
