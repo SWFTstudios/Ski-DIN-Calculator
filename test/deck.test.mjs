@@ -74,3 +74,11 @@ test('A goofy rider bends the board the same way, seen in a mirror', () => {
   const one = bent('b-rail-nose'), two = bent('b-rail-nose', { goofy: true }); assert.ok(two.length > 20);
   for (const [i, q] of two.entries()) { assert.ok(q.low > -.02 && q.low < .03, `${q.low}`); assert.ok(Math.abs(q.up - one[i].up) < .02, `${q.up} ${one[i].up}`); }
 });
+test('Feet set back on a stiff or long board: it still rests on the steel and bends', () => {
+  const { tape, course } = rideMove(moveById('b-noseslide')), v = new Vector3();
+  for (const goofy of [false, true]) {
+    const p = spawn(course, 0, 0), r = makeRider({ sport: 'board', lite: true, goofy, boardLen: 164, ride: { shape: 'tapered', len: 164, setback: 6, stance: 56, stiff: 9 } }), play = makePlayer(tape); let n = 0;
+    for (let t = 1; t < 2.2; t += 1 / 60) { play(p, t, course); p.goofy = goofy; animateRide(p, r, course); if (!p.rail || Math.abs(p.press) < .95) continue; r.root.updateWorldMatrix(true, true); const m = r.deck.children[0], a = m.geometry.attributes.position; let low = 9; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); if (Math.abs(v.x - p.rail.x) < p.rail.w / 2 + .02) low = Math.min(low, v.y - course.railY(p.rail, v.z)); } n++; assert.ok(low > -.02 && low < .035, `${goofy} ${low}`); }
+    assert.ok(n > 20); r.dispose();
+  }
+});
