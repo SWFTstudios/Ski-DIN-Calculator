@@ -1,6 +1,7 @@
 /* Build your own park: the buttons over the hill, your list of parks, and links to them. parkview.js has the camera and your finger, parks.js the
    pieces and the rules. Parks are kept on this device. A link holds the whole park, so sending one stores nothing anywhere. */
-import {PIECES,GROUPS,HILLS,STARTERS,COLOURS,MOST,pieceOf,reach,item,clash,nearest,encode,decode,nameParks,toHash,fromHash,tidyName} from './parks.js';
+import * as BEND from './bend.js';
+import {PIECES,GROUPS,HILLS,STARTERS,COLOURS,MOST,used,placesOf,pieceOf,reach,item,clash,nearest,encode,decode,nameParks,toHash,fromHash,tidyName} from './parks.js';
 import {STYLES,WINTERS,SAID,QUESTIONS,styleOf,cost,budget,afford,check,mend,plan,suggest} from './parkcrew.js';
 import {makeAsk} from './ask.js';
 import {makeLesson} from './lesson.js';
@@ -8,14 +9,14 @@ import * as FIRST from './firstpark.js';
 import {scoreOf,sheetHtml} from './scoresheet.js';
 import {makeCourse,wayOf} from './course.js';
 const KEPT='steez-parks', FULL=60, MARK={
-  Jumps:'M2 21h6q7 0 10-12h7q6 12 21 12', Rails:'M2 15h44M9 15v7M39 15v7', Boxes:'M4 12h40v5H4zM10 17v5M38 17v5', Jibs:'M3 20 41 7M20 14v8', Snow:'M2 21q11 0 15-9t14 0 15 9',Street:'M4 13h40M10 13v9M24 13v9M38 13v9',City:'M4 8h40v14H4zM17 8v14M31 8v14'},
-  OF={b:'M2 14h9q6 0 9-7h7q5 15 19 15',c:'M8 21q9 0 12-11h5q3 11 13 11',e:'M2 9l13 5h15l15 6M8 12v10M38 17v5',f:'M2 7l9 4h7l9 4h7l12 5M7 10v12M40 17v5',g:'M2 13h34l9 6M8 13v9M34 13v9',h:'M2 21q8 0 9-7M18 13h28M23 13v9M41 13v9',k:'M4 19q20-20 40 0M12 13v9M36 13v9',l:'M2 10l22 6h22M8 12v10M40 16v6',m:'M3 18h16l12-7h14M9 18v4M39 11v11',n:'M3 12h42v6H3zM11 18v4M37 18v4',o:'M4 14h40v8H4z',p:'M4 21 40 7M36 9v13',q:'M6 12h36a4 4 0 0 1 0 8H6a4 4 0 0 1 0-8',r:'M18 9h12v13H18z',t:'M8 21q6 0 9-10 7-5 14 0 3 10 9 10',u:'M2 21q3-9 12-9h20q9 0 12 9',v:'M4 6q20 0 20 8t20 8',w:'M3 5q2 17 15 17h12q13 0 15-17',O:'M8 7h38M2 14h38M8 14v8M34 14v8',P:'M10 6h34M14 6v16M40 6v16M4 15h26M8 15v7',Q:'M3 15h30l12-8M9 15v7M31 15v7',R:'M3 8q20 0 21 5t21 5M3 18q20 0 21-5t21-5',S:'M2 11h18M27 14h18M6 11v11M16 11v8M31 14v8M41 14v8',T:'M5 8h9M20 8h9M35 8h9M12 14h9M28 14h9M5 20h9M20 20h9M35 20h9',U:'M4 12h40v6H4zM4 7h40M9 7v5M39 7v5M9 18v4M39 18v4',V:'M12 5h8v9l5 8H7l5-8zM28 5h8v9l5 8H23l5-8z',W:'M8 8h32M4 15h40M15 8 9 22M33 8l6 14',X:'M5 8h38l-4 14H9z',Y:'M4 22q20 0 26-19h6v19z','0':'M4 6h40v16H4zM12 6v16M20 6v16M28 6v16M36 6v16','1':'M3 6h16l24 16M5 6v16M17 6v16M5 14h12',L:'M2 8l13 4h16l15 6M9 10v12M24 12v10M40 16v6',M:'M4 16h40v6H4z',N:'M2 9h12v4h8v4h8v4h16M8 4h8l22 11v6',J:'M2 17q9 0 13-8h9q9 0 13 13h9'};
+  Jumps:'M2 21h6q7 0 10-12h7q6 12 21 12', Rails:'M2 15h44M9 15v7M39 15v7', Boxes:'M4 12h40v5H4zM10 17v5M38 17v5', Jibs:'M3 20 41 7M20 14v8', Snow:'M2 21q11 0 15-9t14 0 15 9',Street:'M4 13h40M10 13v9M24 13v9M38 13v9',City:'M4 8h40v14H4zM17 8v14M31 8v14','Your own':'M3 17q9 0 13-6t13 0 16-6M9 17v6M39 9v14'},
+  OF={3:'M4 13 24 5l20 8M8 13v9h32v-9M20 22v-6h8v6',4:'M2 19q6-15 12-6t11 0 11-3l8-5M41 5l5 2',b:'M2 14h9q6 0 9-7h7q5 15 19 15',c:'M8 21q9 0 12-11h5q3 11 13 11',e:'M2 9l13 5h15l15 6M8 12v10M38 17v5',f:'M2 7l9 4h7l9 4h7l12 5M7 10v12M40 17v5',g:'M2 13h34l9 6M8 13v9M34 13v9',h:'M2 21q8 0 9-7M18 13h28M23 13v9M41 13v9',k:'M4 19q20-20 40 0M12 13v9M36 13v9',l:'M2 10l22 6h22M8 12v10M40 16v6',m:'M3 18h16l12-7h14M9 18v4M39 11v11',n:'M3 12h42v6H3zM11 18v4M37 18v4',o:'M4 14h40v8H4z',p:'M4 21 40 7M36 9v13',q:'M6 12h36a4 4 0 0 1 0 8H6a4 4 0 0 1 0-8',r:'M18 9h12v13H18z',t:'M8 21q6 0 9-10 7-5 14 0 3 10 9 10',u:'M2 21q3-9 12-9h20q9 0 12 9',v:'M4 6q20 0 20 8t20 8',w:'M3 5q2 17 15 17h12q13 0 15-17',O:'M8 7h38M2 14h38M8 14v8M34 14v8',P:'M10 6h34M14 6v16M40 6v16M4 15h26M8 15v7',Q:'M3 15h30l12-8M9 15v7M31 15v7',R:'M3 8q20 0 21 5t21 5M3 18q20 0 21-5t21-5',S:'M2 11h18M27 14h18M6 11v11M16 11v8M31 14v8M41 14v8',T:'M5 8h9M20 8h9M35 8h9M12 14h9M28 14h9M5 20h9M20 20h9M35 20h9',U:'M4 12h40v6H4zM4 7h40M9 7v5M39 7v5M9 18v4M39 18v4',V:'M12 5h8v9l5 8H7l5-8zM28 5h8v9l5 8H23l5-8z',W:'M8 8h32M4 15h40M15 8 9 22M33 8l6 14',X:'M5 8h38l-4 14H9z',Y:'M4 22q20 0 26-19h6v19z','0':'M4 6h40v16H4zM12 6v16M20 6v16M28 6v16M36 6v16','1':'M3 6h16l24 16M5 6v16M17 6v16M5 14h12',L:'M2 8l13 4h16l15 6M9 10v12M24 12v10M40 16v6',M:'M4 16h40v6H4z',N:'M2 9h12v4h8v4h8v4h16M8 4h8l22 11v6',J:'M2 17q9 0 13-8h9q9 0 13 13h9'};
 const icon=p=>`<svg viewBox="0 0 48 26" aria-hidden="true"><path d="${OF[p.id]||MARK[p.group]}"/></svg>`;
 /* app: {world(), esc, el, ride(), here(run), speed(m/s), sheet(html), shut(), run(r), hush(), no()}: `no` says why you can't build right now, `hush` stops the ride.
    mountain(answers) opens the builder for whole mountains; without it nobody is asked which of the two they want. */
 export function makeBuilder(app){
   const {esc,el}=app, W=()=>app.world();
-  let list=[], now=null, park=null, picked=null, group=GROUPS[0], past=[], step=0, note='', open=false, sure='', told='', crew=false, found=[], foundFor='', later=0, lesson=null, ask=null, said=Math.floor(Math.random()*SAID.length), learnt=false, sheet=false, score=null, scored='', soon=0;
+  let part=0, bending=false, list=[], now=null, park=null, picked=null, group=GROUPS[0], past=[], step=0, note='', open=false, sure='', told='', crew=false, found=[], foundFor='', later=0, lesson=null, ask=null, said=Math.floor(Math.random()*SAID.length), learnt=false, sheet=false, score=null, scored='', soon=0;
   try{list=(JSON.parse(localStorage.getItem(KEPT))||[]).filter(p=>p&&decode(p.run)).map(p=>({id:String(p.id),name:tidyName(p.name)||'My park',run:p.run,at:+p.at||0,...p.from?{from:true}:{},...p.first?{first:true}:{},...STYLES[p.style]?{style:p.style,winter:WINTERS[p.winter]?p.winter:'mid'}:{},...typeof p.open==='string'?{open:p.open}:{},...p.plan&&typeof p.plan==='object'?{plan:p.plan}:{}}));}catch{}
   try{learnt=!!localStorage.getItem(KEPT+'-first');}catch{}
   nameParks(list);
@@ -27,7 +28,7 @@ export function makeBuilder(app){
   function start(p){
     if(!W()||app.no())return false;
     now=p;park=decode(p.run);picked=null;crew=sheet=false;score=null;scored='';found=[];foundFor='';if(HILLS[park.hill].street)group='Street';else if(group==='Street')group=GROUPS[0];past=[p.run];step=0;note='';open=true;app.hush();document.body.classList.add('building');el.hidden=false;
-    W().build({pick,hold,drop},park,p.run);W().run(true);app.here(p.run);draw();
+    W().build({pick,hold,drop,joint},park,p.run);W().run(true);app.here(p.run);draw();
     if(p.first&&!p.done)lesson=makeLesson({steps:FIRST.STEPS,root:el,ended(){lesson=null;now.done=true;learnt=true;try{localStorage.setItem(KEPT+'-first','1');}catch{}store();},
       host:{get park(){return park;},get picked(){return picked;},root:el,pick:o=>pick(o),go:s=>W().yard.go(s),look:o=>W().yard.look(o),tell:o=>W().yard.tell(o)}});
     el.querySelector('[data-b=ride]').focus({preventScroll:true});return true;
@@ -53,21 +54,29 @@ export function makeBuilder(app){
   const shut=()=>{if(sheet)W().yard.line(null);sheet=false;};
   const badge=()=>'Crew'+(found.length?`<i>${found.length}</i>`:'');
   function undo(by){const to=step+by;if(!past[to])return;step=to;park=decode(past[step]);picked=null;change(by<0?'Undone':'Put back',true);}
-  const pick=o=>{shut();picked=o;crew=false;note='';W().yard.pick(o);draw();};
+  const pick=o=>{shut();if(o!==picked){joint(0,true);bending=false;}picked=o;crew=false;note='';W().yard.pick(o);draw();};
   const hold=(o,ok)=>{const t=ok?`${Math.round(o.s)} m down`:clash(park,o,picked)==='edge'?'Too close to the edge':'Something is in the way', n=el.querySelector('#bdNote');if(n.textContent!==t){n.textContent=t;n.classList.toggle('bad',!ok);}};
   function drop(was,to,ok){
-    const o=ok?to:nearest(park,to,was);if(!o){note='There is no room there.';draw();return;}
-    Object.assign(was,{s:o.s,x:o.x});change(ok?'':'Moved to the nearest free spot');
+    const o=ok?to:nearest(park,to,was);if(!o){note=to.bend&&to.bend!==was.bend?'There is no room to bend it that way.':'There is no room there.';draw();return;}
+    if(to.bend!==was.bend&&short(o,was)){note=short(o,was);return draw();}
+    Object.assign(was,{s:o.s,x:o.x,...o.bend?{bend:o.bend}:{}});change(ok?'':'Moved to the nearest free spot');
+  }
+  // Which section of your own rail the buttons change.
+  function joint(i,quiet){part=i;W().yard.joint(i);if(!quiet){note='';draw();}}
+  function bend(list,at=part){
+    if(BEND.same(list,picked.bend)){note='That is as far as it goes.';return draw();}
+    if(used(park)-picked.bend.length+list.length>MOST){note=`A park holds ${MOST} pieces and sections. Remove one first.`;return draw();}
+    part=Math.min(at,list.length-1);W().yard.joint(part);const to={...picked,bend:list};drop(picked,to,!clash(park,to,picked));
   }
   function add(id){
-    if(park.items.length>=MOST){note=`A park holds ${MOST} pieces. Remove one first.`;return draw();}
-    const at=W().yard.at, want=item(id,Math.max(0,at.s-reach({id,size:pieceOf({id}).usual}).long*.3),Math.round(at.x*2)/2), o=nearest(park,want);
+    if(used(park)+placesOf(item(id,0,0))>MOST){note=`A park holds ${MOST} pieces. Remove one first.`;return draw();}
+    const at=W().yard.at, want=item(id,Math.max(0,at.s-reach(item(id,0,0)).long*.3),Math.round(at.x*2)/2), o=nearest(park,want);
     if(!o){note='There is no room left for that one.';return draw();}
     o.size=W().yard.suit(o);let why=short(o);while(why&&o.size>0){o.size--;why=short(o);}if(why){note=why;return draw();}
-    park.items.push(o);picked=o;change();if(Math.abs(o.s-at.s)>18||reach(o).long>at.far)W().yard.look(o);
+    park.items.push(o);joint(0,true);picked=o;change();if(o.bend)return shape(true);if(Math.abs(o.s-at.s)>18||reach(o).long>at.far)W().yard.look(o);
   }
   function copy(){
-    if(park.items.length>=MOST){note=`A park holds ${MOST} pieces. Remove one first.`;return draw();}
+    if(used(park)+placesOf(picked)>MOST){note=`A park holds ${MOST} pieces. Remove one first.`;return draw();}
     const o=nearest(park,{...picked,s:picked.s+reach(picked).long+6});if(!o||short(o)){note=o?short(o):'There is no room for another.';return draw();}
     park.items.push(o);picked=o;change();W().yard.look(o);
   }
@@ -86,7 +95,7 @@ export function makeBuilder(app){
 
   /* ---------- the screen ---------- */
   const SAYS={good:t=>`Lands clean, ${t.air.toFixed(1)} s in the air.`,short:()=>'Too slow here: you land short. Move it down the hill or make it smaller.',long:()=>'Too fast here: you fly past the landing. Move it up the hill or make it bigger.',hard:()=>'A hard landing. Try another size or spot.'};
-  const about=o=>{const t=W().yard.tell(o), c=cost(o), S=STYLES[style()];return `You get here at ${app.speed(t.speed)}. ${SAYS[t.says]?.(t)||''}${S.snow?` Takes ${c.snow} m³ of snow${S.hours?` and ${c.hours===1?'1 crew hour':c.hours+' crew hours'}`:''}.`:''}`;};
+  const about=o=>{const [m,h,turn]=o.bend?.[part]||[], bent=o.bend?`Section ${part+1} of ${o.bend.length}: ${m} m long, ends ${h} m up${turn?`, turns ${Math.abs(turn)}° ${turn>0?'left':'right'}`:', straight'}.`:'', t=W().yard.tell(o), c=cost(o), S=STYLES[style()];if(bent&&bending)return bent;return `You get here at ${app.speed(t.speed)}. ${SAYS[t.says]?.(t)||''}${S.snow?` Takes ${c.snow} m³ of snow${S.hours?` and ${c.hours===1?'1 crew hour':c.hours+' crew hours'}`:''}.`:''}`;};
   const nameOf=o=>{const p=pieceOf(o);return p.name+(p.sizes.length>1?' · '+p.sizes[o.size]:'');};
   function strip(){ // the whole park seen from above, the way you look down it, so the start is at the bottom: tap to go there
     const h=HILLS[park.hill], tall=h.finish/8;
@@ -115,16 +124,27 @@ export function makeBuilder(app){
     el.innerHTML=`<div class="bdTop">${button('done','Close','aria-label="Close the builder"')}<label><span class="sr">Name of this park</span><input id="bdName" maxlength="24" autocomplete="off" value="${esc(now.name)}"></label>${button('undo','↶',`aria-label="Undo" ${step?'':'disabled'}`)}${button('redo','↷',`aria-label="Redo" ${past[step+1]?'':'disabled'}`)}${button('ride','Ride','class="main"')}</div>
       <button id="bdStrip" data-b="strip" aria-label="Move along the hill">${strip()}</button>
       <div class="bdView">${button('turn','View','aria-label="Change the view"')}${button('in','+','aria-label="Closer"')}${button('out','−','aria-label="Further away"')}${button('crew',badge(),`aria-label="Ask the crew" aria-pressed="${crew}"`)}${button('score',mark(),`aria-label="How well this park flows${score?`: ${score.score} of 100`:''}" aria-pressed="${sheet}"`)}</div>
-      <p id="bdNote" role="status">${esc(note||(picked?'Drag it to move it.':park.items.length?'Tap a piece to change it. Drag the snow to move along.':'Pick a piece below to put it on the hill.'))}</p>
+      <p id="bdNote" role="status">${esc(note||(picked?picked.bend?'Pull a ball to bend it. Drag the rail to move it.':'Drag it to move it.':park.items.length?'Tap a piece to change it. Drag the snow to move along.':'Pick a piece below to put it on the hill.'))}</p>
       <footer>${crew?crewPage():sheet?scorePage():picked?`<div class="bdPicked"><div><b>${esc(nameOf(picked))}</b><span>${esc(about(picked))}</span></div>
-        <div class="bdDo">${p.sizes.length>1?button('less','Smaller',picked.size?'':'disabled')+button('more','Bigger',picked.size<p.sizes.length-1?'':'disabled'):''}${p.paint===undefined?'':button('paint',`<i style="--c:${COLOURS[picked.paint][1]}"></i>Color`,`aria-label="Change the color, now ${COLOURS[picked.paint][0]}"`)}${p.alone?'':button('copy','Copy')}${button('try','Ride it')}${button('remove','Remove')}${button('back','Done')}</div></div>`
-        :`${left()}<div class="bdGroups" role="group" aria-label="Kinds of pieces">${(HILLS[park.hill].street?['Street','City',...GROUPS.filter(g=>g!=='Street'&&g!=='City')]:GROUPS).map(g=>button('group',g,`data-v="${g}" aria-pressed="${g===group}"`)).join('')}</div>
+        <div class="bdDo">${p.bend&&bending?bendRow():`${p.bend?button('shape','Bend it','class="main"'):''}${p.kinds?button('kind',p.bend?'Material':'Another one'):p.sizes.length>1?button('less','Smaller',picked.size?'':'disabled')+button('more','Bigger',picked.size<p.sizes.length-1?'':'disabled'):''}${p.paint===undefined?'':button('paint',`<i style="--c:${COLOURS[picked.paint][1]}"></i>Color`,`aria-label="Change the color, now ${COLOURS[picked.paint][0]}"`)}${p.alone?'':button('copy','Copy')}${button('try','Ride it')}${button('remove','Remove')}${button('back','Done')}`}</div></div>`
+        :`${left()}<div class="bdGroups" role="group" aria-label="Kinds of pieces">${(HILLS[park.hill].street?['Street','Your own','City',...GROUPS.filter(g=>!['Street','City','Your own'].includes(g))]:['Jumps','Your own',...GROUPS.filter(g=>g!=='Jumps'&&g!=='Your own')]).map(g=>button('group',g,`data-v="${g}" aria-pressed="${g===group}"`)).join('')}</div>
         <div class="bdCards">${PIECES.filter(p=>p.group===group).map(p=>button('add',icon(p)+`<span>${esc(p.name)}</span>`,`data-v="${p.id}"`)).join('')}</div>`}</footer>`;
     const cards=el.querySelector('.bdCards');if(cards)cards.scrollLeft=scrolled;walk();tally();lesson?.update();
     el.style.setProperty('--foot',el.querySelector('footer').offsetHeight+'px');
     if(key)[...el.querySelectorAll('[data-b]')].find(b=>b.dataset.b===key[0]&&b.dataset.v===key[1]&&!b.disabled)?.focus({preventScroll:true});
   }
+  // The buttons that bend a rail, for the section you tapped.
+  function bendRow(){
+    const b=picked.bend, one=(what,by,text)=>button('bend',text,`data-v="${what}${by>0?'+':'-'}" ${BEND.same(BEND.press(b,part,what,by),b)?'disabled':''}`);
+    return `${b.map((_,i)=>button('part',i+1,`data-v="${i}" aria-label="Section ${i+1}" aria-pressed="${i===part}"`)).join('')}${button('grow','+',`aria-label="Add a section after this one" ${b.length<BEND.BENDS?'':'disabled'}`)}${button('trim','−',`aria-label="Take section ${part+1} off" ${b.length>1?'':'disabled'}`)}</div><div class="bdDo bdBend">${one('long',-1,'Shorter')}${one('high',-1,'Lower')}${one('turn',1,'Bend left')}${one('long',1,'Longer')}${one('high',1,'Higher')}${one('turn',-1,'Bend right')}</div><div class="bdDo">${button('shape','Back','aria-label="Stop bending"')}${button('try','Ride it')}`;
+  }
+  // While you bend it the rail stands clear of the buttons.
+  const shape=on=>{bending=on;note='';draw();if(on)W().yard.look(picked,el.querySelector('footer').offsetHeight/innerHeight);};
   const DO={
+    shape:()=>shape(!bending), part:b=>joint(+b.dataset.v), bend(b){const v=b.dataset.v;bend(BEND.press(picked.bend,part,v.slice(0,-1),v.endsWith('+')?1:-1));},
+    grow:()=>bend(BEND.more(picked.bend,part),part+1), trim:()=>bend(BEND.fewer(picked.bend,part),Math.max(0,part-1)),
+    // The next thing in the same piece that has room and that the crew can pay for.
+    kind(){const n=pieceOf(picked).sizes.length;for(let i=1;i<n;i++){const o=nearest(park,{...picked,size:(picked.size+i)%n},picked);if(o&&!short(o,picked)){Object.assign(picked,o);return change();}}note='There is no room for another one here.';draw();},
     done(){stop();app.ride();}, ride(){const l=now.first&&!now.done;stop();if(l)W().tryAt(FIRST.FROM,0);app.ride();}, undo:()=>undo(-1), redo:()=>undo(1), turn:()=>W().yard.turn(), in:()=>W().yard.zoom(.75), out:()=>W().yard.zoom(1.33),
     strip(b,e){const r=b.getBoundingClientRect();if(e.clientY)W().yard.go((r.bottom-e.clientY)/r.height*HILLS[park.hill].finish);},
     group(b){group=b.dataset.v;note='';el.querySelector('.bdCards').scrollLeft=0;draw();}, add:b=>add(b.dataset.v), less:()=>resize(-1), more:()=>resize(1), copy, remove, back:()=>pick(null),
