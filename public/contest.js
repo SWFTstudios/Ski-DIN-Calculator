@@ -348,7 +348,7 @@ export const clock=s=>s==null?'Did not finish':(s>=60?Math.floor(s/60)+':'+(s%60
 export const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 export const pointsText=v=>v==null?'–':v.toFixed(1);
 // Game cash for the first three, more against harder riders. It buys gear at the lodge (wallet.js), never real money.
-const PRIZES={easy:[40,20,10],medium:[80,40,20],hard:[150,75,35]};
+const PRIZES={easy:[15,8,4],medium:[30,15,8],hard:[60,30,15]};
 export const prize=(level,place)=>PRIZES[level]?.[place-1]||0;
 
 /* Better than what is saved? `was` and the answer are {place, best, level} for one event. A harder level beats an easier one in `place`. */
