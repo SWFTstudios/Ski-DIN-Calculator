@@ -235,19 +235,20 @@ export function snowMaterials() {
     const m = new THREE.MeshPhongMaterial({ color: '#ffffff', vertexColors: true, normalMap, normalScale: new THREE.Vector2(k, k), specular: '#2a3444', shininess: 26 });
     m.onBeforeCompile = s => { lendBeams(s); s.uniforms.lines = { value: lines }; s.uniforms.wild = { value: wild }; s.uniforms.fine = RICH.fine; s.uniforms.town = RICH.town; s.uniforms.trod = slot('trod').relief; s.uniforms.here = slot('trod').here;
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute float soft;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;${HASH}
-float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+1.),f.x),f.y);}`).replace('#include <project_vertex>', '#include <project_vertex>\nvSoft=soft;vSnow=(modelMatrix*vec4(transformed,1.)).xyz;vPatch=vec2(sn(vSnow.xz*vec2(.16,.05)),sn(vSnow.xz*vec2(.4,.16)+7.)); // slow changes, so once a corner is enough');
+attribute float soft;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;${HASH}`).replace('#include <project_vertex>', '#include <project_vertex>\nvSoft=soft;vSnow=(modelMatrix*vec4(transformed,1.)).xyz;vPatch=vec2(sn(vSnow.xz*vec2(.16,.05)),sn(vSnow.xz*vec2(.4,.16)+7.)); // slow changes, so once a corner is enough');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + BEAM + SNOW)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 rode=ridden(vSnow.xz);deep_=smoothstep(.42,.85,vSoft);rode*=1.-.93*deep_;rode*=1.-.65*smoothstep(.04,.16,1.-abs(normalize(cross(dFdx(vSnow),dFdy(vSnow))).y)); // nobody has ridden the deep snow yet
           diffuseColor.rgb*=1.-rode.z;
+          // Ice: scraped bare, blue grey and glassy, with a ragged edge.
+          float ice_=smoothstep(.12,.55,-vSoft+(sn(vSnow.xz*vec2(1.7,.7))-.5)*.35*step(.02,-vSoft));diffuseColor.rgb*=mix(vec3(1.),vec3(.70,.80,.90)*(.93+.14*sn(vSnow.xz*vec2(5.,1.3))),ice_);
           // Round the lodges people have walked it all to lumps: the scan of a trodden path, at two sizes, and a little grey.
           float busy_=town.z>0.?smoothstep(town.z,town.z*.6,length(vSnow.xz-town.xy)+(vPatch.x-.5)*30.)*here*(1.-deep_):0.;vec3 step_=vec3(0.);
           if(busy_>0.){ busy_*=.55+.45*vPatch.y;vec2 a=vSnow.xz/2.6,b=mat2(.8,.6,-.6,.8)*vSnow.xz/4.3+.37;step_=texture2D(trod,a).xyz*2.-1.004;step_.xy+=(texture2D(trod,b).xy*2.-1.004)*mat2(.8,.6,-.6,.8)*.7;
             diffuseColor.rgb*=1.-busy_*(.035+.10*clamp(length(step_.xy),0.,1.))*vec3(1.08,1.,.9); }`)
         .replace('#include <normal_fragment_maps>', `vec3 plain_=normal;
           #include <normal_fragment_maps>
-          normal=normalize(mix(normal,plain_,max(max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),.72*deep_),.7*smoothstep(.04,.16,1.-dot(plain_,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))))); if(busy_>0.)normal=normalize(mix(normal,plain_,.75*busy_)); // riders flatten the groomer's ridges
+          normal=normalize(mix(normal,plain_,max(max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),.72*max(deep_,ice_)),.7*smoothstep(.04,.16,1.-dot(plain_,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))))); if(busy_>0.)normal=normalize(mix(normal,plain_,.75*busy_)); // riders flatten the groomer's ridges
           { vec3 ax=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,az=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;normal=normalize(normal-ax*rode.x-az*rode.y+(ax*step_.x+az*step_.y)*busy_*.45);
             // The wind leaves deep snow in soft pillows with faint ripples across them.
             if(deep_>0.){ vec3 w=texture2D(normalMap,vSnow.xz*vec2(.13,.21)).xyz*2.-1.;normal=normalize(normal-(ax*w.x*1.05-az*w.y*.6)*deep_); }
@@ -256,7 +257,11 @@ float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i)
               normal=normalize(normal-(ax*k.x+az*k.y)*near*fine); } } }`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           // Sun on snow is a warm white. Shade is a soft grey blue, never as blue as the sky that lights it.
-          reflectedLight.directDiffuse*=vec3(1.16,1.13,1.08);reflectedLight.indirectDiffuse*=vec3(.90,.86,.80);
+          reflectedLight.directDiffuse*=vec3(1.16,1.13,1.08);
+          #if NUM_DIR_LIGHTS>0
+          reflectedLight.directSpecular+=ice_*vec3(.55,.62,.7)*pow(clamp(dot(reflect(-normalize(vViewPosition),normal),directionalLights[0].direction),0.,1.),22.);
+          #endif
+          reflectedLight.indirectDiffuse*=vec3(.90,.86,.80);
           reflectedLight.directSpecular+=glitter(vSnow,normalize(vViewPosition))*(1.+1.3*deep_)*smoothstep(.55,.85,dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))*reflectedLight.directDiffuse;`)
         .replace('#include <opaque_fragment>', `outgoingLight+=vec3(.90,.93,.97)*(1.-rode.z)*beams_(vSnow,inverseTransformDirection(normal,viewMatrix)); // a lamp on a helmet or a camera
           // Slopes that face the sun ease towards white, so their texture still shows.
@@ -294,7 +299,8 @@ function riddenSnow() {
     o.set([128 + 127 * clamp(dx * 1.3, -1, 1), 128 + 127 * clamp(dy * 1.3, -1, 1), 255 * clamp(.5 - (h - 1.1) * .42), 255], 4 * (j * N + i)); }
   const t = new THREE.DataTexture(new Uint8Array(o.buffer.slice(0)), N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
-const HASH = `float sh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}`;
+const HASH = `float sh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+1.),f.x),f.y);}`;
 const SNOW = `uniform sampler2D lines,trod;uniform vec3 town;uniform float wild,fine,here;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;float worn_,deep_;
 ${HASH}
 // xy: how the surface tilts, z: how much darker it is. Two sizes of the same picture, one mirrored, so the eye never finds the repeat.
@@ -378,7 +384,7 @@ export function makeMountain(course, gloom) {
       if (city) for (const at of city.seams ? city.seams(s) : [WAY]) { const k = Math.floor((at + h) / 2 / h * n); xs[k] = at - .01; xs[k + 1] = at + .01; }
       let along = 0, was = 0, under = 0; for (let i = 0; i < W; i++) {
       const k = i - out.length, x = k < 0 ? -h - out[-k - 1] : k > n ? h + out[k - n - 1] : xs[k], deep = course.snow(s, x), y = ground(s, x) + cover(deep, s, x) + (Math.abs(x) > h + 7 ? (noise(s * .8, x * .8) - .5) * .22 : 0);
-      soft.push(pipe && k >= 0 && k <= n ? 0 : deep);
+      soft.push(pipe && k >= 0 && k <= n ? 0 : deep || -(course.ice?.(s, x) || 0)); // below nothing: ice
       pos.push(cx + x, y, s); const wide = pipe && i ? x - pos[pos.length - 6] + cx : 0; if (pipe) { along += i ? Math.hypot(wide, y - was) : x; was = y; } uv.push((pipe ? along : x) / 2.4, s / 2.4);
       // Groomer passes leave a faint seam every five metres, and riders scrape the takeoffs a little bluer.
       const seam = Math.abs(((x + 2.5) / 5 % 1 + 1) % 1 - .5) > .485 ? .95 : 1, worn = 1 - .05 * noise(s * .33, x * .5), rise = wide > 0 && x * x < 400 ? Math.abs(y - under) / wide : 0, cut = rise > .06 ? 1 - .2 * Math.min(1, rise / 1.6) - .13 * noise(along * 1.9, s * .015 + 5) * Math.min(1, rise * 2) : 1, v = cut * (k < 0 || k > n ? .985 : seam * worn); under = y; if (decor.night) { const c = glow(s, x); col.push(v * c[0], v * c[1], v * c[2]); } else if (hall) { const k = v * hall.pool(s, x); col.push(k * .975 * (.6 + .4 * cut), k * .985, k); } else { const k = city?.shade ? v * city.shade(s, x) : v; col.push(k * .975 * (.6 + .4 * cut), k * .988 * (.8 + .2 * cut), k); }

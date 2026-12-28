@@ -259,11 +259,11 @@ function chain(legs){
 // The part of a list of [metres, value] between two places, moved to where that part now is.
 const part=(list,a,b,by)=>[[a,lerp(list,a)],...list.filter(([s])=>s>a&&s<b),[b,lerp(list,b)]].map(([s,v])=>[s+by,v]);
 function join(run){
-  const width=[], roughness=[], features=[], powder=[];
+  const width=[], roughness=[], features=[], powder=[], ice=[];
   for(const [i,leg] of run.legs.entries()){
     const own=TRAIL[leg.id], land=LAND.get(leg.id), last=i===run.legs.length-1, by=leg.s-leg.at, to=last?own.length:run.legs[i+1].s-by;
     const from=i?leg.at:-60, first=i?leg.at+SETTLE:0, open=leg.turn?leg.at+OPEN:0, stop=last?own.length:to-MEET, {features:mine=[],powder:deep=[],width:wide}={...land,features:vary(land.features,leg.id),...own};
-    width.push(...part(wide,from,to-(last?0:MEET),by));roughness.push([from+by,own.roughness],[stop+by,own.roughness]);
+    width.push(...part(wide,from,to-(last?0:MEET),by));roughness.push([from+by,own.roughness],[stop+by,own.roughness]);if(own.ice)ice.push([from+by,stop+by,own.ice]);
     const skip=run.skip||SKIP[run.id]||[];
     for(let f of [...mine,...wild(leg.id)]){
       if(f.s<open&&f.kind==='jump')continue;
@@ -274,7 +274,7 @@ function join(run){
     }
     for(const [a,b,...rest] of deep){const p=Math.max(a,first), q=Math.min(b,stop);if(q-p>25)powder.push([p+by,q+by,...rest]);}
   }
-  return {features,width,powder,roughness};
+  return {features,width,powder,roughness,ice:ice.length?ice:0};
 }
 // Before each turn-off, a sign on the side it goes off to.
 const LEVEL={green:'#1c9a55',blue:'#1f63e0',red:'#dd2c1c',black:'#1b1f2a',double:'#1b1f2a',free:'#c98a00',park:'#e07a12'};
@@ -291,7 +291,7 @@ export function makeCourse(way){
   return Object.assign(course({features:[...vary(land.features,run.land)||[],...wild(run.land)],powder:land.powder,width:land.width,...run,land}),{id:run.land});
 }
 const lerp=(t,s)=>{let i=1,j=t.length-1;while(i<j){const m=(i+j)>>1;if(s>t[m][0])i=m+1;else j=m;}const a=t[i-1]||t[0],b=t[i]||a;return a===b?a[1]:a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));};
-function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],groves=[],walls=[],length=400,finish=length+1e6}){
+function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],roughness=0,ramp=0,bends=[],width=[[0,40]],features=[],powder=[],ice=0,groves=[],walls=[],length=400,finish=length+1e6}){
   const STEP=.5, from=-60, n=Math.ceil((length+260)/STEP)+1, H=new Float64Array(n), G=new Float64Array(n);
   // Every jump is dug into its own step: the hill itself falls away under the landing, so you meet it at a slant, not flat.
   const steps=features.filter(f=>f.step).map(f=>{const j=build[f.kind]({...f}), a=f.s+j.knuckle-1, b=f.s+j.end-j.land*.3, soft=f.roll?f.roll+4:5;return s=>f.step*(ease((s-a+(f.roll||0)/2)/soft)-ease((s-b)/(j.land*.45)));});
@@ -350,6 +350,18 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
     }
     return soft;
   };
+  /* How icy: `ice` is how much of it there is on the run, 0 to 1, or a list: [from s, to s, how much], or a place [from s, to s, from x, to x, how icy]. Left to itself it lies in patches
+     on the steeper parts, in the middle where everybody rides and scrapes the snow off. Never in soft snow, and crews keep it off jumps and rails. */
+  const lattice=(i,j)=>{const n=Math.sin(i*127.1+j*311.7+finish)*43758.5453;return n-Math.floor(n);}, blot=(a,b)=>{const i=Math.floor(a),j=Math.floor(b),u=ease(a-i),v=ease(b-j);return (lattice(i,j)*(1-u)+lattice(i+1,j)*u)*(1-v)+(lattice(i,j+1)*(1-u)+lattice(i+1,j+1)*u)*v;};
+  const icy_=(s,x)=>{
+    let k=0;
+    const much=Array.isArray(ice)?ice.find(o=>o.length===3&&s>=o[0]&&s<o[1])?.[2]||0:ice;
+    if(Array.isArray(ice))for(const [a,b,l,r,hard] of ice)if(hard&&s>a&&s<b&&x>l&&x<r)k=Math.max(k,hard*ease(Math.min(s-a,b-s)/3)*ease(Math.min(x-l,r-x)/1.5));
+    if(much&&s>30&&s<finish-20)k=Math.max(k,ease((blot(s/19,x/5.5)-(1-.55*much))/.16)*ease((-pitch(s)-.14)/.12)*(1-ease((Math.abs(x)/half(s)-.55)/.35)));
+    if(!k)return 0;
+    for(const f of list){if(f.s-30>s)break;if(s<f.s+f.end+14&&Math.abs(x-f.x)<(f.width||f.w)/2+3)k*=1-ease(Math.min((s-f.s+30)/8,(f.s+f.end+14-s)/8));}
+    return k*clamp(1-snow_(s,x)*5,0,1);
+  };
   /* How far sideways a rider can go. Outdoors it is a few metres past the edge. Indoors there are walls, and nets nobody rides through:
      `was` is where the rider came from, so a net keeps them on their own side. */
   // Where the snow ends at rock on one side (1 left, -1 right), or far away where there is none.
@@ -374,7 +386,7 @@ function course({land,spots,legs=[],real=land&&survey(land),decor,grade=[[0,0]],
   const flights=list.filter(f=>f.kind==='stairs'), sunk=(s,x)=>{let h=0;for(const f of flights)if(Math.abs(x-f.x)<f.width/2+.1)for(const o of f.steps){const d=s-f.s-o.d;if(d>-.1&&d<o.n*TREAD)h=.2*ease(Math.min((d+.1)/.25,(o.n*TREAD-d)/.3));}return h;};
   // Every wall, sill and roof edge can be ridden too (edges.js). `grinds` is all of it, the features first, so that a number always means the same thing.
   const edges=real?.solids?edgesOf(real.solids,height):[];
-  return {real:!!real,...(edges.length?{edges,grinds:[...list,...edges],jibsAt:nearList(rails,edges)}:{}),city:real?.exact?real:null,street:!!decor?.street,...(flights.length?{sunk,treads:(s,x)=>sunk(s,x)>.03?TREAD:0}:{}),spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),wallrides:list.filter(f=>f.kind==='wall'),stands:list.filter(f=>f.kind==='stand'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,railY,...(walls.length?{walls,wallAt}:{}),...grove};
+  return {real:!!real,...(edges.length?{edges,grinds:[...list,...edges],jibsAt:nearList(rails,edges)}:{}),city:real?.exact?real:null,street:!!decor?.street,...(flights.length?{sunk,treads:(s,x)=>sunk(s,x)>.03?TREAD:0}:{}),spots,decor,length,finish,legs,roughness:rough,features:list,rails,pipes:list.filter(f=>f.kind==='pipe'),wallrides:list.filter(f=>f.kind==='wall'),stands:list.filter(f=>f.kind==='stand'),base,pitch,centre,bend,turned:s=>Math.atan(bend(s)),curve,half,room,height,bare:bed,snow:snow_,...(ice?{ice:icy_}:{}),railY,...(walls.length?{walls,wallAt}:{}),...grove};
 }
 // A plain even slope, for tests and practice.
 export const plainSlope=(degrees=10,features=[],length=1200)=>makeCourse({grade:[[-60,degrees],[length,degrees]],features,length,width:[[0,60],[length,60]]});
@@ -740,7 +752,7 @@ export const PARKCITY={
 };
 export const KILLINGTON={
   name:'Dream Maker and superpipe, Killington',land:'dreammaker',credit:SURVEY,
-  length:1780,finish:1690,roughness:.6,ramp:9,
+  length:1780,finish:1690,roughness:.6,ice:.55,ramp:9,
   powder:[[64,250,-18,-5,1],[1470,1640,8,21,.6]],
   width:[[0,30],[60,34],[260,34],[320,26],[480,28],[560,30],[1000,32],[1400,32],[1480,40],[1650,40],[1690,46],[1780,60]],
   features:[
@@ -764,7 +776,7 @@ export const KILLINGTON={
 };
 export const STEEP={
   name:'Superstar, Killington',land:'superstar',credit:SURVEY,
-  length:1030,finish:940,roughness:.6,ramp:9,
+  length:1030,finish:940,roughness:.6,ice:.8,ramp:9,
   powder:[[590,850,-20,-3,1],[60,165,6,19,.55]],
   width:[[0,30],[60,36],[500,38],[700,36],[880,36],[940,50],[1030,60]],
   features:[
@@ -870,7 +882,7 @@ const slope=([id,no,title,level,finish,fall,top])=>{
    rails, moguls and powder set out by tools/features.mjs. Those are ours, but the four snowparks are on the trails where they really are. */
 const TREMBLANT='Real ground at true length, drop, steepness and width: HRDEM Mosaic. Contains information licensed under the Open Government Licence – Canada (Natural Resources Canada). Big turns are drawn gentler than they are.\nTrail lines: © OpenStreetMap contributors (ODbL). Jumps and rails are our own. Not made by or with the resort.';
 const FOOT={South:'TREMBLANT VILLAGE',North:'NORTH SIDE',Edge:'THE EDGE',Soleil:'VERSANT SOLEIL'}, SHADE={green:'#1f7a43',blue:'#1b46d1',black:'#1c2433',double:'#1c2433'};
-const trail=([id,no,title,level,finish,fall,top,,side,kind])=>({name:'Tremblant · '+title,land:id,credit:TREMBLANT,length:finish+90,finish,ramp:9,roughness:kind==='glade'?1:level==='double'?.6:.45,
+const trail=([id,no,title,level,finish,fall,top,,side,kind])=>({name:'Tremblant · '+title,land:id,credit:TREMBLANT,length:finish+90,finish,ramp:9,roughness:kind==='glade'?1:level==='double'?.6:.45,ice:kind==='glade'?0:.6,
   decor:{see:760,title:`TREMBLANT ${top} m`,lodge:FOOT[side],
     signs:[[Math.min(22,finish/4),11,(no?no+' · ':'')+title.toUpperCase(),`${finish} m · ${fall} m down`,kind==='park'?'#e07a12':SHADE[level]],...(finish>200?[[finish-55,14,'SLOW DOWN','The end is just below','#1f7a43']]:[])],
     guns:kind==='glade'?[]:Array.from({length:Math.max(0,Math.floor((finish-60)/150))},(_,i)=>60+i*150),nets:[]}});

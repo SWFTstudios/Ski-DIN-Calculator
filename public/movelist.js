@@ -20,7 +20,7 @@ import {plainSlope,makeCourse,KNUCKLES} from './course.js';
 import {RISE,TREAD} from './city.js';
 import {grabIds,grabInfo,dial} from './rider.js';
 
-export const GROUPS=[['rails','Rails and boxes'],['street','Street and rail jams'],['takeoffs','Takeoffs'],['knuckle','Knuckle hucks'],['air','Spins and flips'],['grabs','Grabs'],['landings','Landings and falls'],['turns','Turns, stops and presses'],['foot','On foot'],['about','Getting about and standing around'],['carry','Carrying gear'],
+export const GROUPS=[['snow','Powder, ice and crud'],['rails','Rails and boxes'],['street','Street and rail jams'],['takeoffs','Takeoffs'],['knuckle','Knuckle hucks'],['air','Spins and flips'],['grabs','Grabs'],['landings','Landings and falls'],['turns','Turns, stops and presses'],['foot','On foot'],['about','Getting about and standing around'],['carry','Carrying gear'],
   ['faces','Faces and moods'],['hello','Waving and greeting'],['talk','Talking'],['shy','A crush'],['moods','Moods in the whole body'],['dance','Dancing'],['together','Two people']];
 const STEP=1/120, pi=Math.PI, rad=pi/180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
@@ -39,6 +39,10 @@ const RAILS={
   log:{path:[[0,.5],[14,.5]],w:.42,tube:true,log:true,jib:true,colour:'#6f4a30'},
   kink:{parts:[['down',5],['flat',5],['down',5]],colour:'#e9a21c'}
 };
+/* One hill with every kind of snow, one after the other: groomed, ice, cut-up snow, deep powder and groomed again. */
+const SNOWS=[[82,'ice'],[108,'crud'],[132,'deep'],[172,'groomed']];
+const everySnow=()=>keep('every',()=>({...plainSlope(13),ice:s=>s>SNOWS[0][0]&&s<SNOWS[1][0]?1:0,snow:s=>s<SNOWS[1][0]||s>SNOWS[3][0]?0:s<SNOWS[2][0]?.48:1}));
+const iceHill=()=>keep('ice',()=>({...plainSlope(13),ice:()=>1}));
 const railHill=kind=>keep('r'+kind,()=>plainSlope(9,(RAILS[kind].beside||[0]).map(x=>({kind:'rail',name:'Rail',s:100,x,...RAILS[kind]}))));
 
 // Something to get over on foot: a handrail along the hill, or a wall wide enough to stand on. You come at it from the side.
@@ -211,6 +215,8 @@ const duo=(id,name,note,one,two,{gap,who,wait=0,dance,side})=>{
     return person('together',who[i],id+(i?'+':''),name,note,{...o,secs:all,act:(p,t)=>o.act(p,t-(i?wait:0)),start:{...o.start,s:60+(side?0:d),x:side?d:0,kit:null,...(i&&!side?{turn:pi,yaw:pi,view:pi}:{})}});};
   return {...part(one,0),view:side?.35:pi/2,mate:part(two,1)};
 };
+// Soft or icy snow, one kind at a time. `inSnow` puts a move in that section.
+const inSnow=(sport,name,note,o)=>snow(sport,name,note,{group:'snow',...o});
 const weave=(wide,every)=>(p,t)=>{p.move=wide*Math.sin(t*2*pi/every);p.gas=0;};
 const aim=(p,a,k=1)=>{p.move=k*Math.sin(a*rad);p.gas=k*Math.cos(a*rad);};
 // Rolls the stick round the edge from one side to another just before the lip. This is what picks a cork, a misty or a flatspin.
@@ -236,6 +242,19 @@ const REAL={
 export const realOf=id=>{const r=REAL[id.replace('-tweaked','')];return r?{url:`https://www.youtube.com/watch?v=${r[0][0]}&t=${r[1]}s`,by:r[0][1]}:null;};
 
 export const MOVES=[
+  // Deep powder: deep-snow turns, a straight line over the pillows, and big slow turns. Then ice, cut-up snow, and every kind on one hill.
+  inSnow(SKI,'Deep powder','Boots close and both skis loaded the same. Press down through the turn, then let the snow push you up and over the top of it.',{key:'powder',v:13,deg:18,soft:1,secs:5,lead:1.6,act:weave(.5,2.5)}),
+  inSnow(SKI,'Floating over pillows','Straight down. Hips a touch back, tips up, hands in front, and the soft bumps lift you and let you down.',{key:'powder-float',v:12,deg:15,soft:1,secs:4.5}),
+  inSnow(SKI,'Big slow powder turns','Long round turns. Sink into each one and rise out of it, with the arms opening at the top.',{key:'powder-wide',v:14,deg:20,soft:1,secs:7,lead:1.6,act:weave(.62,4.2)}),
+  inSnow(SKI,'Turns on ice','Feet apart, low, hands up, chest over the outside ski. The edge chatters because it cannot bite.',{key:'ice',v:12,hill:iceHill,secs:5,lead:1.6,act:weave(.5,2.5)}),
+  inSnow(SKI,'Turns in crud','Cut-up snow. Each leg folds and stretches over its own lump, and the chest stays where it is.',{key:'crud',v:12,deg:13,soft:.45,secs:5,lead:1.6,act:weave(.45,2.5)}),
+  inSnow(SKI,'Groomer, ice, crud, powder','The same turns through all of it. Watch the feet spread on the ice, the knees work in the crud, and the body come up in the powder.',{key:'every-snow',v:11.5,hill:everySnow,secs:9,lead:.4,act:weave(.4,2.4)}),
+  inSnow(BOARD,'Deep powder','More weight on the back foot and the nose up. Lean, sink in, and let the snow lift you into the next turn, like surfing.',{key:'powder',v:13,deg:18,soft:1,secs:5,lead:1.6,act:weave(.5,2.5)}),
+  inSnow(BOARD,'Floating over pillows','Straight down. Hips over the back foot, nose clear of the snow, and the soft bumps lift you and let you down.',{key:'powder-float',v:12,deg:15,soft:1,secs:4.5}),
+  inSnow(BOARD,'Big slow powder turns','Long round surf turns on a low edge, deep in the middle and light at the top.',{key:'powder-wide',v:14,deg:20,soft:1,secs:7,lead:1.6,act:weave(.62,4.2)}),
+  inSnow(BOARD,'Turns on ice','Low over the edge with the arms out. The board chatters because the edge cannot bite.',{key:'ice',v:12,hill:iceHill,secs:5,lead:1.6,act:weave(.5,2.5)}),
+  inSnow(BOARD,'Turns in crud','Cut-up snow. Soft knees take the lumps while the head stays level.',{key:'crud',v:12,deg:13,soft:.45,secs:5,lead:1.6,act:weave(.45,2.5)}),
+  inSnow(BOARD,'Groomer, ice, crud, powder','The same turns through all of it. Low on the ice, busy knees in the crud, then back and floating in the powder.',{key:'every-snow',v:11.5,hill:everySnow,secs:9,lead:.4,act:weave(.4,2.4)}),
   huck(SKI,'Knuckle float','A small pop just before the edge, then nothing but quiet knees while the snow falls away.',{key:'knuckle-float',says:/Low and floaty/}),
   huck(SKI,'Nose drag','Off the noses, and the tips stay down to scrape the snow the whole way over.',{key:'nose-drag',press:1,keep:.8,says:/Nose drag/}),
   huck(SKI,'Nose butter 360','Carve in, roll onto the noses, tails swing round, and the arms close up after the first half turn.',{key:'knuckle-nose-butter',press:1,turn:1,stop:.62,says:/Nose butter 360/}),
@@ -282,6 +301,9 @@ export const MOVES=[
   steel(SKI,'Tail press on a barrel','Sat back until the tips lift.',{key:'tube-tail-press',kind:'barrel',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
   steel(SKI,'Nose press on a ledge','Up over the tips until the tails lift.',{key:'ledge-nose-press',kind:'ledge',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
   steel(SKI,'Tail press on a ledge','Sat back until the tips lift.',{key:'ledge-tail-press',kind:'ledge',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
+  steel(SKI,'Sliding a polished rail','Smooth steel. Nothing shakes, so the body stays quiet.',{key:'slide-steel',on:1}),
+  steel(SKI,'Sliding a concrete ledge','Rough. It rattles up the legs, the knees stay soft, and a chip tugs at your feet now and then.',{key:'slide-concrete',kind:'ledge',on:1}),
+  steel(SKI,'Sliding tree bark','The roughest. Lower, arms out, and every knot holds you back for a moment.',{key:'slide-bark',kind:'log',on:1}),
   steel(SKI,'Nose press on a log','Up over the tips until the tails lift.',{key:'log-nose-press',kind:'log',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
   steel(SKI,'Tail press on a log','Sat back until the tips lift.',{key:'log-tail-press',kind:'log',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
   steel(SKI,'Nose press on a box','Weight on the tips, tails off the box.',{key:'rail-nose',kind:'box',slide:(p,t)=>{p.gas=t>.15?1:0;}}),
@@ -343,6 +365,9 @@ export const MOVES=[
   steel(BOARD,'Tail press on a barrel','Weight on the back boot, the nose bent up in front.',{key:'tube-tail-press',kind:'barrel',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
   steel(BOARD,'Nose press on a ledge','Weight on the front boot, the tail bent up behind.',{key:'ledge-nose-press',kind:'ledge',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
   steel(BOARD,'Tail press on a ledge','Weight on the back boot, the nose bent up in front.',{key:'ledge-tail-press',kind:'ledge',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
+  steel(BOARD,'Sliding a polished rail','Smooth steel. Nothing shakes, so the body stays quiet.',{key:'slide-steel',on:1}),
+  steel(BOARD,'Sliding a concrete ledge','Rough. It rattles up the legs, the knees stay soft, and a chip tugs at your feet now and then.',{key:'slide-concrete',kind:'ledge',on:1}),
+  steel(BOARD,'Sliding tree bark','The roughest. Lower, arms out, and every knot holds you back for a moment.',{key:'slide-bark',kind:'log',on:1}),
   steel(BOARD,'Nose press on a log','Weight on the front boot, the tail bent up behind.',{key:'log-nose-press',kind:'log',slide:(p,t)=>{p.gas=t>.15?1:0;},says:/Nose press/}),
   steel(BOARD,'Tail press on a log','Weight on the back boot, the nose bent up in front.',{key:'log-tail-press',kind:'log',slide:(p,t)=>{p.gas=t>.15?-1:0;},says:/Tail press/}),
   steel(BOARD,'Nose press on a box','Front leg bent, tail in the air.',{key:'rail-nose',kind:'box',slide:(p,t)=>{p.gas=t>.15?1:0;}}),
@@ -433,7 +458,6 @@ export const MOVES=[
   snow(SKI,'Tuck','Low and narrow, hands together in front.',{key:'tuck',v:16,secs:3,act:p=>{p.gas=1;}}),
   snow(SKI,'Pushing with poles','Both poles plant ahead and drive back past the hips.',{key:'poling',v:0,deg:0,lead:.05,secs:3.4,act:p=>{p.gas=1;}}),
   snow(SKI,'Marching uphill','One ski lifted and set down ahead of the other.',{key:'march',v:0,deg:-14,secs:3.4,act:p=>{p.gas=1;}}),
-  snow(SKI,'Deep powder','Boots close, legs long, then drawn up as the skis float.',{key:'powder',v:13,deg:16,soft:1,secs:4.4,act:weave(.5,2.2)}),
   snow(SKI,'Nose butter','Weight over the tips, tails swinging round.',{key:'nose-butter',v:9,deg:6,secs:3,act:butter(1)}),
   snow(SKI,'Tail butter','Sitting back on the tails and turning.',{key:'tail-butter',v:9,deg:6,secs:3,act:butter(-1)}),
   snow(BOARD,'Linked carves','From toes to heels: the knees drive over one edge, the hips sit behind the other.',{key:'carves',v:13,secs:4.8,act:weave(.62,2.4)}),
@@ -444,7 +468,6 @@ export const MOVES=[
   snow(BOARD,'Riding switch','The other foot in front.',{key:'switch',v:10,secs:4.2,start:{heading:pi,yaw:pi},act:weave(.35,2.1)}),
   snow(BOARD,'Heel stop','Board across the hill, weight on the heels.',{key:'heel-stop',v:13,secs:3,act:(p,t)=>{p.gas=t>.4&&p.v>.3?-1:0;}}),
   snow(BOARD,'Skating','Back foot out, pushing beside the board.',{key:'skating',v:0,deg:0,lead:.05,secs:3.4,act:p=>{p.gas=1;}}),
-  snow(BOARD,'Deep powder','Back foot heavy, nose up.',{key:'powder',v:13,deg:16,soft:1,secs:4.4,act:weave(.5,2.2)}),
   snow(BOARD,'Nose butter','Over the front foot, tail swinging round.',{key:'nose-butter',v:9,deg:6,secs:3,act:butter(1)}),
   snow(BOARD,'Tail butter','Over the back foot, nose swinging round.',{key:'tail-butter',v:9,deg:6,secs:3,act:butter(-1)}),
 

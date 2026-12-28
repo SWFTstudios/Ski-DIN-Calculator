@@ -100,6 +100,9 @@ const leg=(p,i,f,o,k)=>{const n=LEG+i*3;p[n]=f;p[n+1]=o;p[n+2]=k;}, arm=(p,i,f,o
    `h` how high the seat is, `beat` where the music is. `t` is seconds. */
 // An arm up in greeting, over whatever else they do. The left one, if there is a mug in the right.
 export function waveOver(p,t,k,mug){const m=ARM+(mug?0:4), to=[2.75,.35+.28*S(t*9),.35,0];for(let i=0;i<4;i++)p[m+i]+=(to[i]-p[m+i])*k;}
+// The thigh and the knee of a strolling person through one stride, from a heel landing, in 20 steps.
+const THIGHS=[30,28,23,17,10,5,3,2,-2,-7,-11,-14,-14,-8,2,13,24,30,32,31].map(v=>v/57.3), KNEES=[14,18,19,17,13,10,10,11,11,11,10,12,20,35,55,69,72,62,42,22].map(v=>v/57.3);
+const along=(c,u)=>{const n=c.length, x=u*n, i=Math.floor(x), k=x-i, q=j=>c[(i+j+n)%n], a=q(-1), b=q(0), d=q(1), e=q(2);return b+.5*k*(d-a+k*(2*a-5*b+4*d-e+k*(3*(b-d)+e-a)));}; // through all of them, round and round
 export const POSES={
   stand(p,t,o){
     const w=S(t*.35+o.way*20)*.07;p[TILT]=w*.55;p[LEAN]=.03+S(t*1.7+o.way*9)*.008;p[TWIST]=S(t*.23+o.way*30)*.12;p[LOOK]=S(t*.4+o.way*50)*.3;p[NOD]=.03+(o.hear?up(S(t*4.4+o.way*7))*up(S(t*.7+o.way*5))*.12:0);
@@ -113,9 +116,13 @@ export const POSES={
     if(o.laugh){p[LEAN]+=-.06+S(t*17)*.02;p[NOD]-=.16;}
   },
   walk(p,t,o){
-    const a=o.stride*4.1, s=S(a), c=Math.cos(a);p[LEAN]=.09;p[TILT]=c*.045;p[TWIST]=s*.13;p[LOOK]=0;p[NOD]=.05;p[HOP]=0;
-    leg(p,0,s*.44+.04,.07,.16+up(Math.cos(a+.25))*.85);leg(p,1,-s*.44+.04,.07,.16+up(-Math.cos(a+.25))*.85);
-    arm(p,0,-s*.42,.12,.45,.1);arm(p,1,s*.42,.12,.45,.1);
+    /* Curves of a real person strolling (tools/motion/walks.py, the same recordings as walks.js): the leg you stand on is nearly straight, the knee folds late and only
+       once, the arms hang and follow. Everybody has their own amount of it, one arm always swings less, and no step is quite like the last. */
+    const a=o.stride*4.1, w=o.way*30, own=.85+.3*(o.way*7%1), s=S(a), c=Math.cos(a), odd=S(a*.31+w), late=S(a-.45);
+    p[LEAN]=.045+.05*(o.way*3%1);p[TILT]=c*.05*own+odd*.012;p[TWIST]=s*.075*own;p[LOOK]=S(t*.4+w)*.22-p[TWIST]*.7;p[NOD]=.07+.1*(o.way*5%1)+.015*Math.cos(2*a);p[HOP]=0;
+    for(const i of [0,1]){const u=((a/(2*Math.PI)+i/2-.3)%1+1)%1;leg(p,i,along(THIGHS,u),.05+.02*(o.way*11%1),along(KNEES,u));}
+    const left=.55+.45*(o.way*13%1), right=1.45-left;
+    arm(p,0,.03-late*.2*own*left,.1,.24+up(-late)*.22*left,.12);arm(p,1,.03+late*.2*own*right,.1,.24+up(late)*.22*right,.12);
     if(o.mug)arm(p,1,.35,.12,1.45,.25);if(o.plate)arm(p,0,.35,.12,1.35,.2);if(o.carry)if(o.sport==='board')arm(p,0,.05,.45,.25,.1);else arm(p,0,1.15,.1,1.35,0);
   },
   sit(p,t,o){

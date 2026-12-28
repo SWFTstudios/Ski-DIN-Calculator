@@ -157,7 +157,7 @@ export function makeDoor({P,haul,course}){
         if(P.haul||P.fix){if(P.haul&&!P.fix)haul(P);} // skis and boards stay outside
         else{
           const [tx,tz]=spotOf(r,act.out), [s,q]=r.outof(tx,tz), ds=s-P.s, dq=q-P.x, d=Math.hypot(ds,dq), way=r.p.way+(act.out?pi:0)-r.turned(P.s);act.t+=dt;
-          if(!act.going){const go=Math.min(d,1.7*dt);if(d>1e-6){P.s+=ds/d*go;P.x+=dq/d*go;}P.v=d>.05?1.2:0;P.stride+=d>.05?dt*5:0;
+          if(!act.going){const go=Math.min(d,1.4*dt);if(d>1e-6){P.s+=ds/d*go;P.x+=dq/d*go;}P.v=d>.05?1.4:0;P.stride+=d>.05?dt*5.7:0;
             const aim=d>.4?Math.atan2(dq,ds):way, off=wrap(aim-(P.base||0)-P.turn);P.turn+=off*(1-Math.exp(-9*dt));if(d<.04&&Math.abs(off)<.15||act.t>2.5){act.going=true;P.gest=act.out?PULL:PUSH;P.gestT=1e-3;act.t=0;}}
           else{P.v=0;P.turn+=wrap(way-(P.base||0)-P.turn)*(1-Math.exp(-9*dt));if(act.t>.3){r.want=1;r.till=clock+DOOR.stay;}if(act.t>.75)act=null;}
           P.yaw=P.turn;P.y=r.y+S.floor;
