@@ -36,10 +36,10 @@ feel.onended=()=>{if(!still)chapter((part+1)%chapters.length);};
 new IntersectionObserver(([e])=>{seen=e.isIntersecting;if(!seen)return feel.pause();if(still)return;if(!feel.src)return chapter(part);feel.play().catch(()=>{});},{threshold:.25}).observe(feel);
 
 /* The shelf of finished films. They open in a player with their sound on. */
-const SHELF=[['reel-'+(upright?'tall':'wide'),'The trailer'],...['Snowboard knuckle hucks','Ski knuckle hucks','Ski rail swaps','One ski and pedaling','Snowboard rails','Grabs','One long line','Colors of the night','Friends'].map((n,i)=>['clip-'+(i+1),n])];
+const SHELF=['Snowboard knuckle hucks','Ski knuckle hucks','Ski rail swaps','One ski and pedaling','Snowboard rails','Grabs','One long line','Colors of the night','Friends'].map((n,i)=>['ride-'+(i+1),n]);
 const player=$('player'), film=$('playerFilm');let showing=0;
 function watch(i){showing=(i+SHELF.length)%SHELF.length;const [f,name]=SHELF[showing];$('playing').textContent=name;film.poster=`/media/${f}.webp`;film.src=`/media/${f}.mp4`;if(!player.open)player.showModal();film.play().catch(()=>{});}
-SHELF.forEach(([f,name],i)=>{const b=make($('shelf'),'button','',()=>watch(i)), pic=document.createElement('img');pic.src=`/media/${f}.webp`;pic.alt='';pic.loading='lazy';if(f==='reel-wide')b.className='wide';b.append(pic);make(b,'b',name);});
+SHELF.forEach(([f,name],i)=>{const b=make($('shelf'),'button','',()=>watch(i)), pic=document.createElement('img');pic.src=`/media/${f}.webp`;pic.alt='';pic.loading='lazy';b.append(pic);make(b,'b',name);});
 $('prev').onclick=()=>watch(showing-1);$('next').onclick=()=>watch(showing+1);$('done').onclick=()=>player.close();film.onended=()=>watch(showing+1);
 player.onclose=()=>{film.pause();film.removeAttribute('src');film.load();};player.onclick=e=>{if(e.target===player)player.close();};
 
