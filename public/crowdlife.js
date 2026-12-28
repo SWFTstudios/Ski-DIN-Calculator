@@ -41,7 +41,7 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
       const l=c.contains('left'), y=Math.max(H*.34,W>=900&&H>600?278:0)+aside[l?0:1];aside[l?0:1]+=b.h+14;b.el.style.translate=`0 ${y.toFixed(1)}px`;put.push(l?[18,y,18+b.w,y+b.h]:[W-18-b.w,y,W-18,y+b.h]);}
     for(const b of pool){if(!(b.left>0)||!b.at)continue;const x=b.at[0]-b.w/2;let y=b.at[1]-12;for(let i=0;i<3;i++)for(const o of put)if(x<o[2]+6&&x+b.w>o[0]-6&&y-b.h<o[3]+14&&y>o[1]-14)y=o[1]-14;// No room left under the buttons at the top: this one waits.
       const top=W<600?212:W>=900&&H>600?165:58;if(y<b.at[1]-12&&y-b.h<top){b.el.hidden=true;continue;}y=Math.max(b.h+top,y);put.push([x,y-b.h,x+b.w,y]);b.el.style.translate=`${x.toFixed(1)}px ${(y-b.h).toFixed(1)}px`;}
-    const o=ring&&ready()&&pocket>0&&(P.foot||P.v<3)&&!P.hang?target():null, at=o&&far(o)<FAR&&spot(up(o.p)[0],o.p.y+o.tall*(low(o.p)?.35:.66),up(o.p)[2],true);if(ring){ring.hidden=!at;if(at)ring.style.translate=`calc(${at[0].toFixed(1)}px - 50%) calc(${at[1].toFixed(1)}px - 50%)`;}
+    const o=ring&&(kept()||(ready()&&pocket>0&&(P.foot||P.v<3)&&!P.hang?target():null)), at=o&&far(o)<FAR&&spot(up(o.p)[0],o.p.y+o.tall*(low(o.p)?.35:.66),up(o.p)[2],true);if(ring){ring.hidden=!at;if(at)ring.style.translate=`calc(${at[0].toFixed(1)}px - 50%) calc(${at[1].toFixed(1)}px - 50%)`;}
     let n=0;for(const b of balls.list){place.position.set(...b.at);place.updateMatrix();mesh.setMatrixAt(n++,place.matrix);}mesh.count=n;mesh.instanceMatrix.needsUpdate=true;
   }
 
@@ -128,7 +128,11 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
     if(fun<0&&still){fun=4;const o=near().find(o=>rand()<(social.gauge(o.id)>.3?.2:social.nature(o.id)==='joker'&&social.gauge(o.id)>-.1?.07:0));if(o&&toss(o,{k:.6,why:{why:null,out:true}}))fun=75;}
   }
   /* You throw one: at whoever is nearest to the middle of where you look, or straight ahead. `look` is how far the camera is turned from the way you face. */
-  function target(){const w=way(P)+course().turned(P.s)+(P.view||0);return aimed(hand(P,tall()),w,people.map(o=>({at:up(o.p),o})))?.o||null;}
+  // Somebody you tapped on. The ring stays on them for a while, and a snowball goes to them.
+  let focus=null, till=0;
+  function pick(o,talks=false){focus=o;till=clock+(talks?18:12);if(talks)return;const g=social.gauge(o.id), n=note(o);n.hey=clock;social.saw(o.id,o.name);say(o,line(g<-.22?SAY.cold:g<-.06?SAY.wary:social.met(o.id)?SAY.yo:SAY.hey,{},rand),{now:true});}
+  const kept=()=>{if(focus&&(clock>till||!people.includes(focus)||far(focus)>30))focus=null;return focus;};
+  function target(){const w=way(P)+course().turned(P.s)+(P.view||0);const f=kept();if(f&&aimed(hand(P,tall()),w,[{at:up(f.p),o:f}],1.3))return f;return aimed(hand(P,tall()),w,people.map(o=>({at:up(o.p),o})))?.o||null;}
   const ready=()=>on.balls&&mode==='live'&&!(cool>0||P.toss>0||P.tumble>0||P.fix||P.rail||P.surface==='air'||P.item||P.haul&&P.foot&&P.pole);
   function pitch(at=null){
     if(!ready())return false;
@@ -183,6 +187,6 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
   }
   // After a contest everyone remembers how it went. Losing to you is no reason to be cross: they liked the contest.
   function results(m){const t=m.table?.(), me=t?.findIndex(o=>o.you);if(!t||me<0)return;const about=m.event?.name||'';t.forEach((o,i)=>{if(!o.you)social.did(hillId(o.name),i>me?'beat':'lost',{name:o.name,about});});}
-  function clear(){for(const b of pool){b.left=0;b.el.hidden=true;}if(ring)ring.hidden=true;balls.clear();mesh.count=0;later.length=0;ask=null;P.toss=0;}
-  return {step,clear,social,pitch:()=>pitch(),answer,on,get asks(){return ask&&P.v<2.5?ASKS:null;}, get asking(){return ask?.o.name||'';}, get pocket(){return pocket;}, get target(){const o=target();return o&&far(o)<FAR?o:null;}, get can(){return on.balls&&mode==='live';}, say, get people(){return people;}, balls:balls.list};
+  function clear(){for(const b of pool){b.left=0;b.el.hidden=true;}if(ring)ring.hidden=true;focus=null;balls.clear();mesh.count=0;later.length=0;ask=null;P.toss=0;}
+  return {step,clear,social,pick,pitch:()=>pitch(),answer,on,get asks(){return ask&&P.v<2.5?ASKS:null;}, get asking(){return ask?.o.name||'';}, get pocket(){return pocket;}, get target(){const o=target();return o&&far(o)<FAR?o:null;}, get can(){return on.balls&&mode==='live';}, say, get people(){return people;}, balls:balls.list};
 }

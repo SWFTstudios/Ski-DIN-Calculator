@@ -75,6 +75,11 @@ test('friends see you sit, hold and wave, and the server lets every move through
   const m=[pack(a,c,1),pack(b,c,1.066)];assert.ok(m[0].byteLength<=+/MOVE = (\d+)/.exec(readFileSync(new URL('../src/room.js',import.meta.url),'utf8'))[1]);
   for(const u of [0,.3,.5,.8,1]){blend(p,open(m[0],c),open(m[1],c),u,c);for(const k of ['hang','item','gest'])assert.ok(p[k]===a[k]||p[k]===b[k],k);}
 });
+test('tap on somebody and they come over to talk, on foot or on skis, and somebody who sits waits for you',()=>{
+  for(const foot of [true,false]){const v=visit(), {P}=v, p=v.folk.folk.find(p=>p.who&&!p.staff&&p.doing==='stand'&&p.spot);P.foot=foot;const [s,x]=v.folk.way.free(p.s+7,p.x);v.put({s,x});const step=t=>{for(let i=0;i<t*60;i++){P.v=0;v.hang.step(1/60);v.folk.step(1/60,{me:P});}};
+    assert.ok(v.hang.call(p));assert.match(P.msg,/is coming over/);assert.equal(v.hang.calling,p);step(12);assert.equal(v.hang.talk?.name,p.who.name,'foot '+foot);assert.ok(Math.hypot(p.s-P.s,p.x-P.x)<2.2);assert.ok(Math.abs(P.s-s)<.01,'you did not move');assert.ok(v.hang.answer(0));v.hang.close();step(1);assert.ok(!p.meeting);}
+  const v=visit(), p=v.folk.folk.find(p=>p.who&&p.h&&p.doing==='sit'), at=[p.s,p.x];v.put({s:p.s+6,x:p.x});assert.ok(v.hang.call(p));assert.match(v.P.msg,/^Go over to/);v.run(1);assert.deepEqual([p.s,p.x],at);v.put({s:p.s+2,x:p.x});v.run(.2);assert.equal(v.hang.talk?.name,p.who.name);
+});
 test('friends come over and sit down with you',()=>{
   const v=visit('laps',60), o=empty(v,o=>o.do==='sit'&&/ fire /.test(o.group)&&v.folk.spots.filter(q=>q.group===o.group&&!q.who).length>2);
   for(const p of v.folk.folk)if(p.who&&!p.staff)v.friends.add(p.who,9);v.put({s:o.s+.5,x:o.x});v.run(.1);v.tap('Sit by the fire');v.run(12);

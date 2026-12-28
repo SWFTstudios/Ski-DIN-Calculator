@@ -10,6 +10,8 @@ A run doesn't have to end at the finish. Step out of your skis and the village i
 
 The i-th person at a base is always the same person (`whoIs`), with the same name, clothes and character. Friendships live only on the device (`steez-friends` in local storage). At Friend they wave, know you, share a trail and come and sit with you.
 
+Tap or click on somebody (`tapOn` in world.js) to talk to them: they come over, or wave from their seat until you get there (`call` in hangout.js). It works on skis once you have stopped. A rider on the hill says hello instead, and your next snowball goes to them.
+
 Friends online send a line as its number, checked by `src/room.js` (`SAYS` must equal the length of `LINES`). There is no typed chat, because children play. A move message must fit `MOVE` in `src/room.js`; `test/hangout.test.mjs` checks it.
 
 Not there in split screen, lessons, replays and indoors. Names, characters, dances and how fast a marshmallow browns are our own choices.
