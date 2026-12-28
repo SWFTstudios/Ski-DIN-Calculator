@@ -81,7 +81,7 @@ export function spawn(course,s=0,x=0){
     touchAge:2,touchForce:0,absorb:0,fold:0,prepare:0,balanceArm:0,
     skiFlex:{left:0,right:0},skiHalf:.83,skiWidth:.088,edgeBias:0,skid:0,laid:0,railSupport:0,
     runners:[{y:0,v:0},{y:0,v:0}],neck:0,head:null,spring:0,press:0,impact:0,phase:0,edge:0,brake:0,down:0,downSide:1,
-    startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,sideTime:0,oneSki:0,tapped:-1,crossing:0,leg:Math.max(0,(course?.legs||[]).findLastIndex(l=>l.s<=s)),buffer:0,cue:'',
+    startYaw:0,fromRail:false,entry:0,chain:[],points:0,msg:'',ttl:0,sideTime:0,sideWay:0,oneSki:0,tapped:-1,crossing:0,leg:Math.max(0,(course?.legs||[]).findLastIndex(l=>l.s<=s)),buffer:0,cue:'',
     own:false,rooms:false,behind:0, // own: a person is steering, so nothing else may. rooms: the lodge doors work (inside.js). behind: which way their camera looks, measured from the trail
     base:0,swing:0,woods:0,on:-1, // free roam: which way the camera looks, how fast that turns, metres ridden through trees, and which trail you are on
     move:0,gas:0,weight:0,hand:0,held:false,grabbed:'',bank:0,tip:0,tipV:0,wob:0,missed:null,
@@ -154,7 +154,7 @@ export function nearby(p,course){
   let best=null;
   for(const f of steels(p,course)){
     const v=p.v*Math.cos(askew(f,p)), d=along(f,p), dx=Math.abs(beside(f,p));
-    if(dx<1.85+f.w/2 && d>=f.on-v*(f.bonk?.65:.55)-.3 && d<(f.bonk?f.on-v*.2:f.off-.3-v*.42) && (!best||dx<Math.abs(beside(best,p))))best=f;
+    if(dx<1.85+f.w/2 && d>=f.on-v*(f.bonk||dx<.5&&p.own?.65:.55)-.3 && d<(f.bonk?f.on-v*.2:f.off-.3-v*.42) && (!best||dx<Math.abs(beside(best,p))))best=f;
   }
   return best;
 }
@@ -189,12 +189,18 @@ function guide(p,course,dt){
 }
 /* Steel is solid. Come at the side or the end of it with your feet below the top and what counts is how fast you go into it, not how fast you go:
    brushing along it only turns you, but skis driven under it, into it or against a post stop dead while the rest of you keeps going. */
+const TUCKED=.3; // m your knees can still lift your skis when the end of a rail comes at you
+const TRIP=9.5; // m/s, and faster than this no foot is quick enough
 const HEAD=2; // metres of room it takes to ride underneath
 const CLIP={beginner:3.6,intermediate:3,advanced:2.5}; // m/s into the steel
 function clip(p,course,f,side,front){
   if(!p.own||p.missed===f&&p.save>0||p.din>50||p.slip||p.slipOff||p.straddle||p.tumble||p.foot||p.done)return false;
   const off=askew(f,p), into=p.v*(front?Math.cos(off):Math.max(0,-side*Math.sin(off)))/(course.cushion||1); // made-up mountains are kinder
   if(into<(CLIP[p.level]||2.5)||f.giant&&course.railY(f,f.s+clamp(along(f,p),f.on,f.off))-course.height(p.s,p.x)<.6)return false; // skis glance off the ends of giant rails, which lie across the trails half in the snow
+  // The end of a low one only trips you: a foot goes out, you lose half your speed and carry on beside it.
+  if(front&&p.surface!=='air'&&into<TRIP&&course.railY(f,f.s+f.on)-course.height(p.s,p.x)<.5){
+    p.missed=f;wobble(p,.8,side);p.v*=.5;p.chain=[];p.bank=p.entry=0;p.impact=Math.max(p.impact,.5);announce(p,'Tripped on the end');return false;
+  }
   const came=motionOf(p,course);came.tripped=.12;
   const v=p.v, air=p.surface==='air';p.missed=f;if(!fall(p,Math.max(v,7.2),into*.8,front?Math.sign(beside(f,p))||1:side,course,came)){wobble(p,.8,side);p.v*=.6;return false;}
   if(!air)finishButter(p,true);
@@ -217,6 +223,11 @@ function guardEdges(p,course,oldX,oldS){
     const at=beside(f,p), side=Math.sign(beside(f,{s:oldS,x:oldX}))||Math.sign(at)||1, limit=f.w/2+.05+span;
     if(at*side>=limit)continue;
     const front=along(f,{s:oldS,x:oldX})<f.on;
+    // Nearly high enough: the knees come up and you scrape on over the end of it.
+    const short=course.railY(f,f.s+d)-p.y;
+    if(front&&!f.bonk&&p.surface==='air'&&!p.slip&&short<TUCKED/2&&p.vy>-1.2&&Math.abs(at)<grip(f)/2+.3&&Math.abs(askew(f,p))<.5){
+      p.y=course.railY(f,spot(f,p));p.v*=1-.35*short;contact(p,course,f);if(p.rail){p.tipV+=(Math.sign(p.tip)||1)*short;p.impact=Math.max(p.impact,.3+short);return;}
+    }
     if((!front||Math.abs(at)<f.w/2+(p.level==='beginner'?.08:.2))&&clip(p,course,f,side,front))return;
     const off=askew(f,p);put(f,p,d,side*limit);const by=side*Math.max(.03,off*side)-off;p.turn+=by;p.yaw+=by;p.startYaw+=by; // skis and all
     if(p.surface==='snow' && !p.missed && d<f.off-3 && !p.slip){announce(p,f.bonk?'Pop to tap it':'Pop to get on');p.missed=f;}
@@ -253,6 +264,11 @@ export function loadPad(p,x,y,course,tweak=false){
   else p.tweak=tweak;
 }
 function latePop(p){p.popped=true;p.vy+=power(p)*.55;announce(p,'Late pop');}
+// Rolled off the end of a rail a moment before you let go: there is still a push in it, enough to reach the next one if it is close.
+function lateHop(p,course){
+  const f=onward(p,course,p.railFlight.rail), t=p.airTime;p.railFlight.auto=false;
+  p.vy+=f?clamp(reachFor(p,course,f,power(p),Math.max(1.6,p.v))-p.vy+p.v*p.grade,0,SPRUNG):power(p)*.55;p.resume=false;p.airTime=t;announce(p,'Late pop');
+}
 function crouch(p){p.low=true;p.lowTime=0;p.noseReady=p.gas<.3;}
 function spring(p,course){
   if(p.way)p.gasReady=false; // the stick was loading the tail, so it must not brake until it has been let go
@@ -676,12 +692,12 @@ export function pop(p,course){
     launch(p,impulse*.45);announce(p,'Popped early');
     return;
   }
-  if(p.rail&&!p.combo&&p.sideTime>.12){hopOff(p,course,impulse);return;}
   const next=p.rail&&onward(p,course,p.rail);
-  if(next&&p.level!=='advanced'){const need=reachFor(p,course,next,impulse,Math.max(1.6,p.v));if(need<SPRUNG)impulse=need;}
+  if(p.rail&&!p.combo&&p.sideTime>(next&&!acrossFrom(p,course,p.sideWay)?.34:.12)){hopOff(p,course,impulse);return;} // with a rail right ahead, a short push is only for balance
+  if(next){const need=reachFor(p,course,next,impulse,Math.max(1.6,p.v));if(need<SPRUNG)impulse=need;}
   if(p.rail&&p.parked)p.v=Math.max(p.v,.6);
   const a=targetEntry(p,course);
-  if(a?.assisted){
+  if(a&&(a.assisted||!a.f.bonk&&Math.abs(a.x)<.6+a.f.w/2)){ // you jump as hard as it takes, whoever does the aiming
     impulse=reachFor(p,course,a.f,impulse,vs);
   }
   launch(p,impulse,a);
@@ -691,7 +707,9 @@ function reachFor(p,course,f,impulse,vs){
   const at=spot(f,p), near=Math.max(.34,(f.s+f.on-at)/vs+.03), far=Math.max(near,Math.min(.47,(ahead(f)-at)/vs-.03));
   const c=1/Math.hypot(1,p.grade), rise=t=>((course.railY(f,at+vs*t)+.01-p.y)/t+FALL*t/2)/c-p.v*p.grade;
   if(f.bonk)return clamp(rise(Math.max(.24,(f.s+f.on+.1-at)/vs)),.7,5);
-  return Math.max(.7,clamp(impulse,rise(near),Math.max(rise(near),rise(far))));
+  // Popped late, right in front of it: a short, hard jump, as hard as legs can.
+  const left=(f.s+f.on-at)/vs, quick=left>.06&&left<.31?Math.min(4.2,rise(left+.02)):0;
+  return Math.max(.7,quick,clamp(impulse,rise(near),Math.max(rise(near),rise(far))));
 }
 // Seconds until you come down to the height of a rail that is beside you or ahead.
 const airLeft=(p,course,f)=>{const top=course.railY(f,Math.max(spot(f,p),f.s+f.on));return (p.vy+Math.sqrt(Math.max(0,p.vy*p.vy+2*FALL*(p.y-top))))/FALL;};
@@ -707,13 +725,17 @@ function onward(p,course,from){
 }
 /* Hold the stick to one side and pop: you hop off a rail, box or ledge to that side. If another one runs beside it there, you land on that instead. */
 const HOP=2.3; // m/s sideways
-function hopOff(p,course,impulse){
-  const from=p.rail, side=Math.sign(p.move);pushOff(p);const vs=Math.max(1.6,p.v);let to=null, least=3.4;
+function acrossFrom(p,course,side){
+  const vs=Math.max(1.6,p.v);let to=null, least=3.4;
   for(const f of steels(p,course)){
-    if(f===from||f.bonk||Math.abs(askew(f,p))>.2)continue;
+    if(f===p.rail||f.bonk||Math.abs(askew(f,p))>.2)continue;
     const d=along(f,p), dx=beside(f,p)*-side;
     if(dx>.5&&dx<least&&d>=f.on-vs*.55-.3&&d<f.off-.3-vs*.42){least=dx;to=f;}
   }
+  return to;
+}
+function hopOff(p,course,impulse){
+  const from=p.rail, side=p.sideWay||Math.sign(p.move);pushOff(p);const vs=Math.max(1.6,p.v);const to=acrossFrom(p,course,side), least=to?beside(to,p)*-side:3.4;
   // Riders who ride without help jump across by themselves, and have to land it.
   const helped=to&&p.level!=='advanced';
   if(helped)impulse=reachFor(p,course,to,impulse,vs);
@@ -738,6 +760,7 @@ export function release(p,course){
   if(spent||p.surface!=='air')return;
   // Only letting go pops. Held past the lip you just roll off it, and letting go a hair late still helps a little.
   if(p.resume&&!p.popped&&!p.fromRail&&p.airTime<LATE){latePop(p);p.fresh=true;}
+  else if(p.resume&&p.railFlight?.auto&&!p.float&&p.airTime<LATE)lateHop(p,course);
   p.resume=false;
   p.liftAt=p.airTime;p.again=false;p.sector=null;p.carry=false;
 }
@@ -797,20 +820,23 @@ function collect(p,course,dt){
 }
 // Off your feet: from here the body falls by itself.
 function down_(p,course){p.surface='snow';p.slip=false;p.rail=p.slipOff=p.straddle=null;p.windup=null;p.held=p.low=false;p.pitch=p.spin=p.flip=p.lean=p.axis=0;p.holds={};p.grabs=[];p.down=1;}
-const CATCH=1.22;
+const CATCH=1.22, REACH_FOR=.12; // m a leg reaches further out for steel than where your feet hang
+// The ski that is on it, or the nearer one if you came down just beside it and a leg went out for it.
+const footing_=(p,f)=>railSupport(p,f)||(beside(f,p)*Math.cos(p.yaw-slant(f,p))<0?1:2);
 function contact(p,course,rail,rideOn=false,tube=null){
   if(rail&&p.float){settle(p,course,rail);return;}
   const came=Object.assign(motionOf(p,course),{yaw:p.yaw,pitch:p.pitch,spin:p.spin}), last=p.fromRail&&p.railFlight?.rail, gapped=rail&&last&&last!==rail&&!p.crossing;p.railFlight=null;p.float=false;p.tapped=-1;p.sideTime=p.oneSki=0;
   if(rail){const y=p.yaw;lineUp(rail,p);came.yaw+=p.yaw-y;p.twirl=p.spin;}const at=rail?spot(rail,p):0;
   const slope=tube?0:rail?(course.railY(rail,at+.2)-course.railY(rail,at-.2))/.4:(course.height(p.s,p.x)-(course.open?course.height(p.s-.15*Math.cos(going(p)),p.x-.15*Math.sin(going(p))):course.height(p.s-.15,p.x)))/.15;
-  p.railSupport=rail&&!p.board&&p.level==='advanced'?railSupport(p,rail):0;
+  p.railSupport=rail&&!p.board&&p.level==='advanced'?footing_(p,rail):0;
   const single=p.railSupport===1||p.railSupport===2;
   const bent=rail?slant(rail,p):0, drift=rail?p.v*Math.sin(p.turn-bent):0, level=rail?p.v*Math.cos(p.turn-bent):p.v; // only the part of your speed that points down the rail carries on along it
   const c=1/Math.hypot(1,slope), hit=(tube?tube.hit:Math.max(0,(level*slope-p.vy)*c))/(course.cushion||1); // speed into the snow
   const along=Math.max(0,(tube?tube.along:level*c+p.vy*slope*c)-(rail?SLICK[rail.box?'box':'rail']:SCRUB)*hit); // and speed along it
   const way=rail?bent:p.turn, turn=p.yaw-p.startYaw;
   const snap=Math.round((p.yaw-way)/(rail?pi/2:pi))*(rail?pi/2:pi)+way;
-  const allowed=!rail&&kindly(p,hit)?FORGIVE*Math.min(1,knack(p,'landing')):(p.level==='beginner'?(rail?1.17:1.59):p.level==='intermediate'?(rail?.77:1.04):(rail?.58:.82))*(p.loose&&p.level!=='beginner'?.75:1)*(rail?1:knack(p,'landing'));
+  const allowed=!rail&&kindly(p,hit)?FORGIVE*Math.min(1,knack(p,'landing')):(p.level==='beginner'?(rail?1.17:1.59):p.level==='intermediate'?(rail?.77:1.04)
+    :rail?.9:p.fromRail&&hit<4?1.15:.82)*(p.loose&&p.level!=='beginner'?.75:1)*(rail?1:knack(p,'landing'));
   // Measure before the simulation aligns the bases to the landing.
   const error=p.yaw-snap;
   const flat=!rail && hit>(p.level==='advanced'?9.5:13);
@@ -885,9 +911,9 @@ function contact(p,course,rail,rideOn=false,tube=null){
       if(p.level==='advanced'){
         // Repeatable entry. Lateral momentum and residual rotation disturb
         // balance most when the feet land away from the rail centre.
-        p.tip=off*.62;
-        if(single)p.tip+=.18*(p.railSupport===1?-1:1)*Math.cos(p.yaw-bent);
-        p.tipV=clamp(drift*.48+off*hit*.12+Math.sin(error)*Math.abs(p.spin)*.1,-2,2);
+        p.tip=off*.4;
+        if(single)p.tip+=.1*(p.railSupport===1?-1:1)*Math.cos(p.yaw-bent);
+        p.tipV=clamp(drift*(p.crossing?.12:.3)+off*hit*.06+Math.sin(error)*Math.abs(p.spin)*.05,-1.4,1.4);
         p.wob=(at-rail.s)*.45;
       }else{
         const kept=p.fromRail?p.tip*.6:0;p.tip=kept+(p.approach?.assisted?(p.approach.side||(Math.random()<.5?-1:1))*.12:off*.5+(Math.random()<.5?-.06:.06));p.tipV=p.approach?.assisted?0:clamp(drift*.45,-1.6,1.6);p.wob=Math.random()*6;
@@ -961,7 +987,12 @@ function contact(p,course,rail,rideOn=false,tube=null){
 // a 270 out, advanced riders keep direct control of rotation.
 function spotRail(p,course,dt){
   const flight=p.railFlight;
-  if(!flight||p.slip||p.level==='advanced')return false;
+  if(!flight||p.slip)return false;
+  if(p.level==='advanced'){ // the turn is yours. All it needs to know is what is coming, for the feet to square up to
+    if(p.airTime<=dt*1.1){const f=flight.rail, over=t=>p.y+p.vy*t-FALL*t*t/2, v=Math.max(.1,p.v), time=(ahead(f)-spot(f,p))/v, n=onward(p,course,f), t=n&&(n.on-along(n,p))/v;
+      flight.steel=!!p.crossing||!flight.off&&time>0&&over(time)<=course.railY(f,ahead(f))||!!n&&over(t)>course.railY(n,n.s+n.on)-.3;}
+    return false;
+  }
   if(Math.abs(p.gas)>.4&&p.flipReady){p.railFlight=null;return false;}
   // Popped halfway round a butter: finish on the nearest quarter.
   const w=flight.way||0, square=Math.round((p.startYaw-w)/(pi/2))*pi/2+w, start=p.startYaw;
@@ -1045,6 +1076,10 @@ function rotate(p,dt){
     const home=p.fromRail&&Math.abs(p.spin)<1?p.before||0:0, away=p.yaw-p.turn-home+p.spin*.13;
     const goal=p.turn+home+half*Math.round(away/half*(p.fromRail?.96:1));
     p.spin=follow(p.spin,clamp((goal-p.yaw)*11,-12,12),16,dt);
+  } else if((p.railFlight||p.approach)&&(p.airTime>.04||p.railFlight?.auto)){
+    // With the stick let go your feet square up by themselves, the short way: to the steel you are about to land on, or back under you.
+    const steel=p.railFlight?p.railFlight.steel:true, step=steel?half/2:half, home=steel?0:p.before||0, away=p.yaw-p.turn-home+p.spin*.13;
+    p.spin=follow(p.spin,clamp((home+step*Math.round(away/step*(steel?1:.96))+p.turn-p.yaw)*13,-13,13),p.railFlight?.auto?26:16,dt);
   } else p.spin=follow(p.spin,0,8,dt);
   p.yaw+=p.spin*dt;
   if(inverted){
@@ -1093,8 +1128,8 @@ function grab(p,dt){
 /* How a slide stays up: a body on a rail is a pole balanced on a fingertip. Any lean grows by itself until you push back. You push back by pedaling:
    one foot shoves forward and the other pulls back, and the shoulders turn the other way against them. The shove is what saves you, and the legs are
    only so long, so quick small pushes work and one long hold runs out. */
-const WOBBLE={beginner:[4.6,1.7,.9],intermediate:[7,1.5,1.4],advanced:[8.5,1.4,1.5]}, SHOVE=.3, PUSH=7; // SHOVE: m/s of tipping one full pedal stroke takes off, PUSH: what holding it does
-const THROW={beginner:.9,intermediate:1.7,advanced:2.2}; // how hard a swap wants to carry on past where you stopped it
+const WOBBLE={beginner:[4.6,1.7,.9],intermediate:[7,1.5,1.4],advanced:[7.4,1.7,1.35]}, TEETER=.5, HANG={beginner:.25,intermediate:.3,advanced:.35}, SHOVE=.3, PUSH=7; // SHOVE: m/s of tipping one full pedal stroke takes off, PUSH: what holding it does
+const THROW={beginner:.9,intermediate:1.7,advanced:1.8}; // how hard a swap wants to carry on past where you stopped it
 const OUTWARD={beginner:.07,intermediate:.12,advanced:.2}; // how much of the push a curved rail gives you tips you towards the outside of the bend
 function balance(p,dt){
   const f=p.rail||p.railFlight.rail, [grow,damp,shake]=WOBBLE[p.level]||WOBBLE.beginner, thin=f.w>1.4?.35:f.w>.4?.8:1.15;
@@ -1103,17 +1138,22 @@ function balance(p,dt){
     if(Math.abs(p.tip)<.3)p.centerTime+=dt;
   }
   p.wob+=dt;
+  // Leaning a long way out, your arms go round and your hips swing back in: it still tips you, but slowly enough to do something about it.
+  const out=Math.abs(p.tip), leans=out<TEETER?p.tip:Math.sign(p.tip)*(TEETER+(out-TEETER)*(HANG[p.level]??.3));
   // Loading an end with pop held, the stick is busy turning you, so your hips do the balancing. The faster you spin, the harder that gets.
   const busy=!!p.combo, easy=busy?.3:1;
   const nudge=easy/knack(p,'rails')**2*(1+.22*Math.abs(p.pivotRate))*shake*clamp(.7+.025*p.v,.75,1.3)*(1+.24*Math.abs(p.press))*(Math.sin(p.wob*2.3)+.6*Math.sin(p.wob*5.1+1));
   // Pop held with the stick right over to one side is getting ready to hop off, so it hardly tips you.
-  const ready=p.low&&!busy&&Math.abs(p.move)>.72?.25:1;
+  const ready=p.low&&!busy&&Math.abs(p.move)>.55&&p.tip*p.move>-.1?.15:1, set=p.low&&!busy&&p.lowTime<.7?ready<1?.35:.75:1; // knees bent for a hop, you are steadier for a moment
   // A push that is only saving your balance is not a wish to hop off.
-  p.sideTime=p.rail&&!busy&&Math.abs(p.move)>.72&&!(p.tip*p.move<-.15)?p.sideTime+dt:0;
+  // With pop held it is one, and a thumb that shakes a little is still holding.
+  const wish=p.rail&&!busy&&Math.abs(p.move)>(p.tip*p.move<-.15?p.low?.9:9:p.low?.55:.72);
+  if(wish&&p.move*p.sideWay<0)p.sideTime=0;
+  if(wish){p.sideTime=Math.min(.45,p.sideTime+dt);p.sideWay=Math.sign(p.move);}else p.sideTime=p.rail&&p.low?Math.max(0,p.sideTime-1.5*dt):0;
   // Light on a kink there is little to push against.
   const grip=clamp(p.load,.45,1), shove=busy?0:p.move*ready, was=p.pedal;
   p.pedalV+=dt*(260*(shove-p.pedal)-27*p.pedalV);p.pedal=clamp(p.pedal+p.pedalV*dt,-1.1,1.1);
-  p.tipV+=dt*(easy*grow*thin*p.tip-(busy?3*p.tip:0)-(f.slant&&p.rail?OUTWARD[p.level]*p.v*p.v*(f.slant(along(f,p)+.4)-f.slant(along(f,p)-.4))/.8:0)+nudge*thin+shove*PUSH*grip-damp*p.tipV)+SHOVE*grip*(p.pedal-was);
+  p.tipV+=dt*(easy*set*grow*thin*leans-(busy?3*p.tip:0)-(f.slant&&p.rail?OUTWARD[p.level]*p.v*p.v*(f.slant(along(f,p)+.4)-f.slant(along(f,p)-.4))/.8:0)+nudge*thin+shove*PUSH*grip-damp*p.tipV)+SHOVE*grip*(p.pedal-was);
   p.tip+=p.tipV*dt;
   // Lean that far on skis and only one of them is still down. Hold it there and it counts.
   p.oneSki=!p.board&&p.rail&&Math.abs(p.tip)>.42&&Math.abs(Math.cos(acrossSteel(p)))>.7?p.oneSki+dt:0;
@@ -1471,10 +1511,11 @@ function tick(p,course,dt,board,poles){
     if(course.block&&crash(p,course))return;
     if(!p.slip)for(const f of steels(p,course)){
       const at=spot(f,p), before=spot(f,{s:was,x:side}), off=Math.abs(beside(f,p));
+      {const gap=f.s+f.on-at, t=gap/Math.max(1,p.v);if(gap>0&&t<.1&&!f.bonk&&off<grip(f)/2+.3&&Math.abs(askew(f,p))<.5){ // the knees are already coming up for it
+        const short=course.railY(f,f.s+f.on)+.01-p.y-p.vy*t+FALL*t*t/2;if(short>0&&short<TUCKED)p.y+=short*Math.min(1,dt/t);}}
       if(at<f.s+f.on-.25||at>ahead(f)+(f.bonk?.3:0)||course.open&&Math.abs(askew(f,p))>1)continue;
       if(f.bonk){const top=course.railY(f,at);if(p.tapped!==f.s&&off<f.w/2+.3&&p.y<top+.1&&p.y>top-.3)tap(p,course,f);continue;}
-      const top=course.railY(f,at), catchAt=grip(f)/2+.3+(p.level==='beginner'?.2:p.level==='intermediate'?.08:0);
-      if(!board&&p.level==='advanced'&&!railSupport(p,f))continue;
+      const top=course.railY(f,at), catchAt=grip(f)/2+.3+(p.level==='beginner'?.2:p.level==='intermediate'?.08:REACH_FOR);
       if(p.y<=top && prev>=course.railY(f,before)-.03 && off<catchAt && p.vy<p.v*(top-course.railY(f,at-.2))/.2+.02){p.y=top;contact(p,course,f);if(p.rail)return;break;}
     }
     const astride=p.slipOff?.how==='astride'&&p.slipOff.f, on=astride&&along(astride,p);
@@ -1504,7 +1545,7 @@ function tick(p,course,dt,board,poles){
       }
     }
     d+=p.v*c*(rail.slant?Math.cos(rail.slant(d)):1)*dt;at=rail.s+d;put(rail,p,d,follow(x,line,9,dt));if(rail.slant)p.turn=rail.slant(d);
-    if(!board&&p.level==='advanced')p.railSupport=railSupport(p,rail);
+    if(!board&&p.level==='advanced')p.railSupport=footing_(p,rail);
     p.y=course.railY(rail,Math.min(at,ahead(rail)));p.vy=p.v*c*g;
     if(push>G*.3)jolt(p,(push-G*.3)*dt);
     {const was=p.drop;[p.drop,p.dropV]=stretch(p.drop,p.dropV,push,c,SINK[p.level]??1.3,dt);
