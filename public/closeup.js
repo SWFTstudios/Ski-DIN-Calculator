@@ -9,7 +9,7 @@ import {moodAt} from './feelings.js';
 import {eyeTo,join,standing} from './meet.js';
 import {DANCE,DANCES,FOOD,LOUNGE,MUG,SIT,WARM,WAVE} from './lounge.js';
 const to=(v,k,by)=>v<k?Math.min(k,v+by):Math.max(k,v-by), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-const NEAR=13, FAR=16, APART=['glide','lift','in','door','rack']; // metres, and what people do with skis on or behind a door
+const NEAR=13, FAR=16, APART=['glide','lift','in','door','rack','throw','pose','photo','build']; // metres, and what people do with skis on, behind a door, or in a way only people.js knows
 const HANGS={sit:SIT,eat:SIT,warm:WARM,dance:DANCE,dj:DANCE}, DARK=['#57341f','#7a4c30'], MID=['#a06a45','#c98f68'];
 // Haircuts for people on the hill, by hair and by face. Nobody gets a wacky one: those are for players.
 const CURLY=[['fade','skinfade','waves','curls','twists','locs','cornrows'],['boxbraids','locs','puffs','afro','pony','braids']], STRAIGHT=[['crop','fade','slick','curtains','mullet','buzz'],['long','wavy','bob','pony','braids','highpony','fringe']];

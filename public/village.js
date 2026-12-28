@@ -21,6 +21,11 @@ export const KIT={
   // A picnic table for four, and a tall one to stand at.
   table:()=>({size:[1.9,.8],spots:[[-.45,.72,pi,'eat',{h:.45}],[.45,.72,pi,'eat',{h:.45}],[-.45,-.72,0,'eat',{h:.45}],[.45,-.72,0,'eat',{h:.45}]]}),
   tall:p=>({size:[.8,.8],spots:ring(3,.95,'stand',{},p.u)}),
+  // Things going on out in the open: two by two throwing snow, friends having their picture taken, a snowman being built, and places people walk to and look round.
+  snowfight:p=>({spots:Array.from({length:(p.n||2)*2},(_,i)=>{const k=i%2, r=i>>1;return [(r-((p.n||2)-1)/2)*2.1+(k?.4:0),k?3.1:-3.1,k?pi:0,'throw',{n:i}];})}),
+  picture:p=>({spots:[...Array.from({length:p.n||4},(_,i)=>{const x=i-((p.n||4)-1)/2;return [x*.66,-1.4+.09*x*x,-x*.12,'pose',{n:i}];}),[0,1.7,pi,'photo',{n:9}]]}),
+  snowman:()=>({size:[1.1,1.1],spots:ring(3,1.22,'build',{},.7)}),
+  stroll:p=>({spots:[[0,0,p.u*2.3,'stroll',{}]]}),
   chat:p=>({spots:ring(p.n||3,.72+.06*(p.n||3),'stand',{},p.u*1.7)}),
   bench:()=>({size:[1.7,.4],spots:[[-.42,0,0,'sit',{h:.45}],[.42,0,0,'sit',{h:.45}]]}),
   hut:p=>({size:[3.6,2.6],spots:[[-.7,.35,0,'serve',{y:.15}],...Array.from({length:6},(_,i)=>[.7+.12*Math.sin(i*2),2.1+.95*i,pi,'queue',{n:i}])]}),
@@ -84,6 +89,23 @@ const ROAM={
 };
 export const styleOf=name=>BASES[name]||REMOTE;
 
+/* ---------- filling it with people ----------
+   What is laid out above leaves gaps, and a village is only alive when those are full of people too. Each of these goes to the first open place that is
+   clear of everything else. The middle stays free, so that you can ride in and come to a stop. */
+const ROOM={snowfight:4.3,picture:2.5,snowman:2,chat:1.15,stroll:.45};
+function fill(out,big,side,f,lodge){
+  const spots=[], walls=[], add=p=>{const k=KIT[p.kind](p), c=Math.cos(p.turn), n=Math.sin(p.turn);if(k.size)walls.push([p.u,p.v,c,n,k.size[1]/2,k.size[0]/2]);for(const [x,z] of k.spots||[])spots.push([p.u+z*c-x*n,p.v+z*n+x*c]);if(p.deck)walls.push([p.u+(p.d+p.deck)/2*c,p.v+(p.d+p.deck)/2*n,c,n,p.deck/2+1.4,p.w/2+.6]);};
+  for(const p of out)add(p);
+  const clear=(u,v,r)=>spots.every(([a,b])=>Math.hypot(a-u,b-v)>r+.75)&&walls.every(([a,b,c,n,d,w])=>{const s=u-a, x=v-b;return Math.hypot(Math.max(0,Math.abs(s*c+x*n)-d),Math.max(0,Math.abs(x*c-s*n)-w))>r+.6;});
+  const want=[['snowfight',1,1,2,2],['picture',0,1,2,2],['snowman',1,1,1,1],['chat',2,9,18,26],['stroll',3,10,20,28]];let i=0;
+  for(const [kind,...n] of want)for(let k=0;k<n[big];k++)for(let t=0;t<70;t++){
+    const r=ROOM[kind]+(kind==='chat'?.12*(k%3):0), u=(big?37:50)+(big?47:22)*roll(++i,11), v=(roll(i,12)*2-1)*(big?side-2:18);
+    if(Math.abs(v)<(u<58?3.4:1.1)+r||u>78&&Math.abs(v)<lodge/2+1||!clear(u,v,r))continue;
+    const p={kind,u,v,turn:kind==='picture'||kind==='snowfight'?2*pi*roll(i,13):0,n:kind==='chat'?2+(k*7)%4:kind==='snowfight'?big>1&&!k?3:2:kind==='picture'?3+k:0};out.push(p);add(p);break;
+  }
+  return out;
+}
+
 /* ---------- laying one out ----------
    You arrive at u=0 heading along u, with the lodge straight ahead. The middle stays open for riders to come to a stop. `side` is how far out the edge of
    the snow is, so buildings along the sides stand clear of it. `lift` is where the lift leaves from, if the village has to draw one. */
@@ -93,7 +115,7 @@ function plan(b,name,{side=36,lift=null}={}){
   if(lift)out.push({kind:'lift',u:lift[0],v:lift[1],turn:0});
   if(!b.big){
     put('lodge',74,0,pi,{w:12,d:8,floors:1,col:col(0),roof:top(0),name,deck:2.4});put('fire',62,-11,.6);put('table',64,9,pi/2,{shade:0});put('table',66,13.5,pi/2,{shade:0});put('rack',68,-6.6,pi);put('rack',68,6.6,pi);put('chat',57,10,0,{n:3});put('bench',69,-13,pi);put('pile',78,14,0);put('pile',72,-20,1);put('tree',82,-15,0);put('tree',80,18,0);
-    return out;
+    return fill(out,0,side,f,12);
   }
   const town=b.big>2, w=town?34:b.big>1?28:20, floors=town?3:2;
   put('lodge',101,0,pi,{w,d:14,floors,col:col(0),roof:top(0),name,deck:6});
@@ -127,7 +149,7 @@ function plan(b,name,{side=36,lift=null}={}){
   for(let i=0;i<(town?26:34);i++){const e=i%2?1:-1, u=34+82*roll(i,5), v=e*(side+(town?33:20)+22*roll(i,6));put('tree',u,v*f,0,{k:.95+.85*roll(i,7)});}
   // Strings of bulbs over the dance floor and the tables, as pairs of ends from one side to the other.
   put('lights',0,0,0,{lines:b.dj?[[48,side+1,48,14],[48,14,68,14],[68,14,68,side+1],[48,14,68,side+1],[68,14,48,side+1],[54,-20,54,-side+1],[54,-20,76,-19],[76,-19,76,-side+1],[54,-side+1,76,-19],[76,-side+1,54,-20]]:[[56,-19,56,-32],[56,-19,74,-19],[74,-19,74,-32],[56,-32,74,-19]]});
-  return out;
+  return fill(out,b.big,side,f,w);
 }
 
 /* Puts a plan on the ground. `s`, `x` and `way` are where u and v start from and which way u goes. */

@@ -44,7 +44,7 @@ test('poses stay finite for every thing you can do',()=>{
 test('talking makes friends, and they are the same person next time',()=>{
   const v=visit(), {P}=v, p=v.folk.folk.find(p=>p.who&&!p.staff&&p.doing==='stand'&&p.spot);v.put({s:p.s+1,x:p.x});v.run(.1);
   const o=v.hang.offers().find(o=>o.label.startsWith('Talk to'));o.run();const t=v.hang.talk;assert.ok(t.line.length>10);assert.equal(t.answers.length,5);assert.equal(new Set(t.tags.map(a=>a[0])).size,5,'one answer of every mood');v.run(.5);
-  assert.ok(v.hang.answer(0));const menu=v.hang.talk.answers;assert.ok(menu.includes('Riding')&&menu.includes('You and them')&&menu.includes('Do something'),'then it is your turn: '+menu);
+  assert.ok(v.hang.answer(t.tags.findIndex(a=>TEMPERS[p.who.temper].likes.includes(a[0]))));const menu=v.hang.talk.answers;assert.ok(menu.includes('Riding')&&menu.includes('You and them')&&menu.includes('Do something'),'then it is your turn: '+menu);
   v.hang.answer(menu.indexOf('Riding'));const was=v.hang.talk;assert.equal(was.answers.length,5);assert.equal(was.answers.at(-1),'Something else');v.hang.answer(4);assert.deepEqual(v.hang.talk.answers,menu,'and back');
   v.hang.answer(menu.indexOf('Riding'));const ask=v.hang.talk.answers[0];v.hang.answer(0);assert.equal(v.hang.talk.you,ask);assert.ok(!v.hang.talk.answers.includes(ask),'asked once');v.hang.answer(0);assert.equal(v.hang.talk.tags.length,5);assert.ok(v.hang.talk.tags.every(a=>a[0]),'now they bring something up');v.hang.answer(0);
   v.run(40);assert.ok(v.hang.talk,'no hurry');v.run(25);assert.equal(v.hang.talk,null);

@@ -11,6 +11,8 @@ const hashOf=t=>{let h=2166136261;for(const c of String(t)){h^=c.charCodeAt(0);h
 export const dice=seed=>{let a=seed>>>0;return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};};
 /* Who the i-th person of a base is. Always the same person, with the same clothes, whenever you come back. */
 export function whoIs(base,i,staff){const id=`${base}#${staff?'s':''}${i}`, h=hashOf(id), first=hashOf(base)%NAMES.length;return {id,name:NAMES[(first+(staff?NAMES.length-1-i:i)*5)%NAMES.length],temper:KINDS[(h>>>5)%KINDS.length],seed:h,staff:!!staff};}
+/* Who is about at a base: first the ones you know (`own`, their numbers), then everybody else in turn, nobody twice, however big the crowd. */
+export function whosHere(base,own=[]){const order=[...own], met=new Set(own);let next=0;return (i,staff)=>{while(!staff&&order.length<=i){if(!met.has(next))order.push(next);next++;}return whoIs(base,staff?i:order[i],staff);};}
 
 /* Sal, who runs Second Chair at every base and turns up in the story: always the same person, whoever else is about. `look` goes over how people.js would
    dress a stranger, and `look.body` over the detailed rider of closeup.js. */
