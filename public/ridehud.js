@@ -73,6 +73,8 @@ function makeRideHud(o){
     },
     paused(on){if(on){mode('paused');gauge.classList.remove('on');}else if(state==='paused')mode('stand');},
     // Said by the score in the middle, so the top line need not say it too.
+    // What a landing paid towards your skills (storyui.js), after its points.
+    xp(n){if(score.className==='won')score.insertAdjacentHTML('beforeend',` <i>${n} XP</i>`);},
     says:msg=>!!msg&&(msg===told||score.className==='open'&&score.firstChild.textContent===msg),
     camera(){flash=performance.now()+1500;$('camPick').classList.add('flash');},
     unit(){read.unit='';},
