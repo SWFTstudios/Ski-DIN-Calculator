@@ -13,8 +13,8 @@ export function makeHangUI({world,online,about,lift,rest,shop,shelf,clear,card,p
   let had='';
   function money(p){const on=!!(p?.foot&&H()?.there), t=on?`$${WALLET.cash()} · Energy ${Math.round(WALLET.energy())}`:'';if(t===had)return;had=t;purse.hidden=!on;purse.textContent=t;}
   function draw(){
-    const p=world()?.stats();money(p);if(lines===true&&!online.company)lines=false;const t=talk(), key=t?JSON.stringify([t.name,t.level,t.you,t.line,t.answers,t.tags,t.note,t.heart,t.pic,at]):'';if(key===drawn)return;const was=!!drawn;drawn=key;
-    card.hidden=!t;document.body.classList.toggle('chatting',!!t);document.body.classList.toggle('shopping',!!t&&!!(H()?.goods?.open||H()?.teller));if(!!t!==was&&p){clear();hush=performance.now();}if(!t)return;
+    const p=world()?.stats();money(p);if(lines===true&&!online.company)lines=false;const t=talk(), key=t?JSON.stringify([t.name,t.level,t.you,t.line,t.answers,t.tags,t.over,t.note,t.heart,t.pic,at]):'';if(key===drawn)return;const was=!!drawn;drawn=key;
+    card.hidden=!t;card.classList.toggle('small',!!t?.over);document.body.classList.toggle('duo',!!t?.over);document.body.classList.toggle('chatting',!!t);document.body.classList.toggle('shopping',!!t&&!!(H()?.goods?.open||H()?.teller));if(!!t!==was&&p){clear();hush=performance.now();}if(!t)return;
     const el=(tag,text,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;}, head=el('header'), name=el('b',t.name);
     if(t.line)name.translate=false;head.append(name);if(t.level>=0){const pips=el('span','','pips');pips.setAttribute('role','img');pips.setAttribute('aria-label',t.levelName);for(let i=1;i<4;i++)pips.append(el('i','',i<=t.level?'on':''));if(t.heart)pips.append(el('b','♥','love'));head.append(pips,el('small',t.note||(t.mood?`${t.levelName} · ${t.mood}`:t.levelName)));}else if(t.note)head.append(el('small',t.note));
     if(t.pic){const i=el('i','','pic');i.setAttribute('aria-hidden','true');i.style.cssText=t.pic;head.prepend(i);}

@@ -619,7 +619,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function atTown(dt,eye){
     const v=nearest(villageOf(course),P.s,P.x)?.base||null, room=device.phone?step<2?32:56:step<2?60:130;
     if(townOf?.v!==v||townOf.c!==course||townOf.crowded!==crowded||townOf.room!==room){townOf={v,c:course,crowded,room};town.fill(course,v,v?atBase(placeOf(where,mountainOf(where)),day,room,crowded,v.big):0,mountain.ground,v&&castOf(v.name));}
-    town.draw(dt,{me:P,hidden:unseen,eye,tall:me?.H,alone:!!den||split.on||!!reel});crowdUp();if(venue.on)venue.draw(dt,{eye:cam.position,riders:match?[P,...match.rivals.map(r=>r.b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)]:[P],room:fans()});atLodge(dt);
+    town.draw(dt,{me:P,hidden:unseen,eye,tall:me?.H,alone:!!den||split.on||!!reel,clear:duo&&!duo.none&&browse.k>.3&&browse.eye?inShot:null});crowdUp();if(venue.on)venue.draw(dt,{eye:cam.position,riders:match?[P,...match.rivals.map(r=>r.b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)]:[P],room:fans()});atLodge(dt);
     const crowd=(den?indoors:town).folk;P.folk=P.foot&&crowd?crowd.folk.filter(o=>o.doing!=='in'&&!o.up&&Math.abs(o.s-P.s)<3&&Math.abs(o.x-P.x)<3):NOBODY;P.bend=P.foot&&den?den.base.bend:null;P.walls=P.foot?(den?den.base:villageOf(course))?.walls||NOBODY:NOBODY; // handling.js: you turn a shoulder to get by, in the lodges too
   }
   // Hands that meet and eyes that find each other (meet.js): with whoever you talk to at the base, or a friend online who stands in front of you.
@@ -652,13 +652,39 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const pals=makeFriends(), castOf=name=>{const own=pals.list(name).map(f=>f.id.split('#')[1]).filter(k=>/^\d+$/.test(k)).map(Number).slice(0,24), left=[];for(let i=0;left.length<160;i++)if(!own.includes(i))left.push(i);const order=[...own,...left];return (i,staff)=>whoIs(name,staff?i:order[i],staff);};
   // Things to do at the base while you are off your skis (hangout.js).
   /* While you shop the camera goes to the thing you look at, or round to your front when you have it on (shopping.js). It eases there and back. */
-  const inShot=(x,z)=>{const {eye:e,at:a}=browse, u=a.x-e.x, v=a.z-e.z;if(hang.teller&&Math.hypot(x-a.x,z-a.z)<.6)return false;const k=Math.max(0,Math.min(1,((x-e.x)*u+(z-e.z)*v)/(u*u+v*v||1)));return Math.hypot(x-e.x-u*k,z-e.z-v*k)<.8;}; // who stands between the camera and what you look at
+  const inShot=(x,z)=>{const {eye:e,at:a}=browse, u=a.x-e.x, v=a.z-e.z;if(hang.teller&&Math.hypot(x-a.x,z-a.z)<.6)return false;const k=Math.max(0,Math.min(1,((x-e.x)*u+(z-e.z)*v)/(u*u+v*v||1)));return hang.partner?k<.88&&Math.hypot(x-e.x-u*k,z-e.z-v*k)<1.2:Math.hypot(x-e.x-u*k,z-e.z-v*k)<.8;}; // who stands between the camera and what you look at
   // Someone with a part of the story to tell gets the picture to themselves.
   const keeper=()=>{const p=hang.teller;if(!p)return null;const [a,z]=den.into(p.s,p.x), [b,c]=den.into(P.s,P.x), d=Math.hypot(b-a,c-z)||1, u=(b-a)/d, v=(c-z)/d, f=den.S.floor;return {at:[a,f+1.3,z],eye:[a+u*1.75+v*.4,f+1.6,z+v*1.75-u*.4],me:false};};
+  /* Talking with somebody: the picture moves round to the side, so you see both of you and what you do with your hands and faces. It comes back when you say goodbye.
+     Of a few places it takes the first with nothing in the way. With none, the camera stays where it was and the words are on the card. */
+  let duo=null;const put3=o=>[course.centre(o.s)+o.x,o===P||den?P.y:o.y??course.height(o.s,o.x),o.s];
+  function talkShot(){
+    const p=hang.partner;if(!p||split.on||solo||reel||filmed()||course.city?.inside){duo=null;hang.over=false;return null;}
+    const a=put3(P), b=put3(p), m=a.map((v,i)=>(v+b[i])/2), d=Math.max(.6,Math.hypot(b[0]-a[0],b[2]-a[2])), u=[(b[0]-a[0])/d,(b[2]-a[2])/d], wide=Math.max(cam.aspect<1?0:4.6,(d/2+.7)/(.4245*cam.aspect));
+    const spotOf=(side,D,lean)=>{const x=-u[1]*side-u[0]*lean, z=u[0]*side-u[1]*lean, n=Math.hypot(x,z);return [m[0]+x/n*D,m[2]+z/n*D];};
+    if(duo?.p!==p){const side=Math.sign((cam.position.x-m[0])*-u[1]+(cam.position.z-m[2])*u[0])||1;duo={p,none:true};
+      search:for(const k of [1,.85,.7])for(const [sd,lean] of [[side,.35],[-side,.35],[side,0],[-side,0],[side,.8],[-side,.8]]){const [x,z]=spotOf(sd,wide*k,lean);let ok=true;for(let i=2;i<7&&ok;i++){const q=i/6, X=m[0]+(x-m[0])*q, Z=m[2]+(z-m[2])*q;ok=!hang.blocked(Z,X-course.centre(Z))&&(den||mountain.ground(Z,X-course.centre(Z))<m[1]+1.2);}
+        if(ok&&den)ok=clip(den,[m[0],m[1]+1.3,m[2]],[x,m[1]+1.5,z])>.97;if(ok){duo={p,sd,lean,D:wide*k};break search;}}}
+    hang.over=!duo.none;if(duo.none)return null;
+    const [x,z]=spotOf(duo.sd,duo.D,duo.lean);return {eye:new THREE.Vector3(x,Math.max(m[1]+1.45,den?-1e9:mountain.ground(z,x-course.centre(z))+.7),z),at:new THREE.Vector3(m[0],m[1]+.95+(cam.aspect<1?.06:.035)*.849*duo.D,m[2])};
+  }
+  /* What the two of you say, over your heads. The tail (`--t`) points at whoever talks, also when the bubble has to stay inside the picture. */
+  const words=['','you'].map(c=>{const q=document.createElement('q'), n=document.createElement('b'), t=document.createElement('span');q.className='bubble ours '+c;q.hidden=true;n.translate=false;q.append(n,t);document.getElementById('crewTags')?.append(q);return {q,n,t,was:'',at:0};});
+  function sayAbove(){
+    const t=hang.over&&browse.k>.5&&mode==='ride'?hang.talk:null;let floor=1e9, box=null;const w=canvas.clientWidth, h=canvas.clientHeight;
+    for(const [i,o] of words.entries()){const text=t?i?t.you:t.line:'', p=i?P:hang.partner;if(!text||!p){if(!o.q.hidden){o.q.hidden=true;o.was='';}continue;}
+      if(text!==o.was){o.was=text;o.n.textContent=i?'':t.name;o.n.hidden=!!i;o.t.textContent=text;o.at=performance.now();o.q.hidden=false;o.q.style.animation='none';o.w=o.q.offsetWidth;o.h=o.q.offsetHeight;o.q.style.animation='';}
+      const q=put3(p), tall=i?me.H:(p.look.cm||172)/100;v3.set(q[0],q[1]+tall*(p.h||i&&P.hang===1?.82:1.04)+.04,q[2]).project(cam);const X=(v3.x+1)/2*w, Y=(1-v3.y)/2*h, tx=X;let x=Math.max(10,Math.min(w-10-o.w,X-o.w/2)), y=Math.max(66,Y-12-o.h), up=false;
+      // Next to theirs if there is room on your side, else above it.
+      const hits=()=>box&&x<box[2]+8&&x+o.w>box[0]-8&&y<box[3]+8&&y+o.h>box[1]-8;if(hits()){const x2=X<(box[0]+box[2])/2?box[0]-10-o.w:box[2]+10;if(x2>=10&&x2+o.w<=w-10&&tx>x2+14&&tx<x2+o.w-14)x=x2;}
+      if(box&&x<box[2]+8&&x+o.w>box[0]-8&&y<box[3]+8&&y+o.h>box[1]-8){y=box[1]-o.h-10;up=true;}
+      o.q.classList.toggle('last',!!i&&(performance.now()-o.at>5000||y<8));o.q.classList.toggle('up',up);o.q.style.setProperty('--t',Math.max(20,Math.min(o.w-26,X-x)).toFixed(0)+'px');o.q.style.translate=`${x.toFixed(1)}px ${y.toFixed(1)}px`;if(!i)box=[x,y,x+o.w,y+o.h];}
+  }
   function shopShot(real,fov){
-    const s=den&&!reel?hang.goods.shot(me.H,cam.aspect<.8)||keeper():null;if(!!s!==browse.on){browse.on=!!s;lens();}
+    const s=den&&!reel?hang.goods.shot(me.H,cam.aspect<.8)||keeper():null, two=s?null:talkShot();if(!!(s||two)!==browse.on){browse.on=!!(s||two);lens();}
+    if(two){const k=browse.k>.02?1-Math.exp(-real*5):1;if(!browse.eye){browse.eye=two.eye.clone();browse.at=two.at.clone();}browse.eye.lerp(two.eye,k);browse.at.lerp(two.at,k);browse.me=true;}
     if(s){const out=([x,y,z])=>{const [a,b]=den.outof(x,z);return new THREE.Vector3(course.centre(a)+b,den.y+y,a);}, at=out(s.at), eye=out(s.eye), k=browse.k>.02?1-Math.exp(-real*5):1;if(!browse.eye){browse.eye=eye.clone();browse.at=at.clone();}browse.eye.lerp(eye,k);browse.at.lerp(at,k);browse.me=s.me;}
-    browse.k=Math.max(0,Math.min(1,browse.k+(s?real*1.7:-real*2.2)));if(!browse.k){if(browse.eye){browse.eye=browse.at=null;me.root.visible=true;}return fov;}
+    browse.k=Math.max(0,Math.min(1,browse.k+(s||two?real*1.7:-real*2.2)));if(!browse.k){if(browse.eye){browse.eye=browse.at=null;me.root.visible=true;}return fov;}
     const k=browse.k*browse.k*(3-2*browse.k), was=cam.quaternion.clone();cam.position.lerp(browse.eye,k);cam.up.set(0,1,0);cam.lookAt(browse.at);cam.quaternion.copy(was.slerp(cam.quaternion.clone(),k));cam.updateMatrixWorld();
     me.root.visible=browse.me||browse.k<.3;return fov+(46-fov)*k;
   }
@@ -924,7 +950,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         if(!steady)cam.rotateZ(roll+P.ripple*.12*held.hand);
         hand.step(cam,real,P,f?f.src:handT,{much:held.hand,loose:steady?0:held.loose*(1-hold)});
       }
-      if(browse.k||browse.on||den)fov=shopShot(real,fov);
+      if(browse.k||browse.on||den||hang.partner||duo)fov=shopShot(real,fov);sayAbove();
       if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*(snap?1:1-Math.exp(-real*(view==='eye'?9:3)));cam.updateProjectionMatrix();}
       if((running||f?.hear)&&span>0)listen(f,span,dt);
       cut=snap;snap=false;if(left)left.visible=true;

@@ -12,6 +12,8 @@ The i-th person at a base is always the same person (`whoIs`), with the same nam
 
 Tap or click on somebody (`tapOn` in world.js) to talk to them: they come over, or wave from their seat until you get there (`call` in hangout.js). It works on skis once you have stopped. A rider on the hill says hello instead, and your next snowball goes to them.
 
+While you talk the picture moves to the side, so both of you are in it (`talkShot` in world.js), and the words are in bubbles over your heads (`sayAbove`). The card only holds what you can say. Where the view is blocked the camera stays and the words are on the card.
+
 Friends online send a line as its number, checked by `src/room.js` (`SAYS` must equal the length of `LINES`). There is no typed chat, because children play. A move message must fit `MOVE` in `src/room.js`; `test/hangout.test.mjs` checks it.
 
 Not there in split screen, lessons, replays and indoors. Names, characters, dances and how fast a marshmallow browns are our own choices.
@@ -22,6 +24,7 @@ Not there in split screen, lessons, replays and indoors. Names, characters, danc
 - `public/lodge.js`: what Second Chair, Sal's shop in the lodge, sells. You try things on anywhere but buy at Sal's counter inside the lodge (docs/inside.md), or at the lodge door where there is no room. Add a piece there, then run `node tools/thumbs.mjs --lodge`. The jacket prints are in body.js and the ski graphics in kit.js.
 - After a chat it is your turn: give them what you hold, or ask them to the fire or to dance (`asksFor`, `askThem`). They keep a place for you and remember it the next time.
 - A sweetheart is one person at a time, from Crew up. Some kindly say no, are asked only once and stay friends. It is a heart next to the name and warm words, nothing more, because children play. Keep it that way.
+- Sweet talk (`SWEETS` in talks.js) is for somebody you have met: kind words and time together, never looks, bodies or touching. Some kindly say no and are not asked again. With a sweetheart it is only for them.
 - Everything people say is written by hand. Elombe chose picked replies for everyone: no typing and no AI answers.
 - A topic can be kept for people who know you well (`level`), a sweetheart (`heart`) or one person by name (`who`).
 

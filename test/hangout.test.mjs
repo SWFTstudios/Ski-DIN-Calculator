@@ -62,13 +62,20 @@ test('every question has an answer from every kind of person, and nobody can be 
   assert.equal(Object.keys(EXTRA).length,TOPICS.length);const ctx={name:'Sam',trail:'Main Street',board:true};
   for(const [id,[name,hint,list]] of Object.entries(SUBJECTS)){assert.ok(name&&hint);for(const [key,say,mood,back] of list){assert.ok(say.length<48,say);assert.ok(MOODS[mood],key);assert.deepEqual(Object.keys(back).sort(),Object.keys(TEMPERS).sort(),id+key);}}
   for(let i=0;i<60;i++){const f=makeFriends(store()), who=whoIs('A LODGE',i), c=makeChat(who,f,ctx,dice(i));let got=0,n=0;
-    for(let s;s=c.subjects()[0];)for(const q of c.about(s[0])){const r=c.put(s[0],q.key);assert.ok(!/[{}]|undefined/.test(q.say+r.line),r.line);got+=r.plus;n++;}
+    for(let s;s=c.subjects()[0];)for(const q of c.about(s[0])){const r=c.put(s[0],q.key);if(!r)break;assert.ok(!/[{}]|undefined/.test(q.say+r.line),r.line);got+=r.plus;n++;}
     assert.ok(n>=27);assert.ok(got<=6,'three questions count');}
 });
 test('somebody who is annoyed with you wants a sorry first',()=>{
   const f=makeFriends(store()), who=whoIs('A LODGE',3);let now=1e12;const S=makeSocial({friends:f,store:store(),now:()=>now});for(let i=0;i<4;i++){S.did(who.id,'snake',{name:who.name});now+=61e3;}assert.ok(S.gauge(who.id)<-.06);
   const c=makeChat(who,f,{name:'Sam'},dice(2),{social:S});assert.equal(c.say(),null);assert.equal(c.subjects()[0][0],'us');assert.equal(c.about('us')[0].say,'Sorry I snaked you');
   const was=S.gauge(who.id);assert.equal(c.put('us','sorry').plus,0);assert.ok(S.gauge(who.id)>was);assert.ok(!usList(who,S).some(q=>q[0]==='sorry'),'said once');
+});
+test('sweet talk is for somebody you have met, can be turned down kindly, once, and stays with your sweetheart',()=>{
+  const all=Array.from({length:40},(_,i)=>whoIs('A LODGE',i)), yes=all.filter(fond), no=all.find(w=>!fond(w)), f=makeFriends(store()), chat=w=>makeChat(w,f,{name:'Sam'},dice(4)), has=w=>chat(w).subjects().some(s=>s[0]==='sweet');
+  assert.ok(!has(yes[0]),'not with a stranger');for(const w of [yes[0],yes[1],no])f.add(w,3);assert.ok(has(yes[0])&&has(no));
+  const c=chat(yes[0]), q=c.about('sweet');assert.equal(q.length,4);assert.ok(q.every(o=>o.kind==='sweet'));assert.ok(c.put('sweet',q[0].key).line.length>5);
+  const d=chat(no), r=d.put('sweet',d.about('sweet')[0].key);assert.ok(r.no);assert.equal(d.put('sweet','cocoa'),null);assert.ok(!has(no),'never pushed');
+  f.add(yes[0],20);askThem(yes[0],f,'heart');assert.ok(has(yes[0]));assert.ok(!has(yes[1]),'only them');askThem(yes[0],f,'part');assert.ok(!has(yes[0]));
 });
 test('friends see you sit, hold and wave, and the server lets every move through',()=>{
   const c=makeCourse({...RUNS.laps,id:'laps'}), a=spawn(c,20,0), b=spawn(c,20,0), p=spawn(c,20,0);Object.assign(a,{foot:true});Object.assign(b,{foot:true,hang:SIT,hangK:.1,item:2,itemIn:.1,gest:3,gestT:.1});

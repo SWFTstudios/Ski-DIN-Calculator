@@ -1,6 +1,6 @@
 /* The people at the base as people: names, characters, what they say, and who your friends are. No graphics and no network in here.
    Everything they say is written below. Nothing is typed, nothing is made up on the spot, and nothing leaves this device. */
-import {ASK_ME,CROSS,EXTRA,SUBJECTS,US,moodOf,usList} from './talks.js';
+import {ASK_ME,CROSS,EXTRA,KINDLY,SUBJECTS,SWEET,SWEETS,US,moodOf,usList} from './talks.js';
 const NAMES=['Maya','Jonas','Priya','Theo','Lumi','Mateo','Saga','Kofi','Hana','Felix','Noor','Oskar','Ines','Wren','Dario','Aiko','Benno','Zuri','Elio','Freya','Tariq','Nell','Sami','Lotte','Ravi','Juno','Emil','Paloma','Kai','Anya','Moses','Tilda','Yuki','Rafa','Greta','Idris','Clem','Suki','Arlo','Leila','Pascal','Runa','Omar','Bea','Tomas','Nia','Viggo','Esme','Jamal','Alma','Ziggy','Marit','Cruz','Hetty','Luca','Amara','Finn','Rosa','Dev','Ylva','Hugo','Mina','Axel','Thandi','Remy','Ida','Koa','Vera','Niko','Pia','Sol','Bruno'];
 /* Five characters. `likes` are the kinds of answer that land best. Nobody is ever put off by an answer, some just click more than others. */
 export const TEMPERS={mellow:{likes:['chill','warm'],hey:['Hey. Good to slow down for a bit.','Hey there. No rush today.']},hyped:{likes:['send','joke'],hey:['Yo! What a day!','Hey hey! You looked quick coming in!']},
@@ -94,12 +94,14 @@ export function makeChat(who,friends,ctx,rand=Math.random,{social=null,rest=fals
   if(cross())hello=any(CROSS);
   let at=-1, now=null, earned=rest?EARNS:0, tip=level>=2&&ctx.trails?.length&&rand()<.6?any(TIPS)(any(ctx.trails)):'';
   const asked=new Set(), kinds=Object.keys(SUBJECTS), us=()=>usList(who,social,ctx).filter(q=>!asked.has('us'+q[0]));
-  const open=id=>id==='us'?us():SUBJECTS[id][2].filter(q=>!asked.has(id+q[0]));
+  const sweet=()=>{const f=friends.get(who.id), h=friends.heart();return !who.staff&&!cross()&&!!f&&friends.level(who.id)>0&&(f.heart||!f.asked)&&(!h||h===who.id);};
+  const open=id=>id==='us'?us():(id==='sweet'?sweet()?SWEETS:[]:SUBJECTS[id][2]).filter(q=>!asked.has(id+q[0]));
   const order=(id,l)=>id==='us'?l:l.map(q=>[hashOf(who.id+id+q[0]+Math.floor((ctx.now||Date.now())/864e5)),q]).sort((a,b)=>a[0]-b[0]).map(o=>o[1]);
   return {who,level,mood,cross,hello:()=>fill(hello),ask:()=>any(ASK_ME),get left(){return topics.length-at-1;},
-    subjects(){const l=kinds.map(id=>[id,...SUBJECTS[id].slice(0,2)]);if(!who.staff)l[cross()?'unshift':'push'](['us',...US]);return l.filter(([id])=>open(id).length);},
+    subjects(){const l=kinds.map(id=>[id,...SUBJECTS[id].slice(0,2)]);if(!who.staff){l[cross()?'unshift':'push'](['us',...US]);l.push(['sweet',...SWEET]);}return l.filter(([id])=>open(id).length);},
     about(id){return order(id,open(id)).slice(0,SHOWN).map(q=>({key:q[0],say:fill(q[1]),kind:q[2]}));},
-    put(id,key){const q=open(id).find(q=>q[0]===key);if(!q)return null;asked.add(id+key);const was=friends.level(who.id), sad=cross(), a=typeof q[3]==='function'?q[3](rand):q[3][who.temper], plus=earned++<EARNS&&!sad?likes.includes(q[2])?2:1:0;
+    put(id,key){const q=open(id).find(q=>q[0]===key);if(!q)return null;asked.add(id+key);if(id==='sweet'&&!fond(who)){friends.add(who,0,{asked:true});return {line:any(KINDLY),plus:0,up:0,kind:'sweet',no:true};}
+      const was=friends.level(who.id), sad=cross(), a=typeof q[3]==='function'?q[3](rand):q[3][who.temper], plus=earned++<EARNS&&!sad?likes.includes(q[2])?2:1:0;
       if(plus)friends.add(who,plus,{did:''});const up=friends.level(who.id);return {line:fill(a),plus,up:up>was?up:0,kind:q[2]};},
     say(){now=rest||cross()?null:topics[++at];if(!now)return null;return {line:(at?'':fill(hello)+' ')+fill(now.say),answers:now.a.map(a=>a[0]),kinds:now.a.map(a=>a[1])};},
     pick(i){const a=now?.a[i];if(!a)return null;const plus=likes.includes(a[1])?2:1, was=friends.level(who.id), k=[...(friends.get(who.id)?.k||[]).filter(k=>k!==now.id),now.id].slice(-(TOPICS.length-8));

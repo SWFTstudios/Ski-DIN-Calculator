@@ -2,8 +2,8 @@
    Every answer has a mood. No graphics in here, nothing is made up on the spot, and nothing leaves this device. Elombe approves the lines (docs/hangout.md). */
 const hash=t=>{let h=2166136261;for(const c of String(t)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
 /* The five moods an answer can have: [its name on the button, how somebody in that mood is described]. The mood somebody is in today is an extra kind of answer they like. */
-export const MOODS={warm:['Kind','In a warm mood'],chill:['Chill','Feeling relaxed'],send:['Hyped','Full of energy'],joke:['Joke','In a playful mood'],geek:['Curious','Curious today']};
-export const moodOf=(who,now=Date.now())=>Object.keys(MOODS)[hash(who.id+'@'+Math.floor(now/864e5))%5];
+export const MOODS={warm:['Kind','In a warm mood'],chill:['Chill','Feeling relaxed'],send:['Hyped','Full of energy'],joke:['Joke','In a playful mood'],geek:['Curious','Curious today'],sweet:['Sweet','In a sweet mood']};
+export const moodOf=(who,now=Date.now())=>['warm','chill','send','joke','geek'][hash(who.id+'@'+Math.floor(now/864e5))%5];
 
 /* Two more answers for every topic, so that each has one of every mood. */
 export const EXTRA={
@@ -73,6 +73,16 @@ export const SUBJECTS={
     ['rest','What do you do when you’re not here?','chill',{mellow:'I sit somewhere else.',hyped:'Skateboard! Climb! Swim! Sleep a bit!',dry:'I tell people I was here.',kind:'I cook too much and invite everybody.',nerd:'I fix bikes. It’s the same thing, but dry.'}],
     ['odd','Tell me something nobody knows','joke',{mellow:'I talk to the trees. They’re good about it.',hyped:'I’m scared of escalators! They bite!',dry:'I’ve never worn matching socks.',kind:'I name every snowman I walk past.',nerd:'I can tell you the wax by its smell.'}]]]
 };
+/* Sweet talk, for somebody you have met. Children play, so it stays a little crush: kind words and time together, never looks, bodies or touching. Anybody may
+   kindly say no (`fond` in smalltalk.js), and then it is not offered again. With a sweetheart it is only for them. */
+export const SWEET=['Sweet talk','For somebody you like'], SWEETS=[
+  ['laugh','You have the best laugh on this hill','sweet',{mellow:'Oh. Now I can’t stop smiling.',hyped:'Ha! Wait, now I can’t laugh normally!',dry:'I’ve been saving it for somebody funny.',kind:'That’s the nicest thing I’ve heard all week.',nerd:'Statistically, you’re the one causing it.'}],
+  ['chair','I’ll save the next chair for you','sweet',{mellow:'Good. I like quiet rides with you.',hyped:'Yes! Best chair of the day!',dry:'I suppose I could sit there.',kind:'Then I’ll bring the snacks.',nerd:'Eleven minutes to the top. I counted. I’m glad.'}],
+  ['here','I was hoping you’d be here today','sweet',{mellow:'I may have stayed a bit longer. Just in case.',hyped:'I was hoping you were hoping!',dry:'What a coincidence. I only checked the door ten times.',kind:'Me too. My day just got better.',nerd:'I noticed you usually come about now.'}],
+  ['nervous','I get a bit nervous talking to you','sweet',{mellow:'Me too. Let’s be nervous slowly.',hyped:'Same! My knees are doing a drum solo!',dry:'You hide it well. I walked into a rack.',kind:'Aw. Don’t be. I like talking to you.',nerd:'My words come out in the wrong order as well.'}],
+  ['cocoa','Hot chocolate, just the two of us?','sweet',{mellow:'By the window. Yes.',hyped:'YES. Extra marshmallows!',dry:'If you insist. Please insist.',kind:'I’d love that. My treat next time.',nerd:'I know the exact right temperature.'}],
+  ['song','That song made me think of you','sweet',{mellow:'Now it’s my favorite song.',hyped:'The loud one? Tell me it’s the loud one!',dry:'I hope it wasn’t the one about the goat.',kind:'Really? I’ll listen to it all the way home.',nerd:'Which part? I need to know which part.'}]];
+export const KINDLY=['Aw, thank you. You’re a really good friend. Let’s stay just that, okay?','That’s so sweet of you. I like us as friends, though.','You’re kind. Friends is what I’m good at. Is that all right?'];
 // Between the two of you. What is offered and what they say comes from what really happened (social.js).
 const SORRY={snake:'Sorry I snaked you',cut:'Sorry I took your turn at that jump',crash:'Sorry I knocked you over',land:'Sorry I landed on you',spray:'Sorry about the snow down your neck',bump:'Sorry I bumped into you',ball:'Sorry about the snowball'};
 export const US=['You and them','How things are between you'], DO=['Do something','Together, right now'], BACK='Something else';

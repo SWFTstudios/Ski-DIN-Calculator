@@ -10,7 +10,9 @@ import {SAL,makeShopping} from './shopping.js';
 import * as WALLET from './wallet.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), to=(v,k,by)=>v<k?Math.min(k,v+by):Math.max(k,v-by), wrap=a=>a-Math.round(a/(2*Math.PI))*2*Math.PI;
 // What your hands say with each kind of answer.
-const SPEAK={joke:'laughing',chill:'shrug',geek:'explaining',send:'yes',warm:'compliment'};
+const SPEAK={joke:'laughing',chill:'shrug',geek:'explaining',send:'yes',warm:'compliment',sweet:'shy-look'};
+// And what they do when they hear it.
+const HEARS={joke:'laughing',chill:'nod',geek:'explaining',send:'celebrate',warm:'big-smile',sweet:'big-smile'};
 // What you can pick from the Gestures card: [what the button says, which one].
 export const GESTURES=[['High five','high-five'],['High ten','both-hands'],['Fist bump','fist-bump'],['Handshake','handshake'],['Wave','wave'],['Big wave','big-wave'],['Come over','come-here'],['Look over there','over-there'],['Clap','clapping'],['Stomped it!','celebrate'],['Laugh','laughing'],['No idea','shrug'],['Yes','yes'],['No way','no'],['Bow','bow'],['Shy look','shy-look'],['Wink','wink'],['Arms crossed','arms-crossed'],['Freezing','shivering'],['Oh no','facepalm']];
 const REACH={sit:2.1,eat:1.9,warm:1.9,dance:1.6}, NEAR=2.7, LEAVE=4.2, CALL=14, COUNTER=4.6, LIFT=5, DOOR=3.6, BUNK=1.7;
@@ -30,7 +32,7 @@ export const GIFT='gear:crew';
 export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),lift=null,shop=null,door=null,height=()=>P.y,size=()=>1.75,room:den=()=>null,rand=Math.random}){
   // Set from outside: `shelf` is what the shop knows (hub.js), `phones` and `buyPhone` sell phones (callsui.js), `scene(who)` is a part of the story someone tells, or null.
   // `bunk()` gives what lying down does, or null while time stands still (clockui.js), and `social` is what is between you and everybody (social.js).
-  const more={shelf:null,phones:null,buyPhone:null,scene:null,bunk:null,social:null}, goods=makeShopping({P,room:den,rand,shelf:()=>more.shelf?.()||null,phones:()=>more.phones?.()||null,buyPhone:id=>!!more.buyPhone?.(id)});
+  const more={shelf:null,phones:null,buyPhone:null,scene:null,bunk:null,social:null,over:false}, goods=makeShopping({P,room:den,rand,shelf:()=>more.shelf?.()||null,phones:()=>more.phones?.()||null,buyPhone:id=>!!more.buyPhone?.(id)});
   const ME={doing:'me',one:0,late:0}; // holds your seat, so nobody else takes it
   let spot=null, seated=null, want=null, at=null, up=false, eased=false, still=0, crowd=null, move=0, next=null, bites=0, sipAt=-1, talk=null, came=0, clapped=-9, clock=0, facing=null, meal=null, date=null, meet=null, calling=null;
   const quiet=new Map(), waved=new Map(), gave=new Map();
@@ -113,7 +115,7 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
   function about_(id){const l=talk.chat.about(id);if(!l.length)return turn_();put([...l.map(q=>[q.say,()=>heard(q.say,talk.chat.put(id,q.key),id),q.kind]),[ELSE,turn_]]);talk.left=YOURS;}
   // What they say back, and what comes next. After every second question of yours they bring up something themselves.
   function heard(you,r,id=''){
-    if(!r)return turn_();const t=talk, who=t.p.who, more=welcome(who,r.up?r.up-1:3);gesture(SPEAK[r.kind]);t.you=you;t.line=r.line;if(++t.said>=3)quiet.set(who.id,clock+REST);
+    if(!r)return turn_();const t=talk, who=t.p.who, more=welcome(who,r.up?r.up-1:3);gesture(SPEAK[r.kind]);t.you=you;setTimeout_(.5,()=>{const p=t.p;if(!(p.gestT>0)&&!p.meeting&&!p.staff){p.gest=gestOf(r.no?'nod':HEARS[r.kind]);p.gestT=1e-3;}});t.line=r.line;if(++t.said>=3)quiet.set(who.id,clock+REST);
     t.level=friends.level(who.id);t.note=r.up?r.up===1?`You have met ${who.name}`:r.up===2?`${who.name} is your friend now`:`${who.name} is part of your crew now`:r.plus>1?'They liked that':'';
     if(r.plus>1)t.p.laugh=r.kind==='joke';if(r.up>1)t.p.hi=1.4;if(more){t.line+='\n'+more;t.note=BEANIE;}
     if(!id)return turn_();t.asked=(t.asked||0)+1;const o=!more&&t.asked%2===0&&t.chat.say();if(o){t.line+='\n'+o.line;theirs(o);}else about_(id);
@@ -222,8 +224,8 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
     if(!P.gestT)facing=null;const o=meet?.p||talk?.p||calling?.p||facing;if(o&&!P.hang&&!want&&push<.3){P.turn+=wrap(Math.atan2(o.x-P.x,o.s-P.s)-(P.base||0)-P.turn)*(1-Math.exp(-5*dt));P.yaw=P.turn;} // face whoever you talk to, or high five
     if(calling)coming(dt);if(talk)talking(dt);
   }
-  return Object.defineProperties(more,Object.getOwnPropertyDescriptors({step,stand,greet,gesture,call,get calling(){return calling?.p||null;},get folk(){return (here()||still_())?.folk.folk.filter(awake)||[];},place,answer,close(){goods.close();close();},stop,goods,get teller(){return talk?.scene?talk.p:null;},offers:()=>talk?[]:near(),
+  return Object.defineProperties(more,Object.getOwnPropertyDescriptors({step,stand,greet,gesture,call,get calling(){return calling?.p||null;},get folk(){return (here()||still_())?.folk.folk.filter(awake)||[];},place,answer,close(){goods.close();close();},stop,goods,get teller(){return talk?.scene?talk.p:null;}, get partner(){return talk&&!talk.scene?talk.p:null;}, blocked:(s,x)=>!!room()?.way.inside(s,x,.25),offers:()=>talk?[]:near(),
     get busy(){return !!(P.hang||want);}, lines:LINES, get on(){return !!here();}, get there(){return !!place();}, get dancing(){return P.hang===DANCE;}, get meeting(){return meet?.p||null;}, get five(){return mates().some(m=>far(m)<2.2);},
     // What is on the card: who is talking, how well you know them, what they say and what you can answer.
-    get talk(){return goods.card||talk&&{name:talk.p.who.name,level:talk.level,levelName:talk.heart?'Sweetheart':LEVELS[talk.level][1],heart:talk.heart,mood:talk.chat&&!talk.p.who.staff?MOODS[talk.chat.mood][1]:'',you:talk.you||'',line:talk.line,answers:talk.answers,tags:talk.tags||[],note:talk.note,cup:talk.p.cup};}}));
+    get talk(){return goods.card||talk&&{name:talk.p.who.name,level:talk.level,levelName:talk.heart?'Sweetheart':LEVELS[talk.level][1],heart:talk.heart,mood:talk.chat&&!talk.p.who.staff?MOODS[talk.chat.mood][1]:'',you:talk.you||'',line:talk.line,answers:talk.answers,tags:talk.tags||[],over:!talk.scene&&more.over,note:talk.note,cup:talk.p.cup};}}));
 }
