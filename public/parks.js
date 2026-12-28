@@ -3,7 +3,8 @@
    digits), so anything that knows the run knows the park: a link, a saved ghost, a replay, a friend in your group. Nothing is kept on a server.
    To offer a new obstacle, add a line to PIECES with a letter nobody has used. Never change or reuse a letter: old links are written with them. */
 import {JIBS,CURVES,KNUCKLES,buildPiece,leadOf} from './course.js';
-import {put} from './urban.js';
+import {put,dressing} from './urban.js';
+import * as BEND from './bend.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 export const MOST=140, TOP=46, SIDE=30; // pieces in one park, metres kept clear under the start hut, and the furthest a piece can be from the middle
 const DIGITS='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', BASE=62;
@@ -38,7 +39,8 @@ function stairs(s,x,flights,colour){
   return [{...f,name:'Stairs'},{kind:'rail',name:'Handrail',s:s+rail-.6,x:x-2,colour,path:over(rail,.84,.45),w:.07,bare:true,street:true,h:.84},
     {kind:'rail',name:'Stair ledge',s:s+ledge-.6,x:x+2,colour:'#9b9a96',path:over(ledge,.36,.9),w:.55,box:true,solid:true,bare:true,ledge:true,h:.36}];
 }
-const TITLES={twin:'Twin rail',stacked:'High and low,',closeout:'Kick-up rail',twist:'Twist rail',gaps:'Gap',plinko:'Plinko',battleship:'Battleship',barrier:'Barrier',table:'Picnic table',bin:'Skip',wallride:'Wall ride',container:'Container wall'};
+const TITLES={twin:'Twin rail',stacked:'High and low,',closeout:'Kick-up rail',twist:'Twist rail',gaps:'Gap',plinko:'Plinko',battleship:'Battleship',barrier:'Barrier',table:'Picnic table',bin:'Skip',wallride:'Wall ride',container:'Container wall',tomb:'Round-top rail',roof:'Wooden roof',updown:'Up-flat-down',train:'Buried train',cabs:'Taxis',serpent:'Serpent',bigski:'Giant ski',piano:'Piano',record:'Record',beam:'Crane beam'};
+const FINDS=['tomb','roof','updown','train','cabs'], GIANTS=['serpent','bigski','piano','record','beam'], titled=list=>list.map(k=>TITLES[k]);
 function city(kind,s,x,size,colour){const list=put(kind,TITLES[kind],0,0,size,colour), up=-Math.min(0,...list.map(f=>f.s));return list.map(f=>({...f,s:f.s+up+s,x:f.x+x}));}
 const metres=(...list)=>list.map(n=>n+' m'), THICK=[.22,.4,.6,.9,1.2], cm=w=>Math.round(w*100)+' cm';
 const SIDES=(a,b)=>[a,b].flatMap(m=>[m+' m left',m+' m right']), sided=(z,a,b)=>[z>1?b:a,z%2?-1:1];
@@ -97,26 +99,35 @@ export const PIECES=[
   {id:'W',group:'City',name:'Picnic tables',sizes:['1 table','2 tables','3 tables'],usual:1,make:(s,x,z)=>city('table',s,x,{n:1+z})},
   {id:'X',group:'City',name:'Skip',sizes:['One size'],usual:0,paint:3,make:(s,x,z,c)=>city('bin',s,x,{},c)},
   {id:'Y',group:'City',name:'Wall ride',sizes:['Left','Right','Left, tall','Right, tall'],usual:0,paint:1,make:(s,x,z,c)=>city('wallride',s,x,{side:z%2?-1:1,h:z>1?3.8:2.8,long:z>1?9:7},c)},
-  {id:'0',group:'City',name:'Container',sizes:['Left','Right'],usual:0,paint:0,make:(s,x,z,c)=>city('container',s,x,{side:z?-1:1},c)}
+  {id:'0',group:'City',name:'Container',sizes:['Left','Right'],usual:0,paint:0,make:(s,x,z,c)=>city('container',s,x,{side:z?-1:1},c)},
+  /* Steel you bend yourself, see bend.js. `sizes` is what it is made of. `kinds` marks pieces whose sizes are different things and not bigger ones. */
+  {id:'1',group:'Your own',name:'Your own rail',sizes:['Rail','Tube','Box','Ledge'],usual:0,paint:4,kinds:true,bend:true,make:(s,x,z,c,bend=BEND.FIRST)=>[steel(s,x,z===3?'#9b9a96':c,BEND.pathOf(bend),{curve:BEND.curveOf(bend),h:BEND.HEAD,...[{},{w:.4,tube:true},{w:.6,box:true},{w:.6,box:true,solid:true,ledge:true}][z]})]},
+  // '2' is taken: it writes down one section of the bent rail in front of it.
+  {id:'3',group:'City',name:'City finds',sizes:titled(FINDS),usual:1,paint:2,kinds:true,make:(s,x,z,c)=>city(FINDS[z],s,x,{},c)},
+  {id:'4',group:'City',name:'Giant things',sizes:titled(GIANTS),usual:0,paint:3,kinds:true,make:(s,x,z,c)=>city(GIANTS[z],s,x,{},c)}
 ];
+const SECTION='2';
 export const GROUPS=[...new Set(PIECES.map(p=>p.group))];
 const BY=Object.fromEntries(PIECES.map(p=>[p.id,p]));
 export const pieceOf=o=>BY[o.id];
 /* An item in a park: {id, s, x, size, paint}. Its measurements come from the same code that builds it. */
-export const item=(id,s,x,size=BY[id].usual,paint=BY[id].paint??0)=>({id,s,x:BY[id].alone?0:x,size,paint});
-const featuresOf=o=>BY[o.id].make(o.s,o.x,o.size,COLOURS[o.paint]?.[1]).map(f=>({...f,name:f.name||BY[o.id].name}));
+export const item=(id,s,x,size=BY[id].usual,paint=BY[id].paint??0)=>({id,s,x:BY[id].alone?0:x,size,paint,...BY[id].bend?{bend:BEND.FIRST}:{}});
+// Two items with the same key have the same shape. And how many of a park's MOST places it has used: every section of a bent rail takes one too.
+export const shapeKey=o=>o.id+o.size+(o.bend?':'+o.bend.join(';'):'');
+export const placesOf=o=>1+(o.bend?.length||0), used=park=>park.items.reduce((n,o)=>n+placesOf(o),0);
+const featuresOf=o=>BY[o.id].make(o.s,o.x,o.size,COLOURS[o.paint]?.[1],o.bend).map(f=>({...f,name:f.name||BY[o.id].name}));
 const sizes=new Map();
 // How far it reaches: `long` metres down the hill and `half` metres to each side.
 export function reach(o){
-  const key=o.id+o.size;let r=sizes.get(key);
+  const key=shapeKey(o);let r=sizes.get(key);
   if(!r){r={long:0,half:0};for(const f of featuresOf({...o,s:0,x:0})){const b=buildPiece({...(f.kind==='rail'?{ramp:RAMP}:{}),...f});if(f.kind==='wall'||f.kind==='stand')continue;r.long=Math.max(r.long,f.s+b.end);r.half=Math.max(r.half,f.kind==='pipe'?b.half+5:f.kind==='rail'?Math.abs(f.x)+Math.max(b.street?.6:1.2,b.w/2+.7)+(b.sweep||0):b.width/2+(f.kind==='jump'?1:f.kind==='stairs'?.6:0));}if(strips(o)?.some(p=>p[0]==='solid'))for(const p of strips(o)){r.long=Math.max(r.long,p[2]);r.half=Math.max(r.half,-p[3],p[4]);}sizes.set(key,r);}
   return r;
 }
 /* What a rail, box, jib or city shape stands on, piece by piece, so that two of them can stand close enough to swap across: [kind, from, to, right, left],
    metres down the hill from its top and across from its middle. Kinds are 'steel', 'ramp' (snow up to it) and 'solid'. Null for things made of snow. */
-const SLIM=['Rails','Boxes','Jibs','Street','City'], CLOSE=.3, RAMP=7, parts=new Map();
+const SLIM=['Rails','Boxes','Jibs','Street','City','Your own'], CLOSE=.3, RAMP=7, parts=new Map();
 function strips(o){
-  const key=o.id+o.size;let r=parts.get(key);
+  const key=shapeKey(o);let r=parts.get(key);
   if(r===undefined){
     r=SLIM.includes(BY[o.id].group)?[]:null;
     if(r)for(const f of featuresOf({...o,s:0,x:0})){
@@ -165,19 +176,22 @@ export function nearest(park,o,skip){
 }
 
 /* ---------- a park as the name of a run ---------- */
-const two=n=>DIGITS[Math.floor(n/BASE)]+DIGITS[n%BASE], back=t=>DIGITS.indexOf(t[0])*BASE+DIGITS.indexOf(t[1]);
-export const encode=park=>'own1'+park.hill+[...park.items].sort((a,b)=>a.s-b.s||a.x-b.x).map(o=>o.id+two(Math.round(o.s*2))+two(Math.round((o.x+SIDE)*2)+121*(o.size+5*o.paint))).join('');
+const two2=n=>two(Math.floor(n/BASE/BASE))+two(n%(BASE*BASE)), two=n=>DIGITS[Math.floor(n/BASE)]+DIGITS[n%BASE], back=t=>DIGITS.indexOf(t[0])*BASE+DIGITS.indexOf(t[1]);
+export const encode=park=>'own1'+park.hill+[...park.items].sort((a,b)=>a.s-b.s||a.x-b.x).map(o=>o.id+two(Math.round(o.s*2))+two(Math.round((o.x+SIDE)*2)+121*(o.size+5*o.paint))+(o.bend||[]).map(p=>SECTION+two2(BEND.pack(p))).join('')).join('');
 // Anyone can type a name, so every number is checked. Null if it isn't a park that could have been built here.
 export function decode(run){
   if(!OWN.test(run)||(run.length-5)%5)return null;
   const park={hill:run[4],items:[]};if(!Object.hasOwn(HILLS,park.hill))return null;
   for(let i=5;i<run.length;i+=5){
+    if(run[i]===SECTION)return null; // a section with no rail in front of it
     const id=run[i], n=back(run.slice(i+3,i+5)), look=Math.floor(n/121);if(!Object.hasOwn(BY,id))return null;
     const o={id,s:back(run.slice(i+1,i+3))/2,x:n%121/2-SIDE,size:look%5,paint:Math.floor(look/5)};
-    if(o.size>=BY[id].sizes.length||o.paint>=COLOURS.length||BY[id].alone&&o.x||clash(park,o))return null;
+    if(o.size>=BY[id].sizes.length||o.paint>=COLOURS.length||BY[id].alone&&o.x)return null;
+    if(BY[id].bend){o.bend=[];while(run[i+5]===SECTION){i+=5;const p=BEND.unpack(back(run.slice(i+1,i+3))*BASE*BASE+back(run.slice(i+3,i+5)));if(!p)return null;o.bend.push(p);}if(!o.bend.length||!BEND.same(BEND.settle(o.bend),o.bend))return null;}
+    if(clash(park,o))return null;
     park.items.push(o);
   }
-  return park.items.length<=MOST?park:null;
+  return used(park)<=MOST?park:null;
 }
 
 /* ---------- a park as a run ---------- */
@@ -197,9 +211,12 @@ export function ownRun(run){
   const stretch=(list,at,to)=>{if(!pipes.length)return list;const out=[];for(let s=list[0][0];s<=h.length;s+=6)out.push([s,pipes.reduce((v,p)=>v+Math.max(0,to(p)-v)*ease(Math.min((s-p.a+26)/26,(p.b+30-s)/30)),at(s))]);return out;};
   const grade=s=>{const g=h.grade;let i=1;while(i<g.length-1&&s>g[i][0])i++;const [a,b]=[g[i-1],g[i]];return a[1]+(b[1]-a[1])*ease((s-a[0])/(b[0]-a[0]));}, width=[[0,34],[30,h.width],[h.finish,h.width],[h.finish+30,h.width+16]];
   const wide=s=>s<30?34+(h.width-34)*ease(s/30):h.width+16*ease((s-h.finish)/30);
+  // The street has its crowd, and nobody stands in or behind a wall ride at the edge.
+  const walls=h.street?features.filter(f=>f.kind==='wall'):[];let crowd=null;
+  const dress=()=>crowd||=dressing({length:h.length,width:h.width,finish:h.finish,rows:3,packed:.7,stepped:true,edge:(s,side)=>walls.some(f=>f.x*side>h.width/2-5&&s>f.s-1.6&&s<f.s+f.long+1)?null:h.width/2});
   const out={name,own:true,credit:`A park built in STEEZ! on the ${h.name.toLowerCase()}. Made-up ground.`,length:h.length,finish:h.finish,roughness:.3,ramp:RAMP,
     grade:stretch(h.grade,grade,()=>17.5),width:h.street?[[0,h.width],[h.length,h.width]]:stretch(width,wide,p=>p.wide),features,
-    decor:h.street?{street:true,title:name.toUpperCase().slice(0,18),lodge:'',signs:[],guns:[],nets:[]}:{title:name.toUpperCase().slice(0,18),lodge:'BASE LODGE',signs:[[24,15,name.toUpperCase().slice(0,18),h.name,'#1f7a43'],[h.finish-28,19,'TO THE LODGE','Slow zone ahead','#1f7a43']],guns:[60,Math.round(h.finish*.4),Math.round(h.finish*.75)],nets:[]}};
+    decor:h.street?{street:true,get dress(){return dress();},title:name.toUpperCase().slice(0,18),lodge:'',signs:[],guns:[],nets:[]}:{title:name.toUpperCase().slice(0,18),lodge:'BASE LODGE',signs:[[24,15,name.toUpperCase().slice(0,18),h.name,'#1f7a43'],[h.finish-28,19,'TO THE LODGE','Slow zone ahead','#1f7a43']],guns:[60,Math.round(h.finish*.4),Math.round(h.finish*.75)],nets:[]}};
   if(made.size>12)made.delete(made.keys().next().value);made.set(run,out);return out;
 }
 
