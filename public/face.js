@@ -22,8 +22,8 @@ export async function fetchFace(base = '/cloth/') {
 }
 export const faceReady = () => !!mesh;
 
-/* One face, H tall. `inside(p)` moves a point in under the hat, goggles or neck tube. Returns the skin, and the hair and beard if there are any. */
-export function makeFace(H, look, inside, { hair, beard, lite, hidden, tame } = {}) {
+/* One face, H tall. `inside(p)` moves a point in under the hat, goggles or neck tube. `whole`: no hat, so the hair covers the crown too. Returns the skin, and the hair and beard if there are any. */
+export function makeFace(H, look, inside, { hair, whole, beard, lite, hidden, tame } = {}) {
   const n = mesh.count, who = Math.max(0, PEOPLE.indexOf(look.head)), S = mesh.shapes.subarray(who * n * 3, who * n * 3 + n * 3), pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), wear = mesh.wear, p = [0, 0, 0], under = new Uint8Array(n), seen = [], rest0 = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) p[k] = S[i * 3 + k] * mesh.scale; inside(p); rest0.set(p, i * 3); under[i] = hidden?.(p) ? 1 : 0; pos[i * 3] = p[0] * H; pos[i * 3 + 1] = p[1] * H; pos[i * 3 + 2] = p[2] * H; uv[i * 2] = mesh.uv[i * 2] / 65535 * 2; uv[i * 2 + 1] = mesh.uv[i * 2 + 1] / 65535 * 2; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('wear', new THREE.BufferAttribute(wear, 3, true)); g.setIndex(new THREE.BufferAttribute(mesh.index, 1)); g.computeVertexNormals();
@@ -32,7 +32,7 @@ export function makeFace(H, look, inside, { hair, beard, lite, hidden, tame } = 
     for (let i = 0; i < n; i++) { const k = S[i * 3] + ',' + S[i * 3 + 1] + ',' + S[i * 3 + 2], j = at.get(k); if (j === undefined) at.set(k, i); else { const s = v.map(q => N.array[i * 3 + q] + N.array[j * 3 + q]), l = Math.hypot(...s) || 1; for (const q of v) N.array[i * 3 + q] = N.array[j * 3 + q] = s[q] / l; } } }
   g.setIndex(seen);
   const grow = (slot, long, L) => { // the same skin again, L times, each a little further out
-    const pick = [], idx = [], to = new Map(), I = mesh.index; for (let i = 0; i < I.length; i += 3) if (pos[I[i] * 3 + 1] < .036 * H && wear[I[i] * 3 + slot] + wear[I[i + 1] * 3 + slot] + wear[I[i + 2] * 3 + slot] > 60) for (let k = 0; k < 3; k++) { let q = to.get(I[i + k]); if (q === undefined) { to.set(I[i + k], q = pick.length); pick.push(I[i + k]); } idx.push(q); }
+    const pick = [], idx = [], to = new Map(), I = mesh.index; for (let i = 0; i < I.length; i += 3) if ((whole && slot === 2 || pos[I[i] * 3 + 1] < .036 * H) && wear[I[i] * 3 + slot] + wear[I[i + 1] * 3 + slot] + wear[I[i + 2] * 3 + slot] > 60) for (let k = 0; k < 3; k++) { let q = to.get(I[i + k]); if (q === undefined) { to.set(I[i + k], q = pick.length); pick.push(I[i + k]); } idx.push(q); }
     const m = pick.length, P = new Float32Array(m * L * 3), N = new Float32Array(m * L * 3), W = new Float32Array(m * L * 3), U = new Float32Array(m * L * 2), all = [], nor = g.attributes.normal.array;
     for (let l = 0; l < L; l++) { const t = (l + .3) / L; pick.forEach((i, k) => { const o = l * m + k, w = wear[i * 3 + slot] / 255, d = t * long * H * (.35 + .65 * w) * (slot === 1 ? 1 - .97 * Math.min(1, Math.max(0, (Math.abs(Math.atan2(pos[i * 3], pos[i * 3 + 2])) - 1.2) / .3)) : tame ? tame(pos[i * 3] / H, pos[i * 3 + 1] / H, pos[i * 3 + 2] / H) : 1); for (let q = 0; q < 3; q++) { P[o * 3 + q] = pos[i * 3 + q] + nor[i * 3 + q] * d - (q === 1 ? d * t * (slot === 1 ? .55 : .15) : 0); N[o * 3 + q] = nor[i * 3 + q]; } W[o * 3] = t; W[o * 3 + 1] = w; W[o * 3 + 2] = wear[i * 3] / 255; U[o * 2] = uv[i * 2]; U[o * 2 + 1] = uv[i * 2 + 1]; }); for (const i of idx) all.push(i + l * m); }
     const f = new THREE.BufferGeometry(); f.userData = { pick, layers: L, was: P.slice() }; f.setAttribute('position', new THREE.BufferAttribute(P, 3)); f.setAttribute('normal', new THREE.BufferAttribute(N, 3)); f.setAttribute('wear', new THREE.BufferAttribute(W, 3)); f.setAttribute('uv', new THREE.BufferAttribute(U, 2)); f.setIndex(all); return f; };
@@ -135,16 +135,18 @@ if(wet_>.5){ vec3 eye_=normalize(vViewPosition),n_=normalize(normal+(viewMatrix*
   }; m.customProgramCacheKey = () => 'eyes'; m.userData.u = u; return m;
 }
 
-export function skinOf(look) {
-  const m = new THREE.MeshStandardMaterial({ color: look.skin, roughness: 1, metalness: 0 }), who = PEOPLE.indexOf(look.head), u = { stubble: { value: look.face === 'beard' ? .9 : who < 3 ? .5 : 0 }, hairs: { value: new THREE.Color(look.hair || '#2a1d16') } };
+// `soft`: hair grows on this head, so the scalp under it is as dark as its roots.
+export function skinOf(look, soft) {
+  const m = new THREE.MeshStandardMaterial({ color: look.skin, roughness: 1, metalness: 0 }), who = PEOPLE.indexOf(look.head), u = { grown: { value: soft ? 1 : 0 }, stubble: { value: look.face === 'beard' ? .9 : who < 3 ? .5 : 0 }, hairs: { value: new THREE.Color(look.hair || '#2a1d16') } };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u, { face: { value: picture } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 wear;attribute float deep;varying float vOpen,vDeep;varying vec2 vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOpen=wear.x;vDeep=deep;vFace=uv;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOpen,vDeep;varying vec2 vFace;uniform sampler2D face;uniform float stubble;uniform vec3 hairs;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 wear;attribute float deep;varying float vOpen,vDeep,vHair;varying vec2 vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOpen=wear.x;vHair=wear.z;vDeep=deep;vFace=uv;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOpen,vDeep,vHair;varying vec2 vFace;uniform sampler2D face;uniform float stubble,grown;uniform vec3 hairs;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 if(vDeep>7.5)discard;
 vec2 fx=dFdx(vFace),fy=dFdy(vFace),half_=vec2(.5,1.);float u_=clamp(fract(vFace.x),.002,.998);vec3 tint_=textureGrad(face,vec2(u_*.5,vFace.y),fx*half_,fy*half_).rgb*2.;
 vec2 at_=vec2(.5+u_*.5,vFace.y);vec3 more_=textureGrad(face,at_,fx*half_,fy*half_).rgb;
 diffuseColor.rgb*=pow(tint_,vec3(1.25));diffuseColor.rgb=mix(diffuseColor.rgb,hairs,more_.b*mix(stubble*.62,.5,step(.652,vFace.y)));
+diffuseColor.rgb=mix(diffuseColor.rgb,hairs*.45,grown*.92*smoothstep(.25,.8,vHair));
 float open_=smoothstep(.0,.8,vOpen);diffuseColor.rgb*=mix(vec3(.34,.2,.17),vec3(1.),open_);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.045,.04),smoothstep(3.,6.,vDeep));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(.98-more_.g*.86,.26,.9);')
       .replace('#include <normal_fragment_maps>', `{ vec2 e_=vec2(1./1024.,1./512.);float h0=more_.r,hx=textureGrad(face,at_+vec2(e_.x,0.),fx*half_,fy*half_).r-h0,hy=textureGrad(face,at_+vec2(0.,e_.y),fx*half_,fy*half_).r-h0;
