@@ -28,6 +28,8 @@ export const KIT={
   stage:()=>({size:[9.4,5.4],spots:[[0,-.55,0,'dj',{y:1}],...Array.from({length:28},(_,i)=>{const row=i/7|0;return [(i%7-3)*1.45+(row%2)*.6+(roll(i)-.5)*.6,5+row*1.6+(roll(i,1)-.5)*.6,pi+(roll(i,2)-.5)*.5,'dance',{}];})]}),
   rack:()=>({size:[4.2,.5],spots:Array.from({length:4},(_,i)=>[-1.5+i,.95,pi,'rack',{}])}),
   lift:p=>({size:[4.6,3.4],spots:[-1.1,1.1].flatMap((x,k)=>Array.from({length:7},(_,i)=>[x,4.6+1.35*i,pi,'queue',{n:i,line:k}]))}),
+  // In the woods (hoods.js): a cabin, a low one you can ride over, a tent and a stack of logs.
+  cabin:p=>({size:[p.w,p.d],spots:[[0,p.d/2+2.3,0,'door',{}]]}), den:()=>({}), tent:()=>({size:[2.8,3.6]}), logs:()=>({size:[3.2,1]}),
   // Only to look at.
   flags:()=>({}), statue:()=>({size:[2.4,2.4]}), cat:()=>({size:[4,6.4]}), pile:()=>({size:[3,3]}), tree:()=>({size:[1.4,1.4]}), lights:()=>({})
 };
@@ -74,6 +76,8 @@ const ROAM={
   'PARK CITY':[['Payday Hi-Speed Six-Pack','PARK CITY VILLAGE'],['Orange Bubble Express','CANYONS VILLAGE'],['Tombstone Express','TOMBSTONE']],
   'BIG BEAR':[['Chair 2 All-Mountain Xpress','SNOW SUMMIT'],['Bear Mountain Xpress','BEAR MOUNTAIN']],
   MAMMOTH:[['Stump Alley Express','MAIN LODGE'],['Canyon Express','CANYON LODGE'],['Eagle Express','EAGLE LODGE'],['Cloud Nine Express','CLOUD NINE']],
+  TREMBLANT:[['Télécabine Express','TREMBLANT VILLAGE'],['Soleil Express','VERSANT SOLEIL'],['Duncan Express','NORTH SIDE'],['Edge','THE EDGE']],
+  RUKA:[['Village Express','RUKA VILLAGE'],['Vuosseli Express','RUKA VALLEY'],['Masto Express','RUKA MASTO']],
   BUTTERMILK:[['Summit Express','MAIN BUTTERMILK'],['Tiehack Express','TIEHACK'],['West Buttermilk Express','WEST BUTTERMILK']]
 };
 export const styleOf=name=>BASES[name]||REMOTE;
@@ -125,17 +129,19 @@ function plan(b,name,{side=36,lift=null}={}){
 }
 
 /* Puts a plan on the ground. `s`, `x` and `way` are where u and v start from and which way u goes. */
-function lay(b,name,at,o,mid=()=>0){
-  const c=Math.cos(at.way), n=Math.sin(at.way), to=(u,v)=>({s:at.s+u*c-v*n,x:at.x+u*n+v*c}), pieces=plan(b,name,o), spots=[], walls=[];
+const SOLID=['lodge','hotel','gondola','tower','church','hut','stage','kota','cabin'];
+export function setDown(pieces,name,at,mid=()=>0){
+  const c=Math.cos(at.way), n=Math.sin(at.way), to=(u,v)=>({s:at.s+u*c-v*n,x:at.x+u*n+v*c}), spots=[], walls=[];
   pieces.forEach((p,i)=>{
     Object.assign(p,to(p.u,p.v),{way:at.way+p.turn});if(p.y){const l=pieces.find(q=>q.kind==='lodge');p.x+=mid(to(l.u,l.v).s)-mid(p.s);} // on the lodge's own deck, which is straight
     const k=KIT[p.kind](p), a=Math.cos(p.way), e=Math.sin(p.way), id=name+' '+p.kind+' '+i;
-    if(k.size&&!['tree','rack','bench'].includes(p.kind))walls.push({s:p.s,x:p.x,way:p.way,w:k.size[0],d:k.size[1],solid:['lodge','hotel','gondola','tower','church','hut','stage','kota'].includes(p.kind)});
+    if(k.size&&!['tree','rack','bench'].includes(p.kind))walls.push({s:p.s,x:p.x,way:p.way,w:k.size[0],d:k.size[1],solid:SOLID.includes(p.kind)});
     if(p.lines)p.lines=p.lines.map(([a,b,c,d])=>{const f=at.flip;return [to(a,b*f),to(c,d*f)];});
     p.own=(k.spots||[]).map(([x,z,face,what,more])=>{const {line=0,...rest}=more, s={s:p.s+z*a-x*e,x:p.x+z*e+x*a,way:p.way+face,do:what,group:id+(line?' b':''),...rest};if(p.y)s.y=(s.y||0)+p.y;spots.push(s);return [x,z,face,what,more];});
   });
-  return {name,style:b.style,big:b.big,at,pieces,spots,walls,...to(70,0),beat:BEAT};
+  return {pieces,spots,walls};
 }
+const lay=(b,name,at,o,mid)=>{const c=Math.cos(at.way), n=Math.sin(at.way);return {name,style:b.style,big:b.big,at,...setDown(plan(b,name,o),name,at,mid),s:at.s+70*c,x:at.x+70*n,beat:BEAT};};
 
 /* Where a base fits near the foot of its lift: the flattest open ground around it that no lift crosses, looking up at the hill. */
 function fit(course,l){
@@ -190,8 +196,8 @@ export function level(bases,s,x){
   return null;
 }
 // Open plaza or a building: no tree, side hit or rail belongs here.
-export const built=(bases,s,x,room=4)=>bases.some(b=>Math.hypot(b.at.mid[0]-s,b.at.mid[1]-x)<(b.big?36:16)+room||b.walls.some(w=>{const a=s-w.s, e=x-w.x, c=Math.cos(w.way), n=Math.sin(w.way);return Math.abs(a*c+e*n)<w.d/2+room&&Math.abs(e*c-a*n)<w.w/2+room;}));
-export const nearest=(village,s,x)=>(village?.bases||[]).reduce((a,b)=>{const far=Math.hypot(b.s-s,b.x-x);return !a||far<a.far?{base:b,far}:a;},null);
+export const built=(bases,s,x,room=4)=>bases.some(b=>Math.hypot(b.at.mid[0]-s,b.at.mid[1]-x)<(b.room||(b.big?36:16))+room||[...b.walls,...b.keep||[]].some(w=>{const a=s-w.s, e=x-w.x, c=Math.cos(w.way), n=Math.sin(w.way);return Math.abs(a*c+e*n)<w.d/2+room&&Math.abs(e*c-a*n)<w.w/2+room;}));
+export const nearest=(village,s,x)=>[...village?.bases||[],...village?.hoods||[]].reduce((a,b)=>{const far=Math.hypot(b.s-s,b.x-x);return !a||far<a.far?{base:b,far}:a;},null);
 /* On skis nobody goes through a building: you are put back beside the nearest wall, and riding straight at it slows you down. */
 export function keepOut(walls,p,room=.45){
   for(const w of walls||[]){

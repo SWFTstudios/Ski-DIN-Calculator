@@ -34,7 +34,7 @@ export function makeFindsUI({ host, esc, LODGE, owns, wear, worn }) {
     },
     clear() { line.hidden = word.hidden = card.hidden = true; queue.length = 0; until = 0; },
     menu: {
-      title: 'Hidden things', note: () => { const n = Object.values(TRUNKS).concat('flannel', 'northern').filter(id => owns('gear:' + id)).length; const r = Object.values(RARE).filter(id => owns('gear:' + id)).length; return n || r || mittens() ? `${n} of ${Object.keys(TRUNKS).length + 2} trunks, ${r} of ${Object.keys(RARE).length} golden ones` : 'Mittens and gear to find'; },
+      title: 'Hidden things', note: () => { const n = Object.values(TRUNKS).filter(id => owns('gear:' + id)).length; const r = Object.values(RARE).filter(id => owns('gear:' + id)).length; return n || r || mittens() ? `${n} of ${Object.keys(TRUNKS).length} trunks, ${r} of ${Object.keys(RARE).length} golden ones` : 'Mittens and gear to find'; },
       html() {
         const gear = Object.keys(LODGE.items).filter(id => Object.values(TRUNKS).concat('flannel', 'northern').includes(id)), rare = Object.keys(LODGE.items).filter(id => LODGE.items[id].rare), n = mittens(), done = pairs();
         const tile = (id, say) => { const g = LODGE.items[id], mine = owns('gear:' + id), on = worn(slotOf(id)) === id; return `<li class="${mine ? 'mine' : ''}">${mine ? pic(id) : `<i class="findIcon">${say ? ICON.mittens : ICON.trunk}</i>`}<span><b>${mine ? esc(g.name) : say ? 'A pair of mittens' : LODGE.items[id].rare ? 'A golden trunk' : 'A gear trunk'}</b>${esc(mine ? say ? 'You found both' : g.how.replace('Hidden', 'Found') : say || g.how)}</span>${mine ? `<button data-wear="${id}" aria-pressed="${on}">${on ? 'Wearing' : 'Wear'}</button>` : ''}</li>`; };
