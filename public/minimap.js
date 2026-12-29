@@ -3,6 +3,7 @@
    The first half is plain sums, tested in test/minimap.test.mjs. The rest draws. */
 import {loadMap,along,COLOURS} from './trailmap.js';
 import {mountainOf} from './course.js';
+import {CLOSED_INK,closedTurn,closedWhy} from './closed.js';
 import {runMap,runPlace,wayTo,onRim} from './waypoint.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), turnBy=a=>a-2*Math.PI*Math.round(a/(2*Math.PI));
 const compass=(a,b)=>Math.atan2(b[0]-a[0],a[1]-b[1]); // the way from one spot on the map to another: 0 is up, clockwise
@@ -53,7 +54,7 @@ export function makeMinimap({button,signs,see,taken,flag,goal=()=>null,there=()=
   let map=null, id='', tiled=null, turned=null, on=-1, last=0, looked=0, ways=[], lines=null, course=null, shown=null, spot=null, aim=null, aimed=0;
   // The ground round you: height lines, links, lifts and trails, north up.
   function paint(at,r,px){
-    const half=r*TILE, k=px/2/r, c=tile.getContext('2d');tile.width=tile.height=Math.ceil(half*2*k);tiled={at,half,r,px,on:turnedOn};
+    const half=r*TILE, k=px/2/r, c=tile.getContext('2d');tile.width=tile.height=Math.ceil(half*2*k);tiled={at,half,r,px,on:turnedOn,shut:closedTurn()};
     c.setTransform(k,0,0,k,(half-at[0])*k,(half-at[1])*k);c.fillStyle='#eef4fa';c.fillRect(at[0]-half,at[1]-half,half*2,half*2);c.lineCap=c.lineJoin='round';
     const w=n=>n*r/50, draw=(p,color,wide)=>{c.strokeStyle=color;c.lineWidth=w(wide);c.stroke(p);};
     draw(lines.low,'#c6d3e0',.5);draw(lines.high,'#a3b6ca',.8);draw(lines.links,'#a9b6c6',1.3);
@@ -63,13 +64,15 @@ export function makeMinimap({button,signs,see,taken,flag,goal=()=>null,there=()=
     for(const l of lines.own){draw(l.path,'#fff',4.6);draw(l.path,l.color,2.8);}
     if(map.marks)for(const m of map.marks){c.beginPath();c.arc(...m.at,w(m.kind==='rail'?1.7:2.2),0,7);c.fillStyle=m.kind==='rail'?'#e07a12':'#1f63e0';c.strokeStyle='#fff';c.lineWidth=w(.8);c.fill();c.stroke();}
     if(mine&&!map.flat){const p=path(mine.at);draw(p,'#14181b',7.4);draw(p,'#fff',5.6);draw(p,ink(mine),3.6);}
+    // Closed trails lie on top of everything: wide and red, with white bars across.
+    for(const l of lines.own)if(closedWhy(l.id)){draw(l.path,'#fff',7);draw(l.path,CLOSED_INK,5);c.lineCap='butt';c.setLineDash([w(1.4),w(4)]);draw(l.path,'#fff',5);c.setLineDash([]);c.lineCap='round';}
   }
   const path=at=>{const p=new Path2D();at.forEach((q,i)=>i?p.lineTo(...q):p.moveTo(...q));return p;};
   function ready(m){
     const low=new Path2D(), high=new Path2D(), links=new Path2D(), lifts=new Path2D();
     for(const [h,d] of m.contours)(h%m.major?low:high).addPath(new Path2D(d));
     for(const d of m.links)links.addPath(new Path2D('M'+d.replaceAll(' ','L')));for(const [,,a,b,x,y] of m.lifts){lifts.moveTo(a,b);lifts.lineTo(x,y);}
-    lines={low,high,links,lifts,own:m.own.map(l=>({path:path(l.at),color:ink(l)}))};
+    lines={low,high,links,lifts,own:m.own.map(l=>({id:l.id,path:path(l.at),color:ink(l)}))};
   }
   let turnedOn='', trail='';
   function small(ride,me){
@@ -78,7 +81,7 @@ export function makeMinimap({button,signs,see,taken,flag,goal=()=>null,there=()=
     // The paths through the woods and the lanes through the cabins (hoods.js) are only on the mountain itself, not in its trail map.
     if(ride.course.open&&lines&&lines.of!==ride.course){lines.of=ride.course;tiled=null;const part=hood=>{const p=new Path2D();for(const t of ride.course.paths||[])if(!t.hood!==hood)p.addPath(path(t.p.map(q=>ride.course.onMap(...q))));return p;};lines.paths=part(false);lines.lanes=part(true);}
     // `cy` puts you below the middle, because what is ahead matters most.
-    const cy=px*.62, k=px/2/r;if(!tiled||tiled.on!==turnedOn||tiled.px!==px||Math.hypot(me.at[0]-tiled.at[0],me.at[1]-tiled.at[1])>tiled.half-r*1.3)paint(me.at,r,px);
+    const cy=px*.62, k=px/2/r;if(!tiled||tiled.shut!==closedTurn()||tiled.on!==turnedOn||tiled.px!==px||Math.hypot(me.at[0]-tiled.at[0],me.at[1]-tiled.at[1])>tiled.half-r*1.3)paint(me.at,r,px);
     g.setTransform(1,0,0,1,0,0);g.save();g.beginPath();g.arc(px/2,px/2,px/2,0,7);g.clip();g.fillStyle='#eef4fa';g.fillRect(0,0,px,px);
     g.translate(px/2,cy);g.rotate(-turned);g.drawImage(tile,(tiled.at[0]-tiled.half-me.at[0])*k,(tiled.at[1]-tiled.half-me.at[1])*k);
     const dot=(at,color,size,ring='#fff')=>{g.beginPath();g.arc((at[0]-me.at[0])*k,(at[1]-me.at[1])*k,size*dpr,0,7);g.fillStyle=color;g.fill();g.lineWidth=1.5*dpr;g.strokeStyle=ring;g.stroke();};

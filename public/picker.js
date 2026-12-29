@@ -3,6 +3,7 @@
 import {shelves,onLine,inside,peaksOf,SHELVES,SPOTS} from './places.js';
 import {loadMap,along,COLOURS} from './trailmap.js';
 import {relief} from './relief.js';
+import {CLOSED_INK,closedWhy} from './closed.js';
 import {PAINTED} from './painted.js';
 import {scoreOf,sheetHtml} from './scoresheet.js';
 import {CABINS} from './cabins.js';
@@ -70,6 +71,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
     g.drawImage(d.img,-x,-y,r.w*z,r.h*z);g.lineCap=g.lineJoin='round';
     const paths=map.own.map(l=>{const p=new Path2D(), n=24;for(let i=0;i<=n;i++){const q=box(r.spot(...along(l.at,i/n)));i?p.lineTo(...q):p.moveTo(...q);}return [p,ink(l)];});
     if(!map.flat)for(const pass of [0,1])for(const [p,c] of paths){g.strokeStyle=pass?c:'#ffffffd0';g.lineWidth=(pass?1.8:3.6)*dpr;g.stroke(p);}
+    if(!map.flat)map.own.forEach((l,i)=>{if(!closedWhy(l.id))return;g.strokeStyle='#fff';g.lineWidth=5*dpr;g.stroke(paths[i][0]);g.strokeStyle=CLOSED_INK;g.lineWidth=3.2*dpr;g.stroke(paths[i][0]);});
     const dot=(p,s,c,o)=>{g.beginPath();g.arc(...p,s*dpr,0,7);g.fillStyle=c;g.fill();g.strokeStyle=o;g.lineWidth=2*dpr;g.stroke();};
     if(map.marks)for(const m of map.marks)dot(box(r.spot(...m.at)),3.5,m.kind==='rail'?'#e07a12':'#1f63e0','#fff');
     const to=goal(), a=box(me);if(to?.hill===now.id){const q=box(r.spot(...to.at));q[0]=clamp(q[0],14*dpr,w-14*dpr);q[1]=clamp(q[1],14*dpr,h-14*dpr);g.setLineDash([5*dpr,5*dpr]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(q[0],q[1]);g.strokeStyle='#0b0e0f';g.lineWidth=2.5*dpr;g.stroke();g.setLineDash([]);dot(q,7,getComputedStyle(cv).getPropertyValue('--acc').trim()||'#ceff29','#0b0e0f');}
@@ -183,8 +185,10 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
       g.lineCap=g.lineJoin='round';g.globalAlpha=.75;g.setLineDash([px(6),px(4)]);g.lineWidth=px(1.5);g.strokeStyle='#26323f';g.stroke(d.lift);g.setLineDash([]);
       const wide=clamp(1.5+near*.75,2,5), mine=chosen?.line;
       for(const pass of [0,1])for(const q of lines){if(q===mine)continue;const yes=shows(q);g.globalAlpha=(yes?q.back?.4:.95:.13)*(mine?.75:1);g.lineWidth=px(pass?wide:wide+2.2);g.strokeStyle=pass?ink(q.l):'#fff';if(!pass&&!yes)continue;g.stroke(q.path);}
+      // Closed trails are wide and red with white bars across, whatever else you filter by.
+      for(const q of lines){if(!closedWhy(q.l.id))continue;g.globalAlpha=q.back?.6:1;g.setLineDash([]);g.strokeStyle='#fff';g.lineWidth=px(wide+5.5);g.stroke(q.path);g.strokeStyle=CLOSED_INK;g.lineWidth=px(wide+2.5);g.stroke(q.path);g.lineCap='butt';g.strokeStyle='#fff';g.setLineDash([px(2.5),px(8)]);g.stroke(q.path);g.setLineDash([]);g.lineCap='round';}
       g.globalAlpha=1;
-      if(mine){g.strokeStyle='#0b0e0f';g.lineWidth=px(12);g.stroke(mine.path);g.strokeStyle='#fff';g.lineWidth=px(9);g.stroke(mine.path);g.strokeStyle=ink(mine.l);g.lineWidth=px(5.5);g.stroke(mine.path);
+      if(mine){g.strokeStyle='#0b0e0f';g.lineWidth=px(12);g.stroke(mine.path);g.strokeStyle='#fff';g.lineWidth=px(9);g.stroke(mine.path);g.strokeStyle=closedWhy(mine.l.id)?CLOSED_INK:ink(mine.l);g.lineWidth=px(5.5);g.stroke(mine.path);
         // A little snow running down the trail shows which way it goes.
         g.strokeStyle='#fff';g.lineWidth=px(2.4);g.setLineDash([px(3),px(17)]);g.lineDashOffset=calm()?0:-px((now-t0)/28%20);g.stroke(mine.path);g.setLineDash([]);}
       g.setTransform(dpr,0,0,dpr,0,0);const taken=corners.map(e=>[e.offsetLeft-4,e.offsetTop-4,e.offsetLeft+e.offsetWidth+4,e.offsetTop+e.offsetHeight+4]);
@@ -203,11 +207,11 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
       // The top of each trail is a dot, once there is room for them.
       if(near>1.35||only||linesBy.peak||Object.keys(linesBy.set).length)for(const q of lines)if(shows(q)&&q!==mine&&!q.back){const p=toBox(q.top);if(p[0]>-9&&p[0]<w+9&&p[1]>-9&&p[1]<h+9)dot(p,3.6,ink(q.l),'#fff',1.6);}
       // Names: what you picked, then parks, then the long trails, as many as fit.
-      g.textAlign='center';g.textBaseline='middle';const score=q=>(q===mine?1e6:0)+(q.level==='park'?3000:0)+q.l.length-(q.back?4000:0);let names=0;
+      g.textAlign='center';g.textBaseline='middle';const score=q=>(q===mine?1e6:0)+(closedWhy(q.l.id)?5e5:0)+(q.level==='park'?3000:0)+q.l.length-(q.back?4000:0);let names=0;
       if(!d.map.flat)for(const q of [...lines].sort((a,b)=>score(b)-score(a))){
         if(!shows(q)||names>(near<1.3?(w<500?9:16):40))continue;if(q.back&&near<2&&q!==mine)continue;const p=toBox(q.mid);if(p[0]<0||p[0]>w||p[1]<12||p[1]>h)continue;
-        const text=(q.l.no?q.l.no+' ':'')+q.l.title, big=q===mine;g.font=`${big?700:600} ${big?15:13}px Archivo,system-ui`;const a=g.measureText(text).width/2+8, b=big?13:11;p[0]=clamp(p[0],a+4,w-a-4);if(!clear(p[0],p[1],a+3,b+3))continue;
-        taken.push([p[0]-a,p[1]-b,p[0]+a,p[1]+b]);names++;g.beginPath();g.roundRect(p[0]-a,p[1]-b,a*2,b*2,b);g.fillStyle=ink(q.l);g.fill();g.lineWidth=1.5;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.fillText(text,p[0],p[1]+.5);
+        const shut=closedWhy(q.l.id), text=(shut?'✕ ':'')+(q.l.no?q.l.no+' ':'')+q.l.title, big=q===mine;g.font=`${big?700:600} ${big?15:13}px Archivo,system-ui`;const a=g.measureText(text).width/2+8, b=big?13:11;p[0]=clamp(p[0],a+4,w-a-4);if(!clear(p[0],p[1],a+3,b+3))continue;
+        taken.push([p[0]-a,p[1]-b,p[0]+a,p[1]+b]);names++;g.beginPath();g.roundRect(p[0]-a,p[1]-b,a*2,b*2,b);g.fillStyle=shut?CLOSED_INK:ink(q.l);g.fill();g.lineWidth=1.5;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.fillText(text,p[0],p[1]+.5);
       }
       if(d.map.marks)for(const m of d.map.marks){const p=toBox(spotOf(m.at));if(p[0]<0||p[0]>w||p[1]<0||p[1]>h)continue;dot(p,6,m.kind==='rail'?'#e07a12':'#1f63e0');g.font='600 13px Archivo,system-ui';const a=g.measureText(m.name).width/2+7;let x=p[0]+a+10;if(x+a>w)x=p[0]-a-10;if(!clear(x,p[1],a,10))continue;taken.push([x-a,p[1]-10,x+a,p[1]+10]);g.beginPath();g.roundRect(x-a,p[1]-11,a*2,22,6);g.fillStyle='#fffffff0';g.fill();g.fillStyle='#0b0e0f';g.fillText(m.name,x,p[1]+.5);}
       for(const f of d.flags){const p=toBox(f.at);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(p[0],p[1]-24);g.lineTo(p[0]+17,p[1]-18);g.lineTo(p[0],p[1]-12);g.lineWidth=5;g.strokeStyle='#0b0e0f';g.stroke();g.fillStyle=g.strokeStyle='#c8ff2e';g.lineWidth=2;g.fill();g.stroke();}
@@ -241,8 +245,8 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
         drop.querySelector('[data-go]').onclick=e=>go(e.currentTarget,roam?{run:roam,map:k.line.at[0],name:k.name}:{run:k.line.id,s:0,top:true,name:k.name});drop.querySelector('[data-see]').onclick=()=>showList();return;}
       if(d.map.flat){const s=Math.max(4,c.at[1]-(c.mark?c.kind==='rail'?26:42:0));drop.innerHTML=`<p><strong>${esc(c.mark||'Your own spot')}</strong><small>${km(c.at[1])} down the run</small></p><div><button data-go>Drop in here</button></div>`;drop.querySelector('[data-go]').onclick=e=>go(e.currentTarget,c.spot?{run:id,spot:c.mark}:{run:id,s,x:c.x||0,name:c.mark||'Your spot'});return;}
       const park=l&&levelOf(l)==='park', run=l&&COURSE().RUNS[l.id], left=run?Math.max(0,run.finish-c.k*l.length):0;
-      const facts=l?[park?SIZE[l.size]||'Park':[LEVEL[l.level],KIND[l.kind]].filter(Boolean).join(', '),c.k<.03?'from the top':Math.round(c.k*100)+'% of the way down',run?km(left)+' to the bottom':km(l.length)]:c.lift?['The top of the lift']:c.camp?['Cabins in the woods','ski in, ski out']:['Off the trails, wherever you like'];
-      drop.innerHTML=`<p><strong>${l?`<i style="--c:${ink(l)}"></i>`:''}${esc(l?(l.no?l.no+' · ':'')+l.title:c.lift||c.camp||'Your own spot')}</strong><small>${facts.map(esc).join(' · ')}</small></p>
+      const shut=l&&closedWhy(l.id), facts=shut?['Closed: '+shut,'ski patrol is watching it']:l?[park?SIZE[l.size]||'Park':[LEVEL[l.level],KIND[l.kind]].filter(Boolean).join(', '),c.k<.03?'from the top':Math.round(c.k*100)+'% of the way down',run?km(left)+' to the bottom':km(l.length)]:c.lift?['The top of the lift']:c.camp?['Cabins in the woods','ski in, ski out']:['Off the trails, wherever you like'];
+      drop.innerHTML=`<p><strong>${l?`<i style="--c:${shut?CLOSED_INK:ink(l)}"></i>`:''}${esc(l?(l.no?l.no+' · ':'')+l.title:c.lift||c.camp||'Your own spot')}</strong><small>${facts.map(esc).join(' · ')}</small></p>
         <div><button class="main" data-go>Drop in here</button>${l&&run&&roam&&!park?'<button data-trail>Just this trail</button>':''}${park&&run?'<button data-strip>Its jumps and rails</button>':''}</div>`;
       const trail={run:l?.id,s:l&&c.k*l.length,top:l&&c.k<.03,name:l?.title}, wild={run:roam,map:c.at,spot:c.lift,name:l?.title||c.lift||c.camp||'Your spot'};
       // Jumps and rails in a park only stand on the trail itself, so a park is ridden as a trail. Anywhere else you are free to leave it.
@@ -288,7 +292,7 @@ export function makePicker({W,COURSE,ride,party,old,leave,events=()=>[],can=()=>
     const list=el.querySelector('.trailList'), find=list.firstElementChild, rows=list.querySelector('.rows'), tune=list.querySelector('.narrow'), tuner=list.querySelector('.tune'), more=page.querySelector('[data-list]');
     const fill=()=>{const q=find.value.trim().toLowerCase();const n=Object.keys(linesBy.set).length+(linesBy.peak?1:0), fit=lines.filter(shows).length, pick_=tune.querySelector('[data-peak]');if(pick_)pick_.value=linesBy.peak;
       tuner.textContent=n||only?`Sort and filter · ${fit} of ${lines.length} trails`:'Sort and filter';el.querySelector('[data-filter]').textContent=n?`${fit} of ${lines.length}`:'Sort and filter';el.querySelector('[data-filter]').setAttribute('aria-pressed',!!n);
-      rows.innerHTML=sorted(lines.filter(o=>shows(o)&&(o.l.no+' '+o.l.title).toLowerCase().includes(q)),LINE_SORTS,linesBy.sort,o=>({...o.size,title:o.l.title})).map(o=>`<button data-line="${lines.indexOf(o)}"><i style="--c:${ink(o.l)}"></i><b>${esc((o.l.no?o.l.no+' · ':'')+o.l.title)}</b><small>${esc(o.level==='park'?SIZE[o.l.size]||'Park':LEVEL[o.l.level])} · ${km(o.l.length)} · ${o.size.steep}°</small></button>`).join('')||'<p>No trail fits that.</p>';};
+      rows.innerHTML=sorted(lines.filter(o=>shows(o)&&(o.l.no+' '+o.l.title).toLowerCase().includes(q)),LINE_SORTS,linesBy.sort,o=>({...o.size,title:o.l.title})).map(o=>`<button data-line="${lines.indexOf(o)}"><i style="--c:${ink(o.l)}"></i><b>${esc((o.l.no?o.l.no+' · ':'')+o.l.title)}</b><small>${closedWhy(o.l.id)?`<em class="shut">Closed: ${esc(closedWhy(o.l.id))}</em> · `:''}${esc(o.level==='park'?SIZE[o.l.size]||'Park':LEVEL[o.l.level])} · ${km(o.l.length)} · ${o.size.steep}°</small></button>`).join('')||'<p>No trail fits that.</p>';};
     const showList=()=>{if(list.hidden)more.onclick();}, showTune=yes=>{tune.hidden=!yes;tuner.setAttribute('aria-expanded',yes);};
     tuner.onclick=()=>showTune(tune.hidden);el.querySelector('[data-filter]').onclick=()=>{if(!d)return;showList();showTune(true);};
     more.onclick=()=>{if(!d)return;list.hidden=!list.hidden;more.setAttribute('aria-expanded',!list.hidden);more.textContent=list.hidden?'All trails':'Back to the map';if(!list.hidden){find.value='';fill();if(matchMedia('(hover:hover)').matches)find.focus();}};
