@@ -91,3 +91,9 @@ test('Riding into somebody hard is their memory and your fall, and a friend onli
   assert.ok(k.P.tumble>0&&k.b.p.tumble>0);assert.equal(k.social.sore('hill#Rook').w,'crash');
   const q=scene();q.life.on.solid=false;Object.assign(q.b.p,{s:60.2,x:0,v:0,y:q.c.height(60.2,0)});q.P.v=11;q.step();assert.ok(!(q.P.tumble>0));
 });
+test('Locked on means it lands, on somebody carving far away too, and a quick tap can still miss',()=>{
+  const go=(held,n)=>{let r=n*7919+13, t=n*.37, hit=false;const k=scene({rand:()=>(r=r*48271%2147483647)/2147483647});
+    const move=()=>{t+=1/60;const vx=2.2*Math.cos(t*2.4);k.b.p.turn=Math.atan2(vx,12);k.b.p.x+=vx/60;for(const p of [k.P,k.b.p]){p.s+=p.v*Math.cos(p.turn||0)/60;p.y=k.c.height(p.s,p.x);}k.step();};
+    Object.assign(k.P,{s:60,x:0,v:12,turn:0});Object.assign(k.b.p,{s:78,x:7,v:12});move();k.life.hold();for(let i=0;i<held;i++)move();k.life.let();for(let i=0;i<150;i++){move();hit||=k.b.p.ouch>0;}return hit;};
+  let sure=0, quick=0;for(let n=0;n<20;n++){sure+=go(60,n);quick+=go(4,n);}assert.equal(sure,20);assert.ok(quick<15);
+});

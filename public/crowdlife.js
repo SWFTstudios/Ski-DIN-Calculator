@@ -149,7 +149,8 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
     if(pocket<1){Object.assign(P,{msg:'Out of snowballs. Packing more',ttl:2});return false;}
     pocket--;packing=0;cool=TOSS+.12;P.toss=1e-3;P.tossHand=-1;const o=at||target();
     after(TOSS*LET,()=>{if(P.tumble>0||mode!=='live')return;const from=hand(P,tall()), w=way(P)+course().turned(P.s)+(P.view||0);let v=null;if(o){const [x,y,z]=up(o.p);v=throwFrom(vel(P),from,[x,y+o.tall*(low(o.p)?.35:.66),z],vel(o.p));if(v)v=wild(v,(.12+far(o)*.028)*(1-.8*k),rand);}
-      balls.throw(from,v||[13*Math.sin(w)+vel(P)[0],3.2,13*Math.cos(w)+vel(P)[2]],YOU,o);});
+      const ball=balls.throw(from,v||[13*Math.sin(w)+vel(P)[0],3.2,13*Math.cos(w)+vel(P)[2]],YOU,o);
+      if(v)ball.lead={was:up(o.p),vel:vel(o.p),k:.4+.6*k};}); // a carve or a bump in the snow takes the ball along, all of it once you are locked on
     return true;
   }
   function struck(b,got){
@@ -201,6 +202,7 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
     if(pocket<POCKETS&&!(P.toss>0)&&!P.rail&&P.surface!=='air'&&!(P.tumble>0)&&(packing+=dt)>(P.v<1.5?PACK:ROLLING)){packing=0;pocket++;}
     if(ask&&(ask.left-=dt)<0)ask=null;if(ask&&far(ask.o)>30)ask=null;
     for(const b of pool)if(b.left>0&&((b.left-=dt)<=0||!people.includes(b.who)))b.left=0;
+    for(const b of balls.list)if(b.lead&&b.to?.p&&!(b.to.p.tumble>0)){const now=up(b.to.p), l=b.lead;for(let i=0;i<3;i++)b.at[i]+=clamp(now[i]-l.was[i]-l.vel[i]*dt,-.3,.3)*l.k;l.was=now;}
     if(balls.list.length)balls.step(dt,[body(YOU),...people.filter(o=>!(o.f?.up>1)).map(body)],(x,z)=>ground(z,x-course().centre(z)),struck);
     draw();
   }

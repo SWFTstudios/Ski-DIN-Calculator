@@ -30,7 +30,6 @@ button{min-height:48px;padding:0 18px;border:1px solid #58646b;border-radius:4px
 #acts[data-on=ride]{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;width:100%;min-height:60px}
 #acts[data-on=ride] .fpMain{order:1;flex:1 1 172px;min-width:0;max-width:330px;min-height:60px;font-size:18px}#acts[data-on=ride] .fpAlts{order:2;grid-auto-flow:column;flex:none}#acts[data-on=ride] .fpTrio{order:3;display:block;flex:none}
 #acts[data-on=ride] .fpBall{aspect-ratio:auto;grid-template-columns:auto auto auto;gap:8px;min-height:60px;padding:0 16px;border-radius:30px;font-size:17px}#acts[data-on=ride] .fpBall em{position:static}
-#acts[data-on=ride]:not(:has(.fpAlts[hidden])) .fpBall>span{display:none}
 body[data-on=foot] #hop{display:none}body[data-on=foot] #acts{grid-area:hop;justify-self:end;align-self:end}body[data-on=foot] .thumbs{grid-template:'head head' auto 'mid mid' minmax(0,1fr) 'stick hop' auto/auto auto}body[data-on=foot] .dish{--d:min(35vw,58dvh,280px);align-self:end}
 body[data-at=cal] #hop{display:grid}body[data-at=cal] #acts{display:none}
 /* What you can answer, or do with your hands, and the camera and settings: big words, nothing else on the page. */
