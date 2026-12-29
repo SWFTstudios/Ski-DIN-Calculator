@@ -48,3 +48,8 @@ body.splitPanel #partyPanel{display:grid}
 .pauseMenu button.inline{display:inline;width:auto;min-height:44px;padding:0 4px;border:0;background:none;color:var(--acct);text-decoration:underline;font:inherit;font-weight:700}
 .phoneOn #keyBar{display:none!important}
 #partyPanel .modeTag{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:650;color:var(--acct,#ceff29)}.modeTag svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2}
+
+/* The cursor a phone moves (cursor.js). It is a popover, so it stays above an open menu. */
+#cursor{position:fixed;inset:0 auto auto 0;margin:0;padding:0;border:0;background:none;overflow:visible;width:34px;height:34px;pointer-events:none;will-change:transform}#cursor::backdrop{display:none}
+#cursor svg{display:block;width:34px;height:34px;margin:-3px 0 0 -6px;fill:#fff;stroke:#0b0e0f;stroke-width:1.6;stroke-linejoin:round;filter:drop-shadow(0 2px 3px #0008);transform-origin:20% 10%;transition:transform .08s}#cursor.down svg{transform:scale(.84)}
+.pointed{outline:3px solid #ceff29!important;outline-offset:3px}

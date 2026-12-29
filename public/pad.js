@@ -19,12 +19,41 @@ $('moreOpen').innerHTML=FOOTPAD.svg('view')+'<span>Camera</span>';
 function menu(open){$('more').hidden=!open;$('moreOpen').setAttribute('aria-expanded',!!open);if(open)lift();}
 $('moreOpen').onclick=()=>menu(true);$('moreShut').onclick=()=>menu(false);$('list').onclick=e=>{const i=e.target.closest('[data-say]')?.dataset.say;if(i!==undefined){navigator.vibrate?.(8);wire?.say({t:'say',d:{do:'say',i:+i}});}};
 let cal=null; // the calibration, while it is open
+let byHand=false; // you asked for the trackpad yourself, where the screen didn't
+const tidyGame=g=>g&&typeof g==='object'?{at:word(g.at,8),title:word(g.title),ask:(Array.isArray(g.ask)?g.ask:[]).slice(0,3).map(t=>word(t,240)),won:word(g.won),count:word(g.count),slip:(Array.isArray(g.slip)?g.slip:[]).filter(Array.isArray).slice(0,6).map(a=>[word(a[0],40),!!a[1]]),left:Number.isFinite(g.left)?g.left:null,of:+g.of||80,snow:Number.isFinite(g.snow)?g.snow:null,keys:(Array.isArray(g.keys)?g.keys:[]).filter(Array.isArray).slice(0,12).map(a=>[word(a[0],40),!!a[1]])}:null;
+const tidyField=f=>f&&typeof f==='object'?{kind:word(f.kind,10),label:word(f.label),v:word(f.v,300),max:+f.max||300,from:+f.from||0,all:+f.all||0,at:+f.at,list:(Array.isArray(f.list)?f.list:[]).slice(0,40).map(t=>word(t,48))}:null;
+const make=(tag,text,more)=>Object.assign(document.createElement(tag),{textContent:text||''},more);
+/* A list or a text box you clicked on the big screen. It opens here, because only a real finger may open one there. */
+let fieldWas='';
+function drawField(f){
+  const el=$('field'), id=JSON.stringify(f&&[f.kind,f.label,f.from,f.all,f.at,f.list]);el.hidden=!f;$('touch').hidden=!!f;if(id===fieldWas)return;fieldWas=id;if(!f){document.activeElement?.blur();el.replaceChildren();return;}
+  const say=d=>wire?.say({t:'say',d:{do:'field',...d}}), head=make('header'), shut=make('button',f.kind==='pick'||f.kind==='no'?'Close':'Done');shut.type='button';shut.onclick=()=>say({done:true});head.append(make('b',f.label),shut);
+  if(f.kind==='pick'){
+    const list=make('div');list.className='list';f.list.forEach((t,i)=>{const b=make('button',t);b.setAttribute('aria-pressed',f.from+i===f.at);b.onclick=()=>say({i:f.from+i});list.append(b);});
+    const turn=(t,to)=>{const b=make('button',t);b.onclick=()=>say({from:to});return b;};if(f.from>0)list.prepend(turn('Earlier ones',f.from-40));if(f.from+f.list.length<f.all)list.append(turn('More',f.from+40));
+    el.replaceChildren(head,list);el.scrollTop=0;list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'center'});
+  }else if(f.kind==='no')el.replaceChildren(head,make('p','Pick a file on the big screen itself. A phone can’t do that from here.'));
+  else{
+    const form=make('form'), box=make('input','',{type:f.kind==='password'?'password':'text',value:f.v,maxLength:f.max,autocomplete:'off'});box.setAttribute('aria-label',f.label||'Type here');box.placeholder='Tap here to type';
+    box.oninput=()=>say({v:box.value});form.onsubmit=e=>{e.preventDefault();say({v:box.value,done:true});};form.append(box);el.replaceChildren(head,form);
+  }
+}
+/* A small game. The big screen runs it and says what is on it, this shows the same, and a press here is a press there. */
+function drawGame(g){
+  if(!g)return;const put=(id,t)=>{const el=$(id);if(el.textContent!==t)el.textContent=t;}, fill=(id,v,draw)=>{const el=$(id), k=JSON.stringify(v);if(el.was===k)return;el.was=k;el.replaceChildren(...v.map(draw));}, big=g.at==='tv';
+  $('game').classList.toggle('big',big&&!g.won);put('gameTitle',g.title);put('gameWon',g.won);put('gameCount',big?'':g.count);$('gameLeft').hidden=g.left===null;$('gameLeft').style.setProperty('--at',(g.left??0)/g.of);
+  fill('gameSay',big&&!g.won?['Look at the big screen']:g.ask,t=>make('p',t));fill('gameSlip',big?[]:g.slip,([t,got])=>make('span',t,{className:got?'got':''}));
+  $('gamePit').hidden=g.snow===null||big;if(g.snow!==null)$('gamePit').style.setProperty('--in',g.snow);
+  fill('gameKeys',g.keys,([t,main],i)=>{const b=make('button',t,{className:main?'main':''});b.onpointerdown=e=>{if(e.button)return;e.preventDefault();navigator.vibrate?.(8);wire?.say({t:'say',d:{do:'game',i,t}});};b.onclick=e=>{if(!e.detail)wire?.say({t:'say',d:{do:'game',i,t}});};return b;});$('gameKeys').dataset.n=g.keys.length;
+}
 function show(){
-  const q=status.seat, at=!wire?'code':cal?'cal':q&&status.state==='edit'&&window.PADEDIT?'edit':q&&status.state!=='away'?status.state==='ride'?'play':'lobby':'wait';
+  const q=status.seat, g=q&&status.game, at=!wire?'code':cal?'cal':q&&byHand&&status.state?'point':g&&(g.at!=='tv'||g.keys.length<3)?'game':q&&status.cursor?'point':q&&status.state==='edit'&&window.PADEDIT?'edit':q&&status.state!=='away'?status.state==='ride'?'play':'lobby':'wait';
   if(document.body.dataset.at!==at){document.body.dataset.at=at;lift();}
   document.body.classList.toggle('far',state!=='in'||!lit);
   if(q)document.body.style.setProperty('--c',/^#[0-9a-f]{6}$/i.test(q.colour)?q.colour:'#f2b84b');
   if(at==='edit')PADEDIT.show(status.all,d=>wire?.say({t:'say',d:{...d,do:'edit'}})); // the replay editor's pad, from padedit.js
+  if(at==='point'){const go=status.state==='paused'||status.state==='over';$('pointWho').textContent=q.name||'';$('pointOff').hidden=!byHand;$('pointBack').hidden=!status.solo||status.state==='over'||status.state==='edit';$('pointGo').hidden=!go||!!g;$('pointGo').textContent=status.state==='over'?'Ride again':'Ride on';drawField(status.field);}
+  if(at==='game')drawGame(g);
   $('who').textContent=q?.name||'';$('hello').textContent=!q?'':status.solo?'You’re connected':q.name==='Player '+q.n?`You are player ${q.n}`:`${q.name}, you are player ${q.n}`;$('look').textContent=q?.look||'';$('sport').textContent=q?.sport==='board'?'Riding a snowboard. Swap to skis':'Riding skis. Swap to a snowboard';
   const lobby=status.state==='lobby';for(const el of [$('sport'),$('rename'),$('look').parentElement])el.hidden=!lobby;
   $('go').textContent=lobby?'Drop in':status.state==='paused'?'Ride on':'Ride again';
@@ -39,7 +68,7 @@ function show(){
     $('list').replaceChildren(h,...l.list.map(([t,m],i)=>{const b=document.createElement('button');b.dataset.say=i;b.dataset.mood=m||'';b.textContent=t;return b;}));$('list').scrollTop=0;}}
   if(at!=='play')menu(false);
 }
-function leave(why){cal=null;wire?.close();wire=null;direct?.close();direct=null;status={state:'',seat:null};$('why').textContent=why||'';show();}
+function leave(why){cal=null;byHand=false;wire?.close();wire=null;direct?.close();direct=null;status={state:'',seat:null};$('why').textContent=why||'';show();}
 async function line(){ // the quick way, when both are on the same wifi
   direct?.close();direct=null;if(!LINK.can())return;
   try{const d=await LINK.call(m=>wire?.say({t:'say',d:m}),d=>{if(d?.feel)feel(d.feel);});if(wire&&lit)direct=d;else d.close();}catch{}
@@ -51,7 +80,7 @@ function connect(c){
       if(m.t==='you'){lit=!!m.lit;if(lit)line();}
       else if(m.t==='lit'){lit=true;line();}
       else if(m.t==='dark'){lit=false;}
-      else if(m.t==='say'&&m.d){if(m.d.feel){feel(m.d.feel);return;}if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){status={all:m.d,state:m.d.state,solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,wipe:!!m.d.wipe,pad:tidyPad(m.d.pad),list:tidyList(m.d.list),views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
+      else if(m.t==='say'&&m.d){if(m.d.feel){feel(m.d.feel);return;}if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){if(m.d.state!==status.state)byHand=false;status={all:m.d,state:m.d.state,cursor:!!m.d.cursor,field:tidyField(m.d.field),game:tidyGame(m.d.game),solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,wipe:!!m.d.wipe,pad:tidyPad(m.d.pad),list:tidyList(m.d.list),views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
       show();
     },
     state:(s,why)=>{state=s;if(s==='over')return leave(WHY[why]);show();}
@@ -75,7 +104,7 @@ function buzz(){
   if(t<knocked)return;const ms=3+hum*5;navigator.vibrate?.([ms,50-ms,ms,50-ms,ms,50-ms,ms]); // short ticks: more of each second for rougher snow
 }
 /* ---------- thumbs ---------- */
-const s={x:0,y:0,hx:0,hy:0,held:false,lost:false,taps:0,tx:0,ty:0,turn:false};let n=0, fresh=true, sentAt=0, wiredAt=0;
+const s={x:0,y:0,hx:0,hy:0,held:false,lost:false,taps:0,tx:0,ty:0,turn:false,point:false,mx:0,my:0,sx:0,sy:0,clicks:0,press:false};let n=0, fresh=true, sentAt=0, wiredAt=0;
 /* What calibration keeps on this phone, once for each way of holding it. For each thumb: where it rests (`c`, away from the middle of the pad)
    and how far it goes left, right, up and down (`r`), all as parts of the pad's width. */
 const CAL='laps-pad-cal', REACH=.34, grip=()=>matchMedia('(orientation:landscape)').matches?'wide':'tall', num=(v,lo,hi,or)=>typeof v==='number'&&v>=lo&&v<=hi?v:or;
@@ -108,6 +137,23 @@ const lifts=[pads($('stick'),0),pads($('hop'),1)], lift=()=>lifts.forEach(f=>f()
   el.onpointermove=e=>{if(e.pointerId!==id)return;const dx=e.clientX-x, dy=e.clientY-y;x=e.clientX;y=e.clientY;far+=Math.hypot(dx,dy);s.tx+=dx;s.ty+=dy;fresh=true;};
   el.onpointerup=e=>{if(e.pointerId!==id)return;up();if(far>10||e.timeStamp-at>250)tapped=-1e9;else if(e.timeStamp-tapped<400){tapped=-1e9;navigator.vibrate?.(8);wire?.say({t:'say',d:{do:'centre'}});}else tapped=e.timeStamp;};
   el.onpointercancel=el.onlostpointercapture=e=>{if(e.pointerId===id)up();};el.oncontextmenu=e=>e.preventDefault();
+}
+/* The trackpad: one finger moves the cursor, further the faster it goes, a tap clicks and two fingers scroll. Hold Click and slide to drag. */
+{
+  const el=$('touch'), on=new Map(), btn=$('press');let far=0, most=0, at=0, held=null;
+  // Once more a moment later, in case the first one got lost on the way.
+  const tell=()=>{fresh=true;send();setTimeout(()=>{fresh=true;},50);}, clear=()=>{on.clear();el.classList.remove('on');if(held!==null){held=null;btn.classList.remove('on');s.press=false;fresh=true;send();}};lifts.push(clear);
+  const click=()=>{navigator.vibrate?.(8);s.clicks++;tell();};
+  el.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();try{el.setPointerCapture(e.pointerId);}catch{}if(!on.size){far=0;most=0;at=e.timeStamp;}on.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.timeStamp});most=Math.max(most,on.size);el.classList.add('on');};
+  el.onpointermove=e=>{
+    const f=on.get(e.pointerId);if(!f)return;const dx=e.clientX-f.x, dy=e.clientY-f.y, d=Math.hypot(dx,dy), k=.6+Math.min(2.6,d/Math.max(4,e.timeStamp-f.t)*1.6);f.x=e.clientX;f.y=e.clientY;f.t=e.timeStamp;far+=d;
+    if(on.size>1){s.sx+=dx/on.size;s.sy+=dy/on.size;}else if(most<2){s.mx+=dx*k;s.my+=dy*k;}fresh=true; // the finger that stays down after a scroll doesn't move the cursor
+  };
+  const up=(e,ok)=>{if(!on.delete(e.pointerId)||on.size)return;el.classList.remove('on');if(ok&&most===1&&far<9&&e.timeStamp-at<280)click();};
+  el.onpointerup=e=>up(e,true);el.onpointercancel=el.onlostpointercapture=e=>up(e,false);el.oncontextmenu=btn.oncontextmenu=e=>e.preventDefault();
+  btn.onpointerdown=e=>{if(held!==null||e.button!==0)return;e.preventDefault();held=e.pointerId;try{btn.setPointerCapture(held);}catch{}btn.classList.add('on');s.press=true;click();};
+  btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=e=>{if(e.pointerId!==held)return;held=null;btn.classList.remove('on');s.press=false;tell();};
+  btn.onclick=e=>{if(e.detail===0)click();};
 }
 /* The strip above it wipes the goggles in first person: rub it side to side. */
 {
@@ -194,8 +240,8 @@ place();
 /* Every change goes out at once, at most 60 times a second straight to the screen or 30 through the server, and again a few times a second so
    a lost one is soon made good. */
 function send(){
-  if(!wire||document.body.dataset.at!=='play')return;
-  const now=performance.now(), quick=direct?.open, busy=s.held||s.turn||s.x||s.y;
+  const at=document.body.dataset.at;s.point=at==='point';if(!wire||at!=='play'&&at!=='point')return;
+  const now=performance.now(), quick=direct?.open, busy=s.held||s.turn||s.x||s.y||s.press;
   if(now-sentAt<(fresh?quick?15:33:busy?120:400))return;
   const b=LINK.pack(++n,s);sentAt=now;fresh=false;
   if(quick)direct.send(b);
@@ -206,6 +252,7 @@ function send(){
 /* ---------- buttons ---------- */
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-do]');if(!b)return;const d=b.dataset;if(['restart','view'].includes(d.do))menu(false);
+  if(d.do==='point'||d.do==='thumbs'){byHand=d.do==='point';show();return;}
   if(d.do==='lobbyName'){leave();$('name').focus();return;}
   wire?.say({t:'say',d:{do:d.do,...d.what?{what:d.what}:{},...d.by?{by:+d.by}:{}}});
 });

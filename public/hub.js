@@ -140,7 +140,7 @@ let FAVORS = null;
 async function loadFavors() {
   const w = await import('./wallet.js');
   FAVORS = (await import('./favorsui.js')).makeFavors({
-    esc, host: $('v-ride'), world: () => W, course: () => COURSE, saved: () => S.favors, put: o => { S.favors = o; }, keep, save, clock: () => gameTime(), sheet: h => overRide(h), shut: () => { if (sheet.open) shut(); }, page: k => rideOptions(k), news: tidings,
+    esc, host: $('v-ride'), world: () => W, course: () => COURSE, saved: () => S.favors, put: o => { S.favors = o; }, keep, save, clock: () => gameTime(), sheet: h => overRide(h), shut: () => { if (sheet.open) shut(); }, page: k => rideOptions(k), news: tidings, phone: () => !!PHONE.host(), fresh: () => PHONE.fresh(),
     no: () => alone(),
     pass: (h, t) => TIME?.pass(h, t), pay: (n, why) => w.earn(n, why), treat: () => w.treat(), tire: n => w.tire(n), has: id => w.owns('gear:' + id), give: id => { w.own('gear:' + id); return LODGE.items[id].name; },
     crew: () => CALLS?.state.got.some(g => g.id === 'added') ? ['Pip', 'Moss', 'Juno', 'Tuck'] : [], placeName: () => COURSE.MOUNTAINS.find(m => m.id === COURSE.mountainOf(W.currentRun()))?.name || 'Steez Mountain',
@@ -1164,7 +1164,7 @@ function rideOptions(first=''){
   };
   const home=()=>{
     const looked=root.classList.contains('looking');PICK?.close();CONTROLS.forget();PHONE.hidden();menuPage=hubOf='';page.innerHTML='';root.classList.remove('inPage','onHub','looking');look={};leaving=false;modes();deal();frame();
-    (looked?$('lookOn'):cameFrom&&root.querySelector('nav '+cameFrom))?.focus({preventScroll:true});
+    (looked?$('lookOn'):cameFrom?root.querySelector('nav '+cameFrom):null)?.focus({preventScroll:true});
   };
   const change=async(key,to)=>{const wait=SET[key](to);if(wait?.then){page.setAttribute('aria-busy','true');const ok=await wait;page.removeAttribute('aria-busy');if(!page.isConnected||!menuPage)return;if(!ok){fill();if($('runMsg'))$('runMsg').textContent='Couldn’t load that run. Check your signal and try again.';return;}}const at=page.scrollTop;fill();page.scrollTop=at;page.querySelector(`select[data-set="${key}"],[data-set="${key}"][data-to="${to}"]`)?.focus({preventScroll:true});};
   root.onclick=e=>{
@@ -1737,6 +1737,7 @@ function feelRide(dt,p){
   if(PHONE.on)PHONE.feel(f,shaking(),t);else if(padOn){const at=pad();if(at)shake.play(at.pad,f,shaking(),t);}
 }
 /* The menu from the sofa: d-pad or steering moves, the bottom button picks, the right one goes back. */
+const sheetBack=()=>{const b=sheet.querySelector('.pauseMenu.looking')?$('lookBack'):sheet.querySelector('.pauseMenu.inPage')&&$('menuBack');if(b)b.click();else shut();};
 const navRoot=()=>sheet.open?sheet:HANDS?.open?HANDS.el:HELI?.on?HELI.el:sheet; // the helipad's buttons work from the sofa too
 function padMenu(now,read){
   const b=n=>{const i=SETUPS.translate('b'+n,now.who.raw);return now.who.kind!=='radio'&&i&&padValue(now.pad,i)>.5;};
@@ -1748,7 +1749,7 @@ function padMenu(now,read){
   if(!way)navWay='';else if(way!==navWay||t>navAt){navAt=t+(way===navWay?130:380);navWay=way;moveFocus(way);}
   const yes=b(0)||!trying&&now.who.kind==='radio'&&read.down.includes('pop'), no=b(1)||!b(0)&&read.down.includes('pause'), any=yes||no;
   if(any&&!navHeld){
-    if(no&&!sheet.open)HANDS?.open?HANDS.shut():rideOptions();else if(no){const back=looking?$('lookBack'):sheet.querySelector('.pauseMenu.inPage')&&$('menuBack');if(back)back.click();else shut();}
+    if(no&&!sheet.open)HANDS?.open?HANDS.shut():rideOptions();else if(no)sheetBack();
     else if(document.body.classList.contains('padNav')&&navRoot().contains(document.activeElement)&&document.activeElement!==sheet)document.activeElement.click();
   }
   navHeld=any;
@@ -1785,8 +1786,11 @@ addEventListener('gamepaddisconnected',e=>{
   }
   padPage();
 });
-/* A phone as the controller for this ride, see phone.js. */
+/* A phone as the controller for this ride, see phone.js. Whenever there is something to click it is a trackpad, and this is its cursor. */
+const CURSOR=makeCursor({changed:()=>PARTY.on?PARTY.fresh():PHONE.fresh()});
 const PHONE=makePhone({
+  cursor:CURSOR, points:()=>!!(HELI?.on||BUILD?.on||REALM?.on), game:()=>FAVORS?.game()||null, tap:(i,t)=>FAVORS?.tap(i,t),
+  back:()=>{if(sheet.open)sheetBack();else if(camPanel.open)camPanel.hide();else if(HELI?.on)rideOptions();else if(view!=='ride')[...document.querySelectorAll('main [data-back]')].find(b=>b.getClientRects().length)?.click();},
   esc, small:()=>!desk, busy:()=>PARTY.on, me:()=>({name:S.name,sport:S.sport}), kit:()=>END.on&&!W?.stats().foot?[['restart','New run'],...lastTake?[['record','Edit clip']]:[],...W.hang.there?[['bindings','Hang out']]:[]]:JSON.parse(kitKey||'[]'),
   pad:{press:a=>{padPress(a);if(W)drawPad(W.stats());},
     state:()=>END.on&&!W?.stats().foot?{on:'ride',acts:[['restart','New run','again'],...lastTake?[['record','Edit clip','film']]:[],...W.hang.there?[['bindings','Hang out','unclip']]:[]],balls:padNow?.balls??null,free:true}:padNow,
@@ -1810,7 +1814,7 @@ const PHONE=makePhone({
 });
 /* Split screen. party.js runs the lobby and hands everyone's controls to their own rider. */
 const PARTY=makeParty({
-  esc, world:()=>W, phones:PHONE, kits:KITS, online:ONLINE, rider, handOver:next=>handOver(next), pause:v=>setPaused(v), camera:()=>S.cam||'mid', steering:()=>S.steering, keyFeel:()=>S.keyFeel,
+  esc, cursor:CURSOR, world:()=>W, phones:PHONE, kits:KITS, online:ONLINE, rider, handOver:next=>handOver(next), pause:v=>setPaused(v), camera:()=>S.cam||'mid', steering:()=>S.steering, keyFeel:()=>S.keyFeel,
   me:()=>{SQUAD?.me();return {name:S.name,sport:S.sport,goofy:S.goofy,poles:polesOn(),look:{...pickWear(S),kit:S.kit,wear:WARDROBE.clean(S.wear)}};}, colours:k=>pickWear({skin:BLANK.skin,...KITS[k]}),
   dress:c=>({sport:c.sport,goofy:c.goofy,poles:c.poles,...lookOf(dressed({...pickWear(BLANK),...c.look}))}),
   run:v=>goRun(v), back:()=>{W.setMe(rider());W.view(S.cam||'mid');clearPads();setPaused(false);},
