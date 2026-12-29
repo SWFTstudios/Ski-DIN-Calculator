@@ -12,6 +12,7 @@ export const SAY={
   // Right after it happens.
   snake:['Hey! You just snaked me!','Whoa! That was my line!','Look uphill first, please!'],
   cut:['Hey! I was lined up for that jump!','Come on, I was about to hit that!'],
+  brush:['It’s all right. It happens.','No worries. Just look uphill next time.','Ah, brush it off. We’re good.'],
   bump:['Oof! Careful!','Hey, room for two here!','Sorry! Or wait, was that you?'],
   crash:['Ow! What was that?','Watch where you’re going!','You wiped me out!'],
   land:['You landed on me!','I was just sitting here!','Did you just fall out of the sky?'],

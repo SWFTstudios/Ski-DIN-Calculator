@@ -18,9 +18,9 @@ test('Going back puts your progress back and leaves you and your settings alone'
   assert.equal(d.getItem('steez-friends'),'{"Ola":{}}');assert.equal(d.getItem('steez-people'),null);assert.equal(K.start(d),null,'only once');
 });
 test('A new game starts from nothing, in your own clothes but not in what you bought',()=>{
-  const d=disk(), me=you({calls:{model:'flip'},crew:{met:1},cell:{on:true},favors:{},wear:{cut:'puffy',gtop:'gold'}});put(d,me,80);
+  const d=disk(), me=you({calls:{model:'flip'},crew:{met:1},cell:{on:true},favors:{},patrol:{fine:5},wear:{cut:'puffy',gtop:'gold'}});put(d,me,80);
   K.fresh(d,me);assert.equal(K.start(d).fresh,true);const p=JSON.parse(d.getItem('laps-v1'));
-  for(const k of ['story','calls','crew','cell','favors','clock'])assert.equal(p[k],undefined,k);
+  for(const k of ['story','calls','crew','cell','favors','patrol','clock'])assert.equal(p[k],undefined,k);
   for(const k of K.KEYS)assert.equal(d.getItem(k),null,k);assert.deepEqual(p.wear,{cut:'puffy'});assert.equal(p.name,'Sam');assert.equal(p.goofy,true);
 });
 test('Riding as one of the crew, you still come back as yourself',()=>{
