@@ -7,10 +7,12 @@ import * as THREE from './vendor/three-0.170.0.module.min.js';
 const NEW=2, LATE=4000; // how many new kinds are begun in one picture while you ride, and after how many ms something is drawn anyway
 const kindOf=o=>`${o.isInstancedMesh?o.instanceColor?2:1:0}${o.isSkinnedMesh?1:0}${o.morphTargetInfluences?1:0}${o.geometry.attributes.color?.itemSize||0}${o.geometry.attributes.tangent?1:0}`;
 export function makeReady(gl){
-  const known=new WeakMap(), jobs=new Map(), hidden=new Map(), sent=new WeakSet(), deep=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}), shades=new Set();
+  const known=new WeakMap(), jobs=new Map(), hidden=new Map(), sent=new WeakSet(), wanted=new WeakSet(), deep=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}), shades=new Set();
   let lost=false, waits=0;gl.domElement.addEventListener('webglcontextlost',()=>{lost=true;});
   const programOf=m=>gl.properties.get(m).currentProgram, done=p=>!p||p.isReady();
-  const kinds=(m,to)=>{let k=known.get(m);if(!k||k.v!==m.version)known.set(m,k={v:m.version,on:new Set()});return k.on.has(to)?k.on:(k.add=()=>k.on.add(to),null);};
+  // Three.js draws something see-through with two sides in two goes and gives it a new version every time, which says nothing about its program.
+  const versionOf=m=>m.transparent&&m.side===THREE.DoubleSide&&!m.forceSinglePass?-1:m.version;
+  const kinds=(m,to)=>{const v=versionOf(m);let k=known.get(m);if(!k||k.v!==v)known.set(m,k={v,on:new Set()});return k.on.has(to)?k.on:(k.add=()=>k.on.add(to),null);};
   function begin(o,m,scene,cam){
     const job={from:performance.now(),programs:[],pictures:[]}, all=o.material;
     // One object at a time and without what hangs from it.
@@ -31,14 +33,14 @@ export function makeReady(gl){
       if(lost)return true;waits=0;let begun=0, wait=false;
       for(const [m,js] of jobs)for(const [k,j] of js)if(finished(j,calm)){js.delete(k);kinds(m,k)||known.get(m).add();if(!js.size)jobs.delete(m);}
       const to=gl.getRenderTarget()?'t':'c';
-      const visit=(o,seen)=>{
-        seen=seen&&o.visible;
+      const visit=(o,seen,next=false)=>{
+        seen=seen&&o.visible;next=next||seen||wanted.has(o);
         if(o.material&&o.geometry&&(o.isMesh||o.isPoints||o.isLine)){
           let ok=true;const k=to+kindOf(o);
           for(const m of Array.isArray(o.material)?o.material:[o.material]){
             if(kinds(m,k))continue;
             let js=jobs.get(m);if(!js?.has(k)){
-              if(begun<(calm?1e9:NEW)&&(seen||calm||!begun)){begun++;const j=begin(o,m,scene,cam);if(!js)jobs.set(m,js=new Map());js.set(k,j);if(finished(j,calm)){js.delete(k);if(!js.size)jobs.delete(m);kinds(m,k)||known.get(m).add();continue;}}
+              if(begun<(calm?1e9:NEW)&&(next||calm||!begun)){begun++;const j=begin(o,m,scene,cam);if(!js)jobs.set(m,js=new Map());js.set(k,j);if(finished(j,calm)){js.delete(k);if(!js.size)jobs.delete(m);kinds(m,k)||known.get(m).add();continue;}}
             }
             ok=false;
           }
@@ -46,7 +48,7 @@ export function makeReady(gl){
           if(ok){if(was!==undefined){o.layers.mask=was;hidden.delete(o);}}
           else{if(seen)wait=true;if(was===undefined){hidden.set(o,o.layers.mask);o.layers.mask=0;}}
         }
-        for(const c of o.children)visit(c,seen);
+        for(const c of o.children)visit(c,seen,next);
       };
       visit(scene,true);if(hidden.size)for(const o of hidden.keys())if(!o.parent){o.layers.mask=hidden.get(o);hidden.delete(o);}return !(calm&&wait);
     },
@@ -66,6 +68,8 @@ export function makeReady(gl){
     },
     // After such a change: what `ahead` got ready needs no second look.
     sure(scene,to){scene.traverse(o=>{if(o.material&&o.geometry)for(const m of [].concat(o.material)){const k=to+kindOf(o);kinds(m,k)||known.get(m).add();}});},
+    // Is any part of this one still left out of the picture? Asking also puts it in line with what you can see, though it is hidden itself.
+    missing(root){wanted.add(root);if(!hidden.size)return false;let some=false;root.traverse(o=>{some||=hidden.has(o);});return some;},
     get busy(){return jobs.size;}, get hidden(){return hidden.size;}
   };
 }

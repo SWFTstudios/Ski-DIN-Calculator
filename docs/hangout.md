@@ -16,7 +16,7 @@ The i-th person at a base is always the same person (`whoIs`), with the same nam
 
 Tap or click on somebody (`tapOn` in world.js) to talk to them: they come over, or wave from their seat until you get there (`call` in hangout.js). It works on skis once you have stopped. A rider on the hill says hello instead, and your next snowball goes to them.
 
-While you talk the picture moves to the side, so both of you are in it (`talkShot` in world.js), and the words are in bubbles over your heads (`sayAbove`). The card only holds what you can say. Where the view is blocked the camera stays and the words are on the card.
+While you talk the picture moves to the side, so both of you are in it (`talkShot` in world.js), and the words are in bubbles over your heads (`sayAbove`). The card only holds what you can say. Where the view is blocked the camera stays and the words are on the card. In first person you stay behind your own eyes: `meetEyes` turns you to them until you look around yourself, and your own words are just above the card. A camera away from your eyes shows your head again, and nobody in front of you is hidden (`inTheWay` in closeup.js). Somebody close by gets a detailed body, and stays a simple figure until the graphics card has all of it (`missing` in ready.js), so nobody is gone or without a head for a moment.
 
 Friends online send a line as its number, checked by `src/room.js` (`SAYS` must equal the length of `LINES`). There is no typed chat, because children play. A move message must fit `MOVE` in `src/room.js`; `test/hangout.test.mjs` checks it.
 

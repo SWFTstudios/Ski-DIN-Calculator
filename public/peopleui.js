@@ -28,7 +28,7 @@ export function makePeopleUI({world,choice,esc,state,save}){
     set:{solid:v=>pick('solid',v),bubbles:v=>pick('bubbles',v),snowballs:v=>pick('snowballs',v)},
     note(){const l=L()?.social.list()||[], n=l.filter(o=>o.gauge>=.12).length, bad=l.filter(o=>o.gauge<-.22).length;return [n&&(n===1?'1 friend':n+' friends'),bad&&`${bad} annoyed`].filter(Boolean).join(', ');},
     html:()=>`<div id="folkPage">${body()}</div>`,
-    wire(el){sure=more=false;const page=el.querySelector('#folkPage');page.onclick=e=>{const k=e.target.closest('[data-folk]')?.dataset.folk;if(!k)return;if(k==='more')more=true;else if(k==='ask')sure=true;else{if(k==='yes'){L().social.forget();more=false;}sure=false;}page.innerHTML=body();if(sure)page.querySelector('.again').scrollIntoView({block:'nearest'});};},
+    wire(el){sure=more=false;const page=el.querySelector('#folkPage');page.onclick=e=>{const k=e.target.closest('[data-folk]')?.dataset.folk;if(!k)return;if(k==='more')more=true;else if(k==='ask')sure=true;else{if(k==='yes'){L().social.forget();world().hang.contacts?.forget();world().hang.needs?.forget();more=false;}sure=false;}page.innerHTML=body();if(sure)page.querySelector('.again').scrollIntoView({block:'nearest'});};},
     run:{ball:()=>L()?.pitch(),say0:()=>L()?.answer(0),say1:()=>L()?.answer(1),say2:()=>L()?.answer(2)},
     // Standing still, a snowball is a button. After somebody hits you with one, your answers take the row for a moment.
     rows(p,rows,moves){

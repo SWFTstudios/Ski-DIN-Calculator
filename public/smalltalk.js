@@ -103,6 +103,7 @@ export function makeChat(who,friends,ctx,rand=Math.random,{social=null,rest=fals
     subjects(){const l=kinds.map(id=>[id,...SUBJECTS[id].slice(0,2)]);if(!who.staff){l[cross()?'unshift':'push'](['us',...US]);l.push(['sweet',...SWEET]);}return l.filter(([id])=>open(id).length);},
     about(id){return order(id,open(id)).slice(0,SHOWN).map(q=>({key:q[0],say:fill(q[1]),kind:q[2]}));},
     put(id,key){const q=open(id).find(q=>q[0]===key);if(!q)return null;asked.add(id+key);if(id==='sweet'&&!fond(who)){friends.add(who,0,{asked:true});return {line:any(KINDLY),plus:0,up:0,kind:'sweet',no:true};}
+      if(id==='sweet')friends.add(who,0,{sw:true});
       const was=friends.level(who.id), sad=cross(), a=typeof q[3]==='function'?q[3](rand):q[3][who.temper], plus=earned++<EARNS&&!sad?likes.includes(q[2])?2:1:0;
       if(plus)friends.add(who,plus,{did:''});const up=friends.level(who.id);return {line:fill(a),plus,up:up>was?up:0,kind:q[2]};},
     say(){now=rest||cross()?null:topics[++at];if(!now)return null;return {line:(at?'':fill(hello)+' ')+fill(now.say),answers:now.a.map(a=>a[0]),kinds:now.a.map(a=>a[1])};},
@@ -114,7 +115,7 @@ export function makeChat(who,friends,ctx,rand=Math.random,{social=null,rest=fals
 /* Asking them something yourself, once they have said what they wanted to say. `can` says what is possible here: {gift:'waffle',fire,floor}. */
 export function asksFor(who,friends,can={}){
   const f=friends.get(who.id), level=friends.level(who.id), list=[];if(!f||!level||who.staff)return list;
-  if(can.gift)list.push(['gift',`Here, have my ${can.gift}`]);if(can.fire)list.push(['sit','Come and sit by the fire']);if(can.floor)list.push(['dance','Let us go and dance']);
+  if(can.gift)list.push(['gift',`Here, have my ${can.gift}`]);if(can.fire)list.push(['sit','Come and sit by the fire']);if(can.floor)list.push(['dance','Let us go and dance']);if(can.number)list.push(['number','Swap numbers']);
   if(f.heart)list.push(['part','Can we go back to being friends?']);else if(level>=3&&!f.asked&&!friends.heart())list.push(['heart','I like you. A lot.']);
   return list;
 }

@@ -134,3 +134,17 @@ test('the most useful thing in reach comes first, whoever offers it',()=>{
   assert.deepEqual(d.list({}).map(o=>o.label),['Open','Report it','Buy a drink']);assert.equal(idOf({id:'hand',label:'x'}),'go:hand');off();assert.deepEqual(d.list({}).map(o=>o.label),['Report it']);
   const err=console.error;console.error=()=>{};d.add(()=>{throw new Error('broken');});assert.equal(d.list({}).length,1);console.error=err;assert.deepEqual(sorted([{label:'a'},{label:'b'}]).map(o=>o.label),['a','b']);
 });
+
+test('somebody you wrote to sees you at the base and comes over, and you get no nearer by yourself',()=>{
+  const v=visit(), p=v.folk.folk.find(p=>p.who&&!p.h&&!p.staff&&p.doing==='stand'&&!(p.up>.1));let met=0;v.friends.add(p.who,8);
+  v.hang.contacts={can:()=>false,get waiting(){return met?null:p.who.id;},met(){met++;}};const s=v.P.s=p.s+9;v.P.x=p.x;v.P.v=0;v.run(20,()=>{v.P.v=0;});
+  assert.equal(met,1);assert.equal(v.hang.talk?.name,p.who.name);assert.ok(Math.abs(v.P.s-s)<3);
+});
+test('friends offer their number, you can ask for it too, and the bars know what somebody wants',()=>{
+  const v=visit(), p=v.folk.folk.find(p=>p.who&&!p.h&&!p.staff&&p.doing==='stand'&&!(p.up>.1)), has=new Set();v.friends.add(p.who,8);
+  v.hang.contacts={can:w=>!has.has(w.id),add(w){has.add(w.id);},waiting:null};const given=[];v.hang.needs={of:()=>[{k:'company',name:'Company',v:.2}],want:()=>({k:'company',say:'Wants somebody to talk to'}),fits:()=>false,give(id,what){given.push(what);return given.length===1;}};
+  v.put({s:p.s+1.4,x:p.x});v.run(.1);assert.ok(v.hang.call(p));assert.equal(v.hang.talk.needs.want.k,'company');const was=v.friends.get(p.who.id).p;v.hang.answer(0);
+  assert.ok(given.length);assert.ok(v.friends.get(p.who.id).p>=was+3,'just what they wanted counts double');
+  for(let i=0;i<30&&!has.size;i++){const a=v.hang.talk.answers, at=['Yes, please','Swap numbers','Do something'].map(t=>a.indexOf(t)).find(i=>i>=0);v.hang.answer(at??0);}
+  assert.ok(has.has(p.who.id));assert.match(v.hang.talk.note,/is in your phone now/);assert.ok(!v.hang.talk.answers.includes('Swap numbers'));
+});
