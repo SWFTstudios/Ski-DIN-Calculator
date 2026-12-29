@@ -7,6 +7,7 @@ import {TRAILS} from './tremblant.js';
 import * as T from './tremblantmap.js';
 import {RUNS,PEAKS,mountainOf,loadRun,landOf} from './course.js';
 import {RESORTS} from './resorts.js';
+import {CLOSED_INK,closedWhy} from './closed.js';
 export const COLOURS={green:'#1c9a55',blue:'#1f63e0',red:'#dd2c1c',black:'#1b1f2a',free:'#c98a00',park:'#8a3fd0',double:'#1b1f2a'};
 const esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 const read=list=>list.map(([id,no,title,level,length,fall,top,path,side,kind,,size])=>({id,no,title,level,length,fall,top,side,kind,size,at:path.split(' ').map(p=>p.split(',').map(Number))}));
@@ -67,7 +68,8 @@ const KIND={glade:'Glade',mogul:'Moguls',park:'Snowpark',top:'Top to bottom',bow
 const ink=l=>l.kind==='park'||l.kind==='pipe'?COLOURS.park:COLOURS[l.level];
 const km=m=>m<1000?m+' m':(m/1000).toFixed(1)+' km';
 const wayDown=l=>{const on=onward(l.id);return on.length?`<em>${km(RUNS[l.id].finish)} to the bottom: on down ${on.map(o=>esc(o.title)).join(', ')}</em>`:'';};
-const about=(l,m)=>`<b style="--c:${ink(l)}">${esc(l.no||'•')}</b><span><strong>${esc(l.title)}</strong>${[m.levels[l.level],SIZE[l.size]||KIND[l.kind],`${l.length} m long`,`${l.fall} m down`].filter(Boolean).join(' · ')}${wayDown(l)}</span>`;
+const shutLine=l=>closedWhy(l.id)?`<em class="shut">Closed: ${esc(closedWhy(l.id))}</em>`:'';
+const about=(l,m)=>`<b style="--c:${ink(l)}">${esc(l.no||'•')}</b><span><strong>${esc(l.title)}</strong>${[m.levels[l.level],SIZE[l.size]||KIND[l.kind],`${l.length} m long`,`${l.fall} m down`].filter(Boolean).join(' · ')}${shutLine(l)}${wayDown(l)}</span>`;
 /* A trail's name along its line, for resorts that don't number their trails. Parks come first, then long trails, and a name that would
    run into another is left out until you look closer. */
 function names(list,w,box,on,far){
@@ -120,12 +122,13 @@ export async function drawMap(el,now,pick,which=mountainOf(now)||'ruka',me=you){
     <g stroke="#6b7889" stroke-width="${w(5)}" stroke-dasharray="${w(16)} ${w(12)}">${m.lifts.map(([,,a,b,c,d])=>`<path d="M${a} ${b}L${c} ${d}"/><path d="M${a} ${b}h.1M${c} ${d}h.1" stroke-width="${w(22)}" stroke-linecap="square" stroke-dasharray="none"/>`).join('')}</g>
     <g fill="none" stroke-linecap="round" stroke-linejoin="round">${order.map(l=>`<g${mine(l)?'':' opacity=".3"'}><path d="${curve(l.at)}" stroke="#fff" stroke-width="${w(l===on?44:22)}"/><path d="${curve(l.at)}" stroke="${ink(l)}" stroke-width="${w(l===on?26:12)}"${l.level==='free'||l.kind==='glade'?` stroke-dasharray="${w(22)} ${w(20)}"`:''}/></g>`).join('')}</g>
     ${on&&onward(now).length?`<g fill="none" stroke-linecap="round" stroke-linejoin="round">${onward(now).map(l=>`<path d="${curve(l.at)}" stroke="#fff" stroke-width="${w(44)}"/>`).join('')}${onward(now).map(l=>`<path d="${curve(l.at)}" stroke="${ink(l)}" stroke-width="${w(26)}"/>`).join('')}<path d="${curve(on.at)}" stroke="${ink(on)}" stroke-width="${w(26)}"/></g>`:''}
+    <g fill="none" stroke-linecap="round">${order.filter(l=>closedWhy(l.id)).map(l=>`<path d="${curve(l.at)}" stroke="#fff" stroke-width="${w(42)}"/><path d="${curve(l.at)}" stroke="${CLOSED_INK}" stroke-width="${w(30)}"/><path d="${curve(l.at)}" stroke="#fff" stroke-width="${w(30)}" stroke-linecap="butt" stroke-dasharray="${w(9)} ${w(26)}"/>`).join('')}</g>
     <g font-size="${w(46)}" font-weight="800" text-anchor="middle" fill="#fff">${plates.map(l=>`<g transform="translate(${l.badge.map(Math.round)})"><circle r="${size(l)}" fill="${ink(l)}" stroke="#fff" stroke-width="${w(7)}"/><text y="${w(15)}"${l.no.length>2?` font-size="${w(36)}"`:''}>${esc(l.no)}</text></g>`).join('')}</g>
     ${m.named?names(shown,w,box,on,!!m.sides&&!side&&zoom===1):''}
     ${you?`<g transform="translate(${you.at.map(Math.round)}) rotate(${Math.round(-you.way*180/Math.PI)})"><path d="M0 ${w(-58)}L${w(40)} ${w(44)}L0 ${w(20)}L${w(-40)} ${w(44)}Z" fill="#e4002b" stroke="#fff" stroke-width="${w(10)}" stroke-linejoin="round"/><title>You are here</title></g>`:''}
   </svg></div>
   <p class="mapNow" aria-live="polite">${on?about(on,m):`<span>${you?'The red arrow is you. Tap a trail to drop in at its top, then ride anywhere.':`Tap a ${m.sides?'trail':'slope'} to ride it.`}</span>`}</p>
-  <p class="mapKey">${Object.entries(m.levels).map(([k,n])=>`<span style="--c:${COLOURS[k]}">${n}</span>`).join('')}${m.sides?'<span style="--c:repeating-linear-gradient(90deg,#1f63e0 0 4px,#fff 4px 7px)">Glade</span>':''}<span class="lift">Lift</span></p>`;
+  <p class="mapKey">${Object.entries(m.levels).map(([k,n])=>`<span style="--c:${COLOURS[k]}">${n}</span>`).join('')}${m.sides?'<span style="--c:repeating-linear-gradient(90deg,#1f63e0 0 4px,#fff 4px 7px)">Glade</span>':''}<span class="lift">Lift</span>${m.own.some(l=>closedWhy(l.id))?`<span style="--c:repeating-linear-gradient(90deg,${CLOSED_INK} 0 5px,#fff 5px 7px)">Closed</span>`:''}</p>`;
   const svg=el.querySelector('svg');
   let from=null, dragged=false;
   svg.classList.toggle('near',zoom>1);
