@@ -1,5 +1,6 @@
 {
 const $ = id => document.getElementById(id), KEY = 'laps-v1', GEARKEY = 'ski-din-v1';
+const CAMEBACK = SAVES.start(localStorage); // a save you went back to, or a new game, before anything reads the old one
 /* Trying the phones on a preview address: play#try-phones starts you with every phone, some cash and Pip about to call. It never runs on the live address. */
 if (location.hash === '#try-phones' && /^(pr-|localhost)/.test(location.hostname)) { try {
   const old = JSON.parse(localStorage.getItem(KEY)) || {}, got = 'crack number crew sponsor hi new seen dares tuck added job paid wall'.split(' ').map((id, i) => ({ id, read: true, at: Date.now() - 1e6 + i }));
@@ -169,6 +170,20 @@ async function loadCalls() {
   });
 }
 
+/* Saves you make, the ones the game makes, and a new game: savesui.js. */
+let KEPT = null;
+async function loadSaves() {
+  const mountain = r => COURSE.mountainOf(r || 'laps');
+  KEPT = (await import('./savesui.js')).makeSaves({
+    esc, me: () => SQUADS.asYourself(structuredClone(S), HOMES), pic: r => DECK.placeOf(r || 'laps', mountain(r)), flush: () => ACCOUNT.flush(),
+    facts: () => ({ step: S.story ? STORY?.page.at() || '' : '', rating: S.story ? STORY?.page.rating() : 0, clock: S.clock, cash: WALLET?.cash() || 0 }),
+    alone: () => !!STORY && !!WALLET && S.intro && !SCHOOL.busy && !PARTY.on && !ONLINE.code && !BUILD?.on && !REALM?.on,
+    no: () => ONLINE.code ? 'Leave your group first.' : W?.record() != null ? 'Stop the recording first.' : '', go: fresh => { if (fresh) try { sessionStorage.removeItem('steez-in-story'); } catch {} history.replaceState(null, '', fresh ? '/play#story' : '/play#ride'); location.reload(); }
+  });
+  setInterval(KEPT.tick, 4000);
+  if (CAMEBACK && !CAMEBACK.fresh) { const t = setInterval(() => { if (tidings('Loaded', CAMEBACK.name || 'Your save', 'You are back where you saved.')) clearInterval(t); }, 1500); } // once you ride
+}
+
 /* Your story crew on the hill with you, and riding as one of them: squad.js and squadui.js. */
 const tagName = () => SQUAD?.name || S.name || 'You';
 async function loadSquad() {
@@ -315,7 +330,7 @@ async function start3d() {
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.circle(S.circle !== false); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots(Object.assign([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))], { seats: [0, 1, 2].map(() => GUESTS.tag()) })); SQUAD.sync(); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
     import('./handsui.js').then(m => { HANDS = m.makeHandsUI({ world: () => W, host: $('v-ride'), run: k => (HANG?.run[k] || doKey[k])?.(), hang: () => HANG, company: () => ONLINE.company, names, esc, open: clearPads }); }).catch(e => console.error(e));
     import('./peopleui.js').then(m => { PEOPLE = m.makePeopleUI({ world: () => W, choice, esc, state: () => S, save }); Object.assign(SET, PEOPLE.set); PEOPLE.apply(); }).catch(e => console.warn(e));
-    loadFavors().catch(e => console.warn(e)); import('./hangui.js').then(m => { HANG = m.makeHangUI({ world: () => W, online: ONLINE, card: $('chat'), clear: clearPads, purse: $('purse'), shop: () => { inShop = true; rail = 'lodge'; location.hash = 'gear'; }, shelf: () => SHELVES, rest: () => gameTime() ? () => TIME.ask() : null, lift: () => { PICK?.here(); rideOptions('mountain'); }, about: () => { const p = W.stats(), s = p.stats, run = W.currentRun(), t = r => COURSE.RUNS[r]?.name.split(' · ').pop(), m = COURSE.mountainOf(run), spots = Object.keys(COURSE.RUNS).filter(r => r !== run && m && COURSE.mountainOf(r) === m && !COURSE.RUNS[r].open); return { ...W.weatherNow(), top: WARDROBE.shelf('gtop', S.wear?.gtop)?.name || '', name: S.name, trail: t(run) || 'that run', points: p.points, trick: s.bestName, score: s.best, falls: s.falls, done: !!p.done, trails: spots.map(t).filter(Boolean) }; } }); }).catch(e => console.warn(e)); import('./picker.js').then(m => { PICK = m.makePicker({ speed: v => SPEED.text(v), W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, events: id => CONTEST?.events(id) || [], old: plainMap, where: () => mini?.now, goal: () => GOAL, aim: o => { GOAL = o; }, can: p => !!MENU[p]?.show(), art: c => WORLDART?.(c) || '', about: (run, name) => GALLERY?.show(run, name), leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title, flag: $('goal'), goal: () => GOAL, there: o => { GOAL = null; said('You made it: ' + o.name); }, name: run => W.runs()[run] || 'This run', ride: () => SCHOOL.busy || PARTY.on ? null : W.atlas() }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openMeet(); openContest(); openStory(); GHOSTS.ready(); GUESTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
+    loadFavors().catch(e => console.warn(e)); loadSaves().catch(e => console.warn(e)); import('./hangui.js').then(m => { HANG = m.makeHangUI({ world: () => W, online: ONLINE, card: $('chat'), clear: clearPads, purse: $('purse'), shop: () => { inShop = true; rail = 'lodge'; location.hash = 'gear'; }, shelf: () => SHELVES, rest: () => gameTime() ? () => TIME.ask() : null, lift: () => { PICK?.here(); rideOptions('mountain'); }, about: () => { const p = W.stats(), s = p.stats, run = W.currentRun(), t = r => COURSE.RUNS[r]?.name.split(' · ').pop(), m = COURSE.mountainOf(run), spots = Object.keys(COURSE.RUNS).filter(r => r !== run && m && COURSE.mountainOf(r) === m && !COURSE.RUNS[r].open); return { ...W.weatherNow(), top: WARDROBE.shelf('gtop', S.wear?.gtop)?.name || '', name: S.name, trail: t(run) || 'that run', points: p.points, trick: s.bestName, score: s.best, falls: s.falls, done: !!p.done, trails: spots.map(t).filter(Boolean) }; } }); }).catch(e => console.warn(e)); import('./picker.js').then(m => { PICK = m.makePicker({ speed: v => SPEED.text(v), W: () => W, COURSE: () => COURSE, ride: pickRide, party: () => PARTY.on, events: id => CONTEST?.events(id) || [], old: plainMap, where: () => mini?.now, goal: () => GOAL, aim: o => { GOAL = o; }, can: p => !!MENU[p]?.show(), art: c => WORLDART?.(c) || '', about: (run, name) => GALLERY?.show(run, name), leave: h => { goOn = false; shut(); location.hash = h; } }); pickWait?.(); pickWait = null; }).catch(e => console.warn(e)); sync3d(); window.lapsReady = true; Promise.all([import('./minimap.js'), import('./marks.js')]).then(([m, k]) => { marks = k.makeMarks({ box: $('marks'), see: (...a) => W.spot(...a) }); mini = m.makeMinimap({ button: $('miniMap'), signs: $('ways'), see: (...a) => W.spot(...a), taken: () => W.turnOff()?.title, flag: $('goal'), goal: () => GOAL, there: o => { GOAL = null; said('You made it: ' + o.name); }, name: run => W.runs()[run] || 'This run', ride: () => SCHOOL.busy || PARTY.on ? null : W.atlas() }); }).catch(e => console.warn(e)); ONLINE.ready(); openPark(); openMeet(); openContest(); openStory(); GHOSTS.ready(); GUESTS.ready(); PHONE.ready(); SCHOOL.ready(); SCHOOL.reload(); cloth.fetchCloth().then(() => { if (view !== 'ride') redraw(); }).catch(e => console.warn(e)).finally(() => W.dressBots()); /* the rest of the wardrobe comes in behind */ setTimeout(keepLands, 20000);
   } catch (e) { console.warn(e); $('no3d').hidden = false; $('canvas').hidden = true; }
 }
 /* Ride another run. Its ground may have to be fetched first; if you pick again meanwhile, only the last pick counts. */
@@ -942,6 +957,7 @@ const MENU={
       ${PARTY.on?'':choice('arrive','Arrive by lift or helicopter',{full:'The whole way',short:'Just the end',off:'Off'},S.arrive||'full')+'<small>Lifts on the real mountains, a helicopter in the backcountry. Any press skips it, and a place you have been to plays only the end.</small>'}
       <small>${esc(W?.credit())}</small>`},
   aid:{title:'Riding help',show:()=>!SCHOOL.busy&&!!HELP,note:()=>HELP.menu.note(),html:()=>HELP.menu.html()+`${choice('tricks','Tricks',{free:'Free',guided:'Guided'},S.tricks||'free')}<small>${S.tricks==='guided'?'Tricks finish by themselves and stop straight.':'Your pop and your stick throw the spin. Hold the way you turn to go faster, let go to slow down, push back to stop early.'}</small>`},
+  saves:{title:'Saved games',show:()=>!SCHOOL.busy&&!PARTY.on&&!!KEPT,note:()=>KEPT.page.note(),html:()=>KEPT.page.html(),wire:(el,redraw)=>KEPT.page.wire(el,redraw)},
   people:{title:'People you know',show:()=>!SCHOOL.busy&&!!PEOPLE,note:()=>PEOPLE.note(),html:()=>PEOPLE.html(),wire:el=>PEOPLE.wire(el)},
   weather:{title:'Weather and light',show:()=>!SCHOOL.busy&&!!W&&!W.hall(),note:()=>[S.time?TIMES[S.time]:gameTime()&&TIME.stamp(),S.sky&&SKIES[S.sky]].filter(Boolean).join(', '),
     html:()=>`${gameTime()?`<p>${TIME.stamp()}</p>`:''}${choice('time','Time of day',TIMES,S.time||'go')}<small>${{go:'A day goes by in 48 minutes of riding alone, from morning to night and back. To skip ahead, rest in your bunk in the lodge at the bottom. Ruka stays floodlit, and with friends or in lessons it stays midday.',own:'Midday on most mountains. Ruka is floodlit at night, and the made-up mountains have skies of their own.',morning:'Low sun and long shadows.',day:'High sun.',evening:'The last sun on the peaks.',night:'Floodlights down every trail. In free roam, only the moon off them.'}[S.time||'go']}</small>
@@ -1034,7 +1050,7 @@ const MENU={
 function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
 /* The pause menu: eight quiet doors over the paused mountain, and behind each a few pages of MENU. A page nobody listed lands in Settings. */
 const DOORS={
-  story:['Story','One shot, a crew and a world tour',['story','skills','crew']],
+  story:['Story','One shot, a crew and a world tour',['story','skills','crew','saves']],
   calls:['Your phone','Texts, people and side challenges',['texts','favors','people','kit','dares']],
   mountain:['Mountain','Pick a place, weather and building',['mountain','map','finds','weather','gallery','worlds','parks','practice','hill']],
   contests:['Contests','Slopestyle, halfpipe and races',['contests']],
@@ -1049,7 +1065,7 @@ const doorOf=k=>Object.keys(DOORS).find(d=>DOORS[d][2].includes(k))||'settings';
 const pagesOf=d=>[...DOORS[d][2],...d==='settings'?Object.keys(MENU).filter(k=>!Object.values(DOORS).some(x=>x[2].includes(k))):[]].filter(k=>MENU[k]&&(!MENU[k].show||MENU[k].show()));
 let menuPage='';
 // Tiles on the front of the menu that are a page or another part of the app: their words, and the picture that stands for them.
-const TILES={skills:{pic:'superstar'},crew:{pic:'freeway'},map:{line:'Tap to set a waypoint'},online:{title:'Ride online',line:'Up to eight friends, one mountain',pic:'door-friends'},party:{line:'Friends on this screen',pic:'laps'},ghosts:{line:'Race a friend’s best line',pic:'freeway'},match:{line:'Call a trick, pass the phone',pic:'superstar'}};
+const TILES={saves:{line:'Save, go back, or start a new game'},skills:{pic:'superstar'},crew:{pic:'freeway'},map:{line:'Tap to set a waypoint'},online:{title:'Ride online',line:'Up to eight friends, one mountain',pic:'door-friends'},party:{line:'Friends on this screen',pic:'laps'},ghosts:{line:'Race a friend’s best line',pic:'freeway'},match:{line:'Call a trick, pass the phone',pic:'superstar'}};
 const LINKS={gear:{title:'Gear'},tricks:{title:'Trick tips'},me:{title:'Me'}};
 // What is new in a section, for its card.
 const MOTION=matchMedia('(prefers-reduced-motion: reduce)');
