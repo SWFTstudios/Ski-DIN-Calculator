@@ -28,7 +28,7 @@ function jump(t,g){
       if(!air&&!mem.flew){if(p.lipIn!==null&&p.lipIn<.5&&!mem.held){loadPad(p,0,0,c);mem.held=true;}if(mem.held&&p.popNow){release(p,c);mem.held=false;}aim(p,p.lipIn??9);return;}
       if(!air){if(p.held)release(p,c);mem.landed??=time;return;}
       mem.flew=true;const yaw=abs(p.yaw-p.startYaw)/rad, pitch=abs(p.pitch)/rad;
-      if(!(g.roll&&!g.roll.round)&&g.flip&&pitch<g.flip-(p.flip?70:0)||g.spin&&yaw<g.spin-(g.flip?75:40)){
+      if(!(g.roll&&!g.roll.round)&&!g.brief&&g.flip&&pitch<g.flip-(p.flip?70:0)||g.spin&&yaw<g.spin-(g.flip?75:40)){
         if(g.roll||!g.x&&g.y)aim(p,-p.airTime);
         else{const over=g.flip&&g.spin>=360&&pitch>g.flip-90, need=(g.spin-yaw)*rad;
           // A plain spin only turns as fast as the flight asks for, so it comes round as the snow does.
