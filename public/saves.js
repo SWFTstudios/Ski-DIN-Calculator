@@ -5,8 +5,8 @@
 const LIST='steez-saves', NEXT='steez-load', PROFILE='laps-v1', AUTOS=4, ASIDE=2, MOST=20;
 // What is progress in the rider (`S` in hub.js). Everything else is about you and your device: settings, controls, your body, your own gear, and the tricks you ticked off. It stays.
 const FIELDS=['story','calls','favors','patrol','crew','clock','cell','compete','run','sport','kit','wear','jacket','pants','helmet','poles'];
-// And what other parts of the game keep beside it: pocket, friends, what people remember, contests.
-const KEYS=['steez-wallet','steez-friends','steez-met','steez-people','steez-contests'];
+// And what other parts of the game keep beside it: pocket, friends, what people remember, who is in your phone and what they need, contests.
+const KEYS=['steez-wallet','steez-friends','steez-met','steez-people','steez-contacts','steez-needs','steez-contests'];
 const BOUGHT=['gtop','geyes','ghat','gdeck','ghands']; // pieces of an outfit that came out of the shop or a trunk (SLOTS in lodge.js)
 const obj=o=>!!o&&typeof o==='object'&&!Array.isArray(o), copy=o=>JSON.parse(JSON.stringify(o));
 const read=(st,k)=>{try{return JSON.parse(st.getItem(k));}catch{return null;}};
