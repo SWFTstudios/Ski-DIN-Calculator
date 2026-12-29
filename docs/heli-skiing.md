@@ -36,4 +36,4 @@ Give its plan `heli: {s, x}` and `cloud: s` beside what `level()` returns, and i
 
 ## Where the numbers come from
 
-The mountain, the shots and their timing are chosen by eye. Gravity and landings are the same as on the real mountains. Snow on the lines is a little shallower than on open powder elsewhere (`soft` in `roam.js`), because in deeper snow nobody carried enough speed to fly off the cliffs.
+The mountain, the shots and their timing are chosen by eye. Gravity and landings are the same as on the real mountains. Snow on the lines lies deep (`soft` in `roam.js`), but it slows you as if it were shallower (`firm`), because with the full drag nobody carried enough speed to fly off the cliffs.

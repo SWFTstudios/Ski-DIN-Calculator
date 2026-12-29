@@ -9,10 +9,13 @@ import * as T from './vendor/three-0.170.0.module.min.js';
 const DOWN=3, SIDE=2.3;            // how far the bottom edge and its corners reach, as tangents: 72° down, 67° to the side
 const FROM=.1;                     // where the bend starts, just above the middle of the picture
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+/* In deep snow you watch your ski tips come and go. Your own chest bent into the picture would cover them, so less of it is taken in, and the eyes
+   rest a little lower. 0 to 1. */
+export const inDeep=p=>{const t=p.surface==='snow'&&!p.foot&&!p.pipe&&!(p.tumble>0)?clamp(((p.soft||0)-.3)/.6,0,1):0;return t*t*(3-2*t);};
 /* 1 is all of it, 0 a plain picture. `still` is for people who asked for less motion: nothing opens or closes, it stays where it is comfortable. */
 export function sighted(p,mem,dt,still=false){
   const air=p.surface==='air'&&!p.slip&&!p.foot, busy=air?clamp(.55+Math.abs(p.spin||0)/8+Math.abs(p.flip||0)/6+(p.gr?.25:0),0,1):p.rail?.6:p.foot?0:Math.max(.5*clamp(p.hop||0,0,1),.25*clamp((p.v||0)/24,0,1));
-  const want=p.tumble>0?0:still?.8:1-.75*busy;
+  const want=p.tumble>0?0:(still?.8:1-.75*busy)*(1-.6*inDeep(p));
   return mem.sight=mem.sight===undefined||still?want:mem.sight+(want-mem.sight)*(1-Math.exp(-dt*(want<mem.sight?want?5:12:1.8))); // closes quickly, opens slowly
 }
 // How strongly this picture bends: downward, then outward, in half pictures.

@@ -105,7 +105,7 @@ export function makeClouds(scene){
   const cloud=new THREE.Points(g,m);cloud.frustumCulled=false;cloud.renderOrder=3;scene.add(cloud);let n=0;
   const put=(x,y,z,vx,vy,vz,size,grow,life,thick,drag=2.3)=>{n=(n+1)%P;pos[n*3]=x;pos[n*3+1]=y;pos[n*3+2]=z;look[n*4]=size;look[n*4+1]=0;look[n*4+2]=.55+.45*Math.random();look[n*4+3]=Math.random()*4|0;v[n]=[vx,vy,vz,life,life,grow,thick,drag];};
   const r=k=>(Math.random()-.5)*2*k;
-  let owed=0;
+  let owed=0, loose=0;
   return {
     /* The wind under a rotor: loose snow rolls out along the ground in a ring, curls up at the edge and hangs there. `w` is how strong, 0 to 1. */
     blow(x,y,z,a,w){const u=Math.random(), c=Math.cos(a), s=Math.sin(a), out=(5+7*u)*(.4+.6*w);put(x,y+.2,z,c*out-s*2*u,1+5*(1-u)*w,s*out+c*2*u,.5+.6*u,1.7,.9+.9*u,.4+.25*w,1.4);},
@@ -125,6 +125,10 @@ export function makeClouds(scene){
         // Running straight it pours past your shins on both sides and lies down again behind your tails.
         else{const s=Math.random()<.5?-1:1;put(x+side[0]*s*half*.85+fx*.25+r(.08),y+.02,z+side[1]*s*half*.85+fz*.25+r(.08),vx*.6+side[0]*s*(.5+u),down+.5+.9*u*fast,vz*.6+side[1]*s*(.5+u),.16+.2*u,.85,.45+.5*u,.5);}
       }
+    },
+    /* Where the tips of the skis or the nose of the board break the surface, a little snow curls off them and drifts back past you. `k` is how much, 0 to 1. */
+    tips({x,y,z,vx,vz,down=0,half,k}){
+      loose+=k*1.3;for(;loose>=1;loose--){const u=Math.random();put(x+r(half),y+.02,z+r(half),vx*(.72+.12*u)+r(.3),down+.35+.7*u*k,vz*(.72+.12*u)+r(.3),.1+.12*u,.9,.35+.4*u,.6);}
     },
     step(dt){
       for(let i=0;i<P;i++){const q=v[i];if(q[3]<=0)continue;q[3]-=dt;const drag=Math.exp(-q[7]*dt);q[0]*=drag;q[2]*=drag;q[1]=q[1]*Math.exp(-Math.min(1.7,q[7])*dt)-2.6*dt;

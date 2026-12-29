@@ -42,6 +42,17 @@ where is made up. There is none in soft snow, before jumps or on rails.
 Nothing here changes speed, line, balance or where you look. A test rides ice and groomed snow with the same stick and compares them. Ice that holds less, or bark that slows you
 down, would change the game itself, so that is Elombe's choice.
 
+## Powder through your own eyes
+
+Set by eye against a three hour first-person powder film Elombe picked (nBaRhSDZA1c on YouTube, 34:09 to 36:09; only looked at, nothing from it is in the game). In it the snow is
+smooth and soft with hardly any contrast, the ski tips come up at every change of turn and are gone in the belly of it, about every second and a half, one glove with its pole comes
+up at each plant, a little snow curls off the tips, and you never see your own chest.
+
+- `surfaces.js`: tips and nose rise much more as you float up, and one ski leads the other. `floating()` in `freeride.js` moves you up and down more. That is only drawn.
+- `sight.js` and `views.js`, by `inDeep`: less of your own body is bent into the picture, the eyes rest a little lower and further out over the chest.
+- `mountain.js`: untouched snow has broad soft swells instead of a fine grain, and fewer glints. `clouds.tips` in `powder.js` is the snow off the tips.
+- Cloudbreak's lines are drawn and felt deep now, but slow you as before (`firm` in `roam.js`, `ridden` in `freeride.js`). A test compares the two rides number by number.
+
 ## Sources
 
 1. How to Ski Powder. REI. https://www.rei.com/learn/expert-advice/how-to-ski-powder.html
