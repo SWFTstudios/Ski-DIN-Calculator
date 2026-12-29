@@ -1,0 +1,36 @@
+/* The round buttons from footpad.js, in the game and on a phone used as a controller. The page around them sets --fp, how wide they are together. */
+.footpad{--fp:210px;--gap:8px;display:grid;gap:var(--gap);width:var(--fp);pointer-events:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.footpad[hidden],.footpad [hidden]{display:none!important}
+.footpad .fp{position:relative;display:grid;place-items:center;align-content:center;gap:2px;min-width:0;min-height:0;margin:0;padding:0;border:1.5px solid #ffffff8c;background:rgb(11 14 15/.78);color:#fff;font:700 14px/1.1 Archivo,system-ui,sans-serif;box-shadow:none;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.footpad svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.footpad .fp>*{pointer-events:none}
+.footpad em:empty{display:none}.footpad em{font:800 14px/1 Archivo,system-ui,sans-serif;font-style:normal}
+.fpTrio{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gap)}
+.footpad .fpTrio .fp{aspect-ratio:1;border-radius:50%}
+.footpad .fpBall em{position:absolute;right:-1px;top:-1px;min-width:23px;height:23px;padding:0 5px;display:grid;place-items:center;border-radius:12px;background:#fff;color:#0b0e0f}
+.footpad .fpBall.out{opacity:.55}
+.footpad .fp.lit{background:#fff;border-color:#fff;color:#0b0e0f}
+.footpad .fp.on{border-color:#ceff29;box-shadow:0 0 0 4px #ceff2966}
+/* The one that matters most: green, the widest, and in words you can read without looking for them. */
+.footpad .fpMain{grid-template-columns:auto minmax(0,1fr) auto;justify-items:start;gap:11px;min-height:66px;padding:8px 16px;border-radius:33px;border-color:#ceff29;background:#ceff29;color:#0b0e0f;font-size:19px;line-height:1.08;text-align:left}
+.footpad .fpMain svg{width:34px;height:34px;stroke-width:1.9}.footpad .fpMain.long{font-size:16px}.footpad .fpMain em{font-size:19px}
+.footpad .fpMain.on{background:#fff;border-color:#fff}
+.fpAlts{display:grid;gap:6px;justify-items:end}
+.footpad .fpAlt{grid-template-columns:auto auto;gap:7px;min-height:44px;max-width:100%;padding:4px 14px 4px 10px;border-radius:22px;font-size:15px}.footpad .fpAlt em{display:none}.footpad .fpAlt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.footpad .fpAlt svg{width:22px;height:22px}
+.footpad :focus-visible{outline:3px solid #ceff29;outline-offset:3px}
+/* In the game. The stick stays where it is, and these take the place of the pop pad while you are on foot. */
+#footpad{position:absolute;z-index:3;--fp:min(52vw,236px);right:max(4vw,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 6px)}
+#v-ride[data-pad=small] #footpad{--fp:min(46vw,204px)}#v-ride[data-pad=large] #footpad{--fp:min(56vw,270px)}
+.mirror #footpad{right:auto;left:max(4vw,env(safe-area-inset-left))}.mirror .fpAlts{justify-items:start}
+.keys #footpad,.phoneOn #footpad,.filming #footpad,.chatting #footpad,.handsOpen #footpad,.arriving #footpad{visibility:hidden}
+body:not(.keys) #v-ride.feetOn :is(#hop,#rightHint,#cycleView){visibility:hidden}
+body:not(.keys) #v-ride.touching #kitBar{display:none}
+body[data-ride=paused]:not([data-lesson]) #footpad{visibility:hidden!important}
+/* Riding: the throw sits above the pop pad, and the green button turns up beside it once you have stopped. */
+#footpad[data-on=ride]{display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px);bottom:calc(max(10px,env(safe-area-inset-bottom)) + clamp(136px,42vw,172px) + 44px)}
+.mirror #footpad[data-on=ride]{flex-direction:row-reverse}
+#footpad[data-on=ride] .fpTrio{display:block;order:3}#footpad[data-on=ride] .fpBall{width:62px}#footpad[data-on=ride] .fpAlts{grid-auto-flow:column;order:1}#footpad[data-on=ride] .fpMain{order:2;min-height:56px;font-size:17px;padding:6px 16px 6px 12px}
+@media(orientation:landscape) and (max-height:560px){
+  #footpad{--fp:min(30vw,228px);--gap:7px}#footpad .fpMain{min-height:56px;font-size:17px}#footpad .fpMain.long{font-size:15px}
+  #footpad[data-on=ride]{right:calc(max(4vw,env(safe-area-inset-right)) + clamp(124px,40dvh,160px) + 14px);bottom:calc(max(5px,env(safe-area-inset-bottom)) + 10px)}
+  .mirror #footpad[data-on=ride]{right:auto;left:calc(max(4vw,env(safe-area-inset-left)) + clamp(124px,40dvh,160px) + 14px)}
+}

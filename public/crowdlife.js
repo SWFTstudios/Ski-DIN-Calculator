@@ -6,9 +6,9 @@ import {contact,limitOf,low,motion,takes} from './bump.js';
 import {bumped} from './freeride.js';
 import {hard} from './help.js';
 import {hillId} from './social.js';
-import {POCKETS,PACK,R,FAR,aimed,makeBalls,throwAt,wild} from './snowball.js';
+import {POCKETS,PACK,R,FAR,aimed,makeBalls,throwFrom,wild} from './snowball.js';
 import {SAY,line,memory,reason} from './chatter.js';
-const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)), TOSS=.62, LET=.5, OUT=9; // seconds a throw takes, when the ball leaves the hand, seconds somebody waits for your answer
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)), TOSS=.62, LET=.5, OUT=9, STEADY=.8, ROLLING=4, OUCH=.75; // seconds a throw takes, when the ball leaves the hand, seconds somebody waits for your answer, until a held throw is as good as it gets, to scrape one together while you ride, and flinching from a hit
 export const ASKS=['Why’d you throw that?','Sorry about that','Throw one back'];
 
 export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,tall=()=>1.75,ground,hurtBase=null,splat=()=>{},quiet=()=>false,rand=Math.random}){
@@ -41,7 +41,7 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
       const l=c.contains('left'), y=Math.max(H*.34,W>=900&&H>600?278:0)+aside[l?0:1];aside[l?0:1]+=b.h+14;b.el.style.translate=`0 ${y.toFixed(1)}px`;put.push(l?[18,y,18+b.w,y+b.h]:[W-18-b.w,y,W-18,y+b.h]);}
     for(const b of pool){if(!(b.left>0)||!b.at)continue;const x=b.at[0]-b.w/2;let y=b.at[1]-12;for(let i=0;i<3;i++)for(const o of put)if(x<o[2]+6&&x+b.w>o[0]-6&&y-b.h<o[3]+14&&y>o[1]-14)y=o[1]-14;// No room left under the buttons at the top: this one waits.
       const top=W<600?212:W>=900&&H>600?165:58;if(y<b.at[1]-12&&y-b.h<top){b.el.hidden=true;continue;}y=Math.max(b.h+top,y);put.push([x,y-b.h,x+b.w,y]);b.el.style.translate=`${x.toFixed(1)}px ${(y-b.h).toFixed(1)}px`;}
-    const o=ring&&(kept()||(ready()&&pocket>0&&(P.foot||P.v<3)&&!P.hang?target():null)), at=o&&far(o)<FAR&&spot(up(o.p)[0],o.p.y+o.tall*(low(o.p)?.35:.66),up(o.p)[2],true);if(ring){ring.hidden=!at;if(at)ring.style.translate=`calc(${at[0].toFixed(1)}px - 50%) calc(${at[1].toFixed(1)}px - 50%)`;}
+    const o=ring&&(lock?.o||kept()||(ready()&&pocket>0&&!P.hang?target():null)), at=o&&far(o)<FAR&&spot(up(o.p)[0],o.p.y+o.tall*(low(o.p)?.35:.66),up(o.p)[2],true);if(ring){ring.hidden=!at;ring.className='aim'+(lock?' lock':P.foot||P.v<3?'':' soft')+(got>clock?' got':'');ring.style.setProperty('--k',steady().toFixed(2));if(at)ring.style.translate=`calc(${at[0].toFixed(1)}px - 50%) calc(${at[1].toFixed(1)}px - 50%)`;}
     let n=0;for(const b of balls.list){place.position.set(...b.at);place.updateMatrix();mesh.setMatrixAt(n++,place.matrix);}mesh.count=n;mesh.instanceMatrix.needsUpdate=true;
   }
 
@@ -114,11 +114,11 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
   /* ---------- snowballs ---------- */
   const body=o=>{const at=up(o.p);return {at,tall:low(o.p)?.9:o.tall,who:o};}, YOU={id:'you',get p(){return P;},get tall(){return tall();}};
   const hand=(p,h,t)=>{const [x,y,z]=up(p), w=(p.way??way(p))+course().turned(p.s);return [x+.2*Math.sin(w),y+(low(p)?.6:1)*h*.95,z+.2*Math.cos(w)];};
-  const vel=p=>{const w=(p.way??way(p))+course().turned(p.s);return [p.v*Math.sin(w),p.surface==='air'?p.vy:0,p.v*Math.cos(w)];};
+  const way_=p=>p.way??way(p), vel=p=>{const w=(p.way??way(p))+course().turned(p.s);const d=way_(p);return [p.v*Math.sin(w),p.surface==='air'?p.vy||0:p.v>1?p.v*(ground(p.s+Math.cos(d)*.5,p.x+Math.sin(d)*.5)-ground(p.s,p.x))/.5:0,p.v*Math.cos(w)];}; // down the hill counts too, or a throw between two riders goes over
   // They wind up and let go. Whoever stands turns to you first.
   function toss(o,{k=.7,why=null}={}){
     const q=o.f||o.p;if(q.toss>0||q.tumble>0||q.fell>0)return false;q.toss=1e-3;q.tossHand=rand()<.12?1:-1;if(o.f&&!o.f.h)o.f.way=Math.atan2(P.x-q.x,P.s-q.s);
-    after(TOSS*LET,()=>{if(q.tumble>0||mode!=='live')return;const from=hand(o.p,o.tall), [x,y,z]=up(P), v=throwAt(from,[x,y+tall()*(low(P)?.4:.68),z],vel(P));if(v)balls.throw(from,wild(v,k*(.5+far(o)/14),rand),o,why);});
+    after(TOSS*LET,()=>{if(q.tumble>0||mode!=='live')return;const from=hand(o.p,o.tall), [x,y,z]=up(P), v=throwFrom(vel(o.p),from,[x,y+tall()*(low(P)?.4:.68),z],vel(P));if(v)balls.throw(from,wild(v,k*(.5+far(o)/14),rand),o,why);});
     return true;
   }
   const able=o=>!o.away&&!(o.p.tumble>0)&&!(o.p.fell>0)&&o.p.surface!=='air'&&!o.p.rail&&!(o.f&&(o.f.staff||o.f.doing==='walk'||o.f.with||o.f.meeting));
@@ -134,31 +134,48 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
   const kept=()=>{if(focus&&(clock>till||!people.includes(focus)||far(focus)>30))focus=null;return focus;};
   function target(){const w=way(P)+course().turned(P.s)+(P.view||0);const f=kept();if(f&&aimed(hand(P,tall()),w,[{at:up(f.p),o:f}],1.3))return f;return aimed(hand(P,tall()),w,people.map(o=>({at:up(o.p),o})))?.o||null;}
   const ready=()=>on.balls&&mode==='live'&&!(cool>0||P.toss>0||P.tumble>0||P.fix||P.rail||P.surface==='air'||P.item||P.haul&&P.foot&&P.pole);
-  function pitch(at=null){
+  /* Hold the button and the ring stays on one person: it closes in, the camera keeps them in the picture (`aim`, world.js) and the throw gets better.
+     Let go to throw. A quick tap throws right away, as ever. Nothing turns you, only your eyes, and only while you hold. */
+  let lock=null, got=-9, run=0, ranAt=-99;
+  const steady=()=>lock?.o?clamp((clock-lock.t)/STEADY):0;
+  function hold(){if(!on.balls||mode!=='live')return false;lock={o:null,t:clock};seek();return true;}
+  function seek(){
+    if(!lock)return;const o=lock.o;if(o&&people.includes(o)&&far(o)<FAR*1.15&&!(P.tumble>0))return;lock.o=null;lock.t=clock;if(!ready()||P.hang)return;
+    lock.o=kept()||target()||aimed(hand(P,tall()),way(P)+course().turned(P.s)+(P.view||0),people.map(o=>({at:up(o.p),o})),1.1)?.o||null;
+  }
+  function let_(){if(!lock)return false;seek();const k=steady(), o=lock.o;lock=null;return pitch(o,k);}
+  function pitch(at=null,k=0){
     if(!ready())return false;
-    if(pocket<1){Object.assign(P,{msg:'No snowballs left. Stop for a moment to make more',ttl:2});return false;}
+    if(pocket<1){Object.assign(P,{msg:'No snowballs left. Give your hands a moment to make more',ttl:2});return false;}
     pocket--;packing=0;cool=TOSS+.12;P.toss=1e-3;P.tossHand=-1;const o=at||target();
-    after(TOSS*LET,()=>{if(P.tumble>0||mode!=='live')return;const from=hand(P,tall()), w=way(P)+course().turned(P.s)+(P.view||0);let v=null;if(o){const [x,y,z]=up(o.p);v=throwAt(from,[x,y+o.tall*(low(o.p)?.35:.66),z],vel(o.p));if(v)v=wild(v,.12+far(o)*.028,rand);}
+    after(TOSS*LET,()=>{if(P.tumble>0||mode!=='live')return;const from=hand(P,tall()), w=way(P)+course().turned(P.s)+(P.view||0);let v=null;if(o){const [x,y,z]=up(o.p);v=throwFrom(vel(P),from,[x,y+o.tall*(low(o.p)?.35:.66),z],vel(o.p));if(v)v=wild(v,(.12+far(o)*.028)*(1-.8*k),rand);}
       balls.throw(from,v||[13*Math.sin(w)+vel(P)[0],3.2,13*Math.cos(w)+vel(P)[2]],YOU,o);});
     return true;
   }
   function struck(b,got){
     spray(b.at[0],b.at[1],b.at[2],got?4:2,b.vel[0]*.12,b.vel[2]*.12,.6,.25);splat(got?1:.35,b.at);const o=got?.who;
-    if(!o){if(b.by===YOU&&b.to&&people.includes(b.to)&&rand()<.5)say(b.to,line(SAY.missed,{},rand));return;}
+    if(!o){if(b.by===YOU)run=0;if(b.by===YOU&&b.to&&people.includes(b.to)&&rand()<.5)say(b.to,line(SAY.missed,{},rand));return;}
     if(o===YOU){
-      splat(1,null);const from=b.by, why=b.to?.why||null;if(!(P.tumble>0))shove(P,b);
+      splat(1,null);const from=b.by, why=b.to?.why||null;if(!(P.tumble>0)){shove(P,b);flinch(P,P,tall(),b);}
       // Out of nowhere: stand still and you can ask. Riding on, they shout it after you.
       if(b.to?.out){if(P.v<2.5){ask={o:from,why,left:OUT};after(OUT*.75,()=>{if(ask?.o===from)tell(from,why);});}else after(.9,()=>tell(from,why));}
       else if(rand()<.5)say(from,line(SAY.back,{},rand));return;
     }
-    if(b.by!==YOU){return;}
-    if(o.b&&!o.away)shove(o.p,b);else if(o.f)o.f.hi=.4;
+    const head=flinch(o.f||o.p,o.p,o.tall,b);if(b.by!==YOU)return;
+    if(o.b&&!o.away){shove(o.p,b);if(o.p.surface==='snow'&&!o.p.foot)o.p.v*=.92;}else if(o.f)o.f.hi=.4;
+    // You see that it landed: the ring bursts, and a few in a row are counted.
+    run=clock-ranAt<14?run+1:1;ranAt=clock;got=clock+.4;if(!(ask||P.tumble>0))Object.assign(P,{msg:run>1?`${run} in a row!`:head?`Right on the helmet, ${o.name}!`:`You got ${o.name}!`,ttl:1.5});P.struck=(P.struck||0)+1;
     const g=social.gauge(o.id), play=g>-.2;if(social.sore(o.id)&&social.heat(o.id)>1.6||!play)social.did(o.id,'ball',{name:o.name,where:where()});else social.did(o.id,'play',{name:o.name});
     say(o,line(play?SAY.hit:SAY.hitCold,{},rand),{now:true});
     // Most people throw one back. That is the whole point.
     if(able(o)&&far(o)<16&&rand()<(play?.8:.55))after(.9+rand()*.9,()=>{if(able(o)&&far(o)<18&&mode==='live')toss(o,{k:.6});});
   }
   // A snowball never knocks anyone over. A little shake, and that is all.
+  /* Whoever is hit shows it: the head snaps away or the body folds round it, and a hand goes up (flinching in freeride.js). `q` is who shows it. True if it was the head. */
+  function flinch(q,p,high,b){
+    const [x,y,z]=up(p), w=(p.way??way(p))+course().turned(p.s), at=(b.at[1]-y)/((low(p)?.75:1)*high), side=(b.at[0]-x)*Math.cos(w)-(b.at[2]-z)*Math.sin(w), front=-(b.vel[0]*Math.sin(w)+b.vel[2]*Math.cos(w));
+    q.ouch=1e-3;q.ouchAt=at>.82?1:0;q.ouchSide=clamp(side/.2,-1,1);q.ouchFront=front>0?1:-1;return at>.82;
+  }
   const shove=(p,b)=>{if(p.surface!=='snow'||p.rail||p.foot)return;p.pushS=(p.pushS||0)+.35*(rand()<.5?-1:1);p.pushA=(p.pushA||0)+.5;};
   function tell(o,why){if(ask?.o===o)ask=null;say(o,reason(why,rand),{now:true});if(why){social.said(why);social.evened(o.id);after(3.4,()=>{if(rand()<.6)say(o,line(SAY.even,{},rand));});}}
   function answer(i){
@@ -175,11 +192,13 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
     for(const f of folk)if(f.who&&f.doing!=='in'){f.life||={id:f.who.id,name:f.who.name,f,p:f,tall:(f.look.cm||172)/100};f.y=f.high??ground(f.s,f.x);people.push(f.life);}
     for(let i=later.length;i--;)if(later[i].t<=clock)later.splice(i,1)[0].run();
     for(const q of [P,...people.map(o=>o.f||o.p)])if(q.toss>0){q.toss+=dt/TOSS;if(q.toss>=1)q.toss=0;}
+    for(const q of [P,...people.map(o=>o.f||o.p)])if(q.ouch>0){q.ouch+=dt/OUCH;if(q.ouch>=1)q.ouch=0;}
+    seek();
     if(on.solid&&!P.fix&&!P.hang&&!P.wall&&!P.pipe)for(const o of people)if(Math.abs(o.p.s-P.s)<4&&!(o.f&&(o.f.h||o.f.up>.1||o.f.with||o.f.meeting||o.f.swing||o.f.staff||P.foot)))touch(o,dt,!!match);
     if(on.solid)among(dt);
     if(match){if(match.settled&&settled!==match){settled=match;results(match);}}
     notice(dt,!match&&P.surface!=='air');if(!match&&!online)feuds(dt);
-    if(pocket<POCKETS&&P.v<1.5&&!(P.toss>0)&&(packing+=dt)>PACK){packing=0;pocket++;}
+    if(pocket<POCKETS&&!(P.toss>0)&&!P.rail&&P.surface!=='air'&&!(P.tumble>0)&&(packing+=dt)>(P.v<1.5?PACK:ROLLING)){packing=0;pocket++;}
     if(ask&&(ask.left-=dt)<0)ask=null;if(ask&&far(ask.o)>30)ask=null;
     for(const b of pool)if(b.left>0&&((b.left-=dt)<=0||!people.includes(b.who)))b.left=0;
     if(balls.list.length)balls.step(dt,[body(YOU),...people.filter(o=>!(o.f?.up>1)).map(body)],(x,z)=>ground(z,x-course().centre(z)),struck);
@@ -187,6 +206,8 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
   }
   // After a contest everyone remembers how it went. Losing to you is no reason to be cross: they liked the contest.
   function results(m){const t=m.table?.(), me=t?.findIndex(o=>o.you);if(!t||me<0)return;const about=m.event?.name||'';t.forEach((o,i)=>{if(!o.you)social.did(hillId(o.name),i>me?'beat':'lost',{name:o.name,about});});}
-  function clear(){for(const b of pool){b.left=0;b.el.hidden=true;}if(ring)ring.hidden=true;focus=null;balls.clear();mesh.count=0;later.length=0;ask=null;P.toss=0;}
-  return {step,clear,social,pick,pitch:()=>pitch(),answer,on,get asks(){return ask&&P.v<2.5?ASKS:null;}, get asking(){return ask?.o.name||'';}, get pocket(){return pocket;}, get target(){const o=target();return o&&far(o)<FAR?o:null;}, get can(){return on.balls&&mode==='live';}, say, get people(){return people;}, balls:balls.list};
+  function clear(){for(const b of pool){b.left=0;b.el.hidden=true;}if(ring)ring.hidden=true;focus=null;lock=null;P.ouch=0;balls.clear();mesh.count=0;later.length=0;ask=null;P.toss=0;}
+  return {step,clear,social,pick,pitch:()=>pitch(),hold,let:let_,unhold(){lock=null;},get held(){return !!lock;},get steady(){return steady();},
+    // Where the camera should look while you hold a throw, from the way you go, or null.
+    get aim(){const o=lock?.o;if(!o)return null;const [x,,z]=up(o.p), [a,,b]=up(P);return wrap(Math.atan2(x-a,z-b)-way(P)-course().turned(P.s));},answer,on,get asks(){return ask&&P.v<2.5?ASKS:null;}, get asking(){return ask?.o.name||'';}, get pocket(){return pocket;}, get target(){const o=target();return o&&far(o)<FAR?o:null;}, get can(){return on.balls&&mode==='live';}, say, get people(){return people;}, balls:balls.list};
 }

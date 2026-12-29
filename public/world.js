@@ -42,6 +42,7 @@ import { makeInsideView } from './insideview.js';
 import {makeCloseUp} from './closeup.js';
 import {eyeTo,join,standing} from './meet.js';
 import {makeHangout} from './hangout.js';
+import {makeDoable} from './reach.js';
 import {carry} from './hangview.js';
 import {SAL_IS,makeFriends,whosHere} from './smalltalk.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
@@ -497,7 +498,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   }
   function player(dt){
     P.own=true;P.onward=!match&&!solo&&!split.on&&!course.decor?.indoor&&!course.city&&!course.street;P.rooms=!(split.on||solo||reel);if(dt)input?.(dt,P); // nothing steers this rider but whoever holds the controls
-    gaze.step(dt,P,view==='eye'||view==='action'&&fromInside(action));P.view=gaze.a;
+    gaze.step(dt,P,view==='eye'||view==='action'&&fromInside(action));if(dt&&life.aim!==null)gaze.follow(life.aim,dt,view==='eye'||view==='action'&&fromInside(action),P.foot);P.view=gaze.a;
     fit(P,me);
     const was=P.surface;P.others=[...bots.filter(b=>b.shown).map(b=>b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)];
     advance(P,course,dt,me.board,me.o.poles);
@@ -701,6 +702,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const k=browse.k*browse.k*(3-2*browse.k), was=cam.quaternion.clone();cam.position.lerp(browse.eye,k);cam.up.set(0,1,0);cam.lookAt(browse.at);cam.quaternion.copy(was.slerp(cam.quaternion.clone(),k));cam.updateMatrixWorld();
     me.root.visible=browse.me||browse.k<.3;return fov+(46-fov)*k;
   }
+  const doable=makeDoable(); // what other things in the world put on your buttons (reach.js)
   const hang=makeHangout({P,friends:pals,haul:p=>haul(p,course),height:(s,x)=>deckAt(course,s,x)??course.height(s,x),size:()=>me?.H||1.75,door,room:()=>den&&den===seen?den:null,place:()=>split.on||solo||reel||!town.base||!town.folk||townOf?.c!==course?null:den&&den===seen&&indoors.folk?{base:den.base,folk:indoors.folk}:{base:town.base,folk:town.folk},
     mates:()=>[...friends.values()].filter(f=>f.here).map(f=>({s:f.p.s,x:f.p.x,gest:f.p.gestT>0?f.p.gest:0,name:f.name})),about:()=>hang.about?.()||{},lift:()=>hang.lift?.(),shop:()=>hang.shop?.()});
   /* The people around you are solid, remember what you do and throw snowballs (crowdlife.js). Everybody's memory of you stays on this device. */
@@ -1142,7 +1144,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // The camera pad on a phone: a small pad for a big picture, so a slide goes further than on the picture itself.
     turn(dx, dy, held) { if (mode !== 'ride') return; gaze.drag = !!held || finger !== null && gaze.drag; if (dx || dy) gaze.swipe(dx, dy, eyeish(), P.foot, 2.2); },
     centre() { gaze.home = true; },
-    boots() { if (mode === 'ride') buckle(P); }, hang, pals, social, life, weatherNow: () => ({ fall: now_?.fall || 0, night: !!mountain.dark }), bindings() { if (mode === 'ride' && !hang.busy) bindings(P); }, haul() { if (mode === 'ride' && !hang.busy) haul(P, course); }, regrip() { if (mode === 'ride' && !hang.busy) regrip(P); }, sit() { if (mode === 'ride' && !hang.busy) sit(P); }, crawl() { if (mode === 'ride' && !hang.busy) crawl(P); }, hop() { if (mode === 'ride' && !hang.busy) hop(P); }, reach: NEARBY,
+    boots() { if (mode === 'ride') buckle(P); }, hang, pals, social, life, doable, weatherNow: () => ({ fall: now_?.fall || 0, night: !!mountain.dark }), bindings() { if (mode === 'ride' && !hang.busy) bindings(P); }, haul() { if (mode === 'ride' && !hang.busy) haul(P, course); }, regrip() { if (mode === 'ride' && !hang.busy) regrip(P); }, sit() { if (mode === 'ride' && !hang.busy) sit(P); }, crawl() { if (mode === 'ride' && !hang.busy) crawl(P); }, hop() { if (mode === 'ride' && !hang.busy) hop(P); }, reach: NEARBY,
     capture(value){capture=value;},
     motion(value){calm=value;}, circle(on) { circling = on; if (!on) rest?.hold(); if (rest && alive()) linger(); },
     shake(...v){if(v.length)shaking=v[0];return shaking??((calm??reduced.matches)?0:1);},

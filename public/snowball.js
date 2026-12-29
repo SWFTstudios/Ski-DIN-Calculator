@@ -7,6 +7,11 @@ export function throwAt(from,to,vel=[0,0,0],speed=SPEED){
   let t=0, d=null;for(let i=0;i<4;i++){d=to.map((v,k)=>v+vel[k]*t-from[k]);t=Math.hypot(d[0],d[2])/(speed*.96)||.02;}
   const far=Math.hypot(...d);if(far>FAR*1.4||t>2.4)return null;return [d[0]/t,d[1]/t+.5*G*t,d[2]/t];
 }
+/* The same from somebody on the move, on skis say: the ball leaves the hand with their speed on top, so what counts is how the other one moves from
+   where they are. `own` is their speed over the snow. */
+export function throwFrom(own,from,to,vel=[0,0,0]){
+  const v=throwAt(from,to,vel.map((n,i)=>n-own[i]));return v&&v.map((n,i)=>n+own[i]);
+}
 // Whom you mean: the nearest to the middle of where you face, within about 25 degrees. Nothing turns you, only the ball leaves the hand that way.
 export function aimed(from,way,list,wide=.45){
   let best=null, least=1e9;for(const o of list){const x=o.at[0]-from[0], z=o.at[2]-from[2], d=Math.hypot(x,z);if(d>FAR||d<.8)continue;const off=Math.abs(Math.atan2(Math.sin(Math.atan2(x,z)-way),Math.cos(Math.atan2(x,z)-way)));if(off>wide)continue;const cost=off*14+d*.35;if(cost<least){least=cost;best=o;}}

@@ -8,7 +8,7 @@ import {STEPS,acting} from './gestures.js';
 export const LOUNGE={hang:0,hangK:0,hangH:0,hangA:0,hangT:0,item:0,itemK:0,itemIn:0,sip:0,gest:0,gestT:0,mood:0,say:0};
 import {freeHand} from './handling.js';
 export const SIT=1, WARM=2, DANCE=3;                 // hang
-export const MUG=1, FOOD=2, TOAST=3;                 // item
+export const MUG=1, FOOD=2, TOAST=3, CAN=4;                 // item
 export const WAVE=1, FIVE=2, CHEER=3, PULL=90, PUSH=91; // gest: a greeting, or a hand on a door (inside.js). gestures.js counts up from 4
 export const DANCES=['Two step','Hands up','Rail slide','Fist pump',...STEPS.map(d=>d.name)];
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), ease=x=>{x=clamp(x);return x*x*(3-2*x);}, mix=(a,b,k)=>a+(b-a)*k, S=Math.sin, pi=Math.PI;
