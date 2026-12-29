@@ -68,6 +68,7 @@ export const known=c=>Object.keys(c.log).length;
    A goal about something off the snow has `has(o)` instead of `met`, where o is what storyui.js looks up: {sponsor, job, lands, marks, met, contests}.
    `at(feature)` says which jumps and rails on the hill are good for it, so one can be pointed out. `event` or `page` is where its button goes.
    `live` goals are looked at all the time, not only when you land or finish: x also has {s, v, air}. `quiet` goals get no tick, because the story answers them.
+   A step with `jam` is ridden as a contest (JAM in contest.js), 'heat' or 'final'.
    A step with `cut` starts with its scene right away, even in the middle of a jump, and then you are back at the top. `again` is the scene when a run
    ends without the goal, and `moment` is one line on the way down. A step opens with `lines`, a short scene. Every line is one whole sentence with who says it, because lines get voices and translations. */
 export const HOME={laps:'Steez Mountain',jibline:'The Jib Line',superpipe:'The superpipe'};
@@ -90,7 +91,7 @@ const stop=(id,place,events,who,say,lines)=>({id,name:place,who,say,lines,goals:
   {id:'top-'+e,title:events.length>1?['Podium in the first','Podium in the second'][i]:'Get on the podium here',how:'Top three, on any level. That’s a part for the film.',event:e,has:o=>o.contests[e]<=3}])});
 export const CHAPTERS=[
   {id:'shot',opener:true,name:'One Shot',place:'Steez Mountain',about:'Six days, a hundred dollars and one trick.',steps:[
-    {id:'gate',name:'The gate',who:'Starter',say:'Last rider. Whenever you’re ready.',cut:true,lines:[
+    {id:'gate',jam:'final',name:'The gate',who:'Starter',say:'Last rider. Whenever you’re ready.',cut:true,lines:[
       ['','Breathing. A beat, tinny, inside headphones.','hands'],['','Two gloves on a start gate. They’re shaking.'],['','Below, the course, the fence and a few hundred people. One gray coat with a notebook.','view'],GATE,['','The gloves stop shaking.','drop']
     ],goals:[{id:'gate',title:'Drop in',how:'All the way down to the last big jump, and off it.',run:'laps',live:true,quiet:true,at:f=>f.name===BIG.name,met:x=>!x.done&&(x.s>BIG.lip&&x.s<BIG.to&&x.air||x.s>=BIG.to)}]},
     {id:'tuesday',name:'Practice',who:'Pip',say:'That one’s new.',cut:true,lines:[
@@ -105,13 +106,13 @@ export const CHAPTERS=[
     {id:'wednesday',name:'Headphones up',who:'Pip',say:'That one’s kinda good.',cut:true,lines:[
       ['','Every run ends at the same jump, and every time you pull out.','practice'],['','People start to look.','lift'],['pip','That one’s new.'],['pip','That one’s kinda good.'],['card','Wednesday'],['','Headphones up. You drop in.','headsup']
     ],moment:{s:330,text:'Something flashes past your shoulder.'},goals:[{id:'wed',title:'Ride to the bottom',how:'One lap, headphones up. Falling is fine.',run:'laps',quiet:true,met:x=>x.down&&x.lap.top}]},
-    {id:'saturday',name:'The jam',who:'Rook',say:'Who do you even know here?',cut:true,lines:[
+    {id:'saturday',jam:'heat',name:'The jam',who:'Rook',say:'Who do you even know here?',cut:true,lines:[
       ['','A rider pulls up next to you, breathing hard, and says something. You see the mouth move.','rook'],['','By the time the headphones are off, it’s only this.'],['rook','Who do you even know here?'],['','You have no answer. You put the headphones back on.'],['','Up the hill, somebody lowers a camera. It was recording.','tuck'],
-      ['card','Friday night'],['','You lay your money on the blanket. Four dollars.','blanket'],['','You watch the six seconds again. The phone is at nine percent.'],['','You dream you’re late. Everybody is ahead of you and the gate is closing. You wake up with your boots on.','dream'],['card','Saturday']
-    ],goals:[{id:'jam',title:'Ride your first run',how:'From the top to the bottom, with 2 different tricks on the way.',run:'laps',quiet:true,at:any,met:x=>x.down&&x.lap.top&&x.lap.tricks.size>=2,far:x=>x.lap.top?`${Math.min(2,x.lap.tricks.size)} of 2 tricks`:'Start at the top'}]},
-    {id:'last',name:'The last run',who:'Pip',say:'Third gets paid! Just stand up on this one!',cut:true,lines:[
-      ['','You and Rook, back and forth, all afternoon. Then the board stops moving.','race1'],['','Rook is first. You’re third.','board'],['pip','Yo! Third! Third gets paid!','third'],['pip','Just stand up on this one!'],['','It’s good advice. Third is a check. Third is a bus ticket and a burger.'],['','You look at the gray coat. Hollis isn’t watching third.','coat'],['','The gate. The gloves. You’ve been here before.','hands'],GATE
-    ],again:[['','No. That’s not how it went.','hands'],GATE],goals:[{id:'throw',title:'Throw it',how:'Off the last big jump: a 360 or more, or a flip. Land it.',run:'laps',quiet:true,at:f=>f.name===BIG.name,met:big,far:x=>x.c.tries>=EASIER?'A 180 will do':''}]}
+      ['card','Friday night'],['','You lay your money on the blanket. Four dollars.','blanket'],['','You watch the six seconds again. The phone is at nine percent.'],['','You dream you’re late. Everybody is ahead of you and the gate is closing. You wake up with your boots on.','dream'],['card','Saturday'],['','The Open Jam. Everybody gets one run to make the final, one rider at a time.','poster'],['','They read your name out. They read it wrong.','hands']
+    ],again:[['','No. That’s not how it went.','hands']],goals:[{id:'jam',title:'Qualify for the final',how:'One run, top to bottom, with 2 different tricks on the way.',run:'laps',quiet:true,at:any,met:x=>x.down&&x.lap.top&&x.lap.tricks.size>=2,far:x=>x.lap.top?`${Math.min(2,x.lap.tricks.size)} of 2 tricks`:'Start at the top'}]},
+    {id:'last',jam:'final',name:'The final',who:'Pip',say:'Third gets paid! Just stand up on this one!',cut:true,lines:[
+      ['card','The final','race1'],['','You’re in. You and Rook, back and forth, all afternoon. Then the board stops moving.'],['','Rook is first. You’re third.','board'],['pip','Yo! Third! Third gets paid!','third'],['pip','Just stand up on this one!'],['','It’s good advice. Third is a check. Third is a bus ticket and a burger.'],['','You look at the gray coat. Hollis isn’t watching third.','coat'],['','One run left in the final. One jump at the end of it.','view'],['','The gate. The gloves. You’ve been here before.','hands'],GATE
+    ],again:[['','No. That’s not how it went.','hands'],GATE],goals:[{id:'throw',title:'Throw a 360 or a flip off the last jump',how:'The very last jump of the final. Land it.',run:'laps',quiet:true,at:f=>f.name===BIG.name,met:big,far:x=>x.c.tries>=EASIER?'A 180 will do':''}]}
   ],fall:[
     ['','The whole fence goes up. You’ve won. You know you’ve won. You start to lift your arms.','won'],['','Your edge catches.','tumble'],['','You go down at full speed, over and over, and stop against the fence.'],['','Something under you goes crack.','crack'],['','Silence. The headphones lie in the snow, still playing.','cans'],['','Then one ski, slapped on the snow. Then another. Then the whole fence, for somebody whose name they don’t know.','slap'],['','Hollis writes one line, closes the notebook and walks to a car.','leaves'],['card','Fourth','fourth'],
     ['','Behind the lodge, that night. Party noise through the wall. You’re on an upturned crate.','crates'],['','You hold the phone up to the light. Half the screen is gone. On the other half, one message, cut off by the crack.','didyou'],['','You press it. You press it again. The screen goes out.','dead'],['','Boots on snow. A plate comes down next to you. A burger.','plate'],
@@ -253,7 +254,7 @@ export function makeStory(c){
     const at=stepOf(c);if(waiting(c,at?.step,now))at.left=[];x={f,c,run,lap,down,s:run==='laps'?p.s:0,v:p.v||0,air:p.surface==='air',done:!!p.done};if(!f&&!down&&!at?.left.some(g=>g.live&&g.met(x)))return [];
     const news=[];
     if(f){if(f.name)lap.tricks.add(nameOf(f));news.push({xp:earn(c,f)});}
-    settle(news);if(down&&at?.step.again&&stepOf(c)?.step===at.step){c.tries++;news.push({again:at.step});}return news;
+    settle(news);if(down&&at?.step.again&&stepOf(c)?.step===at.step){if(at.step.id==='last')c.tries++;news.push({again:at.step});}return news;
   }
   // Finishing a step can finish something in the next one too, such as tricks you already have. What you just landed counts only once.
   function settle(news){

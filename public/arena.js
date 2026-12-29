@@ -14,7 +14,7 @@ export function zones(event,way,course){
     out.push({from:Math.max(4,a-14),to:a+f.lip+(f.table||0)*.3,side:0,deep:1,full:.5},{from:a+f.lip+(f.table||0)*.3,to:Math.min(long-8,a+f.end+14),side:0,deep:2,full:.95});end.from=Math.max(out[1].to,end.from);
   }else{
     out.push({from:4,to:22,side:0,deep:1,full:.4});
-    for(const f of course.features)if(f.kind==='jump'&&at(f.s)>0&&at(f.s)+f.end<long-40)out.push({from:at(f.s)+f.lip,to:at(f.s)+f.end,side:f.x>4?1:f.x<-4?-1:0,deep:1,full:.7});
+    for(const f of course.features)if(f.kind==='jump'&&at(f.s)>0&&at(f.s)+f.end<long-40)out.push({from:at(f.s)+f.lip,to:at(f.s)+f.end,side:f.x>4?1:f.x<-4?-1:0,...f.s===event.big?{side:0,deep:2,full:.95,from:at(f.s)-16,to:at(f.s)+f.end+24}:{deep:1,full:.7}});
     for(const f of course.pipes||[])out.push({from:at(f.s)+14,to:Math.min(at(f.s)+f.end-8,long),side:0,deep:2,full:.7,pipe:f});
   }
   out.push(end);
@@ -39,6 +39,11 @@ export function layout(event,way,course){
       }
     }
   });
+  // Between them a net runs all the way down both sides, so nobody but the riders gets onto the course. On an open mountain the flags mark the trail.
+  if(!course.open)for(const side of [1,-1]){
+    const shut=list.filter(z=>!z.side||z.side===side).map(z=>[z.from-3,z.to+3]).sort((a,b)=>a[0]-b[0]);let d=-3;
+    for(const [a,b] of [...shut,[way.long+3,1e9]]){if(a-d>3){const line=[];for(let e=d;e<a;e+=3)line.push(spot(e,side,FENCE));line.push(spot(a,side,FENCE));fences.push({line,side,banner:false});}d=Math.max(d,b-3);}
+  }
   return {fences,people,zones:list};
 }
 /* How loud they are. `heat` runs from 0 to 1: it jumps when something happens in front of them and dies down over a few seconds. */

@@ -15,7 +15,8 @@ function standIn(head){
 export function makeContestView({scene}){
   const post=new THREE.CylinderGeometry(.16,.2,1,10), dark=new THREE.MeshStandardMaterial({color:0x15191b,roughness:.7}), red=new THREE.MeshStandardMaterial({color:0xe0392f,roughness:.7}), blue=new THREE.MeshStandardMaterial({color:0x2f6fe0,roughness:.7});
   const pole=new THREE.CylinderGeometry(.022,.022,1.7,6), cloth=new THREE.PlaneGeometry(.75,.5);[red,blue].forEach(m=>m.side=THREE.DoubleSide);
-  let group=null, of=null;const signs=new Map();
+  const wand=new THREE.CylinderGeometry(.028,.028,1.06,8).rotateZ(Math.PI/2).translate(.53,0,0), stub=new THREE.CylinderGeometry(.06,.07,1.25,10), lime=new THREE.MeshStandardMaterial({color:0xceff29,roughness:.6,emissive:0xceff29,emissiveIntensity:.2});
+  let group=null, of=null, stalls=[], placed=null;const signs=new Map();
   function sign(text){
     if(signs.has(text))return signs.get(text);
     const c=document.createElement('canvas');c.width=1024;c.height=96;const g=c.getContext('2d');g.fillStyle='#15191b';g.fillRect(0,0,1024,96);g.fillStyle='#ceff29';g.font='italic 800 72px "Barlow Condensed",Archivo,system-ui';g.textAlign='center';g.textBaseline='middle';
@@ -56,7 +57,7 @@ export function makeContestView({scene}){
     far=[...sets].map(([k,list])=>{const c={from:k*LONG,dolls:new THREE.InstancedMesh(doll,skin,list.length),tops:new THREE.InstancedMesh(ball,skin,list.length)};c.dolls.frustumCulled=c.tops.frustumCulled=false;for(const p of list){p.set=c;stand(p,true);c.dolls.setColorAt(p.n,tint.set(p.look.jacket));c.tops.setColorAt(p.n,tint.set(p.look.helmet||p.look.hat).lerp(face.set(p.look.skin),.35));}group.add(c.dolls,c.tops);return c;});near=[];picked=0;
   }
   function stand(p,on){const {dolls,tops}=p.set;dolls.instanceMatrix.needsUpdate=tops.instanceMatrix.needsUpdate=true;if(!on){dolls.setMatrixAt(p.n,none);tops.setMatrixAt(p.n,none);return;}O.position.set(p.X,p.Y,p.s);O.rotation.set(0,p.yaw,0);O.scale.setScalar(p.look.cm/175);O.updateMatrix();dolls.setMatrixAt(p.n,O.matrix);tops.setMatrixAt(p.n,O.matrix);}
-  function clear(){if(!group)return;group.removeFromParent();group.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&o.userData.own){o.geometry.dispose();if(o.userData.paint){o.material.map.dispose();o.material.dispose();}}});group=null;of=null;crowd=[];near=[];far=[];folk?.hide();heat.rest(0);}
+  function clear(){if(!group)return;group.removeFromParent();group.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&o.userData.own){o.geometry.dispose();if(o.userData.paint){o.material.map.dispose();o.material.dispose();}}});group=null;stalls=[];placed=null;of=null;crowd=[];near=[];far=[];folk?.hide();heat.rest(0);}
   return {
     clear, get on(){return !!group;}, get size(){return crowd.length;},
     // A street that always has people along it: `dress` is what urban.js made for it, and on a small device every second one comes.
@@ -89,6 +90,14 @@ export function makeContestView({scene}){
       if(!crowd.length)return null;let n=0,side=0;for(let i=0;i<crowd.length;i+=3){const p=crowd[i], a=p.X-eye.x, b=p.s-eye.z, d=Math.hypot(a,b);if(d>80)continue;const w=(1-d/80)**2;n+=w;side+=w*(a*right.x+b*right.z)/(d+4);}
       return {near:Math.min(1,Math.sqrt(n/14)),pan:n?side/n*.8:0,heat:heat.now};
     },
+    /* The start gate: two posts and a bar across for everybody who stands in it, `list` of {x, wait}. `open(t)` swings each bar away when it is their time. */
+    gates(list){
+      if(!placed)return;stalls.forEach(o=>o.root.removeFromParent());const at=placed.way.line(0);
+      stalls=list.map(({x,wait=0})=>{const root=new THREE.Group(), bar=new THREE.Group(), l=placed.put({...at,s:at.s+Math.cos(at.way)*.95,x:at.x+Math.sin(at.way)*.95},x);root.position.copy(l);root.rotation.y=at.way;
+        for(const k of [-1,1]){const p=new THREE.Mesh(stub,dark);p.position.set(k*.58,.5,0);p.castShadow=true;const cap=new THREE.Mesh(stub,lime);cap.scale.set(1.15,.16,1.15);cap.position.set(k*.58,1.12,0);root.add(p,cap);}
+        bar.position.set(-.53,.62,0);const b=new THREE.Mesh(wand,lime);b.castShadow=true;bar.add(b);root.add(bar);group.add(root);return {root,bar,wait};});
+    },
+    open(t,dt){for(const o of stalls){const to=t>=o.wait-.05?-1.5:0;o.bar.rotation.y+=(to-o.bar.rotation.y)*(1-Math.exp(-dt*14));}},
     set(way,course,ground,wide,own,event){
       clear();group=new THREE.Group();
       const put=(at,off)=>{const s=at.s-Math.sin(at.way)*off, x=at.x+Math.cos(at.way)*off;return new THREE.Vector3(course.centre(s)+x,ground(s,x),s);};
@@ -99,6 +108,7 @@ export function makeContestView({scene}){
       };
       // The start stands a little uphill of the gate, so nobody waits inside its posts.
       arch(0,'START');if(!own)arch(way.long,'FINISH'); // most runs already have a finish of their own
+      placed={way,put};
       if(way.trail){
         const spots=[];for(let d=60,i=0;d<way.long-20;d+=60,i++){const at=way.line(d);for(const side of [-1,1])spots.push([put(at,side*Math.min(at.half,14)),i%2,at.way]);}
         for(const k of [0,1]){

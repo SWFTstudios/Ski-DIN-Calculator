@@ -1,7 +1,7 @@
 /* Contests on screen: picking one, the countdown, one quiet line while you ride, and the results. contest.js runs the event, world.js draws it.
    A series is several contests with points for every place; it is kept on this device, so you can stop and go on another day.
    app: {name(), outfit: {has, on(yes), save(), clear()}, world(), esc, runs(), run(id), ride(), shut(), sheet(html), no(), speedy(), group: {on, drop(event, run), field(), result(...)}, take(), watch(id), leave()} */
-import {COUNT,FIELD,KINDS,LEVELS,POINTS,RIVALS,SERIES,STYLES,addResult,clock,eventOf,eventsIn,field,goodSeries,keepBest,newSeries,nth,pointsText,prize,runsOf,seriesOf,seriesTable,styleOf,turnName} from './contest.js';
+import {COUNT,FIELD,JAM,KINDS,LEVELS,POINTS,RIVALS,SERIES,STYLES,addResult,clock,eventOf,eventsIn,field,goodSeries,keepBest,newSeries,nth,pointsText,prize,runsOf,seriesOf,seriesTable,styleOf,turnName} from './contest.js';
 import {BIB_COLOURS,BIB_STYLES,bibId,drawBib,tidyName} from './bib.js';
 const KEY='steez-contests', ABOUT={easy:'Relaxed riders who keep it simple.',medium:'Good park riders and quick skiers.',hard:'They go big and don’t brake. They also crash more.'}, ORDER=['easy','medium','hard'];
 export {eventsIn};
@@ -26,7 +26,7 @@ export function makeContests(app){
   // Tells whoever asked (`onEnd`) how a contest went, once for each: {event, level, place, field, score, series}. `place` is null for one you left early.
   // `series` is {id, at, of, points, place} in a series, with `place` only once it is over.
   let told=true;
-  function tell(place,score=null,series=null){if(told)return;told=true;const m=match;if(m&&!m.alone)onEnd?.({event:m.event.id,level:m.level,place,field:m.rivals.length+1,score,series});}
+  function tell(place,score=null,series=null){if(told)return;told=true;const m=match;if(m&&!m.alone&&!m.jam)onEnd?.({event:m.event.id,level:m.level,place,field:m.rivals.length+1,score,series});}
   function off(){if(!match)return;tell(null);const alone=match.alone;match=null;cup=null;points=null;app.outfit.on(false);tags.forEach(t=>t.remove());tags=[];line('');if(!alone)count('');document.body.classList.remove('contest');saved=null;}
   function begin(m){
     tell(null);told=false;match=m;saved=null;points=null;said='';shown='';drawn=0;document.body.classList.add('contest');tags.forEach(t=>t.remove());
@@ -45,20 +45,32 @@ export function makeContests(app){
       begin(m);cup=o;app.ride();return '';
     }finally{busy=false;}
   }
+  /* The jam in the story: `round` is 'heat' for the run that gets you into the final, or 'final' for the very last one of the day. The story says what happens, so nothing
+     here counts for your bests or pays. False when it can't be ridden just now. */
+  async function jam(round){
+    if(busy||app.no()||!W())return false;busy=true;
+    try{
+      if(!await app.run(JAM.event.run))return false;W().resetRun();
+      const who=field('slopestyle',W().people(),{names:JAM.names});await W().rivals(who);
+      const m=W().contest({event:JAM.event,level:'easy',who,runs:1,board:round==='final'?JAM.board:null,bibs:{me:myBib(),of:bibOf}});if(!m)return false;
+      m.jam=round;begin(m);cup=null;return true;
+    }finally{busy=false;}
+  }
   // Among friends (online.js): the same event with nobody else in it. Whoever lines you up also opens the gate.
   function among(id,x){const e=find(id), m=e&&W().currentRun()===e.run&&W().contest({event:e,level:'',alone:true,x,bibs:{me:myBib(),of:bibOf}});if(!m)return false;begin(m);return true;}
   function heat(){if(!on())return;if(!W().heat())return;shown='';app.ride();}
   // Again: the next run if there is one, otherwise the whole contest from the start.
   function again(){
-    if(!on())return false;if(match.alone){if(match.over)app.group.drop(match.event.id,match.event.run);else return false;return true;}
+    if(!on())return false;if(match.jam){jam(match.jam);return true;}if(match.alone){if(match.over)app.group.drop(match.event.id,match.event.run);else return false;return true;}
     if(match.over&&!match.last)heat();else if(cup&&points){if(cup.at<seriesOf(cup.id).events.length)nextUp();else return false;}else start(match.event.id,match.level,cup);return true;
   }
   // The next contest of the series you are in.
   function nextUp(){const o=series();return o&&o.at<seriesOf(o.id).events.length?start(seriesOf(o.id).events[o.at],o.level,o):Promise.resolve('That series is over.');}
 
   function status(m){
-    if(m.alone)return m.event.title;
-    const s=m.standing();
+    if(m.alone)return m.event.title;if(m.waiting)return `${m.waiting} is on the course. Wait for your turn.`;
+    if(m.jam==='final')return `Final, last run · 3rd · Rook has ${pointsText(JAM.board.Rook)}`;
+    const s=m.standing();if(m.jam)return `Qualifying${s.top?` · ${s.top.name} leads with ${pointsText(s.top.best)}`:' · one run'}`;
     if(m.race)return m.t<1.5||!s.to?`${m.event.title} · ${LEVELS[m.level]}`:`${nth(s.place)} of ${s.of} · ${s.gap} m ${s.lead?'ahead of':'behind'} ${s.to}`;
     const now=m.me.over?0:m.me.judge?.score(m.event.par)||0, top=s.top;
     return [`${turnName(m.event)==='try'?'Try':'Run'} ${m.run} of ${m.runs}`,now&&!m.event.jump?pointsText(now)+' so far':'',top?top.you?`You lead with ${pointsText(top.best)}`:`${top.name} leads with ${pointsText(top.best)}`:''].filter(Boolean).join(' · ');
@@ -67,7 +79,7 @@ export function makeContests(app){
   function tick(p){
     if(!match)return;if(!on()){off();return;}
     const m=match, t=m.t, now=performance.now();
-    if(!m.alone)count(t<0?String(Math.min(3,Math.ceil(-t/COUNT*3))):t<.7?'Go!':'');
+    if(!m.alone)count(m.waiting?'':t<0?String(Math.min(3,Math.ceil(-t/COUNT*3))):t<.7?'Go!':'');
     for(const n of m.news()){
       if(n.who.you){if(m.alone)app.group.result(m.event.id,m.race?n.time:n.score);continue;}
       if(!m.race&&!m.me.over){const s=m.table().findIndex(o=>o.name===n.who.name)+1;said=`${n.who.name} ${n.falls?'fell':'scores'}: ${pointsText(n.score)}, ${nth(s)}`;saidTill=now+3500;}
@@ -76,7 +88,7 @@ export function makeContests(app){
     const el=$('finish');if(m.over&&!el.hidden){const key=(m.settled?1:0)+'|'+m.run+'|'+m.rivals.filter(r=>r.over).length+(m.alone?JSON.stringify(app.group.field()):'');if(key!==shown)finish(el);}
   }
   function settle(){
-    const m=match;if(saved||!m.settled||!m.last||m.alone&&!m.me.over)return;
+    const m=match;if(m.jam||saved||!m.settled||!m.last||m.alone&&!m.me.over)return;
     const t=m.table(), at=t.findIndex(o=>o.you), best=t[at].best, id=m.event.id;
     const before=bests()[id]?.won?.[m.level];saved=keepBest(bests()[id],{race:m.race,best,place:m.alone?0:at+1,level:m.level});bests()[id]={best:saved.best,won:saved.won};
     if(cup&&!points){points={place:at+1,got:POINTS[at]||0};cup=kept.series=addResult(cup,t);const end=cup.at>=seriesOf(cup.id).events.length;if(end){const s=seriesTable(cup), n=s.findIndex(o=>o.you)+1, was=(kept.cups||={})[cup.id]||={};was[cup.level]=Math.min(was[cup.level]||99,n);kept.series=null;}}
@@ -88,7 +100,7 @@ export function makeContests(app){
   /* ---------- results ---------- */
   function next(){const all=list().filter(e=>e.kind===match.event.kind), i=all.findIndex(e=>e.id===match.event.id);return all.length>1?all[(i+1)%all.length]:null;}
   function finish(el){
-    if(!on()||!match.over)return false;const m=match;settle();
+    if(!on()||!match.over||match.jam)return false;const m=match;settle();
     shown=(m.settled?1:0)+'|'+m.run+'|'+m.rivals.filter(r=>r.over).length+(m.alone?JSON.stringify(app.group.field()):'');
     const had=el.contains(document.activeElement)&&document.activeElement.dataset.c, mine=m.me.runs.at(-1), lt=x=>`<li class="${x.you?'you':''}"${x.colour?` style="--c:${x.colour}"`:''}><span>${x.n}</span><b>${esc(x.name)}</b><small>${x.mid}</small><i>${x.end}</i></li>`;
     let rows, head, under='';
@@ -98,14 +110,14 @@ export function makeContests(app){
       head=all.length<2?value(m,all[0].v):done?at?nth(at+1)+' place':'You win':'You’re down: '+value(m,all[at].v);
     }else{
       const t=m.table(), at=t.findIndex(o=>o.you), me=t[at], ahead=t[at-1], behind=t[1], ready=m.settled;
-      rows=t.map((o,i)=>lt({you:o.you,name:o.name,n:o.best===null&&(o.out||!m.race)?'':i+1,mid:o.out?'Still riding':m.race?o.runs[0]?.falls?'Fell':'':o.runs.length>1?o.runs.map((r,n)=>o.counts.includes(n)?pointsText(r.score):`<s>${pointsText(r.score)}</s>`).join(' · '):'',end:o.best===null?o.out?'':m.race?'Did not finish':'–':value(m,o.best)}));
+      rows=t.map((o,i)=>lt({you:o.you,name:o.name,n:o.best===null&&(o.out||!m.race)?'':i+1,mid:o.out?m.turns?'Still to ride':'Still riding':m.race?o.runs[0]?.falls?'Fell':'':o.runs.length>1?o.runs.map((r,n)=>o.counts.includes(n)?pointsText(r.score):`<s>${pointsText(r.score)}</s>`).join(' · '):'',end:o.best===null?o.out?'':m.race?'Did not finish':'–':value(m,o.best)}));
       head=!m.last?`${turnName(m.event)==='try'?'Try':'Run'} ${m.run}: ${pointsText(mine.score)}`:!ready?'You’re down':at?nth(at+1)+' place':'You win';
       const gap=(a,b)=>m.race?Math.abs(a-b).toFixed(2)+' s':pointsText(Math.abs(a-b))+' points';
       if(!m.last)under=esc(mine.words);
       else if(ready){
         under=at?ahead.best!=null&&me.best!=null?`${gap(ahead.best,me.best)} behind ${esc(ahead.name)}.`:'':behind?.best!=null?`${gap(me.best,behind.best)} ahead of ${esc(behind.name)}.`:'';
         if(!m.race)under+=' '+esc(mine.words);if(saved?.better)under+=' That is your best yet.';if(saved?.prize)under+=` You win $${saved.prize}.`;
-      }else under='The others are still on their way down.';
+      }else under=m.turns?'The rest still have to ride.':'The others are still on their way down.';
       // In a series, the points are what matters now.
       if(points){
         const s=seriesTable(cup), me=s.findIndex(o=>o.you), end=cup.at>=seriesOf(cup.id).events.length, title=esc(seriesOf(cup.id).title), near=s[me?me-1:1], far=Math.abs(s[me].points-near.points);
@@ -128,7 +140,7 @@ export function makeContests(app){
   /* ---------- picking one, in the pause menu ---------- */
   const ICONS={slopestyle:'<path d="M2 9h13l5-5M24 9c5 1 9 6 14 13"/>',bigair:'<path d="M2 21h8c4 0 6-3 7-8M24 23c5-1 9 0 14 0"/><path d="M18 9c4-7 12-6 16 4" stroke-dasharray="1 5"/>',trick:'<path d="m20 3 3.200 6.700 7.300.9-5.400 5 1.400 7.200L20 19.300l-6.500 3.500 1.400-7.200-5.400-5 7.300-.9z"/>',knuckle:'<path d="M2 9c8-3 15-4 20-2 5 2 8 8 16 14"/><path d="M20 2c5 0 10 4 13 10" stroke-dasharray="1 5"/>',pipe:'<path d="M4 4c0 11 6 18 16 18S36 15 36 4M1 4h3M36 4h3"/>',race:'<path d="M8 3v19M8 4h22l-5 5 5 5H8"/>'};
   const record=e=>{const k=bests()[e.id];if(!k||k.best==null)return '';const won=ORDER.filter(l=>k.won?.[l]===1).at(-1), top=won?'':ORDER.filter(l=>k.won?.[l]).at(-1);return `Best ${e.kind==='race'?clock(k.best):pointsText(k.best)}${won?` · Won on ${LEVELS[won]}`:top?` · ${nth(k.won[top])} on ${LEVELS[top]}`:''}`;};
-  const HOW={slopestyle:'Two runs, the best one counts.',bigair:'One jump, three tries. Your two best different tricks are added up.',trick:'One jump, four tries. Only your best trick counts.',knuckle:'No jump, only the knuckle. Four tries, and the best one counts. Float low, butter, put a hand down.',pipe:'Two runs, the best one counts.',race:'First one down.'};
+  const HOW={slopestyle:'One rider at a time. Two runs, the best one counts.',bigair:'One jump, one rider at a time, three tries. Your two best different tricks are added up.',trick:'One jump, four tries. Only your best trick counts.',knuckle:'No jump, only the knuckle. Four tries, and the best one counts. Float low, butter, put a hand down.',pipe:'One rider at a time. Two runs, the best one counts.',race:'First one down.'};
   const trophy=s=>{const k=kept.cups?.[s.id];if(!k)return '';const won=ORDER.filter(l=>k[l]===1).at(-1), top=ORDER.filter(l=>k[l]).at(-1);return won?`Won on ${LEVELS[won]}`:top?`${nth(k[top])} on ${LEVELS[top]}`:'';};
   const picks=(name,all,now,attr)=>`<fieldset class="choice"><legend>${name}</legend><div>${Object.entries(all).map(([k,t])=>`<button data-${attr}="${k}" aria-pressed="${k===now}">${t}</button>`).join('')}</div></fieldset>`;
   const INKS={lime:'Lime',pink:'Pink',blue:'Blue',orange:'Orange',white:'White',red:'Red'};
@@ -143,7 +155,7 @@ export function makeContests(app){
     html(){
       if(page==='look')return lookPage();
       const group=app.group.on, all=list(), now=series(), mine=now&&now.at?seriesTable(now):null;
-      return `${on()?`<div class="two">${points?'':`<button data-ev="restart">${match.alone?'Line up again':'Start over'}</button>`}<button data-ev="leave">Leave the contest</button></div>`:''}
+      return `${on()&&!match.jam?`<div class="two">${points?'':`<button data-ev="restart">${match.alone?'Line up again':'Start over'}</button>`}<button data-ev="leave">Leave the contest</button></div>`:''}
         ${group?'<p>Everyone in your group lines up and rides the same event, one go each. No computer riders.</p>':`<p>You against five computer riders, on the same snow with the same judges.</p>
         <fieldset class="choice"><legend>How good they are</legend><div>${ORDER.map(l=>`<button data-lv="${l}" aria-pressed="${l===level}">${LEVELS[l]}</button>`).join('')}</div></fieldset><small>${ABOUT[level]}</small>`}
         <p class="msg" id="contestMsg" role="alert">${esc(note)}</p>
@@ -177,5 +189,5 @@ export function makeContests(app){
   };
   // The event on the run you just finished, to try next.
   const here=run=>list().find(e=>e.run===run)||null;
-  return {menu,start,set onEnd(f){onEnd=f;},nextUp,series,startSeries(id,lv=level){if(!seriesOf(id))return Promise.resolve('That series isn’t in the game any more.');kept.series=newSeries(id,LEVELS[lv]?lv:'easy');store();return nextUp();},among,tick,finish,again,here,find,get on(){return on();},get kind(){return match?KINDS[match.event.kind]:'';},get level(){return level;},get alone(){return on()&&match.alone;}};
+  return {menu,start,set onEnd(f){onEnd=f;},nextUp,series,startSeries(id,lv=level){if(!seriesOf(id))return Promise.resolve('That series isn’t in the game any more.');kept.series=newSeries(id,LEVELS[lv]?lv:'easy');store();return nextUp();},among,jam,get inJam(){return on()&&!!match.jam;},tick,finish,again,here,find,get on(){return on();},get kind(){return match?KINDS[match.event.kind]:'';},get level(){return level;},get alone(){return on()&&match.alone;}};
 }

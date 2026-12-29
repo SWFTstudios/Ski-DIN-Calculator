@@ -59,13 +59,15 @@ export function makeStoryScreen(app){
      After the trick there is one second in which you have won. Then an edge catches, and the rest is a scene. */
   // Who hears which line, and keeping what you picked.
   const more={show:l=>l[3].when(c),keep:(k,v)=>{c.picks[k]=v;app.save();}};
-  const top=()=>{app.world().resetRun();redo=null;};
+  // Back to the top: into the start gate when this part is a contest. That can take a moment, or not work yet while things are still loading.
+  let lining=false, asked=0;const jam=()=>{const round=stepOf(c)?.step.jam;if(!round||!app.jam)return false;if(!lining){lining=true;asked=performance.now();app.jam(round).catch(e=>console.warn(e)).finally(()=>{lining=false;});}return true;};
+  const top=()=>{redo=null;if(!jam())app.world().resetRun();};
   function direct(p,now){
     if($('sheet').open)return false; // never on top of a menu
     if(fallen(c)){
       if(landed){
         if(now-landed<1000)return true;
-        if(!tripped){if(!p.tumble&&app.trip?.()===false&&now-landed<3500)return true;tripped=now;} // still off the ground: wait for the snow
+        if(!tripped){if(!p.tumble&&app.trip?.()===false&&now-landed<9000&&!p.done)return true;tripped=now;} // still off the ground: wait for the snow
         if(now-tripped<3600&&(now-tripped<1500||p.v>1))return true;
       }
       if(app.scene?.(OPENER.fall,'Go in',()=>{landed=tripped=0;c.told.fall=1;app.save();top();app.hat?.();})){line('');$('aim').hidden=true;}
@@ -75,6 +77,7 @@ export function makeStoryScreen(app){
     const at=stepOf(c), step=at?.step;if(!step?.cut)return false;
     if(redo===step){app.scene?.(step.again,'Drop in',top);return true;}
     if(!c.told[step.id]){app.scene?.(step.lines,'Drop in',()=>{c.told[step.id]=1;app.save();top();},more);return true;}
+    if(step.jam&&app.jam&&(lining||!app.world().contest?.()?.jam)){if(!lining&&now-asked>1500)jam();return true;}
     if(step.moment&&p.s>step.moment.s&&p.s<step.moment.s+60&&flashed!==p.stats){flashed=p.stats;say(step.moment.text);}
     return false;
   }
@@ -100,7 +103,7 @@ export function makeStoryScreen(app){
     if(news.some(n=>n.goal?.id==='throw')){landed=now;tripped=0;}const retry=news.find(n=>n.again);if(retry)redo=retry.again;
     tell(news);const told=direct(p,now);if(told)$('aim').hidden=true;else{open(p,now);pin(p);}
     if(news.length)news.some(n=>n.goal)?app.save():app.keep();
-    if(news.length||now-drawn>250){drawn=now;const [what,how]=status();told||p.done&&!p.foot?line(''):now<till?line(said):line(what,p.v<2?how:'');}
+    if(news.length||now-drawn>250){drawn=now;const [what,how]=status();told||p.done&&!p.foot?line(''):now<till?line(said):line(what,p.v<2&&!app.world().contest?.()?.jam?how:'');}
   }
 
   // `here` is the hill the big button already takes you to, so only goals somewhere else get a button of their own.

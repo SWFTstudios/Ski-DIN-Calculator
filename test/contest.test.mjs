@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {chooseHuck,chooseTrick,EVENTS,KINDS,LEVELS,RIVALS,POINTS,SERIES,STYLES,addResult,goodSeries,jumpOf,newSeries,runsOf,seriesTable,trickKey,clock,drive,enter,eventsIn,field,grade,judge,keepBest,makeMatch,nth,prize,route,talent} from '../public/contest.js';
+import {JAM,chooseHuck,chooseTrick,EVENTS,KINDS,LEVELS,RIVALS,POINTS,SERIES,STYLES,addResult,goodSeries,jumpOf,newSeries,runsOf,seriesTable,trickKey,clock,drive,enter,eventsIn,field,grade,judge,keepBest,makeMatch,nth,prize,route,talent} from '../public/contest.js';
 import {RUNS,loadRun,makeCourse} from '../public/course.js';
 import {CAST} from '../public/crowd.js';
 import {layout,makeHeat,roar} from '../public/arena.js';
@@ -48,8 +48,29 @@ test('Nobody moves until the gate opens, except those who drop in before you',as
   const at=race.line();assert.ok(race.t<-3);assert.ok(Math.abs(at.x)<2,'you stand near the middle');
   for(let i=0;i<180;i++)race.step(1/60,{s:4,x:0,stats:{falls:0},points:0});assert.ok(race.rivals.every(r=>r.b.went<.5));
   const lanes=[race.me.lane,...race.rivals.map(r=>r.b.lane)].sort((a,b)=>a-b);for(let i=1;i<lanes.length;i++)assert.ok(lanes[i]-lanes[i-1]>.9,'room between them');
-  const e2=EVENTS.find(e=>e.kind==='pipe'), jam=makeMatch({event:e2,bots:people(),course:await courseOf(e2),me:{}});jam.line();
+  const e2=HERE.find(e=>e.kind==='trick'), jam=makeMatch({event:e2,bots:people(),course:await courseOf(e2),me:{}});jam.line();
   assert.equal(jam.rivals.filter(r=>r.wait<0&&r.b.went>=0).length,2);assert.equal(jam.rivals.filter(r=>r.wait>3).length,3);
+});
+test('Slopestyle, halfpipe and big air are one rider at a time, and the gate stays shut until the course is clear',async()=>{
+  const event=EVENTS.find(e=>e.id==='steezslope'), course=await courseOf(event), idle={s:4,x:0,v:0,surface:'snow',stats:{falls:0},points:0};
+  for(const luck of [.05,.5,.95]){
+    const m=makeMatch({event,bots:people(),course,me:{},rnd:()=>luck});m.line();const first=m.waiting, t=m.t;assert.equal(!!first,luck>.1);
+    for(let n=0;m.waiting&&n<4000;n++){m.step(1/60,idle);assert.ok(m.rivals.filter(r=>!r.stands).length<2);if(m.waiting)assert.equal(m.t,t);}
+    assert.equal(m.waiting,'');for(let i=0;i<300;i++)m.step(1/60,idle);assert.ok(m.t>0);assert.ok(m.rivals.every(r=>r.stands),'nobody else is on it while you ride');
+    const down=m.rivals.filter(r=>r.over).length;assert.equal(down,Math.floor(luck*6));m.step(1/60,{...idle,done:true});assert.ok(m.over&&m.settled===(down===5));while(!m.settle(50));assert.ok(m.rivals.every(r=>r.runs.length===1&&r.runs[0].score>0));
+    m.line();if(m.waiting)assert.equal(m.waiting,m.table().at(-1).you?m.waiting:m.table().at(-1).name,'the best one goes last');
+  }
+});
+test('The final of the jam: everybody else is down, Rook is first and you are third with one run left',async()=>{
+  const course=await courseOf(JAM.event), who=field('slopestyle',people(),{names:JAM.names}), m=makeMatch({event:JAM.event,bots:people(),course,me:{},who,runs:1,board:JAM.board});assert.equal(who.length,5);
+  m.line();assert.equal(m.waiting,'');assert.deepEqual(m.table().slice(0,3).map(o=>o.name),['Rook','Cade','You']);assert.equal(m.standing().place,3);assert.ok(m.rivals.every(r=>r.stands&&r.b.p.s>JAM.event.to));
+  assert.ok(!eventsIn(RUNS).some(e=>e.id==='jam'));const last=course.features.filter(f=>f.kind==='jump').at(-1);assert.ok(course.features.every(f=>f.kind==='roller'||f.s<=last.s));
+  const big=course.features.find(f=>f.s===JAM.event.big);assert.equal(big.name,'Large table');assert.ok(!course.features.some(f=>f.s>big.s+big.lip&&f.kind!=='roller'),'the last jump of the course');
+});
+test('A net runs down both sides of the whole course',async()=>{
+  const event=EVENTS.find(e=>e.id==='steezslope'), course=await courseOf(event), l=layout(event,route(event,course),course);
+  for(const side of [1,-1])for(let s=event.from;s<event.to;s+=5)assert.ok(l.fences.some(f=>f.side===side&&f.line[0].s<=s+.01&&f.line.at(-1).s>=s-.01),side+' '+s);
+  for(const f of l.fences)for(const o of f.line)assert.ok(Math.abs(o.x)>course.half(o.s)+1);
 });
 test('Among friends there are no computer riders, one run, and no countdown of its own',async()=>{
   const m=await ride('bttrpipe','','medium',{alone:true,x:1.7});assert.equal(m.rivals.length,0);assert.equal(m.runs,1);assert.equal(m.me.runs.length,1);assert.equal(m.gate.x,1.7);assert.ok(m.settled);

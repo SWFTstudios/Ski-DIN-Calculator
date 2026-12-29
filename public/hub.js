@@ -12,6 +12,18 @@ if (location.hash === '#try-crew' && /^(pr-|localhost)/.test(location.hostname))
   const old = JSON.parse(localStorage.getItem(KEY)) || {};localStorage.setItem(KEY, JSON.stringify({ name: 'Rider', ...old, intro: true, crew: { ...old.crew, met: 1 } })); history.replaceState(null, '', '/play#ride');
 } catch {} }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+// The start: one phone, and one lap from now it breaks. play#try-broken, on a preview address too.
+if (location.hash === '#try-broken' && /^(pr-|localhost)/.test(location.hostname)) { try {
+  const { cell, ...old } = JSON.parse(localStorage.getItem(KEY)) || {};
+  localStorage.setItem(KEY, JSON.stringify({ name: 'Rider', ...old, intro: true, calls: { got: [], n: { runs: 2, lands: 3, slams: 0, over: 0 } } }));
+  localStorage.setItem('steez-wallet', JSON.stringify({ cash: 0, own: [] })); history.replaceState(null, '', '/play#ride');
+} catch {} }
+// The jam in act one: play#try-jam starts at the qualifying run and play#try-final at the last run of the final, on a preview address too.
+if (/^#try-(jam|final)$/.test(location.hash) && /^(pr-|localhost)/.test(location.hostname)) { try {
+  const old = JSON.parse(localStorage.getItem(KEY)) || {}, on = o => Object.fromEntries(o.map(k => [k, 1])), last = location.hash === '#try-final';
+  const at = { told: on(['gate', 'tuesday', 'wednesday', ...last ? ['saturday'] : []]), done: on(['gate', 'warm', 'pull', 'wed', ...last ? ['jam'] : []]), past: 0 };
+  localStorage.setItem(KEY, JSON.stringify({ name: 'Rider', ...old, intro: true, run: 'laps', story: { ski: at, board: structuredClone(at) } })); sessionStorage.setItem('steez-in-story', '1'); history.replaceState(null, '', '/play#ride');
+} catch {} }
 const { DISC, LEVELS, all, byId } = TRICKS, DISCS = { all: 'All-round', ...DISC };
 const KITS = WARDROBE.KITS;
 const WEAR = ['jacket', 'pants', 'helmet', 'skin'], pickWear = o => Object.fromEntries(WEAR.filter(k => o?.[k]).map(k => [k, o[k]]));
@@ -117,8 +129,8 @@ function storyFacts() {
 async function loadStory() {
   STORY = (await import('./storyui.js')).makeStoryScreen({
     esc, choice, xp: n => HUD.xp(n), earn: asked => !!S.earn && (!!asked || !S.as), world: () => W, saved: () => S.story && typeof S.story === 'object' ? S.story : S.story = {}, keep, save, sport: () => own().sport === 'board' ? 'board' : 'ski', run: r => { SQUAD?.me(); return goRun(r); }, over: () => CALLS?.crew(),
-    outside: storyFacts, scene: (lines, last, then, more) => CALLS?.talk(lines, last, then, more), hat: () => CALLS?.gift(), trip: () => W?.trip(), shut: () => { if (sheet.open) shut(); }, page: k => { if (sheet.open) shut(); setTimeout(() => rideOptions(k)); }, enter: id => CONTEST ? CONTEST.start(id, storyFacts().contests[id] ? undefined : 'easy') : 'Contests are still loading. Try again in a moment.',
-    no: () => CONTEST?.on ? 'Leave the contest first.' : RACE?.on ? 'Finish your race first.' : REALM?.on ? 'Close the world builder first.' : SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : ONLINE.code ? 'Leave your group first. The story is just you.' : BUILD?.on ? 'Close the park builder first.' : '',
+    outside: storyFacts, scene: (lines, last, then, more) => CALLS?.talk(lines, last, then, more), jam: async round => !!CONTEST && CONTEST.jam(round), hat: () => CALLS?.gift(), trip: () => W?.trip(), shut: () => { if (sheet.open) shut(); }, page: k => { if (sheet.open) shut(); setTimeout(() => rideOptions(k)); }, enter: id => CONTEST ? CONTEST.start(id, storyFacts().contests[id] ? undefined : 'easy') : 'Contests are still loading. Try again in a moment.',
+    no: () => CONTEST?.on && !CONTEST.inJam ? 'Leave the contest first.' : RACE?.on ? 'Finish your race first.' : REALM?.on ? 'Close the world builder first.' : SCHOOL.busy ? 'Finish your lesson first.' : PARTY.on ? 'Leave split screen first.' : ONLINE.code ? 'Leave your group first. The story is just you.' : BUILD?.on ? 'Close the park builder first.' : '',
     ride: () => { goOn = false; clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setTimeout(() => setPaused(false)); }, clock: () => gameTime(), now: () => S.clock ?? null, rest: t => TIME?.until(t), news: (...a) => tidings(...a)
   });
 }
@@ -177,12 +189,6 @@ async function loadTime() {
 }
 
 /* Your phone: callsui.js. Texts, calls, short scenes, side challenges and cash, in Free Ride and in the story. */
-// The start: one phone, and one lap from now it breaks. play#try-broken, on a preview address too.
-if (location.hash === '#try-broken' && /^(pr-|localhost)/.test(location.hostname)) { try {
-  const { cell, ...old } = JSON.parse(localStorage.getItem(KEY)) || {};
-  localStorage.setItem(KEY, JSON.stringify({ name: 'Rider', ...old, intro: true, calls: { got: [], n: { runs: 2, lands: 3, slams: 0, over: 0 } } }));
-  localStorage.setItem('steez-wallet', JSON.stringify({ cash: 0, own: [] })); history.replaceState(null, '', '/play#ride');
-} catch {} }
 let CALLS = null;
 const myPhones = () => Object.entries(CELL.MODELS).filter(([k]) => CALLS ? CALLS.mine().includes(k) : k === cellSet().model), phoneTip = () => CALLS?.state.cracked ? 'Your phone is broken. Pick a new one in Messages.' : 'You can film with any phone you own. More are in Messages.';
 async function loadCalls() {
@@ -809,6 +815,7 @@ function drawEnd(p,air){
   if(!p.done){END.at=0;END.card=false;}else if(!END.at){END.at=performance.now()}
   if(p.done&&!END.told&&!air&&p.v<4&&BUILD?.finish(W.currentRun())){END.told=true;END.card=true;} // the first ride down what you finished building is worth the whole card, once
   if(p.halt){if(p.foot||p.fix||p.down||!p.done||paused||performance.now()-END.out>30000)p.halt=false;else if(!air&&p.v<.3){p.halt=false;W.bindings();}} // still gliding: brake first, then step out
+  if(CONTEST?.inJam){$('finish').hidden=$('endBar').hidden=true;END.on=false;return;} // the story takes it from here
   const own=p.done&&(CONTEST?.on||SCHOOL.busy||PARTY.on||!p.onward), over=own?p.v<1.5&&!air&&!p.foot&&!p.fix:END.card;
   if($('finish').hidden===over){$('finish').hidden=!over;if(over){drawFinish(p);$('finish').scrollTop=0;}}
   END.on=p.done&&!own&&!over&&!paused&&!RACE?.on; // a race on a player's world has its own card
