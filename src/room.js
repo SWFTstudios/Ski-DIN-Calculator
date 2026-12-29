@@ -7,6 +7,7 @@ import { GHOST } from './ghosts.js';
 import { GUEST } from './guests.js';
 import { LIVE, madeUp } from './gallery.js';
 import { admit, hear, inside } from './lobby.js';
+import { dug } from './dug.js';
 import { missing, went } from './entry.js';
 import { OUT_AFTER, REASONS, blockRider, crossed, reportRider, ridersReports } from './safety.js';
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE = /^[A-HJKMNP-Z2-9]{6}$/, DAY = 864e5;
@@ -148,7 +149,7 @@ export class Room {
       return this.tell(out.buffer, ws);
     }
     if (m.length > TALK) return; let d; try { d = JSON.parse(m); } catch { return; } if (!d || typeof d !== 'object') return;
-    const world = await this.shared(); if (world && ['screen', 'pad', 'drop', 'ghost', 'guest', 'result', 'line', 'wave', 'shared'].includes(d.t)) return; // only for friends
+    const world = await this.shared(); if (world && ['screen', 'pad', 'drop', 'ghost', 'guest', 'result', 'line', 'wave', 'shared', 'dig'].includes(d.t)) return; // only for friends
     if (d.t === 'screen' || d.t === 'pad') return me ? undefined : this.pair(ws, d);
     if (me?.role) return this.pass(me, d);
     if (d.t === 'hi' && !me?.n && (!world || me?.rider)) { // on a world, only who the Worker let in
@@ -173,6 +174,8 @@ export class Room {
     if (d.t === 'wave') { if (Number.isInteger(d.k) && d.k >= 0 && d.k < PHRASES && now - (this.waved?.get(me.n) || 0) > 1200) { (this.waved ||= new Map()).set(me.n, now); this.tell({ t: 'wave', n: me.n, k: d.k }, ws); } return; }
     /* Racing down a route of the world they are all on. One rider calls it, whoever wants to says so, and every phone counts down by itself. */
     if (d.t === 'race') { if (!Number.isInteger(d.r) || d.r < 0 || d.r > 3 || !/^own/.test(me.run) || now - (this.called || 0) < CALL) return this.say(ws, { t: 'wait' }); this.called = now; return this.tell({ t: 'race', n: me.n, r: d.r, run: me.run }); }
+    // A booter or a trail somebody shovelled (public/dig.js). Nothing is kept here: whoever dug it tells those who come later.
+    if (d.t === 'dig') { const m = typeof d.run === 'string' && RUN.test(d.run) ? dug(d) : null; if (m) this.tell({ t: 'dig', n: me.n, run: d.run, ...m }, ws); return; }
     if (d.t === 'ready') return this.tell({ t: 'ready', n: me.n }, ws);
     if (d.t === 'time') { if (Number.isInteger(d.ms) && d.ms > 0 && d.ms < 6e5) this.tell({ t: 'time', n: me.n, ms: d.ms }, ws); return; }
     if (d.t === 'shared') { if (typeof d.run === 'string' && RUN.test(d.run)) this.tell({ t: 'shared', n: me.n, run: d.run }, ws); return; } // off to the shared mountain: the others can follow

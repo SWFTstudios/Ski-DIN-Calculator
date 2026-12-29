@@ -272,6 +272,9 @@ export function makeDesk(ctx,out=ctx.destination){
     pole(t,k,s){if(!foley.one('toe_'+stepOn({...s,floor:''}),t,{gain:.5*k,rate:1.45+.1*R(),hz:3500}))puff(t,{sound:'pink',hz:900,gain:.9*k,fall:.05});},
     // Thrown into the air by a bumper, a vent or a cannon: a springy note going up, and the rush of air.
     fling(t,k){tone(t,{hz:150,end:520,gain:.30*k,fall:.34,type:'triangle'});tone(t,{hz:70,end:46,gain:.5*k,fall:.16});puff(t,{type:'bandpass',hz:900,gain:.4*k,fall:.4});},
+    // A shovel: the blade bites in with a crunch, and then the snow lands on the pile and is patted down.
+    bite(t,k){puff(t,{sound:'crackle',type:'bandpass',hz:1900,q:.6,gain:1.1*k,rise:.03,fall:.13});puff(t+.02,{type:'bandpass',hz:3300,q:1.3,gain:.2*k,rise:.05,fall:.09,end:2100});bars(t+.01,.02*k,[[1240,1,.06],[2690,.6,.05]]);},
+    scoop(t,k){puff(t,{sound:'pink',hz:900,gain:1.1*k,rise:.03,fall:.16,end:260});puff(t+.05,{sound:'crackle',type:'bandpass',hz:1300,q:.5,gain:.7*k,rise:.02,fall:.2});tone(t,{hz:120,end:62,gain:.28*k,fall:.06});},
     ball(t,k){tone(t,{hz:150,end:60,gain:.4*k,fall:.05});puff(t,{sound:'pink',hz:1500,gain:1.3*k,rise:.003,fall:.09,end:300});puff(t+.03,{sound:'splats',hz:2200,gain:.8*k,fall:.16});}, // a snowball lands
     smash(t,k){for(const [d,g] of [[0,1],[.05,.7],[.12,.5],[.21,.3]]){bars(t+d,.12*k*g,[[3120+d*2600,1,.06],[4730-d*3000,.7,.05]]);puff(t+d,{type:'highpass',hz:3200,gain:.4*k*g,fall:.07});}},
     // A chair's steel grip over one wheel with a rubber tyre: a dull knock with a little ring.

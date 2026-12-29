@@ -43,3 +43,7 @@ test('An account takes over the game you went back to',()=>{
   assert.deepEqual(SYNC.merge(newer,old,newer),old);
 });
 test('Damaged saves are left out',()=>{const d=disk();d.setItem(K.LIST,'[1,{"id":"a"}]');assert.deepEqual(K.list(d),[]);d.setItem(K.NEXT,'{"p":1}');assert.equal(K.start(d),null);assert.equal(d.getItem(K.NEXT),null);});
+test('booters you dug come back with a save, and are gone in a new game',()=>{
+  const d=disk(), dug='{"copproam":[{"id":"abcdef12","k":"booter","s":900,"x":-40,"way":0.2,"n":7}]}';put(d,you(),12);d.setItem('steez-dug',dug);
+  const s=K.take(d,you(),{});K.keep(d,s);d.setItem('steez-dug','{}');K.back(d,s.id);K.start(d);assert.equal(d.getItem('steez-dug'),dug);K.fresh(d,you());K.start(d);assert.equal(d.getItem('steez-dug'),null);
+});
