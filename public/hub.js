@@ -1132,7 +1132,7 @@ const pagesOf=d=>[...DOORS[d][2],...d==='settings'?Object.keys(MENU).filter(k=>!
 let menuPage='';
 // Tiles on the front of the menu that are a page or another part of the app: their words, and the picture that stands for them.
 const TILES={saves:{line:'Save, go back, or start a new game'},skills:{pic:'superstar'},crew:{pic:'freeway'},map:{line:'Tap to set a waypoint'},online:{title:'Ride online',line:'Up to eight friends, one mountain',pic:'door-friends'},party:{line:'Friends on this screen',pic:'laps'},ghosts:{line:'Race a friend’s best line',pic:'freeway'},match:{line:'Call a trick, pass the phone',pic:'superstar'}};
-const LINKS={gear:{title:'Gear'},tricks:{title:'Trick tips'},me:{title:'Me'}};
+const LINKS={gear:{title:'Gear',line:'Skis, boards and clothes'},tricks:{title:'Trick tips',line:'How each trick is done'},me:{title:'Me',line:'Your profile, clips and projects'}};
 // What is new in a section, for its card.
 const MOTION=matchMedia('(prefers-reduced-motion: reduce)');
 const LATELY={story:'story',calls:'texts',mountain:'weather',contests:'contests',friends:'online',film:'film',rider:'rider'};
@@ -1150,12 +1150,12 @@ function rideOptions(first=''){
         <button data-shut class="main">Keep riding</button>
         <div class="extras">${PARTY.on?'':'<button id="lookOn">Look around</button>'}<button id="goTop">${CONTEST?.on?'Start over':'Restart run'}</button></div></section>
       <nav aria-label="Menu"></nav></div>
-    <section class="menuSide" aria-labelledby="menuTitle"><div class="menuPic" aria-hidden="true"></div><div class="menuHead"><button id="menuBack" aria-label="Back to the menu">‹</button><div><h2 id="menuTitle"></h2><p id="menuLine"></p></div></div><div class="sideWindow"><button data-shut class="main">Keep riding</button></div><div class="menuTabs" role="group" aria-label="Pages"></div><div class="menuPage" id="menuPage" tabindex="-1"></div></section>
+    <section class="menuSide" aria-labelledby="menuTitle"><div class="menuPic" aria-hidden="true"></div><div class="menuHead"><button id="menuBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg><span>Back</span></button><div><h2 id="menuTitle"></h2><p id="menuLine"></p></div></div><div class="sideWindow"><button data-shut class="main">Keep riding</button></div><div class="menuTabs" role="group" aria-label="Pages"></div><div class="menuPage" id="menuPage" tabindex="-1"></div></section>
     <div class="lookBar"><button id="lookBack">Back</button><button id="lookCircle"></button><button id="lookShot" class="main">Take a photo</button><small></small></div></div>`);
   const root=sheet.firstElementChild, page=$('menuPage'), tabs=root.querySelector('.menuTabs');
   const dress=()=>page.querySelectorAll('.events [data-event]').forEach(b=>{const e=CONTEST?.find(b.dataset.event);b.classList.add('held-at');b.insertAdjacentHTML('afterbegin',`<img src="${DECK.placeOf(e?.run,e&&COURSE.mountainOf(e.run))}" alt="" loading="lazy" decoding="async">`);});
   // The front of the menu, for one or for more.
-  const tileOf=k=>{const [kind,id]=k.includes(':')?k.split(':'):['door',k];if(kind==='go')return {kind,id,...LINKS[id]};if(kind==='door')return doors.includes(id)&&{kind,id,title:id==='mountain'?'Where to ride':DOORS[id][0],line:DOORS[id][1],note:id==='mountain'?'':lately(id),hill:hillPic};
+  const tileOf=k=>{if(k==='more')return {kind:'page',id:'@more',title:'More',more:DECK.MORE[side].map(tileOf).filter(Boolean).map(t=>t.title)};const [kind,id]=k.includes(':')?k.split(':'):['door',k];if(kind==='go')return {kind,id,...LINKS[id]};if(kind==='door')return doors.includes(id)&&{kind,id,title:id==='mountain'?'Where to ride':DOORS[id][0],line:DOORS[id][1],note:id==='mountain'?'':lately(id),hill:hillPic};
     const m=MENU[id];if(!m||m.show&&!m.show())return null;return {kind,id,title:m.title,...TILES[id],note:id==='map'&&m.note()?'Waypoint: '+m.note():id==='online'&&modeNow().id==='online'?'Your group: '+(ONLINE.others+1):''};};
   // A part of the game that was still loading when you paused gets its tile once it is there.
   let dealt='';const tilesNow=()=>side+DECK.FRONT[side].filter(k=>tileOf(k));
@@ -1166,18 +1166,21 @@ function rideOptions(first=''){
   };
   const peek=()=>{const cv=root.querySelector('nav canvas');if(cv)PICK?.peek(cv).then(ok=>{if(ok)cv.classList.add('ready');}).catch(e=>console.warn(e));};
   // The pages of a section as tiles, the first one biggest. Each says what it is set to now.
-  const hubHtml=(door,list)=>`<div class="hub" style="--n:${list.length-1}">${list.map((k,i)=>{const m=MENU[k];let n='';try{n=m.note?.()||'';}catch{}return `<button data-page="${k}" class="tile ${i?'slab':'big'}" style="--i:${i}"><span class="face">${i?'':`<img src="${DECK.PIC(DECK.picOf(door,hillPic))}" alt="" style="object-position:${DECK.PICS[door][1]}">`}</span><span class="words"><b>${esc(m.title)}</b>${n?`<small>${esc(n)}</small>`:''}</span></button>`;}).join('')}</div>`;
+  const hubHtml=door=>{
+    const list=door==='more'?DECK.MORE[side].map(tileOf).filter(Boolean):pagesOf(door).map(k=>{const m=MENU[k];let note='';try{note=m.note?.()||'';}catch{}return {kind:'page',id:k,title:m.title,note,door,hill:hillPic};}), big=door!=='more'&&list.shift(), put=(t,i,size)=>DECK.card(t.id,i,{...t,size},esc);
+    return `<div class="hub">${big?put(big,0,'big'):''}<div class="slabs" style="--n:${list.length}">${list.map((t,i)=>put(t,i+1,'slab')).join('')}</div></div>`;};
   // A page of settings: each choice in a pane of its own, with the words that belong to it.
   const cells=()=>{const own=[...page.children], heads=own.filter(e=>e.matches('fieldset,label'));if(heads.length<2||own.some(e=>e.matches('div,section,form')))return;let cell=null;const grid=document.createElement('div');grid.className='setGrid';
     for(const e of own){if(!cell||!e.matches('small,p')||e.id)grid.append(cell=Object.assign(document.createElement('div'),{className:'setBox'}));cell.append(e);}page.append(grid);};
-  const fill=()=>{root.style.setProperty('--shade',light());if(menuPage[0]==='@'){const d=menuPage.slice(1);page.innerHTML=hubHtml(d,pagesOf(d));page.onclick=null;return;}page.innerHTML=MENU[menuPage].html();page.onclick=null;cells();dress();MENU[menuPage].wire?.(page,()=>{const at=page.scrollTop;fill();page.scrollTop=at;},change);};
+  const fill=()=>{root.style.setProperty('--shade',light());if(menuPage[0]==='@'){const d=menuPage.slice(1);page.innerHTML=hubHtml(d);page.onclick=null;return;}page.innerHTML=MENU[menuPage].html();page.onclick=null;cells();dress();MENU[menuPage].wire?.(page,()=>{const at=page.scrollTop;fill();page.scrollTop=at;},change);};
   // Leave the rider in view, in the room the words, the cards and the page leave free. A lit card can send the camera somewhere (VIEWS in pausedeck.js).
-  let look={}, leaving=false, modeWas='', cameFrom='', hubOf='';
+  let look={}, leaving=false, modeWas='', cameFrom='', hubOf='', under='';
   // Who you are playing with. It changes while the menu is open: a friend joins, or the signal goes.
   const modes=()=>{const el=root.querySelector('.modes'), html=PLAYMODE.status(modeNow(),{leaving,fixed:SCHOOL.busy});if(html===modeWas)return;const had=el.contains(document.activeElement)&&document.activeElement.dataset.mode;modeWas=el.innerHTML=html;if(had)(el.querySelector(`[data-mode="${had}"]`)||el.querySelector('button'))?.focus({preventScroll:true});};
   // A new version, or one you have not looked at yet. It can also turn up while the menu is open.
   let newsWas='';const latest=()=>{const el=root.querySelector('.freshOne'), top=LIVE&&(LIVE.fresh[0]||LIVE.waiting&&LIVE.all[0]), html=top?`<b>${LIVE.fresh.length?'New update':'Update ready'}</b><small><span>Version ${top.v}</span><time translate="no">${esc(LIVE.when(top))}</time></small>`:'';el.hidden=!top;if(html!==newsWas)el.innerHTML=newsWas=html;};
-  modes();deal();latest();const modeTick=setInterval(()=>{if(!root.isConnected)return clearInterval(modeTick);modes();latest();if(!menuPage&&tilesNow()!==dealt)deal();},700);
+  const flat=()=>root.classList.toggle('flat',!W);flat();
+  modes();deal();latest();const modeTick=setInterval(()=>{if(!root.isConnected)return clearInterval(modeTick);flat();modes();latest();if(!menuPage&&tilesNow()!==dealt)deal();},700);
   const frame=()=>{
     if(root.classList.contains('looking')){W?.rest({look});return;}
     // In the middle of the window, which is the menu's own or the one beside a page.
@@ -1187,13 +1190,13 @@ function rideOptions(first=''){
   const resized=()=>{frame();peek();};
   const see=d=>{if(!MOTION.matches)look=DECK.VIEWS[d]||{};frame();};
   const open=k=>{
-    CONTROLS.forget();PHONE.hidden();if(k!=='mountain'||menuPage==='mountain')PICK?.close();page.classList.remove('onMap');menuPage=k;const hub=k[0]==='@', door=hub?k.slice(1):doorOf(k), list=pagesOf(door);$('menuTitle').textContent=DOORS[door][0];$('menuLine').textContent=DOORS[door][1];
-    root.querySelector('.menuPic').innerHTML=`<img src="${DECK.PIC(DECK.picOf(door,hillPic))}" alt="" style="object-position:${DECK.PICS[door][1]}">`;
+    CONTROLS.forget();PHONE.hidden();if(k!=='mountain'||menuPage==='mountain')PICK?.close();page.classList.remove('onMap');menuPage=k;const hub=k[0]==='@', door=hub?k.slice(1):doorOf(k), more=door==='more', list=more?[]:pagesOf(door);$('menuTitle').textContent=more?'More':DOORS[door][0];$('menuLine').textContent=more?'Everything else in the game':DOORS[door][1];
+    root.querySelector('.menuPic').innerHTML=more?'':`<img src="${DECK.PIC(DECK.picOf(door,hillPic))}" alt="" style="object-position:${DECK.PICS[door][1]}">`;
     tabs.hidden=hub||list.length<2;tabs.innerHTML=hub?'':list.filter(q=>!MENU[q].card||q===k).map(q=>`<button data-page="${q}" aria-pressed="${q===k}">${MENU[q].title}</button>`).join('');
     root.classList.add('inPage');root.classList.toggle('onHub',hub);if(hub)hubOf=k;fill();page.scrollTop=0;tabs.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'});see(door);
   };
   const home=()=>{
-    const looked=root.classList.contains('looking');PICK?.close();CONTROLS.forget();PHONE.hidden();menuPage=hubOf='';page.innerHTML='';root.classList.remove('inPage','onHub','looking');look={};leaving=false;modes();deal();frame();
+    const looked=root.classList.contains('looking');PICK?.close();CONTROLS.forget();PHONE.hidden();menuPage=hubOf=under='';page.innerHTML='';root.classList.remove('inPage','onHub','looking');look={};leaving=false;modes();deal();frame();
     (looked?$('lookOn'):cameFrom?root.querySelector('nav '+cameFrom):null)?.focus({preventScroll:true});
   };
   const change=async(key,to)=>{const wait=SET[key](to);if(wait?.then){page.setAttribute('aria-busy','true');const ok=await wait;page.removeAttribute('aria-busy');if(!page.isConnected||!menuPage)return;if(!ok){fill();if($('runMsg'))$('runMsg').textContent='Couldn’t load that run. Check your signal and try again.';return;}}const at=page.scrollTop;fill();page.scrollTop=at;page.querySelector(`select[data-set="${key}"],[data-set="${key}"][data-to="${to}"]`)?.focus({preventScroll:true});};
@@ -1205,13 +1208,13 @@ function rideOptions(first=''){
       if(d.mode==='solo'){if(PARTY.on){shut();PARTY.leave();}else if(ONLINE.code){leaving=true;modes();}}
       else{leaving=false;if(d.mode==='leave'){ONLINE.leave();side='solo';}modes();deal();drawName();}
     }
-    else if(d.door){cameFrom=`[data-door="${d.door}"]`;hubOf='';const list=pagesOf(d.door);open(d.door==='controls'&&padOn?'controller':list.length>2?'@'+d.door:list[0]);page.focus({preventScroll:true});}
-    else if(d.page||d.go){const k=d.page||d.go, front=b.closest('nav');if(front){cameFrom=`[data-page="${k}"]`;hubOf='';}else if(hubOf!=='@'+doorOf(k))hubOf='';open(k);if(front||root.querySelector('.menuTabs').hidden||b.closest('.hub'))page.focus({preventScroll:true});else tabs.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});}
+    else if(d.door){if(menuPage==='@more')under='@more';else{under='';cameFrom=`[data-door="${d.door}"]`;}hubOf='';const list=pagesOf(d.door);open(d.door==='controls'&&padOn?'controller':list.length>2?'@'+d.door:list[0]);page.focus({preventScroll:true});}
+    else if(d.page||d.go){const k=d.page||d.go, front=b.closest('nav');if(front){cameFrom=`[data-page="${k}"]`;hubOf=under='';}else if(menuPage==='@more'){under='@more';hubOf='';}else if(hubOf!=='@'+doorOf(k))hubOf='';open(k);if(front||root.querySelector('.menuTabs').hidden||b.closest('.hub'))page.focus({preventScroll:true});else tabs.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});}
     else if(d.set&&b.getAttribute('aria-pressed')!=='true')change(d.set,d.to);
     else if('leave' in d){goOn=false;shut();}
   };
   root.onchange=e=>{if(e.target.matches('select[data-set]'))change(e.target.dataset.set,e.target.value);};
-  const step=()=>{if(menuPage==='mountain'&&PICK?.at){page.querySelector('[data-up]').click();return;}if(menuPage==='map'&&direct&&!cameFrom)return shut();if(hubOf&&menuPage!==hubOf){const was=menuPage;open(hubOf);page.querySelector(`[data-page="${was}"]`)?.focus({preventScroll:true});return;}home();};
+  const step=()=>{if(menuPage==='mountain'&&PICK?.at){page.querySelector('[data-up]').click();return;}if(menuPage==='map'&&direct&&!cameFrom)return shut();if(hubOf&&menuPage!==hubOf){const was=menuPage;open(hubOf);page.querySelector(`[data-page="${was}"]`)?.focus({preventScroll:true});return;}if(under&&menuPage!==under){const was=menuPage;open(under);page.querySelector(`[data-page="${was}"],[data-door="${was[0]==='@'?was.slice(1):doorOf(was)}"]`)?.focus({preventScroll:true});return;}home();};
   $('menuBack').onclick=step;$('goTop').onclick=()=>{if(CONTEST?.on){goOn=true;shut();CONTEST.again()||W.resetRun();}else dropIn('');};
   // Look around: the words step aside, and dragging turns the camera round the moment you paused in.
   const say=t=>{root.querySelector('.lookBar small').textContent=t;};

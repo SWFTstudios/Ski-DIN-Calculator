@@ -157,6 +157,7 @@ const JA = {
   'Three landed. You’ve got it.': '3回成功。もう身についた。', 'Landed it again.': 'また成功。', 'You fell. Straight back up for another go.': '転倒。すぐ上に戻ってもう一度。', 'Not yet. That was: {0}': 'まだ。今のは：{0}', 'Not yet. Nothing on that one.': 'まだ。今のは技なし。',
   'Landed # of #': '#/#回成功',
   /* the switch between menus, the big map and the waypoint */
+  'Skis, boards and clothes': 'スキー、ボード、ウェア', 'How each trick is done': 'トリックのやり方', 'Your profile, clips and projects': 'プロフィール、クリップ、プロジェクト', 'Everything else in the game': 'ゲームのその他のメニュー',
   'Single player': 'ひとりで', 'Multiplayer': 'みんなで', 'Menu for': 'メニューの種類', 'Map': 'マップ', 'Tap to set a waypoint': 'タップして目的地を決める', 'Ride online': 'オンラインで滑る', 'Up to eight friends, one mountain': '最大8人でひとつの山へ', 'Friends on this screen': 'この画面で友だちと', 'Race a friend’s best line': '友だちのベストラインと競う', 'Call a trick, pass the phone': 'トリックを決めてスマホを回す', 'Set waypoint': '目的地にする', 'Remove': '消す', 'All trails': 'すべてのコース', 'Drop in here': 'ここから滑る', 'Tap a spot to set your waypoint': 'タップして目的地を決めよう', 'Tap where you want to go': '行きたい場所をタップ', 'A sign shows you the way while you ride. The red arrow is you.': '滑っているあいだ、標識が道を教えてくれる。赤い矢印が自分。', 'Your spot': '選んだ場所', 'Your own spot': '自分で選んだ場所', 'Your waypoint, {0} away. Tap another spot to move it.': '目的地まで{0}。別の場所をタップすると動かせる。', 'Waypoint: {0}': '目的地：{0}', 'Lift up: {0}': 'リフトで上へ：{0}', 'Your group: #': 'グループ：#人', 'You made it: {0}': '到着：{0}', 'Leave group': 'グループを抜ける', 'End split screen': '画面分割をやめる', 'Pick a place, weather and building': '場所、天気、コース作り', 'The map is still loading.': 'マップを読み込み中。', 'Heading up…': '上へ移動中…', 'Just this trail': 'このコースだけ', 'Off the trails, wherever you like': 'コース外、好きな場所へ',
   /* the buttons on a phone, on and off your skis or board */
   'Throw': '投げる', 'Run': '走る', 'Hands': '手', 'Drink it': '飲む', 'Take a sip': 'ひと口飲む', 'Take a bite': 'ひと口食べる', 'Calibrate my thumbs': '親指を調整', 'Talk to {0}': '{0}と話す', 'Hot chocolate, free': 'ホットチョコ 無料', 'Two bites and it is gone': 'ふた口で完食', 'Three bites and it is gone': '三口で完食', 'One tap and it is gone': '一回タップで飲み干す', 'Tap to sip, tap twice to chug': 'タップでひと口、二回で一気飲み', 'You have $#. Hot chocolate is free': '所持金は$#。ホットチョコは無料', 'That hit the spot': 'しみるね', 'Out of snowballs. Packing more': '雪玉がない。いま作ってる', 'Hold Throw to lock on, let go to throw': '「投げる」を長押しで狙い、離して投げる', 'You got {0}!': '{0}に命中！', 'Right on the helmet, {0}!': '{0}のヘルメットに命中！',
@@ -420,6 +421,5 @@ html[lang=ja] body{line-break:strict;word-break:auto-phrase}
 html[lang=ja] body :is(h1,h2,h3,h4,b,strong,button,a,label){word-break:keep-all;word-break:auto-phrase;overflow-wrap:break-word}
 html[lang=ja] body [id^=v-] h1{font-size:clamp(28px,8.6vw,46px)!important;line-height:1.15!important}
 html[lang=ja] body dialog h2{font-size:26px!important;line-height:1.2!important}
-html[lang=ja] body .tile.small b{font-size:12px!important;letter-spacing:-.04em}
-@media (min-width:900px){html[lang=ja] body .tile.small b{font-size:15px!important}}`;
+html[lang=ja] body .tile b{letter-spacing:-.03em}`;
 export default JA;
