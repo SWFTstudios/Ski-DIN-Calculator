@@ -593,7 +593,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const undo=b=>{if(b.r){tidy(b.r);b.r.shadow.removeFromParent();b.r.root.removeFromParent();b.r.dispose();b.r=null;}};
   const seat=(i,g)=>{
     const was=bots[i], el=was.el;undo(was);
-    if(el){el.hidden=true;el.firstChild.textContent=g?g.name+'’s rider':'';}
+    if(el){el.hidden=true;el.firstChild.textContent=g?g.name+'’s rider':'';if(typeof FLAGS!=='undefined')FLAGS.on(el.firstChild,g?.flag);}
     bots[i]={...g||{vacant:true},seat:true,el,r:null,p:was.p,out:true,first:true,wait:0,shown:false,gap:1e9};
   };
   const seatAs=ids=>{const from=bots.length-SEATS;let fresh=false;for(let j=0;j<SEATS;j++)if((bots[from+j].guest||'')!==(ids[j]||'')){const g=roster.find(g=>g.guest===ids[j]);if(!g&&bots[from+j].vacant)continue;seat(from+j,g);fresh=true;}if(fresh)warm();};

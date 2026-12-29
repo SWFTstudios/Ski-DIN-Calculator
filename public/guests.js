@@ -63,7 +63,7 @@ const makeGuestBook = app => {
   /* ---------- its page in the menu ---------- */
   const tell = t => { note = t; if ($('guestMsg')) $('guestMsg').textContent = t; };
   const act1 = (what, id, text, more = '') => `<button data-guest="${what}" data-id="${id}" ${more}>${text}</button>`;
-  const row = g => `<li><b translate="no">${esc(g.card.name)}</b><span>${esc(`On ${SPORT[g.card.sport] || 'skis'}. ${W()?.styleWords(g.card) || ''}`)}</span><div class="row">${act1('meet', g.id, 'Ride together')}${act1('turn', g.id, g.on ? 'Showing' : 'Hidden', `aria-pressed="${!!g.on}"`)}${act1('drop', g.id, 'Remove', `aria-label="Remove ${esc(g.card.name)}’s rider"`)}</div></li>`;
+  const row = g => `<li><b translate="no"${FLAGS.attr(g.card.look?.flag)}>${esc(g.card.name)}</b><span>${esc(`On ${SPORT[g.card.sport] || 'skis'}. ${W()?.styleWords(g.card) || ''}`)}</span><div class="row">${act1('meet', g.id, 'Ride together')}${act1('turn', g.id, g.on ? 'Showing' : 'Hidden', `aria-pressed="${!!g.on}"`)}${act1('drop', g.id, 'Remove', `aria-label="Remove ${esc(g.card.name)}’s rider"`)}</div></li>`;
   function inside() {
     const k = mySport(), st = myStyle(), s = mine[k], other = k === 'ski' ? 'board' : 'ski', left = Math.ceil(90 - (study?.time(k) || 0));
     return `<p>The game learns how your friends ride. A computer rider with their style, look and name may turn up on mountains they have ridden, also when they aren’t playing.</p>

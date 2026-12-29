@@ -73,12 +73,12 @@ const makeOnline = app => {
   function joinPub() { note = ''; code = 'world'; tries = 0; key = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); keep({ code, key, pub }); connect(); }
   function seat(c) { // someone came in, or changed their clothes or mountain
     const old = riders.get(c.n), el = old?.el || document.createElement('span'); if (!old) { el.hidden = true; el.append(document.createElement('b'), document.createElement('i')); el.style.setProperty('--c', colour(c.n)); $('crewTags').append(el); }
-    el.firstChild.textContent = c.name; riders.set(c.n, { ...c, el, final: old?.final || null, result: old?.result ?? null }); W()?.friend(c.n, { ...app.dress(c), name: c.name, run: c.run, el });
+    el.firstChild.textContent = c.name; FLAGS.on(el.firstChild, c.look?.flag); riders.set(c.n, { ...c, el, final: old?.final || null, result: old?.result ?? null }); W()?.friend(c.n, { ...app.dress(c), name: c.name, run: c.run, el });
   }
   /* Contests with the group (contestui.js): everyone lines up at the start of the same event, and each tells the others their time or score. */
   const events = {
     get on() { return !!code && !strange() && riders.size > 0; }, drop(event, run) { send({ t: 'drop', event, run }); if (!app.riding()) app.ride(); },
-    result(event, v) { send({ t: 'result', event, v }); }, field: () => [...riders.values()].map(r => ({ name: r.name, colour: colour(r.n), v: r.result ?? null, away: !r.at || r.at.away }))
+    result(event, v) { send({ t: 'result', event, v }); }, field: () => [...riders.values()].map(r => ({ name: r.name, flag: r.look?.flag, colour: colour(r.n), v: r.result ?? null, away: !r.at || r.at.away }))
   };
   const on = {
     result(m) { const r = riders.get(m.n); if (r && m.event === event) { r.result = m.v; } },
@@ -132,21 +132,21 @@ const makeOnline = app => {
   function stopCount(again) { clearInterval(count); const el = $('crewCount'); if (el) { el.hidden = true; el.textContent = ''; } if (!again) W()?.gate(false); }
 
   /* ---------- what you see ---------- */
-  const others = () => [...riders.values()];
+  const others = () => [...riders.values()], ownFlag = () => strange() ? '' : app.flag?.(); // people you don't know don't get to see it, so it isn't shown there
   function board(live) { // best first. The results keep the run a friend finished, the list on the mountain shows the one they are on now
-    const p = W()?.stats(), mine = { n: me, name: myName() || 'You', you: true, points: p?.points || 0, done: !!p?.done };
-    return [mine, ...others().map(r => ({ n: r.n, name: r.name, run: r.run, at: r.at, points: (live ? null : r.final?.points) ?? r.at?.points ?? 0, done: !!r.final, away: !r.at || r.at.away }))].sort((a, b) => b.points - a.points);
+    const p = W()?.stats(), mine = { n: me, name: myName() || 'You', flag: ownFlag(), you: true, points: p?.points || 0, done: !!p?.done };
+    return [mine, ...others().map(r => ({ n: r.n, name: r.name, flag: r.look?.flag, run: r.run, at: r.at, points: (live ? null : r.final?.points) ?? r.at?.points ?? 0, done: !!r.final, away: !r.at || r.at.away }))].sort((a, b) => b.points - a.points);
   }
   function draw(all) {
     drawn = performance.now(); const el = $('crew'); if (!el) return; el.hidden = !code;
-    if (code) { const list = board(true), top = list.slice(0, 4), html = '<u>Online</u>' + (state === 'in' ? '' : `<em>${state === 'joining' && !tries ? 'Joining…' : 'Reconnecting…'}</em>`) + (state === 'in' && list.length === 1 ? `<em>${pub ? 'Just you so far' : lobby ? 'Nobody else yet' : 'Invite friends'}</em>` : list.length > 1 ? top.map(r => `<span style="--c:${colour(r.n || 1)}" class="${r.you ? 'you' : r.away ? 'off' : ''}"><b translate="no">${esc(r.name)}</b><i>${r.points}</i></span>`).join('') + (list.length > 4 ? `<em>+${list.length - 4} more</em>` : '') : ''); if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } }
+    if (code) { const list = board(true), top = list.slice(0, 4), html = '<u>Online</u>' + (state === 'in' ? '' : `<em>${state === 'joining' && !tries ? 'Joining…' : 'Reconnecting…'}</em>`) + (state === 'in' && list.length === 1 ? `<em>${pub ? 'Just you so far' : lobby ? 'Nobody else yet' : 'Invite friends'}</em>` : list.length > 1 ? top.map(r => `<span style="--c:${colour(r.n || 1)}" class="${r.you ? 'you' : r.away ? 'off' : ''}"><b translate="no"${FLAGS.attr(r.flag)}>${esc(r.name)}</b><i>${r.points}</i></span>`).join('') + (list.length > 4 ? `<em>+${list.length - 4} more</em>` : '') : ''); if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } }
     if ($('crewFinish')) $('crewFinish').innerHTML = results();
     if ($('crewPage')) { if (all) { $('crewPage').innerHTML = inside(); wire(); } else if ($('crewList')) { const h = list(); if ($('crewList').dataset.h !== h) { $('crewList').dataset.h = h; $('crewList').innerHTML = h; } } }
   }
-  const results = () => { if (!riders.size) return ''; const b = board(), over = b.every(r => r.done || r.away && !r.you); return `<h3>${over && b[0].points && b[0].points !== b[1].points ? `${b[0].you ? 'You win' : esc(b[0].name) + ' wins'}` : lobby ? 'On this mountain' : 'Your group'}</h3><ol>${b.map(r => `<li style="--c:${colour(r.n || 1)}"><b>${esc(r.you ? 'You' : r.name)}</b><span>${r.done ? '' : r.away ? 'Paused' : 'Still riding'}</span><i>${r.points}</i></li>`).join('')}</ol>`; };
+  const results = () => { if (!riders.size) return ''; const b = board(), over = b.every(r => r.done || r.away && !r.you); return `<h3>${over && b[0].points && b[0].points !== b[1].points ? `${b[0].you ? 'You win' : esc(b[0].name) + ' wins'}` : lobby ? 'On this mountain' : 'Your group'}</h3><ol>${b.map(r => `<li style="--c:${colour(r.n || 1)}"><b${FLAGS.attr(r.flag)}>${esc(r.you ? 'You' : r.name)}</b><span>${r.done ? '' : r.away ? 'Paused' : 'Still riding'}</span><i>${r.points}</i></li>`).join('')}</ol>`; };
   const finish = () => code && riders.size ? `<div id="crewFinish">${results()}</div>` : '';
   const list = () => { const w = W(), here = w?.stats().s || 0, names = w?.runs() || {}, run = app.me().run;
-    return `<li style="--c:${colour(me || 1)}"><b>${esc(myName() || 'You')}</b><span>You</span></li>` + others().map(r => `<li style="--c:${colour(r.n)}"><b translate="no">${esc(r.name)}</b><span>${lobby && r.mate ? 'Your group. ' : ''}${r.run !== run ? 'On ' + esc(names[r.run] || 'another mountain') : !r.at || r.at.away ? 'Paused' : Math.abs(r.at.s - here) < 15 ? 'Next to you' : Math.round(Math.abs(r.at.s - here)) + (r.at.s > here ? ' m below' : ' m above')}</span>${app.riding() && (!lobby || r.mate && r.run !== 'own') && (r.run !== run || r.at && !r.at.away) ? `<button data-crew="find" data-n="${r.n}">${r.run !== run ? 'Go there' : 'Ride with'}</button>` : ''}${strange() ? `<button data-crew="hide" data-n="${r.n}">Hide or report</button>` : ''}</li>`).join(''); };
+    return `<li style="--c:${colour(me || 1)}"><b${FLAGS.attr(ownFlag())}>${esc(myName() || 'You')}</b><span>You</span></li>` + others().map(r => `<li style="--c:${colour(r.n)}"><b translate="no"${FLAGS.attr(r.look?.flag)}>${esc(r.name)}</b><span>${lobby && r.mate ? 'Your group. ' : ''}${r.run !== run ? 'On ' + esc(names[r.run] || 'another mountain') : !r.at || r.at.away ? 'Paused' : Math.abs(r.at.s - here) < 15 ? 'Next to you' : Math.round(Math.abs(r.at.s - here)) + (r.at.s > here ? ' m below' : ' m above')}</span>${app.riding() && (!lobby || r.mate && r.run !== 'own') && (r.run !== run || r.at && !r.at.away) ? `<button data-crew="find" data-n="${r.n}">${r.run !== run ? 'Go there' : 'Ride with'}</button>` : ''}${strange() ? `<button data-crew="hide" data-n="${r.n}">Hide or report</button>` : ''}</li>`).join(''); };
   function inside() {
     const msg = `<p class="msg" id="crewMsg" role="alert">${esc(note)}</p>`;
     if (asking) return askHide(msg);
@@ -154,6 +154,7 @@ const makeOnline = app => {
       <ul id="crewList">${list()}</ul><button data-crew="home">${lobby.back ? 'Back to your own group' : 'Leave the shared mountain'}</button>${msg}`;
     if (!code) return `<p class="soft">Ride the same mountain live with up to seven friends. Only people with your link can join. Computer riders share the hill with you, the same ones for everyone.</p>
       <label class="lab">Your name on the mountain<input id="crewName" maxlength="16" autocomplete="off" value="${esc(app.name())}"></label>
+      <button data-page="flag">Your flag</button>
       ${wanted ? '<button class="main" data-crew="join">Join the group</button><button data-crew="skip">Not now</button>' : `<button class="main" data-crew="start">Start a group</button>
       <div class="row"><input id="crewCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Have a code?" aria-label="Group code"><button data-crew="code">Join</button></div>${sharedDoor()}`}${msg}`;
     const talk = state === 'in' ? `${pub ? '' : `<h4>Say something</h4><div class="crewWaves">${WAVES.map((w, i) => `<button data-crew="wave" data-k="${i}">${w}</button>`).join('')}</div>`}${app.races().length ? `<h4>Call a race</h4><div class="crewWaves">${app.races().map(r => `<button data-crew="race" data-r="${r.r}">${esc(r.name)}</button>`).join('')}</div>` : ''}` : '';
@@ -187,7 +188,7 @@ const makeOnline = app => {
     if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share(data); } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(link()); tell('Link copied. Send it to your friends.'); } catch { tell(link()); }
   }
-  function wire() { const el = $('crewPage'); if (!el) return; el.onclick = e => { const b = e.target.closest('[data-crew]'); if (b) act[b.dataset.crew](b); }; el.onkeydown = e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault(); el.querySelector(e.target.id === 'crewCode' ? '[data-crew=code]' : '.main').click(); }; }
+  function wire() { const el = $('crewPage'); if (!el) return; el.onclick = e => { const b = e.target.closest('[data-crew]'); if (b) act[b.dataset.crew](b); }; el.onchange = e => { const n = e.target.id === 'crewName' && e.target.value.trim().slice(0, 16); if (n) app.name(n); }; /* kept while you go and pick a flag */ el.onkeydown = e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault(); el.querySelector(e.target.id === 'crewCode' ? '[data-crew=code]' : '.main').click(); }; }
   const show = () => { app.sheet(page()); wire(); };
   // A link opens the mountain and asks for a name. The page's own address loses the code, so reloading doesn't ask again.
   function invited() { const m = location.hash.match(/^#join-([a-z0-9]{6})$/i); if (!m) return; wanted = tidy(m[1]); if (!good(wanted) || wanted === code) wanted = ''; history.replaceState(null, '', '/play#ride'); return true; }
@@ -205,7 +206,7 @@ const makeOnline = app => {
     guest(id) { if (!lobby) send({ t: 'guest', id }); },
     // Say one of the ready-made lines. Only its number is sent.
     line(i) { if (state !== 'in' || strange() || performance.now() - lined < 1600) return false; lined = performance.now(); send({ t: 'line', i }); return true; }, get company() { return state === 'in' && !strange() && riders.size; },
-    meet, send, say, dig(m) { if (state === 'in' && !strange()) send({ t: 'dig', ...m }); }, get pub() { return pub; }, me: () => me, names: () => new Map([...riders.values()].map(r => [r.n, r.name])),
+    meet, send, say, dig(m) { if (state === 'in' && !strange()) send({ t: 'dig', ...m }); }, get pub() { return pub; }, me: () => me, names: () => new Map([...riders.values()].map(r => [r.n, r.name])), flags: () => new Map([...riders.values()].map(r => [r.n, r.look?.flag])),
     changed, finish, show, events, leave: () => quit(), get joined() { return state === 'in'; }, get others() { return riders.size; }, board: () => code ? others().map(r => ({ name: r.name, points: r.final?.points ?? r.at?.points ?? 0, colour: colour(r.n) })) : [], draw: () => draw(true), get code() { return code; }, get lobby() { return !!lobby; }, get private() { return strange() ? '' : code; },
     menu: { title: 'Ride with friends', note: () => pub ? `On ${pub.name}` : lobby ? 'On the shared mountain' : code ? riders.size ? `${riders.size + 1} riding` : 'Waiting for friends' : 'Off', html, wire }
   };

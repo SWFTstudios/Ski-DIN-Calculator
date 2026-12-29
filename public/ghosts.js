@@ -21,12 +21,12 @@ const makeGhostBook = app => {
     const w = W(); if (!w) return; root = w.currentRun(); const used = new Set(), out = [];
     // In a race you only see the riders you chase (racing.js).
     for (const [i, g] of (rivals || []).entries()) { let el = tags.get(g.id); if (!el) { el = document.createElement('span'); el.className = 'ghost'; el.hidden = true; el.append(document.createElement('b'), document.createElement('i')); $('crewTags').append(el); tags.set(g.id, el); }
-      el.firstChild.textContent = g.name; const c = TINTS[i % TINTS.length]; el.style.setProperty('--c', c); out.push({ id: g.id, name: g.name, colour: c, el, line: g.line, o: app.dress(g.line) }); }
+      el.firstChild.textContent = g.name; FLAGS.on(el.firstChild, g.line.look?.flag); const c = TINTS[i % TINTS.length]; el.style.setProperty('--c', c); out.push({ id: g.id, name: g.name, colour: c, el, line: g.line, o: app.dress(g.line) }); }
     if (!rivals) for (const g of here().filter(g => g.on)) {
       if (out.length >= SHOWN) break; let line = lines.get(g.id); if (!line) { try { lines.set(g.id, line = w.openGhost(g.file)); } catch (e) { console.warn(e); g.bad = true; continue; } }
       let c = tint(g); for (let i = 0; used.has(c) && i < TINTS.length; i++) c = TINTS[(TINTS.indexOf(c) + 1) % TINTS.length]; used.add(c); g.colour = c;
       let el = tags.get(g.id); if (!el) { el = document.createElement('span'); el.className = 'ghost'; el.hidden = true; el.append(document.createElement('b'), document.createElement('i')); $('crewTags').append(el); tags.set(g.id, el); }
-      el.firstChild.textContent = g.head.name; el.style.setProperty('--c', c); out.push({ id: g.id, name: g.head.name, colour: c, el, line, o: app.dress(g.head.card) });
+      el.firstChild.textContent = g.head.name; FLAGS.on(el.firstChild, g.head.card.look?.flag); el.style.setProperty('--c', c); out.push({ id: g.id, name: g.head.name, colour: c, el, line, o: app.dress(g.head.card) });
     }
     for (const [id, el] of tags) if (!out.some(g => g.id === id)) { el.remove(); tags.delete(id); lines.delete(id); }
     w.ghosts(out);
@@ -71,7 +71,7 @@ const makeGhostBook = app => {
 
   /* ---------- its page in the menu ---------- */
   const tell = t => { note = t; if ($('ghostMsg')) $('ghostMsg').textContent = t; };
-  const row = g => `<li style="--c:${g.colour || tint(g)}"><b>${esc(g.head.name)}</b><span>${esc(about(g))}</span><div class="row"><button data-ghost="ride" data-id="${g.id}">Ride</button><button data-ghost="turn" data-id="${g.id}" aria-pressed="${!!g.on}">${g.on ? 'Showing' : 'Hidden'}</button><button data-ghost="drop" data-id="${g.id}" aria-label="Remove ${esc(g.head.name)}’s ghost">Remove</button></div></li>`;
+  const row = g => `<li style="--c:${g.colour || tint(g)}"><b${FLAGS.attr(g.head.card.look?.flag)}>${esc(g.head.name)}</b><span>${esc(about(g))}</span><div class="row"><button data-ghost="ride" data-id="${g.id}">Ride</button><button data-ghost="turn" data-id="${g.id}" aria-pressed="${!!g.on}">${g.on ? 'Showing' : 'Hidden'}</button><button data-ghost="drop" data-id="${g.id}" aria-label="Remove ${esc(g.head.name)}’s ghost">Remove</button></div></li>`;
   const day = at => new Date(at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   const mine = t => { const s = sent.find(s => s.take === t.id), up = fresh === t.id || s; return `<li><b>${esc(place(t.run))}</b><span>${day(t.at)} · ${clock(t.length)}</span><div class="row">${up ? `<button class="main" data-ghost="pass" data-id="${s?.id}">Send link</button>` : `<button data-ghost="send" data-id="${esc(t.id)}">Make a link</button>`}${app.group.code ? `<button data-ghost="group" data-id="${esc(t.id)}">To my group</button>` : ''}${s ? `<button data-ghost="back" data-id="${s.id}">Take back</button>` : ''}</div></li>`; };
   const html = only => `<div id="ghostPage">${inside(only)}</div>`;
