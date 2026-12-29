@@ -154,7 +154,7 @@ const makeOnline = app => {
       <ul id="crewList">${list()}</ul><button data-crew="home">${lobby.back ? 'Back to your own group' : 'Leave the shared mountain'}</button>${msg}`;
     if (!code) return `<p class="soft">Ride the same mountain live with up to seven friends. Only people with your link can join. Computer riders share the hill with you, the same ones for everyone.</p>
       <label class="lab">Your name on the mountain<input id="crewName" maxlength="16" autocomplete="off" value="${esc(app.name())}"></label>
-      <button data-flags>Your flag</button>
+      <button data-page="flag">Your flag</button>
       ${wanted ? '<button class="main" data-crew="join">Join the group</button><button data-crew="skip">Not now</button>' : `<button class="main" data-crew="start">Start a group</button>
       <div class="row"><input id="crewCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Have a code?" aria-label="Group code"><button data-crew="code">Join</button></div>${sharedDoor()}`}${msg}`;
     const talk = state === 'in' ? `${pub ? '' : `<h4>Say something</h4><div class="crewWaves">${WAVES.map((w, i) => `<button data-crew="wave" data-k="${i}">${w}</button>`).join('')}</div>`}${app.races().length ? `<h4>Call a race</h4><div class="crewWaves">${app.races().map(r => `<button data-crew="race" data-r="${r.r}">${esc(r.name)}</button>`).join('')}</div>` : ''}` : '';
@@ -188,7 +188,7 @@ const makeOnline = app => {
     if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share(data); } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(link()); tell('Link copied. Send it to your friends.'); } catch { tell(link()); }
   }
-  function wire() { const el = $('crewPage'); if (!el) return; el.onclick = e => { const b = e.target.closest('[data-crew]'); if (b) act[b.dataset.crew](b); }; el.onkeydown = e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault(); el.querySelector(e.target.id === 'crewCode' ? '[data-crew=code]' : '.main').click(); }; }
+  function wire() { const el = $('crewPage'); if (!el) return; el.onclick = e => { const b = e.target.closest('[data-crew]'); if (b) act[b.dataset.crew](b); }; el.onchange = e => { const n = e.target.id === 'crewName' && e.target.value.trim().slice(0, 16); if (n) app.name(n); }; /* kept while you go and pick a flag */ el.onkeydown = e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault(); el.querySelector(e.target.id === 'crewCode' ? '[data-crew=code]' : '.main').click(); }; }
   const show = () => { app.sheet(page()); wire(); };
   // A link opens the mountain and asks for a name. The page's own address loses the code, so reloading doesn't ask again.
   function invited() { const m = location.hash.match(/^#join-([a-z0-9]{6})$/i); if (!m) return; wanted = tidy(m[1]); if (!good(wanted) || wanted === code) wanted = ''; history.replaceState(null, '', '/play#ride'); return true; }

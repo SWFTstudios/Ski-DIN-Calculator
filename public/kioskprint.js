@@ -21,16 +21,17 @@ export function fetchLightPrints() {
     return r.blob();
   }).then(b => createImageBitmap(b)).catch(e => { light = null; throw e; });
 }
-/* The flag a rider picked (flags.js): a patch on the right of the chest, where no print goes, and one between the shoulders, smaller when there is a print or a bib below it. */
-const CHEST = [.23, .14, .19], BACK = [.28, .16, .44], ABOVE = [.4, .0, .2], flown = new Map(); let flags; // left edge, top and width, in parts of the square
+/* The flag a rider picked (flags.js): a patch on the right of the chest, where no print goes, and one between the shoulders, smaller when there is a print or a bib below it.
+   That one is a little wide, because a jacket draws together across the back when you ride. */
+const CHEST = [.23, .14, .19], BACK = [.24, .16, .52, .35], ABOVE = [.4, .0, .2], flown = new Map(); let flags; // left edge, top and width, in parts of the square
 const fetchFlags = () => flags ||= fetch('/flags.webp').then(r => { if (!r.ok) throw Error('No flags'); return r.blob(); }).then(b => createImageBitmap(b)).catch(e => { flags = null; throw e; });
 export function printOf(cell, flag) {
   if (typeof document === 'undefined' || typeof FLAGS === 'undefined' || !FLAGS.has(flag)) return plainOf(cell);
   const key = `${cell ?? ''}|${flag}`; if (flown.has(key)) return flown.get(key);
   const under = plainOf(cell), c = document.createElement('canvas'), g = c.getContext('2d'), S = 512; c.width = S * 2; c.height = S;
   const t = new THREE.CanvasTexture(c); Object.assign(t, { premultiplyAlpha: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 });
-  const lay = sheet => { g.clearRect(0, 0, S * 2, S); if (under.image?.getContext) g.drawImage(under.image, 0, 0, S * 2, S); if (sheet) [CHEST, under === none ? BACK : ABOVE].forEach(([x, y, w], i) => {
-    const [col, row] = FLAGS.spot(flag), at = (i + x) * S, up = y * S, wide = w * S, high = wide * .75, hem = 4; g.fillStyle = '#f4f2ec'; g.fillRect(at - hem, up - hem, wide + hem * 2, high + hem * 2);
+  const lay = sheet => { g.clearRect(0, 0, S * 2, S); if (under.image?.getContext) g.drawImage(under.image, 0, 0, S * 2, S); if (sheet) [CHEST, under === none ? BACK : ABOVE].forEach(([x, y, w, h = w * .75], i) => {
+    const [col, row] = FLAGS.spot(flag), at = (i + x) * S, up = y * S, wide = w * S, high = h * S, hem = 4; g.fillStyle = '#f4f2ec'; g.fillRect(at - hem, up - hem, wide + hem * 2, high + hem * 2);
     g.drawImage(sheet, col * FLAGS.W, row * FLAGS.H, FLAGS.W, FLAGS.H, at, up, wide, high); }); t.needsUpdate = true; };
   flown.set(key, t); if (flown.size > 24) flown.delete(flown.keys().next().value); lay();
   Promise.all([fetchFlags(), ready.get(cell)]).then(([i]) => lay(i)).catch(() => flown.delete(key)); return t;

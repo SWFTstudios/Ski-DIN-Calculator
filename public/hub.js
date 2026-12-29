@@ -1213,7 +1213,7 @@ function rideOptions(first=''){
       else{leaving=false;if(d.mode==='leave'){ONLINE.leave();side='solo';}modes();deal();drawName();}
     }
     else if(d.door){if(menuPage==='@more')under='@more';else{under='';cameFrom=`[data-door="${d.door}"]`;}hubOf='';const list=pagesOf(d.door);open(d.door==='controls'&&padOn?'controller':list.length>2?'@'+d.door:list[0]);page.focus({preventScroll:true});}
-    else if(d.page||d.go){const k=d.page||d.go, front=b.closest('nav');if(front){cameFrom=`[data-page="${k}"]`;hubOf=under='';}else if(menuPage==='@more'){under='@more';hubOf='';}else if(hubOf!=='@'+doorOf(k))hubOf='';open(k);if(front||root.querySelector('.menuTabs').hidden||b.closest('.hub'))page.focus({preventScroll:true});else tabs.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});}
+    else if(d.page||d.go){const k=d.page||d.go, front=b.closest('nav');if(front){cameFrom=`[data-page="${k}"]`;hubOf=under='';}else if(menuPage==='@more'){under='@more';hubOf='';}else if(b.closest('#crewPage'))hubOf='online';/* Back goes to your group again */else if(hubOf!=='@'+doorOf(k))hubOf='';open(k);if(front||root.querySelector('.menuTabs').hidden||b.closest('.hub'))page.focus({preventScroll:true});else tabs.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});}
     else if(d.set&&b.getAttribute('aria-pressed')!=='true')change(d.set,d.to);
     else if('leave' in d){goOn=false;shut();}
   };
