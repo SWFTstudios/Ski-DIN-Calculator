@@ -44,7 +44,7 @@ for(const keys of [false,true])test(`The practice spots suit their tricks: the l
       const air=p.surface==='air';
       if(!air&&!flew){p.gas=p.v<15.5&&q.run==='laps'?.0:0;if(p.lipIn!==null&&p.lipIn<.5&&!held){loadPad(p,0,0,c);held=true;}if(held&&p.popNow){release(p,c);held=false;}aim(p,g,p.lipIn??9);}
       if(air&&p.s>f.s){flew=true;yaw=Math.abs(p.yaw-p.startYaw)*180/Math.PI;pitch=Math.abs(p.pitch)*180/Math.PI;
-        const go=!(g.roll&&!g.roll.round)&&g.flip&&pitch<g.flip-(p.flip?70:0)||g.spin&&yaw<g.spin-(g.flip?75:40);if(!go)p.move=p.gas=0;else if(g.roll||!g.x&&g.y)aim(p,g,-p.airTime);else{const over=g.flip&&g.spin>=360&&pitch>g.flip-90;p.move=over?Math.sign(g.x):g.x;p.gas=over?0:g.y;}
+        const go=!(g.roll&&!g.roll.round)&&!g.brief&&g.flip&&pitch<g.flip-(p.flip?70:0)||g.spin&&yaw<g.spin-(g.flip?75:40);if(!go)p.move=p.gas=0;else if(g.roll||!g.x&&g.y)aim(p,g,-p.airTime);else{const over=g.flip&&g.spin>=360&&pitch>g.flip-90;p.move=over?Math.sign(g.x):g.x;p.gas=over?0:g.y;}
         if(g.grab&&g.grab.sector>=0&&p.airTime>.15&&p.left>.3){const a=g.grab.sector*Math.PI/4;loadPad(p,Math.sin(a),Math.cos(a),c,g.grab.twice);held=true;}else if(g.grab&&g.grab.sector<0&&p.airTime>.15&&p.left>.3){loadPad(p,0,0,c,g.grab.twice);held=true;}else if(held&&p.left<=.3){release(p,c);held=false;}
         if(p.grabbed)grab=p.grabbed;}
       advance(p,c,HZ,board,false);if(flew&&p.surface!=='air')break;

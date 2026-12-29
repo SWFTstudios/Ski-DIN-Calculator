@@ -17,4 +17,4 @@ It adds a line at the top of `public/updates.json` and gives `public/sw.js` a ne
 
 `src/updates.js` numbers the list and answers `/api/live?v=257` with whatever is newer. An open game asks every two minutes while it is on screen (`public/live.js`), and counts a new version once it has seen it twice, because for up to a minute some servers still hand out the old one. Nothing is downloaded during a ride and nothing restarts by itself.
 
-Versions 1 to 256 were filled in afterwards from the pull requests, at the time each was merged, which is not always the minute it went live.
+Versions 1 to 257 were filled in afterwards from the pull requests, at the time each was merged, which is not always the minute it went live.
