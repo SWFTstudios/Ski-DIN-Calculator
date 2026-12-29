@@ -26,7 +26,7 @@ A goal on the snow has `run` and `met(x)`, and can have `at(feature)`, which put
 
 `shot` is the opener. Its steps have `cut`: the scene starts by itself, even in the middle of a jump, and then you are back at the top. `direct()` in `storyui.js` runs it.
 
-- The jam is a real contest (`JAM` in `contest.js`): a step with `jam` lines you up in the start gate, `'heat'` for the run that gets you into the final and `'final'` for the last run of the day. `CONTEST.jam()` starts it, nothing in it pays or counts for your bests, and the story decides what happens. In the final everybody else has ridden and the board is always the same: Rook first, you third. On a preview address `play#try-jam` and `play#try-final` start there.
+- The jam is a real contest (`JAM` in `contest.js`): a step with `jam` lines you up in the start gate, `'heat'` for the run that gets you into the final and `'final'` for the last run of the day. `CONTEST.jam()` starts it, nothing in it pays or counts for your bests, and the story decides what happens. In the final everybody else has ridden and the board is always the same: Rook first, you third. Slopestyle, halfpipe and big air are ridden one at a time. On a preview address `play#try-jam` and `play#try-final` start there.
 - The last trick is a 360 or a flip off the Large table. After three runs without it a 180 is enough (`EASIER`). One second after you land, `catchEdge` in `freeride.js` takes you down. Nothing else calls it.
 - `CALLS.gift()` then hands over the hat and the cracked phone. It is the same `crack` beat that Free Ride has, so a player gets it once. Sal covers up to `CREDIT` on a phone and takes it back from the first job.
 - While act one is on, nobody texts or calls.

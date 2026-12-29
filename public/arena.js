@@ -1,11 +1,12 @@
 /* Where things stand at a contest: the fences along the edges, the banners on them and the people behind them. No graphics in here; contestview.js
    draws it. Everything keeps off the snow you ride: it starts just past the edge of the run, or up on the decks of a halfpipe. */
+import {timed} from './contest.js';
 const roll=(a,b=0)=>{const v=Math.sin(a*127.1+b*311.7+9.7)*43758.5453;return v-Math.floor(v);}, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const FENCE=1.35, ROWS=[2.15,2.95]; // metres past the edge
 /* The stretches with people beside them, in metres along the event: {from, to, side: 1, -1 or 0 for both, deep: how many rows, full: 0 to 1}. */
 export function zones(event,way,course){
   const long=way.long, out=[], at=s=>s-event.from, end={from:Math.max(10,long-46),to:long+(course.open?6:26),side:0,deep:2,full:.95};
-  if(event.kind==='race'){
+  if(timed(event)){
     out.push({from:6,to:26,side:0,deep:1,full:.6});
     // A knot of people here and there on the way down, on the outside of a bend, where the racing is worth seeing.
     for(let d=170,n=0;d<long-150;d+=230+90*roll(n,3),n++){const turn=way.line(d+40).way-way.line(d).way+(course.open?0:course.bend(event.from+d+40)-course.bend(event.from+d));out.push({from:d,to:d+16+10*roll(n,5),side:Math.abs(turn)>.02?-Math.sign(turn):n%2?1:-1,deep:1,full:.75});}

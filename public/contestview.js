@@ -3,6 +3,7 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import {layout,makeHeat} from './arena.js';
 import {LOOK,POSES,TWIST,dress,makePeople,newPose} from './people.js';
+import {OPEN} from './contest.js';
 import {spray,BIB_COLOURS} from './bib.js';
 const SEEN=170;
 const seeded=a=>()=>{a=a*16807%2147483647;return (a-1)/2147483646;};
@@ -16,7 +17,8 @@ export function makeContestView({scene}){
   const post=new THREE.CylinderGeometry(.16,.2,1,10), dark=new THREE.MeshStandardMaterial({color:0x15191b,roughness:.7}), red=new THREE.MeshStandardMaterial({color:0xe0392f,roughness:.7}), blue=new THREE.MeshStandardMaterial({color:0x2f6fe0,roughness:.7});
   const pole=new THREE.CylinderGeometry(.022,.022,1.7,6), cloth=new THREE.PlaneGeometry(.75,.5);[red,blue].forEach(m=>m.side=THREE.DoubleSide);
   const wand=new THREE.CylinderGeometry(.028,.028,1.06,8).rotateZ(Math.PI/2).translate(.53,0,0), stub=new THREE.CylinderGeometry(.06,.07,1.25,10), lime=new THREE.MeshStandardMaterial({color:0xceff29,roughness:.6,emissive:0xceff29,emissiveIntensity:.2});
-  let group=null, of=null, stalls=[], placed=null;const signs=new Map();
+  const white=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.6,side:THREE.DoubleSide}), panel=new THREE.PlaneGeometry(.5,.55), UP=new THREE.Matrix4().makeTranslation(0,.85,0), TIPL=new THREE.Matrix4().makeTranslation(.22,1.35,0), TIPR=new THREE.Matrix4().makeTranslation(-.22,1.35,0);
+  let group=null, of=null, stalls=[], placed=null, slalom=null;const signs=new Map();
   function sign(text){
     if(signs.has(text))return signs.get(text);
     const c=document.createElement('canvas');c.width=1024;c.height=96;const g=c.getContext('2d');g.fillStyle='#15191b';g.fillRect(0,0,1024,96);g.fillStyle='#ceff29';g.font='italic 800 72px "Barlow Condensed",Archivo,system-ui';g.textAlign='center';g.textBaseline='middle';
@@ -57,7 +59,8 @@ export function makeContestView({scene}){
     far=[...sets].map(([k,list])=>{const c={from:k*LONG,dolls:new THREE.InstancedMesh(doll,skin,list.length),tops:new THREE.InstancedMesh(ball,skin,list.length)};c.dolls.frustumCulled=c.tops.frustumCulled=false;for(const p of list){p.set=c;stand(p,true);c.dolls.setColorAt(p.n,tint.set(p.look.jacket));c.tops.setColorAt(p.n,tint.set(p.look.helmet||p.look.hat).lerp(face.set(p.look.skin),.35));}group.add(c.dolls,c.tops);return c;});near=[];picked=0;
   }
   function stand(p,on){const {dolls,tops}=p.set;dolls.instanceMatrix.needsUpdate=tops.instanceMatrix.needsUpdate=true;if(!on){dolls.setMatrixAt(p.n,none);tops.setMatrixAt(p.n,none);return;}O.position.set(p.X,p.Y,p.s);O.rotation.set(0,p.yaw,0);O.scale.setScalar(p.look.cm/175);O.updateMatrix();dolls.setMatrixAt(p.n,O.matrix);tops.setMatrixAt(p.n,O.matrix);}
-  function clear(){if(!group)return;group.removeFromParent();group.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&o.userData.own){o.geometry.dispose();if(o.userData.paint){o.material.map.dispose();o.material.dispose();}}});group=null;stalls=[];placed=null;of=null;crowd=[];near=[];far=[];folk?.hide();heat.rest(0);}
+  const Q=new THREE.Object3D();function lean(i){const o=slalom.all[i], [stick,flag]=slalom.meshes, a=o.lean*1.1;Q.rotation.set(a,0,-a*.5*o.way);Q.scale.set(1.3,1,1.3);Q.position.copy(o.at);Q.updateMatrix();Q.matrix.multiply(UP);stick.setMatrixAt(i,Q.matrix);Q.updateMatrix();Q.matrix.multiply(o.k<0?TIPL:TIPR);flag.setMatrixAt(i,Q.matrix);stick.instanceMatrix.needsUpdate=flag.instanceMatrix.needsUpdate=true;}
+  function clear(){if(!group)return;group.removeFromParent();group.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&o.userData.own){o.geometry.dispose();if(o.userData.paint){o.material.map.dispose();o.material.dispose();}}});group=null;stalls=[];placed=null;slalom=null;of=null;crowd=[];near=[];far=[];folk?.hide();heat.rest(0);}
   return {
     clear, get on(){return !!group;}, get size(){return crowd.length;},
     // A street that always has people along it: `dress` is what urban.js made for it, and on a small device every second one comes.
@@ -98,6 +101,17 @@ export function makeContestView({scene}){
         bar.position.set(-.53,.62,0);const b=new THREE.Mesh(wand,lime);b.castShadow=true;bar.add(b);root.add(bar);group.add(root);return {root,bar,wait};});
     },
     open(t,dt){for(const o of stalls){const to=t>=o.wait-.05?-1.5:0;o.bar.rotation.y+=(to-o.bar.rotation.y)*(1-Math.exp(-dt*14));}},
+    /* The poles of a slalom, two to a gate with a cloth between them. Your own line is red and blue in turn, the ones beside it are pale. They give way when somebody brushes past. */
+    poles(list,lane){
+      if(!placed||!list?.length)return;slalom?.meshes.forEach(m=>{m.removeFromParent();m.dispose();});const all=list.flatMap(g=>[-1,1].map(k=>({g,k,x:g.x+k*OPEN,lean:0,way:0})));
+      const stick=new THREE.InstancedMesh(pole,white,all.length), flag=new THREE.InstancedMesh(panel,white,all.length), tint=new THREE.Color();
+      all.forEach((o,i)=>{const c=o.g.lane===lane?o.g.i%2?0x2f6fe0:0xe0392f:0xb9c0c4;stick.setColorAt(i,tint.set(c));flag.setColorAt(i,tint);const f=placed.ground(o.g.s,o.x);o.at=new THREE.Vector3(placed.course.centre(o.g.s)+o.x,f,o.g.s);});
+      stick.castShadow=flag.castShadow=true;stick.frustumCulled=flag.frustumCulled=false;group.add(stick,flag);slalom={all,meshes:[stick,flag]};all.forEach((_,i)=>lean(i));
+    },
+    brush(riders,dt){
+      if(!slalom)return;slalom.all.forEach((o,i)=>{let hit=0;for(const r of riders)if(Math.abs(r.s-o.g.s)<.9&&Math.abs(r.x-o.x)<.55){hit=1;o.way=r.x<o.x?1:-1;}
+        const was=o.lean;o.lean=hit?1:o.lean*Math.exp(-dt*3);if(o.lean<.004)o.lean=0;if(o.lean!==was)lean(i);});
+    },
     set(way,course,ground,wide,own,event){
       clear();group=new THREE.Group();
       const put=(at,off)=>{const s=at.s-Math.sin(at.way)*off, x=at.x+Math.cos(at.way)*off;return new THREE.Vector3(course.centre(s)+x,ground(s,x),s);};
@@ -108,7 +122,7 @@ export function makeContestView({scene}){
       };
       // The start stands a little uphill of the gate, so nobody waits inside its posts.
       arch(0,'START');if(!own)arch(way.long,'FINISH'); // most runs already have a finish of their own
-      placed={way,put};
+      placed={way,put,course,ground};
       if(way.trail){
         const spots=[];for(let d=60,i=0;d<way.long-20;d+=60,i++){const at=way.line(d);for(const side of [-1,1])spots.push([put(at,side*Math.min(at.half,14)),i%2,at.way]);}
         for(const k of [0,1]){
