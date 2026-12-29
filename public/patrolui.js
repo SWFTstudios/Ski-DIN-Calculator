@@ -26,12 +26,12 @@ export function makePatrol(app){
 
   /* ---------- on the snow ---------- */
   function tell(text){if(!text){chip.hidden=true;return;}if(chip.textContent!==text)chip.textContent=text;chip.hidden=false;}
-  function clear(){if(state||who){state='';who=null;tell('');}trial=null;W()?.patrol.off();}
+  function clear(){if(state||who){state='';who=null;tell('');}trial=null;if(stop?.gone)stop=null;W()?.patrol.off();}
   function tick(p){
     const V=W()?.patrol;if(!V)return;const t=now(), dt=Math.min(.25,t-last);last=t;
     if(app.no()){if(drawn!=='off'){drawn='off';clear();ok='';stop=null;setClosed(null);slot=null;V.ropes(null);}return;}
     mine();if(w.owes()!==owed){const was=owed;owed=w.owes();if(was&&!owed)app.news('The resort','You’re all square','Your debt is paid. What you earn is yours again.');}
-    if(app.open())return;if(c.held)return lodge();if(stop&&!trial)return talkTo();
+    if(app.open())return;if(c.held)return lodge();if(stop&&!trial&&!stop.gone)return talkTo();
     if(t-looked>.4||p.stats!==stats){looked=t;shutTrails(p);const {course:C,run}=W().atlas(), key=[run,C.finish,closedTurn()].join();
       if(p.stats!==stats){stats=p.stats;feat=p.feat;clear();ok='';}
       if(key!==drawn||V.drawnOf!==C){drawn=key;V.drawnOf=C;const list=ropesOf(run,C,closedWhy);V.ropes(list);if(!C.open&&list[0]&&!state){who=onDuty(list[0].id,slot);V.stand(who,list[0].s-3,Math.min(list[0].l-2,5),0);}}}
@@ -51,7 +51,7 @@ export function makePatrol(app){
     tell(gap<9?`${who.name} is right behind you`:`Ski patrol ${Math.round(gap/5)*5} m behind you`);
     near=gap<4.6&&p.surface==='snow'&&!p.rail&&!p.tumble?near+dt:0;far=gap>105?far+dt:0;
     if(near>(p.v<4?.4:1.6))return caught(p);
-    if(far>3||t-begun>120){state='';tell('');V.off();c.away++;ok=id;out=0;store();app.news('Ski patrol','You lost them','They will know that jacket next time.');}
+    if(far>3||t-begun>120){state='';stop=null;tell('');V.off();c.away++;ok=id;out=0;store();app.news('Ski patrol','You lost them','They will know that jacket next time.');}
   }
   function caught(p){
     c.stops++;c.caught++;stop={fled:!!stop?.fled,cut:1,used:stop?.used||{},line:stop?.fled?any(FLED):hurt?HURT:any(HELLO[who.mood]),last:c.stops-1,points:p.points};if(stop.fled){c.stops--;stop.last=c.stops;}
@@ -65,7 +65,7 @@ export function makePatrol(app){
     const f=price(), have=w.cash(), many=c.stops>=STRIKES, u=stop.used, drink=W().hang?.holding||'', kept=c.pocket.find(k=>DRINKS.includes(k)), sip=drink||kept&&GOODS[kept][0], slip=bribe(f), b=(k,t,more='')=>`<button data-do="${k}" ${more}>${t}</button>`;
     if(many||have<f)return goDown(f,many?TOO_MANY:TAKEN);
     const el=card('Ski patrol',`${face(who,stop.line)}<p class="fineLine">The fine is <b>${bucks(f)}</b>. You have ${bucks(have)}.</p>
-      <div class="ways">${u.talk||stop.fled?'':SAYS.map(([k,t])=>b('say-'+k,t)).join('')}${u.trick||stop.fled?'':b('trick','Bust a trick, right now')}${u.drink||!sip||stop.fled?'':b('drink',`Offer them your ${esc(sip)}`)}${u.cash||stop.fled||have<slip?'':b('cash',`Hand them ${bucks(slip)} for lunch`)}
+      <div class="copPicks">${u.talk||stop.fled?'':SAYS.map(([k,t])=>b('say-'+k,t)).join('')}${u.trick||stop.fled?'':b('trick','Bust a trick, right now')}${u.drink||!sip||stop.fled?'':b('drink',`Offer them your ${esc(sip)}`)}${u.cash||stop.fled||have<slip?'':b('cash',`Hand them ${bucks(slip)} for lunch`)}
       ${b('pay',`Pay the ${bucks(f)}`,'class="main"')}${stop.fled?'':b('flee','Ride off')}</div>`);
     el.onclick=e=>{const k=e.target.closest('[data-do]')?.dataset.do;if(k)choose(k,{f,slip,drink,kept});};
   }
@@ -78,7 +78,7 @@ export function makePatrol(app){
     if(k==='drink'){u.drink=true;const what=drink||GOODS[kept][0];if(m==='strict')return again(drinkLine(m,what));if(!once('drink'+who.name))return again(TWICE);if(drink)W().hang.give?.();else c.pocket.splice(c.pocket.indexOf(kept),1);return letGo(drinkLine(m,what));}
     if(k==='cash'){u.cash=true;const r=cashLine(m);if(!r.off){stop.cut*=r.cut;return again(r.say);}if(!once('cash'+who.name))return again(TWICE);if(!w.spend(slip,'The patrol hut’s lunch jar'))return again(TWICE);return letGo(r.say);}
     if(k==='pay'){if(!w.spend(f,'Ski patrol fine'))return goDown(f,TAKEN);knock();return letGo(PAID,`${bucks(f)} paid`);}
-    if(k==='flee'){stop={fled:true,used:{},cut:1};state='after';near=far=0;begun=now();app.shut();setTimeout(()=>{if(state==='after'&&who)W().patrol.chase(who,14);});}
+    if(k==='flee'){stop={fled:true,gone:true,used:{},cut:1};state='after';near=far=0;begun=now();app.shut();setTimeout(()=>{if(state==='after'&&who)W().patrol.chase(who,14);});}
   }
   // A few points off the run you are on.
   const knock=()=>{const p=W().stats(), n=dock(who.mood,p.points);p.points-=n;return n;};
@@ -99,7 +99,7 @@ export function makePatrol(app){
   function test(el){
     const list=quiz();let i=0, good=0, timer=0;
     const ask=()=>{const q=list[i], t0=performance.now();let done=false;
-      el.innerHTML=`<i class="left"></i>${slope(q)}<p class="ask">${esc(q.ask)}</p><div class="ways">${q.say.map((s,j)=>`<button data-say="${j}">${esc(s)}</button>`).join('')}</div><p class="count">${i+1} of ${ASK} · ${good} right</p>`;
+      el.innerHTML=`<i class="left"></i>${slope(q)}<p class="ask">${esc(q.ask)}</p><div class="copPicks">${q.say.map((s,j)=>`<button data-say="${j}">${esc(s)}</button>`).join('')}</div><p class="count">${i+1} of ${ASK} · ${good} right</p>`;
       const end=right=>{if(done)return;done=true;clearInterval(timer);if(right)good++;el.querySelectorAll('[data-say]').forEach(b=>{b.disabled=true;if(q.say[+b.dataset.say]===q.right)b.classList.add('main');});
         el.querySelector('.count').innerHTML=`<b>${right?'Right.':'Not quite.'}</b> ${esc(q.why)}`;const n=document.createElement('button');n.className='main';n.textContent=i+1<ASK?'Next':'Hand it in';el.append(n);n.focus();n.onclick=()=>{i++;i<ASK?ask():over();};};
       el.onclick=e=>{const b=e.target.closest('[data-say]');if(b)end(q.say[+b.dataset.say]===q.right);};
@@ -118,7 +118,7 @@ export function makePatrol(app){
   }
   // Mopping pays off what you owe. Each spill takes two wipes.
   function mop(){
-    const N=12, spots=Array.from({length:N},(_,i)=>[8+(i%4)*24+Math.random()*8,8+(i/4|0)*30+Math.random()*10,44+Math.random()*26]);let left=N;
+    const N=12, spots=Array.from({length:N},(_,i)=>[2+(i%4)*24+Math.random()*4,6+(i/4|0)*31+Math.random()*7,36+Math.random()*14]);let left=N;
     const el=card('Mop the lodge',`<p>Tap every puddle twice. A shift takes ${bucks(SHIFT)} off what you owe, and ${HOURS} hours of the day.</p><div class="floor">${spots.map(([x,y,r],i)=>`<button data-wet="2" aria-label="Puddle ${i+1}" style="left:${x.toFixed(0)}%;top:${y.toFixed(0)}%;--r:${r.toFixed(0)}px"></button>`).join('')}</div><p class="count">${N} to go</p><button data-off>Leave</button>`);
     el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('off' in b.dataset)return app.shut();if(!b.dataset.wet)return;const n=+b.dataset.wet-1;b.dataset.wet=n;if(n)return;b.disabled=true;left--;el.querySelector('.count').textContent=`${left} to go`;if(left)return;
       const was=w.owes(), now_=w.repay(SHIFT);owed=now_;c.shifts++;store();el.innerHTML=`<p class="won">${bucks(Math.min(was,SHIFT))} off</p><p>${now_?`You still owe ${bucks(now_)}.`:'That was the last of it. You’re all square, and what you earn is yours again.'}</p><button class="main">Done</button>`;el.querySelector('button').onclick=()=>{app.shut();setTimeout(()=>app.pass(HOURS,'The floor has never been this clean.'));};};
@@ -133,7 +133,7 @@ export function makePatrol(app){
 
   /* ---------- the machines ---------- */
   function vend(note=''){
-    mine();const el=card('Vending machine',`<p class="fineLine">${w.owes()?`You owe the resort ${bucks(w.owes())}, so there is nothing to spend. Hot chocolate at the stand is free.`:`You have ${bucks(w.cash())}. Keep a drink in your pocket: somebody out there may be thirsty.`}</p><ul class="goods">${Object.entries(GOODS).map(([k,[n,cost,,kind]])=>`<li><i class="${kind} ${k}" aria-hidden="true"></i><b>${n[0].toUpperCase()+n.slice(1)}</b><span>${bucks(cost)}</span><button data-buy="${k}" ${w.cash()<cost?'disabled':''}>Have it now</button>${DRINKS.includes(k)?`<button data-keep="${k}" ${w.cash()<cost||c.pocket.length>=POCKET?'disabled':''}>Pocket it</button>`:'<em></em>'}</li>`).join('')}</ul>${pocket()}<p class="count" role="status">${esc(note)}</p><button class="main" data-off>Done</button>`);
+    mine();const el=card('Vending machine',`<p class="fineLine">${w.owes()?`You owe the resort ${bucks(w.owes())}, so there is nothing to spend. Hot chocolate at the stand is free.`:`You have ${bucks(w.cash())}. Keep a drink in your pocket: somebody out there may be thirsty.`}</p><ul class="goods">${Object.entries(GOODS).map(([k,[n,cost,,kind]])=>`<li><i class="is-${kind} is-${k}" aria-hidden="true"></i><b>${n[0].toUpperCase()+n.slice(1)} <small>${bucks(cost)}</small></b><button data-buy="${k}" ${w.cash()<cost?'disabled':''}>Have it now</button>${DRINKS.includes(k)?`<button data-keep="${k}" ${w.cash()<cost||c.pocket.length>=POCKET?'disabled':''}>Pocket it</button>`:'<em></em>'}</li>`).join('')}</ul>${pocket()}<p class="count" role="status">${esc(note)}</p><button class="main" data-off>Done</button>`);
     el.onclick=e=>{const b=e.target.closest('button'), d=b?.dataset;if(!d)return;if('off' in d)return app.shut();const k=d.buy||d.keep||d.take, g=GOODS[k];if(!g)return;
       if(d.take){if(!serve(g))return vend('Your hands are full.');c.pocket.splice(c.pocket.indexOf(k),1);store();return app.shut();}
       if(d.keep){if(c.pocket.length>=POCKET||!w.spend(g[1],g[0]))return;c.pocket.push(k);store();return vend(`One ${g[0]} in your pocket.`);}
@@ -147,7 +147,7 @@ export function makePatrol(app){
   const rider=([col,x,y,way,name,down])=>`<g transform="translate(${x*3.2} ${y*2})"><g transform="rotate(${-way*57.3})">${down?`<path d="M-15 7L13 -9M-9 13L15 3" stroke="#14181b" stroke-width="3.5"/><ellipse rx="11" ry="7" fill="${col}"/><circle cx="-12" r="5.5" fill="#e9b08a"/>`:`<path d="M-4.5 -15V17M4.5 -15V17" stroke="#14181b" stroke-width="3.5"/><ellipse rx="11" ry="8" fill="${col}"/><circle r="5.5" fill="#14181b"/>`}</g>${down?'':`<path d="M${Math.sin(way)*24} ${Math.cos(way)*24}l${Math.sin(way)*14} ${Math.cos(way)*14}" stroke="${col}" stroke-width="3" marker-end="url(#ahead)"/>`}<text x="18" y="-9">${esc(name)}</text></g>`;
   function slope(q){
     const m=q.more||[], tree=(x,y)=>`<path d="M${x} ${y-13}l9 22h-18z" fill="#2f6b4f"/>`;
-    return `<svg class="slope" viewBox="0 0 320 200" role="img" aria-label="${esc(q.ask)}"><defs><marker id="ahead" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#14181b"/></marker></defs><rect width="320" height="200" fill="#cfe0ea"/><path d="M70 0C60 70 80 130 64 200H262C246 130 262 60 250 0z" fill="#fff"/>${m.includes('merge')?'<path d="M0 60L86 128L78 176L0 118z" fill="#fff"/>':''}${m.includes('jump')?'<path d="M132 72h56l8 26h-72z" fill="#b9cfdd"/><path d="M124 98h72" stroke="#1f63e0" stroke-width="3"/><path d="M128 128h64l10 52h-84z" fill="#eaf2f7" stroke="#b9cfdd" stroke-dasharray="5 5"/>':''}${m.includes('rope')?'<path d="M168 0Q176 90 166 200" fill="none" stroke="#ff6a13" stroke-width="3" stroke-dasharray="9 4"/><rect x="150" y="86" width="62" height="20" rx="3" fill="#e4002b"/><text x="181" y="100" text-anchor="middle" fill="#fff">CLOSED</text>':''}${m.includes('spots')?'<g><circle cx="88" cy="52" r="14" fill="#1c9a55"/><circle cx="160" cy="150" r="14" fill="#e4002b"/><text x="88" y="57" text-anchor="middle" fill="#fff">A</text><text x="160" y="155" text-anchor="middle" fill="#fff">B</text></g>':''}${[[24,30],[42,84],[20,184],[290,40],[278,110],[298,160]].map(t=>tree(...t)).join('')}<text x="10" y="16" class="up">Uphill</text>${q.who.map(rider).join('')}</svg>`;
+    return `<svg class="slope" viewBox="0 0 320 200" role="img" aria-label="${esc(q.ask)}"><defs><marker id="ahead" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#14181b"/></marker></defs><rect width="320" height="200" fill="#cfe0ea"/><path d="M70 0C60 70 80 130 64 200H262C246 130 262 60 250 0z" fill="#fff"/>${m.includes('merge')?'<path d="M0 60L86 128L78 176L0 118z" fill="#fff"/>':''}${m.includes('jump')?'<path d="M132 72h56l8 26h-72z" fill="#b9cfdd"/><path d="M124 98h72" stroke="#1f63e0" stroke-width="3"/><path d="M128 128h64l10 52h-84z" fill="#eaf2f7" stroke="#b9cfdd" stroke-dasharray="5 5"/>':''}${m.includes('rope')?'<path d="M168 0Q176 90 166 200" fill="none" stroke="#ff6a13" stroke-width="3" stroke-dasharray="9 4"/><rect x="150" y="86" width="62" height="20" rx="3" fill="#e4002b"/><text x="181" y="100" text-anchor="middle" fill="#fff">CLOSED</text>':''}${m.includes('spots')?'<g><circle cx="88" cy="52" r="14" fill="#1c9a55"/><circle cx="160" cy="150" r="14" fill="#e4002b"/><text x="88" y="57" text-anchor="middle" fill="#fff">A</text><text x="160" y="155" text-anchor="middle" fill="#fff">B</text></g>':''}${[[24,30],...m.includes('merge')?[]:[[42,84]],[20,184],[290,40],[278,110],[298,160]].map(t=>tree(...t)).join('')}<text x="10" y="16" class="up">Uphill</text>${q.who.map(rider).join('')}</svg>`;
   }
   // Four small pictures of a long evening.
   function scene(k){

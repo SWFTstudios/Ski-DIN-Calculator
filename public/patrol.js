@@ -58,7 +58,7 @@ export function talk(mood,how,stops=0){
 // A trick, right now. `need` is how good it has to be, on the scale in favors.js.
 export const TRICK={cool:{need:1,say:'Tell you what. Show me something and I never saw you. Anything clean.'},fair:{need:2,say:'Hm. A 360 with a grab, a flip, something real. Land it and you can go.'},strict:{need:0,say:'This isn’t a contest. No.'}};
 export const TRICK_SECS=45, LANDED=['Okay! That was worth the climb. Go on, get out of here.','Ha! Fine. I never saw you.'], MISSED='That’s time. Nice try, but a deal is a deal.';
-export const drinkLine=(mood,what)=>mood==='strict'?'I’m on duty. Keep it.':`Is that ${what}? You have no idea how cold I am. Go on, then. I didn’t see a thing.`;
+export const drinkLine=(mood,what)=>mood==='strict'?'I’m on duty. Keep it.':`Is that ${what}? You have no idea how long I’ve been standing here. Go on, then. I didn’t see a thing.`;
 export const cashLine=mood=>mood==='strict'?{off:false,cut:1.25,say:'Put that away. That just went on the ticket.'}:mood==='cool'?{off:true,say:'For the lunch jar? The whole hut thanks you. Off you go.'}:{off:true,say:'I’ll put it in the hut’s lunch jar. Don’t make this a habit.'};
 export const TWICE='You already did that today. It works once.';
 export const PAID='Thanks. Finish this run, and stay on the open trails after that.', TAKEN='Then I need your pass. Come on, we’re going down to the lodge.', TOO_MANY='That’s too many times for one day. I need your pass. Come on, we’re going down to the lodge.';
@@ -115,7 +115,10 @@ export function makeChase(){
   return {
     mark(p){const l=last(), far=l?Math.hypot(p.s-l.s,p.x-l.x):0;if(l&&far>30){pts=[];on=false;}if(!l||far>1.2||!pts.length){long+=pts.length?far:0;pts.push({at:long,s:p.s,x:p.x,way:(p.base||0)+p.turn,edge:p.edge||0});}
       const old=on?d-8:long-90;while(pts.length>2&&pts[1].at<old)pts.shift();},
-    begin(back){on=pts.length>1;d=on?Math.max(pts[0].at,long-back):0;v=on?6:0;return on;}, stop(){on=false;},
+    begin(back){on=pts.length>0;
+      // Not far enough ridden yet: they come from straight up the hill behind you.
+      if(on&&long-pts[0].at<back){const a=pts[0], k=back-(long-a.at);pts.unshift({...a,at:a.at-k,s:a.s-Math.cos(a.way)*k,x:a.x-Math.sin(a.way)*k});}
+      d=on?Math.max(pts[0].at,long-back):0;v=on?6:0;return on;}, stop(){on=false;},
     // `pace` is how fast you go, `top` how fast they can. They stop two metres and a half behind you.
     step(dt,pace,top,hold=false){if(!on)return null;const gap=long-d, want=hold?0:gap<2.6?0:gap>22?top:Math.min(top,Math.max(3.5,pace+gap*.32));v+=Math.max(-9*dt,Math.min(3.6*dt,want-v));d=Math.min(Math.max(d,long-2.2),d+v*dt);return this.at();},
     at(){let i=pts.findIndex(q=>q.at>=d);if(i<0)i=pts.length-1;const b=pts[i], a=pts[Math.max(0,i-1)], k=b.at>a.at?(d-a.at)/(b.at-a.at):1, turn=b.way-a.way-2*Math.PI*Math.round((b.way-a.way)/(2*Math.PI));return {s:a.s+(b.s-a.s)*k,x:a.x+(b.x-a.x)*k,way:a.way+turn*k,edge:a.edge+(b.edge-a.edge)*k,v,gap:long-d};},
