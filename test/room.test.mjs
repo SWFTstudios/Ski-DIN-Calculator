@@ -53,3 +53,9 @@ test('a group can line up for a contest and hear each other’s times',async()=>
   r.room.dropped=0;await say(a,{t:'drop',event:'<script>',run:'superstar'});assert.deepEqual(last(b),{t:'drop',n:1,run:'laps'});
   r.room.dropped=0;await say(a,{t:'drop',event:'superstar',run:'<b>'});assert.equal(last(b).run,'laps');
 });
+test('a booter somebody digs goes to the rest of the group, checked, and never back to them',async()=>{
+  const r=make(),a=await r.join('Ana'),b=await r.join('Ben'),tell=o=>r.room.webSocketMessage(a,JSON.stringify({t:'dig',run:'copproam',...o})),site={id:'abcdef12',k:'booter',s:900,x:-40,way:.2,n:7},n=a.got.length;
+  await tell({site:{...site,note:'hello'},add:1});assert.deepEqual(last(b),{t:'dig',n:1,run:'copproam',site,add:1});assert.equal(a.got.length,n);
+  await tell({gone:site.id});assert.deepEqual(last(b),{t:'dig',n:1,run:'copproam',gone:site.id});
+  const m=b.got.length;await tell({site:{...site,n:900}});await tell({site,run:'<b>'});await tell({});assert.equal(b.got.length,m);
+});

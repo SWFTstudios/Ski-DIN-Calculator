@@ -68,6 +68,8 @@ import {makeRoam} from './roamview.js';
 import {makeArrivals,ARRIVALS} from './arrival.js';import {makeLiftEar} from './liftsound.js';import {underfoot} from './onfoot.js';
 import {keepOut,nearest,villageOf} from './village.js';
 import {makeHunt} from './finds.js';
+import {FULL as FULL_PILE,helpOut,makeDigger} from './dig.js';
+import {makeOutline,shovel} from './shovelview.js';
 import {makeFindsView} from './findsview.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeRider, restAs, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo, pace as speedOf, PIPE, pipeAt } from './rider.js';
@@ -472,7 +474,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       lastAir=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0;mountain.build(P.s-60,P.s+130);if(CREW.includes(view))mountain.build(P.s-420,P.s-60,true);
       left?.removeFromParent();left=null;me.bare=P.foot;me.equip(!P.foot);me.moved=null;
     }
-    kit();animateRide(P,me,course);carry(P,me);me.shadow.visible=false;
+    outline.show(null);kit();animateRide(P,me,course);carry(P,me);shovel(P,me);me.shadow.visible=false;
     if(f.cut)me.rest();
     drawGhost(f);
     // Snow is thrown up 60 times a second of the ride, however many pictures are drawn in that time.
@@ -505,8 +507,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(P.done&&P.onward&&!P.foot&&!course.open)keepOut(villageOf(course)?.walls,P); // on skis you glide along a lodge, not through it
     P.twoTap=P.surface==='air'&&P.held?doubleTap(P):'';
     if(dt&&!solo&&!split.on){marker.watch(P,where,course);study?.watch(P,course,dt,/^own\d/.test(where)?'':mountainOf(where)||rootOf(where));}
-    if(dt)hang.step(dt);if(dt&&P.gestT>0&&!hang.on&&(!P.foot||(P.gestT+=dt/secsOf(P.gest))>=1))P.gestT=P.gest=0;kit(); // away from the base a wave has to end too
-    together();animateRide(P,me,course);carry(P,me);me.shadow.visible=false;
+    if(dt)hang.step(dt);if(dt&&P.gestT>0&&!hang.on&&(!P.foot||(P.gestT+=dt/secsOf(P.gest))>=1))P.gestT=P.gest=0;dig.step(dt);outline.show(dig.plan());kit(); // away from the base a wave has to end too
+    together();animateRide(P,me,course);carry(P,me);shovel(P,me);me.shadow.visible=false;
     effects(was);if(dt)mark(P,me,mine,dt);
     hud(P);
   }
@@ -564,9 +566,9 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   // With friends, everyone sees the same computer riders, and each phone moves its share of them (herd.js).
   const herd=makeHerd(()=>bots);
   const sight=new THREE.Vector3(), unseen=(s,x)=>{sight.set(course.centre(s)+x,course.height(s,x)+1,s).project(cam);return sight.z>1||Math.abs(sight.x)>1.15||Math.abs(sight.y)>1.3;};
-  const empty=()=>{herd.clear();bots.forEach(b=>{b.shown=false;b.out=true;b.wait=0;b.first=true;b.waits=false;});others=[];crowd.hide(bots);};
+  const empty=()=>{for(const b of [...team_.keys()])done_(b);herd.clear();bots.forEach(b=>{b.shown=false;b.out=true;b.wait=0;b.first=true;b.waits=false;});others=[];crowd.hide(bots);};
   // Everyone finds a new place on the hill, because you have just arrived somewhere else.
-  const scatter=()=>{herd.clear();bots.forEach(b=>{b.out=true;b.shown=false;b.wait=0;b.first=true;b.waits=false;});};
+  const scatter=()=>{for(const b of [...team_.keys()])done_(b);herd.clear();bots.forEach(b=>{b.out=true;b.shown=false;b.wait=0;b.first=true;b.waits=false;});};
   // Making a rider takes a moment, so it is done one at a time while you stand still or are in the menu, before anyone needs them.
   let warming=0;const warm=()=>{clearTimeout(warming);if(!clothed)return;const all=bots.filter(b=>!b.vacant);const cap=device.phone?6:step<2?6:99, spare=all.filter(b=>b.r).length>=cap;if(!spare&&(!running||P.v<.5&&!reel))crowd.ready(all);if(!spare&&all.some(b=>!b.r))warming=setTimeout(warm,running?300:150);};
   /* Friends' riders (style.js) have three places of their own at the end of the list, so a saved replay still finds everyone else by their place in it.
@@ -706,6 +708,24 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const doable=makeDoable(); // what other things in the world put on your buttons (reach.js)
   const hang=makeHangout({P,friends:pals,haul:p=>haul(p,course),height:(s,x)=>deckAt(course,s,x)??course.height(s,x),size:()=>me?.H||1.75,door,room:()=>den&&den===seen?den:null,place:()=>split.on||solo||reel||!town.base||!town.folk||townOf?.c!==course?null:den&&den===seen&&indoors.folk?{base:den.base,folk:indoors.folk}:{base:town.base,folk:town.folk},
     mates:()=>[...friends.values()].filter(f=>f.here).map(f=>({s:f.p.s,x:f.p.x,gest:f.p.gestT>0?f.p.gest:0,name:f.name})),about:()=>hang.about?.()||{},lift:()=>hang.lift?.(),shop:()=>hang.shop?.()});
+  /* Shovels (dig.js): your own booters and trails on an open mountain. `team_` is the crew who dig with you, each at a job of their own. */
+  const outline=makeOutline(scene,(s,x)=>mountain.ground(s,x)), team_=new Map(), bare_=new Map();let tellDig=null;
+  const dig=makeDigger({P,course:()=>course,where:()=>where,store:(()=>{try{return localStorage;}catch{return null;}})(),
+    able:()=>mode==='ride'&&!!course.open&&!split.on&&!solo&&!reel&&!match&&!P.taught&&!P.lab&&!den&&!hang.busy&&!haunts.here&&!arrivals?.holds(),
+    say:(msg,ttl)=>Object.assign(P,{msg,ttl}),send:m=>tellDig?.(m),helpers:()=>[...team_.keys()].filter(b=>b.p.spadeK>.9).length,
+    heardCut:()=>(cues||=[]).push(['bite',.55]),thrown:f=>{(cues||=[]).push(['scoop',.6]);toss(P,f);}});
+  doable.add(p=>dig.acts(p));
+  // Snow off the blade, onto the pile.
+  function toss(p,f){const u=f.lip*.75, s=f.s+u*f.c, x=f.x+u*f.n, ds=s-p.s, dx=x-p.x;spray(course.centre(p.s)+p.x+dx*.35,p.y+.75,p.s+ds*.35,5,dx*.9,ds*.9,.75,.35);spray(course.centre(s)+x,course.height(s,x)+.1,s,3,0,0,.3,.6);}
+  /* Your crew see you digging and come over. Gives true while this one is busy with it, so nobody rides them meanwhile. */
+  function lend(b,dt,people){
+    let job=team_.get(b);const p=b.p, f=dig.site&&course.works?.shape(dig.site.id), near=Math.hypot(p.s-P.s,p.x-P.x);
+    if(!job&&!(b.lead&&f&&P.spadeK>.5&&f.dug.n<FULL_PILE-3&&near<18&&p.v<.6&&p.surface==='snow'&&!p.seated&&!(p.seat>0)&&!p.tumble&&!p.fix&&team_.size<3))return false;
+    if(!job&&b.r){const g=b.r.leave?.();if(g){scene.add(g);g.position.set(course.centre(p.s)+p.x,mountain.ground(p.s,p.x)-.02,p.s);g.rotation.y=(p.base||0)+p.turn+(p.board?p.yaw-p.turn:0);bare_.set(b,g);}}
+    const was=Math.floor((p.spadeT||0)+.34);job=helpOut(p,job||null,f,dt,course,people,!P.foot&&P.v>5||near>45);if(f&&p.spadeK>.6&&Math.floor(p.spadeT+.34)>was)toss(p,f);
+    if(job)team_.set(b,job);else done_(b);return !!job;
+  }
+  function done_(b){team_.delete(b);bare_.get(b)?.removeFromParent();bare_.delete(b);if(b.p.foot)Object.assign(b.p,{foot:false,spade:0,spadeK:0,spadeT:0});}
   /* The people around you are solid, remember what you do and throw snowballs (crowdlife.js). Everybody's memory of you stays on this device. */
   const social=makeSocial({friends:pals}), life=makeCrowdLife({P,scene,social,spray,host:document.getElementById('crewTags'),quiet:()=>!!hang.talk||document.getElementById('radio')?.hidden===false /* one voice at a time: small talk waits while you talk to somebody, and for the radio (radio.js) */,course:()=>course,tall:()=>me?.H||1.75,ground:(s,x)=>deckAt(course,s,x)??mountain.ground(s,x),
     hurtBase:(f,what,hit)=>town.folk?.knock(f,what==='down',hit.ns,hit.nx),
@@ -746,7 +766,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(!spot||!b.first&&toPal(spot.s,spot.x)<80){b.wait=.4+Math.random();b.tries=(b.tries||0)+1;if(b.tries>6)b.first=false;continue;}
       begin(b,course,spot,b.first);b.r?.caked.clear();b.out=b.first=false;b.tries=0;n++;
     }
-    for(const b of bots){if(b.out)continue;if(!b.by){if(b.waits){b.resting=.5;if(P.v>1.2||P.done)b.waits=false;}rideOn(b,course,dt,people);b.shown=true;}else if(!b.shown)continue;if(b.gap<45&&b.r?.root.visible){plume(b.p,b.r);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);}}
+    for(const b of bots){if(b.out)continue;if(!b.by){if(b.waits){b.resting=.5;if(P.v>1.2||P.done)b.waits=false;}if(!lend(b,dt,people))rideOn(b,course,dt,people);b.shown=true;}else if(!b.shown)continue;if(b.gap<45&&b.r?.root.visible){plume(b.p,b.r);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);}}
     others=bots.filter(b=>!b.out&&b.shown);
     // A friend costs as much to draw as a computer rider with a full body, so they come out of the same allowance.
     crowd.draw(others,course,Math.max(1,bodies({phone:device.phone,step})-pals.length));
@@ -799,7 +819,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       f.r.root.visible=f.here&&i<5&&f.gap<160;if(!f.r.root.visible)return;
       if(f.bare!==f.p.foot){f.bare=f.p.foot;f.r.equip(!f.p.foot);}
       f.p.clicks=f.r.onFeet.quick;f.r.clamps(closed(f.p,f.p.clicks));
-      dropped(f.p,dt);animateRide(f.p,f.r,course);carry(f.p,f.r);strew(f.p,f.r);
+      dropped(f.p,dt);animateRide(f.p,f.r,course);carry(f.p,f.r);shovel(f.p,f.r);strew(f.p,f.r);
       if(dt&&f.gap<45){plume(f.p,f.r);steps(f.p,f.r,f.mark||={},dt);f.r.caked.step(dt,f.p,f.p.surface==='air'?0:depthOf(course.snow(f.p.s,f.p.x)),outside.fall||0);}
       if(clear&&f.r.root.position.distanceTo(cam.position)<3.6)f.r.root.visible=false; // nobody blocks the view
     });
@@ -1145,7 +1165,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // The camera pad on a phone: a small pad for a big picture, so a slide goes further than on the picture itself.
     turn(dx, dy, held) { if (mode !== 'ride') return; gaze.drag = !!held || finger !== null && gaze.drag; if (dx || dy) gaze.swipe(dx, dy, eyeish(), P.foot, 2.2); },
     centre() { gaze.home = true; },
-    boots() { if (mode === 'ride') buckle(P); }, hang, pals, social, life, doable, weatherNow: () => ({ fall: now_?.fall || 0, night: !!mountain.dark }), bindings() { if (mode === 'ride' && !hang.busy) bindings(P); }, haul() { if (mode === 'ride' && !hang.busy) haul(P, course); }, regrip() { if (mode === 'ride' && !hang.busy) regrip(P); }, sit() { if (mode === 'ride' && !hang.busy) sit(P); }, crawl() { if (mode === 'ride' && !hang.busy) crawl(P); }, hop() { if (mode === 'ride' && !hang.busy) hop(P); }, reach: NEARBY,
+    boots() { if (mode === 'ride') buckle(P); }, hang, pals, social, life, doable, dig, set onDig(f) { tellDig = f; }, weatherNow: () => ({ fall: now_?.fall || 0, night: !!mountain.dark }), bindings() { if (mode === 'ride' && !hang.busy) bindings(P); }, haul() { if (mode === 'ride' && !hang.busy) haul(P, course); }, regrip() { if (mode === 'ride' && !hang.busy) regrip(P); }, sit() { if (mode === 'ride' && !hang.busy) sit(P); }, crawl() { if (mode === 'ride' && !hang.busy) crawl(P); }, hop() { if (mode === 'ride' && !hang.busy) hop(P); }, reach: NEARBY,
     capture(value){capture=value;},
     motion(value){calm=value;}, circle(on) { circling = on; if (!on) rest?.hold(); if (rest && alive()) linger(); },
     shake(...v){if(v.length)shaking=v[0];return shaking??((calm??reduced.matches)?0:1);},
