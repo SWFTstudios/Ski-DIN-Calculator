@@ -163,6 +163,28 @@ function showNews(resume) {
   sheet.addEventListener('close', () => { NEWS.seen(localStorage); if (resume && view === 'ride') setPaused(false); }, { once: true });
 }
 
+/* Versions that go live while you play: live.js. A card over the ride, a dot on Menu, and "New update" at the top of the pause menu. */
+let LIVE = null, toldOf = 0, renew = () => location.reload(), freshen = () => {};
+async function loadLive() {
+  const m = await import('./live.js'), list = await (await fetch('/updates.json')).json();
+  const told = () => {
+    $('rideHelp').classList.toggle('isNew', LIVE.fresh.length > 0); if (LIVE.waiting) $('newer').hidden = false;
+    const top = LIVE.fresh[0]; if (!top || toldOf === top.v) return; toldOf = top.v;
+    // On the card once you ride and nothing else is on it. Whoever finds it in the menu first doesn't need the card.
+    const t = setInterval(() => { if (toldOf !== top.v || LIVE.fresh[0]?.v !== top.v) return clearInterval(t); if (view === 'ride' && window.lapsReady && !SCHOOL.busy && tidings('New update', LIVE.words(top).title, 'Open the menu to see what changed.')) clearInterval(t); }, 1500);
+  };
+  LIVE = Object.assign(m.makeLive({ list, store: localStorage, isNew: !S.intro, told, ask: async v => { const r = await fetch('/api/live?v=' + v, { cache: 'no-store' }); return r.ok ? r.json() : null; } }), { words: e => m.words(e, LANG.id), when: e => m.when(e.at, LANG.id), history: () => m.history(LIVE.all, { esc, lang: LANG.id }) });
+  LIVE.show = (only, back) => {
+    const waiting = LIVE.waiting && !only, some = only ? LIVE.all.filter(e => e.v === only) : LIVE.fresh.length ? LIVE.fresh : waiting ? LIVE.all.filter(e => e.v > LIVE.version).slice(0, m.MOST) : LIVE.all.slice(0, 1); let again = back;
+    openSheet(m.deck(some, { esc, lang: LANG.id, waiting })); sheet.querySelectorAll('.newsRow img').forEach(i => i.onerror = () => { i.onerror = null; i.src = m.PLAIN; });
+    NEWS.wire(sheet.firstElementChild, () => shut(), waiting ? { end: 'Update now', act: () => { again = null; LIVE.saw(); $('sheet').querySelectorAll('button').forEach(b => b.disabled = true); renew(); } } : {});
+    if (waiting) freshen(); // fetched while you read, never while you ride
+    sheet.addEventListener('close', () => { if (!only) LIVE.saw(); again?.(); }, { once: true });
+  };
+  told(); setInterval(() => { if (!document.hidden) LIVE.look(); }, m.EVERY);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) LIVE.look(60000); }); addEventListener('hashchange', () => LIVE.look(60000));
+}
+
 /* Ski patrol, closed trails, your pass and the vending machines: patrolui.js. */
 let PATROL = null;
 async function loadPatrol() {
@@ -972,7 +994,8 @@ const plainMap=(el,id)=>import('./trailmap.js').then(m=>{const own=id.startsWith
 const handOver=next=>{const was=goOn;goOn=false;shut();setTimeout(()=>next(was));};
 const page=k=>({note:()=>CALLS.pages[k].note(),html:()=>CALLS.pages[k].html(),wire:(el,redraw)=>CALLS.pages[k].wire(el,redraw)}); // a page that lives in callsui.js
 const MENU={
-  news:{title:'What’s new',show:()=>!!NEWS,note:()=>'The newest update',html:()=>'<p>The newest things in the game, in a few slides.</p><button id="toNews" class="main">Show me</button>',wire:()=>$('toNews').onclick=()=>handOver(showNews)},
+  news:{title:'What’s new',show:()=>!!NEWS,note:()=>LIVE?`Version ${LIVE.version}`:'The newest update',html:()=>`<p>The newest things in the game, in a few slides.</p><button id="toNews" class="main">Show me</button>${LIVE?`<h3>Every version</h3><p>You are playing version ${LIVE.version}.</p>${LIVE.history()}`:''}`,
+    wire:el=>{$('toNews').onclick=()=>handOver(showNews);el.querySelectorAll('[data-version]').forEach(b=>b.onclick=()=>handOver(was=>LIVE.show(+b.dataset.version,()=>{rideOptions('news');goOn=was;})));}},
   academy:{title:'Lessons',note:()=>SCHOOL.on?'Leave or change lesson':'STEEZ! Academy',html:()=>`<p>Short lessons you ride yourself, from pushing off to your first rail.</p><a class="btn main" href="#learn" data-leave>All lessons</a>${SCHOOL.busy?'<a class="btn" href="#ride" data-leave>Leave the lesson and ride</a>':''}`},
   online:ONLINE.menu,
   contests:{title:'Contests',show:()=>!!CONTEST?.menu.show(),note:()=>CONTEST.menu.note(),html:()=>CONTEST.menu.html(),wire:(el,redraw)=>CONTEST.menu.wire(el,redraw)},
@@ -1116,7 +1139,7 @@ function rideOptions(first=''){
   const hillPic=hill&&PICK?.painted(hill.id)?hill.id:'', light=shadeNow;
   let side=PLAYMODE.sideOf(modeNow());const direct=first==='map'; // the small map was tapped while riding, so closing the big one rides on
   openSheet(`<div class="pauseMenu" style="--shade:${light()}"><canvas class="flakes" aria-hidden="true"></canvas>
-    <div class="menuHome" tabindex="-1"><header><p class="held"><i aria-hidden="true"></i>Paused${place?' · '+esc(place):''}${gameTime()?' · '+TIME.stamp():''}</p><h2>${esc(place&&name.startsWith(place+' · ')?name.slice(place.length+3):name)}</h2>${sofar?`<p class="sofar">${esc(sofar)}</p>`:''}</header>
+    <div class="menuHome" tabindex="-1"><header><p class="held"><i aria-hidden="true"></i>Paused${place?' · '+esc(place):''}${gameTime()?' · '+TIME.stamp():''}</p><h2>${esc(place&&name.startsWith(place+' · ')?name.slice(place.length+3):name)}</h2>${sofar?`<p class="sofar">${esc(sofar)}</p>`:''}<button class="freshOne" data-fresh hidden></button></header>
       <div class="sides" role="group" aria-label="Menu for"${SCHOOL.busy?' hidden':''}></div>
       <section class="window"><div class="modes" aria-label="Who you are playing with"></div>
         <button data-shut class="main">Keep riding</button>
@@ -1147,7 +1170,9 @@ function rideOptions(first=''){
   let look={}, leaving=false, modeWas='', cameFrom='', hubOf='';
   // Who you are playing with. It changes while the menu is open: a friend joins, or the signal goes.
   const modes=()=>{const el=root.querySelector('.modes'), html=PLAYMODE.status(modeNow(),{leaving,fixed:SCHOOL.busy});if(html===modeWas)return;const had=el.contains(document.activeElement)&&document.activeElement.dataset.mode;modeWas=el.innerHTML=html;if(had)(el.querySelector(`[data-mode="${had}"]`)||el.querySelector('button'))?.focus({preventScroll:true});};
-  modes();deal();const modeTick=setInterval(()=>{if(!root.isConnected)return clearInterval(modeTick);modes();if(!menuPage&&tilesNow()!==dealt)deal();},700);
+  // A new version, or one you have not looked at yet. It can also turn up while the menu is open.
+  let newsWas='';const latest=()=>{const el=root.querySelector('.freshOne'), top=LIVE&&(LIVE.fresh[0]||LIVE.waiting&&LIVE.all[0]), html=top?`<b>${LIVE.fresh.length?'New update':'Update ready'}</b><small><span>Version ${top.v}</span><time translate="no">${esc(LIVE.when(top))}</time></small>`:'';el.hidden=!top;if(html!==newsWas)el.innerHTML=newsWas=html;};
+  modes();deal();latest();const modeTick=setInterval(()=>{if(!root.isConnected)return clearInterval(modeTick);modes();latest();if(!menuPage&&tilesNow()!==dealt)deal();},700);
   const frame=()=>{
     if(root.classList.contains('looking')){W?.rest({look});return;}
     // In the middle of the window, which is the menu's own or the one beside a page.
@@ -1164,12 +1189,13 @@ function rideOptions(first=''){
   };
   const home=()=>{
     const looked=root.classList.contains('looking');PICK?.close();CONTROLS.forget();PHONE.hidden();menuPage=hubOf='';page.innerHTML='';root.classList.remove('inPage','onHub','looking');look={};leaving=false;modes();deal();frame();
-    (looked?$('lookOn'):cameFrom&&root.querySelector('nav '+cameFrom))?.focus({preventScroll:true});
+    (looked?$('lookOn'):cameFrom?root.querySelector('nav '+cameFrom):null)?.focus({preventScroll:true});
   };
   const change=async(key,to)=>{const wait=SET[key](to);if(wait?.then){page.setAttribute('aria-busy','true');const ok=await wait;page.removeAttribute('aria-busy');if(!page.isConnected||!menuPage)return;if(!ok){fill();if($('runMsg'))$('runMsg').textContent='Couldn’t load that run. Check your signal and try again.';return;}}const at=page.scrollTop;fill();page.scrollTop=at;page.querySelector(`select[data-set="${key}"],[data-set="${key}"][data-to="${to}"]`)?.focus({preventScroll:true});};
   root.onclick=e=>{
     const b=e.target.closest('button,a');if(!b)return;const d=b.dataset;
-    if(d.side){side=d.side;deal();}
+    if('fresh' in d)handOver(was=>LIVE.show(0,()=>{rideOptions();goOn=was;}));
+    else if(d.side){side=d.side;deal();}
     else if(d.mode){
       if(d.mode==='solo'){if(PARTY.on){shut();PARTY.leave();}else if(ONLINE.code){leaving=true;modes();}}
       else{leaving=false;if(d.mode==='leave'){ONLINE.leave();side='solo';}modes();deal();drawName();}
@@ -1960,7 +1986,7 @@ const SCHOOL=makeOnboard({
   play(k){if(k==='pad')usePad(true);else{usePad(false);setKeys(k==='keys');}}
 });
 readSetups();watchPads();addEventListener('hashchange', route); route(); ACCOUNT.boot();
-loadNews().catch(e => console.warn(e));
+loadNews().then(loadLive).catch(e => console.warn(e));
 CLIPS.all().then(async c => { clips = c; if (c.length) redrawClips(); CLOUD.run();
   for (const x of c) if (x.thumb === undefined) { const d = await CLIPS.bytes(x.id); if (d) await patchClip(x.id, { thumb: await CLIPS.thumb(d, x.type) }); redrawClips(); } // clips saved before thumbnails
 }).catch(() => {});
@@ -1968,12 +1994,14 @@ addEventListener('online', () => CLOUD.refresh());
 start3d().then(() => { teach(location.hash.startsWith('#pov-')); drawStill(); });
 /* A phone keeps the game open for days, and an open page keeps running the version it started with. So look for a new one whenever
    you come back to it. If you are in the middle of something you get a button; otherwise it just starts the new one. */
+$('newer').onclick=()=>renew();
 if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
   let newer=false, checked=false, looked=Date.now();
   const busy=()=>BUILD?.on||REALM?.on||view==='replay'||sheet.open||W?.record()!=null||!!ONLINE.code||PARTY.on;
   const start=async()=>{if(W?.record()!=null){W.record(false);await new Promise(ok=>setTimeout(ok,500));}location.reload();};
   const look=()=>{if(Date.now()-looked<60000)return;looked=Date.now();checked=true;navigator.serviceWorker.getRegistration().then(r=>r?.update()).catch(()=>{});};
-  $('newer').onclick=start;
+  $('newer').onclick=start;renew=start;
+  freshen=()=>{checked=true;looked=Date.now();navigator.serviceWorker.getRegistration().then(r=>r?.update()).catch(()=>{});};
   // An update found while the page was loading doesn't count: that page already came fresh from the network.
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(checked){newer=true;$('newer').hidden=false;}});
   addEventListener('hashchange',look);

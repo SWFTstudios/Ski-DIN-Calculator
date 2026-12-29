@@ -19,13 +19,14 @@ export const slidesFor = (has, keys) => SLIDES.filter(s => !s.needs || has(s.nee
 export const deck = (list, esc) => `<div class="newsDeck"><header><p>Update</p><h2>Here’s what to look out for</h2></header>
   <div class="newsRow" tabindex="-1">${list.map((s, i) => `<article aria-label="${i + 1} / ${list.length}"><img src="${s.pic}" alt="" width="800" height="500" decoding="async"><h3>${esc(s.title)}</h3><p>${esc(s.line)}</p><p class="newsTip">${esc(s.tip)}</p></article>`).join('')}</div>
   <footer><button data-news="skip">Skip</button><i aria-hidden="true">${list.map(() => '<b></b>').join('')}</i><button data-news="next" class="main">Next</button></footer></div>`;
-export function wire(root, done) {
-  const row = root.querySelector('.newsRow'), dots = [...root.querySelectorAll('footer b')], next = root.querySelector('[data-news=next]'), skip = root.querySelector('[data-news=skip]'), last = dots.length - 1;
+/* `end` is the word on the last button, `act` what it does if that is more than closing, and then the other button stays. */
+export function wire(root, done, { end = 'Got it', act } = {}) {
+  const row = root.querySelector('.newsRow'), dots = [...root.querySelectorAll('footer b')], next = root.querySelector('[data-news=next]'), skip = root.querySelector('[data-news=skip]'), last = row.children.length - 1;
   let at = -1;
-  const show = i => { if (i === at) return; at = i; dots.forEach((d, n) => d.classList.toggle('on', n === i)); next.textContent = i === last ? 'Got it' : 'Next'; skip.style.visibility = i === last ? 'hidden' : ''; [...row.children].forEach((a, n) => { a.inert = n !== i; }); };
+  const show = i => { if (i === at) return; at = i; dots.forEach((d, n) => d.classList.toggle('on', n === i)); next.textContent = i === last ? end : 'Next'; skip.style.visibility = i === last && !act ? 'hidden' : ''; [...row.children].forEach((a, n) => { a.inert = n !== i; }); };
   const go = i => { const to = Math.max(0, Math.min(last, i)); row.scrollTo({ left: to * row.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); show(to); };
   let settle; row.addEventListener('scroll', () => { clearTimeout(settle); settle = setTimeout(() => show(Math.round(row.scrollLeft / row.clientWidth)), 90); }, { passive: true });
-  next.onclick = () => at === last ? done() : go(at + 1); skip.onclick = done;
+  next.onclick = () => at === last ? (act || done)() : go(at + 1); skip.onclick = done;
   root.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); go(at + d); } };
   show(0); next.focus({ preventScroll: true });
 }
