@@ -106,7 +106,7 @@ export function makeContests(app){
   function finish(el){
     if(!on()||!match.over||match.jam&&match.last)return false;const m=match;settle();
     shown=(m.settled?1:0)+'|'+m.run+'|'+m.rivals.filter(r=>r.over).length+(m.alone?JSON.stringify(app.group.field()):'');
-    const had=el.contains(document.activeElement)&&document.activeElement.dataset.c, mine=m.me.runs.at(-1), lt=x=>`<li class="${x.you?'you':''}"${x.colour?` style="--c:${x.colour}"`:''}><span>${x.n}</span><b>${esc(x.name)}</b><small>${x.mid}</small><i>${x.end}</i></li>`;
+    const had=el.contains(document.activeElement)&&document.activeElement.dataset.c, mine=m.me.runs.at(-1), lt=x=>`<li class="${x.you?'you':''}"${x.colour?` style="--c:${x.colour}"`:''}><span>${x.n}</span><b${FLAGS.attr(x.flag)}>${esc(x.name)}</b><small>${x.mid}</small><i>${x.end}</i></li>`;
     let rows, head, under='';
     if(m.alone){
       const all=[{name:'You',you:true,v:m.race?mine.time:mine.score},...app.group.field()].sort((a,b)=>(a.v==null)-(b.v==null)||(m.race?a.v-b.v:b.v-a.v)), done=all.every(o=>o.v!=null||o.away), at=all.findIndex(o=>o.you);

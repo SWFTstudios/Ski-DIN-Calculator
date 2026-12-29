@@ -98,7 +98,7 @@ export async function admit(room, ws, uid) {
   const L = await room.ctx.storage.get('lobby'), g = L?.guests[uid]; if (!g) return false;
   room.ctx.acceptWebSocket(ws); ws.serializeAttachment({ uid, party: g.party }); return true;
 }
-const clean = (c, name) => { const look = c.look; if (look.wear?.body) { delete look.wear.body.tall; delete look.wear.body.build; } return { ...c, name, look, run: RUN.test(c.run) ? c.run : 'own' }; };
+const clean = (c, name) => { const look = c.look; delete look.flag; if (look.wear?.body) { delete look.wear.body.tall; delete look.wear.body.build; } return { ...c, name, look, run: RUN.test(c.run) ? c.run : 'own' }; };
 const shown = ({ uid, party, cut, ...a }, to) => ({ ...a, ...party === to.party ? { mate: true } : {} });
 export async function hear(room, ws, me, m, card) {
   const others = () => room.riders().filter(([w, a]) => w !== ws && !(me.cut || []).includes(a.n));

@@ -61,3 +61,14 @@
 /* The talk you are in: a bit wider, and the tail goes to whoever says it. Yours is green. */
 #crewTags .bubble.ours{max-width:min(320px,66vw);transform-origin:var(--t,50%) calc(100% + 12px);z-index:2}#crewTags .bubble.ours.long{max-width:min(560px,82vw)}#crewTags .bubble.ours.you{--b:#ceff29;max-width:min(260px,52vw);z-index:1}#crewTags .bubble.ours::before,#crewTags .bubble.ours::after{left:var(--t,50%)}#crewTags .bubble.ours.up::before,#crewTags .bubble.ours.up::after{display:none}#crewTags .bubble.ours span{white-space:pre-line}
 .duo #crewTags>:not(.ours){display:none}
+
+/* A nation's flag (flags.js) after a name, and the page you pick it on. */
+[data-flag]::after{content:"";display:inline-block;width:1.36em;aspect-ratio:4/3;margin-left:.42em;vertical-align:-.12em;border-radius:2px;background:url(flags.webp) var(--fx) var(--fy)/1600% auto;box-shadow:0 0 0 1px #14181b40}
+.flagPick{display:grid;gap:12px}.flagPick p{margin:0}.flagPick [role=status]:empty{display:none}.flagPick input{width:100%;margin-top:5px}
+.flagGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:8px}
+.flagGrid button{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 12px;text-align:left;justify-content:flex-start;overflow-wrap:anywhere;content-visibility:auto;contain-intrinsic-size:auto 60px}
+.flagGrid button[aria-pressed=true]{outline:3px solid var(--acc,#ceff29);outline-offset:-3px}
+.flagGrid i{flex:none;font-size:30px;line-height:1}.flagGrid i::after{display:block;margin:0}.flagGrid i.none{width:1.36em;aspect-ratio:4/3;border:2px dashed currentColor;border-radius:3px;opacity:.5}
+.flagGrid small{display:block;font-weight:500;opacity:.75}
+#sheet .flagDone{position:sticky;bottom:calc(-28px - env(safe-area-inset-bottom,0px));margin:12px 0 0;padding:10px 0 calc(28px + env(safe-area-inset-bottom,0px));background:inherit}#sheet .flagDone button{width:100%}
+h1[data-flag]::after{font-size:.55em;margin-left:.5em;vertical-align:.06em}

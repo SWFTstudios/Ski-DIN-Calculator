@@ -25,7 +25,7 @@ if (location.hash === '#try-jam' && /^(pr-|localhost)/.test(location.hostname)) 
 } catch {} }
 const { DISC, LEVELS, all, byId } = TRICKS, DISCS = { all: 'All-round', ...DISC };
 const KITS = WARDROBE.KITS;
-const WEAR = ['jacket', 'pants', 'helmet', 'skin'], pickWear = o => Object.fromEntries(WEAR.filter(k => o?.[k]).map(k => [k, o[k]]));
+const WEAR = ['jacket', 'pants', 'helmet', 'skin', 'flag'], pickWear = o => Object.fromEntries(WEAR.filter(k => o?.[k]).map(k => [k, o[k]]));
 // Riders saved before outfits: the old starting colours move to the new starting outfit, colours someone chose are kept.
 const dressed = p => !p || p.kit || !p.jacket ? p : p.jacket === '#ff5a2b' && p.pants === '#101a3c' && p.helmet === '#f4f6ff' ? { ...p, ...pickWear(KITS.night), kit: 'night' } : { ...p, kit: 'plain' };
 // A rider is a skin, the colours changed on it, and the pieces swapped in from the wardrobe.
@@ -62,7 +62,7 @@ const ONLINE = makeOnline({
   gate: go => ENTRY.ask(go),
   esc, world: () => W, name: n => { if (n !== undefined && n !== S.name) { S.name = n; save(); if (W) W.meTag.firstChild.textContent = n; } return S.name; },
   me: () => PARTY.on ? PARTY.me() : ({ name: S.name, sport: own().sport, goofy: own().goofy, poles: polesOn(), run: W?.currentRun() || S.run || 'laps', look: { ...pickWear(own()), kit: own().kit, wear: WARDROBE.clean(own().wear) } }),
-  dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }), lines: () => W?.hang.lines,
+  flag: () => S.flag, dress: c => ({ sport: c.sport, goofy: c.goofy, poles: c.poles, ...lookOf(dressed({ ...pickWear(BLANK), ...c.look })) }), lines: () => W?.hang.lines,
   riding: () => view === 'ride', paused: () => paused, run: r => goRun(r),
   ride: () => { clearPads(); if (sheet.open) shut(); if (view !== 'ride') location.hash = 'ride'; setPaused(false); PARTY.ride(); }, clear: () => clearPads(),
   ghost: id => GHOSTS.got(id), guest: id => GUESTS.got(id), sheet: h => overRide(h), contest: id => CONTEST?.find(id), enter: (id, x) => CONTEST.among(id, x), back: () => { goOn = true; if (sheet.open) shut(); if (view === 'ride') setPaused(false); },
@@ -102,7 +102,7 @@ async function openBuilder() {
   // Worlds other people built: your library, the gallery, races on them, and riding there with whoever is about.
   (await import('./mylibrary.js')).loadLibrary(); RACE_ = await import('./race.js');
   RACE = (await import('./racing.js')).makeRacing({ ...app, box: $('v-ride'), user: () => ACCOUNT.user(), card: () => ({ name: S.name || 'Rider', look: { ...pickWear(S), kit: S.kit, wear: WARDROBE.clean(S.wear) } }), lastTake: () => STUDIO.takes().find(t => t.id === lastTake), rivals: l => GHOSTS.rivals(l),
-    board: (...a) => GALLERY.board(...a), group: { get code() { return ONLINE.code; }, send: m => ONLINE.send(m), me: () => ONLINE.me(), names: () => ONLINE.names() } });
+    board: (...a) => GALLERY.board(...a), group: { get code() { return ONLINE.code; }, send: m => ONLINE.send(m), me: () => ONLINE.me(), names: () => ONLINE.names(), flags: () => ONLINE.flags() }, flag: () => S.flag });
   GALLERY = (await import('./gallery.js')).makeGallery({ ...app, call: (...a) => ACCOUNT.call(...a), user: () => ACCOUNT.user(), realm: REALM, park: BUILD, race: RACE, meet: (...a) => ONLINE.meet(...a), here: () => ONLINE.pub?.id });
 }
 function openPark() { if (!sentPark || !BUILD || !W || SCHOOL.busy || PARTY.on) return; const h = sentPark, to = h.startsWith('#world-') ? REALM : BUILD; sentPark = ''; if (view !== 'ride') { location.hash = 'ride'; setTimeout(() => to.got(h), 60); } else to.got(h); }
@@ -241,7 +241,7 @@ async function loadSaves() {
 }
 
 /* Your story crew on the hill with you, and riding as one of them: squad.js and squadui.js. */
-const tagName = () => SQUAD?.name || S.name || 'You';
+const tagName = () => SQUAD?.name || S.name || 'You', tagFlag = () => FLAGS.on(W?.meTag?.firstChild, SQUAD?.name ? '' : S.flag);
 async function loadSquad() {
   SQUAD = (await import('./squadui.js')).makeSquad({
     S: () => S, save, world: () => W, bots: BOTS, homes: HOMES, look: o => lookOf(o), motion: k => byId[k].motion, choice,
@@ -266,7 +266,7 @@ async function loadFinds() {
 /* Contests against the computer or your group: contestui.js. #contest opens the list and #contest-<id> goes straight to a start gate. */
 let CONTEST = null, called4 = '';
 // In a contest you can wear something else (contestui.js), on the body you always have.
-let competing = false; const outfitNow = () => competing && S.compete ? { ...S, ...S.compete, skin: S.skin, wear: { ...S.compete.wear, ...S.wear?.body && { body: S.wear.body } } } : S;
+let competing = false; const outfitNow = () => competing && S.compete ? { ...S, ...S.compete, skin: S.skin, flag: S.flag, wear: { ...S.compete.wear, ...S.wear?.body && { body: S.wear.body } } } : S;
 const contestLink = () => { const m = location.hash.match(/^#contests?(?:-([\w-]{1,40}))?$/); if (!m) return; called4 = m[1] || 'list'; history.replaceState(null, '', '/play#ride'); };
 contestLink(); addEventListener('hashchange', () => { contestLink(); setTimeout(openContest); });
 function openContest() {
@@ -302,7 +302,7 @@ let studyFit=null, HELP=null; // HELP: how much the game helps you ride (helpui.
 // What the release chart gives for your own gear. In the game it only decides when a ski pops off.
 const dinFit = () => { const g = gear(), d = S.sport === 'ski' && mine(g, 'bsl') && mine(g, 'lb', 'kg') ? DIN.calc(g) : null; return d?.ok ? d.z : 0; };
 const dinUsual = () => dinFit() || W?.stats()?.dinFit || 6, dinSays = () => S.din || dinUsual() + ' (suggested)';
-const rider = () => { if (view === 'u' && guest) return guestRider(); const crew = S.as && BOTS.find(b => b.name.toLowerCase() === S.as), g = crew ? { inches: crew.cm / 2.54, lb: crew.kg * 2.2046 } : gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(outfitNow()), ...(crew ? {} : { ride: SHAPE?.setupOf(SCHOOL.busy && g.mono ? { ...g, mono: null } : g, S.sport === 'board'), fitted: S.mount?.[S.sport] }), scan: S.scan, ...(hatOff && fitting && rail === 'hair' ? { hat: 'none', eyes: 'none', face: 'bare', scan: { ...S.scan, hat: '' } } : {}), base: fitting && (peeled && rail === 'body' || rail === 'boots'), poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : S.cell?.on ? { cell: cellSet() } : {}), assist:SCHOOL.busy?'beginner':HELP?HELP.word():S.assist, help:SCHOOL.busy||!HELP?null:HELP.now(), slow:SCHOOL.busy||!HELP?1:HELP.slow(), tricks:SCHOOL.busy?'guided':S.tricks, din:SCHOOL.busy?99:S.din||0, dinFit:dinFit()||0, calm:S.calm, shake:S.shake, ...(view==='trick'?studyFit:null) }; };
+const rider = () => { if (view === 'u' && guest) return guestRider(); const crew = S.as && BOTS.find(b => b.name.toLowerCase() === S.as), g = crew ? { inches: crew.cm / 2.54, lb: crew.kg * 2.2046 } : gear(); return { sport: S.sport, goofy: S.goofy, cm: g.inches ? g.inches * 2.54 : 175, kg: g.lb ? g.lb / 2.2046 : 74, skiLen: g.len, tip: g.tip, waist: g.waist, tail: g.tail, twin: g.twin !== 'no', mount: g.mount, bsl: g.bsl, boardLen: S.boardLen, ...lookOf(outfitNow()), ...(crew ? { flag: undefined } : { ride: SHAPE?.setupOf(SCHOOL.busy && g.mono ? { ...g, mono: null } : g, S.sport === 'board'), fitted: S.mount?.[S.sport] }), scan: S.scan, ...(hatOff && fitting && rail === 'hair' ? { hat: 'none', eyes: 'none', face: 'bare', scan: { ...S.scan, hat: '' } } : {}), base: fitting && (peeled && rail === 'body' || rail === 'boots'), poles: polesOn(), ...(S.selfie?.on ? { selfie: poleSet() } : S.cell?.on ? { cell: cellSet() } : {}), assist:SCHOOL.busy?'beginner':HELP?HELP.word():S.assist, help:SCHOOL.busy||!HELP?null:HELP.now(), slow:SCHOOL.busy||!HELP?1:HELP.slow(), tricks:SCHOOL.busy?'guided':S.tricks, din:SCHOOL.busy?99:S.din||0, dinFit:dinFit()||0, calm:S.calm, shake:S.shake, ...(view==='trick'?studyFit:null) }; };
 const B = (name, sport, look, ids) => ({ ...WARDROBE.BASE, ...look, name, sport, ids, bag: ids.map(i => byId[i].motion), poles: false });
 // The first four are your story crew. `kit` says which skin they wear, so the wardrobe can carry on from it.
 const BOTS = [
@@ -387,7 +387,7 @@ async function start3d() {
     const meTag = tag(tagName(), 'you', () => location.hash = 'me');
     HELP = (await import('./helpui.js')).makeHelpUI({ state: () => S, save, redraw: () => redraw(), quiet: () => SCHOOL.busy || PARTY.on || !!CONTEST?.on || !!STORY?.on, choice, choose, note: $('handNote'), tip: $('helpTip') }); Object.assign(SET, HELP.set);
     COURSE = await import('./course.js'); { const steps = [loadTime, openBuilder, openContests, loadStory, loadCalls, loadSquad, () => loadFinds().catch(e => console.warn(e))]; for (const [i, f] of steps.entries()) { LOADING.stage('pieces', .3 + .7 * i / steps.length); await f(); } } LOADING.stage('world'); await new Promise(ok => setTimeout(ok, 30)); /* let the bar be drawn: the next step takes a moment */
-    W = await LOADING.sure(async () => m.makeWorld($('canvas'), { hud, each: radioTick, cheer: (list, n) => FINDS?.cheer(list, n), taped, graphics: S.graphics || 'auto', helmetLamp: S.lamp !== 'off', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, hour: () => TIME.hour(), weather: { time: S.time || 'go', sky: S.sky }, input: (dt, p) => { padTick(); keys.feet(!!keySet?.feet && !SCHOOL.busy); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } })); W.meTag = meTag; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
+    W = await LOADING.sure(async () => m.makeWorld($('canvas'), { hud, each: radioTick, cheer: (list, n) => FINDS?.cheer(list, n), taped, graphics: S.graphics || 'auto', helmetLamp: S.lamp !== 'off', arriving: o => ARRIVE.show(o), turned: lift => { turnKey = 'turned'; navigator.vibrate?.(12); if (lift) ARRIVE.go(); }, hear: (p, env) => SOUND?.hear(p, env), run: first, hour: () => TIME.hour(), weather: { time: S.time || 'go', sky: S.sky }, input: (dt, p) => { padTick(); keys.feet(!!keySet?.feet && !SCHOOL.busy); PHONE.look(dt); if (!SCHOOL.watching) PHONE.on ? PHONE.step(dt) : (padOn ? padKeys : keys).step(dt, p); else if (PHONE.on) PHONE.step(dt); SCHOOL.tick(dt, p); feelRide(dt, p); }, labels: { guide, me: meTag } })); W.meTag = meTag; tagFlag(); if (matchMedia('(prefers-reduced-motion:reduce)').matches) { W.still(true); paused=true; drawRide(); }
     W.capture((await import('./motion.js')).savedMotion()); W.action(S.action); W.goggles(!S.clear); W.circle(S.circle !== false); W.water(!S.dry, !S.rub); W.view(S.cam || 'mid'); W.setMe(rider()); drawRide(); W.crowd(S.crowd || 'real'); W.party(S.baseMusic !== 'off'); W.setBots(Object.assign([...BOTS.map((b, i) => ({ ...b, el: tag(`${b.name}, robot`, '', () => botSheet(i)) })), ...(await import('./crowd.js')).CAST.map(b => ({ ...WARDROBE.BASE, ...KITS[b.kit], ...b }))], { seats: [0, 1, 2].map(() => GUESTS.tag()) })); SQUAD.sync(); if (W.openRun(W.currentRun())) W.resetRun(); /* free roam starts at a trail, not at the corner of the map */
     W.onDig = m => ONLINE.dig(m); // booters you shovel, for friends on the same mountain (dig.js)
     import('./handsui.js').then(m => { HANDS = m.makeHandsUI({ world: () => W, host: $('v-ride'), run: k => (HANG?.run[k] || doKey[k])?.(), hang: () => HANG, company: () => ONLINE.company, names, esc, open: clearPads }); }).catch(e => console.error(e));
@@ -418,7 +418,7 @@ async function keepLands() {
     try { await (await fetch(`/land/${id}.js`, { priority: 'low' })).arrayBuffer(); } catch { kept.delete(id); return; }
   }
 }
-const redraw = () => { if (PARTY.on) return PARTY.refresh(); if (W && view !== 'replay') { W.setMe(rider()); W.meTag.firstChild.textContent = tagName(); sync3d(); ONLINE.changed(); } };
+const redraw = () => { if (PARTY.on) return PARTY.refresh(); if (W && view !== 'replay') { W.setMe(rider()); W.meTag.firstChild.textContent = tagName(); tagFlag(); sync3d(); ONLINE.changed(); } };
 
 /* ---------- pages ---------- */
 /* Distances in rider.js space. Short loops automatically stretch to a watchable duration. */
@@ -898,6 +898,9 @@ const spots=()=>Object.fromEntries([...new Set((W?.features()||[]).map(f=>f.name
 // The languages, each by its own name. lang.js does the rest.
 const languages=()=>`<fieldset class="choice" id="language"><legend>Language</legend><div translate="no">${Object.entries(LANG.LIST).map(([v,n])=>`<button data-lang="${v}" lang="${v}" aria-pressed="${LANG.id===v}">${n}</button>`).join('')}</div></fieldset><p id="langMsg" role="status"></p>`;
 const pickLanguage=(el,fill)=>el.querySelectorAll('[data-lang]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const to=b.dataset.lang, ok=await LANG.use(to);if(!el.isConnected)return;if(!ok){el.querySelector('#langMsg').textContent='Couldn’t load that language. Check your signal and try again.';return;}fill();el.querySelector(`[data-lang="${to}"]`)?.focus({preventScroll:true});});
+/* Your nation's flag (flags.js), beside your name and as a patch on your jacket. None until you pick one. */
+const setFlag=c=>{if(FLAGS.has(c))S.flag=c;else delete S.flag;save();W?.setMe(rider());tagFlag();ONLINE.changed();if(view==='me'&&!fitting&&!tuning&&!rigging&&!coloring)FLAGS.on($('v-me').querySelector('h1'),S.flag);};
+const flagSheet=()=>{openSheet(`<h2>Your flag</h2>${FLAGS.page()}<p class="flagDone"><button data-shut class="main">Done</button></p>`);FLAGS.wire(sheet,S.flag,setFlag);sheet.focus({preventScroll:true});/* no keyboard over the flags until you want to type */};
 const langSheet=()=>{openSheet(`<h2>Language</h2>${languages()}<p><button data-shut class="main">Got it</button></p>`);const fill=()=>sheet.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===LANG.id));pickLanguage(sheet,fill);};
 const SET={
   earn:v=>{S.earn=v==='1';save();},
@@ -1065,6 +1068,7 @@ const MENU={
     html:()=>{const g=W?.graphics();return `${choice('graphics','How it looks',LOOKS,S.graphics||'auto')}
       <small>${{auto:g?.phone?'Watches how smoothly your phone draws the ride and eases the picture when it has to.':'Fits the picture to your computer and screen, and eases it when the ride stops being smooth. It goes up again while you stand still.',best:g?.phone?'Solid trees, long shadows and glinting snow. Made for strong computers, so it may be slow on a phone.':'Solid trees, long shadows and glinting snow, even if it runs slower.',light:'A plainer picture that runs smoothly. Good for AirPlay, older computers and low battery.'}[S.graphics||'auto']}</small>
       ${g?`<small>Now: ${g.now}${W.fps()?`, ${W.fps()} frames a second`:''}</small>`:''}`;}},
+  flag:{title:'Your flag',note:()=>FLAGS.name(S.flag)||'Pick your nation',html:()=>FLAGS.page(),wire:el=>FLAGS.wire(el,S.flag,setFlag)},
   colors:{title:'Colors',note:()=>S.colors?Object.keys(PALETTES).find(n=>PALETTES[n].join()===S.colors.main+','+S.colors.second)||'Your own':'Lime',html:()=>colorsHtml(),wire:(el,fill)=>wireColors(el,fill)},
   rumble:{title:'Vibration',note:()=>({off:'Off',low:'Light'})[S.rumble]||'Full',
     html:()=>{const at=pad();return `${choice('rumble','Feel the snow',{off:'Off',low:'Light',mid:'Full'},S.rumble||'mid')}<small>The snow under your skis, the crouch before a pop, takeoffs, landings and rails. A tap tells you when to let go at the lip.</small>
@@ -1122,7 +1126,7 @@ const DOORS={
   contests:['Contests','Slopestyle, halfpipe and races',['contests']],
   friends:['Friends','Ride together or split the screen',['online','ghosts','riders','party','match']],
   film:['Film','Your runs, replays and films',['record','film']],
-  rider:['Rider','Riding help, skis or board, colors',['aid','rider','colors']],
+  rider:['Rider','Riding help, your flag, colors',['aid','rider','flag','colors']],
   learn:['Learn','Lessons and how to play the game',['academy','news','help']],
   controls:['Controls','Keys, controller, phone',['keyboard','controls','controller','phone','rumble']],
   settings:['Settings','Sound, camera and picture',['sound','camera','graphics','speed','language','screen','landing']]
@@ -1303,8 +1307,8 @@ function drawMe() {
   if (coloring) return drawColors();
   const g = gear(), kit = (a, b, c) => [g[a], g[b], g[c]].filter(Boolean).join(' '), landed = sportTricks().filter(t => st(t.id) === 2).sort((a, b) => b.level - a.level), din = S.sport === 'ski' && mine(g, 'bsl') && mine(g, 'lb', 'kg') ? DIN.calc(g) : null;
   const facts = S.sport === 'ski' ? [['Skis', kit('skiBrand', 'skiModel', 'skiYear') || 'Not added'], ['Boots', kit('bootBrand', 'bootModel', 'bootYear') || 'Not added'], ['DIN', din?.ok ? din.z : 'Finish your gear to see it']] : [['Board', [g.board?.brand, g.board?.model, S.boardLen ? S.boardLen + ' cm' : ''].filter(Boolean).join(' ') || 'Not added'], ['Stance', S.goofy ? 'Goofy, right foot forward' : 'Regular, left foot forward']];
-  $('v-me').innerHTML = `<div class="row" style="justify-content:space-between"><h1${S.name ? ' translate="no"' : ''}>${esc(S.name || 'Your rider')}</h1><button data-edit>Edit</button></div><p class="soft">${S.sport === 'ski' ? 'Skier' : 'Snowboarder'}, ${DISCS[S.disc].toLowerCase()}, ${levelName().toLowerCase()}</p>
-  <div class="appRow"><a class="btn" href="#colors">Colors</a>${installed() ? '' : FULL.can ? '<button data-full>Full screen</button>' : '<button id="fullHow">Full screen</button>'}<button data-langs>Language</button></div>
+  $('v-me').innerHTML = `<div class="row" style="justify-content:space-between"><h1${S.name ? ' translate="no"' : ''}${FLAGS.attr(S.flag)}>${esc(S.name || 'Your rider')}</h1><button data-edit>Edit</button></div><p class="soft">${S.sport === 'ski' ? 'Skier' : 'Snowboarder'}, ${DISCS[S.disc].toLowerCase()}, ${levelName().toLowerCase()}</p>
+  <div class="appRow"><a class="btn" href="#colors">Colors</a>${installed() ? '' : FULL.can ? '<button data-full>Full screen</button>' : '<button id="fullHow">Full screen</button>'}<button data-flags>Your flag</button><button data-langs>Language</button></div>
   ${stats(S.sport, S.status)}
   <h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Mark a trick as landed and it goes in here. Practise the timing in Free Ride.</p><button data-quick class="main">Add what I can already do</button>'}${landed.length ? '<p><button data-quick>Add more</button></p>' : ''}
   <h2>Gear</h2><dl class="facts">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl><div class="appRow"><a class="btn" href="#gear">Wardrobe</a><a class="btn" href="#rig">${S.sport === 'ski' ? 'My skis' : 'My board'}</a>${S.sport === 'ski' ? '<a class="btn" href="#setup">Ski setup</a>' : ''}</div>
@@ -1329,7 +1333,7 @@ function drawColors() {
   $('v-me').innerHTML = `<div class="row" style="justify-content:space-between"><h1>Colors</h1><a class="btn main" href="#me">Done</a></div><div id="colorPage"></div>`;
   const page = $('colorPage'), fill = () => { page.innerHTML = colorsHtml(); wireColors(page, fill); }; fill();
 }
-document.addEventListener('click', e => { if (e.target.closest('[data-langs]')) langSheet(); });
+document.addEventListener('click', e => { if (e.target.closest('[data-langs]')) langSheet(); if (e.target.closest('[data-flags]')) flagSheet(); });
 addEventListener('steez-lang', () => { if (view === 'start') draw.start(); });
 $('v-me').addEventListener('click', e => { if (e.target.closest('#fullHow')) openSheet(`<h2>Full screen</h2>${MENU.screen.html()}<p><button data-shut class="main">Got it</button></p>`); });
 /* ---------- gear ---------- the wardrobe (#gear, and #wardrobe from older links) and the ski setup (#setup) are one section.
@@ -1525,7 +1529,7 @@ const stats = (sport, status) => `<div class="stats">${TRICKS.attributes(sport, 
 function drawGuest() { // someone's public profile
   const u = guest, h = guestH; if (!u) { $('v-u').innerHTML = `<p class="soft" role="status">${u === null ? 'Loading…' : u === false ? 'This profile is private or doesn’t exist.' : 'No connection. Try again when you have signal.'}</p>`; return; }
   const landed = all.filter(t => t.sport === u.sport && u.status[t.id] === 2).sort((a, b) => b.level - a.level), l = TRICKS.levelOf(u.sport, DISCS[u.disc] ? u.disc : 'all', u.status), kit = (...k) => k.map(x => u.gear[x]).filter(Boolean).join(' '), rows = u.sport === 'ski' ? [['Skis', kit('skiBrand', 'skiModel', 'skiYear')], ['Boots', kit('bootBrand', 'bootModel', 'bootYear')]].filter(r => r[1]) : [];
-  $('v-u').innerHTML = `<h1 translate="no">${esc(u.name || h)}</h1><p class="soft">@${esc(u.handle)}. ${u.sport === 'ski' ? 'Skier' : 'Snowboarder'}${l ? ', ' + LEVELS[l].toLowerCase() : ''}</p>${stats(u.sport, u.status)}<h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Nothing landed yet.</p>'}${u.clips?.length ? `<h2>Clips</h2>${clipGrid(u.clips.map(online))}` : ''}${rows.length ? `<h2>Setup</h2><dl class="facts">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : ''}${SAFETY.profile()}`; }
+  $('v-u').innerHTML = `<h1 translate="no"${FLAGS.attr(u.look?.flag)}>${esc(u.name || h)}</h1><p class="soft">@${esc(u.handle)}. ${u.sport === 'ski' ? 'Skier' : 'Snowboarder'}${l ? ', ' + LEVELS[l].toLowerCase() : ''}</p>${stats(u.sport, u.status)}<h2>Bag of tricks</h2>${landed.length ? `<div class="pills">${landed.map(t => `<button data-open="${t.id}">${t.name}</button>`).join('')}</div>` : '<p class="soft">Nothing landed yet.</p>'}${u.clips?.length ? `<h2>Clips</h2>${clipGrid(u.clips.map(online))}` : ''}${rows.length ? `<h2>Setup</h2><dl class="facts">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : ''}${SAFETY.profile()}`; }
 function openGuest(h) { guest = null; guestH = h; ACCOUNT.profile(h).then(r => r.ok ? r : r.status === 404 ? false : undefined, () => undefined).then(r => { if (guestH !== h) return; guest = r; if (view === 'u') { drawGuest(); redraw(); } }); }
 const draw = { start: () => SCHOOL.drawStart(), learn: () => SCHOOL.drawLearn(), ride: drawRide, replay: () => {}, tricks: drawTricks, trick: drawTrick, me: drawMe, u: drawGuest };
 function route() { if(location.hash!=='#ride'){if(BUILD?.on)BUILD.stop();if(REALM?.on)REALM.stop();}if(view==='ride')clearPads(); if(PARTY.on&&location.hash!=='#ride')PARTY.leave();if(camPanel.open){camResume=false;camPanel.hide();} if (/^#signin=/.test(location.hash) && view) return ACCOUNT.boot(); step=-1;
