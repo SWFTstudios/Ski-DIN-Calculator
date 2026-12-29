@@ -253,10 +253,15 @@ function send(){
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-do]');if(!b)return;const d=b.dataset;if(['restart','view'].includes(d.do))menu(false);
   if(d.do==='point'||d.do==='thumbs'){byHand=d.do==='point';show();return;}
+  if(d.do==='leave'){leave();history.replaceState(null,'',location.pathname);code='';return;}
   if(d.do==='lobbyName'){leave();$('name').focus();return;}
   wire?.say({t:'say',d:{do:d.do,...d.what?{what:d.what}:{},...d.by?{by:+d.by}:{}}});
 });
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false}); // iPhone only
+// The camera, right here, so a game on the Home Screen doesn't end up in the browser.
+{let stop=null;const b=$('cameraOpen'), shut=()=>{stop=null;b.hidden=false;};b.hidden=!navigator.mediaDevices?.getUserMedia;
+b.onclick=async()=>{b.hidden=true;try{const {scan}=await import('./qrscan.js');stop=scan($('camera'),{tidy:LINK.tidy,good:LINK.good,shut,found:c=>{shut();$('code').value=c;keep(NAME,name());connect(c);}});}catch{shut();}};
+$('codeForm').addEventListener('submit',()=>{stop?.();shut();});}
 $('codeForm').onsubmit=e=>{e.preventDefault();const c=LINK.tidy($('code').value);if(!LINK.good(c)){$('why').textContent='Codes are six letters and numbers.';return;}keep(NAME,name());document.activeElement?.blur();connect(c);};
 $('name').value=kept(NAME)||me?.name||'';
 function start(){const c=LINK.tidy(location.hash.slice(1));if(!LINK.good(c)){show();return;}$('code').value=c;if(c!==code||!wire)connect(c);}

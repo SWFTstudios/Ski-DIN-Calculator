@@ -103,7 +103,8 @@ function makePhone(o){
 
   /* ---------- the menu page ---------- */
   const here=()=>[...phones.values()].filter(p=>!p.away);
-  const entry='<h4>Use this phone as a controller</h4><p>Open this menu on the computer or TV to get a code, then scan it with your camera or type it here.</p><div class="row"><input id="padCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code on the screen" aria-label="Code on the big screen"><button id="padGo">Connect</button></div>';
+  const entry=()=>`<h4>Use this phone as a controller</h4><p>Open this menu on the computer or TV to get a code. ${SCANS()?'Scan it here and the controller opens right in the game.':'Then type it here.'}</p><div id="padScan"></div>${SCANS()?'<button id="padCam" class="main">Scan the code</button>':''}<div class="row"><input id="padCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code on the screen" aria-label="Code on the big screen"><button id="padGo">Connect</button></div>`;
+  const SCANS=()=>!!navigator.mediaDevices?.getUserMedia;let camera=null;
   const invite=()=>note?`<p role="alert">${esc(note)}</p>`:!code?'<p>Getting a code…</p>':`<div class="scan">${QR.svg(`${location.origin}/pad.html#${code}`)}<p>Point your phone’s camera at the code. There is no app to install.</p></div><p>Or open <b>${esc(location.host)}/pad.html</b> and type <b class="code">${code}</b></p>`;
   function body(){
     const n=here().length;if(editor)return (n?'<p role="status"><b>Phone connected</b></p><p>Edit from your phone now.</p>':'')+invite()+(n?'<button id="phoneOff">Disconnect</button>':'');
@@ -132,14 +133,18 @@ function makePhone(o){
     hand(){stop();},
     ready(had){if(had||kept())dial();},
     menu:{title:'Phone controller',note:()=>{const n=here().length;return n>1?n+' phones connected':n?'Connected':'Play with your phone';},
-      html:()=>o.small()?entry+'<details id="phoneMore"><summary>Steer this screen with another phone</summary><div id="phonePage"></div></details>':'<div id="phonePage"></div>',
+      html:()=>o.small()?entry()+'<details id="phoneMore"><summary>Show a code for another phone</summary><div id="phonePage"></div></details>':'<div id="phonePage"></div>',
       wire(root){
         const el=root.querySelector('#phonePage'), more=root.querySelector('#phoneMore');
         const open=()=>scan(el);if(more)more.ontoggle=()=>{if(more.open)open();};else open();
         const go=()=>{const i=root.querySelector('#padCode'), c=LINK.tidy(i.value);if(LINK.good(c))location.href='/pad.html#'+c;else i.focus();};
+        const cam=root.querySelector('#padCam');if(cam)cam.onclick=async()=>{
+          cam.hidden=true;const shut=()=>{camera=null;cam.hidden=false;cam.focus?.();};
+          try{const {scan}=await import('./qrscan.js');if(cam.isConnected)camera=scan(root.querySelector('#padScan'),{tidy:LINK.tidy,good:LINK.good,found:c=>{location.href='/pad.html#'+c;},shut});}catch{shut();}
+        };
         if(root.querySelector('#padGo')){root.querySelector('#padGo').onclick=go;root.querySelector('#padCode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go();}};}
       }},
-    hidden(){show=false;place=null;}, scan,
+    hidden(){show=false;place=null;camera?.();camera=null;}, scan,
     /* The replay editor uses the same phones as an editing pad. `e.state()` is what they are told, kept small and plain, and
        `e.command(d)` gets whatever a phone sends as {do:'edit', ...}. Check it: anyone with the code can send one. null gives them back. */
     edit(e){editor=e;use(false);tell();draw();}
