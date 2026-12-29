@@ -817,7 +817,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(match.over&&!over)venue.cheer(1);
     // Once you are down and have had a moment to watch, the rest of the field is ridden to the end quickly, out of sight.
     if(match.over&&match.since>(match.race?3:1.6)&&!match.settled){late=1;match.settle(5);}
-    others=late?[]:match.rivals.filter(r=>r.b.went<match.way.long+70).map(r=>r.b);
+    venue.open(match.t,dt);venue.brush([P,...match.rivals.filter(r=>!r.stands).map(r=>r.b.p)],dt);others=match.turns?match.rivals.filter(r=>r.stands).map(r=>r.b):late?[]:match.rivals.filter(r=>r.b.went<match.way.long+70).map(r=>r.b);
     for(const b of bots){b.shown=others.includes(b);if(b.shown&&dt&&b.gap<45&&b.r?.root.visible){plume(b.p,b.r);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);}}
     if(others.length)crowd.draw(others,course,Math.max(3,bodies({phone:device.phone,step})));else crowd.hide(bots);
   }
@@ -826,7 +826,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     endTape();const at=match.line();if(!at)return false;late=0;
     if(course.open)put({name:'Contest',s:at.s,x:at.x,base:at.base});
     else{Object.assign(P,spawn(course,at.s,at.x));P.grade=course.pitch(P.s,P.x);P.vy=0;P.heading=P.yaw=0;wipe();lastAir=0;roll=0;Object.assign(mem,eyes());gaze.a=gaze.e=0;left?.removeFromParent();left=null;mountain.build(P.s-60,P.s+130);}
-    P.startLine='Contest';turn=null;turns=[];empty();match.rivals.forEach(r=>{r.b.shown=true;r.b.out=false;r.b.gap=1;});gate=true;snap=true;return true;
+    P.startLine='Contest';turn=null;turns=[];empty();match.rivals.forEach(r=>{r.b.shown=true;r.b.out=false;r.b.gap=1;});gate=true;snap=true;venue.gates(match.turns||match.alone?[{x:match.me.lane}]:[{x:match.me.lane},...match.rivals.filter(r=>!r.stands&&!(match.event.jump&&r.place>5)).map(r=>({x:r.b.lane,wait:r.wait}))]);venue.poles(match.poles,match.me.lane);return true;
   }
   function company(dt,gap=s=>Math.abs(s-P.s),clear=true){
     const now=wall(), list=[...friends.values()];
@@ -965,7 +965,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
         else{player(go);if(running&&!still){atTurn(dt);nightfall(dt);}}
         if(running&&!still)each?.(dt,P);
         company(still || !running ? 0 : dt);if(!solo)haunts.step(still||!running||gate?0:dt,device.phone||step<PLAIN?2:4);
-        if (running && !still && !arrivals.holds()) { if (match) contest_(dt); else if (solo||haunts.here||crowded==='off'&&!bots.some(b=>b.lead&&!b.gone)) empty(); else others_(dt); living(dt); if (tape) { tape.add(dt, P, bots, course); if (tape.full) endTape(); } }
+        if (running && !still && !arrivals.holds()) { if (match) contest_(dt); else if (solo||race||haunts.here||crowded==='off'&&!bots.some(b=>b.lead&&!b.gone)) empty(); else others_(dt); living(dt); if (tape) { tape.add(dt, P, bots, course); if (tape.full) endTape(); } }
       }
       seek(f?dt:still||!running||gate||arrivals.holds()?0:dt,f);
       const up=P.surface==='air'?Math.max(0,P.y-course.height(P.s,P.x)):0; lastAir+=(up-lastAir)*(1-Math.exp(-real*5));

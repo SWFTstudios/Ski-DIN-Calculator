@@ -1,5 +1,5 @@
 /* The story: you start as a local and land your way up. The chapters, their goals and how skills grow. No DOM and no graphics in here.
-   A career is one plain object per sport, kept with the rider: {skills, xp, earned, done, log, told, over, tries, past, picks}. storyui.js shows it, and the plan is in docs/story.md. */
+   A career is one plain object per sport, kept with the rider: {skills, xp, earned, done, log, told, over, past, picks}. storyui.js shows it, and the plan is in docs/story.md. */
 
 // Six skills from 60 to 99. You land tricks for XP and choose which skill to build with it. `knack` is what the ride (freeride.js) gets: a share of the real thing, 1 at 99 and never more.
 // `sure` is how big a trick you can land without squaring it up perfectly, 0 to 1 (learning() in catch.js).
@@ -22,7 +22,7 @@ export const cost=(c,k)=>c.skills[k]>=TOP?0:10*Math.round(10/Math.max(.15,1-part
 export const canBuild=c=>keys.some(k=>cost(c,k)&&cost(c,k)<=c.xp);
 export function build(c,k){const n=keys.includes(k)?cost(c,k):0;if(!n||c.xp<n)return false;c.xp-=n;c.skills[k]=Math.min(TOP,c.skills[k]+1);return true;}
 
-export const blank=()=>({skills:Object.fromEntries(keys.map(k=>[k,LOW])),xp:0,earned:0,done:{},log:{},told:{},over:0,tries:0,past:0,picks:{},due:{}});
+export const blank=()=>({skills:Object.fromEntries(keys.map(k=>[k,LOW])),xp:0,earned:0,done:{},log:{},told:{},over:0,past:0,picks:{},due:{}});
 // Whatever was saved, made safe to use.
 export function career(o){
   const c=blank(), obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
@@ -32,7 +32,7 @@ export function career(o){
   for(const [id,v] of Object.entries(obj(o?.told)))if(v)c.told[id]=1;
   for(const [n,v] of Object.entries(obj(o?.log)).slice(0,MOST))if(v>0)c.log[n]=v;
   c.due={};for(const [id,v] of Object.entries(obj(o?.due)))if(Number.isFinite(v))c.due[id]=v;
-  c.over=+o?.over||0;c.tries=+o?.tries||0;for(const [id,v] of Object.entries(obj(o?.picks)))if(v===0||v===1)c.picks[id]=v;
+  c.over=+o?.over||0;for(const [id,v] of Object.entries(obj(o?.picks)))if(v===0||v===1)c.picks[id]=v;
   // Somebody who was already on their way when act one was added carries on where they were. They can still play it from the Story page.
   c.past=o?.past===undefined?+(Object.keys(c.done).length>0):+!!o.past;return c;
 }
@@ -68,16 +68,18 @@ export const known=c=>Object.keys(c.log).length;
    A goal about something off the snow has `has(o)` instead of `met`, where o is what storyui.js looks up: {sponsor, job, lands, marks, met, contests}.
    `at(feature)` says which jumps and rails on the hill are good for it, so one can be pointed out. `event` or `page` is where its button goes.
    `live` goals are looked at all the time, not only when you land or finish: x also has {s, v, air}. `quiet` goals get no tick, because the story answers them.
+   A step with `jam` is ridden as a contest (JAM in contest.js), and `between` is the scene before its last run. `bout` is that contest: {run, over}, and `fell` is a crash going on.
+   `invite` is what somebody at the bottom asks once the rest of the step is done.
    A step with `cut` starts with its scene right away, even in the middle of a jump, and then you are back at the top. `again` is the scene when a run
-   ends without the goal, and `moment` is one line on the way down. A step opens with `lines`, a short scene. Every line is one whole sentence with who says it, because lines get voices and translations. */
+   ends without the goal. A step opens with `lines`, a short scene. Every line is one whole sentence with who says it, because lines get voices and translations. */
 export const HOME={laps:'Steez Mountain',jibline:'The Jib Line',superpipe:'The superpipe'};
 const butter=f=>/butter/i.test(f.name);
 const jump=f=>f.kind==='jump', rail=f=>f.kind==='rail', any=f=>jump(f)||rail(f);
 export const FILM=5;
 /* Where act one happens on Steez Mountain: the lip of the last big jump, and the snow before it. */
-// After this many runs without it, a 180 is enough.
-export const BIG={name:'Large table',from:760,lip:826,to:905}, EASIER=3;
-const big=x=>x.f?.kind==='air'&&x.s>BIG.lip&&x.s<BIG.to&&(x.f.spun>=(x.c.tries>=EASIER?180:360)||x.f.flips>0);
+export const BIG={name:'Large table',from:760,lip:826,to:905};
+// Whatever you do there ends it: any trick you land, a real crash, or riding round the jump.
+const last=x=>x.fell&&x.s>BIG.from||x.s>BIG.lip&&(x.f?.kind==='air'||x.s>=BIG.to&&!x.air);
 const GATE=['starter','Last rider. Whenever you’re ready.'];
 /* A line is [who, what, panel, more]. No who is the story itself, 'card' is big words, and a list instead of words is something you say: pick one.
    The panel is a drawing in ink.js and stays until another line changes it. more: {when(c)} for a line only some hear, {save} keeps what you picked. */
@@ -89,34 +91,29 @@ const stop=(id,place,events,who,say,lines)=>({id,name:place,who,say,lines,goals:
   {id:'tour-'+e,title:events.length>1?['Ride the first contest','Ride the second one'][i]:'Battle the local crew',how:`One contest, against the riders who live here. Any place will do.`,event:e,has:o=>!!o.contests[e]},
   {id:'top-'+e,title:events.length>1?['Podium in the first','Podium in the second'][i]:'Get on the podium here',how:'Top three, on any level. That’s a part for the film.',event:e,has:o=>o.contests[e]<=3}])});
 export const CHAPTERS=[
-  {id:'shot',opener:true,name:'One Shot',place:'Steez Mountain',about:'Six days, a hundred dollars and one trick.',steps:[
-    {id:'gate',name:'The gate',who:'Starter',say:'Last rider. Whenever you’re ready.',cut:true,lines:[
-      ['','Breathing. A beat, tinny, inside headphones.','hands'],['','Two gloves on a start gate. They’re shaking.'],['','Below, the course, the fence and a few hundred people. One gray coat with a notebook.','view'],GATE,['','The gloves stop shaking.','drop']
-    ],goals:[{id:'gate',title:'Drop in',how:'All the way down to the last big jump, and off it.',run:'laps',live:true,quiet:true,at:f=>f.name===BIG.name,met:x=>!x.done&&(x.s>BIG.lip&&x.s<BIG.to&&x.air||x.s>=BIG.to)}]},
-    {id:'tuesday',name:'Practice',who:'Pip',say:'That one’s new.',cut:true,lines:[
-      ['card','Six days earlier','leap'],['','The bus. Monday, dawn. Your forehead on cold glass.','bus'],['','You watch the same six seconds on your phone, over and over. You, at night, on a small hill with bad lights, landing one trick. Once.','clip'],['','Everybody who filmed it is screaming.'],
-      ['home','You there yet?','home'],['you',['Almost.','I can see it.','You should be asleep.']],['home','You got enough money?'],['','You look at five twenties.','money'],['you','Plenty.'],
-      ['','The lodge. A poster: Open Jam, Saturday. Under it somebody has written: Hollis is coming.','poster'],['','The entry is fifty-five dollars. You slide it across and don’t look at what’s left.'],['','The burger is thirty. You do the math. You order it. It’s the best thing you have ever eaten.','burger'],['','Fifteen dollars, and five days to go.'],
-      ['','Through the window, four people in the park are laughing so hard one of them has to sit down in the snow.','window'],['card','Tuesday'],['','First chair to last chair. Crackers for lunch.','practice']
+  {id:'shot',opener:true,name:'One Shot',place:'Steez Mountain',about:'The first competition you ever enter, and what it costs you.',steps:[
+    /* First you just ride. Then somebody at the bottom asks, and saying yes is where the story begins. Free Ride asks the same (storyui.js). */
+    {id:'roam',name:'Free roam',who:'Home',say:'Have fun out there.',invite:[
+      ['pip','Hey! Hey, you!','third'],['pip','Are you entering the competition?','poster'],['you',['Yes. I’m in.','Not yet.'],null,{save:'enter'}],
+      ['pip','No stress. Ride around. I’ll ask you again.','third',{when:c=>c.picks.enter===1}],['pip','YES! Okay! It starts right now. Go, go, go!','third',{when:c=>c.picks.enter===0}]
     ],goals:[
-      {id:'warm',title:'Land 3 different tricks',how:'Jumps, rails, butters. Anything counts, once each.',run:'laps',at:any,met:x=>known(x.c)>=3,far:x=>`${Math.min(3,known(x.c))} of 3`},
-      {id:'pull',title:'Pull out of the big jump',how:'Ride up to the last big jump and stop before the lip. You’re not ready.',run:'laps',live:true,at:f=>f.name===BIG.name,met:x=>!x.air&&x.s>BIG.from&&x.s<BIG.lip&&x.v<1.5}
+      {id:'warm',title:'Land 3 different tricks',how:'Go anywhere, try everything. Jumps, rails, butters: once each.',run:'laps',at:any,met:x=>known(x.c)>=3,far:x=>`${Math.min(3,known(x.c))} of 3`},
+      {id:'foot',title:'Ride to the bottom',how:'All the way down. Falling is fine.',run:'laps',met:x=>x.down},
+      {id:'enter',title:'See what they want at the bottom',how:'Somebody down there is waving at you.',run:'laps',live:true,quiet:true,met:x=>x.c.picks.enter===0&&!!x.c.done.warm&&!!x.c.done.foot}
     ]},
-    {id:'wednesday',name:'Headphones up',who:'Pip',say:'That one’s kinda good.',cut:true,lines:[
-      ['','Every run ends at the same jump, and every time you pull out.','practice'],['','People start to look.','lift'],['pip','That one’s new.'],['pip','That one’s kinda good.'],['card','Wednesday'],['','Headphones up. You drop in.','headsup']
-    ],moment:{s:330,text:'Something flashes past your shoulder.'},goals:[{id:'wed',title:'Ride to the bottom',how:'One lap, headphones up. Falling is fine.',run:'laps',quiet:true,met:x=>x.down&&x.lap.top}]},
-    {id:'saturday',name:'The jam',who:'Rook',say:'Who do you even know here?',cut:true,lines:[
-      ['','A rider pulls up next to you, breathing hard, and says something. You see the mouth move.','rook'],['','By the time the headphones are off, it’s only this.'],['rook','Who do you even know here?'],['','You have no answer. You put the headphones back on.'],['','Up the hill, somebody lowers a camera. It was recording.','tuck'],
-      ['card','Friday night'],['','You lay your money on the blanket. Four dollars.','blanket'],['','You watch the six seconds again. The phone is at nine percent.'],['','You dream you’re late. Everybody is ahead of you and the gate is closing. You wake up with your boots on.','dream'],['card','Saturday']
-    ],goals:[{id:'jam',title:'Ride your first run',how:'From the top to the bottom, with 2 different tricks on the way.',run:'laps',quiet:true,at:any,met:x=>x.down&&x.lap.top&&x.lap.tricks.size>=2,far:x=>x.lap.top?`${Math.min(2,x.lap.tricks.size)} of 2 tricks`:'Start at the top'}]},
-    {id:'last',name:'The last run',who:'Pip',say:'Third gets paid! Just stand up on this one!',cut:true,lines:[
-      ['','You and Rook, back and forth, all afternoon. Then the board stops moving.','race1'],['','Rook is first. You’re third.','board'],['pip','Yo! Third! Third gets paid!','third'],['pip','Just stand up on this one!'],['','It’s good advice. Third is a check. Third is a bus ticket and a burger.'],['','You look at the gray coat. Hollis isn’t watching third.','coat'],['','The gate. The gloves. You’ve been here before.','hands'],GATE
-    ],again:[['','No. That’s not how it went.','hands'],GATE],goals:[{id:'throw',title:'Throw it',how:'Off the last big jump: a 360 or more, or a flip. Land it.',run:'laps',quiet:true,at:f=>f.name===BIG.name,met:big,far:x=>x.c.tries>=EASIER?'A 180 will do':''}]}
+    {id:'comp',jam:true,name:'The Open Jam',who:'Rook',say:'Who do you even know here?',cut:true,lines:[
+      ['card','The Open Jam','poster'],['','Your first competition. Two runs, one rider at a time, and the better one counts.','view'],['','A rider at the start looks you up and down.','rook'],['rook','Who do you even know here?'],['','You have no answer. You put your headphones on.','headsup'],['','They read your name out. They read it wrong.','hands']
+    ],between:[
+      ['pip','That was your first one? Ever? Dude! You get one more!','third'],['','At the fence, somebody in a gray coat opens a notebook.','coat'],['pip','That’s Hollis. Hollis never writes anything down.'],['','One run left, and one big jump at the end of it.','view'],['','Two gloves on a start gate. They’re shaking.','hands'],GATE
+    ],goals:[
+      {id:'run1',title:'Put down your first run',how:'Ride it like any other lap. The better of two runs counts.',run:'laps',live:true,quiet:true,at:any,met:x=>x.bout?.run>1||x.bout?.run===1&&x.bout.over},
+      {id:'throw',title:'Throw it down off the last jump',how:'Your last run. Anything you’ve got.',run:'laps',live:true,quiet:true,at:f=>f.name===BIG.name,met:x=>x.bout?.run>1&&last(x)}
+    ]}
   ],fall:[
-    ['','The whole fence goes up. You’ve won. You know you’ve won. You start to lift your arms.','won'],['','Your edge catches.','tumble'],['','You go down at full speed, over and over, and stop against the fence.'],['','Something under you goes crack.','crack'],['','Silence. The headphones lie in the snow, still playing.','cans'],['','Then one ski, slapped on the snow. Then another. Then the whole fence, for somebody whose name they don’t know.','slap'],['','Hollis writes one line, closes the notebook and walks to a car.','leaves'],['card','Fourth','fourth'],
+    ['','The whole fence goes up. You’ve won. You know you’ve won. You start to lift your arms.','won',{when:c=>c.picks.fell!==1}],['','Your edge catches.','tumble',{when:c=>c.picks.fell!==1}],['','For a second you think you have it.','tumble',{when:c=>c.picks.fell===1}],['','You go down at full speed, over and over, and stop against the fence.'],['','Something under you goes crack.','crack'],['','Silence. The headphones lie in the snow, still playing.','cans'],['','Then one ski, slapped on the snow. Then another. Then the whole fence, for somebody whose name they don’t know.','slap'],['','Hollis writes one line, closes the notebook and walks to a car.','leaves'],['card','Fourth','fourth'],
     ['','Behind the lodge, that night. Party noise through the wall. You’re on an upturned crate.','crates'],['','You hold the phone up to the light. Half the screen is gone. On the other half, one message, cut off by the crack.','didyou'],['','You press it. You press it again. The screen goes out.','dead'],['','Boots on snow. A plate comes down next to you. A burger.','plate'],
-    ['pip','You had third.','two'],['','You eat.'],['pip','Like, you had it. In your pocket. And you threw that.'],['','You eat.'],['pip','That’s the dumbest thing I ever saw.'],['pip','I can’t stop thinking about it.'],['','Pip puts a hat on the crate between you. It’s full of money. Ones, fives, two twenties folded very small.','hat'],['pip','Phone sounded expensive. People chipped in.'],
-    ['you',['I can’t take that.','Why?','They don’t know me.']],['pip','They saw you get up.','gotup'],['','Ninety dollars. You came here with a hundred.','hat'],['pip','You got somewhere to be tomorrow?','two'],['','The bunk runs out in the morning. The bus is at seven. You don’t say any of it. Pip hears it anyway.'],
+    ['pip','You could have coasted in.','two'],['','You eat.'],['pip','Like, waved at people. And you went for it.'],['','You eat.'],['pip','That’s the dumbest thing I ever saw.'],['pip','I can’t stop thinking about it.'],['','Pip puts a hat on the crate between you. It’s full of money. Ones, fives, two twenties folded very small.','hat'],['pip','Phone sounded expensive. People chipped in.'],
+    ['you',['I can’t take that.','Why?','They don’t know me.']],['pip','They saw you get up.','gotup'],['','Ninety dollars.','hat'],['pip','You got somewhere to be tomorrow?','two'],['','Your bunk runs out in the morning. The bus is at seven. You don’t say any of it. Pip hears it anyway.'],
     ['pip','Dot needs somebody on the rakes. There’s a bed with it. It’s a bad bed.'],['pip','Come on. Come meet everybody.'],['','The door opens. Warm light, noise, faces turning round.','door'],['','You leave the headphones on the crate.','left'],['card','STEEZ!','title']
   ],end:{who:'Pip',say:'Come on. Come meet everybody.'}},
   {id:'local',name:'The Busted Phone',place:'Steez Mountain',about:'A bad bed, a rake, and a try at the crew’s video.',steps:[
@@ -163,11 +160,11 @@ export const CHAPTERS=[
     stop('copper','Copper, Colorado',['encore'],'Juno','People know the van now. Somebody asked me for a sticker. We don’t have stickers.',[
       ['juno','Somebody asked me for a sticker. We don’t have stickers.','van'],['sal','You do now. I printed five hundred. The shop’s name is on them, and so is the crew’s.','stickers'],['pip','We’re sponsored? All of us?'],['sal','All of you. That was the deal.'],['home','You sound tired. Good tired?','kitchen'],['you',['Good tired.','I’ve never laughed this much.','I should be training.']],['home','You went all that way. Make it something you’ll remember.','sofa']]),
     stop('breck','Breckenridge, Colorado',['imperial'],'Rook','You think I’m mad because you’re new. I’m not.',[
-      ['','Two in the morning. Everybody is asleep in the van but you and Rook.','twoam'],['rook','You think I’m mad because you’re new.','talk'],['you',['Aren’t you?','I never wanted your crew.','I like how you ride.']],['rook','I had a plan once. Go pro. Then I got comfortable being the best one here.'],['rook','Then you showed up and threw away third.'],['','Neither of you says anything for a while.'],['rook','Race you down in the morning.','push']]),
+      ['','Two in the morning. Everybody is asleep in the van but you and Rook.','twoam'],['rook','You think I’m mad because you’re new.','talk'],['you',['Aren’t you?','I never wanted your crew.','I like how you ride.']],['rook','I had a plan once. Go pro. Then I got comfortable being the best one here.'],['rook','Then you showed up, and everybody talked about who came fourth.'],['','Neither of you says anything for a while.'],['rook','Race you down in the morning.','push']]),
     stop('finland','Ruka, Finland',['rukaslope','rukafis'],'Tuck','Night, floodlights, northern lights. This is the shot.',[
       ['tuck','Floodlights. Northern lights. Nobody touch anything, this is the shot.','aurora'],['pip','I can’t feel my face! I love it here!'],['rook','That thing you do off the lip. Show me.','swap'],['you',['Only if you show me yours.','You already do it better.']],['juno','Are they being nice to each other?','aurora'],['moss','Don’t look at them. You’ll scare it away.']]),
-    stop('invite','Buttermilk, Colorado',['bttrslopestyle','bttrpipe'],'Hollis','You threw away third. I wrote that down.',[
-      ['','The gray coat. The notebook. This time it walks up to you.','offer'],['hollis','You threw away third. I wrote that down.'],['hollis','I coach one rider at a time. I think you could be the best in the world.'],['pip','That’s us! We’re the best in the world!','crew'],['hollis','I said one.'],['','Behind you, nobody says anything. It’s the first time Pip has ever been quiet.','quiet']])
+    stop('invite','Buttermilk, Colorado',['bttrslopestyle','bttrpipe'],'Hollis','You went down, and you got up. I wrote that down.',[
+      ['','The gray coat. The notebook. This time it walks up to you.','offer'],['hollis','You went down, and you got up. I wrote that down.'],['hollis','I coach one rider at a time. I think you could be the best in the world.'],['pip','That’s us! We’re the best in the world!','crew'],['hollis','I said one.'],['','Behind you, nobody says anything. It’s the first time Pip has ever been quiet.','quiet']])
   ],end:{who:'Hollis',say:'Think about it. But not for long.'}},
   {id:'offer',name:'The Offer',place:'Everywhere at once',about:'A coach, a plan, and a season with your name on it. The film isn’t finished.',steps:[
     {id:'coach',name:'The plan',who:'Hollis',say:'Same time tomorrow. And the day after.',lines:[
@@ -197,7 +194,7 @@ export const CHAPTERS=[
     {id:'tape',name:'The tape',who:'Rook',say:'Sit down. You should see this.',lines:[
       ['','You find out from a photo. It was Moss’s last night. Everybody is in it, even Tuck.','photo',{when:missed}],['','You walk through your new place. A whole wall of skis. A fridge full of food. You’re not hungry.','loft',{when:missed}],
       ['','You were there. It was Moss’s last night, and Moss only told you when it was over.','crew',{when:c=>!missed(c)}],['hollis','You weren’t. I waited an hour. I can’t coach half a rider.','gym',{when:c=>!missed(c)}],
-      ['rook','Sit down. You should see this.','talk'],['','Tuck’s footage, all of it. That first Wednesday. You drop in with your headphones up.','footage'],['','Something flashes past your shoulder. It’s Rook. You cut Rook off, and you never knew.','cutoff'],['you',['You never said.','I’m sorry.','That was me?']],['rook','You had headphones on.'],
+      ['rook','Sit down. You should see this.','talk'],['','Tuck’s footage, all of it. Your very first day. You drop in with your headphones up.','footage'],['','Something flashes past your shoulder. It’s Rook. You cut Rook off, and you never knew.','cutoff'],['you',['You never said.','I’m sorry.','That was me?']],['rook','You had headphones on.'],
       ['','The hat is on there too. Two twenties, folded very small. You watch who puts them in.','twenties'],['rook','Shut up.','talk'],['','You keep watching. In every good shot of one of you, the other one is just behind.','footage'],['rook','I’d stopped trying, you know. Then I had to keep up with you.'],['you',['I was keeping up with you.','Why didn’t you say?','Show me the 540.']],['rook','Come on. Before the light goes.','push']],goals:[
       {id:'rook540',title:'Land a 540 with Rook',how:'One and a half turns or more, off any jump. Rook goes first.',run:'laps',at:f=>jump(f)&&f.s>250,met:x=>x.f?.kind==='air'&&x.f.spun>=540}]},
     {id:'back',name:'The shovel',who:'Dot',say:'Rakes are where you left them.',lines:[
@@ -207,7 +204,7 @@ export const CHAPTERS=[
   {id:'ender',name:'The Ender',place:'Steez Mountain',about:'What did you want to do this for?',steps:[
     {id:'final',name:'The world final',who:'Rook',say:'Who do you even know here?',cut:true,lines:[
       ['','The world final. This year they gave it to a small mountain nobody had heard of.','view'],['home','When were you happiest this year? You don’t have to tell me.','kitchen'],['','You think about it for longer than you expected.','sofa'],
-      ['','Two runs down. You’re third. Third is safe.','board'],['','At the fence there’s a van. They drove all night.','drove'],['hollis','I wrote one line about you, that first day.','coat'],['','Hollis holds the notebook open. Had third. Threw it anyway.'],['pip','I kept these for you.','cans'],['','Your headphones. You hang them on the post. This time you want to hear everybody.','finalgate'],['rook','Who do you even know here?'],['starter','Last rider. Whenever you’re ready.','hands']
+      ['','Two runs down. You’re third. Third is safe.','board'],['','At the fence there’s a van. They drove all night.','drove'],['hollis','I wrote one line about you, that first day.','coat'],['','Hollis holds the notebook open. Went down. Got up.'],['pip','I kept these for you.','cans'],['','Your headphones. You hang them on the post. This time you want to hear everybody.','finalgate'],['rook','Who do you even know here?'],['starter','Last rider. Whenever you’re ready.','hands']
     ],goals:[{id:'finaldrop',title:'Drop in',how:'All the way down to the last big jump, and off it.',run:'laps',live:true,quiet:true,at:f=>f.name===BIG.name,met:x=>!x.done&&(x.s>BIG.lip&&x.s<BIG.to&&x.air||x.s>=BIG.to)}]},
     {id:'lastshot',name:'The ender',who:'Tuck',say:'One shot left. Both of you, in one frame.',cut:true,lines:[
       ['','You leave the ground.','black'],['card','Four days later','lastpeak'],['moss','I took the week off. Told them it was important.','van'],['tuck','One shot left. Both of you, in one frame.','camera'],['rook','You go first.','swap'],['you',['Together.','You go first.']],['rook','Together, then.','push']
@@ -238,28 +235,30 @@ export const OPENER=CHAPTERS.find(x=>x.opener), opening=c=>!c.past&&!c.told.fall
 export const fallen=c=>!c.past&&!!c.done.throw&&!c.told.fall; // the trick is landed, and what comes after it isn't told yet
 // A chapter that is all done and has a last scene nobody has seen yet.
 export const outroOf=c=>CHAPTERS.find(x=>x.outro&&!c.told[x.id+'-end']&&x.steps.every(s=>goalsIn(s,c).every(g=>c.done[g.id])))||null;
-// Act one from the start again. What you learned, and the acts after it, stay as they are.
-export function replay(c){for(const s of OPENER.steps){delete c.told[s.id];for(const g of s.goals)delete c.done[g.id];}delete c.told.fall;c.tries=0;c.past=0;}
+/* Saying yes at the bottom, wherever you were riding: the free roam is behind you, and the competition is next. */
+export function join(c){for(const g of OPENER.steps[0].goals)c.done[g.id]=Date.now();c.picks.enter=0;}
+// Act one again, from the competition. What you learned, and the acts after it, stay as they are.
+export function replay(c){for(const s of OPENER.steps){delete c.told[s.id];for(const g of s.goals)delete c.done[g.id];}delete c.told.fall;delete c.told.between;delete c.picks.fell;c.past=0;join(c);}
 
 /* Watches one rider. `tick(p,run)` looks at the ride once a picture and says what happened: [{xp}, {goal}, {step}, {over}, {again: step}]. */
 export function makeStory(c){
   let hour=null, out={contests:{},lands:0,marks:0,met:0}, stats=null, feat=null, was=false, lap={top:false,falls:0,tricks:new Set()}, x={f:null,c,run:'',lap,down:false};
   const met=(g,x)=>g.has?g.has(out):g.met(x);
-  function tick(p,run,now=null){
+  function tick(p,run,now=null,bout=null){
     hour=now;
     // A new set of numbers means a new lap: from the top, or dropped in somewhere below it.
     if(p.stats!==stats||run!==x.run){stats=p.stats;feat=p.feat;was=p.done;lap={top:p.s<40&&!p.done,falls:0,tricks:new Set()};}
     const f=p.feat&&p.feat!==feat?p.feat:null, down=p.done&&!was;feat=p.feat;was=p.done;lap.falls=stats.falls;
-    const at=stepOf(c);if(waiting(c,at?.step,now))at.left=[];x={f,c,run,lap,down,s:run==='laps'?p.s:0,v:p.v||0,air:p.surface==='air',done:!!p.done};if(!f&&!down&&!at?.left.some(g=>g.live&&g.met(x)))return [];
+    const at=stepOf(c);if(waiting(c,at?.step,now))at.left=[];x={f,c,run,lap,down,s:run==='laps'?p.s:0,v:p.v||0,air:p.surface==='air',done:!!p.done,bout,fell:p.tumble>0};if(!f&&!down&&!at?.left.some(g=>g.live&&g.met(x)))return [];
     const news=[];
     if(f){if(f.name)lap.tricks.add(nameOf(f));news.push({xp:earn(c,f)});}
-    settle(news);if(down&&at?.step.again&&stepOf(c)?.step===at.step){c.tries++;news.push({again:at.step});}return news;
+    settle(news);if(down&&at?.step.again&&stepOf(c)?.step===at.step)news.push({again:at.step});return news;
   }
   // Finishing a step can finish something in the next one too, such as tricks you already have. What you just landed counts only once.
   function settle(news){
     for(let at=stepOf(c),same=x;at&&!waiting(c,at.step,hour);){
       const now=at.left.filter(g=>met(g,same));if(!now.length)break;
-      for(const g of now){c.done[g.id]=Date.now();news.push({goal:g});}
+      for(const g of now){if(g.id==='throw')c.picks.fell=+!!x.fell;c.done[g.id]=Date.now();news.push({goal:g});}
       const next=stepOf(c);if(next?.step===at.step)break;
       if(!next||next.chapter!==at.chapter){if(!at.chapter.opener)c.over++;news.push({over:at.chapter});break;}
       news.push({step:next.step});at=next;same={...x,f:null,down:false,s:0};

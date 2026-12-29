@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {chooseHuck,chooseTrick,EVENTS,KINDS,LEVELS,RIVALS,POINTS,SERIES,STYLES,addResult,goodSeries,jumpOf,newSeries,runsOf,seriesTable,trickKey,clock,drive,enter,eventsIn,field,grade,judge,keepBest,makeMatch,nth,prize,route,talent} from '../public/contest.js';
+import {JAM,chooseHuck,chooseTrick,EVENTS,FORMATS,JAMMERS,KINDS,LANE,LEVELS,LATE,RIVALS,jammed,lanesFor,poles,ridersIn,timed,POINTS,SERIES,STYLES,addResult,goodSeries,jumpOf,newSeries,runsOf,seriesTable,trickKey,clock,drive,enter,eventsIn,field,grade,judge,keepBest,makeMatch,nth,prize,route,talent} from '../public/contest.js';
 import {RUNS,loadRun,makeCourse} from '../public/course.js';
 import {CAST} from '../public/crowd.js';
 import {layout,makeHeat,roar} from '../public/arena.js';
@@ -21,7 +21,7 @@ async function ride(id,level,mine='medium',o={}){
 const byId=(ids,f)=>Promise.all(ids.map(f));
 
 test('Every event is on a run that exists, ends at its finish line, and finds its rivals',async()=>{
-  for(const e of HERE.filter(e=>EVENTS.some(o=>o.id===e.id))){const c=await courseOf(e);assert.ok(KINDS[e.kind]);if(e.jump){const f=jumpOf(e,c);assert.ok(f,e.id);assert.ok(f.s-e.from>(e.kind==='knuckle'?85:90)&&e.to>f.s+f.end+10&&e.to<=c.finish,e.id+' has room before and after the jump');}else if(!e.trail)assert.equal(e.to,c.finish,e.id);assert.ok(route(e,c).long>(e.jump?160:200));if(e.kind==='pipe')assert.ok(c.pipes.length);assert.equal(field(e.kind,people()).length,RIVALS);}
+  for(const e of HERE.filter(e=>EVENTS.some(o=>o.id===e.id))){const c=await courseOf(e);assert.ok(KINDS[e.kind]);if(e.jump){const f=jumpOf(e,c);assert.ok(f,e.id);assert.ok(f.s-e.from>(e.kind==='knuckle'?85:90)&&e.to>f.s+f.end+10&&e.to<=c.finish,e.id+' has room before and after the jump');}else if(e.kind==='slalom')assert.ok(e.to<=c.finish);else if(!e.trail)assert.equal(e.to,c.finish,e.id);assert.ok(route(e,c).long>(e.jump?160:200));if(e.kind==='pipe')assert.ok(c.pipes.length);assert.equal(field(e.kind,people()).length,ridersIn(e,'final')-1);}
   assert.equal(new Set(EVENTS.map(e=>e.id)).size,EVENTS.length);
 });
 test('The riders in the game carry the names the contests look for',()=>{
@@ -48,8 +48,34 @@ test('Nobody moves until the gate opens, except those who drop in before you',as
   const at=race.line();assert.ok(race.t<-3);assert.ok(Math.abs(at.x)<2,'you stand near the middle');
   for(let i=0;i<180;i++)race.step(1/60,{s:4,x:0,stats:{falls:0},points:0});assert.ok(race.rivals.every(r=>r.b.went<.5));
   const lanes=[race.me.lane,...race.rivals.map(r=>r.b.lane)].sort((a,b)=>a-b);for(let i=1;i<lanes.length;i++)assert.ok(lanes[i]-lanes[i-1]>.9,'room between them');
-  const e2=EVENTS.find(e=>e.kind==='pipe'), jam=makeMatch({event:e2,bots:people(),course:await courseOf(e2),me:{}});jam.line();
-  assert.equal(jam.rivals.filter(r=>r.wait<0&&r.b.went>=0).length,2);assert.equal(jam.rivals.filter(r=>r.wait>3).length,3);
+  const e2=HERE.find(e=>e.kind==='trick'), jam=makeMatch({event:e2,bots:people(),course:await courseOf(e2),me:{}});jam.line();
+  assert.equal(jam.rivals.filter(r=>r.wait<0&&r.b.went>=0).length,3);assert.equal(jam.rivals.length,JAMMERS);assert.equal(jam.rivals.filter(r=>r.wait>3).length,6);
+});
+test('Slopestyle, halfpipe and big air are one rider at a time, and the gate stays shut until the course is clear',async()=>{
+  const event=EVENTS.find(e=>e.id==='steezslope'), course=await courseOf(event), idle={s:4,x:0,v:0,surface:'snow',stats:{falls:0},points:0};
+  for(const luck of [.05,.5,.95]){
+    const m=makeMatch({event,bots:people(),course,me:{},rnd:()=>luck});m.line();const first=m.waiting, t=m.t;assert.equal(!!first,luck>.1);
+    for(let n=0;m.waiting&&n<4000;n++){m.step(1/60,idle);assert.ok(m.rivals.filter(r=>!r.stands).length<2);if(m.waiting)assert.equal(m.t,t);}
+    assert.equal(m.waiting,'');for(let i=0;i<300;i++)m.step(1/60,idle);assert.ok(m.t>0);assert.ok(m.rivals.every(r=>r.stands),'nobody else is on it while you ride');
+    const down=m.rivals.filter(r=>r.over).length;assert.equal(down,Math.floor(luck*6));m.step(1/60,{...idle,done:true});assert.ok(m.over&&m.settled===(down===5));while(!m.settle(50));assert.ok(m.rivals.every(r=>r.runs.length===1&&r.runs[0].score>0));
+    m.line();if(m.waiting)assert.equal(m.waiting,m.table().at(-1).you?m.waiting:m.table().at(-1).name,'the best one goes last');
+  }
+});
+test('The competition in the story: two real runs, you go last, and three people pass you before that',async()=>{
+  const course=await courseOf(JAM.event), idle={s:4,stats:{falls:0},feat:null,v:9,surface:'snow'};
+  for(const mark of [2,50,99]){
+    const who=field('slopestyle',people(),{names:JAM.names}), m=makeMatch({event:JAM.event,bots:people(),course,me:{},who,runs:2,passed:true});assert.equal(who.length,5);
+    m.line();while(m.waiting)m.step(1/60,idle);while(m.t<0)m.step(1/60,idle);m.step(1/60,{...idle,done:true});while(!m.settle(50));assert.ok(m.over&&!m.last);
+    m.me.runs[0].score=mark;m.line();while(m.waiting)m.step(1/60,idle);assert.ok(m.last&&!m.over&&m.rivals.every(r=>r.runs.length===2),'everybody else is down');assert.ok(m.rivals.every(r=>r.b.lead===undefined),'lead is whom somebody rides with (crowd.js)');
+    const at=m.standing().place, best=m.table().map(o=>o.best);assert.ok(mark<99?at>=4:at===4,`${mark}: ${at}`);assert.ok(best[0]<=100&&best[2]>mark);
+  }
+  assert.ok(!eventsIn(RUNS).some(e=>e.id==='jam'));const last=course.features.filter(f=>f.kind==='jump').at(-1);assert.ok(course.features.every(f=>f.kind==='roller'||f.s<=last.s));
+  const big=course.features.find(f=>f.s===JAM.event.big);assert.equal(big.name,'Large table');assert.ok(!course.features.some(f=>f.s>big.s+big.lip&&f.kind!=='roller'),'the last jump of the course');
+});
+test('A net runs down both sides of the whole course',async()=>{
+  const event=EVENTS.find(e=>e.id==='steezslope'), course=await courseOf(event), l=layout(event,route(event,course),course);
+  for(const side of [1,-1])for(let s=event.from;s<event.to;s+=5)assert.ok(l.fences.some(f=>f.side===side&&f.line[0].s<=s+.01&&f.line.at(-1).s>=s-.01),side+' '+s);
+  for(const f of l.fences)for(const o of f.line)assert.ok(Math.abs(o.x)>course.half(o.s)+1);
 });
 test('Among friends there are no computer riders, one run, and no countdown of its own',async()=>{
   const m=await ride('bttrpipe','','medium',{alone:true,x:1.7});assert.equal(m.rivals.length,0);assert.equal(m.runs,1);assert.equal(m.me.runs.length,1);assert.equal(m.gate.x,1.7);assert.ok(m.settled);
@@ -85,7 +111,7 @@ test('Names and numbers read well',()=>{
 
 test('Big air adds up the two best different tricks, best trick takes the best one',async()=>{
   await byId(HERE.filter(e=>e.jump).map(e=>e.id),async id=>{
-    const m=await ride(id,'medium'), t=m.table(), air=m.event.kind==='bigair';assert.equal(t.length,RIVALS+1);
+    const m=await ride(id,'medium'), t=m.table(), air=m.event.kind==='bigair';assert.equal(t.length,ridersIn(m.event));
     for(const o of t){
       assert.equal(o.runs.length,runsOf(m.event));assert.ok(o.runs.every(r=>r.time!==null&&r.score<=100),id+' '+o.name+' gets down every time: '+JSON.stringify(o.runs));
       const used=o.counts.map(n=>o.runs[n]);assert.equal(o.best,Math.round(used.reduce((n,r)=>n+r.score,0)*10)/10);assert.ok(used.length<=(air?2:1));
@@ -113,13 +139,13 @@ test('A knuckle huck contest counts only what is done over that knuckle, and eve
 });
 test('A friend’s rider can turn up, rides their own tricks, and never in a series',async()=>{
   const all=people(), own={name:'Ana',sport:'ski',guest:'g1',contestant:()=>({able:.5,pace:16,trick:()=>({half:1,side:1,grab:2,flip:0,late:false})})};all.push(own,{name:'',guest:'x',vacant:true,contestant(){throw Error('nobody here');}});
-  const who=field('trick',all,{guests:2,rnd:()=>0});assert.ok(who.includes(all.length-2)&&!who.includes(all.length-1)&&who.length===RIVALS);
+  const who=field('trick',all,{guests:2,rnd:()=>0});assert.ok(who.includes(all.length-2)&&!who.includes(all.length-1)&&who.length===JAMMERS);
   assert.ok(!field('trick',all,{names:SERIES[1].names}).some(i=>all[i].guest));
   const event=EVENTS.find(e=>e.id==='steezbest'), m=makeMatch({event,level:'easy',bots:all,course:await courseOf(event),me:{},who});m.line();const r=m.rivals.find(r=>r.b===own);assert.equal(r.name,'Ana’s rider');assert.equal(own.able,.5);
   m.step(1/60,{s:event.from,x:0,v:0,surface:'snow',stats:{falls:0},points:0});
 });
 test('A series gives points for every place, against the same people, and picks up where it stopped',()=>{
-  const ids=new Set(EVENTS.map(e=>e.id));for(const s of SERIES){assert.ok(s.events.every(e=>ids.has(e)),s.id);assert.equal(s.names.length,RIVALS);assert.equal(field('race',people(),{names:s.names}).length,RIVALS);}
+  const ids=new Set(EVENTS.map(e=>e.id));for(const s of SERIES){assert.ok(s.events.every(e=>ids.has(e)),s.id);assert.ok(s.names.length>=RIVALS);assert.equal(field('race',people(),{names:s.names}).length,s.names.length);}
   const table=names=>names.map(n=>n==='You'?{you:true,name:n}:{name:n});let o=newSeries('air','medium');
   o=addResult(o,table(['Dez','You','Juno','Cade','Fern','Moss']));o=JSON.parse(JSON.stringify(o));assert.ok(goodSeries(o));assert.equal(seriesTable(o)[1].name,'You');
   o=addResult(o,table(['You','Dez','Juno','Cade','Fern','Moss']));assert.equal(seriesTable(o)[0].points,POINTS[0]+POINTS[1]);assert.ok(seriesTable(o)[0].you,'level on points: the last contest decides');
@@ -140,4 +166,27 @@ test('A bib is one short text, and nothing odd gets on it',()=>{
 test('The first three win game cash, more against harder riders',()=>{
   for(const l of Object.keys(LEVELS)){assert.ok(prize(l,1)>prize(l,2)&&prize(l,2)>prize(l,3)&&prize(l,3)>0);assert.equal(prize(l,4),0);}
   assert.ok(prize('hard',1)>prize('medium',1)&&prize('medium',1)>prize('easy',1));assert.equal(prize('',1),0);assert.equal(prize('easy',0),0);
+});
+
+test('A race has as many riders as you asked for, one to seven, with room for all of them in the gate',async()=>{
+  assert.deepEqual(Object.values(FORMATS).map(f=>f.riders),[1,2,4,7]);
+  for(const event of EVENTS.filter(e=>timed(e))){const course=await courseOf(event);for(const [f,{riders}] of Object.entries(FORMATS)){
+    const m=makeMatch({event,bots:people(),course,me:{},who:field(event.kind,people(),{most:ridersIn(event,f)-1})});m.line();assert.equal(m.rivals.length,riders-1,event.id+' '+f);assert.equal(m.solo,riders===1);
+    const lanes=[m.me.lane,...m.rivals.filter(r=>!r.stands).map(r=>r.b.lane)].sort((a,b)=>a-b);assert.equal(lanes.length,event.kind==='slalom'?Math.min(3,riders):riders);
+    for(let i=1;i<lanes.length;i++)assert.ok(lanes[i]-lanes[i-1]>.9);assert.ok(Math.max(...lanes.map(Math.abs))<course.half(event.from)-1);}}
+});
+test('Alone against the clock there is one time, and a jam has ten people',async()=>{
+  const m=await ride('superstar','easy','medium',{who:[]});assert.ok(m.settled&&m.solo);assert.equal(m.table().length,1);assert.ok(m.table()[0].best>30);
+  for(const e of HERE.filter(jammed))assert.equal(field(e.kind,people(),{most:ridersIn(e)-1}).length,JAMMERS,e.id);
+  const jam=await ride('steezbest','hard');assert.equal(jam.table().length,JAMMERS+1);for(const r of jam.rivals)assert.ok(r.b.able>0&&r.b.able<=1);
+});
+test('A slalom: everyone through their own gates, three at a time, and a missed gate costs two seconds',async()=>{
+  for(const event of EVENTS.filter(e=>e.kind==='slalom')){
+    const course=await courseOf(event), g=poles(event,0);assert.ok(g.length>=9,event.id+' '+g.length);for(let i=1;i<g.length;i++)assert.equal(g[i].side,-g[i-1].side);
+    for(const lane of lanesFor(3))for(const o of poles(event,lane)){assert.ok(Math.abs(o.x)+2<course.half(o.s),'inside the fence');assert.ok(!course.features.some(f=>f.kind!=='roller'&&f.s<o.s+4&&f.s+(f.end||10)>o.s-4),'nothing in the way');}
+    for(const level of ['easy','hard']){const m=await ride(event.id,level,'medium',{who:field('slalom',people(),{most:6})});assert.equal(m.table().length,7);assert.ok(m.settled);for(const o of m.table())assert.ok(o.runs[0].missed<=1&&o.best>12,`${event.id} ${o.name} ${o.runs[0].missed}`);}
+    const m=makeMatch({event,bots:people(),course,me:{},who:[]}), p={s:event.from,x:0,v:20,surface:'snow',stats:{falls:0},points:0};m.line();while(m.t<0)m.step(1/60,p);
+    for(;p.s<=event.to+1;p.s+=.33)m.step(1/60,p);assert.equal(m.me.missed,g.length,'straight down the middle misses them all');assert.ok(m.me.runs[0].time>g.length*LATE+15,String(m.me.runs[0].time));
+  }
+  assert.ok(LANE>7);
 });

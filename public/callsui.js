@@ -55,6 +55,7 @@ export function makeCalls(app){
     if(owed&&now>owed.at){const o=owed;if(quiet){owed=null;if(waits(o))ring(o);}else if(!o.shown){o.shown=true;slim(o);}return;}
     if(now<quietTo)return;
     const t=clock(), b=due(c,p.done,t,!quiet);if(!b){if(!c.cracked)friend(quiet);return;}
+    if(b.id==='crack'&&app.early?.())return; // it breaks in the competition, not before
     quietTo=now+GAP*1000;get(c,b,pay,t);if(c.cracked)settle();if(c.owes&&b.id==='paid'&&spend(c.owes,'Paid Sal back'))c.owes=0;app.save();
     if(b.kind==='scene')scene(b);else{const [w,text]=linesOf(b)[0], o={call:b.kind==='call'&&b,room:roomOf(b),who:b.note?'':w,text:b.note||text,at:now+6000};if(quiet)ring(o);else{owed=o;o.shown=true;slim(o);}}
   }
@@ -107,7 +108,7 @@ export function makeCalls(app){
     const next=()=>{
       do i++;while(i<b.lines.length&&b.lines[i][3]?.when&&b.show?.(b.lines[i])===false);
       if(i>=b.lines.length){after=b.go||'';app.shut();return;}
-      const [w,t,panel]=b.lines[i], end=i===b.lines.length-1, pick=Array.isArray(t);
+      const [w,t,panel]=b.lines[i], end=!b.lines.some((l,n)=>n>i&&!(l[3]?.when&&b.show?.(l)===false)), pick=Array.isArray(t);
       if(panel&&panel!==shown)draw(shown=panel);
       root.classList.toggle('card',w==='card');root.classList.toggle('told',!w);
       name.textContent=PEOPLE[w]?who(w)+(w!=='you'&&(call||w==='home')?', on the phone':''):'';words.textContent=pick?'':t;line.dataset.who=w;
