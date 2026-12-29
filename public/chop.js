@@ -16,7 +16,7 @@ const HALF=.95;                         // half a ski and a hand's width
 /* The timing comes from footage of real riders, measured frame by frame (docs/backcountry-lines.md). Skis: about a second and a half a turn on
    open steep snow and nearer one between rock, a third of a second in the air, half a second to come round. Boards: a bit over a second, and
    they don't leave the snow. They skid, and the arm goes before the board does. */
-const TURN=(p,v)=>(p.board?1.1:1.36)+.12*p.soft-.012*clamp(v,0,12)-(p.board?.1:.28)*p.squeeze; // seconds one turn takes
+const TURN=(p,v)=>(p.board?1.1:1.36)+.12*(p.firm??p.soft)-.012*clamp(v,0,12)-(p.board?.1:.28)*p.squeeze; // seconds one turn takes
 // Where in one turn everything happens, as shares of it.
 const LEAVE=.5, LAND=.74, SKI=[.44,.8], BOARD=[.4,.84], hump=(u,a,b)=>Math.sin(pi*clamp((u-a)/(b-a)));
 export const landings=t=>Math.floor(t+1-LAND); // how many turns have come down

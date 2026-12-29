@@ -56,14 +56,15 @@ export function surfacePose(p,pose,{board,side,sticks,calm,lean=0,way=1},m,dt){
     const slow=1-clamp(p.v/13), back=1-.6*clamp(p.gear?.trim??0,-1,1), up=Math.max(0,m.rise), press=clamp((p.sink-.02)/.2);
     // Down and folded in the belly of the turn, long and light as the snow brings you up.
     pose.crouch+=deep*((board?.13:.11)*press-(board?.15:.13)*up);
-    pose.arms+=deep*(.05+.1*up);
+    pose.arms+=deep*(board?-.12:.05+.1*up);
     if(board){
       // Over the back foot, the nose well clear, the shoulders still in line with the board.
-      const nose=deep*(.09+.06*slow+.35*clamp(p.sink,0,.24)+.03*up);
+      const nose=deep*(.2+.05*slow+.12*clamp(p.sink,0,.24)+.32*up); // it breaks the surface as you rise and goes back under in the turn
       pose.pitch[0]-=nose;pose.hipX-=side*deep*(.042+.02*slow-.018*up)*back;pose.tilt+=side*nose*.3*back;
     }else{
-      const tips=deep*(.05+.04*slow+.05*up);
-      for(const i of [0,1]){pose.pitch[i]-=tips;pose.footZ[i]*=1-.6*deep;} // both skis do the same thing, or one of them dives
+      // Seen from your own eyes the tips come up through the snow at every change of turn and are gone again in the belly of it, one a little before the other.
+      const tips=deep*(.13+.04*slow+.32*up), first=.035*deep*clamp(lean*3,-1,1);
+      for(const i of [0,1]){pose.pitch[i]-=tips+(i?-first:first);pose.footZ[i]*=1-.6*deep;} // both skis do the same thing, or one of them dives
       pose.shift-=deep*((.038+.03*slow)*back-.045*up);pose.lean-=deep*(.13*back-.05*up);
       if(sticks)pose.ready=Math.max(pose.ready||0,.85*deep);
       pose.plant=pose.plant.map(k=>Math.min(1,k*(1+.6*deep)));

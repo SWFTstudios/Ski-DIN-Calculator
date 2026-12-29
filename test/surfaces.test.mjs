@@ -1,7 +1,7 @@
 // What you ride on shows in the body, and changes nothing about where or how fast you go (public/surfaces.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {UNDER,crudOf,feelUnder,grainOf,snag,pillow} from '../public/surfaces.js';
+import {UNDER,surfacePose,crudOf,feelUnder,grainOf,snag,pillow} from '../public/surfaces.js';
 import {plainSlope,makeCourse} from '../public/course.js';
 import {spawn,advance,animateRide} from '../public/freeride.js';
 import {makeRider} from '../public/rider.js';
@@ -52,4 +52,17 @@ test('ice changes how you look and not where you go',()=>{
   const run=ice=>{const c={...plainSlope(16),...(ice?{ice:()=>1}:{})}, p=Object.assign(spawn(c,60,0),{own:true,going:true,level:'intermediate',v:10,vy:0});p.grade=c.pitch(60);p.y=c.height(60,0);
     for(let t=0;t<4;t+=1/120){p.move=.5*Math.sin(t*2.5);p.gas=0;advance(p,c,1/120,false,true);}return p;}, a=run(false), b=run(true);
   assert.ok(b.icy>.9&&a.icy===0);for(const k of ['s','x','v','turn','tip'])assert.equal(a[k],b[k],k);
+});
+test('heli-ski snow lies deep but rides as fast as before: where you are and how fast is the same as if it were shallow',async()=>{
+  const {loadRun,RUNS}=await import('../public/course.js');await loadRun('heliroam');const c=makeCourse(RUNS.heliroam), shallow={...c,snow:c.firm,firm:undefined};
+  for(const board of [false,true]){
+    const [a,b]=[c,shallow].map(c=>{const p=Object.assign(spawn(c,900,-730),{going:true,own:true,base:0,v:10}), v=[];for(let i=0;i<480;i++){p.move=.55*Math.cos(i/60*2*Math.PI/3);advance(p,c,1/60,board);v.push([p.s,p.x,p.v]);}return {v,p};});
+    a.v.forEach((q,i)=>q.forEach((n,j)=>assert.ok(Math.abs(n-b.v[i][j])<1e-9,`${board} ${i} ${j}: ${n} ${b.v[i][j]}`)));assert.ok(a.p.soft>.8&&b.p.soft<.6);
+  }
+});
+test('in powder turns the tips are far higher on the way up than on the way down, one ski a little before the other, and shallow snow changes nothing',()=>{
+  const tip=(board,soft,way,lean=0)=>{const p={surface:'snow',soft,sink:.1,v:10,chop:0,plunge:0,slash:0}, m={}, pose=()=>({pitch:[0,0],crouch:.3,arms:0,hipX:0,tilt:0,shift:0,lean:0,footZ:[0,0],plant:[0,0],lift:[0,0],wide:0});let q;
+    for(let i=0;i<20;i++){p.sink-=way*.45/60*.8;q=pose();surfacePose(p,q,{board,side:1,sticks:!board,calm:1,lean},m,1/60);}return q.pitch.map(v=>-v);};
+  for(const board of [false,true]){assert.ok(tip(board,1,1)[0]-tip(board,1,-1)[0]>.15);assert.ok(tip(board,1,1)[0]<.75,'no wheelie');assert.equal(Math.abs(tip(board,.1,1)[0]),0);}
+  const [a,b]=tip(false,1,1,.5);assert.ok(Math.abs(a-b)>.04&&Math.abs(a-b)<.1);
 });
