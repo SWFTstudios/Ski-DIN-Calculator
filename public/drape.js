@@ -43,7 +43,9 @@ vec3 rest(inout vec3 p,float coat_){ float H=tall;vec3 up=vec3(0.);int side=posi
 #ifdef COAT
     // An open jacket lies on whatever it falls against: the shirt, both arms, the legs down to the boots, and itself once it has dropped over the chest.
     float up_y=dot(p-limb[0].xyz,normalize(limb[1].xyz-limb[0].xyz))/H,over_=smoothstep(.18,.27,up_y)*coat_;
+#ifndef SLEEVELESS
     for(int i=first[1];i<first[3];i++)lift(p,up,i,coat_,.018*H,0.);
+#endif
     for(int i=first[3];i<first[5];i++)lift(p,up,i,coat_,.03*H,0.);
     for(int i=first[0];i<first[1];i++)lift(p,up,i,body,mix(.018,.03,over_)*H,0.);
     return up/(.04*H);

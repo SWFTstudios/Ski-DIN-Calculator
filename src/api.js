@@ -29,6 +29,11 @@ export function publicLook(p) {
     for (const k of ['ktop', 'khat', 'kneck']) if (typeof p.wear[k] === 'string' && /^[a-z0-9-]{2,24}\.\d$/.test(p.wear[k])) w[k] = p.wear[k];
     for (const k of ['gtop', 'geyes', 'ghat', 'gdeck', 'ghands']) if (typeof p.wear[k] === 'string' && /^[a-z]{2,10}$/.test(p.wear[k])) w[k] = p.wear[k];
     if (typeof p.wear.ride === 'string' && /^[a-z]{2,16}-[a-z]{2,16}$/.test(p.wear.ride)) w.ride = p.wear.ride; // the kind of skis or board, never how long: that says how tall someone is
+    for (const k of ['topEase', 'legEase']) if (Number.isInteger(p.wear[k]) && Math.abs(p.wear[k]) <= 10) w[k] = p.wear[k];
+    if (['usual', 'baggy'].includes(p.wear.fit)) w.fit = p.wear.fit;
+    if (['tee', 'hoodie'].includes(p.wear.beneath)) w.beneath = p.wear.beneath;
+    if (p.wear.open === true) w.open = true;
+    if (/^#[0-9a-f]{6}$/i.test(p.wear.inner)) w.inner = p.wear.inner;
     if (Array.isArray(p.wear.extras)) w.extras = p.wear.extras.filter(x => typeof x === 'string' && /^[a-z]{2,10}$/.test(x)).slice(0, 24);
     if (plain(p.wear.body)) { const b = {}; for (const k of ['tall', 'build', 'shoulders', 'chest', 'waist', 'arms', 'reach', 'hips', 'legs', 'stride', 'head']) if (Number.isInteger(p.wear.body[k]) && Math.abs(p.wear.body[k]) <= 10) b[k] = p.wear.body[k]; if (Object.keys(b).length) w.body = b; }
     look.wear = w; }

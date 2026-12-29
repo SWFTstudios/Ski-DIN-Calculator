@@ -79,6 +79,21 @@ export function makeHead(H, look, soft, lite) {
   const parts = [[of('matte', at(top)), look.helmet], [of('matte', at(under)), new THREE.Color(look.helmet).multiplyScalar(.58)], [of('fleece', at(liner)), dark], [of('rubber', at(edge_)), '#17191b']], onto = (g, { c, n, t, b }, out) => g.applyMatrix4(new THREE.Matrix4().makeBasis(t, b, n).setPosition(c.x + n.x * out, c.y + n.y * out, c.z + n.z * out));
   for (const h of HOLES) { const g = new THREE.CapsuleGeometry(fine ? .0046 : .0036, h.l, 3, 10); g.rotateZ(Math.PI / 2); g.scale(1, 1, .3); parts.push([of('rubber', at(onto(g, h, fine ? -.0046 : 0))), dark]); }
   if (look.hat === 'brim') { const peak = (lay, from = 0, to = 1) => sheet(36, 6, (u, w) => { const v = mix(from, to, w), x_ = (u - .5) * 2, a = x_ * .95, [x, y, z] = shell(a, .041 - lay, 1.02), out = v * .042 * Math.sqrt(Math.max(0, 1 - x_ ** 2 * .9)); return [x + Math.sin(a) * out, y + .001 - v * .009 - x_ ** 2 * v * .011, z + Math.cos(a) * out]; }, !lay), deep = new THREE.Color(look.helmet).multiplyScalar(.58); parts.push([of('canvas', at(peak(0))), deep], [at(peak(-.0006, .86, 1)), dark], [at(peak(.0035)), dark]); } // a cloth peak, curved, with a taped edge
+  // Recessed vent bridges and two-piece ear-pad fasteners, batched with the existing shell.
+  if (fine) {
+    for (const h of HOLES) for (const f of [-.28, 0, .28]) {
+      const g = new THREE.BoxGeometry(.0011, .0074, .0009).translate(h.l * f, 0, 0);
+      parts.push([of('matte', at(onto(g, h, -.00265))), '#41474b']);
+    }
+    for (const side of [-1, 1]) {
+      const [c,n] = bowlOut(side * 1.84, -.028);
+      const t = V().crossVectors(V(0,1,0),n).normalize(), b = V().crossVectors(n,t);
+      for (const [r,z,material,color] of [[.0047,-.0019,'rubber','#101418'],[.0033,-.0011,'metal','#888f92'],[.00145,-.0005,'matte','#22272d']]) {
+        const head = new THREE.CylinderGeometry(r,r,.0012,material === 'matte' ? 6 : 12).rotateX(Math.PI / 2);
+        parts.push([of(material,at(onto(head,{c,n,t,b},z))),color]);
+      }
+    }
+  }
   const lid = join(parts);
   const [wx, wz] = { beanie: [.0845, .0905], pom: [.0845, .0905], prop: [.0845, .0905], cap: [.0795, .087], bucket: [.079, .0865], cone: [.079, .0865], trapper: [.0805, .088], ears: [.0935, .1045], none: [.0815, .0935] }[look.hat] || [0, 0], around = (a, y, out) => { if (!wx) return bowl(a, y, 1.008 + out * 11); const k = Math.sqrt(1 - (y / HY) ** 2); return [Math.sin(a) * (wx + out) * k, y, Math.cos(a) * (wz + out) * k - .004]; };
   // strap over the shell, from one end of the goggles round to the other
@@ -86,13 +101,17 @@ export function makeHead(H, look, soft, lite) {
   const band = [of('webbing', at(sheet(lite ? 40 : 72, 5, (u, v) => { const t = Math.abs(v - .5) * 2; return lay_(u, v, .029, .0014 * Math.sqrt(1 - t ** 4) - .0006); }, false))), look.strap || look.frame]; // thicker in the middle than at its edges
   const wing = [1, -1].map(q => { const a = q * (WRAP - .02), p = visor(a, -.002, -.001); return [at(put(lump(.0075, .034, .021, 3.4, 14), p[0], p[1], p[2], 0, a - Math.PI / 2 * q * .12)), look.frame]; }); // where the strap is hung on the frame
   const stitch = [of('webbing', at(sheet(44, 1, (u, v) => lay_(mix(.09, .91, u), .5 + (v - .5) * .1, .029, .0012), false))), look.lens];
+  // Twin woven selvedges follow the strap as it wraps around the shell or is pushed up.
+  const piping = fine ? [-1,1].map(side => [of('webbing',at(sheet(44,1,(u,v) =>
+    lay_(mix(.08,.92,u), .5 + side*.422 + (v-.5)*.043, .029, .00122), false))),
+    new THREE.Color(look.strap || look.frame).multiplyScalar(.48)]) : [];
   // frame: a rounded rim along the outline, with a dark foam skirt back to the face
   const loop = Array.from({ length: 56 }, (_, i) => { const [a, y] = lensEdge(i / 56 * Math.PI * 2); return V(...visor(a, y, .0005)); }), rim = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), lite ? 48 : 84, .0029, lite ? 5 : 8, true);
   const foam = sheet(56, 1, (u, v) => { const [a, y] = lensEdge(u * Math.PI * 2); return visor(a, y, -.024 * v); }, false);
   // speed shades: one wide shield, a thin top bar and two arms back to the ears
   const shield = (u, v, out = 0) => { const x = (u - .5) * 2, a = x * 1.18, nose = Math.exp(-((a / .16) ** 2)), up = .021 - .006 * x * x, low = -.021 + .013 * nose + .016 * Math.abs(x) ** 3; return visor(a, mix(up, low, v), (covered ? .001 : -.008) + out); };
   const arm = s => put(new THREE.BoxGeometry(.0028, .007, .062), s * .0655, .013, -.004, 0, s * -.06);
-  const own = worn && specs(look, covered, lite), frame = hidden ? new THREE.BufferGeometry() : own ? join(own.frame.map(([g, c]) => [at(g), c])) : shades ? join([[at(sheet(30, 4, (u, v) => { const b = v * Math.PI * 2, p = shield(u, 0, .0012 + Math.cos(b) * .0018); p[1] += Math.sin(b) * .0034; return p; }, true)), look.frame], [at(arm(1)), look.frame], [at(arm(-1)), look.frame]]) : join([[at(rim), look.frame], [of('fleece', at(foam)), dark], band, ...wing, ...(lite ? [stitch] : [])]);
+  const own = worn && specs(look, covered, lite), frame = hidden ? new THREE.BufferGeometry() : own ? join(own.frame.map(([g, c]) => [at(g), c])) : shades ? join([[at(sheet(30, 4, (u, v) => { const b = v * Math.PI * 2, p = shield(u, 0, .0012 + Math.cos(b) * .0018); p[1] += Math.sin(b) * .0034; return p; }, true)), look.frame], [at(arm(1)), look.frame], [at(arm(-1)), look.frame]]) : join([[at(rim), look.frame], [of('fleece', at(foam)), dark], band, ...wing, ...piping, ...(lite ? [stitch] : [])]);
   // lens: curved both ways and swelling a little in the middle
   const lens = hidden || own && !own.lens.length ? new THREE.BufferGeometry() : own ? at(join(own.lens.map(g => [g, '#ffffff']))) : shades ? at(sheet(64, 8, (u, v) => shield(u, v), true)) : at(sheet(36, 14, (u, v) => { const t = u * Math.PI * 2, [a, y] = lensEdge(t), k = 1 - v; return visor(a * k, mix(.002, y, k), .0035 * (1 - k * k) + .001); }, false));
   if (up) { const worn = { bowl: !wx, wx, wz }; for (const g of [frame, lens]) perch(g, H, worn, .0205); }

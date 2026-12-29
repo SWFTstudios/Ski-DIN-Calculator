@@ -1,5 +1,5 @@
 /* What the mountain looks like: snow, firs, peaks, lift, park features, lodge. Every shape is made here in code, so there
-   are no pictures or models to download. The snow surface comes from course.js, the same one the rider rides on. */
+   are only small detail maps to load. The snow surface comes from course.js, the same one the rider rides on. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { feathers } from './artwork.js';
 import { cover } from './powder.js';
@@ -120,9 +120,9 @@ export function makeFar(gl) {
     gl.setRenderTarget(to); gl.autoClear = clears; };
   const repaint = () => { const same = painted === 'on ' + shown, off = lit.distanceTo(SUN); if (same && off < (next < 16 ? .2 : .05)) return; painted = 'on ' + shown; lit.copy(SUN); next = 0; if (!same || off > .2) strips(16); };
   const tone = Object.fromEntries(['low', 'mid', 'high', 'glow', 'lit', 'shade', 'grey', 'haze', 'soil'].map(k => [k, { value: new THREE.Vector3() }])); for (const k of ['cover', 'gone', 'veil', 'odd']) tone[k] = { value: 0 };
-  const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, pano: { value: pano.texture }, night: { value: 0 }, time: { value: 0 }, fells: { value: 1 }, room: { value: 1 }, sea: { value: 0 }, ...tone },
+  const far = new THREE.Group(), dome = new THREE.Mesh(new THREE.SphereGeometry(860, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, pano: { value: pano.texture }, dawnMap: { value: null }, dawn: { value: 0 }, night: { value: 0 }, time: { value: 0 }, fells: { value: 1 }, room: { value: 1 }, sea: { value: 0 }, ...tone },
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
-    fragmentShader: `precision highp float;varying vec3 d;uniform vec3 sun;uniform sampler2D pano;uniform float night,time,fells,cover,gone,veil,odd,room,sea;uniform vec3 low,mid,high,glow,lit,shade,grey,haze,soil;${NOISE}
+    fragmentShader: `precision highp float;varying vec3 d;uniform vec3 sun;uniform sampler2D pano,dawnMap;uniform float dawn,night,time,fells,cover,gone,veil,odd,room,sea;uniform vec3 low,mid,high,glow,lit,shade,grey,haze,soil;${NOISE}
       // Cloud: soft grey folds, darker underneath, that thicken into plain haze as the weather closes in.
       vec3 closed(vec3 c,vec3 q){float y=max(q.y,0.);vec2 p=q.xz/(y+.22);float w=n(p*.9+time*.02)*.5+n(p*2.1-time*.015)*.3+n(p*4.7)*.2;
         c=mix(c,grey*mix(.86,1.1,w),clamp(cover*1.25-.25*w,0.,1.)*mix(1.,.96,y));return mix(c,haze,max(veil,gone*exp(-y*9.)));}
@@ -181,7 +181,14 @@ export function makeFar(gl) {
         vec3 rock=m.rgb/max(m.a,.001);float wood=odd*smoothstep(.46,.28,dot(rock,vec3(.33)));rock*=mix(shade,lit,smoothstep(.55,.95,dot(rock,vec3(.33))));
         // Made-up worlds have no forests in the valley: bare ground in a colour of its own, with cracks of lava in it where odd is 3.
         if(odd>.5){wood=max(min(wood,1.),.9*smoothstep(.03,-.05,q.y));rock=mix(rock,soil*(.85+.6*dot(m.rgb,vec3(.33))+.22*n(vec2(atan(q.x,q.z)*14.,q.y*46.))),wood);vec2 v=vec2(atan(q.x,q.z)*9.,q.y*34.);rock+=glow*pow(1.-abs(2.*n(v+2.*n(v*.7))-1.),16.)*smoothstep(.02,-.10,q.y)*step(2.5,odd)*.9;}
-        c=mix(c,mix(rock,haze,gone),m.a);c=mix(c,haze,veil);c=floor_(c,q);
+        c=mix(c,mix(rock,haze,gone),m.a);
+        // Fade the photographed sector into the procedural sky on all four sides.
+        if(dawn>0. && q.z>0. && abs(q.y)<.43){
+          vec2 uvD=vec2(.5-atan(q.x,q.z)/2.25,.5+asin(q.y)/.75);
+          vec2 edgeD=smoothstep(vec2(0.),vec2(.15,.22),.5-abs(uvD-.5));
+          c=mix(c,texture2D(dawnMap,uvD).rgb,dawn*edgeD.x*edgeD.y*(1.-gone));
+        }
+        c=mix(c,haze,veil);c=floor_(c,q);
         // These colours are picked as they should look on screen. Hand them on as light, so the sky matches with motion blur on or off.
         gl_FragColor=sRGBTransferEOTF(vec4(c,1.));
         #include <colorspace_fragment>
@@ -190,7 +197,20 @@ export function makeFar(gl) {
   // `night` is 2 in the far north, `north` says the far hills are low ones.
   far.dim = v => { u.room.value = v; }; // how light the room is that you are in, in the made-up worlds that are indoors
   far.tone = tone; far.sea = v => { u.sea.value = v; }; // how much of what lies below the horizon is cloud (cloudsea.js)
-  far.look = look; far.air = (a, night, north, sharp, flat) => { u.night.value = +night; u.fells.value = flat ? 40 : north && !shown ? 4.5 : 1; /* a big city hides every hill behind it */ RICH.pano.value = pano.texture; RICH.fells.value = u.fells.value; RICH.lamps.value = a.lamps; for (const k in RICH.sky) if (k in a) Array.isArray(a[k]) ? RICH.sky[k].value.set(...a[k]) : RICH.sky[k].value = a[k]; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted || shown) repaint(); }; far.creep = () => { if (next < 16) strips(1); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
+  // Only the unsurveyed downhill skyline gets the dawn painting. Leave weather and real terrain intact.
+  let dawnTexture, dawnStrength = 0;
+  function lightAt(a, blocked) {
+    dawnStrength = blocked || wanted || shown || a.odd || a.night ? 0 :
+      ease((a.sun[0] - .48) * 3) * ease((a.sun[1] - .12) * 15) * (1 - a.cover);
+    if (dawnStrength > 0 && !dawnTexture) {
+      dawnTexture = new THREE.TextureLoader().load('/art/dawn.webp', t => {
+        u.dawnMap.value = t;
+        u.dawn.value = dawnStrength;
+      }, undefined, () => { dawnTexture = null; });
+    }
+    u.dawn.value = u.dawnMap.value ? dawnStrength : 0;
+  }
+  far.look = look; far.air = (a, night, north, sharp, flat, indoors = false) => { lightAt(a, night || north || flat || indoors); u.night.value = +night; u.fells.value = flat ? 40 : north && !shown ? 4.5 : 1; /* a big city hides every hill behind it */ RICH.pano.value = pano.texture; RICH.fells.value = u.fells.value; RICH.lamps.value = a.lamps; for (const k in RICH.sky) if (k in a) Array.isArray(a[k]) ? RICH.sky[k].value.set(...a[k]) : RICH.sky[k].value = a[k]; for (const k in tone) k in a && (Array.isArray(a[k]) ? u[k].value.set(...a[k]) : u[k].value = a[k]); if (sharp || !painted || shown) repaint(); }; far.creep = () => { if (next < 16) strips(1); }; far.tick = dt => { dome.material.uniforms.time.value += dt; }; return far;
 }
 
 /* ---------- firs: painted once, then stood up as three crossed cards ---------- */
@@ -275,7 +295,21 @@ attribute float soft;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;
           if(fine>0.)outgoingLight+=sparks(vSnow,normalize(vViewPosition))*min(1.,dot(reflectedLight.directDiffuse,vec3(.45)))*fine*(1.-.6*deep_);
           #include <opaque_fragment>`); };
     m.customProgramCacheKey = () => 'snow'; return m; };
-  return snowMats = [mat(cord, .42, 0), mat(powder, .8, 1), mat(soleMap(), 1, 1)]; // the third is for the inside of prints (prints.js)
+  snowMats = [mat(cord, .42, 0), mat(powder, .8, 1), mat(soleMap(), 1, 1)];
+  // Paint over the existing normal maps once, without extra texture samples or blocking the first frame.
+  const grain = new Image();
+  grain.decoding = 'async';
+  grain.fetchPriority = 'low';
+  grain.onload = () => {
+    [cord, powder].forEach((map, i) => {
+      const g = map.image.getContext('2d');
+      g.drawImage(grain, i * 256, 0, 256, 256, 0, 0, 256, 256);
+      map.repeat.setScalar(i ? 2.4 / 1.8 : 2.4 / .96);
+      map.needsUpdate = true;
+    });
+  };
+  grain.src = '/art/snowgrain.webp';
+  return snowMats; // the third is for the inside of prints (prints.js)
 }
 /* What the soles look like from below: a ski boot in the first two fifths of the picture, a snowboard boot in the next two, and nothing in the rest.
    The blocks press into the snow, so they are low here. */
@@ -456,7 +490,7 @@ export function makeMountain(course, gloom) {
     if (f.kind === 'mound' || f.kind === 'spine') { const w = f.width * .34, n = 12; for (const d of f.kind === 'mound' ? [.3, .5] : [.06, .3, .55, .8]) ribbon(Array.from({ length: n + 1 }, (_, i) => { const x = -w + 2 * w * i / n, s = f.s + f.end * d + (f.kind === 'mound' ? x * x / f.end * .9 : 0); return [on(s - .09, x), on(s + .09, x)]; }), 0, dye); } // lines of dye over it, so a white bump shows on white snow
     if (!decor.indoor && !urban && f.kind !== 'pipe' && f.kind !== 'roller' && f.kind !== 'banks' && f.kind !== 'stand' && f.kind !== 'tower' && !f.gap) flags.push(...gate(f).map(([d, x]) => on(f.s + d, x)));
     const draw = { wall: drawWall, stand: drawStand, tower: drawTower }[f.kind]; if (draw) draw(f, world, (s, x) => course.height(s, x), props, course.features.indexOf(f));
-    if (f.kind === 'rail') drawRail(f, (d, x, y) => world(f.s + d, f.x + x, y), d => course.railY(f, f.s + d), (d, x) => course.height(f.s + d, f.x + x), leg, props);
+    if (f.kind === 'rail') drawRail(f, (d, x, y) => world(f.s + d, f.x + x, y), d => course.railY(f, f.s + d), (d, x) => course.height(f.s + d, f.x + x), leg, props, decor.firstLight);
     if (f.kind === 'rail' && f.bank) drawBank(f, (d, x, y) => world(f.s + d, f.x + x, y), d => course.railY(f, f.s + d), (d, x) => course.height(f.s + d, f.x + x), (d, x) => decor.night ? glow(f.s + d, f.x + x) : [.975, .988, 1], snowMaterials()[1], all);
   }
   drawLegs(legs, all); drawFlags(flags, all); all.add(fuse(props));
@@ -464,7 +498,7 @@ export function makeMountain(course, gloom) {
     const spots = [], put = (s, x) => { const p = world(s, x, ground(s, x)); spots.push({ x: p.x, y: p.y, z: p.z, way: Math.atan(course.bend(s)) + .12 * (spots.length % 3 - 1), art: [0, 2, 1, 4, 0, 5, 1, 3][spots.length % 8] }); };
     for (const k of [-1, 1]) { put(5, k * (course.half(5) - 1.2)); put(course.finish - 1.5, k * 11.4); put(course.finish - 1.5, k * 13.2); }
     course.features.filter(f => f.kind === 'jump' && !f.wild).forEach((f, i) => { if (i % 2) return; const s = f.s - 2, x = f.x + (f.x > 6 ? 1 : -1) * (f.width / 2 + 2); if (Math.abs(x) < course.half(s) + 3 && !course.features.some(o => o !== f && s > o.s - 14 && s < o.s + (o.end || 0) + 6 && Math.abs(x - o.x) < (o.width || o.w) / 2 + 2)) put(s, x); });
-    feathers(spots, all);
+    feathers(spots, all, decor.firstLight);
   }
   drawStairs(course, all, M);
   if (course.walls) drawWalls(course, all, decor.night && glow);

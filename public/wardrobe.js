@@ -10,7 +10,7 @@ const WARDROBE = (() => {
     fit: { name: 'Fit', items: { usual: 'Usual fit', baggy: 'Extra baggy' } },
     legs: { name: 'Pants', tint: 'pants', items: { cargo: 'Baggy cargos', camo: 'Camo cargos', stripe: 'Track stripe', denim: 'Washed denim', work: 'Double knee', bibs: 'Bibs', sherpa: 'Sherpa pants', plain: 'Clean shell' } },
     hands: { name: 'Gloves', tint: 'mitts', items: { mitts: 'Padded mitts', puffy: 'Puffy mittens', trigger: 'Trigger mitts', gloves: 'Snow gloves', pipe: 'Pipe gloves', work: 'Leather work gloves', gauntlet: 'Long cuff gloves', bones: 'Bone gloves', paws: 'Bear paws', bare: 'Bare hands' } },
-    art: { name: 'Graphics', tint: 'deck', items: { brush: 'Brush stroke', flame: 'Flames', check: 'Checker', topo: 'Contour lines', split: 'Half and half', daisy: 'Daisies', koi: 'Two koi', serpent: 'Serpent', moth: 'Night moth', ridge: 'Alpenglow', bloom: 'Hothouse', xray: 'X-ray', chrome: 'Melt', kiosk: 'KIOSK' } },
+    art: { name: 'Graphics', tint: 'deck', items: { brush: 'Brush stroke', flame: 'Flames', check: 'Checker', topo: 'Contour lines', split: 'Half and half', daisy: 'Daisies', koi: 'Two koi', serpent: 'Serpent', moth: 'Night moth', ridge: 'Alpenglow', bloom: 'Hothouse', xray: 'X-ray', chrome: 'Melt', kiosk: 'KIOSK', corvid: 'Corvid', daybreak: 'Daybreak', timber: 'Timber' } },
     eyes: { name: 'Eyewear', tint: 'lens', items: { goggles: 'Mirror goggles', up: 'Goggles up', visor: 'Helmet visor', shades: 'Speed shades', round: 'Round shades', square: 'Square shades', aviator: 'Aviators', cat: 'Cat eye shades' } },
     head: { name: 'Your face', tint: 'skin', items: { one: 'Face 1', two: 'Face 2', three: 'Face 3', four: 'Face 4', five: 'Face 5', six: 'Face 6' } },
     style: { name: 'Haircut', tint: 'hair', items: { crop: 'Short crop', buzz: 'Buzz cut', fade: 'Low fade', skinfade: 'High skin fade', waves: '360 waves', curls: 'Curly top fade', flattop: 'High top fade', afro: 'Afro', twists: 'Short twists', locs: 'Locs', cornrows: 'Cornrows', slick: 'Slicked back', curtains: 'Curtains', shag: 'Shag', mullet: 'Mullet', topknot: 'Top knot', bald: 'Bald',
@@ -24,7 +24,7 @@ const WARDROBE = (() => {
     boardbind: { name: 'Snowboard bindings', tint: 'binds', items: { strap: 'Two straps', rear: 'Rear entry', cleat: 'Step-in' } }
   };
   // The painted graphics' own ground colors, as in artwork.js. The base color starts there when you pick one.
-  const GROUND = { koi: '#0d4450', serpent: '#e6d9bd', moth: '#1c1630', ridge: '#f0a058', bloom: '#121513', xray: '#071a2b', chrome: '#c9b8ff', kiosk: '#121214' };
+  const GROUND = { koi: '#0d4450', serpent: '#e6d9bd', moth: '#1c1630', ridge: '#f0a058', bloom: '#121513', xray: '#071a2b', chrome: '#c9b8ff', kiosk: '#121214', corvid: '#ede8d9', daybreak: '#101c32', timber: '#3068d6' };
   const EXTRAS = { pack: 'Backpack', sling: 'Sling bag', chain: 'Chain', phones: 'Headphones', camera: 'Helmet camera', pass: 'Lift pass', radio: 'Radio', scarf: 'Long scarf', tail: 'Fox tail', bumbag: 'Bum bag', beads: 'Party beads', cape: 'Cape', wings: 'Cardboard wings', teddy: 'Teddy bear', bib: 'Race bib', boombox: 'Boombox' };
   /* Body shape: each slider runs from -10 to 10. Its name, and what the two ends do. shape.js bends the rider to it. */
   const BODY = { Overall: { tall: ['Height', 'Shorter', 'Taller'], build: ['Build', 'Lighter', 'Sturdier'] },
@@ -35,7 +35,12 @@ const WARDROBE = (() => {
     quick: { name: 'Quick', tall: -2, build: -5, waist: -4, legs: 2, arms: -2, stride: 3 }, power: { name: 'Powerhouse', tall: 2, build: 4, shoulders: 7, chest: 5, waist: -2, arms: 6, legs: 7, hips: 2 }, solid: { name: 'Solid', tall: 0, build: 7, chest: 4, waist: 5, hips: 4, arms: 3, legs: 4 }, giant: { name: 'Giant', tall: 10, build: 4, shoulders: 6, chest: 4, arms: 3, reach: 4, legs: 2, head: -3 } };
   // Prints cover a whole skin and only come with it.
   const PRINTS = ['none', 'dye', 'bones', 'cow', 'block', 'crew', 'peaks', 'aurora', 'leopard', 'ice'];
+  // First Light skins use the existing garment panels. Purchased tops still take precedence in dress().
   const KITS = {
+    raven: { name: 'KIOSK · Raven', jacket: '#101c32', pants: '#ddd7c8', helmet: '#101722', cut: 'hoodie', legs: 'cargo', lens: '#ff572e', frame: '#ede8d9', mask: '#121b2a', deck: GROUND.corvid, art: 'corvid', mark: 'light0' },
+    cirrus: { name: 'KIOSK · Cirrus', jacket: '#ede8d9', pants: '#283044', helmet: '#ece6d8', cut: 'shell', legs: 'plain', lens: '#457ee6', frame: '#121214', mask: '#1b2330', deck: GROUND.daybreak, art: 'daybreak', mark: 'light1' },
+    spruce: { name: 'KIOSK · Spruce', jacket: '#342e30', pants: '#968976', helmet: '#282021', cut: 'hoodie', legs: 'work', hat: 'beanie', lens: '#fe7c31', frame: '#151821', mask: '#251f1a', deck: GROUND.timber, art: 'timber', mark: 'light2' },
+    cobalt: { name: 'KIOSK · Cobalt', jacket: '#3068d6', pants: '#151b25', helmet: '#e7e1d5', cut: 'anorak', second: '#214086', legs: 'cargo', lens: '#f4542e', frame: '#1d2132', mask: '#14171d', deck: GROUND.corvid, art: 'corvid', mark: 'light3' },
     redhood: { name: 'Red hood', jacket: '#ded7c6', second: '#a81e27', pants: '#26272b', helmet: '#141618', cut: 'anorak', legs: 'plain', hat: 'hood', lens: '#ff7a1f', frame: '#1a1b1d', mask: '#17181a', mitts: '#1c1d20', deck: '#a8262b', ink: '#e9e4d8', boots: '#24262a', hands: 'gloves' },
     cream: { name: 'All cream', jacket: '#d9d2c1', pants: '#cfc7b4', helmet: '#17191c', cut: 'hoodie', legs: 'plain', lens: '#3d8dff', frame: '#17191c', mask: '#17191c', mitts: '#1b1c1f', deck: '#22262b', ink: '#d9d2c1', boots: '#d8d3c6', hands: 'puffy' },
     olive: { name: 'Olive hoodie', jacket: '#4b523c', pants: '#25262a', helmet: '#5e1c28', cut: 'hoodie', legs: 'plain', hat: 'beanie', lens: '#ff8a3a', frame: '#17181a', strap: '#d8d2c3', mask: '#1b1c1e', mitts: '#d8d2c3', deck: '#2f4a66', ink: '#e6dfcf', boots: '#8a6f4d', hands: 'work' },
@@ -85,6 +90,7 @@ const WARDROBE = (() => {
     for (const k of ['deck', 'ink', 'lens', 'frame', 'strap', 'mitts', 'second', 'trim', 'mask', 'inner', 'hair', 'boots', 'binds']) if (HEX.test(w[k])) o[k] = w[k];
     for (const k of Object.keys(LINE.SLOTS)) if (piece(k, w[k])) o[k] = w[k];
     for (const k of Object.keys(SHOP.SLOTS)) if (shelf(k, w[k])) o[k] = w[k];
+    for (const k of ['topEase', 'legEase']) if (Number.isInteger(w[k]) && Math.abs(w[k]) <= 10) o[k] = w[k];
     if (Array.isArray(w.extras)) o.extras = Object.keys(EXTRAS).filter(k => w.extras.includes(k));
     if (w.boom === 'high') o.boom = 'high'; // the boombox on the shoulder; else it hangs from the hand
     for (const k of ['wisps', 'tuck']) if (w[k] === true) o[k] = true; // two strands in front, and hair tucked in under a hat

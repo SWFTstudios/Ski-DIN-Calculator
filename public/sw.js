@@ -9,7 +9,7 @@ addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || (u.origin === location.origin && (u.pathname.startsWith('/api/') || u.pathname.startsWith('/media/'))) || (u.origin !== location.origin && !FONTS.includes(u.hostname))) return;
   const put = r => { if (r.ok) { const k = r.clone(); caches.open(C).then(c => c.put(e.request, k)); } return r; };
   const saved = () => caches.match(e.request, { ignoreSearch: u.origin === location.origin });
-  if (u.pathname.startsWith('/vendor/') || u.hostname === 'fonts.gstatic.com') return e.respondWith(saved().then(r => r || fetch(e.request).then(put)));
+  if (u.pathname.startsWith('/art/') || u.pathname.startsWith('/vendor/') || u.hostname === 'fonts.gstatic.com') return e.respondWith(saved().then(r => r || fetch(e.request).then(put)));
   // weak signal: give the network 4 seconds, then use the saved copy
   e.respondWith((async () => { const net = fetch(e.request).then(put); const slow = new Promise(r => setTimeout(r, 4000)).then(saved); try { return await Promise.race([net, slow.then(r => r || net)]); } catch { return await saved() || Response.error(); } })());
 });
