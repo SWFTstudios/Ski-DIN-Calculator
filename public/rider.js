@@ -5,14 +5,14 @@ import { makeCaked, cake } from './caked.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { sculpt, clothe, clothOf, BONES, SPINE, MARKS } from './body.js';
 import { ready, cutCloth, topOf, onRack, pictureOf, LOWS, VESTS, beneath, opens, piece as shapeOf } from './tailor.js';
-import { cutOpen, netOf, sheetOf, shadeOf } from './openfront.js';
+import { cutOpen, insulate, netOf, sheetOf, shadeOf } from './openfront.js';
 import { printOf } from './kioskprint.js';
 import { hat, soft, extras, COVERS } from './wear.js';
 import { hairdo } from './hair.js';
 import { read, trunk, HL, HR, SL, SR, HD, EL, ER, WL, KL, KR, FL, FR, TL } from './ragdoll.js';
 import { mitt, cuff, HOLD, EDGE } from './gloves.js';
 import { gear } from './stuff.js';
-import { baggy, tailored, figure, cutBones, bonesOf, reshape, SKULL } from './shape.js';
+import { garmentFit, figure, cutBones, bonesOf, reshape, SKULL } from './shape.js';
 import { dangle } from './dangle.js';
 import { makeProd, makePartner, clearOfSnow, boombox, makeSwing, makePerch, BOX, DROP } from './carry.js';
 import { cutBody, bodyOf, limbsOf, SLEEVE } from './anatomy.js';
@@ -391,16 +391,24 @@ export function makeRider(o) {
   /* one smooth body, bent by bones */
   const air = { value: new THREE.Vector4() }, within = { value: 0 }, cling = { value: Array.from({ length: 19 }, () => V()) }, fall = { value: V(0, -1, 0) }, tuck = { value: 0 }, fold = { value: [0, 0, 0, 0, 0] }, glow = {};
   const snowy = m => cake(m, caked, 'cloth', H, (L.thigh + L.shin) / H);
-  const made_ = [handle(clothOf(C)), handle(clothOf(C, true))], packed = ['pack', 'cape', 'wings', 'bib', 'teddy'].some(k => C.extras.includes(k));
+  const easeOf = k => Number.isInteger(o[k]) ? clamp(o[k], -10, 10) : o.fit === 'baggy' ? 10 : 0;
+  const topEase = easeOf('topEase'), legEase = easeOf('legEase'), padded = C.cut === 'puffer' || C.cut === 'vest';
+  const motion = (type, amount) => {
+    const f = handle(type), t = amount / 10;
+    return { ...f, spring: f.spring * (1 - .17*t), calm: f.calm * (1 - .12*t),
+      air: f.air * (1 + .4*t), give: f.give * (1 + .36*t), flap: f.flap * (1 + .32*t) };
+  };
+  const made_ = [motion(clothOf(C), topEase), motion(clothOf(C, true), legEase)], packed = ['pack', 'cape', 'wings', 'bib', 'teddy'].some(k => C.extras.includes(k));
   const feel = { gust: { value: V() }, buried: { value: new THREE.Vector2() }, wring: { value: 0 }, feel: { value: made_.map((f, i) => V(f.flap, f.fine, i || packed ? 0 : f.give)) } };
   const bones = [...BONES, 'head'].map(() => new THREE.Bone()); bones.forEach(b => body.add(b)); let coat = null, sheet = null, meets_ = null, skin = null, skeleton, skinHem = -.09;
   const resting = draped ? restOn(limbsOf(fig, L), H) : null;
   if (draped) {
     skeleton = new THREE.Skeleton(bones, bindPose(L, R).map(m => m.invert()));
-    const carried = ['cape', 'wings', 'teddy', 'pack', 'sling', 'bib', 'bumbag'].some(k => C.extras.includes(k)), sized = (geo, top) => o.fit === 'baggy' ? reshape(geo, baggy(fig, top, carried), cutFor[0], L, bind0, bindPose(L, R)) : reshape(geo, tailored(fig, top), cutFor[0], L, bind0, bindPose(L, R)); // a few sizes up, if the outfit is worn that way
-    const fitted = name => { const c = cutCloth(name.trim(), H, g, o.lite); c.geo = name.endsWith(' ') ? worn(c.geo) : sized(c.geo, false); return c; }, cutTop = cutCloth(topCut, H, g, o.lite), strapped = ['pack', 'sling', 'cape', 'wings'].some(k => C.extras.includes(k)); if (ajar) { if (strapped) skin = sized(cutTop.geo, true); cutTop.geo = cutOpen(cutTop.geo, cutTop.hem); } cutTop.geo = sized(cutTop.geo, true);
-    if (ajar) { const net = netOf(cutTop.geo, H, { held: strapped, stiff: C.cut === 'puffer' ? 1.3 : 1 }), board_ = isBoard ? [{ bone: 13, a: [-.72, .03, 0], b: [.72, .03, 0], ra: [.05, .05], rb: [.05, .05] }] : [13, 14].map(bone => ({ bone, a: [0, .03, -.75], b: [0, .03, .8], ra: [.045, .045], rb: [.045, .045] }));
+    const carried = ['cape', 'wings', 'teddy', 'pack', 'sling', 'bib', 'bumbag'].some(k => C.extras.includes(k)), sized = (geo, top) => reshape(geo, garmentFit(fig, top, carried, top ? topEase : legEase, top && padded, ajar), cutFor[0], L, bind0, bindPose(L, R)); // a few sizes up, if the outfit is worn that way
+    const fitted = name => { const c = cutCloth(name.trim(), H, g, o.lite); c.geo = name.endsWith(' ') ? worn(c.geo) : sized(c.geo, false); return c; }, cutTop = cutCloth(topCut, H, g, o.lite), strapped = ['pack', 'sling', 'cape', 'wings'].some(k => C.extras.includes(k)); if (ajar) { if (strapped) skin = sized(cutTop.geo, true); cutTop.geo = cutOpen(cutTop.geo, cutTop.hem, padded ? .013 * Math.max(0, topEase) : 0); } cutTop.geo = sized(cutTop.geo, true);
+    if (ajar) { const net = netOf(cutTop.geo, H, { held: strapped, stiff: padded ? 1.52 : 1, vest, padded, ease: topEase / 10 }), board_ = isBoard ? [{ bone: 13, a: [-.72, .03, 0], b: [.72, .03, 0], ra: [.05, .05], rb: [.05, .05] }] : [13, 14].map(bone => ({ bone, a: [0, .03, -.75], b: [0, .03, .8], ra: [.045, .045], rb: [.045, .045] }));
       coat = dangle([net], [...limbsOf(fig, L), HELMET(H), ...(['jacket', 'hoodie'].includes(topCut) ? [{ bone: 1, a: [-.045 * H, .265 * H, -.09 * H], b: [.045 * H, .265 * H, -.09 * H], ra: [.045 * H, .045 * H], rb: [.045 * H, .045 * H] }] : []), ...board_], H); sheet = sheetOf(net.nodes); meets_ = [...bones, ...(isBoard ? [deck] : boots)]; }
+    insulate(cutTop.geo, C.cut, H, cutTop.hem, o.lite);
     const over = skinHem = Math.min(cutTop.hem, shirt ? shapeOf(shirt.piece[0]).hem : 9); for (const name of [lowCut, topCut, ...(shirt ? [shirt.piece[0] + ' '] : [])]) { const low_ = name === lowCut, in_ = name.endsWith(' '), piece = name === topCut ? cutTop : fitted(name), m = snowy(clothe(in_ ? { ...C, cut: shirt.cut, under: shirt.cut === 'knit' ? shirt.color : null, jacket: shirt.color, second: shirt.color, print: 'none', mark: undefined, scan: {} } : C, C.mask, piece.kind === 'top' ? 'core' : 'hips', air, within, cling, fall, tuck, { ...piece, tee: name === 'tee' || name === 'tee ', fold, over, rest: resting, picture: pictureOf(name === topCut ? sewn : in_ ? shirt.piece[1] : name), under: in_ && shirt.hide, layered: low_ && !!shirt, sheet: !low_ && !in_ && sheet?.sheet, lining: liningOf(C) }, feel)), x = new THREE.SkinnedMesh(piece.geo, m); mats['draped' + name] = m; geos.push(piece.geo); if (piece === cutTop && !skin || in_ && ajar && !strapped) skin = piece.geo; if (piece === cutTop && sheet) x.customDepthMaterial = mats.shade = shadeOf(sheet.sheet);
       for (const k of piece.kind === 'top' ? ['core', 'shoulders', 'arms'] : ['hips', 'thighs', 'knees', 'shins']) (glow[k] ||= []).push(m); x.frustumCulled = false; body.add(x); x.bind(skeleton, new THREE.Matrix4()); }
   }
@@ -416,7 +424,7 @@ export function makeRider(o) {
   }
   const torso = new THREE.Group(); body.add(torso);
   const windows=[V(),V()];
-  const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + SKULL * H * own_.head; head.scale.setScalar(.82 * own_.head);
+  const head = new THREE.Group(); torso.add(head); head.position.y = L.torso + SKULL * H * own_.head; head.scale.setScalar(.80 * own_.head);
   const made = makeHead(H, { ...C, draped }, soft(C), o.lite), over = hat(H, C); if (over && C.hat !== 'hood') { made.lid.dispose(); made.lid = over; } else if (C.hat === 'none') { made.lid.dispose(); made.lid = new THREE.BufferGeometry(); } if (soft(C)) { made.pads.dispose(); made.pads = new THREE.BufferGeometry(); }
   const face = solid(made.face, head), photo = print(C.scan?.hat), lid = solid(made.lid, head, photo ? (sideways(made.lid, C.helmet), mats.lid = gear({ key: 'shot', more: sideOn(photo) })) : painted), gog = solid(made.frame, head), ears = solid(made.pads, head), tube = solid(made.tube, head), lens = solid(made.lens, head, mats.lens = mirror(C.lens));
   // Everything of the head itself: skin, brows and lashes, hair, beard and eyes. There is one for each way of losing a hat or goggles, made when it happens.

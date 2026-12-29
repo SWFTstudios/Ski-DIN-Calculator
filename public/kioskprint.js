@@ -14,12 +14,21 @@ function bibOf(id) {
   const t = new THREE.CanvasTexture(c); Object.assign(t, { premultiplyAlpha: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 }); bibs.set(id, t);
   if (bibs.size > 24) bibs.delete(bibs.keys().next().value); return t; // the picture itself goes when nobody wears it any more
 }
+let light;
+export function fetchLightPrints() {
+  return light ||= fetch('/art/lightprints.webp').then(r => {
+    if (!r.ok) throw Error('First Light prints unavailable');
+    return r.blob();
+  }).then(b => createImageBitmap(b)).catch(e => { light = null; throw e; });
+}
 export function printOf(cell) {
   if (typeof document !== 'undefined' && readBib(cell)) return bibOf(cell);
-  if (!Number.isInteger(cell) || typeof document === 'undefined') return none;
+  const first = typeof cell === 'string' && /^light[0-3]$/.test(cell);
+  if ((!first && !Number.isInteger(cell)) || typeof document === 'undefined') return none;
   if (worn.has(cell)) return worn.get(cell);
   const c = document.createElement('canvas'); c.width = CELL * 2; c.height = CELL; const t = new THREE.CanvasTexture(c);
   Object.assign(t, { premultiplyAlpha: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }); worn.set(cell, t);
-  const draw = i => { c.getContext('2d').drawImage(i, cell % COLS * CELL * 2, Math.floor(cell / COLS) * CELL, CELL * 2, CELL, 0, 0, CELL * 2, CELL); t.needsUpdate = true; }; if (here) draw(here); else fetchPrints().then(draw).catch(() => worn.delete(cell));
+  const index = first ? Number(cell.at(-1)) : cell;
+  const draw = i => { c.getContext('2d').drawImage(i, index % COLS * CELL * 2, Math.floor(index / COLS) * CELL, CELL * 2, CELL, 0, 0, CELL * 2, CELL); t.needsUpdate = true; }; if (!first && here) draw(here); else (first ? fetchLightPrints() : fetchPrints()).then(draw).catch(() => worn.delete(cell));
   return t;
 }

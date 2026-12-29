@@ -10,7 +10,7 @@ const gapAt = y => mix(mix(.36, .27, ease(-.1, .12, y)), .5, ease(.24, .33, y));
 const round = y => mix(1.35, 1.02, ease(.24, .32, y)); // the chest is wider than it is deep, the neck is not
 
 /* Cuts the front of a garment open, from the hem to the collar. Points on the zip are doubled, one for each side. */
-export function cutOpen(geo, hem) {
+export function cutOpen(geo, hem, spread = 0) {
   const at = geo.attributes, cut = at.cut.array, wear = at.wear.array, tri = geo.index.array, n = at.position.count, half = 1e-6, sideOf = i => cut[i * 3] >= 0 ? 1 : -1;
   const names = Object.keys(at), more = Object.fromEntries(names.map(k => [k, []])), side = Array.from({ length: n }, (_, i) => sideOf(i)), made = new Map(), out = []; let count = n;
   function between(a, b) { const key = a < b ? a * n + b : b * n + a; let two = made.get(key); if (two) return two; if (a > b) [a, b] = [b, a];
@@ -26,7 +26,7 @@ export function cutOpen(geo, hem) {
   next.setIndex(new THREE.BufferAttribute(count > 65535 ? new Uint32Array(out) : new Uint16Array(out), 1));
   // Fold both fronts back, more the closer to the zip, and note where on the net each point lies.
   const p = next.attributes.position.array, d = next.attributes.dpos.array, N = next.attributes.normal.array, D = next.attributes.dnor.array, c = next.attributes.cut.array, w = next.attributes.wear.array, net = new Float32Array(count * 3);
-  for (let i = 0, j = 0; i < count; i++, j += 3) { const y = c[j + 1], k = round(y), s = side[i], turn = Math.min(Math.PI, Math.abs(Math.atan2(c[j] / k, c[j + 2]))), body = 1 - ease(.12, .6, w[j + 2]), g = gapAt(y), by = turn < EDGE && y < .42 ? s * g * (1 - turn / EDGE) * body * (1 - ease(.36, .4, y)) : 0;
+  for (let i = 0, j = 0; i < count; i++, j += 3) { const y = c[j + 1], k = round(y), s = side[i], turn = Math.min(Math.PI, Math.abs(Math.atan2(c[j] / k, c[j + 2]))), body = 1 - ease(.12, .6, w[j + 2]), g = gapAt(y) + spread * (1 - ease(.22, .31, y)), by = turn < EDGE && y < .42 ? s * g * (1 - turn / EDGE) * body * (1 - ease(.36, .4, y)) : 0;
     if (by) { const C = Math.cos(by), S = Math.sin(by), out_ = 1 + .05 * (1 - ease(0, .5, turn)), spin = (a, o, keep) => { const x = a[o] / k, z = a[o + 2]; a[o] = (x * C + z * S) * k * keep; a[o + 2] = (z * C - x * S) * keep; };
       const far = [p[j] + d[j], 0, p[j + 2] + d[j + 2]]; spin(p, j, out_); spin(far, 0, out_); d[j] = far[0] - p[j]; d[j + 2] = far[2] - p[j + 2]; spin(N, j, 1); const q = i * 4, b = [D[q], 0, D[q + 2]]; spin(b, 0, 1); D[q] = clamp(b[0], -127, 127); D[q + 2] = clamp(b[2], -127, 127); }
     const a = s > 0 ? turn : FULL - turn; net[j] = a / FULL * (COLS - 1); net[j + 1] = (TOP - y) / (TOP - hem) * (ROWS - 1); net[j + 2] = body * ease(TOP, TOP - .055, y); }
@@ -34,7 +34,7 @@ export function cutOpen(geo, hem) {
 }
 
 /* The weights of the net, read off the finished jacket. `held` keeps the back in place under a pack. */
-export function netOf(geo, H, { held = false, stiff = 1 } = {}) {
+export function netOf(geo, H, { held = false, stiff = 1, padded = false, vest = false, ease: slack = 0 } = {}) {
   const p = geo.attributes.position.array, d = geo.attributes.dpos.array, net = geo.attributes.net.array, wear = geo.attributes.wear.array, si = geo.attributes.skinIndex.array, sw = geo.attributes.skinWeight.array, sum = Array.from({ length: COLS * ROWS }, () => new Float64Array(11)), TRUNK = { 0: 0, 1: 1, 10: 2, 11: 3 };
   for (let i = 0, j = 0; j < net.length; i++, j += 3) { if (wear[j + 2] > .3 || net[j + 1] < -.6) continue; const u = net[j], v = net[j + 1];
     for (let c = Math.max(0, Math.ceil(u - 1)); c <= Math.min(COLS - 1, u + 1); c++) for (let r = Math.max(0, Math.ceil(v - 1)); r <= Math.min(ROWS - 1, v + 1); r++) { const k = Math.exp(-((u - c) ** 2 + (v - r) ** 2) * 9), s = sum[r * COLS + c]; s[0] += k; for (let q = 0; q < 3; q++) { s[1 + q] += p[j + q] * k; s[4 + q] += d[j + q] * k; } for (let q = 0; q < 4; q++) { const b = TRUNK[si[i * 4 + q]]; if (b !== undefined) s[7 + b] += k * sw[i * 4 + q]; } } }
@@ -42,11 +42,18 @@ export function netOf(geo, H, { held = false, stiff = 1 } = {}) {
   // under the arm there may be no cloth to read from: go by the neighbours
   for (let i = 0; i < nodes.length; i++) if (!nodes[i]) { const r = i / COLS | 0, row = nodes.slice(r * COLS, r * COLS + COLS), l = row.slice(0, i % COLS).reverse().find(Boolean), m = row.slice(i % COLS + 1).find(Boolean), any = l || m || { at: [0, (TOP - r * .06) * H, 0], move: [0, 0, 0], on: [0, 0, 0, 1] }, b = m || any, a = l || any; nodes[i] = { at: a.at.map((v, q) => (v + b.at[q]) / 2 * (q === 0 ? 1.12 : 1)), move: a.move.map((v, q) => (v + b.move[q]) / 2), on: a.on.slice() }; }
   nodes.forEach((n, i) => { const r = i / COLS | 0, c = i % COLS, back = held && c > 3 && c < COLS - 4; n.hold = r ? 0 : 1; n.up = r ? i - COLS : -1; if (r) n.move = n.move.map(v => v * Math.max(0, 1 - r * .5)); if (back && r && r < ROWS - 1) { n.spring = 26; n.most = .02 * H; } });
+  // Armholes have no sleeve to tug them along. Keep their side seams near the ribs.
+  if (vest) nodes.forEach((node, i) => {
+    const row = Math.floor(i / COLS), side = i % COLS;
+    if (row === 1 && (side === 3 || side === 9)) {
+      node.spring = 12; node.most = H * .052;
+    }
+  });
   const links = [], id = (c, r) => r * COLS + c, tie = (a, b, c, d_, slack) => { if (c >= 0 && c < COLS && d_ < ROWS) links.push([id(a, b), id(c, d_), slack]); };
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { tie(c, r, c, r + 1, 1); if (r) { tie(c, r, c + 1, r, 1.2); tie(c, r, c + 1, r, .55 * stiff); tie(c, r, c + 2, r, .5 * stiff); } tie(c, r, c + 1, r + 1, 1.5); tie(c, r, c - 1, r + 1, 1.5); tie(c, r, c, r + 2, .42 * stiff); }
   // How close the net comes to what is worn on each limb: shirt, sleeves, pants, helmet, skis.
-  const near = b => (b < 2 || b === 10 || b === 11 ? .02 : b < 6 ? .03 : b < 10 ? .02 : b === 12 ? .02 : .006) * H;
-  return { nodes, links, feel: { air: .11, flap: .42, calm: .9, lee: .5, meets: near } };
+  const near = b => vest && b >= 6 && b <= 9 ? -1 : (b < 2 || b === 10 || b === 11 ? .02 : b < 6 ? .03 : b < 10 ? .02 : b === 12 ? .02 : .006) * H;
+  return { nodes, links, feel: { air: (padded ? .067 : .11) * (1 + .26 * slack), flap: (padded ? .15 : .42) * (1 + .28 * slack), calm: (padded ? 2.4 : .9) * (1 - .18 * slack), lee: .5, meets: near } };
 }
 
 /* What the graphics card reads: the net now, and below it the net at rest, each with one more row and column all round so the edges stay straight. */
@@ -72,3 +79,64 @@ mat3 carried(out vec3 p){ vec3 P,Q;mat3 A,B;ply(net.xy,0,P,A);ply(net.xy,${ROWS 
 export function shadeOf(sheet) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   m.onBeforeCompile = s => { s.uniforms.sheet = sheet; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SHEET).replace('#include <skinning_vertex>', '#include <skinning_vertex>\nif(net.z>0.){ vec3 p_;carried(p_);transformed=mix(transformed,p_,net.z); }'); };
   m.customProgramCacheKey = () => 'openfront'; return m; }
+
+// Thicknesses are fractions of height. Both faces follow one net, including in a flip.
+// Duplicate only the visible torso lining, joining it to the shell at the zip and hem.
+const FILL = { puffer: .021, vest: .017, workvest: .008, sherpa: .008, hoodie: .0055,
+  knit: .004, flannel: .0024, shell: .0035, anorak: .004 };
+export function insulate(geo, cut, H, hem, lite = false) {
+  const a = geo.attributes, n = a.position.count, tri = geo.index.array;
+  const depth = FILL[cut] || .003, down = cut === 'puffer' || cut === 'vest';
+  const lined = !!a.net && !lite;
+  if (!down && !lined) return;
+  const inner = new Uint32Array(n), copies = [], edges = new Map(), faces = [];
+  const copy = i => {
+    if (!inner[i]) { inner[i] = n + copies.length; copies.push(i); }
+    return inner[i];
+  };
+  const reaches = new Float32Array(n), loft = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const y = a.cut.getY(i), x = Math.abs(a.cut.getX(i)), z = a.cut.getZ(i);
+    const sleeve = a.wear.getZ(i), body = 1 - ease(.04, .42, sleeve);
+    const torso = body * (1 - ease(.268, .305, y));
+    const pinch = z > 0 ? ease(.002, .018, x) : 1;
+    const course = (y - hem - .022) / .058;
+    const bulge = Math.pow(Math.abs(Math.sin(Math.PI * course)), .68);
+    const seal = ease(hem, hem + .014, y) * pinch;
+    reaches[i] = torso;
+    loft[i] = depth * H * torso * (down ? .40 + .64 * seal * bulge : .68 + .24 * seal);
+  }
+  if (lined) {
+    for (let j = 0; j < tri.length; j += 3) {
+      const x = tri[j], y = tri[j+1], z = tri[j+2];
+      if (!(reaches[x] || reaches[y] || reaches[z])) continue;
+      // Same winding keeps the original lining shader and normals on the inside.
+      faces.push(copy(x),copy(y),copy(z));
+      for (let k = 0; k < 3; k++) {
+        const p = tri[j+k], q = tri[j+(k+1)%3];
+        const zip = Math.abs(a.cut.getX(p)) < .00005 && Math.abs(a.cut.getX(q)) < .00005 && a.cut.getZ(p) > .012;
+        if (!zip && Math.max(a.cut.getY(p), a.cut.getY(q)) > hem + .009) continue;
+        const key = Math.min(p,q)*n + Math.max(p,q);
+        if (!edges.delete(key)) edges.set(key,[p,q]);
+      }
+    }
+    for (const [p,q] of edges.values()) faces.push(q,p,inner[p],q,inner[p],inner[q]);
+    for (const [name, attr] of Object.entries(a)) {
+      const size = attr.itemSize, data = attr.array, both = new data.constructor((n+copies.length)*size);
+      both.set(data);
+      copies.forEach((from,j) => {
+        for (let k=0;k<size;k++) both[(n+j)*size+k] = data[from*size+k];
+      });
+      geo.setAttribute(name,new THREE.BufferAttribute(both,size,attr.normalized));
+    }
+    geo.setIndex([...tri,...faces]);
+  }
+  // A radial offset avoids gaps between UV islands with different vertex normals.
+  // Move the same distance in the standing and crouched poses.
+  const p = a.position;
+  for (let i = 0; i < n; i++) {
+    const x = p.getX(i), z = p.getZ(i), length = Math.max(.03 * H, Math.hypot(.8*x,z));
+    const offset = loft[i] / length;
+    p.setX(i,x + .8*x*offset); p.setZ(i,z + z*offset);
+  }
+}

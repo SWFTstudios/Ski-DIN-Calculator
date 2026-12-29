@@ -144,6 +144,9 @@ float wet_=0.,cornea_=0.;vec3 bent_=vec3(0.);if(vKind<.5){ vec3 b=normalize(vBal
  vec3 side=normalize(cross_(vec3(0.,1.,0.),at)),over=cross_(at,side);float a=atan(dot(b,over),dot(b,side)),ray=.5+.5*sin(a*31.+sin(a*9.)*2.6),fine=.5+.5*sin(a*67.+sin(a*13.)*4.);
  float edge=acos(clamp(b.z,-1.,1.));vec3 white=mix(vec3(.66,.62,.585),vec3(.55,.35,.31),smoothstep(.5,1.05,edge));white*=1.-.16*smoothstep(.35,.9,edge);
  vec3 col=iris*mix(.7,1.25,mix(ray,fine,.45)*smoothstep(.13,.24,r));col=mix(col,iris*vec3(1.5,1.2,.85),.45*(1.-smoothstep(.13,.21,r)));col*=1.+.45*dot(normalize(b-at+1e-4),vec3(0.,-1.,0.))*smoothstep(.1,.3,r);col*=mix(1.,.3,smoothstep(.28,.352,r));
+ // Dark iris rim and a finer ring at the pupil, softened at distance.
+ col*=1.-.42*smoothstep(.29-w,.35+w,r);
+ col*=.83+.17*smoothstep(.14-w,.21+w,r);
  diffuseColor.rgb=mix(col,white,smoothstep(.335-w,.375+w,r));diffuseColor.rgb*=smoothstep(.125-w,.145+w,r)*.985+.015;
  diffuseColor.rgb*=mix(1.,.38,smoothstep(-.02,.42,b.y))*mix(1.,.8,smoothstep(.1,.45,-b.y));wet_=1.;cornea_=1.-smoothstep(.3,.42,r);bent_=(b-at)*cornea_; }
 if(vKind>.5&&vKind<2.5)diffuseColor.rgb*=.9;if(vKind>2.5)diffuseColor.rgb*=.5;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.16,wet_);').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -165,8 +168,15 @@ vec2 fx=dFdx(vFace),fy=dFdy(vFace),half_=vec2(.5,1.);float u_=clamp(fract(vFace.
 vec2 at_=vec2(.5+u_*.5,vFace.y);vec3 more_=textureGrad(face,at_,fx*half_,fy*half_).rgb;
 diffuseColor.rgb*=pow(tint_,vec3(1.25));diffuseColor.rgb=mix(diffuseColor.rgb,hairs,more_.b*mix(stubble*.62,.5*vHair,step(.652,vFace.y)));
 diffuseColor.rgb=mix(diffuseColor.rgb,hairs*.45,grown*.92*smoothstep(.0,.9,vHair)*smoothstep(.0,.35,vHair));
+// Fine pigmentation is fixed to the face UVs and fades out before it aliases.
+vec2 skinCell=floor(vFace*vec2(440.,510.));
+vec3 dots=fract(skinCell.xyx*vec3(.1031,.1030,.0973));
+dots+=dot(dots,dots.yzx+33.33);
+float pores=(fract((dots.x+dots.y)*dots.z)-.5)*(1.-smoothstep(.00055,.0027,max(length(fx),length(fy))));
+diffuseColor.rgb*=1.+pores*.052;
+diffuseColor.rgb*=mix(vec3(1.),vec3(1.04,.94,.91),smoothstep(.35,.95,more_.g)*.6);
 float open_=smoothstep(.0,.8,vOpen);diffuseColor.rgb*=mix(vec3(.34,.2,.17),vec3(1.),open_);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.045,.04),smoothstep(3.,6.,vDeep));`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(.98-more_.g*.86,.26,.9);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(.90-more_.g*.74+pores*.07,.32,.86);')
       .replace('#include <normal_fragment_maps>', `{ vec2 e_=vec2(1./1024.,1./512.);float h0=more_.r,hx=textureGrad(face,at_+vec2(e_.x,0.),fx*half_,fy*half_).r-h0,hy=textureGrad(face,at_+vec2(0.,e_.y),fx*half_,fy*half_).r-h0;
 normal=press(normal,vec2(-hx,-hy)*2.6,fx,fy); }`)
       .replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\n' + LAY.slice(LAY.indexOf('vec3 press')))

@@ -1324,6 +1324,26 @@ function bodyRack() {
     ${Object.entries(WARDROBE.BODY).map(([h, parts]) => `<h2>${h}</h2>${Object.entries(parts).map(([k, [n, lo, hi]]) => `<label class="part"><b>${n}</b><input type="range" name="body-${k}" min="-10" max="10" step="1" value="${bodyAt(k)}"><span aria-hidden="true"><i>${lo}</i><i>${hi}</i></span></label>`).join('')}`).join('')}
     <p class="soft">My start uses the height and weight in your Ski setup. Friends you ride with see the shape you pick, never those numbers.</p>`;
 }
+function fitText(n) {
+  return n === 0 ? 'Regular' : (n < 0 ? 'Tight' : 'Baggy') + ' · ' + Math.abs(n) + '/10';
+}
+function fitSlider(key, look) {
+  const n = look[key] ?? (look.fit === 'baggy' ? 10 : 0);
+  const part = key === 'topEase' ? 'Top fit' : 'Pants fit';
+  return `<label class="part"><b>${part} <output>${fitText(n)}</output></b><input type="range" name="${key}" aria-label="${part}" aria-valuetext="${fitText(n)}" min="-10" max="10" step="1" value="${n}"><span aria-hidden="true"><i>Tight</i><i>Regular</i><i>Baggy</i></span></label>`;
+}
+function adjustFit(e) {
+  const input = e.target, key = input.name;
+  if (key !== 'topEase' && key !== 'legEase') return;
+  const n = input.valueAsNumber;
+  S.wear = { ...S.wear, [key]: n };
+  input.closest('label').querySelector('output').textContent = fitText(n);
+  input.setAttribute('aria-valuetext', fitText(n));
+  if (e.type === 'change') { clearTimeout(shaping); save(); reshapeMe(); }
+  else shaping ||= setTimeout(reshapeMe, Math.min(350, 30 + shapeCost * 2));
+}
+$('v-me').addEventListener('input', adjustFit);
+$('v-me').addEventListener('change', adjustFit);
 // The rider changes while you drag, as often as the device can rebuild them.
 let shaping = 0, shapeCost = 60;
 const reshapeMe = () => { shaping = 0; const t = performance.now(); W?.setMe(rider()); shapeCost = performance.now() - t; };
@@ -1413,7 +1433,7 @@ function racks() {
   if (rail === 'kiosk') return kioskRack(); if (rail === 'lodge') return lodgeRack();
   if (rail === 'kit') return SCAN.rack('') + zipRow(look) + tiles('Skins', Object.entries(KITS).filter(([k]) => k !== 'plain' || S.kit === 'plain').map(([k, o]) => tile('radio', 'w-kit', k, S.kit === k, 'kit-' + k, o.name)).join('')) + swatches('skin', 'Skin tone', look.skin);
   if (rail === 'extras') return tiles('Extras', Object.entries(WARDROBE.EXTRAS).map(([k, n]) => tile('checkbox', 'w-extras', k, look.extras.includes(k), 'extra-' + k, n)).join('')) + swatches('trim', 'Extras color', look.trim) + (look.extras.includes('boombox') ? '<h2>Carry the boombox</h2><div class="kits" role="group" aria-label="Carry the boombox">' + [['low', 'In the hand'], ['high', 'On the shoulder']].map(([k, n]) => `<label><input type="radio" name="w-boom" value="${k}" ${(look.boom || 'low') === k ? 'checked' : ''}>${n}</label>`).join('') + '</div><p class="soft">One hand has the boombox, so grabs and both poles go to the other. It stays home while you film with a camera or phone in your hand.</p>' : '') + '<p class="soft">Wear as many as you like.</p>';
-  return SCAN.rack(rail) + (rail === 'cut' ? zipRow(look) : '') + (rail === 'cut' && (look.open || /vest$/.test(look.cut)) ? ['cut', 'fit', 'beneath'] : ALSO[rail] || [rail]).map(s => { const o = WARDROBE.SLOTS[s]; return (ALSO[rail] || s === 'beneath' ? `<h2>${o.name}</h2>` : '') + tiles(o.name, Object.entries(o.items).map(([k, n]) => tile('radio', 'w-' + s, k, (s === 'cut' && look.under && look[s] === 'knit' ? 'tee' : look[s]) === k, (s === 'art' && S.sport === 'board' ? 'board' : s) + '-' + k, n)).join('')) + (o.tint ? swatches(o.tint, { helmet: 'Hat color', jacket: 'Top color', inner: 'Color underneath', pants: 'Pants color', deck: 'Base color', lens: 'Lens color', mitts: 'Glove color', skin: 'Skin tone', mask: 'Neck tube color' }[o.tint], look[o.tint]) : '') + (s === 'eyes' ? swatches('frame', 'Frame color', look.frame) : ''); }).join('') + (rail === 'hat' ? '<p class="soft">On real snow, wear a helmet.</p>' : '') + ownRack(rail);
+  return SCAN.rack(rail) + (rail === 'cut' ? zipRow(look) + fitSlider('topEase', look) : rail === 'legs' ? fitSlider('legEase', look) : '') + (rail === 'cut' && (look.open || /vest$/.test(look.cut)) ? ['cut', 'fit', 'beneath'] : ALSO[rail] || [rail]).filter(s => s !== 'fit').map(s => { const o = WARDROBE.SLOTS[s]; return (ALSO[rail] || s === 'beneath' ? `<h2>${o.name}</h2>` : '') + tiles(o.name, Object.entries(o.items).map(([k, n]) => tile('radio', 'w-' + s, k, (s === 'cut' && look.under && look[s] === 'knit' ? 'tee' : look[s]) === k, (s === 'art' && S.sport === 'board' ? 'board' : s) + '-' + k, n)).join('')) + (o.tint ? swatches(o.tint, { helmet: 'Hat color', jacket: 'Top color', inner: 'Color underneath', pants: 'Pants color', deck: 'Base color', lens: 'Lens color', mitts: 'Glove color', skin: 'Skin tone', mask: 'Neck tube color' }[o.tint], look[o.tint]) : '') + (s === 'eyes' ? swatches('frame', 'Frame color', look.frame) : ''); }).join('') + (rail === 'hat' ? '<p class="soft">On real snow, wear a helmet.</p>' : '') + ownRack(rail);
 }
 function drawWardrobe() {
   $('v-me').innerHTML = `${gearTop('gear')}<div class="chips" role="group" aria-label="Wardrobe sections"${inShop ? ' hidden' : ''}>${Object.entries(RAILS).filter(([k]) => !['camera', 'boots'].includes(k) || !SQUAD?.as).map(([k, n]) => `<button data-rail="${k}" aria-pressed="${k === rail}">${n}</button>`).join('')}</div><div id="rack">${racks()}</div>`;
@@ -1447,7 +1467,7 @@ $('v-me').addEventListener('input', e => { if (e.target.name === 'pole-len') $('
 $('v-me').addEventListener('change', e => { const { name, value } = e.target; if (name.startsWith('pole-') || name === 'cell-shot') { SET[{ 'cell-shot': 'cellShot', 'pole-cam': 'selfie', 'pole-hold': 'poleHold', 'pole-hand': 'poleHand', 'pole-len': 'poleLen' }[name]](value); if (name === 'pole-cam') $('rack').innerHTML = racks(); return; } if (/^k(way)?-/.test(name)) { // put on, or taken off, on its own: the rest of the outfit stays
     const slot = name.split('-')[1], wear = { ...S.wear }; if (value) { wear[slot] = value; delete wear[{ ktop: 'gtop', khat: 'ghat' }[slot]]; } else delete wear[slot]; S.wear = wear; if (value) S.scan = { ...S.scan, ...{ ktop: { top: '', back: '' }, khat: { hat: '' } }[slot] }; /* the shop's print, not a photo */ save(); W?.setMe(rider()); $('rack').innerHTML = kioskRack(); $('rack').querySelector(`[name="${name}"]:checked`)?.focus({ preventScroll: true }); return; }
   if (!/^(w|tint)-/.test(name)) return; const [kind, k] = name.split('-');
-  if (name === 'w-kit') Object.assign(S, pickWear(KITS[value]), { kit: value, scan: {}, wear: Object.fromEntries(['head', 'body', 'open', 'ride', 'style', 'hair', 'wisps', 'tuck', 'skiboot', 'skibind', 'boardboot', 'boardbind'].filter(k => S.wear?.[k]).map(k => [k, S.wear[k]])) } /* a new outfit, the same face and body, and a jacket worn open stays open */);
+  if (name === 'w-kit') Object.assign(S, pickWear(KITS[value]), { kit: value, scan: {}, wear: Object.fromEntries(['topEase', 'legEase', 'head', 'body', 'open', 'ride', 'style', 'hair', 'wisps', 'tuck', 'skiboot', 'skibind', 'boardboot', 'boardbind'].filter(k => S.wear?.[k] !== undefined).map(k => [k, S.wear[k]])) } /* a new outfit, the same face and body, and a jacket worn open stays open */);
   else if (name === 'w-extras') S.wear = { ...S.wear, extras: [...$('rack').querySelectorAll('[name=w-extras]:checked')].map(x => x.value) }, value === 'boombox' && ($('rack').innerHTML = racks(), $('rack').querySelector('[value=boombox]')?.focus({ preventScroll: true }));
   else if (kind === 'w' || ['deck', 'lens', 'frame', 'mitts', 'trim', 'mask', 'inner', 'hair', 'boots', 'binds'].includes(k)) S.wear = { ...S.wear, [k]: value };
   if (/^w-(ski|board)(boot|bind)$/.test(name)) { S.wear = SHAPE.FIT.pair(S.wear, k); redoRack(`[name="${name}"]:checked`); } // step-in boots and bindings come together

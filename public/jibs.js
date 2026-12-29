@@ -7,7 +7,21 @@ import { wrapOf, strip } from './artwork.js';
 import { drawLook } from './urbanview.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), mix = (a, b, t) => a + (b - a) * t;
 const mats = new Map(), paint = (color, o = {}) => { const k = color + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new THREE.MeshPhongMaterial({ color, shininess: 12, specular: '#222831', ...o })); return mats.get(k); };
-const steel = () => paint('#9aa4b2', { shininess: 80, specular: '#99a6b8' }), TAPE = '#ff6a13';
+const TAPE = '#ff6a13';
+let brushed;
+function steel() {
+  if (brushed) return brushed;
+  brushed = paint('#9aa4b2', { shininess: 80, specular: '#99a6b8' });
+  if (typeof document !== 'undefined') {
+    // A small monochrome highlight map keeps the rail colour and existing lighting.
+    new THREE.TextureLoader().load('/art/brushed.webp', t => {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      brushed.specularMap = t;
+      brushed.needsUpdate = true;
+    });
+  }
+  return brushed;
+}
 const rand = k => { const n = Math.sin(k * 127.1 + 11.7) * 43758.5453; return n - Math.floor(n); };
 const picture = (w, h, draw, wrap) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 let woods = null;
@@ -29,7 +43,17 @@ function sweep(pts, prof, m, parent) {
   const p = [], q = [], n = prof.length; pts.forEach(o => prof.forEach(([x, y]) => p.push(o.x + x, o.y + y, o.z)));
   for (let i = 1; i < pts.length; i++) for (let j = 0; j < n; j++) { const a = (i - 1) * n + j, b = (i - 1) * n + (j + 1) % n; q.push(a, a + n, b, b, a + n, b + n); }
   for (const o of [0, (pts.length - 1) * n]) for (let j = 1; j < n - 1; j++) q.push(...(o ? [o, o + j + 1, o + j] : [o, o + j, o + j + 1]));
-  const g = shape(p, q), f = n < 6 ? g.toNonIndexed() : g; f.computeVertexNormals(); return solid(f, m, parent);
+  const g = shape(p, q);
+  if (m === brushed) {
+    const uv = [];
+    let run = 0;
+    pts.forEach((point, i) => {
+      if (i) run += point.distanceTo(pts[i - 1]);
+      prof.forEach((_, j) => uv.push(j / n, run / .45));
+    });
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  }
+  const f = n < 6 ? g.toNonIndexed() : g; f.computeVertexNormals(); return solid(f, m, parent);
 }
 // A round trunk between two places, thicker at the root end, with sawn ends.
 function trunk(pts, r, parent, root = 1.12, seed = 1) {
@@ -55,7 +79,7 @@ function vertebrae(f, at, top, parent) {
 }
 
 /* One rail, box, ledge, log or stump. `top(d)` is how high its top is and `floor(d,x)` the snow. `leg(a,b,wide,deep)` puts up a steel leg. */
-export function drawRail(f, at, top, floor, leg, parent) {
+export function drawRail(f, at, top, floor, leg, parent, firstLight = false) {
   if (f.side) { const straight = at, snow = floor; at = (d, x, y) => straight(d, x + f.side(d), y); floor = (d, x) => snow(d, x + f.side(d)); } // it bends
   const steps = Math.max(2, Math.ceil((f.off - f.on) / .3)), pts = []; for (let i = 0; i <= steps; i++) { const d = mix(f.on, f.off, i / steps); pts.push(at(d, 0, top(d))); }
   if (f.look && drawLook(f, at, top, floor, parent)) return;
@@ -92,13 +116,13 @@ export function drawRail(f, at, top, floor, leg, parent) {
   // Printed wraps, bolted on over the paint: artwork.js.
   const print = wrapOf(f); if (print >= 0) for (const side of [-1, 1]) {
     const n = Math.max(2, Math.ceil((f.off - f.on) / (f.solid ? 1 : .6))), len = (f.off - f.on) / n, along = shape => Array.from({ length: n + 1 }, (_, i) => { const d = f.on + len * i; return [shape(d, top(d)), i ? len : 0]; });
-    if (f.solid) { const deep = d => Math.min(.75, Math.max(.06, top(d) + .2 - Math.min(floor(d, side * r), top(d) - .05))); strip(along((d, y) => [0, 1].map(k => at(d, side * (r + .02), y - .05 - k * deep(d)))), 'tall', print, parent, side > 0, 1); }
-    else if (f.box) strip(along((d, y) => [at(d, side * (r + .004), y - .06), at(d, side * (r + .004), y - .295)]), 'thin', print, parent, side > 0);
-    else { const wide = Math.min(1.05, .4 / r), R = r + .006; strip(along((d, y) => [2, 1, 0, -1, -2].map(k => at(d, side * Math.cos(k / 2 * wide) * R, y - r + Math.sin(k / 2 * wide) * R))), 'tall', print, parent, side > 0); }
+    if (f.solid) { const deep = d => Math.min(.75, Math.max(.06, top(d) + .2 - Math.min(floor(d, side * r), top(d) - .05))); strip(along((d, y) => [0, 1].map(k => at(d, side * (r + .02), y - .05 - k * deep(d)))), 'tall', print, parent, side > 0, 1, firstLight); }
+    else if (f.box) strip(along((d, y) => [at(d, side * (r + .004), y - .06), at(d, side * (r + .004), y - .295)]), 'thin', print, parent, side > 0, 1, firstLight);
+    else { const wide = Math.min(1.05, .4 / r), R = r + .006; strip(along((d, y) => [2, 1, 0, -1, -2].map(k => at(d, side * Math.cos(k / 2 * wide) * R, y - r + Math.sin(k / 2 * wide) * R))), 'tall', print, parent, side > 0, 1, firstLight); }
   }
   // A printed board under a thin rail, from the steel to just over the snow.
   if (f.skirt) { const n = Math.max(3, Math.ceil((f.off - f.on) / .4)), len = (f.off - f.on) / n, which = Math.floor(rand(f.s * 3 + f.x) * 4) % 4;
-    for (const side of [-1, 1]) strip(Array.from({ length: n + 1 }, (_, i) => { const d = f.on + len * i, y = top(d) - .06; return [[at(d, side * .022, y), at(d, side * .022, Math.min(y - .02, floor(d, 0) + .03))], i ? len : 0]; }), 'tall', which, parent, side > 0); }
+    for (const side of [-1, 1]) strip(Array.from({ length: n + 1 }, (_, i) => { const d = f.on + len * i, y = top(d) - .06; return [[at(d, side * .022, y), at(d, side * .022, Math.min(y - .02, floor(d, 0) + .03))], i ? len : 0]; }), 'tall', which, parent, side > 0, 1, firstLight); }
   // A handrail with upright bars, 14 cm apart, down to a lower rail.
   if (f.bars) { const p = [], q = [], n = Math.round((f.off - f.on) / .14), W = .009; for (let i = 0; i <= n; i++) { const d = mix(f.on + .06, f.off - .06, i / n), y = top(d) - .03, low = Math.min(y - .05, floor(d, 0) + .14); for (const [x, z] of [[-W, 0], [W, 0], [0, -W], [0, W]]) p.push(...at(d + z, x, y).toArray(), ...at(d + z, x, low).toArray()); const k = i * 8; q.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 4, k + 5, k + 6, k + 6, k + 5, k + 7); }
     const g = shape(p, q); g.computeVertexNormals(); solid(g, paint(f.colour, { side: THREE.DoubleSide }), parent);
