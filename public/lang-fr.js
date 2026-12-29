@@ -286,13 +286,13 @@ const FR = {
   'chips': 'chips',
   'chocolate bar': 'barre de chocolat',
   'trail mix': 'mélange de fruits secs',
-  'Root beer <1>$#</1>': 'Root beer <1># $</1>',
-  'Cola <1>$#</1>': 'Cola <1># $</1>',
-  'Water <1>$#</1>': 'Eau <1># $</1>',
-  'Hot cocoa <1>$#</1>': 'Chocolat chaud <1># $</1>',
-  'Chips <1>$#</1>': 'Chips <1># $</1>',
-  'Chocolate bar <1>$#</1>': 'Barre de chocolat <1># $</1>',
-  'Trail mix <1>$#</1>': 'Fruits secs <1># $</1>',
+  'Root beer': 'Root beer',
+  'Cola': 'Cola',
+  'Water': 'Eau',
+  'Hot cocoa': 'Chocolat chaud',
+  'Chips': 'Chips',
+  'Chocolate bar': 'Barre de chocolat',
+  'Trail mix': 'Fruits secs',
   'Closed right now': 'Fermé en ce moment',
   'Nothing is closed here. On the big real mountains it changes a few times a day.': 'Rien n’est fermé ici. Sur les grandes vraies montagnes, ça change plusieurs fois par jour.',
   'The mountain code': 'Les règles de la montagne',
@@ -367,7 +367,10 @@ const FR = {
   'You okay down there? Nobody’s dropping till you’re up.': 'Ça va, en bas ? Personne ne part avant que tu sois debout.',
   'It’s all right. It happens.': 'Pas grave. Ça arrive.',
   'No worries. Just look uphill next time.': 'T’inquiète. Regarde juste vers l’amont la prochaine fois.',
-  'Ah, brush it off. We’re good.': 'Allez, on oublie. Tout va bien.'
+  'Ah, brush it off. We’re good.': 'Allez, on oublie. Tout va bien.',
+  /* ski patrol, closed trails and vending machines */
+  'Red on the trail map, a rope on the snow. They open again in about # hours. Ski patrol watches them, and a fine takes about a third of what you have.': 'En rouge sur la carte, une corde sur la neige. Réouverture dans environ # heures. La patrouille surveille, et une amende prend à peu près un tiers de ton argent.',
+  'Red on the trail map, a rope on the snow. They open again in an hour or so. Ski patrol watches them, and a fine takes about a third of what you have.': 'En rouge sur la carte, une corde sur la neige. Réouverture dans une heure environ. La patrouille surveille, et une amende prend à peu près un tiers de ton argent.'
 };
 // French puts a space that never breaks before these signs, and inside « ».
 for (const k in FR) FR[k] = FR[k].replace(/ ([!?:;%»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');

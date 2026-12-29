@@ -287,13 +287,13 @@ const ES = {
   'chips': 'papas fritas',
   'chocolate bar': 'barra de chocolate',
   'trail mix': 'mezcla de frutos secos',
-  'Root beer <1>$#</1>': 'Root beer <1>$#</1>',
-  'Cola <1>$#</1>': 'Cola <1>$#</1>',
-  'Water <1>$#</1>': 'Agua <1>$#</1>',
-  'Hot cocoa <1>$#</1>': 'Cacao caliente <1>$#</1>',
-  'Chips <1>$#</1>': 'Papas fritas <1>$#</1>',
-  'Chocolate bar <1>$#</1>': 'Barra de chocolate <1>$#</1>',
-  'Trail mix <1>$#</1>': 'Frutos secos <1>$#</1>',
+  'Root beer': 'Root beer',
+  'Cola': 'Cola',
+  'Water': 'Agua',
+  'Hot cocoa': 'Cacao caliente',
+  'Chips': 'Papas fritas',
+  'Chocolate bar': 'Barra de chocolate',
+  'Trail mix': 'Frutos secos',
   'Closed right now': 'Cerrado ahora',
   'Nothing is closed here. On the big real mountains it changes a few times a day.': 'Aquí no hay nada cerrado. En las grandes montañas reales cambia varias veces al día.',
   'The mountain code': 'Las reglas de la montaña',
@@ -368,6 +368,9 @@ const ES = {
   'You okay down there? Nobody’s dropping till you’re up.': '¿Estás bien ahí abajo? Nadie sale hasta que te levantes.',
   'It’s all right. It happens.': 'No pasa nada. Son cosas que pasan.',
   'No worries. Just look uphill next time.': 'Tranquilo. La próxima vez mira hacia arriba.',
-  'Ah, brush it off. We’re good.': 'Bah, olvídalo. Todo bien.'
+  'Ah, brush it off. We’re good.': 'Bah, olvídalo. Todo bien.',
+  /* ski patrol, closed trails and vending machines */
+  'Red on the trail map, a rope on the snow. They open again in about # hours. Ski patrol watches them, and a fine takes about a third of what you have.': 'Rojo en el mapa, una cuerda en la nieve. Vuelven a abrir en unas # horas. La patrulla las vigila, y una multa se lleva cerca de un tercio de lo que tienes.',
+  'Red on the trail map, a rope on the snow. They open again in an hour or so. Ski patrol watches them, and a fine takes about a third of what you have.': 'Rojo en el mapa, una cuerda en la nieve. Vuelven a abrir en una hora más o menos. La patrulla las vigila, y una multa se lleva cerca de un tercio de lo que tienes.'
 };
 export default ES;

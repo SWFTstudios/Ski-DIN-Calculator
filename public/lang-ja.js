@@ -286,13 +286,13 @@ const JA = {
   'chips': 'ポテトチップス',
   'chocolate bar': 'チョコバー',
   'trail mix': 'ナッツミックス',
-  'Root beer <1>$#</1>': 'ルートビア <1>$#</1>',
-  'Cola <1>$#</1>': 'コーラ <1>$#</1>',
-  'Water <1>$#</1>': '水 <1>$#</1>',
-  'Hot cocoa <1>$#</1>': 'ホットココア <1>$#</1>',
-  'Chips <1>$#</1>': 'ポテトチップス <1>$#</1>',
-  'Chocolate bar <1>$#</1>': 'チョコバー <1>$#</1>',
-  'Trail mix <1>$#</1>': 'ナッツミックス <1>$#</1>',
+  'Root beer': 'ルートビア',
+  'Cola': 'コーラ',
+  'Water': '水',
+  'Hot cocoa': 'ホットココア',
+  'Chips': 'ポテトチップス',
+  'Chocolate bar': 'チョコバー',
+  'Trail mix': 'ナッツミックス',
   'Closed right now': '現在閉鎖中',
   'Nothing is closed here. On the big real mountains it changes a few times a day.': 'ここに閉鎖中のコースはない。実在の大きな山では一日に何度か変わる。',
   'The mountain code': 'ゲレンデのルール',
@@ -367,7 +367,10 @@ const JA = {
   'You okay down there? Nobody’s dropping till you’re up.': '大丈夫？立てるまで誰も出ないからね。',
   'It’s all right. It happens.': '大丈夫。よくあることだよ。',
   'No worries. Just look uphill next time.': '気にしないで。次は山側を見てね。',
-  'Ah, brush it off. We’re good.': 'いいって、気にしない気にしない。'
+  'Ah, brush it off. We’re good.': 'いいって、気にしない気にしない。',
+  /* ski patrol, closed trails and vending machines */
+  'Red on the trail map, a rope on the snow. They open again in about # hours. Ski patrol watches them, and a fine takes about a third of what you have.': '地図では赤、雪上ではロープ。約#時間後に再開。パトロールが見張っていて、罰金は所持金の約三分の一。',
+  'Red on the trail map, a rope on the snow. They open again in an hour or so. Ski patrol watches them, and a fine takes about a third of what you have.': '地図では赤、雪上ではロープ。約一時間後に再開。パトロールが見張っていて、罰金は所持金の約三分の一。'
 };
 // Japanese letters are twice as wide as the narrow letters the titles are set in, and a line must not break in the middle of a word.
 export const css = `

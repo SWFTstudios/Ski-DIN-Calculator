@@ -286,13 +286,13 @@ const DE = {
   'chips': 'Chips',
   'chocolate bar': 'Schokoriegel',
   'trail mix': 'Studentenfutter',
-  'Root beer <1>$#</1>': 'Root Beer <1># $</1>',
-  'Cola <1>$#</1>': 'Cola <1># $</1>',
-  'Water <1>$#</1>': 'Wasser <1># $</1>',
-  'Hot cocoa <1>$#</1>': 'Heißer Kakao <1># $</1>',
-  'Chips <1>$#</1>': 'Chips <1># $</1>',
-  'Chocolate bar <1>$#</1>': 'Schokoriegel <1># $</1>',
-  'Trail mix <1>$#</1>': 'Studentenfutter <1># $</1>',
+  'Root beer': 'Root Beer',
+  'Cola': 'Cola',
+  'Water': 'Wasser',
+  'Hot cocoa': 'Heißer Kakao',
+  'Chips': 'Chips',
+  'Chocolate bar': 'Schokoriegel',
+  'Trail mix': 'Studentenfutter',
   'Closed right now': 'Gerade gesperrt',
   'Nothing is closed here. On the big real mountains it changes a few times a day.': 'Hier ist nichts gesperrt. Auf den großen echten Bergen ändert sich das ein paar Mal am Tag.',
   'The mountain code': 'Die Regeln am Berg',
@@ -367,6 +367,9 @@ const DE = {
   'You okay down there? Nobody’s dropping till you’re up.': 'Alles okay da unten? Niemand fährt, bis du wieder stehst.',
   'It’s all right. It happens.': 'Schon gut. Passiert.',
   'No worries. Just look uphill next time.': 'Kein Stress. Schau nächstes Mal einfach bergauf.',
-  'Ah, brush it off. We’re good.': 'Ach, vergiss es. Alles gut.'
+  'Ah, brush it off. We’re good.': 'Ach, vergiss es. Alles gut.',
+  /* ski patrol, closed trails and vending machines */
+  'Red on the trail map, a rope on the snow. They open again in about # hours. Ski patrol watches them, and a fine takes about a third of what you have.': 'Rot auf der Karte, ein Seil im Schnee. In etwa # Stunden sind sie wieder offen. Die Pistenwacht passt auf, und eine Strafe kostet etwa ein Drittel von deinem Geld.',
+  'Red on the trail map, a rope on the snow. They open again in an hour or so. Ski patrol watches them, and a fine takes about a third of what you have.': 'Rot auf der Karte, ein Seil im Schnee. In etwa einer Stunde sind sie wieder offen. Die Pistenwacht passt auf, und eine Strafe kostet etwa ein Drittel von deinem Geld.'
 };
 export default DE;
