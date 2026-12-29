@@ -270,23 +270,39 @@ attribute float soft;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;
           float busy_=town.z>0.?smoothstep(town.z,town.z*.6,length(vSnow.xz-town.xy)+(vPatch.x-.5)*30.)*here*(1.-deep_):0.;vec3 step_=vec3(0.);
           if(busy_>0.){ busy_*=.55+.45*vPatch.y;vec2 a=vSnow.xz/2.6,b=mat2(.8,.6,-.6,.8)*vSnow.xz/4.3+.37;step_=texture2D(trod,a).xyz*2.-1.004;step_.xy+=(texture2D(trod,b).xy*2.-1.004)*mat2(.8,.6,-.6,.8)*.7;
             diffuseColor.rgb*=1.-busy_*(.035+.10*clamp(length(step_.xy),0.,1.))*vec3(1.08,1.,.9); }`)
-        .replace('#include <normal_fragment_maps>', `vec3 plain_=normal;
+        .replace('#include <normal_fragment_maps>', `vec3 plain_=normal,powderTint=vec3(1.);
           #include <normal_fragment_maps>
-          normal=normalize(mix(normal,plain_,max(max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),max(.96*deep_,.72*ice_)),.7*smoothstep(.04,.16,1.-dot(plain_,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))))); if(busy_>0.)normal=normalize(mix(normal,plain_,.75*busy_)); // riders flatten the groomer's ridges
+          normal=normalize(mix(normal,plain_,max(max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),max(.83*deep_,.72*ice_)),.7*smoothstep(.04,.16,1.-dot(plain_,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))))); if(busy_>0.)normal=normalize(mix(normal,plain_,.75*busy_)); // riders flatten the groomer's ridges
           { vec3 ax=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,az=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;normal=normalize(normal-ax*rode.x-az*rode.y+(ax*step_.x+az*step_.y)*busy_*.45);
-            // Nobody has touched the deep snow: only big soft swells the wind left. The blurred copies of the picture (the 3.) keep small lumps out of it.
-            if(deep_>0.){ vec3 w=texture2D(normalMap,vSnow.xz*vec2(.035,.055),3.).xyz*2.-1.;normal=normalize(normal-(ax*w.x*.55-az*w.y*.4)*deep_); }
+            // Cross-wind folds in the powder. Keep them anchored to the mountain
+            // and filter the small ridges away as their screen footprint shrinks.
+            if(deep_>0.){
+              vec2 p=mat2(.8,-.6,.6,.8)*vSnow.xz;
+              vec2 drift=texture2D(normalMap,p*vec2(.064,.038),2.).xy*2.-1.004;
+              vec2 relief=drift*vec2(.64,.4);
+              float detail=1.-smoothstep(.025,.16,length(fwidth(p)));
+              if(detail>0.){
+                vec2 ripple=texture2D(normalMap,p*vec2(.68,.22)+drift*.055,1.).xy*2.-1.004;
+                relief+=ripple*vec2(.24,.14)*detail;
+              }
+              vec2 slope=mat2(.8,.6,-.6,.8)*relief;
+              vec3 bend=ax*slope.x+az*slope.y;
+              normal=normalize(normal-(bend-plain_*dot(plain_,bend))*deep_);
+              // Cold light fills the hollows. Keep the tops warm in direct sun.
+              float hollow=clamp(.48-vPatch.x*.28-vPatch.y*.18+length(relief)*.75,0.,1.);
+              powderTint=1.-deep_*hollow*vec3(.16,.085,.025);
+            }
             // Up close, strong computers also show the crust: clumps and single grains.
             if(fine>0.){ float px=length(fwidth(vSnow.xz)),near=smoothstep(.035,.004,px);if(near>0.){ vec2 k=(texture2D(lines,vSnow.zx*1.7).xy*2.-1.004)*.42+(texture2D(lines,vSnow.xz*vec2(-5.3,5.3)).xy*2.-1.004)*.30*smoothstep(.012,.002,px);
-              normal=normalize(normal-(ax*k.x+az*k.y)*near*fine*(1.-.75*deep_)); } } }`)
+              normal=normalize(normal-(ax*k.x+az*k.y)*near*fine*(1.-.56*deep_)); } } }`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           // Sun on snow is a warm white. Shade is a soft grey blue, never as blue as the sky that lights it.
-          reflectedLight.directDiffuse*=vec3(1.16,1.13,1.08);
+          reflectedLight.directDiffuse*=vec3(1.16,1.13,1.08)*powderTint;
           #if NUM_DIR_LIGHTS>0
           reflectedLight.directSpecular+=ice_*vec3(.55,.62,.7)*pow(clamp(dot(reflect(-normalize(vViewPosition),normal),directionalLights[0].direction),0.,1.),22.);
           #endif
-          reflectedLight.indirectDiffuse*=vec3(.90,.86,.80);
-          reflectedLight.directSpecular+=glitter(vSnow,normalize(vViewPosition))*(1.+1.3*deep_)*smoothstep(.55,.85,dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))*reflectedLight.directDiffuse;`)
+          reflectedLight.indirectDiffuse*=vec3(.90,.86,.80)*powderTint;
+          reflectedLight.directSpecular+=glitter(vSnow,normalize(vViewPosition))*(1.-.18*deep_)*smoothstep(.55,.85,dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))*reflectedLight.directDiffuse;`)
         .replace('#include <opaque_fragment>', `outgoingLight+=vec3(.90,.93,.97)*(1.-rode.z)*beams_(vSnow,inverseTransformDirection(normal,viewMatrix)); // a lamp on a helmet or a camera
           // Slopes that face the sun ease towards white, so their texture still shows.
           outgoingLight*=1.-.08*fine; // the richer picture keeps more room for texture on the brightest slopes

@@ -523,7 +523,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       // Deep snow: a wall of it off the outside of each turn, a wash past the shins between them, and a burst when you drop into it.
       if(thick){const {way,side,half}=wake(p,r), drop=Math.max(0,Math.min(1,(p.sinkV||0)/1.1-.25));
         clouds.ride({x,y:mountain.ground(p.s,p.x),z:p.s,vx:Math.sin(way)*p.v,vz:Math.cos(way)*p.v,v:p.v,vy:p.v*(course.height(p.s+Math.cos(p.turn),p.x+Math.sin(p.turn))-course.height(p.s,p.x)),deep:thick,edge:Math.min(1,edge+across*.7),side,half,burst:was==='air'?1+(p.plunge||0):drop,wall:p.plunge>.12&&p.touchAge<.55?p.plunge*(1-p.touchAge/.55):0});
-        {const on=r.board?.8:.95, fx=Math.sin(way), fz=Math.cos(way), s=p.s+fz*on, y=mountain.ground(s,p.x+fx*on);clouds.tips({x:x+fx*on,y,z:s,vx:fx*p.v,vz:fz*p.v,down:p.v*Math.min(0,course.height(p.s+Math.cos(p.turn),p.x+Math.sin(p.turn))-course.height(p.s,p.x)),half:r.board?.12:.17,k:thick*fast*(.35+.65*edge)});}}
+        {const on=r.board?.8:.95, fx=Math.sin(way), fz=Math.cos(way), s=p.s+fz*on, y=mountain.ground(s,p.x+fx*on);clouds.tips({x:x+fx*on,y,z:s,vx:fx*p.v,vz:fz*p.v,down:p.v*Math.min(0,course.height(p.s+Math.cos(p.turn),p.x+Math.sin(p.turn))-course.height(p.s,p.x)),board:r.board,half:r.board?.12:.17,k:thick*fast*(.35+.65*edge)});}}
       // Sideways skis push a wall of snow ahead of them, off the whole length of the edge. The faster you were going, the higher it goes.
       if(across>.15){
         const a=way+stopAngle(p,r.board), half=r.half*.85, go=p.v*(1-.3*deep);
@@ -557,10 +557,23 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     if(deep>DEEP){for(const a of [0,1])clouds.ride({x,y,z:p.s,vx:Math.sin(way)*p.v,vz:Math.cos(way)*p.v,v:p.v,deep:Math.min(1,(deep-DEEP)/.35),edge:0,side:[Math.cos(way)*(a?1:-1),-Math.sin(way)*(a?1:-1)],half:.5,burst:k});}
   }
   // The same, much thinner, for everyone else on the hill.
-  function plume(p,r){
+  function plume(p,r,dt){
     if(p.tumble>0){const way=p.turn+course.turned(p.s);slams(p,r,r.root.position.x,Math.sin(way)*p.v*.55,Math.cos(way)*p.v*.55);return;}
     if(p.surface!=='snow')return;
     const deep=course.snow(p.s,p.x), hard=Math.abs(p.slash)>.4;
+    // Follow-cam view. Use the same downhill velocity and outside edge as
+    // the main rider, with fewer particles and a short distance fade.
+    if(deep>DEEP && p.v>2 && !p.foot && !p.pipe){
+      const near=Math.min(1,Math.max(0,(32-Math.hypot(p.x-P.x,p.s-P.s))/14));
+      if(near>0){
+        const way=p.turn+course.turned(p.s),fx=Math.sin(way),fz=Math.cos(way);
+        const out=-(Math.sign(p.edge)||1), edge=Math.min(1,Math.abs(p.edge)+(hard?.45:0));
+        clouds.ride({x:r.root.position.x,y:mountain.ground(p.s,p.x),z:p.s,v:p.v,
+          vx:fx*p.v,vz:fz*p.v,vy:p.v*(course.height(p.s+Math.cos(p.turn),p.x+Math.sin(p.turn))-course.height(p.s,p.x)),
+          deep:near*Math.min(1,(deep-DEEP)/.35),edge,side:[fz*out,-fx*out],
+          half:(r.board?.2:.27)+(hard?.24:0),few:true,frames:dt*60});
+      }
+    }
     if(Math.abs(p.edge)>.4||p.brake>.3||deep>.5&&p.v>5&&Math.random()<.5)spray(r.root.position.x,p.y,p.s,hard?3:1,0,p.v*(hard?.9:.5),hard?1.5:1,deep);
   }
   /* The other riders on the hill (crowd.js), each with their own skill and line. Once you leave one behind they drop in again somewhere else. */
@@ -783,7 +796,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(!spot||!b.first&&toPal(spot.s,spot.x)<80){b.wait=.4+Math.random();b.tries=(b.tries||0)+1;if(b.tries>6)b.first=false;continue;}
       begin(b,course,spot,b.first);b.r?.caked.clear();b.out=b.first=false;b.tries=0;n++;
     }
-    for(const b of bots){if(b.out)continue;if(!b.by){if(b.waits){b.resting=.5;if(P.v>1.2||P.done)b.waits=false;}if(!lend(b,dt,people))rideOn(b,course,dt,people);b.shown=true;}else if(!b.shown)continue;if(b.gap<45&&b.r?.root.visible){plume(b.p,b.r);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);}}
+    for(const b of bots){if(b.out)continue;if(!b.by){if(b.waits){b.resting=.5;if(P.v>1.2||P.done)b.waits=false;}if(!lend(b,dt,people))rideOn(b,course,dt,people);b.shown=true;}else if(!b.shown)continue;if(b.gap<45&&b.r?.root.visible){plume(b.p,b.r,dt);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);}}
     others=bots.filter(b=>!b.out&&b.shown);
     // A friend costs as much to draw as a computer rider with a full body, so they come out of the same allowance.
     crowd.draw(others,course,Math.max(1,bodies({phone:device.phone,step})-pals.length));
@@ -818,7 +831,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     // Once you are down and have had a moment to watch, the rest of the field is ridden to the end quickly, out of sight.
     if(match.over&&match.since>(match.race?3:1.6)&&!match.settled){late=1;match.settle(5);}
     venue.open(match.t,dt);venue.brush([P,...match.rivals.filter(r=>!r.stands).map(r=>r.b.p)],dt);others=match.turns?match.rivals.filter(r=>r.stands).map(r=>r.b):late?[]:match.rivals.filter(r=>r.b.went<match.way.long+70).map(r=>r.b);
-    for(const b of bots){b.shown=others.includes(b);if(b.shown&&dt&&b.gap<45&&b.r?.root.visible){plume(b.p,b.r);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);}}
+    for(const b of bots){b.shown=others.includes(b);if(b.shown&&dt&&b.gap<45&&b.r?.root.visible){plume(b.p,b.r,dt);b.r.caked.step(dt,b.p,b.p.surface==='air'?0:depthOf(b.p.soft),outside.fall||0);}}
     if(others.length)crowd.draw(others,course,Math.max(3,bodies({phone:device.phone,step})));else crowd.hide(bots);
   }
   // Everyone to the gate for the next run, you included.
@@ -837,7 +850,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(f.bare!==f.p.foot){f.bare=f.p.foot;f.r.equip(!f.p.foot);}
       f.p.clicks=f.r.onFeet.quick;f.r.clamps(closed(f.p,f.p.clicks));
       dropped(f.p,dt);animateRide(f.p,f.r,course);carry(f.p,f.r);shovel(f.p,f.r);strew(f.p,f.r);
-      if(dt&&f.gap<45){plume(f.p,f.r);steps(f.p,f.r,f.mark||={},dt);f.r.caked.step(dt,f.p,f.p.surface==='air'?0:depthOf(course.snow(f.p.s,f.p.x)),outside.fall||0);}
+      if(dt&&f.gap<45){plume(f.p,f.r,dt);steps(f.p,f.r,f.mark||={},dt);f.r.caked.step(dt,f.p,f.p.surface==='air'?0:depthOf(course.snow(f.p.s,f.p.x)),outside.fall||0);}
       if(clear&&f.r.root.position.distanceTo(cam.position)<3.6)f.r.root.visible=false; // nobody blocks the view
     });
     return list;
