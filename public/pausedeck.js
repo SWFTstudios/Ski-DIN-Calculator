@@ -14,7 +14,7 @@ const COURSE_PICS={laps:'laps',superpipe:'superpipe',superstar:'superstar',payda
 
 /* What stands on the front of the menu, the most important first. A name is a section (DOORS in hub.js), `page:` a page of its own, `go:` another part of the app.
    Whatever is not there right now is left out, and the rest move up. */
-const FRONT={solo:['page:map','mountain','story','contests','film','rider','learn','calls','go:gear','go:tricks','controls','settings','go:me'],
+const FRONT={solo:['page:map','mountain','story','contests','film','rider','learn','calls','go:gear','go:tricks','page:saves','controls','settings','go:me'],
   multi:['page:online','page:party','page:map','mountain','contests','page:ghosts','page:match','rider','film','go:gear','controls','settings','go:me']};
 /* How they fill the grid: one big tile with two beside it, a row of up to four, and small ones for the rest. */
 function bento(list){const l=[...list], big=l.shift(), beside=l.splice(0,2), mid=l.splice(0,l.length>8?4:Math.min(4,Math.max(0,l.length-3)));return {big,beside,mid,small:l};}

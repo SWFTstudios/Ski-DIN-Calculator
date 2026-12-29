@@ -165,6 +165,7 @@ export function makeStoryScreen(app){
   };
   /* Your skills: what XP buys, what your skis or board add, and whether Free Ride goes by them too. */
   const page={
+    at:()=>{load();return stepOf(c)?.step.name||'';},rating:()=>{load();return overall(c);}, // for saved games
     title:'Your skills',note:()=>{load();return `Rating ${overall(c)} · ${c.xp} XP`;},
     html(){
       load();const p=app.world()?.stats(), f=p?.gear, board=sport==='board', best=Object.keys(SKILLS).every(k=>c.skills[k]>=TOP);

@@ -13,7 +13,7 @@ On any mountain you can ride anywhere (`course.open`), step out of your skis and
 
 - **Riding it**: a dug booter is a jump like any other: its shape gives the angle and the speed gives the air. Nothing steers you or carries you to a landing. The spot needs 10% of slope below it.
 - **Where not**: groomed trails, near lifts and buildings, with a tree in the way, next to a rail, or on top of another jump.
-- **How long it stays**: on this device (`steez-dug` in localStorage), 12 booters and 6 trails per mountain, the oldest go first. "Knock it down" flattens one of yours.
+- **How long it stays**: on this device (`steez-dug` in localStorage), 12 booters and 6 trails per mountain, the oldest go first. "Knock it down" flattens one of yours. They are not part of a saved game: going back to a save or starting a new game leaves them standing.
 - **Friends**: in a private group everybody on the same mountain sees the pile grow and can dig on it too; scoops add up. Whoever joins later is told what is there. A friend's booter leaves with the group unless you helped dig it. Nothing is sent on the shared mountain or on worlds, where strangers meet.
 - **Crew**: up to three of your story crew who stand near you step out and dig with you, and are back on their skis when it is done or when you ride off.
 - Adding a rider field: `SPADE` in dig.js is part of `MOVES`, so recordings, friends and ghosts show the shovel. Its place in `NUMS` (net.js) must not move.
