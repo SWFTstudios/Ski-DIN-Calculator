@@ -16,7 +16,9 @@ The small round map on the ride screen opens the same map big, for the mountain 
 
 ## Add a tile to the pause menu
 
-`FRONT` in `public/pausedeck.js` lists the tiles of the single player menu and of the multiplayer menu, most important first. `bento` turns the order into sizes: one big, two beside it, up to four in a row, the rest small. A page in no list is still reached through its section (`DOORS` in hub.js), where the first page is the big tile.
+The menu is for everybody, also for a small child or somebody who never plays: at most eight tiles at first sight, a drawing (`ICONS`) and plain upright words on each, the same order in every orientation.
+
+`FRONT` in `public/pausedeck.js` lists the tiles of the single player menu and of the multiplayer menu, most important first. `bento` turns the order into sizes: one big, two beside it, up to four in a row, then the bar More. Keep `FRONT` at eight and put a new tile in `MORE`, which More opens. A page in no list is still reached through its section (`DOORS` in hub.js), where the first page is the big tile. Give a new page a drawing in `ICONS`; without one it gets its section's.
 
 ## Add a mountain, real or made up
 
