@@ -44,7 +44,7 @@ function makePhone(o){
     tell();draw();
   }
   function gone(id){
-    const p=phones.get(id);if(!p)return;p.away=true;p.left=performance.now();p.direct?.close();p.direct=null;p.thumbs.forget();p.turns.forget();
+    const p=phones.get(id);if(!p)return;p.away=true;p.left=performance.now();p.direct?.close();p.direct=null;p.thumbs.forget();p.turns.forget();if(p===host)o.pad?.press('ballx');
     if(p!==host)phones.delete(id);else if(on&&o.state()==='ride')o.lost();
     draw();
   }
@@ -74,14 +74,18 @@ function makePhone(o){
     else if(d.do==='view'){if(Object.hasOwn(o.views,d.what))o.view(d.what);}
     else if(d.do==='centre')o.act.centre();
     else if(d.do==='wipe')o.act.wipe?.();
+    // The round buttons (footpad.js). Only what is on them right now, and a press takes over from the keyboard as a thumb would.
+    else if(d.do==='act'&&typeof d.what==='string'){const s=o.pad?.state();if(s&&may(s,d.what)&&o.state()==='ride'){use(true);o.pad.press(d.what);}else if(['run-','ballx'].includes(d.what))o.pad?.press(d.what);}
+    else if(d.do==='say'&&Number.isInteger(d.i)){const l=o.pad?.list();if(l&&d.i<l.list.length)o.pad.choose(Math.max(-1,d.i));}
     else if(d.do==='kit'&&o.kit().some(([k])=>k===d.what))o.press1(d.what);
     tell();
   }
+  const may=(s,a)=>s.acts.some(([id])=>id===a)||s.free!==false&&(['ball+','ball-','ballx'].includes(a)&&s.balls!=null||['hop','run+','run-'].includes(a)&&s.on==='foot');
   function tell(){
     const state=editor?'edit':o.state(), me=o.me(), extra=editor?.state();
     for(const p of phones.values()){
       if(p.away)continue;
-      const d=editor?{...extra,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,kit:state==='ride'?o.kit():[],views:Object.entries(o.views),view:o.view(),wipe:state==='ride'&&!!o.wipes?.(),seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
+      const d=editor?{...extra,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,kit:state==='ride'?o.kit():[],...state==='ride'&&o.pad?{pad:o.pad.state(),list:o.pad.list()}:{},views:Object.entries(o.views),view:o.view(),wipe:state==='ride'&&!!o.wipes?.(),seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
       if(p.sent!==text){p.sent=text;line?.say({t:'say',id:p.id,d});}
     }
   }
@@ -111,6 +115,8 @@ function makePhone(o){
     clear(){for(const p of phones.values())p.thumbs.forget();},
     off(){use(false);},
     // Split screen takes the phones over, and gives them back.
+    // Something on the buttons changed: don't wait for the next look.
+    fresh(){if(host&&!host.away)tell();},
     host:()=>host&&!host.away?host.card.key:'',
     hand(){stop();},
     ready(had){if(had||kept())dial();},

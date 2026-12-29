@@ -10,6 +10,14 @@ let key=kept(KEY);if(!/^[0-9a-f]{24}$/.test(key))keep(KEY,key=LINK.key());
 const hello=()=>({t:'pad',key,name:name(),...me?.ready?{own:true,sport:me.sport,goofy:!!me.goofy,poles:!!(me.poles??me.disc!=='park'),look:{jacket:me.jacket,pants:me.pants,helmet:me.helmet,skin:me.skin,kit:me.kit,wear:me.wear}}:{}});
 const WHY={full:'That screen already has all the phones it can take.',gone:'That code has run out. Use the one on the screen now.',moved:'This controller is open in another tab.'};
 
+// Only plain words and numbers from the screen, whoever sent them.
+const word=(v,n=120)=>typeof v==='string'?v.slice(0,n):'';
+const tidyPad=p=>p&&typeof p==='object'?{on:p.on==='foot'?'foot':'ride',acts:(Array.isArray(p.acts)?p.acts:[]).filter(Array.isArray).slice(0,3).map(a=>[word(a[0],160),word(a[1]),word(a[2],20),...Number.isInteger(a[3])?[a[3]]:[]]),balls:Number.isInteger(p.balls)?p.balls:null,run:!!p.run,held:!!p.held,free:p.free!==false}:null;
+const tidyList=l=>l&&typeof l==='object'&&Array.isArray(l.list)?{title:word(l.title),bye:word(l.bye)||'Close',list:l.list.filter(Array.isArray).slice(0,16).map(a=>[word(a[0]),word(a[1],12)])}:null;
+const acts=FOOTPAD.make($('acts'),{press:what=>wire?.say({t:'say',d:{do:'act',what}}),buzz:ms=>navigator.vibrate?.(ms)});
+$('moreOpen').innerHTML=FOOTPAD.svg('view')+'<span>Camera</span>';
+function menu(open){$('more').hidden=!open;$('moreOpen').setAttribute('aria-expanded',!!open);if(open)lift();}
+$('moreOpen').onclick=()=>menu(true);$('moreShut').onclick=()=>menu(false);$('list').onclick=e=>{const i=e.target.closest('[data-say]')?.dataset.say;if(i!==undefined){navigator.vibrate?.(8);wire?.say({t:'say',d:{do:'say',i:+i}});}};
 let cal=null; // the calibration, while it is open
 function show(){
   const q=status.seat, at=!wire?'code':cal?'cal':q&&status.state==='edit'&&window.PADEDIT?'edit':q&&status.state!=='away'?status.state==='ride'?'play':'lobby':'wait';
@@ -25,7 +33,11 @@ function show(){
   $('waitTitle').textContent=solo?'Someone is riding':away?'You’re connected':title;$('waitText').textContent=solo?'Share the screen and ride together.':away?'Open the mountain on the big screen to ride.':text;$('together').hidden=!solo||status.state==='away';
   $('wipe').hidden=!(q&&status.wipe);
   const views=JSON.stringify(q?[status.view,status.views]:[]);if($('views').was!==views){$('views').was=views;$('views').replaceChildren(...(q?status.views:[]).map(([what,name])=>{const b=document.createElement('button');b.dataset.do='view';b.dataset.what=what;b.textContent=name;b.setAttribute('aria-pressed',what===status.view);return b;}));}
-  const kit=JSON.stringify(q?status.kit:[]);if($('kit').was!==kit){$('kit').was=kit;$('kit').replaceChildren(...JSON.parse(kit).map(([what,name])=>{const b=document.createElement('button');b.dataset.do='kit';b.dataset.what=what;b.textContent=name;return b;}));}
+  const pad=q?status.pad||{on:'ride',acts:[],balls:null,free:true}:null, on=pad?.on||'ride';if(document.body.dataset.on!==on){document.body.dataset.on=on;lift();$('stickName').textContent=on==='foot'?'Walk':'Steer';$('north').textContent=on==='foot'?'':'Push';$('south').textContent=on==='foot'?'':'Brake';}
+  acts.draw(cal?null:pad);
+  const l=at==='play'&&status.list||null, words=JSON.stringify(l);if($('list').was!==words){$('list').was=words;$('list').hidden=!l;if(l){const h=document.createElement('header'), n=document.createElement('b'), x=document.createElement('button');lift();n.textContent=l.title;x.textContent=l.bye;x.dataset.say=-1;h.append(n,x);
+    $('list').replaceChildren(h,...l.list.map(([t,m],i)=>{const b=document.createElement('button');b.dataset.say=i;b.dataset.mood=m||'';b.textContent=t;return b;}));$('list').scrollTop=0;}}
+  if(at!=='play')menu(false);
 }
 function leave(why){cal=null;wire?.close();wire=null;direct?.close();direct=null;status={state:'',seat:null};$('why').textContent=why||'';show();}
 async function line(){ // the quick way, when both are on the same wifi
@@ -39,7 +51,7 @@ function connect(c){
       if(m.t==='you'){lit=!!m.lit;if(lit)line();}
       else if(m.t==='lit'){lit=true;line();}
       else if(m.t==='dark'){lit=false;}
-      else if(m.t==='say'&&m.d){if(m.d.feel){feel(m.d.feel);return;}if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){status={all:m.d,state:m.d.state,solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,wipe:!!m.d.wipe,views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
+      else if(m.t==='say'&&m.d){if(m.d.feel){feel(m.d.feel);return;}if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){status={all:m.d,state:m.d.state,solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,wipe:!!m.d.wipe,pad:tidyPad(m.d.pad),list:tidyList(m.d.list),views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
       show();
     },
     state:(s,why)=>{state=s;if(s==='over')return leave(WHY[why]);show();}
@@ -171,7 +183,7 @@ function reach(t){
   if(m.seen===(1<<SIDES)-1)measured(t.i);
 }
 matchMedia('(orientation:landscape)').addEventListener('change',()=>{if(cal)step(cal.step===0&&tune[grip()]?0:1);else place();}); // the thumbs sit elsewhere now
-$('calOpen').onclick=$('calLobby').onclick=calibrate;
+$('calOpen').onclick=$('calLobby').onclick=()=>{menu(false);calibrate();};
 $('cal').onclick=e=>{
   const b=e.target.closest('button');if(!b||!cal)return;const {cal:k,feel}=b.dataset;
   if(feel){cal.feel=feel;$('cal').querySelectorAll('[data-feel]').forEach(o=>o.setAttribute('aria-pressed',o===b));$('cal').querySelector('[role=status]').textContent=FEELS[feel];}
@@ -193,7 +205,7 @@ function send(){
 
 /* ---------- buttons ---------- */
 document.addEventListener('click',e=>{
-  const b=e.target.closest('[data-do]');if(!b)return;const d=b.dataset;
+  const b=e.target.closest('[data-do]');if(!b)return;const d=b.dataset;if(['restart','view'].includes(d.do))menu(false);
   if(d.do==='lobbyName'){leave();$('name').focus();return;}
   wire?.say({t:'say',d:{do:d.do,...d.what?{what:d.what}:{},...d.by?{by:+d.by}:{}}});
 });
