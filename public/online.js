@@ -49,7 +49,7 @@ const makeOnline = app => {
   function drop1(n) { W()?.unfriend(n); riders.get(n)?.el.remove(); riders.delete(n); }
   const ours = c => mine.has(c.n) || mine.has(c.with);
   function clear() { for (const n of [...riders.keys()]) drop1(n); }
-  function quit(why = '') { const s = ws; ws = null; code = ''; lobby = went = pub = null; full = 0; asking = 0; state = 'off'; round = false; first = true; clearTimeout(retry); clearInterval(timer); stopCount(); keep(null); clear(); mates.forEach(m => { mateOut(m); m.full = false; }); mine.clear(); s?.close(1000); note = why; draw(true); if (why && !$('crewPage')) app.sheet(page()), wire(); }
+  function quit(why = '') { const s = ws; W()?.dig?.alone(); ws = null; code = ''; lobby = went = pub = null; full = 0; asking = 0; state = 'off'; round = false; first = true; clearTimeout(retry); clearInterval(timer); stopCount(); keep(null); clear(); mates.forEach(m => { mateOut(m); m.full = false; }); mine.clear(); s?.close(1000); note = why; draw(true); if (why && !$('crewPage')) app.sheet(page()), wire(); }
   function join(c, name) { if (code) quit(); note = ''; code = c; tries = 0; app.name(name); key = saved()?.code === c && saved().key || [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); keep({ code, key }); connect(); }
   // To the shared mountain, and back to your own group afterwards.
   async function goShared(run) {
@@ -82,9 +82,11 @@ const makeOnline = app => {
   };
   const on = {
     result(m) { const r = riders.get(m.n); if (r && m.event === event) { r.result = m.v; } },
-    in(m) { me = m.you; if (pub) { pub.me = m.name; pub.room = m.room; full = 0; keep({ code, key, pub }); } mine.add(me); state = 'in'; tries = 0; clear(); m.riders = m.riders.filter(c => !ours(c)); m.riders.forEach(seat); (m.ghosts || []).forEach(id => app.ghost(id)); (m.guests || []).forEach(id => app.guest(id)); const spread = () => { if (m.riders.length) W()?.sideStep([0, 1.7, -1.7, 3.4, -3.4, 5.1, -5.1, 6.8][(me - 1) % 8]); changed(); draw(true); }; const to = lobby ? first && app.me().run !== lobby.run && lobby.run : first && !pub && m.riders[0]?.run; if (to) app.run(to).then(spread); else spread(); first = false; },
-    rider(m) { if (ours(m)) return; const fresh = !riders.has(m.n); seat(m); if (fresh) say(m.n, 'joined'); draw(true); },
+    in(m) { me = m.you; if (pub) { pub.me = m.name; pub.room = m.room; full = 0; keep({ code, key, pub }); } mine.add(me); state = 'in'; tries = 0; clear(); m.riders = m.riders.filter(c => !ours(c)); m.riders.forEach(seat); (m.ghosts || []).forEach(id => app.ghost(id)); (m.guests || []).forEach(id => app.guest(id)); const spread = () => { if (m.riders.length) W()?.sideStep([0, 1.7, -1.7, 3.4, -3.4, 5.1, -5.1, 6.8][(me - 1) % 8]); changed(); showWorks(app.me().run); draw(true); }; const to = lobby ? first && app.me().run !== lobby.run && lobby.run : first && !pub && m.riders[0]?.run; if (to) app.run(to).then(spread); else spread(); first = false; },
+    rider(m) { if (ours(m)) return; const fresh = !riders.has(m.n), was = riders.get(m.n)?.run; seat(m); if (fresh) say(m.n, 'joined'); if (was !== m.run) showWorks(m.run); draw(true); },
     gone(m) { const r = riders.get(m.n); if (r) { say(m.n, 'left'); drop1(m.n); } draw(true); },
+    // A friend digs a booter or packs a trail (dig.js), and it grows on your mountain too.
+    dig(m) { if (strange()) return; const r = riders.get(m.n); if (!r) return; const got = W()?.dig?.heard(m, r.name); if (got?.fresh && got.live && got.site.k === 'booter' && got.site.n === 1) say(m.n, 'is digging a booter'); },
     trick(m) { say(m.n, `${m.name || 'landed'} +${m.pts}`); },
     wave(m) { if (WAVES[m.k]) say(m.n, `“${WAVES[m.k]}”`); },
     wait() { note = 'Someone just called a race. Give it a moment.'; draw(true); },
@@ -97,15 +99,18 @@ const makeOnline = app => {
     drop(m) { if (app.riding()) lineUp(m); }
   };
   function changed() { if (state !== 'in') return; const c = JSON.stringify(card()); if (c !== sentCard) { sentCard = c; send({ t: 'look', ...card() }); } }
+  // Somebody has just come to your mountain, or you to theirs: show them what you dug there.
+  function showWorks(run) { if (!strange() && run === app.me().run && riders.size) W()?.dig?.tell(); }
 
   /* ---------- while you ride ---------- */
+  let dugOn = '';
   function tick() {
     const now = performance.now(), w = W();
     if (ws && now - heard > 12000) { const s = ws; ws = null; s.close(); state = 'lost'; draw(true); return connect(); } // the signal went without saying so
     if (now - pinged > 5000) { pinged = now; if (ws?.readyState === 1) ws.send('ping'); }
     if (state !== 'in' || !w) return;
     if (pub && app.me().run !== pub.run) return quit(); // you went somewhere else, so you are riding by yourself again
-    changed();
+    changed(); if (dugOn !== app.me().run) { dugOn = app.me().run; showWorks(dugOn); }
     const p = w.stats(), away = !app.riding() || app.paused() || document.hidden, still = away || !p.fix && p.v < .05 && p.surface !== 'air' && !p.held;
     if (now - sent >= (still ? 900 : RATE - 8)) { sent = now; send(w.tell(away)); }
     if (!away) { const crowd = w.herd(me); if (crowd) send(crowd); }
@@ -200,7 +205,7 @@ const makeOnline = app => {
     guest(id) { if (!lobby) send({ t: 'guest', id }); },
     // Say one of the ready-made lines. Only its number is sent.
     line(i) { if (state !== 'in' || strange() || performance.now() - lined < 1600) return false; lined = performance.now(); send({ t: 'line', i }); return true; }, get company() { return state === 'in' && !strange() && riders.size; },
-    meet, send, say, get pub() { return pub; }, me: () => me, names: () => new Map([...riders.values()].map(r => [r.n, r.name])),
+    meet, send, say, dig(m) { if (state === 'in' && !strange()) send({ t: 'dig', ...m }); }, get pub() { return pub; }, me: () => me, names: () => new Map([...riders.values()].map(r => [r.n, r.name])),
     changed, finish, show, events, leave: () => quit(), get joined() { return state === 'in'; }, get others() { return riders.size; }, board: () => code ? others().map(r => ({ name: r.name, points: r.final?.points ?? r.at?.points ?? 0, colour: colour(r.n) })) : [], draw: () => draw(true), get code() { return code; }, get lobby() { return !!lobby; }, get private() { return strange() ? '' : code; },
     menu: { title: 'Ride with friends', note: () => pub ? `On ${pub.name}` : lobby ? 'On the shared mountain' : code ? riders.size ? `${riders.size + 1} riding` : 'Waiting for friends' : 'Off', html, wire }
   };

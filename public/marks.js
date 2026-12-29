@@ -9,7 +9,7 @@ export function featuresAhead({course,p},most=3){
   if(course.open){
     const w=p.base+p.turn, c=Math.cos(w), n=Math.sin(w);
     const spot=(h,to,more)=>{const s=h.s+h.c*to, x=h.x+h.n*to, a=s-p.s, b=x-p.x, u=a*c+b*n;return {...more,s,x,up:2.4,far:u,off:Math.abs(b*c-a*n),same:h.c*c+h.n*n};};
-    return [...course.hits.map(h=>spot(h,h.lip,{key:'hit'+h.s+','+h.x,name:h.giant?h.name:'Side hit',short:h.giant?h.size+' jump':'Side hit',icon:'jump'})),...(course.rails||[]).map(f=>spot(f,f.on,{key:'jib'+f.s+','+f.x,big:f.giant,name:f.name,short:kindOf(f),icon:'rail'}))]
+    return [...course.hits.map(h=>spot(h,h.lip,{key:'hit'+h.s+','+h.x,name:h.dug?h.dug.by?h.dug.by+'’s booter':'Your booter':h.giant?h.name:'Side hit',short:h.dug?'Booter':h.giant?h.size+' jump':'Side hit',icon:'jump'})),...(course.rails||[]).map(f=>spot(f,f.on,{key:'jib'+f.s+','+f.x,big:f.giant,name:f.name,short:kindOf(f),icon:'rail'}))]
       .filter(o=>o.far>7&&o.far<far&&o.off<6+o.far*.3&&o.same>.5).sort((a,b)=>a.far-b.far).slice(0,Math.min(2,most));
   }
   const list=course.features.filter(f=>!f.gap&&f.kind!=='stand'&&f.kind!=='tower'&&f.s-p.s>7&&f.s-p.s<far&&(f.kind==='pipe'||f.kind==='roller'||Math.abs(f.x-p.x)<17)).sort((a,b)=>a.s-b.s), edge=(list[0]?.s||0)+14, first=f=>f.s<edge;

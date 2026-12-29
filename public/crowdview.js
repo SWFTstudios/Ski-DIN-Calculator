@@ -2,6 +2,7 @@
    same colours, all of them drawn together (people.js), so a full mountain costs a phone hardly more than an empty one. */
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import {animateRide} from './freeride.js';
+import {shovel} from './shovelview.js';
 import {POSES,REACH,makePeople,newPose} from './people.js';
 const CLOSE=75, ROOM=3.6; // metres: how near someone gets a full body, and how near the camera they step out of the picture
 export function makeCrowdView({scene,cam,build,most=20}){
@@ -25,7 +26,7 @@ export function makeCrowdView({scene,cam,build,most=20}){
         if(i>=full||b.gap>CLOSE||!b.r){off(b);if(b.gap>ROOM*2)figure(b,course);return;}
         const was=b.r.root.visible;b.r.root.visible=true;if(!was)b.r.moved=null;
         if(!!b.r.bare!==!!b.p.foot){b.r.bare=!!b.p.foot;b.r.equip(!b.p.foot);} // on foot, nothing stays under the boots
-        animateRide(b.p,b.r,course);if(!was)b.r.rest();
+        animateRide(b.p,b.r,course);shovel(b.p,b.r);if(!was)b.r.rest();
         if(b.r.root.position.distanceTo(cam.position)<room)off(b); // nobody blocks the view
       });
       people.done();
