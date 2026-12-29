@@ -137,6 +137,20 @@ async function loadFavors() {
   Object.assign(W.hang, { scene: FAVORS.scene, work: FAVORS.work });
 }
 
+/* What is new: news.js. Once for everybody, when they come into the game, and always on its page in the menu. */
+let NEWS = null;
+async function loadNews() {
+  NEWS = await import('./news.js');
+  if (!NEWS.unseen(localStorage) || !NEWS.comesFirst(came)) return;
+  const free = () => /^(ride|start)$/.test(view) && !SCHOOL.busy && !STORY?.opening, ready = () => view === 'start' || window.lapsReady || !$('no3d').hidden;
+  // Something else may be up first, such as your name. This waits for it, and gives up when you go somewhere else.
+  const t = setInterval(() => { if (!free()) return clearInterval(t); if (sheet.open || !ready()) return; clearInterval(t); showNews(); }, 300);
+}
+function showNews(resume) {
+  overRide(NEWS.deck(NEWS.slidesFor(k => !!MENU[k], byKeys() && !padOn), esc)); NEWS.wire(sheet.firstElementChild, () => shut());
+  sheet.addEventListener('close', () => { NEWS.seen(localStorage); if (resume && view === 'ride') setPaused(false); }, { once: true });
+}
+
 /* Ski patrol, closed trails, your pass and the vending machines: patrolui.js. */
 let PATROL = null;
 async function loadPatrol() {
@@ -935,6 +949,7 @@ const plainMap=(el,id)=>import('./trailmap.js').then(m=>{const own=id.startsWith
 const handOver=next=>{const was=goOn;goOn=false;shut();setTimeout(()=>next(was));};
 const page=k=>({note:()=>CALLS.pages[k].note(),html:()=>CALLS.pages[k].html(),wire:(el,redraw)=>CALLS.pages[k].wire(el,redraw)}); // a page that lives in callsui.js
 const MENU={
+  news:{title:'What’s new',show:()=>!!NEWS,note:()=>'The newest update',html:()=>'<p>The newest things in the game, in a few slides.</p><button id="toNews" class="main">Show me</button>',wire:()=>$('toNews').onclick=()=>handOver(showNews)},
   academy:{title:'Lessons',note:()=>SCHOOL.on?'Leave or change lesson':'STEEZ! Academy',html:()=>`<p>Short lessons you ride yourself, from pushing off to your first rail.</p><a class="btn main" href="#learn" data-leave>All lessons</a>${SCHOOL.busy?'<a class="btn" href="#ride" data-leave>Leave the lesson and ride</a>':''}`},
   online:ONLINE.menu,
   contests:{title:'Contests',show:()=>!!CONTEST?.menu.show(),note:()=>CONTEST.menu.note(),html:()=>CONTEST.menu.html(),wire:(el,redraw)=>CONTEST.menu.wire(el,redraw)},
@@ -1056,7 +1071,7 @@ const DOORS={
   friends:['Friends','Ride together or split the screen',['online','ghosts','riders','party','match']],
   film:['Film','Your runs, replays and films',['record','film']],
   rider:['Rider','Riding help, skis or board, colors',['aid','rider','colors']],
-  learn:['Learn','Lessons and how to play the game',['academy','help']],
+  learn:['Learn','Lessons and how to play the game',['academy','news','help']],
   controls:['Controls','Keys, controller, phone',['keyboard','controls','controller','phone','rumble']],
   settings:['Settings','Sound, camera and picture',['sound','camera','graphics','speed','language','screen','landing']]
 };
@@ -1901,6 +1916,7 @@ const SCHOOL=makeOnboard({
   play(k){if(k==='pad')usePad(true);else{usePad(false);setKeys(k==='keys');}}
 });
 readSetups();watchPads();addEventListener('hashchange', route); route(); ACCOUNT.boot();
+loadNews().catch(e => console.warn(e));
 CLIPS.all().then(async c => { clips = c; if (c.length) redrawClips(); CLOUD.run();
   for (const x of c) if (x.thumb === undefined) { const d = await CLIPS.bytes(x.id); if (d) await patchClip(x.id, { thumb: await CLIPS.thumb(d, x.type) }); redrawClips(); } // clips saved before thumbnails
 }).catch(() => {});
