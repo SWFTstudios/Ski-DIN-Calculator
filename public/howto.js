@@ -39,7 +39,7 @@ const HOWTO=(()=>{
       add('Takeoff',[['hold']],`${c.hold}, then ${c.lift} ${m.kind==='flat'?'to pop':'right at the lip'}.`);
       const s=stick(m), side=s&&s.x?(s.x>0?'left':'right'):m.dir<0?'right':'left';
       const j=rolled(m), about=n=>n===180?'half a turn':n===360?'one full turn':n===540?'one and a half turns':(n===720?'two':n===1080?'three':n/360)+' full turns';
-      if(j){add('Rotation',[[j.from==='down'?'brake':j.from==='up'?'push':j.from],[j.to==='down'?'brake':j.to]],j.round?`as you pop, ${c.round}. Start at ${c.kind==='keys'?'the back':'the bottom'}, go ${side} first, and hold it out until you have been round twice.`:`as you pop, ${c.roll(j.from,j.to)}. Keep it there for ${about(Math.abs(m.spin||0))}.${m.flip?' The flip finishes by itself.':''}`);out.at(-1).turns=true;}
+      if(j){add('Rotation',[[j.from==='down'?'brake':j.from==='up'?'push':j.from],[j.to==='down'?'brake':j.to]],j.round?`as you pop, ${c.round}. Start at ${c.kind==='keys'?'the back':'the bottom'}, go ${side} first, and ${Math.abs(m.spin)<360?'let go as soon as you have turned sideways. Both flips finish by themselves':'hold it out until you have been round twice'}.`:`as you pop, ${c.roll(j.from,j.to)}. Keep it there for ${about(Math.abs(m.spin||0))}.${m.flip?' The flip finishes by itself.':''}`);out.at(-1).turns=true;}
       else if(s&&(s.name==='front'||s.name==='back'))add('Rotation',[[s.name==='front'?'push':'brake']],`${s.name==='front'?`crouch first, then ${c.push}`:`${c.brake} before the lip`} and keep it there as you pop. ${cap(c.free)} when you see the landing.`);
       else if(s){
         const n=(sum(m)), until=m.flip&&Math.abs(m.flip)>360?'until you have been round twice':m.flip?'until you see the landing':n>=720?`through ${n/360===2?'two full turns':n/360+' turns'}`:n===180?'for half a turn':n===360?'for one full turn':'for one and a half turns';
@@ -104,7 +104,9 @@ const HOWTO=(()=>{
   // For a machine: thumbs in the air, until the turning is done.
   function plan(t,dial){
     const m=t.motion, s=stick(m)||{x:0,y:0}, g=m.grab?reach(dial,m.grab):null;
-    return {x:s.x,y:s.y,roll:rolled(m),spin:Math.abs(m.spin||0),flip:Math.abs(m.flip||0),grab:g};
+    const roll=rolled(m);
+    // A double with half a turn: let go early, and the flips finish by themselves.
+    return {x:s.x,y:s.y,roll,brief:!!roll?.round&&Math.abs(m.spin)<360,spin:Math.abs(m.spin||0),flip:Math.abs(m.flip||0),grab:g};
   }
   // What stops a beginner going straight out to try it.
   const care=t=>t.level>=4?'Not one to teach yourself. Learn it with a qualified coach, on an air bag or a trampoline first.':

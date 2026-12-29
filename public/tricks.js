@@ -266,6 +266,32 @@ blunt-270|Blunt slide, 270 off|5|b-blunt,b-270out|90|-1|out=270|Hold a blunt sli
   for(const [f,k,s] of [['frontside','fs',-1],['backside','bs',1]])for(const n of [540,720,900,1080])
     add('b-switch-'+k+n,'Switch '+f+' '+n,'board',5,['b-switch-'+k+(n-180)],{kind:'jump',sw:1,spin:s*n,grab:s<0?'indy':'mute'},['Come in switch with speed.','Head first, grab early and stay small for '+turned(n)+'.',n/180%2?'Land in your normal stance.':'Land switch.'],'Get the spin below it automatic first.',s<0?'cab '+n:'switch bs');
 
+  // Tricks called in SLVSH matches. The matches and times are in docs/park-study.md. Search for "slvsh" to see them all.
+  const small='If you can’t reach it, get smaller. Don’t fold down to the skis.', worn=hand=>hand.name.toLowerCase().replace(/^(mute|safety|blunt|japan) grab$/,'$1');
+  for(const [base,grip] of [
+    ['360','blunt'],['cork5','mute'],['cork5','blunt'],['cork7','blunt'],
+    ['swcork5','blunt'],['swcork7','mute'],['sw720','nosegrab'],['sw540','nosegrab'],
+    ['misty5','japan'],['flat3','japan'],['sw180','blunt'],['cork7','stale'],['b-fs720','b-nose']
+  ])for(const side of lookup(base).sport==='ski'?['','-right']:['']){
+    const turn=lookup(base+side),hand=lookup(grip);
+    add(turn.id+'-'+grip,turn.name+' '+worn(hand),turn.sport,5,[turn.id,hand.id],{...turn.motion,grab:hand.motion.grab},
+      [turn.how[0],hand.how[1],turn.how[2]],turn.sport==='ski'?small:hand.fix,'slvsh '+hand.motion.grab);
+  }
+  for(const d of [1,-1]){
+    const side=d>0?'Left':'Right',suffix=d>0?'':'-right';
+    add('cork3-safety'+suffix,side+' Cork 360 safety','ski',5,['360'+suffix,'safety'],{kind:'jump',spin:360*d,cork:55,grab:'safety'},
+      ['Dip one shoulder as you pop','Pull your knees to your chest and grab','Come upright to land'],'Learn it as a flat 360 first.','slvsh corvatsch');
+    add('dub9-safety'+suffix,side+' Double cork 900 safety','ski',5,['cork7'+suffix,'safety'],{kind:'jump',flip:-720,spin:180*d,grab:'safety'},
+      ['Study the takeoff angle.','Go over twice with only half a spin, and hold the grab.','Open up and land switch.'],small,'slvsh corvatsch dub 9');
+    add('swdub10-japan'+suffix,'Switch '+side+' Double cork 1080 japan','ski',5,['dub10'+suffix,'japan'],{kind:'jump',sw:1,flip:-720,spin:360*d,grab:'japan'},
+      ['Come in switch with speed.','Go over the same shoulder twice, one leg long and the other folded back.','Open up and land switch.'],small,'slvsh corvatsch dub 10');
+    add('270-swap'+suffix,side+' 270 on, front swap','ski',5,['270on'+suffix,'swap'+suffix],{kind:'rail',in:270*d,swap:180*d,out:-90*d},
+      ['Turn 270 and land across the rail.','Hop and swap round the same way, tips past the front.','Settle again, then turn straight off the end.'],'Find a quiet slide before you swap.','slvsh');
+  }
+  add('b-switch-bs540-clean','Switch backside 540, no grab','board',5,['b-switch-bs360'],{kind:'jump',sw:1,spin:540},
+    ['Come in switch with speed.','Head first, hands clear of the board and close to your body.','Land in your normal stance.'],'Get the spin below it automatic first.','slvsh switch bs');
+  for(const id of ['sw900','bio7','sw1080','backflip','1080','safety']){const t=lookup(id);t.aliases=(t.aliases||'')+' slvsh corvatsch';}
+
   const byId = Object.fromEntries(all.map(t => [t.id, t]));
 
   /* What a trick builds. Points go up with level. */
