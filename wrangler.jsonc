@@ -4,7 +4,8 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": true,
-  "previews": { "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] } },
+  "previews": { "version_metadata": { "binding": "LIVE" }, "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] } },
+  "version_metadata": { "binding": "LIVE" },
   "observability": { "enabled": true },
   "vars": { "MAIL_FROM": "signin@laps.swftstudios.com" },
   "d1_databases": [{ "binding": "DB", "database_name": "laps", "database_id": "f65b3664-5fe1-4b7b-922a-8d48b9236d3c" }],
@@ -14,7 +15,7 @@
   "r2_buckets": [{ "binding": "CLIPS", "bucket_name": "laps-clips" }],
   "ratelimits": [{ "name": "CLIP_LIMIT", "namespace_id": "7302", "simple": { "limit": 30, "period": 60 } }, { "name": "LIMIT", "namespace_id": "7301", "simple": { "limit": 10, "period": 60 } }],
   "rules": [
-    { "type": "Text", "globs": ["**/public/*.html", "**/public/*.css", "**/public/*.js", "**/public/vendor/*.js", "**/public/land/*.js", "**/public/relief/*.js", "**/public/*.webmanifest"], "fallthrough": false },
+    { "type": "Text", "globs": ["**/public/*.html", "**/public/*.css", "**/public/*.js", "**/public/vendor/*.js", "**/public/land/*.js", "**/public/relief/*.js", "**/public/*.webmanifest", "**/public/updates.json"], "fallthrough": false },
     { "type": "Data", "globs": ["**/public/*.png", "**/public/*.webp", "**/public/*.bin", "**/public/*.mp3", "**/public/relief/*.webp", "**/public/cloth/*.cloth"], "fallthrough": false }
   ]
 }

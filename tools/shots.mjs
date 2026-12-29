@@ -42,7 +42,7 @@ await new Promise(ok=>server.listen(0,ok));
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 async function take(run){
   const o=SHOTS[run], c=await browser.newContext({viewport:{width:540,height:680}});
-  await c.addInitScript(s=>{localStorage.setItem('laps-v1',s);localStorage.setItem('steez-news','2026-12-29');},JSON.stringify({name:'Steez',intro:true,run:o.event?'laps':o.run||run,crowd:'off',time:o.time,sky:o.sky}));const p=await c.newPage();p.setDefaultTimeout(40000);
+  await c.addInitScript(s=>{localStorage.setItem('laps-v1',s);localStorage.setItem('steez-news','2026-12-29');localStorage.setItem('steez-version','99999');},JSON.stringify({name:'Steez',intro:true,run:o.event?'laps':o.run||run,crowd:'off',time:o.time,sky:o.sky}));const p=await c.newPage();p.setDefaultTimeout(40000);
   await p.goto(`http://localhost:${server.address().port}/play#${o.event?'contest-'+o.event:'ride'}`);await p.waitForFunction(()=>window.lapsReady);if(!o.event){await p.waitForTimeout(500);await p.keyboard.press('Escape');}
   if(o.run){
     await p.waitForFunction(r=>document.querySelector('.pauseMenu')&&window.lapsReady,o.run);await p.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));

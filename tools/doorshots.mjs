@@ -23,7 +23,7 @@ await new Promise(ok=>server.listen(0,ok));
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 async function take(id){
   const o=SHOTS[id], c=await browser.newContext({viewport:{width:540,height:680}});
-  await c.addInitScript(s=>{localStorage.setItem('laps-v1',s);localStorage.setItem('steez-news','2026-12-29');},JSON.stringify({name:'Steez',ready:true,intro:true,run:o.run,kit:o.kit,time:o.time,cell:o.cell,crowd:o.town?'real':'off',graphics:'best'}));
+  await c.addInitScript(s=>{localStorage.setItem('laps-v1',s);localStorage.setItem('steez-news','2026-12-29');localStorage.setItem('steez-version','99999');},JSON.stringify({name:'Steez',ready:true,intro:true,run:o.run,kit:o.kit,time:o.time,cell:o.cell,crowd:o.town?'real':'off',graphics:'best'}));
   const p=await c.newPage();p.setDefaultTimeout(90000);
   await p.goto(`http://localhost:${server.address().port}/play#ride`);await p.waitForFunction(()=>window.lapsReady&&!/Loading/.test(document.getElementById('surface').textContent));await p.waitForTimeout(2500);
   await p.addStyleTag({content:'body *{visibility:hidden!important}#canvas{visibility:visible!important;filter:none!important}'});

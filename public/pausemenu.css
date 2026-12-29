@@ -200,3 +200,14 @@
 
 /* Seven small tiles don't fit side by side on an upright phone. */
 @media(orientation:portrait) and (max-width:560px){.smalls:has(>:nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:42px}.smalls>:nth-child(7):last-child{grid-column:span 2}}
+
+/* A new version of the game, under the name of the place */
+:root body #sheet .freshOne{display:flex;align-items:center;gap:12px;width:max-content;max-width:100%;min-height:46px;margin:8px 0 0;padding:6px 14px;border:0;border-radius:12px;background:var(--acc);color:var(--onacc);text-align:left}:root body #sheet .freshOne[hidden]{display:none}
+.freshOne b{font:italic 800 22px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;white-space:nowrap}.freshOne small{display:grid;font-size:13px;line-height:1.25;font-weight:600;color:inherit}
+@media(orientation:landscape) and (max-height:560px){:root body #sheet .freshOne{min-height:40px;padding:4px 12px;margin-top:5px}.freshOne b{font-size:19px}}
+/* Every version, by day */
+.versions{margin:0 0 8px;border-radius:12px;background:rgb(var(--shade,10 36 64)/.6)}.versions summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:0 14px;font-size:17px;cursor:pointer;list-style:none}.versions summary::-webkit-details-marker{display:none}.versions summary small{font-size:15px;color:#c9d2d7}
+.versions ul{list-style:none;margin:0;padding:0 6px 6px}.versions li{margin:0;border-top:1px solid #ffffff1f}
+:root body #sheet .versions button{display:grid;gap:3px;width:100%;min-height:48px;margin:0;padding:9px 8px;border:0;border-radius:8px;background:none;color:#f3f2ec;text-align:left;font-size:16px;font-weight:400;line-height:1.35;white-space:normal}.versions button small{display:flex;gap:10px;font-size:14px;color:#c9d2d7}
+@media(hover:hover){:root body #sheet .versions button:hover{background:#ffffff1f}}
+.menuPage .versions li{padding-left:0}.menuPage .versions li::before{content:none}
