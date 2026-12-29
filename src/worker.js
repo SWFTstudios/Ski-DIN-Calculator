@@ -284,6 +284,8 @@ import contestView from '../public/contestview.js';
 import contestUi from '../public/contestui.js';
 import contestCss from '../public/contest.css';
 import online from '../public/online.js';
+import sharingJs from '../public/sharing.js';
+import sharingCss from '../public/sharing.css';
 import onlineCss from '../public/online.css';
 import net from '../public/net.js';
 import ghostLine from '../public/ghostline.js';
@@ -494,6 +496,7 @@ const FILES = {
   '/howto.js': [howto, JS],
   '/trickrun.js': [trickrun, JS], '/trickrunui.js': [trickrunui, JS],
   '/lang.js': [langJs, JS],
+  '/sharing.js': [sharingJs, JS], '/sharing.css': [sharingCss, CSS],
   '/lang-fr.js': [langFr, JS],
   '/lang-de.js': [langDe, JS],
   '/lang-es.js': [langEs, JS],

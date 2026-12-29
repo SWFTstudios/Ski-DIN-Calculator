@@ -442,6 +442,20 @@ const JA = {
   /* the phone: scanning and the trackpad */
   'No big screen has that code. Check each letter, or scan it.': 'そのコードの大画面が見つかりません。1文字ずつ確かめるか、読み取ってください。', 'Game on your Home Screen? Scan it from there: Menu, Controls, Phone controller.': 'ホーム画面のゲームで遊ぶなら、メニュー、操作、スマホコントローラーから読み取れます。',
   'Scan the code': 'コードを読み取る', 'Close camera': 'カメラを閉じる', 'Point the camera at the code on the big screen.': '大画面のコードにカメラを向けてください。', 'Show a code for another phone': '別のスマホ用のコードを表示', 'Scan or type the code from the big screen.': '大画面のコードを読み取るか、入力してください。', 'Open this menu on the computer or TV to get a code. Scan it here and the controller opens right in the game.': 'パソコンかテレビでこのメニューを開くとコードが出ます。ここで読み取ると、ゲームの中でコントローラーが開きます。', 'Open this menu on the computer or TV to get a code. Then type it here.': 'パソコンかテレビでこのメニューを開くとコードが出ます。それをここに入力してください。', 'Leave the controller': 'コントローラーを終了', 'That isn’t a code from the game.': 'ゲームのコードではありません。', 'That code is from another version of the game. Open the same one on both.': '別バージョンのゲームのコードです。両方で同じものを開いてください。', 'The camera is off for this app. Allow it in your phone’s settings, or type the code.': 'このアプリではカメラがオフです。スマホの設定で許可するか、コードを入力してください。', 'There is no camera here. Type the code instead.': 'カメラがありません。コードを入力してください。', 'The camera didn’t start. Type the code instead.': 'カメラが起動しませんでした。コードを入力してください。', 'Use as a trackpad': 'トラックパッドとして使う', 'Trackpad': 'トラックパッド', 'Slide to move': 'すべらせて移動', 'Tap to click': 'タップでクリック', 'Two fingers to scroll': '2本指でスクロール', 'Click': 'クリック', 'Where do you want to play?': 'どこで遊ぶ？', 'On my phone': 'スマホで', 'On the big screen': '大画面で', 'Look at the big screen': '大画面を見てください',
+  // Sharing, reviews and beta testers (sharing.js)
+  'Share': 'シェア', 'Bring a friend, rate the game, test new stuff first': '仲間を誘う、レビューする、新機能をいち早く試す', 'Play with a friend': '友だちと遊ぶ',
+  'Send them the game': 'ゲームを送る', 'They start a new game of their own. It’s free and opens in the browser.': '友だちは自分の新しいゲームを始められます。無料で、ブラウザで開きます。', 'Ride online together': 'オンラインで一緒に滑る',
+  'Starts a group and gives you a link to send.': 'グループを作って、送れるリンクを用意します。', 'Split this screen': 'この画面を分割する', 'Up to four of you, with phones as controllers.': '最大4人。スマホがコントローラーになります。',
+  'Is your friend next to you?': '友だちが隣にいる？', 'Let them scan this to start a new game on their phone.': 'これを読み取ると、友だちのスマホで新しいゲームが始まります。', 'Review the game': 'ゲームをレビューする',
+  'Your stars': 'あなたの星', '# out of 5': '5点中#点', 'How many stars?': '星はいくつ？',
+  'Not for me': '好みじゃない', 'Needs work': 'もう少し', 'It’s okay': 'まあまあ',
+  'Really good': 'とてもいい', 'Love it': '最高', 'What do you like, and what should we change?': '好きなところと、変えてほしいところは？',
+  'We read these without your name. Please leave out anything private.': '名前なしで読みます。個人的なことは書かないでください。', 'Send review': 'レビューを送る', 'Update my review': 'レビューを更新する',
+  'Thank you! We read every one.': 'ありがとう！すべて読んでいます。', 'Beta testers': 'ベータテスター', 'Get early versions by email, and news about STEEZ! and SWFT Studios. You can leave at any time.': '先行バージョンと、STEEZ!やSWFT Studiosのお知らせをメールで受け取れます。いつでもやめられます。',
+  'Sign in with email and join': 'メールでサインインして参加', 'Join the beta testers': 'ベータテスターになる', '<1>You’re a beta tester.</1> We’ll email you when there is something new to try.': '<1>ベータテスターです。</1>新しいものができたらメールでお知らせします。',
+  'Leave the list': 'リストから抜ける', 'Made by SWFT Studios': '制作：SWFT Studios', 'We’re the studio behind STEEZ!. We also make websites, apps, photos and videos for other people. Got something you want built?': 'STEEZ!を作っているスタジオです。ウェブサイト、アプリ、写真、動画の制作も受けています。作りたいものはありますか？',
+  'Work with us': '仕事を依頼する', 'See what we do': '私たちの仕事を見る', 'Come ride STEEZ! It’s free and opens in your browser.': 'STEEZ!で一緒に滑ろう！無料で、ブラウザで開けます。',
+  'Beta tester: email me early versions and news about STEEZ! and SWFT Studios': 'ベータテスター：先行バージョンと、STEEZ!やSWFT Studiosのお知らせをメールで受け取る', 'You’re on the list.': 'リストに登録しました。', 'You’re off the list.': 'リストから外しました。',
 };
 // Japanese letters are twice as wide as the narrow letters the titles are set in, and a line must not break in the middle of a word.
 export const css = `
