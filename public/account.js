@@ -85,5 +85,5 @@ const makeAccount = app => {
   });
   addEventListener('online', () => me ? flush() : boot()); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (me) flush(true); } else if (me) call('GET', 'me').then(r => { if (r.ok) note(r); if (r.user) return start(r.user); if (r.ok) { me = null; app.redraw(); } }).catch(() => {}); });
   const fresh = () => call('GET', 'me').then(r => { if (r.ok) note(r); if (r.user && me?.id === r.user.id) { me.pro = r.user.pro; app.redraw(); } }).catch(() => {});
-  return { call, user: () => me, marks, fresh, shared: () => shared /* the shared mountain is open (online.js) */, boot, changed, section, signIn, owner: () => me?.id || read()?.uid || '', linking: () => !!token || /^#signin=/.test(location.hash), profile: h => call('GET', 'u/' + encodeURIComponent(h)) };
+  return { call, flush: () => flush(), user: () => me, marks, fresh, shared: () => shared /* the shared mountain is open (online.js) */, boot, changed, section, signIn, owner: () => me?.id || read()?.uid || '', linking: () => !!token || /^#signin=/.test(location.hash), profile: h => call('GET', 'u/' + encodeURIComponent(h)) };
 };
