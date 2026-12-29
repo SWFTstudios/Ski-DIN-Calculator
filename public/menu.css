@@ -121,6 +121,8 @@ input,select,textarea{font-size:max(16px,1em)}
 #ways b{display:none;font-size:17px;line-height:1}#ways .left b,#ways .right b{display:block}#ways .left b::before{content:"←"}#ways .right b{order:9}#ways .right b::before{content:"→"}
 @media(orientation:landscape) and (max-height:560px){
   #v-ride #miniMap,#v-ride:has(#crew:not([hidden])) #miniMap{--map:96px;left:var(--in);right:auto;top:calc(var(--safe) + 52px)}#v-ride:has(#crew:not([hidden])) #miniMap{left:calc(var(--in) + 130px)}
+  /* In a story competition the card has three lines, so the map makes way: the course is one straight line */
+  #v-ride:has(#contestLine:not(:empty)):has(#storyLine:not(:empty)) #miniMap{display:none}
   .mapped #v-ride #turnOff.left{left:calc(var(--in) + 106px)}
 }
 @media(min-width:900px) and (min-height:561px){
