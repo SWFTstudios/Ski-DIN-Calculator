@@ -185,6 +185,8 @@ const ES = {
   'Save your game': 'Guarda tu partida',
   'The game saves by itself on each new day and after each part of the story. You can make your own saves too.': 'El juego se guarda solo cada día nuevo y después de cada parte de la historia. También puedes guardar tú.',
   'Go back to any of them in the menu, under Saved games.': 'Vuelve a cualquiera de ellas en el menú, en Partidas guardadas.',
+  /* saved games */
+  'Saved games': 'Partidas guardadas', 'Saves by itself': 'Se guarda sola', '# saves': '# partidas', '1 save': '1 partida', 'Save here': 'Guardar aquí', 'Your saves': 'Tus partidas', 'None yet.': 'Todavía ninguna.', 'Auto saves': 'Guardados automáticos', 'Auto save': 'Guardado automático', 'New game': 'Partida nueva', 'Delete': 'Borrar', 'Cancel': 'Cancelar', 'Go back to it': 'Volver a ese punto', 'Start a new game': 'Empezar una partida nueva', 'Saved.': 'Guardado.', 'Save, go back, or start a new game': 'Guarda, vuelve atrás o empieza de nuevo', 'Before you went back': 'Antes de volver atrás', 'Delete this save for good?': '¿Borrar esta partida para siempre?',
   /* ski patrol, closed trails and vending machines */
   'Ski patrol': 'Patrulla de esquí',
   'Ski patrol · {0}': 'Patrulla · {0}',

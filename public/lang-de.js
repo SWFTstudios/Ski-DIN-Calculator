@@ -184,6 +184,8 @@ const DE = {
   'Save your game': 'Speichere dein Spiel',
   'The game saves by itself on each new day and after each part of the story. You can make your own saves too.': 'Das Spiel speichert von selbst an jedem neuen Tag und nach jedem Teil der Story. Du kannst auch selbst speichern.',
   'Go back to any of them in the menu, under Saved games.': 'Zurück kommst du im Menü unter Gespeicherte Spiele.',
+  /* saved games */
+  'Saved games': 'Gespeicherte Spiele', 'Saves by itself': 'Speichert von selbst', '# saves': '# Spielstände', '1 save': '1 Spielstand', 'Save here': 'Hier speichern', 'Your saves': 'Deine Spielstände', 'None yet.': 'Noch keine.', 'Auto saves': 'Automatisch gespeichert', 'Auto save': 'Auto-Speicherung', 'New game': 'Neues Spiel', 'Delete': 'Löschen', 'Cancel': 'Abbrechen', 'Go back to it': 'Dahin zurück', 'Start a new game': 'Neues Spiel starten', 'Saved.': 'Gespeichert.', 'Save, go back, or start a new game': 'Speichern, zurückgehen oder neu anfangen', 'Before you went back': 'Bevor du zurückgegangen bist', 'Delete this save for good?': 'Diesen Spielstand endgültig löschen?',
   /* ski patrol, closed trails and vending machines */
   'Ski patrol': 'Pistenwacht',
   'Ski patrol · {0}': 'Pistenwacht · {0}',

@@ -184,6 +184,8 @@ const FR = {
   'Save your game': 'Sauvegarde ta partie',
   'The game saves by itself on each new day and after each part of the story. You can make your own saves too.': 'Le jeu se sauvegarde tout seul à chaque nouveau jour et après chaque partie de l’histoire. Tu peux aussi faire tes propres sauvegardes.',
   'Go back to any of them in the menu, under Saved games.': 'Reviens à n’importe laquelle dans le menu, sous Parties sauvegardées.',
+  /* saved games */
+  'Saved games': 'Parties sauvegardées', 'Saves by itself': 'Se sauvegarde tout seul', '# saves': '# sauvegardes', '1 save': '1 sauvegarde', 'Save here': 'Sauvegarder ici', 'Your saves': 'Tes sauvegardes', 'None yet.': 'Aucune pour l’instant.', 'Auto saves': 'Sauvegardes auto', 'Auto save': 'Sauvegarde auto', 'New game': 'Nouvelle partie', 'Delete': 'Supprimer', 'Cancel': 'Annuler', 'Go back to it': 'Y revenir', 'Start a new game': 'Commencer une nouvelle partie', 'Saved.': 'Sauvegardé.', 'Save, go back, or start a new game': 'Sauvegarde, reviens en arrière ou recommence', 'Before you went back': 'Avant ton retour en arrière', 'Delete this save for good?': 'Supprimer cette sauvegarde pour de bon ?',
   /* ski patrol, closed trails and vending machines */
   'Ski patrol': 'Patrouille',
   'Ski patrol · {0}': 'Patrouille · {0}',

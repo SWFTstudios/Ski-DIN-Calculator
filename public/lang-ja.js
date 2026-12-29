@@ -184,6 +184,8 @@ const JA = {
   'Save your game': 'ゲームをセーブ',
   'The game saves by itself on each new day and after each part of the story. You can make your own saves too.': '新しい日とストーリーの区切りごとに自動でセーブ。自分でセーブすることもできます。',
   'Go back to any of them in the menu, under Saved games.': 'メニューの「セーブデータ」からいつでも戻れます。',
+  /* saved games */
+  'Saved games': 'セーブデータ', 'Saves by itself': '自動でセーブ', '# saves': 'セーブ #件', '1 save': 'セーブ 1件', 'Save here': 'ここでセーブ', 'Your saves': '自分のセーブ', 'None yet.': 'まだありません。', 'Auto saves': 'オートセーブ', 'Auto save': 'オートセーブ', 'New game': 'ニューゲーム', 'Delete': '削除', 'Cancel': 'キャンセル', 'Go back to it': 'ここに戻る', 'Start a new game': 'ニューゲームを始める', 'Saved.': 'セーブしました。', 'Save, go back, or start a new game': 'セーブ、やり直し、ニューゲーム', 'Before you went back': '戻る前', 'Delete this save for good?': 'このセーブを完全に削除しますか？',
   /* ski patrol, closed trails and vending machines */
   'Ski patrol': 'スキーパトロール',
   'Ski patrol · {0}': 'パトロール · {0}',
