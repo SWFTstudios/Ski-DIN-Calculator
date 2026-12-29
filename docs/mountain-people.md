@@ -12,6 +12,14 @@ Everyone on the hill and at the base is solid, notices what you do and remembers
 - `public/crowdlife.js`: ties it together every frame: snaking, cutting somebody off, bumps, spray, tricks people saw, helping somebody up, greetings, "on your left", snowballs thrown back, and contest results.
 - `public/peopleui.js`: Menu, Your phone, People you know. The gauges, the switches (solid people, bubbles, snowballs) and "Start over with everyone", which keeps all progress.
 
+## What they want, and their number in your phone
+
+- `public/needs.js`: four bars for everybody: Food, Warmth, Fun and Company. They go up and down by themselves, worked out from who it is and the clock, so nothing has to run or be stored. What you do for somebody (`GIVES`) fills a bar and wears off in 45 minutes (`steez-needs`). The lowest bar under `LOW` is what they want, shown in words on the talk card. Just the right thing brings you closer. A low bar never does any harm.
+- `public/contacts.js`: whose number you have (`steez-contacts`), and every text they send, with three answers each (`TEXTS`). You can swap numbers with a friend, a sweetheart, or somebody who liked your sweet talk. They offer it themselves, or you find it under Do something. Hold on to the rule that you only pick answers: no typing.
+- `callsui.js` shows them on the phone under the people of the story, who always write first. Nobody writes while the opening of the story runs, or while your phone is broken. At most one text every four minutes, and nobody writes twice before you answer.
+- An answer marked `meet` means you said you would come by. For 40 minutes they look out for you, and come over when you stand still near them at their base (`LOOKOUT` in hangout.js).
+- Both keys are in `KEYS` in `saves.js`, so a save brings them back. Starting over with everyone empties them.
+
 ## Rules
 
 - Children play. Snowballs never hurt or knock anyone over, lines never insult, and nobody fights with their fists.
@@ -20,4 +28,4 @@ Everyone on the hill and at the base is solid, notices what you do and remembers
 - Friends online don't see your snowballs yet, and a controller throws them from the hands panel (left stick click, on foot).
 - `makeCrowdLife` reads riders, it never reorders `bots`.
 
-The speeds, the two days and every weight in the gauge are our own choices. `test/social.test.mjs` checks them.
+The speeds, the two days and every weight in the gauge are our own choices. `test/social.test.mjs` checks them. The bars and the times between texts are our own choices too, checked by `test/contacts.test.mjs`.

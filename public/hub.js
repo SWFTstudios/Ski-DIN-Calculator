@@ -198,7 +198,8 @@ async function loadCalls() {
     voice: (who, text, how) => who ? VOICES.say(who, text, how) : (VOICES.stop(), VOICES.around()), voices: VOICES,
     esc, world: () => W, saved: () => S.calls, put: c => { S.calls = c; }, keep, save, sheet: h => openSheet(h), shut: () => shut(), pause: v => setPaused(v), page: k => rideOptions(k),
     phone: () => cellSet().model, loud: () => S.sound || 'mid', hold: (m, look) => { const { shell, skin, ...was } = cellSet(); S.cell = { ...was, model: m, ...look }; save(); if (S.cell.on) redraw(); }, drop: () => { if (S.cell?.on) setPole({ on: false }, true); },
-    hush: () => !!STORY?.opening, clock: () => gameTime(),
+    hush: () => !!STORY?.opening, clock: () => gameTime(), pals: () => W?.hang?.contacts || null,
+    around: id => ({ near: !!W.hang.bases?.().includes(id.split('#')[0].replace(/ INSIDE$/, '')), trail: W.stats().done ? COURSE.RUNS[W.currentRun()]?.name.split(' · ').pop() || '' : '', night: !!W.weatherNow()?.night }),
     go: async r => { if (!await goRun(r)) return false; W.resetRun(); goOn = false; clearPads(); if (sheet.open) shut(); setTimeout(() => setPaused(false)); return true; },
     no: () => CONTEST?.on || RACE?.on || REALM?.on || SCHOOL.busy || PARTY.on || !!ONLINE.code || !!BUILD?.on || BOARD.on || !!S.as || !S.intro
   });
