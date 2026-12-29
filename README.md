@@ -139,6 +139,7 @@ Plain HTML, CSS and JavaScript, no build step.
 | `public/weather.js`, `snowfall.js` | Time of day and weather as plain numbers, and the falling snow. `mountain.js` turns them into light, sky and haze; night builds the mountain with floodlights. |
 | `public/split.js` | Split screen: where the panes go, and moving and filming everyone after the first rider |
 | `public/party.js` | Who plays on this screen and with what: lobby, outfits, pause and results |
+| `public/reach.js`, `footpad.js`, `footpad.css` | What is in reach, most useful first, and the thumb buttons for it: the same ones on a phone you play on and on a paired phone |
 | `public/phone.js` | A phone steering a ride on your own, and the code in the menu. Lends its phones to split screen and the replay editor |
 | `public/link.js`, `public/pad.js` | A phone as a controller: what it sends, and the page it opens. `public/qr.js` draws the code to scan |
 | `src/lobby.js` | The shared mountain: two groups of up to four strangers. Off until `STRANGERS` is `on`, see `docs/shared-mountain.md` |

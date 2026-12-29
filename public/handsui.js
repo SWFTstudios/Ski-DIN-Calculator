@@ -55,7 +55,9 @@ export function makeHandsUI({world,host,run,hang,company=()=>false,names,esc,ope
     if(k==='wave')greet();else if(t[2])world().hang?.gesture(t[2]);else run({pocket:'regrip',say:'lines',more:'gestures'}[k]||k);
   }
   el.onclick=e=>{const k=e.target.closest('[data-hand]')?.dataset.hand;if(k)pick(k);};
-  return {el,draw,shut,toggle,greet,get open(){return !el.hidden;},
+  return {el,draw,shut,toggle,greet,
+    // The same tiles for a phone in your hand (pad.js).
+    get choices(){return el.hidden?null:{title:'Hands',bye:'Close',list:list.map(t=>[t[1],''])};},choose(i){i<0?shut():list[i]&&pick(list[i][0]);},get open(){return !el.hidden;},
     // While it is open: a number picks, Escape closes, and Enter or Space press the tile you have moved to.
     key(e,move){
       if(el.hidden||e.repeat)return false;const n=/^(?:Digit|Numpad)([0-9])$/.exec(e.code);

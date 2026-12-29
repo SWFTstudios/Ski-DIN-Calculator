@@ -8,6 +8,10 @@ A run doesn't have to end at the finish. Step out of your skis and the village i
 - `public/talks.js`: what you can bring up yourself, by subject (`SUBJECTS`): what you say, its mood, and what each of the five characters says back. "You and them" (`usList`) depends on what really happened between you (`social.js`). Everybody is in a mood of their own each day (`moodOf`), shown on the card, and that mood of answer lands better. Only the first three of your own questions in a chat bring you closer.
 - `public/hangview.js` draws the mug, food and marshmallow. `public/hangui.js` is the buttons and the talk card.
 
+What you can do goes to one big button (`footpad.js`), the next two to smaller ones. `reach.js` sorts them by `rank`: 5 and up beats clicking in or picking up your gear. Anything new on the mountain can join in with `W.doable.add(p => ({id, label, icon, rank, run}))` or `null` when it is out of reach. A second tap within 0.42 seconds never lands on a button that changed under the thumb.
+
+Food is gone in two bites, a meal in three (`BITES`). A cup is one sip a tap, and two quick taps drink it all. A can is one tap. Root beer is the only beer, and nobody smokes.
+
 The i-th person at a base is always the same person (`whoIs`), with the same name, clothes and character. Friendships live only on the device (`steez-friends` in local storage). At Friend they wave, know you, share a trail and come and sit with you.
 
 Tap or click on somebody (`tapOn` in world.js) to talk to them: they come over, or wave from their seat until you get there (`call` in hangout.js). It works on skis once you have stopped. A rider on the hill says hello instead, and your next snowball goes to them.

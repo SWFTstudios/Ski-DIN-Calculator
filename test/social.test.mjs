@@ -78,7 +78,7 @@ test('Somebody who is cross throws one at you, tells you why, and takes a sorry'
 });
 test('Your own snowballs run out sooner than you can pack them on the move, and hitting a friend is only a game',()=>{
   const k=scene();Object.assign(k.b.p,{s:66,x:0,v:0});k.P.v=0;k.step();assert.ok(k.life.pitch());for(let i=0;i<120;i++)k.step();assert.equal(k.social.heat('hill#Rook'),0);assert.ok(k.social.warmth('hill#Rook')>0);
-  k.P.v=6;let n=0;for(let i=0;i<360;i++){if(k.life.pitch())n++;k.b.p.s=k.P.s+200;k.step();}assert.ok(n>0&&n<=5);assert.match(k.P.msg,/No snowballs left/);
+  k.P.v=6;let n=0;for(let i=0;i<360;i++){if(k.life.pitch())n++;k.b.p.s=k.P.s+200;k.step();}assert.ok(n>0&&n<=5);assert.match(k.P.msg,/Out of snowballs/);
 });
 test('A held throw keeps to one person, steadies, and lands at full speed on somebody riding beside you',()=>{
   const k=scene({rand:()=>.9}), move=()=>{for(const p of [k.P,k.b.p]){p.s+=p.v/60;p.y=k.c.height(p.s,p.x);}k.step();};Object.assign(k.P,{s:60,x:0,v:13,turn:0});Object.assign(k.b.p,{s:67,x:3,v:14,turn:0});move();

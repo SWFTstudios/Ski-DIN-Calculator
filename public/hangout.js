@@ -25,7 +25,7 @@ export const toastName=k=>k<DONE[0]?'pale':k<DONE[1]?'golden':k<DONE[2]?'very da
 // What the stalls sell: [name, dollars, energy it gives back]. Hot chocolate is free, so nobody is ever stuck.
 export const FOODS={TACOS:['tacos',4,30],WAFFLES:['waffle',3,25],BURGERS:['burger',5,40],RAMEN:['ramen',5,35],PIZZA:['pizza',4,35]}, COCOA=['hot chocolate',0,8], MALLOW=4;
 /* How often you tap until it is gone: a snack two bites, a meal three, a can one go. A cup is sips, or two quick taps for all of it. */
-export const BITES={snack:2,meal:3,cup:4,can:1}, TWICE=.42, TAKES={bite:.85,sip:1.05,all:1.9};
+export const BITES={snack:2,meal:3,cup:4,can:1}, TWICE=.5, TAKES={bite:.85,sip:1.05,all:1.9};
 const kindOf=(item,meal)=>item===MUG?'cup':item===CAN?'can':meal?.[3]||(meal?.[0]==='waffle'?'snack':'meal');
 // The friend who becomes your crew gives you this. It is not for sale.
 export const GIFT='gear:crew';
@@ -65,8 +65,8 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
     for(const o of seats){const kind=o.do==='eat'?'sit':o.do;if(kinds.has(kind))continue;kinds.add(kind);
       list.push({rank:2.5,icon:kind==='dance'?'dance':kind==='warm'?'fire':'sit',label:kind==='dance'?'Dance':kind==='warm'?'Warm your hands':/ fire /.test(o.group)?'Sit by the fire':'Sit down',run:()=>{want={hang:kind==='dance'?DANCE:kind==='warm'?WARM:SIT,o};}});}
     if(!P.item){const c=folk.spots.filter(o=>o.do==='serve'&&!/ (shop|till) /.test(o.group)&&far(o)<COUNTER).sort((a,b)=>far(a)-far(b))[0];
-      if(c){const food=FOODS[base.pieces?.[+/(\d+)( \w)?$/.exec(c.group)?.[1]]?.food], hi=()=>{if(c.who)c.who.hi=.9;}, order=[{rank:5,icon:'drink',label:'Hot chocolate, free',run:()=>{meal=COCOA;hold(MUG);hi();say('Tap for a sip, tap twice quickly to drink it all',2.6);}}];
-        const treat=food&&WALLET.meals()>0;if(food){const buy={rank:5,icon:'eat',label:treat?`Get ${food[0]}, on a friend`:`Get ${food[0]}, $${food[1]}`,run:()=>{if(!(treat&&WALLET.treated())&&!WALLET.spend(food[1],food[0]))return say(`That is $${food[1]}, and you have $${WALLET.cash()}. The hot chocolate is free`,2.6);meal=food;hold(FOOD);hi();say(kindOf(FOOD,food)==='snack'?'Two bites and it is gone':'Three bites and it is gone',2);}};!treat&&WALLET.cash()<food[1]?order.push(buy):order.unshift(buy);}
+      if(c){const food=FOODS[base.pieces?.[+/(\d+)( \w)?$/.exec(c.group)?.[1]]?.food], hi=()=>{if(c.who)c.who.hi=.9;}, order=[{rank:5,icon:'drink',label:'Hot chocolate, free',run:()=>{meal=COCOA;hold(MUG);hi();say('Tap to sip, tap twice to chug',2.6);}}];
+        const treat=food&&WALLET.meals()>0;if(food){const buy={rank:5,icon:'eat',label:treat?`Get ${food[0]}, on a friend`:`Get ${food[0]}, $${food[1]}`,run:()=>{if(!(treat&&WALLET.treated())&&!WALLET.spend(food[1],food[0]))return say(`You have $${WALLET.cash()}. Hot chocolate is free`,2.6);meal=food;hold(FOOD);hi();say(kindOf(FOOD,food)==='snack'?'Two bites and it is gone':'Three bites and it is gone',2);}};!treat&&WALLET.cash()<food[1]?order.push(buy):order.unshift(buy);}
         const help=more.work?.('snack');if(help)order.push({rank:3,icon:'work',label:'Help at the snack stand',run:help});list.unshift(...order);}}
     // The shop is a counter in the room, or the lodge door where there is no room behind it.
     if(shop&&folk.spots.some(o=>o.do==='serve'&&/ shop /.test(o.group)&&far(o)<DOOR||!door?.room&&o.do==='door'&&/ lodge /.test(o.group)&&far(o)<DOOR))list.unshift({rank:6,icon:'shop',label:'Look round the gear shop',run:shop});
@@ -89,7 +89,7 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
   // Something from elsewhere, a vending machine say, that has been paid for already.
   function serve({name,energy=0,kind='snack'}={}){
     if(!name||P.item||next||!P.foot||P.haul)return false;meal=[name,0,energy,kind];hold(kind==='can'?CAN:kind==='cup'?MUG:FOOD);
-    say(kind==='can'?'One tap and it is gone':kind==='cup'?'Tap for a sip, tap twice quickly to drink it all':kind==='snack'?'Two bites and it is gone':'Three bites and it is gone',2.2);return true;
+    say(kind==='can'?'One tap and it is gone':kind==='cup'?'Tap to sip, tap twice to chug':kind==='snack'?'Two bites and it is gone':'Three bites and it is gone',2.2);return true;
   }
   const give=()=>{meal=null;sipAt=-1;P.sip=0;more_=0;all=false;next=0;};
   function eat(){

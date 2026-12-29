@@ -146,7 +146,7 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
   function let_(){if(!lock)return false;seek();const k=steady(), o=lock.o;lock=null;return pitch(o,k);}
   function pitch(at=null,k=0){
     if(!ready())return false;
-    if(pocket<1){Object.assign(P,{msg:'No snowballs left. Give your hands a moment to make more',ttl:2});return false;}
+    if(pocket<1){Object.assign(P,{msg:'Out of snowballs. Packing more',ttl:2});return false;}
     pocket--;packing=0;cool=TOSS+.12;P.toss=1e-3;P.tossHand=-1;const o=at||target();
     after(TOSS*LET,()=>{if(P.tumble>0||mode!=='live')return;const from=hand(P,tall()), w=way(P)+course().turned(P.s)+(P.view||0);let v=null;if(o){const [x,y,z]=up(o.p);v=throwFrom(vel(P),from,[x,y+o.tall*(low(o.p)?.35:.66),z],vel(o.p));if(v)v=wild(v,(.12+far(o)*.028)*(1-.8*k),rand);}
       balls.throw(from,v||[13*Math.sin(w)+vel(P)[0],3.2,13*Math.cos(w)+vel(P)[2]],YOU,o);});

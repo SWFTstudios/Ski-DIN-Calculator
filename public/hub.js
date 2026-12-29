@@ -544,10 +544,10 @@ function hud(p){
   put('repReadout',rep&&p.reviewTime>0&&!air&&!rail?
     (rep.miss?'Miss · ':'')+(rep.center===null?'':rep.center+'% centered · ')+rep.error+'° off · '+rep.hit.toFixed(1)+' m/s impact':'');
   if(byKeys())drawHints(air?p.airTime>.4&&p.left<.6&&!p.plain&&!p.pipe&&!p.approach&&Math.abs(p.flip)<3?'land':'air':rail?'rail':p.foot?'foot':p.v<1&&!p.done?'stopped':p.way?p.way<0?'tail':'nose':'snow');
-  const directions=air?['Front','Back']:p.foot?['Walk','Back']:p.low||rail?['Nose','Tail']:['Push','Brake'];
+  const directions=air?['Front','Back']:p.foot?['','']:p.low||rail?['Nose','Tail']:['Push','Brake'];
   for(let i=0;i<2;i++)if(arrows[i].textContent!==directions[i])arrows[i].textContent=directions[i];
   view.classList.toggle('walking',!!p.foot);drawKit(p);drawTurn(p);SPOT.draw();
-  put('steerLabel',air?'Spin':p.combo?'Butter':p.low&&p.v>1.2?'Press':rail?'Balance':loaded?'Pivot':'Steer');
+  put('steerLabel',p.foot?'Walk':air?'Spin':p.combo?'Butter':p.low&&p.v>1.2?'Press':rail?'Balance':loaded?'Pivot':'Steer');
   put('popLabel',p.foot?'Look':air?(p.held&&p.grip?'':'Grab'):p.padPressure?(p.padPressure>0?'Nose':'Tail'):p.low?'Load':'Pop');
   put('leftHint',p.foot?'Walk':air?'Spin ↔ Flip ↕\uFE0E':p.combo?'Turn to butter':p.low&&p.v>1.2?'↑ Nose · ↓ Tail\uFE0E':rail?Math.abs(p.tip)>.4||!p.board&&p.rail?.w>=.3&&Math.abs(Math.sin(p.yaw))>.8?'Keep the dot centred':'↑ Nose · ↓ Tail\uFE0E':p.gas>.35?'Tuck':STOPS[p.stopping]?stopName(p):'Carve ↔\uFE0E');
   put('rightHint',p.foot?'Look around':air?(p.bone>.3?'Ease off to bring it back':p.twoTap?'2 taps: '+p.twoTap:p.grip?'Hold it out to tweak':'Push to grab'):p.low?'Lift to pop':p.padPressure?'In to pop':'Tap pop · Hold low');
@@ -606,7 +606,7 @@ function drawKit(p){
 }
 /* The round buttons (footpad.js), on this screen and on a phone in your hand: what is most useful right now is the big one. `rank` as in reach.js. */
 const SIGNS={haul:['carry',1.5],bindings:['clip',3],sit:['sit',1],crawl:['stand',7],more:['hand',1]};
-let padNow=null, ran=null;
+let padNow=null, padKey='', ran=null, toldHold=false;
 function padState(p){
   if(!p||paused||SCHOOL.busy||PARTY.on||p.tumble||p.fix||p.down)return null;
   const foot=!!p.foot, asks=W.life?.asks, acts=[], add=(id,label,icon,rank,left)=>acts.push({id,label,icon,rank,left});
@@ -624,14 +624,15 @@ function padPress(a){
   const p=W?.stats();if(!p)return;if(a==='run-'){if(ran){p.jog=p.run=performance.now()-ran.t<260&&!ran.was;ran=null;}return;}if(a==='ballx')return W.life?.unhold();
   if(paused||SCHOOL.busy||PARTY.on)return;
   if(a==='run+'){ran={t:performance.now(),was:!!p.jog};p.jog=p.run=true;}
-  else if(a==='ball+')W.life?.hold();else if(a==='ball-')W.life?.let();
+  else if(a==='ball+')W.life?.hold();else if(a==='ball-'){const quick=!(W.life?.steady>.3);if(W.life?.let()&&quick&&!toldHold){toldHold=true;setTimeout(()=>{if(W&&!paused)Object.assign(W.stats(),{msg:'Hold Throw to lock on, let go to throw',ttl:2.6});},1900);}}
   else if(a==='talkto'){const o=W.hang?.beside;if(o)W.hang.call(o);}
   else if(a.startsWith('go:'))HANG?.act(a);
   else (HANG?.run[a]||PEOPLE?.run[a]||doKey[a])?.();
 }
 const PAD=FOOTPAD.make($('footpad'),{press:a=>{padPress(a);if(W)drawPad(W.stats());},buzz:ms=>navigator.vibrate?.(ms)});
 function drawPad(p){
-  padNow=padState(p);const mine=byKeys()?null:padNow, v=$('v-ride').classList;PAD.draw(mine);v.toggle('touching',!!mine);v.toggle('feetOn',mine?.on==='foot');
+  padNow=padState(p);const key=JSON.stringify([padNow,HANG?.choices?.list.length,HANDS?.open]);if(key!==padKey){padKey=key;PHONE.fresh();}
+  const mine=byKeys()?null:padNow, v=$('v-ride').classList;PAD.draw(mine);v.toggle('touching',!!mine);v.toggle('feetOn',mine?.on==='foot');
 }
 $('kitBar').onclick=e=>{const k=e.target.closest('button')?.dataset.do;if(k)(HANG?.run[k]||PEOPLE?.run[k]||doKey[k])?.();};
 /* Every run records itself from the first push, unless that is turned off. The red dot says so, and tapping it stops or starts. */
@@ -1713,6 +1714,10 @@ addEventListener('gamepaddisconnected',e=>{
 /* A phone as the controller for this ride, see phone.js. */
 const PHONE=makePhone({
   esc, small:()=>!desk, busy:()=>PARTY.on, me:()=>({name:S.name,sport:S.sport}), kit:()=>END.on&&!W?.stats().foot?[['restart','New run'],...lastTake?[['record','Edit clip']]:[],...W.hang.there?[['bindings','Hang out']]:[]]:JSON.parse(kitKey||'[]'),
+  pad:{press:a=>{padPress(a);if(W)drawPad(W.stats());},
+    state:()=>END.on&&!W?.stats().foot?{on:'ride',acts:[['restart','New run','again'],...lastTake?[['record','Edit clip','film']]:[],...W.hang.there?[['bindings','Hang out','unclip']]:[]],balls:padNow?.balls??null,free:true}:padNow,
+    list:()=>{const l=HANG?.choices||HANDS?.choices;return l?{title:l.title,bye:l.bye,list:l.list.slice(0,16).map(([t,m])=>[String(t).slice(0,120),m])}:null;},
+    choose:i=>{if(paused)return;HANG?.choices?HANG.choose(i):HANDS?.choices&&HANDS.choose(i);}},
   act:{drive,load:(x,y)=>W?.load(x,y),release:()=>W?.release(),cancel:()=>W?.cancel(),turn:(x,y,held)=>W?.turn(x,y,held),centre:()=>W?.centre(),wipe:()=>W?.rub()}, wipes:()=>!!W?.rubs, press:()=>SCHOOL.press(),
   views:KEYS.views, view:v=>{if(v)setCamera(v);return S.cam||'mid';},
   state:()=>view!=='ride'||!W?'away':sheet.open||paused||camPanel.open?'paused':$('finish').hidden?'ride':'over',

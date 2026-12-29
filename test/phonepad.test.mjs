@@ -2,12 +2,12 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import link from '../public/link.js'; import phone from '../public/phone.js'; import rumble from '../public/rumble.js';
 globalThis.RUMBLE=rumble.RUMBLE;const {LINK}=link, wait=ms=>new Promise(r=>setTimeout(r,ms));
 /* phone.js with a pretend server: `on` is what it listens to, `sent` what it says. */
-async function rig(t,kept=''){
+async function rig(t,kept='',more={}){
   const store=new Map(kept?[['laps-phone',kept]]:[]), sent=[], did=[], turns=[];let on, state='ride', eat=false;
   globalThis.sessionStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};globalThis.document={getElementById:()=>null};
   globalThis.LINK={...LINK,can:()=>false,room:async()=>({code:'ABCDEF',key:'tv'}),wire:(c,h,o)=>{on=o;return {say:m=>sent.push(m),close(){}};}};
   const P=phone.makePhone({esc:s=>s,small:()=>false,busy:()=>false,me:()=>({name:'Ana',sport:'ski'}),kit:()=>[['bindings','Unclip skis']],state:()=>state,say(){},using:v=>did.push(v?'phone':'keys'),lost:()=>did.push('lost'),split:()=>did.push('split'),press1:a=>did.push(a),press:()=>eat,
-    act:{drive:(x,y)=>void 0,turn:(x,y,h)=>turns.push([x,y,h]),centre:()=>did.push('centre'),load:()=>did.push('load'),release:()=>did.push('release'),cancel(){}},views:{mid:'Middle',far:'Far'},view:v=>v?did.push(v):'mid'});
+    act:{drive:(x,y)=>void 0,turn:(x,y,h)=>turns.push([x,y,h]),centre:()=>did.push('centre'),load:()=>did.push('load'),release:()=>did.push('release'),cancel(){}},views:{mid:'Middle',far:'Far'},view:v=>v?did.push(v):'mid',...more});
   t.after(()=>P.hand());P.ready(true);await wait(5);let n=0;
   const thumb=(id,s)=>{const b=new Uint8Array(LINK.SIZE+4);new DataView(b.buffer).setUint32(0,id,true);b.set(new Uint8Array(LINK.pack(++n,{x:0,y:0,hx:0,hy:0,taps:0,...s})),4);on.move(b.buffer);P.look(.016);P.step(.016);};
   return {P,did,turns,sent,thumb,store,word:m=>on.word(m),set:s=>state=s,eat:v=>eat=v,seat:id=>sent.filter(m=>m.id===id).at(-1)?.d};
@@ -59,4 +59,13 @@ test('the phone in charge feels the ride, a waiting one does not',async t=>{
   const r=await rig(t);r.word(pad(1,'a'));r.word(pad(2,'b'));r.thumb(1,{x:.6});r.sent.length=0;
   r.P.feel({strong:.5,weak:.5,hit:90,charge:.5,now:true},1,1000);
   assert.deepEqual(r.sent.filter(m=>m.d.feel),[{t:'say',id:1,d:{feel:{h:3,c:5,n:1,k:90}}}]);
+});
+test('a phone only does what its buttons show, and lets go of a throw when it drops out',async t=>{
+  const did=[], pad={on:'foot',acts:[['go:door','Go in','door']],balls:3,free:true};
+  const r=await rig(t,'',{pad:{press:a=>did.push(a),state:()=>pad,list:()=>({title:'Clem',list:['Hi','Bye']}),choose:i=>did.push(i)}}), act=what=>r.word({t:'say',id:1,d:{do:'act',what}});
+  r.word({t:'pad',id:1,key:'a',name:'a'});assert.deepEqual(r.seat(1).pad.acts,pad.acts);assert.deepEqual(r.seat(1).list.list,['Hi','Bye']);
+  for(const a of ['go:door','ball+','ball-','hop','run+','go:shop','constructor',7])act(a);assert.deepEqual(did,['go:door','ball+','ball-','hop','run+']);
+  did.length=0;for(const i of [1,-1,2,1.5,'0'])r.word({t:'say',id:1,d:{do:'say',i}});assert.deepEqual(did,[1,-1]);
+  did.length=0;pad.on='ride';pad.balls=null;for(const a of ['hop','ball+','go:door'])act(a);assert.deepEqual(did,['go:door'],'no hop on skis, no throw with full hands');
+  did.length=0;r.word({t:'gone',id:1});assert.ok(did.includes('ballx'));
 });

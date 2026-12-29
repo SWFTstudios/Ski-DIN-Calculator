@@ -4,34 +4,53 @@ html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;backgrou
 body{--c:#ceff29;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 section{display:none;position:fixed;inset:0;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));overflow-y:auto}
 body[data-at=code] #join,body[data-at=wait] #wait,body[data-at=lobby] #lobby{display:grid;align-content:center;justify-items:center;gap:14px;text-align:center}
-body:is([data-at=play],[data-at=cal]) #play{display:grid;grid-template-rows:auto 1fr auto auto;gap:8px;overflow:hidden;touch-action:none;border-top:6px solid var(--c)}
+body:is([data-at=play],[data-at=cal]) #play{display:grid;padding-block:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-bottom));overflow:hidden;touch-action:none;border-top:6px solid var(--c)}
 h1{margin:0;font:italic 800 46px/.9 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}p{margin:0}[hidden]{display:none!important}a{color:#ceff29;min-height:44px;display:grid;place-items:center}
 form{display:grid;gap:12px;width:min(100%,340px)}label{display:grid;gap:5px;text-align:left;font-weight:600}
 input{min-height:50px;border:1px solid #6b777e;border-radius:4px;background:#232a2e;color:#fff;padding:0 14px;font:600 20px/1 inherit;font-size:20px}#code{text-transform:uppercase;letter-spacing:.12em}
 button{min-height:48px;padding:0 18px;border:1px solid #58646b;border-radius:4px;background:#2a3237;color:#fff;font:600 17px/1.2 Archivo,system-ui,sans-serif;touch-action:manipulation}
 .main{background:#ceff29;border-color:#ceff29;color:#0b0e0f;min-height:64px;font:italic 800 28px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}#why:empty{display:none}#why{color:#ffc9c0}
 #lobby button:not(.pick button),#lobby .pick{width:min(100%,360px)}#hello{font-size:24px;font-weight:700;color:var(--c)}.pick{display:flex;align-items:center;gap:10px}.pick strong{flex:1;font-size:20px}.pick button{width:60px;font-size:26px}
-#kit{display:flex;justify-content:center;gap:10px;min-height:48px}
-#play header{display:flex;justify-content:space-between;align-items:center;gap:10px}#who{color:var(--c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#play header span{display:flex;gap:8px;flex:none}#play header button{padding:0 14px;font-size:15px}
-.thumbs{display:grid;grid-template:'mid mid' minmax(0,1fr) 'stick hop' auto/1fr 1fr;align-items:center;justify-items:center;gap:14px 8px;min-height:0}#stick{grid-area:stick;justify-self:start}#hop{grid-area:hop;justify-self:end}
-.thumbs>button{--d:min(44vw,62dvh,300px);position:relative;flex:none;width:var(--d);height:var(--d);padding:0;border:3px solid #ffffff66;border-radius:50%;background:#232a2e;touch-action:none;display:grid;place-items:center}
-.thumbs>button.on{border-color:var(--c)}
-.thumbs i{grid-area:1/1;display:grid;place-items:center;width:42%;height:42%;border-radius:50%;background:#eef1f2;color:#0b0e0f;font-style:normal;font-weight:700;pointer-events:none;z-index:1;translate:calc(var(--ox,0)*var(--d)) calc(var(--oy,0)*var(--d))}#hop i{background:var(--c)}
-.thumbs b{position:absolute;left:0;right:0;font-size:14px;color:#c3ccd2;pointer-events:none}.thumbs b:first-child{top:8%}.thumbs b:last-child{bottom:8%}
-/* The camera pad: above the sticks held upright, between them held sideways */
-#mid{grid-area:mid;align-self:stretch;justify-self:stretch;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;min-height:0}#track{grid-row:2}#views{grid-row:3}
+/* Playing. Two dishes for your thumbs, the camera between them, and the buttons from footpad.js: one row while you ride, and in place of Pop while you walk. */
+.thumbs{display:grid;grid-template:'head head' auto 'mid mid' minmax(0,1fr) 'acts acts' auto 'stick hop' auto/1fr 1fr;align-items:center;justify-items:center;gap:12px 10px;min-height:0}
+#stick{grid-area:stick;justify-self:start}#hop{grid-area:hop;justify-self:end}#mid{grid-area:mid}#acts{grid-area:acts}
+#play .thumbs>header{grid-area:head;justify-self:stretch;display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}#who{color:var(--c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#play .thumbs>header span{display:flex;align-items:center;gap:8px;flex:none}#play .thumbs>header button{min-height:44px;min-width:48px;padding:0 12px;border-radius:22px;font-size:15px}
+#moreOpen{display:flex;align-items:center;gap:8px}#moreOpen svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
+.dish{--d:min(43vw,58dvh,280px);position:relative;flex:none;width:var(--d);height:var(--d);padding:0;border:3px solid #ffffff66;border-radius:50%;background:#1d2427;touch-action:none;display:grid;place-items:center}
+.dish.on{border-color:var(--c)}
+.dish i{grid-area:1/1;display:grid;place-items:center;width:44%;height:44%;border-radius:50%;background:#eef1f2;color:#0b0e0f;font-style:normal;font-size:19px;font-weight:800;pointer-events:none;z-index:1;translate:calc(var(--ox,0)*var(--d)) calc(var(--oy,0)*var(--d))}#hop i{background:var(--c)}
+.dish b{position:absolute;left:0;right:0;font-size:15px;font-weight:700;color:#dbe2e6;pointer-events:none}.dish b:first-child{top:7.5%}.dish b:last-child{bottom:7.5%}
+#mid{align-self:stretch;justify-self:stretch;display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;min-height:0}#track{grid-row:2}
 #wipe{grid-row:1;min-height:44px;border-radius:10px;background:#151b1d;color:#b4bfc5;font-size:14px;touch-action:none}#wipe.on{border-color:var(--c)}#wipe.done{background:var(--c);color:#0b0e0f}
-#track{display:grid;place-items:center;border:1px solid #58646b;border-radius:10px;background:#151b1d;touch-action:none;color:#b4bfc5;font-size:14px;text-align:center;min-height:0;overflow:hidden}#track p{padding:6px;pointer-events:none}#track.on{border-color:var(--c)}
-#views{display:flex;flex-wrap:wrap;gap:6px}#views button{flex:1 1 auto;min-height:44px;padding:0 8px;font-size:15px}#views [aria-pressed=true],.feel [aria-pressed=true]{background:#eef1f2;border-color:#eef1f2;color:#0b0e0f}
+#track{display:grid;place-items:center;border:1px dashed #4b565c;border-radius:14px;touch-action:none;color:#8f9ba2;font-size:15px;text-align:center;min-height:0;overflow:hidden}#track p{padding:4px;pointer-events:none}#track.on{border-color:var(--c)}
+#views{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}#views [aria-pressed=true],.feel [aria-pressed=true]{background:#eef1f2;border-color:#eef1f2;color:#0b0e0f}
+/* The buttons. */
+#acts{--fp:min(52vw,230px)}@media(max-width:480px) and (orientation:portrait){#acts .fpMain{padding:8px 12px;gap:9px;font-size:17px}#acts .fpMain svg{width:30px;height:30px}#acts .fpTrio svg{width:24px;height:24px}#acts .fpTrio .fp{font-size:13px}}
+#acts[data-on=ride]{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;width:100%;min-height:60px}
+#acts[data-on=ride] .fpMain{order:1;flex:1 1 172px;min-width:0;max-width:330px;min-height:60px;font-size:18px}#acts[data-on=ride] .fpAlts{order:2;grid-auto-flow:column;flex:none}#acts[data-on=ride] .fpTrio{order:3;display:block;flex:none}
+#acts[data-on=ride] .fpBall{aspect-ratio:auto;grid-template-columns:auto auto auto;gap:8px;min-height:60px;padding:0 16px;border-radius:30px;font-size:17px}#acts[data-on=ride] .fpBall em{position:static}
+#acts[data-on=ride]:not(:has(.fpAlts[hidden])) .fpBall>span{display:none}
+body[data-on=foot] #hop{display:none}body[data-on=foot] #acts{grid-area:hop;justify-self:end;align-self:end}body[data-on=foot] .thumbs{grid-template:'head head' auto 'mid mid' minmax(0,1fr) 'stick hop' auto/auto auto}body[data-on=foot] .dish{--d:min(35vw,58dvh,280px);align-self:end}
+body[data-at=cal] #hop{display:grid}body[data-at=cal] #acts{display:none}
+/* What you can answer, or do with your hands, and the camera and settings: big words, nothing else on the page. */
+#list,#more{position:absolute;inset:0;z-index:4;display:grid;gap:8px;align-content:start;padding:max(14px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:#0b0e0f;overflow-y:auto;touch-action:pan-y}
+#list button{min-height:54px;padding:8px 16px;border-radius:12px;text-align:left}#list header{display:flex;justify-content:space-between;align-items:center;gap:10px;grid-column:1/-1;font-size:21px}#list header button{min-height:44px;text-align:center}
+#list [data-mood]:not([data-mood=""]){border-left:6px solid var(--m,#58646b)}[data-mood=warm]{--m:#ff9d5c}[data-mood=chill]{--m:#7cc7ff}[data-mood=send]{--m:#ff5f7e}[data-mood=joke]{--m:#ffe14a}[data-mood=geek]{--m:#6fe0a8}[data-mood=sweet]{--m:#ff9fe0}
+#more h2{margin:6px 0 0;font:700 15px/1.2 Archivo,system-ui,sans-serif;color:#b4bfc5}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pair button{padding:0 8px}#more .main{min-height:54px;margin-top:8px}
 /* Calibration sits where the camera pad was, so the sticks stay exactly where they are in play */
-#cal{display:none}body[data-at=cal] :is(#mid,#play header,#kit,.hint){visibility:hidden}
+#cal{display:none}body[data-at=cal] :is(#mid,.thumbs>header){visibility:hidden}
 body[data-at=cal] #cal{display:grid;position:absolute;top:max(16px,env(safe-area-inset-top));left:20px;right:20px;justify-items:center;gap:10px;text-align:center}#cal h2{margin:0;font:italic 800 34px/.95 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}#cal small{color:#b4bfc5;font-size:15px}#cal>button{width:min(100%,300px)}#cal .main{min-height:54px}
 .feel{display:flex;gap:6px;width:min(100%,360px)}.feel button{flex:1;padding:0 4px}
-.thumbs>button.ok{border-color:#ceff29}.thumbs u{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:#58646b;pointer-events:none}.thumbs u.lit{background:#ceff29}body[data-at=cal] .thumbs b{visibility:hidden}
-.hint{color:#b4bfc5;font-size:14px;text-align:center}
+.dish.ok{border-color:#ceff29}.thumbs u{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:#58646b;pointer-events:none}.thumbs u.lit{background:#ceff29}body[data-at=cal] .thumbs b{visibility:hidden}
 body.far #play::after{content:"Reconnecting…";position:absolute;left:50%;top:40%;translate:-50% 0;padding:10px 18px;border-radius:4px;background:#c62a1c;font-weight:700}
 :focus-visible{outline:3px solid #ceff29;outline-offset:3px}
-@media(orientation:landscape){.hint{display:none}.thumbs{grid-template:'stick mid hop' minmax(0,1fr)/auto minmax(0,1fr) auto;gap:12px}.thumbs>button{--d:min(29vw,60dvh,340px)}#mid{max-width:420px;justify-self:center;width:100%}#views button{min-height:40px;font-size:14px;padding:0 6px}body[data-at=cal] #cal{left:50%;right:auto;translate:-50% 0;width:min(calc(100vw - 58vw - 150px),360px);bottom:max(10px,env(safe-area-inset-bottom));align-content:center;gap:8px}#cal h2{font-size:26px}#cal p{font-size:15px;line-height:1.3}.feel{gap:4px}.feel button{min-height:44px;padding:0;font-size:13px}}
+@media(orientation:landscape){
+  .thumbs,body[data-on=foot] .thumbs{grid-template:'stick head hop' auto 'stick mid hop' minmax(0,1fr) 'stick acts hop' auto/auto minmax(0,1fr) auto;gap:8px 16px}
+  .dish,body[data-on=foot] .dish{--d:min(29vw,76dvh,320px)}.dish{align-self:end}#acts{--fp:min(31vw,264px)}
+  #acts[data-on=foot]{--gap:9px}#list{grid-template-columns:1fr 1fr}
+  body[data-at=cal] #cal{left:50%;right:auto;translate:-50% 0;width:min(calc(100vw - 58vw - 150px),360px);bottom:max(10px,env(safe-area-inset-bottom));align-content:center;gap:8px}#cal h2{font-size:26px}#cal p{font-size:15px;line-height:1.3}.feel{gap:4px}.feel button{min-height:44px;padding:0;font-size:13px}
+}
 /* The editing pad (padedit.js) */
 body[data-at=edit] #edit{display:grid;grid-template-rows:auto minmax(110px,1fr) auto auto auto auto;gap:10px;touch-action:manipulation}
 #edit header{display:flex;justify-content:space-between;align-items:center}#edTime{font-size:22px;font-variant-numeric:tabular-nums}#edit header span{display:flex;gap:8px}
