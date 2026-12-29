@@ -8,12 +8,12 @@ window.PADEDIT=(()=>{
   let say=()=>{}, now=null, page='hit', built=false, owed=0, sentAt=0, ahead=null;
   const row=(kind,list)=>list.map(([k,n])=>`<button data-a="${kind}" data-v="${k}">${n}</button>`).join('');
   function build(){
-    built=true;el.innerHTML=`<header><b id="edTime"></b><span><button data-a="undo" id="edUndo">Undo</button><button data-a="redo" id="edRedo">Redo</button></span></header>
+    built=true;el.innerHTML=`<header><b id="edTime"></b><span><button data-a="undo" id="edUndo">Undo</button><button data-a="redo" id="edRedo">Redo</button><button data-do="point">Trackpad</button></span></header>
       <div id="edJog" role="slider" aria-label="Swipe to move through the film" tabindex="0"><canvas></canvas><p>Swipe to move through the film</p></div>
       <div class="go"><button data-a="prev" aria-label="Cut before">⏮</button><button data-a="play" class="main" id="edPlay">Play</button><button data-a="next" aria-label="Next cut">⏭</button></div>
       <div class="go"><button data-a="split">Split</button><button data-a="start">Trim start</button><button data-a="end">Trim end</button><button data-a="remove">Delete</button></div>
       <div class="tabs" role="group" aria-label="Tools">${[['hit','Effects'],['look','Looks'],['mix','Edits']].map(([k,n])=>`<button data-page="${k}">${n}</button>`).join('')}</div><div id="edTools"></div>`;
-    el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.page){page=b.dataset.page;tools();return;}navigator.vibrate?.(8);say({a:b.dataset.a,...b.dataset.v?{v:b.dataset.v}:{}});});
+    el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.do)return;if(b.dataset.page){page=b.dataset.page;tools();return;}navigator.vibrate?.(8);say({a:b.dataset.a,...b.dataset.v?{v:b.dataset.v}:{}});});
     const jog=document.getElementById('edJog');let id=null, x=0, last=0, speed=0;
     const push=()=>{const t=performance.now();if(!owed||t-sentAt<60)return;sentAt=t;say({a:'scrub',v:+owed.toFixed(2)});owed=0;};
     // A quick swipe goes further than a slow one, so one thumb reaches both the exact frame and the other end.

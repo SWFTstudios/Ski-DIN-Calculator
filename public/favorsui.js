@@ -49,19 +49,37 @@ export function makeFavors(app){
   /* ---------- the small games ---------- */
   const shell=(name,sub,html)=>app.sheet(`<div class="rideSettings help"><div class="brand"><h2>${esc(name)}</h2><button data-shut>Leave</button></div>${sub?`<p>${esc(sub)}</p>`:''}<div class="helpGame">${html}</div></div>`);
   const box=()=>document.querySelector('#sheet .helpGame');
+  /* With a phone as the controller you choose where to play. The game always runs here. On the phone you see the same thing and press the same buttons,
+     so there is one set of rules and nothing to keep in step. */
+  let live=null, where='', ends=0;
+  function begin(el,start){
+    live=null;where='';ends=0;if(!app.phone?.())return start();
+    live=el;where='ask';new MutationObserver(()=>{if(live===el)app.fresh();}).observe(el,{childList:true,subtree:true,characterData:true});
+    el.innerHTML='<p class="ask">Where do you want to play?</p><div class="two"><button class="main" data-on="phone">On my phone</button><button data-on="tv">On the big screen</button></div>';
+    el.onclick=e=>{const on=e.target.closest('[data-on]')?.dataset.on;if(!on)return;where=on;el.onclick=null;start();app.fresh();};
+  }
+  const keysOf=()=>[...live.querySelectorAll('button')];
+  function game(){
+    if(!live?.isConnected)return live=null;const say=q=>[...live.querySelectorAll(q)].map(e=>e.innerText.replace(/\s+/g,' ').trim().slice(0,240)).filter(Boolean), pit=live.querySelector('.pit'), t=live.querySelector('.ticket');
+    return {at:where,title:document.querySelector('#sheet h2')?.textContent||'',ask:say('p:not(.count,.won),blockquote').slice(0,3),won:say('.won')[0]||'',count:say('.count')[0]||'',slip:t?[...t.children].map(e=>[e.textContent.slice(0,40),e.classList.contains('got')?1:0]):[],
+      left:ends&&live.querySelector('.left')?Math.max(0,Math.ceil((ends-performance.now())/1000)):null,of:SECS,snow:pit?+pit.style.getPropertyValue('--in'):null,keys:keysOf().map(b=>[b.textContent.trim().slice(0,40),b.classList.contains('main')?1:0])};
+  }
+  // A press on the phone. The words must still be the ones on that button.
+  function tap(i,t){if(!live?.isConnected)return;const b=keysOf()[i];if(b&&b.textContent.trim().slice(0,40)===t)b.click();}
   /* Two sides, one shovel. The snow goes down a bit with each one, and the same side twice in a row does nothing. */
   function dig(){
     const o=c.on, MOST=22;let n=0, last='';
-    shell(o.who,'Shovel left, then right, then left. Snow falls back in if you stay on one side.',`<div class="pit" style="--in:1"><i class="him"></i><i class="snow"></i></div><div class="two"><button class="main" data-scoop="l">Left</button><button class="main" data-scoop="r">Right</button></div>`);
-    const el=box(), pit=el.querySelector('.pit');
-    el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if('off' in b.dataset){app.shut();return;}const side=b.dataset.scoop;if(!side||n>=MOST)return;if(side===last){n=Math.max(0,n-1);}else{n++;last=side;pit.dataset.side=side;}pit.style.setProperty('--in',(1-n/MOST).toFixed(3));
+    shell(o.who,'Shovel left, then right, then left. Snow falls back in if you stay on one side.','');
+    const el=box();let pit;const start=()=>{el.innerHTML='<div class="pit" style="--in:1"><i class="him"></i><i class="snow"></i></div><div class="two"><button class="main" data-scoop="l">Left</button><button class="main" data-scoop="r">Right</button></div>';pit=el.querySelector('.pit');el.onclick=scoop;};
+    const scoop=e=>{const b=e.target.closest('button');if(!b)return;if('off' in b.dataset){app.shut();return;}const side=b.dataset.scoop;if(!side||n>=MOST)return;if(side===last){n=Math.max(0,n-1);}else{n++;last=side;pit.dataset.side=side;}pit.style.setProperty('--in',(1-n/MOST).toFixed(3));if(live)app.fresh();
       if(n>=MOST){const r=done();app.tire(6);el.innerHTML=`<blockquote><b>${esc(r.who)}</b>${esc(r.thank)}</blockquote><p class="won">${esc(r.got)}</p><button class="main" data-off>Ride on</button>`;el.querySelector('button').focus();}};
+    begin(el,start);
   }
   // A shift: `play(el, over)` runs it and calls over(good, of) at the end.
   const SECS=80;
   function shift(job){
     const J=JOBS[job];let go=false;state();shell(J.at,J.how,`<p>It takes ${HOURS} hours of the day, and about a minute and a half of yours.</p><button class="main" data-go>Start</button>`);
-    const el=box();el.querySelector('[data-go]').onclick=()=>{if(go)return;go=true;(job==='snack'?snack:lift)(el,(good,of)=>paid(job,good,of,el));};
+    const el=box();el.querySelector('[data-go]').onclick=()=>{if(go)return;go=true;begin(el,()=>(job==='snack'?snack:lift)(el,(good,of)=>paid(job,good,of,el)));};
   }
   function paid(job,good,of,el){
     const n=wage(job,good,of);c.jobs[job]++;c.worked=Date.now();store();app.tire(18);app.pay(n,JOBS[job].name);
@@ -69,14 +87,14 @@ export function makeFavors(app){
     const b=el.querySelector('button');b.focus();b.onclick=()=>{app.shut();setTimeout(()=>app.pass(HOURS,`You helped out and made ${bucks(n)}.`));};
   }
   // The clock of a game. It stops for good once the sheet is gone.
-  function timer(el,over){const t0=performance.now(), bar=el.querySelector('.left');const id=setInterval(()=>{if(!el.isConnected)return clearInterval(id);const k=(performance.now()-t0)/1000/SECS;bar.style.setProperty('--at',Math.max(0,1-k).toFixed(3));if(k>=1){clearInterval(id);over();}},100);}
+  function timer(el,over){const t0=performance.now();ends=t0+SECS*1000;const bar=el.querySelector('.left');const id=setInterval(()=>{if(!el.isConnected)return clearInterval(id);const k=(performance.now()-t0)/1000/SECS;bar.style.setProperty('--at',Math.max(0,1-k).toFixed(3));if(k>=1){clearInterval(id);over();}},100);}
   const flash=(el,ok)=>{el.classList.remove('ok','no');void el.offsetWidth;el.classList.add(ok?'ok':'no');};
   function snack(el,over){
     let i=0, good=0, want=[], had=[];el.innerHTML=`<i class="left"></i><div class="ticket" aria-live="polite"></div><div class="foods">${Object.entries(MENU).map(([k,n])=>`<button data-food="${k}">${n}</button>`).join('')}</div><p class="count"></p>`;
     const slip=el.querySelector('.ticket'), count=el.querySelector('.count');
     const draw=()=>{slip.innerHTML=want.map((k,j)=>`<span class="${had.includes(j)?'got':''}">${MENU[k]}</span>`).join('');count.textContent=`${good} handed over`;}, next=()=>{want=order(i++);had=[];draw();};next();
     el.onclick=e=>{const k=e.target.closest('[data-food]')?.dataset.food;if(!k)return;const j=want.findIndex((w,j)=>w===k&&!had.includes(j));if(j<0){good=Math.max(0,good-1);had=[];draw();flash(slip,false);return;}had.push(j);good++;draw();if(had.length===want.length){flash(slip,true);const at=i;setTimeout(()=>{if(i===at&&el.isConnected&&el.querySelector('.ticket'))next();},160);}};
-    timer(el,()=>{el.onclick=null;over(good,45);});
+    timer(el,()=>{el.onclick=null;over(good,where==='tv'?28:45);});
   }
   function lift(el,over){
     const day=DAYS[Math.floor(now()/1440)%7], place=app.placeName?.()||'Steez Mountain';let good=0, t=null;
@@ -108,5 +126,5 @@ export function makeFavors(app){
       };
     }
   };
-  return {menu,tick,scene,work,accept,get state(){return state();}};
+  return {menu,tick,scene,work,accept,game,tap,get state(){return state();}};
 }

@@ -26,7 +26,7 @@ function makeParty(o){
     if(mine&&VIEWS[o.camera()])q.view=o.camera();
     q.act={};for(const k of ['drive','load','release','look','turn','centre','cancel'])q.act[k]=(...a)=>{const i=seats.indexOf(q);if(i>=0)W().split.hands(i)[k](...a);};
     if(kind!=='phone'){q.keys=makeKeys(q.act);q.keys.feel(o.keyFeel?.());if(kind==='pad')q.play=makePadPlay(q.keys);}
-    else{q.link.seat=q;q.link.thumbs=LINK.hands(q.act);q.link.turns=LINK.swipes(q.act.turn);}
+    else{q.link.seat=q;q.link.thumbs=LINK.hands(q.act);q.link.turns=LINK.swipes(q.act.turn);q.link.mouse||=o.cursor.hand(q.link);}
     q.mate={key:q.key,me:()=>({...card(q),run:W().currentRun()}),stats:()=>W().split.stats(seats.indexOf(q)),tell:away=>W().tellSeat(seats.indexOf(q),away)};
     q.sense=RUMBLE.makeFeel();if(kind==='pad')q.shake=RUMBLE.makeShake();
     seats.push(q);return q;
@@ -43,7 +43,7 @@ function makeParty(o){
   }
 
   /* ---------- the four moments: lobby, ride, paused, over ---------- */
-  function set(s){state=s;const panel=s!=='ride';document.body.classList.toggle('splitPanel',panel);document.body.classList.toggle('splitLobby',s==='lobby');for(const r of readers.values())r.hush();seats.forEach(q=>{q.keys?.clear();q.play?.forget();q.act.cancel();});if(panel)drawPanel();tellPhones();}
+  function set(s){state=s;const panel=s!=='ride';document.body.classList.toggle('splitPanel',panel);document.body.classList.toggle('splitLobby',s==='lobby');for(const r of readers.values())r.hush();seats.forEach(q=>{q.keys?.clear();q.play?.forget();q.act.cancel();});if(panel)drawPanel();else o.cursor.hide();tellPhones();}
   function lobby(){stopCount();o.pause(false);state='lobby';seatWaiting();apply(true);set('lobby');}
   function go(){
     if(state==='paused'){o.pause(false);set('ride');return;}
@@ -69,7 +69,7 @@ function makeParty(o){
   }
   function leave(){
     if(!state)return;state='';stopCount();const w=W();
-    const had=phones.size>0;line?.close();line=null;for(const p of phones.values())p.direct?.close();phones.clear();readers.clear();waiting=[];seats=[];o.online.mates([]);
+    const had=phones.size>0;line?.close();line=null;for(const p of phones.values())p.direct?.close();phones.clear();o.cursor.hide();readers.clear();waiting=[];seats=[];o.online.mates([]);
     document.body.classList.remove('split','splitPanel','splitLobby');$('party').hidden=true;$('panes').replaceChildren();sign='';awake(false);
     w.split.stop();w.gate(false);o.back();w.resetRun();o.phones.ready(had);
   }
@@ -145,12 +145,13 @@ function makeParty(o){
     });
     drawPanel();
   }
-  const hear=(p,s)=>{p?.thumbs?.hear(s);p?.turns?.hear(s);};
+  const hear=(p,s)=>{if(!p?.seat||!s)return;if(s.point){if(!p.thumbs.quiet)p.thumbs.forget();p.mouse.hear(s);return;}p.thumbs.hear(s);p.turns.hear(s);};
   function phone(m){
     if(!Number.isInteger(m.id))return;
     let p=phones.get(m.id)||[...phones.values()].find(p=>m.key&&p.card.key===m.key); // back after a reload or a lost signal: the same phone, under a new number
     if(!p)p={id:m.id,sent:''};else phones.delete(p.id);p.id=m.id;phones.set(m.id,p);
-    p.card=m;p.away=false;p.sent='';p.direct?.close();p.direct=null;p.thumbs?.forget();p.turns?.forget();
+    p.feel||=RUMBLE.makeTell(d=>{if(!p.away&&!p.direct?.tell(d))line?.say({t:'say',id:p.id,d});});
+    p.card=m;p.away=false;p.sent='';p.direct?.close();p.direct=null;p.thumbs?.forget();p.turns?.forget();p.mouse?.forget();
     if(p.seat){p.seat.lost=false;drawPanel();tellPhones();return;}
     if(!waiting.includes(p))waiting.push(p);
     if(state==='lobby')lobby();else tellPhones();
@@ -164,7 +165,7 @@ function makeParty(o){
       any||=!!q;return !q;
     });return any;
   }
-  function gone(id){const p=phones.get(id);if(!p)return;p.away=true;p.direct?.close();p.direct=null;p.thumbs?.forget();p.turns?.forget();waiting=waiting.filter(q=>q!==p);if(p.seat){p.seat.lost=true;drawPanel();}else phones.delete(id);}
+  function gone(id){const p=phones.get(id);if(!p)return;p.away=true;p.direct?.close();p.direct=null;p.thumbs?.forget();p.turns?.forget();p.mouse?.forget();waiting=waiting.filter(q=>q!==p);if(p.seat){p.seat.lost=true;drawPanel();}else phones.delete(id);}
   function heard(id,d){
     const p=phones.get(id), q=p?.seat;if(!p||!d||typeof d!=='object')return;
     if(typeof d.rtc==='string'&&d.rtc.length<3500&&LINK.can()){p.direct?.close();LINK.answer(d.rtc,m=>line?.say({t:'say',id,d:m}),b=>hear(p,LINK.open(b))).then(x=>{if(p.away||!phones.has(id))x.close();else p.direct=x;}).catch(()=>{});return;}
@@ -176,11 +177,12 @@ function makeParty(o){
     else if((d.do==='camera'||d.do==='restart')&&state==='ride')shortcut(q,d.do);
     else if(d.do==='view'&&Object.hasOwn(VIEWS,d.what)){if(q.view!==d.what&&state==='ride')shortcut(q,d.what);}
     else if(d.do==='centre')q.act.centre();
+    else if(d.do==='field'){o.cursor.answer(p,d);tellPhones();}
   }
   // Each phone only needs to know whose it is and what is going on.
   function tellPhones(){
     for(const p of phones.values()){
-      const q=p.seat, i=seats.indexOf(q), d={state,views:Object.entries(VIEWS),view:q?.view,seat:i<0?null:{n:i+1,colour:COLOURS[i],name:q.name,sport:q.sport,look:lookName(q)}}, text=JSON.stringify(d);
+      const q=p.seat, i=seats.indexOf(q), d={state,cursor:state==='paused'||state==='over',field:p.seat?o.cursor.field(p):null,views:Object.entries(VIEWS),view:q?.view,seat:i<0?null:{n:i+1,colour:COLOURS[i],name:q.name,sport:q.sport,look:lookName(q)}}, text=JSON.stringify(d);
       if(p.sent!==text&&!p.away){p.sent=text;line?.say({t:'say',id:p.id,d});}
     }
   }
@@ -251,7 +253,7 @@ function makeParty(o){
   }
   wire();
   return {
-    open,leave,poll,press,unplugged,
+    open,leave,poll,press,unplugged,fresh:tellPhones,
     get on(){return !!state;},
     clear(){seats.forEach(q=>{q.keys?.clear();q.play?.forget();});},
     // The group online lines everyone up with a countdown of its own.

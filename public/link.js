@@ -5,16 +5,22 @@ const LINK=(()=>{
   const SIZE=12, byte=v=>Math.round(Math.max(-1,Math.min(1,v||0))*127);
   // tx, ty: how far a finger has slid on the camera pad altogether, in pixels; turn, is it down. A total, so a lost packet costs nothing.
   // s: x, y the steering thumb; hx, hy the pop thumb; held, is it down; taps, how often it has come down; lost, the phone took the touch away
+  /* point: the phone is a trackpad now, and the same twelve bytes mean something else. mx, my: how far the cursor has moved altogether; sx, sy: how far two
+     fingers have scrolled; clicks, how often it was pressed; held, is it down. */
+  const total=v=>Math.round((v||0)*4)<<16>>16, wrap=v=>(v*4<<16>>16)/4;
   function pack(n,s){
     const a=new DataView(new ArrayBuffer(SIZE));
-    a.setUint16(0,n&65535);a.setInt8(2,byte(s.x));a.setInt8(3,byte(s.y));a.setInt8(4,byte(s.hx));a.setInt8(5,byte(s.hy));
+    a.setUint16(0,n&65535);
+    if(s.point){a.setInt16(2,total(s.sx));a.setInt16(4,total(s.sy));a.setUint8(6,s.clicks&255);a.setUint8(7,8|(s.press?1:0));a.setInt16(8,total(s.mx));a.setInt16(10,total(s.my));return a.buffer;}
+    a.setInt8(2,byte(s.x));a.setInt8(3,byte(s.y));a.setInt8(4,byte(s.hx));a.setInt8(5,byte(s.hy));
     a.setUint8(6,s.taps&255);a.setUint8(7,(s.held?1:0)|(s.lost?2:0)|(s.turn?4:0));
-    a.setInt16(8,Math.round((s.tx||0)*4)<<16>>16);a.setInt16(10,Math.round((s.ty||0)*4)<<16>>16);
+    a.setInt16(8,total(s.tx));a.setInt16(10,total(s.ty));
     return a.buffer;
   }
   function open(b){
     if(!(b instanceof ArrayBuffer)||b.byteLength!==SIZE)return null;
     const a=new DataView(b), at=i=>Math.max(-1,a.getInt8(i)/127), f=a.getUint8(7);
+    if(f&8)return {n:a.getUint16(0),point:true,sx:a.getInt16(2)/4,sy:a.getInt16(4)/4,clicks:a.getUint8(6),held:!!(f&1),mx:a.getInt16(8)/4,my:a.getInt16(10)/4};
     return {n:a.getUint16(0),x:at(2),y:at(3),hx:at(4),hy:at(5),taps:a.getUint8(6),held:!!(f&1),lost:!!(f&2),turn:!!(f&4),tx:a.getInt16(8)/4,ty:a.getInt16(10)/4};
   }
   /* Turns those into the calls a touch pad makes. `act` is one rider's hands. Taps are counted, so a quick one that came and went between two frames still pops. */
@@ -45,7 +51,6 @@ const LINK=(()=>{
   /* The camera pad. `turn(dx, dy, held)` gets how far the finger slid, in pixels, spread over a few frames so the view glides between packets. */
   function swipes(turn){
     let last=null, x=0, y=0, held=false, told=false, age=0;
-    const wrap=v=>(v*4<<16>>16)/4;
     return {
       hear(s){
         if(!s)return;
@@ -58,6 +63,23 @@ const LINK=(()=>{
         if(!x&&!y&&held===told)return;
         const k=Math.abs(x)+Math.abs(y)<.5?1:1-Math.exp(-dt*35), dx=x*k, dy=y*k;x-=dx;y-=dy;told=held;turn(dx,dy,held);
       }
+    };
+  }
+  /* The trackpad. Clicks are counted like pops, so a quick one is never lost, and one that went missing is made up for by the next packet. */
+  function mouse(act){
+    let last=null, down=false, at=0;const lift=()=>{if(down){down=false;act.up();}};
+    return {
+      hear(s){
+        if(!s?.point)return;if(last){const ahead=s.n-last.n&65535;if(!ahead||ahead>32767)return;}
+        const was=last||{...s,clicks:s.held?s.clicks-1:s.clicks}, mx=wrap(s.mx-was.mx), my=wrap(s.my-was.my), sx=wrap(s.sx-was.sx), sy=wrap(s.sy-was.sy);last=s;at=performance.now();
+        if((mx||my)&&Math.hypot(mx,my)<3000)act.move(mx,my);if((sx||sy)&&Math.hypot(sx,sy)<3000)act.scroll(sx,sy);
+        let n=s.clicks-was.clicks&255;if(n>6)n=1;
+        for(let i=0;i<n;i++){lift();down=true;act.down();if(i<n-1||!s.held)lift();}
+        if(!n&&!s.held)lift();
+      },
+      // A phone that went silent isn't holding anything.
+      step(){if(down&&performance.now()-at>QUIET*1000)lift();},
+      forget(){last=null;lift();}
     };
   }
   /* Rubbing: back and forth at least `strokes` times without a pause. `done` is called once for each rub. Feed it the slide and the time in ms. */
@@ -119,6 +141,6 @@ const LINK=(()=>{
     const r=await fetch('/api/room',{method:'POST'});if(!r.ok)throw r.status;
     s={code:(await r.json()).code,key:key()};try{sessionStorage.setItem(SAVED,JSON.stringify(s));}catch{}return s;
   }
-  return {SIZE,pack,open,hands,swipes,rub,can,call,answer,tidy,good,key,wire,room,forget};
+  return {SIZE,pack,open,hands,swipes,mouse,rub,can,call,answer,tidy,good,key,wire,room,forget};
 })();
 if(typeof module!=='undefined')module.exports={LINK};

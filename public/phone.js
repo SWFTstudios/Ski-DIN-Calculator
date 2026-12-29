@@ -23,13 +23,13 @@ function makePhone(o){
   }
   function stop(){
     clearInterval(timer);timer=0;line?.close();line=null;code='';
-    for(const p of phones.values()){p.direct?.close();p.thumbs.forget();p.turns.forget();}phones.clear();host=null;use(false);
+    for(const p of phones.values()){p.direct?.close();p.thumbs.forget();p.turns.forget();p.mouse.forget();}phones.clear();host=null;o.cursor?.hide();use(false);
   }
   function tick(){
     const t=performance.now();
     if(show||phones.size)used=t;else if(t-used>IDLE)return stop();
     if(host?.away&&t-host.left>AWAY){const next=[...phones.values()].find(p=>!p.away);phones.delete(host.id);host=null;if(next)lead(next);else{stay(false);use(false);}draw();}
-    tell();
+    for(const p of phones.values())p.mouse.step();tell();
   }
 
   /* ---------- phones ---------- */
@@ -37,18 +37,24 @@ function makePhone(o){
   function phone(m){
     if(!Number.isInteger(m.id))return;
     let p=phones.get(m.id)||[...phones.values()].find(p=>m.key&&p.card.key===m.key);
-    if(!p){p={sent:''};p.thumbs=LINK.hands(hands(p));}else phones.delete(p.id);
+    if(!p){p={sent:''};p.thumbs=LINK.hands(hands(p));p.mouse=o.cursor?.hand(p)||LINK.mouse({move(){},scroll(){},down(){},up(){}});}else phones.delete(p.id);
     p.turns?.forget();p.feel||=RUMBLE.makeTell(d=>{if(!p.away&&!p.direct?.tell(d))line?.say({t:'say',id:p.id,d});});p.turns||=LINK.swipes((x,y,held)=>{if(p===host)o.act.turn(x,y,held);});
-    p.id=m.id;p.card=m;p.away=false;p.sent='';p.direct?.close();p.direct=null;p.thumbs.forget();phones.set(m.id,p);
+    p.id=m.id;p.card=m;p.away=false;p.sent='';p.direct?.close();p.direct=null;p.thumbs.forget();p.mouse.forget();phones.set(m.id,p);
     if(!host){lead(p);o.say('Phone connected');}else if(p!==host)o.say('Another phone is here. Try Split screen');
     tell();draw();
   }
   function gone(id){
-    const p=phones.get(id);if(!p)return;p.away=true;p.left=performance.now();p.direct?.close();p.direct=null;p.thumbs.forget();p.turns.forget();if(p===host)o.pad?.press('ballx');
+    const p=phones.get(id);if(!p)return;p.away=true;p.left=performance.now();p.direct?.close();p.direct=null;p.thumbs.forget();p.turns.forget();p.mouse.forget();if(p===host){o.pad?.press('ballx');o.cursor?.hide();}
     if(p!==host)phones.delete(id);else if(on&&o.state()==='ride')o.lost();
     draw();
   }
-  function hear(p,s){if(!p||!s)return;if(p===host&&!on&&(s.held||Math.hypot(s.x,s.y)>.3)&&o.state()==='ride')use(true);p.thumbs.hear(s);p.turns.hear(s);}
+  // A phone that is a trackpad right now moves the cursor and nothing else. Back to thumbs, and the cursor is gone.
+  function hear(p,s){
+    if(!p||!s)return;
+    if(s.point){if(p!==host&&!editor)return;if(!p.thumbs.quiet)p.thumbs.forget();if(on||editor)o.cursor?.show();p.mouse.hear(s);return;}
+    if(p===host||editor)o.cursor?.hide();
+    if(p===host&&!on&&(s.held||Math.hypot(s.x,s.y)>.3)&&o.state()==='ride')use(true);p.thumbs.hear(s);p.turns.hear(s);
+  }
   function use(v){if(v===on)return;on=v;host?.thumbs.forget();o.using(v);}
   // Only the phone in charge moves the rider. A press that answered a lesson card is not also a pop.
   function hands(p){
@@ -63,6 +69,7 @@ function makePhone(o){
   function heard(id,d){
     const p=phones.get(id);if(!p||!d||typeof d!=='object')return;
     if(typeof d.rtc==='string'&&d.rtc.length<3500&&LINK.can()){p.direct?.close();LINK.answer(d.rtc,m=>line?.say({t:'say',id,d:m}),b=>hear(p,LINK.open(b))).then(x=>{if(p.away||!phones.has(id))x.close();else p.direct=x;}).catch(()=>{});return;}
+    if(d.do==='field'){if(p===host||editor)o.cursor?.answer(p,d);return tell();}
     if(editor){if(d.do==='edit')editor.command(d);return tell();}
     if(d.do==='split'){if(phones.size>1&&o.state()!=='away')o.split();return;}
     if(p!==host)return;
@@ -71,6 +78,8 @@ function makePhone(o){
       // The menu shuts a moment after it is told to, so look again then.
       if(d.do==='go'){const ride=()=>{if(p===host&&!p.away&&o.state()==='ride'){use(true);tell();}};ride();setTimeout(ride,60);}
     }
+    else if(d.do==='back'){if(points())o.back?.();}
+    else if(d.do==='game'){if(Number.isInteger(d.i)&&typeof d.t==='string')o.tap?.(d.i,d.t);}
     else if(d.do==='view'){if(Object.hasOwn(o.views,d.what))o.view(d.what);}
     else if(d.do==='centre')o.act.centre();
     else if(d.do==='wipe')o.act.wipe?.();
@@ -81,11 +90,13 @@ function makePhone(o){
     tell();
   }
   const may=(s,a)=>s.acts.some(([id])=>id===a)||s.free!==false&&(['ball+','ball-','ballx'].includes(a)&&s.balls!=null||['hop','run+','run-'].includes(a)&&s.on==='foot');
+  // Anything on the screen that is there to be clicked: the menu, the result, the library, a builder.
+  const points=()=>o.state()!=='ride'||!!o.points?.();
   function tell(){
-    const state=editor?'edit':o.state(), me=o.me(), extra=editor?.state();
+    const state=editor?'edit':o.state(), me=o.me(), extra=editor?.state(), cursor=!editor&&points(), game=editor?null:o.game?.()||null;
     for(const p of phones.values()){
       if(p.away)continue;
-      const d=editor?{...extra,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,kit:state==='ride'?o.kit():[],...state==='ride'&&o.pad?{pad:o.pad.state(),list:o.pad.list()}:{},views:Object.entries(o.views),view:o.view(),wipe:state==='ride'&&!!o.wipes?.(),seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
+      const field=o.cursor?.field(p)||null, d=editor?{...extra,field,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,cursor,field,game,kit:state==='ride'?o.kit():[],...state==='ride'&&o.pad?{pad:o.pad.state(),list:o.pad.list()}:{},views:Object.entries(o.views),view:o.view(),wipe:state==='ride'&&!!o.wipes?.(),seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
       if(p.sent!==text){p.sent=text;line?.say({t:'say',id:p.id,d});}
     }
   }
