@@ -83,8 +83,8 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   const device = { phone: /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, memory: navigator.deviceMemory, cores: navigator.hardwareConcurrency };
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: device.phone ? 'low-power' : 'high-performance' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .15, 900);
   const ACTIONCAM=globalThis.ACTIONCAM, actionLens=makeActionLens(gl), actionMem=memory(), selfMem={}, cellMem={};
-  let action=ACTIONCAM.clean(), rate=1, owed=0;
-  const gate_=makeReady(gl), renderLens=makeLens(gl,(sc,c)=>{if(mode!=='ride'||reel||forced){gate_.flush();return true;}const ok=gate_.look(sc,c,!(running&&(P.v>1||P.foot))&&!P.tumble);if(!ok&&!running){clearTimeout(owed);owed=setTimeout(once,30);}return ok;}), reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let action=ACTIONCAM.clean(), rate=1, owed=0, drawn=false; // drawn: the ride has been in the picture once, see loading.js
+  const gate_=makeReady(gl), renderLens=makeLens(gl,(sc,c)=>{if(mode!=='ride'||reel||forced){gate_.flush();return true;}const ok=gate_.look(sc,c,!(running&&(P.v>1||P.foot))&&!P.tumble);if(!ok&&!running){clearTimeout(owed);owed=setTimeout(once,30);}drawn||=ok;return ok;}), reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let solo=false, airSlow=1; // airSlow: how much slower time runs in the air and on a rail, for the trick runs (trickrun.js). Only ever when you ride alone
   let calm, shaking, handT=0, roll=0, cut=false, wear=true, watery=true, selfWipe=true; const wet=makeWet(); let lensWet=null; const offHead=()=>softHat(me.o)?P.lost:P.lost&~128; // a helmet stays on in a crash
   // Who moves with you in the picture: you, then the nearest riders.
@@ -1421,7 +1421,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     light(part) { lit = part; me?.show(part); if (!running) once(); }, body() { return me?.touch.body; }, snapshot, at() { return demo ? demo.d : 0; },
     guest(f) { guest = f; if (!running && me) once(); },
     pauseDemo(v) { if (demo) demo.pause = v; }, paused: () => !!demo?.pause, slow(v) { speed = v ? .35 : 1; }, seek(d) { if (demo) { snap = true; demo.d = d; demo.pause = true; if (!running) once(); } },
-    run(v) { if (v === running) return; running = v; last = performance.now(); if (v) raf = requestAnimationFrame(frame); else cancelAnimationFrame(raf); }, still(v) { still = v; }, isStill: () => still, fps: () => fps,
+    run(v) { if (v === running) return; running = v; last = performance.now(); if (v) raf = requestAnimationFrame(frame); else cancelAnimationFrame(raf); }, still(v) { still = v; }, isStill: () => still, get drawn() { return drawn; }, fps: () => fps,
     // How richly to draw: 'auto', 'best' or 'light'. Gives back the choice and the name of the step it is on now.
     graphics(to) { if (CHOICES[to] && to !== choice) { choice = to; tune(); if (!running && me) once(); } return { choice, now: STEPS[step].name, step, phone: device.phone }; }
   };
