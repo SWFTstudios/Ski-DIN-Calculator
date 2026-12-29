@@ -44,6 +44,14 @@ vec3 rest(inout vec3 p,float coat_){ float H=tall;vec3 up=vec3(0.);int side=posi
     // An open jacket lies on whatever it falls against: the shirt, both arms, the legs down to the boots, and itself once it has dropped over the chest.
     float up_y=dot(p-limb[0].xyz,normalize(limb[1].xyz-limb[0].xyz))/H,over_=smoothstep(.18,.27,up_y)*coat_;
 #ifndef SLEEVELESS
+    // Compress the inside of each upper sleeve before it can cross the open zipper.
+    // Use the moving shoulder line so the constraint follows the chest in a turn.
+    if(s>.45 && d<.96){
+      vec3 a=limb[first[1+side]*4].xyz,b=limb[first[2-side]*4].xyz;
+      vec3 axis=normalize(a-b+1e-6);
+      float gap=dot(p-(a+b)*.5,axis),room=.075*H-gap;
+      p+=axis*max(0.,room)*smoothstep(.45,.85,s)*(1.-smoothstep(.65,.96,d));
+    }
     for(int i=first[1];i<first[3];i++)lift(p,up,i,coat_,.018*H,0.);
 #endif
     for(int i=first[3];i<first[5];i++)lift(p,up,i,coat_,.03*H,0.);
