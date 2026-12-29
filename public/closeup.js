@@ -63,12 +63,13 @@ export function makeCloseUp({cam,make,most=()=>3,keep=8,cloth=(r,dt)=>r.cloth(dt
       // A body takes a moment to make, so it is one at a time, and while you stand still if that can wait.
       const next=wait<0&&dt>0&&near.find(([d,p])=>!built.has(p)&&(d<5||me.v<.4));if(next){build(next[1]);wait=.45;}
       const you=standing(me,tall,c.centre(me.s));
+      const own=Math.hypot(X(me)-cam.position.x,me.s-cam.position.z)<.6;
       for(const [,p] of near){
         const b=built.get(p);if(!b)continue;const {r,q}=b, first=!b.shown;shown.add(p);b.shown=true;
         act(q,p,first?0:dt,{beat,y:b.on.height(p.s,p.x),snap:first});
         const him=standing(q,r.H,c.centre(q.s));q.meet=p.meeting||p.swing?join(him,you)[0]:null;q.eyes=p.with||p.meeting||p.see!=null?eyeTo(him,you):null;
         if(first)r.moved=null;r.root.visible=true;animateRide(q,r,b.on);if(first)r.rest();else if(dt)cloth(r,dt);
-        if(Math.hypot(X(p)-cam.position.x,q.y+1-cam.position.y,p.s-cam.position.z)<1.1)r.root.visible=false; // nobody blocks the view
+        if(Math.hypot(X(p)-cam.position.x,q.y+1-cam.position.y,p.s-cam.position.z)<(own?.3:1.1))r.root.visible=false; // nobody blocks the view, but through your own eyes somebody may stand right in front of you
       }
       for(const b of built.values())if(b.shown&&!shown.has(b.p))hide(b);
       return shown;

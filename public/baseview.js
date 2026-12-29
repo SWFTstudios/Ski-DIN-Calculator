@@ -19,9 +19,10 @@ export function makeBaseView({scene,cam,most=130,close=null,reach=null}){
       const b=clock/(base.beat||.5);people.start();people.from(round?eye:cam.position);cam.getWorldDirection(ahead);const night=clock/TOSS;
       const all=clear?folk.folk.filter(p=>!clear(course.centre(p.s)+p.x,p.s)):folk.folk; // `clear` keeps people out of the picture while you look at something
       const real=close?.draw(all,dt,{c:course,me,tall,beat:b,on:!!me?.foot&&!alone}); // the ones near you have a real body (closeup.js)
+      const own=!!me&&Math.hypot(course.centre(me.s)+me.x-cam.position.x,me.s-cam.position.z)<.6; // first person
       for(const p of all){
         if(p.doing==='in'||real?.has(p))continue;const X=course.centre(p.s)+p.x, y=Math.max(ground(p.s,p.x)+(p.up||0),deckAt(course,p.s,p.x)??-1e9);
-        if(Math.hypot(X-cam.position.x,y+1-cam.position.y,p.s-cam.position.z)<1.1)continue; // nobody blocks the view
+        if(Math.hypot(X-cam.position.x,y+1-cam.position.y,p.s-cam.position.z)<(own?.3:1.1))continue; // nobody blocks the view, but you do see who stands right in front of your own eyes
         // Nobody behind you is drawn, apart from those whose shadow could fall into the picture. `round` is when somebody else looks the other way.
         const back=(X-cam.position.x)*ahead.x+(y+1-cam.position.y)*ahead.y+(p.s-cam.position.z)*ahead.z;if(!round&&back<-7)continue;
         // Further off a new picture of somebody every second or third time is plenty.
