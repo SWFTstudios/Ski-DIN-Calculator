@@ -203,6 +203,11 @@ function* build(b, { ground, dark, phone }, all, live) {
         if (f > 1) for (const k of [-1, 1]) { const from = 2.8, to = w / 2 - .6, n = Math.ceil((to - from) / 2); for (let i = 0; i <= n; i++) { const x = k * (from + (to - from) * i / n); box(post, trims, .12, 1.05, .12, x, y + .5, z + D / 2 - .1); if (i % 2) dot(amber, .09, x, y + 1.12, z + D / 2 - .1); } for (const h of [.4, .7, 1.02]) box(post, trims, to - from, .06, .07, k * (from + to) / 2, y + h, z + D / 2 - .1); } }
       glow(0, d / 2 + 7, w * .5, '#c98a45'); glow(0, d / 2 + 2, w * .32, '#d99a50');
     },
+    vending(p) { // drinks in one, snacks in the other: a lit front with rows of cans, a slot and a snowy top
+      const c = p.ink ? '#1f5fbf' : '#c8372a', z = .43; box('plain', c, 1.05, 1.95, .8, 0, .98, 0); box('plain', '#12161b', .74, 1.3, .03, -.1, 1.2, z - .02); box('snow', '#f5f8fd', 1.1, .1, .84, 0, 2, 0); box('lit', bulb('#f4f8ff').multiplyScalar(.75), .98, .16, .03, 0, 1.87, z - .01);
+      for (let r = 0; r < 5; r++) { box('plain', '#8f9aa5', .72, .015, .02, -.1, .62 + r * .25, z); for (let i = 0; i < 5; i++) { const col = ['#7a3b1c', '#d8372a', '#e9edf0', '#efb52b', '#23a36b', '#1d5fb8'][(r * 2 + (i >> 1) + (p.ink ? 3 : 0)) % 6]; p.ink ? box('plain', col, .11, .15, .02, -.38 + i * .14, .72 + r * .25, z + .01) : rod('plain', col, .045, .14, -.38 + i * .14, .71 + r * .25, z - .01); } }
+      box('plain', '#0c0f12', .7, .2, .03, -.1, .3, z - .01); box('plain', '#20262c', .16, .5, .03, .4, 1.25, z); box('lit', bulb('#9dffb0').multiplyScalar(.7), .1, .06, .02, .4, 1.4, z + .02); P.lamp(p.ink ? .2 : -.2, 1.3, 1, 2.6, '#dfeaff', .35);
+    },
     hotel(p) {
       const { w, d, floors: f } = p, base = 3.7, H = base + (f - 1) * 3.1; box('stone', S.stone, w + .24, base + 3, d + .24, 0, base / 2 - 1.5, 0); if (f > 1) box(S.wall, p.col, w, H - base, d, 0, (H + base) / 2, 0); const top = roof(w, d, H, S.pitch, 1, S.wall, p.col, p.roof);
       round(w, d, (W, z, turn) => { if (f > 1) windows(W, f - 1, base, z); if (turn || !p.shop) windows(W, 1, .5, z, { base: .13, gap: x => !turn && Math.abs(x) < 1.6 }); for (const k of [-1, 1]) box(post, trims, .28, H, .28, k * (W / 2 - .06), H / 2, z - .06); });

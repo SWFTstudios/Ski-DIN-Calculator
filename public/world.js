@@ -68,6 +68,7 @@ import {makeArrivals,ARRIVALS} from './arrival.js';import {makeLiftEar} from './
 import {keepOut,nearest,villageOf} from './village.js';
 import {makeHunt} from './finds.js';
 import {makeFindsView} from './findsview.js';
+import {makePatrolView} from './patrolview.js';
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import { makeRider, restAs, perform, RUN, JUMP, RAIL, jumpGround, mogul, dial, grabInfo, pace as speedOf, PIPE, pipeAt } from './rider.js';
 const CLEAR = { time: 'own', sky: 'blue' }, SLOPE = .2, LOOP = 144, mod = (a, n) => ((a % n) + n) % n;
@@ -628,11 +629,13 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     const p=asker.p=spawn(course,o.s,o.x);p.board=asker.sport==='board';p.goofy=!!asker.goofy;p.yaw=p.heading=-Math.sign(o.x||1)*1.1;p.dig=o.dig?.85:0;p.y=course.height(o.s,o.x)-p.dig;
   }
   function drawAsker(){if(!asker||split.on||reel)return;if(!asker.r&&clothed&&asker.gap<140&&P.v<30)askers.ready([asker]);askers.draw([asker],course,1);}
+  // Ski patrol and the ropes over closed trails (patrolview.js). patrolui.js says who stands where and who comes after you.
+  const patrolling=makePatrolView({scene,cam,P,course:()=>course,ground:(s,x)=>course.height(s,x),undo:b=>undo(b),build:b=>{b.r=addRider({...b,lite:true});b.r.shadow.visible=false;if(mode!=='ride')scene.add(b.r.root);},looks:sport=>bots.filter(b=>!b.guest&&!b.lead&&!b.crew&&!b.vacant&&(b.sport==='board')===(sport==='board')&&!['blackout','night','crew'].includes(b.kit))});
   const NOBODY=[], bodies=()=>makeCloseUp({cam,most:()=>device.phone?step<2?1:2:step<2?2:4,keep:device.phone?5:9,cloth:(r,dt)=>r.cloth(dt,outside),make:o=>{const r=addRider(o);r.shadow.visible=false;if(mode!=='ride')scene.add(r.root);return r;}}), town=makeBaseView({scene,cam,most:device.phone?150:270,reach:device.phone?REACH.phone:REACH.computer,close:bodies()});let townOf=null;
   function atTown(dt,eye){
     const v=nearest(villageOf(course),P.s,P.x)?.base||null, room=device.phone?step<2?80:140:step<2?130:265;
     if(townOf?.v!==v||townOf.c!==course||townOf.crowded!==crowded||townOf.room!==room){townOf={v,c:course,crowded,room};town.fill(course,v,v?atBase(placeOf(where,mountainOf(where)),day,room,crowded,v.big):0,mountain.ground,v&&castOf(v.name));}
-    drawAsker();town.draw(dt,{me:P,hidden:unseen,eye,tall:me?.H,alone:!!den||split.on||!!reel,round:split.on||!!reel,clear:duo&&!duo.none&&browse.k>.3&&browse.eye?inShot:null});crowdUp();if(venue.on)venue.draw(dt,{eye:cam.position,riders:match?[P,...match.rivals.map(r=>r.b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)]:[P],room:fans()});atLodge(dt);
+    drawAsker();patrolling.frame(dt,!(split.on||reel||solo||match||friends.size));town.draw(dt,{me:P,hidden:unseen,eye,tall:me?.H,alone:!!den||split.on||!!reel,round:split.on||!!reel,clear:duo&&!duo.none&&browse.k>.3&&browse.eye?inShot:null});crowdUp();if(venue.on)venue.draw(dt,{eye:cam.position,riders:match?[P,...match.rivals.map(r=>r.b.p),...[...friends.values()].filter(f=>f.here).map(f=>f.p)]:[P],room:fans()});atLodge(dt);
     const crowd=(den?indoors:town).folk;P.folk=P.foot&&crowd?crowd.folk.filter(o=>o.doing!=='in'&&!o.up&&Math.abs(o.s-P.s)<3&&Math.abs(o.x-P.x)<3):NOBODY;P.bend=P.foot&&den?den.base.bend:null;P.walls=P.foot?(den?den.base:villageOf(course))?.walls||NOBODY:NOBODY; // handling.js: you turn a shoulder to get by, in the lodges too
   }
   // Hands that meet and eyes that find each other (meet.js): with whoever you talk to at the base, or a friend online who stands in front of you.
@@ -1311,7 +1314,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
       if(course.open){const b=f.p.base||0, c=Math.cos(b), k=Math.sin(b);put({name:'Friend',s:at.s-3*c-2*k,x:at.x-3*k+2*c,base:b},Math.min(12,f.p.v));return true;}
       Object.assign(P,{s,x,v:Math.min(12,f.p.v),going:true});P.y=course.height(s,x);P.grade=course.pitch(s,P.x);P.vy=P.v*P.grade/Math.hypot(1,P.grade);mountain.build(s-60,s+130);snap=true;return true;
     },
-    wait(o){waitFor(o);}, stats(){return P;},trip(){return catchEdge(P,course);},hunt, // The ride as the small map wants it, and where a spot on the hill is in the picture.
+    wait(o){waitFor(o);}, patrol:patrolling, stats(){return P;},trip(){return catchEdge(P,course);},hunt, // The ride as the small map wants it, and where a spot on the hill is in the picture.
     atlas(){return {course,p:P,run:where,turns:match||solo||split.on||friends.size||P.foot?[]:turns,mates:[...[...friends.values()].filter(f=>f.run===where&&f.r.root.visible),...match?others:[]].map(f=>({s:f.p.s,x:f.p.x}))};},
     spot(s,x,up=0){
       v3.set(course.centre(s)+x,course.height(s,x)+up,s).applyMatrix4(cam.matrixWorldInverse);const front=v3.z<-1, right=v3.x>0;v3.applyMatrix4(cam.projectionMatrix);
@@ -1399,7 +1402,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
   function openUp(on) { const from = ajarNow, to = +!!on, t0 = performance.now(); ajarTo = to; if (from === to) return; const go = () => { if (ajarTo !== to || mode === 'ride') return; const u = Math.min(1, (performance.now() - t0) / 650); undone(from + (to - from) * u); once(); if (u < 1) requestAnimationFrame(go); }; go(); }
   // Everywhere but the mountain you are shown with your gear on.
   function dressed() { if (me) { me.caked.clear(); me.equip(true); undone(ajarNow); me.bare = undefined; } lens(); if (left) left.visible = false; }
-  function hideBots() { crowd.hide(bots); town.hide(); venue.hide(); indoors.hide(); lodge.drop(); if(asker)askers.hide([asker]); friends.forEach(f => { f.r.root.visible = false; }); }
+  function hideBots() { crowd.hide(bots); town.hide(); venue.hide(); indoors.hide(); lodge.drop(); if(asker)askers.hide([asker]);patrolling.hide(); friends.forEach(f => { f.r.root.visible = false; }); }
   function clearDemo() { const eye=demo?.eye; me?.inside(false);me?.diagram(false); if (demo?.g) { demo.g.traverse(o => o.geometry?.dispose()); demo.g.removeFromParent(); } demo = null; if(eye){cam.up.set(0,1,0);cam.near=.15;cam.fov=cam.aspect<.7?58:48;cam.updateProjectionMatrix();} }
 }
 

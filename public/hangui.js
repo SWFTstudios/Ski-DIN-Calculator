@@ -11,7 +11,7 @@ export function makeHangUI({world,online,about,lift,rest,shop,shelf,clear,card,p
   function pick(i){const t=talk();if(!t||i<0||i>=t.answers.length)return;at=0;if(lines==='gestures'){H().gesture(GESTURES[i][1]);lines=false;}else if(lines){if(online.line(i))Object.assign(world().stats(),{msg:`You: “${LINES[i]}”`,ttl:2});lines=false;}else H().answer(i);draw();}
   // Your cash and energy, while you are on foot at the base.
   let had='';
-  function money(p){const on=!!(p?.foot&&H()?.there), t=on?`$${WALLET.cash()} · Energy ${Math.round(WALLET.energy())}`:'';if(t===had)return;had=t;purse.hidden=!on;purse.textContent=t;}
+  function money(p){const on=!!(p?.foot&&H()?.there), t=on?`${WALLET.owes()?`You owe $${WALLET.owes()}`:`$${WALLET.cash()}`} · Energy ${Math.round(WALLET.energy())}`:'';if(t===had)return;had=t;purse.hidden=!on;purse.textContent=t;}
   function draw(){
     const p=world()?.stats();money(p);if(lines===true&&!online.company)lines=false;const t=talk(), key=t?JSON.stringify([t.name,t.level,t.you,t.line,t.answers,t.tags,t.over,t.note,t.heart,t.pic,at]):'';if(key===drawn)return;const was=!!drawn;drawn=key;
     card.hidden=!t;card.classList.toggle('small',!!t?.over);document.body.classList.toggle('duo',!!t?.over);document.body.classList.toggle('chatting',!!t);document.body.classList.toggle('shopping',!!t&&!!(H()?.goods?.open||H()?.teller));if(!!t!==was&&p){clear();hush=performance.now();}if(!t)return;

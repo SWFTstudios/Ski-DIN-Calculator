@@ -76,7 +76,9 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
     if(clock-n.sideAt>1.1||clock-n.sideAt<.03||Math.abs(v)>.95||clock-n.cut<18||Math.abs(wrap(w-n.wayAt))>.35)return;
     const m=way(P), along=P.v*Math.cos(m-w), across=P.v*Math.sin(m-w), jump=!course().open&&course().features.some(f=>f.kind==='jump'&&f.s-q.s>3&&f.s-q.s<48&&Math.abs(f.x-q.x)<(f.w||f.width||4)/2+1.5);
     if(along<.3*P.v||Math.abs(across)<1||u>q.v*(jump?1.25:.8)+1.5)return;
-    n.cut=clock;n.wait=.7;const what=jump?'cut':'snake';social.did(o.id,what,{name:o.name,where:where()});say(o,line(SAY[what],{},rand),{now:true});
+    n.cut=clock;n.wait=.7;const what=jump?'cut':'snake', first=social.heat(o.id)<.3&&social.gauge(o.id)>-.06;social.did(o.id,what,{name:o.name,where:where()});say(o,line(SAY[what],{},rand),{now:true});
+    // It happens. The first time, a good half of them brush it off.
+    if(first&&rand()<.55)after(3.2,()=>{if(o.p.tumble>0)return;social.evened(o.id);say(o,line(SAY.brush,{},rand),{now:true});});
   }
   function notice(dt,lively){
     // Something good right in front of them.
