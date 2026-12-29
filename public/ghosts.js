@@ -104,6 +104,6 @@ const makeGhostBook = app => {
     // Someone in your group left one.
     async got(id) { try { return (await fetchOne(id)).head; } catch (e) { console.warn(e); return null; } },
     share(id) { only = id; app.sheet(`<div class="rideSettings"><div class="brand"><h2>Send your line</h2><button data-shut>Done</button></div><p>A friend gets your ghost to ride with, on the very line you just rode.</p>${html(id)}</div>`); wire(); },
-    menu: { title: 'Ghosts', note: () => { const n = W() ? here().filter(g => g.on).length : 0; return n ? `${n} on this mountain` : list.length ? `${list.length} saved` : 'Friends’ lines'; }, html: () => { only = ''; return html(); }, wire }
+    menu: { title: 'Ghosts', note: () => { const n = W() ? here().filter(g => g.on).length : 0; return n ? `${n} on this mountain` : list.length ? `${list.length} saved` : ''; }, html: () => { only = ''; return html(); }, wire }
   };
 };

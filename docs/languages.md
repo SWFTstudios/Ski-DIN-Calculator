@@ -19,6 +19,10 @@ Code that asks a label for its `textContent` gets the English back, so compariso
 
 `LANG.id` is the language in use, and a `steez-lang` event says when it changed.
 
+## The lines in the pause menu
+
+Every page and tile in the pause menu has one line in `SAY` in `public/pausedeck.js`. Keep it under 55 characters, in words riders use, and clear to someone who has never skied: say what you do there, with at most one slang word. Translate it the way riders in that language talk, not word for word: "peuf" in French, "polvo" in Spanish, "メイク" for landing a trick in Japanese. `test/pause.test.mjs` fails if a page has no line or a line has no translation.
+
 ## Adding translations
 
     node tools/words.mjs fr                 what the main screens still show in English

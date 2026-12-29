@@ -1068,7 +1068,7 @@ const MENU={
     html:()=>{const g=W?.graphics();return `${choice('graphics','How it looks',LOOKS,S.graphics||'auto')}
       <small>${{auto:g?.phone?'Watches how smoothly your phone draws the ride and eases the picture when it has to.':'Fits the picture to your computer and screen, and eases it when the ride stops being smooth. It goes up again while you stand still.',best:g?.phone?'Solid trees, long shadows and glinting snow. Made for strong computers, so it may be slow on a phone.':'Solid trees, long shadows and glinting snow, even if it runs slower.',light:'A plainer picture that runs smoothly. Good for AirPlay, older computers and low battery.'}[S.graphics||'auto']}</small>
       ${g?`<small>Now: ${g.now}${W.fps()?`, ${W.fps()} frames a second`:''}</small>`:''}`;}},
-  flag:{title:'Your flag',note:()=>FLAGS.name(S.flag)||'Pick your nation',html:()=>FLAGS.page(),wire:el=>FLAGS.wire(el,S.flag,setFlag)},
+  flag:{title:'Your flag',note:()=>FLAGS.name(S.flag)||'',html:()=>FLAGS.page(),wire:el=>FLAGS.wire(el,S.flag,setFlag)},
   colors:{title:'Colors',note:()=>S.colors?Object.keys(PALETTES).find(n=>PALETTES[n].join()===S.colors.main+','+S.colors.second)||'Your own':'Lime',html:()=>colorsHtml(),wire:(el,fill)=>wireColors(el,fill)},
   rumble:{title:'Vibration',note:()=>({off:'Off',low:'Light'})[S.rumble]||'Full',
     html:()=>{const at=pad();return `${choice('rumble','Feel the snow',{off:'Off',low:'Light',mid:'Full'},S.rumble||'mid')}<small>The snow under your skis, the crouch before a pop, takeoffs, landings and rails. A tap tells you when to let go at the lip.</small>
@@ -1090,7 +1090,7 @@ const MENU={
     html:()=>`${choice('rec','Record',[['1','Every run'],['0','When I tap REC']],S.rec===false?0:1)}<button id="toReplay" ${STUDIO.takes().length?'':'disabled'}>Watch and edit replays</button>`,
     wire:()=>$('toReplay').onclick=()=>{goOn=false;shut();watch();}},
   film:{title:'Make a film',note:()=>{const n=STUDIO.films().length;return n?n===1?'1 film':n+' films':'';},show:()=>!SCHOOL.busy&&!PARTY.on,
-    html:()=>'<p>Plan your shots on cards, ride them one by one, and get one film.</p><button id="toFilm" class="main">Open the storyboard</button>',
+    html:()=>'<p>Plan your shots on cards, ride them one by one, and walk away with one movie.</p><button id="toFilm" class="main">Open the storyboard</button>',
     wire:()=>$('toFilm').onclick=()=>BOARD.home()},
   practice:{title:'Practice a feature',show:()=>!SCHOOL.busy,note:()=>'',
     html:()=>`${choose('spot','Drop in just above',spots(),S.spot)}
@@ -1098,7 +1098,7 @@ const MENU={
       ${choice('startSwitch','Start',{0:'Forward',1:'Switch'},+!!S.startSwitch)}
       <button id="goSpot" class="main">Drop in</button>`,
     wire:root=>$('goSpot').onclick=()=>dropIn(root.querySelector('[data-set=spot]').value)},
-  match:{title:'Match a trick',note:()=>'2 players',html:()=>'<div id="matchPanel"></div>',wire:()=>drawMatch()},
+  match:{title:'Match a trick',note:()=>'',html:()=>'<div id="matchPanel"></div>',wire:()=>drawMatch()},
   story:{title:'Story',show:()=>!!STORY&&!SCHOOL.busy&&!PARTY.on,note:()=>STORY.menu.note(),html:()=>STORY.menu.html(),wire:(el,redraw)=>STORY.menu.wire(el,redraw)},
   skills:{title:'Your skills',show:()=>!!STORY&&!SCHOOL.busy&&!PARTY.on,note:()=>STORY.page.note(),html:()=>STORY.page.html(),wire:(el,redraw)=>STORY.page.wire(el,redraw)},
   crew:{title:'Your crew',show:()=>!!SQUAD&&!SCHOOL.busy&&!PARTY.on,note:()=>SQUAD.menu.note(),html:()=>SQUAD.menu.html(),wire:(el,redraw)=>SQUAD.menu.wire(el,redraw)},
@@ -1120,23 +1120,23 @@ const MENU={
 function dropIn(spot){goOn=true;if(SCHOOL.busy){SCHOOL.restart();shut();return;}W?.resetRun(spot,S.line??0,!!S.startSwitch);shut();}
 /* The pause menu: eight quiet doors over the paused mountain, and behind each a few pages of MENU. A page nobody listed lands in Settings. */
 const DOORS={
-  story:['Story','One shot, a crew and a world tour',['story','skills','crew','saves']],
-  calls:['Your phone','Texts, people and side challenges',['texts','favors','patrol','people','kit','dares']],
-  mountain:['Mountain','Pick a place, weather and building',['mountain','map','finds','weather','gallery','worlds','parks','practice','hill']],
-  contests:['Contests','Slopestyle, halfpipe and races',['contests']],
-  friends:['Friends','Ride together or split the screen',['online','ghosts','riders','party','match']],
-  film:['Film','Your runs, replays and films',['record','film']],
-  rider:['Rider','Riding help, your flag, colors',['aid','rider','flag','colors']],
-  learn:['Learn','Lessons and how to play the game',['academy','news','help']],
-  controls:['Controls','Keys, controller, phone',['keyboard','controls','controller','phone','rumble']],
-  settings:['Settings','Sound, camera and picture',['sound','camera','graphics','speed','language','screen','landing']]
+  story:['Story','Show up unknown. Find your crew. Go pro.',['story','skills','crew','saves']],
+  calls:['Your phone','Texts from the crew, favors and dares for cash',['texts','favors','patrol','people','kit','dares']],
+  mountain:['Mountain','Pick your mountain, set the weather, drop in',['mountain','map','finds','weather','gallery','worlds','parks','practice','hill']],
+  contests:['Contests','Slopestyle, pipe and races. Go get that podium',['contests']],
+  friends:['Friends','Ride with the homies, online or on one screen',['online','ghosts','riders','party','match']],
+  film:['Film','Watch your best lines and cut your own edit',['record','film']],
+  rider:['Rider','Skis or board, your flag, as much help as you like',['aid','rider','flag','colors']],
+  learn:['Learn','New here? From your first turn to your first rail',['academy','news','help']],
+  controls:['Controls','Keys, controller or phone. Set it up your way',['keyboard','controls','controller','phone','rumble']],
+  settings:['Settings','Sound, camera and picture, dialed in your way',['sound','camera','graphics','speed','language','screen','landing']]
 };
 const doorOf=k=>Object.keys(DOORS).find(d=>DOORS[d][2].includes(k))||'settings';
 const pagesOf=d=>[...DOORS[d][2],...d==='settings'?Object.keys(MENU).filter(k=>!Object.values(DOORS).some(x=>x[2].includes(k))):[]].filter(k=>MENU[k]&&(!MENU[k].show||MENU[k].show()));
 let menuPage='';
 // Tiles on the front of the menu that are a page or another part of the app: their words, and the picture that stands for them.
-const TILES={saves:{line:'Save, go back, or start a new game'},skills:{pic:'superstar'},crew:{pic:'freeway'},map:{line:'Tap to set a waypoint'},online:{title:'Ride online',line:'Up to eight friends, one mountain',pic:'door-friends'},party:{line:'Friends on this screen',pic:'laps'},ghosts:{line:'Race a friend’s best line',pic:'freeway'},match:{line:'Call a trick, pass the phone',pic:'superstar'}};
-const LINKS={gear:{title:'Gear',line:'Skis, boards and clothes'},tricks:{title:'Trick tips',line:'How each trick is done'},me:{title:'Me',line:'Your profile, clips and projects'}};
+const TILES={skills:{pic:'superstar'},crew:{pic:'freeway'},online:{title:'Ride online',pic:'door-friends'},party:{pic:'laps'},ghosts:{pic:'freeway'},match:{pic:'superstar'}};
+const LINKS={gear:{title:'Gear'},tricks:{title:'Trick tips'},me:{title:'Me'}};
 // What is new in a section, for its card.
 const MOTION=matchMedia('(prefers-reduced-motion: reduce)');
 const LATELY={story:'story',calls:'texts',mountain:'weather',contests:'contests',friends:'online',film:'film',rider:'rider'};
@@ -1159,8 +1159,8 @@ function rideOptions(first=''){
   const root=sheet.firstElementChild, page=$('menuPage'), tabs=root.querySelector('.menuTabs');
   const dress=()=>page.querySelectorAll('.events [data-event]').forEach(b=>{const e=CONTEST?.find(b.dataset.event);b.classList.add('held-at');b.insertAdjacentHTML('afterbegin',`<img src="${DECK.placeOf(e?.run,e&&COURSE.mountainOf(e.run))}" alt="" loading="lazy" decoding="async">`);});
   // The front of the menu, for one or for more.
-  const tileOf=k=>{if(k==='more')return {kind:'page',id:'@more',title:'More',more:DECK.MORE[side].map(tileOf).filter(Boolean).map(t=>t.title)};const [kind,id]=k.includes(':')?k.split(':'):['door',k];if(kind==='go')return {kind,id,...LINKS[id]};if(kind==='door')return doors.includes(id)&&{kind,id,title:id==='mountain'?'Where to ride':DOORS[id][0],line:DOORS[id][1],note:id==='mountain'?'':lately(id),hill:hillPic};
-    const m=MENU[id];if(!m||m.show&&!m.show())return null;return {kind,id,title:m.title,...TILES[id],note:id==='map'&&m.note()?'Waypoint: '+m.note():id==='online'&&modeNow().id==='online'?'Your group: '+(ONLINE.others+1):''};};
+  const tileOf=k=>{if(k==='more')return {kind:'page',id:'@more',title:'More',more:DECK.MORE[side].map(tileOf).filter(Boolean).map(t=>t.title)};const [kind,id]=k.includes(':')?k.split(':'):['door',k];if(kind==='go')return {kind,id,...LINKS[id],line:DECK.SAY[id]};if(kind==='door')return doors.includes(id)&&{kind,id,title:id==='mountain'?'Where to ride':DOORS[id][0],line:DOORS[id][1],note:id==='mountain'?'':lately(id),hill:hillPic};
+    const m=MENU[id];if(!m||m.show&&!m.show())return null;return {kind,id,title:m.title,line:DECK.SAY[id],...TILES[id],note:id==='map'&&m.note()?'Waypoint: '+m.note():id==='online'&&modeNow().id==='online'?'Your group: '+(ONLINE.others+1):''};};
   // A part of the game that was still loading when you paused gets its tile once it is there.
   let dealt='';const tilesNow=()=>side+DECK.FRONT[side].filter(k=>tileOf(k));
   const deal=()=>{dealt=tilesNow();
@@ -1171,7 +1171,7 @@ function rideOptions(first=''){
   const peek=()=>{const cv=root.querySelector('nav canvas');if(cv)PICK?.peek(cv).then(ok=>{if(ok)cv.classList.add('ready');}).catch(e=>console.warn(e));};
   // The pages of a section as tiles, the first one biggest. Each says what it is set to now.
   const hubHtml=door=>{
-    const list=door==='more'?DECK.MORE[side].map(tileOf).filter(Boolean):pagesOf(door).map(k=>{const m=MENU[k];let note='';try{note=m.note?.()||'';}catch{}return {kind:'page',id:k,title:m.title,note,door,hill:hillPic};}), big=door!=='more'&&list.shift(), put=(t,i,size)=>DECK.card(t.id,i,{...t,size},esc);
+    const list=door==='more'?DECK.MORE[side].map(tileOf).filter(Boolean):pagesOf(door).map(k=>{const m=MENU[k];let note='';try{note=m.note?.()||'';}catch{}return {kind:'page',id:k,title:m.title,line:DECK.SAY[k],note,door,hill:hillPic};}), big=door!=='more'&&list.shift(), put=(t,i,size)=>DECK.card(t.id,i,{...t,size},esc);
     return `<div class="hub">${big?put(big,0,'big'):''}<div class="slabs" style="--n:${list.length}">${list.map((t,i)=>put(t,i+1,'slab')).join('')}</div></div>`;};
   // A page of settings: each choice in a pane of its own, with the words that belong to it.
   const cells=()=>{const own=[...page.children], heads=own.filter(e=>e.matches('fieldset,label'));if(heads.length<2||own.some(e=>e.matches('div,section,form')))return;let cell=null;const grid=document.createElement('div');grid.className='setGrid';
@@ -1194,7 +1194,7 @@ function rideOptions(first=''){
   const resized=()=>{frame();peek();};
   const see=d=>{if(!MOTION.matches)look=DECK.VIEWS[d]||{};frame();};
   const open=k=>{
-    CONTROLS.forget();PHONE.hidden();if(k!=='mountain'||menuPage==='mountain')PICK?.close();page.classList.remove('onMap');menuPage=k;const hub=k[0]==='@', door=hub?k.slice(1):doorOf(k), more=door==='more', list=more?[]:pagesOf(door);$('menuTitle').textContent=more?'More':DOORS[door][0];$('menuLine').textContent=more?'Everything else in the game':DOORS[door][1];
+    CONTROLS.forget();PHONE.hidden();if(k!=='mountain'||menuPage==='mountain')PICK?.close();page.classList.remove('onMap');menuPage=k;const hub=k[0]==='@', door=hub?k.slice(1):doorOf(k), more=door==='more', list=more?[]:pagesOf(door);$('menuTitle').textContent=more?'More':DOORS[door][0];$('menuLine').textContent=more?DECK.SAY.more:DOORS[door][1];
     root.querySelector('.menuPic').innerHTML=more?'':`<img src="${DECK.PIC(DECK.picOf(door,hillPic))}" alt="" style="object-position:${DECK.PICS[door][1]}">`;
     tabs.hidden=hub||list.length<2;tabs.innerHTML=hub?'':list.filter(q=>!MENU[q].card||q===k).map(q=>`<button data-page="${q}" aria-pressed="${q===k}">${MENU[q].title}</button>`).join('');
     root.classList.add('inPage');root.classList.toggle('onHub',hub);if(hub)hubOf=k;fill();page.scrollTop=0;tabs.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'});see(door);

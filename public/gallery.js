@@ -116,7 +116,7 @@ export function makeGallery(app){
     // Open the page on one world: from the mountain menu, or a link (`run` is not known yet then).
     show(run,name){told='';ask=null;look(run,name);},
     async invited(id){const r=await app.call('GET','gallery/world?id='+id).catch(()=>null);if(!r?.ok||!peek(r.world.run))return false;look(r.world.run,r.world.name,id);return true;},
-    menu:{title:'Rider worlds',note:()=>'Built by players',html:()=>`<div id="parkPage" class="gallery">${inside()}</div>`,
+    menu:{title:'Rider worlds',note:()=>'',html:()=>`<div id="parkPage" class="gallery">${inside()}</div>`,
     wire(root){
       page_=root.querySelector('#parkPage');told='';ask=null;
       page_.onclick=async e=>{const x=e.target.closest('[data-gal]');if(!x||x.disabled)return;e.stopPropagation();const {gal,id}=x.dataset;told='';await DO[gal](id,x);draw();if(ask)page_.querySelector('.galAsk input,.galAsk button')?.focus({preventScroll:true});};
