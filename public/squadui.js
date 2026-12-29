@@ -37,7 +37,7 @@ export function makeSquad(app){
       ${Q.changed(s,id,home)?`<button class="inline" data-home="${id}">Back to how you met</button>`:''}</section>`;
   };
   const menu={
-    title:'Your crew',note:()=>S().as?'Riding as '+NAMES[S().as]:Q.hasMet(S())?Q.CREW.filter(id=>Q.comes(S(),id)).length+' of 4 with you':'Not met yet',
+    title:'Your crew',note:()=>S().as?'Riding as '+NAMES[S().as]:Q.hasMet(S())?Q.CREW.filter(id=>Q.comes(S(),id)).length+' of 4 with you':'Meet them in the story',
     html(){
       if(!Q.hasMet(S()))return `<p>Four riders become your crew in the story. Meet them at the film lap in The Busted Phone, and they ride with you from then on.</p><div class="mates locked" aria-hidden="true">${Q.CREW.map(()=>'<i>?</i>').join('')}</div><button class="main" data-go="story">Open the story</button>`;
       const why=app.yourself(), away=!why&&app.street();

@@ -132,7 +132,7 @@ function makePhone(o){
     host:()=>host&&!host.away?host.card.key:'',
     hand(){stop();},
     ready(had){if(had||kept())dial();},
-    menu:{title:'Phone controller',note:()=>{const n=here().length;return n>1?n+' phones connected':n?'Connected':'Play with your phone';},
+    menu:{title:'Phone controller',note:()=>{const n=here().length;return n>1?n+' phones connected':n?'Connected':'';},
       html:()=>o.small()?entry()+'<details id="phoneMore"><summary>Show a code for another phone</summary><div id="phonePage"></div></details>':'<div id="phonePage"></div>',
       wire(root){
         const el=root.querySelector('#phonePage'), more=root.querySelector('#phoneMore');

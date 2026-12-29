@@ -16,6 +16,25 @@ const COURSE_PICS={laps:'laps',superpipe:'superpipe',superstar:'superstar',payda
    is in MORE, one press away. A name is a section (DOORS in hub.js), `page:` a page of its own, `go:` another part of the app. Whatever is not there right now is left out. */
 const FRONT={solo:['page:map','mountain','story','contests','rider','learn','settings','more'],multi:['page:online','page:party','page:map','mountain','contests','rider','settings','more']};
 const MORE={solo:['film','calls','go:gear','go:tricks','page:saves','controls','go:me'],multi:['page:ghosts','page:match','film','go:gear','go:tricks','learn','controls','go:me']};
+/* One line about every page, for its tile: what you do there, in a rider's words, but clear to somebody who has never been on snow. Say what it is before being funny, and keep it under
+   55 characters. A new page needs a line here, and the line needs its words in the four languages (docs/languages.md). `more`, `gear`, `tricks` and `me` are no pages of the menu but have tiles too. */
+const SAY={saves:'Save your spot, go back, or start fresh', skills:'Land tricks, stack XP, level up', crew:'The homies who ride with you',
+  map:'Tap your next spot and signs lead the way', online:'Up to eight homies, one mountain', party:'Everybody on one screen. Couch session!',
+  ghosts:'Chase a friend’s best line', match:'Call a trick, pass the phone. Can they match it?', story:'See what’s next and get after it',
+  texts:'See what the crew is up to', kit:'Give your phone some steez: colors, cases, ringtones', dares:'Pull off a dare, get paid',
+  favors:'Help people out for food, cash and gear', patrol:'Know the rules, ride safe, keep your pass', people:'Who’s stoked to see you, and who isn’t',
+  mountain:'Find your next mountain and drop in', hill:'Packed or empty, signs, and how you get up there', finds:'Hunt for secret gear and lost mittens',
+  weather:'Blue sky, snowstorm or night laps. You pick', gallery:'Ride whole mountains other players built', worlds:'Shape your own mountain, top to bottom',
+  parks:'Set up jumps and rails, then session them', practice:'Hit one jump or rail till it’s dialed', riders:'The computer rides like your friends do',
+  record:'Catch every run on camera', film:'Plan your shots, ride them, make a movie', aid:'From full help to all on you',
+  rider:'Skis or board, your stance, poles and bindings', colors:'Two colors that make the game yours', academy:'Short lessons, no stress. Falling costs nothing',
+  news:'The freshest stuff in the game', help:'Every move, in plain words', keyboard:'See every key and make it yours',
+  controls:'Set up the thumb pads your way', controller:'Plug in, then set the buttons your way', phone:'Turn your phone into the controller',
+  rumble:'Feel the snow in your hands', sound:'Crunchy snow, wind, and the DJ at the lodge', camera:'Follow close, or look through the goggles',
+  graphics:'Extra pretty or extra smooth', speed:'Pick km/h or mph, and how signs look', language:'Play in the language you shred in',
+  screen:'Just you and the mountain', landing:'How your body soaks up a landing', gear:'Skis, boards and fits with steez',
+  tricks:'How to do every trick, step by step', me:'Your tricks, your clips, your style', more:'All the other good stuff',
+  contests:'Slopestyle, pipe and races. Go get that podium'};
 /* How they fill the grid: one big tile with two beside it, a row of up to four, and a bar for the last one, which is More. */
 function bento(list){const l=[...list], last=l.length>3?[l.pop()]:[], big=l.shift(), beside=l.splice(0,2), mid=l.splice(0,4);return {big,beside,mid,small:[...l,...last]};}
 const picOf=(d,hill)=>d==='mountain'&&hill?hill:PICS[d]?.[0]||'copper';
@@ -32,8 +51,8 @@ const ICONS={map:'<path d="M12 21.500s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z
 const icon=(...ids)=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[ids.find(k=>ICONS[k])]||gear}</svg>`;
 /* One tile: a drawing, a word or two, and a line about it where there is room. `d` is a section, or a page or link when `kind` says so. Bars (small) and slabs have no picture. */
 function card(d,i,{title,line,note,hill,kind='door',size='mid',pic,door,more},esc){
-  const go=kind==='go'?`a href="#${d}" data-leave`:`button data-${kind}="${d}"`, bare=size==='small'||size==='slab', face=bare?'':d==='map'?'<canvas></canvas>':`<img src="${PIC(pic||picOf(door||d,hill))}" alt="" decoding="async" style="object-position:${PICS[door||d]?.[1]||'50% 50%'}">`, say=note||line;
-  return `<${go} class="tile ${size}" style="--i:${i}">${bare?'':`<span class="face">${face}</span>`}<span class="words">${icon(d.replace('@',''),door)}<b>${esc(title)}</b>${more?`<small class="inside">${more.map(t=>`<span>${esc(t)}</span>`).join('')}</small>`:say?`<small>${esc(say)}</small>`:''}</span></${kind==='go'?'a':'button'}>`;
+  const go=kind==='go'?`a href="#${d}" data-leave`:`button data-${kind}="${d}"`, bare=size==='small'||size==='slab', face=bare?'':d==='map'?'<canvas></canvas>':`<img src="${PIC(pic||picOf(door||d,hill))}" alt="" decoding="async" style="object-position:${PICS[door||d]?.[1]||'50% 50%'}">`, say=kind==='page'&&(size==='mid'||size==='beside')?note||line:line||note, now=line&&note&&(size==='slab'||size==='big')?note:''; // where there is room: what it is, and under it what it is set to now
+  return `<${go} class="tile ${size}" style="--i:${i}">${bare?'':`<span class="face">${face}</span>`}<span class="words">${icon(d.replace('@',''),door)}<b>${esc(title)}</b>${more?`<small class="inside">${more.map(t=>`<span>${esc(t)}</span>`).join('')}</small>`:say?`<small>${esc(say)}</small>`:''}${now?`<small class="now">${esc(now)}</small>`:''}</span></${kind==='go'?'a':'button'}>`;
 }
 // The picture of the place a contest is held at.
 const placeOf=(run,mountain)=>PIC(COURSE_PICS[run]||mountain||'contest');
@@ -72,5 +91,5 @@ function makeLens(doc){
   box.innerHTML=`<svg width="0" height="0">${lens('iceLens',34)}${lens('icePane',110)}</svg>`; // small buttons, and whole pages
   doc.body.append(box);
 }
-root.DECK={card,bento,FRONT,MORE,icon,wake,canBend,makeLens,picOf,placeOf,PIC,PICS,VIEWS,SHADES};if(typeof module!=='undefined')module.exports=root.DECK;
+root.DECK={card,SAY,bento,FRONT,MORE,icon,wake,canBend,makeLens,picOf,placeOf,PIC,PICS,VIEWS,SHADES};if(typeof module!=='undefined')module.exports=root.DECK;
 })(globalThis);

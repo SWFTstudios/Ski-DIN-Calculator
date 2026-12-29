@@ -98,6 +98,6 @@ const makeGuestBook = app => {
     async got(id) { if (Object.values(mine).some(s => s.id === id)) return null; const had = list.some(g => g.id === id); try { const g = await fetchOne(id); return had ? null : g.card; } catch (e) { console.warn(e); return null; } },
     // The name over one of the riders. world.js fills it in and moves it.
     tag() { const el = document.createElement('span'); el.className = 'ghost'; el.hidden = true; el.style.setProperty('--c', '#ceff29'); el.translate = false; el.append(document.createElement('b'), document.createElement('i')); $('crewTags').append(el); return el; },
-    menu: { title: 'Friends’ riders', note: () => off ? 'Off' : list.length ? `${list.filter(g => g.on).length} may turn up` : 'Friends, ridden by the computer', html: () => `<div id="guestPage">${inside()}</div>`, wire }
+    menu: { title: 'Friends’ riders', note: () => off ? 'Off' : list.length ? `${list.filter(g => g.on).length} may turn up` : '', html: () => `<div id="guestPage">${inside()}</div>`, wire }
   };
 };

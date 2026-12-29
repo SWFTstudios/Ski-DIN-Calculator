@@ -216,6 +216,6 @@ export function makeBuilder(app){
       app.sheet(`<div class="rideSettings"><div class="brand"><h2>${esc(p.name)}</h2><button data-shut>Not now</button></div><p>A friend built this park on the ${HILLS[p.run[4]].name.toLowerCase()}: ${count(p)}.</p>${sc?sheetHtml(sc,app.speed,false):''}<button class="main" id="parkGo">Ride it</button><small>${had?'You already have it':'It goes'} in Build a park, where you can change your own copy.</small></div>`);
       document.getElementById('parkGo').onclick=async()=>{const mineNow=had||(list.length<FULL?keep({...p,from:true}):p);app.shut();if(await app.run(mineNow.run))app.ride();};
     },
-    menu:{title:'Build a park',note:()=>list.length?list.length===1?'1 park':list.length+' parks':'New',html:()=>`<p>Set out jumps, rails and boxes on your own hill, ride it, and send it to friends.</p><div id="parkPage">${inside()}</div>`,wire}
+    menu:{title:'Build a park',note:()=>list.length?list.length===1?'1 park':list.length+' parks':'',html:()=>`<p>Set up jumps, rails and boxes on your own hill, session it, and send it to the homies.</p><div id="parkPage">${inside()}</div>`,wire}
   };
 }
