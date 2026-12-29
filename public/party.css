@@ -33,7 +33,7 @@ body.splitPanel #partyPanel{display:grid}
 #partyPanel .main{min-height:58px;border:0;background:#c62a1c;color:#fff;font-size:20px;font-weight:700}
 #partyPanel .join{display:grid;gap:10px;padding:14px 0;border-block:1px solid #3d484e}
 #partyPanel .scan{display:grid;grid-template-columns:minmax(130px,46%) 1fr;gap:14px;align-items:center}#partyPanel .scan svg{display:block;width:100%;border-radius:8px}#partyPanel .scan b{display:block}
-#partyPanel .code{font-size:20px;letter-spacing:.1em;color:#f2b84b;user-select:all;-webkit-user-select:all}
+#partyPanel .code{font-size:26px;letter-spacing:.1em;color:#f2b84b;user-select:all;-webkit-user-select:all}
 #partyPanel label{display:grid;gap:6px;font-weight:600}#partyPanel select{min-height:46px;width:100%}
 #partyPanel ol{margin:0;padding:0;list-style:none}#partyPanel li{display:flex;justify-content:space-between;padding:8px 0 8px 12px;border-left:6px solid var(--c);margin-bottom:6px;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
 #partyPanel .row{display:flex;flex-wrap:wrap;gap:8px}#partyPanel .row button{flex:1 1 auto;padding:6px 12px}
@@ -45,7 +45,7 @@ body.splitPanel #partyPanel{display:grid}
 .qrScan{display:grid;gap:12px;justify-items:center;width:100%;margin-block:12px}.qrScan p{margin:0;text-align:center}.qrView{position:relative;width:min(100%,46dvh,360px);aspect-ratio:1;overflow:hidden;border-radius:8px;background:#0b0e0f}.qrView video{width:100%;height:100%;object-fit:cover;display:block}.qrView i{position:absolute;inset:12%;border:3px solid var(--acct,#ceff29);border-radius:12px;pointer-events:none}.qrView[hidden]{display:none}#padCam{width:100%}#phoneMore summary{display:grid;place-items:center;min-height:48px;margin-top:12px;padding:0 14px;border:1px solid #ffffff55;border-radius:4px;font-weight:600;list-style:none;cursor:pointer}#phoneMore summary::-webkit-details-marker{display:none}#phoneMore[open] summary{margin-bottom:12px}
 #phonePage,.phoneScan{display:grid;gap:12px;justify-items:start}#phonePage p,.phoneScan p{margin:0}
 .phoneScan .scan{display:grid;grid-template-columns:minmax(150px,210px) minmax(0,1fr);gap:16px;align-items:center}.phoneScan .scan svg{display:block;width:100%;border-radius:8px}
-.phoneScan .code{font-size:24px;letter-spacing:.12em;color:var(--acct);user-select:all;-webkit-user-select:all}
+.code i{display:inline-block;width:.5em}.phoneScan .code{display:block;margin-top:6px;font-size:clamp(34px,4.6vw,64px);line-height:1.1;letter-spacing:.12em;color:var(--acct);user-select:all;-webkit-user-select:all}
 .pauseMenu button.inline{display:inline;width:auto;min-height:44px;padding:0 4px;border:0;background:none;color:var(--acct);text-decoration:underline;font:inherit;font-weight:700}
 .phoneOn #keyBar{display:none!important}
 #partyPanel .modeTag{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:650;color:var(--acct,#ceff29)}.modeTag svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2}

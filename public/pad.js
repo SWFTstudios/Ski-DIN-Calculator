@@ -2,13 +2,13 @@
    If you play on this phone too, your rider comes along. */
 {
 const $=id=>document.getElementById(id), read=k=>{try{return JSON.parse(localStorage.getItem(k));}catch{return null;}}, NAME='laps-pad-name', KEY='laps-pad-key';
-let me=read('laps-v1'), code='', wire=null, direct=null, status={state:'',seat:null}, lit=false, state='';
+let me=read('laps-v1'), code='', wire=null, direct=null, status={state:'',seat:null}, lit=false, met=false, state='';
 const keep=(k,v)=>{try{localStorage.setItem(k,v);}catch{}}, kept=k=>{try{return localStorage.getItem(k)||'';}catch{return '';}};
 const name=()=>($('name').value.trim()||kept(NAME)||me?.name||'').slice(0,16);
 // One key a phone, so it gets its own rider back after a lock or a reload.
 let key=kept(KEY);if(!/^[0-9a-f]{24}$/.test(key))keep(KEY,key=LINK.key());
 const hello=()=>({t:'pad',key,name:name(),...me?.ready?{own:true,sport:me.sport,goofy:!!me.goofy,poles:!!(me.poles??me.disc!=='park'),look:{jacket:me.jacket,pants:me.pants,helmet:me.helmet,skin:me.skin,kit:me.kit,wear:me.wear}}:{}});
-const WHY={full:'That screen already has all the phones it can take.',gone:'That code has run out. Use the one on the screen now.',moved:'This controller is open in another tab.'};
+const WHY={wrong:'No big screen has that code. Check each letter, or scan it.',full:'That screen already has all the phones it can take.',gone:'That code has run out. Use the one on the screen now.',moved:'This controller is open in another tab.'};
 
 // Only plain words and numbers from the screen, whoever sent them.
 const word=(v,n=120)=>typeof v==='string'?v.slice(0,n):'';
@@ -74,16 +74,16 @@ async function line(){ // the quick way, when both are on the same wifi
   try{const d=await LINK.call(m=>wire?.say({t:'say',d:m}),d=>{if(d?.feel)feel(d.feel);});if(wire&&lit)direct=d;else d.close();}catch{}
 }
 function connect(c){
-  leave();code=c;history.replaceState(null,'','#'+c);
+  leave();met=false;code=c;history.replaceState(null,'','#'+c);
   wire=LINK.wire(c,hello,{
     word:m=>{
-      if(m.t==='you'){lit=!!m.lit;if(lit)line();}
+      if(m.t==='you'){met=true;lit=!!m.lit;if(lit)line();}
       else if(m.t==='lit'){lit=true;line();}
       else if(m.t==='dark'){lit=false;}
       else if(m.t==='say'&&m.d){if(m.d.feel){feel(m.d.feel);return;}if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){if(m.d.state!==status.state)byHand=false;status={all:m.d,state:m.d.state,cursor:!!m.d.cursor,field:tidyField(m.d.field),game:tidyGame(m.d.game),solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,wipe:!!m.d.wipe,pad:tidyPad(m.d.pad),list:tidyList(m.d.list),views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
       show();
     },
-    state:(s,why)=>{state=s;if(s==='over')return leave(WHY[why]);show();}
+    state:(s,why)=>{state=s;if(s==='over')return leave(WHY[why==='gone'&&!met?'wrong':why]);show();}
   });
   show();awake();
 }
