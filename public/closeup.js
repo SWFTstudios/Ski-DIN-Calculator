@@ -24,7 +24,7 @@ export function bodyFor(look,seed=0){
 }
 /* Everything about person `p` as the numbers of a rider. `beat` is where the music is, `me` where you stand, `snap` puts them there at once. */
 export function act(q,p,dt,{beat=0,y=0,snap=false}={}){
-  q.prone=lying(p);q.toss=p.toss||0;q.tossHand=p.tossHand;
+  q.prone=lying(p);q.toss=p.toss||0;q.tossHand=p.tossHand;q.ouch=p.ouch||0;q.ouchAt=p.ouchAt;q.ouchSide=p.ouchSide;q.ouchFront=p.ouchFront;
   const idle=p.meeting||p.with&&p.doing==='walk', doing=idle&&!p.swing?'stand':p.doing, hang=p.swing?DANCE:p.with||p.meeting?(p.h?HANGS[doing]||0:0):doing==='eat'&&!p.h?0:HANGS[doing]||0, slow=snap?1e9:dt;
   Object.assign(q,{foot:true,surface:'snow',s:p.s,x:p.x,y,base:0,turn:p.way,yaw:p.way,v:p.v||0,haul:0});q.sway+=dt*2.8;
   q.time=(q.time||0)+dt;if(q.v>.02)q.stride+=dt*gait(q).beat*Math.min(1,q.v/.2);

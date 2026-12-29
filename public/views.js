@@ -31,6 +31,8 @@ export function makeLook(){
     // Riding, the eyes come back to the line by themselves. Standing or walking, they stay where you put them.
     if(!p.foot&&!look.drag&&p.v>1.5&&look.idle>(eye?.12:.8)){look.a=ease(look.a,0,eye?6:3,dt);look.e=ease(look.e,0,eye?6:3,dt);}
   };
+  // Keeps somebody in the middle for as long as you hold the throw (crowdlife.js), and only then. `to` is where they are, from the way you go.
+  look.follow=(to,dt,eye,foot)=>{const off=Math.atan2(Math.sin(to-look.a),Math.cos(to-look.a));look.a+=off*(1-Math.exp(-6*dt));look.idle=0;look.home=false;look.limit(eye,foot);};
   return look;
 }
 /* Someone riding behind you with a camera. They go over everything you went over, a moment later: still down on the ramp when you leave
