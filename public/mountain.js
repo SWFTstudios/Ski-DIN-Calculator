@@ -252,13 +252,13 @@ attribute float soft;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;
             diffuseColor.rgb*=1.-busy_*(.035+.10*clamp(length(step_.xy),0.,1.))*vec3(1.08,1.,.9); }`)
         .replace('#include <normal_fragment_maps>', `vec3 plain_=normal;
           #include <normal_fragment_maps>
-          normal=normalize(mix(normal,plain_,max(max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),.72*max(deep_,ice_)),.7*smoothstep(.04,.16,1.-dot(plain_,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))))); if(busy_>0.)normal=normalize(mix(normal,plain_,.75*busy_)); // riders flatten the groomer's ridges
+          normal=normalize(mix(normal,plain_,max(max((1.-wild)*max(worn_*.8,smoothstep(.08,.34,vSoft)),max(.96*deep_,.72*ice_)),.7*smoothstep(.04,.16,1.-dot(plain_,(viewMatrix*vec4(0.,1.,0.,0.)).xyz))))); if(busy_>0.)normal=normalize(mix(normal,plain_,.75*busy_)); // riders flatten the groomer's ridges
           { vec3 ax=(viewMatrix*vec4(1.,0.,0.,0.)).xyz,az=(viewMatrix*vec4(0.,0.,1.,0.)).xyz;normal=normalize(normal-ax*rode.x-az*rode.y+(ax*step_.x+az*step_.y)*busy_*.45);
-            // The wind leaves deep snow in soft pillows with faint ripples across them.
-            if(deep_>0.){ vec3 w=texture2D(normalMap,vSnow.xz*vec2(.13,.21)).xyz*2.-1.;normal=normalize(normal-(ax*w.x*1.05-az*w.y*.6)*deep_); }
+            // Nobody has touched the deep snow: only big soft swells the wind left. The blurred copies of the picture (the 3.) keep small lumps out of it.
+            if(deep_>0.){ vec3 w=texture2D(normalMap,vSnow.xz*vec2(.035,.055),3.).xyz*2.-1.;normal=normalize(normal-(ax*w.x*.55-az*w.y*.4)*deep_); }
             // Up close, strong computers also show the crust: clumps and single grains.
             if(fine>0.){ float px=length(fwidth(vSnow.xz)),near=smoothstep(.035,.004,px);if(near>0.){ vec2 k=(texture2D(lines,vSnow.zx*1.7).xy*2.-1.004)*.42+(texture2D(lines,vSnow.xz*vec2(-5.3,5.3)).xy*2.-1.004)*.30*smoothstep(.012,.002,px);
-              normal=normalize(normal-(ax*k.x+az*k.y)*near*fine); } } }`)
+              normal=normalize(normal-(ax*k.x+az*k.y)*near*fine*(1.-.75*deep_)); } } }`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           // Sun on snow is a warm white. Shade is a soft grey blue, never as blue as the sky that lights it.
           reflectedLight.directDiffuse*=vec3(1.16,1.13,1.08);
@@ -272,7 +272,7 @@ attribute float soft;varying float vSoft;varying vec3 vSnow;varying vec2 vPatch;
           outgoingLight*=1.-.08*fine; // the richer picture keeps more room for texture on the brightest slopes
           outgoingLight=mix(outgoingLight,.68+.32*(1.-exp((.68-outgoingLight)/.32)),step(.68,outgoingLight));
           // Crystals brighter than white, each with its own tint. The lens turns these into glints.
-          if(fine>0.)outgoingLight+=sparks(vSnow,normalize(vViewPosition))*min(1.,dot(reflectedLight.directDiffuse,vec3(.45)))*fine;
+          if(fine>0.)outgoingLight+=sparks(vSnow,normalize(vViewPosition))*min(1.,dot(reflectedLight.directDiffuse,vec3(.45)))*fine*(1.-.6*deep_);
           #include <opaque_fragment>`); };
     m.customProgramCacheKey = () => 'snow'; return m; };
   return snowMats = [mat(cord, .42, 0), mat(powder, .8, 1), mat(soleMap(), 1, 1)]; // the third is for the inside of prints (prints.js)

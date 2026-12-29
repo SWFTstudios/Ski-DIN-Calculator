@@ -383,7 +383,7 @@ function chooseStop(p,dt,course){
   p.stopping=to||(p.check>0?'check':'');
   const chop=chopping(p,to==='chop',pull,dt);
   if(chop&&to!=='hockey'){p.check=Math.min(p.check,-PAUSE*.5);p.slash=follow(p.slash,chop.slash,26,dt);p.plow=follow(p.plow,to==='pizza'?pull:0,7,dt);p.brake=follow(p.brake,chop.brake,18,dt);return;}
-  const wave=p.check>0?Math.sin(pi*p.check/SWISH):0, deep=1-.22*p.soft;
+  const wave=p.check>0?Math.sin(pi*p.check/SWISH):0, deep=1-.22*ridden(p);
   const across=to==='hockey'?1:wave*.72, fast=to==='hockey'?10:16;
   p.slash=follow(p.slash,p.slashSide*across*deep,across?fast:9,dt);
   p.plow=follow(p.plow,to==='pizza'?pull:0,7,dt);
@@ -730,7 +730,7 @@ function shove(p,drive,board,poles){
   return work*(board?3.2*(1-.55*Math.cos(p.phase)):poles?5.6*(1-.6*Math.cos(p.phase)):(p.mono?1.9:4.6)*(1-.4*Math.cos(2*p.phase)));
 }
 // How fast the arms and legs go round. Short quick strokes get you off the line, longer ones keep you rolling.
-const strokes=p=>(7.3-.22*Math.min(p.v,8))*(p.v<2&&(p.grade>.1||p.soft>.7)?.72:1), cadence=p=>p.poling?strokes(p):5+p.v*.3;
+const strokes=p=>(7.3-.22*Math.min(p.v,8))*(p.v<2&&(p.grade>.1||ridden(p)>.7)?.72:1), cadence=p=>p.poling?strokes(p):5+p.v*.3;
 function pump(p,dt,poles){const was=p.phase, rate=cadence(p);p.phase+=dt*rate;POLE.pin(p,was,rate,dt,p.poling&&poles);}
 function pipeSnow(p,course,f,dt,board,poles,drive,tuck){
   if(!p.gasReady&&!p.way&&(p.gasWait+=dt)>=LETGO)p.gasReady=true;
@@ -1099,7 +1099,7 @@ function contact(p,course,rail,rideOn=false,tube=null,twin=null){
     } else if(canStep(p,{v:along,hit,lean:p.pitch,most})&&!(p.lost&SKIS))keepUp(p,byWhat(p),p.saveSide||1,.7);
     else {p.v*=.8;p.down=Math.max(p.down,.55);if(!fall(p,along*1.1,hit,0,course,came)&&p.lost&SKIS)fall(p,9,0,0,course,came);}
     if(p.own&&!tube&&!rideOn&&!p.slip&&!p.taught&&p.airTime>.12&&meet(p,course,hit)>.45&&!p.chain.length)announce(p,'Landed half on');
-    p.yaw=snap;p.impact=clamp(hit/7,.12,1);{const soft=course.snow(p.s,p.x), d=depthOf(soft);plunged(p,d,hit);if(p.plunge>.05)p.soft=Math.max(p.soft,soft);p.sinkV+=d*Math.min(3,.5*hit)*(1+.5*p.plunge);}
+    p.yaw=snap;p.impact=clamp(hit/7,.12,1);{const soft=course.snow(p.s,p.x), d=depthOf(soft);plunged(p,course.firm?depthOf(course.firm(p.s,p.x)):d,hit);if(p.plunge>.05){p.soft=Math.max(p.soft,soft);if(course.firm)p.firm=Math.max(p.firm??0,course.firm(p.s,p.x));}p.sinkV+=d*Math.min(3,.5*hit)*(1+.5*p.plunge);}
   }
   if(!rail)p.swap=null;
   if((miss||p.slip)&&p.huck)p.lastHuck={at:p.huck.name,fell:true,score:0,parts:[]};
@@ -1447,7 +1447,7 @@ function walk(p,course,dt){
   const cs=Math.cos(going(p)), sn=Math.sin(going(p)), g=(course.height(p.s+.4*cs,p.x+.4*sn)-course.height(p.s-.4*cs,p.x-.4*sn))/.8;
   if(p.jog)p.run=true; // the Run button stays on, Shift is only while held
   // Deep snow comes up to the knee: every step has to be lifted out and pushed in again, so you wade.
-  p.wade=follow(p.wade,p.hop?0:depthOf(course.snow(p.s,p.x)),5,dt);
+  p.wade=follow(p.wade,p.hop?0:depthOf((course.firm||course.snow)(p.s,p.x)),5,dt);
   p.grade=g;const slow=slowed(p,course,going(p));let {pace}=gait(p);pace=mix(pace,slow.pace*(p.haul?.9:1),slow.on)*slow.k*Math.max(0,1-.6*p.soak-.8*Math.max(0,p.soak-.3));
   // Nobody is at full speed, or stopped, from one step to the next. In the air you keep the speed you left with.
   const want=size>.05?cut?.6:pace*size*(1-.35*Math.min(1,Math.abs(by)))*(1-.62*clamp(p.duck/.6,0,1))*(1-.25*Math.abs(p.past)):0;effortful(p,dt,size);p.haste=follow(p.haste,p.fly>0||p.prone?0:clamp((want-p.v)/2.6,-1,1),7,dt);
@@ -1470,8 +1470,11 @@ export const COVER=.24, depthOf=soft=>{const t=clamp((soft-.3)/.6,0,1);return t*
 /* You ride deep snow like a slow spring. Speed lifts you towards the top, and the pillows the wind left lift you and
    let you down. Leaning into a turn or landing presses you down, and letting go
    at the end of the turn floats you back up, a little higher than you started. */
+/* How soft the snow is to ride on. Nearly always that is how soft it is (`soft`). On the heli-ski lines it lies deep but carries you fast, so there
+   it is less (`firm`, from course.firm). Speed, turning and landings go by this one; the trench, the float and the body go by `soft`. */
+export const ridden=p=>p.firm??p.soft;
 function floating(p,dt){
-  const d=depthOf(p.soft)*clamp(sinks(p),.5,1.5), to=d*(.24-.29*clamp(p.v/15,0,1)+.085*pillow(p.s,p.x)*clamp(p.v/8,0,1)+.21*p.edge*p.edge+.07*clamp(p.load-1,-1,2)+.12*Math.abs(p.slash)*(1-.8*p.chop)-.05*p.chop+.34*p.plunge);
+  const d=depthOf(p.soft)*clamp(sinks(p),.5,1.5), to=d*(.24-.36*clamp(p.v/15,0,1)+.1*pillow(p.s,p.x)*clamp(p.v/8,0,1)+.33*p.edge*p.edge+.07*clamp(p.load-1,-1,2)+.12*Math.abs(p.slash)*(1-.8*p.chop)-.05*p.chop+.34*p.plunge);
   p.sinkV+=((to-p.sink)*62-p.sinkV*6.4)*dt;p.sink=clamp(p.sink+p.sinkV*dt,-.17*d,(.44+.3*p.plunge)*d);
   if(d<.01)p.sink=p.sinkV=0;else if(p.sink<=-.17*d||p.sink>=(.44+.3*p.plunge)*d)p.sinkV=0;
 }
@@ -1564,7 +1567,7 @@ const PLOUGH=.011, float=p=>p.board?.78:clamp(1-(p.skiWidth-.088)*7,.75,1.2), si
 /* How hard the snow stops you, m/s². Edges set across firm snow bite hardest. In deep snow a wedge hardly works, while sideways skis
    push up a pile that stops you faster the faster you hit it. */
 function stopping(p){
-  const across=Math.abs(p.slash), soft=p.soft;
+  const across=Math.abs(p.slash), soft=ridden(p);
   return p.brake*(5.3*(1-across)*(1-.5*soft)+across*(8.4-1.6*soft+.014*soft*p.v*p.v)+p.chop*(1.5+.45*p.v)); // chop turns dig in harder the faster you come at them, and settle at a jog
 }
 function drag(p,tuck){return .5*AIR*(TALL+(TUCK-TALL)*tuck)*p.tall/p.kg;}
@@ -1784,8 +1787,8 @@ function tick(p,course,dt,board,poles){
     // A stick still back from a flip or a press gets a moment to let go. Held longer than that, it is asking to stop.
     if(!p.gasReady&&!p.way&&(p.gasWait+=dt)>=LETGO)p.gasReady=true;
     if(p.gasReady||p.way)p.gasWait=0;
-    p.soft=follow(p.soft,course.snow(p.s,p.x),9,dt);
-    const soft=p.soft, across=Math.abs(p.slash);
+    p.firm=course.firm?follow(p.firm??0,course.firm(p.s,p.x),9,dt):null;p.soft=follow(p.soft,course.snow(p.s,p.x),9,dt);
+    const soft=ridden(p), across=Math.abs(p.slash);
     if(course.open)heading(p,course,dt);
     const slower=settingUp(p,course);p.setting=slower>0;
     {const c=Math.cos(going(p))*5, n=Math.sin(going(p))*5;p.steep=follow(p.steep,(course.height(p.s-c,p.x-n)-course.height(p.s+c,p.x+n))/10,1.4,dt);}

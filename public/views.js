@@ -6,7 +6,7 @@ import {REACH,front} from './neck.js';
 import {along as alongRail,beside as besideRail} from './freeride.js';
 import {shake} from './headcam.js';
 import {GLASS,FRAMES,makeGoggles} from './goggles.js';
-import {SIGHT,makeSight} from './sight.js';
+import {SIGHT,makeSight,inDeep} from './sight.js';
 import {LAID,makeRich} from './rich.js';
 import {landings} from './chop.js';
 import {reaches} from './tremor.js';
@@ -247,7 +247,7 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   const tails=!r.board&&!air?.245*behind*T.MathUtils.smoothstep(cam.aspect,.62,1.4):0;
   mem.tails=ease(mem.tails??tails,tails,8,dt);
   mem.wall=ease(mem.wall??0,p.wall||0,12,dt);const up=Math.abs(mem.wall)>.01, tilt=p.foot?0:Math.atan(course.pitch(p.s+3,p.x))*Math.cos(mem.wall), over=Math.abs(p.pitch);
-  mem.down=ease(mem.down,(air?-.34:p.foot?p.act?p.act===2?p.actT<.8?-.85:-.3:p.actT<.5?-.66:-.3:p.fly>0?-.34:-.14-.12*Math.abs(p.stepping||0):-.27-GLIMPSE*(p.chop||0))+tilt*(air?.8:1),6,dt);
+  mem.down=ease(mem.down,(air?-.34:p.foot?p.act?p.act===2?p.actT<.8?-.85:-.3:p.actT<.5?-.66:-.3:p.fly>0?-.34:-.14-.12*Math.abs(p.stepping||0):-.27-GLIMPSE*(p.chop||0)-(r.board?.18:.1)*inDeep(p))+tilt*(air?.8:1),6,dt);
   eye.setFromAxisAngle(Y,bend);
   if(up)eye.multiply(q.setFromAxisAngle(Z,mem.wall*.82)); // on the wall of a halfpipe the hill is beside you
   if(air)eye.multiply(q.setFromAxisAngle(axis.set(Math.cos(p.axis),0,Math.sin(p.axis)),p.pitch*T.MathUtils.lerp(.55,1,T.MathUtils.smoothstep(over,1.2,2.2))));
@@ -266,6 +266,8 @@ export function firstPerson(cam,r,p,course,look,mem,dt,steady=false,much=steady?
   {const j=r.joints();un.copy(eye).invert();let lift=0;
     for(const at of j.shoulders){to.copy(at).applyMatrix4(r.body.matrixWorld).sub(cam.position).applyQuaternion(un);const far=-to.z+.05*r.H;lift=Math.max(lift,(to.y+.075*r.H+.75*Math.max(0,far))*T.MathUtils.smoothstep(far,0,.1*r.H));}
     lift=clamp(lift,0,T.MathUtils.lerp(.12,.07,behind)*r.H);mem.lift=ease(mem.lift??lift,lift,10,dt);cam.position.addScaledVector(to.set(0,1,0).applyQuaternion(eye),mem.lift);cam.rotateX(-.6*mem.lift*behind);}
+  // In deep snow you peer over your own chest at your tips.
+  mem.peer=ease(mem.peer??0,p.foot||up?0:inDeep(p),4,dt);if(mem.peer>.001)cam.position.addScaledVector(to.set(0,0,-1).applyQuaternion(eye).setY(0).normalize(),(r.board?.15:.11)*r.H*mem.peer);
   r.clear(cam.position,ROOM);
   r.inside(true); // Keep the same mask through switch, including during replay cuts.
   // Going down, the world tips with you, about half of what it really does so nobody feels sick, and your eyes stay out of the snow.
