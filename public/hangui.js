@@ -17,15 +17,17 @@ export function makeHangUI({world,online,about,lift,rest,shop,shelf,clear,card,p
   const free=p=>!!p?.foot&&!p.fix&&!p.tumble&&!p.seated&&!p.crawling;
   function look(p){const w=world();return offers=!free(p)||talk()?[]:sorted([...w.doable?.list(p)||[],...H()?.on?H().offers():[]]);}
   function draw(){
-    const p=world()?.stats();money(p);if(lines===true&&!online.company)lines=false;const t=talk(), key=t?JSON.stringify([t.name,t.level,t.you,t.line,t.answers,t.tags,t.over,t.note,t.heart,t.pic,at]):'';if(key===drawn)return;const was=!!drawn;drawn=key;
+    const p=world()?.stats();money(p);if(lines===true&&!online.company)lines=false;const t=talk(), key=t?JSON.stringify([t.name,t.level,t.you,t.line,t.answers,t.tags,t.over,t.note,t.heart,t.pic,t.needs?.of.map(n=>Math.round(n.v*20)),t.needs?.want?.k,at]):'';if(key===drawn)return;const was=!!drawn;drawn=key;
     card.hidden=!t;card.classList.toggle('small',!!t?.over);document.body.classList.toggle('duo',!!t?.over);document.body.classList.toggle('chatting',!!t);document.body.classList.toggle('shopping',!!t&&!!(H()?.goods?.open||H()?.teller));if(!!t!==was&&p){clear();hush=performance.now();}if(!t)return;
     const el=(tag,text,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;}, head=el('header'), name=el('b',t.name);
     if(t.line)name.translate=false;head.append(name);if(t.level>=0){const pips=el('span','','pips');pips.setAttribute('role','img');pips.setAttribute('aria-label',t.levelName);for(let i=1;i<4;i++)pips.append(el('i','',i<=t.level?'on':''));if(t.heart)pips.append(el('b','♥','love'));head.append(pips,el('small',t.note||(t.mood?`${t.levelName} · ${t.mood}`:t.levelName)));}else if(t.note)head.append(el('small',t.note));
     if(t.pic){const i=el('i','','pic');i.setAttribute('aria-hidden','true');i.style.cssText=t.pic;head.prepend(i);}
     const x=el('button',t.bye||'Bye','bye');x.onclick=shut;head.append(x);
+    // What they want and need: four bars, and in words what would make their day.
+    let wants=null;if(t.needs){wants=el('div','','needs');const {of,want}=t.needs;for(const n of of){const b=el('span','',n.k===want?.k?'low':''), i=el('i');b.setAttribute('role','img');b.setAttribute('aria-label',`${n.name}: ${n.v<.25?'very low':n.v<.42?'low':n.v<.75?'good':'full'}`);i.style.setProperty('--n',Math.max(.04,n.v).toFixed(2));b.append(el('b',n.name),i);wants.append(b);}if(want)wants.append(el('small',want.say));}
     const say=el('div','','say');say.setAttribute('aria-live','polite');if(t.you)say.append(el('p',t.you,'you'));for(const l of t.line.split('\n').filter(Boolean))say.append(el('p',l));
     const list=el('div','',lines?'answers lines':'answers');t.answers.forEach((a,i)=>{const b=el('button','',i===at?'at':''), [mood,hint]=t.tags?.[i]||[];b.append(el('span',a));if(hint)b.append(el('small',hint));if(mood){b.dataset.mood=mood;b.append(el('em',MOODS[mood][0]));}b.onclick=()=>pick(i);list.append(b);});
-    card.replaceChildren(head,...t.line?[say]:[],...t.answers.length?[list]:[]);
+    card.replaceChildren(head,...wants?[wants]:[],...t.line?[say]:[],...t.answers.length?[list]:[]);
   }
   const run={hang0:()=>offers[0]?.run(),hang1:()=>offers[1]?.run(),hang2:()=>offers[2]?.run(),hangUp:()=>H().stand(),hail:()=>H().greet(),gestures:()=>{lines='gestures';at=0;draw();},lines:()=>{lines=true;at=0;draw();}};
   return {draw,run,

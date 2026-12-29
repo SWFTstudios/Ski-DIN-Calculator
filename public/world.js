@@ -45,6 +45,8 @@ import {makeHangout} from './hangout.js';
 import {makeDoable} from './reach.js';
 import {carry} from './hangview.js';
 import {SAL_IS,makeFriends,whosHere} from './smalltalk.js';
+import {makeNeeds} from './needs.js';
+import {makeContacts} from './contacts.js';
 import {makeTape,makePlayer,distanceIndex} from './replay.js';
 import {makeStudy,guestOf,cleanStyle,inWords} from './style.js';
 import {pack,open as unpack,makeInbox,plain} from './net.js';
@@ -727,7 +729,7 @@ export function makeWorld(canvas, { hud, labels, input, run, taped, hear, turned
     splat:(k,at)=>{if(!at){if(firstView()&&watery)wet.splat(.55);return;}const d=Math.hypot(at[0]-cam.position.x,at[1]-cam.position.y,at[2]-cam.position.z);P.splatK=k*Math.max(0,1-d/30);P.splats=(P.splats||0)+1;},
     side:(x,z)=>v3.set(x,cam.position.y,z).applyMatrix4(cam.matrixWorldInverse).x,
     spot:(x,y,z,exact=false)=>{const w=canvas.clientWidth, h=canvas.clientHeight;v3.set(x,y,z).project(cam);if(v3.z>1)return null;const [a,b]=bent(v3.x,v3.y,sightOpen,cam), X=(a+1)/2*w, Y=(1-b)/2*h;if(exact)return X<0||X>w||Y<0||Y>h?null:[X,Y];const m=Math.min(136,w*.3+16);return X<-40||X>w+40||Y<40||Y>h-20?null:[Math.max(m,Math.min(w-m,X)),Math.max(96,Y)];}});
-  hang.social=social;
+  hang.social=social;hang.needs=makeNeeds();hang.contacts=makeContacts({friends:pals,needs:hang.needs});hang.bases=()=>(villageOf(course)?.bases||[]).map(b=>b.name);
   /* A tap on somebody (not a drag): you want something from them. At the base that is a talk (hangout.js), on the hill they say hello and your snowball goes to them.
      `x` and `y` are on the picture. Whoever is drawn closest to your finger, within about a fingertip. */
   function tapOn(x,y){
