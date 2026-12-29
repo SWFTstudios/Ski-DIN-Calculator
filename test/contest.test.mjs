@@ -61,9 +61,14 @@ test('Slopestyle, halfpipe and big air are one rider at a time, and the gate sta
     m.line();if(m.waiting)assert.equal(m.waiting,m.table().at(-1).you?m.waiting:m.table().at(-1).name,'the best one goes last');
   }
 });
-test('The final of the jam: everybody else is down, Rook is first and you are third with one run left',async()=>{
-  const course=await courseOf(JAM.event), who=field('slopestyle',people(),{names:JAM.names}), m=makeMatch({event:JAM.event,bots:people(),course,me:{},who,runs:1,board:JAM.board});assert.equal(who.length,5);
-  m.line();assert.equal(m.waiting,'');assert.deepEqual(m.table().slice(0,3).map(o=>o.name),['Rook','Cade','You']);assert.equal(m.standing().place,3);assert.ok(m.rivals.every(r=>r.stands&&r.b.p.s>JAM.event.to));
+test('The competition in the story: two real runs, you go last, and three people pass you before that',async()=>{
+  const course=await courseOf(JAM.event), idle={s:4,stats:{falls:0},feat:null,v:9,surface:'snow'};
+  for(const mark of [2,50,99]){
+    const who=field('slopestyle',people(),{names:JAM.names}), m=makeMatch({event:JAM.event,bots:people(),course,me:{},who,runs:2,passed:true});assert.equal(who.length,5);
+    m.line();while(m.waiting)m.step(1/60,idle);while(m.t<0)m.step(1/60,idle);m.step(1/60,{...idle,done:true});while(!m.settle(50));assert.ok(m.over&&!m.last);
+    m.me.runs[0].score=mark;m.line();while(m.waiting)m.step(1/60,idle);assert.ok(m.last&&!m.over&&m.rivals.every(r=>r.runs.length===2),'everybody else is down');assert.ok(m.rivals.every(r=>r.b.lead===undefined),'lead is whom somebody rides with (crowd.js)');
+    const at=m.standing().place, best=m.table().map(o=>o.best);assert.ok(mark<50?at>=4:at===4,`${mark}: ${at}`);assert.ok(best[0]<=100&&best[2]>mark);
+  }
   assert.ok(!eventsIn(RUNS).some(e=>e.id==='jam'));const last=course.features.filter(f=>f.kind==='jump').at(-1);assert.ok(course.features.every(f=>f.kind==='roller'||f.s<=last.s));
   const big=course.features.find(f=>f.s===JAM.event.big);assert.equal(big.name,'Large table');assert.ok(!course.features.some(f=>f.s>big.s+big.lip&&f.kind!=='roller'),'the last jump of the course');
 });

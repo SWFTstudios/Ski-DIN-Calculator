@@ -10,9 +10,8 @@ import {advance,loadPad,pilot,pop,release,spawn} from './freeride.js';
 import {SKILLS,around} from './crowd.js';
 const pi=Math.PI, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
-/* The Saturday jam of the story: Steez Mountain down to its last jump, against five people who live here. It is only ridden from the story, so no list has it.
-   Everybody has ridden all but the last run of the final, and the board stands still: Rook is first and you are third. */
-export const JAM={event:{id:'jam',kind:'slopestyle',run:'laps',title:'Open Jam',about:'',from:4,to:1004,par:1700,big:812},names:['Rook','Cade','Dez','Wren','Fern'],board:{You:81.6,Rook:88.4,Cade:84.1,Dez:76.3,Wren:71,Fern:64.8}};
+/* The competition in the story: Steez Mountain down to its last jump, against five people who live here. It is only ridden from the story, so no list has it. */
+export const JAM={event:{id:'jam',kind:'slopestyle',run:'laps',title:'Open Jam',about:'',from:4,to:1004,par:1700,big:812},names:['Rook','Cade','Dez','Wren','Fern']};
 /* The events. `from` and `to` are metres down the run. A judged event's `par` is what a run worth 50 points adds up to. */
 export const EVENTS=[
   {id:'bttrslopestyle',kind:'slopestyle',run:'bttrslopestyle',title:'Buttermilk Slopestyle',about:'Three rail sections, then three big jumps',from:4,to:564,par:1700},
@@ -177,14 +176,14 @@ const spins=[0,1,2,3,4], GRABS=[2,6,3,4,7,1];
 // A trick for this much air, by how good they are: half turns, a grab, sometimes a flip. The bold ones now and then ask for more than fits.
 export function chooseTrick(b,air,rnd=Math.random){
   const k=b.able, own=styleOf(b)||{}, bold=b.bold||1, most=Math.max(0,Math.min(6,Math.floor((air-.35)*(1+k*2.6)*bold))), n=clamp(Math.round(most*(.55+.45*rnd())*(.35+.65*k)*(own.spin??1)),0,most);
-  const loved=own.grabs||[], all=[...loved,...GRABS.filter(g=>!loved.includes(g))], fresh=all.filter(g=>!b.used?.includes(g)), bag=fresh.length?fresh:all, side=b.lead||=rnd()<.5?1:-1;
+  const loved=own.grabs||[], all=[...loved,...GRABS.filter(g=>!loved.includes(g))], fresh=all.filter(g=>!b.used?.includes(g)), bag=fresh.length?fresh:all, side=b.fav||=rnd()<.5?1:-1;
   const flip=k>.55&&air>1.35&&rnd()<(k-.5)*.6*(own.flip??1)?-1:0, grab=air>.75&&rnd()<.35+k*.65?bag[Math.floor(rnd()*Math.min(bag.length,Math.max(loved.length,1+Math.round(k*3))))]:undefined;
   if(grab!==undefined)(b.used||=[]).push(grab);
   return {half:flip?Math.min(n,3):Math.min(n,5),side:rnd()<k*.35&&!b.bold?-side:side,grab,flip,late:n>1&&k>.3&&rnd()<.12*(own.wild??1)};
 }
 /* Over a knuckle there is a second or so, low down: half a turn or a whole one, a hand on the snow, or an end left trailing. */
 export function chooseHuck(b,rnd=Math.random){
-  const k=b.able, own=styleOf(b)?.low||{turn:.8,drag:.5,end:.4}, side=b.lead||=rnd()<.5?1:-1, half=clamp(Math.round((.4+1.9*k*rnd()+.5*rnd())*own.turn),0,k>.6?3:2);
+  const k=b.able, own=styleOf(b)?.low||{turn:.8,drag:.5,end:.4}, side=b.fav||=rnd()<.5?1:-1, half=clamp(Math.round((.4+1.9*k*rnd()+.5*rnd())*own.turn),0,k>.6?3:2);
   const drag=rnd()<own.drag*(.35+.65*k), end=rnd()<own.end*(.4+.6*k)||!half&&!drag?rnd()<.6?-1:1:0;
   return {half,side,drag,end,late:half>1&&rnd()<.1};
 }
@@ -288,21 +287,24 @@ export function enter(b,event,course,x,level,place,way=route(event,course),of=RI
    nobody else is in it, and `hold` keeps the clock at 0 until they all go. */
 export const COUNT=3.6;
 const HEAD=[4,8,12,-8,-4,-12,16,20,24], TURN=1/60; // seconds before or after you that each place drops in: the best ones ride last, as in a final
-export function makeMatch({event,level='easy',bots=[],course,me,alone=false,x=null,who=null,board=null,runs:most=0,rnd=Math.random}){
+export function makeMatch({event,level='easy',bots=[],course,me,alone=false,x=null,who=null,passed=false,runs:most=0,rnd=Math.random}){
   const way=route(event,course);if(!way)return null;
   const slalom=event.kind==='slalom', race=timed(event), one=single(event), only=event.kind==='knuckle'?jumpOf(event,course)?.name||'':null, runs=alone?1:most||runsOf(event), turns=!alone&&inTurn(event);
   const order=alone?[]:(who||field(event.kind,bots,{most:ridersIn(event)-1})).slice(0,JAMMERS).map((i,n)=>[i,n+rnd()*1.3]).sort((a,b)=>a[1]-b[1]).map(a=>a[0]); // mostly the same people in front, never quite the same order
   const lanes=lanesFor(alone?3:order.length+1), all=slalom?lanes.flatMap((x,lane)=>poles(event,x).map(g=>({...g,lane:x}))):[];
   const rivals=order.map((i,place)=>({i,b:bots[i],name:nameOf(bots[i]),place,lead:rnd()<.5?1:-1,runs:[],over:true,wait:0,time:0,judge:null}));
   const mine={you:true,name:'You',runs:[],over:true,time:0,judge:null,went:0,lane:0,missed:0};
-  let t=0, run=0, since=0, news=[], roars=[], before=[], after=[], down=0;
+  let t=0, run=0, since=0, news=[], roars=[], before=[], after=[], down=0, passing=[];
   const watch=(r,p)=>{const was=r.judge.falls, got=r.judge.watch(p);if(turns&&!r.you)return;if(got)roars.push({p,worth:got.worth});else if(r.judge.falls>was)roars.push({p,worth:0,fell:true});};
   // Past a gate, between its poles or not.
   const gate=(r,p,lane)=>{if(!slalom)return;const list=r.poles||=poles(event,lane);while(r.next<list.length&&p.s>=list[r.next].s){if(Math.abs(p.x-list[r.next].x)>OPEN+.35)r.missed++;r.next++;}};
   const enters=(r,x)=>enter(r.b,event,course,x,level,r.place,way,rivals.length);
   const close=(r,p,went)=>{ // over the line, to a hundredth of a second
     r.over=true;r.time=Math.max(0,r.time-Math.max(0,went-way.long)/Math.max(3,p.v))+(r.missed||0)*LATE;
-    const done={time:r.time,falls:r.judge.falls,...race?{missed:r.missed||0}:one?{score:r.judge.single(event.par),trick:r.judge.falls?'':r.judge.top?.name||'',words:r.judge.one(),tricks:r.judge.tricks.length}:{score:r.judge.score(event.par),words:r.judge.words(),tricks:r.judge.tricks.length}};r.runs.push(done);news.push({who:r,...done});
+    const done={time:r.time,falls:r.judge.falls,...race?{missed:r.missed||0}:one?{score:r.judge.single(event.par),trick:r.judge.falls?'':r.judge.top?.name||'',words:r.judge.one(),tricks:r.judge.tricks.length}:{score:r.judge.score(event.par),words:r.judge.words(),tricks:r.judge.tricks.length}};
+    // In the story the three best of the others all find a better run than yours at the end (`passed`).
+    const k=passing.indexOf(r), mark=k<0?0:best(mine)||0;if(k>=0&&Math.max(best(r)||0,done.score)<=mark){done.score=Math.min(99.9,Math.round((mark+Math.min([1.2,2.7,4.4][k],(100-mark)*[.3,.5,.7][k]))*10)/10);done.falls=0;}
+    r.runs.push(done);news.push({who:r,...done});
   };
   // A trick still in the air at the line counts once it is landed.
   const crossed=(p,went)=>went>=way.long&&(race||p.surface!=='air'||went>way.long+45);
@@ -318,7 +320,7 @@ export function makeMatch({event,level='easy',bots=[],course,me,alone=false,x=nu
   }
   // Rides a list of people down one after the other, for as long as there is time.
   function work(list,ms,now){
-    const end=now()+ms;while(list.length&&now()<end){const r=list[0];if(r.stands){r.stands=false;r.poles=null;r.next=r.missed=0;enters(r,0);if(one)r.b.lead=r.lead*=-1;}
+    const end=now()+ms;while(list.length&&now()<end){const r=list[0];if(r.stands){r.stands=false;r.poles=null;r.next=r.missed=0;enters(r,0);if(one)r.b.fav=r.lead*=-1;}
       for(let i=0;i<20&&!r.over;i++)ride(r,TURN);if(r.over){list.shift();stand(r,down++,true);}}
   }
   function ride(r,dt){
@@ -338,9 +340,9 @@ export function makeMatch({event,level='easy',bots=[],course,me,alone=false,x=nu
       const n=rivals.length+1, live=slalom?Math.min(n,lanes.length):n, room=Math.min(1,(way.half-1.2)/((live-1)*.875||1)), spots=slalom?(alone?lanes:[...lanes]):Array.from({length:n},(_,i)=>(i-(n-1)/2)*1.75*room);
       if(turns){
         // First the ones nobody expects much of, later on the leader last.
-        mine.lane=0;down=0;after=[];before=board?[]:run>1?api.table().reverse().map(o=>o.you?mine:rivals.find(r=>r.i===o.i)):[...rivals].reverse();
-        if(board){mine.runs=[{score:board.You}];rivals.forEach(r=>{r.runs=[{score:board[r.name]??50}];r.over=true;stand(r,down++,true);});}
-        else{if(run===1)before.splice(Math.floor(rnd()*(before.length+1)),0,mine);const at=before.indexOf(mine);after=before.splice(at).slice(1);[...before,...after].forEach((r,n)=>{stand(r,n,false);r.over=false;r.time=0;r.judge=judge(only);});}
+        mine.lane=0;down=0;after=[];before=run>1?api.table().reverse().map(o=>o.you?mine:rivals.find(r=>r.i===o.i)):[...rivals].reverse();
+        if(passed&&run===runs){before=before.filter(r=>r!==mine);passing=before.slice(-3);before.push(mine);}
+        if(run===1)before.splice(Math.floor(rnd()*(before.length+1)),0,mine);const at=before.indexOf(mine);after=before.splice(at).slice(1);[...before,...after].forEach((r,n)=>{stand(r,n,false);r.over=false;r.time=0;r.judge=judge(only);});
         mine.over=false;mine.time=mine.went=0;mine.judge=judge(only);t=-COUNT;return api.gate=way.gate(0);
       }
       let slot=0;
@@ -352,7 +354,7 @@ export function makeMatch({event,level='easy',bots=[],course,me,alone=false,x=nu
         const k=r.place>>1, back=!race&&r.place>5;r.wait=race?.05+rnd()*.3*(1-r.place/9):HEAD[r.place]+rnd()*.8;
         const lane=race?spots[slot++]:(r.place%2?-1:1)*(1.9+1.7*(back?k-3:k))*Math.min(1,(way.half-1)/5);
         enters(r,lane);if(back){const p=r.b.p;p.s-=2.3;p.y=course.height(p.s,p.x);p.grade=course.pitch(p.s);} // a second row, behind the first
-        if(one)r.b.lead=r.lead*=-1;r.over=false;r.time=0;r.judge=judge(only);
+        if(one)r.b.fav=r.lead*=-1;r.over=false;r.time=0;r.judge=judge(only);
       });
       mine.over=false;mine.time=0;mine.went=0;mine.judge=judge(only);
       t=alone?0:-COUNT;

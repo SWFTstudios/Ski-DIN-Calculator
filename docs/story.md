@@ -24,17 +24,19 @@ A goal on the snow has `run` and `met(x)`, and can have `at(feature)`, which put
 
 ## Act one
 
-`shot` is the opener. Its steps have `cut`: the scene starts by itself, even in the middle of a jump, and then you are back at the top. `direct()` in `storyui.js` runs it.
+`shot` is the opener, and Elombe's order is: ride around freely and learn the controls, somebody at the bottom asks "Are you entering the competition?", you say yes, and that is where the story begins. Run one is a run like any other. On run two the last jump goes wrong whatever you throw, you come fourth, and the phone breaks. `direct()` in `storyui.js` runs it.
 
-- The jam is a real contest (`JAM` in `contest.js`): a step with `jam` lines you up in the start gate, `'heat'` for the run that gets you into the final and `'final'` for the last run of the day. `CONTEST.jam()` starts it, nothing in it pays or counts for your bests, and the story decides what happens. In the final everybody else has ridden and the board is always the same: Rook first, you third. Slopestyle, halfpipe and big air are ridden one at a time. On a preview address `play#try-jam` and `play#try-final` start there.
-- The last trick is a 360 or a flip off the Large table. After three runs without it a 180 is enough (`EASIER`). One second after you land, `catchEdge` in `freeride.js` takes you down. Nothing else calls it.
-- `CALLS.gift()` then hands over the hat and the cracked phone. It is the same `crack` beat that Free Ride has, so a player gets it once. Sal covers up to `CREDIT` on a phone and takes it back from the first job.
+- **Free roam** (`roam`) has no scenes. `invite` is what Pip asks at the bottom. In Free Ride `ask()` asks the same after two runs and three landings, and yes (`join`) goes straight to the competition. After "Not yet" Pip asks again three runs later. Nobody is asked who has act one behind them, on skis or on a board.
+- **The competition** (`comp`, `JAM` in `contest.js`) is a real one: two runs, real scores, one rider at a time. `passed` makes you ride last on run two, after the three best of the others have beaten your first run. `between` is the scene before run two. `CONTEST.jam()` starts it, and nothing in it pays or counts for your bests. A page that loads again in the middle starts it over.
+- **The last jump** is the Large table (`BIG`). Any landing there, or riding round it, gives you one second in which you have won. Then `catchEdge` in `freeride.js` takes you down. Nothing else calls it. Really crashing there goes straight to the scene (`picks.fell`). A fall further up is only a fall.
+- On a preview address `play#try-jam` starts you one run away from the question.
+- `CALLS.gift()` then hands over the hat and the cracked phone. It is the `crack` beat, so a player gets it once. In Free Ride the phone only breaks for somebody who started before act one was added. Sal covers up to `CREDIT` on a phone and takes it back from the first job.
 - While act one is on, nobody texts or calls.
-- A player who had started before act one was added has `past` set and carries on where they were. "Play act one" on the Story page starts it for anybody.
+- A player who had started before act one was added has `past` set and carries on where they were. "Play act one" on the Story page starts the competition for anybody.
 
 ## Cutscenes
 
-Every scene is a comic strip of black and white drawings. `public/ink.js` draws them from lines in code and `public/ink.css` moves them, so there is no picture to load. All 83 panels together are one 40 KB script.
+Every scene is a comic strip of black and white drawings. `public/ink.js` draws them from lines in code and `public/ink.css` moves them, so there is no picture to load. All 70 panels together are one 40 KB script.
 
 - A line is `[who, what, panel, more]`. No `who` is the story telling, `card` is big words, and a list in place of words is something the player picks. The panel stays until another line changes it. `more` is `{when(c)}` for a line only some players hear, or `{save:'week1'}` for a pick that counts. Skip still stops at one of those.
 - **A new panel:** add a line to `PANELS`. `person('pip',x,y,size,{pose,on:'ski',mouth})` draws anybody, `POSE` has the poses and `LOOK` what they wear. `group('shake',()=>{…})` moves what is inside. `node tools/inksheet.mjs out.png` prints them all on one page.

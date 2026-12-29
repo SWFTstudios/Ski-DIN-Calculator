@@ -47,23 +47,24 @@ export function makeContests(app){
       begin(m);cup=o;app.ride();return '';
     }finally{busy=false;}
   }
-  /* The jam in the story: `round` is 'heat' for the run that gets you into the final, or 'final' for the very last one of the day. The story says what happens, so nothing
-     here counts for your bests or pays. False when it can't be ridden just now. */
-  async function jam(round){
+  /* The competition in the story: two runs like any other, but three people pass you before your last one, and the story says how that ends. So nothing here counts for
+     your bests or pays. `between(go)` gets the word before the last run. False when it can't be ridden just now. */
+  let betweens=null;
+  async function jam(between=null){
     if(busy||app.no()||!W())return false;busy=true;
     try{
       if(!await app.run(JAM.event.run))return false;W().resetRun();
       const who=field('slopestyle',W().people(),{names:JAM.names});await W().rivals(who);
-      const m=W().contest({event:JAM.event,level:'easy',who,runs:1,board:round==='final'?JAM.board:null,bibs:{me:myBib(),of:bibOf}});if(!m)return false;
-      m.jam=round;begin(m);cup=null;return true;
+      const m=W().contest({event:JAM.event,level:'easy',who,runs:2,passed:true,bibs:{me:myBib(),of:bibOf}});if(!m)return false;
+      m.jam=true;betweens=between;begin(m);cup=null;return true;
     }finally{busy=false;}
   }
   // Among friends (online.js): the same event with nobody else in it. Whoever lines you up also opens the gate.
   function among(id,x){const e=find(id), m=e&&W().currentRun()===e.run&&W().contest({event:e,level:'',alone:true,x,bibs:{me:myBib(),of:bibOf}});if(!m)return false;begin(m);return true;}
-  function heat(){if(!on())return;if(!W().heat())return;shown='';app.ride();}
+  function heat(){if(!on())return;if(match.jam&&betweens){const f=betweens, m=match;betweens=null;f(()=>{if(match===m)heat();});return;}if(!W().heat())return;shown='';app.ride();}
   // Again: the next run if there is one, otherwise the whole contest from the start.
   function again(){
-    if(!on())return false;if(match.jam){jam(match.jam);return true;}if(match.alone){if(match.over)app.group.drop(match.event.id,match.event.run);else return false;return true;}
+    if(!on())return false;if(match.jam&&!match.over){jam(betweens);return true;}if(match.jam&&match.last)return true;if(match.alone){if(match.over)app.group.drop(match.event.id,match.event.run);else return false;return true;}
     if(match.over&&!match.last)heat();else if(cup&&points){if(cup.at<seriesOf(cup.id).events.length)nextUp();else return false;}else start(match.event.id,match.level,cup,match.size?{size:match.size}:{});return true;
   }
   // The next contest of the series you are in.
@@ -71,8 +72,7 @@ export function makeContests(app){
 
   function status(m){
     if(m.alone)return m.event.title;if(m.waiting)return `${m.waiting} is riding. You’re up soon.`;
-    if(m.jam==='final')return `Final, last run · 3rd · Rook has ${pointsText(JAM.board.Rook)}`;
-    const s=m.standing();if(m.jam)return `Qualifying${s.top?` · ${s.top.name} leads with ${pointsText(s.top.best)}`:' · one run'}`;
+    const s=m.standing();if(m.jam&&m.run>1)return `Last run · ${nth(s.place)} · ${s.top.name} has ${pointsText(s.top.best)}`;
     if(m.solo){const b=bests()[m.event.id]?.best;return `Time attack · ${clock(Math.max(0,m.me.time))}${b?` · best ${clock(b)}`:''}`;}
     if(m.race)return m.t<1.5||!s.to?`${m.event.title} · ${LEVELS[m.level]}`:`${nth(s.place)} of ${s.of} · ${s.gap} m ${s.lead?'ahead of':'behind'} ${s.to}`;
     const now=m.me.over?0:m.me.judge?.score(m.event.par)||0, top=s.top;
@@ -104,7 +104,7 @@ export function makeContests(app){
   /* ---------- results ---------- */
   function next(){const all=list().filter(e=>e.kind===match.event.kind), i=all.findIndex(e=>e.id===match.event.id);return all.length>1?all[(i+1)%all.length]:null;}
   function finish(el){
-    if(!on()||!match.over||match.jam)return false;const m=match;settle();
+    if(!on()||!match.over||match.jam&&match.last)return false;const m=match;settle();
     shown=(m.settled?1:0)+'|'+m.run+'|'+m.rivals.filter(r=>r.over).length+(m.alone?JSON.stringify(app.group.field()):'');
     const had=el.contains(document.activeElement)&&document.activeElement.dataset.c, mine=m.me.runs.at(-1), lt=x=>`<li class="${x.you?'you':''}"${x.colour?` style="--c:${x.colour}"`:''}><span>${x.n}</span><b>${esc(x.name)}</b><small>${x.mid}</small><i>${x.end}</i></li>`;
     let rows, head, under='';
@@ -133,7 +133,7 @@ export function makeContests(app){
     const more=points&&cup.at<seriesOf(cup.id).events.length&&find(seriesOf(cup.id).events[cup.at]), up=!m.alone&&!m.solo&&!cup&&m.last&&m.settled&&m.table()[0].you&&ORDER[ORDER.indexOf(m.level)+1], other=m.last&&!cup&&next(), take=app.take(), b=(c,text,main)=>`<button data-c="${c}" ${main?'id="again" class="main"':''}>${text}</button>`;
     el.innerHTML=`<p class="evName">${esc(m.event.title)}${m.alone?'':' · '+(m.solo?'Time attack':LEVELS[m.level])}</p><h2>${head}</h2>${under.trim()?`<p>${under.trim()}</p>`:''}<ol class="podium">${rows.join('')}</ol>
       <div class="row">${m.alone?b('again','Line up again',1):!m.last?b('heat',`Drop in for ${turnName(m.event)} ${m.run+1}`,1):more?b('series','Next: '+esc(more.title),1):points?b('list','All contests',1):cup?'':up?b('up',`Try ${LEVELS[up]}`,1)+b('again','Rematch'):b('again',m.solo?'Go again':'Rematch',1)}${other&&!m.alone?b('next','Next: '+esc(other.title)):''}</div>
-      <div class="row quiet">${take?b('watch','Watch and edit'):''}${m.last&&(!points||more)?b('list','All contests'):''}${m.last&&(m.settled||m.alone)&&W().hang?.there?b('base','Hang out'):''}${b('leave','Ride on')}</div>`;
+      <div class="row quiet"${m.jam?' hidden':''}>${take?b('watch','Watch and edit'):''}${m.last&&(!points||more)?b('list','All contests'):''}${m.last&&(m.settled||m.alone)&&W().hang?.there?b('base','Hang out'):''}${b('leave','Ride on')}</div>`;
     el.onclick=e=>{const c=e.target.closest('[data-c]')?.dataset.c;if(!c)return;e.stopPropagation();
       const go=(id,lv)=>start(id,lv,null,m.size?{size:m.size}:{}).then(t=>{if(t){const p=document.createElement('p');p.className='msg';p.role='alert';p.textContent=t;el.append(p);}});
       ({again,heat,series:()=>nextUp().then(t=>{if(t){note=t;app.menu();}}),up:()=>{level=kept.level=up;store();go(m.event.id,up);},next:()=>go(other.id,m.level),watch:()=>app.watch(take),list:()=>app.menu(),base:()=>{W().contest(null);off();app.base();},leave:()=>{W().resetRun();}})[c]();};
@@ -194,5 +194,5 @@ export function makeContests(app){
   };
   // The event on the run you just finished, to try next.
   const here=run=>list().find(e=>e.run===run)||null;
-  return {menu,start,set onEnd(f){onEnd=f;},nextUp,series,startSeries(id,lv=level){if(!seriesOf(id))return Promise.resolve('That series isn’t in the game any more.');kept.series=newSeries(id,LEVELS[lv]?lv:'easy');store();return nextUp();},among,jam,get inJam(){return on()&&!!match.jam;},tick,finish,again,here,find,get on(){return on();},get kind(){return match?KINDS[match.event.kind]:'';},get level(){return level;},get alone(){return on()&&match.alone;}};
+  return {menu,start,set onEnd(f){onEnd=f;},nextUp,series,startSeries(id,lv=level){if(!seriesOf(id))return Promise.resolve('That series isn’t in the game any more.');kept.series=newSeries(id,LEVELS[lv]?lv:'easy');store();return nextUp();},among,jam,get inJam(){return on()&&!!match.jam;},get ending(){return on()&&!!match.jam&&match.last;},tick,finish,again,here,find,get on(){return on();},get kind(){return match?KINDS[match.event.kind]:'';},get level(){return level;},get alone(){return on()&&match.alone;}};
 }

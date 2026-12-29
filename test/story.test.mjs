@@ -1,7 +1,7 @@
 // The story: goals, how skills grow, and that nobody outside it rides any differently.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BIG,CHAPTERS,EASIER,build,canBuild,cost,worth,HOME,OPENER,fallen,outroOf,opening,replay,aimOf,nextGoal,LOW,SKILLS,TOP,blank,career,goalsOf,knack,known,lesson,makeStory,overall,stepOf} from '../public/story.js';
+import {BIG,CHAPTERS,build,canBuild,cost,worth,HOME,OPENER,fallen,join,outroOf,opening,replay,aimOf,nextGoal,LOW,SKILLS,TOP,blank,career,goalsOf,knack,known,lesson,makeStory,overall,stepOf} from '../public/story.js';
 import {makeCourse,RUNS} from '../public/course.js';
 import {BEATS,PEOPLE} from '../public/calls.js';
 import {PANELS,ink} from '../public/ink.js';
@@ -16,15 +16,15 @@ const land=o=>({kind:'air',name:'',score:200,spun:0,flips:0,grab:'',air:1,off:5,
 const after=()=>({...blank(),past:1}), LOCAL=CHAPTERS.find(x=>x.id==='local');
 function rig(c=after()){
   const S=makeStory(c), news=[];let p;
-  const drop=(run,s=4)=>{p={s,v:0,surface:'snow',done:false,stats:{falls:0},feat:null};rig.run=run;news.push(...S.tick(p,run));};
-  return {c,S,news,drop,at:o=>{Object.assign(p,o);news.push(...S.tick(p,rig.run));},land:o=>{p.feat=land(o);news.push(...S.tick(p,rig.run));},fall:()=>{p.stats.falls++;S.tick(p,rig.run);},down:()=>{p.done=true;news.push(...S.tick(p,rig.run));}};
+  const drop=(run,s=4)=>{p={s,v:0,surface:'snow',done:false,stats:{falls:0},feat:null};rig.run=run;news.push(...S.tick(p,run,null,rig.bout));};
+  return {c,S,news,drop,at:o=>{Object.assign(p,o);news.push(...S.tick(p,rig.run,null,rig.bout));},land:o=>{p.feat=land(o);news.push(...S.tick(p,rig.run,null,rig.bout));},fall:()=>{p.stats.falls++;S.tick(p,rig.run,null,rig.bout);},down:()=>{p.done=true;news.push(...S.tick(p,rig.run,null,rig.bout));}};
 }
 const TRICKS=['Left 180','Right 180 · Mute','Left 360 · Safety','Backflip','Right 360 · Tail','50-50','Left 540 · Mute','Nose butter 180°'];
 
 test('Every goal is on the home hill, says how, and has its own name',()=>{
   const all=CHAPTERS.flatMap(c=>c.steps?goalsOf(c):[]);assert.equal(new Set(all.map(g=>g.id)).size,all.length);
   for(const g of all){assert.ok(g.met?g.run in HOME&&RUNS[g.run]:g.has,g.id);assert.ok(g.title&&g.how);}
-  for(const x of CHAPTERS)for(const s of x.steps||[])for(const [who,line,look] of [...s.lines||[],...s.again||[],...x.fall||[],...x.outro?.lines||[]]){assert.ok(who===''||who==='card'||PEOPLE[who],s.id);assert.ok(line.length&&(!Array.isArray(line)||who==='you'),s.id);assert.ok(!look||PANELS[look],look);}
+  for(const x of CHAPTERS)for(const s of x.steps||[])for(const [who,line,look] of [...s.lines||[],...s.again||[],...s.invite||[],...s.between||[],...x.fall||[],...x.outro?.lines||[]]){assert.ok(who===''||who==='card'||PEOPLE[who],s.id);assert.ok(line.length&&(!Array.isArray(line)||who==='you'),s.id);assert.ok(!look||PANELS[look],look);}
   for(const g of all)if(g.at)assert.ok(aimOf(g,makeCourse(RUNS[g.run]).features,0),g.id+' has somewhere to do it');
   assert.doesNotMatch(JSON.stringify(CHAPTERS),/x games|olympic/i);
 });
@@ -94,21 +94,25 @@ test('What a rider lands on the real hill reaches the story',()=>{
   }finally{Math.random=was;}
 });
 
-test('Act one: the gate, the week, the jam, and a trick you land before you lose it',()=>{
-  const r=rig(blank()), step=()=>stepOf(r.c).step.id;assert.ok(opening(r.c));r.drop('laps');assert.equal(step(),'gate');
-  r.at({s:600,surface:'air',v:15});assert.equal(step(),'gate','any other jump is not the big one');r.at({s:BIG.lip+1});assert.equal(step(),'tuesday','it cuts in the air');
-  r.drop('laps');for(const name of TRICKS.slice(0,3))r.land({name});r.at({s:800,v:9});assert.equal(step(),'tuesday');r.at({v:.5});assert.equal(step(),'wednesday');
-  r.drop('laps');r.down();assert.equal(step(),'saturday');r.drop('laps');r.down();assert.equal(step(),'saturday','a run with nothing in it');
-  r.drop('laps');r.land({name:TRICKS[0]});r.land({name:TRICKS[1]});r.down();assert.equal(step(),'last');assert.equal(r.c.tries,0);
-  const fly=(spun,s=BIG.lip+18)=>{r.at({s});r.land({name:'x'+spun,spun});};
-  r.drop('laps');fly(360,300);fly(180);assert.equal(step(),'last','too small, or somewhere else');r.down();assert.ok(r.news.at(-1).again);
-  for(let i=1;i<EASIER;i++){r.drop('laps');r.down();}r.drop('laps');fly(180);assert.ok(fallen(r.c)&&opening(r.c));assert.equal(r.news.at(-1).over,OPENER);assert.equal(r.c.over,0);
-  r.c.told.fall=1;assert.ok(!opening(r.c)&&!fallen(r.c));assert.equal(step(),'up');
-  assert.deepEqual(career(JSON.parse(JSON.stringify(r.c))),r.c);replay(r.c);assert.equal(step(),'gate');assert.equal(career(JSON.parse(JSON.stringify(r.c))).past,0);
+test('Act one: ride around, get asked, two runs, and whatever you do off the last jump is where it goes wrong',()=>{
+  const ends={trick:r=>{r.at({s:BIG.lip+20});r.land({spun:180,name:'x'});},straight:r=>{r.at({s:BIG.lip+20});r.land({});},crash:r=>r.at({s:BIG.lip+30,tumble:1}),round:r=>r.at({s:BIG.to+1})};
+  for(const [k,end] of Object.entries(ends)){
+    const r=rig(blank()), step=()=>stepOf(r.c).step.id;rig.bout=null;assert.ok(opening(r.c));r.drop('laps');assert.equal(step(),'roam');
+    for(const name of TRICKS.slice(0,3))r.land({name});r.down();assert.equal(nextGoal(r.c,'laps').goal.id,'enter','somebody at the bottom asks');
+    r.c.picks.enter=1;r.drop('laps');r.down();assert.equal(step(),'roam','not yet is fine');r.c.picks.enter=0;r.at({});assert.equal(step(),'comp');
+    rig.bout={run:1,over:false};r.drop('laps');r.at({s:BIG.lip+20});r.land({name:'y',spun:360});r.at({s:BIG.to+5});r.at({tumble:1});assert.ok(!r.c.done.run1&&!r.c.done.throw,'run one is a run like any other');
+    rig.bout={run:1,over:true};r.down();assert.ok(r.c.done.run1&&!r.c.done.throw);
+    rig.bout={run:2,over:false};r.drop('laps');r.at({s:300,tumble:1});r.at({tumble:0});r.land({name:'z'});r.at({s:BIG.lip-2});assert.ok(!r.c.done.throw,'a fall further up is only a fall');
+    end(r);assert.ok(fallen(r.c)&&opening(r.c),k);assert.equal(r.c.picks.fell,k==='crash'?1:0);assert.equal(r.news.at(-1).over,OPENER);assert.equal(r.c.over,0);
+    const told=OPENER.fall.filter(l=>!l[3]?.when||l[3].when(r.c)).map(l=>l[1]).join(' ');assert.equal(/won/.test(told),k!=='crash');
+    r.c.told.fall=1;assert.ok(!opening(r.c)&&!fallen(r.c));assert.equal(step(),'up');
+    assert.deepEqual(career(JSON.parse(JSON.stringify(r.c))),r.c);replay(r.c);assert.equal(step(),'comp');assert.equal(career(JSON.parse(JSON.stringify(r.c))).past,0);
+  }
+  rig.bout=null;const c=blank();join(c);assert.equal(stepOf(c).step.id,'comp','yes in Free Ride goes straight to the competition');
 });
 test('Somebody who had already started carries on where they were, and can still play act one',()=>{
-  const old=career({done:{jump:1,steel:1}});assert.equal(stepOf(old).step.id,'up');assert.ok(!opening(old));replay(old);assert.equal(stepOf(old).step.id,'gate');assert.ok(old.done.jump);
-  assert.equal(stepOf(career({})).step.id,'gate');
+  const old=career({done:{jump:1,steel:1}});assert.equal(stepOf(old).step.id,'up');assert.ok(!opening(old));replay(old);assert.equal(stepOf(old).step.id,'comp');assert.ok(old.done.jump);
+  assert.equal(stepOf(career({})).step.id,'roam');assert.equal(stepOf(career({past:0,done:{gate:1,warm:1,pull:1},told:{gate:1}})).step.id,'roam','halfway through the old one');
 });
 test('A brand new rider can throw a 360 off the big jump, land it, and then the edge catches',t=>{
   const course=makeCourse(RUNS.laps), f=course.features.find(f=>f.name===BIG.name);assert.ok(Math.abs(f.s+f.lip-BIG.lip)<1.5);let best=0;
@@ -167,7 +171,7 @@ test('Rolling out at the bottom does not ride the world final for you',()=>{
 });
 test('Every drawing draws, the same each time, and every scene starts with one',()=>{
   for(const k in PANELS){const s=ink(k);assert.equal(s,ink(k),k);assert.doesNotMatch(s,/NaN|undefined|Infinity/,k);assert.equal((s.match(/<g\b/g)||[]).length,(s.match(/<\/g>/g)||[]).length,k);assert.ok(s.length<300e3,k+' '+s.length);}
-  for(const x of CHAPTERS){for(const s of x.steps)for(const l of [s.lines,s.again])if(l)assert.ok(l[0][2],s.id);for(const l of [x.fall,x.outro?.lines])if(l)assert.ok(l[0][2],x.id);}
+  for(const x of CHAPTERS){for(const s of x.steps)for(const l of [s.lines,s.again,s.invite,s.between])if(l)assert.ok(l[0][2],s.id);for(const l of [x.fall,x.outro?.lines])if(l)assert.ok(l[0][2],x.id);}
   const used=new Set([...JSON.stringify([CHAPTERS,BEATS]).matchAll(/"(\w+)"(?=\]|,\{)/g)].map(m=>m[1]));assert.deepEqual(Object.keys(PANELS).filter(k=>!used.has(k)),[]);
 });
 
