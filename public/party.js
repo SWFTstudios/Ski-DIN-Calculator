@@ -235,7 +235,7 @@ function makeParty(o){
       ${s?`<ol>${s.all.map(r=>`<li style="--c:${r.colour}"><b>${esc(r.name)}</b><span>${r.points}</span></li>`).join('')}</ol>`:''}
       <button class="main" data-do="go">${state==='lobby'?'Drop in':state==='paused'?'Ride on':'Ride again'}</button>
       ${state==='paused'?'<button data-do="top">Everyone back to the top</button><button data-do="lobby">Change players</button>':state==='over'?'<button data-do="lobby">Change players</button>':''}
-      ${state!=='paused'?`${room?`<div class="join"><h3>Add a player</h3>${code?`<div class="scan">${QR.svg(link)}<p><b>Phone</b> Scan this. It turns into a controller.</p></div><p class="soft">Or open <b>${esc(host)}/pad.html</b> and type <b class="code">${code}</b></p>`:''}
+      ${state!=='paused'?`${room?`<div class="join"><h3>Add a player</h3>${code?`<div class="scan">${QR.svg(link)}<p><b>Phone</b> Scan this. It turns into a controller.</p></div><p class="soft">Or open <b>${esc(host)}/pad.html</b> and type <b class="code" translate="no">${code.slice(0,3)}<i></i>${code.slice(3)}</b></p>`:''}
         <p><b>Controller</b> Connect it, then press any button.</p>${seats.some(q=>q.kind==='keys')?'':'<p><b>Keyboard</b> Press Space.</p>'}</div>`:'<p class="soft">Four players is a full screen.</p>'}
       <label>Mountain<select id="partyRun">${Object.entries(W().runs()).filter(([k])=>!W().openRun(k)).map(([k,n])=>`<option value="${k}" ${k===W().currentRun()?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
       <p class="soft">On a controller, left and right change your outfit, up and down swap skis and snowboard. ${esc(o.menuKey())} starts.</p>`:''}
