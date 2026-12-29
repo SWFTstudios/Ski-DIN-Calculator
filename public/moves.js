@@ -6,6 +6,7 @@
 import {makeDoll,stepDoll,standing,still,write,read,trunk,unclip,speedOf,HL,HR,KL,TL,FL,POINTS} from './ragdoll.js';
 import {postsOf} from './course.js';
 import {LOUNGE,chair} from './lounge.js';
+import {SPADE} from './dig.js';
 import {strain,letGo,throwSki,yardSale,YARD} from './yard.js';
 import {FOOT,leap} from './onfoot.js';
 import {bodies} from './urban.js';
@@ -13,7 +14,7 @@ const pi=Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,k)=>a+(
 const wrap=a=>a-Math.round(a/(2*pi))*2*pi, follow=(v,to,rate,dt)=>v+(to-v)*(1-Math.exp(-rate*dt));
 const frontOf=p=>p.board&&!p.foot?(p.goofy?1:-1)*pi/2:0;
 
-export const MOVES={...FOOT,...LOUNGE,tumble:0,hurt:0,fallSide:1,rise:0,seat:0,seated:false,prone:0,crawling:false,hop:0,wade:0,guard:0,guardSide:0,glance:0,seen:0,sim:null,doll:null,thuds:0,thud:0,far:1,sale:false,sold:false,lost:0,off0:null,off1:null,yard:null,din:6,dinFit:6,toGlance:0,toGuard:0,toSide:0};
+export const MOVES={...FOOT,...LOUNGE,...SPADE,tumble:0,hurt:0,fallSide:1,rise:0,seat:0,seated:false,prone:0,crawling:false,hop:0,wade:0,guard:0,guardSide:0,glance:0,seen:0,sim:null,doll:null,thuds:0,thud:0,far:1,sale:false,sold:false,lost:0,off0:null,off1:null,yard:null,din:6,dinFit:6,toGlance:0,toGuard:0,toSide:0};
 
 /* ---------- falling and getting up ---------- */
 const HARD=5; // m/s of trouble: below this you stumble and ride on, above it you go down

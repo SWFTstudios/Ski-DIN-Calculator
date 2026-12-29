@@ -13,7 +13,7 @@ import { liftLine } from './liftline.js';
 import { partsOf } from './chairs.js';
 const FINE = 48, MID = 192, NEAR = 70, PARTS = MID / FINE; // metres: the side of each kind of square, and how far fine snow reaches
 const INK = { green: '#1c9a55', blue: '#1f63e0', black: '#1b1f2a', double: '#1b1f2a' };
-const WHITE = [1, 1, 1], clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
+const ease_ = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, WHITE = [1, 1, 1], clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
 
 export function makeRoam(course, dark) {
   const all = new THREE.Group(), see = course.decor.see, M = (c, o) => new THREE.MeshPhongMaterial({ color: c, specular: '#222831', shininess: 30, ...o });
@@ -29,7 +29,22 @@ export function makeRoam(course, dark) {
      a little snow off the edges to hide the step to coarser snow. */
   const top = (s, x) => course.height(s, x) + cover(course.snow(s, x), s, x); // deep snow lies on top of the firm hill (powder.js)
   // The walls of a halfpipe are far too steep for squares, so the snow under one is drawn flat and the pipe itself is a shape of its own on top.
-  const inPipe = (s, x) => course.pipes.some(f => s > f.s + .5 && s < f.s + f.end - .5 && Math.abs(x - f.x) < f.half + 6), bed = (s, x) => inPipe(s, x) ? course.ground(s, x) - .8 : top(s, x);
+  const inPipe = (s, x) => course.pipes.some(f => s > f.s + .5 && s < f.s + f.end - .5 && Math.abs(x - f.x) < f.half + 6), bed = (s, x, size = FINE) => inPipe(s, x) ? course.ground(s, x) - .8 : heaped(s, x) ? course.ground(s, x) - (size > FINE ? .05 : .5) : top(s, x);
+  /* A booter somebody dug (dig.js) is far too small and sharp for these squares, so it has a finer mesh of its own, and the snow under it is out of the way. */
+  const works = course.works, heaped = (s, x) => works.near(s, x).some(o => { const f = works.shape(o.id); if (!f) return false; const a = s - f.s, b = x - f.x, u = a * f.c + b * f.n; return u > -1.6 && u < f.end && Math.abs(b * f.c - a * f.n) < f.width / 2 + 1.3; });
+  function pile(f) {
+    const D = .2, a = Math.ceil((f.end + 4.4) / D), W = f.width / 2 + 2.5, b = Math.ceil(2 * W / D), pos = [], uv = [], col = [], soft = [], q = [];
+    for (let i = 0; i <= a; i++) for (let j = 0; j <= b; j++) {
+      const u = -3 + i * D, v = -W + j * D, s = f.s + u * f.c - v * f.n, x = f.x + u * f.n + v * f.c, h = course.lump(s, x), rim = i === 0 || j === 0 || i === a || j === b, side = Math.max(ease_((Math.abs(v) - f.width / 2 + .15) / .4), ease_((u - f.lip - .1) / .3)) * Math.min(1, h * 3); // the sides and the back are as the shovel left them, the ramp is patted smooth
+      const lumpy = (noise(s * 5.1, x * 4.7) - .5) * .16 * side + (noise(s * 13, x * 12) - .5) * .05 * side, t = glow ? glow(s, x) : WHITE, k = .985 - .05 * side * noise(s * 7, x * 7);
+      pos.push(x, top(s, x) + lumpy + (rim ? -.12 : .012), s); uv.push(v / 2.4, u / 2.4); col.push(k * .97 * t[0], k * .985 * t[1], k * t[2]); soft.push(side * .3);
+      if (i && j) { const n = i * (b + 1) + j; q.push(n - b - 2, n - 1, n - b - 1, n - b - 1, n - 1, n); }
+    }
+    const g = new THREE.BufferGeometry(); for (const [name, list, w] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3], ['soft', soft, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, w)); g.setIndex(q); g.computeVertexNormals();
+    // The mesh is laid out along the ramp, so it can be the other way round from the squares: up is always up.
+    if (g.attributes.normal.getY(Math.floor(pos.length / 6)) < 0) { for (let i = 0; i < q.length; i += 3) [q[i + 1], q[i + 2]] = [q[i + 2], q[i + 1]]; g.setIndex(q); g.computeVertexNormals(); }
+    const o = new THREE.Mesh(g, mats[0]); o.receiveShadow = o.castShadow = true; o.renderOrder = 2; return add(o);
+  }
   function tube(f) {
     const n = 110, xs = f.columns(n, 25), pos = [], uv = [], col = [], soft = [], q = [], W = xs.length; let j = 0;
     for (let d = 0; d <= f.end + .01; d += Math.min(1.5, Math.max(.01, f.end - d)), j++) { let along = 0, was = 0; for (let i = 0; i < W; i++) {
@@ -41,7 +56,7 @@ export function makeRoam(course, dark) {
   }
   function sheet(s0, x0, size, n, skirt = 0) {
     const d = size / n, W = n + 3, Y = new Float32Array(W * W), pos = [], nor = [], uv = [], col = [], groomed = [], wild = [];
-    for (let i = 0; i < W; i++) for (let j = 0; j < W; j++) Y[i * W + j] = bed(s0 + (i - 1) * d, x0 + (j - 1) * d);
+    for (let i = 0; i < W; i++) for (let j = 0; j < W; j++) Y[i * W + j] = bed(s0 + (i - 1) * d, x0 + (j - 1) * d, size);
     const m = course.near(s0 + size / 2, x0 + size / 2, null, true), way = m ? m.t.dir[m.i] : 0, c = Math.cos(way), e = Math.sin(way), soft = new Float32Array((n + 1) ** 2); // the groomer's ridges run along the trail
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
       const s = s0 + i * d, x = x0 + j * d, k = (i + 1) * W + j + 1, a = (Y[k + 1] - Y[k - 1]) / 2 / d, b = (Y[k + W] - Y[k - W]) / 2 / d, l = Math.hypot(a, b, 1), f = soft[i * (n + 1) + j] = wild ? Math.max(.8, course.snow(s, x)) : course.snow(s, x); // where nobody has been there are no old tracks to draw
@@ -53,6 +68,7 @@ export function makeRoam(course, dark) {
     for (const a of rim) { const copy = (l, w) => l.push(...l.slice(a * w, a * w + w)); copy(pos, 3); pos[pos.length - 2] -= skirt; copy(nor, 3); copy(uv, 2); copy(col, 3); }
     const under = (n + 1) ** 2, softs = [...soft, ...rim.map(a => soft[a])];
     const g = new THREE.BufferGeometry(); for (const [name, list, w] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3], ['soft', softs, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, w));
+    g.grid = { s0, x0, d, n, soft, rim, under };
     // `gaps` are the parts that finer snow covers now.
     g.fill = gaps => {
       groomed.length = wild.length = 0; const q = n / PARTS;
@@ -175,13 +191,31 @@ export function makeRoam(course, dark) {
     return made;
   }
   const move = () => { const p = course.here(); here = { s: p.s, x: p.x }; };
+  /* What has been dug or packed since the last picture: the snow there is worked out again, and nothing else is. */
+  const piles = new Map(), boxes = new Map(); let dugAt = -1;
+  function mend(o, [s0, s1, x0, x1]) {
+    const g = o.m.geometry, { d, n, soft, rim, under } = g.grid, pos = g.attributes.position, nor = g.attributes.normal, sof = g.attributes.soft, lo = (v, w) => clamp(Math.floor((v - w) / d) - 1, 0, n), hi = (v, w) => clamp(Math.ceil((v - w) / d) + 1, 0, n);
+    if (s1 < o.s0 - d || s0 > o.s0 + FINE + d || x1 < o.x0 - d || x0 > o.x0 + FINE + d) return;
+    for (let i = lo(s0, o.s0); i <= hi(s1, o.s0); i++) for (let j = lo(x0, o.x0); j <= hi(x1, o.x0); j++) {
+      const s = o.s0 + i * d, x = o.x0 + j * d, k = i * (n + 1) + j, a = (bed(s, x + d) - bed(s, x - d)) / 2 / d, b = (bed(s + d, x) - bed(s - d, x)) / 2 / d, l = Math.hypot(a, b, 1);
+      pos.setY(k, bed(s, x)); nor.setXYZ(k, -a / l, 1 / l, -b / l); soft[k] = course.snow(s, x); sof.setX(k, soft[k]);
+    }
+    rim.forEach((a, i) => { pos.setY(under + i, pos.getY(a) - .25); sof.setX(under + i, soft[a]); }); pos.needsUpdate = nor.needsUpdate = sof.needsUpdate = true; g.fill();
+  }
+  function dig() {
+    if (dugAt !== works.rev) { dugAt = works.rev; const now = new Set(works.list.map(o => o.id)), again = [];
+      for (const [id, b] of boxes) if (!now.has(id)) { again.push(b.box); boxes.delete(id); if (piles.has(id)) { drop(piles.get(id)); piles.delete(id); } }
+      for (const o of works.list) { const was = boxes.get(o.id); if (was?.rev === o.rev) continue; again.push(was && o.tail || o.box); boxes.set(o.id, { rev: o.rev, box: o.box }); if (piles.has(o.id)) { drop(piles.get(o.id)); piles.delete(o.id); } }
+      for (const b of again) for (const o of fine.values()) mend(o, b); }
+    for (const f of works.hits) { const id = f.dug.id, far = Math.hypot(f.s - here.s, f.x - here.x); if (far < 260 && !piles.has(id)) piles.set(id, pile(f)); else if (far > 320 && piles.has(id)) { drop(piles.get(id)); piles.delete(id); } }
+  }
   // The height of the fine snow as it is drawn at a spot, triangle by triangle (prints.js).
   function drawn(s, x) {
-    const i = Math.floor((s + PAD) / FINE), j = Math.floor((x + side + PAD) / FINE), o = fine.get(i * 4096 + j); if (!o || inPipe(s, x)) return top(s, x);
+    const i = Math.floor((s + PAD) / FINE), j = Math.floor((x + side + PAD) / FINE), o = fine.get(i * 4096 + j); if (!o || inPipe(s, x) || heaped(s, x)) return top(s, x);
     const n = 64, d = FINE / n, u = clamp(Math.floor((s - o.s0) / d), 0, n - 1), v = clamp(Math.floor((x - o.x0) / d), 0, n - 1), a = u * (n + 1) + v; return onSquare(o.m.geometry.attributes.position.array, a, a + n + 1, a + 1, a + n + 2, x, s);
   }
   return { group: all, ground: top, drawn, floor: course.made ? (s, x) => rocky(course, s, x) : null, see: course.decor.far || see, tint: glow, night: dark ? 1 : 0, north: false, hall: false, lamp: () => null,
-    build() { move(); town.update(here.s, here.x); refresh(200); stake(); },
-    update(s, dt) { move(); stake(); clock += dt; for (const p of props) if (p.g && p.tick) p.tick(clock, here); town.update(here.s, here.x, dt, 2); if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
+    build() { move(); town.update(here.s, here.x); refresh(200); dig(); stake(); },
+    update(s, dt) { move(); dig(); stake(); clock += dt; for (const p of props) if (p.g && p.tick) p.tick(clock, here); town.update(here.s, here.x, dt, 2); if (!(busy = (busy + 1) % 2)) refresh(1); ride(clock); },
     dispose() { town.dispose(); all.removeFromParent(); all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); o.sign?.dispose(); }); } };
 }

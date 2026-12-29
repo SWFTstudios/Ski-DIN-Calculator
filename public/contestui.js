@@ -68,7 +68,7 @@ export function makeContests(app){
   function nextUp(){const o=series();return o&&o.at<seriesOf(o.id).events.length?start(seriesOf(o.id).events[o.at],o.level,o):Promise.resolve('That series is over.');}
 
   function status(m){
-    if(m.alone)return m.event.title;if(m.waiting)return `${m.waiting} is on the course. Wait for your turn.`;
+    if(m.alone)return m.event.title;if(m.waiting)return `${m.waiting} is riding. You’re up soon.`;
     if(m.jam==='final')return `Final, last run · 3rd · Rook has ${pointsText(JAM.board.Rook)}`;
     const s=m.standing();if(m.jam)return `Qualifying${s.top?` · ${s.top.name} leads with ${pointsText(s.top.best)}`:' · one run'}`;
     if(m.race)return m.t<1.5||!s.to?`${m.event.title} · ${LEVELS[m.level]}`:`${nth(s.place)} of ${s.of} · ${s.gap} m ${s.lead?'ahead of':'behind'} ${s.to}`;

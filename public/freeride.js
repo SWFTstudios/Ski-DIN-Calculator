@@ -10,6 +10,7 @@ import { alive } from './alive.js';
 import { EASY, calmDown, easyArms } from './easy.js';
 import {fluid,follow as follow_} from './fluid.js';
 import { lounging } from './lounge.js';
+import { shovelling } from './dig.js';
 import { deckAt } from './inside.js';
 import { villageOf } from './village.js';
 import { faceOf } from './feelings.js';
@@ -1996,7 +1997,7 @@ const ROLL=10; // how quickly a body rolls from edge to edge, rad/s
 export function animateRide(p,r,course){r.spin.position.set(0,r.pivot,0);
   r.afoot=p.foot;let put=bodyOf(p);
   if(p.foot&&!p.tumble&&course?.height){ // on your feet, onfoot.js has the whole body. Bent over your boots or wading, the old way shows through.
-    const own=onFoot(p,course,r.H,hopping(p)), mine=p.hangK||p.item||p.gestT?lounging(p,own):own, w=(1-p.wade)*(1-(p.fix?ease_(Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi)*1.6)*bendOf(p):0));put=put?{...blend(mine,put,put.w),w:1-(1-w)*(1-put.w),limp:put.limp}:w>.001?{...mine,w}:null;
+    const own=onFoot(p,course,r.H,hopping(p)), idle_=p.hangK||p.item||p.gestT?lounging(p,own):own, mine=p.spade>0?shovelling(p,idle_):idle_, w=Math.max(1-p.wade,p.spadeK||0)*(1-(p.fix?ease_(Math.sin(Math.min(1,p.fix.t/p.fix.time)*pi)*1.6)*bendOf(p):0));put=put?{...blend(mine,put,put.w),w:1-(1-w)*(1-put.w),limp:put.limp}:w>.001?{...mine,w}:null;
   }const mine=faceOf(p,r.mood_||={},r.o.cm%7*.31+(r.board?.5:0));if(put&&p.foot&&!p.tumble){const o=mine;put={...put,nod:put.nod+o.nod+.16*o.slump,look:put.look+.7*o.look,cock:(put.cock||0)+o.tilt,lean:put.lean+.09*o.slump+.02*o.shake,twist:put.twist+.03*o.shake};}
   const held=p.doll&&put?.limp?limp(r,p.doll,put,put.limp):null;
   ride_(p,r,course,held?held.put:put);r.feel?.(mine);
