@@ -7,6 +7,7 @@ import {spawn,advance,haul} from '../public/freeride.js';
 import {pack,open,blend} from '../public/net.js';
 import {villageOf} from '../public/village.js';
 import {makeFolk} from '../public/basefolk.js';
+import {idOf,makeDoable,sorted} from '../public/reach.js';
 import {makeHangout,toastName} from '../public/hangout.js';
 import * as WALLET from '../public/wallet.js';
 import {LINES,TEMPERS,TOPICS,asksFor,askThem,dice,fond,levelOf,makeChat,makeFriends,whoIs} from '../public/smalltalk.js';
@@ -100,8 +101,8 @@ test('the ready-made lines and the server agree, and typed words are never sent'
 test('food costs game cash and gives energy, and hot chocolate is always free',()=>{
   const v=visit(), {P}=v, food=v.folk.spots.find(o=>o.do==='serve'&&v.base.pieces[+/(\d+)( \w)?$/.exec(o.group)[1]].food);WALLET.spend(WALLET.cash());WALLET.tire(100);
   v.put({s:food.s+2,x:food.x});v.run(.1);const get=()=>v.hang.offers().find(o=>o.label.startsWith('Get '));assert.ok(v.hang.offers()[0].label.startsWith('Hot chocolate'),'the free one comes first when you are broke');
-  get().run();v.run(.5);assert.equal(P.item,0,'no money, no food');v.tap('Hot chocolate');v.run(1.2);assert.equal(P.item,1);for(let i=0;i<5;i++){v.hang.offers().find(o=>o.label==='Take a sip').run();v.run(2);}v.run(1);assert.equal(P.item,0);assert.equal(WALLET.energy(),8);
-  WALLET.earn(20);v.put({s:food.s+2,x:food.x});v.run(.1);get().run();v.run(1.2);assert.equal(P.item,2);assert.ok(WALLET.cash()<20);const was=WALLET.energy();for(let i=0;i<4;i++){v.hang.offers().find(o=>o.label==='Take a bite').run();v.run(2);}assert.ok(WALLET.energy()>=was+25);
+  get().run();v.run(.5);assert.equal(P.item,0,'no money, no food');v.tap('Hot chocolate');v.run(1.2);assert.equal(P.item,1);for(let i=0;i<4;i++){v.tap('Take a sip');v.run(1.4);}v.run(1);assert.equal(P.item,0);assert.equal(WALLET.energy(),8);
+  WALLET.earn(20);v.put({s:food.s+2,x:food.x});v.run(.1);get().run();v.run(1.2);assert.equal(P.item,2);assert.ok(WALLET.cash()<20);const was=WALLET.energy();while(P.item){v.tap('Take a bite');v.run(1.4);}assert.ok(WALLET.energy()>=was+25);
 });
 test('every village has a lodge with a door you can walk up to',()=>{
   for(const id of Object.keys(RUNS)){let c;try{c=makeCourse({...RUNS[id],id});}catch{continue;}for(const b of villageOf(c)?.bases||[])assert.ok(b.spots.some(o=>o.do==='door'&&/ lodge /.test(o.group)),`${id} ${b.name}`);}
@@ -119,4 +120,17 @@ test('a sweetheart is one person, who may also kindly say no, and it can end wel
   f.add(yes[0],15);assert.ok(!has(yes[0]).includes('heart'),'crew first');f.add(yes[0],1);f.add(yes[1],20);f.add(no,20);
   askThem(no,f,'heart');assert.equal(f.heart(),null);assert.ok(!has(no).includes('heart'),'asked once, never pushed');assert.equal(f.level(no.id),3);
   askThem(yes[0],f,'heart');assert.equal(f.heart(),yes[0].id);assert.ok(!has(yes[1]).includes('heart'));askThem(yes[0],f,'part');assert.equal(f.heart(),null);assert.equal(f.level(yes[0].id),3);
+});
+
+test('food is gone in two or three taps, a cup in sips or two quick taps, and a can in one',()=>{
+  const v=visit(), {P,hang}=v, taps=(kind,gap)=>{assert.ok(hang.serve({name:'thing',energy:5,kind}));assert.equal(hang.holding,'thing');assert.equal(hang.serve({name:'two',kind}),false,'one thing in your hand at a time');v.run(1);let n=0;while(hang.offers()[0]?.id==='hand'&&n<9){const o=hang.offers()[0];o.run();n++;v.run(gap);}v.run(.6);assert.equal(P.item,0,kind);assert.equal(hang.holding,'');return n;};
+  assert.equal(taps('snack',1.2),2);assert.equal(taps('meal',1.2),3);assert.equal(taps('can',2.4),1);assert.equal(taps('cup',1.6),4,'slow taps are sips');
+  hang.serve({name:'root beer',kind:'cup'});v.run(1);v.tap('Take a sip');v.run(.2);v.tap('Take a sip');v.run(3);assert.equal(P.item,0,'two quick taps drink it all');
+  hang.serve({name:'thing',kind:'meal'});v.run(1);for(let i=0;i<3;i++){v.tap('Take a bite');v.run(.1);}v.run(4);assert.equal(P.item,0,'taps while you chew count too');
+  hang.serve({name:'chips',kind:'snack'});v.run(1);hang.give();v.run(1);assert.equal(P.item,0);
+});
+test('the most useful thing in reach comes first, whoever offers it',()=>{
+  const d=makeDoable(), off=d.add(()=>[{label:'Buy a drink',icon:'can',run(){}},{label:'Open',icon:'door',rank:6,run(){}}]);d.add(()=>[{label:'nothing to run'},{label:'Report it',rank:5,run(){}}]);
+  assert.deepEqual(d.list({}).map(o=>o.label),['Open','Report it','Buy a drink']);assert.equal(idOf({id:'hand',label:'x'}),'go:hand');off();assert.deepEqual(d.list({}).map(o=>o.label),['Report it']);
+  const err=console.error;console.error=()=>{};d.add(()=>{throw new Error('broken');});assert.equal(d.list({}).length,1);console.error=err;assert.deepEqual(sorted([{label:'a'},{label:'b'}]).map(o=>o.label),['a','b']);
 });

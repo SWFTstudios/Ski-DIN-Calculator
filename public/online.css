@@ -47,7 +47,11 @@
 #crewTags .bubble.right::before,#crewTags .bubble.right::after{left:100%;clip-path:polygon(0 0,0 100%,100% 60%)}#crewTags .bubble.right::after{margin-left:-3px}
 @keyframes bubbleIn{from{scale:.4;opacity:0}}@media(prefers-reduced-motion:reduce){#crewTags .bubble{animation:none;transition:none}}
 /* Who your snowball would go to. */
-#crewTags .aim{position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;border:3px solid #ceff29;box-shadow:0 0 0 1.5px #14181bcc,inset 0 0 0 1.5px #14181bcc;text-decoration:none;will-change:translate}.chatting #crewTags .aim{display:none}
+#crewTags .aim{position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;border:3px solid #ceff29;box-shadow:0 0 0 1.5px #14181bcc,inset 0 0 0 1.5px #14181bcc;text-decoration:none;will-change:translate}
+#crewTags .aim.soft{opacity:.6;width:20px;height:20px;border-width:2px}
+/* Held: it starts wide and closes in as your aim settles. */
+#crewTags .aim.lock{width:calc(64px - 30px*var(--k,0));height:calc(64px - 30px*var(--k,0));border-width:4px;opacity:1}#crewTags .aim.lock::after{content:"";position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:#ceff29;box-shadow:0 0 0 1.5px #14181bcc}
+#crewTags .aim.got{width:56px;height:56px;border-color:#fff;border-style:dashed;opacity:1}.chatting #crewTags .aim{display:none}
 .folk{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:14px}.menuPage .folk li{padding-left:0}.menuPage .folk li::before{content:none}.folk li{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline}.folk em{font-style:normal;font-size:14px}.folk small{grid-column:1/-1;font-size:14px;line-height:1.35}
 .folk .gauge{grid-column:1/-1;position:relative;height:6px;border-radius:3px;background:#ffffff2e;overflow:hidden}.folk .gauge::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff}.folk .gauge i{position:absolute;top:0;bottom:0;background:#ceff29}.folk .gauge.cross i{background:#ff6b57}
 #folkPage{display:contents}#folkPage .again{display:grid;gap:10px}#folkPage [data-folk]{min-height:46px}

@@ -1974,10 +1974,17 @@ function tossing(p,pose){
   const t=p.toss;if(!(t>0&&t<1))return;let i=1;while(t>ARM[i][0])i++;const a=ARM[i-1], b=ARM[i], k=ease_((t-a[0])/(b[0]-a[0])), s=p.tossHand||-1;
   pose.toss={s,w:ease_(Math.min(t/.14,(1-t)/.24)),at:[1,2,3].map(n=>mix(a[n],b[n],k))};pose.twist=(pose.twist||0)+s*(t<.34?.35*ease_(t/.34):.35-.7*ease_((t-.34)/.3))*Math.min(1,(1-t)/.3);
 }
+// Hit by a snowball: `p.ouch` runs from 0 to 1. In the face the head snaps away and a hand comes up, on the body you fold round it for a moment.
+function flinching(p,pose){
+  const t=p.ouch;if(!(t>0&&t<1))return;const k=ease_(Math.min(t/.1,1))*(1-ease_(clamp((t-.22)/.78,0,1))), s=p.ouchSide||0, f=p.ouchFront||1, head=p.ouchAt;
+  pose.twist=(pose.twist||0)-.4*s*k;pose.tilt=(pose.tilt||0)-(head?.16:.1)*s*k;pose.lean=(pose.lean||0)+(head?-.2*f:.3*f)*k;pose.nod=(pose.nod||0)+(head?-.55*f:.25)*k;pose.look=(pose.look||0)-(head?.6:.2)*s*k;
+  if(pose.crouch!==undefined)pose.crouch+=.18*k;const hand=.8*k*(head?1:.55);pose.guard=(s>0?[hand,.35*hand]:[.35*hand,hand]).map((g,i)=>Math.max(g,pose.guard?.[i]||0));
+}
 function guarded(p,pose,much=1){
-  tossing(p,pose);  const g=p.guard*much;if(g<.01)return;const side=clamp(p.guardSide,-1,1), board=p.board&&!p.foot, turned=board?Math.sin(front(p)):0;
+  tossing(p,pose);  const g=p.guard*much;if(g<.01)return flinching(p,pose);const side=clamp(p.guardSide,-1,1), board=p.board&&!p.foot, turned=board?Math.sin(front(p)):0;
   if(board){pose.guard=[1,-1].map(s=>g*clamp(.35+.65*Math.max(0,1-Math.abs(side))+.3*s*turned,0,.9));pose.lean+=.2*g*side*turned;}
   else{pose.guard=[1,-1].map(s=>.92*g*clamp(1-Math.max(0,-s*side)*2.2,0,1));pose.tilt+=.2*g*side;pose.lean-=.1*g*(1-Math.abs(side));}
+  flinching(p,pose);
 }
 const AWAY=p=>Math.exp(-p.airTime*5); // the lean you leave the lip with goes on into the air and fades there
 const HAND_DOWN={toe:{x:0,y:-.24,z:.26},heel:{x:.06,y:-.31,z:-.05},ski:{x:.25,y:-.26,z:.04}}; // where a hand on the snow goes, from its shoulder, in body heights: in front of you on your toes, straight down beside you on your heels, where the chest is folded over the board
