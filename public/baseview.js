@@ -2,6 +2,7 @@
 import * as THREE from './vendor/three-0.170.0.module.min.js';
 import {lying,makeFolk} from './basefolk.js';
 import {deckAt} from './inside.js';
+import {inTheWay,ownEyes} from './closeup.js';
 import {HOP,LEAN,LOOK,POSES,TILT,TOSS,TWIST,makePeople,mixPose,newPose,waveOver} from './people.js';
 const BUSY=['walk','throw','pose','photo','build','stroll'], SEEN=420, FINE=130; // metres: how near the base has to be to draw anyone, and to move them on every frame
 export function makeBaseView({scene,cam,most=130,close=null,reach=null}){
@@ -19,10 +20,10 @@ export function makeBaseView({scene,cam,most=130,close=null,reach=null}){
       const b=clock/(base.beat||.5);people.start();people.from(round?eye:cam.position);cam.getWorldDirection(ahead);const night=clock/TOSS;
       const all=clear?folk.folk.filter(p=>!clear(course.centre(p.s)+p.x,p.s)):folk.folk; // `clear` keeps people out of the picture while you look at something
       const real=close?.draw(all,dt,{c:course,me,tall,beat:b,on:!!me?.foot&&!alone}); // the ones near you have a real body (closeup.js)
-      const own=!!me&&Math.hypot(course.centre(me.s)+me.x-cam.position.x,me.s-cam.position.z)<.6; // first person
+      const own=!!me&&ownEyes(cam.position,course.centre(me.s)+me.x,me.s);
       for(const p of all){
         if(p.doing==='in'||real?.has(p))continue;const X=course.centre(p.s)+p.x, y=Math.max(ground(p.s,p.x)+(p.up||0),deckAt(course,p.s,p.x)??-1e9);
-        if(Math.hypot(X-cam.position.x,y+1-cam.position.y,p.s-cam.position.z)<(own?.3:1.1))continue; // nobody blocks the view, but you do see who stands right in front of your own eyes
+        if(inTheWay(cam.position,X,y,p.s,own))continue;
         // Nobody behind you is drawn, apart from those whose shadow could fall into the picture. `round` is when somebody else looks the other way.
         const back=(X-cam.position.x)*ahead.x+(y+1-cam.position.y)*ahead.y+(p.s-cam.position.z)*ahead.z;if(!round&&back<-7)continue;
         // Further off a new picture of somebody every second or third time is plenty.

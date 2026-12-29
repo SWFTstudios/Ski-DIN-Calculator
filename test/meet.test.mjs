@@ -8,6 +8,7 @@ import {makeFolk} from '../public/basefolk.js';
 import {makeHangout,GESTURES} from '../public/hangout.js';
 import {dice,makeFriends,whoIs} from '../public/smalltalk.js';
 import {eyeTo,gapFor,join,standing} from '../public/meet.js';
+import {inTheWay,ownEyes} from '../public/closeup.js';
 import {gestOf} from '../public/gestures.js';
 import {DANCE,DANCES,FIVE} from '../public/lounge.js';
 import {act,bodyFor} from '../public/closeup.js';
@@ -58,4 +59,12 @@ test('everybody at the base has a body that fits them, and changes what they do 
   const qs=v.folk.folk.map(p=>act(Object.assign(spawn(v.course),{sway:p.one*9}),p,0,{snap:true})), was=qs.map(q=>({...q}));
   v.run(60,()=>v.folk.folk.forEach((p,i)=>{const q=act(qs[i],p,1/60,{beat:v.P.sway}), o=was[i];
     if(q.hang!==o.hang)assert.ok(q.hangK<.06||o.hangK<.06);assert.ok(Math.abs(q.hangK-o.hangK)<.06);if(q.item!==o.item)assert.ok(q.itemIn<.1);if(q.gest!==o.gest&&q.gest&&o.gest)assert.ok(o.gestT<.01||o.gestT>.95||q.gestT<.05);assert.ok(Number.isFinite(q.hangA+q.stride+q.sip+q.say));Object.assign(o,q);}));
+});
+
+test('you see who stands right in front of your own eyes, and nobody fills a camera behind you',()=>{
+  const eye={x:0,y:1.63,z:0}, behind={x:0,y:2.4,z:-4};
+  assert.equal(ownEyes(eye,0,.1),true);assert.equal(ownEyes(behind,0,0),false);
+  for(const gap of [1.2,.8,.5])assert.equal(inTheWay(eye,0,0,gap,true),false,'somebody '+gap+' m in front of you');
+  assert.equal(inTheWay(eye,0,0,.1,true),true,'not from the inside');
+  assert.equal(inTheWay(behind,0,1,-3.6,false),true,'somebody in front of the camera behind you');assert.equal(inTheWay(behind,0,0,0,false),false);
 });

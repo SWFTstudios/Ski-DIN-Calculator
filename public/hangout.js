@@ -36,7 +36,7 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
   // Set from outside: `shelf` is what the shop knows (hub.js), `phones` and `buyPhone` sell phones (callsui.js), `scene(who)` is a part of the story someone tells, or null.
   // `work(job)` starts a job at the counter or the lift (favorsui.js), or gives null when they don't need anybody.
   // `bunk()` gives what lying down does, or null while time stands still (clockui.js), and `social` is what is between you and everybody (social.js).
-  const more={shelf:null,phones:null,buyPhone:null,scene:null,bunk:null,work:null,social:null,over:false}, goods=makeShopping({P,room:den,rand,shelf:()=>more.shelf?.()||null,phones:()=>more.phones?.()||null,buyPhone:id=>!!more.buyPhone?.(id)});
+  const more={shelf:null,phones:null,buyPhone:null,scene:null,bunk:null,work:null,vend:null,social:null,over:false}, goods=makeShopping({P,room:den,rand,shelf:()=>more.shelf?.()||null,phones:()=>more.phones?.()||null,buyPhone:id=>!!more.buyPhone?.(id)});
   const ME={doing:'me',one:0,late:0}; // holds your seat, so nobody else takes it
   let spot=null, seated=null, want=null, at=null, up=false, eased=false, still=0, crowd=null, move=0, next=null, bites=0, sipAt=-1, takes=1, more_=0, all=false, tapAt=-9, talk=null, came=0, clapped=-9, clock=0, facing=null, meal=null, date=null, meet=null, calling=null;
   const quiet=new Map(), waved=new Map(), gave=new Map();
@@ -64,6 +64,7 @@ export function makeHangout({P,place,friends,haul,mates=()=>[],about=()=>({}),li
     const seats=folk.spots.filter(o=>REACH[o.do]&&!(o.y>.6)&&!(o.do==='eat'&&!o.h)&&(!o.who||o.who===ME)&&far(o)<REACH[o.do]).sort((a,b)=>far(a)-far(b)), kinds=new Set();
     for(const o of seats){const kind=o.do==='eat'?'sit':o.do;if(kinds.has(kind))continue;kinds.add(kind);
       list.push({rank:2.5,icon:kind==='dance'?'dance':kind==='warm'?'fire':'sit',label:kind==='dance'?'Dance':kind==='warm'?'Warm your hands':/ fire /.test(o.group)?'Sit by the fire':'Sit down',run:()=>{want={hang:kind==='dance'?DANCE:kind==='warm'?WARM:SIT,o};}});}
+    if(more.vend&&!P.item&&base.pieces?.some(o=>o.kind==='vending'&&far(o)<2.2))list.unshift({rank:5,icon:'can',label:'Look at the vending machine',run:()=>more.vend()});
     if(!P.item){const c=folk.spots.filter(o=>o.do==='serve'&&!/ (shop|till) /.test(o.group)&&far(o)<COUNTER).sort((a,b)=>far(a)-far(b))[0];
       if(c){const food=FOODS[base.pieces?.[+/(\d+)( \w)?$/.exec(c.group)?.[1]]?.food], hi=()=>{if(c.who)c.who.hi=.9;}, order=[{rank:5,icon:'drink',label:'Hot chocolate, free',run:()=>{meal=COCOA;hold(MUG);hi();say('Tap to sip, tap twice to chug',2.6);}}];
         const treat=food&&WALLET.meals()>0;if(food){const buy={rank:5,icon:'eat',label:treat?`Get ${food[0]}, on a friend`:`Get ${food[0]}, $${food[1]}`,run:()=>{if(!(treat&&WALLET.treated())&&!WALLET.spend(food[1],food[0]))return say(`You have $${WALLET.cash()}. Hot chocolate is free`,2.6);meal=food;hold(FOOD);hi();say(kindOf(FOOD,food)==='snack'?'Two bites and it is gone':'Three bites and it is gone',2);}};!treat&&WALLET.cash()<food[1]?order.push(buy):order.unshift(buy);}

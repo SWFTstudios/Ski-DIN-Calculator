@@ -31,6 +31,7 @@ export const KIT={
   hut:p=>({size:[3.6,2.6],spots:[[-.7,.35,0,'serve',{y:.15}],...Array.from({length:6},(_,i)=>[.7+.12*Math.sin(i*2),2.1+.95*i,pi,'queue',{n:i}])]}),
   bar:()=>({size:[4.4,4.4],spots:[...ring(2,1.05,'serve',{},0).map(s=>[s[0],s[1],s[2]+pi,s[3],s[4]]),...ring(9,2.95,'stand',{},.2)]}),
   stage:()=>({size:[9.4,5.4],spots:[[0,-.55,0,'dj',{y:1}],...Array.from({length:28},(_,i)=>{const row=i/7|0;return [(i%7-3)*1.45+(row%2)*.6+(roll(i)-.5)*.6,5+row*1.6+(roll(i,1)-.5)*.6,pi+(roll(i,2)-.5)*.5,'dance',{}];})]}),
+  vending:()=>({size:[1.05,.85]}), // a machine with drinks and snacks (patrolui.js)
   rack:()=>({size:[4.2,.5],spots:Array.from({length:4},(_,i)=>[-1.5+i,.95,pi,'rack',{}])}),
   lift:p=>({size:[4.6,3.4],spots:[-1.1,1.1].flatMap((x,k)=>Array.from({length:7},(_,i)=>[x,4.6+1.35*i,pi,'queue',{n:i,line:k}]))}),
   // In the woods (hoods.js): a cabin, a low one you can ride over, a tent and a stack of logs.
@@ -114,7 +115,7 @@ function plan(b,name,{side=36,lift=null}={}){
   const L=-pi/2, R=pi/2; // on the left looking at the middle, and on the right
   if(lift)out.push({kind:'lift',u:lift[0],v:lift[1],turn:0});
   if(!b.big){
-    put('lodge',74,0,pi,{w:12,d:8,floors:1,col:col(0),roof:top(0),name,deck:2.4});put('fire',62,-11,.6);put('table',64,9,pi/2,{shade:0});put('table',66,13.5,pi/2,{shade:0});put('rack',68,-6.6,pi);put('rack',68,6.6,pi);put('chat',57,10,0,{n:3});put('bench',69,-13,pi);put('pile',78,14,0);put('pile',72,-20,1);put('tree',82,-15,0);put('tree',80,18,0);
+    put('lodge',74,0,pi,{w:12,d:8,floors:1,col:col(0),roof:top(0),name,deck:2.4});put('fire',62,-11,.6);put('table',64,9,pi/2,{shade:0});put('table',66,13.5,pi/2,{shade:0});put('rack',68,-6.6,pi);put('rack',68,6.6,pi);put('chat',57,10,0,{n:3});put('bench',69,-13,pi);put('pile',78,14,0);put('pile',72,-20,1);put('tree',82,-15,0);put('tree',80,18,0);put('vending',66.9,3.7,pi);
     return fill(out,0,side,f,12);
   }
   const town=b.big>2, w=town?34:b.big>1?28:20, floors=town?3:2;
@@ -124,6 +125,7 @@ function plan(b,name,{side=36,lift=null}={}){
   for(const v of [-8.2,8.2,13.6])put('rack',84.4,v,pi);
   // Fires on both sides of the way in, with people about.
   put('fire',74,-14,.7);put('fire',60,-15.5,2.2);if(b.big>1)put('fire',77,14,-.6);if(town)put('fire',45,-22,1.5);
+  for(const v of [4.2,5.4])put('vending',87.2,v,pi,{ink:v>5?1:0});
   put('chat',67,-9.6,0,{n:3});put('chat',80,8.6,0,{n:4});put('chat',66,11.5,0,{n:2});put('chat',52,-10.5,0,{n:4});
   put('bench',84.6,-13.4,pi);if(town){put('bench',84.6,19,pi);put('chat',44,13,0,{n:3});}
   // Food down the right, with places to eat in front of it.
