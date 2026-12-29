@@ -8,7 +8,7 @@ import {makeFolk} from '../public/basefolk.js';
 import {makeHangout,GESTURES} from '../public/hangout.js';
 import {dice,makeFriends,whoIs} from '../public/smalltalk.js';
 import {eyeTo,gapFor,join,standing} from '../public/meet.js';
-import {inTheWay,ownEyes} from '../public/closeup.js';
+import {inTheWay,makeCloseUp,ownEyes} from '../public/closeup.js';
 import {gestOf} from '../public/gestures.js';
 import {DANCE,DANCES,FIVE} from '../public/lounge.js';
 import {act,bodyFor} from '../public/closeup.js';
@@ -67,4 +67,12 @@ test('you see who stands right in front of your own eyes, and nobody fills a cam
   for(const gap of [1.2,.8,.5])assert.equal(inTheWay(eye,0,0,gap,true),false,'somebody '+gap+' m in front of you');
   assert.equal(inTheWay(eye,0,0,.1,true),true,'not from the inside');
   assert.equal(inTheWay(behind,0,1,-3.6,false),true,'somebody in front of the camera behind you');assert.equal(inTheWay(behind,0,0,0,false),false);
+});
+
+test('somebody stays a simple figure until every part of their detailed body can be drawn',()=>{
+  const c=makeCourse(Object.values(RUNS)[0]), me={...spawn(c,40,0),foot:true}, root={visible:true,removeFromParent(){},traverse(){}};let made=0;
+  const close=makeCloseUp({cam:{position:{x:0,y:0,z:0}},make:()=>{made++;return {root,H:1.75,equip(){}};},ready:()=>false});
+  const p={s:41.4,x:0,look:{sport:'ski',cm:175,skin:'#a87048'},one:.3,with:true,doing:'stand',pose:[]};
+  for(let i=0;i<6;i++){const real=close.draw([p],.1,{c,me});assert.equal(real.has(p),false);assert.equal(root.visible,false);}
+  assert.equal(made,1);
 });

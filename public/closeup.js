@@ -45,8 +45,9 @@ export function act(q,p,dt,{beat=0,y=0,snap=false}={}){
 /* Nobody blocks the view of a camera behind you. Through your own eyes somebody may stand right in front of you, so only who you stand inside is left out. */
 export const ownEyes=(cam,x,s)=>Math.hypot(x-cam.x,s-cam.z)<.6;
 export const inTheWay=(cam,x,y,s,own)=>own?Math.hypot(x-cam.x,s-cam.z)<.3:Math.hypot(x-cam.x,y+1-cam.y,s-cam.z)<1.1;
-/* `make(look)` builds a rider and puts it in the picture, `most()` is how many this device can draw, `cloth(rider,dt)` moves the clothes. */
-export function makeCloseUp({cam,make,most=()=>3,keep=8,cloth=(r,dt)=>r.cloth(dt)}){
+/* `make(look)` builds a rider and puts it in the picture, `most()` is how many this device can draw, `cloth(rider,dt)` moves the clothes.
+   `ready(rider)` says that the graphics card has every part of it (ready.js). Until then they stay a simple figure, so nobody goes missing or stands there without a head. */
+export function makeCloseUp({cam,make,most=()=>3,keep=8,cloth=(r,dt)=>r.cloth(dt),ready=()=>true}){
   const built=new Map();let course=null, wait=0;
   const hide=b=>{b.r.root.visible=false;b.shown=false;};
   function build(p){
@@ -68,7 +69,7 @@ export function makeCloseUp({cam,make,most=()=>3,keep=8,cloth=(r,dt)=>r.cloth(dt
       const you=standing(me,tall,c.centre(me.s));
       const own=ownEyes(cam.position,X(me),me.s);
       for(const [,p] of near){
-        const b=built.get(p);if(!b)continue;const {r,q}=b, first=!b.shown;shown.add(p);b.shown=true;
+        const b=built.get(p);if(!b)continue;if(!b.seen||!ready(b.r)){b.seen=true;hide(b);continue;}const {r,q}=b, first=!b.shown;shown.add(p);b.shown=true;
         act(q,p,first?0:dt,{beat,y:b.on.height(p.s,p.x),snap:first});
         const him=standing(q,r.H,c.centre(q.s));q.meet=p.meeting||p.swing?join(him,you)[0]:null;q.eyes=p.with||p.meeting||p.see!=null?eyeTo(him,you):null;
         if(first)r.moved=null;r.root.visible=true;animateRide(q,r,b.on);if(first)r.rest();else if(dt)cloth(r,dt);
