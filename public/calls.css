@@ -95,3 +95,4 @@ dialog:has(>:is(.scene,.lifted)){width:100vw;max-width:none;height:100dvh;max-he
 .pit{position:relative;height:190px;overflow:hidden;border-radius:8px;background:linear-gradient(#9cc4dd,#dcebf2)}.pit .him{position:absolute;left:50%;bottom:0;width:74px;height:150px;translate:-50% 0;background:radial-gradient(circle at 50% 24px,#e0ac86 0 13px,#0000 14px),radial-gradient(circle at 50% 17px,#c8372d 0 20px,#0000 21px),linear-gradient(#0000 40px,#1f5fbf 0 100px,#22262e 0);border-radius:36px 36px 8px 8px}
 .pit .snow{position:absolute;inset:auto -10% 0;height:calc(18px + var(--in)*92px);background:#fff;border-radius:50% 50% 0 0/22px 22px 0 0;box-shadow:0 -3px 0 #c9dce6;transition:height .12s}
 @media(prefers-reduced-motion:reduce){.helpGame :is(.ok,.no){animation:none}}
+.say button[data-gone]{min-height:44px;border-color:transparent;background:none;text-align:center;font-weight:500;text-decoration:underline;text-underline-offset:3px;opacity:.85}
