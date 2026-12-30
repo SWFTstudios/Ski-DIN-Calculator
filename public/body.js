@@ -360,7 +360,7 @@ diffuseColor.rgb*=.9+.2*n3(vRest*13.);if(vCloth<0.){ float low_=smoothstep(1.45,
 float trim_=smoothstep(.12,.3,ink_);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.047,.052),trim_);
 diffuseColor.rgb*=mix(.55,1.,smoothstep(.0,.9,vOpen))*mix(.36,1.,smoothstep(.1,.95,sewn_.b))*(gl_FrontFacing?1.:mix(.5,.92,smoothstep(.03,.07,vRest.y)*(1.-smoothstep(.235,.26,vRest.y)))); // the inside is dark at the neck, hem and cuffs; at an armhole, where a tight fold can turn it outward, it passes for the outside
 #ifdef COAT
-if(!gl_FrontFacing)diffuseColor.rgb=mix(diffuseColor.rgb,lining*(.8+.25*n3(vRest*60.))*mix(.75,1.,laid.b),smoothstep(.6,.3,vWear.z)); // the lining
+if(!gl_FrontFacing)diffuseColor.rgb=mix(diffuseColor.rgb,lining*(.8+.25*n3(vRest*60.))*mix(.75,1.,laid.b),smoothstep(.34,.1,vWear.z)); // the lining, which is only seen on the body: next to a sleeve a fold shows the outside
 #endif
 diffuseColor.rgb*=1.+.35*pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition))*(gl_FrontFacing?1.:-1.),0.,1.),3.); // the soft edge light of cloth` : ''))
       .replace('#include <normal_fragment_maps>', draped ? `#include <normal_fragment_maps>
