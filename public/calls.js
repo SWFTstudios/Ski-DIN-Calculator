@@ -82,7 +82,12 @@ const count=x=>Number.isFinite(+x)&&+x>0?+x:0, list=x=>Array.isArray(x)?x.filter
 export function calls(o){
   o=o&&typeof o==='object'&&!Array.isArray(o)?o:{};const d=o.dares&&typeof o.dares==='object'?o.dares:{};
   const plan=o.plan&&typeof o.plan==='object'&&beat(o.plan.id)?.meet;
-  return {got:(Array.isArray(o.got)?o.got:[]).filter(g=>g&&beat(g.id)).map(g=>({id:g.id,at:count(g.at),read:!!g.read,...Number.isInteger(g.reply)&&beat(g.id).replies?.[g.reply]?{reply:g.reply}:{},...count(g.m)?{m:count(g.m),day:count(g.day),hour:count(g.hour)}:{},...beat(g.id).meet&&count(g.paid)?{paid:count(g.paid),told:!!g.told}:{}})),
+  // Keep first-season memories even after a thread rotates out its older invitations.
+  const rides={};for(const id of ['walls','camera','jib']){
+    const paid=(Array.isArray(o.got)?o.got:[]).some(g=>g?.id===id&&g.paid>0&&(id!=='camera'||g.paid>=ON_TIME));
+    if(o.rides?.[id]===1||paid)rides[id]=1;
+  }
+  return {rides,got:(Array.isArray(o.got)?o.got:[]).filter(g=>g&&beat(g.id)).map(g=>({id:g.id,at:count(g.at),read:!!g.read,...Number.isInteger(g.reply)&&beat(g.id).replies?.[g.reply]?{reply:g.reply}:{},...count(g.m)?{m:count(g.m),day:count(g.day),hour:count(g.hour)}:{},...beat(g.id).meet&&count(g.paid)?{paid:count(g.paid),told:!!g.told}:{}})),
     rest:o.rest&&typeof o.rest==='object'?{at:count(o.rest.at),m:count(o.rest.m)}:null,
     plan:plan?{id:o.plan.id,m:count(o.plan.m),did:plan.steps.map((s,i)=>Math.min(s[1],Math.floor(count(o.plan.did?.[i]))))}:null,
     n:Object.fromEntries(['runs','lands','slams','over'].map(k=>[k,count(o.n?.[k])])),
@@ -136,7 +141,9 @@ export function makeWatch(c,clock=()=>null){
       const b=beat(c.plan.id), steps=b.meet.steps, last=steps.length-1, x={f:f?.name?f:null,down:bottom};
       // The way down is the end of it, so it only counts once the rest is done.
       steps.forEach(([,of,hit],i)=>{if(c.plan.did[i]<of&&(i<last||steps[last][1]>1||c.plan.did.every((d,k)=>k===last||d>=steps[k][1]))&&hit(x)){c.plan.did[i]++;news.push({step:i});}});
-      if(c.plan.did.every((d,i)=>d>=steps[i][1])){const t=clock(), pay=planNow(c,t).late?TOO_LATE:ON_TIME, g=c.got.findLast(g=>g.id===b.id);if(g)Object.assign(g,{paid:pay,told:false});c.plan=null;rested(c,t);news.push({met:b.id,pay,why:PEOPLE[senderOf(b)]});}
+      if(c.plan.did.every((d,i)=>d>=steps[i][1])){const t=clock(), pay=planNow(c,t).late?TOO_LATE:ON_TIME, g=c.got.findLast(g=>g.id===b.id);if(g)Object.assign(g,{paid:pay,told:false});
+        if(['jib','walls','camera'].includes(b.id)&&(b.id!=='camera'||pay===ON_TIME))(c.rides??={})[b.id]=1;
+        c.plan=null;rested(c,t);news.push({met:b.id,pay,why:PEOPLE[senderOf(b)]});}
     }
     if(f||h)for(const [k,d] of Object.entries(DARES)){
       const v=d.got({feat:f,hold:h}), my=c.dares[k], old=my.best;if(!(v>old))continue;my.best=v;
