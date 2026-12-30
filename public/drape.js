@@ -7,7 +7,7 @@ const PART = b => b < 2 || b > 9 ? 0 : b < 6 ? 3 + b % 2 : 1 + b % 2;
 export function restOn(limbs, H) {
   const list = limbs.map(l => ({ ...l, part: PART(l.bone) })).filter(l => !(l.bone === 1 && l.ra[0] < .04 * H && !l.a[0])).sort((a, b) => a.part - b.part), rows = list.flatMap(() => [new Vector4(), new Vector4(), new Vector4(), new Vector4()]), v = new Vector3();
   const first = [0, 1, 2, 3, 4, 5].map(p => list.filter(l => l.part < p).length);
-  return { n: list.length, first, limb: { value: rows }, press: { value: Array.from({ length: 6 }, () => new Vector4()) }, settle(bones) {
+  return { n: list.length, first, limb: { value: rows }, press: { value: Array.from({ length: 10 }, () => new Vector4()) }, settle(bones) {
     list.forEach((l, i) => { const b = bones[l.bone], q = b.quaternion, r = rows, k = i * 4;
       v.fromArray(l.a).applyQuaternion(q).add(b.position); r[k].set(v.x, v.y, v.z, l.ra[0]); v.fromArray(l.b).applyQuaternion(q).add(b.position); r[k + 1].set(v.x, v.y, v.z, l.rb[0]);
       v.set(1, 0, 0).applyQuaternion(q); r[k + 2].set(v.x, v.y, v.z, l.ra[1]); v.set(0, 0, 1).applyQuaternion(q); r[k + 3].set(v.x, v.y, v.z, l.rb[1]); });
@@ -16,7 +16,7 @@ export function restOn(limbs, H) {
 /* How far cloth keeps off the skin, and how softly it settles there, in body heights. `lean` moves the middle of a limb towards its back, for cloth that lies over the front of it. */
 export const REST = `
 #ifdef LIMBS
-uniform vec4 limb[LIMBS*4],press[6];uniform int first[6];vec4 near_=vec4(0.,0.,0.,1e3);
+uniform vec4 limb[LIMBS*4],press[10];uniform int first[6];vec4 near_=vec4(0.,0.,0.,1e3);
 void lift(inout vec3 p,inout vec3 up,int i,float much,float off,float lean){
   if(much<.01)return;vec4 A=limb[i*4],B=limb[i*4+1],X=limb[i*4+2],Z=limb[i*4+3];vec3 ab=B.xyz-A.xyz,ap=p-A.xyz;float l=length(ab),h=dot(ap,ab)/(l*l),t=clamp(h,0.,1.);
   float rx=mix(A.w,B.w,t)+off,rz=mix(X.w,Z.w,t)+off;vec3 d=ap-ab*t,axis=ab/l;float over=dot(d,axis);
@@ -26,6 +26,9 @@ void lift(inout vec3 p,inout vec3 up,int i,float much,float off,float lean){
   float b=dot(q,u),out_=-b+sqrt(max(0.,b*b+1.-dot(q,q)));                                 // how much further to the surface, that way
   float s=dot(q,q)<1.?out_:(1.-length(q)),k=.16;s=s<-k?0.:s<k?(s+k)*(s+k)/(4.*k):k+(s-k)*.88;
   vec3 go=(X.xyz*u.x*rx+Z.xyz*u.z*rz+axis*u.y*min(rx,rz))*s*much;p+=go;up+=go; }
+// A pole that lies against the clothes sinks into the cloth and never comes out through it: cloth in its way gives, towards the body.
+void poles(inout vec3 p){ for(int i=3;i<5;i++){ vec4 A=press[i*2],B=press[i*2+1];if(B.w<.01||near_.w>99.)continue;vec3 ab=B.xyz-A.xyz,d=p-A.xyz;d-=ab*clamp(dot(d,ab)/dot(ab,ab),0.,1.);
+  float b=dot(d,near_.xyz),k=b*b-dot(d,d)+A.w*A.w;if(k<=0.)continue;float s=sqrt(k)-b;if(s>0.)p+=near_.xyz*s*B.w*smoothstep(.055,.03,s/tall); } }
 vec3 rest(inout vec3 p,float coat_){ float H=tall;vec3 up=vec3(0.);int side=position.x>0.?0:1;
   if(DRAPED<0.){ float d=wear.x,bent=smoothstep(.1,.7,folded());p+=normalize(limb[1].xyz-limb[0].xyz)*H*.05*bent*smoothstep(-.1,-.045,cut.y);
     for(int i=first[0];i<first[1];i++)lift(p,up,i,1.-smoothstep(.2,.6,d),.004*H,0.);
@@ -56,7 +59,7 @@ vec3 rest(inout vec3 p,float coat_){ float H=tall;vec3 up=vec3(0.);int side=posi
 #endif
     for(int i=first[3];i<first[5];i++)lift(p,up,i,coat_,.03*H,0.);
     for(int i=first[0];i<first[1];i++)lift(p,up,i,body,mix(.018,.03,over_)*H,0.);
-    return up/(.04*H);
+    poles(p);return up/(.04*H);
 #endif
     for(int i=first[0];i<first[1];i++)lift(p,up,i,body,.004*H,0.);
     // The thighs push the skirt out, but only so far: on a big rider sitting down it would be hauled right up over the lap. There the lap stays in front.
@@ -64,6 +67,6 @@ vec3 rest(inout vec3 p,float coat_){ float H=tall;vec3 up=vec3(0.);int side=posi
     float far_=smoothstep(.09,.04,length(p-was)/H);p=mix(was,p,far_);up=mix(up_,up,far_);
     float slack=near_.w-.05*H;if(slack>0.)p+=near_.xyz*slack*.7*skirt*smoothstep(0.,.3,bent);
   }
-  return up/(.04*H); }
+  poles(p);return up/(.04*H); }
 #endif
 `;
