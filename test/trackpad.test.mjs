@@ -30,7 +30,7 @@ async function rig(t){
   globalThis.LINK={...LINK,can:()=>false,room:async()=>({code:'ABCDEF',key:'tv'}),wire:(c,h,o)=>{on=o;return {say:m=>sent.push(m),close(){}};}};
   const cursor={hand:()=>LINK.mouse({move:(x,y)=>did.push(['move',x,y]),scroll(){},down:()=>did.push('down'),up:()=>did.push('up')}),show(){did.push('show');},hide(){did.push('hide');},field:()=>null,answer:(p,d)=>did.push(['answer',d.i])};
   const P=phone.makePhone({esc:s=>s,small:()=>false,busy:()=>false,me:()=>({name:'Ana',sport:'ski'}),kit:()=>[],state:()=>state,say(){},using(){},lost(){},split(){},eat:()=>false,
-    act:{drive(){},turn(){},centre(){},load(){did.push('load');},release(){did.push('release');},cancel(){}},views:{},view:()=>'mid',cursor,points:()=>false,game:()=>game,tap:(i,n)=>did.push(['tap',i,n]),back:()=>did.push('back')});
+    act:{drive(){},turn(){},centre(){},thumb(){did.push('load');},release(){did.push('release');},cancel(){}},views:{},view:()=>'mid',cursor,points:()=>false,game:()=>game,tap:(i,n)=>did.push(['tap',i,n]),back:()=>did.push('back')});
   t.after(()=>P.hand());P.ready(true);await wait(5);let n=0;
   return {did,P,word:d=>on.word(d),set:s=>state=s,play:g=>game=g,seat:id=>sent.filter(m=>m.id===id&&!m.d.feel).at(-1)?.d,
     move:(id,s)=>{const b=new Uint8Array(LINK.SIZE+4);new DataView(b.buffer).setUint32(0,id,true);b.set(new Uint8Array(LINK.pack(++n,s)),4);on.move(b.buffer);P.step(.016);}};

@@ -7,7 +7,7 @@ async function rig(t,kept='',more={}){
   globalThis.sessionStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};globalThis.document={getElementById:()=>null};
   globalThis.LINK={...LINK,can:()=>false,room:async()=>({code:'ABCDEF',key:'tv'}),wire:(c,h,o)=>{on=o;return {say:m=>sent.push(m),close(){}};}};
   const P=phone.makePhone({esc:s=>s,small:()=>false,busy:()=>false,me:()=>({name:'Ana',sport:'ski'}),kit:()=>[['bindings','Unclip skis']],state:()=>state,say(){},using:v=>did.push(v?'phone':'keys'),lost:()=>did.push('lost'),split:()=>did.push('split'),press1:a=>did.push(a),press:()=>eat,
-    act:{drive:(x,y)=>void 0,turn:(x,y,h)=>turns.push([x,y,h]),centre:()=>did.push('centre'),load:()=>did.push('load'),release:()=>did.push('release'),cancel(){}},views:{mid:'Middle',far:'Far'},view:v=>v?did.push(v):'mid',...more});
+    act:{drive:(x,y)=>void 0,turn:(x,y,h)=>turns.push([x,y,h]),centre:()=>did.push('centre'),thumb:()=>did.push('load'),release:()=>did.push('release'),cancel(){}},views:{mid:'Middle',far:'Far'},view:v=>v?did.push(v):'mid',...more});
   t.after(()=>P.hand());P.ready(true);await wait(5);let n=0;
   const thumb=(id,s)=>{const b=new Uint8Array(LINK.SIZE+4);new DataView(b.buffer).setUint32(0,id,true);b.set(new Uint8Array(LINK.pack(++n,{x:0,y:0,hx:0,hy:0,taps:0,...s})),4);on.move(b.buffer);P.look(.016);P.step(.016);};
   return {P,did,turns,sent,thumb,store,word:m=>on.word(m),set:s=>state=s,eat:v=>eat=v,seat:id=>sent.filter(m=>m.id===id).at(-1)?.d};
@@ -68,4 +68,16 @@ test('a phone only does what its buttons show, and lets go of a throw when it dr
   did.length=0;for(const i of [1,-1,2,1.5,'0'])r.word({t:'say',id:1,d:{do:'say',i}});assert.deepEqual(did,[1,-1]);
   did.length=0;pad.on='ride';pad.balls=null;for(const a of ['hop','ball+','go:door'])act(a);assert.deepEqual(did,['go:door'],'no hop on skis, no throw with full hands');
   did.length=0;r.word({t:'gone',id:1});assert.ok(did.includes('ballx'));
+});
+test('Nose and Tail on the phone press the rider on the big screen, and only the middle pops',async t=>{
+  const {spawn,advance,thumbPad,release,cancelTrick}=await import('../public/freeride.js'), {plainSlope}=await import('../public/course.js');
+  const hill=plainSlope(10), p=Object.assign(spawn(hill,30,0),{going:true,v:9}), ride=s=>{for(let i=0;i<s*120;i++)advance(p,hill,1/120);};
+  const r=await rig(t,'',{act:{drive(x,y){p.move=x;p.gas=y;},turn(){},centre(){},thumb:(x,y)=>thumbPad(p,x,y,hill),release:()=>release(p,hill),cancel:()=>cancelTrick(p)}});r.word(pad(1,'a'));
+  let taps=0;
+  for(const end of [1,-1]){
+    r.thumb(1,{held:true,taps:++taps,hy:.9*end});ride(.8);assert.ok(p.press*end>.6,'touching the label');r.thumb(1,{taps});ride(.6);assert.equal(p.surface,'snow');
+    r.thumb(1,{held:true,taps:++taps});for(const y of [.1,.2,.3,.4,.5,.7,.9]){r.thumb(1,{held:true,taps,hy:y*end});ride(.02);}
+    ride(.6);assert.ok(p.press*end>.6,'pushing out from the middle');r.thumb(1,{taps});ride(.6);assert.equal(p.surface,'snow');
+  }
+  r.thumb(1,{held:true,taps:++taps});r.thumb(1,{taps});assert.equal(p.surface,'air');
 });
