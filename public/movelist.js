@@ -61,6 +61,8 @@ const softLanding=()=>keep('soft',()=>({...plainSlope(12,[{...MID}]),snow:s=>cla
 const chute=()=>keep('chute',()=>makeCourse({grade:[[-60,36],[400,36]],length:400,width:[[0,40],[400,40]],powder:[[-60,400,-20,20,.8]],
   walls:[{from:58,to:92,high:1.3,line:[[58,3.4,-3.4],[66,1.7,-1.7],[74,.85,-.85],[79,.85,-.85],[86,1.8,-1.8],[92,3.4,-3.4]]}]}));
 
+// Four long, low waves in a row, to pump.
+const rollers=()=>keep('rollers',()=>plainSlope(3,[{kind:'roller',name:'Rollers',s:60,x:0,h:.75,long:15,count:4,width:15,soft:3}]));
 const knuckleHill=()=>keep('knuckle',()=>plainSlope(3.5,[{kind:'knuckle',name:'Knuckle',s:120,x:0,size:'M',...KNUCKLES.M,width:20}]));
 
 // One big mound of snow on an even hill, to ride up and over: the one in Ruka Park.
@@ -457,6 +459,8 @@ export const MOVES=[
   snow(SKI,'Speed checks','Quick skids from side to side.',{key:'speed-checks',v:15,secs:3,act:(p,t)=>{p.gas=t>.2?-.35:0;}}),
   snow(SKI,'Tuck','Low and narrow, hands together in front.',{key:'tuck',v:16,secs:3,act:p=>{p.gas=1;}}),
   snow(SKI,'Pushing with poles','Both poles plant ahead and drive back past the hips.',{key:'poling',v:0,deg:0,lead:.05,secs:3.4,act:p=>{p.gas=1;}}),
+  snow(SKI,'Hard pole push','A tap for each push: the whole body folds onto the poles, and it still works at speed.',{key:'hard-poling',v:4,deg:0,lead:.7,secs:3.8,act:(p,t)=>{p.gas=(t+3)%.9<.5?1:0;}}),
+  snow(SKI,'Hard skating','No poles: long, wide pushes from ski to ski.',{key:'hard-skating',poles:false,v:4,deg:0,lead:.7,secs:3.8,act:(p,t)=>{p.gas=(t+3)%.9<.5?1:0;}}),
   snow(SKI,'Marching uphill','One ski lifted and set down ahead of the other.',{key:'march',v:0,deg:-14,secs:3.4,act:p=>{p.gas=1;}}),
   snow(SKI,'Nose butter','Weight over the tips, tails swinging round.',{key:'nose-butter',v:9,deg:6,secs:3,act:butter(1)}),
   snow(SKI,'Tail butter','Sitting back on the tails and turning.',{key:'tail-butter',v:9,deg:6,secs:3,act:butter(-1)}),
@@ -468,6 +472,8 @@ export const MOVES=[
   snow(BOARD,'Riding switch','The other foot in front.',{key:'switch',v:10,secs:4.2,start:{heading:pi,yaw:pi},act:weave(.35,2.1)}),
   snow(BOARD,'Heel stop','Board across the hill, weight on the heels.',{key:'heel-stop',v:13,secs:3,act:(p,t)=>{p.gas=t>.4&&p.v>.3?-1:0;}}),
   snow(BOARD,'Skating','Back foot out, pushing beside the board.',{key:'skating',v:0,deg:0,lead:.05,secs:3.4,act:p=>{p.gas=1;}}),
+  snow(BOARD,'Scooting, strapped in','Both feet in. Sink, then spring up and forward to skip the board along the flat.',{key:'scoot',v:1.5,deg:0,lead:.8,secs:3.4,act:(p,t)=>{p.gas=(t+3)%.8<.45?1:0;}}),
+  snow(BOARD,'Pumping rollers','Bent into each dip, then standing up against it as the snow pushes back.',{key:'pump',v:11,lead:.5,secs:4.6,hill:rollers,start:()=>({s:56,v:11}),act:p=>{const d=((p.s-60)/15+.25)%1;p.gas=p.s>56&&d<.45?1:0;}}),
   snow(BOARD,'Nose butter','Over the front foot, tail swinging round.',{key:'nose-butter',v:9,deg:6,secs:3,act:butter(1)}),
   snow(BOARD,'Tail butter','Over the back foot, nose swinging round.',{key:'tail-butter',v:9,deg:6,secs:3,act:butter(-1)}),
 

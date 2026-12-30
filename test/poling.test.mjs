@@ -59,3 +59,31 @@ test('Skating opens the skis, moves the weight from one to the other and lifts t
     assert.ok(left>.08&&right<-.08&&open>.45&&lift[0]>.22&&lift[1]>.22,[poles,left,right,open,lift].join(' '));
   }
 });
+/* Hard pushes: push, let go, push again. Only a person's own taps count. */
+function tapping(secs,every,o={}){
+  const hill=o.hill||plainSlope(o.deg||0),p=spawn(hill,40,0);Object.assign(p,{own:true,going:true,v:o.v||0});let foot=0;
+  for(let i=0;i<secs*60;i++){p.gas=o.gas?o.gas(p,i/60):i/60%every<every*.55?1:0;advance(p,hill,1/60,!!o.board,!o.board&&o.poles!==false);o.look?.(p,hill);}
+  return p.v*3.6;
+}
+test('Tapping pushes harder than holding, with poles and without, and runs out of breath',()=>{
+  for(const poles of [true,false]){const hold=start(0,1,5,{poles}),tap=tapping(5,.9,{poles});assert.ok(tap>hold+4&&tap<48,poles+' '+hold+' '+tap);}
+  assert.ok(Math.abs(tapping(8,.3)-tapping(8,.9))<8);
+  let wind=1;tapping(12,.9,{look:p=>{wind=Math.min(wind,p.wind);}});assert.ok(wind<.35,'breath '+wind);
+});
+test('A robot, a held push and a tap at full speed never set off a hard push',()=>{
+  const hill=plainSlope(0),p=spawn(hill,40,0);for(let i=0;i<300;i++){p.gas=i%54<30?1:0;advance(p,hill,1/60,false,true);assert.equal(p.surge,0);}
+  const top=tapping(3,.9,{v:25,look:p=>assert.equal(p.surge,0)}), tuck=tapping(3,.9,{v:25,gas:()=>1});assert.ok(top<tuck,top+' '+tuck);
+});
+test('Strapped in on a board, the legs scoot it along the flat and pump speed out of rollers',()=>{
+  const flat=tapping(4,.8,{board:true});assert.ok(flat>12&&flat<start(0,1,4,{board:true,poles:false}),flat);
+  const hill=plainSlope(3,[{kind:'roller',name:'Rollers',s:60,x:0,h:.75,long:15,count:4,width:15,soft:3}]);
+  const pump=(at,v=12)=>tapping(6,1,{hill,v,board:true,gas:p=>p.s>56&&((p.s-60)/15+at)%1<.45?1:0}), glide=tapping(6,1,{hill,v:12,board:true,gas:()=>0});
+  assert.ok(pump(.25)>glide+4,pump(.25)+' '+glide);assert.ok(pump(.25)>pump(.75)+1,'timing matters');
+});
+test('A hard stroke keeps the pole where it bit and nothing jumps',()=>{
+  const r=makeRider({sport:'ski',poles:true});let was=null,worst=0,jump=0,last=null;
+  tapping(5,.9,{look:(p,hill)=>{animateRide(p,r,hill);r.root.updateMatrixWorld(true);
+    const at=r.driven[0]>.95?r.body.localToWorld(r.tips[0].clone()):null,j=r.joints(),hip=j.hip.clone();
+    if(at&&was)worst=Math.max(worst,at.distanceTo(was));was=at;if(last)jump=Math.max(jump,hip.distanceTo(last));last=hip;}});
+  assert.ok(worst<.07,'slid '+worst);assert.ok(jump<.05,'hip jumped '+jump);
+});
