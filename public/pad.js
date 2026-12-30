@@ -18,6 +18,10 @@ const acts=FOOTPAD.make($('acts'),{press:what=>wire?.say({t:'say',d:{do:'act',wh
 $('moreOpen').innerHTML=FOOTPAD.svg('view')+'<span>Camera</span>';
 function menu(open){$('more').hidden=!open;$('moreOpen').setAttribute('aria-expanded',!!open);if(open)lift();}
 $('moreOpen').onclick=()=>menu(true);$('moreShut').onclick=()=>menu(false);$('list').onclick=e=>{const i=e.target.closest('[data-say]')?.dataset.say;if(i!==undefined){navigator.vibrate?.(8);wire?.say({t:'say',d:{do:'say',i:+i}});}};
+/* Your phone in the game (padcell.js): calls, texts and chats, right here. What arrives before it has loaded waits for it. */
+let cell=null, early;
+import('./padcell.js').then(m=>{cell=m.makeCell({el:$('cell'),banner:$('cellNote'),say:d=>wire?.say({t:'say',d:{do:'cell',...d}}),changed:()=>show()});if(lit)cell.met();if(early!==undefined)cell.hear(early);early=undefined;}).catch(()=>{});
+$('cellOpen').onclick=()=>{navigator.vibrate?.(8);wire?.say({t:'say',d:{do:'cell',what:'open'}});};
 let cal=null; // the calibration, while it is open
 let byHand=false; // you asked for the trackpad yourself, where the screen didn't
 const tidyGame=g=>g&&typeof g==='object'?{at:word(g.at,8),title:word(g.title),ask:(Array.isArray(g.ask)?g.ask:[]).slice(0,3).map(t=>word(t,240)),won:word(g.won),count:word(g.count),slip:(Array.isArray(g.slip)?g.slip:[]).filter(Array.isArray).slice(0,6).map(a=>[word(a[0],40),!!a[1]]),left:Number.isFinite(g.left)?g.left:null,of:+g.of||80,snow:Number.isFinite(g.snow)?g.snow:null,keys:(Array.isArray(g.keys)?g.keys:[]).filter(Array.isArray).slice(0,12).map(a=>[word(a[0],40),!!a[1]])}:null;
@@ -47,7 +51,7 @@ function drawGame(g){
   fill('gameKeys',g.keys,([t,main],i)=>{const b=make('button',t,{className:main?'main':''});b.onpointerdown=e=>{if(e.button)return;e.preventDefault();navigator.vibrate?.(8);wire?.say({t:'say',d:{do:'game',i,t}});};b.onclick=e=>{if(!e.detail)wire?.say({t:'say',d:{do:'game',i,t}});};return b;});$('gameKeys').dataset.n=g.keys.length;
 }
 function show(){
-  const q=status.seat, g=q&&status.game, at=!wire?'code':cal?'cal':q&&byHand&&status.state?'point':g&&(g.at!=='tv'||g.keys.length<3)?'game':q&&status.cursor?'point':q&&status.state==='edit'&&window.PADEDIT?'edit':q&&status.state!=='away'?status.state==='ride'?'play':'lobby':'wait';
+  const q=status.seat, g=q&&status.game, at=!wire?'code':cal?'cal':q&&cell?.up?'cell':q&&byHand&&status.state?'point':g&&(g.at!=='tv'||g.keys.length<3)?'game':q&&status.cursor?'point':q&&status.state==='edit'&&window.PADEDIT?'edit':q&&status.state!=='away'?status.state==='ride'?'play':'lobby':'wait';
   if(document.body.dataset.at!==at){document.body.dataset.at=at;lift();}
   document.body.classList.toggle('far',state!=='in'||!lit);
   if(q)document.body.style.setProperty('--c',/^#[0-9a-f]{6}$/i.test(q.colour)?q.colour:'#f2b84b');
@@ -60,7 +64,7 @@ function show(){
   const [title,text]=state!=='in'?['Connecting…','']:!lit?['Waiting for the big screen','Open Split screen on it again.']:status.state?['You’re next','You get a rider on the next run. Four can ride at once.']:['Connecting…',''];
   const solo=lit&&state==='in'&&status.solo&&!q, away=solo?false:q&&status.state==='away';
   $('waitTitle').textContent=solo?'Someone is riding':away?'You’re connected':title;$('waitText').textContent=solo?'Share the screen and ride together.':away?'Open the mountain on the big screen to ride.':text;$('together').hidden=!solo||status.state==='away';
-  $('wipe').hidden=!(q&&status.wipe);
+  $('wipe').hidden=!(q&&status.wipe);$('cellOpen').hidden=!(q&&cell&&status.phone);
   const views=JSON.stringify(q?[status.view,status.views]:[]);if($('views').was!==views){$('views').was=views;$('views').replaceChildren(...(q?status.views:[]).map(([what,name])=>{const b=document.createElement('button');b.dataset.do='view';b.dataset.what=what;b.textContent=name;b.setAttribute('aria-pressed',what===status.view);return b;}));}
   const pad=q?status.pad||{on:'ride',acts:[],balls:null,free:true}:null, on=pad?.on||'ride';if(document.body.dataset.on!==on){document.body.dataset.on=on;lift();$('stickName').textContent=on==='foot'?'Walk':'Steer';$('north').textContent=on==='foot'?'':'Push';$('south').textContent=on==='foot'?'':'Brake';}
   acts.draw(cal?null:pad);
@@ -68,7 +72,7 @@ function show(){
     $('list').replaceChildren(h,...l.list.map(([t,m],i)=>{const b=document.createElement('button');b.dataset.say=i;b.dataset.mood=m||'';b.textContent=t;return b;}));$('list').scrollTop=0;}}
   if(at!=='play')menu(false);
 }
-function leave(why){cal=null;byHand=false;wire?.close();wire=null;direct?.close();direct=null;status={state:'',seat:null};$('why').textContent=why||'';show();}
+function leave(why){cal=null;byHand=false;wire?.close();wire=null;direct?.close();direct=null;status={state:'',seat:null};cell?.end();early=undefined;$('why').textContent=why||'';show();}
 async function line(){ // the quick way, when both are on the same wifi
   direct?.close();direct=null;if(!LINK.can())return;
   try{const d=await LINK.call(m=>wire?.say({t:'say',d:m}),d=>{if(d?.feel)feel(d.feel);});if(wire&&lit)direct=d;else d.close();}catch{}
@@ -77,10 +81,10 @@ function connect(c){
   leave();met=false;code=c;history.replaceState(null,'','#'+c);
   wire=LINK.wire(c,hello,{
     word:m=>{
-      if(m.t==='you'){met=true;lit=!!m.lit;if(lit)line();}
-      else if(m.t==='lit'){lit=true;line();}
+      if(m.t==='you'){met=true;lit=!!m.lit;if(lit){line();cell?.met();}}
+      else if(m.t==='lit'){lit=true;line();cell?.met();}
       else if(m.t==='dark'){lit=false;}
-      else if(m.t==='say'&&m.d){if(m.d.feel){feel(m.d.feel);return;}if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){if(m.d.state!==status.state)byHand=false;status={all:m.d,state:m.d.state,cursor:!!m.d.cursor,field:tidyField(m.d.field),game:tidyGame(m.d.game),solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,wipe:!!m.d.wipe,pad:tidyPad(m.d.pad),list:tidyList(m.d.list),views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
+      else if(m.t==='say'&&m.d){if(m.d.feel){feel(m.d.feel);return;}if('cell' in m.d){if(cell)cell.hear(m.d.cell);else if(early===undefined||!m.d.cell?.from)early=m.d.cell;return;}if(typeof m.d.rtc==='string')direct?.answer(m.d.rtc);else if(typeof m.d.state==='string'){if(m.d.state!==status.state)byHand=false;status={all:m.d,state:m.d.state,cursor:!!m.d.cursor,field:tidyField(m.d.field),game:tidyGame(m.d.game),solo:!!m.d.solo,kit:Array.isArray(m.d.kit)?m.d.kit.slice(0,4):[],view:m.d.view,wipe:!!m.d.wipe,phone:!!m.d.phone,pad:tidyPad(m.d.pad),list:tidyList(m.d.list),views:Array.isArray(m.d.views)?m.d.views.filter(v=>Array.isArray(v)&&v.length===2).slice(0,6):[],seat:m.d.seat&&typeof m.d.seat==='object'?m.d.seat:null};lit=true;}}
       show();
     },
     state:(s,why)=>{state=s;if(s==='over')return leave(WHY[why==='gone'&&!met?'wrong':why]);show();}

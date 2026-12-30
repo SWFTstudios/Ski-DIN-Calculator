@@ -219,6 +219,7 @@ async function loadCalls() {
   CALLS = (await import('./callsui.js')).makeCalls({
     voice: (who, text, how) => who ? VOICES.say(who, text, how) : (VOICES.stop(), VOICES.around()), voices: VOICES,
     esc, world: () => W, saved: () => S.calls, put: c => { S.calls = c; }, keep, save, sheet: h => openSheet(h), shut: () => shut(), pause: v => setPaused(v), page: k => rideOptions(k),
+    far: () => PHONE.far, held: () => PHONE.held, fresh: () => PHONE.fresh(),
     phone: () => cellSet().model, loud: () => S.sound || 'mid', hold: (m, look) => { const { shell, skin, ...was } = cellSet(); S.cell = { ...was, model: m, ...look }; save(); if (S.cell.on) redraw(); }, drop: () => { if (S.cell?.on) setPole({ on: false }, true); },
     hush: () => !!STORY?.opening, early: () => !STORY || STORY.early, clock: () => gameTime(), pals: () => W?.hang?.contacts || null,
     around: id => ({ near: !!W.hang.bases?.().includes(id.split('#')[0].replace(/ INSIDE$/, '')), trail: W.stats().done ? COURSE.RUNS[W.currentRun()]?.name.split(' · ').pop() || '' : '', night: !!W.weatherNow()?.night }),
@@ -1851,7 +1852,7 @@ addEventListener('gamepaddisconnected',e=>{
 /* A phone as the controller for this ride, see phone.js. Whenever there is something to click it is a trackpad, and this is its cursor. */
 const CURSOR=makeCursor({changed:()=>PARTY.on?PARTY.fresh():PHONE.fresh()});
 const PHONE=makePhone({
-  cursor:CURSOR, points:()=>!!(HELI?.on||BUILD?.on||REALM?.on), game:()=>FAVORS?.game()||null, tap:(i,t)=>FAVORS?.tap(i,t),
+  cursor:CURSOR, points:()=>!!(HELI?.on||BUILD?.on||REALM?.on), game:()=>FAVORS?.game()||null, tap:(i,t)=>FAVORS?.tap(i,t), cell:{view:()=>CALLS?.view()||null,press:d=>CALLS?.press(d),can:()=>!!CALLS?.can()},
   back:()=>{if(sheet.open)sheetBack();else if(camPanel.open)camPanel.hide();else if(HELI?.on)rideOptions();else if(view!=='ride')[...document.querySelectorAll('main [data-back]')].find(b=>b.getClientRects().length)?.click();},
   esc, small:()=>!desk, busy:()=>PARTY.on, me:()=>({name:S.name,sport:S.sport}), kit:()=>END.on&&!W?.stats().foot?[['restart','New run'],...lastTake?[['record','Edit clip']]:[],...W.hang.there?[['bindings','Hang out']]:[]]:JSON.parse(kitKey||'[]'),
   pad:{press:a=>{padPress(a);if(W)drawPad(W.stats());},

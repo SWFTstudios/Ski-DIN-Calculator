@@ -96,3 +96,5 @@ dialog:has(>:is(.scene,.lifted)){width:100vw;max-width:none;height:100dvh;max-he
 .pit .snow{position:absolute;inset:auto -10% 0;height:calc(18px + var(--in)*92px);background:#fff;border-radius:50% 50% 0 0/22px 22px 0 0;box-shadow:0 -3px 0 #c9dce6;transition:height .12s}
 @media(prefers-reduced-motion:reduce){.helpGame :is(.ok,.no){animation:none}}
 .say button[data-gone]{min-height:44px;border-color:transparent;background:none;text-align:center;font-weight:500;text-decoration:underline;text-underline-offset:3px;opacity:.85}
+/* A real phone holds the call (padcell.js): it has the buttons, the big screen has the picture and the words. */
+.phoneCell .scene.onCall :is([data-on],.picks,[data-skipscene]){display:none}

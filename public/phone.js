@@ -33,13 +33,13 @@ function makePhone(o){
   }
 
   /* ---------- phones ---------- */
-  const lead=p=>{host=p;p.sent='';stay(p.card.key);};
+  const lead=p=>{host=p;p.sent='';p.shown=null;stay(p.card.key);};
   function phone(m){
     if(!Number.isInteger(m.id))return;
     let p=phones.get(m.id)||[...phones.values()].find(p=>m.key&&p.card.key===m.key);
     if(!p){p={sent:''};p.thumbs=LINK.hands(hands(p));p.mouse=o.cursor?.hand(p)||LINK.mouse({move(){},scroll(){},down(){},up(){}});}else phones.delete(p.id);
     p.turns?.forget();p.feel||=RUMBLE.makeTell(d=>{if(!p.away&&!p.direct?.tell(d))line?.say({t:'say',id:p.id,d});});p.turns||=LINK.swipes((x,y,held)=>{if(p===host)o.act.turn(x,y,held);});
-    p.id=m.id;p.card=m;p.away=false;p.sent='';p.direct?.close();p.direct=null;p.thumbs.forget();p.mouse.forget();phones.set(m.id,p);
+    p.id=m.id;p.card=m;p.away=false;p.sent='';p.shown=null;p.direct?.close();p.direct=null;p.thumbs.forget();p.mouse.forget();phones.set(m.id,p);
     if(!host){lead(p);o.say('Phone connected');}else if(p!==host)o.say('Another phone is here. Try Split screen');
     tell();draw();
   }
@@ -73,6 +73,8 @@ function makePhone(o){
     if(editor){if(d.do==='edit')editor.command(d);return tell();}
     if(d.do==='split'){if(phones.size>1&&o.state()!=='away')o.split();return;}
     if(p!==host)return;
+    // Your phone in the game, on this one (callsui.js, padcell.js). It says itself where the sound comes out.
+    if(d.do==='cell'){if(d.what==='route')p.route=['phone','speaker','tv'].includes(d.to)?d.to:'';o.cell?.press(d);return tell();}
     if(['go','pause','restart','camera'].includes(d.do)){
       o.press1(d.do);
       // The menu shuts a moment after it is told to, so look again then.
@@ -92,11 +94,21 @@ function makePhone(o){
   const may=(s,a)=>s.acts.some(([id])=>id===a)||s.free!==false&&(['ball+','ball-','ballx'].includes(a)&&s.balls!=null||['hop','run+','run-'].includes(a)&&s.on==='foot');
   // Anything on the screen that is there to be clicked: the menu, the result, the library, a builder.
   const points=()=>o.state()!=='ride'||!!o.points?.();
+  /* What is on the phone in the game goes beside the rest, in pieces the server lets through. `log` only ever grows at the end or changes there, so a phone
+     that has the first part keeps it: `from` is where the new part starts. */
+  const PIECE=2400;
+  function showCell(p,v){
+    const {log=[],...head}=v||{}, top=JSON.stringify(v&&head), was=p.shown||{top:p.shown===null?'':'null',key:'',log:[]}, now=log.map(l=>JSON.stringify(l)), old=was.key===head.key?was.log:[];
+    let i=0;while(i<old.length&&old[i]===now[i])i++;if(top===was.top&&i===now.length&&i===old.length)return;p.shown={top,key:head.key,log:now};
+    if(!v){line?.say({t:'say',id:p.id,d:{cell:null}});return;}
+    do{const from=i, part=[];let n=0;while(i<log.length&&(!part.length||n+now[i].length<PIECE)){n+=now[i].length;part.push(log[i++]);}line?.say({t:'say',id:p.id,d:{cell:{...head,from,log:part}}});}while(i<log.length);
+  }
   function tell(){
+    const held=!editor&&host&&!host.away?o.cell?.view()||null:null;if(!held)o.cell?.view();globalThis.document?.body?.classList.toggle('phoneCell',held?.at==='call');if(host&&!host.away)showCell(host,held);
     const state=editor?'edit':o.state(), me=o.me(), extra=editor?.state(), cursor=!editor&&points(), game=editor?null:o.game?.()||null;
     for(const p of phones.values()){
       if(p.away)continue;
-      const field=o.cursor?.field(p)||null, d=editor?{...extra,field,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,cursor,field,game,kit:state==='ride'?o.kit():[],...state==='ride'&&o.pad?{pad:o.pad.state(),list:o.pad.list()}:{},views:Object.entries(o.views),view:o.view(),wipe:state==='ride'&&!!o.wipes?.(),seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
+      const field=o.cursor?.field(p)||null, d=editor?{...extra,field,state,solo:true,seat:{n:1,colour:'#ceff29',name:me.name||'Player 1'}}:p===host?{state,solo:true,cursor,field,game,kit:state==='ride'?o.kit():[],...state==='ride'&&o.pad?{pad:o.pad.state(),list:o.pad.list()}:{},views:Object.entries(o.views),view:o.view(),wipe:state==='ride'&&!!o.wipes?.(),phone:state==='ride'&&!!o.cell?.can(),seat:{n:1,colour:'#ceff29',name:me.name||'Player 1',sport:me.sport,look:''}}:{state,solo:true,seat:null}, text=JSON.stringify(d);
       if(p.sent!==text){p.sent=text;line?.say({t:'say',id:p.id,d});}
     }
   }
@@ -119,6 +131,8 @@ function makePhone(o){
   }
   return {
     get on(){return on;},
+    // Somebody holds a phone, and its own speaker is the one you listen to.
+    get held(){return !!host&&!host.away;}, get far(){return !!host&&!host.away&&!!host.route&&host.route!=='tv';},
     step(dt){host?.thumbs.step(dt);},
     // What the rider feels, for the phone in charge.
     feel(f,level,t){if(on&&host&&!host.away)host.feel.step(f,level,t);},

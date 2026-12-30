@@ -13,10 +13,10 @@ export const length=(id,what='ring')=>Math.max(...score(id,what).map(n=>n.at+n.l
 // How each person sounds when there is no recording of a line: pitch, and how fast they go.
 const MURMUR={pip:[190,8.5],juno:[225,6.5],moss:[112,4.6],tuck:[128,5.8],sal:[98,5.2]};
 const LEVEL={off:0,low:.45,mid:.8,high:1.1};
-export function makePhoneSound({volume=()=>'mid',mode=()=>'ring',Ctx=globalThis.AudioContext||globalThis.webkitAudioContext}={}){
+export function makePhoneSound({volume=()=>'mid',mode=()=>'ring',session=()=>'ambient',Ctx=globalThis.AudioContext||globalThis.webkitAudioContext}={}){
   let ctx=null, idle=0, out=null, noise=null, ringing=null, talking=null;const level=()=>LEVEL[volume()]??LEVEL.mid;
   // Browsers only let sound start from a tap or a key. "ambient" lets music from another app play on.
-  function wake(){if(!Ctx||!level())return;try{if(!ctx){ctx=new Ctx();out=ctx.createDynamicsCompressor();out.connect(ctx.destination);}if(navigator.audioSession)navigator.audioSession.type='ambient';}catch{}if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});rest();}
+  function wake(){if(!Ctx||!level())return;try{if(!ctx){ctx=new Ctx();out=ctx.createDynamicsCompressor();out.connect(ctx.destination);}if(navigator.audioSession)navigator.audioSession.type=session();}catch{}if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});rest();}
   function rest(){clearTimeout(idle);if(ctx)idle=setTimeout(()=>{if(!ringing&&!talking)ctx.suspend?.().catch(()=>{});else rest();},6000);}
   const ready=()=>{if(!ctx||!level())return false;if(ctx.state!=='running')ctx.resume().catch(()=>{});rest();return true;};
   const gain=(v,to)=>{const g=ctx.createGain();g.gain.value=v;g.connect(to);return g;};
