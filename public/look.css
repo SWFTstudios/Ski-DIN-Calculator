@@ -140,3 +140,88 @@
   & #school h2{font-size:21px}
   & #surface{font-size:17px}
 }}
+
+/* Destination cards share the pause menu's mountain photography. The solid
+   underlay also keeps the labels legible before a picture is cached. */
+:root body :is(#v-tricks,#v-me){
+  --scene:url(relief/copper-card.webp);
+  --fade:linear-gradient(180deg,#101c3633,#101c36ca 55%,#101c36fa);
+  --label:700 1.125rem/1.2 Archivo,system-ui,sans-serif;
+  & :is(.trailGrid,.railGrid,.gearTabs,.playerGrid+.appRow){
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0;
+  }
+  & .trailGrid:has(#academyCard:empty){display:none}
+  & :is(#academyCard,#upnext){margin:0;min-width:0}
+  & :is(.academyCard,#upnext button,.gearTabs a,.railGrid button,.playerGrid summary,
+        .playerGrid+.appRow>*,.playerGrid .appRow a,.scanGo,#list .t,.trailChoices summary,.kits label){
+    background:var(--fade),var(--scene) center/cover #16233c;
+    color:white;border:1px solid #ffffff45;border-radius:15px;
+    text-shadow:0 1px 4px #071022;overflow-wrap:anywhere;min-width:0;
+    box-shadow:inset 0 1px #ffffff1a;
+    &:hover{border-color:white}
+    &:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+  }
+  & :is(.academyCard,#upnext button,.gearTabs a,.railGrid button,.playerGrid summary,.playerGrid+.appRow>*){
+    display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;
+    text-align:left;gap:6px;padding:14px;font:var(--label);white-space:normal;
+  }
+  & :is(.academyCard,#upnext button){height:100%;min-height:152px;margin:0}
+  & .academyCard{--scene:url(relief/academy-card.webp)}
+  & #upnext button{--scene:url(relief/jibline-card.webp)}
+  & :is(#upnext strong,.academyCard b){font:var(--label);text-transform:none;max-width:none;letter-spacing:normal}
+  & :is(#upnext span,.academyCard span,.scanGo small,#list .t span){max-width:none;color:#fff;font:500 1rem/1.3 Archivo,system-ui,sans-serif}
+  & #upnext small{max-width:none;color:#fff;font-size:.875rem}
+  & .trailChoices{border:0;margin:12px 0;padding:0}
+  & .trailChoices summary{--scene:url(relief/breckenridge-card.webp);--fade:linear-gradient(90deg,#101c36ed,#101c3680);padding:16px;font:var(--label)}
+  & .trailChoices .chips{display:flex;flex-wrap:wrap;overflow:visible;padding:2px;margin:6px 0}
+  & .trailChoices .chips button{font-size:1rem;transform:none;padding:8px 12px}
+  & .trailChoices .chipName{position:static;clip-path:none;width:auto;height:auto;margin:14px 0 8px;font-size:1rem}
+  & .tipLead{margin:10px 0;border:0;padding:0;font:400 1rem/1.45 Archivo,system-ui,sans-serif}
+  & .tipLead p{font:inherit;color:var(--soft)}
+  & #sport{padding:4px;border-radius:14px;margin-top:8px}
+  & #sport button{font:var(--label);text-transform:none;border-radius:11px;padding:8px 4px;min-width:0}
+  & #sport [aria-pressed=true]{background:#f4f3eb;color:#10151b;box-shadow:0 1px 4px #0003}
+  & #list .t{--fade:linear-gradient(90deg,#101c36ea,#101c36ad);min-height:92px;grid-template-columns:36px minmax(0,1fr) auto;gap:5px 9px}
+  & #list .t strong{font:var(--label);text-transform:none}
+  & #list .t em{color:white;font-size:.95rem}
+  & #list .t i{background:none;color:#fff;transform:none}
+  & #list .t i svg{transform:none}
+  & #list .t[data-s="2"] i{color:#88ffc4}
+  & .gearTabs{width:100%;margin:4px 0 0;grid-template-columns:repeat(3,minmax(0,1fr));background:none;border:0;padding:0;gap:7px}
+  & .gearTabs a{font-size:1rem;padding:12px 8px;min-height:104px}
+  & :is(.gearTabs [aria-current],.railGrid [aria-pressed=true],.kits label:has(:checked)){
+    outline:3px solid var(--key);outline-offset:-3px;box-shadow:inset 0 -6px var(--key)
+  }
+  & :is(.gearTabs a:first-child,[data-player=gear] summary,[data-rail=kit],[data-rail=body],.scanGo){--scene:url(relief/door-rider-card.webp)}
+  & :is(.gearTabs a:nth-child(2),[data-player=skills] summary,[data-rail=boots]){--scene:url(relief/mammoth-card.webp)}
+  & :is(.gearTabs a:last-child,[data-rail=extras]){--scene:url(relief/door-controls-card.webp)}
+  & :is([data-player=bag] summary,[data-rail=art]){--scene:url(relief/contest-card.webp)}
+  & :is([data-player=clips] summary,[data-rail=camera]){--scene:url(relief/door-film-card.webp)}
+  & :is([data-rail=hair],[data-rail=hat],.playerGrid+.appRow>:nth-child(2)){--scene:url(relief/door-friends-card.webp)}
+  & :is([data-rail=face],[data-rail=cut],.playerGrid+.appRow>:first-child){--scene:url(relief/door-story-card.webp)}
+  & :is([data-rail=hands],[data-rail=lodge],.playerGrid+.appRow>:last-child){--scene:url(relief/bigsnow-card.webp)}
+  & .railGrid button{min-height:84px}
+  & .shapes [aria-pressed=true]{background:var(--key);color:var(--onkey);border-color:var(--key)}
+  & .playerGrid .appRow a{padding:16px;min-height:72px;font-size:1rem}
+  & .scanGo{--fade:linear-gradient(90deg,#101c36f2,#101c36b5);padding:18px 14px}
+  & .kits label{--fade:linear-gradient(#14203ac4,#101c36fa);font-size:1rem;padding-bottom:12px}
+  & .kits label small{color:white}
+  & .playerName{flex-wrap:wrap;gap:10px}
+  & .playerName h1{min-width:0;overflow-wrap:anywhere;font-size:clamp(2rem,9vw,2.75rem)}
+  & .playerName+.soft{font:500 1.05rem/1.4 Archivo,system-ui,sans-serif;color:var(--soft)}
+  & .playerGrid details{min-width:0;border:0;padding:0}
+  & .playerGrid details[open]{grid-column:1/-1}
+  & .playerGrid summary{min-height:105px;list-style:none;position:relative}
+  & .playerGrid summary::-webkit-details-marker{display:none}
+  & .playerGrid summary::after{content:"+";position:absolute;top:10px;right:10px;background:#0c1835b3;border-radius:50%;width:26px;text-align:center;line-height:26px}
+  & .playerGrid [open] summary::after{content:"−"}
+  & .playerGrid+.appRow>*{min-height:70px;font-size:1rem}
+  @media(max-width:370px){
+    & :is(.academyCard,#upnext button,.playerGrid summary){padding:10px}
+    & .gearTabs a{font-size:.95rem}
+    & #sport button{font-size:1rem}
+  }
+}
+:root body .dock a:not(.tool,.home){font:700 1rem/1.15 Archivo,system-ui,sans-serif;text-transform:none;text-align:center;letter-spacing:normal}
+@media(max-width:400px){:root body .dock a:not(.tool,.home){font-size:.9rem}}
+:root body #sheet .tile.slab:has(.face) .words{position:relative;background:linear-gradient(#101c367d,#101c36ef);color:white;text-shadow:0 1px 4px #071022}
