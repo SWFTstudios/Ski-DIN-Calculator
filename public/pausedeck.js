@@ -15,7 +15,8 @@ const COURSE_PICS={laps:'laps',superpipe:'superpipe',superstar:'superstar',payda
 /* What stands on the front of the menu, the most important first. Few enough to read at a glance, for a child or for somebody who never plays: whatever is wanted less often
    is in MORE, one press away. A name is a section (DOORS in hub.js), `page:` a page of its own, `go:` another part of the app. Whatever is not there right now is left out. */
 const FRONT={solo:['page:map','mountain','story','contests','rider','learn','settings','more'],multi:['page:online','page:party','page:map','mountain','contests','rider','settings','more']};
-const MORE={solo:['film','calls','go:gear','go:tricks','page:share','page:saves','controls','go:me'],multi:['page:share','page:ghosts','page:match','film','go:gear','go:tricks','learn','controls','go:me']};
+const RIDER_LINKS=['go:gear','go:me'];
+const MORE={solo:['film','calls','go:tricks','page:share','page:saves','controls'],multi:['page:share','page:ghosts','page:match','film','go:tricks','learn','controls']};
 /* One line about every page, for its tile: what you do there, in a rider's words, but clear to somebody who has never been on snow. Say what it is before being funny, and keep it under
    55 characters. A new page needs a line here, and the line needs its words in the four languages (docs/languages.md). `more`, `gear`, `tricks` and `me` are no pages of the menu but have tiles too. */
 const SAY={share:'Bring a friend, rate the game, test new stuff first', saves:'Save your spot, go back, or start fresh', skills:'Land tricks, stack XP, level up', crew:'The homies who ride with you',
@@ -51,7 +52,7 @@ const ICONS={flag,share:'<path d="M12 15V3M7.5 7.500 12 3l4.5 4.500M6 11H4v10h16
 const icon=(...ids)=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[ids.find(k=>ICONS[k])]||gear}</svg>`;
 /* One tile: a drawing, a word or two, and a line about it where there is room. `d` is a section, or a page or link when `kind` says so. Bars (small) and slabs have no picture. */
 function card(d,i,{title,line,note,hill,kind='door',size='mid',pic,door,more},esc){
-  const go=kind==='go'?`a href="#${d}" data-leave`:`button data-${kind}="${d}"`, bare=size==='small'||size==='slab', face=bare?'':d==='map'?'<canvas></canvas>':`<img src="${PIC(pic||picOf(door||d,hill))}" alt="" decoding="async" style="object-position:${PICS[door||d]?.[1]||'50% 50%'}">`, say=kind==='page'&&(size==='mid'||size==='beside')?note||line:line||note, now=line&&note&&(size==='slab'||size==='big')?note:''; // where there is room: what it is, and under it what it is set to now
+  const go=kind==='go'?`a href="#${d}" data-leave`:`button data-${kind}="${d}"`, bare=size==='small'||(size==='slab'&&door!=='rider'), face=bare?'':d==='map'?'<canvas></canvas>':`<img src="${PIC(pic||(door==='rider'&&({me:'door-friends',aid:'academy',flag:'contest',colors:'door-story',rider:'mammoth'})[d])||picOf(door||d,hill))}" alt="" decoding="async" style="object-position:${PICS[door||d]?.[1]||'50% 50%'}">`, say=kind==='page'&&(size==='mid'||size==='beside')?note||line:line||note, now=line&&note&&(size==='slab'||size==='big')?note:''; // where there is room: what it is, and under it what it is set to now
   return `<${go} class="tile ${size}" style="--i:${i}">${bare?'':`<span class="face">${face}</span>`}<span class="words">${icon(d.replace('@',''),door)}<b>${esc(title)}</b>${more?`<small class="inside">${more.map(t=>`<span>${esc(t)}</span>`).join('')}</small>`:say?`<small>${esc(say)}</small>`:''}${now?`<small class="now">${esc(now)}</small>`:''}</span></${kind==='go'?'a':'button'}>`;
 }
 // The picture of the place a contest is held at.
@@ -91,5 +92,5 @@ function makeLens(doc){
   box.innerHTML=`<svg width="0" height="0">${lens('iceLens',34)}${lens('icePane',110)}</svg>`; // small buttons, and whole pages
   doc.body.append(box);
 }
-root.DECK={card,SAY,bento,FRONT,MORE,icon,wake,canBend,makeLens,picOf,placeOf,PIC,PICS,VIEWS,SHADES};if(typeof module!=='undefined')module.exports=root.DECK;
+root.DECK={card,SAY,bento,FRONT,MORE,RIDER_LINKS,icon,wake,canBend,makeLens,picOf,placeOf,PIC,PICS,VIEWS,SHADES};if(typeof module!=='undefined')module.exports=root.DECK;
 })(globalThis);
