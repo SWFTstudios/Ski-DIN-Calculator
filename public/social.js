@@ -28,7 +28,7 @@ export const feelOf=g=>FEELS.find(([to])=>g<to)[1];
 export function makeSocial({store=globalThis.localStorage,friends=null,now=Date.now}={}){
   let all={};try{const v=JSON.parse(store?.getItem(KEY));if(v&&typeof v==='object'&&!Array.isArray(v))all=v;}catch{}
   for(const id of Object.keys(all))if(!all[id]||typeof all[id]!=='object'||!Array.isArray(all[id].log))delete all[id];
-  let dirty=false, frozen=null;
+  let dirty=false, frozen=null, due=0;
   const save=()=>{const list=Object.entries(all);if(list.length>MOST){list.sort((a,b)=>b[1].h+b[1].w-a[1].h-a[1].w||b[1].t-a[1].t);all=Object.fromEntries(list.slice(0,MOST));}dirty=false;if(!frozen)try{store?.setItem(KEY,JSON.stringify(all));}catch{}};
   const one=(id,name)=>{const p=all[id]||={n:name||id.split('#')[1],h:0,w:0,t:now(),log:[]};if(name)p.n=name;return p;};
   // Nobody stays cross for ever: half of it is gone after two days.
@@ -45,14 +45,44 @@ export function makeSocial({store=globalThis.localStorage,friends=null,now=Date.
     if(what==='sorry'){p.h*=.4;for(const o of p.log)if(BAD.includes(o.w))o.even=o.said=1;}
     const o={w:what,t:now(),...where?{at:where}:{},...about?{of:about}:{}};if(!['sorry','hello','play'].includes(what)){p.log.push(o);trim(p);}
     // Word gets round, but only about the things worth telling.
-    if(d.heat>=2.4&&p.h>2)for(const b of buddies(id)){const q=cool(one(b));q.h=clamp(q.h+.3*d.heat*NATURES[natureOf(b)].much,0,10);q.log=q.log.filter(x=>x.by!==p.n);q.log.push({...o,by:p.n});trim(q);}
+    if(d.heat>=2.4&&p.h>2)for(const b of buddies(id)){const q=cool(one(b));q.h=clamp(q.h+.3*d.heat*NATURES[natureOf(b)].much,0,10);q.log=q.log.filter(x=>x.by!==p.n);q.log.push({...o,by:p.n,source:id});trim(q);}
+    // Help travels a little later. The pending event lives in the save, never in a global timer.
+    if(what==='help'&&!frozen)p.tip={at:now()+90000,where};
     save();return o;
   }
   const trim=p=>{while(p.log.length>KEEPS){const i=p.log.findIndex(o=>o.said);p.log.splice(i<0?0:i,1);}};
   // What they would bring up: the worst thing they have not told you yet, or the last good one.
   const sore=id=>{const l=(all[id]?.log||[]).filter(o=>!o.said&&BAD.includes(o.w));return l.sort((a,b)=>BAD.indexOf(a.w)-BAD.indexOf(b.w)||b.t-a.t)[0]||null;};
   const fond=id=>(all[id]?.log||[]).findLast(o=>!o.said&&!BAD.includes(o.w))||null;
+  function advance(force=false){
+    const t=now();if(frozen||(!force&&t<due))return;
+    due=t+5000;let changed=false;
+    for(const [id,p] of Object.entries(all)){
+      if(!p.tip||!(p.tip.at<=t))continue;
+      const tip=p.tip;delete p.tip;changed=true;
+      // One hop. Only known friends of this rider hear it, with no chain reaction.
+      for(const b of buddies(id)){
+        const q=all[b];if(!q||b===id||!(q.seen||q.log.some(o=>!o.by)))continue;
+        q.w=clamp(q.w+.75,0,40);
+        q.log.push({w:'help',t:tip.at,at:tip.where,by:p.n,source:id});
+        q.log.sort((a,b)=>a.t-b.t);trim(q);
+      }
+    }
+    if(changed)save();
+  }
+  // Read the same memories the riders use, including secondhand stories.
+  function network(){
+    if(frozen)return [];
+    advance(true);
+    return [...new Set([...Object.keys(all),...(friends?.all?.()||[])])].map(id=>{
+      const p=all[id],g=gauge(id),last=p?.log.at(-1);
+      return {id,name:p?.n||friends?.get(id)?.n||id.split('#')[1],gauge:g,feel:feelOf(g),
+        seen:!!(p?.seen||friends?.get(id)||p?.log.some(o=>!o.by)),last,
+        links:buddies(id),heard:(p?.log||[]).filter(o=>o.by).map(o=>({from:o.source,by:o.by,what:o.w,t:o.t}))};
+    }).sort((a,b)=>(b.last?.t||0)-(a.last?.t||0)||Math.abs(b.gauge)-Math.abs(a.gauge));
+  }
   return {
+    advance, network,
     did, gauge, heat, warmth, feel:id=>feelOf(gauge(id)), get:id=>all[id]||null, sore, fond, nature:natureOf,
     met:id=>!!friends?.get(id)||!!all[id]?.log.some(o=>!o.by)||!!all[id]?.seen,
     said(o){if(o){o.said=1;save();}}, last:id=>all[id]?.log.at(-1)||null,

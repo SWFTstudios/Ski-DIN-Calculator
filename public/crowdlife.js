@@ -190,7 +190,7 @@ export function makeCrowdLife({P,scene,host,social,spot,side=()=>1,spray,course,
   /* ---------- every frame ---------- */
   function step(dt,{hill=[],folk=[],trail='',live=true,match=null,online=false}={}){
     mode=live?'live':'off';if(!live){clear();return;}
-    social.strangers(online);known=trail;if(!(dt>0)){draw();return;}clock+=dt;calm-=dt;cool-=dt;
+    social.strangers(online);if(!online)social.advance?.();known=trail;if(!(dt>0)){draw();return;}clock+=dt;calm-=dt;cool-=dt;
     people=hill.filter(b=>b.name&&!b.gone).map(b=>b.life||=({id:hillId(b.name),name:b.name,b,get p(){return b.p;},get away(){return !!b.by;},get tagged(){return !!b.el&&!b.el.hidden;},tall:(b.cm||175)/100}));
     for(const f of folk)if(f.who&&f.doing!=='in'){f.life||={id:f.who.id,name:f.who.name,f,p:f,tall:(f.look.cm||172)/100};f.y=f.high??ground(f.s,f.x);people.push(f.life);}
     for(let i=later.length;i--;)if(later[i].t<=clock)later.splice(i,1)[0].run();

@@ -1,7 +1,7 @@
 /* The story on screen: its page in the pause menu, one quiet line while you ride, and what the crew says at the bottom. story.js has the story itself.
    app: {esc, world(), saved(), keep(), save(), sport(), no(), run(id), ride(), outside(), scene(lines, button, then, more), hat(), trip(), shut(), page(name), enter(event), over(), earn(), choice(key, label, options, now)}. earn() is whether Free Ride pays XP and rides with your skills too. */
 import {BARS,bar} from './shapes.js';
-import {CHAPTERS,HOME,SKILLS,TOP,build,canBuild,career,cost,earn,knack,makeStory,aimOf,nextGoal,overall,rating,stepOf,OPENER,join,fallen,goalsIn,opening,outroOf,replay,waiting} from './story.js';
+import {departure,winter,nextWinterLines,CHAPTERS,HOME,SKILLS,TOP,build,canBuild,career,cost,earn,knack,makeStory,aimOf,nextGoal,overall,rating,stepOf,OPENER,join,fallen,goalsIn,opening,outroOf,replay,waiting} from './story.js';
 import {read,says} from './clock.js';
 export function makeStoryScreen(app){
   const $=id=>document.getElementById(id), {esc}=app;
@@ -36,7 +36,7 @@ export function makeStoryScreen(app){
   let held='';const now_=()=>app.now?.()??null;
   // The one thing to do now, in full while you stand still and short while you ride.
   function status(){
-    const at=soon(app.world().currentRun());if(!at)return ['That’s the story. Now ride with your crew.'];
+    const at=soon(app.world().currentRun());if(!at){const w=winter(c);return c.told['ender-end']&&!c.picks.firstDay?[w.title,w.task]:['That’s the story. Now ride with your crew.'];}
     if(at.wait)return [`${at.step.name} · ${when(at.wait)}`,'Ride, help out or rest.'];
     const g=at.goal, far=S.far(g), away=g.run&&g.run!==app.world().currentRun();
     return [`${g.title}${far?' · '+far:''}${away?' · '+HOME[g.run]:''}`,away?`Ride up to ${HOME[g.run]}: pause, then Story.`:g.how];
@@ -49,6 +49,7 @@ export function makeStoryScreen(app){
   }
   function tell(news){
     for(const n of news){
+      if(n.winter)cheer(n.winter,'First day complete');
       if(n.goal)fresh.push(n.goal);
       if(n.over&&n.over.id==='local')app.over?.();
     }
@@ -58,6 +59,11 @@ export function makeStoryScreen(app){
   /* Act one tells itself: each part cuts straight to its scene, wherever you are, and then you are back at the top. True while it has the word.
      After the last jump of the competition there is one second in which you have won. Then an edge catches, and the rest is a scene. A real crash there goes straight on. */
   // Who hears which line, and keeping what you picked.
+  function remember(){if(departure(c,app.phone?.()))app.save();}
+  const script=step=>{
+    remember();
+    return step.id==='tape'?[['',winter(c).scene,'footage'],...step.lines]:step.lines;
+  };
   const more={show:l=>l[3].when(c),keep:(k,v)=>{c.picks[k]=v;app.save();}};
   // Back to the top: into the start gate when this part is a contest. That can take a moment, or not work yet while things are still loading.
   // It always starts with run one, so a page that loaded again in the middle starts the competition over. `between` plays before the last run, once.
@@ -88,12 +94,12 @@ export function makeStoryScreen(app){
       if(app.scene?.(OPENER.fall,'Go in',()=>{landed=tripped=0;c.told.fall=1;app.save();top();app.hat?.();},more)){line('');$('aim').hidden=true;}
       return true;
     }
-    const over=outroOf(c);if(over&&p.done){if(app.scene?.(over.outro.lines,over.outro.button,()=>{c.told[over.id+'-end']=1;app.save();app.page('online');}))line('');return true;}
+    const over=outroOf(c);if(over&&p.done){if(app.scene?.(nextWinterLines(c,over.outro.lines),over.outro.button,()=>{c.told[over.id+'-end']=1;app.save();app.page('online');}))line('');return true;}
     const at=stepOf(c), step=at?.step;
     if(step?.invite&&at.left.length===1&&bottom(p)&&no!==p.stats)return invite(p);
     if(!step?.cut)return false;
     if(redo===step){app.scene?.(step.again,'Drop in',top);return true;}
-    if(!c.told[step.id]){app.scene?.(step.lines,'Drop in',()=>{c.told[step.id]=1;app.save();top();},more);return true;}
+    if(!c.told[step.id]){app.scene?.(script(step),'Drop in',()=>{c.told[step.id]=1;app.save();top();},more);return true;}
     if(step.jam&&app.jam&&(lining||!app.world().contest?.()?.jam)){if(!lining&&now-asked>1500)jam();return true;}
     return false;
   }
@@ -101,7 +107,7 @@ export function makeStoryScreen(app){
   function open(p,now){
     const at=stepOf(c), dt=Math.min(.3,(now-was)/1000);was=now;still=(p.done?p.v<5:p.v<.4&&!p.going)&&!p.tumble&&!p.fix&&!app.world().hang?.talk&&!$('sheet').open?still+dt:0;
     if(!at?.step.lines||c.told[at.step.id]||soon()?.wait||still<.9||now<shownTill-2600)return;
-    if(app.scene?.(at.step.lines,'Let’s go',null,more)){c.told[at.step.id]=1;app.save();still=0;}
+    if(app.scene?.(script(at.step),'Let’s go',null,more)){c.told[at.step.id]=1;app.save();still=0;}
   }
   const bout=()=>{const m=app.world().contest?.();return m?.jam?{run:m.run,over:m.over}:null;};
   // Once a picture while you ride. Leaving the home hill, or starting a lesson, ends the story until you come back to it.
@@ -110,7 +116,7 @@ export function makeStoryScreen(app){
     if(back&&!app.no()){back=false;if(app.world().currentRun() in HOME){on=true;document.body.classList.add('story');}else stay(false);}
     if(on&&!playing())leave();if(on&&p.v>6&&shownTill>now+1500)shownTill=now+1500;
     // A sponsor, a contest or a new face counts wherever you are, once you have started the story.
-    if(now-looked>1500){looked=now;load();if(Object.keys(c.told).length||Object.keys(c.done).length){const news=S.look(app.outside(),now_());if(news.length){tell(news);app.save();}}}
+    if(now-looked>1500){looked=now;load();if(Object.keys(c.told).length||Object.keys(c.done).length){const news=S.look(app.outside(),now_());if(news.length){remember();tell(news);app.save();}}}
     free(p);if(!on){ask(p,now);return;}load();
     p.knack=knack(c);if(ended&&!p.done){ended=false;fresh=[];}const news=S.tick(p,app.world().currentRun(),now_(),bout());
     const day=soon(), id=day?.wait?day.step.id:'';if(held&&!id&&day&&!c.told[held]&&$('storyNews').hidden)app.news?.('It’s time',day.step.name,'Stop for a second and they’ll tell you.');if(!held||!id)held=id;
@@ -119,7 +125,7 @@ export function makeStoryScreen(app){
     }
     if(news.some(n=>n.goal?.id==='throw')){landed=now;tripped=0;}const retry=news.find(n=>n.again);if(retry)redo=retry.again;
     tell(news);const told=direct(p,now);if(told)$('aim').hidden=true;else{open(p,now);pin(p);}
-    if(news.length)news.some(n=>n.goal)?app.save():app.keep();
+    if(news.length)news.some(n=>n.goal||n.winter)?app.save():app.keep();
     if(news.length||now-drawn>250){drawn=now;const [what,how]=status();told||p.done&&!p.foot?line(''):now<till?line(said):line(what,p.v<2&&!app.world().contest?.()?.jam?how:'');}
   }
 
@@ -131,7 +137,7 @@ export function makeStoryScreen(app){
   async function act(g,b=null){
     // Before the first contest somewhere new, the crew has something to say.
     const step=stepOf(c)?.step;if(waiting(c,step,now_()))return go('laps',b);
-    if((g?.event||step?.ask)&&step.lines&&!c.told[step.id]){app.shut();setTimeout(()=>app.scene?.(step.lines,'Let’s go',()=>{c.told[step.id]=1;app.save();setTimeout(async()=>{note=await act(nextGoal(c)?.goal)||'';if(note)app.page('story');});},more));return '';}
+    if((g?.event||step?.ask)&&step.lines&&!c.told[step.id]){app.shut();setTimeout(()=>app.scene?.(script(step),'Let’s go',()=>{c.told[step.id]=1;app.save();setTimeout(async()=>{note=await act(nextGoal(c)?.goal)||'';if(note)app.page('story');});},more));return '';}
     if(!g||g.run)return go(g?.run||'laps',b);
     if(g.event){if(b)b.textContent='Riding up…';return await app.enter(g.event)||'';}
     if(g.page){app.page(g.page);return '';}
@@ -164,10 +170,10 @@ export function makeStoryScreen(app){
     title:'Story',note:()=>{load();return stepOf(c)?.step.name||'';},
     html(){
       load();const here=app.world().currentRun(), at=soon(on?here:''), started=Object.keys(c.log).length||Object.keys(c.done).length, now=at?CHAPTERS.indexOf(at.chapter):CHAPTERS.findIndex(x=>!x.steps);
-      const parts=at?.chapter.steps||[], i=parts.indexOf(at?.step);
+      const route=winter(c), parts=at?.chapter.steps||[], i=parts.indexOf(at?.step);
       return `${started?`<div class="rated"><b>${overall(c)}</b><span>${sport==='board'?'Snowboarder':'Skier'}<small>${c.over?'One of the crew':opening(c)?'Nobody knows you here':'The one with the busted phone'}</small></span></div>`:'<p>Ride around, have fun, learn your tricks. Then somebody at the bottom has a question for you.</p>'}
         ${at?.wait?`<section class="upNext"><p>Coming up</p><h3>${esc(at.step.name)}</h3><p>It’s ${when(at.wait)}. Until then the mountain is yours: ride, help somebody out, or just hang around.</p><button class="main" data-act>Ride</button><button data-help>Help somebody out</button>${app.clock?.()?'<button data-rest>Rest until then</button>':''}</section>`:at?`<section class="upNext"><p>${started?'Do this next':'First'}<span>${at.n} of ${at.of}</span></p><i aria-hidden="true" style="--at:${((at.n-1)/at.of).toFixed(3)}"></i><h3>${esc(at.goal.title)}</h3><p>${esc(at.goal.how)}</p>${S.far(at.goal)?`<em>${esc(S.far(at.goal))}</em>`:''}
-        <button class="main" data-act>${!started?'Start the story':label(at.goal,on?here:'')||'Ride'}</button></section>`:`<section class="upNext"><h3>That’s the story</h3><p>Now make your own crew: ride together, film together, battle each other. The story is there to ride again on ${sport==='board'?'skis':'a snowboard'}, with skills of its own.</p><button class="main" data-crew>Make your crew</button><button data-act>Ride</button></section>`}
+        <button class="main" data-act>${!started?'Start the story':label(at.goal,on?here:'')||'Ride'}</button></section>`:`<section class="upNext"><h3>${esc(route.title)}</h3><p>${esc(route.what)}</p>${c.told['ender-end']?c.picks.firstDay?'<p>First day complete</p>':`<p>${esc(route.task)}</p><button data-winter>First day · ${esc(HOME[route.run])}</button>`:''}<p>Now make your own crew: ride together, film together, battle each other. The story is there to ride again on ${sport==='board'?'skis':'a snowboard'}, with skills of its own.</p><button class="main" data-crew>Make your crew</button><button data-act>Ride</button></section>`}
         <p class="msg" role="alert">${esc(note)}</p>${on?'<button data-quit>Leave the story</button>':''}${opening(c)?'':'<button data-replay>Play act one</button>'}
         ${at?`<h3>${esc(at.chapter.name)}</h3><p class="soft">${esc(at.step.name)}, part ${i+1} of ${parts.length}</p>${quote(at.step)}<ul class="goals">${goalsIn(at.step,c).map(g=>goal(g,at.goal)).join('')}</ul>`:''}
         <h3>Your way up</h3><ol class="chapters">${CHAPTERS.map((x,k)=>`<li class="${k<now?'ok':k===now&&at?'now':''}"><b>${esc(x.name)}</b><small>${k<now?'Done':esc(x.about)}</small></li>`).join('')}</ol>
@@ -177,6 +183,7 @@ export function makeStoryScreen(app){
       note='';el.onclick=async e=>{
         const b=e.target.closest('button');if(!b)return;if('quit' in b.dataset){leave();redraw();return;}
         if('help' in b.dataset){app.page('favors');return;}if('rest' in b.dataset){const t=soon()?.wait;app.shut();setTimeout(()=>app.rest(t));return;}
+        if('winter' in b.dataset){note=await go(winter(c).run,b);if(note&&el.isConnected)redraw();return;}
         if('crew' in b.dataset){app.page('online');return;}if('skills' in b.dataset){app.page('skills');return;}
         if('replay' in b.dataset){replay(c);app.save();landed=0;redo=null;note=await go('laps',b);if(note&&el.isConnected)redraw();return;}
         if(!('act' in b.dataset))return;el.setAttribute('aria-busy','true');const why=await act(nextGoal(c,on?app.world().currentRun():'')?.goal,b);el.removeAttribute('aria-busy');if(why&&el.isConnected){note=why;redraw();}
