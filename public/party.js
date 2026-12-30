@@ -24,7 +24,7 @@ function makeParty(o){
     q.sport=more.sport||own?.sport||'ski';const given=own?.name||more.name;Object.defineProperty(q,'name',{get:()=>given||'Player '+(seats.indexOf(q)+1)}); // no name? then the number of your pane
     if(!own)q.pick=KITS.indexOf(FIRST[seats.length]);
     if(mine&&VIEWS[o.camera()])q.view=o.camera();
-    q.act={};for(const k of ['drive','load','release','look','turn','centre','cancel'])q.act[k]=(...a)=>{const i=seats.indexOf(q);if(i>=0)W().split.hands(i)[k](...a);};
+    q.act={};for(const k of ['drive','load','thumb','release','look','turn','centre','cancel'])q.act[k]=(...a)=>{const i=seats.indexOf(q);if(i>=0)W().split.hands(i)[k](...a);};
     if(kind!=='phone'){q.keys=makeKeys(q.act);q.keys.feel(o.keyFeel?.());if(kind==='pad')q.play=makePadPlay(q.keys);}
     else{q.link.seat=q;q.link.thumbs=LINK.hands(q.act);q.link.turns=LINK.swipes(q.act.turn);q.link.mouse||=o.cursor.hand(q.link);}
     q.mate={key:q.key,me:()=>({...card(q),run:W().currentRun()}),stats:()=>W().split.stats(seats.indexOf(q)),tell:away=>W().tellSeat(seats.indexOf(q),away)};

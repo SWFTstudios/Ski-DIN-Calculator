@@ -26,6 +26,7 @@ const LINK=(()=>{
   /* Turns those into the calls a touch pad makes. `act` is one rider's hands. Taps are counted, so a quick one that came and went between two frames still pops. */
   const QUIET=1.5; // seconds without a word before the thumbs count as lifted
   function hands(act){
+    const thumb=act.thumb||act.load;
     let now=null, done=0, held=false, hx=0, hy=0, age=0, gone=true;
     const lift=()=>{if(held){act.release();held=false;}};
     return {
@@ -40,11 +41,11 @@ const LINK=(()=>{
         let n=now.taps-done&255;done=now.taps;if(n>6)n=1;
         for(let i=0;i<n;i++){
           lift();const last=i===n-1&&now.held;
-          hx=last?now.hx:0;hy=last?now.hy:0;act.load(hx,hy);held=true;if(!last)lift();
+          hx=last?now.hx:0;hy=last?now.hy:0;thumb(hx,hy);held=true;if(!last)lift();
         }
         if(n||!held)return;
         if(!now.held){if(now.lost){act.cancel();held=false;}else lift();}
-        else if(now.hx!==hx||now.hy!==hy)act.load(hx=now.hx,hy=now.hy);
+        else if(now.hx!==hx||now.hy!==hy)thumb(hx=now.hx,hy=now.hy);
       }
     };
   }

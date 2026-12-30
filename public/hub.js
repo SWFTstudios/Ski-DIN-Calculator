@@ -954,8 +954,8 @@ const HOW=[
   ['Popping','Tap to pop. Hold to crouch, then lift to pop higher. It adds to your tuck. Lift right as you reach the lip for a perfect pop: the gauge lights up at the right moment. Nothing pops until you let go. Still holding at the lip? You just ride off it.'],
   ['Spins and flips','In the air, the steer pad turns your body. Sideways spins. Up is a front flip, down is a backflip. Diagonals go off axis: a little down corks it, more makes a rodeo. A little up is a bio, more is a misty. Let go and you level out to land.</p><p>Already leaning as you pop? You go straight into it: back for a backflip, forward for a front flip, a corner for a cork or a misty. If you were tucked before you pressed pop you stay tucked, so let go and push again for a front flip. It needs a proper jump: on the flat there isn’t time.</p><p>On a snowboard a straight flip goes over the nose or tail: a tamedog or a wildcat. Hold the grab button in the middle as you go over and the board turns across, for a front flip or backflip. Lean a little to a side for back first.'],
   ['Stick moves','Roll the steer pad round its edge as you pop, or just after. Back, then round to a side: cork. Forward, then a side: misty. Side, then back: flatspin. Side, then forward: underflip. All the way round: a double, for the big jumps. The flip finishes by itself. Keep holding to keep spinning, let go to stop. Pop riding switch and touch nothing for a zero spin.'],
-  ['Grabs','In the air, the pop pad is your hand. The grab names appear when you take off. It’s your skis or board seen from above: up for the nose, down for the tail, sideways for each edge. Holding on the snow, slide your thumb out to pop straight into that grab. Tap the same way twice for the bigger version.'],
-  ['Presses and butters','Hold pop, then pull the steer pad back for a tail press or push it forward for a nose press. Swing it sideways to butter, from a small slide to a full 360. Speed and steeper snow carry you further. Nose butters whip round by themselves. Tail butters need a push to get past sideways. Centre the steer pad to settle, or lift your thumb to pop out of it. It works the same on rails and boxes.</p><p>On snow, keep the dot in the green. A bit past half way on the pad holds it. Flat snow is easy, steeper snow throws you around, and too far over the end digs in. To land in a press, lean the pad a little forward or back just before you touch down, and keep holding.</p><p>You can also hold Nose or Tail at the rim of the pop pad. Lift to settle, or slide to the centre to pop.'],
+  ['Grabs','In the air, the pop pad is your hand. The grab names appear when you take off. It’s your skis or board seen from above: up for the nose, down for the tail, sideways for each edge. Holding on the snow, slide your thumb out to the side to pop straight into that grab. Tap the same way twice for the bigger version.'],
+  ['Presses and butters','Hold pop, then pull the steer pad back for a tail press or push it forward for a nose press. Swing it sideways to butter, from a small slide to a full 360. Speed and steeper snow carry you further. Nose butters whip round by themselves. Tail butters need a push to get past sideways. Centre the steer pad to settle, or lift your thumb to pop out of it. It works the same on rails and boxes.</p><p>On snow, keep the dot in the green. A bit past half way on the pad holds it. Flat snow is easy, steeper snow throws you around, and too far over the end digs in. To land in a press, lean the pad a little forward or back just before you touch down, and keep holding.</p><p>On a phone one thumb is enough. Hold Nose or Tail on the pop pad, or put your thumb down and push it straight up or down. Lift to settle. To pop, slide back to the middle and lift.'],
   ['Rails and boxes','Line up straight to ride on, or tap the centre to pop on. Steer toward the rail for a regular slide or away for a lipslide. On a board, stay centred for 50-50.</p><p>Once you’re on, a balance bar shows. You tip a little by yourself, like on a real rail. Push the other way with short, quick nudges and keep the dot in the middle. Each nudge pedals your feet, one forward and one back, while your shoulders turn against them. A long hold runs out of leg. Hold up or down for a nose or tail press. With pop held too, sideways turns you and your hips keep the balance.</p><p>Half way up or down is enough for a press, on every rail, box, tube, ledge or log. With skis across something wide, down stops you instead. If two rails run side by side at the same height, turn sideways in the air and come down on both, tips on one and tails on the other. There you stay up by yourself.</p><p>To hop off, hold the stick to one side, then hold pop and let go. If another rail runs beside yours on that side, you land on it. Turning just after you pop swaps you round instead.'],
   ['Ledges, gaps and tree jibs','A ledge has no ramp: ride beside it and pop to get on. A gap rail has a small kicker, so pop at its lip and land on the steel. Ride straight onto a pole jam or a leaning trunk and fly off the high end. Pop over a stump to tap it. On skis, lean until only one is on the rail and hold it for a one-ski slide.</p><p>Orange flags stand on both sides of everything you can ride, and orange tape marks logs, stumps and the ends of ledges. The Jib Line has them all, with a line through the trees at the end. You also find logs and stumps at the edge of resort trails and in free roam.'],
   ['Swaps and exits','With assist, pop and flick sideways mid-rail for a swap. Your shoulders go first and your feet follow. The turn wants to carry on, so nudge back the other way as you land to stop it. Reverse the last turn at “Pop off!” for a pretzel 270. On skis, a front swap through downhill followed by that reverse 270 is a K-Fed.'],
@@ -1858,7 +1858,7 @@ const PHONE=makePhone({
     state:()=>END.on&&!W?.stats().foot?{on:'ride',acts:[['restart','New run','again'],...lastTake?[['record','Edit clip','film']]:[],...W.hang.there?[['bindings','Hang out','unclip']]:[]],balls:padNow?.balls??null,free:true}:padNow,
     list:()=>{const l=HANG?.choices||HANDS?.choices;return l?{title:l.title,bye:l.bye,list:l.list.slice(0,16).map(([t,m])=>[String(t).slice(0,120),m])}:null;},
     choose:i=>{if(paused)return;HANG?.choices?HANG.choose(i):HANDS?.choices&&HANDS.choose(i);}},
-  act:{drive,load:(x,y)=>W?.load(x,y),release:()=>W?.release(),cancel:()=>W?.cancel(),turn:(x,y,held)=>W?.turn(x,y,held),centre:()=>W?.centre(),wipe:()=>W?.rub()}, wipes:()=>!!W?.rubs, press:()=>SCHOOL.press(),
+  act:{drive,load:(x,y)=>W?.load(x,y),thumb:(x,y)=>W?.thumb(x,y),release:()=>W?.release(),cancel:()=>W?.cancel(),turn:(x,y,held)=>W?.turn(x,y,held),centre:()=>W?.centre(),wipe:()=>W?.rub()}, wipes:()=>!!W?.rubs, press:()=>SCHOOL.press(),
   views:KEYS.views, view:v=>{if(v)setCamera(v);return S.cam||'mid';},
   state:()=>view!=='ride'||!W?'away':sheet.open||paused||camPanel.open?'paused':$('finish').hidden?'ride':'over',
   say:msg=>{if(W&&view==='ride')Object.assign(W.stats(),{msg,ttl:2.4});},
@@ -1924,7 +1924,7 @@ function clearPads(){
   PARTY.clear();PHONE.clear();mouseGrab=null;keys.clear();padKeys.clear();keyDown.clear();reader.hush();padPlay.forget();W?.cancel();
   for(const pad of pads){
     if(pad.pid!==null && pad.hasPointerCapture(pad.pid))pad.releasePointerCapture(pad.pid);
-    pad.pid=null;pad.loading=false;pad.classList.remove('pressed');pad.firstElementChild.style.transform='';
+    pad.pid=null;pad.classList.remove('pressed');pad.firstElementChild.style.transform='';
   }
 }
 pads.forEach((pad,i)=>{
@@ -1932,18 +1932,11 @@ pads.forEach((pad,i)=>{
   function move(e){
     if(e.pointerId!==pad.pid)return;
     const r=pad.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
-    const travel=r.width*.34, length=Math.hypot(dx,dy);
+    const travel=r.width*.34;
     const [x,y]=thumbAxes(dx,dy,travel,i?'normal':S.steering);
     if(i&&W.stats().foot){W.look(x,y);return;}
     pad.firstElementChild.style.transform='translate('+x*travel*.77+'px,'+(-y*travel*.77)+'px)';
-    // Only a touch starting on the vertical rim loads the equipment.
-    // Anywhere else bends the legs, and lifting pops.
-    if(i&&e.type==='pointerdown'&&Math.abs(dy)>r.height*.245&&Math.abs(dx)<r.width*.19&&!S.simple&&W.stats().surface!=='air')pad.loading=true;
-    if(pad.loading){
-      if(length>travel*.52){W.stats().padPressure=y;return;}
-      pad.loading=false;W.stats().padPressure=0;W.load(x,y);W.release();return;
-    }
-    if(i) W.load(x,y);else drive(-x,y);
+    if(i) W.thumb(x,y);else drive(-x,y);
   }
   pad.onpointerdown=e=>{
     if(!W||paused||pad.pid!==null||e.button!==0)return;
@@ -1953,13 +1946,13 @@ pads.forEach((pad,i)=>{
   pad.onpointermove=move;
   pad.onpointerup=e=>{
     if(e.pointerId!==pad.pid)return;
-    if(i){W.look(0,0);W.stats().padPressure=0;if(!pad.loading)W.release();}else W.drive(0,0);
-    pad.pid=null;pad.loading=false;pad.classList.remove('pressed');pad.firstElementChild.style.transform='';
+    if(i){W.look(0,0);W.release();}else W.drive(0,0);
+    pad.pid=null;pad.classList.remove('pressed');pad.firstElementChild.style.transform='';
   };
   pad.onlostpointercapture=pad.onpointercancel=e=>{
     if(e.pointerId!==pad.pid)return;
     if(i){W.look(0,0);W.cancelHand();}else W.drive(0,0);
-    pad.pid=null;pad.loading=false;pad.classList.remove('pressed');pad.firstElementChild.style.transform='';
+    pad.pid=null;pad.classList.remove('pressed');pad.firstElementChild.style.transform='';
   };
   pad.oncontextmenu=e=>e.preventDefault();
 });
